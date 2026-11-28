@@ -13,6 +13,7 @@
 - [x] 2.2 `startDevDBCluster` 改用 `startPGDaemon`；失败错误带 ctl/PG 日志路径
 - [x] 2.3 新增跨平台回归测试：fake pg_ctl 派生继承 stdio 的 5s 子进程，start 必须 <4s 返回
 - [x] 2.4 `gofmt -l`、`go vet ./...`、`go test ./cmd/keel` 通过
+- [x] 2.5 复审 P2：控制组测试证明 fake 真持有 stdio；reset 清理 `.ctl`；RUNBOOK 可执行化
 
 ## 3. Windows regression
 
@@ -24,11 +25,11 @@
 
 ## 4. Review, release, verify
 
-- [ ] 4.1 `cmd/keel/main.go` version → `0.6.1`；发布说明只写实际验证范围
+- [x] 4.1 `cmd/keel/main.go` version → `0.6.1`；发布说明只写实际验证范围
 - [x] 4.2 `openspec validate fix-windows-pg-start --strict` 通过
-- [ ] 4.3 独立复审（子代理）P0/P1 清零
-- [ ] 4.4 提交/推送 main；tag `v0.6.1`；CI release workflow 成功；不重跑 v0.6.0
-- [ ] 4.5 下载 v0.6.1 Windows 资产，SHA-256 校验，在真实 Windows 重跑启动/探针/持久化
+- [x] 4.3 独立复审（子代理）P0/P1 清零
+- [x] 4.4 提交/推送 main；tag `v0.6.1`；CI release workflow 成功；不重跑 v0.6.0
+- [x] 4.5 下载 v0.6.1 Windows 资产，SHA-256 校验，在真实 Windows 重跑启动/探针/持久化
 - [ ] 4.6 更新 `keel-windows-verification` 的验收结论与证据
 - [ ] 4.7 验收通过后归档本 change；`openspec validate --specs`（记录既有警告基线）
 

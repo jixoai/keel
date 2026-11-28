@@ -1,0 +1,19 @@
+# Windows tests — non-ASCII runtime fallback
+date: 2026-11-29T03:16:23+08:00
+
+=== RUN   TestRuntimeRootUsesASCIIFallbackForNonASCIIHome
+--- PASS: TestRuntimeRootUsesASCIIFallbackForNonASCIIHome (0.00s)
+=== RUN   TestIsASCII
+--- PASS: TestIsASCII (0.00s)
+=== RUN   TestParsePGMajor
+--- PASS: TestParsePGMajor (0.00s)
+=== RUN   TestDevDBDSN
+--- PASS: TestDevDBDSN (0.00s)
+=== RUN   TestDevDBMetaRoundTrip
+--- PASS: TestDevDBMetaRoundTrip (0.00s)
+=== RUN   TestStartPGDaemonDoesNotWaitForInheritedStdio
+--- PASS: TestStartPGDaemonDoesNotWaitForInheritedStdio (6.38s)
+=== RUN   TestStartPGDaemonErrorNamesLogs
+--- PASS: TestStartPGDaemonErrorNamesLogs (0.04s)
+PASS
+exit=0

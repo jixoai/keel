@@ -1,0 +1,10 @@
+# Uninstall the old v0.6.0 auto-install
+date: 2026-11-29T03:01:12+08:00
+
+removed: C:\Users\gaube\AppData\Local\Keel
+exit=0
+
+## after uninstall
+target_exists=False
+shortcut_exists=False
+scheme_key_exists=False

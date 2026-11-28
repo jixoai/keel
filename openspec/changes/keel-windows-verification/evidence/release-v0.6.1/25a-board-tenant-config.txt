@@ -1,0 +1,12 @@
+# v0.6.1 release asset — enable tenant board switch
+date: 2026-11-29T03:06:19+08:00
+tenant=d717a8c5-6ee8-4078-b014-7ffa304613d4
+
+HTTP/1.1 200 OK
+Cache-Control: no-store
+Content-Type: application/json; charset=utf-8
+X-Request-Id: 5d3a202c-d877-4b7b-96a9-538f9e44987a
+Date: Sat, 28 Nov 2026 19:06:19 GMT
+Content-Length: 64
+
+{"revision":2,"tenantId":"d717a8c5-6ee8-4078-b014-7ffa304613d4"}

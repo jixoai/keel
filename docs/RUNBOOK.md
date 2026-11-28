@@ -94,6 +94,10 @@ Invoke-RestMethod -Method Put -Headers @{Authorization="Bearer $env:KEEL_ADMIN_K
 - `keel install` 只写 HKCU `Software\Classes\keel`、开始菜单快捷方式、`%LOCALAPPDATA%\Keel`，
   以及首次启动时解压的 `%USERPROFILE%\.keel\runtime\<version>`（或 `$KEEL_HOME\runtime\<version>`）；
   不触发 UAC；`keel uninstall --purge` 才删数据。
+- Windows 下若 `KEEL_HOME` 含非 ASCII（如中文）路径，内嵌 runtime 会解到
+  `%LOCALAPPDATA%\Keel\runtime\<version>`；数据库与 tenant 仍在 `$KEEL_HOME`。
+  PostgreSQL 的 Windows 工具无法从非 ASCII runtime 路径启动 bootstrap；启动日志会打印
+  实际 runtime 路径。
 
 ### 首启排障（0.6.1 已修）
 

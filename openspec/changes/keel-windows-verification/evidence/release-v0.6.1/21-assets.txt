@@ -1,0 +1,20 @@
+# v0.6.1 Windows asset verification
+date: 2026-11-29T03:00:48+08:00
+
+## Files
+-rw-r--r-- 1 gaube 197609      566 Nov 29 03:00 SHA256SUMS.txt
+-rw-r--r-- 1 gaube 197609 59279413 Nov 29 03:00 keel-0.6.1-windows-amd64.zip
+
+## GitHub release digests
+keel-0.6.1-windows-amd64.zip	59279413	sha256:fc86074844eeb4201e30b1ae03f81fd19015961e8e74fa0df420e1ff473f20ca
+SHA256SUMS.txt	566	sha256:a1f23c712835896f5343c5e4575acf0c92cf2ad2715f2ab1dd7e338ac081d313
+
+## Local SHA-256
+fc86074844eeb4201e30b1ae03f81fd19015961e8e74fa0df420e1ff473f20ca *keel-0.6.1-windows-amd64.zip
+a1f23c712835896f5343c5e4575acf0c92cf2ad2715f2ab1dd7e338ac081d313 *SHA256SUMS.txt
+
+## SHA256SUMS.txt content (windows line)
+fc86074844eeb4201e30b1ae03f81fd19015961e8e74fa0df420e1ff473f20ca  keel-0.6.1-windows-amd64.zip
+
+## sha256sum -c
+keel-0.6.1-windows-amd64.zip: OK

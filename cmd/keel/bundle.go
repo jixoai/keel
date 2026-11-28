@@ -5,7 +5,9 @@
 // The runtime is extracted once per version under $KEEL_HOME/runtime/<version>
 // (or used in place from a .app's Contents/Resources), never from /tmp: the
 // data directory and the server binaries must survive a reboot and belong to
-// the user.
+// the user. On Windows a non-ASCII KEEL_HOME uses an ASCII cache instead
+// (runtimeRoot) because PostgreSQL's tools cannot bootstrap from a non-ASCII
+// install path.
 package main
 
 import (
@@ -17,6 +19,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/ulikunitz/xz"
@@ -57,7 +60,35 @@ func runtimeRoot() string {
 	if home == "" {
 		return ""
 	}
-	return filepath.Join(home, "runtime", version)
+	root := filepath.Join(home, "runtime", version)
+	if runtime.GOOS != "windows" || isASCII(root) {
+		return root
+	}
+	// PostgreSQL's Windows tools pass their own executable and directory paths
+	// through the ANSI code page. A non-ASCII runtime path makes initdb's
+	// postgres bootstrap child fail with "invalid byte sequence for encoding
+	// UTF8". Keep the runtime cache on an ASCII path; the database, password
+	// file and logs stay under KEEL_HOME (those paths work when the runtime
+	// itself is ASCII).
+	if cache, err := os.UserCacheDir(); err == nil {
+		fallback := filepath.Join(cache, "Keel", "runtime", version)
+		if isASCII(fallback) {
+			return fallback
+		}
+	}
+	return root
+}
+
+// isASCII reports whether every byte is ASCII. It is deliberately byte-based:
+// the question is whether the Windows ANSI code page can round-trip the path,
+// not whether the string is valid UTF-8.
+func isASCII(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] >= 0x80 {
+			return false
+		}
+	}
+	return true
 }
 
 // installedResources returns the .app Resources directory when the running

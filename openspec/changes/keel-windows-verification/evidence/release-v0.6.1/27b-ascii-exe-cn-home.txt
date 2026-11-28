@@ -1,0 +1,31 @@
+﻿# ASCII exe path, Chinese KEEL_HOME 鈥?no-argument start on a fresh isolated KEEL_HOME
+date: 2026-11-29T03:11:24.3741865+08:00
+exe: E:\dev\github\keel-win-acceptance\release-v0.6.1\run\keel-0.6.1-windows-amd64\keel.exe
+KEEL_HOME: E:\dev\github\keel-win-acceptance\中文 数据 目录\control
+KEEL_PG_DIR: 
+KEEL_SERVE_WEB_DIR: 
+
+started pid=90496
+FAIL: /v1/health not 200 within 90s
+keel: runtime extracted to E:\dev\github\keel-win-acceptance\涓枃 鏁版嵁 鐩綍\control\runtime\0.6.1
+initializing a PostgreSQL cluster in E:\dev\github\keel-win-acceptance\涓枃 鏁版嵁 鐩綍\control\dev-pg (superuser keel, loopback only)
+keel serve: initdb failed: exit status 1
+The files belonging to this database system will be owned by user "gaube".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are enabled.
+
+fixing permissions on existing directory E:/dev/github/keel-win-acceptance/中文 数据 目录/control/dev-pg ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... windows
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Asia/Shanghai
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... 2026-11-29 03:11:28.843 CST [57304] FATAL:  invalid byte sequence for encoding "UTF8": 0xd6 0xd0
+child process exited with exit code 1
+initdb: removing contents of data directory "E:/dev/github/keel-win-acceptance/中文 数据 目录/control/dev-pg"

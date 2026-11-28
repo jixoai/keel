@@ -1,0 +1,68 @@
+﻿# v0.6.1 release asset (board restart) 鈥?no-argument start on a fresh isolated KEEL_HOME
+date: 2026-11-29T03:06:39.8279278+08:00
+exe: E:\dev\github\keel-win-acceptance\release-v0.6.1\run\keel-0.6.1-windows-amd64\keel.exe
+KEEL_HOME: E:\dev\github\keel-win-acceptance\home-release-normal
+KEEL_PG_DIR: 
+KEEL_SERVE_WEB_DIR: 
+
+started pid=75100
+PASS: health 200 after 0.1s
+PASS: ready 200 after 0.1s
+GET /v1/health: HTTP 200, 122 bytes, content-type=application/json; charset=utf-8
+GET /v1/ready: HTTP 200, 31 bytes, content-type=application/json; charset=utf-8
+GET /v1/capabilities: HTTP 200, 3161 bytes, content-type=application/json; charset=utf-8
+GET /: HTTP 200, 3084 bytes, content-type=text/html; charset=utf-8
+GET /v1/auth/session: HTTP 200, 368 bytes, content-type=application/json; charset=utf-8
+GET /icons/32.939f2df4dd.png: HTTP 200, 1676 bytes, content-type=image/png
+GET /icons/180.2edc3700b5.png: HTTP 200, 26224 bytes, content-type=image/png
+GET /nsh-bindgen.6e053710e8.js: HTTP 200, 7597 bytes, content-type=text/javascript; charset=utf-8
+GET /nsh.f7bcf3ed35.js: HTTP 200, 216407 bytes, content-type=text/javascript; charset=utf-8
+
+## Listeners
+
+LocalAddress LocalPort       State OwningProcess
+------------ ---------       ----- -------------
+127.0.0.1        13750 Established         75100
+127.0.0.1        13750 Established         75100
+127.0.0.1        13750 Established         75100
+127.0.0.1        13750 Established         75100
+127.0.0.1        13750 Established         75100
+127.0.0.1        13750      Listen         75100
+127.0.0.1        13741 Established         88240
+127.0.0.1        13741 Established         88240
+127.0.0.1        13741 Established         88240
+127.0.0.1        13741 Established         88240
+127.0.0.1        13741 Established         88240
+127.0.0.1        13741 Established         88240
+127.0.0.1        13741 Established         88240
+127.0.0.1        13741 Established         88240
+127.0.0.1        13741 Established         88240
+127.0.0.1        13741 Established         88240
+127.0.0.1        13741 Established         88240
+127.0.0.1        13741 Established         88240
+127.0.0.1        13741 Established         88240
+127.0.0.1        13741 Established         88240
+127.0.0.1        13741 Established         88240
+127.0.0.1        13741      Listen         88240
+
+
+
+## KEEL_HOME
+
+Mode   LastWriteTime      Length Name          
+----   -------------      ------ ----          
+d----- 2026/11/29 3:06:40        dev-pg        
+d----- 2026/11/29 3:04:38        runtime       
+-a---- 2026/11/29 3:06:39 8919   dev-pg.log    
+-a---- 2026/11/29 3:05:48 162    dev-pg.log.ctl
+-a---- 2026/11/29 3:04:40 60     dev-pg.meta   
+-a---- 2026/11/29 3:04:38 33     dev-pg.pass   
+-a---- 2026/11/29 3:04:38 37     tenant        
+
+
+
+## stderr
+keel serve: no KEEL_DSN, using the local development database at E:\dev\github\keel-win-acceptance\home-release-normal\dev-pg
+2026/11/29 03:06:41 INFO creation plugin started tools=5 template=webview-react-solidglass
+2026/11/29 03:06:41 INFO example plugin started plugin=keel.example tools=2 hooks=3 triggers=0
+2026/11/29 03:06:41 INFO plugin assembly generation=1 plugins=11 active=11 pending=0

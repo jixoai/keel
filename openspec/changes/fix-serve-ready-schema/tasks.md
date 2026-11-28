@@ -13,6 +13,7 @@
 - [x] 2.2 失败路径返回 `handoff migrate: ...`，不静默继续
 - [x] 2.3 `internal/producte2e` 的 `startServer` 等 `/v1/ready` 200，超时带日志
 - [x] 2.4 `gofmt`、`go vet ./...`、`go test ./cmd/keel`、产品 E2E 编译通过
+- [x] 2.5 复审 P2：`startServer` 的 health/ready 使用 2s HTTP 超时
 
 ## 3. Verify
 
@@ -23,8 +24,8 @@
 
 ## 4. Release
 
-- [ ] 4.1 与 `fix-windows-pg-start` 一起进 `v0.6.1`（version/tag/CI 由该 change 的 release 任务执行）
-- [ ] 4.2 在 `keel-windows-verification` 记录 v0.6.1 的 ready 证据
+- [x] 4.1 与 `fix-windows-pg-start` 一起进 `v0.6.1`（version/tag/CI 由该 change 的 release 任务执行）
+- [x] 4.2 在 `keel-windows-verification` 记录 v0.6.1 的 ready 证据
 - [ ] 4.3 验收通过后归档本 change；`openspec validate --specs`（记录既有警告基线）
 
 ## Evidence
