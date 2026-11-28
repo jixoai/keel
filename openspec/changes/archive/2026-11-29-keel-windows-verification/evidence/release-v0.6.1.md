@@ -38,8 +38,9 @@
   (`21-assets.txt`).
 - Windows 11 normal-path acceptance PASS: embedded extraction under an ASCII
   `KEEL_HOME`, health 5.1s / ready 0.1s, capabilities/web/static 200, session +
-  message 201, full stop/restart persistence, board task + restart, UI
-  screenshots.
+  message 201, full stop/restart persistence, board task + restart. UI screenshots
+  were not captured for v0.6.1; the preview screenshots remain under
+  `evidence/screenshots/`.
 - Windows 11 Chinese `KEEL_HOME` **FAIL**: `initdb` exited 1 with
   `invalid byte sequence for encoding "UTF8": 0xd6 0xd0` (`27-chinese-path.txt`,
   `27b-ascii-exe-cn-home.txt`). Root cause: PostgreSQL tools run from a non-ASCII
