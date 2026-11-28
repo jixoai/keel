@@ -1,0 +1,5 @@
+# v0.6.2 released asset — board persistence after full stop/restart
+date: 2026-11-29T03:59:50+08:00
+GET /v1/board/tasks?state=all -> 200 (994 bytes)
+task_text_present_after_restart=true
+task_id_present_after_restart=true

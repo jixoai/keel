@@ -1,0 +1,35 @@
+# v0.6.2 released asset ¡ª runtime/data layout (Chinese KEEL_HOME)
+date: 2026-11-29T03:57:11.9813481+08:00
+## ASCII runtime cache
+
+Mode   Length Name     
+----   ------ ----     
+d-----        pg       
+d-----        web      
+-a---- 15     .ready   
+-a---- 62675  icon.png 
+-a---- 18167  README.md
+
+
+
+## marker
+0.6.2 25539188
+## executables/web
+True
+True
+True
+## runtime dir under Chinese KEEL_HOME
+False
+## Chinese data dir
+
+Mode   Length Name          
+----   ------ ----          
+d-----        dev-pg        
+-a---- 0      dev-pg.log    
+-a---- 0      dev-pg.log.ctl
+-a---- 60     dev-pg.meta   
+-a---- 33     dev-pg.pass   
+-a---- 37     tenant        
+
+
+

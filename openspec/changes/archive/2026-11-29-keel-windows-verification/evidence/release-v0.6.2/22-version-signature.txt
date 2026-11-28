@@ -1,0 +1,35 @@
+# v0.6.2 extracted in a Chinese + space path
+date: 2026-11-29T03:50:45.8542535+08:00
+path: E:\dev\github\keel-win-acceptance\中文 路径 测试\keel 0.6.2 发布
+
+Name        Length
+----        ------
+keel.exe  95488000
+README.md    18167
+
+
+
+## keel version
+keel 0.6.2
+  commit:   009b38f8eb6d55afe2ab806bddd2686540e8f931 (dirty)
+  go:       go1.27.3 windows/amd64
+  harness-api: v1 (keel-agent/0.1.0)
+
+## Authenticode
+
+
+Status        : NotSigned
+StatusMessage : 未对文件 E:\dev\github\keel-win-acceptance\中文 路径 测试\keel 0.6.2 发布\keel.exe 进行数字签名。无法在当前系统上运行该脚本。有关运行脚本和设置执行
+                策略的详细信息，请参阅 https:/go.microsoft.com/fwlink/?LinkID=135170 中的 about_Execution_Policies
+
+
+
+
+## zone / alternate streams
+
+Stream   Length
+------   ------
+:$DATA 95488000
+
+
+

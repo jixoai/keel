@@ -1,0 +1,29 @@
+# v0.6.2 released asset â€” enable tenant board switch
+date: 2026-11-29T03:59:24+08:00
+tenant=bbf47dca-a15e-4fe0-b406-06ca0e1dc3b3
+Invoke-WebRequest : Î´½«¶ÔÏóÒýÓÃÉèÖÃµ½¶ÔÏóµÄÊµÀý¡£
+ËùÔÚÎ»ÖÃ ÐÐ:1 ×Ö·û: 136
++ ... nantId); $r=Invoke-WebRequest -Method Put -Headers @{Authorization='B ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [Invoke-WebRequest], NullReferenceException
+    + FullyQualifiedErrorId : System.NullReferenceException,Microsoft.PowerShell.Commands.InvokeWebRequestCommand
+ 
+
+## board create
+POST /v1/board/channels -> 201 {"channel":{"path":"acceptance","lastIndex":0,"messages":0,"threads":0},"created":true}
+
+POST /v1/board/tasks -> 201 {"task":{"attachments":[],"author":{"avatar":null,"handle":"local-admin","kind":"person","name":"Local Admin","verified":true},"blocks":[],"by":{"avatar":null,"handle":"local-admin","kind":"person","name":"Local Admin","verified":true},"channel":"acceptance","createdAt":"2026-11-28T19:59:25.243Z","deleted":false,"editedAt":null,"from":null,"id":"3","labels":{"board.task":"ready"},"links":[],"noSyn
+taskId=3
+GET /v1/board/tasks?state=all -> 200 (994 bytes)
+
+## retry with curl.exe
+HTTP/1.1 200 OK
+Cache-Control: no-store
+Content-Type: application/json; charset=utf-8
+X-Request-Id: 2b410290-991d-4ae7-bb31-9b11dfb40145
+Date: Sat, 28 Nov 2026 19:59:34 GMT
+Content-Length: 64
+
+{"revision":3,"tenantId":"bbf47dca-a15e-4fe0-b406-06ca0e1dc3b3"}
+## GET tenant config
+{"config":{"mcp":{},"agent":{"sections":null},"board":{"sync":{"enabled":true},"enabled":true},"hooks":{"commands":null},"quota":{},"tools":{"allow":null},"skills":{"roots":null},"external":{"quota":{}},"telemetry":{},"compaction":{},"filesystem":{"capture":{}}},"revision":3,"tenantId":"bbf47dca-a15e-4fe0-b406-06ca0e1dc3b3"}

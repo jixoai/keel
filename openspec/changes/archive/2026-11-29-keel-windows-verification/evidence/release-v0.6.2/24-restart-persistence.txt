@@ -1,0 +1,8 @@
+# v0.6.2 released asset — session persistence after full stop/restart
+date: 2026-11-29T03:59:04+08:00
+sessionId=f5f57b10-fdcc-4de0-b6a6-9eec47847b94
+GET /v1/sessions -> 200 (457 bytes)
+session_present_after_restart=true
+GET /v1/sessions/{id}/events -> 200 (9116 bytes)
+event_count_after_restart=18
+user_message_count=1

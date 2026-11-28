@@ -42,21 +42,21 @@ GOMEMLIMIT=1610612736 /tmp/keel-runtime \
 - `-bandwidth` 是全局出站字节/秒（0=不限）；生产按链路 85–90% 设。
 - `-cas` 必须与上传目录一致，否则 >1MiB 的图读不出来。
 
-## Windows 实机验收（0.6.1 起）
+## Windows 实机验收（0.6.2 起）
 
 发布资产是自包含 `keel.exe`（内嵌 PostgreSQL 18 + web）。Windows 11 x64 实机按以下顺序验收，
-证据保存命令输出与截图；`0.6.1` 修复了两个首启缺陷（见末尾排障）。
+证据保存命令输出与截图；`0.6.1` 修复了两个首启缺陷，`0.6.2` 修复了中文 `KEEL_HOME`（见末尾排障）。
 
 ```powershell
 # 1) 资产与版本
-Get-FileHash .\keel-0.6.1-windows-amd64.zip -Algorithm SHA256
+Get-FileHash .\keel-0.6.2-windows-amd64.zip -Algorithm SHA256
 Get-Content .\SHA256SUMS.txt | Select-String 'windows-amd64'
-Expand-Archive .\keel-0.6.1-windows-amd64.zip -DestinationPath .\keel-0.6.1 -Force
-.\keel-0.6.1\keel.exe version   # keel 0.6.1, go ... windows/amd64
+Expand-Archive .\keel-0.6.2-windows-amd64.zip -DestinationPath .\keel-0.6.2 -Force
+.\keel-0.6.2\keel.exe version   # keel 0.6.2, go ... windows/amd64
 
 # 2) 无参首启（等价双击）：首次会自动安装到 %LOCALAPPDATA%\Keel
 $env:KEEL_DSN = $null; $env:KEEL_HOME = $null; $env:KEEL_BOARD_ENABLED = $null
-Start-Process .\keel-0.6.1\keel.exe
+Start-Process .\keel-0.6.2\keel.exe
 # 等 ready 200（首次会解压运行时）；serving 127.0.0.1:13750，PG 127.0.0.1:13741
 for ($i=0; $i -lt 120; $i++) {
   try { if ((Invoke-WebRequest http://127.0.0.1:13750/v1/ready -UseBasicParsing).StatusCode -eq 200) { break } } catch {}
@@ -68,17 +68,17 @@ Invoke-WebRequest http://127.0.0.1:13750/v1/capabilities -UseBasicParsing
 
 # 3) 隔离数据目录（不污染默认安装）；先停上一实例与本地 PG，13741/13750 必须空闲
 Stop-Process -Name keel -ErrorAction SilentlyContinue
-.\keel-0.6.1\keel.exe db stop
+.\keel-0.6.2\keel.exe db stop
 $env:KEEL_HOME = 'D:\Keel 验收 测试\home'
-Start-Process .\keel-0.6.1\keel.exe
+Start-Process .\keel-0.6.2\keel.exe
 
 # 4) 重启持久化：停进程 + keel db stop 后再启动，确认会话/看板任务仍在
 # 5) 看板：先停当前实例，部署级开关 + 本机 operator key 重启（同一 KEEL_HOME）
 Stop-Process -Name keel -ErrorAction SilentlyContinue
-.\keel-0.6.1\keel.exe db stop
+.\keel-0.6.2\keel.exe db stop
 $env:KEEL_BOARD_ENABLED = '1'
 $env:KEEL_ADMIN_KEY = '<local-test-key>'       # 仅本机测试；不要写入公开材料
-Start-Process .\keel-0.6.1\keel.exe
+Start-Process .\keel-0.6.2\keel.exe
 # 等 ready 200（同 step 2），然后写 tenant 级 board.enabled
 $tenant = (Invoke-RestMethod http://127.0.0.1:13750/v1/auth/session).tenantId
 Invoke-RestMethod -Method Put -Headers @{Authorization="Bearer $env:KEEL_ADMIN_KEY"} `

@@ -1,0 +1,1 @@
+{"account":{"displayName":"Local Admin","id":"00000000-0000-0000-0000-00000000a002","isSuperAdmin":true,"username":"local-admin"},"authenticated":true,"csrfToken":"<redacted local-only token>","localAdmin":true,"mode":"local-only","mustChangePassword":false,"tenantId":"d717a8c5-6ee8-4078-b014-7ffa304613d4"}

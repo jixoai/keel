@@ -1,0 +1,23 @@
+# v0.6.2 Windows asset verification
+date: 2026-11-29T03:50:37+08:00
+
+## Files
+total 57893
+drwxr-xr-x 1 gaube 197609        0 Nov 29 03:50 .
+drwxr-xr-x 1 gaube 197609        0 Nov 29 03:50 ..
+-rw-r--r-- 1 gaube 197609      566 Nov 29 03:50 SHA256SUMS.txt
+-rw-r--r-- 1 gaube 197609 59279594 Nov 29 03:50 keel-0.6.2-windows-amd64.zip
+
+## GitHub release digests
+keel-0.6.2-windows-amd64.zip	59279594	sha256:67ef92a6a9d2042355613675669d2cecd775a336040d4b0484aad8ae828a6ceb
+SHA256SUMS.txt	566	sha256:fe8e49d0a71045a256ca77db706292bb9574f01c12f068df80ae316ef2972679
+
+## Local SHA-256
+67ef92a6a9d2042355613675669d2cecd775a336040d4b0484aad8ae828a6ceb *keel-0.6.2-windows-amd64.zip
+fe8e49d0a71045a256ca77db706292bb9574f01c12f068df80ae316ef2972679 *SHA256SUMS.txt
+
+## SHA256SUMS.txt (windows line)
+67ef92a6a9d2042355613675669d2cecd775a336040d4b0484aad8ae828a6ceb  keel-0.6.2-windows-amd64.zip
+
+## sha256sum -c
+keel-0.6.2-windows-amd64.zip: OK

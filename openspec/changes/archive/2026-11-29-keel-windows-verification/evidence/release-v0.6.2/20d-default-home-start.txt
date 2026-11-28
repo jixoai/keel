@@ -1,0 +1,113 @@
+﻿# No-argument start 鈥?normal path
+date: 2026-11-29T04:02:19.1868551+08:00
+exe: C:\Users\gaube\AppData\Local\Keel\keel.exe
+cwd: C:\Users\gaube\AppData\Local\Keel
+
+## Environment (must be empty for the one-command path)
+KEEL_DSN=<unset>
+KEEL_HOME=<unset>
+KEEL_SERVE_ADDR=<unset>
+KEEL_BOARD_ENABLED=<unset>
+KEEL_NO_AUTO_DB=<unset>
+
+started pid=80984
+ready after 5.1s
+
+GET /v1/health: HTTP 200, 122 bytes, content-type=application/json; charset=utf-8
+GET /v1/ready: HTTP 200, 31 bytes, content-type=application/json; charset=utf-8
+GET /v1/capabilities: HTTP 200, 3161 bytes, content-type=application/json; charset=utf-8
+GET /: HTTP 200, 3084 bytes, content-type=text/html; charset=utf-8
+GET /v1/auth/session: HTTP 200, 368 bytes, content-type=application/json; charset=utf-8
+static assets referenced: /icons/32.939f2df4dd.png, /icons/180.2edc3700b5.png, /nsh-bindgen.6e053710e8.js, /nsh.f7bcf3ed35.js, /nsh-prefetch.4e97bd2e90.js, /nsh-page.26c24c4f66.css
+GET /icons/32.939f2df4dd.png: HTTP 200, 1676 bytes, content-type=image/png
+GET /icons/180.2edc3700b5.png: HTTP 200, 26224 bytes, content-type=image/png
+GET /nsh-bindgen.6e053710e8.js: HTTP 200, 7597 bytes, content-type=text/javascript; charset=utf-8
+GET /nsh.f7bcf3ed35.js: HTTP 200, 216407 bytes, content-type=text/javascript; charset=utf-8
+GET /nsh-prefetch.4e97bd2e90.js: HTTP 200, 866 bytes, content-type=text/javascript; charset=utf-8
+GET /nsh-page.26c24c4f66.css: HTTP 200, 1396 bytes, content-type=text/css; charset=utf-8
+
+## Listeners
+
+LocalAddress LocalPort       State OwningProcess
+------------ ---------       ----- -------------
+127.0.0.1        13750    TimeWait             0
+127.0.0.1        13750    TimeWait             0
+127.0.0.1        13750    TimeWait             0
+127.0.0.1        13750    TimeWait             0
+127.0.0.1        13750    TimeWait             0
+127.0.0.1        13750 Established         80984
+127.0.0.1        13750 Established         80984
+127.0.0.1        13750      Listen         80984
+127.0.0.1        13741 Established         50036
+127.0.0.1        13741 Established         50036
+127.0.0.1        13741 Established         50036
+127.0.0.1        13741 Established         50036
+127.0.0.1        13741 Established         50036
+127.0.0.1        13741 Established         50036
+127.0.0.1        13741 Established         50036
+127.0.0.1        13741 Established         50036
+127.0.0.1        13741 Established         50036
+127.0.0.1        13741      Listen         50036
+
+
+
+## Processes
+
+   Id ProcessName Path                                                                                                 
+   -- ----------- ----                                                                                                 
+80984 keel        C:\Users\gaube\AppData\Local\Keel\keel.exe                                                           
+ 2764 postgres    E:\dev\github\keel-win-acceptance\release-v0.6.2\profile-default\.keel\runtime\0.6.2\pg\bin\postgr...
+12412 postgres    E:\dev\github\keel-win-acceptance\release-v0.6.2\profile-default\.keel\runtime\0.6.2\pg\bin\postgr...
+19624 postgres    E:\dev\github\keel-win-acceptance\release-v0.6.2\profile-default\.keel\runtime\0.6.2\pg\bin\postgr...
+21480 postgres    E:\dev\github\keel-win-acceptance\release-v0.6.2\profile-default\.keel\runtime\0.6.2\pg\bin\postgr...
+43172 postgres    E:\dev\github\keel-win-acceptance\release-v0.6.2\profile-default\.keel\runtime\0.6.2\pg\bin\postgr...
+50036 postgres    E:\dev\github\keel-win-acceptance\release-v0.6.2\profile-default\.keel\runtime\0.6.2\pg\bin\postgr...
+56408 postgres    E:\dev\github\keel-win-acceptance\release-v0.6.2\profile-default\.keel\runtime\0.6.2\pg\bin\postgr...
+66476 postgres    E:\dev\github\keel-win-acceptance\release-v0.6.2\profile-default\.keel\runtime\0.6.2\pg\bin\postgr...
+70060 postgres    E:\dev\github\keel-win-acceptance\release-v0.6.2\profile-default\.keel\runtime\0.6.2\pg\bin\postgr...
+71724 postgres    E:\dev\github\keel-win-acceptance\release-v0.6.2\profile-default\.keel\runtime\0.6.2\pg\bin\postgr...
+77816 postgres    E:\dev\github\keel-win-acceptance\release-v0.6.2\profile-default\.keel\runtime\0.6.2\pg\bin\postgr...
+78440 postgres    E:\dev\github\keel-win-acceptance\release-v0.6.2\profile-default\.keel\runtime\0.6.2\pg\bin\postgr...
+78484 postgres    E:\dev\github\keel-win-acceptance\release-v0.6.2\profile-default\.keel\runtime\0.6.2\pg\bin\postgr...
+79028 postgres    E:\dev\github\keel-win-acceptance\release-v0.6.2\profile-default\.keel\runtime\0.6.2\pg\bin\postgr...
+83772 postgres    E:\dev\github\keel-win-acceptance\release-v0.6.2\profile-default\.keel\runtime\0.6.2\pg\bin\postgr...
+84728 postgres    E:\dev\github\keel-win-acceptance\release-v0.6.2\profile-default\.keel\runtime\0.6.2\pg\bin\postgr...
+85456 postgres    E:\dev\github\keel-win-acceptance\release-v0.6.2\profile-default\.keel\runtime\0.6.2\pg\bin\postgr...
+91908 postgres    E:\dev\github\keel-win-acceptance\release-v0.6.2\profile-default\.keel\runtime\0.6.2\pg\bin\postgr...
+
+
+
+## KEEL_HOME contents
+
+Mode   LastWriteTime      Length Name          
+----   -------------      ------ ----          
+d----- 2026/11/29 4:02:24        dev-pg        
+d----- 2026/11/29 4:02:22        runtime       
+-a---- 2026/11/29 4:02:24 0      dev-pg.log    
+-a---- 2026/11/29 4:02:24 0      dev-pg.log.ctl
+-a---- 2026/11/29 4:02:24 60     dev-pg.meta   
+-a---- 2026/11/29 4:02:22 33     dev-pg.pass   
+-a---- 2026/11/29 4:02:22 37     tenant        
+
+
+
+## Runtime extraction
+
+Name  LastWriteTime     
+----  -------------     
+0.6.2 2026/11/29 4:02:22
+
+
+
+## Auto-install side effects
+C:\Users\gaube\AppData\Local\Keel\keel.exe => True
+C:\Users\gaube\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Keel.lnk => True
+HKCU keel scheme command: "C:\Users\gaube\AppData\Local\Keel\keel.exe" start "%1"
+
+--- server stderr (first 120 lines) ---
+keel: runtime extracted to E:\dev\github\keel-win-acceptance\release-v0.6.2\profile-default\.keel\runtime\0.6.2
+initializing a PostgreSQL cluster in E:\dev\github\keel-win-acceptance\release-v0.6.2\profile-default\.keel\dev-pg (superuser keel, loopback only)
+keel serve: no KEEL_DSN, using the local development database at E:\dev\github\keel-win-acceptance\release-v0.6.2\profile-default\.keel\dev-pg
+2026/11/29 04:02:25 INFO creation plugin started tools=5 template=webview-react-solidglass
+2026/11/29 04:02:25 INFO example plugin started plugin=keel.example tools=2 hooks=3 triggers=0
+2026/11/29 04:02:25 INFO plugin assembly generation=1 plugins=11 active=11 pending=0

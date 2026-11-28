@@ -1,0 +1,15 @@
+# v0.6.2 released asset — full stop (serve + PostgreSQL)
+date: 2026-11-29T03:58:15+08:00
+serve pid=90032
+serve stopped
+## keel db stop
+stopped (data kept in E:\dev\github\keel-win-acceptance\中文 数据 目录\v0.6.2-release\dev-pg)
+exit=0
+## listeners after stop
+
+LocalAddress LocalPort    State
+------------ ---------    -----
+127.0.0.1        13750 TimeWait
+
+
+

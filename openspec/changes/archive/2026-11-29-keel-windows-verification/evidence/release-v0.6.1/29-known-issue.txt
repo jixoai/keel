@@ -1,0 +1,28 @@
+# v0.6.1 Release page — Windows known issue (notes-only edit)
+date: 2026-11-29T04:05:37+08:00
+
+## Before assets
+keel-0.6.1-darwin-amd64.tar.gz	105009946	sha256:faf82d29aba50c42ead5d22084523e3e65606fbd3249cf6e9f31a37a54335980
+keel-0.6.1-darwin-arm64.tar.gz	104563233	sha256:b574f58b462b008efa28f2c1f8b24efbc5a09f9b082bd455cadad67cc63ea568
+keel-0.6.1-linux-amd64.tar.gz	48584536	sha256:0c641002ae5b2734b83c8d16b878f877685dbaec50698926bd23115a5e866407
+keel-0.6.1-linux-arm64.tar.gz	46120013	sha256:e68afe00438e27c389af777e75c94ff8816263ee8ded1353c7ff0a05b088ef9a
+keel-0.6.1-windows-amd64.zip	59279413	sha256:fc86074844eeb4201e30b1ae03f81fd19015961e8e74fa0df420e1ff473f20ca
+keel-web-0.6.1.zip	18638664	sha256:83c5e536206326fa328499185ff1f1d232ba698a23478c517a524e24f7d3b7dd
+SHA256SUMS.txt	566	sha256:a1f23c712835896f5343c5e4575acf0c92cf2ad2715f2ab1dd7e338ac081d313
+
+## After assets
+keel-0.6.1-darwin-amd64.tar.gz	105009946	sha256:faf82d29aba50c42ead5d22084523e3e65606fbd3249cf6e9f31a37a54335980
+keel-0.6.1-darwin-arm64.tar.gz	104563233	sha256:b574f58b462b008efa28f2c1f8b24efbc5a09f9b082bd455cadad67cc63ea568
+keel-0.6.1-linux-amd64.tar.gz	48584536	sha256:0c641002ae5b2734b83c8d16b878f877685dbaec50698926bd23115a5e866407
+keel-0.6.1-linux-arm64.tar.gz	46120013	sha256:e68afe00438e27c389af777e75c94ff8816263ee8ded1353c7ff0a05b088ef9a
+keel-0.6.1-windows-amd64.zip	59279413	sha256:fc86074844eeb4201e30b1ae03f81fd19015961e8e74fa0df420e1ff473f20ca
+keel-web-0.6.1.zip	18638664	sha256:83c5e536206326fa328499185ff1f1d232ba698a23478c517a524e24f7d3b7dd
+SHA256SUMS.txt	566	sha256:a1f23c712835896f5343c5e4575acf0c92cf2ad2715f2ab1dd7e338ac081d313
+
+## New note present
+## Windows known issue
+
+If `KEEL_HOME` contains non-ASCII characters (for example Chinese), the embedded
+PostgreSQL runtime is extracted into that path and `initdb` fails with
+`invalid byte sequence for encoding "UTF8": 0xd6 0xd0`. Use **v0.6.2 or later**
+(ASCII runtime cache), or point `KEEL_HOME` at an ASCII path. The v0.6.1 tag and
