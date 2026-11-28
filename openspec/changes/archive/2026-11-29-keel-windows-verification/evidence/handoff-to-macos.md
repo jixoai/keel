@@ -168,7 +168,7 @@ v0.6.2 资产校验：GitHub asset digest、本地 SHA-256、`SHA256SUMS.txt` �
 ## 7. 给 macOS 的建议
 
 1. Windows 对外口径使用 **v0.6.2**；v0.6.0 不可称 Windows 已验证，v0.6.1 只覆盖普通
-   ASCII 路径。v0.6.1 Release 页补 known issue（不改资产）。
+   ASCII 路径。v0.6.1 Release 页已补 known issue（不改资产）。
 2. 下载页/首页已切 `v0.6.2`，并写明 v0.6.0 首启问题、v0.6.1 中文 `KEEL_HOME` 问题。
 3. macOS 侧建议做一次 v0.6.2 smoke：`keel version`、`keel start`、`/v1/ready` 200、
    `keel install`（ad-hoc 签名），确认跨平台构建无回归。
@@ -177,6 +177,8 @@ v0.6.2 资产校验：GitHub asset digest、本地 SHA-256、`SHA256SUMS.txt` �
    v0.6.2 起”，并保留未签名/SmartScreen 的说明。
 
 ## 8. 证据索引
+
+> 跨 change 的相对路径均指 `openspec/changes/archive/2026-11-29-*`。
 
 - 验收 change：`openspec/changes/archive/2026-11-29-keel-windows-verification/`
 - P0 修复：`openspec/changes/archive/2026-11-29-fix-windows-pg-start/`

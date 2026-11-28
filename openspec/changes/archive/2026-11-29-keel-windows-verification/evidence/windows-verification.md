@@ -13,7 +13,7 @@
 | `keel version` | `keel 0.6.0`, windows/amd64 | `commands/03-version-signature.txt` |
 | no-arg first start | FAIL: PG ready, 13750 never listens, 180s timeout | `commands/04a-start-hang-diagnosis.txt` |
 | `keel db start` | FAIL: exit 124 after 20s, PG already listening | `commands/04c-db-start-repro.txt` |
-| `/v1/ready` after the PG fix | FAIL: 503 `missing tables: runtime_instances, handoffs` | `../../fix-serve-ready-schema/evidence/repro-ready-503.txt` |
+| `/v1/ready` after the PG fix | FAIL: 503 `missing tables: runtime_instances, handoffs` | `../../2026-11-29-fix-serve-ready-schema/evidence/repro-ready-503.txt` |
 
 v0.6.0 is **not** Windows-verified; its tag/assets were not modified.
 
@@ -21,15 +21,15 @@ v0.6.0 is **not** Windows-verified; its tag/assets were not modified.
 
 | Check | Result | Evidence |
 |---|---|---|
-| `keel db start`, fresh `KEEL_HOME` | PASS, 3s | `../../fix-windows-pg-start/evidence/before-after.txt` |
-| no-arg start | PASS, health 1.6s / ready 0.1s | `../../fix-serve-ready-schema/evidence/fixed-ready.txt` |
-| capabilities/web/static | PASS | `../../fix-serve-ready-schema/evidence/fixed-ready.txt` |
+| `keel db start`, fresh `KEEL_HOME` | PASS, 3s | `../../2026-11-29-fix-windows-pg-start/evidence/before-after.txt` |
+| no-arg start | PASS, health 1.6s / ready 0.1s | `../../2026-11-29-fix-serve-ready-schema/evidence/fixed-ready.txt` |
+| capabilities/web/static | PASS | `../../2026-11-29-fix-serve-ready-schema/evidence/fixed-ready.txt` |
 | session + message | PASS (201/201; no-bot run fails with a readable error) | `commands/07-session-message.txt` |
 | full stop (keel + PG) / restart | PASS, session and user.message survive | `commands/09-restart-persistence.txt` |
 | board task + restart | PASS (deployment + tenant switches) | `commands/13-board-create.txt`, `commands/15-board-persistence.txt` |
 | spaces/Chinese path | PASS only with an external ASCII runtime (`KEEL_PG_DIR`/`KEEL_SERVE_WEB_DIR`); this did not exercise embedded extraction | `commands/16-chinese-path-start.txt` |
 | UI screenshots | PASS | `screenshots/01-browser-home.png`, `02-session-detail.png` |
-| Linux/Windows regression tests | PASS | `commands/19-linux-tests.txt`, `../../fix-windows-pg-start/evidence/regression-test-windows.txt` |
+| Linux/Windows regression tests | PASS | `commands/19-linux-tests.txt`, `../../2026-11-29-fix-windows-pg-start/evidence/regression-test-windows.txt` |
 
 ## v0.6.1 published asset — normal path PASS, Chinese path FAIL
 

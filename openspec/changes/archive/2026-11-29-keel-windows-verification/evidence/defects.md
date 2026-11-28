@@ -20,7 +20,7 @@ ship in v0.6.1 and the Chinese-path fix ships in v0.6.2.
 - Root cause: `startDevDBCluster` used `exec.Command(...).CombinedOutput()` for
   `pg_ctl -w start`. On Windows the daemonized postmaster inherits the pipe
   write end, so `CombinedOutput` waits for EOF forever.
-- Evidence: `../../fix-windows-pg-start/evidence/04a-start-hang-diagnosis.txt`,
+- Evidence: `../../2026-11-29-fix-windows-pg-start/evidence/04a-start-hang-diagnosis.txt`,
   `04c-db-start-repro.txt`, `dev-pg.log.txt`.
 - Fix change: `fix-windows-pg-start` (startPGDaemon writes pg_ctl stdio to a
   file and uses Run; regression tests on Linux + Windows).
@@ -32,7 +32,7 @@ ship in v0.6.1 and the Chinese-path fix ships in v0.6.2.
 - Root cause: the readiness contract requires the handoff audit tables; only
   `cmd/runtime` applied `handoff.NewPGRegistry`, `cmd/keel serve` did not.
   This affects every fresh product database, not only Windows.
-- Evidence: `../../fix-serve-ready-schema/evidence/repro-before-fix.txt`,
+- Evidence: `../../2026-11-29-fix-serve-ready-schema/evidence/repro-before-fix.txt`,
   `repro-ready-503.txt`.
 - Fix change: `fix-serve-ready-schema` (serve applies the handoff schema after
   kernel migration; product E2E waits for `/v1/ready`).
