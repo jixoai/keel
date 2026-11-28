@@ -13,7 +13,7 @@ title: 发布与升级
 
 | 版本号 | 位置 | 含义 |
 |---|---|---|
-| 产品版本 | `cmd/keel/main.go:23` | 发版号（`0.4.0`）；`keel version` 输出的就是它 |
+| 产品版本 | `cmd/keel/main.go:23` | 发版号（`0.6.2`）；`keel version` 输出的就是它 |
 | HarnessAPI 版本 | `harnessapi.APIVersion` | `/v1` 契约；客户端只锁 major 并查 `/v1/capabilities` |
 
 常量上方的注释写明了这个区分（`cmd/keel/main.go:20`），`printVersion` 渲染 `keel <version>`
@@ -26,7 +26,7 @@ title: 发布与升级
 
 ```bash
 # 门禁在本地做的事
-go run ./cmd/keel version          # 输出：keel 0.4.0
+go run ./cmd/keel version          # 输出：keel 0.6.2
 # tag 必须是 v + 这个数字，否则在发布前失败
 ```
 
@@ -51,6 +51,10 @@ go run ./cmd/keel version          # 输出：keel 0.4.0
 外部 PostgreSQL、不需要 Docker；macOS 的 `keel install` 用同一个二进制生成 ad-hoc 签名的
 `.app`。**下载的二进制没有代码签名**；macOS 先清一次隔离标记：
 `xattr -dr com.apple.quarantine ./keel`。
+
+Windows 产物由 CI 构建；v0.6.2 是首个同时通过 ASCII 与中文 `KEEL_HOME` Windows 11
+实机验收的版本（流程见仓库 `docs/RUNBOOK.md` 的「Windows 实机验收」）。不要仅凭
+CI 绿灯宣称 Windows 已验证。
 
 TUI 不是打包产物：`nsh package` 没有 `tui` target，所以 `keel tui` 只能跑在开发宿主
 （`nsh run --target tui`）或嵌入的 `nsh-platform-tui` 上。
@@ -111,7 +115,7 @@ cd site && pnpm build
 GitHub 是源站；慢网络下同一路径后缀由镜像提供：
 
 ```bash
-VER=0.4.0
+VER=0.6.2
 BASE=https://github.com/jixoai/keel/releases/download/v$VER
 MIRROR=https://gh.fde2e.tweb.xin/jixoai/keel/releases/download/v$VER
 
@@ -172,7 +176,7 @@ SIGTERM 是 **shutdown** 排水，不是 handoff：它拒绝新写、放弃在�
 ## 9. 校验一次下载
 
 ```bash
-VER=0.4.0
+VER=0.6.2
 curl -LO "https://github.com/jixoai/keel/releases/download/v$VER/SHA256SUMS.txt"
 curl -LO "https://github.com/jixoai/keel/releases/download/v$VER/keel-$VER-linux-amd64.tar.gz"
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing

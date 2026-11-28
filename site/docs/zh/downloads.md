@@ -7,20 +7,24 @@ title: 下载
 keel 每个平台只交付**一个自包含二进制**：PostgreSQL 18、网页客户端与 README 都在里面。
 下载后一条命令就能在本机启动产品：不需要 Docker、不需要 `KEEL_DSN`、不需要手动 `initdb`。
 
-**当前版本：`v0.6.0`**（1.0 之前；小版本之间可能有不兼容变更。）
+> **Windows 用户请使用 v0.6.2 或更高版本。** v0.6.0 的首次启动会在 PostgreSQL
+> ready 后卡住；v0.6.1 修复了这一点，但 `KEEL_HOME` 含中文时仍会失败。v0.6.2
+> 把内嵌 runtime 解到 ASCII 缓存，数据库仍留在 `KEEL_HOME`。
+
+**当前版本：`v0.6.2`**（1.0 之前；小版本之间可能有不兼容变更。）
 
 ## 下载
 
 | 平台 | 下载 |
 |---|---|
-| macOS · Apple 芯片 | [keel-0.6.0-darwin-arm64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.6.0/keel-0.6.0-darwin-arm64.tar.gz) |
-| macOS · Intel | [keel-0.6.0-darwin-amd64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.6.0/keel-0.6.0-darwin-amd64.tar.gz) |
-| Linux · x86-64 | [keel-0.6.0-linux-amd64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.6.0/keel-0.6.0-linux-amd64.tar.gz) |
-| Linux · arm64 | [keel-0.6.0-linux-arm64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.6.0/keel-0.6.0-linux-arm64.tar.gz) |
-| Windows · x86-64 | [keel-0.6.0-windows-amd64.zip](https://github.com/jixoai/keel/releases/download/v0.6.0/keel-0.6.0-windows-amd64.zip) |
+| macOS · Apple 芯片 | [keel-0.6.2-darwin-arm64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.6.2/keel-0.6.2-darwin-arm64.tar.gz) |
+| macOS · Intel | [keel-0.6.2-darwin-amd64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.6.2/keel-0.6.2-darwin-amd64.tar.gz) |
+| Linux · x86-64 | [keel-0.6.2-linux-amd64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.6.2/keel-0.6.2-linux-amd64.tar.gz) |
+| Linux · arm64 | [keel-0.6.2-linux-arm64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.6.2/keel-0.6.2-linux-arm64.tar.gz) |
+| Windows · x86-64 | [keel-0.6.2-windows-amd64.zip](https://github.com/jixoai/keel/releases/download/v0.6.2/keel-0.6.2-windows-amd64.zip) |
 
-全部产物：[v0.6.0 发布页](https://github.com/jixoai/keel/releases/tag/v0.6.0) ·
-[`SHA256SUMS.txt`](https://github.com/jixoai/keel/releases/download/v0.6.0/SHA256SUMS.txt)
+全部产物：[v0.6.2 发布页](https://github.com/jixoai/keel/releases/tag/v0.6.2) ·
+[`SHA256SUMS.txt`](https://github.com/jixoai/keel/releases/download/v0.6.2/SHA256SUMS.txt)
 
 ## 启动
 
@@ -29,7 +33,7 @@ keel 每个平台只交付**一个自包含二进制**：PostgreSQL 18、网页�
 chmod +x keel
 ./keel install
 
-# Linux / Windows：原地启动
+# Linux / Windows：原地启动（Windows 首次运行自动注册）
 chmod +x keel
 ./keel start
 ```
@@ -41,7 +45,7 @@ chmod +x keel
 `keel install` 还会写一个 `~/.local/bin/keel` 启动器（只覆盖自己生成的文件），
 所以装了 `.app` 也能直接 `keel update` / `keel db`；该目录不在 PATH 时会打印提示。
 
-本版 `keel install` 仅 macOS；Linux/Windows 直接 `keel start`（桌面注册后续补齐）。
+`keel install` 在 macOS 与 Windows 注册桌面应用；Linux 直接 `keel start`。
 `keel uninstall` 移除应用但保留数据，`--purge` 才删数据。
 
 ## 升级
@@ -70,7 +74,7 @@ docker compose up -d --build
 ## 校验你下到的东西
 
 ```bash
-curl -LO https://github.com/jixoai/keel/releases/download/v0.6.0/SHA256SUMS.txt
+curl -LO https://github.com/jixoai/keel/releases/download/v0.6.2/SHA256SUMS.txt
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing
 ```
 

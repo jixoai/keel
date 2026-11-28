@@ -14,7 +14,7 @@ something.
 
 | Number | Where | Meaning |
 |---|---|---|
-| product version | `cmd/keel/main.go:23` | the release (`0.2.0`); what `keel version` prints |
+| product version | `cmd/keel/main.go:23` | the release (`0.6.2`); what `keel version` prints |
 | HarnessAPI version | `harnessapi.APIVersion` | the `/v1` contract; a client pins the major and asks `/v1/capabilities` |
 
 The comment above the constant states the separation (`cmd/keel/main.go:20`), and `printVersion`
@@ -28,7 +28,7 @@ is built, it compares the tag to the binary's own report:
 
 ```bash
 # what the gate does, locally
-go run ./cmd/keel version          # prints: keel 0.6.0
+go run ./cmd/keel version          # prints: keel 0.6.2
 # tag must be v + that number, or the run fails before publishing
 ```
 
@@ -53,6 +53,10 @@ README; the archive adds `README.md` (`scripts/package-self-contained.sh`). `kee
 `KEEL_DSN`, no external PostgreSQL and no Docker; macOS `keel install` generates an ad-hoc signed
 `.app` from the same binary. **The downloaded binary is not code-signed**; on macOS clear the
 quarantine flag once: `xattr -dr com.apple.quarantine ./keel`.
+
+Windows assets are built by CI; v0.6.2 is the first release accepted on Windows 11 with both an
+ASCII and a Chinese `KEEL_HOME` (the procedure is in the repository's `docs/RUNBOOK.md`,
+Windows acceptance section). Do not call a Windows asset verified from a green build alone.
 
 The TUI is not a packaged artifact: `nsh package` has no `tui` target, so `keel tui` runs from a
 development host (`nsh run --target tui`) or an embedded `nsh-platform-tui`
@@ -120,7 +124,7 @@ Rules for the edit:
 GitHub is the origin; the same path suffix is served by mirrors for slow networks:
 
 ```bash
-VER=0.6.0
+VER=0.6.2
 BASE=https://github.com/jixoai/keel/releases/download/v$VER
 MIRROR=https://gh.fde2e.tweb.xin/jixoai/keel/releases/download/v$VER
 
@@ -191,7 +195,7 @@ already verified. Ship the fix as a new patch version.
 ## 9. Verifying a download
 
 ```bash
-VER=0.6.0
+VER=0.6.2
 curl -LO "https://github.com/jixoai/keel/releases/download/v$VER/SHA256SUMS.txt"
 curl -LO "https://github.com/jixoai/keel/releases/download/v$VER/keel-$VER-linux-amd64.tar.gz"
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing
