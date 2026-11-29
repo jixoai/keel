@@ -17,6 +17,7 @@ package pluginpkg
 import (
 	"fmt"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -165,6 +166,9 @@ type Manifest struct {
 	Requires []string `yaml:"requires,omitempty" json:"requires,omitempty"`
 	// Permissions declares the capabilities the plugin may use.
 	Permissions Permissions `yaml:"permissions,omitempty" json:"permissions,omitempty"`
+	// TrustedContext declares which tools require the host-signed invocation
+	// envelope and which closed-registry permission keys they may receive.
+	TrustedContext TrustedContext `yaml:"trusted_context,omitempty" json:"trustedContext,omitempty"`
 	// Entry describes how a sidecar (or a webview's backend) is executed.
 	Entry Entry `yaml:"entry,omitempty" json:"entry,omitempty"`
 	// Source is provenance: where the package came from.
@@ -520,6 +524,69 @@ func (p Permissions) Empty() bool {
 	return len(p.FS) == 0 && len(p.Net) == 0 && len(p.Secrets) == 0 && len(p.Tools) == 0
 }
 
+// TrustedContext is the plugin's install-approved declaration for the
+// host-signed `keel.invocation` envelope (change plugin-trusted-context).
+//
+// It carries no authority a plugin can add at runtime:
+//
+//	tools        the tools that require the envelope. A sidecar must negotiate
+//	             capabilities.trusted_context to activate them; there is no
+//	             args-only fallback.
+//	permissions  the host permission keys this plugin's trusted tools may
+//	             receive. Every key must exist in the host's closed registry at
+//	             install time; a plugin can narrow the effective set but never
+//	             register a new key.
+//
+// Domain ACLs (for example a Lens SourceAccount) are NOT declared here: the
+// plugin evaluates them itself against the envelope's trusted principal.
+type TrustedContext struct {
+	// Tools are the tools (declared in provides.tools) that require the
+	// envelope. Both the local name and the published `<id>.<local>` spelling
+	// are accepted.
+	Tools []string `yaml:"tools,omitempty" json:"tools,omitempty"`
+	// Permissions is the subset of the closed host permission registry the
+	// plugin will receive in the envelope.
+	Permissions []string `yaml:"permissions,omitempty" json:"permissions,omitempty"`
+}
+
+// Empty reports whether the plugin declares no trusted-context surface.
+func (t TrustedContext) Empty() bool { return len(t.Tools) == 0 && len(t.Permissions) == 0 }
+
+// HasTrustedContext reports whether at least one tool requires the host-signed
+// envelope. Only such a package receives the host-generated callback
+// environment; a legacy sidecar never sees the callback URL or service secret.
+func (m *Manifest) HasTrustedContext() bool {
+	return m != nil && len(m.TrustedContext.Tools) > 0
+}
+
+// RequiresTrustedContext reports whether a tool (in any spelling the host and
+// the sidecar use) is declared as requiring the envelope.
+func (m *Manifest) RequiresTrustedContext(tool string) bool {
+	if m == nil {
+		return false
+	}
+	for _, declared := range m.TrustedContext.Tools {
+		local := declared
+		if bare, ok := strings.CutPrefix(declared, m.ID+"."); ok {
+			local = bare
+		}
+		if declared == tool || local == tool || m.ID+"."+local == tool {
+			return true
+		}
+	}
+	return false
+}
+
+// TrustedPermissions returns the declared host permission subset, sorted.
+func (m *Manifest) TrustedPermissions() []string {
+	if m == nil {
+		return nil
+	}
+	out := append([]string(nil), m.TrustedContext.Permissions...)
+	sort.Strings(out)
+	return out
+}
+
 // Entry describes the executable side of a sidecar (or webview backend).
 type Entry struct {
 	// Command is the argv head (sidecar: required).
@@ -554,6 +621,11 @@ type Environment struct {
 	// KnownHookEvent reports membership in the closed hook-event set. Nil skips
 	// the closed-set check (used by pure manifest-syntax tests).
 	KnownHookEvent func(string) bool
+	// KnownPermissionKey reports membership in the host's closed permission
+	// registry. When set, a trusted_context.permissions declaration naming an
+	// unknown key is refused at install time: a plugin cannot register a host
+	// permission key. Nil skips the closed-registry check (pure syntax tests).
+	KnownPermissionKey func(string) bool
 	// KnownSlot resolves a slot id declared by an installed plugin. When set,
 	// a contribution to an unknown slot — or in a form the slot does not accept
 	// — is refused. Nil keeps validation to syntax + self-declared slots.
@@ -787,6 +859,7 @@ func (m *Manifest) Validate(env Environment) error {
 	m.validateProvides(errs, env, validKind)
 	m.validateRequires(errs, validID)
 	m.validatePermissions(errs)
+	m.validateTrustedContext(errs, env, validKind, validID)
 	m.validateEntry(errs, validKind)
 	m.validateSource(errs)
 	return errs.err()
@@ -799,7 +872,7 @@ func (m *Manifest) validateIdentity(errs *fieldSet) (validID, validVersion, vali
 	case !idPattern.MatchString(m.ID):
 		errs.add("id", "id %q must match ^[a-z][a-z0-9._-]{1,63}$", m.ID)
 	case ReservedPluginID(m.ID):
-		errs.add("id", "id %q is reserved: /skill:<name> is the builtin skill command family", m.ID)
+		errs.add("id", "id %q is reserved by the host", m.ID)
 	default:
 		validID = true
 	}
@@ -1570,6 +1643,76 @@ func (m *Manifest) validatePermissions(errs *fieldSet) {
 			errs.add(field, "tool permission %q must match %s", value, namePattern.String())
 		}
 	}
+}
+
+// validateTrustedContext checks the install-approved trusted-context
+// declaration: only an out-of-process carrier can declare it; every trusted
+// tool must exist in provides.tools; every permission key must be in the host's
+// closed registry when one is supplied.
+func (m *Manifest) validateTrustedContext(errs *fieldSet, env Environment, validKind, validID bool) {
+	declaration := m.TrustedContext
+	if declaration.Empty() {
+		return
+	}
+	if validKind && m.Kind != KindSidecar && m.Kind != KindWebview {
+		errs.add("trusted_context.tools", "trusted context is a sidecar/webview contract: kind %q cannot declare it", m.Kind)
+	}
+	seen := map[string]bool{}
+	for i, name := range declaration.Tools {
+		field := fmt.Sprintf("trusted_context.tools[%d]", i)
+		switch {
+		case strings.TrimSpace(name) == "":
+			errs.add(field, "tool name must not be empty")
+		case !namePattern.MatchString(name):
+			errs.add(field, "tool %q must match %s", name, namePattern.String())
+		case seen[name]:
+			errs.add(field, "tool %q is declared twice", name)
+		default:
+			seen[name] = true
+			if !m.declaresTool(name, validID) {
+				errs.add(field, "tool %q is not declared in provides.tools", name)
+			}
+		}
+	}
+	permissionSeen := map[string]bool{}
+	for i, key := range declaration.Permissions {
+		field := fmt.Sprintf("trusted_context.permissions[%d]", i)
+		switch {
+		case strings.TrimSpace(key) == "":
+			errs.add(field, "permission key must not be empty")
+		case !namePattern.MatchString(key):
+			errs.add(field, "permission key %q must match %s", key, namePattern.String())
+		case permissionSeen[key]:
+			errs.add(field, "permission key %q is declared twice", key)
+		default:
+			permissionSeen[key] = true
+			if env.KnownPermissionKey != nil && !env.KnownPermissionKey(key) {
+				errs.add(field, "permission key %q is not in the host's closed permission registry", key)
+			}
+		}
+	}
+	if len(declaration.Tools) == 0 && len(declaration.Permissions) > 0 {
+		errs.add("trusted_context.tools", "trusted_context.permissions requires at least one trusted tool")
+	}
+}
+
+// declaresTool reports whether name is part of provides.tools, accepting the
+// declared spelling or the `<id>.<local>` form of it.
+func (m *Manifest) declaresTool(name string, validID bool) bool {
+	for _, declared := range m.Provides.Tools {
+		if declared == name {
+			return true
+		}
+		if validID && m.ID+"."+declared == name {
+			return true
+		}
+		if validID {
+			if bare, ok := strings.CutPrefix(name, m.ID+"."); ok && bare == declared {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func (m *Manifest) validateEntry(errs *fieldSet, validKind bool) {

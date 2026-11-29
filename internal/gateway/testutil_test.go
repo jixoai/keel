@@ -86,6 +86,9 @@ type providerDecl struct {
 	usage      bool
 	// version overrides the negotiated protocol revision (for rejection tests).
 	version string
+	// trustedContext, when set, adds capabilities.trusted_context (for the
+	// plugin-trusted-context handshake tests).
+	trustedContext *ServerTrustedContextCapability
 }
 
 // fakeProvider is one end of a net.Pipe speaking the provider side.
@@ -210,6 +213,9 @@ func (p *fakeProvider) declare(decl providerDecl) {
 				provider["metering"] = string(decl.metering)
 			}
 		}
+		if decl.trustedContext != nil {
+			capabilities["trusted_context"] = decl.trustedContext
+		}
 		version := decl.version
 		if version == "" {
 			version = ProtocolVersion
@@ -333,6 +339,7 @@ func (p *fakeProvider) close() { _ = p.conn.Close() }
 // fixture is a connected client plus the provider behind it.
 type fixture struct {
 	conn      *Conn
+	handshake Handshake
 	tool      *ToolClient
 	agent     *AgentClient
 	provider  *fakeProvider
@@ -357,11 +364,13 @@ func newFixture(t *testing.T, opts ConnOptions, decl providerDecl) *fixture {
 		opts.RequestTimeout = 2 * time.Second
 	}
 	conn := NewConn(opts)
-	if _, err := conn.Connect(context.Background(), transport); err != nil {
+	handshake, err := conn.Connect(context.Background(), transport)
+	if err != nil {
 		t.Fatalf("connect: %v", err)
 	}
 	group := &fixture{
 		conn:      conn,
+		handshake: handshake,
 		provider:  provider,
 		transport: transport,
 		diags:     diags,

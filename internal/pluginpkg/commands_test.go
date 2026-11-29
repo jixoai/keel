@@ -270,4 +270,7 @@ func TestManifestReservedPluginID(t *testing.T) {
 	if !ReservedPluginID("skill") || ReservedPluginID("skills") {
 		t.Fatal("reserved plugin id grammar is wrong")
 	}
+	if !ReservedPluginID("keel.plugin-context") || ReservedPluginID("keel.plugin-contexts") {
+		t.Fatal("the callback audit subject must be a reserved plugin id")
+	}
 }

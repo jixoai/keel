@@ -143,7 +143,10 @@ func ReservedCommandNames() []string {
 // ReservedPluginIDs are plugin ids whose published command namespace would
 // collide with a builtin family. `skill` is reserved: its commands would be
 // published as `skill:<name>`, exactly the builtin `/skill:<name>` spelling.
-func ReservedPluginIDs() []string { return []string{"skill"} }
+// `keel.plugin-context` is the reserved audit subject for pre-auth trusted
+// callback refusals; allowing a real plugin to take that id would make its audit
+// rows indistinguishable from host callback rows.
+func ReservedPluginIDs() []string { return []string{"skill", "keel.plugin-context"} }
 
 // ReservedPluginID reports whether a plugin id is reserved by the command
 // contract.

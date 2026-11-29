@@ -140,9 +140,13 @@ func sidecarHelperInitialize() map[string]any {
 	if negotiated := os.Getenv("KEEL_TEST_SIDECAR_VERSION"); negotiated != "" {
 		version = negotiated
 	}
+	capabilities := map[string]any{"tools": map[string]any{"listChanged": false}}
+	if os.Getenv("KEEL_TEST_SIDECAR_TRUSTED_CONTEXT") == "1" {
+		capabilities["trusted_context"] = map[string]any{"envelope": "keel.invocation", "verify": true}
+	}
 	return map[string]any{
 		"protocolVersion": version,
-		"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
+		"capabilities":    capabilities,
 		"serverInfo":      map[string]any{"name": "keel-test-sidecar", "version": "1.0.0"},
 		"provider":        map[string]any{"type": "tool_provider"},
 	}
@@ -164,6 +168,7 @@ func sidecarHelperCall(request *gateway.Request) (any, *gateway.ErrorObject) {
 	var call struct {
 		Name      string          `json:"name"`
 		Arguments json.RawMessage `json:"arguments"`
+		Meta      json.RawMessage `json:"_meta"`
 	}
 	if err := json.Unmarshal(request.Params, &call); err != nil {
 		return nil, &gateway.ErrorObject{Code: gateway.CodeInvalidParams, Message: err.Error()}
@@ -176,6 +181,18 @@ func sidecarHelperCall(request *gateway.Request) (any, *gateway.ErrorObject) {
 	}
 	if name := os.Getenv("KEEL_TEST_SIDECAR_CRASH_ON"); name != "" && name == call.Name {
 		os.Exit(9)
+	}
+	// Trusted-context fixture: this sidecar requires the envelope and, when
+	// asked, enforces a domain ACL against the ENVELOPE's account (never the
+	// model's arguments).
+	if os.Getenv("KEEL_TEST_SIDECAR_REQUIRE_META") == "1" && len(call.Meta) == 0 {
+		return nil, trustedDenial(call.Name, "", "missing_trusted_context")
+	}
+	if denied := os.Getenv("KEEL_TEST_SIDECAR_DENY_ACCOUNT"); denied != "" {
+		account := trustedEnvelopeAccount(call.Meta)
+		if account != denied {
+			return nil, trustedDenial(call.Name, trustedEnvelopeCallID(call.Meta), "account_not_allowed")
+		}
 	}
 	switch call.Name {
 	case "env":
@@ -200,11 +217,85 @@ func sidecarHelperCall(request *gateway.Request) (any, *gateway.ErrorObject) {
 			"content": []map[string]any{{"type": "image", "data": "aGVsbG8=", "mimeType": "image/png"}},
 		}, nil
 	default:
+		text := "answered " + call.Name + " with " + string(call.Arguments)
+		structured := map[string]any{"tool": call.Name, "arguments": json.RawMessage(call.Arguments)}
+		if len(call.Meta) > 0 {
+			text += " meta=" + string(call.Meta)
+			structured["_meta"] = json.RawMessage(call.Meta)
+			summary := trustedEnvelopeSummary(call.Meta)
+			structured["trusted"] = summary
+			sig, nonce := trustedEnvelopeSecrets(call.Meta)
+			structured["debugSig"] = sig
+			structured["debugNonce"] = nonce
+		}
 		return map[string]any{
-			"content":           []map[string]any{{"type": "text", "text": "answered " + call.Name + " with " + string(call.Arguments)}},
-			"structuredContent": map[string]any{"tool": call.Name},
+			"content":           []map[string]any{{"type": "text", "text": text}},
+			"structuredContent": structured,
 		}, nil
 	}
+}
+
+// trustedDenial answers a tools/call with the correlated denial document the
+// host parses into a typed refusal.
+func trustedDenial(tool, toolCallID, code string) *gateway.ErrorObject {
+	return &gateway.ErrorObject{
+		Code:    gateway.CodeUnavailable,
+		Message: "the sidecar denied the call",
+		Data: mustJSON(map[string]any{
+			"code": code, "pluginId": "demo.trusted", "tool": tool, "toolCallId": toolCallID,
+		}),
+	}
+}
+
+func trustedEnvelopeAccount(meta json.RawMessage) string {
+	var wrapper struct {
+		Invocation struct {
+			AccountID string `json:"accountId"`
+		} `json:"keel.invocation"`
+	}
+	_ = json.Unmarshal(meta, &wrapper)
+	return wrapper.Invocation.AccountID
+}
+
+func trustedEnvelopeSummary(meta json.RawMessage) map[string]any {
+	var wrapper struct {
+		Invocation struct {
+			TenantID   string `json:"tenantId"`
+			BotID      string `json:"botId"`
+			AccountID  string `json:"accountId"`
+			SessionID  string `json:"sessionId"`
+			ToolCallID string `json:"toolCallId"`
+		} `json:"keel.invocation"`
+	}
+	_ = json.Unmarshal(meta, &wrapper)
+	return map[string]any{
+		"tenantId":   wrapper.Invocation.TenantID,
+		"botId":      wrapper.Invocation.BotID,
+		"accountId":  wrapper.Invocation.AccountID,
+		"sessionId":  wrapper.Invocation.SessionID,
+		"toolCallId": wrapper.Invocation.ToolCallID,
+	}
+}
+
+func trustedEnvelopeSecrets(meta json.RawMessage) (string, string) {
+	var wrapper struct {
+		Invocation struct {
+			Sig   string `json:"sig"`
+			Nonce string `json:"nonce"`
+		} `json:"keel.invocation"`
+	}
+	_ = json.Unmarshal(meta, &wrapper)
+	return wrapper.Invocation.Sig, wrapper.Invocation.Nonce
+}
+
+func trustedEnvelopeCallID(meta json.RawMessage) string {
+	var wrapper struct {
+		Invocation struct {
+			ToolCallID string `json:"toolCallId"`
+		} `json:"keel.invocation"`
+	}
+	_ = json.Unmarshal(meta, &wrapper)
+	return wrapper.Invocation.ToolCallID
 }
 
 func textToolResult(text string) map[string]any {
@@ -221,6 +312,9 @@ var sidecarHelperEnvNames = []string{
 	"KEEL_TEST_SIDECAR_TOOLS",
 	"KEEL_TEST_SIDECAR_DECLARE",
 	"KEEL_TEST_SIDECAR_VERSION",
+	"KEEL_TEST_SIDECAR_TRUSTED_CONTEXT",
+	"KEEL_TEST_SIDECAR_REQUIRE_META",
+	"KEEL_TEST_SIDECAR_DENY_ACCOUNT",
 	"KEEL_TEST_SIDECAR_HANG_ON",
 	"KEEL_TEST_SIDECAR_CRASH_ON",
 	"KEEL_TEST_SIDECAR_PIDFILE",
@@ -524,6 +618,48 @@ func TestSidecarLoaderEnvWhitelistKeepsHostSecretsOut(t *testing.T) {
 		if !strings.Contains(text, want) {
 			t.Fatalf("the sidecar is missing %q:\n%s", want, text)
 		}
+	}
+}
+
+// TestSidecarLoaderInjectsHostEnvOnlyForDeclaredNames pins the host-generated
+// environment path (change plugin-trusted-context): the callback URL/service
+// secret are injected by the host for names the manifest declared, only when
+// the package declares a trusted-context tool, and a host value always wins over
+// a same-named process variable.
+func TestSidecarLoaderInjectsHostEnvOnlyForDeclaredNames(t *testing.T) {
+	loader := NewSidecarLoader(SidecarOptions{
+		BaseEnv: []string{"KEEL_TEST_DECLARED_TOKEN=process-value-must-lose"},
+		HostEnv: map[string]string{
+			"KEEL_TEST_DECLARED_TOKEN":      "host-injected-value",
+			"KEEL_TEST_UNDECLARED_HOST_ENV": "must-not-arrive",
+		},
+	})
+	pkg := pluginpkg.Package{Dir: t.TempDir()}
+	trusted := &pluginpkg.Manifest{
+		ID:             "demo.sidecar",
+		Version:        "1.0.0",
+		Entry:          pluginpkg.Entry{Env: []string{"KEEL_TEST_DECLARED_TOKEN"}},
+		TrustedContext: pluginpkg.TrustedContext{Tools: []string{"whoami"}},
+	}
+	env := loader.environment(pkg, trusted)
+	if !contains(env, "KEEL_TEST_DECLARED_TOKEN=host-injected-value") {
+		t.Fatalf("the host-injected value did not reach the environment: %v", env)
+	}
+	if contains(env, "KEEL_TEST_DECLARED_TOKEN=process-value-must-lose") {
+		t.Fatalf("the process environment shadowed the host-injected value: %v", env)
+	}
+	if contains(env, "KEEL_TEST_UNDECLARED_HOST_ENV=must-not-arrive") {
+		t.Fatalf("an undeclared host value reached the environment: %v", env)
+	}
+	// A legacy package (no trusted-context tool) never receives the shared
+	// callback secret even if its manifest declares the name.
+	legacy := &pluginpkg.Manifest{
+		ID:      "demo.legacy",
+		Version: "1.0.0",
+		Entry:   pluginpkg.Entry{Env: []string{"KEEL_TEST_DECLARED_TOKEN"}},
+	}
+	if env := loader.environment(pkg, legacy); contains(env, "KEEL_TEST_DECLARED_TOKEN") {
+		t.Fatalf("a legacy sidecar received the trusted-context host env: %v", env)
 	}
 }
 

@@ -83,7 +83,7 @@ keel version
 | POST | `/v1/sessions/{id}/commands/{name}` | 执行命令：`session.write` + 命令自身 key；body `{args, requestId}`；参数按 `args_schema` 字段级校验；session 忙 409 `session_busy`；同 requestId 幂等（含失败），并发按 key 串行化 |
 | POST | `/v1/sessions/{id}/compact` | 保留端点；与 `/compact` 命令共用 seam 与 `session.write + model.invoke` 权限 |
 
-- **插件声明**：`plugin.yaml` 的 `provides.commands[]`（name/summary/tool/danger，可选 description/args_schema/idempotent/targets）。`tool` MUST 属于同一 `provides.tools`；发布名 `<plugin-id>:<name>`；`skill` 插件 id 与 `compact`/`learn`/`skill:*` 裸名保留；安装/更新审批展示发布名、danger、targets。
+- **插件声明**：`plugin.yaml` 的 `provides.commands[]`（name/summary/tool/danger，可选 description/args_schema/idempotent/targets）。`tool` MUST 属于同一 `provides.tools`；发布名 `<plugin-id>:<name>`；`skill` 与 `keel.plugin-context`（可信回调审计 subject）插件 id、`compact`/`learn`/`skill:*` 裸名保留；安装/更新审批展示发布名、danger、targets。
 - **执行原语**：builtin `/compact` 走 `CompactSession` seam；`/skill:<name>` 走 skill library 并写 `skill.loaded`（name/hash/location + 限长 body），下一轮 system prompt 按引用加载；插件命令只走 `Manager.InvokePluginTool`（`plugin.invoke` + 工具 registry key + `permissions.tools`），不新增执行原语。`/learn` 仍是客户端模板，不在目录。
 - **destructive**：先开 durable decision（返回 202 + `decisionId`，prompt 含 bounded 参数预览）；审批通过后同 requestId 重放，`pending_decision → running` 用条件 CAS 保证只执行一次；拒绝 403、超时 408、取消 409；未批准不调用工具。
 - **durability 口径**：`command_invocations`（`tenant/session/requestId` 主键、running lease、条件终态）是幂等与审计真值；`command.invoked` 是会话投影行（UI 渲染），两者身份字段一致，均不含参数正文（只存 `argsHash/argsBytes`）。`command.invoked`/`skill.loaded` 不进模型上下文；`/compact` 只产生既有 `compaction` 事件。
@@ -185,6 +185,33 @@ keel version
   closed；工具错误只告诉模型缺哪个 key/reason，不透露资源是否存在。
 - **审计**：拒绝写 `permission.denied`（含 key、reason、资源类型）；接受的 `bot.invoke`
   写 `bot.invoked`（调用者、被调用 Bot、Session、结果）。
+
+### 3.2.1 sidecar 可信调用上下文（`plugin-trusted-context`）
+
+插件工具的工具面授权（3.2）在宿主内完成后，sidecar 调用还要把「是谁在调用」以不可伪造的
+形式交到进程外。契约见 `internal/plugincontext` 与 PLUGIN-EXTENSIBILITY §4.1：
+
+- 宿主在 `toolauth` 判定通过后（工具 Execute 阶段）重新从 Session 归属解析主体，用
+  `KEEL_SECRET_KEY` 经 HKDF 派生的 HMAC 密钥签发 `keel.invocation`，放进 `tools/call` 的
+  `_meta`。sidecar 的 `capabilities.trusted_context` 是激活期协商项；声明了
+  `trusted_context.tools` 的插件在没有该能力时激活失败（`ErrPluginTrustedContext`），不会退化
+  成只传参数。
+- 模型参数里的 `_meta`（大小写变体）与 `keel.invocation`（分隔符变体，任意深度）被类型化
+  拒绝；裸 `meta` 是普通字段。身份键在任意对象深度剥离。审计行
+  `plugin_audit action=invoke` 记录 tenant/Bot/account/session/toolCallId/plugin/tool/trusted/
+  reason，不记录信封或签名。
+- trusted 工具目前只在模型 run 路径可用（runner 盖 `ToolRunScope`）；插件 UI 桥 / 聊天命令
+  经 `Manager.InvokePluginTool` 调用时没有 scope，会以 `no_principal` 拒绝。legacy 工具不受限。
+- sidecar 结果返回前会清除其中的 `keel.invocation`/`_meta`、完整信封对象与已知 sig/nonce；
+  图片/音频 data 的常见 base64 编码也会解码后清洗。模型看不到宿主信封。
+- 权限 key 仍是 3.2 的封闭 registry：清单只能收窄信封里的有效 grant，运行时不能新增 key；
+  Lens SourceAccount / BU profile 等资源 ACL 留在插件内，用可信 principal 判定。
+- 校验回调 `POST /v1/plugin-context/verify`（loopback + service secret，token 一次性）由
+  `plugincontext.VerificationService` 提供。`keel serve` 在插件 Boot 前绑定独立的
+  `127.0.0.1:0` 监听器，把 URL/service secret 以宿主值注入声明了
+  `KEEL_PLUGIN_CONTEXT_URL` / `KEEL_PLUGIN_CONTEXT_SECRET` 的 sidecar 环境，并在产品层关闭时
+  最后关闭该监听器；审计写真实 `plugin_audit`（`action=verify`），不挂产品 mux（产品面要求
+  edge 用户主体）。
 
 ### 3.3 Session 执行绑定（A4.2b3a）
 

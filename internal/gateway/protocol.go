@@ -23,18 +23,27 @@ const JSONRPCVersion = "2.0"
 
 // ProtocolVersion is the revision of the Keel external-provider protocol: its
 // method set, its lifecycle and its negotiation rules. Revisions are
-// date-based, like MCP's. The method semantics belong to this protocol, not to
-// MCP: only the transport, the framing and the request lifecycle are reused
-// from MCP (see README.md). A provider that does not know the requested
+// date-based, like MCP's. Revision 2026-11-29 adds the optional
+// `capabilities.trusted_context` handshake bit and the `_meta["keel.invocation"]`
+// invocation envelope on tools/call (change plugin-trusted-context). Both are
+// additive: a provider that negotiates the previous revision still activates
+// and keeps serving legacy tools, but it cannot serve a tool declared as
+// requiring trusted context. A provider that does not know the requested
 // revision answers with its own latest, and the client refuses to activate a
 // connection whose revision it cannot speak (external-gateway spec: initialize
 // negotiates the version, an incompatible version must not activate).
-const ProtocolVersion = "2026-11-07"
+const ProtocolVersion = "2026-11-29"
+
+// ProtocolVersionLegacyTools is the revision before trusted context. It stays
+// supported so a compiled sidecar that predates the capability keeps activating
+// for its legacy tools; trusted tools fail closed on it.
+const ProtocolVersionLegacyTools = "2026-11-07"
 
 // SupportedProtocolVersions lists the revisions a connection may settle on.
 // Ordered newest first, like internal/mcp's list.
 var SupportedProtocolVersions = []string{
 	ProtocolVersion,
+	ProtocolVersionLegacyTools,
 }
 
 // ClientName and ClientVersion identify this gateway in initialize. They are

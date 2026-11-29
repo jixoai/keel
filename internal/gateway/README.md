@@ -6,7 +6,9 @@
 > 本身的实现不在本包内（见 §7 契约）。
 
 依据：`openspec/changes/archive/keel-service-graph/specs/external-gateway/spec.md`（含 2026-11-07
-P0 收敛）与 `specs/ecosystem-adapters/spec.md`。协议版本常量：`ProtocolVersion = "2026-11-07"`。
+P0 收敛）与 `specs/ecosystem-adapters/spec.md`。协议版本常量：`ProtocolVersion = "2026-11-29"`
+（上一版 `2026-11-07` 仍在 `SupportedProtocolVersions`：legacy sidecar 可继续服务不需要可信上下文的
+工具）。
 
 ---
 
@@ -28,12 +30,32 @@ P0 收敛）与 `specs/ecosystem-adapters/spec.md`。协议版本常量：`Proto
 - 拒绝规则：`tool_provider` 必须声明 `capabilities.tools`；`agent_backend` 必须声明
   `capabilities.agent`；`tool_provider` 不得声明会话状态字段；未知 `stateOwner`/`metering` 拒绝。
 
+`2026-11-29` 增加可选 `capabilities.trusted_context`（仅 `tool_provider`）：
+
+```json
+"capabilities": {
+  "tools": {"listChanged": false},
+  "trusted_context": {"envelope": "keel.invocation", "verify": true}
+}
+```
+
+- 缺省（legacy）不报错：sidecar 仍可服务不要求可信上下文的工具；声明了
+  `trusted_context.tools` 的插件在没有该能力时**拒绝激活**（host 侧 typed
+  `ErrPluginTrustedContext`）。
+- `envelope` 空值等价 `keel.invocation`；其他值 => `invalid_capability` 握手失败。
+  `agent_backend` 声明该能力 => `invalid_capability`。
+- `verify=true` 表示 sidecar 可调用宿主校验回调（结构见 `internal/plugincontext`），
+  不表示它可以本地验签（sidecar 永远拿不到宿主密钥）。
+
 ### 1.2 工具面（仅 `tool_provider`，MCP 形状逐字复用）
 
 | 方法 | 说明 |
 |---|---|
 | `tools/list` | 工具目录；客户端跟 `nextCursor` 翻页（上限 1000 页 + 去重游标） |
-| `tools/call` | `{name,arguments}` → `{content[],structuredContent?,isError?}` |
+| `tools/call` | `{name,arguments,_meta?}` → `{content[],structuredContent?,isError?}` |
+
+`_meta` 是宿主组装的 MCP metadata；本协议只定义其中 `keel.invocation` 一项（change
+plugin-trusted-context）。模型参数里的 `_meta` 一律在宿主侧剥离/拒绝，不会到达这里。
 
 工具调用结果**回到调用方**，由内核 `Commit` 记账；provider 永远拿不到账本写权限。
 
