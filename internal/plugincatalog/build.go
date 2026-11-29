@@ -21,10 +21,14 @@ import (
 // the official gates (extensibility documents and a display name).
 //
 // The result is sorted; Marshal it for the checked-in document.
-func Build(packagesRoot, keelVersion string, community []CommunityEntry) (Catalog, error) {
+func Build(packagesRoot, keelVersion, sourceRef string, community []CommunityEntry) (Catalog, error) {
 	keelVersion = strings.TrimSpace(keelVersion)
 	if keelVersion == "" {
 		return Catalog{}, errors.New("a running keel version is required for the catalog version gate")
+	}
+	sourceRef = strings.TrimSpace(sourceRef)
+	if problem := sourceRefProblem(sourceRef); problem != "" {
+		return Catalog{}, errors.New(problem)
 	}
 	entries, err := os.ReadDir(packagesRoot)
 	if err != nil {
@@ -63,7 +67,7 @@ func Build(packagesRoot, keelVersion string, community []CommunityEntry) (Catalo
 		if err := manifest.CheckEngines(keelVersion); err != nil {
 			return Catalog{}, fmt.Errorf("%s: %w", dir, err)
 		}
-		projected := entryForPackage(pkg, "plugins", catalogRef(keelVersion))
+		projected := entryForPackage(pkg, "plugins", sourceRef)
 		official = append(official, projected)
 	}
 	catalog := Catalog{Schema: Schema, Official: official, Community: append([]CommunityEntry(nil), community...)}
@@ -101,13 +105,35 @@ func entryForPackage(pkg pluginpkg.Package, packagesDir, ref string) OfficialEnt
 	}
 }
 
-// catalogRef is the release ref the catalog's source URLs pin. A version tag is
-// stable for the release that generated the catalog; a branch would drift.
-func catalogRef(keelVersion string) string {
-	if strings.HasPrefix(keelVersion, "v") {
-		return keelVersion
+// sourceRefProblem validates the explicit tree ref recorded in the catalog. It
+// must identify the commit/tag whose package trees were hashed; it is never
+// derived from the host version or a branch. A full lowercase commit or a git
+// ref-safe tag is accepted.
+func sourceRefProblem(ref string) string {
+	if ref == "" {
+		return "source ref is required: pass the commit or tag whose package trees were hashed"
 	}
-	return "v" + keelVersion
+	if containsBadControls(ref) || strings.ContainsAny(ref, " \t\r\n") {
+		return "source ref must not contain whitespace or control characters"
+	}
+	if isFullCommit(ref) {
+		return ""
+	}
+	if ref == "." || ref == ".." || strings.HasPrefix(ref, "-") || strings.HasPrefix(ref, "/") ||
+		strings.HasSuffix(ref, "/") || strings.Contains(ref, "..") || strings.Contains(ref, "//") {
+		return fmt.Sprintf("source ref %q is not a commit or tag", ref)
+	}
+	for _, r := range ref {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '.', r == '_', r == '-', r == '/':
+		default:
+			return fmt.Sprintf("source ref %q is not a commit or tag", ref)
+		}
+	}
+	if len(ref) > 100 {
+		return "source ref must be at most 100 characters"
+	}
+	return ""
 }
 
 // capabilitiesOf projects a manifest's declared surface onto the names a model
@@ -221,7 +247,14 @@ func Check(packagesRoot, path, keelVersion string) ([]Problem, error) {
 	if err != nil {
 		return nil, err
 	}
-	generated, err := Build(packagesRoot, keelVersion, existing.Community)
+	if len(existing.Official) == 0 {
+		return nil, fmt.Errorf("%s: catalog has no official entries", path)
+	}
+	sourceRef := strings.TrimSpace(existing.Official[0].Source.Ref)
+	if sourceRef == "" {
+		return nil, fmt.Errorf("%s: catalog has no source ref to rebuild against", path)
+	}
+	generated, err := Build(packagesRoot, keelVersion, sourceRef, existing.Community)
 	if err != nil {
 		return nil, err
 	}

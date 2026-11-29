@@ -46,11 +46,20 @@ import (
 
 func main() {
 	root := flag.String("root", "plugins", "directory whose immediate subdirectories are plugin packages")
-	official := flag.Bool("official", false, "apply the official package gate (name + extensibility documents); default for -root plugins")
+	official := flag.Bool("official", false, "apply the official package gate (name + extensibility documents); default for -root plugins unless explicitly set")
 	keelVersion := flag.String("keel-version", "0.1.0", "running keel version used by the engines.keel gate")
 	timeout := flag.Duration("timeout", 20*time.Second, "handshake + tools/list budget per sidecar")
 	flag.Parse()
-	officialGate := *official || filepath.Clean(*root) == "plugins"
+	officialSet := false
+	flag.Visit(func(f *flag.Flag) {
+		if f.Name == "official" {
+			officialSet = true
+		}
+	})
+	officialGate := *official
+	if !officialSet && filepath.Clean(*root) == "plugins" {
+		officialGate = true
+	}
 
 	dirs, err := packageDirs(*root)
 	if err != nil {

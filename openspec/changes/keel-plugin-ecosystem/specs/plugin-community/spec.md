@@ -8,8 +8,9 @@
 每个社区条目 MUST 显式声明 `support: "community"` 与 `endorsed: false`；缺失
 `endorsed` 或写成 `true` MUST 被拒绝。社区 `id` MUST 合法且 MUST NOT 等于 `keel`
 或以 `keel.` 开头（官方命名空间保留），MUST NOT 与 official 或其他社区条目重复。
-社区 `capabilities.tools` MUST 以归一后的条目 id 为前缀，`commands` MUST 是
-`<id>:<name>`，`slots`/`triggers` MUST 带 `<id>.` 命名空间，`hooks` MUST 在闭集内。
+社区 `capabilities.tools` MUST 以归一后的条目 id 为前缀且后缀非空，`commands` MUST 是
+`<id>:<name>`（name 匹配命令文法），`slots`/`triggers` MUST 带 `<id>.` 命名空间且后缀
+非空，`hooks` MUST 在闭集内。
 CLI 与 API MUST 分开呈现两个数组，社区展示 MUST 明确「listed, not endorsed, not
 supported by Keel」。
 
@@ -31,8 +32,9 @@ supported by Keel」。
 `source.repo`/`source.url`（不得带 userinfo）、完整 40 位小写 `source.commit`、
 `license`、`author`、`artifact {url,name,size}`（url 为 https、name 非空、size 为正），
 以及 `integrity`（`algorithm: sha256`，`scope: release-archive`，64 位小写 hex）。
-`source.url` MUST 指向 `source.repo` 中 `source.commit` 的 tree/commit。
-`version` MUST 是 semver。所有文本字段 MUST 拒绝 C0/C1 控制字符与 bidi 覆盖字符。
+`source.url` MUST 精确等于 `source.repo` 中 `source.commit` 的 tree 或 commit URL。
+`version` MUST 是 semver。所有文本字段 MUST 拒绝 C0/C1 控制字符、bidi 覆盖/标记、
+零宽字符与其它不可见格式字符。
 更新 MUST 表现为新版本/新 commit/新 digest，MUST NOT 静默改写已发布条目的来源。
 
 #### Scenario: 浮动引用被拒

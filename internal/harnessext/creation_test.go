@@ -900,8 +900,8 @@ func TestCreationScaffoldCapsNameAtEightyRunes(t *testing.T) {
 	if manifest.Description != purpose {
 		t.Fatalf("description = %q, want %q", manifest.Description, purpose)
 	}
-	if manifest.Provides.UI == nil || manifest.Provides.UI.Title != string([]rune(title)[:80]) {
-		t.Fatalf("ui title = %+v", manifest.Provides.UI)
+	if manifest.Provides.UI == nil || manifest.Provides.UI.Title != title {
+		t.Fatalf("ui title = %+v, want the 81-rune title preserved", manifest.Provides.UI)
 	}
 
 	// An omitted title falls back to the purpose; a long purpose is capped at
@@ -917,6 +917,9 @@ func TestCreationScaffoldCapsNameAtEightyRunes(t *testing.T) {
 	manifest = readScaffoldedManifest(t, filepath.Join(dir, "plugin.yaml"))
 	if got := len([]rune(manifest.Name)); got != 80 {
 		t.Fatalf("defaulted manifest name runes = %d, want 80", got)
+	}
+	if manifest.Provides.UI == nil || manifest.Provides.UI.Title != longPurpose {
+		t.Fatalf("defaulted ui title = %+v, want the 120-rune purpose", manifest.Provides.UI)
 	}
 	if manifest.Description != longPurpose {
 		t.Fatalf("description was not preserved: %q", manifest.Description)

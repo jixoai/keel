@@ -573,17 +573,21 @@ func (c *creationPlugin) scaffold(ctx context.Context, _ string, raw json.RawMes
 	if title == "" {
 		title = purpose
 	}
-	// The manifest display name is capped at 80 runes (the template renders it
-	// as plugin.yaml `name`); the UI title keeps its 128-rune budget. Capping
-	// here means a default title taken from a long purpose never produces a
-	// package the real validator rejects.
-	if len([]rune(title)) > 80 {
-		title = string([]rune(title)[:80])
+	// The UI title keeps its 128-rune budget; the manifest display name is a
+	// separate value capped at 80. Capping both here means a default title
+	// taken from a long purpose never produces a package the real validator
+	// rejects while the panel still gets the longer title.
+	if len([]rune(title)) > 128 {
+		title = string([]rune(title)[:128])
+	}
+	name := title
+	if len([]rune(name)) > 80 {
+		name = string([]rune(name)[:80])
 	}
 
 	vars := templates.Vars{
 		ID:            id,
-		Name:          title,
+		Name:          name,
 		Title:         title,
 		Description:   purpose,
 		Tool:          tool,

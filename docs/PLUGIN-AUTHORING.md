@@ -77,12 +77,12 @@ source: { type: builtin|local|git|npm, path?, url?, ref?, package? }
 规则：
 
 - **未知字段一律拒绝**（`KnownFields(true)`），重复键、第二个 YAML 文档同样拒绝。
-- `id` 必须匹配 `^[a-z][a-z0-9._-]{1,63}$`；`keel.*` 是官方命名空间，社区列表不得使用
-  （见 §9）。
+- `id` 必须匹配 `^[a-z][a-z0-9._-]{1,63}$`；**精确的 `keel` 与 `keel.*`** 是官方命名
+  空间，社区列表不得使用（见 §9）。
 - `version` 必须是 `MAJOR.MINOR.PATCH`，可带 prerelease/build；不宽松接受 `v` 前缀或
   两段版本。
 - `name` 是一行展示名，≤80 字符；官方包（`keel plugin validate --official` 与官方发布门）
-  MUST 声明。
+  MUST 声明。模板的 `ui.title` 与 `name` 分开：标题保留 128 字符预算，`name` 单独截到 80。
 - `description` 必填、单行、≤1024 字符；不要塞营销文案，写清能力与边界。
 - `kind` 与 `layer` 正交：`webview→ui`、`sidecar→provider`、`in-process→harness` 是缺省；
   显式 `layer` 必须与承载方式相容（如 `ui` 只能 webview，`provider` 不能 in-process）。
@@ -91,6 +91,9 @@ source: { type: builtin|local|git|npm, path?, url?, ref?, package? }
   但当前宿主还不能真正装载它；`availability_note` 必须单行说明为什么、替代路径是什么。
   目录/API 会把它列为 deferred，不得当可安装项展示。
 - `source` 是来源事实（`builtin|local|git|npm`）；安装/审计记录它，`source` 不是权限。
+- 本 change 新增的 `name`/`availability` 与理解它们的宿主**同批发布**（lockstep）：不要把
+  含这些字段的官方包安装到更旧的宿主；旧宿主会以未知字段拒绝。第三方包不得使用
+  `availability`。
 
 ### 3.1 扩展面文档
 
@@ -205,8 +208,12 @@ keel plugin catalog --check    # CI 模式；漂移即非零
   同源；社区条目记录 `artifact {url,name,size}` 与发布者自报的 SHA-256
   （`scope: release-archive`）。Keel 不下载社区产物、不独立验证校验和、不验证签名。
 - **来源**：`source` 记录 git/local/npm 事实；官方目录的 `source.path` 必须等于
-  `plugins/<id>`，`source.ref` 是**固定 release tag/commit**（不是分支），`source.url`
-  指向该 ref 的包目录；community 条目的 `source.url` 必须指向其 `source.commit`。
+  `plugins/<id>`（与 `--plugins` 文件系统根无关），`source.ref` 是**生成时包树的
+  commit/tag**（不是宿主版本、不是分支），`source.url` 精确指向该 ref 的包目录；
+  community 条目的 `source.url` 必须精确等于其 `source.commit` 的 tree/commit URL。
+- **生成顺序**：先提交包变更但不提交目录 → `keel plugin catalog --write --source-ref
+  $(git rev-parse HEAD)` → 再提交 `plugins/catalog.json`。这样 ref 指向父提交，包树与
+  digest 一致；`--check` 读取目录里的 ref 重建并比对，不把 ref 当宿主版本。
 - **签名**：当前没有作者密钥签名基础设施；不要声称已签名。发布二进制走 GitHub Release
   的 SHA-256 校验；插件包走包树 hash + durable 审批。
 - **发布清单**：官方包必须有 README（能力、参数、权限、边界）、扩展面文档、测试；目录条目

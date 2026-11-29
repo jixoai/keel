@@ -41,11 +41,14 @@ plugins/catalog.json              checked-in, reviewable, deterministic
         └── keel plugin catalog --check   (CI; rebuild + per-entry compare)
 ```
 
-- **Official entries are generated.** `Build` scans `<root>/*/plugin.yaml`,
-  loads each package with `pluginpkg.LoadDir` (strict YAML, field validation,
-  tree checks, extensibility cross-check), applies `Manifest.CheckEngines`, and
-  projects the declaration into an entry. `--check` rebuilds and compares each
-  entry; a hand edit or an unregenerated package change fails CI.
+- **Official entries are generated.** `Build` takes an explicit `sourceRef`
+  (the commit/tag whose package trees were hashed) separately from the host
+  version, scans `<root>/*/plugin.yaml`, loads each package with
+  `pluginpkg.LoadDir` (strict YAML, field validation, tree checks,
+  extensibility cross-check), applies `Manifest.CheckEngines`, and projects the
+  declaration into an entry. `--write` requires `--source-ref`; `--check` uses
+  the ref recorded in the catalog and rebuilds against the current tree. A hand
+  edit or an unregenerated package change fails CI.
 - **Community entries are curated** in the same file and preserved by `--write`.
   They are validated by the same package, but not regenerated: their source is
   an external repository, not a local package.

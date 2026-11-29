@@ -68,3 +68,25 @@ Review of `8e49e629` returned FAIL with two P1s; both are fixed with regressions
   embedded catalog; official `source.path` equals `plugins/<id>` and URLs pin `source.ref`
 - [x] P2: count assertions no longer hard-code 4/0; `verifypkg` has `-official` and only requires the
   official name/extensibility gate for the default `plugins` root; docs aligned; CI step renamed
+
+## 7. Source-ref review fixes (2026-11-29)
+
+Review of `69f00724` found the catalog `source.ref` was the host version
+(`v0.6.2`) while the hashed package trees were later commits.
+
+- [x] `plugincatalog.Build` takes an explicit `sourceRef` separate from the host
+  version; every official entry's `Source.Ref` is that ref and the URL is exact
+- [x] `keel plugin catalog --write` requires `--source-ref <tag|commit>`;
+  `--check` reads the ref recorded in the catalog, rebuilds against the current
+  tree and uses `--keel-version` only for the engines gate
+- [x] Documented the order: commit package changes without the catalog, run
+  `keel plugin catalog --write --source-ref $(git rev-parse HEAD)`, commit the
+  catalog; the ref points at the parent commit whose tree was hashed
+- [x] Tests: explicit ref/URL, ref shape, git fixture commit↔tree hash, and the
+  embedded-catalog test uses its own host-version constant instead of deriving
+  it from `Source.Ref`
+- [x] P2s: UI title 128 vs name 80 preserved; exact namespace suffix and exact
+  source URL; invisible/format controls rejected; exact `keel` documented;
+  two-catalog hash coupling documented; official-field lockstep documented;
+  `verifypkg -official` explicit tri-state; custom `--plugins` root documented
+  as keeping canonical `plugins/<id>` source paths

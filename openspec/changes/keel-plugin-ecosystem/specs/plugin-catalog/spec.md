@@ -22,9 +22,11 @@ MUST NOT 手工编辑。生成与校验 MUST 复用安装路径的清单解析�
 每个 official 条目 MUST 包含 `id`、`name`、`version`、`description`、`kind`、
 `layer`、`status`（`available|deferred`）、`engines`、`requires`、
 `capabilities`（发布后的 tools/hooks/triggers/commands/cli/providers/slots）、
-`permissions`、`source` 与 `integrity`；`source.path` MUST 等于 `plugins/<id>`，
-`source.ref` MUST 是固定 release tag/commit（不是分支），`source.url` MUST 指向该 ref；
-`integrity` MUST 是包树 SHA-256（`algorithm: sha256`，`scope: package-tree`）。
+`permissions`、`source` 与 `integrity`；`source.path` MUST 等于 `plugins/<id>`（与
+`--plugins` 文件系统根无关）。`source.ref` MUST 是**生成时被 hash 的包树所在的
+commit/tag**，MUST NOT 由宿主版本或分支推导；同一目录所有 official 条目 MUST 使用同一个
+ref；`source.url` MUST 精确等于该 ref 的 `plugins/<id>` 路径。`integrity` MUST 是包树
+SHA-256（`algorithm: sha256`，`scope: package-tree`）。
 `capabilities.tools` MUST 是模型实际调用的 wire-safe 发布名，而不是 sidecar 的本地名。
 
 #### Scenario: 发布名进入目录
@@ -56,7 +58,17 @@ MUST 复用 `plugin.read` 权限，且 MUST 在没有插件管理器的部署上
 目录生成与校验 MUST 对每个 official 包执行当前宿主版本的 `engines.keel` 门；
 不兼容 MUST 失败并指出包 id、区间与运行版本。`engines.keel` 的**语法** MUST 在
 没有宿主版本时也被校验（API 的只读校验路径）。条目 `integrity.digest` MUST 与
-重新计算出的包树 hash 一致；不一致 MUST 视为目录漂移。
+重新计算出的包树 hash 一致；不一致 MUST 视为目录漂移。`--write` MUST 要求显式
+`--source-ref <tag|commit>`；`--check` MUST 读取目录中记录的 ref 重建并比对，
+MUST NOT 从 ref 推导宿主版本。
+
+#### Scenario: 显式 source-ref
+- **WHEN** 提交包变更后运行 `keel plugin catalog --write --source-ref $(git rev-parse HEAD)`
+- **THEN** 目录的 `source.ref` 是该提交，digest 是该提交树中包目录的 hash；随后提交目录
+
+#### Scenario: 缺少 source-ref
+- **WHEN** 运行 `keel plugin catalog --write` 而没有 `--source-ref`
+- **THEN** 命令拒绝写入并以用法错误退出，不猜 `main` 或宿主版本
 
 #### Scenario: 版本不兼容
 - **WHEN** 用 `--keel-version 2.0.0` 生成一个 `engines.keel: ">=0.1.0 <1.0.0"` 的包目录

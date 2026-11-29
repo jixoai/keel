@@ -21,6 +21,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -179,6 +180,13 @@ type CommunityEntry struct {
 	Endorsed *bool `json:"endorsed"`
 }
 
+// Community namespace suffixes are a closed grammar: a bare namespace (for
+// example `acme.demo:`) or a different command family is not a listing.
+var (
+	communityCommandPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
+	communitySlotPattern    = regexp.MustCompile(`^[a-z][a-z0-9._-]{2,127}$`)
+)
+
 // Problem is one catalog validation failure.
 type Problem struct {
 	Field   string `json:"field"`
@@ -207,6 +215,7 @@ func Validate(catalog Catalog, keelVersion string) []Problem {
 		add("official", "at least one official package is required")
 	}
 	officialIDs := map[string]bool{}
+	officialRef := ""
 	for index, entry := range catalog.Official {
 		field := fmt.Sprintf("official[%d]", index)
 		validateID(&problems, field+".id", entry.ID)
@@ -214,6 +223,11 @@ func Validate(catalog Catalog, keelVersion string) []Problem {
 			add(field+".id", "id %q is listed twice", entry.ID)
 		}
 		officialIDs[entry.ID] = true
+		if officialRef == "" {
+			officialRef = entry.Source.Ref
+		} else if entry.Source.Ref != officialRef {
+			add(field+".source.ref", "all official entries must pin the same ref (have %q and %q)", officialRef, entry.Source.Ref)
+		}
 		validateText(&problems, field+".name", entry.Name, 80, "name")
 		validateVersion(&problems, field+".version", entry.Version)
 		validateText(&problems, field+".description", entry.Description, 1024, "description")
@@ -250,10 +264,11 @@ func Validate(catalog Catalog, keelVersion string) []Problem {
 		if strings.TrimSpace(entry.Source.Ref) == "" {
 			add(field+".source.ref", "source.ref must pin a release tag or commit")
 		}
-		if parsed := validateHTTPSURL(&problems, field+".source.url", entry.Source.URL); parsed != nil {
-			if entry.Source.Ref != "" && !strings.Contains(parsed.Path, "/tree/"+entry.Source.Ref+"/"+wantPath) {
-				add(field+".source.url", "source.url must be pinned to ref %q and path %q", entry.Source.Ref, wantPath)
-			}
+		wantURL := "https://github.com/jixoai/keel/tree/" + entry.Source.Ref + "/" + wantPath
+		if entry.Source.Ref != "" && entry.Source.URL != wantURL {
+			add(field+".source.url", "source.url must equal %q", wantURL)
+		} else {
+			validateHTTPSURL(&problems, field+".source.url", entry.Source.URL)
 		}
 		validateIntegrity(&problems, field+".integrity", entry.Integrity, "package-tree")
 		validateCapabilities(&problems, field+".capabilities", entry.ID, entry.Capabilities, false)
@@ -306,9 +321,11 @@ func Validate(catalog Catalog, keelVersion string) []Problem {
 			add(field+".source.commit", "source.commit must be a full 40-character commit SHA")
 		}
 		if parsed := validateHTTPSURL(&problems, field+".source.url", entry.Source.URL); parsed != nil && entry.Source.Repo != "" {
-			if !strings.HasPrefix(entry.Source.URL, strings.TrimSuffix(entry.Source.Repo, "/")+"/tree/"+entry.Source.Commit) &&
-				!strings.HasPrefix(entry.Source.URL, strings.TrimSuffix(entry.Source.Repo, "/")+"/commit/"+entry.Source.Commit) {
-				add(field+".source.url", "source.url must point at source.commit in source.repo")
+			repo := strings.TrimSuffix(entry.Source.Repo, "/")
+			wantTree := repo + "/tree/" + entry.Source.Commit
+			wantCommit := repo + "/commit/" + entry.Source.Commit
+			if entry.Source.URL != wantTree && entry.Source.URL != wantCommit {
+				add(field+".source.url", "source.url must equal %q or %q", wantTree, wantCommit)
 			}
 		}
 		validateText(&problems, field+".license", entry.License, 64, "license")
@@ -350,7 +367,10 @@ func containsBadControls(value string) bool {
 		switch {
 		case r < 0x20, r == 0x7f, r >= 0x80 && r <= 0x9f:
 			return true
-		case r == 0x200e, r == 0x200f, r >= 0x202a && r <= 0x202e, r >= 0x2066 && r <= 0x2069:
+		case r == 0x00ad, r == 0x061c, r == 0x180e, r == 0x200b, r == 0x200c, r == 0x200d,
+			r == 0x200e, r == 0x200f, r >= 0x202a && r <= 0x202e, r == 0x2060,
+			r >= 0x2061 && r <= 0x2064, r >= 0x2066 && r <= 0x2069, r == 0xfeff,
+			r >= 0xfff9 && r <= 0xfffb:
 			return true
 		}
 	}
@@ -401,7 +421,7 @@ func validateCapabilities(problems *[]Problem, field, owner string, capabilities
 		switch {
 		case !pluginpkg.ValidPublishedToolName(tool):
 			*problems = append(*problems, Problem{Field: fmt.Sprintf("%s.tools[%d]", field, index), Message: fmt.Sprintf("tool %q is not wire safe", tool)})
-		case community && !strings.HasPrefix(tool, toolPrefix):
+		case community && (!strings.HasPrefix(tool, toolPrefix) || len(tool) == len(toolPrefix)):
 			*problems = append(*problems, Problem{Field: fmt.Sprintf("%s.tools[%d]", field, index), Message: fmt.Sprintf("community tool %q must be namespaced under %q", tool, toolPrefix)})
 		}
 	}
@@ -411,7 +431,7 @@ func validateCapabilities(problems *[]Problem, field, owner string, capabilities
 		}
 	}
 	for index, trigger := range capabilities.Triggers {
-		if community && !strings.HasPrefix(trigger, owner+".") {
+		if community && (!strings.HasPrefix(trigger, owner+".") || len(trigger) == len(owner+".")) {
 			*problems = append(*problems, Problem{Field: fmt.Sprintf("%s.triggers[%d]", field, index), Message: fmt.Sprintf("community trigger %q must carry the entry namespace %q", trigger, owner+".")})
 		}
 	}
@@ -419,7 +439,7 @@ func validateCapabilities(problems *[]Problem, field, owner string, capabilities
 		switch {
 		case !strings.Contains(command, ":"):
 			*problems = append(*problems, Problem{Field: fmt.Sprintf("%s.commands[%d]", field, index), Message: fmt.Sprintf("command %q must be published as <plugin>:<name>", command)})
-		case community && !strings.HasPrefix(command, owner+":"):
+		case community && (!strings.HasPrefix(command, owner+":") || !communityCommandPattern.MatchString(strings.TrimPrefix(command, owner+":"))):
 			*problems = append(*problems, Problem{Field: fmt.Sprintf("%s.commands[%d]", field, index), Message: fmt.Sprintf("community command %q must start with %q", command, owner+":")})
 		}
 	}
@@ -430,7 +450,7 @@ func validateCapabilities(problems *[]Problem, field, owner string, capabilities
 	}
 	if community {
 		for index, slot := range capabilities.Slots {
-			if !strings.HasPrefix(slot, owner+".") {
+			if !strings.HasPrefix(slot, owner+".") || len(slot) == len(owner+".") || !communitySlotPattern.MatchString(slot) {
 				*problems = append(*problems, Problem{Field: fmt.Sprintf("%s.slots[%d]", field, index), Message: fmt.Sprintf("community slot %q must carry the entry namespace %q", slot, owner+".")})
 			}
 		}

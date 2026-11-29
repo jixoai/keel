@@ -9,8 +9,11 @@
 available）及 `availability_note`（deferred 时必填、否则禁止）MUST 由
 `Manifest.Validate` 校验。`availability`/`availability_note` MUST 只允许官方包
 （官方门）；第三方清单携带它们 MUST 被拒绝。`name`/`description`/`availability_note`
-MUST 是单行。官方包门（`RequireName` + `RequireExtensibility`）MUST 要求 `name`、
+MUST 是单行。`ui.title` 的 128 字符预算与 `name` 的 80 字符上限 MUST 分开保留。
+官方包门（`RequireName` + `RequireExtensibility`）MUST 要求 `name`、
 `EXTENSIBILITY.md` 与 `extensibility.json`；第三方安装路径 MUST NOT 要求这些字段。
+使用 `name`/`availability` 的官方包 MUST 与理解这些字段的宿主同批发布（lockstep），
+文档 MUST 说明不能把这类包回移到更旧宿主。
 
 #### Scenario: 官方包缺展示名
 - **WHEN** 一个官方包没有 `name` 而运行 `keel plugin validate --official`

@@ -109,10 +109,11 @@ sidecar 入口、环境变量白名单、权限声明按作者标准执行。
   Keel 不下载产物、不独立验证、不验证签名。
 - `status ∈ listed|reviewed|delisted`；`support` 固定 `community`；`endorsed` 必须**出现**
   且为 `false`（缺失或 true 都是硬拒绝）。
-- `capabilities.tools` 必须是 wire-safe 发布名，且以 `<归一后的 id>_` 开头；
-  `commands` 必须是 `<id>:<name>`；`slots` 必须以 `<id>.` 开头；`triggers` 必须以
-  `<id>.` 开头；`hooks` 必须在闭集内。这样社区条目不能冒充其他插件或内建工具名。
-- 所有文本字段拒绝 C0/C1 控制字符与 bidi 覆盖字符。
+- `capabilities.tools` 必须是 wire-safe 发布名，且以 `<归一后的 id>_` 开头且后缀非空；
+  `commands` 必须是 `<id>:<name>`（name 匹配 `^[a-z][a-z0-9-]{0,31}$`）；`slots` 必须
+  以 `<id>.` 开头且后缀非空；`triggers` 必须以 `<id>.` 开头且后缀非空；`hooks` 必须在
+  闭集内。这样社区条目不能冒充其他插件或内建工具名。
+- 所有文本字段拒绝 C0/C1 控制字符、bidi 覆盖/标记、零宽字符与其它不可见格式字符。
 
 ## 4. 提交流程
 
@@ -157,7 +158,8 @@ sidecar 入口、环境变量白名单、权限声明按作者标准执行。
 - **来源**：公开仓库 + 固定 commit；条目 `commit` 与审查时的代码一致。
 - **完整性**：发布产物的 SHA-256 是发布者自报值；维护者只核对字段，不下载或独立验证。
   不接受「latest」或分支等浮动引用。
-- **命名**：不得冒充官方（`keel.*`、官方图标/名称）；`name` 不暗示 Keel 背书。
+- **命名**：不得冒充官方（精确的 `keel`、`keel.*`、官方图标/名称）；`name` 不暗示
+  Keel 背书。
 - **变更**：新版本 = 新 commit + 新 digest；旧条目不得静默改指向。
 
 `status: reviewed` 只表示列表审查完成；它不表示 Keel 审计了代码，也不改变

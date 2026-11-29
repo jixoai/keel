@@ -216,7 +216,7 @@ extensibility:
 		t.Fatal(err)
 	}
 	var stdout, stderr bytes.Buffer
-	code := runPluginCmd([]string{"catalog", "--write", "--plugins", root, "--path", catalogPath, "--keel-version", "0.6.2"}, &stdout, &stderr)
+	code := runPluginCmd([]string{"catalog", "--write", "--source-ref", "0123456789abcdef0123456789abcdef01234567", "--plugins", root, "--path", catalogPath, "--keel-version", "0.6.2"}, &stdout, &stderr)
 	if code != 0 {
 		t.Fatalf("catalog --write = %d stdout=%s stderr=%s", code, stdout.String(), stderr.String())
 	}
@@ -264,7 +264,7 @@ extensibility:
 	})
 	catalogPath := filepath.Join(t.TempDir(), "catalog.json")
 	var stdout, stderr bytes.Buffer
-	code := runPluginCmd([]string{"catalog", "--write", "--plugins", root, "--path", catalogPath, "--keel-version", "0.6.2"}, &stdout, &stderr)
+	code := runPluginCmd([]string{"catalog", "--write", "--source-ref", "0123456789abcdef0123456789abcdef01234567", "--plugins", root, "--path", catalogPath, "--keel-version", "0.6.2"}, &stdout, &stderr)
 	if code != 1 || !strings.Contains(stderr.String(), "provides.hooks[0]") {
 		t.Fatalf("catalog --write accepted an unknown hook: code=%d stderr=%s", code, stderr.String())
 	}
@@ -274,5 +274,17 @@ extensibility:
 	code = runPluginCmd([]string{"catalog", "--check", "--plugins", root, "--path", repoCatalog, "--keel-version", "0.6.2"}, &stdout, &stderr)
 	if code != 1 || !strings.Contains(stderr.String(), "provides.hooks[0]") {
 		t.Fatalf("catalog --check accepted an unknown hook: code=%d stderr=%s", code, stderr.String())
+	}
+}
+
+// TestPluginCatalogWriteRequiresSourceRef pins the explicit tree-ref rule: a
+// write is refused without the commit/tag whose package trees were hashed.
+func TestPluginCatalogWriteRequiresSourceRef(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "plugins")
+	writeCatalogTestPackage(t, root, validInProcessManifest, nil)
+	var stdout, stderr bytes.Buffer
+	code := runPluginCmd([]string{"catalog", "--write", "--plugins", root, "--path", filepath.Join(t.TempDir(), "catalog.json")}, &stdout, &stderr)
+	if code != 2 || !strings.Contains(stderr.String(), "--source-ref") {
+		t.Fatalf("catalog --write without --source-ref = %d, stderr=%s", code, stderr.String())
 	}
 }

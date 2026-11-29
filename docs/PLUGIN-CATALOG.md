@@ -13,8 +13,11 @@
 | **官方插件目录** `plugins/catalog.json` | 本仓交付哪些**可安装官方包**（id/name/version/tools/permissions/source/包树 hash），以及哪些第三方项目被**单独列出但不背书** | `plugins/*/plugin.yaml`（生成）+ `community[]`（策展） | `keel plugin list`、`keel plugin catalog --check`、`GET /v1/plugins/catalog` |
 | **覆盖矩阵** `plugins/keel.plugin-market/catalog.json` | DSH 官方组/社区项目分别被哪个 keel 插件覆盖（能力面地图） | 本文件 §1–§7 的冻结口径 | `keel.plugin-market` 的 `search`/`info` 工具 |
 
-两者不是同一个注册表：前者是**可安装包的发行目录**，后者是**能力覆盖地图**。已安装/已启用的
-实时状态仍只有 `GET /v1/plugins` 一个真源。官方包的作者标准见
+两者不是同一个注册表：前者是**可安装包的发行目录**，后者是**能力覆盖地图**。官方目录的
+`integrity` 是**安装审批同源的包树 SHA-256**，与 `GET /v1/plugins` 的已安装状态耦合；覆盖
+矩阵没有包树 hash、也不参与安装/审批，修改覆盖矩阵不会改变官方目录的 hash。两者各自有
+CI 门，禁止用覆盖矩阵冒充可安装目录。已安装/已启用的实时状态仍只有 `GET /v1/plugins`
+一个真源。官方包的作者标准见
 [`PLUGIN-AUTHORING.md`](PLUGIN-AUTHORING.md)；社区条目的提交/审查见
 [`COMMUNITY-PLUGINS.md`](COMMUNITY-PLUGINS.md)。
 

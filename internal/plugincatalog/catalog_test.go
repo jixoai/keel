@@ -3,6 +3,7 @@ package plugincatalog
 import (
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -82,7 +83,7 @@ func TestCheckDetectsAStaleOfficialEntry(t *testing.T) {
 }
 
 func TestBuildRejectsAnIncompatibleOfficialPackage(t *testing.T) {
-	if _, err := Build(repoPluginsRoot(), "2.0.0", nil); err == nil {
+	if _, err := Build(repoPluginsRoot(), "2.0.0", "0123456789abcdef0123456789abcdef01234567", nil); err == nil {
 		t.Fatal("Build accepted packages whose engines.keel excludes 2.0.0")
 	}
 }
@@ -199,6 +200,41 @@ func TestValidateOfficialAndCommunitySeparation(t *testing.T) {
 	}
 
 	bad = community
+	bad.Capabilities.Tools = []string{"acme_demo_"}
+	base.Community = []CommunityEntry{bad}
+	if problems := Validate(base, testKeelVersion); len(problems) == 0 {
+		t.Fatal("an empty tool suffix was accepted")
+	}
+
+	bad = community
+	bad.Capabilities.Commands = []string{"acme.demo:"}
+	base.Community = []CommunityEntry{bad}
+	if problems := Validate(base, testKeelVersion); len(problems) == 0 {
+		t.Fatal("an empty command suffix was accepted")
+	}
+
+	bad = community
+	bad.Capabilities.Slots = []string{"acme.demo."}
+	base.Community = []CommunityEntry{bad}
+	if problems := Validate(base, testKeelVersion); len(problems) == 0 {
+		t.Fatal("an empty slot suffix was accepted")
+	}
+
+	bad = community
+	bad.Source.URL += "/nested"
+	base.Community = []CommunityEntry{bad}
+	if problems := Validate(base, testKeelVersion); len(problems) == 0 {
+		t.Fatal("a source URL with an extra path was accepted")
+	}
+
+	bad = community
+	bad.Description = "Acme\u200b demo"
+	base.Community = []CommunityEntry{bad}
+	if problems := Validate(base, testKeelVersion); len(problems) == 0 {
+		t.Fatal("a zero-width character was accepted")
+	}
+
+	bad = community
 	bad.Source.Commit = "abc"
 	base.Community = []CommunityEntry{bad}
 	if problems := Validate(base, testKeelVersion); len(problems) == 0 {
@@ -306,7 +342,7 @@ extensibility:
 	if err := os.WriteFile(filepath.Join(dir, "extensibility.json"), []byte(ext), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Build(root, testKeelVersion, nil); err == nil || !strings.Contains(err.Error(), "provides.hooks[0]") {
+	if _, err := Build(root, testKeelVersion, "0123456789abcdef0123456789abcdef01234567", nil); err == nil || !strings.Contains(err.Error(), "provides.hooks[0]") {
 		t.Fatalf("Build accepted an unknown hook event: %v", err)
 	}
 	path := filepath.Join(repoPluginsRoot(), "catalog.json")
@@ -339,5 +375,111 @@ func TestOfficialSourceAndEnginesSyntaxAreValidatedEvenWithoutAHostVersion(t *te
 	bad.Engines.Keel = "not-a-range"
 	if problems := Validate(Catalog{Schema: Schema, Official: []OfficialEntry{bad}, Community: []CommunityEntry{}}, ""); len(problems) == 0 {
 		t.Fatal("an invalid engines range was accepted without a host version")
+	}
+}
+
+func writeMinimalOfficialPackage(t *testing.T, root, id string) string {
+	t.Helper()
+	dir := filepath.Join(root, id)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	manifest := "id: " + id + `
+name: Minimal Package
+version: 0.1.0
+kind: in-process
+description: A package used by the catalog generator tests.
+extensibility:
+  doc: EXTENSIBILITY.md
+  schema: extensibility.json
+`
+	if err := os.WriteFile(filepath.Join(dir, "plugin.yaml"), []byte(manifest), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "EXTENSIBILITY.md"), []byte("# minimal\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ext := `{"schema":"keel.plugin-extensibility/1","plugin":"` + id + `","version":"0.1.0","summary":"minimal","slots":[],"contributes":[],"configuration":[],"hooks":[],"providers":[],"examples":[],"limits":[]}`
+	if err := os.WriteFile(filepath.Join(dir, "extensibility.json"), []byte(ext), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+// TestBuildUsesTheExplicitSourceRef pins the P1 rule: the tree ref is an
+// input, not the host version. The digest is the package tree at that ref.
+func TestBuildUsesTheExplicitSourceRef(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "custom-root")
+	dir := writeMinimalOfficialPackage(t, root, "demo.ref")
+	ref := strings.Repeat("c", 40)
+	catalog, err := Build(root, testKeelVersion, ref, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(catalog.Official) != 1 {
+		t.Fatalf("official entries = %d", len(catalog.Official))
+	}
+	entry := catalog.Official[0]
+	if entry.Source.Ref != ref {
+		t.Fatalf("source.ref = %q, want explicit %q", entry.Source.Ref, ref)
+	}
+	wantURL := "https://github.com/jixoai/keel/tree/" + ref + "/plugins/demo.ref"
+	if entry.Source.URL != wantURL {
+		t.Fatalf("source.url = %q, want %q", entry.Source.URL, wantURL)
+	}
+	hash, err := pluginpkg.HashTree(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if entry.Integrity.Digest != hash {
+		t.Fatalf("integrity digest = %q, want package tree %q", entry.Integrity.Digest, hash)
+	}
+}
+
+// TestSourceRefMatchesACommittedGitTree is the fixture half: create a real git
+// commit, pass its SHA as the explicit ref, and confirm the catalog digest is
+// the tree hash of that checkout.
+func TestSourceRefMatchesACommittedGitTree(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not available")
+	}
+	repo := t.TempDir()
+	root := filepath.Join(repo, "plugins")
+	dir := writeMinimalOfficialPackage(t, root, "demo.git")
+	runGit := func(args ...string) string {
+		t.Helper()
+		command := exec.Command("git", args...)
+		command.Dir = repo
+		command.Env = append(os.Environ(),
+			"GIT_AUTHOR_NAME=catalog-test", "GIT_AUTHOR_EMAIL=catalog-test@example.com",
+			"GIT_COMMITTER_NAME=catalog-test", "GIT_COMMITTER_EMAIL=catalog-test@example.com",
+		)
+		output, err := command.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, output)
+		}
+		return strings.TrimSpace(string(output))
+	}
+	runGit("init", "-q")
+	runGit("add", ".")
+	runGit("commit", "-q", "-m", "package fixture")
+	ref := runGit("rev-parse", "HEAD")
+	if status := runGit("status", "--porcelain"); status != "" {
+		t.Fatalf("fixture checkout is dirty: %q", status)
+	}
+	catalog, err := Build(root, testKeelVersion, ref, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := catalog.Official[0]
+	if entry.Source.Ref != ref {
+		t.Fatalf("source.ref = %q, want commit %q", entry.Source.Ref, ref)
+	}
+	hash, err := pluginpkg.HashTree(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if entry.Integrity.Digest != hash {
+		t.Fatalf("integrity digest = %q, want tree hash %q at %s", entry.Integrity.Digest, hash, ref)
 	}
 }

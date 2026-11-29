@@ -65,10 +65,14 @@ Usage:
       requires a display name and the EXTENSIBILITY.md/extensibility.json
       documents (the official release gate).
 
-  keel plugin catalog --check|--write [--plugins <dir>] [--path <file>] [--keel-version <v>]
-      Regenerate (--write) or verify (--check) plugins/catalog.json from the
-      package manifests. Official entries are generated; the community array
-      is curated and preserved.
+  keel plugin catalog --check [--plugins <dir>] [--path <file>] [--keel-version <v>]
+  keel plugin catalog --write --source-ref <tag|commit> [--plugins <dir>] [--path <file>] [--keel-version <v>]
+      Verify (--check) or regenerate (--write) plugins/catalog.json from the
+      package manifests. --write requires the explicit ref whose package trees
+      were hashed (normally the output of git rev-parse HEAD after committing
+      the package
+      changes); it is never derived from the host version. --check reads the ref
+      recorded in the catalog and rebuilds against the current tree.
 
 The authoring standard is docs/PLUGIN-AUTHORING.md; the community listing
 policy is docs/COMMUNITY-PLUGINS.md.
@@ -290,9 +294,10 @@ func runPluginCatalog(args []string, stdout, stderr io.Writer) int {
 	var (
 		check       = fs.Bool("check", false, "verify the checked-in catalog matches the packages")
 		write       = fs.Bool("write", false, "regenerate the catalog from the packages")
-		pluginsRoot = fs.String("plugins", "plugins", "directory whose subdirectories are official packages")
+		pluginsRoot = fs.String("plugins", "plugins", "filesystem root whose subdirectories are official packages (source paths stay plugins/<id>)")
 		catalogPath = fs.String("path", filepath.Join("plugins", "catalog.json"), "catalog file")
 		keelVersion = fs.String("keel-version", version, "host version used by the engines.keel gate")
+		sourceRef   = fs.String("source-ref", "", "with --write: commit/tag whose package trees were hashed; not derived from the host version")
 	)
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -306,6 +311,10 @@ func runPluginCatalog(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	if *check {
+		if strings.TrimSpace(*sourceRef) != "" {
+			fmt.Fprintln(stderr, "keel plugin catalog: --source-ref is only valid with --write; --check reads the ref recorded in the catalog")
+			return 2
+		}
 		problems, err := plugincatalog.Check(*pluginsRoot, *catalogPath, *keelVersion)
 		if err != nil {
 			fmt.Fprintf(stderr, "keel plugin catalog: %v\n", err)
@@ -326,6 +335,11 @@ func runPluginCatalog(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "OK   %s  %d official, %d community\n", *catalogPath, len(catalog.Official), len(catalog.Community))
 		return 0
 	}
+	if strings.TrimSpace(*sourceRef) == "" {
+		fmt.Fprintln(stderr, "keel plugin catalog: --write requires --source-ref <tag|commit> whose package trees were hashed")
+		fmt.Fprintln(stderr, "commit the package changes first, then run: keel plugin catalog --write --source-ref $(git rev-parse HEAD)")
+		return 2
+	}
 	community := []plugincatalog.CommunityEntry{}
 	if raw, err := os.ReadFile(*catalogPath); err == nil {
 		existing, err := plugincatalog.Parse(raw)
@@ -338,7 +352,7 @@ func runPluginCatalog(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "keel plugin catalog: %v\n", err)
 		return 1
 	}
-	catalog, err := plugincatalog.Build(*pluginsRoot, *keelVersion, community)
+	catalog, err := plugincatalog.Build(*pluginsRoot, *keelVersion, *sourceRef, community)
 	if err != nil {
 		fmt.Fprintf(stderr, "keel plugin catalog: %v\n", err)
 		return 1
