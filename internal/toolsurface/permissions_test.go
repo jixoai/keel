@@ -13,9 +13,10 @@ func TestPermissionCatalogIsComplete(t *testing.T) {
 	if got := len(ToolPermissionManifest()); got == 0 {
 		t.Fatal("permission catalog is empty")
 	}
-	// The eleven builtin tools, the five model tools built by mediawiring and
-	// the two super-agent worker tools (product extras).
-	for _, tool := range append(BuiltinNames(), ImageGenerate, VideoGenerate, SpeechTTS, SpeechSTT, DecisionAsk, Report, Ask) {
+	// The eleven builtin tools, the five model tools built by mediawiring,
+	// the two super-agent worker tools and the owner administration tool
+	// (product extras).
+	for _, tool := range append(BuiltinNames(), ImageGenerate, VideoGenerate, SpeechTTS, SpeechSTT, DecisionAsk, Report, Ask, Owner) {
 		found := false
 		for _, entry := range ToolPermissionManifest() {
 			if entry.Tool == tool {
@@ -74,6 +75,10 @@ func TestRequiredKeyMapping(t *testing.T) {
 		{DecisionAsk, "", access.KeyDecisionAsk},
 		{Report, "", access.KeyTaskWrite},
 		{Ask, "", access.KeyTaskWrite},
+		{Owner, ActionCreateBot, access.KeyAccountPermissionGrant},
+		{Owner, ActionCreateTeam, access.KeyTeamBotManage},
+		{Owner, ActionListBots, access.KeyBotRead},
+		{Owner, ActionListTeams, access.KeyTeamBotRead},
 		// An unknown or omitted action on a known aggregate tool falls back to
 		// the tool's base key so the tool's own unknown_action error reaches the
 		// model.
@@ -147,8 +152,34 @@ func TestBotOperatorHoldsTheWholeToolSurface(t *testing.T) {
 		held[grant.Key] = true
 	}
 	for _, entry := range ToolPermissionManifest() {
+		// The owner administration tool is not part of the operator preset: it
+		// mints permission subjects and therefore needs tenant-admin-level
+		// account.permission.grant. TestOwnerToolBelongsToTenantAdmin pins the
+		// right preset instead.
+		if entry.Tool == Owner {
+			continue
+		}
 		if !held[entry.Key] {
 			t.Fatalf("bot-operator does not hold %q (tool %q action %q)", entry.Key, entry.Tool, entry.Action)
+		}
+	}
+}
+
+func TestOwnerToolBelongsToTenantAdmin(t *testing.T) {
+	preset, ok := access.LookupBuiltinGroup("tenant-admin")
+	if !ok {
+		t.Fatal("tenant-admin preset missing")
+	}
+	held := make(map[string]bool, len(preset.Grants))
+	for _, grant := range preset.Grants {
+		held[grant.Key] = true
+	}
+	for _, entry := range ToolPermissionManifest() {
+		if entry.Tool != Owner {
+			continue
+		}
+		if !held[entry.Key] {
+			t.Fatalf("tenant-admin does not hold %q (owner action %q)", entry.Key, entry.Action)
 		}
 	}
 }

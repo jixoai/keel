@@ -119,6 +119,10 @@ type authConfig struct {
 	// LocalAdmin is the principal a local-only/off request receives when it has
 	// no session. ensureLocalIdentity builds it at boot.
 	LocalAdmin auth.Principal
+	// OnBootstrap runs after the first super admin is committed. It is the
+	// host's chance to seed the owner identity; it must not change the bootstrap
+	// result.
+	OnBootstrap func(context.Context, store.AccountRecord)
 }
 
 // authController is the serving middleware plus the /v1/auth route set. The
@@ -604,6 +608,9 @@ func (a *authController) bootstrap(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case err == nil:
 		a.logger.Info("super admin bootstrapped", "account", account.ID.String(), "username", account.Username)
+		if a.cfg.OnBootstrap != nil {
+			a.cfg.OnBootstrap(r.Context(), account)
+		}
 		writeAuthJSON(w, http.StatusOK, map[string]any{
 			// Bootstrap sets the final credential: the web store auto-logs in
 			// with it and must land directly in the app, not on a second

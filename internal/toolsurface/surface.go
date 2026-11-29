@@ -2,11 +2,13 @@
 //
 // The model sees exactly eleven builtin tools (bash, read, write, edit, mcp,
 // skills, tasks, agent, approve, notify, creation) plus whatever approved
-// plugins declare in provides.tools. Dynamic capabilities enter through an
-// aggregate tool's action, never by registering a new tool name: adding an MCP
-// server, a skill or a task must not change the tool manifest (and therefore its
-// hash). Tool names from the v1 surface (spawn_subagent, creation_*, skill,
-// clock/echo, mcp__<server>__<tool>) are deleted, with no aliases or shims.
+// plugins declare in provides.tools and whatever product extras the product
+// layer registers (media/decision, super-agent report/ask, owner). Dynamic
+// capabilities enter through an aggregate tool's action, never by registering a
+// new builtin tool name: adding an MCP server, a skill or a task must not change
+// the builtin tool manifest (and therefore its hash). Tool names from the v1
+// surface (spawn_subagent, creation_*, skill, clock/echo, mcp__<server>__<tool>)
+// are deleted, with no aliases or shims.
 package toolsurface
 
 import (
@@ -30,6 +32,10 @@ const (
 	Approve  = "approve"
 	Notify   = "notify"
 	Creation = "creation"
+	// Owner is the product extra that lets the tenant's Owner Bot create the
+	// rest of the roster. It is not one of the eleven builtin tools: the
+	// product layer registers it, and the permission map gates every action.
+	Owner = "owner"
 )
 
 // Action names, in the closed sets of the tool-surface spec.
@@ -71,6 +77,12 @@ const (
 	ActionValidate   = "validate"
 	ActionInstall    = "install"
 	ActionRemove     = "remove"
+	// Owner tool actions. They are verb-first because one aggregate tool owns
+	// two resources: create_bot/list_bots and create_team/list_teams.
+	ActionCreateBot  = "create_bot"
+	ActionCreateTeam = "create_team"
+	ActionListBots   = "list_bots"
+	ActionListTeams  = "list_teams"
 )
 
 // Typed error codes carried in a failed tool result's structured content.
