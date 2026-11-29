@@ -1,3 +1,5 @@
+//go:build !windows
+
 // Shared helpers for the G5 load driver: HTTP, catalogue snapshots, metrics
 // parsing and the small statistics the report needs.
 

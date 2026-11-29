@@ -1,3 +1,5 @@
+//go:build !windows
+
 // Fake MCP server for the G1/G2 acceptance scenario (change
 // feat-mcp-apps-events, P6.1).
 //

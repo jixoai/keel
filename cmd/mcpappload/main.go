@@ -1,3 +1,5 @@
+//go:build !windows
+
 // Command mcpappload is the G5 (scale/chaos) load fixture for the MCP Apps
 // surface (change feat-mcp-apps-events, design §5.2).
 //

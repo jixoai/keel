@@ -1,3 +1,5 @@
+//go:build !windows
+
 // Handoff succession evidence: the proof that a handoff cycle actually changed
 // shifts on durable state, rather than merely parking a drain request.
 //

@@ -1,0 +1,7 @@
+# Linux affected-package tests
+date: 2026-11-29T10:55:49+08:00
+
+ok  	github.com/jixoai/keel/internal/harnessext	(cached)
+ok  	github.com/jixoai/keel/internal/producte2e	(cached)
+ok  	github.com/jixoai/keel/cmd/keel	(cached)
+exit=0

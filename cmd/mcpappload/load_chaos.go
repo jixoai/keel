@@ -1,3 +1,5 @@
+//go:build !windows
+
 // load mode, chaos phase: run a 10-minute random-failure window while the
 // bridge traffic continues, and measure exactly what the G5 bar names:
 // reconnects, the backoff cap, catalogue recompute, audit visibility and the

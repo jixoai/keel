@@ -1,3 +1,5 @@
+//go:build !windows
+
 // Command r1diff is the R1 differential acceptance harness for the
 // keel-service-graph change: it runs one fixed scenario against two runtime
 // binaries (the frozen W0 baseline and the candidate build), captures the

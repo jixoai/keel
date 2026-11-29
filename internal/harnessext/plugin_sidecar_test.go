@@ -1,3 +1,5 @@
+//go:build !windows
+
 package harnessext
 
 // Sidecar loader tests (change keel-plugin-core, spec S1-S3).
@@ -286,8 +288,6 @@ func sidecarPackage(t *testing.T, dir string, manifest string) pluginpkg.Package
 	}
 	return loaded
 }
-
-func testKeelVersion() string { return "0.1.0" }
 
 // newTestSidecarLoader builds a loader with short budgets, so a broken sidecar
 // fails a test in seconds instead of a minute, and registers the environment
@@ -812,15 +812,6 @@ func toolSpecNamed(t *testing.T, plugin *Plugin, name string) ToolSpec {
 	}
 	t.Fatalf("plugin %s has no tool %s (tools: %v)", plugin.ID, name, pluginToolNames(plugin))
 	return ToolSpec{}
-}
-
-func contains(values []string, want string) bool {
-	for _, value := range values {
-		if value == want {
-			return true
-		}
-	}
-	return false
 }
 
 // --- manager integration ---------------------------------------------------

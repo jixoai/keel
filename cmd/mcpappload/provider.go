@@ -1,3 +1,5 @@
+//go:build !windows
+
 // provider mode: an OpenAI-compatible chat-completions stub for the G5
 // fixture. It never talks to a real provider and never reads a credential.
 //

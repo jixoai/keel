@@ -1,3 +1,5 @@
+//go:build !windows
+
 // mcpserver mode: a real Streamable HTTP MCP server for the G5 fixture.
 //
 // It speaks the modern (2026-07-28) dialect the host's listen supervisor uses:

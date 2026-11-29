@@ -1,3 +1,5 @@
+//go:build !windows
+
 package harnessext
 
 // Permission enforcement tests (change keel-plugin-core, spec P1/P3). The

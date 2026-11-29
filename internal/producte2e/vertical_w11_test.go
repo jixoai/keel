@@ -1,3 +1,5 @@
+//go:build !windows
+
 // Package producte2e holds process-level end-to-end tests of the product
 // surface (cmd/keel). The tests spawn the real binary against a dedicated
 // PostgreSQL database and drive the same HTTP routes the web client uses; they

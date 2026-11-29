@@ -1,3 +1,5 @@
+//go:build !windows
+
 package harnessext
 
 // Creation mode tests (change keel-plugin-core, spec: 创造模式（作为内置插件

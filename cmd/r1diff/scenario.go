@@ -1,3 +1,5 @@
+//go:build !windows
+
 package main
 
 // v2KindProbe is one negative write probe: the user edge must refuse a v2

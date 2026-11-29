@@ -1,3 +1,5 @@
+//go:build !windows
+
 // MCP Apps acceptance scenario (change feat-mcp-apps-events, P6.1): G1 single-
 // machine end to end, G2 crash matrix and G3 observability over a real
 // `keel serve` process and a real stdio MCP server.

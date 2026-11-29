@@ -1,3 +1,5 @@
+//go:build !windows
+
 // Command e2e exercises the runtime's stateless contract end to end: it starts
 // the real server binary, kills it with SIGKILL at chosen points, restarts it,
 // and asserts that sessions, idempotency, SSE cursors and blobs all survive.

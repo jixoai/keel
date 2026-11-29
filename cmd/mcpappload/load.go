@@ -1,3 +1,5 @@
+//go:build !windows
+
 // load mode: the G5 driver. See the package comment in main.go.
 
 package main

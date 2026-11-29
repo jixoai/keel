@@ -91,6 +91,40 @@ jobs:
       - name: plugin catalog
         run: node scripts/plugin-catalog.mjs --check
 
+  test-windows:
+    # Compile/unit gate on a native Windows runner. GitHub's Windows runners do
+    # not support the Linux PostgreSQL service container, so KEEL_TEST_DSN
+    # integration tests skip here; the Linux `test` job remains authoritative
+    # for -race, PostgreSQL integration, the size gate and the catalog.
+    # Unix-only fault-injection harnesses (chaos/e2e/r1diff/mcpappload) and
+    # signal/sidecar tests carry !windows build tags. A green job here is not
+    # published-asset Windows verification; that is the real-machine gate.
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.3"
+          cache: true
+      - name: gofmt
+        shell: bash
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "gofmt required for:"
+            echo "$unformatted"
+            exit 1
+          fi
+      - name: go vet
+        run: go vet ./...
+      - name: go test
+        # No PostgreSQL service; DSN-dependent suites skip. -p 1 keeps packages
+        # that share files or loopback ports from racing each other.
+        run: go test -p 1 ./...
+      - name: go build
+        run: go build ./...
+
   image:
     runs-on: ubuntu-latest
     needs: test

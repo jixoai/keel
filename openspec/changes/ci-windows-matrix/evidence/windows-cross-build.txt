@@ -1,0 +1,11 @@
+# Windows cross-build and vet
+date: 2026-11-29T10:54:37+08:00
+
+## gofmt
+gofmt-exit=0
+
+## GOOS=windows go build ./...
+build-exit=0
+
+## GOOS=windows go vet ./...
+vet-exit=0

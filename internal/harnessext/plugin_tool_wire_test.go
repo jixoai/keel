@@ -1,3 +1,5 @@
+//go:build !windows
+
 package harnessext
 
 // Wire-safe publication names (change keel-plugin-core, spec: 发布名必须是 wire

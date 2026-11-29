@@ -1,3 +1,5 @@
+//go:build !windows
+
 // Command chaos is the fault-injection acceptance harness for the runtime:
 // it keeps writing input while randomly SIGKILLing processes and handing the
 // session off, then asserts the ledger invariants that must survive any of it.
