@@ -23,6 +23,9 @@ Owner tool tests (real PostgreSQL, production access bridge): PASS
     - two direct grants at the caller's effective tenant scope
     - owner.create_team seals a one-captain TeamBot
   TestOwnerToolRefusesUnknownPermission
+  TestOwnerToolRefusesPermissionTheCallerDoesNotHold
+    - harness narrowed to the five creation keys; requesting secret.read.value
+      is refused with permission_denied and writes no Bot
   TestOwnerToolListsVisibleRoster
   TestOwnerToolDispatchesItsClosedActions
   TestOwnerToolUnknownActionIsTyped
