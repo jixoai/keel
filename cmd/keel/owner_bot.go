@@ -326,6 +326,27 @@ func reconcileSeededOwnerBot(ctx context.Context, st *store.Store, tenantID, act
 			"bot", existing.ID, "kind", account.Kind, "super_admin", account.IsSuperAdmin, "disabled", account.DisabledAt != nil)
 		return nil
 	}
+	groups, err := st.ListPermissionGroupsForAccount(ctx, tenantID, account.ID, 500)
+	if err != nil {
+		return fmt.Errorf("owner bot seed: read existing groups: %w", err)
+	}
+	for _, group := range groups {
+		if group.Name == "super-admin" {
+			log.Warn("owner bot seed: deterministic account joined super-admin; leaving the owner untouched", "bot", existing.ID)
+			return nil
+		}
+	}
+	grants, err := st.ListPermissionGrants(ctx, tenantID, store.PermissionSubjectAccount, account.ID, 500)
+	if err != nil {
+		return fmt.Errorf("owner bot seed: read existing grants: %w", err)
+	}
+	for _, grant := range grants {
+		if grant.Scope == string(access.ScopeAll) {
+			log.Warn("owner bot seed: deterministic account holds an all-scope grant; leaving the owner untouched",
+				"bot", existing.ID, "permission", grant.PermissionKey)
+			return nil
+		}
+	}
 	groupID := access.BuiltinGroupID(tenantID, "tenant-admin")
 	if _, err := st.GetPermissionGroup(ctx, tenantID, groupID); err != nil {
 		return fmt.Errorf("owner bot seed: tenant-admin group is not seeded: %w", err)
