@@ -56,6 +56,14 @@ jobs:
         # binaries must not open it concurrently; `-p 1` is the supported
         # integration mode (tests within a package still run normally).
         run: go test -race -p 1 ./...
+      # The default build deliberately excludes the SQLite board adapter to
+      # stay under the binary-size gate. This tagged suite compiles and tests
+      # the SQLite mount (factory, 0600, tenant isolation, restart) plus the
+      # PostgreSQL regression on the same binary.
+      - name: go test -race -tags keel_board_sqlite
+        env:
+          KEEL_TEST_DSN: postgres://postgres:runtime@127.0.0.1:5432/runtime?sslmode=disable
+        run: go test -race -tags keel_board_sqlite -p 1 ./internal/boardintegration ./cmd/keel
       - name: go build
         run: go build ./...
       # The VmRSS gate is shell/Python, not covered by `go test`: run its

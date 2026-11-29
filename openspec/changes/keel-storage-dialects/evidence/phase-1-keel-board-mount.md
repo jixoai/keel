@@ -142,6 +142,11 @@ That delta is why the SQLite adapter is a build-tag variant: it would exceed
 the 4096 KiB default budget if linked into every Keel binary. `cmd/runtime`
 does not import the board mount and is unchanged.
 
+CI (`.github/workflows/ci.yml`) now has a tagged step:
+`go test -race -tags keel_board_sqlite -p 1 ./internal/boardintegration ./cmd/keel`
+with the same PostgreSQL service DSN, so the SQLite mount and its PG regression
+run on every change.
+
 ## OpenSpec validation
 
 ```text
