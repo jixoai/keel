@@ -3,150 +3,126 @@ package fileplugin_test
 import (
 	"context"
 	"os"
-	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jixoai/keel/internal/fileplugin"
+	"github.com/jixoai/keel/internal/fileplugin/conformance"
 	"github.com/jixoai/keel/internal/layerfs"
+	"github.com/jixoai/keel/internal/store"
 )
 
-// TestPostgresManifestProjection exercises the durable SQL against the shared
-// test database. The tables are created by the test (the production migration
-// owner is internal/store/schema.sql; this slice must not edit it) and dropped
-// afterwards. Skipped when KEEL_TEST_DSN is absent.
-func TestPostgresManifestProjection(t *testing.T) {
+// openPostgresManifestStore opens the shared test database. The durable tables
+// are created by the store's own migration (internal/store/schema.sql is the
+// single schema owner), so this test is the real PostgreSQL conformance run.
+func openPostgresManifestStore(t *testing.T) *store.Store {
+	t.Helper()
 	dsn := os.Getenv("KEEL_TEST_DSN")
 	if dsn == "" {
 		t.Skip("KEEL_TEST_DSN is not set")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	pool, err := pgxpool.New(ctx, dsn)
+	st, err := store.Open(ctx, store.Config{DSN: dsn, MaxConns: 8, MinConns: 1})
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("open store: %v", err)
 	}
-	defer pool.Close()
-	if _, err := pool.Exec(ctx, `DROP TABLE IF EXISTS file_manifest, session_snapshot CASCADE`); err != nil {
-		t.Fatal(err)
+	t.Cleanup(st.Close)
+	return st
+}
+
+func cleanupManifestTenants(t *testing.T, st *store.Store, tenants []uuid.UUID) {
+	t.Helper()
+	if len(tenants) == 0 {
+		return
 	}
-	for _, statement := range strings.Split(fileplugin.SchemaDDL, ";") {
-		if strings.TrimSpace(statement) == "" {
-			continue
-		}
-		if _, err := pool.Exec(ctx, statement); err != nil {
-			t.Fatalf("apply DDL: %v\n%s", err, statement)
-		}
+	pool := st.Pool()
+	if pool == nil {
+		t.Fatal("PostgreSQL store has no pool")
 	}
-	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), `DROP TABLE IF EXISTS file_manifest, session_snapshot CASCADE`)
-	})
-	manifest, err := fileplugin.NewPostgresManifest(pool)
-	if err != nil {
-		t.Fatal(err)
+	ctx := context.Background()
+	if _, err := pool.Exec(ctx, `DELETE FROM file_manifest WHERE tenant_id = ANY($1)`, tenants); err != nil {
+		t.Fatalf("clean file manifest: %v", err)
 	}
-	tenantID, sessionID := uuid.New(), uuid.New()
-	first := layerfs.HashBytes([]byte("first"))
-	second := layerfs.HashBytes([]byte("second"))
-	entries := []fileplugin.Entry{
-		{Path: "a.txt", Hash: first, Mode: 0o644, Size: 5, UpdatedSeq: 10, LastTaskID: "task-1"},
-		{Path: "dir/b.txt", Hash: second, Mode: 0o600, Size: 6, UpdatedSeq: 10, LastTaskID: "task-1"},
-	}
-	if err := manifest.Upsert(ctx, tenantID, sessionID, entries); err != nil {
-		t.Fatal(err)
-	}
-	got, ok, err := manifest.Get(ctx, tenantID, sessionID, "a.txt")
-	if err != nil || !ok || got.Hash != first || got.UpdatedSeq != 10 || got.LastTaskID != "task-1" {
-		t.Fatalf("get = %+v/%v/%v", got, ok, err)
-	}
-	list, err := manifest.List(ctx, tenantID, sessionID)
-	if err != nil || len(list) != 2 || list[0].Path != "a.txt" || list[1].Path != "dir/b.txt" {
-		t.Fatalf("list = %+v/%v", list, err)
-	}
-	// An older event cannot overwrite a newer projection.
-	if err := manifest.Upsert(ctx, tenantID, sessionID, []fileplugin.Entry{
-		{Path: "a.txt", Hash: second, Mode: 0o644, Size: 6, UpdatedSeq: 5},
-	}); err != nil {
-		t.Fatal(err)
-	}
-	got, _, err = manifest.Get(ctx, tenantID, sessionID, "a.txt")
-	if err != nil || got.Hash != first || got.UpdatedSeq != 10 {
-		t.Fatalf("out-of-order upsert = %+v/%v", got, err)
-	}
-	if err := manifest.PutSnapshot(ctx, tenantID, sessionID, 10, first); err != nil {
-		t.Fatal(err)
-	}
-	tree, ok, err := manifest.Snapshot(ctx, tenantID, sessionID, 10)
-	if err != nil || !ok || tree != first {
-		t.Fatalf("snapshot = %s/%v/%v", tree, ok, err)
-	}
-	if err := manifest.Delete(ctx, tenantID, sessionID, "a.txt"); err != nil {
-		t.Fatal(err)
-	}
-	if _, ok, err := manifest.Get(ctx, tenantID, sessionID, "a.txt"); err != nil || ok {
-		t.Fatalf("deleted entry = %v/%v", ok, err)
+	if _, err := pool.Exec(ctx, `DELETE FROM session_snapshot WHERE tenant_id = ANY($1)`, tenants); err != nil {
+		t.Fatalf("clean session snapshot: %v", err)
 	}
 }
 
-// TestPostgresManifestDeleteStaleGuard pins the durable deletion rule: only
-// rows written before the settling seq are eligible, and the seq comparison is
-// strict so a row refreshed by the same event cannot vanish.
-func TestPostgresManifestDeleteStaleGuard(t *testing.T) {
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN is not set")
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	pool, err := pgxpool.New(ctx, dsn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer pool.Close()
-	if _, err := pool.Exec(ctx, `DROP TABLE IF EXISTS file_manifest, session_snapshot CASCADE`); err != nil {
-		t.Fatal(err)
-	}
-	for _, statement := range strings.Split(fileplugin.SchemaDDL, ";") {
-		if strings.TrimSpace(statement) == "" {
-			continue
+// TestPostgresManifestConformance runs the shared manifest contract against the
+// real PostgreSQL schema.
+func TestPostgresManifestConformance(t *testing.T) {
+	st := openPostgresManifestStore(t)
+	used := conformance.Run(t, func(t *testing.T) fileplugin.Manifest {
+		manifest, err := fileplugin.NewStoreManifest(st)
+		if err != nil {
+			t.Fatalf("store manifest: %v", err)
 		}
-		if _, err := pool.Exec(ctx, statement); err != nil {
-			t.Fatalf("apply DDL: %v\n%s", err, statement)
-		}
-	}
-	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), `DROP TABLE IF EXISTS file_manifest, session_snapshot CASCADE`)
+		return manifest
 	})
-	manifest, err := fileplugin.NewPostgresManifest(pool)
+	cleanupManifestTenants(t, st, used)
+}
+
+// TestPostgresFileManifestColumns pins the durable column mapping the adapter
+// relies on: integer mode, bigint size/seq, NULL last_task_id for an empty
+// attribution and a server-side updated_at/created_at timestamp.
+func TestPostgresFileManifestColumns(t *testing.T) {
+	st := openPostgresManifestStore(t)
+	manifest, err := fileplugin.NewStoreManifest(st)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("store manifest: %v", err)
 	}
-	tenantID, sessionID := uuid.New(), uuid.New()
-	hash := layerfs.HashBytes([]byte("content"))
-	if err := manifest.Upsert(ctx, tenantID, sessionID, []fileplugin.Entry{
-		{Path: "gone.txt", Hash: hash, Mode: 0o644, Size: 7, UpdatedSeq: 10},
-		{Path: "kept.txt", Hash: hash, Mode: 0o644, Size: 7, UpdatedSeq: 11},
-	}); err != nil {
-		t.Fatal(err)
+	tenant, session := uuid.New(), uuid.New()
+	t.Cleanup(func() { cleanupManifestTenants(t, st, []uuid.UUID{tenant}) })
+	ctx := context.Background()
+	fileHash := layerfs.HashBytes([]byte("payload"))
+	started := time.Now().Add(-time.Minute)
+	if err := manifest.Upsert(ctx, tenant, session, []fileplugin.Entry{{
+		Path:       "dir/file.txt",
+		Hash:       fileHash,
+		Mode:       0o600,
+		Size:       7,
+		UpdatedSeq: 42,
+	}}); err != nil {
+		t.Fatalf("upsert: %v", err)
 	}
-	// maxSeq is exclusive: rows established at or after it are not deleted, so
-	// an event cannot erase a row a newer mutation refreshed.
-	if err := manifest.DeleteStale(ctx, tenantID, sessionID, []string{"gone.txt"}, 10); err != nil {
-		t.Fatal(err)
+	var (
+		mode       int32
+		size, seq  int64
+		lastTaskID *string
+		updatedAt  time.Time
+	)
+	if err := st.Pool().QueryRow(ctx, `
+		SELECT mode, size, updated_seq, last_task_id, updated_at
+		FROM file_manifest
+		WHERE tenant_id = $1 AND session_id = $2 AND path = 'dir/file.txt'`,
+		tenant, session).Scan(&mode, &size, &seq, &lastTaskID, &updatedAt); err != nil {
+		t.Fatalf("read raw manifest row: %v", err)
 	}
-	if _, ok, err := manifest.Get(ctx, tenantID, sessionID, "gone.txt"); err != nil || !ok {
-		t.Fatalf("row deleted at the establishing seq: %v/%v", ok, err)
+	if mode != 0o600 || size != 7 || seq != 42 {
+		t.Fatalf("raw manifest row = mode=%d size=%d seq=%d", mode, size, seq)
 	}
-	if err := manifest.DeleteStale(ctx, tenantID, sessionID, []string{"gone.txt", "kept.txt"}, 11); err != nil {
-		t.Fatal(err)
+	if lastTaskID != nil {
+		t.Fatalf("last_task_id = %q, want NULL for an empty attribution", *lastTaskID)
 	}
-	if _, ok, err := manifest.Get(ctx, tenantID, sessionID, "gone.txt"); err != nil || ok {
-		t.Fatalf("stale row after delete = %v/%v", ok, err)
+	if updatedAt.Before(started) {
+		t.Fatalf("updated_at = %s, want a fresh server timestamp", updatedAt)
 	}
-	if _, ok, err := manifest.Get(ctx, tenantID, sessionID, "kept.txt"); err != nil || !ok {
-		t.Fatalf("newer row after delete = %v/%v", ok, err)
+
+	tree := layerfs.HashBytes([]byte("tree"))
+	if err := manifest.PutSnapshot(ctx, tenant, session, 42, tree); err != nil {
+		t.Fatalf("put snapshot: %v", err)
+	}
+	var createdAt time.Time
+	if err := st.Pool().QueryRow(ctx, `
+		SELECT created_at FROM session_snapshot
+		WHERE tenant_id = $1 AND session_id = $2 AND seq = 42`,
+		tenant, session).Scan(&createdAt); err != nil {
+		t.Fatalf("read raw snapshot row: %v", err)
+	}
+	if createdAt.Before(started) {
+		t.Fatalf("created_at = %s, want a fresh server timestamp", createdAt)
 	}
 }

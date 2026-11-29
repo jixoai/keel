@@ -69,12 +69,13 @@ var controlSpec = schemaSpec{
 var tenantSpec = schemaSpec{
 	name:          "tenant",
 	applicationID: 0x4B454C54, // "KELT"
-	version:       4,
+	version:       5,
 	migrations: []migration{
 		{version: 1, statements: tenantSchemaV1},
 		{version: 2, statements: tenantSchemaV2},
 		{version: 3, statements: tenantSchemaV3},
 		{version: 4, statements: tenantSchemaV4},
+		{version: 5, statements: tenantSchemaV5},
 	},
 	requiredTables: []string{
 		"schema_migrations",
@@ -95,6 +96,8 @@ var tenantSpec = schemaSpec{
 		"plugin_state",
 		"plugin_config",
 		"plugin_dependency",
+		"file_manifest",
+		"session_snapshot",
 	},
 }
 
@@ -609,4 +612,48 @@ var tenantSchemaV4 = []string{
 
 	`CREATE INDEX plugin_dependency_state
 		ON plugin_dependency (tenant_id, state)`,
+}
+
+// tenantSchemaV5 adds the file plugin's session path → content-hash manifest
+// and the per-session tree snapshot, mirroring PostgreSQL's file_manifest and
+// session_snapshot in internal/store/schema.sql.
+//
+//   - file_manifest: one row per (tenant, session, path). hash is the bare
+//     sha256 hex digest in TEXT; mode and size are the same numbering as
+//     PostgreSQL (a file mode such as 420 for 0644); updated_at is INTEGER Unix
+//     microseconds.
+//   - file_manifest_by_hash leads with tenant_id so the byte-sharing lookup
+//     never scans another tenant's index range.
+//   - session_snapshot: the tree hash captured at an event seq. Its key is
+//     (tenant_id, session_id, seq), so the at-or-before read is an ordered
+//     range scan inside one tenant file.
+//
+// CREATE TABLE without IF NOT EXISTS is deliberate, like v3/v4: an official
+// version-4 tenant file cannot contain these names, so an ad-hoc table with one
+// of them is refused instead of adopted with the wrong columns.
+var tenantSchemaV5 = []string{
+	`CREATE TABLE file_manifest (
+		tenant_id    TEXT NOT NULL,
+		session_id   TEXT NOT NULL,
+		path         TEXT NOT NULL,
+		hash         TEXT NOT NULL,
+		mode         INTEGER NOT NULL DEFAULT 420,
+		size         INTEGER NOT NULL DEFAULT 0,
+		updated_seq  INTEGER NOT NULL,
+		last_task_id TEXT,
+		updated_at   INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		PRIMARY KEY (tenant_id, session_id, path)
+	)`,
+
+	`CREATE INDEX file_manifest_by_hash
+		ON file_manifest (tenant_id, hash)`,
+
+	`CREATE TABLE session_snapshot (
+		tenant_id  TEXT NOT NULL,
+		session_id TEXT NOT NULL,
+		seq        INTEGER NOT NULL,
+		tree_hash  TEXT NOT NULL,
+		created_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		PRIMARY KEY (tenant_id, session_id, seq)
+	)`,
 }

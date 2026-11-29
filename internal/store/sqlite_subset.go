@@ -98,6 +98,17 @@ type sqliteSubset interface {
 	putPluginDependency(context.Context, uuid.UUID, PluginDependencyRow) (PluginDependencyRow, error)
 	listPluginDependencies(context.Context, uuid.UUID) ([]PluginDependencyRow, error)
 
+	// File plugin path → hash manifest and per-session tree snapshots
+	// (sqlite_file_manifest.go, tenant schema v5).
+	getFileManifestEntry(context.Context, uuid.UUID, uuid.UUID, string) (FileManifestRow, bool, error)
+	listFileManifestEntries(context.Context, uuid.UUID, uuid.UUID) ([]FileManifestRow, error)
+	upsertFileManifestEntries(context.Context, uuid.UUID, uuid.UUID, []FileManifestRow) error
+	deleteFileManifestEntry(context.Context, uuid.UUID, uuid.UUID, string) error
+	deleteStaleFileManifestEntries(context.Context, uuid.UUID, uuid.UUID, []string, int64) error
+	putSessionSnapshot(context.Context, uuid.UUID, uuid.UUID, int64, string) error
+	getSessionSnapshot(context.Context, uuid.UUID, uuid.UUID, int64) (string, bool, error)
+	getSessionSnapshotAtOrBefore(context.Context, uuid.UUID, uuid.UUID, int64) (SessionSnapshotRow, bool, error)
+
 	// Run/queue/lease surface. Tenant-scoped methods resolve exactly one tenant
 	// file; claimRun, countPendingRuns and listSupervisorRuns are the explicit
 	// operator scans over every initialized tenant file (see sqlite_runs.go).

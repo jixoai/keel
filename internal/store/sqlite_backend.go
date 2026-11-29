@@ -47,6 +47,10 @@
 //	GetPluginState / PutPluginState / DeletePluginState /           (tenant)
 //	ListPluginState / GetPluginConfig / PutPluginConfig /
 //	PutPluginDependency / ListPluginDependencies
+//	GetFileManifestEntry / ListFileManifestEntries /               (tenant)
+//	UpsertFileManifestEntries / DeleteFileManifestEntry /
+//	DeleteStaleFileManifestEntries / PutSessionSnapshot /
+//	GetSessionSnapshot / GetSessionSnapshotAtOrBefore
 //	ReleaseExpired / CASBlobExists / PendingThumbnails  (explicit operator
 //	                                                     scans over all
 //	                                                     initialized tenant

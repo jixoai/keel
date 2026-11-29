@@ -1,7 +1,7 @@
 # SQLite lite profile
 
 Status: build-tagged core plus tenant-local run-queue/lease, blob/task,
-plugin-platform and control-level handoff-audit slices (`-tags sqlite`).
+plugin-platform, control-level handoff-audit and file-manifest slices (`-tags sqlite`).
 PostgreSQL remains the default and the only backend wired into `cmd/runtime` and `keel
 serve` until tasks 3.3/3.4 port every PostgreSQL-only caller. The commands reject a
 SQLite DSN with `store.ErrUnsupported` (kernel gate `Store.RequirePostgres`) instead of
@@ -209,6 +209,40 @@ build it from `Store.ControlDB()`/`Store.Backend()`; no handoff path takes
 `Store.Pool()`. Conformance covers memory, PostgreSQL (`KEEL_TEST_DSN`) and SQLite,
 including restart durability, tenant-filter isolation and the PostgreSQL upsert
 lifecycle rules.
+
+## File manifest and snapshots
+
+Tenant schema v5 (appended; v1-v4 unchanged) adds `file_manifest` and
+`session_snapshot` to each tenant file. They mirror PostgreSQL's columns: `hash` and
+`tree_hash` are the bare sha256 hex digest in TEXT, `path`/`session_id` are TEXT, `mode`
+and `size` keep PostgreSQL's numbering, `updated_seq`/`seq` are INTEGER, and
+`updated_at`/`created_at` are INTEGER Unix microseconds. `file_manifest` is keyed by
+`(tenant_id, session_id, path)` and `session_snapshot` by `(tenant_id, session_id, seq)`;
+`file_manifest_by_hash` leads with `tenant_id`. Every query in
+`internal/store/sqlite_file_manifest.go` carries a `tenant_id` predicate and resolves the
+owning tenant file; no manifest operation spans files.
+
+The file plugin never holds a PostgreSQL pool. `internal/fileplugin.NewStoreManifest`
+implements the unchanged `fileplugin.Manifest` over the core `*store.Store`, and
+`cmd/keel/serve.go` wires it (plus fork snapshots) instead of `st.Pool()`. PostgreSQL
+preserves the previous behaviour: the `updated_seq <=` upsert guard,
+`ON CONFLICT DO NOTHING` snapshots, `updated_seq < maxSeq` stale cutoff,
+`ORDER BY seq DESC LIMIT 1` reads and one transaction per upsert batch (batched in
+chunks of 500). One deliberate change is list order: it is pinned to byte order on both
+backends (PostgreSQL `COLLATE "C"`, SQLite `COLLATE BINARY`), matching the memory
+adapter. SQLite loops the same upsert statement inside one tenant `BEGIN IMMEDIATE`
+transaction (no `pgx.Batch`), rebuilds the stale sweep's `IN` list in chunks of 1000 and
+keeps the strict cutoff. A malformed entry (empty path or invalid hash) is refused by the
+adapter with the same `invalid_arguments` sentinel and leaves the projection untouched.
+SQLite resolves the catalog row first: an unknown tenant fails closed with
+`ErrNoTenant` (provision it with `CreateTenant`), unlike PostgreSQL's empty/no-op read.
+
+The shared conformance suite (`internal/fileplugin/conformance`) runs against the memory
+manifest, the store adapter on a SQLite tenant file and the store adapter on PostgreSQL
+(`KEEL_TEST_DSN`): eight groups including byte-order listing and a mixed
+valid+malformed batch that writes nothing. The SQLite tests add tenant-file isolation,
+restart durability and concurrent writers; the adapter tests cover the v4 → v5 upgrade
+and an ad-hoc v5 table refusal.
 
 ## Unsupported in this slice
 

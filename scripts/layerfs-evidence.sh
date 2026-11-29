@@ -40,7 +40,7 @@ run test-fs-write-order go test ./internal/fileplugin -run 'TestFSWriteFollowsTo
 if [[ -f "$ROOT/.env.local" ]]; then
   DSN="$(grep '^KEEL_TEST_DSN_W2_LAYERFS=' "$ROOT/.env.local" | cut -d= -f2- || true)"
   if [[ -n "$DSN" ]]; then
-    KEEL_TEST_DSN="$DSN" run test-pg-manifest go test ./internal/fileplugin -run TestPostgresManifestProjection -v -count=1
+    KEEL_TEST_DSN="$DSN" run test-pg-manifest go test ./internal/fileplugin -run 'TestPostgres(ManifestConformance|FileManifestColumns)' -v -count=1
   fi
 fi
 

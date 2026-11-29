@@ -2659,7 +2659,7 @@ func newFileStore(opts serveOptions, log *slog.Logger) (*layerfs.Store, error) {
 // adapter and is deliberately left unset here.
 func newFileService(st *store.Store, kern *kernel.Kernel, fileStore *layerfs.Store, log *slog.Logger,
 	surface fileplugin.SessionSurface, snapshots fileplugin.SnapshotSource) (*fileplugin.Service, error) {
-	manifest, err := fileplugin.NewPostgresManifest(st.Pool())
+	manifest, err := fileplugin.NewStoreManifest(st)
 	if err != nil {
 		return nil, fmt.Errorf("file manifest: %w", err)
 	}

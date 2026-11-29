@@ -461,6 +461,78 @@
       3.3 callers untouched: placement, kernel PG log, superagentstore,
       fileplugin, handoff, boardintegration. This slice adds no PG SQL changes
       beyond the three new plugin-platform statements.
+      **Progress (file-manifest subset, feat/storage-file-manifest):** the file
+      plugin is off `*pgxpool.Pool`. Store-level file-manifest methods now have
+      both backends with store-local row types (`internal/store/file_manifest.go`):
+      `GetFileManifestEntry`, `ListFileManifestEntries`,
+      `UpsertFileManifestEntries`, `DeleteFileManifestEntry`,
+      `DeleteStaleFileManifestEntries`, `PutSessionSnapshot`,
+      `GetSessionSnapshot`, `GetSessionSnapshotAtOrBefore` (rows
+      `FileManifestRow`/`SessionSnapshotRow`). PostgreSQL preserves the previous
+      semantics (the one deliberate change is byte-ordered listing):
+      `updated_seq <= EXCLUDED.updated_seq` upsert
+      guard inside one transaction (SendBatch, chunks of 500, via the existing
+      `pgxTx` escape), `updated_seq < maxSeq` stale cutoff in `ANY($3)` chunks of
+      1000, `ON CONFLICT DO NOTHING` snapshots, `ORDER BY path COLLATE "C"` and
+      `ORDER BY seq DESC LIMIT 1`, `now()` timestamps, `COALESCE(last_task_id,
+      '')`. SQLite tenant schema v5 (appended, v1-v4 untouched) adds
+      `file_manifest` (TEXT tenant/session/path/hash, INTEGER mode/size/seq,
+      `file_manifest_by_hash` leading with tenant_id) and `session_snapshot`
+      (TEXT tree_hash, INTEGER seq/created_at) to the tenant file; every query
+      is tenant-scoped and resolves exactly one tenant file. The SQLite upsert
+      loops the same statement inside one `BEGIN IMMEDIATE` tenant transaction
+      (no pgx.Batch), DeleteStale rebuilds the `IN` list in chunks of 1000 with
+      the strict cutoff, and the at-or-before read is the same ordered range
+      scan. `internal/fileplugin.NewStoreManifest` implements the unchanged
+      `Manifest` contract over `*store.Store` and owns entry validation
+      (empty path/invalid hash → the same `invalid_arguments` "is malformed"
+      sentinel, prevalidated before any write); `internal/fileplugin`'s
+      `PostgresManifest`/`SchemaDDL` are deleted (alpha: no compatibility
+      adapter) and `MemoryManifest` stays for tests. `cmd/keel/serve.go`'s
+      `newFileService` wires `NewStoreManifest(st)`, so no `st.Pool()` reaches
+      fileplugin; the jobqueue PG capture test uses the same adapter. Tests:
+      shared conformance (`internal/fileplugin/conformance`) runs against
+      memory, the adapter on real PostgreSQL (`KEEL_TEST_DSN`) and the adapter
+      on a SQLite tenant file — get/list fields and order, equal/newer/older
+      upsert ordering (including per-statement batch order), monotonic skip,
+      delete, delete-stale strict cutoff including a 1205-path chunk crossing,
+      exact/at-or-before/duplicate snapshots, unknown sentinels, malformed
+      entries and tenant/session isolation; the shared suite also pins byte-order
+      listing with mixed-case paths and refuses a mixed batch containing one
+      malformed entry without writing the valid prefix (MemoryManifest now
+      prevalidates the batch like the durable adapter); SQLite adds two-tenant file
+      isolation + close/reopen durability and 8 concurrent writers (highest
+      updated_seq wins); the adapter adds v4→v5 upgrade (old rows survive, new
+      tables writable) and an ad-hoc v5 `file_manifest` refusal; `cmd/keel` adds
+      a `-tags sqlite` wiring test that `newFileService` works with a nil
+      `Pool()`. Evidence (all exit 0):
+      `gofmt -l cmd internal` → empty; `go vet ./internal/fileplugin/...
+      ./internal/store/... ./cmd/keel ./internal/jobqueue` and the same with
+      `-tags sqlite` → clean; `go build ./...` and `go build -tags sqlite
+      ./...` → OK; `env -u KEEL_TEST_DSN go test -count=1 ./internal/store/...
+      ./internal/fileplugin/... ./internal/jobqueue ./cmd/keel` → store 0.627s,
+      pgadapter 0.515s, sqliteadapter 1.251s, storage 0.511s, fileplugin
+      49.774s, jobqueue 0.644s, cmd/keel 4.062s; the same with `-tags sqlite`
+      → store 3.198s, pgadapter 0.195s, sqliteadapter 1.286s, storage 0.116s,
+      fileplugin 49.189s, jobqueue 0.511s, cmd/keel 3.328s;
+      `KEEL_TEST_DSN=postgres://kzf@localhost:5432/keel_v06_test?sslmode=disable
+      go test -count=1 -p 1 ./internal/fileplugin -run
+      'TestPostgresManifestConformance|TestPostgresFileManifestColumns'` →
+      0.521s (all eight conformance groups plus the column regression), and the
+      same with `-race` → 2.057s, `-count=10` → 2.262s; the jobqueue PG
+      capture test with the new adapter → 0.445s;
+      `go test -race -count=1 -tags sqlite ./internal/fileplugin
+      ./internal/store/sqliteadapter -run 'TestSQLiteManifest|TestTenantSchemaUpgradesFromV4|TestTenantSchemaRefusesAdHocV5Table'`
+      → 5.149s / 2.081s; `go test -count=10 -tags sqlite
+      ./internal/fileplugin -run 'TestSQLiteManifest(Conformance|TenantIsolationAndRestart|ConcurrentWriters)'`
+      → 1.989s; `go test -race -count=1 -tags sqlite
+      ./cmd/keel -run TestNewFileServiceWiresSQLiteManifest` → 2.032s;
+      `env -u KEEL_TEST_DSN go test -count=1 ./...` → 92 ok packages, 0 FAIL;
+      `openspec validate keel-storage-dialects --strict` → valid;
+      `git diff --check` → exit 0; `./scripts/binary-size.sh --base 6e8d1bae
+      --budget-kb 4096` → keel +12/+0 KiB, runtime +0/+0 KiB, OK. Remaining
+      3.3 callers untouched: placement, kernel PG log, superagentstore,
+      handoff, boardintegration.
       **Progress (handoff registry, feat/storage-handoff-port):** the handoff
       audit is off `*pgxpool.Pool`. `Store` gained `ControlDB() storage.DB` (the
       PostgreSQL pool adapter, or the SQLite control-file adapter; never a

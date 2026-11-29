@@ -42,9 +42,9 @@ func TestBackgroundJobSettlesCaptureAfterParentRunFinished(t *testing.T) {
 		t.Fatalf("open layerfs: %v", err)
 	}
 	t.Cleanup(func() { _ = fileStore.Close() })
-	manifest, err := fileplugin.NewPostgresManifest(st.Pool())
+	manifest, err := fileplugin.NewStoreManifest(st)
 	if err != nil {
-		t.Fatalf("postgres manifest: %v", err)
+		t.Fatalf("store manifest: %v", err)
 	}
 	kernelLog, err := kernel.NewPG(ctx, st.Pool())
 	if err != nil {

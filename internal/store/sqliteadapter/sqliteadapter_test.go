@@ -631,6 +631,7 @@ func TestTenantSchemaUpgradesFromV2(t *testing.T) {
 	for _, table := range []string{
 		"blobs", "blob_chunks", "blob_refs", "tenant_usage", "tasks", "task_events",
 		"plugin_state", "plugin_config", "plugin_dependency",
+		"file_manifest", "session_snapshot",
 	} {
 		var rows int64
 		if err := db.QueryRow(ctx, `SELECT count(*) FROM `+table).Scan(&rows); err != nil {
@@ -843,6 +844,151 @@ func TestTenantSchemaRefusesAdHocV4Table(t *testing.T) {
 	_, err = Open(ctx, Config{Path: path})
 	if err == nil {
 		t.Fatal("opening a v3 file with an ad-hoc plugin_state table succeeded; want a refused migration")
+	}
+	if !strings.Contains(err.Error(), "already exists") {
+		t.Fatalf("migration error = %v, want an already-exists refusal", err)
+	}
+}
+
+// TestTenantSchemaUpgradesFromV4 pins the append-only v5 migration: an
+// official v4 tenant file (plugin-platform schema) keeps every row and gains
+// the file manifest and snapshot tables.
+func TestTenantSchemaUpgradesFromV4(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "v4.db")
+	raw, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := raw.ExecContext(ctx, fmt.Sprintf("PRAGMA application_id = %d", tenantSpec.applicationID)); err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range tenantSpec.migrations[:4] {
+		for _, statement := range m.statements {
+			if _, err := raw.ExecContext(ctx, statement); err != nil {
+				t.Fatalf("apply v%d statement: %v", m.version, err)
+			}
+		}
+		if _, err := raw.ExecContext(ctx,
+			`INSERT INTO schema_migrations (version, checksum) VALUES ($1, $2)`,
+			m.version, migrationChecksum(m)); err != nil {
+			t.Fatalf("record v%d: %v", m.version, err)
+		}
+	}
+	const tenant = "00000000-0000-0000-0000-000000000003"
+	for _, statement := range []string{
+		`INSERT INTO tenant_meta (id, tenant_id) VALUES (1, '` + tenant + `')`,
+		`INSERT INTO plugin_state (tenant_id, plugin_id, key, value) VALUES ('` + tenant + `', 'keel.board', 'cursor', '7')`,
+		`INSERT INTO plugin_config (tenant_id, plugin_id, document) VALUES ('` + tenant + `', 'keel.board', '{"channel":"ops"}')`,
+		`INSERT INTO plugin_dependency (tenant_id, plugin_id, requires, state) VALUES ('` + tenant + `', 'keel.board', '[]', 'ready')`,
+	} {
+		if _, err := raw.ExecContext(ctx, statement); err != nil {
+			t.Fatalf("insert v4 data: %v", err)
+		}
+	}
+	if _, err := raw.ExecContext(ctx, "PRAGMA user_version = 4"); err != nil {
+		t.Fatal(err)
+	}
+	raw.Close()
+
+	db, err := Open(ctx, Config{Path: path})
+	if err != nil {
+		t.Fatalf("open v4 file: %v", err)
+	}
+	defer db.Close()
+	if err := db.CheckReady(ctx); err != nil {
+		t.Fatalf("ready after v5 upgrade: %v", err)
+	}
+	var version int64
+	if err := db.QueryRow(ctx, "PRAGMA user_version").Scan(&version); err != nil {
+		t.Fatal(err)
+	}
+	if version != tenantSpec.version {
+		t.Fatalf("user_version after upgrade = %d, want %d", version, tenantSpec.version)
+	}
+	var ledger int64
+	if err := db.QueryRow(ctx, `SELECT count(*) FROM schema_migrations`).Scan(&ledger); err != nil {
+		t.Fatal(err)
+	}
+	if want := int64(len(tenantSpec.migrations)); ledger != want {
+		t.Fatalf("schema_migrations rows = %d, want %d", ledger, want)
+	}
+	var stored string
+	if err := db.QueryRow(ctx,
+		`SELECT checksum FROM schema_migrations WHERE version = 5`).Scan(&stored); err != nil {
+		t.Fatalf("v5 ledger row: %v", err)
+	}
+	if want := migrationChecksum(tenantSpec.migrations[4]); stored != want {
+		t.Fatalf("v5 checksum = %s, want %s", stored, want)
+	}
+	// The v4 plugin-platform rows survive untouched.
+	var value, document, state string
+	if err := db.QueryRow(ctx,
+		`SELECT value FROM plugin_state WHERE tenant_id = $1`, tenant).Scan(&value); err != nil {
+		t.Fatalf("plugin state after upgrade: %v", err)
+	}
+	if value != "7" {
+		t.Fatalf("plugin state value = %q, want 7", value)
+	}
+	if err := db.QueryRow(ctx,
+		`SELECT document FROM plugin_config WHERE tenant_id = $1`, tenant).Scan(&document); err != nil {
+		t.Fatalf("plugin config after upgrade: %v", err)
+	}
+	if document != `{"channel":"ops"}` {
+		t.Fatalf("plugin config document = %q", document)
+	}
+	if err := db.QueryRow(ctx,
+		`SELECT state FROM plugin_dependency WHERE tenant_id = $1`, tenant).Scan(&state); err != nil {
+		t.Fatalf("plugin dependency after upgrade: %v", err)
+	}
+	if state != "ready" {
+		t.Fatalf("plugin dependency state = %q", state)
+	}
+	// The new tables exist and are writable with the PostgreSQL column shapes.
+	if _, err := db.Exec(ctx, `
+		INSERT INTO file_manifest (tenant_id, session_id, path, hash, mode, size, updated_seq, last_task_id)
+		VALUES ($1, $2, 'a.txt', $3, 420, 3, 9, NULL)`,
+		tenant, "00000000-0000-0000-0000-0000000000a3", strings.Repeat("a", 64)); err != nil {
+		t.Fatalf("insert file manifest after upgrade: %v", err)
+	}
+	if _, err := db.Exec(ctx, `
+		INSERT INTO session_snapshot (tenant_id, session_id, seq, tree_hash)
+		VALUES ($1, $2, 9, $3)`,
+		tenant, "00000000-0000-0000-0000-0000000000a3", strings.Repeat("b", 64)); err != nil {
+		t.Fatalf("insert session snapshot after upgrade: %v", err)
+	}
+}
+
+// TestTenantSchemaRefusesAdHocV5Table is the same refusal for the v5 names: a
+// v4 file that already has a hand-made file_manifest table is not adopted.
+func TestTenantSchemaRefusesAdHocV5Table(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "adhoc-v4.db")
+	raw, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := raw.ExecContext(ctx, fmt.Sprintf("PRAGMA application_id = %d", tenantSpec.applicationID)); err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range tenantSpec.migrations[:4] {
+		for _, statement := range m.statements {
+			if _, err := raw.ExecContext(ctx, statement); err != nil {
+				t.Fatalf("apply v%d statement: %v", m.version, err)
+			}
+		}
+	}
+	if _, err := raw.ExecContext(ctx, `CREATE TABLE file_manifest (payload TEXT)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := raw.ExecContext(ctx, "PRAGMA user_version = 4"); err != nil {
+		t.Fatal(err)
+	}
+	raw.Close()
+
+	_, err = Open(ctx, Config{Path: path})
+	if err == nil {
+		t.Fatal("opening a v4 file with an ad-hoc file_manifest table succeeded; want a refused migration")
 	}
 	if !strings.Contains(err.Error(), "already exists") {
 		t.Fatalf("migration error = %v, want an already-exists refusal", err)
