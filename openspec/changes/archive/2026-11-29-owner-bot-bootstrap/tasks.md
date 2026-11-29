@@ -44,5 +44,6 @@
 
 ## 3. Close
 
-- [ ] 3.1 Independent review P0/P1=0.
-- [ ] 3.2 Archive the change; `openspec validate --specs --strict`.
+- [x] 3.1 Independent review P0/P1=0 (initial PASS; delta PASS through
+      c76ac7b7; final P2 fixes covered by tests).
+- [x] 3.2 Archive the change; `openspec validate --specs --strict`.
