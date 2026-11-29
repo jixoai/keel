@@ -17,8 +17,10 @@
 //
 //	go run ./plugins/tools/verifypkg [-root plugins] [-keel-version 0.1.0] [-timeout 20s]
 //
-// Exit code 0 means every package is usable, every sidecar negotiated the
-// tool_provider contract, and every declared tool is offered (and vice versa).
+// Exit code 0 means every package passed the manifest/version gate and every
+// non-deferred sidecar negotiated the tool_provider contract; a deferred
+// package is reported as SKIP (it is intentionally not installable yet). Every
+// declared tool must be offered, and vice versa.
 package main
 
 import (
@@ -54,15 +56,22 @@ func main() {
 	}
 
 	failures := 0
+	skipped := 0
 	for _, dir := range dirs {
-		if err := verifyPackage(dir, *keelVersion, *timeout); err != nil {
+		skip, err := verifyPackage(dir, *keelVersion, *timeout)
+		if err != nil {
 			failures++
 			fmt.Printf("FAIL %s\n  %v\n", dir, err)
 			continue
 		}
+		if skip != "" {
+			skipped++
+			fmt.Printf("SKIP %s\n  %s\n", dir, skip)
+			continue
+		}
 		fmt.Printf("OK   %s\n", dir)
 	}
-	fmt.Printf("\n%d package(s) checked, %d failure(s)\n", len(dirs), failures)
+	fmt.Printf("\n%d package(s) checked, %d skipped, %d failure(s)\n", len(dirs), skipped, failures)
 	if failures > 0 {
 		os.Exit(1)
 	}
@@ -89,22 +98,29 @@ func packageDirs(root string) ([]string, error) {
 	return dirs, nil
 }
 
-func verifyPackage(dir, keelVersion string, timeout time.Duration) error {
+func verifyPackage(dir, keelVersion string, timeout time.Duration) (string, error) {
 	// Official packages under plugins/ are held to the release gate: the
 	// manifest must declare extensibility.doc + extensibility.schema, both files
 	// must exist, and the JSON must agree with plugin.yaml.
-	pkg := pluginpkg.LoadDir(dir, pluginpkg.Environment{KeelVersion: keelVersion, RequireExtensibility: true})
+	pkg := pluginpkg.LoadDir(dir, pluginpkg.Environment{KeelVersion: keelVersion, RequireExtensibility: true, RequireName: true})
 	if !pkg.Usable() {
 		problem := pkg.Problem
 		if len(problem.Fields) > 0 {
 			fields, _ := json.Marshal(problem.Fields)
-			return fmt.Errorf("%s: %s", problem.Reason, fields)
+			return "", fmt.Errorf("%s: %s", problem.Reason, fields)
 		}
-		return fmt.Errorf("%s", problem.Reason)
+		return "", fmt.Errorf("%s", problem.Reason)
 	}
 	manifest := pkg.Manifest
 	if err := manifest.CheckEngines(keelVersion); err != nil {
-		return fmt.Errorf("engines.keel: %w", err)
+		return "", fmt.Errorf("engines.keel: %w", err)
+	}
+	// A deferred package is intentionally not installable yet (for example an
+	// agent_backend sidecar whose loader does not exist). Its manifest still
+	// passed the release gate; handshaking it would test a contract the loader
+	// deliberately refuses. Report it as skipped, not failed.
+	if manifest.ResolvedAvailability() == pluginpkg.AvailabilityDeferred {
+		return fmt.Sprintf("deferred: %s", manifest.AvailabilityNote), nil
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
@@ -121,18 +137,18 @@ func verifyPackage(dir, keelVersion string, timeout time.Duration) error {
 	case pluginpkg.KindSidecar:
 		offered, err := verifySidecar(ctx, pkg, keelVersion, timeout)
 		if err != nil {
-			return err
+			return "", err
 		}
 		details["offered"] = offered
 		if err := checkSurface(manifest, offered); err != nil {
-			return err
+			return "", err
 		}
 	case pluginpkg.KindInProcess, pluginpkg.KindWebview:
 		// No process to speak to: the manifest check is the whole package check.
 	}
 	raw, _ := json.Marshal(details)
 	fmt.Printf("     %s\n", raw)
-	return nil
+	return "", nil
 }
 
 // verifySidecar spawns the package's sidecar exactly like the harnessext loader

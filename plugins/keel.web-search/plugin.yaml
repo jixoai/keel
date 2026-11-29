@@ -1,4 +1,5 @@
 id: keel.web-search
+name: Web Search
 version: 1.0.0
 kind: sidecar
 layer: provider

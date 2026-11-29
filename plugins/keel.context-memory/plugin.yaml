@@ -1,4 +1,5 @@
 id: keel.context-memory
+name: Context Memory
 version: 1.0.0
 kind: sidecar
 layer: provider

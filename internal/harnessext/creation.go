@@ -161,6 +161,7 @@ the creation tool's actions are your hands. Never describe a plugin instead of b
 A plugin is a directory <plugins-root>/<id>/ containing plugin.yaml:
 
   id: vendor.name              # ^[a-z][a-z0-9._-]{1,63}$, globally unique
+  name: Vendor Panel           # display name; required by the official catalog gate
   version: 1.2.3               # semantic version
   kind: in-process|sidecar|webview
   description: one line        # shown in the plugin list
@@ -169,11 +170,17 @@ A plugin is a directory <plugins-root>/<id>/ containing plugin.yaml:
     tools: [name, ...]         # see "published names" below
     hooks: [event, ...]        # closed set: subagent.*, trigger.*, turn.*, decision.*
     triggers: [id, ...]
-    ui: { entry: ui/index.html, title: "..." }   # required for kind webview
+    ui: { entry: ui/index.html, title: "..." }   # required for iframe contributions; a pure chunk package may omit it
   requires: [plugin-or-service-id, ...]      # missing dependency = not loaded
   permissions: { fs: [...], net: [host...], secrets: [NAME...], tools: [name...] }
   entry: { command: [...], args: [...], env: [...] }   # required for kind sidecar
   source: { type: builtin|local|git|npm, ... }
+
+The authoring standard is docs/PLUGIN-AUTHORING.md. keel plugin validate <dir>
+runs the same manifest and version gate as install; --official additionally
+requires name and the two extensibility documents. keel plugin list reads the
+official/community catalog: official packages are generated from their manifests,
+community entries are listed separately and are not endorsed.
 
 The three kinds:
 - in-process: compiled into the host binary. A package of this kind cannot be

@@ -356,6 +356,7 @@ var rules = []Rule{
 
 	// --- plugins -------------------------------------------------------------
 	route(http.MethodGet, "/v1/plugins", ModeKey, access.KeyPluginRead),
+	route(http.MethodGet, "/v1/plugins/catalog", ModeKey, access.KeyPluginRead),
 	route(http.MethodGet, "/v1/plugins/audit", ModeKey, access.KeyAuditRead),
 	route(http.MethodGet, "/v1/settings/plugins", ModeKey, access.KeyPluginRead),
 	route(http.MethodPost, "/v1/plugins/install", ModeKey, access.KeyPluginLifecycleInstall),

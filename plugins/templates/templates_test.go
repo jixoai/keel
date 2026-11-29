@@ -71,6 +71,9 @@ func TestRenderProducesAnInstallablePackage(t *testing.T) {
 	if pkg.Manifest.ID != "demo.panel" || pkg.Manifest.Provides.Tools[0] != "refresh" {
 		t.Fatalf("manifest = %+v", pkg.Manifest)
 	}
+	if pkg.Manifest.Name != "Token Panel" {
+		t.Fatalf("name = %q, want the scaffolded title", pkg.Manifest.Name)
+	}
 	if pkg.Manifest.Provides.UI == nil || pkg.Manifest.Provides.UI.Title != "Token Panel" {
 		t.Fatalf("ui declaration = %+v", pkg.Manifest.Provides.UI)
 	}

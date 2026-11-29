@@ -1,0 +1,89 @@
+# Verification — keel-plugin-ecosystem
+
+Date: 2026-11-29T06:01:41Z
+Branch: feat/plugin-ecosystem
+Base: 2e7c17905d59a3592798ef70ebac46c378231426
+Host Go: go version go1.27.4 darwin/arm64
+
+## Formatting
+$ gofmt -l .
+exit=0
+
+## Vet
+$ go vet ./...
+exit=0
+
+## Full test suite
+$ go test ./...
+exit=0
+ok  	github.com/jixoai/keel/internal/accessgate	(cached)
+ok  	github.com/jixoai/keel/internal/harnessapi	(cached)
+ok  	github.com/jixoai/keel/internal/plugincatalog	(cached)
+ok  	github.com/jixoai/keel/internal/pluginpkg	(cached)
+ok  	github.com/jixoai/keel/internal/pluginstore	(cached)
+ok  	github.com/jixoai/keel/internal/pluginstore/pg	(cached)
+ok  	github.com/jixoai/keel/plugins	(cached)
+ok  	github.com/jixoai/keel/plugins/templates	(cached)
+
+## Race on affected packages
+$ go test -race ./internal/plugincatalog ./internal/pluginpkg ./plugins ./cmd/keel ./internal/harnessapi ./internal/accessgate
+exit=0
+ok  	github.com/jixoai/keel/internal/plugincatalog	1.246s
+ok  	github.com/jixoai/keel/internal/pluginpkg	1.363s
+ok  	github.com/jixoai/keel/plugins	(cached)
+ok  	github.com/jixoai/keel/cmd/keel	8.535s
+ok  	github.com/jixoai/keel/internal/harnessapi	(cached)
+ok  	github.com/jixoai/keel/internal/accessgate	(cached)
+
+## Official/community catalog gate
+$ go run ./cmd/keel plugin catalog --check
+OK   plugins/catalog.json  4 official, 0 community
+exit=0
+
+## Official package validation
+$ go run ./cmd/keel plugin validate --official plugins/keel.context-memory plugins/keel.plugin-market plugins/keel.web-search plugins/keel.oar
+OK   plugins/keel.context-memory  keel.context-memory 1.0.0  sha256:22806aeb030b  tools=keel_context-memory_remember,keel_context-memory_recall
+OK   plugins/keel.plugin-market  keel.plugin-market 1.0.0  sha256:04e90180f925  tools=keel_plugin-market_search,keel_plugin-market_info
+OK   plugins/keel.web-search  keel.web-search 1.0.0  sha256:f23cdfc25f8a  tools=keel_web-search_search
+OK   plugins/keel.oar  keel.oar 1.0.0  sha256:e6569359a4a4  tools=
+
+4 package(s) checked, 0 failure(s)
+exit=0
+
+## Package verifier (real sidecar handshake; OAR skipped as deferred)
+$ go build -o /tmp/keel-verify-bin/keel-oar ./internal/oar/cmd/keel-oar
+exit=0
+$ PATH=/tmp/keel-verify-bin:$PATH go run ./plugins/tools/verifypkg
+     {"hash":"22806aeb030bd9f9e7415a78b5676744fcb11f208703a3f589156b9eafc11c55","id":"keel.context-memory","kind":"sidecar","offered":["recall","remember"],"tools":["remember","recall"],"version":"1.0.0"}
+OK   plugins/keel.context-memory
+SKIP plugins/keel.oar
+  deferred: The sidecar loader accepts only tool_provider connections; OAR is an agent_backend. Configure it through host.ExternalConfig.Backends or embed oar.Service until the agent_backend loader lands; the official catalog does not offer this package for install.
+     {"hash":"04e90180f9252c01b3e5cc9b9a8def73ca20292db4b90f0a6f363ca268658253","id":"keel.plugin-market","kind":"sidecar","offered":["info","search"],"tools":["search","info"],"version":"1.0.0"}
+OK   plugins/keel.plugin-market
+     {"hash":"f23cdfc25f8a5bc8fe48813e640b0b0130cb3c7bdd447d6bc6e089a4d9bc86fd","id":"keel.web-search","kind":"sidecar","offered":["search"],"tools":["search"],"version":"1.0.0"}
+OK   plugins/keel.web-search
+
+4 package(s) checked, 1 skipped, 0 failure(s)
+exit=0
+
+## OpenSpec
+$ openspec validate keel-plugin-ecosystem --strict --no-interactive
+Change 'keel-plugin-ecosystem' is valid
+exit=0
+$ openspec validate --specs --strict --no-interactive
+exit=0
+Totals: 50 passed, 0 failed (50 items)
+
+## Diff hygiene
+$ git diff --check
+exit=0
+
+## Existing DSH coverage gate (unchanged; not the installable catalog)
+$ node scripts/plugin-catalog.mjs --check
+plugin-catalog: OK (103 entries, §A/§B/§C mapped, §H current)
+exit=0
+
+## All OpenSpec items
+$ openspec validate --all --strict --no-interactive
+Totals: 53 passed, 0 failed (53 items)
+exit=0

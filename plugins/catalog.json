@@ -1,0 +1,175 @@
+{
+  "schema": "keel.plugin-catalog/1",
+  "official": [
+    {
+      "id": "keel.context-memory",
+      "name": "Context Memory",
+      "version": "1.0.0",
+      "description": "Official context-memory plugin: durable local memory with tag/keyword/time recall, stored in the plugin's own journal and never in host secrets.",
+      "kind": "sidecar",
+      "layer": "provider",
+      "status": "available",
+      "engines": {
+        "keel": ">=0.1.0 <1.0.0"
+      },
+      "requires": [],
+      "capabilities": {
+        "tools": [
+          "keel_context-memory_recall",
+          "keel_context-memory_remember"
+        ],
+        "hooks": [],
+        "triggers": [],
+        "commands": [],
+        "cli": [],
+        "providers": [],
+        "slots": []
+      },
+      "permissions": {
+        "fs": [
+          "plugin-data"
+        ]
+      },
+      "source": {
+        "kind": "official-repository",
+        "path": "plugins/keel.context-memory",
+        "url": "https://github.com/jixoai/keel/tree/main/plugins/keel.context-memory"
+      },
+      "integrity": {
+        "algorithm": "sha256",
+        "digest": "22806aeb030bd9f9e7415a78b5676744fcb11f208703a3f589156b9eafc11c55",
+        "scope": "package-tree"
+      },
+      "support": "official"
+    },
+    {
+      "id": "keel.oar",
+      "name": "OAR External Runtime",
+      "version": "1.0.0",
+      "description": "OAR external-runtime adapter: exposes Codex (and future runtimes) as out-of-band record streams; no task-card injection, typed capability rejection, process-group cleanup.",
+      "kind": "sidecar",
+      "layer": "harness",
+      "status": "deferred",
+      "statusNote": "The sidecar loader accepts only tool_provider connections; OAR is an agent_backend. Configure it through host.ExternalConfig.Backends or embed oar.Service until the agent_backend loader lands; the official catalog does not offer this package for install.",
+      "engines": {
+        "keel": ">=0.1.0 <1.0.0"
+      },
+      "requires": [],
+      "capabilities": {
+        "tools": [],
+        "hooks": [],
+        "triggers": [],
+        "commands": [],
+        "cli": [],
+        "providers": [],
+        "slots": []
+      },
+      "permissions": {
+        "fs": [
+          "plugin-data"
+        ],
+        "secrets": [
+          "OPENAI_API_KEY"
+        ]
+      },
+      "source": {
+        "kind": "official-repository",
+        "path": "plugins/keel.oar",
+        "url": "https://github.com/jixoai/keel/tree/main/plugins/keel.oar"
+      },
+      "integrity": {
+        "algorithm": "sha256",
+        "digest": "e6569359a4a4ccfa746dc1d6b621b71c50b1ecbde5f2700c787bfa1347d517ca",
+        "scope": "package-tree"
+      },
+      "support": "official"
+    },
+    {
+      "id": "keel.plugin-market",
+      "name": "Plugin Market",
+      "version": "1.0.0",
+      "description": "Official plugin-market index client: answers DSH official/community capability questions from a static catalog shipped with the package, including which keel plugin covers each capability.",
+      "kind": "sidecar",
+      "layer": "provider",
+      "status": "available",
+      "engines": {
+        "keel": ">=0.1.0 <1.0.0"
+      },
+      "requires": [],
+      "capabilities": {
+        "tools": [
+          "keel_plugin-market_info",
+          "keel_plugin-market_search"
+        ],
+        "hooks": [],
+        "triggers": [],
+        "commands": [],
+        "cli": [],
+        "providers": [],
+        "slots": []
+      },
+      "permissions": {
+        "fs": [
+          "read:plugin-package"
+        ]
+      },
+      "source": {
+        "kind": "official-repository",
+        "path": "plugins/keel.plugin-market",
+        "url": "https://github.com/jixoai/keel/tree/main/plugins/keel.plugin-market"
+      },
+      "integrity": {
+        "algorithm": "sha256",
+        "digest": "04e90180f9252c01b3e5cc9b9a8def73ca20292db4b90f0a6f363ca268658253",
+        "scope": "package-tree"
+      },
+      "support": "official"
+    },
+    {
+      "id": "keel.web-search",
+      "name": "Web Search",
+      "version": "1.0.0",
+      "description": "Official web-search plugin: one tool that searches the live web through a fallback chain of five upstreams and reports upstream failures verbatim.",
+      "kind": "sidecar",
+      "layer": "provider",
+      "status": "available",
+      "engines": {
+        "keel": ">=0.1.0 <1.0.0"
+      },
+      "requires": [],
+      "capabilities": {
+        "tools": [
+          "keel_web-search_search"
+        ],
+        "hooks": [],
+        "triggers": [],
+        "commands": [],
+        "cli": [],
+        "providers": [],
+        "slots": []
+      },
+      "permissions": {
+        "net": [
+          "api.github.com",
+          "cn.bing.com",
+          "hn.algolia.com",
+          "html.duckduckgo.com",
+          "registry.npmjs.org",
+          "www.bing.com"
+        ]
+      },
+      "source": {
+        "kind": "official-repository",
+        "path": "plugins/keel.web-search",
+        "url": "https://github.com/jixoai/keel/tree/main/plugins/keel.web-search"
+      },
+      "integrity": {
+        "algorithm": "sha256",
+        "digest": "f23cdfc25f8a5bc8fe48813e640b0b0130cb3c7bdd447d6bc6e089a4d9bc86fd",
+        "scope": "package-tree"
+      },
+      "support": "official"
+    }
+  ],
+  "community": []
+}

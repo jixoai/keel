@@ -7,10 +7,13 @@
 # The manifest is kept here so the package has one declaration to promote when
 # the loader supports it; do not install it on a current keel.
 id: keel.oar
+name: OAR External Runtime
 version: 1.0.0
 kind: sidecar
 layer: harness
 description: "OAR external-runtime adapter: exposes Codex (and future runtimes) as out-of-band record streams; no task-card injection, typed capability rejection, process-group cleanup."
+availability: deferred
+availability_note: "The sidecar loader accepts only tool_provider connections; OAR is an agent_backend. Configure it through host.ExternalConfig.Backends or embed oar.Service until the agent_backend loader lands; the official catalog does not offer this package for install."
 engines:
   keel: ">=0.1.0 <1.0.0"
 extensibility:

@@ -26,7 +26,7 @@ func TestOfficialPluginsPassTheReleaseGate(t *testing.T) {
 			continue
 		}
 		found++
-		pkg := LoadDir(dir, Environment{KeelVersion: "0.1.0", RequireExtensibility: true})
+		pkg := LoadDir(dir, Environment{KeelVersion: "0.1.0", RequireExtensibility: true, RequireName: true})
 		if !pkg.Usable() {
 			t.Errorf("%s: %v", dir, pkg.Problem)
 			continue

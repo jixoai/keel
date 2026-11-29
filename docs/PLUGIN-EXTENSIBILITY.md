@@ -33,10 +33,12 @@ in-process  → layer: harness
 
 ```yaml
 id: vendor.panel                 # ^[a-z][a-z0-9._-]{1,63}$
+name: Vendor Panel               # 展示名；官方列表必填，第三方可选
 version: 1.0.0                   # semver
 kind: webview                    # in-process | sidecar | webview
 layer: ui                        # kernel | harness | provider | ui | service（可选）
 description: One line.
+availability: available|deferred # 可选；仅官方包用；deferred 必须有 availability_note
 
 provides:
   tools: [panel_refresh]         # 安装期显式扩展工具面
@@ -62,6 +64,9 @@ extensibility:                   # 官方插件必填；第三方可选
 ### 2.1 严格性
 
 - 未知字段、重复键、第二个 YAML 文档：一律字段级拒绝（`KnownFields(true)`，无未知字段回退）。
+- `name` 可选，但官方包门（`Environment.RequireName`）要求非空；`name` 必须是一行、≤80 字符。
+- `availability` 为空等同 `available`；`deferred` 必须带 `availability_note`，且
+  `availability_note` 不得出现在非 deferred 包上。目录只把 `deferred` 标为未提供安装。
 - `provides.slots[].id`：必须匹配 `^[a-z][a-z0-9._-]{2,127}$`、含 `.`、且前缀等于本插件 id。
   裸名 `route` 被拒绝（提示使用 `keel.ui.route`）。
 - `forms` / `targets` 非空、闭集、去重；`arity` 必填且闭集。

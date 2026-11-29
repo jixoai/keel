@@ -116,6 +116,11 @@ func TestManifestValidateFieldErrors(t *testing.T) {
 		{"kind missing", func(m *Manifest) { m.Kind = "" }, "kind"},
 		{"kind unknown", func(m *Manifest) { m.Kind = "wasm" }, "kind"},
 		{"description missing", func(m *Manifest) { m.Description = "  " }, "description"},
+		{"name multiline", func(m *Manifest) { m.Name = "Two\nLines" }, "name"},
+		{"name too long", func(m *Manifest) { m.Name = strings.Repeat("a", 81) }, "name"},
+		{"availability unknown", func(m *Manifest) { m.Availability = "soon" }, "availability"},
+		{"deferred without note", func(m *Manifest) { m.Availability = AvailabilityDeferred }, "availability_note"},
+		{"note without deferred", func(m *Manifest) { m.AvailabilityNote = "why" }, "availability_note"},
 		{"engines bad range", func(m *Manifest) { m.Engines.Keel = "not-a-range" }, "engines.keel"},
 		{"tool empty", func(m *Manifest) { m.Provides.Tools = []string{""} }, "provides.tools[0]"},
 		{"tool duplicated", func(m *Manifest) { m.Provides.Tools = []string{"x", "x"} }, "provides.tools[1]"},
@@ -373,5 +378,36 @@ func TestManifestProviderExtensionSurfaceRejectsBrokenDeclarations(t *testing.T)
 			testCase.mutate(manifest)
 			requireField(t, manifest.Validate(testEnv()), testCase.field)
 		})
+	}
+}
+
+// TestOfficialNameGateAndAvailability pins the two catalog-facing manifest
+// fields: an official package (RequireName) must carry a display name, and an
+// availability note is meaningful only for a deferred package.
+func TestOfficialNameGateAndAvailability(t *testing.T) {
+	manifest := validManifest()
+	manifest.Name = ""
+	if err := manifest.Validate(Environment{KeelVersion: "0.1.0", RequireName: true}); err == nil {
+		t.Fatal("RequireName accepted a manifest without a name")
+	} else {
+		requireField(t, err, "name")
+	}
+	if err := manifest.Validate(testEnv()); err != nil {
+		t.Fatalf("the third-party gate rejected a nameless package: %v", err)
+	}
+
+	manifest.Name = "Thing"
+	manifest.Availability = AvailabilityDeferred
+	manifest.AvailabilityNote = "the loader is not ready"
+	if err := manifest.Validate(testEnv()); err != nil {
+		t.Fatalf("deferred package rejected: %v", err)
+	}
+	if manifest.ResolvedAvailability() != AvailabilityDeferred {
+		t.Fatalf("resolved availability = %q", manifest.ResolvedAvailability())
+	}
+	manifest.Availability = ""
+	manifest.AvailabilityNote = ""
+	if manifest.ResolvedAvailability() != AvailabilityAvailable {
+		t.Fatalf("an empty availability must resolve to available, got %q", manifest.ResolvedAvailability())
 	}
 }

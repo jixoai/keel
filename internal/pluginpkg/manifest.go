@@ -57,6 +57,38 @@ func ParseKind(raw string) (Kind, bool) {
 	return "", false
 }
 
+// Availability is an official package's distribution status. It is not the
+// lifecycle state of an installed plugin (that is the manager's); it tells a
+// catalog reader whether the package is offered for installation today.
+//
+// The empty value means available: a third-party package has no catalog row,
+// and an official package that says nothing is installable.
+type Availability string
+
+const (
+	// AvailabilityAvailable is a package the official catalog offers.
+	AvailabilityAvailable Availability = "available"
+	// AvailabilityDeferred is a package that ships in the repository but whose
+	// loader or product half is not ready. A catalog MUST NOT present it as
+	// installable; the note says why.
+	AvailabilityDeferred Availability = "deferred"
+)
+
+// Availabilities is the closed availability set.
+func Availabilities() []Availability {
+	return []Availability{AvailabilityAvailable, AvailabilityDeferred}
+}
+
+// ParseAvailability validates an availability string.
+func ParseAvailability(raw string) (Availability, bool) {
+	for _, availability := range Availabilities() {
+		if string(availability) == raw {
+			return availability, true
+		}
+	}
+	return "", false
+}
+
 // Layer is the plugin's architectural role. It is orthogonal to Kind: kind says
 // *how* a plugin is carried (in-process/sidecar/webview), layer says *where* its
 // contract lives (kernel/harness/provider/ui/service).
@@ -122,6 +154,15 @@ func (m *Manifest) ResolvedLayer() Layer {
 	return DeriveLayer(m.Kind)
 }
 
+// ResolvedAvailability is the catalog status: the declared value, or available
+// when the manifest says nothing.
+func (m *Manifest) ResolvedAvailability() Availability {
+	if m.Availability == "" {
+		return AvailabilityAvailable
+	}
+	return m.Availability
+}
+
 // SourceType is the closed set of provenance types a manifest may declare.
 type SourceType string
 
@@ -151,6 +192,16 @@ type Manifest struct {
 	Layer Layer `yaml:"layer,omitempty" json:"layer,omitempty"`
 	// Description is one line shown in listings.
 	Description string `yaml:"description" json:"description"`
+	// Name is the short display name shown in listings and the official
+	// catalog. It is optional for third-party packages and required by the
+	// official package gate (Environment.RequireName).
+	Name string `yaml:"name,omitempty" json:"name,omitempty"`
+	// Availability is an official package's distribution status
+	// (available|deferred). Empty means available.
+	Availability Availability `yaml:"availability,omitempty" json:"availability,omitempty"`
+	// AvailabilityNote explains a deferred package. It is required when
+	// Availability is deferred and forbidden otherwise.
+	AvailabilityNote string `yaml:"availability_note,omitempty" json:"availabilityNote,omitempty"`
 	// Engines carries the host compatibility gate; a missing keel entry means
 	// "compatible with any keel".
 	Engines Engines `yaml:"engines,omitempty" json:"engines,omitempty"`
@@ -566,6 +617,10 @@ type Environment struct {
 	// without `extensibility.doc` + `extensibility.schema` is refused. The
 	// runtime install path leaves it false (third parties may omit the docs).
 	RequireExtensibility bool
+	// RequireName is the official-catalog gate: a package listed in the
+	// official catalog MUST declare a display name. The runtime install path
+	// leaves it false (a third-party package may omit it).
+	RequireName bool
 }
 
 // idPattern is the spec's plugin id grammar.
@@ -784,6 +839,7 @@ func (m *Manifest) Validate(env Environment) error {
 	}
 	m.validateEngines(errs)
 	m.validateLayer(errs, validKind)
+	m.validateAvailability(errs, env)
 	m.validateProvides(errs, env, validKind)
 	m.validateRequires(errs, validID)
 	m.validatePermissions(errs)
@@ -822,7 +878,46 @@ func (m *Manifest) validateIdentity(errs *fieldSet) (validID, validVersion, vali
 	} else if len([]rune(m.Description)) > 1024 {
 		errs.add("description", "description must be at most 1024 characters")
 	}
+	name := strings.TrimSpace(m.Name)
+	switch {
+	case name == "":
+		// Optional for a third-party package; the official catalog sets
+		// Environment.RequireName.
+	case name != m.Name || strings.ContainsAny(m.Name, "\r\n"):
+		errs.add("name", "name must be one line without surrounding whitespace")
+	case len([]rune(m.Name)) > 80:
+		errs.add("name", "name must be at most 80 characters")
+	}
 	return validID, validVersion, validKind
+}
+
+// validateAvailability checks an official package's distribution status. An
+// empty value is available; deferred MUST explain itself, and a note without a
+// deferred status is a mistake (a catalog would silently ignore it).
+func (m *Manifest) validateAvailability(errs *fieldSet, env Environment) {
+	status := m.Availability
+	note := strings.TrimSpace(m.AvailabilityNote)
+	switch status {
+	case "":
+		if note != "" {
+			errs.add("availability_note", "availability_note requires availability: deferred")
+		}
+	case AvailabilityAvailable, AvailabilityDeferred:
+		if status == AvailabilityDeferred && note == "" {
+			errs.add("availability_note", "a deferred package must say why")
+		}
+		if status == AvailabilityAvailable && note != "" {
+			errs.add("availability_note", "availability_note requires availability: deferred")
+		}
+	default:
+		errs.add("availability", "availability %q is not one of available|deferred", status)
+	}
+	if len([]rune(m.AvailabilityNote)) > 1024 {
+		errs.add("availability_note", "availability_note must be at most 1024 characters")
+	}
+	if env.RequireName && strings.TrimSpace(m.Name) == "" {
+		errs.add("name", "official packages MUST declare name")
+	}
 }
 
 func kindList() string {

@@ -1,4 +1,5 @@
 id: keel.plugin-market
+name: Plugin Market
 version: 1.0.0
 kind: sidecar
 layer: provider

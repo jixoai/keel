@@ -5,6 +5,10 @@ provider 协议（`internal/gateway`，stdio 行 JSON-RPC 2.0）提供**两个**
 **随包分发的静态索引** `catalog.json` 上做检索与详情查询。它是「对照 DSH 提供官方插件」
 的可查询面：每条索引都带 DSH 侧真实包名、来源链接、keel 覆盖状态与覆盖它的 keel 插件 id。
 
+> 本包的 `catalog.json` 是**覆盖矩阵**（能力地图），不是可安装插件目录。可安装官方包与
+> 社区条目的唯一目录是仓库根 `plugins/catalog.json`，经 `keel plugin list` /
+> `GET /v1/plugins/catalog` 读取；口径见 `docs/PLUGIN-CATALOG.md` §0。
+
 ## 装了这个插件，模型能用什么
 
 | 侧车工具名（协议面） | 宿主发布名（模型/桥调用） | 作用 |

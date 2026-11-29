@@ -648,6 +648,7 @@ func (s *Server) capabilities(w http.ResponseWriter, _ *http.Request) {
 		"decisions":       s.cfg.Decisions != nil,
 		"partials":        s.cfg.Partials != nil,
 		"plugins":         s.cfg.Plugins != nil,
+		"plugins.catalog": true,
 		"plugins.manage":  s.cfg.PluginManager != nil,
 		"plugins.audit":   s.cfg.PluginManager != nil,
 		// plugins.approvals gates a capability this deployment may not serve: the

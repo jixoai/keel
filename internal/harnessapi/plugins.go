@@ -60,6 +60,7 @@ const pluginAuditMaxLimit = 200
 
 func (s *Server) pluginRoutes() {
 	s.mux.HandleFunc("GET /v1/plugins", s.pluginsInventory)
+	s.pluginCatalogRoutes()
 	s.mux.HandleFunc("POST /v1/plugins/install", s.installPlugin)
 	s.mux.HandleFunc("GET /v1/plugins/audit", s.pluginAudit)
 	s.mux.HandleFunc("POST /v1/plugins/{id}/enable", s.enablePlugin)
