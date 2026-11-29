@@ -522,6 +522,13 @@
       linux/amd64 +4 KiB, arm64 +0; runtime +0/+0). Remaining 3.3 callers:
       placement, kernel PG log, superagentstore, fileplugin, boardintegration.
       3.3 stays unchecked until those land.
+      **Progress (lite startup guards, feat/storage-lite-guards):** `httpapi.Hub.Run`
+      no longer acquires the pgx pool when the store backend is not PostgreSQL
+      (SQLite has `ListenNotify=false`; the existing 5s SSE polling fallback is
+      the delivery path). `metrics.BindPoolStats` treats a nil pool as a
+      zero-valued series set, and `cmd/runtime` passes nil on SQLite instead of
+      calling `st.Pool().Stat()`. Tests: `metrics.TestBindPoolStatsNilPoolReportsZero`,
+      `httpapi.TestHubRunSkipsSQLiteListener` (`-tags sqlite`).
 - [ ] 3.4 `keel serve --store sqlite` smoke: no PostgreSQL, readiness, session,
       event, board task, restart, cross-tenant tests.
 - [ ] 3.5 Record process RSS and document the lightweight profile limits.

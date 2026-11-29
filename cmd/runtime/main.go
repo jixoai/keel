@@ -141,7 +141,12 @@ func main() {
 	keelmetrics.BindGoRuntime(reg)
 	keelmetrics.BindQueueDepth(reg, st)
 	keelmetrics.BindStreams(reg, func() int64 { return streamMetrics.StreamsActive.Load() })
-	keelmetrics.BindPoolStats(reg, func() keelmetrics.PoolStats { return st.Pool().Stat() })
+	keelmetrics.BindPoolStats(reg, func() keelmetrics.PoolStats {
+		if st.Backend() != store.BackendPostgres {
+			return nil
+		}
+		return st.Pool().Stat()
+	})
 	// The MCP metric families are fixed at boot whether or not servers are
 	// configured (P4.7): a scrape always sees the same series set.
 	mcpMetrics := mcphost.NewMetrics(reg)

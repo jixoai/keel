@@ -246,17 +246,24 @@ type PoolStats interface {
 }
 
 // BindPoolStats registers no-op-safe pgxpool gauges and counters. stat is
-// evaluated at scrape time; a nil pool disables nothing, it simply reports the
-// zero values.
+// evaluated at scrape time; a nil result (SQLite has no pgx pool) reports zero
+// values instead of panicking.
 func BindPoolStats(reg *Registry, stat func() PoolStats) {
+	readStat := func(read func(PoolStats) float64) (float64, error) {
+		stats := stat()
+		if stats == nil {
+			return 0, nil
+		}
+		return read(stats), nil
+	}
 	gauge := func(name, help string, read func(PoolStats) float64) {
 		reg.NewGaugeFunc(name, help, func(context.Context) (float64, error) {
-			return read(stat()), nil
+			return readStat(read)
 		})
 	}
 	counter := func(name, help string, read func(PoolStats) float64) {
 		reg.NewCounterFunc(name, help, func(context.Context) (float64, error) {
-			return read(stat()), nil
+			return readStat(read)
 		})
 	}
 	gauge("pgxpool_acquired_conns", "Connections currently acquired from the pool.", func(s PoolStats) float64 { return float64(s.AcquiredConns()) })

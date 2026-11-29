@@ -103,6 +103,19 @@ func TestHistogramSnapshotIsCumulative(t *testing.T) {
 	}
 }
 
+func TestBindPoolStatsNilPoolReportsZero(t *testing.T) {
+	reg := NewRegistry()
+	BindPoolStats(reg, func() PoolStats { return nil })
+	var buf bytes.Buffer
+	if err := reg.WriteText(context.Background(), &buf); err != nil {
+		t.Fatal(err)
+	}
+	text := buf.String()
+	if !strings.Contains(text, "pgxpool_max_conns 0") || !strings.Contains(text, "pgxpool_acquire_count_total 0") {
+		t.Fatalf("nil pool metrics = %s, want zero-valued series", text)
+	}
+}
+
 func TestSeriesCountFixedAcrossSessions(t *testing.T) {
 	reg := NewRegistry()
 	set := NewSet(reg)
