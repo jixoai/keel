@@ -19,9 +19,11 @@
       Profile/Bot creation keys, requested grants must be a subset of the
       caller's effective grants at the caller's scope, and `create_team` checks
       `bot.invoke` for every roster seat.
-- [x] 1.7 Reconcile only the deterministic seeded Owner Bot (Harness tools,
-      tenant permissions, instruction, incomplete/fake model) and its reserved
-      Role; leave an operator-created or archived `owner` untouched.
+- [x] 1.7 Reconcile only the deterministic seeded Owner Bot (tenant-admin
+      membership, live Harness tools, tenant permissions, instruction,
+      incomplete/fake model) and its reserved Role; verify the Profile RoleID
+      and Account shape, and leave an operator-created, disabled or archived
+      `owner` untouched.
 
 ## 2. Tests and evidence
 

@@ -769,7 +769,7 @@ func runServe(parent context.Context, opts serveOptions) error {
 	}
 	// The Owner Bot's model-facing create_bot/create_team path. The backend is
 	// built before Boot because the host assembly captures the tool instance;
-	// setServedTools runs after Boot with the real registry snapshot.
+	// setServedSource runs after Boot and reads the live registry.
 	ownerToolBackend := newOwnerToolBackend(st, accessBridge, log)
 
 	// The recovery/guardrail policy is read per attempt by the runner and per

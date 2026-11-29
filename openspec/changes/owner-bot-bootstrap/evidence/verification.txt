@@ -15,6 +15,7 @@ Owner Bot tests (real PostgreSQL): PASS
   TestOwnerBotModelSelectionRequiresACompleteDefault
   TestSeedOwnerBotForBootDefersWithoutRuntime
   TestEnsureOwnerBotReconcilesSeededHarness
+    - refreshes tools and restores tenant-admin membership
   TestEnsureOwnerBotReconcilesAPartialRole
 
 Owner tool tests (real PostgreSQL, production access bridge): PASS
@@ -45,6 +46,11 @@ Grant scope
   New grants use the caller's effective scope, capped at tenant. A super-admin
   caller (effective scope all) therefore cannot mint a cross-tenant Bot.
   The escalation test asserts no Bot row is written on refusal.
+
+Tool registry availability
+  The owner tool reads the live assembly, not a one-time snapshot. If the
+  assembly is unavailable (nil registry), create_bot fails closed with
+  backend_error instead of accepting an unvalidated tool name.
 
 Default-model rule
   ownerBotModelFromSelection accepts only a complete provider/model pair.

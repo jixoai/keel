@@ -312,13 +312,18 @@ func reconcileSeededOwnerBot(ctx context.Context, st *store.Store, tenantID, act
 			"bot", existing.ID, "account", profile.AccountID.String())
 		return nil
 	}
+	if profile.RoleID != ownerBotRoleID(tenantID) {
+		log.Info("owner bot seed: deterministic profile is bound to another role; leaving the owner untouched",
+			"bot", existing.ID, "role", profile.RoleID.String())
+		return nil
+	}
 	account, err := st.GetAccount(ctx, tenantID, profile.AccountID)
 	if err != nil {
 		return fmt.Errorf("owner bot seed: read existing account: %w", err)
 	}
-	if account.Kind != "bot" || account.IsSuperAdmin {
-		log.Warn("owner bot seed: deterministic account is no longer an independent bot; leaving the owner untouched",
-			"bot", existing.ID, "kind", account.Kind, "super_admin", account.IsSuperAdmin)
+	if account.Kind != "bot" || account.IsSuperAdmin || account.DisabledAt != nil {
+		log.Warn("owner bot seed: deterministic account is no longer an independent active bot; leaving the owner untouched",
+			"bot", existing.ID, "kind", account.Kind, "super_admin", account.IsSuperAdmin, "disabled", account.DisabledAt != nil)
 		return nil
 	}
 	groupID := access.BuiltinGroupID(tenantID, "tenant-admin")

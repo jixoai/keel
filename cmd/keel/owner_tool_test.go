@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/jixoai/keel/internal/access"
 	"github.com/jixoai/keel/internal/accesswire"
 	"github.com/jixoai/keel/internal/agentcore"
 	"github.com/jixoai/keel/internal/botteam"
@@ -281,6 +282,39 @@ func TestOwnerToolRejectsMalformedTeamBeforeAuthorizing(t *testing.T) {
 		if inner["code"] != toolsurface.CodeInvalidArguments {
 			t.Fatalf("%s code = %v, want invalid_arguments", body, inner["code"])
 		}
+	}
+}
+
+func TestOwnerToolCapsSuperAdminGrantsAtTenant(t *testing.T) {
+	backend, _, tenant, _ := ownerToolTestBackend(t)
+	principal := access.Principal{TenantID: tenant, AccountID: uuid.New(), IsSuperAdmin: true}
+	requested := []string{"secret.read.value", "bot.read"}
+	grants, refusal := backend.resolveBotGrants(context.Background(), principal, &requested)
+	if refusal != nil {
+		t.Fatalf("resolve grants: %+v", refusal.StructuredContent)
+	}
+	for _, grant := range grants {
+		if grant.Scope != access.ScopeTenant {
+			t.Fatalf("super-admin delegation for %s used scope %q, want tenant", grant.Key, grant.Scope)
+		}
+	}
+}
+
+func TestOwnerToolFailsClosedWhenTheAssemblyIsUnavailable(t *testing.T) {
+	backend, _, _, _ := ownerToolTestBackend(t)
+	backend.setServedSource(func() []string { return nil })
+	if _, refusal := backend.resolveBotTools(nil); refusal == nil {
+		t.Fatal("unavailable assembly was treated as an unfiltered tool surface")
+	} else if document, _ := refusal.StructuredContent.(map[string]any); document["error"].(map[string]any)["code"] != toolsurface.CodeBackendFailed {
+		t.Fatalf("refusal = %+v, want backend_error", document)
+	}
+	backend.setServedSource(func() []string { return []string{"read"} })
+	tools, refusal := backend.resolveBotTools(nil)
+	if refusal != nil {
+		t.Fatalf("served source refusal: %+v", refusal.StructuredContent)
+	}
+	if len(tools) != 1 || tools[0] != "read" {
+		t.Fatalf("tools = %v, want [read]", tools)
 	}
 }
 

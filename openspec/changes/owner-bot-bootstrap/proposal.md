@@ -51,4 +51,5 @@ start work through the same APIs a human admin uses.
   PostgreSQL; skipped without `KEEL_TEST_DSN`), `internal/toolsurface/owner_test.go`,
   `internal/toolsurface/permissions_test.go`.
 - Specs: `identity-access` gains the first-boot Owner Bot requirement and the
-  model-callable roster path.
+  model-callable roster path; `tool-surface` is modified to account for
+  product-extra tools without changing the eleven-builtin contract.

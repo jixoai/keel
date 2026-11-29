@@ -41,8 +41,9 @@
    for the caller; it validates every input and every requested grant before the
    first write. The delegation rule is explicit: the caller must hold the
    account/Role/Profile/Bot creation keys, and every requested permission must
-   already be in the caller's effective grants. A caller cannot use the tool to
-   grant itself or its new Bot more than it holds. `create_team` reuses the same
+   already be in the caller's effective grants (capped at tenant). A caller
+   cannot use the tool to grant itself or its new Bot more than it holds.
+   `create_team` reuses the same
    `bot.invoke` check the HTTP TeamBot route uses. The tool's permission map is
    part of the runtime surface, so `account.permission.grant` (not the weaker
    `bot.create`) is the gate for `create_bot`.
@@ -50,12 +51,15 @@
 7. **Only the deterministic seed is reconciled.**
    A previous assembly may have created the deterministic Owner Bot without the
    `owner` tool, or a partial seed may have left the reserved Role stale. On
-   boot the seed recognizes its own Account/Profile ids and refreshes the
-   Harness tools, tenant permissions, instruction and an incomplete/fake default
-   model. A Bot with handle `owner` but a different Profile is operator-managed
-   and is left untouched; an archived Owner Bot stays archived. This makes
-   in-place upgrades converge without violating the "never overwrite an
-   operator-created Bot" rule.
+   boot the seed recognizes its own Account/Profile/Role ids and refreshes the
+   tenant-admin membership, Harness tools (read from the live assembly),
+   tenant permissions, instruction and an incomplete/fake default model. A Bot
+   with handle `owner` but a different Profile, Role, Account shape or disabled
+   account is operator-managed and is left untouched; an archived Owner Bot
+   stays archived. This makes in-place upgrades converge without violating the
+   "never overwrite an operator-created Bot" rule. The seed is seed-managed:
+   an operator who wants a least-privilege Owner Bot should create a different
+   Bot or rebind/disable the seeded one.
 
 ## Flow
 

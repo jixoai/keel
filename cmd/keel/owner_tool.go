@@ -70,18 +70,27 @@ func (b *ownerToolBackend) setServedSource(source func() []string) {
 	b.mu.Unlock()
 }
 
-func (b *ownerToolBackend) servedTools() []string {
+func (b *ownerToolBackend) servedTools() ([]string, bool) {
 	if b == nil {
-		return nil
+		return nil, false
 	}
 	b.mu.RLock()
 	source := b.servedSource
 	frozen := append([]string(nil), b.served...)
+	hasFrozen := b.served != nil
 	b.mu.RUnlock()
 	if source != nil {
-		return normalizeOwnerBotTools(source())
+		names := source()
+		if names == nil {
+			// nil is "assembly unavailable", distinct from an empty served set.
+			return nil, false
+		}
+		return normalizeOwnerBotTools(names), true
 	}
-	return frozen
+	if !hasFrozen {
+		return nil, false
+	}
+	return frozen, true
 }
 
 func (b *ownerToolBackend) Invoke(ctx context.Context, action string, args json.RawMessage) (agentcore.AgentToolResult, error) {
@@ -425,8 +434,13 @@ func (b *ownerToolBackend) resolveBotGrants(ctx context.Context, principal acces
 }
 
 func (b *ownerToolBackend) resolveBotTools(requested *[]string) ([]string, *agentcore.AgentToolResult) {
-	served := make(map[string]bool)
-	for _, name := range b.servedTools() {
+	servedNames, available := b.servedTools()
+	if !available {
+		return nil, ownerRefusalPtr(toolsurface.CodeBackendFailed,
+			"the tool registry is not available; retry after the assembly reloads", nil)
+	}
+	served := make(map[string]bool, len(servedNames))
+	for _, name := range servedNames {
 		served[name] = true
 	}
 	seen := make(map[string]bool)
@@ -436,7 +450,7 @@ func (b *ownerToolBackend) resolveBotTools(requested *[]string) ([]string, *agen
 			return nil
 		}
 		seen[name] = true
-		if len(served) > 0 && !served[name] {
+		if !served[name] {
 			return ownerRefusalPtr(toolsurface.CodeInvalidArguments,
 				fmt.Sprintf("tool %q is not served by this deployment", name), nil)
 		}
@@ -448,7 +462,7 @@ func (b *ownerToolBackend) resolveBotTools(requested *[]string) ([]string, *agen
 		// means "give the new Bot the builtins this deployment actually serves",
 		// not "fail because one builtin is filtered out".
 		for _, name := range toolsurface.BuiltinNames() {
-			if len(served) == 0 || served[name] {
+			if served[name] {
 				seen[name] = true
 				out = append(out, name)
 			}
