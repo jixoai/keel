@@ -654,6 +654,49 @@
       linux/amd64 -8 KiB, arm64 +0; runtime amd64 -4 KiB, arm64 +0).
       Remaining 3.3 callers: placement, superagentstore, fileplugin,
       boardintegration. 3.3 stays unchecked until those land.
+      **Progress (placement port, feat/placement-storage-port):** the placement
+      store is off `*pgxpool.Pool`. `internal/placement/pg.go` now holds a
+      `storage.DB` (the operator control handle) and `NewPGStore(db
+      storage.DB)` replaces `NewPGStore(*pgxpool.Pool)`; every transaction,
+      row, rows and command-tag value is the storage contract
+      (`storage.Tx`/`Row`/`Rows`/`Result`). Error decisions go through the
+      normalized taxonomy only: `ErrNotFound` replaces `pgx.ErrNoRows`,
+      `ErrConflict` replaces the 23505 check in CreateGroup/Claim/Adopt, and
+      `inTx` retries `ErrTransient` (the adapter maps 40001/40P01/55P03) plus
+      the internal promotion-contention sentinel. Every SQL statement,
+      advisory lock, `SET LOCAL lock_timeout`, timeout, transaction, ordering,
+      interval/`queue_seq` expression and state transition is unchanged; no
+      schema change and no SQLite SQL was added. `wiring.New` passes
+      `cfg.Store.ControlDB()` (no `st.Pool()` reaches placement) and refuses a
+      control handle that does not declare `Durable` + `CrossProcessLeases`
+      (SQLite declares Durable/Migrations but not CrossProcessLeases) with
+      `storage.ErrUnsupported` before building
+      the store; the shipped commands still gate with `RequirePostgres`.
+      Placement remains PostgreSQL-only: its SQL, advisory locks and
+      `groups`/`session_placement`/`run_duration_samples` rows are untouched,
+      so there is no SQLite placement implementation. Tests keep real-PG
+      coverage and use `ControlDB()` for harness SQL and service construction;
+      the kernel's still-PG `NewPG` call is centralized in `pgKernelLog`
+      (kernel PG log is a remaining 3.3 caller), and a new `-tags sqlite`
+      wiring test pins the fail-closed refusal. Evidence (all exit 0):
+      `gofmt -l cmd internal` → empty; `go vet ./...` and `go vet -tags sqlite
+      ./...` → clean; `go build ./...` and `go build -tags sqlite ./...` → OK;
+      `env -u KEEL_TEST_DSN go test -count=1 ./internal/placement
+      ./internal/placement/... ./cmd/keel` → placement 0.215s, wiring 0.682s,
+      cmd/keel 5.570s;
+      `KEEL_TEST_DSN=postgres://kzf@localhost:5432/keel_v06_test?sslmode=disable
+      go test -count=1 -p 1 ./internal/placement ./internal/placement/...
+      ./cmd/keel` → placement 10.602s, wiring 0.164s, cmd/keel 16.800s;
+      `go test -race -count=1 -p 1 ./internal/placement
+      ./internal/placement/...` (same DSN) → 30.310s / 1.447s;
+      `go test -tags sqlite -count=1 ./internal/placement/wiring -run
+      TestNewRejectsSQLite` → 0.479s; `env -u KEEL_TEST_DSN go test -count=1
+      ./...` → 92 ok packages, 0 FAIL; `openspec validate
+      keel-storage-dialects --strict` → valid; `git diff --check` → exit 0;
+      `./scripts/binary-size.sh --base ab1ccbdb` (128 KiB budget) → keel
+      linux/amd64 +0, arm64 +0; runtime linux/amd64 -4 KiB, arm64 +0; OK.
+      Remaining 3.3 callers: kernel PG log, superagentstore,
+      boardintegration. 3.3 stays unchecked until those land.
 - [ ] 3.4 `keel serve --store sqlite` smoke: no PostgreSQL, readiness, session,
       event, board task, restart, cross-tenant tests.
 - [ ] 3.5 Record process RSS and document the lightweight profile limits.

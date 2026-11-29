@@ -8,8 +8,14 @@
 //     transaction that reserves the slot, under a per-tenant advisory lock, so
 //     two workers (even in different groups) cannot oversell either limit.
 //
-// The store uses the operator pool and every statement carries tenant_id; RLS
-// remains the second line of defence (the tables are in rlsTenantTables).
+// The store consumes the dialect-neutral storage contract over the operator
+// control database and every statement carries tenant_id; RLS remains the
+// second line of defence (the tables are in rlsTenantTables). The SQL itself is
+// still PostgreSQL SQL (advisory locks, SET LOCAL, ::interval, ctid, nextval):
+// this is a contract port, not a SQLite placement implementation. The shipped
+// wiring refuses a non-PostgreSQL store by capability; this constructor trusts
+// its caller, so a direct SQLite handle would run this SQL and fail on the first
+// statement instead of being a supported backend.
 package placement
 
 import (
@@ -19,21 +25,22 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/jixoai/keel/internal/store/storage"
 )
 
 // PGStore is the production Store.
 type PGStore struct {
-	pool      *pgxpool.Pool
+	db        storage.DB
 	txRetries int
 }
 
-// NewPGStore wraps a pgx pool. Callers open and migrate the database through
-// internal/store first (schema.sql owns the placement DDL).
-func NewPGStore(pool *pgxpool.Pool) *PGStore {
-	return &PGStore{pool: pool, txRetries: 4}
+// NewPGStore wraps the operator control-database handle. Callers open and
+// migrate the database through internal/store first (schema.sql owns the
+// placement DDL); the handle must be Store.ControlDB() (or another PostgreSQL
+// storage.DB), never a tenant-file handle.
+func NewPGStore(db storage.DB) *PGStore {
+	return &PGStore{db: db, txRetries: 4}
 }
 
 var _ Store = (*PGStore)(nil)
@@ -43,7 +50,7 @@ func (s *PGStore) CreateGroup(ctx context.Context, spec GroupSpec) (Group, error
 		return Group{}, err
 	}
 	var group Group
-	err := s.inTx(ctx, func(tx pgx.Tx) error {
+	err := s.inTx(ctx, func(tx storage.Tx) error {
 		created, err := scanGroup(tx.QueryRow(ctx,
 			`INSERT INTO groups (tenant_id, group_id, name, max_concurrent_runs, memory_limit_bytes)
 			 VALUES ($1, $2, $3, $4, $5)
@@ -51,8 +58,7 @@ func (s *PGStore) CreateGroup(ctx context.Context, spec GroupSpec) (Group, error
 			           status, created_at, updated_at`,
 			spec.TenantID, spec.GroupID, spec.Name, spec.MaxConcurrentRuns, spec.MemoryLimitBytes))
 		if err != nil {
-			var pgErr *pgconn.PgError
-			if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			if errors.Is(err, storage.ErrConflict) {
 				return fmt.Errorf("%w: %s", ErrGroupExists, spec.Name)
 			}
 			return fmt.Errorf("placement: create group: %w", err)
@@ -71,7 +77,7 @@ func (s *PGStore) EnsureGroup(ctx context.Context, spec GroupSpec) (Group, error
 		return Group{}, err
 	}
 	var group Group
-	err := s.inTx(ctx, func(tx pgx.Tx) error {
+	err := s.inTx(ctx, func(tx storage.Tx) error {
 		row := tx.QueryRow(ctx,
 			`INSERT INTO groups (tenant_id, group_id, name, max_concurrent_runs, memory_limit_bytes)
 			 VALUES ($1, $2, $3, $4, $5)
@@ -84,14 +90,14 @@ func (s *PGStore) EnsureGroup(ctx context.Context, spec GroupSpec) (Group, error
 		if err == nil {
 			return nil
 		}
-		if !errors.Is(err, pgx.ErrNoRows) {
+		if !errors.Is(err, storage.ErrNotFound) {
 			return err
 		}
 		// Another process created it (or it existed before). A new statement
 		// gets a fresh snapshot under READ COMMITTED, so it sees the winner.
 		group, err = scanGroup(tx.QueryRow(ctx, groupSelect+` WHERE tenant_id = $1 AND name = $2`,
 			spec.TenantID, spec.Name))
-		if errors.Is(err, pgx.ErrNoRows) {
+		if errors.Is(err, storage.ErrNotFound) {
 			return fmt.Errorf("placement: ensure group: %w", ErrGroupNotFound)
 		}
 		return err
@@ -106,7 +112,7 @@ const groupSelect = `SELECT tenant_id, group_id, name, max_concurrent_runs, memo
                              status, created_at, updated_at
                         FROM groups`
 
-func scanGroup(row pgx.Row) (Group, error) {
+func scanGroup(row storage.Row) (Group, error) {
 	var group Group
 	if err := row.Scan(&group.TenantID, &group.GroupID, &group.Name, &group.MaxConcurrentRuns,
 		&group.MemoryLimitBytes, &group.Status, &group.CreatedAt, &group.UpdatedAt); err != nil {
@@ -116,9 +122,9 @@ func scanGroup(row pgx.Row) (Group, error) {
 }
 
 func (s *PGStore) GetGroup(ctx context.Context, tenantID, groupID uuid.UUID) (Group, error) {
-	group, err := scanGroup(s.pool.QueryRow(ctx, groupSelect+` WHERE tenant_id = $1 AND group_id = $2`,
+	group, err := scanGroup(s.db.QueryRow(ctx, groupSelect+` WHERE tenant_id = $1 AND group_id = $2`,
 		tenantID, groupID))
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, storage.ErrNotFound) {
 		return Group{}, fmt.Errorf("placement: get group: %w", ErrGroupNotFound)
 	}
 	if err != nil {
@@ -128,7 +134,7 @@ func (s *PGStore) GetGroup(ctx context.Context, tenantID, groupID uuid.UUID) (Gr
 }
 
 func (s *PGStore) ListGroups(ctx context.Context, tenantID uuid.UUID) ([]Group, error) {
-	rows, err := s.pool.Query(ctx, groupSelect+` WHERE tenant_id = $1 ORDER BY name`, tenantID)
+	rows, err := s.db.Query(ctx, groupSelect+` WHERE tenant_id = $1 ORDER BY name`, tenantID)
 	if err != nil {
 		return nil, fmt.Errorf("placement: list groups: %w", err)
 	}
@@ -149,17 +155,17 @@ func (s *PGStore) SetGroupStatus(ctx context.Context, tenantID, groupID uuid.UUI
 		return Group{}, err
 	}
 	var group Group
-	err := s.inTx(ctx, func(tx pgx.Tx) error {
+	err := s.inTx(ctx, func(tx storage.Tx) error {
 		updated, err := scanGroup(tx.QueryRow(ctx,
 			`UPDATE groups SET status = $3, updated_at = now()
 			  WHERE tenant_id = $1 AND group_id = $2 AND status <> 'retired'
 			  RETURNING tenant_id, group_id, name, max_concurrent_runs, memory_limit_bytes,
 			            status, created_at, updated_at`,
 			tenantID, groupID, status))
-		if errors.Is(err, pgx.ErrNoRows) {
+		if errors.Is(err, storage.ErrNotFound) {
 			if _, getErr := scanGroup(tx.QueryRow(ctx, groupSelect+`
 				 WHERE tenant_id = $1 AND group_id = $2`, tenantID, groupID)); getErr != nil {
-				if errors.Is(getErr, pgx.ErrNoRows) {
+				if errors.Is(getErr, storage.ErrNotFound) {
 					return fmt.Errorf("placement: get group: %w", ErrGroupNotFound)
 				}
 				return getErr
@@ -184,7 +190,7 @@ func (s *PGStore) SetGroupStatus(ctx context.Context, tenantID, groupID uuid.UUI
 const placementSelect = `SELECT tenant_id, session_id, group_id, worker_id, epoch, lease_until, updated_at
                            FROM session_placement`
 
-func scanPlacement(row pgx.Row) (Placement, error) {
+func scanPlacement(row storage.Row) (Placement, error) {
 	var placement Placement
 	if err := row.Scan(&placement.TenantID, &placement.SessionID, &placement.GroupID,
 		&placement.WorkerID, &placement.Epoch, &placement.LeaseUntil, &placement.UpdatedAt); err != nil {
@@ -194,9 +200,9 @@ func scanPlacement(row pgx.Row) (Placement, error) {
 }
 
 func (s *PGStore) GetPlacement(ctx context.Context, tenantID, sessionID uuid.UUID) (Placement, error) {
-	placement, err := scanPlacement(s.pool.QueryRow(ctx, placementSelect+`
+	placement, err := scanPlacement(s.db.QueryRow(ctx, placementSelect+`
 		 WHERE tenant_id = $1 AND session_id = $2`, tenantID, sessionID))
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, storage.ErrNotFound) {
 		return Placement{}, fmt.Errorf("placement: get placement: %w", ErrPlacementNotFound)
 	}
 	if err != nil {
@@ -211,7 +217,7 @@ func (s *PGStore) ClaimPlacement(ctx context.Context, req claimWrite) (Placement
 		ttl = DefaultLeaseTTL
 	}
 	var out Placement
-	err := s.inTx(ctx, func(tx pgx.Tx) error {
+	err := s.inTx(ctx, func(tx storage.Tx) error {
 		var (
 			current Placement
 			live    bool
@@ -225,7 +231,7 @@ func (s *PGStore) ClaimPlacement(ctx context.Context, req claimWrite) (Placement
 			Scan(&current.TenantID, &current.SessionID, &current.GroupID, &current.WorkerID,
 				&current.Epoch, &current.LeaseUntil, &current.UpdatedAt, &live)
 		found := err == nil
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		if err != nil && !errors.Is(err, storage.ErrNotFound) {
 			return fmt.Errorf("placement: lock placement: %w", err)
 		}
 		if !found && req.expectedEpoch != 0 {
@@ -285,8 +291,7 @@ func (s *PGStore) ClaimPlacement(ctx context.Context, req claimWrite) (Placement
 				 RETURNING tenant_id, session_id, group_id, worker_id, epoch, lease_until, updated_at`,
 				req.tenantID, req.sessionID, group, req.workerID, epoch, ttl.String()))
 			if err != nil {
-				var pgErr *pgconn.PgError
-				if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+				if errors.Is(err, storage.ErrConflict) {
 					// A concurrent claim inserted between our snapshot and INSERT.
 					return &Conflict{
 						Reason: ReasonEpochMismatch, TenantID: req.tenantID, SessionID: req.sessionID,
@@ -340,7 +345,7 @@ func (s *PGStore) AdoptPlacement(ctx context.Context, req adoptWrite) (Placement
 		ttl = DefaultLeaseTTL
 	}
 	var out Placement
-	err := s.inTx(ctx, func(tx pgx.Tx) error {
+	err := s.inTx(ctx, func(tx storage.Tx) error {
 		var (
 			current Placement
 			live    bool
@@ -354,7 +359,7 @@ func (s *PGStore) AdoptPlacement(ctx context.Context, req adoptWrite) (Placement
 			Scan(&current.TenantID, &current.SessionID, &current.GroupID, &current.WorkerID,
 				&current.Epoch, &current.LeaseUntil, &current.UpdatedAt, &live)
 		found := err == nil
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		if err != nil && !errors.Is(err, storage.ErrNotFound) {
 			return fmt.Errorf("placement: lock placement: %w", err)
 		}
 
@@ -413,8 +418,7 @@ func (s *PGStore) AdoptPlacement(ctx context.Context, req adoptWrite) (Placement
 				 RETURNING tenant_id, session_id, group_id, worker_id, epoch, lease_until, updated_at`,
 				req.tenantID, req.sessionID, group, req.workerID, req.epoch, ttl.String()))
 			if err != nil {
-				var pgErr *pgconn.PgError
-				if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+				if errors.Is(err, storage.ErrConflict) {
 					return &Conflict{
 						Reason: ReasonEpochMismatch, TenantID: req.tenantID, SessionID: req.sessionID,
 						ExpectedEpoch: req.epoch, Detail: "a concurrent claim created the placement",
@@ -456,7 +460,7 @@ func (s *PGStore) AdoptPlacement(ctx context.Context, req adoptWrite) (Placement
 }
 
 func (s *PGStore) ReleasePlacement(ctx context.Context, tenantID, sessionID uuid.UUID, workerID string, expectedEpoch int64) error {
-	return s.inTx(ctx, func(tx pgx.Tx) error {
+	return s.inTx(ctx, func(tx storage.Tx) error {
 		tag, err := tx.Exec(ctx,
 			`DELETE FROM session_placement
 			  WHERE tenant_id = $1 AND session_id = $2 AND epoch = $3
@@ -470,7 +474,7 @@ func (s *PGStore) ReleasePlacement(ctx context.Context, tenantID, sessionID uuid
 		}
 		current, err := scanPlacement(tx.QueryRow(ctx, placementSelect+`
 			 WHERE tenant_id = $1 AND session_id = $2`, tenantID, sessionID))
-		if errors.Is(err, pgx.ErrNoRows) {
+		if errors.Is(err, storage.ErrNotFound) {
 			return fmt.Errorf("placement: get placement: %w", ErrPlacementNotFound)
 		}
 		if err != nil {
@@ -492,7 +496,7 @@ func (s *PGStore) ReleasePlacement(ctx context.Context, tenantID, sessionID uuid
 // statement_timeout: a burst of admissions queues on this lock, and a queued
 // waiter must be retried as a transient contention (55P03), not reported as a
 // client error by the 5s statement ceiling.
-func lockPlacementTenant(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID) error {
+func lockPlacementTenant(ctx context.Context, tx storage.Tx, tenantID uuid.UUID) error {
 	if _, err := tx.Exec(ctx, `SET LOCAL lock_timeout = '1s'`); err != nil {
 		return fmt.Errorf("placement: admission lock timeout: %w", err)
 	}
@@ -506,7 +510,7 @@ func lockPlacementTenant(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID) err
 
 func (s *PGStore) AdmitRun(ctx context.Context, req admitWrite) (Admission, error) {
 	var out Admission
-	err := s.inTx(ctx, func(tx pgx.Tx) error {
+	err := s.inTx(ctx, func(tx storage.Tx) error {
 		// One advisory lock per tenant serialises admissions and promotions
 		// across every group of that tenant: the tenant quota is a cross-group
 		// sum, and promotion must not race another promoter for one queue head.
@@ -515,7 +519,7 @@ func (s *PGStore) AdmitRun(ctx context.Context, req admitWrite) (Admission, erro
 		}
 		current, err := scanPlacement(tx.QueryRow(ctx, placementSelect+`
 			 WHERE tenant_id = $1 AND session_id = $2 FOR UPDATE`, req.tenantID, req.sessionID))
-		if errors.Is(err, pgx.ErrNoRows) {
+		if errors.Is(err, storage.ErrNotFound) {
 			return &Conflict{Reason: ReasonPlacementNotFound, TenantID: req.tenantID, SessionID: req.sessionID}
 		}
 		if err != nil {
@@ -530,7 +534,7 @@ func (s *PGStore) AdmitRun(ctx context.Context, req admitWrite) (Admission, erro
 		}
 		group, err := scanGroup(tx.QueryRow(ctx, groupSelect+`
 			 WHERE tenant_id = $1 AND group_id = $2`, req.tenantID, current.GroupID))
-		if errors.Is(err, pgx.ErrNoRows) {
+		if errors.Is(err, storage.ErrNotFound) {
 			return &Conflict{Reason: ReasonGroupUnavailable, TenantID: req.tenantID,
 				SessionID: req.sessionID, GroupID: current.GroupID}
 		}
@@ -563,7 +567,7 @@ func (s *PGStore) AdmitRun(ctx context.Context, req admitWrite) (Admission, erro
 			  WHERE tenant_id = $1 AND session_id = $2 FOR UPDATE`,
 			req.tenantID, req.sessionID).
 			Scan(&selfStatus, &selfGroup)
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		if err != nil && !errors.Is(err, storage.ErrNotFound) {
 			return fmt.Errorf("placement: read self run: %w", err)
 		}
 		selfHasRun = err == nil
@@ -640,7 +644,7 @@ func (s *PGStore) AdmitRun(ctx context.Context, req admitWrite) (Admission, erro
 				  WHERE tenant_id = $1 AND session_id = $2 FOR UPDATE`,
 				req.tenantID, req.sessionID).
 				Scan(&selfStatus, &selfGroup)
-			if reloadErr != nil && !errors.Is(reloadErr, pgx.ErrNoRows) {
+			if reloadErr != nil && !errors.Is(reloadErr, storage.ErrNotFound) {
 				return fmt.Errorf("placement: re-read self run: %w", reloadErr)
 			}
 			selfHasRun = reloadErr == nil
@@ -807,7 +811,7 @@ func (s *PGStore) AdmitRun(ctx context.Context, req admitWrite) (Admission, erro
 
 // activeCountsTx reports (activeGroup, activeTenant, usedMemory) for one group.
 // Active means pending+running: a queued row waits without holding a slot.
-func activeCountsTx(ctx context.Context, tx pgx.Tx, tenantID, groupID uuid.UUID) (int, int, int64, error) {
+func activeCountsTx(ctx context.Context, tx storage.Tx, tenantID, groupID uuid.UUID) (int, int, int64, error) {
 	var (
 		activeTenant int
 		activeGroup  int
@@ -829,7 +833,7 @@ func activeCountsTx(ctx context.Context, tx pgx.Tx, tenantID, groupID uuid.UUID)
 // slot is free: the head may be blocked by the memory budget (head-of-line) or
 // may have been left behind by a crash/reconfigure window, and either way a
 // newcomer taking that slot would break FIFO.
-func groupHasQueuedTx(ctx context.Context, tx pgx.Tx, tenantID, groupID uuid.UUID) (bool, error) {
+func groupHasQueuedTx(ctx context.Context, tx storage.Tx, tenantID, groupID uuid.UUID) (bool, error) {
 	var queued bool
 	if err := tx.QueryRow(ctx,
 		`SELECT EXISTS (SELECT 1 FROM runs
@@ -849,7 +853,7 @@ const queuePositionQuery = `SELECT count(*) FROM runs
 
 // queueETATx builds the explainable wait from observed attempts. With no
 // history it returns QueueETA{Known:false}: unknown, never a fabricated zero.
-func queueETATx(ctx context.Context, tx pgx.Tx, tenantID, groupID uuid.UUID, position, limit int) (QueueETA, error) {
+func queueETATx(ctx context.Context, tx storage.Tx, tenantID, groupID uuid.UUID, position, limit int) (QueueETA, error) {
 	avg, samples, basis, err := averageDurationTx(ctx, tx, tenantID, groupID)
 	if err != nil {
 		return QueueETA{}, err
@@ -863,7 +867,7 @@ func queueETATx(ctx context.Context, tx pgx.Tx, tenantID, groupID uuid.UUID, pos
 // averageDurationTx reads the rolling average of observed attempt durations:
 // the group window first, then the tenant window as documented fallback. Both
 // windows are the newest ETASampleWindow samples.
-func averageDurationTx(ctx context.Context, tx pgx.Tx, tenantID, groupID uuid.UUID) (time.Duration, int, string, error) {
+func averageDurationTx(ctx context.Context, tx storage.Tx, tenantID, groupID uuid.UUID) (time.Duration, int, string, error) {
 	var (
 		avg     *float64
 		samples int
@@ -898,7 +902,7 @@ func averageDurationTx(ctx context.Context, tx pgx.Tx, tenantID, groupID uuid.UU
 // capacityErrorTx builds the typed 429. RetryAfter comes from the nearest
 // running lease in the refused scope (at least DefaultRetryAfter), so a client
 // retry is explainable rather than a blind backoff.
-func (s *PGStore) capacityErrorTx(ctx context.Context, tx pgx.Tx, req admitWrite, groupID uuid.UUID, reason CapacityReason, limit, active int, byGroup bool) error {
+func (s *PGStore) capacityErrorTx(ctx context.Context, tx storage.Tx, req admitWrite, groupID uuid.UUID, reason CapacityReason, limit, active int, byGroup bool) error {
 	query := `SELECT COALESCE(min(lease_until) - now(), interval '0')
 	            FROM runs
 	           WHERE tenant_id = $1 AND status = 'running' AND lease_until IS NOT NULL`
@@ -929,7 +933,7 @@ func (s *PGStore) capacityErrorTx(ctx context.Context, tx pgx.Tx, req admitWrite
 // memoryErrorTx is the typed refusal of a group whose memory budget has no
 // headroom; the wait is the nearest running attempt in the group (its release
 // frees memory).
-func (s *PGStore) memoryErrorTx(ctx context.Context, tx pgx.Tx, req admitWrite, groupID uuid.UUID, used int64, active int) error {
+func (s *PGStore) memoryErrorTx(ctx context.Context, tx storage.Tx, req admitWrite, groupID uuid.UUID, used int64, active int) error {
 	var (
 		limit int64
 		wait  time.Duration
@@ -971,7 +975,7 @@ func (s *PGStore) memoryErrorTx(ctx context.Context, tx pgx.Tx, req admitWrite, 
 // A head that does not fit the group's memory budget (or whose estimate is
 // unknown) stops that group's promotion (head-of-line): letting a later entry
 // jump the queue would silently break FIFO.
-func (s *PGStore) promoteQueuedTx(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, tenantLimit int) ([]Promotion, error) {
+func (s *PGStore) promoteQueuedTx(ctx context.Context, tx storage.Tx, tenantID uuid.UUID, tenantLimit int) ([]Promotion, error) {
 	if tenantLimit < 0 {
 		return nil, nil
 	}
@@ -1090,7 +1094,7 @@ func (s *PGStore) promoteQueuedTx(ctx context.Context, tx pgx.Tx, tenantID uuid.
 				  ORDER BY queue_seq
 				  LIMIT 1
 				  FOR UPDATE`, tenantID, group.groupID).Scan(&sessionID, &memory)
-			if errors.Is(err, pgx.ErrNoRows) {
+			if errors.Is(err, storage.ErrNotFound) {
 				break
 			}
 			if err != nil {
@@ -1121,7 +1125,7 @@ func (s *PGStore) promoteQueuedTx(ctx context.Context, tx pgx.Tx, tenantID uuid.
 				err := tx.QueryRow(ctx,
 					`SELECT status FROM runs WHERE tenant_id = $1 AND session_id = $2`,
 					tenantID, sessionID).Scan(&status)
-				if errors.Is(err, pgx.ErrNoRows) {
+				if errors.Is(err, storage.ErrNotFound) {
 					continue
 				}
 				if err != nil {
@@ -1167,11 +1171,11 @@ func (s *PGStore) QueueState(ctx context.Context, tenantID, sessionID uuid.UUID)
 		groupID  uuid.UUID
 		position int
 	)
-	err := s.pool.QueryRow(ctx,
+	err := s.db.QueryRow(ctx,
 		`SELECT status, COALESCE(group_id, '00000000-0000-0000-0000-000000000000'::uuid)
 		   FROM runs WHERE tenant_id = $1 AND session_id = $2`, tenantID, sessionID).
 		Scan(&status, &groupID)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, storage.ErrNotFound) {
 		return state, nil
 	}
 	if err != nil {
@@ -1187,7 +1191,7 @@ func (s *PGStore) QueueState(ctx context.Context, tenantID, sessionID uuid.UUID)
 		}
 		return QueueState{}, err
 	}
-	if err := s.pool.QueryRow(ctx, queuePositionQuery, tenantID, groupID, sessionID).Scan(&position); err != nil {
+	if err := s.db.QueryRow(ctx, queuePositionQuery, tenantID, groupID, sessionID).Scan(&position); err != nil {
 		return QueueState{}, fmt.Errorf("placement: read queue position: %w", err)
 	}
 	if position == 0 {
@@ -1213,7 +1217,7 @@ func (s *PGStore) QueueState(ctx context.Context, tenantID, sessionID uuid.UUID)
 
 func (s *PGStore) activeGroupCount(ctx context.Context, tenantID, groupID uuid.UUID) (int, error) {
 	var active int
-	if err := s.pool.QueryRow(ctx,
+	if err := s.db.QueryRow(ctx,
 		`SELECT count(*) FROM runs
 		  WHERE tenant_id = $1 AND group_id = $2 AND status IN ('pending', 'running')`,
 		tenantID, groupID).Scan(&active); err != nil {
@@ -1238,7 +1242,7 @@ func (s *PGStore) averageDuration(ctx context.Context, tenantID, groupID uuid.UU
 		avg     *float64
 		samples int
 	)
-	if err := s.pool.QueryRow(ctx,
+	if err := s.db.QueryRow(ctx,
 		`SELECT avg(duration_ms)::float8, count(*) FROM (
 		   SELECT duration_ms FROM run_duration_samples
 		    WHERE tenant_id = $1 AND group_id = $2
@@ -1250,7 +1254,7 @@ func (s *PGStore) averageDuration(ctx context.Context, tenantID, groupID uuid.UU
 	if samples > 0 && avg != nil {
 		return time.Duration(*avg * float64(time.Millisecond)), samples, "group", nil
 	}
-	if err := s.pool.QueryRow(ctx,
+	if err := s.db.QueryRow(ctx,
 		`SELECT avg(duration_ms)::float8, count(*) FROM (
 		   SELECT duration_ms FROM run_duration_samples
 		    WHERE tenant_id = $1
@@ -1266,7 +1270,7 @@ func (s *PGStore) averageDuration(ctx context.Context, tenantID, groupID uuid.UU
 }
 
 func (s *PGStore) ReleaseRun(ctx context.Context, tenantID, sessionID uuid.UUID, tenantLimit int) error {
-	return s.inTx(ctx, func(tx pgx.Tx) error {
+	return s.inTx(ctx, func(tx storage.Tx) error {
 		if err := lockPlacementTenant(ctx, tx, tenantID); err != nil {
 			return err
 		}
@@ -1296,7 +1300,7 @@ func (s *PGStore) PromoteQueued(ctx context.Context, tenantID uuid.UUID, tenantL
 		return nil, nil
 	}
 	var promoted []Promotion
-	err := s.inTx(ctx, func(tx pgx.Tx) error {
+	err := s.inTx(ctx, func(tx storage.Tx) error {
 		if err := lockPlacementTenant(ctx, tx, tenantID); err != nil {
 			return err
 		}
@@ -1320,7 +1324,7 @@ func (s *PGStore) ObserveRunDuration(ctx context.Context, tenantID, groupID uuid
 	if ms < 1 {
 		ms = 1
 	}
-	return s.inTx(ctx, func(tx pgx.Tx) error {
+	return s.inTx(ctx, func(tx storage.Tx) error {
 		if _, err := tx.Exec(ctx,
 			`INSERT INTO run_duration_samples (tenant_id, group_id, duration_ms)
 			 VALUES ($1, $2, $3)`, tenantID, groupID, ms); err != nil {
@@ -1343,7 +1347,7 @@ func (s *PGStore) ObserveRunDuration(ctx context.Context, tenantID, groupID uuid
 
 // GroupUsage reports each group's active-run count and memory estimate.
 func (s *PGStore) GroupUsage(ctx context.Context, tenantID uuid.UUID) (map[uuid.UUID]GroupUsage, error) {
-	rows, err := s.pool.Query(ctx,
+	rows, err := s.db.Query(ctx,
 		`SELECT group_id, count(*), COALESCE(sum(memory_bytes), 0)
 		   FROM runs
 		  WHERE tenant_id = $1 AND status IN ('pending', 'running') AND group_id IS NOT NULL
@@ -1368,7 +1372,7 @@ func (s *PGStore) GroupUsage(ctx context.Context, tenantID uuid.UUID) (map[uuid.
 
 // QueuedTenants lists the tenants with queued runs (crash-recovery sweep).
 func (s *PGStore) QueuedTenants(ctx context.Context) ([]uuid.UUID, error) {
-	rows, err := s.pool.Query(ctx,
+	rows, err := s.db.Query(ctx,
 		`SELECT DISTINCT tenant_id FROM runs WHERE status = 'queued' ORDER BY tenant_id`)
 	if err != nil {
 		return nil, fmt.Errorf("placement: queued tenants: %w", err)
@@ -1388,12 +1392,12 @@ func (s *PGStore) QueuedTenants(ctx context.Context) ([]uuid.UUID, error) {
 // checkGroupTx refuses a group that cannot take the write. Retired and missing
 // are the same refusal to a caller (there is no target); draining is distinct
 // because the group will come back after its sessions finish.
-func checkGroupTx(ctx context.Context, tx pgx.Tx, tenantID, groupID uuid.UUID, allowDraining bool) error {
+func checkGroupTx(ctx context.Context, tx storage.Tx, tenantID, groupID uuid.UUID, allowDraining bool) error {
 	var status string
 	err := tx.QueryRow(ctx,
 		`SELECT status FROM groups WHERE tenant_id = $1 AND group_id = $2`,
 		tenantID, groupID).Scan(&status)
-	if errors.Is(err, pgx.ErrNoRows) || status == StatusRetired {
+	if errors.Is(err, storage.ErrNotFound) || status == StatusRetired {
 		return &Conflict{Reason: ReasonGroupUnavailable, TenantID: tenantID, GroupID: groupID}
 	}
 	if err != nil {
@@ -1409,14 +1413,14 @@ func checkGroupTx(ctx context.Context, tx pgx.Tx, tenantID, groupID uuid.UUID, a
 // inTx runs fn in a transaction, retrying only the transient concurrency
 // failures (deadlock, serialization, lock timeout). Typed conflicts are
 // decisions, not transient errors: they return immediately.
-func (s *PGStore) inTx(ctx context.Context, fn func(pgx.Tx) error) error {
+func (s *PGStore) inTx(ctx context.Context, fn func(storage.Tx) error) error {
 	attempts := s.txRetries
 	if attempts <= 0 {
 		attempts = 1
 	}
 	var lastErr error
 	for attempt := 0; attempt < attempts; attempt++ {
-		tx, err := s.pool.Begin(ctx)
+		tx, err := s.db.Begin(ctx)
 		if err != nil {
 			return fmt.Errorf("placement: begin: %w", err)
 		}
@@ -1454,12 +1458,8 @@ func isTransientTx(err error) bool {
 	if errors.Is(err, errPromotionContention) {
 		return true
 	}
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) {
-		switch pgErr.Code {
-		case "40P01", "40001", "55P03":
-			return true
-		}
-	}
-	return false
+	// The pgadapter normalizes serialization failure, deadlock and lock timeout
+	// (40001/40P01/55P03) to storage.ErrTransient; placement never inspects
+	// driver codes.
+	return errors.Is(err, storage.ErrTransient)
 }

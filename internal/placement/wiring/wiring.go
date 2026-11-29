@@ -22,12 +22,14 @@ import (
 	"github.com/jixoai/keel/internal/placement"
 	"github.com/jixoai/keel/internal/quota"
 	"github.com/jixoai/keel/internal/store"
+	"github.com/jixoai/keel/internal/store/storage"
 )
 
 // Config wires one runtime's placement gate.
 type Config struct {
-	// Store is the process store (required): placement uses its pool and the
-	// gate reads the session owner through the same tenant boundary.
+	// Store is the process store (required): placement takes its control-database
+	// contract handle (ControlDB) and the gate reads the session owner through
+	// the same tenant boundary.
 	Store *store.Store
 	// Kernel is the edge committer the gate decorates (required).
 	Kernel kernel.Committer
@@ -109,8 +111,23 @@ func New(cfg Config) (*Runtime, error) {
 			return quota.RunConcurrency, nil
 		}
 	}
+	// Placement remains PostgreSQL-only in this slice: its SQL uses advisory
+	// locks, SET LOCAL, ::interval and ctid, and the admission accounting needs a
+	// durable, cross-process lease authority. Fail closed at boot for a backend
+	// that cannot provide them instead of failing on every statement. A nil
+	// control handle is the historical zero-value Store seam used by the FromEnv
+	// unit tests, which build the gate without a database; shipped commands open
+	// and gate a real store first.
+	control := cfg.Store.ControlDB()
+	if control != nil {
+		if err := control.Capabilities().Require(storage.Capabilities{
+			Durable: true, CrossProcessLeases: true,
+		}); err != nil {
+			return nil, fmt.Errorf("placement wiring: %w", err)
+		}
+	}
 	service, err := placement.New(placement.Options{
-		Store:                    placement.NewPGStore(cfg.Store.Pool()),
+		Store:                    placement.NewPGStore(control),
 		Strategy:                 cfg.Strategy,
 		PinGroupID:               cfg.PinGroupID,
 		DefaultMaxConcurrentRuns: cfg.DefaultMaxConcurrentRuns,

@@ -45,7 +45,7 @@ func pgSession(t *testing.T, st *keelstore.Store, tenant uuid.UUID) uuid.UUID {
 func pgRunStatus(t *testing.T, st *keelstore.Store, tenant, session uuid.UUID) string {
 	t.Helper()
 	var status string
-	if err := st.Pool().QueryRow(context.Background(),
+	if err := st.ControlDB().QueryRow(context.Background(),
 		`SELECT status FROM runs WHERE tenant_id = $1 AND session_id = $2`,
 		tenant, session).Scan(&status); err != nil {
 		t.Fatalf("read run status: %v", err)
@@ -172,7 +172,7 @@ func TestPGReleaseRunSparesACommittedInput(t *testing.T) {
 
 	// A successful input commit sets pending_input in the same transaction that
 	// appends the message. A later release must not drop that queued run.
-	if _, err := st.Pool().Exec(ctx,
+	if _, err := st.ControlDB().Exec(ctx,
 		`UPDATE runs SET pending_input = true WHERE tenant_id = $1 AND session_id = $2`,
 		tenant, session); err != nil {
 		t.Fatal(err)
@@ -186,7 +186,7 @@ func TestPGReleaseRunSparesACommittedInput(t *testing.T) {
 
 	// An abandoned reservation has no unread input and is dropped, freeing the
 	// slot (it is not claimable anymore).
-	if _, err := st.Pool().Exec(ctx,
+	if _, err := st.ControlDB().Exec(ctx,
 		`UPDATE runs SET pending_input = false WHERE tenant_id = $1 AND session_id = $2`,
 		tenant, session); err != nil {
 		t.Fatal(err)
@@ -217,7 +217,7 @@ func TestPGAdmitAdoptsAnUnstampedPendingRow(t *testing.T) {
 	}
 	// The kernel wake inserts the run row before placement admits it: pending,
 	// group_id NULL.
-	if _, err := st.Pool().Exec(ctx,
+	if _, err := st.ControlDB().Exec(ctx,
 		`INSERT INTO runs (tenant_id, session_id, status) VALUES ($1, $2, 'pending')
 		 ON CONFLICT (tenant_id, session_id) DO UPDATE SET status = 'pending'`,
 		tenant, legacy); err != nil {
@@ -234,7 +234,7 @@ func TestPGAdmitAdoptsAnUnstampedPendingRow(t *testing.T) {
 
 	// Free the group: the queued row is promoted (FIFO) and stamped with the
 	// group; the tenant slot accounting is unchanged.
-	if _, err := st.Pool().Exec(ctx,
+	if _, err := st.ControlDB().Exec(ctx,
 		`UPDATE runs SET status = 'done' WHERE tenant_id = $1 AND session_id = $2`,
 		tenant, filler); err != nil {
 		t.Fatal(err)

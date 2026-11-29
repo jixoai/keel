@@ -128,8 +128,11 @@ initialized tenant file fails the scan rather than being treated as an empty que
 
 The kernel's fenced session-lease authority, placement admission/promotion (including
 `queue_seq` assignment and group fairness/slots), and the supervisor's event-JSON
-counters are still PostgreSQL-only and return `ErrUnsupported`. Porting the store queue
-does not make `keel serve --store sqlite` viable yet.
+counters are still PostgreSQL-only and return `ErrUnsupported`. The placement store no
+longer takes a `*pgxpool.Pool` (it consumes the control-database `storage.DB` contract
+through `Store.ControlDB()`), but its SQL, advisory locks and tables remain PostgreSQL;
+there is no SQLite placement implementation. Porting the store queue does not make
+`keel serve --store sqlite` viable yet.
 
 ## Blobs, byte usage and durable tasks
 

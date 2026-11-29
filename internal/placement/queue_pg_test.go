@@ -16,7 +16,7 @@ import (
 
 func pgMemoryService(t *testing.T, st *keelstore.Store, estimator MemoryEstimator) *Service {
 	t.Helper()
-	svc, err := New(Options{Store: NewPGStore(st.Pool()), MemoryEstimator: estimator})
+	svc, err := New(Options{Store: NewPGStore(st.ControlDB()), MemoryEstimator: estimator})
 	if err != nil {
 		t.Fatalf("new memory service: %v", err)
 	}
@@ -84,11 +84,7 @@ func TestPGQueuedRunIsNeverClaimable(t *testing.T) {
 	for _, session := range []uuid.UUID{holder, waiting} {
 		mustJoin(t, svc, tenant, session, group.GroupID, "w1", time.Minute)
 	}
-	kernLog, err := kernel.NewPG(ctx, st.ControlDB())
-	if err != nil {
-		t.Fatalf("kernel migrate: %v", err)
-	}
-	kern := kernel.New(kernLog, kernel.Options{})
+	kern := pgKernel(t, st)
 	if _, err := svc.AdmitRun(ctx, AdmitRequest{TenantID: tenant, SessionID: holder}); err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +131,7 @@ func TestPGQueuedReAdmissionCannotJumpTheQueue(t *testing.T) {
 	}
 	// The holder settles without a promotion pass; then the later queued run
 	// receives new input while a slot is free.
-	if _, err := st.Pool().Exec(ctx,
+	if _, err := st.ControlDB().Exec(ctx,
 		`UPDATE runs SET status = 'done', lease_until = NULL WHERE tenant_id = $1 AND session_id = $2`,
 		tenant, holder); err != nil {
 		t.Fatal(err)
@@ -172,11 +168,7 @@ func TestPGUserMessageCommitKeepsAQueuedRunQueued(t *testing.T) {
 	if admission, err := svc.AdmitRun(ctx, AdmitRequest{TenantID: tenant, SessionID: waiting}); err != nil || !admission.Queued {
 		t.Fatalf("queue waiting = %+v err=%v", admission, err)
 	}
-	kernLog, err := kernel.NewPG(ctx, st.ControlDB())
-	if err != nil {
-		t.Fatalf("kernel: %v", err)
-	}
-	kern := kernel.New(kernLog, kernel.Options{})
+	kern := pgKernel(t, st)
 	if _, err := kern.Commit(ctx, kernel.CommitRequest{
 		Scope:      kernel.Scope{TenantID: tenant, SessionID: waiting},
 		Kind:       kernel.KindUserMessage,
@@ -190,7 +182,7 @@ func TestPGUserMessageCommitKeepsAQueuedRunQueued(t *testing.T) {
 		t.Fatalf("run after user.message = %q, want queued (the commit must not bypass promotion)", status)
 	}
 	var pendingInput bool
-	if err := st.Pool().QueryRow(ctx,
+	if err := st.ControlDB().QueryRow(ctx,
 		`SELECT pending_input FROM runs WHERE tenant_id = $1 AND session_id = $2`,
 		tenant, waiting).Scan(&pendingInput); err != nil {
 		t.Fatal(err)
@@ -224,7 +216,7 @@ func TestPGQueuedInputSurvivesALoweredQuota(t *testing.T) {
 	limit := 2
 	estimates := map[uuid.UUID]int64{}
 	svc, err := New(Options{
-		Store:           NewPGStore(st.Pool()),
+		Store:           NewPGStore(st.ControlDB()),
 		MemoryEstimator: estimator(estimates),
 		TenantRunLimit:  func(context.Context, uuid.UUID) (int, error) { return limit, nil },
 	})
@@ -247,7 +239,7 @@ func TestPGQueuedInputSurvivesALoweredQuota(t *testing.T) {
 	}
 
 	limit = 1
-	if _, err := st.Pool().Exec(ctx,
+	if _, err := st.ControlDB().Exec(ctx,
 		`UPDATE groups SET memory_limit_bytes = 60 WHERE tenant_id = $1 AND group_id = $2`,
 		tenant, group.GroupID); err != nil {
 		t.Fatal(err)
@@ -308,7 +300,7 @@ func TestPGQueuedRunFollowsAPlacementMove(t *testing.T) {
 		t.Fatalf("moved run status = %q, want pending", status)
 	}
 	var groupText string
-	if err := st.Pool().QueryRow(ctx,
+	if err := st.ControlDB().QueryRow(ctx,
 		`SELECT group_id::text FROM runs WHERE tenant_id = $1 AND session_id = $2`,
 		tenant, moving).Scan(&groupText); err != nil {
 		t.Fatal(err)
@@ -474,7 +466,7 @@ func TestPGPackMemoryBudgetAcrossGroups(t *testing.T) {
 func pgMemoryUsed(t *testing.T, st *keelstore.Store, tenant, group uuid.UUID) int64 {
 	t.Helper()
 	var used int64
-	if err := st.Pool().QueryRow(context.Background(),
+	if err := st.ControlDB().QueryRow(context.Background(),
 		`SELECT COALESCE(sum(memory_bytes), 0) FROM runs
 		  WHERE tenant_id = $1 AND group_id = $2 AND status IN ('pending', 'running')`,
 		tenant, group).Scan(&used); err != nil {
@@ -535,7 +527,7 @@ func TestPGQueuedHeadGetsAFreeSlotBeforeANewAdmission(t *testing.T) {
 	}
 	// The crash/reconfigure window: the holder's row is terminal, but no
 	// settlement/release promoted the queue yet.
-	if _, err := st.Pool().Exec(ctx,
+	if _, err := st.ControlDB().Exec(ctx,
 		`UPDATE runs SET status = 'done' WHERE tenant_id = $1 AND session_id = $2`,
 		tenant, holder); err != nil {
 		t.Fatalf("settle holder directly: %v", err)
@@ -600,7 +592,7 @@ func TestPGUserMessageWakeOfATerminalRunJoinsTheQueue(t *testing.T) {
 	var limit atomic.Int64
 	limit.Store(3)
 	svc, err := New(Options{
-		Store: NewPGStore(st.Pool()),
+		Store: NewPGStore(st.ControlDB()),
 		TenantRunLimit: func(context.Context, uuid.UUID) (int, error) {
 			return int(limit.Load()), nil
 		},
@@ -626,16 +618,12 @@ func TestPGUserMessageWakeOfATerminalRunJoinsTheQueue(t *testing.T) {
 	}
 	// Make the waking row terminal inside its group: this is the state a wake
 	// must not turn back into an active run on its own.
-	if _, err := st.Pool().Exec(ctx,
+	if _, err := st.ControlDB().Exec(ctx,
 		`UPDATE runs SET status = 'done', queue_seq = NULL
 		  WHERE tenant_id = $1 AND session_id = $2`, tenant, waking); err != nil {
 		t.Fatalf("settle waking directly: %v", err)
 	}
-	kernLog, err := kernel.NewPG(ctx, st.ControlDB())
-	if err != nil {
-		t.Fatalf("kernel migrate: %v", err)
-	}
-	kern := kernel.New(kernLog, kernel.Options{})
+	kern := pgKernel(t, st)
 	limit.Store(2)
 	if _, err := kern.Commit(ctx, kernel.CommitRequest{
 		Scope:     kernel.Scope{TenantID: tenant, SessionID: waking},
@@ -655,7 +643,7 @@ func TestPGUserMessageWakeOfATerminalRunJoinsTheQueue(t *testing.T) {
 	// Give the group a third slot while the tenant quota (2) is spent by the two
 	// holders: promotion must re-check the quota and keep the woken row queued
 	// even though the group now has room.
-	if _, err := st.Pool().Exec(ctx,
+	if _, err := st.ControlDB().Exec(ctx,
 		`UPDATE groups SET max_concurrent_runs = 3 WHERE tenant_id = $1 AND group_id = $2`,
 		tenant, group.GroupID); err != nil {
 		t.Fatalf("reconfigure group: %v", err)
@@ -667,7 +655,7 @@ func TestPGUserMessageWakeOfATerminalRunJoinsTheQueue(t *testing.T) {
 		t.Fatalf("woken run after a blocked promotion = %q, want queued", status)
 	}
 	// When the quota frees too, the queued wake is promoted normally.
-	if _, err := st.Pool().Exec(ctx,
+	if _, err := st.ControlDB().Exec(ctx,
 		`UPDATE runs SET status = 'done' WHERE tenant_id = $1 AND session_id = $2`,
 		tenant, first); err != nil {
 		t.Fatalf("settle first holder directly: %v", err)
@@ -688,17 +676,13 @@ func TestPGUserMessageWakeOfATerminalRunJoinsTheQueue(t *testing.T) {
 func TestPGPromotionRacingAUserMessageWakeDoesNotOversell(t *testing.T) {
 	st := pgPlacementStore(t)
 	ctx := context.Background()
-	kernLog, err := kernel.NewPG(ctx, st.ControlDB())
-	if err != nil {
-		t.Fatalf("kernel migrate: %v", err)
-	}
-	kern := kernel.New(kernLog, kernel.Options{})
+	kern := pgKernel(t, st)
 	for iteration := 0; iteration < 8; iteration++ {
 		tenant := pgTenant(t, st)
 		var limit atomic.Int64
 		limit.Store(2)
 		svc, err := New(Options{
-			Store: NewPGStore(st.Pool()),
+			Store: NewPGStore(st.ControlDB()),
 			TenantRunLimit: func(context.Context, uuid.UUID) (int, error) {
 				return int(limit.Load()), nil
 			},
@@ -720,14 +704,14 @@ func TestPGPromotionRacingAUserMessageWakeDoesNotOversell(t *testing.T) {
 		if admission, err := svc.AdmitRun(ctx, AdmitRequest{TenantID: tenant, SessionID: waking}); err != nil || !admission.Queued {
 			t.Fatalf("iteration %d queue waking = %+v err=%v", iteration, admission, err)
 		}
-		if _, err := st.Pool().Exec(ctx,
+		if _, err := st.ControlDB().Exec(ctx,
 			`UPDATE runs SET status = 'done', queue_seq = NULL
 			  WHERE tenant_id = $1 AND session_id = $2`, tenant, waking); err != nil {
 			t.Fatalf("iteration %d settle waking: %v", iteration, err)
 		}
 		// The crash window: the holder is terminal, the queue is not promoted,
 		// and the quota is lowered to the single slot the earlier entry gets.
-		if _, err := st.Pool().Exec(ctx,
+		if _, err := st.ControlDB().Exec(ctx,
 			`UPDATE runs SET status = 'done' WHERE tenant_id = $1 AND session_id = $2`,
 			tenant, holder); err != nil {
 			t.Fatalf("iteration %d settle holder: %v", iteration, err)

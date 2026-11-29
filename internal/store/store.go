@@ -315,8 +315,8 @@ func (s *Store) Close() {
 func (s *Store) CloseError() error { return s.closeErr }
 
 // Pool exposes the underlying PostgreSQL pool for the legacy callers that still
-// need pgx specifics (the kernel log store, the superagent/notify/approval
-// stores, the placement wiring, the notify hub). It is a PostgreSQL-only escape
+// need pgx specifics (the SSE notify listener, the session search/list APIs,
+// the owner-bot seed and tests). It is a PostgreSQL-only escape
 // hatch and returns nil for a zero-value Store or a non-PostgreSQL backend;
 // those callers must not use it. Phase 2 replaces every caller with a contract
 // port (or a capability-gated PostgreSQL branch) and deletes this method.

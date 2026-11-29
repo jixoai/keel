@@ -32,12 +32,28 @@ func pgPlacementStore(t *testing.T) *keelstore.Store {
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
-	if _, err := kernel.NewPG(ctx, st.ControlDB()); err != nil {
-		st.Close()
-		t.Fatalf("kernel migrate: %v", err)
-	}
+	pgKernelLog(t, st)
 	t.Cleanup(st.Close)
 	return st
+}
+
+// pgKernelLog runs the kernel's migration and returns its PostgreSQL log store.
+// The kernel's fenced lease authority is still a *pgxpool.Pool consumer (task
+// 3.3 remainder, untouched by this slice); placement itself is constructed over
+// st.ControlDB(), the storage contract handle.
+func pgKernelLog(t *testing.T, st *keelstore.Store) *kernel.PGStore {
+	t.Helper()
+	klog, err := kernel.NewPG(context.Background(), st.Pool())
+	if err != nil {
+		t.Fatalf("kernel migrate: %v", err)
+	}
+	return klog
+}
+
+// pgKernel builds the kernel over the migrated PostgreSQL log store.
+func pgKernel(t *testing.T, st *keelstore.Store) *kernel.Kernel {
+	t.Helper()
+	return kernel.New(pgKernelLog(t, st), kernel.Options{})
 }
 
 func pgTenant(t *testing.T, st *keelstore.Store) uuid.UUID {
@@ -52,7 +68,7 @@ func pgTenant(t *testing.T, st *keelstore.Store) uuid.UUID {
 func pgService(t *testing.T, st *keelstore.Store, tenantLimit int) *Service {
 	t.Helper()
 	svc, err := New(Options{
-		Store: NewPGStore(st.Pool()),
+		Store: NewPGStore(st.ControlDB()),
 		TenantRunLimit: func(context.Context, uuid.UUID) (int, error) {
 			return tenantLimit, nil
 		},
@@ -66,7 +82,7 @@ func pgService(t *testing.T, st *keelstore.Store, tenantLimit int) *Service {
 func pgCount(t *testing.T, st *keelstore.Store, query string, args ...any) int {
 	t.Helper()
 	var n int
-	if err := st.Pool().QueryRow(context.Background(), query, args...).Scan(&n); err != nil {
+	if err := st.ControlDB().QueryRow(context.Background(), query, args...).Scan(&n); err != nil {
 		t.Fatalf("count query: %v", err)
 	}
 	return n
@@ -229,7 +245,7 @@ func TestPGRunSlotGroupLimit(t *testing.T) {
 	if _, err := svc.AdmitRun(ctx, AdmitRequest{TenantID: tenant, SessionID: s1}); err != nil {
 		t.Fatalf("first admit: %v", err)
 	}
-	if _, err := st.Pool().Exec(ctx,
+	if _, err := st.ControlDB().Exec(ctx,
 		`UPDATE runs SET status = 'running', lease_until = now() + interval '5 seconds'
 		  WHERE tenant_id = $1 AND session_id = $2`, tenant, s1); err != nil {
 		t.Fatal(err)
@@ -254,7 +270,7 @@ func TestPGRunSlotGroupLimit(t *testing.T) {
 		t.Fatalf("active runs = %d, want 1 (the queued row holds no slot)", n)
 	}
 
-	if _, err := st.Pool().Exec(ctx,
+	if _, err := st.ControlDB().Exec(ctx,
 		`UPDATE runs SET status = 'done', lease_until = NULL
 		  WHERE tenant_id = $1 AND session_id = $2`, tenant, s1); err != nil {
 		t.Fatal(err)
