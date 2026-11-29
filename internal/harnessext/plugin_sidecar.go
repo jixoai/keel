@@ -102,8 +102,13 @@ type SidecarOptions struct {
 	// OnInvocation, when set, receives one audit record per sidecar call and
 	// refusal. The plugin manager installs it (through SetInvocationSink).
 	OnInvocation func(InvocationAudit)
-	Logger       *slog.Logger
-	Now          func() time.Time
+	// HostEnv carries host-generated values (the verification callback URL and
+	// its per-process service secret) that are injected only when the manifest
+	// declares the same *name* in entry.env. Values always come from the host;
+	// a manifest can ask for a name but never supply a value.
+	HostEnv map[string]string
+	Logger  *slog.Logger
+	Now     func() time.Time
 }
 
 // SidecarHealth is the supervision view of one loaded sidecar.
@@ -746,10 +751,20 @@ func (l *SidecarLoader) resolveCommand(pkg pluginpkg.Package, manifest *pluginpk
 // from the host, never from the manifest), plus the host's own identity
 // variables. A host secret the manifest did not declare cannot reach the child
 // even if it lives in os.Environ().
+//
+// HostEnv is the one deliberate exception to "values come from os.Environ()":
+// the host generates those values (the callback URL and its service secret) and
+// injects them only for names the manifest declared. They are appended after
+// the filtered host environment, and any same-named host variable is removed
+// first, so a deployment cannot shadow the generated value.
 func (l *SidecarLoader) environment(pkg pluginpkg.Package, manifest *pluginpkg.Manifest) []string {
 	base := l.opts.BaseEnv
 	if base == nil {
 		base = os.Environ()
+	}
+	hostEnv := l.opts.HostEnv
+	if len(hostEnv) > 0 {
+		base = withoutEnvNames(base, hostEnv)
 	}
 	allowed := append([]string(nil), gateway.DefaultEnvAllowlist...)
 	allowed = append(allowed, manifest.Entry.Env...)
@@ -761,7 +776,41 @@ func (l *SidecarLoader) environment(pkg pluginpkg.Package, manifest *pluginpkg.M
 		"KEEL_PLUGIN_PROTOCOL="+gateway.ProtocolVersion,
 		"KEEL_VERSION="+l.version(),
 	)
+	if len(hostEnv) == 0 {
+		return env
+	}
+	declared := make(map[string]bool, len(manifest.Entry.Env))
+	for _, name := range manifest.Entry.Env {
+		declared[name] = true
+	}
+	names := make([]string, 0, len(hostEnv))
+	for name := range hostEnv {
+		if declared[name] {
+			names = append(names, name)
+		}
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		env = append(env, name+"="+hostEnv[name])
+	}
 	return env
+}
+
+// withoutEnvNames drops NAME=value entries for the given names from an
+// environment slice.
+func withoutEnvNames(env []string, names map[string]string) []string {
+	if len(names) == 0 {
+		return env
+	}
+	out := make([]string, 0, len(env))
+	for _, entry := range env {
+		name, _, _ := strings.Cut(entry, "=")
+		if _, generated := names[name]; generated {
+			continue
+		}
+		out = append(out, entry)
+	}
+	return out
 }
 
 // stderr routes the sidecar's stderr. Without an explicit writer the bytes go

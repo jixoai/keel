@@ -2,8 +2,10 @@ package plugincontext
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -14,6 +16,27 @@ import (
 	"strings"
 	"time"
 )
+
+// Host-injected sidecar environment. A sidecar that wants to use the
+// verification callback declares these *names* in its manifest `entry.env`; the
+// host supplies the values (URL and per-process service secret). The manifest
+// never chooses the URL or the secret, and the signing key is never injected.
+const (
+	// EnvCallbackURL is the loopback verification endpoint.
+	EnvCallbackURL = "KEEL_PLUGIN_CONTEXT_URL"
+	// EnvServiceSecret is the bearer secret of that endpoint. It is generated
+	// per process and shared only with sidecars whose manifest declares it.
+	EnvServiceSecret = "KEEL_PLUGIN_CONTEXT_SECRET"
+)
+
+// NewServiceSecret generates the per-process callback bearer secret.
+func NewServiceSecret() (string, error) {
+	buffer := make([]byte, 32)
+	if _, err := rand.Read(buffer); err != nil {
+		return "", fmt.Errorf("plugincontext: generate service secret: %w", err)
+	}
+	return base64.RawURLEncoding.EncodeToString(buffer), nil
+}
 
 // Callback audit results.
 const (

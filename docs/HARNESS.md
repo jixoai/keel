@@ -202,8 +202,11 @@ keel version
 - 权限 key 仍是 3.2 的封闭 registry：清单只能收窄信封里的有效 grant，运行时不能新增 key；
   Lens SourceAccount / BU profile 等资源 ACL 留在插件内，用可信 principal 判定。
 - 校验回调 `POST /v1/plugin-context/verify`（loopback + service secret，token 一次性）由
-  `plugincontext.VerificationService` 提供；部署把它挂到独立 loopback 监听器，产品 mux 不挂
-  （产品面要求 edge 用户主体）。
+  `plugincontext.VerificationService` 提供。`keel serve` 在插件 Boot 前绑定独立的
+  `127.0.0.1:0` 监听器，把 URL/service secret 以宿主值注入声明了
+  `KEEL_PLUGIN_CONTEXT_URL` / `KEEL_PLUGIN_CONTEXT_SECRET` 的 sidecar 环境，并在产品层关闭时
+  最后关闭该监听器；审计写真实 `plugin_audit`（`action=verify`），不挂产品 mux（产品面要求
+  edge 用户主体）。
 
 ### 3.3 Session 执行绑定（A4.2b3a）
 

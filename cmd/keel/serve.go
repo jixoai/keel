@@ -1723,6 +1723,16 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 	if err != nil {
 		return nil, err
 	}
+	// The callback listener is owned by the product layer now. Until the layer
+	// is built (and its close path registered), an error below must stop it.
+	callbackOwned := surface.callback
+	defer func() {
+		if callbackOwned != nil {
+			closeCtx, cancel := context.WithTimeout(context.Background(), serveShutdownTimeout)
+			defer cancel()
+			callbackOwned.Close(closeCtx)
+		}
+	}()
 	manager, toolIndex, plugins := surface.manager, surface.toolIndex, surface.runtime
 
 	cancelFn := func(cancelCtx context.Context, tenantID, sessionID uuid.UUID) (harnessext.CancelResult, error) {
@@ -2030,12 +2040,18 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 		superagent:     superagentService,
 	}
 	layer.closeFns = []func(context.Context){
+		// First in the slice means last on the reverse walk: the callback stops
+		// after the supervised sidecars (and their in-flight calls) are gone.
+		// It closes through surface (never the ownership flag, which is cleared
+		// on the successful return below).
+		func(ctx context.Context) { surface.callback.Close(ctx) },
 		func(ctx context.Context) { plugins.Close(ctx) },
 		func(context.Context) { triggers.Close() },
 		func(context.Context) { decisions.Close() },
 		func(context.Context) { hooks.Close() },
 	}
 	// productLayer.close owns the reverse unload from here on.
+	callbackOwned = nil
 	pluginsUnowned = nil
 	return layer, nil
 }
@@ -2100,6 +2116,17 @@ type pluginSurface struct {
 	manager   *harnessext.Manager
 	toolIndex *productToolIndex
 	runtime   *harnessext.Runtime
+	// callback is the loopback verification listener; nil when trusted context
+	// is unarmed (no deployment secret/access bridge).
+	callback *pluginContextCallback
+}
+
+// trustedOptions unwraps the loader options from the wiring (nil when unarmed).
+func trustedOptions(wiring *trustedContextWiring) *harnessext.TrustedContextOptions {
+	if wiring == nil {
+		return nil
+	}
+	return wiring.Options
 }
 
 // newPluginSurface builds the plugin lifecycle authority over the live host
@@ -2115,13 +2142,23 @@ type pluginSurface struct {
 // It is a constructor rather than inline code so the serving path and its tests
 // share exactly this wiring: the model-side proof that a plugin's prompt
 // section reaches the system prompt rides on these sinks.
-// newTrustedContextOptions arms the sidecar invocation envelope
-// (change plugin-trusted-context). The signing key is derived (HKDF) from the
-// deployment secret; the principal resolver is the same access bridge toolauth
-// authorizes against, so a sidecar sees exactly the identity the runtime
-// checked. Without a secret or bridge the seam is unarmed: a plugin declaring
-// trusted tools refuses activation instead of falling back to arguments.
-func newTrustedContextOptions(opts serveOptions, bridge *accesswire.Bridge, log *slog.Logger) *harnessext.TrustedContextOptions {
+// trustedContextWiring is the host side of the sidecar invocation envelope
+// (change plugin-trusted-context). Options arm the sidecar loader; Signer,
+// Secret and Registry arm the verification callback, which must share the
+// signer's nonce registry and key material.
+type trustedContextWiring struct {
+	Options  *harnessext.TrustedContextOptions
+	Signer   *plugincontext.Signer
+	Secret   []byte
+	Registry *plugincontext.KeyRegistry
+}
+
+// newTrustedContextWiring derives the signing key (HKDF) from the deployment
+// secret; the principal resolver is the same access bridge toolauth authorizes
+// against, so a sidecar sees exactly the identity the runtime checked. Without a
+// secret or bridge the seam is unarmed: a plugin declaring trusted tools refuses
+// activation instead of falling back to arguments.
+func newTrustedContextWiring(opts serveOptions, bridge *accesswire.Bridge, log *slog.Logger) *trustedContextWiring {
 	if bridge == nil || len(opts.SecretKey) < plugincontext.MinSecretBytes {
 		log.Warn("plugin trusted context is unarmed: a deployment secret (KEEL_SECRET_KEY) and the access bridge are required; trusted sidecar tools will refuse activation")
 		return nil
@@ -2136,7 +2173,7 @@ func newTrustedContextOptions(opts serveOptions, bridge *accesswire.Bridge, log 
 		log.Error("plugin trusted context is unarmed: derive the invocation key", "err", err)
 		return nil
 	}
-	return &harnessext.TrustedContextOptions{
+	options := &harnessext.TrustedContextOptions{
 		Signer: signer,
 		Caller: func(ctx context.Context, tenantID, sessionID uuid.UUID) (harnessext.TrustedCaller, error) {
 			principal, err := bridge.SessionPrincipal(ctx, tenantID, sessionID)
@@ -2162,6 +2199,12 @@ func newTrustedContextOptions(opts serveOptions, bridge *accesswire.Bridge, log 
 			}, nil
 		},
 	}
+	return &trustedContextWiring{
+		Options:  options,
+		Signer:   signer,
+		Secret:   opts.SecretKey,
+		Registry: registry,
+	}
 }
 
 func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence harnessext.PluginPersistence, opts serveOptions, accessBridge *accesswire.Bridge, hooks *harnessext.HookBus, triggers *harnessext.TriggerEngine, decisions *harnessext.DecisionBroker, approvals *approval.Service, notifications *notify.Service, subagents *harnessext.SubagentRunner, partials *harnessext.PartialHub, tasks *tasklog.Service, lookupSecret func(string) (string, bool), log *slog.Logger) (*pluginSurface, error) {
@@ -2172,6 +2215,30 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 	// Creation mode drives the plugin manager itself, so its factory resolves the
 	// manager lazily: the manager is built with (and after) this builtin set.
 	var pluginManager *harnessext.Manager
+	// The verification callback must exist before the manager boots: Boot
+	// activates sidecars, and a sidecar only learns the callback URL/secret from
+	// its environment. The listener is loopback-only and its audit sink writes
+	// to the real plugin_audit store. Ownership transfers to the product layer
+	// on a successful return; any error below closes it here.
+	trusted := newTrustedContextWiring(opts, accessBridge, log)
+	var callback *pluginContextCallback
+	hostEnv := map[string]string{}
+	if trusted != nil {
+		callback, err = startPluginContextCallback(trusted.Signer, trusted.Secret, trusted.Registry, opts.TenantID, persistence, log)
+		if err != nil {
+			return nil, err
+		}
+		hostEnv[plugincontext.EnvCallbackURL] = callback.URL()
+		hostEnv[plugincontext.EnvServiceSecret] = callback.Secret()
+	}
+	callbackOwned := callback
+	defer func() {
+		if callbackOwned != nil {
+			closeCtx, cancel := context.WithTimeout(context.Background(), serveShutdownTimeout)
+			defer cancel()
+			callbackOwned.Close(closeCtx)
+		}
+	}()
 	builtinFactories := map[string]func() *harnessext.Plugin{
 		harnessext.ExamplePluginID: func() *harnessext.Plugin {
 			return harnessext.NewExamplePlugin(harnessext.ExamplePluginOptions{
@@ -2281,7 +2348,8 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 			pluginpkg.KindSidecar: harnessext.NewSidecarLoader(harnessext.SidecarOptions{
 				KeelVersion:    version,
 				Logger:         log,
-				TrustedContext: newTrustedContextOptions(opts, accessBridge, log),
+				TrustedContext: trustedOptions(trusted),
+				HostEnv:        hostEnv,
 			}),
 		},
 		KeelVersion: version,
@@ -2329,7 +2397,11 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 	if err != nil {
 		return nil, fmt.Errorf("assemble plugins: %w", err)
 	}
-	return &pluginSurface{manager: manager, toolIndex: toolIndex, runtime: plugins}, nil
+	surface := &pluginSurface{manager: manager, toolIndex: toolIndex, runtime: plugins, callback: callback}
+	// The product layer owns the listener from here; the deferred cleanup is
+	// for the error paths above.
+	callbackOwned = nil
+	return surface, nil
 }
 
 // newPluginRuntime wires the plugin runtime's publication sinks to the live

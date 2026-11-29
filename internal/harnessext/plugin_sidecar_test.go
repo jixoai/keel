@@ -585,6 +585,39 @@ func TestSidecarLoaderEnvWhitelistKeepsHostSecretsOut(t *testing.T) {
 	}
 }
 
+// TestSidecarLoaderInjectsHostEnvOnlyForDeclaredNames pins the host-generated
+// environment path (change plugin-trusted-context): the callback URL/service
+// secret are injected by the host for names the manifest declared, and a host
+// value always wins over a same-named process variable.
+func TestSidecarLoaderInjectsHostEnvOnlyForDeclaredNames(t *testing.T) {
+	t.Setenv("KEEL_TEST_SIDECAR_TOOLS", "env")
+	t.Setenv("KEEL_TEST_DECLARED_TOKEN", "process-value-must-lose")
+	pkg := sidecarPackage(t, filepath.Join(t.TempDir(), "demo.sidecar"),
+		sidecarManifest(t, "demo.sidecar", "1.0.0", []string{"env"}, []string{"env"}))
+	loader := newTestSidecarLoader(t, SidecarOptions{HostEnv: map[string]string{
+		"KEEL_TEST_DECLARED_TOKEN":      "host-injected-value",
+		"KEEL_TEST_UNDECLARED_HOST_ENV": "must-not-arrive",
+	}})
+	plugin, err := loader.Load(context.Background(), pkg, pkg.Manifest)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	defer stopPlugin(t, plugin)
+	text, err := callTool(t, plugin, "demo_sidecar_env", `{}`)
+	if err != nil {
+		t.Fatalf("call: %v", err)
+	}
+	if !strings.Contains(text, "KEEL_TEST_DECLARED_TOKEN=host-injected-value") {
+		t.Fatalf("the host-injected value did not reach the sidecar:\n%s", text)
+	}
+	if strings.Contains(text, "process-value-must-lose") {
+		t.Fatalf("the process environment shadowed the host-injected value:\n%s", text)
+	}
+	if strings.Contains(text, "KEEL_TEST_UNDECLARED_HOST_ENV") {
+		t.Fatalf("an undeclared host value reached the sidecar:\n%s", text)
+	}
+}
+
 // --- S2: crash isolation, reconnect, teardown ------------------------------
 
 func TestSidecarCrashIsolatesAndReconnects(t *testing.T) {

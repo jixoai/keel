@@ -23,6 +23,9 @@
       toolCallId/plugin/tool; never log the envelope/signature.
 - [x] 3.3 Optional verification callback: short-lived token, replay refusal,
       audit.
+- [x] 3.4 Mount the callback on a dedicated loopback listener before plugin
+      Boot, inject its URL/service secret into manifest-declared sidecar env,
+      and write its audit to the real `plugin_audit` store.
 
 ## 4. Tests and docs
 
@@ -30,6 +33,10 @@
       plugin/tool, model-forged args and missing capability.
 - [x] 4.2 Integration test with a mock sidecar that rejects a forged account
       and accepts the trusted one.
+- [x] 4.2b Production-ish callback test: real loopback listener + real sidecar
+      process verifies via callback and receives the principal; replay,
+      expired and foreign-plugin calls are refused and audited (plus a
+      `KEEL_TEST_DSN` case that asserts the real `plugin_audit` row).
 - [x] 4.3 Document the envelope, handshake capability, plugin ACL pattern and
       audit fields; update BU/Lens integration notes.
 - [ ] 4.4 `go test` affected packages, `go vet`, `openspec validate
@@ -52,6 +59,7 @@
 | 3.1 | `internal/pluginpkg/manifest.go` `trusted_context` install-approved declaration (tools must exist in `provides.tools`; permission keys checked against `access.Keys()` via `Environment.KnownPermissionKey`); `plugincontext.KeyRegistry` has no register API |
 | 3.2 | `invoke` audit rows (`internal/harnessext/plugin_permissions.go` `recordInvocation`, manager wiring `SetInvocationSink`): tenant/Bot/account/session/toolCallId/plugin/tool/trusted/reason/stripped keys; no envelope/signature |
 | 3.3 | `internal/plugincontext/service.go` — internal `Verify` seam + `http.Handler` (`POST /v1/plugin-context/verify`, loopback-only, bearer service secret, 64 KiB body), nonce consumed once, every decision audited by token-hash id |
+| 3.4 | `cmd/keel/plugin_context_callback.go` — dedicated `127.0.0.1:0` listener started before `manager.Boot`, shut down last by `productLayer.close`; `pluginContextAuditSink` writes `store.PluginAuditEntry{action:verify}` to the real store; `hostEnv` passes `KEEL_PLUGIN_CONTEXT_URL`/`KEEL_PLUGIN_CONTEXT_SECRET` and `harnessext.SidecarOptions.HostEnv` injects them only for manifest-declared `entry.env` names |
 
 ### 2. Commands (run 2026-11-29)
 
@@ -64,22 +72,30 @@ $ go vet ./internal/plugincontext ./internal/gateway ./internal/pluginpkg \
 $ go test ./internal/plugincontext ./internal/gateway ./internal/pluginpkg \
           ./internal/harnessext ./internal/harnessapi ./internal/architecture \
           ./cmd/keel -count=1
-ok  github.com/jixoai/keel/internal/plugincontext  0.140s
-ok  github.com/jixoai/keel/internal/gateway        1.394s
-ok  github.com/jixoai/keel/internal/pluginpkg      0.219s
-ok  github.com/jixoai/keel/internal/harnessext     7.959s
-ok  github.com/jixoai/keel/internal/harnessapi     3.169s
-ok  github.com/jixoai/keel/internal/architecture   6.774s
-ok  github.com/jixoai/keel/cmd/keel                2.692s
+ok  github.com/jixoai/keel/internal/plugincontext  0.363s
+ok  github.com/jixoai/keel/internal/gateway        1.471s
+ok  github.com/jixoai/keel/internal/pluginpkg      0.454s
+ok  github.com/jixoai/keel/internal/harnessext     9.431s
+ok  github.com/jixoai/keel/internal/harnessapi     5.178s
+ok  github.com/jixoai/keel/internal/architecture   12.598s
+ok  github.com/jixoai/keel/cmd/keel                4.681s
 
 $ go test ./... -count=1
-89 packages ok; no FAIL lines
+(all packages ok; no FAIL lines)
+
+$ go test -race ./cmd/keel -run 'TestPluginContextCallback' -count=1
+ok  github.com/jixoai/keel/cmd/keel  5.331s
 
 $ go test -race ./internal/plugincontext -count=1
-ok  github.com/jixoai/keel/internal/plugincontext  1.460s
+ok  github.com/jixoai/keel/internal/plugincontext  1.174s
 
 $ go test -race ./internal/harnessext -run 'TestSidecar|TestManagerRecordsInvocation' -count=1
-ok  github.com/jixoai/keel/internal/harnessext     16.021s
+ok  github.com/jixoai/keel/internal/harnessext  17.623s
+
+$ KEEL_TEST_DSN="host=/tmp port=13741 user=keel dbname=keel_callback_test sslmode=disable" \
+  go test ./cmd/keel -run TestPluginContextCallbackAuditPersistsToRealStore -count=1
+ok  github.com/jixoai/keel/cmd/keel  0.637s
+# against the local dev PostgreSQL cluster (dedicated DB created/dropped by hand)
 
 $ openspec validate plugin-trusted-context --strict
 Change 'plugin-trusted-context' is valid
@@ -99,15 +115,16 @@ Change 'plugin-trusted-context' is valid
 | sidecar denial | `TestSidecarTrustedDenialIsTypedAndAudited` (mock sidecar denies by envelope account; model-supplied account cannot pass) |
 | audit fields / no secrets | `TestSidecarTrustedContextCarriesTheSessionPrincipal` (row fields, no sig/nonce), `TestManagerRecordsInvocationAudit` |
 | callback | `TestVerificationReturnsTheSignedPrincipal`, `TestVerificationRefusesExpiredToken`, `TestVerificationRequiresAudience`, `TestVerificationHTTPHandler` (loopback/secret/replay/status) |
+| production callback | `cmd/keel.TestPluginContextCallbackSidecarReceivesPrincipal` (real listener + real sidecar process → callback → same principal), `TestPluginContextCallbackRefusesReplayExpiryAndForeignPlugin`, `TestPluginContextCallbackCloseStopsListener`, `TestPluginContextCallbackAuditPersistsToRealStore` (`KEEL_TEST_DSN`: real `plugin_audit` row), `harnessext.TestSidecarLoaderInjectsHostEnvOnlyForDeclaredNames` |
 
 ### 4. Deliberate boundaries / follow-ups
 
-- The verification callback ships as a seam + `http.Handler` in
-  `internal/plugincontext`, not mounted on the product mux: that mux requires an
-  edge user principal, so a sidecar service route belongs on a separate
-  loopback listener with the service secret. Mounting it (`POST
-  /v1/plugin-context/verify`) is the deployment follow-up; the handler-level
-  tests cover the behavior.
+- The callback listener is real production wiring: `keel serve` binds
+  `127.0.0.1:0` before `manager.Boot`, injects `KEEL_PLUGIN_CONTEXT_URL` and
+  `KEEL_PLUGIN_CONTEXT_SECRET` only into sidecars whose manifest declares those
+  names, writes `plugin_audit` (`action=verify`) through the real store, and
+  closes the listener last in the product-layer shutdown walk. It is not mounted
+  on the product mux because that surface requires an edge user principal.
 - The global protocol revision moves to `2026-11-29`; `2026-11-07` stays in
   `SupportedProtocolVersions` so an old sidecar keeps activating for legacy
   tools. A trusted tool requires the negotiated capability, not the revision.

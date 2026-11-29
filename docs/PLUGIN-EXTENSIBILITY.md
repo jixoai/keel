@@ -168,9 +168,20 @@ sidecar 只收到 `arguments` 时无法区分调用者：模型可以在参数�
   /v1/plugin-context/verify`，body `{token,pluginId,tool,toolCallId}`，`Authorization: Bearer
   <service secret>`）。token 一次性：校验成功即消费 nonce，重放 409，过期/签名不符 401，
   audience 不符 403。服务只接受 loopback 对端；它由 `internal/plugincontext.VerificationService`
-  实现，部署需把它挂到独立 loopback 监听器（不要挂到产品 mux：产品面要求 edge 用户主体），
-  并通过 manifest `entry.env` 声明的变量把回调 URL 与 service secret 注入 sidecar（值由宿主提
-  供，sidecar 不能自选回调地址）。
+  实现，`keel serve` 在插件启动前绑定一个独立的 `127.0.0.1:<ephemeral>` 监听器并在产品层关闭时
+  一起关闭（不挂到产品 mux：产品面要求 edge 用户主体）。回调审计写真实 `plugin_audit`
+  （`action=verify`，含 tokenId/plugin/tool/toolCallId/principal/result/reason，不含 token/信封/
+  签名）。sidecar 在清单里声明想要的两个宿主变量名即可收到值：
+
+  ```yaml
+  entry:
+    env:
+      - KEEL_PLUGIN_CONTEXT_URL       # 宿主注入 http://127.0.0.1:<port>/v1/plugin-context/verify
+      - KEEL_PLUGIN_CONTEXT_SECRET    # 宿主注入每进程随机 service secret
+  ```
+
+  宿主只为清单声明的名字注入这两个值（清单不能自选 URL 或 secret），签名密钥 `KEEL_SECRET_KEY`
+  及派生 key 永远不进 sidecar。
 
 ## 5. `extensibility.json`（机读）
 
