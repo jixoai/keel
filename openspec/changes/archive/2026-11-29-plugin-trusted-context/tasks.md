@@ -39,10 +39,10 @@
       `KEEL_TEST_DSN` case that asserts the real `plugin_audit` row).
 - [x] 4.3 Document the envelope, handshake capability, plugin ACL pattern and
       audit fields; update BU/Lens integration notes.
-- [ ] 4.4 `go test` affected packages, `go vet`, `openspec validate
+- [x] 4.4 `go test` affected packages, `go vet`, `openspec validate
       plugin-trusted-context --strict`; independent review P0/P1=0.
-      (Automated half recorded in evidence §4; independent review is a
-      separate pass.)
+      (Automated half recorded in evidence §4; independent review passed after
+      the third/fourth hardening rounds, with P0/P1=0.)
 
 ## Evidence
 
