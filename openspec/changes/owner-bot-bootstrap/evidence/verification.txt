@@ -12,18 +12,41 @@ Owner Bot tests (real PostgreSQL): PASS
   TestEnsureOwnerBotDefersWithoutDefaultModel
   TestEnsureOwnerBotNeverOverwritesAnExistingOwner
   TestFirstSuperAdminAccount
+  TestOwnerBotModelSelectionRequiresACompleteDefault
+  TestSeedOwnerBotForBootDefersWithoutRuntime
 
-Local first-boot smoke (macOS, isolated KEEL_HOME, no KEEL_DSN)
-  keel start --no-open -addr 127.0.0.1:13890                  ready 200 in 3s
-  GET /v1/bots                                               Owner Bot present
-    botId=owner, name=Owner Bot
-    account kind=bot, independent from local admin
-    defaultModel=fake/fake (legacy local model fallback)
-    tools=13, permissions=56 (all tenant-scope keys)
-  log: "owner bot provisioned bot=owner ..."
-  owner bot key issued + POST /v1/bots/owner/invoke          201
-  session events                                              user.message -> assistant.message -> run.finished(done)
-    payload.agentId=owner, provider=fake
+Owner tool tests (real PostgreSQL, production access bridge): PASS
+  TestOwnerToolCreatesBotAndTeam
+    - Owner Bot session calls owner.create_bot with permissions
+      ["bot.read","session.read"] and tools ["read","write"]
+    - independent kind=bot account + Role + Profile + Bot + owner relation
+    - two direct grants at the caller's effective tenant scope
+    - owner.create_team seals a one-captain TeamBot
+  TestOwnerToolRefusesUnknownPermission
+  TestOwnerToolListsVisibleRoster
+  TestOwnerToolDispatchesItsClosedActions
+  TestOwnerToolUnknownActionIsTyped
+  TestOwnerToolWithoutBackendIsNotWired
+
+Owner tool permission map
+  create_bot   -> account.permission.grant
+  create_team  -> team_bot.manage
+  list_bots    -> bot.read
+  list_teams   -> team_bot.read
+
+Default-model rule
+  ownerBotModelFromSelection accepts only a complete provider/model pair.
+  A deployment with no models document, an incomplete default, or only a
+  selectable catalogue entry defers the seed. The zero-config fake model is
+  deliberately NOT used: it is not a durable Bot identity and cannot run work.
+
+Local zero-config smoke (macOS, isolated KEEL_HOME, no KEEL_DSN)
+  keel start --no-open -addr 127.0.0.1:13890                  ready 200
+  GET /v1/bots                                               Owner Bot absent
+  log: "owner bot seed deferred: no complete default model"
+  This is the expected no-model state; provisioning retries after an operator
+  configures a complete default selection and restarts.
 
 OpenSpec
   openspec validate owner-bot-bootstrap --strict             valid
+  openspec validate --specs --strict                         50/50 valid

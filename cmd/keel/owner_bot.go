@@ -22,6 +22,7 @@ import (
 	"github.com/jixoai/keel/internal/access"
 	"github.com/jixoai/keel/internal/accesswire"
 	"github.com/jixoai/keel/internal/botteam"
+	"github.com/jixoai/keel/internal/modelcfg"
 	"github.com/jixoai/keel/internal/servicehost"
 	"github.com/jixoai/keel/internal/store"
 )
@@ -31,7 +32,7 @@ const (
 	ownerBotName            = "Owner Bot"
 	ownerBotAccountUsername = "owner-bot"
 	ownerBotRoleName        = "Owner"
-	ownerBotRoleInstruction = "You are the tenant owner's standing agent. Create and manage Bots, TeamBots and permission groups through the same APIs a human admin uses. Stop and ask when a permission is missing; never bypass the permission model."
+	ownerBotRoleInstruction = "You are the tenant owner's standing agent. Create and manage Bots, TeamBots and permission groups through the same APIs a human admin uses; the `owner` tool is your model-facing path to create_bot/create_team and list the roster. Stop and ask when a permission is missing; never bypass the permission model."
 )
 
 // ownerBotNamespace is the fixed namespace for the deterministic identity ids.
@@ -72,33 +73,30 @@ func ownerTenantPermissions() []string {
 	return out
 }
 
-// ownerBotModelFromRuntime returns the default selection the next run would
-// resolve. A deployment with no default selection is not runnable for any Bot,
-// so the seed treats that as a deferred state.
+// ownerBotModelFromRuntime returns the deployment's complete default
+// selection. Only the configured default qualifies: a deployment with no
+// models document, an incomplete default, or a merely selectable catalogue
+// entry is not runnable by default, so the seed defers. This keeps the Owner
+// Bot's stored model identical to what the next run would resolve and avoids
+// baking the zero-config fake model into a durable identity.
 func ownerBotModelFromRuntime(rt *servicehost.Runtime) (botteam.ModelRef, bool) {
 	if rt == nil {
 		return botteam.ModelRef{}, false
 	}
-	if models := rt.Models(); models != nil {
-		selection := models.DefaultSelection()
-		if strings.TrimSpace(selection.ProviderID) != "" && strings.TrimSpace(selection.ModelID) != "" {
-			return botteam.ModelRef{ProviderID: selection.ProviderID, ModelID: selection.ModelID}, true
-		}
-		// No explicit default: use the first model the settings surface would
-		// let a user open a session with, not an arbitrary incomplete entry.
-		for _, view := range models.ModelViews() {
-			if view.Selectable && strings.TrimSpace(view.ProviderID) != "" && strings.TrimSpace(view.ModelID) != "" {
-				return botteam.ModelRef{ProviderID: view.ProviderID, ModelID: view.ModelID}, true
-			}
-		}
+	models := rt.Models()
+	if models == nil {
 		return botteam.ModelRef{}, false
 	}
-	// A zero-config local deployment has the built-in legacy/Fake model even
-	// though it has no models document. The LLM service advertises that same
-	// identity in its log; use it so the first-run Owner Bot is visible instead
-	// of disappearing behind a models-document requirement.
-	providerID := strings.TrimSpace(rt.ProviderName())
-	modelID := strings.TrimSpace(rt.Model())
+	return ownerBotModelFromSelection(models.DefaultSelection())
+}
+
+// ownerBotModelFromSelection is the pure half of the model check: only a
+// selection naming both a provider and a model is complete. A selectable
+// catalogue entry is not a default, and the zero-config fake model is not a
+// durable identity.
+func ownerBotModelFromSelection(selection modelcfg.Selection) (botteam.ModelRef, bool) {
+	providerID := strings.TrimSpace(selection.ProviderID)
+	modelID := strings.TrimSpace(selection.ModelID)
 	if providerID == "" || modelID == "" {
 		return botteam.ModelRef{}, false
 	}
@@ -208,6 +206,9 @@ func ensureOwnerBot(
 	if err != nil {
 		return fmt.Errorf("owner bot seed: role: %w", err)
 	}
+	if role.Name != ownerBotRoleName || role.Instruction != ownerBotRoleInstruction {
+		return fmt.Errorf("owner bot seed: deterministic role %s has different content", roleID)
+	}
 
 	profile, err := st.GetProfile(ctx, tenantID, profileID)
 	if errors.Is(err, store.ErrNotFound) {
@@ -309,6 +310,9 @@ func firstSuperAdminAccount(ctx context.Context, st *store.Store, tenantID uuid.
 // prevent the admin surface from starting.
 func seedOwnerBotForBoot(ctx context.Context, st *store.Store, tenantID, actorAccountID uuid.UUID,
 	rt *servicehost.Runtime, bridge *accesswire.Bridge, log *slog.Logger) {
+	if log == nil {
+		log = slog.Default()
+	}
 	model, ok := ownerBotModelFromRuntime(rt)
 	if !ok {
 		log.Warn("owner bot seed deferred: no complete default model", "tenant", tenantID.String())

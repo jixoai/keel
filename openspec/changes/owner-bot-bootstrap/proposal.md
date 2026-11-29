@@ -32,16 +32,23 @@ start work through the same APIs a human admin uses.
   complete default model; a later restart after model configuration retries the
   same idempotent step. Never overwrite an existing `owner` Bot or its account.
 - Keep the existing authority model: Owner Bot is a normal Bot. Its capabilities
-  are its account grants ∩ Harness permissions; TeamBot and Bot creation still
-  use the same endpoints and audit trail as a human actor.
+  are its account grants ∩ Harness permissions. A product-extra `owner` tool
+  gives the model a concrete create path:
+  - `create_bot` mints an independent bot account, Role, Profile and Bot, and
+    refuses any requested permission the caller does not already hold;
+  - `create_team` seals a roster of existing Bots after checking `bot.invoke` for
+    every seat;
+  - `list_bots` / `list_teams` return only relations the caller can see.
 - No new HTTP route, no auto-issued plaintext bot key. An operator issues a key
   through the existing Bot page/CLI when an external agent needs one.
 
 ## Impact
 
-- Code: `cmd/keel/owner_bot.go`, `cmd/keel/auth.go`, `cmd/keel/serve.go`.
-- Tests: `cmd/keel/owner_bot_test.go` (real PostgreSQL; skipped without
-  `KEEL_TEST_DSN`).
-- Specs: `identity-access` gains the first-boot Owner Bot requirement.
-- No storage migration: the seed uses existing accounts/roles/profiles/bots/
-  permission-group tables.
+- Code: `cmd/keel/owner_bot.go`, `cmd/keel/owner_tool.go`, `cmd/keel/auth.go`,
+  `cmd/keel/serve.go`, `internal/toolsurface/owner.go`,
+  `internal/toolsurface/permissions.go`, `internal/toolsurface/surface.go`.
+- Tests: `cmd/keel/owner_bot_test.go`, `cmd/keel/owner_tool_test.go` (real
+  PostgreSQL; skipped without `KEEL_TEST_DSN`), `internal/toolsurface/owner_test.go`,
+  `internal/toolsurface/permissions_test.go`.
+- Specs: `identity-access` gains the first-boot Owner Bot requirement and the
+  model-callable roster path.

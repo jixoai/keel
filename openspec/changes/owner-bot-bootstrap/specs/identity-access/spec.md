@@ -40,3 +40,47 @@ configuration.
 #### Scenario: existing owner Bot
 - **WHEN** a Bot with handle `owner` already exists
 - **THEN** provisioning leaves that Bot and its account/profile unchanged
+
+### Requirement: Owner Bot has a model-callable roster path
+
+The deployment MUST register a product-extra aggregate tool named `owner` whose
+closed actions are `create_bot`, `create_team`, `list_bots` and `list_teams`.
+The tool MUST resolve the caller from the session ownership tuple (never from
+model-supplied tenant/account fields) and MUST gate every action through the
+permission registry.
+
+`create_bot` MUST create an independent `kind=bot` Account, Role, Profile and
+Bot, plus the creator's owner relation. All validation and permission checks
+MUST happen before the first write. The new Bot's model defaults to the caller
+Bot's complete default model; its tool list defaults to the builtin surface; its
+permission grants default to none. Every explicitly requested permission key
+MUST already be held by the caller at its effective scope, and the new grant
+MUST use that scope; the tool MUST refuse an unknown key or a key the caller
+does not hold. The tool MUST also require the account, Role, Profile and Bot
+creation keys, so a caller that can only attach an existing Profile cannot mint
+a new permission subject.
+
+`create_team` MUST accept only existing, non-archived Bots whose `bot.invoke`
+the caller holds, MUST require at least one captain, and MUST seal the TeamBot
+content before the write.
+
+#### Scenario: Owner Bot creates a worker Bot
+- **WHEN** the Owner Bot calls `owner` with `action=create_bot`, a name and a
+  subset of its own permissions
+- **THEN** a new independent bot account, Role, Profile and Bot are created
+- **AND** the caller becomes an owner of the new Bot
+- **AND** the new Bot's Harness permissions equal the requested subset and its
+  grants use the caller's effective scopes
+
+#### Scenario: permission escalation is refused
+- **WHEN** `create_bot` requests a key the caller does not hold, or an unknown
+  key
+- **THEN** no account, Role, Profile, Bot or grant is written
+- **AND** the model receives a typed `permission_denied` or
+  `invalid_arguments` result
+
+#### Scenario: Owner Bot creates a TeamBot
+- **WHEN** the Owner Bot calls `owner` with `action=create_team`, a mission and
+  a roster of Bots it may invoke
+- **THEN** a sealed TeamBot with that roster is created and the caller owns it
+- **AND** an archived or non-invocable roster member is refused

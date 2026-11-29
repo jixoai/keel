@@ -11,6 +11,7 @@ import (
 	"github.com/jixoai/keel/internal/access"
 	"github.com/jixoai/keel/internal/accesswire"
 	"github.com/jixoai/keel/internal/botteam"
+	"github.com/jixoai/keel/internal/modelcfg"
 	"github.com/jixoai/keel/internal/store"
 )
 
@@ -160,6 +161,53 @@ func TestEnsureOwnerBotNeverOverwritesAnExistingOwner(t *testing.T) {
 	got, err := st.GetBot(ctx, tenant, custom.ID)
 	if err != nil || got.Name != "Operator-owned bot" || got.ProfileID != profile.ID {
 		t.Fatalf("existing owner bot was overwritten: %+v err=%v", got, err)
+	}
+}
+
+func TestOwnerBotModelSelectionRequiresACompleteDefault(t *testing.T) {
+	cases := []struct {
+		name      string
+		selection modelcfg.Selection
+		want      botteam.ModelRef
+		ok        bool
+	}{
+		{name: "empty", selection: modelcfg.Selection{}},
+		{name: "provider only", selection: modelcfg.Selection{ProviderID: "p"}},
+		{name: "model only", selection: modelcfg.Selection{ModelID: "m"}},
+		{name: "complete", selection: modelcfg.Selection{ProviderID: "p", ModelID: "m"},
+			want: botteam.ModelRef{ProviderID: "p", ModelID: "m"}, ok: true},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			got, ok := ownerBotModelFromSelection(test.selection)
+			if ok != test.ok || got != test.want {
+				t.Fatalf("selection = %+v ok=%v, want %+v ok=%v", got, ok, test.want, test.ok)
+			}
+		})
+	}
+	// A nil runtime is the boot-before-assembly case: there is no default.
+	if _, ok := ownerBotModelFromRuntime(nil); ok {
+		t.Fatal("a nil runtime produced a model")
+	}
+}
+
+func TestSeedOwnerBotForBootDefersWithoutRuntime(t *testing.T) {
+	st := testStore(t)
+	ctx := context.Background()
+	tenant := uuid.New()
+	if err := st.CreateTenant(ctx, tenant, "owner-boot-"+tenant.String()[:8]); err != nil {
+		t.Fatal(err)
+	}
+	cleanupAuthTenant(t, st, tenant)
+	if err := accesswire.EnsureBuiltinGroups(ctx, st, tenant); err != nil {
+		t.Fatal(err)
+	}
+	admin := ownerTestAdmin(t, st, tenant)
+	// No runtime means no default model. The boot wrapper must leave the
+	// identity untouched and stay silent (a nil logger is the default logger).
+	seedOwnerBotForBoot(ctx, st, tenant, admin.ID, nil, nil, nil)
+	if _, err := st.GetBot(ctx, tenant, ownerBotID); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("owner bot exists without a default model: %v", err)
 	}
 }
 

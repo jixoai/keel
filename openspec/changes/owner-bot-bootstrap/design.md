@@ -35,6 +35,18 @@
    the newly created account. The seed's actor is always that human admin, so
    `CreateAccountAudited` and the Bot audit row name a real person.
 
+6. **The roster path is a model tool, not hidden HTTP access.**
+   `owner` is a product-extra aggregate tool with four actions. `create_bot`
+   mints a new independent bot account/Role/Profile/Bot and an owner relation
+   for the caller; it validates every input and every requested grant before the
+   first write. The delegation rule is explicit: the caller must hold the
+   account/Role/Profile/Bot creation keys, and every requested permission must
+   already be in the caller's effective grants. A caller cannot use the tool to
+   grant itself or its new Bot more than it holds. `create_team` reuses the same
+   `bot.invoke` check the HTTP TeamBot route uses. The tool's permission map is
+   part of the runtime surface, so `account.permission.grant` (not the weaker
+   `bot.create`) is the gate for `create_bot`.
+
 ## Flow
 
 ```text
@@ -42,10 +54,12 @@ serve starts
   → tenant + built-in groups seeded
   → runtime assembled (default model + tool registry available)
   → product layer:
+      ExtraTools: owner tool (create_bot/create_team/list_bots/list_teams)
       local-only/off: ensureOwnerBot(local admin)
       auth=required: ensureOwnerBot(first enabled super admin), if any
       OnBootstrap: ensureOwnerBot(new super admin)
-  → Owner Bot appears in GET /v1/bots
+  → Owner Bot appears in GET /v1/bots with `owner` in its Harness
+  → owner calls owner.create_bot / owner.create_team
 ```
 
 The seed is best-effort at boot: a model-less deployment still serves its admin

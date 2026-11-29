@@ -12,6 +12,13 @@
 - [x] 1.4 Wire local-only startup, auth=required existing-super-admin startup,
       and the successful bootstrap callback; skip with a readable warning when
       no complete default model exists.
+- [x] 1.5 Register the product-extra `owner` aggregate tool
+      (`create_bot`/`create_team`/`list_bots`/`list_teams`) and its permission
+      map; the Owner Bot's tool snapshot includes it.
+- [x] 1.6 Enforce delegation limits: `create_bot` requires the account/Role/
+      Profile/Bot creation keys, requested grants must be a subset of the
+      caller's effective grants at the caller's scope, and `create_team` checks
+      `bot.invoke` for every roster seat.
 
 ## 2. Tests and evidence
 
@@ -20,6 +27,12 @@
       populated; existing `owner` is untouched; no-model skips.
 - [x] 2.2 `go build ./...`, `go test` on affected packages, `openspec validate
       owner-bot-bootstrap --strict`.
+- [x] 2.3 `cmd/keel/owner_tool_test.go`: a real Owner Bot session creates a
+      worker Bot with a permission subset and a sealed TeamBot; unknown
+      permissions are refused before any write; list actions return the visible
+      roster.
+- [x] 2.4 Unit tests pin the complete-default-model rule and the tool's closed
+      action set / permission mapping.
 
 ## 3. Close
 

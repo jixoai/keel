@@ -123,6 +123,16 @@ var toolPermissionCatalog = []ToolPermission{
 	{Tool: Creation, Action: ActionList, Key: access.KeyPluginInvoke},
 	{Tool: Creation, Action: ActionRemove, Key: access.KeyPluginLifecycleUninstall},
 
+	// Owner administration is a product extra, not a builtin. Creating a Bot
+	// through it also creates a permission subject (account, Role, Profile and
+	// direct grants), so the gate is account.permission.grant rather than the
+	// weaker bot.create used when an existing Profile is supplied. Listing is a
+	// read.
+	{Tool: Owner, Action: ActionCreateBot, Key: access.KeyAccountPermissionGrant},
+	{Tool: Owner, Action: ActionCreateTeam, Key: access.KeyTeamBotManage},
+	{Tool: Owner, Action: ActionListBots, Key: access.KeyBotRead},
+	{Tool: Owner, Action: ActionListTeams, Key: access.KeyTeamBotRead},
+
 	{Tool: ImageGenerate, Key: access.KeyMediaInvoke},
 	{Tool: VideoGenerate, Key: access.KeyMediaInvoke},
 	{Tool: SpeechTTS, Key: access.KeyMediaInvoke},
@@ -243,6 +253,7 @@ func knownToolActions() map[string][]string {
 		Approve:       append([]string(nil), approveActions...),
 		Notify:        append([]string(nil), notifyActions...),
 		Creation:      append([]string(nil), creationActions...),
+		Owner:         append([]string(nil), ownerActions...),
 		ImageGenerate: {""},
 		VideoGenerate: {""},
 		SpeechTTS:     {""},
