@@ -1969,15 +1969,32 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 	// Attention inbox over the same SSE tail; the client re-reads the board,
 	// never a row from the event.
 	superagentChanges.set(api)
+	// The Owner Bot is the first agent an operator can talk to. It is seeded
+	// through the ordinary identity store (independent bot account + tenant-admin
+	// grants) once a default model and the current tool assembly exist. A
+	// model-less deployment defers the seed without blocking the admin surface.
+	seedOwner := func(seedCtx context.Context, actorAccountID uuid.UUID) {
+		seedOwnerBotForBoot(seedCtx, st, opts.TenantID, actorAccountID, rt, accessBridge, log)
+	}
 	auth, err := newAuthController(authConfig{
 		Mode:       opts.AuthMode,
 		Store:      st,
 		TenantID:   opts.TenantID,
 		SecretKey:  opts.SecretKey,
 		LocalAdmin: opts.LocalAdmin,
+		OnBootstrap: func(bootstrapCtx context.Context, account store.AccountRecord) {
+			seedOwner(bootstrapCtx, account.ID)
+		},
 	}, log)
 	if err != nil {
 		return nil, err
+	}
+	if opts.AuthMode.usesLocalAdmin() {
+		seedOwner(ctx, opts.LocalAdmin.AccountID)
+	} else if account, found, lookupErr := firstSuperAdminAccount(ctx, st, opts.TenantID); lookupErr != nil {
+		log.Warn("owner bot seed: cannot read the first super admin", "err", lookupErr)
+	} else if found {
+		seedOwner(ctx, account.ID)
 	}
 
 	layer := &productLayer{

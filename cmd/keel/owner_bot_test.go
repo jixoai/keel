@@ -1,0 +1,203 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"testing"
+
+	"github.com/google/uuid"
+
+	"github.com/jixoai/keel/internal/access"
+	"github.com/jixoai/keel/internal/accesswire"
+	"github.com/jixoai/keel/internal/botteam"
+	"github.com/jixoai/keel/internal/store"
+)
+
+func ownerTestAdmin(t *testing.T, st *store.Store, tenant uuid.UUID) store.AccountRecord {
+	t.Helper()
+	account, err := st.CreateAccountAudited(context.Background(), store.AccountRecord{
+		TenantID: tenant, ID: uuid.New(), Username: "admin-" + tenant.String()[:8],
+		DisplayName: "Deployment Owner", Kind: "human", IsSuperAdmin: true,
+	}, uuid.Nil)
+	if err != nil {
+		t.Fatalf("create admin: %v", err)
+	}
+	return account
+}
+
+func TestEnsureOwnerBotProvisionsIndependentTenantAdmin(t *testing.T) {
+	st := testStore(t)
+	ctx := context.Background()
+	tenant := uuid.New()
+	if err := st.CreateTenant(ctx, tenant, "owner-bot-"+tenant.String()[:8]); err != nil {
+		t.Fatal(err)
+	}
+	if err := accesswire.EnsureBuiltinGroups(ctx, st, tenant); err != nil {
+		t.Fatal(err)
+	}
+	admin := ownerTestAdmin(t, st, tenant)
+	model := botteam.ModelRef{ProviderID: "fixture", ModelID: "fixture-model"}
+	tools := []string{"read", "bash"}
+
+	if err := ensureOwnerBot(ctx, st, tenant, admin.ID, model, tools, nil, nil); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	bot, err := st.GetBot(ctx, tenant, ownerBotID)
+	if err != nil {
+		t.Fatalf("owner bot: %v", err)
+	}
+	if bot.Name != ownerBotName {
+		t.Fatalf("bot name = %q", bot.Name)
+	}
+	var storedModel botteam.ModelRef
+	if err := json.Unmarshal(bot.DefaultModel, &storedModel); err != nil || storedModel != model {
+		t.Fatalf("default model = %+v err=%v", storedModel, err)
+	}
+	var harness botteam.Harness
+	if err := json.Unmarshal(bot.Harness, &harness); err != nil {
+		t.Fatalf("harness: %v", err)
+	}
+	if len(harness.Tools) != 2 || harness.Tools[0] != "bash" || harness.Tools[1] != "read" {
+		t.Fatalf("tools = %v, want sorted snapshot", harness.Tools)
+	}
+	if !containsString(harness.Context.Permissions, access.KeyBotCreate) ||
+		!containsString(harness.Context.Permissions, access.KeyTeamBotManage) ||
+		!containsString(harness.Context.Permissions, access.KeyPermissionManage) {
+		t.Fatalf("permissions missing bot/team/permission management: %v", harness.Context.Permissions)
+	}
+
+	profile, err := st.GetProfile(ctx, tenant, bot.ProfileID)
+	if err != nil {
+		t.Fatalf("profile: %v", err)
+	}
+	account, err := st.GetAccount(ctx, tenant, profile.AccountID)
+	if err != nil {
+		t.Fatalf("account: %v", err)
+	}
+	if account.Kind != "bot" || account.IsSuperAdmin {
+		t.Fatalf("owner account kind=%q super=%v, want independent bot", account.Kind, account.IsSuperAdmin)
+	}
+	if account.ID == admin.ID {
+		t.Fatal("Owner Bot was bound to the human super-admin account")
+	}
+
+	groupID := access.BuiltinGroupID(tenant, "tenant-admin")
+	members, err := st.ListPermissionGroupMembers(ctx, tenant, groupID, 0)
+	if err != nil {
+		t.Fatalf("members: %v", err)
+	}
+	if !containsAccount(members, account.ID) {
+		t.Fatalf("owner account is not in tenant-admin: %+v", members)
+	}
+
+	// A second pass is a no-op: still one owner Bot, same account/profile.
+	if err := ensureOwnerBot(ctx, st, tenant, admin.ID, model, tools, nil, nil); err != nil {
+		t.Fatalf("second seed: %v", err)
+	}
+	again, err := st.GetBot(ctx, tenant, ownerBotID)
+	if err != nil || again.ProfileID != bot.ProfileID {
+		t.Fatalf("second seed changed the bot: %+v err=%v", again, err)
+	}
+}
+
+func TestEnsureOwnerBotDefersWithoutDefaultModel(t *testing.T) {
+	st := testStore(t)
+	ctx := context.Background()
+	tenant := uuid.New()
+	if err := st.CreateTenant(ctx, tenant, "owner-bot-no-model-"+tenant.String()[:8]); err != nil {
+		t.Fatal(err)
+	}
+	if err := accesswire.EnsureBuiltinGroups(ctx, st, tenant); err != nil {
+		t.Fatal(err)
+	}
+	admin := ownerTestAdmin(t, st, tenant)
+	err := ensureOwnerBot(ctx, st, tenant, admin.ID, botteam.ModelRef{}, nil, nil, nil)
+	if !errors.Is(err, errOwnerBotNoModel) {
+		t.Fatalf("seed err = %v, want errOwnerBotNoModel", err)
+	}
+	if _, err := st.GetBot(ctx, tenant, ownerBotID); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("owner bot exists without a model: %v", err)
+	}
+}
+
+func TestEnsureOwnerBotNeverOverwritesAnExistingOwner(t *testing.T) {
+	st := testStore(t)
+	ctx := context.Background()
+	tenant := uuid.New()
+	if err := st.CreateTenant(ctx, tenant, "owner-bot-existing-"+tenant.String()[:8]); err != nil {
+		t.Fatal(err)
+	}
+	if err := accesswire.EnsureBuiltinGroups(ctx, st, tenant); err != nil {
+		t.Fatal(err)
+	}
+	admin := ownerTestAdmin(t, st, tenant)
+	role, err := st.CreateRole(ctx, store.RoleRecord{TenantID: tenant, ID: uuid.New(), Name: "Custom"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	profile, err := st.CreateProfile(ctx, store.ProfileRecord{
+		TenantID: tenant, ID: uuid.New(), AccountID: admin.ID, RoleID: role.ID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	custom, err := st.CreateBotWithOwner(ctx, store.BotRecord{
+		TenantID: tenant, ID: ownerBotID, Name: "Operator-owned bot",
+		ProfileID: profile.ID, ModelKind: "text",
+		DefaultModel: json.RawMessage(`{"providerId":"p","modelId":"m"}`),
+		Harness:      json.RawMessage(`{"tools":[]}`),
+	}, admin.ID, admin.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ensureOwnerBot(ctx, st, tenant, admin.ID, botteam.ModelRef{ProviderID: "p", ModelID: "m"}, []string{"read"}, nil, nil); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	got, err := st.GetBot(ctx, tenant, custom.ID)
+	if err != nil || got.Name != "Operator-owned bot" || got.ProfileID != profile.ID {
+		t.Fatalf("existing owner bot was overwritten: %+v err=%v", got, err)
+	}
+}
+
+func TestFirstSuperAdminAccount(t *testing.T) {
+	st := testStore(t)
+	ctx := context.Background()
+	tenant := uuid.New()
+	if err := st.CreateTenant(ctx, tenant, "owner-bot-admin-"+tenant.String()[:8]); err != nil {
+		t.Fatal(err)
+	}
+	first := ownerTestAdmin(t, st, tenant)
+	second, err := st.CreateAccountAudited(ctx, store.AccountRecord{
+		TenantID: tenant, ID: uuid.New(), Username: "admin2-" + tenant.String()[:8],
+		DisplayName: "Second", Kind: "human", IsSuperAdmin: true,
+	}, first.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, found, err := firstSuperAdminAccount(ctx, st, tenant)
+	if err != nil || !found {
+		t.Fatalf("first super admin: found=%v err=%v", found, err)
+	}
+	if got.ID != first.ID {
+		t.Fatalf("first super admin = %s, want %s (second=%s)", got.ID, first.ID, second.ID)
+	}
+}
+
+func containsString(values []string, want string) bool {
+	for _, value := range values {
+		if value == want {
+			return true
+		}
+	}
+	return false
+}
+
+func containsAccount(members []store.PermissionGroupMemberRecord, want uuid.UUID) bool {
+	for _, member := range members {
+		if member.AccountID == want {
+			return true
+		}
+	}
+	return false
+}

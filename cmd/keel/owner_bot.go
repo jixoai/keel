@@ -1,0 +1,317 @@
+// Owner Bot provisioning (change owner-bot-bootstrap).
+//
+// A fresh deployment has a super admin but no Bot: creating any Bot needs a
+// Role, Profile and Bot Account first. This file seeds that chain once, using
+// only the ordinary store APIs a human admin would use. The Bot is independent
+// of the human super-admin account and receives every tenant-scope permission
+// and every tool the current assembly serves; it never receives the
+// deployment-level super-admin flag.
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"sort"
+	"strings"
+
+	"github.com/google/uuid"
+
+	"github.com/jixoai/keel/internal/access"
+	"github.com/jixoai/keel/internal/accesswire"
+	"github.com/jixoai/keel/internal/botteam"
+	"github.com/jixoai/keel/internal/servicehost"
+	"github.com/jixoai/keel/internal/store"
+)
+
+const (
+	ownerBotID              = "owner"
+	ownerBotName            = "Owner Bot"
+	ownerBotAccountUsername = "owner-bot"
+	ownerBotRoleName        = "Owner"
+	ownerBotRoleInstruction = "You are the tenant owner's standing agent. Create and manage Bots, TeamBots and permission groups through the same APIs a human admin uses. Stop and ask when a permission is missing; never bypass the permission model."
+)
+
+// ownerBotNamespace is the fixed namespace for the deterministic identity ids.
+// The same tenant always resolves to the same account/role/profile ids, so a
+// retry after a partial seed converges instead of creating a second Owner Bot.
+var ownerBotNamespace = uuid.MustParse("b1f6c9d2-7a4e-5c3b-8d10-2e6f4a9c1b77")
+
+// errOwnerBotNoModel means the deployment has no complete default selection.
+// It is not a boot failure: without a model no Bot can run, so the seed waits
+// for a later boot after the operator configures one.
+var errOwnerBotNoModel = errors.New("owner bot seed: no complete default model")
+
+func ownerBotAccountID(tenantID uuid.UUID) uuid.UUID {
+	return uuid.NewSHA1(ownerBotNamespace, []byte(tenantID.String()+"/owner-bot/account"))
+}
+
+func ownerBotRoleID(tenantID uuid.UUID) uuid.UUID {
+	return uuid.NewSHA1(ownerBotNamespace, []byte(tenantID.String()+"/owner-bot/role"))
+}
+
+func ownerBotProfileID(tenantID uuid.UUID) uuid.UUID {
+	return uuid.NewSHA1(ownerBotNamespace, []byte(tenantID.String()+"/owner-bot/profile"))
+}
+
+// ownerTenantPermissions is the Owner Bot's account/Harness authority: every
+// registry key that is valid at tenant scope. The built-in tenant-admin group
+// carries the same grants; the Harness list is the Bot's narrowing, not a
+// second grant source.
+func ownerTenantPermissions() []string {
+	specs := access.All()
+	out := make([]string, 0, len(specs))
+	for _, spec := range specs {
+		if spec.AllowsScope(access.ScopeTenant) {
+			out = append(out, spec.Key)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// ownerBotModelFromRuntime returns the default selection the next run would
+// resolve. A deployment with no default selection is not runnable for any Bot,
+// so the seed treats that as a deferred state.
+func ownerBotModelFromRuntime(rt *servicehost.Runtime) (botteam.ModelRef, bool) {
+	if rt == nil {
+		return botteam.ModelRef{}, false
+	}
+	if rt.Models() != nil {
+		selection := rt.Models().DefaultSelection()
+		if strings.TrimSpace(selection.ProviderID) != "" && strings.TrimSpace(selection.ModelID) != "" {
+			return botteam.ModelRef{ProviderID: selection.ProviderID, ModelID: selection.ModelID}, true
+		}
+	}
+	// A zero-config local deployment has the built-in legacy/Fake model even
+	// though it has no models document. The LLM service advertises that same
+	// identity in its log; use it so the first-run Owner Bot is visible instead
+	// of disappearing behind a models-document requirement.
+	providerID := strings.TrimSpace(rt.ProviderName())
+	modelID := strings.TrimSpace(rt.Model())
+	if providerID == "" || modelID == "" {
+		return botteam.ModelRef{}, false
+	}
+	return botteam.ModelRef{ProviderID: providerID, ModelID: modelID}, true
+}
+
+// ownerBotTools snapshots the model-facing tool names of the current assembly.
+// The Harness is a whitelist; an empty registry is allowed and yields a Bot
+// with no tools, which is the honest representation of an assembly with none.
+func ownerBotTools(rt *servicehost.Runtime) []string {
+	if rt == nil {
+		return nil
+	}
+	assembly := rt.Assembly()
+	if assembly == nil || assembly.Tools() == nil {
+		return nil
+	}
+	tools := assembly.Tools().List()
+	names := make([]string, 0, len(tools))
+	for _, tool := range tools {
+		if tool == nil {
+			continue
+		}
+		names = append(names, tool.Name())
+	}
+	return normalizeOwnerBotTools(names)
+}
+
+func normalizeOwnerBotTools(tools []string) []string {
+	seen := make(map[string]bool, len(tools))
+	names := make([]string, 0, len(tools))
+	for _, raw := range tools {
+		name := strings.TrimSpace(raw)
+		if name == "" || seen[name] {
+			continue
+		}
+		seen[name] = true
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return names
+}
+
+// ensureOwnerBot provisions the Owner Bot idempotently. actorAccountID is the
+// human super admin completing bootstrap / the built-in local admin. The Owner
+// Bot account belongs to the Bot, not to that human account.
+func ensureOwnerBot(
+	ctx context.Context,
+	st *store.Store,
+	tenantID, actorAccountID uuid.UUID,
+	model botteam.ModelRef,
+	tools []string,
+	bridge *accesswire.Bridge,
+	log *slog.Logger,
+) error {
+	if st == nil {
+		return errors.New("owner bot seed: store is required")
+	}
+	if tenantID == uuid.Nil || actorAccountID == uuid.Nil {
+		return errors.New("owner bot seed: tenant and admin account are required")
+	}
+	if !model.Complete() {
+		return errOwnerBotNoModel
+	}
+	if log == nil {
+		log = slog.Default()
+	}
+
+	// An existing `owner` Bot is authoritative. Do not overwrite a Bot the
+	// operator created or edited under that handle.
+	if _, err := st.GetBot(ctx, tenantID, ownerBotID); err == nil {
+		return nil
+	} else if !errors.Is(err, store.ErrNotFound) {
+		return fmt.Errorf("owner bot seed: read existing bot: %w", err)
+	}
+
+	accountID := ownerBotAccountID(tenantID)
+	roleID := ownerBotRoleID(tenantID)
+	profileID := ownerBotProfileID(tenantID)
+
+	account, err := st.GetAccount(ctx, tenantID, accountID)
+	if errors.Is(err, store.ErrNotFound) {
+		if existing, lookupErr := st.GetAccountByUsername(ctx, tenantID, ownerBotAccountUsername); lookupErr == nil && existing.ID != accountID {
+			return fmt.Errorf("owner bot seed: username %q belongs to another account", ownerBotAccountUsername)
+		} else if lookupErr != nil && !errors.Is(lookupErr, store.ErrNotFound) {
+			return fmt.Errorf("owner bot seed: read account name: %w", lookupErr)
+		}
+		account, err = st.CreateAccountAudited(ctx, store.AccountRecord{
+			TenantID: tenantID, ID: accountID, Username: ownerBotAccountUsername,
+			DisplayName: ownerBotName, Kind: "bot",
+		}, actorAccountID)
+	}
+	if err != nil {
+		return fmt.Errorf("owner bot seed: account: %w", err)
+	}
+	if account.Kind != "bot" || account.IsSuperAdmin {
+		return fmt.Errorf("owner bot seed: deterministic account %s is not an independent bot account", accountID)
+	}
+
+	role, err := st.GetRole(ctx, tenantID, roleID)
+	if errors.Is(err, store.ErrNotFound) {
+		role, err = st.CreateRole(ctx, store.RoleRecord{
+			TenantID: tenantID, ID: roleID, Name: ownerBotRoleName,
+			Instruction: ownerBotRoleInstruction,
+		})
+	}
+	if err != nil {
+		return fmt.Errorf("owner bot seed: role: %w", err)
+	}
+
+	profile, err := st.GetProfile(ctx, tenantID, profileID)
+	if errors.Is(err, store.ErrNotFound) {
+		profile, err = st.CreateProfile(ctx, store.ProfileRecord{
+			TenantID: tenantID, ID: profileID, AccountID: accountID, RoleID: role.ID,
+		})
+	}
+	if err != nil {
+		return fmt.Errorf("owner bot seed: profile: %w", err)
+	}
+	if profile.AccountID != accountID || profile.RoleID != role.ID {
+		return fmt.Errorf("owner bot seed: deterministic profile %s is bound to another account or role", profileID)
+	}
+
+	groupID := access.BuiltinGroupID(tenantID, "tenant-admin")
+	if _, err := st.GetPermissionGroup(ctx, tenantID, groupID); err != nil {
+		return fmt.Errorf("owner bot seed: tenant-admin group is not seeded: %w", err)
+	}
+	if _, err := st.AddPermissionGroupMember(ctx, tenantID, groupID, accountID, actorAccountID); err != nil {
+		return fmt.Errorf("owner bot seed: tenant-admin membership: %w", err)
+	}
+
+	permissions := ownerTenantPermissions()
+	tools = normalizeOwnerBotTools(tools)
+	harness := botteam.Harness{
+		Tools: tools,
+		Context: botteam.HarnessContext{
+			Instruction: ownerBotRoleInstruction,
+			Permissions: permissions,
+		},
+	}
+	domain := botteam.Bot{
+		ID: ownerBotID, Name: ownerBotName, ProfileID: profileID,
+		ModelKind: botteam.ModelKindText, DefaultModel: model, Harness: harness,
+	}
+	if err := domain.Validate(); err != nil {
+		return fmt.Errorf("owner bot seed: invalid bot: %w", err)
+	}
+	modelJSON, err := json.Marshal(model)
+	if err != nil {
+		return fmt.Errorf("owner bot seed: encode default model: %w", err)
+	}
+	harnessJSON, err := json.Marshal(harness)
+	if err != nil {
+		return fmt.Errorf("owner bot seed: encode harness: %w", err)
+	}
+	if _, err := st.CreateBotWithOwner(ctx, store.BotRecord{
+		TenantID: tenantID, ID: ownerBotID, Name: ownerBotName,
+		ProfileID: profileID, ModelKind: string(botteam.ModelKindText),
+		DefaultModel: modelJSON, Harness: harnessJSON,
+	}, accountID, actorAccountID); err != nil {
+		return fmt.Errorf("owner bot seed: create bot: %w", err)
+	}
+	if bridge != nil {
+		admin := access.Principal{TenantID: tenantID, AccountID: actorAccountID, IsSuperAdmin: true}
+		if err := bridge.AuditSuperAdmin(ctx, admin, "bot.create", map[string]any{
+			"bot_id": ownerBotID, "account_id": accountID.String(), "source": "owner-bot-bootstrap",
+		}); err != nil {
+			log.Warn("owner bot seed: audit failed", "err", err)
+		}
+	}
+	log.Info("owner bot provisioned", "bot", ownerBotID, "account", accountID.String(),
+		"profile", profileID.String(), "group", groupID.String(), "tools", len(tools), "permissions", len(permissions))
+	return nil
+}
+
+// firstSuperAdminAccount returns the oldest enabled super admin, used to seed
+// the Owner Bot on an auth=required deployment that bootstrapped earlier.
+func firstSuperAdminAccount(ctx context.Context, st *store.Store, tenantID uuid.UUID) (store.AccountRecord, bool, error) {
+	rows, err := st.Pool().Query(ctx,
+		`SELECT tenant_id, account_id, username, display_name, kind,
+		        COALESCE(password_hash, ''), is_super_admin, disabled_at,
+		        created_at, updated_at
+		   FROM accounts
+		  WHERE tenant_id = $1 AND is_super_admin AND disabled_at IS NULL
+		  ORDER BY created_at, account_id
+		  LIMIT 1`, tenantID)
+	if err != nil {
+		return store.AccountRecord{}, false, err
+	}
+	defer rows.Close()
+	if !rows.Next() {
+		return store.AccountRecord{}, false, rows.Err()
+	}
+	var record store.AccountRecord
+	if err := rows.Scan(&record.TenantID, &record.ID, &record.Username, &record.DisplayName,
+		&record.Kind, &record.PasswordHash, &record.IsSuperAdmin, &record.DisabledAt,
+		&record.CreatedAt, &record.UpdatedAt); err != nil {
+		return store.AccountRecord{}, false, err
+	}
+	if err := rows.Err(); err != nil {
+		return store.AccountRecord{}, false, err
+	}
+	return record, true, nil
+}
+
+// seedOwnerBotForBoot is the best-effort boot wrapper: a deployment without a
+// default model or a super admin is not an error, and a seed failure must not
+// prevent the admin surface from starting.
+func seedOwnerBotForBoot(ctx context.Context, st *store.Store, tenantID, actorAccountID uuid.UUID,
+	rt *servicehost.Runtime, bridge *accesswire.Bridge, log *slog.Logger) {
+	model, ok := ownerBotModelFromRuntime(rt)
+	if !ok {
+		log.Warn("owner bot seed deferred: no complete default model", "tenant", tenantID.String())
+		return
+	}
+	if err := ensureOwnerBot(ctx, st, tenantID, actorAccountID, model, ownerBotTools(rt), bridge, log); err != nil {
+		if errors.Is(err, errOwnerBotNoModel) {
+			log.Warn("owner bot seed deferred: no complete default model", "tenant", tenantID.String())
+			return
+		}
+		log.Warn("owner bot seed failed; the admin surface stays available and will retry on the next boot",
+			"tenant", tenantID.String(), "err", err)
+	}
+}

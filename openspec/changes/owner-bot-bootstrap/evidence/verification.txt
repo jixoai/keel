@@ -1,0 +1,26 @@
+owner-bot-bootstrap verification
+date: 2026-11-29
+branch: feat/owner-bot-bootstrap
+
+Build / compile
+  go build ./...                                             exit 0
+  go test -run '^$' ./...                                    exit 0
+  go test -count=1 ./cmd/keel (KEEL_TEST_DSN, real PG)       exit 0
+
+Owner Bot tests (real PostgreSQL): PASS
+  TestEnsureOwnerBotProvisionsIndependentTenantAdmin
+  TestEnsureOwnerBotDefersWithoutDefaultModel
+  TestEnsureOwnerBotNeverOverwritesAnExistingOwner
+  TestFirstSuperAdminAccount
+
+Local first-boot smoke (macOS, isolated KEEL_HOME, no KEEL_DSN)
+  keel start --no-open -addr 127.0.0.1:13890                  ready 200 in 3s
+  GET /v1/bots                                               Owner Bot present
+    botId=owner, name=Owner Bot
+    account kind=bot, independent from local admin
+    defaultModel=fake/fake (legacy local model fallback)
+    tools=13, permissions=56 (all tenant-scope keys)
+  log: "owner bot provisioned bot=owner ..."
+
+OpenSpec
+  openspec validate owner-bot-bootstrap --strict             valid

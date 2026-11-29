@@ -127,6 +127,10 @@ keel serve --addr 127.0.0.1:13750
 - CLI/TUI：`KEEL_ACCOUNT_USERNAME` + `KEEL_ACCOUNT_PASSWORD`（或 `--password-file`）；
   写请求由客户端带 `X-Keel-CSRF`。
 - 机器客户端：`KEEL_AGENT_TOKEN=keel_bot_...`（绑定 `account_id + bot_id`，不能登录浏览器）。
+- **Owner Bot 预置**：首次启动或首个超管 bootstrap 后，若存在可用默认模型，会自动创建
+  `owner`（显示名 `Owner Bot`）及其独立 bot 账号、`Owner` 人设、Profile 与
+  `tenant-admin` 权限组成员关系；它不是超管。无默认模型时跳过并在下次启动重试。
+  外部 agent 需要凭据时，用现有 Bot 页/CLI 签发它的 key，不会自动打印明文。
 - `--auth required|local-only|off`：`required` 默认；`local-only` 仅回环并映射内置 local-admin；
   `off` 必须显式 `--insecure`，公网拒绝启动。
 - **零兼容**：`KEEL_SERVE_PASSWORD`、旧 cookie、旧 `api_keys`、旧 `agents`/`agent_teams` schema
