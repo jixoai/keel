@@ -64,7 +64,7 @@ Two database-side behaviours matter for the runtime:
 
 ## 2. Blobs: 64KiB chunks in PostgreSQL, overflow in a CAS
 
-The storage decision was measured, not assumed (`docs/ARCHITECTURE.md:52`):
+The storage decision was measured, not assumed (`docs/ARCHITECTURE.md:53`):
 
 | Option | Result | Verdict |
 |---|---|---|

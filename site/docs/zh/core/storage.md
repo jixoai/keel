@@ -56,7 +56,7 @@ schema 分两处：
 
 ## 2. Blob：库内 64KiB 分块 + CAS 溢出
 
-存储选型是**测出来的**，不是猜的（`docs/ARCHITECTURE.md:52`）：
+存储选型是**测出来的**，不是猜的（`docs/ARCHITECTURE.md:53`）：
 
 | 方案 | 结果 | 结论 |
 |---|---|---|
