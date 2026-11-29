@@ -8,7 +8,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
+
+	"github.com/jixoai/keel/internal/store/storage"
 )
 
 // Plugin inventory and lifecycle audit (changes keel-plugin-core and
@@ -163,7 +164,7 @@ func (s *Store) GetPlugin(ctx context.Context, tenantID uuid.UUID, id string) (P
 	}
 	row := s.pool.QueryRow(ctx, `SELECT `+pluginColumns+` FROM plugins WHERE tenant_id = $1 AND id = $2`, tenantID, id)
 	record, err := scanPlugin(row)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return PluginRecord{}, false, nil
 	}
 	if err != nil {
@@ -209,7 +210,7 @@ func (s *Store) DeletePlugin(ctx context.Context, tenantID uuid.UUID, id string)
 const pluginColumns = `tenant_id, id, version, kind, state, bundled, source, manifest, content_hash, path, diagnostics,
 	installed_at, updated_at, enabled_at, disabled_at`
 
-// rowScanner is the shared surface of pgx.Row and pgx.Rows.
+// rowScanner is the shared surface of storage.Row and storage.Rows.
 type rowScanner interface {
 	Scan(dest ...any) error
 }
@@ -275,7 +276,7 @@ func (s *Store) AppendPluginAudit(ctx context.Context, entry PluginAuditEntry) (
 // It never runs for a store opened without a PluginTenant: old NULL rows stay
 // inert (new code only reads a tenant scope) rather than being guessed into a
 // tenant. `keel serve` passes its KEEL_SERVE_TENANT.
-func (s *Store) adoptLegacyPluginRowsTx(ctx context.Context, tx pgx.Tx) error {
+func (s *Store) adoptLegacyPluginRowsTx(ctx context.Context, tx storage.Tx) error {
 	if s.pluginTenant == uuid.Nil {
 		return nil
 	}

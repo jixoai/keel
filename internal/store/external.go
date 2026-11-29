@@ -23,7 +23,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
+
+	"github.com/jixoai/keel/internal/store/storage"
 )
 
 // State owners (pinned against internal/kernel by a test).
@@ -110,7 +111,7 @@ const externalColumns = `tenant_id, session_id, state_owner,
 	COALESCE(external_status, ''), COALESCE(metering, ''), COALESCE(external_recovery, ''),
 	created_at, COALESCE(external_updated_at, updated_at)`
 
-func scanExternalSession(row pgx.Row) (ExternalSession, error) {
+func scanExternalSession(row storage.Row) (ExternalSession, error) {
 	var out ExternalSession
 	err := row.Scan(&out.TenantID, &out.SessionID, &out.StateOwner, &out.Backend, &out.Ref,
 		&out.Status, &out.Metering, &out.Recovery, &out.CreatedAt, &out.UpdatedAt)
@@ -155,7 +156,7 @@ func (s *Store) createExternalSessionOnce(ctx context.Context, tenantID, session
 		 WHERE tenant_id = $1 AND session_id = $2 FOR UPDATE`,
 		tenantID, sessionID).Scan(&stateOwner, &nextSeq, &curBackend, &curRef, &curStatus)
 	switch {
-	case errors.Is(err, pgx.ErrNoRows):
+	case errors.Is(err, ErrNotFound):
 		if _, err := tx.Exec(ctx,
 			`INSERT INTO sessions (tenant_id, session_id, state_owner, external_backend,
 			                       external_ref, external_status, metering, external_recovery,
@@ -258,7 +259,7 @@ func (s *Store) SetExternalStatus(ctx context.Context, tenantID, sessionID uuid.
 			err := s.pool.QueryRow(ctx,
 				`SELECT state_owner, external_status FROM sessions
 				 WHERE tenant_id = $1 AND session_id = $2`, tenantID, sessionID).Scan(&owner, &current)
-			if errors.Is(err, pgx.ErrNoRows) {
+			if errors.Is(err, ErrNotFound) {
 				return fmt.Errorf("store: external status: %w", ErrNoSession)
 			}
 			if err != nil {
@@ -300,7 +301,7 @@ func (s *Store) GetExternalSession(ctx context.Context, tenantID, sessionID uuid
 	out, err := scanExternalSession(s.pool.QueryRow(ctx,
 		`SELECT `+externalColumns+` FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
 		tenantID, sessionID))
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return ExternalSession{}, false, nil
 	}
 	if err != nil {
@@ -319,7 +320,7 @@ func (s *Store) SessionOwner(ctx context.Context, tenantID, sessionID uuid.UUID)
 	err := s.pool.QueryRow(ctx,
 		`SELECT state_owner FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
 		tenantID, sessionID).Scan(&owner)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return "", false, nil
 	}
 	if err != nil {

@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 )
 
 // TeamBotRecord is one stored TeamBot row.
@@ -166,7 +165,7 @@ func (s *Store) UpdateTeamBot(ctx context.Context, record TeamBotRecord, expecte
 	if err == nil {
 		return updated, nil
 	}
-	if !errors.Is(err, pgx.ErrNoRows) {
+	if !errors.Is(err, ErrNotFound) {
 		return TeamBotRecord{}, identityWriteError("update team bot", err)
 	}
 	if _, existsErr := s.GetTeamBot(ctx, record.TenantID, record.ID); existsErr != nil {

@@ -16,7 +16,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 )
 
 // BotAPIKey is one credential's metadata. The hash never leaves the database
@@ -74,7 +73,7 @@ func (s *Store) CreateBotAPIKey(ctx context.Context, tenantID, keyID uuid.UUID, 
 		 RETURNING tenant_id, key_id, key_prefix, account_id, bot_id, label,
 		           created_at, updated_at, revoked_at, last_used_at`,
 		tenantID, keyID, hash, prefix, accountID, botID, label))
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return BotAPIKey{}, invalidIdentity("create bot api key",
 			"account %s does not own bot %s", accountID, botID)
 	}

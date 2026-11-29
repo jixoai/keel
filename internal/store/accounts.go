@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 )
 
 // AccountRecord is one tenant account row. PasswordHash is the Argon2id
@@ -455,7 +454,7 @@ func (s *Store) DeleteProfile(ctx context.Context, tenantID, profileID uuid.UUID
 // identityRowsResult turns a zero-row write into ErrNotFound.
 func identityRowsResult(op string, rows int64) error {
 	if rows == 0 {
-		return identityWriteError(op, pgx.ErrNoRows)
+		return identityWriteError(op, ErrNotFound)
 	}
 	return nil
 }

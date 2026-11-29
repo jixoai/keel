@@ -17,7 +17,8 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
+
+	"github.com/jixoai/keel/internal/store/storage"
 )
 
 // SessionOwnership is the ownership tuple of one session.
@@ -168,7 +169,7 @@ func (s *Store) CreateAccountOwnedSession(ctx context.Context, tenantID, session
 			return conflictIdentity("create account session",
 				"session %s already has a different owner relation", sessionID)
 		}
-	case errors.Is(err, pgx.ErrNoRows):
+	case errors.Is(err, ErrNotFound):
 		if _, err := tx.Exec(ctx,
 			`INSERT INTO resource_relations
 			    (tenant_id, resource_type, resource_id, relation, subject_type, subject_id, created_by)
@@ -291,7 +292,7 @@ func (s *Store) SessionOwnerAccount(ctx context.Context, tenantID, sessionID uui
 		    AND relation = $3 AND subject_type = $4
 		  LIMIT 1`,
 		tenantID, sessionID.String(), RelationOwner, RelationSubjectAccount).Scan(&raw)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return uuid.Nil, false, nil
 	}
 	if err != nil {
@@ -314,7 +315,7 @@ func (s *Store) GetSessionOwnership(ctx context.Context, tenantID, sessionID uui
 }
 
 type ownershipQuerier interface {
-	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+	QueryRow(ctx context.Context, sql string, args ...any) storage.Row
 }
 
 func readSessionOwnership(ctx context.Context, q ownershipQuerier, tenantID, sessionID uuid.UUID) (SessionOwnership, error) {
@@ -330,7 +331,7 @@ func readSessionOwnership(ctx context.Context, q ownershipQuerier, tenantID, ses
 		   FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
 		tenantID, sessionID).Scan(&ownership.TenantID, &ownership.SessionID,
 		&botID, &accountID, &createdBy, &teamBotID)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return SessionOwnership{}, identityWriteError("get session ownership", err)
 	}
 	if err != nil {
@@ -353,7 +354,7 @@ func readSessionOwnership(ctx context.Context, q ownershipQuerier, tenantID, ses
 
 // verifySessionOwnerTargets checks the referenced Bot (and optional TeamBot) in
 // the same transaction as the write.
-func verifySessionOwnerTargets(ctx context.Context, tx pgx.Tx, ownership SessionOwnership) error {
+func verifySessionOwnerTargets(ctx context.Context, tx storage.Tx, ownership SessionOwnership) error {
 	var (
 		archived  bool
 		ownerAcct uuid.UUID
@@ -364,7 +365,7 @@ func verifySessionOwnerTargets(ctx context.Context, tx pgx.Tx, ownership Session
 		   JOIN profiles p ON p.tenant_id = b.tenant_id AND p.profile_id = b.profile_id
 		  WHERE b.tenant_id = $1 AND b.bot_id = $2`,
 		ownership.TenantID, ownership.BotID).Scan(&archived, &ownerAcct)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return identityWriteError("create owned session", err)
 	}
 	if err != nil {
@@ -382,7 +383,7 @@ func verifySessionOwnerTargets(ctx context.Context, tx pgx.Tx, ownership Session
 		err := tx.QueryRow(ctx,
 			`SELECT archived FROM team_bots WHERE tenant_id = $1 AND team_bot_id = $2`,
 			ownership.TenantID, ownership.TeamBotID).Scan(&teamArchived)
-		if errors.Is(err, pgx.ErrNoRows) {
+		if errors.Is(err, ErrNotFound) {
 			return identityWriteError("create owned session", err)
 		}
 		if err != nil {

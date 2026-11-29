@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 )
 
 // ChunkSize is the fixed size of a blob chunk row. 64KiB is the sweet spot from
@@ -140,7 +139,7 @@ func (s *Store) CompleteBlob(ctx context.Context, tenantID, blobID uuid.UUID, ch
 		`UPDATE blobs SET complete = true
 		  WHERE tenant_id = $1 AND blob_id = $2
 		  RETURNING size, mime`, tenantID, blobID).Scan(&size, &mime)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		// A blob that does not exist records nothing: metering follows the
 		// object, never a request that claimed to finish one.
 		return fmt.Errorf("store: complete blob: %w", ErrNoBlob)
@@ -181,7 +180,7 @@ func (s *Store) BlobMetaOf(ctx context.Context, tenantID, blobID uuid.UUID) (Blo
 		 FROM blobs b WHERE tenant_id = $1 AND blob_id = $2`, tenantID, blobID).
 		Scan(&m.TenantID, &m.BlobID, &m.SHA256, &m.Size, &m.Mime, &m.Storage, &m.Lane,
 			&m.Complete, &m.RefCount, &m.CreatedAt, &m.ExpiresAt, &m.ThumbStatus, &m.ThumbBlobID, &m.Chunks)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return BlobMeta{}, ErrNoBlob
 	}
 	if err != nil {
@@ -204,7 +203,7 @@ func (s *Store) ReadChunkBatch(ctx context.Context, tenantID, blobID uuid.UUID, 
 	if n <= 0 || n > 16 {
 		n = 1
 	}
-	rows, err := s.Pool().Query(ctx,
+	rows, err := s.pool.Query(ctx,
 		`SELECT bytes FROM blob_chunks
 		 WHERE tenant_id = $1 AND blob_id = $2 AND seq >= $3
 		 ORDER BY seq LIMIT $4`, tenantID, blobID, fromSeq, n)
@@ -231,10 +230,10 @@ func (s *Store) ReadChunkBatch(ctx context.Context, tenantID, blobID uuid.UUID, 
 // ReadChunkAt reads a single chunk (for random access / small previews).
 func (s *Store) ReadChunkAt(ctx context.Context, tenantID, blobID uuid.UUID, seq int32) ([]byte, error) {
 	var b []byte
-	err := s.Pool().QueryRow(ctx,
+	err := s.pool.QueryRow(ctx,
 		`SELECT bytes FROM blob_chunks WHERE tenant_id = $1 AND blob_id = $2 AND seq = $3`,
 		tenantID, blobID, seq).Scan(&b)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return nil, ErrNoBlob
 	}
 	if err != nil {

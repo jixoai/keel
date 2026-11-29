@@ -31,12 +31,11 @@ package store
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jixoai/keel/internal/store/pgadapter"
 )
 
 // RLSRoleName is the non-owner role the RLS policies bind to. It is a rolsuper
@@ -225,14 +224,14 @@ func (s *Store) rlsApplied(ctx context.Context, tables []string) (bool, error) {
 // between its catalog probe and its CREATE) and a concurrently-updated catalog
 // tuple.
 func isRLSTransient(err error) bool {
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) {
-		switch pgErr.Code {
-		case "42710": // duplicate_object: policy already exists
-			return true
-		case "XX000": // tuple concurrently updated (catalog write race)
-			return true
-		}
+	// PostgreSQL-only migration detail: these two codes are DDL race outcomes,
+	// not the contract's transient class (a 42710 elsewhere is a real bug), so
+	// the adapter exposes the SQLSTATE rather than widening ErrTransient.
+	switch pgadapter.SQLState(err) {
+	case "42710": // duplicate_object: policy already exists
+		return true
+	case "XX000": // tuple concurrently updated (catalog write race)
+		return true
 	}
 	return false
 }

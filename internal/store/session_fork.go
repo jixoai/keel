@@ -6,7 +6,6 @@ import (
 	"fmt"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 
 	"github.com/jixoai/keel/internal/sessionfork"
 )
@@ -49,7 +48,7 @@ func (s *Store) RecordSessionFork(ctx context.Context, tenantID, sessionID uuid.
 			`SELECT COALESCE(fork_parent_session_id, '00000000-0000-0000-0000-000000000000')
 			   FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
 			tenantID, sessionID).Scan(&existing)
-		if errors.Is(err, pgx.ErrNoRows) {
+		if errors.Is(err, ErrNotFound) {
 			return ErrNoSession
 		}
 		if err != nil {
@@ -76,7 +75,7 @@ func (s *Store) SessionFork(ctx context.Context, tenantID, sessionID uuid.UUID) 
 		       fork_config_hash, fork_tool_manifest_hash, fork_anchor_seq
 		  FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
 		tenantID, sessionID).Scan(&parent, &origin, &tree, &config, &manifest, &anchor)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return sessionfork.Fact{}, false, ErrNoSession
 	}
 	if err != nil {

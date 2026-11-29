@@ -22,6 +22,7 @@ import (
 
 	"github.com/jixoai/keel/internal/sessiontitle"
 	"github.com/jixoai/keel/internal/store"
+	"github.com/jixoai/keel/internal/store/storage"
 )
 
 // PGSessionQuery answers the bounded transcript search and export reads.
@@ -37,10 +38,12 @@ func NewPGSessionQuery(st *store.Store) *PGSessionQuery {
 	return &PGSessionQuery{store: st}
 }
 
-// queryer is what both the pool and a tenant transaction satisfy.
+// queryer is what both the pool and a tenant transaction satisfy. The pool
+// side is adapted below so this file compiles against the storage contract
+// while its LISTEN-less read path still uses the pgx pool.
 type queryer interface {
-	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
-	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+	Query(ctx context.Context, sql string, args ...any) (storage.Rows, error)
+	QueryRow(ctx context.Context, sql string, args ...any) storage.Row
 }
 
 // withTenant runs fn in a tenant-scoped transaction when RLS is enabled, else
@@ -56,7 +59,21 @@ func (q *PGSessionQuery) withTenant(ctx context.Context, tenantID uuid.UUID, fn 
 	if pool == nil {
 		return errors.New("harnessapi: session query has no database pool")
 	}
-	return fn(pool)
+	return fn(pgxPoolQueryer{pool: pool})
+}
+
+// pgxPoolQueryer adapts a pgx pool to the contract-shaped queryer. It is the
+// RLS-disabled fallback only; the RLS path uses the store's tenant transaction.
+// Errors on this path are raw pgx errors, so callers that distinguish "no row"
+// must accept both pgx.ErrNoRows and store.ErrNotFound.
+type pgxPoolQueryer struct{ pool *pgxpool.Pool }
+
+func (p pgxPoolQueryer) Query(ctx context.Context, sql string, args ...any) (storage.Rows, error) {
+	return p.pool.Query(ctx, sql, args...)
+}
+
+func (p pgxPoolQueryer) QueryRow(ctx context.Context, sql string, args ...any) storage.Row {
+	return p.pool.QueryRow(ctx, sql, args...)
 }
 
 // messageSearchSelect is the page projection: the message, its session's first
@@ -277,7 +294,7 @@ func (q *PGSessionQuery) ExportMessages(ctx context.Context, tenantID, sessionID
 			 WHERE tenant_id = $1 AND session_id = $2 AND kind = 'user.message'
 			 ORDER BY seq
 			 LIMIT 1`, tenantID, sessionID).Scan(&firstText)
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) && !errors.Is(err, store.ErrNotFound) {
 			return fmt.Errorf("harnessapi: export title: %w", err)
 		}
 		if firstText.Valid {

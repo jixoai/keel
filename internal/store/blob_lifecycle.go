@@ -24,7 +24,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 )
 
 // ExpiredBlob is one reaped blob plus the CAS objects the sweeper must unlink.
@@ -158,7 +157,7 @@ func (s *Store) ReleaseExpired(ctx context.Context, limit int) ([]ExpiredBlob, e
 			`SELECT tenant_id, blob_id, sha256, storage_kind, ref_count
 			 FROM blobs WHERE tenant_id = $1 AND blob_id = $2`,
 			v.TenantID, *v.ThumbBlobID).Scan(&tenant, &blobID, &sum, &kind, &refCount)
-		if errors.Is(err, pgx.ErrNoRows) {
+		if errors.Is(err, ErrNotFound) {
 			// The thumbnail row is already gone (a concurrent sweep or a failed
 			// generation cleanup). The parent can still be reaped.
 			v.ThumbBlobID = nil

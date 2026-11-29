@@ -1,5 +1,7 @@
-// Package store is the PostgreSQL persistence layer. It is deliberately thin:
-// every query carries tenant_id, and the only long-lived object is a pgxpool.
+// Package store is Keel's persistence layer. It speaks the dialect-neutral
+// storage contract (internal/store/storage) and today opens PostgreSQL through
+// internal/store/pgadapter. Every query carries tenant_id, and the
+// long-lived objects are the adapter's pools.
 //
 // The runtime process holds no conversation state. Events are the sole truth;
 // checkpoints are projections; blobs are stored as 64KiB chunk rows so a read
@@ -20,8 +22,10 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/jixoai/keel/internal/store/pgadapter"
+	"github.com/jixoai/keel/internal/store/storage"
 )
 
 //go:embed schema.sql
@@ -79,21 +83,25 @@ func (c *Config) applyDefaults() {
 	}
 }
 
-// Store wraps a pgx pool.
+// Store is the persistence API. It holds contract handles, not concrete pgx
+// pools: PostgreSQL is one adapter behind them (pgadapter today; a SQLite
+// adapter can be added without changing this struct or the method bodies that
+// use only Query/QueryRow/Exec/Begin).
 type Store struct {
-	pool           *pgxpool.Pool
+	pool           storage.DB
 	acquireTimeout time.Duration
 	// observer, when set, receives the kind of every committed event. It is an
 	// observability seam (metrics), not durable state; nil disables it.
 	observer atomic.Pointer[EventObserver]
 	// lockPool is a tiny separate pool for MCP OAuth session advisory locks.
 	// Lock holders run their callback on the main pool; sharing one pool would
-	// let MaxConns lock holders deadlock every other query.
-	lockPool *pgxpool.Pool
+	// let MaxConns lock holders deadlock every other query. The advisory-lock
+	// operations themselves are PostgreSQL-only (see mcp_oauth.go).
+	lockPool storage.DB
 	// tenantPool runs as the non-owner RLS role. Every connection in it is
 	// already SET ROLE'd, so a query without app.tenant_id returns zero rows.
 	// Only TenantScoped uses it; nil when RLS is disabled.
-	tenantPool *pgxpool.Pool
+	tenantPool storage.DB
 	// skipRLS keeps Migrate from applying the RLS migration (see Config).
 	skipRLS bool
 	// pluginTenant is the tenant legacy deployment-level plugin rows are adopted
@@ -155,8 +163,8 @@ func Open(ctx context.Context, cfg Config) (*Store, error) {
 		pool.Close()
 		return nil, fmt.Errorf("store: lock pool: %w", err)
 	}
-	s := &Store{pool: pool, acquireTimeout: cfg.AcquireTimeout, lockPool: lockPool, skipRLS: cfg.DisableRLS,
-		pluginTenant: cfg.PluginTenant}
+	s := &Store{pool: pgadapter.Wrap(pool), acquireTimeout: cfg.AcquireTimeout,
+		lockPool: pgadapter.Wrap(lockPool), skipRLS: cfg.DisableRLS, pluginTenant: cfg.PluginTenant}
 	if err := s.Migrate(ctx); err != nil {
 		lockPool.Close()
 		pool.Close()
@@ -206,7 +214,7 @@ func (s *Store) openTenantPool(ctx context.Context, cfg Config) error {
 	if err != nil {
 		return fmt.Errorf("store: tenant pool: %w", err)
 	}
-	s.tenantPool = tenantPool
+	s.tenantPool = pgadapter.Wrap(tenantPool)
 	return nil
 }
 
@@ -221,9 +229,13 @@ func (s *Store) Close() {
 	s.pool.Close()
 }
 
-// Pool exposes the underlying pool for the blob reader (which needs its own
-// keyset queries) without making every query public.
-func (s *Store) Pool() *pgxpool.Pool { return s.pool }
+// Pool exposes the underlying PostgreSQL pool for the legacy callers that still
+// need pgx specifics (the kernel log store, the superagent/notify/approval
+// stores, the placement wiring, the notify hub). It is a PostgreSQL-only escape
+// hatch and returns nil for a zero-value Store or a non-PostgreSQL backend;
+// those callers must not use it. Phase 2 replaces every caller with a contract
+// port (or a capability-gated PostgreSQL branch) and deletes this method.
+func (s *Store) Pool() *pgxpool.Pool { return pgxPool(s.pool) }
 
 // Migrate applies schema.sql. It is safe to run on every start. Concurrent
 // migrators (tests, replicas) can deadlock on DDL locks even with the advisory
@@ -249,21 +261,15 @@ func (s *Store) Migrate(ctx context.Context) error {
 }
 
 func isRetryableTx(err error) bool {
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) {
-		switch pgErr.Code {
-		case "40P01", "40001", "55P03":
-			return true
-		}
-	}
-	return false
+	return errors.Is(err, storage.ErrTransient)
 }
 
 // execRetry executes one idempotent statement, retrying the transient
 // transaction failures that a concurrent migration (the boot-time DDL every
 // replica applies) or another writer can produce. Only statements that are
 // safe to re-run may use it: the inserts here are upserts or conflict-deduped.
-func (s *Store) execRetry(ctx context.Context, statement string, args ...any) (pgconn.CommandTag, error) {
+// The adapter normalizes 40P01/40001/55P03 to storage.ErrTransient.
+func (s *Store) execRetry(ctx context.Context, statement string, args ...any) (storage.Result, error) {
 	var lastErr error
 	for attempt := 0; attempt < 4; attempt++ {
 		tag, err := s.pool.Exec(ctx, statement, args...)
@@ -272,15 +278,15 @@ func (s *Store) execRetry(ctx context.Context, statement string, args ...any) (p
 		}
 		lastErr = err
 		if !isRetryableTx(err) {
-			return pgconn.CommandTag{}, err
+			return nil, err
 		}
 		select {
 		case <-ctx.Done():
-			return pgconn.CommandTag{}, ctx.Err()
+			return nil, ctx.Err()
 		case <-time.After(time.Duration(10+attempt*20) * time.Millisecond):
 		}
 	}
-	return pgconn.CommandTag{}, lastErr
+	return nil, lastErr
 }
 
 func (s *Store) migrateOnce(ctx context.Context, sql string) error {
@@ -323,13 +329,21 @@ func (s *Store) migrateOnce(ctx context.Context, sql string) error {
 // set, so a busy database backs off instead of hanging.
 const migrateSessionSettings = "SET LOCAL statement_timeout = 0; SET LOCAL lock_timeout = '30s'"
 
-// Acquire returns a connection with a short timeout: when the pool is saturated
-// the caller gets a fast failure it can turn into 503 + Retry-After instead of
-// letting the queue grow.
+// Acquire returns a PostgreSQL connection with a short timeout: when the pool
+// is saturated the caller gets a fast failure it can turn into 503 +
+// Retry-After instead of letting the queue grow.
+//
+// PostgreSQL-only escape hatch: its only caller is the LISTEN/NOTIFY hub, which
+// needs pgx's WaitForNotification. Phase 2 replaces it with a capability-gated
+// notification port; use storage.DB.Acquire for generic checked-out work.
 func (s *Store) Acquire(ctx context.Context) (*pgxpool.Conn, error) {
+	pool := s.Pool()
+	if pool == nil {
+		return nil, fmt.Errorf("%w: Acquire requires a PostgreSQL backend", ErrUnsupported)
+	}
 	ctx, cancel := context.WithTimeout(ctx, s.acquireTimeout)
 	defer cancel()
-	conn, err := s.pool.Acquire(ctx)
+	conn, err := pool.Acquire(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("store: acquire: %w", err)
 	}
@@ -428,7 +442,7 @@ func (s *Store) SetSessionBinding(ctx context.Context, tenantID, sessionID uuid.
 	err := s.pool.QueryRow(ctx,
 		`SELECT bot_id, team_bot_id FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
 		tenantID, sessionID).Scan(&currentBot, &currentTeam)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return false, ErrNoSession
 	}
 	if err != nil {
@@ -457,7 +471,7 @@ func (s *Store) GetSessionBinding(ctx context.Context, tenantID, sessionID uuid.
 	err := s.pool.QueryRow(ctx,
 		`SELECT bot_id, team_bot_id FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
 		tenantID, sessionID).Scan(&botID, &teamID)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return SessionBinding{}, false, nil
 	}
 	if err != nil {
@@ -532,7 +546,7 @@ func (s *Store) appendEventDedupOnce(ctx context.Context, tenantID, sessionID uu
 		`SELECT next_seq FROM sessions
 		 WHERE tenant_id = $1 AND session_id = $2 FOR UPDATE`,
 		tenantID, sessionID).Scan(&next)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return 0, false, ErrNoSession
 	}
 	if err != nil {
@@ -550,7 +564,7 @@ func (s *Store) appendEventDedupOnce(ctx context.Context, tenantID, sessionID uu
 			}
 			return existing, false, nil
 		}
-		if !errors.Is(err, pgx.ErrNoRows) {
+		if !errors.Is(err, ErrNotFound) {
 			return 0, false, fmt.Errorf("store: dedupe lookup: %w", err)
 		}
 	}
@@ -720,7 +734,7 @@ func (s *Store) LoadCheckpoint(ctx context.Context, tenantID, sessionID uuid.UUI
 		 ORDER BY upto_seq DESC LIMIT 1`, tenantID, sessionID).
 		Scan(&cp.UptoSeq, &cp.KeptFromSeq, &cp.Summary, &cp.TokensBefore, &cp.TokensAfter,
 			&cp.PolicyVersion, &cp.SummaryHash, &cp.RequestID, &cp.CreatedAt)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return Checkpoint{}, false, nil
 	}
 	if err != nil {
@@ -741,7 +755,7 @@ func (s *Store) CheckpointByRequest(ctx context.Context, tenantID, sessionID uui
 		tenantID, sessionID, requestID).
 		Scan(&cp.UptoSeq, &cp.KeptFromSeq, &cp.Summary, &cp.TokensBefore, &cp.TokensAfter,
 			&cp.PolicyVersion, &cp.SummaryHash, &cp.RequestID, &cp.CreatedAt)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return Checkpoint{}, false, nil
 	}
 	if err != nil {
@@ -813,7 +827,7 @@ func (s *Store) SubmissionOf(ctx context.Context, tenantID, sessionID uuid.UUID,
 		`SELECT submission_id, seq, status FROM submissions
 		 WHERE tenant_id = $1 AND session_id = $2 AND request_id = $3`,
 		tenantID, sessionID, requestID).Scan(&out.ID, &seq, &out.Status)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return Submission{}, false, nil
 	}
 	if err != nil {
