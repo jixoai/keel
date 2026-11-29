@@ -5,7 +5,8 @@
 The model controls tool arguments. The host controls `_meta`. The envelope is
 therefore assembled only in `plugin_sidecar` from the session principal that
 `toolauth` already resolved, and any identity-looking keys in model arguments
-are ignored or rejected. A sidecar must never derive identity from arguments.
+are removed at any object depth (case/separator variants included); protocol
+metadata is rejected. A sidecar must never derive identity from arguments.
 
 ## 2. Envelope
 

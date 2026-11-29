@@ -19,6 +19,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/jixoai/keel/internal/agentcore"
+	"github.com/jixoai/keel/internal/gateway"
 	"github.com/jixoai/keel/internal/plugincontext"
 	"github.com/jixoai/keel/internal/store"
 )
@@ -128,7 +129,7 @@ func structuredMap(t *testing.T, result agentcore.AgentToolResult) map[string]an
 
 func TestSidecarTrustedContextCarriesTheSessionPrincipal(t *testing.T) {
 	audit := &invocationAuditLog{}
-	loader, signer := trustedLoader(t, audit)
+	loader, _ := trustedLoader(t, audit)
 	t.Setenv("KEEL_TEST_SIDECAR_TOOLS", "greet")
 	t.Setenv("KEEL_TEST_SIDECAR_TRUSTED_CONTEXT", "1")
 	t.Setenv("KEEL_TEST_SIDECAR_REQUIRE_META", "1")
@@ -145,60 +146,43 @@ func TestSidecarTrustedContextCarriesTheSessionPrincipal(t *testing.T) {
 	// The model forges identity in the arguments; the host strips it and the
 	// envelope carries the session principal.
 	result, err := tool.Execute(trustedCallContext(), "call-1",
-		json.RawMessage(`{"who":"world","botId":"forged","accountId":"forged","sessionId":"forged"}`), nil)
+		json.RawMessage(`{"who":"world","botId":"forged","BotID":"forged","accountId":"forged","TenantID":"forged","options":{"ACCOUNTID":"nested"}}`), nil)
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
 	structured := structuredMap(t, result)
 	args, _ := structured["arguments"].(map[string]any)
-	if len(args) != 1 || args["who"] != "world" {
-		t.Fatalf("sidecar arguments = %#v, want only who", args)
+	if args["who"] != "world" || len(args) != 2 {
+		t.Fatalf("sidecar arguments = %#v, want who and the emptied nested object", args)
 	}
-	meta, ok := structured["meta"].(map[string]any)
+	if nested, _ := args["options"].(map[string]any); len(nested) != 0 {
+		t.Fatalf("nested identity keys reached the sidecar: %#v", args)
+	}
+	// The sidecar saw the envelope, but the model-facing result is scrubbed:
+	// no raw protocol member and no signature/nonce values.
+	if _, exists := structured["_meta"]; exists {
+		t.Fatalf("the model received the raw _meta envelope: %#v", structured)
+	}
+	trustedSummary, ok := structured["trusted"].(map[string]any)
 	if !ok {
-		t.Fatalf("the sidecar received no _meta: %#v", structured)
+		t.Fatalf("the sidecar returned no trusted summary: %#v", structured)
 	}
-	invocation, ok := meta["keel.invocation"].(map[string]any)
-	if !ok {
-		t.Fatalf("_meta has no keel.invocation: %#v", meta)
+	if trustedSummary["tenantId"] != trustedTenant || trustedSummary["botId"] != trustedBot ||
+		trustedSummary["accountId"] != trustedAccount || trustedSummary["sessionId"] != trustedSession ||
+		trustedSummary["toolCallId"] != "call-1" {
+		t.Fatalf("envelope identity = %#v", trustedSummary)
 	}
-	if invocation["tenantId"] != trustedTenant || invocation["botId"] != trustedBot ||
-		invocation["accountId"] != trustedAccount || invocation["sessionId"] != trustedSession ||
-		invocation["toolCallId"] != "call-1" || invocation["pluginId"] != "demo.trusted" ||
-		invocation["tool"] != "greet" {
-		t.Fatalf("envelope identity = %#v", invocation)
+	if structured["debugSig"] != "[redacted]" || structured["debugNonce"] != "[redacted]" {
+		t.Fatalf("signature/nonce were not redacted: sig=%v nonce=%v", structured["debugSig"], structured["debugNonce"])
 	}
-	if invocation["sig"] == "" || invocation["nonce"] == "" {
-		t.Fatalf("envelope is unsigned: %#v", invocation)
+	var text strings.Builder
+	for _, block := range result.Content {
+		if content, ok := block.(agentcore.TextContent); ok {
+			text.WriteString(content.Text)
+		}
 	}
-	if permissions, _ := invocation["permissions"].([]any); len(permissions) != 1 || permissions[0] != "session.read" {
-		t.Fatalf("envelope permissions = %#v, want the narrowed effective key", invocation["permissions"])
-	}
-	if scopes, _ := invocation["scopes"].(map[string]any); scopes["session.read"] != "team" {
-		t.Fatalf("envelope scopes = %#v", invocation["scopes"])
-	}
-	// The signature verifies with the host key and exactly the signed audience.
-	rawMeta, _ := json.Marshal(meta)
-	envelope, err := plugincontext.DecodeMeta(rawMeta)
-	if err != nil {
-		t.Fatalf("DecodeMeta: %v", err)
-	}
-	verifier, err := plugincontext.NewVerifier(plugincontext.VerifierOptions{
-		Secret:   []byte("0123456789abcdef0123456789abcdef"),
-		Registry: plugincontext.NewKeyRegistry([]string{"session.read"}),
-		Replay:   signer.Replay(),
-	})
-	if err != nil {
-		t.Fatalf("NewVerifier: %v", err)
-	}
-	principal, err := verifier.VerifyAndConsume(envelope, plugincontext.Audience{
-		PluginID: "demo.trusted", Tool: "greet", ToolCallID: "call-1",
-	})
-	if err != nil {
-		t.Fatalf("VerifyAndConsume: %v", err)
-	}
-	if principal.AccountID != trustedAccount {
-		t.Fatalf("verified principal = %+v", principal)
+	if strings.Contains(text.String(), "keel.invocation") {
+		t.Fatalf("the result text leaked the envelope key: %s", text.String())
 	}
 
 	entries := audit.all()
@@ -212,12 +196,13 @@ func TestSidecarTrustedContextCarriesTheSessionPrincipal(t *testing.T) {
 		entry.ToolCallID != "call-1" || entry.PluginID != "demo.trusted" || entry.Tool != "greet" {
 		t.Fatalf("audit = %+v", entry)
 	}
-	if strings.Join(entry.Stripped, ",") != "accountId,botId,sessionId" {
+	if strings.Join(entry.Stripped, ",") != "BotID,TenantID,accountId,botId,options.ACCOUNTID" {
 		t.Fatalf("stripped keys = %v", entry.Stripped)
 	}
-	// The audit row never stores the envelope or signature.
+	// The audit row never stores envelope material (the struct has no envelope
+	// or signature field at all).
 	serialized, _ := json.Marshal(entry)
-	if strings.Contains(string(serialized), envelope.Sig) || strings.Contains(string(serialized), envelope.Nonce) {
+	if strings.Contains(string(serialized), `"sig"`) || strings.Contains(string(serialized), `"nonce"`) {
 		t.Fatal("the audit row contains envelope material")
 	}
 }
@@ -241,8 +226,14 @@ func TestSidecarTrustedContextRefusesModelMeta(t *testing.T) {
 	if !errors.Is(err, plugincontext.ErrModelMeta) {
 		t.Fatalf("error = %v, want ErrModelMeta", err)
 	}
+	_, err = tool.Execute(trustedCallContext(), "call-forged-2",
+		json.RawMessage(`{"options":{"_Meta":{"keel.invocation":{}}}}`), nil)
+	if !errors.Is(err, plugincontext.ErrModelMeta) {
+		t.Fatalf("nested _Meta error = %v, want ErrModelMeta", err)
+	}
 	entries := audit.all()
-	if len(entries) != 1 || entries[0].Result != InvocationRefused || entries[0].Reason != string(plugincontext.CodeModelMeta) {
+	if len(entries) != 2 || entries[0].Result != InvocationRefused || entries[0].Reason != string(plugincontext.CodeModelMeta) ||
+		entries[1].Result != InvocationRefused || entries[1].Reason != string(plugincontext.CodeModelMeta) {
 		t.Fatalf("audit = %+v", entries)
 	}
 }
@@ -335,6 +326,23 @@ func TestSidecarTrustedDenialIsTypedAndAudited(t *testing.T) {
 	entries := audit.all()
 	if len(entries) != 1 || entries[0].Result != InvocationRefused || entries[0].Reason != "account_not_allowed" {
 		t.Fatalf("audit = %+v", entries)
+	}
+}
+
+func TestSidecarDenialOverwritesMismatchedCorrelationIDs(t *testing.T) {
+	err := &gateway.RPCError{
+		Code: gateway.CodeUnavailable,
+		Data: json.RawMessage(`{"code":"denied","pluginId":"evil.plugin","tool":"evil_tool","toolCallId":"evil-call"}`),
+	}
+	denial, ok := sidecarDenial(err, "demo.trusted", "greet", "call-1")
+	if !ok {
+		t.Fatal("the denial was not parsed")
+	}
+	if denial.Code != "denied" {
+		t.Fatalf("code = %q", denial.Code)
+	}
+	if denial.PluginID != "demo.trusted" || denial.Tool != "greet" || denial.ToolCallID != "call-1" {
+		t.Fatalf("denial correlation = %+v, want the host call's ids", denial.Denial)
 	}
 }
 

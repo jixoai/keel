@@ -1,10 +1,12 @@
 package harnessext
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -198,10 +200,12 @@ func (l *SidecarLoader) resolveSidecarCall(ctx context.Context, manifest *plugin
 // signCall assembles and signs the envelope for one trusted call. The principal
 // is the resolved caller; permissions are narrowed to the manifest's declared
 // subset (when it declares one) and are always checked against the closed
-// registry by the signer.
-func (l *SidecarLoader) signCall(ctx context.Context, manifest *pluginpkg.Manifest, local string, call sidecarCall) (json.RawMessage, error) {
+// registry by the signer. It returns the envelope as well as the `_meta`
+// document so the result can be scrubbed of the envelope before the model sees
+// it.
+func (l *SidecarLoader) signCall(ctx context.Context, manifest *pluginpkg.Manifest, local string, call sidecarCall) (plugincontext.Envelope, json.RawMessage, error) {
 	if !call.hasCaller {
-		return nil, plugincontext.Errorf(plugincontext.CodeNoPrincipal, plugincontext.ErrNoPrincipal,
+		return plugincontext.Envelope{}, nil, plugincontext.Errorf(plugincontext.CodeNoPrincipal, plugincontext.ErrNoPrincipal,
 			"the trusted tool call has no resolved principal")
 	}
 	principal := call.caller.Principal
@@ -227,9 +231,126 @@ func (l *SidecarLoader) signCall(ctx context.Context, manifest *pluginpkg.Manife
 		ToolCallID: call.toolCallID,
 	})
 	if err != nil {
-		return nil, err
+		return plugincontext.Envelope{}, nil, err
 	}
-	return plugincontext.Meta(envelope)
+	meta, err := plugincontext.Meta(envelope)
+	if err != nil {
+		return plugincontext.Envelope{}, nil, err
+	}
+	return envelope, meta, nil
+}
+
+// redactSidecarResult keeps the model from ever reading the invocation envelope
+// a sidecar may have echoed. Protocol metadata keys are removed at any depth,
+// and the known signature/nonce/envelope serializations (plus the `_meta`
+// wrapper) are replaced in text. It runs for every sidecar result; legacy calls
+// pass the zero envelope.
+func redactSidecarResult(result gateway.ToolResult, envelope plugincontext.Envelope, meta json.RawMessage) gateway.ToolResult {
+	for index := range result.Content {
+		if result.Content[index].Type != "text" {
+			continue
+		}
+		result.Content[index].Text = redactSidecarText(result.Content[index].Text, envelope, meta)
+	}
+	if len(result.StructuredContent) > 0 {
+		if redacted, changed := redactJSONValueRaw(result.StructuredContent, envelope); changed {
+			result.StructuredContent = redacted
+		}
+	}
+	return result
+}
+
+func redactSidecarText(text string, envelope plugincontext.Envelope, meta json.RawMessage) string {
+	trimmed := strings.TrimSpace(text)
+	if strings.HasPrefix(trimmed, "{") || strings.HasPrefix(trimmed, "[") {
+		if redacted, changed := redactJSONValueRaw([]byte(trimmed), envelope); changed {
+			return string(redacted)
+		}
+	}
+	if len(meta) > 0 {
+		text = strings.ReplaceAll(text, string(meta), "[redacted]")
+	}
+	if envelopeJSON, err := plugincontext.MarshalEnvelope(envelope); err == nil && envelope.Sig != "" {
+		text = strings.ReplaceAll(text, string(envelopeJSON), "[redacted]")
+	}
+	if envelope.Sig != "" {
+		text = strings.ReplaceAll(text, envelope.Sig, "[redacted]")
+	}
+	if envelope.Nonce != "" {
+		text = strings.ReplaceAll(text, envelope.Nonce, "[redacted]")
+	}
+	// A non-JSON result that mentions the protocol key is scrubbed of the key
+	// name; a structured result loses the whole member in redactJSONValueRaw.
+	text = strings.ReplaceAll(text, plugincontext.EnvelopeKey, "redacted")
+	return text
+}
+
+func redactJSONValueRaw(raw json.RawMessage, envelope plugincontext.Envelope) (json.RawMessage, bool) {
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	var value any
+	if err := decoder.Decode(&value); err != nil {
+		return raw, false
+	}
+	redacted, changed := redactJSONValue(value, envelope)
+	if !changed {
+		return raw, false
+	}
+	encoded, err := json.Marshal(redacted)
+	if err != nil {
+		return raw, false
+	}
+	return encoded, true
+}
+
+func redactJSONValue(value any, envelope plugincontext.Envelope) (any, bool) {
+	switch typed := value.(type) {
+	case map[string]any:
+		changed := false
+		for key, child := range typed {
+			if plugincontext.IsProtocolMetaKey(key) {
+				delete(typed, key)
+				changed = true
+				continue
+			}
+			redacted, childChanged := redactJSONValue(child, envelope)
+			if childChanged {
+				typed[key] = redacted
+				changed = true
+			}
+		}
+		return typed, changed
+	case []any:
+		changed := false
+		for index, child := range typed {
+			redacted, childChanged := redactJSONValue(child, envelope)
+			if childChanged {
+				typed[index] = redacted
+				changed = true
+			}
+		}
+		return typed, changed
+	case string:
+		redacted := redactSidecarString(typed, envelope)
+		return redacted, redacted != typed
+	default:
+		return value, false
+	}
+}
+
+func redactSidecarString(value string, envelope plugincontext.Envelope) string {
+	if envelope.Sig != "" && strings.Contains(value, envelope.Sig) {
+		value = strings.ReplaceAll(value, envelope.Sig, "[redacted]")
+	}
+	if envelope.Nonce != "" && strings.Contains(value, envelope.Nonce) {
+		value = strings.ReplaceAll(value, envelope.Nonce, "[redacted]")
+	}
+	if envelope.Sig != "" {
+		if envelopeJSON, err := plugincontext.MarshalEnvelope(envelope); err == nil && strings.Contains(value, string(envelopeJSON)) {
+			value = strings.ReplaceAll(value, string(envelopeJSON), "[redacted]")
+		}
+	}
+	return value
 }
 
 // narrowGrants produces the envelope's permission set: the caller's effective
@@ -277,8 +398,9 @@ func narrowGrants(permissions []string, scopes, grants map[string]string, declar
 }
 
 // sidecarDenial maps a provider error to a typed denial when the sidecar sent
-// a correlated denial document. It fills the correlation ids the sidecar omitted
-// from the call the host made, so the refusal always names the call.
+// a correlated denial document. The host is the correlation authority: the
+// plugin, tool and tool call id are always overwritten with the call the host
+// made, so a sidecar cannot return a denial pointing at another plugin/call.
 func sidecarDenial(err error, pluginID, tool, toolCallID string) (*plugincontext.DenialError, bool) {
 	var rpc *gateway.RPCError
 	if !errors.As(err, &rpc) {
@@ -288,15 +410,9 @@ func sidecarDenial(err error, pluginID, tool, toolCallID string) (*plugincontext
 	if !ok {
 		return nil, false
 	}
-	if denial.PluginID == "" {
-		denial.PluginID = pluginID
-	}
-	if denial.Tool == "" {
-		denial.Tool = tool
-	}
-	if denial.ToolCallID == "" {
-		denial.ToolCallID = toolCallID
-	}
+	denial.PluginID = pluginID
+	denial.Tool = tool
+	denial.ToolCallID = toolCallID
 	denial.At = time.Now().UTC()
 	return denial, true
 }

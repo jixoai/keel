@@ -413,7 +413,7 @@ func TestSanitizeArguments(t *testing.T) {
 		t.Fatalf("clean arguments = %s", clean)
 	}
 
-	untouched := json.RawMessage(`{"targetSessionId":"s","nested":{"accountId":"domain"}}`)
+	untouched := json.RawMessage(`{"targetSessionId":"s","nested":{"targetAccountId":"domain"}}`)
 	same, stripped, err := SanitizeArguments(untouched)
 	if err != nil {
 		t.Fatalf("SanitizeArguments: %v", err)
@@ -423,16 +423,74 @@ func TestSanitizeArguments(t *testing.T) {
 	}
 }
 
+func TestSanitizeArgumentsNormalizesIdentityKeys(t *testing.T) {
+	raw := json.RawMessage(`{"TenantID":"t","BOT_ID":"b","Account-Id":"a","Session.Id":"s",
+		"options":{"ACCOUNTID":"nested"},"items":[{"RunID":"r"}]}`)
+	clean, stripped, err := SanitizeArguments(raw)
+	if err != nil {
+		t.Fatalf("SanitizeArguments: %v", err)
+	}
+	if len(stripped) != 6 {
+		t.Fatalf("stripped = %v, want all six identity paths", stripped)
+	}
+	for _, want := range []string{"TenantID", "BOT_ID", "Account-Id", "Session.Id", "options.ACCOUNTID", "items[0].RunID"} {
+		found := false
+		for _, got := range stripped {
+			if got == want {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("stripped = %v, missing %q", stripped, want)
+		}
+	}
+	var fields map[string]any
+	if err := json.Unmarshal(clean, &fields); err != nil {
+		t.Fatal(err)
+	}
+	if _, exists := fields["options"]; !exists {
+		t.Fatalf("clean arguments lost the identity-free branch: %s", clean)
+	}
+}
+
 func TestSanitizeArgumentsRejectsProtocolMeta(t *testing.T) {
 	cases := []string{
 		`{"_meta":{"keel.invocation":{}}}`,
+		`{"_Meta":{"keel.invocation":{}}}`,
+		`{"_META":{}}`,
+		`{"meta":{}}`,
 		`{"arguments":{"_meta":{}}}`,
 		`{"list":[{"keel.invocation":{}}]}`,
 		`{"keelInvocation":{}}`,
+		`{"keel-invocation":{}}`,
+		`{"a":{"b":{"c":{"d":{"e":{"f":{"g":{"h":{"keel_invocation":{}}}}}}}}}}`,
 	}
 	for _, raw := range cases {
 		if _, _, err := SanitizeArguments(json.RawMessage(raw)); !errors.Is(err, ErrModelMeta) {
 			t.Fatalf("%s: error = %v, want ErrModelMeta", raw, err)
 		}
+	}
+}
+
+func TestSanitizeArgumentsDepthNineProtocolKeyAndLimit(t *testing.T) {
+	// A protocol key at depth nine (below the old depth-8 scan) must still be
+	// rejected; nine nested objects around it.
+	nested := `{"_meta":{}}`
+	for i := 0; i < 8; i++ {
+		nested = `{"level":` + nested + `}`
+	}
+	raw := json.RawMessage(`{"arguments":` + nested + `}`)
+	if _, _, err := SanitizeArguments(raw); !errors.Is(err, ErrModelMeta) {
+		t.Fatalf("depth-nine _meta error = %v, want ErrModelMeta", err)
+	}
+
+	// Beyond the hard limit the sanitizer fails closed rather than passing an
+	// unscanned structure.
+	deep := `{"leaf":true}`
+	for i := 0; i < MaxArgumentDepth+2; i++ {
+		deep = `{"level":` + deep + `}`
+	}
+	if _, _, err := SanitizeArguments(json.RawMessage(deep)); !errors.Is(err, ErrMalformed) {
+		t.Fatalf("over-depth error = %v, want ErrMalformed", err)
 	}
 }

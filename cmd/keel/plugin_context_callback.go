@@ -39,6 +39,11 @@ const (
 	// decision. It is separate from "invoke": the callback answers "who is this
 	// token", not "run this tool".
 	PluginContextAuditAction = "verify"
+	// PluginContextAuditPluginID is the reserved audit subject for refusals that
+	// never verified a plugin (non-loopback, wrong service secret, malformed
+	// body/token, replay, signature/audience failure). The store requires a
+	// non-empty plugin id and the row must still be queryable.
+	PluginContextAuditPluginID = "keel.plugin-context"
 )
 
 // pluginContextAuditWriter is the real store seam (*store.Store satisfies it).
@@ -159,15 +164,28 @@ func pluginContextAuditSink(writer pluginContextAuditWriter, tenantID uuid.UUID,
 		if audit.Result != plugincontext.VerifyResultOK {
 			result = store.PluginResultRefused
 		}
+		// Only a verified token attributes the row to a real plugin. Anything
+		// before that point is the reserved host subject; the caller/token
+		// claims are recorded separately below.
+		pluginID := audit.PluginID
+		if pluginID == "" {
+			pluginID = PluginContextAuditPluginID
+		}
 		detail := map[string]any{
-			"tokenId":    audit.TokenID,
-			"pluginId":   audit.PluginID,
-			"tool":       audit.Tool,
-			"toolCallId": audit.ToolCallID,
-			"tenantId":   audit.TenantID,
-			"botId":      audit.BotID,
-			"accountId":  audit.AccountID,
-			"sessionId":  audit.SessionID,
+			"tokenId":             audit.TokenID,
+			"pluginId":            audit.PluginID,
+			"tool":                audit.Tool,
+			"toolCallId":          audit.ToolCallID,
+			"claimedPluginId":     audit.ClaimedPluginID,
+			"claimedTool":         audit.ClaimedTool,
+			"claimedToolCallId":   audit.ClaimedToolCallID,
+			"requestedPluginId":   audit.RequestedPluginID,
+			"requestedTool":       audit.RequestedTool,
+			"requestedToolCallId": audit.RequestedToolCallID,
+			"tenantId":            audit.TenantID,
+			"botId":               audit.BotID,
+			"accountId":           audit.AccountID,
+			"sessionId":           audit.SessionID,
 		}
 		if audit.Reason != "" {
 			detail["reason"] = string(audit.Reason)
@@ -180,7 +198,7 @@ func pluginContextAuditSink(writer pluginContextAuditWriter, tenantID uuid.UUID,
 			TS:       at,
 			TenantID: tenantID,
 			Actor:    "plugin-context",
-			PluginID: audit.PluginID,
+			PluginID: pluginID,
 			Action:   PluginContextAuditAction,
 			Result:   result,
 			Detail:   raw,
@@ -188,7 +206,7 @@ func pluginContextAuditSink(writer pluginContextAuditWriter, tenantID uuid.UUID,
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		if _, err := writer.AppendPluginAudit(ctx, entry); err != nil {
-			log.Error("plugin-context callback audit write failed", "plugin", audit.PluginID,
+			log.Error("plugin-context callback audit write failed", "plugin", pluginID,
 				"tool", audit.Tool, "toolCallId", audit.ToolCallID, "err", err)
 		}
 	}

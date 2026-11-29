@@ -2142,6 +2142,14 @@ func trustedOptions(wiring *trustedContextWiring) *harnessext.TrustedContextOpti
 // It is a constructor rather than inline code so the serving path and its tests
 // share exactly this wiring: the model-side proof that a plugin's prompt
 // section reaches the system prompt rides on these sinks.
+// trustedAccessBridge is the principal/grants source a trusted sidecar call
+// needs. *accesswire.Bridge satisfies it in production; tests substitute a
+// fake to exercise the production wiring without PostgreSQL.
+type trustedAccessBridge interface {
+	SessionPrincipal(ctx context.Context, tenantID, sessionID uuid.UUID) (access.Principal, error)
+	Effective(ctx context.Context, principal access.Principal) (access.Grants, error)
+}
+
 // trustedContextWiring is the host side of the sidecar invocation envelope
 // (change plugin-trusted-context). Options arm the sidecar loader; Signer,
 // Secret and Registry arm the verification callback, which must share the
@@ -2158,7 +2166,7 @@ type trustedContextWiring struct {
 // against, so a sidecar sees exactly the identity the runtime checked. Without a
 // secret or bridge the seam is unarmed: a plugin declaring trusted tools refuses
 // activation instead of falling back to arguments.
-func newTrustedContextWiring(opts serveOptions, bridge *accesswire.Bridge, log *slog.Logger) *trustedContextWiring {
+func newTrustedContextWiring(opts serveOptions, bridge trustedAccessBridge, log *slog.Logger) *trustedContextWiring {
 	if bridge == nil || len(opts.SecretKey) < plugincontext.MinSecretBytes {
 		log.Warn("plugin trusted context is unarmed: a deployment secret (KEEL_SECRET_KEY) and the access bridge are required; trusted sidecar tools will refuse activation")
 		return nil
@@ -2207,7 +2215,7 @@ func newTrustedContextWiring(opts serveOptions, bridge *accesswire.Bridge, log *
 	}
 }
 
-func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence harnessext.PluginPersistence, opts serveOptions, accessBridge *accesswire.Bridge, hooks *harnessext.HookBus, triggers *harnessext.TriggerEngine, decisions *harnessext.DecisionBroker, approvals *approval.Service, notifications *notify.Service, subagents *harnessext.SubagentRunner, partials *harnessext.PartialHub, tasks *tasklog.Service, lookupSecret func(string) (string, bool), log *slog.Logger) (*pluginSurface, error) {
+func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence harnessext.PluginPersistence, opts serveOptions, accessBridge trustedAccessBridge, hooks *harnessext.HookBus, triggers *harnessext.TriggerEngine, decisions *harnessext.DecisionBroker, approvals *approval.Service, notifications *notify.Service, subagents *harnessext.SubagentRunner, partials *harnessext.PartialHub, tasks *tasklog.Service, lookupSecret func(string) (string, bool), log *slog.Logger) (*pluginSurface, error) {
 	builtinManifests, err := builtin.Manifests()
 	if err != nil {
 		return nil, fmt.Errorf("builtin plugin manifests: %w", err)

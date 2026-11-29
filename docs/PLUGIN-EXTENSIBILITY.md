@@ -151,8 +151,12 @@ sidecar 只收到 `arguments` 时无法区分调用者：模型可以在参数�
   `keel.invocation.v1\n`）的签名。签名密钥由部署密钥 `KEEL_SECRET_KEY` 经 HKDF-SHA256
   域分离派生，sidecar 永远拿不到主密钥。
 - **只由宿主组装**：宿主在 `toolauth` 解析出 Session 主体之后才签名。模型参数里的 `_meta` 或
-  任意深度的 `keel.invocation` 一律类型化拒绝；`tenantId/botId/accountId/sessionId/...` 等
-  身份键在派发前剥离并写入审计。不存在 args-only 身份回退（alpha 阶段无兼容层）。
+  `keel.invocation`（含大小写/`-`/`.` 变体，任意对象深度）一律类型化拒绝；结构嵌套超过
+  32 层时整棵参数 fail closed。`tenantId/botId/accountId/sessionId/...` 等身份键在**任意
+  对象深度**被移除（路径写入审计）。不存在 args-only 身份回退（alpha 阶段无兼容层）。
+- **模型路径限定**：trusted 工具目前只在模型 run 的工具执行路径可用——那里由 runner 盖上
+  `ToolRunScope`。插件 UI 桥、聊天命令等 `Manager.InvokePluginTool` 调用不会盖 scope，
+  trusted 工具会以 `no_principal` 拒绝；legacy 工具在这些路径继续工作。
 - **能力协商**：sidecar 在 `initialize` 结果声明 `capabilities.trusted_context`
   （`{envelope:"keel.invocation", verify:true|false}`）。声明了 trusted 工具的插件在没有该能力
   的 sidecar 上**拒绝激活**（`ErrPluginTrustedContext`，HTTP 409），不会发出不带信封的调用。
@@ -163,7 +167,11 @@ sidecar 只收到 `arguments` 时无法区分调用者：模型可以在参数�
 - **审计**：每次 sidecar 调用/拒绝写一行 `plugin_audit`（`action=invoke`），detail 含
   tenant/Bot/account/session/toolCallId/tool/trusted/reason（及被剥离的参数键名），
   **不写信封、nonce 或签名**。sidecar 拒绝返回带同一 `toolCallId` 的类型化 denial
-  （`gateway.CodeUnavailable` + `error.data` 里的 `{code,message,pluginId,tool,toolCallId}`）。
+  （`gateway.CodeUnavailable` + `error.data` 里的 `{code,message,pluginId,tool,toolCallId}`）；
+  宿主用自己发起的调用覆盖 sidecar 回报的 plugin/tool/toolCallId，拒绝不可伪造关联 id。
+  回调审计（`action=verify`）只在签名/audience 验证通过后才把行归到真实 plugin；此前
+  （非 loopback、错 service secret、坏 body/token、重放、签名/audience 失败）的行归到保留
+  subject `keel.plugin-context`，token/请求的 claimed audience 只作为 detail 记录。
 - **可选校验回调**：不持有宿主密钥的 sidecar 可调用宿主校验 seam（`POST
   /v1/plugin-context/verify`，body `{token,pluginId,tool,toolCallId}`，`Authorization: Bearer
   <service secret>`）。token 一次性：校验成功即消费 nonce，重放 409，过期/签名不符 401，
@@ -180,8 +188,9 @@ sidecar 只收到 `arguments` 时无法区分调用者：模型可以在参数�
       - KEEL_PLUGIN_CONTEXT_SECRET    # 宿主注入每进程随机 service secret
   ```
 
-  宿主只为清单声明的名字注入这两个值（清单不能自选 URL 或 secret），签名密钥 `KEEL_SECRET_KEY`
-  及派生 key 永远不进 sidecar。
+  宿主只为清单声明的名字注入这两个值（清单不能自选 URL 或 secret），并且**只在清单声明了
+  `trusted_context.tools` 时注入**：legacy sidecar 不会拿到共享的 service secret。签名密钥
+  `KEEL_SECRET_KEY` 及派生 key 永远不进 sidecar。
 
 ## 5. `extensibility.json`（机读）
 

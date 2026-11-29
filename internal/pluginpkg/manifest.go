@@ -552,6 +552,13 @@ type TrustedContext struct {
 // Empty reports whether the plugin declares no trusted-context surface.
 func (t TrustedContext) Empty() bool { return len(t.Tools) == 0 && len(t.Permissions) == 0 }
 
+// HasTrustedContext reports whether at least one tool requires the host-signed
+// envelope. Only such a package receives the host-generated callback
+// environment; a legacy sidecar never sees the callback URL or service secret.
+func (m *Manifest) HasTrustedContext() bool {
+	return m != nil && len(m.TrustedContext.Tools) > 0
+}
+
 // RequiresTrustedContext reports whether a tool (in any spelling the host and
 // the sidecar use) is declared as requiring the envelope.
 func (m *Manifest) RequiresTrustedContext(tool string) bool {

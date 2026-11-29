@@ -124,6 +124,15 @@ func TestVerificationRefusesForeignPluginAndTool(t *testing.T) {
 	if len(audit.entries) != 3 || audit.entries[0].Result != VerifyResultRefused {
 		t.Fatalf("audit = %+v", audit.entries)
 	}
+	// An audience mismatch never attributes the row to the token's plugin: the
+	// verified PluginID stays empty and the claims are recorded separately.
+	first := audit.entries[0]
+	if first.PluginID != "" || first.Tool != "" || first.ToolCallID != "" {
+		t.Fatalf("unverified audit attributed a plugin: %+v", first)
+	}
+	if first.ClaimedPluginID != "demo.plugin" || first.RequestedPluginID != "other.plugin" {
+		t.Fatalf("claimed/requested ids = %+v", first)
+	}
 }
 
 func TestVerificationRefusesExpiredToken(t *testing.T) {
@@ -196,10 +205,18 @@ func TestVerificationHTTPHandler(t *testing.T) {
 	if recorder.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("GET status = %d, want 405", recorder.Code)
 	}
-	// Response bodies never echo the token or a signature.
+	// Response bodies never echo the token or a signature. The audit row's
+	// TokenID is a short hash id, never the token itself.
 	for _, recorded := range audit.entries {
-		if strings.Contains(recorded.TokenID, token) {
-			t.Fatal("audit contains the token")
+		serialized, err := json.Marshal(recorded)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(serialized), token) {
+			t.Fatal("the audit row contains the token")
+		}
+		if recorded.TokenID == token {
+			t.Fatalf("token id equals the token")
 		}
 	}
 }

@@ -13,8 +13,11 @@ any plugin that must attribute a side effect to a real caller.
 
 ## What Changes
 
-- **BREAKING**: sidecar `tools/call` carries a host-signed
-  `keel.invocation` envelope in MCP `_meta`. The model never supplies it.
+- **BREAKING**: sidecar `tools/call` for a tool declared in
+  `trusted_context.tools` carries a host-signed `keel.invocation` envelope in
+  MCP `_meta`. The model never supplies it. Legacy tools that do not require
+  context may be called without an envelope (identity arguments are still
+  stripped).
 - Envelope fields: tenant, Bot, account, session, run, tool call/request id,
   plugin id/tool, effective permission keys/scopes, expiry, nonce and signature.
 - The host strips identity-looking fields from model arguments (or refuses

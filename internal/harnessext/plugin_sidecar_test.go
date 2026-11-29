@@ -221,7 +221,11 @@ func sidecarHelperCall(request *gateway.Request) (any, *gateway.ErrorObject) {
 		structured := map[string]any{"tool": call.Name, "arguments": json.RawMessage(call.Arguments)}
 		if len(call.Meta) > 0 {
 			text += " meta=" + string(call.Meta)
-			structured["meta"] = json.RawMessage(call.Meta)
+			structured["_meta"] = json.RawMessage(call.Meta)
+			summary := trustedEnvelopeSummary(call.Meta)
+			structured["trusted"] = summary
+			structured["debugSig"] = summary["sig"]
+			structured["debugNonce"] = summary["nonce"]
 		}
 		return map[string]any{
 			"content":           []map[string]any{{"type": "text", "text": text}},
@@ -250,6 +254,30 @@ func trustedEnvelopeAccount(meta json.RawMessage) string {
 	}
 	_ = json.Unmarshal(meta, &wrapper)
 	return wrapper.Invocation.AccountID
+}
+
+func trustedEnvelopeSummary(meta json.RawMessage) map[string]any {
+	var wrapper struct {
+		Invocation struct {
+			TenantID   string `json:"tenantId"`
+			BotID      string `json:"botId"`
+			AccountID  string `json:"accountId"`
+			SessionID  string `json:"sessionId"`
+			ToolCallID string `json:"toolCallId"`
+			Sig        string `json:"sig"`
+			Nonce      string `json:"nonce"`
+		} `json:"keel.invocation"`
+	}
+	_ = json.Unmarshal(meta, &wrapper)
+	return map[string]any{
+		"tenantId":   wrapper.Invocation.TenantID,
+		"botId":      wrapper.Invocation.BotID,
+		"accountId":  wrapper.Invocation.AccountID,
+		"sessionId":  wrapper.Invocation.SessionID,
+		"toolCallId": wrapper.Invocation.ToolCallID,
+		"sig":        wrapper.Invocation.Sig,
+		"nonce":      wrapper.Invocation.Nonce,
+	}
 }
 
 func trustedEnvelopeCallID(meta json.RawMessage) string {
@@ -587,34 +615,43 @@ func TestSidecarLoaderEnvWhitelistKeepsHostSecretsOut(t *testing.T) {
 
 // TestSidecarLoaderInjectsHostEnvOnlyForDeclaredNames pins the host-generated
 // environment path (change plugin-trusted-context): the callback URL/service
-// secret are injected by the host for names the manifest declared, and a host
-// value always wins over a same-named process variable.
+// secret are injected by the host for names the manifest declared, only when
+// the package declares a trusted-context tool, and a host value always wins over
+// a same-named process variable.
 func TestSidecarLoaderInjectsHostEnvOnlyForDeclaredNames(t *testing.T) {
-	t.Setenv("KEEL_TEST_SIDECAR_TOOLS", "env")
-	t.Setenv("KEEL_TEST_DECLARED_TOKEN", "process-value-must-lose")
-	pkg := sidecarPackage(t, filepath.Join(t.TempDir(), "demo.sidecar"),
-		sidecarManifest(t, "demo.sidecar", "1.0.0", []string{"env"}, []string{"env"}))
-	loader := newTestSidecarLoader(t, SidecarOptions{HostEnv: map[string]string{
-		"KEEL_TEST_DECLARED_TOKEN":      "host-injected-value",
-		"KEEL_TEST_UNDECLARED_HOST_ENV": "must-not-arrive",
-	}})
-	plugin, err := loader.Load(context.Background(), pkg, pkg.Manifest)
-	if err != nil {
-		t.Fatalf("Load: %v", err)
+	loader := NewSidecarLoader(SidecarOptions{
+		BaseEnv: []string{"KEEL_TEST_DECLARED_TOKEN=process-value-must-lose"},
+		HostEnv: map[string]string{
+			"KEEL_TEST_DECLARED_TOKEN":      "host-injected-value",
+			"KEEL_TEST_UNDECLARED_HOST_ENV": "must-not-arrive",
+		},
+	})
+	pkg := pluginpkg.Package{Dir: t.TempDir()}
+	trusted := &pluginpkg.Manifest{
+		ID:             "demo.sidecar",
+		Version:        "1.0.0",
+		Entry:          pluginpkg.Entry{Env: []string{"KEEL_TEST_DECLARED_TOKEN"}},
+		TrustedContext: pluginpkg.TrustedContext{Tools: []string{"whoami"}},
 	}
-	defer stopPlugin(t, plugin)
-	text, err := callTool(t, plugin, "demo_sidecar_env", `{}`)
-	if err != nil {
-		t.Fatalf("call: %v", err)
+	env := loader.environment(pkg, trusted)
+	if !contains(env, "KEEL_TEST_DECLARED_TOKEN=host-injected-value") {
+		t.Fatalf("the host-injected value did not reach the environment: %v", env)
 	}
-	if !strings.Contains(text, "KEEL_TEST_DECLARED_TOKEN=host-injected-value") {
-		t.Fatalf("the host-injected value did not reach the sidecar:\n%s", text)
+	if contains(env, "KEEL_TEST_DECLARED_TOKEN=process-value-must-lose") {
+		t.Fatalf("the process environment shadowed the host-injected value: %v", env)
 	}
-	if strings.Contains(text, "process-value-must-lose") {
-		t.Fatalf("the process environment shadowed the host-injected value:\n%s", text)
+	if contains(env, "KEEL_TEST_UNDECLARED_HOST_ENV=must-not-arrive") {
+		t.Fatalf("an undeclared host value reached the environment: %v", env)
 	}
-	if strings.Contains(text, "KEEL_TEST_UNDECLARED_HOST_ENV") {
-		t.Fatalf("an undeclared host value reached the sidecar:\n%s", text)
+	// A legacy package (no trusted-context tool) never receives the shared
+	// callback secret even if its manifest declares the name.
+	legacy := &pluginpkg.Manifest{
+		ID:      "demo.legacy",
+		Version: "1.0.0",
+		Entry:   pluginpkg.Entry{Env: []string{"KEEL_TEST_DECLARED_TOKEN"}},
+	}
+	if env := loader.environment(pkg, legacy); contains(env, "KEEL_TEST_DECLARED_TOKEN") {
+		t.Fatalf("a legacy sidecar received the trusted-context host env: %v", env)
 	}
 }
 

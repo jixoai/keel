@@ -789,6 +789,11 @@ func (m *Manager) resolveActiveTool(pluginID, tool string) (activeTool, error) {
 //
 // A refusal is a *PermissionDeniedError and leaves an audit row. A name nothing
 // provides is not a permission decision and is reported as an unknown tool.
+//
+// This entry point (the plugin UI bridge, chat commands) does not stamp
+// agentcore.ToolRunScope. A trusted-context sidecar tool invoked here therefore
+// refuses with no_principal; only the model run path stamps the scope the
+// envelope needs. Legacy tools are unaffected.
 func (m *Manager) InvokePluginTool(ctx context.Context, pluginID, tool string, args json.RawMessage) (json.RawMessage, error) {
 	result, err := m.InvokeToolResult(ctx, pluginID, tool, args)
 	if err != nil {

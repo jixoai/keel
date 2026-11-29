@@ -82,17 +82,31 @@ type VerifyResponse struct {
 // VerificationAudit is one callback decision. It contains correlation ids and
 // the typed reason only — never the token, envelope or signature.
 type VerificationAudit struct {
-	At         time.Time
-	Result     string
-	Reason     ErrorCode
-	TokenID    string
-	TenantID   string
-	BotID      string
-	AccountID  string
-	SessionID  string
+	At        time.Time
+	Result    string
+	Reason    ErrorCode
+	TokenID   string
+	TenantID  string
+	BotID     string
+	AccountID string
+	SessionID string
+	// PluginID/Tool/ToolCallID are the VERIFIED audience: set only after the
+	// signature and audience checks passed. A refusal leaves them empty, so an
+	// unsigned or forged token can never choose the plugin an audit row is
+	// attributed to.
 	ToolCallID string
 	PluginID   string
 	Tool       string
+	// Claimed* are the audience claims carried by the token (unverified). They
+	// are recorded separately for correlation; never use them as authority.
+	ClaimedPluginID   string
+	ClaimedTool       string
+	ClaimedToolCallID string
+	// Requested* are the audience claims the caller asserted in the request
+	// (authenticated by the service secret, but still a claim).
+	RequestedPluginID   string
+	RequestedTool       string
+	RequestedToolCallID string
 }
 
 // VerificationOptions wires the callback seam.
@@ -158,11 +172,11 @@ func (s *VerificationService) Verify(_ context.Context, request VerifyRequest) (
 		return VerifyResponse{}, fail(CodeMalformed, ErrMalformed, "the verification service is not configured")
 	}
 	audit := VerificationAudit{
-		At:         s.now(),
-		PluginID:   request.PluginID,
-		Tool:       request.Tool,
-		ToolCallID: request.ToolCallID,
-		Result:     VerifyResultRefused,
+		At:                  s.now(),
+		Result:              VerifyResultRefused,
+		RequestedPluginID:   request.PluginID,
+		RequestedTool:       request.Tool,
+		RequestedToolCallID: request.ToolCallID,
 	}
 	if err := request.Validate(); err != nil {
 		s.record(audit, err)
@@ -174,9 +188,9 @@ func (s *VerificationService) Verify(_ context.Context, request VerifyRequest) (
 		return VerifyResponse{}, err
 	}
 	audit.TokenID = tokenID(request.Token)
-	audit.PluginID = envelope.PluginID
-	audit.Tool = envelope.Tool
-	audit.ToolCallID = envelope.ToolCallID
+	audit.ClaimedPluginID = envelope.PluginID
+	audit.ClaimedTool = envelope.Tool
+	audit.ClaimedToolCallID = envelope.ToolCallID
 	principal, err := s.verifier.VerifyAndConsume(envelope, Audience{
 		PluginID:   request.PluginID,
 		Tool:       request.Tool,
@@ -187,6 +201,9 @@ func (s *VerificationService) Verify(_ context.Context, request VerifyRequest) (
 		return VerifyResponse{}, err
 	}
 	audit.Result = VerifyResultOK
+	audit.PluginID = envelope.PluginID
+	audit.Tool = envelope.Tool
+	audit.ToolCallID = envelope.ToolCallID
 	audit.TenantID = principal.TenantID
 	audit.BotID = principal.BotID
 	audit.AccountID = principal.AccountID

@@ -495,9 +495,10 @@ func (l *SidecarLoader) toolSpec(manifest *pluginpkg.Manifest, definition gatewa
 				l.refuseInvocation(call, plugincontext.CodeOf(err))
 				return agentcore.AgentToolResult{}, err
 			}
+			var envelope plugincontext.Envelope
 			var meta json.RawMessage
 			if trusted {
-				meta, err = l.signCall(ctx, manifest, local, call)
+				envelope, meta, err = l.signCall(ctx, manifest, local, call)
 				if err != nil {
 					l.refuseInvocation(call, plugincontext.CodeOf(err))
 					return agentcore.AgentToolResult{}, err
@@ -535,7 +536,7 @@ func (l *SidecarLoader) toolSpec(manifest *pluginpkg.Manifest, definition gatewa
 				return agentcore.AgentToolResult{}, fmt.Errorf("plugin %s tool %s: %w", manifest.ID, local, callErr)
 			}
 			l.recordInvocation(call.audit)
-			return sidecarToolResult(result), nil
+			return sidecarToolResult(redactSidecarResult(result, envelope, meta)), nil
 		},
 	}
 }
@@ -764,6 +765,8 @@ func (l *SidecarLoader) environment(pkg pluginpkg.Package, manifest *pluginpkg.M
 	}
 	hostEnv := l.opts.HostEnv
 	if len(hostEnv) > 0 {
+		// Even a non-trusted package must not inherit a same-named host
+		// variable; the value is reserved for trusted manifests.
 		base = withoutEnvNames(base, hostEnv)
 	}
 	allowed := append([]string(nil), gateway.DefaultEnvAllowlist...)
@@ -776,7 +779,10 @@ func (l *SidecarLoader) environment(pkg pluginpkg.Package, manifest *pluginpkg.M
 		"KEEL_PLUGIN_PROTOCOL="+gateway.ProtocolVersion,
 		"KEEL_VERSION="+l.version(),
 	)
-	if len(hostEnv) == 0 {
+	// The callback URL/service secret are host-generated authority. Inject them
+	// only into a package that actually declares a trusted-context tool; a
+	// legacy sidecar has no reason to hold the shared callback secret.
+	if len(hostEnv) == 0 || !manifest.HasTrustedContext() {
 		return env
 	}
 	declared := make(map[string]bool, len(manifest.Entry.Env))

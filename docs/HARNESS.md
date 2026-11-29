@@ -196,9 +196,13 @@ keel version
   `_meta`。sidecar 的 `capabilities.trusted_context` 是激活期协商项；声明了
   `trusted_context.tools` 的插件在没有该能力时激活失败（`ErrPluginTrustedContext`），不会退化
   成只传参数。
-- 模型参数里的 `_meta`/`keel.invocation` 被类型化拒绝；身份键（`tenantId/botId/accountId/
-  sessionId/...`）在派发前剥离。审计行 `plugin_audit action=invoke` 记录
+- 模型参数里的 `_meta`/`keel.invocation`（大小写/分隔符变体、任意深度）被类型化拒绝；身份键
+  在任意对象深度剥离。审计行 `plugin_audit action=invoke` 记录
   tenant/Bot/account/session/toolCallId/plugin/tool/trusted/reason，不记录信封或签名。
+- trusted 工具目前只在模型 run 路径可用（runner 盖 `ToolRunScope`）；插件 UI 桥 / 聊天命令
+  经 `Manager.InvokePluginTool` 调用时没有 scope，会以 `no_principal` 拒绝。legacy 工具不受限。
+- sidecar 结果返回前会清除其中的 `keel.invocation`/`_meta` 与已知 sig/nonce，模型看不到宿主
+  信封。
 - 权限 key 仍是 3.2 的封闭 registry：清单只能收窄信封里的有效 grant，运行时不能新增 key；
   Lens SourceAccount / BU profile 等资源 ACL 留在插件内，用可信 principal 判定。
 - 校验回调 `POST /v1/plugin-context/verify`（loopback + service secret，token 一次性）由

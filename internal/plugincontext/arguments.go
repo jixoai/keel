@@ -4,42 +4,56 @@ import (
 	"bytes"
 	"encoding/json"
 	"sort"
+	"strconv"
+	"strings"
 )
 
 // Model-supplied metadata. The model may not put protocol metadata in tool
 // arguments at all: `_meta` belongs to the host, and accepting it would let a
 // prompt inject a second (forged) envelope that a sloppy sidecar might read.
-var protocolMetaKeys = map[string]bool{
-	"_meta":           true,
-	"keel.invocation": true,
-	"keelInvocation":  true,
-	"keel_invocation": true,
+//
+// Key comparison is deliberately case- and separator-insensitive. Go's JSON
+// decoder (and many other runtimes) match object members case-insensitively, so
+// a case-only variant must not slip past the exact spelling; `_`/`-`/`.` are
+// removed so `_meta`, `_Meta`, `meta`, `keel.invocation` and
+// `keel_invocation` are the same policy key.
+func IsProtocolMetaKey(name string) bool {
+	normalized := strings.ToLower(strings.TrimSpace(name))
+	normalized = strings.NewReplacer("_", "", "-", "", ".", "").Replace(normalized)
+	switch normalized {
+	case "meta", "keelinvocation":
+		return true
+	default:
+		return false
+	}
 }
 
-// Caller-identity keys. They are stripped from tool arguments before dispatch:
-// the sidecar's identity comes only from the envelope, never from a model-chosen
-// argument. Domain code that needs another session/account passes a differently
-// named target (`targetSessionId`, ...) and authorizes it in its own ACL.
-var callerIdentityKeys = map[string]bool{
-	"tenantId": true, "tenant_id": true,
-	"botId": true, "bot_id": true,
-	"accountId": true, "account_id": true,
-	"sessionId": true, "session_id": true,
-	"principalId": true, "principal_id": true,
-	"runId": true, "run_id": true,
-	"toolCallId": true, "tool_call_id": true,
-	"requestId": true, "request_id": true,
+// Caller-identity keys. They are stripped from tool arguments at every object
+// depth before dispatch: the sidecar's identity comes only from the envelope,
+// never from a model-chosen argument. Domain code that needs another
+// session/account passes a differently named target (`targetSessionId`, ...) and
+// authorizes it in its own ACL.
+func isCallerIdentityKey(name string) bool {
+	normalized := strings.ToLower(strings.TrimSpace(name))
+	normalized = strings.NewReplacer("_", "", "-", "", ".", "").Replace(normalized)
+	switch normalized {
+	case "tenantid", "botid", "accountid", "sessionid", "principalid",
+		"runid", "toolcallid", "requestid", "calleraccountid", "callerbotid":
+		return true
+	default:
+		return false
+	}
 }
 
-// MaxArgumentDepth bounds the recursive protocol-key scan. Deeper structures
-// are not scanned (a tool schema that nests 8 levels of objects is not a
-// plausible identity channel), and the top-level strip still applies.
-const MaxArgumentDepth = 8
+// MaxArgumentDepth bounds recursion. A deeper structure fails closed instead of
+// being passed through unscanned; 32 levels is far beyond any real tool schema.
+const MaxArgumentDepth = 32
 
-// SanitizeArguments removes caller identity from model tool arguments and
-// refuses protocol metadata. It returns the arguments to send to the sidecar,
-// the identity keys it stripped (sorted, for audit) and a typed error when the
-// model tried to supply `_meta`/`keel.invocation` at any depth.
+// SanitizeArguments removes caller identity from model tool arguments at every
+// object depth and refuses protocol metadata. It returns the arguments to send
+// to the sidecar, the identity paths it stripped (sorted, for audit) and a typed
+// error when the model tried to supply `_meta`/`keel.invocation` at any depth or
+// nested a structure deeper than MaxArgumentDepth.
 //
 // When nothing is stripped the original bytes are returned unchanged, so an
 // untouched call keeps its exact wire representation.
@@ -61,68 +75,118 @@ func SanitizeArguments(args json.RawMessage) (json.RawMessage, []string, error) 
 	if fields == nil {
 		fields = map[string]json.RawMessage{}
 	}
-	for name, value := range fields {
-		if protocolMetaKeys[name] {
-			return nil, nil, fail(CodeModelMeta, ErrModelMeta,
-				"tool arguments must not carry protocol metadata (%q)", name)
-		}
-		if hasProtocolKey(value, 1) {
-			return nil, nil, fail(CodeModelMeta, ErrModelMeta,
-				"tool arguments must not carry protocol metadata nested under %q", name)
-		}
+	cleanFields, changed, stripped, err := sanitizeObject(fields, 1, "")
+	if err != nil {
+		sort.Strings(stripped)
+		return nil, stripped, err
 	}
-	stripped := make([]string, 0, 4)
-	for name := range fields {
-		if callerIdentityKeys[name] {
-			delete(fields, name)
-			stripped = append(stripped, name)
-		}
-	}
-	if len(stripped) == 0 {
+	if !changed {
 		return args, nil, nil
 	}
 	sort.Strings(stripped)
-	clean, err := json.Marshal(fields)
-	if err != nil {
-		return nil, nil, fail(CodeMalformed, ErrMalformed, "encode sanitized arguments: %v", err)
+	clean, marshalErr := json.Marshal(cleanFields)
+	if marshalErr != nil {
+		return nil, stripped, fail(CodeMalformed, ErrMalformed, "encode sanitized arguments: %v", marshalErr)
 	}
 	return clean, stripped, nil
 }
 
-// hasProtocolKey scans an arbitrary JSON value for a protocol metadata key at
-// any object depth.
-func hasProtocolKey(raw json.RawMessage, depth int) bool {
+// sanitizeObject walks one JSON object. path is the dotted location used in the
+// stripped-key audit list; depth is the object's nesting level (the top-level
+// arguments object is depth 1).
+func sanitizeObject(fields map[string]json.RawMessage, depth int, path string) (map[string]json.RawMessage, bool, []string, error) {
 	if depth > MaxArgumentDepth {
-		return false
+		return nil, false, nil, fail(CodeMalformed, ErrMalformed,
+			"tool arguments exceed the maximum nesting depth (%d)", MaxArgumentDepth)
+	}
+	changed := false
+	stripped := make([]string, 0, 4)
+	for name, value := range fields {
+		childPath := name
+		if path != "" {
+			childPath = path + "." + name
+		}
+		if IsProtocolMetaKey(name) {
+			return nil, false, stripped, fail(CodeModelMeta, ErrModelMeta,
+				"tool arguments must not carry protocol metadata (%q)", childPath)
+		}
+		if isCallerIdentityKey(name) {
+			delete(fields, name)
+			stripped = append(stripped, childPath)
+			changed = true
+			continue
+		}
+		clean, childChanged, childStripped, err := sanitizeValue(value, depth+1, childPath)
+		if err != nil {
+			return nil, false, append(stripped, childStripped...), err
+		}
+		stripped = append(stripped, childStripped...)
+		if childChanged {
+			fields[name] = clean
+			changed = true
+		}
+	}
+	return fields, changed, stripped, nil
+}
+
+// sanitizeValue walks one JSON value. Scalars pass through; objects and arrays
+// are scanned (and identity keys removed) recursively.
+func sanitizeValue(raw json.RawMessage, depth int, path string) (json.RawMessage, bool, []string, error) {
+	if depth > MaxArgumentDepth {
+		return nil, false, nil, fail(CodeMalformed, ErrMalformed,
+			"tool arguments exceed the maximum nesting depth (%d)", MaxArgumentDepth)
 	}
 	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) == 0 {
-		return false
+		return raw, false, nil, nil
 	}
 	switch trimmed[0] {
 	case '{':
 		var object map[string]json.RawMessage
-		if err := json.Unmarshal(trimmed, &object); err != nil {
-			return false
+		if err := json.Unmarshal(trimmed, &object); err != nil || object == nil {
+			return raw, false, nil, nil
 		}
-		for name, value := range object {
-			if protocolMetaKeys[name] {
-				return true
-			}
-			if hasProtocolKey(value, depth+1) {
-				return true
-			}
+		clean, changed, stripped, err := sanitizeObject(object, depth, path)
+		if err != nil {
+			return nil, false, stripped, err
 		}
+		if !changed {
+			return raw, false, nil, nil
+		}
+		encoded, marshalErr := json.Marshal(clean)
+		if marshalErr != nil {
+			return nil, false, stripped, fail(CodeMalformed, ErrMalformed,
+				"encode sanitized arguments at %q: %v", path, marshalErr)
+		}
+		return encoded, true, stripped, nil
 	case '[':
 		var array []json.RawMessage
-		if err := json.Unmarshal(trimmed, &array); err != nil {
-			return false
+		if err := json.Unmarshal(trimmed, &array); err != nil || array == nil {
+			return raw, false, nil, nil
 		}
-		for _, value := range array {
-			if hasProtocolKey(value, depth+1) {
-				return true
+		changed := false
+		stripped := make([]string, 0, 2)
+		for index, value := range array {
+			clean, childChanged, childStripped, err := sanitizeValue(value, depth+1, path+"["+strconv.Itoa(index)+"]")
+			if err != nil {
+				return nil, false, append(stripped, childStripped...), err
+			}
+			stripped = append(stripped, childStripped...)
+			if childChanged {
+				array[index] = clean
+				changed = true
 			}
 		}
+		if !changed {
+			return raw, false, nil, nil
+		}
+		encoded, marshalErr := json.Marshal(array)
+		if marshalErr != nil {
+			return nil, false, stripped, fail(CodeMalformed, ErrMalformed,
+				"encode sanitized arguments at %q: %v", path, marshalErr)
+		}
+		return encoded, true, stripped, nil
+	default:
+		return raw, false, nil, nil
 	}
-	return false
 }
