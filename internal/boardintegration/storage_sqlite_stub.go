@@ -25,5 +25,5 @@ func sqliteDeclaredCapabilities() (storage.Capabilities, bool) {
 // openSQLiteBoardStorage is unreachable through New because preflightStorage
 // refuses first; it returns the same typed refusal if called directly.
 func openSQLiteBoardStorage(context.Context, Options, storageSelection) (*boardStorage, error) {
-	return nil, fmt.Errorf("boardintegration: sqlite board storage is not compiled into this build (build with -tags %s): %w", sqliteBuildTag, storage.ErrUnsupported)
+	return nil, fmt.Errorf("%w (build with -tags %s)", ErrSQLiteNotCompiled, sqliteBuildTag)
 }

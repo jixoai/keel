@@ -40,6 +40,27 @@ func TestResolveStorageOptions(t *testing.T) {
 			},
 		},
 		{
+			name:    "postgres inferred from libpq keyword dsn",
+			options: Options{DSN: "host=/var/run/postgresql dbname=keel"},
+			want: storageSelection{
+				backend: BackendPostgres, profile: ProfileCluster, dsn: "host=/var/run/postgresql dbname=keel",
+			},
+		},
+		{
+			name:    "postgres inferred from keyword dsn with password",
+			options: Options{DSN: "host=localhost dbname=keel password=s3cret"},
+			want: storageSelection{
+				backend: BackendPostgres, profile: ProfileCluster, dsn: "host=localhost dbname=keel password=s3cret",
+			},
+		},
+		{
+			name:    "postgres explicit keyword dsn",
+			options: Options{Backend: BackendPostgres, Profile: ProfileSingle, DSN: "host=localhost dbname=keel"},
+			want: storageSelection{
+				backend: BackendPostgres, profile: ProfileSingle, dsn: "host=localhost dbname=keel",
+			},
+		},
+		{
 			name:    "postgres explicit single allowed",
 			options: Options{Backend: BackendPostgres, Profile: ProfileSingle, DSN: "postgres://user@host/db"},
 			want: storageSelection{
@@ -89,29 +110,46 @@ func TestResolveStorageOptions(t *testing.T) {
 			},
 		},
 		{
-			name:    "sqlite busy timeout carries",
-			options: Options{Backend: BackendSQLite, Profile: ProfileSingle, SQLitePath: "/tmp/board.db", SQLiteBusyTimeout: 3 * time.Second},
+			name:    "sqlite scheme allows an equals in the path",
+			options: Options{Backend: BackendSQLite, Profile: ProfileSingle, DSN: "sqlite:/tmp/a=b.db"},
 			want: storageSelection{
-				backend: BackendSQLite, profile: ProfileSingle, sqlitePath: "/tmp/board.db", sqliteBusyTimeout: 3 * time.Second,
+				backend: BackendSQLite, profile: ProfileSingle, sqlitePath: "/tmp/a=b.db",
+			},
+		},
+		{
+			name:    "sqlite whole-millisecond busy timeout carries",
+			options: Options{Backend: BackendSQLite, Profile: ProfileSingle, SQLitePath: "/tmp/board.db", SQLiteBusyTimeout: 2 * time.Millisecond},
+			want: storageSelection{
+				backend: BackendSQLite, profile: ProfileSingle, sqlitePath: "/tmp/board.db", sqliteBusyTimeout: 2 * time.Millisecond,
 			},
 		},
 		{name: "no storage config", options: Options{}, errIs: ErrNotConfigured},
-		{name: "unknown backend", options: Options{Backend: "duckdb", DSN: "duckdb://x"}, fail: true},
-		{name: "unknown profile", options: Options{DSN: "postgres://x", Profile: "ha"}, fail: true},
-		{name: "unknown dsn without backend", options: Options{DSN: "host=localhost dbname=keel"}, fail: true},
-		{name: "ambiguous bare token without backend", options: Options{DSN: "board"}, fail: true},
-		{name: "sqlite url form", options: Options{DSN: "sqlite:///tmp/board.db"}, fail: true, errContains: "not a :// URL"},
-		{name: "sqlite query parameters", options: Options{DSN: "sqlite:/tmp/board.db?mode=ro"}, fail: true, errContains: "fragment or query"},
-		{name: "sqlite with postgres dsn", options: Options{Backend: BackendSQLite, Profile: ProfileSingle, DSN: "postgres://x"}, fail: true, errContains: "PostgreSQL DSN is refused"},
-		{name: "postgres backend with sqlite dsn", options: Options{Backend: BackendPostgres, DSN: "sqlite:/tmp/board.db"}, fail: true, errContains: "postgres://"},
-		{name: "sqlite with schema", options: Options{Backend: BackendSQLite, Profile: ProfileSingle, Schema: "board", SQLitePath: "/tmp/board.db"}, fail: true},
-		{name: "sqlite inferred dsn with schema", options: Options{DSN: "sqlite:/tmp/board.db", Schema: "board"}, fail: true},
-		{name: "sqlite without path", options: Options{Backend: BackendSQLite, Profile: ProfileSingle}, fail: true},
-		{name: "sqlite negative busy timeout", options: Options{Backend: BackendSQLite, Profile: ProfileSingle, SQLitePath: "/tmp/board.db", SQLiteBusyTimeout: -time.Second}, fail: true},
-		{name: "sqlite sub-millisecond busy timeout", options: Options{Backend: BackendSQLite, Profile: ProfileSingle, SQLitePath: "/tmp/board.db", SQLiteBusyTimeout: 500 * time.Microsecond}, fail: true, errContains: "at least 1ms"},
-		{name: "both dsn and path without backend", options: Options{DSN: "postgres://x", SQLitePath: "/tmp/board.db"}, fail: true},
-		{name: "postgres with sqlite path", options: Options{Backend: BackendPostgres, DSN: "postgres://x", SQLitePath: "/tmp/board.db"}, fail: true},
-		{name: "postgres with sqlite busy timeout", options: Options{DSN: "postgres://x", SQLiteBusyTimeout: time.Second}, fail: true},
+		{name: "unknown backend", options: Options{Backend: "duckdb", DSN: "duckdb://x"}, errIs: ErrInvalidStorageConfig},
+		{name: "unknown profile", options: Options{DSN: "postgres://x", Profile: "ha"}, errIs: ErrInvalidStorageConfig},
+		{name: "unknown dsn scheme", options: Options{DSN: "duckdb://x"}, errIs: ErrInvalidStorageConfig},
+		{name: "ambiguous bare token without backend", options: Options{DSN: "board"}, errIs: ErrInvalidStorageConfig},
+		{name: "sqlite url form", options: Options{DSN: "sqlite:///tmp/board.db"}, errIs: ErrInvalidStorageConfig, errContains: "not a :// URL"},
+		{name: "sqlite query parameters", options: Options{DSN: "sqlite:/tmp/board.db?mode=ro"}, errIs: ErrInvalidStorageConfig, errContains: "fragment or query"},
+		{name: "plain path with equals", options: Options{DSN: "/tmp/a=b.db"}, errIs: ErrInvalidStorageConfig, errContains: "plain SQLite path"},
+		{name: "plain path with whitespace", options: Options{DSN: "/tmp/my board.db"}, errIs: ErrInvalidStorageConfig, errContains: "whitespace"},
+		{name: "plain path with query marker", options: Options{DSN: "/tmp/a?b.db"}, errIs: ErrInvalidStorageConfig, errContains: "plain SQLite path"},
+		{name: "SQLitePath with equals", options: Options{Backend: BackendSQLite, Profile: ProfileSingle, SQLitePath: "/tmp/a=b.db"}, errIs: ErrInvalidStorageConfig, errContains: "SQLitePath"},
+		{name: "SQLitePath with whitespace", options: Options{Backend: BackendSQLite, Profile: ProfileSingle, SQLitePath: "/tmp/my board.db"}, errIs: ErrInvalidStorageConfig, errContains: "SQLitePath"},
+		{name: "SQLitePath with fragment", options: Options{Backend: BackendSQLite, Profile: ProfileSingle, SQLitePath: "/tmp/a#b.db"}, errIs: ErrInvalidStorageConfig, errContains: "SQLitePath"},
+		{name: "sqlite with postgres dsn", options: Options{Backend: BackendSQLite, Profile: ProfileSingle, DSN: "postgres://x"}, errIs: ErrMixedStorageSources},
+		{name: "sqlite with keyword dsn", options: Options{Backend: BackendSQLite, Profile: ProfileSingle, DSN: "host=localhost dbname=keel"}, errIs: ErrMixedStorageSources},
+		{name: "postgres backend with sqlite dsn", options: Options{Backend: BackendPostgres, DSN: "sqlite:/tmp/board.db"}, errIs: ErrMixedStorageSources},
+		{name: "postgres backend with plain sqlite path", options: Options{Backend: BackendPostgres, DSN: "/tmp/board.db"}, errIs: ErrMixedStorageSources},
+		{name: "sqlite with schema", options: Options{Backend: BackendSQLite, Profile: ProfileSingle, Schema: "board", SQLitePath: "/tmp/board.db"}, errIs: ErrInvalidStorageConfig},
+		{name: "sqlite inferred dsn with schema", options: Options{DSN: "sqlite:/tmp/board.db", Schema: "board"}, errIs: ErrInvalidStorageConfig},
+		{name: "sqlite without path", options: Options{Backend: BackendSQLite, Profile: ProfileSingle}, errIs: ErrInvalidStorageConfig},
+		{name: "sqlite negative busy timeout", options: Options{Backend: BackendSQLite, Profile: ProfileSingle, SQLitePath: "/tmp/board.db", SQLiteBusyTimeout: -time.Second}, errIs: ErrInvalidStorageConfig},
+		{name: "sqlite sub-millisecond busy timeout", options: Options{Backend: BackendSQLite, Profile: ProfileSingle, SQLitePath: "/tmp/board.db", SQLiteBusyTimeout: 500 * time.Microsecond}, errIs: ErrInvalidStorageConfig, errContains: "at least 1ms"},
+		{name: "sqlite fractional-millisecond busy timeout", options: Options{Backend: BackendSQLite, Profile: ProfileSingle, SQLitePath: "/tmp/board.db", SQLiteBusyTimeout: 1500 * time.Microsecond}, errIs: ErrInvalidStorageConfig, errContains: "whole number of milliseconds"},
+		{name: "both dsn and path without backend", options: Options{DSN: "postgres://x", SQLitePath: "/tmp/board.db"}, errIs: ErrMixedStorageSources},
+		{name: "keyword dsn and sqlite path", options: Options{DSN: "host=localhost dbname=keel", SQLitePath: "/tmp/board.db"}, errIs: ErrMixedStorageSources},
+		{name: "postgres with sqlite path", options: Options{Backend: BackendPostgres, DSN: "postgres://x", SQLitePath: "/tmp/board.db"}, errIs: ErrMixedStorageSources},
+		{name: "postgres with sqlite busy timeout", options: Options{DSN: "postgres://x", SQLiteBusyTimeout: time.Second}, errIs: ErrInvalidStorageConfig},
 	}
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {
@@ -140,6 +178,28 @@ func TestResolveStorageOptions(t *testing.T) {
 				t.Fatalf("selection = %+v, want %+v", got, test.want)
 			}
 		})
+	}
+}
+
+// TestOpenErrorRedactsSecrets covers both driver DSN forms. A URL password and
+// a libpq keyword password must not survive an open error, and a path passed
+// as the redaction source must not be echoed.
+func TestOpenErrorRedactsSecrets(t *testing.T) {
+	urlDSN := "postgres://user:s3cret@host/db"
+	if err := openError("open", errors.New("boom "+urlDSN), urlDSN); strings.Contains(err.Error(), "s3cret") || strings.Contains(err.Error(), urlDSN) {
+		t.Fatalf("URL DSN was not redacted: %v", err)
+	}
+	keyword := "host=/var/run/postgresql dbname=keel password=s3cret"
+	if err := openError("open", errors.New("boom "+keyword), keyword); strings.Contains(err.Error(), "s3cret") {
+		t.Fatalf("keyword password was not redacted: %v", err)
+	}
+	quoted := "host=localhost password='two words'"
+	if err := openError("open", errors.New("boom password='two words'"), quoted); strings.Contains(err.Error(), "two words") {
+		t.Fatalf("quoted keyword password was not redacted: %v", err)
+	}
+	path := "/tmp/board.db"
+	if err := openError("open", errors.New("cannot open "+path+": permission denied"), path); strings.Contains(err.Error(), path) {
+		t.Fatalf("path was not redacted: %v", err)
 	}
 }
 
@@ -183,16 +243,16 @@ func TestRequireCapabilitiesProfile(t *testing.T) {
 
 // TestNewRefusesSQLiteClusterBeforeFile is the fail-closed assembly: the
 // refusal happens before Access validation, before the adapter is opened and
-// before any SQLite file is created. The specific missing capability differs
-// by build (cross-process leases when the adapter is compiled in; the
-// build-tag refusal otherwise), but both wrap ErrUnsupported.
+// before any SQLite file is created. The specific refusal differs by build
+// (cross-process leases when the adapter is compiled in; the build-tag refusal
+// otherwise), so either typed error is accepted here.
 func TestNewRefusesSQLiteClusterBeforeFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "cluster-refused.db")
 	_, err := New(context.Background(), Options{
 		Backend: BackendSQLite, Profile: ProfileCluster, SQLitePath: path,
 	})
-	if !errors.Is(err, ErrUnsupported) {
-		t.Fatalf("cluster/SQLite New error = %v, want ErrUnsupported", err)
+	if !errors.Is(err, ErrUnsupported) && !errors.Is(err, ErrSQLiteNotCompiled) {
+		t.Fatalf("cluster/SQLite New error = %v, want ErrUnsupported or ErrSQLiteNotCompiled", err)
 	}
 	if _, statErr := os.Stat(path); !errors.Is(statErr, os.ErrNotExist) {
 		t.Fatalf("cluster/SQLite created the database file: stat err = %v", statErr)

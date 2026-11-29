@@ -44,14 +44,14 @@ func TestBoardDeploymentEnabled(t *testing.T) {
 	}
 }
 
-func TestBoardDSNPrefersTheDedicatedDSN(t *testing.T) {
+func TestBoardDSNReadsOnlyTheBoardSource(t *testing.T) {
 	t.Setenv("KEEL_BOARD_DSN", "")
-	if got := boardDSN("keel-dsn"); got != "keel-dsn" {
-		t.Fatalf("boardDSN without a dedicated DSN = %q", got)
+	if got := boardDSN(); got != "" {
+		t.Fatalf("boardDSN without a board source = %q, want empty", got)
 	}
 	t.Setenv("KEEL_BOARD_DSN", "board-dsn")
-	if got := boardDSN("keel-dsn"); got != "board-dsn" {
-		t.Fatalf("boardDSN with a dedicated DSN = %q", got)
+	if got := boardDSN(); got != "board-dsn" {
+		t.Fatalf("boardDSN with a board source = %q", got)
 	}
 }
 

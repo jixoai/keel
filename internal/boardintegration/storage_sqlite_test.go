@@ -140,6 +140,54 @@ func TestSQLiteBoardStorageMountAndRestart(t *testing.T) {
 	}
 }
 
+// TestSQLiteBoardStorageSchemeDSNs opens the factory from sqlite: and file:
+// DSNs, with the backend inferred from the scheme rather than Backend.
+func TestSQLiteBoardStorageSchemeDSNs(t *testing.T) {
+	ctx := context.Background()
+	for _, prefix := range []string{"sqlite:", "file:"} {
+		t.Run(prefix, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "board.db")
+			opts := Options{Profile: ProfileSingle, DSN: prefix + path}
+			selection, err := resolveStorageOptions(opts)
+			if err != nil {
+				t.Fatalf("resolve: %v", err)
+			}
+			if selection.backend != BackendSQLite || selection.sqlitePath != path {
+				t.Fatalf("selection = %+v, want sqlite %s", selection, path)
+			}
+			if err := preflightStorage(selection); err != nil {
+				t.Fatalf("preflight: %v", err)
+			}
+			opened, err := openBoardStorage(ctx, opts, selection)
+			if err != nil {
+				t.Fatalf("open: %v", err)
+			}
+			opened.Close()
+			if info, err := os.Stat(path); err != nil {
+				t.Fatalf("stat: %v", err)
+			} else if perm := info.Mode().Perm(); perm != 0o600 {
+				t.Fatalf("mode = %#o, want 0600", perm)
+			}
+		})
+	}
+}
+
+// TestSQLiteOpenErrorRedactsPath proves the SQLite factory passes its file
+// path to openError, so an adapter error cannot echo the storage location.
+func TestSQLiteOpenErrorRedactsPath(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "missing", "s3cret-token", "board.db")
+	opts := Options{Backend: BackendSQLite, Profile: ProfileSingle, SQLitePath: path}
+	selection, err := resolveStorageOptions(opts)
+	if err != nil {
+		t.Fatalf("resolve: %v", err)
+	}
+	if _, err := openBoardStorage(context.Background(), opts, selection); err == nil {
+		t.Fatal("open unexpectedly succeeded")
+	} else if strings.Contains(err.Error(), "s3cret-token") {
+		t.Fatalf("open error leaked the path: %v", err)
+	}
+}
+
 // TestSQLiteClusterProfileRefusedWithCapability pins the typed reason when the
 // adapter is compiled in: cluster requires cross-process leases, and SQLite
 // declares none. The refusal happens before the file exists.
@@ -167,14 +215,16 @@ func TestSQLiteClusterProfileRefusedWithCapability(t *testing.T) {
 // SQLite board file (keel identity remains PostgreSQL) and drives the real HTTP
 // task route. It restarts the Surface on the same file and reads the task back
 // through the API; a second tenant must not see it. Skips without KEEL_TEST_DSN
-// because keel's own tables are PostgreSQL in this change.
+// because keel's own tables are PostgreSQL in this change. The board file is
+// selected through an inferred sqlite: DSN so the scheme path is exercised
+// end-to-end.
 func TestSQLiteBoardMountServesTaskAndRestarts(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "mount.db")
 	env := newTestEnv(t, func(options *Options) {
-		options.Backend = BackendSQLite
+		options.Backend = ""
 		options.Profile = ProfileSingle
-		options.SQLitePath = path
-		options.DSN = ""
+		options.SQLitePath = ""
+		options.DSN = "sqlite:" + path
 		options.Schema = ""
 	})
 	if env.surf.Backend() != BackendSQLite || env.surf.Profile() != ProfileSingle {

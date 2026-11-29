@@ -149,12 +149,12 @@ commit `7813e4da67234920fb710f60fec76b5221513d7a`，tag `v0.2.0`）。board 是�
 
 ```bash
 export KEEL_BOARD_ENABLED=1          # 默认 0（关闭）：/v1/board/* 与 /webhooks/* 404 board_disabled；1 开启
-export KEEL_BOARD_DSN='postgres://…' # 可选；board 专用 DSN（postgres:// / sqlite:/file:）；空则 PG 复用 KEEL_DSN
+export KEEL_BOARD_DSN='postgres://…' # board 专用来源；PG URL/keyword DSN 或 sqlite:/file:；不继承 KEEL_DSN
 export KEEL_BOARD_SCHEMA=board       # 可选；PG-only；board 表独立 schema（不存在时自动 CREATE SCHEMA）
-export KEEL_BOARD_BACKEND=postgres   # 可选；postgres 或 sqlite；空则按 DSN scheme/SQLitePath 推断
+export KEEL_BOARD_BACKEND=postgres   # 可选；postgres 或 sqlite；空则按 board DSN scheme/SQLitePath 推断
 export KEEL_BOARD_PROFILE=cluster    # 可选；cluster（默认，要求跨进程 lease）或 single
 export KEEL_BOARD_SQLITE_PATH=/var/lib/keel/board.db # sqlite 后端路径；目录需存在
-export KEEL_BOARD_SQLITE_BUSY_TIMEOUT=5s # 可选；sqlite 写锁等待（默认 5s；最小 1ms）
+export KEEL_BOARD_SQLITE_BUSY_TIMEOUT=5s # 可选；sqlite 写锁等待（整毫秒，默认 5s）
 export KEEL_BOARD_CHANNEL_SCAN=5m    # 可选；频道 owner 关系修复间隔，负值只跑启动扫描
 export KEEL_SECRET_KEY='…'           # sync 凭据必需：32 字节；缺失时 credential=missing，sync fail closed
 export KEEL_BOARD_FILE_HOSTS=files.slack.com,api.github.com # 可选；入站文件/链接允许的 host，空=全部拒绝
@@ -174,11 +174,14 @@ export KEEL_BOARD_FILE_TIMEOUT=10s   # 可选；单个入站文件下载超时
   进 keel 的 RLS。
 - board 的 DSN 建议使用**非超级用户**角色（拥有 board 表即可；`FORCE RLS` 对 owner 生效，
   超级用户/`BYPASSRLS` 总是绕过 RLS）。`keel serve` 启动时会检查该角色并 warn（不阻断）。
-  专用库/角色用 `KEEL_BOARD_DSN`；单库单租户可复用 `KEEL_DSN`。
-- **后端选择（fail closed）**：`KEEL_BOARD_BACKEND` 为空时只按 DSN scheme 推断
-  （`postgres://`/`postgresql://` -> postgres；`sqlite:`/`file:`/path -> sqlite）；
-  未知 scheme 或同时给 DSN/SQLitePath 会报错。**`KEEL_BOARD_ENABLED=1` 但没有任何
-  board DSN/backend 时，board 保持 disabled，不会默认连 PostgreSQL。**
+  专用库/角色用 `KEEL_BOARD_DSN`；单库单租户也需显式设
+  `KEEL_BOARD_DSN=$KEEL_DSN`，board 不会自动复用 `KEEL_DSN`。
+- **后端选择（fail closed）**：board 默认 disabled，只有 `KEEL_BOARD_DSN` /
+  `KEEL_BOARD_BACKEND` / `KEEL_BOARD_SQLITE_PATH` 至少一个 board 专用来源才启用；
+  **绝不继承 `KEEL_DSN`**（要与 keel 同库显式设 `KEEL_BOARD_DSN=$KEEL_DSN`）。
+  `KEEL_BOARD_BACKEND` 为空时只按 DSN scheme 推断（`postgres://`/`postgresql://`/
+  libpq keyword DSN -> postgres；`sqlite:`/`file:`/path -> sqlite）；未知 scheme、
+  未转义的 `=`/空白/`?`/`#` path 或同时给两个来源会报错。
 - **SQLite（board-only，单进程）**：`KEEL_BOARD_BACKEND=sqlite` 需要
   `KEEL_BOARD_PROFILE=single` 和 `KEEL_BOARD_SQLITE_PATH`（或 `sqlite:`/`file:` DSN）；
   `KEEL_BOARD_SCHEMA` 在 sqlite 后端会被拒绝而不是忽略。board 适配器创建 0600 文件、

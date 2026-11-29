@@ -7,13 +7,17 @@
 The runtime MUST select exactly one storage backend from explicit configuration
 (DSN scheme or an equivalent typed setting). An empty backend MUST NOT default
 to PostgreSQL: it MUST be inferred only from a recognized DSN scheme
-(`postgres://`/`postgresql://` or `sqlite:`/`file:`/path) or return a typed
-not-configured error. If an enabled host supplied no storage configuration at
-all, the board MUST stay disabled rather than open PostgreSQL. Unknown backends,
-unknown schemes, and mixed sources MUST fail startup with a typed error before
-any adapter is opened. There MUST be no silent fallback to PostgreSQL, SQLite or
-an in-memory store, and an existing database whose schema/format does not belong
-to the selected dialect MUST be refused rather than overwritten.
+(`postgres://`/`postgresql://`/a libpq keyword DSN or `sqlite:`/`file:`/a
+path-safe file path) or return a typed not-configured error. The board mount
+MUST NOT inherit the host's core DSN: enabling it requires a board-specific
+source (`KEEL_BOARD_DSN`, `KEEL_BOARD_BACKEND` or `KEEL_BOARD_SQLITE_PATH`, or
+an explicit Options value). If an enabled host supplied no board-specific
+storage configuration, the board MUST stay disabled rather than open
+PostgreSQL. Unknown backends, unknown schemes, ambiguous plain paths and mixed
+sources MUST fail startup with a typed error before any adapter is opened. There
+MUST be no silent fallback to PostgreSQL, SQLite or an in-memory store, and an
+existing database whose schema/format does not belong to the selected dialect
+MUST be refused rather than overwritten.
 
 #### Scenario: unknown backend
 - **WHEN** the configured storage backend is not `postgres` or `sqlite`
@@ -21,17 +25,19 @@ to the selected dialect MUST be refused rather than overwritten.
   supported backends
 
 #### Scenario: empty backend never defaults to PostgreSQL
-- **WHEN** an enabled board has no backend and no board DSN/path
+- **WHEN** an enabled board has no board-specific backend/DSN/path
 - **THEN** the mount reports a typed not-configured condition and the board stays
   disabled
+- **AND** a non-empty host/core DSN alone does not enable it
 - **AND** no PostgreSQL connection is opened
 
 #### Scenario: backend inferred from the DSN scheme
-- **WHEN** the backend is empty and the DSN is `postgres://…` or
-  `sqlite:/…`/`file:/…`/a path
+- **WHEN** the backend is empty and the DSN is `postgres://…`,
+  `postgresql://…`, a libpq keyword DSN, or `sqlite:/…`/`file:/…`/a path-safe
+  path
 - **THEN** the matching backend is selected before open
-- **AND** a PostgreSQL DSN plus a SQLite path, or an unknown scheme, is a typed
-  error
+- **AND** a PostgreSQL DSN plus a SQLite path, an unknown scheme, or a plain
+  path containing `=`/whitespace/`?`/`#` is a typed error
 
 
 #### Scenario: no cross-dialect wonder

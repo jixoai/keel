@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -664,7 +665,28 @@ func openError(what string, err error, dsn string) error {
 			text = strings.ReplaceAll(text, password, "[redacted]")
 		}
 	}
+	text = redactKeywordPassword(text, dsn)
 	return fmt.Errorf("boardintegration: %s: %s", what, text)
+}
+
+// keywordPasswordPattern finds a libpq keyword DSN password, including a
+// quoted value with spaces.
+var keywordPasswordPattern = regexp.MustCompile(`(?i)password\s*=\s*('([^']*)'|"([^"]*)"|([^\s]+))`)
+
+// redactKeywordPassword removes a libpq keyword DSN's password value from a
+// driver error. url.Parse does not see "password=..." in a keyword connection
+// string, so a misclassified source could otherwise echo the secret.
+func redactKeywordPassword(text, dsn string) string {
+	if dsn == "" || strings.Contains(dsn, "://") {
+		return text
+	}
+	for _, match := range keywordPasswordPattern.FindAllStringSubmatch(dsn, -1) {
+		value := strings.Trim(match[1], `'"`)
+		if value != "" {
+			text = strings.ReplaceAll(text, value, "[redacted]")
+		}
+	}
+	return text
 }
 
 // RoleBypassesRLS reports whether the board DSN's current role is a superuser

@@ -40,46 +40,54 @@ not linked without the build tag.
 | `go vet ./internal/boardintegration ./cmd/keel ./internal/architecture ./internal/pluginstore` | 0 | no output |
 | `go vet -tags keel_board_sqlite ./internal/boardintegration ./cmd/keel` | 0 | no output |
 
-## P1 review follow-up (empty backend never defaults to PostgreSQL)
+## P1 review follow-up (explicit board source, no host-DSN inheritance)
 
 - `resolveStorageOptions` no longer maps `Backend=""` to PostgreSQL. An empty
-  backend is inferred only from `postgres://`/`postgresql://`,
-  `sqlite:`/`file:`/a path-like DSN, or `SQLitePath`; no source returns the
-  typed `ErrNotConfigured`. Unknown schemes and mixed sources (PostgreSQL DSN +
-  SQLite path, both DSN and path) are typed errors before open.
-- `newBoardWiring` maps `ErrNotConfigured` to disabled handlers, so
-  `KEEL_BOARD_ENABLED=1` with no board storage keeps the board disabled instead
-  of opening PostgreSQL. `TestBoardEnabledWithoutStorageIsDisabled` pins it;
-  `TestResolveStorageOptions`/`TestNewWithoutStorageIsNotConfigured` pin the
-  resolver; `TestBoardStorageConfigFromEnv` pins the env mapping (KEEL_BOARD_DSN
-  wins; SQLite does not inherit keel's PG DSN).
-- Existing PG deployments that supply `postgres://` still infer PostgreSQL
-  under the cluster profile (`TestBoardSurfaceInfersPostgresFromDSN`).
+  backend is inferred only from `postgres://`/`postgresql://`, a libpq keyword
+  DSN, `sqlite:`/`file:`/a path-safe path, or `SQLitePath`; no board source
+  returns the typed `ErrNotConfigured`. Unknown backends/schemes return
+  `ErrInvalidStorageConfig`; two sources or a backend/source contradiction
+  return `ErrMixedStorageSources`; all before open.
+- The board mount requires a board-specific source. `cmd/keel` no longer falls
+  back to `KEEL_DSN`; `boardDSN()` reads only `KEEL_BOARD_DSN`.
+  `TestBoardEnabledWithOnlyKeelDSNIsDisabled` passes a non-empty keel DSN and
+  proves disabled; `TestBoardDSNReadsOnlyTheBoardSource` pins the env source;
+  `TestBoardStorageConfigFromEnv` pins the mapper; `TestBoardServeOptions...`
+  now sets `KEEL_BOARD_DSN` explicitly. README/RUNBOOK/spec state the same.
+- Libpq keyword DSNs (`host=/var/run/postgresql dbname=keel`) are recognized as
+  PostgreSQL for inference and for explicit `BackendPostgres`. Plain SQLite
+  paths containing `=`/whitespace/`?`/`#` are rejected; `sqlite:`/`file:`
+  remain the escape hatch. `TestResolveStorageOptions` covers both.
+- SQLite open errors pass the file path to `openError`; `openError` also
+  redacts a libpq keyword `password=` value. Tests:
+  `TestOpenErrorRedactsSecrets`, `TestSQLiteOpenErrorRedactsPath`.
+- Whole-millisecond busy timeouts are required (`1500us` fails, `2ms` passes).
+  The default-build refusal is a typed `ErrSQLiteNotCompiled` (not a capability
+  claim); the tagged cluster refusal remains `ErrUnsupported:
+  cross_process_leases`.
 - Architecture guard widened: `packageGraphWithTests` uses
   `go list -deps -test` and merges `TestImports`/`XTestImports`.
   `TestSuperagentDoesNotImportBoardAdaptersOrDrivers` forbids the board
   `pgadapter`/`sqliteadapter` packages and `modernc.org/sqlite` by prefix,
   including test deps; domain `board/store`/`storage` types stay allowed because
   the board service contract carries them.
-- RUNBOOK now documents SQLite backup/checkpoint (`.backup`/`VACUUM INTO`,
-  cold copy of db+wal+shm, 0700/0600) and points at board v0.2.0
-  `docs/SQLITE.md`; README states attachments and sync-entry/credential config
-  remain Keel PostgreSQL.
+- RUNBOOK documents SQLite backup/checkpoint (`.backup`/`VACUUM INTO`, cold copy
+  of db+wal+shm, 0700/0600) and points at board v0.2.0 `docs/SQLITE.md`; README
+  states attachments and sync-entry/credential config remain Keel PostgreSQL.
 - Optional P2s: the SQLite owner reconciler filters the two event kinds before
   JSON decoding, `TestSQLiteBoardMountServesTaskAndRestarts` deletes both an
-  explicit and an implicit channel owner and proves both are repaired, and the
-  sub-millisecond/negative SQLite busy timeout is refused instead of silently
-  widened.
+  explicit and an implicit channel owner and proves both are repaired, and
+  `sqlite:`/`file:` DSNs are exercised end-to-end.
 
 ## PostgreSQL regression (unchanged suite through the new interfaces)
 
 ```text
 $ KEEL_TEST_DSN='postgres://kzf@localhost:5432/keel_v06_test?sslmode=disable' \
     go test -count=1 ./internal/boardintegration ./cmd/keel ./internal/architecture ./internal/pluginstore
-ok  github.com/jixoai/keel/internal/boardintegration  33.875s
-ok  github.com/jixoai/keel/cmd/keel                    17.643s
-ok  github.com/jixoai/keel/internal/architecture        9.083s
-ok  github.com/jixoai/keel/internal/pluginstore         0.302s
+ok  github.com/jixoai/keel/internal/boardintegration  30.061s
+ok  github.com/jixoai/keel/cmd/keel                    15.859s
+ok  github.com/jixoai/keel/internal/architecture        7.505s
+ok  github.com/jixoai/keel/internal/pluginstore         0.112s
 exit=0
 ```
 
@@ -88,40 +96,44 @@ The same suite with the SQLite variant compiled in:
 ```text
 $ KEEL_TEST_DSN='postgres://kzf@localhost:5432/keel_v06_test?sslmode=disable' \
     go test -tags keel_board_sqlite -count=1 ./internal/boardintegration ./cmd/keel
-ok  github.com/jixoai/keel/internal/boardintegration  36.180s
-ok  github.com/jixoai/keel/cmd/keel                    21.362s
+ok  github.com/jixoai/keel/internal/boardintegration  28.052s
+ok  github.com/jixoai/keel/cmd/keel                    13.219s
 exit=0
 
 $ KEEL_TEST_DSN='...' go test -race -tags keel_board_sqlite -count=1 \
     ./internal/boardintegration ./cmd/keel ./internal/architecture
-ok  github.com/jixoai/keel/internal/boardintegration  122.453s
-ok  github.com/jixoai/keel/cmd/keel                    155.910s
-ok  github.com/jixoai/keel/internal/architecture       15.456s
+ok  github.com/jixoai/keel/internal/boardintegration  65.118s
+ok  github.com/jixoai/keel/cmd/keel                    85.913s
+ok  github.com/jixoai/keel/internal/architecture       13.890s
 exit=0
 ```
 
 `TestBoardSurfaceInfersPostgresFromDSN` pins existing PG behavior: an
 `Options{DSN: postgres://…}` infers PostgreSQL under the cluster profile; there
-is no empty-backend default. `TestBoardStorageConfigFromEnv` pins
-`KEEL_BOARD_DSN` precedence and the SQLite no-inheritance rule.
-`TestBoardEnabledWithoutStorageIsDisabled` and
-`TestBoardDefaultOffIgnoresBackendEnv` prove a disabled mount never opens
-PostgreSQL.
+is no empty-backend default. `TestBoardStorageConfigFromEnv` pins the board-only env sources;
+`TestBoardEnabledWithOnlyKeelDSNIsDisabled` proves a non-empty keel DSN is not a
+board source; `TestBoardDefaultOffIgnoresBackendEnv` proves a disabled mount
+never opens PostgreSQL.
 
 ## SQLite board mount
 
 ```text
 $ KEEL_TEST_DSN='...' go test -tags keel_board_sqlite -count=1 \
-    -run 'TestSQLiteBoardStorageMountAndRestart|TestSQLiteClusterProfileRefusedWithCapability|TestSQLiteBoardMountServesTaskAndRestarts' \
+    -run 'TestSQLiteBoardStorageMountAndRestart|TestSQLiteBoardStorageSchemeDSNs|TestSQLiteClusterProfileRefusedWithCapability|TestSQLiteBoardMountServesTaskAndRestarts|TestSQLiteOpenErrorRedactsPath' \
     -v ./internal/boardintegration
 === RUN   TestSQLiteBoardStorageMountAndRestart
 --- PASS: TestSQLiteBoardStorageMountAndRestart (0.02s)
+=== RUN   TestSQLiteBoardStorageSchemeDSNs
+    --- PASS: TestSQLiteBoardStorageSchemeDSNs/sqlite: (0.01s)
+    --- PASS: TestSQLiteBoardStorageSchemeDSNs/file: (0.01s)
+=== RUN   TestSQLiteOpenErrorRedactsPath
+--- PASS: TestSQLiteOpenErrorRedactsPath (0.00s)
 === RUN   TestSQLiteClusterProfileRefusedWithCapability
 --- PASS: TestSQLiteClusterProfileRefusedWithCapability (0.00s)
 === RUN   TestSQLiteBoardMountServesTaskAndRestarts
---- PASS: TestSQLiteBoardMountServesTaskAndRestarts (0.21s)
+--- PASS: TestSQLiteBoardMountServesTaskAndRestarts (0.53s)
 PASS
-ok  github.com/jixoai/keel/internal/boardintegration  0.499s
+ok  github.com/jixoai/keel/internal/boardintegration  0.854s
 exit=0
 ```
 
@@ -137,10 +149,11 @@ What the tests prove:
   no database file is created. `TestNewRefusesSQLiteClusterBeforeFile` covers
   the same through `New` (and the default build's build-tag refusal), also with
   no file. `TestDefaultBuildRefusesSQLiteBeforeFile` pins the un-tagged build:
-  selecting SQLite fails with `ErrUnsupported`, names `keel_board_sqlite`, and
-  creates no file.
+  selecting SQLite fails with `ErrSQLiteNotCompiled`, names
+  `keel_board_sqlite`, and creates no file.
 - `TestSQLiteBoardMountServesTaskAndRestarts` (Keel identity on PostgreSQL):
-  mounts the full `Surface` at `Backend=sqlite`, `Profile=single`; creates a
+  mounts the full `Surface` at `Profile=single` with an inferred `sqlite:` DSN
+  (`Backend` empty); creates a
   channel and a task over HTTP, plus a task in a child channel that has no
   `channel.created` (implicit owner); reads both; proves another tenant's read
   is 404; deletes both owner relations, closes the Surface, reopens the same
@@ -205,7 +218,7 @@ exit=0
 - SQLite is single-process. The cluster profile refuses it before file
   creation; two `--profile single` processes on one file remain unsupported.
 - The default binary refuses `KEEL_BOARD_BACKEND=sqlite` with a typed
-  `ErrUnsupported` until rebuilt with `-tags keel_board_sqlite`. This is a
+  `ErrSQLiteNotCompiled` until rebuilt with `-tags keel_board_sqlite`. This is a
   packaging choice for the 4096 KiB gate, not a runtime fallback.
 - The tagged `cmd/keel` build is ~4.1 MiB larger than the default; distribution
   of that lite variant is still a Phase 2 decision.

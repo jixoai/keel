@@ -38,7 +38,7 @@ func openSQLiteBoardStorage(ctx context.Context, opts Options, selection storage
 		Path: selection.sqlitePath, BusyTimeout: selection.sqliteBusyTimeout,
 	})
 	if err != nil {
-		return nil, openError("open board store", err, "")
+		return nil, openError("open board store", err, selection.sqlitePath)
 	}
 	if err := verifyStorageCapabilities(logStore, selection.profile); err != nil {
 		logStore.Close()
@@ -50,7 +50,7 @@ func openSQLiteBoardStorage(ctx context.Context, opts Options, selection storage
 	})
 	if err != nil {
 		logStore.Close()
-		return nil, openError("open sync store", err, "")
+		return nil, openError("open sync store", err, selection.sqlitePath)
 	}
 	if err := verifyStorageCapabilities(syncStore, selection.profile); err != nil {
 		syncStore.Close()
@@ -63,7 +63,7 @@ func openSQLiteBoardStorage(ctx context.Context, opts Options, selection storage
 	if err != nil {
 		syncStore.Close()
 		logStore.Close()
-		return nil, openError("open board audit", err, "")
+		return nil, openError("open board audit", err, selection.sqlitePath)
 	}
 	if err := verifyStorageCapabilities(auditStore, selection.profile); err != nil {
 		auditStore.Close()
@@ -80,7 +80,7 @@ func openSQLiteBoardStorage(ctx context.Context, opts Options, selection storage
 	})
 	if err != nil {
 		opened.Close()
-		return nil, openError("open automation store", err, "")
+		return nil, openError("open automation store", err, selection.sqlitePath)
 	}
 	if err := verifyStorageCapabilities(automationStore, selection.profile); err != nil {
 		automationStore.Close()

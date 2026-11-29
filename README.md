@@ -183,15 +183,17 @@ env 文件路径：`FDE2E_ENV_PERSONAL`，默认取主仓根目录的 `.env.pers
   channel 的 owner（`bot-operator` 预设含 `board.read/write`，不含 `board.manage`）。
   创建频道者自动成为 owner；不可读频道返回 404，可读但无写权限返回 403。
 - **存储**：board 自己的迁移（`board_*`）在启动时幂等执行；RLS 读 `keel.tenant_id`，与 keel
-  既有的 `app.tenant_id` 策略互不覆盖。默认复用 `KEEL_DSN`；`KEEL_BOARD_DSN` 可指向专用
-  数据库/非超级用户角色，`KEEL_BOARD_SCHEMA` 可隔离 schema。`KEEL_BOARD_BACKEND` 可省略：
-  只按 DSN scheme 推断（`postgres://`/`postgresql://` -> postgres；
-  `sqlite:`/`file:`/path -> sqlite），未知或混合来源直接报错；**没有任何 board DSN/backend
-  时 board 保持 disabled，不会默认 PostgreSQL**。
+  既有的 `app.tenant_id` 策略互不覆盖。**board 默认 disabled：只有 board 专用来源
+  (`KEEL_BOARD_DSN`、`KEEL_BOARD_BACKEND` 或 `KEEL_BOARD_SQLITE_PATH`) 才启用，绝不继承
+  `KEEL_DSN`**；要与 keel 同库必须显式设 `KEEL_BOARD_DSN`。`KEEL_BOARD_DSN` 可为
+  `postgres://`/`postgresql://`、libpq keyword DSN（如 `host=/var/run/postgresql dbname=keel`）
+  或 `sqlite:`/`file:`/path；`KEEL_BOARD_BACKEND` 可省略并只按 scheme/path 推断，未知或
+  混合来源直接报错。`KEEL_BOARD_SCHEMA` 仅 PostgreSQL。
   `KEEL_BOARD_BACKEND=sqlite` + `KEEL_BOARD_PROFILE=single` + `KEEL_BOARD_SQLITE_PATH=…`
   可把 board 数据放进独立 SQLite 文件：board 适配器自建 schema、WAL/`synchronous=FULL`、
   0600 文件，每条语句带 `tenant_id`（SQLite 无 RLS）；keel 自身身份/会话仍是 PostgreSQL，
-  board 不共享 keel 的 PG 池，也不用 pgx 打开该文件。SQLite driver 只在
+  board 不共享 keel 的 PG 池，也不用 pgx 打开该文件。普通 SQLite path 不允许 `=`/空白/
+  `?`/`#`（用 `sqlite:` scheme 转义）。SQLite driver 只在
   `-tags keel_board_sqlite` 构建中链接；cluster profile 会在创建文件前以
   `storage.ErrUnsupported` 拒绝。
   SQLite 只承载 board 域数据（log、sync 队列、audit、automation）；**附件字节仍走 keel
