@@ -79,11 +79,19 @@ func ownerBotModelFromRuntime(rt *servicehost.Runtime) (botteam.ModelRef, bool) 
 	if rt == nil {
 		return botteam.ModelRef{}, false
 	}
-	if rt.Models() != nil {
-		selection := rt.Models().DefaultSelection()
+	if models := rt.Models(); models != nil {
+		selection := models.DefaultSelection()
 		if strings.TrimSpace(selection.ProviderID) != "" && strings.TrimSpace(selection.ModelID) != "" {
 			return botteam.ModelRef{ProviderID: selection.ProviderID, ModelID: selection.ModelID}, true
 		}
+		// No explicit default: use the first model the settings surface would
+		// let a user open a session with, not an arbitrary incomplete entry.
+		for _, view := range models.ModelViews() {
+			if view.Selectable && strings.TrimSpace(view.ProviderID) != "" && strings.TrimSpace(view.ModelID) != "" {
+				return botteam.ModelRef{ProviderID: view.ProviderID, ModelID: view.ModelID}, true
+			}
+		}
+		return botteam.ModelRef{}, false
 	}
 	// A zero-config local deployment has the built-in legacy/Fake model even
 	// though it has no models document. The LLM service advertises that same
