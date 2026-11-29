@@ -193,7 +193,8 @@ env 文件路径：`FDE2E_ENV_PERSONAL`，默认取主仓根目录的 `.env.pers
   可把 board 数据放进独立 SQLite 文件：board 适配器自建 schema、WAL/`synchronous=FULL`、
   0600 文件，每条语句带 `tenant_id`（SQLite 无 RLS）；keel 自身身份/会话仍是 PostgreSQL，
   board 不共享 keel 的 PG 池，也不用 pgx 打开该文件。普通 SQLite path 不允许 `=`/空白/
-  `?`/`#`（用 `sqlite:` scheme 转义）。SQLite driver 只在
+  `?`/`#`；`sqlite:`/`file:` 可保留 `=`/空白，但仍拒绝 `?`/`#`（query/fragment 一律不支持）。
+  SQLite driver 只在
   `-tags keel_board_sqlite` 构建中链接；cluster profile 会在创建文件前以
   `storage.ErrUnsupported` 拒绝。
   SQLite 只承载 board 域数据（log、sync 队列、audit、automation）；**附件字节仍走 keel

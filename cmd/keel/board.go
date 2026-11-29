@@ -37,14 +37,6 @@ func boardDeploymentEnabled() (bool, error) {
 	}
 }
 
-// boardDSN returns the board-specific PostgreSQL DSN. Keel's own DSN is never
-// inherited: a board that should use the same database sets KEEL_BOARD_DSN to
-// it explicitly. The value is used by the RLS role check only after Surface
-// resolved a PostgreSQL backend.
-func boardDSN() string {
-	return strings.TrimSpace(os.Getenv("KEEL_BOARD_DSN"))
-}
-
 // boardFileHosts reads the inbound file/link URL host allowlist. Empty is the
 // safe default: the sync host refuses every inbound URL rather than fetching an
 // arbitrary host named by a platform payload.
@@ -160,8 +152,8 @@ type boardWiring struct {
 // newBoardWiring selects the board handlers for this deployment. It is the
 // tested seam between the flag and the HTTP mux; the disabled path never opens
 // a board connection.
-func newBoardWiring(ctx context.Context, _ string, tenantID uuid.UUID, access *accesswire.Bridge, st *store.Store, logger *slog.Logger) (*boardWiring, error) {
-	return newBoardWiringWithOptions(ctx, "", tenantID, access, st, logger, nil)
+func newBoardWiring(ctx context.Context, keelDSN string, tenantID uuid.UUID, access *accesswire.Bridge, st *store.Store, logger *slog.Logger) (*boardWiring, error) {
+	return newBoardWiringWithOptions(ctx, keelDSN, tenantID, access, st, logger, nil)
 }
 
 // newBoardWiringWithOptions is newBoardWiring plus the sync wiring a serve
@@ -170,7 +162,8 @@ func newBoardWiring(ctx context.Context, _ string, tenantID uuid.UUID, access *a
 // constructing a store or a secret key.
 // The second parameter is kept for the serve call shape but is intentionally
 // ignored: a non-empty keel DSN must not enable or select board storage.
-func newBoardWiringWithOptions(ctx context.Context, _ string, tenantID uuid.UUID, access *accesswire.Bridge, st *store.Store, logger *slog.Logger, configure func(*boardintegration.Options)) (*boardWiring, error) {
+func newBoardWiringWithOptions(ctx context.Context, keelDSN string, tenantID uuid.UUID, access *accesswire.Bridge, st *store.Store, logger *slog.Logger, configure func(*boardintegration.Options)) (*boardWiring, error) {
+	_ = keelDSN
 	enabled, err := boardDeploymentEnabled()
 	if err != nil {
 		return nil, err

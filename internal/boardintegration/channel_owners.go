@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -241,6 +242,30 @@ type ChannelOwners struct {
 	// interface's tenant listing and history so no pgx handle touches the file.
 	Backend Backend
 	Logger  *slog.Logger
+
+	scanReady chan struct{}
+	scanOnce  sync.Once
+}
+
+// markInitialScan closes the startup-scan signal once. Tests use it to avoid
+// racing a deliberate relation deletion against the first repair pass.
+func (c *ChannelOwners) markInitialScan() {
+	if c.scanReady == nil {
+		return
+	}
+	c.scanOnce.Do(func() { close(c.scanReady) })
+}
+
+func (c *ChannelOwners) waitInitialScan(ctx context.Context) error {
+	if c == nil || c.scanReady == nil {
+		return nil
+	}
+	select {
+	case <-c.scanReady:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
 // GrantOwner writes the owner relation for one channel. It validates the
@@ -343,6 +368,7 @@ func (c *ChannelOwners) Run(ctx context.Context, interval time.Duration) {
 		c.Logger = slog.Default()
 	}
 	c.scan(ctx)
+	c.markInitialScan()
 	if interval < 0 {
 		return
 	}

@@ -47,6 +47,20 @@ func TestResolveStorageOptions(t *testing.T) {
 			},
 		},
 		{
+			name:    "postgres inferred from pgxpool keyword dsn",
+			options: Options{DSN: "pool_max_conns=10 host=/tmp dbname=keel"},
+			want: storageSelection{
+				backend: BackendPostgres, profile: ProfileCluster, dsn: "pool_max_conns=10 host=/tmp dbname=keel",
+			},
+		},
+		{
+			name:    "postgres inferred from pgx statement cache keyword",
+			options: Options{DSN: "statement_cache_capacity=100 host=localhost dbname=keel"},
+			want: storageSelection{
+				backend: BackendPostgres, profile: ProfileCluster, dsn: "statement_cache_capacity=100 host=localhost dbname=keel",
+			},
+		},
+		{
 			name:    "postgres inferred from keyword dsn with password",
 			options: Options{DSN: "host=localhost dbname=keel password=s3cret"},
 			want: storageSelection{
@@ -79,6 +93,34 @@ func TestResolveStorageOptions(t *testing.T) {
 			options: Options{DSN: "file:/tmp/board.db"},
 			want: storageSelection{
 				backend: BackendSQLite, profile: ProfileCluster, sqlitePath: "/tmp/board.db",
+			},
+		},
+		{
+			name:    "sqlite inferred from sqlite dsn with equals",
+			options: Options{DSN: "sqlite:/tmp/a=b.db"},
+			want: storageSelection{
+				backend: BackendSQLite, profile: ProfileCluster, sqlitePath: "/tmp/a=b.db",
+			},
+		},
+		{
+			name:    "sqlite inferred from sqlite dsn with whitespace",
+			options: Options{DSN: "sqlite:/tmp/a b.db"},
+			want: storageSelection{
+				backend: BackendSQLite, profile: ProfileCluster, sqlitePath: "/tmp/a b.db",
+			},
+		},
+		{
+			name:    "sqlite inferred from file dsn with equals",
+			options: Options{DSN: "file:/tmp/a=b.db"},
+			want: storageSelection{
+				backend: BackendSQLite, profile: ProfileCluster, sqlitePath: "/tmp/a=b.db",
+			},
+		},
+		{
+			name:    "sqlite inferred from file dsn with whitespace",
+			options: Options{DSN: "file:/tmp/a b.db"},
+			want: storageSelection{
+				backend: BackendSQLite, profile: ProfileCluster, sqlitePath: "/tmp/a b.db",
 			},
 		},
 		{
@@ -117,6 +159,13 @@ func TestResolveStorageOptions(t *testing.T) {
 			},
 		},
 		{
+			name:    "sqlite scheme allows whitespace in the path",
+			options: Options{Backend: BackendSQLite, Profile: ProfileSingle, DSN: "sqlite:/tmp/a b.db"},
+			want: storageSelection{
+				backend: BackendSQLite, profile: ProfileSingle, sqlitePath: "/tmp/a b.db",
+			},
+		},
+		{
 			name:    "sqlite whole-millisecond busy timeout carries",
 			options: Options{Backend: BackendSQLite, Profile: ProfileSingle, SQLitePath: "/tmp/board.db", SQLiteBusyTimeout: 2 * time.Millisecond},
 			want: storageSelection{
@@ -128,7 +177,12 @@ func TestResolveStorageOptions(t *testing.T) {
 		{name: "unknown profile", options: Options{DSN: "postgres://x", Profile: "ha"}, errIs: ErrInvalidStorageConfig},
 		{name: "unknown dsn scheme", options: Options{DSN: "duckdb://x"}, errIs: ErrInvalidStorageConfig},
 		{name: "ambiguous bare token without backend", options: Options{DSN: "board"}, errIs: ErrInvalidStorageConfig},
+		{name: "unknown keyword pair is not PostgreSQL", options: Options{DSN: "a=b.db"}, errIs: ErrInvalidStorageConfig, errContains: "plain SQLite path"},
+		{name: "unknown keyword token is not PostgreSQL", options: Options{DSN: "foo=bar"}, errIs: ErrInvalidStorageConfig},
+		{name: "unknown keyword pair explicit postgres", options: Options{Backend: BackendPostgres, DSN: "foo=bar"}, errIs: ErrInvalidStorageConfig},
 		{name: "sqlite url form", options: Options{DSN: "sqlite:///tmp/board.db"}, errIs: ErrInvalidStorageConfig, errContains: "not a :// URL"},
+		{name: "sqlite empty scheme path", options: Options{DSN: "sqlite:"}, errIs: ErrInvalidStorageConfig, errContains: "file path"},
+		{name: "sqlite NUL scheme path", options: Options{DSN: "sqlite:/tmp/a\x00b.db"}, errIs: ErrInvalidStorageConfig, errContains: "NUL"},
 		{name: "sqlite query parameters", options: Options{DSN: "sqlite:/tmp/board.db?mode=ro"}, errIs: ErrInvalidStorageConfig, errContains: "fragment or query"},
 		{name: "plain path with equals", options: Options{DSN: "/tmp/a=b.db"}, errIs: ErrInvalidStorageConfig, errContains: "plain SQLite path"},
 		{name: "plain path with whitespace", options: Options{DSN: "/tmp/my board.db"}, errIs: ErrInvalidStorageConfig, errContains: "whitespace"},
@@ -136,6 +190,7 @@ func TestResolveStorageOptions(t *testing.T) {
 		{name: "SQLitePath with equals", options: Options{Backend: BackendSQLite, Profile: ProfileSingle, SQLitePath: "/tmp/a=b.db"}, errIs: ErrInvalidStorageConfig, errContains: "SQLitePath"},
 		{name: "SQLitePath with whitespace", options: Options{Backend: BackendSQLite, Profile: ProfileSingle, SQLitePath: "/tmp/my board.db"}, errIs: ErrInvalidStorageConfig, errContains: "SQLitePath"},
 		{name: "SQLitePath with fragment", options: Options{Backend: BackendSQLite, Profile: ProfileSingle, SQLitePath: "/tmp/a#b.db"}, errIs: ErrInvalidStorageConfig, errContains: "SQLitePath"},
+		{name: "SQLitePath as URL", options: Options{Backend: BackendSQLite, Profile: ProfileSingle, SQLitePath: "postgres://x"}, errIs: ErrInvalidStorageConfig, errContains: "not a URL"},
 		{name: "sqlite with postgres dsn", options: Options{Backend: BackendSQLite, Profile: ProfileSingle, DSN: "postgres://x"}, errIs: ErrMixedStorageSources},
 		{name: "sqlite with keyword dsn", options: Options{Backend: BackendSQLite, Profile: ProfileSingle, DSN: "host=localhost dbname=keel"}, errIs: ErrMixedStorageSources},
 		{name: "postgres backend with sqlite dsn", options: Options{Backend: BackendPostgres, DSN: "sqlite:/tmp/board.db"}, errIs: ErrMixedStorageSources},
@@ -197,9 +252,52 @@ func TestOpenErrorRedactsSecrets(t *testing.T) {
 	if err := openError("open", errors.New("boom password='two words'"), quoted); strings.Contains(err.Error(), "two words") {
 		t.Fatalf("quoted keyword password was not redacted: %v", err)
 	}
+	for _, keyword := range []string{
+		"host=localhost PASSWORD=S3CRET",
+		"host=localhost password = 'two words'",
+		"host=localhost password=a=b",
+	} {
+		secret := "S3CRET"
+		if strings.Contains(strings.ToLower(keyword), "two words") {
+			secret = "two words"
+		} else if strings.Contains(keyword, "a=b") {
+			secret = "a=b"
+		}
+		if err := openError("open", errors.New("boom "+secret), keyword); strings.Contains(err.Error(), secret) {
+			t.Fatalf("keyword password edge case was not redacted: %v", err)
+		}
+	}
 	path := "/tmp/board.db"
 	if err := openError("open", errors.New("cannot open "+path+": permission denied"), path); strings.Contains(err.Error(), path) {
 		t.Fatalf("path was not redacted: %v", err)
+	}
+	for _, relative := range []string{"./s3cret-relative/board.db", "../s3cret-parent/board.db"} {
+		absolute, err := filepath.Abs(relative)
+		if err != nil {
+			t.Fatalf("abs %s: %v", relative, err)
+		}
+		if redacted := openError("open", errors.New("cannot open "+absolute), relative); strings.Contains(redacted.Error(), "s3cret") {
+			t.Fatalf("absolute form of %s was not redacted: %v", relative, redacted)
+		}
+	}
+}
+
+// TestSQLiteSchemePathRejectsDirectory proves scheme inference does not skip
+// the target type check just because the path came from sqlite:/file:.
+func TestSQLiteSchemePathRejectsDirectory(t *testing.T) {
+	dir := t.TempDir()
+	for _, dsn := range []string{"sqlite:" + dir, "file:" + dir} {
+		if _, err := resolveStorageOptions(Options{DSN: dsn}); !errors.Is(err, ErrInvalidStorageConfig) {
+			t.Fatalf("%s directory error = %v, want ErrInvalidStorageConfig", dsn, err)
+		}
+	}
+}
+
+// TestPreflightEmptySelectionIsNotConfigured keeps a zero selection from
+// reaching an adapter with an empty dialect.
+func TestPreflightEmptySelectionIsNotConfigured(t *testing.T) {
+	if err := preflightStorage(storageSelection{}); !errors.Is(err, ErrNotConfigured) {
+		t.Fatalf("preflight error = %v, want ErrNotConfigured", err)
 	}
 }
 

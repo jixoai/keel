@@ -100,6 +100,9 @@ func TestBoardServeOptionsReachTheRuntimeProviderGate(t *testing.T) {
 		t.Fatal("no surface")
 	}
 	t.Cleanup(wiring.Surface.Close)
+	if wiring.Surface.DSN() != dsn {
+		t.Fatalf("surface DSN = %q, want the effective options DSN", wiring.Surface.DSN())
+	}
 
 	body, _ := json.Marshal(map[string]any{
 		"key": "slack", "platform": "slack",

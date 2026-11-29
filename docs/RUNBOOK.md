@@ -181,7 +181,7 @@ export KEEL_BOARD_FILE_TIMEOUT=10s   # 可选；单个入站文件下载超时
   **绝不继承 `KEEL_DSN`**（要与 keel 同库显式设 `KEEL_BOARD_DSN=$KEEL_DSN`）。
   `KEEL_BOARD_BACKEND` 为空时只按 DSN scheme 推断（`postgres://`/`postgresql://`/
   libpq keyword DSN -> postgres；`sqlite:`/`file:`/path -> sqlite）；未知 scheme、
-  未转义的 `=`/空白/`?`/`#` path 或同时给两个来源会报错。
+  未转义的 `=`/空白 path、任何形式的 `?`/`#`（query/fragment）或同时给两个来源会报错。
 - **SQLite（board-only，单进程）**：`KEEL_BOARD_BACKEND=sqlite` 需要
   `KEEL_BOARD_PROFILE=single` 和 `KEEL_BOARD_SQLITE_PATH`（或 `sqlite:`/`file:` DSN）；
   `KEEL_BOARD_SCHEMA` 在 sqlite 后端会被拒绝而不是忽略。board 适配器创建 0600 文件、

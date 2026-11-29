@@ -1104,7 +1104,7 @@ func runServe(parent context.Context, opts serveOptions) error {
 		// RLS is PostgreSQL-only. A SQLite board file must never be handed to
 		// pgx for this check (or any other): the board adapter owns it.
 		if boardSurface.Backend() == boardintegration.BackendPostgres {
-			if bypass, err := boardintegration.RoleBypassesRLS(ctx, boardDSN()); err != nil {
+			if bypass, err := boardintegration.RoleBypassesRLS(ctx, boardSurface.DSN()); err != nil {
 				log.Warn("board role privilege check failed", "detail", "row-level security may not be enforced")
 			} else if bypass {
 				log.Warn("board PostgreSQL role bypasses row-level security",

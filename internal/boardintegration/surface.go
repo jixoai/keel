@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -146,6 +147,7 @@ type Surface struct {
 	automation    AutomationStorage
 	backend       Backend
 	profile       Profile
+	dsn           string
 	owners        *ChannelOwners
 	metrics       *boardmetrics.Registry
 	identity      *Identity
@@ -291,6 +293,7 @@ func New(ctx context.Context, opts Options) (*Surface, error) {
 	owners := &ChannelOwners{
 		Store: opts.Store, Audit: opts.Access, Schema: selection.schema, DSN: selection.dsn,
 		Log: logStore, Backend: selection.backend, Logger: opts.Logger,
+		scanReady: make(chan struct{}),
 	}
 	manager := newSyncManager(boot, opts.Store, syncdb, auditStore, board, deploymentTenant, opts.SecretBox, opts.Logger, metricsRegistry, flags, opts.SyncMonitorInterval, opts.ProviderHosts)
 	manager.externalRegistry = opts.SyncRegistry != nil
@@ -318,6 +321,7 @@ func New(ctx context.Context, opts Options) (*Surface, error) {
 		automation:    automationStore,
 		backend:       selection.backend,
 		profile:       selection.profile,
+		dsn:           selection.dsn,
 		owners:        owners,
 		metrics:       metricsRegistry,
 		identity:      identity,
@@ -569,6 +573,12 @@ func (s *Surface) Backend() Backend { return s.backend }
 // Profile reports the assembled board storage profile.
 func (s *Surface) Profile() Profile { return s.profile }
 
+// DSN reports the effective board PostgreSQL DSN (empty for SQLite). The serve
+// loop uses it for the RLS role check, so an Options-injected DSN is honored
+// instead of re-reading the environment. It contains deployment credentials and
+// must not be logged or rendered.
+func (s *Surface) DSN() string { return s.dsn }
+
 // SyncStore returns the durable sync store. The tenant entry manager writes
 // the board module's local entry rows through it.
 func (s *Surface) SyncStore() SyncStorage { return s.syncdb }
@@ -658,7 +668,7 @@ func openError(what string, err error, dsn string) error {
 	}
 	text := err.Error()
 	if dsn != "" {
-		text = strings.ReplaceAll(text, dsn, "[redacted-dsn]")
+		text = redactStorageSource(text, dsn)
 	}
 	if parsed, parseErr := url.Parse(dsn); parseErr == nil && parsed.User != nil {
 		if password, ok := parsed.User.Password(); ok && password != "" {
@@ -667,6 +677,25 @@ func openError(what string, err error, dsn string) error {
 	}
 	text = redactKeywordPassword(text, dsn)
 	return fmt.Errorf("boardintegration: %s: %s", what, text)
+}
+
+// redactStorageSource removes the configured source and the absolute/clean
+// forms a driver may echo for a relative SQLite path.
+func redactStorageSource(text, source string) string {
+	text = strings.ReplaceAll(text, source, "[redacted-dsn]")
+	if strings.Contains(source, "://") {
+		return text
+	}
+	forms := []string{filepath.Clean(source)}
+	if absolute, err := filepath.Abs(source); err == nil {
+		forms = append(forms, absolute, filepath.Clean(absolute))
+	}
+	for _, form := range forms {
+		if form != "" && form != source {
+			text = strings.ReplaceAll(text, form, "[redacted-dsn]")
+		}
+	}
+	return text
 }
 
 // keywordPasswordPattern finds a libpq keyword DSN password, including a

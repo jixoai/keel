@@ -145,46 +145,54 @@ func TestSQLiteBoardStorageMountAndRestart(t *testing.T) {
 func TestSQLiteBoardStorageSchemeDSNs(t *testing.T) {
 	ctx := context.Background()
 	for _, prefix := range []string{"sqlite:", "file:"} {
-		t.Run(prefix, func(t *testing.T) {
-			path := filepath.Join(t.TempDir(), "board.db")
-			opts := Options{Profile: ProfileSingle, DSN: prefix + path}
-			selection, err := resolveStorageOptions(opts)
-			if err != nil {
-				t.Fatalf("resolve: %v", err)
-			}
-			if selection.backend != BackendSQLite || selection.sqlitePath != path {
-				t.Fatalf("selection = %+v, want sqlite %s", selection, path)
-			}
-			if err := preflightStorage(selection); err != nil {
-				t.Fatalf("preflight: %v", err)
-			}
-			opened, err := openBoardStorage(ctx, opts, selection)
-			if err != nil {
-				t.Fatalf("open: %v", err)
-			}
-			opened.Close()
-			if info, err := os.Stat(path); err != nil {
-				t.Fatalf("stat: %v", err)
-			} else if perm := info.Mode().Perm(); perm != 0o600 {
-				t.Fatalf("mode = %#o, want 0600", perm)
-			}
-		})
+		for _, name := range []string{"board.db", "a=b.db", "a b.db"} {
+			t.Run(prefix+name, func(t *testing.T) {
+				path := filepath.Join(t.TempDir(), name)
+				opts := Options{Profile: ProfileSingle, DSN: prefix + path}
+				selection, err := resolveStorageOptions(opts)
+				if err != nil {
+					t.Fatalf("resolve: %v", err)
+				}
+				if selection.backend != BackendSQLite || selection.sqlitePath != path {
+					t.Fatalf("selection = %+v, want sqlite %s", selection, path)
+				}
+				if err := preflightStorage(selection); err != nil {
+					t.Fatalf("preflight: %v", err)
+				}
+				opened, err := openBoardStorage(ctx, opts, selection)
+				if err != nil {
+					t.Fatalf("open: %v", err)
+				}
+				opened.Close()
+				if info, err := os.Stat(path); err != nil {
+					t.Fatalf("stat: %v", err)
+				} else if perm := info.Mode().Perm(); perm != 0o600 {
+					t.Fatalf("mode = %#o, want 0600", perm)
+				}
+			})
+		}
 	}
 }
 
 // TestSQLiteOpenErrorRedactsPath proves the SQLite factory passes its file
 // path to openError, so an adapter error cannot echo the storage location.
 func TestSQLiteOpenErrorRedactsPath(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "missing", "s3cret-token", "board.db")
-	opts := Options{Backend: BackendSQLite, Profile: ProfileSingle, SQLitePath: path}
-	selection, err := resolveStorageOptions(opts)
-	if err != nil {
-		t.Fatalf("resolve: %v", err)
+	paths := []string{
+		filepath.Join(t.TempDir(), "missing", "s3cret-token", "board.db"),
+		"./s3cret-relative-token/board.db",
+		"../s3cret-parent-token/board.db",
 	}
-	if _, err := openBoardStorage(context.Background(), opts, selection); err == nil {
-		t.Fatal("open unexpectedly succeeded")
-	} else if strings.Contains(err.Error(), "s3cret-token") {
-		t.Fatalf("open error leaked the path: %v", err)
+	for _, path := range paths {
+		opts := Options{Backend: BackendSQLite, Profile: ProfileSingle, SQLitePath: path}
+		selection, err := resolveStorageOptions(opts)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", path, err)
+		}
+		if _, err := openBoardStorage(context.Background(), opts, selection); err == nil {
+			t.Fatalf("open unexpectedly succeeded for %s", path)
+		} else if strings.Contains(err.Error(), "s3cret") {
+			t.Fatalf("open error leaked the path %s: %v", path, err)
+		}
 	}
 }
 

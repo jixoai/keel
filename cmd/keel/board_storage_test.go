@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -26,6 +28,7 @@ func TestBoardStorageConfigFromEnv(t *testing.T) {
 		wantDSN     string
 		wantPath    string
 		wantBusy    time.Duration
+		errContains string
 		fail        bool
 	}{
 		{
@@ -58,12 +61,12 @@ func TestBoardStorageConfigFromEnv(t *testing.T) {
 			wantBackend: boardintegration.BackendSQLite, wantProfile: boardintegration.ProfileSingle,
 			wantDSN: "sqlite:/tmp/board.db",
 		},
-		{name: "unknown backend", backend: "duckdb", fail: true},
-		{name: "unknown profile", backend: "postgres", profile: "ha", fail: true},
-		{name: "invalid busy", backend: "sqlite", profile: "single", path: "/tmp/board.db", busy: "soon", fail: true},
-		{name: "negative busy", backend: "sqlite", profile: "single", path: "/tmp/board.db", busy: "-1s", fail: true},
-		{name: "sub-millisecond busy", backend: "sqlite", profile: "single", path: "/tmp/board.db", busy: "500us", fail: true},
-		{name: "fractional-millisecond busy", backend: "sqlite", profile: "single", path: "/tmp/board.db", busy: "1500us", fail: true},
+		{name: "unknown backend", backend: "duckdb", errContains: "KEEL_BOARD_BACKEND", fail: true},
+		{name: "unknown profile", backend: "postgres", profile: "ha", errContains: "KEEL_BOARD_PROFILE", fail: true},
+		{name: "invalid busy", backend: "sqlite", profile: "single", path: "/tmp/board.db", busy: "soon", errContains: "KEEL_BOARD_SQLITE_BUSY_TIMEOUT", fail: true},
+		{name: "negative busy", backend: "sqlite", profile: "single", path: "/tmp/board.db", busy: "-1s", errContains: "KEEL_BOARD_SQLITE_BUSY_TIMEOUT", fail: true},
+		{name: "sub-millisecond busy", backend: "sqlite", profile: "single", path: "/tmp/board.db", busy: "500us", errContains: "KEEL_BOARD_SQLITE_BUSY_TIMEOUT", fail: true},
+		{name: "fractional-millisecond busy", backend: "sqlite", profile: "single", path: "/tmp/board.db", busy: "1500us", errContains: "KEEL_BOARD_SQLITE_BUSY_TIMEOUT", fail: true},
 	}
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {
@@ -78,6 +81,12 @@ func TestBoardStorageConfigFromEnv(t *testing.T) {
 				if err == nil {
 					t.Fatalf("backend=%q profile=%q path=%q dsn=%q schema=%q busy=%q was accepted",
 						test.backend, test.profile, test.path, test.dsn, test.schema, test.busy)
+				}
+				if !errors.Is(err, boardintegration.ErrInvalidStorageConfig) {
+					t.Fatalf("error = %v, want ErrInvalidStorageConfig", err)
+				}
+				if test.errContains != "" && !strings.Contains(err.Error(), test.errContains) {
+					t.Fatalf("error = %v, want %q", err, test.errContains)
 				}
 				return
 			}
@@ -104,9 +113,9 @@ func TestBoardEnabledWithOnlyKeelDSNIsDisabled(t *testing.T) {
 	t.Setenv("KEEL_BOARD_DSN", "")
 	t.Setenv("KEEL_BOARD_SQLITE_PATH", "")
 	t.Setenv("KEEL_BOARD_SCHEMA", "")
-	wiring, err := newBoardWiring(context.Background(), "postgres://keel/db", uuid.Nil, nil, nil, nil)
+	wiring, err := newBoardWiringWithOptions(context.Background(), "postgres://keel/db", uuid.Nil, nil, nil, nil, nil)
 	if err != nil {
-		t.Fatalf("newBoardWiring: %v", err)
+		t.Fatalf("newBoardWiringWithOptions: %v", err)
 	}
 	if wiring.Surface != nil {
 		t.Fatal("an enabled board with no storage opened a surface")
