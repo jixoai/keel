@@ -33,6 +33,7 @@ func TestEnsureOwnerBotProvisionsIndependentTenantAdmin(t *testing.T) {
 	if err := st.CreateTenant(ctx, tenant, "owner-bot-"+tenant.String()[:8]); err != nil {
 		t.Fatal(err)
 	}
+	cleanupAuthTenant(t, st, tenant)
 	if err := accesswire.EnsureBuiltinGroups(ctx, st, tenant); err != nil {
 		t.Fatal(err)
 	}
@@ -108,6 +109,7 @@ func TestEnsureOwnerBotDefersWithoutDefaultModel(t *testing.T) {
 	if err := st.CreateTenant(ctx, tenant, "owner-bot-no-model-"+tenant.String()[:8]); err != nil {
 		t.Fatal(err)
 	}
+	cleanupAuthTenant(t, st, tenant)
 	if err := accesswire.EnsureBuiltinGroups(ctx, st, tenant); err != nil {
 		t.Fatal(err)
 	}
@@ -128,6 +130,7 @@ func TestEnsureOwnerBotNeverOverwritesAnExistingOwner(t *testing.T) {
 	if err := st.CreateTenant(ctx, tenant, "owner-bot-existing-"+tenant.String()[:8]); err != nil {
 		t.Fatal(err)
 	}
+	cleanupAuthTenant(t, st, tenant)
 	if err := accesswire.EnsureBuiltinGroups(ctx, st, tenant); err != nil {
 		t.Fatal(err)
 	}
@@ -167,6 +170,7 @@ func TestFirstSuperAdminAccount(t *testing.T) {
 	if err := st.CreateTenant(ctx, tenant, "owner-bot-admin-"+tenant.String()[:8]); err != nil {
 		t.Fatal(err)
 	}
+	cleanupAuthTenant(t, st, tenant)
 	first := ownerTestAdmin(t, st, tenant)
 	second, err := st.CreateAccountAudited(ctx, store.AccountRecord{
 		TenantID: tenant, ID: uuid.New(), Username: "admin2-" + tenant.String()[:8],
