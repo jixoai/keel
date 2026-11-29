@@ -12,21 +12,31 @@ import (
 	boardstorage "github.com/jixoai/keel-board/storage"
 )
 
-// TestResolveStorageOptions pins the explicit backend/profile rules. A
-// PostgreSQL DSN alone keeps the historical default; SQLite needs its own path
-// and explicitly refuses PostgreSQL-only settings instead of ignoring them.
+// TestResolveStorageOptions pins the backend rules: an empty backend is
+// inferred only from a recognized DSN scheme or SQLite path; no storage config
+// is ErrNotConfigured, never PostgreSQL. PostgreSQL behavior for an existing
+// postgres:// DSN is unchanged.
 func TestResolveStorageOptions(t *testing.T) {
 	cases := []struct {
-		name    string
-		options Options
-		want    storageSelection
-		fail    bool
+		name        string
+		options     Options
+		want        storageSelection
+		errIs       error
+		errContains string
+		fail        bool
 	}{
 		{
-			name:    "postgres default from dsn",
+			name:    "postgres inferred from dsn scheme",
 			options: Options{DSN: "postgres://user@host/db"},
 			want: storageSelection{
 				backend: BackendPostgres, profile: ProfileCluster, dsn: "postgres://user@host/db",
+			},
+		},
+		{
+			name:    "postgresql inferred from dsn scheme",
+			options: Options{DSN: "postgresql://user@host/db"},
+			want: storageSelection{
+				backend: BackendPostgres, profile: ProfileCluster, dsn: "postgresql://user@host/db",
 			},
 		},
 		{
@@ -37,17 +47,45 @@ func TestResolveStorageOptions(t *testing.T) {
 			},
 		},
 		{
-			name:    "sqlite single",
+			name:    "sqlite inferred from sqlite dsn",
+			options: Options{DSN: "sqlite:/tmp/board.db"},
+			want: storageSelection{
+				backend: BackendSQLite, profile: ProfileCluster, sqlitePath: "/tmp/board.db",
+			},
+		},
+		{
+			name:    "sqlite inferred from file dsn",
+			options: Options{DSN: "file:/tmp/board.db"},
+			want: storageSelection{
+				backend: BackendSQLite, profile: ProfileCluster, sqlitePath: "/tmp/board.db",
+			},
+		},
+		{
+			name:    "sqlite inferred from plain path dsn",
+			options: Options{DSN: "/tmp/board.db"},
+			want: storageSelection{
+				backend: BackendSQLite, profile: ProfileCluster, sqlitePath: "/tmp/board.db",
+			},
+		},
+		{
+			name:    "sqlite inferred from SQLitePath",
+			options: Options{SQLitePath: "/tmp/board.db"},
+			want: storageSelection{
+				backend: BackendSQLite, profile: ProfileCluster, sqlitePath: "/tmp/board.db",
+			},
+		},
+		{
+			name:    "sqlite single explicit",
 			options: Options{Backend: BackendSQLite, Profile: ProfileSingle, SQLitePath: "/tmp/board.db"},
 			want: storageSelection{
 				backend: BackendSQLite, profile: ProfileSingle, sqlitePath: "/tmp/board.db",
 			},
 		},
 		{
-			name:    "sqlite defaults to cluster and fails closed later",
-			options: Options{Backend: "SQLite", SQLitePath: "/tmp/board.db"},
+			name:    "sqlite single with sqlite dsn",
+			options: Options{Backend: BackendSQLite, Profile: ProfileSingle, DSN: "sqlite:/tmp/board.db"},
 			want: storageSelection{
-				backend: BackendSQLite, profile: ProfileCluster, sqlitePath: "/tmp/board.db",
+				backend: BackendSQLite, profile: ProfileSingle, sqlitePath: "/tmp/board.db",
 			},
 		},
 		{
@@ -57,22 +95,39 @@ func TestResolveStorageOptions(t *testing.T) {
 				backend: BackendSQLite, profile: ProfileSingle, sqlitePath: "/tmp/board.db", sqliteBusyTimeout: 3 * time.Second,
 			},
 		},
-		{name: "postgres without dsn", options: Options{}, fail: true},
+		{name: "no storage config", options: Options{}, errIs: ErrNotConfigured},
 		{name: "unknown backend", options: Options{Backend: "duckdb", DSN: "duckdb://x"}, fail: true},
 		{name: "unknown profile", options: Options{DSN: "postgres://x", Profile: "ha"}, fail: true},
-		{name: "sqlite with postgres dsn", options: Options{Backend: BackendSQLite, Profile: ProfileSingle, DSN: "postgres://x", SQLitePath: "/tmp/board.db"}, fail: true},
+		{name: "unknown dsn without backend", options: Options{DSN: "host=localhost dbname=keel"}, fail: true},
+		{name: "ambiguous bare token without backend", options: Options{DSN: "board"}, fail: true},
+		{name: "sqlite url form", options: Options{DSN: "sqlite:///tmp/board.db"}, fail: true, errContains: "not a :// URL"},
+		{name: "sqlite query parameters", options: Options{DSN: "sqlite:/tmp/board.db?mode=ro"}, fail: true, errContains: "fragment or query"},
+		{name: "sqlite with postgres dsn", options: Options{Backend: BackendSQLite, Profile: ProfileSingle, DSN: "postgres://x"}, fail: true, errContains: "PostgreSQL DSN is refused"},
+		{name: "postgres backend with sqlite dsn", options: Options{Backend: BackendPostgres, DSN: "sqlite:/tmp/board.db"}, fail: true, errContains: "postgres://"},
 		{name: "sqlite with schema", options: Options{Backend: BackendSQLite, Profile: ProfileSingle, Schema: "board", SQLitePath: "/tmp/board.db"}, fail: true},
+		{name: "sqlite inferred dsn with schema", options: Options{DSN: "sqlite:/tmp/board.db", Schema: "board"}, fail: true},
 		{name: "sqlite without path", options: Options{Backend: BackendSQLite, Profile: ProfileSingle}, fail: true},
 		{name: "sqlite negative busy timeout", options: Options{Backend: BackendSQLite, Profile: ProfileSingle, SQLitePath: "/tmp/board.db", SQLiteBusyTimeout: -time.Second}, fail: true},
-		{name: "postgres with sqlite path", options: Options{DSN: "postgres://x", SQLitePath: "/tmp/board.db"}, fail: true},
+		{name: "sqlite sub-millisecond busy timeout", options: Options{Backend: BackendSQLite, Profile: ProfileSingle, SQLitePath: "/tmp/board.db", SQLiteBusyTimeout: 500 * time.Microsecond}, fail: true, errContains: "at least 1ms"},
+		{name: "both dsn and path without backend", options: Options{DSN: "postgres://x", SQLitePath: "/tmp/board.db"}, fail: true},
+		{name: "postgres with sqlite path", options: Options{Backend: BackendPostgres, DSN: "postgres://x", SQLitePath: "/tmp/board.db"}, fail: true},
 		{name: "postgres with sqlite busy timeout", options: Options{DSN: "postgres://x", SQLiteBusyTimeout: time.Second}, fail: true},
 	}
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {
 			got, err := resolveStorageOptions(test.options)
+			if test.errIs != nil {
+				if !errors.Is(err, test.errIs) {
+					t.Fatalf("resolveStorageOptions(%+v) error = %v, want %v", test.options, err, test.errIs)
+				}
+				return
+			}
 			if test.fail {
 				if err == nil {
 					t.Fatalf("resolveStorageOptions(%+v) was accepted", test.options)
+				}
+				if test.errContains != "" && !strings.Contains(err.Error(), test.errContains) {
+					t.Fatalf("error = %v, want %q", err, test.errContains)
 				}
 				return
 			}
@@ -85,6 +140,16 @@ func TestResolveStorageOptions(t *testing.T) {
 				t.Fatalf("selection = %+v, want %+v", got, test.want)
 			}
 		})
+	}
+}
+
+// TestNewWithoutStorageIsNotConfigured is the P1 regression: the constructor
+// must not turn an empty Options into a PostgreSQL attempt. A host treats this
+// sentinel as a disabled board.
+func TestNewWithoutStorageIsNotConfigured(t *testing.T) {
+	_, err := New(context.Background(), Options{})
+	if !errors.Is(err, ErrNotConfigured) {
+		t.Fatalf("New(Options{}) error = %v, want ErrNotConfigured", err)
 	}
 }
 

@@ -29,19 +29,21 @@ import (
 
 // Options configure the keel-owned board surface.
 type Options struct {
-	// Backend selects the board storage dialect explicitly. Empty means
-	// postgres; it is refused when DSN is empty. SQLite is board-only in this
-	// change: Keel's identity store stays PostgreSQL and the board adapter owns
-	// the SQLite file.
+	// Backend selects the board storage dialect explicitly. Empty is inferred
+	// only from the DSN scheme (postgres:// vs sqlite:/file:/path) or
+	// SQLitePath; with no storage source New returns ErrNotConfigured and the
+	// host keeps the board disabled. Empty never means postgres. SQLite is
+	// board-only in this change: Keel's identity store stays PostgreSQL and the
+	// board adapter owns the SQLite file.
 	Backend Backend
 	// Profile is the process topology the board storage must support. Empty
 	// means cluster (multi-process, requires cross-process leases); single is
 	// exactly one process and is the only profile SQLite can satisfy.
 	Profile Profile
-	// DSN is the PostgreSQL database the board's own migrations and RLS use.
-	// Production points it at the keel database (or a dedicated database/role);
-	// tests point it at the test database with Schema set for isolation. It is
-	// refused when Backend is sqlite.
+	// DSN is the board database. For postgres it is the PostgreSQL URL the
+	// board's own migrations and RLS use; for sqlite it is a sqlite:/file: DSN
+	// or a path. When Backend is empty the scheme selects the dialect. A
+	// PostgreSQL DSN and SQLitePath together are refused as mixed.
 	DSN string
 	// Schema confines board tables to one PostgreSQL schema. Empty uses the
 	// database default (normally public). It is PostgreSQL-only and refused for

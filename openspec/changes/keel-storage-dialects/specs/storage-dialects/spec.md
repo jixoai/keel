@@ -5,15 +5,34 @@
 ### Requirement: Backend selection is explicit and fail-closed
 
 The runtime MUST select exactly one storage backend from explicit configuration
-(DSN scheme or an equivalent typed setting). A missing, empty or unknown
-backend MUST fail startup with a typed error. There MUST be no silent fallback
-to PostgreSQL, SQLite or an in-memory store, and an existing database whose
-schema/format does not belong to the selected dialect MUST be refused rather
-than overwritten.
+(DSN scheme or an equivalent typed setting). An empty backend MUST NOT default
+to PostgreSQL: it MUST be inferred only from a recognized DSN scheme
+(`postgres://`/`postgresql://` or `sqlite:`/`file:`/path) or return a typed
+not-configured error. If an enabled host supplied no storage configuration at
+all, the board MUST stay disabled rather than open PostgreSQL. Unknown backends,
+unknown schemes, and mixed sources MUST fail startup with a typed error before
+any adapter is opened. There MUST be no silent fallback to PostgreSQL, SQLite or
+an in-memory store, and an existing database whose schema/format does not belong
+to the selected dialect MUST be refused rather than overwritten.
+
 #### Scenario: unknown backend
 - **WHEN** the configured storage backend is not `postgres` or `sqlite`
 - **THEN** startup fails before serving traffic with an error naming the
   supported backends
+
+#### Scenario: empty backend never defaults to PostgreSQL
+- **WHEN** an enabled board has no backend and no board DSN/path
+- **THEN** the mount reports a typed not-configured condition and the board stays
+  disabled
+- **AND** no PostgreSQL connection is opened
+
+#### Scenario: backend inferred from the DSN scheme
+- **WHEN** the backend is empty and the DSN is `postgres://…` or
+  `sqlite:/…`/`file:/…`/a path
+- **THEN** the matching backend is selected before open
+- **AND** a PostgreSQL DSN plus a SQLite path, or an unknown scheme, is a typed
+  error
+
 
 #### Scenario: no cross-dialect wonder
 - **WHEN** a SQLite file is opened as PostgreSQL or a PostgreSQL database is

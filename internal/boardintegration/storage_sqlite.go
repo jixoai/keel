@@ -71,7 +71,7 @@ func openSQLiteBoardStorage(ctx context.Context, opts Options, selection storage
 		logStore.Close()
 		return nil, err
 	}
-	opened := &boardStorage{log: logStore, sync: syncStore, audit: auditStore, backend: selection.backend, profile: selection.profile}
+	opened := &boardStorage{log: logStore, sync: syncStore, audit: auditStore}
 	if opts.DisableAutomation {
 		return opened, nil
 	}

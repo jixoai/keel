@@ -184,13 +184,19 @@ env 文件路径：`FDE2E_ENV_PERSONAL`，默认取主仓根目录的 `.env.pers
   创建频道者自动成为 owner；不可读频道返回 404，可读但无写权限返回 403。
 - **存储**：board 自己的迁移（`board_*`）在启动时幂等执行；RLS 读 `keel.tenant_id`，与 keel
   既有的 `app.tenant_id` 策略互不覆盖。默认复用 `KEEL_DSN`；`KEEL_BOARD_DSN` 可指向专用
-  数据库/非超级用户角色，`KEEL_BOARD_SCHEMA` 可隔离 schema。
+  数据库/非超级用户角色，`KEEL_BOARD_SCHEMA` 可隔离 schema。`KEEL_BOARD_BACKEND` 可省略：
+  只按 DSN scheme 推断（`postgres://`/`postgresql://` -> postgres；
+  `sqlite:`/`file:`/path -> sqlite），未知或混合来源直接报错；**没有任何 board DSN/backend
+  时 board 保持 disabled，不会默认 PostgreSQL**。
   `KEEL_BOARD_BACKEND=sqlite` + `KEEL_BOARD_PROFILE=single` + `KEEL_BOARD_SQLITE_PATH=…`
   可把 board 数据放进独立 SQLite 文件：board 适配器自建 schema、WAL/`synchronous=FULL`、
   0600 文件，每条语句带 `tenant_id`（SQLite 无 RLS）；keel 自身身份/会话仍是 PostgreSQL，
   board 不共享 keel 的 PG 池，也不用 pgx 打开该文件。SQLite driver 只在
   `-tags keel_board_sqlite` 构建中链接；cluster profile 会在创建文件前以
   `storage.ErrUnsupported` 拒绝。
+  SQLite 只承载 board 域数据（log、sync 队列、audit、automation）；**附件字节仍走 keel
+  blob store，sync entry/凭据配置仍在 keel PostgreSQL 的 `board_tenant_sync_entries` /
+  `tenant_secrets`**，不在 SQLite 文件里。
 - **实时**：`GET /v1/board/events`（Last-Event-ID、频道/标签过滤、15s 心跳、55s 重连）。
 - **观测**：board 指标并入 `GET /metrics`（`board_*`）；拒绝写 `auth_events`
   （`permission.denied`）；sync 运维审计写 `board_audit`，均不含正文/secret。

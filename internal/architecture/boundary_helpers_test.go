@@ -30,29 +30,63 @@ const (
 // transitive closure.
 func packageGraph(t *testing.T, pkg string) map[string][]string {
 	t.Helper()
+	return packageGraphArgs(t, pkg, false)
+}
+
+// packageGraphWithTests is packageGraph plus the package's test imports
+// (`go list -deps -test -json`). It merges TestImports/XTestImports into the
+// package's edges, so a test-only board adapter import cannot hide outside the
+// production graph.
+func packageGraphWithTests(t *testing.T, pkg string) map[string][]string {
+	t.Helper()
+	return packageGraphArgs(t, pkg, true)
+}
+
+func packageGraphArgs(t *testing.T, pkg string, withTests bool) map[string][]string {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "go", "list", "-deps", "-json", pkg).CombinedOutput()
+	args := []string{"list", "-deps"}
+	if withTests {
+		args = append(args, "-test")
+	}
+	args = append(args, "-json", pkg)
+	out, err := exec.CommandContext(ctx, "go", args...).CombinedOutput()
 	if err != nil {
-		t.Fatalf("go list -deps -json %s: %v\n%s", pkg, err, bytes.TrimSpace(out))
+		t.Fatalf("go %s: %v\n%s", strings.Join(args, " "), err, bytes.TrimSpace(out))
 	}
 	graph := make(map[string][]string)
 	decoder := json.NewDecoder(bytes.NewReader(out))
 	for {
 		var listed struct {
-			ImportPath string
-			Imports    []string
+			ImportPath   string
+			Imports      []string
+			TestImports  []string
+			XTestImports []string
 		}
 		if err := decoder.Decode(&listed); err != nil {
 			if err == io.EOF {
 				break
 			}
-			t.Fatalf("decode go list -deps -json %s output: %v", pkg, err)
+			t.Fatalf("decode go list output for %s: %v", pkg, err)
 		}
-		graph[listed.ImportPath] = listed.Imports
+		importedAll := listed.Imports
+		if withTests {
+			importedAll = append(append([]string{}, listed.Imports...), append(listed.TestImports, listed.XTestImports...)...)
+		}
+		edges := make([]string, 0, len(importedAll))
+		seen := make(map[string]struct{}, len(importedAll))
+		for _, imported := range importedAll {
+			if _, ok := seen[imported]; ok {
+				continue
+			}
+			seen[imported] = struct{}{}
+			edges = append(edges, imported)
+		}
+		graph[listed.ImportPath] = edges
 	}
 	if _, ok := graph[pkg]; !ok {
-		t.Fatalf("go list -deps -json %s did not report the package itself", pkg)
+		t.Fatalf("go list did not report the package %s itself", pkg)
 	}
 	return graph
 }

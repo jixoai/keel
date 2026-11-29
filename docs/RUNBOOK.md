@@ -149,12 +149,12 @@ commit `7813e4da67234920fb710f60fec76b5221513d7a`，tag `v0.2.0`）。board 是�
 
 ```bash
 export KEEL_BOARD_ENABLED=1          # 默认 0（关闭）：/v1/board/* 与 /webhooks/* 404 board_disabled；1 开启
-export KEEL_BOARD_DSN='postgres://…' # 可选；默认复用 KEEL_DSN
-export KEEL_BOARD_SCHEMA=board       # 可选；board 表独立 schema（不存在时自动 CREATE SCHEMA）
-export KEEL_BOARD_BACKEND=postgres   # 可选；postgres（默认）或 sqlite
+export KEEL_BOARD_DSN='postgres://…' # 可选；board 专用 DSN（postgres:// / sqlite:/file:）；空则 PG 复用 KEEL_DSN
+export KEEL_BOARD_SCHEMA=board       # 可选；PG-only；board 表独立 schema（不存在时自动 CREATE SCHEMA）
+export KEEL_BOARD_BACKEND=postgres   # 可选；postgres 或 sqlite；空则按 DSN scheme/SQLitePath 推断
 export KEEL_BOARD_PROFILE=cluster    # 可选；cluster（默认，要求跨进程 lease）或 single
-export KEEL_BOARD_SQLITE_PATH=/var/lib/keel/board.db # sqlite 后端必填；目录需存在
-export KEEL_BOARD_SQLITE_BUSY_TIMEOUT=5s # 可选；sqlite 写锁等待（默认 5s）
+export KEEL_BOARD_SQLITE_PATH=/var/lib/keel/board.db # sqlite 后端路径；目录需存在
+export KEEL_BOARD_SQLITE_BUSY_TIMEOUT=5s # 可选；sqlite 写锁等待（默认 5s；最小 1ms）
 export KEEL_BOARD_CHANNEL_SCAN=5m    # 可选；频道 owner 关系修复间隔，负值只跑启动扫描
 export KEEL_SECRET_KEY='…'           # sync 凭据必需：32 字节；缺失时 credential=missing，sync fail closed
 export KEEL_BOARD_FILE_HOSTS=files.slack.com,api.github.com # 可选；入站文件/链接允许的 host，空=全部拒绝
@@ -175,14 +175,26 @@ export KEEL_BOARD_FILE_TIMEOUT=10s   # 可选；单个入站文件下载超时
 - board 的 DSN 建议使用**非超级用户**角色（拥有 board 表即可；`FORCE RLS` 对 owner 生效，
   超级用户/`BYPASSRLS` 总是绕过 RLS）。`keel serve` 启动时会检查该角色并 warn（不阻断）。
   专用库/角色用 `KEEL_BOARD_DSN`；单库单租户可复用 `KEEL_DSN`。
-- **SQLite（board-only，单进程）**：`KEEL_BOARD_BACKEND=sqlite` 必须同时给
-  `KEEL_BOARD_SQLITE_PATH` 和 `KEEL_BOARD_PROFILE=single`；`KEEL_BOARD_DSN` /
+- **后端选择（fail closed）**：`KEEL_BOARD_BACKEND` 为空时只按 DSN scheme 推断
+  （`postgres://`/`postgresql://` -> postgres；`sqlite:`/`file:`/path -> sqlite）；
+  未知 scheme 或同时给 DSN/SQLitePath 会报错。**`KEEL_BOARD_ENABLED=1` 但没有任何
+  board DSN/backend 时，board 保持 disabled，不会默认连 PostgreSQL。**
+- **SQLite（board-only，单进程）**：`KEEL_BOARD_BACKEND=sqlite` 需要
+  `KEEL_BOARD_PROFILE=single` 和 `KEEL_BOARD_SQLITE_PATH`（或 `sqlite:`/`file:` DSN）；
   `KEEL_BOARD_SCHEMA` 在 sqlite 后端会被拒绝而不是忽略。board 适配器创建 0600 文件、
   WAL/`synchronous=FULL`、`BEGIN IMMEDIATE`，每条语句显式带 `tenant_id`（SQLite 无 RLS）；
   keel 的身份/会话/插件平台仍用 PostgreSQL，board 文件绝不由 pgx 打开，也不共享 keel 池。
   cluster profile（默认）会在文件创建前以 `storage.ErrUnsupported: cross_process_leases`
   拒绝。SQLite driver 仅在 `go build -tags keel_board_sqlite` 的二进制中链接；默认
   PostgreSQL 构建不增加该依赖。
+- **SQLite 数据边界**：SQLite 只承载 board 域数据（event log、sync 队列、audit、
+  automation）。附件字节仍走 keel blob store；sync entry/凭据配置仍在 keel PostgreSQL 的
+  `board_tenant_sync_entries` / `tenant_secrets`，不会复制进 SQLite 文件。
+- **SQLite 备份/checkpoint**：运行中优先 `sqlite3 board.db ".backup '/backup/board.db'"` 或
+  `VACUUM INTO`；冷备先停进程，再复制 `board.db`（若残留 `-wal`/`-shm`，三者一起复制）。
+  目录用 0700、文件 0600；不要对 live 数据库裸 `cp`。完整说明见 board v0.2.0
+  `docs/SQLITE.md` 的 “WAL, durability, backup” 一节：
+  <https://github.com/jixoai/keel-board/blob/v0.2.0/docs/SQLITE.md#wal-durability-backup>。
 - 镜像/Dockerfile 只构建 `cmd/runtime`，**不含 board**。生产 board 入口是 `keel serve`
   （`KEEL_BOARD_ENABLED=1`）；若要让 runtime 也提供 board，需要另一条接入 lane。keel 的
   默认二进制预算为 **4096 KiB**（board + sync/secrets 约 3.0 MiB；`cmd/runtime` 未新增依赖，

@@ -99,10 +99,13 @@
       `--profile cluster|single` with a pre-open `DeclaredCapabilities` gate.
       Keel: `internal/boardintegration/storage.go` resolves
       `Backend`/`Profile`, refuses unknown or mixed configuration, and checks
-      `DeclaredCapabilities` before opening; `cmd/keel/board.go` exposes
-      `KEEL_BOARD_BACKEND`, `KEEL_BOARD_PROFILE`, `KEEL_BOARD_SQLITE_PATH` and
-      `KEEL_BOARD_SQLITE_BUSY_TIMEOUT`. Cluster/SQLite is refused before file
-      creation with `storage.ErrUnsupported: cross_process_leases`.
+      `DeclaredCapabilities` before opening; an empty backend is never defaulted
+      to PostgreSQL (only scheme/path inference, otherwise typed
+      `ErrNotConfigured` and a disabled mount). `cmd/keel/board.go` exposes
+      `KEEL_BOARD_BACKEND`, `KEEL_BOARD_PROFILE`, `KEEL_BOARD_DSN`,
+      `KEEL_BOARD_SQLITE_PATH` and `KEEL_BOARD_SQLITE_BUSY_TIMEOUT`.
+      Cluster/SQLite is refused before file creation with
+      `storage.ErrUnsupported: cross_process_leases`.
 - [x] 2.5 Board SQLite smoke: start, write/read, restart, durability; PG suite
       remains green.
       Evidence: board repo `board serve --store sqlite --profile single` smoke

@@ -15,7 +15,9 @@ package boardintegration
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -34,8 +36,13 @@ import (
 // board storage package for this one sentinel.
 var ErrUnsupported = storage.ErrUnsupported
 
-// Backend names the board storage dialect. An empty value means postgres,
-// which is also what a deployment with a DSN gets when it does not select one.
+// ErrNotConfigured means the board mount received no storage configuration at
+// all. A host treats it as a disabled board; New never guesses PostgreSQL. An
+// empty backend with a recognizable DSN is inferred from the scheme instead.
+var ErrNotConfigured = errors.New("boardintegration: no board storage backend is configured")
+
+// Backend names the board storage dialect. Empty is only valid as an input:
+// resolveStorageOptions infers it from DSN/Path, or returns ErrNotConfigured.
 type Backend string
 
 const (
@@ -96,8 +103,6 @@ type boardStorage struct {
 	sync       SyncStorage
 	audit      AuditStorage
 	automation AutomationStorage
-	backend    Backend
-	profile    Profile
 	closeOnce  sync.Once
 }
 
@@ -135,13 +140,10 @@ type storageSelection struct {
 	syncConfig        boardsyncstore.Config
 }
 
-// resolveStorageOptions validates the explicit selection. PostgreSQL is the
-// default only when a DSN is present: Backend empty with a DSN selects it;
-// Backend empty without one keeps the historical "a board PostgreSQL DSN is
-// required" error. SQLite requires its own path, refuses a PostgreSQL DSN or
-// schema instead of ignoring them, and defaults to the cluster profile so an
-// unadorned SQLite request fails closed rather than silently becoming
-// single-process.
+// resolveStorageOptions resolves and validates exactly one backend. An empty
+// Backend is never defaulted to PostgreSQL: it is inferred only from a
+// recognized DSN scheme or SQLite path. No storage configuration at all is
+// ErrNotConfigured, which the host keeps as a disabled board.
 func resolveStorageOptions(opts Options) (storageSelection, error) {
 	selection := storageSelection{
 		backend:           Backend(strings.ToLower(strings.TrimSpace(string(opts.Backend)))),
@@ -152,14 +154,6 @@ func resolveStorageOptions(opts Options) (storageSelection, error) {
 		sqliteBusyTimeout: opts.SQLiteBusyTimeout,
 		syncConfig:        opts.SyncStoreConfig,
 	}
-	if selection.backend == "" {
-		selection.backend = BackendPostgres
-	}
-	switch selection.backend {
-	case BackendPostgres, BackendSQLite:
-	default:
-		return storageSelection{}, fmt.Errorf("boardintegration: unknown board storage backend %q (want postgres or sqlite)", opts.Backend)
-	}
 	if selection.profile == "" {
 		selection.profile = ProfileCluster
 	}
@@ -168,10 +162,18 @@ func resolveStorageOptions(opts Options) (storageSelection, error) {
 	default:
 		return storageSelection{}, fmt.Errorf("boardintegration: unknown board storage profile %q (want cluster or single)", opts.Profile)
 	}
+	if selection.backend == "" {
+		if err := inferStorageBackend(&selection); err != nil {
+			return storageSelection{}, err
+		}
+	}
 	switch selection.backend {
 	case BackendPostgres:
 		if selection.dsn == "" {
 			return storageSelection{}, fmt.Errorf("boardintegration: a board PostgreSQL DSN is required")
+		}
+		if !isPostgresDSN(selection.dsn) {
+			return storageSelection{}, fmt.Errorf("boardintegration: backend postgres requires a postgres:// or postgresql:// DSN")
 		}
 		if selection.sqlitePath != "" {
 			return storageSelection{}, fmt.Errorf("boardintegration: SQLitePath is set but the board backend is postgres")
@@ -180,11 +182,22 @@ func resolveStorageOptions(opts Options) (storageSelection, error) {
 			return storageSelection{}, fmt.Errorf("boardintegration: SQLiteBusyTimeout is set but the board backend is postgres")
 		}
 	case BackendSQLite:
-		if selection.sqliteBusyTimeout < 0 {
-			return storageSelection{}, fmt.Errorf("boardintegration: SQLiteBusyTimeout must not be negative")
+		if err := validateSQLiteBusyTimeout(selection.sqliteBusyTimeout); err != nil {
+			return storageSelection{}, err
 		}
 		if selection.dsn != "" {
-			return storageSelection{}, fmt.Errorf("boardintegration: a PostgreSQL DSN is set but the board backend is sqlite; use SQLitePath")
+			if selection.sqlitePath != "" {
+				return storageSelection{}, fmt.Errorf("boardintegration: both a SQLite DSN and SQLitePath are set")
+			}
+			path, ok, err := sqlitePathFromDSN(selection.dsn)
+			if err != nil {
+				return storageSelection{}, err
+			}
+			if !ok {
+				return storageSelection{}, fmt.Errorf("boardintegration: backend sqlite requires a SQLite path or sqlite:/file: DSN; a PostgreSQL DSN is refused")
+			}
+			selection.sqlitePath = path
+			selection.dsn = ""
 		}
 		if selection.schema != "" {
 			return storageSelection{}, fmt.Errorf("boardintegration: Schema is PostgreSQL-only and is refused for the sqlite backend")
@@ -192,8 +205,140 @@ func resolveStorageOptions(opts Options) (storageSelection, error) {
 		if selection.sqlitePath == "" {
 			return storageSelection{}, fmt.Errorf("boardintegration: a board SQLite file path is required")
 		}
+	default:
+		return storageSelection{}, fmt.Errorf("boardintegration: unknown board storage backend %q (want postgres or sqlite)", opts.Backend)
 	}
 	return selection, nil
+}
+
+// inferStorageBackend resolves an empty Backend from the configured source. It
+// accepts a postgres:// or postgresql:// DSN as PostgreSQL, sqlite:/file:
+// DSNs or a path-like value as SQLite, and refuses anything else. With no
+// source it returns ErrNotConfigured rather than guessing PostgreSQL.
+func inferStorageBackend(selection *storageSelection) error {
+	if selection.dsn != "" && selection.sqlitePath != "" {
+		return fmt.Errorf("boardintegration: both a DSN and SQLitePath are set; set Backend to postgres or sqlite and keep one source")
+	}
+	if selection.dsn != "" {
+		switch {
+		case isPostgresDSN(selection.dsn):
+			selection.backend = BackendPostgres
+			return nil
+		case isSQLiteDSN(selection.dsn):
+			path, ok, err := sqlitePathFromDSN(selection.dsn)
+			if err != nil {
+				return err
+			}
+			if !ok {
+				return fmt.Errorf("boardintegration: cannot infer the board storage backend from the configured DSN")
+			}
+			selection.backend = BackendSQLite
+			selection.sqlitePath = path
+			selection.dsn = ""
+			return nil
+		case looksLikeSQLitePath(selection.dsn):
+			selection.backend = BackendSQLite
+			selection.sqlitePath = selection.dsn
+			selection.dsn = ""
+			return nil
+		default:
+			return fmt.Errorf("boardintegration: cannot infer the board storage backend from the configured DSN; set Backend to postgres or sqlite")
+		}
+	}
+	if selection.sqlitePath != "" {
+		selection.backend = BackendSQLite
+		return nil
+	}
+	if selection.schema != "" {
+		return fmt.Errorf("boardintegration: Schema is PostgreSQL-only and needs a postgres backend/DSN")
+	}
+	if selection.sqliteBusyTimeout != 0 {
+		return fmt.Errorf("boardintegration: SQLiteBusyTimeout is set but no board storage backend is configured")
+	}
+	return ErrNotConfigured
+}
+
+func isPostgresDSN(value string) bool {
+	lower := strings.ToLower(strings.TrimSpace(value))
+	return strings.HasPrefix(lower, "postgres://") || strings.HasPrefix(lower, "postgresql://")
+}
+
+func isSQLiteDSN(value string) bool {
+	lower := strings.ToLower(strings.TrimSpace(value))
+	return strings.HasPrefix(lower, "sqlite:") || strings.HasPrefix(lower, "file:")
+}
+
+// sqlitePathFromDSN normalizes a sqlite:/file:/plain-path DSN. The board
+// adapter owns WAL, busy timeout, foreign keys and file permissions, so URL
+// forms and query parameters are refused here exactly as the adapter does.
+func sqlitePathFromDSN(value string) (string, bool, error) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return "", false, nil
+	}
+	if isPostgresDSN(value) {
+		return "", false, nil
+	}
+	switch {
+	case isSQLiteDSN(value):
+		if strings.Contains(value, "://") {
+			return "", false, fmt.Errorf("boardintegration: a SQLite DSN uses sqlite:/path or file:/path, not a :// URL")
+		}
+		if strings.ContainsAny(value, "#?") {
+			return "", false, fmt.Errorf("boardintegration: a SQLite DSN must not carry a fragment or query parameters")
+		}
+		lower := strings.ToLower(value)
+		switch {
+		case strings.HasPrefix(lower, "sqlite:"):
+			value = value[len("sqlite:"):]
+		case strings.HasPrefix(lower, "file:"):
+			value = value[len("file:"):]
+		}
+		value = strings.TrimSpace(value)
+		if value == "" {
+			return "", false, fmt.Errorf("boardintegration: a SQLite DSN needs a file path")
+		}
+		return value, true, nil
+	case looksLikeSQLitePath(value):
+		return value, true, nil
+	default:
+		return "", false, nil
+	}
+}
+
+// looksLikeSQLitePath accepts a path-like value without a scheme. A bare
+// token or a PostgreSQL keyword DSN is ambiguous and must name its backend.
+func looksLikeSQLitePath(value string) bool {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return false
+	}
+	if strings.Contains(value, "://") {
+		return false
+	}
+	if filepath.IsAbs(value) || strings.HasPrefix(value, ".") || strings.ContainsAny(value, `/\`) {
+		return true
+	}
+	switch strings.ToLower(filepath.Ext(value)) {
+	case ".db", ".sqlite", ".sqlite3", ".db3":
+		return true
+	default:
+		return false
+	}
+}
+
+// validateSQLiteBusyTimeout refuses a negative timeout and the sub-millisecond
+// window the adapter would silently round to zero/default. SQLite's
+// busy_timeout is milliseconds, so a positive value below 1ms has no
+// representable profile and must fail instead of widening.
+func validateSQLiteBusyTimeout(value time.Duration) error {
+	if value < 0 {
+		return fmt.Errorf("boardintegration: SQLiteBusyTimeout must not be negative")
+	}
+	if value > 0 && value < time.Millisecond {
+		return fmt.Errorf("boardintegration: SQLiteBusyTimeout must be at least 1ms (SQLite busy_timeout is milliseconds)")
+	}
+	return nil
 }
 
 // preflightStorage checks the selected profile against the adapter's declared
@@ -289,7 +434,7 @@ func openPostgresBoardStorage(ctx context.Context, opts Options, selection stora
 		logStore.Close()
 		return nil, err
 	}
-	opened := &boardStorage{log: logStore, sync: syncStore, audit: auditStore, backend: selection.backend, profile: selection.profile}
+	opened := &boardStorage{log: logStore, sync: syncStore, audit: auditStore}
 	if opts.DisableAutomation {
 		return opened, nil
 	}

@@ -63,9 +63,11 @@ jobs:
       - name: go test -race -tags keel_board_sqlite
         env:
           KEEL_TEST_DSN: postgres://postgres:runtime@127.0.0.1:5432/runtime?sslmode=disable
-        run: go test -race -tags keel_board_sqlite -p 1 ./internal/boardintegration ./cmd/keel
+        run: go test -race -tags keel_board_sqlite -p 1 ./internal/boardintegration ./cmd/keel ./internal/architecture
       - name: go build
         run: go build ./...
+      - name: go build -tags keel_board_sqlite
+        run: go build -tags keel_board_sqlite ./...
       # The VmRSS gate is shell/Python, not covered by `go test`: run its
       # parser/sum/threshold fixtures (synthetic /proc and ps tables, no
       # processes, no network). A broken gate must not reach a delivery.

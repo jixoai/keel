@@ -518,6 +518,14 @@ func (c *ChannelOwners) channelEventsFromStorage(ctx context.Context) ([]channel
 				return nil, nil, err
 			}
 			for _, record := range records {
+				// The board adapter exposes one tenant-scoped History stream, not a
+				// kind-filtered query, so pages are read for every tenant; only the
+				// two event kinds the PG query selects are decoded.
+				switch record.Type {
+				case string(boardlog.EventChannelCreated), string(boardlog.EventMessagePosted):
+				default:
+					continue
+				}
 				var parsed channelCreatedEvent
 				if len(record.Payload) == 0 {
 					continue

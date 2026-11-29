@@ -193,16 +193,31 @@ func TestSQLiteBoardMountServesTaskAndRestarts(t *testing.T) {
 		t.Fatalf("created task = %+v", task.Task)
 	}
 	id := string(task.Task.ID)
-	readTask := func(step string) {
+	readMessage := func(step, messageID, text string) {
 		t.Helper()
-		resp := env.do(t, server, "GET", "/v1/board/messages/"+id, "alice", nil)
+		resp := env.do(t, server, "GET", "/v1/board/messages/"+messageID, "alice", nil)
 		var thread protocol.ThreadView
 		env.decode(t, resp, &thread)
-		if thread.Message.Text != "sqlite mount task" || thread.Message.Task == nil {
+		if thread.Message.Text != text || thread.Message.Task == nil {
 			t.Fatalf("%s: task = %+v", step, thread.Message)
 		}
 	}
-	readTask("first mount")
+	readMessage("first mount", id, "sqlite mount task")
+
+	// A root task in a child channel has no channel.created event; the adapter
+	// records the implicit creator and the reconciler must repair it from the
+	// first message.posted alone.
+	implicit := env.do(t, server, "POST", "/v1/board/tasks", "alice",
+		map[string]any{"channel": "work/implicit", "text": "sqlite implicit channel task"})
+	var implicitTask struct {
+		Task protocol.MessageView `json:"task"`
+	}
+	env.decode(t, implicit, &implicitTask)
+	if implicitTask.Task.ID == "" || implicitTask.Task.Task == nil {
+		t.Fatalf("implicit created task = %+v", implicitTask.Task)
+	}
+	implicitID := string(implicitTask.Task.ID)
+	readMessage("first mount implicit", implicitID, "sqlite implicit channel task")
 
 	if resp := env.do(t, server, "GET", "/v1/board/tasks?channel=work&state=all", "dave", nil); resp.status != 404 && resp.status != 200 {
 		t.Fatalf("other tenant list = %d: %s", resp.status, resp.body)
@@ -215,10 +230,12 @@ func TestSQLiteBoardMountServesTaskAndRestarts(t *testing.T) {
 	// owner relation before the restart proves the SQLite reconciler reads the
 	// board log through the adapter's tenant-scoped History and repairs it.
 	env.surf.Close()
-	if err := env.st.DeleteResourceRelation(context.Background(), env.tenant,
-		BoardChannelResourceType, "work", keelstore.RelationOwner,
-		keelstore.RelationSubjectAccount, env.alice.record.ID.String()); err != nil {
-		t.Fatalf("delete owner relation: %v", err)
+	for _, channel := range []string{"work", "work/implicit"} {
+		if err := env.st.DeleteResourceRelation(context.Background(), env.tenant,
+			BoardChannelResourceType, channel, keelstore.RelationOwner,
+			keelstore.RelationSubjectAccount, env.alice.record.ID.String()); err != nil {
+			t.Fatalf("delete owner relation for %s: %v", channel, err)
+		}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -230,23 +247,26 @@ func TestSQLiteBoardMountServesTaskAndRestarts(t *testing.T) {
 	env.surf = reopened
 	// The deleted relation removed Alice's read authority; the startup scan
 	// must restore it from the board log before the HTTP read is authorized.
-	owned := false
-	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); {
-		owned, err = env.st.HasResourceRelation(context.Background(), env.tenant,
-			BoardChannelResourceType, "work", keelstore.RelationOwner,
-			keelstore.RelationSubjectAccount, env.alice.record.ID.String())
-		if err != nil {
-			t.Fatalf("read owner relation: %v", err)
+	for _, channel := range []string{"work", "work/implicit"} {
+		owned := false
+		for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); {
+			owned, err = env.st.HasResourceRelation(context.Background(), env.tenant,
+				BoardChannelResourceType, channel, keelstore.RelationOwner,
+				keelstore.RelationSubjectAccount, env.alice.record.ID.String())
+			if err != nil {
+				t.Fatalf("read owner relation for %s: %v", channel, err)
+			}
+			if owned {
+				break
+			}
+			time.Sleep(20 * time.Millisecond)
 		}
-		if owned {
-			break
+		if !owned {
+			t.Fatalf("the SQLite owner reconciler did not restore %s", channel)
 		}
-		time.Sleep(20 * time.Millisecond)
 	}
-	if !owned {
-		t.Fatal("the SQLite owner reconciler did not restore the deleted relation")
-	}
-	readTask("after restart")
+	readMessage("after restart", id, "sqlite mount task")
+	readMessage("after restart implicit", implicitID, "sqlite implicit channel task")
 	if resp := env.do(t, server, "GET", "/v1/board/messages/"+id, "dave", nil); resp.status != 404 {
 		t.Fatalf("other tenant read after restart = %d: %s", resp.status, resp.body)
 	}
