@@ -9,6 +9,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+
+	"github.com/jixoai/keel/internal/store/storage"
 )
 
 // Durable task and submission rows.
@@ -84,7 +86,7 @@ func (s *Store) GetTask(ctx context.Context, tenantID, sessionID, taskID uuid.UU
 			&input, &checkpoint, &outcome, &row.Status, &row.Owner, &row.Restarts,
 			&row.StartedAt, &row.EndedAt, &row.AbortRequested, &row.Background,
 			&row.AbandonOnRestart, &row.CreatedAt, &row.UpdatedAt)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return TaskRow{}, ErrTaskNotFound
 	}
 	if err != nil {
@@ -207,7 +209,7 @@ func (s *Store) CreateSubmission(ctx context.Context, row SubmissionRow) (Submis
 const submissionColumns = `tenant_id, session_id, submission_id, request_id, COALESCE(type,'input'),
 	status, entry_id, answer_id, COALESCE(reason,''), detail, seq, created_at, updated_at`
 
-func scanSubmission(row pgx.Row) (SubmissionRow, error) {
+func scanSubmission(row storage.Row) (SubmissionRow, error) {
 	var out SubmissionRow
 	var detail []byte
 	err := row.Scan(&out.TenantID, &out.SessionID, &out.SubmissionID, &out.RequestID, &out.Type,
@@ -225,7 +227,7 @@ func (s *Store) GetSubmission(ctx context.Context, tenantID, submissionID uuid.U
 	row, err := scanSubmission(s.pool.QueryRow(ctx,
 		`SELECT `+submissionColumns+` FROM submissions
 		 WHERE tenant_id=$1 AND submission_id=$2`, tenantID, submissionID))
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return SubmissionRow{}, ErrSubmissionNotFound
 	}
 	if err != nil {
@@ -239,7 +241,7 @@ func (s *Store) GetSubmissionByRequest(ctx context.Context, tenantID, sessionID 
 	row, err := scanSubmission(s.pool.QueryRow(ctx,
 		`SELECT `+submissionColumns+` FROM submissions
 		 WHERE tenant_id=$1 AND session_id=$2 AND request_id=$3`, tenantID, sessionID, requestID))
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return SubmissionRow{}, ErrSubmissionNotFound
 	}
 	if err != nil {
@@ -332,7 +334,7 @@ var ErrTaskCardNotFound = errors.New("store: task card not found")
 const taskCardColumns = `tenant_id, session_id, task_id, parent_task_id, title, status,
 	origin, origin_seq, created_seq, updated_seq, closed_seq, created_at, updated_at`
 
-func scanTaskCardRow(row pgx.Row) (TaskCardRow, error) {
+func scanTaskCardRow(row storage.Row) (TaskCardRow, error) {
 	var out TaskCardRow
 	err := row.Scan(&out.TenantID, &out.SessionID, &out.TaskID, &out.ParentTaskID, &out.Title,
 		&out.Status, &out.Origin, &out.OriginSeq, &out.CreatedSeq, &out.UpdatedSeq,
@@ -349,7 +351,7 @@ func (s *Store) GetTaskCardRow(ctx context.Context, tenantID, sessionID, taskID 
 		`SELECT `+taskCardColumns+` FROM task_cards
 		 WHERE tenant_id=$1 AND session_id=$2 AND task_id=$3`,
 		tenantID, sessionID, taskID))
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return TaskCardRow{}, ErrTaskCardNotFound
 	}
 	if err != nil {
@@ -364,7 +366,7 @@ func (s *Store) GetTaskCardRowByID(ctx context.Context, tenantID, taskID uuid.UU
 	row, err := scanTaskCardRow(s.pool.QueryRow(ctx,
 		`SELECT `+taskCardColumns+` FROM task_cards WHERE tenant_id=$1 AND task_id=$2`,
 		tenantID, taskID))
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return TaskCardRow{}, ErrTaskCardNotFound
 	}
 	if err != nil {
@@ -442,7 +444,7 @@ const childTaskCardColumns = `c.tenant_id, c.session_id, c.task_id, c.parent_tas
 // taskCardQuerier is the query seam both the operator pool and a tenant
 // transaction satisfy.
 type taskCardQuerier interface {
-	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+	Query(ctx context.Context, sql string, args ...any) (storage.Rows, error)
 }
 
 // ListChildTaskCardRows lists the cards whose parentTaskId points at a card of
@@ -651,7 +653,15 @@ func (s *Store) ReplaceTaskSessionProjection(ctx context.Context, tenantID, sess
 			event.TenantID, event.SessionID, event.Seq, event.TaskID, event.Kind, jsonOrNil(event.Payload))
 	}
 	if batch.Len() > 0 {
-		results := tx.SendBatch(ctx, batch)
+		// PostgreSQL-only escape hatch: SendBatch has no contract operation in
+		// Phase 0. A non-PostgreSQL adapter fails closed instead of silently
+		// falling back to per-row Exec (which would change the transaction's
+		// round-trip and failure semantics).
+		pgxTx, ok := pgxTx(tx)
+		if !ok {
+			return fmt.Errorf("%w: task projection batch requires PostgreSQL in Phase 0", ErrUnsupported)
+		}
+		results := pgxTx.SendBatch(ctx, batch)
 		for i := 0; i < batch.Len(); i++ {
 			if _, err := results.Exec(); err != nil {
 				results.Close()

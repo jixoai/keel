@@ -7,7 +7,6 @@ import (
 	"fmt"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 )
 
 // ErrNoTenant is returned when a tenant-scoped row does not exist.
@@ -32,7 +31,7 @@ func (s *Store) GetTenantConfig(ctx context.Context, tenantID uuid.UUID) (Tenant
 	err := s.pool.QueryRow(ctx,
 		`SELECT config, config_revision FROM tenants WHERE tenant_id = $1`,
 		tenantID).Scan(&raw, &rev)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return TenantConfigRecord{}, ErrNoTenant
 	}
 	if err != nil {
@@ -62,7 +61,7 @@ func (s *Store) SetTenantConfig(ctx context.Context, tenantID uuid.UUID, config 
 		 WHERE tenant_id = $1
 		 RETURNING config_revision`,
 		tenantID, string(config)).Scan(&revision)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return 0, ErrNoTenant
 	}
 	if err != nil {
@@ -78,7 +77,7 @@ func (s *Store) GetTenantRevision(ctx context.Context, tenantID uuid.UUID) (int6
 	err := s.pool.QueryRow(ctx,
 		`SELECT config_revision FROM tenants WHERE tenant_id = $1`,
 		tenantID).Scan(&revision)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return 0, ErrNoTenant
 	}
 	if err != nil {

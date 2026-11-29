@@ -13,7 +13,6 @@ import (
 	"fmt"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 )
 
 // SessionCheckpointPolicy is one stored override row. Policy is the raw JSON
@@ -36,7 +35,7 @@ func (s *Store) GetSessionCheckpointPolicy(ctx context.Context, tenantID, sessio
 		`SELECT policy, revision FROM session_checkpoint_policies
 		 WHERE tenant_id = $1 AND session_id = $2`,
 		tenantID, sessionID).Scan(&raw, &rev)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		var exists bool
 		if err := s.pool.QueryRow(ctx,
 			`SELECT EXISTS (SELECT 1 FROM sessions WHERE tenant_id = $1 AND session_id = $2)`,
@@ -105,7 +104,7 @@ func (s *Store) SetSessionCheckpointPolicy(ctx context.Context, tenantID, sessio
 		     updated_at = now()
 		 RETURNING revision`,
 		tenantID, sessionID, string(document)).Scan(&revision)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return 0, ErrNoSession
 	}
 	if err != nil {

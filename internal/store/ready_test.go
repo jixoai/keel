@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jixoai/keel/internal/handoff"
 	"github.com/jixoai/keel/internal/kernel"
+	"github.com/jixoai/keel/internal/store/pgadapter"
 )
 
 func readyTestStore(t *testing.T) *Store {
@@ -112,7 +113,7 @@ func TestCheckReadyRequiresEveryKernelColumn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tempStore := &Store{pool: pool, acquireTimeout: time.Second}
+	tempStore := &Store{pool: pgadapter.Wrap(pool), acquireTimeout: time.Second}
 	defer tempStore.Close()
 	if err := tempStore.CheckReady(ctx); err != nil {
 		t.Fatalf("complete temp schema not ready: %v", err)

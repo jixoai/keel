@@ -25,8 +25,8 @@ import (
 	"fmt"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/jixoai/keel/internal/store/storage"
 )
 
 // ErrRLSUnavailable reports that the tenant pool does not exist (RLS disabled
@@ -42,22 +42,22 @@ var ErrNoTenantScope = errors.New("store: tenant scope requires a tenant id")
 // filtered by row-level security to TenantID; the caller still writes its own
 // tenant_id predicate (RLS is the second line, not the first).
 type TenantTx struct {
-	Tx       pgx.Tx
+	Tx       storage.Tx
 	TenantID uuid.UUID
 }
 
 // Query is a convenience pass-through.
-func (t TenantTx) Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error) {
+func (t TenantTx) Query(ctx context.Context, sql string, args ...any) (storage.Rows, error) {
 	return t.Tx.Query(ctx, sql, args...)
 }
 
 // QueryRow is a convenience pass-through.
-func (t TenantTx) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
+func (t TenantTx) QueryRow(ctx context.Context, sql string, args ...any) storage.Row {
 	return t.Tx.QueryRow(ctx, sql, args...)
 }
 
 // Exec is a convenience pass-through.
-func (t TenantTx) Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error) {
+func (t TenantTx) Exec(ctx context.Context, sql string, args ...any) (storage.Result, error) {
 	return t.Tx.Exec(ctx, sql, args...)
 }
 

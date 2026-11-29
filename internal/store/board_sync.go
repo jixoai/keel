@@ -22,7 +22,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
+
+	"github.com/jixoai/keel/internal/store/storage"
 )
 
 // ErrBoardSyncEntryExists means a create named a key that already exists for
@@ -86,7 +87,7 @@ func (s *Store) GetBoardSyncEntry(ctx context.Context, tenantID uuid.UUID, key s
 		`SELECT `+boardSyncEntryColumns+` FROM board_tenant_sync_entries
 		 WHERE tenant_id = $1 AND key = $2`, tenantID, key)
 	record, err := scanBoardSyncEntry(row)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return BoardSyncEntryRecord{}, false, nil
 	}
 	if err != nil {
@@ -125,7 +126,7 @@ func (s *Store) CreateBoardSyncEntry(ctx context.Context, record BoardSyncEntryR
 		 RETURNING `+boardSyncEntryColumns,
 		record.TenantID, record.Key, record.Platform, secretRef, settings, routes, channels, record.Enabled)
 	created, err := scanBoardSyncEntry(row)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return BoardSyncEntryRecord{}, ErrBoardSyncEntryExists
 	}
 	if err != nil {
@@ -168,7 +169,7 @@ func (s *Store) UpdateBoardSyncEntry(ctx context.Context, record BoardSyncEntryR
 		record.TenantID, record.Key, record.Platform, secretRef, settings, routes,
 		channels, record.Enabled, expectedRevision)
 	updated, err := scanBoardSyncEntry(row)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		exists := false
 		if err := s.pool.QueryRow(ctx,
 			`SELECT EXISTS (SELECT 1 FROM board_tenant_sync_entries WHERE tenant_id = $1 AND key = $2)`,
@@ -209,7 +210,7 @@ func (s *Store) SetBoardSyncEntryEnabled(ctx context.Context, tenantID uuid.UUID
 		  WHERE tenant_id = $1 AND key = $2
 		 RETURNING `+boardSyncEntryColumns, tenantID, key, enabled)
 	record, err := scanBoardSyncEntry(row)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return BoardSyncEntryRecord{}, ErrBoardSyncEntryMissing
 	}
 	if err != nil {
@@ -218,7 +219,7 @@ func (s *Store) SetBoardSyncEntryEnabled(ctx context.Context, tenantID uuid.UUID
 	return record, nil
 }
 
-func scanBoardSyncEntry(row pgx.Row) (BoardSyncEntryRecord, error) {
+func scanBoardSyncEntry(row storage.Row) (BoardSyncEntryRecord, error) {
 	var (
 		record    BoardSyncEntryRecord
 		secretRef []byte
@@ -306,7 +307,7 @@ func (s *Store) GetBoardBlobKey(ctx context.Context, key string) (BoardBlobKey, 
 		`SELECT key, tenant_id, blob_id, content_type, size
 		   FROM board_tenant_blob_keys WHERE key = $1`, key).
 		Scan(&record.Key, &record.TenantID, &record.BlobID, &record.ContentType, &record.Size)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return BoardBlobKey{}, false, nil
 	}
 	if err != nil {
@@ -324,7 +325,7 @@ func (s *Store) DeleteBoardBlobKey(ctx context.Context, key string) (BoardBlobKe
 		`DELETE FROM board_tenant_blob_keys WHERE key = $1
 		 RETURNING key, tenant_id, blob_id, content_type, size`, key).
 		Scan(&record.Key, &record.TenantID, &record.BlobID, &record.ContentType, &record.Size)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return BoardBlobKey{}, false, nil
 	}
 	if err != nil {

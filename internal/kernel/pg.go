@@ -14,6 +14,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/jixoai/keel/internal/store/pgadapter"
 )
 
 //go:embed schema/*.sql
@@ -22,7 +24,9 @@ var kernelSchemaFS embed.FS
 // PGPool is the narrow pool surface PGStore needs. *pgxpool.Pool — which is
 // what store.Store.Pool() returns — satisfies it, so the kernel does not
 // import internal/store and cannot use any of its query methods: PGStore owns
-// its own transactional SQL.
+// its own transactional SQL. The kernel does import the low-level storage
+// contract's PostgreSQL adapter, only to hand its own pgx transaction to the
+// blob-ref sink (see AddBlobRefs).
 type PGPool interface {
 	queryer
 	Begin(ctx context.Context) (pgx.Tx, error)
@@ -387,7 +391,10 @@ func (t *pgTxn) AddBlobRefs(ctx context.Context, eventSeq int64, blobIDs []uuid.
 		return nil
 	}
 	for _, blobID := range blobIDs {
-		if err := t.blobRefs.AddRefTx(ctx, t.tx, t.tenantID, blobID, t.sessionID, eventSeq); err != nil {
+		// PostgreSQL-only seam: the kernel owns a pgx transaction, so it adapts
+		// it to the storage contract at the sink boundary. No SQL or driver
+		// handling crosses the boundary.
+		if err := t.blobRefs.AddRefTx(ctx, pgadapter.WrapTx(t.tx), t.tenantID, blobID, t.sessionID, eventSeq); err != nil {
 			return fmt.Errorf("kernel: record blob ref: %w", pgFail(err))
 		}
 	}

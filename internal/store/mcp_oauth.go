@@ -25,9 +25,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/jixoai/keel/internal/store/pgadapter"
+	"github.com/jixoai/keel/internal/store/storage"
 )
 
 // ErrSecretKeyMissing means KEEL_SECRET_KEY is not configured. MCP OAuth
@@ -174,7 +174,7 @@ func (s *Store) LoadMCPOAuthCredentials(ctx context.Context, tenantID uuid.UUID,
 		`SELECT tenant_id, server, payload, COALESCE(scopes, ''), expires_at, version, updated_at
 		 FROM mcp_oauth_credentials WHERE tenant_id = $1 AND server = $2`,
 		tenantID, server).Scan(&row.TenantID, &row.Server, &sealed, &row.Scopes, &row.ExpiresAt, &row.Version, &row.UpdatedAt)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return MCPOAuthCredentials{}, ErrMCPOAuthNotFound
 	}
 	if err != nil {
@@ -288,12 +288,12 @@ func (s *Store) StartMCPOAuthPending(ctx context.Context, pending MCPOAuthPendin
 	return nil
 }
 
-func scanPending(row pgx.Row) (MCPOAuthPending, error) {
+func scanPending(row storage.Row) (MCPOAuthPending, error) {
 	var pending MCPOAuthPending
 	err := row.Scan(&pending.TenantID, &pending.Server, &pending.State, &pending.CodeVerifier,
 		&pending.RedirectURL, &pending.AuthorizationURL, &pending.Scopes,
 		&pending.ExpiresAt, &pending.ConsumedAt, &pending.CreatedAt)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return MCPOAuthPending{}, ErrMCPOAuthNotFound
 	}
 	if err != nil {
@@ -388,6 +388,15 @@ func (s *Store) WithMCPOAuthRefreshLock(ctx context.Context, tenantID uuid.UUID,
 	if wait <= 0 {
 		wait = 30 * time.Second
 	}
+	if s.lockPool == nil {
+		return fmt.Errorf("%w: MCP OAuth refresh lock requires a lease-capable backend", ErrUnsupported)
+	}
+	// The refresh lock is a cross-process guarantee. Refuse before mutating any
+	// state when the adapter does not declare it (a single-process SQLite
+	// deployment, for example) instead of silently running unlocked.
+	if err := s.lockPool.Capabilities().Require(storage.Capabilities{CrossProcessLeases: true}); err != nil {
+		return err
+	}
 	key := mcpOAuthLockKey(tenantID, server)
 
 	// The pool acquire is bounded by wait; the lock wait gets a small grace so
@@ -426,8 +435,8 @@ func (s *Store) WithMCPOAuthRefreshLock(ctx context.Context, tenantID uuid.UUID,
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && (pgErr.Code == "55P03" || pgErr.Code == "57014") {
+		switch pgadapter.SQLState(err) {
+		case "55P03", "57014": // lock_not_available, query_canceled
 			return ErrMCPOAuthRefreshLockBusy
 		}
 		if errors.Is(err, context.DeadlineExceeded) || errors.Is(lockCtx.Err(), context.DeadlineExceeded) {
@@ -451,7 +460,10 @@ func (s *Store) WithMCPOAuthRefreshLock(ctx context.Context, tenantID uuid.UUID,
 
 // unlockMCPOAuth releases the advisory lock. If that fails the connection is
 // destroyed instead of being pooled, so a lock can never leak to a later user.
-func (s *Store) unlockMCPOAuth(conn *pgxpool.Conn, key int64) error {
+//
+// PostgreSQL-only path: the lock is a session advisory lock, and the Hijack
+// escape hatch destroys a connection whose session state is no longer trusted.
+func (s *Store) unlockMCPOAuth(conn storage.Conn, key int64) error {
 	unlockCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	var unlocked bool
@@ -459,8 +471,10 @@ func (s *Store) unlockMCPOAuth(conn *pgxpool.Conn, key int64) error {
 	if err == nil && unlocked {
 		return nil
 	}
-	if raw := conn.Hijack(); raw != nil {
-		_ = raw.Close(context.Background())
+	if pgConn, ok := pgxConn(conn); ok {
+		if raw := pgConn.Hijack(); raw != nil {
+			_ = raw.Close(context.Background())
+		}
 	}
 	if err != nil {
 		return fmt.Errorf("store: MCP OAuth unlock: %w", err)
@@ -471,12 +485,14 @@ func (s *Store) unlockMCPOAuth(conn *pgxpool.Conn, key int64) error {
 // releaseMCPOAuthLockConn resets the per-session lock timeout before returning
 // the connection to the lock pool. A failed reset destroys the connection: a
 // stale lock_timeout must not leak into a later holder.
-func (s *Store) releaseMCPOAuthLockConn(conn *pgxpool.Conn) {
+func (s *Store) releaseMCPOAuthLockConn(conn storage.Conn) {
 	resetCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	if _, err := conn.Exec(resetCtx, "SET lock_timeout = 0"); err != nil {
-		if raw := conn.Hijack(); raw != nil {
-			_ = raw.Close(context.Background())
+		if pgConn, ok := pgxConn(conn); ok {
+			if raw := pgConn.Hijack(); raw != nil {
+				_ = raw.Close(context.Background())
+			}
 		}
 		return
 	}

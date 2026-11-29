@@ -15,7 +15,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
+
+	"github.com/jixoai/keel/internal/store/storage"
 )
 
 // BotRecord is one stored bot row.
@@ -151,7 +152,7 @@ func (s *Store) UpdateBotWithOwner(ctx context.Context, record BotRecord, expect
 		record.TenantID, record.ID, record.Name, record.ProfileID, record.ModelKind,
 		string(record.DefaultModel), string(record.Harness), record.Archived, expectedArchived))
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
+		if errors.Is(err, ErrNotFound) {
 			// Distinguish "no such bot" from "the lifecycle bit moved first".
 			if _, existsErr := s.GetBot(ctx, record.TenantID, record.ID); existsErr != nil {
 				return BotRecord{}, existsErr
@@ -258,7 +259,7 @@ func (s *Store) UpdateBot(ctx context.Context, record BotRecord, expectedArchive
 	if err == nil {
 		return updated, nil
 	}
-	if !errors.Is(err, pgx.ErrNoRows) {
+	if !errors.Is(err, ErrNotFound) {
 		return BotRecord{}, identityWriteError("update bot", err)
 	}
 	// Distinguish "no such bot" from "the lifecycle bit moved first".
@@ -295,7 +296,7 @@ func (s *Store) ArchiveBot(ctx context.Context, tenantID uuid.UUID, botID string
 // caller wants to write came from an earlier profile read; this lock plus the
 // equality check in the caller closes the window where a concurrent profile
 // rebind commits between that read and the bot write.
-func lockProfileAccount(ctx context.Context, tx pgx.Tx, tenantID, profileID uuid.UUID) (uuid.UUID, error) {
+func lockProfileAccount(ctx context.Context, tx storage.Tx, tenantID, profileID uuid.UUID) (uuid.UUID, error) {
 	var accountID uuid.UUID
 	if err := tx.QueryRow(ctx,
 		`SELECT account_id FROM profiles

@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 )
 
 // TenantRecord is a tenant's identity plus its quota row.
@@ -58,7 +57,7 @@ func (s *Store) GetTenant(ctx context.Context, tenantID uuid.UUID) (TenantRecord
 		 FROM tenants WHERE tenant_id = $1`, tenantID).
 		Scan(&record.TenantID, &record.Name, &record.Quota.Streams,
 			&record.Quota.BytesPerSec, &record.Quota.StorageBytes, &record.CreatedAt)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return TenantRecord{}, false, nil
 	}
 	if err != nil {

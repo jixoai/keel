@@ -19,7 +19,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 )
 
 // SubagentLinkRow is one projected spawn link.
@@ -125,7 +124,7 @@ func (s *Store) SubagentLink(ctx context.Context, tenantID, childID uuid.UUID) (
 		 WHERE tenant_id = $1 AND session_id = $2
 		   AND subagent_parent_session_id IS NOT NULL`,
 		tenantID, childID).Scan(&parent, &depth, &mode, &maxDepth, &maxChildren, &budget)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return SubagentLinkRow{}, false, nil
 	}
 	if err != nil {
@@ -265,7 +264,7 @@ func (s *Store) GetSessionInfo(ctx context.Context, tenantID, sessionID uuid.UUI
 		  FROM sessions
 		 WHERE tenant_id = $1 AND session_id = $2`,
 		tenantID, sessionID).Scan(&botID, &state, &archived)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return SessionInfo{}, ErrNoSession
 	}
 	if err != nil {

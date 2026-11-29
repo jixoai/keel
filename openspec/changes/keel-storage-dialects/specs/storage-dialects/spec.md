@@ -1,0 +1,99 @@
+# storage-dialects Specification
+
+## ADDED Requirements
+
+### Requirement: Backend selection is explicit and fail-closed
+
+The runtime MUST select exactly one storage backend from explicit configuration
+(DSN scheme or an equivalent typed setting). A missing, empty or unknown
+backend MUST fail startup with a typed error. There MUST be no silent fallback
+to PostgreSQL, SQLite or an in-memory store, and an existing database whose
+schema/format does not belong to the selected dialect MUST be refused rather
+than overwritten.
+#### Scenario: unknown backend
+- **WHEN** the configured storage backend is not `postgres` or `sqlite`
+- **THEN** startup fails before serving traffic with an error naming the
+  supported backends
+
+#### Scenario: no cross-dialect wonder
+- **WHEN** a SQLite file is opened as PostgreSQL or a PostgreSQL database is
+  opened as SQLite
+- **THEN** the open/migrate step fails with a typed incompatibility error
+- **AND** no table is created or dropped in the wrong backend
+
+### Requirement: The public store API is dialect-neutral
+
+`internal/store` MUST expose the same public method surface to callers
+regardless of backend. Its implementation MUST NOT require callers to import
+`pgx`, `pgxpool` or `pgconn` types, and a caller MUST NOT receive a concrete
+pool type that only PostgreSQL can satisfy. SQL and driver errors MUST be
+normalized at the storage boundary.
+
+#### Scenario: caller compiles against both adapters
+- **WHEN** a service calls the store API with PostgreSQL and then SQLite
+- **THEN** the same call site and method signatures compile and run
+- **AND** no caller branches on a concrete driver type
+
+#### Scenario: normalized errors
+- **WHEN** a unique constraint or a missing row is returned by either backend
+- **THEN** the store returns `ErrConflict` or `ErrNotFound` respectively
+- **AND** callers do not inspect a backend-specific error type
+
+### Requirement: Capabilities are declared, not assumed
+
+Every adapter MUST report a capability set. At minimum the contract MUST
+distinguish durable storage, owned migrations, RLS-equivalent isolation, and
+cross-process leases. An operation or an assembly that requires a capability
+the adapter does not declare MUST return a typed `ErrUnsupported` before
+mutating data; it MUST NOT silently degrade to a weaker guarantee.
+
+#### Scenario: capability refusal
+- **WHEN** an assembly requires cross-process leases and selects an adapter
+  that declares `CrossProcessLeases=false`
+- **THEN** startup fails with `ErrUnsupported` naming the capability
+- **AND** no listener or worker starts
+
+### Requirement: Migrations are adapter-owned
+
+Each adapter MUST own its schema and migration history. The contract MUST
+provide an idempotent migrate step that is safe under concurrent starts. A
+migration MUST NOT execute PostgreSQL DDL on SQLite or SQLite DDL on
+PostgreSQL.
+
+#### Scenario: concurrent start
+- **WHEN** two processes open the same empty database concurrently
+- **THEN** both either complete the migration or one waits and then observes
+  the completed schema
+- **AND** no partial schema is left behind
+
+### Requirement: Board and superagent compose through the contract
+
+The board plugin MUST consume the storage contract and select a supported
+adapter from configuration. The superagent plugin MUST consume the board
+plugin service and MUST NOT import a concrete board database driver or open the
+board database itself. This composition MUST work with either backend that
+declares the capabilities the board assembly requires.
+
+#### Scenario: board on SQLite
+- **WHEN** the board plugin is configured with a SQLite adapter that declares
+  its required capabilities
+- **THEN** the board service starts and serves its domain operations
+- **AND** superagent reaches it only through the board plugin service
+
+#### Scenario: board on PostgreSQL
+- **WHEN** the board plugin is configured with PostgreSQL
+- **THEN** the same board service contract and superagent path are used
+
+### Requirement: One conformance suite, two backends
+
+The storage conformance suite MUST run against every supported adapter. A new
+adapter is not "supported" until the suite covers durability, tenant isolation,
+conflict/not-found errors, transactions and capability refusal. PostgreSQL
+regression tests MUST continue to pass unchanged when the contract is
+introduced.
+
+#### Scenario: adapter promotion
+- **WHEN** a SQLite adapter is proposed as supported
+- **THEN** it passes the same conformance suite as PostgreSQL (excluding
+  features it explicitly declares unsupported)
+- **AND** the PostgreSQL suite remains green
