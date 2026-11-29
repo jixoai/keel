@@ -1,0 +1,76 @@
+# OpenSpec validation after archiving ci-windows-matrix
+date: 2026-11-29T11:42:26+08:00
+
+## active changes
+Changes:
+  runtime-foundation     39/47 tasks   9h ago
+  keel-ecosystem         4/72 tasks    9h ago
+
+## specs --strict
+✗ spec/agent-board
+  ⚠ [WARNING] requirements[7]: Requirement text is very long (>500 characters). Move examples and edge cases into scenarios, or split it into separate requirements that each state one behavior.
+  ⚠ [WARNING] requirements[11]: Requirement text is very long (>500 characters). Move examples and edge cases into scenarios, or split it into separate requirements that each state one behavior.
+  ⚠ [WARNING] requirements[12]: Requirement text is very long (>500 characters). Move examples and edge cases into scenarios, or split it into separate requirements that each state one behavior.
+  ⚠ [WARNING] requirements[13]: Requirement text is very long (>500 characters). Move examples and edge cases into scenarios, or split it into separate requirements that each state one behavior.
+  ⚠ [WARNING] requirements[14]: Requirement text is very long (>500 characters). Move examples and edge cases into scenarios, or split it into separate requirements that each state one behavior.
+✓ spec/agent-board-sync
+✗ spec/agent-execution
+  ⚠ [WARNING] requirements[7]: Requirement text is very long (>500 characters). Move examples and edge cases into scenarios, or split it into separate requirements that each state one behavior.
+✓ spec/agent-loop-contract
+✓ spec/app-shell
+✓ spec/blob-lifecycle
+✓ spec/checkpoint-policy
+✓ spec/ci
+✓ spec/client-shell
+✓ spec/collaboration-core
+✓ spec/collaboration-p2
+✓ spec/collaboration-subagent
+✗ spec/collaboration-superagent
+  ⚠ [WARNING] requirements[0]: Requirement text is very long (>500 characters). Move examples and edge cases into scenarios, or split it into separate requirements that each state one behavior.
+✓ spec/creation-mode
+✓ spec/deliverables
+✓ spec/demo-provider
+✗ spec/distribution
+  ⚠ [WARNING] requirements[0]: Requirement text is very long (>500 characters). Move examples and edge cases into scenarios, or split it into separate requirements that each state one behavior.
+✓ spec/harness-core
+✓ spec/identity-access
+✓ spec/layerfs
+✓ spec/mcp-apps
+✓ spec/mcp-events
+✓ spec/media-session-surface
+✓ spec/model-catalog
+✓ spec/naming
+✓ spec/ops-runtime
+✓ spec/pi-hooks
+✓ spec/pi-parity-closure
+✓ spec/plugin-architecture
+✓ spec/plugin-attachment
+✗ spec/plugin-commands
+  ⚠ [WARNING] requirements[1]: Requirement text is very long (>500 characters). Move examples and edge cases into scenarios, or split it into separate requirements that each state one behavior.
+  ⚠ [WARNING] requirements[6]: Requirement text is very long (>500 characters). Move examples and edge cases into scenarios, or split it into separate requirements that each state one behavior.
+✓ spec/plugin-split
+✗ spec/plugin-system
+  ⚠ [WARNING] requirements[3]: Requirement text is very long (>500 characters). Move examples and edge cases into scenarios, or split it into separate requirements that each state one behavior.
+  ⚠ [WARNING] requirements[4]: Requirement text is very long (>500 characters). Move examples and edge cases into scenarios, or split it into separate requirements that each state one behavior.
+  ⚠ [WARNING] requirements[10]: Requirement text is very long (>500 characters). Move examples and edge cases into scenarios, or split it into separate requirements that each state one behavior.
+✗ spec/plugin-telemetry
+  ⚠ [WARNING] requirements[3]: Requirement text is very long (>500 characters). Move examples and edge cases into scenarios, or split it into separate requirements that each state one behavior.
+✓ spec/plugin-ui-extension
+✓ spec/provider-credentials
+✓ spec/provider-files
+✓ spec/realtime-provider
+✓ spec/release-distribution
+✓ spec/session-query
+✓ spec/session-surfaces
+✓ spec/session-title
+✓ spec/site
+✓ spec/supervision
+✓ spec/task-log
+✓ spec/tenancy-quotas
+✓ spec/tool-surface
+✓ spec/trace-hygiene
+✓ spec/ui-craft
+✓ spec/ui-kit
+Totals: 43 passed, 7 failed (50 items)
+Details: openspec validate agent-board --type spec
+exit=1

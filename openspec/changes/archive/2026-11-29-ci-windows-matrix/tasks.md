@@ -25,8 +25,8 @@
 ## 3. Verify and close
 
 - [x] 3.1 `openspec validate ci-windows-matrix --strict` passes
-- [ ] 3.2 Commit/push; the Windows CI job passes on the pushed commit
-- [ ] 3.3 Record CI run and evidence; archive this change; `openspec validate --specs`
+- [x] 3.2 Commit/push; the Windows CI job passes on the pushed commit
+- [x] 3.3 Record CI run and evidence; archive this change; `openspec validate --specs`
 
 ## Evidence
 
