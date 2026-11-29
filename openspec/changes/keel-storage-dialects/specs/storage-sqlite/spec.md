@@ -1,0 +1,86 @@
+# storage-sqlite Specification
+
+## ADDED Requirements
+
+### Requirement: SQLite is a pure-Go adapter
+
+The SQLite adapter MUST use a pure-Go driver with no cgo and no external
+PostgreSQL runtime. It MUST be selected explicitly and MUST implement the same
+storage contract and normalized error taxonomy as PostgreSQL.
+
+#### Scenario: no embedded PostgreSQL
+- **WHEN** a lightweight deployment selects SQLite
+- **THEN** the process does not start, extract or require PostgreSQL
+- **AND** the SQLite file is the only durable database dependency
+
+### Requirement: SQLite file lifecycle is safe
+
+The adapter MUST create/open a file-backed database, enable foreign keys, WAL
+and a bounded busy timeout, and MUST apply its schema idempotently. It MUST
+refuse to treat an existing file with an incompatible schema as a fresh
+database. Backup/checkpoint guidance MUST be documented.
+
+#### Scenario: first start and restart
+- **WHEN** a SQLite deployment starts on an empty path, writes a session and
+  restarts
+- **THEN** the session and its events survive the restart
+- **AND** the second start does not duplicate or drop schema objects
+
+### Requirement: SQLite keeps tenant isolation without RLS
+
+SQLite has no row-level security. Every supported repository/query path MUST
+carry an explicit tenant predicate derived from the authenticated scope. A
+missing or mismatched tenant MUST fail closed. Cross-tenant reads and writes
+MUST be covered by the conformance suite; an operation that cannot enforce the
+predicate MUST be refused rather than executed unpredicated.
+
+#### Scenario: cross-tenant read
+- **WHEN** tenant B queries a row written by tenant A through a supported API
+- **THEN** the result is not found and the row is not returned
+
+#### Scenario: cross-tenant write
+- **WHEN** tenant B attempts to update tenant A's row
+- **THEN** the write affects zero rows or fails
+- **AND** tenant A's row is unchanged
+
+### Requirement: SQLite transaction semantics are explicit
+
+The adapter MUST serialize write transactions (`BEGIN IMMEDIATE` or an
+equivalent) and MUST NOT claim row-level locking or cross-process leases it
+does not implement. Read transactions MAY run concurrently under WAL. A busy
+timeout MUST surface as a typed transient error, never a silent retry loop with
+unbounded waiting.
+
+#### Scenario: concurrent writers
+- **WHEN** two writes contend for the SQLite writer
+- **THEN** one completes and the other either waits within the bounded timeout
+  or receives a typed transient error
+- **AND** no write is lost or partially committed
+
+### Requirement: SQLite capabilities are truthful
+
+The SQLite adapter MUST report `Durable=true` and `Migrations=true`.
+`CrossProcessLeases` MUST be false unless a real cross-process lease mechanism
+is implemented and tested. RLS-equivalent database enforcement and
+listen/notify MUST be reported false. Assemblies requiring a false capability
+MUST fail with `ErrUnsupported` at startup.
+
+#### Scenario: cross-process lease refusal
+- **WHEN** a multi-process assembly requires cross-process leases and SQLite
+  declares the capability false
+- **THEN** startup fails with a typed unsupported-capability error
+- **AND** the operator is told to use PostgreSQL or a single-process profile
+
+### Requirement: SQLite has a real lightweight smoke gate
+
+A SQLite-supported release MUST include an end-to-end smoke test that starts
+the product on a temporary SQLite file, creates a session, appends events,
+writes/reads a board task, restarts, and verifies durability and tenant
+isolation. The smoke test MUST also record process memory so the lightweight
+claim is measurable. A compile-only test is not sufficient.
+
+#### Scenario: lightweight serve
+- **WHEN** the SQLite smoke starts the product with a temporary database
+- **THEN** readiness succeeds without PostgreSQL
+- **AND** the session/event/board/restart assertions pass
+- **AND** the measured resident memory is recorded in evidence
