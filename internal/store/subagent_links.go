@@ -397,6 +397,9 @@ func (s *Store) CancelQueuedRun(ctx context.Context, tenantID, sessionID uuid.UU
 	if reason == "" {
 		reason = "cancelled"
 	}
+	if s.sqlite != nil {
+		return s.sqlite.cancelQueuedRun(ctx, tenantID, sessionID, reason)
+	}
 	tag, err := s.pool.Exec(ctx, `
 		UPDATE runs
 		   SET status = 'failed', last_error = $3, lease_until = NULL, updated_at = now()

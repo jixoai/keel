@@ -34,10 +34,11 @@
 
 **2026-11-29 Owner 更新（SQLite lite profile）**：SQLite 采用多文件布局，
 **control DB（tenants/auth/catalog）+ 每 tenant/cell 一个 DB**，不是全局单文件；
-同租户的 session/event/checkpoint/task 行在同一文件内，事务不跨文件。只有 control DB
+同租户的 session/event/checkpoint/task/run 行在同一文件内，事务不跨文件。只有 control DB
 在启动时打开，tenant 文件按需打开并经 LRU 回收；就绪探测只看 control DB/版本。
-该 profile 仍是 build-tagged lite 子系统（`-tags sqlite`），
-`cmd/runtime`/`keel serve` 的 PG-only 组件（kernel、placement、notify、board mount）
+该 profile 仍是 build-tagged lite 子系统（`-tags sqlite`），store 层已提供
+tenant-local run/queue/lease；`cmd/runtime`/`keel serve` 的 PG-only 组件（kernel
+fenced lease、placement、notify、board mount）
 尚未移植，因此命令在启动时显式拒绝 SQLite。PostgreSQL 仍是完整部署的默认后端；
 旧「不做每租户 SQLite」的 2026-11-05 判断针对的是无上限的全局 page cache/备份模型，
 已被本多文件 + LRU + 每租户 2 连接的约束取代。详见 `docs/SQLITE.md`。

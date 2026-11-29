@@ -47,6 +47,9 @@ type Run struct {
 // is becoming external. An external session is refused before anything is
 // written; a missing session returns ErrNoSession.
 func (s *Store) EnqueueRun(ctx context.Context, tenantID, sessionID uuid.UUID) error {
+	if s.sqlite != nil {
+		return s.sqlite.enqueueRun(ctx, tenantID, sessionID)
+	}
 	err := retryTxBudget(ctx, 10, func() error {
 		tx, err := s.pool.Begin(ctx)
 		if err != nil {
@@ -94,6 +97,9 @@ func (s *Store) EnqueueRun(ctx context.Context, tenantID, sessionID uuid.UUID) e
 // invisible to owner-scoped commits. It remains for legacy readers and tests
 // that only need the queue semantics; do not add new callers.
 func (s *Store) ClaimRun(ctx context.Context, lease time.Duration) (Run, error) {
+	if s.sqlite != nil {
+		return s.sqlite.claimRun(ctx, lease)
+	}
 	var (
 		r              Run
 		previousStatus string
@@ -153,6 +159,9 @@ var ErrStaleRun = errors.New("store: stale run attempt")
 // lease renewal, and the lease authority lives on the session row). Kept for
 // legacy callers and tests only.
 func (s *Store) RenewLease(ctx context.Context, tenantID, sessionID uuid.UUID, lease time.Duration) error {
+	if s.sqlite != nil {
+		return s.sqlite.renewLease(ctx, tenantID, sessionID, lease)
+	}
 	_, err := s.pool.Exec(ctx,
 		`UPDATE runs SET lease_until = now() + $3::interval, updated_at = now()
 		 WHERE tenant_id = $1 AND session_id = $2 AND status = 'running'`,
@@ -197,6 +206,9 @@ func (s *Store) FinishRun(ctx context.Context, tenantID, sessionID uuid.UUID, cu
 func (s *Store) FinishRunAfter(ctx context.Context, tenantID, sessionID uuid.UUID, cursor, readThrough int64, runErr error, maxAttempts, expectedAttempts int) (string, error) {
 	if readThrough <= 0 || readThrough > cursor {
 		readThrough = cursor
+	}
+	if s.sqlite != nil {
+		return s.sqlite.finishRunAfter(ctx, tenantID, sessionID, cursor, readThrough, runErr, maxAttempts, expectedAttempts)
 	}
 	status := RunDone
 	lastError := ""
@@ -247,6 +259,9 @@ func (s *Store) FinishRunAfter(ctx context.Context, tenantID, sessionID uuid.UUI
 
 // GetRun reads a session's run row (for tests and status endpoints).
 func (s *Store) GetRun(ctx context.Context, tenantID, sessionID uuid.UUID) (Run, error) {
+	if s.sqlite != nil {
+		return s.sqlite.getRun(ctx, tenantID, sessionID)
+	}
 	var r Run
 	err := s.pool.QueryRow(ctx,
 		`SELECT tenant_id, session_id, status, lease_until, attempts, cursor_seq, COALESCE(last_error,'')

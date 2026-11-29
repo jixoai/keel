@@ -160,6 +160,9 @@ func (s *Store) CheckReady(ctx context.Context) error {
 // point of view until a worker reclaims it, and shows up under
 // keel_leases_expired_total instead.
 func (s *Store) CountPendingRuns(ctx context.Context) (int64, error) {
+	if s.sqlite != nil {
+		return s.sqlite.countPendingRuns(ctx)
+	}
 	var n int64
 	if err := s.pool.QueryRow(ctx,
 		`SELECT count(*) FROM runs WHERE status = 'pending'`).Scan(&n); err != nil {

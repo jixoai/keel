@@ -13,6 +13,7 @@ package store
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -46,4 +47,18 @@ type sqliteSubset interface {
 	createSubmission(context.Context, SubmissionRow) (SubmissionRow, bool, error)
 	getSubmissionByRequest(context.Context, uuid.UUID, uuid.UUID, string) (SubmissionRow, error)
 	listSubmissions(context.Context, uuid.UUID, uuid.UUID) ([]SubmissionRow, error)
+
+	// Run/queue/lease surface. Tenant-scoped methods resolve exactly one tenant
+	// file; claimRun, countPendingRuns and listSupervisorRuns are the explicit
+	// operator scans over every initialized tenant file (see sqlite_runs.go).
+	enqueueRun(context.Context, uuid.UUID, uuid.UUID) error
+	claimRun(context.Context, time.Duration) (Run, error)
+	renewLease(context.Context, uuid.UUID, uuid.UUID, time.Duration) error
+	finishRunAfter(context.Context, uuid.UUID, uuid.UUID, int64, int64, error, int, int) (string, error)
+	getRun(context.Context, uuid.UUID, uuid.UUID) (Run, error)
+	requeueRun(context.Context, uuid.UUID, uuid.UUID) (RequeueOutcome, error)
+	cancelQueuedRun(context.Context, uuid.UUID, uuid.UUID, string) (bool, string, error)
+	parkRun(context.Context, uuid.UUID, uuid.UUID, string) (bool, error)
+	countPendingRuns(context.Context) (int64, error)
+	listSupervisorRuns(context.Context, int, *SupervisorCursor) ([]SupervisorRun, error)
 }

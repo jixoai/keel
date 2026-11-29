@@ -28,10 +28,18 @@
 //	UpsertTaskCardRow / GetTaskCardRow / GetTaskCardRowByID         (tenant)
 //	ListTaskCardRows / ListTaskCardRowsInCreationOrder              (tenant)
 //	CreateSubmission / GetSubmissionByRequest / ListSubmissions     (tenant)
+//	EnqueueRun / GetRun / RenewLease / FinishRun / FinishRunAfter    (tenant)
+//	RequeueRun / CancelQueuedRun / ParkRun                          (tenant)
+//	ClaimRun / CountPendingRuns / ListSupervisorRuns  (explicit operator
+//	                                                   scans over all
+//	                                                   initialized tenant
+//	                                                   files; one file per
+//	                                                   claim transaction)
 //	Migrate / CheckReady                                           (control)
 //
-// Everything else (runs/leases, blobs, auth/identity, plugins, model settings,
-// MCP OAuth, usage, board sync, checkpoint pruning, task projection batches,
+// Everything else (kernel fenced lease verbs, placement admission/promotion,
+// blobs, auth/identity, plugins, model settings, MCP OAuth, usage, board sync,
+// checkpoint pruning, task projection batches, supervisor event-JSON counters,
 // RLS tenant transactions, Pool/Acquire) is ErrUnsupported in SQLite mode.
 package store
 

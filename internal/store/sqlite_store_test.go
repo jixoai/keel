@@ -292,7 +292,7 @@ func TestSQLiteControlTenantSplitAndReadiness(t *testing.T) {
 		t.Fatalf("control database contains tenant tables: %v", controlTables)
 	}
 	tenantTables := sqliteTableSet(t, pathA)
-	for _, want := range []string{"tenant_meta", "sessions", "events", "checkpoints", "checkpoint_requests", "submissions", "task_cards"} {
+	for _, want := range []string{"tenant_meta", "sessions", "events", "checkpoints", "checkpoint_requests", "submissions", "task_cards", "runs"} {
 		if !tenantTables[want] {
 			t.Fatalf("tenant A database missing %s: %v", want, tenantTables)
 		}
@@ -802,12 +802,19 @@ func TestSQLiteUnsupportedFailsClosed(t *testing.T) {
 		}
 	}
 
-	assertUnsupported("EnqueueRun", st.EnqueueRun(ctx, tenant, session))
+	// Run/queue/lease methods are supported now; supervisor event-JSON counters
+	// and the kernel's fenced lease/placement paths remain fail-closed.
+	if err := st.EnqueueRun(ctx, tenant, session); err != nil {
+		t.Fatalf("EnqueueRun = %v, want supported", err)
+	}
+	if pending, err := st.CountPendingRuns(ctx); err != nil || pending != 1 {
+		t.Fatalf("CountPendingRuns = %d, %v; want supported count 1", pending, err)
+	}
+	if _, err := st.ResumeAttemptCount(ctx, tenant, session); !errors.Is(err, ErrUnsupported) {
+		t.Fatalf("ResumeAttemptCount = %v, want ErrUnsupported", err)
+	}
 	if _, err := st.ArchiveSession(ctx, tenant, session); !errors.Is(err, ErrUnsupported) {
 		t.Fatalf("ArchiveSession = %v, want ErrUnsupported", err)
-	}
-	if _, err := st.CountPendingRuns(ctx); !errors.Is(err, ErrUnsupported) {
-		t.Fatalf("CountPendingRuns = %v, want ErrUnsupported", err)
 	}
 	if _, err := st.ListTenants(ctx); !errors.Is(err, ErrUnsupported) {
 		t.Fatalf("ListTenants = %v, want ErrUnsupported", err)
