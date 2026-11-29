@@ -697,6 +697,79 @@
       linux/amd64 +0, arm64 +0; runtime linux/amd64 -4 KiB, arm64 +0; OK.
       Remaining 3.3 callers: kernel PG log, superagentstore,
       boardintegration. 3.3 stays unchecked until those land.
+      **Progress (approval/notification subset, feat/storage-approval-notify):**
+      the approval-provenance and notification stores are off `*pgxpool.Pool`.
+      Store-level methods now have both backends with store-local row types:
+      `CreateApprovalProvenance`/`GetApprovalProvenance`/
+      `ListApprovalProvenance`/`SaveApprovalProvenance`
+      (`internal/store/approval_provenance.go`) and
+      `CreateNotification`/`GetNotification`/`GetNotificationAny`/
+      `ListNotifications`/`ListDueNotifications`/`SaveNotification`/
+      `ClaimNotificationPush` (`internal/store/notification.go`). PostgreSQL
+      keeps the exact previous SQL semantics: `ON CONFLICT DO NOTHING` on the
+      decision/notification keys, `updated_at DESC, decision_id DESC` and
+      `created_at DESC, notification_id DESC` ordering, `deadline <= now` plus
+      claimed-but-unrecorded due selection ordered by deadline, the
+      ClaimPush compare-and-set, the 20/100 list clamps, `now()`/timestamptz and
+      the normalized jsonb (`context` empty → `{}`, nil consumers → `null`,
+      nil push → SQL NULL). SQLite tenant schema v6 (appended, v1-v5 untouched)
+      adds `approval_provenance` and `notifications` to the tenant file with
+      TEXT UUID/JSON, INTEGER Unix-microsecond timestamps, tenant-leading
+      primary keys/indexes and the same status CHECK sets;
+      `internal/store/sqlite_approval_provenance.go` and
+      `sqlite_notifications.go` resolve exactly one tenant file and every
+      per-file statement filters tenant_id (`escape` is quoted because ESCAPE
+      is a reserved SQLite keyword). `GetAny` and `ListDue` stay global in
+      PostgreSQL; on SQLite they scan the control catalog's initialized tenant
+      files one at a time. `ListDue` merges by deadline before applying the
+      global limit; `GetAny` returns the first catalog-order match (no deadline
+      merge or limit). No cross-file transaction. `internal/approval` and
+      `internal/notify` keep their unchanged `Store` interfaces and
+      constructors: `NewPostgresStore` is now a thin adapter over
+      `*store.Store` (no pool, both dialects), and `cmd/keel/serve.go` wiring
+      is unchanged. Tests: shared conformance in
+      `internal/approval/conformance_test.go` and
+      `internal/notify/conformance_test.go` runs against memory, the adapter on
+      real PostgreSQL (`KEEL_TEST_DSN`) and the adapter on a SQLite tenant file
+      — round trip/idempotent first-writer-wins Create, Save/unknown
+      `ErrNotFound`, tenant isolation, list order/session filter/limits,
+      approval service status transitions and conflict/closed sentinels,
+      notification due selection/limit order/claim CAS/reconciliation;
+      SQLite adds two-tenant file isolation + close/reopen durability and
+      malformed-JSON reads (bad consumers fail the read, bad context/push
+      degrade to empty); the adapter adds the v5 → v6 upgrade (v5 rows survive,
+      new tables writable) and an ad-hoc v6 `notifications` refusal;
+      `cmd/keel` adds a `-tags sqlite` constructor test that both services work
+      with a nil `Pool()`. Evidence (all exit 0 unless stated):
+      `gofmt -l cmd internal` → empty;
+      `go vet ./internal/approval ./internal/notify ./internal/store/...
+      ./cmd/keel` and the same with `-tags sqlite` → clean;
+      `go build ./...` and `go build -tags sqlite ./...` → OK;
+      `env -u KEEL_TEST_DSN go test -count=1 ./internal/store/...
+      ./internal/approval ./internal/notify ./cmd/keel` → store 0.403s,
+      pgadapter 0.382s, sqliteadapter 0.995s, storage 0.321s, approval 0.172s,
+      notify 0.173s, cmd/keel 3.105s; the same with `-tags sqlite` → store
+      3.029s, pgadapter 0.421s, sqliteadapter 1.012s, storage 0.330s,
+      approval 0.594s, notify 0.372s, cmd/keel 3.057s;
+      `KEEL_TEST_DSN=postgres://kzf@localhost:5432/keel_v06_test?sslmode=disable
+      go test -count=1 -p 1 ./internal/approval ./internal/notify` → 0.345s /
+      0.367s (both original PG tests, the four/five conformance groups and the
+      malformed-JSON regressions);
+      `go test -race -count=1 -tags sqlite ./internal/approval ./internal/notify
+      ./internal/store/sqliteadapter ./cmd/keel -run 'TestSQLiteProvenance|
+      TestProvenanceMemory|TestSQLiteNotification|TestNotificationMemory|
+      TestTenantSchemaUpgradesFromV5|TestTenantSchemaRefusesAdHocV6|
+      TestApprovalNotifyConstructors'` → 3.235s / 3.674s / 2.018s / 2.138s;
+      `go test -count=10 -tags sqlite ./internal/approval ./internal/notify`
+      → 1.551s / 1.704s; `… -count=10 -p 1 -run TestPostgres` → 1.624s /
+      1.926s;
+      `env -u KEEL_TEST_DSN go test -count=1 ./...` → exit 0, 92 ok packages,
+      0 FAIL;
+      `openspec validate keel-storage-dialects --strict` → valid;
+      `git diff --check` → exit 0; `./scripts/binary-size.sh --base c85a9f78
+      --budget-kb 4096` → keel +24/+0 KiB, runtime +4/+0 KiB, OK. Remaining
+      3.3 callers untouched: placement, kernel PG log, superagentstore,
+      handoff, boardintegration.
 - [ ] 3.4 `keel serve --store sqlite` smoke: no PostgreSQL, readiness, session,
       event, board task, restart, cross-tenant tests.
 - [ ] 3.5 Record process RSS and document the lightweight profile limits.

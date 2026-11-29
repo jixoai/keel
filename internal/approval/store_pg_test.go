@@ -104,3 +104,80 @@ func TestPostgresProvenanceRoundTrip(t *testing.T) {
 		t.Fatalf("conflict = %v, want ErrConflict", err)
 	}
 }
+
+// TestPostgresProvenanceConformance runs the shared provenance contract against
+// the real PostgreSQL schema through the store adapter.
+func TestPostgresProvenanceConformance(t *testing.T) {
+	dsn := os.Getenv("KEEL_TEST_DSN")
+	if dsn == "" {
+		t.Skip("KEEL_TEST_DSN not set")
+	}
+	ctx := context.Background()
+	st, err := store.Open(ctx, store.Config{DSN: dsn, MaxConns: 8, MinConns: 1})
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	t.Cleanup(st.Close)
+	used := runProvenanceConformance(t, func(*testing.T) Store { return NewPostgresStore(st) }, nil)
+	if len(used) == 0 {
+		return
+	}
+	pool := st.Pool()
+	if pool == nil {
+		t.Fatal("PostgreSQL store has no pool")
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM approval_provenance WHERE tenant_id = ANY($1)`, used); err != nil {
+		t.Fatalf("clean approval provenance: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM tenants WHERE tenant_id = ANY($1)`, used); err != nil {
+		t.Fatalf("clean tenants: %v", err)
+	}
+}
+
+// TestPostgresProvenanceMalformedContext pins the same degraded read the SQLite
+// adapter has: jsonb can hold a non-object scalar, and DecodeContext must turn
+// it into "no context" instead of failing the row.
+func TestPostgresProvenanceMalformedContext(t *testing.T) {
+	dsn := os.Getenv("KEEL_TEST_DSN")
+	if dsn == "" {
+		t.Skip("KEEL_TEST_DSN not set")
+	}
+	ctx := context.Background()
+	st, err := store.Open(ctx, store.Config{DSN: dsn})
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	t.Cleanup(st.Close)
+	tenant, session, decision := uuid.New(), uuid.New(), uuid.New()
+	if err := st.CreateTenant(ctx, tenant, "approval-malformed-"+tenant.String()[:8]); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = st.Pool().Exec(context.Background(), `DELETE FROM approval_provenance WHERE tenant_id = $1`, tenant)
+		_, _ = st.Pool().Exec(context.Background(), `DELETE FROM tenants WHERE tenant_id = $1`, tenant)
+	})
+	writer := NewPostgresStore(st)
+	if _, _, err := writer.Create(ctx, Record{
+		TenantID: tenant.String(), SessionID: session.String(), DecisionID: decision.String(),
+		Kind: KindConfirm, Mode: ModeConfirm, Status: StatusOpen,
+		Context: map[string]string{"valid": "before"}, UpdatedAt: conformanceNow,
+	}); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	if _, err := st.Pool().Exec(ctx,
+		`UPDATE approval_provenance SET context = '"not-an-object"'::jsonb
+		 WHERE tenant_id = $1 AND session_id = $2 AND decision_id = $3`,
+		tenant, session, decision); err != nil {
+		t.Fatalf("corrupt context: %v", err)
+	}
+	got, err := writer.Get(ctx, tenant, session, decision)
+	if err != nil {
+		t.Fatalf("read malformed context: %v", err)
+	}
+	if got.Context != nil {
+		t.Fatalf("malformed context decoded to %v, want nil", got.Context)
+	}
+	if got.Kind != KindConfirm || got.Status != StatusOpen {
+		t.Fatalf("row after malformed context = %+v", got)
+	}
+}

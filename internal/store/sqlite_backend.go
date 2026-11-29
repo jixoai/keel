@@ -51,6 +51,17 @@
 //	UpsertFileManifestEntries / DeleteFileManifestEntry /
 //	DeleteStaleFileManifestEntries / PutSessionSnapshot /
 //	GetSessionSnapshot / GetSessionSnapshotAtOrBefore
+<<<<<<< HEAD
+=======
+//	CreateApprovalProvenance / GetApprovalProvenance /              (tenant)
+//	ListApprovalProvenance / SaveApprovalProvenance
+//	CreateNotification / GetNotification / ListNotifications /      (tenant)
+//	SaveNotification / ClaimNotificationPush
+//	GetNotificationAny / ListDueNotifications  (explicit operator scans
+//	                                            over all initialized
+//	                                            tenant files; no cross-file
+//	                                            transaction)
+>>>>>>> feat/storage-approval-notify
 //	ReleaseExpired / CASBlobExists / PendingThumbnails  (explicit operator
 //	                                                     scans over all
 //	                                                     initialized tenant

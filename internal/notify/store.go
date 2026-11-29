@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 	"github.com/jixoai/keel/internal/store"
 )
 
@@ -138,18 +137,18 @@ func (s *MemoryStore) ClaimPush(_ context.Context, tenantID, notificationID uuid
 	return true, nil
 }
 
-// PostgresStore persists notifications in the notifications table.
+// PostgresStore persists notifications through the core store, which owns the
+// SQL for both PostgreSQL and SQLite. The historical name is kept because
+// cmd/keel constructs it; it holds no pool and the same value serves a SQLite
+// tenant file (internal/store/notification.go, tenant schema v6).
 type PostgresStore struct {
-	store *store.Store
+	core *store.Store
 }
 
-// NewPostgresStore wraps a store.
+// NewPostgresStore wraps an opened store. The store selects the dialect.
 func NewPostgresStore(st *store.Store) *PostgresStore {
-	return &PostgresStore{store: st}
+	return &PostgresStore{core: st}
 }
-
-const notificationColumns = `tenant_id, notification_id, session_id, title, body, status,
-	created_at, deadline, consumers, push_attempted_at, push, updated_at`
 
 // Create inserts a row unless the notification id exists.
 func (s *PostgresStore) Create(ctx context.Context, row Notification) (Notification, bool, error) {
@@ -157,65 +156,89 @@ func (s *PostgresStore) Create(ctx context.Context, row Notification) (Notificat
 	if err != nil {
 		return Notification{}, false, err
 	}
-	consumers, err := json.Marshal(row.Consumers)
+	consumers, err := marshalConsumers(row.Consumers)
 	if err != nil {
-		return Notification{}, false, fmt.Errorf("notify: encode consumers: %w", err)
+		return Notification{}, false, err
 	}
 	push, err := marshalPush(row.Push)
 	if err != nil {
 		return Notification{}, false, err
 	}
-	tag, err := s.store.Pool().Exec(ctx,
-		`INSERT INTO notifications
-		   (tenant_id, notification_id, session_id, title, body, status,
-		    created_at, deadline, consumers, push_attempted_at, push, updated_at)
-		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
-		 ON CONFLICT (tenant_id, notification_id) DO NOTHING`,
-		tenantID, notificationID, sessionID, row.Title, row.Text, row.Status,
-		row.CreatedAt, row.Deadline, consumers, row.PushAttemptedAt, push, row.UpdatedAt)
+	stored, created, err := s.core.CreateNotification(ctx, store.NotificationRow{
+		TenantID: tenantID, NotificationID: notificationID, SessionID: sessionID,
+		Title: row.Title, Text: row.Text, Status: row.Status, CreatedAt: row.CreatedAt,
+		Deadline: row.Deadline, Consumers: consumers, PushAttemptedAt: row.PushAttemptedAt,
+		Push: push, UpdatedAt: row.UpdatedAt,
+	})
 	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return Notification{}, false, ErrNotFound
+		}
 		return Notification{}, false, fmt.Errorf("notify: create notification: %w", err)
 	}
-	stored, err := s.Get(ctx, tenantID, notificationID)
+	out, err := notificationFromStore(stored)
 	if err != nil {
 		return Notification{}, false, err
 	}
-	return stored, tag.RowsAffected() == 1, nil
+	return out, created, nil
 }
 
 // Get reads one row of a tenant.
 func (s *PostgresStore) Get(ctx context.Context, tenantID, notificationID uuid.UUID) (Notification, error) {
-	return s.scanRow(s.store.Pool().QueryRow(ctx,
-		`SELECT `+notificationColumns+` FROM notifications WHERE tenant_id = $1 AND notification_id = $2`,
-		tenantID, notificationID))
+	row, err := s.core.GetNotification(ctx, tenantID, notificationID)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return Notification{}, ErrNotFound
+		}
+		return Notification{}, fmt.Errorf("notify: read notification: %w", err)
+	}
+	return notificationFromStore(row)
 }
 
 // GetAny reads one row by id alone.
 func (s *PostgresStore) GetAny(ctx context.Context, notificationID uuid.UUID) (Notification, error) {
-	return s.scanRow(s.store.Pool().QueryRow(ctx,
-		`SELECT `+notificationColumns+` FROM notifications WHERE notification_id = $1`, notificationID))
+	row, err := s.core.GetNotificationAny(ctx, notificationID)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return Notification{}, ErrNotFound
+		}
+		return Notification{}, fmt.Errorf("notify: read notification: %w", err)
+	}
+	return notificationFromStore(row)
 }
 
 // List returns a tenant's rows, newest first.
 func (s *PostgresStore) List(ctx context.Context, tenantID uuid.UUID, sessionID *uuid.UUID, limit int) ([]Notification, error) {
-	query := `SELECT ` + notificationColumns + ` FROM notifications WHERE tenant_id = $1`
-	args := []any{tenantID}
-	if sessionID != nil {
-		query += ` AND session_id = $2`
-		args = append(args, *sessionID)
+	rows, err := s.core.ListNotifications(ctx, tenantID, sessionID, limit)
+	if err != nil {
+		return nil, fmt.Errorf("notify: list notifications: %w", err)
 	}
-	query += fmt.Sprintf(` ORDER BY created_at DESC, notification_id DESC LIMIT %d`, clampLimit(limit))
-	return s.scanRows(s.store.Pool().Query(ctx, query, args...))
+	out := make([]Notification, 0, len(rows))
+	for _, row := range rows {
+		notification, err := notificationFromStore(row)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, notification)
+	}
+	return out, nil
 }
 
 // ListDue returns due notifications and claimed-but-unrecorded pushes.
 func (s *PostgresStore) ListDue(ctx context.Context, now time.Time, limit int) ([]Notification, error) {
-	query := `SELECT ` + notificationColumns + ` FROM notifications
-	          WHERE status <> 'consumed'
-	            AND ((push_attempted_at IS NULL AND deadline <= $1)
-	              OR (push_attempted_at IS NOT NULL AND push IS NULL))
-	          ORDER BY deadline ASC LIMIT ` + fmt.Sprintf("%d", clampLimit(limit))
-	return s.scanRows(s.store.Pool().Query(ctx, query, now))
+	rows, err := s.core.ListDueNotifications(ctx, now, limit)
+	if err != nil {
+		return nil, fmt.Errorf("notify: list notifications: %w", err)
+	}
+	out := make([]Notification, 0, len(rows))
+	for _, row := range rows {
+		notification, err := notificationFromStore(row)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, notification)
+	}
+	return out, nil
 }
 
 // Save rewrites a row.
@@ -224,88 +247,60 @@ func (s *PostgresStore) Save(ctx context.Context, row Notification) error {
 	if err != nil {
 		return err
 	}
-	consumers, err := json.Marshal(row.Consumers)
+	consumers, err := marshalConsumers(row.Consumers)
 	if err != nil {
-		return fmt.Errorf("notify: encode consumers: %w", err)
+		return err
 	}
 	push, err := marshalPush(row.Push)
 	if err != nil {
 		return err
 	}
-	tag, err := s.store.Pool().Exec(ctx,
-		`UPDATE notifications
-		    SET session_id = $3, title = $4, body = $5, status = $6, created_at = $7,
-		        deadline = $8, consumers = $9, push_attempted_at = $10, push = $11, updated_at = $12
-		  WHERE tenant_id = $1 AND notification_id = $2`,
-		tenantID, notificationID, sessionID, row.Title, row.Text, row.Status, row.CreatedAt,
-		row.Deadline, consumers, row.PushAttemptedAt, push, row.UpdatedAt)
-	if err != nil {
+	if err := s.core.SaveNotification(ctx, store.NotificationRow{
+		TenantID: tenantID, NotificationID: notificationID, SessionID: sessionID,
+		Title: row.Title, Text: row.Text, Status: row.Status, CreatedAt: row.CreatedAt,
+		Deadline: row.Deadline, Consumers: consumers, PushAttemptedAt: row.PushAttemptedAt,
+		Push: push, UpdatedAt: row.UpdatedAt,
+	}); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return ErrNotFound
+		}
 		return fmt.Errorf("notify: save notification: %w", err)
-	}
-	if tag.RowsAffected() == 0 {
-		return ErrNotFound
 	}
 	return nil
 }
 
 // ClaimPush marks the single push attempt atomically.
 func (s *PostgresStore) ClaimPush(ctx context.Context, tenantID, notificationID uuid.UUID, at time.Time) (bool, error) {
-	tag, err := s.store.Pool().Exec(ctx,
-		`UPDATE notifications
-		    SET push_attempted_at = $3, updated_at = $3
-		  WHERE tenant_id = $1 AND notification_id = $2
-		    AND status <> 'consumed' AND push_attempted_at IS NULL AND push IS NULL`,
-		tenantID, notificationID, at)
+	claimed, err := s.core.ClaimNotificationPush(ctx, tenantID, notificationID, at)
 	if err != nil {
 		return false, fmt.Errorf("notify: claim push: %w", err)
 	}
-	return tag.RowsAffected() == 1, nil
+	return claimed, nil
 }
 
-func (s *PostgresStore) scanRow(row pgx.Row) (Notification, error) {
-	var out Notification
-	var consumers []byte
-	var push []byte
-	if err := row.Scan(&out.TenantID, &out.NotificationID, &out.SessionID, &out.Title, &out.Text,
-		&out.Status, &out.CreatedAt, &out.Deadline, &consumers, &out.PushAttemptedAt, &push,
-		&out.UpdatedAt); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return Notification{}, ErrNotFound
-		}
-		return Notification{}, fmt.Errorf("notify: read notification: %w", err)
+// notificationFromStore translates a store row into the package record,
+// including the two JSON columns.
+func notificationFromStore(row store.NotificationRow) (Notification, error) {
+	out := Notification{
+		NotificationID:  row.NotificationID.String(),
+		TenantID:        row.TenantID.String(),
+		SessionID:       row.SessionID.String(),
+		Title:           row.Title,
+		Text:            row.Text,
+		Status:          row.Status,
+		CreatedAt:       row.CreatedAt,
+		Deadline:        row.Deadline,
+		PushAttemptedAt: row.PushAttemptedAt,
+		Push:            decodePush(row.Push),
+		UpdatedAt:       row.UpdatedAt,
 	}
-	if err := decodeConsumers(consumers, &out.Consumers); err != nil {
+	if err := decodeConsumers(row.Consumers, &out.Consumers); err != nil {
 		return Notification{}, err
 	}
-	out.Push = decodePush(push)
 	return out, nil
 }
 
-func (s *PostgresStore) scanRows(rows pgx.Rows, err error) ([]Notification, error) {
-	if err != nil {
-		return nil, fmt.Errorf("notify: list notifications: %w", err)
-	}
-	defer rows.Close()
-	out := make([]Notification, 0)
-	for rows.Next() {
-		var row Notification
-		var consumers []byte
-		var push []byte
-		if err := rows.Scan(&row.TenantID, &row.NotificationID, &row.SessionID, &row.Title,
-			&row.Text, &row.Status, &row.CreatedAt, &row.Deadline, &consumers,
-			&row.PushAttemptedAt, &push, &row.UpdatedAt); err != nil {
-			return nil, fmt.Errorf("notify: scan notification: %w", err)
-		}
-		if err := decodeConsumers(consumers, &row.Consumers); err != nil {
-			return nil, err
-		}
-		row.Push = decodePush(push)
-		out = append(out, row)
-	}
-	return out, rows.Err()
-}
-
-func decodeConsumers(raw []byte, out *[]Consumer) error {
+func decodeConsumers(raw json.RawMessage, out *[]Consumer) error {
 	if len(raw) == 0 {
 		return nil
 	}
@@ -315,7 +310,15 @@ func decodeConsumers(raw []byte, out *[]Consumer) error {
 	return nil
 }
 
-func marshalPush(push *PushRecord) (any, error) {
+func marshalConsumers(consumers []Consumer) (json.RawMessage, error) {
+	raw, err := json.Marshal(consumers)
+	if err != nil {
+		return nil, fmt.Errorf("notify: encode consumers: %w", err)
+	}
+	return raw, nil
+}
+
+func marshalPush(push *PushRecord) (json.RawMessage, error) {
 	if push == nil {
 		return nil, nil
 	}
@@ -326,7 +329,7 @@ func marshalPush(push *PushRecord) (any, error) {
 	return raw, nil
 }
 
-func decodePush(raw []byte) *PushRecord {
+func decodePush(raw json.RawMessage) *PushRecord {
 	if len(raw) == 0 {
 		return nil
 	}
@@ -355,16 +358,6 @@ func parseNotificationIDs(row Notification) (uuid.UUID, uuid.UUID, uuid.UUID, er
 
 func storeKey(tenantID, notificationID string) string {
 	return tenantID + ":" + notificationID
-}
-
-func clampLimit(limit int) int {
-	if limit <= 0 {
-		return 20
-	}
-	if limit > 100 {
-		return 100
-	}
-	return limit
 }
 
 func copyNotification(row Notification) Notification {

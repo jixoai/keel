@@ -5,8 +5,9 @@ package sqliteadapter
 //   - the control database holds the tenant registry and the catalog that maps
 //     a tenant to its database file (and future cell);
 //   - each tenant database holds that tenant's sessions, events, checkpoints,
-//     task cards, submissions and run-queue rows. All rows that must be atomic
-//     with each other live in the same tenant file, so an
+//     task cards, submissions, run-queue rows, plugin platform state, file
+//     manifest/snapshots, approval provenance and notifications. All rows that
+//     must be atomic with each other live in the same tenant file, so an
 //     append/checkpoint/task/claim transaction never crosses files.
 //
 // The two schemas carry distinct PRAGMA application_id values, so opening one
@@ -69,13 +70,21 @@ var controlSpec = schemaSpec{
 var tenantSpec = schemaSpec{
 	name:          "tenant",
 	applicationID: 0x4B454C54, // "KELT"
+<<<<<<< HEAD
 	version:       5,
+=======
+	version:       6,
+>>>>>>> feat/storage-approval-notify
 	migrations: []migration{
 		{version: 1, statements: tenantSchemaV1},
 		{version: 2, statements: tenantSchemaV2},
 		{version: 3, statements: tenantSchemaV3},
 		{version: 4, statements: tenantSchemaV4},
 		{version: 5, statements: tenantSchemaV5},
+<<<<<<< HEAD
+=======
+		{version: 6, statements: tenantSchemaV6},
+>>>>>>> feat/storage-approval-notify
 	},
 	requiredTables: []string{
 		"schema_migrations",
@@ -98,6 +107,11 @@ var tenantSpec = schemaSpec{
 		"plugin_dependency",
 		"file_manifest",
 		"session_snapshot",
+<<<<<<< HEAD
+=======
+		"approval_provenance",
+		"notifications",
+>>>>>>> feat/storage-approval-notify
 	},
 }
 
@@ -657,3 +671,83 @@ var tenantSchemaV5 = []string{
 		PRIMARY KEY (tenant_id, session_id, seq)
 	)`,
 }
+<<<<<<< HEAD
+=======
+
+// tenantSchemaV6 adds approval provenance and durable notifications, mirroring
+// PostgreSQL's approval_provenance and notifications in internal/store/schema.sql.
+//
+//   - approval_provenance: the audit projection of who answered an approval
+//     question. UUIDs are TEXT, the bounded request context is a JSON object in
+//     TEXT (empty rows keep '{}'), validated/escape are INTEGER 0/1, and the
+//     lifecycle instants are nullable INTEGER Unix microseconds. The status
+//     CHECK is the same closed set as PostgreSQL's constraint.
+//   - notifications: the durable row behind the notify tool. Consumers and the
+//     optional push record are JSON in TEXT, every timestamp is INTEGER Unix
+//     microseconds, and the status CHECK mirrors PostgreSQL.
+//   - approval_provenance_by_session leads with tenant_id so a session list is
+//     one ordered range scan inside the tenant file. notifications_by_session
+//     does the same for the newest-first list. notifications_due covers the
+//     per-tenant due selection (status, push_attempted_at, deadline).
+//
+// The global PostgreSQL reads (notification id alone for a capability URL, and
+// the cross-tenant due sweep) cannot become a single-file query; the store
+// scans the initialized tenant files one at a time in sqlite_notifications.go,
+// and each per-file statement still filters tenant_id.
+//
+// CREATE TABLE without IF NOT EXISTS is deliberate, like v3/v4/v5: an official
+// version-5 tenant file cannot contain these names, so an ad-hoc table with one
+// of them is refused instead of adopted with the wrong columns.
+var tenantSchemaV6 = []string{
+	`CREATE TABLE approval_provenance (
+		tenant_id    TEXT NOT NULL,
+		session_id   TEXT NOT NULL,
+		decision_id  TEXT NOT NULL,
+		kind         TEXT NOT NULL,
+		mode         TEXT NOT NULL,
+		status       TEXT NOT NULL,
+		option_id    TEXT NOT NULL DEFAULT '',
+		answer_text  TEXT NOT NULL DEFAULT '',
+		validated    INTEGER NOT NULL DEFAULT 0 CHECK (validated IN (0, 1)),
+		"escape"     INTEGER NOT NULL DEFAULT 0 CHECK ("escape" IN (0, 1)),
+		actor        TEXT NOT NULL DEFAULT '',
+		channel      TEXT NOT NULL DEFAULT '',
+		context      TEXT NOT NULL DEFAULT '{}',
+		opened_at    INTEGER,
+		delivered_at INTEGER,
+		answered_at  INTEGER,
+		updated_at   INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		PRIMARY KEY (tenant_id, session_id, decision_id),
+		CONSTRAINT approval_provenance_status_check
+			CHECK (status IN ('open', 'answered', 'timed_out', 'cancelled'))
+	)`,
+
+	`CREATE INDEX approval_provenance_by_session
+		ON approval_provenance (tenant_id, session_id, updated_at DESC)`,
+
+	`CREATE TABLE notifications (
+		tenant_id         TEXT NOT NULL,
+		notification_id   TEXT NOT NULL,
+		session_id        TEXT NOT NULL,
+		title             TEXT NOT NULL DEFAULT '',
+		body              TEXT NOT NULL,
+		status            TEXT NOT NULL DEFAULT 'created',
+		created_at        INTEGER NOT NULL,
+		deadline          INTEGER NOT NULL,
+		consumers         TEXT NOT NULL DEFAULT '[]',
+		push_attempted_at INTEGER,
+		push              TEXT,
+		updated_at        INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		PRIMARY KEY (tenant_id, notification_id),
+		CONSTRAINT notifications_status_check
+			CHECK (status IN ('created', 'delivered', 'consumed'))
+	)`,
+
+	`CREATE INDEX notifications_by_session
+		ON notifications (tenant_id, session_id, created_at DESC)`,
+
+	`CREATE INDEX notifications_due
+		ON notifications (tenant_id, deadline)
+		WHERE status <> 'consumed' AND push_attempted_at IS NULL`,
+}
+>>>>>>> feat/storage-approval-notify

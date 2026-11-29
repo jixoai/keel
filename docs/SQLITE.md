@@ -1,7 +1,12 @@
 # SQLite lite profile
 
 Status: build-tagged core plus tenant-local run-queue/lease, blob/task,
+<<<<<<< HEAD
 plugin-platform, control-level handoff-audit and file-manifest slices (`-tags sqlite`).
+=======
+plugin-platform, file-manifest, approval-provenance and notification slices
+(`-tags sqlite`).
+>>>>>>> feat/storage-approval-notify
 PostgreSQL remains the default and the only backend wired into `cmd/runtime` and `keel
 serve` until tasks 3.3/3.4 port every PostgreSQL-only caller. The commands reject a
 SQLite DSN with `store.ErrUnsupported` (kernel gate `Store.RequirePostgres`) instead of
@@ -26,7 +31,9 @@ SQLite is multi-file by owner decision (2026-11-29):
   files). A tenant file contains `tenant_meta`, `sessions`, `events`, `checkpoints`,
   `checkpoint_requests`, `submissions`, `task_cards`, `runs`, `blobs`, `blob_chunks`,
   `blob_refs`, `tenant_usage`, `tasks`, `task_events`, `plugin_state`,
-  `plugin_config`, and `plugin_dependency`. Every transaction for one tenant runs
+  `plugin_config`, `plugin_dependency`, `file_manifest`, `session_snapshot`,
+  `approval_provenance`, and `notifications`.
+  Every transaction for one tenant runs
   in that file; nothing spans files.
 
 Only the control DB opens at boot. Tenant files open lazily and are kept in a
@@ -196,6 +203,7 @@ The serving graph no longer builds the plugin platform over `*pgxpool.Pool`:
 memory adapter is unchanged. Conformance covers memory, the adapter on a SQLite tenant
 file, and the adapter on PostgreSQL (`KEEL_TEST_DSN`).
 
+<<<<<<< HEAD
 ## Handoff audit
 
 Control schema v2 (appended; v1 unchanged) adds `runtime_instances` and `handoffs` to
@@ -216,6 +224,8 @@ build it from `Store.ControlDB()`/`Store.Backend()`; no handoff path takes
 including restart durability, tenant-filter isolation and the PostgreSQL upsert
 lifecycle rules.
 
+=======
+>>>>>>> feat/storage-approval-notify
 ## File manifest and snapshots
 
 Tenant schema v5 (appended; v1-v4 unchanged) adds `file_manifest` and
@@ -231,6 +241,7 @@ owning tenant file; no manifest operation spans files.
 The file plugin never holds a PostgreSQL pool. `internal/fileplugin.NewStoreManifest`
 implements the unchanged `fileplugin.Manifest` over the core `*store.Store`, and
 `cmd/keel/serve.go` wires it (plus fork snapshots) instead of `st.Pool()`. PostgreSQL
+<<<<<<< HEAD
 preserves the previous behaviour: the `updated_seq <=` upsert guard,
 `ON CONFLICT DO NOTHING` snapshots, `updated_seq < maxSeq` stale cutoff,
 `ORDER BY seq DESC LIMIT 1` reads and one transaction per upsert batch (batched in
@@ -249,6 +260,77 @@ manifest, the store adapter on a SQLite tenant file and the store adapter on Pos
 valid+malformed batch that writes nothing. The SQLite tests add tenant-file isolation,
 restart durability and concurrent writers; the adapter tests cover the v4 → v5 upgrade
 and an ad-hoc v5 table refusal.
+=======
+keeps the exact SQL semantics of the previous implementation: the `updated_seq <=`
+upsert guard, `ON CONFLICT DO NOTHING` snapshots, `updated_seq < maxSeq` stale cutoff,
+`ORDER BY path`/`ORDER BY seq DESC LIMIT 1` reads and one transaction per upsert batch
+(batched in chunks of 500). List order is pinned to byte order on both backends
+(PostgreSQL `COLLATE "C"`, SQLite `COLLATE BINARY`), matching the memory adapter. SQLite
+loops the same upsert statement inside one tenant
+`BEGIN IMMEDIATE` transaction (no `pgx.Batch`), rebuilds the stale sweep's `IN` list in
+chunks of 1000 and keeps the strict cutoff. A malformed entry (empty path or invalid
+hash) is refused by the adapter with the same `invalid_arguments` sentinel and leaves the
+projection untouched. SQLite resolves the catalog row first: an unknown tenant fails
+closed with `ErrNoTenant` (provision it with `CreateTenant`), unlike PostgreSQL's
+empty/no-op read.
+
+The shared conformance suite (`internal/fileplugin/conformance`) runs against the memory
+manifest, the store adapter on a SQLite tenant file and the store adapter on PostgreSQL
+(`KEEL_TEST_DSN`). The SQLite tests add tenant-file isolation, restart durability and
+concurrent writers; the adapter tests cover the v4 → v5 upgrade and an ad-hoc v5 table
+refusal.
+
+## Approval provenance and notifications
+
+Tenant schema v6 (appended; v1-v5 unchanged) adds `approval_provenance` and
+`notifications` to each tenant file, mirroring PostgreSQL's tables of the same names.
+UUIDs and JSON are TEXT, `validated`/`escape` are INTEGER 0/1, and every timestamp is
+INTEGER Unix microseconds (nullable except `updated_at`). `approval_provenance` is keyed
+by `(tenant_id, session_id, decision_id)` with `approval_provenance_by_session` leading
+with `tenant_id`; `notifications` is keyed by `(tenant_id, notification_id)` with
+`notifications_by_session` and the partial `notifications_due` index both leading with
+`tenant_id`. The status CHECKs are the same closed sets as PostgreSQL's constraints.
+`escape` is a reserved SQLite keyword, so the column keeps the PostgreSQL name but is
+written as a quoted identifier.
+
+The packages' `Store` interfaces (`internal/approval.Store`, `internal/notify.Store`) and
+their constructors are unchanged. `approval.NewPostgresStore` and
+`notify.NewPostgresStore` are now thin adapters over the core `*store.Store`; they hold no
+pool, and the same value serves PostgreSQL and a SQLite tenant file. The SQL lives in
+`internal/store/approval_provenance.go` and `internal/store/notification.go`, with local
+row types and SQLite implementations in `sqlite_approval_provenance.go` and
+`sqlite_notifications.go`.
+
+PostgreSQL keeps the exact previous semantics: `ON CONFLICT DO NOTHING` on the decision
+and notification keys (first writer wins), `updated_at DESC, decision_id DESC` and
+`created_at DESC, notification_id DESC` listing, the `deadline <= now` / claimed-but-
+unrecorded due selection ordered by `deadline`, the ClaimPush compare-and-set, the
+20/100 list-limit clamp, and the normalized JSON (`context` empty → `{}`, nil consumers
+→ JSON `null`, nil push → SQL NULL). SQLite binds the same values as TEXT/INTEGER and
+applies the same ordering and cutoff; a malformed stored consumer array fails the read,
+while a malformed `context`/`push` degrades to empty (the previous PostgreSQL scanners did
+the same).
+
+Two reads are global in PostgreSQL and cannot become one tenant-file query: `GetAny` (a
+capability URL supplies only the notification id) and `ListDue` (the sweeper sees every
+tenant). Their SQLite implementations scan the catalog's initialized tenant files one at
+a time; every per-file statement still filters `tenant_id`, and no transaction spans
+files. `ListDue` merges candidates by `deadline` and re-applies the global limit;
+`GetAny` returns the first catalog-order match and has no deadline merge or limit.
+An unprovisioned tenant fails closed with `ErrNoTenant`, like the other tenant-local
+slices. Notification ids are UUIDs, so a cross-tenant duplicate is not a supported
+state.
+
+The shared conformance suite (`internal/approval/conformance_test.go` and
+`internal/notify/conformance_test.go`) runs against the memory stores, the store adapters
+on a SQLite tenant file and the store adapters on PostgreSQL (`KEEL_TEST_DSN`). It pins
+round trips, first-writer-wins Create, Save/unknown sentinels, tenant isolation, list
+order/session filters/limits, status transitions (approval service) and due
+selection/claim/reconciliation (notifications). The SQLite tests add two-tenant file
+isolation, close/reopen durability and malformed-JSON reads; the adapter tests cover the
+v5 → v6 upgrade and an ad-hoc v6 table refusal; `cmd/keel` adds a `-tags sqlite` wiring
+test that both services work with a nil `Pool()`.
+>>>>>>> feat/storage-approval-notify
 
 ## Unsupported in this slice
 

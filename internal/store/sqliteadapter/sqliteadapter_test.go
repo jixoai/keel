@@ -995,6 +995,151 @@ func TestTenantSchemaRefusesAdHocV5Table(t *testing.T) {
 	}
 }
 
+// TestTenantSchemaUpgradesFromV5 pins the append-only v6 migration: an official
+// v5 tenant file (file-manifest schema) keeps every row and gains the approval
+// provenance and notification tables.
+func TestTenantSchemaUpgradesFromV5ToV6(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "v5.db")
+	raw, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := raw.ExecContext(ctx, fmt.Sprintf("PRAGMA application_id = %d", tenantSpec.applicationID)); err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range tenantSpec.migrations[:5] {
+		for _, statement := range m.statements {
+			if _, err := raw.ExecContext(ctx, statement); err != nil {
+				t.Fatalf("apply v%d statement: %v", m.version, err)
+			}
+		}
+		if _, err := raw.ExecContext(ctx,
+			`INSERT INTO schema_migrations (version, checksum) VALUES ($1, $2)`,
+			m.version, migrationChecksum(m)); err != nil {
+			t.Fatalf("record v%d: %v", m.version, err)
+		}
+	}
+	const tenant = "00000000-0000-0000-0000-000000000004"
+	session := "00000000-0000-0000-0000-0000000000b4"
+	if _, err := raw.ExecContext(ctx,
+		`INSERT INTO tenant_meta (id, tenant_id) VALUES (1, '`+tenant+`')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := raw.ExecContext(ctx,
+		`INSERT INTO file_manifest (tenant_id, session_id, path, hash, mode, size, updated_seq)
+		 VALUES ('`+tenant+`', '`+session+`', 'kept.txt', 'abc', 420, 3, 7)`); err != nil {
+		t.Fatalf("insert v5 manifest: %v", err)
+	}
+	if _, err := raw.ExecContext(ctx,
+		`INSERT INTO session_snapshot (tenant_id, session_id, seq, tree_hash)
+		 VALUES ('`+tenant+`', '`+session+`', 7, 'tree')`); err != nil {
+		t.Fatalf("insert v5 snapshot: %v", err)
+	}
+	if _, err := raw.ExecContext(ctx, "PRAGMA user_version = 5"); err != nil {
+		t.Fatal(err)
+	}
+	raw.Close()
+
+	db, err := Open(ctx, Config{Path: path})
+	if err != nil {
+		t.Fatalf("open v5 file: %v", err)
+	}
+	defer db.Close()
+	if err := db.CheckReady(ctx); err != nil {
+		t.Fatalf("ready after v6 upgrade: %v", err)
+	}
+	var version int64
+	if err := db.QueryRow(ctx, "PRAGMA user_version").Scan(&version); err != nil {
+		t.Fatal(err)
+	}
+	if version != tenantSpec.version {
+		t.Fatalf("user_version after upgrade = %d, want %d", version, tenantSpec.version)
+	}
+	var ledger int64
+	if err := db.QueryRow(ctx, `SELECT count(*) FROM schema_migrations`).Scan(&ledger); err != nil {
+		t.Fatal(err)
+	}
+	if want := int64(len(tenantSpec.migrations)); ledger != want {
+		t.Fatalf("schema_migrations rows = %d, want %d", ledger, want)
+	}
+	var stored string
+	if err := db.QueryRow(ctx,
+		`SELECT checksum FROM schema_migrations WHERE version = 6`).Scan(&stored); err != nil {
+		t.Fatalf("v6 ledger row: %v", err)
+	}
+	if want := migrationChecksum(tenantSpec.migrations[5]); stored != want {
+		t.Fatalf("v6 checksum = %s, want %s", stored, want)
+	}
+	// The v5 rows survive untouched.
+	var hash, tree string
+	if err := db.QueryRow(ctx,
+		`SELECT hash FROM file_manifest WHERE tenant_id = $1 AND path = 'kept.txt'`, tenant).Scan(&hash); err != nil {
+		t.Fatalf("manifest after upgrade: %v", err)
+	}
+	if hash != "abc" {
+		t.Fatalf("manifest hash = %q, want abc", hash)
+	}
+	if err := db.QueryRow(ctx,
+		`SELECT tree_hash FROM session_snapshot WHERE tenant_id = $1 AND seq = 7`, tenant).Scan(&tree); err != nil {
+		t.Fatalf("snapshot after upgrade: %v", err)
+	}
+	if tree != "tree" {
+		t.Fatalf("snapshot tree = %q", tree)
+	}
+	// The new tables exist and are writable with the PostgreSQL column shapes.
+	if _, err := db.Exec(ctx, `
+		INSERT INTO approval_provenance
+		  (tenant_id, session_id, decision_id, kind, mode, status, validated, "escape", context)
+		VALUES ($1, $2, $3, 'approval.confirm', 'confirm', 'open', 0, 0, '{}')`,
+		tenant, session, "00000000-0000-0000-0000-0000000000c4"); err != nil {
+		t.Fatalf("insert approval provenance after upgrade: %v", err)
+	}
+	if _, err := db.Exec(ctx, `
+		INSERT INTO notifications
+		  (tenant_id, notification_id, session_id, body, status, created_at, deadline, consumers)
+		VALUES ($1, $2, $3, 'hello', 'created', 1, 2, '[]')`,
+		tenant, "00000000-0000-0000-0000-0000000000d4", session); err != nil {
+		t.Fatalf("insert notification after upgrade: %v", err)
+	}
+}
+
+// TestTenantSchemaRefusesAdHocV6Table is the same refusal for the v6 names: a
+// v5 file that already has a hand-made notifications table is not adopted.
+func TestTenantSchemaRefusesAdHocV6Table(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "adhoc-v5.db")
+	raw, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := raw.ExecContext(ctx, fmt.Sprintf("PRAGMA application_id = %d", tenantSpec.applicationID)); err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range tenantSpec.migrations[:5] {
+		for _, statement := range m.statements {
+			if _, err := raw.ExecContext(ctx, statement); err != nil {
+				t.Fatalf("apply v%d statement: %v", m.version, err)
+			}
+		}
+	}
+	if _, err := raw.ExecContext(ctx, `CREATE TABLE notifications (payload TEXT)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := raw.ExecContext(ctx, "PRAGMA user_version = 5"); err != nil {
+		t.Fatal(err)
+	}
+	raw.Close()
+
+	_, err = Open(ctx, Config{Path: path})
+	if err == nil {
+		t.Fatal("opening a v5 file with an ad-hoc notifications table succeeded; want a refused migration")
+	}
+	if !strings.Contains(err.Error(), "already exists") {
+		t.Fatalf("migration error = %v, want an already-exists refusal", err)
+	}
+}
+
 func TestSchemaContainsNoPostgresOnlyConstructs(t *testing.T) {
 	forbidden := []string{
 		"jsonb", "timestamptz", "bigserial", "::", "DO $$", "make_interval",

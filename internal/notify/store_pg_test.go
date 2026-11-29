@@ -149,3 +149,91 @@ func TestPostgresNotificationStore(t *testing.T) {
 		}
 	}
 }
+
+// TestPostgresNotificationConformance runs the shared notification contract
+// against the real PostgreSQL schema through the store adapter. The due-set
+// limit cases need the table's global order to be deterministic, so the test
+// owns the dedicated test database's notification rows and clears them first.
+func TestPostgresNotificationConformance(t *testing.T) {
+	dsn := os.Getenv("KEEL_TEST_DSN")
+	if dsn == "" {
+		t.Skip("KEEL_TEST_DSN not set")
+	}
+	ctx := context.Background()
+	st, err := store.Open(ctx, store.Config{DSN: dsn, MaxConns: 8, MinConns: 1})
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	t.Cleanup(st.Close)
+	pool := st.Pool()
+	if pool == nil {
+		t.Fatal("PostgreSQL store has no pool")
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM notifications`); err != nil {
+		t.Fatalf("clean notifications: %v", err)
+	}
+	used := runNotificationConformance(t, func(*testing.T) Store { return NewPostgresStore(st) }, nil)
+	if len(used) == 0 {
+		return
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM notifications WHERE tenant_id = ANY($1)`, used); err != nil {
+		t.Fatalf("clean notifications after conformance: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM tenants WHERE tenant_id = ANY($1)`, used); err != nil {
+		t.Fatalf("clean tenants: %v", err)
+	}
+}
+
+// TestPostgresNotificationMalformedJSON pins the two read behaviors on jsonb: a
+// consumer array that no longer parses fails the read, while a malformed push
+// record degrades to nil (the previous scanner did the same).
+func TestPostgresNotificationMalformedJSON(t *testing.T) {
+	dsn := os.Getenv("KEEL_TEST_DSN")
+	if dsn == "" {
+		t.Skip("KEEL_TEST_DSN not set")
+	}
+	ctx := context.Background()
+	st, err := store.Open(ctx, store.Config{DSN: dsn})
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	t.Cleanup(st.Close)
+	tenant, session, id := uuid.New(), uuid.New(), uuid.New()
+	if err := st.CreateTenant(ctx, tenant, "notify-malformed-"+tenant.String()[:8]); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = st.Pool().Exec(context.Background(), `DELETE FROM notifications WHERE tenant_id = $1`, tenant)
+		_, _ = st.Pool().Exec(context.Background(), `DELETE FROM tenants WHERE tenant_id = $1`, tenant)
+	})
+	writer := NewPostgresStore(st)
+	now := time.Date(2026, 11, 19, 10, 0, 0, 0, time.UTC)
+	if _, _, err := writer.Create(ctx, Notification{
+		NotificationID: id.String(), TenantID: tenant.String(), SessionID: session.String(),
+		Text: "malformed", Status: StatusDelivered, CreatedAt: now,
+		Deadline: now.Add(time.Minute), UpdatedAt: now,
+		Push: &PushRecord{Status: PushSent, Channel: "native", At: now},
+	}); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	if _, err := st.Pool().Exec(ctx,
+		`UPDATE notifications SET consumers = '"not-an-array"'::jsonb WHERE tenant_id = $1`, tenant); err != nil {
+		t.Fatalf("corrupt consumers: %v", err)
+	}
+	if _, err := writer.Get(ctx, tenant, id); err == nil {
+		t.Fatal("malformed consumers read succeeded; want a decode error")
+	}
+	// Repair the consumers array; the malformed push degrades to nil.
+	if _, err := st.Pool().Exec(ctx,
+		`UPDATE notifications SET consumers = '[]'::jsonb, push = '"not-an-object"'::jsonb
+		 WHERE tenant_id = $1`, tenant); err != nil {
+		t.Fatalf("corrupt push: %v", err)
+	}
+	got, err := writer.Get(ctx, tenant, id)
+	if err != nil {
+		t.Fatalf("read malformed push: %v", err)
+	}
+	if got.Push != nil {
+		t.Fatalf("malformed push decoded to %+v, want nil", got.Push)
+	}
+}

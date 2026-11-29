@@ -9,7 +9,6 @@ import (
 	"sync"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 	"github.com/jixoai/keel/internal/store"
 )
 
@@ -74,14 +73,17 @@ func (s *MemoryStore) Save(_ context.Context, row Record) error {
 	return nil
 }
 
-// PostgresStore persists provenance rows in approval_provenance (schema.sql).
+// PostgresStore persists provenance rows through the core store, which owns the
+// SQL for both PostgreSQL and SQLite. The historical name is kept because
+// cmd/keel constructs it; it holds no pool and the same value serves a SQLite
+// tenant file (internal/store/approval_provenance.go, tenant schema v6).
 type PostgresStore struct {
-	store *store.Store
+	core *store.Store
 }
 
-// NewPostgresStore wraps a store.
+// NewPostgresStore wraps an opened store. The store selects the dialect.
 func NewPostgresStore(st *store.Store) *PostgresStore {
-	return &PostgresStore{store: st}
+	return &PostgresStore{core: st}
 }
 
 // Create inserts a row unless the decision already has one.
@@ -94,75 +96,45 @@ func (s *PostgresStore) Create(ctx context.Context, row Record) (Record, bool, e
 	if err != nil {
 		return Record{}, false, err
 	}
-	tag, err := s.store.Pool().Exec(ctx,
-		`INSERT INTO approval_provenance
-		   (tenant_id, session_id, decision_id, kind, mode, status, option_id, answer_text,
-		    validated, escape, actor, channel, context, opened_at, delivered_at, answered_at, updated_at)
-		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
-		 ON CONFLICT (tenant_id, session_id, decision_id) DO NOTHING`,
-		tenantID, sessionID, decisionID, row.Kind, row.Mode, row.Status, row.OptionID, row.Text,
-		row.Validated, row.Escape, row.Actor, row.Channel, ctxJSON, row.OpenedAt, row.DeliveredAt,
-		row.AnsweredAt, row.UpdatedAt)
+	stored, created, err := s.core.CreateApprovalProvenance(ctx, store.ApprovalProvenanceRow{
+		TenantID: tenantID, SessionID: sessionID, DecisionID: decisionID,
+		Kind: row.Kind, Mode: row.Mode, Status: row.Status, OptionID: row.OptionID,
+		Text: row.Text, Validated: row.Validated, Escape: row.Escape, Actor: row.Actor,
+		Channel: row.Channel, Context: ctxJSON, OpenedAt: row.OpenedAt,
+		DeliveredAt: row.DeliveredAt, AnsweredAt: row.AnsweredAt, UpdatedAt: row.UpdatedAt,
+	})
 	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return Record{}, false, ErrNotFound
+		}
 		return Record{}, false, fmt.Errorf("approval: create provenance: %w", err)
 	}
-	stored, err := s.Get(ctx, tenantID, sessionID, decisionID)
-	if err != nil {
-		return Record{}, false, err
-	}
-	return stored, tag.RowsAffected() == 1, nil
+	return recordFromStore(stored), created, nil
 }
 
 // Get reads one row.
 func (s *PostgresStore) Get(ctx context.Context, tenantID, sessionID, decisionID uuid.UUID) (Record, error) {
-	var row Record
-	var ctxJSON []byte
-	err := s.store.Pool().QueryRow(ctx,
-		`SELECT tenant_id, session_id, decision_id, kind, mode, status, option_id, answer_text,
-		        validated, escape, actor, channel, context, opened_at, delivered_at, answered_at, updated_at
-		   FROM approval_provenance
-		  WHERE tenant_id = $1 AND session_id = $2 AND decision_id = $3`,
-		tenantID, sessionID, decisionID).Scan(
-		&row.TenantID, &row.SessionID, &row.DecisionID, &row.Kind, &row.Mode, &row.Status,
-		&row.OptionID, &row.Text, &row.Validated, &row.Escape, &row.Actor, &row.Channel,
-		&ctxJSON, &row.OpenedAt, &row.DeliveredAt, &row.AnsweredAt, &row.UpdatedAt)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return Record{}, ErrNotFound
-	}
+	row, err := s.core.GetApprovalProvenance(ctx, tenantID, sessionID, decisionID)
 	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return Record{}, ErrNotFound
+		}
 		return Record{}, fmt.Errorf("approval: get provenance: %w", err)
 	}
-	row.Context = DecodeContext(ctxJSON)
-	return row, nil
+	return recordFromStore(row), nil
 }
 
 // List returns the session's rows, newest first.
 func (s *PostgresStore) List(ctx context.Context, tenantID, sessionID uuid.UUID) ([]Record, error) {
-	rows, err := s.store.Pool().Query(ctx,
-		`SELECT tenant_id, session_id, decision_id, kind, mode, status, option_id, answer_text,
-		        validated, escape, actor, channel, context, opened_at, delivered_at, answered_at, updated_at
-		   FROM approval_provenance
-		  WHERE tenant_id = $1 AND session_id = $2
-		  ORDER BY updated_at DESC, decision_id DESC`,
-		tenantID, sessionID)
+	rows, err := s.core.ListApprovalProvenance(ctx, tenantID, sessionID)
 	if err != nil {
 		return nil, fmt.Errorf("approval: list provenance: %w", err)
 	}
-	defer rows.Close()
-	out := make([]Record, 0)
-	for rows.Next() {
-		var row Record
-		var ctxJSON []byte
-		if err := rows.Scan(
-			&row.TenantID, &row.SessionID, &row.DecisionID, &row.Kind, &row.Mode, &row.Status,
-			&row.OptionID, &row.Text, &row.Validated, &row.Escape, &row.Actor, &row.Channel,
-			&ctxJSON, &row.OpenedAt, &row.DeliveredAt, &row.AnsweredAt, &row.UpdatedAt); err != nil {
-			return nil, fmt.Errorf("approval: scan provenance: %w", err)
-		}
-		row.Context = DecodeContext(ctxJSON)
-		out = append(out, row)
+	out := make([]Record, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, recordFromStore(row))
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // Save rewrites the mutable columns of a row.
@@ -175,22 +147,42 @@ func (s *PostgresStore) Save(ctx context.Context, row Record) error {
 	if err != nil {
 		return err
 	}
-	tag, err := s.store.Pool().Exec(ctx,
-		`UPDATE approval_provenance
-		    SET kind = $4, mode = $5, status = $6, option_id = $7, answer_text = $8,
-		        validated = $9, escape = $10, actor = $11, channel = $12, context = $13,
-		        opened_at = $14, delivered_at = $15, answered_at = $16, updated_at = $17
-		  WHERE tenant_id = $1 AND session_id = $2 AND decision_id = $3`,
-		tenantID, sessionID, decisionID, row.Kind, row.Mode, row.Status, row.OptionID, row.Text,
-		row.Validated, row.Escape, row.Actor, row.Channel, ctxJSON, row.OpenedAt, row.DeliveredAt,
-		row.AnsweredAt, row.UpdatedAt)
-	if err != nil {
+	if err := s.core.SaveApprovalProvenance(ctx, store.ApprovalProvenanceRow{
+		TenantID: tenantID, SessionID: sessionID, DecisionID: decisionID,
+		Kind: row.Kind, Mode: row.Mode, Status: row.Status, OptionID: row.OptionID,
+		Text: row.Text, Validated: row.Validated, Escape: row.Escape, Actor: row.Actor,
+		Channel: row.Channel, Context: ctxJSON, OpenedAt: row.OpenedAt,
+		DeliveredAt: row.DeliveredAt, AnsweredAt: row.AnsweredAt, UpdatedAt: row.UpdatedAt,
+	}); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return ErrNotFound
+		}
 		return fmt.Errorf("approval: save provenance: %w", err)
 	}
-	if tag.RowsAffected() == 0 {
-		return ErrNotFound
-	}
 	return nil
+}
+
+// recordFromStore translates a store row into the package record.
+func recordFromStore(row store.ApprovalProvenanceRow) Record {
+	return Record{
+		TenantID:    row.TenantID.String(),
+		SessionID:   row.SessionID.String(),
+		DecisionID:  row.DecisionID.String(),
+		Kind:        row.Kind,
+		Mode:        row.Mode,
+		Status:      row.Status,
+		OptionID:    row.OptionID,
+		Text:        row.Text,
+		Validated:   row.Validated,
+		Escape:      row.Escape,
+		Actor:       row.Actor,
+		Channel:     row.Channel,
+		Context:     DecodeContext(row.Context),
+		OpenedAt:    row.OpenedAt,
+		DeliveredAt: row.DeliveredAt,
+		AnsweredAt:  row.AnsweredAt,
+		UpdatedAt:   row.UpdatedAt,
+	}
 }
 
 func parseIDs(row Record) (uuid.UUID, uuid.UUID, uuid.UUID, error) {
@@ -209,9 +201,9 @@ func parseIDs(row Record) (uuid.UUID, uuid.UUID, uuid.UUID, error) {
 	return tenantID, sessionID, decisionID, nil
 }
 
-func marshalContext(context map[string]string) (any, error) {
+func marshalContext(context map[string]string) (json.RawMessage, error) {
 	if len(context) == 0 {
-		return []byte("{}"), nil
+		return json.RawMessage("{}"), nil
 	}
 	raw, err := json.Marshal(context)
 	if err != nil {
