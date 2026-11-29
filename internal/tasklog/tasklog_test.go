@@ -40,7 +40,7 @@ func taskLogHarness(t *testing.T) (*store.Store, *kernel.Kernel, *tasklog.Servic
 	if err := st.CreateSession(ctx, tenant, session); err != nil {
 		t.Fatalf("create session: %v", err)
 	}
-	kernelLog, err := kernel.NewPG(ctx, st.Pool())
+	kernelLog, err := kernel.NewPG(ctx, st.ControlDB())
 	if err != nil {
 		t.Fatalf("kernel: %v", err)
 	}

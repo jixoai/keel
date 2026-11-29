@@ -274,7 +274,7 @@ func TestRetryTurnResolvesThroughAssistantInputSeqs(t *testing.T) {
 
 	// The assistant answer is written through the kernel (an owner-scoped kind
 	// the edge endpoint refuses), under the session's run lease.
-	pg, err := kernel.NewPG(ctx, st.Pool())
+	pg, err := kernel.NewPG(ctx, st.ControlDB())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -3,7 +3,7 @@
 package main
 
 // The serve/admin graphs are still PostgreSQL-only. A SQLite DSN must fail
-// typed at startup instead of reaching kernel.NewPG with a nil *pgxpool.Pool.
+// typed at startup instead of reaching the pgx-only components with a nil pool.
 
 import (
 	"context"

@@ -27,7 +27,7 @@ func TestPartialsSSEBypass(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	log := testLogger()
-	klog, err := kernel.NewPG(ctx, st.Pool())
+	klog, err := kernel.NewPG(ctx, st.ControlDB())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -32,7 +32,7 @@ func readyTestStore(t *testing.T) *Store {
 	// the same, so `go test ./internal/store` on a fresh database is not racy
 	// against whichever package migrates first. (The handoff tables are applied
 	// only by the readiness tests; see applyHandoffSchema.)
-	if _, err := kernel.NewPG(context.Background(), st.Pool()); err != nil {
+	if _, err := kernel.NewPG(context.Background(), st.ControlDB()); err != nil {
 		t.Fatalf("apply kernel migration: %v", err)
 	}
 	return st

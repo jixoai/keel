@@ -13,7 +13,8 @@ import (
 	"fmt"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
+
+	"github.com/jixoai/keel/internal/store/storage"
 )
 
 // externalColumns is the shared select list of the external marks.
@@ -23,7 +24,7 @@ const externalColumns = `tenant_id, session_id, state_owner,
 	created_at, COALESCE(external_updated_at, updated_at)`
 
 // scanExternal reads one external marks row.
-func scanExternal(row pgx.Row) (ExternalSession, error) {
+func scanExternal(row storage.Row) (ExternalSession, error) {
 	var out ExternalSession
 	if err := row.Scan(&out.Scope.TenantID, &out.Scope.SessionID, &out.ExternalMarks.StateOwner,
 		&out.ExternalMarks.Backend, &out.ExternalMarks.Ref, &out.ExternalMarks.Status,
@@ -51,7 +52,7 @@ func (s *PGStore) UpsertExternalSession(ctx context.Context, scope Scope, marks 
 }
 
 func (s *PGStore) upsertExternalSession(ctx context.Context, scope Scope, marks ExternalMarks) (ExternalSession, error) {
-	tx, err := s.pool.Begin(ctx)
+	tx, err := s.db.Begin(ctx)
 	if err != nil {
 		return ExternalSession{}, fmt.Errorf("kernel: external begin: %w", pgFail(err))
 	}
@@ -69,7 +70,7 @@ func (s *PGStore) upsertExternalSession(ctx context.Context, scope Scope, marks 
 		 WHERE tenant_id = $1 AND session_id = $2 FOR UPDATE`,
 		scope.TenantID, scope.SessionID).Scan(&stateOwner, &nextSeq, &curBackend, &curRef, &curStatus)
 	switch {
-	case errors.Is(err, pgx.ErrNoRows):
+	case errors.Is(err, storage.ErrNotFound):
 		if _, err := tx.Exec(ctx,
 			`INSERT INTO sessions (tenant_id, session_id, state_owner, external_backend,
 			                       external_ref, external_status, metering, external_recovery,
@@ -168,7 +169,7 @@ func (s *PGStore) upsertExternalSession(ctx context.Context, scope Scope, marks 
 // closed session stays closed (reopening is a new session on the backend).
 func (s *PGStore) SetExternalStatus(ctx context.Context, scope Scope, status string) error {
 	return s.retryTx(ctx, func() error {
-		tag, err := s.pool.Exec(ctx,
+		tag, err := s.db.Exec(ctx,
 			`UPDATE sessions SET external_status = $3, external_updated_at = now(), updated_at = now()
 			 WHERE tenant_id = $1 AND session_id = $2
 			   AND state_owner = 'external'
@@ -181,11 +182,11 @@ func (s *PGStore) SetExternalStatus(ctx context.Context, scope Scope, status str
 			// Explain: absent session, native session, or a closed session.
 			var owner string
 			var current *string
-			err := s.pool.QueryRow(ctx,
+			err := s.db.QueryRow(ctx,
 				`SELECT state_owner, external_status FROM sessions
 				 WHERE tenant_id = $1 AND session_id = $2`,
 				scope.TenantID, scope.SessionID).Scan(&owner, &current)
-			if errors.Is(err, pgx.ErrNoRows) {
+			if errors.Is(err, storage.ErrNotFound) {
 				return fmt.Errorf("kernel: external status: %w", ErrNotFound)
 			}
 			if err != nil {
@@ -205,7 +206,7 @@ func (s *PGStore) SetExternalStatus(ctx context.Context, scope Scope, status str
 func (s *PGStore) MarkBackendUnavailable(ctx context.Context, tenantID uuid.UUID, backend string) (int64, error) {
 	var n int64
 	err := s.retryTx(ctx, func() error {
-		tag, err := s.pool.Exec(ctx,
+		tag, err := s.db.Exec(ctx,
 			`UPDATE sessions SET external_status = 'backend-unavailable',
 			                     external_updated_at = now(), updated_at = now()
 			 WHERE tenant_id = $1 AND state_owner = 'external' AND external_backend = $2
@@ -224,11 +225,11 @@ func (s *PGStore) MarkBackendUnavailable(ctx context.Context, tenantID uuid.UUID
 // GetExternalSession reads one session's marks. found=false means the session
 // row does not exist (including another tenant's).
 func (s *PGStore) GetExternalSession(ctx context.Context, scope Scope) (ExternalSession, bool, error) {
-	row := s.pool.QueryRow(ctx,
+	row := s.db.QueryRow(ctx,
 		`SELECT `+externalColumns+` FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
 		scope.TenantID, scope.SessionID)
 	out, err := scanExternal(row)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, storage.ErrNotFound) {
 		return ExternalSession{}, false, nil
 	}
 	if err != nil {
@@ -239,7 +240,7 @@ func (s *PGStore) GetExternalSession(ctx context.Context, scope Scope) (External
 
 // ListExternalSessions lists a tenant's external sessions, newest first.
 func (s *PGStore) ListExternalSessions(ctx context.Context, tenantID uuid.UUID) ([]ExternalSession, error) {
-	rows, err := s.pool.Query(ctx,
+	rows, err := s.db.Query(ctx,
 		`SELECT `+externalColumns+` FROM sessions
 		 WHERE tenant_id = $1 AND state_owner = 'external'
 		 ORDER BY COALESCE(external_updated_at, updated_at) DESC, session_id`,
@@ -266,7 +267,7 @@ func (s *PGStore) ListExternalSessions(ctx context.Context, tenantID uuid.UUID) 
 // current claim. A stale owner cannot re-pin a run the new owner has claimed.
 func (s *PGStore) PinRunLoadout(ctx context.Context, lease Lease, loadoutID string, revision int64) error {
 	return s.retryTx(ctx, func() error {
-		tx, err := s.pool.Begin(ctx)
+		tx, err := s.db.Begin(ctx)
 		if err != nil {
 			return fmt.Errorf("kernel: pin begin: %w", pgFail(err))
 		}
@@ -303,7 +304,7 @@ func (s *PGStore) PinRunLoadout(ctx context.Context, lease Lease, loadoutID stri
 // its read point behind, and a delayed lower write cannot rewind it.
 func (s *PGStore) RecordRead(ctx context.Context, lease Lease, watermark int64) error {
 	return s.retryTx(ctx, func() error {
-		tx, err := s.pool.Begin(ctx)
+		tx, err := s.db.Begin(ctx)
 		if err != nil {
 			return fmt.Errorf("kernel: record read begin: %w", pgFail(err))
 		}
@@ -338,7 +339,7 @@ func (s *PGStore) ReadRunPin(ctx context.Context, scope Scope) (RunPin, bool, er
 		owner   *string
 		loadout *string
 	)
-	err := s.pool.QueryRow(ctx,
+	err := s.db.QueryRow(ctx,
 		`SELECT COALESCE(status, ''), owner, owner_epoch, attempts, cursor_seq,
 		        loadout_id, loadout_revision,
 		        COALESCE(loadout_generation, 0), COALESCE(loadout_owner_epoch, 0),
@@ -348,7 +349,7 @@ func (s *PGStore) ReadRunPin(ctx context.Context, scope Scope) (RunPin, bool, er
 		Scan(&out.Status, &owner, &out.Epoch, &out.Attempts, &out.Cursor, &loadout,
 			&out.LoadoutRevision, &out.LoadoutGeneration, &out.LoadoutOwnerEpoch,
 			&out.PendingInput, &out.ReadWatermark)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, storage.ErrNotFound) {
 		// Distinguish "no run row" from "no session at all".
 		exists, probeErr := s.SessionExists(ctx, scope.TenantID, scope.SessionID)
 		if probeErr != nil {

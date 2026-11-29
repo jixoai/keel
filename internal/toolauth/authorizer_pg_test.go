@@ -551,7 +551,7 @@ func TestEachSessionUsesItsOwnPrincipal(t *testing.T) {
 // the structured refusal; with the grant the tool executes.
 func TestRunnerEnforcesToolAccessWithRealPG(t *testing.T) {
 	e := newEnv(t)
-	kpg, err := kernel.NewPG(e.ctx, e.st.Pool())
+	kpg, err := kernel.NewPG(e.ctx, e.st.ControlDB())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -744,7 +744,7 @@ func TestRecoveryReplayIsDeniedAfterRevocation(t *testing.T) {
 			e := newEnv(t)
 			grant := e.grant(e.owner.ID, access.KeyPluginInvoke, access.ScopeTenant)
 
-			kpg, err := kernel.NewPG(e.ctx, e.st.Pool())
+			kpg, err := kernel.NewPG(e.ctx, e.st.ControlDB())
 			if err != nil {
 				t.Fatal(err)
 			}

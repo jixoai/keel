@@ -31,7 +31,7 @@ func fileRouteHandler(t *testing.T, st *store.Store) http.Handler {
 	ctx, cancel := context.WithCancel(context.Background())
 	go hub.Run(ctx)
 	t.Cleanup(cancel)
-	kernelLog, err := kernel.NewPG(context.Background(), st.Pool())
+	kernelLog, err := kernel.NewPG(context.Background(), st.ControlDB())
 	if err != nil {
 		t.Fatal(err)
 	}

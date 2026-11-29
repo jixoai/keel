@@ -34,7 +34,7 @@ Go 的 `internal/` 规则意味着这些包只能被模块 `github.com/jixoai/ke
 `cmd/runtime` 启动序列（`cmd/runtime/main.go`）：
 
 1. `store.Open(ctx, store.Config{...})` —— pgx 池（默认 24 连接，`internal/store/store.go:76`）。
-2. `kernel.NewPG(ctx, st.Pool())` —— 应用基础 schema 与内核迁移（`cmd/runtime/main.go:111`、
+2. `kernel.NewPG(ctx, st.ControlDB())` —— 应用基础 schema 与内核迁移（`cmd/runtime/main.go:111`、
    `internal/kernel/pg.go:68`）。
 3. `kernel.New(kernelLog, kernel.Options{Audit, Limits, OnCommit})` —— 账本对象；`OnCommit` 在不阻塞
    写路径的前提下喂指标（`cmd/runtime/main.go:137`、`internal/kernel/kernel.go:591`）。
@@ -85,7 +85,7 @@ func main() {
     defer st.Close()
 
     // 2. 内核（应用迁移；账本唯一写者）
-    pgStore, err := kernel.NewPG(ctx, st.Pool())
+    pgStore, err := kernel.NewPG(ctx, st.ControlDB())
     if err != nil { panic(err) }
     quotas := quota.New() // 实现 kernel.Limits
     kern := kernel.New(pgStore, kernel.Options{

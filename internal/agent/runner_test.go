@@ -38,7 +38,7 @@ func testStore(t *testing.T) *store.Store {
 // production write and read seam.
 func testKernel(t *testing.T, st *store.Store) *kernel.Kernel {
 	t.Helper()
-	pg, err := kernel.NewPG(context.Background(), st.Pool())
+	pg, err := kernel.NewPG(context.Background(), st.ControlDB())
 	if err != nil {
 		t.Fatalf("open kernel pg store: %v", err)
 	}
@@ -53,7 +53,7 @@ func brokenKernel(t *testing.T) *kernel.Kernel {
 	if err != nil {
 		t.Fatalf("open broken store: %v", err)
 	}
-	pg, err := kernel.NewPG(context.Background(), st.Pool())
+	pg, err := kernel.NewPG(context.Background(), st.ControlDB())
 	if err != nil {
 		t.Fatalf("open broken kernel: %v", err)
 	}

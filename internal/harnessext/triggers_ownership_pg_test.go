@@ -50,7 +50,7 @@ func newTriggerOwnershipEnv(t *testing.T) *triggerOwnershipEnv {
 	t.Helper()
 	st := openTestStore(t)
 	ctx := context.Background()
-	klog, err := kernel.NewPG(ctx, st.Pool())
+	klog, err := kernel.NewPG(ctx, st.ControlDB())
 	if err != nil {
 		t.Fatal(err)
 	}

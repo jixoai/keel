@@ -37,7 +37,7 @@ func newTestServer(t *testing.T, opts ...func(*Config)) (*httptest.Server, *stor
 	}
 	// The production edge commits through the contract kernel; the tests wire
 	// the same seam so the endpoint behavior under test is the shipped one.
-	kernelLog, err := kernel.NewPG(ctx, st.Pool())
+	kernelLog, err := kernel.NewPG(ctx, st.ControlDB())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -104,7 +104,7 @@ func TestManualCompactionAdapter(t *testing.T) {
 	if err := st.Migrate(ctx); err != nil {
 		t.Fatalf("migrate store: %v", err)
 	}
-	pg, err := kernel.NewPG(ctx, st.Pool())
+	pg, err := kernel.NewPG(ctx, st.ControlDB())
 	if err != nil {
 		t.Fatalf("open kernel pg: %v", err)
 	}
@@ -230,7 +230,7 @@ func TestManualCompactionAdapterMissingSession(t *testing.T) {
 	if err := st.Migrate(ctx); err != nil {
 		t.Fatalf("migrate store: %v", err)
 	}
-	pg, err := kernel.NewPG(ctx, st.Pool())
+	pg, err := kernel.NewPG(ctx, st.ControlDB())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -280,7 +280,7 @@ func seedHTTPManualSession(t *testing.T) (*store.Store, *kernel.Kernel, uuid.UUI
 	if err := st.Migrate(ctx); err != nil {
 		t.Fatalf("migrate store: %v", err)
 	}
-	pg, err := kernel.NewPG(ctx, st.Pool())
+	pg, err := kernel.NewPG(ctx, st.ControlDB())
 	if err != nil {
 		t.Fatalf("open kernel pg: %v", err)
 	}

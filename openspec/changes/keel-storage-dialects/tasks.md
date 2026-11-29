@@ -601,6 +601,59 @@
       zero-valued series set, and `cmd/runtime` passes nil on SQLite instead of
       calling `st.Pool().Stat()`. Tests: `metrics.TestBindPoolStatsNilPoolReportsZero`,
       `httpapi.TestHubRunSkipsSQLiteListener` (`-tags sqlite`).
+      **Progress (kernel PG log/lease port, feat/kernel-storage-port):** the
+      kernel log/lease authority is off `*pgxpool.Pool`. `internal/kernel/pg.go`
+      and `external_pg.go` consume the storage contract: `PGPool`, `queryer` and
+      the pgx/`pgconn`/`pgadapter` imports are deleted,
+      `NewPG(ctx, db storage.DB, opts...)` takes `store.Store.ControlDB()` (never
+      a tenant-file handle), and every `pgx.Tx`/`Rows`/`Row`/`CommandTag` became
+      `storage.Tx`/`Rows`/`Row`/`Result`. `Row.Scan`/`Rows.Err` not-found checks
+      use `errors.Is(err, storage.ErrNotFound)`; `pgFail`/`retryTx`/`Migrate`
+      classify replayable failures through `storage.ErrTransient` (the adapter's
+      40001/40P01/55P03 mapping); `pgTxn.Rollback` keeps its idempotent
+      after-Commit behavior via an explicit `done` flag. Every SQL statement,
+      `SET LOCAL`, `pg_advisory_xact_lock`, timeout, retry budget, savepoint and
+      the sessions→runs state machine are byte-identical; no schema change and no
+      SQLite SQL. `AddBlobRefs` hands its `storage.Tx` straight to
+      `Store.AddRefTx` (the `pgadapter.WrapTx` seam is gone). PGStore is exported
+      without any pgx-typed field/method; `Migrate` stays exported. The
+      constructor requires the `CrossProcessLeases` capability, so a SQLite
+      control handle fails closed with `storage.ErrUnsupported` before DDL —
+      SQLite is still not a kernel backend in this slice.
+      Call sites: `cmd/keel/serve.go:463` and `cmd/runtime/main.go:130` (with
+      `WithBlobRefs(st)`), plus 46 test constructions (45 updated harnesses and
+      one new negative gate test) across cmd/keel,
+      cmd/runtime, agent, handoff, harnessapi, harnessext, httpapi, jobqueue,
+      kernel, placement, store, supervisor, tasklog and toolauth now pass
+      `st.ControlDB()` (47 total including the two production sites); no
+      non-kernel production caller changed otherwise.
+      Kernel tests: the PG harness uses `NewPG(ctx, st.ControlDB())`; the
+      SQLSTATE classification test now feeds `pgadapter.Classify` results through
+      `pgFail` (pinning the contract seam) and a new
+      `TestNewPGRequiresCrossProcessLeases` pins the fail-closed capability gate.
+      Raw `st.Pool()` fixture SQL in tests is unchanged (test-only, not kernel
+      API). Remaining `pgx` references in `internal/kernel` are test imports only
+      (`pgconn` fixture codes plus raw `st.Pool()` transaction helpers).
+      Docs: `docs/ARCHITECTURE.md`, `docs/SQLITE.md` and
+      `internal/kernel/README.md` now state the kernel consumes the control-DB
+      contract while remaining PostgreSQL-only/capability-gated.
+      Evidence (all exit 0 unless noted; base `bd5a8949`):
+      `gofmt -l cmd internal` → empty; `go vet ./internal/kernel ./cmd/...` and
+      `go vet -tags sqlite ./internal/kernel ./cmd/...` → clean;
+      `go build ./...` and `go build -tags sqlite ./...` → OK;
+      `env -u KEEL_TEST_DSN go test -count=1 ./internal/kernel` → ok 1.607s;
+      `KEEL_TEST_DSN=postgres://kzf@localhost:5432/keel_v06_test?sslmode=disable
+      go test -count=1 -p 1 ./internal/kernel ./cmd/keel ./cmd/runtime` → kernel
+      20.507s, cmd/keel 14.970s, cmd/runtime 0.378s;
+      `env -u KEEL_TEST_DSN go test -race -count=1 ./internal/kernel` → ok
+      2.603s, and the same with the DSN `-p 1` → ok 21.599s;
+      `env -u KEEL_TEST_DSN go test -count=1 ./...` → exit 0 (92 ok packages);
+      `openspec validate keel-storage-dialects --strict` → valid;
+      `git diff --check` → exit 0;
+      `./scripts/binary-size.sh --base bd5a8949 --budget-kb 4096` → OK (keel
+      linux/amd64 -8 KiB, arm64 +0; runtime amd64 -4 KiB, arm64 +0).
+      Remaining 3.3 callers: placement, superagentstore, fileplugin,
+      boardintegration. 3.3 stays unchecked until those land.
 - [ ] 3.4 `keel serve --store sqlite` smoke: no PostgreSQL, readiness, session,
       event, board task, restart, cross-tenant tests.
 - [ ] 3.5 Record process RSS and document the lightweight profile limits.

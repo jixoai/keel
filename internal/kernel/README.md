@@ -180,8 +180,12 @@ edge 层把 `ErrNotFound` 映射成 404。
 
 ## schema
 
-`internal/kernel/schema/` 是本工作流的新增迁移，全部为增量、由 `kernel.NewPG(ctx, pool)`
-在启动时按文件名字典序幂等应用（与 `store.Migrate` 共用 advisory lock）：
+`internal/kernel/schema/` 是本工作流的新增迁移，全部为增量、由
+`kernel.NewPG(ctx, store.ControlDB())` 在启动时按文件名字典序幂等应用（与
+`store.Migrate` 共用 advisory lock）。`NewPG` 消费 `storage.DB` 契约句柄而不是
+pgx pool；SQL 与租约语义仍是 PostgreSQL 专属，因此构造时要求
+`CrossProcessLeases` 能力，未声明该能力的后端（如 SQLite）在跑任何 SQL 前即以
+`storage.ErrUnsupported` 失败关闭：
 
 - `0001-kernel-fencing.sql`：`sessions` 三列（租约权威）+ `runs` 两列镜像 + 1 个索引。
 - `0002-tool-call-index.sql`：配对查找的两个偏索引（assistant 扫描 btree + 工具调用 GIN）。

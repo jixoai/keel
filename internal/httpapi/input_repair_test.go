@@ -87,7 +87,7 @@ func TestInputRepairsBookkeepingAfterCrash(t *testing.T) {
 
 	// Simulate the crash: the edge commit ran (and queued the run), the
 	// submissions row was never written.
-	kernelLog, err := kernel.NewPG(ctx, st.Pool())
+	kernelLog, err := kernel.NewPG(ctx, st.ControlDB())
 	if err != nil {
 		t.Fatal(err)
 	}

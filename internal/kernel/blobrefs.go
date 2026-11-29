@@ -35,10 +35,9 @@ import (
 // store implements it (Store.AddRefTx); a MemStore has no durable refs and the
 // kernel runner simply does not attach a sink.
 //
-// The transaction is the dialect-neutral contract. PGStore adapts its own pgx
-// transaction with pgadapter.WrapTx at the call site; that is the one place the
-// kernel touches the storage adapter, and it disappears when the kernel gets a
-// contract-native log store.
+// The transaction is the dialect-neutral contract: PGStore passes its own
+// storage.Tx straight to the sink, so no driver type or SQL crosses the
+// boundary.
 type BlobRefSink interface {
 	AddRefTx(ctx context.Context, tx storage.Tx, tenantID, blobID, sessionID uuid.UUID, eventSeq int64) error
 }

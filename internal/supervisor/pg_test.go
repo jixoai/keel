@@ -91,7 +91,7 @@ func pgStoreForSupervisor(t *testing.T) *store.Store {
 
 func pgKernelForSupervisor(t *testing.T, st *store.Store) *kernel.Kernel {
 	t.Helper()
-	pg, err := kernel.NewPG(context.Background(), st.Pool())
+	pg, err := kernel.NewPG(context.Background(), st.ControlDB())
 	if err != nil {
 		t.Fatalf("open kernel: %v", err)
 	}

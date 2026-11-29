@@ -32,7 +32,7 @@ func pgPlacementStore(t *testing.T) *keelstore.Store {
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
-	if _, err := kernel.NewPG(ctx, st.Pool()); err != nil {
+	if _, err := kernel.NewPG(ctx, st.ControlDB()); err != nil {
 		st.Close()
 		t.Fatalf("kernel migrate: %v", err)
 	}

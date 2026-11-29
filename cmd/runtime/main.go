@@ -45,10 +45,12 @@ import (
 )
 
 // openRuntimeStore opens the runtime database. The runtime is still a
-// PostgreSQL-only graph (kernel PG log, placement, notify hub, pool metrics),
-// so it selects PostgreSQL explicitly and refuses any other backend before
-// constructing those components. Without this gate a SQLite DSN would yield a
-// nil *pgxpool.Pool and panic in kernel.NewPG instead of failing typed.
+// PostgreSQL-only graph (kernel PG log SQL/leases, placement, notify hub, pool
+// metrics), so it selects PostgreSQL explicitly and refuses any other backend
+// before constructing those components. Without this gate a SQLite DSN would
+// hand a nil *pgxpool.Pool to the pgx-only components and panic instead of
+// failing typed; the kernel log store itself now takes ControlDB() and
+// capability-gates, but the rest of the graph does not.
 func openRuntimeStore(ctx context.Context, dsn string) (*store.Store, error) {
 	st, err := store.Open(ctx, store.Config{DSN: dsn, Backend: store.BackendPostgres})
 	if err != nil {
@@ -125,7 +127,7 @@ func main() {
 	// migration on the shared pool (same advisory lock as store.Migrate) and is
 	// injected into the runner, the worker and the HTTP edge; none of them gets
 	// a raw store write handle.
-	kernelLog, err := kernel.NewPG(ctx, st.Pool(), kernel.WithBlobRefs(st))
+	kernelLog, err := kernel.NewPG(ctx, st.ControlDB(), kernel.WithBlobRefs(st))
 	if err != nil {
 		log.Error("kernel migrate", "err", err)
 		os.Exit(1)

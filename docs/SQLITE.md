@@ -6,7 +6,10 @@ PostgreSQL remains the default and the only backend wired into `cmd/runtime` and
 serve` until tasks 3.3/3.4 port every PostgreSQL-only caller. The commands reject a
 SQLite DSN with `store.ErrUnsupported` (kernel gate `Store.RequirePostgres`) instead of
 panicking on a nil pool. The handoff registry is already dialect-neutral: it takes
-`Store.ControlDB()`, not `Store.Pool()`, so it runs on both backends.
+`Store.ControlDB()`, not `Store.Pool()`, so it runs on both backends. The kernel log
+store also takes `Store.ControlDB()` now, but its SQL and lease authority remain
+PostgreSQL-only: `kernel.NewPG` requires the `CrossProcessLeases` capability, so a
+SQLite handle fails closed with `storage.ErrUnsupported` before any DDL runs.
 `cmd/runtime`, `keel serve` and `keel admin` set `BackendPostgres` explicitly. Library and
 test callers may omit `Backend` for a `postgres://` URL; a keyword or bare DSN must set it.
 

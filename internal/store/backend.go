@@ -146,9 +146,10 @@ func isASCIIAlpha(b byte) bool {
 
 // RequirePostgres reports ErrUnsupported when this Store is not backed by the
 // PostgreSQL adapter. Shipped commands that unconditionally construct PG-only
-// components (kernel.NewPG, placement, the notify hub, ...) call it right after
-// Open: Pool() is nil on SQLite, and handing that typed-nil pool to those
-// components would panic instead of failing closed. The full serve graph is
+// components (the kernel log SQL, placement, the notify hub, ...) call it right
+// after Open: Pool() is nil on SQLite, and handing that typed-nil pool to those
+// components would panic instead of failing closed. The kernel log store itself
+// takes ControlDB() and capability-gates, but the rest of the serve graph is
 // not ported yet (tasks 3.3/3.4), so those commands deliberately reject SQLite
 // at startup.
 func (s *Store) RequirePostgres() error {

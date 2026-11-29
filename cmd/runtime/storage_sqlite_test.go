@@ -3,7 +3,7 @@
 package main
 
 // The runtime is still PostgreSQL-only. These tests pin that a SQLite DSN is a
-// typed startup refusal, not a nil-pool panic in kernel.NewPG.
+// typed startup refusal instead of a panic in the pgx-only serve graph.
 
 import (
 	"context"

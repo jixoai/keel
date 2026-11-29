@@ -11,39 +11,22 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/jixoai/keel/internal/store/pgadapter"
+	"github.com/jixoai/keel/internal/store/storage"
 )
 
 //go:embed schema/*.sql
 var kernelSchemaFS embed.FS
 
-// PGPool is the narrow pool surface PGStore needs. *pgxpool.Pool — which is
-// what store.Store.Pool() returns — satisfies it, so the kernel does not
-// import internal/store and cannot use any of its query methods: PGStore owns
-// its own transactional SQL. The kernel does import the low-level storage
-// contract's PostgreSQL adapter, only to hand its own pgx transaction to the
-// blob-ref sink (see AddBlobRefs).
-type PGPool interface {
-	queryer
-	Begin(ctx context.Context) (pgx.Tx, error)
-}
-
-// queryer is the surface shared by the pool and an open transaction.
-type queryer interface {
-	Exec(ctx context.Context, sql string, arguments ...any) (pgconn.CommandTag, error)
-	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
-	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
-}
-
-var _ PGPool = (*pgxpool.Pool)(nil)
-
-// PGStore is the PostgreSQL LogStore used by the runtime. It runs on the same
-// pool as internal/store (same DSN, same statement timeouts) but owns its own
-// transactions and treats the session row as the single linearization point:
+// PGStore is the PostgreSQL LogStore used by the runtime. It consumes the
+// storage contract (storage.DB) instead of a driver pool: the store's
+// control-database handle (store.Store.ControlDB) is what callers pass. The
+// SQL, locks and state machine remain PostgreSQL-specific, so the constructor
+// requires the cross-process-lease capability and fails closed on a backend
+// that does not declare it (SQLite is not a kernel backend in this slice).
+//
+// PGStore owns its own transactions and treats the session row as the single
+// linearization point:
 //
 //   - the sessions row carries owner / owner_epoch / lease_until, so the lease
 //     authority sits on the same row whose lock already serializes sequence
@@ -60,7 +43,7 @@ var _ PGPool = (*pgxpool.Pool)(nil)
 //   - every write transaction is replayed on transient failures (deadlock /
 //     serialization / lock unavailable) with the store's retry budget.
 type PGStore struct {
-	pool    PGPool
+	db      storage.DB
 	retries atomic.Int64 // transient failures replayed (evidence for tests)
 	// blobRefs is the reference projection sink (Store.AddRefTx). Nil means the
 	// deployment did not wire blob lifecycle; commits then record no refs.
@@ -74,16 +57,26 @@ type PGOption func(*PGStore)
 
 // WithBlobRefs attaches the blob reference projection. It is a construction
 // option (not mutable state) so a running store cannot silently switch sinks.
-// Wire it with the same *store.Store whose pool was passed to NewPG.
+// Wire it with the same *store.Store whose ControlDB() handle was passed to
+// NewPG.
 func WithBlobRefs(sink BlobRefSink) PGOption {
 	return func(s *PGStore) { s.blobRefs = sink }
 }
 
-// NewPG wraps a pool and applies the kernel's additive migrations. Pass
-// store.Store.Pool() — the pool must already carry the base schema
-// (store.Open migrates it).
-func NewPG(ctx context.Context, pool PGPool, opts ...PGOption) (*PGStore, error) {
-	s := &PGStore{pool: pool}
+// NewPG wraps a control-database handle and applies the kernel's additive
+// migrations. Pass store.Store.ControlDB() — never a tenant-file handle; the
+// database must already carry the base schema (store.Open migrates it). The
+// handle must declare CrossProcessLeases, which is what makes the kernel's
+// fenced session leases meaningful; other backends fail closed with
+// storage.ErrUnsupported before any SQL runs.
+func NewPG(ctx context.Context, db storage.DB, opts ...PGOption) (*PGStore, error) {
+	if db == nil {
+		return nil, fmt.Errorf("kernel: PostgreSQL log store requires a storage handle")
+	}
+	if err := db.Capabilities().Require(storage.Capabilities{CrossProcessLeases: true}); err != nil {
+		return nil, fmt.Errorf("kernel: PostgreSQL log store: %w", err)
+	}
+	s := &PGStore{db: db}
 	for _, opt := range opts {
 		opt(s)
 	}
@@ -106,7 +99,7 @@ func (s *PGStore) Migrate(ctx context.Context) error {
 	for attempt := 0; attempt < retryBudget; attempt++ {
 		if err := s.migrateOnce(ctx, entries); err != nil {
 			lastErr = err
-			if !isRetryablePG(err) {
+			if !isRetryableStorage(err) {
 				return err
 			}
 			if waitErr := waitRetry(ctx, attempt); waitErr != nil {
@@ -120,7 +113,7 @@ func (s *PGStore) Migrate(ctx context.Context) error {
 }
 
 func (s *PGStore) migrateOnce(ctx context.Context, entries []fs.DirEntry) error {
-	tx, err := s.pool.Begin(ctx)
+	tx, err := s.db.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("kernel: migrate begin: %w", err)
 	}
@@ -152,15 +145,11 @@ func (s *PGStore) migrateOnce(ctx context.Context, entries []fs.DirEntry) error 
 	return nil
 }
 
-func isRetryablePG(err error) bool {
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) {
-		switch pgErr.Code {
-		case "40P01", "40001", "55P03":
-			return true
-		}
-	}
-	return false
+// isRetryableStorage reports a failure the storage contract classified as safe
+// to replay (serialization failure, deadlock, lock unavailable). The adapter
+// attaches storage.ErrTransient while keeping the driver error in the chain.
+func isRetryableStorage(err error) bool {
+	return errors.Is(err, storage.ErrTransient)
 }
 
 // retryTx replays a whole transaction on transient failures. Each attempt
@@ -174,7 +163,7 @@ func (s *PGStore) retryTx(ctx context.Context, fn func() error) error {
 			return nil
 		}
 		lastErr = err
-		if !isRetryableTx(err) && !isRetryablePG(err) {
+		if !isRetryableTx(err) && !isRetryableStorage(err) {
 			return err
 		}
 		s.retries.Add(1)
@@ -185,13 +174,13 @@ func (s *PGStore) retryTx(ctx context.Context, fn func() error) error {
 	return lastErr
 }
 
-// pgFail classifies a driver error, marking transient transaction failures so
-// the kernel's Commit retry loop can replay the whole attempt.
+// pgFail normalizes a storage failure, marking transient transaction failures
+// so the kernel's Commit retry loop can replay the whole attempt.
 func pgFail(err error) error {
 	if err == nil {
 		return nil
 	}
-	if isRetryablePG(err) {
+	if isRetryableStorage(err) {
 		return markRetryable(err)
 	}
 	return err
@@ -201,7 +190,7 @@ func pgFail(err error) error {
 // linearization point shared with Claim / Renew / Finish — and fails with
 // ErrNotFound for a pair that does not exist.
 func (s *PGStore) BeginSession(ctx context.Context, tenantID, sessionID uuid.UUID) (SessionTxn, error) {
-	tx, err := s.pool.Begin(ctx)
+	tx, err := s.db.Begin(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("kernel: begin session: %w", pgFail(err))
 	}
@@ -215,7 +204,7 @@ func (s *PGStore) BeginSession(ctx context.Context, tenantID, sessionID uuid.UUI
 		 FROM sessions
 		 WHERE tenant_id = $1 AND session_id = $2 FOR UPDATE`,
 		tenantID, sessionID).Scan(&next, &stateOwner, &extStatus)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, storage.ErrNotFound) {
 		tx.Rollback(ctx)
 		return nil, fmt.Errorf("kernel: session %s/%s: %w", tenantID, sessionID, ErrNotFound)
 	}
@@ -231,7 +220,8 @@ func (s *PGStore) BeginSession(ctx context.Context, tenantID, sessionID uuid.UUI
 
 // pgTxn is one session transaction; it holds the session row lock.
 type pgTxn struct {
-	tx        pgx.Tx
+	tx        storage.Tx
+	done      bool // Commit or Rollback already closed the transaction
 	tenantID  uuid.UUID
 	sessionID uuid.UUID
 	nextSeq   int64
@@ -263,7 +253,7 @@ func (t *pgTxn) Dedupe(ctx context.Context, key string) (Event, bool, error) {
 		`SELECT seq, kind, payload FROM events
 		 WHERE tenant_id = $1 AND session_id = $2 AND dedupe_key = $3`,
 		t.tenantID, t.sessionID, key).Scan(&ev.Seq, &ev.Kind, &ev.Payload)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, storage.ErrNotFound) {
 		return Event{}, false, nil
 	}
 	if err != nil {
@@ -291,7 +281,7 @@ func (t *pgTxn) FindToolCall(ctx context.Context, callID string) (ToolCallRef, b
 		 WHERE tenant_id = $1 AND session_id = $2 AND kind = $3 AND payload @? $4::jsonpath
 		 ORDER BY seq DESC LIMIT 1`,
 		t.tenantID, t.sessionID, string(KindAssistantMessage), path).Scan(&seq, &payload)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, storage.ErrNotFound) {
 		return ToolCallRef{}, false, nil
 	}
 	if err != nil {
@@ -391,10 +381,9 @@ func (t *pgTxn) AddBlobRefs(ctx context.Context, eventSeq int64, blobIDs []uuid.
 		return nil
 	}
 	for _, blobID := range blobIDs {
-		// PostgreSQL-only seam: the kernel owns a pgx transaction, so it adapts
-		// it to the storage contract at the sink boundary. No SQL or driver
-		// handling crosses the boundary.
-		if err := t.blobRefs.AddRefTx(ctx, pgadapter.WrapTx(t.tx), t.tenantID, blobID, t.sessionID, eventSeq); err != nil {
+		// The kernel's transaction already is the storage contract's Tx, so the
+		// sink records the reference without any driver adaptation.
+		if err := t.blobRefs.AddRefTx(ctx, t.tx, t.tenantID, blobID, t.sessionID, eventSeq); err != nil {
 			return fmt.Errorf("kernel: record blob ref: %w", pgFail(err))
 		}
 	}
@@ -402,6 +391,7 @@ func (t *pgTxn) AddBlobRefs(ctx context.Context, eventSeq int64, blobIDs []uuid.
 }
 
 func (t *pgTxn) Commit(ctx context.Context) error {
+	t.done = true
 	if err := t.tx.Commit(ctx); err != nil {
 		return fmt.Errorf("kernel: commit event: %w", pgFail(err))
 	}
@@ -409,11 +399,11 @@ func (t *pgTxn) Commit(ctx context.Context) error {
 }
 
 func (t *pgTxn) Rollback(ctx context.Context) error {
-	err := t.tx.Rollback(ctx)
-	if errors.Is(err, pgx.ErrTxClosed) {
+	if t.done {
 		return nil
 	}
-	return err
+	t.done = true
+	return t.tx.Rollback(ctx)
 }
 
 // sessionLeaseSQL reads the lease authority from the session row.
@@ -425,7 +415,7 @@ const sessionLeaseSQL = `SELECT COALESCE(owner, ''), owner_epoch,
 
 // sessionLease reads the lease authority of one session. found=false means the
 // session row itself does not exist.
-func sessionLease(ctx context.Context, q queryer, scope Scope) (LeaseState, bool, error) {
+func sessionLease(ctx context.Context, q storage.RowQueryer, scope Scope) (LeaseState, bool, error) {
 	var (
 		owner string
 		epoch int64
@@ -434,7 +424,7 @@ func sessionLease(ctx context.Context, q queryer, scope Scope) (LeaseState, bool
 	state := LeaseState{}
 	err := q.QueryRow(ctx, sessionLeaseSQL, scope.TenantID, scope.SessionID).
 		Scan(&owner, &epoch, &state.Found, &state.Live, &until)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, storage.ErrNotFound) {
 		return LeaseState{}, false, nil
 	}
 	if err != nil {
@@ -447,7 +437,7 @@ func sessionLease(ctx context.Context, q queryer, scope Scope) (LeaseState, bool
 // LoadEvents reads a page of the log; an empty page is checked against the
 // sessions row so a foreign or missing session answers ErrNotFound.
 func (s *PGStore) LoadEvents(ctx context.Context, tenantID, sessionID uuid.UUID, afterSeq int64, limit int) ([]Event, error) {
-	rows, err := s.pool.Query(ctx,
+	rows, err := s.db.Query(ctx,
 		`SELECT seq, kind, payload FROM events
 		 WHERE tenant_id = $1 AND session_id = $2 AND seq > $3
 		 ORDER BY seq LIMIT $4`, tenantID, sessionID, afterSeq, limit)
@@ -494,7 +484,7 @@ func (s *PGStore) SaveCheckpoint(ctx context.Context, tenantID, sessionID uuid.U
 	} else if rec.SummaryHash != summaryHash {
 		return fmt.Errorf("kernel: checkpoint summary hash does not match the summary")
 	}
-	tx, err := s.pool.Begin(ctx)
+	tx, err := s.db.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("kernel: save checkpoint: %w", pgFail(err))
 	}
@@ -565,7 +555,7 @@ func (s *PGStore) SaveCheckpoint(ctx context.Context, tenantID, sessionID uuid.U
 // LoadEvents.
 func (s *PGStore) LoadCheckpoint(ctx context.Context, tenantID, sessionID uuid.UUID) (Checkpoint, bool, error) {
 	var cp Checkpoint
-	err := s.pool.QueryRow(ctx,
+	err := s.db.QueryRow(ctx,
 		`SELECT upto_seq, COALESCE(kept_from_seq, 0), summary,
 		        tokens_before, tokens_after, policy_version, summary_hash, COALESCE(request_id, ''), created_at
 		 FROM checkpoints
@@ -573,7 +563,7 @@ func (s *PGStore) LoadCheckpoint(ctx context.Context, tenantID, sessionID uuid.U
 		 ORDER BY upto_seq DESC LIMIT 1`, tenantID, sessionID).
 		Scan(&cp.UptoSeq, &cp.KeptFromSeq, &cp.Summary, &cp.TokensBefore, &cp.TokensAfter,
 			&cp.PolicyVersion, &cp.SummaryHash, &cp.RequestID, &cp.CreatedAt)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, storage.ErrNotFound) {
 		exists, existsErr := s.SessionExists(ctx, tenantID, sessionID)
 		if existsErr != nil {
 			return Checkpoint{}, false, existsErr
@@ -592,7 +582,7 @@ func (s *PGStore) LoadCheckpoint(ctx context.Context, tenantID, sessionID uuid.U
 // CheckpointByRequest resolves a manual-compaction requestId to its projection.
 func (s *PGStore) CheckpointByRequest(ctx context.Context, tenantID, sessionID uuid.UUID, requestID string) (Checkpoint, bool, error) {
 	var cp Checkpoint
-	err := s.pool.QueryRow(ctx,
+	err := s.db.QueryRow(ctx,
 		`SELECT upto_seq, kept_from_seq, summary,
 		        tokens_before, tokens_after, policy_version, summary_hash, request_id, created_at
 		 FROM checkpoint_requests
@@ -600,7 +590,7 @@ func (s *PGStore) CheckpointByRequest(ctx context.Context, tenantID, sessionID u
 		tenantID, sessionID, requestID).
 		Scan(&cp.UptoSeq, &cp.KeptFromSeq, &cp.Summary, &cp.TokensBefore, &cp.TokensAfter,
 			&cp.PolicyVersion, &cp.SummaryHash, &cp.RequestID, &cp.CreatedAt)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, storage.ErrNotFound) {
 		exists, existsErr := s.SessionExists(ctx, tenantID, sessionID)
 		if existsErr != nil {
 			return Checkpoint{}, false, existsErr
@@ -630,7 +620,7 @@ func (s *PGStore) PruneCheckpoints(ctx context.Context, tenantID, sessionID uuid
 			ttlSeconds = 1
 		}
 	}
-	tag, err := s.pool.Exec(ctx,
+	tag, err := s.db.Exec(ctx,
 		`WITH ranked AS (
 		     SELECT upto_seq, created_at,
 		            row_number() OVER (ORDER BY upto_seq DESC) AS rn
@@ -683,7 +673,7 @@ func (s *PGStore) PruneCheckpointRequests(ctx context.Context, tenantID, session
 			ttlSeconds = 1
 		}
 	}
-	tag, err := s.pool.Exec(ctx,
+	tag, err := s.db.Exec(ctx,
 		`WITH ranked AS (
 		     SELECT request_id, created_at,
 		            row_number() OVER (ORDER BY created_at DESC, request_id DESC) AS rn
@@ -721,7 +711,7 @@ func (s *PGStore) SaveCompactionTask(ctx context.Context, tenantID, sessionID uu
 	if !checkpoint.RetryUntil.IsZero() {
 		retryUntil = checkpoint.RetryUntil
 	}
-	tag, err := s.pool.Exec(ctx,
+	tag, err := s.db.Exec(ctx,
 		`INSERT INTO compaction_tasks (
 		     tenant_id, session_id, request_id, phase, first_kept_seq, tail_seq,
 		     tokens_before, policy_version, attempt, retry_until)
@@ -754,7 +744,7 @@ func (s *PGStore) LoadCompactionTask(ctx context.Context, tenantID, sessionID uu
 		checkpoint CompactionTaskCheckpoint
 		retryUntil *time.Time
 	)
-	err := s.pool.QueryRow(ctx,
+	err := s.db.QueryRow(ctx,
 		`SELECT request_id, phase, first_kept_seq, tail_seq, tokens_before,
 		        policy_version, attempt, retry_until
 		 FROM compaction_tasks
@@ -763,7 +753,7 @@ func (s *PGStore) LoadCompactionTask(ctx context.Context, tenantID, sessionID uu
 		Scan(&checkpoint.RequestID, &checkpoint.Phase, &checkpoint.FirstKeptSeq,
 			&checkpoint.TailSeq, &checkpoint.TokensBefore, &checkpoint.PolicyVersion,
 			&checkpoint.Attempt, &retryUntil)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, storage.ErrNotFound) {
 		exists, existsErr := s.SessionExists(ctx, tenantID, sessionID)
 		if existsErr != nil {
 			return CompactionTaskCheckpoint{}, false, existsErr
@@ -784,7 +774,7 @@ func (s *PGStore) LoadCompactionTask(ctx context.Context, tenantID, sessionID uu
 
 // ListCompactionTasks returns every in-flight task of one session.
 func (s *PGStore) ListCompactionTasks(ctx context.Context, tenantID, sessionID uuid.UUID) ([]CompactionTaskCheckpoint, error) {
-	rows, err := s.pool.Query(ctx,
+	rows, err := s.db.Query(ctx,
 		`SELECT request_id, phase, first_kept_seq, tail_seq, tokens_before,
 		        policy_version, attempt, retry_until
 		 FROM compaction_tasks
@@ -828,7 +818,7 @@ func (s *PGStore) ListCompactionTasks(ctx context.Context, tenantID, sessionID u
 // DeleteCompactionTask removes a finished or abandoned task. A missing row is
 // a no-op; a missing session answers ErrNotFound.
 func (s *PGStore) DeleteCompactionTask(ctx context.Context, tenantID, sessionID uuid.UUID, requestID string) error {
-	tag, err := s.pool.Exec(ctx,
+	tag, err := s.db.Exec(ctx,
 		`DELETE FROM compaction_tasks
 		 WHERE tenant_id = $1 AND session_id = $2 AND request_id = $3`,
 		tenantID, sessionID, requestID)
@@ -854,7 +844,7 @@ func (s *PGStore) PruneCompactionTasks(ctx context.Context, tenantID, sessionID 
 	if req.MaxTasks == 0 {
 		return 0, nil
 	}
-	tag, err := s.pool.Exec(ctx,
+	tag, err := s.db.Exec(ctx,
 		`DELETE FROM compaction_tasks c
 		 WHERE c.tenant_id = $1 AND c.session_id = $2
 		   AND c.request_id NOT IN (
@@ -885,11 +875,11 @@ func (s *PGStore) FindDedupe(ctx context.Context, tenantID, sessionID uuid.UUID,
 		return Event{}, false, nil
 	}
 	var ev Event
-	err := s.pool.QueryRow(ctx,
+	err := s.db.QueryRow(ctx,
 		`SELECT seq, kind, payload FROM events
 		 WHERE tenant_id = $1 AND session_id = $2 AND dedupe_key = $3`,
 		tenantID, sessionID, key).Scan(&ev.Seq, &ev.Kind, &ev.Payload)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, storage.ErrNotFound) {
 		return Event{}, false, nil
 	}
 	if err != nil {
@@ -901,7 +891,7 @@ func (s *PGStore) FindDedupe(ctx context.Context, tenantID, sessionID uuid.UUID,
 // SessionExists reports whether the (tenant, session) pair exists.
 func (s *PGStore) SessionExists(ctx context.Context, tenantID, sessionID uuid.UUID) (bool, error) {
 	var exists bool
-	err := s.pool.QueryRow(ctx,
+	err := s.db.QueryRow(ctx,
 		`SELECT EXISTS (SELECT 1 FROM sessions WHERE tenant_id = $1 AND session_id = $2)`,
 		tenantID, sessionID).Scan(&exists)
 	if err != nil {
@@ -980,14 +970,14 @@ func (s *PGStore) claimLease(ctx context.Context, owner string, ttl time.Duratio
 func (s *PGStore) claimCandidateOnce(ctx context.Context, owner string, ttl time.Duration) (Lease, error) {
 	var lease Lease
 	err := func() error {
-		tx, err := s.pool.Begin(ctx)
+		tx, err := s.db.Begin(ctx)
 		if err != nil {
 			return fmt.Errorf("kernel: claim begin: %w", pgFail(err))
 		}
 		defer tx.Rollback(ctx)
 		var scope Scope
 		err = tx.QueryRow(ctx, claimCandidate).Scan(&scope.TenantID, &scope.SessionID)
-		if errors.Is(err, pgx.ErrNoRows) {
+		if errors.Is(err, storage.ErrNotFound) {
 			return fmt.Errorf("kernel: claim: %w", ErrNoRunnable)
 		}
 		if err != nil {
@@ -1027,7 +1017,7 @@ func (s *PGStore) ClaimScope(ctx context.Context, scope Scope, owner string, ttl
 func (s *PGStore) claimScope(ctx context.Context, scope Scope, owner string, ttl time.Duration) (Lease, error) {
 	var lease Lease
 	err := func() error {
-		tx, err := s.pool.Begin(ctx)
+		tx, err := s.db.Begin(ctx)
 		if err != nil {
 			return fmt.Errorf("kernel: claim scope begin: %w", pgFail(err))
 		}
@@ -1041,7 +1031,7 @@ func (s *PGStore) claimScope(ctx context.Context, scope Scope, owner string, ttl
 			`SELECT next_seq, COALESCE(state_owner, 'keel') FROM sessions
 			 WHERE tenant_id = $1 AND session_id = $2 FOR UPDATE`,
 			scope.TenantID, scope.SessionID).Scan(&next, &stateOwner)
-		if errors.Is(err, pgx.ErrNoRows) {
+		if errors.Is(err, storage.ErrNotFound) {
 			return fmt.Errorf("kernel: claim scope: %w", ErrNotFound)
 		}
 		if err != nil {
@@ -1067,7 +1057,7 @@ func (s *PGStore) claimScope(ctx context.Context, scope Scope, owner string, ttl
 			`SELECT COALESCE(status = 'running' AND lease_until > now(), false)
 			 FROM runs WHERE tenant_id = $1 AND session_id = $2`,
 			scope.TenantID, scope.SessionID).Scan(&mirrorLive)
-		if errors.Is(err, pgx.ErrNoRows) {
+		if errors.Is(err, storage.ErrNotFound) {
 			return fmt.Errorf("kernel: claim scope: %w", ErrNoRunnable)
 		}
 		if err != nil {
@@ -1102,7 +1092,7 @@ func (s *PGStore) claimScope(ctx context.Context, scope Scope, owner string, ttl
 // legacy settle) moved to done/failed — or re-leased — matches nothing, so the
 // whole transaction is rolled back and the caller re-scans instead of
 // resurrecting a settled run.
-func claimLocked(ctx context.Context, tx pgx.Tx, scope Scope, owner string, ttl time.Duration) (Lease, error) {
+func claimLocked(ctx context.Context, tx storage.Tx, scope Scope, owner string, ttl time.Duration) (Lease, error) {
 	var (
 		epoch         int64
 		until         time.Time
@@ -1135,7 +1125,7 @@ func claimLocked(ctx context.Context, tx pgx.Tx, scope Scope, owner string, ttl 
 	err := tx.QueryRow(ctx,
 		`SELECT status FROM runs WHERE tenant_id = $1 AND session_id = $2`,
 		scope.TenantID, scope.SessionID).Scan(&previous)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, storage.ErrNotFound) {
 		return Lease{}, errClaimCandidateLost
 	}
 	if err != nil {
@@ -1180,7 +1170,7 @@ func (s *PGStore) RenewLease(ctx context.Context, lease Lease, ttl time.Duration
 func (s *PGStore) renew(ctx context.Context, lease Lease, ttl time.Duration) (Lease, error) {
 	var renewed Lease
 	err := func() error {
-		tx, err := s.pool.Begin(ctx)
+		tx, err := s.db.Begin(ctx)
 		if err != nil {
 			return fmt.Errorf("kernel: renew begin: %w", pgFail(err))
 		}
@@ -1193,7 +1183,7 @@ func (s *PGStore) renew(ctx context.Context, lease Lease, ttl time.Duration) (Le
 			 RETURNING lease_until`,
 			lease.Scope.TenantID, lease.Scope.SessionID, ttl.String(),
 			lease.Token.Owner, lease.Token.Epoch).Scan(&until)
-		if errors.Is(err, pgx.ErrNoRows) {
+		if errors.Is(err, storage.ErrNotFound) {
 			return fmt.Errorf("kernel: renew: %w", s.classifyLeaseFailure(ctx, tx, lease.Scope, lease.Token))
 		}
 		if err != nil {
@@ -1225,7 +1215,7 @@ func (s *PGStore) FinishLease(ctx context.Context, req FinishRequest) error {
 }
 
 func (s *PGStore) finish(ctx context.Context, req FinishRequest) error {
-	tx, err := s.pool.Begin(ctx)
+	tx, err := s.db.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("kernel: finish begin: %w", pgFail(err))
 	}
@@ -1249,7 +1239,7 @@ func (s *PGStore) finish(ctx context.Context, req FinishRequest) error {
 		`SELECT attempts, pending_input, read_watermark FROM runs
 		 WHERE tenant_id = $1 AND session_id = $2`,
 		req.Lease.Scope.TenantID, req.Lease.Scope.SessionID).Scan(&attempts, &flagNow, &oldWatermark)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, storage.ErrNotFound) {
 		return fmt.Errorf("kernel: finish: %w", ErrNotFound)
 	}
 	if err != nil {
@@ -1300,7 +1290,7 @@ func (s *PGStore) finish(ctx context.Context, req FinishRequest) error {
 // settle, so the metadata cannot describe a different attempt than the one
 // that settled the run. A zero snapshot id/revision is left untouched; the
 // epoch is always refreshed.
-func recordRunLoadoutLocked(ctx context.Context, tx pgx.Tx, scope Scope, ref RunLoadout) error {
+func recordRunLoadoutLocked(ctx context.Context, tx storage.Tx, scope Scope, ref RunLoadout) error {
 	if _, err := tx.Exec(ctx,
 		`UPDATE runs SET loadout_id = COALESCE(NULLIF($3, ''), loadout_id),
 		                 loadout_revision = COALESCE(NULLIF($4, 0), loadout_revision),
@@ -1324,7 +1314,7 @@ func recordRunLoadoutLocked(ctx context.Context, tx pgx.Tx, scope Scope, ref Run
 //   - a failed attempt leaves the flag set: the input may be unanswered even
 //     though the log holds nothing newer. The next attempt runs under the same
 //     generationId dedupe, so an extra turn cannot duplicate a final reply.
-func unreadInput(ctx context.Context, q queryer, req FinishRequest, flagNow bool) bool {
+func unreadInput(ctx context.Context, q storage.RowQueryer, req FinishRequest, flagNow bool) bool {
 	if req.Err != nil {
 		return true
 	}
@@ -1364,7 +1354,7 @@ func (s *PGStore) ReleaseLease(ctx context.Context, scope Scope, token OwnerToke
 }
 
 func (s *PGStore) release(ctx context.Context, scope Scope, token OwnerToken) error {
-	tx, err := s.pool.Begin(ctx)
+	tx, err := s.db.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("kernel: release begin: %w", pgFail(err))
 	}
@@ -1400,12 +1390,12 @@ func (s *PGStore) release(ctx context.Context, scope Scope, token OwnerToken) er
 }
 
 // lockSessionLease locks the session row and reads the authority.
-func lockSessionLease(ctx context.Context, tx pgx.Tx, scope Scope) (LeaseState, bool, error) {
+func lockSessionLease(ctx context.Context, tx storage.Tx, scope Scope) (LeaseState, bool, error) {
 	var next int64
 	err := tx.QueryRow(ctx,
 		`SELECT next_seq FROM sessions WHERE tenant_id = $1 AND session_id = $2 FOR UPDATE`,
 		scope.TenantID, scope.SessionID).Scan(&next)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, storage.ErrNotFound) {
 		return LeaseState{}, false, nil
 	}
 	if err != nil {
@@ -1417,7 +1407,7 @@ func lockSessionLease(ctx context.Context, tx pgx.Tx, scope Scope) (LeaseState, 
 // settleLocked clears the lease on both rows and settles the run state.
 // pendingInput is the settled unread-input flag: a run that goes back to
 // pending with unread input hands that fact to the next claim.
-func settleLocked(ctx context.Context, tx pgx.Tx, scope Scope, status string, cursor int64, lastError string, pendingInput bool, readWatermark int64) error {
+func settleLocked(ctx context.Context, tx storage.Tx, scope Scope, status string, cursor int64, lastError string, pendingInput bool, readWatermark int64) error {
 	if _, err := tx.Exec(ctx,
 		`UPDATE runs SET status = $3, cursor_seq = GREATEST(cursor_seq, $4),
 		                 last_error = NULLIF($5, ''), lease_until = NULL,
@@ -1438,7 +1428,7 @@ func settleLocked(ctx context.Context, tx pgx.Tx, scope Scope, status string, cu
 
 // FindLease reads the session's fencing state.
 func (s *PGStore) FindLease(ctx context.Context, scope Scope) (LeaseState, error) {
-	state, ok, err := sessionLease(ctx, s.pool, scope)
+	state, ok, err := sessionLease(ctx, s.db, scope)
 	if err != nil {
 		return LeaseState{}, err
 	}
@@ -1449,7 +1439,7 @@ func (s *PGStore) FindLease(ctx context.Context, scope Scope) (LeaseState, error
 }
 
 // classifyLeaseFailure explains why a guarded update matched no row.
-func (s *PGStore) classifyLeaseFailure(ctx context.Context, q queryer, scope Scope, token OwnerToken) error {
+func (s *PGStore) classifyLeaseFailure(ctx context.Context, q storage.RowQueryer, scope Scope, token OwnerToken) error {
 	state, ok, err := sessionLease(ctx, q, scope)
 	if err != nil {
 		return err

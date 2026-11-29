@@ -58,7 +58,7 @@ func TestRecoveryCrashHelper(t *testing.T) {
 		os.Exit(2)
 	}
 	defer st.Close()
-	pg, err := kernel.NewPG(ctx, st.Pool())
+	pg, err := kernel.NewPG(ctx, st.ControlDB())
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "helper: kernel pg: %v\n", err)
 		os.Exit(2)

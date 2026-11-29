@@ -84,7 +84,7 @@ func TestPGQueuedRunIsNeverClaimable(t *testing.T) {
 	for _, session := range []uuid.UUID{holder, waiting} {
 		mustJoin(t, svc, tenant, session, group.GroupID, "w1", time.Minute)
 	}
-	kernLog, err := kernel.NewPG(ctx, st.Pool())
+	kernLog, err := kernel.NewPG(ctx, st.ControlDB())
 	if err != nil {
 		t.Fatalf("kernel migrate: %v", err)
 	}
@@ -172,7 +172,7 @@ func TestPGUserMessageCommitKeepsAQueuedRunQueued(t *testing.T) {
 	if admission, err := svc.AdmitRun(ctx, AdmitRequest{TenantID: tenant, SessionID: waiting}); err != nil || !admission.Queued {
 		t.Fatalf("queue waiting = %+v err=%v", admission, err)
 	}
-	kernLog, err := kernel.NewPG(ctx, st.Pool())
+	kernLog, err := kernel.NewPG(ctx, st.ControlDB())
 	if err != nil {
 		t.Fatalf("kernel: %v", err)
 	}
@@ -631,7 +631,7 @@ func TestPGUserMessageWakeOfATerminalRunJoinsTheQueue(t *testing.T) {
 		  WHERE tenant_id = $1 AND session_id = $2`, tenant, waking); err != nil {
 		t.Fatalf("settle waking directly: %v", err)
 	}
-	kernLog, err := kernel.NewPG(ctx, st.Pool())
+	kernLog, err := kernel.NewPG(ctx, st.ControlDB())
 	if err != nil {
 		t.Fatalf("kernel migrate: %v", err)
 	}
@@ -688,7 +688,7 @@ func TestPGUserMessageWakeOfATerminalRunJoinsTheQueue(t *testing.T) {
 func TestPGPromotionRacingAUserMessageWakeDoesNotOversell(t *testing.T) {
 	st := pgPlacementStore(t)
 	ctx := context.Background()
-	kernLog, err := kernel.NewPG(ctx, st.Pool())
+	kernLog, err := kernel.NewPG(ctx, st.ControlDB())
 	if err != nil {
 		t.Fatalf("kernel migrate: %v", err)
 	}

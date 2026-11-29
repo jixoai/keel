@@ -460,7 +460,7 @@ func runServe(parent context.Context, opts serveOptions) error {
 	defer bashManager.Close()
 	opts.Bash = bashManager
 
-	kernelLog, err := kernel.NewPG(ctx, st.Pool(), kernel.WithBlobRefs(st))
+	kernelLog, err := kernel.NewPG(ctx, st.ControlDB(), kernel.WithBlobRefs(st))
 	if err != nil {
 		return fmt.Errorf("kernel migrate: %w", err)
 	}

@@ -84,7 +84,7 @@ func TestInputDeliveryDowngradesWithoutALiveAttempt(t *testing.T) {
 
 	// A live attempt: the guide stays a guide.
 	ctx := context.Background()
-	pg, err := kernel.NewPG(ctx, st.Pool())
+	pg, err := kernel.NewPG(ctx, st.ControlDB())
 	if err != nil {
 		t.Fatal(err)
 	}

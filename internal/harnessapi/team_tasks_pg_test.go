@@ -37,7 +37,7 @@ func TestTeamTasksProjectionAndBoundaries(t *testing.T) {
 	parentB := createTeamTaskSession(t, st, ctx, tenantB)
 	childB := createTeamTaskSession(t, st, ctx, tenantB)
 
-	kernelLog, err := kernel.NewPG(ctx, st.Pool())
+	kernelLog, err := kernel.NewPG(ctx, st.ControlDB())
 	if err != nil {
 		t.Fatalf("kernel: %v", err)
 	}

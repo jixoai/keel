@@ -53,7 +53,7 @@ func newPlacementFixture(t *testing.T, opts placementFixtureOptions) *placementF
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
-	kernelLog, err := kernel.NewPG(ctx, st.Pool())
+	kernelLog, err := kernel.NewPG(ctx, st.ControlDB())
 	if err != nil {
 		st.Close()
 		t.Fatalf("kernel migrate: %v", err)

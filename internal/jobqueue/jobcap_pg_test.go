@@ -46,7 +46,7 @@ func TestBackgroundJobSettlesCaptureAfterParentRunFinished(t *testing.T) {
 	if err != nil {
 		t.Fatalf("store manifest: %v", err)
 	}
-	kernelLog, err := kernel.NewPG(ctx, st.Pool())
+	kernelLog, err := kernel.NewPG(ctx, st.ControlDB())
 	if err != nil {
 		t.Fatalf("kernel pg store: %v", err)
 	}

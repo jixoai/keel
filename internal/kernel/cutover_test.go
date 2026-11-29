@@ -40,7 +40,7 @@ func TestLegacyWriterCutoverDiscipline(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(st.Close)
-	kpg, err := NewPG(ctx, st.Pool())
+	kpg, err := NewPG(ctx, st.ControlDB())
 	if err != nil {
 		t.Fatal(err)
 	}

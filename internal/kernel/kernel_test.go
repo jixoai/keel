@@ -6,13 +6,17 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
+
 	"github.com/jixoai/keel/internal/store"
+	"github.com/jixoai/keel/internal/store/pgadapter"
+	"github.com/jixoai/keel/internal/store/storage"
 )
 
 // The contract-kernel test suite runs against both implementations:
@@ -173,7 +177,7 @@ func newPGHarness(t *testing.T) *harness {
 		t.Fatalf("open store: %v", err)
 	}
 	t.Cleanup(st.Close)
-	pg, err := NewPG(ctx, st.Pool(), WithBlobRefs(st))
+	pg, err := NewPG(ctx, st.ControlDB(), WithBlobRefs(st))
 	if err != nil {
 		t.Fatalf("open kernel pg store: %v", err)
 	}
@@ -1247,22 +1251,45 @@ func TestConcurrentCommitsAndMigrations(t *testing.T) {
 	}
 }
 
-// TestPGFailClassification pins the transient classification the retry loops
-// rely on: exactly the codes internal/store retries (deadlock, serialization,
-// lock unavailable), and nothing else.
-func TestPGFailClassification(t *testing.T) {
+// TestPGRetryableClassification pins the transient classification the retry
+// loops rely on: the storage adapter's transient taxonomy (deadlock,
+// serialization, lock unavailable) is replayed, and every other failure
+// surfaces at once.
+func TestPGRetryableClassification(t *testing.T) {
 	for _, code := range []string{"40P01", "40001", "55P03"} {
-		if err := pgFail(&pgconn.PgError{Code: code}); !isRetryableTx(err) {
+		if err := pgFail(pgadapter.Classify(&pgconn.PgError{Code: code})); !isRetryableTx(err) {
 			t.Errorf("code %s is not marked retryable", code)
 		}
 	}
 	for _, code := range []string{"23505", "42703", "57014"} {
-		if err := pgFail(&pgconn.PgError{Code: code}); isRetryableTx(err) {
+		if err := pgFail(pgadapter.Classify(&pgconn.PgError{Code: code})); isRetryableTx(err) {
 			t.Errorf("code %s is wrongly marked retryable", code)
 		}
 	}
 	if isRetryableTx(pgFail(nil)) {
 		t.Error("nil error marked retryable")
+	}
+}
+
+// capabilityDB exposes only a capability set; every data operation would panic,
+// which is the point: NewPG must refuse before any SQL runs.
+type capabilityDB struct{ storage.DB }
+
+func (capabilityDB) Capabilities() storage.Capabilities {
+	return storage.Capabilities{Durable: true, Migrations: true}
+}
+
+// TestNewPGRequiresCrossProcessLeases pins the fail-closed gate: a handle that
+// does not declare cross-process leases is refused with storage.ErrUnsupported
+// instead of running PostgreSQL DDL and lease SQL against it. SQLite is not a
+// kernel backend in this slice.
+func TestNewPGRequiresCrossProcessLeases(t *testing.T) {
+	_, err := NewPG(context.Background(), capabilityDB{})
+	if !errors.Is(err, storage.ErrUnsupported) {
+		t.Fatalf("NewPG(no lease capability) = %v, want ErrUnsupported", err)
+	}
+	if !strings.Contains(err.Error(), "cross_process_leases") {
+		t.Fatalf("NewPG error = %v, want the missing capability named", err)
 	}
 }
 

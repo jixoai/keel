@@ -121,7 +121,7 @@ func TestForkCreatesAPrefixSessionCardAndInheritedBinding(t *testing.T) {
 	if err := st.CreateSession(ctx, tenant, parent); err != nil {
 		t.Fatal(err)
 	}
-	klog, err := kernel.NewPG(ctx, st.Pool())
+	klog, err := kernel.NewPG(ctx, st.ControlDB())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -317,7 +317,7 @@ func TestForkRefusesAnInexactOrigin(t *testing.T) {
 	if err := st.CreateSession(ctx, tenant, parent); err != nil {
 		t.Fatal(err)
 	}
-	klog, err := kernel.NewPG(ctx, st.Pool())
+	klog, err := kernel.NewPG(ctx, st.ControlDB())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -385,7 +385,7 @@ func TestResumeContinuesTheSameSession(t *testing.T) {
 	if err := st.CreateSession(ctx, tenant, parent); err != nil {
 		t.Fatal(err)
 	}
-	klog, err := kernel.NewPG(ctx, st.Pool())
+	klog, err := kernel.NewPG(ctx, st.ControlDB())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -552,7 +552,7 @@ func TestCancelStopsTheChildInPlace(t *testing.T) {
 	if err := st.CreateSession(ctx, tenant, parent); err != nil {
 		t.Fatal(err)
 	}
-	klog, err := kernel.NewPG(ctx, st.Pool())
+	klog, err := kernel.NewPG(ctx, st.ControlDB())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -599,7 +599,7 @@ func TestSubagentReturnCarriesArtifactRefsAndParentNote(t *testing.T) {
 	if err := st.CreateSession(ctx, tenant, parent); err != nil {
 		t.Fatal(err)
 	}
-	klog, err := kernel.NewPG(ctx, st.Pool())
+	klog, err := kernel.NewPG(ctx, st.ControlDB())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -780,7 +780,7 @@ func TestForkCapacityRetryConvergesToOneCard(t *testing.T) {
 	if err := st.CreateSession(ctx, tenant, parent); err != nil {
 		t.Fatal(err)
 	}
-	klog, err := kernel.NewPG(ctx, st.Pool())
+	klog, err := kernel.NewPG(ctx, st.ControlDB())
 	if err != nil {
 		t.Fatal(err)
 	}
