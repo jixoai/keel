@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -138,8 +139,11 @@ func TestTUIResolutionAndMissingArtifact(t *testing.T) {
 	if !strings.Contains(stdout.String(), script) || strings.Contains(stdout.String(), "abcd1234") {
 		t.Fatalf("print output leaks the token or misses the path:\n%s", stdout.String())
 	}
-	if code := runTUICmd([]string{"--bin", script}, &stdout, &stderr); code != 0 {
-		t.Fatalf("exec exit = %d", code)
+	if runtime.GOOS != "windows" {
+		// The fixture is a /bin/sh script; execution is a Unix-only assertion.
+		if code := runTUICmd([]string{"--bin", script}, &stdout, &stderr); code != 0 {
+			t.Fatalf("exec exit = %d", code)
+		}
 	}
 }
 

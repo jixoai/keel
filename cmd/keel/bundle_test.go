@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -56,7 +57,7 @@ func TestLocalTenantPersists(t *testing.T) {
 	}
 	if info, err := os.Stat(filepath.Join(home, "tenant")); err != nil {
 		t.Fatal(err)
-	} else if info.Mode().Perm()&0o077 != 0 {
+	} else if runtime.GOOS != "windows" && info.Mode().Perm()&0o077 != 0 {
 		t.Fatalf("tenant file is accessible to group/other: %v", info.Mode())
 	}
 }

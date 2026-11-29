@@ -605,6 +605,7 @@ func TestDiscover_SkipsHiddenDirsAndNodeModules(t *testing.T) {
 func TestDiscover_TildeExpansion(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	writeSkill(t, filepath.Join(home, "skills", "tilde-skill"), "tilde-skill", "From home.")
 
 	skills, warnings := Discover([]string{"~/skills"})
@@ -628,6 +629,7 @@ func TestDiscover_StandaloneMarkdownRootFile(t *testing.T) {
 func TestDefaultRoots(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 
 	repo := filepath.Join(t.TempDir(), "repo")
 	if err := os.MkdirAll(filepath.Join(repo, ".git"), 0o755); err != nil {

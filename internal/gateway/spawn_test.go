@@ -6,6 +6,7 @@ package gateway
 import (
 	"context"
 	"os"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -94,6 +95,9 @@ func TestSpawnStdioDoesNotInheritHostSecrets(t *testing.T) {
 // its own, and Close must reap the whole tree - killing only the direct child
 // leaks orphans.
 func TestSpawnStdioKillsTheGrandchildTree(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("process-group kill is Unix-only")
+	}
 	stderr := &lockedBuffer{}
 	transport, err := SpawnStdio(SpawnOptions{
 		Command:    os.Args[0],

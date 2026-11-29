@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -352,7 +353,12 @@ func TestSpeechTranscribeEscapesQuotedFilename(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	filename := `memo"quote\name.wav`
+	filename := `memo"quote.wav`
+	if runtime.GOOS != "windows" {
+		// A backslash is a path separator on Windows, so the multipart base
+		// name correctly drops it there; keep the escape case on Unix.
+		filename = `memo"quote\name.wav`
+	}
 	result, err := provider.Transcribe(context.Background(), TranscribeRequest{
 		Filename: filename,
 		Mime:     "audio/wav",

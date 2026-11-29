@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -242,7 +243,11 @@ func TestSkillSettingsValidationAndTenantScope(t *testing.T) {
 		t.Fatalf("missing skill = %d %+v", code, refusal)
 	}
 	// A source outside the managed root is refused even for the operator route.
-	for _, url := range []string{"/etc", ".."} {
+	hostPaths := []string{"..", `C:\Windows`}
+	if runtime.GOOS != "windows" {
+		hostPaths = []string{"/etc", ".."}
+	}
+	for _, url := range hostPaths {
 		code = doSettingsJSON(t, client, http.MethodPost, server.URL+"/v1/settings/skills/sources", tenant, map[string]any{
 			"id": "escape", "kind": "local", "url": url, "trust": "trusted",
 		}, &refusal)

@@ -39,6 +39,9 @@ func TestMain(m *testing.M) {
 	_, file, _, _ := runtime.Caller(0)
 	root := filepath.Dir(filepath.Dir(filepath.Dir(file)))
 	bin := filepath.Join(dir, "keel-dsh-ref")
+	if runtime.GOOS == "windows" {
+		bin += ".exe"
+	}
 	build := exec.Command("go", "build", "-o", bin, "./cmd/keel-dsh-ref")
 	build.Dir = root
 	if out, err := build.CombinedOutput(); err != nil {
@@ -754,6 +757,9 @@ func processAlive(pid int) bool {
 // whole process group (including a grandchild) disappears after Stop, and no
 // process keeps the sidecar's command line alive.
 func TestProcessTreeReaped(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("process-tree reaping uses Unix process groups")
+	}
 	marker := "reap-" + uuid.NewString()
 	h := newHarness(t, harnessOptions{backendArgs: []string{"-spawn-child", "-prompt=" + marker}})
 	h.waitReady()

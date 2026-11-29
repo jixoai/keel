@@ -186,14 +186,18 @@ func (t *StdioTransport) writeLoop() {
 // the stream, which unblocks the write. Either way the writer cannot be wedged
 // forever by a peer that stopped reading.
 func (t *StdioTransport) writeFrame(frame []byte) error {
-	if setter, ok := t.opts.Stream.(interface{ SetWriteDeadline(time.Time) error }); ok && t.opts.WriteTimeout > 0 {
-		if err := setter.SetWriteDeadline(time.Now().Add(t.opts.WriteTimeout)); err != nil {
-			return fmt.Errorf("stdio write deadline: %w", err)
-		}
-		defer func() { _ = setter.SetWriteDeadline(time.Time{}) }()
-		return t.frameWriter.WriteFrame(frame)
-	}
 	if t.opts.WriteTimeout > 0 {
+		if setter, ok := t.opts.Stream.(interface{ SetWriteDeadline(time.Time) error }); ok {
+			if err := setter.SetWriteDeadline(time.Now().Add(t.opts.WriteTimeout)); err == nil {
+				defer func() { _ = setter.SetWriteDeadline(time.Time{}) }()
+				return t.frameWriter.WriteFrame(frame)
+			} else if !errors.Is(err, os.ErrNoDeadline) {
+				return fmt.Errorf("stdio write deadline: %w", err)
+			}
+			// The stream has the method but cannot carry a deadline (Windows
+			// pipes return os.ErrNoDeadline): fall through to the close-based
+			// watchdog instead of failing the connection.
+		}
 		var inFlight atomic.Bool
 		inFlight.Store(true)
 		timer := time.AfterFunc(t.opts.WriteTimeout, func() {

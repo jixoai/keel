@@ -24,16 +24,31 @@ runtime verification").
   `//go:build !windows`: `cmd/chaos`, `cmd/e2e`, `cmd/r1diff`,
   `cmd/mcpappload`. They depend on `SIGKILL`, process groups and `/tmp` and are
   not shipping commands.
+- Pin text files to LF with `.gitattributes`. A Windows checkout otherwise
+  converts Go sources to CRLF, which makes `gofmt -l` flag every file before any
+  formatting check can run.
+- Fix the real Windows defects the new job exposed:
+  - `internal/layerfs`: the deduplicated CAS object was fsynced through a
+    read-only handle; Windows `FlushFileBuffers` returns access denied. Open it
+    read-write for the durability barrier.
+  - `internal/configfile`: Windows has no directory fsync; skip that barrier
+    (the rename remains the durable boundary).
+  - `internal/gateway`: Windows pipes return `os.ErrNoDeadline` from
+    `SetWriteDeadline`; fall back to the existing close-based watchdog instead
+    of failing the stdio connection.
 - Exclude Unix-only signal/sidecar tests from Windows (`internal/producte2e`
   process E2E; the harnessext sidecar/creation/tool-wire/permission tests).
   Move the two platform-neutral test helpers (`testKeelVersion`, `contains`)
   into an untagged test file so the remaining harnessext tests still compile.
-- No product runtime behavior changes and no change to the Linux job.
+- No Linux behavior change; the Windows fixes are platform guards/fallbacks.
 
 ## Impact
 
 - CI: `.github/workflows/ci.yml`.
 - Build tags/tests: the four harness commands, `internal/producte2e`,
-  `internal/harnessext`.
+  `internal/harnessext`, `internal/bashbridge`.
+- Product Windows fixes: `internal/layerfs/store.go`,
+  `internal/configfile/loader.go`, `internal/gateway/stdio.go`.
+- Repository: `.gitattributes` (LF checkout policy).
 - Windows release acceptance remains a separate real-machine gate; this change
   only prevents compile/unit regressions from reaching `main` silently.

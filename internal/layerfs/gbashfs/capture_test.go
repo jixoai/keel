@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -19,6 +20,9 @@ import (
 // bash workspace's fs.capture be read by the directory-based capture path
 // (materialize/snapshot) without a second tree dialect.
 func TestCaptureMatchesDirectoryCapture(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows directory modes and symlink facts differ from the workspace model")
+	}
 	ctx := context.Background()
 	store, err := layerfs.Open(t.TempDir(), layerfs.Options{})
 	if err != nil {

@@ -58,7 +58,7 @@ func TestPluginApprovalAskingDoesNotAct(t *testing.T) {
 		if len(asked.Decision.Options) != 2 || asked.Decision.Options[0].ID != pluginApprovalAllow || asked.Decision.Options[1].ID != pluginApprovalDeny {
 			t.Fatalf("%s: options = %+v", write.path, asked.Decision.Options)
 		}
-		target := "/tmp/panel"
+		target := "panel"
 		if !strings.HasSuffix(write.path, "/install") {
 			target = "vendor.panel"
 		}

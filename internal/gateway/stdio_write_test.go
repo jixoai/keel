@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -286,6 +287,9 @@ func TestStdioWriteWatchdogMarksStalledLinkUnhealthy(t *testing.T) {
 // (os.File pipes) supports deadlines, so the watchdog never has to fall back to
 // closing the stream there.
 func TestStdioConnForwardsWriteDeadlines(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows pipes do not support SetWriteDeadline")
+	}
 	reader, writer, err := os.Pipe()
 	if err != nil {
 		t.Fatalf("os.Pipe: %v", err)

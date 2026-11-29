@@ -1,7 +1,16 @@
-# Linux affected-package tests
-date: 2026-11-29T10:55:49+08:00
+# Linux regression for Windows-matrix changes
+date: 2026-11-29T11:28:50+08:00
 
-ok  	github.com/jixoai/keel/internal/harnessext	(cached)
+ok  	github.com/jixoai/keel/internal/layerfs	(cached)
+ok  	github.com/jixoai/keel/internal/layerfs/gbashfs	(cached)
+ok  	github.com/jixoai/keel/internal/configfile	(cached)
+ok  	github.com/jixoai/keel/internal/gateway	(cached)
+ok  	github.com/jixoai/keel/internal/externalgw	(cached)
+ok  	github.com/jixoai/keel/internal/skills	(cached)
+ok  	github.com/jixoai/keel/internal/skilllib	(cached)
+ok  	github.com/jixoai/keel/internal/harnessapi	(cached)
+ok  	github.com/jixoai/keel/internal/mediaadapter	0.597s
+ok  	github.com/jixoai/keel/internal/harnessext	7.008s
 ok  	github.com/jixoai/keel/internal/producte2e	(cached)
 ok  	github.com/jixoai/keel/cmd/keel	(cached)
 exit=0

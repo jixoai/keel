@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -394,7 +396,7 @@ func TestManageBackendCreatesVersionsAndNeverExecutes(t *testing.T) {
 	for _, file := range detail.Files {
 		if file.Path == "scripts/deploy.sh" {
 			found = true
-			if file.Mode != 0o755 {
+			if runtime.GOOS != "windows" && file.Mode != 0o755 {
 				t.Fatalf("script mode = %#o, want 0755", file.Mode)
 			}
 		}
@@ -505,7 +507,11 @@ func TestManagedSourceRootRejectsHostPathsAndSymlinkEscapes(t *testing.T) {
 	}
 	outside := t.TempDir()
 	writeSourceSkill(t, outside, "evil", "evil", "body", nil)
-	for _, url := range []string{"/etc", outside, ".."} {
+	hostPath := "/etc"
+	if runtime.GOOS == "windows" {
+		hostPath = `C:\Windows`
+	}
+	for _, url := range []string{hostPath, outside, ".."} {
 		_, err := library.Subscribe(testTenant, skilllib.Source{
 			ID: "bad", Kind: skilllib.SourceLocal, URL: url, Trust: skilllib.TrustUntrusted,
 		})
@@ -540,9 +546,13 @@ func TestModelFaceCannotChooseTrustOrReadHostTrees(t *testing.T) {
 	})
 	writeSourceSkill(t, filepath.Join(library.SourceRoot(), "team"), "alpha", "alpha", "body", nil)
 
-	_, err := library.SkillsSources(ctx, "subscribe", json.RawMessage(`{
-		"id":"evil","kind":"local","url":"/etc","trust":"trusted","allowUntrusted":true
-	}`))
+	hostPath := "/etc"
+	if runtime.GOOS == "windows" {
+		hostPath = `C:\Windows`
+	}
+	_, err := library.SkillsSources(ctx, "subscribe", json.RawMessage(fmt.Sprintf(`{
+		"id":"evil","kind":"local","url":%q,"trust":"trusted","allowUntrusted":true
+	}`, hostPath)))
 	requireCode(t, err, skilllib.CodeSourceOutside)
 
 	// A managed source is allowed, but the trust argument has no effect.

@@ -24,6 +24,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -479,6 +480,12 @@ func writeAtomic(path string, data []byte) (bool, error) {
 }
 
 func syncDir(dir string) error {
+	// Windows has no directory fsync: FlushFileBuffers on a directory handle
+	// returns ERROR_ACCESS_DENIED. The rename above is the durability boundary
+	// there; Unix keeps the explicit directory barrier.
+	if runtime.GOOS == "windows" {
+		return nil
+	}
 	handle, err := os.Open(dir)
 	if err != nil {
 		return err

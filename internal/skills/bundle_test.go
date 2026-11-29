@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -133,7 +134,13 @@ func TestBundleFromFilesRejectsUnsafePaths(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ComposeSkillDocument: %v", err)
 	}
-	for _, bad := range []string{"../escape.md", "/etc/passwd", `references\win.md`, "a//b.md", "./SKILL.md", ".hidden/x.md", "node_modules/x.md"} {
+	badPaths := []string{"../escape.md", "/etc/passwd", "a//b.md", "./SKILL.md", ".hidden/x.md", "node_modules/x.md"}
+	if runtime.GOOS != "windows" {
+		// On Windows a backslash is a normal separator and this is a safe
+		// nested path; the slash-only rule is asserted on Unix.
+		badPaths = append(badPaths, `references\win.md`)
+	}
+	for _, bad := range badPaths {
 		_, err := BundleFromFiles([]FileInput{
 			{Path: SkillFileName, Content: doc},
 			{Path: bad, Content: []byte("x")},
