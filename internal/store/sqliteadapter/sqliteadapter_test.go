@@ -572,8 +572,7 @@ func TestBeginUsesImmediateLock(t *testing.T) {
 			return
 		}
 		if _, err := tx2.Exec(ctx, `INSERT INTO tenants (tenant_id, name) VALUES ('b', 'b')`); err != nil {
-			_ = tx2.Rollback(ctx)
-			done <- err
+			done <- errors.Join(err, tx2.Rollback(ctx))
 			return
 		}
 		done <- tx2.Commit(ctx)

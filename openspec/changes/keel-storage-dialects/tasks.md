@@ -147,22 +147,22 @@
       Evidence (all exit 0 unless noted; final runs used
       `GOCACHE=/tmp/keel-gocache-final` because the shared cache was corrupted
       mid-run with standard-package read errors, unrelated to this tree):
-      `go test -count=1 -tags sqlite ./internal/store/...` → store 0.634s,
-      pgadapter 0.372s, sqliteadapter 0.616s, storage 0.314s;
+      `go test -count=1 -tags sqlite ./internal/store/...` → store 2.058s,
+      pgadapter 0.470s, sqliteadapter 0.788s, storage 0.448s;
       `go test -count=10 -tags sqlite ./internal/store -run TestSQLite` → ok
       2.766s; `go test -race -count=1 -tags sqlite ./internal/store -run
-      TestSQLite` → ok 2.623s; real PG `KEEL_TEST_DSN=postgres://… go test
-      -count=1 ./internal/store/...` → store 9.036s (includes
+      TestSQLite` → ok 8.770s; real PG `KEEL_TEST_DSN=postgres://… go test
+      -count=1 ./internal/store/...` → store 24.352s (includes
       `TestPostgresCoreSubsetRegression`), and the same with `-tags sqlite` →
-      store 42.272s under load; `go vet ./internal/store/...` and `go vet
+      store 12.918s; `go vet ./internal/store/...` and `go vet
       -tags sqlite ./internal/store/...` → exit 0; `gofmt -l internal/store`
       empty; `go build ./...` and `go build -tags sqlite ./...` → exit 0; full
-      default suite `env -u KEEL_TEST_DSN go test -count=1 ./...` → exit 0 on
-      the final run (an earlier run hit the pre-existing `internal/servicehost
+      default suite `env -u KEEL_TEST_DSN go test -count=1 ./...` → exit 0 (an
+      earlier run hit the pre-existing `internal/servicehost
       TestApplyModelsKeepsTheWorkerClaiming` flake once; it passes isolated and
       reproduces on base 29241a3b with `-count=5`, so it is not this change);
       `./scripts/binary-size.sh --base 29241a3b --budget-kb 4096` → OK (keel
-      linux/amd64 +20 KiB, arm64 +0; runtime +16/+64 KiB). Multi-file
+      linux/amd64 +24 KiB, arm64 +0; runtime +24/+64 KiB). Multi-file
       evidence: control has no session/event/task tables, each tenant file has
       no tenant registry, `tenant_meta` matches the catalog, LRU caps open
       files and the idle janitor closes them, and a missing initialized tenant
@@ -185,8 +185,9 @@
       and a measured 6-FD delta for 6 tenants at cap 1. Evidence (all exit 0):
       adapter ok 0.992s; tagged store suite ok (store 2.058s, pgadapter 0.470s,
       sqliteadapter 0.788s, storage 0.448s); command guards ok 0.488s/0.883s;
-      targeted cold/LRU/WAL/retry `-count=10` ok 12.085s; `go vet` and `go
-      build` in both modes pass; docs/SQLITE.md and NOTICE modernc added.
+      targeted cold/LRU/WAL/retry `-count=10` ok 12.085s; full default suite
+      and real PG suites pass; `go vet` and `go build` in both modes pass;
+      docs/SQLITE.md, ARCHITECTURE update and NOTICE modernc added.
 - [ ] 3.3 Replace external `*pgxpool.Pool` callers in dependency order
       (placement, kernel PG log, superagentstore, pluginstore, fileplugin,
       handoff, boardintegration) with contract ports or SQLite-capable
