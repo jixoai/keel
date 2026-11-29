@@ -109,8 +109,6 @@ type sqliteSubset interface {
 	getSessionSnapshot(context.Context, uuid.UUID, uuid.UUID, int64) (string, bool, error)
 	getSessionSnapshotAtOrBefore(context.Context, uuid.UUID, uuid.UUID, int64) (SessionSnapshotRow, bool, error)
 
-<<<<<<< HEAD
-=======
 	// Approval provenance and durable notifications (sqlite_approval_provenance.go,
 	// sqlite_notifications.go, tenant schema v6). getNotificationAny and
 	// listDueNotifications are operator reads whose PostgreSQL SQL is global, so
@@ -127,8 +125,6 @@ type sqliteSubset interface {
 	listDueNotifications(context.Context, time.Time, int) ([]NotificationRow, error)
 	saveNotification(context.Context, NotificationRow) error
 	claimNotificationPush(context.Context, uuid.UUID, uuid.UUID, time.Time) (bool, error)
-
->>>>>>> feat/storage-approval-notify
 	// Run/queue/lease surface. Tenant-scoped methods resolve exactly one tenant
 	// file; claimRun, countPendingRuns and listSupervisorRuns are the explicit
 	// operator scans over every initialized tenant file (see sqlite_runs.go).

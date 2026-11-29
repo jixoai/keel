@@ -70,21 +70,14 @@ var controlSpec = schemaSpec{
 var tenantSpec = schemaSpec{
 	name:          "tenant",
 	applicationID: 0x4B454C54, // "KELT"
-<<<<<<< HEAD
-	version:       5,
-=======
 	version:       6,
->>>>>>> feat/storage-approval-notify
 	migrations: []migration{
 		{version: 1, statements: tenantSchemaV1},
 		{version: 2, statements: tenantSchemaV2},
 		{version: 3, statements: tenantSchemaV3},
 		{version: 4, statements: tenantSchemaV4},
 		{version: 5, statements: tenantSchemaV5},
-<<<<<<< HEAD
-=======
 		{version: 6, statements: tenantSchemaV6},
->>>>>>> feat/storage-approval-notify
 	},
 	requiredTables: []string{
 		"schema_migrations",
@@ -107,11 +100,8 @@ var tenantSpec = schemaSpec{
 		"plugin_dependency",
 		"file_manifest",
 		"session_snapshot",
-<<<<<<< HEAD
-=======
 		"approval_provenance",
 		"notifications",
->>>>>>> feat/storage-approval-notify
 	},
 }
 
@@ -671,8 +661,6 @@ var tenantSchemaV5 = []string{
 		PRIMARY KEY (tenant_id, session_id, seq)
 	)`,
 }
-<<<<<<< HEAD
-=======
 
 // tenantSchemaV6 adds approval provenance and durable notifications, mirroring
 // PostgreSQL's approval_provenance and notifications in internal/store/schema.sql.
@@ -750,4 +738,3 @@ var tenantSchemaV6 = []string{
 		ON notifications (tenant_id, deadline)
 		WHERE status <> 'consumed' AND push_attempted_at IS NULL`,
 }
->>>>>>> feat/storage-approval-notify
