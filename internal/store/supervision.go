@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 )
 
 // Supervisor read/write surface (change keel-harness-v2, W12 recovery).
@@ -185,7 +184,7 @@ func (s *Store) LatestSelection(ctx context.Context, tenantID, sessionID uuid.UU
 		   AND payload->'selection' <> 'null'::jsonb
 		 ORDER BY seq DESC
 		 LIMIT 1`, tenantID, sessionID).Scan(&raw)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return nil, nil
 	}
 	if err != nil {

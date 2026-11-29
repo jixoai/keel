@@ -33,14 +33,10 @@ import (
 	"fmt"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
-)
 
-// execer is the statement surface shared by the pool and an open transaction.
-type execer interface {
-	Exec(ctx context.Context, sql string, arguments ...any) (pgconn.CommandTag, error)
-}
+	"github.com/jixoai/keel/internal/store/pgadapter"
+	"github.com/jixoai/keel/internal/store/storage"
+)
 
 const addRefSQL = `
 WITH ins AS (
@@ -62,8 +58,7 @@ var errBlobRefGone = errors.New("store: referenced blob disappeared")
 
 func addRef(ctx context.Context, q execer, tenantID, blobID, sessionID uuid.UUID, eventSeq int64) error {
 	if _, err := q.Exec(ctx, addRefSQL, tenantID, blobID, sessionID, eventSeq); err != nil {
-		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+		if pgadapter.IsForeignKeyViolation(err) {
 			// The FK check lost to a concurrent TTL sweep. The blob is already
 			// gone, so there is nothing to reference; the event must not be
 			// rejected for choosing an expired id. Same semantics as any other
@@ -84,7 +79,7 @@ func addRef(ctx context.Context, q execer, tenantID, blobID, sessionID uuid.UUID
 // whole transaction, so the event append would still fail at COMMIT. The work
 // therefore runs inside a savepoint; a lost race rolls back to that savepoint
 // (leaving the event transaction healthy) and reports success with zero refs.
-func (s *Store) AddRefTx(ctx context.Context, tx pgx.Tx, tenantID, blobID, sessionID uuid.UUID, eventSeq int64) error {
+func (s *Store) AddRefTx(ctx context.Context, tx storage.Tx, tenantID, blobID, sessionID uuid.UUID, eventSeq int64) error {
 	sp, err := tx.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("store: add blob ref savepoint: %w", err)

@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 )
 
 // Bash job statuses. A job is either running (the in-process goroutine exists)
@@ -235,7 +234,7 @@ func (s *Store) GetBashJob(ctx context.Context, tenantID, jobID uuid.UUID) (Bash
 	job, err := scanBashJob(s.pool.QueryRow(ctx,
 		`SELECT `+bashJobColumns+` FROM bash_jobs WHERE tenant_id = $1 AND job_id = $2`,
 		tenantID, jobID))
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return BashJob{}, ErrNoBashJob
 	}
 	if err != nil {

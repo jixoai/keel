@@ -19,7 +19,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
+
+	"github.com/jixoai/keel/internal/store/storage"
 )
 
 // BootstrapTokenTTL bounds a setup token's life. The CLI passes an explicit
@@ -374,7 +375,7 @@ func (s *Store) BootstrapSuperAdmin(ctx context.Context, params BootstrapParams)
 // findBootstrapToken locks the tenant's recent token events and returns the one
 // whose hash matches. Hashes are compared in constant time in Go; the SQL
 // predicate would otherwise short-circuit on the first differing byte.
-func findBootstrapToken(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, hash []byte) (int64, time.Time, error) {
+func findBootstrapToken(ctx context.Context, tx storage.Tx, tenantID uuid.UUID, hash []byte) (int64, time.Time, error) {
 	rows, err := tx.Query(ctx,
 		`SELECT event_id, detail FROM auth_events
 		  WHERE tenant_id = $1 AND kind = $2

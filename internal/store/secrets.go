@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 )
 
 // ErrNoTenantSecret means no secret row exists for the tenant/name pair.
@@ -106,7 +105,7 @@ func (s *Store) GetTenantSecret(ctx context.Context, tenantID uuid.UUID, name st
 	err := s.pool.QueryRow(ctx,
 		`SELECT ciphertext FROM tenant_secrets WHERE tenant_id = $1 AND name = $2`,
 		tenantID, name).Scan(&sealed)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return nil, false, nil
 	}
 	if err != nil {

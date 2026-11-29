@@ -18,20 +18,17 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jixoai/keel/internal/store/pgadapter"
 )
 
-// Identity-store sentinels. They are separate from ErrNoSession/ErrNoTenant/
-// ErrNoAPIKey, which stay the older surfaces' contracts.
-var (
-	// ErrNotFound reports a tenant-scoped row that does not exist.
-	ErrNotFound = errors.New("store: not found")
-	// ErrConflict reports a uniqueness or reference conflict with stored state.
-	ErrConflict = errors.New("store: conflict")
-	// ErrInvalid reports a caller-supplied value that fails store validation.
-	ErrInvalid = errors.New("store: invalid input")
-)
+// ErrInvalid reports a caller-supplied value that fails store validation. It is
+// a store-level classification, not a storage-contract one: no adapter can
+// decide that a value is semantically invalid for its domain.
+//
+// ErrNotFound and ErrConflict are the contract's sentinels, re-exported in
+// contract.go; the identity store's semantics are now the same normalized
+// taxonomy every backend produces.
+var ErrInvalid = errors.New("store: invalid input")
 
 // identityWriteError classifies one write error. No rows is "not found", unique
 // and foreign-key violations are conflicts, not-null/check/format violations
@@ -40,19 +37,16 @@ func identityWriteError(op string, err error) error {
 	if err == nil {
 		return nil
 	}
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return fmt.Errorf("%s: %w", op, ErrNotFound)
 	}
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) {
-		switch pgErr.Code {
-		case "23505": // unique_violation
-			return fmt.Errorf("%s: %w: %v", op, ErrConflict, err)
-		case "23503": // foreign_key_violation
-			return fmt.Errorf("%s: %w: %v", op, ErrConflict, err)
-		case "23502", "23514", "22P02": // not_null, check, invalid_text_representation
-			return fmt.Errorf("%s: %w: %v", op, ErrInvalid, err)
-		}
+	switch pgadapter.SQLState(err) {
+	case "23505": // unique_violation
+		return fmt.Errorf("%s: %w: %v", op, ErrConflict, err)
+	case "23503": // foreign_key_violation
+		return fmt.Errorf("%s: %w: %v", op, ErrConflict, err)
+	case "23502", "23514", "22P02": // not_null, check, invalid_text_representation
+		return fmt.Errorf("%s: %w: %v", op, ErrInvalid, err)
 	}
 	return fmt.Errorf("%s: %w", op, err)
 }

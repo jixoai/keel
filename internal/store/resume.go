@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 )
 
 // RequeueOutcome is the durable run state after an explicit resume request.
@@ -47,7 +46,7 @@ func (s *Store) RequeueRun(ctx context.Context, tenantID, sessionID uuid.UUID) (
 		SELECT status, attempts, lease_until FROM runs
 		 WHERE tenant_id = $1 AND session_id = $2
 		 FOR UPDATE`, tenantID, sessionID).Scan(&status, &attempts, &leaseUntil)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return RequeueOutcome{Status: "no_run"}, nil
 	}
 	if err != nil {

@@ -8,7 +8,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
+
+	"github.com/jixoai/keel/internal/store/storage"
 )
 
 // Tenant model settings: the stored models-document override of one tenant and
@@ -70,7 +71,7 @@ func (s *Store) GetModelSettings(ctx context.Context, tenantID uuid.UUID) (json.
 	switch {
 	case err == nil:
 		return json.RawMessage(raw), revision, updatedAt, true, nil
-	case !errors.Is(err, pgx.ErrNoRows):
+	case !errors.Is(err, ErrNotFound):
 		return nil, 0, time.Time{}, false, fmt.Errorf("store: get model settings: %w", err)
 	}
 	var headRevision *int64
@@ -160,7 +161,7 @@ func (s *Store) DeleteModelSettings(ctx context.Context, tenantID uuid.UUID, exp
 	var rowRevision int64
 	err = tx.QueryRow(ctx,
 		`SELECT revision FROM model_settings WHERE tenant_id = $1`, tenantID).Scan(&rowRevision)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return 0, ErrNoModelSettings
 	}
 	if err != nil {
@@ -193,7 +194,7 @@ func (s *Store) DeleteModelSettings(ctx context.Context, tenantID uuid.UUID, exp
 // lockModelSettings serializes the read-derive-write of one tenant's settings
 // across every connection and process. The lock is transaction-scoped, so it is
 // released on commit or rollback.
-func lockModelSettings(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID) error {
+func lockModelSettings(ctx context.Context, tx storage.Tx, tenantID uuid.UUID) error {
 	if _, err := tx.Exec(ctx,
 		`SELECT pg_advisory_xact_lock(hashtext('keel_model_settings'), hashtext($1::text))`,
 		tenantID.String()); err != nil {
@@ -205,7 +206,7 @@ func lockModelSettings(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID) error
 // modelSettingsRevision derives the tenant's current revision: the override
 // row's revision, or the history head when no override is stored. 0 means
 // nothing was ever written.
-func modelSettingsRevision(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID) (int64, error) {
+func modelSettingsRevision(ctx context.Context, tx storage.Tx, tenantID uuid.UUID) (int64, error) {
 	var current int64
 	if err := tx.QueryRow(ctx,
 		`SELECT COALESCE(GREATEST(

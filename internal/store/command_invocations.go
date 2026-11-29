@@ -36,7 +36,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 )
 
 // Command invocation statuses. They are stable wire values (the API answers
@@ -160,7 +159,7 @@ func (s *Store) ClaimCommandInvocation(ctx context.Context, row CommandInvocatio
 	if err == nil {
 		return created, true, nil
 	}
-	if !errors.Is(err, pgx.ErrNoRows) {
+	if !errors.Is(err, ErrNotFound) {
 		return CommandInvocation{}, false, fmt.Errorf("store: claim command invocation: %w", err)
 	}
 	existing, found, err := s.GetCommandInvocation(ctx, row.TenantID, row.SessionID, row.RequestID)
@@ -186,7 +185,7 @@ func (s *Store) ClaimCommandInvocation(ctx context.Context, row CommandInvocatio
 		if err == nil {
 			return reclaimed, true, nil
 		}
-		if !errors.Is(err, pgx.ErrNoRows) {
+		if !errors.Is(err, ErrNotFound) {
 			return CommandInvocation{}, false, fmt.Errorf("store: reclaim command invocation: %w", err)
 		}
 		// A live lease: read the row again (the winner may have advanced it).
@@ -218,7 +217,7 @@ func (s *Store) ClaimDecisionResult(ctx context.Context, tenantID, sessionID uui
 	if err == nil {
 		return claimed, true, nil
 	}
-	if !errors.Is(err, pgx.ErrNoRows) {
+	if !errors.Is(err, ErrNotFound) {
 		return CommandInvocation{}, false, fmt.Errorf("store: claim command decision result: %w", err)
 	}
 	existing, found, err := s.GetCommandInvocation(ctx, tenantID, sessionID, requestID)
@@ -278,7 +277,7 @@ func (s *Store) GetCommandInvocation(ctx context.Context, tenantID, sessionID uu
 		   FROM command_invocations
 		  WHERE tenant_id = $1 AND session_id = $2 AND request_id = $3`,
 		tenantID, sessionID, requestID))
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return CommandInvocation{}, false, nil
 	}
 	if err != nil {

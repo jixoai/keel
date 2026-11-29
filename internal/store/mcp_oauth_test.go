@@ -653,7 +653,7 @@ func TestMCPOAuthLockPoolBudgetAndTimeouts(t *testing.T) {
 	}
 	defer st.Close()
 
-	before := st.lockPool.Stat()
+	before := st.lockPoolPG().Stat()
 	if before.MaxConns() != 2 {
 		t.Errorf("lock pool max conns = %d, want the configured 2", before.MaxConns())
 	}
@@ -668,8 +668,8 @@ func TestMCPOAuthLockPoolBudgetAndTimeouts(t *testing.T) {
 
 	var held int32
 	err = st.WithMCPOAuthRefreshLock(ctx, uuid.New(), "budget-server", time.Second, func(lockCtx context.Context) error {
-		held = st.lockPool.Stat().TotalConns()
-		conn, err := st.lockPool.Acquire(lockCtx)
+		held = st.lockPoolPG().Stat().TotalConns()
+		conn, err := st.lockPoolPG().Acquire(lockCtx)
 		if err != nil {
 			return err
 		}
@@ -697,7 +697,7 @@ func TestMCPOAuthLockPoolBudgetAndTimeouts(t *testing.T) {
 	if held != 1 {
 		t.Errorf("lock pool connections held by one refresh = %d, want 1", held)
 	}
-	if after := st.lockPool.Stat(); after.TotalConns() > after.MaxConns() {
+	if after := st.lockPoolPG().Stat(); after.TotalConns() > after.MaxConns() {
 		t.Errorf("lock pool exceeded its budget: %d > %d", after.TotalConns(), after.MaxConns())
 	}
 }

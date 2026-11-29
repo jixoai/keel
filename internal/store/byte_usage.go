@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 )
 
 // Usage kinds of a byte event.
@@ -167,7 +166,7 @@ func (s *Store) GetTenantQuota(ctx context.Context, tenantID uuid.UUID) (TenantQ
 		`SELECT tenant_id, quota_streams, quota_bytes_per_sec, quota_storage_bytes
 		 FROM tenants WHERE tenant_id = $1`, tenantID).
 		Scan(&quota.TenantID, &quota.Streams, &quota.BytesPerSec, &quota.StorageBytes)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return TenantQuota{}, ErrNoTenant
 	}
 	if err != nil {

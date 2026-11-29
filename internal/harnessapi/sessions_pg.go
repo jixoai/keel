@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jixoai/keel/internal/store"
+	"github.com/jixoai/keel/internal/store/storage"
 )
 
 // PGQuerier is the read-only query seam the session lister needs. pgxpool.Pool
@@ -191,14 +192,16 @@ func (l *PGSessionLister) ListSessionSummaries(ctx context.Context, tenantID uui
 }
 
 // rowQuerier is the query seam both the pool and a tenant transaction satisfy.
+// Rows are the dialect-neutral contract set: the injected PGQuerier returns
+// pgx.Rows, which structurally implements storage.Rows.
 type rowQuerier interface {
-	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+	Query(ctx context.Context, sql string, args ...any) (storage.Rows, error)
 }
 
 // poolQuerier adapts PGQuerier (the lister's injected seam) to rowQuerier.
 type poolQuerier struct{ db PGQuerier }
 
-func (p poolQuerier) Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error) {
+func (p poolQuerier) Query(ctx context.Context, sql string, args ...any) (storage.Rows, error) {
 	if p.db == nil {
 		return nil, fmt.Errorf("harnessapi: session lister is not configured")
 	}

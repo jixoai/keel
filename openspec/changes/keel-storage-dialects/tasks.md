@@ -2,18 +2,73 @@
 
 ## 1. Contract extraction (Phase 0, PG only)
 
-- [ ] 1.1 Add the low-level storage contract: `DB`, `Tx`, `Conn`, `Rows`,
+- [x] 1.1 Add the low-level storage contract: `DB`, `Tx`, `Conn`, `Rows`,
       `Row`, `Result`, capabilities and normalized errors.
-- [ ] 1.2 Implement the PostgreSQL adapter over `pgxpool`; move pgx error
+      Evidence: `internal/store/storage/storage.go` (no driver import) defines
+      the interfaces, `Capabilities`/`Require` and `ErrNotFound`/`ErrConflict`/
+      `ErrTransient`/`ErrUnsupported`; `internal/store/contract.go` re-exports
+      the sentinels so existing `store.ErrNotFound`/`ErrConflict` callers keep
+      working.
+- [x] 1.2 Implement the PostgreSQL adapter over `pgxpool`; move pgx error
       classification into the adapter.
-- [ ] 1.3 Refactor `internal/store` fields and helpers to the contract; replace
+      Evidence: `internal/store/pgadapter/pgadapter.go` wraps
+      `*pgxpool.Pool`, `*pgxpool.Conn` and `pgx.Tx`; `Classify` maps
+      `pgx.ErrNoRows`→`ErrNotFound`, `23505`→`ErrConflict`,
+      `40001`/`40P01`/`55P03`→`ErrTransient` and preserves the driver cause in
+      the chain. Capabilities declare durable/migrations/RLS/leases/notify.
+- [x] 1.3 Refactor `internal/store` fields and helpers to the contract; replace
       `pgx.ErrNoRows`/exported `pgx.Tx`/`pgx.Row` where the contract carries
       them. Keep `Pool()` as an explicit PostgreSQL-only escape hatch for now.
-- [ ] 1.4 Add tests for error normalization, transaction rollback/commit and
+      Evidence: `Store.pool`/`lockPool`/`tenantPool` are `storage.DB`; all 66
+      `pgx.ErrNoRows` comparisons now use `ErrNotFound`; `TenantTx`,
+      `AddRefTx`, the scan helpers, `taskCardQuerier`/`ownershipQuerier`, the
+      model-settings/bootstrap/bot lock helpers, `execRetry` and
+      `adoptLegacyPluginRowsTx` take contract types. Remaining pgx use is the
+      PostgreSQL-only boot/migration/RLS code plus the narrow escape hatches in
+      `internal/store/pgx_escape.go` (`Pool()`, `Acquire()`, `lockPoolPG`,
+      `pgxTx`, `pgxConn`), `tasks.go` `SendBatch`, `mcp_oauth.go` advisory locks,
+      and the real-PG kernel adapter (`pgadapter.WrapTx` in
+      `internal/kernel/pg.go`). `Pool()`/`Acquire()` fail closed with
+      `ErrUnsupported` when no pgx pool exists; the MCP OAuth lock requires the
+      `CrossProcessLeases` capability.
+- [x] 1.4 Add tests for error normalization, transaction rollback/commit and
       capability refusal.
-- [ ] 1.5 Run the full existing PG suite unchanged: `go test -p 1 ./...`,
+      Evidence: `internal/store/storage/storage_test.go`
+      (`TestCapabilitiesRequire*`, `TestNormalizedErrorsAreDistinct`);
+      `internal/store/pgadapter/pgadapter_test.go` (`TestClassify`,
+      `TestClassifyPreservesCause`, `TestPostgresCapabilities`,
+      `TestTxCommitAndRollback`, `TestTxSavepointRollback`,
+      `TestQueryRowNormalization`); `internal/store/contract_test.go`
+      (`TestMCPOAuthRefreshLockRefusesNonLeaseBackend`,
+      `TestAcquireRefusesNonPostgresBackend`). Run:
+      `KEEL_TEST_DSN=postgres://kzf@localhost:5432/keel_v06_test?sslmode=disable go test -count=1 ./internal/store/...`
+      → store 24.918s, pgadapter 0.481s, storage 0.330s, exit 0.
+- [x] 1.5 Run the full existing PG suite unchanged: `go test -p 1 ./...`,
       real-PG `cmd/keel`/`harnessapi`/`boardintegration`, placement, toolauth.
-- [ ] 1.6 Evidence: exact commands/exit codes, PG-only; no SQLite claim.
+      Evidence (all exit 0):
+      - `go test -count=1 ./internal/store` → ok 0.260s (no DSN; PG tests skip)
+      - `KEEL_TEST_DSN=… go test -count=1 -p 1 ./internal/store ./cmd/keel
+        ./internal/harnessapi ./internal/placement ./internal/toolauth` →
+        store 23.000s, cmd/keel 32.420s, harnessapi 39.922s, placement 7.620s,
+        toolauth 13.305s
+      - `KEEL_TEST_DSN=… go test -count=1 -p 1 ./internal/store/...
+        ./internal/boardintegration ./internal/kernel ./internal/superagentstore
+        ./internal/notify ./internal/approval ./internal/handoff
+        ./internal/httpapi` → boardintegration 36.513s, kernel 29.001s,
+        handoff 15.418s, httpapi 15.788s, others ok
+      - `go test -count=1 ./...` → exit 0 (full non-PG tree green)
+      - Pre-existing flake observed twice in `internal/gateway`
+        `TestRequestTimeoutCancelsAndReturnsDeterministicError`
+        ("initialize (1) timed out after 50ms"). `git diff --name-only
+        b690a260 -- internal/gateway` is empty; isolated 100× on unmodified
+        origin/main b690a260 passes, but 6 parallel stress workers reproduce the
+        identical failure on b690a260 (worker 5: 200 runs, same message). Not a
+        refactor regression.
+- [x] 1.6 Evidence: exact commands/exit codes, PG-only; no SQLite claim.
+      Evidence: gates above are all PostgreSQL; no SQLite driver, schema,
+      migration or adapter was added. `gofmt -l ./internal/store` empty;
+      `go vet ./internal/store ./cmd/keel` exit 0. No SQL text or schema
+      changed in this slice (`schema.sql` untouched).
 
 ## 2. Board SQLite adapter (Phase 1)
 

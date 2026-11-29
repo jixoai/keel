@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 )
 
 // RunStatus values. RunQueued is the placement queue's waiting state: the row
@@ -59,7 +58,7 @@ func (s *Store) EnqueueRun(ctx context.Context, tenantID, sessionID uuid.UUID) e
 			`SELECT COALESCE(state_owner, 'keel') FROM sessions
 			 WHERE tenant_id = $1 AND session_id = $2 FOR UPDATE`,
 			tenantID, sessionID).Scan(&stateOwner)
-		if errors.Is(err, pgx.ErrNoRows) {
+		if errors.Is(err, ErrNotFound) {
 			return ErrNoSession
 		}
 		if err != nil {
@@ -130,7 +129,7 @@ func (s *Store) ClaimRun(ctx context.Context, lease time.Duration) (Run, error) 
 			lease.String()).
 			Scan(&r.TenantID, &r.SessionID, &r.Status, &r.LeaseUntil, &r.Attempts, &r.CursorSeq, &r.LastError, &previousStatus)
 	})
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return Run{}, ErrNoRun
 	}
 	if err != nil {
@@ -234,7 +233,7 @@ func (s *Store) FinishRunAfter(ctx context.Context, tenantID, sessionID uuid.UUI
 		err := s.pool.QueryRow(ctx,
 			`SELECT status, attempts FROM runs WHERE tenant_id=$1 AND session_id=$2`,
 			tenantID, sessionID).Scan(&currentStatus, &currentAttempts)
-		if errors.Is(err, pgx.ErrNoRows) {
+		if errors.Is(err, ErrNotFound) {
 			return "", fmt.Errorf("%w: run not found", ErrStaleRun)
 		}
 		if err != nil {
@@ -253,7 +252,7 @@ func (s *Store) GetRun(ctx context.Context, tenantID, sessionID uuid.UUID) (Run,
 		`SELECT tenant_id, session_id, status, lease_until, attempts, cursor_seq, COALESCE(last_error,'')
 		 FROM runs WHERE tenant_id=$1 AND session_id=$2`, tenantID, sessionID).
 		Scan(&r.TenantID, &r.SessionID, &r.Status, &r.LeaseUntil, &r.Attempts, &r.CursorSeq, &r.LastError)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return Run{}, ErrNoRun
 	}
 	if err != nil {

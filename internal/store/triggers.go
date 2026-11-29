@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 )
 
 // TriggerState is the durable catch-up cursor of one scheduled trigger. The
@@ -37,7 +36,7 @@ func (s *Store) LoadTriggerState(ctx context.Context, tenantID uuid.UUID, trigge
 		  WHERE tenant_id = $1 AND trigger_id = $2`,
 		tenantID, triggerID).
 		Scan(&state.TenantID, &state.TriggerID, &state.LastScheduledAt, &state.LastFiredAt, &state.LastStatus)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrNotFound) {
 		return TriggerState{}, false, nil
 	}
 	if err != nil {
