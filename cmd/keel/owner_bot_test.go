@@ -40,7 +40,7 @@ func TestEnsureOwnerBotProvisionsIndependentTenantAdmin(t *testing.T) {
 	}
 	admin := ownerTestAdmin(t, st, tenant)
 	model := botteam.ModelRef{ProviderID: "fixture", ModelID: "fixture-model"}
-	tools := []string{"read", "bash"}
+	tools := []string{"read", "bash", "owner"}
 
 	if err := ensureOwnerBot(ctx, st, tenant, admin.ID, model, tools, nil, nil); err != nil {
 		t.Fatalf("seed: %v", err)
@@ -60,8 +60,8 @@ func TestEnsureOwnerBotProvisionsIndependentTenantAdmin(t *testing.T) {
 	if err := json.Unmarshal(bot.Harness, &harness); err != nil {
 		t.Fatalf("harness: %v", err)
 	}
-	if len(harness.Tools) != 2 || harness.Tools[0] != "bash" || harness.Tools[1] != "read" {
-		t.Fatalf("tools = %v, want sorted snapshot", harness.Tools)
+	if len(harness.Tools) != 3 || harness.Tools[0] != "bash" || harness.Tools[1] != "owner" || harness.Tools[2] != "read" {
+		t.Fatalf("tools = %v, want sorted snapshot including owner", harness.Tools)
 	}
 	if !containsString(harness.Context.Permissions, access.KeyBotCreate) ||
 		!containsString(harness.Context.Permissions, access.KeyTeamBotManage) ||
@@ -100,6 +100,71 @@ func TestEnsureOwnerBotProvisionsIndependentTenantAdmin(t *testing.T) {
 	again, err := st.GetBot(ctx, tenant, ownerBotID)
 	if err != nil || again.ProfileID != bot.ProfileID {
 		t.Fatalf("second seed changed the bot: %+v err=%v", again, err)
+	}
+}
+
+func TestEnsureOwnerBotReconcilesSeededHarness(t *testing.T) {
+	st := testStore(t)
+	ctx := context.Background()
+	tenant := uuid.New()
+	if err := st.CreateTenant(ctx, tenant, "owner-bot-reconcile-"+tenant.String()[:8]); err != nil {
+		t.Fatal(err)
+	}
+	cleanupAuthTenant(t, st, tenant)
+	if err := accesswire.EnsureBuiltinGroups(ctx, st, tenant); err != nil {
+		t.Fatal(err)
+	}
+	admin := ownerTestAdmin(t, st, tenant)
+	model := botteam.ModelRef{ProviderID: "fixture", ModelID: "fixture-model"}
+	if err := ensureOwnerBot(ctx, st, tenant, admin.ID, model, []string{"read"}, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := ensureOwnerBot(ctx, st, tenant, admin.ID, model, []string{"read", "owner"}, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	bot, err := st.GetBot(ctx, tenant, ownerBotID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var harness botteam.Harness
+	if err := json.Unmarshal(bot.Harness, &harness); err != nil {
+		t.Fatal(err)
+	}
+	if !containsString(harness.Tools, "owner") || !containsString(harness.Tools, "read") {
+		t.Fatalf("reconciled tools = %v, want read+owner", harness.Tools)
+	}
+}
+
+func TestEnsureOwnerBotReconcilesAPartialRole(t *testing.T) {
+	st := testStore(t)
+	ctx := context.Background()
+	tenant := uuid.New()
+	if err := st.CreateTenant(ctx, tenant, "owner-bot-partial-"+tenant.String()[:8]); err != nil {
+		t.Fatal(err)
+	}
+	cleanupAuthTenant(t, st, tenant)
+	if err := accesswire.EnsureBuiltinGroups(ctx, st, tenant); err != nil {
+		t.Fatal(err)
+	}
+	admin := ownerTestAdmin(t, st, tenant)
+	if _, err := st.CreateRole(ctx, store.RoleRecord{
+		TenantID: tenant, ID: ownerBotRoleID(tenant), Name: "stale", Instruction: "stale",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	model := botteam.ModelRef{ProviderID: "fixture", ModelID: "fixture-model"}
+	if err := ensureOwnerBot(ctx, st, tenant, admin.ID, model, []string{"read"}, nil, nil); err != nil {
+		t.Fatalf("seed over partial role: %v", err)
+	}
+	role, err := st.GetRole(ctx, tenant, ownerBotRoleID(tenant))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if role.Name != ownerBotRoleName || role.Instruction != ownerBotRoleInstruction {
+		t.Fatalf("partial role was not reconciled: %+v", role)
+	}
+	if _, err := st.GetBot(ctx, tenant, ownerBotID); err != nil {
+		t.Fatalf("owner bot missing after partial role repair: %v", err)
 	}
 }
 

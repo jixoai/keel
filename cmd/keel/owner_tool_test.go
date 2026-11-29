@@ -124,6 +124,11 @@ func TestOwnerToolCreatesBotAndTeam(t *testing.T) {
 	if len(grants) != 2 {
 		t.Fatalf("grant count = %d, want 2: %+v", len(grants), grants)
 	}
+	for _, grant := range grants {
+		if grant.Scope != "tenant" {
+			t.Fatalf("grant %s scope = %q, want the caller's tenant scope", grant.PermissionKey, grant.Scope)
+		}
+	}
 
 	teamResult, err := backend.Invoke(ctx, toolsurface.ActionCreateTeam, json.RawMessage(
 		`{"name":"Research Team","mission":"Answer research questions.","roster":[{"botId":"`+botID+`","role":"captain"}]}`))
@@ -218,6 +223,64 @@ func TestOwnerToolRefusesPermissionTheCallerDoesNotHold(t *testing.T) {
 	}
 	if len(after) != len(before) {
 		t.Fatalf("refused create wrote %d bot(s)", len(after)-len(before))
+	}
+}
+
+func TestOwnerToolNormalizesModelKindAndDefaultsToolsToServedBuiltins(t *testing.T) {
+	backend, ctx, tenant, _ := ownerToolTestBackend(t)
+	result, err := backend.Invoke(ctx, toolsurface.ActionCreateBot, json.RawMessage(
+		`{"name":"Uppercase Kind","modelKind":"TEXT"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.IsError != nil && *result.IsError {
+		t.Fatalf("create_bot refused: %+v", result.StructuredContent)
+	}
+	document, _ := result.StructuredContent.(map[string]any)
+	botView, _ := document["bot"].(map[string]any)
+	botID, _ := botView["botId"].(string)
+	bot, err := backend.store.GetBot(ctx, tenant, botID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bot.ModelKind != "text" {
+		t.Fatalf("stored model kind = %q, want normalized text", bot.ModelKind)
+	}
+	var harness botteam.Harness
+	if err := json.Unmarshal(bot.Harness, &harness); err != nil {
+		t.Fatal(err)
+	}
+	// The test deployment serves only bash/read/write/edit/owner. The default
+	// must be the served subset of the builtins, not a failure on "mcp".
+	want := []string{"bash", "edit", "read", "write"}
+	if len(harness.Tools) != len(want) {
+		t.Fatalf("tools = %v, want %v", harness.Tools, want)
+	}
+	for index := range want {
+		if harness.Tools[index] != want[index] {
+			t.Fatalf("tools = %v, want %v", harness.Tools, want)
+		}
+	}
+}
+
+func TestOwnerToolRejectsMalformedTeamBeforeAuthorizing(t *testing.T) {
+	backend, ctx, _, _ := ownerToolTestBackend(t)
+	for _, body := range []string{
+		`{"name":"Bad Team","mission":"m","roster":[{"botId":"","role":"captain"}]}`,
+		`{"name":"Bad Team","mission":"m","roster":[{"botId":"x","role":"emperor"}]}`,
+	} {
+		result, err := backend.Invoke(ctx, toolsurface.ActionCreateTeam, json.RawMessage(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if result.IsError == nil || !*result.IsError {
+			t.Fatalf("malformed team accepted: %s", body)
+		}
+		document, _ := result.StructuredContent.(map[string]any)
+		inner, _ := document["error"].(map[string]any)
+		if inner["code"] != toolsurface.CodeInvalidArguments {
+			t.Fatalf("%s code = %v, want invalid_arguments", body, inner["code"])
+		}
 	}
 }
 

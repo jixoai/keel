@@ -1023,8 +1023,10 @@ func runServe(parent context.Context, opts serveOptions) error {
 	}
 	liveCheckpointRuntime.Store(rt)
 	// The registry is assembled: the Owner tool may now validate requested
-	// Harness tool names against what this deployment actually serves.
-	ownerToolBackend.setServedTools(ownerBotTools(rt))
+	// Harness tool names against the live assembly. Reading through a source
+	// instead of a snapshot keeps validation correct after plugin install or a
+	// tenant reassembly.
+	ownerToolBackend.setServedSource(func() []string { return ownerBotTools(rt) })
 	defer func() {
 		closeCtx, cancel := context.WithTimeout(context.Background(), serveShutdownTimeout)
 		defer cancel()

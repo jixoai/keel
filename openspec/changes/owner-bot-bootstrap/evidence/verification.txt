@@ -14,6 +14,8 @@ Owner Bot tests (real PostgreSQL): PASS
   TestFirstSuperAdminAccount
   TestOwnerBotModelSelectionRequiresACompleteDefault
   TestSeedOwnerBotForBootDefersWithoutRuntime
+  TestEnsureOwnerBotReconcilesSeededHarness
+  TestEnsureOwnerBotReconcilesAPartialRole
 
 Owner tool tests (real PostgreSQL, production access bridge): PASS
   TestOwnerToolCreatesBotAndTeam
@@ -26,6 +28,8 @@ Owner tool tests (real PostgreSQL, production access bridge): PASS
   TestOwnerToolRefusesPermissionTheCallerDoesNotHold
     - harness narrowed to the five creation keys; requesting secret.read.value
       is refused with permission_denied and writes no Bot
+  TestOwnerToolNormalizesModelKindAndDefaultsToolsToServedBuiltins
+  TestOwnerToolRejectsMalformedTeamBeforeAuthorizing
   TestOwnerToolListsVisibleRoster
   TestOwnerToolDispatchesItsClosedActions
   TestOwnerToolUnknownActionIsTyped
@@ -36,6 +40,11 @@ Owner tool permission map
   create_team  -> team_bot.manage
   list_bots    -> bot.read
   list_teams   -> team_bot.read
+
+Grant scope
+  New grants use the caller's effective scope, capped at tenant. A super-admin
+  caller (effective scope all) therefore cannot mint a cross-tenant Bot.
+  The escalation test asserts no Bot row is written on refusal.
 
 Default-model rule
   ownerBotModelFromSelection accepts only a complete provider/model pair.

@@ -2,11 +2,13 @@
 //
 // The model sees exactly eleven builtin tools (bash, read, write, edit, mcp,
 // skills, tasks, agent, approve, notify, creation) plus whatever approved
-// plugins declare in provides.tools. Dynamic capabilities enter through an
-// aggregate tool's action, never by registering a new tool name: adding an MCP
-// server, a skill or a task must not change the tool manifest (and therefore its
-// hash). Tool names from the v1 surface (spawn_subagent, creation_*, skill,
-// clock/echo, mcp__<server>__<tool>) are deleted, with no aliases or shims.
+// plugins declare in provides.tools and whatever product extras the product
+// layer registers (media/decision, super-agent report/ask, owner). Dynamic
+// capabilities enter through an aggregate tool's action, never by registering a
+// new builtin tool name: adding an MCP server, a skill or a task must not change
+// the builtin tool manifest (and therefore its hash). Tool names from the v1
+// surface (spawn_subagent, creation_*, skill, clock/echo, mcp__<server>__<tool>)
+// are deleted, with no aliases or shims.
 package toolsurface
 
 import (

@@ -19,6 +19,9 @@
       Profile/Bot creation keys, requested grants must be a subset of the
       caller's effective grants at the caller's scope, and `create_team` checks
       `bot.invoke` for every roster seat.
+- [x] 1.7 Reconcile only the deterministic seeded Owner Bot (Harness tools,
+      tenant permissions, instruction, incomplete/fake model) and its reserved
+      Role; leave an operator-created or archived `owner` untouched.
 
 ## 2. Tests and evidence
 
@@ -33,6 +36,9 @@
       roster.
 - [x] 2.4 Unit tests pin the complete-default-model rule and the tool's closed
       action set / permission mapping.
+- [x] 2.5 Reconciled seeded harness, partial-role repair, served-builtin default
+      tools, normalized model kind, malformed-team shape errors, grant scope
+      and escalation-no-write tests.
 
 ## 3. Close
 

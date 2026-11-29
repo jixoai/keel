@@ -165,11 +165,16 @@ func ensureOwnerBot(
 		log = slog.Default()
 	}
 
-	// An existing `owner` Bot is authoritative. Do not overwrite a Bot the
-	// operator created or edited under that handle.
-	if _, err := st.GetBot(ctx, tenantID, ownerBotID); err == nil {
-		return nil
-	} else if !errors.Is(err, store.ErrNotFound) {
+	// An existing `owner` Bot is authoritative. A Bot the operator created or
+	// rebind-ed under that handle is left untouched. If it is the deterministic
+	// seed this change created, its Harness snapshot is reconciled so an
+	// in-place upgrade gains the current tools/permissions and a previously
+	// deferred or fake model can recover.
+	existing, err := st.GetBot(ctx, tenantID, ownerBotID)
+	if err == nil {
+		return reconcileSeededOwnerBot(ctx, st, tenantID, existing, model, tools, log)
+	}
+	if !errors.Is(err, store.ErrNotFound) {
 		return fmt.Errorf("owner bot seed: read existing bot: %w", err)
 	}
 
@@ -207,7 +212,16 @@ func ensureOwnerBot(
 		return fmt.Errorf("owner bot seed: role: %w", err)
 	}
 	if role.Name != ownerBotRoleName || role.Instruction != ownerBotRoleInstruction {
-		return fmt.Errorf("owner bot seed: deterministic role %s has different content", roleID)
+		// A partial seed may have created the deterministic Role before this
+		// change's instruction landed. The Role belongs to the reserved seed,
+		// so reconcile it instead of failing every later boot forever.
+		role, err = st.UpdateRole(ctx, store.RoleRecord{
+			TenantID: tenantID, ID: roleID, Name: ownerBotRoleName,
+			Instruction: ownerBotRoleInstruction,
+		})
+		if err != nil {
+			return fmt.Errorf("owner bot seed: reconcile role: %w", err)
+		}
 	}
 
 	profile, err := st.GetProfile(ctx, tenantID, profileID)
@@ -273,6 +287,107 @@ func ensureOwnerBot(
 	log.Info("owner bot provisioned", "bot", ownerBotID, "account", accountID.String(),
 		"profile", profileID.String(), "group", groupID.String(), "tools", len(tools), "permissions", len(permissions))
 	return nil
+}
+
+// reconcileSeededOwnerBot refreshes the Harness snapshot of the Bot this seed
+// created. It never touches an operator-created `owner` Bot: only the
+// deterministic Profile/Account ids qualify, and an archived Bot stays
+// archived. The reserved Role is refreshed too, so a partial seed converges.
+func reconcileSeededOwnerBot(ctx context.Context, st *store.Store, tenantID uuid.UUID,
+	existing store.BotRecord, model botteam.ModelRef, tools []string, log *slog.Logger) error {
+	if existing.Archived {
+		log.Info("owner bot seed: deterministic owner is archived; leaving it untouched", "bot", existing.ID)
+		return nil
+	}
+	if existing.ProfileID != ownerBotProfileID(tenantID) {
+		log.Info("owner bot seed: operator-managed owner left untouched", "bot", existing.ID)
+		return nil
+	}
+	profile, err := st.GetProfile(ctx, tenantID, existing.ProfileID)
+	if err != nil {
+		return fmt.Errorf("owner bot seed: read existing profile: %w", err)
+	}
+	if profile.AccountID != ownerBotAccountID(tenantID) {
+		log.Info("owner bot seed: deterministic profile is bound to another account; leaving the owner untouched",
+			"bot", existing.ID, "account", profile.AccountID.String())
+		return nil
+	}
+	if role, err := st.GetRole(ctx, tenantID, ownerBotRoleID(tenantID)); err == nil {
+		if role.Name != ownerBotRoleName || role.Instruction != ownerBotRoleInstruction {
+			if _, err := st.UpdateRole(ctx, store.RoleRecord{
+				TenantID: tenantID, ID: role.ID, Name: ownerBotRoleName,
+				Instruction: ownerBotRoleInstruction,
+			}); err != nil {
+				return fmt.Errorf("owner bot seed: reconcile role: %w", err)
+			}
+		}
+	} else if !errors.Is(err, store.ErrNotFound) {
+		return fmt.Errorf("owner bot seed: read existing role: %w", err)
+	}
+
+	var harness botteam.Harness
+	if len(existing.Harness) > 0 {
+		if err := json.Unmarshal(existing.Harness, &harness); err != nil {
+			return fmt.Errorf("owner bot seed: decode existing harness: %w", err)
+		}
+	}
+	changed := false
+	if normalized := normalizeOwnerBotTools(tools); len(normalized) > 0 && !sameStrings(harness.Tools, normalized) {
+		harness.Tools = normalized
+		changed = true
+	}
+	if permissions := ownerTenantPermissions(); !sameStrings(harness.Context.Permissions, permissions) {
+		harness.Context.Permissions = permissions
+		changed = true
+	}
+	if harness.Context.Instruction != ownerBotRoleInstruction {
+		harness.Context.Instruction = ownerBotRoleInstruction
+		changed = true
+	}
+	defaultModel := existing.DefaultModel
+	var current botteam.ModelRef
+	if len(defaultModel) > 0 {
+		_ = json.Unmarshal(defaultModel, &current)
+	}
+	if !current.Complete() || (current.ProviderID == "fake" && current.ModelID == "fake" &&
+		(model.ProviderID != "fake" || model.ModelID != "fake")) {
+		encoded, err := json.Marshal(model)
+		if err != nil {
+			return fmt.Errorf("owner bot seed: encode reconciled model: %w", err)
+		}
+		defaultModel = encoded
+		changed = true
+	}
+	if !changed {
+		return nil
+	}
+	encodedHarness, err := json.Marshal(harness)
+	if err != nil {
+		return fmt.Errorf("owner bot seed: encode reconciled harness: %w", err)
+	}
+	updated, err := st.UpdateBot(ctx, store.BotRecord{
+		TenantID: tenantID, ID: existing.ID, Name: existing.Name,
+		ProfileID: existing.ProfileID, ModelKind: existing.ModelKind,
+		DefaultModel: defaultModel, Harness: encodedHarness,
+	}, false)
+	if err != nil {
+		return fmt.Errorf("owner bot seed: reconcile bot: %w", err)
+	}
+	log.Info("owner bot reconciled", "bot", updated.ID, "tools", len(harness.Tools),
+		"permissions", len(harness.Context.Permissions))
+	return nil
+}
+
+func sameStrings(left, right []string) bool {
+	if len(left) != len(right) {
+		return false
+	}
+	for index := range left {
+		if left[index] != right[index] {
+			return false
+		}
+	}
+	return true
 }
 
 // firstSuperAdminAccount returns the oldest enabled super admin, used to seed

@@ -22,7 +22,7 @@ const ownerToolDescription = "Owner administration: create and list the tenant's
 	"default model, tools default to the builtin set, and permissions default to none. A requested permission must " +
 	"already be in the caller's effective grants; a Bot cannot grant more than it holds. " +
 	"create_team {name, mission, roster:[{botId, role}], teamBotId?} seals a roster of existing, invocable Bots " +
-	"(role is captain or member; at least one captain); an omitted roster seats the caller as captain. " +
+	"(role is captain or member; at least one captain); an omitted roster seats the calling Bot as captain. " +
 	"list_bots {includeArchived?, limit?}; list_teams {includeArchived?, limit?}. " +
 	"Registration of this product extra is what gives the Owner Bot a model-callable path; every action is " +
 	"permission-gated like any other tool."

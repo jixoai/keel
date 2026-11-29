@@ -26,8 +26,8 @@
    `Runtime.Models().DefaultSelection()` is the same selection the next run
    resolves. The seed stores its provider/model on the Bot. A deployment with no
    complete default selection is not usable for any Bot; the seed logs
-   `owner bot seed deferred: no default model` and retries on a later boot after
-   the operator configures a model.
+   `owner bot seed deferred: no complete default model` and retries on a later
+   boot after the operator configures a model.
 
 5. **Bootstrap has no separate code path.**
    Local-only/off startup uses `LocalAdmin`; auth=required startup finds the
@@ -46,6 +46,16 @@
    `bot.invoke` check the HTTP TeamBot route uses. The tool's permission map is
    part of the runtime surface, so `account.permission.grant` (not the weaker
    `bot.create`) is the gate for `create_bot`.
+
+7. **Only the deterministic seed is reconciled.**
+   A previous assembly may have created the deterministic Owner Bot without the
+   `owner` tool, or a partial seed may have left the reserved Role stale. On
+   boot the seed recognizes its own Account/Profile ids and refreshes the
+   Harness tools, tenant permissions, instruction and an incomplete/fake default
+   model. A Bot with handle `owner` but a different Profile is operator-managed
+   and is left untouched; an archived Owner Bot stays archived. This makes
+   in-place upgrades converge without violating the "never overwrite an
+   operator-created Bot" rule.
 
 ## Flow
 

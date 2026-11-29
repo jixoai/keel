@@ -18,10 +18,15 @@ The Owner Bot MUST:
   serves at provisioning time;
 - never receive the super-admin flag or cross-tenant authority.
 
-Provisioning MUST be idempotent and MUST NOT overwrite an existing Bot with the
-handle `owner`. A deployment without a complete default model MUST leave the
-Owner Bot unprovisioned, report why, and retry on a later boot after model
-configuration.
+Provisioning MUST be idempotent and MUST NOT overwrite an operator-created Bot
+with the handle `owner`. A Bot this seed created (identified by the
+deterministic Account/Profile ids) MAY be reconciled on boot: its tool and
+permission snapshots and reserved Role instruction follow the current assembly,
+and an incomplete or zero-config fake model is replaced by the complete current
+default. A different Profile/Account under the same handle is operator-managed
+and stays untouched. Archived Owner Bots stay archived. A deployment without a
+complete default model MUST leave the Owner Bot unprovisioned, report why, and
+retry on a later boot after model configuration.
 
 #### Scenario: first boot with a default model
 - **WHEN** a tenant has a first admin and a complete default model but no `owner` Bot
@@ -37,9 +42,17 @@ configuration.
 - **AND** a later boot after a default model is configured retries the same
   idempotent provisioning
 
-#### Scenario: existing owner Bot
-- **WHEN** a Bot with handle `owner` already exists
+#### Scenario: operator-created owner Bot
+- **WHEN** a Bot with handle `owner` exists with a Profile other than the
+  deterministic seed Profile
 - **THEN** provisioning leaves that Bot and its account/profile unchanged
+
+#### Scenario: seeded owner Bot upgrade
+- **WHEN** the deterministic seeded Owner Bot exists from an earlier assembly
+- **THEN** the next boot reconciles its Harness tools, tenant permissions,
+  instruction and (when incomplete) default model
+- **AND** the Bot's name, Profile, Account and any complete custom model are
+  preserved
 
 ### Requirement: Owner Bot has a model-callable roster path
 
@@ -52,13 +65,15 @@ permission registry.
 `create_bot` MUST create an independent `kind=bot` Account, Role, Profile and
 Bot, plus the creator's owner relation. All validation and permission checks
 MUST happen before the first write. The new Bot's model defaults to the caller
-Bot's complete default model; its tool list defaults to the builtin surface; its
-permission grants default to none. Every explicitly requested permission key
-MUST already be held by the caller at its effective scope, and the new grant
-MUST use that scope; the tool MUST refuse an unknown key or a key the caller
-does not hold. The tool MUST also require the account, Role, Profile and Bot
-creation keys, so a caller that can only attach an existing Profile cannot mint
-a new permission subject.
+Bot's complete default model; its tool list defaults to the builtin surface the
+deployment actually serves; its permission grants default to none. Every
+explicitly requested permission key MUST already be held by the caller at its
+effective scope, and the new grant MUST use that scope capped at tenant; the
+tool MUST refuse an unknown key or a key the caller does not hold. A Bot MUST
+never receive cross-tenant (`all`) authority, even when a deployment super
+admin calls the tool. The tool MUST also require the account, Role, Profile and
+Bot creation keys, so a caller that can only attach an existing Profile cannot
+mint a new permission subject.
 
 `create_team` MUST accept only existing, non-archived Bots whose `bot.invoke`
 the caller holds, MUST require at least one captain, and MUST seal the TeamBot

@@ -2,9 +2,10 @@
 //
 // Every model tool call declares the permission key it needs. The mapping is
 // the single in-code registry for the runtime tool surface: the eleven builtin
-// aggregate tools, the media family, the decision tool and the super-agent
-// worker tools. A tool published by an approved plugin is a plugin action and
-// is gated by plugin.invoke; it must not be able to appear without any gate.
+// aggregate tools, the media family, the decision tool, the super-agent worker
+// tools and the owner administration tool. A tool published by an approved
+// plugin is a plugin action and is gated by plugin.invoke; it must not be able
+// to appear without any gate.
 //
 // The model-visible manifest (name/description/schema) is deliberately not
 // touched: the permission map is an internal assembly artifact and adding a key
