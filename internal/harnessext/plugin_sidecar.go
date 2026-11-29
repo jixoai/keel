@@ -16,6 +16,7 @@ import (
 
 	"github.com/jixoai/keel/internal/agentcore"
 	"github.com/jixoai/keel/internal/gateway"
+	"github.com/jixoai/keel/internal/plugincontext"
 	"github.com/jixoai/keel/internal/pluginpkg"
 )
 
@@ -94,8 +95,15 @@ type SidecarOptions struct {
 	// boundary (an undeclared tool). The plugin manager installs it (through
 	// SetDenialSink) so every refusal lands in the audit trail (spec P3).
 	OnDenied func(Denial)
-	Logger   *slog.Logger
-	Now      func() time.Time
+	// TrustedContext arms the host-signed invocation envelope
+	// (change plugin-trusted-context). Nil keeps sidecars legacy: no tool may
+	// declare trusted_context.tools, and no `_meta` is sent.
+	TrustedContext *TrustedContextOptions
+	// OnInvocation, when set, receives one audit record per sidecar call and
+	// refusal. The plugin manager installs it (through SetInvocationSink).
+	OnInvocation func(InvocationAudit)
+	Logger       *slog.Logger
+	Now          func() time.Time
 }
 
 // SidecarHealth is the supervision view of one loaded sidecar.
@@ -128,6 +136,8 @@ type SidecarLoader struct {
 	instances map[string]*sidecarInstance
 	denials   func(Denial)
 	failures  func(pluginID, version, reason string)
+	// invocations receives the call/refusal audit rows (nil drops them).
+	invocations func(InvocationAudit)
 }
 
 // sidecarInstance is one supervision record: the live connection, the process
@@ -166,10 +176,11 @@ func NewSidecarLoader(opts SidecarOptions) *SidecarLoader {
 		opts.CloseNoticeGrace = 250 * time.Millisecond
 	}
 	return &SidecarLoader{
-		opts:      opts,
-		log:       opts.Logger,
-		instances: make(map[string]*sidecarInstance),
-		denials:   opts.OnDenied,
+		opts:        opts,
+		log:         opts.Logger,
+		instances:   make(map[string]*sidecarInstance),
+		denials:     opts.OnDenied,
+		invocations: opts.OnInvocation,
 	}
 }
 
@@ -233,10 +244,18 @@ func (l *SidecarLoader) Load(ctx context.Context, pkg pluginpkg.Package, manifes
 				"target", record.Target, "status", record.Status, "duration_ms", record.Duration.Milliseconds())
 		},
 	})
-	if _, err := conn.Connect(connectCtx, transport); err != nil {
+	handshake, err := conn.Connect(connectCtx, transport)
+	if err != nil {
 		_ = transport.Close()
 		return nil, NewPluginError("assemble", manifest.ID, ErrPluginKind,
 			"sidecar handshake failed: %v", err)
+	}
+	// Fail closed before tools/list: a plugin that declares a trusted-context
+	// tool but whose sidecar/deployment cannot serve one never activates, so
+	// there is no window in which the model could call it args-only.
+	if err := l.checkTrustedActivation(manifest, handshake); err != nil {
+		_ = conn.Close()
+		return nil, err
 	}
 	client := gateway.NewToolProvider(conn)
 	definitions, err := client.ListTools(connectCtx)
@@ -396,7 +415,7 @@ func (l *SidecarLoader) catalog(manifest *pluginpkg.Manifest, definitions []gate
 			continue
 		}
 		seen[qualified] = true
-		tools = append(tools, l.toolSpec(manifest, definition, qualified))
+		tools = append(tools, l.toolSpec(manifest, definition, qualified, manifest.RequiresTrustedContext(local)))
 	}
 	sort.Slice(tools, func(i, j int) bool { return tools[i].Name < tools[j].Name })
 	return tools, refused
@@ -431,7 +450,12 @@ func declaredTool(declared map[string]bool, pluginID, local string) bool {
 // to the caller's context (so a canceled turn cancels the call and the gateway
 // propagates notifications/cancelled) and to the connection of *this*
 // activation; a dead process surfaces as a definite error, never as a hang.
-func (l *SidecarLoader) toolSpec(manifest *pluginpkg.Manifest, definition gateway.ToolDefinition, qualified string) ToolSpec {
+//
+// trusted marks a tool declared in the manifest's trusted_context.tools. Its
+// dispatch assembles the signed envelope after resolving the session principal;
+// a legacy tool keeps the argument-only path but still has caller identity
+// stripped and is still audited.
+func (l *SidecarLoader) toolSpec(manifest *pluginpkg.Manifest, definition gateway.ToolDefinition, qualified string, trusted bool) ToolSpec {
 	local := definition.Name
 	schema := definition.InputSchema
 	if len(schema) == 0 {
@@ -449,17 +473,77 @@ func (l *SidecarLoader) toolSpec(manifest *pluginpkg.Manifest, definition gatewa
 		Description: description,
 		Schema:      schema,
 		Execute: func(ctx context.Context, id string, args json.RawMessage, _ agentcore.ToolUpdateFunc) (agentcore.AgentToolResult, error) {
+			// The model controls arguments, the host controls identity. `_meta`
+			// (and any keel.invocation object) is a protocol injection and is
+			// refused; caller identity keys are stripped so the sidecar can only
+			// learn identity from the envelope.
+			cleanArgs, stripped, err := plugincontext.SanitizeArguments(args)
+			if err != nil {
+				call, _ := l.resolveSidecarCall(ctx, manifest, local, id, trusted)
+				call.audit.Stripped = stripped
+				l.refuseInvocation(call, plugincontext.CodeOf(err))
+				return agentcore.AgentToolResult{}, err
+			}
+			call, err := l.resolveSidecarCall(ctx, manifest, local, id, trusted)
+			call.audit.Stripped = stripped
+			if err != nil {
+				l.refuseInvocation(call, plugincontext.CodeOf(err))
+				return agentcore.AgentToolResult{}, err
+			}
+			var meta json.RawMessage
+			if trusted {
+				meta, err = l.signCall(ctx, manifest, local, call)
+				if err != nil {
+					l.refuseInvocation(call, plugincontext.CodeOf(err))
+					return agentcore.AgentToolResult{}, err
+				}
+			}
 			client, err := l.clientOf(manifest.ID)
 			if err != nil {
+				call.audit.Result = InvocationFailed
+				call.audit.Reason = "runtime_unavailable"
+				l.recordInvocation(call.audit)
+				if trusted {
+					return agentcore.AgentToolResult{}, plugincontext.Errorf(plugincontext.CodeUnavailable,
+						plugincontext.ErrUnavailable, "the sidecar runtime is not available")
+				}
 				return agentcore.AgentToolResult{}, fmt.Errorf("plugin %s tool %s: %w", manifest.ID, local, err)
 			}
-			result, err := client.CallTool(ctx, local, args)
-			if err != nil {
-				return agentcore.AgentToolResult{}, fmt.Errorf("plugin %s tool %s: %w", manifest.ID, local, err)
+			result, callErr := client.CallToolWithMeta(ctx, local, cleanArgs, meta)
+			if callErr != nil {
+				if denial, ok := sidecarDenial(callErr, manifest.ID, local, call.toolCallID); ok {
+					call.audit.Result = InvocationRefused
+					call.audit.Reason = denial.Code
+					l.recordInvocation(call.audit)
+					return agentcore.AgentToolResult{}, denial
+				}
+				call.audit.Result = InvocationFailed
+				call.audit.Reason = "call_failed"
+				l.recordInvocation(call.audit)
+				if trusted {
+					// The provider's raw error could echo request material; the
+					// model gets the typed refusal and the correlation id is in
+					// the audit row.
+					return agentcore.AgentToolResult{}, plugincontext.Errorf(plugincontext.CodeUnavailable,
+						plugincontext.ErrUnavailable, "the sidecar call failed")
+				}
+				return agentcore.AgentToolResult{}, fmt.Errorf("plugin %s tool %s: %w", manifest.ID, local, callErr)
 			}
+			l.recordInvocation(call.audit)
 			return sidecarToolResult(result), nil
 		},
 	}
+}
+
+// refuseInvocation records a refused dispatch. The reason is the typed code,
+// never a free-form string that could carry envelope material.
+func (l *SidecarLoader) refuseInvocation(call sidecarCall, code plugincontext.ErrorCode) {
+	call.audit.Result = InvocationRefused
+	call.audit.Reason = string(code)
+	if call.audit.Reason == "" {
+		call.audit.Reason = "refused"
+	}
+	l.recordInvocation(call.audit)
 }
 
 // clientOf resolves the live connection for a plugin. It fails fast when the

@@ -49,6 +49,10 @@ provides:
   backends:                      # 只挂既有聚合 action，不新增 action 名
     - { tool: skills, action: view, impl: view }
 
+trusted_context:                 # 可选：需要宿主签名的调用上下文（仅 sidecar/webview）
+  tools: [panel_refresh]         # 必须已在 provides.tools 声明
+  permissions: [session.read]    # 只能来自宿主封闭权限 registry；插件只能收窄
+
 contributes:                     # 向槽位投出的贡献
   - { slot: vendor.panel.card, form: chunk, entry: ui/card.js }
   - { slot: vendor.panel.card, form: data, payload: { title: Card } }
@@ -74,6 +78,9 @@ extensibility:                   # 官方插件必填；第三方可选
 - `iframe` 贡献要求 `provides.ui.entry`（`/plugins/<id>/` 的 HTML 面）。
 - `kind: webview` 允许**纯 chunk 包**省略 `provides.ui`：只要至少有一个 `contributes` 条目。
 - `entry` 指向的文件必须真实存在于包内（`LoadDir` 的树校验）。
+- `trusted_context.tools` 只能列 `provides.tools` 已声明的工具；`trusted_context.permissions`
+  只能列宿主封闭权限 registry（`access.Keys()`）中的 key，安装期逐项校验，未知 key 字段级拒绝。
+  只有 `sidecar` / `webview` 可以声明（`in-process` 拒绝）。
 
 ### 2.2 layer 与承载约束
 
@@ -131,6 +138,39 @@ TUI 上的不可用必须**显式降级**：入口隐藏或显示「此面板在
 - `package` 由宿主设置 `HostLimits`（堆、加载时限、单次调用时限、节点上限），关闭即卸载 VM。
 - `iframe` 是兜底形态：界面必须显式标注「非原生主题」，TUI 不可用。
 - 主题令牌由宿主提供（solid-glass + shadcn 令牌）；插件不得硬编码颜色、字体、圆角、阴影或图标族。
+
+### 4.1 可信调用上下文（`keel.invocation`，change `plugin-trusted-context`）
+
+sidecar 只收到 `arguments` 时无法区分调用者：模型可以在参数里伪造 `botId`/`accountId`。
+本契约把调用者身份从模型手里拿走：
+
+- **信封**：每个 trusted 工具调用的 `tools/call` 带 MCP `_meta["keel.invocation"]`，字段固定为
+  `v/tenantId/botId/accountId/sessionId/runId/toolCallId/requestId/pluginId/tool/permissions/
+  scopes/issuedAt/exp/nonce/sig`。`issuedAt`/`exp` 是 Unix 毫秒；默认 TTL 30s，且不超过工具调用
+  deadline；`nonce` 一次性；`sig` 是 HMAC-SHA256 对规范化 JSON（固定键序、权限排序、前缀
+  `keel.invocation.v1\n`）的签名。签名密钥由部署密钥 `KEEL_SECRET_KEY` 经 HKDF-SHA256
+  域分离派生，sidecar 永远拿不到主密钥。
+- **只由宿主组装**：宿主在 `toolauth` 解析出 Session 主体之后才签名。模型参数里的 `_meta` 或
+  任意深度的 `keel.invocation` 一律类型化拒绝；`tenantId/botId/accountId/sessionId/...` 等
+  身份键在派发前剥离并写入审计。不存在 args-only 身份回退（alpha 阶段无兼容层）。
+- **能力协商**：sidecar 在 `initialize` 结果声明 `capabilities.trusted_context`
+  （`{envelope:"keel.invocation", verify:true|false}`）。声明了 trusted 工具的插件在没有该能力
+  的 sidecar 上**拒绝激活**（`ErrPluginTrustedContext`，HTTP 409），不会发出不带信封的调用。
+  未声明 trusted 工具的 legacy 工具继续工作。
+- **权限边界**：宿主强制权限仍是封闭 registry（`access.Keys()`）。插件清单只能收窄它收到的
+  有效 key/scope；**运行时不允许注册全局 key**。Lens `SourceAccount`、BU profile 归属等领域
+  ACL 留在插件内，插件用信封里的可信 tenant/Bot/account/session 判定，不得相信模型参数。
+- **审计**：每次 sidecar 调用/拒绝写一行 `plugin_audit`（`action=invoke`），detail 含
+  tenant/Bot/account/session/toolCallId/tool/trusted/reason（及被剥离的参数键名），
+  **不写信封、nonce 或签名**。sidecar 拒绝返回带同一 `toolCallId` 的类型化 denial
+  （`gateway.CodeUnavailable` + `error.data` 里的 `{code,message,pluginId,tool,toolCallId}`）。
+- **可选校验回调**：不持有宿主密钥的 sidecar 可调用宿主校验 seam（`POST
+  /v1/plugin-context/verify`，body `{token,pluginId,tool,toolCallId}`，`Authorization: Bearer
+  <service secret>`）。token 一次性：校验成功即消费 nonce，重放 409，过期/签名不符 401，
+  audience 不符 403。服务只接受 loopback 对端；它由 `internal/plugincontext.VerificationService`
+  实现，部署需把它挂到独立 loopback 监听器（不要挂到产品 mux：产品面要求 edge 用户主体），
+  并通过 manifest `entry.env` 声明的变量把回调 URL 与 service secret 注入 sidecar（值由宿主提
+  供，sidecar 不能自选回调地址）。
 
 ## 5. `extensibility.json`（机读）
 

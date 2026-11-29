@@ -78,6 +78,12 @@ var (
 	// approval was granted (or a caller-supplied expected hash that does not
 	// match).
 	ErrPluginHashMismatch = errors.New("harnessext: plugin package content does not match the approved hash")
+	// ErrPluginTrustedContext reports a plugin that declares a trusted-context
+	// tool but cannot serve one: the sidecar did not negotiate
+	// capabilities.trusted_context, the deployment has no signer, or the
+	// negotiated envelope is not the host's. Activation fails closed; there is
+	// no args-only fallback.
+	ErrPluginTrustedContext = errors.New("harnessext: plugin trusted context is not available")
 )
 
 // PluginError is the structured failure of a plugin action: a sentinel for the
@@ -172,6 +178,14 @@ type FailureSink interface {
 	SetFailureSink(sink func(pluginID, version, reason string))
 }
 
+// InvocationSink is an optional PluginLoader capability: the loader reports one
+// audit record per sidecar call and refusal with the trusted correlation ids
+// (tenant/Bot/account/session/toolCallId/plugin/tool). The manager turns it into
+// a plugin_audit row; the envelope and its signature never enter it.
+type InvocationSink interface {
+	SetInvocationSink(sink func(InvocationAudit))
+}
+
 // PluginPersistence is the persistence seam. *store.Store satisfies it
 // verbatim; tests use an in-memory fake. Every inventory and audit operation is
 // tenant-scoped: the manager is bound to one tenant and passes it explicitly,
@@ -210,6 +224,10 @@ type ManagerOptions struct {
 	Now         func() time.Time
 	// KnownHookEvent is the closed hook-event set (manifest validation).
 	KnownHookEvent func(string) bool
+	// KnownPermissionKey is the closed host permission registry (access.Keys).
+	// A plugin's trusted_context.permissions may only name keys in it; nil skips
+	// the check for tests that never install trusted packages.
+	KnownPermissionKey func(string) bool
 	// AuditDetail augments every lifecycle audit row with plugin-specific,
 	// already-sanitized facts (keel.telemetry reports signals/endpoint
 	// host/sample ratio there; never header values or payloads). Nil adds none.
@@ -248,16 +266,17 @@ type managerEntry struct {
 // Manager is the plugin lifecycle authority: discovery, install, enable,
 // disable, uninstall, update, audit — all through the harnessext Runtime.
 type Manager struct {
-	tenantID  uuid.UUID
-	root      string
-	runtime   *Runtime
-	store     PluginPersistence
-	loaders   map[pluginpkg.Kind]PluginLoader
-	version   string
-	log       *slog.Logger
-	now       func() time.Time
-	knownHook func(string) bool
-	auditInfo func(string) map[string]any
+	tenantID           uuid.UUID
+	root               string
+	runtime            *Runtime
+	store              PluginPersistence
+	loaders            map[pluginpkg.Kind]PluginLoader
+	version            string
+	log                *slog.Logger
+	now                func() time.Time
+	knownHook          func(string) bool
+	knownPermissionKey func(string) bool
+	auditInfo          func(string) map[string]any
 
 	mu       sync.Mutex
 	entries  map[string]*managerEntry
@@ -327,17 +346,18 @@ func NewPluginManager(opts ManagerOptions) (*Manager, error) {
 	}
 
 	manager := &Manager{
-		tenantID:  opts.TenantID,
-		root:      root,
-		runtime:   opts.Runtime,
-		store:     opts.Persistence,
-		loaders:   loaders,
-		version:   opts.KeelVersion,
-		log:       opts.Logger,
-		now:       opts.Now,
-		knownHook: opts.KnownHookEvent,
-		auditInfo: opts.AuditDetail,
-		entries:   make(map[string]*managerEntry),
+		tenantID:           opts.TenantID,
+		root:               root,
+		runtime:            opts.Runtime,
+		store:              opts.Persistence,
+		loaders:            loaders,
+		version:            opts.KeelVersion,
+		log:                opts.Logger,
+		now:                opts.Now,
+		knownHook:          opts.KnownHookEvent,
+		knownPermissionKey: opts.KnownPermissionKey,
+		auditInfo:          opts.AuditDetail,
+		entries:            make(map[string]*managerEntry),
 	}
 	// A loader that refuses permissions at its own boundary hands the manager
 	// every denial, so refusals reach the audit trail even when the dispatch
@@ -349,6 +369,9 @@ func NewPluginManager(opts ManagerOptions) (*Manager, error) {
 		}
 		if sink, ok := loader.(FailureSink); ok {
 			sink.SetFailureSink(manager.recordRuntimeFailure)
+		}
+		if sink, ok := loader.(InvocationSink); ok {
+			sink.SetInvocationSink(manager.recordInvocation)
 		}
 	}
 	for _, builtin := range opts.Builtins {
@@ -374,7 +397,7 @@ func NewPluginManager(opts ManagerOptions) (*Manager, error) {
 }
 
 func (m *Manager) environment() pluginpkg.Environment {
-	return pluginpkg.Environment{KeelVersion: m.version, KnownHookEvent: m.knownHook}
+	return pluginpkg.Environment{KeelVersion: m.version, KnownHookEvent: m.knownHook, KnownPermissionKey: m.knownPermissionKey}
 }
 
 // loaderFor resolves the loader that materializes an entry (nil for a builtin

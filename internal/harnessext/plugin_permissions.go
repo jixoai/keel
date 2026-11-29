@@ -72,6 +72,11 @@ const (
 // column is free text and the detail carries the kind and the target.
 const PluginActionDeny = "deny"
 
+// PluginActionInvoke is the audit action of one sidecar tool call (change
+// plugin-trusted-context). Its result is ok/refused/failed and its detail carries
+// the trusted correlation ids — never the envelope or its signature.
+const PluginActionInvoke = "invoke"
+
 // ErrPermissionDenied is the sentinel of a refused capability request.
 var ErrPermissionDenied = errors.New("harnessext: plugin permission denied")
 
@@ -523,6 +528,58 @@ func (m *Manager) recordDenial(denial Denial) {
 	if _, err := m.store.AppendPluginAudit(ctx, entry); err != nil {
 		m.log.Error("plugin permission denial audit write failed", "plugin", denial.PluginID,
 			"kind", denial.Kind, "target", denial.Target, "err", err)
+	}
+}
+
+// recordInvocation writes one sidecar call/refusal row. It runs on the tool
+// dispatch path, so it never takes the manager's lock and never fails the call:
+// a store failure is logged rather than turned into a second, unrelated refusal.
+// The detail carries the trusted correlation ids only; the envelope, nonce and
+// signature are never persisted.
+func (m *Manager) recordInvocation(audit InvocationAudit) {
+	if m.store == nil {
+		return
+	}
+	at := audit.At
+	if at.IsZero() {
+		at = m.now()
+	}
+	result := audit.Result
+	switch result {
+	case InvocationOK, InvocationRefused, InvocationFailed:
+	default:
+		result = InvocationFailed
+	}
+	detail := map[string]any{
+		"tenantId":   audit.TenantID,
+		"botId":      audit.BotID,
+		"accountId":  audit.AccountID,
+		"sessionId":  audit.SessionID,
+		"toolCallId": audit.ToolCallID,
+		"tool":       audit.Tool,
+		"trusted":    audit.Trusted,
+	}
+	if audit.Reason != "" {
+		detail["reason"] = audit.Reason
+	}
+	if len(audit.Stripped) > 0 {
+		detail["strippedArguments"] = audit.Stripped
+	}
+	entry := store.PluginAuditEntry{
+		TS:       at,
+		TenantID: m.tenantID,
+		Actor:    "plugin-sidecar",
+		PluginID: audit.PluginID,
+		Version:  audit.Version,
+		Action:   PluginActionInvoke,
+		Result:   result,
+		Detail:   mustJSON(detail),
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if _, err := m.store.AppendPluginAudit(ctx, entry); err != nil {
+		m.log.Error("plugin invocation audit write failed", "plugin", audit.PluginID,
+			"tool", audit.Tool, "toolCallId", audit.ToolCallID, "err", err)
 	}
 }
 

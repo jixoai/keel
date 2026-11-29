@@ -47,7 +47,7 @@ func TestTelemetryPluginShipsDisabledWithProvidesTelemetry(t *testing.T) {
 	surface, err := newPluginSurface(ctx, rt, nil, serveOptions{
 		TenantID:    uuid.New(),
 		PluginsRoot: t.TempDir(),
-	}, hooks, triggers, decisions, nil, nil, subagents, partials, nil, nil, log)
+	}, nil, hooks, triggers, decisions, nil, nil, subagents, partials, nil, nil, log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +96,7 @@ func TestPluginPromptReachesSystemPrompt(t *testing.T) {
 	surface, err := newPluginSurface(ctx, rt, nil, serveOptions{
 		TenantID:    uuid.New(),
 		PluginsRoot: t.TempDir(),
-	}, hooks, triggers, decisions, nil, nil, subagents, partials, nil, nil, log)
+	}, nil, hooks, triggers, decisions, nil, nil, subagents, partials, nil, nil, log)
 	if err != nil {
 		t.Fatalf("plugin surface: %v", err)
 	}

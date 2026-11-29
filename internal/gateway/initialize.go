@@ -249,6 +249,50 @@ type ServerToolsCapability struct {
 	ListChanged bool `json:"listChanged,omitempty"`
 }
 
+// DefaultTrustedContextEnvelope is the `_meta` member a trusted-context
+// provider reads. It must stay equal to plugincontext.EnvelopeKey; the
+// plugincontext conformance test pins the two constants together.
+const DefaultTrustedContextEnvelope = "keel.invocation"
+
+// ServerTrustedContextCapability is a tool provider's declaration that it can
+// receive the host-signed invocation envelope on tools/call
+// (change plugin-trusted-context). It is negotiated, never assumed: a
+// tool_provider that does not declare it may serve legacy tools but cannot be
+// asked to serve a tool marked as requiring trusted context.
+type ServerTrustedContextCapability struct {
+	// Envelope names the `_meta` member. Empty means the protocol default
+	// (keel.invocation); any other value is a capability the host does not
+	// speak and the handshake is refused rather than silently ignored.
+	Envelope string `json:"envelope,omitempty"`
+	// Verify reports that the provider can call the host verification callback
+	// instead of verifying locally (it never receives the host key).
+	Verify bool `json:"verify,omitempty"`
+}
+
+// EnvelopeKey is the negotiated envelope member (the default when the provider
+// left it implicit).
+func (c ServerTrustedContextCapability) EnvelopeKey() string {
+	if c.Envelope == "" {
+		return DefaultTrustedContextEnvelope
+	}
+	return c.Envelope
+}
+
+// SupportsTrustedContext reports whether a negotiated tool_provider declared
+// the trusted-context capability. An agent backend never supports it: the
+// envelope is a tool-surface fact.
+func (h Handshake) SupportsTrustedContext() bool {
+	return h.Provider.Type == ProviderTypeToolProvider && h.Capabilities.TrustedContext != nil
+}
+
+// TrustedContext is the negotiated capability (zero value when absent).
+func (h Handshake) TrustedContext() ServerTrustedContextCapability {
+	if !h.SupportsTrustedContext() {
+		return ServerTrustedContextCapability{}
+	}
+	return *h.Capabilities.TrustedContext
+}
+
 // ServerAgentCapability is a provider's agent capability: whether it pushes
 // events, supports cancellation, and reports token usage, plus the capability
 // matrix the external-kernel contract requires (streaming, tools, approval,
@@ -278,9 +322,10 @@ type ServerAgentCapability struct {
 
 // ServerCapabilities is what a provider declares it supports.
 type ServerCapabilities struct {
-	Tools        *ServerToolsCapability     `json:"tools,omitempty"`
-	Agent        *ServerAgentCapability     `json:"agent,omitempty"`
-	Experimental map[string]json.RawMessage `json:"experimental,omitempty"`
+	Tools          *ServerToolsCapability          `json:"tools,omitempty"`
+	Agent          *ServerAgentCapability          `json:"agent,omitempty"`
+	TrustedContext *ServerTrustedContextCapability `json:"trusted_context,omitempty"`
+	Experimental   map[string]json.RawMessage      `json:"experimental,omitempty"`
 }
 
 // ProviderInfo is a provider's declaration about itself. Version and detailed
@@ -446,6 +491,31 @@ func validateInitializeResult(raw json.RawMessage, accept []ProviderType) (Hands
 			return Handshake{}, &HandshakeError{
 				Code:   HandshakeMissingCapability,
 				Detail: "agent_backend must declare the agent capability",
+			}
+		}
+	}
+	// The trusted-context capability is a tool-surface contract. It is
+	// validated here so a declaration mistake (an agent backend, an unknown
+	// envelope name, a non-object value) refuses activation instead of
+	// becoming a silent downgrade.
+	if rawCapability, ok := capabilities["trusted_context"]; ok && !isJSONNull(rawCapability) {
+		if provider.Type != ProviderTypeToolProvider {
+			return Handshake{}, &HandshakeError{
+				Code:   HandshakeInvalidCapability,
+				Detail: "only a tool_provider may declare capabilities.trusted_context",
+			}
+		}
+		var trusted ServerTrustedContextCapability
+		if err := json.Unmarshal(rawCapability, &trusted); err != nil {
+			return Handshake{}, &HandshakeError{
+				Code:   HandshakeInvalidCapability,
+				Detail: "capabilities.trusted_context must be an object",
+			}
+		}
+		if trusted.Envelope != "" && trusted.Envelope != DefaultTrustedContextEnvelope {
+			return Handshake{}, &HandshakeError{
+				Code:   HandshakeInvalidCapability,
+				Detail: fmt.Sprintf("capabilities.trusted_context.envelope %q is not %q", trusted.Envelope, DefaultTrustedContextEnvelope),
 			}
 		}
 	}

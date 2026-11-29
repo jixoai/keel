@@ -16,6 +16,7 @@
 package gateway
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -59,10 +60,13 @@ type ToolResult struct {
 	IsError           bool            `json:"isError,omitempty"`
 }
 
-// callToolParams is the tools/call payload.
+// callToolParams is the tools/call payload. `_meta` is the MCP metadata
+// object; the host adds it (the model never supplies it) to carry the signed
+// `keel.invocation` envelope.
 type callToolParams struct {
 	Name      string          `json:"name"`
 	Arguments json.RawMessage `json:"arguments,omitempty"`
+	Meta      json.RawMessage `json:"_meta,omitempty"`
 }
 
 // ToolProvider is the caller-side contract of a stateless external tool
@@ -137,13 +141,29 @@ func (t *ToolClient) ListToolsPage(ctx context.Context, cursor string) (ListTool
 // CallTool invokes one tool. A nil arguments value is sent without an
 // arguments field.
 func (t *ToolClient) CallTool(ctx context.Context, name string, arguments json.RawMessage) (ToolResult, error) {
+	return t.CallToolWithMeta(ctx, name, arguments, nil)
+}
+
+// CallToolWithMeta invokes one tool and attaches a `_meta` object to the
+// request. It exists only for host-assembled metadata (the signed
+// `keel.invocation` envelope); a model-supplied `_meta` must be stripped before
+// the call. A non-object meta value is refused here, at the caller boundary,
+// so a malformed envelope never reaches the wire.
+func (t *ToolClient) CallToolWithMeta(ctx context.Context, name string, arguments, meta json.RawMessage) (ToolResult, error) {
 	if err := t.requireKind("CallTool"); err != nil {
 		return ToolResult{}, err
 	}
 	if name == "" {
 		return ToolResult{}, fmt.Errorf("gateway: tools/call requires a tool name")
 	}
-	params, err := json.Marshal(callToolParams{Name: name, Arguments: arguments})
+	if len(meta) > 0 {
+		trimmed := bytes.TrimSpace(meta)
+		if len(trimmed) == 0 || trimmed[0] != '{' || !json.Valid(trimmed) {
+			return ToolResult{}, fmt.Errorf("gateway: tools/call _meta must be a JSON object")
+		}
+		meta = trimmed
+	}
+	params, err := json.Marshal(callToolParams{Name: name, Arguments: arguments, Meta: meta})
 	if err != nil {
 		return ToolResult{}, fmt.Errorf("gateway: encode tools/call params: %w", err)
 	}

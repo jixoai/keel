@@ -397,7 +397,8 @@ func (s *Server) writePluginError(w http.ResponseWriter, err error) {
 		errors.Is(err, harnessext.ErrPluginDependency),
 		errors.Is(err, harnessext.ErrPluginKind),
 		errors.Is(err, harnessext.ErrPluginBundled),
-		errors.Is(err, harnessext.ErrPluginGate):
+		errors.Is(err, harnessext.ErrPluginGate),
+		errors.Is(err, harnessext.ErrPluginTrustedContext):
 		status = http.StatusConflict
 	case errors.Is(err, harnessext.ErrPluginTenant):
 		// A cross-tenant lifecycle fact is indistinguishable from an unknown id.

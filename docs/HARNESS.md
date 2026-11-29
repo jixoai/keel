@@ -186,6 +186,25 @@ keel version
 - **审计**：拒绝写 `permission.denied`（含 key、reason、资源类型）；接受的 `bot.invoke`
   写 `bot.invoked`（调用者、被调用 Bot、Session、结果）。
 
+### 3.2.1 sidecar 可信调用上下文（`plugin-trusted-context`）
+
+插件工具的工具面授权（3.2）在宿主内完成后，sidecar 调用还要把「是谁在调用」以不可伪造的
+形式交到进程外。契约见 `internal/plugincontext` 与 PLUGIN-EXTENSIBILITY §4.1：
+
+- 宿主在 `toolauth` 判定通过后（工具 Execute 阶段）重新从 Session 归属解析主体，用
+  `KEEL_SECRET_KEY` 经 HKDF 派生的 HMAC 密钥签发 `keel.invocation`，放进 `tools/call` 的
+  `_meta`。sidecar 的 `capabilities.trusted_context` 是激活期协商项；声明了
+  `trusted_context.tools` 的插件在没有该能力时激活失败（`ErrPluginTrustedContext`），不会退化
+  成只传参数。
+- 模型参数里的 `_meta`/`keel.invocation` 被类型化拒绝；身份键（`tenantId/botId/accountId/
+  sessionId/...`）在派发前剥离。审计行 `plugin_audit action=invoke` 记录
+  tenant/Bot/account/session/toolCallId/plugin/tool/trusted/reason，不记录信封或签名。
+- 权限 key 仍是 3.2 的封闭 registry：清单只能收窄信封里的有效 grant，运行时不能新增 key；
+  Lens SourceAccount / BU profile 等资源 ACL 留在插件内，用可信 principal 判定。
+- 校验回调 `POST /v1/plugin-context/verify`（loopback + service secret，token 一次性）由
+  `plugincontext.VerificationService` 提供；部署把它挂到独立 loopback 监听器，产品 mux 不挂
+  （产品面要求 edge 用户主体）。
+
 ### 3.3 Session 执行绑定（A4.2b3a）
 
 - **归属**：`sessions.bot_id` / `team_bot_id` 是归属事实；`account_id` 由 Bot 的 Profile

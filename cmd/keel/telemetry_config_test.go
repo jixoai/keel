@@ -236,7 +236,7 @@ func TestServeTelemetryConfigReachesApprovalAndCollector(t *testing.T) {
 		PluginsRoot:           t.TempDir(),
 		TelemetryConfig:       config,
 		TelemetryConfigLoader: loader.LoadBounded,
-	}, hooks, triggers, decisions, nil, nil, subagents, partials, nil,
+	}, nil, hooks, triggers, decisions, nil, nil, subagents, partials, nil,
 		func(name string) (string, bool) {
 			if name == "OTLP_TOKEN" {
 				return "Bearer wiring-token", true

@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jixoai/keel/internal/access"
 	"github.com/jixoai/keel/internal/accessgate"
 	"github.com/jixoai/keel/internal/accesswire"
 	"github.com/jixoai/keel/internal/agent"
@@ -52,6 +53,7 @@ import (
 	"github.com/jixoai/keel/internal/notify"
 	"github.com/jixoai/keel/internal/placement"
 	placementwiring "github.com/jixoai/keel/internal/placement/wiring"
+	"github.com/jixoai/keel/internal/plugincontext"
 	"github.com/jixoai/keel/internal/pluginpkg"
 	"github.com/jixoai/keel/internal/pluginpkg/builtin"
 	"github.com/jixoai/keel/internal/pluginruntime"
@@ -1717,7 +1719,7 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 	supervisor = activeSupervisor(servicePlugins, supervisor)
 	opts.SuperagentWorkerTools.set(supervisor)
 
-	surface, err := newPluginSurface(ctx, rt, st, opts, hooks, triggers, decisions, approvals, notifications, subagents, partials, taskLog, tenantSecretLookup(st, secretBox, opts.TenantID, log), log)
+	surface, err := newPluginSurface(ctx, rt, st, opts, accessBridge, hooks, triggers, decisions, approvals, notifications, subagents, partials, taskLog, tenantSecretLookup(st, secretBox, opts.TenantID, log), log)
 	if err != nil {
 		return nil, err
 	}
@@ -2113,7 +2115,56 @@ type pluginSurface struct {
 // It is a constructor rather than inline code so the serving path and its tests
 // share exactly this wiring: the model-side proof that a plugin's prompt
 // section reaches the system prompt rides on these sinks.
-func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence harnessext.PluginPersistence, opts serveOptions, hooks *harnessext.HookBus, triggers *harnessext.TriggerEngine, decisions *harnessext.DecisionBroker, approvals *approval.Service, notifications *notify.Service, subagents *harnessext.SubagentRunner, partials *harnessext.PartialHub, tasks *tasklog.Service, lookupSecret func(string) (string, bool), log *slog.Logger) (*pluginSurface, error) {
+// newTrustedContextOptions arms the sidecar invocation envelope
+// (change plugin-trusted-context). The signing key is derived (HKDF) from the
+// deployment secret; the principal resolver is the same access bridge toolauth
+// authorizes against, so a sidecar sees exactly the identity the runtime
+// checked. Without a secret or bridge the seam is unarmed: a plugin declaring
+// trusted tools refuses activation instead of falling back to arguments.
+func newTrustedContextOptions(opts serveOptions, bridge *accesswire.Bridge, log *slog.Logger) *harnessext.TrustedContextOptions {
+	if bridge == nil || len(opts.SecretKey) < plugincontext.MinSecretBytes {
+		log.Warn("plugin trusted context is unarmed: a deployment secret (KEEL_SECRET_KEY) and the access bridge are required; trusted sidecar tools will refuse activation")
+		return nil
+	}
+	registry := plugincontext.NewKeyRegistry(access.Keys())
+	signer, err := plugincontext.NewSigner(plugincontext.SignerOptions{
+		Secret:   opts.SecretKey,
+		Registry: registry,
+		TTL:      plugincontext.DefaultTTL,
+	})
+	if err != nil {
+		log.Error("plugin trusted context is unarmed: derive the invocation key", "err", err)
+		return nil
+	}
+	return &harnessext.TrustedContextOptions{
+		Signer: signer,
+		Caller: func(ctx context.Context, tenantID, sessionID uuid.UUID) (harnessext.TrustedCaller, error) {
+			principal, err := bridge.SessionPrincipal(ctx, tenantID, sessionID)
+			if err != nil {
+				return harnessext.TrustedCaller{}, err
+			}
+			grants, err := bridge.Effective(ctx, principal)
+			if err != nil {
+				return harnessext.TrustedCaller{}, err
+			}
+			scopes := make(map[string]string, len(grants))
+			for key, scope := range grants {
+				scopes[key] = string(scope)
+			}
+			return harnessext.TrustedCaller{
+				Principal: plugincontext.Principal{
+					TenantID:  principal.TenantID.String(),
+					BotID:     principal.BotID,
+					AccountID: principal.AccountID.String(),
+					SessionID: sessionID.String(),
+				},
+				Grants: scopes,
+			}, nil
+		},
+	}
+}
+
+func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence harnessext.PluginPersistence, opts serveOptions, accessBridge *accesswire.Bridge, hooks *harnessext.HookBus, triggers *harnessext.TriggerEngine, decisions *harnessext.DecisionBroker, approvals *approval.Service, notifications *notify.Service, subagents *harnessext.SubagentRunner, partials *harnessext.PartialHub, tasks *tasklog.Service, lookupSecret func(string) (string, bool), log *slog.Logger) (*pluginSurface, error) {
 	builtinManifests, err := builtin.Manifests()
 	if err != nil {
 		return nil, fmt.Errorf("builtin plugin manifests: %w", err)
@@ -2221,16 +2272,24 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 		Persistence: persistence,
 		Builtins:    builtins,
 		// The sidecar loader is the one loading strategy this build ships for
-		// non-compiled kinds; the manager installs its denial sink so a sidecar's
-		// permission refusals land in the audit trail (spec P3).
+		// non-compiled kinds; the manager installs its denial and invocation
+		// sinks so a sidecar's refusals and calls land in the audit trail (spec
+		// P3). Trusted context is armed from the deployment secret below; when it
+		// is unarmed a plugin declaring trusted tools refuses activation rather
+		// than falling back to args-only identity.
 		Loaders: map[pluginpkg.Kind]harnessext.PluginLoader{
 			pluginpkg.KindSidecar: harnessext.NewSidecarLoader(harnessext.SidecarOptions{
-				KeelVersion: version,
-				Logger:      log,
+				KeelVersion:    version,
+				Logger:         log,
+				TrustedContext: newTrustedContextOptions(opts, accessBridge, log),
 			}),
 		},
 		KeelVersion: version,
 		Logger:      log,
+		// Plugin manifests may narrow the host permission keys their trusted
+		// tools receive, but only keys from the closed access registry exist:
+		// a plugin can never register a global key at runtime.
+		KnownPermissionKey: func(key string) bool { return access.ValidateKey(key) == nil },
 		// Telemetry lifecycle rows carry the exporter/signals/endpoint/sampling
 		// projection; header values and payloads never enter audit.
 		AuditDetail: func(pluginID string) map[string]any {
