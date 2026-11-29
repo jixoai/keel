@@ -80,7 +80,10 @@ func TestMessageQueueAllowsASingleOversizeMessage(t *testing.T) {
 }
 
 func TestMessageQueueCloseDrainsAndUnblocks(t *testing.T) {
-	queue := newMessageQueue(4, 1<<20)
+	// maxItems=1 so the second push is genuinely blocked; with capacity 4 the
+	// goroutine can win the race and enqueue before close, which is correct
+	// behavior and would make this test flaky.
+	queue := newMessageQueue(1, 1<<20)
 	queue.push(&Notification{Method: "queued"}, 5)
 	blocked := make(chan bool, 1)
 	go func() { blocked <- queue.push(&Notification{Method: "late"}, 5) }()
