@@ -43,23 +43,39 @@ The missing part is SQLite plus the same contract discipline in the Keel core.
 ### 2.2 Dialect hook
 
 Each adapter supplies:
-- `Prepare(sql string) string`: placeholder rewrite (`$n` → `?n`), type-cast
-  removal, function translation, unsupported-clause rejection.
+- `Prepare(sql string) string`: placeholder rewrite (SQLite accepts `$n`
+  positionally by number, so placeholders may pass through), type-cast removal,
+  function translation and unsupported-clause rejection.
 - `Classify(error) error`: map driver errors to the normalized taxonomy.
 - `Migrate(ctx, DB) error`: adapter-owned schema.
 - `Capabilities()`.
 
 SQLite translation is deliberately explicit:
-- `$n` → `?n`; `::jsonb`/`::json`/`::uuid` casts removed; JSON stays TEXT.
-- `now()` → `CURRENT_TIMESTAMP`; `gen_random_uuid()` generated in Go.
-- `= ANY($n)` → `IN (SELECT value FROM json_each(?n))` with the argument
-  encoded as JSON text.
-- `FOR UPDATE`/`FOR SHARE` stripped (SQLite serializes writers); row-lock
-  expectations become transaction-level and capability-gated.
+- `$n` placeholders pass through; `::jsonb`/`::json`/`::uuid` casts are removed;
+  JSON stays TEXT.
+- `now()` is a UDF returning Unix microseconds; time columns are INTEGER Unix
+  microseconds (`_time_integer_format=unix_micro`, `_inttotime=1`) so ordering
+  and round-trips match. A `now()` returning `time.Time` is not acceptable.
+- `= ANY($n)` expands to an `IN` list (or `json_each`); array arguments are
+  expanded by the adapter.
+- `FOR UPDATE`/`FOR SHARE` and `SKIP LOCKED` are stripped only where the
+  surrounding transaction is serialized; the capability gate owns the
+  cross-process guarantee. They are rejected where the caller's semantics
+  require row locking.
+- `GREATEST`/`LEAST`, `starts_with`, `strpos`, `left` and similar PG functions
+  are registered as small SQLite UDFs or rewritten.
+- PostgreSQL JSON operators `@>`, `@?` and `?` are not portable; the affected
+  queries use `json_each`/`json_type` or a projection table. `?` in particular
+  is also the SQLite parameter marker, so it must never reach the driver
+  untranslated.
 - PostgreSQL advisory locks are replaced by a process/file lock for schema
   migration and are not advertised as cross-process leases.
 - Any construct without a safe translation is rejected with a typed error and
   a failing conformance test, never silently accepted.
+
+Verified on modernc.org/sqlite 1.63.0 / SQLite 3.54.1: UPSERT, `RETURNING`
+(including UPDATE/DELETE), `INSERT…SELECT…ON CONFLICT`, row values, `FILTER`
+and `row_number` work; `$n` binds by number; the JSON `?` operator does not.
 
 ### 2.3 Transactions and concurrency
 
@@ -123,12 +139,19 @@ SQLite translation is deliberately explicit:
   checkpoint, run, blob and task paths.
 - Implement those `Store` methods on the SQLite adapter; every method either
   works with tenant predicates or returns `ErrUnsupported`.
+- **Do not assume the full `cmd/runtime` graph is "minimal": it links 155
+  distinct Store methods.** Define a narrower `keel-lite` service graph that
+  omits MCP/harnessext/auth surfaces initially, then grow it; otherwise Phase 2
+  silently expands into all of Phase 3.
 - Replace the remaining external `*pgxpool.Pool` callers with contract ports or
   SQLite-capable implementations (placement, kernel PG log, superagentstore,
   pluginstore, fileplugin, handoff, boardintegration) in dependency order.
-- Acceptance: a real `keel serve` on SQLite starts without PostgreSQL, creates
-  a session, appends events, writes/reads a board task, restarts, and passes
-  cross-tenant tests. Record RSS; no "full parity" claim.
+- Acceptance: a real `keel serve --store sqlite` (lite profile) starts without
+  PostgreSQL, creates a session, appends events, writes/reads a board task,
+  restarts, and passes cross-tenant tests. Record RSS; no "full parity" claim.
+- Build the SQLite driver into a separate lite artifact/build tag: modernc adds
+  about 4.64 MiB, which exceeds the existing 4 MiB binary-size gate. Do not
+  raise the PG budget.
 
 ### Phase 3 — Feature parity and cleanup
 
