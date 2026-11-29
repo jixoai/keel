@@ -38,12 +38,11 @@ func pgPlacementStore(t *testing.T) *keelstore.Store {
 }
 
 // pgKernelLog runs the kernel's migration and returns its PostgreSQL log store.
-// The kernel's fenced lease authority is still a *pgxpool.Pool consumer (task
-// 3.3 remainder, untouched by this slice); placement itself is constructed over
-// st.ControlDB(), the storage contract handle.
+// The kernel and placement both consume the storage contract over
+// st.ControlDB(); the kernel still requires PostgreSQL.
 func pgKernelLog(t *testing.T, st *keelstore.Store) *kernel.PGStore {
 	t.Helper()
-	klog, err := kernel.NewPG(context.Background(), st.Pool())
+	klog, err := kernel.NewPG(context.Background(), st.ControlDB())
 	if err != nil {
 		t.Fatalf("kernel migrate: %v", err)
 	}
