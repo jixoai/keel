@@ -71,7 +71,7 @@ jobs:
       # build. The command tests pin that cmd/runtime and cmd/keel refuse a
       # SQLite DSN typed instead of panicking on a nil pool.
       - name: sqlite store subset
-        run: go test -tags sqlite ./internal/store/...
+        run: go test -tags sqlite ./internal/store/... ./internal/handoff
       - name: sqlite command guards
         run: go test -tags sqlite ./cmd/runtime ./cmd/keel -run 'SQLite|RequirePostgres'
       - name: sqlite build

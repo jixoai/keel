@@ -87,6 +87,11 @@ var _ sqliteSubset = (*sqliteBackend)(nil)
 // migrate applies the control schema. Tenant files migrate on first open.
 func (b *sqliteBackend) migrate(ctx context.Context) error { return b.control.Migrate(ctx) }
 
+// controlDB returns the control-file adapter. The handoff audit is a
+// control-level table set, so its registry gets this handle and never a tenant
+// file.
+func (b *sqliteBackend) controlDB() storage.DB { return b.control }
+
 // checkReady probes only the control database. Readiness is the kernel-only
 // target: control open + schema version + HTTP listen; it must not wait for
 // tenant files, MCP/skill/plugin discovery or sidecars.

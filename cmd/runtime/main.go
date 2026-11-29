@@ -191,7 +191,7 @@ func main() {
 	// lost with a previous process is promoted by this sweep (the settlement and
 	// release paths handle the in-process cases).
 	go placementwiring.RunQueueSweeper(ctx, placementRT, log)
-	handoffRegistry, err := handoff.NewPGRegistry(ctx, st.Pool())
+	handoffRegistry, err := handoff.NewRegistry(ctx, st.ControlDB(), handoff.Dialect(st.Backend()), true)
 	if err != nil {
 		log.Error("open handoff registry", "err", err)
 		os.Exit(1)

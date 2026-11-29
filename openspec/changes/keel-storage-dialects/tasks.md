@@ -461,6 +461,67 @@
       3.3 callers untouched: placement, kernel PG log, superagentstore,
       fileplugin, handoff, boardintegration. This slice adds no PG SQL changes
       beyond the three new plugin-platform statements.
+      **Progress (handoff registry, feat/storage-handoff-port):** the handoff
+      audit is off `*pgxpool.Pool`. `Store` gained `ControlDB() storage.DB` (the
+      PostgreSQL pool adapter, or the SQLite control-file adapter; never a
+      tenant-file handle) and `Backend()`; `Pool()`/`Acquire()` are unchanged.
+      `internal/handoff/registry_db.go` replaces `PGRegistry`/`PGPool` with
+      `DBRegistry`/`NewRegistry(ctx, db storage.DB, Dialect, migrate bool)` over
+      the contract. PostgreSQL keeps the embedded `schema/*.sql`, `SET LOCAL
+      statement_timeout/lock_timeout` and `pg_advisory_xact_lock(714322)`; the
+      retry loop now classifies through `storage.ErrTransient`. SQLite skips
+      that DDL (the adapter owns the schema) and uses SQLite SQL only: no
+      `::uuid` cast (`$1 IS NULL` filter variant), explicit INTEGER Unix-
+      microsecond binding and `sql.NullInt64`/`NullString` reads. All upsert,
+      `COALESCE`, `ORDER BY started_at DESC, id` and tenant-filter semantics are
+      preserved. `cmd/keel/serve.go` (via `openHandoffRegistry`) and
+      `cmd/runtime/main.go` now call `NewRegistry(ctx, st.ControlDB(),
+      handoff.Dialect(st.Backend()), true)`; no `st.Pool()` reaches handoff.
+      SQLite control schema v2 (appended; v1 untouched) adds
+      `runtime_instances` and `handoffs` to the control file with the same
+      columns/keys/indexes as the PostgreSQL schema, TEXT UUIDs and INTEGER
+      microsecond times; the statements are plain `CREATE TABLE` so an ad-hoc
+      table is refused. `controlSpec.version` is 2 and `requiredTables` includes
+      both.
+      Tests: `registry_conformance_test.go` runs the same contract against
+      memory and PostgreSQL (`KEEL_TEST_DSN`), and
+      `registry_sqlite_test.go` (`-tags sqlite`) against a SQLite control DB:
+      SaveRuntime/Runtime/Runtimes, SaveHandoff/FinishHandoff/Handoff,
+      ListHandoffs tenant/session/from/to filters, order/limit, unknown
+      sentinels, restart durability, tenant isolation, and the PostgreSQL upsert
+      lifecycle rules. `TestSQLiteControlDBIsTheControlFile` pins the
+      control-vs-tenant handle split (`ControlDB()` serves tenants/catalog and
+      the handoff audit, never `sessions`), and
+      `cmd/keel/serve_sqlite_test.go` proves
+      `openHandoffRegistry` works with `Pool() == nil`. Adapter tests cover the
+      v1→v2 control upgrade and ad-hoc `runtime_instances`/`handoffs` refusal.
+      Evidence (all exit 0 unless noted; `KEEL_TEST_DSN=postgres://kzf@localhost:5432/keel_v06_test?sslmode=disable`):
+      `gofmt -l cmd internal` empty; `go vet ./...` and `go vet -tags sqlite
+      ./...`; `go build ./...` and `go build -tags sqlite ./...`; affected
+      packages without a DSN, default tag → handoff 0.506s, store 0.374s,
+      pgadapter 0.360s, sqliteadapter 0.836s, storage 0.294s, cmd/keel 2.899s,
+      cmd/runtime 0.143s; with `-tags sqlite` → handoff 0.611s, store 3.373s,
+      pgadapter 0.353s, sqliteadapter 1.075s, storage 0.307s, cmd/keel 2.982s,
+      cmd/runtime 0.437s; real PG with `-p 1` (the shared database's legacy-
+      schema fixture tests conflict when store and handoff packages migrate
+      concurrently) → handoff 9.048s, store 9.535s, pgadapter 0.223s,
+      sqliteadapter 0.514s, storage 0.081s, and with `-tags sqlite` → handoff
+      14.693s, store 12.075s, pgadapter 0.181s, sqliteadapter 0.613s, storage
+      0.066s; `go test -race -count=1 -tags sqlite ./internal/handoff -run
+      'Test(SQLiteRegistry|RegistryConformanceMemory)'` → 1.684s, real PG race
+      `-run 'TestRegistryConformancePostgres|TestPostgresRegistryDurabilityAndUpsert'`
+      → 1.661s; `-count=10` same selections → 0.791s and 4.844s; full default
+      suite first run hit the pre-existing
+      `internal/servicehost TestApplyModelsKeepsTheWorkerClaiming` flake
+      (10.44s; the same test fails on a clean `6e8d1bae` snapshot with
+      `-count=3`, so it is not this change); the final run
+      `env -u KEEL_TEST_DSN go test -count=1 ./...` → exit 0 (92 ok packages);
+      `openspec validate keel-storage-dialects --strict` → valid;
+      `git diff --check` → exit 0;
+      `./scripts/binary-size.sh --base 6e8d1bae --budget-kb 4096` → OK (keel
+      linux/amd64 +4 KiB, arm64 +0; runtime +0/+0). Remaining 3.3 callers:
+      placement, kernel PG log, superagentstore, fileplugin, boardintegration.
+      3.3 stays unchecked until those land.
 - [ ] 3.4 `keel serve --store sqlite` smoke: no PostgreSQL, readiness, session,
       event, board task, restart, cross-tenant tests.
 - [ ] 3.5 Record process RSS and document the lightweight profile limits.

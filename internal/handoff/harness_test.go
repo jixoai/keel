@@ -17,7 +17,7 @@ import (
 )
 
 // The handoff protocol suite runs against both persistence implementations:
-// MemStore + MemRegistry always, PGStore + PGRegistry when KEEL_TEST_DSN is
+// MemStore + MemRegistry always, PGStore + DBRegistry when KEEL_TEST_DSN is
 // set (the repository's gated integration pattern: no DSN skips, never fails).
 type impl struct {
 	name  string
@@ -125,7 +125,7 @@ func newPGHarness(t *testing.T) *harness {
 	if err != nil {
 		t.Fatalf("open kernel pg store: %v", err)
 	}
-	reg, err := NewPGRegistry(ctx, st.Pool())
+	reg, err := NewRegistry(ctx, st.ControlDB(), DialectPostgres, true)
 	if err != nil {
 		t.Fatalf("open pg registry: %v", err)
 	}

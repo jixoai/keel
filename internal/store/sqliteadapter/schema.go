@@ -52,12 +52,17 @@ type schemaSpec struct {
 var controlSpec = schemaSpec{
 	name:          "control",
 	applicationID: 0x4B454C43, // "KELC"
-	version:       1,
-	migrations:    []migration{{version: 1, statements: controlSchemaV1}},
+	version:       2,
+	migrations: []migration{
+		{version: 1, statements: controlSchemaV1},
+		{version: 2, statements: controlSchemaV2},
+	},
 	requiredTables: []string{
 		"schema_migrations",
 		"tenants",
 		"tenant_databases",
+		"runtime_instances",
+		"handoffs",
 	},
 }
 
@@ -141,6 +146,68 @@ var controlSchemaV1 = []string{
 
 	`CREATE INDEX IF NOT EXISTS tenant_databases_cell
 		ON tenant_databases (cell)`,
+}
+
+// controlSchemaV2 adds the durable handoff audit to the control file:
+// runtime_instances (one row per runtime process) and handoffs (runtime-level
+// drains and per-session adoptions). They mirror
+// internal/handoff/schema/0001-runtime-handoff.sql with SQLite conventions:
+// UUIDs are TEXT, every timestamp is INTEGER Unix microseconds, and the
+// keys/indexes match PostgreSQL (runtime id / handoff id primary keys,
+// runtime_instances_by_status, handoffs_by_session, handoffs_by_runtime).
+//
+// Both tables are control-level: a handoff row carries tenant_id but is not a
+// tenant-file table, so writing one never opens a tenant file and no handoff
+// transaction spans files. The registry deletes/upserts never touch tenant
+// ledgers.
+//
+// The statements are deliberately CREATE TABLE without IF NOT EXISTS, like
+// tenantSchemaV3/V4: an official version-1 control file cannot contain these
+// names, so an ad-hoc table is refused by the migration instead of being
+// silently adopted with the wrong columns.
+var controlSchemaV2 = []string{
+	`CREATE TABLE runtime_instances (
+		runtime_id       TEXT PRIMARY KEY NOT NULL,
+		loadout_id       TEXT NOT NULL DEFAULT '',
+		loadout_revision INTEGER NOT NULL DEFAULT 0,
+		status           TEXT NOT NULL DEFAULT 'starting',
+		drain_mode       TEXT,
+		drain_deadline   INTEGER,
+		in_flight_runs   INTEGER NOT NULL DEFAULT 0,
+		started_at       INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		ready_at         INTEGER,
+		drain_started_at INTEGER,
+		stopped_at       INTEGER,
+		reason           TEXT
+	)`,
+
+	`CREATE INDEX runtime_instances_by_status
+		ON runtime_instances (status, started_at DESC)`,
+
+	`CREATE TABLE handoffs (
+		handoff_id       TEXT PRIMARY KEY NOT NULL,
+		tenant_id        TEXT,
+		session_id       TEXT,
+		mode             TEXT NOT NULL DEFAULT 'handoff',
+		from_runtime     TEXT NOT NULL DEFAULT '',
+		to_runtime       TEXT NOT NULL DEFAULT '',
+		from_epoch       INTEGER NOT NULL DEFAULT 0,
+		to_epoch         INTEGER NOT NULL DEFAULT 0,
+		loadout_id       TEXT NOT NULL DEFAULT '',
+		loadout_revision INTEGER NOT NULL DEFAULT 0,
+		status           TEXT NOT NULL DEFAULT 'started',
+		in_flight_runs   INTEGER NOT NULL DEFAULT 0,
+		started_at       INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		finished_at      INTEGER,
+		detail           TEXT NOT NULL DEFAULT ''
+	)`,
+
+	`CREATE INDEX handoffs_by_session
+		ON handoffs (tenant_id, session_id, started_at DESC)
+		WHERE session_id IS NOT NULL`,
+
+	`CREATE INDEX handoffs_by_runtime
+		ON handoffs (from_runtime, started_at DESC)`,
 }
 
 // tenantSchemaV1 is one tenant/cell file. tenant_meta pins the file's identity:

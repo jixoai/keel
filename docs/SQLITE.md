@@ -1,11 +1,12 @@
 # SQLite lite profile
 
-Status: build-tagged core plus tenant-local run-queue/lease, blob/task and
-plugin-platform slices (`-tags sqlite`).
+Status: build-tagged core plus tenant-local run-queue/lease, blob/task,
+plugin-platform and control-level handoff-audit slices (`-tags sqlite`).
 PostgreSQL remains the default and the only backend wired into `cmd/runtime` and `keel
 serve` until tasks 3.3/3.4 port every PostgreSQL-only caller. The commands reject a
 SQLite DSN with `store.ErrUnsupported` (kernel gate `Store.RequirePostgres`) instead of
-panicking on a nil pool.
+panicking on a nil pool. The handoff registry is already dialect-neutral: it takes
+`Store.ControlDB()`, not `Store.Pool()`, so it runs on both backends.
 `cmd/runtime`, `keel serve` and `keel admin` set `BackendPostgres` explicitly. Library and
 test callers may omit `Backend` for a `postgres://` URL; a keyword or bare DSN must set it.
 
@@ -15,7 +16,8 @@ SQLite is multi-file by owner decision (2026-11-29):
 
 - **Control DB**: the file named by `Config.DSN` (`sqlite:<path>`). It contains
   `tenants`, the `tenant_databases` routing catalog (`cell`, `database_file`,
-  `initialized`), and the `schema_migrations` ledger.
+  `initialized`), the handoff audit (`runtime_instances`, `handoffs`), and the
+  `schema_migrations` ledger.
 - **Tenant DBs**: one file per tenant/cell under `SQLiteTenantDir` (default
   `<control-db-path>.tenants`, so two control DBs in one directory never share tenant
   files). A tenant file contains `tenant_meta`, `sessions`, `events`, `checkpoints`,
@@ -80,7 +82,9 @@ the other is refused. `schema_migrations` stores the version and SHA-256 checksu
 embedded migration text. On every open the adapter verifies `user_version`, the
 `schema_migrations` row, and the checksum; an edited, missing, newer or foreign schema is
 `ErrIncompatibleSchema` before any DDL runs. Migrations run in one `BEGIN IMMEDIATE`
-transaction, so concurrent starts agree.
+transaction, so concurrent starts agree. Control schema v2 appends the handoff audit
+(`runtime_instances`, `handoffs`); tenant schema v2-v4 append the run queue, blobs/tasks
+and plugin platform state.
 
 ## CI
 
@@ -185,6 +189,26 @@ The serving graph no longer builds the plugin platform over `*pgxpool.Pool`:
 (empty id/key, dependency vocabulary, `{}` default document) live in one place. The
 memory adapter is unchanged. Conformance covers memory, the adapter on a SQLite tenant
 file, and the adapter on PostgreSQL (`KEEL_TEST_DSN`).
+
+## Handoff audit
+
+Control schema v2 (appended; v1 unchanged) adds `runtime_instances` and `handoffs` to
+the control DB. They mirror `internal/handoff/schema/0001-runtime-handoff.sql`: TEXT
+UUIDs, INTEGER Unix-microsecond timestamps, the same primary keys, and the
+`runtime_instances_by_status`, `handoffs_by_session` (partial, `session_id IS NOT NULL`)
+and `handoffs_by_runtime` indexes. A handoff row carries `tenant_id` but is a
+control-level audit row, not a tenant-file table: writing one never opens a tenant file
+and no handoff transaction spans files.
+
+`internal/handoff.NewRegistry(ctx, db, dialect, migrate)` runs on
+`storage.DB`. On PostgreSQL it keeps the embedded schema, the `SET LOCAL
+statement_timeout/lock_timeout` discipline and `pg_advisory_xact_lock(714322)`; on
+SQLite it skips that DDL entirely (the adapter owns schema v2) and every query uses
+SQLite SQL with explicit `int64` microsecond binding. `cmd/runtime` and `keel serve`
+build it from `Store.ControlDB()`/`Store.Backend()`; no handoff path takes
+`Store.Pool()`. Conformance covers memory, PostgreSQL (`KEEL_TEST_DSN`) and SQLite,
+including restart durability, tenant-filter isolation and the PostgreSQL upsert
+lifecycle rules.
 
 ## Unsupported in this slice
 

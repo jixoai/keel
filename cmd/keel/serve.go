@@ -294,6 +294,13 @@ func (b bashJobCommands) StartJob(ctx context.Context, tenantID, sessionID uuid.
 	return info, nil
 }
 
+// openHandoffRegistry builds the durable handoff audit over the store's
+// control database. It deliberately takes ControlDB(), not Pool(): the audit
+// tables are control-level, and SQLite has no pgx pool to hand out.
+func openHandoffRegistry(ctx context.Context, st *store.Store) (*handoff.DBRegistry, error) {
+	return handoff.NewRegistry(ctx, st.ControlDB(), handoff.Dialect(st.Backend()), true)
+}
+
 // runServe assembles the product server and blocks until the process is
 // signalled. It is the only place that knows about every layer; the packages it
 // wires stay unaware of each other's policy.
@@ -460,9 +467,9 @@ func runServe(parent context.Context, opts serveOptions) error {
 	// The readiness contract (store.CheckReady) includes the handoff audit
 	// tables. cmd/runtime applies them through its coordinator; the product
 	// shell does not run the handoff coordinator, but it still owns the same
-	// schema so a fresh `keel serve` can report ready. NewPGRegistry is
+	// schema so a fresh `keel serve` can report ready. The registry is
 	// idempotent and takes the same advisory lock as store/kernel migrations.
-	if _, err := handoff.NewPGRegistry(ctx, st.Pool()); err != nil {
+	if _, err := openHandoffRegistry(ctx, st); err != nil {
 		return fmt.Errorf("handoff migrate: %w", err)
 	}
 	limits := quota.New(host.QuotaConfig{

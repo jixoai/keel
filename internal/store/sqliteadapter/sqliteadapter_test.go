@@ -243,7 +243,9 @@ func TestMigrationChecksumMismatchRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := raw.ExecContext(ctx, `UPDATE schema_migrations SET checksum = 'deadbeef' WHERE version = 1`); err != nil {
+	if _, err := raw.ExecContext(ctx,
+		`UPDATE schema_migrations SET checksum = 'deadbeef' WHERE version = $1`,
+		controlSpec.version); err != nil {
 		t.Fatal(err)
 	}
 	raw.Close()
@@ -637,6 +639,140 @@ func TestTenantSchemaUpgradesFromV2(t *testing.T) {
 		if rows != 0 {
 			t.Fatalf("%s rows after upgrade = %d, want 0", table, rows)
 		}
+	}
+}
+
+// TestControlSchemaUpgradesFromV1 pins the append-only control upgrade that
+// adds the handoff audit. A version-1 control file keeps its tenant registry
+// and catalog rows; version 2 adds runtime_instances and handoffs and records
+// its checksum in the ledger.
+func TestControlSchemaUpgradesFromV1(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "control-v1.db")
+	raw, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := raw.ExecContext(ctx, fmt.Sprintf("PRAGMA application_id = %d", controlSpec.applicationID)); err != nil {
+		t.Fatal(err)
+	}
+	for _, statement := range controlSchemaV1 {
+		if _, err := raw.ExecContext(ctx, statement); err != nil {
+			t.Fatalf("apply v1 statement: %v", err)
+		}
+	}
+	const tenant = "00000000-0000-0000-0000-0000000000c1"
+	if _, err := raw.ExecContext(ctx,
+		`INSERT INTO schema_migrations (version, checksum) VALUES (1, $1)`,
+		migrationChecksum(controlSpec.migrations[0])); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := raw.ExecContext(ctx,
+		`INSERT INTO tenants (tenant_id, name) VALUES ($1, 'before-v2')`, tenant); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := raw.ExecContext(ctx,
+		`INSERT INTO tenant_databases (tenant_id, database_file, initialized)
+		 VALUES ($1, 'tenant.db', 1)`, tenant); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := raw.ExecContext(ctx, "PRAGMA user_version = 1"); err != nil {
+		t.Fatal(err)
+	}
+	raw.Close()
+
+	db, err := Open(ctx, Config{Path: path, Schema: ControlSchema})
+	if err != nil {
+		t.Fatalf("open v1 control file: %v", err)
+	}
+	defer db.Close()
+	if err := db.CheckReady(ctx); err != nil {
+		t.Fatalf("control ready after upgrade: %v", err)
+	}
+	var version int64
+	if err := db.QueryRow(ctx, "PRAGMA user_version").Scan(&version); err != nil {
+		t.Fatal(err)
+	}
+	if version != controlSpec.version {
+		t.Fatalf("control user_version after upgrade = %d, want %d", version, controlSpec.version)
+	}
+	var stored string
+	if err := db.QueryRow(ctx,
+		`SELECT checksum FROM schema_migrations WHERE version = 2`).Scan(&stored); err != nil {
+		t.Fatalf("v2 ledger row: %v", err)
+	}
+	if want := migrationChecksum(controlSpec.migrations[1]); stored != want {
+		t.Fatalf("v2 checksum = %s, want %s", stored, want)
+	}
+	var ledger int64
+	if err := db.QueryRow(ctx, `SELECT count(*) FROM schema_migrations`).Scan(&ledger); err != nil {
+		t.Fatal(err)
+	}
+	if want := int64(len(controlSpec.migrations)); ledger != want {
+		t.Fatalf("schema_migrations rows = %d, want %d", ledger, want)
+	}
+	var name string
+	if err := db.QueryRow(ctx, `SELECT name FROM tenants WHERE tenant_id = $1`, tenant).Scan(&name); err != nil {
+		t.Fatalf("tenant row after upgrade: %v", err)
+	}
+	if name != "before-v2" {
+		t.Fatalf("tenant name = %q, want before-v2", name)
+	}
+	var initialized int64
+	if err := db.QueryRow(ctx,
+		`SELECT initialized FROM tenant_databases WHERE tenant_id = $1`, tenant).Scan(&initialized); err != nil {
+		t.Fatalf("catalog row after upgrade: %v", err)
+	}
+	if initialized != 1 {
+		t.Fatalf("catalog initialized = %d, want 1", initialized)
+	}
+	for _, table := range []string{"runtime_instances", "handoffs"} {
+		var rows int64
+		if err := db.QueryRow(ctx, `SELECT count(*) FROM `+table).Scan(&rows); err != nil {
+			t.Fatalf("%s after upgrade: %v", table, err)
+		}
+		if rows != 0 {
+			t.Fatalf("%s rows after upgrade = %d, want 0", table, rows)
+		}
+	}
+}
+
+// TestControlSchemaRefusesAdHocV2Table pins the migration's refusal to adopt a
+// hand-made table carrying a v2 name. Both tables are plain CREATE TABLE, so an
+// unknown layout fails instead of being silently kept.
+func TestControlSchemaRefusesAdHocV2Table(t *testing.T) {
+	for _, table := range []string{"runtime_instances", "handoffs"} {
+		t.Run(table, func(t *testing.T) {
+			ctx := context.Background()
+			path := filepath.Join(t.TempDir(), "control-adhoc.db")
+			raw, err := sql.Open("sqlite", path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := raw.ExecContext(ctx, fmt.Sprintf("PRAGMA application_id = %d", controlSpec.applicationID)); err != nil {
+				t.Fatal(err)
+			}
+			for _, statement := range controlSchemaV1 {
+				if _, err := raw.ExecContext(ctx, statement); err != nil {
+					t.Fatalf("apply v1 statement: %v", err)
+				}
+			}
+			if _, err := raw.ExecContext(ctx, `CREATE TABLE `+table+` (payload TEXT)`); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := raw.ExecContext(ctx, "PRAGMA user_version = 1"); err != nil {
+				t.Fatal(err)
+			}
+			raw.Close()
+
+			_, err = Open(ctx, Config{Path: path, Schema: ControlSchema})
+			if err == nil {
+				t.Fatalf("opening a v1 control file with an ad-hoc %s table succeeded; want a refused migration", table)
+			}
+			if !strings.Contains(err.Error(), "already exists") {
+				t.Fatalf("migration error = %v, want an already-exists refusal", err)
+			}
+		})
 	}
 }
 

@@ -17,12 +17,18 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/jixoai/keel/internal/store/storage"
 )
 
 type sqliteSubset interface {
 	migrate(context.Context) error
 	checkReady(context.Context) error
 	close() error
+	// controlDB is the control-file contract handle. It never returns a
+	// tenant-file handle; only control-level tables (tenants, catalog, the
+	// handoff audit) may be served from it.
+	controlDB() storage.DB
 
 	createTenantReport(context.Context, uuid.UUID, string) (bool, error)
 	getTenant(context.Context, uuid.UUID) (TenantRecord, bool, error)

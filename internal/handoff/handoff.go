@@ -161,7 +161,7 @@ type HandoffQuery struct {
 }
 
 // Registry is the durable handoff audit seam (runtime_instances + handoffs).
-// MemRegistry and PGRegistry implement it.
+// MemRegistry and DBRegistry implement it.
 type Registry interface {
 	// SaveRuntime upserts one runtime row.
 	SaveRuntime(ctx context.Context, rec RuntimeRecord) error

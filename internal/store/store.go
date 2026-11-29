@@ -322,6 +322,38 @@ func (s *Store) CloseError() error { return s.closeErr }
 // port (or a capability-gated PostgreSQL branch) and deletes this method.
 func (s *Store) Pool() *pgxpool.Pool { return pgxPool(s.pool) }
 
+// Backend reports the dialect selected at Open. A zero-value Store that still
+// carries a PostgreSQL test seam reports postgres, matching its behaviour.
+func (s *Store) Backend() Backend {
+	if s == nil {
+		return ""
+	}
+	if s.backend != "" {
+		return s.backend
+	}
+	if s.sqlite != nil {
+		return BackendSQLite
+	}
+	if s.pool != nil {
+		return BackendPostgres
+	}
+	return ""
+}
+
+// ControlDB exposes the control-database contract handle: the PostgreSQL pool
+// adapter, or the SQLite control file's adapter. It never returns a tenant-file
+// handle. Callers that own control-level tables (the handoff audit) take this
+// handle instead of Pool(), so they work on both dialects.
+func (s *Store) ControlDB() storage.DB {
+	if s == nil {
+		return nil
+	}
+	if s.sqlite != nil {
+		return s.sqlite.controlDB()
+	}
+	return s.pool
+}
+
 // Migrate applies the selected adapter's schema. It is safe to run on every
 // start. PostgreSQL runs schema.sql under an advisory lock; SQLite runs the
 // adapter-owned migrations in one BEGIN IMMEDIATE transaction.

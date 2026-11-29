@@ -102,6 +102,42 @@ func TestSQLiteBackendSelection(t *testing.T) {
 	}
 }
 
+// TestSQLiteControlDBIsTheControlFile pins the control-handle accessor: it
+// reports the SQLite dialect and serves control tables (tenants/catalog), not
+// a tenant file (sessions/events), while Pool() stays nil.
+func TestSQLiteControlDBIsTheControlFile(t *testing.T) {
+	ctx := context.Background()
+	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "control.db"))
+	if st.Backend() != BackendSQLite {
+		t.Fatalf("Backend() = %q, want sqlite", st.Backend())
+	}
+	if st.Pool() != nil {
+		t.Fatal("Pool() must stay nil in SQLite mode")
+	}
+	control := st.ControlDB()
+	if control == nil {
+		t.Fatal("ControlDB() returned nil")
+	}
+	var tables int64
+	if err := control.QueryRow(ctx,
+		`SELECT count(*) FROM sqlite_schema WHERE type = 'table' AND name IN ('tenants', 'tenant_databases', 'runtime_instances', 'handoffs')`).
+		Scan(&tables); err != nil {
+		t.Fatalf("control query: %v", err)
+	}
+	if tables != 4 {
+		t.Fatalf("control database has %d of the expected control tables, want 4", tables)
+	}
+	var sessions int64
+	err := control.QueryRow(ctx,
+		`SELECT count(*) FROM sqlite_schema WHERE type = 'table' AND name = 'sessions'`).Scan(&sessions)
+	if err != nil {
+		t.Fatalf("control handle must answer sqlite_schema queries: %v", err)
+	}
+	if sessions != 0 {
+		t.Fatal("control database carries a tenant-file sessions table")
+	}
+}
+
 func TestSQLiteFileLifecycleAndRestart(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "keel.db")

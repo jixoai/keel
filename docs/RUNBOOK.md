@@ -107,7 +107,7 @@ Invoke-RestMethod -Method Put -Headers @{Authorization="Bearer $env:KEEL_ADMIN_K
   检查 `<KEEL_HOME>\dev-pg.log` 是否 `ready to accept connections`，以及 `.ctl` 日志。
 - **`/v1/ready` 503 `missing tables: runtime_instances, handoffs`**：v0.6.0 的
   `keel serve` 没有应用 handoff schema；0.6.1 起在 kernel migrate 后调用
-  `handoff.NewPGRegistry`（幂等，与 store/kernel 同 advisory lock）。健康 200 不等于
+  `handoff.NewRegistry`（幂等，与 store/kernel 同 advisory lock）。健康 200 不等于
   ready 200，验收必须两者都查。
 
 ## Harness 产品进程（`keel serve`）

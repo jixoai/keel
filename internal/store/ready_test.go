@@ -44,7 +44,7 @@ func readyTestStore(t *testing.T) *Store {
 // statements (and their table locks) to every store test.
 func applyHandoffSchema(t *testing.T, st *Store) {
 	t.Helper()
-	if _, err := handoff.NewPGRegistry(context.Background(), st.Pool()); err != nil {
+	if _, err := handoff.NewRegistry(context.Background(), st.ControlDB(), handoff.DialectPostgres, true); err != nil {
 		t.Fatalf("apply handoff migration: %v", err)
 	}
 }
