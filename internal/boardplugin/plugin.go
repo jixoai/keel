@@ -22,12 +22,12 @@ type Options struct {
 	// Service is the task/channel/thread substrate. Required for an enabled
 	// board; a disabled deployment passes nil and Disabled=true.
 	Service Service
-	// Domain is the board's independent domain store adapter (board pgadapter
-	// behind Surface). Required: board is one of the two plugins allowed a
-	// domain schema.
+	// Domain is the board's independent domain store adapter (the selected
+	// board storage adapter behind Surface). Required: board is one of the two
+	// plugins allowed a domain schema.
 	Domain pluginstore.DomainStore
-	// Close releases the host's board surface (pools, workers). Nil is allowed
-	// in tests.
+	// Close releases the host's board surface (storage adapters, workers). Nil
+	// is allowed in tests.
 	Close func()
 	// Disabled keeps the plugin in the graph but starts nothing, so a
 	// dependent's status is PENDING rather than silently half-loaded.

@@ -8,9 +8,10 @@ import (
 )
 
 // Surface is the board plugin's independent domain store (change
-// keel-plugin-split). The board's own pgadapter owns its schema and applies it
-// during New; this adapter exposes the lifecycle the plugin kernel needs
-// without teaching the kernel any board SQL or pgx type.
+// keel-plugin-split). The selected board storage adapter (PostgreSQL or
+// SQLite) owns its schema and applies it during New; this adapter exposes the
+// lifecycle the plugin kernel needs without teaching the kernel any board SQL
+// or driver type.
 var _ pluginstore.DomainStore = (*Surface)(nil)
 
 // Domain names the storage owner.

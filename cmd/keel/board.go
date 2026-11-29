@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jixoai/keel/internal/accesswire"
@@ -104,6 +105,59 @@ func boardServeOptions(secretBox *store.SecretBox, casDir string) func(*boardint
 	}
 }
 
+// boardBackendEnv reads the explicit board storage selection. PostgreSQL is
+// the default backend (keel always has its own DSN); SQLite requires
+// KEEL_BOARD_BACKEND=sqlite plus KEEL_BOARD_SQLITE_PATH, and a PostgreSQL DSN
+// or schema is refused instead of ignored. The profile is passed through:
+// empty means cluster, and SQLite under cluster is refused before any file is
+// created. A SQLite-capable binary is built with -tags keel_board_sqlite.
+func boardBackendEnv() (boardintegration.Backend, boardintegration.Profile, string, time.Duration, error) {
+	backend := boardintegration.Backend(strings.ToLower(strings.TrimSpace(os.Getenv("KEEL_BOARD_BACKEND"))))
+	if backend == "" {
+		backend = boardintegration.BackendPostgres
+	}
+	switch backend {
+	case boardintegration.BackendPostgres, boardintegration.BackendSQLite:
+	default:
+		return "", "", "", 0, fmt.Errorf("KEEL_BOARD_BACKEND=%q: want postgres or sqlite", backend)
+	}
+	profile := boardintegration.Profile(strings.ToLower(strings.TrimSpace(os.Getenv("KEEL_BOARD_PROFILE"))))
+	switch profile {
+	case "", boardintegration.ProfileCluster, boardintegration.ProfileSingle:
+	default:
+		return "", "", "", 0, fmt.Errorf("KEEL_BOARD_PROFILE=%q: want cluster or single", profile)
+	}
+	sqlitePath := strings.TrimSpace(os.Getenv("KEEL_BOARD_SQLITE_PATH"))
+	var busyTimeout time.Duration
+	if raw := strings.TrimSpace(os.Getenv("KEEL_BOARD_SQLITE_BUSY_TIMEOUT")); raw != "" {
+		parsed, parseErr := time.ParseDuration(raw)
+		if parseErr != nil || parsed < 0 {
+			return "", "", "", 0, fmt.Errorf("KEEL_BOARD_SQLITE_BUSY_TIMEOUT=%q: want a non-negative duration such as 5s", raw)
+		}
+		busyTimeout = parsed
+	}
+	switch backend {
+	case boardintegration.BackendSQLite:
+		if dedicated := strings.TrimSpace(os.Getenv("KEEL_BOARD_DSN")); dedicated != "" {
+			return "", "", "", 0, fmt.Errorf("KEEL_BOARD_DSN is PostgreSQL-only and is refused with KEEL_BOARD_BACKEND=sqlite; use KEEL_BOARD_SQLITE_PATH")
+		}
+		if schema := strings.TrimSpace(os.Getenv("KEEL_BOARD_SCHEMA")); schema != "" {
+			return "", "", "", 0, fmt.Errorf("KEEL_BOARD_SCHEMA is PostgreSQL-only and is refused with KEEL_BOARD_BACKEND=sqlite")
+		}
+		if sqlitePath == "" {
+			return "", "", "", 0, fmt.Errorf("KEEL_BOARD_SQLITE_PATH is required with KEEL_BOARD_BACKEND=sqlite")
+		}
+	case boardintegration.BackendPostgres:
+		if sqlitePath != "" {
+			return "", "", "", 0, fmt.Errorf("KEEL_BOARD_SQLITE_PATH is SQLite-only; unset it or select KEEL_BOARD_BACKEND=sqlite")
+		}
+		if busyTimeout != 0 {
+			return "", "", "", 0, fmt.Errorf("KEEL_BOARD_SQLITE_BUSY_TIMEOUT is SQLite-only; unset it for the postgres backend")
+		}
+	}
+	return backend, profile, sqlitePath, busyTimeout, nil
+}
+
 // boardWiring is the board surface as the serve loop mounts it. A disabled
 // deployment still supplies handlers (404 board_disabled) so the route shape
 // does not change with the flag.
@@ -135,14 +189,24 @@ func newBoardWiringWithOptions(ctx context.Context, keelDSN string, tenantID uui
 			Webhook: boardintegration.DisabledHandler(),
 		}, nil
 	}
+	backend, profile, sqlitePath, sqliteBusyTimeout, err := boardBackendEnv()
+	if err != nil {
+		return nil, err
+	}
 	options := boardintegration.Options{
-		DSN:                 boardDSN(keelDSN),
-		Schema:              strings.TrimSpace(os.Getenv("KEEL_BOARD_SCHEMA")),
+		Backend:             backend,
+		Profile:             profile,
+		SQLitePath:          sqlitePath,
+		SQLiteBusyTimeout:   sqliteBusyTimeout,
 		Access:              access,
 		Store:               st,
 		TenantID:            tenantID,
 		Logger:              logger,
 		ChannelScanInterval: envDuration("KEEL_BOARD_CHANNEL_SCAN", 0),
+	}
+	if backend == boardintegration.BackendPostgres {
+		options.DSN = boardDSN(keelDSN)
+		options.Schema = strings.TrimSpace(os.Getenv("KEEL_BOARD_SCHEMA"))
 	}
 	if configure != nil {
 		configure(&options)

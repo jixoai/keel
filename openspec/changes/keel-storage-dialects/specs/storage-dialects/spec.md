@@ -74,15 +74,26 @@ plugin service and MUST NOT import a concrete board database driver or open the
 board database itself. This composition MUST work with either backend that
 declares the capabilities the board assembly requires.
 
+The Keel-side mount is board-only in this change. Keel's core identity,
+sessions, plugin platform store and superagent domain store MAY remain
+PostgreSQL; this requirement does not claim a core SQLite runtime.
+
 #### Scenario: board on SQLite
 - **WHEN** the board plugin is configured with a SQLite adapter that declares
   its required capabilities
 - **THEN** the board service starts and serves its domain operations
 - **AND** superagent reaches it only through the board plugin service
 
+#### Scenario: board SQLite is single-process
+- **WHEN** the Keel board mount selects SQLite
+- **THEN** the single-process profile is required
+- **AND** the cluster profile is refused with a typed `ErrUnsupported` naming
+  `cross_process_leases` before the SQLite file is created
+
 #### Scenario: board on PostgreSQL
 - **WHEN** the board plugin is configured with PostgreSQL
 - **THEN** the same board service contract and superagent path are used
+- **AND** the historical cluster assembly still works without a new flag
 
 ### Requirement: One conformance suite, two backends
 

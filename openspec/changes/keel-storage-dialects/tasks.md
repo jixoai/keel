@@ -72,18 +72,71 @@
 
 ## 2. Board SQLite adapter (Phase 1)
 
-- [ ] 2.1 Implement `sqliteadapter` for board `store`/`syncstore`/`audit`/
+- [x] 2.1 Implement `sqliteadapter` for board `store`/`syncstore`/`audit`/
       `automation`/`log` with adapter-owned migrations, WAL, busy timeout,
       foreign keys and `BEGIN IMMEDIATE` writes.
-- [ ] 2.2 Declare capabilities truthfully (`Durable`, `Migrations`,
+      Evidence: delivered by `github.com/jixoai/keel-board v0.2.0`
+      (commit `7813e4da67234920fb710f60fec76b5221513d7a`); packages
+      `sqliteadapter`, `sqliteadapter/logstore`, `sqliteadapter/schema`,
+      `sqliteadapter/db`. Board repo `docs/SQLITE-EVIDENCE.md` records
+      `go test -count=1 ./...` (SQLite-only and PG) and `-race` exit 0.
+- [x] 2.2 Declare capabilities truthfully (`Durable`, `Migrations`,
       `CrossProcessLeases=false` unless implemented, `ListenNotify=false`).
-- [ ] 2.3 Run `conformance.RunStorage` against memory, PG and SQLite; add
+      Evidence: `sqliteadapter/capabilities.go` and
+      `sqliteadapter/logstore/capabilities.go` declare
+      `{Durable:true, Migrations:true, CrossProcessLeases:false,
+      ListenNotify:false}` and expose `DeclaredCapabilities()` for a pre-open
+      gate; `pgadapter` declares `CrossProcessLeases:true`.
+- [x] 2.3 Run `conformance.RunStorage` against memory, PG and SQLite; add
       cross-tenant and concurrent-writer tests.
-- [ ] 2.4 Wire explicit adapter selection in `cmd/board` and the Keel board
+      Evidence: board repo `conformance.RunStorage`, `pgadapter` and
+      `sqliteadapter` conformance tests, and `docs/SQLITE-EVIDENCE.md` command
+      `go test -count=1 -run 'TestStorageSQLite|TestSQLiteBoundary' -v
+      ./sqliteadapter/` exit 0 (`TestStorageSQLite` PASS).
+- [x] 2.4 Wire explicit adapter selection in `cmd/board` and the Keel board
       mount; unsupported required capabilities fail with `ErrUnsupported`.
-- [ ] 2.5 Board SQLite smoke: start, write/read, restart, durability; PG suite
+      Evidence: board `cmd/board` has `--store auto|postgres|sqlite` and
+      `--profile cluster|single` with a pre-open `DeclaredCapabilities` gate.
+      Keel: `internal/boardintegration/storage.go` resolves
+      `Backend`/`Profile`, refuses unknown or mixed configuration, and checks
+      `DeclaredCapabilities` before opening; `cmd/keel/board.go` exposes
+      `KEEL_BOARD_BACKEND`, `KEEL_BOARD_PROFILE`, `KEEL_BOARD_SQLITE_PATH` and
+      `KEEL_BOARD_SQLITE_BUSY_TIMEOUT`. Cluster/SQLite is refused before file
+      creation with `storage.ErrUnsupported: cross_process_leases`.
+- [x] 2.5 Board SQLite smoke: start, write/read, restart, durability; PG suite
       remains green.
-- [ ] 2.6 Evidence in the board repo and Keel board-mount tests.
+      Evidence: board repo `board serve --store sqlite --profile single` smoke
+      (post, shutdown, `board rebuild`) is recorded in
+      `docs/SQLITE-EVIDENCE.md`. Keel mount:
+      `TestSQLiteBoardStorageMountAndRestart` opens all four stores on one
+      file, checks 0600 and tenant isolation, restarts, and re-reads the task;
+      `TestSQLiteBoardMountServesTaskAndRestarts` mounts the full Surface over
+      HTTP (Keel identity on PG), creates/reads a task, restarts on the same
+      file, re-reads it, and proves cross-tenant isolation plus the SQLite
+      owner-reconciler repair. Untagged and `-tags keel_board_sqlite` PG
+      regressions are in `evidence/phase-1-keel-board-mount.md`.
+- [x] 2.6 Evidence in the board repo and Keel board-mount tests.
+      Evidence: board `docs/SQLITE-EVIDENCE.md`; Keel
+      `openspec/changes/keel-storage-dialects/evidence/phase-1-keel-board-mount.md`
+      with exact commands/results.
+- [x] 2.7 Keel board mount consumes the storage contract, not concrete
+      adapters: `internal/boardintegration` exposes narrow `LogStorage`,
+      `SyncStorage`, `AuditStorage` and `AutomationStorage` interfaces (all
+      satisfied by both dialects); `Surface`, `syncManager` and
+      `ChannelOwners` no longer name `*pgadapter.*` or `*pgstore.LogStore` in
+      their fields/signatures. The superagent path still receives only
+      `boardplugin.Service`; the architecture test forbids direct
+      pgadapter/sqliteadapter imports from `internal/superagentplugin`.
+      The SQLite backend is board-only: Keel's identity, `pluginstore`,
+      `superagentstore`, sync-entry configuration and RLS remain PostgreSQL.
+      The board SQLite file is opened only by `sqliteadapter` (0600, WAL,
+      tenant predicates) and never by keel's pgx path or pool. The default
+      binary stays PostgreSQL-only; SQLite is compiled with
+      `-tags keel_board_sqlite` to respect the binary-size budget.
+
+> Scope note: this change now wires the **board** mount. It does not claim core
+> SQLite session/event/plugin storage; section 3 (Phase 2) remains the owner of
+> that claim and is untouched.
 
 ## 3. Core SQLite minimal runtime (Phase 2)
 
@@ -115,6 +168,8 @@
       integration on SQLite with capability gates.
 - [ ] 4.3 Remove the public PostgreSQL escape hatch; callers depend only on the
       contract; wire the Keel board mount to the storage adapter interface.
+      Note: the Keel board-mount half is delivered by 2.7; removing the core
+      `Pool()`/`Acquire()` escape hatches remains open.
 - [ ] 4.4 Final gates: PG regression, SQLite conformance, Windows/macOS/Linux,
       memory evidence, kernel restart SLO, docs/RUNBOOK, strict OpenSpec
       validation and archive.

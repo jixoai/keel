@@ -170,10 +170,10 @@ env 文件路径：`FDE2E_ENV_PERSONAL`，默认取主仓根目录的 `.env.pers
 本 worktree 会自动向上解析三层。需要新增变量时只改那个文件，脚本本身不保存任何凭据。
 术语与旧词对表见 [docs/PRODUCT-TERMS.md](docs/PRODUCT-TERMS.md)。
 
-### Board（keel-board v0.1.4）
+### Board（keel-board v0.2.0）
 
-`KEEL_BOARD_ENABLED=1` 时，`keel serve` 挂载 `github.com/jixoai/keel-board@v0.1.4`（commit
-`3d6115b68a1cc0ef1de73364e03787ceb610785f`，Apache-2.0；见 `NOTICE`）：
+`KEEL_BOARD_ENABLED=1` 时，`keel serve` 挂载 `github.com/jixoai/keel-board@v0.2.0`（commit
+`7813e4da67234920fb710f60fec76b5221513d7a`，Apache-2.0；见 `NOTICE`）：
 
 - **API**：`/v1/board/*`（频道/消息/线程/任务/claim/needs/SSE/审计/sync 管理）；沿用 keel
   登录与 Bot key，不新增认证方式。
@@ -185,6 +185,12 @@ env 文件路径：`FDE2E_ENV_PERSONAL`，默认取主仓根目录的 `.env.pers
 - **存储**：board 自己的迁移（`board_*`）在启动时幂等执行；RLS 读 `keel.tenant_id`，与 keel
   既有的 `app.tenant_id` 策略互不覆盖。默认复用 `KEEL_DSN`；`KEEL_BOARD_DSN` 可指向专用
   数据库/非超级用户角色，`KEEL_BOARD_SCHEMA` 可隔离 schema。
+  `KEEL_BOARD_BACKEND=sqlite` + `KEEL_BOARD_PROFILE=single` + `KEEL_BOARD_SQLITE_PATH=…`
+  可把 board 数据放进独立 SQLite 文件：board 适配器自建 schema、WAL/`synchronous=FULL`、
+  0600 文件，每条语句带 `tenant_id`（SQLite 无 RLS）；keel 自身身份/会话仍是 PostgreSQL，
+  board 不共享 keel 的 PG 池，也不用 pgx 打开该文件。SQLite driver 只在
+  `-tags keel_board_sqlite` 构建中链接；cluster profile 会在创建文件前以
+  `storage.ErrUnsupported` 拒绝。
 - **实时**：`GET /v1/board/events`（Last-Event-ID、频道/标签过滤、15s 心跳、55s 重连）。
 - **观测**：board 指标并入 `GET /metrics`（`board_*`）；拒绝写 `auth_events`
   （`permission.denied`）；sync 运维审计写 `board_audit`，均不含正文/secret。
@@ -228,7 +234,7 @@ env 文件路径：`FDE2E_ENV_PERSONAL`，默认取主仓根目录的 `.env.pers
   `/v1/superagent` 运营 API 保留在 superagent 插件服务上；board 是唯一任务面。
 
 运行细节（DSN 角色、迁移、tenant 开关、entry/secret 配置、验收与 E2E 命令）见
-[docs/RUNBOOK.md](docs/RUNBOOK.md#boardkeel-board-v014)。Phase 2 最终验收：
+[docs/RUNBOOK.md](docs/RUNBOOK.md#boardkeel-board-v020)。Phase 2 最终验收：
 `KEEL_TEST_DSN=… scripts/board-phase2-gates.sh`（独占全量 TUI + Go + UI 证据 + 文件覆盖）。
 
 ## 状态与路线
