@@ -172,7 +172,7 @@ func ensureOwnerBot(
 	// deferred or fake model can recover.
 	existing, err := st.GetBot(ctx, tenantID, ownerBotID)
 	if err == nil {
-		return reconcileSeededOwnerBot(ctx, st, tenantID, existing, model, tools, log)
+		return reconcileSeededOwnerBot(ctx, st, tenantID, actorAccountID, existing, model, tools, log)
 	}
 	if !errors.Is(err, store.ErrNotFound) {
 		return fmt.Errorf("owner bot seed: read existing bot: %w", err)
@@ -293,7 +293,7 @@ func ensureOwnerBot(
 // created. It never touches an operator-created `owner` Bot: only the
 // deterministic Profile/Account ids qualify, and an archived Bot stays
 // archived. The reserved Role is refreshed too, so a partial seed converges.
-func reconcileSeededOwnerBot(ctx context.Context, st *store.Store, tenantID uuid.UUID,
+func reconcileSeededOwnerBot(ctx context.Context, st *store.Store, tenantID, actorAccountID uuid.UUID,
 	existing store.BotRecord, model botteam.ModelRef, tools []string, log *slog.Logger) error {
 	if existing.Archived {
 		log.Info("owner bot seed: deterministic owner is archived; leaving it untouched", "bot", existing.ID)
@@ -311,6 +311,22 @@ func reconcileSeededOwnerBot(ctx context.Context, st *store.Store, tenantID uuid
 		log.Info("owner bot seed: deterministic profile is bound to another account; leaving the owner untouched",
 			"bot", existing.ID, "account", profile.AccountID.String())
 		return nil
+	}
+	account, err := st.GetAccount(ctx, tenantID, profile.AccountID)
+	if err != nil {
+		return fmt.Errorf("owner bot seed: read existing account: %w", err)
+	}
+	if account.Kind != "bot" || account.IsSuperAdmin {
+		log.Warn("owner bot seed: deterministic account is no longer an independent bot; leaving the owner untouched",
+			"bot", existing.ID, "kind", account.Kind, "super_admin", account.IsSuperAdmin)
+		return nil
+	}
+	groupID := access.BuiltinGroupID(tenantID, "tenant-admin")
+	if _, err := st.GetPermissionGroup(ctx, tenantID, groupID); err != nil {
+		return fmt.Errorf("owner bot seed: tenant-admin group is not seeded: %w", err)
+	}
+	if _, err := st.AddPermissionGroupMember(ctx, tenantID, groupID, account.ID, actorAccountID); err != nil {
+		return fmt.Errorf("owner bot seed: reconcile tenant-admin membership: %w", err)
 	}
 	if role, err := st.GetRole(ctx, tenantID, ownerBotRoleID(tenantID)); err == nil {
 		if role.Name != ownerBotRoleName || role.Instruction != ownerBotRoleInstruction {
