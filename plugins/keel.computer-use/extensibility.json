@@ -1,0 +1,95 @@
+{
+  "schema": "keel.plugin-extensibility/1",
+  "plugin": "keel.computer-use",
+  "version": "1.0.0",
+  "summary": "One aggregate computer tool that binds to an FDE2E Omni profile, forwards the CU 19-command closed set and offers a local stopctl emergency stop.",
+  "slots": [],
+  "contributes": [],
+  "configuration": [
+    {
+      "key": "KEEL_FDE2E_OMNI_URL",
+      "type": "string",
+      "default": "http://127.0.0.1:8788",
+      "description": "Omni base URL. The host must be loopback or *.fde2e.com unless KEEL_FDE2E_ALLOW_ANY_HOST=1."
+    },
+    {
+      "key": "KEEL_FDE2E_PROFILE_ID",
+      "type": "string",
+      "description": "Omni profile id the CU executor is bound to (required for every network action)."
+    },
+    {
+      "key": "KEEL_FDE2E_BOUND_PROFILE_ID",
+      "type": "string",
+      "description": "Session-bound profile header; defaults to KEEL_FDE2E_PROFILE_ID and must equal it."
+    },
+    {
+      "key": "KEEL_FDE2E_INTERNAL_TOKEN",
+      "type": "string",
+      "description": "Secret Omni internal token. Read from the host environment only; never accepted as a tool argument."
+    },
+    {
+      "key": "KEEL_FDE2E_SESSION_KEY",
+      "type": "string",
+      "description": "Omni caller session key (x-omni-session)."
+    },
+    {
+      "key": "KEEL_FDE2E_TIMEOUT_MS",
+      "type": "integer",
+      "default": 30000,
+      "description": "Default command HTTP budget in milliseconds (batch_run uses its own budget)."
+    },
+    {
+      "key": "KEEL_FDE2E_ALLOW_ANY_HOST",
+      "type": "boolean",
+      "default": false,
+      "description": "Explicit opt-out of the loopback/*.fde2e.com host allowlist. Required only for an intentional custom deployment."
+    },
+    {
+      "key": "KEEL_FDE2E_CU_STOPCTL",
+      "type": "string",
+      "description": "Absolute path to the local stopctl wrapper used by computer.stop. Without it emergency stop is unavailable."
+    },
+    {
+      "key": "KEEL_FDE2E_CU_STOP_TIMEOUT_MS",
+      "type": "integer",
+      "default": 35000,
+      "description": "Timeout for the stopctl wrapper in milliseconds."
+    }
+  ],
+  "hooks": [],
+  "providers": [],
+  "examples": [
+    {
+      "title": "Verify the binding",
+      "description": "Call computer.bind to confirm the configured profile and whether the CU executor is online.",
+      "snippet": "{\"action\":\"bind\"}"
+    },
+    {
+      "title": "Capture the screen",
+      "description": "Forward one CU command from the closed set; Omni enforces ownership and approvals.",
+      "snippet": "{\"action\":\"run\",\"command\":{\"cmd\":\"observe.capture\",\"mode\":\"ax\"}}"
+    },
+    {
+      "title": "Emergency stop",
+      "description": "Run the local stopctl wrapper; it sets the machine stop flag and reports whether cancellation converged.",
+      "snippet": "{\"action\":\"stop\",\"reason\":\"unexpected input target\"}"
+    }
+  ],
+  "limits": [
+    {
+      "name": "command_allowlist",
+      "value": "19",
+      "description": "The CU closed command set; intent_run is deliberately not exposed in this change."
+    },
+    {
+      "name": "reply_bytes",
+      "value": "262144",
+      "description": "Whole tool result cap; larger replies become a truncated preview."
+    },
+    {
+      "name": "stopctl_output_bytes",
+      "value": "131072",
+      "description": "Bounded stdout/stderr capture from the local stopctl wrapper."
+    }
+  ]
+}

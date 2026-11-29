@@ -71,8 +71,8 @@
 | session-query | 历史会话检索/导出 | `keel.session-query` | in-process | W2 | planned |
 | attachment | 图片附件能力 | `keel.attachment` | in-process | W1 | planned |
 | document | Office→PDF | `keel.document` | sidecar | W3 | planned |
-| computer-use | 桌面操作能力缝 | `keel.computer-use` | sidecar | W2 | planned |
-| browser-use | 浏览器操作能力缝 | `keel.browser-use` | sidecar | W2 | planned |
+| computer-use | 桌面操作能力缝 | `keel.computer-use` | sidecar | W2 | partial（19 命令 MVP；intent_run/MUX/UI 后续） |
+| browser-use | 浏览器操作能力缝 | `keel.browser-use` | sidecar | W2 | delivered |
 | ptc-runtime | 程序化工具调用运行时 | `keel.ptc` | in-process | W2 | planned |
 | sdk | 进程外 SDK（JSON-RPC + 客户端） | `keel.sdk` | in-process | W2 | planned |
 | acp | Agent Client Protocol | `keel.acp` | in-process | W3 | registered |
@@ -108,7 +108,7 @@
 | 社区项目（★） | 能力面 | keel 插件 id | 波次 | 状态 |
 |---|---|---|---|---|
 | V1ki/dsh-plugin-subscriptions（580） | 订阅账号变 LLM provider（OAuth） | `keel.llm.subscription` | W3 | registered |
-| Tencent/BrowserSkill（10,261） | 已登录真实浏览器供 agent 用 | `keel.browser-use`（接 Browser 产品） | W2 | planned |
+| Tencent/BrowserSkill（10,261） | 已登录真实浏览器供 agent 用 | `keel.browser-use`（接 Browser 产品） | W2 | delivered |
 | sixtysevenlf/dsh-blender-plugin（1,941） | Blender 直连（GUI 工具，15 个工具） | `keel.blender` | W3 | registered |
 | volcengine/OpenViking（41,897）/ Tencent/WeKnora（37,053） | 记忆 / RAG 知识库 | `keel.context-memory`（W1，已交付）/ `keel.knowledge`（W3） | W1 / W3 | delivered / registered |
 | dsh-market/dsh-market（11,741）/ LivXue/dsh-plugin-shop（663）/ dshplugin/dsh-plugin-hub（503） | 插件市场（浏览/一键装） | `keel.plugin-market`（索引客户端 W1，已交付；托管 W3） | W1 / W3 | delivered / registered |
@@ -309,7 +309,7 @@
 | `community.poco-ai.agentero-dsh-plugin` | `keel.research.literature` | registered | W3 | — |
 | `community.polang233.dsh-plugin-index` | `keel.plugin-market` | partial | W1 | — |
 | `community.sixtysevenlf.dsh-blender-plugin` | `keel.blender` | registered | W3 | — |
-| `community.Tencent.BrowserSkill` | `keel.browser-use` | planned | W2 | — |
+| `community.Tencent.BrowserSkill` | `keel.browser-use` | delivered | W2 | — |
 | `community.Tencent.WeKnora` | `keel.knowledge` | registered | W3 | — |
 | `community.Totoro-qaq.dsh-plugin-bridge` | `keel.session-migrate` | registered | W3 | — |
 | `community.V1ki.dsh-plugin-subscriptions` | `keel.llm.subscription` | registered | W3 | — |
@@ -320,11 +320,11 @@
 | `dsh.api` | `keel.api` | planned | W1 | `dsh.api` |
 | `dsh.attachment` | `keel.attachment` | planned | W1 | `dsh.attachment` |
 | `dsh.boot` | `keel.plugin-market` | partial | W1 | `dsh.boot` |
-| `dsh.browser-use` | `keel.browser-use` | planned | W2 | `dsh.browser-use` |
+| `dsh.browser-use` | `keel.browser-use` | delivered | W2 | `dsh.browser-use` |
 | `dsh.bundle` | `keel.bundles` | planned | W2 | `dsh.bundle` |
 | `dsh.client` | `keel.client-ui` | planned | W1 | `dsh.client` |
 | `dsh.compaction` | `keel.compaction` | planned | W1 | `dsh.compaction` |
-| `dsh.computer-use` | `keel.computer-use` | planned | W2 | `dsh.computer-use` |
+| `dsh.computer-use` | `keel.computer-use` | partial | W2 | `dsh.computer-use` |
 | `dsh.context` | `keel.context-memory` | partial | W1 | `dsh.context` |
 | `dsh.core` | `keel.core` | planned | W1 | `dsh.core` |
 | `dsh.credentials` | `keel.credentials` | planned | W1 | `dsh.credentials` |
@@ -370,7 +370,9 @@
 | `dsh.workflow` | `keel.workflow` | planned | W2 | `dsh.workflow` |
 | `dsh.workspace` | — | merged | W2 | `dsh.workspace` |
 | `keel.boot` | `keel.boot` | planned | W1 | `dsh.boot` |
+| `keel.browser-use` | `keel.browser-use` | delivered | W2 | `dsh.browser-use` |
 | `keel.cli` | `keel.cli` | planned | W1 | — |
+| `keel.computer-use` | `keel.computer-use` | partial | W2 | `dsh.computer-use` |
 | `keel.context` | `keel.context` | planned | W1 | `dsh.context` |
 | `keel.context-memory` | `keel.context-memory` | delivered | W1 | `dsh.context` |
 | `keel.oar` | `keel.oar` | partial | W3 | — |

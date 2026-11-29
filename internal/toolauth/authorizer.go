@@ -186,6 +186,18 @@ func (a *Authorizer) requirements(ctx context.Context, scope kernel.Scope, princ
 		return a.agentRequirements(ctx, scope, principal, action, key, args)
 	}
 
+	// Official FDE2E device-control tools are approved plugin tools that also
+	// drive a real browser or computer. They need the device key (browser.use /
+	// computer.use) AND plugin.invoke: the device key says the principal may
+	// control the device, plugin.invoke proves the plugin crossed the install
+	// approval boundary. Neither implies the other.
+	if tool == toolsurface.BrowserUse || tool == toolsurface.ComputerUse {
+		return []requirement{
+			{Key: key, Resource: ambient},
+			{Key: access.KeyPluginInvoke, Resource: ambient},
+		}, nil, nil
+	}
+
 	// A named session argument is a resource id. tasks.list addresses a session
 	// directly, so that session is the decision resource (task.read is
 	// session-scoped, so the engine checks the relation). notify.list is

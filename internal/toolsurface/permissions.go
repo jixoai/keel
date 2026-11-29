@@ -32,6 +32,13 @@ const (
 	SpeechTTS     = "speech_tts"
 	SpeechSTT     = "speech_stt"
 	DecisionAsk   = "decision_ask"
+	// BrowserUse and ComputerUse are the published names of the official
+	// FDE2E sidecar tools (change keel-fde2e-bu-cu-plugins). They are not
+	// builtins: the tools only exist while the package is installed, enabled
+	// and approved. Naming them here makes their permission mapping explicit
+	// instead of relying on the unknown-tool plugin.invoke fallback.
+	BrowserUse  = "keel_browser-use_browser"
+	ComputerUse = "keel_computer-use_computer"
 )
 
 // ToolPermission is one (tool, action) -> required permission key declaration.
@@ -44,7 +51,10 @@ type ToolPermission struct {
 }
 
 // toolPermissionCatalog is the runtime tool surface's permission map. It is
-// ordered by tool for review; RequiredKey/Endpoints sort defensively.
+// ordered by tool for review; RequiredKey/Endpoints sort defensively. It covers
+// the eleven builtins, the media/decision tools, the super-agent worker tools
+// and the two official FDE2E plugin tools whose names are fixed by their
+// packages (their actions still only exist while the plugin is installed).
 //
 // Mapping rationale:
 //   - bash executes in the session's sandbox: shell.exec (session resource).
@@ -128,6 +138,20 @@ var toolPermissionCatalog = []ToolPermission{
 	{Tool: SpeechTTS, Key: access.KeyMediaInvoke},
 	{Tool: SpeechSTT, Key: access.KeyMediaInvoke},
 	{Tool: DecisionAsk, Key: access.KeyDecisionAsk},
+
+	// Official FDE2E device-control tools. Every action needs the device key;
+	// toolauth additionally requires plugin.invoke for these two tools.
+	{Tool: BrowserUse, Action: ActionBind, Key: access.KeyBrowserUse},
+	{Tool: BrowserUse, Action: ActionStatus, Key: access.KeyBrowserUse},
+	{Tool: BrowserUse, Action: ActionTargets, Key: access.KeyBrowserUse},
+	{Tool: BrowserUse, Action: ActionRun, Key: access.KeyBrowserUse},
+	{Tool: BrowserUse, Action: ActionStop, Key: access.KeyBrowserUse},
+	{Tool: BrowserUse, Action: ActionResume, Key: access.KeyBrowserUse},
+	{Tool: ComputerUse, Action: ActionBind, Key: access.KeyComputerUse},
+	{Tool: ComputerUse, Action: ActionStatus, Key: access.KeyComputerUse},
+	{Tool: ComputerUse, Action: ActionTargets, Key: access.KeyComputerUse},
+	{Tool: ComputerUse, Action: ActionRun, Key: access.KeyComputerUse},
+	{Tool: ComputerUse, Action: ActionStop, Key: access.KeyComputerUse},
 
 	// Super-agent worker tools (change keel-collab-superagent, task 4.5). They
 	// are product extra tools registered only when the mode is enabled, and
@@ -250,6 +274,8 @@ func knownToolActions() map[string][]string {
 		DecisionAsk:   {""},
 		Report:        {""},
 		Ask:           {""},
+		BrowserUse:    {ActionBind, ActionStatus, ActionTargets, ActionRun, ActionStop, ActionResume},
+		ComputerUse:   {ActionBind, ActionStatus, ActionTargets, ActionRun, ActionStop},
 	}
 }
 

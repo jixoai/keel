@@ -437,6 +437,13 @@ curl -sS "$KEEL_URL/v1/telemetry/status" -H "X-Tenant-ID: $TENANT" | jq .
   审计。`configured=false` 表示租户完全没有 telemetry 段。
 - 旧 `KEEL_TELEMETRY=memory` 仍只启用内存 recorder；OTLP 是否出网只取决于插件是否启用。
 
+## FDE2E BU / CU 插件
+
+`keel.browser-use` / `keel.computer-use` 的协议、配置、凭据、权限与
+stopctl 运维步骤见 [FDE2E-BU-CU-PLUGINS.md](FDE2E-BU-CU-PLUGINS.md)。
+要点：Omni 内部 token 只进宿主环境；BU `stop` 是窗口冻结，CU `stop` 是本机
+stopctl 包装器；两者都需要 `browser.use` / `computer.use` + `plugin.invoke`。
+
 ## 租户 provisioning
 
 `POST /v1/tenants` 是管理员操作，必须带 `Authorization: Bearer <KEEL_ADMIN_KEY>`。

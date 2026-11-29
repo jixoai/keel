@@ -1,0 +1,4 @@
+schema: spec-driven
+created: 2026-11-29
+goal: Two official sidecar plugins that bridge Keel model tools to the FDE2E
+  Omni BU/CU command surface, permission-gated and fail-closed.

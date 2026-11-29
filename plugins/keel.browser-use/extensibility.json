@@ -1,0 +1,84 @@
+{
+  "schema": "keel.plugin-extensibility/1",
+  "plugin": "keel.browser-use",
+  "version": "1.0.0",
+  "summary": "One aggregate browser tool that binds to an FDE2E Omni profile and forwards browser commands, window listing and the browser-window freeze/resume pair.",
+  "slots": [],
+  "contributes": [],
+  "configuration": [
+    {
+      "key": "KEEL_FDE2E_OMNI_URL",
+      "type": "string",
+      "default": "http://127.0.0.1:8788",
+      "description": "Omni base URL. The host must be loopback or *.fde2e.com unless KEEL_FDE2E_ALLOW_ANY_HOST=1."
+    },
+    {
+      "key": "KEEL_FDE2E_PROFILE_ID",
+      "type": "string",
+      "description": "Omni profile id the BU executor is bound to (required for every network action)."
+    },
+    {
+      "key": "KEEL_FDE2E_BOUND_PROFILE_ID",
+      "type": "string",
+      "description": "Session-bound profile header; defaults to KEEL_FDE2E_PROFILE_ID and must equal it."
+    },
+    {
+      "key": "KEEL_FDE2E_INTERNAL_TOKEN",
+      "type": "string",
+      "description": "Secret Omni internal token. Read from the host environment only; never accepted as a tool argument."
+    },
+    {
+      "key": "KEEL_FDE2E_SESSION_KEY",
+      "type": "string",
+      "description": "Omni caller session key (x-omni-session). Also the default freeze target for browser.stop."
+    },
+    {
+      "key": "KEEL_FDE2E_TIMEOUT_MS",
+      "type": "integer",
+      "default": 30000,
+      "description": "Default command HTTP budget in milliseconds (batch/wait commands use their own budget)."
+    },
+    {
+      "key": "KEEL_FDE2E_ALLOW_ANY_HOST",
+      "type": "boolean",
+      "default": false,
+      "description": "Explicit opt-out of the loopback/*.fde2e.com host allowlist. Required only for an intentional custom deployment."
+    }
+  ],
+  "hooks": [],
+  "providers": [],
+  "examples": [
+    {
+      "title": "Verify the binding",
+      "description": "Call browser.bind to confirm the configured profile and whether the BU executor is online.",
+      "snippet": "{\"action\":\"bind\"}"
+    },
+    {
+      "title": "Open a page",
+      "description": "Forward one browser command; Omni handles executor routing and ownership.",
+      "snippet": "{\"action\":\"run\",\"command\":{\"cmd\":\"open\",\"url\":\"https://example.com\"}}"
+    },
+    {
+      "title": "Freeze the session's windows",
+      "description": "Stop browser automation without closing the browser; requires the caller session key or explicit windowIds.",
+      "snippet": "{\"action\":\"stop\",\"reason\":\"observed a compliance red line\"}"
+    }
+  ],
+  "limits": [
+    {
+      "name": "command_allowlist",
+      "value": "24",
+      "description": "Only the documented browser commands that the Omni cloud surface accepts; the seven BU-reserved window/mailbox commands are refused locally."
+    },
+    {
+      "name": "reply_bytes",
+      "value": "262144",
+      "description": "Whole tool result cap; larger replies become a truncated preview."
+    },
+    {
+      "name": "image_bytes",
+      "value": "4096",
+      "description": "Base64 image payloads above this bound are replaced by an elided marker and their byte count."
+    }
+  ]
+}

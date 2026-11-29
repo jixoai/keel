@@ -1,0 +1,46 @@
+id: keel.computer-use
+version: 1.0.0
+kind: sidecar
+layer: provider
+description: "Official FDE2E Computer Use plugin: one aggregate computer tool over the documented Omni command surface plus a local stopctl emergency stop, permission-gated and fail-closed."
+engines:
+  keel: ">=0.1.0 <1.0.0"
+provides:
+  tools:
+    - computer
+extensibility:
+  doc: EXTENSIBILITY.md
+  schema: extensibility.json
+permissions:
+  # The sidecar makes its own outbound requests to the operator-configured Omni
+  # server. Loopback is local development/factory; *.fde2e.com is the official
+  # deployment surface. The runtime enforces the same allowlist before it sends
+  # the internal token.
+  net:
+    - 127.0.0.1
+    - localhost
+    - fde2e.com
+    - "*.fde2e.com"
+  secrets:
+    - KEEL_FDE2E_INTERNAL_TOKEN
+  # `computer.stop` executes an operator-provided local wrapper. There is no
+  # host-mediated exec permission in the plugin model (honest boundary); the
+  # wrapper path is host config and the child environment excludes the bridge
+  # token. No fs permission is claimed because the sidecar never opens files
+  # itself.
+entry:
+  # Node >= 20 must be on PATH (the sidecar loader passes the host PATH
+  # through). The script is plain ESM with no dependencies.
+  command:
+    - node
+    - sidecar.mjs
+  env:
+    - KEEL_FDE2E_OMNI_URL
+    - KEEL_FDE2E_PROFILE_ID
+    - KEEL_FDE2E_BOUND_PROFILE_ID
+    - KEEL_FDE2E_INTERNAL_TOKEN
+    - KEEL_FDE2E_SESSION_KEY
+    - KEEL_FDE2E_TIMEOUT_MS
+    - KEEL_FDE2E_ALLOW_ANY_HOST
+    - KEEL_FDE2E_CU_STOPCTL
+    - KEEL_FDE2E_CU_STOP_TIMEOUT_MS

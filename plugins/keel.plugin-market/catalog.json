@@ -1,6 +1,6 @@
 {
   "schema": "keel.plugin-market.catalog/1",
-  "generatedAt": "2026-11-23",
+  "generatedAt": "2026-11-29",
   "sources": [
     {
       "kind": "dsh-official",
@@ -92,6 +92,65 @@
       "wave": "W1",
       "dshGroups": [
         "dsh.context"
+      ]
+    },
+    {
+      "id": "keel.browser-use",
+      "name": "浏览器操作（keel.browser-use）",
+      "summary": "官方 FDE2E Browser Use 插件（sidecar）：一个 browser 聚合工具，经 Omni 文档化命令面验证 profile、列窗口、发送浏览器命令并冻结/解冻浏览器窗口。",
+      "capabilities": [
+        "browser-use",
+        "fde2e",
+        "browser",
+        "freeze"
+      ],
+      "source": {
+        "kind": "keel-official",
+        "url": "https://github.com/jixoai/keel/tree/main/plugins/keel.browser-use",
+        "path": "plugins/keel.browser-use"
+      },
+      "dshPackages": [],
+      "coverage": {
+        "covered": true,
+        "status": "delivered",
+        "keelPluginId": "keel.browser-use",
+        "tools": [
+          "keel_browser-use_browser"
+        ]
+      },
+      "wave": "W2",
+      "dshGroups": [
+        "dsh.browser-use"
+      ]
+    },
+    {
+      "id": "keel.computer-use",
+      "name": "电脑操作（keel.computer-use）",
+      "summary": "官方 FDE2E Computer Use 插件（sidecar）：一个 computer 聚合工具，经 Omni 文档化命令面发送 CU 命令，并用受控机本地 stopctl 包装器提供急停。",
+      "capabilities": [
+        "computer-use",
+        "fde2e",
+        "cua",
+        "emergency-stop"
+      ],
+      "source": {
+        "kind": "keel-official",
+        "url": "https://github.com/jixoai/keel/tree/main/plugins/keel.computer-use",
+        "path": "plugins/keel.computer-use"
+      },
+      "dshPackages": [],
+      "coverage": {
+        "covered": true,
+        "status": "partial",
+        "keelPluginId": "keel.computer-use",
+        "tools": [
+          "keel_computer-use_computer"
+        ],
+        "note": "19-command CU MVP delivered (bind/status/targets/run/stop); intent_run, MUX/principal and a UI surface are follow-ups."
+      },
+      "wave": "W2",
+      "dshGroups": [
+        "dsh.computer-use"
       ]
     },
     {
@@ -607,10 +666,12 @@
       },
       "dshPackages": [],
       "coverage": {
-        "covered": false,
-        "status": "planned",
+        "covered": true,
+        "status": "delivered",
         "keelPluginId": "keel.browser-use",
-        "tools": []
+        "tools": [
+          "keel_browser-use_browser"
+        ]
       },
       "wave": "W2",
       "dshGroups": []
@@ -832,10 +893,12 @@
         "browser-use"
       ],
       "coverage": {
-        "covered": false,
-        "status": "planned",
+        "covered": true,
+        "status": "delivered",
         "keelPluginId": "keel.browser-use",
-        "tools": []
+        "tools": [
+          "keel_browser-use_browser"
+        ]
       },
       "wave": "W2",
       "dshGroups": [
@@ -1028,10 +1091,13 @@
         "computer-use"
       ],
       "coverage": {
-        "covered": false,
-        "status": "planned",
+        "covered": true,
+        "status": "partial",
         "keelPluginId": "keel.computer-use",
-        "tools": []
+        "tools": [
+          "keel_computer-use_computer"
+        ],
+        "note": "19-command CU MVP delivered (bind/status/targets/run/stop); intent_run, MUX/principal and a UI surface are follow-ups."
       },
       "wave": "W2",
       "dshGroups": [

@@ -575,8 +575,10 @@ var idPattern = regexp.MustCompile(`^[a-z][a-z0-9._-]{1,63}$`)
 // the id grammar plus ':' so capability ids (cap:foo) are expressible.
 var namePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
 
-// hostPattern bounds a net permission entry to hostname-shaped text.
-var hostPattern = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9.*-]{0,126})(:[0-9]{1,5})?$`)
+// hostPattern bounds a net permission entry to hostname-shaped text. A leading
+// `*.` declares a subdomain wildcard (the permission policy already implements
+// that grammar); `api-*.example.com` remains an in-label wildcard.
+var hostPattern = regexp.MustCompile(`^(\*\.)?[A-Za-z0-9]([A-Za-z0-9.*-]{0,126})(:[0-9]{1,5})?$`)
 
 // secretPattern mirrors the secret-name grammar of the settings surface
 // (internal/harnessapi/settings.go): a manifest cannot reference a secret name

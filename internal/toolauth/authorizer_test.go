@@ -180,6 +180,57 @@ func TestAuthorizeKeysUseThePermissionRegistry(t *testing.T) {
 	}
 }
 
+func TestOfficialDeviceToolsRequirePluginInvokeAndDeviceKey(t *testing.T) {
+	cases := []struct {
+		name   string
+		tool   string
+		arg    string
+		device string
+	}{
+		{"browser-run", toolsurface.BrowserUse, `{"action":"run","command":{"cmd":"open"}}`, access.KeyBrowserUse},
+		{"browser-stop", toolsurface.BrowserUse, `{"action":"stop","reason":"x"}`, access.KeyBrowserUse},
+		{"computer-run", toolsurface.ComputerUse, `{"action":"run","command":{"cmd":"meta.capabilities"}}`, access.KeyComputerUse},
+		{"computer-unknown-action", toolsurface.ComputerUse, `{"action":"teleport"}`, access.KeyComputerUse},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			fake := &fakeAccess{principal: access.Principal{TenantID: testTenant, AccountID: testAccount}}
+			auth := newTestAuthorizer(t, fake)
+			if err := auth.AuthorizeToolCall(context.Background(), testScope, call(test.tool, test.arg)); err != nil {
+				t.Fatalf("authorize: %v", err)
+			}
+			if len(fake.authorized) != 2 {
+				t.Fatalf("authorize calls = %d, want 2 (plugin.invoke + %s): %+v", len(fake.authorized), test.device, fake.authorized)
+			}
+			if fake.authorized[0].Key != test.device || fake.authorized[1].Key != access.KeyPluginInvoke {
+				t.Fatalf("keys = %q, %q; want %q, %q", fake.authorized[0].Key, fake.authorized[1].Key, test.device, access.KeyPluginInvoke)
+			}
+			for _, got := range fake.authorized {
+				if got.Resource.Type != "session" || got.Resource.ID != testSession.String() {
+					t.Fatalf("resource = %+v, want the ambient session", got.Resource)
+				}
+			}
+		})
+	}
+}
+
+func TestOfficialDeviceToolDeniedWithoutDeviceKey(t *testing.T) {
+	desired := access.KeyBrowserUse + "/" + testSession.String()
+	fake := &fakeAccess{
+		principal: access.Principal{TenantID: testTenant, AccountID: testAccount},
+		decisions: map[string]access.Decision{
+			desired: {Allow: false, Key: access.KeyBrowserUse, Reason: access.ReasonMissingKey,
+				Detail: "principal holds plugin.invoke but not browser.use"},
+		},
+	}
+	auth := newTestAuthorizer(t, fake)
+	refusal := wantAccessError(t, auth.AuthorizeToolCall(context.Background(), testScope,
+		call(toolsurface.BrowserUse, `{"action":"status"}`)), agent.ToolAccessPermissionDenied)
+	if refusal.Key != access.KeyBrowserUse {
+		t.Fatalf("refusal key = %q, want %q", refusal.Key, access.KeyBrowserUse)
+	}
+}
+
 func TestCreationInstallNeedsLifecycleKey(t *testing.T) {
 	denied := access.KeyPluginLifecycleInstall + "/" + testSession.String()
 	fake := &fakeAccess{
@@ -537,7 +588,13 @@ func TestEveryDeclaredToolAuthorizes(t *testing.T) {
 			if len(fake.authorized) == 0 {
 				t.Fatalf("%s.%s reached no authorization decision", entry.Tool, entry.Action)
 			}
-			if fake.authorized[0].Key != entry.Key {
+			// The two official FDE2E device tools require plugin.invoke AND
+			// their device key; every other declared tool needs its one key.
+			if entry.Tool == toolsurface.BrowserUse || entry.Tool == toolsurface.ComputerUse {
+				if len(fake.authorized) != 2 || fake.authorized[0].Key != entry.Key || fake.authorized[1].Key != access.KeyPluginInvoke {
+					t.Fatalf("%s.%s decisions = %+v, want %s then plugin.invoke", entry.Tool, entry.Action, fake.authorized, entry.Key)
+				}
+			} else if fake.authorized[0].Key != entry.Key {
 				t.Fatalf("%s.%s key = %q, want %q", entry.Tool, entry.Action, fake.authorized[0].Key, entry.Key)
 			}
 		})

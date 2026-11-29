@@ -71,6 +71,13 @@ const (
 	ActionValidate   = "validate"
 	ActionInstall    = "install"
 	ActionRemove     = "remove"
+	// Official FDE2E browser/computer plugin actions (change
+	// keel-fde2e-bu-cu-plugins). They are not builtin tools: the two tools are
+	// published by approved sidecar plugins, and these action names only make
+	// their permission declarations explicit.
+	ActionBind    = "bind"
+	ActionTargets = "targets"
+	ActionStop    = "stop"
 )
 
 // Typed error codes carried in a failed tool result's structured content.

@@ -75,6 +75,7 @@ func TestRegistryCoversAcceptanceSurface(t *testing.T) {
 		KeyMCPRead, KeyMCPUse, KeySkillRead, KeySkillManage,
 		KeyNotificationRead, KeyNotificationWrite,
 		KeyShellExec, KeyTaskRead, KeyTaskWrite, KeyApprovalRead, KeyApprovalWrite, KeyDecisionAsk,
+		KeyBrowserUse, KeyComputerUse,
 	}
 	for _, key := range required {
 		if err := ValidateKey(key); err != nil {

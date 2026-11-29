@@ -78,6 +78,8 @@ var builtinGroups = []BuiltinGroup{
 		{Key: KeyModelInvoke, Scope: ScopeTenant},
 		{Key: KeyPluginRead, Scope: ScopeTenant},
 		{Key: KeyPluginInvoke, Scope: ScopeTenant},
+		{Key: KeyBrowserUse, Scope: ScopeTenant},
+		{Key: KeyComputerUse, Scope: ScopeTenant},
 		// Creation install/remove are the lifecycle writes; the preset carries
 		// them so a bot can ask, while only a human may answer (a bot key is
 		// refused at the approval handler).

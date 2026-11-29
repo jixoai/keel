@@ -130,6 +130,14 @@ const (
 	KeyBoardRead   = "board.read"
 	KeyBoardWrite  = "board.write"
 	KeyBoardManage = "board.manage"
+
+	// Real-device control (change keel-fde2e-bu-cu-plugins). These are
+	// deliberately separate from plugin.invoke: plugin.invoke proves the
+	// plugin was installed through the approval boundary, while these keys
+	// authorize driving a real browser or computer. A tenant admin can revoke
+	// device control without uninstalling the plugin.
+	KeyBrowserUse  = "browser.use"
+	KeyComputerUse = "computer.use"
 )
 
 // Risk classifies how dangerous a key is. The UI uses it to add friction to a
@@ -305,6 +313,8 @@ var keyCatalog = []KeySpec{
 	key(KeyApprovalRead, "Ask a human for input", RiskNormal, RelationViewer, resourceScopes...),
 	key(KeyApprovalWrite, "Request human approvals", RiskHigh, RelationEditor, resourceScopes...),
 	key(KeyDecisionAsk, "Ask decision models", RiskHigh, RelationViewer, resourceScopes...),
+	key(KeyBrowserUse, "Control web browsers", RiskHigh, RelationNone, tenantScopes...),
+	key(KeyComputerUse, "Control desktop computers", RiskHigh, RelationNone, tenantScopes...),
 
 	// Secrets.
 	key(KeySecretReadMetadata, "Read secret metadata", RiskNormal, RelationNone, tenantScopes...),

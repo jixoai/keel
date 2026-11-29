@@ -1,0 +1,228 @@
+# Evidence: keel-fde2e-bu-cu-plugins
+
+Base: `origin/main` at `2e7c1790` (branch `feat/fde2e-bu-cu-plugins`, worktree
+`/tmp/keel-fde2e-plugins`). All commands below were run from that worktree on
+2026-11-29 (darwin/arm64, Go 1.27.4, Node v22.23.3, openspec 1.12.0).
+
+## 0. Discovery references (read-only)
+
+- Keel plugin contract:
+  `openspec/specs/plugin-system/spec.md`, `plugin-architecture/spec.md`,
+  `plugin-commands/spec.md`, `internal/pluginpkg/manifest.go`,
+  `internal/harnessext/plugin_sidecar.go`, `internal/harnessext/plugin_permissions.go`,
+  `internal/toolsurface/permissions.go`, `internal/toolauth/authorizer.go`.
+- Omni integration reference (read-only):
+  `/Users/kzf/Development/GitHub/jixoai/fde2e/fde2e-omni-v1/docs/executor-contract.md`
+  (`/executor` WSS, `/api/cmd`, close codes 4000/4010/4011, 1 BU + 1 CU surface);
+  `docs/cu-executor-contract.md` (19 CU commands, 9 side-effect commands,
+  `hello kind=cu`, no remote stop);
+  `hermes-agent-plugins/plugins/fde2e_omni/client.py` (`bridge_cmd` →
+  `POST /api/cmd`; `bridge_status` → `GET /api/bridge/status`; headers
+  `x-omni-internal`, `x-omni-bound-profile`, `x-omni-session`; command families).
+- CUA local stop: `fde2e-cu-v0/src/fde2e_cu/safety/stopctl.py` and
+  `stopgate.py` (stop flag + intent cancellation; `stop` prints JSON; `status`
+  prints a pretty JSON object).
+- No pre-existing Keel BU/CU implementation: `grep -rniE
+  "browser-use|computer-use" plugins internal cmd` found only the W2 `planned`
+  coverage rows, now updated.
+
+## 1. Formatting and static checks
+
+```text
+$ gofmt -l internal/access internal/toolsurface internal/toolauth internal/pluginpkg internal/harnessext
+exit=0
+(no output: all files formatted)
+
+$ go vet ./internal/access ./internal/toolsurface ./internal/toolauth ./internal/pluginpkg ./internal/harnessext
+exit=0
+(no output)
+```
+
+## 2. Go tests (affected packages)
+
+```text
+$ go test ./internal/access ./internal/toolsurface ./internal/toolauth ./internal/pluginpkg ./internal/harnessext -count=1
+exit=0
+ok   github.com/jixoai/keel/internal/access       0.106s
+ok   github.com/jixoai/keel/internal/toolsurface  0.225s
+ok   github.com/jixoai/keel/internal/toolauth     0.462s
+ok   github.com/jixoai/keel/internal/pluginpkg    0.284s
+ok   github.com/jixoai/keel/internal/harnessext   7.767s
+```
+
+Additional affected consumers:
+
+```text
+$ go test ./internal/host ./internal/harnessapi -count=1
+exit=0
+ok   github.com/jixoai/keel/internal/host        0.389s
+ok   github.com/jixoai/keel/internal/harnessapi  2.753s
+```
+
+Focused evidence:
+
+```text
+$ go test ./internal/harnessext -run TestFDE2E -v -count=1
+exit=0
+=== RUN   TestFDE2EBrowserUsePluginAgainstFakeOmni
+--- PASS: TestFDE2EBrowserUsePluginAgainstFakeOmni (0.16s)
+=== RUN   TestFDE2EComputerUsePluginFailsClosedWithoutStopctl
+--- PASS: TestFDE2EComputerUsePluginFailsClosedWithoutStopctl (0.11s)
+PASS
+ok   github.com/jixoai/keel/internal/harnessext 0.876s
+
+$ go test ./internal/pluginpkg -run 'TestOfficialPluginsPassTheReleaseGate|TestFDE2EPluginPackages' -v -count=1
+exit=0
+=== RUN   TestFDE2EPluginPackages
+=== RUN   TestFDE2EPluginPackages/keel.browser-use
+=== RUN   TestFDE2EPluginPackages/keel.computer-use
+--- PASS: TestFDE2EPluginPackages (0.01s)
+    --- PASS: TestFDE2EPluginPackages/keel.browser-use (0.00s)
+    --- PASS: TestFDE2EPluginPackages/keel.computer-use (0.00s)
+=== RUN   TestOfficialPluginsPassTheReleaseGate
+--- PASS: TestOfficialPluginsPassTheReleaseGate (0.01s)
+PASS
+ok   github.com/jixoai/keel/internal/pluginpkg 0.116s
+```
+
+Note: `internal/servicehost` is not modified by this change. Its
+`TestApplyModelsKeepsTheWorkerClaiming` is a pre-existing timing flake: the
+fake model endpoint fails the first turn quickly, so a poll may miss the
+transient owner. Evidence on 2026-11-29:
+- `origin/main` archive (`/tmp/keel-baseline`), isolated test 5x:
+  `ok, FAIL, FAIL, ok, ok`.
+- this worktree, isolated test 5x: `ok, ok, ok, ok, ok`.
+So the intermittent failure is not introduced by this diff.
+
+## 3. Node sidecar tests (fakes; no external BU/CU process)
+
+```text
+$ node --test plugins/keel.browser-use/browser.test.mjs plugins/keel.computer-use/computer.test.mjs
+exit=0
+1..30
+# tests 30
+# suites 0
+# pass 30
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1265.147791
+```
+
+The suites cover: manifest/action closed sets, bind/status header and body
+shape, browser/CU allowlists, cross-domain rejection, reserved command
+rejection, `intent_run` rejection, freeze/unfreeze, missing configuration,
+custom-host policy, upstream error preservation, output elision/truncation,
+CU scope failure isolation, local stopctl success/failure/missing, and the real
+stdio JSON-RPC sidecar process.
+
+## 4. Manual sidecar smoke (real process, unconfigured)
+
+```text
+$ cd plugins/keel.browser-use
+$ printf '%s\n' \
+    '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2026-11-07"}}' \
+    '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' \
+    '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"browser","arguments":{"action":"bind"}}}' \
+  | env -u KEEL_FDE2E_PROFILE_ID -u KEEL_FDE2E_INTERNAL_TOKEN node sidecar.mjs
+exit=0
+```
+
+Key output (line 2): one tool named `browser`, inputSchema action enum
+`bind,status,targets,run,stop,resume`. Line 3 (stderr diagnostic plus result):
+
+```json
+[keel.browser-use] action bind failed: E_NOT_CONFIGURED
+{"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"{\"ok\":false,\"code\":\"E_NOT_CONFIGURED\",\"message\":\"FDE2E bridge is not configured; missing KEEL_FDE2E_PROFILE_ID, KEEL_FDE2E_INTERNAL_TOKEN\",\"retryable\":false,\"missing\":[\"KEEL_FDE2E_PROFILE_ID\",\"KEEL_FDE2E_INTERNAL_TOKEN\"]}"}],"structuredContent":{"ok":false,"code":"E_NOT_CONFIGURED","message":"FDE2E bridge is not configured; missing KEEL_FDE2E_PROFILE_ID, KEEL_FDE2E_INTERNAL_TOKEN","retryable":false,"missing":["KEEL_FDE2E_PROFILE_ID","KEEL_FDE2E_INTERNAL_TOKEN"]},"isError":true}}
+```
+
+CU smoke (same shape, `action:"stop"`, no stopctl):
+
+```text
+$ cd plugins/keel.computer-use
+$ printf '%s\n' ... '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"computer","arguments":{"action":"stop"}}}' \
+  | env -u KEEL_FDE2E_PROFILE_ID -u KEEL_FDE2E_INTERNAL_TOKEN -u KEEL_FDE2E_CU_STOPCTL node sidecar.mjs
+exit=0
+```
+
+Key output:
+
+```json
+[keel.computer-use] action stop failed: E_NOT_CONFIGURED
+{"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"{\"ok\":false,\"code\":\"E_NOT_CONFIGURED\",\"message\":\"computer.stop needs the local stopctl wrapper; set KEEL_FDE2E_CU_STOPCTL to an executable on the controlled machine\",\"retryable\":false,\"missing\":[\"KEEL_FDE2E_CU_STOPCTL\"]}"}],"structuredContent":{"ok":false,"code":"E_NOT_CONFIGURED","message":"computer.stop needs the local stopctl wrapper; set KEEL_FDE2E_CU_STOPCTL to an executable on the controlled machine","retryable":false,"missing":["KEEL_FDE2E_CU_STOPCTL"]},"isError":true}}
+```
+
+## 5. Catalog and OpenSpec
+
+```text
+$ node scripts/plugin-catalog.mjs --check
+exit=0
+plugin-catalog: OK (105 entries, §A/§B/§C mapped, §H current)
+
+$ openspec validate keel-fde2e-bu-cu-plugins --strict
+exit=0
+Change 'keel-fde2e-bu-cu-plugins' is valid
+
+$ openspec validate --specs --strict
+exit=0
+Totals: 50 passed, 0 failed (50 items)
+
+$ git diff --check
+exit=0
+(no output)
+```
+
+## 6. Files changed
+
+Tracked:
+- `internal/access/keys.go`, `internal/access/builtin.go`,
+  `internal/access/keys_test.go`
+- `internal/toolsurface/surface.go`, `internal/toolsurface/permissions.go`,
+  `internal/toolsurface/fde2e_test.go`
+- `internal/toolauth/authorizer.go`, `internal/toolauth/authorizer_test.go`
+- `internal/pluginpkg/manifest.go`, `internal/pluginpkg/fde2e_plugins_test.go`
+- `internal/harnessext/fde2e_plugins_test.go`
+- `plugins/COVERAGE.md`, `plugins/keel.plugin-market/catalog.json`
+- `docs/RUNBOOK.md`, `docs/FDE2E-BU-CU-PLUGINS.md`
+- `openspec/changes/keel-fde2e-bu-cu-plugins/**`
+
+New packages:
+- `plugins/keel.browser-use/{plugin.yaml,extensibility.json,EXTENSIBILITY.md,README.md,sidecar.mjs,bridge-core.mjs,browser.test.mjs}`
+- `plugins/keel.computer-use/{plugin.yaml,extensibility.json,EXTENSIBILITY.md,README.md,sidecar.mjs,bridge-core.mjs,computer.test.mjs}`
+
+## 7. Independent P0/P1 review
+
+P0: none found.
+
+P1 fixed during review:
+- PG `TestEveryToolWithoutGrantIsDenied` expects the refusal key to be the
+  catalog entry's key. The two-key device tools now check the device key first
+  and `plugin.invoke` second, so the model-visible denial matches the declared
+  key while both remain required.
+- Upstream response bodies are now read through a streaming 8 MiB cap instead of
+  `response.text()` before validation (no unbounded allocation on a misbehaving
+  Omni).
+- The CU stop reason is passed as `--reason=<value>` (one argv element), so a
+  reason starting with `-` cannot be reinterpreted as a stopctl option; no shell
+  is used.
+- The bridge credential is redacted from any tool result (including nested
+  strings and upstream error echoes); the stopctl child environment drops both
+  the Keel and legacy Omni token names.
+- The CU catalog row is marked `partial` (19-command MVP; no `intent_run`, MUX
+  or UI) instead of overclaiming `delivered`.
+- The computer package no longer declares a misleading `permissions.fs:
+  [plugin-data]`; it has no fs permission because it opens no files.
+- The manifest `permissions.net` validator accepts the `*.suffix` grammar the
+  permission policy already implements; the packages declare loopback,
+  `fde2e.com` and `*.fde2e.com`, matching the runtime allowlist.
+
+Residual risks documented, not silently accepted:
+- The internal plugin bridge (`/v1/plugins/{id}/bridge/call`) keeps its existing
+  `plugin.invoke` + `permissions.tools` model; it has no session principal, so
+  principal-aware device-key enforcement there is a follow-up (see design §11).
+- CU `stop` is a machine-local stopctl wrapper; Keel must run on the machine or
+  the wrapper must safely reach it. This is the Omni contract boundary.
+- `TestApplyModelsKeepsTheWorkerClaiming` in `internal/servicehost` is a
+  pre-existing timing flake (see the note above); this change does not modify
+  that package.
