@@ -21,6 +21,9 @@ Local first-boot smoke (macOS, isolated KEEL_HOME, no KEEL_DSN)
     defaultModel=fake/fake (legacy local model fallback)
     tools=13, permissions=56 (all tenant-scope keys)
   log: "owner bot provisioned bot=owner ..."
+  owner bot key issued + POST /v1/bots/owner/invoke          201
+  session events                                              user.message -> assistant.message -> run.finished(done)
+    payload.agentId=owner, provider=fake
 
 OpenSpec
   openspec validate owner-bot-bootstrap --strict             valid
