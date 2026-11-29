@@ -5,9 +5,9 @@ package sqliteadapter
 //   - the control database holds the tenant registry and the catalog that maps
 //     a tenant to its database file (and future cell);
 //   - each tenant database holds that tenant's sessions, events, checkpoints,
-//     task cards and submissions. All rows that must be atomic with each other
-//     live in the same tenant file, so an append/checkpoint/task transaction
-//     never crosses files.
+//     task cards, submissions and run-queue rows. All rows that must be atomic
+//     with each other live in the same tenant file, so an
+//     append/checkpoint/task/claim transaction never crosses files.
 //
 // The two schemas carry distinct PRAGMA application_id values, so opening one
 // as the other is refused instead of silently mixing tenants into a control
@@ -62,8 +62,11 @@ var controlSpec = schemaSpec{
 var tenantSpec = schemaSpec{
 	name:          "tenant",
 	applicationID: 0x4B454C54, // "KELT"
-	version:       1,
-	migrations:    []migration{{version: 1, statements: tenantSchemaV1}},
+	version:       2,
+	migrations: []migration{
+		{version: 1, statements: tenantSchemaV1},
+		{version: 2, statements: tenantSchemaV2},
+	},
 	requiredTables: []string{
 		"schema_migrations",
 		"tenant_meta",
@@ -73,6 +76,7 @@ var tenantSpec = schemaSpec{
 		"checkpoint_requests",
 		"submissions",
 		"task_cards",
+		"runs",
 	},
 }
 
@@ -262,4 +266,71 @@ var tenantSchemaV1 = []string{
 
 	`CREATE INDEX IF NOT EXISTS task_cards_session
 		ON task_cards (tenant_id, session_id, updated_at DESC)`,
+}
+
+// tenantSchemaV2 adds the tenant-local run queue and the session mark the
+// native run path reads.
+//
+// runs is the queue's durable truth, mirroring PostgreSQL's runs row for the
+// fields internal/store/runs.go, resume.go, ready.go and supervision.go use:
+//
+//   - status is queued|pending|running|done|failed; it is plain TEXT with no
+//     CHECK, exactly like PostgreSQL, so an unexpected status is a typed
+//     RequeueRun error rather than a constraint violation.
+//   - lease_until/owner/owner_epoch are the lease marks. This slice's legacy
+//     claim/renew writes lease_until only; owner/owner_epoch are present so the
+//     kernel's fenced lease mirror has the same shape when it is ported.
+//   - attempts is the durable attempt count. maxAttempts is deliberately NOT a
+//     column: the PG API passes it per FinishRun call and never persists it, so
+//     a column here would create a second, possibly stale, budget.
+//   - cursor_seq is the read watermark; last_error keeps the failure text.
+//   - pending_input is the durable "unread input" flag RequeueRun sets.
+//   - queue_seq is the placement FIFO key. Placement admission/promotion is not
+//     in this slice, so nothing assigns it yet; the nullable column and its
+//     partial index exist so the queue there does not need a schema rewrite.
+//
+// The indexes cover the three readers the methods have: the claim candidate
+// (status,updated_at), expired-lease takeover (status,lease_until), the pending
+// depth count, the supervisor's (updated_at,tenant_id,session_id) keyset scan
+// and the queued FIFO.
+//
+// sessions.state_owner is the external-session mark EnqueueRun refuses and a
+// claim must never return. It defaults to 'keel' (the native owner), so every
+// pre-existing row keeps native semantics after the ALTER.
+var tenantSchemaV2 = []string{
+	`ALTER TABLE sessions ADD COLUMN state_owner TEXT NOT NULL DEFAULT 'keel'`,
+
+	`CREATE TABLE IF NOT EXISTS runs (
+		tenant_id     TEXT NOT NULL,
+		session_id    TEXT NOT NULL,
+		status        TEXT NOT NULL DEFAULT 'pending',
+		lease_until   INTEGER,
+		owner         TEXT,
+		owner_epoch   INTEGER NOT NULL DEFAULT 0,
+		attempts      INTEGER NOT NULL DEFAULT 0,
+		cursor_seq    INTEGER NOT NULL DEFAULT 0,
+		pending_input INTEGER NOT NULL DEFAULT 0,
+		last_error    TEXT,
+		queue_seq     INTEGER,
+		created_at    INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		updated_at    INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		PRIMARY KEY (tenant_id, session_id)
+	)`,
+
+	`CREATE INDEX IF NOT EXISTS runs_claim
+		ON runs (tenant_id, status, updated_at)`,
+
+	`CREATE INDEX IF NOT EXISTS runs_lease_reclaim
+		ON runs (tenant_id, status, lease_until)`,
+
+	`CREATE INDEX IF NOT EXISTS runs_pending_depth
+		ON runs (tenant_id, status)
+		WHERE status = 'pending'`,
+
+	`CREATE INDEX IF NOT EXISTS runs_supervisor
+		ON runs (tenant_id, updated_at, session_id)`,
+
+	`CREATE INDEX IF NOT EXISTS runs_queued_fifo
+		ON runs (tenant_id, queue_seq)
+		WHERE status = 'queued'`,
 }

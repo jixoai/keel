@@ -119,6 +119,44 @@ and `row_number` work; `$n` binds by number; the JSON `?` operator does not.
   state and never write the primary SQLite file. The first slice does not
   implement plugin execution, but the layout does not assume one shared file.
 
+### 2.4.2 Runs, queue and leases on SQLite (tenant-local)
+
+- The run row lives in the tenant file (`runs`), next to the session, event and
+  task rows it must be atomic with. Times are INTEGER Unix microseconds; UUIDs
+  are TEXT; `tenant_id` leads the primary key and every index. The schema
+  mirrors PostgreSQL's run columns used by `internal/store/runs.go`,
+  `resume.go`, `ready.go` and `supervision.go`: status, lease_until,
+  owner/owner_epoch, attempts, cursor_seq, pending_input, last_error,
+  created_at/updated_at, plus the placement FIFO key `queue_seq`.
+- `maxAttempts` is not a column. PostgreSQL passes it per `FinishRun` call and
+  never persists it; storing it would create a second, stale budget. `attempts`
+  is the durable count and `expectedAttempts` fences a stale/zombie attempt.
+- Every claim/lease transition (`ClaimRun`, `RenewLease`, `FinishRun`,
+  `FinishRunAfter`, `RequeueRun`, `CancelQueuedRun`, `ParkRun`) is one
+  `BEGIN IMMEDIATE` transaction on one tenant file. SQLite's writer lock
+  serializes the authoritative predicate re-check and the update, so the
+  implementation does not emulate `FOR UPDATE SKIP LOCKED` with an unsafe
+  read-then-write.
+- PostgreSQL's `ClaimRun`, `CountPendingRuns` and `ListSupervisorRuns` are
+  global operator readers with no tenant predicate. SQLite has one file per
+  tenant, so those three are explicit global scans: the control catalog names
+  the initialized tenant files, each file is read separately, and no
+  transaction spans files. Claim fairness is preserved by taking each file's
+  oldest claimable row and merging by `(updated_at, tenant_id, session_id)`;
+  the candidate read is only a hint and the claim re-verifies status/lease
+  inside the write transaction. The lists are merged per file with a LIMIT and
+  then sorted/truncated, which preserves the global top-N and keyset
+  pagination.
+- `CountPendingRuns` sums each initialized tenant file. A missing initialized
+  tenant file is refused (data loss), not treated as an empty queue.
+- Still `ErrUnsupported` in SQLite: the kernel's fenced lease authority on the
+  session row, placement admission/promotion (the code that assigns
+  `queue_seq` and enforces group fairness/slots), the supervisor's event-JSON
+  counters (`ResumeAttemptCount`, `AutoResumeCount`, `EscalationCount`,
+  `LatestSelection`), and blobs/task_events. A lite deployment can use the
+  store run queue, but the full kernel/supervisor recovery loop is not claimed
+  until those slices land.
+
 ### 2.5 Board and superagent
 
 - Board plugin: `storage.Capabilities` is the only dialect knowledge. A

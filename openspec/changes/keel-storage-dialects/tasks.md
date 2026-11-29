@@ -109,14 +109,33 @@
       creating a fresh one. The default tenant directory is control-specific
       (`<control-db-path>.tenants`); tenant connections are capped at 2 and use
       ~2 MiB page cache per connection.
-      No runs/blobs/task_events yet; the `cell` column is always 'default'
+      **Progress (runs/queue/lease subset, feat/storage-sqlite-runs):** tenant
+      schema v2 (appended, v1 untouched) adds `sessions.state_owner` (default
+      `'keel'`) and the `runs` table used by `internal/store/runs.go`,
+      `resume.go`, `ready.go` and `supervision.go`: `tenant_id`, `session_id`,
+      `status`, `lease_until`, `owner`/`owner_epoch`, `attempts`, `cursor_seq`,
+      `pending_input`, `last_error`, `queue_seq`, `created_at`, `updated_at`;
+      PK `(tenant_id, session_id)`, no status CHECK (mirrors PG's TEXT status),
+      INTEGER Unix-microsecond times, TEXT UUIDs. Indexes: `runs_claim`
+      (tenant,status,updated_at), `runs_lease_reclaim`
+      (tenant,status,lease_until), partial `runs_pending_depth`
+      (tenant,status where pending), `runs_supervisor`
+      (tenant,updated_at,session_id), partial `runs_queued_fifo`
+      (tenant,queue_seq where queued). `maxAttempts` is deliberately not a
+      column: PG passes it per FinishRun call and never persists it.
+      `queue_seq` is reserved for placement admission/promotion (not in this
+      slice); the methods only order claims by updated_at. v1→v2 upgrade is
+      covered by `TestTenantSchemaUpgradesFromV1` (old sessions become
+      `state_owner='keel'`, `runs` exists, `user_version=2`, and the v2
+      `schema_migrations` checksum row is recorded).
+      No blobs/task_events yet; the `cell` column is always 'default'
       (per-cell routing remains for 3.3-3.5).
-      Evidence: `go test -count=1 ./internal/store/sqliteadapter/...` → ok,
-      exit 0; restart, foreign-file, newer-version, checksum-mismatch,
-      missing-ledger, control-vs-tenant identity, WAL, foreign_keys,
-      busy_timeout→ErrTransient, sub-ms busy rounding, synchronous=NORMAL/
-      FULL/OFF-refusal, connection/cache bounds, concurrent-migration,
-      savepoint and no-PostgreSQL-constructs tests are in
+      Evidence (all exit 0): `go test -count=1 ./internal/store/sqliteadapter/...`
+      → ok; restart, foreign-file, newer-version, checksum-mismatch,
+      missing-ledger, v1→v2 upgrade, control-vs-tenant identity, WAL,
+      foreign_keys, busy_timeout→ErrTransient, sub-ms busy rounding,
+      synchronous=NORMAL/FULL/OFF-refusal, connection/cache bounds,
+      concurrent-migration, savepoint and no-PostgreSQL-constructs tests are in
       `sqliteadapter_test.go`.
 - [ ] 3.2 Implement the corresponding `Store` methods with explicit tenant
       predicates; unsupported operations return `ErrUnsupported`.
@@ -188,10 +207,97 @@
       targeted cold/LRU/WAL/retry `-count=10` ok 12.085s; full default suite
       and real PG suites pass; `go vet` and `go build` in both modes pass;
       docs/SQLITE.md, ARCHITECTURE update and NOTICE modernc added.
+      **Progress (runs/queue/lease subset, feat/storage-sqlite-runs):**
+      implemented the run methods used by the kernel/worker/supervisor store
+      paths, preserving the PG state machine and error strings:
+      `EnqueueRun`, `ClaimRun`, `RenewLease`, `FinishRun`, `FinishRunAfter`,
+      `GetRun`, `RequeueRun`, `CancelQueuedRun`, `ParkRun`,
+      `CountPendingRuns`, `ListSupervisorRuns`.
+      Tenant-scoped methods (`EnqueueRun`/`RenewLease`/`FinishRunAfter`/
+      `GetRun`/`RequeueRun`/`CancelQueuedRun`/`ParkRun`) resolve exactly one
+      tenant file and carry `tenant_id` in every statement. Enqueue keeps the
+      PG upsert policy (running stays running, queued stays queued, other rows
+      become pending) and refuses missing (`ErrNoSession`) and external
+      (`ErrExternalSession`) sessions; claim excludes external sessions.
+      Claim/renew/finish/requeue/cancel/park are each one `BEGIN IMMEDIATE`
+      transaction on one tenant file; the claim's authoritative status+lease
+      re-check and `attempts+1` update share that transaction, so no
+      `FOR UPDATE SKIP LOCKED` emulation is used. Lease expiry is strict
+      `< now`; a takeover reports `Reclaimed` and increments attempts; a stale
+      `expectedAttempts` returns `ErrStaleRun` with the PG error text.
+      `FinishRunAfter` keeps retryable-failure, maxAttempts, cursor
+      `MAX(cursor_seq,cursor)` and readThrough semantics (and makes the probe
+      atomic with the guarded update). `RequeueRun` preserves no_run/pending/
+      running/queued/done/failed outcomes, resets attempts on an explicit
+      resume, sets `pending_input`, and never reopens done. `CancelQueuedRun`
+      only cancels queued/pending; `ParkRun` never touches a live lease.
+      `ClaimRun`/`CountPendingRuns`/`ListSupervisorRuns` are explicit global
+      operator scans over the control catalog's initialized tenant files (one
+      file read/claim transaction per tenant; no cross-file transaction).
+      Claim fairness merges each file's oldest candidate by
+      `(updated_at,tenant_id,session_id)`; supervisor pages are merged per file
+      and sorted/truncated to preserve the global top-N and keyset order.
+      A missing initialized tenant file fails the operator scan (data loss),
+      never counts as an empty queue. Still `ErrUnsupported`: kernel fenced
+      session leases, placement admission/promotion (queue_seq assignment and
+      group fairness), supervisor event-JSON counters
+      (`ResumeAttemptCount`/`AutoResumeCount`/`EscalationCount`/
+      `LatestSelection`), blobs/task_events.
+      Evidence (post-rebase onto main 312bbe57, all exit 0 unless noted;
+      `GOCACHE=/tmp/keel-gocache-runs`):
+      `go test -count=1 -tags sqlite ./internal/store/...` → store 2.182s,
+      pgadapter 0.143s, sqliteadapter 0.449s, storage 0.086s;
+      `go test -count=1 ./internal/store/...` (no DSN) → store 0.380s;
+      `go test -race -count=1 -tags sqlite ./internal/store/...` → store
+      10.980s, pgadapter 1.394s, sqliteadapter 2.543s, storage 1.323s;
+      `go test -count=10 -tags sqlite ./internal/store -run
+      'TestSQLite(Run|EnqueueRun|Claim|FinishRun|Requeue|Cancel|Park|
+      CountPending|ListSupervisor)'` → ok 4.704s;
+      `go test -count=20 ./internal/store/sqliteadapter/...` → ok 7.641s;
+      real PG `KEEL_TEST_DSN=postgres://kzf@localhost:5432/keel_v06_test?sslmode=disable`
+      `go test -count=1 ./internal/store/...` → store 14.055s, and the same with
+      `-tags sqlite` → store 18.404s;
+      `go test -count=1 ./internal/store -run
+      TestPostgresRunMethodsRegression` (isolated database) → PASS 0.99s;
+      `go test -count=1 ./internal/supervisor` with the same DSN → ok 2.586s;
+      command guards `go test -tags sqlite ./cmd/runtime ./cmd/keel -run
+      'SQLite|RequirePostgres'` → ok 0.459s / 0.724s;
+      `openspec validate --strict keel-storage-dialects` → "Change
+      'keel-storage-dialects' is valid";
+      `go vet` and `go build` in both tag modes → OK; `gofmt -l internal/store`
+      empty; `git diff --check` clean; full default suite
+      `env -u KEEL_TEST_DSN go test -count=1 ./...` → exit 0;
+      `./scripts/binary-size.sh --base 312bbe57 --budget-kb 4096` → OK
+      (keel linux/amd64/arm64 +0, runtime +0/+0; the default build is
+      byte-identical to main). Rebase resolution kept main's P1 operating files
+      (`backend.go`, `sqlite_open.go`, `store.go`, `sqlite_tenant_pool.go`,
+      `sqliteadapter.go`, CI) byte-identical and merged the runs additions into
+      `schema.go`, `sqlite_subset.go`, `sqlite_backend.go` and the tests; the
+      only textual conflict was this tasks file, resolved by keeping main's
+      operating/Phase2 narrative and appending the runs slice shown here. `docs/SQLITE.md` now includes `runs` in the tenant-file layout
+      and has a runs/queue/lease section, and `docs/ARCHITECTURE.md` notes the
+      store-level run queue while keeping the kernel/placement PG-only warning.
+      SQLite tests cover enqueue/claim/renew/expired lease/takeover, two-worker
+      single winner, attempt exhaustion, new-input and readThrough, requeue
+      outcomes, cancel, park, pending depth across tenants, supervisor
+      ordering/keyset/ties, tenant isolation, external-session refusal/skip,
+      and restart durability (pending + running + expired takeover). The v1→v2
+      tenant migration is covered by `TestTenantSchemaUpgradesFromV1`; the
+      checksum ledger, idempotent tenant_meta pinning, tenant dir and
+      RequirePostgres command guards from the P1 slice remain in force because
+      the rebase keeps main's versions of those shared files.
 - [ ] 3.3 Replace external `*pgxpool.Pool` callers in dependency order
       (placement, kernel PG log, superagentstore, pluginstore, fileplugin,
       handoff, boardintegration) with contract ports or SQLite-capable
       implementations.
+      **Progress (runs/queue/lease subset, feat/storage-sqlite-runs):** not
+      started. This slice keeps the change inside `internal/store`: the store's
+      run API now has a SQLite implementation, but the kernel's fenced lease
+      authority (`internal/kernel/pg.go` over `*pgxpool.Pool`), placement
+      admission/promotion, and the supervisor's event-JSON counters still
+      require PostgreSQL. Those external callers remain the dependency order
+      listed above; no `*pgxpool.Pool` signature was changed and no PG SQL was
+      edited.
 - [ ] 3.4 `keel serve --store sqlite` smoke: no PostgreSQL, readiness, session,
       event, board task, restart, cross-tenant tests.
 - [ ] 3.5 Record process RSS and document the lightweight profile limits.

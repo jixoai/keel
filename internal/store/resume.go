@@ -31,6 +31,9 @@ func (s *Store) RequeueRun(ctx context.Context, tenantID, sessionID uuid.UUID) (
 	if tenantID == uuid.Nil || sessionID == uuid.Nil {
 		return RequeueOutcome{}, errors.New("store: requeue needs tenant and session")
 	}
+	if s.sqlite != nil {
+		return s.sqlite.requeueRun(ctx, tenantID, sessionID)
+	}
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return RequeueOutcome{}, fmt.Errorf("store: requeue begin: %w", err)

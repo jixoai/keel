@@ -71,6 +71,37 @@ MUST fail with `ErrUnsupported` at startup.
 - **THEN** startup fails with a typed unsupported-capability error
 - **AND** the operator is told to use PostgreSQL or a single-process profile
 
+### Requirement: SQLite run queue and lease transitions are tenant-local and fail closed
+
+SQLite MUST persist the run row in the tenant file and MUST implement the
+PostgreSQL run state machine (`queued|pending|running|done|failed`) with the
+same attempt, cursor/read-through, retryable-failure, lease-expiry and
+stale-attempt semantics. A claim MUST re-check the authoritative status/lease
+predicate and increment attempts inside a single `BEGIN IMMEDIATE` transaction
+on that tenant file; it MUST NOT emulate `FOR UPDATE SKIP LOCKED` with a read
+outside a serialized write. Tenant-scoped methods MUST carry `tenant_id`.
+Global queue reads (`ClaimRun`, `CountPendingRuns`, `ListSupervisorRuns`) MUST
+be explicit operator scans over the tenant catalog, and no transaction may span
+tenant files. Any run/lease/placement path that cannot preserve PostgreSQL
+semantics MUST return `ErrUnsupported` rather than a weaker implementation.
+
+#### Scenario: two workers claim one run
+- **WHEN** two workers claim from the same tenant while one run is pending
+- **THEN** exactly one claim succeeds and the other returns "no claimable run"
+- **AND** the run's attempts count increases exactly once
+
+#### Scenario: lease expiry takeover
+- **WHEN** a worker's lease expires without a finish
+- **THEN** a later claim takes the same run over, increments attempts and
+  reports it as reclaimed
+- **AND** the old attempt can no longer finish the row (stale attempt)
+
+#### Scenario: restart durability
+- **WHEN** the process restarts with a pending run and a leased running run
+- **THEN** the pending run is claimable and the running run's lease and
+  attempts survive
+- **AND** an expired lease is taken over after the restart
+
 ### Requirement: SQLite has a real lightweight smoke gate
 
 A SQLite-supported release MUST include an end-to-end smoke test that starts

@@ -1,9 +1,10 @@
 # SQLite lite profile
 
-Status: build-tagged core slice (`-tags sqlite`). PostgreSQL remains the default and the
-only backend wired into `cmd/runtime` and `keel serve` until tasks 3.3/3.4 port every
-PostgreSQL-only caller. The commands reject a SQLite DSN with `store.ErrUnsupported`
-(kernel gate `Store.RequirePostgres`) instead of panicking on a nil pool.
+Status: build-tagged core plus tenant-local run-queue/lease slice (`-tags sqlite`).
+PostgreSQL remains the default and the only backend wired into `cmd/runtime` and `keel
+serve` until tasks 3.3/3.4 port every PostgreSQL-only caller. The commands reject a
+SQLite DSN with `store.ErrUnsupported` (kernel gate `Store.RequirePostgres`) instead of
+panicking on a nil pool.
 `cmd/runtime`, `keel serve` and `keel admin` set `BackendPostgres` explicitly. Library and
 test callers may omit `Backend` for a `postgres://` URL; a keyword or bare DSN must set it.
 
@@ -17,8 +18,8 @@ SQLite is multi-file by owner decision (2026-11-29):
 - **Tenant DBs**: one file per tenant/cell under `SQLiteTenantDir` (default
   `<control-db-path>.tenants`, so two control DBs in one directory never share tenant
   files). A tenant file contains `tenant_meta`, `sessions`, `events`, `checkpoints`,
-  `checkpoint_requests`, `submissions`, and `task_cards`. Every transaction for one
-  tenant runs in that file; nothing spans files.
+  `checkpoint_requests`, `submissions`, `task_cards`, and `runs`. Every transaction for
+  one tenant runs in that file; nothing spans files.
 
 Only the control DB opens at boot. Tenant files open lazily and are kept in a
 reference-counted LRU (`SQLiteMaxOpenTenants`, default 16; `SQLiteTenantIdleTimeout`,
@@ -88,9 +89,43 @@ transaction, so concurrent starts agree.
 - `cmd/runtime` and `cmd/keel` are PostgreSQL-only and fail typed on a SQLite DSN until
   the remaining PG-only callers are ported.
 
+## Runs, queue and leases
+
+Tenant-local run rows live in the tenant file (`runs`). The schema stores
+`tenant_id`, `session_id`, `status` (`queued|pending|running|done|failed`), `lease_until`,
+`owner`/`owner_epoch`, `attempts`, `cursor_seq`, `pending_input`, `last_error`,
+`queue_seq`, and the microsecond timestamps, with the claim, lease, pending-depth,
+supervisor-keyset, and queued-FIFO indexes. `maxAttempts` is passed per `FinishRun` call
+and is not persisted (PostgreSQL never persists it either).
+
+`EnqueueRun`, `RenewLease`, `FinishRun`/`FinishRunAfter`, `GetRun`, `RequeueRun`,
+`CancelQueuedRun`, and `ParkRun` resolve exactly one tenant file. Each claim/lease
+transition is one `BEGIN IMMEDIATE` transaction in that file: the authoritative
+status/lease re-check and the `attempts+1` update are serialized by SQLite's writer lock,
+so there is no `FOR UPDATE SKIP LOCKED` emulation and no unsafe read-then-write. A
+takeover after lease expiry reports `Reclaimed`, increments attempts, and fences the old
+attempt (`ErrStaleRun`); `FinishRunAfter` keeps PostgreSQL's retryable-failure,
+read-through, cursor and attempt-budget semantics.
+
+`ClaimRun`, `CountPendingRuns`, and `ListSupervisorRuns` are global operator readers in
+the PostgreSQL API. In the multi-file layout they explicitly scan the control catalog's
+initialized tenant files: each file is read on its own and a claim is still one
+single-file transaction; no transaction spans files. Global claim fairness merges each
+file's oldest candidate by `(updated_at, tenant_id, session_id)`; the supervisor list
+merges per-file pages and sorts/truncates, preserving the global top-N and keyset order.
+Cost is one file read per initialized tenant per call (a lite-profile limit). A missing
+initialized tenant file fails the scan rather than being treated as an empty queue.
+
+The kernel's fenced session-lease authority, placement admission/promotion (including
+`queue_seq` assignment and group fairness/slots), the supervisor's event-JSON counters,
+blobs/chunks/refs, and durable tasks are still PostgreSQL-only and return
+`ErrUnsupported`. Porting the store queue does not make `keel serve --store sqlite`
+viable yet.
+
 ## Unsupported in this slice
 
-Runs/leases, blobs/chunks/refs, durable tasks (`tasks`), task events/projections,
+Kernel fenced session leases, placement admission/promotion, supervisor event-JSON
+counters, blobs/chunks/refs, durable tasks (`tasks`), task events/projections,
 submission status updates, checkpoint pruning, auth/accounts/roles/profiles/bots,
 tenant config/quota/listing, model settings, MCP OAuth, plugins/board sync, usage,
 external sessions, RLS tenant transactions, and every method not listed in

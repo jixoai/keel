@@ -51,6 +51,9 @@ const supervisorFailedLookback = 24 * time.Hour
 // its explicit tenant column. after=nil starts at the beginning; a full page is
 // continued by passing the last row's SupervisorCursor.
 func (s *Store) ListSupervisorRuns(ctx context.Context, limit int, after *SupervisorCursor) ([]SupervisorRun, error) {
+	if s.sqlite != nil {
+		return s.sqlite.listSupervisorRuns(ctx, limit, after)
+	}
 	if limit <= 0 {
 		limit = 200
 	}
@@ -97,6 +100,9 @@ func (s *Store) ListSupervisorRuns(ctx context.Context, limit int, after *Superv
 func (s *Store) ParkRun(ctx context.Context, tenantID, sessionID uuid.UUID, reason string) (bool, error) {
 	if tenantID == uuid.Nil || sessionID == uuid.Nil {
 		return false, fmt.Errorf("store: park run: tenant and session are required")
+	}
+	if s.sqlite != nil {
+		return s.sqlite.parkRun(ctx, tenantID, sessionID, reason)
 	}
 	tag, err := s.pool.Exec(ctx, `
 		UPDATE runs

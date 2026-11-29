@@ -444,6 +444,65 @@ func TestConcurrentMigrationsAgree(t *testing.T) {
 	}
 }
 
+func TestTenantSchemaUpgradesFromV1(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "v1.db")
+	raw, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := raw.ExecContext(ctx, fmt.Sprintf("PRAGMA application_id = %d", tenantSpec.applicationID)); err != nil {
+		t.Fatal(err)
+	}
+	for _, statement := range tenantSchemaV1 {
+		if _, err := raw.ExecContext(ctx, statement); err != nil {
+			t.Fatalf("apply v1 statement: %v", err)
+		}
+	}
+	if _, err := raw.ExecContext(ctx,
+		`INSERT INTO tenant_meta (id, tenant_id) VALUES (1, '00000000-0000-0000-0000-000000000001')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := raw.ExecContext(ctx,
+		`INSERT INTO sessions (tenant_id, session_id) VALUES ('00000000-0000-0000-0000-000000000001', 'session')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := raw.ExecContext(ctx, "PRAGMA user_version = 1"); err != nil {
+		t.Fatal(err)
+	}
+	raw.Close()
+
+	db, err := Open(ctx, Config{Path: path})
+	if err != nil {
+		t.Fatalf("open v1 file: %v", err)
+	}
+	defer db.Close()
+	if err := db.CheckReady(ctx); err != nil {
+		t.Fatalf("ready after upgrade: %v", err)
+	}
+	var version int64
+	if err := db.QueryRow(ctx, "PRAGMA user_version").Scan(&version); err != nil {
+		t.Fatal(err)
+	}
+	if version != tenantSpec.version {
+		t.Fatalf("user_version after upgrade = %d, want %d", version, tenantSpec.version)
+	}
+	var runs int64
+	if err := db.QueryRow(ctx, `SELECT count(*) FROM runs`).Scan(&runs); err != nil {
+		t.Fatalf("runs table after upgrade: %v", err)
+	}
+	var stateOwner string
+	if err := db.QueryRow(ctx,
+		`SELECT state_owner FROM sessions
+		  WHERE tenant_id = '00000000-0000-0000-0000-000000000001' AND session_id = 'session'`).
+		Scan(&stateOwner); err != nil {
+		t.Fatalf("state_owner after upgrade: %v", err)
+	}
+	if stateOwner != "keel" {
+		t.Fatalf("pre-existing session state_owner = %q, want keel", stateOwner)
+	}
+}
+
 func TestSchemaContainsNoPostgresOnlyConstructs(t *testing.T) {
 	forbidden := []string{
 		"jsonb", "timestamptz", "bigserial", "::", "DO $$", "make_interval",
