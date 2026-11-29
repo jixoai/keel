@@ -107,7 +107,41 @@ and `row_number` work; `$n` binds by number; the JSON `?` operator does not.
   capability and never imports a board database package.
 - Neither plugin silently falls back to memory.
 
-## 3. Phases and acceptance
+## 3. Operating model (agreed with the owner)
+
+- **No dynamic plugins.** Every plugin is static: compiled in or a fixed,
+  supervised sidecar. There is no install/uninstall/hot-load path, so the plugin
+  schema set is known at build time.
+- **The kernel process is restartable.** Target SLO: kernel-only restart
+  ≤1s with the database, gateway/SSE holder and sidecars staying up. Readiness
+  means control DB open + HTTP listening; plugin discovery, MCP connections,
+  skill scans and sidecar health checks run after readiness and never block it.
+- **Durable work is a DB row.** A plugin action is a durable task with a state
+  machine (`pending/leased/running/succeeded/failed/unknown/cancelled`), an
+  idempotency key, lease owner/expiry and result/error. Kernel restart leaves
+  the tasks in the DB; a new kernel reclaims expired leases. Backpressure is a
+  bounded pending-task quota per tenant/plugin, not an unbounded queue count.
+- **External services own only ephemeral state.** MCP's connection pool,
+  browser/CU handles and SSE connections are rebuildable. The canonical task
+  and result records live in the kernel DB. External services MUST NOT write
+  the primary SQLite file; they receive tasks and return results through a
+  stateless protocol, and the kernel persists them. This preserves SQLite's
+  single-writer rule and avoids cross-process transactions.
+- **Side effects are explicit.** Every mutating action carries an idempotency
+  key. A process death after dispatch is reported as `ACTION_OUTCOME_UNKNOWN`
+  and is never blindly replayed. The same rule applies to BU/CU, MCP and any
+  future sidecar.
+- **SQLite is multi-file, partitioned, not one global file.** Use a control DB
+  (tenants/auth/catalog) plus one DB per tenant (or per cell for larger lite
+  deployments); session/event/task/plugin-task rows for a tenant share that
+  file so transactions stay atomic. Do NOT partition per session. Cross-file
+  transactions are forbidden; cross-tenant admin reads use the control DB or a
+  bounded fan-out. Blob bytes remain CAS files, not SQLite rows.
+- **Boot is lazy.** Only the control DB and currently active tenant DBs are
+  opened at startup; idle tenant files are closed by an LRU. A 1s restart budget
+  includes DB open/version check and HTTP listen, not sidecar/MCP setup.
+
+## 4. Phases and acceptance
 
 ### Phase 0 — Contract extraction (PG only, no behavior change)
 
@@ -162,14 +196,14 @@ and `row_number` work; `$n` binds by number; the JSON `?` operator does not.
 - Final gates: PG regression, SQLite conformance, Windows/macOS/Linux builds,
   memory evidence, docs/RUNBOOK, OpenSpec archive.
 
-## 4. First PR-sized slice
+## 5. First PR-sized slice
 
 Phase 0 only: the contract plus the PostgreSQL adapter. It is a mechanical
 refactor with no user-visible behavior change and a clear green/red signal (the
 entire existing PG suite). It also creates the compile-time boundary that makes
 the SQLite work reviewable instead of a 20k-line rewrite in one commit.
 
-## 5. Risks
+## 6. Risks
 
 - **Scale**: 279 methods and external pgx callers. The contract must be
   introduced incrementally; a big-bang SQLite rewrite is not acceptable.

@@ -87,8 +87,11 @@
 
 ## 3. Core SQLite minimal runtime (Phase 2)
 
-- [ ] 3.1 SQLite schema/migrations for tenant, session, event, checkpoint, run,
-      blob and task paths; adapter-owned, idempotent.
+- [ ] 3.1 SQLite schema/migrations partitioned as a control DB plus one DB per
+      tenant/cell (not per session): tenant, session, event, checkpoint, run,
+      task and plugin_task paths share the tenant file so transactions stay
+      atomic; adapter-owned, idempotent; only the control DB and active tenant
+      files are opened at boot (LRU for idle files).
 - [ ] 3.2 Implement the corresponding `Store` methods with explicit tenant
       predicates; unsupported operations return `ErrUnsupported`.
 - [ ] 3.3 Replace external `*pgxpool.Pool` callers in dependency order
@@ -98,12 +101,20 @@
 - [ ] 3.4 `keel serve --store sqlite` smoke: no PostgreSQL, readiness, session,
       event, board task, restart, cross-tenant tests.
 - [ ] 3.5 Record process RSS and document the lightweight profile limits.
+- [ ] 3.6 Kernel-only restart benchmark: control DB open/version check + HTTP
+      listen ≤1s with DB/gateway/sidecars staying up; MCP/skill/plugin
+      discovery runs after readiness and never blocks it.
 
 ## 4. Parity and close (Phase 3)
 
-- [ ] 4.1 Auth/accounts/grants/quota/plugins/skills/MCP/superagent/board
+- [ ] 4.1 Durable plugin-action contract: static plugins only; every mutating
+      action is a DB task with state/lease/idempotency and explicit
+      unknown-outcome semantics; external services (MCP pool, BU/CU, SSE)
+      keep only ephemeral state and never write the primary DB.
+- [ ] 4.2 Auth/accounts/grants/quota/plugins/skills/MCP/superagent/board
       integration on SQLite with capability gates.
-- [ ] 4.2 Remove the public PostgreSQL escape hatch; callers depend only on the
-      contract.
-- [ ] 4.3 Final gates: PG regression, SQLite conformance, Windows/macOS/Linux,
-      memory evidence, docs/RUNBOOK, strict OpenSpec validation and archive.
+- [ ] 4.3 Remove the public PostgreSQL escape hatch; callers depend only on the
+      contract; wire the Keel board mount to the storage adapter interface.
+- [ ] 4.4 Final gates: PG regression, SQLite conformance, Windows/macOS/Linux,
+      memory evidence, kernel restart SLO, docs/RUNBOOK, strict OpenSpec
+      validation and archive.
