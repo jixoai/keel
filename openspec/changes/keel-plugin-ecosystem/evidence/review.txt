@@ -1,28 +1,27 @@
 # Review record
 
-## Independent review of 8e49e629
+## Independent review of 69f00724
 
-The independent review returned FAIL with two P1s and high-value P2s. All were
-addressed in the follow-up commit:
+The independent review closed the prior two P1s but found a new P1 and several
+P2s. All were addressed:
 
 | Finding | Fix |
 |---|---|
-| P1-1 Catalog generation skipped the install path's closed hook-event gate | `internal/hookset` is now the one closed set; `plugincatalog.Build`, `verifypkg`, `keel plugin validate` and the official package test all pass `hookset.Valid`; regression tests cover Build, Check and CLI `--write/--check` with `bogus.event` |
-| P1-2 Creation scaffolded a `name` longer than the 80-rune manifest limit | The template renders a separate quoted `name` (validated <=80); creation caps explicit and purpose-derived titles at 80 and quotes YAML scalars; tests cover an 81-rune title and a 120-rune purpose with `:`/`#` |
-| P2 community checksum lacked artifact identity / overclaimed verifiability | `artifact {url,name,size}` is required; docs now say the checksum is publisher-reported and not independently verified |
-| P2 community capability/source spoofing | Tools namespaced under the normalized id; commands/slots/triggers namespaced; URLs parsed and credential-free; C0/C1/bidi controls rejected; exact `keel` reserved |
-| P2 engines syntax skipped without a host version | `Validate` always parses `engines.keel`; host comparison remains the separate gate |
-| P2 CLI list accepted an invalid embedded catalog | `keel plugin list` validates the embedded document and exits non-zero |
-| P2 official source was a floating `main` URL | official `source.path` must equal `plugins/<id>`, `source.ref` pins the release tag, URL is built from the ref |
-| P2 brittle official/community counts | tests assert presence/absence, not hard-coded 4/0 |
-| P2 verifypkg required name on community roots | `-official` flag; the official gate applies to the default `plugins` root only |
-| P2 docs/validation drift, duplicate CI step name | docs aligned; the new CI step is `plugin catalog (official/community)` |
+| P1 source.ref was `v0.6.2` while the hashed package trees were later commits | `Build` takes an explicit `sourceRef` separate from the host version; `--write` requires `--source-ref <tag|commit>`; `--check` reads the ref recorded in the catalog and rebuilds the current tree. The catalog was regenerated against code commit `a76d5ae5a7c7999040ae84dfc18c30c7ea3645c3`, whose package trees are the ones hashed. |
+| P2 UI title cap lost the 128-rune budget | creation keeps title at <=128 and derives a separate `name` at <=80; tests assert both |
+| P2 namespace suffix could be empty / source URL not exact | commands/tools/slots/triggers require a non-empty, grammar-checked suffix; community source URL must exactly equal the repo's tree/commit URL; official source URL is exact |
+| P2 invisible controls | C0/C1, bidi marks/overrides, zero-width and other invisible format characters are rejected |
+| P2 exact `keel` reservation | docs and validation cover exact `keel` as well as `keel.*` |
+| P2 two-catalog scope/hash coupling | `docs/PLUGIN-CATALOG.md` states the catalog hash is install-approval-bound and the coverage matrix has no package hashes |
+| P2 official field lockstep | `docs/PLUGIN-AUTHORING.md` states `name`/`availability` official packages ship with the host that understands them and must not be moved to older hosts |
+| P2 verifypkg flag semantics | `-official` is an explicit tri-state; the official gate applies only to the literal default `plugins` root when the flag is not set |
+| P2 custom --plugins source.path | source paths stay canonical `plugins/<id>`; the flag is a filesystem root only |
 
 ## Self-review after fixes
 
-- Full affected test suites pass; `go test ./...`, `go vet ./...`, `gofmt -l .`,
-  `openspec validate --all --strict`, the catalog gate and `verifypkg` were rerun.
-- Residual P2/follow-ups are listed in the final report: no web-UI catalog panel
-  yet; the community array has no live entries; no author signature
-  infrastructure; `fs` is declaration-only and `net`/`secrets` are enforced only
-  on host-mediated paths.
+- `go test -count=1 ./...`, `go test -race -count=1 ...`, `go vet ./...`,
+  `gofmt -l .`, the catalog gate, official/community `verifypkg` and
+  `openspec validate --all --strict` pass (see `verification.txt`).
+- Residual follow-ups: no web-UI catalog panel; the community array has no live
+  entries; no author signature infrastructure; `fs` is declaration-only and
+  `net`/`secrets` are enforced only on host-mediated paths.

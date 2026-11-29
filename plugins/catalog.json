@@ -32,9 +32,9 @@
       },
       "source": {
         "kind": "official-repository",
-        "ref": "v0.6.2",
+        "ref": "a76d5ae5a7c7999040ae84dfc18c30c7ea3645c3",
         "path": "plugins/keel.context-memory",
-        "url": "https://github.com/jixoai/keel/tree/v0.6.2/plugins/keel.context-memory"
+        "url": "https://github.com/jixoai/keel/tree/a76d5ae5a7c7999040ae84dfc18c30c7ea3645c3/plugins/keel.context-memory"
       },
       "integrity": {
         "algorithm": "sha256",
@@ -75,9 +75,9 @@
       },
       "source": {
         "kind": "official-repository",
-        "ref": "v0.6.2",
+        "ref": "a76d5ae5a7c7999040ae84dfc18c30c7ea3645c3",
         "path": "plugins/keel.oar",
-        "url": "https://github.com/jixoai/keel/tree/v0.6.2/plugins/keel.oar"
+        "url": "https://github.com/jixoai/keel/tree/a76d5ae5a7c7999040ae84dfc18c30c7ea3645c3/plugins/keel.oar"
       },
       "integrity": {
         "algorithm": "sha256",
@@ -117,9 +117,9 @@
       },
       "source": {
         "kind": "official-repository",
-        "ref": "v0.6.2",
+        "ref": "a76d5ae5a7c7999040ae84dfc18c30c7ea3645c3",
         "path": "plugins/keel.plugin-market",
-        "url": "https://github.com/jixoai/keel/tree/v0.6.2/plugins/keel.plugin-market"
+        "url": "https://github.com/jixoai/keel/tree/a76d5ae5a7c7999040ae84dfc18c30c7ea3645c3/plugins/keel.plugin-market"
       },
       "integrity": {
         "algorithm": "sha256",
@@ -163,9 +163,9 @@
       },
       "source": {
         "kind": "official-repository",
-        "ref": "v0.6.2",
+        "ref": "a76d5ae5a7c7999040ae84dfc18c30c7ea3645c3",
         "path": "plugins/keel.web-search",
-        "url": "https://github.com/jixoai/keel/tree/v0.6.2/plugins/keel.web-search"
+        "url": "https://github.com/jixoai/keel/tree/a76d5ae5a7c7999040ae84dfc18c30c7ea3645c3/plugins/keel.web-search"
       },
       "integrity": {
         "algorithm": "sha256",

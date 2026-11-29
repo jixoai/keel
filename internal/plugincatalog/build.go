@@ -119,6 +119,9 @@ func sourceRefProblem(ref string) string {
 	if isFullCommit(ref) {
 		return ""
 	}
+	if ref == "main" || ref == "master" || ref == "HEAD" || ref == "head" {
+		return "source ref must be a tag or commit, not a branch"
+	}
 	if ref == "." || ref == ".." || strings.HasPrefix(ref, "-") || strings.HasPrefix(ref, "/") ||
 		strings.HasSuffix(ref, "/") || strings.Contains(ref, "..") || strings.Contains(ref, "//") {
 		return fmt.Sprintf("source ref %q is not a commit or tag", ref)

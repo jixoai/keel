@@ -1,8 +1,10 @@
-# Verification — keel-plugin-ecosystem (review fixes)
+# Verification — keel-plugin-ecosystem (source-ref fixes)
 
-Date: 2026-11-29T06:30:32Z
+Date: 2026-11-29T06:52:00Z
 Branch: feat/plugin-ecosystem
-Reviewed commit: 8e49e629cd5aea154c0c7d7e9c71c4d89ce00ec0
+Reviewed commit: 69f0072420f1398c033c711ca7b9fcbe0c24c7da
+Code commit whose package trees are hashed: a76d5ae5a7c7999040ae84dfc18c30c7ea3645c3
+Catalog source ref: a76d5ae5a7c7999040ae84dfc18c30c7ea3645c3
 Host Go: go version go1.27.4 darwin/arm64
 
 ## Formatting
@@ -13,37 +15,27 @@ exit=0
 $ go vet ./...
 exit=0
 
-## Full test suite
-$ go test ./...
+## Full test suite (uncached)
+$ go test -count=1 ./...
 exit=0
-ok  	github.com/jixoai/keel/internal/accessgate	(cached)
-ok  	github.com/jixoai/keel/internal/harnessapi	(cached)
-ok  	github.com/jixoai/keel/internal/oar	(cached)
-ok  	github.com/jixoai/keel/internal/oar/sidecar	(cached)
-ok  	github.com/jixoai/keel/internal/plugincatalog	0.120s
-ok  	github.com/jixoai/keel/internal/pluginpkg	0.368s
-ok  	github.com/jixoai/keel/internal/pluginstore	(cached)
-ok  	github.com/jixoai/keel/internal/pluginstore/pg	(cached)
-ok  	github.com/jixoai/keel/internal/servicehost	(cached)
-ok  	github.com/jixoai/keel/plugins	0.309s
-ok  	github.com/jixoai/keel/plugins/templates	(cached)
 
 ## Race on affected packages
-$ go test -race ./internal/plugincatalog ./internal/pluginpkg ./internal/hookset ./plugins ./cmd/keel ./internal/harnessapi ./internal/accessgate ./internal/harnessext
+$ go test -race -count=1 ./internal/plugincatalog ./internal/pluginpkg ./internal/hookset ./plugins ./cmd/keel ./internal/harnessapi ./internal/accessgate ./internal/harnessext
 exit=0
-ok  	github.com/jixoai/keel/internal/plugincatalog	1.532s
-ok  	github.com/jixoai/keel/internal/pluginpkg	1.586s
-?   	github.com/jixoai/keel/internal/hookset	[no test files]
-ok  	github.com/jixoai/keel/plugins	1.461s
-ok  	github.com/jixoai/keel/cmd/keel	8.817s
-ok  	github.com/jixoai/keel/internal/harnessapi	6.471s
-ok  	github.com/jixoai/keel/internal/accessgate	(cached)
-ok  	github.com/jixoai/keel/internal/harnessext	20.348s
 
-## Official/community catalog gate
+## Catalog generated with an explicit tree ref
+# package changes were committed first (a76d5ae5); the catalog was not
+$ go run ./cmd/keel plugin catalog --write --source-ref a76d5ae5a7c7999040ae84dfc18c30c7ea3645c3
+wrote plugins/catalog.json  4 official, 0 community
+exit=0
 $ go run ./cmd/keel plugin catalog --check
 OK   plugins/catalog.json  4 official, 0 community
 exit=0
+$ go build -o /tmp/keel-test-bin ./cmd/keel
+exit=0
+$ /tmp/keel-test-bin plugin catalog --write
+keel plugin catalog: --write requires --source-ref <tag|commit> whose package trees were hashed
+exit=2
 
 ## Official package validation
 $ go run ./cmd/keel plugin validate --official plugins/keel.context-memory plugins/keel.plugin-market plugins/keel.web-search plugins/keel.oar
@@ -59,23 +51,11 @@ exit=0
 $ go build -o /tmp/keel-verify-bin/keel-oar ./internal/oar/cmd/keel-oar
 exit=0
 $ PATH=/tmp/keel-verify-bin:$PATH go run ./plugins/tools/verifypkg
-     {"hash":"22806aeb030bd9f9e7415a78b5676744fcb11f208703a3f589156b9eafc11c55","id":"keel.context-memory","kind":"sidecar","offered":["recall","remember"],"tools":["remember","recall"],"version":"1.0.0"}
-OK   plugins/keel.context-memory
-SKIP plugins/keel.oar
-  deferred: The sidecar loader accepts only tool_provider connections; OAR is an agent_backend. Configure it through host.ExternalConfig.Backends or embed oar.Service until the agent_backend loader lands; the official catalog does not offer this package for install.
-     {"hash":"04e90180f9252c01b3e5cc9b9a8def73ca20292db4b90f0a6f363ca268658253","id":"keel.plugin-market","kind":"sidecar","offered":["info","search"],"tools":["search","info"],"version":"1.0.0"}
-OK   plugins/keel.plugin-market
-     {"hash":"f23cdfc25f8a5bc8fe48813e640b0b0130cb3c7bdd447d6bc6e089a4d9bc86fd","id":"keel.web-search","kind":"sidecar","offered":["search"],"tools":["search"],"version":"1.0.0"}
-OK   plugins/keel.web-search
-
 4 package(s) checked, 1 skipped, 0 failure(s)
 exit=0
 
-## Package verifier (community root, no official name/extensibility gate)
+## Package verifier (community root; no official name/extensibility gate)
 $ go run ./plugins/tools/verifypkg -root <community-root>
-     {"hash":"2773c6c1d86e77d3b6568b5faee0d0066ebd4d4f070d40ae9f4bfb09330e4a13","id":"demo.community","kind":"in-process","tools":null,"version":"0.1.0"}
-OK   /var/folders/tn/y_b12zxs2dldn8thmfnpy9c80000gp/T/tmp.PEOL49HCBR/plugins/demo.community
-
 1 package(s) checked, 0 skipped, 0 failure(s)
 exit=0
 
@@ -84,11 +64,11 @@ $ openspec validate keel-plugin-ecosystem --strict --no-interactive
 Change 'keel-plugin-ecosystem' is valid
 exit=0
 $ openspec validate --specs --strict --no-interactive
-exit=0
 Totals: 50 passed, 0 failed (50 items)
-$ openspec validate --all --strict --no-interactive
 exit=0
+$ openspec validate --all --strict --no-interactive
 Totals: 53 passed, 0 failed (53 items)
+exit=0
 
 ## Existing DSH coverage gate (unchanged; not the installable catalog)
 $ node scripts/plugin-catalog.mjs --check
@@ -98,21 +78,3 @@ exit=0
 ## Diff hygiene
 $ git diff --check
 exit=0
-
-## Uncached rerun after the review fixes
-$ go test -count=1 ./...
-exit=0
-$ go test -race -count=1 ./internal/plugincatalog ./internal/pluginpkg ./internal/hookset ./plugins ./cmd/keel ./internal/harnessapi ./internal/accessgate ./internal/harnessext
-exit=0
-
-## Catalog gate after the final source-path change
-$ go run ./cmd/keel plugin catalog --check
-OK   plugins/catalog.json  4 official, 0 community
-exit=0
-
-## CLI validation of the embedded catalog
-$ go run ./cmd/keel plugin list --json
-exit=0
-{
-  "schema": "keel.plugin-catalog/1",
-  "official": [

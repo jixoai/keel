@@ -434,6 +434,9 @@ func TestBuildUsesTheExplicitSourceRef(t *testing.T) {
 	if entry.Integrity.Digest != hash {
 		t.Fatalf("integrity digest = %q, want package tree %q", entry.Integrity.Digest, hash)
 	}
+	if _, err := Build(root, testKeelVersion, "main", nil); err == nil {
+		t.Fatal("Build accepted a branch name as the source ref")
+	}
 }
 
 // TestSourceRefMatchesACommittedGitTree is the fixture half: create a real git
