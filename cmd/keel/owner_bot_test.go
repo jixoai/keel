@@ -119,8 +119,19 @@ func TestEnsureOwnerBotReconcilesSeededHarness(t *testing.T) {
 	if err := ensureOwnerBot(ctx, st, tenant, admin.ID, model, []string{"read"}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
+	groupID := access.BuiltinGroupID(tenant, "tenant-admin")
+	if err := st.RemovePermissionGroupMember(ctx, tenant, groupID, ownerBotAccountID(tenant)); err != nil {
+		t.Fatal(err)
+	}
 	if err := ensureOwnerBot(ctx, st, tenant, admin.ID, model, []string{"read", "owner"}, nil, nil); err != nil {
 		t.Fatal(err)
+	}
+	members, err := st.ListPermissionGroupMembers(ctx, tenant, groupID, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !containsAccount(members, ownerBotAccountID(tenant)) {
+		t.Fatal("reconcile did not restore tenant-admin membership")
 	}
 	bot, err := st.GetBot(ctx, tenant, ownerBotID)
 	if err != nil {
