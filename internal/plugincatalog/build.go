@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/jixoai/keel/internal/hookset"
 	"github.com/jixoai/keel/internal/pluginpkg"
 )
 
@@ -21,6 +22,10 @@ import (
 //
 // The result is sorted; Marshal it for the checked-in document.
 func Build(packagesRoot, keelVersion string, community []CommunityEntry) (Catalog, error) {
+	keelVersion = strings.TrimSpace(keelVersion)
+	if keelVersion == "" {
+		return Catalog{}, errors.New("a running keel version is required for the catalog version gate")
+	}
 	entries, err := os.ReadDir(packagesRoot)
 	if err != nil {
 		return Catalog{}, fmt.Errorf("read packages root: %w", err)
@@ -36,6 +41,7 @@ func Build(packagesRoot, keelVersion string, community []CommunityEntry) (Catalo
 		}
 		pkg := pluginpkg.LoadDir(dir, pluginpkg.Environment{
 			KeelVersion:          keelVersion,
+			KnownHookEvent:       hookset.Valid,
 			RequireExtensibility: true,
 			RequireName:          true,
 		})
@@ -51,10 +57,13 @@ func Build(packagesRoot, keelVersion string, community []CommunityEntry) (Catalo
 			return Catalog{}, fmt.Errorf("%s: %s", dir, problem.Reason)
 		}
 		manifest := pkg.Manifest
+		if filepath.Base(pkg.Dir) != manifest.ID {
+			return Catalog{}, fmt.Errorf("%s: official package directory must be named %q", dir, manifest.ID)
+		}
 		if err := manifest.CheckEngines(keelVersion); err != nil {
 			return Catalog{}, fmt.Errorf("%s: %w", dir, err)
 		}
-		projected := entryForPackage(pkg, filepath.Base(packagesRoot))
+		projected := entryForPackage(pkg, "plugins", catalogRef(keelVersion))
 		official = append(official, projected)
 	}
 	catalog := Catalog{Schema: Schema, Official: official, Community: append([]CommunityEntry(nil), community...)}
@@ -65,7 +74,7 @@ func Build(packagesRoot, keelVersion string, community []CommunityEntry) (Catalo
 	return catalog, nil
 }
 
-func entryForPackage(pkg pluginpkg.Package, packagesDir string) OfficialEntry {
+func entryForPackage(pkg pluginpkg.Package, packagesDir, ref string) OfficialEntry {
 	manifest := pkg.Manifest
 	path := packagesDir + "/" + filepath.Base(pkg.Dir)
 	return OfficialEntry{
@@ -83,12 +92,22 @@ func entryForPackage(pkg pluginpkg.Package, packagesDir string) OfficialEntry {
 		Permissions:  manifest.Permissions,
 		Source: OfficialSource{
 			Kind: "official-repository",
+			Ref:  ref,
 			Path: path,
-			URL:  "https://github.com/jixoai/keel/tree/main/" + path,
+			URL:  "https://github.com/jixoai/keel/tree/" + ref + "/" + path,
 		},
 		Integrity: Integrity{Algorithm: "sha256", Digest: pkg.Hash, Scope: "package-tree"},
 		Support:   SupportOfficial,
 	}
+}
+
+// catalogRef is the release ref the catalog's source URLs pin. A version tag is
+// stable for the release that generated the catalog; a branch would drift.
+func catalogRef(keelVersion string) string {
+	if strings.HasPrefix(keelVersion, "v") {
+		return keelVersion
+	}
+	return "v" + keelVersion
 }
 
 // capabilitiesOf projects a manifest's declared surface onto the names a model

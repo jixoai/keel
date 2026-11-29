@@ -1,23 +1,28 @@
 # Review record
 
-## Self-review
+## Independent review of 8e49e629
 
-- Full diff reviewed file by file (`git show HEAD`, plus the working tree before
-  the commit): catalog generation/validation, CLI, API, access matrix, manifest
-  field validation, official package names/deferred status, docs claims, CI step,
-  and the OpenSpec change.
-- Findings: no P0/P1. Residual P2/follow-ups are listed in the final report:
-  no web-UI catalog panel yet; community array has no live entries; no author
-  signature infrastructure; `fs` is still declaration-only and `net`/`secrets`
-  are enforced only on host-mediated paths (documented as limits).
+The independent review returned FAIL with two P1s and high-value P2s. All were
+addressed in the follow-up commit:
 
-## Independent reviewer attempts (blocked by local model auth)
+| Finding | Fix |
+|---|---|
+| P1-1 Catalog generation skipped the install path's closed hook-event gate | `internal/hookset` is now the one closed set; `plugincatalog.Build`, `verifypkg`, `keel plugin validate` and the official package test all pass `hookset.Valid`; regression tests cover Build, Check and CLI `--write/--check` with `bogus.event` |
+| P1-2 Creation scaffolded a `name` longer than the 80-rune manifest limit | The template renders a separate quoted `name` (validated <=80); creation caps explicit and purpose-derived titles at 80 and quotes YAML scalars; tests cover an 81-rune title and a 120-rune purpose with `:`/`#` |
+| P2 community checksum lacked artifact identity / overclaimed verifiability | `artifact {url,name,size}` is required; docs now say the checksum is publisher-reported and not independently verified |
+| P2 community capability/source spoofing | Tools namespaced under the normalized id; commands/slots/triggers namespaced; URLs parsed and credential-free; C0/C1/bidi controls rejected; exact `keel` reserved |
+| P2 engines syntax skipped without a host version | `Validate` always parses `engines.keel`; host comparison remains the separate gate |
+| P2 CLI list accepted an invalid embedded catalog | `keel plugin list` validates the embedded document and exits non-zero |
+| P2 official source was a floating `main` URL | official `source.path` must equal `plugins/<id>`, `source.ref` pins the release tag, URL is built from the ref |
+| P2 brittle official/community counts | tests assert presence/absence, not hard-coded 4/0 |
+| P2 verifypkg required name on community roots | `-official` flag; the official gate applies to the default `plugins` root only |
+| P2 docs/validation drift, duplicate CI step name | docs aligned; the new CI step is `plugin catalog (official/community)` |
 
-- `zcode -p ... --mode plan` → HTTP 401 `{"error":{"message":"身份验证失败。"}}`
-  (no independent output produced).
-- `claude -p ... --permission-mode plan --model sonnet` → provider rejects the
-  configured model (`[claude-code:unrecognized_model] glm-5.3-flash` /
-  `glm-5.2[1m]`); no independent output produced.
+## Self-review after fixes
 
-An independent human/agent review is still required before merge. This file
-records the attempts so the task state is not overstated.
+- Full affected test suites pass; `go test ./...`, `go vet ./...`, `gofmt -l .`,
+  `openspec validate --all --strict`, the catalog gate and `verifypkg` were rerun.
+- Residual P2/follow-ups are listed in the final report: no web-UI catalog panel
+  yet; the community array has no live entries; no author signature
+  infrastructure; `fs` is declaration-only and `net`/`secrets` are enforced only
+  on host-mediated paths.

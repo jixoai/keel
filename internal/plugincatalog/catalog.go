@@ -20,9 +20,11 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"sort"
 	"strings"
 
+	"github.com/jixoai/keel/internal/hookset"
 	"github.com/jixoai/keel/internal/pluginpkg"
 )
 
@@ -84,9 +86,11 @@ func (c Capabilities) Empty() bool {
 type OfficialSource struct {
 	// Kind is always "official-repository".
 	Kind string `json:"kind"`
+	// Ref is the release tag/commit the URL is pinned to (never a branch).
+	Ref string `json:"ref"`
 	// Path is the package directory relative to the repository root.
 	Path string `json:"path"`
-	// URL is the browsable source tree.
+	// URL is the browsable source tree at Ref.
 	URL string `json:"url"`
 }
 
@@ -133,6 +137,18 @@ type CommunitySource struct {
 	URL string `json:"url"`
 }
 
+// CommunityArtifact identifies the release archive a community checksum
+// belongs to. The checksum is publisher-reported; Keel does not download or
+// independently verify the artifact.
+type CommunityArtifact struct {
+	// URL is the publisher's release asset URL.
+	URL string `json:"url"`
+	// Name is the release asset file name.
+	Name string `json:"name"`
+	// Size is the publisher-reported byte size; it must be positive.
+	Size int64 `json:"size"`
+}
+
 // CommunityEntry is one listed third-party project. Listing is not a
 // recommendation and not a security audit.
 type CommunityEntry struct {
@@ -147,17 +163,20 @@ type CommunityEntry struct {
 	License string `json:"license"`
 	// Author names the maintainer, not Keel.
 	Author string `json:"author"`
-	// Integrity is the publisher's release archive checksum. Keel records it;
-	// it does not verify a signature.
+	// Artifact names the release archive the checksum belongs to.
+	Artifact CommunityArtifact `json:"artifact"`
+	// Integrity is the publisher-reported release archive checksum. Keel records
+	// it; it does not download the artifact or verify a signature.
 	Integrity Integrity `json:"integrity"`
 	// Status is listed|reviewed|delisted. `reviewed` means the listing review
 	// completed, not that Keel audited the code.
 	Status string `json:"status"`
 	// Support is always community.
 	Support Support `json:"support"`
-	// Endorsed is always false: a listed community plugin is not supported,
-	// recommended or covered by Keel's release gates.
-	Endorsed bool `json:"endorsed"`
+	// Endorsed must be present and false: a listed community plugin is not
+	// supported, recommended or covered by Keel's release gates. A pointer keeps
+	// an omitted field distinguishable from an explicit false.
+	Endorsed *bool `json:"endorsed"`
 }
 
 // Problem is one catalog validation failure.
@@ -224,14 +243,25 @@ func Validate(catalog Catalog, keelVersion string) []Problem {
 		if entry.Source.Kind != "official-repository" {
 			add(field+".source.kind", "source.kind must be official-repository")
 		}
-		if !strings.HasPrefix(entry.Source.Path, "plugins/") {
-			add(field+".source.path", "source.path must be plugins/<id>")
+		wantPath := "plugins/" + entry.ID
+		if entry.Source.Path != wantPath {
+			add(field+".source.path", "source.path %q must equal %q", entry.Source.Path, wantPath)
 		}
-		if !strings.HasPrefix(entry.Source.URL, "https://") {
-			add(field+".source.url", "source.url must be an https URL")
+		if strings.TrimSpace(entry.Source.Ref) == "" {
+			add(field+".source.ref", "source.ref must pin a release tag or commit")
+		}
+		if parsed := validateHTTPSURL(&problems, field+".source.url", entry.Source.URL); parsed != nil {
+			if entry.Source.Ref != "" && !strings.Contains(parsed.Path, "/tree/"+entry.Source.Ref+"/"+wantPath) {
+				add(field+".source.url", "source.url must be pinned to ref %q and path %q", entry.Source.Ref, wantPath)
+			}
 		}
 		validateIntegrity(&problems, field+".integrity", entry.Integrity, "package-tree")
-		validateCapabilities(&problems, field+".capabilities", entry.Capabilities)
+		validateCapabilities(&problems, field+".capabilities", entry.ID, entry.Capabilities, false)
+		if raw := strings.TrimSpace(entry.Engines.Keel); raw != "" {
+			if _, err := pluginpkg.ParseVersionRange(raw); err != nil {
+				add(field+".engines.keel", "%v", err)
+			}
+		}
 		if keelVersion != "" {
 			if err := checkEngines(entry, keelVersion); err != nil {
 				add(field+".engines.keel", "%v", err)
@@ -244,8 +274,8 @@ func Validate(catalog Catalog, keelVersion string) []Problem {
 		field := fmt.Sprintf("community[%d]", index)
 		validateID(&problems, field+".id", entry.ID)
 		switch {
-		case strings.HasPrefix(entry.ID, "keel."):
-			add(field+".id", "id %q uses the reserved official namespace keel.", entry.ID)
+		case entry.ID == "keel" || strings.HasPrefix(entry.ID, "keel."):
+			add(field+".id", "id %q uses the reserved official namespace keel", entry.ID)
 		case officialIDs[entry.ID]:
 			add(field+".id", "id %q is also an official package", entry.ID)
 		case communityIDs[entry.ID]:
@@ -258,7 +288,9 @@ func Validate(catalog Catalog, keelVersion string) []Problem {
 		if entry.Support != SupportCommunity {
 			add(field+".support", "a community entry must declare support: community")
 		}
-		if entry.Endorsed {
+		if entry.Endorsed == nil {
+			add(field+".endorsed", "endorsed is required and must be false")
+		} else if *entry.Endorsed {
 			add(field+".endorsed", "a community entry MUST NOT claim endorsement")
 		}
 		switch entry.Status {
@@ -269,19 +301,25 @@ func Validate(catalog Catalog, keelVersion string) []Problem {
 		if entry.Source.Kind != "external-repository" {
 			add(field+".source.kind", "source.kind must be external-repository")
 		}
-		if !strings.HasPrefix(entry.Source.Repo, "https://") {
-			add(field+".source.repo", "source.repo must be an https URL")
-		}
+		validateHTTPSURL(&problems, field+".source.repo", entry.Source.Repo)
 		if !isFullCommit(entry.Source.Commit) {
 			add(field+".source.commit", "source.commit must be a full 40-character commit SHA")
 		}
-		if !strings.HasPrefix(entry.Source.URL, "https://") {
-			add(field+".source.url", "source.url must be an https URL")
+		if parsed := validateHTTPSURL(&problems, field+".source.url", entry.Source.URL); parsed != nil && entry.Source.Repo != "" {
+			if !strings.HasPrefix(entry.Source.URL, strings.TrimSuffix(entry.Source.Repo, "/")+"/tree/"+entry.Source.Commit) &&
+				!strings.HasPrefix(entry.Source.URL, strings.TrimSuffix(entry.Source.Repo, "/")+"/commit/"+entry.Source.Commit) {
+				add(field+".source.url", "source.url must point at source.commit in source.repo")
+			}
 		}
 		validateText(&problems, field+".license", entry.License, 64, "license")
 		validateText(&problems, field+".author", entry.Author, 80, "author")
+		validateHTTPSURL(&problems, field+".artifact.url", entry.Artifact.URL)
+		validateText(&problems, field+".artifact.name", entry.Artifact.Name, 240, "artifact.name")
+		if entry.Artifact.Size <= 0 {
+			add(field+".artifact.size", "artifact.size must be a positive byte count")
+		}
 		validateIntegrity(&problems, field+".integrity", entry.Integrity, "release-archive")
-		validateCapabilities(&problems, field+".capabilities", entry.Capabilities)
+		validateCapabilities(&problems, field+".capabilities", entry.ID, entry.Capabilities, true)
 	}
 	return problems
 }
@@ -296,11 +334,47 @@ func validateText(problems *[]Problem, field, value string, max int, label strin
 	switch {
 	case strings.TrimSpace(value) == "":
 		*problems = append(*problems, Problem{Field: field, Message: label + " is required"})
+	case containsBadControls(value):
+		*problems = append(*problems, Problem{Field: field, Message: label + " must not contain control or bidi characters"})
 	case value != strings.TrimSpace(value) || strings.ContainsAny(value, "\r\n"):
 		*problems = append(*problems, Problem{Field: field, Message: label + " must be one line without surrounding whitespace"})
 	case len([]rune(value)) > max:
 		*problems = append(*problems, Problem{Field: field, Message: fmt.Sprintf("%s must be at most %d characters", label, max)})
 	}
+}
+
+// containsBadControls rejects C0/C1 controls and the bidi overrides that can
+// make a listing render under a different name than its id.
+func containsBadControls(value string) bool {
+	for _, r := range value {
+		switch {
+		case r < 0x20, r == 0x7f, r >= 0x80 && r <= 0x9f:
+			return true
+		case r == 0x200e, r == 0x200f, r >= 0x202a && r <= 0x202e, r >= 0x2066 && r <= 0x2069:
+			return true
+		}
+	}
+	return false
+}
+
+// validateHTTPSURL parses and validates one public URL. Credentials in the URL
+// and non-https schemes are rejected so a listing cannot disguise its target.
+func validateHTTPSURL(problems *[]Problem, field, raw string) *url.URL {
+	value := strings.TrimSpace(raw)
+	if value == "" {
+		*problems = append(*problems, Problem{Field: field, Message: "URL is required"})
+		return nil
+	}
+	if containsBadControls(value) {
+		*problems = append(*problems, Problem{Field: field, Message: "URL must not contain control characters"})
+		return nil
+	}
+	parsed, err := url.Parse(value)
+	if err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil {
+		*problems = append(*problems, Problem{Field: field, Message: "must be an https URL without credentials"})
+		return nil
+	}
+	return parsed
 }
 
 func validateVersion(problems *[]Problem, field, value string) {
@@ -321,20 +395,44 @@ func validateIntegrity(problems *[]Problem, field string, integrity Integrity, s
 	}
 }
 
-func validateCapabilities(problems *[]Problem, field string, capabilities Capabilities) {
+func validateCapabilities(problems *[]Problem, field, owner string, capabilities Capabilities, community bool) {
+	toolPrefix := pluginpkg.NormalizePublishedToolName(owner) + "_"
 	for index, tool := range capabilities.Tools {
-		if !pluginpkg.ValidPublishedToolName(tool) {
+		switch {
+		case !pluginpkg.ValidPublishedToolName(tool):
 			*problems = append(*problems, Problem{Field: fmt.Sprintf("%s.tools[%d]", field, index), Message: fmt.Sprintf("tool %q is not wire safe", tool)})
+		case community && !strings.HasPrefix(tool, toolPrefix):
+			*problems = append(*problems, Problem{Field: fmt.Sprintf("%s.tools[%d]", field, index), Message: fmt.Sprintf("community tool %q must be namespaced under %q", tool, toolPrefix)})
+		}
+	}
+	for index, hook := range capabilities.Hooks {
+		if !hookset.Valid(hook) {
+			*problems = append(*problems, Problem{Field: fmt.Sprintf("%s.hooks[%d]", field, index), Message: fmt.Sprintf("hook %q is not in the closed event set", hook)})
+		}
+	}
+	for index, trigger := range capabilities.Triggers {
+		if community && !strings.HasPrefix(trigger, owner+".") {
+			*problems = append(*problems, Problem{Field: fmt.Sprintf("%s.triggers[%d]", field, index), Message: fmt.Sprintf("community trigger %q must carry the entry namespace %q", trigger, owner+".")})
 		}
 	}
 	for index, command := range capabilities.Commands {
-		if !strings.Contains(command, ":") {
+		switch {
+		case !strings.Contains(command, ":"):
 			*problems = append(*problems, Problem{Field: fmt.Sprintf("%s.commands[%d]", field, index), Message: fmt.Sprintf("command %q must be published as <plugin>:<name>", command)})
+		case community && !strings.HasPrefix(command, owner+":"):
+			*problems = append(*problems, Problem{Field: fmt.Sprintf("%s.commands[%d]", field, index), Message: fmt.Sprintf("community command %q must start with %q", command, owner+":")})
 		}
 	}
 	for index, command := range capabilities.CLI {
 		if strings.TrimSpace(command) == "" {
 			*problems = append(*problems, Problem{Field: fmt.Sprintf("%s.cli[%d]", field, index), Message: "command path must not be empty"})
+		}
+	}
+	if community {
+		for index, slot := range capabilities.Slots {
+			if !strings.HasPrefix(slot, owner+".") {
+				*problems = append(*problems, Problem{Field: fmt.Sprintf("%s.slots[%d]", field, index), Message: fmt.Sprintf("community slot %q must carry the entry namespace %q", slot, owner+".")})
+			}
 		}
 	}
 }

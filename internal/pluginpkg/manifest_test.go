@@ -399,9 +399,11 @@ func TestOfficialNameGateAndAvailability(t *testing.T) {
 	manifest.Name = "Thing"
 	manifest.Availability = AvailabilityDeferred
 	manifest.AvailabilityNote = "the loader is not ready"
-	if err := manifest.Validate(testEnv()); err != nil {
-		t.Fatalf("deferred package rejected: %v", err)
+	officialEnv := Environment{KeelVersion: "0.1.0", RequireName: true}
+	if err := manifest.Validate(officialEnv); err != nil {
+		t.Fatalf("official deferred package rejected: %v", err)
 	}
+	requireField(t, manifest.Validate(testEnv()), "availability")
 	if manifest.ResolvedAvailability() != AvailabilityDeferred {
 		t.Fatalf("resolved availability = %q", manifest.ResolvedAvailability())
 	}

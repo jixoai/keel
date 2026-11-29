@@ -22,7 +22,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/jixoai/keel/internal/harnessext"
+	"github.com/jixoai/keel/internal/hookset"
 	"github.com/jixoai/keel/internal/plugincatalog"
 	"github.com/jixoai/keel/internal/pluginpkg"
 	"github.com/jixoai/keel/plugins"
@@ -99,6 +99,12 @@ func runPluginList(args []string, stdout, stderr io.Writer) int {
 	catalog, err := plugins.Catalog()
 	if err != nil {
 		fmt.Fprintf(stderr, "keel plugin list: %v\n", err)
+		return 1
+	}
+	if problems := plugincatalog.Validate(catalog, version); len(problems) > 0 {
+		for _, problem := range problems {
+			fmt.Fprintf(stderr, "keel plugin list: invalid embedded catalog: %s\n", problem.String())
+		}
 		return 1
 	}
 	if *asJSON {
@@ -193,7 +199,7 @@ func runPluginValidate(args []string, stdout, stderr io.Writer) int {
 	}
 	env := pluginpkg.Environment{
 		KeelVersion:          *keelVersion,
-		KnownHookEvent:       harnessext.ValidHookEvent,
+		KnownHookEvent:       hookset.Valid,
 		RequireExtensibility: *official,
 		RequireName:          *official,
 	}

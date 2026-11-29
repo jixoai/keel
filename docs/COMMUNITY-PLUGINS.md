@@ -24,10 +24,11 @@
 
 这个分层是硬约束：
 
-- 社区条目 `support: "community"`、`endorsed: false`，且 `id` 不得以 `keel.` 开头
+- 社区条目 `support: "community"`、显式 `endorsed: false`，且 `id` 不得等于 `keel`
+  或以 `keel.` 开头
   （官方命名空间保留）。
-- 社区条目 MUST 有 `source.repo`、`source.commit`（完整 40 位 SHA）、`license`、`author`
-  和发布产物的 SHA-256。
+- 社区条目 MUST 有 `source.repo`、`source.commit`（完整 40 位 SHA）、`license`、`author`、
+  `artifact {url,name,size}` 和发布者自报的 SHA-256；Keel 不下载/独立验证该产物。
 - 社区条目不会被官方工具自动安装；用户仍按显式本地路径安装，走同一 durable 审批。
 - 两个列表在 API（`GET /v1/plugins/catalog` 的 `official[]` / `community[]`）和 CLI
   （`keel plugin list` / `--community` / `--all`）里分开呈现；社区横幅明确写
@@ -80,6 +81,11 @@ sidecar 入口、环境变量白名单、权限声明按作者标准执行。
   },
   "license": "Apache-2.0",
   "author": "Acme",
+  "artifact": {
+    "url": "https://github.com/acme/keel-analytics/releases/download/v0.3.0/keel-analytics-0.3.0.tgz",
+    "name": "keel-analytics-0.3.0.tgz",
+    "size": 48213
+  },
   "integrity": {
     "algorithm": "sha256",
     "digest": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
@@ -95,17 +101,24 @@ sidecar 入口、环境变量白名单、权限声明按作者标准执行。
 
 - `id` 合法且不以 `keel.` 开头；不得与 official/其他社区条目重复。
 - `version` 是 semver；`name`、`description`、`license`、`author` 非空。
-- `source.kind` 固定 `external-repository`；`source.repo`/`source.url` 是 https；
-  `source.commit` 是完整 40 位小写 SHA。
-- `integrity.scope` 固定 `release-archive`；`digest` 是 64 位小写 hex。
-- `status ∈ listed|reviewed|delisted`；`support` 固定 `community`；`endorsed` 必须为
-  `false`（写 true 是硬拒绝）。
-- `capabilities.tools` 必须是 wire-safe 发布名；`commands` 必须是 `<id>:<name>` 形式。
+- `source.kind` 固定 `external-repository`；`source.repo`/`source.url` 必须是可解析的
+  https URL（不得带 userinfo）；`source.url` 必须指向 `source.repo` 中 `source.commit`
+  的 tree/commit；`source.commit` 是完整 40 位小写 SHA。
+- `artifact.url` 必须是可解析的 https URL；`artifact.name` 非空；`artifact.size` 为正数。
+- `integrity.scope` 固定 `release-archive`；`digest` 是 64 位小写 hex。它是发布者自报值，
+  Keel 不下载产物、不独立验证、不验证签名。
+- `status ∈ listed|reviewed|delisted`；`support` 固定 `community`；`endorsed` 必须**出现**
+  且为 `false`（缺失或 true 都是硬拒绝）。
+- `capabilities.tools` 必须是 wire-safe 发布名，且以 `<归一后的 id>_` 开头；
+  `commands` 必须是 `<id>:<name>`；`slots` 必须以 `<id>.` 开头；`triggers` 必须以
+  `<id>.` 开头；`hooks` 必须在闭集内。这样社区条目不能冒充其他插件或内建工具名。
+- 所有文本字段拒绝 C0/C1 控制字符与 bidi 覆盖字符。
 
 ## 4. 提交流程
 
 1. **先按作者标准自检**：`keel plugin validate ./your-plugin --json` 通过；sidecar 跑过
-   `go run ./plugins/tools/verifypkg -root <你的 packages 根>` 或等价握手。
+   `go run ./plugins/tools/verifypkg -root <你的 packages 根>`（`-official=false` 表示不套
+   官方 name/扩展面文档门）或等价握手。
 2. 在作者仓库打 tag / 固定 commit，产出可下载的发布产物，计算 SHA-256。
 3. 向 Keel 仓库提 PR，只改两处：
    - `plugins/catalog.json` 的 `community` 数组（加/改/下架条目）；
@@ -142,7 +155,8 @@ sidecar 入口、环境变量白名单、权限声明按作者标准执行。
   破坏性写、下载并执行远程代码作为安装步骤）。
 - **许可证**：必须有明确 OSI 许可证；仓库里必须可见 `LICENSE`。
 - **来源**：公开仓库 + 固定 commit；条目 `commit` 与审查时的代码一致。
-- **完整性**：发布产物 SHA-256 可复算；不接受「latest」浮动引用。
+- **完整性**：发布产物的 SHA-256 是发布者自报值；维护者只核对字段，不下载或独立验证。
+  不接受「latest」或分支等浮动引用。
 - **命名**：不得冒充官方（`keel.*`、官方图标/名称）；`name` 不暗示 Keel 背书。
 - **变更**：新版本 = 新 commit + 新 digest；旧条目不得静默改指向。
 
@@ -166,10 +180,10 @@ community。CI 不执行社区代码、不联网、不安装插件。
 
 - **官方**：包树 SHA-256（`scope: package-tree`）由 `keel plugin catalog --write` 记录；
   安装审批绑定同一 hash；发布二进制有 `SHA256SUMS`。当前没有作者密钥签名，不要声称有。
-- **社区**：条目记录发布产物 SHA-256（`scope: release-archive`），维护者只复算校验和；
-  Keel 不托管、不重打包、不代签名。作者可以自行发布 GPG/Sigstore 签名，但目录不验证，
-  也不因此获得官方身份。
-- 任何人不得把社区条目的 `support` 改成 `official` 或把 `endorsed` 改成 `true`；这是
+- **社区**：条目记录 `artifact {url,name,size}` 与发布者自报的 SHA-256
+  （`scope: release-archive`）。Keel 不下载、不重打包、不独立验证、不代签名；作者可以自行
+  发布 GPG/Sigstore 签名，但目录不验证，也不因此获得官方身份。
+- 任何人不得把社区条目的 `support` 改成 `official`，或省略/改成 `endorsed: true`；这是
   字段级拒绝。
 
 ## 9. 更新与下架

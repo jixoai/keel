@@ -9,8 +9,9 @@
 - One authoring standard with executable gates (`keel plugin validate`,
   `keel plugin catalog --check`) and a contribution path a third party can
   follow without reading the Go source.
-- Community listings that are visibly separate, verifiable (pinned commit and
-  artifact checksum), and never presented as official support.
+- Community listings that are visibly separate, carry pinned provenance and a
+  publisher-reported artifact checksum, and are never presented as official
+  support or as independently verified.
 
 **Non-goals**
 
@@ -80,8 +81,9 @@ plugins/catalog.json              checked-in, reviewable, deterministic
     "permissions": { "net": ["www.bing.com", "..."] },
     "source": {
       "kind": "official-repository",
+      "ref": "v0.6.2",
       "path": "plugins/keel.web-search",
-      "url": "https://github.com/jixoai/keel/tree/main/plugins/keel.web-search"
+      "url": "https://github.com/jixoai/keel/tree/v0.6.2/plugins/keel.web-search"
     },
     "integrity": {
       "algorithm": "sha256",
@@ -159,10 +161,14 @@ not a partial list. `/v1/capabilities` reports `plugins.catalog: true`.
   to Keel: a single listing document, with a support flag instead of a second
   registry. It avoids two lists drifting while keeping official and community
   entries impossible to confuse.
-- Community entries require: valid `id` (not `keel.*`), semver, name,
-  description, `source.repo`/`source.url` (https), full 40-char `commit`,
-  `license`, `author`, `integrity` (sha256, scope `release-archive`), status,
-  `support: "community"`, `endorsed: false`.
+- Community entries require: valid `id` (not `keel`/`keel.*`), semver, name,
+  description, parsed https `source.repo`/`source.url` (no credentials, URL
+  pointing at the pinned commit), full 40-char `commit`, `license`, `author`,
+  `artifact {url,name,size}`, `integrity` (publisher-reported sha256, scope
+  `release-archive`), status, `support: "community"`, and a present
+  `endorsed: false`. Tools must be namespaced under the entry id; commands,
+  slots and triggers must carry its namespace; text rejects C0/C1 and bidi
+  controls.
 - Listing is not review of code. `status: reviewed` means listing review
   completed; the docs and the CLI banner say plainly that Keel does not audit,
   sign or support the plugin.
@@ -188,11 +194,11 @@ Research inputs (inspected 2026-11-29):
 | Mechanic | Magpie implementation | Keel decision |
 |---|---|---|
 | Single listing document the product reads | `registry.json` at the community repo root; Magpie fetches it (`MarketURL`) every few hours and embeds `market.json` as an offline fallback (`internal/plugin/market.go`) | **Adopted.** One `plugins/catalog.json`, embedded in the binary; no network fetch and no fallback copy to drift. |
-| Explicit community/provenance flag | `community: true` on a registry entry; non-community entries are an author's own package and are not browsed as community | **Adopted, stronger.** `support: official|community` plus `endorsed: false`, separate arrays and a hard rejection of `keel.*` ids in community. |
+| Explicit community/provenance flag | `community: true` on a registry entry; non-community entries are an author's own package and are not browsed as community | **Adopted, stronger.** `support: official|community` plus `endorsed: false`, separate arrays and a hard rejection of the exact `keel` id and the `keel.*` namespace in community. |
 | Per-kind package manifest + options | `package.json` `magpie` block (`middleware`, `gateway`, `agent`, `page`, `hooks`, `options`) | **Adapted.** Keel already has `plugin.yaml`; the catalog projects its declared surface instead of adding a second package descriptor. |
 | Load-and-shape check in PR CI | `scripts/check.mjs` loads every plugin the way OpenCode/Magpie does, checks hooks/registry shape, signs in to nothing; `pr.yml` runs `HOME=$(mktemp -d) bun test` and `bun scripts/check.mjs` | **Adopted in spirit.** `keel plugin validate` + `go test` + `keel plugin catalog --check`; tests never require a real host, account or network. |
 | Registry reader mirrored by a validator | `scripts/registry.mjs` reproduces Magpie's `parseMarket` rules so a wrong type cannot silently empty the market | **Adopted.** One Go reader (`internal/plugincatalog`) is used by the CLI, API and tests; there is no JavaScript mirror to drift. |
-| Integrity on the published artifact | `dist/index.json` records each tarball's sha512; Magpie installs only when it matches | **Adopted partially.** Official entries record the package-tree sha256 (the install approval hash); community entries record the publisher's release-archive sha256. Keel does not add a dist branch/downloader. |
+| Integrity on the published artifact | `dist/index.json` records each tarball's sha512; Magpie installs only when it matches | **Adopted partially.** Official entries record the package-tree sha256 (the install approval hash); community entries record `artifact {url,name,size}` plus the publisher-reported release-archive sha256 (not independently verified). Keel does not add a dist branch/downloader. |
 | Two publication channels (dist branch + npm trusted publishing/OIDC) | `publish.yml`, `dist.mjs`; npm trusted publishing with OIDC | **Rejected.** Keel plugins are Go/host packages with a local-directory install and a durable approval; adding npm/dist download paths would create an unapproved install channel. Publication is a GitHub Release; integrity is the tree hash. |
 | Auto-fetch the market every few hours | `MarketURL` refresh + built-in copy | **Rejected.** Keel has no remote market service in this change; a shipped, CI-gated document is deterministic and works offline. A hosted market can replace the provider port later without changing the schema. |
 | Built-in plugin runtime with slots/parts | `internal/pluginrt` registers in-process plugins, services, `parts`, settings schemas | **Not applicable.** Keel already has `harnessext`/`pluginruntime`; this change adds no runtime. |
@@ -207,7 +213,7 @@ Research inputs (inspected 2026-11-29):
 | Hand-edited official entry | `--check` rebuilds from manifests and reports the differing entry. |
 | Manifest invalid / version gate fails | `--check` and `keel plugin validate` fail with field-level errors; no catalog entry is generated. |
 | Catalog JSON malformed or unknown field | `Parse` fails; `plugins.Catalog()` returns an error; the API answers 500 instead of a partial list. |
-| Community entry impersonates official | `id` starting `keel.` is rejected; `support` must be community; `endorsed: true` is rejected. |
+| Community entry impersonates official or another package | `id` equal to `keel` or starting `keel.` is rejected; tools/commands/slots/triggers must carry the entry namespace; `support` must be community; missing or true `endorsed` is rejected. |
 | Community source floats | `source.commit` must be a full SHA; `integrity.digest` must be a sha256. |
 | Catalog used as an installer | Not possible in this change: there is no install-from-catalog route; installation remains local path + approval. |
 | Integrity hash mismatch at install | The existing `ExpectedHash` approval binding refuses the package; the catalog does not weaken it. |

@@ -48,3 +48,23 @@ Evidence: `evidence/verification.txt`, `evidence/magpie-research.md`.
 - [x] Capture exact commands/exit codes in `evidence/verification.txt`; capture Magpie sources/mechanics in `evidence/magpie-research.md`
 - [x] Self-review of the full diff for P0/P1 (none found); independent headless reviewer attempts were blocked by the local model auth (zcode 401; claude unrecognized model) — an independent reviewer is still required before merge
 - [x] Archive readiness: tasks complete, specs/design/proposal consistent
+
+## 6. Independent review fixes (2026-11-29)
+
+Review of `8e49e629` returned FAIL with two P1s; both are fixed with regressions.
+
+- [x] P1-1: share the closed hook-event set in `internal/hookset`; `plugincatalog.Build`,
+  `verifypkg`, `keel plugin validate` and the official package test use the same predicate as install;
+  regression tests refuse `provides.hooks: [bogus.event]` via catalog Build, Check and CLI `--write/--check`
+- [x] P1-2: template renders a separate quoted `name` capped/validated at 80 runes; creation caps
+  title/defaulted title at 80, quotes YAML scalars; tests cover an 81-rune title and an omitted title
+  with a 120-rune purpose (including `:`/`#`)
+- [x] P2: community entries carry `artifact {url,name,size}`; checksum documented as publisher-reported
+  and not independently verified (no "verifiable" claim)
+- [x] P2: community spoofing hardening: tools namespaced under the normalized id, commands/slots/triggers
+  under the entry namespace, parsed https URLs without credentials, C0/C1/bidi controls rejected,
+  exact `keel` reserved
+- [x] P2: `engines.keel` syntax validated with an empty host version; CLI `plugin list` validates the
+  embedded catalog; official `source.path` equals `plugins/<id>` and URLs pin `source.ref`
+- [x] P2: count assertions no longer hard-code 4/0; `verifypkg` has `-official` and only requires the
+  official name/extensibility gate for the default `plugins` root; docs aligned; CI step renamed

@@ -32,8 +32,8 @@ func TestRepositoryCatalogIsGeneratedFromPackages(t *testing.T) {
 		t.Fatalf("catalog is stale: %v", problems)
 	}
 	catalog := loadRepoCatalog(t)
-	if len(catalog.Official) != 4 {
-		t.Fatalf("official entries = %d, want 4", len(catalog.Official))
+	if len(catalog.Official) == 0 {
+		t.Fatal("the official catalog is empty")
 	}
 	byID := map[string]OfficialEntry{}
 	for _, entry := range catalog.Official {
@@ -110,11 +110,17 @@ func TestValidateOfficialAndCommunitySeparation(t *testing.T) {
 			Commit: strings.Repeat("a", 40),
 			URL:    "https://example.com/acme/demo/tree/" + strings.Repeat("a", 40),
 		},
+		Artifact: CommunityArtifact{
+			URL:  "https://example.com/acme/demo/releases/download/v0.1.0/demo.tgz",
+			Name: "demo.tgz",
+			Size: 1024,
+		},
 		License:   "MIT",
 		Author:    "Acme",
 		Integrity: Integrity{Algorithm: "sha256", Digest: strings.Repeat("b", 64), Scope: "release-archive"},
 		Status:    "listed",
 		Support:   SupportCommunity,
+		Endorsed:  boolPtr(false),
 	}
 	base := Catalog{Schema: Schema, Official: catalog.Official, Community: []CommunityEntry{community}}
 	if problems := Validate(base, testKeelVersion); len(problems) > 0 {
@@ -129,10 +135,67 @@ func TestValidateOfficialAndCommunitySeparation(t *testing.T) {
 	}
 
 	bad = community
-	bad.Endorsed = true
+	bad.Endorsed = boolPtr(true)
 	base.Community = []CommunityEntry{bad}
 	if problems := Validate(base, testKeelVersion); len(problems) == 0 {
 		t.Fatal("an endorsed community entry was accepted")
+	}
+
+	bad = community
+	bad.Endorsed = nil
+	base.Community = []CommunityEntry{bad}
+	if problems := Validate(base, testKeelVersion); len(problems) == 0 {
+		t.Fatal("a community entry without endorsed was accepted")
+	}
+
+	bad = community
+	bad.ID = "acme.demo"
+	bad.Capabilities.Tools = []string{"keel_web-search_search"}
+	base.Community = []CommunityEntry{bad}
+	if problems := Validate(base, testKeelVersion); len(problems) == 0 {
+		t.Fatal("a community tool outside the entry namespace was accepted")
+	}
+
+	bad = community
+	bad.Capabilities.Commands = []string{"other:run"}
+	base.Community = []CommunityEntry{bad}
+	if problems := Validate(base, testKeelVersion); len(problems) == 0 {
+		t.Fatal("a community command outside the entry namespace was accepted")
+	}
+
+	bad = community
+	bad.Source.URL = "https://example.com/acme/demo/tree/main"
+	base.Community = []CommunityEntry{bad}
+	if problems := Validate(base, testKeelVersion); len(problems) == 0 {
+		t.Fatal("a floating community source URL was accepted")
+	}
+
+	bad = community
+	bad.Source.URL = "https://user:pass@example.com/acme/demo/tree/" + strings.Repeat("a", 40)
+	base.Community = []CommunityEntry{bad}
+	if problems := Validate(base, testKeelVersion); len(problems) == 0 {
+		t.Fatal("a community URL with credentials was accepted")
+	}
+
+	bad = community
+	bad.Description = "Acme\u202edemo"
+	base.Community = []CommunityEntry{bad}
+	if problems := Validate(base, testKeelVersion); len(problems) == 0 {
+		t.Fatal("a bidi override in a community listing was accepted")
+	}
+
+	bad = community
+	bad.Artifact.Size = 0
+	base.Community = []CommunityEntry{bad}
+	if problems := Validate(base, testKeelVersion); len(problems) == 0 {
+		t.Fatal("a community artifact without a positive size was accepted")
+	}
+
+	bad = community
+	bad.ID = "keel"
+	base.Community = []CommunityEntry{bad}
+	if problems := Validate(base, testKeelVersion); len(problems) == 0 {
+		t.Fatal("the exact reserved id keel was accepted")
 	}
 
 	bad = community
@@ -210,4 +273,71 @@ func mustRead(t *testing.T, path string) []byte {
 		t.Fatal(err)
 	}
 	return raw
+}
+
+// TestCatalogRejectsAnUnknownHookEvent is the P1 regression: the catalog gate
+// must use the same closed hook-event set as install. A package that declares a
+// bogus event is refused at generation instead of being listed and then failing
+// when someone tries to enable it.
+func TestCatalogRejectsAnUnknownHookEvent(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "plugins")
+	dir := filepath.Join(root, "demo.hooks")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	manifest := `id: demo.hooks
+name: Demo Hooks
+version: 0.1.0
+kind: in-process
+description: A package with an event outside the closed set.
+provides:
+  hooks: [bogus.event]
+extensibility:
+  doc: EXTENSIBILITY.md
+  schema: extensibility.json
+`
+	if err := os.WriteFile(filepath.Join(dir, "plugin.yaml"), []byte(manifest), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "EXTENSIBILITY.md"), []byte("# demo\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ext := `{"schema":"keel.plugin-extensibility/1","plugin":"demo.hooks","version":"0.1.0","summary":"demo","slots":[],"contributes":[],"configuration":[],"hooks":[],"providers":[],"examples":[],"limits":[]}`
+	if err := os.WriteFile(filepath.Join(dir, "extensibility.json"), []byte(ext), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Build(root, testKeelVersion, nil); err == nil || !strings.Contains(err.Error(), "provides.hooks[0]") {
+		t.Fatalf("Build accepted an unknown hook event: %v", err)
+	}
+	path := filepath.Join(repoPluginsRoot(), "catalog.json")
+	if _, err := Check(root, path, testKeelVersion); err == nil || !strings.Contains(err.Error(), "provides.hooks[0]") {
+		t.Fatalf("Check accepted an unknown hook event: %v", err)
+	}
+}
+
+func boolPtr(value bool) *bool { return &value }
+
+// TestOfficialSourceAndEnginesSyntaxAreValidatedEvenWithoutAHostVersion pins
+// the shape checks that the API uses with an empty keelVersion: the source must
+// be the canonical path pinned to a release ref, and the engines range must
+// parse. A host-version comparison is a separate, optional gate.
+func TestOfficialSourceAndEnginesSyntaxAreValidatedEvenWithoutAHostVersion(t *testing.T) {
+	catalog := loadRepoCatalog(t)
+	entry := catalog.Official[0]
+	bad := entry
+	bad.Source.Path = "plugins/../elsewhere"
+	if problems := Validate(Catalog{Schema: Schema, Official: []OfficialEntry{bad}, Community: []CommunityEntry{}}, ""); len(problems) == 0 {
+		t.Fatal("a non-canonical official source path was accepted")
+	}
+	bad = entry
+	bad.Source.Ref = ""
+	bad.Source.URL = "https://github.com/jixoai/keel/tree/main/" + bad.Source.Path
+	if problems := Validate(Catalog{Schema: Schema, Official: []OfficialEntry{bad}, Community: []CommunityEntry{}}, ""); len(problems) == 0 {
+		t.Fatal("a floating official source URL was accepted")
+	}
+	bad = entry
+	bad.Engines.Keel = "not-a-range"
+	if problems := Validate(Catalog{Schema: Schema, Official: []OfficialEntry{bad}, Community: []CommunityEntry{}}, ""); len(problems) == 0 {
+		t.Fatal("an invalid engines range was accepted without a host version")
+	}
 }

@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/jixoai/keel/internal/hookset"
 )
 
 // TestOfficialPluginsPassTheReleaseGate runs the official-package gate over the
@@ -26,7 +28,7 @@ func TestOfficialPluginsPassTheReleaseGate(t *testing.T) {
 			continue
 		}
 		found++
-		pkg := LoadDir(dir, Environment{KeelVersion: "0.1.0", RequireExtensibility: true, RequireName: true})
+		pkg := LoadDir(dir, Environment{KeelVersion: "0.1.0", KnownHookEvent: hookset.Valid, RequireExtensibility: true, RequireName: true})
 		if !pkg.Usable() {
 			t.Errorf("%s: %v", dir, pkg.Problem)
 			continue

@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/jixoai/keel/internal/hookset"
 	"github.com/jixoai/keel/internal/pluginpkg"
 )
 
@@ -14,8 +15,10 @@ import (
 func TestPluginPackageManifestIsValid(t *testing.T) {
 	dir := filepath.Join("..", "..", "plugins", "keel.oar")
 	pkg := pluginpkg.LoadDir(dir, pluginpkg.Environment{
-		KeelVersion:    "0.1.0",
-		KnownHookEvent: func(string) bool { return true },
+		KeelVersion:          "0.1.0",
+		KnownHookEvent:       hookset.Valid,
+		RequireExtensibility: true,
+		RequireName:          true,
 	})
 	if !pkg.Usable() {
 		t.Fatalf("plugins/keel.oar is not usable: %v (fields %+v)", pkg.Problem, pkg.Problem.Fields)

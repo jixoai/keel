@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
+	"strconv"
 	"strings"
 )
 
@@ -37,7 +38,9 @@ const TemplateSuffix = ".tmpl"
 type Vars struct {
 	// ID is the plugin id (`^[a-z][a-z0-9._-]{1,63}$`).
 	ID string
-	// Title is the display title of the plugin's UI surface.
+	// Name is the manifest display name (<=80 runes). Empty falls back to Title.
+	Name string
+	// Title is the display title of the plugin's UI surface (<=128 runes).
 	Title string
 	// Description is the manifest's one-line description (the caller's purpose).
 	Description string
@@ -100,6 +103,12 @@ func Render(name string, vars Vars) ([]File, error) {
 	replacements := []string{
 		"{{id}}", vars.ID,
 		"{{version}}", vars.Version,
+		// YAML scalars are quoted so a purpose/title containing ':' or '#' is
+		// still a string, not a second mapping key or a comment.
+		"{{name}}", yamlScalar(vars.name()),
+		"{{yamlTitle}}", yamlScalar(vars.Title),
+		"{{yamlDescription}}", yamlScalar(vars.Description),
+		// The README keeps the raw title (a markdown heading, not YAML).
 		"{{title}}", vars.Title,
 		"{{description}}", vars.Description,
 		"{{tool}}", vars.Tool,
@@ -131,6 +140,19 @@ func Render(name string, vars Vars) ([]File, error) {
 	return files, nil
 }
 
+// name is the manifest display name: an explicit Name wins, otherwise the
+// title (the creation tool's historical default).
+func (v Vars) name() string {
+	if strings.TrimSpace(v.Name) != "" {
+		return v.Name
+	}
+	return v.Title
+}
+
+// yamlScalar renders one value as a YAML double-quoted scalar. strconv.Quote's
+// escapes are accepted by YAML double-quoted strings (\\, \", \n, \xNN, \uNNNN).
+func yamlScalar(value string) string { return strconv.Quote(value) }
+
 // validate refuses the values a rendered manifest cannot carry safely.
 func (v Vars) validate() error {
 	switch {
@@ -140,8 +162,15 @@ func (v Vars) validate() error {
 		return fmt.Errorf("templates: tool is required")
 	case v.Version == "":
 		return fmt.Errorf("templates: version is required")
-	case strings.ContainsAny(v.Title, "\r\n") || strings.ContainsAny(v.Description, "\r\n") ||
-		strings.ContainsAny(v.Tool, "\r\n") || strings.ContainsAny(v.ID, "\r\n"):
+	case len([]rune(v.name())) > 80:
+		return fmt.Errorf("templates: name must be at most 80 characters")
+	case len([]rune(v.Title)) > 128:
+		return fmt.Errorf("templates: title must be at most 128 characters")
+	case len([]rune(v.Description)) > 1024:
+		return fmt.Errorf("templates: description must be at most 1024 characters")
+	case strings.ContainsAny(v.Name, "\r\n") || strings.ContainsAny(v.Title, "\r\n") ||
+		strings.ContainsAny(v.Description, "\r\n") || strings.ContainsAny(v.Tool, "\r\n") ||
+		strings.ContainsAny(v.ID, "\r\n"):
 		return fmt.Errorf("templates: every value must be a single line")
 	}
 	return nil

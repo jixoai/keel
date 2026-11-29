@@ -62,7 +62,7 @@ jobs:
       # plugins/*/plugin.yaml; a hand edit or a package change not followed by
       # `keel plugin catalog --write` fails here. The community array is
       # curated and re-validated, never regenerated.
-      - name: plugin catalog
+      - name: plugin catalog (official/community)
         run: go run ./cmd/keel plugin catalog --check
       # The VmRSS gate is shell/Python, not covered by `go test`: run its
       # parser/sum/threshold fixtures (synthetic /proc and ps tables, no

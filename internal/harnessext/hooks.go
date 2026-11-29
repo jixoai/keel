@@ -8,53 +8,43 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/jixoai/keel/internal/hookset"
 )
 
-// HookEvent is one name of the first-phase hook closed set. The set only grows
-// (additive changes are compatible; renaming or removing is a breaking change
-// and needs a new event name).
+// HookEvent is one name of the first-phase hook closed set. The set itself is
+// internal/hookset so the manifest validator, the catalog generator and the
+// package verifier gate the same names this runtime dispatches.
 type HookEvent string
 
 const (
-	HookSubagentStarted  HookEvent = "subagent.started"
-	HookSubagentFinished HookEvent = "subagent.finished"
-	HookTriggerBefore    HookEvent = "trigger.before"
-	HookTriggerAfter     HookEvent = "trigger.after"
-	HookTurnStarted      HookEvent = "turn.started"
-	HookTurnFinished     HookEvent = "turn.finished"
-	HookDecisionOpened   HookEvent = "decision.opened"
-	HookDecisionAnswered HookEvent = "decision.answered"
+	HookSubagentStarted  HookEvent = hookset.SubagentStarted
+	HookSubagentFinished HookEvent = hookset.SubagentFinished
+	HookTriggerBefore    HookEvent = hookset.TriggerBefore
+	HookTriggerAfter     HookEvent = hookset.TriggerAfter
+	HookTurnStarted      HookEvent = hookset.TurnStarted
+	HookTurnFinished     HookEvent = hookset.TurnFinished
+	HookDecisionOpened   HookEvent = hookset.DecisionOpened
+	HookDecisionAnswered HookEvent = hookset.DecisionAnswered
 	// HookMCPSurfaceChanged is the MCP registration surface republish (P4.4).
 	// It is informational: a running attempt keeps the tool set it started
 	// with, the event only makes the change observable (closed set: append
 	// only).
-	HookMCPSurfaceChanged HookEvent = "mcp.surface.changed"
+	HookMCPSurfaceChanged HookEvent = hookset.MCPSurfaceChanged
 )
 
 // HookEvents returns the closed set in declaration order.
 func HookEvents() []HookEvent {
-	return []HookEvent{
-		HookSubagentStarted,
-		HookSubagentFinished,
-		HookTriggerBefore,
-		HookTriggerAfter,
-		HookTurnStarted,
-		HookTurnFinished,
-		HookDecisionOpened,
-		HookDecisionAnswered,
-		HookMCPSurfaceChanged,
+	names := hookset.Events()
+	events := make([]HookEvent, 0, len(names))
+	for _, name := range names {
+		events = append(events, HookEvent(name))
 	}
+	return events
 }
 
 // ValidHookEvent reports whether name belongs to the closed set.
-func ValidHookEvent(name string) bool {
-	for _, event := range HookEvents() {
-		if string(event) == name {
-			return true
-		}
-	}
-	return false
-}
+func ValidHookEvent(name string) bool { return hookset.Valid(name) }
 
 // HookPayload is the document a hook handler receives. It carries identifiers
 // only: tenant/session/run plus the related trigger/decision/subagent ids. It is

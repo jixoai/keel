@@ -874,3 +874,67 @@ func TestCreationReadWriteStayInsideTheStagedPackage(t *testing.T) {
 		t.Fatal("a traversal write escaped the staged package")
 	}
 }
+
+// TestCreationScaffoldCapsNameAtEightyRunes is the P1 regression for the
+// template's `name` field: a title or a purpose-derived title longer than the
+// manifest's 80-rune name limit must be capped, and the rendered YAML must stay
+// parseable when the purpose contains `:` or `#`.
+func TestCreationScaffoldCapsNameAtEightyRunes(t *testing.T) {
+	c := newCreationHarness(t)
+	if _, err := c.harness.manager.Enable(context.Background(), CreationPluginID, AuditContext{Actor: "test"}); err != nil {
+		t.Fatalf("enable creation: %v", err)
+	}
+	purpose := "Show: token # usage"
+	title := strings.Repeat("t", 81)
+	document, isError := c.call(t, CreationToolScaffold, map[string]any{
+		"id": "demo.longtitle", "purpose": purpose, "title": title,
+	})
+	if isError {
+		t.Fatalf("an 81-rune title was refused: %+v", document)
+	}
+	dir, _ := document["dir"].(string)
+	manifest := readScaffoldedManifest(t, filepath.Join(dir, "plugin.yaml"))
+	if got := len([]rune(manifest.Name)); got != 80 {
+		t.Fatalf("manifest name runes = %d, want 80 (name=%q)", got, manifest.Name)
+	}
+	if manifest.Description != purpose {
+		t.Fatalf("description = %q, want %q", manifest.Description, purpose)
+	}
+	if manifest.Provides.UI == nil || manifest.Provides.UI.Title != string([]rune(title)[:80]) {
+		t.Fatalf("ui title = %+v", manifest.Provides.UI)
+	}
+
+	// An omitted title falls back to the purpose; a long purpose is capped at
+	// the same 80-rune manifest-name limit.
+	longPurpose := strings.Repeat("p", 120)
+	document, isError = c.call(t, CreationToolScaffold, map[string]any{
+		"id": "demo.longpurpose", "purpose": longPurpose,
+	})
+	if isError {
+		t.Fatalf("a defaulted 120-rune title was refused: %+v", document)
+	}
+	dir, _ = document["dir"].(string)
+	manifest = readScaffoldedManifest(t, filepath.Join(dir, "plugin.yaml"))
+	if got := len([]rune(manifest.Name)); got != 80 {
+		t.Fatalf("defaulted manifest name runes = %d, want 80", got)
+	}
+	if manifest.Description != longPurpose {
+		t.Fatalf("description was not preserved: %q", manifest.Description)
+	}
+}
+
+func readScaffoldedManifest(t *testing.T, path string) *pluginpkg.Manifest {
+	t.Helper()
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifest, err := pluginpkg.ParseManifest(raw)
+	if err != nil {
+		t.Fatalf("parse scaffolded plugin.yaml: %v\n%s", err, raw)
+	}
+	if err := manifest.Validate(pluginpkg.Environment{KeelVersion: testKeelVersion(), KnownHookEvent: ValidHookEvent}); err != nil {
+		t.Fatalf("scaffolded manifest does not validate: %v", err)
+	}
+	return manifest
+}

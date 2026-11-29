@@ -7,9 +7,10 @@
 `plugin.yaml` MUST 继续严格解析（未知字段、重复键、第二个文档拒绝）。新增的可选字段
 `name`（一行展示名，≤80 字符）与 `availability`（`available|deferred`，缺省
 available）及 `availability_note`（deferred 时必填、否则禁止）MUST 由
-`Manifest.Validate` 校验。官方包门（`RequireName` + `RequireExtensibility`）MUST
-要求 `name`、`EXTENSIBILITY.md` 与 `extensibility.json`；第三方安装路径 MUST NOT
-要求这些字段。
+`Manifest.Validate` 校验。`availability`/`availability_note` MUST 只允许官方包
+（官方门）；第三方清单携带它们 MUST 被拒绝。`name`/`description`/`availability_note`
+MUST 是单行。官方包门（`RequireName` + `RequireExtensibility`）MUST 要求 `name`、
+`EXTENSIBILITY.md` 与 `extensibility.json`；第三方安装路径 MUST NOT 要求这些字段。
 
 #### Scenario: 官方包缺展示名
 - **WHEN** 一个官方包没有 `name` 而运行 `keel plugin validate --official`
@@ -94,9 +95,11 @@ MUST 都执行版本门，不匹配 MUST 拒绝并列出区间与运行版本。
 ### Requirement: 打包与完整性
 
 插件包 MUST 是一个目录；安装 MUST 复制为受管目录并记录包树 SHA-256，MUST NOT
-保留指向源目录的路径。官方目录条目 MUST 记录该包树 hash，社区条目 MUST 记录发布
-产物 SHA-256。文档 MUST 明确当前没有作者密钥签名基础设施，不得把 checksum 冒充签名。
-官方包 MUST 在改包后运行 `keel plugin catalog --write` 并让 `--check` 通过。
+保留指向源目录的路径。官方目录条目 MUST 记录该包树 hash 并把 source URL 固定到
+release tag/commit；社区条目 MUST 记录 `artifact {url,name,size}` 与发布者自报的
+发布产物 SHA-256。文档 MUST 明确 Keel 不下载/独立验证社区产物、当前没有作者密钥
+签名基础设施，不得把 checksum 冒充签名。官方包 MUST 在改包后运行
+`keel plugin catalog --write` 并让 `--check` 通过。
 
 #### Scenario: 包树 hash 是安装与目录的共同身份
 - **WHEN** 安装一个包并在目录中查看条目

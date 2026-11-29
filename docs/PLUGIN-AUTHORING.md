@@ -83,12 +83,13 @@ source: { type: builtin|local|git|npm, path?, url?, ref?, package? }
   两段版本。
 - `name` 是一行展示名，≤80 字符；官方包（`keel plugin validate --official` 与官方发布门）
   MUST 声明。
-- `description` 必填、≤1024 字符；不要塞营销文案，写清能力与边界。
+- `description` 必填、单行、≤1024 字符；不要塞营销文案，写清能力与边界。
 - `kind` 与 `layer` 正交：`webview→ui`、`sidecar→provider`、`in-process→harness` 是缺省；
   显式 `layer` 必须与承载方式相容（如 `ui` 只能 webview，`provider` 不能 in-process）。
-- `availability: deferred` 只用于**官方包**：包在仓库里，但当前宿主还不能真正装载它；
-  `availability_note` 必须说明为什么、替代路径是什么。目录/API 会把它列为 deferred，
-  不得当可安装项展示。
+- `availability`/`availability_note` **只允许官方包**（官方门 `RequireName` /
+  `RequireExtensibility`）；第三方清单携带它们会被校验拒绝。`deferred` 只用于包在仓库里、
+  但当前宿主还不能真正装载它；`availability_note` 必须单行说明为什么、替代路径是什么。
+  目录/API 会把它列为 deferred，不得当可安装项展示。
 - `source` 是来源事实（`builtin|local|git|npm`）；安装/审计记录它，`source` 不是权限。
 
 ### 3.1 扩展面文档
@@ -176,7 +177,8 @@ keel plugin validate --json ./your-plugin         # 机器可读结果
 - **清单测试**：每个字段的非法值一个用例，断言字段路径；版本门的不兼容区间一个用例。
 - **包树测试**：声明的 `ui.entry`、`contributes[].entry`、`extensibility.*` 文件真实存在。
 - **工具测试**：每个 `provides.tools` 至少在 `tools/list` 出现一次；sidecar 的握手和
-  `tools/call` 用真实 stdio 进程跑（可复用 `plugins/tools/verifypkg`）。
+  `tools/call` 用真实 stdio 进程跑（可复用 `plugins/tools/verifypkg`；社区根加
+  `-root <dir>`，官方 `-root plugins` 默认套官方门）。
 - **权限测试**：未声明工具被拒绝；声明名与归一发布名都能通过；sidecar 只拿到声明的 env
   名字。
 - **无网络单测**：单测不得依赖真实上游/真实登录；网络失败路径用 fake server。
@@ -200,9 +202,11 @@ keel plugin catalog --check    # CI 模式；漂移即非零
 - **包 = 目录**：安装 API 只接受本地目录；传输层可以是 git/zip/tar，但受管形态是目录树。
   不引入第二套包格式。
 - **完整性**：官方目录记录包树 SHA-256（`scope: package-tree`），与安装审批绑定的 hash
-  同源；社区条目记录发布产物的 SHA-256（`scope: release-archive`），只记录、不代验签名。
-- **来源**：`source` 记录 git/local/npm 事实；官方目录的 `source.path` 指向
-  `plugins/<id>`，`source.url` 指向可浏览树。
+  同源；社区条目记录 `artifact {url,name,size}` 与发布者自报的 SHA-256
+  （`scope: release-archive`）。Keel 不下载社区产物、不独立验证校验和、不验证签名。
+- **来源**：`source` 记录 git/local/npm 事实；官方目录的 `source.path` 必须等于
+  `plugins/<id>`，`source.ref` 是**固定 release tag/commit**（不是分支），`source.url`
+  指向该 ref 的包目录；community 条目的 `source.url` 必须指向其 `source.commit`。
 - **签名**：当前没有作者密钥签名基础设施；不要声称已签名。发布二进制走 GitHub Release
   的 SHA-256 校验；插件包走包树 hash + durable 审批。
 - **发布清单**：官方包必须有 README（能力、参数、权限、边界）、扩展面文档、测试；目录条目
@@ -216,7 +220,7 @@ keel plugin catalog --check    # CI 模式；漂移即非零
 | 列表 | `plugins/catalog.json` 的 `official[]`（生成） | 同一文件的 `community[]`（策展） |
 | 命名空间 | 任意合法 id；`keel.*` 保留给官方 | 不得用 `keel.*` |
 | 维护/支持 | Keel 维护者，受发布门约束 | 作者维护；**不背书、不支持、不审计** |
-| 完整性 | 包树 SHA-256 | 发布产物 SHA-256（记录值） |
+| 完整性 | 包树 SHA-256（安装审批同源） | `artifact` + 发布者自报 SHA-256（不独立验证） |
 | 用户入口 | `keel plugin list`、`GET /v1/plugins/catalog` | `keel plugin list --community`，API 的 `community[]` |
 
 社区条目的提交、审查、下架与安全期望见 [`COMMUNITY-PLUGINS.md`](COMMUNITY-PLUGINS.md)。
@@ -230,4 +234,5 @@ keel plugin catalog --check    # CI 模式；漂移即非零
 - [ ] 没有未声明的工具、host、secret；sidecar env 只有名字
 - [ ] `EXTENSIBILITY.md` / `extensibility.json` 与清单一致
 - [ ] 官方包：`keel plugin catalog --write` 后 `--check` 通过，README 与目录条目对得上
-- [ ] 社区包：id 不以 `keel.` 开头，`endorsed: false`，source 固定到 commit，license 明确
+- [ ] 社区包：id 不以 `keel`/`keel.` 开头，显式 `endorsed: false`，source 固定到 commit，
+      `artifact {url,name,size}` 与 license 明确，tools/commands/slots 带条目命名空间

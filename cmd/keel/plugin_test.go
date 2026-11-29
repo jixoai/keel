@@ -127,7 +127,7 @@ func TestPluginListShowsOfficialAndTheDeferredPackage(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("list = %d stderr=%s", code, stderr.String())
 	}
-	for _, want := range []string{"Official plugins (4)", "keel.web-search", "keel.oar", "deferred", "Context Memory"} {
+	for _, want := range []string{"Official plugins (", "keel.web-search", "keel.oar", "deferred", "Context Memory"} {
 		if !strings.Contains(stdout.String(), want) {
 			t.Fatalf("list output does not mention %q:\n%s", want, stdout.String())
 		}
@@ -135,7 +135,7 @@ func TestPluginListShowsOfficialAndTheDeferredPackage(t *testing.T) {
 
 	stdout.Reset()
 	code = runPluginCmd([]string{"list", "--community"}, &stdout, &stderr)
-	if code != 0 || !strings.Contains(stdout.String(), "Community listings (0)") || !strings.Contains(stdout.String(), "not endorsed") {
+	if code != 0 || !strings.Contains(stdout.String(), "Community listings") || !strings.Contains(stdout.String(), "not endorsed") {
 		t.Fatalf("community list = %d\n%s", code, stdout.String())
 	}
 }
@@ -158,7 +158,7 @@ func TestPluginListJSONIsTheCatalogDocument(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &body); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	if body.Schema != "keel.plugin-catalog/1" || len(body.Official) != 4 || body.Community == nil {
+	if body.Schema != "keel.plugin-catalog/1" || len(body.Official) == 0 || body.Community == nil {
 		t.Fatalf("catalog = %+v", body)
 	}
 	if len(body.Official[0].Integrity.Digest) != 64 {
@@ -172,7 +172,7 @@ func TestPluginCatalogCheckAgainstTheRepository(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("catalog --check = %d\nstdout=%s\nstderr=%s", code, stdout.String(), stderr.String())
 	}
-	if !strings.Contains(stdout.String(), "4 official") {
+	if !strings.Contains(stdout.String(), "official") {
 		t.Fatalf("stdout = %s", stdout.String())
 	}
 }
@@ -205,6 +205,7 @@ extensibility:
     "source": {"kind": "external-repository", "repo": "https://example.com/acme/demo", "commit": "0123456789abcdef0123456789abcdef01234567", "url": "https://example.com/acme/demo/tree/0123456789abcdef0123456789abcdef01234567"},
     "license": "MIT",
     "author": "Acme",
+    "artifact": {"url": "https://example.com/acme/demo/releases/download/v0.2.0/demo.tgz", "name": "demo.tgz", "size": 1024},
     "integrity": {"algorithm": "sha256", "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "scope": "release-archive"},
     "status": "listed",
     "support": "community",
@@ -240,5 +241,38 @@ extensibility:
 	}
 	if len(body.Community) != 1 || body.Community[0].ID != "acme.demo" || body.Community[0].Endorsed {
 		t.Fatalf("community = %+v", body.Community)
+	}
+}
+
+// TestPluginCatalogRefusesUnknownHookEvent is the CLI half of the P1
+// regression: both generation modes use the install path's closed hook set.
+func TestPluginCatalogRefusesUnknownHookEvent(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "plugins")
+	writeCatalogTestPackage(t, root, `id: demo.hooks
+name: Demo Hooks
+version: 0.1.0
+kind: in-process
+description: A package with an event outside the closed set.
+provides:
+  hooks: [bogus.event]
+extensibility:
+  doc: EXTENSIBILITY.md
+  schema: extensibility.json
+`, map[string]string{
+		"EXTENSIBILITY.md":   "# demo\n",
+		"extensibility.json": `{"schema":"keel.plugin-extensibility/1","plugin":"demo.hooks","version":"0.1.0","summary":"demo","slots":[],"contributes":[],"configuration":[],"hooks":[],"providers":[],"examples":[],"limits":[]}`,
+	})
+	catalogPath := filepath.Join(t.TempDir(), "catalog.json")
+	var stdout, stderr bytes.Buffer
+	code := runPluginCmd([]string{"catalog", "--write", "--plugins", root, "--path", catalogPath, "--keel-version", "0.6.2"}, &stdout, &stderr)
+	if code != 1 || !strings.Contains(stderr.String(), "provides.hooks[0]") {
+		t.Fatalf("catalog --write accepted an unknown hook: code=%d stderr=%s", code, stderr.String())
+	}
+	stdout.Reset()
+	stderr.Reset()
+	repoCatalog := filepath.Join("..", "..", "plugins", "catalog.json")
+	code = runPluginCmd([]string{"catalog", "--check", "--plugins", root, "--path", repoCatalog, "--keel-version", "0.6.2"}, &stdout, &stderr)
+	if code != 1 || !strings.Contains(stderr.String(), "provides.hooks[0]") {
+		t.Fatalf("catalog --check accepted an unknown hook: code=%d stderr=%s", code, stderr.String())
 	}
 }

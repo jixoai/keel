@@ -34,8 +34,9 @@ a second runtime or an unverified download path.
   machine-readable plugin index: `official[]` is generated from
   `plugins/*/plugin.yaml` (id, name, version, description, kind, layer,
   availability, engines, requires, capabilities/tools, permissions, source,
-  package-tree sha256), `community[]` is curated separately with provenance and
-  `endorsed: false`. `keel plugin catalog --write` regenerates official entries
+  package-tree sha256), `community[]` is curated separately with pinned
+  provenance, `artifact {url,name,size}`, a publisher-reported checksum and
+  present `endorsed: false`. `keel plugin catalog --write` regenerates official entries
   and preserves community; `--check` is the CI gate. There is no second
   hand-maintained inventory: official entries cannot be edited by hand.
 - **Listing surfaces.** `GET /v1/plugins/catalog` returns the catalog (read-only,

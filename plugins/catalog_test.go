@@ -1,6 +1,7 @@
 package plugins
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/jixoai/keel/internal/plugincatalog"
@@ -23,6 +24,13 @@ func TestEmbeddedCatalogParsesAndValidates(t *testing.T) {
 	if problems := plugincatalog.Validate(catalog, ""); len(problems) > 0 {
 		t.Fatalf("embedded catalog is invalid: %v", problems)
 	}
+	version := strings.TrimPrefix(catalog.Official[0].Source.Ref, "v")
+	if version == "" {
+		t.Fatal("the catalog does not pin a release ref")
+	}
+	if problems := plugincatalog.Validate(catalog, version); len(problems) > 0 {
+		t.Fatalf("embedded catalog fails its release version gate: %v", problems)
+	}
 	for _, entry := range catalog.Official {
 		if entry.Support != plugincatalog.SupportOfficial {
 			t.Fatalf("%s support = %q", entry.ID, entry.Support)
@@ -32,8 +40,11 @@ func TestEmbeddedCatalogParsesAndValidates(t *testing.T) {
 		}
 	}
 	for _, entry := range catalog.Community {
-		if entry.Support != plugincatalog.SupportCommunity || entry.Endorsed {
-			t.Fatalf("community entry %s claims official support or endorsement", entry.ID)
+		if entry.Support != plugincatalog.SupportCommunity {
+			t.Fatalf("community entry %s claims official support", entry.ID)
+		}
+		if entry.Endorsed == nil || *entry.Endorsed {
+			t.Fatalf("community entry %s is missing endorsed=false", entry.ID)
 		}
 	}
 }

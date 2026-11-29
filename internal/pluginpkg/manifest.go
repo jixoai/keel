@@ -873,9 +873,12 @@ func (m *Manifest) validateIdentity(errs *fieldSet) (validID, validVersion, vali
 	} else {
 		validKind = true
 	}
-	if strings.TrimSpace(m.Description) == "" {
+	switch {
+	case strings.TrimSpace(m.Description) == "":
 		errs.add("description", "description is required")
-	} else if len([]rune(m.Description)) > 1024 {
+	case m.Description != strings.TrimSpace(m.Description) || strings.ContainsAny(m.Description, "\r\n"):
+		errs.add("description", "description must be one line without surrounding whitespace")
+	case len([]rune(m.Description)) > 1024:
 		errs.add("description", "description must be at most 1024 characters")
 	}
 	name := strings.TrimSpace(m.Name)
@@ -903,11 +906,17 @@ func (m *Manifest) validateAvailability(errs *fieldSet, env Environment) {
 			errs.add("availability_note", "availability_note requires availability: deferred")
 		}
 	case AvailabilityAvailable, AvailabilityDeferred:
-		if status == AvailabilityDeferred && note == "" {
+		if !env.RequireExtensibility && !env.RequireName {
+			errs.add("availability", "availability is only allowed on an official package")
+		}
+		if note == "" && status == AvailabilityDeferred {
 			errs.add("availability_note", "a deferred package must say why")
 		}
-		if status == AvailabilityAvailable && note != "" {
+		if note != "" && status == AvailabilityAvailable {
 			errs.add("availability_note", "availability_note requires availability: deferred")
+		}
+		if m.AvailabilityNote != strings.TrimSpace(m.AvailabilityNote) || strings.ContainsAny(m.AvailabilityNote, "\r\n") {
+			errs.add("availability_note", "availability_note must be one line without surrounding whitespace")
 		}
 	default:
 		errs.add("availability", "availability %q is not one of available|deferred", status)

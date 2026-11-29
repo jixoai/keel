@@ -15,7 +15,11 @@
 //
 // Usage:
 //
-//	go run ./plugins/tools/verifypkg [-root plugins] [-keel-version 0.1.0] [-timeout 20s]
+//	go run ./plugins/tools/verifypkg [-root plugins] [-official] [-keel-version 0.1.0] [-timeout 20s]
+//
+//	The official gate (name + extensibility documents) applies when -root is the
+//	default "plugins" or -official is set. A community root can be checked
+//	without those official-only requirements.
 //
 // Exit code 0 means every package passed the manifest/version gate and every
 // non-deferred sidecar negotiated the tool_provider contract; a deferred
@@ -36,14 +40,17 @@ import (
 	"time"
 
 	"github.com/jixoai/keel/internal/gateway"
+	"github.com/jixoai/keel/internal/hookset"
 	"github.com/jixoai/keel/internal/pluginpkg"
 )
 
 func main() {
 	root := flag.String("root", "plugins", "directory whose immediate subdirectories are plugin packages")
+	official := flag.Bool("official", false, "apply the official package gate (name + extensibility documents); default for -root plugins")
 	keelVersion := flag.String("keel-version", "0.1.0", "running keel version used by the engines.keel gate")
 	timeout := flag.Duration("timeout", 20*time.Second, "handshake + tools/list budget per sidecar")
 	flag.Parse()
+	officialGate := *official || filepath.Clean(*root) == "plugins"
 
 	dirs, err := packageDirs(*root)
 	if err != nil {
@@ -58,7 +65,7 @@ func main() {
 	failures := 0
 	skipped := 0
 	for _, dir := range dirs {
-		skip, err := verifyPackage(dir, *keelVersion, *timeout)
+		skip, err := verifyPackage(dir, *keelVersion, *timeout, officialGate)
 		if err != nil {
 			failures++
 			fmt.Printf("FAIL %s\n  %v\n", dir, err)
@@ -98,11 +105,17 @@ func packageDirs(root string) ([]string, error) {
 	return dirs, nil
 }
 
-func verifyPackage(dir, keelVersion string, timeout time.Duration) (string, error) {
+func verifyPackage(dir, keelVersion string, timeout time.Duration, official bool) (string, error) {
 	// Official packages under plugins/ are held to the release gate: the
 	// manifest must declare extensibility.doc + extensibility.schema, both files
-	// must exist, and the JSON must agree with plugin.yaml.
-	pkg := pluginpkg.LoadDir(dir, pluginpkg.Environment{KeelVersion: keelVersion, RequireExtensibility: true, RequireName: true})
+	// must exist, and the JSON must agree with plugin.yaml. A community root
+	// keeps the manifest syntax/version gates without the official-only fields.
+	env := pluginpkg.Environment{KeelVersion: keelVersion, KnownHookEvent: hookset.Valid}
+	if official {
+		env.RequireExtensibility = true
+		env.RequireName = true
+	}
+	pkg := pluginpkg.LoadDir(dir, env)
 	if !pkg.Usable() {
 		problem := pkg.Problem
 		if len(problem.Fields) > 0 {
