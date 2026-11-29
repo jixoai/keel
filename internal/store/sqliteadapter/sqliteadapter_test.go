@@ -1,0 +1,611 @@
+package sqliteadapter
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"maps"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/jixoai/keel/internal/store/storage"
+)
+
+func openTestDB(t *testing.T) *DB {
+	t.Helper()
+	db, err := Open(context.Background(), Config{Path: filepath.Join(t.TempDir(), "keel.db")})
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	t.Cleanup(db.Close)
+	return db
+}
+
+func TestCapabilitiesAreTruthful(t *testing.T) {
+	db := openTestDB(t)
+	caps := db.Capabilities()
+	if !caps.Durable || !caps.Migrations {
+		t.Fatalf("capabilities = %+v, want durable+migrations", caps)
+	}
+	if caps.RowLevelSecurity || caps.CrossProcessLeases || caps.ListenNotify {
+		t.Fatalf("capabilities = %+v, want RLS/leases/notify false", caps)
+	}
+	if err := caps.Require(storage.Capabilities{Durable: true, Migrations: true}); err != nil {
+		t.Fatalf("self requirement failed: %v", err)
+	}
+	for name, need := range map[string]storage.Capabilities{
+		"rls":    {RowLevelSecurity: true},
+		"leases": {CrossProcessLeases: true},
+		"notify": {ListenNotify: true},
+	} {
+		if err := caps.Require(need); !errors.Is(err, storage.ErrUnsupported) {
+			t.Fatalf("Require(%s) = %v, want ErrUnsupported", name, err)
+		}
+	}
+}
+
+func TestOpenAppliesPragmasAndSchema(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "keel.db")
+	db, err := Open(ctx, Config{Path: path, BusyTimeout: 2500 * time.Millisecond})
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	defer db.Close()
+
+	checks := map[string]string{
+		"journal_mode": "wal",
+		"foreign_keys": "1",
+		"busy_timeout": "2500",
+		"synchronous":  "1",
+		"cache_size":   "-2000",
+	}
+	for pragma, want := range checks {
+		var got string
+		if err := db.db.QueryRowContext(ctx, "PRAGMA "+pragma).Scan(&got); err != nil {
+			t.Fatalf("PRAGMA %s: %v", pragma, err)
+		}
+		if !strings.EqualFold(got, want) {
+			t.Fatalf("PRAGMA %s = %q, want %q", pragma, got, want)
+		}
+	}
+	var appID, version int64
+	if err := db.db.QueryRowContext(ctx, "PRAGMA application_id").Scan(&appID); err != nil {
+		t.Fatal(err)
+	}
+	if appID != tenantSpec.applicationID {
+		t.Fatalf("application_id = %#x, want %#x", appID, tenantSpec.applicationID)
+	}
+	if err := db.db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
+		t.Fatal(err)
+	}
+	if version != tenantSpec.version {
+		t.Fatalf("user_version = %d, want %d", version, tenantSpec.version)
+	}
+	if err := db.CheckReady(ctx); err != nil {
+		t.Fatalf("ready: %v", err)
+	}
+
+	// Restart: opening the same file must be idempotent.
+	db.Close()
+	db2, err := Open(ctx, Config{Path: path, BusyTimeout: 2500 * time.Millisecond})
+	if err != nil {
+		t.Fatalf("reopen: %v", err)
+	}
+	defer db2.Close()
+	if err := db2.CheckReady(ctx); err != nil {
+		t.Fatalf("ready after restart: %v", err)
+	}
+}
+
+func TestControlAndTenantSchemasAreDistinct(t *testing.T) {
+	ctx := context.Background()
+	controlPath := filepath.Join(t.TempDir(), "control.db")
+	control, err := Open(ctx, Config{Path: controlPath, Schema: ControlSchema})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := control.CheckReady(ctx); err != nil {
+		t.Fatalf("control ready: %v", err)
+	}
+	var name string
+	if err := control.QueryRow(ctx,
+		`SELECT name FROM sqlite_schema WHERE type='table' AND name='tenant_databases'`).Scan(&name); err != nil {
+		t.Fatalf("control catalog table: %v", err)
+	}
+	control.Close()
+	if _, err := Open(ctx, Config{Path: controlPath, Schema: TenantSchema}); !errors.Is(err, ErrIncompatibleSchema) {
+		t.Fatalf("control file opened as tenant = %v, want ErrIncompatibleSchema", err)
+	}
+
+	tenantPath := filepath.Join(t.TempDir(), "tenant.db")
+	tenant, err := Open(ctx, Config{Path: tenantPath, Schema: TenantSchema})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := tenant.CheckReady(ctx); err != nil {
+		t.Fatalf("tenant ready: %v", err)
+	}
+	if err := tenant.QueryRow(ctx,
+		`SELECT name FROM sqlite_schema WHERE type='table' AND name='tenant_meta'`).Scan(&name); err != nil {
+		t.Fatalf("tenant identity table: %v", err)
+	}
+	tenant.Close()
+	if _, err := Open(ctx, Config{Path: tenantPath, Schema: ControlSchema}); !errors.Is(err, ErrIncompatibleSchema) {
+		t.Fatalf("tenant file opened as control = %v, want ErrIncompatibleSchema", err)
+	}
+}
+
+func TestSynchronousPolicyIsHonoured(t *testing.T) {
+	ctx := context.Background()
+	db, err := Open(ctx, Config{
+		Path:        filepath.Join(t.TempDir(), "full.db"),
+		Synchronous: "FULL",
+	})
+	if err != nil {
+		t.Fatalf("open FULL: %v", err)
+	}
+	defer db.Close()
+	var got string
+	if err := db.db.QueryRowContext(ctx, "PRAGMA synchronous").Scan(&got); err != nil {
+		t.Fatal(err)
+	}
+	if got != "2" {
+		t.Fatalf("PRAGMA synchronous = %q, want 2 (FULL)", got)
+	}
+}
+
+func TestOpenRejectsSynchronousOff(t *testing.T) {
+	_, err := Open(context.Background(), Config{
+		Path:        filepath.Join(t.TempDir(), "off.db"),
+		Synchronous: "OFF",
+	})
+	if !errors.Is(err, storage.ErrUnsupported) {
+		t.Fatalf("Open(synchronous=OFF) = %v, want ErrUnsupported (Durable must stay truthful)", err)
+	}
+}
+
+func TestSubMillisecondBusyTimeoutRoundsUp(t *testing.T) {
+	ctx := context.Background()
+	db, err := Open(ctx, Config{
+		Path:        filepath.Join(t.TempDir(), "busy.db"),
+		BusyTimeout: 100 * time.Microsecond,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var got string
+	if err := db.db.QueryRowContext(ctx, "PRAGMA busy_timeout").Scan(&got); err != nil {
+		t.Fatal(err)
+	}
+	if got != "1" {
+		t.Fatalf("PRAGMA busy_timeout = %q, want 1ms (sub-ms must not round to zero)", got)
+	}
+}
+
+func TestConnectionAndCacheBounds(t *testing.T) {
+	ctx := context.Background()
+	db, err := Open(ctx, Config{
+		Path:         filepath.Join(t.TempDir(), "bounds.db"),
+		MaxOpenConns: 2,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if got := db.Stats().MaxOpenConnections; got != 2 {
+		t.Fatalf("MaxOpenConnections = %d, want 2", got)
+	}
+	var cache string
+	if err := db.db.QueryRowContext(ctx, "PRAGMA cache_size").Scan(&cache); err != nil {
+		t.Fatal(err)
+	}
+	if cache != "-2000" {
+		t.Fatalf("cache_size = %q, want -2000 (~2 MiB per connection)", cache)
+	}
+	var wg sync.WaitGroup
+	errCh := make(chan error, 12)
+	for i := 0; i < 12; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			var one int
+			if err := db.QueryRow(ctx, "SELECT 1").Scan(&one); err != nil {
+				errCh <- err
+			}
+		}()
+	}
+	wg.Wait()
+	close(errCh)
+	for err := range errCh {
+		t.Fatalf("bounded query: %v", err)
+	}
+	if got := db.Stats().OpenConnections; got > 2 {
+		t.Fatalf("OpenConnections = %d, want <= 2", got)
+	}
+}
+
+func TestMigrationChecksumMismatchRefused(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "checksum.db")
+	db, err := Open(ctx, Config{Path: path, Schema: ControlSchema})
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	raw, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := raw.ExecContext(ctx, `UPDATE schema_migrations SET checksum = 'deadbeef' WHERE version = 1`); err != nil {
+		t.Fatal(err)
+	}
+	raw.Close()
+	if _, err := Open(ctx, Config{Path: path, Schema: ControlSchema}); !errors.Is(err, ErrIncompatibleSchema) {
+		t.Fatalf("checksum mismatch = %v, want ErrIncompatibleSchema", err)
+	}
+}
+
+func TestMissingMigrationLedgerRefused(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "ledger.db")
+	db, err := Open(ctx, Config{Path: path, Schema: ControlSchema})
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	raw, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := raw.ExecContext(ctx, `DROP TABLE schema_migrations`); err != nil {
+		t.Fatal(err)
+	}
+	raw.Close()
+	if _, err := Open(ctx, Config{Path: path, Schema: ControlSchema}); !errors.Is(err, ErrIncompatibleSchema) {
+		t.Fatalf("missing migration ledger = %v, want ErrIncompatibleSchema", err)
+	}
+}
+
+func TestCloseWithCheckpointSucceeds(t *testing.T) {
+	ctx := context.Background()
+	db, err := Open(ctx, Config{Path: filepath.Join(t.TempDir(), "close.db")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx,
+		`INSERT INTO tenant_meta (id, tenant_id) VALUES (1, '00000000-0000-0000-0000-000000000001')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.CloseWithCheckpoint(); err != nil {
+		t.Fatalf("CloseWithCheckpoint: %v", err)
+	}
+}
+
+func TestOpenRefusesForeignSQLiteFile(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "foreign.db")
+	raw, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := raw.ExecContext(ctx, `CREATE TABLE foreign_data (id INTEGER PRIMARY KEY)`); err != nil {
+		t.Fatal(err)
+	}
+	raw.Close()
+
+	_, err = Open(ctx, Config{Path: path})
+	if !errors.Is(err, ErrIncompatibleSchema) {
+		t.Fatalf("open foreign file = %v, want ErrIncompatibleSchema", err)
+	}
+	// The refusal must not have dropped or rewritten the foreign table.
+	raw, err = sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer raw.Close()
+	var name string
+	if err := raw.QueryRowContext(ctx,
+		`SELECT name FROM sqlite_schema WHERE type='table' AND name='foreign_data'`).Scan(&name); err != nil {
+		t.Fatalf("foreign table missing after refusal: %v", err)
+	}
+}
+
+func TestOpenRefusesNewerSchema(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "newer.db")
+	db, err := Open(ctx, Config{Path: path})
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	raw, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := raw.ExecContext(ctx, "PRAGMA user_version = 999"); err != nil {
+		t.Fatal(err)
+	}
+	raw.Close()
+	if _, err := Open(ctx, Config{Path: path}); !errors.Is(err, ErrIncompatibleSchema) {
+		t.Fatalf("open newer schema = %v, want ErrIncompatibleSchema", err)
+	}
+}
+
+func TestOpenRefusesMemory(t *testing.T) {
+	if _, err := Open(context.Background(), Config{Path: ":memory:"}); !errors.Is(err, storage.ErrUnsupported) {
+		t.Fatalf("memory open = %v, want ErrUnsupported", err)
+	}
+}
+
+func TestClassify(t *testing.T) {
+	ctx := context.Background()
+	db, err := Open(ctx, Config{Path: filepath.Join(t.TempDir(), "control.db"), Schema: ControlSchema})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+
+	var one int64
+	if err := db.QueryRow(ctx, `SELECT 1 WHERE 0`).Scan(&one); !errors.Is(err, storage.ErrNotFound) {
+		t.Fatalf("no rows = %v, want ErrNotFound", err)
+	}
+
+	if _, err := db.Exec(ctx,
+		`INSERT INTO tenants (tenant_id, name) VALUES ('00000000-0000-0000-0000-000000000001', 'a')`); err != nil {
+		t.Fatal(err)
+	}
+	_, err = db.Exec(ctx,
+		`INSERT INTO tenants (tenant_id, name) VALUES ('00000000-0000-0000-0000-000000000001', 'b')`)
+	if !errors.Is(err, storage.ErrConflict) {
+		t.Fatalf("duplicate primary key = %v, want ErrConflict", err)
+	}
+
+	if _, err := db.Exec(ctx, `CREATE TABLE parent (id INTEGER PRIMARY KEY, tenant_id TEXT UNIQUE)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx,
+		`CREATE TABLE child (id INTEGER PRIMARY KEY, tenant_id TEXT,
+		                     FOREIGN KEY (tenant_id) REFERENCES parent (tenant_id))`); err != nil {
+		t.Fatal(err)
+	}
+	_, err = db.Exec(ctx, `INSERT INTO child (id, tenant_id) VALUES (1, 'missing')`)
+	if !errors.Is(err, storage.ErrConflict) {
+		t.Fatalf("foreign key violation = %v, want ErrConflict", err)
+	}
+}
+
+func TestNestedSavepoint(t *testing.T) {
+	ctx := context.Background()
+	db, err := Open(ctx, Config{Path: filepath.Join(t.TempDir(), "control.db"), Schema: ControlSchema})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	tx, err := db.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, `INSERT INTO tenants (tenant_id, name) VALUES ('outer', 'outer')`); err != nil {
+		t.Fatal(err)
+	}
+	nested, err := tx.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := nested.Exec(ctx, `INSERT INTO tenants (tenant_id, name) VALUES ('inner', 'inner')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := nested.Rollback(ctx); err != nil {
+		t.Fatalf("nested rollback: %v", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+	var count int64
+	if err := db.QueryRow(ctx, `SELECT count(*) FROM tenants`).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if count != 1 {
+		t.Fatalf("tenant count = %d, want only the outer row", count)
+	}
+}
+
+func TestConcurrentMigrationsAgree(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "concurrent.db")
+	var wg sync.WaitGroup
+	errs := make([]error, 4)
+	for i := range errs {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			db, err := Open(ctx, Config{Path: path, BusyTimeout: 10 * time.Second})
+			if err != nil {
+				errs[i] = err
+				return
+			}
+			errs[i] = db.CheckReady(ctx)
+			db.Close()
+		}(i)
+	}
+	wg.Wait()
+	for i, err := range errs {
+		if err != nil {
+			t.Fatalf("concurrent open %d: %v", i, err)
+		}
+	}
+}
+
+func TestSchemaContainsNoPostgresOnlyConstructs(t *testing.T) {
+	forbidden := []string{
+		"jsonb", "timestamptz", "bigserial", "::", "DO $$", "make_interval",
+		"GREATEST(", "FOR UPDATE", "SKIP LOCKED", "= ANY(", "@>", "pg_",
+		"CREATE TRIGGER", "CREATE POLICY", "ROW LEVEL SECURITY",
+	}
+	for _, spec := range []schemaSpec{controlSpec, tenantSpec} {
+		for _, m := range spec.migrations {
+			for _, statement := range m.statements {
+				lower := strings.ToLower(statement)
+				for _, token := range forbidden {
+					if strings.Contains(lower, strings.ToLower(token)) {
+						t.Fatalf("%s schema statement contains PostgreSQL-only %q:\n%s", spec.name, token, statement)
+					}
+				}
+			}
+		}
+	}
+}
+
+func TestSchemaCreatesNoDuplicateObjectsOnRestart(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "idempotent.db")
+	var baseline map[string]bool
+	for i := 0; i < 3; i++ {
+		db, err := Open(ctx, Config{Path: path})
+		if err != nil {
+			t.Fatalf("open %d: %v", i, err)
+		}
+		objects := schemaObjects(t, db)
+		if len(objects) == 0 {
+			t.Fatal("schema was not created")
+		}
+		if !objects["table:schema_migrations"] {
+			t.Fatalf("migration ledger missing from %v", objects)
+		}
+		if baseline == nil {
+			baseline = objects
+		} else if !maps.Equal(baseline, objects) {
+			t.Fatalf("schema object set changed on restart:\nfirst: %v\nnext:  %v", baseline, objects)
+		}
+		db.Close()
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Fatalf("database file: %v", err)
+	}
+}
+
+func schemaObjects(t *testing.T, db *DB) map[string]bool {
+	t.Helper()
+	rows, err := db.Query(context.Background(),
+		`SELECT type || ':' || name FROM sqlite_schema
+		 WHERE type IN ('table','index') AND name NOT LIKE 'sqlite_%'`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	out := make(map[string]bool)
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			t.Fatal(err)
+		}
+		out[name] = true
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func TestBusyTimeoutIsTransient(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "busy.db")
+	db1, err := Open(ctx, Config{Path: path, Schema: ControlSchema})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db1.Close()
+	db2, err := Open(ctx, Config{Path: path, Schema: ControlSchema, BusyTimeout: 10 * time.Millisecond})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db2.Close()
+
+	tx, err := db1.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, `INSERT INTO tenants (tenant_id, name) VALUES ('holder', 'holder')`); err != nil {
+		t.Fatal(err)
+	}
+	_, err = db2.Exec(ctx, `INSERT INTO tenants (tenant_id, name) VALUES ('blocked', 'blocked')`)
+	if !errors.Is(err, storage.ErrTransient) {
+		t.Fatalf("write under a held writer lock = %v, want ErrTransient", err)
+	}
+}
+
+func TestBeginUsesImmediateLock(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "immediate.db")
+	db1, err := Open(ctx, Config{Path: path, Schema: ControlSchema})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db1.Close()
+	db2, err := Open(ctx, Config{Path: path, Schema: ControlSchema, BusyTimeout: 5 * time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db2.Close()
+
+	tx, err := db1.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO tenants (tenant_id, name) VALUES ('a', 'a')`); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		tx2, err := db2.Begin(ctx)
+		if err != nil {
+			done <- err
+			return
+		}
+		if _, err := tx2.Exec(ctx, `INSERT INTO tenants (tenant_id, name) VALUES ('b', 'b')`); err != nil {
+			done <- errors.Join(err, tx2.Rollback(ctx))
+			return
+		}
+		done <- tx2.Commit(ctx)
+	}()
+	select {
+	case err := <-done:
+		t.Fatalf("second writer completed while the first transaction held the writer lock: %v", err)
+	case <-time.After(150 * time.Millisecond):
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("second writer: %v", err)
+		}
+	case <-time.After(15 * time.Second):
+		t.Fatal("second writer did not proceed after the first commit")
+	}
+	var count int64
+	if err := db1.QueryRow(ctx, `SELECT count(*) FROM tenants`).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if count != 2 {
+		t.Fatalf("tenant count = %d, want 2", count)
+	}
+}
+
+func TestClassifyPreservesCause(t *testing.T) {
+	err := Classify(fmt.Errorf("wrap: %w", sql.ErrNoRows))
+	var cause error = sql.ErrNoRows
+	if !errors.Is(err, cause) {
+		t.Fatalf("cause lost: %v", err)
+	}
+}

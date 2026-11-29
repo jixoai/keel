@@ -21,3 +21,10 @@ observable contract reference vercel/board @ 26428ed4e0661ff362c59abdf1215997c59
 (Apache-2.0), without copying its source, tests or documentation. The upstream
 attribution is recorded in keel-board's NOTICE and LICENSE. Keel imports it as a
 normal Go module dependency (pinned in go.mod); it is not vendored or modified.
+
+This product includes modernc.org/sqlite v1.63.0 (https://modernc.org/sqlite), a pure-Go
+translation of SQLite, licensed under the BSD 3-Clause License — Copyright (c) 2017 The
+Sqlite Authors. The license text is in third_party/modernc-sqlite-LICENSE. The embedded
+SQLite engine is public domain; the notice is in third_party/sqlite-PUBLIC-DOMAIN.
+modernc.org/sqlite is a normal Go module dependency, linked only into the build-tagged
+SQLite lite artifact, not the default PostgreSQL binaries.

@@ -80,9 +80,9 @@ and `row_number` work; `$n` binds by number; the JSON `?` operator does not.
 ### 2.3 Transactions and concurrency
 
 - PostgreSQL keeps pgx transactions and RLS pools.
-- SQLite uses `database/sql` with one writer connection for write
-  transactions and WAL for readers; write transactions begin with
-  `BEGIN IMMEDIATE`. `busy_timeout` is bounded and surfaces as `ErrTransient`.
+- SQLite uses `database/sql` with WAL for readers; every write transaction
+  begins with `BEGIN IMMEDIATE`, so SQLite's writer lock serializes writers.
+  `busy_timeout` bounds the wait and surfaces as `ErrTransient`.
 - A SQLite deployment is single-process by default; `CrossProcessLeases=false`
   unless a tested lease implementation is added.
 
@@ -96,6 +96,28 @@ and `row_number` work; `$n` binds by number; the JSON `?` operator does not.
   rows. An operation that cannot prove the predicate is refused in SQLite.
 - `tenancy-quotas` remains the spec for the isolation guarantee; the SQLite
   adapter records that its enforcement is application-level.
+
+### 2.4.1 SQLite file layout and readiness (owner constraint, 2026-11-29)
+
+- SQLite is multi-file by design: one control database (tenants/auth/catalog)
+  plus one database per tenant/cell. It is not one global file and not one file
+  per session. A tenant's session/event/checkpoint/task/plugin-task rows share
+  that tenant file, so every supported transaction is atomic; no transaction
+  spans files.
+- Only the control database (and any already-active tenant database) is opened
+  at boot. Tenant files open lazily through a bounded, reference-counted LRU
+  that closes idle handles and never evicts a handle in use. Tenant handles are
+  bounded to 1–2 connections and ~2 MiB page cache per connection.
+- `schema_migrations` stores the version and SHA-256 checksum of each embedded
+  migration; a missing/edited ledger or a newer/foreign schema is refused.
+  `synchronous=OFF` is refused because it would falsify `Durable=true`.
+- Readiness is the kernel-only target: control database open + schema version
+  + HTTP listen. It must not block on MCP/skill/plugin discovery, tenant files
+  or sidecars; those reconnect asynchronously.
+- Durable plugin actions are database tasks (state/lease/idempotency/
+  unknown-outcome) in the tenant file. External services hold only ephemeral
+  state and never write the primary SQLite file. The first slice does not
+  implement plugin execution, but the layout does not assume one shared file.
 
 ### 2.5 Board and superagent
 

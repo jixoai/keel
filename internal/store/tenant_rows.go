@@ -51,6 +51,9 @@ func (s *Store) ListTenants(ctx context.Context) ([]TenantRecord, error) {
 // GetTenant reads one tenant. found=false is a missing tenant (not an error):
 // the CLI reports it and exits non-zero, the HTTP surface answers 404.
 func (s *Store) GetTenant(ctx context.Context, tenantID uuid.UUID) (TenantRecord, bool, error) {
+	if s.sqlite != nil {
+		return s.sqlite.getTenant(ctx, tenantID)
+	}
 	var record TenantRecord
 	err := s.pool.QueryRow(ctx,
 		`SELECT tenant_id, name, quota_streams, quota_bytes_per_sec, quota_storage_bytes, created_at

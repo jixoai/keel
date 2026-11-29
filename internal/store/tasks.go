@@ -178,6 +178,9 @@ type SubmissionRow struct {
 // session; an empty RequestID gets a synthetic key so rows never collide. The
 // returned row is the stored one (an existing row on a replay).
 func (s *Store) CreateSubmission(ctx context.Context, row SubmissionRow) (SubmissionRow, bool, error) {
+	if s.sqlite != nil {
+		return s.sqlite.createSubmission(ctx, row)
+	}
 	if row.Type == "" {
 		row.Type = "input"
 	}
@@ -238,6 +241,9 @@ func (s *Store) GetSubmission(ctx context.Context, tenantID, submissionID uuid.U
 
 // GetSubmissionByRequest reads a submission by its per-session request key.
 func (s *Store) GetSubmissionByRequest(ctx context.Context, tenantID, sessionID uuid.UUID, requestID string) (SubmissionRow, error) {
+	if s.sqlite != nil {
+		return s.sqlite.getSubmissionByRequest(ctx, tenantID, sessionID, requestID)
+	}
 	row, err := scanSubmission(s.pool.QueryRow(ctx,
 		`SELECT `+submissionColumns+` FROM submissions
 		 WHERE tenant_id=$1 AND session_id=$2 AND request_id=$3`, tenantID, sessionID, requestID))
@@ -272,6 +278,9 @@ func (s *Store) SaveSubmission(ctx context.Context, row SubmissionRow) error {
 
 // ListSubmissions returns a session's submissions in creation order.
 func (s *Store) ListSubmissions(ctx context.Context, tenantID, sessionID uuid.UUID) ([]SubmissionRow, error) {
+	if s.sqlite != nil {
+		return s.sqlite.listSubmissions(ctx, tenantID, sessionID)
+	}
 	rows, err := s.pool.Query(ctx,
 		`SELECT `+submissionColumns+` FROM submissions
 		 WHERE tenant_id=$1 AND session_id=$2 ORDER BY created_at, submission_id`,
@@ -347,6 +356,9 @@ func scanTaskCardRow(row storage.Row) (TaskCardRow, error) {
 
 // GetTaskCardRow reads one card inside a session.
 func (s *Store) GetTaskCardRow(ctx context.Context, tenantID, sessionID, taskID uuid.UUID) (TaskCardRow, error) {
+	if s.sqlite != nil {
+		return s.sqlite.getTaskCardRow(ctx, tenantID, sessionID, taskID)
+	}
 	row, err := scanTaskCardRow(s.pool.QueryRow(ctx,
 		`SELECT `+taskCardColumns+` FROM task_cards
 		 WHERE tenant_id=$1 AND session_id=$2 AND task_id=$3`,
@@ -363,6 +375,9 @@ func (s *Store) GetTaskCardRow(ctx context.Context, tenantID, sessionID, taskID 
 // GetTaskCardRowByID reads one card by its tenant-wide task id (a parent may
 // live in another session, so the parent lookup cannot assume the session).
 func (s *Store) GetTaskCardRowByID(ctx context.Context, tenantID, taskID uuid.UUID) (TaskCardRow, error) {
+	if s.sqlite != nil {
+		return s.sqlite.getTaskCardRowByID(ctx, tenantID, taskID)
+	}
 	row, err := scanTaskCardRow(s.pool.QueryRow(ctx,
 		`SELECT `+taskCardColumns+` FROM task_cards WHERE tenant_id=$1 AND task_id=$2`,
 		tenantID, taskID))
@@ -378,6 +393,9 @@ func (s *Store) GetTaskCardRowByID(ctx context.Context, tenantID, taskID uuid.UU
 // ListTaskCardRows lists cards of one tenant. sessionID/parentTaskID nil mean
 // "any"; status "" means "any". The order is stable (updated_at, task_id).
 func (s *Store) ListTaskCardRows(ctx context.Context, tenantID uuid.UUID, sessionID, parentTaskID *uuid.UUID, status string) ([]TaskCardRow, error) {
+	if s.sqlite != nil {
+		return s.sqlite.listTaskCardRows(ctx, tenantID, sessionID, parentTaskID, status)
+	}
 	q := `SELECT ` + taskCardColumns + ` FROM task_cards WHERE tenant_id=$1`
 	args := []any{tenantID}
 	if sessionID != nil {
@@ -414,6 +432,9 @@ func (s *Store) ListTaskCardRows(ctx context.Context, tenantID uuid.UUID, sessio
 // card. The panel's own-card read is a page: the bound is applied in SQL so a
 // session with a pathological card count never materializes all of them.
 func (s *Store) ListTaskCardRowsInCreationOrder(ctx context.Context, tenantID, sessionID uuid.UUID, limit int) ([]TaskCardRow, error) {
+	if s.sqlite != nil {
+		return s.sqlite.listTaskCardRowsInCreationOrder(ctx, tenantID, sessionID, limit)
+	}
 	q := `SELECT ` + taskCardColumns + ` FROM task_cards
 	       WHERE tenant_id=$1 AND session_id=$2
 	       ORDER BY created_seq, created_at, task_id`
@@ -584,6 +605,9 @@ func (s *Store) ListTaskEventRows(ctx context.Context, tenantID, sessionID, task
 // the row already carries) never rewrites newer state: the row is the
 // projection of the highest sequence applied so far.
 func (s *Store) UpsertTaskCardRow(ctx context.Context, row TaskCardRow) error {
+	if s.sqlite != nil {
+		return s.sqlite.upsertTaskCardRow(ctx, row)
+	}
 	_, err := s.pool.Exec(ctx,
 		`INSERT INTO task_cards (tenant_id, session_id, task_id, parent_task_id, title, status,
 		                         origin, origin_seq, created_seq, updated_seq, closed_seq)

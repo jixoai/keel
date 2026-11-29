@@ -44,6 +44,23 @@ import (
 	"github.com/jixoai/keel/internal/usage"
 )
 
+// openRuntimeStore opens the runtime database. The runtime is still a
+// PostgreSQL-only graph (kernel PG log, placement, notify hub, pool metrics),
+// so it selects PostgreSQL explicitly and refuses any other backend before
+// constructing those components. Without this gate a SQLite DSN would yield a
+// nil *pgxpool.Pool and panic in kernel.NewPG instead of failing typed.
+func openRuntimeStore(ctx context.Context, dsn string) (*store.Store, error) {
+	st, err := store.Open(ctx, store.Config{DSN: dsn, Backend: store.BackendPostgres})
+	if err != nil {
+		return nil, err
+	}
+	if err := st.RequirePostgres(); err != nil {
+		st.Close()
+		return nil, fmt.Errorf("runtime storage: %w", err)
+	}
+	return st, nil
+}
+
 func main() {
 	var (
 		addr       = flag.String("addr", ":13740", "listen address")
@@ -93,7 +110,7 @@ func main() {
 	signal.Notify(term, syscall.SIGTERM)
 	defer signal.Stop(term)
 
-	st, err := store.Open(ctx, store.Config{DSN: *dsn})
+	st, err := openRuntimeStore(ctx, *dsn)
 	if err != nil {
 		log.Error("open store", "err", err)
 		os.Exit(1)

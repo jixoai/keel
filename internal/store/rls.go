@@ -157,6 +157,9 @@ var rlsTenantTables = []string{
 // CREATEROLE) fails loudly: silently skipping would leave FORCE ROW LEVEL
 // SECURITY on with no role to serve, and every query would return zero rows.
 func (s *Store) ApplyRLS(ctx context.Context) error {
+	if s.sqlite != nil || s.backend == BackendSQLite {
+		return fmt.Errorf("%w: ApplyRLS is PostgreSQL-only (SQLite has no row-level security; isolation is enforced by the repository's tenant predicates)", ErrUnsupported)
+	}
 	// Fast path: when every tenant table already carries ENABLE + FORCE and the
 	// policy, there is nothing to do. This is not an optimization — the policy
 	// statements take ACCESS EXCLUSIVE locks, so re-applying them on every boot

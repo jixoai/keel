@@ -1,7 +1,9 @@
 // Package store is Keel's persistence layer. It speaks the dialect-neutral
-// storage contract (internal/store/storage) and today opens PostgreSQL through
-// internal/store/pgadapter. Every query carries tenant_id, and the
-// long-lived objects are the adapter's pools.
+// storage contract (internal/store/storage) and opens exactly one adapter:
+// PostgreSQL through internal/store/pgadapter or SQLite through
+// internal/store/sqliteadapter. The SQLite slice implements the core subset
+// documented in sqlite_backend.go; every other method fails closed with
+// ErrUnsupported instead of running PostgreSQL SQL against SQLite.
 //
 // The runtime process holds no conversation state. Events are the sole truth;
 // checkpoints are projections; blobs are stored as 64KiB chunk rows so a read
@@ -31,11 +33,20 @@ import (
 //go:embed schema.sql
 var schemaFS embed.FS
 
-// Config tunes the pool for a 2GB host. The defaults follow docs/BACKPRESSURE.md
-// §5: enough connections to keep 1000 image streams fed in 2-chunk batches,
-// few enough that PG's per-backend memory stays bounded.
+// Config selects the storage backend and tunes its handles. The PostgreSQL
+// pool defaults follow docs/BACKPRESSURE.md §5: enough connections to keep
+// 1000 image streams fed in 2-chunk batches, few enough that PG's per-backend
+// memory stays bounded. SQLite fields are ignored by PostgreSQL.
 type Config struct {
-	DSN            string
+	// DSN names the database. postgres:// / postgresql:// selects PostgreSQL.
+	// For SQLite it names the control database (tenant registry + catalog);
+	// sqlite:<path> (or a bare path when Backend=sqlite) is the accepted form,
+	// and tenant files live under SQLiteTenantDir.
+	DSN string
+	// Backend selects the dialect explicitly. Empty infers it from the DSN
+	// scheme. An unknown value, or a value that contradicts the DSN scheme,
+	// fails Open with ErrBackendUnsupported; there is no fallback.
+	Backend        Backend
 	MaxConns       int32         // default 24
 	MinConns       int32         // default 8
 	AcquireTimeout time.Duration // default 300ms
@@ -55,6 +66,30 @@ type Config struct {
 	// non-owner RLS role and serve per-request tenant transactions. Zero uses the
 	// default (8). The pool is created only when RLS is applied.
 	TenantConns int32
+	// SQLiteBusyTimeout bounds a SQLite writer's wait for the writer lock.
+	// Zero uses 5s. Ignored by PostgreSQL. When it expires the adapter returns
+	// ErrTransient rather than waiting forever.
+	SQLiteBusyTimeout time.Duration
+	// SQLiteSynchronous selects SQLite's synchronous policy: NORMAL, FULL or
+	// EXTRA. Zero uses NORMAL (WAL+NORMAL survives a process restart; FULL adds
+	// power-loss durability). OFF is refused because it would make the Durable
+	// capability false. Ignored by PostgreSQL.
+	SQLiteSynchronous string
+	// SQLiteTenantDir is the directory holding one file per tenant. Zero uses
+	// "<control-db-path>.tenants" (control-specific, so two control databases in
+	// one directory never share tenant files). The control database is the file
+	// named by DSN; sessions/events/checkpoints/tasks live in the tenant files.
+	SQLiteTenantDir string
+	// SQLiteMaxOpenTenants bounds open tenant files. Zero uses 16. Idle files
+	// are closed by the LRU janitor; busy files are never evicted.
+	SQLiteMaxOpenTenants int
+	// SQLiteTenantIdleTimeout closes a tenant file idle for this long. Zero
+	// uses 5m.
+	SQLiteTenantIdleTimeout time.Duration
+	// SQLiteTenantConns bounds each tenant file's database/sql pool. Zero uses
+	// 2; values above 2 are clamped to 2 so the process-level FD/page-cache
+	// cost stays bounded by the LRU.
+	SQLiteTenantConns int
 	// PluginTenant, when set, adopts legacy deployment-level plugin rows into
 	// this tenant during Migrate. `keel serve` passes its KEEL_SERVE_TENANT so an
 	// upgrade moves the old inventory into the tenant view instead of failing.
@@ -90,6 +125,19 @@ func (c *Config) applyDefaults() {
 type Store struct {
 	pool           storage.DB
 	acquireTimeout time.Duration
+	// backend is the dialect selected at Open. It is informational; dispatch
+	// uses the concrete fields below so a zero-value Store still behaves like
+	// the PostgreSQL test seams it always did.
+	backend Backend
+	// sqlite, when non-nil, owns the SQLite-supported core subset. Every other
+	// method reaches pool (a failClosedDB in this mode) and returns
+	// ErrUnsupported. The interface hides the modernc-backed implementation from
+	// the default PostgreSQL build (see sqlite_subset.go).
+	sqlite sqliteSubset
+	// closeErr records adapter close/checkpoint failures. Close has no return
+	// value (the public API predates this), so callers that need the signal use
+	// CloseError after Close.
+	closeErr error
 	// observer, when set, receives the kind of every committed event. It is an
 	// observability seam (metrics), not durable state; nil disables it.
 	observer atomic.Pointer[EventObserver]
@@ -109,9 +157,30 @@ type Store struct {
 	pluginTenant uuid.UUID
 }
 
-// Open connects, tunes the session, and applies the schema (idempotent).
+// Open connects, tunes the session, and applies the schema (idempotent). The
+// backend is selected explicitly (Config.Backend) or from the DSN scheme; an
+// unknown, missing or contradictory selection fails before a connection is
+// made.
 func Open(ctx context.Context, cfg Config) (*Store, error) {
 	cfg.applyDefaults()
+	backend, err := cfg.resolveBackend()
+	if err != nil {
+		return nil, err
+	}
+	switch backend {
+	case BackendPostgres:
+		return openPostgres(ctx, cfg)
+	case BackendSQLite:
+		return openSQLite(ctx, cfg)
+	default:
+		// resolveBackend is exhaustive; this is a defensive fail-closed branch.
+		return nil, unsupportedBackend("unknown backend %q", backend)
+	}
+}
+
+// openPostgres is the PostgreSQL boot path. It is behavior-identical to the
+// pre-SQLite Open: the same pools, session settings, schema and RLS migration.
+func openPostgres(ctx context.Context, cfg Config) (*Store, error) {
 	pc, err := pgxpool.ParseConfig(cfg.DSN)
 	if err != nil {
 		return nil, fmt.Errorf("store: parse dsn: %w", err)
@@ -164,6 +233,7 @@ func Open(ctx context.Context, cfg Config) (*Store, error) {
 		return nil, fmt.Errorf("store: lock pool: %w", err)
 	}
 	s := &Store{pool: pgadapter.Wrap(pool), acquireTimeout: cfg.AcquireTimeout,
+		backend:  BackendPostgres,
 		lockPool: pgadapter.Wrap(lockPool), skipRLS: cfg.DisableRLS, pluginTenant: cfg.PluginTenant}
 	if err := s.Migrate(ctx); err != nil {
 		lockPool.Close()
@@ -218,16 +288,31 @@ func (s *Store) openTenantPool(ctx context.Context, cfg Config) error {
 	return nil
 }
 
-// Close releases both pools.
+// Close releases the adapter handles. Only the handles this backend opened are
+// non-nil.
 func (s *Store) Close() {
+	var errs []error
+	if s.sqlite != nil {
+		if err := s.sqlite.close(); err != nil {
+			errs = append(errs, err)
+		}
+	}
 	if s.tenantPool != nil {
 		s.tenantPool.Close()
 	}
 	if s.lockPool != nil {
 		s.lockPool.Close()
 	}
-	s.pool.Close()
+	if s.pool != nil {
+		s.pool.Close()
+	}
+	s.closeErr = errors.Join(errs...)
 }
+
+// CloseError reports adapter close/checkpoint failures observed by Close. It is
+// nil for PostgreSQL (whose pool Close has no error) and for a clean SQLite
+// shutdown. It is safe to call after Close; calling it before Close reports nil.
+func (s *Store) CloseError() error { return s.closeErr }
 
 // Pool exposes the underlying PostgreSQL pool for the legacy callers that still
 // need pgx specifics (the kernel log store, the superagent/notify/approval
@@ -237,10 +322,13 @@ func (s *Store) Close() {
 // port (or a capability-gated PostgreSQL branch) and deletes this method.
 func (s *Store) Pool() *pgxpool.Pool { return pgxPool(s.pool) }
 
-// Migrate applies schema.sql. It is safe to run on every start. Concurrent
-// migrators (tests, replicas) can deadlock on DDL locks even with the advisory
-// lock, so transient deadlock/serialization failures are retried.
+// Migrate applies the selected adapter's schema. It is safe to run on every
+// start. PostgreSQL runs schema.sql under an advisory lock; SQLite runs the
+// adapter-owned migrations in one BEGIN IMMEDIATE transaction.
 func (s *Store) Migrate(ctx context.Context) error {
+	if s.sqlite != nil {
+		return s.sqlite.migrate(ctx)
+	}
 	sql, err := schemaFS.ReadFile("schema.sql")
 	if err != nil {
 		return fmt.Errorf("store: read schema: %w", err)
@@ -360,6 +448,9 @@ func (s *Store) CreateTenant(ctx context.Context, tenantID uuid.UUID, name strin
 // tenant already existed (the provisioning surface reports it instead of
 // silently overwriting a tenant's name).
 func (s *Store) CreateTenantReport(ctx context.Context, tenantID uuid.UUID, name string) (bool, error) {
+	if s.sqlite != nil {
+		return s.sqlite.createTenantReport(ctx, tenantID, name)
+	}
 	tag, err := s.pool.Exec(ctx,
 		`INSERT INTO tenants (tenant_id, name) VALUES ($1, $2)
 		 ON CONFLICT (tenant_id) DO NOTHING`, tenantID, name)
@@ -371,6 +462,9 @@ func (s *Store) CreateTenantReport(ctx context.Context, tenantID uuid.UUID, name
 
 // CreateSession inserts a session (idempotent).
 func (s *Store) CreateSession(ctx context.Context, tenantID, sessionID uuid.UUID) error {
+	if s.sqlite != nil {
+		return s.sqlite.createSession(ctx, tenantID, sessionID)
+	}
 	_, err := s.pool.Exec(ctx,
 		`INSERT INTO sessions (tenant_id, session_id) VALUES ($1, $2)
 		 ON CONFLICT (tenant_id, session_id) DO NOTHING`, tenantID, sessionID)
@@ -510,6 +604,32 @@ func (s *Store) AppendEventDedup(ctx context.Context, tenantID, sessionID uuid.U
 	if err != nil {
 		return 0, false, fmt.Errorf("store: marshal event: %w", err)
 	}
+	if s.sqlite != nil {
+		// Parity with the PostgreSQL retry loop: a bounded retry on the
+		// normalized transient class (SQLite busy/locked after busy_timeout),
+		// then the typed error. The observer fires only for a newly inserted
+		// event, after commit.
+		var lastErr error
+		for attempt := 0; attempt < 4; attempt++ {
+			seq, inserted, err := s.sqlite.appendEvent(ctx, tenantID, sessionID, kind, raw, dedupeKey)
+			if err == nil {
+				if inserted {
+					s.notifyEvent(kind)
+				}
+				return seq, inserted, nil
+			}
+			lastErr = err
+			if !isRetryableTx(err) {
+				return 0, false, err
+			}
+			select {
+			case <-ctx.Done():
+				return 0, false, ctx.Err()
+			case <-time.After(time.Duration(10+attempt*20) * time.Millisecond):
+			}
+		}
+		return 0, false, lastErr
+	}
 	var lastErr error
 	for attempt := 0; attempt < 4; attempt++ {
 		seq, inserted, err := s.appendEventDedupOnce(ctx, tenantID, sessionID, kind, raw, dedupeKey)
@@ -595,6 +715,9 @@ func (s *Store) LoadEvents(ctx context.Context, tenantID, sessionID uuid.UUID, a
 	if limit <= 0 || limit > 1000 {
 		limit = 200
 	}
+	if s.sqlite != nil {
+		return s.sqlite.loadEvents(ctx, tenantID, sessionID, afterSeq, limit)
+	}
 	rows, err := s.pool.Query(ctx,
 		`SELECT seq, kind, payload FROM events
 		 WHERE tenant_id = $1 AND session_id = $2 AND seq > $3
@@ -612,6 +735,24 @@ func (s *Store) LoadEvents(ctx context.Context, tenantID, sessionID uuid.UUID, a
 		out = append(out, ev)
 	}
 	return out, rows.Err()
+}
+
+// LatestEventSeq returns the highest committed sequence visible in a session's
+// ledger, or 0 when the session has no events. The query carries tenant_id, so
+// a foreign session reads as empty rather than revealing another tenant's
+// sequence. It is the read counterpart of AppendEvent's allocated seq.
+func (s *Store) LatestEventSeq(ctx context.Context, tenantID, sessionID uuid.UUID) (int64, error) {
+	if s.sqlite != nil {
+		return s.sqlite.latestEventSeq(ctx, tenantID, sessionID)
+	}
+	var seq int64
+	if err := s.pool.QueryRow(ctx,
+		`SELECT COALESCE(MAX(seq), 0) FROM events
+		 WHERE tenant_id = $1 AND session_id = $2`,
+		tenantID, sessionID).Scan(&seq); err != nil {
+		return 0, fmt.Errorf("store: latest event seq: %w", err)
+	}
+	return seq, nil
 }
 
 // Checkpoint is one compaction projection row. UptoSeq is the seq of the
@@ -663,6 +804,9 @@ func (s *Store) SaveCheckpoint(ctx context.Context, tenantID, sessionID uuid.UUI
 		rec.SummaryHash = summaryHash
 	} else if rec.SummaryHash != summaryHash {
 		return fmt.Errorf("store: checkpoint summary hash does not match the summary")
+	}
+	if s.sqlite != nil {
+		return s.sqlite.saveCheckpoint(ctx, tenantID, sessionID, rec)
 	}
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -725,6 +869,9 @@ func (s *Store) SaveCheckpoint(ctx context.Context, tenantID, sessionID uuid.UUI
 // upto_seq). found=false means the session has no checkpoint; the event log is
 // then the only projection.
 func (s *Store) LoadCheckpoint(ctx context.Context, tenantID, sessionID uuid.UUID) (Checkpoint, bool, error) {
+	if s.sqlite != nil {
+		return s.sqlite.loadCheckpoint(ctx, tenantID, sessionID)
+	}
 	var cp Checkpoint
 	err := s.pool.QueryRow(ctx,
 		`SELECT upto_seq, COALESCE(kept_from_seq, 0), summary,
@@ -746,6 +893,9 @@ func (s *Store) LoadCheckpoint(ctx context.Context, tenantID, sessionID uuid.UUI
 // CheckpointByRequest resolves a manual-compaction requestId from the
 // idempotency ledger, not the prunable projection.
 func (s *Store) CheckpointByRequest(ctx context.Context, tenantID, sessionID uuid.UUID, requestID string) (Checkpoint, bool, error) {
+	if s.sqlite != nil {
+		return s.sqlite.checkpointByRequest(ctx, tenantID, sessionID, requestID)
+	}
 	var cp Checkpoint
 	err := s.pool.QueryRow(ctx,
 		`SELECT upto_seq, kept_from_seq, summary,
