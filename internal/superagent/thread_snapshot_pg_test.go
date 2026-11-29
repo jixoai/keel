@@ -39,7 +39,10 @@ func TestIssueUpdateSnapshotIsDurableAcrossRestart(t *testing.T) {
 	}
 	build := func(st *store.Store) (*superagent.Orchestrator, *recordingSink, *superagent.FixtureSource) {
 		t.Helper()
-		domain := superagentstore.New(st.Pool())
+		domain, err := superagentstore.New(st.ControlDB())
+		if err != nil {
+			t.Fatalf("new superagent store: %v", err)
+		}
 		registry := e2eRegistry(t, tenant)
 		source := superagent.NewFixtureSource(func() time.Time { return time.Now().UTC() })
 		outbox, err := superagent.NewOutbox(superagent.OutboxOptions{Store: domain, Channel: source, Audit: &fakeAudit{}})
@@ -64,7 +67,10 @@ func TestIssueUpdateSnapshotIsDurableAcrossRestart(t *testing.T) {
 
 	// First process: accept the ticket and deliver one real edit.
 	st1 := openStore()
-	d1 := superagentstore.New(st1.Pool())
+	d1, err := superagentstore.New(st1.ControlDB())
+	if err != nil {
+		t.Fatalf("new first superagent store: %v", err)
+	}
 	if err := st1.CreateTenant(ctx, tenant, "snapshot-"+tenant.String()[:8]); err != nil {
 		t.Fatalf("CreateTenant: %v", err)
 	}
@@ -101,7 +107,10 @@ func TestIssueUpdateSnapshotIsDurableAcrossRestart(t *testing.T) {
 	// reset so the new in-memory fixture starts at zero; the durable seen-event
 	// log makes any replay harmless and the new event ids are what matter.
 	st2 := openStore()
-	d2 := superagentstore.New(st2.Pool())
+	d2, err := superagentstore.New(st2.ControlDB())
+	if err != nil {
+		t.Fatalf("new second superagent store: %v", err)
+	}
 	t.Cleanup(st2.Close)
 	if err := d2.SetSourceCursor(ctx, tenant, "fixture", ""); err != nil {
 		t.Fatalf("reset cursor: %v", err)
@@ -170,7 +179,10 @@ func TestPendingFollowUpSurvivesRestart(t *testing.T) {
 	}
 	build := func(st *store.Store, launcher *fakeLauncher, now func() time.Time) (*superagent.Orchestrator, *recordingSink, *superagent.FixtureSource) {
 		t.Helper()
-		domain := superagentstore.New(st.Pool())
+		domain, err := superagentstore.New(st.ControlDB())
+		if err != nil {
+			t.Fatalf("new superagent store: %v", err)
+		}
 		registry := e2eRegistry(t, tenant)
 		source := superagent.NewFixtureSource(now)
 		outbox, err := superagent.NewOutbox(superagent.OutboxOptions{Store: domain, Channel: source, Audit: &fakeAudit{}})
@@ -201,7 +213,10 @@ func TestPendingFollowUpSurvivesRestart(t *testing.T) {
 	}
 
 	st1 := openStore()
-	d1 := superagentstore.New(st1.Pool())
+	d1, err := superagentstore.New(st1.ControlDB())
+	if err != nil {
+		t.Fatalf("new first superagent store: %v", err)
+	}
 	if err := st1.CreateTenant(ctx, tenant, "pending-"+tenant.String()[:8]); err != nil {
 		t.Fatalf("CreateTenant: %v", err)
 	}
@@ -258,7 +273,10 @@ func TestPendingFollowUpSurvivesRestart(t *testing.T) {
 	// Restart: new store handle, new orchestrator, launcher recovered. The
 	// pending entry must still be in the ticket document and deliverable.
 	st2 := openStore()
-	d2 := superagentstore.New(st2.Pool())
+	d2, err := superagentstore.New(st2.ControlDB())
+	if err != nil {
+		t.Fatalf("new second superagent store: %v", err)
+	}
 	t.Cleanup(st2.Close)
 	later := time.Now().UTC().Add(2 * time.Second)
 	launcher2 := &fakeLauncher{}

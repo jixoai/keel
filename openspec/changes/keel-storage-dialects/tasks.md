@@ -770,6 +770,55 @@
       --budget-kb 4096` → keel +24/+0 KiB, runtime +4/+0 KiB, OK. Remaining
       3.3 callers untouched: placement, kernel PG log, superagentstore,
       handoff, boardintegration.
+      **Progress (superagent domain port, feat/superagent-storage-port):** the
+      superagent plugin's domain store is off `*pgxpool.Pool`.
+      `internal/superagentstore` consumes the storage contract now:
+      `New(db storage.DB) (*Store, error)` takes `store.Store.ControlDB()`
+      (never a tenant-file handle), `Store.db` is the only handle, and the
+      exported `Pool() *pgxpool.Pool` method is deleted. `pgx.Rows`/`pgx.Row`
+      and `pgconn.CommandTag` results became `storage.Rows`/`storage.Row`/
+      `storage.Result` (the store had no explicit transaction), every
+      `pgx.ErrNoRows` check became `errors.Is(err, storage.ErrNotFound)`,
+      `Put`'s SQLSTATE 23505 check and `PutBoardLink`'s `pgconn.PgError` 23505
+      check became `storage.ErrConflict`. Every SQL statement, JSONB
+      cast/argument, `text[] ANY`, `ON CONFLICT`/`RETURNING`, `now()`
+      timestamp, ordering and upsert is byte-identical; no schema change and no
+      SQLite SQL. `AcquireWriterLease` keeps the same
+      `pg_try_advisory_lock`/`pg_advisory_unlock` state machine on a
+      `storage.Conn`; `Healthy` keeps `SELECT 1`; a failed unlock still
+      destroys the connection instead of pooling a possible lock holder, through
+      the existing PostgreSQL `pgadapter.UnwrapConn` escape hatch (no pgx type
+      crosses the package API). `New` requires the `CrossProcessLeases`
+      capability, so a SQLite or otherwise incapable handle fails closed with
+      `storage.ErrUnsupported` before the lock SQL; a new
+      `TestNewRequiresCrossProcessLeases` pins the gate. The public domain
+      methods/types are unchanged; the package remains PostgreSQL-only and its
+      doc says so.
+      Call sites: `cmd/keel/serve.go` (one construction → `st.ControlDB()`)
+      plus `internal/superagentstore` tests, `internal/superagent` (3 PG test
+      files), `internal/superagentplugin/e2e_pg_test.go` (3 constructions) and
+      the archived acceptance seed now pass `ControlDB()`; the RLS catalog test
+      keeps raw `st.Pool()` test-only SQL. `internal/servicehost` constructs no
+      superagent store and is covered by the focused suite.
+      Evidence (all exit 0 unless noted; base `979db888`):
+      `gofmt -l cmd internal` → empty; `go vet ./...` and `go vet -tags sqlite
+      ./...` → clean; `go build ./...` and `go build -tags sqlite ./...` → OK;
+      `env -u KEEL_TEST_DSN go test -count=1 ./internal/superagentstore
+      ./internal/superagent ./internal/servicehost ./cmd/keel
+      ./internal/superagentplugin` → superagentstore 0.209s, superagent
+      0.342s, servicehost 5.389s, cmd/keel 3.466s, superagentplugin 0.381s;
+      with `KEEL_TEST_DSN=postgres://kzf@localhost:5432/keel_v06_test?sslmode=disable`
+      `go test -count=1 -p 1` → superagentstore 0.648s, superagent 2.347s,
+      servicehost 6.882s, cmd/keel 31.248s, superagentplugin 0.416s;
+      `go test -race -count=1 -p 1 ./internal/superagentstore
+      ./internal/superagent` with the DSN → 2.393s / 3.288s;
+      `env -u KEEL_TEST_DSN go test -count=1 ./...` → exit 0 (92 ok packages);
+      `openspec validate keel-storage-dialects --strict` → valid;
+      `git diff --check` → exit 0;
+      `./scripts/binary-size.sh --base 979db888 --budget-kb 4096` → OK (keel
+      linux/amd64 +0, arm64 +0; runtime +0/+0).
+      Remaining 3.3 callers: placement, fileplugin, boardintegration. 3.3
+      stays unchecked until those land.
 - [ ] 3.4 `keel serve --store sqlite` smoke: no PostgreSQL, readiness, session,
       event, board task, restart, cross-tenant tests.
 - [ ] 3.5 Record process RSS and document the lightweight profile limits.

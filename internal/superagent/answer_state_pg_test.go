@@ -39,7 +39,10 @@ func TestAnswerProtocolIsDurableInPostgres(t *testing.T) {
 	tenant := uuid.New()
 	ownerSession := uuid.New()
 	st := openPgStore(t, ctx, dsn)
-	domain := superagentstore.New(st.Pool())
+	domain, err := superagentstore.New(st.ControlDB())
+	if err != nil {
+		t.Fatalf("new superagent store: %v", err)
+	}
 	if err := st.CreateTenant(ctx, tenant, "answer-"+tenant.String()[:8]); err != nil {
 		t.Fatalf("CreateTenant: %v", err)
 	}
@@ -108,7 +111,10 @@ func TestAnswerProtocolIsDurableInPostgres(t *testing.T) {
 
 	// A second store handle is the restart/other-process read.
 	other := openPgStore(t, ctx, dsn)
-	otherDomain := superagentstore.New(other.Pool())
+	otherDomain, err := superagentstore.New(other.ControlDB())
+	if err != nil {
+		t.Fatalf("new second superagent store: %v", err)
+	}
 	item, err := otherDomain.GetWorkItem(ctx, tenant, ticket.ID)
 	if err != nil {
 		t.Fatalf("second handle read: %v", err)
@@ -147,8 +153,14 @@ func TestWriterLeaseRejectsASecondProcess(t *testing.T) {
 	tenant := uuid.New()
 	first := openPgStore(t, ctx, dsn)
 	second := openPgStore(t, ctx, dsn)
-	firstDomain := superagentstore.New(first.Pool())
-	secondDomain := superagentstore.New(second.Pool())
+	firstDomain, err := superagentstore.New(first.ControlDB())
+	if err != nil {
+		t.Fatalf("new first superagent store: %v", err)
+	}
+	secondDomain, err := superagentstore.New(second.ControlDB())
+	if err != nil {
+		t.Fatalf("new second superagent store: %v", err)
+	}
 	lease, err := firstDomain.AcquireWriterLease(ctx, tenant)
 	if err != nil {
 		t.Fatalf("first lease: %v", err)

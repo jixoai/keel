@@ -16,8 +16,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jixoai/keel/internal/store/storage"
 )
 
 // Board link kinds. They stay open strings so a new mirror surface needs no
@@ -73,14 +72,14 @@ func (s *Store) PutBoardLink(ctx context.Context, link BoardLink) (BoardLink, er
 	if err := link.Validate(); err != nil {
 		return BoardLink{}, err
 	}
-	row, err := scanBoardLink(s.pool.QueryRow(ctx, `
+	row, err := scanBoardLink(s.db.QueryRow(ctx, `
 		INSERT INTO superagent_board_links
 		    (tenant_id, source, source_id, kind, board_task_id, claim_epoch)
 		VALUES ($1, $2, $3, $4, $5, $6)
 		ON CONFLICT (tenant_id, source, source_id, kind) DO NOTHING
 		RETURNING tenant_id, source, source_id, kind, board_task_id, claim_epoch, created_at, updated_at`,
 		link.TenantID, link.Source, link.SourceID, link.Kind, link.BoardTaskID, link.ClaimEpoch))
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, storage.ErrNotFound) {
 		existing, found, err := s.GetBoardLink(ctx, link.TenantID, link.Source, link.SourceID, link.Kind)
 		if err != nil {
 			return BoardLink{}, err
@@ -100,9 +99,9 @@ func (s *Store) PutBoardLink(ctx context.Context, link BoardLink) (BoardLink, er
 		// one ticket (the partial unique index on kind='ticket'). Two importers
 		// racing on the same projected task, or a retry after a crash, must read
 		// the winner's link instead of failing with a unique violation. The
-		// uniqueness is still enforced; the insert is simply idempotent.
-		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && pgErr.Code == "23505" && link.Kind == BoardLinkTicket {
+		// uniqueness is still enforced; the insert is simply idempotent. The
+		// adapter classifies a PostgreSQL unique violation as storage.ErrConflict.
+		if errors.Is(err, storage.ErrConflict) && link.Kind == BoardLinkTicket {
 			existing, found, lookupErr := s.GetBoardLinkByTask(ctx, link.TenantID, link.Source, link.Kind, link.BoardTaskID)
 			if lookupErr != nil {
 				return BoardLink{}, lookupErr
@@ -122,12 +121,12 @@ func (s *Store) GetBoardLink(ctx context.Context, tenantID uuid.UUID, source, so
 	if tenantID == uuid.Nil {
 		return BoardLink{}, false, fmt.Errorf("superagentstore: board link tenant is required")
 	}
-	row, err := scanBoardLink(s.pool.QueryRow(ctx, `
+	row, err := scanBoardLink(s.db.QueryRow(ctx, `
 		SELECT tenant_id, source, source_id, kind, board_task_id, claim_epoch, created_at, updated_at
 		  FROM superagent_board_links
 		 WHERE tenant_id = $1 AND source = $2 AND source_id = $3 AND kind = $4`,
 		tenantID, strings.TrimSpace(source), strings.TrimSpace(sourceID), strings.TrimSpace(kind)))
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, storage.ErrNotFound) {
 		return BoardLink{}, false, nil
 	}
 	if err != nil {
@@ -143,12 +142,12 @@ func (s *Store) GetBoardLinkByTask(ctx context.Context, tenantID uuid.UUID, sour
 	if tenantID == uuid.Nil {
 		return BoardLink{}, false, fmt.Errorf("superagentstore: board link tenant is required")
 	}
-	row, err := scanBoardLink(s.pool.QueryRow(ctx, `
+	row, err := scanBoardLink(s.db.QueryRow(ctx, `
 		SELECT tenant_id, source, source_id, kind, board_task_id, claim_epoch, created_at, updated_at
 		  FROM superagent_board_links
 		 WHERE tenant_id = $1 AND source = $2 AND kind = $3 AND board_task_id = $4`,
 		tenantID, strings.TrimSpace(source), strings.TrimSpace(kind), boardTaskID))
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, storage.ErrNotFound) {
 		return BoardLink{}, false, nil
 	}
 	if err != nil {
@@ -163,7 +162,7 @@ func (s *Store) SetBoardLinkClaimEpoch(ctx context.Context, tenantID uuid.UUID, 
 	if tenantID == uuid.Nil {
 		return fmt.Errorf("superagentstore: board link tenant is required")
 	}
-	tag, err := s.pool.Exec(ctx, `
+	tag, err := s.db.Exec(ctx, `
 		UPDATE superagent_board_links
 		   SET claim_epoch = $5, updated_at = now()
 		 WHERE tenant_id = $1 AND source = $2 AND source_id = $3 AND kind = $4`,

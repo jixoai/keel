@@ -6,6 +6,13 @@
 // tables; this adapter never reads or writes one. The sole cross-plugin path is
 // the board plugin's Service interface, used by the superagent plugin's board
 // writer — not by this package.
+//
+// The store consumes the storage contract (storage.DB), not a driver pool:
+// callers pass the host's control-database handle (store.Store.ControlDB). The
+// SQL, JSONB/array handling, advisory-lock writer lease and error answers remain
+// PostgreSQL-specific, so the constructor requires the CrossProcessLeases
+// capability and fails closed on a backend that does not declare it. SQLite is
+// not a superagent domain backend in this slice.
 package superagentstore
 
 import (
@@ -18,9 +25,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jixoai/keel/internal/collab"
+	"github.com/jixoai/keel/internal/store/pgadapter"
+	"github.com/jixoai/keel/internal/store/storage"
 	"github.com/jixoai/keel/internal/superagent"
 )
 
@@ -28,23 +35,33 @@ import (
 // tenant-scoped rows; the host core (sessions, bots, auth) remains the keel
 // store.
 type Store struct {
-	pool *pgxpool.Pool
+	db storage.DB
 }
 
-// New builds the adapter over the host's pool. The platform schema
-// (internal/store/schema.sql) creates the superagent_* tables.
-func New(pool *pgxpool.Pool) *Store { return &Store{pool: pool} }
-
-// Pool exposes the adapter's pool to the plugin's own tests; production code
-// uses the typed store methods.
-func (s *Store) Pool() *pgxpool.Pool { return s.pool }
+// New builds the adapter over the control-database contract handle. Pass
+// store.Store.ControlDB(), never a tenant-file handle: the platform schema
+// (internal/store/schema.sql) creates the superagent_* tables in the control
+// database.
+//
+// The writer lease is a session advisory lock, so the handle must declare
+// CrossProcessLeases; a SQLite or otherwise incapable handle fails closed with
+// storage.ErrUnsupported before any SQL runs.
+func New(db storage.DB) (*Store, error) {
+	if db == nil {
+		return nil, errors.New("superagentstore: a storage handle is required")
+	}
+	if err := db.Capabilities().Require(storage.Capabilities{CrossProcessLeases: true}); err != nil {
+		return nil, fmt.Errorf("superagentstore: %w", err)
+	}
+	return &Store{db: db}, nil
+}
 
 // Ping proves the adapter can reach its database.
 func (s *Store) Ping(ctx context.Context) error {
-	if s == nil || s.pool == nil {
+	if s == nil || s.db == nil {
 		return errors.New("superagentstore: no database pool")
 	}
-	_, err := s.pool.Exec(ctx, "SELECT 1")
+	_, err := s.db.Exec(ctx, "SELECT 1")
 	return err
 }
 
@@ -73,7 +90,7 @@ func (s *Store) CreateWorkItem(ctx context.Context, item collab.WorkItem) (colla
 		item.CreatedAt = now
 	}
 	item.UpdatedAt = now
-	row, err := scanWorkItem(s.pool.QueryRow(ctx, `
+	row, err := scanWorkItem(s.db.QueryRow(ctx, `
 		INSERT INTO superagent_work_items
 		    (tenant_id, work_item_id, mode_id, title, input, source, scope, limits,
 		     status, owner_session_id, idempotency_key, created_at, updated_at)
@@ -84,7 +101,7 @@ func (s *Store) CreateWorkItem(ctx context.Context, item collab.WorkItem) (colla
 		          status, owner_session_id, idempotency_key, created_at, updated_at`,
 		item.TenantID, item.ID, item.ModeID, item.Title, rawInput(item.Input), source, scope, limits,
 		string(item.Status), nullableUUID(item.OwnerSessionID), item.IdempotencyKey, item.CreatedAt, item.UpdatedAt))
-	if errors.Is(err, pgx.ErrNoRows) && item.IdempotencyKey != "" {
+	if errors.Is(err, storage.ErrNotFound) && item.IdempotencyKey != "" {
 		return s.workItemByIdempotency(ctx, item.TenantID, item.ModeID, item.IdempotencyKey)
 	}
 	if err != nil {
@@ -94,7 +111,7 @@ func (s *Store) CreateWorkItem(ctx context.Context, item collab.WorkItem) (colla
 }
 
 func (s *Store) workItemByIdempotency(ctx context.Context, tenantID uuid.UUID, modeID, key string) (collab.WorkItem, error) {
-	row, err := scanWorkItem(s.pool.QueryRow(ctx, `
+	row, err := scanWorkItem(s.db.QueryRow(ctx, `
 		SELECT tenant_id, work_item_id, mode_id, title, input, source, scope, limits,
 		       status, owner_session_id, idempotency_key, created_at, updated_at
 		  FROM superagent_work_items
@@ -107,11 +124,11 @@ func (s *Store) workItemByIdempotency(ctx context.Context, tenantID uuid.UUID, m
 
 // GetWorkItem reads one work item. A foreign tenant's row is not found.
 func (s *Store) GetWorkItem(ctx context.Context, tenantID, workItemID uuid.UUID) (collab.WorkItem, error) {
-	row, err := scanWorkItem(s.pool.QueryRow(ctx, `
+	row, err := scanWorkItem(s.db.QueryRow(ctx, `
 		SELECT tenant_id, work_item_id, mode_id, title, input, source, scope, limits,
 		       status, owner_session_id, idempotency_key, created_at, updated_at
 		  FROM superagent_work_items WHERE tenant_id = $1 AND work_item_id = $2`, tenantID, workItemID))
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, storage.ErrNotFound) {
 		return collab.WorkItem{}, collabError(collab.ErrWorkItemNotFound, collab.CodeWorkItemNotFound, "get_work_item", "work item not found")
 	}
 	if err != nil {
@@ -132,7 +149,7 @@ func (s *Store) ListWorkItems(ctx context.Context, tenantID uuid.UUID, filter co
 	if filter.Order == collab.WorkOrderUpdatedDesc {
 		order = "updated_at DESC, work_item_id ASC"
 	}
-	rows, err := s.pool.Query(ctx, `
+	rows, err := s.db.Query(ctx, `
 		SELECT tenant_id, work_item_id, mode_id, title, input, source, scope, limits,
 		       status, owner_session_id, idempotency_key, created_at, updated_at
 		  FROM superagent_work_items
@@ -162,7 +179,7 @@ func (s *Store) UpdateWorkItem(ctx context.Context, item collab.WorkItem) (colla
 	if err != nil {
 		return collab.WorkItem{}, err
 	}
-	row, err := scanWorkItem(s.pool.QueryRow(ctx, `
+	row, err := scanWorkItem(s.db.QueryRow(ctx, `
 		UPDATE superagent_work_items
 		   SET title = $3, input = $4::jsonb, source = $5::jsonb, scope = $6::jsonb,
 		       limits = $7::jsonb, status = $8, owner_session_id = $9, updated_at = now()
@@ -171,7 +188,7 @@ func (s *Store) UpdateWorkItem(ctx context.Context, item collab.WorkItem) (colla
 		          status, owner_session_id, idempotency_key, created_at, updated_at`,
 		item.TenantID, item.ID, item.Title, rawInput(item.Input), source, scope, limits, string(item.Status),
 		nullableUUID(item.OwnerSessionID)))
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, storage.ErrNotFound) {
 		return collab.WorkItem{}, collabError(collab.ErrWorkItemNotFound, collab.CodeWorkItemNotFound, "update_work_item", "work item not found")
 	}
 	if err != nil {
@@ -247,7 +264,7 @@ func (s *Store) CreateAssignment(ctx context.Context, assignment collab.Assignme
 		assignment.CreatedAt = now
 	}
 	assignment.UpdatedAt = now
-	row, err := scanAssignment(s.pool.QueryRow(ctx, `
+	row, err := scanAssignment(s.db.QueryRow(ctx, `
 		INSERT INTO superagent_assignments
 		    (tenant_id, assignment_id, work_item_id, mode_id, bot_id, session_id, caller_session_id,
 		     status, title, input, result, error, idempotency_key, created_at, updated_at)
@@ -260,7 +277,7 @@ func (s *Store) CreateAssignment(ctx context.Context, assignment collab.Assignme
 		nullableUUID(assignment.SessionID), nullableUUID(assignment.CallerSessionID), string(assignment.Status),
 		assignment.Title, rawInput(assignment.Input), rawInput(assignment.Result), assignment.Error,
 		assignment.IdempotencyKey, assignment.CreatedAt, assignment.UpdatedAt))
-	if errors.Is(err, pgx.ErrNoRows) && assignment.IdempotencyKey != "" {
+	if errors.Is(err, storage.ErrNotFound) && assignment.IdempotencyKey != "" {
 		return s.assignmentByIdempotency(ctx, assignment.TenantID, assignment.WorkItemID, assignment.IdempotencyKey)
 	}
 	if err != nil {
@@ -270,7 +287,7 @@ func (s *Store) CreateAssignment(ctx context.Context, assignment collab.Assignme
 }
 
 func (s *Store) assignmentByIdempotency(ctx context.Context, tenantID, workItemID uuid.UUID, key string) (collab.Assignment, error) {
-	row, err := scanAssignment(s.pool.QueryRow(ctx, `
+	row, err := scanAssignment(s.db.QueryRow(ctx, `
 		SELECT tenant_id, assignment_id, work_item_id, mode_id, bot_id, session_id, caller_session_id,
 		       status, title, input, result, error, idempotency_key, created_at, updated_at
 		  FROM superagent_assignments
@@ -283,11 +300,11 @@ func (s *Store) assignmentByIdempotency(ctx context.Context, tenantID, workItemI
 
 // GetAssignment reads one assignment.
 func (s *Store) GetAssignment(ctx context.Context, tenantID, assignmentID uuid.UUID) (collab.Assignment, error) {
-	row, err := scanAssignment(s.pool.QueryRow(ctx, `
+	row, err := scanAssignment(s.db.QueryRow(ctx, `
 		SELECT tenant_id, assignment_id, work_item_id, mode_id, bot_id, session_id, caller_session_id,
 		       status, title, input, result, error, idempotency_key, created_at, updated_at
 		  FROM superagent_assignments WHERE tenant_id = $1 AND assignment_id = $2`, tenantID, assignmentID))
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, storage.ErrNotFound) {
 		return collab.Assignment{}, collabError(collab.ErrAssignmentNotFound, collab.CodeAssignmentNotFound, "get_assignment", "assignment not found")
 	}
 	if err != nil {
@@ -298,7 +315,7 @@ func (s *Store) GetAssignment(ctx context.Context, tenantID, assignmentID uuid.U
 
 // ListAssignments lists one work item's assignments, oldest first.
 func (s *Store) ListAssignments(ctx context.Context, tenantID, workItemID uuid.UUID) ([]collab.Assignment, error) {
-	rows, err := s.pool.Query(ctx, `
+	rows, err := s.db.Query(ctx, `
 		SELECT tenant_id, assignment_id, work_item_id, mode_id, bot_id, session_id, caller_session_id,
 		       status, title, input, result, error, idempotency_key, created_at, updated_at
 		  FROM superagent_assignments
@@ -326,7 +343,7 @@ func (s *Store) ListAssignmentsBySession(ctx context.Context, tenantID, sessionI
 	if sessionID == uuid.Nil {
 		return []collab.Assignment{}, nil
 	}
-	rows, err := s.pool.Query(ctx, `
+	rows, err := s.db.Query(ctx, `
 		SELECT tenant_id, assignment_id, work_item_id, mode_id, bot_id, session_id, caller_session_id,
 		       status, title, input, result, error, idempotency_key, created_at, updated_at
 		  FROM superagent_assignments
@@ -349,7 +366,7 @@ func (s *Store) ListAssignmentsBySession(ctx context.Context, tenantID, sessionI
 
 // UpdateAssignment replaces the mutable fields of an assignment.
 func (s *Store) UpdateAssignment(ctx context.Context, assignment collab.Assignment) (collab.Assignment, error) {
-	row, err := scanAssignment(s.pool.QueryRow(ctx, `
+	row, err := scanAssignment(s.db.QueryRow(ctx, `
 		UPDATE superagent_assignments
 		   SET bot_id = $3, session_id = $4, caller_session_id = $5, status = $6, title = $7,
 		       input = $8::jsonb, result = $9::jsonb, error = $10, updated_at = now()
@@ -359,7 +376,7 @@ func (s *Store) UpdateAssignment(ctx context.Context, assignment collab.Assignme
 		assignment.TenantID, assignment.ID, assignment.BotID, nullableUUID(assignment.SessionID),
 		nullableUUID(assignment.CallerSessionID), string(assignment.Status), assignment.Title,
 		rawInput(assignment.Input), rawInput(assignment.Result), assignment.Error))
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, storage.ErrNotFound) {
 		return collab.Assignment{}, collabError(collab.ErrAssignmentNotFound, collab.CodeAssignmentNotFound, "update_assignment", "assignment not found")
 	}
 	if err != nil {
@@ -413,7 +430,7 @@ func (s *Store) ClaimWorkerReport(ctx context.Context, report superagent.WorkerR
 	if report.CreatedAt.IsZero() {
 		report.CreatedAt = time.Now().UTC()
 	}
-	row, err := scanWorkerReport(s.pool.QueryRow(ctx, `
+	row, err := scanWorkerReport(s.db.QueryRow(ctx, `
 		INSERT INTO superagent_worker_reports
 		    (tenant_id, report_id, work_item_id, assignment_id, session_id, request_id,
 		     state, summary, attention_id, result, audited_at, applied_at, created_at)
@@ -426,7 +443,7 @@ func (s *Store) ClaimWorkerReport(ctx context.Context, report superagent.WorkerR
 		report.SessionID, report.RequestID, string(report.State),
 		report.Summary, nullableUUID(report.AttentionID), rawInput(report.Result),
 		nullableTime(report.AuditedAt), nullableTime(report.AppliedAt), report.CreatedAt))
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, storage.ErrNotFound) {
 		existing, lookupErr := s.GetWorkerReport(ctx, report.TenantID, report.WorkItemID,
 			report.AssignmentID, report.SessionID, report.RequestID)
 		return existing, false, lookupErr
@@ -443,14 +460,14 @@ func (s *Store) GetWorkerReport(ctx context.Context, tenantID, workItemID, assig
 	if tenantID == uuid.Nil || workItemID == uuid.Nil || assignmentID == uuid.Nil || sessionID == uuid.Nil || requestID == "" {
 		return superagent.WorkerReport{}, superagent.ErrReportNotFound
 	}
-	row, err := scanWorkerReport(s.pool.QueryRow(ctx, `
+	row, err := scanWorkerReport(s.db.QueryRow(ctx, `
 		SELECT tenant_id, report_id, work_item_id, assignment_id, session_id, request_id,
 		       state, summary, attention_id, result, audited_at, applied_at, created_at
 		  FROM superagent_worker_reports
 		 WHERE tenant_id = $1 AND work_item_id = $2 AND assignment_id = $3
 		   AND session_id = $4 AND request_id = $5`,
 		tenantID, workItemID, assignmentID, sessionID, requestID))
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, storage.ErrNotFound) {
 		return superagent.WorkerReport{}, superagent.ErrReportNotFound
 	}
 	if err != nil {
@@ -467,7 +484,7 @@ func (s *Store) ListWorkerReports(ctx context.Context, tenantID, workItemID uuid
 		return nil, collabError(collab.ErrTenantRequired, collab.CodeTenantRequired,
 			"list_worker_reports", "tenant and work item ids are required")
 	}
-	rows, err := s.pool.Query(ctx, `
+	rows, err := s.db.Query(ctx, `
 		SELECT tenant_id, report_id, work_item_id, assignment_id, session_id, request_id,
 		       state, summary, attention_id, result, audited_at, applied_at, created_at
 		  FROM superagent_worker_reports
@@ -499,7 +516,7 @@ func (s *Store) MarkWorkerReportAudited(ctx context.Context, tenantID, reportID 
 	if at.IsZero() {
 		at = time.Now().UTC()
 	}
-	tag, err := s.pool.Exec(ctx, `
+	tag, err := s.db.Exec(ctx, `
 		UPDATE superagent_worker_reports
 		   SET audited_at = $3
 		 WHERE tenant_id = $1 AND report_id = $2 AND audited_at IS NULL`,
@@ -511,7 +528,7 @@ func (s *Store) MarkWorkerReportAudited(ctx context.Context, tenantID, reportID 
 		return true, nil
 	}
 	var exists bool
-	if err := s.pool.QueryRow(ctx, `
+	if err := s.db.QueryRow(ctx, `
 		SELECT EXISTS (SELECT 1 FROM superagent_worker_reports WHERE tenant_id = $1 AND report_id = $2)`,
 		tenantID, reportID).Scan(&exists); err != nil {
 		return false, fmt.Errorf("store: read worker report: %w", err)
@@ -530,7 +547,7 @@ func (s *Store) MarkWorkerReportApplied(ctx context.Context, tenantID, reportID 
 	if at.IsZero() {
 		at = time.Now().UTC()
 	}
-	tag, err := s.pool.Exec(ctx, `
+	tag, err := s.db.Exec(ctx, `
 		UPDATE superagent_worker_reports
 		   SET applied_at = $3
 		 WHERE tenant_id = $1 AND report_id = $2 AND applied_at IS NULL`,
@@ -542,7 +559,7 @@ func (s *Store) MarkWorkerReportApplied(ctx context.Context, tenantID, reportID 
 		return true, nil
 	}
 	var exists bool
-	if err := s.pool.QueryRow(ctx, `
+	if err := s.db.QueryRow(ctx, `
 		SELECT EXISTS (SELECT 1 FROM superagent_worker_reports WHERE tenant_id = $1 AND report_id = $2)`,
 		tenantID, reportID).Scan(&exists); err != nil {
 		return false, fmt.Errorf("store: read worker report: %w", err)
@@ -597,7 +614,7 @@ func (s *Store) CreateAttention(ctx context.Context, attention collab.Attention)
 	if err != nil {
 		return collab.Attention{}, err
 	}
-	row, err := scanAttention(s.pool.QueryRow(ctx, `
+	row, err := scanAttention(s.db.QueryRow(ctx, `
 		INSERT INTO superagent_attentions
 		    (tenant_id, attention_id, work_item_id, assignment_id, mode_id, session_id, request_id,
 		     kind, prompt, options, allow_free_text, route, channel, status, answer, created_at, deadline)
@@ -610,7 +627,7 @@ func (s *Store) CreateAttention(ctx context.Context, attention collab.Attention)
 		attention.ModeID, nullableUUID(attention.SessionID), attention.RequestID, attention.Kind,
 		attention.Prompt, string(options), attention.AllowFreeText, string(attention.Route),
 		attention.Channel, string(attention.Status), rawInput(answer), attention.CreatedAt, attention.Deadline))
-	if errors.Is(err, pgx.ErrNoRows) && attention.RequestID != "" {
+	if errors.Is(err, storage.ErrNotFound) && attention.RequestID != "" {
 		return s.attentionByRequest(ctx, attention.TenantID, attention.WorkItemID, attention.RequestID)
 	}
 	if err != nil {
@@ -620,7 +637,7 @@ func (s *Store) CreateAttention(ctx context.Context, attention collab.Attention)
 }
 
 func (s *Store) attentionByRequest(ctx context.Context, tenantID, workItemID uuid.UUID, requestID string) (collab.Attention, error) {
-	row, err := scanAttention(s.pool.QueryRow(ctx, `
+	row, err := scanAttention(s.db.QueryRow(ctx, `
 		SELECT tenant_id, attention_id, work_item_id, assignment_id, mode_id, session_id, request_id,
 		       kind, prompt, options, allow_free_text, route, channel, status, answer, created_at, deadline
 		  FROM superagent_attentions
@@ -641,14 +658,14 @@ func (s *Store) UpdateAttention(ctx context.Context, attention collab.Attention)
 	if err != nil {
 		return collab.Attention{}, err
 	}
-	row, err := scanAttention(s.pool.QueryRow(ctx, `
+	row, err := scanAttention(s.db.QueryRow(ctx, `
 		UPDATE superagent_attentions
 		   SET options = $3::jsonb, status = $4, answer = $5::jsonb
 		 WHERE tenant_id = $1 AND attention_id = $2
 		RETURNING tenant_id, attention_id, work_item_id, assignment_id, mode_id, session_id, request_id,
 		          kind, prompt, options, allow_free_text, route, channel, status, answer, created_at, deadline`,
 		attention.TenantID, attention.ID, string(options), string(attention.Status), rawInput(answer)))
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, storage.ErrNotFound) {
 		return collab.Attention{}, collabError(collab.ErrAttentionNotFound, collab.CodeAttentionNotFound, "update_attention", "attention not found")
 	}
 	if err != nil {
@@ -659,11 +676,11 @@ func (s *Store) UpdateAttention(ctx context.Context, attention collab.Attention)
 
 // GetAttention reads one attention.
 func (s *Store) GetAttention(ctx context.Context, tenantID, attentionID uuid.UUID) (collab.Attention, error) {
-	row, err := scanAttention(s.pool.QueryRow(ctx, `
+	row, err := scanAttention(s.db.QueryRow(ctx, `
 		SELECT tenant_id, attention_id, work_item_id, assignment_id, mode_id, session_id, request_id,
 		       kind, prompt, options, allow_free_text, route, channel, status, answer, created_at, deadline
 		  FROM superagent_attentions WHERE tenant_id = $1 AND attention_id = $2`, tenantID, attentionID))
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, storage.ErrNotFound) {
 		return collab.Attention{}, collabError(collab.ErrAttentionNotFound, collab.CodeAttentionNotFound, "get_attention", "attention not found")
 	}
 	if err != nil {
@@ -693,7 +710,7 @@ func (s *Store) ListOpenAttentions(ctx context.Context, tenantID uuid.UUID) ([]c
 }
 
 func (s *Store) listAttentions(ctx context.Context, query string, args ...any) ([]collab.Attention, error) {
-	rows, err := s.pool.Query(ctx, query, args...)
+	rows, err := s.db.Query(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("store: list attentions: %w", err)
 	}
@@ -758,7 +775,7 @@ func (s *Store) ListAssignmentsByStatus(ctx context.Context, tenantID uuid.UUID,
 	for _, status := range statuses {
 		values = append(values, string(status))
 	}
-	rows, err := s.pool.Query(ctx, `
+	rows, err := s.db.Query(ctx, `
 		SELECT tenant_id, assignment_id, work_item_id, mode_id, bot_id, session_id, caller_session_id,
 		       status, title, input, result, error, idempotency_key, created_at, updated_at
 		  FROM superagent_assignments
@@ -791,7 +808,7 @@ func (s *Store) AddLink(ctx context.Context, link collab.Link) (collab.Link, err
 	if link.TenantID == uuid.Nil || link.ID == uuid.Nil {
 		return collab.Link{}, collabError(collab.ErrTenantRequired, collab.CodeTenantRequired, "add_link", "tenant and link ids are required")
 	}
-	tag, err := s.pool.Exec(ctx, `
+	tag, err := s.db.Exec(ctx, `
 		INSERT INTO superagent_links
 		    (tenant_id, link_id, work_item_id, kind, from_type, from_id, to_type, to_id, created_at)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
@@ -819,7 +836,7 @@ func (s *Store) AddLink(ctx context.Context, link collab.Link) (collab.Link, err
 
 // linkByNaturalKey resolves the relation's natural identity.
 func (s *Store) linkByNaturalKey(ctx context.Context, link collab.Link) (collab.Link, bool, error) {
-	row, err := scanLink(s.pool.QueryRow(ctx, `
+	row, err := scanLink(s.db.QueryRow(ctx, `
 		SELECT `+linkColumns+`
 		  FROM superagent_links
 		 WHERE tenant_id = $1
@@ -828,7 +845,7 @@ func (s *Store) linkByNaturalKey(ctx context.Context, link collab.Link) (collab.
 		   AND kind = $3 AND from_type = $4 AND from_id = $5 AND to_type = $6 AND to_id = $7`,
 		link.TenantID, nullableUUID(link.WorkItemID), string(link.Kind),
 		string(link.From.Type), link.From.ID, string(link.To.Type), link.To.ID))
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, storage.ErrNotFound) {
 		return collab.Link{}, false, nil
 	}
 	if err != nil {
@@ -839,10 +856,10 @@ func (s *Store) linkByNaturalKey(ctx context.Context, link collab.Link) (collab.
 
 // GetLink reads one link under the tenant boundary.
 func (s *Store) GetLink(ctx context.Context, tenantID, linkID uuid.UUID) (collab.Link, error) {
-	row, err := scanLink(s.pool.QueryRow(ctx,
+	row, err := scanLink(s.db.QueryRow(ctx,
 		`SELECT `+linkColumns+` FROM superagent_links WHERE tenant_id = $1 AND link_id = $2`,
 		tenantID, linkID))
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, storage.ErrNotFound) {
 		return collab.Link{}, collabError(collab.ErrLinkNotFound, collab.CodeLinkNotFound, "get_link", "link not found")
 	}
 	if err != nil {
@@ -855,7 +872,7 @@ func (s *Store) GetLink(ctx context.Context, tenantID, linkID uuid.UUID) (collab
 // whose either endpoint is that WorkItem. A cross-WorkItem relation is
 // therefore readable from both sides without duplicating the row.
 func (s *Store) ListLinks(ctx context.Context, tenantID, workItemID uuid.UUID) ([]collab.Link, error) {
-	rows, err := s.pool.Query(ctx, `
+	rows, err := s.db.Query(ctx, `
 		SELECT `+linkColumns+`
 		  FROM superagent_links
 		 WHERE tenant_id = $1
@@ -896,7 +913,7 @@ func scanLink(row workItemScanner) (collab.Link, error) {
 // SourceEventSeen reports whether the event was consumed.
 func (s *Store) SourceEventSeen(ctx context.Context, tenantID uuid.UUID, sourceID, eventID string) (bool, error) {
 	var exists bool
-	if err := s.pool.QueryRow(ctx, `
+	if err := s.db.QueryRow(ctx, `
 		SELECT EXISTS (
 			SELECT 1 FROM superagent_source_events
 			 WHERE tenant_id = $1 AND source_id = $2 AND event_id = $3
@@ -914,7 +931,7 @@ func (s *Store) RecordSourceEvent(ctx context.Context, event superagent.SeenEven
 	if event.CreatedAt.IsZero() {
 		event.CreatedAt = time.Now().UTC()
 	}
-	_, err := s.pool.Exec(ctx, `
+	_, err := s.db.Exec(ctx, `
 		INSERT INTO superagent_source_events
 		    (tenant_id, source_id, event_id, kind, actor_id, thread_id, payload, decision, work_item_id, received_at, created_at)
 		VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10,$11)
@@ -930,10 +947,10 @@ func (s *Store) RecordSourceEvent(ctx context.Context, event superagent.SeenEven
 // GetSourceCursor returns the durable read position ("" when none exists).
 func (s *Store) GetSourceCursor(ctx context.Context, tenantID uuid.UUID, sourceID string) (string, error) {
 	var cursor string
-	err := s.pool.QueryRow(ctx, `
+	err := s.db.QueryRow(ctx, `
 		SELECT cursor FROM superagent_source_cursors WHERE tenant_id = $1 AND source_id = $2`,
 		tenantID, sourceID).Scan(&cursor)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, storage.ErrNotFound) {
 		return "", nil
 	}
 	if err != nil {
@@ -947,7 +964,7 @@ func (s *Store) SetSourceCursor(ctx context.Context, tenantID uuid.UUID, sourceI
 	if tenantID == uuid.Nil || sourceID == "" {
 		return collabError(collab.ErrTenantRequired, collab.CodeTenantRequired, "set_source_cursor", "tenant and source ids are required")
 	}
-	_, err := s.pool.Exec(ctx, `
+	_, err := s.db.Exec(ctx, `
 		INSERT INTO superagent_source_cursors (tenant_id, source_id, cursor, updated_at)
 		VALUES ($1,$2,$3,now())
 		ON CONFLICT (tenant_id, source_id) DO UPDATE SET cursor = EXCLUDED.cursor, updated_at = now()`,
@@ -974,7 +991,7 @@ func (s *Store) CreateSubscription(ctx context.Context, subscription superagent.
 		subscription.CreatedAt = now
 	}
 	subscription.UpdatedAt = now
-	row := s.pool.QueryRow(ctx, `
+	row := s.db.QueryRow(ctx, `
 		INSERT INTO superagent_subscriptions
 		    (tenant_id, subscription_id, work_item_id, source_id, thread_kind, thread_id, active, created_at, updated_at)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
@@ -983,7 +1000,7 @@ func (s *Store) CreateSubscription(ctx context.Context, subscription superagent.
 		subscription.TenantID, subscription.ID, subscription.WorkItemID, subscription.Thread.Source,
 		subscription.Thread.Kind, subscription.Thread.ID, subscription.Active, subscription.CreatedAt, subscription.UpdatedAt)
 	stored, err := scanSubscription(row)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, storage.ErrNotFound) {
 		return s.subscriptionByThread(ctx, subscription.TenantID, subscription.WorkItemID, subscription.Thread)
 	}
 	if err != nil {
@@ -993,7 +1010,7 @@ func (s *Store) CreateSubscription(ctx context.Context, subscription superagent.
 }
 
 func (s *Store) subscriptionByThread(ctx context.Context, tenantID, workItemID uuid.UUID, thread superagent.ThreadRef) (superagent.Subscription, error) {
-	row := s.pool.QueryRow(ctx, `
+	row := s.db.QueryRow(ctx, `
 		SELECT tenant_id, subscription_id, work_item_id, source_id, thread_kind, thread_id, active, created_at, updated_at
 		  FROM superagent_subscriptions
 		 WHERE tenant_id = $1 AND work_item_id = $2 AND source_id = $3 AND thread_id = $4`,
@@ -1007,14 +1024,14 @@ func (s *Store) subscriptionByThread(ctx context.Context, tenantID, workItemID u
 
 // UpdateSubscription replaces the active state of a subscription.
 func (s *Store) UpdateSubscription(ctx context.Context, subscription superagent.Subscription) (superagent.Subscription, error) {
-	row := s.pool.QueryRow(ctx, `
+	row := s.db.QueryRow(ctx, `
 		UPDATE superagent_subscriptions
 		   SET active = $3, thread_kind = $4, updated_at = now()
 		 WHERE tenant_id = $1 AND subscription_id = $2
 		RETURNING tenant_id, subscription_id, work_item_id, source_id, thread_kind, thread_id, active, created_at, updated_at`,
 		subscription.TenantID, subscription.ID, subscription.Active, subscription.Thread.Kind)
 	stored, err := scanSubscription(row)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, storage.ErrNotFound) {
 		return superagent.Subscription{}, fmt.Errorf("store: subscription not found")
 	}
 	if err != nil {
@@ -1042,7 +1059,7 @@ func (s *Store) ListThreadSubscriptions(ctx context.Context, tenantID uuid.UUID,
 }
 
 func (s *Store) listSubscriptions(ctx context.Context, query string, args ...any) ([]superagent.Subscription, error) {
-	rows, err := s.pool.Query(ctx, query, args...)
+	rows, err := s.db.Query(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("store: list subscriptions: %w", err)
 	}
@@ -1090,7 +1107,7 @@ func (s *Store) EnqueueOutbox(ctx context.Context, message superagent.OutboxMess
 		message.Status = superagent.OutboxPending
 	}
 	message.UpdatedAt = now
-	row := s.pool.QueryRow(ctx, `
+	row := s.db.QueryRow(ctx, `
 		INSERT INTO superagent_outbox
 		    (tenant_id, message_id, work_item_id, attention_id, channel_id, thread_kind, thread_id,
 		     body, data, idempotency_key, status, attempts, next_attempt_at, last_error, created_at, updated_at)
@@ -1104,7 +1121,7 @@ func (s *Store) EnqueueOutbox(ctx context.Context, message superagent.OutboxMess
 		message.IdempotencyKey, string(message.Status), message.Attempts, message.NextAttemptAt,
 		message.LastError, message.CreatedAt, message.UpdatedAt)
 	stored, err := scanOutbox(row)
-	if errors.Is(err, pgx.ErrNoRows) && message.IdempotencyKey != "" {
+	if errors.Is(err, storage.ErrNotFound) && message.IdempotencyKey != "" {
 		return s.outboxByIdempotency(ctx, message.TenantID, message.IdempotencyKey)
 	}
 	if err != nil {
@@ -1114,7 +1131,7 @@ func (s *Store) EnqueueOutbox(ctx context.Context, message superagent.OutboxMess
 }
 
 func (s *Store) outboxByIdempotency(ctx context.Context, tenantID uuid.UUID, key string) (superagent.OutboxMessage, error) {
-	row := s.pool.QueryRow(ctx, `
+	row := s.db.QueryRow(ctx, `
 		SELECT tenant_id, message_id, work_item_id, attention_id, channel_id, thread_kind, thread_id,
 		       body, data, idempotency_key, status, attempts, next_attempt_at, last_error, created_at, updated_at
 		  FROM superagent_outbox WHERE tenant_id = $1 AND idempotency_key = $2`, tenantID, key)
@@ -1130,7 +1147,7 @@ func (s *Store) ListOutbox(ctx context.Context, tenantID uuid.UUID, status super
 	if limit <= 0 {
 		limit = 50
 	}
-	rows, err := s.pool.Query(ctx, `
+	rows, err := s.db.Query(ctx, `
 		SELECT tenant_id, message_id, work_item_id, attention_id, channel_id, thread_kind, thread_id,
 		       body, data, idempotency_key, status, attempts, next_attempt_at, last_error, created_at, updated_at
 		  FROM superagent_outbox
@@ -1154,7 +1171,7 @@ func (s *Store) ListOutbox(ctx context.Context, tenantID uuid.UUID, status super
 
 // UpdateOutbox replaces the delivery state of one message.
 func (s *Store) UpdateOutbox(ctx context.Context, message superagent.OutboxMessage) (superagent.OutboxMessage, error) {
-	row := s.pool.QueryRow(ctx, `
+	row := s.db.QueryRow(ctx, `
 		UPDATE superagent_outbox
 		   SET status = $3, attempts = $4, next_attempt_at = $5, last_error = $6, data = $7::jsonb, updated_at = now()
 		 WHERE tenant_id = $1 AND message_id = $2
@@ -1163,7 +1180,7 @@ func (s *Store) UpdateOutbox(ctx context.Context, message superagent.OutboxMessa
 		message.TenantID, message.ID, string(message.Status), message.Attempts, message.NextAttemptAt,
 		message.LastError, rawInput(message.Data))
 	stored, err := scanOutbox(row)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, storage.ErrNotFound) {
 		return superagent.OutboxMessage{}, fmt.Errorf("store: outbox message not found")
 	}
 	if err != nil {
@@ -1201,12 +1218,12 @@ func (s *Store) Session(ctx context.Context, tenantID, sessionID uuid.UUID) (col
 	var ref collab.SessionRef
 	var parentID, workItemID uuid.NullUUID
 	var state string
-	err := s.pool.QueryRow(ctx, `
+	err := s.db.QueryRow(ctx, `
 		SELECT tenant_id, session_id, parent_session_id, bot_id, mode_id, work_item_id, depth, state, created_at
 		  FROM superagent_session_index WHERE tenant_id = $1 AND session_id = $2`,
 		tenantID, sessionID).Scan(&ref.TenantID, &ref.SessionID, &parentID, &ref.BotID, &ref.ModeID,
 		&workItemID, &ref.Depth, &state, &ref.CreatedAt)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, storage.ErrNotFound) {
 		return collab.SessionRef{}, collabError(collab.ErrSessionNotFound, collab.CodeSessionNotFound, "session", "session not found")
 	}
 	if err != nil {
@@ -1231,14 +1248,15 @@ func (s *Store) Put(ctx context.Context, ref collab.SessionRef) error {
 	if ref.CreatedAt.IsZero() {
 		ref.CreatedAt = time.Now().UTC()
 	}
-	_, err := s.pool.Exec(ctx, `
+	_, err := s.db.Exec(ctx, `
 		INSERT INTO superagent_session_index
 		    (tenant_id, session_id, parent_session_id, bot_id, mode_id, work_item_id, depth, state, created_at, updated_at)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,now())`,
 		ref.TenantID, ref.SessionID, nullableUUID(ref.ParentSessionID), ref.BotID, ref.ModeID,
 		nullableUUID(ref.WorkItemID), ref.Depth, string(ref.State), ref.CreatedAt)
 	if err != nil {
-		if isUniqueViolation(err) {
+		// The adapter classifies PostgreSQL unique violations as ErrConflict.
+		if errors.Is(err, storage.ErrConflict) {
 			return collabError(collab.ErrSessionExists, collab.CodeSessionExists, "put_session", "session is already tracked")
 		}
 		return fmt.Errorf("store: put collab session: %w", err)
@@ -1248,7 +1266,7 @@ func (s *Store) Put(ctx context.Context, ref collab.SessionRef) error {
 
 // SetState updates one tracked session's state.
 func (s *Store) SetState(ctx context.Context, tenantID, sessionID uuid.UUID, state collab.SessionState) error {
-	tag, err := s.pool.Exec(ctx, `
+	tag, err := s.db.Exec(ctx, `
 		UPDATE superagent_session_index SET state = $3, updated_at = now()
 		 WHERE tenant_id = $1 AND session_id = $2`, tenantID, sessionID, string(state))
 	if err != nil {
@@ -1263,7 +1281,7 @@ func (s *Store) SetState(ctx context.Context, tenantID, sessionID uuid.UUID, sta
 // SetWorkItem binds an existing tracked session to a work item (manual
 // takeover of a pre-existing worker session).
 func (s *Store) SetWorkItem(ctx context.Context, tenantID, sessionID, workItemID uuid.UUID) error {
-	tag, err := s.pool.Exec(ctx, `
+	tag, err := s.db.Exec(ctx, `
 		UPDATE superagent_session_index SET work_item_id = $3, updated_at = now()
 		 WHERE tenant_id = $1 AND session_id = $2`,
 		tenantID, sessionID, nullableUUID(workItemID))
@@ -1279,7 +1297,7 @@ func (s *Store) SetWorkItem(ctx context.Context, tenantID, sessionID, workItemID
 // Children lists a tracked session's direct children, oldest first. The cancel
 // path resolves each child's live state with Session before acting.
 func (s *Store) Children(ctx context.Context, tenantID, parentSessionID uuid.UUID) ([]collab.SessionRef, error) {
-	rows, err := s.pool.Query(ctx, `
+	rows, err := s.db.Query(ctx, `
 		SELECT tenant_id, session_id, parent_session_id, bot_id, mode_id, work_item_id, depth, state, created_at
 		  FROM superagent_session_index
 		 WHERE tenant_id = $1 AND parent_session_id = $2
@@ -1321,7 +1339,7 @@ func (s *Store) InterruptActiveCollabSessions(ctx context.Context, tenantID uuid
 	if tenantID == uuid.Nil || modeID == "" {
 		return 0, collabError(collab.ErrTenantRequired, collab.CodeTenantRequired, "interrupt_collab_sessions", "tenant and mode are required")
 	}
-	tag, err := s.pool.Exec(ctx, `
+	tag, err := s.db.Exec(ctx, `
 		UPDATE superagent_session_index
 		   SET state = 'cancelled', updated_at = now()
 		 WHERE tenant_id = $1 AND mode_id = $2 AND state = 'active'
@@ -1336,7 +1354,7 @@ func (s *Store) InterruptActiveCollabSessions(ctx context.Context, tenantID uuid
 // ActiveChildren counts one parent's active children.
 func (s *Store) ActiveChildren(ctx context.Context, tenantID, parentSessionID uuid.UUID) (int, error) {
 	var count int
-	if err := s.pool.QueryRow(ctx, `
+	if err := s.db.QueryRow(ctx, `
 		SELECT count(*) FROM superagent_session_index
 		 WHERE tenant_id = $1 AND parent_session_id = $2 AND state = 'active'`,
 		tenantID, parentSessionID).Scan(&count); err != nil {
@@ -1348,7 +1366,7 @@ func (s *Store) ActiveChildren(ctx context.Context, tenantID, parentSessionID uu
 // ActiveInMode counts one tenant's active sessions in a mode.
 func (s *Store) ActiveInMode(ctx context.Context, tenantID uuid.UUID, modeID string) (int, error) {
 	var count int
-	if err := s.pool.QueryRow(ctx, `
+	if err := s.db.QueryRow(ctx, `
 		SELECT count(*) FROM superagent_session_index
 		 WHERE tenant_id = $1 AND mode_id = $2 AND state = 'active'`,
 		tenantID, modeID).Scan(&count); err != nil {
@@ -1390,11 +1408,11 @@ func (s *Store) AcquireWriterLease(ctx context.Context, tenantID uuid.UUID) (sup
 	if tenantID == uuid.Nil {
 		return nil, collabError(collab.ErrTenantRequired, collab.CodeTenantRequired, "acquire_writer_lease", "tenant is required")
 	}
-	if s.pool == nil {
+	if s.db == nil {
 		return nil, fmt.Errorf("store: acquire writer lease: no database pool")
 	}
 	key := superagentWriterLockKey(tenantID)
-	conn, err := s.pool.Acquire(ctx)
+	conn, err := s.db.Acquire(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("store: acquire writer lease connection: %w", err)
 	}
@@ -1420,10 +1438,10 @@ func superagentWriterLockKey(tenantID uuid.UUID) int64 {
 }
 
 type superagentWriterLease struct {
-	// mu serializes Healthy/Release: they share one pgxpool.Conn, and Run's
-	// per-round check can overlap an API write's check.
+	// mu serializes Healthy/Release: they share one checked-out connection, and
+	// Run's per-round check can overlap an API write's check.
 	mu   sync.Mutex
-	conn *pgxpool.Conn
+	conn storage.Conn
 	key  int64
 }
 
@@ -1450,7 +1468,9 @@ func (l *superagentWriterLease) Healthy(ctx context.Context) error {
 
 // Release unlocks the advisory lock and returns the connection. A failed unlock
 // destroys the connection instead of pooling it, so a lock can never leak to a
-// later holder.
+// later holder. Destroying a connection is a PostgreSQL adapter operation (the
+// contract has no Hijack); the constructor's CrossProcessLeases gate is what
+// makes this lease unreachable on a backend without one.
 func (l *superagentWriterLease) Release(context.Context) error {
 	if l == nil {
 		return nil
@@ -1470,8 +1490,14 @@ func (l *superagentWriterLease) Release(context.Context) error {
 		conn.Release()
 		return nil
 	}
-	if raw := conn.Hijack(); raw != nil {
-		_ = raw.Close(context.Background())
+	if raw, ok := pgadapter.UnwrapConn(conn); ok {
+		if hijacked := raw.Hijack(); hijacked != nil {
+			_ = hijacked.Close(context.Background())
+		}
+	} else {
+		// A non-PostgreSQL adapter that somehow declared the lease capability
+		// cannot be destroyed through the contract; return it rather than leak it.
+		conn.Release()
 	}
 	if err != nil {
 		return fmt.Errorf("store: release writer lease: %w", err)
@@ -1481,14 +1507,6 @@ func (l *superagentWriterLease) Release(context.Context) error {
 
 func collabError(kind error, code collab.ErrorCode, operation, detail string) *collab.Error {
 	return &collab.Error{Kind: kind, Code: code, Operation: operation, Detail: detail}
-}
-
-func isUniqueViolation(err error) bool {
-	var pgErr interface{ SQLState() string }
-	if errors.As(err, &pgErr) {
-		return pgErr.SQLState() == "23505"
-	}
-	return false
 }
 
 // nullableUUID stores the zero uuid as SQL NULL: the superagent tables use NULL

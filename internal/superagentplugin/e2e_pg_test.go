@@ -40,7 +40,10 @@ func TestBoardTaskToTicketToBoardWriteback(t *testing.T) {
 		t.Fatalf("open keel store: %v", err)
 	}
 	t.Cleanup(keelStore.Close)
-	domain := superagentstore.New(keelStore.Pool())
+	domain, err := superagentstore.New(keelStore.ControlDB())
+	if err != nil {
+		t.Fatalf("new superagent store: %v", err)
+	}
 	tenantID := uuid.New()
 
 	clock := func() time.Time { return time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC) }
@@ -136,7 +139,10 @@ func TestWriterImportDoesNotReimportItsOwnProjection(t *testing.T) {
 		t.Fatalf("open keel store: %v", err)
 	}
 	t.Cleanup(keelStore.Close)
-	domain := superagentstore.New(keelStore.Pool())
+	domain, err := superagentstore.New(keelStore.ControlDB())
+	if err != nil {
+		t.Fatalf("new superagent store: %v", err)
+	}
 	tenantID := uuid.New()
 
 	clock := func() time.Time { return time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC) }
@@ -264,7 +270,10 @@ func TestImportedBoardTaskDispatchesWorkerSession(t *testing.T) {
 		t.Fatalf("open keel store: %v", err)
 	}
 	t.Cleanup(keelStore.Close)
-	domain := superagentstore.New(keelStore.Pool())
+	domain, err := superagentstore.New(keelStore.ControlDB())
+	if err != nil {
+		t.Fatalf("new superagent store: %v", err)
+	}
 	tenantID := uuid.New()
 	clock := func() time.Time { return time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC) }
 	board := &boardplugin.LogBoard{

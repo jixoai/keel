@@ -142,7 +142,11 @@ func seed(ctx context.Context, dsn string) (*store.Store, *superagent.Orchestrat
 		TenantID: info.SeededTenant, SessionID: uuid.New(), BotID: orchestratorBot,
 		State: collab.SessionActive, CreatedAt: time.Now().UTC(),
 	}
-	domain := superagentstore.New(st.Pool())
+	domain, err := superagentstore.New(st.ControlDB())
+	if err != nil {
+		st.Close()
+		return nil, nil, seedInfo{}, fmt.Errorf("super-agent domain store: %w", err)
+	}
 	if err := domain.Put(ctx, owner); err != nil {
 		st.Close()
 		return nil, nil, seedInfo{}, fmt.Errorf("owner session: %w", err)

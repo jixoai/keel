@@ -1669,8 +1669,14 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 	// sessions/bots/auth facts. The supervisor is built inside the plugin's
 	// Start, after the board plugin published `board`, so a board that is
 	// absent or failed to start leaves superagent PENDING with no orchestrator,
-	// writer or HTTP/tool surface running.
-	domain := superagentstore.New(st.Pool())
+	// writer or HTTP/tool surface running. The domain store consumes the
+	// control-database contract handle and requires CrossProcessLeases (its
+	// writer lease is a session advisory lock), so an incapable backend fails
+	// closed here instead of reaching the lock SQL.
+	domain, err := superagentstore.New(st.ControlDB())
+	if err != nil {
+		return nil, fmt.Errorf("super-agent domain store: %w", err)
+	}
 	var supervisor *superagent.Orchestrator
 	serviceBoard := boardService(boardSurface)
 	servicePlugins, err := pluginruntime.New(pluginruntime.Options{

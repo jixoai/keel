@@ -38,7 +38,10 @@ func TestSuperagentFixtureEndToEnd(t *testing.T) {
 	}
 	t.Cleanup(st.Close)
 	tenant := uuid.New()
-	domain := superagentstore.New(st.Pool())
+	domain, err := superagentstore.New(st.ControlDB())
+	if err != nil {
+		t.Fatalf("new superagent store: %v", err)
+	}
 	if err := st.CreateTenant(ctx, tenant, "e2e-"+tenant.String()[:8]); err != nil {
 		t.Fatalf("CreateTenant: %v", err)
 	}

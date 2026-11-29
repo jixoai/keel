@@ -10,8 +10,11 @@ panicking on a nil pool. The handoff registry is already dialect-neutral: it tak
 `Store.ControlDB()`, not `Store.Pool()`, so it runs on both backends. The kernel log
 store also takes `Store.ControlDB()` now, but its SQL and lease authority remain
 PostgreSQL-only: `kernel.NewPG` requires the `CrossProcessLeases` capability, so a
-SQLite handle fails closed with `storage.ErrUnsupported` before any DDL runs.
-`cmd/runtime`, `keel serve` and `keel admin` set `BackendPostgres` explicitly. Library and
+SQLite handle fails closed with `storage.ErrUnsupported` before any DDL runs. The
+superagent domain store (`internal/superagentstore`) takes `Store.ControlDB()` as well
+and requires `CrossProcessLeases` for its session-advisory-lock writer lease; SQLite is
+not a superagent domain backend in this slice. `cmd/runtime`, `keel serve` and
+`keel admin` set `BackendPostgres` explicitly. Library and
 test callers may omit `Backend` for a `postgres://` URL; a keyword or bare DSN must set it.
 
 ## File layout

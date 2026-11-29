@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -11,11 +12,12 @@ import (
 	"github.com/jixoai/keel/internal/pluginstore"
 	"github.com/jixoai/keel/internal/pluginstore/conformance"
 	"github.com/jixoai/keel/internal/store"
+	"github.com/jixoai/keel/internal/store/storage"
 	"github.com/jixoai/keel/internal/superagentplugin"
 	"github.com/jixoai/keel/internal/superagentstore"
 )
 
-func openTestStore(t *testing.T) *superagentstore.Store {
+func openTestKeelStore(t *testing.T) *store.Store {
 	t.Helper()
 	dsn := os.Getenv("KEEL_TEST_DSN")
 	if dsn == "" {
@@ -27,7 +29,38 @@ func openTestStore(t *testing.T) *superagentstore.Store {
 		t.Fatalf("open keel store: %v", err)
 	}
 	t.Cleanup(st.Close)
-	return superagentstore.New(st.Pool())
+	return st
+}
+
+func openTestStore(t *testing.T) *superagentstore.Store {
+	t.Helper()
+	domain, err := superagentstore.New(openTestKeelStore(t).ControlDB())
+	if err != nil {
+		t.Fatalf("new superagent store: %v", err)
+	}
+	return domain
+}
+
+// capabilityDB exposes only a capability set; every data operation would panic,
+// which is the point: New must refuse before any SQL runs.
+type capabilityDB struct{ storage.DB }
+
+func (capabilityDB) Capabilities() storage.Capabilities {
+	return storage.Capabilities{Durable: true, Migrations: true}
+}
+
+// TestNewRequiresCrossProcessLeases pins the fail-closed gate: a handle that
+// does not declare cross-process leases is refused with storage.ErrUnsupported
+// instead of running the writer-lease SQL against it. SQLite is not a superagent
+// domain backend in this slice.
+func TestNewRequiresCrossProcessLeases(t *testing.T) {
+	_, err := superagentstore.New(capabilityDB{})
+	if !errors.Is(err, storage.ErrUnsupported) {
+		t.Fatalf("New(no lease capability) = %v, want ErrUnsupported", err)
+	}
+	if !strings.Contains(err.Error(), "cross_process_leases") {
+		t.Fatalf("New error = %v, want the missing capability named", err)
+	}
 }
 
 func TestBoardLinksTenantIsolationAndIdempotency(t *testing.T) {
@@ -83,10 +116,13 @@ func TestBoardLinksTenantIsolationAndIdempotency(t *testing.T) {
 }
 
 func TestBoardLinksRLSIsForced(t *testing.T) {
-	adapter := openTestStore(t)
+	// The RLS catalog check reads PostgreSQL system catalogs, not the domain
+	// store, so it uses the test's raw pool (test-only; the adapter API has no
+	// Pool method).
+	st := openTestKeelStore(t)
 	ctx := context.Background()
 	var enabled, forced bool
-	if err := adapter.Pool().QueryRow(ctx, `
+	if err := st.Pool().QueryRow(ctx, `
 		SELECT relrowsecurity, relforcerowsecurity
 		  FROM pg_class
 		 WHERE relname = 'superagent_board_links' AND relnamespace = current_schema()::regnamespace`).
@@ -97,7 +133,7 @@ func TestBoardLinksRLSIsForced(t *testing.T) {
 		t.Fatalf("superagent_board_links rls enabled=%v forced=%v", enabled, forced)
 	}
 	var policies int
-	if err := adapter.Pool().QueryRow(ctx, `
+	if err := st.Pool().QueryRow(ctx, `
 		SELECT count(*) FROM pg_policies
 		 WHERE schemaname = current_schema() AND tablename = 'superagent_board_links' AND policyname = 'tenant_isolation'`).
 		Scan(&policies); err != nil {
