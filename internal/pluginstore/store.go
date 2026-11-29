@@ -16,9 +16,11 @@
 // add no schema of their own.
 //
 // The contract is dialect-neutral and carries no driver. PostgreSQL is the only
-// adapter shipped in this change; a later adapter (for example an embedded
-// store) implements the same interface. SQLite is deliberately not added:
-// a deployment either has PostgreSQL or it does not persist plugin state.
+// adapter for this platform store in this change; a later adapter (for example
+// an embedded store) implements the same interface. The board plugin's own
+// board storage is a separate contract and may run on SQLite in this change;
+// this platform store still requires PostgreSQL so a deployment either has it
+// or does not persist platform plugin state.
 package pluginstore
 
 import (

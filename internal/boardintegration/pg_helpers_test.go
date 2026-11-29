@@ -171,6 +171,11 @@ func newTestEnvBefore(t *testing.T, mutate func(*Options), before func(*testEnv)
 		t.Fatalf("board surface: %v", err)
 	}
 	env.surf = surface
+	scanCtx, scanCancel := context.WithTimeout(ctx, 5*time.Second)
+	defer scanCancel()
+	if err := surface.owners.waitInitialScan(scanCtx); err != nil {
+		t.Fatalf("initial owner scan: %v", err)
+	}
 	t.Cleanup(func() {
 		surface.Close()
 		dropCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

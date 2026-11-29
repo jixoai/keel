@@ -110,8 +110,22 @@ writes/reads a board task, restarts, and verifies durability and tenant
 isolation. The smoke test MUST also record process memory so the lightweight
 claim is measurable. A compile-only test is not sufficient.
 
+For the Phase 1 Keel mount in this change the accepted gate is narrower and
+board-only: start the board mount on a temporary SQLite file, write/read a
+board task, restart on the same file, and verify durability, cross-tenant
+isolation and the 0600 file. Keel's identity store MAY remain PostgreSQL. The
+full session/event/RSS `keel serve` smoke remains Phase 2 and MUST NOT be
+claimed by this change.
+
 #### Scenario: lightweight serve
 - **WHEN** the SQLite smoke starts the product with a temporary database
 - **THEN** readiness succeeds without PostgreSQL
 - **AND** the session/event/board/restart assertions pass
 - **AND** the measured resident memory is recorded in evidence
+
+#### Scenario: Phase 1 board-only smoke
+- **WHEN** the Keel board mount is configured with SQLite and the single profile
+- **THEN** it serves and reads a board task through the mounted API
+- **AND** a restart on the same file preserves the task
+- **AND** another tenant cannot read it, the file is 0600, and the cluster
+  profile creates no file

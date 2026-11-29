@@ -2,11 +2,13 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jixoai/keel/internal/accesswire"
@@ -33,22 +35,6 @@ func boardDeploymentEnabled() (bool, error) {
 	default:
 		return false, fmt.Errorf("KEEL_BOARD_ENABLED=%q: want 1/true/yes/on or 0/false/no/off", raw)
 	}
-}
-
-// boardDSN returns the database the board's own migrations and RLS use.
-//
-// KEEL_BOARD_DSN is the dedicated-database/role option: board's policies read
-// keel.tenant_id while keel's own policies read app.tenant_id, and keeping the
-// board's tables out of keel's rlsTenantTables avoids applying two tenant
-// predicates to one table. A deployment that wants a hard non-owner boundary
-// points this at a non-superuser role that owns the board tables (FORCE RLS
-// then applies to the owner too). Empty falls back to keel's DSN, which keeps
-// one database for local/single-tenant deployments.
-func boardDSN(keelDSN string) string {
-	if dedicated := strings.TrimSpace(os.Getenv("KEEL_BOARD_DSN")); dedicated != "" {
-		return dedicated
-	}
-	return keelDSN
 }
 
 // boardFileHosts reads the inbound file/link URL host allowlist. Empty is the
@@ -104,6 +90,56 @@ func boardServeOptions(secretBox *store.SecretBox, casDir string) func(*boardint
 	}
 }
 
+// boardStorageConfig is the environment-derived board storage input. It does
+// not pick a backend: an empty Backend is resolved from the DSN scheme or
+// SQLite path by boardintegration.New. No board source at all yields a disabled
+// board (ErrNotConfigured), never a PostgreSQL default.
+type boardStorageConfig struct {
+	Backend           boardintegration.Backend
+	Profile           boardintegration.Profile
+	DSN               string
+	Schema            string
+	SQLitePath        string
+	SQLiteBusyTimeout time.Duration
+}
+
+// boardStorageConfigFromEnv maps the board storage environment. A board source
+// (KEEL_BOARD_DSN, KEEL_BOARD_BACKEND or KEEL_BOARD_SQLITE_PATH) is required;
+// keel's own DSN is never inherited. Backend/profile/duration syntax is
+// validated here; scheme inference, mixed-source refusal and the SQLite/PG
+// capability gate belong to boardintegration.New.
+func boardStorageConfigFromEnv() (boardStorageConfig, error) {
+	backend := boardintegration.Backend(strings.ToLower(strings.TrimSpace(os.Getenv("KEEL_BOARD_BACKEND"))))
+	switch backend {
+	case "", boardintegration.BackendPostgres, boardintegration.BackendSQLite:
+	default:
+		return boardStorageConfig{}, fmt.Errorf("%w: KEEL_BOARD_BACKEND=%q wants postgres or sqlite", boardintegration.ErrInvalidStorageConfig, backend)
+	}
+	profile := boardintegration.Profile(strings.ToLower(strings.TrimSpace(os.Getenv("KEEL_BOARD_PROFILE"))))
+	switch profile {
+	case "", boardintegration.ProfileCluster, boardintegration.ProfileSingle:
+	default:
+		return boardStorageConfig{}, fmt.Errorf("%w: KEEL_BOARD_PROFILE=%q wants cluster or single", boardintegration.ErrInvalidStorageConfig, profile)
+	}
+	sqlitePath := strings.TrimSpace(os.Getenv("KEEL_BOARD_SQLITE_PATH"))
+	var busyTimeout time.Duration
+	if raw := strings.TrimSpace(os.Getenv("KEEL_BOARD_SQLITE_BUSY_TIMEOUT")); raw != "" {
+		parsed, parseErr := time.ParseDuration(raw)
+		if parseErr != nil || parsed < 0 || (parsed > 0 && (parsed < time.Millisecond || parsed%time.Millisecond != 0)) {
+			return boardStorageConfig{}, fmt.Errorf("%w: KEEL_BOARD_SQLITE_BUSY_TIMEOUT=%q wants a whole number of milliseconds and at least 1ms, such as 5s", boardintegration.ErrInvalidStorageConfig, raw)
+		}
+		busyTimeout = parsed
+	}
+	// Only a board-specific source enables the mount. keel's DSN is not
+	// inherited: a deployment sharing the keel database sets KEEL_BOARD_DSN.
+	dsn := strings.TrimSpace(os.Getenv("KEEL_BOARD_DSN"))
+	return boardStorageConfig{
+		Backend: backend, Profile: profile, DSN: dsn,
+		Schema:     strings.TrimSpace(os.Getenv("KEEL_BOARD_SCHEMA")),
+		SQLitePath: sqlitePath, SQLiteBusyTimeout: busyTimeout,
+	}, nil
+}
+
 // boardWiring is the board surface as the serve loop mounts it. A disabled
 // deployment still supplies handlers (404 board_disabled) so the route shape
 // does not change with the flag.
@@ -124,20 +160,28 @@ func newBoardWiring(ctx context.Context, keelDSN string, tenantID uuid.UUID, acc
 // process supplies (tenant secret box, blob directory, file/link allowlist,
 // limits). Keeping it separate leaves the default-off seam testable without
 // constructing a store or a secret key.
+// The second parameter is kept for the serve call shape but is intentionally
+// ignored: a non-empty keel DSN must not enable or select board storage.
 func newBoardWiringWithOptions(ctx context.Context, keelDSN string, tenantID uuid.UUID, access *accesswire.Bridge, st *store.Store, logger *slog.Logger, configure func(*boardintegration.Options)) (*boardWiring, error) {
+	_ = keelDSN
 	enabled, err := boardDeploymentEnabled()
 	if err != nil {
 		return nil, err
 	}
 	if !enabled {
-		return &boardWiring{
-			API:     boardintegration.DisabledHandler(),
-			Webhook: boardintegration.DisabledHandler(),
-		}, nil
+		return disabledBoardWiring(), nil
+	}
+	cfg, err := boardStorageConfigFromEnv()
+	if err != nil {
+		return nil, err
 	}
 	options := boardintegration.Options{
-		DSN:                 boardDSN(keelDSN),
-		Schema:              strings.TrimSpace(os.Getenv("KEEL_BOARD_SCHEMA")),
+		Backend:             cfg.Backend,
+		Profile:             cfg.Profile,
+		DSN:                 cfg.DSN,
+		Schema:              cfg.Schema,
+		SQLitePath:          cfg.SQLitePath,
+		SQLiteBusyTimeout:   cfg.SQLiteBusyTimeout,
 		Access:              access,
 		Store:               st,
 		TenantID:            tenantID,
@@ -148,8 +192,24 @@ func newBoardWiringWithOptions(ctx context.Context, keelDSN string, tenantID uui
 		configure(&options)
 	}
 	surface, err := boardintegration.New(ctx, options)
+	if errors.Is(err, boardintegration.ErrNotConfigured) {
+		// The deployment opted in but supplied no board storage at all. Keep the
+		// routes mounted as disabled instead of guessing PostgreSQL.
+		if logger != nil {
+			logger.Warn("board is enabled but no board storage backend is configured; board stays disabled")
+		}
+		return disabledBoardWiring(), nil
+	}
 	if err != nil {
 		return nil, fmt.Errorf("board surface: %w", err)
 	}
 	return &boardWiring{API: surface.API(), Webhook: surface.Webhook(), Surface: surface}, nil
+}
+
+// disabledBoardWiring keeps the route shape without opening storage.
+func disabledBoardWiring() *boardWiring {
+	return &boardWiring{
+		API:     boardintegration.DisabledHandler(),
+		Webhook: boardintegration.DisabledHandler(),
+	}
 }

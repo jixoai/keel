@@ -82,6 +82,7 @@ func TestBoardServeOptionsReachTheRuntimeProviderGate(t *testing.T) {
 		t.Fatalf("access bridge: %v", err)
 	}
 	t.Setenv("KEEL_BOARD_ENABLED", "1")
+	t.Setenv("KEEL_BOARD_DSN", dsn)
 	t.Setenv("KEEL_BOARD_PROVIDER_HOSTS", "api.example.com")
 	schema := fmt.Sprintf("board_serve_%s", strings.ReplaceAll(uuid.NewString()[:8], "-", ""))
 	t.Setenv("KEEL_BOARD_SCHEMA", schema)
@@ -99,6 +100,9 @@ func TestBoardServeOptionsReachTheRuntimeProviderGate(t *testing.T) {
 		t.Fatal("no surface")
 	}
 	t.Cleanup(wiring.Surface.Close)
+	if wiring.Surface.DSN() != dsn {
+		t.Fatalf("surface DSN = %q, want the effective options DSN", wiring.Surface.DSN())
+	}
 
 	body, _ := json.Marshal(map[string]any{
 		"key": "slack", "platform": "slack",

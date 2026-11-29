@@ -8,6 +8,8 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -22,23 +24,41 @@ import (
 	boardblob "github.com/jixoai/keel-board/blob"
 	boardlog "github.com/jixoai/keel-board/log"
 	boardmetrics "github.com/jixoai/keel-board/metrics"
-	"github.com/jixoai/keel-board/pgadapter"
-	"github.com/jixoai/keel-board/pgadapter/logstore"
 	boardserver "github.com/jixoai/keel-board/server"
-	"github.com/jixoai/keel-board/storage"
 	boardsync "github.com/jixoai/keel-board/sync"
 	boardsyncstore "github.com/jixoai/keel-board/syncstore"
 )
 
 // Options configure the keel-owned board surface.
 type Options struct {
-	// DSN is the PostgreSQL database the board's own migrations and RLS use.
-	// Production points it at the keel database (or a dedicated database/role);
-	// tests point it at the test database with Schema set for isolation.
+	// Backend selects the board storage dialect explicitly. Empty is inferred
+	// only from the DSN scheme (postgres:// vs sqlite:/file:/path) or
+	// SQLitePath; with no storage source New returns ErrNotConfigured and the
+	// host keeps the board disabled. Empty never means postgres. SQLite is
+	// board-only in this change: Keel's identity store stays PostgreSQL and the
+	// board adapter owns the SQLite file.
+	Backend Backend
+	// Profile is the process topology the board storage must support. Empty
+	// means cluster (multi-process, requires cross-process leases); single is
+	// exactly one process and is the only profile SQLite can satisfy.
+	Profile Profile
+	// DSN is the board database. For postgres it is the PostgreSQL URL the
+	// board's own migrations and RLS use; for sqlite it is a sqlite:/file: DSN
+	// or a path. When Backend is empty the scheme selects the dialect. A
+	// PostgreSQL DSN and SQLitePath together are refused as mixed.
 	DSN string
 	// Schema confines board tables to one PostgreSQL schema. Empty uses the
-	// database default (normally public).
+	// database default (normally public). It is PostgreSQL-only and refused for
+	// the sqlite backend.
 	Schema string
+	// SQLitePath is the board's SQLite database file. It is required when
+	// Backend is sqlite and refused otherwise. The board adapter creates it
+	// with 0600, WAL, synchronous=FULL and its own migrations; Keel never opens
+	// this file through pgx.
+	SQLitePath string
+	// SQLiteBusyTimeout bounds SQLite's wait for another writer. Zero uses the
+	// board adapter's 5s default. It is refused for the postgres backend.
+	SQLiteBusyTimeout time.Duration
 	// Access is the edge-resolved authorization bridge. Required when enabled.
 	Access *accesswire.Bridge
 	// Store is keel's identity store, used for bot display names and the
@@ -114,30 +134,20 @@ type TextExporter interface {
 	WriteText(ctx context.Context, w io.Writer) error
 }
 
-// requireAdapterCapabilities is the deployment's production gate: the board
-// surface needs durable, cross-process adapters with their own schema. An
-// adapter that does not declare them is refused before serving, rather than
-// silently running weaker than the deployment expects.
-func requireAdapterCapabilities(adapter storage.Reporter) error {
-	capabilities := adapter.Capabilities()
-	for _, capability := range []storage.Capability{storage.Durable, storage.CrossProcessLeases, storage.Migrations} {
-		if err := capabilities.Require(capability); err != nil {
-			return fmt.Errorf("boardintegration: %w", err)
-		}
-	}
-	return nil
-}
-
-// Surface owns the board's PostgreSQL pools, log, HTTP handlers and background
-// repair loop. Close releases them in dependency order.
+// Surface owns the board's storage adapters, log, HTTP handlers and background
+// repair loop. Close releases them in dependency order. The fields are the
+// board module's narrow storage interfaces, never a concrete dialect type.
 type Surface struct {
 	handler       *handler
 	webhook       *boardserver.Server
 	board         *boardlog.Board
-	store         *pglogstore.LogStore
-	syncdb        *pgadapter.SyncStore
-	audit         *pgadapter.AuditStore
-	automation    *pgadapter.Automation
+	store         LogStorage
+	syncdb        SyncStorage
+	audit         AuditStorage
+	automation    AutomationStorage
+	backend       Backend
+	profile       Profile
+	dsn           string
 	owners        *ChannelOwners
 	metrics       *boardmetrics.Registry
 	identity      *Identity
@@ -152,12 +162,17 @@ type Surface struct {
 	logger        *slog.Logger
 }
 
-// New builds the board surface. It runs the board's idempotent migrations
-// (core, sync, audit) through the board's own store, then wires identity,
-// authorization, audit and metrics into keel.
+// New builds the board surface. It selects the explicit storage backend,
+// refuses an unsupported profile before opening or migrating anything, runs the
+// board's idempotent migrations through the selected adapter, then wires
+// identity, authorization, audit and metrics into keel.
 func New(ctx context.Context, opts Options) (*Surface, error) {
-	if opts.DSN == "" {
-		return nil, errors.New("boardintegration: a board PostgreSQL DSN is required")
+	selection, err := resolveStorageOptions(opts)
+	if err != nil {
+		return nil, err
+	}
+	if err := preflightStorage(selection); err != nil {
+		return nil, err
 	}
 	if opts.Access == nil || opts.Access.Store == nil {
 		return nil, errors.New("boardintegration: the edge access bridge is required")
@@ -177,72 +192,20 @@ func New(ctx context.Context, opts Options) (*Surface, error) {
 	if opts.ChannelScanInterval == 0 {
 		opts.ChannelScanInterval = defaultChannelScan
 	}
-	if opts.Schema != "" {
-		if err := ensureSchema(ctx, opts.DSN, opts.Schema); err != nil {
-			return nil, openError("create board schema", err, opts.DSN)
-		}
-	}
 
-	store, err := pglogstore.OpenLog(ctx, pglogstore.LogOptions{DSN: opts.DSN, SearchPath: opts.Schema})
+	storageSet, err := openBoardStorage(ctx, opts, selection)
 	if err != nil {
-		return nil, openError("open board store", err, opts.DSN)
-	}
-	if err := requireAdapterCapabilities(store); err != nil {
-		store.Close()
 		return nil, err
 	}
-	board := boardlog.New(boardlog.Options{Store: store})
-
-	syncdb, err := pgadapter.OpenSync(ctx, pgadapter.SyncOptions{
-		DSN: opts.DSN, SearchPath: opts.Schema, Config: opts.SyncStoreConfig,
-	})
-	if err != nil {
-		store.Close()
-		return nil, openError("open sync store", err, opts.DSN)
-	}
-	if err := requireAdapterCapabilities(syncdb); err != nil {
-		syncdb.Close()
-		store.Close()
-		return nil, err
-	}
-	auditStore, err := pgadapter.OpenAudit(ctx, pgadapter.AuditOptions{DSN: opts.DSN, SearchPath: opts.Schema})
-	if err != nil {
-		syncdb.Close()
-		store.Close()
-		return nil, openError("open board audit", err, opts.DSN)
-	}
-	if err := requireAdapterCapabilities(auditStore); err != nil {
-		auditStore.Close()
-		syncdb.Close()
-		store.Close()
-		return nil, err
-	}
-	var automationStore *pgadapter.Automation
-	if !opts.DisableAutomation {
-		automationStore, err = pgadapter.OpenAutomation(ctx, pgadapter.AutomationOptions{DSN: opts.DSN, SearchPath: opts.Schema})
-		if err != nil {
-			auditStore.Close()
-			syncdb.Close()
-			store.Close()
-			return nil, openError("open automation store", err, opts.DSN)
-		}
-		if err := requireAdapterCapabilities(automationStore); err != nil {
-			automationStore.Close()
-			auditStore.Close()
-			syncdb.Close()
-			store.Close()
-			return nil, err
-		}
-	}
+	logStore := storageSet.log
+	board := boardlog.New(boardlog.Options{Store: logStore})
+	syncdb := storageSet.sync
+	auditStore := storageSet.audit
+	automationStore := storageSet.automation
 
 	authorizer, err := NewAuthorizer(opts.Access, nil, board, opts.Logger)
 	if err != nil {
-		if automationStore != nil {
-			automationStore.Close()
-		}
-		auditStore.Close()
-		syncdb.Close()
-		store.Close()
+		storageSet.Close()
 		return nil, err
 	}
 	identity := &Identity{Store: opts.Store}
@@ -275,12 +238,7 @@ func New(ctx context.Context, opts Options) (*Surface, error) {
 	} else {
 		boot, err = loadSyncBoot(ctx, opts, syncEnabled, syncdb, board)
 		if err != nil {
-			if automationStore != nil {
-				automationStore.Close()
-			}
-			auditStore.Close()
-			syncdb.Close()
-			store.Close()
+			storageSet.Close()
 			return nil, err
 		}
 	}
@@ -323,12 +281,7 @@ func New(ctx context.Context, opts Options) (*Surface, error) {
 	if automationStore != nil {
 		actions, actionErr := automation.NewRegistryWith(automation.PostAction{})
 		if actionErr != nil {
-			if automationStore != nil {
-				automationStore.Close()
-			}
-			auditStore.Close()
-			syncdb.Close()
-			store.Close()
+			storageSet.Close()
 			return nil, actionErr
 		}
 		serverOptions.Automation = &boardserver.AutomationOptions{
@@ -338,8 +291,9 @@ func New(ctx context.Context, opts Options) (*Surface, error) {
 	server := boardserver.New(serverOptions)
 
 	owners := &ChannelOwners{
-		Store: opts.Store, Audit: opts.Access, Schema: opts.Schema, DSN: opts.DSN,
-		Logger: opts.Logger,
+		Store: opts.Store, Audit: opts.Access, Schema: selection.schema, DSN: selection.dsn,
+		Log: logStore, Backend: selection.backend, Logger: opts.Logger,
+		scanReady: make(chan struct{}),
 	}
 	manager := newSyncManager(boot, opts.Store, syncdb, auditStore, board, deploymentTenant, opts.SecretBox, opts.Logger, metricsRegistry, flags, opts.SyncMonitorInterval, opts.ProviderHosts)
 	manager.externalRegistry = opts.SyncRegistry != nil
@@ -361,10 +315,13 @@ func New(ctx context.Context, opts Options) (*Surface, error) {
 		handler:       handler,
 		webhook:       server,
 		board:         board,
-		store:         store,
+		store:         logStore,
 		syncdb:        syncdb,
 		audit:         auditStore,
 		automation:    automationStore,
+		backend:       selection.backend,
+		profile:       selection.profile,
+		dsn:           selection.dsn,
 		owners:        owners,
 		metrics:       metricsRegistry,
 		identity:      identity,
@@ -382,12 +339,7 @@ func New(ctx context.Context, opts Options) (*Surface, error) {
 	if err := manager.Start(runCtx); err != nil {
 		cancel()
 		manager.Stop()
-		if automationStore != nil {
-			automationStore.Close()
-		}
-		auditStore.Close()
-		syncdb.Close()
-		store.Close()
+		storageSet.Close()
 		return nil, err
 	}
 	if automationStore != nil && deploymentTenant != uuid.Nil {
@@ -614,13 +566,26 @@ func (s *Surface) Identity() *Identity { return s.identity }
 // before routing a mirrored task action to the supervisor.
 func (s *Surface) Authorizer() *Authorizer { return s.authorizer }
 
+// Backend reports the selected board storage dialect. The serve wiring uses it
+// to run PostgreSQL-only operational checks without touching a SQLite file.
+func (s *Surface) Backend() Backend { return s.backend }
+
+// Profile reports the assembled board storage profile.
+func (s *Surface) Profile() Profile { return s.profile }
+
+// DSN reports the effective board PostgreSQL DSN (empty for SQLite). The serve
+// loop uses it for the RLS role check, so an Options-injected DSN is honored
+// instead of re-reading the environment. It contains deployment credentials and
+// must not be logged or rendered.
+func (s *Surface) DSN() string { return s.dsn }
+
 // SyncStore returns the durable sync store. The tenant entry manager writes
 // the board module's local entry rows through it.
-func (s *Surface) SyncStore() *pgadapter.SyncStore { return s.syncdb }
+func (s *Surface) SyncStore() SyncStorage { return s.syncdb }
 
 // AuditStore returns the board audit store (operational audit; the domain
 // audit is board_events).
-func (s *Surface) AuditStore() *pgadapter.AuditStore { return s.audit }
+func (s *Surface) AuditStore() AuditStorage { return s.audit }
 
 // Expo forms one Prometheus exporter over keel's registry followed by the
 // board's. Both use disjoint family names (keel_* and board_*), so the
@@ -630,7 +595,7 @@ func (s *Surface) Expo(base TextExporter) TextExporter {
 }
 
 // Close stops the reconciler, workers and automation consumers, then releases
-// every pool.
+// every storage adapter.
 func (s *Surface) Close() {
 	s.closeOnce.Do(func() {
 		if s.cancel != nil {
@@ -703,14 +668,107 @@ func openError(what string, err error, dsn string) error {
 	}
 	text := err.Error()
 	if dsn != "" {
-		text = strings.ReplaceAll(text, dsn, "[redacted-dsn]")
+		text = redactStorageSource(text, dsn)
 	}
 	if parsed, parseErr := url.Parse(dsn); parseErr == nil && parsed.User != nil {
 		if password, ok := parsed.User.Password(); ok && password != "" {
 			text = strings.ReplaceAll(text, password, "[redacted]")
 		}
 	}
+	text = redactKeywordPassword(text, dsn)
 	return fmt.Errorf("boardintegration: %s: %s", what, text)
+}
+
+// redactStorageSource removes the configured source and the absolute/clean
+// forms a driver may echo for a relative SQLite path.
+func redactStorageSource(text, source string) string {
+	text = strings.ReplaceAll(text, source, "[redacted-dsn]")
+	if strings.Contains(source, "://") {
+		return text
+	}
+	forms := []string{filepath.Clean(source)}
+	if absolute, err := filepath.Abs(source); err == nil {
+		forms = append(forms, absolute, filepath.Clean(absolute))
+	}
+	for _, form := range forms {
+		if form != "" && form != source {
+			text = strings.ReplaceAll(text, form, "[redacted-dsn]")
+		}
+	}
+	return text
+}
+
+// keywordPasswordPattern finds a libpq keyword DSN password, including a
+// quoted value with spaces or escaped quotes.
+var keywordPasswordPattern = regexp.MustCompile(`(?i)password\s*=\s*('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|[^\s]+)`)
+
+// pgx's own ParseConfigError redaction stops at an escaped quote and leaves the
+// password suffix in the message (`password=xxxxx s3cret'`). Treat the token
+// after that marker as secret too.
+var truncatedDriverPasswordPattern = regexp.MustCompile(`(?i)password\s*=\s*x+\s+([^\s]+)`)
+
+var libpqEscapePattern = regexp.MustCompile(`\\(.)`)
+
+// redactKeywordPassword removes a libpq keyword DSN's password value from a
+// driver error. url.Parse does not see "password=..." in a keyword connection
+// string, so a misclassified source could otherwise echo the secret. The
+// driver may echo the raw value, an unescaped value, or a suffix left after its
+// own partial redaction, so all three forms are removed.
+func redactKeywordPassword(text, dsn string) string {
+	if dsn == "" || strings.Contains(dsn, "://") {
+		return text
+	}
+	for _, match := range keywordPasswordPattern.FindAllStringSubmatch(dsn, -1) {
+		value := trimPasswordDelimiters(match[1])
+		if value == "" {
+			continue
+		}
+		text = strings.ReplaceAll(text, value, "[redacted]")
+		unescaped := libpqEscapePattern.ReplaceAllString(value, "$1")
+		if unescaped != value {
+			text = strings.ReplaceAll(text, unescaped, "[redacted]")
+		}
+		for _, fragment := range passwordFragments(unescaped) {
+			text = strings.ReplaceAll(text, fragment, "[redacted]")
+		}
+	}
+	for _, match := range truncatedDriverPasswordPattern.FindAllStringSubmatch(text, -1) {
+		fragment := trimPasswordDelimiters(match[1])
+		if fragment != "" {
+			text = strings.ReplaceAll(text, fragment, "[redacted]")
+		}
+	}
+	return text
+}
+
+// trimPasswordDelimiters removes only the matching quote pair, not every quote
+// character: a password may legitimately end in an escaped quote.
+func trimPasswordDelimiters(value string) string {
+	if len(value) >= 2 {
+		first, last := value[0], value[len(value)-1]
+		if (first == '\'' && last == '\'') || (first == '"' && last == '"') {
+			return value[1 : len(value)-1]
+		}
+	}
+	return value
+}
+
+// passwordFragments splits an unescaped value into the pieces pgx's own
+// redaction can leave behind. This is startup-error text only; over-redaction
+// is preferable to a credential fragment in logs.
+func passwordFragments(value string) []string {
+	fields := strings.FieldsFunc(value, func(r rune) bool {
+		return r == '\'' || r == '"' || r == '\\' || r == ' ' || r == '\t' || r == '\n'
+	})
+	fragments := make([]string, 0, len(fields)*2)
+	for _, field := range fields {
+		field = strings.Trim(field, `'"`)
+		if len(field) < 3 {
+			continue
+		}
+		fragments = append(fragments, field)
+	}
+	return fragments
 }
 
 // RoleBypassesRLS reports whether the board DSN's current role is a superuser

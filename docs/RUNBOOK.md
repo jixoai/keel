@@ -139,18 +139,22 @@ keel serve --addr 127.0.0.1:13750
 - **零兼容**：`KEEL_SERVE_PASSWORD`、旧 cookie、旧 `api_keys`、旧 `agents`/`agent_teams` schema
   全部失效；启动会拒绝旧 schema 并给出重建指令，不提供迁移。升级即重新初始化账号与 Bot。
 
-### Board（keel-board v0.1.4）
+### Board（keel-board v0.2.0）
 
-`keel serve` 启动时在同一个进程内挂载 board 表面（`github.com/jixoai/keel-board@v0.1.4`，
-commit `3d6115b68a1cc0ef1de73364e03787ceb610785f`，tag `v0.1.4`）。board 是独立授权面：
+`keel serve` 启动时在同一个进程内挂载 board 表面（`github.com/jixoai/keel-board@v0.2.0`，
+commit `7813e4da67234920fb710f60fec76b5221513d7a`，tag `v0.2.0`）。board 是独立授权面：
 `board.read/write/manage` + 频道 `resource_relations`，不经过 keel 的 `accessgate` 矩阵。
 
 **开关与存储**
 
 ```bash
 export KEEL_BOARD_ENABLED=1          # 默认 0（关闭）：/v1/board/* 与 /webhooks/* 404 board_disabled；1 开启
-export KEEL_BOARD_DSN='postgres://…' # 可选；默认复用 KEEL_DSN
-export KEEL_BOARD_SCHEMA=board       # 可选；board 表独立 schema（不存在时自动 CREATE SCHEMA）
+export KEEL_BOARD_DSN='postgres://…' # board 专用来源；PG URL/keyword DSN 或 sqlite:/file:；不继承 KEEL_DSN
+export KEEL_BOARD_SCHEMA=board       # 可选；PG-only；board 表独立 schema（不存在时自动 CREATE SCHEMA）
+export KEEL_BOARD_BACKEND=postgres   # 可选；postgres 或 sqlite；空则按 board DSN scheme/SQLitePath 推断
+export KEEL_BOARD_PROFILE=cluster    # 可选；cluster（默认，要求跨进程 lease）或 single
+export KEEL_BOARD_SQLITE_PATH=/var/lib/keel/board.db # sqlite 后端路径；目录需存在
+export KEEL_BOARD_SQLITE_BUSY_TIMEOUT=5s # 可选；sqlite 写锁等待（整毫秒，默认 5s）
 export KEEL_BOARD_CHANNEL_SCAN=5m    # 可选；频道 owner 关系修复间隔，负值只跑启动扫描
 export KEEL_SECRET_KEY='…'           # sync 凭据必需：32 字节；缺失时 credential=missing，sync fail closed
 export KEEL_BOARD_FILE_HOSTS=files.slack.com,api.github.com # 可选；入站文件/链接允许的 host，空=全部拒绝
@@ -170,11 +174,35 @@ export KEEL_BOARD_FILE_TIMEOUT=10s   # 可选；单个入站文件下载超时
   进 keel 的 RLS。
 - board 的 DSN 建议使用**非超级用户**角色（拥有 board 表即可；`FORCE RLS` 对 owner 生效，
   超级用户/`BYPASSRLS` 总是绕过 RLS）。`keel serve` 启动时会检查该角色并 warn（不阻断）。
-  专用库/角色用 `KEEL_BOARD_DSN`；单库单租户可复用 `KEEL_DSN`。
+  专用库/角色用 `KEEL_BOARD_DSN`；单库单租户也需显式设
+  `KEEL_BOARD_DSN=$KEEL_DSN`，board 不会自动复用 `KEEL_DSN`。
+- **后端选择（fail closed）**：board 默认 disabled，只有 `KEEL_BOARD_DSN` /
+  `KEEL_BOARD_BACKEND` / `KEEL_BOARD_SQLITE_PATH` 至少一个 board 专用来源才启用；
+  **绝不继承 `KEEL_DSN`**（要与 keel 同库显式设 `KEEL_BOARD_DSN=$KEEL_DSN`）。
+  `KEEL_BOARD_BACKEND` 为空时只按 DSN scheme 推断（`postgres://`/`postgresql://`/
+  libpq keyword DSN -> postgres；`sqlite:`/`file:`/path -> sqlite）；未知 scheme、
+  未转义的 `=`/空白 path、任何形式的 `?`/`#`（query/fragment）或同时给两个来源会报错。
+- **SQLite（board-only，单进程）**：`KEEL_BOARD_BACKEND=sqlite` 需要
+  `KEEL_BOARD_PROFILE=single` 和 `KEEL_BOARD_SQLITE_PATH`（或 `sqlite:`/`file:` DSN）；
+  `KEEL_BOARD_SCHEMA` 在 sqlite 后端会被拒绝而不是忽略。board 适配器创建 0600 文件、
+  WAL/`synchronous=FULL`、`BEGIN IMMEDIATE`，每条语句显式带 `tenant_id`（SQLite 无 RLS）；
+  keel 的身份/会话/插件平台仍用 PostgreSQL，board 文件绝不由 pgx 打开，也不共享 keel 池。
+  cluster profile（默认）会在文件创建前以 `storage.ErrUnsupported: cross_process_leases`
+  拒绝。SQLite driver 仅在 `go build -tags keel_board_sqlite` 的二进制中链接；默认
+  PostgreSQL 构建不增加该依赖。
+- **SQLite 数据边界**：SQLite 只承载 board 域数据（event log、sync 队列、audit、
+  automation）。附件字节仍走 keel blob store；sync entry/凭据配置仍在 keel PostgreSQL 的
+  `board_tenant_sync_entries` / `tenant_secrets`，不会复制进 SQLite 文件。
+- **SQLite 备份/checkpoint**：运行中优先 `sqlite3 board.db ".backup '/backup/board.db'"` 或
+  `VACUUM INTO`；冷备先停进程，再复制 `board.db`（若残留 `-wal`/`-shm`，三者一起复制）。
+  目录用 0700、文件 0600；不要对 live 数据库裸 `cp`。完整说明见 board v0.2.0
+  `docs/SQLITE.md` 的 “WAL, durability, backup” 一节：
+  <https://github.com/jixoai/keel-board/blob/v0.2.0/docs/SQLITE.md#wal-durability-backup>。
 - 镜像/Dockerfile 只构建 `cmd/runtime`，**不含 board**。生产 board 入口是 `keel serve`
   （`KEEL_BOARD_ENABLED=1`）；若要让 runtime 也提供 board，需要另一条接入 lane。keel 的
-  二进制预算为 **4096 KiB**（board + sync/secrets 约 3.0 MiB；`cmd/runtime` 未新增依赖，
-  仍受同一脚本的 4096 KiB 上限约束）。
+  默认二进制预算为 **4096 KiB**（board + sync/secrets 约 3.0 MiB；`cmd/runtime` 未新增依赖，
+  仍受同一脚本的 4096 KiB 上限约束）。带 `keel_board_sqlite` 的构建不计入该默认预算，
+  作为独立 lite 产物管理（Phase 2 再定分发形态）。
 - 跨租户：HTTP 侧 tenant 只来自登录 principal（不读 header/path），A 租户读不到 B 的行；
   数据库侧见 `internal/boardintegration` 的 RLS 测试（restricted role + unset tenant）。
 
@@ -196,13 +224,13 @@ export KEEL_BOARD_FILE_TIMEOUT=10s   # 可选；单个入站文件下载超时
   - `archived=true`：`moves=[]`。命令桥已在 change keel-plugin-split 删除，board 不再把
     动作回呼 supervisor；superagent 的 ticket 是唯一真值，board 任务由 `keel.superagent`
     插件的只写投影维护。
-  - `takeover`、`release.force`、`answer` 在当前 board v0.1.4/keel 没有后端端点，**不**谎报。
+  - `takeover`、`release.force`、`answer` 在当前 board v0.2.0/keel 没有后端端点，**不**谎报。
 - `archived` 来自 `board.archived=true` 标签（客户端不能写 `board.*`）；归档 Ticket
-  导入为只读历史任务。`copies` 暂不提供：board v0.1.4 的 message view 只有
+  导入为只读历史任务。`copies` 暂不提供：board v0.2.0 的 message view 只有
   `undelivered`，没有 task-level 成功副本列表，mount 层不伪造空数组。
 - `/v1/board/sync/entries|status` 保留 board 形状，合并 keel 的凭据状态
   （`configured`→`valid`，`missing`/`invalid`→`invalid`，keel 无该 entry→`unknown`）；
-  board v0.1.4 的 sync status 提供 `targets[].lag`/`oldestPendingAgeSeconds`/`failures24h`，
+  board v0.2.0 的 sync status 提供 `targets[].lag`/`oldestPendingAgeSeconds`/`failures24h`，
   缺失字段保留 `null`（明确未知），不伪造 0 或空数组。
 - 改写只作用于上述路由的 2xx JSON 响应；SSE、错误状态/错误体、内容类型保持不变。
   SSE 帧按 board 事件契约**不带** `moves`；客户端合并任务事件时需保留已有 `moves` 或重新读取
@@ -363,7 +391,7 @@ KEEL_TEST_DSN='postgres://…' scripts/board-phase2-gates.sh
 
 - **Phase 2 任务面 UI**：nsh `/board`（web/TUI 同源）是唯一任务面；旧 `/superagent` 页面、
   只读数据源与 `/v1/superagent` 只读/运营 API 已删除，旧脚本在
-  `scripts/archive/retired-superagent/`。`targets`/可测量 lag/24h 失败计数由 board v0.1.4
+  `scripts/archive/retired-superagent/`。`targets`/可测量 lag/24h 失败计数由 board v0.2.0
   提供；字段缺失时 UI 显示“未知”（见 change 的 `DISPOSITION.md`），不伪造成功。
 
 - `GET /metrics` 同时输出 `board_*`（事件数、append 延迟、live claims、SSE 连接/滞后、
@@ -372,9 +400,9 @@ KEEL_TEST_DSN='postgres://…' scripts/board-phase2-gates.sh
 - `GET /v1/board/admin/audit?limit=`（`board.manage`）读最近运维审计；领域审计在
   `board_events`，两者都不含 secret/正文。entry 生命周期另写
   `sync.entry.created|updated`（仅 key/platform/status/revision）。
-- v0.1.4 SSE 对不可见事件写 `id:` 空帧（游标前进、不泄露内容），`Last-Event-ID` 优先于
+- v0.2.0 SSE 对不可见事件写 `id:` 空帧（游标前进、不泄露内容），`Last-Event-ID` 优先于
   `after`；`last` 只重放可见事件。
-- 已知接口缺口（v0.1.4）：board 无 `GET /me`（用 `/actors` 或消息 author 投影）；
+- 已知接口缺口（v0.2.0）：board 无 `GET /me`（用 `/actors` 或消息 author 投影）；
   board 模块没有 entry POST/PATCH（keel 在挂载层补齐，未改 board 仓库）。
 - 轮换/创建/路由变更的运行期语义是“持久化 + 停用 + 重启装载”，不是热替换：本进程的
   provider 仍持有旧凭据，keel 主动停用 board sync row 使 webhook 无副作用；重启后按新

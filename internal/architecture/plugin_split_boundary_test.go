@@ -12,9 +12,9 @@ import (
 // The board plugin owns the task/channel/thread substrate and must not import
 // the superagent plugin (or its store). The superagent plugin may depend on the
 // board's public service package, but must not import the board host
-// integration (which owns pgadapter/Surface) and must never import a board
-// storage package. The old superagentboard package is deleted, so any edge to
-// it is a regression.
+// integration (which owns the storage adapters/Surface) and must never import a
+// board storage package. The old superagentboard package is deleted, so any
+// edge to it is a regression.
 const (
 	boardPluginImportPath       = "github.com/jixoai/keel/internal/boardplugin"
 	boardIntegrationImportPath  = "github.com/jixoai/keel/internal/boardintegration"
@@ -37,26 +37,32 @@ func TestBoardPluginDoesNotImportSuperagent(t *testing.T) {
 	}
 }
 
-func TestSuperagentPluginDoesNotImportBoardStorage(t *testing.T) {
-	graph := packageGraph(t, superagentPluginImportPath)
-	// A board storage adapter (the board module's pgadapter) would mean the
-	// dependent reads board tables instead of the board service. The board
-	// plugin's own service package is allowed to carry the board log; only the
-	// dependent's direct imports are checked so that ownership chain is not
-	// mistaken for a table read.
-	for _, forbidden := range []string{
+func TestSuperagentDoesNotImportBoardAdaptersOrDrivers(t *testing.T) {
+	// Include test-only imports so a fixture cannot smuggle a board adapter
+	// into the dependent's build. Domain types from the board service contract
+	// (board/store, board/storage, board/log) are allowed; concrete adapters
+	// and their SQL drivers are not.
+	graph := packageGraphWithTests(t, superagentPluginImportPath)
+	forbiddenPrefixes := []string{
 		"github.com/jixoai/keel-board/pgadapter",
-		"github.com/jixoai/keel-board/pgadapter/logstore",
-		"github.com/jixoai/keel-board/store",
-		boardIntegrationImportPath,
-	} {
-		for _, direct := range graph[superagentPluginImportPath] {
-			if direct == forbidden {
-				t.Fatalf("%s directly imports %s", superagentPluginImportPath, forbidden)
+		"github.com/jixoai/keel-board/sqliteadapter",
+		"modernc.org/sqlite",
+	}
+	for pkg := range graph {
+		for _, prefix := range forbiddenPrefixes {
+			if pkg != prefix && !strings.HasPrefix(pkg, prefix+"/") {
+				continue
+			}
+			if chain := importChain(graph, superagentPluginImportPath, pkg); chain != nil {
+				t.Errorf("boundary violated: %s must not depend on board adapter/driver %s\nimport chain:\n\t%s",
+					superagentPluginImportPath, pkg, strings.Join(chain, "\n\t-> "))
 			}
 		}
 	}
-	for _, forbidden := range []string{legacySuperagentBoardImport} {
+	for _, forbidden := range []string{
+		boardIntegrationImportPath,
+		legacySuperagentBoardImport,
+	} {
 		requireNoImport(t, graph, superagentPluginImportPath, forbidden)
 	}
 }

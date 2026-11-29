@@ -44,17 +44,6 @@ func TestBoardDeploymentEnabled(t *testing.T) {
 	}
 }
 
-func TestBoardDSNPrefersTheDedicatedDSN(t *testing.T) {
-	t.Setenv("KEEL_BOARD_DSN", "")
-	if got := boardDSN("keel-dsn"); got != "keel-dsn" {
-		t.Fatalf("boardDSN without a dedicated DSN = %q", got)
-	}
-	t.Setenv("KEEL_BOARD_DSN", "board-dsn")
-	if got := boardDSN("keel-dsn"); got != "board-dsn" {
-		t.Fatalf("boardDSN with a dedicated DSN = %q", got)
-	}
-}
-
 // TestBoardDefaultOffWiring keeps the default-off path honest: the mux gets a
 // handler that answers 404 board_disabled without opening a board connection.
 func TestBoardDefaultOffWiring(t *testing.T) {

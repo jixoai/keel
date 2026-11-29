@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -20,6 +21,7 @@ import (
 
 	boardlog "github.com/jixoai/keel-board/log"
 	"github.com/jixoai/keel-board/protocol"
+	boardstore "github.com/jixoai/keel-board/store"
 )
 
 // handler is the board surface's outer HTTP handler. It adds the two keel-side
@@ -232,7 +234,38 @@ type ChannelOwners struct {
 	Audit  *accesswire.Bridge
 	DSN    string
 	Schema string
-	Logger *slog.Logger
+	// Log is the board log storage. The SQLite reconciler reads it with
+	// per-tenant queries; Keel never opens the board SQLite file itself.
+	Log LogStorage
+	// Backend selects the scan implementation. Empty keeps the historical
+	// PostgreSQL cross-tenant SQL scan; sqlite uses the board storage
+	// interface's tenant listing and history so no pgx handle touches the file.
+	Backend Backend
+	Logger  *slog.Logger
+
+	scanReady chan struct{}
+	scanOnce  sync.Once
+}
+
+// markInitialScan closes the startup-scan signal once. Tests use it to avoid
+// racing a deliberate relation deletion against the first repair pass.
+func (c *ChannelOwners) markInitialScan() {
+	if c.scanReady == nil {
+		return
+	}
+	c.scanOnce.Do(func() { close(c.scanReady) })
+}
+
+func (c *ChannelOwners) waitInitialScan(ctx context.Context) error {
+	if c == nil || c.scanReady == nil {
+		return nil
+	}
+	select {
+	case <-c.scanReady:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
 // GrantOwner writes the owner relation for one channel. It validates the
@@ -335,6 +368,7 @@ func (c *ChannelOwners) Run(ctx context.Context, interval time.Duration) {
 		c.Logger = slog.Default()
 	}
 	c.scan(ctx)
+	c.markInitialScan()
 	if interval < 0 {
 		return
 	}
@@ -354,7 +388,8 @@ func (c *ChannelOwners) Run(ctx context.Context, interval time.Duration) {
 }
 
 type channelCreatedEvent struct {
-	Channel string `json:"channel"`
+	Channel string  `json:"channel"`
+	Re      *uint64 `json:"re"`
 	By      struct {
 		Actor     string `json:"actor"`
 		Principal string `json:"principal"`
@@ -415,6 +450,9 @@ type channelCreatedRow struct {
 // appears under a parent's editor). A reply has `re` set and is excluded in
 // SQL, so an ordinary reply can never name a creator.
 func (c *ChannelOwners) channelEvents(ctx context.Context) ([]channelCreatedRow, []channelCreatedRow, error) {
+	if c.Backend == BackendSQLite {
+		return c.channelEventsFromStorage(ctx)
+	}
 	conn, err := pgx.Connect(ctx, c.DSN)
 	if err != nil {
 		return nil, nil, err
@@ -479,6 +517,77 @@ func scanChannelEvents(rows pgx.Rows, queryErr error) ([]channelCreatedRow, erro
 		return nil, err
 	}
 	return out, nil
+}
+
+// channelEventsFromStorage is the SQLite reconciler. SQLite has no RLS and no
+// cross-tenant operator connection; the board adapter's tenant-scoped History
+// is read once per tenant named by the adapter's Tenants list. Every record
+// query therefore carries the predicate the adapter owns, and keel never opens
+// the board file with pgx.
+func (c *ChannelOwners) channelEventsFromStorage(ctx context.Context) ([]channelCreatedRow, []channelCreatedRow, error) {
+	if c.Log == nil {
+		return nil, nil, errors.New("boardintegration: board storage is not wired for the channel owner scan")
+	}
+	tenants, err := c.Log.Tenants(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	const pageSize = boardstore.HistoryDefaultLimit
+	explicit := make([]channelCreatedRow, 0, 32)
+	implicit := make([]channelCreatedRow, 0, 16)
+	seen := make(map[string]struct{})
+	for _, tenant := range tenants {
+		var after uint64
+		for {
+			records, err := c.Log.History(ctx, tenant, after, pageSize)
+			if err != nil {
+				return nil, nil, err
+			}
+			for _, record := range records {
+				// The board adapter exposes one tenant-scoped History stream, not a
+				// kind-filtered query, so pages are read for every tenant; only the
+				// two event kinds the PG query selects are decoded.
+				switch record.Type {
+				case string(boardlog.EventChannelCreated), string(boardlog.EventMessagePosted):
+				default:
+					continue
+				}
+				var parsed channelCreatedEvent
+				if len(record.Payload) == 0 {
+					continue
+				}
+				if err := json.Unmarshal(record.Payload, &parsed); err != nil || parsed.Channel == "" {
+					continue
+				}
+				row := channelCreatedRow{tenant: tenant, seq: strconv.FormatUint(record.Seq, 10), payload: parsed}
+				switch record.Type {
+				case string(boardlog.EventChannelCreated):
+					explicit = append(explicit, row)
+				case string(boardlog.EventMessagePosted):
+					// A reply names its parent in `re`; only a root message can
+					// implicitly create a channel (the SQL path's predicate).
+					if parsed.Re != nil {
+						continue
+					}
+					key := tenant + "\x00" + parsed.Channel
+					if _, ok := seen[key]; ok {
+						continue
+					}
+					seen[key] = struct{}{}
+					implicit = append(implicit, row)
+				}
+			}
+			if len(records) < pageSize {
+				break
+			}
+			next := records[len(records)-1].Seq
+			if next <= after {
+				break
+			}
+			after = next
+		}
+	}
+	return explicit, implicit, nil
 }
 
 // channelAncestors returns every parent path of a channel, most specific

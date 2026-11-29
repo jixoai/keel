@@ -226,6 +226,10 @@ and `row_number` work; `$n` binds by number; the JSON `?` operator does not.
   capabilities are gated.
 - Acceptance: board domain/sync/audit/automation tests pass on SQLite; PG
   suite stays green; a board-only SQLite smoke starts, writes, restarts.
+- Keel mount scope: board-only. Keel identity/session/plugin-platform storage
+  stays PostgreSQL. The SQLite adapter is linked with
+  `-tags keel_board_sqlite`; the default PG binary does not grow past the
+  4096 KiB gate. Core SQLite runtime claims remain Phase 2.
 
 ### Phase 2 — Core SQLite minimal runtime
 
