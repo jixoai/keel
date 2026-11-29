@@ -27,6 +27,7 @@
 //	SaveCheckpoint / LoadCheckpoint / CheckpointByRequest           (tenant)
 //	UpsertTaskCardRow / GetTaskCardRow / GetTaskCardRowByID         (tenant)
 //	ListTaskCardRows / ListTaskCardRowsInCreationOrder              (tenant)
+//	ListChildTaskCardRows                                           (tenant)
 //	CreateSubmission / GetSubmissionByRequest / ListSubmissions     (tenant)
 //	EnqueueRun / GetRun / RenewLease / FinishRun / FinishRunAfter    (tenant)
 //	RequeueRun / CancelQueuedRun / ParkRun                          (tenant)
@@ -35,12 +36,26 @@
 //	                                                   initialized tenant
 //	                                                   files; one file per
 //	                                                   claim transaction)
+//	CreateTask / GetTask / SaveTask / ListTasks                     (tenant)
+//	InsertTaskEventRow / ListSessionTaskEventRows /                  (tenant)
+//	ListSessionTaskAttachmentEventRows / ListTaskEventRows /
+//	ReplaceTaskSessionProjection / CountTaskEvents
+//	CreateBlob / AppendChunk / CompleteBlob / BlobMetaOf            (tenant)
+//	ReadChunkBatch / ReadChunkAt / AddRef / SetBlobExpiry /
+//	MarkThumbPending / SetThumbReady / SetThumbFailed
+//	AppendByteUsage / SumByteUsage / TenantStoredBytes              (tenant)
+//	ReleaseExpired / CASBlobExists / PendingThumbnails  (explicit operator
+//	                                                     scans over all
+//	                                                     initialized tenant
+//	                                                     files; no cross-file
+//	                                                     transaction)
 //	Migrate / CheckReady                                           (control)
 //
 // Everything else (kernel fenced lease verbs, placement admission/promotion,
-// blobs, auth/identity, plugins, model settings, MCP OAuth, usage, board sync,
-// checkpoint pruning, task projection batches, supervisor event-JSON counters,
-// RLS tenant transactions, Pool/Acquire) is ErrUnsupported in SQLite mode.
+// in-transaction blob references (AddRefTx), auth/identity, plugins, model
+// settings, MCP OAuth, board sync, checkpoint pruning, supervisor event-JSON
+// counters, RLS tenant transactions, Pool/Acquire) is ErrUnsupported in SQLite
+// mode.
 package store
 
 import (

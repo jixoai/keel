@@ -43,6 +43,39 @@ type sqliteSubset interface {
 	getTaskCardRowByID(context.Context, uuid.UUID, uuid.UUID) (TaskCardRow, error)
 	listTaskCardRows(context.Context, uuid.UUID, *uuid.UUID, *uuid.UUID, string) ([]TaskCardRow, error)
 	listTaskCardRowsInCreationOrder(context.Context, uuid.UUID, uuid.UUID, int) ([]TaskCardRow, error)
+	listChildTaskCardRows(context.Context, uuid.UUID, uuid.UUID, int, *time.Time, *uuid.UUID) ([]TaskCardRow, error)
+
+	// Durable task rows and the task-event projection (sqlite_tasks.go).
+	createTask(context.Context, TaskRow) (TaskRow, error)
+	getTask(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (TaskRow, error)
+	saveTask(context.Context, TaskRow) error
+	listTasks(context.Context, uuid.UUID, uuid.UUID, bool) ([]TaskRow, error)
+	insertTaskEventRow(context.Context, TaskEventRow) error
+	listSessionTaskEventRows(context.Context, uuid.UUID, uuid.UUID, string, int) ([]TaskEventRow, error)
+	listTaskEventRows(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) ([]TaskEventRow, error)
+	replaceTaskSessionProjection(context.Context, uuid.UUID, uuid.UUID, []TaskCardRow, []TaskEventRow) error
+	countTaskEvents(context.Context, uuid.UUID, uuid.UUID) (int, error)
+
+	// Blob store and byte usage (sqlite_blobs.go). addRef stays tenant-scoped;
+	// casBlobExists, pendingThumbnails and releaseExpired are operator scans
+	// over initialized tenant files because their PostgreSQL SQL is global.
+	createBlob(context.Context, uuid.UUID, uuid.UUID, []byte, int64, string, int16) (uuid.UUID, bool, error)
+	appendChunk(context.Context, uuid.UUID, uuid.UUID, int32, []byte) error
+	completeBlob(context.Context, uuid.UUID, uuid.UUID, int32) error
+	blobMetaOf(context.Context, uuid.UUID, uuid.UUID) (BlobMeta, error)
+	readChunkBatch(context.Context, uuid.UUID, uuid.UUID, int32, int, []byte) (ChunkBatch, error)
+	readChunkAt(context.Context, uuid.UUID, uuid.UUID, int32) ([]byte, error)
+	addRef(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, int64) error
+	setBlobExpiry(context.Context, uuid.UUID, uuid.UUID, *time.Time) (bool, error)
+	casBlobExists(context.Context, []byte) (bool, error)
+	markThumbPending(context.Context, uuid.UUID, uuid.UUID) (bool, error)
+	pendingThumbnails(context.Context, int) ([]ThumbJob, error)
+	setThumbReady(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (bool, error)
+	setThumbFailed(context.Context, uuid.UUID, uuid.UUID) (bool, error)
+	releaseExpired(context.Context, int) ([]ExpiredBlob, error)
+	appendByteUsage(context.Context, ByteUsageRecord) (bool, error)
+	sumByteUsage(context.Context, ByteUsageQuery) ([]ByteUsageTotals, error)
+	tenantStoredBytes(context.Context, uuid.UUID) (int64, error)
 
 	createSubmission(context.Context, SubmissionRow) (SubmissionRow, bool, error)
 	getSubmissionByRequest(context.Context, uuid.UUID, uuid.UUID, string) (SubmissionRow, error)

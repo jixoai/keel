@@ -1,6 +1,7 @@
 # SQLite lite profile
 
-Status: build-tagged core plus tenant-local run-queue/lease slice (`-tags sqlite`).
+Status: build-tagged core plus tenant-local run-queue/lease and blob/task slices
+(`-tags sqlite`).
 PostgreSQL remains the default and the only backend wired into `cmd/runtime` and `keel
 serve` until tasks 3.3/3.4 port every PostgreSQL-only caller. The commands reject a
 SQLite DSN with `store.ErrUnsupported` (kernel gate `Store.RequirePostgres`) instead of
@@ -18,7 +19,8 @@ SQLite is multi-file by owner decision (2026-11-29):
 - **Tenant DBs**: one file per tenant/cell under `SQLiteTenantDir` (default
   `<control-db-path>.tenants`, so two control DBs in one directory never share tenant
   files). A tenant file contains `tenant_meta`, `sessions`, `events`, `checkpoints`,
-  `checkpoint_requests`, `submissions`, `task_cards`, and `runs`. Every transaction for
+  `checkpoint_requests`, `submissions`, `task_cards`, `runs`, `blobs`, `blob_chunks`,
+  `blob_refs`, `tenant_usage`, `tasks`, and `task_events`. Every transaction for
   one tenant runs in that file; nothing spans files.
 
 Only the control DB opens at boot. Tenant files open lazily and are kept in a
@@ -117,19 +119,63 @@ Cost is one file read per initialized tenant per call (a lite-profile limit). A 
 initialized tenant file fails the scan rather than being treated as an empty queue.
 
 The kernel's fenced session-lease authority, placement admission/promotion (including
-`queue_seq` assignment and group fairness/slots), the supervisor's event-JSON counters,
-blobs/chunks/refs, and durable tasks are still PostgreSQL-only and return
-`ErrUnsupported`. Porting the store queue does not make `keel serve --store sqlite`
-viable yet.
+`queue_seq` assignment and group fairness/slots), and the supervisor's event-JSON
+counters are still PostgreSQL-only and return `ErrUnsupported`. Porting the store queue
+does not make `keel serve --store sqlite` viable yet.
+
+## Blobs, byte usage and durable tasks
+
+The tenant file carries the three blob tables (`blobs`, `blob_chunks`, `blob_refs`), the
+byte-usage ledger (`tenant_usage`), the durable task state machine (`tasks`) and the
+task-event projection (`task_events`). UUIDs and JSON are TEXT; `sha256` and chunk bytes
+are BLOB; every timestamp is INTEGER Unix microseconds; `tenant_id` leads every composite
+primary/unique key and tenant-scoped index. `tenant_usage` is an append-only ledger with
+an autoincrement row id instead of a tenant-led primary key, but every query still filters
+`tenant_id`.
+
+Blob admission preserves PostgreSQL's rules: content dedupe is `(tenant_id, sha256)`;
+`AddRef` inserts one row per `(blob, session, event_seq)` from a same-tenant *complete*
+blob, so a replayed event cannot increment `ref_count` twice. The reference insert and the
+counter update share `AddRef`'s own tenant transaction, serialized by `BEGIN IMMEDIATE`;
+the event is a separate write because SQLite has no caller-facing store transaction
+(`AddRefTx` is unsupported, see below), so this path does not claim event+ref atomicity.
+The PostgreSQL FK/KEY SHARE race cannot occur, and the composite FK still cascades on
+delete. `CompleteBlob` marks the row and records `storage_bytes` (and
+`image_bytes` for `image/*`) with the blob id as the dedupe key, exactly once. Thumbnail
+state is `none -> pending -> ready|failed`, with `pending` rows listed in upload order and
+conditional transitions so a late generator cannot overwrite a terminal state.
+
+`ReleaseExpired`, `CASBlobExists` and `PendingThumbnails` are operator paths whose
+PostgreSQL SQL has no tenant predicate. In the multi-file layout they scan the catalog's
+initialized tenant files one at a time; every per-file query still carries `tenant_id`,
+and no transaction spans files. `ReleaseExpired` merges each file's oldest candidates,
+cuts the global LIMIT, then re-verifies and deletes each tenant's share inside that file's
+`BEGIN IMMEDIATE` transaction (refs -> metadata -> chunks), resolving shared thumbnails
+like PostgreSQL. A crash therefore leaves each file internally consistent, but one sweep
+is not atomic across tenants; a repeat sweep finishes the remainder.
+
+Durable tasks keep PostgreSQL's shape: plain TEXT `status` (no CHECK), the same five live
+statuses, nullable owner/timestamps, and `state` as the legacy checkpoint envelope.
+`CreateTask`/`SaveTask`/`ListTasks` and the task-event reads/writes are tenant-local;
+`ReplaceTaskSessionProjection` deletes and rewrites one session's cards/events in one
+transaction and refuses a row tagged with another tenant/session (the file holds exactly
+one tenant's ledger). `ListChildTaskCardRows` is the tenant-local parent/child join with
+the same `(updated_at, task_id)` keyset order.
+
+`AddRefTx` (a reference inside a caller's transaction, used by the PostgreSQL kernel) stays
+`ErrUnsupported`: SQLite has no store-level tenant transaction to hand out. The supported
+`AddRef` records the reference in its own tenant-file transaction. `GetTenantQuota` /
+`SetTenantQuota` (control-database quota rows) are not ported yet.
 
 ## Unsupported in this slice
 
 Kernel fenced session leases, placement admission/promotion, supervisor event-JSON
-counters, blobs/chunks/refs, durable tasks (`tasks`), task events/projections,
-submission status updates, checkpoint pruning, auth/accounts/roles/profiles/bots,
-tenant config/quota/listing, model settings, MCP OAuth, plugins/board sync, usage,
-external sessions, RLS tenant transactions, and every method not listed in
-`internal/store/sqlite_backend.go`. They return `ErrUnsupported`; none runs PostgreSQL SQL
+counters, in-transaction blob references (`AddRefTx`), `GetSubmission`/`SaveSubmission`
+and submission status updates, checkpoint pruning, auth/accounts/roles/profiles/bots,
+tenant config/quota/listing, model settings, MCP OAuth, plugins/board sync, external
+sessions, RLS tenant transactions, and every method not listed in
+`internal/store/sqlite_backend.go`. They return
+`ErrUnsupported`; none runs PostgreSQL SQL
 against SQLite. `keel serve --store sqlite` is intentionally absent.
 
 ## Attribution

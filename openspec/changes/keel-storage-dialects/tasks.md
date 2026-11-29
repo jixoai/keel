@@ -186,8 +186,26 @@
       covered by `TestTenantSchemaUpgradesFromV1` (old sessions become
       `state_owner='keel'`, `runs` exists, `user_version=2`, and the v2
       `schema_migrations` checksum row is recorded).
-      No blobs/task_events yet; the `cell` column is always 'default'
-      (per-cell routing remains for 3.3-3.5).
+      **Progress (blobs/tasks subset, feat/storage-sqlite-blobs-tasks):** tenant
+      schema v3 (appended, v1/v2 untouched) adds the PostgreSQL-shaped `blobs`,
+      `blob_chunks`, `blob_refs`, `tenant_usage`, `tasks` and `task_events`
+      tables. Blob rows keep the `(tenant, sha256)` dedupe key, storage/lane
+      classes, ref-count, completeness, expiry and thumbnail lifecycle; chunks
+      are 64 KiB rows keyed `(tenant, blob, seq)`; refs are unique per
+      `(blob, session, event seq)` with a composite FK to blobs. `tenant_usage`
+      carries the two byte facts with the partial dedupe index; `tasks` mirrors
+      the durable state machine (plain TEXT status, nullable timestamps,
+      `state` for shape parity) and `task_events` is the task projection keyed
+      `(tenant, session, seq)`. All times are INTEGER Unix microseconds and
+      every composite key/index leads with `tenant_id`; `tenant_usage` uses an
+      append-only row id but every query still filters `tenant_id`. v2→v3 is
+      covered by `TestTenantSchemaUpgradesFromV2`; an ad-hoc v3 table is refused
+      by `TestTenantSchemaRefusesAdHocV3Table`. The `cell` column is still
+      `'default'` (per-cell routing remains for 3.3-3.5).
+      Evidence: `go test -count=1 -tags sqlite ./internal/store/...` → store
+      3.316s, pgadapter 0.359s, sqliteadapter 0.814s, storage 0.293s; new
+      adapter migration/refusal tests plus the existing no-duplicate-object
+      restart test in `sqliteadapter_test.go`.
       Evidence (all exit 0): `go test -count=1 ./internal/store/sqliteadapter/...`
       → ok; restart, foreign-file, newer-version, checksum-mismatch,
       missing-ledger, v1→v2 upgrade, control-vs-tenant identity, WAL,
@@ -300,7 +318,8 @@
       session leases, placement admission/promotion (queue_seq assignment and
       group fairness), supervisor event-JSON counters
       (`ResumeAttemptCount`/`AutoResumeCount`/`EscalationCount`/
-      `LatestSelection`), blobs/task_events.
+      `LatestSelection`), blobs/task_events (superseded by the blobs/tasks
+      slice above).
       Evidence (post-rebase onto main 312bbe57, all exit 0 unless noted;
       `GOCACHE=/tmp/keel-gocache-runs`):
       `go test -count=1 -tags sqlite ./internal/store/...` → store 2.182s,
@@ -344,6 +363,34 @@
       checksum ledger, idempotent tenant_meta pinning, tenant dir and
       RequirePostgres command guards from the P1 slice remain in force because
       the rebase keeps main's versions of those shared files.
+      **Progress (blobs/tasks subset, feat/storage-sqlite-blobs-tasks):**
+      implemented the blob, byte-usage and durable-task paths on the tenant
+      file. Tenant-scoped: `CreateBlob` (content dedupe), `AppendChunk`,
+      `CompleteBlob` (storage/image byte usage in one transaction),
+      `BlobMetaOf`, `ReadChunkBatch`, `ReadChunkAt`, `AddRef` (complete-blob
+      admission, replayed event no-op, counter update), `SetBlobExpiry`,
+      `MarkThumbPending`, `SetThumbReady`, `SetThumbFailed`,
+      `AppendByteUsage`, `SumByteUsage`, `TenantStoredBytes`, `CreateTask`,
+      `GetTask`, `SaveTask`, `ListTasks`, `InsertTaskEventRow`,
+      `ListSessionTaskEventRows`, `ListSessionTaskAttachmentEventRows`,
+      `ListTaskEventRows`, `ListChildTaskCardRows`,
+      `ReplaceTaskSessionProjection` and `CountTaskEvents`. Explicit operator
+      scans over initialized tenant files (one file at a time, no cross-file
+      transaction, every per-file query tenant-scoped): `CASBlobExists`,
+      `PendingThumbnails`, `ReleaseExpired`; each per-tenant deletion is
+      re-verified inside that file's `BEGIN IMMEDIATE` transaction.
+      `AddRefTx` stays `ErrUnsupported` because SQLite has no caller-facing
+      store transaction; `AddRef` records the reference in its own tenant
+      transaction. No PG SQL was edited.
+      Evidence (all exit 0): `go test -count=1 -tags sqlite
+      ./internal/store/...` → store 3.316s, pgadapter 0.359s, sqliteadapter
+      0.814s, storage 0.293s; `go test -race -count=1 -tags sqlite
+      ./internal/store -run 'TestSQLite(Blob|DurableTask|TaskEvents|ListChild|
+      TaskProjection|Thumbnail)'` → ok 8.477s; `-count=10` same selection → ok
+      6.202s. Tests cover blob roundtrip/chunking/usage, refs/expiry sweep,
+      thumbnail sharing, tenant isolation/refusals, concurrent refs/dedupe,
+      durable task lifecycle, projection rebuild, child-card keyset and
+      concurrent projection writers.
 - [ ] 3.3 Replace external `*pgxpool.Pool` callers in dependency order
       (placement, kernel PG log, superagentstore, pluginstore, fileplugin,
       handoff, boardintegration) with contract ports or SQLite-capable

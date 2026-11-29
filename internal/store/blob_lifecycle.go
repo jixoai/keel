@@ -80,6 +80,9 @@ func (e ExpiredBlob) CASRefs() []CASRef {
 // The returned rows are the CAS unlink work; a second sweep finds no candidates
 // and returns an empty slice, which is the idempotent-repeat property.
 func (s *Store) ReleaseExpired(ctx context.Context, limit int) ([]ExpiredBlob, error) {
+	if s.sqlite != nil {
+		return s.sqlite.releaseExpired(ctx, limit)
+	}
 	if limit <= 0 {
 		limit = 100
 	}
@@ -234,6 +237,9 @@ func (s *Store) ReleaseExpired(ctx context.Context, limit int) ([]ExpiredBlob, e
 // the caller's decision; a nil mark means "never expires", which is what
 // ordinary uploads carry until a policy says otherwise.
 func (s *Store) SetBlobExpiry(ctx context.Context, tenantID, blobID uuid.UUID, at *time.Time) (bool, error) {
+	if s.sqlite != nil {
+		return s.sqlite.setBlobExpiry(ctx, tenantID, blobID, at)
+	}
 	tag, err := s.pool.Exec(ctx,
 		`UPDATE blobs SET expires_at = $3 WHERE tenant_id = $1 AND blob_id = $2`,
 		tenantID, blobID, at)
@@ -249,6 +255,9 @@ func (s *Store) SetBlobExpiry(ctx context.Context, tenantID, blobID uuid.UUID, a
 // predicate: unlinking a digest another tenant still owns would break that
 // tenant's object.
 func (s *Store) CASBlobExists(ctx context.Context, sha []byte) (bool, error) {
+	if s.sqlite != nil {
+		return s.sqlite.casBlobExists(ctx, sha)
+	}
 	var exists bool
 	err := s.pool.QueryRow(ctx,
 		`SELECT EXISTS(SELECT 1 FROM blobs WHERE sha256 = $1 AND storage_kind = $2)`,
@@ -271,6 +280,9 @@ type ThumbJob struct {
 // no-op for non-images, for blobs whose thumbnail already exists (ready) or has
 // permanently failed, and for an unfinished upload. queueing is idempotent.
 func (s *Store) MarkThumbPending(ctx context.Context, tenantID, blobID uuid.UUID) (bool, error) {
+	if s.sqlite != nil {
+		return s.sqlite.markThumbPending(ctx, tenantID, blobID)
+	}
 	tag, err := s.pool.Exec(ctx,
 		`UPDATE blobs
 		 SET thumb_status = 'pending', thumb_updated_at = now()
@@ -290,6 +302,9 @@ func (s *Store) MarkThumbPending(ctx context.Context, tenantID, blobID uuid.UUID
 // (there is no claim mark): generation is deterministic and the ready update is
 // conditional, so duplicate work is wasted CPU, never two different thumbs.
 func (s *Store) PendingThumbnails(ctx context.Context, limit int) ([]ThumbJob, error) {
+	if s.sqlite != nil {
+		return s.sqlite.pendingThumbnails(ctx, limit)
+	}
 	if limit <= 0 {
 		limit = 20
 	}
@@ -320,6 +335,9 @@ func (s *Store) PendingThumbnails(ctx context.Context, limit int) ([]ThumbJob, e
 // is still pending, so a late duplicate generator cannot overwrite a terminal
 // state. false means the row moved on (deleted, failed, or already ready).
 func (s *Store) SetThumbReady(ctx context.Context, tenantID, blobID, thumbBlobID uuid.UUID) (bool, error) {
+	if s.sqlite != nil {
+		return s.sqlite.setThumbReady(ctx, tenantID, blobID, thumbBlobID)
+	}
 	tag, err := s.pool.Exec(ctx,
 		`UPDATE blobs
 		 SET thumb_status = 'ready', thumb_blob_id = $3, thumb_updated_at = now()
@@ -335,6 +353,9 @@ func (s *Store) SetThumbReady(ctx context.Context, tenantID, blobID, thumbBlobID
 // pending: failed is terminal by design, so the periodic scan cannot turn a bad
 // image into a retry storm.
 func (s *Store) SetThumbFailed(ctx context.Context, tenantID, blobID uuid.UUID) (bool, error) {
+	if s.sqlite != nil {
+		return s.sqlite.setThumbFailed(ctx, tenantID, blobID)
+	}
 	tag, err := s.pool.Exec(ctx,
 		`UPDATE blobs
 		 SET thumb_status = 'failed', thumb_updated_at = now()

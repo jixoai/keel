@@ -56,6 +56,9 @@ func (s *Store) CreateTask(ctx context.Context, row TaskRow) (TaskRow, error) {
 	if len(row.Input) == 0 {
 		row.Input = json.RawMessage(`{}`)
 	}
+	if s.sqlite != nil {
+		return s.sqlite.createTask(ctx, row)
+	}
 	_, err := s.pool.Exec(ctx,
 		`INSERT INTO tasks (tenant_id, session_id, task_id, kind, version, input, checkpoint,
 		                    outcome, status, owner, restarts, started_at, ended_at,
@@ -73,6 +76,9 @@ func (s *Store) CreateTask(ctx context.Context, row TaskRow) (TaskRow, error) {
 
 // GetTask reads one task row.
 func (s *Store) GetTask(ctx context.Context, tenantID, sessionID, taskID uuid.UUID) (TaskRow, error) {
+	if s.sqlite != nil {
+		return s.sqlite.getTask(ctx, tenantID, sessionID, taskID)
+	}
 	var row TaskRow
 	var input, checkpoint, outcome []byte
 	err := s.pool.QueryRow(ctx,
@@ -103,6 +109,9 @@ var ErrTaskNotFound = errors.New("store: task not found")
 
 // SaveTask replaces every mutable field of an existing task row.
 func (s *Store) SaveTask(ctx context.Context, row TaskRow) error {
+	if s.sqlite != nil {
+		return s.sqlite.saveTask(ctx, row)
+	}
 	if len(row.Input) == 0 {
 		row.Input = json.RawMessage(`{}`)
 	}
@@ -126,6 +135,9 @@ func (s *Store) SaveTask(ctx context.Context, row TaskRow) error {
 // ListTasks returns a session's tasks in creation order. liveOnly restricts the
 // result to schedulable states.
 func (s *Store) ListTasks(ctx context.Context, tenantID, sessionID uuid.UUID, liveOnly bool) ([]TaskRow, error) {
+	if s.sqlite != nil {
+		return s.sqlite.listTasks(ctx, tenantID, sessionID, liveOnly)
+	}
 	q := `SELECT tenant_id, session_id, task_id, kind, version,
 	             COALESCE(input, '{}'::jsonb), checkpoint, outcome, status, owner, restarts,
 	             started_at, ended_at, abort_requested, background, abandon_on_restart,
@@ -476,6 +488,9 @@ type taskCardQuerier interface {
 // When the deployment carries the RLS tenant pool the read runs inside a
 // tenant-scoped transaction: the tenant predicate and the policy both apply.
 func (s *Store) ListChildTaskCardRows(ctx context.Context, tenantID, parentSessionID uuid.UUID, limit int, afterUpdatedAt *time.Time, afterTaskID *uuid.UUID) ([]TaskCardRow, error) {
+	if s.sqlite != nil {
+		return s.sqlite.listChildTaskCardRows(ctx, tenantID, parentSessionID, limit, afterUpdatedAt, afterTaskID)
+	}
 	if limit <= 0 {
 		limit = 1
 	}
@@ -544,6 +559,9 @@ func (s *Store) ListSessionTaskAttachmentEventRows(ctx context.Context, tenantID
 }
 
 func (s *Store) listSessionTaskEventRows(ctx context.Context, tenantID, sessionID uuid.UUID, kindFilter string, limit int) ([]TaskEventRow, error) {
+	if s.sqlite != nil {
+		return s.sqlite.listSessionTaskEventRows(ctx, tenantID, sessionID, kindFilter, limit)
+	}
 	columns := `tenant_id, session_id, seq, task_id, kind, payload, created_at`
 	q := `SELECT ` + columns + ` FROM task_events
 	       WHERE tenant_id=$1 AND session_id=$2` + kindFilter
@@ -579,6 +597,9 @@ func (s *Store) listSessionTaskEventRows(ctx context.Context, tenantID, sessionI
 
 // ListTaskEventRows returns the events of one card in ledger order.
 func (s *Store) ListTaskEventRows(ctx context.Context, tenantID, sessionID, taskID uuid.UUID) ([]TaskEventRow, error) {
+	if s.sqlite != nil {
+		return s.sqlite.listTaskEventRows(ctx, tenantID, sessionID, taskID)
+	}
 	rows, err := s.pool.Query(ctx,
 		`SELECT tenant_id, session_id, seq, task_id, kind, payload, created_at
 		   FROM task_events WHERE tenant_id=$1 AND session_id=$2 AND task_id=$3
@@ -632,6 +653,9 @@ func (s *Store) UpsertTaskCardRow(ctx context.Context, row TaskCardRow) error {
 // InsertTaskEventRow records the projection row of one already-committed
 // ledger event. Repeats are no-ops (the primary key is the ledger sequence).
 func (s *Store) InsertTaskEventRow(ctx context.Context, row TaskEventRow) error {
+	if s.sqlite != nil {
+		return s.sqlite.insertTaskEventRow(ctx, row)
+	}
 	_, err := s.pool.Exec(ctx,
 		`INSERT INTO task_events (tenant_id, session_id, seq, task_id, kind, payload)
 		 VALUES ($1,$2,$3,$4,$5,$6)
@@ -648,6 +672,9 @@ func (s *Store) InsertTaskEventRow(ctx context.Context, row TaskEventRow) error 
 // therefore idempotent (running twice yields the same rows), and a crash can
 // leave either the old or the new projection, never a mixture.
 func (s *Store) ReplaceTaskSessionProjection(ctx context.Context, tenantID, sessionID uuid.UUID, cards []TaskCardRow, events []TaskEventRow) error {
+	if s.sqlite != nil {
+		return s.sqlite.replaceTaskSessionProjection(ctx, tenantID, sessionID, cards, events)
+	}
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("store: begin task projection tx: %w", err)
@@ -705,6 +732,9 @@ func (s *Store) ReplaceTaskSessionProjection(ctx context.Context, tenantID, sess
 // CountTaskEvents returns how many task events the projection holds for a
 // session (the consistency test compares it with the ledger count).
 func (s *Store) CountTaskEvents(ctx context.Context, tenantID, sessionID uuid.UUID) (int, error) {
+	if s.sqlite != nil {
+		return s.sqlite.countTaskEvents(ctx, tenantID, sessionID)
+	}
 	var count int
 	if err := s.pool.QueryRow(ctx,
 		`SELECT count(*) FROM task_events WHERE tenant_id=$1 AND session_id=$2`,

@@ -49,6 +49,9 @@ type ByteUsageRecord struct {
 // AppendByteUsage records one byte event. It reports whether a new row was
 // written: a duplicate dedupe key is idempotent and returns false.
 func (s *Store) AppendByteUsage(ctx context.Context, record ByteUsageRecord) (bool, error) {
+	if s.sqlite != nil {
+		return s.sqlite.appendByteUsage(ctx, record)
+	}
 	if record.TenantID == uuid.Nil {
 		return false, errors.New("store: usage event needs a tenant")
 	}
@@ -96,6 +99,9 @@ type ByteUsageTotals struct {
 // SumByteUsage aggregates the byte events by kind, optionally narrowed to a
 // time window. The tenant id is always required.
 func (s *Store) SumByteUsage(ctx context.Context, query ByteUsageQuery) ([]ByteUsageTotals, error) {
+	if s.sqlite != nil {
+		return s.sqlite.sumByteUsage(ctx, query)
+	}
 	conditions := []string{"tenant_id = $1"}
 	args := []any{query.TenantID}
 	add := func(condition string, value any) {
@@ -136,10 +142,14 @@ func (s *Store) SumByteUsage(ctx context.Context, query ByteUsageQuery) ([]ByteU
 }
 
 // TenantStoredBytes reports the tenant's current stored bytes (the storage
-// quota input): the sum of complete blob sizes. It is a live measurement, not a
-// ledger sum: deleting a blob releases its quota, which a monotonic counter
+// quota input): the sum of blob row sizes. An upload counts once its metadata
+// row exists, whether or not it is complete; deleting a blob releases its
+// quota. It is a live measurement, not a ledger sum, which a monotonic counter
 // could not express.
 func (s *Store) TenantStoredBytes(ctx context.Context, tenantID uuid.UUID) (int64, error) {
+	if s.sqlite != nil {
+		return s.sqlite.tenantStoredBytes(ctx, tenantID)
+	}
 	var total int64
 	if err := s.pool.QueryRow(ctx,
 		`SELECT COALESCE(SUM(size), 0) FROM blobs WHERE tenant_id = $1`, tenantID).Scan(&total); err != nil {

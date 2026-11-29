@@ -17,9 +17,11 @@ package sqliteadapter
 //   - UUIDs and JSON documents are TEXT (SQLite has no uuid/jsonb type).
 //   - Every time column is INTEGER Unix microseconds. Names that end in _at are
 //     timestamps; nothing stores time as TEXT or as a time.Time.
-//   - Every tenant-owned table carries tenant_id first in its primary key and
-//     in every index that serves a tenant-scoped read. SQLite has no RLS, so
-//     the repository predicate is the isolation boundary.
+//   - Every tenant-owned table filters tenant_id in its queries and carries it
+//     first in each composite primary/unique key and tenant-scoped index.
+//     `tenant_usage` is an append-only ledger with an autoincrement row id; its
+//     queries still filter tenant_id. SQLite has no RLS, so the repository
+//     predicate is the isolation boundary.
 //   - There are no PostgreSQL-only constructs: no arrays, no jsonb operators,
 //     no make_interval, no advisory locks, no triggers.
 
@@ -62,10 +64,11 @@ var controlSpec = schemaSpec{
 var tenantSpec = schemaSpec{
 	name:          "tenant",
 	applicationID: 0x4B454C54, // "KELT"
-	version:       2,
+	version:       3,
 	migrations: []migration{
 		{version: 1, statements: tenantSchemaV1},
 		{version: 2, statements: tenantSchemaV2},
+		{version: 3, statements: tenantSchemaV3},
 	},
 	requiredTables: []string{
 		"schema_migrations",
@@ -77,6 +80,12 @@ var tenantSpec = schemaSpec{
 		"submissions",
 		"task_cards",
 		"runs",
+		"blobs",
+		"blob_chunks",
+		"blob_refs",
+		"tenant_usage",
+		"tasks",
+		"task_events",
 	},
 }
 
@@ -333,4 +342,151 @@ var tenantSchemaV2 = []string{
 	`CREATE INDEX IF NOT EXISTS runs_queued_fifo
 		ON runs (tenant_id, queue_seq)
 		WHERE status = 'queued'`,
+}
+
+// tenantSchemaV3 adds the blob store, the byte-usage ledger, the durable task
+// state machine and the task-event projection to the tenant file.
+//
+// Blobs mirror PostgreSQL's three tables and their admission rules:
+//
+//   - blobs: one metadata row per (tenant, blob) plus a unique (tenant, sha256)
+//     dedupe key. storage_kind is 1=pg_chunked / 2=local_cas and lane_class is
+//     1=small / 2=large, exactly the PostgreSQL vocabulary. sha256 is BLOB
+//     because it is raw digest bytes, not text.
+//   - blob_chunks: 64KiB chunk rows keyed by (tenant, blob, seq). No foreign key
+//     to blobs: the sweeper deletes metadata before the bytes it describes.
+//   - blob_refs: one row per (blob, session, event seq), so a replayed event
+//     cannot increment ref_count twice. The composite foreign key to blobs is
+//     the PostgreSQL ON DELETE CASCADE backstop; SQLite writer serialization
+//     means the tolerated PostgreSQL KEY SHARE race cannot happen here.
+//
+// tenant_usage carries the two objective byte facts CompleteBlob records
+// (storage_bytes for every blob, image_bytes for images). The dedupe index
+// mirrors PostgreSQL's partial unique index, and the CHECK constraints mirror
+// its kind/quantity constraints.
+//
+// tasks is the durable task state machine (internal/durable): status is plain
+// TEXT like PostgreSQL (no CHECK), state is the legacy checkpoint envelope kept
+// for shape parity, and every nullable field is nullable here too. task_events
+// is the task.* ledger projection: (tenant, session, seq) is the identity and
+// payload is a JSON document in TEXT.
+//
+// These statements are deliberately CREATE TABLE without IF NOT EXISTS: an
+// official version-2 tenant file cannot contain these names, so an ad-hoc table
+// with one of them is refused by the migration instead of being silently
+// adopted with the wrong columns.
+var tenantSchemaV3 = []string{
+	`CREATE TABLE blobs (
+		tenant_id        TEXT NOT NULL,
+		blob_id          TEXT NOT NULL,
+		sha256           BLOB NOT NULL,
+		size             INTEGER NOT NULL,
+		mime             TEXT NOT NULL,
+		storage_kind     INTEGER NOT NULL,
+		lane_class       INTEGER NOT NULL,
+		ref_count        INTEGER NOT NULL DEFAULT 0,
+		complete         INTEGER NOT NULL DEFAULT 0 CHECK (complete IN (0, 1)),
+		expires_at       INTEGER,
+		created_at       INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		thumb_status     TEXT NOT NULL DEFAULT 'none'
+		                 CHECK (thumb_status IN ('none', 'pending', 'ready', 'failed')),
+		thumb_blob_id    TEXT,
+		thumb_updated_at INTEGER,
+		PRIMARY KEY (tenant_id, blob_id),
+		UNIQUE (tenant_id, sha256)
+	)`,
+
+	// The sweeper scans unreferenced expired rows; the thumbnail generator scans
+	// pending rows in upload order. Both lead with tenant_id so one tenant's
+	// scan never touches another tenant's index range.
+	`CREATE INDEX blobs_expiry
+		ON blobs (tenant_id, expires_at)
+		WHERE ref_count = 0`,
+
+	`CREATE INDEX blobs_thumb_pending
+		ON blobs (tenant_id, created_at)
+		WHERE thumb_status = 'pending'`,
+
+	`CREATE TABLE blob_chunks (
+		tenant_id TEXT NOT NULL,
+		blob_id   TEXT NOT NULL,
+		seq       INTEGER NOT NULL,
+		bytes     BLOB NOT NULL,
+		PRIMARY KEY (tenant_id, blob_id, seq)
+	)`,
+
+	`CREATE TABLE blob_refs (
+		tenant_id  TEXT NOT NULL,
+		blob_id    TEXT NOT NULL,
+		session_id TEXT NOT NULL,
+		event_seq  INTEGER NOT NULL,
+		created_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		PRIMARY KEY (tenant_id, blob_id, session_id, event_seq),
+		FOREIGN KEY (tenant_id, blob_id) REFERENCES blobs (tenant_id, blob_id) ON DELETE CASCADE
+	)`,
+
+	`CREATE TABLE tenant_usage (
+		usage_id    INTEGER PRIMARY KEY AUTOINCREMENT,
+		tenant_id   TEXT NOT NULL,
+		kind        TEXT NOT NULL,
+		quantity    INTEGER NOT NULL,
+		source      TEXT NOT NULL DEFAULT '',
+		session_id  TEXT,
+		blob_id     TEXT,
+		dedupe_key  TEXT,
+		recorded_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		CHECK (kind IN ('image_bytes', 'storage_bytes')),
+		CHECK (quantity >= 0)
+	)`,
+
+	`CREATE UNIQUE INDEX tenant_usage_dedupe
+		ON tenant_usage (tenant_id, kind, dedupe_key)
+		WHERE dedupe_key IS NOT NULL`,
+
+	`CREATE INDEX tenant_usage_by_tenant_time
+		ON tenant_usage (tenant_id, recorded_at DESC)`,
+
+	`CREATE INDEX tenant_usage_by_kind
+		ON tenant_usage (tenant_id, kind, recorded_at DESC)`,
+
+	`CREATE TABLE tasks (
+		tenant_id          TEXT NOT NULL,
+		session_id         TEXT NOT NULL,
+		task_id            TEXT NOT NULL,
+		kind               TEXT NOT NULL,
+		state              TEXT NOT NULL DEFAULT '{}',
+		restarts           INTEGER NOT NULL DEFAULT 0,
+		created_at         INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		updated_at         INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		version            INTEGER NOT NULL DEFAULT 1,
+		input              TEXT NOT NULL DEFAULT '{}',
+		checkpoint         TEXT,
+		outcome            TEXT,
+		status             TEXT NOT NULL DEFAULT 'pending',
+		owner              TEXT,
+		started_at         INTEGER,
+		ended_at           INTEGER,
+		abort_requested    INTEGER NOT NULL DEFAULT 0 CHECK (abort_requested IN (0, 1)),
+		background         INTEGER NOT NULL DEFAULT 0 CHECK (background IN (0, 1)),
+		abandon_on_restart INTEGER NOT NULL DEFAULT 0 CHECK (abandon_on_restart IN (0, 1)),
+		PRIMARY KEY (tenant_id, session_id, task_id)
+	)`,
+
+	`CREATE INDEX tasks_live
+		ON tasks (tenant_id, session_id, status)
+		WHERE status IN ('pending', 'running', 'waiting', 'sleeping', 'completing')`,
+
+	`CREATE TABLE task_events (
+		tenant_id  TEXT NOT NULL,
+		session_id TEXT NOT NULL,
+		seq        INTEGER NOT NULL,
+		task_id    TEXT NOT NULL,
+		kind       TEXT NOT NULL,
+		payload    TEXT NOT NULL DEFAULT '{}',
+		created_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		PRIMARY KEY (tenant_id, session_id, seq)
+	)`,
+
+	`CREATE INDEX task_events_task
+		ON task_events (tenant_id, task_id, seq)`,
 }

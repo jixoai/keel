@@ -70,6 +70,9 @@ var ErrIncompleteBlob = errors.New("store: blob incomplete")
 // the same sha256, the existing blob_id is returned with existing=true and no
 // new rows are written (content dedupe).
 func (s *Store) CreateBlob(ctx context.Context, tenantID uuid.UUID, blobID uuid.UUID, sum []byte, size int64, mime string, storage int16) (uuid.UUID, bool, error) {
+	if s.sqlite != nil {
+		return s.sqlite.createBlob(ctx, tenantID, blobID, sum, size, mime, storage)
+	}
 	lane := LaneSmall
 	if size >= 1<<20 {
 		lane = LaneLarge
@@ -96,6 +99,9 @@ func (s *Store) CreateBlob(ctx context.Context, tenantID uuid.UUID, blobID uuid.
 // AppendChunk writes one chunk. Chunks must be written in order; a retry of the
 // same seq is idempotent.
 func (s *Store) AppendChunk(ctx context.Context, tenantID, blobID uuid.UUID, seq int32, data []byte) error {
+	if s.sqlite != nil {
+		return s.sqlite.appendChunk(ctx, tenantID, blobID, seq, data)
+	}
 	_, err := s.pool.Exec(ctx,
 		`INSERT INTO blob_chunks (tenant_id, blob_id, seq, bytes)
 		 VALUES ($1, $2, $3, $4)
@@ -125,6 +131,9 @@ func (s *Store) AppendChunk(ctx context.Context, tenantID, blobID uuid.UUID, seq
 // under parallel test packages). Updating first, then reading the row, gives a
 // single deterministic lock order per blob.
 func (s *Store) CompleteBlob(ctx context.Context, tenantID, blobID uuid.UUID, chunks int32) error {
+	if s.sqlite != nil {
+		return s.sqlite.completeBlob(ctx, tenantID, blobID, chunks)
+	}
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("store: complete blob: %w", err)
@@ -171,6 +180,9 @@ func (s *Store) CompleteBlob(ctx context.Context, tenantID, blobID uuid.UUID, ch
 
 // BlobMetaOf reads blob metadata.
 func (s *Store) BlobMetaOf(ctx context.Context, tenantID, blobID uuid.UUID) (BlobMeta, error) {
+	if s.sqlite != nil {
+		return s.sqlite.blobMetaOf(ctx, tenantID, blobID)
+	}
 	var m BlobMeta
 	err := s.pool.QueryRow(ctx,
 		`SELECT tenant_id, blob_id, sha256, size, mime, storage_kind, lane_class,
@@ -200,6 +212,9 @@ type ChunkBatch struct {
 // bytes are copied out of pgx's buffers before the connection is released, so
 // the caller may write them slowly without pinning a backend.
 func (s *Store) ReadChunkBatch(ctx context.Context, tenantID, blobID uuid.UUID, fromSeq int32, n int, dst []byte) (ChunkBatch, error) {
+	if s.sqlite != nil {
+		return s.sqlite.readChunkBatch(ctx, tenantID, blobID, fromSeq, n, dst)
+	}
 	if n <= 0 || n > 16 {
 		n = 1
 	}
@@ -229,6 +244,9 @@ func (s *Store) ReadChunkBatch(ctx context.Context, tenantID, blobID uuid.UUID, 
 
 // ReadChunkAt reads a single chunk (for random access / small previews).
 func (s *Store) ReadChunkAt(ctx context.Context, tenantID, blobID uuid.UUID, seq int32) ([]byte, error) {
+	if s.sqlite != nil {
+		return s.sqlite.readChunkAt(ctx, tenantID, blobID, seq)
+	}
 	var b []byte
 	err := s.pool.QueryRow(ctx,
 		`SELECT bytes FROM blob_chunks WHERE tenant_id = $1 AND blob_id = $2 AND seq = $3`,

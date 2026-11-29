@@ -80,6 +80,9 @@ func addRef(ctx context.Context, q execer, tenantID, blobID, sessionID uuid.UUID
 // therefore runs inside a savepoint; a lost race rolls back to that savepoint
 // (leaving the event transaction healthy) and reports success with zero refs.
 func (s *Store) AddRefTx(ctx context.Context, tx storage.Tx, tenantID, blobID, sessionID uuid.UUID, eventSeq int64) error {
+	if s.sqlite != nil || s.backend == BackendSQLite {
+		return fmt.Errorf("%w: blob references inside a caller transaction require a PostgreSQL savepoint; SQLite records them in its own tenant transaction (AddRef)", ErrUnsupported)
+	}
 	sp, err := tx.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("store: add blob ref savepoint: %w", err)
@@ -107,6 +110,9 @@ func (s *Store) AddRefTx(ctx context.Context, tx storage.Tx, tenantID, blobID, s
 // crash cannot commit an event without its refs. A lost FK race is a nil no-op:
 // the implicit statement transaction is discarded, nothing to clean up.
 func (s *Store) AddRef(ctx context.Context, tenantID, blobID, sessionID uuid.UUID, eventSeq int64) error {
+	if s.sqlite != nil {
+		return s.sqlite.addRef(ctx, tenantID, blobID, sessionID, eventSeq)
+	}
 	err := addRef(ctx, s.pool, tenantID, blobID, sessionID, eventSeq)
 	if errors.Is(err, errBlobRefGone) {
 		return nil

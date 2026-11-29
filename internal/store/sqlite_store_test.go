@@ -802,8 +802,10 @@ func TestSQLiteUnsupportedFailsClosed(t *testing.T) {
 		}
 	}
 
-	// Run/queue/lease methods are supported now; supervisor event-JSON counters
-	// and the kernel's fenced lease/placement paths remain fail-closed.
+	// Run/queue/lease, blob and durable-task methods are supported now; the
+	// supervisor event-JSON counters, kernel fenced lease/placement paths,
+	// in-transaction blob references and the still-unported domains remain
+	// fail-closed.
 	if err := st.EnqueueRun(ctx, tenant, session); err != nil {
 		t.Fatalf("EnqueueRun = %v, want supported", err)
 	}
@@ -812,6 +814,12 @@ func TestSQLiteUnsupportedFailsClosed(t *testing.T) {
 	}
 	if _, err := st.ResumeAttemptCount(ctx, tenant, session); !errors.Is(err, ErrUnsupported) {
 		t.Fatalf("ResumeAttemptCount = %v, want ErrUnsupported", err)
+	}
+	if err := st.AddRefTx(ctx, nil, tenant, uuid.New(), session, 1); !errors.Is(err, ErrUnsupported) {
+		t.Fatalf("AddRefTx = %v, want ErrUnsupported", err)
+	}
+	if _, err := st.GetTenantQuota(ctx, tenant); !errors.Is(err, ErrUnsupported) {
+		t.Fatalf("GetTenantQuota = %v, want ErrUnsupported", err)
 	}
 	if _, err := st.ArchiveSession(ctx, tenant, session); !errors.Is(err, ErrUnsupported) {
 		t.Fatalf("ArchiveSession = %v, want ErrUnsupported", err)
@@ -822,7 +830,6 @@ func TestSQLiteUnsupportedFailsClosed(t *testing.T) {
 	if _, err := st.PruneCheckpoints(ctx, tenant, session, 1, time.Hour); !errors.Is(err, ErrUnsupported) {
 		t.Fatalf("PruneCheckpoints = %v, want ErrUnsupported", err)
 	}
-	assertUnsupported("ReplaceTaskSessionProjection", st.ReplaceTaskSessionProjection(ctx, tenant, session, nil, nil))
 	if err := st.CreateOwnedSession(ctx, SessionOwnership{
 		TenantID: tenant, SessionID: uuid.New(), BotID: "bot",
 		AccountID: uuid.New(), CreatedByAccountID: uuid.New(),
@@ -837,9 +844,6 @@ func TestSQLiteUnsupportedFailsClosed(t *testing.T) {
 	}
 	if _, _, err := st.Submit(ctx, tenant, "request", session, uuid.New()); !errors.Is(err, ErrUnsupported) {
 		t.Fatalf("Submit = %v, want ErrUnsupported", err)
-	}
-	if _, err := st.ListTaskEventRows(ctx, tenant, session, uuid.New()); !errors.Is(err, ErrUnsupported) {
-		t.Fatalf("ListTaskEventRows = %v, want ErrUnsupported", err)
 	}
 	assertUnsupported("ApplyRLS", st.ApplyRLS(ctx))
 	if err := st.TenantScoped(ctx, tenant, func(TenantTx) error { return nil }); !errors.Is(err, ErrUnsupported) {

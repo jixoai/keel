@@ -503,6 +503,177 @@ func TestTenantSchemaUpgradesFromV1(t *testing.T) {
 	}
 }
 
+func TestTenantSchemaUpgradesFromV2(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "v2.db")
+	raw, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := raw.ExecContext(ctx, fmt.Sprintf("PRAGMA application_id = %d", tenantSpec.applicationID)); err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range tenantSpec.migrations[:2] {
+		for _, statement := range m.statements {
+			if _, err := raw.ExecContext(ctx, statement); err != nil {
+				t.Fatalf("apply v%d statement: %v", m.version, err)
+			}
+		}
+		if _, err := raw.ExecContext(ctx,
+			`INSERT INTO schema_migrations (version, checksum) VALUES ($1, $2)`,
+			m.version, migrationChecksum(m)); err != nil {
+			t.Fatalf("record v%d: %v", m.version, err)
+		}
+	}
+	const tenant = "00000000-0000-0000-0000-000000000002"
+	const session = "00000000-0000-0000-0000-0000000000a2"
+	for _, statement := range []string{
+		`INSERT INTO tenant_meta (id, tenant_id) VALUES (1, '` + tenant + `')`,
+		`INSERT INTO sessions (tenant_id, session_id, next_seq) VALUES ('` + tenant + `', '` + session + `', 2)`,
+		`INSERT INTO events (tenant_id, session_id, seq, kind, payload)
+		 VALUES ('` + tenant + `', '` + session + `', 1, 'user.message', '{"text":"before-v3"}')`,
+		`INSERT INTO task_cards (tenant_id, session_id, task_id, title, status, origin, created_seq, updated_seq)
+		 VALUES ('` + tenant + `', '` + session + `', '00000000-0000-0000-0000-0000000000c2', 'old card', 'open', 'session', 1, 1)`,
+		`INSERT INTO submissions (tenant_id, request_id, session_id, submission_id)
+		 VALUES ('` + tenant + `', 'old-req', '` + session + `', '00000000-0000-0000-0000-0000000000d2')`,
+		`INSERT INTO runs (tenant_id, session_id, status, attempts)
+		 VALUES ('` + tenant + `', '` + session + `', 'pending', 2)`,
+	} {
+		if _, err := raw.ExecContext(ctx, statement); err != nil {
+			t.Fatalf("insert v2 data: %v", err)
+		}
+	}
+	if _, err := raw.ExecContext(ctx, "PRAGMA user_version = 2"); err != nil {
+		t.Fatal(err)
+	}
+	raw.Close()
+
+	db, err := Open(ctx, Config{Path: path})
+	if err != nil {
+		t.Fatalf("open v2 file: %v", err)
+	}
+	defer db.Close()
+	if err := db.CheckReady(ctx); err != nil {
+		t.Fatalf("ready after v3 upgrade: %v", err)
+	}
+	var version int64
+	if err := db.QueryRow(ctx, "PRAGMA user_version").Scan(&version); err != nil {
+		t.Fatal(err)
+	}
+	if version != 3 {
+		t.Fatalf("user_version after upgrade = %d, want 3", version)
+	}
+	var stored string
+	if err := db.QueryRow(ctx,
+		`SELECT checksum FROM schema_migrations WHERE version = 3`).Scan(&stored); err != nil {
+		t.Fatalf("v3 ledger row: %v", err)
+	}
+	if want := migrationChecksum(tenantSpec.migrations[2]); stored != want {
+		t.Fatalf("v3 checksum = %s, want %s", stored, want)
+	}
+	var ledger int64
+	if err := db.QueryRow(ctx, `SELECT count(*) FROM schema_migrations`).Scan(&ledger); err != nil {
+		t.Fatal(err)
+	}
+	if ledger != 3 {
+		t.Fatalf("schema_migrations rows = %d, want 3", ledger)
+	}
+
+	// Old rows survive the append-only migration untouched.
+	var (
+		nextSeq  int64
+		payload  string
+		card     string
+		request  string
+		attempts int64
+	)
+	if err := db.QueryRow(ctx,
+		`SELECT next_seq FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
+		tenant, session).Scan(&nextSeq); err != nil {
+		t.Fatalf("session after upgrade: %v", err)
+	}
+	if nextSeq != 2 {
+		t.Fatalf("session next_seq = %d, want 2", nextSeq)
+	}
+	if err := db.QueryRow(ctx,
+		`SELECT payload FROM events WHERE tenant_id = $1 AND session_id = $2 AND seq = 1`,
+		tenant, session).Scan(&payload); err != nil {
+		t.Fatalf("event after upgrade: %v", err)
+	}
+	if payload != `{"text":"before-v3"}` {
+		t.Fatalf("event payload = %q", payload)
+	}
+	if err := db.QueryRow(ctx,
+		`SELECT title FROM task_cards WHERE tenant_id = $1`, tenant).Scan(&card); err != nil {
+		t.Fatalf("task card after upgrade: %v", err)
+	}
+	if card != "old card" {
+		t.Fatalf("task card title = %q", card)
+	}
+	if err := db.QueryRow(ctx,
+		`SELECT request_id FROM submissions WHERE tenant_id = $1`, tenant).Scan(&request); err != nil {
+		t.Fatalf("submission after upgrade: %v", err)
+	}
+	if request != "old-req" {
+		t.Fatalf("submission request = %q", request)
+	}
+	if err := db.QueryRow(ctx,
+		`SELECT attempts FROM runs WHERE tenant_id = $1`, tenant).Scan(&attempts); err != nil {
+		t.Fatalf("run after upgrade: %v", err)
+	}
+	if attempts != 2 {
+		t.Fatalf("run attempts = %d, want 2", attempts)
+	}
+
+	// Every v3 table exists and starts empty for a v2 file.
+	for _, table := range []string{"blobs", "blob_chunks", "blob_refs", "tenant_usage", "tasks", "task_events"} {
+		var rows int64
+		if err := db.QueryRow(ctx, `SELECT count(*) FROM `+table).Scan(&rows); err != nil {
+			t.Fatalf("%s after upgrade: %v", table, err)
+		}
+		if rows != 0 {
+			t.Fatalf("%s rows after upgrade = %d, want 0", table, rows)
+		}
+	}
+}
+
+// TestTenantSchemaRefusesAdHocV3Table pins the migration's refusal to adopt an
+// ad-hoc table that happens to carry a v3 name: the v3 statements are plain
+// CREATE TABLE, so an unknown layout fails instead of being silently kept.
+func TestTenantSchemaRefusesAdHocV3Table(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "adhoc-v2.db")
+	raw, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := raw.ExecContext(ctx, fmt.Sprintf("PRAGMA application_id = %d", tenantSpec.applicationID)); err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range tenantSpec.migrations[:2] {
+		for _, statement := range m.statements {
+			if _, err := raw.ExecContext(ctx, statement); err != nil {
+				t.Fatalf("apply v%d statement: %v", m.version, err)
+			}
+		}
+	}
+	if _, err := raw.ExecContext(ctx, `CREATE TABLE blobs (payload TEXT)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := raw.ExecContext(ctx, "PRAGMA user_version = 2"); err != nil {
+		t.Fatal(err)
+	}
+	raw.Close()
+
+	_, err = Open(ctx, Config{Path: path})
+	if err == nil {
+		t.Fatal("opening a v2 file with an ad-hoc blobs table succeeded; want a refused migration")
+	}
+	if !strings.Contains(err.Error(), "already exists") {
+		t.Fatalf("migration error = %v, want an already-exists refusal", err)
+	}
+}
+
 func TestSchemaContainsNoPostgresOnlyConstructs(t *testing.T) {
 	forbidden := []string{
 		"jsonb", "timestamptz", "bigserial", "::", "DO $$", "make_interval",
