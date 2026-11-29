@@ -70,13 +70,15 @@ type Config struct {
 	// Zero uses 5s. Ignored by PostgreSQL. When it expires the adapter returns
 	// ErrTransient rather than waiting forever.
 	SQLiteBusyTimeout time.Duration
-	// SQLiteSynchronous selects SQLite's synchronous policy: OFF, NORMAL,
-	// FULL or EXTRA. Zero uses NORMAL (WAL+NORMAL survives a process restart;
-	// FULL adds power-loss durability). Ignored by PostgreSQL.
+	// SQLiteSynchronous selects SQLite's synchronous policy: NORMAL, FULL or
+	// EXTRA. Zero uses NORMAL (WAL+NORMAL survives a process restart; FULL adds
+	// power-loss durability). OFF is refused because it would make the Durable
+	// capability false. Ignored by PostgreSQL.
 	SQLiteSynchronous string
 	// SQLiteTenantDir is the directory holding one file per tenant. Zero uses
-	// "<control-db directory>/tenants". The control database is the file named
-	// by DSN; sessions/events/checkpoints/tasks live in the tenant files.
+	// "<control-db-path>.tenants" (control-specific, so two control databases in
+	// one directory never share tenant files). The control database is the file
+	// named by DSN; sessions/events/checkpoints/tasks live in the tenant files.
 	SQLiteTenantDir string
 	// SQLiteMaxOpenTenants bounds open tenant files. Zero uses 16. Idle files
 	// are closed by the LRU janitor; busy files are never evicted.
@@ -84,6 +86,10 @@ type Config struct {
 	// SQLiteTenantIdleTimeout closes a tenant file idle for this long. Zero
 	// uses 5m.
 	SQLiteTenantIdleTimeout time.Duration
+	// SQLiteTenantConns bounds each tenant file's database/sql pool. Zero uses
+	// 2; values above 2 are clamped to 2 so the process-level FD/page-cache
+	// cost stays bounded by the LRU.
+	SQLiteTenantConns int
 	// PluginTenant, when set, adopts legacy deployment-level plugin rows into
 	// this tenant during Migrate. `keel serve` passes its KEEL_SERVE_TENANT so an
 	// upgrade moves the old inventory into the tenant view instead of failing.
@@ -128,6 +134,10 @@ type Store struct {
 	// ErrUnsupported. The interface hides the modernc-backed implementation from
 	// the default PostgreSQL build (see sqlite_subset.go).
 	sqlite sqliteSubset
+	// closeErr records adapter close/checkpoint failures. Close has no return
+	// value (the public API predates this), so callers that need the signal use
+	// CloseError after Close.
+	closeErr error
 	// observer, when set, receives the kind of every committed event. It is an
 	// observability seam (metrics), not durable state; nil disables it.
 	observer atomic.Pointer[EventObserver]
@@ -281,8 +291,11 @@ func (s *Store) openTenantPool(ctx context.Context, cfg Config) error {
 // Close releases the adapter handles. Only the handles this backend opened are
 // non-nil.
 func (s *Store) Close() {
+	var errs []error
 	if s.sqlite != nil {
-		s.sqlite.close()
+		if err := s.sqlite.close(); err != nil {
+			errs = append(errs, err)
+		}
 	}
 	if s.tenantPool != nil {
 		s.tenantPool.Close()
@@ -293,7 +306,13 @@ func (s *Store) Close() {
 	if s.pool != nil {
 		s.pool.Close()
 	}
+	s.closeErr = errors.Join(errs...)
 }
+
+// CloseError reports adapter close/checkpoint failures observed by Close. It is
+// nil for PostgreSQL (whose pool Close has no error) and for a clean SQLite
+// shutdown. It is safe to call after Close; calling it before Close reports nil.
+func (s *Store) CloseError() error { return s.closeErr }
 
 // Pool exposes the underlying PostgreSQL pool for the legacy callers that still
 // need pgx specifics (the kernel log store, the superagent/notify/approval
@@ -586,7 +605,30 @@ func (s *Store) AppendEventDedup(ctx context.Context, tenantID, sessionID uuid.U
 		return 0, false, fmt.Errorf("store: marshal event: %w", err)
 	}
 	if s.sqlite != nil {
-		return s.sqlite.appendEvent(ctx, tenantID, sessionID, kind, raw, dedupeKey)
+		// Parity with the PostgreSQL retry loop: a bounded retry on the
+		// normalized transient class (SQLite busy/locked after busy_timeout),
+		// then the typed error. The observer fires only for a newly inserted
+		// event, after commit.
+		var lastErr error
+		for attempt := 0; attempt < 4; attempt++ {
+			seq, inserted, err := s.sqlite.appendEvent(ctx, tenantID, sessionID, kind, raw, dedupeKey)
+			if err == nil {
+				if inserted {
+					s.notifyEvent(kind)
+				}
+				return seq, inserted, nil
+			}
+			lastErr = err
+			if !isRetryableTx(err) {
+				return 0, false, err
+			}
+			select {
+			case <-ctx.Done():
+				return 0, false, ctx.Err()
+			case <-time.After(time.Duration(10+attempt*20) * time.Millisecond):
+			}
+		}
+		return 0, false, lastErr
 	}
 	var lastErr error
 	for attempt := 0; attempt < 4; attempt++ {

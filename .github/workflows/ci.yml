@@ -58,6 +58,16 @@ jobs:
         run: go test -race -p 1 ./...
       - name: go build
         run: go build ./...
+      # SQLite is a build-tagged lite backend. Compile and test it explicitly so
+      # a tagged-only regression cannot hide behind the default (PostgreSQL)
+      # build. The command tests pin that cmd/runtime and cmd/keel refuse a
+      # SQLite DSN typed instead of panicking on a nil pool.
+      - name: sqlite store subset
+        run: go test -tags sqlite ./internal/store/...
+      - name: sqlite command guards
+        run: go test -tags sqlite ./cmd/runtime ./cmd/keel -run 'SQLite|RequirePostgres'
+      - name: sqlite build
+        run: go build -tags sqlite ./...
       # The VmRSS gate is shell/Python, not covered by `go test`: run its
       # parser/sum/threshold fixtures (synthetic /proc and ps tables, no
       # processes, no network). A broken gate must not reach a delivery.

@@ -20,7 +20,7 @@ import (
 type sqliteSubset interface {
 	migrate(context.Context) error
 	checkReady(context.Context) error
-	close()
+	close() error
 
 	createTenantReport(context.Context, uuid.UUID, string) (bool, error)
 	getTenant(context.Context, uuid.UUID) (TenantRecord, bool, error)

@@ -91,9 +91,9 @@
       blob and task paths; adapter-owned, idempotent.
       **Progress (core subset, feat/storage-sqlite-core):** adapter-owned v1
       migrations (`internal/store/sqliteadapter/schema.go`) implement the
-      required multi-file layout. Control DB: `tenants` + `tenant_databases`
-      (cell, database_file, initialized). Per-tenant/cell DB:
-      `tenant_meta`, `sessions`, `events`, `checkpoints`,
+      required multi-file layout. Control DB: `schema_migrations`, `tenants` +
+      `tenant_databases` (cell, database_file, initialized). Per-tenant/cell DB:
+      `schema_migrations`, `tenant_meta`, `sessions`, `events`, `checkpoints`,
       `checkpoint_requests`, `submissions`, `task_cards`. Sessions/events/
       checkpoints/tasks/submissions for one tenant share that tenant file, so
       every supported transaction is atomic; no transaction spans files. The
@@ -101,16 +101,21 @@
       cross-opening. UUID/JSON are TEXT; every `*_at` is INTEGER Unix
       microseconds; tenant_id leads primary keys and supported indexes.
       `user_version` migrates forward only; `BEGIN IMMEDIATE` serializes
-      concurrent migration; restart is idempotent.
+      concurrent migration; `schema_migrations` stores a SHA-256 checksum of the
+      embedded migration text and is verified on every open (missing/edited
+      ledger is `ErrIncompatibleSchema`). Restart is idempotent.
       `tenant_databases.initialized=1` plus per-file `tenant_meta` refuse a
       missing/empty or mis-cataloged initialized tenant file instead of
-      creating a fresh one.
+      creating a fresh one. The default tenant directory is control-specific
+      (`<control-db-path>.tenants`); tenant connections are capped at 2 and use
+      ~2 MiB page cache per connection.
       No runs/blobs/task_events yet; the `cell` column is always 'default'
       (per-cell routing remains for 3.3-3.5).
-      Evidence: `go test -count=1 ./internal/store/sqliteadapter/...` → ok
-      0.390s, exit 0 (also `-count=20` → ok 6.082s); restart, foreign-file,
-      newer-version, control-vs-tenant identity, WAL, foreign_keys,
-      busy_timeout→ErrTransient, synchronous=NORMAL/FULL, concurrent-migration,
+      Evidence: `go test -count=1 ./internal/store/sqliteadapter/...` → ok,
+      exit 0; restart, foreign-file, newer-version, checksum-mismatch,
+      missing-ledger, control-vs-tenant identity, WAL, foreign_keys,
+      busy_timeout→ErrTransient, sub-ms busy rounding, synchronous=NORMAL/
+      FULL/OFF-refusal, connection/cache bounds, concurrent-migration,
       savepoint and no-PostgreSQL-constructs tests are in
       `sqliteadapter_test.go`.
 - [ ] 3.2 Implement the corresponding `Store` methods with explicit tenant
@@ -164,6 +169,24 @@
       file is refused while control-only readiness still passes. `keel serve
       --store sqlite` is intentionally still absent (3.4): the subset is not
       enough for the full serve graph.
+      **Review fixes (P1/P2, same branch):** first-use tenant_meta pinning is
+      idempotent (`INSERT ... ON CONFLICT(id) DO NOTHING` then compare) and
+      refuses an initialized file with no tenant_meta; `TestSQLiteConcurrent
+      ColdAcquire` (12 tenants × 8 workers) passes 20/20 on the fix and fails
+      on 148f1a4b with `UNIQUE constraint failed: tenant_meta.id`. `cmd/runtime`,
+      `keel serve` and `keel admin` select `BackendPostgres` and call
+      `Store.RequirePostgres`; SQLite DSNs fail typed, not panic (command tests).
+      Also: control-specific default tenant dir, colon-scheme rejection, LRU
+      sweep on release, 2 tenant connections/2 MiB cache, busy handles never
+      evicted, `Store.CloseError` records close/checkpoint failures, SQLite
+      observer notify, bounded transient append retry, `synchronous=OFF`
+      refusal, migration checksum ledger, CI tagged steps, kill/WAL recovery,
+      initialized-file/empty/mis-catalog refusals, cross-tenant submission read,
+      and a measured 6-FD delta for 6 tenants at cap 1. Evidence (all exit 0):
+      adapter ok 0.992s; tagged store suite ok (store 2.058s, pgadapter 0.470s,
+      sqliteadapter 0.788s, storage 0.448s); command guards ok 0.488s/0.883s;
+      targeted cold/LRU/WAL/retry `-count=10` ok 12.085s; `go vet` and `go
+      build` in both modes pass; docs/SQLITE.md and NOTICE modernc added.
 - [ ] 3.3 Replace external `*pgxpool.Pool` callers in dependency order
       (placement, kernel PG log, superagentstore, pluginstore, fileplugin,
       handoff, boardintegration) with contract ports or SQLite-capable

@@ -106,7 +106,11 @@ and `row_number` work; `$n` binds by number; the JSON `?` operator does not.
   spans files.
 - Only the control database (and any already-active tenant database) is opened
   at boot. Tenant files open lazily through a bounded, reference-counted LRU
-  that closes idle handles and never evicts a handle in use.
+  that closes idle handles and never evicts a handle in use. Tenant handles are
+  bounded to 1–2 connections and ~2 MiB page cache per connection.
+- `schema_migrations` stores the version and SHA-256 checksum of each embedded
+  migration; a missing/edited ledger or a newer/foreign schema is refused.
+  `synchronous=OFF` is refused because it would falsify `Durable=true`.
 - Readiness is the kernel-only target: control database open + schema version
   + HTTP listen. It must not block on MCP/skill/plugin discovery, tenant files
   or sidecars; those reconnect asynchronously.

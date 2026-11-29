@@ -40,6 +40,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -49,8 +50,10 @@ import (
 )
 
 type sqliteBackend struct {
-	control *sqliteadapter.DB
-	tenants *tenantDBPool
+	control   *sqliteadapter.DB
+	tenants   *tenantDBPool
+	closeOnce sync.Once
+	closeErr  error
 }
 
 var _ sqliteSubset = (*sqliteBackend)(nil)
@@ -63,9 +66,16 @@ func (b *sqliteBackend) migrate(ctx context.Context) error { return b.control.Mi
 // tenant files, MCP/skill/plugin discovery or sidecars.
 func (b *sqliteBackend) checkReady(ctx context.Context) error { return b.control.CheckReady(ctx) }
 
-func (b *sqliteBackend) close() {
-	b.tenants.close()
-	b.control.Close()
+func (b *sqliteBackend) close() error {
+	b.closeOnce.Do(func() {
+		b.tenants.close()
+		errs := b.tenants.closeErrors()
+		if err := b.control.CloseWithCheckpoint(); err != nil {
+			errs = append(errs, err)
+		}
+		b.closeErr = errors.Join(errs...)
+	})
+	return b.closeErr
 }
 
 // openTenantFiles is the test/evidence seam for the LRU bound.

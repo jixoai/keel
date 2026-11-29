@@ -345,7 +345,8 @@ func runServe(parent context.Context, opts serveOptions) error {
 	defer stop()
 
 	st, err := store.Open(ctx, store.Config{
-		DSN: opts.DSN,
+		DSN:     opts.DSN,
+		Backend: store.BackendPostgres,
 		// A cluster that forbids CREATE ROLE (a managed service) has to provision
 		// the tenant role out of band; KEEL_RLS=off is the explicit switch for
 		// that deployment. The default is on, because RLS is the schema contract.
@@ -356,6 +357,13 @@ func runServe(parent context.Context, opts serveOptions) error {
 	})
 	if err != nil {
 		return fmt.Errorf("open store: %w", err)
+	}
+	// The serve graph still constructs PostgreSQL-only components (kernel,
+	// placement, notify, board mounts). Refuse any non-PG backend before those
+	// are built; a nil pool must be a typed startup error, not a panic.
+	if err := st.RequirePostgres(); err != nil {
+		st.Close()
+		return fmt.Errorf("serve storage backend: %w", err)
 	}
 	defer st.Close()
 	if opts.AuthMode.usesLocalAdmin() {

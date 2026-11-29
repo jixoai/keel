@@ -107,10 +107,19 @@ func adminStore(ctx context.Context, stderr io.Writer) (*store.Store, error) {
 		}
 		fmt.Fprintf(stderr, "keel admin: no KEEL_DSN, using the local development database at %s\n", dir)
 	}
-	return store.Open(ctx, store.Config{
+	st, err := store.Open(ctx, store.Config{
 		DSN:        dsn,
+		Backend:    store.BackendPostgres,
 		DisableRLS: strings.EqualFold(strings.TrimSpace(os.Getenv("KEEL_RLS")), "off"),
 	})
+	if err != nil {
+		return nil, err
+	}
+	if err := st.RequirePostgres(); err != nil {
+		st.Close()
+		return nil, err
+	}
+	return st, nil
 }
 
 // runAdminBootstrap mints the one-time setup token for the first super admin.

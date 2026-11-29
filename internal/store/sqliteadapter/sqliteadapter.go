@@ -21,7 +21,9 @@ package sqliteadapter
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net/url"
@@ -72,18 +74,20 @@ type Config struct {
 	// Zero uses 5s. The timeout is a wait, not an unbounded retry loop; when it
 	// expires the adapter returns storage.ErrTransient.
 	BusyTimeout time.Duration
-	// Synchronous is OFF, NORMAL, FULL or EXTRA. Zero value uses NORMAL.
+	// Synchronous is NORMAL, FULL or EXTRA. Zero value uses NORMAL.
 	// WAL+NORMAL survives a process restart; use FULL for power-loss durability.
+	// OFF is refused: it would make the adapter's Durable capability a lie.
 	Synchronous string
-	// MaxOpenConns bounds the database/sql pool. Zero uses 8. Reads run
-	// concurrently under WAL; write transactions serialize on BEGIN IMMEDIATE.
+	// MaxOpenConns bounds the database/sql pool. Zero uses 8 for control
+	// databases; tenant handles are clamped by the store to 1-2 connections.
+	// Reads run concurrently under WAL; write transactions serialize on BEGIN
+	// IMMEDIATE.
 	MaxOpenConns int
 }
 
 // DB adapts one SQLite database/sql handle to storage.DB.
 type DB struct {
 	db          *sql.DB
-	path        string
 	busyTimeout time.Duration
 	syncPolicy  string
 	spec        schemaSpec
@@ -106,14 +110,21 @@ func Open(ctx context.Context, cfg Config) (*DB, error) {
 	if busy <= 0 {
 		busy = defaultBusyTimeout
 	}
+	// SQLite's busy_timeout is an integer millisecond setting; rounding down a
+	// sub-millisecond value to 0 would silently disable the wait.
+	if busy < time.Millisecond {
+		busy = time.Millisecond
+	}
 	syncPolicy := strings.ToUpper(strings.TrimSpace(cfg.Synchronous))
 	if syncPolicy == "" {
 		syncPolicy = "NORMAL"
 	}
 	switch syncPolicy {
-	case "OFF", "NORMAL", "FULL", "EXTRA":
+	case "NORMAL", "FULL", "EXTRA":
+	case "OFF":
+		return nil, fmt.Errorf("%w: SQLite synchronous=OFF is not durable; use NORMAL or FULL", storage.ErrUnsupported)
 	default:
-		return nil, fmt.Errorf("sqliteadapter: invalid synchronous policy %q (want OFF, NORMAL, FULL or EXTRA)", cfg.Synchronous)
+		return nil, fmt.Errorf("sqliteadapter: invalid synchronous policy %q (want NORMAL, FULL or EXTRA)", cfg.Synchronous)
 	}
 	maxOpen := cfg.MaxOpenConns
 	if maxOpen <= 0 {
@@ -131,7 +142,7 @@ func Open(ctx context.Context, cfg Config) (*DB, error) {
 		db.SetMaxOpenConns(maxOpen)
 		db.SetMaxIdleConns(maxOpen)
 		db.SetConnMaxLifetime(0)
-		d := &DB{db: db, path: path, busyTimeout: busy, syncPolicy: syncPolicy, spec: spec}
+		d := &DB{db: db, busyTimeout: busy, syncPolicy: syncPolicy, spec: spec}
 		lastErr = d.initialize(ctx)
 		if lastErr == nil {
 			return d, nil
@@ -165,9 +176,6 @@ func (d *DB) initialize(ctx context.Context) error {
 	}
 	return d.Migrate(ctx)
 }
-
-// Path returns the absolute database path.
-func (d *DB) Path() string { return d.path }
 
 // Capabilities implements storage.DB.
 func (d *DB) Capabilities() storage.Capabilities { return sqliteCapabilities }
@@ -222,6 +230,35 @@ func (d *DB) Close() {
 	_ = d.db.Close()
 }
 
+// CloseWithCheckpoint checkpoints the WAL before closing and returns both the
+// checkpoint and close errors. The tenant LRU and Store.Close use it so a busy
+// checkpoint or a close failure is recorded instead of silently discarded.
+func (d *DB) CloseWithCheckpoint() error {
+	if d == nil || d.db == nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	var busy, logFrames, checkpointed int64
+	err := d.db.QueryRowContext(ctx, "PRAGMA wal_checkpoint(PASSIVE)").Scan(&busy, &logFrames, &checkpointed)
+	closeErr := d.db.Close()
+	if err != nil {
+		return errors.Join(fmt.Errorf("sqliteadapter: wal_checkpoint: %w", err), closeErr)
+	}
+	if busy != 0 {
+		return errors.Join(fmt.Errorf("sqliteadapter: wal_checkpoint busy (log=%d checkpointed=%d)", logFrames, checkpointed), closeErr)
+	}
+	return closeErr
+}
+
+// Stats exposes database/sql pool counters for bounds evidence/tests.
+func (d *DB) Stats() sql.DBStats {
+	if d == nil || d.db == nil {
+		return sql.DBStats{}
+	}
+	return d.db.Stats()
+}
+
 // Migrate applies every adapter-owned migration newer than PRAGMA
 // user_version. It runs in one BEGIN IMMEDIATE transaction, so concurrent
 // starts serialize; the second one observes the committed version and is a
@@ -269,9 +306,33 @@ func (d *DB) Migrate(ctx context.Context) error {
 				return fmt.Errorf("sqliteadapter: migrate %s v%d: %w", d.spec.name, m.version, classifySchema(err))
 			}
 		}
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO schema_migrations (version, checksum) VALUES ($1, $2)`,
+			m.version, migrationChecksum(m)); err != nil {
+			return fmt.Errorf("sqliteadapter: record %s migration v%d: %w", d.spec.name, m.version, classifySchema(err))
+		}
 		if _, err := tx.ExecContext(ctx, fmt.Sprintf("PRAGMA user_version = %d", m.version)); err != nil {
 			return fmt.Errorf("sqliteadapter: set user_version %d: %w", m.version, classifySchema(err))
 		}
+	}
+	// A file whose user_version already matches must still carry the checksum
+	// of the exact migration text this binary embeds. This catches an edited or
+	// half-replaced schema, not just a different version.
+	expected, ok := checksumForVersion(d.spec, d.spec.version)
+	if !ok {
+		return fmt.Errorf("sqliteadapter: no migration definition for %s schema v%d", d.spec.name, d.spec.version)
+	}
+	var stored string
+	if err := tx.QueryRowContext(ctx,
+		`SELECT checksum FROM schema_migrations WHERE version = $1`, d.spec.version).Scan(&stored); err != nil {
+		if errors.Is(err, ErrIncompatibleSchema) {
+			return err
+		}
+		return fmt.Errorf("%w: %s schema checksum missing for v%d: %v", ErrIncompatibleSchema, d.spec.name, d.spec.version, err)
+	}
+	if stored != expected {
+		return fmt.Errorf("%w: %s schema checksum mismatch for v%d (database %s, binary %s)",
+			ErrIncompatibleSchema, d.spec.name, d.spec.version, stored, expected)
 	}
 	if err := verifyTables(ctx, tx, d.spec.requiredTables); err != nil {
 		return err
@@ -335,9 +396,32 @@ func verifyTables(ctx context.Context, db interface {
 	return nil
 }
 
+// migrationChecksum is the durable identity of one migration definition. It is
+// stored in schema_migrations and compared on every open, so editing a
+// statement in place is refused rather than silently running against a schema
+// created from different text.
+func migrationChecksum(m migration) string {
+	h := sha256.New()
+	fmt.Fprintf(h, "v%d\n", m.version)
+	for _, statement := range m.statements {
+		h.Write([]byte(statement))
+		h.Write([]byte{0})
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+func checksumForVersion(spec schemaSpec, version int64) (string, bool) {
+	for _, m := range spec.migrations {
+		if m.version == version {
+			return migrationChecksum(m), true
+		}
+	}
+	return "", false
+}
+
 func (d *DB) verifyPragmas(ctx context.Context) error {
 	syncValue := map[string]string{
-		"OFF": "0", "NORMAL": "1", "FULL": "2", "EXTRA": "3",
+		"NORMAL": "1", "FULL": "2", "EXTRA": "3",
 	}[d.syncPolicy]
 	checks := []struct {
 		name string
@@ -347,6 +431,7 @@ func (d *DB) verifyPragmas(ctx context.Context) error {
 		{"foreign_keys", "1"},
 		{"busy_timeout", fmt.Sprintf("%d", d.busyTimeout.Milliseconds())},
 		{"synchronous", syncValue},
+		{"cache_size", "-2000"}, // ~2 MiB per connection
 	}
 	for _, check := range checks {
 		var got string
@@ -569,6 +654,7 @@ func buildDSN(path string, busy time.Duration, syncPolicy string) string {
 	q.Add("_pragma", "foreign_keys(1)")
 	q.Add("_pragma", "journal_mode(WAL)")
 	q.Add("_pragma", fmt.Sprintf("synchronous(%s)", syncPolicy))
+	q.Add("_pragma", "cache_size(-2000)")
 	q.Set("_txlock", "immediate")
 	q.Set("_time_integer_format", "unix_micro")
 	q.Set("_inttotime", "1")

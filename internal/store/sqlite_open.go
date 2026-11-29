@@ -31,7 +31,9 @@ func openSQLite(ctx context.Context, cfg Config) (*Store, error) {
 	}
 	tenantDir := cfg.SQLiteTenantDir
 	if tenantDir == "" {
-		tenantDir = filepath.Join(filepath.Dir(controlPath), "tenants")
+		// Control-specific: two control databases in one directory must not
+		// share tenant files. "<control>.tenants" is unique per control file.
+		tenantDir = controlPath + ".tenants"
 	}
 	tenantDir, err = filepath.Abs(tenantDir)
 	if err != nil {
@@ -45,6 +47,8 @@ func openSQLite(ctx context.Context, cfg Config) (*Store, error) {
 		BusyTimeout: cfg.SQLiteBusyTimeout,
 		Synchronous: cfg.SQLiteSynchronous,
 	}
+	tenantCfg := adapterCfg
+	tenantCfg.MaxOpenConns = cfg.SQLiteTenantConns
 	control, err := sqliteadapter.Open(ctx, sqliteadapter.Config{
 		Path:        controlPath,
 		Schema:      sqliteadapter.ControlSchema,
@@ -54,7 +58,7 @@ func openSQLite(ctx context.Context, cfg Config) (*Store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("store: open sqlite control database: %w", err)
 	}
-	tenants := newTenantDBPool(control, tenantDir, adapterCfg,
+	tenants := newTenantDBPool(control, tenantDir, tenantCfg,
 		cfg.SQLiteMaxOpenTenants, cfg.SQLiteTenantIdleTimeout)
 	return &Store{
 		pool:           failClosedDB{backend: BackendSQLite, caps: control.Capabilities()},

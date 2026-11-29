@@ -59,6 +59,7 @@ type tenantDBPool struct {
 	handles     map[uuid.UUID]*tenantHandle
 	lru         list.List // front = most recently used
 	closed      bool
+	closeErrs   []error
 	done        chan struct{}
 	closeOnce   sync.Once
 }
@@ -71,6 +72,12 @@ func newTenantDBPool(control *sqliteadapter.DB, dir string, template sqliteadapt
 		idleTimeout = defaultTenantIdlePeriod
 	}
 	template.Schema = sqliteadapter.TenantSchema
+	if template.MaxOpenConns <= 0 {
+		template.MaxOpenConns = 2
+	}
+	if template.MaxOpenConns > 2 {
+		template.MaxOpenConns = 2
+	}
 	p := &tenantDBPool{
 		control:     control,
 		dir:         dir,
@@ -123,7 +130,7 @@ func (p *tenantDBPool) acquire(ctx context.Context, tenantID uuid.UUID) (*sqlite
 	if err != nil {
 		return nil, nil, fmt.Errorf("store: open tenant database %s: %w", file, err)
 	}
-	if err := pinTenantIdentity(ctx, db, tenantID); err != nil {
+	if err := pinTenantIdentity(ctx, db, tenantID, initialized); err != nil {
 		db.Close()
 		return nil, nil, err
 	}
@@ -165,6 +172,9 @@ func (p *tenantDBPool) release(h *tenantHandle) {
 		h.refs--
 	}
 	p.touchLocked(h)
+	// Sweep on release as well as on open: a burst that briefly exceeded the
+	// cap must return to it as soon as the busy handles become idle.
+	p.evictLocked()
 }
 
 func (p *tenantDBPool) touchLocked(h *tenantHandle) {
@@ -241,7 +251,9 @@ func (p *tenantDBPool) removeLocked(h *tenantHandle) {
 		p.lru.Remove(h.elem)
 		h.elem = nil
 	}
-	h.db.Close()
+	if err := h.db.CloseWithCheckpoint(); err != nil {
+		p.closeErrs = append(p.closeErrs, err)
+	}
 }
 
 func (p *tenantDBPool) janitor() {
@@ -271,11 +283,19 @@ func (p *tenantDBPool) close() {
 				p.lru.Remove(h.elem)
 				h.elem = nil
 			}
-			h.db.Close()
+			if err := h.db.CloseWithCheckpoint(); err != nil {
+				p.closeErrs = append(p.closeErrs, err)
+			}
 		}
 		p.handles = make(map[uuid.UUID]*tenantHandle)
 		p.mu.Unlock()
 	})
+}
+
+func (p *tenantDBPool) closeErrors() []error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return append([]error(nil), p.closeErrs...)
 }
 
 // openCount is the test/evidence seam for the LRU bound.
@@ -285,18 +305,26 @@ func (p *tenantDBPool) openCount() int {
 	return len(p.handles)
 }
 
-// pinTenantIdentity compares the file's tenant_meta with the requested tenant.
-// A fresh file gets the row; an existing file with another id is refused, so a
-// mis-cataloged or renamed file cannot serve the wrong tenant.
-func pinTenantIdentity(ctx context.Context, db *sqliteadapter.DB, tenantID uuid.UUID) error {
+// pinTenantIdentity makes the file's tenant_meta match the requested tenant.
+// SQL is idempotent (INSERT ... ON CONFLICT(id) DO NOTHING then compare), so
+// two workers that cold-open the same file cannot turn the race into
+// ErrConflict. An initialized file with no tenant_meta is refused: adopting it
+// could serve an empty or wrong ledger.
+func pinTenantIdentity(ctx context.Context, db *sqliteadapter.DB, tenantID uuid.UUID, initialized bool) error {
+	if !initialized {
+		if _, err := db.Exec(ctx,
+			`INSERT INTO tenant_meta (id, tenant_id) VALUES (1, $1) ON CONFLICT (id) DO NOTHING`,
+			tenantID.String()); err != nil {
+			return fmt.Errorf("store: pin tenant database identity: %w", err)
+		}
+	}
 	var stored string
 	err := db.QueryRow(ctx, `SELECT tenant_id FROM tenant_meta WHERE id = 1`).Scan(&stored)
 	if errors.Is(err, ErrNotFound) {
-		if _, err := db.Exec(ctx,
-			`INSERT INTO tenant_meta (id, tenant_id) VALUES (1, $1)`, tenantID.String()); err != nil {
-			return fmt.Errorf("store: pin tenant database identity: %w", err)
+		if initialized {
+			return fmt.Errorf("store: initialized tenant database has no tenant_meta; refusing to adopt it")
 		}
-		return nil
+		return fmt.Errorf("store: tenant database has no tenant_meta after pinning")
 	}
 	if err != nil {
 		return fmt.Errorf("store: read tenant database identity: %w", err)

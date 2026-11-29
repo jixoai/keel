@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -62,6 +63,7 @@ func TestOpenAppliesPragmasAndSchema(t *testing.T) {
 		"foreign_keys": "1",
 		"busy_timeout": "2500",
 		"synchronous":  "1",
+		"cache_size":   "-2000",
 	}
 	for pragma, want := range checks {
 		var got string
@@ -155,6 +157,134 @@ func TestSynchronousPolicyIsHonoured(t *testing.T) {
 	}
 	if got != "2" {
 		t.Fatalf("PRAGMA synchronous = %q, want 2 (FULL)", got)
+	}
+}
+
+func TestOpenRejectsSynchronousOff(t *testing.T) {
+	_, err := Open(context.Background(), Config{
+		Path:        filepath.Join(t.TempDir(), "off.db"),
+		Synchronous: "OFF",
+	})
+	if !errors.Is(err, storage.ErrUnsupported) {
+		t.Fatalf("Open(synchronous=OFF) = %v, want ErrUnsupported (Durable must stay truthful)", err)
+	}
+}
+
+func TestSubMillisecondBusyTimeoutRoundsUp(t *testing.T) {
+	ctx := context.Background()
+	db, err := Open(ctx, Config{
+		Path:        filepath.Join(t.TempDir(), "busy.db"),
+		BusyTimeout: 100 * time.Microsecond,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var got string
+	if err := db.db.QueryRowContext(ctx, "PRAGMA busy_timeout").Scan(&got); err != nil {
+		t.Fatal(err)
+	}
+	if got != "1" {
+		t.Fatalf("PRAGMA busy_timeout = %q, want 1ms (sub-ms must not round to zero)", got)
+	}
+}
+
+func TestConnectionAndCacheBounds(t *testing.T) {
+	ctx := context.Background()
+	db, err := Open(ctx, Config{
+		Path:         filepath.Join(t.TempDir(), "bounds.db"),
+		MaxOpenConns: 2,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if got := db.Stats().MaxOpenConnections; got != 2 {
+		t.Fatalf("MaxOpenConnections = %d, want 2", got)
+	}
+	var cache string
+	if err := db.db.QueryRowContext(ctx, "PRAGMA cache_size").Scan(&cache); err != nil {
+		t.Fatal(err)
+	}
+	if cache != "-2000" {
+		t.Fatalf("cache_size = %q, want -2000 (~2 MiB per connection)", cache)
+	}
+	var wg sync.WaitGroup
+	errCh := make(chan error, 12)
+	for i := 0; i < 12; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			var one int
+			if err := db.QueryRow(ctx, "SELECT 1").Scan(&one); err != nil {
+				errCh <- err
+			}
+		}()
+	}
+	wg.Wait()
+	close(errCh)
+	for err := range errCh {
+		t.Fatalf("bounded query: %v", err)
+	}
+	if got := db.Stats().OpenConnections; got > 2 {
+		t.Fatalf("OpenConnections = %d, want <= 2", got)
+	}
+}
+
+func TestMigrationChecksumMismatchRefused(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "checksum.db")
+	db, err := Open(ctx, Config{Path: path, Schema: ControlSchema})
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	raw, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := raw.ExecContext(ctx, `UPDATE schema_migrations SET checksum = 'deadbeef' WHERE version = 1`); err != nil {
+		t.Fatal(err)
+	}
+	raw.Close()
+	if _, err := Open(ctx, Config{Path: path, Schema: ControlSchema}); !errors.Is(err, ErrIncompatibleSchema) {
+		t.Fatalf("checksum mismatch = %v, want ErrIncompatibleSchema", err)
+	}
+}
+
+func TestMissingMigrationLedgerRefused(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "ledger.db")
+	db, err := Open(ctx, Config{Path: path, Schema: ControlSchema})
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	raw, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := raw.ExecContext(ctx, `DROP TABLE schema_migrations`); err != nil {
+		t.Fatal(err)
+	}
+	raw.Close()
+	if _, err := Open(ctx, Config{Path: path, Schema: ControlSchema}); !errors.Is(err, ErrIncompatibleSchema) {
+		t.Fatalf("missing migration ledger = %v, want ErrIncompatibleSchema", err)
+	}
+}
+
+func TestCloseWithCheckpointSucceeds(t *testing.T) {
+	ctx := context.Background()
+	db, err := Open(ctx, Config{Path: filepath.Join(t.TempDir(), "close.db")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx,
+		`INSERT INTO tenant_meta (id, tenant_id) VALUES (1, '00000000-0000-0000-0000-000000000001')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.CloseWithCheckpoint(); err != nil {
+		t.Fatalf("CloseWithCheckpoint: %v", err)
 	}
 }
 
@@ -337,24 +467,52 @@ func TestSchemaContainsNoPostgresOnlyConstructs(t *testing.T) {
 func TestSchemaCreatesNoDuplicateObjectsOnRestart(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "idempotent.db")
+	var baseline map[string]bool
 	for i := 0; i < 3; i++ {
 		db, err := Open(ctx, Config{Path: path})
 		if err != nil {
 			t.Fatalf("open %d: %v", i, err)
 		}
-		var objects int64
-		if err := db.QueryRow(ctx,
-			`SELECT count(*) FROM sqlite_schema WHERE type IN ('table','index') AND name NOT LIKE 'sqlite_%'`).Scan(&objects); err != nil {
-			t.Fatal(err)
-		}
-		if objects == 0 {
+		objects := schemaObjects(t, db)
+		if len(objects) == 0 {
 			t.Fatal("schema was not created")
+		}
+		if !objects["table:schema_migrations"] {
+			t.Fatalf("migration ledger missing from %v", objects)
+		}
+		if baseline == nil {
+			baseline = objects
+		} else if !maps.Equal(baseline, objects) {
+			t.Fatalf("schema object set changed on restart:\nfirst: %v\nnext:  %v", baseline, objects)
 		}
 		db.Close()
 	}
 	if _, err := os.Stat(path); err != nil {
 		t.Fatalf("database file: %v", err)
 	}
+}
+
+func schemaObjects(t *testing.T, db *DB) map[string]bool {
+	t.Helper()
+	rows, err := db.Query(context.Background(),
+		`SELECT type || ':' || name FROM sqlite_schema
+		 WHERE type IN ('table','index') AND name NOT LIKE 'sqlite_%'`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	out := make(map[string]bool)
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			t.Fatal(err)
+		}
+		out[name] = true
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	return out
 }
 
 func TestBusyTimeoutIsTransient(t *testing.T) {

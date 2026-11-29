@@ -32,8 +32,15 @@
 **为什么不是每用户一个进程/容器**：2GB / 200 租户 = 每租户 10MB，Go runtime 自身就要
 10–20MB，进程模型从算术上就不可能。逻辑隔离（`tenant_id` + RLS + 配额）是唯一可行解。
 
-**为什么不是每个租户一个 SQLite**：200 个 SQLite 各有 page cache（默认 2MB→400MB），
-且无法跨用户做统一的事务/备份/配额；SQLite 的嵌入性在这个场景没有价值。Owner 2026-11-05 裁决。
+**2026-11-29 Owner 更新（SQLite lite profile）**：SQLite 采用多文件布局，
+**control DB（tenants/auth/catalog）+ 每 tenant/cell 一个 DB**，不是全局单文件；
+同租户的 session/event/checkpoint/task 行在同一文件内，事务不跨文件。只有 control DB
+在启动时打开，tenant 文件按需打开并经 LRU 回收；就绪探测只看 control DB/版本。
+该 profile 仍是 build-tagged lite 子系统（`-tags sqlite`），
+`cmd/runtime`/`keel serve` 的 PG-only 组件（kernel、placement、notify、board mount）
+尚未移植，因此命令在启动时显式拒绝 SQLite。PostgreSQL 仍是完整部署的默认后端；
+旧「不做每租户 SQLite」的 2026-11-05 判断针对的是无上限的全局 page cache/备份模型，
+已被本多文件 + LRU + 每租户 2 连接的约束取代。详见 `docs/SQLITE.md`。
 
 ## 3. 无状态执行模型（从 TS spike 继承的已验证语义）
 

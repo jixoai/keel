@@ -12,6 +12,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"runtime"
 	"strings"
 
 	"github.com/jixoai/keel/internal/store/storage"
@@ -110,7 +111,51 @@ func sqlitePathFromDSN(dsn string) (string, error) {
 	if strings.HasPrefix(strings.ToLower(raw), "file:") {
 		return "", unsupportedBackend("backend %q expects sqlite:<path> or a filesystem path, not a file: URI", BackendSQLite)
 	}
+	if scheme, ok := pathScheme(raw); ok {
+		return "", unsupportedBackend("backend %q does not accept the %q DSN scheme; use sqlite:<path> or a plain filesystem path", BackendSQLite, scheme)
+	}
 	return raw, nil
+}
+
+// pathScheme reports a scheme-like "name:" prefix that is not a Windows drive
+// path. With Backend=sqlite a bare path is accepted, but an explicit backend
+// must not silently treat "mysql:..." or "postgres:..." as a filename.
+func pathScheme(path string) (string, bool) {
+	index := strings.IndexByte(path, ':')
+	if index <= 0 {
+		return "", false
+	}
+	if runtime.GOOS == "windows" && index == 1 && isASCIIAlpha(path[0]) &&
+		(len(path) == 2 || path[2] == '\\' || path[2] == '/') {
+		return "", false
+	}
+	for _, r := range path[:index] {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9':
+		case r == '+', r == '-', r == '.':
+		default:
+			return "", false
+		}
+	}
+	return strings.ToLower(path[:index]), true
+}
+
+func isASCIIAlpha(b byte) bool {
+	return b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z'
+}
+
+// RequirePostgres reports ErrUnsupported when this Store is not backed by the
+// PostgreSQL adapter. Shipped commands that unconditionally construct PG-only
+// components (kernel.NewPG, placement, the notify hub, ...) call it right after
+// Open: Pool() is nil on SQLite, and handing that typed-nil pool to those
+// components would panic instead of failing closed. The full serve graph is
+// not ported yet (tasks 3.3/3.4), so those commands deliberately reject SQLite
+// at startup.
+func (s *Store) RequirePostgres() error {
+	if s == nil || s.Pool() == nil {
+		return fmt.Errorf("%w: this command requires the PostgreSQL backend; the full serve/runtime graph is not ported to SQLite yet", ErrUnsupported)
+	}
+	return nil
 }
 
 // failClosedDB is the operator pool of a backend whose full Store surface is

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -16,6 +17,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/jixoai/keel/internal/store/sqliteadapter"
 )
 
 func openSQLiteTestStore(t *testing.T, path string) *Store {
@@ -81,6 +84,7 @@ func TestSQLiteBackendSelection(t *testing.T) {
 		{"unknown backend", Config{Backend: Backend("mysql"), DSN: filepath.Join(t.TempDir(), "unknown.db")}},
 		{"missing backend and dsn", Config{}},
 		{"sqlite backend with postgres dsn", Config{Backend: BackendSQLite, DSN: "postgres://localhost/keel"}},
+		{"sqlite backend rejects non-sqlite scheme", Config{Backend: BackendSQLite, DSN: "mysql:keel"}},
 		{"postgres backend with sqlite dsn", Config{Backend: BackendPostgres, DSN: "sqlite:" + filepath.Join(t.TempDir(), "mismatch.db")}},
 		{"uninferable dsn", Config{DSN: "mysql://localhost/keel"}},
 	}
@@ -104,7 +108,7 @@ func TestSQLiteFileLifecycleAndRestart(t *testing.T) {
 	st := openSQLiteTestStore(t, path)
 
 	tenant, session := uuid.New(), uuid.New()
-	tenantPath := filepath.Join(filepath.Dir(path), "tenants", tenant.String()+".db")
+	tenantPath := filepath.Join(path+".tenants", tenant.String()+".db")
 	created, err := st.CreateTenantReport(ctx, tenant, "durable")
 	if err != nil || !created {
 		t.Fatalf("create tenant: created=%v err=%v", created, err)
@@ -403,7 +407,9 @@ func TestSQLiteTenantDBLRU(t *testing.T) {
 		t.Fatalf("open tenant files after cap = %d, want 1 (LRU evicts A)", n)
 	}
 	// Touching A reopens it and evicts B; the data is still durable.
-	_ = st.CreateSession(ctx, tenantA, uuid.New())
+	if err := st.CreateSession(ctx, tenantA, uuid.New()); err != nil {
+		t.Fatal(err)
+	}
 	if n := backend.openTenantFiles(); n != 1 {
 		t.Fatalf("open tenant files after touch = %d, want 1", n)
 	}
@@ -844,6 +850,9 @@ func TestSQLiteUnsupportedFailsClosed(t *testing.T) {
 	if st.Pool() != nil {
 		t.Fatal("Pool() must be nil for SQLite")
 	}
+	if err := st.RequirePostgres(); !errors.Is(err, ErrUnsupported) {
+		t.Fatalf("RequirePostgres() = %v, want ErrUnsupported", err)
+	}
 	if st.RLSEnabled() {
 		t.Fatal("RLSEnabled() must be false for SQLite")
 	}
@@ -913,4 +922,464 @@ func TestSQLiteConcurrentEventAppends(t *testing.T) {
 	if err != nil || len(events) != writers {
 		t.Fatalf("events = %d err=%v", len(events), err)
 	}
+}
+
+// TestSQLiteConcurrentColdAcquire pins the first-use race: several workers hit
+// one tenant file before it has ever been opened. tenant_meta pinning must be
+// idempotent (INSERT ... ON CONFLICT then compare), not SELECT-then-INSERT,
+// otherwise one worker sees ErrConflict on CreateSession/AppendEvent.
+func TestSQLiteConcurrentColdAcquire(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	st, err := Open(ctx, Config{
+		Backend:         BackendSQLite,
+		DSN:             "sqlite:" + filepath.Join(dir, "control.db"),
+		SQLiteTenantDir: filepath.Join(dir, "tenant-files"),
+	})
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	t.Cleanup(st.Close)
+
+	const (
+		tenants = 12
+		workers = 8
+	)
+	ids := make([]uuid.UUID, tenants)
+	for i := range ids {
+		ids[i] = uuid.New()
+		if created, err := st.CreateTenantReport(ctx, ids[i], fmt.Sprintf("cold-%d", i)); err != nil || !created {
+			t.Fatalf("create tenant %d: created=%v err=%v", i, created, err)
+		}
+	}
+
+	for i, tenant := range ids {
+		start := make(chan struct{})
+		errs := make(chan error, workers)
+		var wg sync.WaitGroup
+		for w := 0; w < workers; w++ {
+			wg.Add(1)
+			go func(w int) {
+				defer wg.Done()
+				<-start
+				session := uuid.New()
+				if err := st.CreateSession(ctx, tenant, session); err != nil {
+					errs <- fmt.Errorf("tenant %d worker %d create session: %w", i, w, err)
+					return
+				}
+				if _, err := st.AppendEvent(ctx, tenant, session, "user.message", map[string]int{"worker": w}); err != nil {
+					errs <- fmt.Errorf("tenant %d worker %d append: %w", i, w, err)
+					return
+				}
+				if _, err := st.LatestEventSeq(ctx, tenant, session); err != nil {
+					errs <- fmt.Errorf("tenant %d worker %d latest: %w", i, w, err)
+				}
+			}(w)
+		}
+		close(start)
+		wg.Wait()
+		close(errs)
+		for err := range errs {
+			t.Error(err)
+		}
+		if t.Failed() {
+			return
+		}
+	}
+}
+
+func tenantFilePath(controlPath string, tenantID uuid.UUID) string {
+	return filepath.Join(controlPath+".tenants", tenantID.String()+".db")
+}
+
+func TestSQLiteInitializedTenantWithoutMetaRefused(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	controlPath := filepath.Join(dir, "control.db")
+	st, err := Open(ctx, Config{Backend: BackendSQLite, DSN: "sqlite:" + controlPath})
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	tenant, session := uuid.New(), uuid.New()
+	if _, err := st.CreateTenantReport(ctx, tenant, "missing-meta"); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.CreateSession(ctx, tenant, session); err != nil {
+		t.Fatal(err)
+	}
+	st.Close()
+	if err := st.CloseError(); err != nil {
+		t.Fatalf("close: %v", err)
+	}
+
+	tenantPath := tenantFilePath(controlPath, tenant)
+	raw, err := sql.Open("sqlite", tenantPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := raw.ExecContext(ctx, `DELETE FROM tenant_meta`); err != nil {
+		t.Fatal(err)
+	}
+	raw.Close()
+
+	reopened, err := Open(ctx, Config{Backend: BackendSQLite, DSN: "sqlite:" + controlPath})
+	if err != nil {
+		t.Fatalf("reopen: %v", err)
+	}
+	defer reopened.Close()
+	if _, err := reopened.LoadEvents(ctx, tenant, session, 0, 10); err == nil ||
+		!strings.Contains(err.Error(), "tenant_meta") {
+		t.Fatalf("initialized tenant without tenant_meta = %v, want refusal", err)
+	}
+}
+
+func TestSQLiteEmptyInitializedTenantFileRefused(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	controlPath := filepath.Join(dir, "control.db")
+	st, err := Open(ctx, Config{Backend: BackendSQLite, DSN: "sqlite:" + controlPath})
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	tenant, session := uuid.New(), uuid.New()
+	if _, err := st.CreateTenantReport(ctx, tenant, "empty-file"); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.CreateSession(ctx, tenant, session); err != nil {
+		t.Fatal(err)
+	}
+	st.Close()
+	tenantPath := tenantFilePath(controlPath, tenant)
+	if err := os.Truncate(tenantPath, 0); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := Open(ctx, Config{Backend: BackendSQLite, DSN: "sqlite:" + controlPath})
+	if err != nil {
+		t.Fatalf("reopen: %v", err)
+	}
+	defer reopened.Close()
+	if _, err := reopened.LoadEvents(ctx, tenant, session, 0, 10); err == nil ||
+		!strings.Contains(err.Error(), "empty") {
+		t.Fatalf("empty initialized tenant = %v, want refusal", err)
+	}
+	info, err := os.Stat(tenantPath)
+	if err != nil || info.Size() != 0 {
+		t.Fatalf("empty tenant file was modified: info=%v err=%v", info, err)
+	}
+}
+
+func TestSQLiteMisCatalogedTenantFileRefused(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	controlPath := filepath.Join(dir, "control.db")
+	st, err := Open(ctx, Config{Backend: BackendSQLite, DSN: "sqlite:" + controlPath})
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	tenantA, tenantB := uuid.New(), uuid.New()
+	for _, tenant := range []uuid.UUID{tenantA, tenantB} {
+		if _, err := st.CreateTenantReport(ctx, tenant, "mis-"+tenant.String()[:8]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := st.CreateSession(ctx, tenantA, uuid.New()); err != nil {
+		t.Fatal(err)
+	}
+	st.Close()
+
+	raw, err := sql.Open("sqlite", controlPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := raw.ExecContext(ctx,
+		`DELETE FROM tenant_databases WHERE tenant_id = $1`, tenantA.String()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := raw.ExecContext(ctx,
+		`UPDATE tenant_databases SET database_file = $1 WHERE tenant_id = $2`,
+		tenantA.String()+".db", tenantB.String()); err != nil {
+		t.Fatal(err)
+	}
+	raw.Close()
+
+	reopened, err := Open(ctx, Config{Backend: BackendSQLite, DSN: "sqlite:" + controlPath})
+	if err != nil {
+		t.Fatalf("reopen: %v", err)
+	}
+	defer reopened.Close()
+	if err := reopened.CreateSession(ctx, tenantB, uuid.New()); err == nil ||
+		!strings.Contains(err.Error(), "belongs to") {
+		t.Fatalf("mis-cataloged tenant file = %v, want identity refusal", err)
+	}
+}
+
+func TestSQLiteLRUBusyHandleNotEvictedAndSweepOnRelease(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	st, err := Open(ctx, Config{
+		Backend:                 BackendSQLite,
+		DSN:                     "sqlite:" + filepath.Join(dir, "control.db"),
+		SQLiteMaxOpenTenants:    1,
+		SQLiteTenantIdleTimeout: time.Hour, // isolate capacity eviction from the janitor
+	})
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	t.Cleanup(st.Close)
+	backend := sqliteBackendOf(t, st)
+	tenantA, tenantB := uuid.New(), uuid.New()
+	for _, tenant := range []uuid.UUID{tenantA, tenantB} {
+		if _, err := st.CreateTenantReport(ctx, tenant, "busy-"+tenant.String()[:8]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if backend.tenants.template.MaxOpenConns != 2 {
+		t.Fatalf("tenant MaxOpenConns = %d, want 2", backend.tenants.template.MaxOpenConns)
+	}
+	_, releaseA, err := backend.tenants.acquire(ctx, tenantA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, releaseB, err := backend.tenants.acquire(ctx, tenantB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := backend.openTenantFiles(); n != 2 {
+		t.Fatalf("open tenant files = %d, want 2 (both busy, cap 1 allows overage)", n)
+	}
+	releaseA()
+	if n := backend.openTenantFiles(); n != 1 {
+		t.Fatalf("open tenant files after release = %d, want 1 (release sweep)", n)
+	}
+	releaseB()
+	if n := backend.openTenantFiles(); n != 1 {
+		t.Fatalf("open tenant files after both releases = %d, want 1 (B remains idle)", n)
+	}
+}
+
+func TestSQLiteEventObserverSeesCommittedKinds(t *testing.T) {
+	ctx := context.Background()
+	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "observer.db"))
+	tenant, session := mustCreateSQLiteScope(t, st)
+	seen := make(chan string, 8)
+	st.SetObserver(func(kind string) { seen <- kind })
+	if _, _, err := st.AppendEventDedup(ctx, tenant, session, "user.message", map[string]string{"text": "one"}, "observer-key"); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case kind := <-seen:
+		if kind != "user.message" {
+			t.Fatalf("observed %q", kind)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("observer was not called for the committed SQLite event")
+	}
+	// A dedupe replay writes nothing and must not notify again.
+	if _, inserted, err := st.AppendEventDedup(ctx, tenant, session, "user.message", map[string]string{"text": "one"}, "observer-key"); err != nil || inserted {
+		t.Fatalf("dedupe replay: inserted=%v err=%v", inserted, err)
+	}
+	select {
+	case kind := <-seen:
+		t.Fatalf("dedupe replay notified %q", kind)
+	case <-time.After(100 * time.Millisecond):
+	}
+}
+
+func TestSQLiteCrossTenantSubmissionRead(t *testing.T) {
+	ctx := context.Background()
+	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "cross-sub.db"))
+	tenantA, sessionA := mustCreateSQLiteScope(t, st)
+	tenantB := uuid.New()
+	if _, err := st.CreateTenantReport(ctx, tenantB, "cross-b"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := st.CreateSubmission(ctx, SubmissionRow{
+		TenantID: tenantA, SessionID: sessionA, SubmissionID: uuid.New(), RequestID: "a-only",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.GetSubmissionByRequest(ctx, tenantB, sessionA, "a-only"); !errors.Is(err, ErrSubmissionNotFound) {
+		t.Fatalf("foreign submission = %v, want ErrSubmissionNotFound", err)
+	}
+	if subs, err := st.ListSubmissions(ctx, tenantB, sessionA); err != nil || len(subs) != 0 {
+		t.Fatalf("foreign submission list = %d err=%v", len(subs), err)
+	}
+}
+
+func TestSQLiteCloseReportsNoCheckpointErrors(t *testing.T) {
+	ctx := context.Background()
+	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "close.db"))
+	tenant, session := mustCreateSQLiteScope(t, st)
+	if _, err := st.AppendEvent(ctx, tenant, session, "user.message", map[string]string{"text": "close"}); err != nil {
+		t.Fatal(err)
+	}
+	st.Close()
+	if err := st.CloseError(); err != nil {
+		t.Fatalf("close/checkpoint error: %v", err)
+	}
+}
+
+// TestSQLiteWALCrashHelper is the child half of the WAL crash test. It commits
+// an event and exits without Close, so the parent observes normal WAL recovery.
+func TestSQLiteWALCrashHelper(t *testing.T) {
+	dir := os.Getenv("KEEL_SQLITE_CRASH_DIR")
+	if dir == "" {
+		t.Skip("helper process only")
+	}
+	ctx := context.Background()
+	st, err := Open(ctx, Config{Backend: BackendSQLite, DSN: "sqlite:" + filepath.Join(dir, "control.db")})
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "helper open: %v\n", err)
+		os.Exit(2)
+	}
+	tenant, err := uuid.Parse(os.Getenv("KEEL_SQLITE_CRASH_TENANT"))
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "helper tenant: %v\n", err)
+		os.Exit(2)
+	}
+	session, err := uuid.Parse(os.Getenv("KEEL_SQLITE_CRASH_SESSION"))
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "helper session: %v\n", err)
+		os.Exit(2)
+	}
+	if _, err := st.CreateTenantReport(ctx, tenant, "wal-crash"); err != nil {
+		fmt.Fprintf(os.Stderr, "helper tenant create: %v\n", err)
+		os.Exit(2)
+	}
+	if err := st.CreateSession(ctx, tenant, session); err != nil {
+		fmt.Fprintf(os.Stderr, "helper session create: %v\n", err)
+		os.Exit(2)
+	}
+	if _, err := st.AppendEvent(ctx, tenant, session, "user.message", map[string]string{"text": "survives kill"}); err != nil {
+		fmt.Fprintf(os.Stderr, "helper append: %v\n", err)
+		os.Exit(2)
+	}
+	// Abrupt exit: no Store.Close, no WAL checkpoint, no test cleanup.
+	os.Exit(0)
+}
+
+func TestSQLiteWALCrashRecovery(t *testing.T) {
+	if os.Getenv("KEEL_SQLITE_CRASH_DIR") != "" {
+		t.Skip("helper process")
+	}
+	ctx := context.Background()
+	dir := t.TempDir()
+	tenant, session := uuid.New(), uuid.New()
+	cmd := exec.Command(os.Args[0], "-test.run=^TestSQLiteWALCrashHelper$")
+	cmd.Env = append(os.Environ(),
+		"KEEL_SQLITE_CRASH_DIR="+dir,
+		"KEEL_SQLITE_CRASH_TENANT="+tenant.String(),
+		"KEEL_SQLITE_CRASH_SESSION="+session.String(),
+	)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("crash helper: %v\n%s", err, out)
+	}
+	st, err := Open(ctx, Config{Backend: BackendSQLite, DSN: "sqlite:" + filepath.Join(dir, "control.db")})
+	if err != nil {
+		t.Fatalf("reopen after crash: %v", err)
+	}
+	defer st.Close()
+	if err := st.CheckReady(ctx); err != nil {
+		t.Fatalf("ready after crash: %v", err)
+	}
+	events, err := st.LoadEvents(ctx, tenant, session, 0, 10)
+	if err != nil || len(events) != 1 {
+		t.Fatalf("events after kill = %d err=%v, want 1 (WAL recovery)", len(events), err)
+	}
+	if string(events[0].Payload) != `{"text":"survives kill"}` {
+		t.Fatalf("event payload after crash = %s", events[0].Payload)
+	}
+}
+
+func TestSQLiteAppendRetriesTransientBusy(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	controlPath := filepath.Join(dir, "control.db")
+	st, err := Open(ctx, Config{
+		Backend:           BackendSQLite,
+		DSN:               "sqlite:" + controlPath,
+		SQLiteBusyTimeout: 10 * time.Millisecond,
+	})
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	t.Cleanup(st.Close)
+	tenant, session := mustCreateSQLiteScope(t, st)
+
+	holder, err := sqliteadapter.Open(ctx, sqliteadapter.Config{
+		Path:        tenantFilePath(controlPath, tenant),
+		Schema:      sqliteadapter.TenantSchema,
+		BusyTimeout: 500 * time.Millisecond,
+	})
+	if err != nil {
+		t.Fatalf("open holder: %v", err)
+	}
+	tx, err := holder.Begin(ctx)
+	if err != nil {
+		t.Fatalf("holder begin: %v", err)
+	}
+	if _, err := tx.Exec(ctx, `UPDATE tenant_meta SET tenant_id = tenant_id WHERE id = 1`); err != nil {
+		t.Fatalf("holder write: %v", err)
+	}
+	releaseErr := make(chan error, 1)
+	go func() {
+		time.Sleep(45 * time.Millisecond)
+		releaseErr <- tx.Rollback(ctx)
+		holder.Close()
+	}()
+	seq, err := st.AppendEvent(ctx, tenant, session, "user.message", map[string]string{"text": "retry"})
+	if rerr := <-releaseErr; rerr != nil {
+		t.Fatalf("holder rollback: %v", rerr)
+	}
+	if err != nil || seq != 1 {
+		t.Fatalf("append across a transient busy = seq %d err %v, want retry success", seq, err)
+	}
+}
+
+func TestSQLiteTenantHandlesBoundDescriptors(t *testing.T) {
+	before, ok := openFDCount()
+	if !ok {
+		t.Skip("file-descriptor counting is unavailable on this platform")
+	}
+	ctx := context.Background()
+	dir := t.TempDir()
+	st, err := Open(ctx, Config{
+		Backend:                 BackendSQLite,
+		DSN:                     "sqlite:" + filepath.Join(dir, "control.db"),
+		SQLiteMaxOpenTenants:    1,
+		SQLiteTenantConns:       2,
+		SQLiteTenantIdleTimeout: time.Hour,
+	})
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	defer st.Close()
+	for i := 0; i < 6; i++ {
+		tenant := uuid.New()
+		if _, err := st.CreateTenantReport(ctx, tenant, fmt.Sprintf("fd-%d", i)); err != nil {
+			t.Fatal(err)
+		}
+		if err := st.CreateSession(ctx, tenant, uuid.New()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	after, _ := openFDCount()
+	if n := sqliteBackendOf(t, st).openTenantFiles(); n != 1 {
+		t.Fatalf("open tenant files = %d, want 1", n)
+	}
+	if delta := after - before; delta > 40 {
+		t.Fatalf("file descriptor delta = %d after 6 tenants with cap 1; want <= 40", delta)
+	} else {
+		t.Logf("file descriptor delta after 6 tenants (cap 1, 2 conns): %d", delta)
+	}
+}
+
+func openFDCount() (int, bool) {
+	for _, dir := range []string{"/dev/fd", "/proc/self/fd"} {
+		entries, err := os.ReadDir(dir)
+		if err == nil {
+			return len(entries), true
+		}
+	}
+	return 0, false
 }

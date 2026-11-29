@@ -53,6 +53,7 @@ var controlSpec = schemaSpec{
 	version:       1,
 	migrations:    []migration{{version: 1, statements: controlSchemaV1}},
 	requiredTables: []string{
+		"schema_migrations",
 		"tenants",
 		"tenant_databases",
 	},
@@ -64,6 +65,7 @@ var tenantSpec = schemaSpec{
 	version:       1,
 	migrations:    []migration{{version: 1, statements: tenantSchemaV1}},
 	requiredTables: []string{
+		"schema_migrations",
 		"tenant_meta",
 		"sessions",
 		"events",
@@ -85,6 +87,12 @@ func specFor(schema Schema) schemaSpec {
 // tenant id to its file. Creating a tenant writes both rows in one control
 // transaction; it never opens the tenant file.
 var controlSchemaV1 = []string{
+	`CREATE TABLE IF NOT EXISTS schema_migrations (
+		version    INTEGER PRIMARY KEY NOT NULL,
+		checksum   TEXT NOT NULL,
+		applied_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER))
+	)`,
+
 	`CREATE TABLE IF NOT EXISTS tenants (
 		tenant_id           TEXT PRIMARY KEY NOT NULL,
 		name                TEXT NOT NULL,
@@ -123,6 +131,12 @@ var controlSchemaV1 = []string{
 // so a renamed or mis-cataloged file is refused instead of mixing two tenants'
 // ledgers.
 var tenantSchemaV1 = []string{
+	`CREATE TABLE IF NOT EXISTS schema_migrations (
+		version    INTEGER PRIMARY KEY NOT NULL,
+		checksum   TEXT NOT NULL,
+		applied_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER))
+	)`,
+
 	`CREATE TABLE IF NOT EXISTS tenant_meta (
 		id        INTEGER PRIMARY KEY CHECK (id = 1),
 		tenant_id TEXT NOT NULL
