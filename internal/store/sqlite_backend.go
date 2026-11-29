@@ -1,0 +1,787 @@
+//go:build sqlite
+
+// SQLite implementation of the Store subset this slice genuinely supports.
+//
+// Layout: one control database (tenant registry + tenant-database catalog) and
+// one file per tenant. Session, event, checkpoint, task-card and submission
+// rows for a tenant all live in that tenant's file, so every supported
+// transaction is atomic and never spans files. The control file is opened at
+// boot; tenant files are opened lazily through a bounded, reference-counted LRU
+// (sqlite_tenant_pool.go). A future cell router can use the catalog's cell
+// column; this slice always writes 'default'. Durable plugin tasks will be rows
+// in the same tenant file (state/lease/idempotency/unknown-outcome), never a
+// shared ephemeral service database; plugin execution itself is not in this
+// slice.
+//
+// The list is deliberately small and every method carries a tenant_id
+// predicate in its own SQL. Methods not listed here are not routed to this
+// file: the Store's pool is a failClosedDB in SQLite mode, so they return
+// ErrUnsupported instead of running PostgreSQL SQL against SQLite.
+//
+// Supported (all SQLite-specific SQL, INTEGER Unix-microsecond times, TEXT
+// UUID/JSON):
+//
+//	CreateTenant / CreateTenantReport / GetTenant / TenantExists   (control)
+//	CreateSession / GetSessionOwnership                            (tenant)
+//	AppendEvent / AppendEventDedup / LoadEvents / LatestEventSeq    (tenant)
+//	SaveCheckpoint / LoadCheckpoint / CheckpointByRequest           (tenant)
+//	UpsertTaskCardRow / GetTaskCardRow / GetTaskCardRowByID         (tenant)
+//	ListTaskCardRows / ListTaskCardRowsInCreationOrder              (tenant)
+//	CreateSubmission / GetSubmissionByRequest / ListSubmissions     (tenant)
+//	Migrate / CheckReady                                           (control)
+//
+// Everything else (runs/leases, blobs, auth/identity, plugins, model settings,
+// MCP OAuth, usage, board sync, checkpoint pruning, task projection batches,
+// RLS tenant transactions, Pool/Acquire) is ErrUnsupported in SQLite mode.
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/jixoai/keel/internal/store/sqliteadapter"
+	"github.com/jixoai/keel/internal/store/storage"
+)
+
+type sqliteBackend struct {
+	control *sqliteadapter.DB
+	tenants *tenantDBPool
+}
+
+var _ sqliteSubset = (*sqliteBackend)(nil)
+
+// migrate applies the control schema. Tenant files migrate on first open.
+func (b *sqliteBackend) migrate(ctx context.Context) error { return b.control.Migrate(ctx) }
+
+// checkReady probes only the control database. Readiness is the kernel-only
+// target: control open + schema version + HTTP listen; it must not wait for
+// tenant files, MCP/skill/plugin discovery or sidecars.
+func (b *sqliteBackend) checkReady(ctx context.Context) error { return b.control.CheckReady(ctx) }
+
+func (b *sqliteBackend) close() {
+	b.tenants.close()
+	b.control.Close()
+}
+
+// openTenantFiles is the test/evidence seam for the LRU bound.
+func (b *sqliteBackend) openTenantFiles() int { return b.tenants.openCount() }
+
+func microsNow() int64 { return time.Now().UnixMicro() }
+
+func microTime(micros int64) time.Time { return time.UnixMicro(micros).UTC() }
+
+func tenantFileName(tenantID uuid.UUID) string { return tenantID.String() + ".db" }
+
+// tenantDB resolves one tenant's file. Every tenant-scoped method goes through
+// here; no method mixes a control read with a tenant write in one transaction.
+func (b *sqliteBackend) tenantDB(ctx context.Context, tenantID uuid.UUID) (*sqliteadapter.DB, func(), error) {
+	if tenantID == uuid.Nil {
+		return nil, nil, fmt.Errorf("store: SQLite tenant scope requires a tenant id: %w", ErrNoTenant)
+	}
+	return b.tenants.acquire(ctx, tenantID)
+}
+
+// --- tenants (control database) -------------------------------------------
+
+func (b *sqliteBackend) createTenantReport(ctx context.Context, tenantID uuid.UUID, name string) (bool, error) {
+	now := microsNow()
+	tx, err := b.control.Begin(ctx)
+	if err != nil {
+		return false, fmt.Errorf("store: create tenant: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	tag, err := tx.Exec(ctx,
+		`INSERT INTO tenants (tenant_id, name, quota_streams, quota_bytes_per_sec, quota_storage_bytes, created_at)
+		 VALUES ($1, $2, 20, 0, 0, $3)
+		 ON CONFLICT (tenant_id) DO NOTHING`,
+		tenantID.String(), name, now)
+	if err != nil {
+		return false, fmt.Errorf("store: create tenant: %w", err)
+	}
+	// Repair/initialize the routing catalog in the same control transaction.
+	// A pre-existing tenant whose catalog row is missing becomes routable; a
+	// catalog row that names another cell/file is preserved.
+	if _, err := tx.Exec(ctx,
+		`INSERT INTO tenant_databases (tenant_id, cell, database_file, created_at)
+		 VALUES ($1, 'default', $2, $3)
+		 ON CONFLICT (tenant_id) DO NOTHING`,
+		tenantID.String(), tenantFileName(tenantID), now); err != nil {
+		return false, fmt.Errorf("store: create tenant catalog: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return false, fmt.Errorf("store: create tenant: %w", err)
+	}
+	return tag.RowsAffected() == 1, nil
+}
+
+func (b *sqliteBackend) getTenant(ctx context.Context, tenantID uuid.UUID) (TenantRecord, bool, error) {
+	var (
+		rawID     string
+		name      string
+		streams   int64
+		bytesPerS int64
+		storageB  int64
+		createdAt int64
+	)
+	err := b.control.QueryRow(ctx,
+		`SELECT tenant_id, name, quota_streams, quota_bytes_per_sec, quota_storage_bytes, created_at
+		 FROM tenants WHERE tenant_id = $1`, tenantID.String()).
+		Scan(&rawID, &name, &streams, &bytesPerS, &storageB, &createdAt)
+	if errors.Is(err, ErrNotFound) {
+		return TenantRecord{}, false, nil
+	}
+	if err != nil {
+		return TenantRecord{}, false, fmt.Errorf("store: get tenant: %w", err)
+	}
+	parsed, err := uuid.Parse(rawID)
+	if err != nil {
+		return TenantRecord{}, false, fmt.Errorf("store: get tenant: %w", err)
+	}
+	return TenantRecord{
+		TenantID: parsed,
+		Name:     name,
+		Quota: TenantQuota{
+			TenantID:     parsed,
+			Streams:      int(streams),
+			BytesPerSec:  bytesPerS,
+			StorageBytes: storageB,
+		},
+		CreatedAt: microTime(createdAt),
+	}, true, nil
+}
+
+func (b *sqliteBackend) tenantExists(ctx context.Context, tenantID uuid.UUID) (bool, error) {
+	var exists int64
+	if err := b.control.QueryRow(ctx,
+		`SELECT EXISTS (SELECT 1 FROM tenants WHERE tenant_id = $1)`, tenantID.String()).Scan(&exists); err != nil {
+		return false, fmt.Errorf("store: tenant exists: %w", err)
+	}
+	return exists != 0, nil
+}
+
+// --- sessions (tenant database) -------------------------------------------
+
+func (b *sqliteBackend) createSession(ctx context.Context, tenantID, sessionID uuid.UUID) error {
+	db, release, err := b.tenantDB(ctx, tenantID)
+	if err != nil {
+		return fmt.Errorf("store: create session: %w", err)
+	}
+	defer release()
+	now := microsNow()
+	if _, err := db.Exec(ctx,
+		`INSERT INTO sessions (tenant_id, session_id, next_seq, state, created_at, updated_at)
+		 VALUES ($1, $2, 1, 'active', $3, $3)
+		 ON CONFLICT (tenant_id, session_id) DO NOTHING`,
+		tenantID.String(), sessionID.String(), now); err != nil {
+		return fmt.Errorf("store: create session: %w", err)
+	}
+	return nil
+}
+
+func (b *sqliteBackend) getSessionOwnership(ctx context.Context, tenantID, sessionID uuid.UUID) (SessionOwnership, error) {
+	db, release, err := b.tenantDB(ctx, tenantID)
+	if err != nil {
+		return SessionOwnership{}, identityWriteError("get session ownership", err)
+	}
+	defer release()
+	var (
+		rawTenant, rawSession           string
+		botID, account, createdBy, team sql.NullString
+	)
+	err = db.QueryRow(ctx,
+		`SELECT tenant_id, session_id, bot_id, account_id, created_by_account_id, team_bot_id
+		 FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
+		tenantID.String(), sessionID.String()).
+		Scan(&rawTenant, &rawSession, &botID, &account, &createdBy, &team)
+	if errors.Is(err, ErrNotFound) {
+		return SessionOwnership{}, identityWriteError("get session ownership", err)
+	}
+	if err != nil {
+		return SessionOwnership{}, identityWriteError("get session ownership", err)
+	}
+	ownership := SessionOwnership{}
+	if ownership.TenantID, err = uuid.Parse(rawTenant); err != nil {
+		return SessionOwnership{}, identityWriteError("get session ownership", err)
+	}
+	if ownership.SessionID, err = uuid.Parse(rawSession); err != nil {
+		return SessionOwnership{}, identityWriteError("get session ownership", err)
+	}
+	if botID.Valid {
+		ownership.BotID = botID.String
+	}
+	if account.Valid && account.String != "" {
+		parsed, err := uuid.Parse(account.String)
+		if err != nil {
+			return SessionOwnership{}, identityWriteError("get session ownership", err)
+		}
+		ownership.AccountID = parsed
+	}
+	if createdBy.Valid && createdBy.String != "" {
+		parsed, err := uuid.Parse(createdBy.String)
+		if err != nil {
+			return SessionOwnership{}, identityWriteError("get session ownership", err)
+		}
+		ownership.CreatedByAccountID = parsed
+	}
+	if team.Valid {
+		ownership.TeamBotID = team.String
+	}
+	return ownership, nil
+}
+
+// --- events (tenant database) ---------------------------------------------
+
+// appendEvent allocates the next sequence and inserts the event in one
+// BEGIN IMMEDIATE transaction. The session row read is the serialization point
+// inside the transaction; SQLite's writer lock is the cross-process one. A
+// dedupe hit returns the existing sequence without consuming a new one.
+func (b *sqliteBackend) appendEvent(ctx context.Context, tenantID, sessionID uuid.UUID, kind string, payload []byte, dedupeKey string) (int64, bool, error) {
+	db, release, err := b.tenantDB(ctx, tenantID)
+	if err != nil {
+		return 0, false, err
+	}
+	defer release()
+	tx, err := db.Begin(ctx)
+	if err != nil {
+		return 0, false, fmt.Errorf("store: begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	var next int64
+	err = tx.QueryRow(ctx,
+		`SELECT next_seq FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
+		tenantID.String(), sessionID.String()).Scan(&next)
+	if errors.Is(err, ErrNotFound) {
+		return 0, false, ErrNoSession
+	}
+	if err != nil {
+		return 0, false, fmt.Errorf("store: lock session: %w", err)
+	}
+	if dedupeKey != "" {
+		var existing int64
+		err := tx.QueryRow(ctx,
+			`SELECT seq FROM events WHERE tenant_id = $1 AND session_id = $2 AND dedupe_key = $3`,
+			tenantID.String(), sessionID.String(), dedupeKey).Scan(&existing)
+		if err == nil {
+			if err := tx.Commit(ctx); err != nil {
+				return 0, false, fmt.Errorf("store: commit dedupe hit: %w", err)
+			}
+			return existing, false, nil
+		}
+		if !errors.Is(err, ErrNotFound) {
+			return 0, false, fmt.Errorf("store: dedupe lookup: %w", err)
+		}
+	}
+	now := microsNow()
+	if _, err := tx.Exec(ctx,
+		`UPDATE sessions SET next_seq = next_seq + 1, updated_at = $3
+		 WHERE tenant_id = $1 AND session_id = $2`,
+		tenantID.String(), sessionID.String(), now); err != nil {
+		return 0, false, fmt.Errorf("store: allocate seq: %w", err)
+	}
+	if _, err := tx.Exec(ctx,
+		`INSERT INTO events (tenant_id, session_id, seq, kind, payload, dedupe_key, created_at)
+		 VALUES ($1, $2, $3, $4, $5, NULLIF($6, ''), $7)`,
+		tenantID.String(), sessionID.String(), next, kind, string(payload), dedupeKey, now); err != nil {
+		return 0, false, fmt.Errorf("store: insert event: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return 0, false, fmt.Errorf("store: commit event: %w", err)
+	}
+	return next, true, nil
+}
+
+func (b *sqliteBackend) loadEvents(ctx context.Context, tenantID, sessionID uuid.UUID, afterSeq int64, limit int) ([]Event, error) {
+	db, release, err := b.tenantDB(ctx, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	rows, err := db.Query(ctx,
+		`SELECT seq, kind, payload FROM events
+		 WHERE tenant_id = $1 AND session_id = $2 AND seq > $3
+		 ORDER BY seq LIMIT $4`,
+		tenantID.String(), sessionID.String(), afterSeq, limit)
+	if err != nil {
+		return nil, fmt.Errorf("store: load events: %w", err)
+	}
+	defer rows.Close()
+	out := make([]Event, 0, limit)
+	for rows.Next() {
+		var ev Event
+		var payload []byte
+		if err := rows.Scan(&ev.Seq, &ev.Kind, &payload); err != nil {
+			return nil, fmt.Errorf("store: scan event: %w", err)
+		}
+		ev.Payload = payload
+		out = append(out, ev)
+	}
+	return out, rows.Err()
+}
+
+func (b *sqliteBackend) latestEventSeq(ctx context.Context, tenantID, sessionID uuid.UUID) (int64, error) {
+	db, release, err := b.tenantDB(ctx, tenantID)
+	if err != nil {
+		return 0, err
+	}
+	defer release()
+	var seq int64
+	if err := db.QueryRow(ctx,
+		`SELECT COALESCE(MAX(seq), 0) FROM events
+		 WHERE tenant_id = $1 AND session_id = $2`,
+		tenantID.String(), sessionID.String()).Scan(&seq); err != nil {
+		return 0, fmt.Errorf("store: latest event seq: %w", err)
+	}
+	return seq, nil
+}
+
+// --- checkpoints (tenant database) ----------------------------------------
+
+func (b *sqliteBackend) saveCheckpoint(ctx context.Context, tenantID, sessionID uuid.UUID, rec CheckpointRecord) error {
+	summaryHash := rec.SummaryHash
+	if summaryHash == "" {
+		summaryHash = checkpointSummaryHash(rec.Summary)
+	}
+	db, release, err := b.tenantDB(ctx, tenantID)
+	if err != nil {
+		return err
+	}
+	defer release()
+	now := microsNow()
+	tx, err := db.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("store: save checkpoint: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx,
+		`INSERT INTO checkpoints (tenant_id, session_id, upto_seq, kept_from_seq, summary,
+		                          tokens_before, tokens_after, policy_version, summary_hash, request_id, created_at)
+		 VALUES ($1, $2, $3, NULLIF($4, 0), $5, $6, $7, $8, $9, NULLIF($10, ''), $11)
+		 ON CONFLICT (tenant_id, session_id, upto_seq) DO UPDATE SET
+		     summary = excluded.summary,
+		     summary_hash = excluded.summary_hash,
+		     kept_from_seq = COALESCE(excluded.kept_from_seq, checkpoints.kept_from_seq),
+		     tokens_before = CASE WHEN excluded.tokens_before <> 0 OR checkpoints.tokens_before = 0
+		                          THEN excluded.tokens_before ELSE checkpoints.tokens_before END,
+		     tokens_after = CASE WHEN excluded.tokens_after <> 0 OR checkpoints.tokens_after = 0
+		                         THEN excluded.tokens_after ELSE checkpoints.tokens_after END,
+		     policy_version = CASE WHEN excluded.policy_version <> '' THEN excluded.policy_version
+		                           ELSE checkpoints.policy_version END,
+		     request_id = COALESCE(excluded.request_id, checkpoints.request_id)`,
+		tenantID.String(), sessionID.String(), rec.UptoSeq, rec.KeptFromSeq, rec.Summary,
+		rec.TokensBefore, rec.TokensAfter, rec.PolicyVersion, summaryHash, rec.RequestID, now); err != nil {
+		return fmt.Errorf("store: save checkpoint: %w", err)
+	}
+	if rec.RequestID != "" {
+		tag, err := tx.Exec(ctx,
+			`INSERT INTO checkpoint_requests
+			     (tenant_id, session_id, request_id, upto_seq, kept_from_seq, summary, summary_hash,
+			      tokens_before, tokens_after, policy_version, created_at)
+			 SELECT tenant_id, session_id, $3,
+			        upto_seq, COALESCE(kept_from_seq, 0), summary, summary_hash,
+			        tokens_before, tokens_after, policy_version, created_at
+			   FROM checkpoints
+			  WHERE tenant_id = $1 AND session_id = $2 AND upto_seq = $4
+			 ON CONFLICT (tenant_id, session_id, request_id) DO UPDATE
+			 SET upto_seq = excluded.upto_seq,
+			     kept_from_seq = excluded.kept_from_seq,
+			     summary = excluded.summary,
+			     summary_hash = excluded.summary_hash,
+			     tokens_before = excluded.tokens_before,
+			     tokens_after = excluded.tokens_after,
+			     policy_version = excluded.policy_version
+			 WHERE checkpoint_requests.upto_seq = excluded.upto_seq`,
+			tenantID.String(), sessionID.String(), rec.RequestID, rec.UptoSeq)
+		if err != nil {
+			return fmt.Errorf("store: save checkpoint request: %w", err)
+		}
+		if tag.RowsAffected() == 0 {
+			return fmt.Errorf("store: checkpoint requestId already produced a different checkpoint")
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("store: save checkpoint: %w", err)
+	}
+	return nil
+}
+
+func (b *sqliteBackend) loadCheckpoint(ctx context.Context, tenantID, sessionID uuid.UUID) (Checkpoint, bool, error) {
+	db, release, err := b.tenantDB(ctx, tenantID)
+	if err != nil {
+		return Checkpoint{}, false, err
+	}
+	defer release()
+	var (
+		cp                        Checkpoint
+		tokensBefore, tokensAfter int64
+		createdAt                 int64
+	)
+	err = db.QueryRow(ctx,
+		`SELECT upto_seq, COALESCE(kept_from_seq, 0), summary,
+		        tokens_before, tokens_after, policy_version, summary_hash, COALESCE(request_id, ''), created_at
+		 FROM checkpoints
+		 WHERE tenant_id = $1 AND session_id = $2 AND kept_from_seq IS NOT NULL
+		 ORDER BY upto_seq DESC LIMIT 1`,
+		tenantID.String(), sessionID.String()).
+		Scan(&cp.UptoSeq, &cp.KeptFromSeq, &cp.Summary, &tokensBefore, &tokensAfter,
+			&cp.PolicyVersion, &cp.SummaryHash, &cp.RequestID, &createdAt)
+	if errors.Is(err, ErrNotFound) {
+		return Checkpoint{}, false, nil
+	}
+	if err != nil {
+		return Checkpoint{}, false, fmt.Errorf("store: load checkpoint: %w", err)
+	}
+	cp.TokensBefore = int(tokensBefore)
+	cp.TokensAfter = int(tokensAfter)
+	cp.CreatedAt = microTime(createdAt)
+	return cp, true, nil
+}
+
+func (b *sqliteBackend) checkpointByRequest(ctx context.Context, tenantID, sessionID uuid.UUID, requestID string) (Checkpoint, bool, error) {
+	db, release, err := b.tenantDB(ctx, tenantID)
+	if err != nil {
+		return Checkpoint{}, false, err
+	}
+	defer release()
+	var (
+		cp                        Checkpoint
+		tokensBefore, tokensAfter int64
+		createdAt                 int64
+	)
+	err = db.QueryRow(ctx,
+		`SELECT upto_seq, kept_from_seq, summary,
+		        tokens_before, tokens_after, policy_version, summary_hash, request_id, created_at
+		 FROM checkpoint_requests
+		 WHERE tenant_id = $1 AND session_id = $2 AND request_id = $3`,
+		tenantID.String(), sessionID.String(), requestID).
+		Scan(&cp.UptoSeq, &cp.KeptFromSeq, &cp.Summary, &tokensBefore, &tokensAfter,
+			&cp.PolicyVersion, &cp.SummaryHash, &cp.RequestID, &createdAt)
+	if errors.Is(err, ErrNotFound) {
+		return Checkpoint{}, false, nil
+	}
+	if err != nil {
+		return Checkpoint{}, false, fmt.Errorf("store: checkpoint by request: %w", err)
+	}
+	cp.TokensBefore = int(tokensBefore)
+	cp.TokensAfter = int(tokensAfter)
+	cp.CreatedAt = microTime(createdAt)
+	return cp, true, nil
+}
+
+// --- task cards (tenant database) -----------------------------------------
+
+func (b *sqliteBackend) upsertTaskCardRow(ctx context.Context, row TaskCardRow) error {
+	db, release, err := b.tenantDB(ctx, row.TenantID)
+	if err != nil {
+		return err
+	}
+	defer release()
+	var parent any
+	if row.ParentTaskID != nil {
+		parent = row.ParentTaskID.String()
+	}
+	now := microsNow()
+	_, err = db.Exec(ctx,
+		`INSERT INTO task_cards (tenant_id, session_id, task_id, parent_task_id, title, status,
+		                         origin, origin_seq, created_seq, updated_seq, closed_seq, created_at, updated_at)
+		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$12)
+		 ON CONFLICT (tenant_id, session_id, task_id) DO UPDATE SET
+		   parent_task_id = COALESCE(excluded.parent_task_id, task_cards.parent_task_id),
+		   title          = CASE WHEN excluded.updated_seq >= task_cards.updated_seq THEN excluded.title ELSE task_cards.title END,
+		   status         = CASE WHEN excluded.updated_seq >= task_cards.updated_seq THEN excluded.status ELSE task_cards.status END,
+		   origin_seq     = CASE WHEN excluded.updated_seq >= task_cards.updated_seq THEN excluded.origin_seq ELSE task_cards.origin_seq END,
+		   created_seq    = CASE WHEN excluded.created_seq > 0 AND task_cards.created_seq = 0 THEN excluded.created_seq ELSE task_cards.created_seq END,
+		   updated_seq    = MAX(task_cards.updated_seq, excluded.updated_seq),
+		   closed_seq     = MAX(task_cards.closed_seq, excluded.closed_seq),
+		   updated_at     = $12`,
+		row.TenantID.String(), row.SessionID.String(), row.TaskID.String(), parent, row.Title, row.Status,
+		row.Origin, row.OriginSeq, row.CreatedSeq, row.UpdatedSeq, row.ClosedSeq, now)
+	if err != nil {
+		return fmt.Errorf("store: upsert task card: %w", err)
+	}
+	return nil
+}
+
+func (b *sqliteBackend) getTaskCardRow(ctx context.Context, tenantID, sessionID, taskID uuid.UUID) (TaskCardRow, error) {
+	db, release, err := b.tenantDB(ctx, tenantID)
+	if err != nil {
+		return TaskCardRow{}, err
+	}
+	defer release()
+	row, err := scanTaskCardRowSQLite(db.QueryRow(ctx,
+		`SELECT `+taskCardColumns+` FROM task_cards
+		 WHERE tenant_id=$1 AND session_id=$2 AND task_id=$3`,
+		tenantID.String(), sessionID.String(), taskID.String()))
+	if errors.Is(err, ErrNotFound) {
+		return TaskCardRow{}, ErrTaskCardNotFound
+	}
+	if err != nil {
+		return TaskCardRow{}, fmt.Errorf("store: get task card: %w", err)
+	}
+	return row, nil
+}
+
+func (b *sqliteBackend) getTaskCardRowByID(ctx context.Context, tenantID, taskID uuid.UUID) (TaskCardRow, error) {
+	db, release, err := b.tenantDB(ctx, tenantID)
+	if err != nil {
+		return TaskCardRow{}, err
+	}
+	defer release()
+	row, err := scanTaskCardRowSQLite(db.QueryRow(ctx,
+		`SELECT `+taskCardColumns+` FROM task_cards WHERE tenant_id=$1 AND task_id=$2`,
+		tenantID.String(), taskID.String()))
+	if errors.Is(err, ErrNotFound) {
+		return TaskCardRow{}, ErrTaskCardNotFound
+	}
+	if err != nil {
+		return TaskCardRow{}, fmt.Errorf("store: get task card by id: %w", err)
+	}
+	return row, nil
+}
+
+func (b *sqliteBackend) listTaskCardRows(ctx context.Context, tenantID uuid.UUID, sessionID, parentTaskID *uuid.UUID, status string) ([]TaskCardRow, error) {
+	db, release, err := b.tenantDB(ctx, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	q := `SELECT ` + taskCardColumns + ` FROM task_cards WHERE tenant_id=$1`
+	args := []any{tenantID.String()}
+	if sessionID != nil {
+		args = append(args, sessionID.String())
+		q += fmt.Sprintf(" AND session_id=$%d", len(args))
+	}
+	if parentTaskID != nil {
+		args = append(args, parentTaskID.String())
+		q += fmt.Sprintf(" AND parent_task_id=$%d", len(args))
+	}
+	if status != "" {
+		args = append(args, status)
+		q += fmt.Sprintf(" AND status=$%d", len(args))
+	}
+	q += ` ORDER BY updated_at DESC, task_id`
+	rows, err := db.Query(ctx, q, args...)
+	if err != nil {
+		return nil, fmt.Errorf("store: list task cards: %w", err)
+	}
+	defer rows.Close()
+	var out []TaskCardRow
+	for rows.Next() {
+		row, err := scanTaskCardRowSQLite(rows)
+		if err != nil {
+			return nil, fmt.Errorf("store: scan task card: %w", err)
+		}
+		out = append(out, row)
+	}
+	return out, rows.Err()
+}
+
+func (b *sqliteBackend) listTaskCardRowsInCreationOrder(ctx context.Context, tenantID, sessionID uuid.UUID, limit int) ([]TaskCardRow, error) {
+	db, release, err := b.tenantDB(ctx, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	q := `SELECT ` + taskCardColumns + ` FROM task_cards
+	       WHERE tenant_id=$1 AND session_id=$2
+	       ORDER BY created_seq, created_at, task_id`
+	args := []any{tenantID.String(), sessionID.String()}
+	if limit > 0 {
+		args = append(args, limit)
+		q += fmt.Sprintf(" LIMIT $%d", len(args))
+	}
+	rows, err := db.Query(ctx, q, args...)
+	if err != nil {
+		return nil, fmt.Errorf("store: list task cards in creation order: %w", err)
+	}
+	defer rows.Close()
+	var out []TaskCardRow
+	for rows.Next() {
+		row, err := scanTaskCardRowSQLite(rows)
+		if err != nil {
+			return nil, fmt.Errorf("store: scan task card: %w", err)
+		}
+		out = append(out, row)
+	}
+	return out, rows.Err()
+}
+
+func scanTaskCardRowSQLite(row storage.Row) (TaskCardRow, error) {
+	var (
+		out                  TaskCardRow
+		rawTenant            string
+		rawSession           string
+		rawTask              string
+		parent               sql.NullString
+		createdAt, updatedAt int64
+	)
+	err := row.Scan(&rawTenant, &rawSession, &rawTask, &parent, &out.Title, &out.Status,
+		&out.Origin, &out.OriginSeq, &out.CreatedSeq, &out.UpdatedSeq, &out.ClosedSeq,
+		&createdAt, &updatedAt)
+	if err != nil {
+		return TaskCardRow{}, err
+	}
+	if out.TenantID, err = uuid.Parse(rawTenant); err != nil {
+		return TaskCardRow{}, err
+	}
+	if out.SessionID, err = uuid.Parse(rawSession); err != nil {
+		return TaskCardRow{}, err
+	}
+	if out.TaskID, err = uuid.Parse(rawTask); err != nil {
+		return TaskCardRow{}, err
+	}
+	if parent.Valid && parent.String != "" {
+		parsed, err := uuid.Parse(parent.String)
+		if err != nil {
+			return TaskCardRow{}, err
+		}
+		out.ParentTaskID = &parsed
+	}
+	out.CreatedAt = microTime(createdAt)
+	out.UpdatedAt = microTime(updatedAt)
+	return out, nil
+}
+
+// --- submissions (tenant database) ----------------------------------------
+
+func (b *sqliteBackend) createSubmission(ctx context.Context, row SubmissionRow) (SubmissionRow, bool, error) {
+	if row.Type == "" {
+		row.Type = "input"
+	}
+	if row.Status == "" {
+		row.Status = "queued"
+	}
+	requestID := row.RequestID
+	if requestID == "" {
+		requestID = row.SubmissionID.String()
+	}
+	db, release, err := b.tenantDB(ctx, row.TenantID)
+	if err != nil {
+		return SubmissionRow{}, false, err
+	}
+	defer release()
+	now := microsNow()
+	tag, err := db.Exec(ctx,
+		`INSERT INTO submissions (tenant_id, request_id, session_id, submission_id, status,
+		                          type, entry_id, answer_id, reason, detail, seq, created_at, updated_at)
+		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,NULLIF($9,''),$10,$11,$12,$12)
+		 ON CONFLICT (tenant_id, session_id, request_id) DO NOTHING`,
+		row.TenantID.String(), requestID, row.SessionID.String(), row.SubmissionID.String(),
+		row.Status, row.Type, int64OrNil(row.EntryID), int64OrNil(row.AnswerID),
+		row.Reason, sqliteTextOrNil(row.Detail), int64OrNil(row.Seq), now)
+	if err != nil {
+		return SubmissionRow{}, false, fmt.Errorf("store: create submission: %w", err)
+	}
+	created := tag.RowsAffected() == 1
+	stored, err := getSubmissionByRequestDB(ctx, db, row.TenantID, row.SessionID, requestID)
+	if err != nil {
+		return SubmissionRow{}, created, err
+	}
+	return stored, created, nil
+}
+
+func (b *sqliteBackend) getSubmissionByRequest(ctx context.Context, tenantID, sessionID uuid.UUID, requestID string) (SubmissionRow, error) {
+	db, release, err := b.tenantDB(ctx, tenantID)
+	if err != nil {
+		return SubmissionRow{}, err
+	}
+	defer release()
+	return getSubmissionByRequestDB(ctx, db, tenantID, sessionID, requestID)
+}
+
+func getSubmissionByRequestDB(ctx context.Context, db *sqliteadapter.DB, tenantID, sessionID uuid.UUID, requestID string) (SubmissionRow, error) {
+	row, err := scanSubmissionSQLite(db.QueryRow(ctx,
+		`SELECT `+submissionColumns+` FROM submissions
+		 WHERE tenant_id=$1 AND session_id=$2 AND request_id=$3`,
+		tenantID.String(), sessionID.String(), requestID))
+	if errors.Is(err, ErrNotFound) {
+		return SubmissionRow{}, ErrSubmissionNotFound
+	}
+	if err != nil {
+		return SubmissionRow{}, fmt.Errorf("store: get submission by request: %w", err)
+	}
+	return row, nil
+}
+
+func (b *sqliteBackend) listSubmissions(ctx context.Context, tenantID, sessionID uuid.UUID) ([]SubmissionRow, error) {
+	db, release, err := b.tenantDB(ctx, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	rows, err := db.Query(ctx,
+		`SELECT `+submissionColumns+` FROM submissions
+		 WHERE tenant_id=$1 AND session_id=$2 ORDER BY created_at, submission_id`,
+		tenantID.String(), sessionID.String())
+	if err != nil {
+		return nil, fmt.Errorf("store: list submissions: %w", err)
+	}
+	defer rows.Close()
+	var out []SubmissionRow
+	for rows.Next() {
+		row, err := scanSubmissionSQLite(rows)
+		if err != nil {
+			return nil, fmt.Errorf("store: scan submission: %w", err)
+		}
+		out = append(out, row)
+	}
+	return out, rows.Err()
+}
+
+func scanSubmissionSQLite(row storage.Row) (SubmissionRow, error) {
+	var (
+		out                          SubmissionRow
+		rawTenant, rawSession, rawID string
+		entry, answer, seq           sql.NullInt64
+		detail                       []byte
+		createdAt, updatedAt         int64
+	)
+	err := row.Scan(&rawTenant, &rawSession, &rawID, &out.RequestID, &out.Type, &out.Status,
+		&entry, &answer, &out.Reason, &detail, &seq, &createdAt, &updatedAt)
+	if err != nil {
+		return SubmissionRow{}, err
+	}
+	if out.TenantID, err = uuid.Parse(rawTenant); err != nil {
+		return SubmissionRow{}, err
+	}
+	if out.SessionID, err = uuid.Parse(rawSession); err != nil {
+		return SubmissionRow{}, err
+	}
+	if out.SubmissionID, err = uuid.Parse(rawID); err != nil {
+		return SubmissionRow{}, err
+	}
+	out.EntryID = int64Pointer(entry)
+	out.AnswerID = int64Pointer(answer)
+	out.Seq = int64Pointer(seq)
+	out.Detail = detail
+	out.CreatedAt = microTime(createdAt)
+	out.UpdatedAt = microTime(updatedAt)
+	return out, nil
+}
+
+func int64Pointer(v sql.NullInt64) *int64 {
+	if !v.Valid {
+		return nil
+	}
+	n := v.Int64
+	return &n
+}
+
+func int64OrNil(v *int64) any {
+	if v == nil {
+		return nil
+	}
+	return *v
+}
+
+func sqliteTextOrNil(raw []byte) any {
+	if len(raw) == 0 {
+		return nil
+	}
+	return string(raw)
+}

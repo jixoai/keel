@@ -72,6 +72,9 @@ func (s *Store) TenantScoped(ctx context.Context, tenantID uuid.UUID, fn func(Te
 	if tenantID == uuid.Nil {
 		return ErrNoTenantScope
 	}
+	if s.sqlite != nil || s.backend == BackendSQLite {
+		return fmt.Errorf("%w: tenant-scoped transactions require PostgreSQL RLS; SQLite uses explicit tenant predicates", ErrUnsupported)
+	}
 	if s.tenantPool == nil {
 		return ErrRLSUnavailable
 	}
@@ -104,6 +107,9 @@ func (s *Store) TenantScoped(ctx context.Context, tenantID uuid.UUID, fn func(Te
 // It is deliberately NOT reachable from a request handler: a request path that
 // can choose its tenant is the bug RLS is meant to catch.
 func (s *Store) OperatorScoped(ctx context.Context, fn func(TenantTx) error) error {
+	if s.sqlite != nil || s.backend == BackendSQLite {
+		return fmt.Errorf("%w: operator-scoped transactions require PostgreSQL RLS; SQLite has no tenant pool", ErrUnsupported)
+	}
 	if s.tenantPool == nil {
 		return ErrRLSUnavailable
 	}

@@ -231,6 +231,9 @@ func (s *Store) DeleteMCPOAuthCredentials(ctx context.Context, tenantID uuid.UUI
 // TenantExists reports whether the tenant row exists. Sign-in refuses unknown
 // tenants instead of creating credential rows for arbitrary ids.
 func (s *Store) TenantExists(ctx context.Context, tenantID uuid.UUID) (bool, error) {
+	if s.sqlite != nil {
+		return s.sqlite.tenantExists(ctx, tenantID)
+	}
 	var exists bool
 	if err := s.pool.QueryRow(ctx,
 		`SELECT EXISTS (SELECT 1 FROM tenants WHERE tenant_id = $1)`, tenantID).Scan(&exists); err != nil {

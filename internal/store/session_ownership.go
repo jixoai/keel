@@ -311,6 +311,9 @@ func (s *Store) GetSessionOwnership(ctx context.Context, tenantID, sessionID uui
 	if tenantID == uuid.Nil || sessionID == uuid.Nil {
 		return SessionOwnership{}, invalidIdentity("get session ownership", "tenant and session ids are required")
 	}
+	if s.sqlite != nil {
+		return s.sqlite.getSessionOwnership(ctx, tenantID, sessionID)
+	}
 	return readSessionOwnership(ctx, s.pool, tenantID, sessionID)
 }
 

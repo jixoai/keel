@@ -49,9 +49,14 @@ var requiredTables = []string{
 	"superagent_session_index", "superagent_board_links",
 }
 
-// CheckReady verifies that PostgreSQL is reachable and the runtime schema is
-// present. It is bounded by ctx (the HTTP layer applies a short timeout).
+// CheckReady verifies that the selected backend is reachable and the runtime
+// schema is present. It is bounded by ctx (the HTTP layer applies a short
+// timeout). PostgreSQL probes its full schema; SQLite probes its supported core
+// subset.
 func (s *Store) CheckReady(ctx context.Context) error {
+	if s.sqlite != nil {
+		return s.sqlite.checkReady(ctx)
+	}
 	if err := s.pool.Ping(ctx); err != nil {
 		return fmt.Errorf("store: ready: ping: %w", err)
 	}
