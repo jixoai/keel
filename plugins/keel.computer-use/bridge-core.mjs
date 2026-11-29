@@ -34,6 +34,10 @@ export const DEFAULT_OMNI_URL = "http://127.0.0.1:8788";
 export const DEFAULT_TIMEOUT_MS = 30_000;
 export const DEFAULT_STOP_TIMEOUT_MS = 35_000;
 export const MAX_TIMEOUT_MS = 300_000;
+// Host `tools/call` deadline is 320s (harnessext.DefaultSidecarRequestTimeout).
+// Keep the plugin's own budget below it with a 15s margin so a slow receipt is
+// never cut off by the host.
+export const MAX_PLUGIN_BUDGET_MS = 305_000;
 export const MAX_STOP_TIMEOUT_MS = 120_000;
 export const MAX_REPLY_BYTES = 256 * 1024;
 export const MAX_UPSTREAM_BYTES = 8 * 1024 * 1024;
@@ -170,9 +174,11 @@ function parsePositiveInt(raw, fallback, min, max) {
 }
 
 /**
- * Hosts the token-bearing bridge may talk to. Only loopback: Omni's internal
- * auth is loopback-only and a reverse proxy strips the internal header, so a
- * token sent to a remote host would be both useless and a leak. A future
+ * Hosts the token-bearing bridge may talk to. Only IPv4 loopback
+ * (`127.0.0.1` or `localhost`): Omni's internal auth is loopback-only and a
+ * reverse proxy strips the internal header, so a token sent to a remote host
+ * would be both useless and a leak. Literal `::1`/`[::1]` is refused (IPv4-only
+ * in this change); `localhost` may still resolve to either family. A future
  * service-auth mode must add its own host policy plus HTTPS.
  */
 export function isAllowedHost(hostname) {
@@ -223,7 +229,7 @@ export function readConfig(env = process.env) {
     boundProfileId,
     internalToken,
     sessionKey: String(env.KEEL_FDE2E_SESSION_KEY || "").trim(),
-    timeoutMs: parsePositiveInt(env.KEEL_FDE2E_TIMEOUT_MS, DEFAULT_TIMEOUT_MS, 1_000, 620_000),
+    timeoutMs: parsePositiveInt(env.KEEL_FDE2E_TIMEOUT_MS, DEFAULT_TIMEOUT_MS, 1_000, MAX_PLUGIN_BUDGET_MS),
     cuStopctl: String(env.KEEL_FDE2E_CU_STOPCTL || "").trim(),
     cuStopTimeoutMs: parsePositiveInt(
       env.KEEL_FDE2E_CU_STOP_TIMEOUT_MS,
@@ -245,8 +251,8 @@ export function ensureBridgeConfigured(config) {
     throw new BridgeError(
       "E_POLICY",
       `Omni host ${JSON.stringify(config.host)} is not loopback; ` +
-        "Keel and Omni MUST share loopback because Omni's internal auth is loopback-only " +
-        "(a remote deployment needs a service-auth mode this plugin does not implement)",
+        "Keel and Omni MUST share IPv4 loopback (127.0.0.1 or localhost; literal ::1 is not accepted) " +
+        "because Omni's internal auth is loopback-only (a remote deployment needs a service-auth mode this plugin does not implement)",
     );
   }
   const missing = [];
@@ -320,7 +326,7 @@ async function readBoundedBody(response, maxBytes) {
 export async function omniRequest(config, pathname, options = {}) {
   ensureBridgeConfigured(config);
   const { method = "GET", body, signal, mutation = false } = options;
-  const timeoutMs = parsePositiveInt(options.timeoutMs, config.timeoutMs, 1_000, 620_000);
+  const timeoutMs = parsePositiveInt(options.timeoutMs, config.timeoutMs, 1_000, MAX_PLUGIN_BUDGET_MS);
   const url = new URL(config.omniBase + pathname);
   if (!isAllowedHost(url.hostname)) {
     throw new BridgeError("E_POLICY", `refusing to send the bridge credential to ${url.hostname}`);
@@ -467,22 +473,23 @@ export function commandBudgetMs(config, command) {
   const wanted = Number(command?.timeoutMs);
   const explicit = Number.isFinite(wanted) && wanted > 0 ? Math.min(Math.max(wanted, 1_000), MAX_TIMEOUT_MS) : null;
   const floor = Math.max(config.timeoutMs, 32_000);
+  const clamp = (value) => Math.min(MAX_PLUGIN_BUDGET_MS, Math.max(1_000, value));
   switch (command?.cmd) {
     case "waitNotifications": {
       const wait = Number(command?.timeout);
       const bounded = Number.isFinite(wait) ? Math.min(Math.max(wait, 0), 30_000) : 15_000;
-      return Math.max(floor, bounded + 10_000);
+      return clamp(Math.max(floor, bounded + 10_000));
     }
     case "batch":
     case "batch_run":
     case "waitHandle":
-      return explicit === null ? Math.max(floor, 305_000) : Math.max(floor, Math.min(620_000, explicit + 5_000));
+      return explicit === null ? clamp(Math.max(floor, MAX_PLUGIN_BUDGET_MS)) : clamp(Math.max(floor, explicit + 5_000));
     case "download":
-      return Math.max(floor, Math.min(620_000, Math.max(30_000, explicit ?? 30_000) + 5_000));
+      return clamp(Math.max(floor, Math.max(30_000, explicit ?? 30_000) + 5_000));
     case "film_inject":
-      return Math.max(floor, Math.min(620_000, Math.max(6_000, explicit ?? 30_000) + 6_000));
+      return clamp(Math.max(floor, Math.max(6_000, explicit ?? 30_000) + 6_000));
     default:
-      return explicit === null ? floor : Math.max(floor, Math.min(620_000, explicit + 15_000));
+      return explicit === null ? clamp(floor) : clamp(Math.max(floor, explicit + 15_000));
   }
 }
 
@@ -821,33 +828,56 @@ export async function runStopctl(config, command, extraArgs = [], options = {}) 
     stderr: stderr.slice(0, 2_000),
     overflow,
   };
+  if (command === "stop") {
+    // The receipt is authoritative for stop: stopctl exits 1 when the flag is
+    // set but cancellation has not converged, and that run still carries a
+    // valid STOPPED_UNCONFIRMED receipt. Parse it before mapping the exit code.
+    // The receipt is the last object that actually names a result, so trailing
+    // diagnostic objects cannot hide it.
+    const receipt = [...objects].reverse().find((item) => item && typeof item.result === "string");
+    if (receipt) {
+      if (receipt.result !== "STOPPED_CONFIRMED") {
+        throw new BridgeError(
+          "E_STOP_UNCONFIRMED",
+          `stopctl reported ${receipt.result}; the stop flag may be set but cancellation has not converged`,
+          {
+            retryable: false,
+            detail: {
+              result: receipt.result,
+              residuals: receipt.residuals,
+              state: boundValue(receipt),
+              exitCode: exit.code,
+              signal: exit.signal,
+              stdoutLines: objects.length,
+            },
+          },
+        );
+      }
+      return {
+        ok: true,
+        confirmed: true,
+        result: receipt.result,
+        state: boundValue(receipt),
+        stdoutLines: objects.length,
+      };
+    }
+    if (exit.code !== 0) {
+      throw new BridgeError(
+        "E_STOP_FAILED",
+        `stopctl stop exited with ${exit.code ?? exit.signal} and returned no valid receipt`,
+        { detail: { exitCode: exit.code, signal: exit.signal, ...excerpts } },
+      );
+    }
+    throw new BridgeError("E_STOPCTL_FAILED", "stopctl stop returned no result object", {
+      detail: excerpts,
+    });
+  }
   if (exit.code !== 0) {
     throw new BridgeError(
       "E_STOP_FAILED",
       `stopctl ${command} exited with ${exit.code ?? exit.signal}`,
       { detail: { exitCode: exit.code, signal: exit.signal, ...excerpts } },
     );
-  }
-  if (command === "stop") {
-    if (!last || typeof last.result !== "string") {
-      throw new BridgeError("E_STOPCTL_FAILED", "stopctl stop returned no result object", {
-        detail: excerpts,
-      });
-    }
-    if (last.result !== "STOPPED_CONFIRMED") {
-      throw new BridgeError(
-        "E_STOP_UNCONFIRMED",
-        `stopctl reported ${last.result}; the stop flag may be set but cancellation has not converged`,
-        { retryable: false, detail: { result: last.result, state: boundValue(last), stdoutLines: objects.length } },
-      );
-    }
-    return {
-      ok: true,
-      confirmed: true,
-      result: last.result,
-      state: boundValue(last),
-      stdoutLines: objects.length,
-    };
   }
   if (!last || typeof last !== "object") {
     throw new BridgeError("E_STOPCTL_FAILED", `stopctl ${command} returned no JSON object`, {

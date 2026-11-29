@@ -62,7 +62,7 @@ credential.
 | `KEEL_FDE2E_BOUND_PROFILE_ID` | `KEEL_FDE2E_PROFILE_ID` | no | no | Bound-profile header; must equal the profile or Omni refuses `E_BOUND_MISMATCH`. |
 | `KEEL_FDE2E_INTERNAL_TOKEN` | — | yes | **yes** | Omni internal token; sent only as `x-omni-internal` to an allowlisted host. |
 | `KEEL_FDE2E_SESSION_KEY` | — | no | **yes** | `x-omni-session`; also the default freeze target for `browser.stop`. |
-| `KEEL_FDE2E_TIMEOUT_MS` | `30000` | no | no | Default command HTTP budget; batch/wait commands get their own budget. |
+| `KEEL_FDE2E_TIMEOUT_MS` | `30000` | no | no | Default command HTTP budget; clamped to 305000ms so it stays under the host tools/call budget of 320s. |
 | `KEEL_FDE2E_CU_STOPCTL` | — | yes for `computer.stop` | no | Absolute path to the local stopctl wrapper. |
 | `KEEL_FDE2E_CU_STOP_TIMEOUT_MS` | `35000` | no | no | Stopctl wrapper timeout. |
 
@@ -71,8 +71,8 @@ host values. `KEEL_FDE2E_INTERNAL_TOKEN` is also declared in
 `permissions.secrets`. The token is never logged, echoed in a tool result, or
 accepted from model arguments.
 
-Host allowlist: loopback (`127.0.0.1`, `localhost`) only, matching
-`permissions.net`. Omni's internal token auth is loopback-only and a reverse
+Host allowlist: **IPv4 loopback** (`127.0.0.1`, `localhost`) only, matching
+`permissions.net`; literal `::1`/`[::1]` is refused. Omni's internal token auth is loopback-only and a reverse
 proxy strips `x-omni-internal`, so **Keel and Omni MUST share loopback**; a
 token sent to a remote host would be both useless and a leak. A remote Omni
 needs a real service-auth mode (not implemented here) and HTTPS. This is
@@ -103,8 +103,10 @@ is sent.
 - `stop` — BU freezes the session's windows (`POST /api/freeze`) or named
   `windowIds`; requires a reason and either `KEEL_FDE2E_SESSION_KEY` or
   `windowIds`, with optional `taskId` attribution. CU runs the local stopctl
-  wrapper (`stop --reason=… --wait=0`); only `STOPPED_CONFIRMED` is success,
-  `STOPPED_UNCONFIRMED` is `E_STOP_UNCONFIRMED` with residual state.
+  wrapper (`stop --reason=… --wait=0`). The receipt is parsed before the exit
+  code: exit 1 with a valid `STOPPED_UNCONFIRMED` receipt is
+  `E_STOP_UNCONFIRMED` with residual state; a non-zero exit without a valid
+  receipt is `E_STOP_FAILED`; only `STOPPED_CONFIRMED` is success.
 - `resume` — BU only: `POST /api/unfreeze` for the same target. CU resume stays
   a human action on the controlled machine (`stopctl resume`); the plugin does
   not expose it.
@@ -184,11 +186,14 @@ bounded projection before returning a tool result:
 - base64/data-URL image fields over 4 KiB are replaced by
   `{ "elided": true, "bytes": N }`; screenshot URLs are preserved;
 - any single string over 32 KiB is truncated with an explicit `…[truncated N bytes]` suffix;
+- the plugin HTTP budget is clamped to 305s, below the host's 320s
+  `tools/call` deadline;
 - the whole JSON reply is capped at 256 KiB, with a top-level `truncated: true`
   and the original byte count.
 
-The internal token is read once, never included in an error message, and never
-written to stdout/stderr. Diagnostics go to stderr with the plugin id only.
+The internal token and caller session key are read from the host environment on
+each call, never included in an error message, and never written to
+stdout/stderr. Diagnostics go to stderr with the plugin id only.
 
 ## 8. Error taxonomy
 

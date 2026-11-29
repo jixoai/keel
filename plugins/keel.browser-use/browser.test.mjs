@@ -105,11 +105,14 @@ test("readConfig defaults and host policy", () => {
     assert.equal(config.profileId, "");
     assert.equal(config.boundProfileId, "");
     assert.equal(config.timeoutMs, 30000);
+    assert.equal(readConfig({ ...process.env, KEEL_FDE2E_TIMEOUT_MS: "999999" }).timeoutMs, 305000);
     assert.equal(isAllowedHost("127.0.0.1"), true);
     assert.equal(isAllowedHost("localhost"), true);
     assert.equal(isAllowedHost("fde2e.com"), false);
     assert.equal(isAllowedHost("host.fde2e.com"), false);
     assert.equal(isAllowedHost("example.com"), false);
+    assert.equal(isAllowedHost("::1"), false);
+    assert.equal(isAllowedHost("[::1]"), false);
   } finally {
     restore();
   }
@@ -477,6 +480,8 @@ test("command budgets follow the Omni waiting lines", () => {
   assert.equal(commandBudgetMs(config, { cmd: "batch", timeoutMs: 2000 }), 32000);
   assert.equal(commandBudgetMs(config, { cmd: "waitNotifications", timeout: 15000 }), 32000);
   assert.equal(commandBudgetMs(config, { cmd: "waitNotifications", timeout: 30000 }), 40000);
+  assert.equal(commandBudgetMs(config, { cmd: "batch", timeoutMs: 600000 }), 305000);
+  assert.equal(commandBudgetMs({ timeoutMs: 305000 }, { cmd: "batch", timeoutMs: 300000 }), 305000);
 });
 
 test("freeze and unfreeze reject failures without faking success", async () => {

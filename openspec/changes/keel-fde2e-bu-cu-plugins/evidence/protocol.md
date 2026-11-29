@@ -63,7 +63,13 @@ the authoritative reference for each row.
 - A post-send mutation connection failure is `E_OFFLINE` with
   `retryable:false`; read-only observations remain retryable.
 - CUA non-`E_` codes survive; `ACTION_OUTCOME_UNKNOWN` is always non-retryable.
-- `stopctl` `STOPPED_UNCONFIRMED` is `E_STOP_UNCONFIRMED`, never `ok:true`.
+- `stopctl` `STOPPED_UNCONFIRMED` is `E_STOP_UNCONFIRMED`, never `ok:true`;
+  a non-zero exit with a valid receipt is parsed before the exit code (exit 1
+  accepted), and a non-zero exit without a receipt is `E_STOP_FAILED`.
+- `KEEL_FDE2E_TIMEOUT_MS`/command budgets are clamped to 305000ms under the
+  host's 320s `tools/call` deadline.
+- Only IPv4 loopback is accepted; literal `::1`/`[::1]` is refused.
+- CI installs Node 20 before the Go test steps that spawn sidecars.
 - Node < 20 is a typed `E_RUNTIME_UNSUPPORTED` preflight.
 - Upstream response >8 MiB refused before JSON parsing; result >256 KiB becomes
   a preview; image/base64 >4 KiB elided.

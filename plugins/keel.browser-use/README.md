@@ -48,13 +48,13 @@ KEEL_FDE2E_INTERNAL_TOKEN=<secret>          # 只放 .env.team/.env.personal 或
 KEEL_FDE2E_OMNI_URL=http://127.0.0.1:8788   # 只允许 loopback（Keel 与 Omni 同机）
 KEEL_FDE2E_SESSION_KEY=<secret>              # 机密；stop/resume 的缺省冻结目标
 KEEL_FDE2E_BOUND_PROFILE_ID=                # 缺省=profile id；不一致会被本地拒绝
-KEEL_FDE2E_TIMEOUT_MS=30000
+KEEL_FDE2E_TIMEOUT_MS=30000                 # 最大 305000；宿主 tools/call 预算 320s
 ```
 
 `entry.env` 只声明**变量名**；值由宿主提供。内部 token 与会话 key 永远不会从
 工具参数读取，也不会出现在工具结果、日志或错误消息中。
 
-host 只允许 loopback（`127.0.0.1` / `localhost`）。其它 host → `E_POLICY`，
+host 只允许 **IPv4 loopback**（`127.0.0.1` / `localhost`；字面量 `::1`/`[::1]` 不接受）。其它 host → `E_POLICY`，
 且不会发送 token。原因是 Omni 的内部令牌认证只在回环来源生效、反向代理会
 剥离 `x-omni-internal`；**Keel 与 Omni 必须共享回环**。远程部署需要真正的
 service-auth 模式（本插件尚未实现）。

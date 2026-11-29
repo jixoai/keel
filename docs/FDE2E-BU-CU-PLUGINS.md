@@ -42,7 +42,8 @@ Keel model → approved plugin tool (stdio JSON-RPC)
   BU `targetTabId` 的 schema 是非负整数；sidecar 也接受十进制字符串。
 - `stop` = BU 走 `POST /api/freeze`（窗口归属冻结）；CU 走**本地** stopctl
   包装器。Omni 没有远程急停端点。CU 的 `STOPPED_UNCONFIRMED` 是错误
-  （`E_STOP_UNCONFIRMED`），不是 `ok:true`。
+  （`E_STOP_UNCONFIRMED`），不是 `ok:true`；stopctl 的 exit 1 带有效
+  `STOPPED_UNCONFIRMED` 回执被接受为回执，非零且无回执才是 `E_STOP_FAILED`。
 - `resume` = 仅 BU（`POST /api/unfreeze`）；CU 恢复是受控机人工
   `stopctl resume`。
 
@@ -72,18 +73,20 @@ CU `intent_run`、跨域命令（BU 工具发 CU 命令或反向）。拒绝发�
 | `KEEL_FDE2E_BOUND_PROFILE_ID` | profile id | 否 | 否 | 两者 |
 | `KEEL_FDE2E_INTERNAL_TOKEN` | — | 是 | **是** | 两者 |
 | `KEEL_FDE2E_SESSION_KEY` | — | 否 | **是** | 两者（BU stop/resume 缺省目标） |
-| `KEEL_FDE2E_TIMEOUT_MS` | `30000` | 否 | 否 | 两者 |
+| `KEEL_FDE2E_TIMEOUT_MS` | `30000` | 否 | 否 | 两者；最大 305000（宿主 tools/call 320s） |
 | `KEEL_FDE2E_CU_STOPCTL` | — | CU `stop` 必填 | 否 | CU |
 | `KEEL_FDE2E_CU_STOP_TIMEOUT_MS` | `35000` | 否 | 否 | CU |
 
-`entry.env` 只声明名字；值来自宿主环境。**不要把 token 或会话 key 写进插件包、README、
+`KEEL_FDE2E_TIMEOUT_MS` 会被钳到 **305000ms**：宿主 `tools/call` 预算是
+320s（`harnessext.DefaultSidecarRequestTimeout`），留 15s 余量，防止插件自己
+的 HTTP 预算先被宿主截断。`entry.env` 只声明名字；值来自宿主环境。**不要把 token 或会话 key 写进插件包、README、
 change 或命令历史**；放在 `.env.team` / `.env.personal` / 部署 secret。
 
 ### 3.1 凭据与 host 边界
 
 - 内部 token 只作为 `x-omni-internal` 发送；`x-omni-bound-profile` 与
   `x-omni-session` 同源。会话 key 按机密处理（不入库、不回显）。
-- host 只允许 loopback（`127.0.0.1` / `localhost`）。其它 host → `E_POLICY`，
+- host 只允许 **IPv4 loopback**（`127.0.0.1` / `localhost`；字面量 `::1`/`[::1]` 不接受）。其它 host → `E_POLICY`，
   **不发送 token**。Omni 的内部认证只在回环来源生效，反向代理会剥离
   `x-omni-internal`，所以 **Keel 与 Omni 必须共享回环**。
 - 远程 Omni 需要真正的 service-auth 模式（本 change 未实现）；实现时必须同时

@@ -112,7 +112,7 @@ process.exit(3);
 const STOPCTL_UNCONFIRMED = `#!/usr/bin/env node
 console.log(JSON.stringify({ step: "stop_set", epoch: 3 }));
 console.log(JSON.stringify({ result: "STOPPED_UNCONFIRMED", residuals: 2 }, null, 2));
-process.exit(0);
+process.exit(1);
 `;
 
 test("bind reports the CU domain and stopctl configuration", async () => {
@@ -323,6 +323,28 @@ test("an unconfirmed stop is an error, never ok:true", async () => {
         assert.equal(error.code, "E_STOP_UNCONFIRMED");
         assert.equal(error.retryable, false);
         assert.equal(error.detail.result, "STOPPED_UNCONFIRMED");
+        assert.equal(error.detail.residuals, 2);
+        assert.equal(error.detail.state.residuals, 2);
+        assert.equal(error.detail.exitCode, 1);
+        return true;
+      },
+    );
+  } finally {
+    restore();
+  }
+});
+
+test("a stopctl exit without a receipt is E_STOP_FAILED, not unconfirmed", async () => {
+  const script = await writeStopctl(STOPCTL_FAIL);
+  const env = baseEnv("http://127.0.0.1:1");
+  env.KEEL_FDE2E_CU_STOPCTL = script;
+  const restore = withEnv(env);
+  try {
+    await assert.rejects(
+      () => runStopctl(readConfig(process.env), "stop", ["--reason", "x", "--wait=0"]),
+      (error) => {
+        assert.equal(error.code, "E_STOP_FAILED");
+        assert.equal(error.retryable, false);
         return true;
       },
     );

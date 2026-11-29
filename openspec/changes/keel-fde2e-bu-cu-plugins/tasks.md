@@ -57,3 +57,10 @@ Evidence: `evidence/verification.txt`, `evidence/protocol.md`.
 - [x] P1-4 token-bearing bridge loopback-only; docs/spec/tests; HTTPS/service-auth future note.
 - [x] P1-5 `targetTabId` non-negative integer only; schema/docs/negative tests.
 - [x] P2 redirects refused; mutation `E_OFFLINE` non-retryable; unconfirmed stop error; targets array fallback; `taskId` schema; session key secret; Node preflight/CI/Docker/README; COVERAGE 105; doc drift; regression tests.
+
+## 8. Re-review round 3
+
+- [x] Stop receipt parsed before exit code: exit 1 with valid `STOPPED_UNCONFIRMED` is `E_STOP_UNCONFIRMED` with residual details; non-zero without receipt is `E_STOP_FAILED`; fake exits 1 and tests assert the structured state.
+- [x] CI installs Node 20 before `go test -race` (real sidecar harness prerequisite).
+- [x] `KEEL_FDE2E_TIMEOUT_MS` and command budgets clamped to 305000ms under the host 320s deadline; docs and tests.
+- [x] IPv4-loopback-only stated and tested (`::1`/`[::1]` refused); design.md "read once" corrected.

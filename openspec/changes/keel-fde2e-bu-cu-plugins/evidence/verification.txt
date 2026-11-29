@@ -43,12 +43,12 @@ exit=0
 ```text
 $ go test ./internal/access ./internal/toolsurface ./internal/toolauth ./internal/pluginpkg ./internal/harnessext ./cmd/keel -count=1
 exit=0
-ok   github.com/jixoai/keel/internal/access       0.111s
-ok   github.com/jixoai/keel/internal/toolsurface  0.446s
-ok   github.com/jixoai/keel/internal/toolauth     0.335s
-ok   github.com/jixoai/keel/internal/pluginpkg    0.409s
-ok   github.com/jixoai/keel/internal/harnessext   8.254s
-ok   github.com/jixoai/keel/cmd/keel              2.402s
+ok   github.com/jixoai/keel/internal/access       0.136s
+ok   github.com/jixoai/keel/internal/toolsurface  0.483s
+ok   github.com/jixoai/keel/internal/toolauth     0.281s
+ok   github.com/jixoai/keel/internal/pluginpkg    0.323s
+ok   github.com/jixoai/keel/internal/harnessext   9.285s
+ok   github.com/jixoai/keel/cmd/keel              3.129s
 ```
 
 Additional affected consumers:
@@ -109,15 +109,15 @@ So the intermittent failure is not introduced by this diff.
 ```text
 $ node --test plugins/keel.browser-use/browser.test.mjs plugins/keel.computer-use/computer.test.mjs
 exit=0
-1..38
-# tests 38
+1..39
+# tests 39
 # suites 0
-# pass 38
+# pass 39
 # fail 0
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 1487.709291
+# duration_ms 976.426
 ```
 
 The suites cover: manifest/action closed sets, bind/status header and body
@@ -247,7 +247,8 @@ P1/P2 fixed in the second review round:
   share loopback, and a future remote mode requires service auth + HTTPS.
 - `targetTabId` is a non-negative integer only; opaque/negative/non-integer
   values are `E_INVALID_ARGUMENT` with no request; schema/docs/tests align.
-- Redirects are refused with `E_POLICY`; mutation connection failures are
+- Redirects are refused with `E_POLICY`; CI installs Node before Go tests;
+  mutation connection failures are
   non-retryable `E_OFFLINE`; `STOPPED_UNCONFIRMED` is `E_STOP_UNCONFIRMED`;
   browser targets always return an array; `taskId` is in the browser schema;
   session key is treated as a secret; `node --test` is in CI; Node 20 is

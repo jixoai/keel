@@ -38,6 +38,12 @@ jobs:
         with:
           go-version: "1.27.3"
           cache: true
+      # The real sidecar harness in `go test` spawns `node`. Node must be
+      # installed BEFORE the Go test steps; otherwise the runner can fail for
+      # setup ordering rather than product behavior.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
       - name: gofmt
         run: |
           unformatted=$(gofmt -l .)
@@ -88,9 +94,6 @@ jobs:
       # Official sidecar plugins (keel.browser-use / keel.computer-use) need
       # Node >= 20. Their tests use a fake Omni server and a fake stopctl
       # wrapper; no external executor is involved.
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "20"
       - name: sidecar plugin tests
         run: node --test plugins/keel.browser-use/browser.test.mjs plugins/keel.computer-use/computer.test.mjs
       # The catalog is the only machine-readable coverage truth; COVERAGE.md

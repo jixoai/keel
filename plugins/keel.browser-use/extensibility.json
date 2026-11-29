@@ -36,7 +36,7 @@
       "key": "KEEL_FDE2E_TIMEOUT_MS",
       "type": "integer",
       "default": 30000,
-      "description": "Default command HTTP budget in milliseconds (batch/wait commands use their own budget)."
+      "description": "Default command HTTP budget in milliseconds; clamped to 305000 to stay under the host tools/call budget of 320s."
     }
   ],
   "hooks": [],

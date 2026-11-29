@@ -43,8 +43,8 @@ from tool arguments.
 
 A call that needs a missing required value MUST return `E_NOT_CONFIGURED` with
 the missing names and MUST NOT make an outbound request or spawn a process. The
-token-bearing bridge MUST be loopback-only: a base URL whose host is not
-loopback (`127.0.0.1` or `localhost`) MUST be refused with `E_POLICY`, because
+token-bearing bridge MUST be IPv4-loopback-only: a base URL whose host is not
+loopback (`127.0.0.1` or `localhost`; literal `::1`/`[::1]` is refused) MUST be refused with `E_POLICY`, because
 Omni's internal auth is loopback-only and a reverse proxy strips the internal
 header. The internal token and caller session key MUST be sent only to loopback
 and MUST NOT appear in a tool result, log line, error message or committed file.
@@ -119,9 +119,11 @@ plugin MUST NOT bypass or re-implement them.
   `UNSUPPORTED_CAPABILITY`). `ACTION_OUTCOME_UNKNOWN` MUST be non-retryable.
   `intent_run` MUST NOT be exposed in this change.
 - `stop`: run the operator-provided local `stopctl` wrapper with fixed arguments
-  `stop --reason=<reason> --wait=0`, without a shell. A `STOPPED_CONFIRMED`
-  receipt is success; `STOPPED_UNCONFIRMED` MUST be returned as
-  `E_STOP_UNCONFIRMED` with its residual state, never as `ok:true`. The plugin
+  `stop --reason=<reason> --wait=0`, without a shell. The receipt MUST be parsed
+  before the exit code: exit 1 with a valid `STOPPED_UNCONFIRMED` receipt MUST
+  be `E_STOP_UNCONFIRMED` with its residual state, never `ok:true`; a non-zero
+  exit without a valid receipt MUST be `E_STOP_FAILED`; a
+  `STOPPED_CONFIRMED` receipt is success. The plugin
   MUST NOT claim a remote stop exists; `resume` MUST NOT be exposed.
 
 Browser command names MUST be rejected locally. `stop` without
@@ -239,10 +241,12 @@ of residual risks and follow-ups. No secret value may be committed.
 ### Requirement: Host deadline covers the batch budget
 
 The sidecar host MUST configure a `tools/call` deadline of at least 320 seconds
-for these packages. The gateway's default 60-second request timeout MUST NOT
-cut a legitimate batch: the plugins' HTTP budget can reach 305 seconds, so a
-shorter host deadline would abort the call before the plugin's own timeout can
-return an executor receipt.
+for these packages. The plugins MUST clamp their own `KEEL_FDE2E_TIMEOUT_MS`
+(and every command budget) to at most 305 seconds, leaving 15 seconds under the
+host deadline. The gateway's default 60-second request timeout MUST NOT cut a
+legitimate batch: the plugins' HTTP budget can reach 305 seconds, so a shorter
+host deadline would abort the call before the plugin's own timeout can return
+an executor receipt.
 
 #### Scenario: delayed batch
 
