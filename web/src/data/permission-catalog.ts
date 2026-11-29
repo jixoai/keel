@@ -74,6 +74,11 @@ export const CAPABILITIES: CapabilitySpec[] = [
   spec("plugin.lifecycle.enable", "启用插件", "critical", TENANT_SCOPES),
   spec("plugin.lifecycle.disable", "停用插件", "critical", TENANT_SCOPES),
   spec("plugin.lifecycle.uninstall", "卸载插件", "critical", TENANT_SCOPES),
+  // Real-device control (official FDE2E BU/CU plugins). These are separate
+  // from plugin.invoke so device control can be revoked without uninstalling
+  // the plugin; both are tenant-scoped.
+  spec("browser.use", "控制浏览器", "high", TENANT_SCOPES),
+  spec("computer.use", "控制电脑", "high", TENANT_SCOPES),
   // Models.
   spec("model.read", "查看模型配置", "normal", TENANT_SCOPES),
   spec("model.configure", "配置模型", "high", TENANT_SCOPES),
@@ -163,6 +168,8 @@ const DOMAIN_ORDER: Array<{ id: string; label: string; icon: string }> = [
   { id: "audit", label: "记录", icon: "activity" },
   { id: "secret", label: "密钥", icon: "key" },
   { id: "plugin", label: "插件", icon: "layers" },
+  { id: "browser", label: "浏览器", icon: "external" },
+  { id: "computer", label: "电脑", icon: "tool" },
   { id: "model", label: "模型", icon: "brain" },
   { id: "trigger", label: "触发器", icon: "clock" },
   { id: "role", label: "人设", icon: "spark" },

@@ -18,7 +18,7 @@
 | `status` | 无 | 同 `bind`；若配置了 stopctl，再跑 `stopctl status` 并附 `stopState` |
 | `targets` | 无 | 经 `/api/cmd` 发 `meta.capabilities`，并读 `GET /api/cu/scope?profileId=`；scope 失败只记 `scopeError`，不掩盖能力矩阵 |
 | `run` | `{command, taskCardId?, stepId?}` | 白名单校验后原样转发 `/api/cmd`；Omni 负责归属/审批 |
-| `stop` | `{reason?}` | 本地执行 `stopctl stop --reason=<reason> --wait=0`；无包装器则 `E_NOT_CONFIGURED`，绝不假装急停 |
+| `stop` | `{reason?}` | 本地执行 `stopctl stop --reason=<reason> --wait=0`；无包装器则 `E_NOT_CONFIGURED`；`STOPPED_UNCONFIRMED` 返回 `E_STOP_UNCONFIRMED`，绝不装作 `ok:true` |
 
 CU 命令白名单（19 条封闭集）：
 
@@ -43,15 +43,15 @@ KEEL_FDE2E_INTERNAL_TOKEN=<secret>          # 只放 .env.team/.env.personal 或
 # stop（急停）必填
 KEEL_FDE2E_CU_STOPCTL=/usr/local/bin/fde2e-cu-stopctl
 # 常用
-KEEL_FDE2E_OMNI_URL=http://127.0.0.1:8788   # 或 https://<host>.fde2e.com
-KEEL_FDE2E_SESSION_KEY=<omni session key>
+KEEL_FDE2E_OMNI_URL=http://127.0.0.1:8788   # 只允许 loopback（Keel 与 Omni 同机）
+KEEL_FDE2E_SESSION_KEY=<secret>              # 机密；x-omni-session
 KEEL_FDE2E_TIMEOUT_MS=30000
 KEEL_FDE2E_CU_STOP_TIMEOUT_MS=35000
-KEEL_FDE2E_ALLOW_ANY_HOST=0                 # 仅自定义非 fde2e host 时置 1
 ```
 
-host allowlist 与 token 纪律同 BU：loopback、`fde2e.com` 或其子域，否则
-`E_POLICY` 且不发送 token；token 不会进入工具参数、结果或日志。
+host 只允许 loopback（`127.0.0.1` / `localhost`），否则 `E_POLICY` 且不发送
+token；**Keel 与 Omni 必须共享回环**（Omni 内部认证只在 loopback 生效，反代
+会剥离 `x-omni-internal`）。token 与会话 key 不进入工具参数、结果或日志。
 
 ### stopctl 包装器契约
 
@@ -91,7 +91,7 @@ Windows 上包装器必须是可直接执行的 `.exe`；`.cmd`/`.bat` 需要 sh
 |---|---|
 | 租户权限键 | `computer.use`（高风险，tenant/all）+ `plugin.invoke` |
 | 插件安装 | durable 审批（既有 `plugin.lifecycle.install` 链） |
-| 插件声明 | `permissions.net: [127.0.0.1, localhost, fde2e.com, *.fde2e.com]`、`permissions.secrets: [KEEL_FDE2E_INTERNAL_TOKEN]` |
+| 插件声明 | `permissions.net: [127.0.0.1, localhost]`、`permissions.secrets: [KEEL_FDE2E_INTERNAL_TOKEN, KEEL_FDE2E_SESSION_KEY]` |
 
 `computer.use` 为独立键：撤销设备控制不需要卸载插件。`bot-operator` 预设持有
 该键；自定义权限组必须显式授予。
@@ -104,13 +104,15 @@ Windows 上包装器必须是可直接执行的 `.exe`；`.cmd`/`.bat` 需要 sh
 | `E_POLICY` | Omni host 不在 allowlist；token 不发送 |
 | `E_INVALID_ARGUMENT` | 参数形状错误 |
 | `E_INVALID_COMMAND` | 命令不在 CU 白名单（含 `intent_run` 与浏览器命令）；零网络请求 |
-| `E_OFFLINE` | Omni 不可达，可重试 |
+| `E_OFFLINE` | Omni 不可达；只读动作可重试，`run`/`stop` 等已发出写动作不可重试（结果未知） |
 | `E_TIMEOUT` | 等待回执/stopctl 超时；结果未知，不自动重试 |
 | `E_CANCELLED` | 宿主取消 |
 | `E_STOP_FAILED` | stopctl 非 0 退出；带 stdout/stderr 摘录 |
 | `E_STOPCTL_FAILED` | stopctl 输出不含可解析回执 |
-| `E_PROTOCOL` | Omni 返回非 JSON/不识别包络，或上游错误码不合法 |
-| 上游码 | `E_OWNERSHIP_DENIED` / `E_STOPPED` / `E_APPROVE_REQUIRED` … 原样返回 |
+| `E_STOP_UNCONFIRMED` | stopctl 报 `STOPPED_UNCONFIRMED`；stop 标志可能已置位但取消未收敛 |
+| `E_RUNTIME_UNSUPPORTED` | Node < 20；sidecar 的 typed preflight，零网络 |
+| `E_PROTOCOL` | Omni 返回非 JSON/不识别包络、重定向被拒绝，或上游错误码不在 BU/CUA 码表 |
+| 上游码 | `E_OWNERSHIP_DENIED` / `E_STOPPED` / `E_APPROVE_REQUIRED` / `STALE_TARGET` / `GEOMETRY_CHANGED` / `INPUT_REFUSED` / `FOREGROUND_TAKEOVER_REQUIRED` / `ACTION_OUTCOME_UNKNOWN` / `UNSUPPORTED_CAPABILITY` 原样返回；`ACTION_OUTCOME_UNKNOWN` 永不可重试 |
 
 所有失败都是 `ok:false` + `isError:true`；不会把上游失败包装成空成功。
 
@@ -166,4 +168,5 @@ printf '%s\n' \
   返回 `E_NOT_CONFIGURED`，不会降级成“已停”。
 - 不代理执行器 WSS、不做 MUX/principal 仲裁、不暴露 `intent_run`。
 - `targets` 的 app scope 是只读投影；scope 变更走 CUA 端审批，不在本插件。
-- 图片本体不内嵌；`observe.capture` 的截图由 CUA/Omni 的工件通道承载。
+- 图片以 base64 返回时超过 4 KiB 被省略（保留字节数）；截图本体由 CUA/Omni
+  的工件通道承载，不回灌模型上下文。

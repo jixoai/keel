@@ -177,6 +177,11 @@ func sidecarHelperCall(request *gateway.Request) (any, *gateway.ErrorObject) {
 	if name := os.Getenv("KEEL_TEST_SIDECAR_CRASH_ON"); name != "" && name == call.Name {
 		os.Exit(9)
 	}
+	if delay := os.Getenv("KEEL_TEST_SIDECAR_DELAY_MS"); delay != "" {
+		if ms, parseErr := strconv.Atoi(delay); parseErr == nil && ms > 0 {
+			time.Sleep(time.Duration(ms) * time.Millisecond)
+		}
+	}
 	switch call.Name {
 	case "env":
 		return textToolResult(strings.Join(os.Environ(), "\n")), nil
@@ -223,6 +228,7 @@ var sidecarHelperEnvNames = []string{
 	"KEEL_TEST_SIDECAR_VERSION",
 	"KEEL_TEST_SIDECAR_HANG_ON",
 	"KEEL_TEST_SIDECAR_CRASH_ON",
+	"KEEL_TEST_SIDECAR_DELAY_MS",
 	"KEEL_TEST_SIDECAR_PIDFILE",
 	"KEEL_TEST_SIDECAR_CLOSEFILE",
 	"KEEL_TEST_DECLARED_TOKEN",
@@ -769,6 +775,45 @@ entry:
 	}
 	if !strings.Contains(err.Error(), "handshake") {
 		t.Fatalf("error = %v, want a handshake failure", err)
+	}
+}
+
+// The gateway's host-side tools/call deadline must exceed the longest plugin
+// batch budget (305s), otherwise a legitimate batch is cut before the plugin's
+// own HTTP timeout can answer.
+func TestSidecarDefaultRequestTimeoutCoversBatchBudget(t *testing.T) {
+	loader := NewSidecarLoader(SidecarOptions{})
+	t.Cleanup(loader.Close)
+	if loader.opts.RequestTimeout < 305*time.Second {
+		t.Fatalf("sidecar request timeout = %v, want at least 305s", loader.opts.RequestTimeout)
+	}
+	if loader.opts.RequestTimeout != DefaultSidecarRequestTimeout {
+		t.Fatalf("request timeout = %v, want %v", loader.opts.RequestTimeout, DefaultSidecarRequestTimeout)
+	}
+}
+
+func TestSidecarDelayedBatchIsNotCutByHostDeadline(t *testing.T) {
+	ctx := context.Background()
+	t.Setenv("KEEL_TEST_SIDECAR_TOOLS", "batch")
+	t.Setenv("KEEL_TEST_SIDECAR_DELAY_MS", "150")
+	pkg := sidecarPackage(t, filepath.Join(t.TempDir(), "demo.sidecar"),
+		sidecarManifest(t, "demo.sidecar", "1.0.0", []string{"batch"}, []string{"batch"}))
+	loader := newTestSidecarLoader(t, SidecarOptions{RequestTimeout: 320 * time.Second})
+	plugin, err := loader.Load(ctx, pkg, pkg.Manifest)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	defer stopPlugin(t, plugin)
+	started := time.Now()
+	text, err := callTool(t, plugin, "demo_sidecar_batch", `{"who":"slow"}`)
+	if err != nil {
+		t.Fatalf("delayed call: %v", err)
+	}
+	if elapsed := time.Since(started); elapsed < 150*time.Millisecond {
+		t.Fatalf("delayed call returned after %v, before the fixture delay", elapsed)
+	}
+	if !strings.Contains(text, "answered batch") {
+		t.Fatalf("result = %q", text)
 	}
 }
 

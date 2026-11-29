@@ -13,10 +13,12 @@ import { test } from "node:test";
 
 import {
   COMPUTER_ACTIONS,
+  CUA_NON_ERROR_CODES,
   BridgeError,
   bridgeStatus,
   createComputerHandlers,
   dispatchCommand,
+  normalizeUpstreamCode,
   readConfig,
   runStopctl,
 } from "./bridge-core.mjs";
@@ -45,7 +47,6 @@ function baseEnv(url) {
     KEEL_FDE2E_INTERNAL_TOKEN: "cu-token",
     KEEL_FDE2E_SESSION_KEY: "session-cu",
     KEEL_FDE2E_TIMEOUT_MS: "5000",
-    KEEL_FDE2E_ALLOW_ANY_HOST: undefined,
     KEEL_FDE2E_BOUND_PROFILE_ID: undefined,
     KEEL_FDE2E_CU_STOPCTL: undefined,
     KEEL_FDE2E_CU_STOP_TIMEOUT_MS: "5000",
@@ -106,6 +107,12 @@ process.exit(2);
 const STOPCTL_FAIL = `#!/usr/bin/env node
 console.error("permission denied");
 process.exit(3);
+`;
+
+const STOPCTL_UNCONFIRMED = `#!/usr/bin/env node
+console.log(JSON.stringify({ step: "stop_set", epoch: 3 }));
+console.log(JSON.stringify({ result: "STOPPED_UNCONFIRMED", residuals: 2 }, null, 2));
+process.exit(0);
 `;
 
 test("bind reports the CU domain and stopctl configuration", async () => {
@@ -254,6 +261,71 @@ test("stop runs the fixed local stopctl command and reports confirmation", async
     assert.equal(result.state.residuals, 0);
     const args = await fs.readFile(argsFile, "utf8");
     assert.equal(args, "stop --reason=unexpected window --wait=0");
+  } finally {
+    restore();
+  }
+});
+
+test("CUA non-E error codes survive and ACTION_OUTCOME_UNKNOWN is never retryable", async () => {
+  assert.deepEqual([...CUA_NON_ERROR_CODES], [
+    "STALE_TARGET", "GEOMETRY_CHANGED", "INPUT_REFUSED",
+    "FOREGROUND_TAKEOVER_REQUIRED", "ACTION_OUTCOME_UNKNOWN", "UNSUPPORTED_CAPABILITY",
+  ]);
+  assert.equal(normalizeUpstreamCode("STALE_TARGET"), "STALE_TARGET");
+  assert.equal(normalizeUpstreamCode("ACTION_OUTCOME_UNKNOWN"), "ACTION_OUTCOME_UNKNOWN");
+  assert.equal(normalizeUpstreamCode("not-a-code"), "E_PROTOCOL");
+
+  const stale = await startFakeOmni(() => ({
+    body: { ok: false, code: "STALE_TARGET", message: "snapshot expired", retryable: false },
+  }));
+  const unknown = await startFakeOmni(() => ({
+    body: { ok: false, code: "ACTION_OUTCOME_UNKNOWN", message: "outcome unknown", retryable: true },
+  }));
+  const restoreStale = withEnv(baseEnv(stale.base));
+  try {
+    await assert.rejects(
+      () => createComputerHandlers().run({ config: readConfig(process.env), args: { action: "run", command: { cmd: "observe.ax_read" } } }),
+      (error) => {
+        assert.equal(error.code, "STALE_TARGET");
+        assert.equal(error.retryable, false);
+        return true;
+      },
+    );
+  } finally {
+    restoreStale();
+    await stale.close();
+  }
+  const restoreUnknown = withEnv(baseEnv(unknown.base));
+  try {
+    await assert.rejects(
+      () => createComputerHandlers().run({ config: readConfig(process.env), args: { action: "run", command: { cmd: "act.ax.click" } } }),
+      (error) => {
+        assert.equal(error.code, "ACTION_OUTCOME_UNKNOWN");
+        assert.equal(error.retryable, false, "outcome unknown must not invite replay");
+        return true;
+      },
+    );
+  } finally {
+    restoreUnknown();
+    await unknown.close();
+  }
+});
+
+test("an unconfirmed stop is an error, never ok:true", async () => {
+  const script = await writeStopctl(STOPCTL_UNCONFIRMED);
+  const env = baseEnv("http://127.0.0.1:1");
+  env.KEEL_FDE2E_CU_STOPCTL = script;
+  const restore = withEnv(env);
+  try {
+    await assert.rejects(
+      () => createComputerHandlers().stop({ config: readConfig(process.env), args: { action: "stop" } }),
+      (error) => {
+        assert.equal(error.code, "E_STOP_UNCONFIRMED");
+        assert.equal(error.retryable, false);
+        assert.equal(error.detail.result, "STOPPED_UNCONFIRMED");
+        return true;
+      },
+    );
   } finally {
     restore();
   }

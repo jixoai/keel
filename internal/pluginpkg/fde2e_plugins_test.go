@@ -26,11 +26,10 @@ func TestFDE2EPluginPackages(t *testing.T) {
 			id:        "keel.browser-use",
 			localTool: "browser",
 			published: "keel_browser-use_browser",
-			net:       []string{"127.0.0.1", "localhost", "fde2e.com", "*.fde2e.com"},
+			net:       []string{"127.0.0.1", "localhost"},
 			env: []string{
 				"KEEL_FDE2E_OMNI_URL", "KEEL_FDE2E_PROFILE_ID", "KEEL_FDE2E_BOUND_PROFILE_ID",
 				"KEEL_FDE2E_INTERNAL_TOKEN", "KEEL_FDE2E_SESSION_KEY", "KEEL_FDE2E_TIMEOUT_MS",
-				"KEEL_FDE2E_ALLOW_ANY_HOST",
 			},
 		},
 		{
@@ -38,11 +37,10 @@ func TestFDE2EPluginPackages(t *testing.T) {
 			id:        "keel.computer-use",
 			localTool: "computer",
 			published: "keel_computer-use_computer",
-			net:       []string{"127.0.0.1", "localhost", "fde2e.com", "*.fde2e.com"},
+			net:       []string{"127.0.0.1", "localhost"},
 			env: []string{
 				"KEEL_FDE2E_OMNI_URL", "KEEL_FDE2E_PROFILE_ID", "KEEL_FDE2E_BOUND_PROFILE_ID",
-				"KEEL_FDE2E_INTERNAL_TOKEN", "KEEL_FDE2E_SESSION_KEY", "KEEL_FDE2E_TIMEOUT_MS",
-				"KEEL_FDE2E_ALLOW_ANY_HOST", "KEEL_FDE2E_CU_STOPCTL", "KEEL_FDE2E_CU_STOP_TIMEOUT_MS",
+				"KEEL_FDE2E_INTERNAL_TOKEN", "KEEL_FDE2E_SESSION_KEY", "KEEL_FDE2E_TIMEOUT_MS", "KEEL_FDE2E_CU_STOPCTL", "KEEL_FDE2E_CU_STOP_TIMEOUT_MS",
 			},
 		},
 	}
@@ -72,8 +70,10 @@ func TestFDE2EPluginPackages(t *testing.T) {
 					t.Fatalf("permissions.net = %v, want %q", manifest.Permissions.Net, host)
 				}
 			}
-			if !containsString(manifest.Permissions.Secrets, "KEEL_FDE2E_INTERNAL_TOKEN") {
-				t.Fatalf("permissions.secrets = %v", manifest.Permissions.Secrets)
+			for _, secret := range []string{"KEEL_FDE2E_INTERNAL_TOKEN", "KEEL_FDE2E_SESSION_KEY"} {
+				if !containsString(manifest.Permissions.Secrets, secret) {
+					t.Fatalf("permissions.secrets = %v, want %q", manifest.Permissions.Secrets, secret)
+				}
 			}
 			for _, name := range test.env {
 				if !containsString(manifest.Entry.Env, name) {

@@ -85,6 +85,14 @@ jobs:
           # work. cmd/runtime adds no dependency and is unchanged; the script
           # applies the same ceiling to both shipping commands.
           ./scripts/binary-size.sh --base "$base" --budget-kb 4096
+      # Official sidecar plugins (keel.browser-use / keel.computer-use) need
+      # Node >= 20. Their tests use a fake Omni server and a fake stopctl
+      # wrapper; no external executor is involved.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: sidecar plugin tests
+        run: node --test plugins/keel.browser-use/browser.test.mjs plugins/keel.computer-use/computer.test.mjs
       # The catalog is the only machine-readable coverage truth; COVERAGE.md
       # §A/§B/§C are mapped onto it and §H is generated. A stale catalog or an
       # ungenerated §H fails here (docs/PLUGIN-CATALOG.md).

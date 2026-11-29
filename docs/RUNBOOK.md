@@ -441,8 +441,10 @@ curl -sS "$KEEL_URL/v1/telemetry/status" -H "X-Tenant-ID: $TENANT" | jq .
 
 `keel.browser-use` / `keel.computer-use` 的协议、配置、凭据、权限与
 stopctl 运维步骤见 [FDE2E-BU-CU-PLUGINS.md](FDE2E-BU-CU-PLUGINS.md)。
-要点：Omni 内部 token 只进宿主环境；BU `stop` 是窗口冻结，CU `stop` 是本机
-stopctl 包装器；两者都需要 `browser.use` / `computer.use` + `plugin.invoke`。
+宿主必须有 **Node >= 20**；**Keel 与 Omni 必须共享回环**（Omni 内部认证只在
+loopback 生效）。BU `stop` 是窗口冻结，CU `stop` 是本机 stopctl 包装器；两者
+都需要 `browser.use` / `computer.use` + `plugin.invoke`。Dockerfile/`cmd/runtime`
+不含 Node，不支持这两个插件。
 
 ## 租户 provisioning
 

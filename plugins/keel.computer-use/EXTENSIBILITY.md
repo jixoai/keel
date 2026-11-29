@@ -20,19 +20,18 @@
 
 | 变量 | 默认 | 必填 | 机密 | 说明 |
 |---|---|---|---|---|
-| `KEEL_FDE2E_OMNI_URL` | `http://127.0.0.1:8788` | 否 | 否 | Omni 基地址；host 必须是 loopback、`fde2e.com` 或其子域，除非显式 `KEEL_FDE2E_ALLOW_ANY_HOST=1` |
+| `KEEL_FDE2E_OMNI_URL` | `http://127.0.0.1:8788` | 否 | 否 | Omni 基地址；只允许 loopback（Keel 与 Omni 必须同机） |
 | `KEEL_FDE2E_PROFILE_ID` | — | 是 | 否 | CU 执行器绑定的 Omni profile |
 | `KEEL_FDE2E_BOUND_PROFILE_ID` | `KEEL_FDE2E_PROFILE_ID` | 否 | 否 | 会话绑定头；必须与 profile 相同 |
 | `KEEL_FDE2E_INTERNAL_TOKEN` | — | 是 | **是** | 只经 `x-omni-internal` 发送到允许的 host |
-| `KEEL_FDE2E_SESSION_KEY` | — | 否 | 否 | `x-omni-session` |
+| `KEEL_FDE2E_SESSION_KEY` | — | 否 | **是** | `x-omni-session` |
 | `KEEL_FDE2E_TIMEOUT_MS` | `30000` | 否 | 否 | 普通命令预算 |
-| `KEEL_FDE2E_ALLOW_ANY_HOST` | `0` | 否 | 否 | 自定义 Omni host 的显式放行 |
 | `KEEL_FDE2E_CU_STOPCTL` | — | `stop` 必填 | 否 | 受控机上的 stopctl 包装器绝对路径 |
 | `KEEL_FDE2E_CU_STOP_TIMEOUT_MS` | `35000` | 否 | 否 | stopctl 超时 |
 
 ## 权限
 
-- `permissions.net`：`127.0.0.1`、`localhost`、`fde2e.com`、`*.fde2e.com`。
+- `permissions.net`：`127.0.0.1`、`localhost`（loopback-only）。
 - `permissions.secrets`：`KEEL_FDE2E_INTERNAL_TOKEN`。
 - 无 `permissions.fs`：sidecar 自己不打开文件；stopctl 包装器是宿主配置的本地
   执行面，宿主不中介 sidecar 的子进程（诚实边界）。

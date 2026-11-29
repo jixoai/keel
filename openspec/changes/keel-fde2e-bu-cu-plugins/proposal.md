@@ -39,8 +39,8 @@ executor protocol.
   explicitly unavailable. The plugin never claims a remote stop exists.
 - Document configuration, secret handling, the exact command allowlists,
   error taxonomy and an operator runbook. No secret is committed; the internal
-  token is only read from the host environment and only sent to loopback or
-  `*.fde2e.com`.
+  token and session key are only read from the host environment and only sent
+  to a loopback Omni (Keel and Omni must share loopback).
 - Update `plugins/COVERAGE.md` and
   `plugins/keel.plugin-market/catalog.json` through the catalog script.
 - Add Go unit/integration tests plus zero-dependency Node tests with a fake Omni

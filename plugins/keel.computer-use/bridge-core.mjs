@@ -19,9 +19,11 @@
 // CU emergency stop is local by contract: Omni exposes no remote stop. The
 // plugin runs an operator-provided stopctl wrapper (fixed arguments, no shell).
 //
-// Secrets: the internal token is read from the host environment, sent only to
-// loopback or *.fde2e.com, and never logged or returned. Tool arguments cannot
-// set a URL, token or profile binding.
+// Secrets: the internal token and caller session key are read from the host
+// environment, sent only to a loopback Omni (Keel and Omni MUST share
+// loopback), and never logged or returned. Tool arguments cannot set a URL,
+// token, session or profile binding. A non-loopback Omni needs a real
+// service-auth mode, which this plugin does not implement.
 
 import process from "node:process";
 import path from "node:path";
@@ -43,6 +45,29 @@ export const EOF_DRAIN_MS = 8_000;
 const CODE_SHAPE = /^E_[A-Z0-9_]+$/;
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost"]);
 const RETRYABLE_CODES = new Set(["E_OFFLINE", "E_TIMEOUT"]);
+
+// The CUA closed error set has six codes without the E_ prefix. They are
+// protocol codes, not unknown failures, and must survive unchanged. An outcome
+// of ACTION_OUTCOME_UNKNOWN means the action may have happened: it must never
+// invite a blind replay, regardless of what an upstream says.
+export const CUA_NON_ERROR_CODES = Object.freeze([
+  "STALE_TARGET",
+  "GEOMETRY_CHANGED",
+  "INPUT_REFUSED",
+  "FOREGROUND_TAKEOVER_REQUIRED",
+  "ACTION_OUTCOME_UNKNOWN",
+  "UNSUPPORTED_CAPABILITY",
+]);
+const CUA_NON_ERROR_SET = new Set(CUA_NON_ERROR_CODES);
+const NON_REPLAYABLE_CODES = new Set(["ACTION_OUTCOME_UNKNOWN"]);
+
+/** The sidecar uses fetch/AbortController; Node 20 is the documented floor. */
+export function isSupportedNodeVersion(version) {
+  const major = Number.parseInt(String(version || "").split(".")[0], 10);
+  return Number.isInteger(major) && major >= 20;
+}
+
+const NODE_SUPPORTED = isSupportedNodeVersion(process.versions.node);
 
 const IMAGE_KEYS = new Set([
   "image", "screenshot", "image_base64", "imageBase64", "dataBase64",
@@ -73,6 +98,20 @@ export const COMPUTER_COMMAND_ALLOWLIST = Object.freeze([
 const BROWSER_COMMANDS = new Set(BROWSER_COMMAND_ALLOWLIST);
 const COMPUTER_COMMANDS = new Set(COMPUTER_COMMAND_ALLOWLIST);
 
+// Commands whose post-send connection failure must not invite a replay: the
+// action may already have happened. Read-only observations stay retryable.
+const BROWSER_MUTATING = new Set([
+  "open", "click", "fill", "paste", "insertText", "press", "scroll", "upload",
+  "batch", "windowCreate", "windowClose", "handleDialog", "watchDom", "unwatchDom",
+  "readNotifications",
+]);
+const COMPUTER_MUTATING = new Set([
+  "act.ax.click", "act.ax.set_text", "act.ax.perform",
+  "act.vision.click", "act.vision.type", "act.vision.key",
+  "act.vision.drag", "act.vision.scroll",
+  "batch_run", "fde2e.request_control", "fde2e.release_control",
+]);
+
 /** Closed action sets, in declaration order, for tool schemas and errors. */
 export const BROWSER_ACTIONS = Object.freeze([
   "bind", "status", "targets", "run", "stop", "resume",
@@ -87,7 +126,11 @@ export class BridgeError extends Error {
     super(message);
     this.name = "BridgeError";
     this.code = code;
-    this.retryable = options.retryable === true || RETRYABLE_CODES.has(code);
+    this.retryable = NON_REPLAYABLE_CODES.has(code)
+      ? false
+      : options.retryable === undefined
+        ? RETRYABLE_CODES.has(code)
+        : options.retryable === true;
     this.missing = Array.isArray(options.missing) ? options.missing : undefined;
     this.detail = options.detail;
     this.status = options.status;
@@ -126,12 +169,14 @@ function parsePositiveInt(raw, fallback, min, max) {
   return Math.min(max, Math.max(min, Math.trunc(value)));
 }
 
-/** Hosts the bridge may send credentials to without an explicit opt-out. */
-export function isAllowedHost(hostname, allowAny = false) {
-  if (allowAny) return true;
-  const host = String(hostname || "").toLowerCase();
-  if (LOOPBACK_HOSTS.has(host)) return true;
-  return host === "fde2e.com" || host.endsWith(".fde2e.com");
+/**
+ * Hosts the token-bearing bridge may talk to. Only loopback: Omni's internal
+ * auth is loopback-only and a reverse proxy strips the internal header, so a
+ * token sent to a remote host would be both useless and a leak. A future
+ * service-auth mode must add its own host policy plus HTTPS.
+ */
+export function isAllowedHost(hostname) {
+  return LOOPBACK_HOSTS.has(String(hostname || "").toLowerCase());
 }
 
 /**
@@ -179,7 +224,6 @@ export function readConfig(env = process.env) {
     internalToken,
     sessionKey: String(env.KEEL_FDE2E_SESSION_KEY || "").trim(),
     timeoutMs: parsePositiveInt(env.KEEL_FDE2E_TIMEOUT_MS, DEFAULT_TIMEOUT_MS, 1_000, 620_000),
-    allowAnyHost: String(env.KEEL_FDE2E_ALLOW_ANY_HOST || "").trim() === "1",
     cuStopctl: String(env.KEEL_FDE2E_CU_STOPCTL || "").trim(),
     cuStopTimeoutMs: parsePositiveInt(
       env.KEEL_FDE2E_CU_STOP_TIMEOUT_MS,
@@ -197,11 +241,12 @@ export function ensureBridgeConfigured(config) {
       missing: ["KEEL_FDE2E_OMNI_URL"],
     });
   }
-  if (!isAllowedHost(config.host, config.allowAnyHost)) {
+  if (!isAllowedHost(config.host)) {
     throw new BridgeError(
       "E_POLICY",
-      `Omni host ${JSON.stringify(config.host)} is not loopback or *.fde2e.com; ` +
-        "set KEEL_FDE2E_ALLOW_ANY_HOST=1 only for an intentional custom deployment",
+      `Omni host ${JSON.stringify(config.host)} is not loopback; ` +
+        "Keel and Omni MUST share loopback because Omni's internal auth is loopback-only " +
+        "(a remote deployment needs a service-auth mode this plugin does not implement)",
     );
   }
   const missing = [];
@@ -232,8 +277,10 @@ function requestHeaders(config) {
   return headers;
 }
 
-function normalizeUpstreamCode(raw) {
-  return typeof raw === "string" && CODE_SHAPE.test(raw) ? raw : "E_PROTOCOL";
+export function normalizeUpstreamCode(raw) {
+  return typeof raw === "string" && (CODE_SHAPE.test(raw) || CUA_NON_ERROR_SET.has(raw))
+    ? raw
+    : "E_PROTOCOL";
 }
 
 /**
@@ -272,14 +319,17 @@ async function readBoundedBody(response, maxBytes) {
  */
 export async function omniRequest(config, pathname, options = {}) {
   ensureBridgeConfigured(config);
-  const { method = "GET", body, signal } = options;
+  const { method = "GET", body, signal, mutation = false } = options;
   const timeoutMs = parsePositiveInt(options.timeoutMs, config.timeoutMs, 1_000, 620_000);
   const url = new URL(config.omniBase + pathname);
-  if (!isAllowedHost(url.hostname, config.allowAnyHost)) {
+  if (!isAllowedHost(url.hostname)) {
     throw new BridgeError("E_POLICY", `refusing to send the bridge credential to ${url.hostname}`);
   }
   const headers = requestHeaders(config);
-  const init = { method, headers, signal: undefined };
+  // Never follow a redirect with the credential attached. A reverse proxy or a
+  // hostile loopback listener must not be able to move the request to another
+  // origin; a 3xx is a definite refusal, not a transparent hop.
+  const init = { method, headers, redirect: "manual", signal: undefined };
   if (body !== undefined) {
     init.body = JSON.stringify(body);
     headers["content-type"] = "application/json";
@@ -298,6 +348,13 @@ export async function omniRequest(config, pathname, options = {}) {
   init.signal = controller.signal;
   try {
     const response = await fetch(url, init);
+    if (response.status >= 300 && response.status < 400) {
+      throw new BridgeError(
+        "E_POLICY",
+        `Omni returned HTTP ${response.status} with a redirect; redirects are refused to prevent credential leakage`,
+        { status: response.status, retryable: false },
+      );
+    }
     const raw = await readBoundedBody(response, MAX_UPSTREAM_BYTES);
     let payload = {};
     if (raw.trim() !== "") {
@@ -319,7 +376,7 @@ export async function omniRequest(config, pathname, options = {}) {
           : `Omni HTTP ${response.status} for ${method} ${pathname}`;
       throw new BridgeError(code, message, {
         status: response.status,
-        retryable: response.status >= 500 || RETRYABLE_CODES.has(code),
+        retryable: !mutation && (response.status >= 500 || RETRYABLE_CODES.has(code)),
       });
     }
     return payload;
@@ -337,8 +394,10 @@ export async function omniRequest(config, pathname, options = {}) {
     }
     throw new BridgeError(
       "E_OFFLINE",
-      `Omni is unreachable at ${config.omniBase}: ${error?.message || String(error)}`,
-      { retryable: true },
+      mutation
+        ? `Omni connection failed after a mutation may have been sent: ${error?.message || String(error)} (outcome unknown; do not blindly replay)`
+        : `Omni is unreachable at ${config.omniBase}: ${error?.message || String(error)}`,
+      { retryable: !mutation },
     );
   } finally {
     clearTimeout(timer);
@@ -369,6 +428,28 @@ export async function bridgeStatus(config, signal) {
     executor: body.executor ?? null,
     totalExecutors: body.totalExecutors ?? null,
   };
+}
+
+/**
+ * targetTabId is a browser tab id: a non-negative integer only. Opaque strings
+ * are rejected locally so a caller cannot smuggle a routing key the executor
+ * would interpret differently.
+ */
+export function parseTargetTabId(value) {
+  if (value === undefined || value === null || String(value).trim() === "") return undefined;
+  const text = typeof value === "number" ? String(value) : String(value).trim();
+  if (!/^[0-9]+$/.test(text)) {
+    throw new BridgeError("E_INVALID_ARGUMENT", "targetTabId must be a non-negative integer", {
+      detail: { field: "targetTabId" },
+    });
+  }
+  const parsed = Number(text);
+  if (!Number.isSafeInteger(parsed) || parsed < 0) {
+    throw new BridgeError("E_INVALID_ARGUMENT", "targetTabId is out of range", {
+      detail: { field: "targetTabId" },
+    });
+  }
+  return parsed;
 }
 
 function validateCommand(command) {
@@ -448,17 +529,16 @@ export async function dispatchCommand(config, kind, command, options = {}, signa
   if (typeof options.stepId === "string" && options.stepId.trim() !== "") {
     body.stepId = options.stepId.trim();
   }
-  if (kind === "browser" && options.targetTabId !== undefined && options.targetTabId !== null && String(options.targetTabId) !== "") {
-    body.targetTabId =
-      typeof options.targetTabId === "number" || /^[0-9]+$/.test(String(options.targetTabId))
-        ? Number(options.targetTabId)
-        : String(options.targetTabId);
+  if (kind === "browser") {
+    const targetTabId = parseTargetTabId(options.targetTabId);
+    if (targetTabId !== undefined) body.targetTabId = targetTabId;
   }
   const data = await omniRequest(config, "/api/cmd", {
     method: "POST",
     body,
     timeoutMs: commandBudgetMs(config, command),
     signal,
+    mutation: kind === "browser" ? BROWSER_MUTATING.has(cmd) : COMPUTER_MUTATING.has(cmd),
   });
   const reply = unwrapReply(data);
   if (reply === undefined) {
@@ -541,6 +621,7 @@ export async function browserFreeze(config, args, signal) {
     body,
     timeoutMs: Math.min(config.timeoutMs, 30_000),
     signal,
+    mutation: true,
   });
   if (!data || data.ok !== true) {
     if (data && typeof data === "object" && data.ok === false) {
@@ -579,6 +660,7 @@ export async function browserUnfreeze(config, args, signal) {
     body,
     timeoutMs: Math.min(config.timeoutMs, 30_000),
     signal,
+    mutation: true,
   });
   if (!data || data.ok !== true) {
     if (data && typeof data === "object" && data.ok === false) {
@@ -647,6 +729,7 @@ function stopctlEnv() {
   // The wrapper needs no bridge credential. Keeping it out of the child's
   // environment limits what a local helper can accidentally log or leak.
   delete env.KEEL_FDE2E_INTERNAL_TOKEN;
+  delete env.KEEL_FDE2E_SESSION_KEY;
   delete env.OMNI_INTERNAL_TOKEN;
   return env;
 }
@@ -751,9 +834,16 @@ export async function runStopctl(config, command, extraArgs = [], options = {}) 
         detail: excerpts,
       });
     }
+    if (last.result !== "STOPPED_CONFIRMED") {
+      throw new BridgeError(
+        "E_STOP_UNCONFIRMED",
+        `stopctl reported ${last.result}; the stop flag may be set but cancellation has not converged`,
+        { retryable: false, detail: { result: last.result, state: boundValue(last), stdoutLines: objects.length } },
+      );
+    }
     return {
       ok: true,
-      confirmed: last.result === "STOPPED_CONFIRMED",
+      confirmed: true,
       result: last.result,
       state: boundValue(last),
       stdoutLines: objects.length,
@@ -767,7 +857,12 @@ export async function runStopctl(config, command, extraArgs = [], options = {}) 
   return { ok: true, state: boundValue(last), stdoutLines: objects.length };
 }
 
-/** Replace an accidental echo of the bridge credential anywhere in a result. */
+/** Redact the bridge token and caller session key from one result. */
+export function redactSecrets(value, config) {
+  return redactSecret(redactSecret(value, config.internalToken), config.sessionKey);
+}
+
+/** Replace an accidental echo of a secret anywhere in a result. */
 export function redactSecret(value, secret) {
   if (typeof secret !== "string" || secret.length < 8) return value;
   if (typeof value === "string") {
@@ -925,6 +1020,14 @@ export function runSidecar(options) {
         retryable: false,
       };
     }
+    if (!NODE_SUPPORTED) {
+      return {
+        ok: false,
+        code: "E_RUNTIME_UNSUPPORTED",
+        message: `Node >= 20 is required (found ${process.versions.node || "unknown"})`,
+        retryable: false,
+      };
+    }
     const args = callArguments(call.arguments);
     if (args === null) {
       return {
@@ -961,11 +1064,11 @@ export function runSidecar(options) {
       if (result === undefined) {
         throw new BridgeError("E_PROTOCOL", `action ${action} returned no result`);
       }
-      return boundPayload(redactSecret(result, config.internalToken));
+      return boundPayload(redactSecrets(result, config));
     } catch (error) {
       const payload = errorPayload(error, log);
       log(`action ${action} failed: ${payload.code}`);
-      return boundPayload(redactSecret(payload, config.internalToken));
+      return boundPayload(redactSecrets(payload, config));
     }
   };
 
@@ -1093,8 +1196,9 @@ const BROWSER_TOOL = Object.freeze({
         description: "A complete om-adapter browser command object with a cmd field.",
       },
       targetTabId: {
-        type: "string",
-        description: "Optional browser tab id (numeric or opaque string) for routed browser commands.",
+        type: "integer",
+        minimum: 0,
+        description: "Optional non-negative browser tab id (a decimal string is also accepted by the sidecar).",
       },
       taskCardId: { type: "string", description: "Optional Omni task-card attribution." },
       stepId: { type: "string", description: "Optional Omni task step id." },
@@ -1104,6 +1208,7 @@ const BROWSER_TOOL = Object.freeze({
         maxItems: 50,
         description: "Optional window ids for stop/resume; defaults to the caller session's windows.",
       },
+      taskId: { type: "string", description: "Optional Omni task id for freeze attribution." },
       reason: { type: "string", maxLength: 300, description: "Required for stop; audit reason." },
       note: { type: "string", maxLength: 500, description: "Optional operator note for freeze." },
     },
@@ -1147,10 +1252,12 @@ function browserHandlers() {
     targets: async ({ config, signal }) => {
       const result = await dispatchCommand(config, "browser", { cmd: "windowList" }, {}, signal);
       const reply = result.reply;
-      return {
-        ok: true,
-        windows: reply && typeof reply === "object" && Array.isArray(reply.windows) ? reply.windows : reply,
-      };
+      const windows = Array.isArray(reply?.windows)
+        ? reply.windows
+        : Array.isArray(reply)
+          ? reply
+          : [];
+      return { ok: true, windows };
     },
     run: async ({ config, args, signal }) => {
       const command = args.command;

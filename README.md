@@ -231,6 +231,16 @@ env 文件路径：`FDE2E_ENV_PERSONAL`，默认取主仓根目录的 `.env.pers
 [docs/RUNBOOK.md](docs/RUNBOOK.md#boardkeel-board-v014)。Phase 2 最终验收：
 `KEEL_TEST_DSN=… scripts/board-phase2-gates.sh`（独占全量 TUI + Go + UI 证据 + 文件覆盖）。
 
+### FDE2E BU / CU sidecar 插件
+
+`keel.browser-use` / `keel.computer-use` 是官方 sidecar 插件，运行 `keel serve`
+的宿主必须提供 **Node.js >= 20**（`node` 在 PATH），且 **Keel 与 Omni 必须共享
+回环**：Omni 的内部令牌认证只在回环来源生效，反向代理会剥离
+`x-omni-internal`，因此插件拒绝把令牌发往任何非 loopback host。Dockerfile /
+`cmd/runtime` 是 distroless 且不含 Node，不支持这两个插件；请在带 Node 的宿主上
+运行 `keel serve`。配置、凭据与 CU 本地 stopctl 急停步骤见
+[docs/FDE2E-BU-CU-PLUGINS.md](docs/FDE2E-BU-CU-PLUGINS.md)。
+
 ## 状态与路线
 
 **可运行底座 + PI 对齐**（2026-11-06）。已实现：PG schema、64KiB 分块 blob、流式 base64、

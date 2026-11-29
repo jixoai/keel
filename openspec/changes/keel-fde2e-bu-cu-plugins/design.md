@@ -57,13 +57,12 @@ credential.
 
 | Variable | Default | Required | Secret | Meaning |
 |---|---|---|---|---|
-| `KEEL_FDE2E_OMNI_URL` | `http://127.0.0.1:8788` | no | no | Omni base URL. Host must be loopback, `fde2e.com` or a `*.fde2e.com` subdomain unless `KEEL_FDE2E_ALLOW_ANY_HOST=1`. |
+| `KEEL_FDE2E_OMNI_URL` | `http://127.0.0.1:8788` | no | no | Omni base URL. Only loopback is accepted: Keel and Omni MUST share loopback. |
 | `KEEL_FDE2E_PROFILE_ID` | — | yes for bind/status/targets/run/stop | no | Omni profile the executor is bound to. |
 | `KEEL_FDE2E_BOUND_PROFILE_ID` | `KEEL_FDE2E_PROFILE_ID` | no | no | Bound-profile header; must equal the profile or Omni refuses `E_BOUND_MISMATCH`. |
 | `KEEL_FDE2E_INTERNAL_TOKEN` | — | yes | **yes** | Omni internal token; sent only as `x-omni-internal` to an allowlisted host. |
-| `KEEL_FDE2E_SESSION_KEY` | — | no | no | `x-omni-session`; also the default freeze target for `browser.stop`. |
+| `KEEL_FDE2E_SESSION_KEY` | — | no | **yes** | `x-omni-session`; also the default freeze target for `browser.stop`. |
 | `KEEL_FDE2E_TIMEOUT_MS` | `30000` | no | no | Default command HTTP budget; batch/wait commands get their own budget. |
-| `KEEL_FDE2E_ALLOW_ANY_HOST` | `0` | no | no | Explicit opt-out of the host allowlist (non-official deployments). |
 | `KEEL_FDE2E_CU_STOPCTL` | — | yes for `computer.stop` | no | Absolute path to the local stopctl wrapper. |
 | `KEEL_FDE2E_CU_STOP_TIMEOUT_MS` | `35000` | no | no | Stopctl wrapper timeout. |
 
@@ -72,11 +71,13 @@ host values. `KEEL_FDE2E_INTERNAL_TOKEN` is also declared in
 `permissions.secrets`. The token is never logged, echoed in a tool result, or
 accepted from model arguments.
 
-Host allowlist: loopback (`127.0.0.1`, `localhost`), `fde2e.com` or a
-`*.fde2e.com` subdomain, matching `permissions.net`. A custom Omni host requires both editing
-`permissions.net` and setting `KEEL_FDE2E_ALLOW_ANY_HOST=1`; the operator
-runbook states this explicitly. This is fail-closed: a typo in the base URL
-produces `E_POLICY` before any credential is sent.
+Host allowlist: loopback (`127.0.0.1`, `localhost`) only, matching
+`permissions.net`. Omni's internal token auth is loopback-only and a reverse
+proxy strips `x-omni-internal`, so **Keel and Omni MUST share loopback**; a
+token sent to a remote host would be both useless and a leak. A remote Omni
+needs a real service-auth mode (not implemented here) and HTTPS. This is
+fail-closed: a typo in the base URL produces `E_POLICY` before any credential
+is sent.
 
 ## 4. Action semantics
 
@@ -95,11 +96,15 @@ produces `E_POLICY` before any credential is sent.
   matrix.
 - `run` — `{command, targetTabId?, taskCardId?, stepId?}`; validates the command
   against the kind's closed allowlist before any HTTP call and forwards the
-  complete command object unchanged. Omni still enforces its own whitelist,
+  complete command object unchanged. `targetTabId` is a non-negative integer
+  (number or decimal string); opaque strings are rejected with
+  `E_INVALID_ARGUMENT`. Omni still enforces its own whitelist,
   ownership and approval gates; the plugin does not duplicate or weaken them.
 - `stop` — BU freezes the session's windows (`POST /api/freeze`) or named
   `windowIds`; requires a reason and either `KEEL_FDE2E_SESSION_KEY` or
-  `windowIds`. CU runs the local stopctl wrapper (`stop --reason=… --wait=0`).
+  `windowIds`, with optional `taskId` attribution. CU runs the local stopctl
+  wrapper (`stop --reason=… --wait=0`); only `STOPPED_CONFIRMED` is success,
+  `STOPPED_UNCONFIRMED` is `E_STOP_UNCONFIRMED` with residual state.
 - `resume` — BU only: `POST /api/unfreeze` for the same target. CU resume stays
   a human action on the controlled machine (`stopctl resume`); the plugin does
   not expose it.
@@ -161,9 +166,12 @@ Denials flow through the existing `permission.denied` audit path.
 | Non-allowlisted Omni host | `E_POLICY` | no request, token never sent |
 | Command outside the kind allowlist | `E_INVALID_COMMAND` | no request |
 | Wrong-domain command (BU↔CU) | `E_INVALID_COMMAND` | no request |
-| Omni 401/403/404 | upstream `code` when present, else `E_HTTP_<status>` | no retry by default |
-| Omni unreachable | `E_OFFLINE` (`retryable:true`) | none |
+| Omni 401/403/404 | upstream `code` when present, else `E_PROTOCOL` | no retry by default |
+| Omni unreachable on a read | `E_OFFLINE` (`retryable:true`) | none |
+| Omni unreachable after a mutation | `E_OFFLINE` (`retryable:false`; outcome unknown) | none |
 | Response budget exhausted | `E_TIMEOUT` (`retryable:false`; outcome unknown) | none |
+| HTTP redirect | `E_POLICY`; never followed, token never leaves the origin | none |
+| Node < 20 | `E_RUNTIME_UNSUPPORTED` (typed preflight) | no request/process |
 | CU `stop` without `KEEL_FDE2E_CU_STOPCTL` | `E_NOT_CONFIGURED` with operator hint | no process |
 | Stopctl non-zero / unparsable | `E_STOP_FAILED` | stop flag may be set; report stdout/stderr excerpts |
 | Plugin tool called without `browser.use`/`computer.use` | toolauth denial, sidecar never called | audited denial |
@@ -175,7 +183,7 @@ bounded projection before returning a tool result:
 
 - base64/data-URL image fields over 4 KiB are replaced by
   `{ "elided": true, "bytes": N }`; screenshot URLs are preserved;
-- any single string over 32 KiB is truncated with `truncated: true`;
+- any single string over 32 KiB is truncated with an explicit `…[truncated N bytes]` suffix;
 - the whole JSON reply is capped at 256 KiB, with a top-level `truncated: true`
   and the original byte count.
 
@@ -185,12 +193,15 @@ written to stdout/stderr. Diagnostics go to stderr with the plugin id only.
 ## 8. Error taxonomy
 
 Local codes: `E_NOT_CONFIGURED`, `E_POLICY`, `E_INVALID_ARGUMENT`,
-`E_INVALID_COMMAND`, `E_OFFLINE`, `E_TIMEOUT`, `E_STOP_FAILED`,
-`E_STOPCTL_FAILED`, `E_PROTOCOL`.
+`E_INVALID_COMMAND`, `E_OFFLINE`, `E_TIMEOUT`, `E_CANCELLED`,
+`E_STOP_FAILED`, `E_STOPCTL_FAILED`, `E_STOP_UNCONFIRMED`,
+`E_RUNTIME_UNSUPPORTED`, `E_PROTOCOL`.
 
-Upstream codes matching `^E_[A-Z0-9_]+$` are passed through verbatim
-(`E_BOUND_MISMATCH`, `E_OFFLINE`, `E_OWNERSHIP_DENIED`, `E_STOPPED`,
-`E_APPROVE_REQUIRED`, …). Any other upstream error becomes `E_PROTOCOL`; the
+Upstream codes matching `^E_[A-Z0-9_]+$` plus the CUA non-`E_` closed set
+(`STALE_TARGET`, `GEOMETRY_CHANGED`, `INPUT_REFUSED`,
+`FOREGROUND_TAKEOVER_REQUIRED`, `ACTION_OUTCOME_UNKNOWN`,
+`UNSUPPORTED_CAPABILITY`) are passed through verbatim. `ACTION_OUTCOME_UNKNOWN`
+is always non-retryable. Any other upstream error becomes `E_PROTOCOL`; the
 plugin never invents a success shape for an upstream failure. `ok:false`
 results are returned with `isError=true` and the same structured envelope.
 
@@ -225,10 +236,10 @@ results are returned with `isError=true` and the same structured envelope.
 - Permission surface: `browser.use` / `computer.use` are high-risk, tenant-only
   keys; `bot-operator` holds both. `internal/toolsurface` declares every action;
   `internal/toolauth` requires `plugin.invoke` plus the device key.
-- The manifest `permissions.net` validator now accepts a leading `*.` so the
-  packages can declare the same `*.fde2e.com` grammar the permission policy
-  already implements (previously the validator rejected the declaration while
-  the matcher accepted it).
+- The manifest `permissions.net` validator accepts a leading `*.` so a package
+  can declare the grammar the permission policy implements; the FDE2E packages
+  themselves declare loopback only, because the token-bearing bridge is
+  loopback-only.
 - Browser allowlist: 24 commands (the core browser operations plus window
   list/create/close, notification pull, dialog/DOM watches). CU allowlist: the
   19-command closed set; `intent_run` is not exposed.

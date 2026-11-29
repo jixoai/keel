@@ -2200,6 +2200,9 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 			pluginpkg.KindSidecar: harnessext.NewSidecarLoader(harnessext.SidecarOptions{
 				KeelVersion: version,
 				Logger:      log,
+				// A sidecar's own batch budget can reach 305s; the host must
+				// not cut the call at the gateway's old 60s default.
+				RequestTimeout: harnessext.DefaultSidecarRequestTimeout,
 			}),
 		},
 		KeelVersion: version,

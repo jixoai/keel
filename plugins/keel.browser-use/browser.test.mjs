@@ -22,9 +22,11 @@ import {
   createBrowserHandlers,
   dispatchCommand,
   isAllowedHost,
+  isSupportedNodeVersion,
   parseJSONObjects,
   readConfig,
   redactSecret,
+  redactSecrets,
 } from "./bridge-core.mjs";
 
 const PLUGIN_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -51,7 +53,6 @@ function baseEnv(url) {
     KEEL_FDE2E_INTERNAL_TOKEN: "test-token",
     KEEL_FDE2E_SESSION_KEY: "session-1",
     KEEL_FDE2E_TIMEOUT_MS: "5000",
-    KEEL_FDE2E_ALLOW_ANY_HOST: undefined,
     KEEL_FDE2E_BOUND_PROFILE_ID: undefined,
   };
 }
@@ -70,7 +71,12 @@ async function startFakeOmni(handler) {
     };
     requests.push(record);
     const reply = await handler(record);
+    if (reply.destroy) {
+      req.socket.destroy();
+      return;
+    }
     res.statusCode = reply.status ?? 200;
+    for (const [name, value] of Object.entries(reply.headers ?? {})) res.setHeader(name, value);
     res.setHeader("content-type", "application/json");
     res.end(JSON.stringify(reply.body ?? {}));
   });
@@ -92,7 +98,6 @@ test("readConfig defaults and host policy", () => {
     KEEL_FDE2E_OMNI_URL: undefined,
     KEEL_FDE2E_PROFILE_ID: undefined,
     KEEL_FDE2E_INTERNAL_TOKEN: undefined,
-    KEEL_FDE2E_ALLOW_ANY_HOST: undefined,
   });
   try {
     const config = readConfig(process.env);
@@ -102,9 +107,9 @@ test("readConfig defaults and host policy", () => {
     assert.equal(config.timeoutMs, 30000);
     assert.equal(isAllowedHost("127.0.0.1"), true);
     assert.equal(isAllowedHost("localhost"), true);
-    assert.equal(isAllowedHost("host.fde2e.com"), true);
+    assert.equal(isAllowedHost("fde2e.com"), false);
+    assert.equal(isAllowedHost("host.fde2e.com"), false);
     assert.equal(isAllowedHost("example.com"), false);
-    assert.equal(isAllowedHost("example.com", true), true);
   } finally {
     restore();
   }
@@ -179,6 +184,106 @@ test("run forwards a browser command with routing fields and returns the reply",
       stepId: "step-1",
       targetTabId: 42,
     });
+  } finally {
+    restore();
+    await fake.close();
+  }
+});
+
+test("targetTabId accepts only a non-negative integer and rejects opaque strings", async () => {
+  const fake = await startFakeOmni(() => ({ body: { ok: true, action: "open" } }));
+  const restore = withEnv(baseEnv(fake.base));
+  try {
+    const handlers = createBrowserHandlers();
+    for (const value of [0, 42, "0", "42"]) {
+      const result = await handlers.run({
+        config: readConfig(process.env),
+        args: { action: "run", command: { cmd: "open" }, targetTabId: value },
+      });
+      assert.equal(result.ok, true, String(value));
+    }
+    const before = fake.requests.length;
+    for (const value of ["abc", "-1", 1.5, "1.5", "0x10", " 42x"]) {
+      await assert.rejects(
+        () => handlers.run({
+          config: readConfig(process.env),
+          args: { action: "run", command: { cmd: "open" }, targetTabId: value },
+        }),
+        (error) => error instanceof BridgeError && error.code === "E_INVALID_ARGUMENT",
+        String(value),
+      );
+    }
+    assert.equal(fake.requests.length, before, "invalid targetTabId must not reach Omni");
+  } finally {
+    restore();
+    await fake.close();
+  }
+});
+
+test("targets always returns an array, never null", async () => {
+  const fake = await startFakeOmni(() => ({ body: { ok: true, action: "windowList" } }));
+  const restore = withEnv(baseEnv(fake.base));
+  try {
+    const result = await createBrowserHandlers().targets({ config: readConfig(process.env), args: {} });
+    assert.equal(result.ok, true);
+    assert.deepEqual(result.windows, []);
+  } finally {
+    restore();
+    await fake.close();
+  }
+});
+
+test("a redirect is refused instead of following with the token", async () => {
+  const target = await startFakeOmni(() => ({ body: { ok: true } }));
+  const fake = await startFakeOmni(() => ({
+    status: 302,
+    headers: { location: `${target.base}/api/bridge/status` },
+    body: {},
+  }));
+  const restore = withEnv(baseEnv(fake.base));
+  try {
+    await assert.rejects(
+      () => bridgeStatus(readConfig(process.env)),
+      (error) => error instanceof BridgeError && error.code === "E_POLICY",
+    );
+    assert.equal(target.requests.length, 0, "the redirect target received a request");
+  } finally {
+    restore();
+    await fake.close();
+    await target.close();
+  }
+});
+
+test("a read-only connection failure remains retryable", async () => {
+  const fake = await startFakeOmni(() => ({ destroy: true }));
+  const restore = withEnv(baseEnv(fake.base));
+  try {
+    await assert.rejects(
+      () => bridgeStatus(readConfig(process.env)),
+      (error) => {
+        assert.equal(error.code, "E_OFFLINE");
+        assert.equal(error.retryable, true);
+        return true;
+      },
+    );
+  } finally {
+    restore();
+    await fake.close();
+  }
+});
+
+test("a post-send mutation failure is E_OFFLINE and not retryable", async () => {
+  const fake = await startFakeOmni(() => ({ destroy: true }));
+  const restore = withEnv(baseEnv(fake.base));
+  try {
+    await assert.rejects(
+      () => dispatchCommand(readConfig(process.env), "browser", { cmd: "click" }),
+      (error) => {
+        assert.equal(error.code, "E_OFFLINE");
+        assert.equal(error.retryable, false);
+        return true;
+      },
+    );
   } finally {
     restore();
     await fake.close();
@@ -314,7 +419,6 @@ test("missing configuration fails closed without a request", async () => {
 test("a custom host is refused before the token is sent", async () => {
   const restore = withEnv({
     ...baseEnv("http://example.com:8788"),
-    KEEL_FDE2E_ALLOW_ANY_HOST: undefined,
   });
   try {
     const config = readConfig(process.env);
@@ -421,6 +525,10 @@ test("the real sidecar speaks JSON-RPC and fails closed unconfigured", async () 
   assert.deepEqual(responses[1].result.tools.map((tool) => tool.name), ["browser"]);
   assert.equal(responses[2].result.isError, true);
   assert.equal(responses[2].result.structuredContent.code, "E_NOT_CONFIGURED");
+  const schema = responses[1].result.tools[0].inputSchema;
+  assert.equal(schema.properties.taskId.type, "string");
+  assert.equal(schema.properties.targetTabId.type, "integer");
+  assert.equal(schema.properties.targetTabId.minimum, 0);
 });
 
 function runSidecarProcess(cwd, env, frames) {
@@ -455,11 +563,21 @@ function runSidecarProcess(cwd, env, frames) {
   });
 }
 
+test("the Node floor is a typed preflight", () => {
+  assert.equal(isSupportedNodeVersion("18.20.0"), false);
+  assert.equal(isSupportedNodeVersion("20.0.0"), true);
+  assert.equal(isSupportedNodeVersion("22.1.0"), true);
+  assert.equal(isSupportedNodeVersion(""), false);
+});
+
 test("a token echoed by an upstream result is redacted", () => {
   const redacted = redactSecret({ message: "echo test-token", nested: ["test-token"] }, "test-token");
   assert.equal(redacted.message, "echo [redacted]");
   assert.equal(redacted.nested[0], "[redacted]");
   assert.equal(redactSecret("short", "short"), "short");
+  const both = redactSecrets({ a: "test-token", b: "session-1" }, { internalToken: "test-token", sessionKey: "session-1" });
+  assert.equal(both.a, "[redacted]");
+  assert.equal(both.b, "[redacted]");
 });
 
 test("BROWSER_ACTIONS is the declared closed set", () => {

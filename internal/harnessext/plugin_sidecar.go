@@ -65,6 +65,12 @@ import (
 // trusted-by-installation code whose *capability requests* go through the
 // permission gate (plugin_permissions.go).
 
+// DefaultSidecarRequestTimeout is the host-side tools/call deadline. It MUST
+// stay above the plugin's own batch budget: the gateway deadline is applied
+// after the sidecar handler starts, so a shorter host deadline would cut a
+// legitimate 305s batch before the plugin's HTTP timeout could answer.
+const DefaultSidecarRequestTimeout = 320 * time.Second
+
 // SidecarOptions configures a SidecarLoader.
 type SidecarOptions struct {
 	// BaseEnv is the host environment the sidecar's environment is filtered
@@ -81,7 +87,8 @@ type SidecarOptions struct {
 	// Zero uses 15s.
 	ConnectTimeout time.Duration
 	// RequestTimeout bounds one tools/call when the caller's context carries no
-	// deadline of its own. Zero uses 60s.
+	// deadline of its own. Zero uses DefaultSidecarRequestTimeout (320s), which
+	// covers the longest batch budget the official FDE2E plugins use (305s).
 	RequestTimeout time.Duration
 	// CloseGrace bounds each step of the shutdown ladder. Zero uses the
 	// transport default (2s); negative kills immediately.
@@ -160,7 +167,7 @@ func NewSidecarLoader(opts SidecarOptions) *SidecarLoader {
 		opts.ConnectTimeout = 15 * time.Second
 	}
 	if opts.RequestTimeout <= 0 {
-		opts.RequestTimeout = 60 * time.Second
+		opts.RequestTimeout = DefaultSidecarRequestTimeout
 	}
 	if opts.CloseNoticeGrace == 0 {
 		opts.CloseNoticeGrace = 250 * time.Millisecond

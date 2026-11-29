@@ -3,6 +3,11 @@
 > 状态：2026-11-29，change `keel-fde2e-bu-cu-plugins`。两个官方 sidecar 插件
 > 把 FDE2E Browser Use（BU）与 Computer Use（CU）接进 Keel 模型工具面。本文是
 > 跨插件协议/配置/凭据/运维单页；包内细节见各自 `plugins/keel.*/README.md`。
+>
+> **前置条件**：运行 `keel serve` 的宿主必须有 Node.js >= 20；Keel 与 Omni
+> 必须共享回环（Omni 内部令牌认证只在 loopback 生效，反代会剥离
+> `x-omni-internal`）。Dockerfile / `cmd/runtime`（distroless）不含 Node，
+> 不支持这两个插件。
 
 ## 1. 为什么是 Omni HTTP
 
@@ -34,8 +39,10 @@ Keel model → approved plugin tool (stdio JSON-RPC)
   BU/CU 执行器兑换。
 - `targets` = BU 的 `windowList`；CU 的 `meta.capabilities` + CU scope 只读投影。
 - `run` = 命令名白名单校验后原样转发；参数 schema 单源在 Omni/执行器。
+  BU `targetTabId` 的 schema 是非负整数；sidecar 也接受十进制字符串。
 - `stop` = BU 走 `POST /api/freeze`（窗口归属冻结）；CU 走**本地** stopctl
-  包装器。Omni 没有远程急停端点。
+  包装器。Omni 没有远程急停端点。CU 的 `STOPPED_UNCONFIRMED` 是错误
+  （`E_STOP_UNCONFIRMED`），不是 `ok:true`。
 - `resume` = 仅 BU（`POST /api/unfreeze`）；CU 恢复是受控机人工
   `stopctl resume`。
 
@@ -60,29 +67,29 @@ CU `intent_run`、跨域命令（BU 工具发 CU 命令或反向）。拒绝发�
 
 | 变量 | 默认 | 必填 | 机密 | 适用 |
 |---|---|---|---|---|
-| `KEEL_FDE2E_OMNI_URL` | `http://127.0.0.1:8788` | 否 | 否 | 两者 |
+| `KEEL_FDE2E_OMNI_URL` | `http://127.0.0.1:8788` | 否 | 否 | 两者；只允许 loopback |
 | `KEEL_FDE2E_PROFILE_ID` | — | 是 | 否 | 两者 |
 | `KEEL_FDE2E_BOUND_PROFILE_ID` | profile id | 否 | 否 | 两者 |
 | `KEEL_FDE2E_INTERNAL_TOKEN` | — | 是 | **是** | 两者 |
-| `KEEL_FDE2E_SESSION_KEY` | — | 否 | 否 | 两者（BU stop/resume 缺省目标） |
+| `KEEL_FDE2E_SESSION_KEY` | — | 否 | **是** | 两者（BU stop/resume 缺省目标） |
 | `KEEL_FDE2E_TIMEOUT_MS` | `30000` | 否 | 否 | 两者 |
-| `KEEL_FDE2E_ALLOW_ANY_HOST` | `0` | 否 | 否 | 两者（自定义 host 才置 1） |
 | `KEEL_FDE2E_CU_STOPCTL` | — | CU `stop` 必填 | 否 | CU |
 | `KEEL_FDE2E_CU_STOP_TIMEOUT_MS` | `35000` | 否 | 否 | CU |
 
-`entry.env` 只声明名字；值来自宿主环境。**不要把 token 写进插件包、README、
+`entry.env` 只声明名字；值来自宿主环境。**不要把 token 或会话 key 写进插件包、README、
 change 或命令历史**；放在 `.env.team` / `.env.personal` / 部署 secret。
 
 ### 3.1 凭据与 host 边界
 
 - 内部 token 只作为 `x-omni-internal` 发送；`x-omni-bound-profile` 与
-  `x-omni-session` 同源。
-- host 允许集：loopback（`127.0.0.1` / `localhost`）、`fde2e.com` 或其子域。
-  其它 host → `E_POLICY`，**不发送 token**。
-- 自定义 Omni host 必须同时（1）改 `permissions.net`，（2）显式
-  `KEEL_FDE2E_ALLOW_ANY_HOST=1`。这是有意的双重确认。
+  `x-omni-session` 同源。会话 key 按机密处理（不入库、不回显）。
+- host 只允许 loopback（`127.0.0.1` / `localhost`）。其它 host → `E_POLICY`，
+  **不发送 token**。Omni 的内部认证只在回环来源生效，反向代理会剥离
+  `x-omni-internal`，所以 **Keel 与 Omni 必须共享回环**。
+- 远程 Omni 需要真正的 service-auth 模式（本 change 未实现）；实现时必须同时
+  要求 HTTPS，并重新引入 host 策略。
 - token 不进入工具参数、工具结果、日志或错误消息；stopctl 子进程环境会剔除
-  `KEEL_FDE2E_INTERNAL_TOKEN`。
+  `KEEL_FDE2E_INTERNAL_TOKEN` 与 `KEEL_FDE2E_SESSION_KEY`。
 
 ## 4. 权限
 
@@ -148,8 +155,15 @@ Keel 必须与受控机同机，或包装器自己安全地触达受控机（SSH
 - 配置缺失：`E_NOT_CONFIGURED` + `missing[]`，零网络/零进程。
 - host 越界：`E_POLICY`，token 不发送。
 - 命令越界：`E_INVALID_COMMAND`，零请求。
-- Omni 不可达：`E_OFFLINE`（可重试）；等待超时：`E_TIMEOUT`（结果未知，不自动重试）。
-- 上游错误码 `^E_[A-Z0-9_]+$` 原样返回；其它上游错误折为 `E_PROTOCOL`。
+- Omni 不可达：只读动作 `E_OFFLINE`（可重试）；`run`/`stop`/`resume` 等已
+  发出的写动作 `E_OFFLINE`（`retryable:false`，结果未知）；等待超时同样不自动
+  重试。
+- 重定向被拒绝（`E_POLICY`），避免把令牌带到另一个 origin。
+- 上游 `^E_[A-Z0-9_]+$` 与 CUA 非 E 封闭码（`STALE_TARGET`、
+  `GEOMETRY_CHANGED`、`INPUT_REFUSED`、`FOREGROUND_TAKEOVER_REQUIRED`、
+  `ACTION_OUTCOME_UNKNOWN`、`UNSUPPORTED_CAPABILITY`）原样返回；
+  `ACTION_OUTCOME_UNKNOWN` 永远不可重试；其它上游错误折为 `E_PROTOCOL`。
+- Node < 20：`E_RUNTIME_UNSUPPORTED`；CU stop 未确认：`E_STOP_UNCONFIRMED`。
 - 图片/base64 > 4 KiB 省略（保留字节数/URL）；单字符串 > 32 KiB 截断；整体
   回执 > 256 KiB 只给预览；Omni 响应体 > 8 MiB 直接拒绝（`E_PROTOCOL`）。
 - 所有失败 `ok:false` + `isError:true`，绝不空成功。

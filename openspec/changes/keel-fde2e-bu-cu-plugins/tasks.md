@@ -48,3 +48,12 @@ Evidence: `evidence/verification.txt`, `evidence/protocol.md`.
 
 - [x] Independent P0/P1 review of the diff; fix or document every finding.
 - [ ] Report branch/commit/change id, residual risks and follow-ups. Archive only after merge (not in this branch).
+
+## 7. Independent review round 2 (c80772f8 FAIL)
+
+- [x] P1-1 CUA non-`E_` error codes preserved; `ACTION_OUTCOME_UNKNOWN` non-retryable; tests.
+- [x] P1-2 host sidecar request timeout 320s; production wiring; delayed-batch/default tests.
+- [x] P1-3 web permission catalogue entries + domain order + Go parity test.
+- [x] P1-4 token-bearing bridge loopback-only; docs/spec/tests; HTTPS/service-auth future note.
+- [x] P1-5 `targetTabId` non-negative integer only; schema/docs/negative tests.
+- [x] P2 redirects refused; mutation `E_OFFLINE` non-retryable; unconfirmed stop error; targets array fallback; `taskId` schema; session key secret; Node preflight/CI/Docker/README; COVERAGE 105; doc drift; regression tests.

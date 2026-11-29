@@ -10,7 +10,7 @@
       "key": "KEEL_FDE2E_OMNI_URL",
       "type": "string",
       "default": "http://127.0.0.1:8788",
-      "description": "Omni base URL. The host must be loopback or *.fde2e.com unless KEEL_FDE2E_ALLOW_ANY_HOST=1."
+      "description": "Omni base URL. The host MUST be loopback (127.0.0.1 or localhost); Keel and Omni share loopback."
     },
     {
       "key": "KEEL_FDE2E_PROFILE_ID",
@@ -30,19 +30,13 @@
     {
       "key": "KEEL_FDE2E_SESSION_KEY",
       "type": "string",
-      "description": "Omni caller session key (x-omni-session)."
+      "description": "Secret Omni caller session key (x-omni-session); also the default freeze target for browser.stop. Never accepted as a tool argument."
     },
     {
       "key": "KEEL_FDE2E_TIMEOUT_MS",
       "type": "integer",
       "default": 30000,
       "description": "Default command HTTP budget in milliseconds (batch_run uses its own budget)."
-    },
-    {
-      "key": "KEEL_FDE2E_ALLOW_ANY_HOST",
-      "type": "boolean",
-      "default": false,
-      "description": "Explicit opt-out of the loopback/*.fde2e.com host allowlist. Required only for an intentional custom deployment."
     },
     {
       "key": "KEEL_FDE2E_CU_STOPCTL",

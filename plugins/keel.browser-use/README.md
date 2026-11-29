@@ -21,8 +21,8 @@
 | `bind` | 无 | `GET /api/bridge/status`，返回绑定 profile 与执行器真相；不创建绑定 |
 | `status` | 无 | 同 `bind`（只读） |
 | `targets` | 无 | 经 `/api/cmd` 发 `windowList`，返回窗口列表 |
-| `run` | `{command, targetTabId?, taskCardId?, stepId?}` | 白名单校验后原样转发 `/api/cmd`；Omni 负责归属/审批 |
-| `stop` | `{reason, windowIds?, note?, taskId?}` | `POST /api/freeze`；无 session key 时必须给 `windowIds` |
+| `run` | `{command, targetTabId?, taskCardId?, stepId?}` | 白名单校验后原样转发 `/api/cmd`；`targetTabId` 的 schema 是非负整数；sidecar 也接受十进制字符串（桥调用）；Omni 负责归属/审批 |
+| `stop` | `{reason, windowIds?, note?, taskId?}` | `POST /api/freeze`；无 session key 时必须给 `windowIds`；`taskId` 是 Omni 任务归属 |
 | `resume` | `{windowIds?}` | `POST /api/unfreeze`；目标规则同 `stop` |
 
 `run` 的浏览器命令白名单（24 条，云端可执行面）：
@@ -45,19 +45,19 @@ handleDialog watchDom unwatchDom listWatches
 KEEL_FDE2E_PROFILE_ID=omp-xxxxxxxx
 KEEL_FDE2E_INTERNAL_TOKEN=<secret>          # 只放 .env.team/.env.personal 或部署 secret
 # 常用
-KEEL_FDE2E_OMNI_URL=http://127.0.0.1:8788   # 或 https://<host>.fde2e.com
-KEEL_FDE2E_SESSION_KEY=<omni session key>   # stop/resume 的缺省冻结目标
+KEEL_FDE2E_OMNI_URL=http://127.0.0.1:8788   # 只允许 loopback（Keel 与 Omni 同机）
+KEEL_FDE2E_SESSION_KEY=<secret>              # 机密；stop/resume 的缺省冻结目标
 KEEL_FDE2E_BOUND_PROFILE_ID=                # 缺省=profile id；不一致会被本地拒绝
 KEEL_FDE2E_TIMEOUT_MS=30000
-KEEL_FDE2E_ALLOW_ANY_HOST=0                 # 仅自定义非 fde2e host 时置 1
 ```
 
-`entry.env` 只声明**变量名**；值由宿主提供。token 永远不会从工具参数读取，
-也不会出现在工具结果、日志或错误消息中。
+`entry.env` 只声明**变量名**；值由宿主提供。内部 token 与会话 key 永远不会从
+工具参数读取，也不会出现在工具结果、日志或错误消息中。
 
-host allowlist：loopback（`127.0.0.1` / `localhost`）、`fde2e.com` 或其子域。
-其它 host → `E_POLICY`，且不会发送 token。自定义部署必须同时
-修改本包 `permissions.net` 并显式设置 `KEEL_FDE2E_ALLOW_ANY_HOST=1`。
+host 只允许 loopback（`127.0.0.1` / `localhost`）。其它 host → `E_POLICY`，
+且不会发送 token。原因是 Omni 的内部令牌认证只在回环来源生效、反向代理会
+剥离 `x-omni-internal`；**Keel 与 Omni 必须共享回环**。远程部署需要真正的
+service-auth 模式（本插件尚未实现）。
 
 ## 权限
 
@@ -65,7 +65,7 @@ host allowlist：loopback（`127.0.0.1` / `localhost`）、`fde2e.com` 或其子
 |---|---|
 | 租户权限键 | `browser.use`（高风险，tenant/all）+ `plugin.invoke` |
 | 插件安装 | durable 审批（既有 `plugin.lifecycle.install` 链） |
-| 插件声明 | `permissions.net: [127.0.0.1, localhost, fde2e.com, *.fde2e.com]`、`permissions.secrets: [KEEL_FDE2E_INTERNAL_TOKEN]` |
+| 插件声明 | `permissions.net: [127.0.0.1, localhost]`、`permissions.secrets: [KEEL_FDE2E_INTERNAL_TOKEN, KEEL_FDE2E_SESSION_KEY]` |
 
 `browser.use` 为独立键：撤销设备控制不需要卸载插件，也不会影响其他插件工具。
 `bot-operator` 预设持有该键；自定义权限组必须显式授予。
@@ -76,12 +76,13 @@ host allowlist：loopback（`127.0.0.1` / `localhost`）、`fde2e.com` 或其子
 |---|---|
 | `E_NOT_CONFIGURED` | 缺 profile/token，或 bound profile 不一致；带 `missing[]`，零网络请求 |
 | `E_POLICY` | Omni host 不在 allowlist；token 不发送 |
-| `E_INVALID_ARGUMENT` | 参数形状错误，或 `stop`/`resume` 无冻结目标 |
+| `E_INVALID_ARGUMENT` | 参数形状错误、`targetTabId` 不是非负整数，或 `stop`/`resume` 无冻结目标 |
 | `E_INVALID_COMMAND` | 命令不在浏览器白名单（含 CU 命令与 BU 保留命令）；零网络请求 |
-| `E_OFFLINE` | Omni 不可达，可重试 |
+| `E_OFFLINE` | Omni 不可达；只读动作可重试，`run`/`stop`/`resume` 等已发出写动作不可重试（结果未知） |
 | `E_TIMEOUT` | 等待回执超时；结果未知，不自动重试 |
 | `E_CANCELLED` | 宿主取消 |
-| `E_PROTOCOL` | Omni 返回非 JSON/不识别包络，或上游错误码不合 `^E_[A-Z0-9_]+$` |
+| `E_PROTOCOL` | Omni 返回非 JSON/不识别包络、重定向被拒绝，或上游错误码不在 BU/CUA 码表 |
+| `E_RUNTIME_UNSUPPORTED` | Node < 20；sidecar 的 typed preflight，零网络 |
 | 上游码 | `E_BOUND_MISMATCH` / `E_OWNERSHIP_DENIED` / `E_APPROVE_REQUIRED` … 原样返回 |
 
 所有失败都是 `ok:false` + `isError:true`；不会把上游失败包装成空成功。

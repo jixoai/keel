@@ -12,17 +12,16 @@ extensibility:
   doc: EXTENSIBILITY.md
   schema: extensibility.json
 permissions:
-  # The sidecar makes its own outbound requests to the operator-configured Omni
-  # server. Loopback is local development/factory; *.fde2e.com is the official
-  # deployment surface. The runtime enforces the same allowlist before it sends
-  # the internal token.
+  # The bridge token is loopback-only: Omni's internal auth is loopback-only
+  # and a reverse proxy strips the internal header, so Keel and Omni MUST share
+  # loopback. A remote deployment needs a service-auth mode that does not exist
+  # yet. The runtime enforces this same allowlist before sending the token.
   net:
     - 127.0.0.1
     - localhost
-    - fde2e.com
-    - "*.fde2e.com"
   secrets:
     - KEEL_FDE2E_INTERNAL_TOKEN
+    - KEEL_FDE2E_SESSION_KEY
   # `computer.stop` executes an operator-provided local wrapper. There is no
   # host-mediated exec permission in the plugin model (honest boundary); the
   # wrapper path is host config and the child environment excludes the bridge
@@ -41,6 +40,5 @@ entry:
     - KEEL_FDE2E_INTERNAL_TOKEN
     - KEEL_FDE2E_SESSION_KEY
     - KEEL_FDE2E_TIMEOUT_MS
-    - KEEL_FDE2E_ALLOW_ANY_HOST
     - KEEL_FDE2E_CU_STOPCTL
     - KEEL_FDE2E_CU_STOP_TIMEOUT_MS

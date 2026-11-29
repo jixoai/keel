@@ -15,12 +15,12 @@ the authoritative reference for each row.
 
 ## Headers
 
-- `x-omni-internal: <KEEL_FDE2E_INTERNAL_TOKEN>` — secret; loopback/*.fde2e.com
-  only.
+- `x-omni-internal: <KEEL_FDE2E_INTERNAL_TOKEN>` — secret; loopback only
+  (Keel and Omni must share loopback; a reverse proxy strips this header).
 - `x-omni-bound-profile: <KEEL_FDE2E_BOUND_PROFILE_ID or PROFILE_ID>` — Omni
   rejects a cross-profile internal command with `E_BOUND_MISMATCH`.
-- `x-omni-session: <KEEL_FDE2E_SESSION_KEY>` — caller session for freeze
-  ownership and audit.
+- `x-omni-session: <KEEL_FDE2E_SESSION_KEY>` — secret caller session for
+  freeze ownership and audit; never logged or returned.
 
 ## Command allowlists and exclusions
 
@@ -52,10 +52,18 @@ the authoritative reference for each row.
 
 - Unconfigured bridge: typed `E_NOT_CONFIGURED` with `missing[]`, zero network
   request (Node test + Go sidecar test).
-- Custom host: `E_POLICY`, token not sent (Node test).
-- Token only from env, never from tool args; never logged or returned (code
-  review + tests assert request headers and no token in results).
-- stopctl child environment removes `KEEL_FDE2E_INTERNAL_TOKEN` and uses fixed
-  argv with `shell:false`.
+- Any non-loopback host (including fde2e.com or HTTPS): `E_POLICY`, token not
+  sent (Node test). Keel and Omni must share loopback.
+- Token and session key only from env, never from tool args; never logged or
+  returned (streamed result redaction; tests assert headers and redaction).
+- stopctl child environment removes `KEEL_FDE2E_INTERNAL_TOKEN` and
+  `KEEL_FDE2E_SESSION_KEY`, and uses fixed argv with `shell:false`.
+- Redirects are refused (`redirect:"manual"` + `E_POLICY`) so the token cannot
+  move to another origin.
+- A post-send mutation connection failure is `E_OFFLINE` with
+  `retryable:false`; read-only observations remain retryable.
+- CUA non-`E_` codes survive; `ACTION_OUTCOME_UNKNOWN` is always non-retryable.
+- `stopctl` `STOPPED_UNCONFIRMED` is `E_STOP_UNCONFIRMED`, never `ok:true`.
+- Node < 20 is a typed `E_RUNTIME_UNSUPPORTED` preflight.
 - Upstream response >8 MiB refused before JSON parsing; result >256 KiB becomes
   a preview; image/base64 >4 KiB elided.
