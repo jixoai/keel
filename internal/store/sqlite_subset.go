@@ -13,6 +13,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"github.com/google/uuid"
@@ -80,6 +81,16 @@ type sqliteSubset interface {
 	createSubmission(context.Context, SubmissionRow) (SubmissionRow, bool, error)
 	getSubmissionByRequest(context.Context, uuid.UUID, uuid.UUID, string) (SubmissionRow, error)
 	listSubmissions(context.Context, uuid.UUID, uuid.UUID) ([]SubmissionRow, error)
+
+	// Plugin platform state/config/dependency (sqlite_plugin_platform.go).
+	getPluginState(context.Context, uuid.UUID, string, string) (string, bool, error)
+	putPluginState(context.Context, uuid.UUID, string, string, string) error
+	deletePluginState(context.Context, uuid.UUID, string, string) (bool, error)
+	listPluginState(context.Context, uuid.UUID, string) ([]PluginStateRow, error)
+	getPluginConfig(context.Context, uuid.UUID, string) (PluginConfigRow, bool, error)
+	putPluginConfig(context.Context, uuid.UUID, string, json.RawMessage) (PluginConfigRow, error)
+	putPluginDependency(context.Context, uuid.UUID, PluginDependencyRow) (PluginDependencyRow, error)
+	listPluginDependencies(context.Context, uuid.UUID) ([]PluginDependencyRow, error)
 
 	// Run/queue/lease surface. Tenant-scoped methods resolve exactly one tenant
 	// file; claimRun, countPendingRuns and listSupervisorRuns are the explicit

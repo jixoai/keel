@@ -58,7 +58,7 @@ import (
 	"github.com/jixoai/keel/internal/pluginpkg"
 	"github.com/jixoai/keel/internal/pluginpkg/builtin"
 	"github.com/jixoai/keel/internal/pluginruntime"
-	"github.com/jixoai/keel/internal/pluginstore/pg"
+	"github.com/jixoai/keel/internal/pluginstore/storeadapter"
 	"github.com/jixoai/keel/internal/provider"
 	"github.com/jixoai/keel/internal/quota"
 	"github.com/jixoai/keel/internal/servicehost"
@@ -1697,7 +1697,7 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 				Logger: log,
 			}),
 		},
-		Kernel: pg.New(st.Pool()), TenantID: opts.TenantID, Logger: log,
+		Kernel: storeadapter.New(st), TenantID: opts.TenantID, Logger: log,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("service plugins: %w", err)

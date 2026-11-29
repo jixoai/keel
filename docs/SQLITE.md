@@ -1,7 +1,7 @@
 # SQLite lite profile
 
-Status: build-tagged core plus tenant-local run-queue/lease and blob/task slices
-(`-tags sqlite`).
+Status: build-tagged core plus tenant-local run-queue/lease, blob/task and
+plugin-platform slices (`-tags sqlite`).
 PostgreSQL remains the default and the only backend wired into `cmd/runtime` and `keel
 serve` until tasks 3.3/3.4 port every PostgreSQL-only caller. The commands reject a
 SQLite DSN with `store.ErrUnsupported` (kernel gate `Store.RequirePostgres`) instead of
@@ -20,8 +20,9 @@ SQLite is multi-file by owner decision (2026-11-29):
   `<control-db-path>.tenants`, so two control DBs in one directory never share tenant
   files). A tenant file contains `tenant_meta`, `sessions`, `events`, `checkpoints`,
   `checkpoint_requests`, `submissions`, `task_cards`, `runs`, `blobs`, `blob_chunks`,
-  `blob_refs`, `tenant_usage`, `tasks`, and `task_events`. Every transaction for
-  one tenant runs in that file; nothing spans files.
+  `blob_refs`, `tenant_usage`, `tasks`, `task_events`, `plugin_state`,
+  `plugin_config`, and `plugin_dependency`. Every transaction for one tenant runs
+  in that file; nothing spans files.
 
 Only the control DB opens at boot. Tenant files open lazily and are kept in a
 reference-counted LRU (`SQLiteMaxOpenTenants`, default 16; `SQLiteTenantIdleTimeout`,
@@ -167,13 +168,31 @@ the same `(updated_at, task_id)` keyset order.
 `AddRef` records the reference in its own tenant-file transaction. `GetTenantQuota` /
 `SetTenantQuota` (control-database quota rows) are not ported yet.
 
+## Plugin platform state
+
+Tenant schema v4 (appended; v1-v3 unchanged) adds `plugin_state`, `plugin_config` and
+`plugin_dependency` to each tenant file. They mirror PostgreSQL's columns: `value` is TEXT,
+`document` and `requires` are JSON TEXT, `state` is the assembly vocabulary, and every
+`updated_at` is INTEGER Unix microseconds. `plugin_state` is keyed by
+`(tenant_id, plugin_id, key)`, `plugin_config` and `plugin_dependency` by
+`(tenant_id, plugin_id)`; `plugin_dependency_state` leads with `tenant_id`. Every query in
+`internal/store/sqlite_plugin_platform.go` carries a `tenant_id` predicate and resolves one
+tenant file; no plugin write spans files.
+
+The serving graph no longer builds the plugin platform over `*pgxpool.Pool`:
+`internal/pluginstore/storeadapter` implements `pluginstore.Store` over the core
+`*store.Store`, so the same code runs on PostgreSQL and SQLite and the input rules
+(empty id/key, dependency vocabulary, `{}` default document) live in one place. The
+memory adapter is unchanged. Conformance covers memory, the adapter on a SQLite tenant
+file, and the adapter on PostgreSQL (`KEEL_TEST_DSN`).
+
 ## Unsupported in this slice
 
 Kernel fenced session leases, placement admission/promotion, supervisor event-JSON
 counters, in-transaction blob references (`AddRefTx`), `GetSubmission`/`SaveSubmission`
 and submission status updates, checkpoint pruning, auth/accounts/roles/profiles/bots,
-tenant config/quota/listing, model settings, MCP OAuth, plugins/board sync, external
-sessions, RLS tenant transactions, and every method not listed in
+tenant config/quota/listing, model settings, MCP OAuth, the plugin install inventory,
+board sync, external sessions, RLS tenant transactions, and every method not listed in
 `internal/store/sqlite_backend.go`. They return
 `ErrUnsupported`; none runs PostgreSQL SQL
 against SQLite. `keel serve --store sqlite` is intentionally absent.

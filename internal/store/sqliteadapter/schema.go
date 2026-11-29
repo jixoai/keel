@@ -64,11 +64,12 @@ var controlSpec = schemaSpec{
 var tenantSpec = schemaSpec{
 	name:          "tenant",
 	applicationID: 0x4B454C54, // "KELT"
-	version:       3,
+	version:       4,
 	migrations: []migration{
 		{version: 1, statements: tenantSchemaV1},
 		{version: 2, statements: tenantSchemaV2},
 		{version: 3, statements: tenantSchemaV3},
+		{version: 4, statements: tenantSchemaV4},
 	},
 	requiredTables: []string{
 		"schema_migrations",
@@ -86,6 +87,9 @@ var tenantSpec = schemaSpec{
 		"tenant_usage",
 		"tasks",
 		"task_events",
+		"plugin_state",
+		"plugin_config",
+		"plugin_dependency",
 	},
 }
 
@@ -489,4 +493,53 @@ var tenantSchemaV3 = []string{
 
 	`CREATE INDEX task_events_task
 		ON task_events (tenant_id, task_id, seq)`,
+}
+
+// tenantSchemaV4 adds the plugin platform's tenant-scoped state surface:
+// opaque state keys, one opaque JSON configuration document and the dependency
+// status the host computed at the last assembly. The names and columns mirror
+// PostgreSQL's plugin_state/plugin_config/plugin_dependency in
+// internal/store/schema.sql.
+//
+//   - plugin_state: one row per (tenant, plugin, key); value is TEXT (the
+//     contract calls it opaque).
+//   - plugin_config: one JSON document per (tenant, plugin), stored as TEXT.
+//   - plugin_dependency: the requirement list is JSON TEXT, state is the
+//     assembly vocabulary, reason is the host diagnostic.
+//
+// The dependency-state index leads with tenant_id so a tenant's list never
+// touches another tenant's index range. CREATE TABLE without IF NOT EXISTS is
+// deliberate: an official version-3 tenant file cannot contain these names, so
+// an ad-hoc table with one of them is refused instead of adopted with the wrong
+// columns.
+var tenantSchemaV4 = []string{
+	`CREATE TABLE plugin_state (
+		tenant_id  TEXT NOT NULL,
+		plugin_id  TEXT NOT NULL,
+		key        TEXT NOT NULL,
+		value      TEXT NOT NULL DEFAULT '',
+		updated_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		PRIMARY KEY (tenant_id, plugin_id, key)
+	)`,
+
+	`CREATE TABLE plugin_config (
+		tenant_id  TEXT NOT NULL,
+		plugin_id  TEXT NOT NULL,
+		document   TEXT NOT NULL DEFAULT '{}',
+		updated_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		PRIMARY KEY (tenant_id, plugin_id)
+	)`,
+
+	`CREATE TABLE plugin_dependency (
+		tenant_id  TEXT NOT NULL,
+		plugin_id  TEXT NOT NULL,
+		requires   TEXT NOT NULL DEFAULT '[]',
+		state      TEXT NOT NULL,
+		reason     TEXT NOT NULL DEFAULT '',
+		updated_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		PRIMARY KEY (tenant_id, plugin_id)
+	)`,
+
+	`CREATE INDEX plugin_dependency_state
+		ON plugin_dependency (tenant_id, state)`,
 }

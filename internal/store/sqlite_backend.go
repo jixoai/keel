@@ -44,6 +44,9 @@
 //	ReadChunkBatch / ReadChunkAt / AddRef / SetBlobExpiry /
 //	MarkThumbPending / SetThumbReady / SetThumbFailed
 //	AppendByteUsage / SumByteUsage / TenantStoredBytes              (tenant)
+//	GetPluginState / PutPluginState / DeletePluginState /           (tenant)
+//	ListPluginState / GetPluginConfig / PutPluginConfig /
+//	PutPluginDependency / ListPluginDependencies
 //	ReleaseExpired / CASBlobExists / PendingThumbnails  (explicit operator
 //	                                                     scans over all
 //	                                                     initialized tenant
@@ -52,10 +55,10 @@
 //	Migrate / CheckReady                                           (control)
 //
 // Everything else (kernel fenced lease verbs, placement admission/promotion,
-// in-transaction blob references (AddRefTx), auth/identity, plugins, model
-// settings, MCP OAuth, board sync, checkpoint pruning, supervisor event-JSON
-// counters, RLS tenant transactions, Pool/Acquire) is ErrUnsupported in SQLite
-// mode.
+// in-transaction blob references (AddRefTx), auth/identity, plugin install
+// inventory, model settings, MCP OAuth, board sync, checkpoint pruning,
+// supervisor event-JSON counters, RLS tenant transactions, Pool/Acquire) is
+// ErrUnsupported in SQLite mode.
 package store
 
 import (

@@ -132,8 +132,9 @@
       their fields/signatures. The superagent path still receives only
       `boardplugin.Service`; the architecture test forbids direct
       pgadapter/sqliteadapter imports from `internal/superagentplugin`.
-      The SQLite backend is board-only: Keel's identity, `pluginstore`,
-      `superagentstore`, sync-entry configuration and RLS remain PostgreSQL.
+      The SQLite backend is board-only: Keel's identity, `superagentstore`,
+      sync-entry configuration and RLS remain PostgreSQL (`pluginstore` is
+      superseded by the 3.3 both-dialect slice below).
       The board SQLite file is opened only by `sqliteadapter` (0600, WAL,
       tenant predicates) and never by keel's pgx path or pool. The default
       binary stays PostgreSQL-only; SQLite is compiled with
@@ -403,6 +404,63 @@
       require PostgreSQL. Those external callers remain the dependency order
       listed above; no `*pgxpool.Pool` signature was changed and no PG SQL was
       edited.
+      **Progress (pluginstore subset, feat/storage-sqlite-pluginstore):** the
+      plugin platform is off `*pgxpool.Pool`. Store-level plugin persistence now
+      has both backends: `GetPluginState`/`PutPluginState`/`DeletePluginState`/
+      `ListPluginState`, `GetPluginConfig`/`PutPluginConfig` and
+      `PutPluginDependency`/`ListPluginDependencies` in
+      `internal/store/plugin_platform.go` (store-local row types). PostgreSQL
+      keeps its exact SQL semantics and timestamps (jsonb casts, `now()`,
+      `ON CONFLICT DO UPDATE`, `ORDER BY key`/`plugin_id`); SQLite tenant schema
+      v4 (appended, v1-v3 untouched) adds `plugin_state`, `plugin_config` and
+      `plugin_dependency` to the tenant file with TEXT JSON, INTEGER Unix
+      microseconds and a `tenant_id` predicate in every query
+      (`internal/store/sqlite_plugin_platform.go`). The new
+      `internal/pluginstore/storeadapter` implements the unchanged
+      `pluginstore.Store` contract over `*store.Store`, owns the empty-id/
+      dependency-vocabulary/`{}`-document rules, and is what `cmd/keel/serve.go`
+      wires; `internal/pluginstore/pg` is deleted (alpha: no compatibility
+      layer). Conformance covers `Memory`, the adapter on a SQLite tenant file
+      and the adapter on real PostgreSQL; SQLite adds a two-tenant
+      file-isolation + restart test and a concurrent-writer test
+      (`internal/pluginstore/storeadapter/store_sqlite_test.go`), and
+      PostgreSQL adds a jsonb/timestamp/conflict regression
+      (`store_test.go`). Evidence (all exit 0 unless stated):
+      `gofmt -l cmd internal` → empty;
+      `go vet ./cmd/keel ./internal/store/... ./internal/pluginstore/...
+      ./internal/pluginruntime/...` and the same with `-tags sqlite` → clean;
+      `go build ./...` and `go build -tags sqlite ./...` → OK;
+      `env -u KEEL_TEST_DSN go test -count=1 -tags sqlite
+      ./internal/store/... ./internal/pluginstore/... ./internal/pluginruntime/...`
+      → store 3.575s, pgadapter 0.334s, sqliteadapter 1.161s, storage 0.267s,
+      pluginstore 0.263s, storeadapter 0.969s, pluginruntime 0.237s; the same
+      without the tag → store 0.193s, pgadapter 0.167s, sqliteadapter 0.619s,
+      storage 0.096s, pluginstore 0.296s, storeadapter 0.169s, pluginruntime
+      0.117s;
+      `KEEL_TEST_DSN=postgres://kzf@localhost:5432/keel_v06_test?sslmode=disable
+      go test -count=1 ./internal/pluginstore/... ./internal/pluginruntime/...`
+      → pluginstore 0.097s, storeadapter 0.298s, pluginruntime 0.096s (all four
+      conformance groups plus the PG regression);
+      `go test -race -count=1 -tags sqlite ./internal/pluginstore/storeadapter
+      ./internal/store/sqliteadapter -run 'TestSQLite(Conformance|PluginPlatform)|
+      TestTenantSchemaUpgradesFrom'` → 2.743s / 1.613s;
+      `go test -count=10 -tags sqlite ./internal/pluginstore/storeadapter -run
+      'TestSQLite(Conformance|PluginPlatform)'` → 2.278s;
+      `env -u KEEL_TEST_DSN go test -count=1 ./...` → exit 1 on the first run
+      because `internal/fileplugin` `TestCaptureOneHundredThousandFilesIsOneEvent`
+      hit `no space left on device` (host volume 100% full); after removing
+      stale temp dirs whose owning pids were gone (no code or repo change), the
+      package alone passed (55.674s) and the full rerun exited 0 (91 ok
+      packages); `openspec validate keel-storage-dialects --strict` → valid;
+      `git diff --check` → exit 0; `./scripts/binary-size.sh --base a5f0800d
+      --budget-kb 4096` → keel +64/+128 KiB, runtime +12/+0 KiB, OK. The shared
+      conformance now also pins byte-order key listing with a mixed-case key;
+      malformed config JSON is refused in the adapter on both backends; the v4
+      migration refuses an ad-hoc `plugin_state` table; the SQLite restart test
+      re-reads config as well as state/dependencies. Remaining
+      3.3 callers untouched: placement, kernel PG log, superagentstore,
+      fileplugin, handoff, boardintegration. This slice adds no PG SQL changes
+      beyond the three new plugin-platform statements.
 - [ ] 3.4 `keel serve --store sqlite` smoke: no PostgreSQL, readiness, session,
       event, board task, restart, cross-tenant tests.
 - [ ] 3.5 Record process RSS and document the lightweight profile limits.

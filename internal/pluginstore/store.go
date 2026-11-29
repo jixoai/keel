@@ -15,12 +15,10 @@
 // telemetry, commands, UI, MCP and skills keep using platform/core services and
 // add no schema of their own.
 //
-// The contract is dialect-neutral and carries no driver. PostgreSQL is the only
-// adapter for this platform store in this change; a later adapter (for example
-// an embedded store) implements the same interface. The board plugin's own
-// board storage is a separate contract and may run on SQLite in this change;
-// this platform store still requires PostgreSQL so a deployment either has it
-// or does not persist platform plugin state.
+// The contract is dialect-neutral and carries no driver. The serving graph
+// wires internal/pluginstore/storeadapter, which runs over the core store and
+// therefore works on both PostgreSQL and the SQLite tenant file. The in-memory
+// adapter is for tests and hosts without durable plugin persistence.
 package pluginstore
 
 import (

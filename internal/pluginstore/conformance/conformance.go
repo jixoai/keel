@@ -39,6 +39,9 @@ func runState(t *testing.T, store pluginstore.Store) {
 	if err := store.PutState(ctx, tenant, "keel.board", "alpha", "one"); err != nil {
 		t.Fatalf("put state: %v", err)
 	}
+	if err := store.PutState(ctx, tenant, "keel.board", "B", "upper"); err != nil {
+		t.Fatalf("put state: %v", err)
+	}
 	value, ok, err := store.GetState(ctx, tenant, "keel.board", "cursor")
 	if err != nil || !ok || value != "42" {
 		t.Fatalf("get state = %q ok=%v err=%v", value, ok, err)
@@ -47,7 +50,8 @@ func runState(t *testing.T, store pluginstore.Store) {
 	if err != nil {
 		t.Fatalf("list state: %v", err)
 	}
-	if len(entries) != 2 || entries[0].Key != "alpha" || entries[1].Key != "cursor" {
+	// The contract pins byte order, not the database's locale collation.
+	if len(entries) != 3 || entries[0].Key != "B" || entries[1].Key != "alpha" || entries[2].Key != "cursor" {
 		t.Fatalf("state entries = %+v", entries)
 	}
 	deleted, err := store.DeleteState(ctx, tenant, "keel.board", "cursor")

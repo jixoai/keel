@@ -554,14 +554,14 @@ func TestTenantSchemaUpgradesFromV2(t *testing.T) {
 	}
 	defer db.Close()
 	if err := db.CheckReady(ctx); err != nil {
-		t.Fatalf("ready after v3 upgrade: %v", err)
+		t.Fatalf("ready after tenant schema upgrade: %v", err)
 	}
 	var version int64
 	if err := db.QueryRow(ctx, "PRAGMA user_version").Scan(&version); err != nil {
 		t.Fatal(err)
 	}
-	if version != 3 {
-		t.Fatalf("user_version after upgrade = %d, want 3", version)
+	if version != tenantSpec.version {
+		t.Fatalf("user_version after upgrade = %d, want %d", version, tenantSpec.version)
 	}
 	var stored string
 	if err := db.QueryRow(ctx,
@@ -575,8 +575,8 @@ func TestTenantSchemaUpgradesFromV2(t *testing.T) {
 	if err := db.QueryRow(ctx, `SELECT count(*) FROM schema_migrations`).Scan(&ledger); err != nil {
 		t.Fatal(err)
 	}
-	if ledger != 3 {
-		t.Fatalf("schema_migrations rows = %d, want 3", ledger)
+	if want := int64(len(tenantSpec.migrations)); ledger != want {
+		t.Fatalf("schema_migrations rows = %d, want %d", ledger, want)
 	}
 
 	// Old rows survive the append-only migration untouched.
@@ -625,8 +625,11 @@ func TestTenantSchemaUpgradesFromV2(t *testing.T) {
 		t.Fatalf("run attempts = %d, want 2", attempts)
 	}
 
-	// Every v3 table exists and starts empty for a v2 file.
-	for _, table := range []string{"blobs", "blob_chunks", "blob_refs", "tenant_usage", "tasks", "task_events"} {
+	// Every table added after v2 exists and starts empty for a v2 file.
+	for _, table := range []string{
+		"blobs", "blob_chunks", "blob_refs", "tenant_usage", "tasks", "task_events",
+		"plugin_state", "plugin_config", "plugin_dependency",
+	} {
 		var rows int64
 		if err := db.QueryRow(ctx, `SELECT count(*) FROM `+table).Scan(&rows); err != nil {
 			t.Fatalf("%s after upgrade: %v", table, err)
@@ -668,6 +671,42 @@ func TestTenantSchemaRefusesAdHocV3Table(t *testing.T) {
 	_, err = Open(ctx, Config{Path: path})
 	if err == nil {
 		t.Fatal("opening a v2 file with an ad-hoc blobs table succeeded; want a refused migration")
+	}
+	if !strings.Contains(err.Error(), "already exists") {
+		t.Fatalf("migration error = %v, want an already-exists refusal", err)
+	}
+}
+
+// TestTenantSchemaRefusesAdHocV4Table is the same refusal for the v4 names:
+// a v3 file that already has a hand-made plugin_state table is not adopted.
+func TestTenantSchemaRefusesAdHocV4Table(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "adhoc-v3.db")
+	raw, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := raw.ExecContext(ctx, fmt.Sprintf("PRAGMA application_id = %d", tenantSpec.applicationID)); err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range tenantSpec.migrations[:3] {
+		for _, statement := range m.statements {
+			if _, err := raw.ExecContext(ctx, statement); err != nil {
+				t.Fatalf("apply v%d statement: %v", m.version, err)
+			}
+		}
+	}
+	if _, err := raw.ExecContext(ctx, `CREATE TABLE plugin_state (payload TEXT)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := raw.ExecContext(ctx, "PRAGMA user_version = 3"); err != nil {
+		t.Fatal(err)
+	}
+	raw.Close()
+
+	_, err = Open(ctx, Config{Path: path})
+	if err == nil {
+		t.Fatal("opening a v3 file with an ad-hoc plugin_state table succeeded; want a refused migration")
 	}
 	if !strings.Contains(err.Error(), "already exists") {
 		t.Fatalf("migration error = %v, want an already-exists refusal", err)
