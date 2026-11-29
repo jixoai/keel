@@ -50,7 +50,7 @@ rows say `bundled: true` and the action is refused
 
 An external process speaking **stdio, newline-delimited JSON-RPC 2.0** over the
 gateway's existing contract — the loader re-invents nothing about the wire
-(`internal/harnessext/plugin_sidecar.go:22`):
+(`internal/harnessext/plugin_sidecar.go:25`):
 
 | Verb | How it appears on the wire | Semantics |
 | --- | --- | --- |
@@ -74,7 +74,7 @@ What the plugin inherits from the same implementation (all **implemented**, in
   (`internal/gateway/process.go:106`);
 - **clean close** — closing walks stdin close → grace period → SIGTERM to the
   **process group** → SIGKILL, and is idempotent
-  (`internal/gateway/stdio.go:228`, `:379`);
+  (`internal/gateway/stdio.go:225`, `:379`);
 - **process-group reclamation** — `KillTree` exists and the smoke suite asserts
   zero leftover grandchildren
   (`internal/gateway/process_unix.go:58`, `scripts/external-gateway-smoke.sh`);

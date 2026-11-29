@@ -151,7 +151,7 @@ contributes:
   （`docs/PLUGIN-EXTENSIBILITY.md:177`）。
 - 第三方插件可以省略；安装照常成功，但会被标记「不可被创造模式利用」。
 - 创造模式把本机所有已安装插件的文档聚合成一份机读目录
-  （`docs/PLUGIN-EXTENSIBILITY.md:184`）。
+  （`docs/PLUGIN-EXTENSIBILITY.md:183`）。
 
 不要把它和 `plugins/keel.plugin-market/catalog.json` 混为一谈：后者是**覆盖矩阵**
 （schema `keel.plugin-market.catalog/1`，`plugins/keel.plugin-market/catalog.json:2`）——哪项上游能力

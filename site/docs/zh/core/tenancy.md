@@ -18,7 +18,7 @@ revision（`internal/store/schema.sql:16`）。`quota_storage_bytes` 通过 `ALT
 ## 2. 行级安全默认开启
 
 - 应用不以表属主身份连接：它 `SET ROLE` 到专用非属主角色（`keel_app`，创建时
-  `NOLOGIN NOSUPERUSER NOBYPASSRLS`），因为属主与超级用户会绕过 RLS（`internal/store/rls.go:45`、
+  `NOLOGIN NOSUPERUSER NOBYPASSRLS`），因为属主与超级用户会绕过 RLS（`internal/store/rls.go:46`、
   `internal/store/rls.go:259`）。
 - 每张租户表都 `ENABLE` + `FORCE ROW LEVEL SECURITY`，并有一条 `tenant_isolation` 策略，其
   `USING`/`WITH CHECK` 把 `tenant_id` 与 `current_setting('app.tenant_id', true)` 比较。missing-ok

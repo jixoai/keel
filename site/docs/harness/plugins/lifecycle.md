@@ -112,7 +112,7 @@ This is why enablement is a durable decision, not a process-local flag.
 | sub-agent sessions the plugin spawned | keep running — they are sessions in the ledger, not plugin state |
 
 (`internal/harnessext/plugin.go:386` for effects; sidecar close path
-`internal/gateway/stdio.go:228`.)
+`internal/gateway/stdio.go:225`.)
 
 ## 5. Hot update without disturbing in-flight work
 

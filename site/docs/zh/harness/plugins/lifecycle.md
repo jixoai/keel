@@ -95,7 +95,7 @@
 | 插件派生的子代理会话 | 继续运行——它们是账本中的会话，不是插件状态 |
 
 （effects 见 `internal/harnessext/plugin.go:386`；sidecar 关闭路径见
-`internal/gateway/stdio.go:228`。）
+`internal/gateway/stdio.go:225`。）
 
 ## 5. 不打扰在途工作的热更
 

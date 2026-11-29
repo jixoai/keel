@@ -92,7 +92,7 @@ type Plugin struct {
   `permissions.secrets` 有策略、gate 与审计路径，但尚无宿主动词路由到它们；`permissions.fs`
   只声明、已发布、尚未中介——见[权限](/zh/harness/plugins/permissions)。
 - **三种 kind**——编译进宿主的 `in-process`；经网关 stdio JSON-RPC 的 `sidecar` 进程
-  （`internal/harnessext/plugin_sidecar.go:22`）；其余 kind 由 loaders 映射解析，`keel serve` 中
+  （`internal/harnessext/plugin_sidecar.go:25`）；其余 kind 由 loaders 映射解析，`keel serve` 中
   该映射只含 sidecar loader（`cmd/keel/serve.go:1769`）。`webview` 包托管于
   `/plugins/<id>/`，经 `keel.plugin.*` 桥接（`cmd/keel/plugins_ui.go:17`、
   `internal/harnessapi/plugin_bridge.go:75`）。

@@ -53,7 +53,7 @@ curl -sS -G "$API/v1/sessions/search" -H "Authorization: Bearer $KEY" \
 命中里的标题是派生的，不是存储的：会话标题取第一条 `user.message` 的文本，折叠空白并截断
 （`internal/sessiontitle/sessiontitle.go:1`）。因此命中与其列表行不可能互相矛盾。
 
-**当前边界。** 消息谓词只匹配 payload 顶层 `text`（`internal/harnessapi/session_query_pg.go:64`、
+**当前边界。** 消息谓词只匹配 payload 顶层 `text`（`internal/harnessapi/session_query_pg.go:65`、
 `:88`）。以运行时的真实形态 `{role, content:[{type:"text",…}]}` 落库的助手消息会被导出（见 §2），
 但不会被消息搜索命中。需要时请搜 user 消息，或直接导出会话。
 

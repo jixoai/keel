@@ -38,7 +38,7 @@ permissions:
 | `fs` | **连 gate 都没有**——声明被解析、校验并发布，没有任何东西中介文件访问 | **仅声明** |
 | sidecar env | 进程构造：宿主安全默认值加恰好声明的**名字**，值永远来自宿主 | **已生效**：白名单外的名字不出现在子进程环境中 |
 
-sidecar 那行由 loader 实现（`internal/harnessext/plugin_sidecar.go:22`），它复用的环境纪律
+sidecar 那行由 loader 实现（`internal/harnessext/plugin_sidecar.go:25`），它复用的环境纪律
 来自外部网关：被 spawn 的进程只拿到 `MinimalEnv` 加显式声明的变量，引用经 `${NAME}` /
 `env:NAME` / `secret:NAME` 解析，且**字面密钥在校验期即被拒绝**
 （`internal/gateway/process.go:106`、`internal/servicehost/models.go:546`、

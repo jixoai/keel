@@ -116,7 +116,7 @@ The package contract is implemented end to end:
   declared and published but not mediated — stated in
   [Permissions](/harness/plugins/permissions).
 - **Kinds** — bundled `in-process` plugins; `sidecar` processes over the
-  gateway's stdio JSON-RPC (`internal/harnessext/plugin_sidecar.go:22`); every
+  gateway's stdio JSON-RPC (`internal/harnessext/plugin_sidecar.go:25`); every
   other kind is resolved by the loaders map, which in `keel serve` contains
   exactly the sidecar loader (`cmd/keel/serve.go:1769`). A `webview` package is
   hosted at `/plugins/<id>/` and bridged through `keel.plugin.*`

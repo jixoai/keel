@@ -21,7 +21,7 @@ database converges instead of being recreated (`internal/store/schema.sql:703`).
 
 - The application does not connect as the table owner: it `SET ROLE`s into a dedicated
   non-owner role (`keel_app`, created `NOLOGIN NOSUPERUSER NOBYPASSRLS`), because owners and
-  superusers bypass RLS (`internal/store/rls.go:45`, `internal/store/rls.go:259`).
+  superusers bypass RLS (`internal/store/rls.go:46`, `internal/store/rls.go:259`).
 - Every tenant table gets `ENABLE` + `FORCE ROW LEVEL SECURITY` and one `tenant_isolation` policy
   whose `USING`/`WITH CHECK` compare `tenant_id` with `current_setting('app.tenant_id', true)`.
   The missing-ok form makes an unset setting NULL, so a forgotten predicate returns **zero rows**

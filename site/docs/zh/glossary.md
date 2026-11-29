@@ -59,7 +59,7 @@ sidebar: false
 | **装配行（Assembly / row）** | 服务图之上的配置栈：base → mode → preset → `config.toml`，按 row id（`<plugin-id>#<row>`）覆盖，last write wins；只有 base 可以新增 row。 | `docs/ASSEMBLY.md:41`、`docs/ASSEMBLY.md:53` |
 | **插件（Plugin）** | Harness 的扩展：三种 kind（`in-process`/`sidecar`/`webview`）之一的 `plugin.yaml` 包，安装进受管根目录并由插件管理器启用；生命周期状态 `installed/enabled/disabled/failed/invalid`（`uninstalled` 只留在审计轨迹）。 | `internal/pluginpkg/manifest.go:142`、`internal/harnessext/plugin_manager.go:31` |
 | **`plugin.yaml`** | 插件包清单：id/version/kind/layer/description/engines/provides/contributes/extensibility/requires/permissions/entry/source，加载时严格校验（未知字段是错误，不是 no-op）。 | `internal/pluginpkg/manifest.go:142` |
-| **in-process / sidecar / webview** | 三种插件 kind，均已可加载：编译进宿主 / 以网关 stdio 行级 JSON-RPC 说话的 `tool_provider` 外部进程 / 在产品同源 `/plugins/<id>/` 下、仅对 enabled 插件提供的 UI 包。 | `internal/harnessext/plugin_sidecar.go:22`、`cmd/keel/plugins_ui.go:17` |
+| **in-process / sidecar / webview** | 三种插件 kind，均已可加载：编译进宿主 / 以网关 stdio 行级 JSON-RPC 说话的 `tool_provider` 外部进程 / 在产品同源 `/plugins/<id>/` 下、仅对 enabled 插件提供的 UI 包。 | `internal/harnessext/plugin_sidecar.go:25`、`cmd/keel/plugins_ui.go:17` |
 | **`keel.plugin.*`** | webview 插件借用它的桥：读自身状态、调自身工具、请求审批、订阅事件——仅此而已（`state`/`call`/`approve`/`subscribe`，另加主题令牌）。 | `internal/harnessapi/plugin_bridge.go:75` |
 | **创造模式（Creation mode）** | 内置插件 `keel.creation`，默认启用：自然语言 → 生成 webview 插件 → 安装 → 启用 → 深链，带审批与回滚。六个动作——`catalog`/`scaffold`/`validate`/`install`/`list`/`remove`；G8 端到端验收仍 Deferred，不得写成已完成。 | `internal/harnessext/creation.go:91`、`internal/pluginpkg/builtin/keel.creation.yaml:1` |
 

@@ -57,7 +57,7 @@ and truncated (`internal/sessiontitle/sessiontitle.go:1`). A hit and its list ro
 disagree.
 
 **Current boundary.** The message predicate matches the payload's top-level `text` only
-(`internal/harnessapi/session_query_pg.go:64`, `:88`). An assistant message persisted as
+(`internal/harnessapi/session_query_pg.go:65`, `:88`). An assistant message persisted as
 `{role, content:[{type:"text",…}]}` — the runner's real shape — is exported (§2) but is not matched by
 message search. Search for a user message or export the session when that matters.
 

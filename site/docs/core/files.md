@@ -41,14 +41,14 @@ listing is a **tree object**, a canonical rendering addressed by its own hash
 (`internal/layerfs/tree.go:147`).
 
 A capture produces one tree object and records it in `session_snapshot` with the event's `seq`
-(`internal/fileplugin/manifest.go:311`). That row is what makes a fork and a historical read possible:
+(`internal/fileplugin/manifest_store.go:123`). That row is what makes a fork and a historical read possible:
 `SnapshotAtOrBefore` returns the newest tree at or before a sequence
-(`internal/fileplugin/manifest.go:343`), and the fork overlay decodes the parent's tree by hash
+(`internal/fileplugin/manifest_store.go:147`), and the fork overlay decodes the parent's tree by hash
 instead of copying rows (`internal/fileplugin/fork.go:18`).
 
 File bytes are retained by the events that name them. `Collect` deletes objects no event references
 once they are older than the retention window — 24h by default
-(`internal/layerfs/store.go:27`, `internal/layerfs/store.go:502`). Unlike the blob sweeper,
+(`internal/layerfs/store.go:27`, `internal/layerfs/store.go:503`). Unlike the blob sweeper,
 `keel serve` does not schedule this sweep today, so treat reclamation as a maintenance step in the
 current shell.
 
@@ -112,7 +112,7 @@ is a no-op, so a retried commit never inflates the count.
 TTL reaping only touches the rows a policy marked: `ref_count = 0`, `complete`, `expires_at` in the
 past, and not pointed at by another row's `thumb_blob_id` (`internal/store/blob_lifecycle.go:93`).
 **An ordinary upload carries no expiry** — `SetBlobExpiry` with a `nil` mark means "never expires"
-(`internal/store/blob_lifecycle.go:235`), so nothing is reaped by TTL until a retention policy opts
+(`internal/store/blob_lifecycle.go:239`), so nothing is reaped by TTL until a retention policy opts
 in.
 
 Deletion order is strict (`docs/BLOB-LIFECYCLE.md:92`):

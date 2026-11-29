@@ -35,7 +35,7 @@ var SupportedProtocolVersions = []string{ProtocolVersion}
 | `close` | 请求 | 带 `sessionId`：关闭该会话；不带：请求优雅停机 |
 
 协议保留了三个错误码，供 provider 表达否则只能自造私有码的情形：`-32001` 超时、`-32002` 已取消、
-`-32003` 不可用（`internal/gateway/protocol.go:48`）。
+`-32003` 不可用（`internal/gateway/protocol.go:44`）。
 
 ## 3. 配置：唯一一套词汇
 

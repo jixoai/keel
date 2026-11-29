@@ -37,12 +37,12 @@ layerfs CAS 里作为**文件对象**存放；目录列表是**tree 对象**—�
 （`internal/layerfs/tree.go:147`）。
 
 一次 capture 产生一个 tree 对象，并把 `seq` 与该哈希写进 `session_snapshot`
-（`internal/fileplugin/manifest.go:311`）。正是这一行让 fork 与历史读取成立：
-`SnapshotAtOrBefore` 返回不晚于某序号的最新 tree（`internal/fileplugin/manifest.go:343`），
+（`internal/fileplugin/manifest_store.go:123`）。正是这一行让 fork 与历史读取成立：
+`SnapshotAtOrBefore` 返回不晚于某序号的最新 tree（`internal/fileplugin/manifest_store.go:147`），
 fork 的覆盖视图按哈希解码父会话的 tree，而不是复制行（`internal/fileplugin/fork.go:18`）。
 
 文件字节由点名它的事件 retain。`Collect` 会删除没有事件引用、且超过保留窗口的对象——默认 24h
-（`internal/layerfs/store.go:27`、`internal/layerfs/store.go:502`）。与 blob sweeper 不同，
+（`internal/layerfs/store.go:27`、`internal/layerfs/store.go:503`）。与 blob sweeper 不同，
 `keel serve` 目前不调度这条扫描，所以在当前 shell 里请把回收当作维护动作。
 
 ```
@@ -98,7 +98,7 @@ Run 结算会对执行空间做快照，并提交恰好一个 `fs.capture` 事�
 
 TTL 回收只处理策略标记过的行：`ref_count = 0`、`complete`、`expires_at` 已过期，且没有被别的行的
 `thumb_blob_id` 指着（`internal/store/blob_lifecycle.go:93`）。**普通上传本身没有过期时间**——
-`SetBlobExpiry` 传 `nil` 表示「永不过期」（`internal/store/blob_lifecycle.go:235`），因此没有
+`SetBlobExpiry` 传 `nil` 表示「永不过期」（`internal/store/blob_lifecycle.go:239`），因此没有
 保留策略显式 opt-in 之前，TTL 不会回收任何东西。
 
 删除顺序是严格的（`docs/BLOB-LIFECYCLE.md:92`）：

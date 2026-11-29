@@ -164,7 +164,7 @@ assembly (`docs/PLUGIN-EXTENSIBILITY.md:182`).
 - Third-party plugins may omit it; the install succeeds and the plugin is marked "not usable by creation
   mode".
 - Creation mode aggregates every installed plugin's document into one machine-readable catalog
-  (`docs/PLUGIN-EXTENSIBILITY.md:184`).
+  (`docs/PLUGIN-EXTENSIBILITY.md:183`).
 
 Do not confuse that with `plugins/keel.plugin-market/catalog.json`, which is the **coverage matrix**
 (schema `keel.plugin-market.catalog/1`, `plugins/keel.plugin-market/catalog.json:2`) — which upstream

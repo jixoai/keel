@@ -40,7 +40,7 @@ to answer these methods.
 
 Protocol-reserved error codes exist for the three conditions a provider would otherwise invent
 private ones for: `-32001` timeout, `-32002` cancelled, `-32003` unavailable
-(`internal/gateway/protocol.go:48`).
+(`internal/gateway/protocol.go:44`).
 
 ## 3. Configuration: one vocabulary
 

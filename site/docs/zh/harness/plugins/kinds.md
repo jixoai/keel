@@ -38,7 +38,7 @@ build」返回 `409`（`internal/harnessext/plugin_manager.go:64`）。
 ## 2. `sidecar`
 
 一个外部进程，说 **stdio、换行分隔 JSON-RPC 2.0**，复用网关既有契约——loader 不重造线上的
-任何东西（`internal/harnessext/plugin_sidecar.go:22`）：
+任何东西（`internal/harnessext/plugin_sidecar.go:25`）：
 
 | 动词 | 在线上如何出现 | 语义 |
 | --- | --- | --- |
@@ -57,7 +57,7 @@ build」返回 `409`（`internal/harnessext/plugin_manager.go:64`）。
 - **环境变量白名单**——被 spawn 的 provider 只拿到 `MinimalEnv` 加显式声明的变量名；宿主密钥
   默认不可见（`internal/gateway/process.go:106`）；
 - **干净关闭**——关闭路径为：关 stdin → 宽限期 → 向**进程组**发 SIGTERM → SIGKILL，且幂等
-  （`internal/gateway/stdio.go:228`、`:379`）；
+  （`internal/gateway/stdio.go:225`、`:379`）；
 - **进程组回收**——`KillTree` 存在，冒烟套件断言孙进程 0 残留
   （`internal/gateway/process_unix.go:58`、`scripts/external-gateway-smoke.sh`）；
 - **逐调用错误面**——被取消的调用、超时与断连都是明确错误，绝不静默挂起。
