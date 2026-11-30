@@ -19,6 +19,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -141,6 +142,10 @@ type Store struct {
 	// observer, when set, receives the kind of every committed event. It is an
 	// observability seam (metrics), not durable state; nil disables it.
 	observer atomic.Pointer[EventObserver]
+	// eventInit/events back the in-process session wakeup bus used by the
+	// embedded SQLite profile. It carries no durable state.
+	eventInit sync.Once
+	events    *sessionEventBus
 	// lockPool is a tiny separate pool for MCP OAuth session advisory locks.
 	// Lock holders run their callback on the main pool; sharing one pool would
 	// let MaxConns lock holders deadlock every other query. The advisory-lock
@@ -647,6 +652,9 @@ func (s *Store) AppendEventDedup(ctx context.Context, tenantID, sessionID uuid.U
 			if err == nil {
 				if inserted {
 					s.notifyEvent(kind)
+					if s.backend == BackendSQLite {
+						s.PublishSessionEvent(tenantID, sessionID, seq)
+					}
 				}
 				return seq, inserted, nil
 			}

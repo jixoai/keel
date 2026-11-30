@@ -162,7 +162,7 @@ func (s *SQLiteStore) BeginSession(ctx context.Context, tenantID, sessionID uuid
 		return nil, fmt.Errorf("kernel: lock session: %w", sqliteFail(err))
 	}
 	t := &sqliteTxn{
-		txn: txn, tenantID: tenantID, sessionID: sessionID, nextSeq: next,
+		txn: txn, st: s.st, tenantID: tenantID, sessionID: sessionID, nextSeq: next,
 		stateOwner: stateOwner, externalStatus: externalStatus,
 		owner: owner, ownerEpoch: ownerEpoch,
 		leaseFound: leaseFound != 0, leaseLive: leaseLive != 0,
@@ -177,9 +177,11 @@ func (s *SQLiteStore) BeginSession(ctx context.Context, tenantID, sessionID uuid
 // SQLite's writer lock from BeginSession until Commit/Rollback.
 type sqliteTxn struct {
 	txn        *store.TenantTransaction
+	st         *store.Store
 	tenantID   uuid.UUID
 	sessionID  uuid.UUID
 	nextSeq    int64
+	lastSeq    int64
 	done       bool
 	stateOwner string
 	// externalStatus is the external lifecycle mark; "" for a native session.
@@ -301,6 +303,7 @@ func (t *sqliteTxn) Append(ctx context.Context, kind EventKind, payload json.Raw
 		return 0, fmt.Errorf("kernel: insert event: %w", sqliteFail(err))
 	}
 	t.nextSeq++
+	t.lastSeq = seq
 	return seq, nil
 }
 
@@ -324,6 +327,11 @@ func (t *sqliteTxn) Commit(ctx context.Context) error {
 	t.done = true
 	if err := t.txn.Commit(ctx); err != nil {
 		return fmt.Errorf("kernel: commit event: %w", sqliteFail(err))
+	}
+	if t.lastSeq > 0 && t.st != nil {
+		// SQLite is embedded: wake the in-process SSE subscribers directly
+		// after the append commits. PostgreSQL keeps its LISTEN/NOTIFY trigger.
+		t.st.PublishSessionEvent(t.tenantID, t.sessionID, t.lastSeq)
 	}
 	return nil
 }

@@ -20,10 +20,13 @@ import (
 // One dedicated pgx connection listens on a single NOTIFY channel; the trigger
 // payload names the session. Subscribers then run a keyset query for the events
 // they are missing, so a dropped notification only delays delivery until the
-// next heartbeat.
+// next heartbeat. On embedded SQLite there is no LISTEN connection: the store's
+// commit-time in-process bus is the primary wakeup and the subscriber channel
+// is the same coalescing signal.
 type Hub struct {
 	store *store.Store
 	log   *slog.Logger
+	local bool
 
 	mu   sync.Mutex
 	subs map[string]map[*subscriber]struct{}
@@ -35,8 +38,13 @@ type subscriber struct {
 
 // NewHub builds a hub over the store.
 func NewHub(s *store.Store, log *slog.Logger) *Hub {
-	return &Hub{store: s, log: log, subs: make(map[string]map[*subscriber]struct{})}
+	local := s != nil && s.Backend() == store.BackendSQLite
+	return &Hub{store: s, log: log, local: local, subs: make(map[string]map[*subscriber]struct{})}
 }
+
+// LocalWakeups reports whether wakeups come from the in-process SQLite event
+// bus rather than a database LISTEN connection.
+func (h *Hub) LocalWakeups() bool { return h != nil && h.local }
 
 func key(tenantID, sessionID uuid.UUID) string {
 	return tenantID.String() + ":" + sessionID.String()
@@ -44,7 +52,12 @@ func key(tenantID, sessionID uuid.UUID) string {
 
 // Subscribe returns a wakeup channel and a cancel function. The channel has
 // capacity 1: a session's subscribers only need to know "there may be more".
+// On embedded SQLite the store's commit-time bus publishes directly, so no
+// polling or LISTEN connection is involved.
 func (h *Hub) Subscribe(tenantID, sessionID uuid.UUID) (<-chan struct{}, func()) {
+	if h.local {
+		return h.store.SubscribeSessionEvents(tenantID, sessionID)
+	}
 	sub := &subscriber{ch: make(chan struct{}, 1)}
 	k := key(tenantID, sessionID)
 	h.mu.Lock()

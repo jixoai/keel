@@ -86,6 +86,26 @@ control catalog and runs `fn` inside one `BEGIN IMMEDIATE` transaction on that f
   SQLite equivalent. Tenant scoping is not a capability the adapter claims to police;
   `RowLevelSecurity` remains false.
 
+## In-process notifications and the embedded front-end
+
+SQLite is embedded in the Keel process, not a database service. The store therefore
+implements the SSE wakeup path itself: after a committed append, it publishes
+`(tenant_id, session_id, seq)` to an in-process, coalescing session bus; the SSE `Hub`
+subscribes to that bus instead of opening a pgx `LISTEN` connection. The 30s SSE timer is
+only a missed-notification safety scan, not the delivery mechanism. PostgreSQL keeps its
+trigger + `LISTEN keel_notify` path; `storage.Capabilities.ListenNotify` remains false for
+SQLite because it describes a database-level, cross-process primitive.
+
+A missed wakeup cannot lose data: the SSE handler always resumes from the last seq and
+the event log is the truth. Wake delivery is best-effort and single-process; a second
+process attached to the same SQLite files is outside the supported profile (SQLite
+declares no cross-process leases).
+
+Concurrent write calls are accepted and serialized by SQLite's single-writer lock; the
+next front-end step is a per-tenant write coordinator in Go so callers queue on a
+channel/mutex instead of waiting in SQLite's busy handler. Reads already use WAL and do
+not take the writer lock.
+
 ## Durability and WAL
 
 - `journal_mode=WAL`, `foreign_keys=1`, `BEGIN IMMEDIATE` for write transactions,

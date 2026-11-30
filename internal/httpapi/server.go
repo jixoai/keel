@@ -1120,9 +1120,14 @@ func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) {
 	}
 	heartbeat := time.NewTicker(15 * time.Second)
 	defer heartbeat.Stop()
-	// NOTIFY is the primary wakeup; the fallback is a safety net for a dropped
-	// notification. Five seconds keeps 1000 sessions at 200 QPS instead of 1000.
-	fallback := time.NewTimer(5 * time.Second)
+	// NOTIFY (PostgreSQL) or the in-process commit bus (embedded SQLite) is the
+	// primary wakeup. The timer is only a safety net for a missed notification:
+	// 5s on PostgreSQL, a longer 30s sweep on SQLite where no polling is needed.
+	fallbackInterval := 5 * time.Second
+	if s.cfg.Hub != nil && s.cfg.Hub.LocalWakeups() {
+		fallbackInterval = 30 * time.Second
+	}
+	fallback := time.NewTimer(fallbackInterval)
 	defer fallback.Stop()
 
 	for {
@@ -1162,7 +1167,7 @@ func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) {
 				default:
 				}
 			}
-			fallback.Reset(5 * time.Second)
+			fallback.Reset(fallbackInterval)
 		}
 		select {
 		case <-r.Context().Done():

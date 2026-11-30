@@ -745,6 +745,27 @@ func TestSQLiteLogUnsupportedMethodsAreTyped(t *testing.T) {
 	unsupported("AddBlobRefs", txn.AddBlobRefs(ctx, 1, []uuid.UUID{uuid.New()}))
 }
 
+func TestSQLiteCommitPublishesInProcessWakeup(t *testing.T) {
+	f := newSQLiteLogFixture(t)
+	wake, cancel := f.st.SubscribeSessionEvents(f.tenant, f.session)
+	defer cancel()
+	txn, err := f.log.BeginSession(f.ctx, f.tenant, f.session)
+	if err != nil {
+		t.Fatalf("begin: %v", err)
+	}
+	if _, err := txn.Append(f.ctx, KindUserMessage, sqliteUserPayload(t, "wake"), ""); err != nil {
+		t.Fatalf("append: %v", err)
+	}
+	if err := txn.Commit(f.ctx); err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+	select {
+	case <-wake:
+	case <-time.After(time.Second):
+		t.Fatal("committed SQLite append did not wake the in-process subscriber")
+	}
+}
+
 func TestNewSQLiteRequiresSQLiteStore(t *testing.T) {
 	if _, err := NewSQLite(nil); err == nil {
 		t.Fatal("NewSQLite(nil) must fail")

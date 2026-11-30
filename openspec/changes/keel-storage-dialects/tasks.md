@@ -1053,6 +1053,18 @@
       --strict` → 54 passed, 0 failed; `git diff --check` → exit 0;
       `./scripts/binary-size.sh --base 41384573 --budget-kb 4096` → OK (keel
       and runtime, linux/amd64 + arm64, all +0 bytes).
+      **Progress (embedded SSE wakeups, feat/sqlite-inproc-notify):** SQLite is an
+      embedded front-end, not a database service. Committed kernel/SQLite appends
+      publish `(tenant_id, session_id, seq)` to a coalescing in-process session
+      bus (`Store.SubscribeSessionEvents`/`PublishSessionEvent`); `httpapi.Hub`
+      subscribes directly on SQLite instead of opening a pgx LISTEN connection,
+      and the SSE safety scan is 30s rather than the 5s polling primary. PG keeps
+      its trigger + LISTEN path. `ListenNotify` stays false for SQLite because it
+      describes a database-level cross-process primitive; the local bus is
+      best-effort and single-process. Tests: store bus coalescing/tenant
+      isolation/cancel, SQLite kernel commit wake, SQLite Hub local subscription.
+      A per-tenant Go write coordinator (queue concurrent callers instead of
+      SQLite busy-wait) remains a documented next front-end step.
 - [ ] 3.5 Record process RSS and document the lightweight profile limits.
 - [ ] 3.6 Kernel-only restart benchmark: control DB open/version check + HTTP
       listen ≤1s with DB/gateway/sidecars staying up; MCP/skill/plugin
