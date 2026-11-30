@@ -930,7 +930,7 @@
 - [ ] 3.4 Config-selected lite smoke: `keel serve --config keel.toml` with
       SQLite, no PostgreSQL, readiness, session, event, board task, restart and
       cross-tenant tests. The command/topology contract and full module graph
-      are owned by `keel-lite-profile`; there is no `--store` contract.
+      are owned by `keel-runtime-architecture`; there is no `--store` contract.
       **Progress (kernel core session log, feat/kernel-sqlite-core, base
       `36832ba0`):** the kernel's core `LogStore` seam now has a SQLite
       implementation, and the store has the transaction handle the seam needs.
@@ -957,7 +957,7 @@
       3.4 stays unchecked: what remains is the fenced lease authority and run
       pins (Claim/Renew/Finish/Release/FindLease), the append run wake,
       placement/admission/promotion, the SQLite blob-ref projection, and the
-      config-selected lite graph (owned by `keel-lite-profile`; readiness +
+      config-selected lite graph (owned by `keel-runtime-architecture`; readiness +
       session/event/board + restart + cross-tenant smoke). Evidence (base
       `36832ba0` unless noted):
       `gofmt -l .` empty; `go vet ./...` and `go vet -tags sqlite ./...` clean;
@@ -1018,7 +1018,7 @@
       instead of counting as an empty queue. Still unsupported: the edge
       `user.message` run wake, run loadout pins, blob refs,
       placement/admission/promotion, pruning/compaction and the
-      config-selected lite graph (owned by `keel-lite-profile`). 3.4 stays
+      config-selected lite graph (owned by `keel-runtime-architecture`). 3.4 stays
       unchecked.
       Tests: `internal/kernel/sqlite_leases_test.go` covers claim scope/find,
       renew, forced and real-time expiry, stale tokens, expiry takeover
@@ -1183,7 +1183,7 @@
       --check` → exit 0; `./scripts/binary-size.sh --base 3d8bfba8
       --budget-kb 4096` → keel/runtime linux/amd64 and arm64 all +0 bytes,
       OK. 3.4 stays unchecked: the config-selected lite graph (owned by
-      `keel-lite-profile`) and the remaining write APIs above are still open.
+      `keel-runtime-architecture`) and the remaining write APIs above are still open.
       **Progress (all SQLite writes coordinated, feat/sqlite-write-coverage,
       base `9ce55fed`):** every supported SQLite Store write now takes a Go
       FIFO write slot keyed to the file it writes before the first statement,

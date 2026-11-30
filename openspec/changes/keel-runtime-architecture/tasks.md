@@ -1,0 +1,120 @@
+# Tasks: keel-runtime-architecture
+
+## 1. Layered config
+
+- [ ] 1.1 Add a typed layered TOML loader: global `~/.keel/config.toml`,
+      project `keel.toml`, project `keel.local.toml`; strict decode per file,
+      merge, then validate. Tables deep-merge, scalars override, arrays replace
+      wholesale. Unknown fields and bad enums fail with the source file/key.
+- [ ] 1.2 Preserve path origin: each relative path resolves against the file
+      that declared it; reject escapes. Add project `roots` (array, replace) and
+      resolve roots against the project file.
+- [ ] 1.3 Support unset/disable with explicit values only (false/empty); no
+      implicit append or list merge. Tests prove a local `[[plugins]]`/`roots`
+      list replaces the project list.
+- [ ] 1.4 Secret references (`*_env`, `dsn_env`, `token_env`) resolve through an
+      injected environment and fail closed when missing; no secret value in the
+      merged document or errors.
+- [ ] 1.5 Remove topology selection from `keel serve` flags/env; only
+      `--project`/`--config` selects the project/global file. `keel serve`
+      works with no project file by inheriting the global config; no bootstrap
+      step.
+- [ ] 1.6 Config tests: precedence, table merge, array replacement, path
+      origins, roots, unknown fields, version, missing secret, project without
+      keel.toml, local overlay.
+
+## 2. Daemon and projects
+
+- [ ] 2.1 Add `keel daemon` with explicit `[[projects]] root` discovery and a
+      per-project runtime. No filesystem scanning.
+- [ ] 2.2 In-process project runtime: own config/store/listener/module graph;
+      no shared stores or mutable module state. One project failure does not
+      stop other projects.
+- [ ] 2.3 `isolate = true`: supervised OS child running the same project
+      runtime; crash containment and restart policy; logs per project.
+- [ ] 2.4 `keel serve --project <root>` single-project mode for containers and
+      isolated children; same layered config and readiness semantics.
+- [ ] 2.5 Per-project listener ownership, readiness, drain and restart; the
+      daemon never binds a project's port twice.
+- [ ] 2.6 Tests: two in-process projects with separate stores, isolated child
+      crash/restart, project readiness independence, listener conflict
+      rejection.
+
+## 3. Storage plugin and namespaces
+
+- [ ] 3.1 Define a static storage plugin capability: open a namespace, declare
+      capabilities, own migrations, open/close/health. SQLite and PostgreSQL
+      implementations.
+- [ ] 3.2 Core opens only its namespace: catalog/registry plus tenant files.
+      Plugin business rows never use the host catalog handle.
+- [ ] 3.3 Board opens its own namespace; `board_tenant_sync_entries` and
+      `board_tenant_blob_keys` move to the board namespace. No host storage
+      inheritance.
+- [ ] 3.4 Superagent opens its own namespace; the 11 `superagent_*` tables move
+      out of the host catalog. No `ControlDB()` dependency.
+- [ ] 3.5 Cross-namespace rules: no transaction spans namespaces; plugin
+      communication uses the service interface. Tests reject cross-namespace
+      transaction attempts.
+- [ ] 3.6 Process-isolated plugins open their own namespace directly; the
+      kernel does not proxy their SQL.
+- [ ] 3.7 Storage tests: namespace isolation, independent migrations, backend
+      capability mismatch fails startup, no PostgreSQL fallback.
+
+## 4. SQLite tenant guard
+
+- [ ] 4.1 Add a `keel_scope` temp table and set it inside every tenant write
+      transaction on the same connection (`TenantScoped`,
+      `BeginTenantTransaction`/`TenantTransaction`, all Store write helpers).
+- [ ] 4.2 Add append-only tenant schema v12 triggers on every tenant-owned
+      table: INSERT/UPDATE check `NEW.tenant_id`; DELETE checks `OLD.tenant_id`;
+      missing/empty scope aborts. Reject a row whose tenant differs.
+- [ ] 4.3 Migrations/backfills and the `tenant_meta` pin set scope explicitly;
+      trigger creation is ordered after existing data migrations.
+- [ ] 4.4 Tests: cross-tenant INSERT/UPDATE/DELETE abort; missing scope aborts;
+      correct tenant succeeds; raw `TenantScoped` cannot write another tenant;
+      upgrade v11→v12; trigger overhead measured.
+- [ ] 4.5 Update the storage-sqlite spec and docs: the guard is database
+      enforcement, not a trusted-callback disclaimer.
+
+## 5. Static plugins and hot restart
+
+- [ ] 5.1 Add a static plugin registry/manifest with id, version, runtime
+      (`inproc|process`) and declared capabilities. No runtime code loading.
+- [ ] 5.2 Process plugin supervisor: handshake, reconnect after kernel
+      restart, idempotent durable tasks, explicit unknown outcome; process
+      plugins survive kernel restart.
+- [ ] 5.3 Kernel listener handoff: daemon owns the listener; new kernel starts,
+      old drains, listener transfers (FD passing on Unix; SO_REUSEPORT or
+      bounded handoff elsewhere). SSE uses Last-Event-ID; runs recover from DB.
+- [ ] 5.4 Distribution boundary: package registry/versions/signatures may ship
+      kernel builds and process-plugin artifacts; installing/removing a static
+      plugin requires kernel rebuild/restart, never runtime loading.
+- [ ] 5.5 Tests: kernel-only restart ≤1s idle; in-flight run and SSE event
+      survive; process plugin keeps running across kernel restart; inproc plugin
+      restarts with kernel; Windows/macOS/Linux handoff caveat recorded.
+
+## 6. Full lite acceptance and close-out
+
+- [ ] 6.1 Assemble the full lite project graph from layered config: core +
+      identity + placement + board + superagent, each with its own storage
+      namespace; no PostgreSQL process/DSN.
+- [ ] 6.2 End-to-end: session/event, identity login, board task, superagent
+      domain operation, SSE wake, restart durability, cross-tenant isolation.
+- [ ] 6.3 Negative tests: disabled modules open no storage; enabled unavailable
+      module fails startup; missing namespace; second process on the same
+      SQLite files; no silent PostgreSQL fallback.
+- [ ] 6.4 RSS, 1s kernel-only restart, schema/migration serialization and
+      OpenSpec strict validation evidence.
+- [ ] 6.5 Full PostgreSQL regression/parity for the same module surface.
+- [ ] 6.6 Archive and release only after the lite smoke and hot-restart gates
+      are green.
+
+## Dependencies and ordering
+
+- 1.x and 2.x can proceed together once merge semantics are fixed.
+- 3.x (storage namespaces) must land before 5.x process plugins and before 6.x
+  acceptance; superagent/board namespace moves are breaking.
+- 4.x is independent of 1/2 but edits the core tenant schema; serialize it
+  against any other schema branch.
+- 5.x depends on 2.x (daemon listener/lifecycle) and 3.x (plugin storage).
+- 6.x depends on all previous phases.
