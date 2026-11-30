@@ -392,7 +392,7 @@
       thumbnail sharing, tenant isolation/refusals, concurrent refs/dedupe,
       durable task lifecycle, projection rebuild, child-card keyset and
       concurrent projection writers.
-- [ ] 3.3 Replace external `*pgxpool.Pool` callers in dependency order
+- [x] 3.3 Replace external `*pgxpool.Pool` callers in dependency order
       (placement, kernel PG log, superagentstore, pluginstore, fileplugin,
       handoff, boardintegration) with contract ports or SQLite-capable
       implementations.
@@ -915,8 +915,10 @@
       `git diff --check` → exit 0;
       `./scripts/binary-size.sh --base 8f04da61 --budget-kb 4096` → keel
       linux/amd64 +0, arm64 +0; runtime linux/amd64 +0, arm64 +0; OK.
-      The remaining 3.3 `*pgxpool.Pool` callers are untouched; 3.3 stays
-      unchecked until they land.
+      All callers listed in 3.3 are now off `*pgxpool.Pool` (contract ports or
+      Store-level methods). The SSE LISTEN listener remains a deliberate
+      PostgreSQL-only read path with the polling fallback; `Pool()` survives
+      only for that listener, pgx-specific internals and tests.
       **Progress (owner-bot seed, feat/owner-seed-storage):** the Owner Bot
       bootstrap lookup moved from `st.Pool().Query` to
       `Store.FirstSuperAdminAccount` (same oldest-enabled-super-admin SQL,
