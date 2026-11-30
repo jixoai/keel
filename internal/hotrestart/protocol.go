@@ -39,6 +39,7 @@ const (
 	statusBadVersion
 	statusBadFrame
 	statusBadToken
+	statusTokenConsumed
 	statusUnknownListener
 	statusUnavailable
 	statusFallback
@@ -50,6 +51,8 @@ var (
 	ErrBadFrame        = errors.New("hotrestart: malformed handshake frame")
 	ErrBadVersion      = errors.New("hotrestart: unsupported handshake version")
 	ErrTokenRejected   = errors.New("hotrestart: handshake token rejected")
+	ErrTokenTooShort   = errors.New("hotrestart: handshake token must be at least 16 bytes")
+	ErrTokenConsumed   = errors.New("hotrestart: handshake token was already consumed")
 	ErrUnknownListener = errors.New("hotrestart: unknown listener id")
 	// ErrListenerUnavailable reports that the owner has already closed the
 	// listener or is not accepting handoffs.
@@ -61,8 +64,11 @@ var (
 	// descriptor.
 	ErrFDCount = errors.New("hotrestart: expected exactly one listener descriptor")
 	// ErrNotListener reports that a received descriptor is not a listening
-	// socket.
-	ErrNotListener = errors.New("hotrestart: descriptor is not a listening socket")
+	// IPv4/IPv6 TCP socket.
+	ErrNotListener = errors.New("hotrestart: descriptor is not a listening TCP socket")
+	// ErrWrongListenerAddress reports a listener bound to a different address
+	// than the expected bind address.
+	ErrWrongListenerAddress = errors.New("hotrestart: listener bound to an unexpected address")
 	// ErrFDUnsupported reports a descriptor handoff attempt on a platform
 	// without descriptor passing.
 	ErrFDUnsupported = errors.New("hotrestart: listener descriptor passing is unsupported on this platform")
@@ -73,8 +79,17 @@ var (
 	ErrRebindTimeout = errors.New("hotrestart: bounded listener rebind timed out")
 	// ErrRebindAddress reports a fallback handoff without a bind address.
 	ErrRebindAddress = errors.New("hotrestart: bounded rebind requires a bind address")
+	// ErrBindAddressRequired reports an acquisition without the expected
+	// listener address.
+	ErrBindAddressRequired = errors.New("hotrestart: expected bind address is required")
 	// ErrControlAddress reports a missing control channel address.
 	ErrControlAddress = errors.New("hotrestart: control address is required")
+	// ErrControlInUse reports that the control socket path is already served
+	// by a live process.
+	ErrControlInUse = errors.New("hotrestart: control socket is already in use")
+	// ErrControlDirInsecure reports a control socket directory accessible by
+	// group or others.
+	ErrControlDirInsecure = errors.New("hotrestart: control socket directory must be private (0700)")
 	// ErrTokenRequired reports a control server or acquisition without a
 	// handshake token.
 	ErrTokenRequired = errors.New("hotrestart: handshake token is required")
@@ -83,6 +98,12 @@ var (
 	// ErrReusePortUnsupported reports WithReusePort on a platform that does not
 	// provide it.
 	ErrReusePortUnsupported = errors.New("hotrestart: SO_REUSEPORT is unsupported on this platform")
+	// ErrDetachUnsupported reports a gate detach on a listener that cannot be
+	// woken without closing it.
+	ErrDetachUnsupported = errors.New("hotrestart: listener cannot be detached without closing")
+	// ErrGateDetached reports a second detach or an accept operation after
+	// detach.
+	ErrGateDetached = errors.New("hotrestart: gate is detached")
 )
 
 var (
@@ -191,6 +212,8 @@ func statusError(status byte, message string) error {
 		base = ErrBadFrame
 	case statusBadToken:
 		base = ErrTokenRejected
+	case statusTokenConsumed:
+		base = ErrTokenConsumed
 	case statusUnknownListener:
 		base = ErrUnknownListener
 	case statusUnavailable:
@@ -258,16 +281,26 @@ func readMessage(conn net.Conn) (string, error) {
 }
 
 // readReply reads the daemon's status byte and any descriptor rights. It must
-// be the only reader on the connection during the handshake.
+// be the only reader on the connection during the handshake. On every error it
+// closes any descriptors already parsed.
 func readReply(conn net.Conn) (status byte, fds []int, message string, err error) {
 	var statusBuf [1]byte
 	oob := make([]byte, oobBufferSize)
-	n, oobn, err := recvStatusAndRights(conn, statusBuf[:], oob)
+	n, oobn, flags, err := recvStatusAndRights(conn, statusBuf[:], oob)
 	if err != nil {
 		return 0, nil, "", err
 	}
 	if n != 1 {
+		if fds, perr := parseFDs(oob[:oobn]); perr == nil {
+			closeFDs(fds)
+		}
 		return 0, nil, "", fmt.Errorf("%w: short status reply", ErrProtocol)
+	}
+	if truncatedFlags(flags) {
+		if fds, perr := parseFDs(oob[:oobn]); perr == nil {
+			closeFDs(fds)
+		}
+		return 0, nil, "", fmt.Errorf("%w: truncated control message", ErrProtocol)
 	}
 	fds, err = parseFDs(oob[:oobn])
 	if err != nil {

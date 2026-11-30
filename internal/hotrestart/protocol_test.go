@@ -120,6 +120,7 @@ func TestStatusError(t *testing.T) {
 		{statusBadVersion, ErrBadFrame},
 		{statusBadFrame, ErrBadFrame},
 		{statusBadToken, ErrTokenRejected},
+		{statusTokenConsumed, ErrTokenConsumed},
 		{statusUnknownListener, ErrUnknownListener},
 		{statusUnavailable, ErrListenerUnavailable},
 		{statusFallback, ErrRebindRequired},

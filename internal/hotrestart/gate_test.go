@@ -3,8 +3,10 @@ package hotrestart
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net"
+	"sync"
 	"testing"
 	"time"
 )
@@ -275,4 +277,136 @@ func TestGateStopIsIdempotent(t *testing.T) {
 		t.Fatalf("rebind after gate stop: %v", err)
 	}
 	_ = ln.Close()
+}
+
+func TestSessionLateBeginIsNoOp(t *testing.T) {
+	_, gate := newTestGate(t)
+	sess, err := gate.Activate()
+	if err != nil {
+		t.Fatalf("activate: %v", err)
+	}
+	gate.Revoke(sess)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	if err := sess.WaitIdle(ctx); err != nil {
+		t.Fatalf("WaitIdle: %v", err)
+	}
+	done := sess.Begin()
+	if got := sess.InFlight(); got != 0 {
+		t.Fatalf("late Begin counted %d requests", got)
+	}
+	done()
+	if got := sess.InFlight(); got != 0 {
+		t.Fatalf("late Begin/Done left %d requests", got)
+	}
+	if err := sess.WaitIdle(ctx); err != nil {
+		t.Fatalf("WaitIdle after late Begin: %v", err)
+	}
+}
+
+func TestGateDetachSettlesAcceptedConnections(t *testing.T) {
+	owner, gate := newTestGate(t)
+	sess, err := gate.Activate()
+	if err != nil {
+		t.Fatalf("activate: %v", err)
+	}
+	const n = 3
+	clients := make([]net.Conn, 0, n)
+	for i := 0; i < n; i++ {
+		c, err := net.Dial("tcp", owner.AddrString())
+		if err != nil {
+			t.Fatalf("dial %d: %v", i, err)
+		}
+		clients = append(clients, c)
+	}
+	defer func() {
+		for _, c := range clients {
+			_ = c.Close()
+		}
+	}()
+	waitFor(t, 2*time.Second, "session queue", func() bool {
+		return sess.Snapshot().Queued == n
+	})
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if err := gate.Detach(ctx); err != nil {
+		t.Fatalf("detach: %v", err)
+	}
+	if !gate.Detached() {
+		t.Fatal("gate not marked detached")
+	}
+	if _, err := gate.Activate(); !errors.Is(err, ErrGateDetached) {
+		t.Fatalf("activate after detach err = %v", err)
+	}
+	if _, err := gate.Swap(); !errors.Is(err, ErrGateDetached) {
+		t.Fatalf("swap after detach err = %v", err)
+	}
+	for i := 0; i < n; i++ {
+		conn := acceptTimeout(t, sess, 2*time.Second)
+		_ = conn.Close()
+	}
+}
+
+type plainListener struct{ net.Listener }
+
+func TestGateDetachUnsupported(t *testing.T) {
+	owner := mustBind(t, "plain-listener")
+	gate, err := NewGate(plainListener{owner.Listener()}, GateOptions{Logger: discardLogger()})
+	if err != nil {
+		t.Fatalf("gate: %v", err)
+	}
+	defer gate.Stop()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	if err := gate.Detach(ctx); !errors.Is(err, ErrDetachUnsupported) {
+		t.Fatalf("detach err = %v, want %v", err, ErrDetachUnsupported)
+	}
+	if gate.Detached() {
+		t.Fatal("gate remained marked detached after unsupported detach")
+	}
+}
+
+func TestGateStopSwapRace(t *testing.T) {
+	for i := 0; i < 30; i++ {
+		owner := mustBind(t, fmt.Sprintf("race-%d", i))
+		gate, err := NewGate(owner.Listener(), GateOptions{Logger: discardLogger()})
+		if err != nil {
+			t.Fatalf("gate: %v", err)
+		}
+		if _, err := gate.Activate(); err != nil {
+			t.Fatalf("activate: %v", err)
+		}
+		clients := make([]net.Conn, 0, 2)
+		for j := 0; j < 2; j++ {
+			c, err := net.Dial("tcp", owner.AddrString())
+			if err != nil {
+				t.Fatalf("dial: %v", err)
+			}
+			clients = append(clients, c)
+		}
+		var wg sync.WaitGroup
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			_, err := gate.Swap()
+			if err != nil && !errors.Is(err, ErrGateStopped) {
+				t.Errorf("swap: %v", err)
+			}
+		}()
+		go func() {
+			defer wg.Done()
+			if err := gate.Stop(); err != nil {
+				t.Errorf("stop: %v", err)
+			}
+		}()
+		wg.Wait()
+		for _, c := range clients {
+			_ = c.Close()
+		}
+		rebound, err := net.Listen("tcp", owner.AddrString())
+		if err != nil {
+			t.Fatalf("rebind after stop/swap race: %v", err)
+		}
+		_ = rebound.Close()
+	}
 }

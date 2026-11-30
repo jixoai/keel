@@ -25,7 +25,8 @@ const (
 // cross-process handoff. An Owner is safe for concurrent use.
 type Owner struct {
 	id      string
-	ln      *net.TCPListener
+	ln      net.Listener     // what Listener returns (may be a preloaded wrapper)
+	tcp     *net.TCPListener // descriptor used for handoff
 	addr    net.Addr
 	addrStr string
 	closed  atomic.Bool
@@ -83,7 +84,41 @@ func Bind(addr string, opts ...BindOption) (*Owner, error) {
 		_ = tcp.Close()
 		return nil, err
 	}
-	return &Owner{id: id, ln: tcp, addr: tcp.Addr(), addrStr: tcp.Addr().String()}, nil
+	return &Owner{id: id, ln: tcp, tcp: tcp, addr: tcp.Addr(), addrStr: tcp.Addr().String()}, nil
+}
+
+// Adopt wraps an already-acquired listener as an Owner without binding. A
+// successor uses it to keep the daemon's stable listener id and to be able to
+// hand the descriptor onward. The Owner takes ownership of ln. On error ln is
+// not closed.
+func Adopt(ln net.Listener, id string) (*Owner, error) {
+	if ln == nil {
+		return nil, errors.New("hotrestart: listener is required")
+	}
+	tcp, ok := tcpListenerOf(ln)
+	if !ok {
+		return nil, fmt.Errorf("hotrestart: adopt: listener %T has no TCP descriptor", ln)
+	}
+	if id == "" {
+		id = tcp.Addr().String()
+	}
+	if err := validateListenerID(id); err != nil {
+		return nil, err
+	}
+	return &Owner{id: id, ln: ln, tcp: tcp, addr: tcp.Addr(), addrStr: tcp.Addr().String()}, nil
+}
+
+// tcpListenerOf finds the handoff-capable TCP listener behind ln.
+func tcpListenerOf(ln net.Listener) (*net.TCPListener, bool) {
+	switch v := ln.(type) {
+	case *net.TCPListener:
+		return v, true
+	case interface{ TCPListener() *net.TCPListener }:
+		if tcp := v.TCPListener(); tcp != nil {
+			return tcp, true
+		}
+	}
+	return nil, false
 }
 
 // ID returns the listener id successors present during handoff.
@@ -96,9 +131,9 @@ func (o *Owner) Addr() net.Addr { return o.addr }
 // AddrString returns the bound address as host:port.
 func (o *Owner) AddrString() string { return o.addrStr }
 
-// Listener returns the bound TCP listener. Exactly one component may call
-// Accept: normally the Gate. After a successful cross-process handoff the
-// daemon must not accept from it again.
+// Listener returns the bound listener. Exactly one component may call Accept:
+// normally the Gate. After a successful cross-process handoff the daemon must
+// not accept from it again.
 func (o *Owner) Listener() net.Listener { return o.ln }
 
 // HandoffCount reports how many times the descriptor was successfully sent to
@@ -117,7 +152,7 @@ func (o *Owner) tcpListener() *net.TCPListener {
 	if o.closed.Load() {
 		return nil
 	}
-	return o.ln
+	return o.tcp
 }
 
 // Close closes the bound socket. It is idempotent and must be called when the

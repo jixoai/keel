@@ -11,8 +11,8 @@ import (
 // Environment variables a successor process reads to acquire the listener.
 //
 // EnvControlAddress is a Unix socket path (Linux/macOS) or a loopback
-// host:port (other platforms). EnvBindAddress is only used by the bounded
-// rebind fallback.
+// host:port (other platforms). EnvBindAddress is the expected listener address;
+// it also drives the bounded rebind fallback.
 const (
 	EnvControlAddress = "KEEL_HOTRESTART_CONTROL"
 	EnvToken          = "KEEL_HOTRESTART_TOKEN"
@@ -20,16 +20,21 @@ const (
 	EnvBindAddress    = "KEEL_HOTRESTART_BIND"
 )
 
+// MinTokenBytes is the minimum handshake token length. A token shorter than
+// this is rejected instead of being silently accepted.
+const MinTokenBytes = 16
+
 // AcquireConfig configures one listener acquisition.
 type AcquireConfig struct {
 	// ControlAddress is the daemon's control channel address.
 	ControlAddress string
-	// Token authenticates the successor.
+	// Token authenticates the successor (at least MinTokenBytes).
 	Token string
 	// ListenerID identifies the listener on the daemon.
 	ListenerID string
-	// BindAddress is used only when the daemon answers that descriptor
-	// passing is unavailable and the successor must rebind.
+	// BindAddress is the expected listener address. On the descriptor path it
+	// is validated against the received socket's local address; on fallback
+	// platforms it is the address to rebind. Required.
 	BindAddress string
 	// Timeout bounds the whole handshake and, on fallback platforms, the
 	// bounded rebind window (default DefaultHandshakeTimeout).
@@ -50,18 +55,48 @@ func Environ(controlAddress, token, listenerID, bindAddress string) []string {
 	}
 }
 
-// AcquireFromEnv reads the standard environment and performs one acquisition.
+// AcquireFromEnv reads the standard environment, removes the handshake
+// variables so descendants cannot reuse them, and performs one acquisition.
+// The returned listener is not yet an Owner; use AdoptFromEnv when the
+// successor needs the stable listener id and Owner API.
 func AcquireFromEnv(ctx context.Context) (net.Listener, error) {
+	cfg, _ := acquireConfigFromEnv()
+	if cfg.ControlAddress == "" {
+		return nil, fmt.Errorf("%w: %s is unset", ErrControlAddress, EnvControlAddress)
+	}
+	return Acquire(ctx, cfg)
+}
+
+// AdoptFromEnv acquires the listener from the standard environment and adopts
+// it as an Owner carrying the stable listener id. The environment token is
+// consumed (unset) by AcquireFromEnv.
+func AdoptFromEnv(ctx context.Context) (*Owner, error) {
+	id := os.Getenv(EnvListenerID)
+	ln, err := AcquireFromEnv(ctx)
+	if err != nil {
+		return nil, err
+	}
+	owner, err := Adopt(ln, id)
+	if err != nil {
+		_ = ln.Close()
+		return nil, err
+	}
+	return owner, nil
+}
+
+func acquireConfigFromEnv() (AcquireConfig, string) {
 	cfg := AcquireConfig{
 		ControlAddress: os.Getenv(EnvControlAddress),
 		Token:          os.Getenv(EnvToken),
 		ListenerID:     os.Getenv(EnvListenerID),
 		BindAddress:    os.Getenv(EnvBindAddress),
 	}
-	if cfg.ControlAddress == "" {
-		return nil, fmt.Errorf("%w: %s is unset", ErrControlAddress, EnvControlAddress)
-	}
-	return Acquire(ctx, cfg)
+	id := cfg.ListenerID
+	_ = os.Unsetenv(EnvControlAddress)
+	_ = os.Unsetenv(EnvToken)
+	_ = os.Unsetenv(EnvListenerID)
+	_ = os.Unsetenv(EnvBindAddress)
+	return cfg, id
 }
 
 // Acquire asks the daemon for its listening socket and returns a net.Listener
@@ -72,11 +107,17 @@ func Acquire(ctx context.Context, cfg AcquireConfig) (net.Listener, error) {
 	if cfg.ControlAddress == "" {
 		return nil, ErrControlAddress
 	}
-	if cfg.Token == "" {
-		return nil, ErrTokenRequired
+	if len(cfg.Token) < MinTokenBytes {
+		if cfg.Token == "" {
+			return nil, ErrTokenRequired
+		}
+		return nil, ErrTokenTooShort
 	}
 	if err := validateListenerID(cfg.ListenerID); err != nil {
 		return nil, err
+	}
+	if cfg.BindAddress == "" {
+		return nil, ErrBindAddressRequired
 	}
 	timeout := cfg.Timeout
 	if timeout <= 0 {
@@ -111,12 +152,8 @@ func Acquire(ctx context.Context, cfg AcquireConfig) (net.Listener, error) {
 			closeFDs(fds)
 			return nil, fmt.Errorf("%w: received %d", ErrFDCount, len(fds))
 		}
-		ln, err := listenerFromFD(fds[0])
-		closeFDs(fds)
-		if err != nil {
-			return nil, err
-		}
-		return ln, nil
+		// listenerFromFD takes ownership of fds[0]; it closes it exactly once.
+		return listenerFromFD(fds[0], cfg.BindAddress)
 	case statusFallback:
 		closeFDs(fds)
 		return AcquireByRebind(hctx, cfg.BindAddress, cfg.RebindInterval)

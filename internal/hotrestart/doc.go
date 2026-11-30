@@ -45,18 +45,33 @@
 //	}
 //
 // [Coordinator.Restart] revokes the old session (no new connections), starts the
-// new session, then asks the old runtime to drain through the optional
-// [Drainer] interface and waits for [Session.WaitIdle] until the configured
-// deadline. At the deadline it force-closes the remaining connections and
-// reports TimedOut. A connection accepted before the swap is always served by
-// exactly one runtime: there is no second bind and no shared-accept race.
+// new session, then drains the old runtime in two phases:
+//
+//  1. If the runtime implements [Quiescer], Quiesce stops keep-alives and closes
+//     only idle connections. The coordinator waits for [Session.WaitIdle] until
+//     the configured deadline, so a request whose bytes are already being read
+//     still reaches its handler. [HTTPRuntime] implements this without entering
+//     http.Server's shutdown state.
+//  2. Only when the session is idle does the coordinator call [Drainer].Drain
+//     (http.Server.Shutdown), which can no longer reject accepted work.
+//
+// A runtime without Quiescer falls back to Drain-then-wait. At the deadline the
+// coordinator force-closes remaining connections and reports TimedOut: an
+// incomplete request or a long-lived stream can be cut, but no request that was
+// fully accepted and served before the deadline is silently discarded. A
+// connection accepted before the swap is always served by exactly one runtime:
+// there is no second bind and no shared-accept race. The one inherent race is a
+// keep-alive connection that goes idle exactly as it is closed; HTTP clients
+// retry idempotent requests on a closed idle connection.
 //
 // # Cross-process sequence
 //
-// The daemon owns the listener. Before requesting a handoff it must ensure the
-// old accept loop is no longer calling Accept (revoke the old [Session] on Unix;
-// drain it on Windows). Then:
+// The daemon owns the listener. Before requesting a handoff it must stop the old
+// accept loop without closing the socket: [Gate.Detach] pauses the acceptor,
+// settles connections already accepted into the current session, and leaves the
+// descriptor available. Then:
 //
+//	if err := gate.Detach(ctx); err != nil { ... }
 //	ctl, _ := NewControlServer(owner, ControlConfig{SocketPath: sock, Token: tok})
 //	go ctl.Serve(ctx)
 //	cmd := exec.Command(binary, "serve")
@@ -64,10 +79,12 @@
 //
 // and in the successor:
 //
-//	ln, err := AcquireFromEnv(ctx)
+//	owner, err := AdoptFromEnv(ctx) // or ln, err := AcquireFromEnv(ctx)
 //
-// On Unix the daemon should revoke the old session before the successor starts
-// accepting: two processes accepting from the same socket split incoming
-// connections. The old runtime may keep serving its already-accepted
-// connections while the successor takes new ones.
+// Do not call Gate.Stop between Detach and the handoff: the successor needs the
+// descriptor. On Unix the old runtime keeps serving connections accepted before
+// Detach while the successor accepts new ones. On fallback platforms the daemon
+// closes its listener and the successor rebinds within its Acquire timeout.
+// Handshake tokens are one-shot: every successful handoff rotates the token, so
+// a second successor replaying the old token is rejected.
 package hotrestart

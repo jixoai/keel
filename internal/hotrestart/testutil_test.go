@@ -137,20 +137,18 @@ func (r *recorder) servedBy(name string) int {
 	return r.byName[name]
 }
 
-// httpRuntime is the test runtime: http.Server implements the Drain contract
-// through Shutdown and the Close contract through Close.
+// httpRuntime is the test runtime: the production HTTPRuntime adapter plus a
+// name for assertions.
 type httpRuntime struct {
+	*HTTPRuntime
 	name string
-	srv  *http.Server
 }
 
 func newHTTPRuntime(name string, handler http.Handler) *httpRuntime {
 	mux := http.NewServeMux()
 	mux.Handle("/", handler)
-	return &httpRuntime{
-		name: name,
-		srv:  &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second},
-	}
+	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}
+	return &httpRuntime{HTTPRuntime: &HTTPRuntime{Server: srv}, name: name}
 }
 
 func newEchoRuntime(name string, rec *recorder) *httpRuntime {
@@ -161,18 +159,6 @@ func newEchoRuntime(name string, rec *recorder) *httpRuntime {
 		w.Header().Set("X-Runtime", name)
 		_, _ = io.WriteString(w, name)
 	}))
-}
-
-func (r *httpRuntime) Serve(_ context.Context, ln net.Listener) error {
-	return r.srv.Serve(ln)
-}
-
-func (r *httpRuntime) Drain(ctx context.Context) error {
-	return r.srv.Shutdown(ctx)
-}
-
-func (r *httpRuntime) Close() error {
-	return r.srv.Close()
 }
 
 // newHTTPCoordinator builds a bound owner, gate and coordinator.
@@ -214,8 +200,13 @@ func shortSocketPath(t *testing.T) string {
 
 func startControl(t *testing.T, owner *Owner, token string) (*ControlServer, context.CancelFunc) {
 	t.Helper()
+	return startControlAt(t, owner, token, shortSocketPath(t))
+}
+
+func startControlAt(t *testing.T, owner *Owner, token, socketPath string) (*ControlServer, context.CancelFunc) {
+	t.Helper()
 	ctl, err := NewControlServer(owner, ControlConfig{
-		SocketPath: shortSocketPath(t),
+		SocketPath: socketPath,
 		Token:      token,
 		Logger:     discardLogger(),
 	})

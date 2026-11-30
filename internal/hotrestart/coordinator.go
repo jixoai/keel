@@ -24,9 +24,22 @@ type Runtime interface {
 	Serve(ctx context.Context, ln net.Listener) error
 }
 
+// Quiescer is optionally implemented by a runtime that can stop new work on
+// existing connections without rejecting a request whose bytes are already
+// being read. The coordinator calls Quiesce after revoking the session, waits
+// for all accepted connections to close, and only then calls Drain. HTTPRuntime
+// implements it with SetKeepAlivesEnabled(false) + CloseIdleConnections.
+//
+// A runtime that does not implement Quiescer falls back to Drain-then-wait; it
+// must then ensure Drain itself does not reject accepted-but-unread requests.
+type Quiescer interface {
+	Quiesce()
+}
+
 // Drainer is implemented by runtimes that stop accepting and wait for their
-// in-flight work. The coordinator calls it after revoking the runtime's
-// session, with a context bounded by the drain deadline.
+// in-flight work. With a Quiescer, Drain runs after the session is idle and
+// should only release server state. Without one, it runs first with the drain
+// deadline.
 type Drainer interface {
 	Drain(ctx context.Context) error
 }
@@ -264,36 +277,75 @@ func (c *Coordinator) serve(runCtx context.Context, rt Runtime, sess *Session) {
 	}()
 }
 
-// drainRuntime revokes nothing (the caller does); it asks the runtime to drain,
-// waits for the session to become idle, and force-closes everything at the
-// deadline. The runtime's Drain runs in a goroutine so a runtime that ignores
+// drainRuntime performs the two-phase drain after the session has been revoked.
+//
+// With a Quiescer, phase one stops keep-alives and closes idle connections, then
+// waits for every accepted connection and counted request to finish. Only then
+// does phase two call Drain (http.Server.Shutdown). This avoids Shutdown's
+// documented behavior of returning a connection without serving a request whose
+// headers arrive after inShutdown is set.
+//
+// Without a Quiescer the runtime's Drain runs first and is responsible for not
+// rejecting already-accepted work.
+//
+// At the deadline the session is force-closed and the runtime is closed; the
+// result reports TimedOut. Drain runs in a goroutine so a runtime that ignores
 // its context cannot block the coordinator past the deadline.
 func (c *Coordinator) drainRuntime(ctx context.Context, rt Runtime, sess *Session) error {
-	var err error
+	if q, ok := rt.(Quiescer); ok {
+		q.Quiesce()
+		if err := sess.WaitIdle(ctx); err != nil {
+			return c.hardStop(rt, sess, err)
+		}
+		if d, ok := rt.(Drainer); ok {
+			if err := runDrain(ctx, d); err != nil {
+				return c.hardStop(rt, sess, err)
+			}
+		}
+		closeRuntime(rt)
+		return nil
+	}
 	if d, ok := rt.(Drainer); ok {
-		done := make(chan error, 1)
-		go func() { done <- d.Drain(ctx) }()
-		select {
-		case err = <-done:
-		case <-ctx.Done():
-			err = ctx.Err()
+		if err := runDrain(ctx, d); err != nil {
+			return c.hardStop(rt, sess, err)
 		}
 	}
-	if err == nil {
-		err = sess.WaitIdle(ctx)
+	if err := sess.WaitIdle(ctx); err != nil {
+		return c.hardStop(rt, sess, err)
 	}
-	if err != nil {
-		sess.ForceClose()
-		graceCtx, cancel := context.WithTimeout(context.Background(), forceCloseGrace)
-		_ = sess.WaitIdle(graceCtx)
-		cancel()
-		if closer, ok := rt.(io.Closer); ok {
-			_ = closer.Close()
-		}
+	closeRuntime(rt)
+	return nil
+}
+
+// runDrain bounds a runtime's Drain call by ctx. If a runtime ignores its
+// context, this goroutine remains until Drain returns, but the coordinator's
+// hard stop still proceeds; the buffered channel prevents a send leak.
+func runDrain(ctx context.Context, d Drainer) error {
+	done := make(chan error, 1)
+	go func() { done <- d.Drain(ctx) }()
+	select {
+	case err := <-done:
 		return err
+	case <-ctx.Done():
+		return ctx.Err()
 	}
+}
+
+// hardStop is the bounded-loss path: force-close remaining connections, give
+// their close notifications a short grace, and close the runtime.
+func (c *Coordinator) hardStop(rt Runtime, sess *Session, cause error) error {
+	sess.ForceClose()
+	graceCtx, cancel := context.WithTimeout(context.Background(), forceCloseGrace)
+	_ = sess.WaitIdle(graceCtx)
+	cancel()
 	if closer, ok := rt.(io.Closer); ok {
 		_ = closer.Close()
 	}
-	return nil
+	return cause
+}
+
+func closeRuntime(rt Runtime) {
+	if closer, ok := rt.(io.Closer); ok {
+		_ = closer.Close()
+	}
 }

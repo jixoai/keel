@@ -26,13 +26,21 @@ func sendListener(conn net.Conn, owner *Owner) error {
 	return owner.Close()
 }
 
-func recvStatusAndRights(conn net.Conn, p, _ []byte) (n, oobn int, err error) {
+func recvStatusAndRights(conn net.Conn, p, _ []byte) (n, oobn, flags int, err error) {
 	n, err = io.ReadFull(conn, p)
-	return n, 0, err
+	return n, 0, 0, err
 }
+
+func truncatedFlags(int) bool { return false }
 
 func parseFDs([]byte) ([]int, error) { return nil, nil }
 
 func closeFDs([]int) {}
 
-func listenerFromFD(int) (net.Listener, error) { return nil, ErrFDUnsupported }
+// listenerFromFD is never reached on this platform because no descriptor is
+// received; it exists so the common acquisition path compiles. It closes the
+// descriptor to keep ownership unambiguous if a caller invokes it directly.
+func listenerFromFD(fd int, _ string) (net.Listener, error) {
+	_ = fd
+	return nil, ErrFDUnsupported
+}

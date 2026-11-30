@@ -63,3 +63,25 @@ func TestPlatformStrategy(t *testing.T) {
 		t.Fatalf("strategy = %q without descriptor support", got)
 	}
 }
+
+// TestBoundedRebindWindow records the fallback handoff window. On Unix this is
+// the immediate-rebind path used after a daemon closes its listener; on Windows
+// it is the actual bounded handoff.
+func TestBoundedRebindWindow(t *testing.T) {
+	first, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	addr := first.Addr().String()
+	_ = first.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	start := time.Now()
+	ln, err := AcquireByRebind(ctx, addr, time.Millisecond)
+	if err != nil {
+		t.Fatalf("rebind: %v", err)
+	}
+	elapsed := time.Since(start)
+	_ = ln.Close()
+	t.Logf("strategy=%s bounded rebind window=%s", Strategy(), elapsed)
+}

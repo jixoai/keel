@@ -2,6 +2,9 @@ package hotrestart
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -17,11 +20,12 @@ import (
 // process connects to when it needs the listening socket.
 type ControlConfig struct {
 	// SocketPath is the Unix domain socket path on Linux/macOS. It is required
-	// there. On platforms without descriptor passing the server listens on an
-	// ephemeral loopback TCP address and this field is ignored.
+	// there; its directory must be private (0700). On platforms without
+	// descriptor passing the server listens on an ephemeral loopback TCP
+	// address and this field is ignored.
 	SocketPath string
-	// Token authenticates the successor. It is required and should be a random
-	// value of at least 16 bytes. It is never written to the socket.
+	// Token authenticates the successor. It is required, must be at least
+	// MinTokenBytes, and should be random. It is never written to the socket.
 	Token string
 	// SocketMode is the Unix socket file mode (default 0600).
 	SocketMode os.FileMode
@@ -32,14 +36,22 @@ type ControlConfig struct {
 }
 
 // ControlServer accepts successor handshakes and transfers the owner's
-// listening descriptor. It is safe for concurrent use.
+// listening descriptor. Every successful handoff consumes the presented token
+// and rotates it; a second successor replaying the old token is rejected.
 type ControlServer struct {
 	owner *Owner
 	cfg   ControlConfig
 	ln    net.Listener
 	addr  string
 	log   *slog.Logger
-	token [32]byte
+
+	// handoffMu serializes the token check, descriptor send and rotation so two
+	// successors can never receive the same socket under one token.
+	handoffMu sync.Mutex
+	rawToken  string
+	token     [32]byte
+	prevToken [32]byte
+	hasPrev   bool
 
 	closed   atomic.Bool
 	stopCh   chan struct{}
@@ -58,6 +70,9 @@ func NewControlServer(owner *Owner, cfg ControlConfig) (*ControlServer, error) {
 	if cfg.Token == "" {
 		return nil, ErrTokenRequired
 	}
+	if len(cfg.Token) < MinTokenBytes {
+		return nil, ErrTokenTooShort
+	}
 	if cfg.HandshakeTimeout <= 0 {
 		cfg.HandshakeTimeout = DefaultHandshakeTimeout
 	}
@@ -73,13 +88,14 @@ func NewControlServer(owner *Owner, cfg ControlConfig) (*ControlServer, error) {
 		return nil, err
 	}
 	return &ControlServer{
-		owner:  owner,
-		cfg:    cfg,
-		ln:     ln,
-		addr:   addr,
-		log:    logger,
-		token:  tokenDigest(cfg.Token),
-		stopCh: make(chan struct{}),
+		owner:    owner,
+		cfg:      cfg,
+		ln:       ln,
+		addr:     addr,
+		log:      logger,
+		rawToken: cfg.Token,
+		token:    tokenDigest(cfg.Token),
+		stopCh:   make(chan struct{}),
 	}, nil
 }
 
@@ -87,10 +103,18 @@ func NewControlServer(owner *Owner, cfg ControlConfig) (*ControlServer, error) {
 // Unix it is the socket path; elsewhere it is a loopback host:port.
 func (s *ControlServer) Address() string { return s.addr }
 
+// Token returns the current one-shot handshake token. It changes after every
+// successful handoff.
+func (s *ControlServer) Token() string {
+	s.handoffMu.Lock()
+	defer s.handoffMu.Unlock()
+	return s.rawToken
+}
+
 // ChildEnv returns the environment entries a successor process needs to call
-// AcquireFromEnv. It includes the token; do not log or persist it.
+// AcquireFromEnv. It includes the current token; do not log or persist it.
 func (s *ControlServer) ChildEnv() []string {
-	return Environ(s.addr, s.cfg.Token, s.owner.ID(), s.owner.AddrString())
+	return Environ(s.addr, s.Token(), s.owner.ID(), s.owner.AddrString())
 }
 
 // Handoffs reports how many handshakes successfully transferred the listener.
@@ -167,22 +191,48 @@ func (s *ControlServer) handle(conn net.Conn) {
 		_ = writeStatus(conn, statusFor(err), err.Error())
 		return
 	}
-	if !tokenMatches(req.token, s.token) {
-		_ = writeStatus(conn, statusBadToken, "token does not match")
-		return
-	}
 	if req.listenerID != s.owner.ID() {
 		_ = writeStatus(conn, statusUnknownListener,
 			fmt.Sprintf("listener %q is not owned here", req.listenerID))
 		return
 	}
+
+	s.handoffMu.Lock()
+	defer s.handoffMu.Unlock()
 	if s.closed.Load() || s.owner.isClosed() {
 		_ = writeStatus(conn, statusUnavailable, "listener is closed")
+		return
+	}
+	if !tokenMatches(req.token, s.token) {
+		if s.hasPrev && tokenMatches(req.token, s.prevToken) {
+			_ = writeStatus(conn, statusTokenConsumed, "handshake token was already consumed")
+			return
+		}
+		_ = writeStatus(conn, statusBadToken, "token does not match")
+		return
+	}
+	nextToken, nextDigest, err := newHandoffToken()
+	if err != nil {
+		s.log.Warn("hotrestart: generate successor token", "err", err)
+		_ = writeStatus(conn, statusInternal, "cannot generate successor token")
 		return
 	}
 	if err := sendListener(conn, s.owner); err != nil {
 		s.log.Warn("hotrestart: listener handoff failed", "err", err)
 		return
 	}
+	s.prevToken = s.token
+	s.hasPrev = true
+	s.rawToken = nextToken
+	s.token = nextDigest
 	s.handoffs.Add(1)
+}
+
+func newHandoffToken() (string, [32]byte, error) {
+	var raw [32]byte
+	if _, err := rand.Read(raw[:]); err != nil {
+		return "", [32]byte{}, err
+	}
+	token := hex.EncodeToString(raw[:])
+	return token, sha256.Sum256([]byte(token)), nil
 }

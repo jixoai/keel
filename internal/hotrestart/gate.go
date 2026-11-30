@@ -19,7 +19,8 @@ var (
 const (
 	defaultSessionQueue = 256
 	gateAcceptQueue     = 256
-	maxAcceptFailures   = 100
+	acceptBackoffMin    = 5 * time.Millisecond
+	acceptBackoffMax    = time.Second
 )
 
 // GateOptions configures a Gate.
@@ -38,23 +39,34 @@ type GateOptions struct {
 //
 // A restart swaps the session: connections accepted but not yet delivered are
 // carried to the new session, connections already delivered drain in the old
-// runtime. The listening socket never closes.
+// runtime. The listening socket never closes during a swap.
+//
+// A cross-process handoff uses Detach: it stops the accept loop without closing
+// the listening socket, settles already-accepted connections into the current
+// session, and leaves the descriptor for the daemon's ControlServer.
 type Gate struct {
-	ln       net.Listener
-	addr     net.Addr
-	log      *slog.Logger
-	maxQueue int
-	stopCh   chan struct{}
-	accepted chan net.Conn
-	carryCh  chan struct{}
-	pumpWG   sync.WaitGroup
+	ln         net.Listener
+	addr       net.Addr
+	log        *slog.Logger
+	maxQueue   int
+	stopCh     chan struct{}
+	acceptDone chan struct{}
+	accepted   chan net.Conn
+	carryCh    chan struct{}
+	pumpWG     sync.WaitGroup
 
 	mu        sync.Mutex
 	cond      *sync.Cond
 	cur       *Session
 	carry     []net.Conn
 	stopped   bool
+	detached  bool
 	acceptErr error
+
+	// pending counts connections accepted by the gate but not yet delivered to
+	// a session. Detach waits for it to reach zero.
+	pendingMu sync.Mutex
+	pending   int
 }
 
 // NewGate starts accepting from ln. ln must not be accepted from anywhere else.
@@ -71,13 +83,14 @@ func NewGate(ln net.Listener, opts GateOptions) (*Gate, error) {
 		maxQueue = defaultSessionQueue
 	}
 	g := &Gate{
-		ln:       ln,
-		addr:     ln.Addr(),
-		log:      logger,
-		maxQueue: maxQueue,
-		stopCh:   make(chan struct{}),
-		accepted: make(chan net.Conn, gateAcceptQueue),
-		carryCh:  make(chan struct{}, 1),
+		ln:         ln,
+		addr:       ln.Addr(),
+		log:        logger,
+		maxQueue:   maxQueue,
+		stopCh:     make(chan struct{}),
+		acceptDone: make(chan struct{}),
+		accepted:   make(chan net.Conn, gateAcceptQueue),
+		carryCh:    make(chan struct{}, 1),
 	}
 	g.cond = sync.NewCond(&g.mu)
 	g.pumpWG.Add(2)
@@ -94,6 +107,9 @@ func (g *Gate) Activate() (*Session, error) {
 	if g.stopped {
 		return nil, ErrGateStopped
 	}
+	if g.detached {
+		return nil, ErrGateDetached
+	}
 	if g.cur != nil {
 		return nil, ErrSessionActive
 	}
@@ -109,20 +125,27 @@ func (g *Gate) Activate() (*Session, error) {
 // remains usable for draining connections already handed out.
 func (g *Gate) Swap() (*Session, error) {
 	g.mu.Lock()
+	defer g.mu.Unlock()
 	if g.stopped {
-		g.mu.Unlock()
 		return nil, ErrGateStopped
+	}
+	if g.detached {
+		return nil, ErrGateDetached
 	}
 	old := g.cur
 	s := newSession(g, g.maxQueue)
 	g.cur = s
-	g.mu.Unlock()
-	g.cond.Broadcast()
-
 	if old != nil {
 		queued := old.shutdownAccepting()
-		g.carryConns(queued)
+		if len(queued) > 0 {
+			// The old session had already settled these from the gate's point
+			// of view; they are gate-pending again until redelivered.
+			g.pendingAdd(len(queued))
+			g.carry = append(g.carry, queued...)
+		}
 	}
+	g.cond.Broadcast()
+	g.signalCarry()
 	return s, nil
 }
 
@@ -143,6 +166,14 @@ func (g *Gate) Current() *Session {
 	return g.cur
 }
 
+// Detached reports whether the gate has stopped accepting for a cross-process
+// handoff.
+func (g *Gate) Detached() bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.detached
+}
+
 // AcceptErr reports a fatal accept-loop error, if any.
 func (g *Gate) AcceptErr() error {
 	g.mu.Lock()
@@ -150,8 +181,61 @@ func (g *Gate) AcceptErr() error {
 	return g.acceptErr
 }
 
+// Detach stops the accept loop without closing the listening socket, waits for
+// already-accepted connections to be delivered to the current session, and
+// leaves the descriptor owned by the Gate/Owner so ControlServer can hand it to
+// a successor process. The caller must not call Stop until the handoff is
+// complete.
+func (g *Gate) Detach(ctx context.Context) error {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	// Check the wake mechanism before publishing detached: an unsupported
+	// listener must not stop the accept loop just because Detach was tried.
+	dl, ok := g.ln.(interface{ SetDeadline(time.Time) error })
+	if !ok {
+		return ErrDetachUnsupported
+	}
+	g.mu.Lock()
+	if g.stopped {
+		g.mu.Unlock()
+		return ErrGateStopped
+	}
+	if g.detached {
+		g.mu.Unlock()
+		return ErrGateDetached
+	}
+	g.detached = true
+	g.mu.Unlock()
+
+	// Wake a blocked Accept without closing the descriptor. A connection that
+	// wins the race is still accepted and delivered; the next Accept observes
+	// the expired deadline and exits the loop.
+	_ = dl.SetDeadline(time.Now())
+	select {
+	case <-g.acceptDone:
+	case <-ctx.Done():
+		_ = dl.SetDeadline(time.Time{})
+		return ctx.Err()
+	}
+	if err := dl.SetDeadline(time.Time{}); err != nil {
+		g.log.Debug("hotrestart: clear detach deadline", "err", err)
+	}
+	for {
+		if g.pendingCount() == 0 {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(time.Millisecond):
+		}
+	}
+}
+
 // Stop closes the listening socket, closes every undelivered connection and
-// waits for the accept path to exit. It is idempotent.
+// waits for the accept path to exit. It is idempotent. Do not call it between
+// Detach and a cross-process handoff: the successor needs the descriptor.
 func (g *Gate) Stop() error {
 	g.mu.Lock()
 	if g.stopped {
@@ -174,6 +258,7 @@ func (g *Gate) Stop() error {
 	}
 	for _, c := range carry {
 		_ = c.Close()
+		g.pendingDone(1)
 	}
 	for _, c := range queued {
 		_ = c.Close()
@@ -185,6 +270,7 @@ drain:
 		select {
 		case c := <-g.accepted:
 			_ = c.Close()
+			g.pendingDone(1)
 		default:
 			break drain
 		}
@@ -197,35 +283,44 @@ drain:
 
 // acceptLoop is the only caller of ln.Accept.
 func (g *Gate) acceptLoop() {
+	defer close(g.acceptDone)
 	defer g.pumpWG.Done()
-	failures := 0
+	backoff := acceptBackoffMin
 	for {
+		if g.isDetached() {
+			return
+		}
 		conn, err := g.ln.Accept()
 		if err != nil {
-			if g.isStopped() {
+			if g.isStopped() || g.isDetached() {
 				return
 			}
 			if errors.Is(err, net.ErrClosed) {
 				g.recordAcceptErr(err)
 				return
 			}
-			failures++
-			if failures > maxAcceptFailures {
-				g.recordAcceptErr(err)
-				return
+			if isTransientAcceptError(err) {
+				g.log.Debug("hotrestart: transient accept error", "err", err, "retry_in", backoff)
+				select {
+				case <-time.After(backoff):
+				case <-g.stopCh:
+					return
+				}
+				backoff *= 2
+				if backoff > acceptBackoffMax {
+					backoff = acceptBackoffMax
+				}
+				continue
 			}
-			g.log.Debug("hotrestart: accept retry", "err", err, "failures", failures)
-			select {
-			case <-time.After(10 * time.Millisecond):
-			case <-g.stopCh:
-				return
-			}
-			continue
+			g.recordAcceptErr(err)
+			return
 		}
-		failures = 0
+		backoff = acceptBackoffMin
+		g.pendingAdd(1)
 		select {
 		case g.accepted <- conn:
 		case <-g.stopCh:
+			g.pendingDone(1)
 			_ = conn.Close()
 			return
 		}
@@ -239,14 +334,18 @@ func (g *Gate) dispatchLoop() {
 	defer g.pumpWG.Done()
 	for {
 		if conn, ok := g.popCarry(); ok {
-			if !g.deliver(conn) {
+			delivered := g.deliver(conn)
+			g.pendingDone(1)
+			if !delivered {
 				return
 			}
 			continue
 		}
 		select {
 		case conn := <-g.accepted:
-			if !g.deliver(conn) {
+			delivered := g.deliver(conn)
+			g.pendingDone(1)
+			if !delivered {
 				return
 			}
 		case <-g.carryCh:
@@ -308,6 +407,12 @@ func (g *Gate) isStopped() bool {
 	return g.stopped
 }
 
+func (g *Gate) isDetached() bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.detached
+}
+
 func (g *Gate) recordAcceptErr(err error) {
 	g.mu.Lock()
 	g.acceptErr = err
@@ -315,26 +420,29 @@ func (g *Gate) recordAcceptErr(err error) {
 }
 
 // sessionClosed clears g.cur if s is still current and carries queued
-// connections to the next session.
+// connections to the next session. After Stop, queued connections are closed
+// instead of being stranded.
 func (g *Gate) sessionClosed(s *Session, queued []net.Conn) {
 	g.mu.Lock()
 	if g.cur == s {
 		g.cur = nil
 	}
-	g.carry = append(g.carry, queued...)
+	stopped := g.stopped
+	if !stopped && len(queued) > 0 {
+		g.pendingAdd(len(queued))
+		g.carry = append(g.carry, queued...)
+	}
 	g.mu.Unlock()
-	g.cond.Broadcast()
-	g.signalCarry()
-}
-
-func (g *Gate) carryConns(conns []net.Conn) {
-	if len(conns) == 0 {
+	if stopped {
+		for _, c := range queued {
+			_ = c.Close()
+		}
 		return
 	}
-	g.mu.Lock()
-	g.carry = append(g.carry, conns...)
-	g.mu.Unlock()
-	g.signalCarry()
+	g.cond.Broadcast()
+	if len(queued) > 0 {
+		g.signalCarry()
+	}
 }
 
 func (g *Gate) signalCarry() {
@@ -342,6 +450,33 @@ func (g *Gate) signalCarry() {
 	case g.carryCh <- struct{}{}:
 	default:
 	}
+}
+
+func (g *Gate) pendingAdd(n int) {
+	if n <= 0 {
+		return
+	}
+	g.pendingMu.Lock()
+	g.pending += n
+	g.pendingMu.Unlock()
+}
+
+func (g *Gate) pendingDone(n int) {
+	if n <= 0 {
+		return
+	}
+	g.pendingMu.Lock()
+	g.pending -= n
+	if g.pending < 0 {
+		g.pending = 0
+	}
+	g.pendingMu.Unlock()
+}
+
+func (g *Gate) pendingCount() int {
+	g.pendingMu.Lock()
+	defer g.pendingMu.Unlock()
+	return g.pending
 }
 
 // Session is one runtime's view of the shared listener. It implements
@@ -472,9 +607,14 @@ func (s *Session) release(c *trackedConn) {
 
 // Begin records one in-flight request. The returned function must be called
 // exactly once (a defer is the normal use). Draining waits for all requests to
-// finish.
+// finish. After the session is fully idle, Begin returns a no-op so a late
+// start cannot extend the drain indefinitely.
 func (s *Session) Begin() func() {
 	s.mu.Lock()
+	if s.closed && len(s.active) == 0 {
+		s.mu.Unlock()
+		return func() {}
+	}
 	s.requests++
 	s.mu.Unlock()
 	var once sync.Once
