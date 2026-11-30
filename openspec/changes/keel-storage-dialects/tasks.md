@@ -926,8 +926,10 @@
       because the identity tables are not part of the tenant-file schema yet;
       commands still reject SQLite before this lookup. No pgx/Pool remains in
       the owner-bot path.
-- [ ] 3.4 `keel serve --store sqlite` smoke: no PostgreSQL, readiness, session,
-      event, board task, restart, cross-tenant tests.
+- [ ] 3.4 Config-selected lite smoke: `keel serve --config keel.toml` with
+      SQLite, no PostgreSQL, readiness, session, event, board task, restart and
+      cross-tenant tests. The command/topology contract and full module graph
+      are owned by `keel-lite-profile`; there is no `--store` contract.
       **Progress (kernel core session log, feat/kernel-sqlite-core, base
       `36832ba0`):** the kernel's core `LogStore` seam now has a SQLite
       implementation, and the store has the transaction handle the seam needs.
@@ -1014,7 +1016,8 @@
       instead of counting as an empty queue. Still unsupported: the edge
       `user.message` run wake, run loadout pins, blob refs,
       placement/admission/promotion, pruning/compaction and the
-      `keel serve --store sqlite` graph. 3.4 stays unchecked.
+      config-selected lite graph (owned by `keel-lite-profile`). 3.4 stays
+      unchecked.
       Tests: `internal/kernel/sqlite_leases_test.go` covers claim scope/find,
       renew, forced and real-time expiry, stale tokens, expiry takeover
       (`Reclaimed`/epoch/attempts), the finish outcome policy, the `inputSeqs`
@@ -1177,8 +1180,8 @@
       `openspec validate --all --strict` → 54 passed, 0 failed; `git diff
       --check` → exit 0; `./scripts/binary-size.sh --base 3d8bfba8
       --budget-kb 4096` → keel/runtime linux/amd64 and arm64 all +0 bytes,
-      OK. 3.4 stays unchecked: the `keel serve --store sqlite` graph and the
-      remaining write APIs above are still open.
+      OK. 3.4 stays unchecked: the config-selected lite graph (owned by
+      `keel-lite-profile`) and the remaining write APIs above are still open.
 - [ ] 3.5 Record process RSS and document the lightweight profile limits.
 - [ ] 3.6 Kernel-only restart benchmark: control DB open/version check + HTTP
       listen ≤1s with DB/gateway/sidecars staying up; MCP/skill/plugin
