@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jixoai/keel/internal/boardconfigstore"
 	"github.com/jixoai/keel/internal/store"
 
 	boardaudit "github.com/jixoai/keel-board/audit"
@@ -51,9 +52,9 @@ func syncEntryStoreError(err error) error {
 		return nil
 	}
 	switch {
-	case errors.Is(err, store.ErrBoardSyncEntryMissing),
-		errors.Is(err, store.ErrBoardSyncEntryExists),
-		errors.Is(err, store.ErrBoardSyncEntryConflict):
+	case errors.Is(err, boardconfigstore.ErrSyncEntryMissing),
+		errors.Is(err, boardconfigstore.ErrSyncEntryExists),
+		errors.Is(err, boardconfigstore.ErrSyncEntryConflict):
 		return err
 	}
 	if errors.Is(err, errSyncEntryUnavailable) {
@@ -93,7 +94,7 @@ type syncBoot struct {
 // fingerprint covers the resolved secret values; it is compared in-process and
 // never rendered or logged.
 type loadedSyncEntry struct {
-	record      store.BoardSyncEntryRecord
+	record      boardconfigstore.SyncEntryRecord
 	fingerprint string
 }
 
@@ -101,6 +102,7 @@ type loadedSyncEntry struct {
 // enable/disable path, and the workers.
 type syncManager struct {
 	store    *store.Store
+	entries  *boardconfigstore.Store
 	syncdb   SyncStorage
 	audit    AuditStorage
 	board    *boardlog.Board
@@ -137,7 +139,7 @@ type syncManager struct {
 // loadSyncBoot reads the tenant's entries and builds the registry. It never
 // fails the board surface for one bad entry: a bad entry is logged (without a
 // credential) and disabled.
-func loadSyncBoot(ctx context.Context, opts Options, syncEnabled bool, syncdb SyncStorage, board *boardlog.Board) (*syncBoot, error) {
+func loadSyncBoot(ctx context.Context, opts Options, entries *boardconfigstore.Store, syncEnabled bool, syncdb SyncStorage, board *boardlog.Board) (*syncBoot, error) {
 	boot := &syncBoot{
 		registry:      boardsync.NewRegistry(),
 		startChannels: make(map[boardserver.SyncKey][]string),
@@ -147,10 +149,10 @@ func loadSyncBoot(ctx context.Context, opts Options, syncEnabled bool, syncdb Sy
 		gate:          newRuntimeGate(),
 		loaded:        make(map[boardsync.Key]loadedSyncEntry),
 	}
-	if !syncEnabled || opts.TenantID == uuid.Nil || opts.Store == nil {
+	if !syncEnabled || opts.TenantID == uuid.Nil || opts.Store == nil || entries == nil {
 		return boot, nil
 	}
-	records, err := opts.Store.ListBoardSyncEntries(ctx, opts.TenantID)
+	records, err := entries.List(ctx, opts.TenantID)
 	if err != nil {
 		return nil, fmt.Errorf("boardintegration: list sync entries: %w", err)
 	}
@@ -231,7 +233,7 @@ func loadSyncBoot(ctx context.Context, opts Options, syncEnabled bool, syncdb Sy
 	return boot, nil
 }
 
-func effectivePlatform(record store.BoardSyncEntryRecord, provider boardsync.Provider) string {
+func effectivePlatform(record boardconfigstore.SyncEntryRecord, provider boardsync.Provider) string {
 	if provider != nil {
 		return string(provider.Platform())
 	}
@@ -243,7 +245,7 @@ func effectivePlatform(record store.BoardSyncEntryRecord, provider boardsync.Pro
 // sidecar's platform, exactly like cmd/board does; the board's webhook/bridge
 // route compares the stored platform with the provider's, so the stored value
 // must be the effective one.
-func effectiveStoredPlatform(record store.BoardSyncEntryRecord) string {
+func effectiveStoredPlatform(record boardconfigstore.SyncEntryRecord) string {
 	if record.Platform != syncPlatformChatSDK {
 		return record.Platform
 	}
@@ -308,7 +310,7 @@ func sanitizedBuildError(err error) string {
 
 // newSyncManager wraps a boot result with the process store, audit, tenant
 // switches and gauge.
-func newSyncManager(boot *syncBoot, st *store.Store, syncdb SyncStorage, audit AuditStorage, board *boardlog.Board, tenant uuid.UUID, box *store.SecretBox, logger *slog.Logger, metricsRegistry *boardmetrics.Registry, flags BoardFlagReader, monitor time.Duration, providerHosts []string) *syncManager {
+func newSyncManager(boot *syncBoot, st *store.Store, entries *boardconfigstore.Store, syncdb SyncStorage, audit AuditStorage, board *boardlog.Board, tenant uuid.UUID, box *store.SecretBox, logger *slog.Logger, metricsRegistry *boardmetrics.Registry, flags BoardFlagReader, monitor time.Duration, providerHosts []string) *syncManager {
 	if boot == nil {
 		boot = &syncBoot{
 			registry:      boardsync.NewRegistry(),
@@ -326,7 +328,7 @@ func newSyncManager(boot *syncBoot, st *store.Store, syncdb SyncStorage, audit A
 		monitor = defaultSyncMonitor
 	}
 	manager := &syncManager{
-		store: st, syncdb: syncdb, audit: audit, board: board,
+		store: st, entries: entries, syncdb: syncdb, audit: audit, board: board,
 		tenant: tenant, logger: logger, flags: flags, monitor: monitor,
 		providerHosts: append([]string(nil), providerHosts...),
 		resolver:      SecretResolver{Store: st, Box: box},
@@ -528,7 +530,7 @@ const (
 // configuration differs from this process's boot snapshot, or whose resolved
 // credential no longer matches the fingerprint the provider was built with, is
 // pending a restart.
-func (m *syncManager) connectionState(ctx context.Context, key boardsync.Key) (connectionState, store.BoardSyncEntryRecord, error) {
+func (m *syncManager) connectionState(ctx context.Context, key boardsync.Key) (connectionState, boardconfigstore.SyncEntryRecord, error) {
 	// loaded and subscribed are immutable after Start; only the store lookup is
 	// live. Do not take stateMu here: a worker gated store may call this while
 	// an update holds stateMu and waits for that worker to stop.
@@ -536,19 +538,19 @@ func (m *syncManager) connectionState(ctx context.Context, key boardsync.Key) (c
 	return state, record, err
 }
 
-func (m *syncManager) connectionStateLocked(ctx context.Context, key boardsync.Key) (connectionState, store.BoardSyncEntryRecord, string, error) {
+func (m *syncManager) connectionStateLocked(ctx context.Context, key boardsync.Key) (connectionState, boardconfigstore.SyncEntryRecord, string, error) {
 	if m != nil && m.externalRegistry {
-		return connectionOK, store.BoardSyncEntryRecord{Key: string(key), Enabled: true}, "", nil
+		return connectionOK, boardconfigstore.SyncEntryRecord{Key: string(key), Enabled: true}, "", nil
 	}
-	if m == nil || m.store == nil || m.tenant == uuid.Nil {
-		return connectionMissing, store.BoardSyncEntryRecord{}, "", nil
+	if m == nil || m.entries == nil || m.store == nil || m.tenant == uuid.Nil {
+		return connectionMissing, boardconfigstore.SyncEntryRecord{}, "", nil
 	}
-	record, found, err := m.store.GetBoardSyncEntry(ctx, m.tenant, string(key))
+	record, found, err := m.entries.Get(ctx, m.tenant, string(key))
 	if err != nil {
-		return connectionPending, store.BoardSyncEntryRecord{}, "", err
+		return connectionPending, boardconfigstore.SyncEntryRecord{}, "", err
 	}
 	if !found {
-		return connectionMissing, store.BoardSyncEntryRecord{}, "", nil
+		return connectionMissing, boardconfigstore.SyncEntryRecord{}, "", nil
 	}
 	if !record.Enabled {
 		return connectionDisabled, record, "", nil
@@ -576,10 +578,10 @@ func (m *syncManager) connectionStateLocked(ctx context.Context, key boardsync.K
 // credential status. The credential status is recomputed from the secret store
 // on read; it never decrypts into the response.
 func (m *syncManager) List(ctx context.Context) ([]SyncEntryView, error) {
-	if m == nil || m.store == nil || m.tenant == uuid.Nil {
+	if m == nil || m.entries == nil || m.store == nil || m.tenant == uuid.Nil {
 		return []SyncEntryView{}, nil
 	}
-	records, err := m.store.ListBoardSyncEntries(ctx, m.tenant)
+	records, err := m.entries.List(ctx, m.tenant)
 	if err != nil {
 		return nil, err
 	}
@@ -598,7 +600,7 @@ func (m *syncManager) List(ctx context.Context) ([]SyncEntryView, error) {
 
 // Get returns one entry.
 func (m *syncManager) Get(ctx context.Context, key string) (SyncEntryView, bool, error) {
-	record, found, err := m.store.GetBoardSyncEntry(ctx, m.tenant, key)
+	record, found, err := m.entries.Get(ctx, m.tenant, key)
 	if err != nil || !found {
 		return SyncEntryView{}, found, err
 	}
@@ -625,7 +627,7 @@ func (m *syncManager) Create(ctx context.Context, input SyncEntryInput) (SyncEnt
 	if err != nil {
 		return SyncEntryView{}, false, err
 	}
-	record := store.BoardSyncEntryRecord{
+	record := boardconfigstore.SyncEntryRecord{
 		TenantID: m.tenant, Key: input.Key, Platform: input.Platform,
 		SecretRef: secretRef, Settings: input.Settings, Routes: input.Routes,
 		StartChannels: input.StartChannels, Enabled: enabled,
@@ -644,7 +646,7 @@ func (m *syncManager) Create(ctx context.Context, input SyncEntryInput) (SyncEnt
 			return SyncEntryView{}, false, err
 		}
 	}
-	created, err := m.store.CreateBoardSyncEntry(ctx, record)
+	created, err := m.entries.Create(ctx, record)
 	if err != nil {
 		return SyncEntryView{}, false, syncEntryStoreError(err)
 	}
@@ -656,7 +658,7 @@ func (m *syncManager) Create(ctx context.Context, input SyncEntryInput) (SyncEnt
 		// The keel row and the board's local row are two stores. Do not leave a
 		// configuration row whose board half was never written: remove the keel
 		// row and answer 503 so the operator can retry.
-		if _, delErr := m.store.DeleteBoardSyncEntry(ctx, m.tenant, created.Key); delErr != nil {
+		if _, delErr := m.entries.Delete(ctx, m.tenant, created.Key); delErr != nil {
 			m.logger.Error("board sync entry rollback failed after a board sync store error",
 				"tenant", m.tenant, "key", created.Key, "error", delErr)
 		}
@@ -675,12 +677,12 @@ func (m *syncManager) Create(ctx context.Context, input SyncEntryInput) (SyncEnt
 func (m *syncManager) Update(ctx context.Context, key string, patch SyncEntryPatch) (SyncEntryView, bool, bool, error) {
 	m.stateMu.Lock()
 	defer m.stateMu.Unlock()
-	current, found, err := m.store.GetBoardSyncEntry(ctx, m.tenant, key)
+	current, found, err := m.entries.Get(ctx, m.tenant, key)
 	if err != nil {
 		return SyncEntryView{}, false, false, syncEntryStoreError(err)
 	}
 	if !found {
-		return SyncEntryView{}, false, false, store.ErrBoardSyncEntryMissing
+		return SyncEntryView{}, false, false, boardconfigstore.ErrSyncEntryMissing
 	}
 	patchSecretRef, err := patch.secretRef()
 	if err != nil {
@@ -735,7 +737,7 @@ func (m *syncManager) Update(ctx context.Context, key string, patch SyncEntryPat
 			m.gauge.set(boardsync.Key(current.Key), status)
 			return viewOf(current, status), true, false, nil
 		}
-		updated, err := m.store.SetBoardSyncEntryEnabled(ctx, m.tenant, key, false)
+		updated, err := m.entries.SetEnabled(ctx, m.tenant, key, false)
 		if err != nil {
 			return SyncEntryView{}, false, false, syncEntryStoreError(err)
 		}
@@ -755,7 +757,7 @@ func (m *syncManager) Update(ctx context.Context, key string, patch SyncEntryPat
 	updated := current
 	if !current.Enabled {
 		var err error
-		updated, err = m.store.SetBoardSyncEntryEnabled(ctx, m.tenant, key, true)
+		updated, err = m.entries.SetEnabled(ctx, m.tenant, key, true)
 		if err != nil {
 			return SyncEntryView{}, false, false, syncEntryStoreError(err)
 		}
@@ -780,7 +782,7 @@ func (m *syncManager) Update(ctx context.Context, key string, patch SyncEntryPat
 		// The worker failed to start after the entry was enabled. Disable both
 		// the row and the desired flag, so a retry can try again cleanly and the
 		// platform never believes a dead worker is serving.
-		_, _ = m.store.SetBoardSyncEntryEnabled(ctx, m.tenant, key, false)
+		_, _ = m.entries.SetEnabled(ctx, m.tenant, key, false)
 		_ = upsertSyncStoreEntry(ctx, m.syncdb, m.tenant.String(), updated.Key, effectiveStoredPlatform(updated), false, m.logger)
 		return SyncEntryView{}, false, false, fmt.Errorf("%w: start workers: %v", errSyncEntryUnavailable, err)
 	}
@@ -791,11 +793,11 @@ func (m *syncManager) Update(ctx context.Context, key string, patch SyncEntryPat
 // structuralUpdate applies a rotation/route/settings change. The old provider
 // must stop before the response: the durable row is disabled and any failure is
 // surfaced, never reported as a successful live change.
-func (m *syncManager) structuralUpdate(ctx context.Context, current, next store.BoardSyncEntryRecord) (SyncEntryView, bool, bool, error) {
+func (m *syncManager) structuralUpdate(ctx context.Context, current, next boardconfigstore.SyncEntryRecord) (SyncEntryView, bool, bool, error) {
 	if err := m.validateProviderConfig(ctx, next); err != nil {
 		return SyncEntryView{}, false, false, err
 	}
-	updated, err := m.store.UpdateBoardSyncEntry(ctx, next, current.Revision)
+	updated, err := m.entries.Update(ctx, next, current.Revision)
 	if err != nil {
 		return SyncEntryView{}, false, false, syncEntryStoreError(err)
 	}
@@ -817,7 +819,7 @@ func (m *syncManager) structuralUpdate(ctx context.Context, current, next store.
 // validateProviderConfig builds the provider without I/O when the credentials
 // happen to be configured. A missing credential is not a 400 (the operator may
 // be about to store it); a malformed platform setting is.
-func (m *syncManager) validateProviderConfig(ctx context.Context, record store.BoardSyncEntryRecord) error {
+func (m *syncManager) validateProviderConfig(ctx context.Context, record boardconfigstore.SyncEntryRecord) error {
 	if err := validateProviderEndpoints(record, m.providerHosts); err != nil {
 		return err
 	}
@@ -838,7 +840,7 @@ func (m *syncManager) validateProviderConfig(ctx context.Context, record store.B
 
 // routeStatus resolves the view fields for an entry's static routes. A read
 // failure is a not-ready status, never a silent "ready".
-func (m *syncManager) routeStatus(ctx context.Context, record store.BoardSyncEntryRecord) (bool, string) {
+func (m *syncManager) routeStatus(ctx context.Context, record boardconfigstore.SyncEntryRecord) (bool, string) {
 	report, err := checkRouteACL(ctx, m.store, m.board, m.tenant, record.Routes)
 	if err != nil || !report.Ready() {
 		issue := report.Error()
@@ -850,7 +852,7 @@ func (m *syncManager) routeStatus(ctx context.Context, record store.BoardSyncEnt
 	return true, ""
 }
 
-func (m *syncManager) decorateView(ctx context.Context, record store.BoardSyncEntryRecord, view SyncEntryView) SyncEntryView {
+func (m *syncManager) decorateView(ctx context.Context, record boardconfigstore.SyncEntryRecord, view SyncEntryView) SyncEntryView {
 	view.RoutesReady, view.RouteIssue = m.routeStatus(ctx, record)
 	return view
 }
@@ -858,7 +860,7 @@ func (m *syncManager) decorateView(ctx context.Context, record store.BoardSyncEn
 // credentialStatus resolves the entry's credential roles now, without
 // rendering a value. A malformed document or unavailable store is invalid or
 // missing, never "configured".
-func (m *syncManager) credentialStatus(ctx context.Context, record store.BoardSyncEntryRecord) CredentialStatus {
+func (m *syncManager) credentialStatus(ctx context.Context, record boardconfigstore.SyncEntryRecord) CredentialStatus {
 	if err := validateSyncEntry(&record); err != nil {
 		return CredentialInvalid
 	}
@@ -884,7 +886,7 @@ func (m *syncManager) BridgeSecret(tenant string, key boardsync.Key) (boardsync.
 	return bridgeSecretFunc(m.bridgeSecrets)(tenant, key)
 }
 
-func (m *syncManager) auditEntry(ctx context.Context, kind string, record store.BoardSyncEntryRecord, status CredentialStatus) {
+func (m *syncManager) auditEntry(ctx context.Context, kind string, record boardconfigstore.SyncEntryRecord, status CredentialStatus) {
 	if m.audit == nil {
 		return
 	}
@@ -900,7 +902,7 @@ func (m *syncManager) auditEntry(ctx context.Context, kind string, record store.
 	}
 }
 
-func cloneEntryRecord(record store.BoardSyncEntryRecord) store.BoardSyncEntryRecord {
+func cloneEntryRecord(record boardconfigstore.SyncEntryRecord) boardconfigstore.SyncEntryRecord {
 	record.SecretRef = cloneStringMap(record.SecretRef)
 	record.Routes = cloneStringMap(record.Routes)
 	record.StartChannels = append([]string(nil), record.StartChannels...)
@@ -921,7 +923,7 @@ func cloneStringMap(value map[string]string) map[string]string {
 
 // sameEntryDocument compares the fields a provider/worker construction reads.
 // Enabled is deliberately not part of it: a toggle is not a rebuild.
-func sameEntryDocument(a, b store.BoardSyncEntryRecord) bool {
+func sameEntryDocument(a, b boardconfigstore.SyncEntryRecord) bool {
 	if a.Platform != b.Platform || a.Key != b.Key {
 		return false
 	}

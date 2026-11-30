@@ -30,6 +30,9 @@ import (
 	"github.com/jixoai/keel-board/storage"
 	boardstore "github.com/jixoai/keel-board/store"
 	boardsyncstore "github.com/jixoai/keel-board/syncstore"
+
+	"github.com/jixoai/keel/internal/boardconfigstore"
+	"github.com/jixoai/keel/internal/pluginstorage"
 )
 
 // ErrUnsupported is the board storage contract's typed refusal. It is
@@ -125,7 +128,11 @@ type boardStorage struct {
 	sync       SyncStorage
 	audit      AuditStorage
 	automation AutomationStorage
-	closeOnce  sync.Once
+	// config is the board namespace adapter; provider owns the namespace when
+	// the mount opened it (nil when a caller injected BoardNamespace).
+	config    *boardconfigstore.Store
+	provider  pluginstorage.Provider
+	closeOnce sync.Once
 }
 
 // Close releases every opened store in reverse dependency order. It is safe on
@@ -135,6 +142,9 @@ func (s *boardStorage) Close() {
 		return
 	}
 	s.closeOnce.Do(func() {
+		if s.provider != nil {
+			_ = s.provider.Close()
+		}
 		if s.automation != nil {
 			s.automation.Close()
 		}
@@ -508,6 +518,68 @@ func validateSQLiteBusyTimeout(value time.Duration) error {
 		return invalidStorageConfig("SQLiteBusyTimeout must be a whole number of milliseconds and at least 1ms (SQLite busy_timeout is milliseconds)")
 	}
 	return nil
+}
+
+// openBoardNamespace opens the board-owned configuration namespace. The board
+// namespace lives beside the board database (the board's PostgreSQL schema when
+// one is configured, the board's SQLite file), but it is opened through the
+// storage plugin: the core catalog does not carry board_tenant_* rows, and the
+// core store handle is never used for them.
+//
+// A caller may inject a namespace (test seam or a process that already opened
+// the board namespace); the mount then does not own/close it.
+func openBoardNamespace(ctx context.Context, opts Options, selection storageSelection) (*boardconfigstore.Store, pluginstorage.Provider, error) {
+	if opts.BoardNamespace != nil {
+		entries, err := boardconfigstore.New(opts.BoardNamespace)
+		if err != nil {
+			return nil, nil, err
+		}
+		return entries, nil, nil
+	}
+	defs := []pluginstorage.Definition{boardconfigstore.Definition()}
+	var (
+		provider pluginstorage.Provider
+		err      error
+	)
+	switch selection.backend {
+	case BackendPostgres:
+		pg := pluginstorage.PostgresConfig{DSN: selection.dsn}
+		if selection.schema != "" {
+			// Share the board adapter's schema when the deployment names one;
+			// otherwise the definition owns a dedicated keel_board schema (the
+			// host catalog's public schema must not carry plugin rows).
+			pg.Schemas = map[pluginstorage.NamespaceName]string{
+				pluginstorage.NamespaceBoard: selection.schema,
+			}
+		}
+		provider, err = pluginstorage.NewPostgres(pg, defs)
+	case BackendSQLite:
+		provider, err = pluginstorage.NewSQLite(pluginstorage.SQLiteConfig{
+			Paths: map[pluginstorage.NamespaceName]string{
+				pluginstorage.NamespaceBoard: selection.sqlitePath,
+			},
+			BusyTimeout: selection.sqliteBusyTimeout,
+			// The board adapter owns this file with synchronous=FULL; keep the
+			// configuration rows on the same durability profile.
+			Synchronous: "FULL",
+		}, defs)
+	default:
+		return nil, nil, fmt.Errorf("boardintegration: unexpected board storage backend %q", selection.backend)
+	}
+	if err != nil {
+		return nil, nil, fmt.Errorf("boardintegration: open board namespace: %w", err)
+	}
+	ns, err := provider.Open(ctx, pluginstorage.NamespaceBoard)
+	if err != nil {
+		_ = provider.Close()
+		return nil, nil, fmt.Errorf("boardintegration: open board namespace: %w", err)
+	}
+	entries, err := boardconfigstore.New(ns)
+	if err != nil {
+		_ = provider.Close()
+		return nil, nil, err
+	}
+	return entries, provider, nil
 }
 
 // preflightStorage checks the selected profile against the adapter's declared

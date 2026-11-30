@@ -8,14 +8,14 @@ import (
 
 	boardsync "github.com/jixoai/keel-board/sync"
 	syncstore "github.com/jixoai/keel-board/syncstore"
-	"github.com/jixoai/keel/internal/store"
+	"github.com/jixoai/keel/internal/boardconfigstore"
 )
 
 // TestSyncHealthFromBoardStore proves the mount exposes board v0.1.2's measured
 // targets, lag and 24h failure count instead of a client-side guess.
 func TestSyncHealthFromBoardStore(t *testing.T) {
 	env := newTestEnvBefore(t, nil, func(env *testEnv) {
-		_, err := env.st.CreateBoardSyncEntry(context.Background(), store.BoardSyncEntryRecord{
+		_, err := env.entries.Create(context.Background(), boardconfigstore.SyncEntryRecord{
 			TenantID: env.tenant, Key: "slack", Platform: "slack",
 			SecretRef: map[string]string{"signingSecret": "MISSING_SIGNING"}, Enabled: true,
 		})

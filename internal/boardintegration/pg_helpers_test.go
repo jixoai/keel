@@ -18,6 +18,8 @@ import (
 	"github.com/jixoai/keel/internal/access"
 	"github.com/jixoai/keel/internal/accesswire"
 	"github.com/jixoai/keel/internal/auth"
+	"github.com/jixoai/keel/internal/boardconfigstore"
+	"github.com/jixoai/keel/internal/pluginstorage"
 
 	"github.com/jixoai/keel-board/pgadapter/logstore"
 	"github.com/jixoai/keel-board/protocol"
@@ -39,6 +41,7 @@ type testEnv struct {
 	tenant   uuid.UUID
 	other    uuid.UUID
 	st       *keelstore.Store
+	entries  *boardconfigstore.Store
 	bridge   *accesswire.Bridge
 	surf     *Surface
 	options  Options
@@ -163,10 +166,13 @@ func newTestEnvBefore(t *testing.T, mutate func(*Options), before func(*testEnv)
 	}
 	env.boardDSN = options.DSN
 	env.options = options
+	// Every board test uses the board namespace it opened explicitly: the
+	// entries it seeds before New must be the entries the mount reads.
+	env.openBoardConfig(t)
 	if before != nil {
 		before(env)
 	}
-	surface, err := New(ctx, options)
+	surface, err := New(ctx, env.options)
 	if err != nil {
 		t.Fatalf("board surface: %v", err)
 	}
@@ -183,6 +189,40 @@ func newTestEnvBefore(t *testing.T, mutate func(*Options), before func(*testEnv)
 		_, _ = st.Pool().Exec(dropCtx, "DROP SCHEMA IF EXISTS "+quoteIdent(env.schema)+" CASCADE")
 	})
 	return env
+}
+
+// openBoardConfig opens the board storage namespace in the test's board
+// schema and injects it into Options. The fixture keeps ownership; the mount
+// does not close it.
+func (e *testEnv) openBoardConfig(t *testing.T) *boardconfigstore.Store {
+	t.Helper()
+	if e.entries != nil {
+		return e.entries
+	}
+	ctx := context.Background()
+	provider, err := pluginstorage.NewPostgres(pluginstorage.PostgresConfig{
+		DSN: e.dsn,
+		Schemas: map[pluginstorage.NamespaceName]string{
+			pluginstorage.NamespaceBoard: e.schema,
+		},
+	}, []pluginstorage.Definition{boardconfigstore.Definition()})
+	if err != nil {
+		t.Fatalf("new board namespace provider: %v", err)
+	}
+	ns, err := provider.Open(ctx, pluginstorage.NamespaceBoard)
+	if err != nil {
+		_ = provider.Close()
+		t.Fatalf("open board namespace: %v", err)
+	}
+	entries, err := boardconfigstore.New(ns)
+	if err != nil {
+		_ = provider.Close()
+		t.Fatalf("new board config store: %v", err)
+	}
+	e.entries = entries
+	e.options.BoardNamespace = ns
+	t.Cleanup(func() { _ = provider.Close() })
+	return entries
 }
 
 // seedChannel provisions a board channel before Surface.New: it writes the

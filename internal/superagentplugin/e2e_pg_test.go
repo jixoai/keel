@@ -40,7 +40,7 @@ func TestBoardTaskToTicketToBoardWriteback(t *testing.T) {
 		t.Fatalf("open keel store: %v", err)
 	}
 	t.Cleanup(keelStore.Close)
-	domain, err := superagentstore.New(keelStore.ControlDB())
+	domain, err := openDomain(t, dsn)
 	if err != nil {
 		t.Fatalf("new superagent store: %v", err)
 	}
@@ -139,7 +139,7 @@ func TestWriterImportDoesNotReimportItsOwnProjection(t *testing.T) {
 		t.Fatalf("open keel store: %v", err)
 	}
 	t.Cleanup(keelStore.Close)
-	domain, err := superagentstore.New(keelStore.ControlDB())
+	domain, err := openDomain(t, dsn)
 	if err != nil {
 		t.Fatalf("new superagent store: %v", err)
 	}
@@ -270,7 +270,7 @@ func TestImportedBoardTaskDispatchesWorkerSession(t *testing.T) {
 		t.Fatalf("open keel store: %v", err)
 	}
 	t.Cleanup(keelStore.Close)
-	domain, err := superagentstore.New(keelStore.ControlDB())
+	domain, err := openDomain(t, dsn)
 	if err != nil {
 		t.Fatalf("new superagent store: %v", err)
 	}

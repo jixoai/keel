@@ -6,10 +6,12 @@ import (
 	"testing"
 )
 
-// TestPluginSplitSchemaIsBreaking pins the change's storage cutover: the old
-// collab_* / board_links names are gone, the superagent plugin owns
-// superagent_*; the platform owns plugin_state/config/dependency. There is no
-// compatibility view and no dual-write table.
+// TestPluginSplitSchemaIsBreaking pins the storage cutover: the old collab_* /
+// board_links names are gone, the plugin platform owns
+// plugin_state/config/dependency, and the board/superagent domain tables are no
+// longer part of this catalog. They moved to their own storage namespaces
+// (internal/pluginstorage); a core migration that re-created them would give a
+// plugin a second, host-owned path.
 func TestPluginSplitSchemaIsBreaking(t *testing.T) {
 	dsn := os.Getenv("KEEL_TEST_DSN")
 	if dsn == "" {
@@ -36,11 +38,22 @@ func TestPluginSplitSchemaIsBreaking(t *testing.T) {
 			t.Fatalf("legacy table %s still exists", legacy)
 		}
 	}
-	for _, owned := range []string{
+	for _, moved := range []string{
 		"superagent_work_items", "superagent_assignments", "superagent_worker_reports",
 		"superagent_attentions", "superagent_links", "superagent_subscriptions",
 		"superagent_source_cursors", "superagent_source_events", "superagent_outbox",
 		"superagent_session_index", "superagent_board_links",
+		"board_tenant_sync_entries", "board_tenant_blob_keys",
+	} {
+		var present bool
+		if err := st.pool.QueryRow(ctx, `SELECT to_regclass($1) IS NOT NULL`, moved).Scan(&present); err != nil {
+			t.Fatalf("lookup %s: %v", moved, err)
+		}
+		if present {
+			t.Fatalf("plugin-namespace table %s is still created in the core catalog", moved)
+		}
+	}
+	for _, owned := range []string{
 		"plugin_state", "plugin_config", "plugin_dependency",
 	} {
 		var present bool
@@ -56,11 +69,18 @@ func TestPluginSplitSchemaIsBreaking(t *testing.T) {
 		listed[table] = true
 	}
 	for _, table := range []string{
-		"superagent_work_items", "superagent_board_links",
 		"plugin_state", "plugin_config", "plugin_dependency",
 	} {
 		if !listed[table] {
 			t.Fatalf("%s is missing from rlsTenantTables", table)
+		}
+	}
+	for _, table := range []string{
+		"superagent_work_items", "superagent_board_links",
+		"board_tenant_sync_entries", "board_tenant_blob_keys",
+	} {
+		if listed[table] {
+			t.Fatalf("%s is still listed in the core rlsTenantTables", table)
 		}
 	}
 }

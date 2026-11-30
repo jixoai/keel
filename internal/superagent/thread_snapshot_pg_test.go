@@ -12,7 +12,6 @@ import (
 	"github.com/jixoai/keel/internal/collab"
 	"github.com/jixoai/keel/internal/store"
 	"github.com/jixoai/keel/internal/superagent"
-	"github.com/jixoai/keel/internal/superagentstore"
 )
 
 // TestIssueUpdateSnapshotIsDurableAcrossRestart is the P1 regression for the
@@ -39,7 +38,7 @@ func TestIssueUpdateSnapshotIsDurableAcrossRestart(t *testing.T) {
 	}
 	build := func(st *store.Store) (*superagent.Orchestrator, *recordingSink, *superagent.FixtureSource) {
 		t.Helper()
-		domain, err := superagentstore.New(st.ControlDB())
+		domain, err := openDomain(t, dsn)
 		if err != nil {
 			t.Fatalf("new superagent store: %v", err)
 		}
@@ -67,7 +66,7 @@ func TestIssueUpdateSnapshotIsDurableAcrossRestart(t *testing.T) {
 
 	// First process: accept the ticket and deliver one real edit.
 	st1 := openStore()
-	d1, err := superagentstore.New(st1.ControlDB())
+	d1, err := openDomain(t, dsn)
 	if err != nil {
 		t.Fatalf("new first superagent store: %v", err)
 	}
@@ -107,7 +106,7 @@ func TestIssueUpdateSnapshotIsDurableAcrossRestart(t *testing.T) {
 	// reset so the new in-memory fixture starts at zero; the durable seen-event
 	// log makes any replay harmless and the new event ids are what matter.
 	st2 := openStore()
-	d2, err := superagentstore.New(st2.ControlDB())
+	d2, err := openDomain(t, dsn)
 	if err != nil {
 		t.Fatalf("new second superagent store: %v", err)
 	}
@@ -179,7 +178,7 @@ func TestPendingFollowUpSurvivesRestart(t *testing.T) {
 	}
 	build := func(st *store.Store, launcher *fakeLauncher, now func() time.Time) (*superagent.Orchestrator, *recordingSink, *superagent.FixtureSource) {
 		t.Helper()
-		domain, err := superagentstore.New(st.ControlDB())
+		domain, err := openDomain(t, dsn)
 		if err != nil {
 			t.Fatalf("new superagent store: %v", err)
 		}
@@ -213,7 +212,7 @@ func TestPendingFollowUpSurvivesRestart(t *testing.T) {
 	}
 
 	st1 := openStore()
-	d1, err := superagentstore.New(st1.ControlDB())
+	d1, err := openDomain(t, dsn)
 	if err != nil {
 		t.Fatalf("new first superagent store: %v", err)
 	}
@@ -273,7 +272,7 @@ func TestPendingFollowUpSurvivesRestart(t *testing.T) {
 	// Restart: new store handle, new orchestrator, launcher recovered. The
 	// pending entry must still be in the ticket document and deliverable.
 	st2 := openStore()
-	d2, err := superagentstore.New(st2.ControlDB())
+	d2, err := openDomain(t, dsn)
 	if err != nil {
 		t.Fatalf("new second superagent store: %v", err)
 	}

@@ -21,6 +21,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jixoai/keel/internal/blob"
+	"github.com/jixoai/keel/internal/boardconfigstore"
 	"github.com/jixoai/keel/internal/store"
 
 	boardblob "github.com/jixoai/keel-board/blob"
@@ -29,6 +30,7 @@ import (
 // keelBlobs implements boardblob.Store.
 type keelBlobs struct {
 	store    *store.Store
+	entries  *boardconfigstore.Store
 	reader   *blob.Reader
 	uploader *blob.Uploader
 
@@ -36,13 +38,14 @@ type keelBlobs struct {
 	tenants map[string]uuid.UUID
 }
 
-func newKeelBlobs(st *store.Store, casDir string) *keelBlobs {
-	if st == nil {
+func newKeelBlobs(st *store.Store, entries *boardconfigstore.Store, casDir string) *keelBlobs {
+	if st == nil || entries == nil {
 		return nil
 	}
 	return &keelBlobs{
-		store:  st,
-		reader: blob.NewReaderWithCAS(st, 256, 4, casDir),
+		store:   st,
+		entries: entries,
+		reader:  blob.NewReaderWithCAS(st, 256, 4, casDir),
 		uploader: &blob.Uploader{
 			Store: st, CASDir: casDir, TempDir: "",
 			// Board attachments are bounded by the board's own 25 MiB limit;
@@ -64,7 +67,7 @@ func (b *keelBlobs) Put(ctx context.Context, key string, data []byte, contentTyp
 	if err != nil {
 		return err
 	}
-	return b.store.PutBoardBlobKey(ctx, store.BoardBlobKey{
+	return b.entries.PutBlobKey(ctx, boardconfigstore.BlobKey{
 		Key: key, TenantID: tenantID, BlobID: meta.BlobID,
 		ContentType: contentType, Size: meta.Size,
 	})
@@ -120,24 +123,24 @@ func (b *keelBlobs) Delete(ctx context.Context, key string) error {
 	if err != nil || !found {
 		return err
 	}
-	_, _, err = b.store.DeleteBoardBlobKey(ctx, mapping.Key)
+	_, _, err = b.entries.DeleteBlobKey(ctx, mapping.Key)
 	return err
 }
 
 // mappingForKey reads a translation row only when the key's tenant segment
 // matches the row's tenant. The key is otherwise opaque; this is the tenant
 // predicate the board's key-addressed interface cannot supply.
-func (b *keelBlobs) mappingForKey(ctx context.Context, key string) (store.BoardBlobKey, bool, error) {
-	mapping, found, err := b.store.GetBoardBlobKey(ctx, key)
+func (b *keelBlobs) mappingForKey(ctx context.Context, key string) (boardconfigstore.BlobKey, bool, error) {
+	mapping, found, err := b.entries.GetBlobKey(ctx, key)
 	if err != nil || !found {
 		return mapping, found, err
 	}
 	hash, err := tenantHashFromKey(key)
 	if err != nil {
-		return store.BoardBlobKey{}, false, nil
+		return boardconfigstore.BlobKey{}, false, nil
 	}
 	if hashTenant(mapping.TenantID) != hash {
-		return store.BoardBlobKey{}, false, nil
+		return boardconfigstore.BlobKey{}, false, nil
 	}
 	return mapping, true, nil
 }

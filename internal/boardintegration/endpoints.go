@@ -12,12 +12,12 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/jixoai/keel/internal/store"
+	"github.com/jixoai/keel/internal/boardconfigstore"
 )
 
 // validateProviderEndpoints checks the platform settings' custom base URLs.
 // Empty URLs keep the adapter's built-in endpoint and are always accepted.
-func validateProviderEndpoints(record store.BoardSyncEntryRecord, allowed []string) error {
+func validateProviderEndpoints(record boardconfigstore.SyncEntryRecord, allowed []string) error {
 	settings, err := parsePlatformSettings(record.Platform, record.Settings)
 	if err != nil {
 		return err

@@ -19,7 +19,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jixoai/keel/internal/store"
+	"github.com/jixoai/keel/internal/boardconfigstore"
 
 	"github.com/jixoai/keel-board/protocol"
 	boardsync "github.com/jixoai/keel-board/sync"
@@ -131,7 +131,7 @@ type SyncEntryResult struct {
 	PendingRestart  bool          `json:"pendingRestart,omitempty"`
 }
 
-func viewOf(record store.BoardSyncEntryRecord, status CredentialStatus) SyncEntryView {
+func viewOf(record boardconfigstore.SyncEntryRecord, status CredentialStatus) SyncEntryView {
 	settings := record.Settings
 	if len(settings) == 0 {
 		settings = json.RawMessage("{}")
@@ -185,7 +185,7 @@ func parseSyncEntryPatch(body []byte) (SyncEntryPatch, error) {
 // validateSyncEntry checks an entry document without touching the secret store
 // or the network. It fills defaults (routes/start channels/secretRef maps) and
 // returns a normalized record.
-func validateSyncEntry(record *store.BoardSyncEntryRecord) error {
+func validateSyncEntry(record *boardconfigstore.SyncEntryRecord) error {
 	record.Key = strings.TrimSpace(record.Key)
 	record.Platform = strings.ToLower(strings.TrimSpace(record.Platform))
 	if !boardsync.Key(record.Key).Valid() {
@@ -374,7 +374,7 @@ func validateBridgeURL(raw string) error {
 // buildSyncProvider resolves the credentials and constructs the adapter. A
 // credential or configuration failure returns a status and an error whose text
 // never contains a credential value.
-func buildSyncProvider(ctx context.Context, tenantID uuid.UUID, record store.BoardSyncEntryRecord, resolver SecretResolver) (boardsync.Provider, credentialReport, error) {
+func buildSyncProvider(ctx context.Context, tenantID uuid.UUID, record boardconfigstore.SyncEntryRecord, resolver SecretResolver) (boardsync.Provider, credentialReport, error) {
 	report := resolver.resolveEntryCredential(ctx, tenantID, record.Platform, record.SecretRef)
 	if report.Status != CredentialConfigured {
 		return nil, report, fmt.Errorf("credential %s: %s", report.Status, strings.Join(append(append([]string(nil), report.Missing...), report.Invalid...), ","))

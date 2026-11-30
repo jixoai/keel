@@ -17,7 +17,7 @@ import (
 	"time"
 
 	"github.com/jixoai/keel/internal/access"
-	keelstore "github.com/jixoai/keel/internal/store"
+	"github.com/jixoai/keel/internal/boardconfigstore"
 
 	boardsync "github.com/jixoai/keel-board/sync"
 	"github.com/jixoai/keel-board/sync/slack"
@@ -47,14 +47,14 @@ func (e *testEnv) addSlackEntryWithAPI(t *testing.T, enabled bool, apiBase strin
 	if _, err := e.st.PutTenantSecret(ctx, e.tenant, "SLACK_BOT", []byte(testSlackToken), e.box); err != nil {
 		t.Fatalf("put bot secret: %v", err)
 	}
-	record := keelstore.BoardSyncEntryRecord{
+	record := boardconfigstore.SyncEntryRecord{
 		TenantID: e.tenant, Key: "slack", Platform: "slack", Enabled: enabled,
 		SecretRef:     map[string]string{"signingSecret": "SLACK_SIGNING", "botToken": "SLACK_BOT"},
 		Settings:      mustRawJSON(map[string]any{"botUserId": "U_APP", "botId": "B_APP", "apiBaseUrl": apiBase}),
 		Routes:        map[string]string{"C0SUPPORT": "support"},
 		StartChannels: []string{"C0SUPPORT"},
 	}
-	if _, err := e.st.CreateBoardSyncEntry(ctx, record); err != nil {
+	if _, err := e.entries.Create(ctx, record); err != nil {
 		t.Fatalf("create sync entry: %v", err)
 	}
 }
@@ -329,7 +329,7 @@ func TestSyncConcurrentRotationAndEnable(t *testing.T) {
 		}(i)
 	}
 	wg.Wait()
-	record, found, err := env.st.GetBoardSyncEntry(context.Background(), env.tenant, "slack")
+	record, found, err := env.entries.Get(context.Background(), env.tenant, "slack")
 	if err != nil || !found {
 		t.Fatalf("final entry = %+v/%v/%v", record, found, err)
 	}

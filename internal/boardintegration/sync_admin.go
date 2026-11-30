@@ -24,7 +24,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jixoai/keel/internal/access"
 	"github.com/jixoai/keel/internal/accesswire"
-	"github.com/jixoai/keel/internal/store"
+	"github.com/jixoai/keel/internal/boardconfigstore"
 
 	boardsync "github.com/jixoai/keel-board/sync"
 )
@@ -318,11 +318,11 @@ func writeEntryError(w http.ResponseWriter, err error) {
 		return
 	}
 	switch {
-	case errors.Is(err, store.ErrBoardSyncEntryExists):
+	case errors.Is(err, boardconfigstore.ErrSyncEntryExists):
 		writeAdminError(w, http.StatusConflict, "already_exists", "a sync connection with that key already exists")
-	case errors.Is(err, store.ErrBoardSyncEntryMissing):
+	case errors.Is(err, boardconfigstore.ErrSyncEntryMissing):
 		writeAdminError(w, http.StatusNotFound, "not_found", "no such sync connection")
-	case errors.Is(err, store.ErrBoardSyncEntryConflict):
+	case errors.Is(err, boardconfigstore.ErrSyncEntryConflict):
 		writeAdminError(w, http.StatusConflict, "revision_conflict", "the entry changed; re-read and retry")
 	default:
 		writeAdminError(w, http.StatusBadRequest, "invalid", err.Error())

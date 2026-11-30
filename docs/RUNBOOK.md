@@ -170,8 +170,9 @@ export KEEL_BOARD_FILE_TIMEOUT=10s   # 可选；单个入站文件下载超时
 - **RLS 双设置边界**：keel 既有表用 `app.tenant_id`；board 表用 `keel.tenant_id`，且
   **不**注册进 keel 的 `rlsTenantTables`。两套 policy 不互相覆盖；board 查询由 board 自己的
   连接设置 tenant，未设置时匹配零行（fail closed）。keel 侧的 sync entry 配置表
-  `board_tenant_sync_entries` 与附件映射 `board_tenant_blob_keys` 是普通 tenant 表，已注册
-  进 keel 的 RLS。
+  `board_tenant_sync_entries` 与附件映射 `board_tenant_blob_keys` 属于 board storage
+  namespace（独立 schema/文件），使用 keel 的 `app.tenant_id` policy + operator bypass；
+  它们不再属于 core catalog，也不在 core 的 `rlsTenantTables` 中。
 - board 的 DSN 建议使用**非超级用户**角色（拥有 board 表即可；`FORCE RLS` 对 owner 生效，
   超级用户/`BYPASSRLS` 总是绕过 RLS）。`keel serve` 启动时会检查该角色并 warn（不阻断）。
   专用库/角色用 `KEEL_BOARD_DSN`；单库单租户也需显式设
@@ -190,9 +191,10 @@ export KEEL_BOARD_FILE_TIMEOUT=10s   # 可选；单个入站文件下载超时
   cluster profile（默认）会在文件创建前以 `storage.ErrUnsupported: cross_process_leases`
   拒绝。SQLite driver 仅在 `go build -tags keel_board_sqlite` 的二进制中链接；默认
   PostgreSQL 构建不增加该依赖。
-- **SQLite 数据边界**：SQLite 只承载 board 域数据（event log、sync 队列、audit、
-  automation）。附件字节仍走 keel blob store；sync entry/凭据配置仍在 keel PostgreSQL 的
-  `board_tenant_sync_entries` / `tenant_secrets`，不会复制进 SQLite 文件。
+- **SQLite 数据边界**：SQLite 承载 board 域数据（event log、sync 队列、audit、
+  automation）与 board storage namespace 的配置表（`board_tenant_sync_entries` /
+  `board_tenant_blob_keys`）。附件字节仍走 keel blob store；凭据仍在 keel 的
+  `tenant_secrets`。
 - **SQLite 备份/checkpoint**：运行中优先 `sqlite3 board.db ".backup '/backup/board.db'"` 或
   `VACUUM INTO`；冷备先停进程，再复制 `board.db`（若残留 `-wal`/`-shm`，三者一起复制）。
   目录用 0700、文件 0600；不要对 live 数据库裸 `cp`。完整说明见 board v0.2.0
@@ -253,7 +255,7 @@ export KEEL_BOARD_FILE_TIMEOUT=10s   # 可选；单个入站文件下载超时
   不读 body、不写 inbox。`board.sync.enabled=false`：核心 board 可用，`/v1/board/sync/*`、
   `/v1/board/sources/*` 与 webhook/bridge 返回 404 `sync_disabled`。
 - 开关按请求读取（5s 缓存），关闭即时生效；打开 sync 需要重启装载 entry（`keel serve`
-  启动时读取 `board_tenant_sync_entries`）。
+  启动时从 board storage namespace 读取 `board_tenant_sync_entries`）。
 - sync entry 固定属于部署租户（`KEEL_SERVE_TENANT`）：`/webhooks/{key}` 没有 tenant 段，
   其他租户的 manage 调用在管理路由上返回 404，避免存下永远收不到平台事件的 entry。
 - entry 只存 `secret_ref`（role → tenant secret 名称）；secret 值用
@@ -342,14 +344,16 @@ export KEEL_SECRET_KEY='…'     # 必填；缺失时 board 投影 fail closed�
 ```
 
 - 插件边界：`keel.board` 拥有 task/channel/thread 与 board 存储，暴露
-  `boardplugin.Service`；`keel.superagent` 声明 `requires: [board]`，自有 `superagent_*`
-  表与 `superagent_board_links`，board 缺失/禁用时 `PENDING`。旧镜像/命令桥已删除
+  `boardplugin.Service`；`keel.superagent` 声明 `requires: [board]`，自有 storage
+  namespace 承载 `superagent_*` 表与 `superagent_board_links`（不再借用宿主
+  `ControlDB()`），board 缺失/禁用时 `PENDING`。旧镜像/命令桥已删除
   （破坏性变更），互不 import 由 `internal/architecture` 门禁守住。
 - 方向：superagent → board 只写投影 + board task → ticket 导入。Ticket→任务线程、
   Assignment→claim（lease 900s，按 assignment 心跳续期）、Attention→blocked
   （`needs_input`/`awaiting_approval`）、report→回复；可执行的 board 任务经 board 服务导入为
   ticket，再由常规 dispatch 创建带 worker session 的 assignment（不写无 session 的 open
-  assignment）。superagent 的 `superagent_*` 始终是真值，适配器只追加 board 事件。
+  assignment）。superagent namespace 中的 `superagent_*` 始终是真值，适配器只追加
+  board 事件。
 - 幂等：`superagent_board_links` 的 `(tenant, source, source_id, kind)` 唯一；重复同步/重启
   复用同一 task/回复；report_id / attention_id 是回复幂等键；claim token 由
   `HMAC-SHA256(KEEL_SECRET_KEY, "board-claim:v1:<tenant>:<assignment>:<session>")` 派生，服务端只存 hash。

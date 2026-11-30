@@ -17,7 +17,6 @@ import (
 	"github.com/jixoai/keel/internal/collab"
 	"github.com/jixoai/keel/internal/store"
 	"github.com/jixoai/keel/internal/superagent"
-	"github.com/jixoai/keel/internal/superagentstore"
 )
 
 // TestSuperagentFixtureEndToEnd is the local fixture E2E: real PostgreSQL,
@@ -38,7 +37,7 @@ func TestSuperagentFixtureEndToEnd(t *testing.T) {
 	}
 	t.Cleanup(st.Close)
 	tenant := uuid.New()
-	domain, err := superagentstore.New(st.ControlDB())
+	domain, err := openDomain(t, dsn)
 	if err != nil {
 		t.Fatalf("new superagent store: %v", err)
 	}

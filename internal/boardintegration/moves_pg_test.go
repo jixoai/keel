@@ -15,6 +15,7 @@ import (
 	boardlog "github.com/jixoai/keel-board/log"
 	"github.com/jixoai/keel-board/protocol"
 	"github.com/jixoai/keel/internal/auth"
+	"github.com/jixoai/keel/internal/boardconfigstore"
 	keelstore "github.com/jixoai/keel/internal/store"
 )
 
@@ -591,7 +592,7 @@ func TestBoardJSONErrorsAndSSESurviveAugmentation(t *testing.T) {
 
 func TestSyncEntriesMergeCredentialStatusAndUnknownLag(t *testing.T) {
 	env := newTestEnvBefore(t, nil, func(env *testEnv) {
-		_, err := env.st.CreateBoardSyncEntry(context.Background(), keelstore.BoardSyncEntryRecord{
+		_, err := env.entries.Create(context.Background(), boardconfigstore.SyncEntryRecord{
 			TenantID: env.tenant, Key: "slack", Platform: "slack",
 			SecretRef: map[string]string{"signingSecret": "MISSING_SIGNING"}, Enabled: true,
 		})

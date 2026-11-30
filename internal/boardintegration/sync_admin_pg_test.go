@@ -88,7 +88,7 @@ func TestSyncEntryAdminRoutes(t *testing.T) {
 
 	// Both stores carry the entry. The board store is the one the board's own
 	// GET entries/status routes read.
-	config, found, err := env.st.GetBoardSyncEntry(ctx, env.tenant, "slack")
+	config, found, err := env.entries.Get(ctx, env.tenant, "slack")
 	if err != nil || !found {
 		t.Fatalf("keel entry = %+v/%v/%v", config, found, err)
 	}

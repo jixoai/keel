@@ -11,7 +11,6 @@ import (
 	"github.com/jixoai/keel/internal/collab"
 	"github.com/jixoai/keel/internal/store"
 	"github.com/jixoai/keel/internal/superagent"
-	"github.com/jixoai/keel/internal/superagentstore"
 )
 
 // openPgStore is the shared real-PostgreSQL handle for the durability tests.
@@ -39,7 +38,7 @@ func TestAnswerProtocolIsDurableInPostgres(t *testing.T) {
 	tenant := uuid.New()
 	ownerSession := uuid.New()
 	st := openPgStore(t, ctx, dsn)
-	domain, err := superagentstore.New(st.ControlDB())
+	domain, err := openDomain(t, dsn)
 	if err != nil {
 		t.Fatalf("new superagent store: %v", err)
 	}
@@ -110,8 +109,7 @@ func TestAnswerProtocolIsDurableInPostgres(t *testing.T) {
 	}
 
 	// A second store handle is the restart/other-process read.
-	other := openPgStore(t, ctx, dsn)
-	otherDomain, err := superagentstore.New(other.ControlDB())
+	otherDomain, err := openDomain(t, dsn)
 	if err != nil {
 		t.Fatalf("new second superagent store: %v", err)
 	}
@@ -151,13 +149,11 @@ func TestWriterLeaseRejectsASecondProcess(t *testing.T) {
 	}
 	ctx := context.Background()
 	tenant := uuid.New()
-	first := openPgStore(t, ctx, dsn)
-	second := openPgStore(t, ctx, dsn)
-	firstDomain, err := superagentstore.New(first.ControlDB())
+	firstDomain, err := openDomain(t, dsn)
 	if err != nil {
 		t.Fatalf("new first superagent store: %v", err)
 	}
-	secondDomain, err := superagentstore.New(second.ControlDB())
+	secondDomain, err := openDomain(t, dsn)
 	if err != nil {
 		t.Fatalf("new second superagent store: %v", err)
 	}

@@ -58,6 +58,7 @@ import (
 	"github.com/jixoai/keel/internal/pluginpkg"
 	"github.com/jixoai/keel/internal/pluginpkg/builtin"
 	"github.com/jixoai/keel/internal/pluginruntime"
+	"github.com/jixoai/keel/internal/pluginstorage"
 	"github.com/jixoai/keel/internal/pluginstore/storeadapter"
 	"github.com/jixoai/keel/internal/provider"
 	"github.com/jixoai/keel/internal/quota"
@@ -1665,17 +1666,29 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 	if err != nil {
 		return nil, fmt.Errorf("super-agent config: %w", err)
 	}
-	// The superagent plugin owns its own domain store; the core store keeps the
-	// sessions/bots/auth facts. The supervisor is built inside the plugin's
+	// The superagent plugin owns its own storage namespace; the core store keeps
+	// the sessions/bots/auth facts. The supervisor is built inside the plugin's
 	// Start, after the board plugin published `board`, so a board that is
 	// absent or failed to start leaves superagent PENDING with no orchestrator,
-	// writer or HTTP/tool surface running. The domain store consumes the
-	// control-database contract handle and requires CrossProcessLeases (its
-	// writer lease is a session advisory lock), so an incapable backend fails
-	// closed here instead of reaching the lock SQL.
-	domain, err := superagentstore.New(st.ControlDB())
-	if err != nil {
-		return nil, fmt.Errorf("super-agent domain store: %w", err)
+	// writer or HTTP/tool surface running. A disabled module opens no storage.
+	// The namespace uses the core DSN with its own PostgreSQL schema; a daemon
+	// hosting several projects passes a project-specific schema instead.
+	var domain *superagentstore.Store
+	if superagentCfg.Enabled {
+		superagentProvider, providerErr := pluginstorage.NewPostgres(pluginstorage.PostgresConfig{DSN: opts.DSN},
+			[]pluginstorage.Definition{superagentstore.Definition()})
+		if providerErr != nil {
+			return nil, fmt.Errorf("super-agent storage provider: %w", providerErr)
+		}
+		defer func() { _ = superagentProvider.Close() }()
+		superagentNamespace, openErr := superagentProvider.Open(ctx, pluginstorage.NamespaceSuperagent)
+		if openErr != nil {
+			return nil, fmt.Errorf("super-agent storage namespace: %w", openErr)
+		}
+		domain, err = superagentstore.New(superagentNamespace)
+		if err != nil {
+			return nil, fmt.Errorf("super-agent domain store: %w", err)
+		}
 	}
 	var supervisor *superagent.Orchestrator
 	serviceBoard := boardService(boardSurface)

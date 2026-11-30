@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jixoai/keel/internal/access"
+	"github.com/jixoai/keel/internal/boardconfigstore"
 	keelstore "github.com/jixoai/keel/internal/store"
 )
 
@@ -38,7 +39,7 @@ func TestSyncEntryRouteRequiresProvisionedChannel(t *testing.T) {
 		!strings.Contains(string(missing.body), "POST /v1/board/channels") {
 		t.Fatalf("missing route error is not actionable: %s", missing.body)
 	}
-	if _, found, err := env.st.GetBoardSyncEntry(ctx, env.tenant, "slack"); err != nil || found {
+	if _, found, err := env.entries.Get(ctx, env.tenant, "slack"); err != nil || found {
 		t.Fatalf("refused entry was stored: found=%v err=%v", found, err)
 	}
 
@@ -167,14 +168,14 @@ func TestSyncBootDisablesUnprovisionedRouteEntry(t *testing.T) {
 		if _, err := e.st.PutTenantSecret(ctx, e.tenant, "SLACK_BOT", []byte(testSlackToken), e.box); err != nil {
 			e.t.Fatalf("put bot secret: %v", err)
 		}
-		record := keelstore.BoardSyncEntryRecord{
+		record := boardconfigstore.SyncEntryRecord{
 			TenantID: e.tenant, Key: "slack", Platform: "slack", Enabled: true,
 			SecretRef:     map[string]string{"signingSecret": "SLACK_SIGNING", "botToken": "SLACK_BOT"},
 			Settings:      mustRawJSON(map[string]any{"botUserId": "U_APP", "botId": "B_APP", "apiBaseUrl": "http://127.0.0.1:1/api"}),
 			Routes:        map[string]string{"C0SUPPORT": "legacy"},
 			StartChannels: []string{"C0SUPPORT"},
 		}
-		if _, err := e.st.CreateBoardSyncEntry(ctx, record); err != nil {
+		if _, err := e.entries.Create(ctx, record); err != nil {
 			e.t.Fatalf("create sync entry: %v", err)
 		}
 	})

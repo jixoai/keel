@@ -112,21 +112,6 @@ var rlsTenantTables = []string{
 	"auth_sessions",
 	"auth_events",
 	"bot_api_keys",
-	// collab-superagent. Every durable work-queue record is tenant-scoped.
-	"superagent_work_items",
-	"superagent_assignments",
-	"superagent_worker_reports",
-	"superagent_attentions",
-	"superagent_links",
-	"superagent_subscriptions",
-	"superagent_source_cursors",
-	"superagent_source_events",
-	"superagent_outbox",
-	"superagent_session_index",
-	// board-v1 superagent mirror: the adapter's identity map is tenant scoped
-	// like the records it maps. The board's board_* tables stay out of this
-	// list; they carry board's own keel.tenant_id policies.
-	"superagent_board_links",
 	// Plugin platform storage (keel-plugin-split): opaque state/config and the
 	// host's dependency status. Every row belongs to exactly one tenant.
 	"plugin_state",
@@ -134,12 +119,6 @@ var rlsTenantTables = []string{
 	"plugin_dependency",
 	// Commands (keel-plugin-commands): the requestId ledger is tenant-scoped.
 	"command_invocations",
-	// Board tenant configuration (keel-board-v1, Phase 1 10.6/12.x): the
-	// board mount's entry document and its attachment-key translation. The
-	// board's own board_* tables stay outside this list and carry their own
-	// keel.tenant_id policies.
-	"board_tenant_sync_entries",
-	"board_tenant_blob_keys",
 }
 
 // ApplyRLS applies the RLS migration. It is safe to run on every boot, on a

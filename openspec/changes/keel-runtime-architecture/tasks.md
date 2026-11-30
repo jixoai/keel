@@ -42,22 +42,22 @@
 
 ## 3. Storage plugin and namespaces
 
-- [ ] 3.1 Define a static storage plugin capability: open a namespace, declare
+- [x] 3.1 Define a static storage plugin capability: open a namespace, declare
       capabilities, own migrations, open/close/health. SQLite and PostgreSQL
       implementations.
-- [ ] 3.2 Core opens only its namespace: catalog/registry plus tenant files.
+- [x] 3.2 Core opens only its namespace: catalog/registry plus tenant files.
       Plugin business rows never use the host catalog handle.
-- [ ] 3.3 Board opens its own namespace; `board_tenant_sync_entries` and
+- [x] 3.3 Board opens its own namespace; `board_tenant_sync_entries` and
       `board_tenant_blob_keys` move to the board namespace. No host storage
       inheritance.
-- [ ] 3.4 Superagent opens its own namespace; the 11 `superagent_*` tables move
+- [x] 3.4 Superagent opens its own namespace; the 11 `superagent_*` tables move
       out of the host catalog. No `ControlDB()` dependency.
-- [ ] 3.5 Cross-namespace rules: no transaction spans namespaces; plugin
+- [x] 3.5 Cross-namespace rules: no transaction spans namespaces; plugin
       communication uses the service interface. Tests reject cross-namespace
       transaction attempts.
 - [ ] 3.6 Process-isolated plugins open their own namespace directly; the
       kernel does not proxy their SQL.
-- [ ] 3.7 Storage tests: namespace isolation, independent migrations, backend
+- [x] 3.7 Storage tests: namespace isolation, independent migrations, backend
       capability mismatch fails startup, no PostgreSQL fallback.
 
 ## 4. SQLite tenant guard

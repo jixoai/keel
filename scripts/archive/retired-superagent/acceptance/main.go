@@ -32,6 +32,7 @@ import (
 	"github.com/jixoai/keel/internal/access"
 	"github.com/jixoai/keel/internal/collab"
 	"github.com/jixoai/keel/internal/harnessapi"
+	"github.com/jixoai/keel/internal/pluginstorage"
 	"github.com/jixoai/keel/internal/store"
 	"github.com/jixoai/keel/internal/superagent"
 	"github.com/jixoai/keel/internal/superagentstore"
@@ -142,8 +143,21 @@ func seed(ctx context.Context, dsn string) (*store.Store, *superagent.Orchestrat
 		TenantID: info.SeededTenant, SessionID: uuid.New(), BotID: orchestratorBot,
 		State: collab.SessionActive, CreatedAt: time.Now().UTC(),
 	}
-	domain, err := superagentstore.New(st.ControlDB())
+	provider, err := pluginstorage.NewPostgres(pluginstorage.PostgresConfig{DSN: dsn},
+		[]pluginstorage.Definition{superagentstore.Definition()})
 	if err != nil {
+		st.Close()
+		return nil, nil, seedInfo{}, fmt.Errorf("super-agent storage provider: %w", err)
+	}
+	ns, err := provider.Open(ctx, pluginstorage.NamespaceSuperagent)
+	if err != nil {
+		_ = provider.Close()
+		st.Close()
+		return nil, nil, seedInfo{}, fmt.Errorf("super-agent storage namespace: %w", err)
+	}
+	domain, err := superagentstore.New(ns)
+	if err != nil {
+		_ = provider.Close()
 		st.Close()
 		return nil, nil, seedInfo{}, fmt.Errorf("super-agent domain store: %w", err)
 	}

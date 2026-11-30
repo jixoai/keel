@@ -84,6 +84,18 @@ func assertBoardRLS(t *testing.T, ctx context.Context, dsn, boardSchema string, 
 		if check != nil {
 			text += *check
 		}
+		// The keel-side board configuration rows (board_tenant_*) are keel's
+		// rows that happen to live in the board namespace; they use the core
+		// app.tenant_id guard with its operator bypass, not the board module's
+		// keel.tenant_id setting. Every board-owned table must use keel.tenant_id
+		// only: two settings on one table fail closed against each other.
+		if strings.HasPrefix(table, "board_tenant_") {
+			if !strings.Contains(text, "app.tenant_id") {
+				policies.Close()
+				t.Fatalf("%s policy does not read app.tenant_id: %s", table, text)
+			}
+			continue
+		}
 		if strings.Contains(text, "app.tenant_id") {
 			policies.Close()
 			t.Fatalf("%s carries keel's app.tenant_id policy as well: %s", table, text)

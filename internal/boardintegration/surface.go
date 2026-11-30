@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/jixoai/keel/internal/accesswire"
+	"github.com/jixoai/keel/internal/pluginstorage"
 	keelstore "github.com/jixoai/keel/internal/store"
 
 	"github.com/jixoai/keel-board/automation"
@@ -61,6 +62,11 @@ type Options struct {
 	SQLiteBusyTimeout time.Duration
 	// Access is the edge-resolved authorization bridge. Required when enabled.
 	Access *accesswire.Bridge
+	// BoardNamespace, when non-nil, is the board storage namespace this mount
+	// uses. The caller keeps ownership (the mount does not close it). Nil opens
+	// the board namespace from the selected board storage: the board's schema or
+	// the board's SQLite file, through internal/pluginstorage.
+	BoardNamespace pluginstorage.Namespace
 	// Store is keel's identity store, used for bot display names and the
 	// channel-owner relation writes. Defaults to Access.Store.
 	Store *keelstore.Store
@@ -197,6 +203,13 @@ func New(ctx context.Context, opts Options) (*Surface, error) {
 	if err != nil {
 		return nil, err
 	}
+	entries, namespaceProvider, err := openBoardNamespace(ctx, opts, selection)
+	if err != nil {
+		storageSet.Close()
+		return nil, err
+	}
+	storageSet.config = entries
+	storageSet.provider = namespaceProvider
 	logStore := storageSet.log
 	board := boardlog.New(boardlog.Options{Store: logStore})
 	syncdb := storageSet.sync
@@ -236,7 +249,7 @@ func New(ctx context.Context, opts Options) (*Surface, error) {
 			statuses:      make(map[boardsync.Key]CredentialStatus),
 		}
 	} else {
-		boot, err = loadSyncBoot(ctx, opts, syncEnabled, syncdb, board)
+		boot, err = loadSyncBoot(ctx, opts, entries, syncEnabled, syncdb, board)
 		if err != nil {
 			storageSet.Close()
 			return nil, err
@@ -250,7 +263,7 @@ func New(ctx context.Context, opts Options) (*Surface, error) {
 		return deploymentTenant.String(), nil
 	}
 	var blobs boardblob.Store
-	if adapter := newKeelBlobs(opts.Store, opts.BlobDir); adapter != nil {
+	if adapter := newKeelBlobs(opts.Store, entries, opts.BlobDir); adapter != nil {
 		blobs = adapter
 	}
 	serverOptions := boardserver.Options{
@@ -295,7 +308,7 @@ func New(ctx context.Context, opts Options) (*Surface, error) {
 		Log: logStore, Backend: selection.backend, Logger: opts.Logger,
 		scanReady: make(chan struct{}),
 	}
-	manager := newSyncManager(boot, opts.Store, syncdb, auditStore, board, deploymentTenant, opts.SecretBox, opts.Logger, metricsRegistry, flags, opts.SyncMonitorInterval, opts.ProviderHosts)
+	manager := newSyncManager(boot, opts.Store, entries, syncdb, auditStore, board, deploymentTenant, opts.SecretBox, opts.Logger, metricsRegistry, flags, opts.SyncMonitorInterval, opts.ProviderHosts)
 	manager.externalRegistry = opts.SyncRegistry != nil
 	manager.workerPoll = opts.SyncWorkerPollInterval
 	manager.Attach(server, deploymentTenant.String())

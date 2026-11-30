@@ -61,7 +61,7 @@ type TenantConfig struct {
 	// §20). Both default false: the deployment must opt the board in at the
 	// deployment level (KEEL_BOARD_ENABLED) and the tenant must opt in here.
 	// The board mount reads this document per request; the sync connections
-	// themselves live in keel's board_tenant_sync_entries table.
+	// themselves live in the board storage namespace's board_tenant_sync_entries table.
 	Board BoardConfig `json:"board"`
 }
 
@@ -77,7 +77,7 @@ type BoardConfig struct {
 }
 
 // BoardSyncConfig is the tenant's sync switch document. The connections
-// themselves are keel configuration rows (board_tenant_sync_entries) whose
+// themselves are board-namespace configuration rows (board_tenant_sync_entries) whose
 // secret_ref values name tenant secrets; this flag gates them.
 type BoardSyncConfig struct {
 	Enabled bool `json:"enabled,omitempty"`

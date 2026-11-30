@@ -197,9 +197,9 @@ env 文件路径：`FDE2E_ENV_PERSONAL`，默认取主仓根目录的 `.env.pers
   SQLite driver 只在
   `-tags keel_board_sqlite` 构建中链接；cluster profile 会在创建文件前以
   `storage.ErrUnsupported` 拒绝。
-  SQLite 只承载 board 域数据（log、sync 队列、audit、automation）；**附件字节仍走 keel
-  blob store，sync entry/凭据配置仍在 keel PostgreSQL 的 `board_tenant_sync_entries` /
-  `tenant_secrets`**，不在 SQLite 文件里。
+  SQLite 承载 board 域数据（log、sync 队列、audit、automation）与 board 自有的配置表
+  （`board_tenant_sync_entries` / `board_tenant_blob_keys`，由 board storage namespace 管理）；
+  **附件字节仍走 keel blob store，凭据仍在 keel 的 `tenant_secrets`**。
 - **实时**：`GET /v1/board/events`（Last-Event-ID、频道/标签过滤、15s 心跳、55s 重连）。
 - **观测**：board 指标并入 `GET /metrics`（`board_*`）；拒绝写 `auth_events`
   （`permission.denied`）；sync 运维审计写 `board_audit`，均不含正文/secret。
@@ -232,9 +232,10 @@ env 文件路径：`FDE2E_ENV_PERSONAL`，默认取主仓根目录的 `.env.pers
   SSE live、sync 状态与 watcher/schedule 启停；五态、390/768/1024/1440、键盘可达。
   旧 `/superagent` web/TUI 页面、只读数据源与 `/v1/superagent` 只读/运营 API 已删除；
   旧脚本归档在 `scripts/archive/retired-superagent/`，旧地址返回 404 历史页。
-- **superagent 插件**：`keel.superagent` 声明 `requires: [board]`，自有
-  `superagent_*` 表（ticket/assignment/attention/outbox/subscription/cursor/report/lease）
-  与 `superagent_board_links` 身份映射；board 缺失/禁用时插件是 `PENDING`，不会半装载。
+- **superagent 插件**：`keel.superagent` 声明 `requires: [board]`，自有 storage namespace
+  （独立文件/schema + 迁移账本）承载 `superagent_*` 表
+  （ticket/assignment/attention/outbox/subscription/cursor/report/lease）与
+  `superagent_board_links` 身份映射；board 缺失/禁用时插件是 `PENDING`，不会半装载。
   tenant 文档 `board.superagent.{mirror,channel}`（默认 `false/"superagent"`）只控制
   Ticket→board 投影：Ticket/Assignment/Attention/report 单向写为 board 任务/claim/blocked/
   回复（`KEEL_SECRET_KEY` 派生确定性 claim token，缺失即 fail closed），board 任务也会经
