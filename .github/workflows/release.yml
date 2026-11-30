@@ -143,9 +143,9 @@ jobs:
           TAG="${{ steps.ver.outputs.tag }}"
           NOTES="keel ${{ steps.ver.outputs.version }} — ${{ github.event.repository.name }} build ${GITHUB_SHA::7}
 
-          One archive per platform: `keel` embeds PostgreSQL 18 and the web client;
-          `keel-lite` embeds the SQLite core + board adapters and serves a project
-          selected by `keel.toml` without PostgreSQL.
+          One archive per platform: keel embeds PostgreSQL 18 and the web client;
+          keel-lite embeds the SQLite core + board adapters and serves a project
+          selected by keel.toml without PostgreSQL.
           macOS:  chmod +x keel && ./keel install   (generates ~/Applications/Keel.app, ad-hoc signed, no notarization)
           Others: chmod +x keel && ./keel start     (no database, no KEEL_DSN, no Docker)
           Lite:   ./keel-lite serve --project <dir> --config ~/.keel/config.toml
