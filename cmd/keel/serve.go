@@ -1458,8 +1458,8 @@ drainWait:
 	}
 	drainDeadline.Stop()
 	drainTick.Stop()
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), serveShutdownTimeout)
-	defer cancel()
+	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), serveShutdownTimeout)
+	defer shutdownCancel()
 	if err := hs.Shutdown(shutdownCtx); err != nil {
 		log.Warn("shutdown", "err", err)
 	}

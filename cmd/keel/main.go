@@ -207,29 +207,57 @@ func envSubagentOptions() (*int, *int, error) {
 	return depth, children, nil
 }
 
-// rejectLegacyModuleEnv fails closed when the pre-layered board/super-agent
-// topology environment is present. The values are never echoed (some carry
-// credentials); only the variable names are reported.
+// legacyModuleEnvNames are the actual pre-layered topology variables. A
+// prefix match is deliberately not used: KEEL_BOARD_TEST_DSN and empty
+// assignments in a .env file are not topology.
+var legacyModuleEnvNames = map[string]bool{
+	"KEEL_BOARD_ENABLED":                   true,
+	"KEEL_BOARD_DSN":                       true,
+	"KEEL_BOARD_BACKEND":                   true,
+	"KEEL_BOARD_PROFILE":                   true,
+	"KEEL_BOARD_SQLITE_PATH":               true,
+	"KEEL_BOARD_SQLITE_BUSY_TIMEOUT":       true,
+	"KEEL_BOARD_SCHEMA":                    true,
+	"KEEL_BOARD_FILE_HOSTS":                true,
+	"KEEL_BOARD_PROVIDER_HOSTS":            true,
+	"KEEL_BOARD_MAX_FILE_BYTES":            true,
+	"KEEL_BOARD_MAX_FILES":                 true,
+	"KEEL_BOARD_MAX_LINKS":                 true,
+	"KEEL_BOARD_MAX_WEBHOOK_BYTES":         true,
+	"KEEL_BOARD_FILE_TIMEOUT":              true,
+	"KEEL_BOARD_CHANNEL_SCAN":              true,
+	"KEEL_SUPERAGENT_SOURCE":               true,
+	"KEEL_SUPERAGENT_ORCHESTRATOR_BOT":     true,
+	"KEEL_SUPERAGENT_WORKER_BOT":           true,
+	"KEEL_SUPERAGENT_ALLOWED_ACTORS":       true,
+	"KEEL_SUPERAGENT_GITHUB_REPO":          true,
+	"KEEL_SUPERAGENT_GITHUB_TOKEN":         true,
+	"KEEL_SUPERAGENT_GITHUB_SINCE":         true,
+	"KEEL_SUPERAGENT_INTERVAL":             true,
+	"KEEL_SUPERAGENT_SLOTS":                true,
+	"KEEL_SUPERAGENT_HUMAN_SLOTS":          true,
+	"KEEL_SUPERAGENT_ORCHESTRATOR_SESSION": true,
+}
+
+// rejectLegacyModuleEnv fails closed when a non-empty pre-layered board or
+// super-agent topology variable is present. Empty assignments (a normal .env
+// file shape) and *_TEST_* fixtures are ignored. Values are never echoed.
 func rejectLegacyModuleEnv(environ []string) error {
-	prefixes := []string{"KEEL_BOARD_", "KEEL_SUPERAGENT_", "KEEL_PLACEMENT_"}
 	var names []string
 	for _, entry := range environ {
-		name := entry
-		if index := strings.IndexByte(name, '='); index >= 0 {
-			name = name[:index]
+		name, value, _ := strings.Cut(entry, "=")
+		if value == "" || strings.Contains(name, "_TEST_") {
+			continue
 		}
-		for _, prefix := range prefixes {
-			if strings.HasPrefix(name, prefix) {
-				names = append(names, name)
-				break
-			}
+		if legacyModuleEnvNames[name] || strings.HasPrefix(name, "KEEL_PLACEMENT_") {
+			names = append(names, name)
 		}
 	}
 	if len(names) == 0 {
 		return nil
 	}
 	sort.Strings(names)
-	return fmt.Errorf("%w: legacy module topology environment %s; use [modules.*] in the layered config",
+	return fmt.Errorf("%w: legacy module topology environment %s; enabled modules are not implemented in this build and must come from [modules.*] in the layered config",
 		ErrNotImplementedInBuild, strings.Join(names, ", "))
 }
 
@@ -274,7 +302,7 @@ func runServeCmd(args []string, stdout, stderr io.Writer) int {
 	}
 	if err := rejectLegacyModuleEnv(os.Environ()); err != nil {
 		fmt.Fprintf(stderr, "keel serve: %v\n", err)
-		return 1
+		return serveExitCode(err)
 	}
 	subagentMaxDepth, err := parseSubagentMaxDepth(*subagentDepthRaw)
 	if err != nil {
@@ -292,13 +320,13 @@ func runServeCmd(args []string, stdout, stderr io.Writer) int {
 	)
 	if err != nil {
 		fmt.Fprintf(stderr, "keel serve: %v\n", err)
-		return 1
+		return serveExitCode(err)
 	}
 	opts := defaultServeOptions()
 	opts, err = applyProjectConfig(opts, project)
 	if err != nil {
 		fmt.Fprintf(stderr, "keel serve: %v\n", err)
-		return 1
+		return serveExitCode(err)
 	}
 	opts.WebDir = *webDir
 	opts.CASDir = *casDir
@@ -324,9 +352,13 @@ func runServeCmd(args []string, stdout, stderr io.Writer) int {
 	opts.SubagentMaxChildren = subagentMaxChildren
 	log := slog.New(logsafe.New(slog.NewJSONHandler(stdout, &slog.HandlerOptions{Level: slog.LevelInfo})))
 	opts.Log = log
+	if err := preflightProjectOptions(opts); err != nil {
+		log.Error("keel serve preflight failed", "err", err)
+		return serveExitCode(err)
+	}
 	if err := runServe(context.Background(), opts); err != nil {
 		log.Error("keel serve failed", "err", err)
-		return 1
+		return serveExitCode(err)
 	}
 	return 0
 }
@@ -365,6 +397,9 @@ func applyProjectConfig(opts serveOptions, project *deploymentconfig.Project) (s
 		return opts, fmt.Errorf("storage.backend %q is not supported", config.Storage.Backend)
 	}
 	opts.DisableRLS = config.Storage.DisableRLS
+	// storage.profile is carried as metadata in this build; the serve graph
+	// does not branch on it yet (single/cluster storage wiring lands with the
+	// merged config/storage branch).
 	opts.ConfigFile = config.Assembly.File
 	opts.MCPConfig = config.MCP.Config
 	opts.MCPProject = config.MCP.Project

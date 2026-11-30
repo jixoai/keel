@@ -24,6 +24,7 @@ auth="${KEEL_AUTH:-}"
 tenant="${KEEL_SERVE_TENANT:-}"
 insecure="${KEEL_INSECURE:-}"
 dsn="${KEEL_DSN:-}"
+disable_rls="${KEEL_RLS:-}"
 config_file=""
 mcp_config=""
 mcp_project=""
@@ -38,6 +39,13 @@ abspath() {
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    --addr=*) addr="${1#*=}"; shift ;;
+    --tenant=*) tenant="${1#*=}"; shift ;;
+    --auth=*) auth="${1#*=}"; shift ;;
+    --dsn=*) dsn="${1#*=}"; shift ;;
+    --config-file=*) config_file="${1#*=}"; shift ;;
+    --mcp=*) mcp_config="${1#*=}"; shift ;;
+    --mcp-project=*) mcp_project="${1#*=}"; shift ;;
     --addr) addr="${2:-}"; shift 2 ;;
     --tenant) tenant="${2:-}"; shift 2 ;;
     --auth) auth="${2:-}"; shift 2 ;;
@@ -67,6 +75,9 @@ fi
   echo "[storage]"
   echo "backend = \"postgres\""
   echo "dsn_env = \"$dsn_env\""
+  case "$disable_rls" in
+    off|0|false|no) echo "disable_rls = true" ;;
+  esac
   if [[ -n "$config_file" ]]; then
     echo
     echo "[assembly]"
@@ -98,4 +109,13 @@ while IFS='=' read -r name _; do
   esac
 done < <(env)
 
-exec "$BIN" serve --project "$project" --config "$tmp/config.toml" "${pass[@]}"
+"$BIN" serve --project "$project" --config "$tmp/config.toml" ${pass[@]+"${pass[@]}"} &
+child=$!
+forward() {
+  kill -TERM "$child" 2>/dev/null || true
+}
+trap forward TERM INT
+wait "$child"
+status=$?
+trap - TERM INT
+exit "$status"

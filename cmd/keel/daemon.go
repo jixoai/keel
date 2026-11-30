@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"flag"
 	"fmt"
@@ -18,11 +20,19 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/jixoai/keel/internal/assembly"
+	"github.com/jixoai/keel/internal/configfile"
 	"github.com/jixoai/keel/internal/deploymentconfig"
+	"github.com/jixoai/keel/internal/host"
 	"github.com/jixoai/keel/internal/logsafe"
 	"github.com/jixoai/keel/internal/store"
 )
+
+// childDeterministicExitCode is the exit status a child serve uses for a
+// deterministic configuration failure; the supervisor must not restart it.
+const childDeterministicExitCode = 78
 
 // ProjectRunner is the testable seam between the daemon supervisor and one
 // project runtime. The default implementations are an in-process runtime and
@@ -150,18 +160,10 @@ func newDaemon(opts daemonOptions) (*daemon, error) {
 			project.Config = loaded
 			opts, preflightErr := applyProjectConfig(base, loaded)
 			if preflightErr == nil {
-				preflightErr = rejectUnimplementedServeConfig(opts)
-			}
-			if preflightErr == nil && project.Isolate {
-				switch {
-				case strings.TrimSpace(opts.DSN) == "":
-					preflightErr = fmt.Errorf("%w: storage is not configured", errDeterministicProject)
-				case opts.Backend == store.BackendSQLite:
-					preflightErr = fmt.Errorf("serve storage backend: %w", store.ErrBackendUnsupported)
-				case opts.AuthMode == authModeRequired && opts.TenantID == uuid.Nil:
-					preflightErr = fmt.Errorf("%w: server.tenant is required for auth=required", errDeterministicProject)
-				default:
-					preflightErr = validateAuthBinding(opts.AuthMode, opts.Insecure, opts.Addr)
+				if project.Isolate {
+					preflightErr = preflightProjectOptions(opts)
+				} else {
+					preflightErr = rejectUnimplementedServeConfig(opts)
 				}
 			}
 			if preflightErr != nil {
@@ -183,8 +185,30 @@ func newDaemon(opts daemonOptions) (*daemon, error) {
 }
 
 // preflight rejects projects that would collide before any runtime starts.
+// normalizeListenAddress canonicalizes wildcard and loopback aliases so two
+// projects cannot bind the same socket under different spellings.
+func normalizeListenAddress(addr string) (string, error) {
+	host, port, err := net.SplitHostPort(strings.TrimSpace(addr))
+	if err != nil {
+		return "", err
+	}
+	host = strings.ToLower(host)
+	switch host {
+	case "", "0.0.0.0", "::", "[::]":
+		host = "0.0.0.0"
+	case "localhost":
+		host = "127.0.0.1"
+	}
+	return net.JoinHostPort(host, port), nil
+}
+
 func (d *daemon) preflight() error {
-	addrs := map[string]string{}
+	type listenKey struct {
+		host string
+		port string
+	}
+	exact := map[listenKey]string{}
+	wildcard := map[string]string{} // port -> project
 	storage := map[string]string{}
 	for _, project := range d.projects {
 		if project.Config == nil {
@@ -194,10 +218,31 @@ func (d *daemon) preflight() error {
 		if addr == "" {
 			addr = defaultServeAddr
 		}
-		if previous, ok := addrs[addr]; ok {
-			return fmt.Errorf("%w: server.addr %q is used by projects %q and %q", ErrDuplicateProjectTopology, addr, previous, project.Name)
+		normalized, err := normalizeListenAddress(addr)
+		if err != nil {
+			return fmt.Errorf("%w: project %q has invalid server.addr %q", ErrDuplicateProjectTopology, project.Name, addr)
 		}
-		addrs[addr] = project.Name
+		host, port, _ := net.SplitHostPort(normalized)
+		if host == "0.0.0.0" {
+			if previous, ok := wildcard[port]; ok {
+				return fmt.Errorf("%w: server.addr %q is used by projects %q and %q", ErrDuplicateProjectTopology, normalized, previous, project.Name)
+			}
+			for key, previous := range exact {
+				if key.port == port {
+					return fmt.Errorf("%w: server.addr %q is used by projects %q and %q", ErrDuplicateProjectTopology, normalized, previous, project.Name)
+				}
+			}
+			wildcard[port] = project.Name
+		} else {
+			if previous, ok := wildcard[port]; ok {
+				return fmt.Errorf("%w: server.addr %q is used by projects %q and %q", ErrDuplicateProjectTopology, normalized, previous, project.Name)
+			}
+			key := listenKey{host: host, port: port}
+			if previous, ok := exact[key]; ok {
+				return fmt.Errorf("%w: server.addr %q is used by projects %q and %q", ErrDuplicateProjectTopology, normalized, previous, project.Name)
+			}
+			exact[key] = project.Name
+		}
 		identity := projectStorageIdentity(project.Config)
 		if identity == "" {
 			continue
@@ -211,13 +256,18 @@ func (d *daemon) preflight() error {
 }
 
 // projectStorageIdentity is a non-secret identity for a project's core
-// storage. The env name (not the DSN value) identifies a PostgreSQL source.
+// storage. PostgreSQL uses a hash of the resolved DSN (two env names pointing
+// at one database collide); SQLite is identified by its control database.
 func projectStorageIdentity(project *deploymentconfig.Project) string {
 	storage := project.Config.Storage
 	switch storage.Backend {
 	case deploymentconfig.StorageSQLite:
-		return "sqlite:" + storage.SQLiteControl + "|" + storage.SQLiteTenants
+		return "sqlite:" + storage.SQLiteControl
 	case deploymentconfig.StoragePostgres:
+		if project.Secrets.DSN != "" {
+			sum := sha256.Sum256([]byte(project.Secrets.DSN))
+			return "postgres:" + hex.EncodeToString(sum[:8])
+		}
 		if storage.DSNEnv != "" {
 			return "postgres-env:" + storage.DSNEnv
 		}
@@ -242,7 +292,72 @@ func isDeterministicProjectError(err error) bool {
 		return true
 	}
 	var secretErr *deploymentconfig.SecretError
-	return errors.As(err, &secretErr)
+	if errors.As(err, &secretErr) {
+		return true
+	}
+	var assemblyErr *assembly.Error
+	return errors.As(err, &assemblyErr)
+}
+
+// serveExitCode maps a serve failure to the process status. A deterministic
+// configuration error uses childDeterministicExitCode so a supervising daemon
+// can classify it without inspecting logs.
+func serveExitCode(err error) int {
+	if isDeterministicProjectError(err) {
+		return childDeterministicExitCode
+	}
+	return 1
+}
+
+// preflightProjectOptions validates everything a project runtime reads before
+// a store is opened. Both the in-process and isolated runners use it so an
+// invalid DSN, assembly document, models document or missing secret is a
+// deterministic failure rather than a restart loop.
+func preflightProjectOptions(opts serveOptions) error {
+	if err := rejectUnimplementedServeConfig(opts); err != nil {
+		return err
+	}
+	if strings.TrimSpace(opts.DSN) == "" {
+		return fmt.Errorf("%w: storage is not configured", errDeterministicProject)
+	}
+	if opts.Backend == store.BackendSQLite ||
+		strings.HasPrefix(strings.ToLower(strings.TrimSpace(opts.DSN)), "sqlite:") {
+		return fmt.Errorf("serve storage backend: %w", store.ErrBackendUnsupported)
+	}
+	if _, _, err := net.SplitHostPort(opts.Addr); err != nil {
+		return fmt.Errorf("%w: server.addr %q is invalid", errDeterministicProject, opts.Addr)
+	}
+	if err := validateAuthBinding(opts.AuthMode, opts.Insecure, opts.Addr); err != nil {
+		return fmt.Errorf("%w: %v", errDeterministicProject, err)
+	}
+	if opts.AuthMode == authModeRequired && opts.TenantID == uuid.Nil {
+		return fmt.Errorf("%w: server.tenant is required for auth=required", errDeterministicProject)
+	}
+	if opts.AuthMode == authModeRequired {
+		if _, err := ensureAuthSecret(opts.AuthMode, opts.Log); err != nil {
+			return fmt.Errorf("%w: %v", errDeterministicProject, err)
+		}
+	} else if value, ok := os.LookupEnv("KEEL_SECRET_KEY"); ok && strings.TrimSpace(value) != "" {
+		// An explicitly configured but malformed key is deterministic too.
+		if _, err := ensureAuthSecret(opts.AuthMode, opts.Log); err != nil {
+			return fmt.Errorf("%w: %v", errDeterministicProject, err)
+		}
+	}
+	if path := strings.TrimSpace(opts.ConfigFile); path != "" {
+		if _, err := configfile.Open(configfile.Options{Path: path}); err != nil {
+			return fmt.Errorf("%w: assembly document: %v", errDeterministicProject, err)
+		}
+	}
+	if path := strings.TrimSpace(opts.ModelsConfig); path != "" {
+		if _, err := host.LoadModelsDocument(path); err != nil {
+			return fmt.Errorf("%w: models document: %v", errDeterministicProject, err)
+		}
+	}
+	// Never echo the DSN (it may carry a password).
+	if _, err := pgxpool.ParseConfig(opts.DSN); err != nil {
+		return fmt.Errorf("%w: storage.dsn_env is not a valid PostgreSQL DSN", errDeterministicProject)
+	}
+	return nil
 }
 
 func daemonProjectName(project daemonProject) string {
@@ -373,22 +488,8 @@ func (r *inProcessProjectRunner) Run(ctx context.Context, project daemonProject)
 	if err != nil {
 		return fmt.Errorf("%w: %v", errDeterministicProject, err)
 	}
-	if strings.TrimSpace(opts.DSN) == "" {
-		return fmt.Errorf("%w: storage is not configured", errDeterministicProject)
-	}
-	if _, _, err := net.SplitHostPort(opts.Addr); err != nil {
-		return fmt.Errorf("%w: server.addr %q is invalid", errDeterministicProject, opts.Addr)
-	}
-	if err := validateAuthBinding(opts.AuthMode, opts.Insecure, opts.Addr); err != nil {
-		return fmt.Errorf("%w: %v", errDeterministicProject, err)
-	}
-	if opts.AuthMode == authModeRequired && opts.TenantID == uuid.Nil {
-		return fmt.Errorf("%w: server.tenant is required for auth=required", errDeterministicProject)
-	}
-	if opts.AuthMode == authModeRequired {
-		if _, err := ensureAuthSecret(opts.AuthMode, opts.Log); err != nil {
-			return fmt.Errorf("%w: %v", errDeterministicProject, err)
-		}
+	if err := preflightProjectOptions(opts); err != nil {
+		return err
 	}
 	opts.NoSignal = true
 	opts.OnReady = project.Ready
@@ -403,6 +504,13 @@ func (r *inProcessProjectRunner) Run(ctx context.Context, project daemonProject)
 
 const childDrainBudget = 5 * time.Second
 
+// childWait is the single Wait observation shared by the readiness probe and
+// the supervisor; Wait must be called exactly once.
+type childWait struct {
+	done chan struct{}
+	err  error
+}
+
 type childProjectRunner struct {
 	globalPath string
 	logDir     string
@@ -410,7 +518,7 @@ type childProjectRunner struct {
 	// command and readiness are test seams. Production uses the keel serve
 	// child command and TCP listener readiness.
 	command   func(context.Context, string, daemonProject) *exec.Cmd
-	readiness func(context.Context, daemonProject) error
+	readiness func(context.Context, daemonProject, *childWait) error
 }
 
 // Run launches the same `keel serve` single-project runtime as a supervised
@@ -455,49 +563,80 @@ func (r *childProjectRunner) Run(ctx context.Context, project daemonProject) err
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("start project child %s: %w", project.Name, err)
 	}
+	wait := &childWait{done: make(chan struct{})}
+	go func() {
+		wait.err = cmd.Wait()
+		close(wait.done)
+	}()
 	readiness := r.readiness
 	if readiness == nil {
 		readiness = waitForProjectListener
 	}
-	if err := readiness(ctx, project); err != nil {
+	if err := readiness(ctx, project, wait); err != nil {
 		forceKillChild(cmd)
-		_ = cmd.Wait()
-		return fmt.Errorf("project child %s readiness: %w", project.Name, err)
+		<-wait.done
+		return childRunError(project, err)
 	}
 	if project.Ready != nil {
 		project.Ready()
 	}
-	err = cmd.Wait()
+	<-wait.done
+	err = wait.err
 	if ctx.Err() != nil {
 		forceKillChild(cmd)
 		return ctx.Err()
 	}
 	if err != nil {
-		return fmt.Errorf("project child %s: %w", project.Name, err)
+		return childRunError(project, err)
 	}
 	return nil
+}
+
+// childRunError classifies a child exit. Exit status 78 is the child serve's
+// deterministic configuration failure and must not be restarted.
+func childRunError(project daemonProject, err error) error {
+	if err == nil {
+		return nil
+	}
+	var exitErr *exec.ExitError
+	if errors.As(err, &exitErr) && exitErr.ExitCode() == childDeterministicExitCode {
+		return fmt.Errorf("%w: child %s exited with a deterministic configuration error", errDeterministicProject, project.Name)
+	}
+	return fmt.Errorf("project child %s: %w", project.Name, err)
 }
 
 // waitForProjectListener waits until the child accepts TCP connections on the
 // project address. A listener that is bound but not yet serving still counts:
 // the daemon only needs to know the port was acquired.
-func waitForProjectListener(ctx context.Context, project daemonProject) error {
+func waitForProjectListener(ctx context.Context, project daemonProject, wait *childWait) error {
 	addr := defaultServeAddr
 	if project.Config != nil {
 		if configured := strings.TrimSpace(project.Config.Config.Server.Addr); configured != "" {
 			addr = configured
 		}
 	}
-	host, port, err := net.SplitHostPort(addr)
+	normalized, err := normalizeListenAddress(addr)
 	if err != nil {
 		return err
 	}
-	if host == "" || host == "0.0.0.0" || host == "::" || host == "[::]" {
+	host, port, err := net.SplitHostPort(normalized)
+	if err != nil {
+		return err
+	}
+	if host == "0.0.0.0" {
 		host = "127.0.0.1"
 	}
 	target := net.JoinHostPort(host, port)
 	deadline := time.Now().Add(5 * time.Second)
 	for {
+		select {
+		case <-wait.done:
+			if wait.err == nil {
+				return errors.New("child exited before the listener was ready")
+			}
+			return wait.err
+		default:
+		}
 		conn, dialErr := net.DialTimeout("tcp", target, 100*time.Millisecond)
 		if dialErr == nil {
 			_ = conn.Close()
@@ -511,6 +650,12 @@ func waitForProjectListener(ctx context.Context, project daemonProject) error {
 		case <-ctx.Done():
 			timer.Stop()
 			return ctx.Err()
+		case <-wait.done:
+			timer.Stop()
+			if wait.err == nil {
+				return errors.New("child exited before the listener was ready")
+			}
+			return wait.err
 		case <-timer.C:
 		}
 	}

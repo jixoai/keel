@@ -523,7 +523,8 @@ func validateDurationString(fail func(string, string, ...any) error, key string,
 	}
 	value := strings.TrimSpace(*raw)
 	if value == "" {
-		return fail(key, "duration must not be empty")
+		// An explicit empty value clears an inherited duration.
+		return nil
 	}
 	duration, err := time.ParseDuration(value)
 	if err != nil {
@@ -1123,6 +1124,9 @@ func durationFromEvidence(evidence Evidence, key string, raw *string) (time.Dura
 		return 0, nil
 	}
 	value := strings.TrimSpace(*raw)
+	if value == "" {
+		return 0, nil
+	}
 	duration, err := time.ParseDuration(value)
 	if err != nil {
 		return 0, &Error{
@@ -1341,6 +1345,9 @@ func validateConfig(config Config, evidence Evidence) error {
 		case StorageSQLite:
 			if config.Storage.DSNEnv != "" {
 				return fail("storage.dsn_env", "sqlite cannot be combined with a postgres dsn_env")
+			}
+			if config.Storage.DisableRLS {
+				return fail("storage.disable_rls", "disable_rls is PostgreSQL-only; sqlite has no row-level security")
 			}
 			if config.Storage.Profile != ProfileSingle {
 				return fail("storage.profile", "sqlite requires profile %q (got %q)", ProfileSingle, config.Storage.Profile)

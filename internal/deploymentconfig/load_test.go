@@ -461,6 +461,137 @@ roots = ["a", ""]
 	}
 }
 
+func TestExplicitFalseModulesAndPluginsAreHonored(t *testing.T) {
+	globalDir := t.TempDir()
+	root := t.TempDir()
+	global := globalFor(t, globalDir, "version = 1\n")
+	writeConfig(t, filepath.Join(root, ProjectFileName), `
+version = 1
+
+[modules]
+identity = false
+placement = false
+
+[modules.board]
+enabled = false
+
+[modules.superagent]
+enabled = false
+
+[[plugins]]
+id = "keel.board"
+enabled = false
+`)
+	project, err := projectConfig(t, global, root, nil)
+	if err != nil {
+		t.Fatalf("LoadProject: %v", err)
+	}
+	if project.Config.Modules.Identity || project.Config.Modules.Placement ||
+		project.Config.Modules.Board.Enabled || project.Config.Modules.Superagent.Enabled {
+		t.Fatalf("explicit false modules were not honored: %+v", project.Config.Modules)
+	}
+	if len(project.Config.Plugins) != 1 || project.Config.Plugins[0].Enabled {
+		t.Fatalf("explicit false plugin was not honored: %+v", project.Config.Plugins)
+	}
+}
+
+func TestBusyTimeoutClearsInherited(t *testing.T) {
+	for _, clear := range []string{`""`, `"0s"`} {
+		t.Run(clear, func(t *testing.T) {
+			globalDir := t.TempDir()
+			root := t.TempDir()
+			global := globalFor(t, globalDir, `
+version = 1
+
+[storage]
+backend = "sqlite"
+profile = "single"
+sqlite_control = "./control.db"
+sqlite_tenants = "./tenants"
+sqlite_busy_timeout = "5s"
+`)
+			writeConfig(t, filepath.Join(root, ProjectFileName), `
+version = 1
+
+[storage]
+backend = "postgres"
+dsn_env = "SWITCH_DSN"
+sqlite_control = ""
+sqlite_tenants = ""
+sqlite_busy_timeout = `+clear+`
+`)
+			project, err := projectConfig(t, global, root, map[string]string{"SWITCH_DSN": "postgres://switch"})
+			if err != nil {
+				t.Fatalf("clear busy timeout: %v", err)
+			}
+			if project.Config.Storage.SQLiteBusyTimeout != 0 {
+				t.Fatalf("sqlite_busy_timeout = %s, want cleared", project.Config.Storage.SQLiteBusyTimeout)
+			}
+		})
+	}
+}
+
+func TestBoardBackendSwitchOverrides(t *testing.T) {
+	t.Run("postgres to sqlite", func(t *testing.T) {
+		globalDir := t.TempDir()
+		root := t.TempDir()
+		global := globalFor(t, globalDir, `
+version = 1
+
+[modules.board]
+enabled = true
+backend = "postgres"
+dsn_env = "BOARD_DSN"
+`)
+		writeConfig(t, filepath.Join(root, ProjectFileName), `
+version = 1
+
+[modules.board]
+backend = "sqlite"
+profile = "single"
+dsn_env = ""
+sqlite_path = "./board.db"
+`)
+		project, err := projectConfig(t, global, root, nil)
+		if err != nil {
+			t.Fatalf("board postgres->sqlite: %v", err)
+		}
+		board := project.Config.Modules.Board
+		if board.Backend != StorageSQLite || board.DSNEnv != "" || board.SQLitePath != filepath.Join(root, "board.db") {
+			t.Fatalf("board = %+v", board)
+		}
+	})
+	t.Run("sqlite to postgres", func(t *testing.T) {
+		globalDir := t.TempDir()
+		root := t.TempDir()
+		global := globalFor(t, globalDir, `
+version = 1
+
+[modules.board]
+enabled = true
+backend = "sqlite"
+profile = "single"
+sqlite_path = "./board.db"
+`)
+		writeConfig(t, filepath.Join(root, ProjectFileName), `
+version = 1
+
+[modules.board]
+backend = "postgres"
+dsn_env = "BOARD_DSN"
+sqlite_path = ""
+`)
+		project, err := projectConfig(t, global, root, map[string]string{"BOARD_DSN": "postgres://board"})
+		if err != nil {
+			t.Fatalf("board sqlite->postgres: %v", err)
+		}
+		board := project.Config.Modules.Board
+		if board.Backend != StoragePostgres || board.SQLitePath != "" || board.DSNEnv != "BOARD_DSN" {
+			t.Fatalf("board = %+v", board)
+		}
+	})
+}
+
 func TestStorageBackendSwitchOverrides(t *testing.T) {
 	t.Run("sqlite to postgres", func(t *testing.T) {
 		globalDir := t.TempDir()
@@ -763,6 +894,11 @@ func TestMergedValidation(t *testing.T) {
 			name: "sqlite cluster rejected",
 			body: "version = 1\n[storage]\nbackend = \"sqlite\"\nprofile = \"cluster\"\nsqlite_control = \"control.db\"\nsqlite_tenants = \"tenants\"\n",
 			want: "storage.profile",
+		},
+		{
+			name: "sqlite disable_rls rejected",
+			body: "version = 1\n[storage]\nbackend = \"sqlite\"\nprofile = \"single\"\nsqlite_control = \"control.db\"\nsqlite_tenants = \"tenants\"\ndisable_rls = true\n",
+			want: "storage.disable_rls",
 		},
 		{
 			name: "postgres and sqlite mixed",

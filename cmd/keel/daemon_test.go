@@ -346,7 +346,7 @@ func TestDaemonRejectsDuplicateAddress(t *testing.T) {
 	first := filepath.Join(dir, "first")
 	second := filepath.Join(dir, "second")
 	writeFile(t, filepath.Join(first, "keel.toml"), "version = 1\n[project]\nname = \"first\"\n[server]\naddr = \"127.0.0.1:19101\"\nauth = \"local-only\"\n")
-	writeFile(t, filepath.Join(second, "keel.toml"), "version = 1\n[project]\nname = \"second\"\n[server]\naddr = \"127.0.0.1:19101\"\nauth = \"local-only\"\n")
+	writeFile(t, filepath.Join(second, "keel.toml"), "version = 1\n[project]\nname = \"second\"\n[server]\naddr = \"0.0.0.0:19101\"\nauth = \"local-only\"\n")
 	globalPath := filepath.Join(dir, "config.toml")
 	writeFile(t, globalPath, "version = 1\n[[projects]]\nroot = \""+first+"\"\n[[projects]]\nroot = \""+second+"\"\n")
 	global := loadGlobal(t, globalPath)
@@ -360,7 +360,7 @@ func TestDaemonRejectsDuplicateStorageIdentity(t *testing.T) {
 	first := filepath.Join(dir, "first")
 	second := filepath.Join(dir, "second")
 	writeFile(t, filepath.Join(first, "keel.toml"), "version = 1\n[project]\nname = \"first\"\n[server]\naddr = \"127.0.0.1:19102\"\nauth = \"local-only\"\n")
-	writeFile(t, filepath.Join(second, "keel.toml"), "version = 1\n[project]\nname = \"second\"\n[server]\naddr = \"127.0.0.1:19103\"\nauth = \"local-only\"\n")
+	writeFile(t, filepath.Join(second, "keel.toml"), "version = 1\n[project]\nname = \"second\"\n[server]\naddr = \"127.0.0.1:19103\"\nauth = \"local-only\"\n[storage]\nsqlite_tenants = \"./different-tenants\"\n")
 	control := filepath.Join(dir, "shared", "control.db")
 	tenants := filepath.Join(dir, "shared", "tenants")
 	globalPath := filepath.Join(dir, "config.toml")
@@ -481,7 +481,7 @@ func TestChildProjectRunnerGracefulStop(t *testing.T) {
 		command: func(ctx context.Context, path string, _ daemonProject) *exec.Cmd {
 			return exec.CommandContext(ctx, path, "-c", `echo ready; trap 'echo drained; exit 0' TERM; while :; do sleep 0.05; done`)
 		},
-		readiness: func(context.Context, daemonProject) error {
+		readiness: func(context.Context, daemonProject, *childWait) error {
 			return waitForLogFile(logPath, "ready")
 		},
 	}
@@ -538,7 +538,7 @@ func TestChildProjectRunnerRestartAndLog(t *testing.T) {
 					script := fmt.Sprintf(`if [ %d -eq 1 ]; then echo attempt-%d; exit 7; fi; trap 'exit 0' TERM; echo attempt-%d; while :; do sleep 0.05; done`, n, n, n)
 					return exec.CommandContext(ctx, path, "-c", script)
 				},
-				readiness: func(context.Context, daemonProject) error {
+				readiness: func(context.Context, daemonProject, *childWait) error {
 					return waitForLogFile(logPath, fmt.Sprintf("attempt-%d", attempts.Load()))
 				},
 			}
@@ -593,6 +593,14 @@ func TestServeRejectsUnwiredModulesAndPlugins(t *testing.T) {
 }
 
 func TestLegacyModuleEnvRejectedWithoutValues(t *testing.T) {
+	if err := rejectLegacyModuleEnv([]string{
+		"PATH=/usr/bin",
+		"KEEL_BOARD_ENABLED=",
+		"KEEL_BOARD_TEST_DSN=postgres://test-only",
+		"KEEL_SUPERAGENT_GITHUB_TOKEN=",
+	}); err != nil {
+		t.Fatalf("empty/test legacy vars were rejected: %v", err)
+	}
 	err := rejectLegacyModuleEnv([]string{
 		"PATH=/usr/bin",
 		"KEEL_BOARD_ENABLED=1",
@@ -606,8 +614,205 @@ func TestLegacyModuleEnvRejectedWithoutValues(t *testing.T) {
 			t.Fatalf("error %q does not name %s", err, name)
 		}
 	}
-	if strings.Contains(err.Error(), "super-secret-token") {
+	if !strings.Contains(err.Error(), "not implemented in this build") {
+		t.Fatalf("error %q does not state the build limitation", err)
+	}
+	if strings.Contains(err.Error(), "super-secret-token") || strings.Contains(err.Error(), "postgres://test-only") {
 		t.Fatalf("legacy env error echoed a value: %v", err)
+	}
+}
+
+func envLookup(values map[string]string) func(string) (string, bool) {
+	return func(name string) (string, bool) {
+		value, ok := values[name]
+		return value, ok
+	}
+}
+
+func runDaemonUntil(t *testing.T, d *daemon, condition func() bool) context.CancelFunc {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- d.Run(ctx) }()
+	waitFor(t, "daemon condition", condition)
+	stop := func() {
+		cancel()
+		select {
+		case <-done:
+		case <-time.After(3 * time.Second):
+			t.Fatal("daemon did not stop")
+		}
+	}
+	return stop
+}
+
+func TestDaemonInvalidAssemblyFailsWithoutRestart(t *testing.T) {
+	dir := t.TempDir()
+	root := filepath.Join(dir, "app")
+	writeFile(t, filepath.Join(root, "keel.toml"), `
+version = 1
+
+[server]
+addr = "127.0.0.1:19110"
+auth = "local-only"
+
+[storage]
+backend = "postgres"
+dsn_env = "PREFLIGHT_DSN"
+
+[assembly]
+file = "./bad-assembly.toml"
+`)
+	writeFile(t, filepath.Join(root, "bad-assembly.toml"), "this is not a config\n")
+	globalPath := filepath.Join(dir, "config.toml")
+	writeFile(t, globalPath, "version = 1\n[daemon]\nrestart = \"on-failure\"\n[[projects]]\nroot = \""+root+"\"\n")
+	global := loadGlobal(t, globalPath)
+	d, err := newDaemon(daemonOptions{
+		Global:    global,
+		LookupEnv: envLookup(map[string]string{"PREFLIGHT_DSN": "postgres://ignored"}),
+		Backoff:   time.Millisecond,
+	})
+	if err != nil {
+		t.Fatalf("newDaemon: %v", err)
+	}
+	stop := runDaemonUntil(t, d, func() bool {
+		status := statusFor(t, d.Statuses(), "app")
+		return status.Failed
+	})
+	defer stop()
+	status := statusFor(t, d.Statuses(), "app")
+	if status.Restarts != 0 {
+		t.Fatalf("invalid assembly restarted %d times", status.Restarts)
+	}
+	if !strings.Contains(status.LastError, "assembly document") {
+		t.Fatalf("LastError = %q, want an assembly error", status.LastError)
+	}
+}
+
+func TestDaemonMalformedDSNFailsWithoutRestart(t *testing.T) {
+	dir := t.TempDir()
+	root := filepath.Join(dir, "app")
+	writeFile(t, filepath.Join(root, "keel.toml"), `
+version = 1
+
+[server]
+addr = "127.0.0.1:19111"
+auth = "local-only"
+
+[storage]
+backend = "postgres"
+dsn_env = "PREFLIGHT_DSN"
+`)
+	globalPath := filepath.Join(dir, "config.toml")
+	writeFile(t, globalPath, "version = 1\n[daemon]\nrestart = \"on-failure\"\n[[projects]]\nroot = \""+root+"\"\n")
+	global := loadGlobal(t, globalPath)
+	d, err := newDaemon(daemonOptions{
+		Global:    global,
+		LookupEnv: envLookup(map[string]string{"PREFLIGHT_DSN": "postgres://user:%zz@host/db"}),
+		Backoff:   time.Millisecond,
+	})
+	if err != nil {
+		t.Fatalf("newDaemon: %v", err)
+	}
+	stop := runDaemonUntil(t, d, func() bool {
+		status := statusFor(t, d.Statuses(), "app")
+		return status.Failed
+	})
+	defer stop()
+	status := statusFor(t, d.Statuses(), "app")
+	if status.Restarts != 0 {
+		t.Fatalf("malformed DSN restarted %d times", status.Restarts)
+	}
+	if !strings.Contains(status.LastError, "valid PostgreSQL DSN") {
+		t.Fatalf("LastError = %q, want a DSN parse error", status.LastError)
+	}
+	if strings.Contains(status.LastError, "%zz") || strings.Contains(status.LastError, "postgres://") {
+		t.Fatalf("LastError leaked the DSN: %q", status.LastError)
+	}
+}
+
+func TestDaemonIsolateMissingSecretFailsWithoutSpawn(t *testing.T) {
+	t.Setenv("KEEL_SECRET_KEY", "")
+	dir := t.TempDir()
+	root := filepath.Join(dir, "app")
+	tenant := uuid.NewString()
+	writeFile(t, filepath.Join(root, "keel.toml"), fmt.Sprintf(`
+version = 1
+
+[server]
+addr = "127.0.0.1:19112"
+auth = "required"
+tenant = %q
+
+[storage]
+backend = "postgres"
+dsn_env = "PREFLIGHT_DSN"
+`, tenant))
+	globalPath := filepath.Join(dir, "config.toml")
+	writeFile(t, globalPath, "version = 1\n[daemon]\nrestart = \"on-failure\"\n[[projects]]\nroot = \""+root+"\"\nisolate = true\n")
+	global := loadGlobal(t, globalPath)
+	d, err := newDaemon(daemonOptions{
+		Global:    global,
+		LookupEnv: envLookup(map[string]string{"PREFLIGHT_DSN": "postgres://ignored"}),
+		Backoff:   time.Millisecond,
+	})
+	if err != nil {
+		t.Fatalf("newDaemon: %v", err)
+	}
+	stop := runDaemonUntil(t, d, func() bool {
+		status := statusFor(t, d.Statuses(), "app")
+		return status.Failed
+	})
+	defer stop()
+	status := statusFor(t, d.Statuses(), "app")
+	if status.Restarts != 0 {
+		t.Fatalf("missing isolate secret restarted %d times", status.Restarts)
+	}
+	if !strings.Contains(status.LastError, "KEEL_SECRET_KEY") {
+		t.Fatalf("LastError = %q, want the missing secret", status.LastError)
+	}
+}
+
+func TestChildDeterministicExitIsNotRestarted(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell child test is Unix-only")
+	}
+	dir := t.TempDir()
+	root := filepath.Join(dir, "app")
+	writeFile(t, filepath.Join(root, "keel.toml"), "version = 1\n[project]\nname = \"app\"\n[server]\naddr = \"127.0.0.1:19113\"\nauth = \"local-only\"\n")
+	globalPath := filepath.Join(dir, "config.toml")
+	writeFile(t, globalPath, "version = 1\n[daemon]\nrestart = \"on-failure\"\n[[projects]]\nroot = \""+root+"\"\n")
+	global := loadGlobal(t, globalPath)
+	var calls atomic.Int32
+	d, err := newDaemon(daemonOptions{
+		Global:  global,
+		Backoff: time.Millisecond,
+		RunnerFor: func(daemonProject) ProjectRunner {
+			return &childProjectRunner{
+				globalPath: globalPath,
+				executable: func() (string, error) { return "/bin/sh", nil },
+				command: func(ctx context.Context, path string, _ daemonProject) *exec.Cmd {
+					calls.Add(1)
+					return exec.CommandContext(ctx, path, "-c", "exit 78")
+				},
+			}
+		},
+	})
+	if err != nil {
+		t.Fatalf("newDaemon: %v", err)
+	}
+	start := time.Now()
+	stop := runDaemonUntil(t, d, func() bool {
+		status := statusFor(t, d.Statuses(), "app")
+		return status.Failed
+	})
+	defer stop()
+	status := statusFor(t, d.Statuses(), "app")
+	if status.Restarts != 0 || calls.Load() != 1 {
+		t.Fatalf("deterministic child exit restarted: %+v calls=%d", status, calls.Load())
+	}
+	if time.Since(start) > 3*time.Second {
+		t.Fatalf("readiness did not observe the child exit promptly: %s", time.Since(start))
 	}
 }
 
