@@ -91,6 +91,7 @@ jobs:
               windows/amd64) pgart="windows-amd64" ;;
             esac
             OUT="keel"; [ "$GOOS" = "windows" ] && OUT="keel.exe"
+            LITE="keel-lite"; [ "$GOOS" = "windows" ] && LITE="keel-lite.exe"
             DIR="build/$GOOS-$GOARCH"
             mkdir -p "$DIR"
 
@@ -107,13 +108,20 @@ jobs:
             CGO_ENABLED=0 GOOS="$GOOS" GOARCH="$GOARCH" go build \
               -trimpath -ldflags "-s -w -X main.version=$VERSION" \
               -o "$DIR/$OUT" ./cmd/keel
+            # The lite artifact is the same CLI with the embedded SQLite core
+            # and board adapters linked. It serves a project selected by
+            # keel.toml without a PostgreSQL process.
+            CGO_ENABLED=0 GOOS="$GOOS" GOARCH="$GOARCH" go build \
+              -tags "sqlite keel_board_sqlite" \
+              -trimpath -ldflags "-s -w -X main.version=$VERSION" \
+              -o "$DIR/$LITE" ./cmd/keel
             cp README.md "$DIR/README.md"
             if [ "$GOOS" = "windows" ]; then
               (cd "$DIR" && zip -q -r "../../dist/keel-$VERSION-$GOOS-$GOARCH.zip" .)
             else
               tar -C "$DIR" -czf "dist/keel-$VERSION-$GOOS-$GOARCH.tar.gz" .
             fi
-            ls -lh "$DIR/$OUT"
+            ls -lh "$DIR/$OUT" "$DIR/$LITE"
           done
           # The next checkout/build starts from the placeholder again.
           rm -rf cmd/keel/assets/pg.txz cmd/keel/assets/web cmd/keel/assets/icon.png cmd/keel/assets/README.md
@@ -135,9 +143,12 @@ jobs:
           TAG="${{ steps.ver.outputs.tag }}"
           NOTES="keel ${{ steps.ver.outputs.version }} — ${{ github.event.repository.name }} build ${GITHUB_SHA::7}
 
-          One binary per platform: PostgreSQL 18 and the web client are embedded.
+          One archive per platform: `keel` embeds PostgreSQL 18 and the web client;
+          `keel-lite` embeds the SQLite core + board adapters and serves a project
+          selected by `keel.toml` without PostgreSQL.
           macOS:  chmod +x keel && ./keel install   (generates ~/Applications/Keel.app, ad-hoc signed, no notarization)
           Others: chmod +x keel && ./keel start     (no database, no KEEL_DSN, no Docker)
+          Lite:   ./keel-lite serve --project <dir> --config ~/.keel/config.toml
           Update: chmod +x keel && ./keel update     (SHA-256 verified; no signing required)
 
           Nothing is code-signed as a binary; macOS may quarantine the download. The
