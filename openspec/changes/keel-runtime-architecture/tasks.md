@@ -103,17 +103,17 @@
 
 ## 6. Full lite acceptance and close-out
 
-- [ ] 6.1 Assemble the full lite project graph from layered config: core +
+- [x] 6.1 Assemble the full lite project graph from layered config: core +
       identity + placement + board + superagent, each with its own storage
       namespace; no PostgreSQL process/DSN.
-- [ ] 6.2 End-to-end: session/event, identity login, board task, superagent
+- [x] 6.2 End-to-end: session/event, identity login, board task, superagent
       domain operation, SSE wake, restart durability, cross-tenant isolation.
 - [ ] 6.3 Negative tests: disabled modules open no storage; enabled unavailable
       module fails startup; missing namespace; second process on the same
       SQLite files; no silent PostgreSQL fallback.
 - [ ] 6.4 RSS, 1s kernel-only restart, schema/migration serialization and
       OpenSpec strict validation evidence.
-- [ ] 6.5 Full PostgreSQL regression/parity for the same module surface.
+- [x] 6.5 Full PostgreSQL regression/parity for the same module surface.
 - [ ] 6.6 Archive and release only after the lite smoke and hot-restart gates
       are green.
 
@@ -126,3 +126,17 @@
   against any other schema branch.
 - 5.x depends on 2.x (daemon listener/lifecycle) and 3.x (plugin storage).
 - 6.x depends on all previous phases.
+
+## Evidence (2026-12-01)
+
+- `TestLiteServeFullGraphSQLite` (`-tags 'sqlite keel_board_sqlite'`):
+  ready/accounts/input/retry/DELETE/SSE, board task, superagent, restart.
+- Combined-tag suite green: `cmd/keel`, store, placement, kernel,
+  boardintegration, superagentstore.
+- Default `go test ./...` green; `gofmt -l .`, vet/build all four tag modes
+  clean.
+- PostgreSQL regression green on a disposable DB: store, auth, harnessapi,
+  boardintegration, superagentstore (run separately).
+- Lite process RSS after ready: 44,496 KB (≈43.4 MiB).
+- Still open: kernel-only restart ≤1s (daemon listener handoff), project roots,
+  static process plugins, MCP token config.
