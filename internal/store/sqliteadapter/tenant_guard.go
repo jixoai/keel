@@ -444,7 +444,7 @@ func tenantIDColumn(ctx context.Context, ex schemaExecer, table string) (has, nu
 		if err := rows.Scan(&name, &notNull); err != nil {
 			return false, false, fmt.Errorf("sqliteadapter: inspect columns of %s: %w", table, classifySchema(err))
 		}
-		if name == "tenant_id" {
+		if strings.EqualFold(name, "tenant_id") {
 			has = true
 			nullable = notNull == 0
 		}

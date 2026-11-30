@@ -42,26 +42,35 @@ func attachDenyOnly(action sqlite.AuthorizerActionCode, _, _, _, _ string) sqlit
 // tenantGuardAuthorizer is the runtime policy for tenant files. It is
 // deliberately limited to the authority boundary:
 //
-//   - main-schema DDL (tables, triggers, views, virtual tables and explicitly
-//     named indexes) is denied, so a callback cannot drop or replace a guard
-//     trigger, drop tenant_meta, or create a shadowing object;
+//   - all DDL (tables, triggers, views, virtual tables and explicitly named
+//     indexes, including TEMP objects) is denied, so a callback cannot drop or
+//     replace a guard trigger, drop tenant_meta, or create a temp table that
+//     shadows an unqualified Store query;
 //   - INSERT/UPDATE/DELETE on tenant_meta is denied, so a callback cannot
 //     rewrite the file identity;
-//   - PRAGMA writable_schema is denied, so sqlite_schema cannot be edited;
+//   - PRAGMA writable_schema and durability/integrity-changing pragmas are
+//     denied, so sqlite_schema and the file's durable mode cannot be edited;
 //   - ATTACH/DETACH is denied, so another file cannot be reached.
 //
 // Automatic indexes chosen by the query planner are allowed (arg1 is empty);
-// denying them would break ordinary reads. Temporary objects are also allowed:
-// the guard trigger bodies qualify main.tenant_meta, so a temp table cannot
-// shadow the authority.
-func tenantGuardAuthorizer(action sqlite.AuthorizerActionCode, arg1, arg2, databaseName, _ string) sqlite.AuthorizerReturnCode {
+// denying them would break ordinary reads. Temp DDL is not needed by any Store
+// path and is denied so a temp table cannot shadow the unqualified tenant
+// tables.
+func tenantGuardAuthorizer(action sqlite.AuthorizerActionCode, arg1, arg2, _, _ string) sqlite.AuthorizerReturnCode {
 	switch action {
 	case sqlite.AuthAttach, sqlite.AuthDetach:
 		return sqlite.AuthorizerDeny
 	case sqlite.AuthPragma:
 		switch strings.ToLower(arg1) {
-		case "writable_schema":
-			return sqlite.AuthorizerDeny
+		case "writable_schema", "synchronous", "journal_mode", "query_only",
+			"foreign_keys", "ignore_check_constraints", "locking_mode",
+			"busy_timeout", "user_version", "application_id",
+			"schema_version", "legacy_file_format":
+			// Reads of these pragmas are used by Open/verification; only a
+			// value-setting statement changes durability or integrity.
+			if strings.TrimSpace(arg2) != "" {
+				return sqlite.AuthorizerDeny
+			}
 		case "recursive_triggers":
 			// A plain read has no value and stays allowed; disabling the
 			// setting would let INSERT OR REPLACE delete a conflicting foreign
@@ -71,31 +80,27 @@ func tenantGuardAuthorizer(action sqlite.AuthorizerActionCode, arg1, arg2, datab
 			}
 		}
 	case sqlite.AuthInsert, sqlite.AuthUpdate, sqlite.AuthDelete:
-		if strings.EqualFold(arg1, tenantMetaTable) {
+		if strings.EqualFold(arg1, tenantMetaTable) || strings.EqualFold(arg1, "schema_migrations") {
 			return sqlite.AuthorizerDeny
 		}
-	case sqlite.AuthCreateTable, sqlite.AuthDropTable, sqlite.AuthAlterTable,
-		sqlite.AuthCreateTrigger, sqlite.AuthDropTrigger,
-		sqlite.AuthCreateView, sqlite.AuthDropView,
+	case sqlite.AuthCreateTable, sqlite.AuthCreateTempTable,
+		sqlite.AuthDropTable, sqlite.AuthDropTempTable,
+		sqlite.AuthAlterTable,
+		sqlite.AuthCreateTrigger, sqlite.AuthCreateTempTrigger,
+		sqlite.AuthDropTrigger, sqlite.AuthDropTempTrigger,
+		sqlite.AuthCreateView, sqlite.AuthCreateTempView,
+		sqlite.AuthDropView, sqlite.AuthDropTempView,
 		sqlite.AuthCreateVTable, sqlite.AuthDropVTable:
-		if isMainSchema(databaseName) {
-			return sqlite.AuthorizerDeny
-		}
-	case sqlite.AuthCreateIndex, sqlite.AuthDropIndex:
+		return sqlite.AuthorizerDeny
+	case sqlite.AuthCreateIndex, sqlite.AuthCreateTempIndex,
+		sqlite.AuthDropIndex, sqlite.AuthDropTempIndex:
 		// arg1 is the index name. An empty name is an automatic index the
-		// planner creates for a read; only explicit main-schema index DDL is
-		// destructive.
-		if arg1 != "" && isMainSchema(databaseName) {
+		// planner creates for a read; any explicit index DDL is denied.
+		if arg1 != "" {
 			return sqlite.AuthorizerDeny
 		}
 	}
 	return sqlite.AuthorizerOK
-}
-
-// isMainSchema reports whether an authorizer database argument names main. The
-// driver maps SQLite NULL to "", which also means main for these actions.
-func isMainSchema(name string) bool {
-	return name == "" || strings.EqualFold(name, "main")
 }
 
 // modeConnector binds one private driver mode to one DSN. It exists because

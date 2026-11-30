@@ -206,6 +206,10 @@ func TestSQLiteTenantScopedRejectsCrossTenantWrites(t *testing.T) {
 		{"delete tenant_meta", `DELETE FROM tenant_meta WHERE id = 1`},
 		{"drop guard trigger", `DROP TRIGGER keel_guard_task_cards_insert`},
 		{"create table", `CREATE TABLE evil_table (id INTEGER)`},
+		{"create temp shadow", `CREATE TEMP TABLE sessions (tenant_id TEXT, session_id TEXT)`},
+		{"create temp view", `CREATE TEMP VIEW events AS SELECT 1`},
+		{"disable synchronous", `PRAGMA synchronous = OFF`},
+		{"write migration ledger", `INSERT INTO schema_migrations (version, checksum) VALUES (999, 'x')`},
 		{"writable schema", `PRAGMA writable_schema = ON`},
 	}
 	for _, attack := range attacks {
