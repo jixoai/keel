@@ -1657,6 +1657,14 @@ func writeJSON(w http.ResponseWriter, status int, body any) {
 }
 
 func writeErr(w http.ResponseWriter, status int, err error) {
+	if err != nil && errors.Is(err, store.ErrUnsupported) {
+		// A storage seam the selected backend does not implement is a 501, not
+		// a generic 500: the route exists but this deployment cannot serve it.
+		writeJSON(w, http.StatusNotImplemented, map[string]any{
+			"error": "this deployment does not support the requested capability on its storage backend",
+		})
+		return
+	}
 	// An error message is composed by hand somewhere; masking credential-shaped
 	// substrings here keeps a future `fmt.Errorf("... %s", key)` from becoming
 	// a response-body leak. The status still carries the classification.

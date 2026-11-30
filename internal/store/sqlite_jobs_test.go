@@ -93,3 +93,33 @@ func TestSQLiteBashJobLifecycle(t *testing.T) {
 		t.Fatalf("job after restart = %+v err=%v", got, err)
 	}
 }
+
+// TestSQLiteBashJobsAbsentTenantParity pins the routing answers for a tenant
+// that cannot own a file (uuid.Nil or uncatalogued): reads answer like missing
+// rows, writes fail with the typed tenant error, never the routing sentinel.
+func TestSQLiteBashJobsAbsentTenantParity(t *testing.T) {
+	ctx := context.Background()
+	st, err := Open(ctx, Config{Backend: BackendSQLite, DSN: "sqlite:" + filepath.Join(t.TempDir(), "jobs.db")})
+	if err != nil {
+		t.Fatalf("open sqlite store: %v", err)
+	}
+	defer st.Close()
+	for _, tenant := range []uuid.UUID{uuid.Nil, uuid.New()} {
+		jobID := uuid.New()
+		if _, err := st.GetBashJob(ctx, tenant, jobID); !errors.Is(err, ErrNoBashJob) {
+			t.Fatalf("get job tenant %s = %v, want ErrNoBashJob", tenant, err)
+		}
+		if jobs, err := st.ListBashJobs(ctx, tenant, "", 10); err != nil || len(jobs) != 0 {
+			t.Fatalf("list jobs tenant %s = %+v err=%v, want empty", tenant, jobs, err)
+		}
+		if active, err := st.SessionActive(ctx, tenant, uuid.New()); err != nil || active {
+			t.Fatalf("session active tenant %s = %v err=%v, want false", tenant, active, err)
+		}
+		if updated, err := st.FinishBashJob(ctx, tenant, jobID, BashJobFinish{Status: BashJobInterrupted}); err != nil || updated {
+			t.Fatalf("finish job tenant %s = %v err=%v, want false", tenant, updated, err)
+		}
+		if err := st.CreateBashJob(ctx, BashJob{TenantID: tenant, JobID: jobID}, 0, 0); !errors.Is(err, ErrNoTenant) {
+			t.Fatalf("create job tenant %s = %v, want ErrNoTenant", tenant, err)
+		}
+	}
+}

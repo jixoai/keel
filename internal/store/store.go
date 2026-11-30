@@ -523,6 +523,9 @@ func (s *Store) CreateSession(ctx context.Context, tenantID, sessionID uuid.UUID
 // id is a 404 rather than a silent success. Idempotent: archiving an
 // already-archived session reports true again.
 func (s *Store) ArchiveSession(ctx context.Context, tenantID, sessionID uuid.UUID) (bool, error) {
+	if s.sqlite != nil {
+		return s.archiveSessionSQLite(ctx, tenantID, sessionID)
+	}
 	tag, err := s.pool.Exec(ctx,
 		`UPDATE sessions SET archived_at = now()
 		  WHERE tenant_id = $1 AND session_id = $2 AND archived_at IS NULL`, tenantID, sessionID)
@@ -574,6 +577,9 @@ func (s *Store) SetSessionBinding(ctx context.Context, tenantID, sessionID uuid.
 	}
 	botID = strings.TrimSpace(botID)
 	teamBotID = strings.TrimSpace(teamBotID)
+	if s.sqlite != nil {
+		return s.setSessionBindingSQLite(ctx, tenantID, sessionID, botID, teamBotID)
+	}
 	var currentBot, currentTeam *string
 	err := s.pool.QueryRow(ctx,
 		`SELECT bot_id, team_bot_id FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
@@ -599,6 +605,9 @@ func (s *Store) SetSessionBinding(ctx context.Context, tenantID, sessionID uuid.
 // the session does not exist for this tenant; a found session with no Bot owner
 // returns the zero value.
 func (s *Store) GetSessionBinding(ctx context.Context, tenantID, sessionID uuid.UUID) (SessionBinding, bool, error) {
+	if s.sqlite != nil {
+		return s.getSessionBindingSQLite(ctx, tenantID, sessionID)
+	}
 	var (
 		binding SessionBinding
 		botID   *string
@@ -1016,6 +1025,9 @@ type Submission struct {
 // accepted when the input was first committed, and a later quota change must
 // not turn the same requestId into a new refusal.
 func (s *Store) SubmissionOf(ctx context.Context, tenantID, sessionID uuid.UUID, requestID string) (Submission, bool, error) {
+	if s.sqlite != nil {
+		return s.submissionOfSQLite(ctx, tenantID, sessionID, requestID)
+	}
 	var out Submission
 	var seq *int64
 	err := s.pool.QueryRow(ctx,
@@ -1039,6 +1051,9 @@ func (s *Store) SubmissionOf(ctx context.Context, tenantID, sessionID uuid.UUID,
 // tenant-wide key would leak the first session's submission/seq to the second
 // (M3).
 func (s *Store) Submit(ctx context.Context, tenantID uuid.UUID, requestID string, sessionID uuid.UUID, submissionID uuid.UUID) (Submission, bool, error) {
+	if s.sqlite != nil {
+		return s.submitSQLite(ctx, tenantID, requestID, sessionID, submissionID)
+	}
 	tag, err := s.execRetry(ctx,
 		`INSERT INTO submissions (tenant_id, request_id, session_id, submission_id, status)
 		 VALUES ($1, $2, $3, $4, 'pending')
@@ -1065,6 +1080,9 @@ func (s *Store) Submit(ctx context.Context, tenantID uuid.UUID, requestID string
 // became visible. The session is part of the key: a requestId reused by another
 // session has its own row.
 func (s *Store) SetSubmissionStatus(ctx context.Context, tenantID, sessionID uuid.UUID, requestID, status string, seq int64) error {
+	if s.sqlite != nil {
+		return s.setSubmissionStatusSQLite(ctx, tenantID, sessionID, requestID, status, seq)
+	}
 	_, err := s.execRetry(ctx,
 		`UPDATE submissions SET status = $4, seq = $5
 		 WHERE tenant_id = $1 AND session_id = $2 AND request_id = $3`,

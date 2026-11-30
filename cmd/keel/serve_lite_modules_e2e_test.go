@@ -21,6 +21,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/jixoai/keel/internal/demo"
 	"github.com/jixoai/keel/internal/store"
 )
 
@@ -94,7 +95,7 @@ func seedLiteModules(t *testing.T, project liteProject) {
 		if _, err := st.CreateBotWithOwner(ctx, store.BotRecord{
 			TenantID: tenant, ID: id, Name: name, ProfileID: profile.ID,
 			ModelKind:    "text",
-			DefaultModel: json.RawMessage(`{"providerId":"fake","modelId":"fake"}`),
+			DefaultModel: json.RawMessage(`{"providerId":"` + demo.ProviderID + `","modelId":"` + demo.ModelLLM + `"}`),
 			Harness:      harness,
 		}, account.ID, account.ID); err != nil {
 			t.Fatalf("seed bot %s: %v", id, err)
@@ -104,34 +105,27 @@ func seedLiteModules(t *testing.T, project liteProject) {
 	seedBot("lite-worker", "Lite Worker", []string{"report", "ask"})
 }
 
-func liteCapabilities(t *testing.T, client *http.Client, base string) map[string]bool {
-	t.Helper()
-	status, body := liteDo(t, client, http.MethodGet, base+"/v1/capabilities", nil, "")
-	if status != http.StatusOK {
-		t.Fatalf("capabilities = %d %s", status, body)
-	}
-	var document struct {
-		Features map[string]bool `json:"features"`
-	}
-	if err := json.Unmarshal(body, &document); err != nil {
-		t.Fatalf("capabilities body: %v: %s", err, body)
-	}
-	return document.Features
-}
-
 func TestLiteServeFullGraphSQLite(t *testing.T) {
 	dir := t.TempDir()
 	project := newLiteProjectWithModules(t, dir, liteModulesDocument)
+	// A resolvable model document is part of the selection-binding path: the
+	// input's selection is vetted against the live model service before commit.
+	t.Setenv(demo.Env, "1")
+	modelsPath := filepath.Join(dir, "models.json")
+	if err := os.WriteFile(modelsPath, []byte(`{"schemaVersion":1,"selection":{"providerId":"`+demo.ProviderID+`","modelId":"`+demo.ModelLLM+`"}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	project.opts.ModelsConfig = modelsPath
 	seedLiteModules(t, project)
 	jar, err := cookiejar.New(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	client := &http.Client{Timeout: 5 * time.Second, Jar: jar}
-	base := "http://" + project.addr
 
 	first := startLiteServe(t, project.opts)
-	waitLiteReady(t, first, project.addr)
+	base := "http://" + first.addr
+	waitLiteReady(t, first)
 	csrf := liteCSRF(t, client, base)
 
 	// Identity surface and the super-agent queue are assembled from the project
@@ -151,7 +145,10 @@ func TestLiteServeFullGraphSQLite(t *testing.T) {
 	if status != http.StatusOK {
 		t.Fatalf("ready = %d %s", status, body)
 	}
-	status, body = liteDo(t, client, http.MethodPost, base+"/v1/sessions", strings.NewReader(`{}`), csrf)
+	// A Bot-owned session: the input's selection is projected against the
+	// ownership columns (SetSessionBinding) rather than a raw event append.
+	status, body = liteDo(t, client, http.MethodPost, base+"/v1/sessions",
+		strings.NewReader(`{"botId":"lite-worker"}`), csrf)
 	if status != http.StatusOK && status != http.StatusCreated {
 		t.Fatalf("create session = %d %s", status, body)
 	}
@@ -184,10 +181,10 @@ func TestLiteServeFullGraphSQLite(t *testing.T) {
 		}
 		close(streamLines)
 	}()
-	status, body = liteDo(t, client, http.MethodPost, base+"/v1/sessions/"+created.SessionID+"/events",
-		strings.NewReader(`{"kind":"user.message","payload":{"text":"full lite"}}`), csrf)
-	if status != http.StatusOK && status != http.StatusCreated {
-		t.Fatalf("append event = %d %s", status, body)
+	status, body = liteDo(t, client, http.MethodPost, base+"/v1/sessions/"+created.SessionID+"/input",
+		strings.NewReader(`{"text":"full lite","requestId":"lite-full-input-1","selection":{"botId":"lite-worker"}}`), csrf)
+	if status != http.StatusOK && status != http.StatusCreated && status != http.StatusAccepted {
+		t.Fatalf("input = %d %s", status, body)
 	}
 	select {
 	case line := <-streamLines:
@@ -222,7 +219,8 @@ func TestLiteServeFullGraphSQLite(t *testing.T) {
 	// survive.
 	first.stop(t)
 	second := startLiteServe(t, project.opts)
-	waitLiteReady(t, second, project.addr)
+	base = "http://" + second.addr
+	waitLiteReady(t, second)
 	status, body = liteDo(t, client, http.MethodGet, base+"/v1/sessions/"+created.SessionID+"/events", nil, "")
 	if status != http.StatusOK || !strings.Contains(string(body), "full lite") {
 		t.Fatalf("events after restart = %d %s", status, body)
@@ -235,6 +233,21 @@ func TestLiteServeFullGraphSQLite(t *testing.T) {
 		t.Fatalf("superagent.board after restart = false; features = %v", features)
 	}
 	second.stop(t)
+
+	// The input's selection was projected onto the session's ownership columns.
+	st, err := store.Open(context.Background(), store.Config{
+		Backend:         store.BackendSQLite,
+		DSN:             "sqlite:" + project.opts.DSN,
+		SQLiteTenantDir: project.opts.SQLiteTenantDir,
+	})
+	if err != nil {
+		t.Fatalf("open store after restart: %v", err)
+	}
+	defer st.Close()
+	binding, found, err := st.GetSessionBinding(context.Background(), localTenantID, uuid.MustParse(created.SessionID))
+	if err != nil || !found || binding.BotID != "lite-worker" {
+		t.Fatalf("session binding = %+v found=%v err=%v, want lite-worker", binding, found, err)
+	}
 }
 
 // TestLiteServeCoreWithoutModulesLeavesNoModuleStorage proves disabled modules
@@ -248,8 +261,8 @@ func TestLiteServeCoreWithoutModulesLeavesNoModuleStorage(t *testing.T) {
 	}
 	client := &http.Client{Timeout: 5 * time.Second, Jar: jar}
 	run := startLiteServe(t, project.opts)
-	waitLiteReady(t, run, project.addr)
-	if features := liteCapabilities(t, client, "http://"+project.addr); features["superagent.board"] {
+	waitLiteReady(t, run)
+	if features := liteCapabilities(t, client, "http://"+run.addr); features["superagent.board"] {
 		t.Fatalf("disabled superagent reported wired: %v", features)
 	}
 	run.stop(t)

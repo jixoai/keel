@@ -1315,8 +1315,9 @@ var tenantSchemaV11 = []string{
 // microseconds, byte counts are INTEGER and the nullable exit/blob columns keep
 // NULL for "not finished yet".
 //
-// This is an append-only table creation; v1-v11 are untouched. The tenant
-// guard (design §7's v12) follows as the next migration step.
+// This is an append-only table creation; v1-v11 are untouched. The
+// database-enforced tenant guard is installed by the adapter beside the schema
+// (tenantGuard, design §4), so no later migration number is reserved for it.
 var tenantSchemaV12 = []string{
 	`CREATE TABLE bash_jobs (
 		tenant_id        TEXT NOT NULL,

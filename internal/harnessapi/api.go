@@ -566,6 +566,15 @@ func writeJSON(w http.ResponseWriter, status int, body any) {
 // credential-shaped substrings: the text is composed somewhere else, and this is
 // the one place every agent API error passes through.
 func writeErr(w http.ResponseWriter, status int, err error) {
+	if err != nil && errors.Is(err, store.ErrUnsupported) {
+		// A storage seam the selected backend does not implement is a 501, not
+		// a generic 500: the route exists, but this deployment cannot serve it
+		// (for example a PostgreSQL-only projection on a SQLite lite project).
+		writeJSON(w, http.StatusNotImplemented, map[string]any{
+			"error": "this deployment does not support the requested capability on its storage backend",
+		})
+		return
+	}
 	writeJSON(w, status, map[string]any{"error": logsafe.Redact(err.Error())})
 }
 
@@ -649,7 +658,7 @@ func (s *Server) capabilities(w http.ResponseWriter, _ *http.Request) {
 		"partials":        s.cfg.Partials != nil,
 		"plugins":         s.cfg.Plugins != nil,
 		"plugins.manage":  s.cfg.PluginManager != nil,
-		"plugins.audit":   s.cfg.PluginManager != nil,
+		"plugins.audit":   s.cfg.PluginManager != nil && s.cfg.PluginAuditWriter != nil,
 		// plugins.approvals gates a capability this deployment may not serve: the
 		// manager without the decision primitive refuses every lifecycle write
 		// (fail closed), so a client must be able to see that before offering the

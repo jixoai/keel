@@ -30,7 +30,6 @@ import (
 
 type liteProject struct {
 	root string
-	addr string
 	opts serveOptions
 }
 
@@ -45,11 +44,20 @@ func newLiteProject(t *testing.T, dir string) liteProject {
 // appended to the same document (board/superagent selection).
 func newLiteProjectWithModules(t *testing.T, dir, modules string) liteProject {
 	t.Helper()
+	// Ambient KEEL_* and GITHUB_TOKEN values must not steer a test deployment.
+	for _, entry := range os.Environ() {
+		name := entry
+		if index := strings.IndexByte(name, '='); index >= 0 {
+			name = name[:index]
+		}
+		if strings.HasPrefix(name, "KEEL_") || name == "GITHUB_TOKEN" {
+			t.Setenv(name, "")
+		}
+	}
 	root := filepath.Join(dir, "project")
 	if err := os.MkdirAll(filepath.Join(root, "data"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	addr := freeLoopbackAddr(t)
 	document := fmt.Sprintf(`
 version = 1
 
@@ -57,7 +65,7 @@ version = 1
 name = "lite"
 
 [server]
-addr = %q
+addr = "127.0.0.1:0"
 auth = "off"
 insecure = true
 
@@ -70,7 +78,7 @@ sqlite_tenants = "./data/tenants"
 [modules]
 identity = true
 placement = true
-`, addr) + modules
+`) + modules
 	if err := os.WriteFile(filepath.Join(root, "keel.toml"), []byte(document), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -92,37 +100,55 @@ placement = true
 	opts.NoSignal = true
 	opts.NoWorker = true
 	opts.Log = slog.New(slog.NewTextHandler(io.Discard, nil))
-	return liteProject{root: root, addr: addr, opts: opts}
+	return liteProject{root: root, opts: opts}
 }
 
-func freeLoopbackAddr(t *testing.T) string {
+// reloadLiteProject re-reads the project document (keel.toml plus an optional
+// keel.local.toml overlay) while keeping the test's listener and process
+// settings. It is the layered-config path, not a direct struct mutation.
+func reloadLiteProject(t *testing.T, project liteProject) liteProject {
 	t.Helper()
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	loaded, err := deploymentconfig.LoadProject(project.root,
+		deploymentconfig.WithGlobalPath(filepath.Join(filepath.Dir(project.root), "no-global.toml")))
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("reload project: %v", err)
 	}
-	addr := listener.Addr().String()
-	if err := listener.Close(); err != nil {
-		t.Fatal(err)
+	opts, err := applyProjectConfig(defaultServeOptions(), loaded)
+	if err != nil {
+		t.Fatalf("reload project config: %v", err)
 	}
-	return addr
+	opts.WebDir = project.opts.WebDir
+	opts.CASDir = project.opts.CASDir
+	opts.NoSignal = true
+	opts.NoWorker = true
+	opts.Log = project.opts.Log
+	return liteProject{root: project.root, opts: opts}
 }
 
 type liteRun struct {
 	cancel   context.CancelFunc
 	done     chan error
 	ready    chan struct{}
+	addr     string
 	stopOnce sync.Once
 }
 
 func startLiteServe(t *testing.T, opts serveOptions) *liteRun {
 	t.Helper()
+	// A fresh pre-bound listener on a kernel-chosen port: serve uses exactly
+	// this listener, so the test knows the real address with no rebind race.
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts.Addr = listener.Addr().String()
+	opts.Listener = listener
 	ctx, cancel := context.WithCancel(context.Background())
 	ready := make(chan struct{})
 	opts.OnReady = func() { close(ready) }
 	done := make(chan error, 1)
 	go func() { done <- runServe(ctx, opts) }()
-	run := &liteRun{cancel: cancel, done: done, ready: ready}
+	run := &liteRun{cancel: cancel, done: done, ready: ready, addr: opts.Addr}
 	t.Cleanup(func() { run.stop(t) })
 	return run
 }
@@ -142,8 +168,9 @@ func (r *liteRun) stop(t *testing.T) {
 	})
 }
 
-func waitLiteReady(t *testing.T, run *liteRun, addr string) {
+func waitLiteReady(t *testing.T, run *liteRun) {
 	t.Helper()
+	addr := run.addr
 	select {
 	case <-run.ready:
 	case err := <-run.done:
@@ -209,6 +236,21 @@ func liteCSRF(t *testing.T, client *http.Client, base string) string {
 	return session.CSRFToken
 }
 
+func liteCapabilities(t *testing.T, client *http.Client, base string) map[string]bool {
+	t.Helper()
+	status, body := liteDo(t, client, http.MethodGet, base+"/v1/capabilities", nil, "")
+	if status != http.StatusOK {
+		t.Fatalf("capabilities = %d %s", status, body)
+	}
+	var document struct {
+		Features map[string]bool `json:"features"`
+	}
+	if err := json.Unmarshal(body, &document); err != nil {
+		t.Fatalf("capabilities body: %v: %s", err, body)
+	}
+	return document.Features
+}
+
 func TestLiteServeCoreSQLiteE2E(t *testing.T) {
 	dir := t.TempDir()
 	project := newLiteProject(t, dir)
@@ -217,10 +259,10 @@ func TestLiteServeCoreSQLiteE2E(t *testing.T) {
 		t.Fatal(err)
 	}
 	client := &http.Client{Timeout: 5 * time.Second, Jar: jar}
-	base := "http://" + project.addr
 
 	first := startLiteServe(t, project.opts)
-	waitLiteReady(t, first, project.addr)
+	base := "http://" + first.addr
+	waitLiteReady(t, first)
 	csrf := liteCSRF(t, client, base)
 
 	// Core readiness is control-schema-only.
@@ -239,6 +281,19 @@ func TestLiteServeCoreSQLiteE2E(t *testing.T) {
 	status, body = liteDo(t, client, http.MethodGet, base+"/v1/accounts", nil, "")
 	if status != http.StatusOK {
 		t.Fatalf("identity surface = %d %s", status, body)
+	}
+
+	// PostgreSQL-only seams must not be advertised on the SQLite core, and the
+	// nil-seam routes answer 501.
+	features := liteCapabilities(t, client, base)
+	for _, name := range []string{"session.search", "session.export", "settings.secrets", "commands.execute", "plugins.audit", "mcp.apps.context"} {
+		if features[name] {
+			t.Fatalf("capability %q advertised on SQLite: %v", name, features)
+		}
+	}
+	status, body = liteDo(t, client, http.MethodGet, base+"/v1/sessions/search?q=lite", nil, "")
+	if status != http.StatusNotImplemented {
+		t.Fatalf("ungated session search = %d %s, want 501", status, body)
 	}
 
 	// Create a session and append one event through the real edge.
@@ -280,10 +335,20 @@ func TestLiteServeCoreSQLiteE2E(t *testing.T) {
 		close(streamLines)
 	}()
 
-	status, body = liteDo(t, client, http.MethodPost, base+"/v1/sessions/"+sessionID+"/events",
-		strings.NewReader(`{"kind":"user.message","payload":{"text":"hello lite"}}`), csrf)
-	if status != http.StatusOK && status != http.StatusCreated {
-		t.Fatalf("append event = %d %s", status, body)
+	// Product chat enters through POST /input (not a raw event append): the
+	// submission row, session binding projection and kernel commit all run on
+	// the SQLite tenant file.
+	status, body = liteDo(t, client, http.MethodPost, base+"/v1/sessions/"+sessionID+"/input",
+		strings.NewReader(`{"text":"hello lite","requestId":"lite-e2e-input-1"}`), csrf)
+	if status != http.StatusOK && status != http.StatusCreated && status != http.StatusAccepted {
+		t.Fatalf("input = %d %s", status, body)
+	}
+	var input struct {
+		Seq       int64  `json:"seq"`
+		RequestID string `json:"requestId"`
+	}
+	if err := json.Unmarshal(body, &input); err != nil || input.Seq <= 0 {
+		t.Fatalf("input body: %v: %s", err, body)
 	}
 	select {
 	case line := <-streamLines:
@@ -300,11 +365,43 @@ func TestLiteServeCoreSQLiteE2E(t *testing.T) {
 		t.Fatalf("list events = %d %s", status, body)
 	}
 
+	// Retry the committed turn (the same submission/binding path).
+	status, body = liteDo(t, client, http.MethodPost, base+"/v1/sessions/"+sessionID+"/retry",
+		strings.NewReader(fmt.Sprintf(`{"turnId":"t_%d"}`, input.Seq)), csrf)
+	if status != http.StatusOK && status != http.StatusCreated && status != http.StatusAccepted {
+		t.Fatalf("retry = %d %s", status, body)
+	}
+	if !strings.Contains(string(body), "requestId") {
+		t.Fatalf("retry body = %s", body)
+	}
+
+	// DELETE /v1/sessions/{id} archives the session: it leaves the list while
+	// its ledger stays readable.
+	status, body = liteDo(t, client, http.MethodPost, base+"/v1/sessions", strings.NewReader(`{}`), csrf)
+	if status != http.StatusOK && status != http.StatusCreated {
+		t.Fatalf("create archived session = %d %s", status, body)
+	}
+	var archived struct {
+		SessionID string `json:"sessionId"`
+	}
+	if err := json.Unmarshal(body, &archived); err != nil || archived.SessionID == "" {
+		t.Fatalf("archived session body: %v: %s", err, body)
+	}
+	status, body = liteDo(t, client, http.MethodDelete, base+"/v1/sessions/"+archived.SessionID, nil, csrf)
+	if status != http.StatusOK {
+		t.Fatalf("archive session = %d %s", status, body)
+	}
+	status, body = liteDo(t, client, http.MethodGet, base+"/v1/sessions", nil, "")
+	if status != http.StatusOK || strings.Contains(string(body), archived.SessionID) {
+		t.Fatalf("session list after archive = %d %s", status, body)
+	}
+
 	// Stop and restart the same project: the SQLite tenant file keeps the
 	// session and its event.
 	first.stop(t)
 	second := startLiteServe(t, project.opts)
-	waitLiteReady(t, second, project.addr)
+	base = "http://" + second.addr
+	waitLiteReady(t, second)
 	status, body = liteDo(t, client, http.MethodGet, base+"/v1/sessions/"+sessionID+"/events", nil, "")
 	if status != http.StatusOK || !strings.Contains(string(body), "hello lite") {
 		t.Fatalf("events after restart = %d %s", status, body)
@@ -336,17 +433,25 @@ func TestLiteServeCoreSQLiteE2E(t *testing.T) {
 func TestLiteServeCoreModulesDisabled(t *testing.T) {
 	dir := t.TempDir()
 	project := newLiteProject(t, dir)
-	project.opts.Modules.Identity = false
-	project.opts.Modules.Placement = false
+	// Disable the core modules through the layered local overlay, the same path
+	// a deployment uses.
+	if err := os.WriteFile(filepath.Join(project.root, "keel.local.toml"),
+		[]byte("[modules]\nidentity = false\nplacement = false\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	project = reloadLiteProject(t, project)
+	if project.opts.Modules.Identity || project.opts.Modules.Placement {
+		t.Fatalf("local overlay did not disable the core modules: %+v", project.opts.Modules)
+	}
 	jar, err := cookiejar.New(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	client := &http.Client{Timeout: 5 * time.Second, Jar: jar}
-	base := "http://" + project.addr
 
 	run := startLiteServe(t, project.opts)
-	waitLiteReady(t, run, project.addr)
+	base := "http://" + run.addr
+	waitLiteReady(t, run)
 	csrf := liteCSRF(t, client, base)
 
 	if status, body := liteDo(t, client, http.MethodGet, base+"/v1/accounts", nil, ""); status != http.StatusServiceUnavailable {

@@ -22,6 +22,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/jixoai/keel/internal/deploymentconfig"
 	"github.com/jixoai/keel/internal/logsafe"
 )
 
@@ -105,6 +106,7 @@ func runStartCmd(args []string, stdout, stderr io.Writer) int {
 	opts.DSN = dsnValue
 	opts.TenantID = tenantID
 	opts.AuthMode = authModeLocalOnly
+	opts.Modules = localProductModules()
 	// keel start is the local bundled-product path, not a layered project.
 	// The assembly document is opt-in: ~/.keel/config.toml is the global
 	// deployment config in the layered model, so it is no longer an implicit
@@ -124,6 +126,13 @@ func runStartCmd(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	return 0
+}
+
+// localProductModules is the bundled product's module graph: identity and
+// placement are core modules and must be assembled even though keel start does
+// not read a layered project document. Board and superagent stay opt-in.
+func localProductModules() deploymentconfig.ModulesConfig {
+	return deploymentconfig.ModulesConfig{Identity: true, Placement: true}
 }
 
 // localTenant keeps one UUID per installation so the local-only product has a

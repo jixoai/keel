@@ -133,7 +133,7 @@ func (b *sqliteBackend) createBashJob(ctx context.Context, job BashJob, maxGloba
 	if startedAt.IsZero() {
 		startedAt = createdAt
 	}
-	return b.tenantScoped(ctx, job.TenantID, func(tx TenantTx) error {
+	if err := b.tenantScoped(ctx, job.TenantID, func(tx TenantTx) error {
 		if maxGlobal > 0 {
 			var running int
 			if err := tx.QueryRow(ctx,
@@ -169,7 +169,13 @@ func (b *sqliteBackend) createBashJob(ctx context.Context, job BashJob, maxGloba
 			job.StdoutBytes, job.StderrBytes, job.StdoutHead, job.StdoutTail, job.StderrHead, job.StderrTail,
 			boolInt(job.OutputTruncated), job.Reason, createdAt.UnixMicro(), startedAt.UnixMicro())
 		return err
-	})
+	}); err != nil {
+		if tenantRouteAbsent(err) {
+			return ErrNoTenant
+		}
+		return err
+	}
+	return nil
 }
 
 func (b *sqliteBackend) finishBashJob(ctx context.Context, tenantID, jobID uuid.UUID, finish BashJobFinish) (bool, error) {
@@ -196,6 +202,9 @@ func (b *sqliteBackend) finishBashJob(ctx context.Context, tenantID, jobID uuid.
 		return nil
 	})
 	if err != nil {
+		if tenantRouteAbsent(err) {
+			return false, nil
+		}
 		return false, err
 	}
 	return affected == 1, nil
@@ -218,6 +227,9 @@ func (b *sqliteBackend) updateBashJobProgress(ctx context.Context, tenantID, job
 		return nil
 	})
 	if err != nil {
+		if tenantRouteAbsent(err) {
+			return false, nil
+		}
 		return false, err
 	}
 	return affected == 1, nil
@@ -243,6 +255,9 @@ func (b *sqliteBackend) getBashJob(ctx context.Context, tenantID, jobID uuid.UUI
 		return nil
 	})
 	if err != nil {
+		if tenantRouteAbsent(err) {
+			return BashJob{}, ErrNoBashJob
+		}
 		return BashJob{}, err
 	}
 	if !found {
@@ -279,6 +294,9 @@ func (b *sqliteBackend) listBashJobs(ctx context.Context, tenantID uuid.UUID, st
 		return rows.Err()
 	})
 	if err != nil {
+		if tenantRouteAbsent(err) {
+			return nil, nil
+		}
 		return nil, err
 	}
 	return out, nil
@@ -307,6 +325,9 @@ func (b *sqliteBackend) runningBashJobsBySession(ctx context.Context, tenantID, 
 		return rows.Err()
 	})
 	if err != nil {
+		if tenantRouteAbsent(err) {
+			return nil, nil
+		}
 		return nil, err
 	}
 	return out, nil
@@ -360,6 +381,9 @@ func (b *sqliteBackend) convergeTenantBashJobs(ctx context.Context, tenantID uui
 		return rows.Err()
 	})
 	if err != nil {
+		if tenantRouteAbsent(err) {
+			return nil, nil
+		}
 		return nil, err
 	}
 	return out, nil
@@ -379,6 +403,9 @@ func (b *sqliteBackend) sessionActive(ctx context.Context, tenantID, sessionID u
 		return nil
 	})
 	if err != nil {
+		if tenantRouteAbsent(err) {
+			return false, nil
+		}
 		return false, err
 	}
 	return active, nil
@@ -405,9 +432,19 @@ func (b *sqliteBackend) sessionOwner(ctx context.Context, tenantID, sessionID uu
 		return nil
 	})
 	if err != nil {
+		if tenantRouteAbsent(err) {
+			return "", false, nil
+		}
 		return "", false, fmt.Errorf("store: session owner: %w", err)
 	}
 	return owner, found, nil
+}
+
+// tenantRouteAbsent reports a tenant that cannot be routed to a file (nil
+// scope or an uncatalogued tenant). A bash job under it cannot exist, so the
+// reads answer exactly like a missing row instead of leaking the routing error.
+func tenantRouteAbsent(err error) bool {
+	return errors.Is(err, ErrNoTenantScope) || errors.Is(err, ErrNoTenant)
 }
 
 func boolInt(value bool) int {

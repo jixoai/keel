@@ -112,6 +112,10 @@ type serveOptions struct {
 	SQLiteBusyTimeout time.Duration
 	// ProjectRoots is the resolved project root list.
 	ProjectRoots []string
+	// Listener is a test/embedding seam: a pre-bound listener replaces the
+	// net.Listen on Addr, so a caller can learn the real port without a
+	// bind-close-rebind race. The server still owns and closes it.
+	Listener net.Listener
 	// Plugins is the static plugin list from the layered config. This build
 	// rejects any enabled plugin because static plugin wiring is not present.
 	Plugins []deploymentconfig.PluginConfig
@@ -451,10 +455,16 @@ func runServe(parent context.Context, opts serveOptions) error {
 
 	// Bind the listener before opening the store. A bind conflict must fail
 	// promptly without leaving stores, workers or loops that only stop on the
-	// cancelled context.
-	ln, err := net.Listen("tcp", opts.Addr)
-	if err != nil {
-		return fmt.Errorf("listen %s: %w", opts.Addr, err)
+	// cancelled context. A pre-bound listener (test/embedding seam) keeps the
+	// caller-provided port; its address is the one every log and probe uses.
+	ln := opts.Listener
+	if ln == nil {
+		ln, err = net.Listen("tcp", opts.Addr)
+		if err != nil {
+			return fmt.Errorf("listen %s: %w", opts.Addr, err)
+		}
+	} else {
+		opts.Addr = ln.Addr().String()
 	}
 	closers = append(closers, func() { _ = ln.Close() })
 	if err := validateListener(opts.AuthMode, ln); err != nil {
@@ -481,11 +491,11 @@ func runServe(parent context.Context, opts serveOptions) error {
 	// The graph is assembled per dialect below: PostgreSQL keeps its pgx-backed
 	// components; the lite build uses the SQLite kernel log store, the
 	// tenant-file placement store and the in-process SSE bus. Board and
-	// superagent own their namespaces and are rejected by the module gate until
-	// the lite-modules slice wires them.
+	// superagent own their namespaces and are assembled below from the project
+	// document; an unknown backend fails closed with the typed sentinel.
 	backend := st.Backend()
 	if backend != store.BackendPostgres && backend != store.BackendSQLite {
-		return fmt.Errorf("serve storage backend: unsupported backend %q", backend)
+		return fmt.Errorf("serve storage backend: unsupported backend %q: %w", backend, store.ErrBackendUnsupported)
 	}
 	if opts.AuthMode.usesLocalAdmin() {
 		localAdmin, err := ensureLocalIdentity(ctx, st, opts.TenantID, log)
@@ -1470,7 +1480,10 @@ func runServe(parent context.Context, opts serveOptions) error {
 		"worker", !opts.NoWorker, "provider", rt.ProviderName(), "model", rt.Model(),
 		"plugins", len(inventory.Plugins), "plugins_enabled", len(inventory.Enabled),
 		"plugins_root", opts.PluginsRoot, "triggers", len(product.triggers.List()),
-		"project_roots", len(opts.ProjectRoots))
+		"project_roots", len(opts.ProjectRoots),
+		// Module namespaces are opened and validated before the listener binds;
+		// these facts say what the project actually serves.
+		"board", boardSurface != nil, "superagent", product.superagent != nil)
 	go func() {
 		if err := hs.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Error("serve", "err", err)
@@ -1805,6 +1818,13 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 	// the ownership writer creates the session with its Bot/account/created-by
 	// tuple in one transaction. Without these seams a fire is fail closed.
 	triggerOwnership := triggerBotOwner{store: st}
+	// The durable catch-up cursor is a PostgreSQL table in this slice. Without
+	// it a scheduled trigger keeps the no-replay behavior, which is honest for
+	// SQLite: every fire still works, only restart catch-up is unavailable.
+	var triggerState harnessext.TriggerStateStore
+	if st.Backend() == store.BackendPostgres {
+		triggerState = st
+	}
 	triggers := harnessext.NewTriggerEngine(harnessext.TriggerEngineOptions{
 		Starter: starter,
 		Hooks:   hooks,
@@ -1812,7 +1832,7 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 		// The durable cursor makes an interval/cron trigger replay what it
 		// missed while the process was down; the task log creates the initial
 		// card as part of a fire (task-log: 会话起步即有卡).
-		State:     st,
+		State:     triggerState,
 		Tasks:     taskLog,
 		Bots:      triggerOwnership,
 		Ownership: triggerOwnership,
@@ -1931,7 +1951,7 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 	if st.Backend() == store.BackendPostgres {
 		pluginPersistence = st
 	} else {
-		log.Warn("plugin inventory persistence is unavailable on this storage backend; plugin state is process-local")
+		log.Warn("plugin inventory and audit persistence are unavailable on this storage backend; plugin state is process-local and lifecycle audit rows are not recorded")
 	}
 	surface, err := newPluginSurface(ctx, rt, pluginPersistence, opts, accessBridge, hooks, triggers, decisions, approvals, notifications, subagents, partials, taskLog, tenantSecretLookup(st, secretBox, opts.TenantID, log), log)
 	if err != nil {
@@ -1990,13 +2010,37 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 	if accessBridge == nil {
 		return nil, errors.New("access bridge is required")
 	}
+	// PostgreSQL-only product seams. A SQLite core leaves them nil so the
+	// capability document reports the truth and the handlers answer 503/501
+	// instead of running PostgreSQL SQL against the control file. The central
+	// harnessapi error mapping turns a stray store.ErrUnsupported into a 501.
+	pgBackend := st.Backend() == store.BackendPostgres
 	var secretStore harnessapi.SecretStore
-	if secretBox != nil {
+	if pgBackend && secretBox != nil {
 		secretStore = tenantSecretSeam{store: st, box: secretBox}
 	}
-	// The bounded transcript reads (W12 session-query) run over the same store
-	// and tenant scope as the session list; they never become a second ledger.
-	sessionQuery := harnessapi.NewPGSessionQuery(st)
+	// The bounded transcript reads (W12 session-query) are PostgreSQL-only.
+	var (
+		sessionSearch   harnessapi.SessionSearcher
+		sessionExport   harnessapi.SessionExporter
+		commandStore    harnessapi.CommandInvocationStore
+		pluginAudit     harnessapi.PluginAuditWriter
+		mcpAppAudit     harnessapi.MCPAppAuditStore
+		mcpAppContexts  harnessapi.MCPAppContextStore
+		subagentLinks   harnessapi.SubagentLinkReader
+		externalSession harnessapi.SessionExternalReader
+	)
+	if pgBackend {
+		query := harnessapi.NewPGSessionQuery(st)
+		sessionSearch = query
+		sessionExport = query
+		commandStore = st
+		pluginAudit = pluginAuditStore{store: st}
+		mcpAppAudit = st
+		mcpAppContexts = st
+		subagentLinks = collabSubagentLinks{store: st}
+		externalSession = st
+	}
 	// A typed nil *superagent.Orchestrator in an interface would advertise the
 	// board as wired; keep the interface nil unless the supervisor's plugin is
 	// active (board published, Build succeeded, services provided).
@@ -2069,7 +2113,7 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 		// the product API writes its audit row through the store directly; the
 		// bridge's tool calls execute over the same registry the model uses, and
 		// plugin UIs receive the host theme tokens with their state.
-		PluginAuditWriter: pluginAuditStore{store: st},
+		PluginAuditWriter: pluginAudit,
 		PluginTools:       &pluginToolBridge{index: toolIndex, manager: manager},
 		// Telemetry status and the enable question read the process hub and the
 		// tenant section; the question re-reads the stored document so it shows
@@ -2085,7 +2129,7 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 		// the UI bridge's index); skills are the tenant library. A command is
 		// idle-only, so the idle seam reads the durable run row: queued/pending/
 		// running means a turn is owed or in flight.
-		CommandStore:   st,
+		CommandStore:   commandStore,
 		CommandPlugins: manager,
 		CommandTools:   manager,
 		CommandSkills:  opts.Skills,
@@ -2116,11 +2160,11 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 		// through the runtime's shared input path; every action reaches the
 		// durable audit table.
 		MCPAppRuntime:     mcpAppRuntimeOrNil(rt),
-		MCPAppAudit:       st,
+		MCPAppAudit:       mcpAppAudit,
 		MCPAppInputCommit: mcpAppInputCommit(st, admission, edge, maxUpload),
 		// P5.5: ui/update-model-context persists into mcp_app_contexts (never the
 		// ledger); the runner reads the same table for the next attempt.
-		MCPAppContexts: st,
+		MCPAppContexts: mcpAppContexts,
 		// P4: the dispatcher is wired by the MCP service (Events above), so the
 		// events capability is honest for clients that gate on it.
 		MCPEvents:     true,
@@ -2130,7 +2174,7 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 		// The durable spawn-link projection: the registry is a warm index, this
 		// is what GET /v1/subagents?rootSessionId= and the single-record read
 		// answer after a restart.
-		SubagentLinks: collabSubagentLinks{store: st},
+		SubagentLinks: subagentLinks,
 		// The read-only collaboration catalogue (change keel-collab-core):
 		// enabled and disabled modes alike, so a client can keep existing work
 		// visible after a disable.
@@ -2191,8 +2235,8 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 		// Bounded transcript search/export (W12 `keel.session-query`). The
 		// handler filters every candidate through the same access relation the
 		// session list uses.
-		SessionSearch: sessionQuery,
-		SessionExport: sessionQuery,
+		SessionSearch: sessionSearch,
+		SessionExport: sessionExport,
 		// The run surface's task panel (W4): the task-log projection read and
 		// the file manifest's bounded read behind the resource preview. Both
 		// are the services the tools already use; neither writes task state.
@@ -2203,7 +2247,7 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 		// reads, and the journal directory is the deployment's OAR journal
 		// (-oar-journal-dir > KEEL_OAR_JOURNAL_DIR, resolved in main.go). Empty
 		// keeps the route registered and answering 501 oar_not_wired.
-		ExternalSessions: st,
+		ExternalSessions: externalSession,
 		OARJournalDir:    opts.OARJournalDir,
 		// Tenancy surface (change keel-ga §2): the operator provisioning path and
 		// the tenant's own quota projection. Both read the same store the request

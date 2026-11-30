@@ -883,8 +883,9 @@ func TestSQLiteUnsupportedFailsClosed(t *testing.T) {
 	if quota, err := st.GetTenantQuota(ctx, tenant); err != nil || quota.Streams != 20 {
 		t.Fatalf("GetTenantQuota = %+v, %v; want the provisioned default quota", quota, err)
 	}
-	if _, err := st.ArchiveSession(ctx, tenant, session); !errors.Is(err, ErrUnsupported) {
-		t.Fatalf("ArchiveSession = %v, want ErrUnsupported", err)
+	// The soft delete is implemented on the tenant file now.
+	if found, err := st.ArchiveSession(ctx, tenant, session); err != nil || !found {
+		t.Fatalf("ArchiveSession = %v err=%v, want true", found, err)
 	}
 	if _, err := st.ListTenants(ctx); !errors.Is(err, ErrUnsupported) {
 		t.Fatalf("ListTenants = %v, want ErrUnsupported", err)
@@ -908,8 +909,16 @@ func TestSQLiteUnsupportedFailsClosed(t *testing.T) {
 	if _, err := st.GetSessionInfo(ctx, tenant, session); !errors.Is(err, ErrUnsupported) {
 		t.Fatalf("GetSessionInfo = %v, want ErrUnsupported", err)
 	}
-	if _, _, err := st.Submit(ctx, tenant, "request", session, uuid.New()); !errors.Is(err, ErrUnsupported) {
-		t.Fatalf("Submit = %v, want ErrUnsupported", err)
+	// The product submission ledger is implemented on the tenant file now.
+	submissionID := uuid.New()
+	if sub, created, err := st.Submit(ctx, tenant, "request", session, submissionID); err != nil || !created || sub.ID != submissionID {
+		t.Fatalf("Submit = %+v created=%v err=%v", sub, created, err)
+	}
+	if err := st.SetSubmissionStatus(ctx, tenant, session, "request", "committed", 2); err != nil {
+		t.Fatalf("SetSubmissionStatus = %v", err)
+	}
+	if sub, found, err := st.SubmissionOf(ctx, tenant, session, "request"); err != nil || !found || sub.Status != "committed" || sub.Seq == nil || *sub.Seq != 2 {
+		t.Fatalf("SubmissionOf = %+v found=%v err=%v", sub, found, err)
 	}
 	assertUnsupported("ApplyRLS", st.ApplyRLS(ctx))
 	if err := st.TenantScoped(ctx, tenant, func(TenantTx) error { return nil }); err != nil {

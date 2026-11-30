@@ -1,30 +1,30 @@
 # SQLite lite profile
 
-Status: build-tagged core plus tenant-local run-queue/lease, blob/task,
-plugin-platform, control-level handoff-audit, file-manifest,
-approval-provenance, notification, tenant transaction/read handle, kernel
-core-session-log and fenced kernel-lease, and placement
-admission/promotion/queue slices (`-tags sqlite`). Placement wiring selects the
-SQLite store for a SQLite backend; PostgreSQL keeps `PGStore` unchanged.
-PostgreSQL remains the default and the only backend wired into `cmd/runtime` and `keel
-serve` until tasks 3.3/3.4 port every PostgreSQL-only caller. The commands reject a
-SQLite DSN with `store.ErrUnsupported` (kernel gate `Store.RequirePostgres`) instead of
-panicking on a nil pool. The handoff registry is already dialect-neutral: it takes
-`Store.ControlDB()`, not `Store.Pool()`, so it runs on both backends. The kernel log
-store also takes `Store.ControlDB()` now. `kernel.NewPG` requires the
-`CrossProcessLeases` capability, so a SQLite handle fails closed with
-`storage.ErrUnsupported` before any DDL runs; the lite build instead constructs
-`kernel.NewSQLite(*store.Store)`, which implements the core session log and the
-fenced session leases (see "Kernel core session log" below). The
-superagent domain store (`internal/superagentstore`) takes `Store.ControlDB()` as well
-and requires `CrossProcessLeases` for its session-advisory-lock writer lease; SQLite is
-not a superagent domain backend in this slice. The harnessapi session list/search/export
-ports also read through `Store.ControlDB()` (the RLS path keeps `Store.TenantScoped`),
-but their SQL is PostgreSQL-only: on SQLite the constructors leave the reads
-unconfigured, so a request fails closed and no PostgreSQL SQL reaches the control file.
-`cmd/runtime`, `keel serve` and
-`keel admin` set `BackendPostgres` explicitly. Library and
-test callers may omit `Backend` for a `postgres://` URL; a keyword or bare DSN must set it.
+Status: build-tagged lite product graph (`-tags sqlite`, plus
+`keel_board_sqlite` for the board adapter). `keel serve --project` assembles the
+core session/event log, identity, placement, board and superagent from the
+layered project document with SQLite storage; no PostgreSQL DSN or process is
+required. The default binary remains PostgreSQL-only and does not link the
+SQLite driver.
+
+Per-module selection comes from `keel.toml`: `[modules] identity/placement`,
+`[modules.board]` (own SQLite file or PostgreSQL schema) and
+`[modules.superagent]` (own SQLite file beside the core control DB, or a
+PostgreSQL schema). A disabled module opens no storage; an enabled module whose
+namespace or adapter is unavailable fails that project's startup with a typed
+error. PostgreSQL keeps the same graph with `kernel.NewPG`, the placement
+`PGStore` and the superagent PostgreSQL namespace.
+
+The handoff registry, notifications, approvals, durable bash jobs, submissions
+and session binding are dialect-neutral (they take `Store.ControlDB()` or the
+tenant-file boundary). The kernel log store takes `kernel.NewSQLite(*store.Store)`
+on SQLite. PostgreSQL-only product seams left unset on SQLite: transcript
+search/export, tenant secret storage, command execution, plugin
+inventory/audit persistence, MCP app context persistence, subagent-link
+projection, external-session projection, the trigger catch-up cursor and the
+stored model-settings override. Their routes report the corresponding capability
+false or answer 501 through the central `store.ErrUnsupported` mapping; no
+PostgreSQL SQL is sent to the control file.
 
 ## File layout
 
@@ -38,9 +38,11 @@ SQLite is multi-file by owner decision (2026-11-29):
   `<control-db-path>.tenants`, so two control DBs in one directory never share tenant
   files). A tenant file contains `tenant_meta`, `sessions`, `events`, `checkpoints`,
   `checkpoint_requests`, `submissions`, `task_cards`, `runs`, `blobs`, `blob_chunks`,
-  `blob_refs`, `tenant_usage`, `tasks`, `task_events`, `plugin_state`,
-  `plugin_config`, and `plugin_dependency`. Every transaction for one tenant runs
-  in that file; nothing spans files.
+  `blob_refs`, `bash_jobs` (tenant v12), `tenant_usage`, `tasks`, `task_events`,
+  `plugin_state`, `plugin_config`, and `plugin_dependency`. Every transaction for one
+  tenant runs in that file; nothing spans files. The control DB also carries
+  `tenants.config`/`config_revision` (control v3) for the tenant document the board
+  switch and settings readers use.
 
 Only the control DB opens at boot. Tenant files open lazily and are kept in a
 reference-counted LRU (`SQLiteMaxOpenTenants`, default 16; `SQLiteTenantIdleTimeout`,
@@ -52,7 +54,12 @@ added 6 file descriptors over the control-only baseline; page cache is measured 
 adapter pragma test.
 
 Readiness (`Store.CheckReady`) probes only the control DB and its schema version. It
-does not open tenant files or wait for MCP/skill/plugin discovery or sidecars.
+does not open tenant files or wait for MCP/skill/plugin discovery or sidecars. This is
+intentional for the lite project: every enabled module namespace is opened and
+validated during startup before the listener binds, so a project whose board or
+superagent namespace cannot open never reaches readiness (startup fails typed). The
+readiness probe therefore stays a cheap control-schema check and does not re-open
+module files on every scrape.
 
 ## Tenant-scoped transactions
 
@@ -66,10 +73,12 @@ control catalog and runs `fn` inside one `BEGIN IMMEDIATE` transaction on that f
   denies `ATTACH`/`DETACH` on every connection, so callback SQL cannot open another
   tenant's file. The caller still writes its own `tenant_id` predicate in every statement,
   exactly as on PostgreSQL; the file is the second line of defense.
-- SQLite has no RLS `WITH CHECK`: the callback is trusted internal Go code. A callback
-  that writes a different tenant's `tenant_id` stores that mislabeled row in the scoped
-  file; it does not fail closed. Use `tx.TenantID` (or the store method's tenant
-  parameter); the file boundary is not an RLS-equivalent write check.
+- SQLite has no RLS, but the file carries database-enforced guard triggers on every
+  tenant-owned table (see "Tenant guard" below): INSERT/UPDATE compare `NEW.tenant_id`
+  and DELETE compares `OLD.tenant_id` with the file's `tenant_meta`, so a callback that
+  writes another tenant's id aborts. Use `tx.TenantID` (or the store method's tenant
+  parameter) all the same; the guard is the enforcement, not a trusted-callback
+  disclaimer.
 - Reads on the `TenantTx` handle see the transaction's own uncommitted writes. Commit
   persists (WAL recovery, including close/reopen); a caller error or a statement error
   rolls the whole transaction back and returns the caller error unchanged. A panic is
@@ -273,9 +282,9 @@ The kernel's fenced session-lease authority has an SQLite implementation
 (`kernel.NewSQLite`); the supervisor's event-JSON counters are still PostgreSQL-only and
 return `ErrUnsupported`. The control-database placement store (`PGStore`) remains
 PostgreSQL SQL, but placement itself is no longer PostgreSQL-only: the lite backend has
-its own store over the tenant files (see "Placement" below). Porting the remaining
-supervisor reads does not make `keel serve --store sqlite` viable yet; the serve graph
-still refuses SQLite for its other PostgreSQL-only mounts.
+its own store over the tenant files (see "Placement" below). The remaining supervisor reads stay
+PostgreSQL-only and return `ErrUnsupported` on SQLite; `keel serve` gates those
+product seams and reports the affected capabilities false.
 
 ## Placement
 
@@ -638,16 +647,16 @@ suite remains the full-contract reference and stays green.
 
 ## Unsupported in this slice
 
-Run placement/admission/promotion, supervisor event-JSON counters,
-in-transaction blob references (`AddRefTx` as a store method; the kernel's
-SQLite session transaction records refs directly),
-`GetSubmission`/`SaveSubmission` and submission status updates, checkpoint
-pruning, auth/accounts/roles/profiles/bots, tenant config/quota/listing, model
-settings, MCP OAuth, the plugin install inventory, board sync, external
-sessions, operator-scoped (RLS bypass) transactions, and every method not listed
-in `internal/store/sqlite_backend.go` or `internal/kernel/sqlite.go`. They
-return `ErrUnsupported`; none runs PostgreSQL SQL against SQLite.
-`keel serve` with `[storage].backend = "sqlite"` is intentionally absent.
+Supervisor event-JSON counters, in-transaction blob references (`AddRefTx` as a
+store method; the kernel's SQLite session transaction records refs directly),
+checkpoint pruning, model settings, MCP OAuth, the plugin install inventory
+(the serving graph keeps the manager inventory in memory on SQLite; bundled
+plugins still load), external-session projection and operator-scoped (RLS
+bypass) transactions, plus every method not listed in
+`internal/store/sqlite_backend.go`, `internal/store/sqlite_jobs.go`,
+`internal/store/sqlite_product_io.go` or `internal/kernel/sqlite.go`. They
+return `ErrUnsupported`; none runs PostgreSQL SQL against SQLite. The lite
+product graph (`keel serve --project`, SQLite storage) is supported.
 
 ## Attribution
 

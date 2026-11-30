@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/jixoai/keel/internal/boardintegration"
 )
@@ -30,7 +31,9 @@ sqlite_path = "./data/board.db"
 	opts := project.opts
 	opts.Log = slog.New(slog.NewTextHandler(io.Discard, nil))
 	opts.NoSignal = true
-	err := runServe(context.Background(), opts)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	err := runServe(ctx, opts)
 	if err == nil {
 		t.Fatal("serve started a SQLite board without the board adapter")
 	}
