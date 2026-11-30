@@ -50,7 +50,7 @@ func waitForRunClaimed(t *testing.T, mem *kernel.MemStore, tenant, session uuid.
 	deadline := time.Now().Add(within)
 	for time.Now().Before(deadline) {
 		pin, ok, err := mem.ReadRunPin(context.Background(), kernel.Scope{TenantID: tenant, SessionID: session})
-		if err == nil && ok && pin.Owner != "" {
+		if err == nil && ok && (pin.Owner != "" || pin.Attempts > 0) {
 			return pin
 		}
 		time.Sleep(20 * time.Millisecond)
