@@ -16,6 +16,15 @@
 // not take the writer lock. On PostgreSQL TenantQuery fails closed with
 // ErrUnsupported: the PostgreSQL placement store reads through the
 // control-database handle instead.
+//
+// Cold-open side effect: the first TenantQuery or TenantTransaction for a
+// catalogued tenant opens that tenant's file (through the LRU), runs the
+// adapter migration and pins tenant_meta, and marks the catalog row
+// initialized. A read is therefore not a pure lookup for a tenant whose file
+// has never been opened: it may create the file and its schema as a side
+// effect. Writers and readers share that one-time initialization; neither
+// creates a file for a tenant that is not in the catalog (the pool fails
+// closed with ErrNoTenant).
 
 package store
 

@@ -38,8 +38,10 @@ package kernel
 // transaction as the settle. ReadRunPin and RecordRead complete the
 // RunPinStore seam (sqlite_pins.go).
 //
-// Deliberately not part of this slice: run placement (queue_seq assignment and
-// group fairness), pruning/compaction, and the serve graph.
+// Deliberately not part of this slice: placement admission/promotion (the
+// placement package owns groups, slots and queue fairness; the user.message
+// wake only re-queues a terminal grouped run), pruning/compaction, and the
+// serve graph.
 
 import (
 	"context"

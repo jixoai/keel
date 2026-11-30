@@ -40,7 +40,10 @@ type TenantStore interface {
 	// TenantTransaction runs fn inside one tenant-scoped write transaction.
 	TenantTransaction(ctx context.Context, tenantID uuid.UUID, fn func(storage.Tx) error) error
 	// TenantQuery runs fn against one tenant database without a write
-	// transaction (a WAL read on SQLite).
+	// transaction (a WAL read on SQLite). Its first call for a catalogued tenant
+	// cold-opens that tenant file (migration + tenant_meta pin), the same
+	// side effect TenantTransaction has; a read never creates a file for an
+	// uncatalogued tenant.
 	TenantQuery(ctx context.Context, tenantID uuid.UUID, fn func(storage.Queryer, storage.RowQueryer) error) error
 	// ListInitializedTenantIDs names the tenant files a cross-tenant operator
 	// scan may read.

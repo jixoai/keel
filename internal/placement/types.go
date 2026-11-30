@@ -425,8 +425,8 @@ type GroupSpec struct {
 
 // Options wires the service.
 type Options struct {
-	// Store is the placement store (required): *PGStore in production,
-	// MemStore in unit tests.
+	// Store is the placement store (required): *PGStore on PostgreSQL,
+	// *SQLiteStore on the lite backend, MemStore in unit tests.
 	Store Store
 	// Strategy is the default policy when a request names none.
 	Strategy Strategy

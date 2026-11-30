@@ -853,9 +853,11 @@ var tenantSchemaV9 = []string{
 //
 //   - groups mirrors PostgreSQL's groups row (per-tenant unique name; a
 //     negative or unknown status is refused by CHECK).
+//
 //   - session_placement mirrors PostgreSQL: epoch is the monotonic fence,
 //     lease_until bounds the named worker's authority and a composite FK
 //     keeps the group in the same tenant.
+//
 //   - runs gains group_id (nullable: an ungrouped legacy wake row still counts
 //     against the tenant quota, never a group slot) and memory_bytes (the
 //     admission estimate the memory ceiling and pack strategy sum). The
@@ -863,6 +865,14 @@ var tenantSchemaV9 = []string{
 //     SQLite (a single-column ADD COLUMN reference cannot name a composite
 //     parent key), so the placement store checks the group row itself, exactly
 //     as it does before every admission.
+//
+//     Follow-up (not blocking this slice): a later append-only migration can
+//     rebuild runs and add the composite FK. No code path deletes a group
+//     today (groups are retired, never removed), and every claim/admission
+//     re-validates the group row, so the missing FK cannot orphan a run in
+//     practice. The rebuild is a size-of-runs operation and gets its own
+//     migration/task rather than an implicit ALTER here.
+//
 //   - run_duration_samples is append-only with sample_id as the arrival order;
 //     it retains only the newest per-group window (the store prunes it).
 //     trigger_state is the durable last-scheduled cursor one row per

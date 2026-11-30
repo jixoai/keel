@@ -9,13 +9,17 @@ package kernel
 // wakes nothing.
 
 import (
+	"database/sql"
 	"errors"
 	"fmt"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/jixoai/keel/internal/store"
+	"github.com/jixoai/keel/internal/store/storage"
 )
 
 func sqliteRunCount(t *testing.T, f *sqliteLogFixture, scope Scope) int {
@@ -279,5 +283,141 @@ func TestSQLiteEdgeWakeConcurrentCommitsOneRun(t *testing.T) {
 	}
 	if pin.Status != RunStatusPending || !pin.PendingInput {
 		t.Fatalf("run after concurrent wakes = %+v", pin)
+	}
+}
+
+// sqliteWakeRunState reads the run columns the placement wake touches.
+func sqliteWakeRunState(t *testing.T, f *sqliteLogFixture, scope Scope) (status string, queueSeq sql.NullInt64, pendingInput bool) {
+	t.Helper()
+	if err := f.st.TenantRead(f.ctx, scope.TenantID, func(q store.TenantQuerier) error {
+		return q.QueryRow(f.ctx,
+			`SELECT status, queue_seq, pending_input FROM runs
+			  WHERE tenant_id = $1 AND session_id = $2`,
+			scope.TenantID.String(), scope.SessionID.String()).
+			Scan(&status, &queueSeq, &pendingInput)
+	}); err != nil {
+		t.Fatalf("read run wake state: %v", err)
+	}
+	return status, queueSeq, pendingInput
+}
+
+func sqliteSeedPlacementRun(t *testing.T, f *sqliteLogFixture, scope Scope, status string, groupID *uuid.UUID, queueSeq *int64) {
+	t.Helper()
+	if err := f.st.TenantScoped(f.ctx, scope.TenantID, func(tx store.TenantTx) error {
+		group := any(nil)
+		if groupID != nil {
+			group = groupID.String()
+		}
+		queue := any(nil)
+		if queueSeq != nil {
+			queue = *queueSeq
+		}
+		_, err := tx.Exec(f.ctx,
+			`INSERT INTO runs (tenant_id, session_id, status, group_id, queue_seq, pending_input)
+			 VALUES ($1, $2, $3, $4, $5, 1)`,
+			scope.TenantID.String(), scope.SessionID.String(), status, group, queue)
+		return err
+	}); err != nil {
+		t.Fatalf("seed %s run: %v", status, err)
+	}
+}
+
+func sqlitePlacementSequence(t *testing.T, f *sqliteLogFixture, tenantID uuid.UUID) (int64, bool) {
+	t.Helper()
+	var seq int64
+	err := f.st.TenantRead(f.ctx, tenantID, func(q store.TenantQuerier) error {
+		return q.QueryRow(f.ctx,
+			`SELECT next_seq FROM placement_sequence WHERE tenant_id = $1`,
+			tenantID.String()).Scan(&seq)
+	})
+	if errors.Is(err, storage.ErrNotFound) {
+		return 0, false
+	}
+	if err != nil {
+		t.Fatalf("read placement sequence: %v", err)
+	}
+	return seq, true
+}
+
+// TestSQLiteEdgeWakeQueuesATerminalGroupedRun pins the P1 parity branch: a
+// settled (done/failed) run inside a placement group must wake to `queued`
+// with a fresh placement_sequence key, never to `pending` (which would create
+// an active row outside the placement gate and could oversell the tenant
+// quota). A terminal run outside a group keeps the ungated pending wake.
+func TestSQLiteEdgeWakeQueuesATerminalGroupedRun(t *testing.T) {
+	for _, terminal := range []string{RunStatusDone, RunStatusFailed} {
+		t.Run(terminal, func(t *testing.T) {
+			f := newSQLiteLogFixture(t)
+			ctx := f.ctx
+			scope := f.scope()
+			groupID := uuid.New()
+			sqliteSeedPlacementRun(t, f, scope, terminal, &groupID, nil)
+			k := New(f.log, Options{})
+
+			if _, err := k.Commit(ctx, CommitRequest{
+				Scope: scope, Kind: KindUserMessage, RequestID: "terminal-" + terminal,
+				Payload: sqliteUserPayload(t, "wake a settled grouped run"),
+			}); err != nil {
+				t.Fatalf("commit: %v", err)
+			}
+			status, seq, pending := sqliteWakeRunState(t, f, scope)
+			if status != RunStatusQueued || !pending {
+				t.Fatalf("run after wake = %q pending=%v, want queued with pending_input", status, pending)
+			}
+			if !seq.Valid || seq.Int64 <= 0 {
+				t.Fatalf("queued run queue_seq = %v, want a fresh positive key", seq)
+			}
+			if got, ok := sqlitePlacementSequence(t, f, scope.TenantID); !ok || got != 1 {
+				t.Fatalf("placement_sequence next_seq = %d (present=%v), want 1", got, ok)
+			}
+			// A queued row is not claimable: only promotion opens the gate.
+			if _, err := k.ClaimScope(ctx, scope, "runtime-a", time.Minute); !errors.Is(err, ErrNoRunnable) {
+				t.Fatalf("claim of a woken grouped run = %v, want ErrNoRunnable", err)
+			}
+			// A repeated input keeps the existing FIFO key (the promotion, not a
+			// second wake, moves the row).
+			if _, err := k.Commit(ctx, CommitRequest{
+				Scope: scope, Kind: KindUserMessage, RequestID: "terminal-" + terminal + "-again",
+				Payload: sqliteUserPayload(t, "still waiting"),
+			}); err != nil {
+				t.Fatalf("second commit: %v", err)
+			}
+			status, again, pending := sqliteWakeRunState(t, f, scope)
+			if status != RunStatusQueued || !pending || !again.Valid || again.Int64 != seq.Int64 {
+				t.Fatalf("run after repeated wake = %q pending=%v seq=%v, want queued/%d", status, pending, again, seq.Int64)
+			}
+			if got, _ := sqlitePlacementSequence(t, f, scope.TenantID); got != 1 {
+				t.Fatalf("repeated wake allocated another queue key: next_seq=%d", got)
+			}
+		})
+	}
+}
+
+// TestSQLiteEdgeWakeUngroupedTerminalStaysPending pins the other half: a
+// terminal row with no placement group cannot be queued (the kernel cannot
+// invent a group), so it keeps PostgreSQL's ungated pending wake.
+func TestSQLiteEdgeWakeUngroupedTerminalStaysPending(t *testing.T) {
+	for _, terminal := range []string{RunStatusDone, RunStatusFailed} {
+		t.Run(terminal, func(t *testing.T) {
+			f := newSQLiteLogFixture(t)
+			ctx := f.ctx
+			scope := f.scope()
+			sqliteSeedPlacementRun(t, f, scope, terminal, nil, nil)
+			k := New(f.log, Options{})
+			if _, err := k.Commit(ctx, CommitRequest{
+				Scope: scope, Kind: KindUserMessage, RequestID: "ungrouped-" + terminal,
+				Payload: sqliteUserPayload(t, "wake an ungrouped settled run"),
+			}); err != nil {
+				t.Fatalf("commit: %v", err)
+			}
+			status, seq, pending := sqliteWakeRunState(t, f, scope)
+			if status != RunStatusPending || !pending || seq.Valid {
+				t.Fatalf("ungrouped terminal wake = %q pending=%v seq=%v, want pending with NULL queue_seq",
+					status, pending, seq)
+			}
+			if _, ok := sqlitePlacementSequence(t, f, scope.TenantID); ok {
+				t.Fatal("ungrouped wake allocated a placement queue key")
+			}
+		})
 	}
 }

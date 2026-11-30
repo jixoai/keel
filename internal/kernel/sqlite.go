@@ -7,9 +7,11 @@ package kernel
 // fenced session-lease authority (ClaimLease/ClaimScope/RenewLease/
 // FinishLease/ReleaseLease/FindLease), the run-loadout pin
 // (PinRunLoadout/ReadRunPin/RecordRead), the edge user.message run wake and the
-// in-append blob-reference projection. It deliberately does NOT implement run
-// placement, compaction tasks or pruning; those methods return
-// storage.ErrUnsupported instead of a weaker success.
+// in-append blob-reference projection. It deliberately does NOT implement
+// placement admission/promotion, compaction tasks or pruning; those methods
+// return storage.ErrUnsupported instead of a weaker success. The wake still
+// honors an existing placement row (a terminal grouped run becomes queued with
+// a fresh placement_sequence key).
 //
 // Layout: the store is multi-file. The control database holds the tenant
 // catalog; a tenant's sessions/events/runs/checkpoints live in that tenant's
@@ -36,13 +38,16 @@ package kernel
 // SessionExists, the six fenced lease verbs and the three RunPinStore verbs.
 //
 // Unsupported (typed storage.ErrUnsupported): checkpoint and
-// checkpoint-request pruning, every compaction-task method, and run placement
-// (queue_seq assignment/group fairness). A user.message wake uses the tenant
-// runs row's `status`/`pending_input` columns only: the tenant schema has no
-// placement `group_id`, so a settled run always wakes to `pending` exactly as
-// PostgreSQL's ungated (no group) case. The tenant file carries the dedicated
-// runs.read_watermark column (v8) and the loadout pin columns (v9). Do not read
-// this as lite-serve or worker support.
+// checkpoint-request pruning, every compaction-task method, and placement
+// admission/promotion (the placement package owns groups, slots, promotion and
+// the queue sweeper). A user.message wake participates in the placement queue
+// without implementing it: the tenant file carries runs.group_id/queue_seq
+// (v10), so a settled (`done`/`failed`) run inside a group wakes to `queued`
+// with a fresh placement_sequence key exactly like PostgreSQL, while an
+// executing or already-queued run keeps its state and an ungrouped run wakes to
+// `pending` (PostgreSQL's ungated path). The tenant file also carries
+// runs.read_watermark (v8) and the loadout pin columns (v9). Do not read this as
+// lite-serve or worker support.
 //
 // AddBlobRefs records the staged event's references inside the same tenant
 // transaction, statement-for-statement PostgreSQL's admission rule: only a
@@ -292,12 +297,12 @@ func (t *sqliteTxn) FindToolCall(ctx context.Context, callID string) (ToolCallRe
 // A user.message also wakes the session's run row in the SAME transaction, as
 // pgTxn.Append does: a run that already exists and is executing stays running
 // (its finish probe decides whether the input needs another turn), a
-// placement-queued run stays queued, and anything else becomes pending. An
-// external session is never enqueued (it has no native run/lease flow). The
-// wake only marks the input unread (`pending_input`), it never clears it. The
-// tenant schema has no placement `group_id`, so the PostgreSQL branch that
-// re-queues a settled run inside a placement group cannot arise here; a settled
-// run wakes to pending, which is PostgreSQL's ungated path.
+// placement-queued run stays queued, a terminal (`done`/`failed`) run inside a
+// placement group is re-queued with a fresh placement_sequence key (the wake
+// must not create an active row outside the placement gate), and anything else
+// becomes pending. An external session is never enqueued (it has no native
+// run/lease flow). The wake only marks the input unread (`pending_input`), it
+// never clears it.
 func (t *sqliteTxn) Append(ctx context.Context, kind EventKind, payload json.RawMessage, dedupeKey string) (int64, error) {
 	seq := t.nextSeq
 	now := time.Now().UnixMicro()
@@ -314,33 +319,113 @@ func (t *sqliteTxn) Append(ctx context.Context, kind EventKind, payload json.Raw
 		return 0, fmt.Errorf("kernel: insert event: %w", sqliteFail(err))
 	}
 	if kind == KindUserMessage {
-		// The wake is one upsert under the writer lock this transaction already
-		// holds: there is no window where the client's message is committed but
-		// no run is queued for it. The external predicate is repeated on the
-		// conflict update so a session that became external cannot be woken
-		// either way.
-		if _, err := t.txn.Exec(ctx,
-			`INSERT INTO runs (tenant_id, session_id, status, pending_input, created_at, updated_at)
-			 SELECT $1, $2, 'pending', 1, $3, $3
-			 WHERE NOT EXISTS (
-			     SELECT 1 FROM sessions
-			     WHERE tenant_id = $1 AND session_id = $2 AND state_owner = 'external')
-			 ON CONFLICT (tenant_id, session_id) DO UPDATE
-			 SET status = CASE
-			         WHEN runs.status = 'running' THEN 'running'
-			         WHEN runs.status = 'queued' THEN 'queued'
-			         ELSE 'pending' END,
-			     pending_input = 1,
-			     updated_at = excluded.updated_at
-			 WHERE NOT EXISTS (
-			     SELECT 1 FROM sessions
-			     WHERE tenant_id = $1 AND session_id = $2 AND state_owner = 'external')`,
-			t.tenantID.String(), t.sessionID.String(), now); err != nil {
-			return 0, fmt.Errorf("kernel: wake run: %w", sqliteFail(err))
+		if err := t.wakeRun(ctx, now); err != nil {
+			return 0, err
 		}
 	}
 	t.nextSeq++
 	t.lastSeq = seq
+	return seq, nil
+}
+
+// wakeRun applies pgTxn.Append's run-wake transition inside the open tenant
+// transaction. SQLite cannot call nextval() from an ON CONFLICT CASE, so the
+// placement branch is decided by one pre-read in the same transaction:
+//
+//   - no run row: the bare-commit wake inserts `pending` (the kernel cannot
+//     invent a placement for a session that never had one);
+//   - running or queued: keep the status, mark `pending_input`, keep the queue
+//     key (the finish probe / promotion decides what happens next);
+//   - done/failed with a non-null group_id: become `queued` with a fresh
+//     placement_sequence key, exactly like PostgreSQL's
+//     `nextval('runs_queue_seq')` branch. The kernel never makes such a row
+//     pending: that would create an active row outside the placement gate and
+//     could oversell the tenant quota while a promotion counted slots;
+//   - anything else (pending, or a terminal run outside a group): `pending`.
+//
+// The external predicate stays in both statements as the second line of
+// defence; this transaction's writer lock already excludes a concurrent
+// state_owner change, so `t.stateOwner` is the authoritative pre-check.
+func (t *sqliteTxn) wakeRun(ctx context.Context, now int64) error {
+	if t.stateOwner == StateOwnerExternal {
+		return nil
+	}
+	var (
+		status   string
+		rawGroup string
+	)
+	err := t.txn.QueryRow(ctx,
+		`SELECT status, COALESCE(group_id, '') FROM runs
+		  WHERE tenant_id = $1 AND session_id = $2`,
+		t.tenantID.String(), t.sessionID.String()).Scan(&status, &rawGroup)
+	switch {
+	case errors.Is(err, storage.ErrNotFound):
+		// No row yet: fall through to the bare-commit upsert.
+	case err != nil:
+		return fmt.Errorf("kernel: read run for wake: %w", sqliteFail(err))
+	case rawGroup != "" && (status == RunStatusDone || status == RunStatusFailed):
+		queueSeq, err := sqliteAllocatePlacementQueueSeq(ctx, t.txn, t.tenantID)
+		if err != nil {
+			return err
+		}
+		tag, err := t.txn.Exec(ctx,
+			`UPDATE runs
+			    SET status = 'queued', queue_seq = $3, pending_input = 1, updated_at = $4
+			  WHERE tenant_id = $1 AND session_id = $2
+			    AND status IN ('done', 'failed') AND group_id IS NOT NULL
+			    AND NOT EXISTS (
+			        SELECT 1 FROM sessions
+			        WHERE tenant_id = $1 AND session_id = $2 AND state_owner = 'external')`,
+			t.tenantID.String(), t.sessionID.String(), queueSeq, now)
+		if err != nil {
+			return fmt.Errorf("kernel: wake run: %w", sqliteFail(err))
+		}
+		if tag.RowsAffected() == 1 {
+			return nil
+		}
+		// A row changed status between the pre-read and the guarded update (only
+		// another process on the same file could do that; this profile does not
+		// support it). Fall through to the upsert, which re-reads the live status
+		// and keeps a running/queued row intact.
+	}
+	// The wake is one upsert under the writer lock this transaction already
+	// holds: there is no window where the client's message is committed but no
+	// run is queued for it. The external predicate is repeated on the INSERT and
+	// on the conflict update so a session that became external cannot be woken.
+	if _, err := t.txn.Exec(ctx,
+		`INSERT INTO runs (tenant_id, session_id, status, pending_input, created_at, updated_at)
+		 SELECT $1, $2, 'pending', 1, $3, $3
+		 WHERE NOT EXISTS (
+		     SELECT 1 FROM sessions
+		     WHERE tenant_id = $1 AND session_id = $2 AND state_owner = 'external')
+		 ON CONFLICT (tenant_id, session_id) DO UPDATE
+		 SET status = CASE
+		         WHEN runs.status = 'running' THEN 'running'
+		         WHEN runs.status = 'queued' THEN 'queued'
+		         ELSE 'pending' END,
+		     pending_input = 1,
+		     updated_at = excluded.updated_at
+		 WHERE NOT EXISTS (
+		     SELECT 1 FROM sessions
+		     WHERE tenant_id = $1 AND session_id = $2 AND state_owner = 'external')`,
+		t.tenantID.String(), t.sessionID.String(), now); err != nil {
+		return fmt.Errorf("kernel: wake run: %w", sqliteFail(err))
+	}
+	return nil
+}
+
+// sqliteAllocatePlacementQueueSeq allocates one durable FIFO key in the tenant
+// file, using the same per-tenant counter row the placement store uses
+// (tenant schema v10). The wake and the placement admission therefore share one
+// arrival order; the value is only compared inside the tenant/group.
+func sqliteAllocatePlacementQueueSeq(ctx context.Context, txn *store.TenantTransaction, tenantID uuid.UUID) (int64, error) {
+	var seq int64
+	if err := txn.QueryRow(ctx,
+		`INSERT INTO placement_sequence (tenant_id, next_seq) VALUES ($1, 1)
+		 ON CONFLICT (tenant_id) DO UPDATE SET next_seq = placement_sequence.next_seq + 1
+		 RETURNING next_seq`, tenantID.String()).Scan(&seq); err != nil {
+		return 0, fmt.Errorf("kernel: allocate placement queue sequence: %w", sqliteFail(err))
+	}
 	return seq, nil
 }
 

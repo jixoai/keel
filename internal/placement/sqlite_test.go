@@ -11,6 +11,7 @@ package placement
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"sync"
 	"sync/atomic"
@@ -725,5 +726,240 @@ func TestSQLitePlacementTablesAreTenantScoped(t *testing.T) {
 	}
 	if _, err := svc.GetGroup(ctx, tenant, mislabeledGroup); !errors.Is(err, ErrGroupNotFound) {
 		t.Fatalf("tenant predicate did not hide the mislabeled group: %v", err)
+	}
+}
+
+// TestSQLiteConcurrentClaimsSingleWinner pins the epoch CAS under concurrency:
+// many workers race for one session in two groups, exactly one claim wins, and
+// every loser is a typed conflict (never an untyped storage error or a second
+// placement row).
+func TestSQLiteConcurrentClaimsSingleWinner(t *testing.T) {
+	st := openSQLitePlacementStore(t, sqlitePlacementPath(t))
+	svc := sqliteService(t, st, 0)
+	ctx := context.Background()
+	tenant := sqliteTenant(t, st)
+	groupA := mustGroup(t, svc, tenant, "lite-race-claim-a", 0)
+	groupB := mustGroup(t, svc, tenant, "lite-race-claim-b", 0)
+	session := uuid.New()
+
+	const claims = 24
+	var wins, conflicts atomic.Int32
+	var wg sync.WaitGroup
+	errs := make(chan error, claims)
+	for i := 0; i < claims; i++ {
+		i := i
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			group := groupA.GroupID
+			if i%2 == 1 {
+				group = groupB.GroupID
+			}
+			_, err := svc.Claim(ctx, ClaimRequest{TenantID: tenant, SessionID: session,
+				GroupID: &group, WorkerID: "w-" + uuid.NewString()})
+			if err == nil {
+				wins.Add(1)
+				return
+			}
+			var conflict *Conflict
+			if errors.As(err, &conflict) {
+				conflicts.Add(1)
+				return
+			}
+			errs <- err
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		t.Fatalf("untyped claim error: %v", err)
+	}
+	if wins.Load() != 1 || conflicts.Load() != claims-1 {
+		t.Fatalf("claim race wins=%d conflicts=%d, want 1/%d", wins.Load(), conflicts.Load(), claims-1)
+	}
+	if n := sqliteCount(t, st, tenant,
+		`SELECT count(*) FROM session_placement WHERE tenant_id = $1 AND session_id = $2`,
+		tenant, session); n != 1 {
+		t.Fatalf("placement rows = %d, want 1", n)
+	}
+	admission, err := svc.AdmitRun(ctx, AdmitRequest{TenantID: tenant, SessionID: session})
+	if err != nil {
+		t.Fatalf("admit: %v", err)
+	}
+	if admission.AlreadyActive || admission.ActiveTenant != 1 {
+		t.Fatalf("first admission = %+v", admission)
+	}
+	again, err := svc.AdmitRun(ctx, AdmitRequest{TenantID: tenant, SessionID: session})
+	if err != nil || !again.AlreadyActive || again.ActiveTenant != 1 {
+		t.Fatalf("second admission = %+v err=%v, want already-active", again, err)
+	}
+	if n := sqliteCount(t, st, tenant,
+		`SELECT count(*) FROM runs WHERE tenant_id = $1 AND session_id = $2`,
+		tenant, session); n != 1 {
+		t.Fatalf("run rows = %d, want 1", n)
+	}
+}
+
+// TestSQLiteConcurrentReleaseAndPromotionPromoteEachHeadOnce frees four slots
+// and races ReleaseRun/PromoteQueued: the guarded queued->pending write makes
+// every queue head promote exactly once, so the final state is four pending,
+// two queued, and no session appears twice in the promotion results.
+func TestSQLiteConcurrentReleaseAndPromotionPromoteEachHeadOnce(t *testing.T) {
+	st := openSQLitePlacementStore(t, sqlitePlacementPath(t))
+	svc := sqliteService(t, st, 0)
+	ctx := context.Background()
+	tenant := sqliteTenant(t, st)
+	group := mustGroup(t, svc, tenant, "lite-race-promote", 4)
+	holders := make([]uuid.UUID, 4)
+	waiting := make([]uuid.UUID, 6)
+	for i := range holders {
+		holders[i] = sqliteSession(t, st, tenant)
+		mustJoin(t, svc, tenant, holders[i], group.GroupID, "w1", time.Minute)
+		if _, err := svc.AdmitRun(ctx, AdmitRequest{TenantID: tenant, SessionID: holders[i]}); err != nil {
+			t.Fatalf("admit holder %d: %v", i, err)
+		}
+	}
+	for i := range waiting {
+		waiting[i] = sqliteSession(t, st, tenant)
+		mustJoin(t, svc, tenant, waiting[i], group.GroupID, "w1", time.Minute)
+		admission, err := svc.AdmitRun(ctx, AdmitRequest{TenantID: tenant, SessionID: waiting[i]})
+		if err != nil || !admission.Queued || admission.QueuePosition != i+1 {
+			t.Fatalf("queue %d = %+v err=%v, want position %d", i, admission, err, i+1)
+		}
+	}
+
+	var (
+		wg       sync.WaitGroup
+		mu       sync.Mutex
+		promoted = map[uuid.UUID]int{}
+		errs     = make(chan error, 64)
+	)
+	for _, session := range holders {
+		session := session
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := svc.ReleaseRun(ctx, tenant, session); err != nil {
+				errs <- err
+			}
+		}()
+	}
+	for i := 0; i < 16; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			result, err := svc.PromoteQueued(ctx, tenant)
+			if err != nil {
+				errs <- err
+				return
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			for _, promotion := range result {
+				promoted[promotion.SessionID]++
+			}
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		t.Fatalf("concurrent release/promote: %v", err)
+	}
+	for session, count := range promoted {
+		if count != 1 {
+			t.Fatalf("session %s returned from promotion %d times, want exactly once", session, count)
+		}
+	}
+	pending, queued := 0, 0
+	for i, session := range waiting {
+		switch status := sqliteRunStatus(t, st, tenant, session); status {
+		case RunStatusPending:
+			pending++
+		case RunStatusQueued:
+			queued++
+			// The remaining queued rows keep their FIFO order: the first that
+			// is still queued must be the earliest not promoted.
+			if state, err := svc.QueueState(ctx, tenant, session); err != nil || !state.Queued {
+				t.Fatalf("queue state %d = %+v err=%v", i, state, err)
+			}
+		default:
+			t.Fatalf("waiting run %d status = %q, want pending/queued", i, status)
+		}
+	}
+	if pending != 4 || queued != 2 {
+		t.Fatalf("final queue = %d pending / %d queued, want 4/2", pending, queued)
+	}
+	if n := sqliteCount(t, st, tenant,
+		`SELECT count(*) FROM runs WHERE tenant_id = $1 AND status IN ('pending','running')`,
+		tenant); n != 4 {
+		t.Fatalf("active runs = %d, want 4", n)
+	}
+}
+
+// TestSQLiteConcurrentTwoGroupQuotaNoOversell races admissions across two groups
+// under one tenant quota: exactly the quota is admitted, every loser is the
+// typed tenant refusal, and no queued row can bypass the quota.
+func TestSQLiteConcurrentTwoGroupQuotaNoOversell(t *testing.T) {
+	st := openSQLitePlacementStore(t, sqlitePlacementPath(t))
+	const limit = 3
+	svc := sqliteService(t, st, limit)
+	ctx := context.Background()
+	tenant := sqliteTenant(t, st)
+	groupA := mustGroup(t, svc, tenant, "lite-quota-race-a", 0)
+	groupB := mustGroup(t, svc, tenant, "lite-quota-race-b", 0)
+	const sessions = 20
+	ids := make([]uuid.UUID, sessions)
+	for i := range ids {
+		ids[i] = sqliteSession(t, st, tenant)
+		group := groupA.GroupID
+		if i%2 == 1 {
+			group = groupB.GroupID
+		}
+		mustJoin(t, svc, tenant, ids[i], group, "w1", time.Minute)
+	}
+
+	var admitted, refused, other atomic.Int32
+	var wg sync.WaitGroup
+	errs := make(chan error, sessions)
+	for _, session := range ids {
+		session := session
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			admission, err := svc.AdmitRun(ctx, AdmitRequest{TenantID: tenant, SessionID: session})
+			switch {
+			case err == nil && !admission.Queued:
+				admitted.Add(1)
+			case IsCapacity(err):
+				var capacity *CapacityError
+				if !errors.As(err, &capacity) || capacity.Reason != CapacityTenant {
+					errs <- fmt.Errorf("capacity reason = %v, want tenant quota", err)
+					return
+				}
+				refused.Add(1)
+			case err == nil:
+				errs <- fmt.Errorf("admission queued despite tenant quota: %+v", admission)
+			default:
+				errs <- err
+			}
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		t.Fatalf("quota race: %v", err)
+	}
+	if admitted.Load() != limit || refused.Load() != sessions-limit || other.Load() != 0 {
+		t.Fatalf("quota race admitted=%d refused=%d other=%d, want %d/%d/0",
+			admitted.Load(), refused.Load(), other.Load(), limit, sessions-limit)
+	}
+	if n := sqliteCount(t, st, tenant,
+		`SELECT count(*) FROM runs WHERE tenant_id = $1 AND status IN ('pending','running')`,
+		tenant); n != limit {
+		t.Fatalf("active runs = %d, want %d", n, limit)
+	}
+	if n := sqliteCount(t, st, tenant,
+		`SELECT count(*) FROM runs WHERE tenant_id = $1 AND status = 'queued'`, tenant); n != 0 {
+		t.Fatalf("queued runs = %d, want 0 (the quota is a hard refusal)", n)
 	}
 }

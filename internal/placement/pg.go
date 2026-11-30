@@ -11,11 +11,14 @@
 // The store consumes the dialect-neutral storage contract over the operator
 // control database and every statement carries tenant_id; RLS remains the
 // second line of defence (the tables are in rlsTenantTables). The SQL itself is
-// still PostgreSQL SQL (advisory locks, SET LOCAL, ::interval, ctid, nextval):
-// this is a contract port, not a SQLite placement implementation. The shipped
-// wiring refuses a non-PostgreSQL store by capability; this constructor trusts
-// its caller, so a direct SQLite handle would run this SQL and fail on the first
-// statement instead of being a supported backend.
+// PostgreSQL SQL (advisory locks, SET LOCAL, ::interval, ctid, nextval): this is
+// the PostgreSQL backend, not a dialect-neutral one. The shipped wiring selects
+// it by storage backend and requires the CrossProcessLeases capability, so a
+// SQLite store never reaches this constructor in production; the constructor
+// itself trusts its caller, and a direct SQLite handle would fail on the first
+// statement instead of degrading. The lite backend has its own Store
+// implementation in sqlite.go (BEGIN IMMEDIATE per tenant file, the per-file
+// write coordinator as the serialization point).
 package placement
 
 import (

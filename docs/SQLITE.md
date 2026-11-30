@@ -3,7 +3,9 @@
 Status: build-tagged core plus tenant-local run-queue/lease, blob/task,
 plugin-platform, control-level handoff-audit, file-manifest,
 approval-provenance, notification, tenant transaction/read handle, kernel
-core-session-log and fenced kernel-lease slices (`-tags sqlite`).
+core-session-log and fenced kernel-lease, and placement
+admission/promotion/queue slices (`-tags sqlite`). Placement wiring selects the
+SQLite store for a SQLite backend; PostgreSQL keeps `PGStore` unchanged.
 PostgreSQL remains the default and the only backend wired into `cmd/runtime` and `keel
 serve` until tasks 3.3/3.4 port every PostgreSQL-only caller. The commands reject a
 SQLite DSN with `store.ErrUnsupported` (kernel gate `Store.RequirePostgres`) instead of
@@ -77,6 +79,11 @@ control catalog and runs `fn` inside one `BEGIN IMMEDIATE` transaction on that f
   with `ErrNoTenant` before `fn` runs and without creating a file. A tenant provisioned
   by `CreateTenantReport` but whose file was never opened works on first use: first use
   opens and initializes the file before `fn`; a failing `fn` does not remove it.
+- `Store.TenantQuery` (the non-transactional read half used by placement) has the same
+  cold-open side effect: its first call for a catalogued tenant opens the file, runs the
+  adapter migration, pins `tenant_meta` and flips the catalog's `initialized` mark. A
+  read is therefore not a pure lookup for a never-opened tenant, and a read never creates
+  a file for an uncatalogued one.
 - Concurrent writers queue in the Go coordinator keyed to the tenant file and then
   serialize on SQLite's writer lock (`BEGIN IMMEDIATE` is taken at `Begin`), so a
   read-then-write inside `fn` cannot lose an update. Writers on different tenant files
@@ -219,7 +226,11 @@ plugin platform state and file manifest/snapshots; v6 adds approval provenance a
 notifications; v7 adds the kernel session-row reads (`external_status`, `owner`,
 `owner_epoch`, `lease_until`) and the partial `events_assistant_scan` index; v8 adds
 `runs.read_watermark`; v9 adds the run-loadout pin columns
-(`loadout_id`/`loadout_revision`/`loadout_generation`/`loadout_owner_epoch`).
+(`loadout_id`/`loadout_revision`/`loadout_generation`/`loadout_owner_epoch`); v10 adds
+the placement model: `groups`, `session_placement`, `placement_sequence`,
+`run_duration_samples`, `trigger_state`, and the `runs.group_id`/`runs.memory_bytes`
+columns with their active/queued indexes. The number is branch-local: integration
+renumbers this migration if another change claims v10.
 
 ## CI
 
@@ -258,13 +269,52 @@ merges per-file pages and sorts/truncates, preserving the global top-N and keyse
 Cost is one file read per initialized tenant per call (a lite-profile limit). A missing
 initialized tenant file fails the scan rather than being treated as an empty queue.
 
-The kernel's fenced session-lease authority, placement admission/promotion (including
-`queue_seq` assignment and group fairness/slots), and the supervisor's event-JSON
-counters are still PostgreSQL-only and return `ErrUnsupported`. The placement store no
-longer takes a `*pgxpool.Pool` (it consumes the control-database `storage.DB` contract
-through `Store.ControlDB()`), but its SQL, advisory locks and tables remain PostgreSQL;
-there is no SQLite placement implementation. Porting the store queue does not make
-`keel serve --store sqlite` viable yet.
+The kernel's fenced session-lease authority has an SQLite implementation
+(`kernel.NewSQLite`); the supervisor's event-JSON counters are still PostgreSQL-only and
+return `ErrUnsupported`. The control-database placement store (`PGStore`) remains
+PostgreSQL SQL, but placement itself is no longer PostgreSQL-only: the lite backend has
+its own store over the tenant files (see "Placement" below). Porting the remaining
+supervisor reads does not make `keel serve --store sqlite` viable yet; the serve graph
+still refuses SQLite for its other PostgreSQL-only mounts.
+
+## Placement
+
+`internal/placement.SQLiteStore` implements the same `Store`/queue contract as
+`PGStore` over the tenant files: an admission, promotion, claim or duration write is one
+`BEGIN IMMEDIATE` transaction through `Store.TenantTransaction`, so the tenant file's
+writer lock (and the in-process per-file FIFO coordinator) serializes read-count-write
+sequences. There is no advisory lock or `FOR UPDATE`. The tables are tenant schema v10:
+
+- `groups` and `session_placement` mirror PostgreSQL (per-tenant unique group name,
+  active/draining/retired status, monotonic `epoch`, `lease_until`, composite
+  tenant/group FK).
+- `runs.group_id` / `runs.memory_bytes` make the runs row the one active-run account:
+  pending+running rows occupy a group slot, a queued row holds none, and the tenant
+  quota sums across groups. A nullable `group_id` is an ungrouped legacy wake row.
+- `placement_sequence` is the per-tenant FIFO key allocator (`nextval` equivalent).
+  `run_duration_samples` feeds the ETA average (newest per-group window, then the tenant
+  window); `trigger_state` is the scheduled-trigger catch-up cursor.
+- `runs.group_id` has no composite FK: SQLite cannot add a single-column reference to a
+  composite parent key. Every admission/claim re-checks the group row, groups are only
+  retired (never deleted), so this is not blocking. A follow-up table-rebuild migration
+  will add the FK.
+
+The kernel's `user.message` wake is placement-aware without implementing placement: in
+the same append transaction it turns a terminal (`done`/`failed`) run with a non-null
+`group_id` into `queued` with a fresh `placement_sequence` key, exactly like
+PostgreSQL's `nextval` branch. That prevents the wake from creating an active row
+outside the gate (which could oversell the tenant quota). An executing or already-queued
+run keeps its state; an ungrouped terminal run keeps the ungated `pending` wake.
+
+`placement_sequence` is shared by the kernel wake and the placement store, so arrival
+order is one fact per tenant file. The FIFO guard is the same as PostgreSQL: only the
+guarded `queued -> pending` promotion makes a queued row claimable, and promotion runs
+on release, settlement and the recovery sweep.
+
+`Store.TenantQuery` is the read half (a WAL read with no writer slot); its first call
+for a catalogued tenant cold-opens that tenant file and may create/migrate it, exactly
+like `TenantTransaction`. `Store.QueuedTenants` uses the control catalog's initialized
+tenant list, so the crash-recovery sweep only opens files that already exist.
 
 ## Blobs, byte usage and durable tasks
 
@@ -508,15 +558,15 @@ session is never claimable. The `Found` predicate is PostgreSQL's:
 `owner IS NOT NULL AND lease_until IS NOT NULL`.
 
 A committed `user.message` wakes the session's run row in the SAME tenant
-transaction as the append: the run insert/upsert is one statement under the
-writer lock, so a crash between an append and any HTTP-layer bookkeeping cannot
-strand the input. A run that already exists and is executing stays `running`
-(its finish probe decides whether the input needs another turn), a
-placement-queued run stays `queued`, anything else becomes `pending`, and
-`pending_input` is set. An external session is never woken. The tenant schema
-has no placement `group_id`, so PostgreSQL's branch that re-queues a settled run
-inside a placement group cannot arise; a settled run wakes to `pending`, which
-is PostgreSQL's ungated path.
+transaction as the append, so a crash between an append and any HTTP-layer
+bookkeeping cannot strand the input. A run that already exists and is executing
+stays `running` (its finish probe decides whether the input needs another
+turn), a placement-queued run stays `queued`, and `pending_input` is set. A
+terminal (`done`/`failed`) run with a non-null `group_id` is re-queued with a
+fresh `placement_sequence` key exactly like PostgreSQL's `nextval` branch; the
+kernel pre-reads the run row because SQLite cannot call a sequence from an
+`ON CONFLICT` CASE. Anything else (including a terminal run outside a group)
+becomes `pending`. An external session is never woken.
 
 `AddBlobRefs` runs inside the same tenant transaction as the event. The
 INSERT ... SELECT admits only a complete blob of this tenant, the
@@ -540,8 +590,9 @@ from an obsolete snapshot. The cost is one read per initialized tenant per
 claim, the documented lite-profile limit.
 
 Unsupported, typed `storage.ErrUnsupported`: checkpoint and checkpoint-request
-pruning, every compaction-task method, and run placement (queue_seq assignment
-and group fairness). This is not a lite-serve or worker claim; `keel serve
+pruning, every compaction-task method, and placement admission/promotion (the
+placement package owns groups, slots and promotion; the kernel wake only honors
+an existing `group_id`). This is not a lite-serve or worker claim; `keel serve
 --store sqlite` remains absent and cmd/runtime/cmd/keel still reject a SQLite
 DSN.
 
@@ -562,7 +613,15 @@ lost-candidate rescan, missing initialized-file refusal), concurrent
 single-winner claims, restart durability and cross-tenant lease isolation. The
 edge-wake tests pin "append alone queues the run" (and the wake shares the
 append transaction: rollback leaves no run), running/queued/external outcomes,
-mid-flight re-queue and concurrent commits producing one run row. The pin tests
+terminal grouped runs re-queueing with a fresh `placement_sequence` key
+(`done`/`failed`), ungrouped terminal runs staying `pending`, mid-flight
+re-queue and concurrent commits producing one run row. The placement suite
+(`internal/placement/sqlite_test.go`, `wiring_sqlite_test.go`) covers claim
+CAS, admission/promotion, group memory/slot and tenant quota limits, ETA
+windows, restart durability, cross-tenant isolation and the deterministic
+concurrency races (single-winner claims, each queue head promoted once under
+concurrent release/promotion, two-group quota no-oversell). The wiring test
+also drives the GatedCommitter through a real `kernel.SQLiteStore`. The pin tests
 cover fenced `PinRunLoadout`/`RecordRead`, monotonic read records, kernel
 fencing errors, restart durability, cross-tenant isolation and the settle
 loadout (`FinishLease` id/revision/generation/owner epoch, zero values
