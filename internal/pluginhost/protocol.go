@@ -2,6 +2,8 @@ package pluginhost
 
 import (
 	"bufio"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"sort"
@@ -22,6 +24,8 @@ const MaxFrameBytes = 8 << 20
 const (
 	MaxMethodBytes         = 128
 	MaxIdempotencyKeyBytes = 256
+	MaxRequestIDBytes      = 128
+	MaxErrorMessageBytes   = 4096
 )
 
 // Environment variables the supervisor sets on a process plugin and Serve
@@ -32,6 +36,7 @@ const (
 	EnvPluginCapabilities = "KEEL_PLUGIN_CAPABILITIES"
 	EnvRendezvous         = "KEEL_PLUGIN_RENDEZVOUS"
 	EnvToken              = "KEEL_PLUGIN_TOKEN"
+	EnvRunID              = "KEEL_PLUGIN_RUN_ID"
 )
 
 // Request kinds.
@@ -51,15 +56,19 @@ const (
 	statusError    = "error"
 	statusUnknown  = "unknown"
 	statusNotFound = "not_found"
+	statusConflict = "conflict"
 )
 
 // Handshake is what a plugin advertises on the hello reply and what the host
-// compares with the static manifest.
+// compares with the static manifest. RunID is the per-launch nonce written in
+// the rendezvous file; it lets an owner prove it is talking to the process it
+// started and lets cleanup avoid deleting a successor's files.
 type Handshake struct {
 	ID           string   `json:"id"`
 	Version      string   `json:"version"`
 	Capabilities []string `json:"capabilities,omitempty"`
 	PID          int      `json:"pid"`
+	RunID        string   `json:"run_id,omitempty"`
 }
 
 func (h Handshake) clone() Handshake {
@@ -189,4 +198,22 @@ func formatCapabilities(capabilities []string) string {
 	sorted := append([]string(nil), capabilities...)
 	sort.Strings(sorted)
 	return strings.Join(sorted, ",")
+}
+
+// paramsFingerprint binds an idempotency key to the exact params bytes the
+// caller sent. A retry must reproduce the same params; reusing a key for a
+// different payload is a conflict, not a replay.
+func paramsFingerprint(params json.RawMessage) string {
+	if params == nil {
+		params = json.RawMessage("null")
+	}
+	sum := sha256.Sum256(params)
+	return "sha256:" + hex.EncodeToString(sum[:])
+}
+
+func truncateMessage(message string) string {
+	if len(message) <= MaxErrorMessageBytes {
+		return message
+	}
+	return message[:MaxErrorMessageBytes]
 }

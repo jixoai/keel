@@ -9,19 +9,21 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
 	"net"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"time"
+
+	"github.com/jixoai/keel/internal/pluginregistry"
 )
 
 const (
 	rendezvousFileName = "plugin.json"
 	tokenFileName      = "token"
 	socketFileName     = "plugin.sock"
+	lockFileName       = "plugin.lock"
 
 	// maxUnixSocketPath leaves room for the trailing NUL on the strictest
 	// supported Unix (macOS allows 104 bytes including the terminator).
@@ -70,6 +72,14 @@ func (e Endpoint) Validate() error {
 	return nil
 }
 
+// rendezvousRecord is the private description a plugin publishes. RunID is the
+// per-launch nonce; cleanup and adoption compare it so one process never
+// deletes or adopts another process's endpoint.
+type rendezvousRecord struct {
+	Endpoint Endpoint `json:"endpoint"`
+	RunID    string   `json:"run_id"`
+}
+
 func pluginDir(stateDir, pluginID string) string {
 	return filepath.Join(stateDir, pluginID)
 }
@@ -82,27 +92,96 @@ func tokenPath(stateDir, pluginID string) string {
 	return filepath.Join(pluginDir(stateDir, pluginID), tokenFileName)
 }
 
-// ReadRendezvous reads the endpoint a plugin published.
-func ReadRendezvous(path string) (Endpoint, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return Endpoint{}, fmt.Errorf("pluginhost: read rendezvous: %w", err)
-	}
-	var endpoint Endpoint
-	if err := json.Unmarshal(data, &endpoint); err != nil {
-		return Endpoint{}, fmt.Errorf("pluginhost: decode rendezvous: %w", err)
-	}
-	if err := endpoint.Validate(); err != nil {
-		return Endpoint{}, err
-	}
-	return endpoint, nil
+func lockPath(stateDir, pluginID string) string {
+	return filepath.Join(pluginDir(stateDir, pluginID), lockFileName)
 }
 
-func writeRendezvous(path string, endpoint Endpoint) error {
+// PluginDir returns the private state directory for one plugin. It is the
+// stable path a daemon-owned supervisor and a dial-only kernel session both
+// derive from the same StateDir + manifest id.
+func PluginDir(stateDir, pluginID string) (string, error) {
+	if strings.TrimSpace(stateDir) == "" {
+		return "", errors.New("pluginhost: a state directory is required")
+	}
+	if err := pluginregistry.ValidateID(pluginID); err != nil {
+		return "", err
+	}
+	return pluginDir(stateDir, pluginID), nil
+}
+
+// RendezvousFile returns the endpoint file a plugin publishes.
+func RendezvousFile(stateDir, pluginID string) (string, error) {
+	dir, err := PluginDir(stateDir, pluginID)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, rendezvousFileName), nil
+}
+
+// TokenFile returns the per-launch token file for one plugin.
+func TokenFile(stateDir, pluginID string) (string, error) {
+	dir, err := PluginDir(stateDir, pluginID)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, tokenFileName), nil
+}
+
+// ReadRendezvous reads the endpoint a plugin published.
+func ReadRendezvous(path string) (Endpoint, error) {
+	record, err := readRendezvousRecord(path)
+	if err != nil {
+		return Endpoint{}, err
+	}
+	return record.Endpoint, nil
+}
+
+// ReadPluginEndpoint reads the endpoint for a plugin id under stateDir.
+func ReadPluginEndpoint(stateDir, pluginID string) (Endpoint, error) {
+	path, err := RendezvousFile(stateDir, pluginID)
+	if err != nil {
+		return Endpoint{}, err
+	}
+	return ReadRendezvous(path)
+}
+
+// ReadPluginToken reads the per-launch token for a plugin id under stateDir.
+// It is exported for a daemon-owned supervisor; the token is not a substitute
+// for the state-directory permissions.
+func ReadPluginToken(stateDir, pluginID string) (string, error) {
+	path, err := TokenFile(stateDir, pluginID)
+	if err != nil {
+		return "", err
+	}
+	return readToken(path)
+}
+
+func readRendezvousRecord(path string) (rendezvousRecord, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return rendezvousRecord{}, fmt.Errorf("pluginhost: read rendezvous: %w", err)
+	}
+	var record rendezvousRecord
+	if err := json.Unmarshal(data, &record); err != nil {
+		return rendezvousRecord{}, fmt.Errorf("pluginhost: decode rendezvous: %w", err)
+	}
+	if err := record.Endpoint.Validate(); err != nil {
+		return rendezvousRecord{}, err
+	}
+	if record.RunID == "" {
+		return rendezvousRecord{}, errors.New("pluginhost: rendezvous has no run id")
+	}
+	return record, nil
+}
+
+func writeRendezvous(path string, endpoint Endpoint, runID string) error {
 	if err := endpoint.Validate(); err != nil {
 		return err
 	}
-	data, err := json.Marshal(endpoint)
+	if runID == "" {
+		return errors.New("pluginhost: rendezvous needs a run id")
+	}
+	data, err := json.Marshal(rendezvousRecord{Endpoint: endpoint, RunID: runID})
 	if err != nil {
 		return fmt.Errorf("pluginhost: encode rendezvous: %w", err)
 	}
@@ -116,8 +195,8 @@ func writeRendezvous(path string, endpoint Endpoint) error {
 // listener and remove socketPath (when non-empty) on shutdown.
 func listenLocal(rendezvous string) (net.Listener, Endpoint, string, error) {
 	dir := filepath.Dir(rendezvous)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return nil, Endpoint{}, "", fmt.Errorf("pluginhost: create plugin state dir: %w", err)
+	if err := ensureSecureDir(dir); err != nil {
+		return nil, Endpoint{}, "", err
 	}
 	if runtime.GOOS == "windows" {
 		listener, err := net.Listen("tcp", "127.0.0.1:0")
@@ -134,8 +213,8 @@ func listenLocal(rendezvous string) (net.Listener, Endpoint, string, error) {
 		// carries the real path, so reconnect keeps working.
 		socket = filepath.Join(os.TempDir(), "keel-"+shortHash(rendezvous)+".sock")
 	}
-	if err := os.Remove(socket); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return nil, Endpoint{}, "", fmt.Errorf("pluginhost: remove stale socket: %w", err)
+	if err := removeSocketIfStale(socket); err != nil {
+		return nil, Endpoint{}, "", err
 	}
 	listener, err := net.Listen("unix", socket)
 	if err != nil {
@@ -143,7 +222,7 @@ func listenLocal(rendezvous string) (net.Listener, Endpoint, string, error) {
 	}
 	if err := os.Chmod(socket, 0o600); err != nil {
 		_ = listener.Close()
-		_ = os.Remove(socket)
+		_ = removeSocketIfStale(socket)
 		return nil, Endpoint{}, "", fmt.Errorf("pluginhost: restrict unix socket: %w", err)
 	}
 	return listener, Endpoint{Network: "unix", Address: socket}, socket, nil
@@ -162,6 +241,14 @@ func newToken() (string, error) {
 	buffer := make([]byte, 32)
 	if _, err := rand.Read(buffer); err != nil {
 		return "", fmt.Errorf("pluginhost: generate token: %w", err)
+	}
+	return hex.EncodeToString(buffer), nil
+}
+
+func newRunID() (string, error) {
+	buffer := make([]byte, 16)
+	if _, err := rand.Read(buffer); err != nil {
+		return "", fmt.Errorf("pluginhost: generate run id: %w", err)
 	}
 	return hex.EncodeToString(buffer), nil
 }
@@ -236,9 +323,20 @@ func writeFileAtomic(path string, data []byte, perm os.FileMode) error {
 	return nil
 }
 
-func removeRendezvousIfCurrent(path string, endpoint Endpoint) {
-	current, err := ReadRendezvous(path)
-	if err != nil || current != endpoint {
+func removeRendezvousIfCurrent(path string, endpoint Endpoint, runID string) {
+	record, err := readRendezvousRecord(path)
+	if err != nil || record.Endpoint != endpoint || record.RunID != runID {
+		return
+	}
+	_ = os.Remove(path)
+}
+
+func removeTokenIfCurrent(path, token string) {
+	if token == "" {
+		return
+	}
+	current, err := readToken(path)
+	if err != nil || current != token {
 		return
 	}
 	_ = os.Remove(path)
@@ -247,4 +345,13 @@ func removeRendezvousIfCurrent(path string, endpoint Endpoint) {
 func shortHash(value string) string {
 	sum := sha256.Sum256([]byte(value))
 	return hex.EncodeToString(sum[:8])
+}
+
+// pathWithin refuses a cleanup path outside dir.
+func pathWithin(dir, path string) bool {
+	relative, err := filepath.Rel(dir, path)
+	if err != nil {
+		return false
+	}
+	return relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator))
 }

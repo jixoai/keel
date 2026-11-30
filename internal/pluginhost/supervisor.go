@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
-	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -40,6 +40,7 @@ const (
 	StateReady      State = "ready"
 	StateRestarting State = "restarting"
 	StateFailed     State = "failed"
+	StateDetached   State = "detached"
 )
 
 // Status is a point-in-time supervisor snapshot.
@@ -47,10 +48,12 @@ type Status struct {
 	PluginID  string   `json:"plugin_id"`
 	State     State    `json:"state"`
 	PID       int      `json:"pid,omitempty"`
+	RunID     string   `json:"run_id,omitempty"`
 	Restarts  int      `json:"restarts"`
 	Endpoint  Endpoint `json:"endpoint"`
 	LastError string   `json:"last_error,omitempty"`
 	Attached  bool     `json:"attached,omitempty"`
+	Detached  bool     `json:"detached,omitempty"`
 }
 
 // Options configures a process-plugin supervisor.
@@ -58,12 +61,16 @@ type Options struct {
 	// Manifest is the static declaration. Runtime must be "process".
 	Manifest pluginregistry.Manifest
 	// StateDir is the stable per-kernel runtime directory (for example a
-	// daemon's runtime dir). The plugin's socket/rendezvous/token live under
-	// StateDir/<plugin id>. A hot-restarting kernel must pass the same value.
+	// daemon's runtime dir). The plugin's socket/rendezvous/token/lock live
+	// under StateDir/<plugin id>. A hot-restarting owner must pass the same
+	// value.
 	StateDir string
-	// Env is appended to the child environment. It cannot override the
-	// KEEL_PLUGIN_* variables the supervisor sets.
+	// Env is appended to the child environment after the minimal allowlist.
+	// It cannot override the KEEL_PLUGIN_* variables the supervisor sets.
 	Env []string
+	// Dir is the plugin process working directory. Default: the plugin state
+	// directory. It must be an existing directory.
+	Dir string
 	// Restart defaults to RestartOnFailure.
 	Restart RestartPolicy
 	// RestartBackoff is the delay before one restart attempt. Default 250ms.
@@ -78,19 +85,27 @@ type Options struct {
 	StopTimeout time.Duration
 	// CallTimeout is the default plugin call deadline. Default 30s.
 	CallTimeout time.Duration
-	// Output receives plugin stdout/stderr. Nil discards it.
-	Output io.Writer
+	// Output receives plugin stdout/stderr. Nil discards it. A non-nil value
+	// must be a durable regular file owned by the daemon; an anonymous pipe is
+	// refused because a parent exit would deliver EPIPE to a surviving plugin.
+	Output *os.File
 	// Logger receives lifecycle events. Nil discards them.
 	Logger *slog.Logger
 }
 
-// Supervisor owns one process-plugin lifecycle. It is single-use: after Stop
-// (or a failed Start), create a new Supervisor. That keeps restart accounting
-// and state transitions unambiguous.
+// Supervisor owns one process-plugin lifecycle in the daemon. It is single-use:
+// after Stop, Detach (or a failed Start), create a new Supervisor.
+//
+// A kernel must not construct a Supervisor and must not call Stop: kernel
+// traffic uses a dial-only Session. A kernel-only restart closes its sessions;
+// the daemon-owned Supervisor keeps the plugin process and lock, and the new
+// kernel dials again.
 type Supervisor struct {
 	opts       Options
+	dir        string
 	rendezvous string
 	tokenPath  string
+	lockPath   string
 
 	lifeCtx  context.Context
 	cancel   context.CancelFunc
@@ -104,9 +119,12 @@ type Supervisor struct {
 	attached   bool
 	closed     bool
 	stopping   bool
+	detached   bool
 	readyOnce  bool
 	generation uint64
 	token      string
+	runID      string
+	lock       *fileLock
 	cmd        *exec.Cmd
 	exited     chan struct{}
 	client     *Client
@@ -117,8 +135,8 @@ type Supervisor struct {
 	lastErr    string
 }
 
-// New validates the manifest and prepares the state directory. It does not
-// start a process; Start does.
+// New validates the manifest, secures the state directory and prepares the
+// supervisor. It does not start a process or take the ownership lock.
 func New(opts Options) (*Supervisor, error) {
 	normalized, err := normalizeOptions(opts)
 	if err != nil {
@@ -128,16 +146,38 @@ func New(opts Options) (*Supervisor, error) {
 	if err != nil {
 		return nil, fmt.Errorf("pluginhost: resolve state dir: %w", err)
 	}
+	if err := ensureSecureDir(stateDir); err != nil {
+		return nil, err
+	}
 	normalized.StateDir = stateDir
 	dir := pluginDir(stateDir, normalized.Manifest.ID)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return nil, fmt.Errorf("pluginhost: create plugin state dir: %w", err)
+	if err := ensureSecureDir(dir); err != nil {
+		return nil, err
 	}
+	workDir := normalized.Dir
+	if workDir == "" {
+		workDir = dir
+	} else {
+		workDir, err = filepath.Abs(workDir)
+		if err != nil {
+			return nil, fmt.Errorf("pluginhost: resolve plugin working directory: %w", err)
+		}
+		info, statErr := os.Stat(workDir)
+		if statErr != nil {
+			return nil, fmt.Errorf("pluginhost: plugin working directory: %w", statErr)
+		}
+		if !info.IsDir() {
+			return nil, fmt.Errorf("pluginhost: plugin working directory %s is not a directory", workDir)
+		}
+	}
+	normalized.Dir = workDir
 	lifeCtx, cancel := context.WithCancel(context.Background())
 	return &Supervisor{
 		opts:       normalized,
+		dir:        dir,
 		rendezvous: filepath.Join(dir, rendezvousFileName),
 		tokenPath:  filepath.Join(dir, tokenFileName),
+		lockPath:   filepath.Join(dir, lockFileName),
 		lifeCtx:    lifeCtx,
 		cancel:     cancel,
 		stopDone:   make(chan struct{}),
@@ -145,9 +185,10 @@ func New(opts Options) (*Supervisor, error) {
 	}, nil
 }
 
-// Start launches the declared process, waits for its rendezvous endpoint and
-// verifies the handshake. A live endpoint for the same plugin id is refused
-// rather than duplicated; use Attach to adopt an already-running plugin.
+// Start takes the exclusive per-plugin lock, launches the declared process,
+// waits for its rendezvous and verifies the handshake. A live endpoint or a
+// held lock is refused rather than duplicated; use Attach to adopt an
+// already-running plugin.
 func (s *Supervisor) Start(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -169,86 +210,101 @@ func (s *Supervisor) Start(ctx context.Context) error {
 		s.started = false
 		s.mu.Unlock()
 	}
-	if err := s.refuseLivePlugin(ctx); err != nil {
-		resetStarted()
-		return err
-	}
-	if s.stoppedOrClosed() {
-		resetStarted()
-		return ErrClosed
-	}
-	if err := ctx.Err(); err != nil {
-		resetStarted()
-		return err
-	}
-	token, err := newToken()
+	lock, err := acquireFileLock(s.lockPath)
 	if err != nil {
 		resetStarted()
-		return err
-	}
-	if err := writeToken(s.tokenPath, token); err != nil {
-		resetStarted()
-		return err
-	}
-	if s.stoppedOrClosed() {
-		_ = os.Remove(s.tokenPath)
-		resetStarted()
-		return ErrClosed
-	}
-	if err := ctx.Err(); err != nil {
-		_ = os.Remove(s.tokenPath)
-		resetStarted()
+		if errors.Is(err, ErrLocked) {
+			return fmt.Errorf("%w: %w", ErrAlreadyRunning, err)
+		}
 		return err
 	}
 	s.mu.Lock()
+	s.lock = lock
+	s.mu.Unlock()
+	failStart := func(startErr error, cleanup bool, runID, token string) error {
+		s.mu.Lock()
+		cmd := s.cmd
+		exited := s.exited
+		s.mu.Unlock()
+		if cmd != nil {
+			s.killAndWait(cmd, exited)
+		}
+		if cleanup {
+			s.cleanupFailedStart(runID, token)
+		}
+		s.releaseLock()
+		s.mu.Lock()
+		if !s.stopping && !s.closed {
+			s.state = StateFailed
+			s.lastErr = startErr.Error()
+		}
+		s.mu.Unlock()
+		return startErr
+	}
+
+	if err := s.refuseLivePlugin(ctx); err != nil {
+		return failStart(err, false, "", "")
+	}
+	if s.stoppedOrClosed() {
+		return failStart(ErrClosed, false, "", "")
+	}
+	if err := ctx.Err(); err != nil {
+		return failStart(err, false, "", "")
+	}
+	token, err := newToken()
+	if err != nil {
+		return failStart(err, false, "", "")
+	}
+	runID, err := newRunID()
+	if err != nil {
+		return failStart(err, false, "", "")
+	}
+	if err := writeToken(s.tokenPath, token); err != nil {
+		return failStart(err, false, "", "")
+	}
+	if s.stoppedOrClosed() {
+		return failStart(ErrClosed, true, runID, token)
+	}
+	if err := ctx.Err(); err != nil {
+		return failStart(err, true, runID, token)
+	}
+	s.mu.Lock()
 	s.token = token
+	s.runID = runID
 	s.generation++
 	generation := s.generation
 	exited := make(chan struct{})
 	s.exited = exited
 	s.state = StateStarting
-	s.mu.Unlock()
-
-	cmd, err := s.launch(token)
-	if err != nil {
-		close(exited)
-		_ = os.Remove(s.tokenPath)
-		s.mu.Lock()
-		s.state = StateFailed
-		s.lastErr = err.Error()
+	if s.stopping || s.closed {
 		s.mu.Unlock()
-		return fmt.Errorf("pluginhost: start %q: %w", s.opts.Manifest.ID, err)
+		close(exited)
+		return failStart(ErrClosed, true, runID, token)
 	}
-	s.mu.Lock()
+	cmd, err := s.launch(token, runID)
+	if err != nil {
+		s.mu.Unlock()
+		close(exited)
+		return failStart(fmt.Errorf("pluginhost: start %q: %w", s.opts.Manifest.ID, err), true, runID, token)
+	}
 	s.cmd = cmd
 	s.pid = cmd.Process.Pid
 	s.mu.Unlock()
 	go s.monitor(generation, cmd, exited)
 
-	if err := s.waitReady(ctx, generation, exited, token); err != nil {
-		s.killAndWait(cmd, exited)
-		s.cleanupFailedStart()
-		s.mu.Lock()
-		if !s.stopping && !s.closed {
-			s.state = StateFailed
-			s.lastErr = err.Error()
-		}
-		s.mu.Unlock()
-		return fmt.Errorf("pluginhost: start %q: %w", s.opts.Manifest.ID, err)
+	if err := s.waitReady(ctx, generation, exited, token, runID, cmd.Process.Pid); err != nil {
+		return failStart(fmt.Errorf("pluginhost: start %q: %w", s.opts.Manifest.ID, err), true, runID, token)
 	}
 	return nil
 }
 
-// Attach adopts an already-running plugin process using the same StateDir and
-// manifest. It reads the token and rendezvous the previous kernel's supervisor
-// left behind, dials and verifies the handshake. The process is not restarted.
+// Attach takes the exclusive per-plugin lock and adopts an already-running
+// plugin process using the same StateDir and manifest. It reads the token and
+// rendezvous left by the previous owner, dials and verifies the handshake. The
+// process is not restarted.
 //
-// A kernel-only restart abandons the old Supervisor (it must not call Stop) and
-// calls Attach; the plugin process, which was never a child of the new kernel,
-// keeps serving.
-//
-// An attached Supervisor cannot restart or kill the process; Stop asks it to
-// shut down and waits for the endpoint to disappear.
+// The previous owner must have exited or called Detach; Stop is not a kernel
+// detach because it stops the plugin.
 func Attach(ctx context.Context, opts Options) (*Supervisor, error) {
 	supervisor, err := New(opts)
 	if err != nil {
@@ -258,20 +314,34 @@ func Attach(ctx context.Context, opts Options) (*Supervisor, error) {
 		supervisor.cancel()
 		return nil, err
 	}
+	lock, err := acquireFileLock(supervisor.lockPath)
+	if err != nil {
+		if errors.Is(err, ErrLocked) {
+			return fail(fmt.Errorf("%w: %w", ErrAlreadyRunning, err))
+		}
+		return fail(err)
+	}
+	supervisor.mu.Lock()
+	supervisor.lock = lock
+	supervisor.mu.Unlock()
 	token, err := readToken(supervisor.tokenPath)
 	if err != nil {
+		supervisor.releaseLock()
 		return fail(err)
 	}
-	endpoint, err := ReadRendezvous(supervisor.rendezvous)
+	record, err := readRendezvousRecord(supervisor.rendezvous)
 	if err != nil {
+		supervisor.releaseLock()
 		return fail(err)
 	}
-	client, err := Dial(ctx, supervisor.opts.Manifest, endpoint, DialOptions{
+	client, err := Dial(ctx, supervisor.opts.Manifest, record.Endpoint, DialOptions{
 		Token:            token,
+		ExpectedRunID:    record.RunID,
 		HandshakeTimeout: supervisor.opts.HandshakeTimeout,
 		CallTimeout:      supervisor.opts.CallTimeout,
 	})
 	if err != nil {
+		supervisor.releaseLock()
 		return fail(err)
 	}
 	supervisor.mu.Lock()
@@ -281,33 +351,81 @@ func Attach(ctx context.Context, opts Options) (*Supervisor, error) {
 	supervisor.state = StateReady
 	supervisor.client = client
 	supervisor.handshake = client.Handshake()
-	supervisor.endpoint = endpoint
+	supervisor.endpoint = record.Endpoint
 	supervisor.pid = client.PID()
 	supervisor.token = token
+	supervisor.runID = record.RunID
 	supervisor.mu.Unlock()
 	return supervisor, nil
+}
+
+// Detach disarms the monitor/restart policy and releases the ownership lock
+// without stopping the plugin process or deleting its state. The process keeps
+// serving; a new owner can Attach with the same StateDir.
+func (s *Supervisor) Detach() error {
+	s.mu.Lock()
+	if s.detached {
+		s.mu.Unlock()
+		return nil
+	}
+	if s.closed {
+		s.mu.Unlock()
+		return ErrClosed
+	}
+	lock := s.lock
+	client := s.client
+	s.detached = true
+	s.closed = true
+	s.stopping = true
+	s.client = nil
+	s.cmd = nil
+	s.pid = 0
+	s.state = StateDetached
+	s.lastErr = ""
+	s.cancel()
+	s.mu.Unlock()
+
+	if client != nil {
+		_ = client.Close()
+	}
+	var detachErr error
+	if lock != nil {
+		if err := lock.verify(); err != nil {
+			detachErr = err
+		}
+		if err := lock.release(); err != nil && detachErr == nil {
+			detachErr = err
+		}
+	}
+	s.mu.Lock()
+	s.lock = nil
+	s.mu.Unlock()
+	return detachErr
 }
 
 // Reconnect drops the current client connection (if any) and dials the same
 // plugin process again, re-running the handshake. The process is not restarted.
 func (s *Supervisor) Reconnect(ctx context.Context) error {
 	s.mu.Lock()
-	if s.closed || s.stopping {
+	if s.closed || s.stopping || s.detached {
 		s.mu.Unlock()
 		return ErrClosed
 	}
 	endpoint := s.endpoint
 	token := s.token
+	runID := s.runID
 	s.mu.Unlock()
 	if endpoint.IsZero() {
-		var err error
-		endpoint, err = ReadRendezvous(s.rendezvous)
+		record, err := readRendezvousRecord(s.rendezvous)
 		if err != nil {
 			return err
 		}
+		endpoint = record.Endpoint
+		runID = record.RunID
 	}
 	client, err := Dial(ctx, s.opts.Manifest, endpoint, DialOptions{
 		Token:            token,
+		ExpectedRunID:    runID,
 		HandshakeTimeout: s.opts.HandshakeTimeout,
 		CallTimeout:      s.opts.CallTimeout,
 	})
@@ -315,7 +433,7 @@ func (s *Supervisor) Reconnect(ctx context.Context) error {
 		return err
 	}
 	s.mu.Lock()
-	if s.closed || s.stopping {
+	if s.closed || s.stopping || s.detached {
 		s.mu.Unlock()
 		_ = client.Close()
 		return ErrClosed
@@ -345,13 +463,13 @@ func (s *Supervisor) Call(ctx context.Context, method string, params any, opts C
 	return client.Call(ctx, method, params, opts)
 }
 
-// Resolve asks the plugin whether an idempotency key has a stored outcome.
-func (s *Supervisor) Resolve(ctx context.Context, key string) (Result, bool, error) {
+// Resolve asks the plugin whether a method+key has a stored outcome.
+func (s *Supervisor) Resolve(ctx context.Context, method, key string) (Result, bool, error) {
 	client, err := s.ensureClient(ctx)
 	if err != nil {
 		return Result{}, false, err
 	}
-	return client.Resolve(ctx, key)
+	return client.Resolve(ctx, method, key)
 }
 
 // Health checks the protocol, reconnecting first if necessary.
@@ -392,19 +510,26 @@ func (s *Supervisor) Status() Status {
 		PluginID:  s.opts.Manifest.ID,
 		State:     s.state,
 		PID:       s.pid,
+		RunID:     s.runID,
 		Restarts:  s.restarts,
 		Endpoint:  s.endpoint,
 		LastError: s.lastErr,
 		Attached:  s.attached,
+		Detached:  s.detached,
 	}
 }
 
 // Stop asks the plugin to shut down, waits for the process to exit within
-// StopTimeout, then kills it. It is idempotent.
+// StopTimeout, then kills it. Cleanup continues in the background if the
+// caller's context expires; the caller wait is bounded by ctx. It is
+// idempotent. A kernel must not call Stop on kernel shutdown; use Detach or a
+// dial-only Session.
 func (s *Supervisor) Stop(ctx context.Context) error {
 	s.stopOnce.Do(func() {
-		s.stopErr = s.performStop(ctx)
-		close(s.stopDone)
+		go func() {
+			s.stopErr = s.performStop()
+			close(s.stopDone)
+		}()
 	})
 	select {
 	case <-s.stopDone:
@@ -414,53 +539,86 @@ func (s *Supervisor) Stop(ctx context.Context) error {
 	}
 }
 
-func (s *Supervisor) performStop(ctx context.Context) error {
+func (s *Supervisor) performStop() error {
+	stopCtx, cancel := context.WithTimeout(context.Background(), s.opts.StopTimeout)
+	defer cancel()
+
 	s.mu.Lock()
+	detached := s.detached
 	started := s.started
-	ready := s.readyOnce
-	s.stopping = true
-	s.closed = true
-	s.cancel()
 	client := s.client
 	cmd := s.cmd
 	exited := s.exited
 	attached := s.attached
 	endpoint := s.endpoint
+	token := s.token
+	runID := s.runID
+	lock := s.lock
+	s.stopping = true
+	s.closed = true
+	s.cancel()
 	s.mu.Unlock()
 
-	if !started && client == nil && cmd == nil {
+	if detached {
+		if lock != nil {
+			_ = lock.release()
+			s.mu.Lock()
+			s.lock = nil
+			s.mu.Unlock()
+		}
+		return nil
+	}
+	if lock == nil {
 		s.mu.Lock()
+		s.client = nil
+		s.cmd = nil
+		s.pid = 0
+		s.state = StateStopped
+		s.mu.Unlock()
+		return nil
+	}
+	if err := lock.verify(); err != nil {
+		s.mu.Lock()
+		s.state = StateFailed
+		s.lastErr = err.Error()
+		s.mu.Unlock()
+		return err
+	}
+	if !started && client == nil && cmd == nil {
+		lock.release()
+		s.mu.Lock()
+		s.lock = nil
 		s.state = StateStopped
 		s.mu.Unlock()
 		return nil
 	}
 
-	stopCtx, cancel := context.WithTimeout(ctx, s.opts.StopTimeout)
-	defer cancel()
 	var stopErr error
 	if client != nil {
-		// A process that already died returns a transport error here; the
-		// process-exit wait below is authoritative.
-		_ = client.Shutdown(stopCtx)
+		shutdownDone := make(chan struct{})
+		go func() {
+			defer close(shutdownDone)
+			_ = client.shutdown(stopCtx)
+		}()
+		select {
+		case <-shutdownDone:
+		case <-stopCtx.Done():
+		}
 		_ = client.Close()
+		select {
+		case <-shutdownDone:
+		case <-time.After(time.Second):
+		}
 	}
 	if attached {
 		if err := waitEndpointGone(stopCtx, endpoint); err != nil {
 			stopErr = fmt.Errorf("pluginhost: attached plugin did not stop: %w", err)
 		}
 	} else if cmd != nil && exited != nil {
-		if !ready {
-			// Startup has no graceful protocol state to drain; kill now.
-			if cmd.Process != nil {
-				_ = cmd.Process.Kill()
-			}
-		}
 		select {
 		case <-exited:
 		case <-stopCtx.Done():
-			if cmd.Process != nil {
-				_ = cmd.Process.Kill()
-			}
+			_ = terminateProcess(cmd)
 			select {
 			case <-exited:
 			case <-time.After(2 * time.Second):
@@ -469,6 +627,9 @@ func (s *Supervisor) performStop(ctx context.Context) error {
 		}
 	}
 
+	if stopErr == nil {
+		s.cleanupFiles(endpoint, runID, token)
+	}
 	s.mu.Lock()
 	s.client = nil
 	s.cmd = nil
@@ -484,17 +645,16 @@ func (s *Supervisor) performStop(ctx context.Context) error {
 		s.lastErr = ""
 	}
 	s.mu.Unlock()
-	if endpoint.IsZero() {
-		if stored, err := ReadRendezvous(s.rendezvous); err == nil {
-			endpoint = stored
-		}
-	}
 	if stopErr == nil {
-		s.cleanupFiles(endpoint)
+		_ = lock.release()
+		s.mu.Lock()
+		s.lock = nil
+		s.mu.Unlock()
 	}
 	return stopErr
 }
-func (s *Supervisor) waitReady(ctx context.Context, generation uint64, exited <-chan struct{}, token string) error {
+
+func (s *Supervisor) waitReady(ctx context.Context, generation uint64, exited <-chan struct{}, token, runID string, expectedPID int) error {
 	waitCtx, cancel := context.WithTimeout(ctx, s.opts.HandshakeTimeout)
 	defer cancel()
 	ticker := time.NewTicker(10 * time.Millisecond)
@@ -513,13 +673,19 @@ func (s *Supervisor) waitReady(ctx context.Context, generation uint64, exited <-
 			}
 			return fmt.Errorf("handshake did not complete within %s", s.opts.HandshakeTimeout)
 		case <-ticker.C:
-			endpoint, err := ReadRendezvous(s.rendezvous)
+			record, err := readRendezvousRecord(s.rendezvous)
 			if err != nil {
 				last = err
 				continue
 			}
-			client, err := Dial(waitCtx, s.opts.Manifest, endpoint, DialOptions{
+			if record.RunID != runID {
+				last = errors.New("rendezvous belongs to a different run")
+				continue
+			}
+			client, err := Dial(waitCtx, s.opts.Manifest, record.Endpoint, DialOptions{
 				Token:            token,
+				ExpectedRunID:    runID,
+				ExpectedPID:      expectedPID,
 				HandshakeTimeout: minDuration(s.opts.HandshakeTimeout, time.Second),
 				CallTimeout:      s.opts.CallTimeout,
 			})
@@ -538,7 +704,7 @@ func (s *Supervisor) waitReady(ctx context.Context, generation uint64, exited <-
 			}
 			s.client = client
 			s.handshake = client.Handshake()
-			s.endpoint = endpoint
+			s.endpoint = record.Endpoint
 			s.pid = client.PID()
 			s.state = StateReady
 			s.readyOnce = true
@@ -564,6 +730,9 @@ func (s *Supervisor) monitor(generation uint64, cmd *exec.Cmd, exited chan struc
 	s.pid = 0
 	restart := false
 	switch {
+	case s.detached:
+		s.state = StateDetached
+		s.lastErr = ""
 	case s.stopping || s.closed:
 		s.state = StateStopped
 		s.lastErr = ""
@@ -596,8 +765,19 @@ func (s *Supervisor) restart(previousGeneration uint64) {
 	case <-s.lifeCtx.Done():
 		return
 	}
+	token, err := newToken()
+	if err != nil {
+		s.failRestart(err)
+		return
+	}
+	runID, err := newRunID()
+	if err != nil {
+		s.failRestart(err)
+		return
+	}
+
 	s.mu.Lock()
-	if s.stopping || s.closed || s.generation != previousGeneration || s.cmd != nil || s.client != nil {
+	if s.stopping || s.closed || s.detached || s.generation != previousGeneration || s.cmd != nil || s.client != nil {
 		s.mu.Unlock()
 		return
 	}
@@ -608,30 +788,32 @@ func (s *Supervisor) restart(previousGeneration uint64) {
 	s.exited = exited
 	s.state = StateStarting
 	s.lastErr = ""
-	token := s.token
-	s.mu.Unlock()
-
-	cmd, err := s.launch(token)
-	if err != nil {
-		close(exited)
-		s.mu.Lock()
-		if !s.stopping && !s.closed {
-			s.state = StateFailed
-			s.lastErr = err.Error()
-		}
+	s.token = token
+	s.runID = runID
+	// The lock is held across token rotation and Start so Stop cannot release
+	// ownership between them and leave an untracked token/process behind.
+	if err := writeToken(s.tokenPath, token); err != nil {
 		s.mu.Unlock()
+		close(exited)
+		s.failRestart(err)
 		return
 	}
-	s.mu.Lock()
+	cmd, err := s.launch(token, runID)
+	if err != nil {
+		s.mu.Unlock()
+		close(exited)
+		s.failRestart(err)
+		return
+	}
 	s.cmd = cmd
 	s.pid = cmd.Process.Pid
 	s.mu.Unlock()
 	go s.monitor(generation, cmd, exited)
 
-	if err := s.waitReady(s.lifeCtx, generation, exited, token); err != nil {
+	if err := s.waitReady(s.lifeCtx, generation, exited, token, runID, cmd.Process.Pid); err != nil {
 		s.killAndWait(cmd, exited)
 		s.mu.Lock()
-		if !s.stopping && !s.closed {
+		if !s.stopping && !s.closed && !s.detached {
 			s.state = StateFailed
 			s.lastErr = err.Error()
 		}
@@ -641,13 +823,22 @@ func (s *Supervisor) restart(previousGeneration uint64) {
 	s.opts.Logger.Info("plugin process restarted", "plugin", s.opts.Manifest.ID, "pid", cmd.Process.Pid, "restarts", s.restarts)
 }
 
+func (s *Supervisor) failRestart(err error) {
+	s.mu.Lock()
+	if !s.stopping && !s.closed && !s.detached {
+		s.state = StateFailed
+		s.lastErr = err.Error()
+	}
+	s.mu.Unlock()
+}
+
 func (s *Supervisor) ensureClient(ctx context.Context) (*Client, error) {
 	reconnectFailures := 0
 	for {
 		s.mu.Lock()
 		client := s.client
 		state := s.state
-		closed := s.closed || s.stopping
+		closed := s.closed || s.stopping || s.detached
 		attached := s.attached
 		s.mu.Unlock()
 		if closed {
@@ -657,7 +848,7 @@ func (s *Supervisor) ensureClient(ctx context.Context) (*Client, error) {
 			return client, nil
 		}
 		switch state {
-		case StateFailed, StateStopped:
+		case StateFailed, StateStopped, StateDetached:
 			return nil, fmt.Errorf("%w: state %s", ErrUnavailable, state)
 		case StateReady:
 			reconnectErr := s.Reconnect(ctx)
@@ -667,11 +858,8 @@ func (s *Supervisor) ensureClient(ctx context.Context) (*Client, error) {
 			}
 			reconnectFailures++
 			if attached && reconnectFailures >= 3 {
-				// An attached supervisor has no process monitor to discover
-				// that the plugin died; stop retrying once the endpoint has
-				// refused a few handshakes.
 				s.mu.Lock()
-				if s.state == StateReady && !s.closed && !s.stopping {
+				if s.state == StateReady && !s.closed && !s.stopping && !s.detached {
 					s.state = StateFailed
 					s.lastErr = "attached plugin is unreachable: " + reconnectErr.Error()
 				}
@@ -694,23 +882,24 @@ func (s *Supervisor) stoppedOrClosed() bool {
 }
 
 func (s *Supervisor) refuseLivePlugin(ctx context.Context) error {
-	endpoint, err := ReadRendezvous(s.rendezvous)
+	record, err := readRendezvousRecord(s.rendezvous)
 	if err != nil {
 		return nil
 	}
 	checkCtx, cancel := context.WithTimeout(ctx, 750*time.Millisecond)
 	defer cancel()
-	conn, err := dialEndpoint(checkCtx, endpoint, 250*time.Millisecond)
+	conn, err := dialEndpoint(checkCtx, record.Endpoint, 250*time.Millisecond)
 	if err != nil {
 		return nil // stale endpoint from a dead process
 	}
 	_ = conn.Close()
 	token, err := readToken(s.tokenPath)
 	if err != nil {
-		return fmt.Errorf("%w: endpoint %s is live but its token is unavailable: %v", ErrExistingProcess, endpoint, err)
+		return fmt.Errorf("%w: endpoint %s is live but its token is unavailable: %v", ErrExistingProcess, record.Endpoint, err)
 	}
-	client, err := Dial(checkCtx, s.opts.Manifest, endpoint, DialOptions{
+	client, err := Dial(checkCtx, s.opts.Manifest, record.Endpoint, DialOptions{
 		Token:            token,
+		ExpectedRunID:    record.RunID,
 		HandshakeTimeout: 500 * time.Millisecond,
 		CallTimeout:      500 * time.Millisecond,
 	})
@@ -721,12 +910,12 @@ func (s *Supervisor) refuseLivePlugin(ctx context.Context) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	return fmt.Errorf("%w: %v", ErrExistingProcess, err)
+	return fmt.Errorf("%w: %w", ErrExistingProcess, err)
 }
 
-func (s *Supervisor) launch(token string) (*exec.Cmd, error) {
+func (s *Supervisor) launch(token, runID string) (*exec.Cmd, error) {
 	cmd := exec.Command(s.opts.Manifest.Executable, s.opts.Manifest.Args...)
-	env := append([]string{}, os.Environ()...)
+	env := minimalEnvironment()
 	env = append(env, s.opts.Env...)
 	env = append(env,
 		EnvPluginID+"="+s.opts.Manifest.ID,
@@ -734,10 +923,13 @@ func (s *Supervisor) launch(token string) (*exec.Cmd, error) {
 		EnvPluginCapabilities+"="+strings.Join(s.opts.Manifest.Capabilities, ","),
 		EnvRendezvous+"="+s.rendezvous,
 		EnvToken+"="+token,
+		EnvRunID+"="+runID,
 	)
 	cmd.Env = env
+	cmd.Dir = s.opts.Dir
 	cmd.Stdout = s.opts.Output
 	cmd.Stderr = s.opts.Output
+	configureCommand(cmd)
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("launch %q: %w", s.opts.Manifest.Executable, err)
 	}
@@ -745,9 +937,7 @@ func (s *Supervisor) launch(token string) (*exec.Cmd, error) {
 }
 
 func (s *Supervisor) killAndWait(cmd *exec.Cmd, exited <-chan struct{}) {
-	if cmd != nil && cmd.Process != nil {
-		_ = cmd.Process.Kill()
-	}
+	_ = terminateProcess(cmd)
 	if exited == nil {
 		return
 	}
@@ -784,26 +974,60 @@ func (s *Supervisor) processExitError(generation uint64) error {
 	return errors.New("plugin process exited during startup")
 }
 
-func (s *Supervisor) cleanupFiles(endpoint Endpoint) {
-	removeRendezvousIfCurrent(s.rendezvous, endpoint)
-	_ = os.Remove(s.tokenPath)
-	if endpoint.Network == "unix" && endpoint.Address != "" {
-		_ = os.Remove(endpoint.Address)
+func (s *Supervisor) releaseLock() {
+	s.mu.Lock()
+	lock := s.lock
+	s.lock = nil
+	s.mu.Unlock()
+	if lock != nil {
+		_ = lock.release()
 	}
+}
+
+// cleanupFiles deletes only files that still belong to this run: the lock must
+// be ours, the rendezvous must carry our endpoint+run id, the token file must
+// still hold our token, and a socket is never unlinked while it accepts.
+func (s *Supervisor) cleanupFiles(endpoint Endpoint, runID, token string) {
+	s.mu.Lock()
+	lock := s.lock
+	s.mu.Unlock()
+	if lock == nil {
+		return
+	}
+	if err := lock.verify(); err != nil {
+		return
+	}
+	if record, err := readRendezvousRecord(s.rendezvous); err == nil {
+		if record.Endpoint == endpoint && record.RunID == runID && safeSocketPath(s.dir, record.Endpoint) {
+			_ = os.Remove(s.rendezvous)
+			if record.Endpoint.Network == "unix" {
+				_ = removeSocketIfStale(record.Endpoint.Address)
+			}
+		}
+	}
+	removeTokenIfCurrent(s.tokenPath, token)
 }
 
 // cleanupFailedStart removes the artifacts of a spawn that never became ready.
-// Callers have already killed and reaped the process.
-func (s *Supervisor) cleanupFailedStart() {
-	endpoint, err := ReadRendezvous(s.rendezvous)
-	if err == nil {
-		s.cleanupFiles(endpoint)
+// Callers still hold the ownership lock. It removes only a rendezvous carrying
+// this run id and a token file still holding this token.
+func (s *Supervisor) cleanupFailedStart(runID, token string) {
+	if runID == "" {
+		removeTokenIfCurrent(s.tokenPath, token)
 		return
 	}
-	_ = os.Remove(s.tokenPath)
+	record, err := readRendezvousRecord(s.rendezvous)
+	if err != nil || record.RunID != runID {
+		removeTokenIfCurrent(s.tokenPath, token)
+		return
+	}
+	s.cleanupFiles(record.Endpoint, runID, token)
 }
 
 func normalizeOptions(opts Options) (Options, error) {
+	opts.Manifest.Capabilities = append([]string(nil), opts.Manifest.Capabilities...)
+	opts.Manifest.Args = append([]string(nil), opts.Manifest.Args...)
+	opts.Env = append([]string(nil), opts.Env...)
 	if err := opts.Manifest.Validate(); err != nil {
 		return Options{}, err
 	}
@@ -812,6 +1036,18 @@ func normalizeOptions(opts Options) (Options, error) {
 	}
 	if strings.TrimSpace(opts.StateDir) == "" {
 		return Options{}, errors.New("pluginhost: a stable StateDir is required for a process plugin")
+	}
+	if err := validateExecutable(opts.Manifest.Executable); err != nil {
+		return Options{}, err
+	}
+	if opts.Output != nil {
+		info, err := opts.Output.Stat()
+		if err != nil {
+			return Options{}, fmt.Errorf("%w: %v", ErrInvalidOutput, err)
+		}
+		if !info.Mode().IsRegular() {
+			return Options{}, fmt.Errorf("%w: %s is %s", ErrInvalidOutput, opts.Output.Name(), info.Mode().Type())
+		}
 	}
 	switch opts.Restart {
 	case "":
@@ -841,6 +1077,28 @@ func normalizeOptions(opts Options) (Options, error) {
 	return opts, nil
 }
 
+func validateExecutable(path string) error {
+	if !filepath.IsAbs(path) {
+		return fmt.Errorf("%w: executable %q is not absolute", ErrInvalidExecutable, path)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return fmt.Errorf("%w: %q: %v", ErrInvalidExecutable, path, err)
+	}
+	if !info.Mode().IsRegular() {
+		return fmt.Errorf("%w: %q is not a regular file", ErrInvalidExecutable, path)
+	}
+	if runtime.GOOS != "windows" {
+		if info.Mode().Perm()&0o111 == 0 {
+			return fmt.Errorf("%w: %q is not executable", ErrInvalidExecutable, path)
+		}
+		if info.Mode().Perm()&0o022 != 0 {
+			return fmt.Errorf("%w: %q is writable by group or others", ErrInvalidExecutable, path)
+		}
+	}
+	return nil
+}
+
 func describeExit(waitErr error) string {
 	if waitErr == nil {
 		return "plugin process exited"
@@ -855,8 +1113,14 @@ func waitEndpointGone(ctx context.Context, endpoint Endpoint) error {
 	ticker := time.NewTicker(20 * time.Millisecond)
 	defer ticker.Stop()
 	for {
-		conn, err := net.DialTimeout(endpoint.Network, endpoint.Address, 100*time.Millisecond)
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		conn, err := dialEndpoint(ctx, endpoint, 100*time.Millisecond)
 		if err != nil {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
 			return nil
 		}
 		_ = conn.Close()
@@ -873,4 +1137,37 @@ func minDuration(left, right time.Duration) time.Duration {
 		return left
 	}
 	return right
+}
+
+func safeSocketPath(dir string, endpoint Endpoint) bool {
+	if endpoint.Network != "unix" {
+		return true
+	}
+	if pathWithin(dir, endpoint.Address) {
+		return true
+	}
+	return filepath.Dir(endpoint.Address) == os.TempDir() &&
+		strings.HasPrefix(filepath.Base(endpoint.Address), "keel-") &&
+		strings.HasSuffix(endpoint.Address, ".sock")
+}
+
+func minimalEnvironment() []string {
+	allowed := map[string]bool{
+		"PATH": true, "HOME": true, "TMPDIR": true, "TMP": true, "TEMP": true,
+		"LANG": true, "LC_ALL": true, "TZ": true, "USER": true, "LOGNAME": true,
+		"SYSTEMROOT": true, "SYSTEMDRIVE": true, "WINDIR": true,
+		"USERPROFILE": true, "LOCALAPPDATA": true, "APPDATA": true,
+		"PROGRAMDATA": true, "COMSPEC": true, "PATHEXT": true,
+	}
+	env := make([]string, 0, len(allowed)+len(os.Environ()))
+	for _, entry := range os.Environ() {
+		key := entry
+		if index := strings.IndexByte(entry, '='); index >= 0 {
+			key = entry[:index]
+		}
+		if allowed[strings.ToUpper(key)] {
+			env = append(env, entry)
+		}
+	}
+	return env
 }

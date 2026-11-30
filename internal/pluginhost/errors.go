@@ -37,7 +37,48 @@ var (
 	// outcome. The server closes the connection without a reply, so the host
 	// reports ErrOutcomeUnknown instead of a false success or a false failure.
 	ErrAbort = errors.New("pluginhost: handler aborted the connection without an outcome")
+	// ErrIdempotencyConflict means a key was reused for a different method or
+	// params. The stored outcome belongs to a different call and is never
+	// replayed as success.
+	ErrIdempotencyConflict = errors.New("pluginhost: idempotency key belongs to a different call")
+	// ErrLocked means another owner holds the plugin state-directory lock.
+	ErrLocked = errors.New("pluginhost: plugin state directory is locked")
+	// ErrOwnershipLost means the lock file was removed or replaced while this
+	// supervisor believed it owned the plugin state directory. Destructive
+	// cleanup is refused.
+	ErrOwnershipLost = errors.New("pluginhost: plugin state directory ownership was lost")
+	// ErrEndpointLive means a stale-looking Unix socket is in fact accepting
+	// connections; it is never unlinked.
+	ErrEndpointLive = errors.New("pluginhost: endpoint is already live")
+	// ErrInvalidOutput rejects a process-plugin Output that is not a durable
+	// regular file. An anonymous pipe would let a kernel exit deliver EPIPE to
+	// the surviving plugin.
+	ErrInvalidOutput = errors.New("pluginhost: process plugin output must be a durable regular file")
+	// ErrUnsafeStateDir rejects a symlinked or group/world-accessible plugin
+	// state directory.
+	ErrUnsafeStateDir = errors.New("pluginhost: plugin state directory is not private")
+	// ErrInvalidExecutable rejects a process-plugin executable that is not an
+	// absolute, existing, executable regular file.
+	ErrInvalidExecutable = errors.New("pluginhost: plugin executable is not a runnable absolute file")
 )
+
+// IdempotencyConflictError carries the key and the conflicting call identity.
+type IdempotencyConflictError struct {
+	Key          string
+	Method       string
+	StoredMethod string
+	Reason       string
+}
+
+func (e *IdempotencyConflictError) Error() string {
+	if e.Reason != "" {
+		return fmt.Sprintf("pluginhost: idempotency key %q conflict: %s", e.Key, e.Reason)
+	}
+	return fmt.Sprintf("pluginhost: idempotency key %q belongs to method %q, not %q", e.Key, e.StoredMethod, e.Method)
+}
+
+// Is lets errors.Is(err, ErrIdempotencyConflict) succeed.
+func (e *IdempotencyConflictError) Is(target error) bool { return target == ErrIdempotencyConflict }
 
 // HandshakeError describes the first field that did not match.
 type HandshakeError struct {

@@ -26,11 +26,15 @@ const (
 	StoredUnknown = statusUnknown
 )
 
-// StoredResult is the durable record for one idempotency key.
+// StoredResult is the durable record for one idempotency key. Method and
+// Fingerprint bind the key to one call: a replay with a different method or
+// params is a conflict, never a success.
 type StoredResult struct {
-	Status string          `json:"status"`
-	Result json.RawMessage `json:"result,omitempty"`
-	Error  string          `json:"error,omitempty"`
+	Method      string          `json:"method"`
+	Fingerprint string          `json:"fingerprint"`
+	Status      string          `json:"status"`
+	Result      json.RawMessage `json:"result,omitempty"`
+	Error       string          `json:"error,omitempty"`
 }
 
 func (s StoredResult) clone() StoredResult {
@@ -47,11 +51,27 @@ func validStoredStatus(status string) bool {
 	}
 }
 
+// validateStoredResult refuses a record that cannot be replayed truthfully.
+func validateStoredResult(stored StoredResult) string {
+	if !validStoredStatus(stored.Status) {
+		return "stored outcome has an invalid status"
+	}
+	if stored.Result != nil && !json.Valid(stored.Result) {
+		return "stored outcome has invalid JSON"
+	}
+	if len(stored.Error) > MaxErrorMessageBytes {
+		return "stored outcome error is too long"
+	}
+	return ""
+}
+
 // IdempotencyStore is the plugin-owned durable record of completed calls. The
 // host never provides this storage: a real plugin backs it with its own
 // namespace, so a retry after a plugin restart replays the stored outcome
 // instead of executing twice. Implementations must be safe for concurrent use
-// and should make Save atomic for a key.
+// and should make Save atomic for a key. The store is keyed by idempotency key;
+// the record carries method and params fingerprint so the server can reject a
+// key reused for a different call.
 type IdempotencyStore interface {
 	Lookup(ctx context.Context, key string) (StoredResult, bool, error)
 	Save(ctx context.Context, key string, result StoredResult) error
@@ -101,6 +121,10 @@ func (s *MemoryIdempotencyStore) Len() int {
 // completed known failure unless it is ErrAbort or the server context was
 // canceled. A panic is not recovered: the process exits and the host records an
 // unknown outcome, which is the truthful classification.
+//
+// Concurrent keys may be handled concurrently across connections; calls with
+// the same idempotency key are serialized inside this process. A Handler must
+// therefore be safe for concurrent use and must not assume one call at a time.
 type Handler interface {
 	Handle(ctx context.Context, method string, params json.RawMessage) (json.RawMessage, error)
 }
@@ -119,7 +143,11 @@ type ServerOptions struct {
 	ID           string
 	Version      string
 	Capabilities []string
-	Handler      Handler
+	// RunID is the per-launch nonce echoed in the handshake and written next to
+	// the endpoint. Defaults to KEEL_PLUGIN_RUN_ID; Serve requires one.
+	RunID string
+	// Handler is required and may be called concurrently for different keys.
+	Handler Handler
 	// Idempotency is the plugin's durable outcome store. Nil means calls are
 	// executed on every retry and Resolve is unavailable.
 	Idempotency IdempotencyStore
@@ -130,6 +158,14 @@ type ServerOptions struct {
 	RendezvousPath string
 	// HandshakeTimeout bounds the first frame. Default 5s.
 	HandshakeTimeout time.Duration
+	// IdleTimeout closes an authenticated connection that goes quiet for this
+	// long. Default 5m.
+	IdleTimeout time.Duration
+	// WriteTimeout bounds one response write. Default 30s.
+	WriteTimeout time.Duration
+	// MaxConnections caps concurrent authenticated/serving connections.
+	// Default 8.
+	MaxConnections int
 	// AllowNoAuth disables the token check. It exists for standalone plugin
 	// development; a supervisor always supplies a token.
 	AllowNoAuth bool
@@ -149,7 +185,7 @@ func Serve(ctx context.Context, opts ServerOptions) error {
 		return err
 	}
 	server.listener = listener
-	if err := writeRendezvous(server.rendezvous, endpoint); err != nil {
+	if err := writeRendezvous(server.rendezvous, endpoint, server.runID); err != nil {
 		_ = listener.Close()
 		if socketPath != "" {
 			_ = os.Remove(socketPath)
@@ -159,9 +195,9 @@ func Serve(ctx context.Context, opts ServerOptions) error {
 	defer func() {
 		_ = listener.Close()
 		if socketPath != "" {
-			_ = os.Remove(socketPath)
+			_ = removeSocketIfStale(socketPath)
 		}
-		removeRendezvousIfCurrent(server.rendezvous, endpoint)
+		removeRendezvousIfCurrent(server.rendezvous, endpoint, server.runID)
 	}()
 
 	go func() {
@@ -210,11 +246,15 @@ type server struct {
 	id               string
 	version          string
 	capabilities     []string
+	runID            string
 	token            string
 	rendezvous       string
 	handler          Handler
 	store            IdempotencyStore
 	handshakeTimeout time.Duration
+	idleTimeout      time.Duration
+	writeTimeout     time.Duration
+	maxConnections   int
 	logger           *slog.Logger
 
 	mu       sync.Mutex
@@ -250,6 +290,13 @@ func newServer(ctx context.Context, opts ServerOptions) (*server, error) {
 	if err := identity.Validate(); err != nil {
 		return nil, err
 	}
+	runID := opts.RunID
+	if runID == "" {
+		runID = os.Getenv(EnvRunID)
+	}
+	if runID == "" {
+		return nil, errors.New("pluginhost: a plugin run id is required")
+	}
 	token := opts.Token
 	if token == "" {
 		token = os.Getenv(EnvToken)
@@ -271,6 +318,18 @@ func newServer(ctx context.Context, opts ServerOptions) (*server, error) {
 	if handshakeTimeout <= 0 {
 		handshakeTimeout = defaultHandshakeTimeout
 	}
+	idleTimeout := opts.IdleTimeout
+	if idleTimeout <= 0 {
+		idleTimeout = 5 * time.Minute
+	}
+	writeTimeout := opts.WriteTimeout
+	if writeTimeout <= 0 {
+		writeTimeout = 30 * time.Second
+	}
+	maxConnections := opts.MaxConnections
+	if maxConnections <= 0 {
+		maxConnections = 8
+	}
 	logger := opts.Logger
 	if logger == nil {
 		logger = slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -282,11 +341,15 @@ func newServer(ctx context.Context, opts ServerOptions) (*server, error) {
 		id:               id,
 		version:          version,
 		capabilities:     capabilities,
+		runID:            runID,
 		token:            token,
 		rendezvous:       rendezvous,
 		handler:          opts.Handler,
 		store:            opts.Idempotency,
 		handshakeTimeout: handshakeTimeout,
+		idleTimeout:      idleTimeout,
+		writeTimeout:     writeTimeout,
+		maxConnections:   maxConnections,
 		logger:           logger,
 		conns:            make(map[net.Conn]struct{}),
 		stop:             make(chan struct{}),
@@ -296,7 +359,7 @@ func newServer(ctx context.Context, opts ServerOptions) (*server, error) {
 func (s *server) handleConn(conn net.Conn) {
 	defer func() { _ = conn.Close() }()
 	reader := bufio.NewReader(conn)
-	writer := bufio.NewWriter(conn)
+	writer := bufio.NewWriter(&deadlineWriter{conn: conn, timeout: s.writeTimeout})
 	_ = conn.SetReadDeadline(time.Now().Add(s.handshakeTimeout))
 
 	frame, err := readFrame(reader)
@@ -313,7 +376,7 @@ func (s *server) handleConn(conn net.Conn) {
 		_ = s.writeError(writer, hello.ID, kindHello, "unsupported protocol version")
 		return
 	}
-	if hello.Kind != kindHello || hello.ID == "" {
+	if hello.Kind != kindHello || hello.ID == "" || len(hello.ID) > MaxRequestIDBytes {
 		_ = s.writeError(writer, hello.ID, kindHello, "the first frame must be a hello")
 		return
 	}
@@ -332,6 +395,7 @@ func (s *server) handleConn(conn net.Conn) {
 			Version:      s.version,
 			Capabilities: append([]string(nil), s.capabilities...),
 			PID:          os.Getpid(),
+			RunID:        s.runID,
 		},
 	}
 	if err := writeFrame(writer, reply); err != nil {
@@ -340,6 +404,7 @@ func (s *server) handleConn(conn net.Conn) {
 	_ = conn.SetReadDeadline(time.Time{})
 
 	for {
+		_ = conn.SetReadDeadline(time.Now().Add(s.idleTimeout))
 		frame, err := readFrame(reader)
 		if err != nil {
 			return
@@ -353,8 +418,8 @@ func (s *server) handleConn(conn net.Conn) {
 			_ = s.writeError(writer, request.ID, kindResult, "unsupported protocol version")
 			return
 		}
-		if request.ID == "" {
-			_ = s.writeError(writer, "", kindResult, "request id is required")
+		if request.ID == "" || len(request.ID) > MaxRequestIDBytes {
+			_ = s.writeError(writer, request.ID, kindResult, "request id is required and bounded")
 			return
 		}
 		switch request.Kind {
@@ -400,57 +465,93 @@ func (s *server) handleConn(conn net.Conn) {
 	}
 }
 
+type callOutcome struct {
+	status    string
+	result    json.RawMessage
+	message   string
+	duplicate bool
+	abort     bool
+}
+
 func (s *server) handleCall(writer *bufio.Writer, request wireRequest) error {
 	if len(request.Key) > MaxIdempotencyKeyBytes {
 		return s.writeCallResult(writer, request, statusError, nil, "idempotency key is too long", true, false)
 	}
-	var unlock func()
-	if request.Key != "" && s.store != nil {
-		unlock = s.keys.lock(request.Key)
-		defer unlock()
-		stored, found, err := s.store.Lookup(s.ctx, request.Key)
-		if err != nil {
-			return s.writeCallResult(writer, request, statusUnknown, nil, "idempotency lookup failed: "+err.Error(), true, false)
+	if request.Key == "" || s.store == nil {
+		outcome := s.executeCall(request)
+		if outcome.abort {
+			return ErrAbort
 		}
-		if found {
-			if !validStoredStatus(stored.Status) {
-				return s.writeCallResult(writer, request, statusUnknown, nil, "stored outcome has an invalid status", true, false)
-			}
-			return s.writeCallResult(writer, request, stored.Status, stored.Result, stored.Error, true, true)
+		return s.writeCallResult(writer, request, outcome.status, outcome.result, outcome.message, true, false)
+	}
+
+	unlock, err := s.keys.lock(s.ctx, request.Key)
+	if err != nil {
+		return s.writeCallResult(writer, request, statusUnknown, nil, "idempotency key lock unavailable: "+err.Error(), true, false)
+	}
+	outcome := s.callWithStore(request)
+	unlock()
+	if outcome.abort {
+		return ErrAbort
+	}
+	return s.writeCallResult(writer, request, outcome.status, outcome.result, outcome.message, true, outcome.duplicate)
+}
+
+func (s *server) callWithStore(request wireRequest) callOutcome {
+	fingerprint := paramsFingerprint(request.Params)
+	stored, found, err := s.store.Lookup(s.ctx, request.Key)
+	if err != nil {
+		return callOutcome{status: statusUnknown, message: "idempotency lookup failed: " + truncateMessage(err.Error())}
+	}
+	if found {
+		if problem := validateStoredResult(stored); problem != "" {
+			return callOutcome{status: statusUnknown, message: problem}
+		}
+		if stored.Method == "" || stored.Method != request.Method {
+			return callOutcome{status: statusConflict, message: conflictMessage(request.Key, request.Method, stored.Method)}
+		}
+		if stored.Fingerprint == "" || stored.Fingerprint != fingerprint {
+			return callOutcome{status: statusConflict, message: conflictMessage(request.Key, request.Method, stored.Method)}
+		}
+		return callOutcome{
+			status: stored.Status, result: cloneRaw(stored.Result), message: stored.Error, duplicate: true,
 		}
 	}
 
+	outcome := s.executeCall(request)
+	if outcome.abort {
+		return outcome
+	}
+	record := StoredResult{
+		Method:      request.Method,
+		Fingerprint: fingerprint,
+		Status:      outcome.status,
+		Result:      cloneRaw(outcome.result),
+		Error:       truncateMessage(outcome.message),
+	}
+	if err := s.store.Save(s.ctx, request.Key, record); err != nil {
+		return callOutcome{status: statusUnknown, message: "idempotency save failed: " + truncateMessage(err.Error())}
+	}
+	return outcome
+}
+
+func (s *server) executeCall(request wireRequest) callOutcome {
 	result, handlerErr := s.handler.Handle(s.ctx, request.Method, request.Params)
-	status := statusOK
-	message := ""
 	switch {
 	case errors.Is(handlerErr, ErrAbort):
-		return ErrAbort
+		return callOutcome{abort: true}
 	case handlerErr != nil:
 		if s.ctx.Err() != nil {
-			status = statusUnknown
-			message = "handler interrupted: " + handlerErr.Error()
-		} else {
-			status = statusError
-			message = handlerErr.Error()
+			return callOutcome{status: statusUnknown, message: truncateMessage("handler interrupted: " + handlerErr.Error())}
 		}
+		return callOutcome{status: statusError, message: truncateMessage(handlerErr.Error())}
 	case result == nil:
-		result = json.RawMessage("null")
+		return callOutcome{status: statusOK, result: json.RawMessage("null")}
 	case !json.Valid(result):
-		status = statusUnknown
-		message = "handler returned invalid JSON"
+		return callOutcome{status: statusUnknown, message: "handler returned invalid JSON"}
+	default:
+		return callOutcome{status: statusOK, result: cloneRaw(result)}
 	}
-
-	if status != statusOK {
-		result = nil
-	}
-	if request.Key != "" && s.store != nil {
-		stored := StoredResult{Status: status, Result: cloneRaw(result), Error: message}
-		if err := s.store.Save(s.ctx, request.Key, stored); err != nil {
-			return s.writeCallResult(writer, request, statusUnknown, nil, "idempotency save failed: "+err.Error(), true, false)
-		}
-	}
-	return s.writeCallResult(writer, request, status, result, message, true, false)
 }
 
 func (s *server) handleResolve(writer *bufio.Writer, request wireRequest) error {
@@ -460,22 +561,44 @@ func (s *server) handleResolve(writer *bufio.Writer, request wireRequest) error 
 	if len(request.Key) > MaxIdempotencyKeyBytes {
 		return s.writeCallResult(writer, request, statusError, nil, "idempotency key is too long", false, false)
 	}
+	if strings.TrimSpace(request.Method) == "" {
+		return s.writeCallResult(writer, request, statusError, nil, "resolve needs a method", false, false)
+	}
+	if len(request.Method) > MaxMethodBytes {
+		return s.writeCallResult(writer, request, statusError, nil, "resolve method is too long", false, false)
+	}
 	if s.store == nil {
 		// An unknown outcome cannot be resolved without plugin-owned durable
 		// idempotency. Report unknown rather than inventing not_found.
 		return s.writeCallResult(writer, request, statusUnknown, nil, "resolve is unavailable: no idempotency store", false, false)
 	}
-	stored, found, err := s.store.Lookup(s.ctx, request.Key)
+
+	unlock, err := s.keys.lock(s.ctx, request.Key)
 	if err != nil {
-		return s.writeCallResult(writer, request, statusUnknown, nil, "idempotency lookup failed: "+err.Error(), false, false)
+		return s.writeCallResult(writer, request, statusUnknown, nil, "idempotency key lock unavailable: "+truncateMessage(err.Error()), false, false)
+	}
+	stored, found, lookupErr := s.store.Lookup(s.ctx, request.Key)
+	unlock()
+	if lookupErr != nil {
+		return s.writeCallResult(writer, request, statusUnknown, nil, "idempotency lookup failed: "+truncateMessage(lookupErr.Error()), false, false)
 	}
 	if !found {
 		return s.writeCallResult(writer, request, statusNotFound, nil, "", true, false)
 	}
-	if !validStoredStatus(stored.Status) {
-		return s.writeCallResult(writer, request, statusUnknown, nil, "stored outcome has an invalid status", false, false)
+	if problem := validateStoredResult(stored); problem != "" {
+		return s.writeCallResult(writer, request, statusUnknown, nil, problem, false, false)
+	}
+	if stored.Method == "" || stored.Method != request.Method {
+		return s.writeCallResult(writer, request, statusConflict, nil, conflictMessage(request.Key, request.Method, stored.Method), true, false)
 	}
 	return s.writeCallResult(writer, request, stored.Status, stored.Result, stored.Error, true, true)
+}
+
+func conflictMessage(key, method, storedMethod string) string {
+	if storedMethod == "" {
+		return fmt.Sprintf("idempotency key %q has no method attribution", key)
+	}
+	return fmt.Sprintf("idempotency key %q belongs to method %q, not %q", key, storedMethod, method)
 }
 
 func (s *server) writeCallResult(writer *bufio.Writer, request wireRequest, status string, result json.RawMessage, message string, includeKey, duplicate bool) error {
@@ -485,7 +608,7 @@ func (s *server) writeCallResult(writer *bufio.Writer, request wireRequest, stat
 		RequestID: request.ID,
 		Status:    status,
 		Result:    cloneRaw(result),
-		Error:     message,
+		Error:     truncateMessage(message),
 		Duplicate: duplicate,
 	}
 	if includeKey {
@@ -500,7 +623,7 @@ func (s *server) writeError(writer *bufio.Writer, requestID, kind, message strin
 		Kind:      kind,
 		RequestID: requestID,
 		Status:    statusError,
-		Error:     message,
+		Error:     truncateMessage(message),
 	})
 }
 
@@ -515,6 +638,9 @@ func (s *server) track(conn net.Conn) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
+		return false
+	}
+	if len(s.conns) >= s.maxConnections {
 		return false
 	}
 	s.conns[conn] = struct{}{}
@@ -543,6 +669,18 @@ func (s *server) shutdown() {
 	})
 }
 
+// deadlineWriter applies a write deadline before every underlying write so a
+// peer that stops reading cannot pin the plugin forever.
+type deadlineWriter struct {
+	conn    net.Conn
+	timeout time.Duration
+}
+
+func (w *deadlineWriter) Write(data []byte) (int, error) {
+	_ = w.conn.SetWriteDeadline(time.Now().Add(w.timeout))
+	return w.conn.Write(data)
+}
+
 func capabilitiesFromEnvironment(value string) []string {
 	if strings.TrimSpace(value) == "" {
 		return nil
@@ -557,37 +695,46 @@ func capabilitiesFromEnvironment(value string) []string {
 
 // keyedMutex serializes calls with the same idempotency key inside one plugin
 // process. Cross-process or cross-restart idempotency remains the store's job.
+// Acquisition is context-aware so shutdown cannot block behind a key.
 type keyedMutex struct {
 	mu    sync.Mutex
 	locks map[string]*keyLock
 }
 
 type keyLock struct {
-	mu   sync.Mutex
+	gate chan struct{}
 	refs int
 }
 
-func (k *keyedMutex) lock(key string) func() {
+func (k *keyedMutex) lock(ctx context.Context, key string) (func(), error) {
 	k.mu.Lock()
 	if k.locks == nil {
 		k.locks = make(map[string]*keyLock)
 	}
 	lock := k.locks[key]
 	if lock == nil {
-		lock = &keyLock{}
+		lock = &keyLock{gate: make(chan struct{}, 1)}
 		k.locks[key] = lock
 	}
 	lock.refs++
 	k.mu.Unlock()
 
-	lock.mu.Lock()
-	return func() {
-		lock.mu.Unlock()
+	releaseRef := func() {
 		k.mu.Lock()
 		lock.refs--
 		if lock.refs == 0 {
 			delete(k.locks, key)
 		}
 		k.mu.Unlock()
+	}
+	select {
+	case lock.gate <- struct{}{}:
+		return func() {
+			<-lock.gate
+			releaseRef()
+		}, nil
+	case <-ctx.Done():
+		releaseRef()
+		return nil, ctx.Err()
 	}
 }

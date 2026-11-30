@@ -26,6 +26,13 @@ const (
 type DialOptions struct {
 	// Token is the per-supervisor secret also passed to the plugin process.
 	Token string
+	// ExpectedRunID, when set, must equal the run id in the plugin handshake.
+	// Owners set it to prove they are talking to the process they launched;
+	// dial-only kernels normally set it from the rendezvous file.
+	ExpectedRunID string
+	// ExpectedPID, when set, must equal the handshake PID. A daemon-owned
+	// supervisor sets it from the child process it just started.
+	ExpectedPID int
 	// HandshakeTimeout bounds dial + hello. Default 5s.
 	HandshakeTimeout time.Duration
 	// CallTimeout is the default per-call deadline. Default 30s; a context
@@ -51,16 +58,22 @@ type Result struct {
 	Duplicate bool            `json:"duplicate,omitempty"`
 }
 
+// Session is the dial-only kernel handle for a process plugin. It has no
+// Stop/Shutdown: process ownership belongs to the daemon's Supervisor, and a
+// kernel shutdown must close its session, never stop the plugin.
+type Session = Client
+
 // Client is one connection to a process plugin. Calls are serialized on the
-// connection; concurrent callers wait for the in-flight call.
+// connection; concurrent callers wait context-aware for the in-flight call.
 type Client struct {
 	conn        net.Conn
 	reader      *bufio.Reader
 	writer      *bufio.Writer
 	callTimeout time.Duration
+	advertised  Handshake // immutable after Dial
 
-	mu         sync.Mutex
-	advertised Handshake
+	gate chan struct{}
+	done chan struct{}
 
 	closed    atomic.Bool
 	closeOnce sync.Once
@@ -95,13 +108,15 @@ func Dial(ctx context.Context, manifest pluginregistry.Manifest, endpoint Endpoi
 		reader:      bufio.NewReader(conn),
 		writer:      bufio.NewWriter(conn),
 		callTimeout: callTimeout,
+		gate:        make(chan struct{}, 1),
+		done:        make(chan struct{}),
 	}
 	handshakeDeadline := time.Now().Add(handshakeTimeout)
 	if contextDeadline, ok := ctx.Deadline(); ok && contextDeadline.Before(handshakeDeadline) {
 		handshakeDeadline = contextDeadline
 	}
 	_ = conn.SetDeadline(handshakeDeadline)
-	if err := client.handshake(manifest, opts.Token); err != nil {
+	if err := client.handshake(manifest, opts); err != nil {
 		client.fail()
 		return nil, err
 	}
@@ -109,25 +124,45 @@ func Dial(ctx context.Context, manifest pluginregistry.Manifest, endpoint Endpoi
 	return client, nil
 }
 
-// Handshake returns the verified identity advertised by the plugin.
-func (c *Client) Handshake() Handshake {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.advertised.clone()
+// DialSession is the named dial-only entry point for kernel code.
+func DialSession(ctx context.Context, manifest pluginregistry.Manifest, endpoint Endpoint, opts DialOptions) (*Session, error) {
+	return Dial(ctx, manifest, endpoint, opts)
 }
 
-// PID returns the plugin process id from the handshake.
-func (c *Client) PID() int {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.advertised.PID
+// DialPlugin derives the rendezvous/token paths for StateDir+manifest and
+// opens a dial-only session. It acquires no ownership lock.
+func DialPlugin(ctx context.Context, manifest pluginregistry.Manifest, stateDir string, opts DialOptions) (*Session, error) {
+	if err := pluginregistry.ValidateID(manifest.ID); err != nil {
+		return nil, err
+	}
+	record, err := readRendezvousRecord(rendezvousPath(stateDir, manifest.ID))
+	if err != nil {
+		return nil, err
+	}
+	token, err := readToken(tokenPath(stateDir, manifest.ID))
+	if err != nil {
+		return nil, err
+	}
+	opts.Token = token
+	opts.ExpectedRunID = record.RunID
+	return Dial(ctx, manifest, record.Endpoint, opts)
 }
+
+// Handshake returns the verified identity advertised by the plugin.
+func (c *Client) Handshake() Handshake { return c.advertised.clone() }
+
+// PID returns the plugin process id from the handshake.
+func (c *Client) PID() int { return c.advertised.PID }
+
+// RunID returns the per-launch nonce from the handshake.
+func (c *Client) RunID() string { return c.advertised.RunID }
 
 // Closed reports whether this connection was closed or broken.
 func (c *Client) Closed() bool { return c.closed.Load() }
 
 // Close closes the connection. In-flight reads are interrupted; an in-flight
-// call reports an unknown outcome, never success.
+// call reports an unknown outcome, never success. Closing a session is a
+// detach, not a plugin stop.
 func (c *Client) Close() error {
 	c.fail()
 	return c.closeErr
@@ -137,8 +172,9 @@ func (c *Client) Close() error {
 //
 // A returned error matching ErrOutcomeUnknown means the request may or may not
 // have executed. The returned Result still carries Key and RequestID so the
-// caller can call Resolve with the same key. A *PluginError is a completed,
-// known failure. A nil error is a completed success.
+// caller can call Resolve with the same method/key. A *PluginError is a
+// completed known failure; ErrIdempotencyConflict means the key belongs to a
+// different method or params. A nil error is a completed success.
 func (c *Client) Call(ctx context.Context, method string, params any, opts CallOptions) (Result, error) {
 	method = strings.TrimSpace(method)
 	if method == "" {
@@ -146,9 +182,6 @@ func (c *Client) Call(ctx context.Context, method string, params any, opts CallO
 	}
 	if len(method) > MaxMethodBytes {
 		return Result{}, fmt.Errorf("pluginhost: method exceeds %d bytes", MaxMethodBytes)
-	}
-	if err := ctx.Err(); err != nil {
-		return Result{}, err
 	}
 	raw, err := marshalParams(params)
 	if err != nil {
@@ -163,11 +196,10 @@ func (c *Client) Call(ctx context.Context, method string, params any, opts CallO
 	}
 	result := Result{Key: key, RequestID: uuid.NewString()}
 
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.closed.Load() {
-		return result, ErrClosed
+	if err := c.acquire(ctx); err != nil {
+		return result, err
 	}
+	defer c.release()
 	stop, err := c.begin(ctx, opts.Timeout)
 	if err != nil {
 		return result, err
@@ -198,6 +230,8 @@ func (c *Client) Call(ctx context.Context, method string, params any, opts CallO
 		return result, nil
 	case statusError:
 		return result, &PluginError{Method: method, Message: response.Error}
+	case statusConflict:
+		return result, &IdempotencyConflictError{Key: key, Method: method, Reason: response.Error}
 	case statusUnknown:
 		return result, unknownOutcome(method, result.RequestID, key, response.Error, nil)
 	default:
@@ -206,14 +240,16 @@ func (c *Client) Call(ctx context.Context, method string, params any, opts CallO
 	}
 }
 
-// Resolve asks the plugin for the stored outcome of an idempotency key. This is
-// how a caller settles ErrOutcomeUnknown after a reconnect.
+// Resolve asks the plugin for the stored outcome of a method+key. This is how
+// a caller settles ErrOutcomeUnknown after a reconnect. Method is part of the
+// identity: a key recorded for another method is a conflict, never a replay.
 //
 // found=false with a nil error means the plugin has no completed record; the
 // caller may retry with the same key. found=true with a *PluginError means the
 // stored outcome was a known failure. found=true with ErrOutcomeUnknown means
-// the stored outcome itself is unknown.
-func (c *Client) Resolve(ctx context.Context, key string) (Result, bool, error) {
+// the stored outcome itself is unknown. ErrIdempotencyConflict means the key
+// belongs to a different method.
+func (c *Client) Resolve(ctx context.Context, method, key string) (Result, bool, error) {
 	key = strings.TrimSpace(key)
 	if key == "" {
 		return Result{}, false, errors.New("pluginhost: resolve needs an idempotency key")
@@ -221,23 +257,26 @@ func (c *Client) Resolve(ctx context.Context, key string) (Result, bool, error) 
 	if len(key) > MaxIdempotencyKeyBytes {
 		return Result{}, false, fmt.Errorf("pluginhost: idempotency key exceeds %d bytes", MaxIdempotencyKeyBytes)
 	}
-	if err := ctx.Err(); err != nil {
-		return Result{}, false, err
+	method = strings.TrimSpace(method)
+	if method == "" {
+		return Result{}, false, errors.New("pluginhost: resolve needs a method")
+	}
+	if len(method) > MaxMethodBytes {
+		return Result{}, false, fmt.Errorf("pluginhost: method exceeds %d bytes", MaxMethodBytes)
 	}
 	result := Result{Key: key, RequestID: uuid.NewString()}
 
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.closed.Load() {
-		return result, false, ErrClosed
+	if err := c.acquire(ctx); err != nil {
+		return result, false, err
 	}
+	defer c.release()
 	stop, err := c.begin(ctx, 0)
 	if err != nil {
 		return result, false, err
 	}
 	defer stop()
 
-	request := wireRequest{Protocol: ProtocolVersion, Kind: kindResolve, ID: result.RequestID, Key: key}
+	request := wireRequest{Protocol: ProtocolVersion, Kind: kindResolve, ID: result.RequestID, Key: key, Method: method}
 	if err := writeFrame(c.writer, request); err != nil {
 		c.fail()
 		return result, false, fmt.Errorf("pluginhost: send resolve: %w", err)
@@ -254,9 +293,11 @@ func (c *Client) Resolve(ctx context.Context, key string) (Result, bool, error) 
 	case statusNotFound:
 		return result, false, nil
 	case statusError:
-		return result, true, &PluginError{Method: "resolve", Message: response.Error}
+		return result, true, &PluginError{Method: method, Message: response.Error}
+	case statusConflict:
+		return result, false, &IdempotencyConflictError{Key: key, Method: method, Reason: response.Error}
 	case statusUnknown:
-		return result, true, unknownOutcome("resolve", result.RequestID, key, response.Error, nil)
+		return result, true, unknownOutcome(method, result.RequestID, key, response.Error, nil)
 	default:
 		c.fail()
 		return result, false, fmt.Errorf("pluginhost: resolve: unexpected reply status %q", response.Status)
@@ -265,14 +306,10 @@ func (c *Client) Resolve(ctx context.Context, key string) (Result, bool, error) 
 
 // Health performs a protocol health request. It has no side effects.
 func (c *Client) Health(ctx context.Context) error {
-	if err := ctx.Err(); err != nil {
+	if err := c.acquire(ctx); err != nil {
 		return err
 	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.closed.Load() {
-		return ErrClosed
-	}
+	defer c.release()
 	stop, err := c.begin(ctx, 0)
 	if err != nil {
 		return err
@@ -296,18 +333,13 @@ func (c *Client) Health(ctx context.Context) error {
 	return nil
 }
 
-// Shutdown asks the plugin to stop serving and exit. A plugin that is already
-// gone returns a transport error; callers supervising a process still have to
-// wait for/kill it.
-func (c *Client) Shutdown(ctx context.Context) error {
-	if err := ctx.Err(); err != nil {
+// shutdown is deliberately unexported: only the daemon-owned Supervisor may
+// stop a plugin. Kernel code uses a Session to dial and close only.
+func (c *Client) shutdown(ctx context.Context) error {
+	if err := c.acquire(ctx); err != nil {
 		return err
 	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.closed.Load() {
-		return ErrClosed
-	}
+	defer c.release()
 	stop, err := c.begin(ctx, 0)
 	if err != nil {
 		return err
@@ -331,9 +363,9 @@ func (c *Client) Shutdown(ctx context.Context) error {
 	return nil
 }
 
-func (c *Client) handshake(manifest pluginregistry.Manifest, token string) error {
+func (c *Client) handshake(manifest pluginregistry.Manifest, opts DialOptions) error {
 	requestID := uuid.NewString()
-	request := wireRequest{Protocol: ProtocolVersion, Kind: kindHello, ID: requestID, Token: token}
+	request := wireRequest{Protocol: ProtocolVersion, Kind: kindHello, ID: requestID, Token: opts.Token}
 	if err := writeFrame(c.writer, request); err != nil {
 		return fmt.Errorf("pluginhost: send handshake: %w", err)
 	}
@@ -362,14 +394,14 @@ func (c *Client) handshake(manifest pluginregistry.Manifest, token string) error
 		return &HandshakeError{Field: "plugin", Reason: "handshake reply carries no plugin identity"}
 	}
 	handshake := response.Plugin.clone()
-	if err := verifyHandshake(manifest, handshake); err != nil {
+	if err := verifyHandshake(manifest, handshake, opts); err != nil {
 		return err
 	}
 	c.advertised = handshake
 	return nil
 }
 
-func verifyHandshake(manifest pluginregistry.Manifest, advertised Handshake) error {
+func verifyHandshake(manifest pluginregistry.Manifest, advertised Handshake, opts DialOptions) error {
 	if advertised.ID != manifest.ID {
 		return &HandshakeError{Field: "id", Want: manifest.ID, Got: advertised.ID}
 	}
@@ -385,6 +417,12 @@ func verifyHandshake(manifest pluginregistry.Manifest, advertised Handshake) err
 	}
 	if advertised.PID <= 0 {
 		return &HandshakeError{Field: "pid", Reason: "plugin did not report a process id"}
+	}
+	if opts.ExpectedPID > 0 && advertised.PID != opts.ExpectedPID {
+		return &HandshakeError{Field: "pid", Want: fmt.Sprint(opts.ExpectedPID), Got: fmt.Sprint(advertised.PID)}
+	}
+	if opts.ExpectedRunID != "" && advertised.RunID != opts.ExpectedRunID {
+		return &HandshakeError{Field: "run id", Want: opts.ExpectedRunID, Got: advertised.RunID}
 	}
 	return nil
 }
@@ -412,6 +450,24 @@ func (c *Client) readResponse(requestID, key string) (wireResponse, error) {
 	}
 	return response, nil
 }
+
+// acquire is the context-aware single-call semaphore.
+func (c *Client) acquire(ctx context.Context) error {
+	select {
+	case c.gate <- struct{}{}:
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-c.done:
+		return ErrClosed
+	}
+	if c.closed.Load() {
+		<-c.gate
+		return ErrClosed
+	}
+	return nil
+}
+
+func (c *Client) release() { <-c.gate }
 
 // begin installs this operation's deadline and a context watcher. stop must be
 // called before the next operation; it waits for the watcher and clears the
@@ -457,6 +513,7 @@ func (c *Client) begin(ctx context.Context, timeout time.Duration) (func(), erro
 func (c *Client) fail() {
 	c.closeOnce.Do(func() {
 		c.closed.Store(true)
+		close(c.done)
 		_ = c.conn.SetDeadline(time.Now())
 		c.closeErr = c.conn.Close()
 	})

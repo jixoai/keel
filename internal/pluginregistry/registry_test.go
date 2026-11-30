@@ -229,6 +229,9 @@ func TestRefuseDynamicLoad(t *testing.T) {
 		`C:\keel\plugin.dll`,
 		"libplugin.so.2",
 		"Plugin.DLL",
+		"plugin.o",
+		"libplugin.a",
+		"plugin.wasm",
 	} {
 		if err := pluginregistry.RefuseDynamicLoad(path); !errors.Is(err, pluginregistry.ErrRuntimeCodeLoading) {
 			t.Fatalf("RefuseDynamicLoad(%q) = %v", path, err)
@@ -268,7 +271,7 @@ func TestRegistryIsConcurrentSafe(t *testing.T) {
 				ID:           fmt.Sprintf("plugin.%d", index),
 				Version:      "1.0.0",
 				Runtime:      pluginregistry.RuntimeInProc,
-				Capabilities: []string{"cap"},
+				Capabilities: []string{fmt.Sprintf("cap.%d", index)},
 			}
 			_ = registry.Register(manifest)
 			_ = registry.List()
@@ -301,6 +304,55 @@ func TestRegistryListIsIndependentOfInitOrder(t *testing.T) {
 	for index := range first.List() {
 		if first.List()[index].ID != second.List()[index].ID {
 			t.Fatalf("list order differs: %+v vs %+v", first.List(), second.List())
+		}
+	}
+}
+
+func TestZeroValueRegistryIsSafe(t *testing.T) {
+	var registry pluginregistry.Registry
+	if registry.Len() != 0 {
+		t.Fatalf("zero len = %d", registry.Len())
+	}
+	if registry.List() != nil {
+		t.Fatalf("zero list = %+v", registry.List())
+	}
+	if _, ok := registry.Lookup("missing"); ok {
+		t.Fatal("zero registry reported a plugin")
+	}
+	if err := registry.Register(inprocManifest()); err != nil {
+		t.Fatalf("register on zero registry: %v", err)
+	}
+	if registry.Len() != 1 {
+		t.Fatalf("len after zero register = %d", registry.Len())
+	}
+}
+
+func TestRegistryRefusesDuplicateCapabilityAndCaseInsensitiveID(t *testing.T) {
+	registry, err := pluginregistry.New(processManifest())
+	if err != nil {
+		t.Fatalf("new registry: %v", err)
+	}
+	capabilityCollision := inprocManifest()
+	capabilityCollision.Capabilities = []string{"board"}
+	if err := registry.Register(capabilityCollision); !errors.Is(err, pluginregistry.ErrDuplicateCapability) {
+		t.Fatalf("capability collision = %v, want ErrDuplicateCapability", err)
+	}
+	caseCollision := inprocManifest()
+	caseCollision.ID = "KEEL.BOARD"
+	if err := registry.Register(caseCollision); !errors.Is(err, pluginregistry.ErrDuplicateID) {
+		t.Fatalf("case-insensitive duplicate = %v, want ErrDuplicateID", err)
+	}
+}
+
+func TestValidateIDRejectsWindowsHostileNames(t *testing.T) {
+	for _, id := range []string{"CON", "con.board", "NUL", "aux.plugin", "LPT1", "trailing."} {
+		if err := pluginregistry.ValidateID(id); err == nil {
+			t.Fatalf("ValidateID(%q) accepted a Windows-hostile name", id)
+		}
+	}
+	for _, id := range []string{"keel.board", "console", "com10.plugin", "a-b_c.1"} {
+		if err := pluginregistry.ValidateID(id); err != nil {
+			t.Fatalf("ValidateID(%q) = %v", id, err)
 		}
 	}
 }

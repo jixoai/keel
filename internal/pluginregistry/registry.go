@@ -63,15 +63,19 @@ var (
 	// build contains one version of a plugin; a second copy would make the
 	// process/handshake identity ambiguous.
 	ErrDuplicateID = errors.New("pluginregistry: duplicate plugin id")
+	// ErrDuplicateCapability is returned when two plugins claim the same
+	// capability name; the dependency graph and handshake would be ambiguous.
+	ErrDuplicateCapability = errors.New("pluginregistry: duplicate capability provider")
 	// ErrRuntimeCodeLoading means the caller tried to treat a loadable object
 	// as a plugin artifact. Static plugins are linked in; process plugins are
 	// executables, never shared libraries loaded into the kernel.
 	ErrRuntimeCodeLoading = errors.New("pluginregistry: runtime code loading is refused")
 )
 
-// loadableObject matches shared-library and bundle file names, including
-// versioned sonames such as libfoo.so.1.
-var loadableObject = regexp.MustCompile(`(?i)\.(so|dylib|dll|sl|bundle)(\.[0-9]+)*$`)
+// loadableObject matches shared-library, bundle and linkable-object file names,
+// including versioned sonames such as libfoo.so.1. None of these may be treated
+// as a process-plugin executable.
+var loadableObject = regexp.MustCompile(`(?i)\.(so|dylib|dll|sl|bundle|o|a|wasm)(\.[0-9]+)*$`)
 
 // Manifest is the compile-time declaration of one plugin.
 //
@@ -157,13 +161,19 @@ func RefuseDynamicLoad(path string) error {
 // there is no Unregister, Replace or Reload, because changing the set requires
 // a new kernel build.
 type Registry struct {
-	mu   sync.RWMutex
-	byID map[string]Manifest
+	mu           sync.RWMutex
+	byID         map[string]Manifest
+	folded       map[string]string
+	capabilities map[string]string
 }
 
 // New validates and registers every manifest in declaration order.
 func New(manifests ...Manifest) (*Registry, error) {
-	registry := &Registry{byID: make(map[string]Manifest, len(manifests))}
+	registry := &Registry{
+		byID:         make(map[string]Manifest, len(manifests)),
+		folded:       make(map[string]string, len(manifests)),
+		capabilities: make(map[string]string),
+	}
 	for _, manifest := range manifests {
 		if err := registry.Register(manifest); err != nil {
 			return nil, err
@@ -174,21 +184,45 @@ func New(manifests ...Manifest) (*Registry, error) {
 
 // Register adds one static plugin. The stored copy owns its slices.
 func (r *Registry) Register(manifest Manifest) error {
+	if r == nil {
+		return errors.New("pluginregistry: Register on a nil Registry")
+	}
 	if err := manifest.Validate(); err != nil {
 		return err
 	}
 	stored := manifest.clone()
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.byID == nil {
+		r.byID = make(map[string]Manifest)
+		r.folded = make(map[string]string)
+		r.capabilities = make(map[string]string)
+	}
 	if existing, ok := r.byID[stored.ID]; ok {
 		return fmt.Errorf("%w: %q (registered version %s, new version %s)", ErrDuplicateID, stored.ID, existing.Version, stored.Version)
 	}
+	folded := strings.ToLower(stored.ID)
+	if existing, ok := r.folded[folded]; ok {
+		return fmt.Errorf("%w: %q collides case-insensitively with %q", ErrDuplicateID, stored.ID, existing)
+	}
+	for _, capability := range stored.Capabilities {
+		if owner, ok := r.capabilities[capability]; ok && owner != stored.ID {
+			return fmt.Errorf("%w: %q is claimed by both %q and %q", ErrDuplicateCapability, capability, owner, stored.ID)
+		}
+	}
+	for _, capability := range stored.Capabilities {
+		r.capabilities[capability] = stored.ID
+	}
+	r.folded[folded] = stored.ID
 	r.byID[stored.ID] = stored
 	return nil
 }
 
 // Lookup returns a copy of one manifest.
 func (r *Registry) Lookup(id string) (Manifest, bool) {
+	if r == nil {
+		return Manifest{}, false
+	}
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	manifest, ok := r.byID[id]
@@ -201,7 +235,14 @@ func (r *Registry) Lookup(id string) (Manifest, bool) {
 // List returns every manifest sorted by id, so listing is deterministic
 // regardless of registration/init order.
 func (r *Registry) List() []Manifest {
+	if r == nil {
+		return nil
+	}
 	r.mu.RLock()
+	if len(r.byID) == 0 {
+		r.mu.RUnlock()
+		return nil
+	}
 	out := make([]Manifest, 0, len(r.byID))
 	for _, manifest := range r.byID {
 		out = append(out, manifest.clone())
@@ -213,6 +254,9 @@ func (r *Registry) List() []Manifest {
 
 // Len reports the number of registered plugins.
 func (r *Registry) Len() int {
+	if r == nil {
+		return 0
+	}
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	return len(r.byID)
@@ -224,6 +268,15 @@ func (m Manifest) clone() Manifest {
 	return m
 }
 
+// ValidateID checks the plugin-id grammar without a manifest. Process-plugin
+// state directories are named from this id, so the grammar is Windows-safe and
+// path-safe.
+func ValidateID(id string) error { return validateID(id) }
+
+// ValidateVersion checks the strict semver shape used by manifests and the
+// process handshake.
+func ValidateVersion(version string) error { return validateVersion(version) }
+
 func validateID(id string) error {
 	if id == "" {
 		return invalid("plugin id is required")
@@ -233,6 +286,9 @@ func validateID(id string) error {
 	}
 	if len(id) > MaxIDLength {
 		return invalid("plugin id %q is longer than %d bytes", id, MaxIDLength)
+	}
+	if strings.HasSuffix(id, ".") {
+		return invalid("plugin id %q must not end with a dot", id)
 	}
 	for i := 0; i < len(id); i++ {
 		c := id[i]
@@ -245,7 +301,22 @@ func validateID(id string) error {
 			return invalid("plugin id %q contains %q; allowed characters are letters, digits, '.', '-' and '_'", id, rune(c))
 		}
 	}
+	first := id
+	if index := strings.IndexByte(first, '.'); index >= 0 {
+		first = first[:index]
+	}
+	if reservedWindowsNames[strings.ToUpper(first)] {
+		return invalid("plugin id %q uses the Windows device name %q", id, first)
+	}
 	return nil
+}
+
+var reservedWindowsNames = map[string]bool{
+	"CON": true, "PRN": true, "AUX": true, "NUL": true,
+	"COM1": true, "COM2": true, "COM3": true, "COM4": true, "COM5": true,
+	"COM6": true, "COM7": true, "COM8": true, "COM9": true,
+	"LPT1": true, "LPT2": true, "LPT3": true, "LPT4": true, "LPT5": true,
+	"LPT6": true, "LPT7": true, "LPT8": true, "LPT9": true,
 }
 
 // validateVersion is strict semver shape: MAJOR.MINOR.PATCH with optional
