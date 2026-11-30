@@ -49,9 +49,11 @@ MUST replace the lower layer's complete list.
 ### Requirement: Paths keep their declaring origin
 
 Every relative path MUST resolve against the directory of the file that
-declared it. A path that escapes its declaring base MUST be rejected unless it
-is absolute. Project `roots` MUST be an array resolved against the project file
-directory; the first root is the project home.
+declared it; it MUST NOT be silently rebased to the process CWD. Relative paths
+MAY contain `..` and MAY point at sibling directories; there is no sandbox
+restriction on a project author's paths. Project `roots` MUST be an array
+resolved against the project file directory; the first root is the project
+home.
 
 #### Scenario: local path resolution
 - **WHEN** `keel.local.toml` sets `storage.sqlite_control = "./data/keel.db"`
@@ -59,22 +61,29 @@ directory; the first root is the project home.
 - **AND** the same key in `keel.toml` would have resolved under the project
   directory instead
 
-#### Scenario: root escape
-- **WHEN** a relative root/path resolves outside its declaring base
-- **THEN** startup fails with a typed path error
-- **AND** no file or listener is opened
+#### Scenario: sibling root
+- **WHEN** the project declares `roots = [".", "../shared-skills"]`
+- **THEN** the second root resolves to the sibling directory
+- **AND** it is not rejected merely for leaving the project directory
 
 ### Requirement: Validation is strict and runs after merge
 
-Each layer MUST be decoded strictly: unknown fields, wrong types, unsupported
-version and closed-set enum violations MUST fail with the source file and key.
-Validation of cross-field rules MUST run on the merged document before any
-store or listener is opened.
+Each layer MUST be decoded strictly: unknown fields, wrong types and closed-set
+enum violations MUST fail with the source file and key. The global and project
+files MUST declare `version = 1`; `keel.local.toml` MAY omit `version` (it then
+inherits the project version) and MUST match if present. Validation of
+cross-field rules MUST run on the merged document before any store or listener
+is opened.
 
 #### Scenario: unknown field in a local overlay
 - **WHEN** `keel.local.toml` contains a key the schema does not know
 - **THEN** startup fails naming the local file and key
 - **AND** the merged document is not applied partially
+
+#### Scenario: minimal local overlay
+- **WHEN** `keel.local.toml` contains only changed keys and no `version`
+- **THEN** it merges over the project file using the project version
+- **AND** no startup bootstrap or generated file is required
 
 ### Requirement: Secrets are environment references
 

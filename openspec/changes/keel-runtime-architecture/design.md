@@ -31,8 +31,9 @@ Merge rules are deliberately simple and predictable:
 
 Path values keep their origin: a path written in `keel.local.toml` resolves
 against that file's directory, not against the project file or the process CWD.
-Paths in `~/.keel/config.toml` resolve against `~/.keel/`. A path that would
-escape its declaring base is rejected unless it is absolute.
+Paths in `~/.keel/config.toml` resolve against `~/.keel/`. Relative paths may
+contain `..` and may point at sibling directories; a project author is not
+sandboxed to the project directory.
 
 ### 1.1 Project roots
 
@@ -57,8 +58,9 @@ file discovery. A project can therefore be a git repo containing a
 
 `keel serve --project <root>` and `keel daemon` never have to create a
 `keel.toml`. If a project directory has no `keel.toml`, the project inherits the
-global configuration. A local overlay only needs the keys it changes; because
-arrays replace, a local list must repeat the full desired list.
+global configuration. A local overlay only needs the keys it changes. It MAY
+omit `version` (inheriting the project/global version); if present it must
+match. Because arrays replace, a local list must repeat the full desired list.
 
 ### 1.3 Secrets
 
