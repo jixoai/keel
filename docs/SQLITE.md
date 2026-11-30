@@ -13,7 +13,11 @@ PostgreSQL-only: `kernel.NewPG` requires the `CrossProcessLeases` capability, so
 SQLite handle fails closed with `storage.ErrUnsupported` before any DDL runs. The
 superagent domain store (`internal/superagentstore`) takes `Store.ControlDB()` as well
 and requires `CrossProcessLeases` for its session-advisory-lock writer lease; SQLite is
-not a superagent domain backend in this slice. `cmd/runtime`, `keel serve` and
+not a superagent domain backend in this slice. The harnessapi session list/search/export
+ports also read through `Store.ControlDB()` (the RLS path keeps `Store.TenantScoped`),
+but their SQL is PostgreSQL-only: on SQLite the constructors leave the reads
+unconfigured, so a request fails closed and no PostgreSQL SQL reaches the control file.
+`cmd/runtime`, `keel serve` and
 `keel admin` set `BackendPostgres` explicitly. Library and
 test callers may omit `Backend` for a `postgres://` URL; a keyword or bare DSN must set it.
 

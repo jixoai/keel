@@ -17,8 +17,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jixoai/keel/internal/sessiontitle"
 	"github.com/jixoai/keel/internal/store"
@@ -38,16 +36,18 @@ func NewPGSessionQuery(st *store.Store) *PGSessionQuery {
 	return &PGSessionQuery{store: st}
 }
 
-// queryer is what both the pool and a tenant transaction satisfy. The pool
-// side is adapted below so this file compiles against the storage contract
-// while its LISTEN-less read path still uses the pgx pool.
+// queryer is the read-only statement surface shared by the control-database
+// contract handle and a tenant-scoped transaction.
 type queryer interface {
-	Query(ctx context.Context, sql string, args ...any) (storage.Rows, error)
-	QueryRow(ctx context.Context, sql string, args ...any) storage.Row
+	storage.Queryer
+	storage.RowQueryer
 }
 
 // withTenant runs fn in a tenant-scoped transaction when RLS is enabled, else
-// against the operator pool. Every statement still carries tenant_id.
+// against the store's control-database contract handle. Every statement still
+// carries tenant_id. The SQL is PostgreSQL-only, so a SQLite store (whose
+// ControlDB() is a SQLite handle) keeps the historical fail-closed answer
+// instead of sending that SQL to the wrong dialect.
 func (q *PGSessionQuery) withTenant(ctx context.Context, tenantID uuid.UUID, fn func(queryer) error) error {
 	if q == nil || q.store == nil {
 		return errors.New("harnessapi: session query is not configured")
@@ -55,25 +55,14 @@ func (q *PGSessionQuery) withTenant(ctx context.Context, tenantID uuid.UUID, fn 
 	if q.store.RLSEnabled() {
 		return q.store.TenantScoped(ctx, tenantID, func(tx store.TenantTx) error { return fn(tx) })
 	}
-	var pool *pgxpool.Pool = q.store.Pool()
-	if pool == nil {
+	var db storage.DB
+	if q.store.Backend() == store.BackendPostgres {
+		db = q.store.ControlDB()
+	}
+	if db == nil {
 		return errors.New("harnessapi: session query has no database pool")
 	}
-	return fn(pgxPoolQueryer{pool: pool})
-}
-
-// pgxPoolQueryer adapts a pgx pool to the contract-shaped queryer. It is the
-// RLS-disabled fallback only; the RLS path uses the store's tenant transaction.
-// Errors on this path are raw pgx errors, so callers that distinguish "no row"
-// must accept both pgx.ErrNoRows and store.ErrNotFound.
-type pgxPoolQueryer struct{ pool *pgxpool.Pool }
-
-func (p pgxPoolQueryer) Query(ctx context.Context, sql string, args ...any) (storage.Rows, error) {
-	return p.pool.Query(ctx, sql, args...)
-}
-
-func (p pgxPoolQueryer) QueryRow(ctx context.Context, sql string, args ...any) storage.Row {
-	return p.pool.QueryRow(ctx, sql, args...)
+	return fn(db)
 }
 
 // messageSearchSelect is the page projection: the message, its session's first
@@ -294,7 +283,10 @@ func (q *PGSessionQuery) ExportMessages(ctx context.Context, tenantID, sessionID
 			 WHERE tenant_id = $1 AND session_id = $2 AND kind = 'user.message'
 			 ORDER BY seq
 			 LIMIT 1`, tenantID, sessionID).Scan(&firstText)
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) && !errors.Is(err, store.ErrNotFound) {
+		// The control-database adapter normalizes pgx.ErrNoRows to
+		// storage.ErrNotFound on Scan; store.ErrNotFound is the same sentinel, so
+		// one check covers both the contract handle and the tenant transaction.
+		if err != nil && !errors.Is(err, storage.ErrNotFound) {
 			return fmt.Errorf("harnessapi: export title: %w", err)
 		}
 		if firstText.Valid {

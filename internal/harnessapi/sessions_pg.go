@@ -10,20 +10,20 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 	"github.com/jixoai/keel/internal/store"
 	"github.com/jixoai/keel/internal/store/storage"
 )
 
-// PGQuerier is the read-only query seam the session lister needs. pgxpool.Pool
-// satisfies it; a test can supply a fake.
-type PGQuerier interface {
-	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
-}
-
 // PGSessionLister answers GET /v1/sessions from PostgreSQL with keyset
 // pagination: the cursor is (updated_at, session_id), so pages are stable even
 // while sessions are being written (no OFFSET drift, no duplicates).
+//
+// The read seam is the storage contract, not a driver pool: the fallback is the
+// store's control-database handle (Store.ControlDB()) and the RLS path is the
+// existing tenant-scoped transaction (Store.TenantScoped). The SQL stays
+// PostgreSQL-only, so a SQLite store — which has a non-nil ControlDB() of its
+// own dialect — leaves db nil and a page call keeps the historical
+// "not configured" failure instead of sending PostgreSQL SQL to SQLite.
 //
 // When the store has the RLS tenant pool, every page query runs inside a
 // tenant-scoped transaction (set_config('app.tenant_id')): the listing is then
@@ -31,7 +31,7 @@ type PGQuerier interface {
 // is the request-path proof the spec asks for ("应用连接 MUST 是非 owner 角色，
 // 并在事务内设置 app.tenant_id"), not just a storage-seam demonstration.
 type PGSessionLister struct {
-	db    PGQuerier
+	db    storage.DB
 	store *store.Store
 }
 
@@ -40,7 +40,11 @@ func NewPGSessionLister(st *store.Store) *PGSessionLister {
 	if st == nil {
 		return nil
 	}
-	return &PGSessionLister{db: st.Pool(), store: st}
+	var db storage.DB
+	if st.Backend() == store.BackendPostgres {
+		db = st.ControlDB()
+	}
+	return &PGSessionLister{db: db, store: st}
 }
 
 // sessionSelect is the whole list projection in one round trip: the session
@@ -122,7 +126,7 @@ func (l *PGSessionLister) ListSessionSummaries(ctx context.Context, tenantID uui
 	// collect reads one page into collected. It runs inside the tenant-scoped
 	// transaction when the store has the RLS pool, so the rows are fully drained
 	// before the transaction commits (a portal cannot outlive its transaction).
-	collect := func(querier rowQuerier) error {
+	collect := func(querier storage.Queryer) error {
 		rows, err := querier.Query(ctx, query, args...)
 		if err != nil {
 			return err
@@ -172,7 +176,7 @@ func (l *PGSessionLister) ListSessionSummaries(ctx context.Context, tenantID uui
 		}); err != nil {
 			return SessionPage{}, fmt.Errorf("harnessapi: list sessions: %w", err)
 		}
-	} else if err := collect(poolQuerier{l.db}); err != nil {
+	} else if err := collect(l.db); err != nil {
 		return SessionPage{}, fmt.Errorf("harnessapi: list sessions: %w", err)
 	}
 
@@ -189,23 +193,6 @@ func (l *PGSessionLister) ListSessionSummaries(ctx context.Context, tenantID uui
 		page.NextCursor = encodeSessionCursor(last.updated, last.id)
 	}
 	return page, nil
-}
-
-// rowQuerier is the query seam both the pool and a tenant transaction satisfy.
-// Rows are the dialect-neutral contract set: the injected PGQuerier returns
-// pgx.Rows, which structurally implements storage.Rows.
-type rowQuerier interface {
-	Query(ctx context.Context, sql string, args ...any) (storage.Rows, error)
-}
-
-// poolQuerier adapts PGQuerier (the lister's injected seam) to rowQuerier.
-type poolQuerier struct{ db PGQuerier }
-
-func (p poolQuerier) Query(ctx context.Context, sql string, args ...any) (storage.Rows, error) {
-	if p.db == nil {
-		return nil, fmt.Errorf("harnessapi: session lister is not configured")
-	}
-	return p.db.Query(ctx, sql, args...)
 }
 
 type sessionCursor struct {

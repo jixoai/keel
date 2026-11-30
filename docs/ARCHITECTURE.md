@@ -39,11 +39,14 @@
 该 profile 仍是 build-tagged lite 子系统（`-tags sqlite`），store 层已提供
 tenant-local run/queue/lease；`cmd/runtime`/`keel serve` 的 PG-only 组件（kernel
 log/lease 的 SQL 与跨进程租约、placement 的 SQLite 实现、notify、board mount）
-尚未移植，因此命令在启动时显式拒绝 SQLite。kernel 的 `NewPG`、placement store 与
-superagent 域存储（`internal/superagentstore`）都已改吃 `storage.DB`
+尚未移植，因此命令在启动时显式拒绝 SQLite。kernel 的 `NewPG`、placement store、
+superagent 域存储（`internal/superagentstore`）与 harnessapi 的会话列表/检索/导出
+（`NewPGSessionLister`/`NewPGSessionQuery`）都已改吃 `storage.DB`
 （`Store.ControlDB()`）契约句柄；kernel 与 superagent 要求 `CrossProcessLeases`，
 SQLite 句柄在跑任何 SQL 前以 `ErrUnsupported` 失败关闭。placement 的 SQL 与
-advisory lock 仍仅限 PostgreSQL，由 wiring 能力门拒绝 SQLite。PostgreSQL 仍是完整
+advisory lock、会话列表/检索/导出的 PostgreSQL SQL 仍仅限 PostgreSQL：placement 由
+wiring 能力门拒绝 SQLite，会话读取在 SQLite 上保持未配置（fail-closed），本切片不提供
+SQLite 会话读取。PostgreSQL 仍是完整
 部署的默认后端；
 旧「不做每租户 SQLite」的 2026-11-05 判断针对的是无上限的全局 page cache/备份模型，
 已被本多文件 + LRU + 每租户 2 连接的约束取代。详见 `docs/SQLITE.md`。

@@ -20,17 +20,23 @@ import (
 // a DSN, like every database test in the repository.
 func openTestStore(t *testing.T) *store.Store {
 	t.Helper()
+	return openTestStoreWithConfig(t, store.Config{})
+}
+
+// openTestStoreWithConfig is openTestStore with the caller's store options.
+func openTestStoreWithConfig(t *testing.T, cfg store.Config) *store.Store {
+	t.Helper()
 	dsn := os.Getenv("KEEL_TEST_DSN")
 	if dsn == "" {
 		t.Skip("KEEL_TEST_DSN not set")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	cfg, err := pgx.ParseConfig(dsn)
+	parsed, err := pgx.ParseConfig(dsn)
 	if err != nil {
 		t.Fatalf("parse test dsn: %v", err)
 	}
-	admin, err := pgx.ConnectConfig(ctx, cfg)
+	admin, err := pgx.ConnectConfig(ctx, parsed)
 	if err != nil {
 		t.Fatalf("connect admin: %v", err)
 	}
@@ -39,7 +45,8 @@ func openTestStore(t *testing.T) *store.Store {
 		admin.Close(ctx)
 		t.Fatalf("create test database: %v", err)
 	}
-	st, err := store.Open(ctx, store.Config{DSN: dsnWithDatabase(dsn, name)})
+	cfg.DSN = dsnWithDatabase(dsn, name)
+	st, err := store.Open(ctx, cfg)
 	if err != nil {
 		admin.Close(ctx)
 		t.Fatalf("open test store: %v", err)
@@ -311,5 +318,69 @@ func TestSessionListerRunsUnderRLS(t *testing.T) {
 	}
 	if len(empty.Sessions) != 0 {
 		t.Fatalf("an unrelated tenant saw %d sessions", len(empty.Sessions))
+	}
+}
+
+// TestPGSessionReadsUseControlDBWithoutRLS pins the non-RLS fallback: with RLS
+// disabled there is no tenant pool, so the lister and query read through the
+// store's control-database contract handle (Store.ControlDB()) — no pgx pool
+// and no tenant transaction. The list, search and export answers must match the
+// RLS path, including the empty-title export of a foreign tenant (the title
+// QueryRow answers storage.ErrNotFound, which the export treats as "no title").
+func TestPGSessionReadsUseControlDBWithoutRLS(t *testing.T) {
+	st := openTestStoreWithConfig(t, store.Config{DisableRLS: true})
+	if st.RLSEnabled() {
+		t.Fatal("store has the tenant pool; this test pins the non-RLS ControlDB fallback")
+	}
+	ctx := context.Background()
+	tenantID, otherTenant := uuid.New(), uuid.New()
+	for _, tenant := range []uuid.UUID{tenantID, otherTenant} {
+		if err := st.CreateTenant(ctx, tenant, "no-rls-"+tenant.String()[:8]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sessionID := uuid.New()
+	if err := st.CreateSession(ctx, tenantID, sessionID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.AppendEvent(ctx, tenantID, sessionID, store.EventUserMessage, map[string]any{
+		"text": "fallback read", "requestId": "no-rls",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	lister := NewPGSessionLister(st)
+	page, err := lister.ListSessionSummaries(ctx, tenantID, 10, "")
+	if err != nil {
+		t.Fatalf("list via ControlDB: %v", err)
+	}
+	if len(page.Sessions) != 1 || page.Sessions[0].SessionID != sessionID.String() ||
+		page.Sessions[0].Title != "fallback read" {
+		t.Fatalf("list via ControlDB = %+v", page.Sessions)
+	}
+
+	query := NewPGSessionQuery(st)
+	hits, err := query.SearchMessages(ctx, tenantID, MessageSearchFilter{Text: "fallback", Limit: 10})
+	if err != nil {
+		t.Fatalf("search via ControlDB: %v", err)
+	}
+	if len(hits.Hits) != 1 || hits.Hits[0].SessionID != sessionID.String() {
+		t.Fatalf("search via ControlDB = %+v", hits.Hits)
+	}
+	exported, err := query.ExportMessages(ctx, tenantID, sessionID, ExportFilter{Limit: 10})
+	if err != nil {
+		t.Fatalf("export via ControlDB: %v", err)
+	}
+	if exported.Title != "fallback read" || len(exported.Messages) != 1 {
+		t.Fatalf("export via ControlDB = %+v", exported)
+	}
+	// The title query finds no row for a foreign tenant; storage.ErrNotFound is
+	// "no title", never an error.
+	foreign, err := query.ExportMessages(ctx, otherTenant, sessionID, ExportFilter{Limit: 10})
+	if err != nil {
+		t.Fatalf("foreign export via ControlDB: %v", err)
+	}
+	if foreign.Title != "" || len(foreign.Messages) != 0 {
+		t.Fatalf("foreign export leaked: %+v", foreign)
 	}
 }

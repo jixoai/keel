@@ -819,6 +819,55 @@
       linux/amd64 +0, arm64 +0; runtime +0/+0).
       Remaining 3.3 callers: placement, fileplugin, boardintegration. 3.3
       stays unchecked until those land.
+      **Progress (sessions API port, feat/sessions-storage-port):** the
+      harnessapi session list/search/export reads are off `*pgxpool.Pool` and
+      `Store.Pool()`. `PGSessionLister` holds a `storage.DB` and
+      `NewPGSessionLister(st)` fills it from `st.ControlDB()`; the exported
+      `PGQuerier` (whose `Query` returned `pgx.Rows`), the `rowQuerier`/
+      `poolQuerier` adapter and `PGSessionQuery`'s `pgxPoolQueryer` are deleted.
+      `session_query_pg.go` uses only the contract interfaces
+      (`storage.Queryer`/`storage.RowQueryer`), and the RLS path is unchanged:
+      every page still runs inside `Store.TenantScoped` as the non-owner role
+      with `app.tenant_id`. The non-RLS fallback is the control-database handle
+      from `st.ControlDB()`. All PostgreSQL SQL is byte-identical (the
+      `GREATEST`/`LATERAL`/JSONB projections, tenant predicates, keyset cursors,
+      limits, JSON/temporal scans and cursor errors are untouched). Export's
+      `pgx.ErrNoRows` check became `errors.Is(err, storage.ErrNotFound)`
+      (`store.ErrNotFound` is the same re-exported sentinel; the pgadapter
+      normalizes `pgx.ErrNoRows`, so the contract handle and the tenant
+      transaction share one answer). SQLite stays fail-closed: the SQL is
+      PostgreSQL-only, so both constructors only take `ControlDB()` when
+      `st.Backend() == store.BackendPostgres`; a SQLite store leaves the lister
+      unconfigured and the query with no database pool, preserving the
+      historical errors instead of sending PostgreSQL SQL to the control file.
+      No SQLite SQL was added and lite sessions are not claimed.
+      Call sites are unchanged: `cmd/keel/serve.go` keeps
+      `NewPGSessionQuery(st)`/`NewPGSessionLister(st)`; `internal/harnessapi`,
+      `internal/harnessext`, `internal/httpapi` tests and `partials_sse_test.go`
+      construct the same signatures, so no call-site edits were needed. New
+      tests: `TestPGSessionReadsUseControlDBWithoutRLS` (real PG, `DisableRLS`:
+      list/search/export through the control-database fallback plus the
+      foreign-tenant export's `ErrNotFound` title) and
+      `TestSessionReadsFailClosedOnSQLite` (`-tags sqlite`: both constructors
+      refuse to forward the PostgreSQL SQL to a SQLite control file).
+      Evidence (all exit 0 unless noted):
+      `gofmt -l cmd internal` → empty; `go vet ./...` and `go vet -tags sqlite
+      ./...` → clean; `go build ./...` and `go build -tags sqlite ./...` → OK;
+      `env -u KEEL_TEST_DSN go test -count=1 ./internal/harnessapi ./cmd/keel`
+      → harnessapi 3.453s, cmd/keel 3.889s; the same with
+      `KEEL_TEST_DSN=postgres://kzf@localhost:5432/keel_v06_test?sslmode=disable`
+      and `-p 1` → harnessapi 28.372s, cmd/keel 12.109s;
+      `go test -tags sqlite -count=1 ./internal/harnessapi -run
+      TestSessionReadsFailClosedOnSQLite` → 0.526s;
+      `go test -race -count=1 -p 1 ./internal/harnessapi -run
+      'TestPGSession|TestSessionLister'` with the DSN → 4.033s (six tests: the
+      lister keyset/title/RLS ones, both query ones, and the no-RLS fallback);
+      `env -u KEEL_TEST_DSN go test -count=1 ./...` → exit 0, 92 ok packages;
+      `openspec validate keel-storage-dialects --strict` → valid;
+      `git diff --check` → exit 0; `./scripts/binary-size.sh --base 8f04da61
+      --budget-kb 4096` → keel linux/amd64 -4 KiB, arm64 +0; runtime +0/+0, OK.
+      Remaining 3.3 callers: placement, fileplugin, boardintegration. 3.3
+      stays unchecked until those land.
 - [ ] 3.4 `keel serve --store sqlite` smoke: no PostgreSQL, readiness, session,
       event, board task, restart, cross-tenant tests.
 - [ ] 3.5 Record process RSS and document the lightweight profile limits.
