@@ -44,6 +44,9 @@ type SessionOwnership struct {
 // account other than the one named by its Profile. Repeating the same ownership
 // is idempotent; changing it for a live session is ErrConflict.
 func (s *Store) CreateOwnedSession(ctx context.Context, ownership SessionOwnership) error {
+	if s.identity != nil {
+		return s.identity.createOwnedSession(ctx, ownership)
+	}
 	ownership.BotID = strings.TrimSpace(ownership.BotID)
 	ownership.TeamBotID = strings.TrimSpace(ownership.TeamBotID)
 	switch {
@@ -130,6 +133,9 @@ func (s *Store) CreateOwnedSession(ctx context.Context, ownership SessionOwnersh
 // Bot); an existing unowned session is claimed; repeating the same claim is
 // idempotent. A different account can never take over an existing owner.
 func (s *Store) CreateAccountOwnedSession(ctx context.Context, tenantID, sessionID, accountID uuid.UUID) error {
+	if s.identity != nil {
+		return s.identity.createAccountOwnedSession(ctx, tenantID, sessionID, accountID)
+	}
 	if tenantID == uuid.Nil || sessionID == uuid.Nil || accountID == uuid.Nil {
 		return invalidIdentity("create account session", "tenant, session and account ids are required")
 	}
@@ -282,6 +288,9 @@ func (s *Store) CreateSpawnedSession(ctx context.Context, tenantID, parentSessio
 // SessionOwnerAccount returns the account named by a session's owner relation.
 // found=false is a session with no account owner tuple.
 func (s *Store) SessionOwnerAccount(ctx context.Context, tenantID, sessionID uuid.UUID) (uuid.UUID, bool, error) {
+	if s.identity != nil {
+		return s.identity.sessionOwnerAccount(ctx, tenantID, sessionID)
+	}
 	if tenantID == uuid.Nil || sessionID == uuid.Nil {
 		return uuid.Nil, false, invalidIdentity("session owner account", "tenant and session ids are required")
 	}

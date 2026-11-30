@@ -135,6 +135,11 @@ type Store struct {
 	// ErrUnsupported. The interface hides the modernc-backed implementation from
 	// the default PostgreSQL build (see sqlite_subset.go).
 	sqlite sqliteSubset
+	// identity, when non-nil, owns the SQLite implementation of the
+	// identity/auth/bot/role/profile/grant/quota/API-key methods. Those methods
+	// keep their PostgreSQL SQL and delegate here only when the field is set
+	// (see identity_sqlite_dispatch.go).
+	identity sqliteIdentityStore
 	// closeErr records adapter close/checkpoint failures. Close has no return
 	// value (the public API predates this), so callers that need the signal use
 	// CloseError after Close.

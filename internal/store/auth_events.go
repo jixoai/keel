@@ -78,6 +78,9 @@ type AuthEvent struct {
 // RecordAuthEvent appends one audit row and returns its id. An empty result is
 // AuthResultOK; an empty kind is invalid input.
 func (s *Store) RecordAuthEvent(ctx context.Context, event AuthEvent) (int64, error) {
+	if s.identity != nil {
+		return s.identity.recordAuthEvent(ctx, event)
+	}
 	if event.TenantID == uuid.Nil {
 		return 0, invalidIdentity("record auth event", "tenant id is required")
 	}
@@ -118,6 +121,9 @@ type AuthEventFilter struct {
 // ListAuthEvents returns up to limit audit rows, newest first. The result is
 // always bounded; there is no unbounded audit export in the request path.
 func (s *Store) ListAuthEvents(ctx context.Context, tenantID uuid.UUID, filter AuthEventFilter, limit int) ([]AuthEvent, error) {
+	if s.identity != nil {
+		return s.identity.listAuthEvents(ctx, tenantID, filter, limit)
+	}
 	if tenantID == uuid.Nil {
 		return nil, invalidIdentity("list auth events", "tenant id is required")
 	}
@@ -160,6 +166,9 @@ func (s *Store) ListAuthEvents(ctx context.Context, tenantID uuid.UUID, filter A
 // deployment to auth=required must still be able to bootstrap a real
 // administrator instead of locking the operator out.
 func (s *Store) HasSuperAdmin(ctx context.Context) (bool, error) {
+	if s.identity != nil {
+		return s.identity.hasSuperAdmin(ctx)
+	}
 	var exists bool
 	if err := s.pool.QueryRow(ctx,
 		`SELECT EXISTS (SELECT 1 FROM accounts
@@ -178,6 +187,9 @@ func (s *Store) HasSuperAdmin(ctx context.Context) (bool, error) {
 // second password screen. Only password.reset (a CLI/admin-issued temporary
 // credential) opens the forced-change gate.
 func (s *Store) AccountMustChangePassword(ctx context.Context, tenantID, accountID uuid.UUID) (bool, error) {
+	if s.identity != nil {
+		return s.identity.accountMustChangePassword(ctx, tenantID, accountID)
+	}
 	if tenantID == uuid.Nil || accountID == uuid.Nil {
 		return false, invalidIdentity("account must change password", "tenant and account ids are required")
 	}

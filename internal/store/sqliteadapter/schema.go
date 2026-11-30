@@ -70,7 +70,7 @@ var controlSpec = schemaSpec{
 var tenantSpec = schemaSpec{
 	name:          "tenant",
 	applicationID: 0x4B454C54, // "KELT"
-	version:       10,
+	version:       11,
 	migrations: []migration{
 		{version: 1, statements: tenantSchemaV1},
 		{version: 2, statements: tenantSchemaV2},
@@ -82,6 +82,7 @@ var tenantSpec = schemaSpec{
 		{version: 8, statements: tenantSchemaV8},
 		{version: 9, statements: tenantSchemaV9},
 		{version: 10, statements: tenantSchemaV10},
+		{version: 11, statements: tenantSchemaV11},
 	},
 	requiredTables: []string{
 		"schema_migrations",
@@ -111,6 +112,19 @@ var tenantSpec = schemaSpec{
 		"placement_sequence",
 		"run_duration_samples",
 		"trigger_state",
+		"accounts",
+		"roles",
+		"profiles",
+		"bots",
+		"team_bots",
+		"permission_groups",
+		"permission_group_members",
+		"permission_group_grants",
+		"permission_grants",
+		"resource_relations",
+		"auth_sessions",
+		"auth_events",
+		"bot_api_keys",
 	},
 }
 
@@ -979,4 +993,284 @@ var tenantSchemaV10 = []string{
 		updated_at        INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
 		PRIMARY KEY (tenant_id, trigger_id)
 	)`,
+}
+
+// tenantSchemaV11 adds the identity, permission and credential tables
+// (change keel-bot-identity-access; SQLite parity slice). It mirrors
+// internal/store/schema.sql's accounts/roles/profiles/bots/team_bots/
+// permission_*/resource_relations/auth_sessions/auth_events/bot_api_keys
+// tables with SQLite conventions:
+//
+//   - ids and JSON documents are TEXT; byte digests (key_hash) are BLOB;
+//   - every timestamp is INTEGER Unix microseconds;
+//   - booleans are INTEGER 0/1 with the same closed CHECKs PostgreSQL uses;
+//   - composite foreign keys repeat tenant_id, so a row can never reference
+//     another tenant's identity even inside one file.
+//
+// The identity grammar is unchanged: account/role/profile/group/grant ids are
+// UUID text; bot and team_bot ids are stable text handles; resource_relations
+// keeps a text resource_id so one table names both uuid and text resources.
+// auth_sessions.session_id and bot_api_keys.key_hash are globally unique in
+// PostgreSQL because a cookie/key is presented before the tenant is known. A
+// SQLite file per tenant cannot enforce that in one index; the backend checks
+// the initialized tenant set on create and resolves the lookup by scanning it
+// (the same explicit operator scan the run queue uses).
+//
+// CREATE TABLE without IF NOT EXISTS is deliberate, like v3-v6: an official
+// version-10 tenant file cannot contain these names, so an ad-hoc table with one
+// of them is refused instead of adopted with the wrong columns. The ALTERs on
+// sessions only add partial indexes; the ownership columns already exist since
+// v1.
+var tenantSchemaV11 = []string{
+	`CREATE TABLE accounts (
+		tenant_id      TEXT NOT NULL,
+		account_id     TEXT NOT NULL,
+		username       TEXT NOT NULL,
+		display_name   TEXT NOT NULL,
+		kind           TEXT NOT NULL DEFAULT 'human'
+		               CHECK (kind IN ('human', 'bot', 'service')),
+		password_hash  TEXT,
+		is_super_admin INTEGER NOT NULL DEFAULT 0 CHECK (is_super_admin IN (0, 1)),
+		disabled_at    INTEGER,
+		created_at     INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		updated_at     INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		PRIMARY KEY (tenant_id, account_id)
+	)`,
+
+	// Usernames are unique per tenant under case folding; the original spelling
+	// is kept for display. SQLite's lower() is ASCII-only, which is the same
+	// closed grammar the login path accepts.
+	`CREATE UNIQUE INDEX accounts_username
+		ON accounts (tenant_id, lower(username))`,
+
+	`CREATE TABLE roles (
+		tenant_id   TEXT NOT NULL,
+		role_id     TEXT NOT NULL,
+		name        TEXT NOT NULL,
+		instruction TEXT NOT NULL DEFAULT '',
+		created_at  INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		updated_at  INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		PRIMARY KEY (tenant_id, role_id)
+	)`,
+
+	`CREATE INDEX roles_by_tenant
+		ON roles (tenant_id, updated_at DESC)`,
+
+	`CREATE TABLE profiles (
+		tenant_id  TEXT NOT NULL,
+		profile_id TEXT NOT NULL,
+		account_id TEXT NOT NULL,
+		role_id    TEXT NOT NULL,
+		created_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		updated_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		PRIMARY KEY (tenant_id, profile_id),
+		FOREIGN KEY (tenant_id, account_id) REFERENCES accounts (tenant_id, account_id),
+		FOREIGN KEY (tenant_id, role_id) REFERENCES roles (tenant_id, role_id)
+	)`,
+
+	`CREATE INDEX profiles_by_account
+		ON profiles (tenant_id, account_id)`,
+
+	`CREATE INDEX profiles_by_role
+		ON profiles (tenant_id, role_id)`,
+
+	`CREATE TABLE bots (
+		tenant_id     TEXT NOT NULL,
+		bot_id        TEXT NOT NULL,
+		name          TEXT NOT NULL,
+		profile_id    TEXT NOT NULL,
+		model_kind    TEXT NOT NULL,
+		default_model TEXT NOT NULL DEFAULT '{}',
+		harness       TEXT NOT NULL DEFAULT '{}',
+		archived      INTEGER NOT NULL DEFAULT 0 CHECK (archived IN (0, 1)),
+		created_at    INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		updated_at    INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		PRIMARY KEY (tenant_id, bot_id),
+		FOREIGN KEY (tenant_id, profile_id) REFERENCES profiles (tenant_id, profile_id)
+	)`,
+
+	`CREATE INDEX bots_by_tenant
+		ON bots (tenant_id, updated_at DESC)`,
+
+	`CREATE INDEX bots_by_profile
+		ON bots (tenant_id, profile_id)`,
+
+	`CREATE TABLE team_bots (
+		tenant_id    TEXT NOT NULL,
+		team_bot_id  TEXT NOT NULL,
+		name         TEXT NOT NULL,
+		mission      TEXT NOT NULL,
+		roster       TEXT NOT NULL DEFAULT '[]',
+		revision     INTEGER NOT NULL DEFAULT 0 CHECK (revision >= 0),
+		content_hash TEXT NOT NULL DEFAULT '',
+		archived     INTEGER NOT NULL DEFAULT 0 CHECK (archived IN (0, 1)),
+		created_at   INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		updated_at   INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		PRIMARY KEY (tenant_id, team_bot_id)
+	)`,
+
+	`CREATE INDEX team_bots_by_tenant
+		ON team_bots (tenant_id, updated_at DESC)`,
+
+	`CREATE TABLE permission_groups (
+		tenant_id  TEXT NOT NULL,
+		group_id   TEXT NOT NULL,
+		name       TEXT NOT NULL,
+		builtin    INTEGER NOT NULL DEFAULT 0 CHECK (builtin IN (0, 1)),
+		created_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		updated_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		PRIMARY KEY (tenant_id, group_id)
+	)`,
+
+	`CREATE UNIQUE INDEX permission_groups_name
+		ON permission_groups (tenant_id, lower(name))`,
+
+	`CREATE TABLE permission_group_members (
+		tenant_id  TEXT NOT NULL,
+		group_id   TEXT NOT NULL,
+		account_id TEXT NOT NULL,
+		added_by   TEXT NOT NULL,
+		created_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		PRIMARY KEY (tenant_id, group_id, account_id),
+		FOREIGN KEY (tenant_id, group_id)
+			REFERENCES permission_groups (tenant_id, group_id) ON DELETE CASCADE,
+		FOREIGN KEY (tenant_id, account_id)
+			REFERENCES accounts (tenant_id, account_id) ON DELETE CASCADE
+	)`,
+
+	`CREATE INDEX permission_group_members_by_account
+		ON permission_group_members (tenant_id, account_id)`,
+
+	`CREATE TABLE permission_group_grants (
+		tenant_id      TEXT NOT NULL,
+		group_id       TEXT NOT NULL,
+		permission_key TEXT NOT NULL,
+		scope          TEXT NOT NULL CHECK (scope IN ('own', 'team', 'tenant', 'all')),
+		PRIMARY KEY (tenant_id, group_id, permission_key, scope),
+		FOREIGN KEY (tenant_id, group_id)
+			REFERENCES permission_groups (tenant_id, group_id) ON DELETE CASCADE
+	)`,
+
+	`CREATE TABLE permission_grants (
+		tenant_id      TEXT NOT NULL,
+		grant_id       TEXT NOT NULL,
+		subject_type   TEXT NOT NULL CHECK (subject_type = 'account'),
+		subject_id     TEXT NOT NULL,
+		permission_key TEXT NOT NULL,
+		scope          TEXT NOT NULL CHECK (scope IN ('own', 'team', 'tenant', 'all')),
+		granted_by     TEXT NOT NULL,
+		created_at     INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		PRIMARY KEY (tenant_id, grant_id)
+	)`,
+
+	`CREATE UNIQUE INDEX permission_grants_unique
+		ON permission_grants (tenant_id, subject_type, subject_id, permission_key, scope)`,
+
+	`CREATE INDEX permission_grants_by_subject
+		ON permission_grants (tenant_id, subject_type, subject_id)`,
+
+	`CREATE TABLE resource_relations (
+		tenant_id     TEXT NOT NULL,
+		resource_type TEXT NOT NULL,
+		resource_id   TEXT NOT NULL,
+		relation      TEXT NOT NULL
+		             CHECK (relation IN ('owner', 'team_member', 'viewer', 'editor')),
+		subject_type  TEXT NOT NULL
+		             CHECK (subject_type IN ('account', 'group', 'team_bot')),
+		subject_id    TEXT NOT NULL,
+		created_by    TEXT NOT NULL,
+		created_at    INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		PRIMARY KEY (tenant_id, resource_type, resource_id, relation, subject_type, subject_id)
+	)`,
+
+	`CREATE INDEX resource_relations_by_subject
+		ON resource_relations (tenant_id, subject_type, subject_id)`,
+
+	`CREATE TABLE auth_sessions (
+		tenant_id       TEXT NOT NULL,
+		session_id      TEXT NOT NULL,
+		account_id      TEXT NOT NULL,
+		issued_at       INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		expires_at      INTEGER NOT NULL,
+		revoked_at      INTEGER,
+		user_agent_hash BLOB,
+		ip_hash         BLOB,
+		PRIMARY KEY (tenant_id, session_id),
+		FOREIGN KEY (tenant_id, account_id)
+			REFERENCES accounts (tenant_id, account_id) ON DELETE CASCADE
+	)`,
+
+	`CREATE UNIQUE INDEX auth_sessions_id
+		ON auth_sessions (session_id)`,
+
+	`CREATE INDEX auth_sessions_by_account
+		ON auth_sessions (tenant_id, account_id, expires_at DESC)`,
+
+	// Append-only auth audit. account_id is nullable because a failed login may
+	// name no existing account; actor_account_id is the operator. No FK: an
+	// audit row must outlive a disabled/renamed account. event_id is one
+	// AUTOINCREMENT sequence (the SQLite bigserial equivalent); the tenant is
+	// the file, so the primary key is the id alone.
+	`CREATE TABLE auth_events (
+		tenant_id        TEXT NOT NULL,
+		event_id         INTEGER PRIMARY KEY AUTOINCREMENT,
+		account_id       TEXT,
+		actor_account_id TEXT,
+		kind             TEXT NOT NULL,
+		result           TEXT NOT NULL DEFAULT 'ok',
+		detail           TEXT NOT NULL DEFAULT '{}',
+		created_at       INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER))
+	)`,
+
+	`CREATE INDEX auth_events_by_account
+		ON auth_events (tenant_id, account_id, event_id)`,
+
+	`CREATE INDEX auth_events_by_actor
+		ON auth_events (tenant_id, actor_account_id, created_at DESC, event_id DESC)`,
+
+	`CREATE INDEX auth_events_by_created
+		ON auth_events (tenant_id, created_at DESC)`,
+
+	`CREATE INDEX auth_events_by_created_event
+		ON auth_events (tenant_id, created_at DESC, event_id DESC)`,
+
+	`CREATE TABLE bot_api_keys (
+		tenant_id    TEXT NOT NULL,
+		key_id       TEXT NOT NULL,
+		key_hash     BLOB NOT NULL CHECK (length(key_hash) = 32),
+		key_prefix   TEXT NOT NULL,
+		account_id   TEXT NOT NULL,
+		bot_id       TEXT NOT NULL,
+		label        TEXT NOT NULL DEFAULT '',
+		created_at   INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		updated_at   INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		revoked_at   INTEGER,
+		last_used_at INTEGER,
+		PRIMARY KEY (tenant_id, key_id),
+		FOREIGN KEY (tenant_id, account_id)
+			REFERENCES accounts (tenant_id, account_id) ON DELETE CASCADE,
+		FOREIGN KEY (tenant_id, bot_id)
+			REFERENCES bots (tenant_id, bot_id) ON DELETE CASCADE
+	)`,
+
+	`CREATE UNIQUE INDEX bot_api_keys_hash
+		ON bot_api_keys (key_hash)`,
+
+	`CREATE INDEX bot_api_keys_by_bot
+		ON bot_api_keys (tenant_id, bot_id, created_at DESC)`,
+
+	// Session ownership projections. The columns exist since v1; these partial
+	// indexes mirror PostgreSQL's sessions_by_bot/account/created_by/team_bot
+	// so the owner list joins do not scan the tenant file.
+	`CREATE INDEX sessions_by_bot
+		ON sessions (tenant_id, bot_id) WHERE bot_id IS NOT NULL`,
+
+	`CREATE INDEX sessions_by_account
+		ON sessions (tenant_id, account_id) WHERE account_id IS NOT NULL`,
+
+	`CREATE INDEX sessions_by_created_by
+		ON sessions (tenant_id, created_by_account_id) WHERE created_by_account_id IS NOT NULL`,
+
+	`CREATE INDEX sessions_by_team_bot
+		ON sessions (tenant_id, team_bot_id) WHERE team_bot_id IS NOT NULL`,
 }

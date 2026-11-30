@@ -28,6 +28,9 @@ const maxAccountGroupGrants = 2000
 // have their own read path (ListPermissionGrants), and the access GrantSource
 // contract keeps the two sources distinct (A1 decision 5).
 func (s *Store) ListPermissionGroupGrantsForAccount(ctx context.Context, tenantID, accountID uuid.UUID, limit int) ([]PermissionGroupGrantRecord, error) {
+	if s.identity != nil {
+		return s.identity.listPermissionGroupGrantsForAccount(ctx, tenantID, accountID, limit)
+	}
 	if tenantID == uuid.Nil || accountID == uuid.Nil {
 		return nil, invalidIdentity("list account group grants", "tenant and account ids are required")
 	}
@@ -66,6 +69,9 @@ func (s *Store) ListPermissionGroupGrantsForAccount(ctx context.Context, tenantI
 
 // ListPermissionGroupsForAccount returns the groups an account belongs to.
 func (s *Store) ListPermissionGroupsForAccount(ctx context.Context, tenantID, accountID uuid.UUID, limit int) ([]PermissionGroupRecord, error) {
+	if s.identity != nil {
+		return s.identity.listPermissionGroupsForAccount(ctx, tenantID, accountID, limit)
+	}
 	if tenantID == uuid.Nil || accountID == uuid.Nil {
 		return nil, invalidIdentity("list account groups", "tenant and account ids are required")
 	}
@@ -100,6 +106,9 @@ func (s *Store) ListPermissionGroupsForAccount(ctx context.Context, tenantID, ac
 // (ErrNotFound, which the access adapter turns into a fail-closed unresolved
 // subject) from a group the account simply is not in (false, nil).
 func (s *Store) PermissionGroupMembership(ctx context.Context, tenantID, groupID, accountID uuid.UUID) (bool, error) {
+	if s.identity != nil {
+		return s.identity.permissionGroupMembership(ctx, tenantID, groupID, accountID)
+	}
 	if tenantID == uuid.Nil || groupID == uuid.Nil || accountID == uuid.Nil {
 		return false, invalidIdentity("permission group membership", "tenant, group and account ids are required")
 	}
@@ -126,6 +135,9 @@ func (s *Store) PermissionGroupMembership(ctx context.Context, tenantID, groupID
 // with a group of another id is ErrConflict (the seed then refuses to start
 // instead of silently hijacking a user-created group).
 func (s *Store) UpsertBuiltinPermissionGroup(ctx context.Context, tenantID, groupID uuid.UUID, name string) (PermissionGroupRecord, error) {
+	if s.identity != nil {
+		return s.identity.upsertBuiltinPermissionGroup(ctx, tenantID, groupID, name)
+	}
 	name = strings.TrimSpace(name)
 	if tenantID == uuid.Nil || groupID == uuid.Nil || name == "" {
 		return PermissionGroupRecord{}, invalidIdentity("upsert builtin group", "tenant, group and name are required")
@@ -148,6 +160,9 @@ func (s *Store) UpsertBuiltinPermissionGroup(ctx context.Context, tenantID, grou
 // a half-replaced preset. Only the built-in seed uses it; the API writes one
 // pair at a time.
 func (s *Store) ReplacePermissionGroupGrants(ctx context.Context, tenantID, groupID uuid.UUID, grants []PermissionGroupGrantRecord) error {
+	if s.identity != nil {
+		return s.identity.replacePermissionGroupGrants(ctx, tenantID, groupID, grants)
+	}
 	if tenantID == uuid.Nil || groupID == uuid.Nil {
 		return invalidIdentity("replace group grants", "tenant and group ids are required")
 	}
@@ -189,6 +204,9 @@ const maxBatchRelationRows = 20000
 // type, keyed by resource id. A missing id simply has no tuples. The read is
 // tenant-scoped and bounded; exceeding the bound fails closed.
 func (s *Store) ListResourceRelationsForResources(ctx context.Context, tenantID uuid.UUID, resourceType string, ids []string, limit int) (map[string][]ResourceRelation, error) {
+	if s.identity != nil {
+		return s.identity.listResourceRelationsForResources(ctx, tenantID, resourceType, ids, limit)
+	}
 	resourceType = strings.TrimSpace(resourceType)
 	if tenantID == uuid.Nil || resourceType == "" {
 		return nil, invalidIdentity("list batch relations", "tenant and resource type are required")

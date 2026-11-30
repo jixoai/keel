@@ -58,6 +58,9 @@ type ProfileRecord struct {
 // the operator path, and accounts have no FK to them for the same reason
 // model_settings/agents do not).
 func (s *Store) CreateAccount(ctx context.Context, record AccountRecord) (AccountRecord, error) {
+	if s.identity != nil {
+		return s.identity.createAccount(ctx, record)
+	}
 	if err := validateAccountRecord(record); err != nil {
 		return AccountRecord{}, err
 	}
@@ -80,6 +83,9 @@ func (s *Store) CreateAccount(ctx context.Context, record AccountRecord) (Accoun
 
 // GetAccount reads one account by id. Another tenant's account is ErrNotFound.
 func (s *Store) GetAccount(ctx context.Context, tenantID, accountID uuid.UUID) (AccountRecord, error) {
+	if s.identity != nil {
+		return s.identity.getAccount(ctx, tenantID, accountID)
+	}
 	record, err := scanAccountRow(s.pool.QueryRow(ctx,
 		`SELECT tenant_id, account_id, username, display_name, kind,
 		        COALESCE(password_hash, ''), is_super_admin, disabled_at,
@@ -96,6 +102,9 @@ func (s *Store) GetAccount(ctx context.Context, tenantID, accountID uuid.UUID) (
 // case-insensitive, mirroring the unique index; the stored spelling is
 // returned.
 func (s *Store) GetAccountByUsername(ctx context.Context, tenantID uuid.UUID, username string) (AccountRecord, error) {
+	if s.identity != nil {
+		return s.identity.getAccountByUsername(ctx, tenantID, username)
+	}
 	username = strings.TrimSpace(username)
 	if tenantID == uuid.Nil || username == "" {
 		return AccountRecord{}, invalidIdentity("get account by username", "tenant and username are required")
@@ -115,6 +124,9 @@ func (s *Store) GetAccountByUsername(ctx context.Context, tenantID uuid.UUID, us
 // ListAccounts returns up to limit accounts ordered by username. The result is
 // always bounded (see identityListLimit).
 func (s *Store) ListAccounts(ctx context.Context, tenantID uuid.UUID, limit int) ([]AccountRecord, error) {
+	if s.identity != nil {
+		return s.identity.listAccounts(ctx, tenantID, limit)
+	}
 	if tenantID == uuid.Nil {
 		return nil, invalidIdentity("list accounts", "tenant id is required")
 	}
@@ -146,11 +158,11 @@ func (s *Store) ListAccounts(ctx context.Context, tenantID uuid.UUID, limit int)
 // FirstSuperAdminAccount returns the oldest enabled super admin of a tenant.
 // It is the Owner Bot's bootstrap lookup; a miss is (zero, false, nil).
 func (s *Store) FirstSuperAdminAccount(ctx context.Context, tenantID uuid.UUID) (AccountRecord, bool, error) {
+	if s.identity != nil {
+		return s.identity.firstSuperAdminAccount(ctx, tenantID)
+	}
 	if tenantID == uuid.Nil {
 		return AccountRecord{}, false, invalidIdentity("first super admin", "tenant id is required")
-	}
-	if s.sqlite != nil {
-		return AccountRecord{}, false, fmt.Errorf("%w: accounts are not implemented on SQLite", ErrUnsupported)
 	}
 	record, err := scanAccountRow(s.pool.QueryRow(ctx,
 		`SELECT tenant_id, account_id, username, display_name, kind,
@@ -172,6 +184,9 @@ func (s *Store) FirstSuperAdminAccount(ctx context.Context, tenantID uuid.UUID) 
 // UpdateAccountDisplayName updates the display name. Username (login identity)
 // and kind are not changed by this method.
 func (s *Store) UpdateAccountDisplayName(ctx context.Context, tenantID, accountID uuid.UUID, displayName string) (AccountRecord, error) {
+	if s.identity != nil {
+		return s.identity.updateAccountDisplayName(ctx, tenantID, accountID, displayName)
+	}
 	displayName = strings.TrimSpace(displayName)
 	if tenantID == uuid.Nil || accountID == uuid.Nil || displayName == "" {
 		return AccountRecord{}, invalidIdentity("update account", "tenant, account and display name are required")
@@ -193,6 +208,9 @@ func (s *Store) UpdateAccountDisplayName(ctx context.Context, tenantID, accountI
 // allowed (bot/service accounts and a password reset-to-unset); A2 decides when
 // that is legal.
 func (s *Store) SetAccountPasswordHash(ctx context.Context, tenantID, accountID uuid.UUID, passwordHash string) error {
+	if s.identity != nil {
+		return s.identity.setAccountPasswordHash(ctx, tenantID, accountID, passwordHash)
+	}
 	if tenantID == uuid.Nil || accountID == uuid.Nil {
 		return invalidIdentity("set account password", "tenant and account ids are required")
 	}
@@ -210,6 +228,9 @@ func (s *Store) SetAccountPasswordHash(ctx context.Context, tenantID, accountID 
 // history stay either way. A super admin cannot be disabled: the deployment must
 // always keep at least one, and this is the low-level write every caller shares.
 func (s *Store) SetAccountDisabled(ctx context.Context, tenantID, accountID uuid.UUID, disabled bool) error {
+	if s.identity != nil {
+		return s.identity.setAccountDisabled(ctx, tenantID, accountID, disabled)
+	}
 	if tenantID == uuid.Nil || accountID == uuid.Nil {
 		return invalidIdentity("set account disabled", "tenant and account ids are required")
 	}
@@ -238,6 +259,9 @@ func (s *Store) SetAccountDisabled(ctx context.Context, tenantID, accountID uuid
 
 // CreateRole inserts a role.
 func (s *Store) CreateRole(ctx context.Context, record RoleRecord) (RoleRecord, error) {
+	if s.identity != nil {
+		return s.identity.createRole(ctx, record)
+	}
 	if err := validateRoleRecord(record); err != nil {
 		return RoleRecord{}, err
 	}
@@ -254,6 +278,9 @@ func (s *Store) CreateRole(ctx context.Context, record RoleRecord) (RoleRecord, 
 
 // GetRole reads one role.
 func (s *Store) GetRole(ctx context.Context, tenantID, roleID uuid.UUID) (RoleRecord, error) {
+	if s.identity != nil {
+		return s.identity.getRole(ctx, tenantID, roleID)
+	}
 	record, err := scanRoleRow(s.pool.QueryRow(ctx,
 		`SELECT tenant_id, role_id, name, instruction, created_at, updated_at
 		   FROM roles WHERE tenant_id = $1 AND role_id = $2`, tenantID, roleID))
@@ -265,6 +292,9 @@ func (s *Store) GetRole(ctx context.Context, tenantID, roleID uuid.UUID) (RoleRe
 
 // ListRoles returns up to limit roles ordered by name.
 func (s *Store) ListRoles(ctx context.Context, tenantID uuid.UUID, limit int) ([]RoleRecord, error) {
+	if s.identity != nil {
+		return s.identity.listRoles(ctx, tenantID, limit)
+	}
 	if tenantID == uuid.Nil {
 		return nil, invalidIdentity("list roles", "tenant id is required")
 	}
@@ -293,6 +323,9 @@ func (s *Store) ListRoles(ctx context.Context, tenantID uuid.UUID, limit int) ([
 
 // UpdateRole replaces the role's name and instruction.
 func (s *Store) UpdateRole(ctx context.Context, record RoleRecord) (RoleRecord, error) {
+	if s.identity != nil {
+		return s.identity.updateRole(ctx, record)
+	}
 	if err := validateRoleRecord(record); err != nil {
 		return RoleRecord{}, err
 	}
@@ -310,6 +343,9 @@ func (s *Store) UpdateRole(ctx context.Context, record RoleRecord) (RoleRecord, 
 // DeleteRole removes a role. A profile that still references it makes the
 // delete ErrConflict (the FK is RESTRICT): rebind or delete the profile first.
 func (s *Store) DeleteRole(ctx context.Context, tenantID, roleID uuid.UUID) error {
+	if s.identity != nil {
+		return s.identity.deleteRole(ctx, tenantID, roleID)
+	}
 	if tenantID == uuid.Nil || roleID == uuid.Nil {
 		return invalidIdentity("delete role", "tenant and role ids are required")
 	}
@@ -324,6 +360,9 @@ func (s *Store) DeleteRole(ctx context.Context, tenantID, roleID uuid.UUID) erro
 // CreateProfile inserts a profile. A missing account or role is ErrConflict
 // (the composite FK is tenant-consistent).
 func (s *Store) CreateProfile(ctx context.Context, record ProfileRecord) (ProfileRecord, error) {
+	if s.identity != nil {
+		return s.identity.createProfile(ctx, record)
+	}
 	if err := validateProfileRecord(record); err != nil {
 		return ProfileRecord{}, err
 	}
@@ -340,6 +379,9 @@ func (s *Store) CreateProfile(ctx context.Context, record ProfileRecord) (Profil
 
 // GetProfile reads one profile.
 func (s *Store) GetProfile(ctx context.Context, tenantID, profileID uuid.UUID) (ProfileRecord, error) {
+	if s.identity != nil {
+		return s.identity.getProfile(ctx, tenantID, profileID)
+	}
 	record, err := scanProfileRow(s.pool.QueryRow(ctx,
 		`SELECT tenant_id, profile_id, account_id, role_id, created_at, updated_at
 		   FROM profiles WHERE tenant_id = $1 AND profile_id = $2`, tenantID, profileID))
@@ -351,11 +393,17 @@ func (s *Store) GetProfile(ctx context.Context, tenantID, profileID uuid.UUID) (
 
 // ListProfiles returns up to limit profiles ordered by profile id.
 func (s *Store) ListProfiles(ctx context.Context, tenantID uuid.UUID, limit int) ([]ProfileRecord, error) {
+	if s.identity != nil {
+		return s.identity.listProfiles(ctx, tenantID, uuid.Nil, limit)
+	}
 	return s.listProfiles(ctx, tenantID, uuid.Nil, limit)
 }
 
 // ListProfilesForAccount returns up to limit profiles of one account.
 func (s *Store) ListProfilesForAccount(ctx context.Context, tenantID, accountID uuid.UUID, limit int) ([]ProfileRecord, error) {
+	if s.identity != nil {
+		return s.identity.listProfiles(ctx, tenantID, accountID, limit)
+	}
 	if accountID == uuid.Nil {
 		return nil, invalidIdentity("list profiles", "account id is required")
 	}
@@ -392,6 +440,9 @@ func (s *Store) listProfiles(ctx context.Context, tenantID, accountID uuid.UUID,
 
 // UpdateProfile rebinds a profile to another account/role pair.
 func (s *Store) UpdateProfile(ctx context.Context, record ProfileRecord) (ProfileRecord, error) {
+	if s.identity != nil {
+		return s.identity.updateProfile(ctx, record)
+	}
 	if err := validateProfileRecord(record); err != nil {
 		return ProfileRecord{}, err
 	}
@@ -412,6 +463,9 @@ func (s *Store) UpdateProfile(ctx context.Context, record ProfileRecord) (Profil
 // the old tuple behind would let the previous account keep authorizing against
 // a Bot that now belongs to someone else.
 func (s *Store) UpdateProfileWithOwner(ctx context.Context, record ProfileRecord, oldAccountID, actor uuid.UUID) (ProfileRecord, error) {
+	if s.identity != nil {
+		return s.identity.updateProfileWithOwner(ctx, record, oldAccountID, actor)
+	}
 	if err := validateProfileRecord(record); err != nil {
 		return ProfileRecord{}, err
 	}
@@ -467,6 +521,9 @@ func (s *Store) UpdateProfileWithOwner(ctx context.Context, record ProfileRecord
 // DeleteProfile removes a profile. A bot still bound to it makes the delete
 // ErrConflict; rebind the bot first.
 func (s *Store) DeleteProfile(ctx context.Context, tenantID, profileID uuid.UUID) error {
+	if s.identity != nil {
+		return s.identity.deleteProfile(ctx, tenantID, profileID)
+	}
 	if tenantID == uuid.Nil || profileID == uuid.Nil {
 		return invalidIdentity("delete profile", "tenant and profile ids are required")
 	}

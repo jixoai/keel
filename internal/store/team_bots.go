@@ -39,6 +39,9 @@ type TeamBotRecord struct {
 
 // CreateTeamBot inserts a TeamBot. A duplicate handle is ErrConflict.
 func (s *Store) CreateTeamBot(ctx context.Context, record TeamBotRecord) (TeamBotRecord, error) {
+	if s.identity != nil {
+		return s.identity.createTeamBot(ctx, record)
+	}
 	if err := validateTeamBotRecord(record); err != nil {
 		return TeamBotRecord{}, err
 	}
@@ -60,6 +63,9 @@ func (s *Store) CreateTeamBot(ctx context.Context, record TeamBotRecord) (TeamBo
 // transaction. The owner is the creating account; TeamBot is a resource, never
 // a permission subject (L12).
 func (s *Store) CreateTeamBotWithOwner(ctx context.Context, record TeamBotRecord, ownerAccountID, createdBy uuid.UUID) (TeamBotRecord, error) {
+	if s.identity != nil {
+		return s.identity.createTeamBotWithOwner(ctx, record, ownerAccountID, createdBy)
+	}
 	if err := validateTeamBotRecord(record); err != nil {
 		return TeamBotRecord{}, err
 	}
@@ -100,6 +106,9 @@ func (s *Store) CreateTeamBotWithOwner(ctx context.Context, record TeamBotRecord
 
 // GetTeamBot reads one TeamBot. Another tenant's team is ErrNotFound.
 func (s *Store) GetTeamBot(ctx context.Context, tenantID uuid.UUID, teamBotID string) (TeamBotRecord, error) {
+	if s.identity != nil {
+		return s.identity.getTeamBot(ctx, tenantID, teamBotID)
+	}
 	teamBotID = strings.TrimSpace(teamBotID)
 	if tenantID == uuid.Nil || teamBotID == "" {
 		return TeamBotRecord{}, invalidIdentity("get team bot", "tenant and team bot ids are required")
@@ -117,6 +126,9 @@ func (s *Store) GetTeamBot(ctx context.Context, tenantID uuid.UUID, teamBotID st
 // ListTeamBots returns up to limit TeamBots ordered by handle. Archived teams
 // are excluded unless includeArchived is true.
 func (s *Store) ListTeamBots(ctx context.Context, tenantID uuid.UUID, includeArchived bool, limit int) ([]TeamBotRecord, error) {
+	if s.identity != nil {
+		return s.identity.listTeamBots(ctx, tenantID, includeArchived, limit)
+	}
 	if tenantID == uuid.Nil {
 		return nil, invalidIdentity("list team bots", "tenant id is required")
 	}
@@ -149,6 +161,9 @@ func (s *Store) ListTeamBots(ctx context.Context, tenantID uuid.UUID, includeArc
 // revision moved is ErrConflict; a missing/foreign row is ErrNotFound. An
 // archived team can be updated but not unarchived by this call.
 func (s *Store) UpdateTeamBot(ctx context.Context, record TeamBotRecord, expectedRevision int64) (TeamBotRecord, error) {
+	if s.identity != nil {
+		return s.identity.updateTeamBot(ctx, record, expectedRevision)
+	}
 	if err := validateTeamBotRecord(record); err != nil {
 		return TeamBotRecord{}, err
 	}
@@ -178,6 +193,9 @@ func (s *Store) UpdateTeamBot(ctx context.Context, record TeamBotRecord, expecte
 // lifecycle write, not a content edit: the revision and content hash do not
 // move (the hash covers content only).
 func (s *Store) ArchiveTeamBot(ctx context.Context, tenantID uuid.UUID, teamBotID string) error {
+	if s.identity != nil {
+		return s.identity.archiveTeamBot(ctx, tenantID, teamBotID)
+	}
 	teamBotID = strings.TrimSpace(teamBotID)
 	if tenantID == uuid.Nil || teamBotID == "" {
 		return invalidIdentity("archive team bot", "tenant and team bot ids are required")

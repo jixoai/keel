@@ -44,6 +44,9 @@ type BotRecord struct {
 // missing Profile (the composite FK is tenant-consistent). created=false is not
 // an outcome: a create that does not insert is always an error.
 func (s *Store) CreateBot(ctx context.Context, record BotRecord) (BotRecord, error) {
+	if s.identity != nil {
+		return s.identity.createBot(ctx, record)
+	}
 	if err := validateBotRecord(record); err != nil {
 		return BotRecord{}, err
 	}
@@ -66,6 +69,9 @@ func (s *Store) CreateBot(ctx context.Context, record BotRecord) (BotRecord, err
 // relation is what single-resource Bot routes authorize against. A failure
 // leaves neither row behind, so no Bot can exist without an owner.
 func (s *Store) CreateBotWithOwner(ctx context.Context, record BotRecord, ownerAccountID, createdBy uuid.UUID) (BotRecord, error) {
+	if s.identity != nil {
+		return s.identity.createBotWithOwner(ctx, record, ownerAccountID, createdBy)
+	}
 	if err := validateBotRecord(record); err != nil {
 		return BotRecord{}, err
 	}
@@ -120,6 +126,9 @@ func (s *Store) CreateBotWithOwner(ctx context.Context, record BotRecord, ownerA
 // zero when the Profile did not change. A stale CAS or a relation failure rolls
 // the whole write back, so the Bot never reports a new owner it does not have.
 func (s *Store) UpdateBotWithOwner(ctx context.Context, record BotRecord, expectedArchived bool, newOwner, oldOwner, actor uuid.UUID) (BotRecord, error) {
+	if s.identity != nil {
+		return s.identity.updateBotWithOwner(ctx, record, expectedArchived, newOwner, oldOwner, actor)
+	}
 	if err := validateBotRecord(record); err != nil {
 		return BotRecord{}, err
 	}
@@ -191,6 +200,9 @@ func (s *Store) UpdateBotWithOwner(ctx context.Context, record BotRecord, expect
 
 // GetBot reads one bot. Another tenant's bot is ErrNotFound.
 func (s *Store) GetBot(ctx context.Context, tenantID uuid.UUID, botID string) (BotRecord, error) {
+	if s.identity != nil {
+		return s.identity.getBot(ctx, tenantID, botID)
+	}
 	botID = strings.TrimSpace(botID)
 	if tenantID == uuid.Nil || botID == "" {
 		return BotRecord{}, invalidIdentity("get bot", "tenant and bot ids are required")
@@ -208,6 +220,9 @@ func (s *Store) GetBot(ctx context.Context, tenantID uuid.UUID, botID string) (B
 // ListBots returns up to limit bots ordered by handle. Archived bots are
 // excluded unless includeArchived is true.
 func (s *Store) ListBots(ctx context.Context, tenantID uuid.UUID, includeArchived bool, limit int) ([]BotRecord, error) {
+	if s.identity != nil {
+		return s.identity.listBots(ctx, tenantID, includeArchived, limit)
+	}
 	if tenantID == uuid.Nil {
 		return nil, invalidIdentity("list bots", "tenant id is required")
 	}
@@ -242,6 +257,9 @@ func (s *Store) ListBots(ctx context.Context, tenantID uuid.UUID, includeArchive
 // through this call but never unarchived by it; ArchiveBot is the one-way
 // lifecycle write.
 func (s *Store) UpdateBot(ctx context.Context, record BotRecord, expectedArchived bool) (BotRecord, error) {
+	if s.identity != nil {
+		return s.identity.updateBot(ctx, record, expectedArchived)
+	}
 	if err := validateBotRecord(record); err != nil {
 		return BotRecord{}, err
 	}
@@ -273,6 +291,9 @@ func (s *Store) UpdateBot(ctx context.Context, record BotRecord, expectedArchive
 // archived bot reports success. Existing sessions are kept; new sessions are
 // A4's rule.
 func (s *Store) ArchiveBot(ctx context.Context, tenantID uuid.UUID, botID string) error {
+	if s.identity != nil {
+		return s.identity.archiveBot(ctx, tenantID, botID)
+	}
 	botID = strings.TrimSpace(botID)
 	if tenantID == uuid.Nil || botID == "" {
 		return invalidIdentity("archive bot", "tenant and bot ids are required")
@@ -361,6 +382,9 @@ type ProviderReference struct {
 // protection. An archived Bot still counts: it is restorable and its next
 // session would resolve the missing provider.
 func (s *Store) ProvidersReferencingProvider(ctx context.Context, tenantID uuid.UUID, providerID string) ([]ProviderReference, error) {
+	if s.identity != nil {
+		return s.identity.providersReferencingProvider(ctx, tenantID, providerID)
+	}
 	rows, err := s.pool.Query(ctx,
 		`SELECT 'bot', bot_id, name, 'defaultModel'
 		   FROM bots

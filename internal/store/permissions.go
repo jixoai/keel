@@ -89,6 +89,9 @@ func ValidPermissionSubject(subjectType string) bool {
 // CreatePermissionGroup inserts a group. A duplicate id or name (case folded)
 // is ErrConflict.
 func (s *Store) CreatePermissionGroup(ctx context.Context, record PermissionGroupRecord) (PermissionGroupRecord, error) {
+	if s.identity != nil {
+		return s.identity.createPermissionGroup(ctx, record)
+	}
 	if err := validatePermissionGroupRecord(record); err != nil {
 		return PermissionGroupRecord{}, err
 	}
@@ -105,6 +108,9 @@ func (s *Store) CreatePermissionGroup(ctx context.Context, record PermissionGrou
 
 // GetPermissionGroup reads one group.
 func (s *Store) GetPermissionGroup(ctx context.Context, tenantID, groupID uuid.UUID) (PermissionGroupRecord, error) {
+	if s.identity != nil {
+		return s.identity.getPermissionGroup(ctx, tenantID, groupID)
+	}
 	record, err := scanPermissionGroupRow(s.pool.QueryRow(ctx,
 		`SELECT tenant_id, group_id, name, builtin, created_at, updated_at
 		   FROM permission_groups WHERE tenant_id = $1 AND group_id = $2`, tenantID, groupID))
@@ -116,6 +122,9 @@ func (s *Store) GetPermissionGroup(ctx context.Context, tenantID, groupID uuid.U
 
 // ListPermissionGroups returns up to limit groups ordered by name.
 func (s *Store) ListPermissionGroups(ctx context.Context, tenantID uuid.UUID, limit int) ([]PermissionGroupRecord, error) {
+	if s.identity != nil {
+		return s.identity.listPermissionGroups(ctx, tenantID, limit)
+	}
 	if tenantID == uuid.Nil {
 		return nil, invalidIdentity("list permission groups", "tenant id is required")
 	}
@@ -144,6 +153,9 @@ func (s *Store) ListPermissionGroups(ctx context.Context, tenantID uuid.UUID, li
 
 // RenamePermissionGroup changes a group's display name.
 func (s *Store) RenamePermissionGroup(ctx context.Context, tenantID, groupID uuid.UUID, name string) (PermissionGroupRecord, error) {
+	if s.identity != nil {
+		return s.identity.renamePermissionGroup(ctx, tenantID, groupID, name)
+	}
 	name = strings.TrimSpace(name)
 	if tenantID == uuid.Nil || groupID == uuid.Nil || name == "" {
 		return PermissionGroupRecord{}, invalidIdentity("rename permission group", "tenant, group and name are required")
@@ -162,6 +174,9 @@ func (s *Store) RenamePermissionGroup(ctx context.Context, tenantID, groupID uui
 // DeletePermissionGroup removes a group; its memberships and group grants are
 // deleted by the ON DELETE CASCADE foreign keys.
 func (s *Store) DeletePermissionGroup(ctx context.Context, tenantID, groupID uuid.UUID) error {
+	if s.identity != nil {
+		return s.identity.deletePermissionGroup(ctx, tenantID, groupID)
+	}
 	if tenantID == uuid.Nil || groupID == uuid.Nil {
 		return invalidIdentity("delete permission group", "tenant and group ids are required")
 	}
@@ -177,6 +192,9 @@ func (s *Store) DeletePermissionGroup(ctx context.Context, tenantID, groupID uui
 // membership already existed (idempotent); a missing group/account is
 // ErrConflict.
 func (s *Store) AddPermissionGroupMember(ctx context.Context, tenantID, groupID, accountID, addedBy uuid.UUID) (bool, error) {
+	if s.identity != nil {
+		return s.identity.addPermissionGroupMember(ctx, tenantID, groupID, accountID, addedBy)
+	}
 	if tenantID == uuid.Nil || groupID == uuid.Nil || accountID == uuid.Nil || addedBy == uuid.Nil {
 		return false, invalidIdentity("add permission group member", "tenant, group, account and added-by ids are required")
 	}
@@ -194,6 +212,9 @@ func (s *Store) AddPermissionGroupMember(ctx context.Context, tenantID, groupID,
 // RemovePermissionGroupMember removes a membership; an absent one is
 // ErrNotFound.
 func (s *Store) RemovePermissionGroupMember(ctx context.Context, tenantID, groupID, accountID uuid.UUID) error {
+	if s.identity != nil {
+		return s.identity.removePermissionGroupMember(ctx, tenantID, groupID, accountID)
+	}
 	if tenantID == uuid.Nil || groupID == uuid.Nil || accountID == uuid.Nil {
 		return invalidIdentity("remove permission group member", "tenant, group and account ids are required")
 	}
@@ -209,6 +230,9 @@ func (s *Store) RemovePermissionGroupMember(ctx context.Context, tenantID, group
 
 // ListPermissionGroupMembers returns up to limit memberships of one group.
 func (s *Store) ListPermissionGroupMembers(ctx context.Context, tenantID, groupID uuid.UUID, limit int) ([]PermissionGroupMemberRecord, error) {
+	if s.identity != nil {
+		return s.identity.listPermissionGroupMembers(ctx, tenantID, groupID, limit)
+	}
 	if tenantID == uuid.Nil || groupID == uuid.Nil {
 		return nil, invalidIdentity("list permission group members", "tenant and group ids are required")
 	}
@@ -240,6 +264,9 @@ func (s *Store) ListPermissionGroupMembers(ctx context.Context, tenantID, groupI
 // AddPermissionGroupGrant adds one (key, scope) grant to a group. created=false
 // means the exact pair already existed; a missing group is ErrConflict.
 func (s *Store) AddPermissionGroupGrant(ctx context.Context, tenantID, groupID uuid.UUID, permissionKey, scope string) (bool, error) {
+	if s.identity != nil {
+		return s.identity.addPermissionGroupGrant(ctx, tenantID, groupID, permissionKey, scope)
+	}
 	permissionKey = strings.TrimSpace(permissionKey)
 	if tenantID == uuid.Nil || groupID == uuid.Nil {
 		return false, invalidIdentity("add permission group grant", "tenant and group ids are required")
@@ -261,6 +288,9 @@ func (s *Store) AddPermissionGroupGrant(ctx context.Context, tenantID, groupID u
 // RemovePermissionGroupGrant removes one exact (key, scope) pair; an absent
 // pair is ErrNotFound.
 func (s *Store) RemovePermissionGroupGrant(ctx context.Context, tenantID, groupID uuid.UUID, permissionKey, scope string) error {
+	if s.identity != nil {
+		return s.identity.removePermissionGroupGrant(ctx, tenantID, groupID, permissionKey, scope)
+	}
 	permissionKey = strings.TrimSpace(permissionKey)
 	if tenantID == uuid.Nil || groupID == uuid.Nil {
 		return invalidIdentity("remove permission group grant", "tenant and group ids are required")
@@ -277,6 +307,9 @@ func (s *Store) RemovePermissionGroupGrant(ctx context.Context, tenantID, groupI
 
 // ListPermissionGroupGrants returns up to limit grants of one group.
 func (s *Store) ListPermissionGroupGrants(ctx context.Context, tenantID, groupID uuid.UUID, limit int) ([]PermissionGroupGrantRecord, error) {
+	if s.identity != nil {
+		return s.identity.listPermissionGroupGrants(ctx, tenantID, groupID, limit)
+	}
 	if tenantID == uuid.Nil || groupID == uuid.Nil {
 		return nil, invalidIdentity("list permission group grants", "tenant and group ids are required")
 	}
@@ -309,6 +342,9 @@ func (s *Store) ListPermissionGroupGrants(ctx context.Context, tenantID, groupID
 // (subject, key, scope) tuple twice is ErrConflict; a different scope for the
 // same key is a legal additional row (the union takes the maximum).
 func (s *Store) CreatePermissionGrant(ctx context.Context, record PermissionGrantRecord) (PermissionGrantRecord, error) {
+	if s.identity != nil {
+		return s.identity.createPermissionGrant(ctx, record)
+	}
 	record.PermissionKey = strings.TrimSpace(record.PermissionKey)
 	record.SubjectType = strings.TrimSpace(record.SubjectType)
 	switch {
@@ -345,6 +381,9 @@ func (s *Store) CreatePermissionGrant(ctx context.Context, record PermissionGran
 // because a dropped grant would make authorization depend on row order
 // (A4.2a §7: 直授读取 >500 报错).
 func (s *Store) ListPermissionGrants(ctx context.Context, tenantID uuid.UUID, subjectType string, subjectID uuid.UUID, limit int) ([]PermissionGrantRecord, error) {
+	if s.identity != nil {
+		return s.identity.listPermissionGrants(ctx, tenantID, subjectType, subjectID, limit)
+	}
 	subjectType = strings.TrimSpace(subjectType)
 	if tenantID == uuid.Nil || !ValidPermissionSubject(subjectType) || subjectID == uuid.Nil {
 		return nil, invalidIdentity("list permission grants", "tenant, subject type and subject id are required")
@@ -380,6 +419,9 @@ func (s *Store) ListPermissionGrants(ctx context.Context, tenantID uuid.UUID, su
 
 // DeletePermissionGrant removes one direct grant by id.
 func (s *Store) DeletePermissionGrant(ctx context.Context, tenantID, grantID uuid.UUID) error {
+	if s.identity != nil {
+		return s.identity.deletePermissionGrant(ctx, tenantID, grantID)
+	}
 	if tenantID == uuid.Nil || grantID == uuid.Nil {
 		return invalidIdentity("delete permission grant", "tenant and grant ids are required")
 	}

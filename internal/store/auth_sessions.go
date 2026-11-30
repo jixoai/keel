@@ -40,6 +40,9 @@ func (s AuthSession) Active(now time.Time) bool {
 // CreateAuthSession inserts one session. The caller minted the session id and
 // chose the expiry; this layer only persists the fact.
 func (s *Store) CreateAuthSession(ctx context.Context, record AuthSession) (AuthSession, error) {
+	if s.identity != nil {
+		return s.identity.createAuthSession(ctx, record)
+	}
 	if record.TenantID == uuid.Nil || record.SessionID == uuid.Nil || record.AccountID == uuid.Nil {
 		return AuthSession{}, invalidIdentity("create auth session", "tenant, session and account ids are required")
 	}
@@ -73,6 +76,9 @@ func (s *Store) CreateAuthSession(ctx context.Context, record AuthSession) (Auth
 // known. A missing row is ErrNotFound; the caller answers 401 and must not say
 // whether the session was unknown, expired or revoked.
 func (s *Store) GetAuthSessionByID(ctx context.Context, sessionID uuid.UUID) (AuthSession, error) {
+	if s.identity != nil {
+		return s.identity.getAuthSessionByID(ctx, sessionID)
+	}
 	if sessionID == uuid.Nil {
 		return AuthSession{}, invalidIdentity("get auth session", "session id is required")
 	}
@@ -88,6 +94,9 @@ func (s *Store) GetAuthSessionByID(ctx context.Context, sessionID uuid.UUID) (Au
 
 // GetAuthSession reads one session inside a tenant (management/diagnostics).
 func (s *Store) GetAuthSession(ctx context.Context, tenantID, sessionID uuid.UUID) (AuthSession, error) {
+	if s.identity != nil {
+		return s.identity.getAuthSession(ctx, tenantID, sessionID)
+	}
 	if tenantID == uuid.Nil || sessionID == uuid.Nil {
 		return AuthSession{}, invalidIdentity("get auth session", "tenant and session ids are required")
 	}
@@ -105,6 +114,9 @@ func (s *Store) GetAuthSession(ctx context.Context, tenantID, sessionID uuid.UUI
 // already-revoked session succeeds and keeps the first revocation time. A
 // session that does not exist in the tenant is ErrNotFound.
 func (s *Store) RevokeAuthSession(ctx context.Context, tenantID, sessionID uuid.UUID) error {
+	if s.identity != nil {
+		return s.identity.revokeAuthSession(ctx, tenantID, sessionID)
+	}
 	if tenantID == uuid.Nil || sessionID == uuid.Nil {
 		return invalidIdentity("revoke auth session", "tenant and session ids are required")
 	}
@@ -128,6 +140,9 @@ func (s *Store) RevokeAuthSession(ctx context.Context, tenantID, sessionID uuid.
 // calls this before answering, so the next request fails even if the client
 // still holds a cookie.
 func (s *Store) RevokeAuthSessionsForAccount(ctx context.Context, tenantID, accountID uuid.UUID) (int64, error) {
+	if s.identity != nil {
+		return s.identity.revokeAuthSessionsForAccount(ctx, tenantID, accountID)
+	}
 	if tenantID == uuid.Nil || accountID == uuid.Nil {
 		return 0, invalidIdentity("revoke account sessions", "tenant and account ids are required")
 	}
@@ -151,6 +166,9 @@ func revokeAccountSessions(ctx context.Context, q execer, tenantID, accountID uu
 // newest first. Revoked sessions are included so an operator can see history;
 // the bound is part of the contract (identityListLimit).
 func (s *Store) ListAuthSessionsForAccount(ctx context.Context, tenantID, accountID uuid.UUID, limit int) ([]AuthSession, error) {
+	if s.identity != nil {
+		return s.identity.listAuthSessionsForAccount(ctx, tenantID, accountID, limit)
+	}
 	if tenantID == uuid.Nil || accountID == uuid.Nil {
 		return nil, invalidIdentity("list auth sessions", "tenant and account ids are required")
 	}

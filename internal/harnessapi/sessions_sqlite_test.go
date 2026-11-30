@@ -2,11 +2,12 @@
 
 package harnessapi
 
-// The session list/search/export SQL is PostgreSQL-only. A SQLite store has a
+// The session search/export SQL is PostgreSQL-only. A SQLite store has a
 // non-nil ControlDB() (its control-file adapter), so the constructors must not
 // hand that handle to this SQL: the reads stay unconfigured and fail closed
-// with their historical errors. This is the slice boundary, not a lite session
-// implementation.
+// with their historical errors. The list projection DOES have a SQLite form
+// (sessions_sqlite.go) and is asserted to work here; search/export are the
+// remaining slice boundary.
 
 import (
 	"context"
@@ -40,9 +41,14 @@ func TestSessionReadsFailClosedOnSQLite(t *testing.T) {
 	if lister == nil {
 		t.Fatal("NewPGSessionLister returned nil for a SQLite store")
 	}
-	if _, err := lister.ListSessionSummaries(ctx, uuid.New(), 10, ""); err == nil ||
-		!strings.Contains(err.Error(), "session lister is not configured") {
-		t.Fatalf("list on SQLite = %v, want the unconfigured fail-closed error", err)
+	// The session list is a tenant-file projection on SQLite now: an unknown
+	// tenant has no file/rows and answers the same empty page PostgreSQL does.
+	page, err := lister.ListSessionSummaries(ctx, uuid.New(), 10, "")
+	if err != nil {
+		t.Fatalf("list on SQLite = %v, want an empty page", err)
+	}
+	if len(page.Sessions) != 0 {
+		t.Fatalf("list on SQLite = %+v, want no sessions", page.Sessions)
 	}
 
 	query := NewPGSessionQuery(st)

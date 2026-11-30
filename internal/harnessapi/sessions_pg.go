@@ -31,8 +31,9 @@ import (
 // is the request-path proof the spec asks for ("应用连接 MUST 是非 owner 角色，
 // 并在事务内设置 app.tenant_id"), not just a storage-seam demonstration.
 type PGSessionLister struct {
-	db    storage.DB
-	store *store.Store
+	db     storage.DB
+	store  *store.Store
+	sqlite bool
 }
 
 // NewPGSessionLister builds the production session lister over a store.
@@ -40,11 +41,16 @@ func NewPGSessionLister(st *store.Store) *PGSessionLister {
 	if st == nil {
 		return nil
 	}
-	var db storage.DB
-	if st.Backend() == store.BackendPostgres {
-		db = st.ControlDB()
+	switch st.Backend() {
+	case store.BackendPostgres:
+		return &PGSessionLister{db: st.ControlDB(), store: st}
+	case store.BackendSQLite:
+		// The tenant-file projection lives in sessions_sqlite.go; the
+		// PostgreSQL SQL must never run against the control file.
+		return &PGSessionLister{store: st, sqlite: true}
+	default:
+		return &PGSessionLister{store: st}
 	}
-	return &PGSessionLister{db: db, store: st}
 }
 
 // sessionSelect is the whole list projection in one round trip: the session
@@ -96,7 +102,13 @@ const sessionSelect = `SELECT s.session_id, s.created_at, s.updated_at,
 
 // ListSessionSummaries reads one page, newest activity first.
 func (l *PGSessionLister) ListSessionSummaries(ctx context.Context, tenantID uuid.UUID, limit int, after string) (SessionPage, error) {
-	if l == nil || l.db == nil {
+	if l == nil {
+		return SessionPage{}, fmt.Errorf("harnessapi: session lister is not configured")
+	}
+	if l.sqlite {
+		return l.listSessionSummariesSQLite(ctx, tenantID, limit, after)
+	}
+	if l.db == nil {
 		return SessionPage{}, fmt.Errorf("harnessapi: session lister is not configured")
 	}
 	if limit <= 0 || limit > maxSessionsLimit {

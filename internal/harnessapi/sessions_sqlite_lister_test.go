@@ -1,0 +1,124 @@
+//go:build sqlite
+
+package harnessapi
+
+// The SQLite session list projection: title from the first user message, owner
+// relation + account display name, shared flag, and keyset pagination over the
+// per-tenant file.
+
+import (
+	"context"
+	"encoding/json"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/jixoai/keel/internal/store"
+)
+
+func TestSQLiteSessionListJoinAndPagination(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Open(ctx, store.Config{
+		Backend: store.BackendSQLite,
+		DSN:     "sqlite:" + filepath.Join(t.TempDir(), "sessions.db"),
+	})
+	if err != nil {
+		t.Fatalf("open sqlite store: %v", err)
+	}
+	t.Cleanup(st.Close)
+	tenant, otherTenant := uuid.New(), uuid.New()
+	for _, id := range []uuid.UUID{tenant, otherTenant} {
+		if created, err := st.CreateTenantReport(ctx, id, "sessions-"+id.String()[:8]); err != nil || !created {
+			t.Fatalf("create tenant: created=%v err=%v", created, err)
+		}
+	}
+	owner, err := st.CreateAccount(ctx, store.AccountRecord{
+		TenantID: tenant, ID: uuid.New(), Username: "owner", DisplayName: "Owner Name", Kind: "human",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	viewer, err := st.CreateAccount(ctx, store.AccountRecord{
+		TenantID: tenant, ID: uuid.New(), Username: "viewer", DisplayName: "Viewer", Kind: "human",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var sessions []uuid.UUID
+	for i := 0; i < 3; i++ {
+		sessionID := uuid.New()
+		if err := st.CreateSession(ctx, tenant, sessionID); err != nil {
+			t.Fatalf("create session: %v", err)
+		}
+		payload, _ := json.Marshal(map[string]any{"text": "first user message " + sessionID.String()})
+		if _, err := st.AppendEvent(ctx, tenant, sessionID, "user.message", json.RawMessage(payload)); err != nil {
+			t.Fatalf("append event: %v", err)
+		}
+		if _, err := st.PutResourceRelation(ctx, store.ResourceRelation{
+			TenantID: tenant, ResourceType: "session", ResourceID: sessionID.String(),
+			Relation: store.RelationOwner, SubjectType: store.RelationSubjectAccount,
+			SubjectID: owner.ID.String(), CreatedBy: owner.ID,
+		}); err != nil {
+			t.Fatalf("owner relation: %v", err)
+		}
+		sessions = append(sessions, sessionID)
+		// Distinct updated_at values make the keyset order deterministic.
+		time.Sleep(2 * time.Millisecond)
+	}
+	if _, err := st.PutResourceRelation(ctx, store.ResourceRelation{
+		TenantID: tenant, ResourceType: "session", ResourceID: sessions[0].String(),
+		Relation: store.RelationViewer, SubjectType: store.RelationSubjectAccount,
+		SubjectID: viewer.ID.String(), CreatedBy: owner.ID,
+	}); err != nil {
+		t.Fatalf("viewer relation: %v", err)
+	}
+
+	lister := NewPGSessionLister(st)
+	page, err := lister.ListSessionSummaries(ctx, tenant, 10, "")
+	if err != nil {
+		t.Fatalf("list: %v", err)
+	}
+	if len(page.Sessions) != 3 {
+		t.Fatalf("sessions = %d, want 3", len(page.Sessions))
+	}
+	if page.Sessions[0].SessionID != sessions[2].String() {
+		t.Fatalf("newest session = %s, want %s", page.Sessions[0].SessionID, sessions[2])
+	}
+	var sawShared bool
+	for _, summary := range page.Sessions {
+		if summary.OwnerAccountID != owner.ID.String() || summary.OwnerDisplayName != "Owner Name" {
+			t.Fatalf("owner projection = %+v", summary)
+		}
+		if summary.Title == "" || summary.LastSeq != 1 {
+			t.Fatalf("title/seq = %+v", summary)
+		}
+		if summary.SessionID == sessions[0].String() {
+			sawShared = summary.Shared
+		}
+	}
+	if !sawShared {
+		t.Fatal("viewer relation did not mark the session shared")
+	}
+
+	// Keyset pagination: page one has the newest, page two the next, no overlap.
+	first, err := lister.ListSessionSummaries(ctx, tenant, 1, "")
+	if err != nil || len(first.Sessions) != 1 || !first.HasMore || first.NextCursor == "" {
+		t.Fatalf("first page = %+v err=%v", first, err)
+	}
+	second, err := lister.ListSessionSummaries(ctx, tenant, 1, first.NextCursor)
+	if err != nil || len(second.Sessions) != 1 || second.Sessions[0].SessionID == first.Sessions[0].SessionID {
+		t.Fatalf("second page = %+v err=%v", second, err)
+	}
+	if _, err := lister.ListSessionSummaries(ctx, tenant, 1, "not-a-cursor"); err == nil {
+		t.Fatal("malformed cursor was accepted")
+	}
+
+	// Tenant isolation: another tenant's file has no sessions.
+	other, err := lister.ListSessionSummaries(ctx, otherTenant, 10, "")
+	if err != nil || len(other.Sessions) != 0 {
+		t.Fatalf("other tenant = %+v err=%v", other, err)
+	}
+}

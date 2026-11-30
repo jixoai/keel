@@ -67,6 +67,9 @@ type ResourceRelation struct {
 // PutResourceRelation writes one tuple. created=false means the exact tuple
 // already existed (idempotent), not a failure.
 func (s *Store) PutResourceRelation(ctx context.Context, relation ResourceRelation) (bool, error) {
+	if s.identity != nil {
+		return s.identity.putResourceRelation(ctx, relation)
+	}
 	relation.ResourceType = strings.TrimSpace(relation.ResourceType)
 	relation.ResourceID = strings.TrimSpace(relation.ResourceID)
 	relation.Relation = strings.TrimSpace(relation.Relation)
@@ -92,6 +95,9 @@ func (s *Store) PutResourceRelation(ctx context.Context, relation ResourceRelati
 // DeleteResourceRelation removes one exact tuple. An absent tuple is
 // ErrNotFound.
 func (s *Store) DeleteResourceRelation(ctx context.Context, tenantID uuid.UUID, resourceType, resourceID, relation, subjectType, subjectID string) error {
+	if s.identity != nil {
+		return s.identity.deleteResourceRelation(ctx, tenantID, resourceType, resourceID, relation, subjectType, subjectID)
+	}
 	candidate := ResourceRelation{
 		TenantID:     tenantID,
 		ResourceType: strings.TrimSpace(resourceType),
@@ -130,6 +136,9 @@ func (s *Store) DeleteResourceRelation(ctx context.Context, tenantID uuid.UUID, 
 // owner. created=false means an existing relation was found; the caller keeps
 // whatever ACL it had.
 func (s *Store) PutResourceRelationIfOrphan(ctx context.Context, relation ResourceRelation, ancestorIDs []string) (bool, error) {
+	if s.identity != nil {
+		return s.identity.putResourceRelationIfOrphan(ctx, relation, ancestorIDs)
+	}
 	relation.ResourceType = strings.TrimSpace(relation.ResourceType)
 	relation.ResourceID = strings.TrimSpace(relation.ResourceID)
 	relation.Relation = strings.TrimSpace(relation.Relation)
@@ -185,6 +194,9 @@ func (s *Store) PutResourceRelationIfOrphan(ctx context.Context, relation Resour
 
 // HasResourceRelation reports whether one exact tuple exists.
 func (s *Store) HasResourceRelation(ctx context.Context, tenantID uuid.UUID, resourceType, resourceID, relation, subjectType, subjectID string) (bool, error) {
+	if s.identity != nil {
+		return s.identity.hasResourceRelation(ctx, tenantID, resourceType, resourceID, relation, subjectType, subjectID)
+	}
 	candidate := ResourceRelation{
 		TenantID:     tenantID,
 		ResourceType: strings.TrimSpace(resourceType),
@@ -213,6 +225,9 @@ func (s *Store) HasResourceRelation(ctx context.Context, tenantID uuid.UUID, res
 // ListResourceRelations returns up to limit tuples of one resource, ordered by
 // relation then subject.
 func (s *Store) ListResourceRelations(ctx context.Context, tenantID uuid.UUID, resourceType, resourceID string, limit int) ([]ResourceRelation, error) {
+	if s.identity != nil {
+		return s.identity.listResourceRelations(ctx, tenantID, resourceType, resourceID, limit)
+	}
 	resourceType = strings.TrimSpace(resourceType)
 	resourceID = strings.TrimSpace(resourceID)
 	if tenantID == uuid.Nil || resourceType == "" || resourceID == "" {
@@ -246,6 +261,9 @@ func (s *Store) ListResourceRelations(ctx context.Context, tenantID uuid.UUID, r
 // ListResourceRelationsForSubject returns up to limit tuples held by one
 // subject. An empty resourceType means every resource type.
 func (s *Store) ListResourceRelationsForSubject(ctx context.Context, tenantID uuid.UUID, subjectType, subjectID, resourceType string, limit int) ([]ResourceRelation, error) {
+	if s.identity != nil {
+		return s.identity.listResourceRelationsForSubject(ctx, tenantID, subjectType, subjectID, resourceType, limit)
+	}
 	subjectType = strings.TrimSpace(subjectType)
 	subjectID = strings.TrimSpace(subjectID)
 	resourceType = strings.TrimSpace(resourceType)
@@ -283,6 +301,9 @@ func (s *Store) ListResourceRelationsForSubject(ctx context.Context, tenantID uu
 // decides whether that is an error); a malformed stored subject is an error
 // rather than a silently dropped row.
 func (s *Store) ResourceOwnerAccounts(ctx context.Context, tenantID uuid.UUID, resourceType string, resourceIDs []string) (map[string]uuid.UUID, error) {
+	if s.identity != nil {
+		return s.identity.resourceOwnerAccounts(ctx, tenantID, resourceType, resourceIDs)
+	}
 	resourceType = strings.TrimSpace(resourceType)
 	ids := normalizedIDs(resourceIDs)
 	if tenantID == uuid.Nil || resourceType == "" {
@@ -323,6 +344,9 @@ func (s *Store) ResourceOwnerAccounts(ctx context.Context, tenantID uuid.UUID, r
 // ResourceRelationCounts counts the named relations on each resource, in one
 // query. It powers the "shared" badge on a list without a query per row.
 func (s *Store) ResourceRelationCounts(ctx context.Context, tenantID uuid.UUID, resourceType string, resourceIDs []string, relations []string) (map[string]int, error) {
+	if s.identity != nil {
+		return s.identity.resourceRelationCounts(ctx, tenantID, resourceType, resourceIDs, relations)
+	}
 	resourceType = strings.TrimSpace(resourceType)
 	ids := normalizedIDs(resourceIDs)
 	if tenantID == uuid.Nil || resourceType == "" {

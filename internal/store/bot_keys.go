@@ -44,6 +44,9 @@ func BotAPIKeyHash(plaintext string) []byte {
 // caller generated and returned the plaintext; this method never sees it.
 func (s *Store) CreateBotAPIKey(ctx context.Context, tenantID, keyID uuid.UUID, hash []byte,
 	prefix string, accountID uuid.UUID, botID, label string) (BotAPIKey, error) {
+	if s.identity != nil {
+		return s.identity.createBotAPIKey(ctx, tenantID, keyID, hash, prefix, accountID, botID, label)
+	}
 	prefix = strings.TrimSpace(prefix)
 	botID = strings.TrimSpace(botID)
 	label = strings.TrimSpace(label)
@@ -88,6 +91,9 @@ func (s *Store) CreateBotAPIKey(ctx context.Context, tenantID, keyID uuid.UUID, 
 // and must not leak which happened. A2 adds the account-disabled and
 // bot-archived checks; the store only answers "is this a live credential row?".
 func (s *Store) LookupBotAPIKey(ctx context.Context, hash []byte) (BotAPIKey, error) {
+	if s.identity != nil {
+		return s.identity.lookupBotAPIKey(ctx, hash)
+	}
 	if len(hash) != sha256.Size {
 		return BotAPIKey{}, invalidIdentity("lookup bot api key", "key hash must be %d bytes", sha256.Size)
 	}
@@ -105,6 +111,9 @@ func (s *Store) LookupBotAPIKey(ctx context.Context, hash []byte) (BotAPIKey, er
 // RevokeBotAPIKey marks a key revoked. It is idempotent: an already-revoked key
 // keeps its first revocation time and reports success.
 func (s *Store) RevokeBotAPIKey(ctx context.Context, tenantID, keyID uuid.UUID) error {
+	if s.identity != nil {
+		return s.identity.revokeBotAPIKey(ctx, tenantID, keyID)
+	}
 	if tenantID == uuid.Nil || keyID == uuid.Nil {
 		return invalidIdentity("revoke bot api key", "tenant and key ids are required")
 	}
@@ -126,6 +135,9 @@ func (s *Store) RevokeBotAPIKey(ctx context.Context, tenantID, keyID uuid.UUID) 
 // GetBotAPIKey reads one key's metadata without resolving the credential (the
 // management/list path).
 func (s *Store) GetBotAPIKey(ctx context.Context, tenantID, keyID uuid.UUID) (BotAPIKey, error) {
+	if s.identity != nil {
+		return s.identity.getBotAPIKey(ctx, tenantID, keyID)
+	}
 	if tenantID == uuid.Nil || keyID == uuid.Nil {
 		return BotAPIKey{}, invalidIdentity("get bot api key", "tenant and key ids are required")
 	}
@@ -142,6 +154,9 @@ func (s *Store) GetBotAPIKey(ctx context.Context, tenantID, keyID uuid.UUID) (Bo
 // TouchBotAPIKey records the last successful use. The write never moves the
 // timestamp backwards: a delayed call with an older timestamp is ignored.
 func (s *Store) TouchBotAPIKey(ctx context.Context, tenantID, keyID uuid.UUID, at time.Time) error {
+	if s.identity != nil {
+		return s.identity.touchBotAPIKey(ctx, tenantID, keyID, at)
+	}
 	if tenantID == uuid.Nil || keyID == uuid.Nil || at.IsZero() {
 		return invalidIdentity("touch bot api key", "tenant, key id and timestamp are required")
 	}
@@ -160,6 +175,9 @@ func (s *Store) TouchBotAPIKey(ctx context.Context, tenantID, keyID uuid.UUID, a
 // every bot of the tenant; revoked keys are included so management can see
 // them.
 func (s *Store) ListBotAPIKeys(ctx context.Context, tenantID uuid.UUID, botID string, limit int) ([]BotAPIKey, error) {
+	if s.identity != nil {
+		return s.identity.listBotAPIKeys(ctx, tenantID, botID, limit)
+	}
 	if tenantID == uuid.Nil {
 		return nil, invalidIdentity("list bot api keys", "tenant id is required")
 	}

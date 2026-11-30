@@ -880,8 +880,8 @@ func TestSQLiteUnsupportedFailsClosed(t *testing.T) {
 	if err := st.AddRefTx(ctx, nil, tenant, uuid.New(), session, 1); !errors.Is(err, ErrUnsupported) {
 		t.Fatalf("AddRefTx = %v, want ErrUnsupported", err)
 	}
-	if _, err := st.GetTenantQuota(ctx, tenant); !errors.Is(err, ErrUnsupported) {
-		t.Fatalf("GetTenantQuota = %v, want ErrUnsupported", err)
+	if quota, err := st.GetTenantQuota(ctx, tenant); err != nil || quota.Streams != 20 {
+		t.Fatalf("GetTenantQuota = %+v, %v; want the provisioned default quota", quota, err)
 	}
 	if _, err := st.ArchiveSession(ctx, tenant, session); !errors.Is(err, ErrUnsupported) {
 		t.Fatalf("ArchiveSession = %v, want ErrUnsupported", err)
@@ -892,11 +892,13 @@ func TestSQLiteUnsupportedFailsClosed(t *testing.T) {
 	if _, err := st.PruneCheckpoints(ctx, tenant, session, 1, time.Hour); !errors.Is(err, ErrUnsupported) {
 		t.Fatalf("PruneCheckpoints = %v, want ErrUnsupported", err)
 	}
+	// Identity writes are implemented on SQLite now; an unknown bot is a
+	// not-found, not the unported-domain refusal.
 	if err := st.CreateOwnedSession(ctx, SessionOwnership{
 		TenantID: tenant, SessionID: uuid.New(), BotID: "bot",
 		AccountID: uuid.New(), CreatedByAccountID: uuid.New(),
-	}); !errors.Is(err, ErrUnsupported) {
-		t.Fatalf("CreateOwnedSession = %v, want ErrUnsupported", err)
+	}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("CreateOwnedSession = %v, want ErrNotFound for an unknown bot", err)
 	}
 	if _, err := st.GetTenantConfig(ctx, tenant); !errors.Is(err, ErrUnsupported) {
 		t.Fatalf("GetTenantConfig = %v, want ErrUnsupported", err)

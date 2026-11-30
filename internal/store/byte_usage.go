@@ -171,6 +171,9 @@ type TenantQuota struct {
 // GetTenantQuota reads the quota row. A missing tenant is ErrNoTenant, so an
 // unknown tenant is a 404/401 rather than a zero quota that admits everything.
 func (s *Store) GetTenantQuota(ctx context.Context, tenantID uuid.UUID) (TenantQuota, error) {
+	if s.identity != nil {
+		return s.identity.getTenantQuota(ctx, tenantID)
+	}
 	var quota TenantQuota
 	err := s.pool.QueryRow(ctx,
 		`SELECT tenant_id, quota_streams, quota_bytes_per_sec, quota_storage_bytes
@@ -190,6 +193,9 @@ func (s *Store) GetTenantQuota(ctx context.Context, tenantID uuid.UUID) (TenantQ
 // are NOT here: they live in the tenant configuration document
 // (host.QuotaConfig) so there is exactly one quota vocabulary per dimension.
 func (s *Store) SetTenantQuota(ctx context.Context, tenantID uuid.UUID, streams int, bytesPerSec, storageBytes int64) error {
+	if s.identity != nil {
+		return s.identity.setTenantQuota(ctx, tenantID, streams, bytesPerSec, storageBytes)
+	}
 	if streams < 0 || bytesPerSec < 0 || storageBytes < 0 {
 		return errors.New("store: quota values must be >= 0")
 	}

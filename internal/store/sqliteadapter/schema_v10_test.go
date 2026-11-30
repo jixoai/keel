@@ -74,8 +74,8 @@ func TestTenantSchemaUpgradesFromV9ToV10(t *testing.T) {
 	if err := db.QueryRow(ctx, "PRAGMA user_version").Scan(&version); err != nil {
 		t.Fatal(err)
 	}
-	if version != tenantSpec.version || version != 10 {
-		t.Fatalf("user_version after upgrade = %d, want %d", version, 10)
+	if version != tenantSpec.version || version < 10 {
+		t.Fatalf("user_version after upgrade = %d, want %d (>= v10)", version, tenantSpec.version)
 	}
 	var ledger int64
 	if err := db.QueryRow(ctx, `SELECT count(*) FROM schema_migrations`).Scan(&ledger); err != nil {

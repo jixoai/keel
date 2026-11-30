@@ -59,6 +59,9 @@ type scaffoldTokenDetail struct {
 // never passed here: the CLI mints it, hashes it, prints it once and forgets it.
 func (s *Store) CreateBootstrapToken(ctx context.Context, tenantID uuid.UUID, tokenHash []byte,
 	expiresAt time.Time, actor string) (int64, error) {
+	if s.identity != nil {
+		return s.identity.createBootstrapToken(ctx, tenantID, tokenHash, expiresAt, actor)
+	}
 	if tenantID == uuid.Nil {
 		return 0, invalidIdentity("create bootstrap token", "tenant id is required")
 	}
@@ -91,6 +94,9 @@ func (s *Store) CreateBootstrapToken(ctx context.Context, tenantID uuid.UUID, to
 // replicas booting with the same env token converge on one event.
 func (s *Store) EnsureBootstrapToken(ctx context.Context, tenantID uuid.UUID, tokenHash []byte,
 	expiresAt time.Time, actor string) (bool, error) {
+	if s.identity != nil {
+		return s.identity.ensureBootstrapToken(ctx, tenantID, tokenHash, expiresAt, actor)
+	}
 	if tenantID == uuid.Nil || len(tokenHash) != 32 {
 		return false, invalidIdentity("ensure bootstrap token", "tenant and a 32-byte token hash are required")
 	}
@@ -118,6 +124,9 @@ func (s *Store) EnsureBootstrapToken(ctx context.Context, tenantID uuid.UUID, to
 // container restart does not leave the operator with an expired token.
 func (s *Store) EnsureLiveBootstrapToken(ctx context.Context, tenantID uuid.UUID, tokenHash []byte,
 	now time.Time, ttl time.Duration) (bool, error) {
+	if s.identity != nil {
+		return s.identity.ensureLiveBootstrapToken(ctx, tenantID, tokenHash, now, ttl)
+	}
 	if tenantID == uuid.Nil || len(tokenHash) != 32 {
 		return false, invalidIdentity("ensure live bootstrap token", "tenant and a 32-byte token hash are required")
 	}
@@ -141,6 +150,9 @@ func (s *Store) EnsureLiveBootstrapToken(ctx context.Context, tenantID uuid.UUID
 // exists. The CLI uses it to tell the operator a token is already outstanding
 // instead of silently minting a second one.
 func (s *Store) LiveBootstrapToken(ctx context.Context, tenantID uuid.UUID, now time.Time) (bool, error) {
+	if s.identity != nil {
+		return s.identity.liveBootstrapToken(ctx, tenantID, now)
+	}
 	if tenantID == uuid.Nil {
 		return false, invalidIdentity("live bootstrap token", "tenant id is required")
 	}
@@ -200,6 +212,9 @@ const (
 // early, read-only gate. State is distinguished so a replayed used token still
 // answers 401 rather than "already complete" (409).
 func (s *Store) BootstrapTokenState(ctx context.Context, tenantID uuid.UUID, tokenHash []byte, now time.Time) (BootstrapTokenState, error) {
+	if s.identity != nil {
+		return s.identity.bootstrapTokenState(ctx, tenantID, tokenHash, now)
+	}
 	if tenantID == uuid.Nil || len(tokenHash) != 32 {
 		return "", invalidIdentity("bootstrap token state", "tenant and a 32-byte token hash are required")
 	}
@@ -255,6 +270,9 @@ func (s *Store) BootstrapTokenState(ctx context.Context, tenantID uuid.UUID, tok
 // concurrent redemptions cannot both consume one token or both create the
 // first super admin.
 func (s *Store) BootstrapSuperAdmin(ctx context.Context, params BootstrapParams) (AccountRecord, error) {
+	if s.identity != nil {
+		return s.identity.bootstrapSuperAdmin(ctx, params)
+	}
 	username := strings.TrimSpace(params.Username)
 	displayName := strings.TrimSpace(params.DisplayName)
 	if displayName == "" {
@@ -416,6 +434,9 @@ func findBootstrapToken(ctx context.Context, tx storage.Tx, tenantID uuid.UUID, 
 // CreateAccountAudited inserts a human/bot/service account and its
 // account.created event in one transaction.
 func (s *Store) CreateAccountAudited(ctx context.Context, record AccountRecord, actor uuid.UUID) (AccountRecord, error) {
+	if s.identity != nil {
+		return s.identity.createAccountAudited(ctx, record, actor)
+	}
 	if err := validateAccountRecord(record); err != nil {
 		return AccountRecord{}, err
 	}
@@ -462,6 +483,9 @@ func (s *Store) CreateAccountAudited(ctx context.Context, record AccountRecord, 
 // performed the change then gets a fresh session; every older cookie is dead.
 func (s *Store) ChangeAccountPassword(ctx context.Context, tenantID, accountID uuid.UUID,
 	passwordHash string, actor uuid.UUID) (AccountRecord, error) {
+	if s.identity != nil {
+		return s.identity.changeAccountPassword(ctx, tenantID, accountID, passwordHash, actor)
+	}
 	if tenantID == uuid.Nil || accountID == uuid.Nil || strings.TrimSpace(passwordHash) == "" {
 		return AccountRecord{}, invalidIdentity("change password", "tenant, account and password hash are required")
 	}
@@ -504,6 +528,9 @@ func (s *Store) ChangeAccountPassword(ctx context.Context, tenantID, accountID u
 // require a change). It is deliberately not reachable over HTTP.
 func (s *Store) ResetAccountPassword(ctx context.Context, tenantID uuid.UUID, username,
 	passwordHash, actor string) (AccountRecord, error) {
+	if s.identity != nil {
+		return s.identity.resetAccountPassword(ctx, tenantID, uuid.Nil, username, passwordHash, uuid.Nil, "local-cli", strings.TrimSpace(actor))
+	}
 	username = strings.TrimSpace(username)
 	if tenantID == uuid.Nil || username == "" || strings.TrimSpace(passwordHash) == "" {
 		return AccountRecord{}, invalidIdentity("reset password", "tenant, username and password hash are required")
@@ -519,6 +546,9 @@ func (s *Store) ResetAccountPassword(ctx context.Context, tenantID uuid.UUID, us
 // in actor_account_id.
 func (s *Store) ResetAccountPasswordByID(ctx context.Context, tenantID, accountID uuid.UUID,
 	passwordHash string, actor uuid.UUID) (AccountRecord, error) {
+	if s.identity != nil {
+		return s.identity.resetAccountPassword(ctx, tenantID, accountID, "", passwordHash, actor, "admin", "")
+	}
 	if tenantID == uuid.Nil || accountID == uuid.Nil || strings.TrimSpace(passwordHash) == "" {
 		return AccountRecord{}, invalidIdentity("reset password", "tenant, account and password hash are required")
 	}
@@ -583,6 +613,9 @@ func (s *Store) resetAccountPassword(ctx context.Context, tenantID, accountID uu
 // only lifecycle write that could remove one.
 func (s *Store) DisableAccountAudited(ctx context.Context, tenantID, accountID, actor uuid.UUID,
 	disable bool, reason string) (AccountRecord, error) {
+	if s.identity != nil {
+		return s.identity.disableAccountAudited(ctx, tenantID, accountID, actor, disable, reason)
+	}
 	if tenantID == uuid.Nil || accountID == uuid.Nil {
 		return AccountRecord{}, invalidIdentity("disable account", "tenant and account ids are required")
 	}
