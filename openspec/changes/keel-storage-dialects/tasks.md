@@ -917,6 +917,13 @@
       linux/amd64 +0, arm64 +0; runtime linux/amd64 +0, arm64 +0; OK.
       The remaining 3.3 `*pgxpool.Pool` callers are untouched; 3.3 stays
       unchecked until they land.
+      **Progress (owner-bot seed, feat/owner-seed-storage):** the Owner Bot
+      bootstrap lookup moved from `st.Pool().Query` to
+      `Store.FirstSuperAdminAccount` (same oldest-enabled-super-admin SQL,
+      `ErrNotFound` → found=false). SQLite returns typed `ErrUnsupported`
+      because the identity tables are not part of the tenant-file schema yet;
+      commands still reject SQLite before this lookup. No pgx/Pool remains in
+      the owner-bot path.
 - [ ] 3.4 `keel serve --store sqlite` smoke: no PostgreSQL, readiness, session,
       event, board task, restart, cross-tenant tests.
 - [ ] 3.5 Record process RSS and document the lightweight profile limits.

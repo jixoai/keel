@@ -435,31 +435,7 @@ func sameStrings(left, right []string) bool {
 // firstSuperAdminAccount returns the oldest enabled super admin, used to seed
 // the Owner Bot on an auth=required deployment that bootstrapped earlier.
 func firstSuperAdminAccount(ctx context.Context, st *store.Store, tenantID uuid.UUID) (store.AccountRecord, bool, error) {
-	rows, err := st.Pool().Query(ctx,
-		`SELECT tenant_id, account_id, username, display_name, kind,
-		        COALESCE(password_hash, ''), is_super_admin, disabled_at,
-		        created_at, updated_at
-		   FROM accounts
-		  WHERE tenant_id = $1 AND is_super_admin AND disabled_at IS NULL
-		  ORDER BY created_at, account_id
-		  LIMIT 1`, tenantID)
-	if err != nil {
-		return store.AccountRecord{}, false, err
-	}
-	defer rows.Close()
-	if !rows.Next() {
-		return store.AccountRecord{}, false, rows.Err()
-	}
-	var record store.AccountRecord
-	if err := rows.Scan(&record.TenantID, &record.ID, &record.Username, &record.DisplayName,
-		&record.Kind, &record.PasswordHash, &record.IsSuperAdmin, &record.DisabledAt,
-		&record.CreatedAt, &record.UpdatedAt); err != nil {
-		return store.AccountRecord{}, false, err
-	}
-	if err := rows.Err(); err != nil {
-		return store.AccountRecord{}, false, err
-	}
-	return record, true, nil
+	return st.FirstSuperAdminAccount(ctx, tenantID)
 }
 
 // seedOwnerBotForBoot is the best-effort boot wrapper: a deployment without a

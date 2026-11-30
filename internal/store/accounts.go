@@ -10,6 +10,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -140,6 +141,32 @@ func (s *Store) ListAccounts(ctx context.Context, tenantID uuid.UUID, limit int)
 		return nil, identityWriteError("list accounts", err)
 	}
 	return out, nil
+}
+
+// FirstSuperAdminAccount returns the oldest enabled super admin of a tenant.
+// It is the Owner Bot's bootstrap lookup; a miss is (zero, false, nil).
+func (s *Store) FirstSuperAdminAccount(ctx context.Context, tenantID uuid.UUID) (AccountRecord, bool, error) {
+	if tenantID == uuid.Nil {
+		return AccountRecord{}, false, invalidIdentity("first super admin", "tenant id is required")
+	}
+	if s.sqlite != nil {
+		return AccountRecord{}, false, fmt.Errorf("%w: accounts are not implemented on SQLite", ErrUnsupported)
+	}
+	record, err := scanAccountRow(s.pool.QueryRow(ctx,
+		`SELECT tenant_id, account_id, username, display_name, kind,
+		        COALESCE(password_hash, ''), is_super_admin, disabled_at,
+		        created_at, updated_at
+		   FROM accounts
+		  WHERE tenant_id = $1 AND is_super_admin AND disabled_at IS NULL
+		  ORDER BY created_at, account_id
+		  LIMIT 1`, tenantID))
+	if errors.Is(err, ErrNotFound) {
+		return AccountRecord{}, false, nil
+	}
+	if err != nil {
+		return AccountRecord{}, false, identityWriteError("first super admin", err)
+	}
+	return record, true, nil
 }
 
 // UpdateAccountDisplayName updates the display name. Username (login identity)

@@ -315,11 +315,11 @@ func (s *Store) Close() {
 func (s *Store) CloseError() error { return s.closeErr }
 
 // Pool exposes the underlying PostgreSQL pool for the legacy callers that still
-// need pgx specifics (the SSE notify listener, the session search/list APIs,
-// the owner-bot seed and tests). It is a PostgreSQL-only escape
-// hatch and returns nil for a zero-value Store or a non-PostgreSQL backend;
-// those callers must not use it. Phase 2 replaces every caller with a contract
-// port (or a capability-gated PostgreSQL branch) and deletes this method.
+// need pgx specifics (the SSE notify listener, the session search/list APIs and
+// tests). It is a PostgreSQL-only escape hatch and returns nil for a zero-value
+// Store or a non-PostgreSQL backend; those callers must not use it. Phase 2
+// replaces every caller with a contract port (or a capability-gated PostgreSQL
+// branch) and deletes this method.
 func (s *Store) Pool() *pgxpool.Pool { return pgxPool(s.pool) }
 
 // Backend reports the dialect selected at Open. A zero-value Store that still
