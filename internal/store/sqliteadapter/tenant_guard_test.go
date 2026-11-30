@@ -1,17 +1,23 @@
 package sqliteadapter
 
-// Database-enforced tenant guard tests. They pin:
+// Attack-focused tests for the tenant_meta authority. They pin:
 //
-//   - an unscoped write to a tenant table aborts (missing scope fails closed);
-//   - a transaction scoped to tenant A cannot INSERT/UPDATE/DELETE tenant B's
-//     row, and tenant B's row is unchanged;
-//   - the correct tenant succeeds;
-//   - UPDATE checks OLD too, so a row cannot be moved between tenants;
-//   - a reused pooled connection gets a fresh scope and commits with none;
-//   - triggers are installed at open and cover a table added after the first
-//     open (the "future placement/identity table" case), idempotently;
-//   - the control schema is outside the guard;
-//   - trigger overhead stays sane.
+//   - cross-tenant INSERT/UPDATE/DELETE aborts, including NULL tenant_id and
+//     rewriting tenant_id (OLD check);
+//   - tenant_meta is immutable: UPDATE/DELETE/INSERT-over-row and INSERT OR
+//     REPLACE are rejected by triggers, and the runtime authorizer denies
+//     tenant_meta writes, main-schema DDL, trigger replacement and
+//     PRAGMA writable_schema;
+//   - a wrong-file open fails before a pending migration runs (unchanged
+//     user_version, no rows);
+//   - INSERT OR REPLACE / UPDATE OR REPLACE fire DELETE triggers because
+//     recursive_triggers is on;
+//   - a nullable tenant_id or a tenant-owned virtual table fails closed with a
+//     typed error;
+//   - a replaced permissive trigger body is repaired on the next open;
+//   - a migration-created table is guarded before a same-migration backfill;
+//   - the legacy writable keel_scope table is dropped;
+//   - a panic leaves no partial guard state.
 
 import (
 	"context"
@@ -28,315 +34,137 @@ const (
 	guardTenantB = "22222222-2222-2222-2222-222222222222"
 )
 
-func openGuardedTenant(t *testing.T, path string) *DB {
+// openTenantAs opens (and on a fresh file pins) the tenant file.
+func openTenantAs(t *testing.T, path, tenantID string) *DB {
 	t.Helper()
-	db, err := Open(context.Background(), Config{
-		Path:   path,
-		Schema: TenantSchema,
-		// The store always names the tenant; adapter tests do too so the
-		// migration backfill scope is exercised.
-		TenantID: guardTenantA,
-	})
+	db, err := Open(context.Background(), Config{Path: path, Schema: TenantSchema, TenantID: tenantID})
 	if err != nil {
-		t.Fatalf("open guarded tenant %s: %v", path, err)
+		t.Fatalf("open tenant %s as %s: %v", path, tenantID, err)
 	}
 	return db
+}
+
+func openGuardedTenant(t *testing.T, path string) *DB {
+	t.Helper()
+	return openTenantAs(t, path, guardTenantA)
+}
+
+func rawOpen(t *testing.T, path string) *sql.DB {
+	t.Helper()
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatalf("open raw sqlite %s: %v", path, err)
+	}
+	return db
+}
+
+func rawExec(t *testing.T, path string, statements ...string) {
+	t.Helper()
+	db := rawOpen(t, path)
+	defer db.Close()
+	for _, statement := range statements {
+		if _, err := db.Exec(statement); err != nil {
+			t.Fatalf("raw exec %q: %v", statement, err)
+		}
+	}
+}
+
+func rawInt(t *testing.T, path, query string, args ...any) int64 {
+	t.Helper()
+	db := rawOpen(t, path)
+	defer db.Close()
+	var n int64
+	if err := db.QueryRow(query, args...).Scan(&n); err != nil {
+		t.Fatalf("raw query %q: %v", query, err)
+	}
+	return n
+}
+
+func rawText(t *testing.T, path, query string, args ...any) string {
+	t.Helper()
+	db := rawOpen(t, path)
+	defer db.Close()
+	var s string
+	if err := db.QueryRow(query, args...).Scan(&s); err != nil {
+		t.Fatalf("raw query %q: %v", query, err)
+	}
+	return s
+}
+
+// dropRowGuardTriggers removes the row guard triggers so a test can seed a
+// legacy foreign-tenant row or a replaced trigger body. tenant_meta triggers
+// are intentionally left in place unless dropTenantMetaTriggers is used too.
+func dropRowGuardTriggers(t *testing.T, path string) {
+	t.Helper()
+	db := rawOpen(t, path)
+	defer db.Close()
+	rows, err := db.Query(`SELECT name FROM sqlite_schema WHERE type = 'trigger' AND name GLOB 'keel_guard_*'`)
+	if err != nil {
+		t.Fatalf("list guard triggers: %v", err)
+	}
+	var names []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			t.Fatalf("scan guard trigger: %v", err)
+		}
+		names = append(names, name)
+	}
+	if err := rows.Close(); err != nil {
+		t.Fatalf("close guard trigger rows: %v", err)
+	}
+	for _, name := range names {
+		if _, err := db.Exec(`DROP TRIGGER IF EXISTS "` + name + `"`); err != nil {
+			t.Fatalf("drop guard trigger %s: %v", name, err)
+		}
+	}
+}
+
+func dropTenantMetaTriggers(t *testing.T, path string) {
+	t.Helper()
+	db := rawOpen(t, path)
+	defer db.Close()
+	for _, name := range []string{"keel_tenant_meta_insert", "keel_tenant_meta_update", "keel_tenant_meta_delete"} {
+		if _, err := db.Exec(`DROP TRIGGER IF EXISTS "` + name + `"`); err != nil {
+			t.Fatalf("drop %s: %v", name, err)
+		}
+	}
 }
 
 func countGuardTriggers(t *testing.T, db *DB, table string) int64 {
 	t.Helper()
 	var n int64
 	if err := db.QueryRow(context.Background(),
-		`SELECT count(*) FROM sqlite_schema WHERE type = 'trigger' AND tbl_name = ? AND name LIKE 'keel_guard_%'`,
+		`SELECT count(*) FROM sqlite_schema WHERE type = 'trigger' AND tbl_name = ? AND name GLOB 'keel_guard_*'`,
 		table).Scan(&n); err != nil {
 		t.Fatalf("count guard triggers on %s: %v", table, err)
 	}
 	return n
 }
 
-func requireMismatch(t *testing.T, what string, err error) {
+func requireGuardReject(t *testing.T, what string, err error) {
 	t.Helper()
 	if err == nil {
-		t.Fatalf("%s succeeded, want a tenant scope mismatch", what)
+		t.Fatalf("%s succeeded, want a tenant guard rejection", what)
 	}
-	if !strings.Contains(err.Error(), tenantScopeMismatch) {
-		t.Fatalf("%s = %v, want %q", what, err, tenantScopeMismatch)
-	}
-}
-
-// TestBeginTenantRequiresTenantID pins the fail-closed adapter entry point: an
-// empty tenant cannot scope a transaction, and the failed begin leaves no open
-// transaction behind.
-func TestBeginTenantRequiresTenantID(t *testing.T) {
-	ctx := context.Background()
-	db := openGuardedTenant(t, filepath.Join(t.TempDir(), "guard-empty-tenant.db"))
-	defer db.Close()
-	if _, err := db.BeginTenant(ctx, "   "); !errors.Is(err, ErrTenantScopeRequired) {
-		t.Fatalf("BeginTenant with an empty tenant = %v, want ErrTenantScopeRequired", err)
-	}
-	// The pool still works after the rejected begin.
-	tx, err := db.BeginTenant(ctx, guardTenantA)
-	if err != nil {
-		t.Fatalf("begin after rejected scope: %v", err)
-	}
-	if err := tx.Rollback(ctx); err != nil {
-		t.Fatalf("rollback: %v", err)
+	if !strings.Contains(err.Error(), tenantGuardRejectPrefix) {
+		t.Fatalf("%s = %v, want %q", what, err, tenantGuardRejectPrefix)
 	}
 }
 
-// TestTenantGuardRejectsCrossTenantWrites is the core enforcement test: the
-// trigger compares the row tenant with the transaction scope, not with the
-// callback's intent.
-func TestTenantGuardRejectsCrossTenantWrites(t *testing.T) {
-	ctx := context.Background()
-	db := openGuardedTenant(t, filepath.Join(t.TempDir(), "guard-cross.db"))
-	defer db.Close()
-
-	const sessionA = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
-	const sessionB = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
-
-	// Missing scope: a bare Exec has no transaction scope row, so even the
-	// correct tenant aborts. This proves absent scope is not permission.
-	_, err := db.Exec(ctx,
-		`INSERT INTO sessions (tenant_id, session_id) VALUES (?, ?)`, guardTenantA, sessionA)
-	requireMismatch(t, "unscoped insert", err)
-	var count int64
-	if err := db.QueryRow(ctx, `SELECT count(*) FROM sessions`).Scan(&count); err != nil {
-		t.Fatalf("count sessions: %v", err)
+func requireNotAuthorized(t *testing.T, what string, err error) {
+	t.Helper()
+	if err == nil {
+		t.Fatalf("%s succeeded, want an authorizer denial", what)
 	}
-	if count != 0 {
-		t.Fatalf("unscoped insert left %d row(s), want 0", count)
-	}
-
-	// Correct tenant succeeds inside a scoped transaction.
-	tx, err := db.BeginTenant(ctx, guardTenantA)
-	if err != nil {
-		t.Fatalf("begin tenant A: %v", err)
-	}
-	if _, err := tx.Exec(ctx,
-		`INSERT INTO sessions (tenant_id, session_id) VALUES (?, ?)`, guardTenantA, sessionA); err != nil {
-		t.Fatalf("scoped insert for tenant A: %v", err)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		t.Fatalf("commit tenant A insert: %v", err)
-	}
-
-	// Cross-tenant INSERT: scope A, row B.
-	tx, err = db.BeginTenant(ctx, guardTenantA)
-	if err != nil {
-		t.Fatalf("begin tenant A: %v", err)
-	}
-	_, err = tx.Exec(ctx,
-		`INSERT INTO sessions (tenant_id, session_id) VALUES (?, ?)`, guardTenantB, sessionB)
-	requireMismatch(t, "cross-tenant insert", err)
-	if err := tx.Rollback(ctx); err != nil {
-		t.Fatalf("rollback cross insert: %v", err)
-	}
-
-	// Seed a B row through a B-scoped transaction. The file guard allows it
-	// because the scope says B; the store never does this (its pool pins the
-	// file identity), but the trigger test needs a foreign row to attack.
-	tx, err = db.BeginTenant(ctx, guardTenantB)
-	if err != nil {
-		t.Fatalf("begin tenant B: %v", err)
-	}
-	if _, err := tx.Exec(ctx,
-		`INSERT INTO sessions (tenant_id, session_id) VALUES (?, ?)`, guardTenantB, sessionB); err != nil {
-		t.Fatalf("seed tenant B row: %v", err)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		t.Fatalf("commit tenant B row: %v", err)
-	}
-
-	// Cross-tenant UPDATE and DELETE under scope A.
-	tx, err = db.BeginTenant(ctx, guardTenantA)
-	if err != nil {
-		t.Fatalf("begin tenant A: %v", err)
-	}
-	_, err = tx.Exec(ctx,
-		`UPDATE sessions SET state = 'hijacked' WHERE tenant_id = ? AND session_id = ?`,
-		guardTenantB, sessionB)
-	requireMismatch(t, "cross-tenant update", err)
-	// Moving a foreign row into the scope tenant is still a cross-tenant
-	// update: NEW matches the scope but OLD does not.
-	_, err = tx.Exec(ctx,
-		`UPDATE sessions SET tenant_id = ? WHERE tenant_id = ? AND session_id = ?`,
-		guardTenantA, guardTenantB, sessionB)
-	requireMismatch(t, "cross-tenant tenant_id rewrite", err)
-	_, err = tx.Exec(ctx,
-		`DELETE FROM sessions WHERE tenant_id = ? AND session_id = ?`, guardTenantB, sessionB)
-	requireMismatch(t, "cross-tenant delete", err)
-	if err := tx.Rollback(ctx); err != nil {
-		t.Fatalf("rollback cross update/delete: %v", err)
-	}
-
-	// B's row is unchanged.
-	var state string
-	if err := db.QueryRow(ctx,
-		`SELECT state FROM sessions WHERE tenant_id = ? AND session_id = ?`,
-		guardTenantB, sessionB).Scan(&state); err != nil {
-		t.Fatalf("read tenant B row: %v", err)
-	}
-	if state != "active" {
-		t.Fatalf("tenant B row state = %q, want active", state)
-	}
-
-	// The correct tenant can still update and delete its own row.
-	tx, err = db.BeginTenant(ctx, guardTenantA)
-	if err != nil {
-		t.Fatalf("begin tenant A: %v", err)
-	}
-	if _, err := tx.Exec(ctx,
-		`UPDATE sessions SET state = 'archived' WHERE tenant_id = ? AND session_id = ?`,
-		guardTenantA, sessionA); err != nil {
-		t.Fatalf("own update: %v", err)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		t.Fatalf("commit own update: %v", err)
-	}
-	tx, err = db.BeginTenant(ctx, guardTenantA)
-	if err != nil {
-		t.Fatalf("begin tenant A: %v", err)
-	}
-	if _, err := tx.Exec(ctx,
-		`DELETE FROM sessions WHERE tenant_id = ? AND session_id = ?`, guardTenantA, sessionA); err != nil {
-		t.Fatalf("own delete: %v", err)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		t.Fatalf("commit own delete: %v", err)
-	}
-}
-
-// TestTenantScopeIsPerTransactionOnReusedConnection pins the pooled-connection
-// requirement: MaxOpenConns=1 forces the second transaction onto the same
-// physical connection, and it must still observe only its own scope. Commit
-// leaves no scope behind.
-func TestTenantScopeIsPerTransactionOnReusedConnection(t *testing.T) {
-	ctx := context.Background()
-	path := filepath.Join(t.TempDir(), "guard-reuse.db")
-	db, err := Open(ctx, Config{
-		Path:         path,
-		Schema:       TenantSchema,
-		TenantID:     guardTenantA,
-		MaxOpenConns: 1,
-	})
-	if err != nil {
-		t.Fatalf("open: %v", err)
-	}
-	defer db.Close()
-
-	const sessionA = "cccccccc-cccc-cccc-cccc-cccccccccccc"
-	const sessionB = "dddddddd-dddd-dddd-dddd-dddddddddddd"
-
-	tx, err := db.BeginTenant(ctx, guardTenantA)
-	if err != nil {
-		t.Fatalf("begin tenant A: %v", err)
-	}
-	if _, err := tx.Exec(ctx,
-		`INSERT INTO sessions (tenant_id, session_id) VALUES (?, ?)`, guardTenantA, sessionA); err != nil {
-		t.Fatalf("tenant A insert: %v", err)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		t.Fatalf("commit tenant A: %v", err)
-	}
-
-	// The committed file carries no scope, so an unscoped write fails closed.
-	var scopeRows int64
-	if err := db.QueryRow(ctx, `SELECT count(*) FROM keel_scope`).Scan(&scopeRows); err != nil {
-		t.Fatalf("read scope after commit: %v", err)
-	}
-	if scopeRows != 0 {
-		t.Fatalf("scope rows after commit = %d, want 0", scopeRows)
-	}
-
-	// Same connection, new transaction, different tenant.
-	tx, err = db.BeginTenant(ctx, guardTenantB)
-	if err != nil {
-		t.Fatalf("begin tenant B: %v", err)
-	}
-	var scope string
-	if err := tx.QueryRow(ctx, `SELECT tenant_id FROM keel_scope LIMIT 1`).Scan(&scope); err != nil {
-		t.Fatalf("read fresh scope: %v", err)
-	}
-	if scope != guardTenantB {
-		t.Fatalf("fresh scope = %q, want %q", scope, guardTenantB)
-	}
-	if _, err := tx.Exec(ctx,
-		`INSERT INTO sessions (tenant_id, session_id) VALUES (?, ?)`, guardTenantB, sessionB); err != nil {
-		t.Fatalf("tenant B insert after reuse: %v", err)
-	}
-	_, err = tx.Exec(ctx,
-		`INSERT INTO sessions (tenant_id, session_id) VALUES (?, ?)`, guardTenantA, "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee")
-	requireMismatch(t, "tenant A insert in tenant B transaction", err)
-	if err := tx.Rollback(ctx); err != nil {
-		t.Fatalf("rollback tenant B: %v", err)
-	}
-	if err := db.QueryRow(ctx, `SELECT count(*) FROM keel_scope`).Scan(&scopeRows); err != nil {
-		t.Fatalf("read scope after rollback: %v", err)
-	}
-	if scopeRows != 0 {
-		t.Fatalf("scope rows after rollback = %d, want 0", scopeRows)
-	}
-}
-
-// TestTenantGuardCoversTablesAddedAfterOpen simulates a later migration that
-// adds a tenant-owned table: the table is created after the first open, and the
-// next open must install its triggers (no versioned guard migration exists).
-func TestTenantGuardCoversTablesAddedAfterOpen(t *testing.T) {
-	ctx := context.Background()
-	path := filepath.Join(t.TempDir(), "guard-dynamic.db")
-	db := openGuardedTenant(t, path)
-	if got := countGuardTriggers(t, db, "sessions"); got != 3 {
-		t.Fatalf("sessions guard triggers = %d, want 3", got)
-	}
-	// A table that did not exist when the guard first ran (the placement /
-	// identity future-table shape).
-	if _, err := db.Exec(ctx,
-		`CREATE TABLE placement_targets (
-			tenant_id TEXT NOT NULL,
-			target_id TEXT NOT NULL,
-			PRIMARY KEY (tenant_id, target_id)
-		)`); err != nil {
-		t.Fatalf("create future table: %v", err)
-	}
-	db.Close()
-
-	reopened := openGuardedTenant(t, path)
-	defer reopened.Close()
-	if got := countGuardTriggers(t, reopened, "placement_targets"); got != 3 {
-		t.Fatalf("placement_targets guard triggers after reopen = %d, want 3", got)
-	}
-	if got := countGuardTriggers(t, reopened, "sessions"); got != 3 {
-		t.Fatalf("sessions guard triggers after reopen = %d, want 3 (idempotent)", got)
-	}
-
-	tx, err := reopened.BeginTenant(ctx, guardTenantA)
-	if err != nil {
-		t.Fatalf("begin tenant A: %v", err)
-	}
-	_, err = tx.Exec(ctx,
-		`INSERT INTO placement_targets (tenant_id, target_id) VALUES (?, ?)`, guardTenantB, "target-b")
-	requireMismatch(t, "future table cross insert", err)
-	if err := tx.Rollback(ctx); err != nil {
-		t.Fatalf("rollback future table cross insert: %v", err)
-	}
-	tx, err = reopened.BeginTenant(ctx, guardTenantA)
-	if err != nil {
-		t.Fatalf("begin tenant A: %v", err)
-	}
-	if _, err := tx.Exec(ctx,
-		`INSERT INTO placement_targets (tenant_id, target_id) VALUES (?, ?)`, guardTenantA, "target-a"); err != nil {
-		t.Fatalf("future table own insert: %v", err)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		t.Fatalf("commit future table insert: %v", err)
+	if !strings.Contains(strings.ToLower(err.Error()), "not authorized") {
+		t.Fatalf("%s = %v, want a SQLite authorizer denial", what, err)
 	}
 }
 
 // withExtraTenantMigration temporarily appends one migration to the tenant
 // spec and restores the package spec when the returned function runs. Adapter
-// tests do not run in parallel, so this models "a later placement/identity
-// migration" without changing binary schema state permanently.
+// tests do not run in parallel, so this models a later schema migration.
 func withExtraTenantMigration(t *testing.T, statements ...string) func() {
 	t.Helper()
 	original := tenantSpec
@@ -348,162 +176,552 @@ func withExtraTenantMigration(t *testing.T, statements ...string) func() {
 	return func() { tenantSpec = original }
 }
 
-// TestTenantGuardMigrationBackfillUsesScope is the v9->v10 upgrade scenario:
-// triggers exist on the old tables, the new migration backfills a guarded table
-// with the tenant's scope, and the table added by the same migration is
-// guarded by the time Open returns.
-func TestTenantGuardMigrationBackfillUsesScope(t *testing.T) {
+// TestTenantGuardRejectsCrossTenantWrites is the core enforcement test. The
+// inserted row must name exactly the file's tenant_meta value.
+func TestTenantGuardRejectsCrossTenantWrites(t *testing.T) {
 	ctx := context.Background()
-	path := filepath.Join(t.TempDir(), "guard-migration.db")
-	// A v9 file with the guard already installed, like an existing tenant.
-	first := openGuardedTenant(t, path)
-	first.Close()
+	path := filepath.Join(t.TempDir(), "guard-cross.db")
+	db := openGuardedTenant(t, path)
 
+	const sessionA = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+	const sessionB = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
+
+	// The correct tenant works without any transaction-local scope: the
+	// authority is the file identity.
+	if _, err := db.Exec(ctx,
+		`INSERT INTO sessions (tenant_id, session_id) VALUES (?, ?)`, guardTenantA, sessionA); err != nil {
+		t.Fatalf("own-tenant insert: %v", err)
+	}
+	_, err := db.Exec(ctx,
+		`INSERT INTO sessions (tenant_id, session_id) VALUES (?, ?)`, guardTenantB, sessionB)
+	requireGuardReject(t, "cross-tenant insert", err)
+	_, err = db.Exec(ctx,
+		`INSERT INTO sessions (tenant_id, session_id) VALUES (NULL, ?)`, sessionB)
+	requireGuardReject(t, "NULL tenant insert", err)
+
+	// Seed a legacy B-labelled row in A's file by dropping the row triggers
+	// (raw SQL is outside the guarded connection). The next open restores them.
+	db.Close()
+	dropRowGuardTriggers(t, path)
+	rawExec(t, path,
+		`INSERT INTO sessions (tenant_id, session_id, state) VALUES ('`+guardTenantB+`', '`+sessionB+`', 'active')`)
+	db = openGuardedTenant(t, path)
+	defer db.Close()
+
+	_, err = db.Exec(ctx,
+		`UPDATE sessions SET state = 'hijacked' WHERE tenant_id = ? AND session_id = ?`, guardTenantB, sessionB)
+	requireGuardReject(t, "cross-tenant update", err)
+	_, err = db.Exec(ctx,
+		`UPDATE sessions SET tenant_id = ? WHERE tenant_id = ? AND session_id = ?`,
+		guardTenantA, guardTenantB, sessionB)
+	requireGuardReject(t, "cross-tenant tenant_id rewrite", err)
+	_, err = db.Exec(ctx,
+		`DELETE FROM sessions WHERE tenant_id = ? AND session_id = ?`, guardTenantB, sessionB)
+	requireGuardReject(t, "cross-tenant delete", err)
+
+	var state string
+	if err := db.QueryRow(ctx,
+		`SELECT state FROM sessions WHERE tenant_id = ? AND session_id = ?`, guardTenantB, sessionB).Scan(&state); err != nil {
+		t.Fatalf("read foreign row: %v", err)
+	}
+	if state != "active" {
+		t.Fatalf("foreign row state = %q, want active (unchanged)", state)
+	}
+
+	// Own-row update/delete still work.
+	if _, err := db.Exec(ctx,
+		`UPDATE sessions SET state = 'archived' WHERE tenant_id = ? AND session_id = ?`, guardTenantA, sessionA); err != nil {
+		t.Fatalf("own update: %v", err)
+	}
+	if _, err := db.Exec(ctx,
+		`DELETE FROM sessions WHERE tenant_id = ? AND session_id = ?`, guardTenantA, sessionA); err != nil {
+		t.Fatalf("own delete: %v", err)
+	}
+
+	// BeginTenant is the API-level identity assertion: asking for the wrong
+	// tenant fails before any statement runs.
+	if _, err := db.BeginTenant(ctx, guardTenantB); !errors.Is(err, ErrTenantIdentityMismatch) {
+		t.Fatalf("BeginTenant as the wrong tenant = %v, want ErrTenantIdentityMismatch", err)
+	}
+	tx, err := db.BeginTenant(ctx, guardTenantA)
+	if err != nil {
+		t.Fatalf("begin tenant A: %v", err)
+	}
+	_, err = tx.Exec(ctx,
+		`INSERT INTO sessions (tenant_id, session_id) VALUES (?, ?)`, guardTenantB, "cccccccc-cccc-cccc-cccc-cccccccccccc")
+	requireGuardReject(t, "cross-tenant insert in BeginTenant", err)
+	if err := tx.Rollback(ctx); err != nil {
+		t.Fatalf("rollback: %v", err)
+	}
+}
+
+// TestTenantGuardTenantMetaIsImmutable covers the authority itself: the
+// runtime authorizer denies writes/DDL, and the triggers stop a raw connection
+// that has no authorizer.
+func TestTenantGuardTenantMetaIsImmutable(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "guard-identity.db")
+	db := openGuardedTenant(t, path)
+
+	denied := []struct {
+		name string
+		sql  string
+	}{
+		{"update tenant_meta", `UPDATE tenant_meta SET tenant_id = '` + guardTenantB + `' WHERE id = 1`},
+		{"delete tenant_meta", `DELETE FROM tenant_meta WHERE id = 1`},
+		{"insert tenant_meta", `INSERT INTO tenant_meta (id, tenant_id) VALUES (1, '` + guardTenantB + `')`},
+		{"replace tenant_meta", `INSERT OR REPLACE INTO tenant_meta (id, tenant_id) VALUES (1, '` + guardTenantB + `')`},
+		{"drop tenant_meta", `DROP TABLE tenant_meta`},
+		{"drop guard trigger", `DROP TRIGGER keel_guard_sessions_insert`},
+		{"create guard trigger", `CREATE TRIGGER evil_guard BEFORE INSERT ON sessions BEGIN SELECT 1; END`},
+		{"create table", `CREATE TABLE evil_table (id INTEGER)`},
+		{"alter table", `ALTER TABLE sessions ADD COLUMN evil TEXT`},
+		{"writable_schema", `PRAGMA writable_schema = ON`},
+		{"disable recursive triggers", `PRAGMA recursive_triggers = 0`},
+	}
+	for _, attack := range denied {
+		_, err := db.Exec(ctx, attack.sql)
+		requireNotAuthorized(t, attack.name, err)
+	}
+	tx, err := db.BeginTenant(ctx, guardTenantA)
+	if err != nil {
+		t.Fatalf("begin tenant A: %v", err)
+	}
+	for _, attack := range denied {
+		_, err := tx.Exec(ctx, attack.sql)
+		requireNotAuthorized(t, attack.name+" in transaction", err)
+	}
+	if err := tx.Rollback(ctx); err != nil {
+		t.Fatalf("rollback: %v", err)
+	}
+
+	// The guard still rejects a foreign row after all attempts, and the
+	// REPLACE-critical recursive-triggers setting never changed.
+	var recursive int64
+	if err := db.QueryRow(ctx, `PRAGMA recursive_triggers`).Scan(&recursive); err != nil {
+		t.Fatalf("read recursive_triggers: %v", err)
+	}
+	if recursive != 1 {
+		t.Fatalf("recursive_triggers = %d after denial attempts, want 1", recursive)
+	}
+	if _, err := db.Exec(ctx,
+		`INSERT INTO sessions (tenant_id, session_id) VALUES (?, ?)`, guardTenantB, "dddddddd-dddd-dddd-dddd-dddddddddddd"); err == nil {
+		t.Fatal("cross-tenant insert succeeded after guard attacks")
+	}
+	db.Close()
+
+	// A raw connection has no authorizer, so it reaches the triggers.
+	raw := rawOpen(t, path)
+	defer raw.Close()
+	for _, statement := range []string{
+		`UPDATE tenant_meta SET tenant_id = '` + guardTenantB + `' WHERE id = 1`,
+		`DELETE FROM tenant_meta WHERE id = 1`,
+		`INSERT OR REPLACE INTO tenant_meta (id, tenant_id) VALUES (1, '` + guardTenantB + `')`,
+	} {
+		_, err := raw.ExecContext(ctx, statement)
+		if err == nil || !strings.Contains(err.Error(), tenantMetaImmutableMessage) {
+			t.Fatalf("raw %q = %v, want %q", statement, err, tenantMetaImmutableMessage)
+		}
+	}
+	var stored string
+	if err := raw.QueryRow(`SELECT tenant_id FROM tenant_meta WHERE id = 1`).Scan(&stored); err != nil {
+		t.Fatalf("read identity: %v", err)
+	}
+	if stored != guardTenantA {
+		t.Fatalf("tenant_meta = %q, want %q", stored, guardTenantA)
+	}
+}
+
+// TestTenantGuardWrongFileOpenFailsBeforeMigration seeds a file pinned to B
+// and opens it as A while a pending migration would write a row. The identity
+// check must fail before the migration; user_version and row counts stay put.
+func TestTenantGuardWrongFileOpenFailsBeforeMigration(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "guard-wrong-file.db")
+	seed := openTenantAs(t, path, guardTenantB)
+	seed.Close()
+	originalVersion := tenantSpec.version
+
+	restore := withExtraTenantMigration(t,
+		`INSERT INTO plugin_state (tenant_id, plugin_id, key, value)
+		 VALUES ('`+guardTenantA+`', 'migration', 'pending', 'yes')`)
+	defer restore()
+
+	_, err := Open(ctx, Config{Path: path, Schema: TenantSchema, TenantID: guardTenantA})
+	if !errors.Is(err, ErrTenantIdentityMismatch) {
+		t.Fatalf("wrong-file open = %v, want ErrTenantIdentityMismatch", err)
+	}
+	if !strings.Contains(err.Error(), "belongs to "+guardTenantB+"") {
+		t.Fatalf("wrong-file error = %v, want the pinned tenant named", err)
+	}
+	if got := rawInt(t, path, `PRAGMA user_version`); got != originalVersion {
+		t.Fatalf("user_version after rejected open = %d, want %d", got, originalVersion)
+	}
+	if got := rawInt(t, path, `SELECT count(*) FROM plugin_state`); got != 0 {
+		t.Fatalf("plugin_state rows after rejected open = %d, want 0", got)
+	}
+	if got := rawInt(t, path,
+		`SELECT count(*) FROM schema_migrations WHERE version = ?`, originalVersion+1); got != 0 {
+		t.Fatalf("pending migration ledger rows after rejected open = %d, want 0", got)
+	}
+	if got := rawText(t, path, `SELECT tenant_id FROM tenant_meta WHERE id = 1`); got != guardTenantB {
+		t.Fatalf("identity after rejected open = %q, want %q", got, guardTenantB)
+	}
+}
+
+// TestTenantGuardMissingOrAdoptableIdentity pins the initialized/uninitialized
+// distinction: an initialized file with no pin is refused unless the caller
+// explicitly says it is uninitialized, in which case the adapter pins.
+func TestTenantGuardMissingOrAdoptableIdentity(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "guard-missing-identity.db")
+	seed := openGuardedTenant(t, path)
+	seed.Close()
+	dropTenantMetaTriggers(t, path)
+	rawExec(t, path, `DELETE FROM tenant_meta`)
+
+	if _, err := Open(context.Background(), Config{Path: path, Schema: TenantSchema, TenantID: guardTenantA}); !errors.Is(err, ErrTenantIdentityMissing) {
+		t.Fatalf("initialized file without tenant_meta = %v, want ErrTenantIdentityMissing", err)
+	}
+	db, err := Open(context.Background(), Config{
+		Path: path, Schema: TenantSchema, TenantID: guardTenantA, InitializeTenant: true,
+	})
+	if err != nil {
+		t.Fatalf("uninitialized file should be pinnable: %v", err)
+	}
+	defer db.Close()
+	if got := rawText(t, path, `SELECT tenant_id FROM tenant_meta WHERE id = 1`); got != guardTenantA {
+		t.Fatalf("pinned identity = %q, want %q", got, guardTenantA)
+	}
+	if _, err := db.Exec(context.Background(),
+		`INSERT INTO sessions (tenant_id, session_id) VALUES (?, ?)`, guardTenantA, "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee"); err != nil {
+		t.Fatalf("write after pinning: %v", err)
+	}
+}
+
+// TestTenantGuardReplaceFiresDeleteTrigger pins recursive_triggers: replacing a
+// conflicting foreign row must fire its DELETE trigger instead of silently
+// removing it.
+func TestTenantGuardReplaceFiresDeleteTrigger(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "guard-replace.db")
+	db := openGuardedTenant(t, path)
+	db.Close()
+	// Create a probe table with a globally unique id and seed a B row before
+	// the guard exists; the reopen installs its triggers.
+	rawExec(t, path,
+		`CREATE TABLE replace_probe (tenant_id TEXT NOT NULL, id TEXT PRIMARY KEY, v TEXT)`,
+		`INSERT INTO replace_probe (tenant_id, id, v) VALUES ('`+guardTenantB+`', '1', 'foreign')`)
+	db = openGuardedTenant(t, path)
+	defer db.Close()
+
+	var recursive int64
+	if err := db.QueryRow(ctx, `PRAGMA recursive_triggers`).Scan(&recursive); err != nil {
+		t.Fatalf("read recursive_triggers: %v", err)
+	}
+	if recursive != 1 {
+		t.Fatalf("recursive_triggers = %d, want 1", recursive)
+	}
+
+	_, err := db.Exec(ctx,
+		`INSERT OR REPLACE INTO replace_probe (tenant_id, id, v) VALUES (?, '1', 'replacement')`, guardTenantA)
+	requireGuardReject(t, "INSERT OR REPLACE over a foreign row", err)
+	if _, err := db.Exec(ctx,
+		`INSERT INTO replace_probe (tenant_id, id, v) VALUES (?, '2', 'own')`, guardTenantA); err != nil {
+		t.Fatalf("insert own probe row: %v", err)
+	}
+	_, err = db.Exec(ctx,
+		`UPDATE OR REPLACE replace_probe SET id = '1' WHERE tenant_id = ? AND id = '2'`, guardTenantA)
+	requireGuardReject(t, "UPDATE OR REPLACE over a foreign row", err)
+
+	var foreign, own int64
+	if err := db.QueryRow(ctx,
+		`SELECT count(*) FROM replace_probe WHERE tenant_id = ? AND id = '1' AND v = 'foreign'`, guardTenantB).Scan(&foreign); err != nil {
+		t.Fatalf("count foreign row: %v", err)
+	}
+	if foreign != 1 {
+		t.Fatalf("foreign row count = %d, want 1 (unchanged)", foreign)
+	}
+	if err := db.QueryRow(ctx,
+		`SELECT count(*) FROM replace_probe WHERE tenant_id = ? AND id = '2'`, guardTenantA).Scan(&own); err != nil {
+		t.Fatalf("count own row: %v", err)
+	}
+	if own != 1 {
+		t.Fatalf("own row count = %d, want 1", own)
+	}
+}
+
+// TestTenantGuardNullableTenantIDRejected: a tenant-owned table that lets
+// tenant_id be NULL cannot be guarded and fails closed at open.
+func TestTenantGuardNullableTenantIDRejected(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "guard-nullable.db")
+	db := openGuardedTenant(t, path)
+	db.Close()
+	rawExec(t, path, `CREATE TABLE nullable_probe (tenant_id TEXT, v TEXT)`)
+
+	_, err := Open(context.Background(), Config{Path: path, Schema: TenantSchema, TenantID: guardTenantA})
+	if !errors.Is(err, ErrNullableTenantID) {
+		t.Fatalf("nullable tenant_id open = %v, want ErrNullableTenantID", err)
+	}
+}
+
+// TestTenantGuardVirtualTableRejected: a virtual table declaring tenant_id
+// cannot carry BEFORE triggers, so open fails closed. A virtual table without
+// tenant_id is not tenant-owned and is skipped.
+func TestTenantGuardVirtualTableRejected(t *testing.T) {
+	badPath := filepath.Join(t.TempDir(), "guard-vtab-bad.db")
+	db := openGuardedTenant(t, badPath)
+	db.Close()
+	rawExec(t, badPath, `CREATE VIRTUAL TABLE tenant_vtab USING fts5(tenant_id, body)`)
+	_, err := Open(context.Background(), Config{Path: badPath, Schema: TenantSchema, TenantID: guardTenantA})
+	if !errors.Is(err, ErrVirtualTenantTable) {
+		t.Fatalf("tenant-owned virtual table open = %v, want ErrVirtualTenantTable", err)
+	}
+
+	okPath := filepath.Join(t.TempDir(), "guard-vtab-ok.db")
+	db = openGuardedTenant(t, okPath)
+	db.Close()
+	rawExec(t, okPath, `CREATE VIRTUAL TABLE plain_vtab USING fts5(body)`)
+	db = openGuardedTenant(t, okPath)
+	defer db.Close()
+	if _, err := db.Exec(context.Background(),
+		`INSERT INTO sessions (tenant_id, session_id) VALUES (?, ?)`, guardTenantA, "ffffffff-ffff-ffff-ffff-ffffffffffff"); err != nil {
+		t.Fatalf("write with a tenant-less virtual table present: %v", err)
+	}
+}
+
+// TestTenantGuardTriggerBodyIsRefreshed: a permissively replaced trigger body
+// must not survive the next open.
+func TestTenantGuardTriggerBodyIsRefreshed(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "guard-body.db")
+	db := openGuardedTenant(t, path)
+	db.Close()
+	rawExec(t, path,
+		`DROP TRIGGER keel_guard_sessions_insert`,
+		`CREATE TRIGGER keel_guard_sessions_insert BEFORE INSERT ON sessions BEGIN SELECT 1; END`)
+	before := rawText(t, path,
+		`SELECT sql FROM sqlite_schema WHERE type = 'trigger' AND name = 'keel_guard_sessions_insert'`)
+	if strings.Contains(before, "tenant_meta") {
+		t.Fatalf("replacement body was not permissive: %s", before)
+	}
+	db = openGuardedTenant(t, path)
+	defer db.Close()
+	after := rawText(t, path,
+		`SELECT sql FROM sqlite_schema WHERE type = 'trigger' AND name = 'keel_guard_sessions_insert'`)
+	if !strings.Contains(after, "main.tenant_meta") {
+		t.Fatalf("refreshed trigger body = %s, want main.tenant_meta", after)
+	}
+	if _, err := db.Exec(ctx,
+		`INSERT INTO sessions (tenant_id, session_id) VALUES (?, ?)`, guardTenantB, "99999999-9999-9999-9999-999999999999"); err == nil {
+		t.Fatal("cross-tenant insert succeeded after the trigger body was refreshed")
+	}
+}
+
+// TestTenantGuardLegacyScopeTableDropped proves the removed writable scope
+// object cannot linger in an upgraded file.
+func TestTenantGuardLegacyScopeTableDropped(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "guard-legacy-scope.db")
+	db := openGuardedTenant(t, path)
+	db.Close()
+	rawExec(t, path,
+		`CREATE TABLE keel_scope (tenant_id TEXT PRIMARY KEY)`,
+		`INSERT INTO keel_scope (tenant_id) VALUES ('`+guardTenantB+`')`,
+		`CREATE TRIGGER keel_guard_keel_scope_insert BEFORE INSERT ON keel_scope BEGIN SELECT 1; END`)
+	db = openGuardedTenant(t, path)
+	defer db.Close()
+	if got := rawInt(t, path, `SELECT count(*) FROM sqlite_schema WHERE type='table' AND name='keel_scope'`); got != 0 {
+		t.Fatalf("legacy keel_scope table survived open (count %d)", got)
+	}
+}
+
+// TestTenantGuardMigrationCreatedTableIsGuarded: triggers are installed right
+// after a table-creating migration statement, so a later statement in the same
+// migration cannot insert a foreign tenant id.
+func TestTenantGuardMigrationCreatedTableIsGuarded(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "guard-migration-table.db")
+	db := openGuardedTenant(t, path)
+	db.Close()
+	originalVersion := tenantSpec.version
+
+	// Failure case: create a table, then backfill a foreign tenant id.
 	restore := withExtraTenantMigration(t,
 		`CREATE TABLE future_guarded (
 			tenant_id TEXT NOT NULL,
 			item_id   TEXT NOT NULL,
 			PRIMARY KEY (tenant_id, item_id)
 		)`,
-		// Backfill into an already-guarded table: this only succeeds because
-		// Migrate sets the scope before migration DML.
+		`INSERT INTO future_guarded (tenant_id, item_id) VALUES ('`+guardTenantB+`', 'cross')`)
+	_, err := Open(ctx, Config{Path: path, Schema: TenantSchema, TenantID: guardTenantA})
+	requireGuardReject(t, "same-migration foreign backfill", err)
+	if got := rawInt(t, path, `PRAGMA user_version`); got != originalVersion {
+		t.Fatalf("user_version after rejected migration = %d, want %d", got, originalVersion)
+	}
+	if got := rawInt(t, path, `SELECT count(*) FROM sqlite_schema WHERE type='table' AND name='future_guarded'`); got != 0 {
+		t.Fatalf("future_guarded table survived the rejected migration (count %d)", got)
+	}
+	restore()
+
+	// Success case: the same table with the file's tenant id, plus a backfill
+	// into an existing guarded table.
+	restore = withExtraTenantMigration(t,
+		`CREATE TABLE future_guarded (
+			tenant_id TEXT NOT NULL,
+			item_id   TEXT NOT NULL,
+			PRIMARY KEY (tenant_id, item_id)
+		)`,
+		`INSERT INTO future_guarded (tenant_id, item_id) VALUES ('`+guardTenantA+`', 'own')`,
 		`INSERT INTO plugin_state (tenant_id, plugin_id, key, value)
-		 VALUES ('`+guardTenantA+`', 'migration', 'backfilled', 'yes')`,
-		// The table this migration adds is not guarded yet; its own backfill
-		// runs pre-trigger by design (triggers are installed after migrations).
-		`INSERT INTO future_guarded (tenant_id, item_id) VALUES ('`+guardTenantA+`', 'from-migration')`,
-	)
-	defer restore()
-
-	db := openGuardedTenant(t, path)
+		 VALUES ('`+guardTenantA+`', 'migration', 'backfilled', 'yes')`)
+	db = openGuardedTenant(t, path)
 	defer db.Close()
-	var version int64
-	if err := db.QueryRow(ctx, "PRAGMA user_version").Scan(&version); err != nil {
-		t.Fatalf("read user_version: %v", err)
-	}
-	if version != tenantSpec.version {
-		t.Fatalf("user_version = %d, want %d", version, tenantSpec.version)
-	}
-	var value string
-	if err := db.QueryRow(ctx,
-		`SELECT value FROM plugin_state WHERE tenant_id = ? AND plugin_id = 'migration' AND key = 'backfilled'`,
-		guardTenantA).Scan(&value); err != nil {
-		t.Fatalf("read migration backfill: %v", err)
-	}
-	if value != "yes" {
-		t.Fatalf("migration backfill = %q, want yes", value)
-	}
 	if got := countGuardTriggers(t, db, "future_guarded"); got != 3 {
-		t.Fatalf("future_guarded triggers after migration = %d, want 3", got)
+		t.Fatalf("future_guarded guard triggers = %d, want 3", got)
 	}
-
-	tx, err := db.BeginTenant(ctx, guardTenantA)
-	if err != nil {
-		t.Fatalf("begin tenant A: %v", err)
+	if _, err := db.Exec(ctx,
+		`INSERT INTO future_guarded (tenant_id, item_id) VALUES (?, ?)`, guardTenantB, "late-cross"); err == nil {
+		t.Fatal("cross-tenant insert into the migrated table succeeded")
 	}
-	_, err = tx.Exec(ctx,
-		`INSERT INTO future_guarded (tenant_id, item_id) VALUES (?, ?)`, guardTenantB, "cross")
-	requireMismatch(t, "cross insert into migrated table", err)
-	if err := tx.Rollback(ctx); err != nil {
-		t.Fatalf("rollback: %v", err)
+	if got := rawInt(t, path,
+		`SELECT count(*) FROM plugin_state WHERE tenant_id = ? AND plugin_id = 'migration'`, guardTenantA); got != 1 {
+		t.Fatalf("migration backfill rows = %d, want 1", got)
 	}
 }
 
-// TestTenantGuardMigrationRejectsCrossTenantBackfill proves a future migration
-// cannot use its scope for another tenant: the backfill aborts and the file
-// stays at the previous version.
-func TestTenantGuardMigrationRejectsCrossTenantBackfill(t *testing.T) {
+// TestTenantGuardPanicLeavesNoGuardState: a panic in a tenant transaction must
+// leave no partial row and no scope-like artifact, and the guard must still
+// work afterwards.
+func TestTenantGuardPanicLeavesNoGuardState(t *testing.T) {
 	ctx := context.Background()
-	path := filepath.Join(t.TempDir(), "guard-migration-cross.db")
-	first := openGuardedTenant(t, path)
-	first.Close()
-	originalVersion := tenantSpec.version
+	path := filepath.Join(t.TempDir(), "guard-panic.db")
+	db := openGuardedTenant(t, path)
+	defer db.Close()
 
-	restore := withExtraTenantMigration(t,
-		`INSERT INTO plugin_state (tenant_id, plugin_id, key, value)
-		 VALUES ('`+guardTenantB+`', 'migration', 'cross', 'no')`)
-	defer restore()
+	func() {
+		defer func() {
+			if recovered := recover(); recovered != "guard-panic" {
+				t.Fatalf("recovered %v, want guard-panic", recovered)
+			}
+		}()
+		tx, err := db.BeginTenant(ctx, guardTenantA)
+		if err != nil {
+			t.Fatalf("begin: %v", err)
+		}
+		defer func() { _ = tx.Rollback(ctx) }()
+		if _, err := tx.Exec(ctx,
+			`INSERT INTO sessions (tenant_id, session_id) VALUES (?, ?)`, guardTenantA, "12121212-1212-1212-1212-121212121212"); err != nil {
+			t.Fatalf("insert before panic: %v", err)
+		}
+		panic("guard-panic")
+	}()
 
-	_, err := Open(ctx, Config{Path: path, Schema: TenantSchema, TenantID: guardTenantA})
-	requireMismatch(t, "cross-tenant migration backfill", err)
-
-	// The failed migration rolled back; the file is still at the previous
-	// version and has no row.
-	raw, err := sql.Open("sqlite", path)
-	if err != nil {
-		t.Fatalf("open raw file: %v", err)
-	}
-	defer raw.Close()
-	var version int64
-	if err := raw.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil {
-		t.Fatalf("read user_version: %v", err)
-	}
-	if version != originalVersion {
-		t.Fatalf("user_version after failed migration = %d, want %d", version, originalVersion)
-	}
 	var rows int64
-	if err := raw.QueryRow(
-		`SELECT count(*) FROM plugin_state WHERE tenant_id = ?`, guardTenantB).Scan(&rows); err != nil {
-		t.Fatalf("count cross rows: %v", err)
+	if err := db.QueryRow(ctx, `SELECT count(*) FROM sessions`).Scan(&rows); err != nil {
+		t.Fatalf("count sessions: %v", err)
 	}
 	if rows != 0 {
-		t.Fatalf("failed migration left %d cross-tenant row(s), want 0", rows)
+		t.Fatalf("panic left %d session row(s), want 0", rows)
+	}
+	if got := rawInt(t, path, `SELECT count(*) FROM sqlite_schema WHERE type='table' AND name='keel_scope'`); got != 0 {
+		t.Fatalf("panic left a keel_scope table (count %d)", got)
+	}
+	if _, err := db.Exec(ctx,
+		`INSERT INTO sessions (tenant_id, session_id) VALUES (?, ?)`, guardTenantA, "34343434-3434-3434-3434-343434343434"); err != nil {
+		t.Fatalf("write after panic: %v", err)
+	}
+	if got := countGuardTriggers(t, db, "sessions"); got != 3 {
+		t.Fatalf("sessions guard triggers after panic = %d, want 3", got)
+	}
+}
+
+// TestBeginTenantRequiresTenantID pins the fail-closed API assertion.
+func TestBeginTenantRequiresTenantID(t *testing.T) {
+	ctx := context.Background()
+	db := openGuardedTenant(t, filepath.Join(t.TempDir(), "guard-empty-tenant.db"))
+	defer db.Close()
+	if _, err := db.BeginTenant(ctx, "   "); !errors.Is(err, ErrTenantScopeRequired) {
+		t.Fatalf("BeginTenant with an empty tenant = %v, want ErrTenantScopeRequired", err)
 	}
 }
 
 // TestTenantGuardLeavesControlSchemaAlone pins the catalog boundary: control
-// tables (including handoffs, which has a tenant_id column) are routing data
-// and must not run tenant-file triggers.
+// tables (including handoffs, which has tenant_id) are routing data, not
+// tenant-file rows, and the control pool keeps DDL rights for catalog
+// migrations.
 func TestTenantGuardLeavesControlSchemaAlone(t *testing.T) {
 	ctx := context.Background()
-	db, err := Open(ctx, Config{
-		Path:   filepath.Join(t.TempDir(), "control-guard.db"),
-		Schema: ControlSchema,
-	})
+	db, err := Open(ctx, Config{Path: filepath.Join(t.TempDir(), "control-guard.db"), Schema: ControlSchema})
 	if err != nil {
 		t.Fatalf("open control: %v", err)
 	}
 	defer db.Close()
 
-	var triggers, scopeTables int64
-	if err := db.QueryRow(ctx,
-		`SELECT count(*) FROM sqlite_schema WHERE type = 'trigger'`).Scan(&triggers); err != nil {
+	for _, table := range []string{"keel_scope", "tenant_meta"} {
+		var n int64
+		if err := db.QueryRow(ctx,
+			`SELECT count(*) FROM sqlite_schema WHERE type = 'table' AND name = ?`, table).Scan(&n); err != nil {
+			t.Fatalf("check control table %s: %v", table, err)
+		}
+		if n != 0 {
+			t.Fatalf("control schema has a %s table, want none", table)
+		}
+	}
+	var triggers int64
+	if err := db.QueryRow(ctx, `SELECT count(*) FROM sqlite_schema WHERE type = 'trigger'`).Scan(&triggers); err != nil {
 		t.Fatalf("count control triggers: %v", err)
 	}
 	if triggers != 0 {
 		t.Fatalf("control schema has %d trigger(s), want 0", triggers)
 	}
-	if err := db.QueryRow(ctx,
-		`SELECT count(*) FROM sqlite_schema WHERE type = 'table' AND name = 'keel_scope'`).Scan(&scopeTables); err != nil {
-		t.Fatalf("check control scope table: %v", err)
-	}
-	if scopeTables != 0 {
-		t.Fatalf("control schema has a keel_scope table, want none")
-	}
-	// A control-level tenant_id row is not a tenant-file write.
 	if _, err := db.Exec(ctx,
 		`INSERT INTO handoffs (handoff_id, tenant_id) VALUES ('handoff-1', ?)`, guardTenantA); err != nil {
-		t.Fatalf("control handoff insert without scope: %v", err)
+		t.Fatalf("control handoff insert: %v", err)
+	}
+	// Control catalog DDL stays available (the control pool is not guarded).
+	if _, err := db.Exec(ctx, `CREATE TABLE control_probe (id INTEGER)`); err != nil {
+		t.Fatalf("control DDL: %v", err)
 	}
 }
 
-// TestTenantGuardTriggerOverhead is the sanity measurement required by the
-// design: a guarded insert must stay in the same order of magnitude as an
-// unguarded insert on the same file/transaction. The bound is deliberately
-// generous so the test measures pathology, not CI noise.
+// TestTenantGuardTempShadowCannotInvertIdentity pins the main. qualification:
+// even a connection-local temp table named tenant_meta cannot change the row
+// decision.
+func TestTenantGuardTempShadowCannotInvertIdentity(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "guard-temp-shadow.db")
+	db := openGuardedTenant(t, path)
+	db.Close()
+
+	raw := rawOpen(t, path)
+	defer raw.Close()
+	if _, err := raw.Exec(
+		`CREATE TEMP TABLE tenant_meta (id INTEGER PRIMARY KEY, tenant_id TEXT)`); err != nil {
+		t.Fatalf("create temp shadow: %v", err)
+	}
+	if _, err := raw.Exec(
+		`INSERT INTO temp.tenant_meta (id, tenant_id) VALUES (1, ?)`, guardTenantB); err != nil {
+		t.Fatalf("populate temp shadow: %v", err)
+	}
+	_, err := raw.Exec(
+		`INSERT INTO main.sessions (tenant_id, session_id) VALUES (?, ?)`,
+		guardTenantB, "abababab-abab-abab-abab-abababababab")
+	requireGuardReject(t, "write under a temp tenant_meta shadow", err)
+	if _, err := raw.Exec(
+		`INSERT INTO main.sessions (tenant_id, session_id) VALUES (?, ?)`,
+		guardTenantA, "cdcdcdcd-cdcd-cdcd-cdcd-cdcdcdcdcdcd"); err != nil {
+		t.Fatalf("own-tenant write under a temp shadow: %v", err)
+	}
+}
+
+// TestTenantGuardTriggerOverhead is the sanity measurement: guarded inserts
+// stay in the same order of magnitude as unguarded inserts on the same file.
 func TestTenantGuardTriggerOverhead(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "guard-overhead.db")
 	db := openGuardedTenant(t, path)
-	for _, ddl := range []string{
-		`CREATE TABLE guard_bench (tenant_id TEXT NOT NULL, v INTEGER)`,
-		`CREATE TABLE plain_bench (owner_id TEXT NOT NULL, v INTEGER)`,
-	} {
-		if _, err := db.Exec(ctx, ddl); err != nil {
-			t.Fatalf("create bench table: %v", err)
-		}
-	}
 	db.Close()
+	rawExec(t, path,
+		`CREATE TABLE guard_bench (tenant_id TEXT NOT NULL, v INTEGER)`,
+		`CREATE TABLE plain_bench (owner_id TEXT NOT NULL, v INTEGER)`)
 	db = openGuardedTenant(t, path)
 	defer db.Close()
 	if got := countGuardTriggers(t, db, "guard_bench"); got != 3 {
@@ -546,8 +764,8 @@ func TestTenantGuardTriggerOverhead(t *testing.T) {
 }
 
 // TestTenantGuardAbortRollsBackStatementOnly pins SQLite's RAISE(ABORT)
-// semantics: the offending statement is undone, and it is the caller's
-// transaction (here an explicit rollback) that discards earlier statements.
+// semantics: the offending statement is undone; the caller's transaction is
+// then rolled back explicitly.
 func TestTenantGuardAbortRollsBackStatementOnly(t *testing.T) {
 	ctx := context.Background()
 	db := openGuardedTenant(t, filepath.Join(t.TempDir(), "guard-rollback.db"))
@@ -559,14 +777,14 @@ func TestTenantGuardAbortRollsBackStatementOnly(t *testing.T) {
 	}
 	if _, err := tx.Exec(ctx,
 		`INSERT INTO sessions (tenant_id, session_id) VALUES (?, ?)`,
-		guardTenantA, "ffffffff-ffff-ffff-ffff-ffffffffffff"); err != nil {
+		guardTenantA, "56565656-5656-5656-5656-565656565656"); err != nil {
 		t.Fatalf("first insert: %v", err)
 	}
 	_, err = tx.Exec(ctx,
 		`INSERT INTO sessions (tenant_id, session_id) VALUES (?, ?)`,
-		guardTenantB, "99999999-9999-9999-9999-999999999999")
-	requireMismatch(t, "second insert", err)
-	if err := tx.Rollback(ctx); err != nil && !errors.Is(err, sql.ErrTxDone) {
+		guardTenantB, "78787878-7878-7878-7878-787878787878")
+	requireGuardReject(t, "second insert", err)
+	if err := tx.Rollback(ctx); err != nil {
 		t.Fatalf("rollback after abort: %v", err)
 	}
 	var count int64

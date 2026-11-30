@@ -168,12 +168,14 @@ func (b *sqliteBackend) tenantDB(ctx context.Context, tenantID uuid.UUID) (*sqli
 }
 
 // tenantScoped runs fn inside one BEGIN IMMEDIATE transaction on exactly one
-// tenant file. The transaction carries the database tenant scope before fn
-// runs (sqliteadapter.BeginTenant); every tenant-owned table has triggers that
-// abort a row whose tenant_id is not that scope, so callback SQL cannot write
-// another tenant's row even though the callback is raw SQL. The file remains
-// the second boundary (ATTACH/DETACH are denied), and the caller still writes
-// its own tenant_id predicate, exactly as on PostgreSQL.
+// tenant file. BeginTenant verifies the file's immutable tenant_meta on that
+// transaction; every tenant-owned table has triggers comparing the row tenant
+// to main.tenant_meta, so callback SQL cannot write another tenant's row even
+// though the callback is raw SQL. The runtime connection's authorizer denies
+// main-schema DDL and tenant_meta writes, so the callback cannot replace the
+// authority either. The file remains another boundary (ATTACH/DETACH are
+// denied), and the caller still writes its own tenant_id predicate, exactly as
+// on PostgreSQL.
 //
 // The caller first takes the tenant's FIFO write slot (sqlite_write_coordinator.go)
 // so concurrent writers queue in Go with context cancellation instead of

@@ -61,12 +61,12 @@ func (b *sqliteBackend) tenantWrite(ctx context.Context, tenantID uuid.UUID) (*s
 }
 
 // withTenantWrite runs fn inside one explicit BEGIN IMMEDIATE transaction on
-// the tenant's file, with the tenant's write slot held and the database tenant
-// scope installed on that transaction before fn runs. The scope is what the
-// guard triggers read: `database/sql` may otherwise execute a later statement
-// on a different pooled connection, so a bare Exec sequence is not safe.
-// Commit clears the scope again; any error or panic rolls the whole
-// transaction (and its scope) back and releases the slot.
+// the tenant's file, with the tenant's write slot held. BeginTenant verifies
+// the file's immutable tenant_meta on that same transaction before fn runs, and
+// the database triggers compare every row to main.tenant_meta, so the identity
+// is file-bound rather than caller-bound. The transaction is still required
+// for multi-statement atomicity and to pin one pooled connection; any error or
+// panic rolls it back and releases the slot.
 func (b *sqliteBackend) withTenantWrite(ctx context.Context, tenantID uuid.UUID, fn func(*sqliteadapter.Tx) error) error {
 	db, release, err := b.tenantWrite(ctx, tenantID)
 	if err != nil {
@@ -87,9 +87,9 @@ func (b *sqliteBackend) withTenantWrite(ctx context.Context, tenantID uuid.UUID,
 	return nil
 }
 
-// withTenantWriteTx runs fn inside the same scoped tenant transaction. It is
-// the storage.Tx-shaped spelling used by write paths that were already
-// transactional; splitting the two would create an unscoped path.
+// withTenantWriteTx runs fn inside the same tenant transaction. It is the
+// storage.Tx-shaped spelling used by write paths that were already
+// transactional; splitting the two would create an unasserted path.
 func (b *sqliteBackend) withTenantWriteTx(ctx context.Context, tenantID uuid.UUID, fn func(storage.Tx) error) error {
 	return b.withTenantWrite(ctx, tenantID, func(tx *sqliteadapter.Tx) error {
 		return fn(tx)

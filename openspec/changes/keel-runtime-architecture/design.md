@@ -151,33 +151,56 @@ own storage plugin handle.
 
 ## 4. SQLite tenant guard
 
-SQLite has no RLS. The guard is database-enforced:
+SQLite has no RLS. The guard is database-enforced and file-bound: the single
+row in `main.tenant_meta` pins the file's tenant, and every tenant-owned table
+carries `BEFORE INSERT`, `BEFORE UPDATE` and `BEFORE DELETE` triggers against
+that row.
 
-- Every tenant write transaction sets a connection-local scope before the
-  callback/statement:
+- `tenant_meta` is the authority, not a transaction variable. There is no scope
+  table a callback could rewrite. The trigger body is:
   ```sql
-  CREATE TEMP TABLE IF NOT EXISTS keel_scope (tenant_id TEXT PRIMARY KEY);
-  DELETE FROM keel_scope;
-  INSERT INTO keel_scope (tenant_id) VALUES (?);
+  SELECT RAISE(ABORT, 'keel: tenant guard: row tenant differs from tenant_meta')
+  WHERE NEW.tenant_id IS NULL
+     OR NEW.tenant_id IS NOT (SELECT tenant_id FROM main.tenant_meta WHERE id = 1);
   ```
-- Every tenant-owned table gets `BEFORE INSERT`, `BEFORE UPDATE` and
-  `BEFORE DELETE` triggers. INSERT/UPDATE compare `NEW.tenant_id`; DELETE
-  compares `OLD.tenant_id`. A mismatch aborts:
-  ```sql
-  SELECT RAISE(ABORT, 'keel: tenant scope mismatch')
-  WHERE NEW.tenant_id IS NOT (SELECT tenant_id FROM temp.keel_scope LIMIT 1);
-  ```
-  If the scope table is missing/empty the subquery is NULL, so a non-null row
-  tenant still aborts: fail closed.
-- `TenantScoped`/`TenantTransaction` may still execute raw SQL, but they cannot
-  write another tenant's row. This is the point: the API is not trusted for
-  tenant identity; the transaction scope is.
-- Scope is set inside the transaction on the same connection. A pooled
-  connection reused later gets a fresh scope at the next `BEGIN`.
-- The adapter's schema migration and `tenant_meta` pin run before/around the
-  guard: the adapter receives the tenant id, sets scope for migration DML, and
-  creates the triggers in an append-only migration. Future backfills must set
-  scope explicitly.
+  UPDATE checks both `NEW` and `OLD` (so a row cannot be moved between
+  tenants); DELETE checks `OLD`. `main.tenant_meta` is qualified, so a temp
+  table cannot shadow the authority. A missing/empty `tenant_meta` makes the
+  subquery NULL and every non-NULL row tenant aborts: fail closed.
+- `tenant_meta` is immutable after the pin. Three triggers reject INSERT when a
+  row already exists (which also blocks `INSERT OR REPLACE` before its delete),
+  UPDATE and DELETE. `recursive_triggers=1` is set on every connection, so
+  `INSERT OR REPLACE` / `UPDATE OR REPLACE` fire the DELETE triggers of the rows
+  they replace instead of silently removing another tenant's row.
+- The runtime connection is a guarded driver mode. Its per-connection
+  authorizer denies main-schema DDL (tables, triggers, views, virtual tables
+  and explicitly named indexes), INSERT/UPDATE/DELETE on `tenant_meta`,
+  `PRAGMA writable_schema` and ATTACH/DETACH. A callback cannot drop or replace
+  a guard trigger or rewrite the identity. A separate privileged connection
+  exists only during `Open`/`Migrate`; it may DDL and pin the identity and is
+  never handed to callers. Automatic indexes chosen by the query planner are
+  allowed.
+- Identity is verified before any migration DDL/DML. An existing Keel tenant
+  file whose `tenant_meta` differs from the requested tenant is refused
+  without running the pending migrations; the same is true of an initialized
+  file with no pin unless the catalog says it is uninitialized. A fresh file is
+  pinned as soon as the v1 schema creates `tenant_meta`. The adapter receives
+  both the tenant id and the catalog's initialized/uninitialized fact.
+- Triggers are installed dynamically, never as a versioned migration. On every
+  open the guard triggers are dropped and recreated (so a replaced permissive
+  body is repaired) and every current table with a `tenant_id` column is
+  covered. During a migration, missing triggers are created right after a
+  statement that can create or alter a table, so a same-migration backfill into
+  the new table is guarded. The legacy writable `keel_scope` table is dropped.
+- A table with a nullable `tenant_id` cannot be guarded and fails closed at
+  open with a typed error. A virtual table that declares `tenant_id` cannot
+  carry BEFORE triggers and also fails closed with a typed error; virtual
+  tables without `tenant_id` are not tenant-owned data and are skipped.
+- `TenantScoped`/`TenantTransaction` still run one transaction on exactly one
+  file (atomic multi-statement writes, writer serialization and a pinned
+  connection), but tenant identity no longer depends on transaction state.
+  `BeginTenant` re-asserts the file identity on that connection. A raw callback
+  cannot write another tenant's row or alter the authority.
 - Catalog/registry tables are not tenant-guarded; they are operator/routing
   data and live in the core catalog, not a tenant file.
 - The trigger cost is measured in the acceptance test; no "trusted callback"
@@ -250,7 +273,11 @@ Schema edits are serialized. The core tenant ledger advances append-only:
 1. current: tenant v9 (kernel run integration), catalog v2 (handoff audit)
 2. placement: tenant v10
 3. identity: tenant v11
-4. tenant guard: tenant v12 (triggers + scope prerequisites)
+4. tenant guard: no ledger version of its own. `tenant_meta` exists from v1;
+   the guard triggers and the identity immutability triggers are installed and
+   refreshed dynamically on every open (and during a migration right after a
+   table-creating statement), so future placement/identity tables are covered
+   without a versioned guard migration.
 
 Board and superagent keep independent ledgers in their own namespaces; they
 are not versions of the core tenant schema. Plugin migrations are owned by the
@@ -274,7 +301,8 @@ plugin, not the core adapter.
 
 - No dynamic plugin code loading.
 - No cross-namespace transactions.
-- No SQLite RLS claim; the trigger/scope guard is the enforcement.
+- No SQLite RLS claim; the tenant_meta trigger/authorizer guard is the
+  enforcement.
 - One process per SQLite file set; a second process opening the same files is
   unsupported.
 - Windows listener handoff is a bounded/reconnectable path, not identical to

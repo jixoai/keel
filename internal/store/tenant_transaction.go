@@ -10,14 +10,15 @@
 //
 // The handle is deliberately narrow. It exposes Query/QueryRow/Exec on the
 // transaction (never the raw storage.Tx), so a caller cannot start a nested
-// transaction or reach another file. The transaction carries the adapter's
-// database-enforced tenant scope from Begin: guard triggers abort any row whose
-// tenant_id differs, so raw SQL on the handle cannot write another tenant's
-// row. The caller keeps its explicit tenant_id predicate exactly as on
-// PostgreSQL. A nil tenant fails with ErrNoTenantScope; an unknown tenant fails
-// with ErrNoTenant before a file is created. PostgreSQL has no equivalent
-// handle (its kernel log keeps PGStore), so these entry points fail closed with
-// ErrUnsupported there.
+// transaction or reach another file. BeginTenant asserts the file's immutable
+// tenant_meta on the transaction's connection, and guard triggers compare every
+// row to main.tenant_meta, so raw SQL on the handle cannot write another
+// tenant's row. The runtime connection's authorizer denies main-schema DDL and
+// tenant_meta writes, so the handle cannot drop or replace that authority. The
+// caller keeps its explicit tenant_id predicate exactly as on PostgreSQL. A nil
+// tenant fails with ErrNoTenantScope; an unknown tenant fails with ErrNoTenant
+// before a file is created. PostgreSQL has no equivalent handle (its kernel log
+// keeps PGStore), so these entry points fail closed with ErrUnsupported there.
 //
 // TenantRead is the matching read-only entry point: a reference-counted handle
 // to one tenant file without a transaction. SQLite's DSN opens every
@@ -64,6 +65,14 @@ type TenantQuerier interface {
 // not safe for concurrent use by multiple goroutines: like a database/sql
 // transaction it belongs to one logical operation. Commit and Rollback are
 // serialized internally and are safe to defer.
+//
+// The handle intentionally exposes Commit/Rollback because it owns a live
+// transaction; it does not expose Begin or the raw storage.Tx. Exec remains a
+// raw SQL surface, but the guarded connection's authorizer denies main-schema
+// DDL, tenant_meta writes and writable_schema, so a callback cannot replace the
+// guard. The residual trust is Go-level: callers are trusted not to close the
+// Store under the transaction, leak the handle, or bypass the Store APIs
+// entirely; those are resource/lifecycle issues, not tenant-identity bypasses.
 type TenantTransaction struct {
 	tx       storage.Tx
 	tenantID uuid.UUID

@@ -62,19 +62,27 @@
 
 ## 4. SQLite tenant guard
 
-- [ ] 4.1 Add a `keel_scope` temp table and set it inside every tenant write
-      transaction on the same connection (`TenantScoped`,
-      `BeginTenantTransaction`/`TenantTransaction`, all Store write helpers).
-- [ ] 4.2 Add append-only tenant schema v12 triggers on every tenant-owned
-      table: INSERT/UPDATE check `NEW.tenant_id`; DELETE checks `OLD.tenant_id`;
-      missing/empty scope aborts. Reject a row whose tenant differs.
-- [ ] 4.3 Migrations/backfills and the `tenant_meta` pin set scope explicitly;
-      trigger creation is ordered after existing data migrations.
-- [ ] 4.4 Tests: cross-tenant INSERT/UPDATE/DELETE abort; missing scope aborts;
-      correct tenant succeeds; raw `TenantScoped` cannot write another tenant;
-      upgrade v11→v12; trigger overhead measured.
-- [ ] 4.5 Update the storage-sqlite spec and docs: the guard is database
-      enforcement, not a trusted-callback disclaimer.
+- [x] 4.1 Make `main.tenant_meta` the sole tenant authority: verify it before
+      any migration DDL/DML, pin a fresh file as soon as v1 creates the table,
+      pin an existing-but-unpinned file only when the catalog says it is
+      uninitialized, and re-assert it in `BeginTenant`. No writable scope table
+      or transaction variable.
+- [x] 4.2 Install BEFORE INSERT/UPDATE/DELETE triggers on every table with a
+      tenant_id column; compare NEW/OLD to `main.tenant_meta` (qualified),
+      abort on NULL and on a missing pin; make tenant_meta immutable with
+      INSERT/UPDATE/DELETE triggers; enable recursive_triggers for REPLACE.
+- [x] 4.3 Split the driver modes: a privileged migration connection
+      (DDL + pin + trigger install, open only during Open/Migrate) and a
+      guarded runtime connection whose authorizer denies main-schema DDL,
+      tenant_meta writes, writable_schema and ATTACH. Refresh/drop-recreate
+      triggers on every open, install them after table-creating migration
+      statements, and drop the legacy keel_scope table.
+- [x] 4.4 Fail closed on nullable tenant_id and tenant-owned virtual tables
+      with typed errors; cover same-migration backfills, wrong-file opens,
+      REPLACE deletes, replaced trigger bodies and panics in tests.
+- [x] 4.5 Update the storage-sqlite spec, design and docs: the guard is
+      file-identity database enforcement plus a connection authorizer, not a
+      trusted-callback disclaimer and not a TEMP scope table.
 
 ## 5. Static plugins and hot restart
 

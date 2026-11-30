@@ -1092,6 +1092,15 @@ func TestSQLiteInitializedTenantWithoutMetaRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Corruption simulation: tenant_meta is immutable by trigger, so a raw
+	// operator must first remove its own guard (the runtime authorizer would
+	// deny this outright).
+	if _, err := raw.ExecContext(ctx,
+		`DROP TRIGGER IF EXISTS keel_tenant_meta_insert;
+		 DROP TRIGGER IF EXISTS keel_tenant_meta_update;
+		 DROP TRIGGER IF EXISTS keel_tenant_meta_delete`); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := raw.ExecContext(ctx, `DELETE FROM tenant_meta`); err != nil {
 		t.Fatal(err)
 	}
@@ -1393,7 +1402,9 @@ func TestSQLiteAppendRetriesTransientBusy(t *testing.T) {
 	if err != nil {
 		t.Fatalf("holder begin: %v", err)
 	}
-	if _, err := tx.Exec(ctx, `UPDATE tenant_meta SET tenant_id = tenant_id WHERE id = 1`); err != nil {
+	if _, err := tx.Exec(ctx,
+		`UPDATE sessions SET next_seq = next_seq WHERE tenant_id = $1 AND session_id = $2`,
+		tenant.String(), session.String()); err != nil {
 		t.Fatalf("holder write: %v", err)
 	}
 	releaseErr := make(chan error, 1)

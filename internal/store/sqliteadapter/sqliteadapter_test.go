@@ -296,12 +296,13 @@ func TestMissingMigrationLedgerRefused(t *testing.T) {
 
 func TestCloseWithCheckpointSucceeds(t *testing.T) {
 	ctx := context.Background()
-	db, err := Open(ctx, Config{Path: filepath.Join(t.TempDir(), "close.db")})
+	// Naming the tenant pins tenant_meta on the privileged connection; the
+	// runtime connection cannot and must not write it.
+	db, err := Open(ctx, Config{
+		Path:     filepath.Join(t.TempDir(), "close.db"),
+		TenantID: "00000000-0000-0000-0000-000000000001",
+	})
 	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.Exec(ctx,
-		`INSERT INTO tenant_meta (id, tenant_id) VALUES (1, '00000000-0000-0000-0000-000000000001')`); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.CloseWithCheckpoint(); err != nil {

@@ -53,11 +53,16 @@ database. That is too narrow for the product the owner wants:
   - storage adapters are in-process (no per-query RPC); a process-isolated
     plugin owns and opens its own namespace directly.
 - Add **SQLite tenant enforcement**:
-  - every tenant write transaction sets a connection-local tenant scope;
+  - `main.tenant_meta` is the immutable file identity and the only tenant
+    authority; trigger bodies are qualified to it, not to a writable scope;
   - triggers on every tenant-owned table reject `INSERT`/`UPDATE`/`DELETE`
-    rows whose `tenant_id` differs, and reject a missing scope;
-  - migrations/backfills set scope explicitly; catalog/registry tables are
-    outside the tenant guard.
+    rows whose `tenant_id` differs, and reject a NULL tenant or missing pin;
+  - a guarded runtime connection denies main-schema DDL, tenant_meta writes,
+    `writable_schema` and ATTACH, while a privileged migration connection
+    pins identity and installs/refreshes triggers;
+  - identity is verified before migrations and triggers are installed after
+    table-creating migration statements; catalog/registry tables are outside
+    the tenant guard.
 - Add **static plugin lifecycle and hot restart**:
   - plugin set is compiled statically; install/remove requires kernel
     rebuild/restart, with distribution (Magpie-like packaging) separate from
@@ -78,7 +83,8 @@ database. That is too narrow for the product the owner wants:
   project discovery, merge/validation rules, secrets.
 - `plugin-storage`: storage plugin interface, namespaces, ownership and
   isolation boundaries.
-- `sqlite-tenant-guard`: database-enforced tenant scope for SQLite writes.
+- `sqlite-tenant-guard`: database-enforced tenant identity and row triggers for
+  SQLite writes.
 - `hot-restart`: static plugin lifecycle, in-process/process runtimes, listener
   handoff and kernel-only restart.
 - `lite-profile`: full SQLite product graph and acceptance.

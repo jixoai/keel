@@ -4,9 +4,12 @@
 // its schema (schema.go) and its error classification.
 //
 // Connection policy:
-//   - WAL journal, foreign_keys=1, a bounded busy_timeout and
-//     synchronous=NORMAL are set through the DSN, so every pooled connection
-//     carries them (they are per-connection settings).
+//   - WAL journal, foreign_keys=1, recursive_triggers=1, a bounded busy_timeout
+//     and synchronous=NORMAL are set through the DSN, so every pooled
+//     connection carries them (they are per-connection settings).
+//     recursive_triggers makes INSERT OR REPLACE / UPDATE OR REPLACE fire the
+//     DELETE triggers of the rows they replace, which the tenant guard relies
+//     on.
 //   - _txlock=immediate makes every database/sql transaction BEGIN IMMEDIATE:
 //     a write takes the SQLite writer lock before its first statement, which is
 //     the serialization point for event sequence allocation.
@@ -14,6 +17,12 @@
 //     as INTEGER Unix microseconds; the subset itself binds int64 micros and
 //     converts on read, because its columns are declared INTEGER (not a date
 //     type _inttotime would recognize).
+//
+// Tenant files have two connection modes (authorizer.go): a privileged
+// migration pool that may DDL and write tenant_meta, and the guarded runtime
+// pool that denies main-schema DDL, tenant_meta writes and PRAGMA
+// writable_schema. Control files use a third, attach-deny-only mode because
+// their catalog writes need DDL.
 //
 // Capabilities are truthful: SQLite is durable and owns its migrations, but it
 // has no RLS, no cross-process lease primitive and no LISTEN/NOTIFY.
@@ -85,29 +94,38 @@ type Config struct {
 	// IMMEDIATE.
 	MaxOpenConns int
 	// TenantID is the tenant that owns a TenantSchema file. The store always
-	// supplies it; the adapter uses it to set the connection-local scope for
-	// migration DML and to record the file identity pin. It is ignored for
+	// supplies it; the adapter verifies the file's tenant_meta against it
+	// before migrations and pins it for a fresh file. It is ignored for
 	// ControlSchema.
 	TenantID string
+	// InitializeTenant declares that the caller's catalog says this tenant
+	// file is not initialized yet, so an existing-but-unpinned tenant_meta may
+	// be pinned. An initialized file with no pin is refused instead of being
+	// adopted. The store sets it from its catalog row; direct adapter users
+	// leave it false and get the fail-closed behavior.
+	InitializeTenant bool
 }
 
 // DB adapts one SQLite database/sql handle to storage.DB.
 type DB struct {
-	db          *sql.DB
-	busyTimeout time.Duration
-	syncPolicy  string
-	spec        schemaSpec
-	tenantID    string
+	db               *sql.DB
+	path             string
+	dsn              string
+	busyTimeout      time.Duration
+	syncPolicy       string
+	spec             schemaSpec
+	tenantID         string
+	initializeTenant bool
+	maxOpenConns     int
 }
 
 var _ storage.DB = (*DB)(nil)
 
 // The store never needs ATTACH. Denying it on every physical connection keeps
-// a TenantScoped callback from opening a second database file: without this,
-// arbitrary callback SQL could reach another tenant's file despite the
-// one-file transaction. The authorizer is installed before the first
-// connection is opened; the hook is process-wide for the modernc driver, which
-// is exactly the intended boundary for every Keel SQLite file.
+// a callback from opening a second database file. The guarded tenant pool and
+// the control pool install their own authorizers (authorizer.go); this
+// process-wide hook also covers raw connections opened through the package
+// driver, such as a board adapter sharing the process.
 var installConnectionAuthorizer sync.Once
 
 func denyAttach() {
@@ -117,20 +135,18 @@ func denyAttach() {
 			if !ok {
 				return nil
 			}
-			return registerer.RegisterAuthorizer(func(action sqlite.AuthorizerActionCode, _, _, _, _ string) sqlite.AuthorizerReturnCode {
-				switch action {
-				case sqlite.AuthAttach, sqlite.AuthDetach:
-					return sqlite.AuthorizerDeny
-				default:
-					return sqlite.AuthorizerOK
-				}
-			})
+			return registerer.RegisterAuthorizer(attachDenyOnly)
 		})
 	})
 }
 
 // Open opens (creating if absent) a file-backed SQLite database, applies the
 // adapter-owned migrations and verifies the connection pragmas.
+//
+// A tenant file is migrated on a privileged connection and then served by a
+// guarded pool whose authorizer denies main-schema DDL and tenant_meta writes.
+// A control file needs DDL for catalog Migrate, so it uses an attach-deny-only
+// pool. The privileged pool is closed before Open returns.
 func Open(ctx context.Context, cfg Config) (*DB, error) {
 	denyAttach()
 	path, err := normalizePath(cfg.Path)
@@ -167,23 +183,24 @@ func Open(ctx context.Context, cfg Config) (*DB, error) {
 	}
 
 	dsn := buildDSN(path, busy, syncPolicy)
+	d := &DB{
+		path:             path,
+		dsn:              dsn,
+		busyTimeout:      busy,
+		syncPolicy:       syncPolicy,
+		spec:             spec,
+		tenantID:         strings.TrimSpace(cfg.TenantID),
+		initializeTenant: cfg.InitializeTenant,
+		maxOpenConns:     maxOpen,
+	}
 	const attempts = 6
 	var lastErr error
 	for attempt := 0; attempt < attempts; attempt++ {
-		db, err := sql.Open("sqlite", dsn)
-		if err != nil {
-			return nil, fmt.Errorf("sqliteadapter: open %s: %w", path, err)
-		}
-		db.SetMaxOpenConns(maxOpen)
-		db.SetMaxIdleConns(maxOpen)
-		db.SetConnMaxLifetime(0)
-		d := &DB{db: db, busyTimeout: busy, syncPolicy: syncPolicy, spec: spec,
-			tenantID: strings.TrimSpace(cfg.TenantID)}
 		lastErr = d.initialize(ctx)
 		if lastErr == nil {
 			return d, nil
 		}
-		_ = db.Close()
+		d.closeDB()
 		// Only a normalized busy/locked failure is worth retrying: another
 		// process may still be converting the file to WAL or committing its
 		// migration. The wait is bounded and then the typed ErrTransient is
@@ -200,15 +217,34 @@ func Open(ctx context.Context, cfg Config) (*DB, error) {
 	return nil, fmt.Errorf("sqliteadapter: open %s: %w", path, lastErr)
 }
 
-// initialize is the startup sequence: connect, verify the per-connection
-// policy, then migrate. A transient result is retried by Open with a fresh
-// pool (the connection that saw SQLITE_BUSY is discarded).
+func (d *DB) closeDB() {
+	if d.db != nil {
+		_ = d.db.Close()
+		d.db = nil
+	}
+}
+
+// initialize is the startup sequence. A tenant file is migrated on a
+// privileged pool, then reopened as the guarded runtime pool. A control file is
+// migrated on its own attach-deny pool (its catalog needs DDL). A transient
+// result is retried by Open with a fresh pool.
 func (d *DB) initialize(ctx context.Context) error {
+	if d.spec.tenantGuard {
+		if err := d.runPrivilegedMigration(ctx); err != nil {
+			return err
+		}
+		d.db = openPool(d.dsn, tenantGuardAuthorizer, d.maxOpenConns)
+	} else {
+		d.db = openPool(d.dsn, attachDenyOnly, d.maxOpenConns)
+	}
 	if err := d.Ping(ctx); err != nil {
 		return fmt.Errorf("ping: %w", err)
 	}
 	if err := d.verifyPragmas(ctx); err != nil {
 		return err
+	}
+	if d.spec.tenantGuard {
+		return nil
 	}
 	return d.Migrate(ctx)
 }
@@ -240,8 +276,8 @@ func (d *DB) Exec(ctx context.Context, sqlText string, args ...any) (storage.Res
 }
 
 // Begin implements storage.DB. Every transaction is BEGIN IMMEDIATE because of
-// the _txlock=immediate DSN setting. It installs no tenant scope; callers that
-// write tenant rows must use BeginTenant.
+// the _txlock=immediate DSN setting. It asserts no tenant identity; callers
+// that need the assertion use BeginTenant.
 func (d *DB) Begin(ctx context.Context) (storage.Tx, error) {
 	tx, err := d.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -251,22 +287,25 @@ func (d *DB) Begin(ctx context.Context) (storage.Tx, error) {
 }
 
 // BeginTenant starts one BEGIN IMMEDIATE transaction on this tenant file and
-// installs the tenant scope on the same connection/transaction before the
-// caller's first statement. Every guarded statement then compares its row
-// tenant against this scope, and Commit clears the scope before committing.
-// The returned transaction must be committed or rolled back by the caller.
+// verifies, on that transaction's own connection, that the file's immutable
+// tenant_meta still names tenantID. The database guard (triggers comparing
+// every row to main.tenant_meta) is the authority; this check is the API-level
+// assertion that the caller opened the file it meant to open. The transaction
+// must be committed or rolled back by the caller.
 func (d *DB) BeginTenant(ctx context.Context, tenantID string) (*Tx, error) {
+	tenantID = strings.TrimSpace(tenantID)
+	if tenantID == "" {
+		return nil, ErrTenantScopeRequired
+	}
 	tx, err := d.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, Classify(err)
 	}
-	scoped := &Tx{tx: tx}
-	if err := setTenantScope(ctx, tx, tenantID); err != nil {
+	if err := verifyPinnedTenant(ctx, tx, tenantID); err != nil {
 		_ = tx.Rollback()
 		return nil, err
 	}
-	scoped.scoped = true
-	return scoped, nil
+	return &Tx{tx: tx}, nil
 }
 
 // Acquire implements storage.DB. SQLite has no session-scoped lease or LISTEN
@@ -316,21 +355,35 @@ func (d *DB) Stats() sql.DBStats {
 }
 
 // Migrate applies every adapter-owned migration newer than PRAGMA
-// user_version. It runs in one BEGIN IMMEDIATE transaction, so concurrent
-// starts serialize; the second one observes the committed version and is a
-// no-op. A file with another application_id, a newer version or foreign tables
-// and no application_id is refused with ErrIncompatibleSchema before anything
-// is created.
+// user_version. A tenant file is migrated through a privileged connection that
+// is opened for this call and closed immediately; the runtime pool never has
+// DDL rights. A control file migrates on its own pool (the catalog needs DDL).
 //
-// For a tenant file the same transaction installs the tenant guard after the
-// migrations: the scope table is created, future migration DML runs with the
-// configured tenant's scope (so a backfill after the guard exists still
-// succeeds), the triggers are created for every table with a tenant_id column,
-// and the scope row is cleared again before COMMIT. Trigger installation is
-// dynamic, not a versioned migration, so a later migration that adds a
-// tenant-owned table is covered by the next open.
+// The tenant identity is verified before any migration DDL/DML: an existing
+// file pinned to another tenant, or an initialized file with no pin, is refused
+// without running the pending migrations. A fresh file is pinned as soon as
+// the v1 schema creates tenant_meta (or immediately when the table predates the
+// pin). Guard triggers are refreshed before migration DML and again after each
+// statement that can create/alter a table, so a same-migration backfill is
+// guarded; the whole sequence commits or rolls back as one transaction.
 func (d *DB) Migrate(ctx context.Context) error {
-	tx, err := d.db.BeginTx(ctx, nil)
+	if d.spec.tenantGuard {
+		return d.runPrivilegedMigration(ctx)
+	}
+	return d.migrate(ctx, d.db)
+}
+
+// runPrivilegedMigration opens a single-connection pool with no authorizer,
+// runs the migration transaction and closes the pool. The guarded runtime pool
+// is not involved and cannot be used for DDL.
+func (d *DB) runPrivilegedMigration(ctx context.Context) error {
+	priv := openPool(d.dsn, attachDenyOnly, 1)
+	defer priv.Close()
+	return d.migrate(ctx, priv)
+}
+
+func (d *DB) migrate(ctx context.Context, db *sql.DB) error {
+	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("sqliteadapter: migrate begin: %w", classifySchema(err))
 	}
@@ -355,23 +408,35 @@ func (d *DB) Migrate(ctx context.Context) error {
 		return fmt.Errorf("%w: application id 0x%X is not the Keel %s schema", ErrIncompatibleSchema, appID, d.spec.name)
 	case version > d.spec.version:
 		return fmt.Errorf("%w: %s schema version %d is newer than this binary (%d)", ErrIncompatibleSchema, d.spec.name, version, d.spec.version)
-	case appID == 0:
-		if _, err := tx.ExecContext(ctx, fmt.Sprintf("PRAGMA application_id = %d", d.spec.applicationID)); err != nil {
-			return fmt.Errorf("sqliteadapter: set application_id: %w", classifySchema(err))
+	}
+	fresh := appID == 0 && tables == 0
+	pending := version < d.spec.version
+
+	if d.spec.tenantGuard {
+		// The identity check comes before PRAGMA application_id, any
+		// migration statement and any trigger DDL. A wrong-file open must not
+		// commit a pending migration.
+		if err := verifyTenantIdentity(ctx, tx, d.tenantID, d.initializeTenant); err != nil {
+			return err
+		}
+		// Repair/replace existing guard triggers before migration DML so a
+		// permissively replaced body cannot be used by a backfill. With no
+		// pending migration there is no DML; the final refresh below is the
+		// single open-time repair.
+		hasMeta, err := tenantMetaExists(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if hasMeta && pending {
+			if err := refreshGuardTriggers(ctx, tx); err != nil {
+				return err
+			}
 		}
 	}
 
-	if d.spec.tenantGuard {
-		// The scope exists before any migration DML, so a future backfill that
-		// targets an already-guarded table succeeds. With no tenant id (a
-		// direct adapter open) the scope stays empty; the guard then fails
-		// closed for every tenant row write until a scoped transaction runs.
-		if d.tenantID != "" {
-			if err := setTenantScope(ctx, tx, d.tenantID); err != nil {
-				return err
-			}
-		} else if err := ensureTenantScopeTable(ctx, tx); err != nil {
-			return err
+	if appID == 0 {
+		if _, err := tx.ExecContext(ctx, fmt.Sprintf("PRAGMA application_id = %d", d.spec.applicationID)); err != nil {
+			return fmt.Errorf("sqliteadapter: set application_id: %w", classifySchema(err))
 		}
 	}
 
@@ -382,6 +447,11 @@ func (d *DB) Migrate(ctx context.Context) error {
 		for _, statement := range m.statements {
 			if _, err := tx.ExecContext(ctx, statement); err != nil {
 				return fmt.Errorf("sqliteadapter: migrate %s v%d: %w", d.spec.name, m.version, classifySchema(err))
+			}
+			if d.spec.tenantGuard {
+				if err := d.afterMigrationStatement(ctx, tx, statement, fresh); err != nil {
+					return fmt.Errorf("sqliteadapter: migrate %s v%d: %w", d.spec.name, m.version, err)
+				}
 			}
 		}
 		if _, err := tx.ExecContext(ctx,
@@ -416,18 +486,49 @@ func (d *DB) Migrate(ctx context.Context) error {
 		return err
 	}
 	if d.spec.tenantGuard {
-		// Install after the migrations so a table this open just created is
-		// covered too, then clear the scope row: the migration transaction
-		// commits data, never a live scope.
-		if err := installTenantGuard(ctx, tx); err != nil {
-			return err
-		}
-		if err := clearTenantScope(ctx, tx); err != nil {
+		// Recreate the full guard from this binary's SQL after all migrations:
+		// covers tables added by the migration and replaces any trigger body
+		// left by an older binary (or a permissive replacement).
+		if err := refreshGuardTriggers(ctx, tx); err != nil {
 			return err
 		}
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("sqliteadapter: migrate commit: %w", classifySchema(err))
+	}
+	return nil
+}
+
+// afterMigrationStatement keeps the identity and the guard current within a
+// migration transaction. It pins a fresh tenant as soon as tenant_meta exists
+// and installs missing triggers right after a table-creating statement, so a
+// later statement in the same migration cannot write a foreign tenant id.
+func (d *DB) afterMigrationStatement(ctx context.Context, tx *sql.Tx, statement string, fresh bool) error {
+	hasMeta, err := tenantMetaExists(ctx, tx)
+	if err != nil {
+		return err
+	}
+	if !hasMeta {
+		return nil
+	}
+	if d.tenantID != "" {
+		stored, found, err := readTenantMeta(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if !found {
+			if !fresh && !d.initializeTenant {
+				return fmt.Errorf("%w: initialized tenant database has no tenant_meta", ErrTenantIdentityMissing)
+			}
+			if err := pinTenantMeta(ctx, tx, d.tenantID); err != nil {
+				return err
+			}
+		} else if stored != d.tenantID {
+			return fmt.Errorf("%w: tenant_meta belongs to %s, not %s", ErrTenantIdentityMismatch, stored, d.tenantID)
+		}
+	}
+	if statementMayCreateTable(statement) {
+		return ensureGuardTriggers(ctx, tx)
 	}
 	return nil
 }
@@ -518,6 +619,7 @@ func (d *DB) verifyPragmas(ctx context.Context) error {
 	}{
 		{"journal_mode", "wal"},
 		{"foreign_keys", "1"},
+		{"recursive_triggers", "1"},
 		{"busy_timeout", fmt.Sprintf("%d", d.busyTimeout.Milliseconds())},
 		{"synchronous", syncValue},
 		{"cache_size", "-2000"}, // ~2 MiB per connection
@@ -535,19 +637,12 @@ func (d *DB) verifyPragmas(ctx context.Context) error {
 }
 
 // Tx adapts one database/sql transaction. Begin on it creates a SQLite
-// savepoint, which is the nested-transaction equivalent.
-//
-// A root transaction opened with BeginTenant carries the tenant scope: its
-// Commit deletes the scope row before committing, so the tenant value is
-// transaction-local even though the table itself is persistent. Savepoint
-// transactions never touch the scope.
+// savepoint, which is the nested-transaction equivalent. The tenant identity
+// is the file's immutable tenant_meta, not transaction state, so Commit has no
+// scope to clear; savepoints and root transactions share the same guards.
 type Tx struct {
 	tx        *sql.Tx
 	savepoint string
-	// scoped is set on the root transaction created by BeginTenant or after
-	// SetTenantScope; Commit then clears the scope row first. Savepoints never
-	// set it.
-	scoped bool
 }
 
 var _ storage.Tx = (*Tx)(nil)
@@ -586,36 +681,11 @@ func (t *Tx) Begin(ctx context.Context) (storage.Tx, error) {
 	return &Tx{tx: t.tx, savepoint: name}, nil
 }
 
-// SetTenantScope makes this transaction the tenant's scoped write transaction.
-// The three statements run on the transaction's own connection: create the
-// scope table if this file predates the guard, reset it (a reused pooled
-// connection must not keep an old tenant), and insert exactly one row. A used
-// savepoint cannot be scoped; the root transaction owns the scope.
-func (t *Tx) SetTenantScope(ctx context.Context, tenantID string) error {
-	if t.savepoint != "" {
-		return errors.New("sqliteadapter: a savepoint cannot own the tenant scope")
-	}
-	if err := setTenantScope(ctx, t.tx, tenantID); err != nil {
-		return err
-	}
-	t.scoped = true
-	return nil
-}
-
 // Commit implements storage.Tx. A nested transaction releases its savepoint.
-// A scoped root transaction clears the scope row in the same transaction
-// before committing, so a committed file never carries a live tenant scope and
-// a reused pooled connection starts the next BEGIN clean.
 func (t *Tx) Commit(ctx context.Context) error {
 	if t.savepoint != "" {
 		_, err := t.tx.ExecContext(ctx, "RELEASE SAVEPOINT "+t.savepoint)
 		return Classify(err)
-	}
-	if t.scoped {
-		if err := clearTenantScope(ctx, t.tx); err != nil {
-			_ = t.tx.Rollback()
-			return err
-		}
 	}
 	return Classify(t.tx.Commit())
 }
@@ -792,6 +862,7 @@ func buildDSN(path string, busy time.Duration, syncPolicy string) string {
 	q := url.Values{}
 	q.Add("_pragma", fmt.Sprintf("busy_timeout(%d)", busy.Milliseconds()))
 	q.Add("_pragma", "foreign_keys(1)")
+	q.Add("_pragma", "recursive_triggers(1)")
 	q.Add("_pragma", "journal_mode(WAL)")
 	q.Add("_pragma", fmt.Sprintf("synchronous(%s)", syncPolicy))
 	q.Add("_pragma", "cache_size(-2000)")

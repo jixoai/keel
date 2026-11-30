@@ -18,8 +18,8 @@ package store
 //     only its own rows.
 //
 // The caller writes the explicit tenant_id predicate in every statement, as on
-// PostgreSQL; the file is the second line of defense, not a replacement for
-// the predicate.
+// PostgreSQL; the file's immutable main.tenant_meta identity and its row
+// triggers are the database backstop, not a replacement for the predicate.
 
 import (
 	"context"
@@ -69,8 +69,8 @@ func TestSQLiteTenantScopedCommitRollbackAndReopen(t *testing.T) {
 	tenant, session := mustCreateSQLiteScope(t, st)
 	taskID := uuid.New()
 
-	// Commit: the transaction handle sees its own write, and the boundary uses
-	// the scope's tenant id while the caller keeps its tenant_id predicate.
+	// Commit: the transaction handle sees its own write; BeginTenant asserted
+	// the file's tenant_meta and the caller keeps its tenant_id predicate.
 	if err := st.TenantScoped(ctx, tenant, func(tx TenantTx) error {
 		if tx.TenantID != tenant {
 			return fmt.Errorf("TenantID = %s, want %s", tx.TenantID, tenant)

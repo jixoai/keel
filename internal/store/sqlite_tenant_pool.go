@@ -169,14 +169,16 @@ func (p *tenantDBPool) openTenant(ctx context.Context, tenantID uuid.UUID, wait 
 	}
 	cfg := p.template
 	cfg.Path = abs
-	// The adapter needs the tenant id to scope migration DML and to install
-	// the guard for a file that predates it. It is never derived from the file.
+	// The adapter verifies the file's tenant_meta before migrations and pins a
+	// fresh file. InitializeTenant is the catalog's "not initialized yet" fact:
+	// only then may an existing-but-unpinned tenant_meta be adopted.
 	cfg.TenantID = tenantID.String()
+	cfg.InitializeTenant = !initialized
 	db, err := sqliteadapter.Open(ctx, cfg)
 	if err != nil {
 		return nil, nil, fmt.Errorf("store: open tenant database %s: %w", file, err)
 	}
-	if err := pinTenantIdentity(ctx, db, tenantID, initialized); err != nil {
+	if err := verifyTenantIdentity(ctx, db, tenantID); err != nil {
 		db.Close()
 		return nil, nil, err
 	}
@@ -374,46 +376,23 @@ func (p *tenantDBPool) openGateWaitCount() int {
 	return p.openGateWaits
 }
 
-// pinTenantIdentity makes the file's tenant_meta match the requested tenant.
-// SQL is idempotent (INSERT ... ON CONFLICT(id) DO NOTHING then compare), so
-// two workers that cold-open the same file cannot turn the race into
-// ErrConflict. An initialized file with no tenant_meta is refused: adopting it
-// could serve an empty or wrong ledger.
-//
-// The pin runs in one explicit, tenant-scoped transaction: the scope is set
-// before the DML (tenant_meta itself is not guarded, but the pin is the
-// identity decision every later guarded write relies on) and Commit clears it.
-// A pooled connection therefore never carries the pin's scope into a read or
-// an unscoped write.
-func pinTenantIdentity(ctx context.Context, db *sqliteadapter.DB, tenantID uuid.UUID, initialized bool) error {
-	tx, err := db.BeginTenant(ctx, tenantID.String())
-	if err != nil {
-		return fmt.Errorf("store: begin tenant identity transaction: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	if !initialized {
-		if _, err := tx.Exec(ctx,
-			`INSERT INTO tenant_meta (id, tenant_id) VALUES (1, $1) ON CONFLICT (id) DO NOTHING`,
-			tenantID.String()); err != nil {
-			return fmt.Errorf("store: pin tenant database identity: %w", err)
-		}
-	}
+// verifyTenantIdentity is the store-side assertion after the adapter open. The
+// adapter already verified the pin before migrating (and pinned a fresh file on
+// its privileged connection); this read-only check catches a caller that handed
+// the pool a handle for the wrong file and keeps the store-level error text.
+// It must never write tenant_meta: the runtime connection's authorizer denies
+// those writes, and the table is immutable by trigger.
+func verifyTenantIdentity(ctx context.Context, db *sqliteadapter.DB, tenantID uuid.UUID) error {
 	var stored string
-	err = tx.QueryRow(ctx, `SELECT tenant_id FROM tenant_meta WHERE id = 1`).Scan(&stored)
+	err := db.QueryRow(ctx, `SELECT tenant_id FROM tenant_meta WHERE id = 1`).Scan(&stored)
 	if errors.Is(err, ErrNotFound) {
-		if initialized {
-			return fmt.Errorf("store: initialized tenant database has no tenant_meta; refusing to adopt it")
-		}
-		return fmt.Errorf("store: tenant database has no tenant_meta after pinning")
+		return fmt.Errorf("store: initialized tenant database has no tenant_meta; refusing to adopt it")
 	}
 	if err != nil {
 		return fmt.Errorf("store: read tenant database identity: %w", err)
 	}
 	if stored != tenantID.String() {
 		return fmt.Errorf("store: tenant database belongs to %s, not %s", stored, tenantID)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("store: commit tenant database identity: %w", err)
 	}
 	return nil
 }
