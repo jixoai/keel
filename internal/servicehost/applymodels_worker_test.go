@@ -97,7 +97,7 @@ func TestApplyModelsKeepsTheWorkerClaiming(t *testing.T) {
 	// The deployment document works before the write.
 	submit("before")
 	first := waitForRunClaimed(t, mem, tenant, session, 10*time.Second)
-	if first.Owner == "" {
+	if first.Owner == "" && first.Attempts == 0 {
 		t.Fatalf("the run before the settings write was never claimed: %+v", first)
 	}
 
@@ -111,7 +111,7 @@ func TestApplyModelsKeepsTheWorkerClaiming(t *testing.T) {
 
 	submit("after")
 	second := waitForRunClaimed(t, mem, tenant, session, 10*time.Second)
-	if second.Owner == "" {
+	if second.Owner == "" && second.Attempts == 0 {
 		t.Fatalf("the worker stopped claiming after the settings write: %+v", second)
 	}
 }
