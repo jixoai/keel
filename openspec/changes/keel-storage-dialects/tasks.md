@@ -868,6 +868,55 @@
       --budget-kb 4096` → keel linux/amd64 -4 KiB, arm64 +0; runtime +0/+0, OK.
       Remaining 3.3 callers: placement, fileplugin, boardintegration. 3.3
       stays unchecked until those land.
+      **Progress (tenant-scoped transactions, feat/storage-tenant-scoped):**
+      `Store.TenantScoped` now works on SQLite over the tenant file; the
+      PostgreSQL RLS path is unchanged (same signature, same `app.tenant_id`
+      transaction on the tenant pool). `sqliteSubset` gains `tenantScoped`;
+      `sqliteBackend.tenantScoped` resolves exactly one tenant file through the
+      existing catalog/LRU (`tenantDB`), begins one `BEGIN IMMEDIATE`
+      `storage.Tx`, runs `fn(TenantTx{Tx, tenantID})`, commits on nil and rolls
+      back on a caller/statement error or panic (the deferred rollback is never
+      recovered, so the panic propagates), then releases the LRU reference.
+      SQLite has no RLS or session setting: the file is the boundary, the
+      adapter denies `ATTACH`/`DETACH` on every connection, the caller keeps its
+      explicit `tenant_id` predicates, and no transaction spans files. SQLite
+      has no `WITH CHECK`: the callback is trusted Go code, so a callback that
+      writes another tenant's `tenant_id` would store a mislabeled row in the
+      scoped file. A nil tenant is `ErrNoTenantScope` before the backend is
+      touched; an unknown or uncatalogued tenant fails closed with `ErrNoTenant`
+      and `fn` never runs (no file is created). A provisioned tenant whose file
+      was never opened works on first use (the file is initialized before `fn`;
+      a failing callback leaves it initialized). `OperatorScoped` (RLS bypass)
+      stays `ErrUnsupported`. Tests
+      (`internal/store/sqlite_tenant_scope_test.go`, `-tags sqlite`) pin
+      commit/read-your-writes, caller/statement-error rollback, close/reopen
+      durability, panic propagation + rollback, two-tenant file isolation
+      (including a zero-row cross-tenant update), ATTACH refusal, nil/unknown/
+      unroutable fail-closed with no callback and no file, first-use
+      initialization, and concurrent writers serializing through the writer
+      lock without lost updates or cross-file rows; `TestSQLiteUnsupportedFailsClosed`
+      now expects TenantScoped to succeed and OperatorScoped to stay refused. No PG SQL,
+      kernel, placement or superagent code changed. Evidence (all exit 0 unless
+      stated; base `8f04da61`): `gofmt -l cmd internal` → empty;
+      `go vet ./internal/store/... ./cmd/keel ./cmd/runtime` and the same with
+      `-tags sqlite` → clean; `go build ./...` and `go build -tags sqlite
+      ./...` → OK; `env -u KEEL_TEST_DSN go test -count=1 -tags sqlite
+      ./internal/store/...` → store 3.301s, pgadapter 0.353s, sqliteadapter
+      1.021s, storage 0.283s; `go test -race -count=10 -tags sqlite
+      ./internal/store -run 'TestSQLiteTenantScoped'` → ok 27.360s;
+      `KEEL_TEST_DSN=postgres://kzf@localhost:5432/keel_v06_test?sslmode=disable
+      go test -count=1 ./internal/store/...` → store 13.567s (the RLS
+      TenantScoped tests `TestRLSCrossTenantReadsReturnNoRows`,
+      `TestRLSBlocksCrossTenantWrite`, `TestOperatorScopeSeesEveryTenant` and
+      `TestTenantScopedRejectsNilTenant` all pass), pgadapter 0.409s,
+      sqliteadapter 0.836s, storage 0.255s; `env -u KEEL_TEST_DSN go test
+      -count=1 ./...` → exit 0 (92 ok packages);
+      `openspec validate keel-storage-dialects --strict` → valid;
+      `git diff --check` → exit 0;
+      `./scripts/binary-size.sh --base 8f04da61 --budget-kb 4096` → keel
+      linux/amd64 +0, arm64 +0; runtime linux/amd64 +0, arm64 +0; OK.
+      The remaining 3.3 `*pgxpool.Pool` callers are untouched; 3.3 stays
+      unchecked until they land.
 - [ ] 3.4 `keel serve --store sqlite` smoke: no PostgreSQL, readiness, session,
       event, board task, restart, cross-tenant tests.
 - [ ] 3.5 Record process RSS and document the lightweight profile limits.

@@ -34,6 +34,12 @@ type sqliteSubset interface {
 	getTenant(context.Context, uuid.UUID) (TenantRecord, bool, error)
 	tenantExists(context.Context, uuid.UUID) (bool, error)
 
+	// tenantScoped runs fn inside one BEGIN IMMEDIATE transaction on exactly
+	// one tenant file (sqlite_backend.go). There is no tenant setting: the
+	// file is the boundary, and the caller keeps its explicit tenant_id
+	// predicates exactly as on PostgreSQL.
+	tenantScoped(context.Context, uuid.UUID, func(TenantTx) error) error
+
 	createSession(context.Context, uuid.UUID, uuid.UUID) error
 	getSessionOwnership(context.Context, uuid.UUID, uuid.UUID) (SessionOwnership, error)
 

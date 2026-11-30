@@ -31,6 +31,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -95,9 +96,37 @@ type DB struct {
 
 var _ storage.DB = (*DB)(nil)
 
+// The store never needs ATTACH. Denying it on every physical connection keeps
+// a TenantScoped callback from opening a second database file: without this,
+// arbitrary callback SQL could reach another tenant's file despite the
+// one-file transaction. The authorizer is installed before the first
+// connection is opened; the hook is process-wide for the modernc driver, which
+// is exactly the intended boundary for every Keel SQLite file.
+var installConnectionAuthorizer sync.Once
+
+func denyAttach() {
+	installConnectionAuthorizer.Do(func() {
+		sqlite.RegisterConnectionHook(func(driverConn sqlite.ExecQuerierContext, _ string) error {
+			registerer, ok := driverConn.(sqlite.AuthorizerRegisterer)
+			if !ok {
+				return nil
+			}
+			return registerer.RegisterAuthorizer(func(action sqlite.AuthorizerActionCode, _, _, _, _ string) sqlite.AuthorizerReturnCode {
+				switch action {
+				case sqlite.AuthAttach, sqlite.AuthDetach:
+					return sqlite.AuthorizerDeny
+				default:
+					return sqlite.AuthorizerOK
+				}
+			})
+		})
+	})
+}
+
 // Open opens (creating if absent) a file-backed SQLite database, applies the
 // adapter-owned migrations and verifies the connection pragmas.
 func Open(ctx context.Context, cfg Config) (*DB, error) {
+	denyAttach()
 	path, err := normalizePath(cfg.Path)
 	if err != nil {
 		return nil, err

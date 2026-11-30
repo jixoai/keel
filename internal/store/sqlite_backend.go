@@ -22,7 +22,7 @@
 // UUID/JSON):
 //
 //	CreateTenant / CreateTenantReport / GetTenant / TenantExists   (control)
-//	CreateSession / GetSessionOwnership                            (tenant)
+//	TenantScoped / CreateSession / GetSessionOwnership             (tenant)
 //	AppendEvent / AppendEventDedup / LoadEvents / LatestEventSeq    (tenant)
 //	SaveCheckpoint / LoadCheckpoint / CheckpointByRequest           (tenant)
 //	UpsertTaskCardRow / GetTaskCardRow / GetTaskCardRowByID         (tenant)
@@ -69,8 +69,8 @@
 // Everything else (kernel fenced lease verbs, placement admission/promotion,
 // in-transaction blob references (AddRefTx), auth/identity, plugin install
 // inventory, model settings, MCP OAuth, board sync, checkpoint pruning,
-// supervisor event-JSON counters, RLS tenant transactions, Pool/Acquire) is
-// ErrUnsupported in SQLite mode.
+// supervisor event-JSON counters, operator-scoped (RLS bypass) transactions,
+// Pool/Acquire) is ErrUnsupported in SQLite mode.
 package store
 
 import (
@@ -137,6 +137,39 @@ func (b *sqliteBackend) tenantDB(ctx context.Context, tenantID uuid.UUID) (*sqli
 		return nil, nil, fmt.Errorf("store: SQLite tenant scope requires a tenant id: %w", ErrNoTenant)
 	}
 	return b.tenants.acquire(ctx, tenantID)
+}
+
+// tenantScoped runs fn inside one BEGIN IMMEDIATE transaction on exactly one
+// tenant file. The file is the tenant boundary (SQLite has no RLS or session
+// setting); the adapter denies ATTACH/DETACH, so callback SQL cannot open
+// another tenant's file. SQLite has no WITH CHECK: a callback that writes
+// another tenant_id would store a mislabeled row in this file. The caller still
+// writes its own tenant_id predicate, exactly as on PostgreSQL.
+//
+// The deferred Rollback runs after Commit returns too, where it is a no-op, and
+// during a panic unwind; it is never recovered here, so a panicking fn keeps
+// panicking and still releases the file transaction and the pool reference.
+// Inside fn the caller must use the transaction handle: calling a store method
+// would take a second connection and contend with this transaction's writer
+// lock instead of joining it.
+func (b *sqliteBackend) tenantScoped(ctx context.Context, tenantID uuid.UUID, fn func(TenantTx) error) error {
+	db, release, err := b.tenantDB(ctx, tenantID)
+	if err != nil {
+		return err
+	}
+	defer release()
+	tx, err := db.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("store: begin tenant tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err := fn(TenantTx{Tx: tx, TenantID: tenantID}); err != nil {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("store: commit tenant tx: %w", err)
+	}
+	return nil
 }
 
 // --- tenants (control database) -------------------------------------------

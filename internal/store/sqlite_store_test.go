@@ -882,8 +882,8 @@ func TestSQLiteUnsupportedFailsClosed(t *testing.T) {
 		t.Fatalf("Submit = %v, want ErrUnsupported", err)
 	}
 	assertUnsupported("ApplyRLS", st.ApplyRLS(ctx))
-	if err := st.TenantScoped(ctx, tenant, func(TenantTx) error { return nil }); !errors.Is(err, ErrUnsupported) {
-		t.Fatalf("TenantScoped = %v, want ErrUnsupported", err)
+	if err := st.TenantScoped(ctx, tenant, func(TenantTx) error { return nil }); err != nil {
+		t.Fatalf("TenantScoped = %v, want supported", err)
 	}
 	if err := st.OperatorScoped(ctx, func(TenantTx) error { return nil }); !errors.Is(err, ErrUnsupported) {
 		t.Fatalf("OperatorScoped = %v, want ErrUnsupported", err)

@@ -2,7 +2,8 @@
 
 Status: build-tagged core plus tenant-local run-queue/lease, blob/task,
 plugin-platform, control-level handoff-audit, file-manifest,
-approval-provenance and notification slices (`-tags sqlite`).
+approval-provenance, notification and tenant-scoped transaction slices
+(`-tags sqlite`).
 PostgreSQL remains the default and the only backend wired into `cmd/runtime` and `keel
 serve` until tasks 3.3/3.4 port every PostgreSQL-only caller. The commands reject a
 SQLite DSN with `store.ErrUnsupported` (kernel gate `Store.RequirePostgres`) instead of
@@ -48,6 +49,40 @@ adapter pragma test.
 
 Readiness (`Store.CheckReady`) probes only the control DB and its schema version. It
 does not open tenant files or wait for MCP/skill/plugin discovery or sidecars.
+
+## Tenant-scoped transactions
+
+`Store.TenantScoped(ctx, tenantID, fn)` has the same signature and callback on both
+backends. On PostgreSQL it keeps the RLS path unchanged: a transaction on the tenant
+pool with `app.tenant_id` set. On SQLite it resolves exactly one tenant file through the
+control catalog and runs `fn` inside one `BEGIN IMMEDIATE` transaction on that file:
+
+- The file is the boundary instead of a policy. SQLite has no RLS and no session
+  setting, so the transaction is physically one file and never spans files. The adapter
+  denies `ATTACH`/`DETACH` on every connection, so callback SQL cannot open another
+  tenant's file. The caller still writes its own `tenant_id` predicate in every statement,
+  exactly as on PostgreSQL; the file is the second line of defense.
+- SQLite has no RLS `WITH CHECK`: the callback is trusted internal Go code. A callback
+  that writes a different tenant's `tenant_id` stores that mislabeled row in the scoped
+  file; it does not fail closed. Use `tx.TenantID` (or the store method's tenant
+  parameter); the file boundary is not an RLS-equivalent write check.
+- Reads on the `TenantTx` handle see the transaction's own uncommitted writes. Commit
+  persists (WAL recovery, including close/reopen); a caller error or a statement error
+  rolls the whole transaction back and returns the caller error unchanged. A panic is
+  not recovered: the deferred rollback releases the file transaction and the LRU
+  reference, and the panic propagates.
+- A nil tenant is `ErrNoTenantScope`. An unknown or uncatalogued tenant fails closed
+  with `ErrNoTenant` before `fn` runs and without creating a file. A tenant provisioned
+  by `CreateTenantReport` but whose file was never opened works on first use: first use
+  opens and initializes the file before `fn`; a failing `fn` does not remove it.
+- Concurrent `TenantScoped` writers serialize on SQLite's writer lock (`BEGIN IMMEDIATE`
+  is taken at `Begin`), so a read-then-write inside `fn` cannot lose an update. Writers
+  on different tenant files do not contend. Do not re-enter a `Store` method for the same
+  tenant inside `fn`: it can block on the pool/writer lock and will not see the
+  transaction's uncommitted writes. Only the `TenantTx` handle may be used.
+- `OperatorScoped` stays `ErrUnsupported`: it is the RLS-bypass escape hatch and has no
+  SQLite equivalent. Tenant scoping is not a capability the adapter claims to police;
+  `RowLevelSecurity` remains false.
 
 ## Durability and WAL
 
@@ -156,8 +191,9 @@ Blob admission preserves PostgreSQL's rules: content dedupe is `(tenant_id, sha2
 `AddRef` inserts one row per `(blob, session, event_seq)` from a same-tenant *complete*
 blob, so a replayed event cannot increment `ref_count` twice. The reference insert and the
 counter update share `AddRef`'s own tenant transaction, serialized by `BEGIN IMMEDIATE`;
-the event is a separate write because SQLite has no caller-facing store transaction
-(`AddRefTx` is unsupported, see below), so this path does not claim event+ref atomicity.
+the event is a separate write because `AddRefTx` is unsupported in SQLite mode (it needs
+a PostgreSQL savepoint and the FK/KEY SHARE race, see below), so this path does not claim
+event+ref atomicity.
 The PostgreSQL FK/KEY SHARE race cannot occur, and the composite FK still cascades on
 delete. `CompleteBlob` marks the row and records `storage_bytes` (and
 `image_bytes` for `image/*`) with the blob id as the dedupe key, exactly once. Thumbnail
@@ -182,9 +218,9 @@ one tenant's ledger). `ListChildTaskCardRows` is the tenant-local parent/child j
 the same `(updated_at, task_id)` keyset order.
 
 `AddRefTx` (a reference inside a caller's transaction, used by the PostgreSQL kernel) stays
-`ErrUnsupported`: SQLite has no store-level tenant transaction to hand out. The supported
-`AddRef` records the reference in its own tenant-file transaction. `GetTenantQuota` /
-`SetTenantQuota` (control-database quota rows) are not ported yet.
+`ErrUnsupported` in SQLite mode: it depends on a PostgreSQL savepoint and the FK/KEY SHARE
+race. The supported `AddRef` records the reference in its own tenant-file transaction.
+`GetTenantQuota` / `SetTenantQuota` (control-database quota rows) are not ported yet.
 
 ## Plugin platform state
 
@@ -315,10 +351,10 @@ Kernel fenced session leases, placement admission/promotion, supervisor event-JS
 counters, in-transaction blob references (`AddRefTx`), `GetSubmission`/`SaveSubmission`
 and submission status updates, checkpoint pruning, auth/accounts/roles/profiles/bots,
 tenant config/quota/listing, model settings, MCP OAuth, the plugin install inventory,
-board sync, external sessions, RLS tenant transactions, and every method not listed in
-`internal/store/sqlite_backend.go`. They return
-`ErrUnsupported`; none runs PostgreSQL SQL
-against SQLite. `keel serve --store sqlite` is intentionally absent.
+board sync, external sessions, operator-scoped (RLS bypass) transactions, and every
+method not listed in `internal/store/sqlite_backend.go`. They return
+`ErrUnsupported`; none runs PostgreSQL SQL against SQLite. `keel serve --store sqlite`
+is intentionally absent.
 
 ## Attribution
 

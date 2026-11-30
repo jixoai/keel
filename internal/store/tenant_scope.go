@@ -17,6 +17,14 @@
 //
 // The setting travels with the transaction (SET LOCAL), so a pooled connection
 // never carries a tenant between checkouts.
+//
+// SQLite has no RLS and no session setting. The same call runs one BEGIN
+// IMMEDIATE transaction on exactly one tenant file; the adapter denies
+// ATTACH/DETACH, so the transaction is confined to that file. SQLite has no
+// WITH CHECK: the callback is trusted Go code and must use tx.TenantID (a
+// mismatched tenant_id would be stored in the scoped file). The caller still
+// writes its own tenant_id predicate; the file is the second line of defense
+// instead of a policy. PostgreSQL keeps its RLS path unchanged.
 package store
 
 import (
@@ -38,9 +46,11 @@ var ErrRLSUnavailable = errors.New("store: tenant-scoped access is not available
 // would see nothing (fail closed) and is a caller bug.
 var ErrNoTenantScope = errors.New("store: tenant scope requires a tenant id")
 
-// TenantTx is one tenant-scoped transaction. Every statement inside it is
-// filtered by row-level security to TenantID; the caller still writes its own
-// tenant_id predicate (RLS is the second line, not the first).
+// TenantTx is one tenant-scoped transaction. On PostgreSQL every statement
+// inside it is filtered by row-level security to TenantID; on SQLite the
+// transaction is bound to TenantID's own file. In both cases the caller still
+// writes its own tenant_id predicate (the boundary is the second line, not the
+// first).
 type TenantTx struct {
 	Tx       storage.Tx
 	TenantID uuid.UUID
@@ -61,19 +71,33 @@ func (t TenantTx) Exec(ctx context.Context, sql string, args ...any) (storage.Re
 	return t.Tx.Exec(ctx, sql, args...)
 }
 
-// TenantScoped runs fn inside a transaction on the tenant pool with
-// app.tenant_id set to tenantID. The transaction is read-write; a caller that
-// only reads still gets the RLS setting.
+// TenantScoped runs fn inside one tenant-scoped transaction. On PostgreSQL it
+// is a transaction on the tenant pool with app.tenant_id set to tenantID; the
+// transaction is read-write, and a caller that only reads still gets the RLS
+// setting.
 //
 // Isolation: read committed (the pool default). A tenant transaction is short —
 // one request's write or read — and read committed keeps it from holding
 // snapshots that block vacuum.
+//
+// On SQLite it is one BEGIN IMMEDIATE transaction on exactly tenantID's file
+// (see sqlite_backend.go). SQLite has no RLS and no session setting: the file
+// is the boundary, ATTACH/DETACH are denied, and the caller keeps the same
+// explicit tenant_id predicates. SQLite has no WITH CHECK, so a callback that
+// writes a different tenant_id would store a mislabeled row in the scoped file.
+// A nil tenant is ErrNoTenantScope; an unknown or uncatalogued tenant fails
+// closed with ErrNoTenant.
 func (s *Store) TenantScoped(ctx context.Context, tenantID uuid.UUID, fn func(TenantTx) error) error {
 	if tenantID == uuid.Nil {
 		return ErrNoTenantScope
 	}
-	if s.sqlite != nil || s.backend == BackendSQLite {
-		return fmt.Errorf("%w: tenant-scoped transactions require PostgreSQL RLS; SQLite uses explicit tenant predicates", ErrUnsupported)
+	if s.sqlite != nil {
+		return s.sqlite.tenantScoped(ctx, tenantID, fn)
+	}
+	if s.backend == BackendSQLite {
+		// A SQLite-selected Store without a backend cannot scope anything:
+		// fail closed instead of running transactions on no database.
+		return fmt.Errorf("%w: SQLite support is not compiled into this binary (build with -tags sqlite)", ErrUnsupported)
 	}
 	if s.tenantPool == nil {
 		return ErrRLSUnavailable
