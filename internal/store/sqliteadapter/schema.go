@@ -384,9 +384,12 @@ var tenantSchemaV1 = []string{
 //     run-loadout pin columns by v9, so the store run API and the kernel lease
 //     keep their PostgreSQL-shaped columns.
 //   - pending_input is the durable "unread input" flag RequeueRun sets.
-//   - queue_seq is the placement FIFO key. Placement admission/promotion is not
-//     in this slice, so nothing assigns it yet; the nullable column and its
-//     partial index exist so the queue there does not need a schema rewrite.
+//   - queue_seq is the placement FIFO key. Tenant v10 adds the placement tables
+//     and the grouped wake branch, so placement admission/promotion and the
+//     kernel's terminal-grouped user.message wake assign it for queued rows.
+//     The column stays nullable because a pending/running row has no queue key
+//     and a legacy/ungrouped row may never have been queued; the partial index
+//     keeps the queued scan ordered.
 //
 // The indexes cover the three readers the methods have: the claim candidate
 // (status,updated_at), expired-lease takeover (status,lease_until), the pending

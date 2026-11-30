@@ -870,24 +870,23 @@ func TestSQLiteConcurrentReleaseAndPromotionPromoteEachHeadOnce(t *testing.T) {
 			t.Fatalf("session %s returned from promotion %d times, want exactly once", session, count)
 		}
 	}
-	pending, queued := 0, 0
+	// FIFO: the four freed slots go to the first four waiters, and the tail
+	// stays queued (a concurrent pass that promoted out of order would fail
+	// here even if the total count happened to be right).
 	for i, session := range waiting {
-		switch status := sqliteRunStatus(t, st, tenant, session); status {
-		case RunStatusPending:
-			pending++
-		case RunStatusQueued:
-			queued++
-			// The remaining queued rows keep their FIFO order: the first that
-			// is still queued must be the earliest not promoted.
-			if state, err := svc.QueueState(ctx, tenant, session); err != nil || !state.Queued {
-				t.Fatalf("queue state %d = %+v err=%v", i, state, err)
+		status := sqliteRunStatus(t, st, tenant, session)
+		if i < len(holders) {
+			if status != RunStatusPending {
+				t.Fatalf("waiting[%d] status = %q, want pending (the first %d heads)", i, status, len(holders))
 			}
-		default:
-			t.Fatalf("waiting run %d status = %q, want pending/queued", i, status)
+			continue
 		}
-	}
-	if pending != 4 || queued != 2 {
-		t.Fatalf("final queue = %d pending / %d queued, want 4/2", pending, queued)
+		if status != RunStatusQueued {
+			t.Fatalf("waiting[%d] status = %q, want still queued", i, status)
+		}
+		if state, err := svc.QueueState(ctx, tenant, session); err != nil || !state.Queued {
+			t.Fatalf("queue state waiting[%d] = %+v err=%v, want queued", i, state, err)
+		}
 	}
 	if n := sqliteCount(t, st, tenant,
 		`SELECT count(*) FROM runs WHERE tenant_id = $1 AND status IN ('pending','running')`,
