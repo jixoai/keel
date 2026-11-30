@@ -18,11 +18,12 @@ package store
 // The control database is a file too, so it has its own single queue keyed by
 // the control file, not by a tenant: creating tenants, the first-open
 // initialized/catalog update, control migrations and any Store.ControlDB()
-// write all serialize on it. Tenant work never waits on the control queue and
-// control work never waits on a tenant queue, so there is one slot order
-// (control and tenant slots are never acquired by the same operation except
-// the first-open tenant update below, which takes tenant then control and is
-// the only nesting).
+// Exec/Begin write all serialize on it. Control work never waits on a tenant
+// queue, and an already-open tenant write never waits on the control queue.
+// The one exception is the first open of a tenant file: that tenant slot holder
+// briefly queues for the control slot to mark the catalog row initialized. A
+// stuck control transaction therefore blocks first use of a new tenant, never
+// an already-open tenant. This is the only nesting, always tenant then control.
 //
 // The queue is not a database feature and does not change SQLite's
 // single-writer rule or durability: it only moves the wait from SQLite's busy

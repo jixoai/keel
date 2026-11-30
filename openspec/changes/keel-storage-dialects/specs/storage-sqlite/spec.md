@@ -49,20 +49,27 @@ The adapter MUST serialize write transactions (`BEGIN IMMEDIATE` or an
 equivalent) and MUST NOT claim row-level locking or cross-process leases it
 does not implement. Read transactions MAY run concurrently under WAL. A busy
 timeout MUST surface as a typed transient error, never a silent retry loop with
-unbounded waiting. Because SQLite is embedded, every Store write MUST queue
-in-process on a FIFO keyed to the database file it writes, before its first
-statement, so concurrent callers wait in Go with context cancellation instead of
-inside SQLite's bounded busy handler. Tenant writes MUST queue per tenant file;
-control-database writes (tenant creation, migration, the first-open catalog
-update and `Store.ControlDB()` writes) MUST queue on a separate control-file
-queue, and an operation MUST NOT hold a tenant slot and the control slot at the
-same time except during the first open of that tenant file. A queued caller
-canceled by its context MUST return that context error without writing, and
-different database files MUST NOT share a queue. Reads MUST NOT take a write
-slot. The only writes outside the coordinator are writes that happen before a
-file is published: the adapter's schema migration at file open and the
-first-open tenant identity pin, serialized by the per-tenant open gate. That
-exception is explicit and documented, not a partial-coverage claim.
+unbounded waiting. Because SQLite is embedded, every row-writing Store path
+MUST queue in-process on a FIFO keyed to the database file it writes, before
+its first statement, so concurrent callers wait in Go with context cancellation
+instead of inside SQLite's bounded busy handler. Tenant writes MUST queue per
+tenant file; control-database row writes (tenant creation, migration, the
+first-open catalog update and `Store.ControlDB()` `Exec`/`Begin`) MUST queue on
+a separate control-file queue. `ControlDB().Query`, `ControlDB().QueryRow` and
+`ControlDB().Acquire` are not coordinated and MUST NOT be used for writes. An
+operation MUST NOT hold a tenant slot and the control slot at the same time
+except during the first open of that tenant file. A first-open tenant write
+holds its tenant slot and then queues for the control slot, so it can wait
+behind control work; control work never waits on a tenant queue, and an
+already-open tenant write never waits on control. A queued caller canceled by
+its context MUST return that context error without writing, and different
+database files MUST NOT share a queue. Reads MUST NOT take a write slot. The
+only row-writing statements outside the coordinator are writes that happen
+before a file is published: the adapter's schema migration at file open and the
+first-open tenant identity pin, serialized by the per-tenant open gate. A WAL
+checkpoint performed when an idle tenant handle is evicted or the backend
+closes is also outside the queue, but it is exclusive by pool refcount/close.
+These exceptions are explicit and documented, not a partial-coverage claim.
 
 #### Scenario: concurrent writers
 - **WHEN** two writes contend for the SQLite writer
@@ -80,11 +87,12 @@ exception is explicit and documented, not a partial-coverage claim.
 
 #### Scenario: queued control writers
 - **WHEN** tenant creation, migration, the first-open catalog update and a
-  `ControlDB()` write happen concurrently
+  `ControlDB()` `Exec`/`Begin` write happen concurrently
 - **THEN** they queue on the control file's single FIFO and all complete without
   a transient error
-- **AND** they never queue behind a tenant writer and a tenant writer never
-  queues behind them
+- **AND** a control writer never queues behind a tenant writer
+- **AND** an already-open tenant writer never queues behind control work, while
+  the first open of a new tenant does queue behind a held control transaction
 
 ### Requirement: SQLite capabilities are truthful
 

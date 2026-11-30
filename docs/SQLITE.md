@@ -113,12 +113,18 @@ write, before its first statement, instead of waiting inside SQLite's busy handl
   `Exec`/`Begin` made through `Store.ControlDB()`. The control handle wraps those two
   operations, so control-level callers (the handoff audit, the superagent store) queue
   without changing their code. Control reads and the catalog lookup remain plain
-  reads.
+  reads. `ControlDB().Query`, `ControlDB().QueryRow` and `ControlDB().Acquire` are not
+  coordinated and must not be used to write. A `ControlDB().Begin` transaction holds
+  the control slot until Commit/Rollback, so callers must defer Rollback; an abandoned
+  handle blocks the control queue.
 - Slot order is fixed: an operation holds one tenant slot or the control slot, never
   both, with one exception: the first open of a tenant file holds that tenant's slot
   while the pool marks the catalog row initialized, so it briefly takes the control
-  slot too. No control-slot holder ever needs a tenant slot, so the order cannot
-  invert. No transaction spans files.
+  slot too. A control writer never waits on a tenant queue; an already-open tenant
+  writer never waits on control. A first open does queue behind a held control
+  transaction, so a stuck control transaction blocks first use of a new tenant (never
+  an already-open tenant). No control-slot holder ever needs a tenant slot, so the
+  order cannot invert. No transaction spans files.
 - Waiters are granted in arrival order. A caller canceled while queued returns
   `ctx.Err` without opening a transaction and without leaving a slot or queue entry
   behind. Different tenant files have independent queues and never contend. Closing
@@ -129,7 +135,8 @@ write, before its first statement, instead of waiting inside SQLite's busy handl
   durability. It only precedes SQLite's writer lock; a second process attached to the
   same files is outside the supported profile and still contends inside SQLite.
 
-Intentional exceptions are limited to writes that happen before a file is published:
+Intentional exceptions are limited to row-writing statements that happen before a
+file is published, plus the WAL checkpoint on eviction/close:
 
 - The adapter's schema migration at file open (`sqliteadapter.Open` → `Migrate`) runs
   while the control or tenant file is being created, before the store coordinator for
@@ -138,6 +145,9 @@ Intentional exceptions are limited to writes that happen before a file is publis
   the pool's per-tenant open gate serializes the cold open and no coordinated writer
   can reach the handle until the pin and schema migration finish. Taking the tenant
   slot there would deadlock the caller that already holds it.
+- `PRAGMA wal_checkpoint(PASSIVE)` on idle-handle eviction or backend close runs
+  outside the coordinator. It is exclusive by construction: eviction requires
+  `refs == 0` under the pool mutex, and close has already stopped admissions.
 - Tests and operator SQL that open the files directly are not Store write paths.
 
 ## In-process notifications and the embedded front-end
