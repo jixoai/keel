@@ -28,6 +28,30 @@ dsn_env = "BOARD_DSN"
 			wantKey: "modules.board.schema",
 		},
 		{
+			name: "postgres board rejects reserved public",
+			doc: `
+version = 1
+[modules.board]
+enabled = true
+backend = "postgres"
+dsn_env = "BOARD_DSN"
+schema = "PUBLIC"
+`,
+			wantKey: "modules.board.schema",
+		},
+		{
+			name: "postgres board rejects a 64-byte schema",
+			doc: `
+version = 1
+[modules.board]
+enabled = true
+backend = "postgres"
+dsn_env = "BOARD_DSN"
+schema = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+`,
+			wantKey: "modules.board.schema",
+		},
+		{
 			name: "postgres board schema must be an identifier",
 			doc: `
 version = 1
@@ -114,6 +138,8 @@ worker_bot = "w"
 		wantKey string
 	}{
 		{name: "github needs token_env", module: "source = \"github\"\nrepo = \"acme/repo\"\n", wantKey: "modules.superagent.token_env"},
+		{name: "superagent rejects reserved schema", module: "source = \"fixture\"\nschema = \"pg_catalog\"\n", wantKey: "modules.superagent.schema"},
+		{name: "superagent schema requires postgres", module: "source = \"fixture\"\nschema = \"agent\"\n", wantKey: "modules.superagent.schema"},
 		{name: "zero interval refused", module: "source = \"fixture\"\ninterval = \"0s\"\n", wantKey: "modules.superagent.interval"},
 	} {
 		t.Run(test.name, func(t *testing.T) {

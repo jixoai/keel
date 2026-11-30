@@ -10,6 +10,7 @@ package placement
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -702,7 +703,8 @@ func TestSQLiteUnwiredStoreFailsClosed(t *testing.T) {
 // file's pin, and the placement reads still filter the routing tenant. The file
 // boundary remains the primary isolation; this pins the second line.
 func TestSQLitePlacementTablesAreTenantScoped(t *testing.T) {
-	st := openSQLitePlacementStore(t, sqlitePlacementPath(t))
+	path := sqlitePlacementPath(t)
+	st := openSQLitePlacementStore(t, path)
 	svc := sqliteService(t, st, 0)
 	ctx := context.Background()
 	tenant := sqliteTenant(t, st)
@@ -718,6 +720,24 @@ func TestSQLitePlacementTablesAreTenantScoped(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "tenant guard") {
 		t.Fatalf("mislabeled tenant write = %v, want the tenant-guard refusal", err)
 	}
+	// The guard makes a mislabeled row impossible through the store. Drop the
+	// guard trigger on a raw file connection to plant one anyway, then prove
+	// the placement reads still filter by the routing tenant.
+	raw, err := sql.Open("sqlite", filepath.Join(path+".tenants", tenant.String()+".db"))
+	if err != nil {
+		t.Fatalf("open raw tenant file: %v", err)
+	}
+	if _, err := raw.ExecContext(ctx, `DROP TRIGGER IF EXISTS "keel_guard_groups_insert"`); err != nil {
+		raw.Close()
+		t.Fatalf("drop guard trigger: %v", err)
+	}
+	if _, err := raw.ExecContext(ctx,
+		`INSERT INTO groups (tenant_id, group_id, name) VALUES ($1, $2, 'mislabeled')`,
+		other.String(), mislabeledGroup.String()); err != nil {
+		raw.Close()
+		t.Fatalf("insert mislabeled row: %v", err)
+	}
+	raw.Close()
 	groups, err := svc.ListGroups(ctx, tenant)
 	if err != nil {
 		t.Fatalf("list groups: %v", err)

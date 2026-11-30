@@ -269,13 +269,29 @@ super-agent 是一种协作 mode（orchestrator/worker 角色），不是 Bot ki
 `keel serve` 装配 Source → Ticket → Assignment → Worker Session 主链路并启用 `superagent`
 mode：
 
-- `KEEL_SUPERAGENT_SOURCE=github|fixture`（空=关闭）
-- `KEEL_SUPERAGENT_ORCHESTRATOR_BOT` / `KEEL_SUPERAGENT_WORKER_BOT`（必填，角色 Bot）
-- `KEEL_SUPERAGENT_ALLOWED_ACTORS`（逗号分隔的 Source actor id/login 允许列表）
-- `KEEL_SUPERAGENT_GITHUB_REPO=owner/name`、`KEEL_SUPERAGENT_GITHUB_TOKEN`（或
-  `GITHUB_TOKEN`）、可选 `KEEL_SUPERAGENT_GITHUB_SINCE`（空=首次轮询只建立基线，不回放仓库历史）
-- `KEEL_SUPERAGENT_INTERVAL`、`KEEL_SUPERAGENT_SLOTS`、`KEEL_SUPERAGENT_HUMAN_SLOTS`
-- `KEEL_SUPERAGENT_ORCHESTRATOR_SESSION`（可选；空=按 tenant+Bot 派生稳定 session id）
+部署拓扑只来自项目 `keel.toml`（不读 `KEEL_SUPERAGENT_*`，设置会被 CLI 拒绝）：
+
+```toml
+[modules.superagent]
+enabled = true                 # 默认关闭
+source = "github"              # github | fixture
+repo = "owner/name"            # github 必填
+token_env = "SUPERAGENT_TOKEN" # github 必填；环境变量名，不写明文（无 GITHUB_TOKEN 回退）
+# initial_cursor = ""          # 空=首次轮询只建立基线，不回放仓库历史
+orchestrator_bot = "orchestrator"
+worker_bot = "worker"
+# allowed_actors = ["alice"]   # Source actor id/login 允许列表
+interval = "30s"
+slots = 2
+human_slots = 1
+# orchestrator_session = "<uuid>" # 空=按 tenant+Bot 派生稳定 session id
+# sqlite_path = "./data/superagent.db" # SQLite core 可选；空=control DB 同目录
+# schema = "agent_superagent"  # PostgreSQL core 可选；空=定义默认 keel_superagent
+```
+
+super-agent 自有 storage namespace：SQLite 是 control DB 同目录的 `superagent.db`（或
+`sqlite_path`），PostgreSQL 是独立 schema（`schema`，不能是 public/pg_catalog/
+information_schema/pg_toast，<=63 字节）。
 
 旧 super-agent 看板已删除：`GET /v1/superagent/tickets`、`GET /v1/superagent/attention`、
 `POST …/resume|stop`、`POST /attention/{id}/answer` 及 pending retry/dismiss 均为 404；

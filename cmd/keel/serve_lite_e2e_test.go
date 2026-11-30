@@ -221,6 +221,34 @@ func liteDo(t *testing.T, client *http.Client, method, url string, body io.Reade
 
 // liteCSRF reads the local session document, which issues the CSRF cookie and
 // returns the matching header value for writes.
+// waitSSEEvent consumes one SSE frame and asserts its event name (and an
+// optional payload substring), instead of accepting any id: line.
+func waitSSEEvent(t *testing.T, lines <-chan string, kind, payload string) {
+	t.Helper()
+	event := ""
+	deadline := time.After(3 * time.Second)
+	for {
+		select {
+		case line, ok := <-lines:
+			if !ok {
+				t.Fatalf("SSE closed before event %q", kind)
+			}
+			if strings.HasPrefix(line, "event: ") {
+				event = strings.TrimSpace(strings.TrimPrefix(line, "event: "))
+				continue
+			}
+			if strings.HasPrefix(line, "data: ") && event == kind {
+				if payload != "" && !strings.Contains(line, payload) {
+					t.Fatalf("SSE %s payload = %q, want %q", kind, line, payload)
+				}
+				return
+			}
+		case <-deadline:
+			t.Fatalf("SSE did not deliver event %q with payload %q; last event %q", kind, payload, event)
+		}
+	}
+}
+
 func liteCSRF(t *testing.T, client *http.Client, base string) string {
 	t.Helper()
 	status, body := liteDo(t, client, http.MethodGet, base+"/v1/auth/session", nil, "")
@@ -350,14 +378,7 @@ func TestLiteServeCoreSQLiteE2E(t *testing.T) {
 	if err := json.Unmarshal(body, &input); err != nil || input.Seq <= 0 {
 		t.Fatalf("input body: %v: %s", err, body)
 	}
-	select {
-	case line := <-streamLines:
-		if !strings.Contains(line, "user.message") && !strings.HasPrefix(line, "id:") {
-			t.Fatalf("first SSE line = %q, want the appended event", line)
-		}
-	case <-time.After(3 * time.Second):
-		t.Fatal("SSE did not wake for the appended event")
-	}
+	waitSSEEvent(t, streamLines, "user.message", "hello lite")
 
 	// The event is durable through the ordinary read path.
 	status, body = liteDo(t, client, http.MethodGet, base+"/v1/sessions/"+sessionID+"/events", nil, "")

@@ -280,7 +280,8 @@ func isDeterministicProjectError(err error) bool {
 		return false
 	}
 	if errors.Is(err, errDeterministicProject) || errors.Is(err, ErrNotImplementedInBuild) ||
-		errors.Is(err, store.ErrBackendUnsupported) {
+		errors.Is(err, store.ErrBackendUnsupported) || errors.Is(err, ErrModuleStorage) ||
+		errors.Is(err, ErrBoardModuleConfig) || errors.Is(err, ErrSuperagentModuleConfig) {
 		return true
 	}
 	var configErr *deploymentconfig.Error

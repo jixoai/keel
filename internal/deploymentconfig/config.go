@@ -191,6 +191,10 @@ type BoardModuleConfig struct {
 	MaxLinks          int
 	MaxWebhookBytes   int64
 	FileTimeout       time.Duration
+	// ChannelScan bounds how often the channel-owner reconciler repairs a
+	// missing relation. Zero uses the board default (5m); negative disables the
+	// periodic scan (the startup scan still runs).
+	ChannelScan time.Duration
 }
 
 // SuperagentModuleConfig is the [modules.superagent] table.
@@ -212,6 +216,10 @@ type SuperagentModuleConfig struct {
 	// (<control dir>/superagent.db). The path is resolved against the file that
 	// declared it.
 	SQLitePath string
+	// Schema overrides the plugin namespace's PostgreSQL schema for a
+	// PostgreSQL core. Empty uses the plugin definition default
+	// (keel_superagent). It is refused for a SQLite core.
+	Schema string
 }
 
 // MCPConfig is the [mcp] table.

@@ -11,6 +11,8 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/jixoai/keel/internal/deploymentconfig"
+	"github.com/jixoai/keel/internal/pluginstorage"
+	"github.com/jixoai/keel/internal/store"
 	"github.com/jixoai/keel/internal/superagent"
 )
 
@@ -261,5 +263,29 @@ func TestSuperagentEnabledNeedsStoragePath(t *testing.T) {
 		SQLitePath: "/tmp/superagent.db", BusyTimeout: -time.Second,
 	}); !errors.Is(err, ErrSuperagentModuleConfig) {
 		t.Fatalf("negative busy timeout error = %v, want ErrSuperagentModuleConfig", err)
+	}
+}
+
+// TestSuperagentStorageConfigUsesResolvedBackend pins the review fix: the
+// namespace dialect follows the opened store's resolved backend, and a
+// sqlite:/plain control DSN maps to the same base directory even when
+// serveOptions.Backend is empty.
+func TestSuperagentStorageConfigUsesResolvedBackend(t *testing.T) {
+	pg := superagentStorageConfigForServe(serveOptions{
+		DSN: "postgres://core/db", DisableRLS: true,
+		Modules: deploymentconfig.ModulesConfig{Superagent: deploymentconfig.SuperagentModuleConfig{Schema: "agent_super"}},
+	}, store.BackendPostgres)
+	if pg.Backend != pluginstorage.KindPostgres || pg.DSN != "postgres://core/db" || pg.Schema != "agent_super" || !pg.DisableRLS {
+		t.Fatalf("postgres mapping = %+v", pg)
+	}
+	for _, dsn := range []string{"/var/lib/keel/control.db", "sqlite:/var/lib/keel/control.db"} {
+		cfg := superagentStorageConfigForServe(serveOptions{DSN: dsn}, store.BackendSQLite)
+		if cfg.Backend != pluginstorage.KindSQLite || cfg.BaseDir != "/var/lib/keel" {
+			t.Fatalf("sqlite DSN %q mapping = %+v", dsn, cfg)
+		}
+	}
+	cfg := superagentStorageConfigForServe(serveOptions{ProjectHome: "/srv/app"}, store.BackendSQLite)
+	if cfg.BaseDir != filepath.Join("/srv/app", "data") {
+		t.Fatalf("project-home base = %q", cfg.BaseDir)
 	}
 }

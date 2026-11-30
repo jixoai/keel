@@ -70,7 +70,7 @@ func checkProviderEndpoint(raw, official string, allowed []string) error {
 			return nil
 		}
 	}
-	return fmt.Errorf("settings: provider host %q is not in KEEL_BOARD_PROVIDER_HOSTS", host)
+	return fmt.Errorf("settings: provider host %q is not in modules.board.provider_hosts", host)
 }
 
 func isLoopbackHost(host string) bool {

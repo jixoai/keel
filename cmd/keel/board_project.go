@@ -76,6 +76,12 @@ func boardConfigFromProject(cfg deploymentconfig.BoardModuleConfig, secrets depl
 			return boardProjectConfig{}, fmt.Errorf("%w: %w: modules.board.schema is required for the postgres backend",
 				ErrBoardModuleConfig, boardintegration.ErrInvalidStorageConfig)
 		}
+		if err := deploymentconfig.ValidateSchemaName(options.Schema); err != nil {
+			// The mapper is defensive too: a directly-constructed serveOptions must
+			// fail before boardintegration opens or migrates anything.
+			return boardProjectConfig{}, fmt.Errorf("%w: %w: modules.board.schema: %v",
+				ErrBoardModuleConfig, boardintegration.ErrInvalidStorageConfig, err)
+		}
 		if strings.TrimSpace(cfg.SQLitePath) != "" || cfg.SQLiteBusyTimeout != 0 {
 			return boardProjectConfig{}, fmt.Errorf("%w: %w: modules.board.sqlite_path and sqlite_busy_timeout are sqlite-only",
 				ErrBoardModuleConfig, boardintegration.ErrInvalidStorageConfig)
@@ -129,6 +135,7 @@ func boardConfigFromProject(cfg deploymentconfig.BoardModuleConfig, secrets depl
 	options.MaxLinks = cfg.MaxLinks
 	options.MaxWebhookBody = cfg.MaxWebhookBytes
 	options.FileFetchTimeout = cfg.FileTimeout
+	options.ChannelScanInterval = cfg.ChannelScan
 	return boardProjectConfig{Enabled: true, Options: options}, nil
 }
 

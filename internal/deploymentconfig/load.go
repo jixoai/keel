@@ -284,6 +284,7 @@ type boardLayer struct {
 	MaxLinks          *int      `toml:"max_links"`
 	MaxWebhookBytes   *int64    `toml:"max_webhook_bytes"`
 	FileTimeout       *string   `toml:"file_timeout"`
+	ChannelScan       *string   `toml:"channel_scan"`
 }
 
 type superagentLayer struct {
@@ -300,6 +301,7 @@ type superagentLayer struct {
 	HumanSlots          *int      `toml:"human_slots"`
 	OrchestratorSession *string   `toml:"orchestrator_session"`
 	SQLitePath          *string   `toml:"sqlite_path"`
+	Schema              *string   `toml:"schema"`
 }
 
 type mcpLayer struct {
@@ -442,6 +444,9 @@ func validateLayer(layer Layer, path string, cfg *fileConfig) error {
 			return err
 		}
 		if err := validateDurationString(fail, "modules.board.file_timeout", board.FileTimeout); err != nil {
+			return err
+		}
+		if err := validateDurationString(fail, "modules.board.channel_scan", board.ChannelScan); err != nil {
 			return err
 		}
 		for key, value := range map[string]*int64{
@@ -777,6 +782,9 @@ func mergeBoardLayer(dst, src *boardLayer) {
 	if src.FileTimeout != nil {
 		dst.FileTimeout = src.FileTimeout
 	}
+	if src.ChannelScan != nil {
+		dst.ChannelScan = src.ChannelScan
+	}
 }
 
 func mergeSuperagentLayer(dst, src *superagentLayer) {
@@ -818,6 +826,9 @@ func mergeSuperagentLayer(dst, src *superagentLayer) {
 	}
 	if src.SQLitePath != nil {
 		dst.SQLitePath = src.SQLitePath
+	}
+	if src.Schema != nil {
+		dst.Schema = src.Schema
 	}
 }
 
@@ -1049,6 +1060,9 @@ func effectiveConfig(file fileConfig, evidence Evidence) (Config, error) {
 			}
 			if agent.SQLitePath != nil {
 				config.Modules.Superagent.SQLitePath = *agent.SQLitePath
+			}
+			if agent.Schema != nil {
+				config.Modules.Superagent.Schema = *agent.Schema
 			}
 			var err error
 			config.Modules.Superagent.Interval, err = durationFromEvidence(evidence,
@@ -1380,6 +1394,9 @@ func validateConfig(config Config, evidence Evidence) error {
 	if err := validateSuperagentConfig(config.Modules.Board, config.Modules.Superagent, fail); err != nil {
 		return err
 	}
+	if strings.TrimSpace(config.Modules.Superagent.Schema) != "" && config.Storage.Backend != StoragePostgres {
+		return fail("modules.superagent.schema", "schema is postgres-only and requires storage.backend %q", StoragePostgres)
+	}
 
 	seenPlugins := map[string]bool{}
 	for index, plugin := range config.Plugins {
@@ -1418,8 +1435,8 @@ func validateBoardConfig(board BoardModuleConfig, fail func(string, string, ...a
 			return fail("modules.board.schema",
 				"schema is required for the postgres board backend: board_tenant_* rows must live in the board's own schema, not the host catalog")
 		}
-		if !schemaIdentifierPattern.MatchString(strings.TrimSpace(board.Schema)) {
-			return fail("modules.board.schema", "schema %q is not a safe SQL identifier ([A-Za-z_][A-Za-z0-9_]*)", board.Schema)
+		if err := ValidateSchemaName(board.Schema); err != nil {
+			return fail("modules.board.schema", "%v", err)
 		}
 		if board.SQLitePath != "" || board.SQLiteBusyTimeout != 0 {
 			return fail("modules.board.sqlite_path", "postgres board cannot be combined with sqlite_path or sqlite_busy_timeout")
@@ -1488,6 +1505,11 @@ func validateSuperagentConfig(board BoardModuleConfig, agent SuperagentModuleCon
 			return fail("modules.superagent.token_env", "token_env is required for the github source")
 		}
 	}
+	if strings.TrimSpace(agent.Schema) != "" {
+		if err := ValidateSchemaName(agent.Schema); err != nil {
+			return fail("modules.superagent.schema", "%v", err)
+		}
+	}
 	if strings.TrimSpace(agent.OrchestratorBot) == "" || strings.TrimSpace(agent.WorkerBot) == "" {
 		return fail("modules.superagent.orchestrator_bot",
 			"orchestrator_bot and worker_bot are required when the super-agent is enabled")
@@ -1524,6 +1546,30 @@ var envNamePattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 // project names. The board namespace interpolates it into DDL; a quote or a
 // dot would escape the identifier and reach another schema.
 var schemaIdentifierPattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+
+// reservedSchemaNames are PostgreSQL's built-in schemas. A board namespace in
+// one of them would put board_* tables in a shared catalog namespace and let
+// the adapter's DDL run before pluginstorage refuses the name.
+var reservedSchemaNames = map[string]struct{}{
+	"public": {}, "pg_catalog": {}, "information_schema": {}, "pg_toast": {},
+}
+
+// ValidateSchemaName applies the identifier grammar, PostgreSQL's 63-byte
+// identifier bound and the reserved-schema refusal. It is shared by the board
+// and superagent module keys.
+func ValidateSchemaName(name string) error {
+	trimmed := strings.TrimSpace(name)
+	if !schemaIdentifierPattern.MatchString(trimmed) {
+		return fmt.Errorf("schema %q is not a safe SQL identifier ([A-Za-z_][A-Za-z0-9_]*)", name)
+	}
+	if len(trimmed) > 63 {
+		return fmt.Errorf("schema %q is longer than PostgreSQL's 63-byte identifier limit", name)
+	}
+	if _, reserved := reservedSchemaNames[strings.ToLower(trimmed)]; reserved {
+		return fmt.Errorf("schema %q is a reserved PostgreSQL schema", name)
+	}
+	return nil
+}
 
 func resolveSecrets(config Config, evidence Evidence, lookup func(string) (string, bool)) (Secrets, error) {
 	if lookup == nil {

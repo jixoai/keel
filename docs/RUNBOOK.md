@@ -56,7 +56,7 @@ Expand-Archive .\keel-0.6.2-windows-amd64.zip -DestinationPath .\keel-0.6.2 -For
 .\keel-0.6.2\keel.exe version   # keel 0.6.2, go ... windows/amd64
 
 # 2) 无参首启（等价双击）：首次会自动安装到 %LOCALAPPDATA%\Keel
-$env:KEEL_DSN = $null; $env:KEEL_HOME = $null; $env:KEEL_BOARD_ENABLED = $null
+$env:KEEL_DSN = $null; $env:KEEL_HOME = $null
 Start-Process .\keel-0.6.2\keel.exe
 # 等 ready 200（首次会解压运行时）；serving 127.0.0.1:13750，PG 127.0.0.1:13741
 for ($i=0; $i -lt 120; $i++) {
@@ -74,12 +74,12 @@ $env:KEEL_HOME = 'D:\Keel 验收 测试\home'
 Start-Process .\keel-0.6.2\keel.exe
 
 # 4) 重启持久化：停进程 + keel db stop 后再启动，确认会话/看板任务仍在
-# 5) 看板：先停当前实例，部署级开关 + 本机 operator key 重启（同一 KEEL_HOME）
+# 5) 看板：keel start 不启用 board；用 [modules.board] 的 keel.toml + keel serve --project
 Stop-Process -Name keel -ErrorAction SilentlyContinue
 .\keel-0.6.2\keel.exe db stop
-$env:KEEL_BOARD_ENABLED = '1'
 $env:KEEL_ADMIN_KEY = '<local-test-key>'       # 仅本机测试；不要写入公开材料
-Start-Process .\keel-0.6.2\keel.exe
+# 在项目目录写 keel.toml（[storage] + [modules.board] enabled=true/backend/schema），再：
+Start-Process .\keel-0.6.2\keel.exe -ArgumentList 'serve','--project','D:\Keel 验收 测试\project' 
 # 等 ready 200（同 step 2），然后写 tenant 级 board.enabled
 $tenant = (Invoke-RestMethod http://127.0.0.1:13750/v1/auth/session).tenantId
 Invoke-RestMethod -Method Put -Headers @{Authorization="Bearer $env:KEEL_ADMIN_KEY"} `
@@ -169,24 +169,29 @@ commit `7813e4da67234920fb710f60fec76b5221513d7a`，tag `v0.2.0`）。board 是�
 
 **开关与存储**
 
-```bash
-export KEEL_BOARD_ENABLED=1          # 默认 0（关闭）：/v1/board/* 与 /webhooks/* 404 board_disabled；1 开启
-export KEEL_BOARD_DSN='postgres://…' # board 专用来源；PG URL/keyword DSN 或 sqlite:/file:；不继承 KEEL_DSN
-export KEEL_BOARD_SCHEMA=board       # PostgreSQL board 必填；board 表与 board_tenant_* 配置行都在该 schema（不存在时自动 CREATE SCHEMA）
-export KEEL_BOARD_BACKEND=postgres   # 可选；postgres 或 sqlite；空则按 board DSN scheme/SQLitePath 推断
-export KEEL_BOARD_PROFILE=cluster    # 可选；cluster（默认，要求跨进程 lease）或 single
-export KEEL_BOARD_SQLITE_PATH=/var/lib/keel/board.db # sqlite 后端路径；目录需存在
-export KEEL_BOARD_SQLITE_BUSY_TIMEOUT=5s # 可选；sqlite 写锁等待（整毫秒，默认 5s）
-export KEEL_BOARD_CHANNEL_SCAN=5m    # 可选；频道 owner 关系修复间隔，负值只跑启动扫描
-export KEEL_SECRET_KEY='…'           # sync 凭据必需：32 字节；缺失时 credential=missing，sync fail closed
-export KEEL_BOARD_FILE_HOSTS=files.slack.com,api.github.com # 可选；入站文件/链接允许的 host，空=全部拒绝
-export KEEL_BOARD_PROVIDER_HOSTS=gateway.internal # 可选；自定义平台 API endpoint 的 HTTPS host 白名单；loopback 恒允许（测试）
-export KEEL_BOARD_MAX_FILE_BYTES=26214400  # 可选；单文件上限（默认 50 MiB）
-export KEEL_BOARD_MAX_FILES=10       # 可选；单条消息文件数
-export KEEL_BOARD_MAX_LINKS=10       # 可选；单条消息链接数
-export KEEL_BOARD_MAX_WEBHOOK_BYTES=1048576 # 可选；webhook body 上限
-export KEEL_BOARD_FILE_TIMEOUT=10s   # 可选；单个入站文件下载超时
+board 的部署拓扑只来自项目 `keel.toml`（local overlay 可覆盖）；`keel serve` 不读任何
+`KEEL_BOARD_*` 变量，设置了会被 CLI 拒绝。
+
+```toml
+[modules.board]
+enabled = true                    # 默认关闭：/v1/board/* 与 /webhooks/* 404 board_disabled
+backend = "postgres"              # postgres | sqlite；空则按 dsn/sqlite_path 推断
+dsn_env = "BOARD_DSN"             # postgres 必填；环境变量名，不写明文
+schema = "board"                  # postgres 必填；不能是 public/pg_catalog/information_schema/pg_toast，<=63 字节
+# profile = "cluster"             # 可选；cluster（默认）| single；sqlite 必须 single
+# sqlite_path = "/var/lib/keel/board.db" # sqlite 必填
+# sqlite_busy_timeout = "5s"      # 可选；整毫秒
+# channel_scan = "5m"             # 可选；频道 owner 关系修复间隔；负值只跑启动扫描
+# file_hosts = ["files.slack.com"]        # 可选；入站文件/链接允许的 host，空=全部拒绝
+# provider_hosts = ["gateway.internal"]  # 可选；自定义平台 API endpoint 的 HTTPS host 白名单
+# max_file_bytes = 26214400       # 可选；单文件上限（默认 50 MiB）
+# max_files = 10                  # 可选；单条消息文件数
+# max_links = 10                  # 可选；单条消息链接数
+# max_webhook_bytes = 1048576     # 可选；webhook body 上限
+# file_timeout = "10s"            # 可选；单个入站文件下载超时
 ```
+
+`KEEL_SECRET_KEY` 仍是进程环境 secret（sync 凭据必需；缺失时 credential=missing，sync fail closed）。
 
 - 启动幂等执行 board 的 `board_*` 迁移（core / sync / automation / audit RLS）。
 - **RLS 双设置边界**：keel 既有表用 `app.tenant_id`；board 表用 `keel.tenant_id`，且
@@ -195,23 +200,23 @@ export KEEL_BOARD_FILE_TIMEOUT=10s   # 可选；单个入站文件下载超时
   `board_tenant_sync_entries` 与附件映射 `board_tenant_blob_keys` 属于 board storage
   namespace（独立 schema/文件），使用 keel 的 `app.tenant_id` policy + operator bypass；
   它们不再属于 core catalog，也不在 core 的 `rlsTenantTables` 中。PostgreSQL 下必须显式
-  设置 `KEEL_BOARD_SCHEMA`（不能用 `public`）；board 备份/授权必须包含该 schema
-  （`pg_dump -n "$KEEL_BOARD_SCHEMA"`，并授予 board 角色该 schema 的 USAGE/CREATE 与
+  设置 `modules.board.schema`（不能用 `public`/`pg_catalog`/`information_schema`/
+  `pg_toast`，<=63 字节）；board 备份/授权必须包含该 schema
+  （`pg_dump -n board`，并授予 board 角色该 schema 的 USAGE/CREATE 与
   DML；namespace 会为 `keel_app` 安装同一套 SELECT/INSERT/UPDATE/DELETE + RLS 策略）。
   `KEEL_RLS=off` 时 board 配置 namespace 跳过策略安装并报告 `RowLevelSecurity=false`。
 - board 的 DSN 建议使用**非超级用户**角色（拥有 board 表即可；`FORCE RLS` 对 owner 生效，
   超级用户/`BYPASSRLS` 总是绕过 RLS）。`keel serve` 启动时会检查该角色并 warn（不阻断）。
-  专用库/角色用 `KEEL_BOARD_DSN`；单库单租户也需显式设
-  `KEEL_BOARD_DSN=$KEEL_DSN`，board 不会自动复用 `KEEL_DSN`。
-- **后端选择（fail closed）**：board 默认 disabled，只有 `KEEL_BOARD_DSN` /
-  `KEEL_BOARD_BACKEND` / `KEEL_BOARD_SQLITE_PATH` 至少一个 board 专用来源才启用；
-  **绝不继承 `KEEL_DSN`**（要与 keel 同库显式设 `KEEL_BOARD_DSN=$KEEL_DSN`）。
-  `KEEL_BOARD_BACKEND` 为空时只按 DSN scheme 推断（`postgres://`/`postgresql://`/
-  libpq keyword DSN -> postgres；`sqlite:`/`file:`/path -> sqlite）；未知 scheme、
-  未转义的 `=`/空白 path、任何形式的 `?`/`#`（query/fragment）或同时给两个来源会报错。
-- **SQLite（board-only，单进程）**：`KEEL_BOARD_BACKEND=sqlite` 需要
-  `KEEL_BOARD_PROFILE=single` 和 `KEEL_BOARD_SQLITE_PATH`（或 `sqlite:`/`file:` DSN）；
-  `KEEL_BOARD_SCHEMA` 在 sqlite 后端会被拒绝而不是忽略。board 适配器创建 0600 文件、
+  专用库/角色用 `modules.board.dsn_env` 指向的变量；单库单租户也要显式指同一个
+  DSN 变量，board 不会自动复用 core `[storage]` 来源。
+- **后端选择（fail closed）**：board 默认 disabled，只有 `[modules.board] enabled = true`
+  才启用；backend/dsn_env/schema/sqlite_path 都来自该表，**绝不继承 core `[storage]` 来源**
+  （同库要显式让 `modules.board.dsn_env` 指向 core 的 DSN 变量）。backend 为空时只按
+  dsn/sqlite_path 推断（`postgres://`/`postgresql://`/libpq keyword DSN -> postgres；
+  `sqlite:`/`file:`/path -> sqlite）；未知 scheme、未转义的 `=`/空白 path、任何形式的
+  `?`/`#`（query/fragment）或同时给两个来源会报错。
+- **SQLite（board-only，单进程）**：`modules.board.backend = "sqlite"` 需要
+  `profile = "single"` 和 `sqlite_path`；`schema` 在 sqlite 后端会被拒绝而不是忽略。board 适配器创建 0600 文件、
   WAL/`synchronous=FULL`、`BEGIN IMMEDIATE`，每条语句显式带 `tenant_id`（SQLite 无 RLS）；
   keel 的身份/会话/插件平台仍用 PostgreSQL，board 文件绝不由 pgx 打开，也不共享 keel 池。
   cluster profile（默认）会在文件创建前以 `storage.ErrUnsupported: cross_process_leases`
@@ -227,7 +232,7 @@ export KEEL_BOARD_FILE_TIMEOUT=10s   # 可选；单个入站文件下载超时
   `docs/SQLITE.md` 的 “WAL, durability, backup” 一节：
   <https://github.com/jixoai/keel-board/blob/v0.2.0/docs/SQLITE.md#wal-durability-backup>。
 - 镜像/Dockerfile 只构建 `cmd/runtime`，**不含 board**。生产 board 入口是 `keel serve`
-  （`KEEL_BOARD_ENABLED=1`）；若要让 runtime 也提供 board，需要另一条接入 lane。keel 的
+  （`[modules.board] enabled = true`）；若要让 runtime 也提供 board，需要另一条接入 lane。keel 的
   默认二进制预算为 **4096 KiB**（board + sync/secrets 约 3.0 MiB；`cmd/runtime` 未新增依赖，
   仍受同一脚本的 4096 KiB 上限约束）。带 `keel_board_sqlite` 的构建不计入该默认预算，
   作为独立 lite 产物管理（Phase 2 再定分发形态）。
@@ -370,9 +375,11 @@ export KEEL_SECRET_KEY='…'     # 必填；缺失时 board 投影 fail closed�
 ```
 
 - superagent storage namespace：PostgreSQL 默认 schema `keel_superagent`，可用
-  `KEEL_SUPERAGENT_SCHEMA` 为每个项目指定独立 schema（同一数据库多项目时必须区分）。
-  备份/授权同样要覆盖该 schema；`KEEL_RLS=off` 时跳过策略安装。SQLite lite 构建使用
-  `superagent.db`（同目录一个文件），由 superagent 自己打开，不经 core。
+  `[modules.superagent] schema = "..."` 为每个项目指定独立 schema（同一数据库多项目时必须
+  区分；不能是 public/pg_catalog/information_schema/pg_toast，<=63 字节）。
+  备份/授权同样要覆盖该 schema；`storage.disable_rls=true` 时跳过策略安装。SQLite lite
+  构建使用 `superagent.db`（或 `modules.superagent.sqlite_path`），由 superagent 自己
+  打开，不经 core。
 - 插件边界：`keel.board` 拥有 task/channel/thread 与 board 存储，暴露
   `boardplugin.Service`；`keel.superagent` 声明 `requires: [board]`，自有 storage
   namespace 承载 `superagent_*` 表与 `superagent_board_links`（不再借用宿主
@@ -442,7 +449,7 @@ KEEL_TEST_DSN='postgres://…' scripts/board-phase2-gates.sh
   provider 仍持有旧凭据，keel 主动停用 board sync row 使 webhook 无副作用；重启后按新
   `secret_ref` 重建 provider。启停是即时的；禁用时已排队的 outbox 在重启/重新启用后继续。
 - 自定义 `apiBaseUrl`/`bridgeUrl` 只接受 loopback、平台官方 host 或
-  `KEEL_BOARD_PROVIDER_HOSTS` 中的 HTTPS host；请求体不能把平台 token 指向任意公网地址。
+  `modules.board.provider_hosts` 中的 HTTPS host；请求体不能把平台 token 指向任意公网地址。
 - 每个进程每 5s（`SyncMonitorInterval`）读取 tenant flags、durable entry 和凭据指纹：
   `board.enabled`/`board.sync.enabled` 关闭、entry 被停用、配置 revision 文档变化、或同名
   secret 被改写/删除时，inbound/outbound worker、board root-start 和 automation watcher

@@ -89,6 +89,11 @@ jobs:
         run: go test -tags sqlite ./cmd/runtime ./cmd/keel -run 'SQLite|RequirePostgres'
       - name: sqlite build
         run: go build -tags sqlite ./...
+      # The complete lite graph needs both tags: SQLite core storage plus the
+      # board's SQLite adapter. Keep this combined suite in CI so a
+      # tag-interaction regression cannot hide in either single-tag run.
+      - name: sqlite lite graph (combined tags)
+        run: go test -tags 'sqlite keel_board_sqlite' ./cmd/keel ./internal/store/... ./internal/placement/... ./internal/kernel/... ./internal/boardintegration/... ./internal/superagentstore/...
       - name: go build -tags keel_board_sqlite
         run: go build -tags keel_board_sqlite ./...
       # The full lite artifact combines the SQLite core and board adapters. A

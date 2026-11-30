@@ -118,9 +118,9 @@ Deployment config (serve, daemon):
   The effective document is global < <root>/keel.toml < <root>/keel.local.toml.
   Listener, auth, tenant, storage, assembly, MCP and module topology come only
   from that config; legacy flags/env (--dsn, --tenant, --auth, KEEL_DSN, ...)
-  are not accepted by serve or daemon. Enabled modules/plugins/roots are
-  rejected as "not implemented in this build" until the merged config/storage
-  branch wires them.
+  are not accepted by serve or daemon. Board/superagent come from [modules.*];
+  enabled plugins and project roots are still rejected as "not implemented in
+  this build" until their wiring lands.
 
 Environment (serve, daemon; operational only):
   KEEL_SECRET_KEY          32-byte base64/hex key for cookie/CSRF signing (required)
@@ -237,6 +237,7 @@ var legacyModuleEnvNames = map[string]bool{
 	"KEEL_SUPERAGENT_SLOTS":                true,
 	"KEEL_SUPERAGENT_HUMAN_SLOTS":          true,
 	"KEEL_SUPERAGENT_ORCHESTRATOR_SESSION": true,
+	"KEEL_SUPERAGENT_SCHEMA":               true,
 }
 
 // rejectLegacyModuleEnv fails closed when a non-empty pre-layered board or
@@ -257,7 +258,7 @@ func rejectLegacyModuleEnv(environ []string) error {
 		return nil
 	}
 	sort.Strings(names)
-	return fmt.Errorf("%w: legacy module topology environment %s; enabled modules are not implemented in this build and must come from [modules.*] in the layered config",
+	return fmt.Errorf("%w: legacy module topology environment %s; board/super-agent topology comes from [modules.*] in the layered config",
 		ErrNotImplementedInBuild, strings.Join(names, ", "))
 }
 

@@ -87,7 +87,8 @@ import (
 type serveOptions struct {
 	Addr string
 	// Backend selects the storage dialect. Empty infers it from the DSN scheme;
-	// SQLite is rejected by the current serve graph with a typed error.
+	// the serve graph branches on the opened store's resolved backend
+	// (postgres or sqlite). An unknown backend fails typed.
 	Backend store.Backend
 	DSN     string
 	// SQLiteTenantDir is the per-tenant SQLite directory (backend=sqlite).
@@ -1865,7 +1866,7 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 		}
 	}()
 	if superagentCfg.Enabled {
-		storage, storageErr := openSuperagentProjectStorage(ctx, superagentCfg, superagentStorageConfigForServe(opts))
+		storage, storageErr := openSuperagentProjectStorage(ctx, superagentCfg, superagentStorageConfigForServe(opts, st.Backend()))
 		if storageErr != nil {
 			return nil, storageErr
 		}

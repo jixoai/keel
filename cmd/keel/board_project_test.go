@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -30,6 +31,7 @@ func TestBoardConfigFromProjectMapping(t *testing.T) {
 		MaxLinks:          6,
 		MaxWebhookBytes:   1 << 20,
 		FileTimeout:       15 * time.Second,
+		ChannelScan:       30 * time.Second,
 	}, deploymentconfig.Secrets{})
 	if err != nil {
 		t.Fatalf("sqlite config: %v", err)
@@ -45,8 +47,9 @@ func TestBoardConfigFromProjectMapping(t *testing.T) {
 		t.Fatalf("sqlite config carries postgres fields: dsn=%t schema=%q", sqlite.Options.DSN != "", sqlite.Options.Schema)
 	}
 	if sqlite.Options.SQLitePath != "/tmp/project/board.db" ||
-		sqlite.Options.SQLiteBusyTimeout != 250*time.Millisecond {
-		t.Fatalf("sqlite path/busy = %q/%v", sqlite.Options.SQLitePath, sqlite.Options.SQLiteBusyTimeout)
+		sqlite.Options.SQLiteBusyTimeout != 250*time.Millisecond ||
+		sqlite.Options.ChannelScanInterval != 30*time.Second {
+		t.Fatalf("sqlite path/busy/scan = %q/%v/%v", sqlite.Options.SQLitePath, sqlite.Options.SQLiteBusyTimeout, sqlite.Options.ChannelScanInterval)
 	}
 	if want := []string{"files.example.com", "files2.example.com"}; !reflect.DeepEqual(sqlite.Options.FileHosts, want) {
 		t.Fatalf("file hosts = %v, want %v", sqlite.Options.FileHosts, want)
@@ -179,6 +182,23 @@ func TestBoardConfigFromProjectValidation(t *testing.T) {
 			name: "postgres missing schema",
 			cfg: deploymentconfig.BoardModuleConfig{
 				Enabled: true, Backend: deploymentconfig.StoragePostgres, DSNEnv: "BOARD_DSN",
+			},
+			secrets: deploymentconfig.Secrets{BoardDSN: "postgres://board/db"},
+			want:    boardintegration.ErrInvalidStorageConfig,
+		},
+		{
+			name: "postgres reserved public schema",
+			cfg: deploymentconfig.BoardModuleConfig{
+				Enabled: true, Backend: deploymentconfig.StoragePostgres, DSNEnv: "BOARD_DSN", Schema: "PUBLIC",
+			},
+			secrets: deploymentconfig.Secrets{BoardDSN: "postgres://board/db"},
+			want:    boardintegration.ErrInvalidStorageConfig,
+		},
+		{
+			name: "postgres 64-byte schema",
+			cfg: deploymentconfig.BoardModuleConfig{
+				Enabled: true, Backend: deploymentconfig.StoragePostgres, DSNEnv: "BOARD_DSN",
+				Schema: strings.Repeat("a", 64),
 			},
 			secrets: deploymentconfig.Secrets{BoardDSN: "postgres://board/db"},
 			want:    boardintegration.ErrInvalidStorageConfig,
@@ -348,5 +368,28 @@ func TestBoardDisabledOpensNoStorage(t *testing.T) {
 	}
 	if len(entries) != 0 {
 		t.Fatalf("disabled board created %d files", len(entries))
+	}
+}
+
+// TestBoardUnsafeSchemaFailsBeforeOpen proves the reserved/length check runs in
+// the mapper, before boardintegration can create a schema or table. A DSN that
+// would fail to dial is used deliberately: the observed error must be the
+// config refusal, not a connection failure.
+func TestBoardUnsafeSchemaFailsBeforeOpen(t *testing.T) {
+	for name, schema := range map[string]string{
+		"public":      "public",
+		"pg_catalog":  "PG_CATALOG",
+		"too long":    strings.Repeat("a", 64),
+		"information": "information_schema",
+		"toast":       "pg_toast",
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := boardConfigFromProject(deploymentconfig.BoardModuleConfig{
+				Enabled: true, Backend: deploymentconfig.StoragePostgres, DSNEnv: "BOARD_DSN", Schema: schema,
+			}, deploymentconfig.Secrets{BoardDSN: "postgres://unreachable.invalid/db"})
+			if !errors.Is(err, ErrBoardModuleConfig) || !errors.Is(err, boardintegration.ErrInvalidStorageConfig) {
+				t.Fatalf("schema %q error = %v, want the mapped config refusal", schema, err)
+			}
+		})
 	}
 }

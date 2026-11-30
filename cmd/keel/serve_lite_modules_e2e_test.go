@@ -186,14 +186,7 @@ func TestLiteServeFullGraphSQLite(t *testing.T) {
 	if status != http.StatusOK && status != http.StatusCreated && status != http.StatusAccepted {
 		t.Fatalf("input = %d %s", status, body)
 	}
-	select {
-	case line := <-streamLines:
-		if !strings.Contains(line, "user.message") && !strings.HasPrefix(line, "id:") {
-			t.Fatalf("first SSE line = %q, want the appended event", line)
-		}
-	case <-time.After(3 * time.Second):
-		t.Fatal("SSE did not wake for the appended event")
-	}
+	waitSSEEvent(t, streamLines, "user.message", "full lite")
 
 	// Board task through the mounted surface: the channel is created first (the
 	// creator becomes its owner), then a task root is posted into it.

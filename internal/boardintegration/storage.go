@@ -548,7 +548,7 @@ func openBoardNamespace(ctx context.Context, opts Options, selection storageSele
 			// host catalog does not carry them and a board backup includes them.
 			// The board adapter can still use the default schema on its own, but
 			// this namespace needs an explicit schema to share.
-			return nil, nil, invalidStorageConfig("KEEL_BOARD_SCHEMA is required for PostgreSQL board storage: board_tenant_* rows must live in the board's schema, not the default host schema")
+			return nil, nil, invalidStorageConfig("modules.board.schema is required for PostgreSQL board storage: board_tenant_* rows must live in the board's schema, not the default host schema")
 		}
 		provider, err = pluginstorage.NewPostgres(pluginstorage.PostgresConfig{
 			DSN:        selection.dsn,

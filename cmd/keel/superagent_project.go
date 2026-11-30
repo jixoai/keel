@@ -47,6 +47,11 @@ func superagentConfigFromProject(cfg deploymentconfig.SuperagentModuleConfig, se
 		return superagentConfig{}, fmt.Errorf("%w: modules.superagent.source %q is not %q or %q",
 			ErrSuperagentModuleConfig, cfg.Source, superagent.SourceGitHub, superagent.SourceFixture)
 	}
+	if strings.TrimSpace(cfg.Schema) != "" {
+		if err := deploymentconfig.ValidateSchemaName(cfg.Schema); err != nil {
+			return superagentConfig{}, fmt.Errorf("%w: modules.superagent.schema: %v", ErrSuperagentModuleConfig, err)
+		}
+	}
 	orchestratorBot := strings.TrimSpace(cfg.OrchestratorBot)
 	workerBot := strings.TrimSpace(cfg.WorkerBot)
 	if orchestratorBot == "" || workerBot == "" {
@@ -176,17 +181,18 @@ func (s *superagentProjectStorage) Close() error {
 // database (own schema); a SQLite core places the plugin file beside the
 // control database (for example <data>/superagent.db), so the lite project's
 // namespaces stay one directory and each file has its own ledger.
-func superagentStorageConfigForServe(opts serveOptions) superagentProjectStorageConfig {
-	if opts.Backend == store.BackendPostgres {
+func superagentStorageConfigForServe(opts serveOptions, backend store.Backend) superagentProjectStorageConfig {
+	if backend == store.BackendPostgres {
 		return superagentProjectStorageConfig{
 			Backend:    pluginstorage.KindPostgres,
 			DSN:        opts.DSN,
+			Schema:     strings.TrimSpace(opts.Modules.Superagent.Schema),
 			DisableRLS: opts.DisableRLS,
 		}
 	}
 	base := ""
-	if strings.TrimSpace(opts.DSN) != "" {
-		base = filepath.Dir(opts.DSN)
+	if control := sqliteControlPath(opts.DSN); control != "" {
+		base = filepath.Dir(control)
 	} else if strings.TrimSpace(opts.ProjectHome) != "" {
 		base = filepath.Join(opts.ProjectHome, "data")
 	}
@@ -196,6 +202,20 @@ func superagentStorageConfigForServe(opts serveOptions) superagentProjectStorage
 		BaseDir:     base,
 		BusyTimeout: opts.SQLiteBusyTimeout,
 	}
+}
+
+// sqliteControlPath normalizes a core SQLite DSN (plain path or sqlite:<path>)
+// into the filesystem path. The module namespace file is derived from that
+// path's directory, so an inferred backend and a sqlite: DSN map identically.
+func sqliteControlPath(dsn string) string {
+	dsn = strings.TrimSpace(dsn)
+	lower := strings.ToLower(dsn)
+	for _, prefix := range []string{"sqlite:", "file:"} {
+		if strings.HasPrefix(lower, prefix) {
+			return strings.TrimSpace(dsn[len(prefix):])
+		}
+	}
+	return dsn
 }
 
 // openSuperagentProjectStorage opens the super-agent plugin's namespace for an

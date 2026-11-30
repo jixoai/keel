@@ -59,7 +59,7 @@ type TenantConfig struct {
 	External ExternalConfig `json:"external"`
 	// Board carries the tenant's board feature switches (keel-board-v1 design
 	// §20). Both default false: the deployment must opt the board in at the
-	// deployment level (KEEL_BOARD_ENABLED) and the tenant must opt in here.
+	// deployment level ([modules.board] enabled) and the tenant must opt in here.
 	// The board mount reads this document per request; the sync connections
 	// themselves live in the board storage namespace's board_tenant_sync_entries table.
 	Board BoardConfig `json:"board"`

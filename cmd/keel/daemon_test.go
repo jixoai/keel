@@ -951,3 +951,95 @@ func TestRunServeBindConflictReturnsPromptly(t *testing.T) {
 		t.Fatalf("goroutine leak after bind conflict: before=%d after=%d", before, after)
 	}
 }
+
+// TestDaemonModuleFailuresAreDeterministic pins the review fix: module
+// assembly/config failures are deterministic (no restart loop), and the
+// preflight runs both mappers before a runtime starts.
+func TestDaemonModuleFailuresAreDeterministic(t *testing.T) {
+	for name, err := range map[string]error{
+		"storage":    fmt.Errorf("%w: board adapter", ErrModuleStorage),
+		"board":      fmt.Errorf("%w: bad schema", ErrBoardModuleConfig),
+		"superagent": fmt.Errorf("%w: bad source", ErrSuperagentModuleConfig),
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			root := filepath.Join(dir, "app")
+			writeFile(t, filepath.Join(root, "keel.toml"), "version = 1\n[project]\nname = \"app\"\n[server]\naddr = \"127.0.0.1:19106\"\nauth = \"local-only\"\n")
+			globalPath := filepath.Join(dir, "config.toml")
+			writeFile(t, globalPath, "version = 1\n[daemon]\nrestart = \"on-failure\"\n[[projects]]\nroot = \""+root+"\"\n")
+			global := loadGlobal(t, globalPath)
+			var calls atomic.Int32
+			d, err := newDaemon(daemonOptions{
+				Global:  global,
+				Backoff: time.Millisecond,
+				RunnerFor: func(daemonProject) ProjectRunner {
+					return runnerFunc(func(context.Context, daemonProject) error {
+						calls.Add(1)
+						return err
+					})
+				},
+			})
+			if err != nil {
+				t.Fatalf("newDaemon: %v", err)
+			}
+			ctx, cancel := context.WithCancel(context.Background())
+			done := make(chan error, 1)
+			go func() { done <- d.Run(ctx) }()
+			waitFor(t, "the module failure to settle", func() bool {
+				status := statusFor(t, d.Statuses(), "app")
+				return status.Failed && status.Restarts == 0
+			})
+			if calls.Load() != 1 {
+				t.Fatalf("module error restarted %d times", calls.Load()-1)
+			}
+			cancel()
+			<-done
+		})
+	}
+}
+
+// TestDaemonPreflightRejectsBadModuleConfig proves a reserved board schema is
+// caught during daemon preflight, before any runner starts.
+func TestDaemonPreflightRejectsBadModuleConfig(t *testing.T) {
+	dir := t.TempDir()
+	root := filepath.Join(dir, "app")
+	writeFile(t, filepath.Join(root, "keel.toml"), `
+version = 1
+[server]
+addr = "127.0.0.1:19107"
+auth = "local-only"
+[storage]
+backend = "postgres"
+dsn_env = "CORE_DSN"
+[modules.board]
+enabled = true
+backend = "postgres"
+dsn_env = "BOARD_DSN"
+schema = "public"
+`)
+	globalPath := filepath.Join(dir, "config.toml")
+	writeFile(t, globalPath, "version = 1\n[[projects]]\nroot = \""+root+"\"\n")
+	global := loadGlobal(t, globalPath)
+	d, err := newDaemon(daemonOptions{
+		Global: global,
+		LookupEnv: func(name string) (string, bool) {
+			switch name {
+			case "CORE_DSN":
+				return "postgres://core", true
+			case "BOARD_DSN":
+				return "postgres://board", true
+			default:
+				return "", false
+			}
+		},
+	})
+	if err != nil {
+		t.Fatalf("newDaemon: %v", err)
+	}
+	if len(d.projects) != 1 || d.projects[0].loadErr == nil {
+		t.Fatalf("projects = %+v, want a preflight load error", d.projects)
+	}
+	if !isDeterministicProjectError(d.projects[0].loadErr) {
+		t.Fatalf("loadErr = %v, want a deterministic project error", d.projects[0].loadErr)
+	}
+}

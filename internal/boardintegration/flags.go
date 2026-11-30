@@ -2,7 +2,7 @@ package boardintegration
 
 // Tenant-level board switches (keel-board-v1 design §20 / tasks 10.6, 12.1).
 //
-// A deployment opts the board in with KEEL_BOARD_ENABLED; a tenant opts in with
+// A deployment opts the board in with [modules.board] enabled; a tenant opts in with
 // the `board.enabled` and `board.sync.enabled` fields of its keel tenant
 // configuration document (internal/host TenantConfig.Board). Both default
 // false. The flags are read per request (short cache) so an operator can turn

@@ -164,10 +164,8 @@ export KEEL_DSN='postgres://postgres:runtime@127.0.0.1:13741/runtime?sslmode=dis
 ### 本地评审服务器（账号登录 / Bot key）
 
 `scripts/serve-local.sh` 从**个人 env 文件**读取 `KEEL_DSN` / `KEEL_SERVE_TENANT` /
-`KEEL_SECRET_KEY` / `KEEL_SERVE_ADDR`，把监听/认证/租户/存储源写进一份临时
-`keel.toml`（`KEEL_RLS=off` → `disable_rls`，`KEEL_CONFIG_FILE` → `[assembly].file`），
-再以 `keel serve --project … --config …` 启动。cookie/CSRF 签名密钥与 DSN 因此
-不出现在命令行、shell 历史或 `ps` 输出里（DSN 只经 `storage.dsn_env` 引用）。
+`KEEL_SECRET_KEY` / `KEEL_SERVE_ADDR`，再启动 `keel serve`。cookie/CSRF 签名密钥与 DSN 因此
+不出现在命令行、shell 历史或 `ps` 输出里。
 
 ```bash
 scripts/serve-local.sh --build   # 编译并前台启动
@@ -188,11 +186,8 @@ env 文件路径：`FDE2E_ENV_PERSONAL`，默认取主仓根目录的 `.env.pers
 
 ### Board（keel-board v0.2.0）
 
-> 当前分层配置切片：`keel serve` 只从 `[modules.board]` 读取 board 拓扑，旧的 `KEEL_BOARD_*`
-> 环境变量会被直接拒绝；本构建尚未接线 board 模块（启动会报 `not implemented in this build`），
-> 接线随 config/storage 合并分支落地。以下行为描述的是 board 模块接线后的契约。
-
-board 模块接线后，`[modules.board].enabled = true` 时，`keel serve` 挂载 `github.com/jixoai/keel-board@v0.2.0`（commit
+`keel.toml` 的 `[modules.board] enabled = true` 时，`keel serve` 挂载
+`github.com/jixoai/keel-board@v0.2.0`（commit
 `7813e4da67234920fb710f60fec76b5221513d7a`，Apache-2.0；见 `NOTICE`）：
 
 - **API**：`/v1/board/*`（频道/消息/线程/任务/claim/needs/SSE/审计/sync 管理）；沿用 keel
@@ -203,18 +198,16 @@ board 模块接线后，`[modules.board].enabled = true` 时，`keel serve` 挂�
   channel 的 owner（`bot-operator` 预设含 `board.read/write`，不含 `board.manage`）。
   创建频道者自动成为 owner；不可读频道返回 404，可读但无写权限返回 403。
 - **存储**：board 自己的迁移（`board_*`）在启动时幂等执行；RLS 读 `keel.tenant_id`，与 keel
-  既有的 `app.tenant_id` 策略互不覆盖。**board 默认 disabled：只有 board 专用来源
-  (`KEEL_BOARD_DSN`、`KEEL_BOARD_BACKEND` 或 `KEEL_BOARD_SQLITE_PATH`) 才启用，绝不继承
-  `KEEL_DSN`**；要与 keel 同库必须显式设 `KEEL_BOARD_DSN`。`KEEL_BOARD_DSN` 可为
-  `postgres://`/`postgresql://`、libpq keyword DSN（如 `host=/var/run/postgresql dbname=keel`）
-  或 `sqlite:`/`file:`/path；`KEEL_BOARD_BACKEND` 可省略并只按 scheme/path 推断，未知或
-  混合来源直接报错。`KEEL_BOARD_SCHEMA` 仅 PostgreSQL；board 配置行与 board 表同 schema，因此 PostgreSQL board 必须显式设置。
-  `KEEL_BOARD_BACKEND=sqlite` + `KEEL_BOARD_PROFILE=single` + `KEEL_BOARD_SQLITE_PATH=…`
+  既有的 `app.tenant_id` 策略互不覆盖。**board 默认 disabled：只有 `[modules.board]
+  enabled = true` 才启用；backend/dsn_env/schema/sqlite_path 都来自同一张表，绝不继承
+  core `[storage]` 来源**。`modules.board.backend` 可省略并只按 dsn/sqlite_path 推断，未知或
+  混合来源直接报错。PostgreSQL board 必须显式设 `modules.board.schema`，且不能是
+  `public`/`pg_catalog`/`information_schema`/`pg_toast`（大小写不敏感，长度 ≤63）；board 配置行与 board 表同 schema。
+  `backend = "sqlite"` + `profile = "single"` + `sqlite_path = "…"`
   可把 board 数据放进独立 SQLite 文件：board 适配器自建 schema、WAL/`synchronous=FULL`、
-  0600 文件，每条语句带 `tenant_id`（SQLite 无 RLS）；keel 自身身份/会话仍是 PostgreSQL，
-  board 不共享 keel 的 PG 池，也不用 pgx 打开该文件。普通 SQLite path 不允许 `=`/空白/
-  `?`/`#`；`sqlite:`/`file:` 可保留 `=`/空白，但仍拒绝 `?`/`#`（query/fragment 一律不支持）。
-  SQLite driver 只在
+  0600 文件，每条语句带 `tenant_id`（SQLite 无 RLS）；board 不共享 core 的 PG 池，也不用 pgx
+  打开该文件。普通 SQLite path 不允许 `=`/空白/`?`/`#`；`sqlite:`/`file:` 可保留 `=`/空白，
+  但仍拒绝 `?`/`#`（query/fragment 一律不支持）。SQLite driver 只在
   `-tags keel_board_sqlite` 构建中链接；cluster profile 会在创建文件前以
   `storage.ErrUnsupported` 拒绝。
   SQLite 承载 board 域数据（log、sync 队列、audit、automation）与 board 自有的配置表
@@ -223,7 +216,7 @@ board 模块接线后，`[modules.board].enabled = true` 时，`keel serve` 挂�
 - **实时**：`GET /v1/board/events`（Last-Event-ID、频道/标签过滤、15s 心跳、55s 重连）。
 - **观测**：board 指标并入 `GET /metrics`（`board_*`）；拒绝写 `auth_events`
   （`permission.denied`）；sync 运维审计写 `board_audit`，均不含正文/secret。
-- **开关**：三层默认关闭。部署级 `KEEL_BOARD_ENABLED=1` 是前置开关；tenant 配置
+- **开关**：三层默认关闭。部署级 `[modules.board] enabled = true` 是前置开关；tenant 配置
   `board.enabled` 与 `board.sync.enabled` 再逐租户开启（`{"board":{"enabled":true,
   "sync":{"enabled":true}}}`）。关闭时 `/v1/board/*` 返回 404 `board_disabled`，
   sync/source/webhook 返回 404 `sync_disabled`，webhook 在任何读取/写入前拒绝。
