@@ -69,6 +69,11 @@ type tenantDBPool struct {
 	closeErrs []error
 	done      chan struct{}
 	closeOnce sync.Once
+	// openHook and openGateWaits are test/evidence seams for the cold-open
+	// gate. Production leaves openHook nil; the counter records callers that
+	// actually waited on another goroutine's in-flight open.
+	openHook      func()
+	openGateWaits int
 }
 
 func newTenantDBPool(control *sqliteadapter.DB, dir string, template sqliteadapter.Config, maxOpen int, idleTimeout time.Duration, writer *controlWriteCoordinator) *tenantDBPool {
@@ -117,6 +122,7 @@ func (p *tenantDBPool) acquire(ctx context.Context, tenantID uuid.UUID) (*sqlite
 			return h.db, func() { p.release(h) }, nil
 		}
 		if wait := p.opening[tenantID]; wait != nil {
+			p.openGateWaits++
 			p.mu.Unlock()
 			select {
 			case <-wait:
@@ -142,6 +148,9 @@ func (p *tenantDBPool) openTenant(ctx context.Context, tenantID uuid.UUID, wait 
 		close(wait)
 		p.mu.Unlock()
 	}()
+	if hook := p.openHook; hook != nil {
+		hook()
+	}
 	file, initialized, err := p.catalogFile(ctx, tenantID)
 	if err != nil {
 		return nil, nil, err
@@ -353,6 +362,13 @@ func (p *tenantDBPool) openCount() int {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return len(p.handles)
+}
+
+// openGateWaitCount is the test/evidence seam for the cold-open gate.
+func (p *tenantDBPool) openGateWaitCount() int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.openGateWaits
 }
 
 // pinTenantIdentity makes the file's tenant_meta match the requested tenant.

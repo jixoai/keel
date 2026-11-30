@@ -795,11 +795,19 @@ func TestSQLiteWriteSlotReleasedOnPanicAndRollback(t *testing.T) {
 				t.Fatalf("recovered %v, want tenant-tx-panic", recovered)
 			}
 		}()
-		_ = backend.withTenantWriteTx(ctx, tenant, func(storage.Tx) error {
+		_ = backend.withTenantWriteTx(ctx, tenant, func(tx storage.Tx) error {
+			if _, err := tx.Exec(ctx,
+				`INSERT INTO plugin_state (tenant_id, plugin_id, key, value) VALUES ($1, 'panic', 'key', 'value')`,
+				tenant.String()); err != nil {
+				t.Fatalf("insert before tenant panic: %v", err)
+			}
 			panic("tenant-tx-panic")
 		})
 	}()
 	assertCoordinatorIdle(t, backend, tenant)
+	if _, found, err := st.GetPluginState(ctx, tenant, "panic", "key"); err != nil || found {
+		t.Fatalf("tenant panic transaction left a row: found=%v err=%v", found, err)
+	}
 
 	// A statement error inside a write transaction rolls back and releases.
 	err := backend.withTenantWriteTx(ctx, tenant, func(tx storage.Tx) error {
@@ -846,18 +854,28 @@ func TestSQLiteWriteSlotReleasedOnPanicAndRollback(t *testing.T) {
 	}
 	assertControlIdle(t, backend)
 
-	// Panic inside a control write transaction must also release the slot.
+	// Panic inside a control write transaction must also release the slot and
+	// roll back the row it wrote before panicking.
+	panicTenant := uuid.New()
 	func() {
 		defer func() {
 			if recovered := recover(); recovered != "control-tx-panic" {
 				t.Fatalf("recovered %v, want control-tx-panic", recovered)
 			}
 		}()
-		_ = backend.withControlWriteTx(ctx, func(storage.Tx) error {
+		_ = backend.withControlWriteTx(ctx, func(tx storage.Tx) error {
+			if _, err := tx.Exec(ctx,
+				`INSERT INTO tenants (tenant_id, name) VALUES ($1, 'panic-control')`,
+				panicTenant.String()); err != nil {
+				t.Fatalf("insert before control panic: %v", err)
+			}
 			panic("control-tx-panic")
 		})
 	}()
 	assertControlIdle(t, backend)
+	if _, found, err := st.GetTenant(ctx, panicTenant); err != nil || found {
+		t.Fatalf("control panic transaction left a row: found=%v err=%v", found, err)
+	}
 }
 
 // TestSQLiteCoordinatedWritesSurviveRestart writes one row per covered family,
@@ -1049,14 +1067,23 @@ func TestSQLiteControlAndOpenTenantQueuesAreIndependent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("acquire tenant slot: %v", err)
 	}
-	controlDone := make(chan error, 1)
+	controlDone := make(chan struct {
+		created bool
+		err     error
+	}, 1)
 	go func() {
-		_, err := st.CreateTenantReport(ctx, uuid.New(), "tenant-independent")
-		controlDone <- err
+		created, err := st.CreateTenantReport(ctx, uuid.New(), "tenant-independent")
+		controlDone <- struct {
+			created bool
+			err     error
+		}{created, err}
 	}()
 	select {
-	case err := <-controlDone:
-		requireNoTransient(t, "control write under held tenant slot", err)
+	case result := <-controlDone:
+		requireNoTransient(t, "control write under held tenant slot", result.err)
+		if !result.created {
+			t.Fatal("control write reported success without creating the tenant")
+		}
 	case <-time.After(5 * time.Second):
 		holdTenant()
 		t.Fatal("control write blocked behind a tenant slot")
@@ -1065,10 +1092,10 @@ func TestSQLiteControlAndOpenTenantQueuesAreIndependent(t *testing.T) {
 	assertControlIdle(t, backend)
 }
 
-// TestSQLiteConcurrentColdOpenSerializes drives several first writers at one
-// uncatalogued tenant file and verifies the open gate publishes one initialized
-// file and all callers succeed.
-func TestSQLiteConcurrentColdOpenSerializes(t *testing.T) {
+// TestSQLiteTenantOpenGateSerializesSlotlessReaders blocks the first cold
+// opener inside the gate and proves a second slotless reader actually waits on
+// that in-flight open instead of opening the file again.
+func TestSQLiteTenantOpenGateSerializesSlotlessReaders(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	st := openSQLiteTestStoreWithBusy(t, filepath.Join(t.TempDir(), "coverage-cold-open.db"), time.Millisecond)
@@ -1076,35 +1103,50 @@ func TestSQLiteConcurrentColdOpenSerializes(t *testing.T) {
 	if created, err := st.CreateTenantReport(ctx, tenant, "cold-open"); err != nil || !created {
 		t.Fatalf("create tenant report: created=%v err=%v", created, err)
 	}
+	backend := sqliteBackendOf(t, st)
+	started := make(chan struct{})
+	release := make(chan struct{})
+	var once sync.Once
+	backend.tenants.openHook = func() {
+		once.Do(func() { close(started) })
+		<-release
+	}
+	defer func() { backend.tenants.openHook = nil }()
 
-	const workers = 8
-	var wg sync.WaitGroup
-	errs := make(chan error, workers)
-	start := make(chan struct{})
-	for i := 0; i < workers; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			<-start
-			if err := st.CreateSession(ctx, tenant, uuid.New()); err != nil {
-				errs <- err
+	firstDone := make(chan error, 1)
+	go func() {
+		firstDone <- st.TenantRead(ctx, tenant, func(TenantQuerier) error { return nil })
+	}()
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("first reader never entered the open gate")
+	}
+
+	secondDone := make(chan error, 1)
+	go func() {
+		secondDone <- st.TenantRead(ctx, tenant, func(TenantQuerier) error { return nil })
+	}()
+	deadline := time.Now().Add(5 * time.Second)
+	for backend.tenants.openGateWaitCount() == 0 {
+		if time.Now().After(deadline) {
+			close(release)
+			t.Fatal("second reader never waited on the in-flight open")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	close(release)
+	for name, done := range map[string]<-chan error{"first": firstDone, "second": secondDone} {
+		select {
+		case err := <-done:
+			if err != nil {
+				t.Fatalf("%s reader: %v", name, err)
 			}
-		}()
+		case <-time.After(5 * time.Second):
+			t.Fatalf("%s reader did not finish after the gate opened", name)
+		}
 	}
-	close(start)
-	wg.Wait()
-	close(errs)
-	for err := range errs {
-		t.Fatalf("concurrent first open: %v", err)
+	if n := backend.openTenantFiles(); n != 1 {
+		t.Fatalf("open tenant files = %d, want exactly one published handle", n)
 	}
-	var initialized int
-	if err := st.ControlDB().QueryRow(ctx,
-		`SELECT initialized FROM tenant_databases WHERE tenant_id = $1`,
-		tenant.String()).Scan(&initialized); err != nil {
-		t.Fatalf("read initialized: %v", err)
-	}
-	if initialized != 1 {
-		t.Fatalf("initialized = %d, want 1", initialized)
-	}
-	assertCoordinatorIdle(t, sqliteBackendOf(t, st), tenant)
 }

@@ -146,8 +146,9 @@ file is published, plus the WAL checkpoint on eviction/close:
   can reach the handle until the pin and schema migration finish. Taking the tenant
   slot there would deadlock the caller that already holds it.
 - `PRAGMA wal_checkpoint(PASSIVE)` on idle-handle eviction or backend close runs
-  outside the coordinator. It is exclusive by construction: eviction requires
-  `refs == 0` under the pool mutex, and close has already stopped admissions.
+  outside the coordinator. Eviction is exclusive because it requires `refs == 0`
+  under the pool mutex; close stops new admissions, and PASSIVE is safe alongside
+  any in-flight writer that already holds a handle.
 - Tests and operator SQL that open the files directly are not Store write paths.
 
 ## In-process notifications and the embedded front-end
