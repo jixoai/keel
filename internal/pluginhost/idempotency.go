@@ -69,6 +69,9 @@ func NewFileIdempotencyStore(path string, ttl time.Duration) (*FileIdempotencySt
 	return store, nil
 }
 
+// Durable implements IdempotencyStore.
+func (s *FileIdempotencyStore) Durable() bool { return true }
+
 // Lookup implements IdempotencyStore.
 func (s *FileIdempotencyStore) Lookup(_ context.Context, key string) (StoredResult, bool, error) {
 	s.mu.Lock()

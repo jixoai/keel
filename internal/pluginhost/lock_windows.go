@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"sync"
 
 	"golang.org/x/sys/windows"
 )
@@ -14,6 +15,7 @@ import (
 // file. The file itself is never removed: deleting it would let a second
 // process create a new inode and bypass the lock.
 type fileLock struct {
+	mu         sync.Mutex
 	file       *os.File
 	path       string
 	overlapped windows.Overlapped
@@ -41,24 +43,37 @@ func acquireFileLock(path string) (*fileLock, error) {
 }
 
 func (l *fileLock) release() error {
-	if l == nil || l.file == nil {
+	if l == nil {
 		return nil
 	}
-	_ = windows.UnlockFileEx(windows.Handle(l.file.Fd()), 0, 1, 0, &l.overlapped)
-	return l.file.Close()
+	l.mu.Lock()
+	file := l.file
+	l.file = nil
+	l.mu.Unlock()
+	if file == nil {
+		return nil
+	}
+	_ = windows.UnlockFileEx(windows.Handle(file.Fd()), 0, 1, 0, &l.overlapped)
+	return file.Close()
 }
 
 // verify proves this lock still owns the path. A replaced/removed lock file
 // means destructive cleanup must be refused.
 func (l *fileLock) verify() error {
-	if l == nil || l.file == nil {
+	if l == nil {
+		return ErrOwnershipLost
+	}
+	l.mu.Lock()
+	file := l.file
+	l.mu.Unlock()
+	if file == nil {
 		return ErrOwnershipLost
 	}
 	current, err := os.Stat(l.path)
 	if err != nil {
 		return fmt.Errorf("%w: lock file %s: %v", ErrOwnershipLost, l.path, err)
 	}
-	owned, err := l.file.Stat()
+	owned, err := file.Stat()
 	if err != nil {
 		return fmt.Errorf("%w: stat lock file %s: %v", ErrOwnershipLost, l.path, err)
 	}

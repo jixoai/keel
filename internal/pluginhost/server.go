@@ -75,9 +75,14 @@ func validateStoredResult(stored StoredResult) string {
 // and should make Save atomic for a key. The store is keyed by idempotency key;
 // the record carries method and params fingerprint so the server can reject a
 // key reused for a different call.
+//
+// Durable reports whether records survive a plugin process restart. A process
+// plugin must use a durable store unless ServerOptions.AllowEphemeralStore is
+// explicitly set (tests only).
 type IdempotencyStore interface {
 	Lookup(ctx context.Context, key string) (StoredResult, bool, error)
 	Save(ctx context.Context, key string, result StoredResult) error
+	Durable() bool
 }
 
 // MemoryIdempotencyStore is a process-local store for tests and simple plugins.
@@ -87,6 +92,9 @@ type MemoryIdempotencyStore struct {
 	mu    sync.Mutex
 	items map[string]StoredResult
 }
+
+// Durable implements IdempotencyStore.
+func (s *MemoryIdempotencyStore) Durable() bool { return false }
 
 // NewMemoryIdempotencyStore builds an empty in-memory store.
 func NewMemoryIdempotencyStore() *MemoryIdempotencyStore {
@@ -152,8 +160,11 @@ type ServerOptions struct {
 	// Handler is required and may be called concurrently for different keys.
 	Handler Handler
 	// Idempotency is the plugin's durable outcome store. It is required for a
-	// process plugin: without it an interrupted call could be re-executed.
+	// process plugin and must report Durable() true unless AllowEphemeralStore
+	// is set for tests.
 	Idempotency IdempotencyStore
+	// AllowEphemeralStore permits a non-durable store (tests/development only).
+	AllowEphemeralStore bool
 	// Token is the expected handshake secret. Defaults to KEEL_PLUGIN_TOKEN.
 	Token string
 	// RendezvousPath is where the resolved endpoint is published. Defaults to
@@ -186,6 +197,14 @@ func Serve(ctx context.Context, opts ServerOptions) error {
 	server, err := newServer(ctx, opts)
 	if err != nil {
 		return err
+	}
+	if record, err := readRendezvousRecord(server.rendezvous); err == nil {
+		if endpointAccepting(record.Endpoint) {
+			return fmt.Errorf("%w: %s", ErrEndpointLive, record.Endpoint)
+		}
+		if processAlive(record.PID) {
+			return fmt.Errorf("%w: pid %d from existing rendezvous", ErrProcessAlive, record.PID)
+		}
 	}
 	listener, endpoint, socketPath, err := listenLocal(server.rendezvous)
 	if err != nil {
@@ -324,6 +343,9 @@ func newServer(ctx context.Context, opts ServerOptions) (*server, error) {
 	}
 	if opts.Idempotency == nil {
 		return nil, errors.New("pluginhost: a process plugin requires an idempotency store")
+	}
+	if !opts.Idempotency.Durable() && !opts.AllowEphemeralStore {
+		return nil, errors.New("pluginhost: a process plugin requires a durable idempotency store (or AllowEphemeralStore)")
 	}
 	handshakeTimeout := opts.HandshakeTimeout
 	if handshakeTimeout <= 0 {
@@ -493,12 +515,11 @@ func (s *server) handleCall(writer *bufio.Writer, request wireRequest) error {
 	if len(request.Key) > MaxIdempotencyKeyBytes {
 		return s.writeCallResult(writer, request, statusError, nil, "idempotency key is too long", true, false)
 	}
-	if request.Key == "" || s.store == nil {
-		outcome := s.fitOutcome(request, s.executeCall(request))
-		if outcome.abort {
-			return ErrAbort
-		}
-		return s.writeCallResult(writer, request, outcome.status, outcome.result, outcome.message, true, false)
+	if request.Key == "" {
+		return s.writeCallResult(writer, request, statusError, nil, "idempotency key is required", true, false)
+	}
+	if s.store == nil {
+		return s.writeCallResult(writer, request, statusUnknown, nil, "idempotency store is unavailable", true, false)
 	}
 
 	unlock, err := s.keys.lock(s.ctx, request.Key)

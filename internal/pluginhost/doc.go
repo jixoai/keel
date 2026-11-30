@@ -33,7 +33,9 @@
 // directory 0700 and owned by the current user (symlinks and group/world bits
 // are refused). An exclusive flock/LockFileEx on the state directory is held by
 // the Supervisor for the plugin's owned lifetime, so concurrent Starts or
-// Attaches have one winner and cleanup can verify it still owns the files.
+// Attaches have one winner and cleanup can verify it still owns the files. The
+// lock fd is O_CLOEXEC: a plugin child never inherits ownership, so a kernel
+// crash without Detach still leaves the plugin Attach-able.
 //
 // Every handshake carries a per-launch random token and run id, compared in
 // constant time; the token is rotated on every restart. The token is defense in
@@ -48,6 +50,8 @@
 // Every call carries a client-generated request id and an idempotency key. The
 // plugin owns durable idempotency (an IdempotencyStore, usually backed by its
 // own storage namespace; FileIdempotencyStore is a simple durable reference).
+// A process plugin must report Durable() true unless the caller explicitly opts
+// into an ephemeral store for tests.
 // A stored record binds the key to the method and a params fingerprint, so
 // reusing a key for a different call is ErrIdempotencyConflict, never a
 // replayed success. The host never provides a database handle and never shares

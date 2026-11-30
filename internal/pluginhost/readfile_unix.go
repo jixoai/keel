@@ -12,7 +12,7 @@ import (
 // readFileNoSymlink opens with O_NOFOLLOW so a token/rendezvous symlink cannot
 // redirect a kernel or supervisor to another file.
 func readFileNoSymlink(path string) ([]byte, error) {
-	fd, err := unix.Open(path, unix.O_RDONLY|unix.O_NOFOLLOW, 0)
+	fd, err := unix.Open(path, unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
 	if err != nil {
 		return nil, err
 	}

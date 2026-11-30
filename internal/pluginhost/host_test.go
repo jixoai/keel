@@ -940,6 +940,9 @@ func TestKernelHotRestartHelper(t *testing.T) {
 	if err := os.WriteFile(pidFile, []byte(strconv.Itoa(supervisor.PID())), 0o600); err != nil {
 		t.Fatalf("write pid file: %v", err)
 	}
+	if os.Getenv(kernelHelperNoDetachEnv) == "1" {
+		os.Exit(0)
+	}
 	if err := supervisor.Detach(); err != nil {
 		t.Fatalf("detach: %v", err)
 	}
@@ -1500,6 +1503,13 @@ func TestAttachDoesNotRequireExecutable(t *testing.T) {
 	}
 	attachedOpts := opts
 	attachedOpts.Manifest.Executable = filepath.Join(t.TempDir(), "missing-plugin-binary")
+	pipeRead, pipeWrite, err := os.Pipe()
+	if err != nil {
+		t.Fatalf("pipe: %v", err)
+	}
+	defer pipeRead.Close()
+	defer pipeWrite.Close()
+	attachedOpts.Output = pipeWrite
 	ctx, cancel := callContext(t)
 	defer cancel()
 	attached, err := pluginhost.Attach(ctx, attachedOpts)
@@ -1547,6 +1557,12 @@ func TestExecutableChangeIsRejected(t *testing.T) {
 	}
 	if status := supervisor.Status(); status.State != pluginhost.StateFailed {
 		t.Fatalf("status after executable change = %+v", status)
+	}
+	if err := supervisor.Stop(ctx); err != nil {
+		t.Fatalf("stop after failed start: %v", err)
+	}
+	if status := supervisor.Status(); status.State != pluginhost.StateStopped {
+		t.Fatalf("status after stop of failed start = %+v", status)
 	}
 }
 
@@ -1606,5 +1622,84 @@ func TestTokenSymlinkIsRefused(t *testing.T) {
 	}
 	if err := supervisor.Health(ctx); err != nil {
 		t.Fatalf("owner health after token symlink: %v", err)
+	}
+}
+
+func TestSeparateKernelProcessCrashWithoutDetach(t *testing.T) {
+	stateDir := t.TempDir()
+	if err := os.Chmod(stateDir, 0o700); err != nil {
+		t.Fatalf("secure state dir: %v", err)
+	}
+	pidFile := filepath.Join(t.TempDir(), "plugin.pid")
+	command := exec.Command(os.Args[0], "-test.run=^TestKernelHotRestartHelper$")
+	command.Env = append(os.Environ(),
+		kernelHelperEnv+"=1",
+		kernelHelperStateEnv+"="+stateDir,
+		kernelHelperPIDEnv+"="+pidFile,
+		kernelHelperNoDetachEnv+"=1",
+	)
+	output, err := command.CombinedOutput()
+	if err != nil {
+		t.Fatalf("kernel helper exited: %v\n%s", err, output)
+	}
+	pidBytes, err := os.ReadFile(pidFile)
+	if err != nil {
+		t.Fatalf("read plugin pid: %v", err)
+	}
+	pid, err := strconv.Atoi(strings.TrimSpace(string(pidBytes)))
+	if err != nil || pid <= 0 {
+		t.Fatalf("parse plugin pid %q: %v", pidBytes, err)
+	}
+	opts := testOptions(t, func(opts *pluginhost.Options) {
+		opts.StateDir = stateDir
+	})
+	ctx, cancel := callContext(t)
+	defer cancel()
+	var owner *pluginhost.Supervisor
+	stopped := false
+	t.Cleanup(func() {
+		if owner != nil {
+			_ = owner.Stop(context.Background())
+		}
+		if !stopped && pluginhost.ProcessAlive(pid) {
+			_ = pluginhost.KillProcess(pid)
+		}
+	})
+
+	owner, err = pluginhost.Attach(ctx, opts)
+	if err != nil {
+		t.Fatalf("attach after kernel crash without detach: %v", err)
+	}
+	if owner.PID() != pid {
+		t.Fatalf("attached pid = %d, want %d", owner.PID(), pid)
+	}
+	if err := owner.Health(ctx); err != nil {
+		t.Fatalf("attached health: %v", err)
+	}
+	if err := owner.Stop(ctx); err != nil {
+		t.Fatalf("stop attached plugin: %v", err)
+	}
+	stopped = true
+}
+
+func TestPluginDoesNotInheritOwnershipLockFD(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Unix fd inheritance probe")
+	}
+	opts := testOptions(t, nil)
+	supervisor := startSupervisor(t, opts)
+	lockPath := filepath.Join(opts.StateDir, opts.Manifest.ID, "plugin.lock")
+	ctx, cancel := callContext(t)
+	defer cancel()
+	result, err := supervisor.Call(ctx, "lock_inherited", lockPath, pluginhost.CallOptions{Key: "lock-fd"})
+	if err != nil {
+		t.Fatalf("lock inheritance probe: %v", err)
+	}
+	var inherited bool
+	if err := json.Unmarshal(result.Data, &inherited); err != nil {
+		t.Fatalf("decode lock inheritance: %v", err)
+	}
+	if inherited {
+		t.Fatal("plugin child inherited the supervisor ownership lock fd")
 	}
 }

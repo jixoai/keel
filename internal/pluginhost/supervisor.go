@@ -123,26 +123,27 @@ type Supervisor struct {
 	stopDone chan struct{}
 	stopErr  error
 
-	mu         sync.Mutex
-	state      State
-	started    bool
-	attached   bool
-	closed     bool
-	stopping   bool
-	detached   bool
-	readyOnce  bool
-	generation uint64
-	token      string
-	runID      string
-	lock       *fileLock
-	cmd        *exec.Cmd
-	exited     chan struct{}
-	client     *Client
-	handshake  Handshake
-	endpoint   Endpoint
-	pid        int
-	restarts   int
-	lastErr    string
+	mu          sync.Mutex
+	state       State
+	started     bool
+	attached    bool
+	closed      bool
+	stopping    bool
+	detached    bool
+	readyOnce   bool
+	startFailed bool
+	generation  uint64
+	token       string
+	runID       string
+	lock        *fileLock
+	cmd         *exec.Cmd
+	exited      chan struct{}
+	client      *Client
+	handshake   Handshake
+	endpoint    Endpoint
+	pid         int
+	restarts    int
+	lastErr     string
 }
 
 // New validates the manifest, secures the state directory and prepares the
@@ -189,7 +190,7 @@ func newSupervisor(opts Options, checkExecutable bool) (*Supervisor, error) {
 	}
 	normalized.Dir = workDir
 	outputPath := ""
-	if normalized.Output != nil {
+	if checkExecutable && normalized.Output != nil {
 		outputPath, err = filepath.Abs(normalized.Output.Name())
 		if err != nil {
 			return nil, fmt.Errorf("pluginhost: resolve plugin output path: %w", err)
@@ -266,6 +267,7 @@ func (s *Supervisor) Start(ctx context.Context) error {
 		}
 		s.releaseLock()
 		s.mu.Lock()
+		s.startFailed = true
 		if !s.stopping && !s.closed {
 			s.state = StateFailed
 			s.lastErr = startErr.Error()
@@ -470,8 +472,8 @@ func (s *Supervisor) Reconnect(ctx context.Context) error {
 	endpoint := s.endpoint
 	token := s.token
 	runID := s.runID
-	s.mu.Unlock()
 	expectedPID := s.pid
+	s.mu.Unlock()
 	if endpoint.IsZero() {
 		record, err := readRendezvousRecord(s.rendezvous)
 		if err != nil {
@@ -648,6 +650,12 @@ func (s *Supervisor) performStop() error {
 			client = nil
 		}
 		s.mu.Lock()
+		if s.startFailed && client == nil && cmd == nil {
+			s.state = StateStopped
+			s.lastErr = ""
+			s.mu.Unlock()
+			return nil
+		}
 		if !started && client == nil && cmd == nil {
 			s.state = StateStopped
 			s.lastErr = ""
@@ -1262,7 +1270,7 @@ func normalizeOptions(opts Options, checkExecutable bool) (Options, error) {
 		}
 		opts.executableDigest = digest
 	}
-	if opts.Output != nil {
+	if checkExecutable && opts.Output != nil {
 		info, err := opts.Output.Stat()
 		if err != nil {
 			return Options{}, fmt.Errorf("%w: %v", ErrInvalidOutput, err)
