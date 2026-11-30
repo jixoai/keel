@@ -84,6 +84,11 @@ type Config struct {
 	// Reads run concurrently under WAL; write transactions serialize on BEGIN
 	// IMMEDIATE.
 	MaxOpenConns int
+	// TenantID is the tenant that owns a TenantSchema file. The store always
+	// supplies it; the adapter uses it to set the connection-local scope for
+	// migration DML and to record the file identity pin. It is ignored for
+	// ControlSchema.
+	TenantID string
 }
 
 // DB adapts one SQLite database/sql handle to storage.DB.
@@ -92,6 +97,7 @@ type DB struct {
 	busyTimeout time.Duration
 	syncPolicy  string
 	spec        schemaSpec
+	tenantID    string
 }
 
 var _ storage.DB = (*DB)(nil)
@@ -171,7 +177,8 @@ func Open(ctx context.Context, cfg Config) (*DB, error) {
 		db.SetMaxOpenConns(maxOpen)
 		db.SetMaxIdleConns(maxOpen)
 		db.SetConnMaxLifetime(0)
-		d := &DB{db: db, busyTimeout: busy, syncPolicy: syncPolicy, spec: spec}
+		d := &DB{db: db, busyTimeout: busy, syncPolicy: syncPolicy, spec: spec,
+			tenantID: strings.TrimSpace(cfg.TenantID)}
 		lastErr = d.initialize(ctx)
 		if lastErr == nil {
 			return d, nil
@@ -233,13 +240,33 @@ func (d *DB) Exec(ctx context.Context, sqlText string, args ...any) (storage.Res
 }
 
 // Begin implements storage.DB. Every transaction is BEGIN IMMEDIATE because of
-// the _txlock=immediate DSN setting.
+// the _txlock=immediate DSN setting. It installs no tenant scope; callers that
+// write tenant rows must use BeginTenant.
 func (d *DB) Begin(ctx context.Context) (storage.Tx, error) {
 	tx, err := d.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, Classify(err)
 	}
 	return &Tx{tx: tx}, nil
+}
+
+// BeginTenant starts one BEGIN IMMEDIATE transaction on this tenant file and
+// installs the tenant scope on the same connection/transaction before the
+// caller's first statement. Every guarded statement then compares its row
+// tenant against this scope, and Commit clears the scope before committing.
+// The returned transaction must be committed or rolled back by the caller.
+func (d *DB) BeginTenant(ctx context.Context, tenantID string) (*Tx, error) {
+	tx, err := d.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, Classify(err)
+	}
+	scoped := &Tx{tx: tx}
+	if err := setTenantScope(ctx, tx, tenantID); err != nil {
+		_ = tx.Rollback()
+		return nil, err
+	}
+	scoped.scoped = true
+	return scoped, nil
 }
 
 // Acquire implements storage.DB. SQLite has no session-scoped lease or LISTEN
@@ -294,6 +321,14 @@ func (d *DB) Stats() sql.DBStats {
 // no-op. A file with another application_id, a newer version or foreign tables
 // and no application_id is refused with ErrIncompatibleSchema before anything
 // is created.
+//
+// For a tenant file the same transaction installs the tenant guard after the
+// migrations: the scope table is created, future migration DML runs with the
+// configured tenant's scope (so a backfill after the guard exists still
+// succeeds), the triggers are created for every table with a tenant_id column,
+// and the scope row is cleared again before COMMIT. Trigger installation is
+// dynamic, not a versioned migration, so a later migration that adds a
+// tenant-owned table is covered by the next open.
 func (d *DB) Migrate(ctx context.Context) error {
 	tx, err := d.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -323,6 +358,20 @@ func (d *DB) Migrate(ctx context.Context) error {
 	case appID == 0:
 		if _, err := tx.ExecContext(ctx, fmt.Sprintf("PRAGMA application_id = %d", d.spec.applicationID)); err != nil {
 			return fmt.Errorf("sqliteadapter: set application_id: %w", classifySchema(err))
+		}
+	}
+
+	if d.spec.tenantGuard {
+		// The scope exists before any migration DML, so a future backfill that
+		// targets an already-guarded table succeeds. With no tenant id (a
+		// direct adapter open) the scope stays empty; the guard then fails
+		// closed for every tenant row write until a scoped transaction runs.
+		if d.tenantID != "" {
+			if err := setTenantScope(ctx, tx, d.tenantID); err != nil {
+				return err
+			}
+		} else if err := ensureTenantScopeTable(ctx, tx); err != nil {
+			return err
 		}
 	}
 
@@ -365,6 +414,17 @@ func (d *DB) Migrate(ctx context.Context) error {
 	}
 	if err := verifyTables(ctx, tx, d.spec.requiredTables); err != nil {
 		return err
+	}
+	if d.spec.tenantGuard {
+		// Install after the migrations so a table this open just created is
+		// covered too, then clear the scope row: the migration transaction
+		// commits data, never a live scope.
+		if err := installTenantGuard(ctx, tx); err != nil {
+			return err
+		}
+		if err := clearTenantScope(ctx, tx); err != nil {
+			return err
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("sqliteadapter: migrate commit: %w", classifySchema(err))
@@ -476,9 +536,18 @@ func (d *DB) verifyPragmas(ctx context.Context) error {
 
 // Tx adapts one database/sql transaction. Begin on it creates a SQLite
 // savepoint, which is the nested-transaction equivalent.
+//
+// A root transaction opened with BeginTenant carries the tenant scope: its
+// Commit deletes the scope row before committing, so the tenant value is
+// transaction-local even though the table itself is persistent. Savepoint
+// transactions never touch the scope.
 type Tx struct {
 	tx        *sql.Tx
 	savepoint string
+	// scoped is set on the root transaction created by BeginTenant or after
+	// SetTenantScope; Commit then clears the scope row first. Savepoints never
+	// set it.
+	scoped bool
 }
 
 var _ storage.Tx = (*Tx)(nil)
@@ -517,11 +586,36 @@ func (t *Tx) Begin(ctx context.Context) (storage.Tx, error) {
 	return &Tx{tx: t.tx, savepoint: name}, nil
 }
 
+// SetTenantScope makes this transaction the tenant's scoped write transaction.
+// The three statements run on the transaction's own connection: create the
+// scope table if this file predates the guard, reset it (a reused pooled
+// connection must not keep an old tenant), and insert exactly one row. A used
+// savepoint cannot be scoped; the root transaction owns the scope.
+func (t *Tx) SetTenantScope(ctx context.Context, tenantID string) error {
+	if t.savepoint != "" {
+		return errors.New("sqliteadapter: a savepoint cannot own the tenant scope")
+	}
+	if err := setTenantScope(ctx, t.tx, tenantID); err != nil {
+		return err
+	}
+	t.scoped = true
+	return nil
+}
+
 // Commit implements storage.Tx. A nested transaction releases its savepoint.
+// A scoped root transaction clears the scope row in the same transaction
+// before committing, so a committed file never carries a live tenant scope and
+// a reused pooled connection starts the next BEGIN clean.
 func (t *Tx) Commit(ctx context.Context) error {
 	if t.savepoint != "" {
 		_, err := t.tx.ExecContext(ctx, "RELEASE SAVEPOINT "+t.savepoint)
 		return Classify(err)
+	}
+	if t.scoped {
+		if err := clearTenantScope(ctx, t.tx); err != nil {
+			_ = t.tx.Rollback()
+			return err
+		}
 	}
 	return Classify(t.tx.Commit())
 }

@@ -259,7 +259,7 @@ func (b *sqliteBackend) claimCandidate(ctx context.Context, candidate sqliteRunC
 		run     Run
 		claimed bool
 	)
-	err := b.withTenantWrite(ctx, candidate.tenantID, func(db *sqliteadapter.DB) error {
+	err := b.withTenantWrite(ctx, candidate.tenantID, func(db *sqliteadapter.Tx) error {
 		tx, err := db.Begin(ctx)
 		if err != nil {
 			return err
@@ -318,7 +318,7 @@ func (b *sqliteBackend) claimCandidate(ctx context.Context, candidate sqliteRunC
 
 func (b *sqliteBackend) renewLease(ctx context.Context, tenantID, sessionID uuid.UUID, lease time.Duration) error {
 	now := microsNow()
-	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		if _, err := db.Exec(ctx,
 			`UPDATE runs SET lease_until = $3, updated_at = $4
 			 WHERE tenant_id = $1 AND session_id = $2 AND status = 'running'`,
@@ -422,7 +422,7 @@ func (b *sqliteBackend) getRun(ctx context.Context, tenantID, sessionID uuid.UUI
 
 func (b *sqliteBackend) requeueRun(ctx context.Context, tenantID, sessionID uuid.UUID) (RequeueOutcome, error) {
 	var outcome RequeueOutcome
-	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tx, err := db.Begin(ctx)
 		if err != nil {
 			return fmt.Errorf("store: requeue begin: %w", err)
@@ -493,7 +493,7 @@ func (b *sqliteBackend) requeueRun(ctx context.Context, tenantID, sessionID uuid
 
 func (b *sqliteBackend) cancelQueuedRun(ctx context.Context, tenantID, sessionID uuid.UUID, reason string) (bool, string, error) {
 	var updated bool
-	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`UPDATE runs
 			    SET status = 'failed', last_error = $3, lease_until = NULL, updated_at = $4
@@ -524,7 +524,7 @@ func (b *sqliteBackend) cancelQueuedRun(ctx context.Context, tenantID, sessionID
 func (b *sqliteBackend) parkRun(ctx context.Context, tenantID, sessionID uuid.UUID, reason string) (bool, error) {
 	now := microsNow()
 	var parked bool
-	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`UPDATE runs
 			    SET status = 'failed', lease_until = NULL, last_error = $3, updated_at = $4

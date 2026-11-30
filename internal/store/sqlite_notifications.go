@@ -34,7 +34,7 @@ import (
 func (b *sqliteBackend) createNotification(ctx context.Context, row NotificationRow) (NotificationRow, bool, error) {
 	consumers, push := notificationJSON(row)
 	var created bool
-	err := b.withTenantWrite(ctx, row.TenantID, func(db *sqliteadapter.DB) error {
+	err := b.withTenantWrite(ctx, row.TenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`INSERT INTO notifications
 			   (tenant_id, notification_id, session_id, title, body, status,
@@ -185,7 +185,7 @@ func (b *sqliteBackend) listDueNotifications(ctx context.Context, now time.Time,
 
 func (b *sqliteBackend) saveNotification(ctx context.Context, row NotificationRow) error {
 	consumers, push := notificationJSON(row)
-	return b.withTenantWrite(ctx, row.TenantID, func(db *sqliteadapter.DB) error {
+	return b.withTenantWrite(ctx, row.TenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`UPDATE notifications
 			    SET session_id = $3, title = $4, body = $5, status = $6, created_at = $7,
@@ -207,7 +207,7 @@ func (b *sqliteBackend) saveNotification(ctx context.Context, row NotificationRo
 
 func (b *sqliteBackend) claimNotificationPush(ctx context.Context, tenantID, notificationID uuid.UUID, at time.Time) (bool, error) {
 	var claimed bool
-	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`UPDATE notifications
 			    SET push_attempted_at = $3, updated_at = $3

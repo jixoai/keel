@@ -130,7 +130,7 @@ func (b *sqliteBackend) createTask(ctx context.Context, row TaskRow) (TaskRow, e
 		row.Input = []byte(`{}`)
 	}
 	now := microsNow()
-	err := b.withTenantWrite(ctx, row.TenantID, func(db *sqliteadapter.DB) error {
+	err := b.withTenantWrite(ctx, row.TenantID, func(db *sqliteadapter.Tx) error {
 		_, err := db.Exec(ctx,
 			`INSERT INTO tasks (tenant_id, session_id, task_id, kind, version, input, checkpoint,
 			                    outcome, status, owner, restarts, started_at, ended_at,
@@ -178,7 +178,7 @@ func (b *sqliteBackend) saveTask(ctx context.Context, row TaskRow) error {
 	if len(row.Input) == 0 {
 		row.Input = []byte(`{}`)
 	}
-	return b.withTenantWrite(ctx, row.TenantID, func(db *sqliteadapter.DB) error {
+	return b.withTenantWrite(ctx, row.TenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`UPDATE tasks SET kind=$4, version=$5, input=$6, checkpoint=$7, outcome=$8,
 			                 status=$9, owner=$10, restarts=$11, started_at=$12, ended_at=$13,
@@ -229,7 +229,7 @@ func (b *sqliteBackend) listTasks(ctx context.Context, tenantID, sessionID uuid.
 }
 
 func (b *sqliteBackend) insertTaskEventRow(ctx context.Context, row TaskEventRow) error {
-	return b.withTenantWrite(ctx, row.TenantID, func(db *sqliteadapter.DB) error {
+	return b.withTenantWrite(ctx, row.TenantID, func(db *sqliteadapter.Tx) error {
 		if _, err := db.Exec(ctx,
 			`INSERT INTO task_events (tenant_id, session_id, seq, task_id, kind, payload)
 			 VALUES ($1,$2,$3,$4,$5,$6)

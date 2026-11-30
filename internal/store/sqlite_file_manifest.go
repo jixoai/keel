@@ -112,7 +112,7 @@ func (b *sqliteBackend) upsertFileManifestEntries(ctx context.Context, tenantID,
 }
 
 func (b *sqliteBackend) deleteFileManifestEntry(ctx context.Context, tenantID, sessionID uuid.UUID, path string) error {
-	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		if _, err := db.Exec(ctx,
 			`DELETE FROM file_manifest WHERE tenant_id = $1 AND session_id = $2 AND path = $3`,
 			tenantID.String(), sessionID.String(), path); err != nil {
@@ -127,7 +127,7 @@ func (b *sqliteBackend) deleteStaleFileManifestEntries(ctx context.Context, tena
 		return nil
 	}
 	const chunk = 1000
-	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		for start := 0; start < len(paths); start += chunk {
 			end := start + chunk
 			if end > len(paths) {
@@ -157,7 +157,7 @@ func (b *sqliteBackend) deleteStaleFileManifestEntries(ctx context.Context, tena
 }
 
 func (b *sqliteBackend) putSessionSnapshot(ctx context.Context, tenantID, sessionID uuid.UUID, seq int64, treeHash string) error {
-	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		if _, err := db.Exec(ctx, `
 			INSERT INTO session_snapshot (tenant_id, session_id, seq, tree_hash, created_at)
 			VALUES ($1, $2, $3, $4, $5)

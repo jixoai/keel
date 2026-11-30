@@ -19,12 +19,14 @@
 // never carries a tenant between checkouts.
 //
 // SQLite has no RLS and no session setting. The same call runs one BEGIN
-// IMMEDIATE transaction on exactly one tenant file; the adapter denies
-// ATTACH/DETACH, so the transaction is confined to that file. SQLite has no
-// WITH CHECK: the callback is trusted Go code and must use tx.TenantID (a
-// mismatched tenant_id would be stored in the scoped file). The caller still
-// writes its own tenant_id predicate; the file is the second line of defense
-// instead of a policy. PostgreSQL keeps its RLS path unchanged.
+// IMMEDIATE transaction on exactly one tenant file and installs the
+// database-enforced tenant scope on it before the callback runs: every
+// tenant-owned table carries triggers that abort a row whose tenant_id is not
+// the scope. A callback that supplies another tenant id therefore fails; the
+// API is not a trusted exception. The adapter also denies ATTACH/DETACH, so
+// the transaction is confined to that file. The caller still writes its own
+// tenant_id predicate as the first line; the trigger is the database
+// backstop. PostgreSQL keeps its RLS path unchanged.
 package store
 
 import (
@@ -81,12 +83,12 @@ func (t TenantTx) Exec(ctx context.Context, sql string, args ...any) (storage.Re
 // snapshots that block vacuum.
 //
 // On SQLite it is one BEGIN IMMEDIATE transaction on exactly tenantID's file
-// (see sqlite_backend.go). SQLite has no RLS and no session setting: the file
-// is the boundary, ATTACH/DETACH are denied, and the caller keeps the same
-// explicit tenant_id predicates. SQLite has no WITH CHECK, so a callback that
-// writes a different tenant_id would store a mislabeled row in the scoped file.
-// A nil tenant is ErrNoTenantScope; an unknown or uncatalogued tenant fails
-// closed with ErrNoTenant.
+// (see sqlite_backend.go) with the adapter's transaction-local tenant scope
+// installed before fn runs. Every tenant-owned table has guard triggers, so a
+// callback that writes a different tenant_id is aborted by the database rather
+// than silently stored in the scoped file. The caller keeps the same explicit
+// tenant_id predicates. A nil tenant is ErrNoTenantScope; an unknown or
+// uncatalogued tenant fails closed with ErrNoTenant.
 func (s *Store) TenantScoped(ctx context.Context, tenantID uuid.UUID, fn func(TenantTx) error) error {
 	if tenantID == uuid.Nil {
 		return ErrNoTenantScope

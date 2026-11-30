@@ -10,12 +10,14 @@
 //
 // The handle is deliberately narrow. It exposes Query/QueryRow/Exec on the
 // transaction (never the raw storage.Tx), so a caller cannot start a nested
-// transaction or reach another file. There is no tenant setting to install:
-// the file is the boundary, and the caller keeps its explicit tenant_id
-// predicate exactly as on PostgreSQL. A nil tenant fails with
-// ErrNoTenantScope; an unknown tenant fails with ErrNoTenant before a file is
-// created. PostgreSQL has no equivalent handle (its kernel log keeps PGStore),
-// so these entry points fail closed with ErrUnsupported there.
+// transaction or reach another file. The transaction carries the adapter's
+// database-enforced tenant scope from Begin: guard triggers abort any row whose
+// tenant_id differs, so raw SQL on the handle cannot write another tenant's
+// row. The caller keeps its explicit tenant_id predicate exactly as on
+// PostgreSQL. A nil tenant fails with ErrNoTenantScope; an unknown tenant fails
+// with ErrNoTenant before a file is created. PostgreSQL has no equivalent
+// handle (its kernel log keeps PGStore), so these entry points fail closed with
+// ErrUnsupported there.
 //
 // TenantRead is the matching read-only entry point: a reference-counted handle
 // to one tenant file without a transaction. SQLite's DSN opens every

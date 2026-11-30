@@ -169,6 +169,9 @@ func (p *tenantDBPool) openTenant(ctx context.Context, tenantID uuid.UUID, wait 
 	}
 	cfg := p.template
 	cfg.Path = abs
+	// The adapter needs the tenant id to scope migration DML and to install
+	// the guard for a file that predates it. It is never derived from the file.
+	cfg.TenantID = tenantID.String()
 	db, err := sqliteadapter.Open(ctx, cfg)
 	if err != nil {
 		return nil, nil, fmt.Errorf("store: open tenant database %s: %w", file, err)
@@ -376,16 +379,27 @@ func (p *tenantDBPool) openGateWaitCount() int {
 // two workers that cold-open the same file cannot turn the race into
 // ErrConflict. An initialized file with no tenant_meta is refused: adopting it
 // could serve an empty or wrong ledger.
+//
+// The pin runs in one explicit, tenant-scoped transaction: the scope is set
+// before the DML (tenant_meta itself is not guarded, but the pin is the
+// identity decision every later guarded write relies on) and Commit clears it.
+// A pooled connection therefore never carries the pin's scope into a read or
+// an unscoped write.
 func pinTenantIdentity(ctx context.Context, db *sqliteadapter.DB, tenantID uuid.UUID, initialized bool) error {
+	tx, err := db.BeginTenant(ctx, tenantID.String())
+	if err != nil {
+		return fmt.Errorf("store: begin tenant identity transaction: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
 	if !initialized {
-		if _, err := db.Exec(ctx,
+		if _, err := tx.Exec(ctx,
 			`INSERT INTO tenant_meta (id, tenant_id) VALUES (1, $1) ON CONFLICT (id) DO NOTHING`,
 			tenantID.String()); err != nil {
 			return fmt.Errorf("store: pin tenant database identity: %w", err)
 		}
 	}
 	var stored string
-	err := db.QueryRow(ctx, `SELECT tenant_id FROM tenant_meta WHERE id = 1`).Scan(&stored)
+	err = tx.QueryRow(ctx, `SELECT tenant_id FROM tenant_meta WHERE id = 1`).Scan(&stored)
 	if errors.Is(err, ErrNotFound) {
 		if initialized {
 			return fmt.Errorf("store: initialized tenant database has no tenant_meta; refusing to adopt it")
@@ -397,6 +411,9 @@ func pinTenantIdentity(ctx context.Context, db *sqliteadapter.DB, tenantID uuid.
 	}
 	if stored != tenantID.String() {
 		return fmt.Errorf("store: tenant database belongs to %s, not %s", stored, tenantID)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("store: commit tenant database identity: %w", err)
 	}
 	return nil
 }

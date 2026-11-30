@@ -114,7 +114,7 @@ func (b *sqliteBackend) createBlob(ctx context.Context, tenantID, blobID uuid.UU
 		deduped  bool
 		existing uuid.UUID
 	)
-	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`INSERT INTO blobs (tenant_id, blob_id, sha256, size, mime, storage_kind, lane_class, created_at)
 			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
@@ -150,7 +150,7 @@ func (b *sqliteBackend) createBlob(ctx context.Context, tenantID, blobID uuid.UU
 }
 
 func (b *sqliteBackend) appendChunk(ctx context.Context, tenantID, blobID uuid.UUID, seq int32, data []byte) error {
-	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		if _, err := db.Exec(ctx,
 			`INSERT INTO blob_chunks (tenant_id, blob_id, seq, bytes)
 			 VALUES ($1, $2, $3, $4)
@@ -302,7 +302,7 @@ func (b *sqliteBackend) setBlobExpiry(ctx context.Context, tenantID, blobID uuid
 		expires = at.UnixMicro()
 	}
 	var updated bool
-	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`UPDATE blobs SET expires_at = $3 WHERE tenant_id = $1 AND blob_id = $2`,
 			tenantID.String(), blobID.String(), expires)
@@ -350,7 +350,7 @@ func (b *sqliteBackend) casBlobExists(ctx context.Context, sha []byte) (bool, er
 
 func (b *sqliteBackend) markThumbPending(ctx context.Context, tenantID, blobID uuid.UUID) (bool, error) {
 	var updated bool
-	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`UPDATE blobs
 			 SET thumb_status = 'pending', thumb_updated_at = $3
@@ -460,7 +460,7 @@ func (b *sqliteBackend) pendingThumbnails(ctx context.Context, limit int) ([]Thu
 
 func (b *sqliteBackend) setThumbReady(ctx context.Context, tenantID, blobID, thumbBlobID uuid.UUID) (bool, error) {
 	var updated bool
-	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`UPDATE blobs
 			 SET thumb_status = 'ready', thumb_blob_id = $3, thumb_updated_at = $4
@@ -480,7 +480,7 @@ func (b *sqliteBackend) setThumbReady(ctx context.Context, tenantID, blobID, thu
 
 func (b *sqliteBackend) setThumbFailed(ctx context.Context, tenantID, blobID uuid.UUID) (bool, error) {
 	var updated bool
-	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`UPDATE blobs
 			 SET thumb_status = 'failed', thumb_updated_at = $3
@@ -780,7 +780,7 @@ func (b *sqliteBackend) appendByteUsage(ctx context.Context, record ByteUsageRec
 		blobID = record.BlobID.String()
 	}
 	var inserted bool
-	err := b.withTenantWrite(ctx, record.TenantID, func(db *sqliteadapter.DB) error {
+	err := b.withTenantWrite(ctx, record.TenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`INSERT INTO tenant_usage (tenant_id, kind, quantity, source, session_id, blob_id, dedupe_key, recorded_at)
 			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)

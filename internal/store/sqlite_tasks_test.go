@@ -11,16 +11,20 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/jixoai/keel/internal/store/sqliteadapter"
 )
 
+// sqliteTaskExec runs a test-only statement inside a scoped tenant write
+// transaction; an unscoped tenant row write is rejected by the guard.
 func sqliteTaskExec(t *testing.T, st *Store, tenant uuid.UUID, statement string, args ...any) {
 	t.Helper()
-	db, release, err := sqliteBackendOf(t, st).tenantDB(context.Background(), tenant)
+	ctx := context.Background()
+	err := sqliteBackendOf(t, st).withTenantWrite(ctx, tenant, func(tx *sqliteadapter.Tx) error {
+		_, err := tx.Exec(ctx, statement, args...)
+		return err
+	})
 	if err != nil {
-		t.Fatalf("tenant db: %v", err)
-	}
-	defer release()
-	if _, err := db.Exec(context.Background(), statement, args...); err != nil {
 		t.Fatalf("exec %q: %v", statement, err)
 	}
 }

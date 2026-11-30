@@ -48,7 +48,7 @@ func (b *sqliteBackend) getPluginState(ctx context.Context, tenantID uuid.UUID, 
 
 func (b *sqliteBackend) putPluginState(ctx context.Context, tenantID uuid.UUID, pluginID, key, value string) error {
 	now := microsNow()
-	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		if _, err := db.Exec(ctx,
 			`INSERT INTO plugin_state (tenant_id, plugin_id, key, value, updated_at)
 			 VALUES ($1,$2,$3,$4,$5)
@@ -63,7 +63,7 @@ func (b *sqliteBackend) putPluginState(ctx context.Context, tenantID uuid.UUID, 
 
 func (b *sqliteBackend) deletePluginState(ctx context.Context, tenantID uuid.UUID, pluginID, key string) (bool, error) {
 	var deleted bool
-	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`DELETE FROM plugin_state
 			 WHERE tenant_id = $1 AND plugin_id = $2 AND key = $3`,
@@ -142,7 +142,7 @@ func (b *sqliteBackend) putPluginConfig(ctx context.Context, tenantID uuid.UUID,
 		stored    string
 		updatedAt int64
 	)
-	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		err := db.QueryRow(ctx,
 			`INSERT INTO plugin_config (tenant_id, plugin_id, document, updated_at)
 			 VALUES ($1,$2,$3,$4)
@@ -175,7 +175,7 @@ func (b *sqliteBackend) putPluginDependency(ctx context.Context, tenantID uuid.U
 		storedRequire string
 		updatedAt     int64
 	)
-	err = b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+	err = b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		err := db.QueryRow(ctx,
 			`INSERT INTO plugin_dependency (tenant_id, plugin_id, requires, state, reason, updated_at)
 			 VALUES ($1,$2,$3,$4,$5,$6)

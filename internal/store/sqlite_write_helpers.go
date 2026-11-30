@@ -60,36 +60,39 @@ func (b *sqliteBackend) tenantWrite(ctx context.Context, tenantID uuid.UUID) (*s
 	}, nil
 }
 
-// withTenantWrite runs fn with the tenant's write slot held. fn may issue any
-// number of statements on db; no other coordinated writer of that tenant file
-// can interleave, and a panic unwinds through the deferred release.
-func (b *sqliteBackend) withTenantWrite(ctx context.Context, tenantID uuid.UUID, fn func(*sqliteadapter.DB) error) error {
+// withTenantWrite runs fn inside one explicit BEGIN IMMEDIATE transaction on
+// the tenant's file, with the tenant's write slot held and the database tenant
+// scope installed on that transaction before fn runs. The scope is what the
+// guard triggers read: `database/sql` may otherwise execute a later statement
+// on a different pooled connection, so a bare Exec sequence is not safe.
+// Commit clears the scope again; any error or panic rolls the whole
+// transaction (and its scope) back and releases the slot.
+func (b *sqliteBackend) withTenantWrite(ctx context.Context, tenantID uuid.UUID, fn func(*sqliteadapter.Tx) error) error {
 	db, release, err := b.tenantWrite(ctx, tenantID)
 	if err != nil {
 		return err
 	}
 	defer release()
-	return fn(db)
+	tx, err := db.BeginTenant(ctx, tenantID.String())
+	if err != nil {
+		return fmt.Errorf("store: begin tenant write transaction: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err := fn(tx); err != nil {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("store: commit tenant write transaction: %w", err)
+	}
+	return nil
 }
 
-// withTenantWriteTx runs fn inside one BEGIN IMMEDIATE transaction on exactly
-// one tenant file with the tenant's write slot held. The transaction commits
-// when fn returns nil and rolls back on any error; the slot is released after
-// either outcome.
+// withTenantWriteTx runs fn inside the same scoped tenant transaction. It is
+// the storage.Tx-shaped spelling used by write paths that were already
+// transactional; splitting the two would create an unscoped path.
 func (b *sqliteBackend) withTenantWriteTx(ctx context.Context, tenantID uuid.UUID, fn func(storage.Tx) error) error {
-	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
-		tx, err := db.Begin(ctx)
-		if err != nil {
-			return fmt.Errorf("store: begin tenant write transaction: %w", err)
-		}
-		defer func() { _ = tx.Rollback(ctx) }()
-		if err := fn(tx); err != nil {
-			return err
-		}
-		if err := tx.Commit(ctx); err != nil {
-			return fmt.Errorf("store: commit tenant write transaction: %w", err)
-		}
-		return nil
+	return b.withTenantWrite(ctx, tenantID, func(tx *sqliteadapter.Tx) error {
+		return fn(tx)
 	})
 }
 

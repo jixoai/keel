@@ -168,11 +168,12 @@ func (b *sqliteBackend) tenantDB(ctx context.Context, tenantID uuid.UUID) (*sqli
 }
 
 // tenantScoped runs fn inside one BEGIN IMMEDIATE transaction on exactly one
-// tenant file. The file is the tenant boundary (SQLite has no RLS or session
-// setting); the adapter denies ATTACH/DETACH, so callback SQL cannot open
-// another tenant's file. SQLite has no WITH CHECK: a callback that writes
-// another tenant_id would store a mislabeled row in this file. The caller still
-// writes its own tenant_id predicate, exactly as on PostgreSQL.
+// tenant file. The transaction carries the database tenant scope before fn
+// runs (sqliteadapter.BeginTenant); every tenant-owned table has triggers that
+// abort a row whose tenant_id is not that scope, so callback SQL cannot write
+// another tenant's row even though the callback is raw SQL. The file remains
+// the second boundary (ATTACH/DETACH are denied), and the caller still writes
+// its own tenant_id predicate, exactly as on PostgreSQL.
 //
 // The caller first takes the tenant's FIFO write slot (sqlite_write_coordinator.go)
 // so concurrent writers queue in Go with context cancellation instead of
@@ -191,7 +192,7 @@ func (b *sqliteBackend) tenantScoped(ctx context.Context, tenantID uuid.UUID, fn
 		return err
 	}
 	defer release()
-	tx, err := db.Begin(ctx)
+	tx, err := db.BeginTenant(ctx, tenantID.String())
 	if err != nil {
 		return fmt.Errorf("store: begin tenant tx: %w", err)
 	}
@@ -219,7 +220,7 @@ func (b *sqliteBackend) beginTenantTransaction(ctx context.Context, tenantID uui
 	if err != nil {
 		return nil, err
 	}
-	tx, err := db.Begin(ctx)
+	tx, err := db.BeginTenant(ctx, tenantID.String())
 	if err != nil {
 		release()
 		return nil, fmt.Errorf("store: begin tenant transaction: %w", err)
@@ -324,7 +325,7 @@ func (b *sqliteBackend) tenantExists(ctx context.Context, tenantID uuid.UUID) (b
 
 func (b *sqliteBackend) createSession(ctx context.Context, tenantID, sessionID uuid.UUID) error {
 	now := microsNow()
-	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		if _, err := db.Exec(ctx,
 			`INSERT INTO sessions (tenant_id, session_id, next_seq, state, created_at, updated_at)
 			 VALUES ($1, $2, 1, 'active', $3, $3)
@@ -403,7 +404,7 @@ func (b *sqliteBackend) appendEvent(ctx context.Context, tenantID, sessionID uui
 		seq      int64
 		inserted bool
 	)
-	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tx, err := db.Begin(ctx)
 		if err != nil {
 			return fmt.Errorf("store: begin: %w", err)
@@ -635,7 +636,7 @@ func (b *sqliteBackend) upsertTaskCardRow(ctx context.Context, row TaskCardRow) 
 		parent = row.ParentTaskID.String()
 	}
 	now := microsNow()
-	return b.withTenantWrite(ctx, row.TenantID, func(db *sqliteadapter.DB) error {
+	return b.withTenantWrite(ctx, row.TenantID, func(db *sqliteadapter.Tx) error {
 		if _, err := db.Exec(ctx,
 			`INSERT INTO task_cards (tenant_id, session_id, task_id, parent_task_id, title, status,
 			                         origin, origin_seq, created_seq, updated_seq, closed_seq, created_at, updated_at)
@@ -814,7 +815,7 @@ func (b *sqliteBackend) createSubmission(ctx context.Context, row SubmissionRow)
 		stored  SubmissionRow
 		created bool
 	)
-	err := b.withTenantWrite(ctx, row.TenantID, func(db *sqliteadapter.DB) error {
+	err := b.withTenantWrite(ctx, row.TenantID, func(db *sqliteadapter.Tx) error {
 		now := microsNow()
 		tag, err := db.Exec(ctx,
 			`INSERT INTO submissions (tenant_id, request_id, session_id, submission_id, status,
@@ -846,7 +847,7 @@ func (b *sqliteBackend) getSubmissionByRequest(ctx context.Context, tenantID, se
 	return getSubmissionByRequestDB(ctx, db, tenantID, sessionID, requestID)
 }
 
-func getSubmissionByRequestDB(ctx context.Context, db *sqliteadapter.DB, tenantID, sessionID uuid.UUID, requestID string) (SubmissionRow, error) {
+func getSubmissionByRequestDB(ctx context.Context, db storage.RowQueryer, tenantID, sessionID uuid.UUID, requestID string) (SubmissionRow, error) {
 	row, err := scanSubmissionSQLite(db.QueryRow(ctx,
 		`SELECT `+submissionColumns+` FROM submissions
 		 WHERE tenant_id=$1 AND session_id=$2 AND request_id=$3`,

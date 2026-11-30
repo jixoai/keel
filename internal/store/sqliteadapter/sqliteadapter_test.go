@@ -26,6 +26,25 @@ func openTestDB(t *testing.T) *DB {
 	return db
 }
 
+// execTenantScoped runs one post-open statement inside a scoped tenant
+// transaction. The tenant guard rejects a bare Exec because the scope is set
+// per transaction by BeginTenant.
+func execTenantScoped(t *testing.T, db *DB, tenantID, statement string, args ...any) {
+	t.Helper()
+	ctx := context.Background()
+	tx, err := db.BeginTenant(ctx, tenantID)
+	if err != nil {
+		t.Fatalf("begin tenant scope: %v", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, statement, args...); err != nil {
+		t.Fatalf("scoped exec %q: %v", statement, err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatalf("commit scoped exec %q: %v", statement, err)
+	}
+}
+
 func TestCapabilitiesAreTruthful(t *testing.T) {
 	db := openTestDB(t)
 	caps := db.Capabilities()
@@ -945,18 +964,14 @@ func TestTenantSchemaUpgradesFromV4(t *testing.T) {
 		t.Fatalf("plugin dependency state = %q", state)
 	}
 	// The new tables exist and are writable with the PostgreSQL column shapes.
-	if _, err := db.Exec(ctx, `
+	execTenantScoped(t, db, tenant, `
 		INSERT INTO file_manifest (tenant_id, session_id, path, hash, mode, size, updated_seq, last_task_id)
 		VALUES ($1, $2, 'a.txt', $3, 420, 3, 9, NULL)`,
-		tenant, "00000000-0000-0000-0000-0000000000a3", strings.Repeat("a", 64)); err != nil {
-		t.Fatalf("insert file manifest after upgrade: %v", err)
-	}
-	if _, err := db.Exec(ctx, `
+		tenant, "00000000-0000-0000-0000-0000000000a3", strings.Repeat("a", 64))
+	execTenantScoped(t, db, tenant, `
 		INSERT INTO session_snapshot (tenant_id, session_id, seq, tree_hash)
 		VALUES ($1, $2, 9, $3)`,
-		tenant, "00000000-0000-0000-0000-0000000000a3", strings.Repeat("b", 64)); err != nil {
-		t.Fatalf("insert session snapshot after upgrade: %v", err)
-	}
+		tenant, "00000000-0000-0000-0000-0000000000a3", strings.Repeat("b", 64))
 }
 
 // TestTenantSchemaRefusesAdHocV5Table is the same refusal for the v5 names: a
@@ -1088,20 +1103,16 @@ func TestTenantSchemaUpgradesFromV5ToV6(t *testing.T) {
 		t.Fatalf("snapshot tree = %q", tree)
 	}
 	// The new tables exist and are writable with the PostgreSQL column shapes.
-	if _, err := db.Exec(ctx, `
+	execTenantScoped(t, db, tenant, `
 		INSERT INTO approval_provenance
 		  (tenant_id, session_id, decision_id, kind, mode, status, validated, "escape", context)
 		VALUES ($1, $2, $3, 'approval.confirm', 'confirm', 'open', 0, 0, '{}')`,
-		tenant, session, "00000000-0000-0000-0000-0000000000c4"); err != nil {
-		t.Fatalf("insert approval provenance after upgrade: %v", err)
-	}
-	if _, err := db.Exec(ctx, `
+		tenant, session, "00000000-0000-0000-0000-0000000000c4")
+	execTenantScoped(t, db, tenant, `
 		INSERT INTO notifications
 		  (tenant_id, notification_id, session_id, body, status, created_at, deadline, consumers)
 		VALUES ($1, $2, $3, 'hello', 'created', 1, 2, '[]')`,
-		tenant, "00000000-0000-0000-0000-0000000000d4", session); err != nil {
-		t.Fatalf("insert notification after upgrade: %v", err)
-	}
+		tenant, "00000000-0000-0000-0000-0000000000d4", session)
 }
 
 // TestTenantSchemaRefusesAdHocV6Table is the same refusal for the v6 names: a

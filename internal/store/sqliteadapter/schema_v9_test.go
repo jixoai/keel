@@ -140,13 +140,11 @@ func TestTenantSchemaUpgradesFromV8ToV9(t *testing.T) {
 	}
 
 	// The columns are writable and survive a reopen (the claim/pin/settle path).
-	if _, err := db.Exec(ctx,
+	execTenantScoped(t, db, tenant,
 		`UPDATE runs SET loadout_id = 'default', loadout_revision = 3,
 		                 loadout_generation = 2, loadout_owner_epoch = 5
 		 WHERE tenant_id = $1 AND session_id = $2`,
-		tenant, session); err != nil {
-		t.Fatalf("write loadout pin: %v", err)
-	}
+		tenant, session)
 	db.Close()
 	reopened, err := Open(ctx, Config{Path: path})
 	if err != nil {

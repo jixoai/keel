@@ -36,7 +36,7 @@ const sqliteApprovalProvenanceColumns = `tenant_id, session_id, decision_id, kin
 
 func (b *sqliteBackend) createApprovalProvenance(ctx context.Context, row ApprovalProvenanceRow) (ApprovalProvenanceRow, bool, error) {
 	var created bool
-	err := b.withTenantWrite(ctx, row.TenantID, func(db *sqliteadapter.DB) error {
+	err := b.withTenantWrite(ctx, row.TenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`INSERT INTO approval_provenance
 			   (tenant_id, session_id, decision_id, kind, mode, status, option_id, answer_text,
@@ -115,7 +115,7 @@ func (b *sqliteBackend) listApprovalProvenance(ctx context.Context, tenantID, se
 }
 
 func (b *sqliteBackend) saveApprovalProvenance(ctx context.Context, row ApprovalProvenanceRow) error {
-	return b.withTenantWrite(ctx, row.TenantID, func(db *sqliteadapter.DB) error {
+	return b.withTenantWrite(ctx, row.TenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`UPDATE approval_provenance
 			    SET kind = $4, mode = $5, status = $6, option_id = $7, answer_text = $8,

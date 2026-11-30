@@ -774,7 +774,7 @@ func TestSQLiteWriteSlotReleasedOnPanicAndRollback(t *testing.T) {
 				t.Fatalf("recovered %v, want tenant-panic", recovered)
 			}
 		}()
-		_ = backend.withTenantWrite(ctx, tenant, func(*sqliteadapter.DB) error {
+		_ = backend.withTenantWrite(ctx, tenant, func(*sqliteadapter.Tx) error {
 			panic("tenant-panic")
 		})
 	}()
@@ -1021,7 +1021,7 @@ func TestSQLiteInvalidSQLInsideTenantWriteReleases(t *testing.T) {
 	st := openSQLiteTestStoreWithBusy(t, filepath.Join(t.TempDir(), "coverage-invalid.db"), time.Millisecond)
 	tenant, _ := mustCreateSQLiteScope(t, st)
 	backend := sqliteBackendOf(t, st)
-	err := backend.withTenantWrite(ctx, tenant, func(db *sqliteadapter.DB) error {
+	err := backend.withTenantWrite(ctx, tenant, func(db *sqliteadapter.Tx) error {
 		_, err := db.Exec(ctx, `INSERT INTO no_such_table (tenant_id) VALUES ($1)`, tenant.String())
 		return err
 	})

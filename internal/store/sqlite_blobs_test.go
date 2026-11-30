@@ -12,17 +12,19 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/jixoai/keel/internal/store/sqliteadapter"
 )
 
-// sqliteBlobExec runs a test-only statement against one tenant file.
+// sqliteBlobExec runs a test-only statement against one tenant file inside a
+// scoped write transaction; the tenant guard rejects an unscoped write.
 func sqliteBlobExec(t *testing.T, st *Store, tenant uuid.UUID, statement string, args ...any) {
 	t.Helper()
-	db, release, err := sqliteBackendOf(t, st).tenantDB(context.Background(), tenant)
+	err := sqliteBackendOf(t, st).withTenantWrite(context.Background(), tenant, func(tx *sqliteadapter.Tx) error {
+		_, err := tx.Exec(context.Background(), statement, args...)
+		return err
+	})
 	if err != nil {
-		t.Fatalf("tenant db: %v", err)
-	}
-	defer release()
-	if _, err := db.Exec(context.Background(), statement, args...); err != nil {
 		t.Fatalf("exec %q: %v", statement, err)
 	}
 }

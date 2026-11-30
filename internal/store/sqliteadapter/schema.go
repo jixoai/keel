@@ -21,10 +21,14 @@ package sqliteadapter
 //   - Every tenant-owned table filters tenant_id in its queries and carries it
 //     first in each composite primary/unique key and tenant-scoped index.
 //     `tenant_usage` is an append-only ledger with an autoincrement row id; its
-//     queries still filter tenant_id. SQLite has no RLS, so the repository
-//     predicate is the isolation boundary.
+//     queries still filter tenant_id. SQLite has no RLS, so database-enforced
+//     triggers (tenant_guard.go) reject a row whose tenant_id differs from the
+//     transaction's single keel_scope row, in addition to the repository
+//     predicate.
 //   - There are no PostgreSQL-only constructs: no arrays, no jsonb operators,
-//     no make_interval, no advisory locks, no triggers.
+//     no make_interval, no advisory locks. The only triggers are the tenant
+//     guard triggers, installed dynamically at open, not by a versioned
+//     migration.
 
 type migration struct {
 	version    int64
@@ -48,6 +52,10 @@ type schemaSpec struct {
 	version        int64
 	migrations     []migration
 	requiredTables []string
+	// tenantGuard makes Migrate install the keel_scope table and the
+	// tenant-guard triggers. Only tenant files are guarded; the control
+	// catalog/registry is operator routing data and stays outside the guard.
+	tenantGuard bool
 }
 
 var controlSpec = schemaSpec{
@@ -71,6 +79,7 @@ var tenantSpec = schemaSpec{
 	name:          "tenant",
 	applicationID: 0x4B454C54, // "KELT"
 	version:       11,
+	tenantGuard:   true,
 	migrations: []migration{
 		{version: 1, statements: tenantSchemaV1},
 		{version: 2, statements: tenantSchemaV2},

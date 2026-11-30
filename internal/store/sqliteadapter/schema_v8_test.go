@@ -129,11 +129,9 @@ func TestTenantSchemaUpgradesFromV7ToV8(t *testing.T) {
 	}
 
 	// The column is writable and survives a reopen (the finish path's write).
-	if _, err := db.Exec(ctx,
+	execTenantScoped(t, db, tenant,
 		`UPDATE runs SET read_watermark = 7 WHERE tenant_id = $1 AND session_id = $2`,
-		tenant, session); err != nil {
-		t.Fatalf("write read_watermark: %v", err)
-	}
+		tenant, session)
 	db.Close()
 	reopened, err := Open(ctx, Config{Path: path})
 	if err != nil {
