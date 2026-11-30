@@ -1396,6 +1396,10 @@ type productLayer struct {
 	// servicePlugins owns the board/superagent plugin graph. close unloads it
 	// in reverse dependency order before the product services go away.
 	servicePlugins *pluginruntime.Runtime
+	// superagentProvider owns the superagent storage namespace. It outlives the
+	// plugin graph and every HTTP/tool caller, so close releases it after
+	// servicePlugins.Unload and the product closeFns.
+	superagentProvider pluginstorage.Provider
 }
 
 func (p *productLayer) close() {
@@ -1408,6 +1412,9 @@ func (p *productLayer) close() {
 	}
 	for i := len(p.closeFns) - 1; i >= 0; i-- {
 		p.closeFns[i](ctx)
+	}
+	if p.superagentProvider != nil {
+		_ = p.superagentProvider.Close()
 	}
 }
 
@@ -1673,14 +1680,28 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 	// writer or HTTP/tool surface running. A disabled module opens no storage.
 	// The namespace uses the core DSN with its own PostgreSQL schema; a daemon
 	// hosting several projects passes a project-specific schema instead.
-	var domain *superagentstore.Store
+	//
+	// Lifetime: the provider owns the namespace and must outlive every runtime
+	// that uses the domain (the service plugins and the HTTP superagent
+	// service). It is closed by productLayer.close, after the plugin graph is
+	// unloaded. It must not be closed while newProductLayer is still returning.
+	var (
+		domain             *superagentstore.Store
+		superagentProvider pluginstorage.Provider
+	)
+	superagentProviderOwned := false
+	defer func() {
+		if !superagentProviderOwned && superagentProvider != nil {
+			_ = superagentProvider.Close()
+		}
+	}()
 	if superagentCfg.Enabled {
-		superagentProvider, providerErr := pluginstorage.NewPostgres(pluginstorage.PostgresConfig{DSN: opts.DSN},
+		provider, providerErr := pluginstorage.NewPostgres(pluginstorage.PostgresConfig{DSN: opts.DSN},
 			[]pluginstorage.Definition{superagentstore.Definition()})
 		if providerErr != nil {
 			return nil, fmt.Errorf("super-agent storage provider: %w", providerErr)
 		}
-		defer func() { _ = superagentProvider.Close() }()
+		superagentProvider = provider
 		superagentNamespace, openErr := superagentProvider.Open(ctx, pluginstorage.NamespaceSuperagent)
 		if openErr != nil {
 			return nil, fmt.Errorf("super-agent storage namespace: %w", openErr)
@@ -2059,24 +2080,25 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 	}
 
 	layer := &productLayer{
-		hooks:          hooks,
-		decisions:      decisions,
-		approvals:      approvals,
-		partials:       partials,
-		runCtrl:        runControl,
-		starter:        starter,
-		subagents:      subagents,
-		collabModes:    collabModes,
-		triggers:       triggers,
-		plugins:        plugins,
-		pluginManager:  manager,
-		notifications:  notifications,
-		taskLog:        taskLog,
-		api:            api,
-		auth:           auth,
-		access:         accessBridge,
-		servicePlugins: servicePlugins,
-		superagent:     superagentService,
+		hooks:              hooks,
+		decisions:          decisions,
+		approvals:          approvals,
+		partials:           partials,
+		runCtrl:            runControl,
+		starter:            starter,
+		subagents:          subagents,
+		collabModes:        collabModes,
+		triggers:           triggers,
+		plugins:            plugins,
+		pluginManager:      manager,
+		notifications:      notifications,
+		taskLog:            taskLog,
+		api:                api,
+		auth:               auth,
+		access:             accessBridge,
+		servicePlugins:     servicePlugins,
+		superagent:         superagentService,
+		superagentProvider: superagentProvider,
 	}
 	layer.closeFns = []func(context.Context){
 		// First in the slice means last on the reverse walk: the callback stops
@@ -2089,9 +2111,11 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 		func(context.Context) { decisions.Close() },
 		func(context.Context) { hooks.Close() },
 	}
-	// productLayer.close owns the reverse unload from here on.
+	// productLayer.close owns the reverse unload and the namespace handle from
+	// here on.
 	callbackOwned = nil
 	pluginsUnowned = nil
+	superagentProviderOwned = true
 	return layer, nil
 }
 

@@ -374,3 +374,45 @@ func TestSQLiteDomainSurface(t *testing.T) {
 		t.Fatalf("set state: %v", err)
 	}
 }
+
+// TestDomainSurvivesAssemblyAndStopsOnShutdown pins the provider/namespace
+// lifetime contract: the handle stays open after the assembly helper returns
+// (the store is usable from the long-lived runtime), and closing the provider
+// is what stops it. A constructor-frame defer would pass the first half and
+// fail the second, which is the regression this test exists for.
+func TestDomainSurvivesAssemblyAndStopsOnShutdown(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	provider := openSQLiteProvider(t, dir)
+	assemble := func() *superagentstore.Store {
+		ns, err := provider.Open(ctx, pluginstorage.NamespaceSuperagent)
+		if err != nil {
+			t.Fatalf("open namespace: %v", err)
+		}
+		domain, err := superagentstore.New(ns)
+		if err != nil {
+			t.Fatalf("new store: %v", err)
+		}
+		return domain
+	}
+	// The assembly frame (and any defer it might carry) is gone here.
+	domain := assemble()
+	tenant := uuid.New()
+	item, err := domain.CreateWorkItem(ctx, collab.WorkItem{
+		ID: uuid.New(), TenantID: tenant, ModeID: collab.ModeSuperagent,
+		Title: "post-assembly", Status: collab.WorkItemOpen,
+	})
+	if err != nil {
+		t.Fatalf("call after assembly: %v", err)
+	}
+	if _, err := domain.GetWorkItem(ctx, tenant, item.ID); err != nil {
+		t.Fatalf("read after assembly: %v", err)
+	}
+
+	if err := provider.Close(); err != nil {
+		t.Fatalf("shutdown close: %v", err)
+	}
+	if _, err := domain.GetWorkItem(ctx, tenant, item.ID); err == nil {
+		t.Fatal("the store still works after the provider/namespace was closed")
+	}
+}
