@@ -49,13 +49,29 @@ The adapter MUST serialize write transactions (`BEGIN IMMEDIATE` or an
 equivalent) and MUST NOT claim row-level locking or cross-process leases it
 does not implement. Read transactions MAY run concurrently under WAL. A busy
 timeout MUST surface as a typed transient error, never a silent retry loop with
-unbounded waiting.
+unbounded waiting. Because SQLite is embedded, the coordinated tenant write entry
+points (`TenantScoped`, `BeginTenantTransaction`/`TenantTransaction`, and the tenant
+event append) MUST queue in-process per tenant file before `BEGIN IMMEDIATE`; a
+queued caller canceled by its context MUST return that context error without opening
+a transaction, and different tenant files MUST NOT share a queue. A Store write that
+is not yet routed through the coordinator MAY use the bounded `busy_timeout`, but it
+MUST return the typed transient error when that timeout expires; the unqueued set is
+an explicit, documented limitation, not a claim of total write ordering.
 
 #### Scenario: concurrent writers
 - **WHEN** two writes contend for the SQLite writer
 - **THEN** one completes and the other either waits within the bounded timeout
   or receives a typed transient error
 - **AND** no write is lost or partially committed
+
+#### Scenario: queued tenant writers
+- **WHEN** many callers write the same tenant concurrently with a busy timeout
+  too short for SQLite's own wait
+- **THEN** they are granted the tenant's write slot in arrival order and all
+  complete without a transient error
+- **AND** a caller canceled while queued returns its context error, runs no
+  transaction, and leaves no slot or queue entry behind
+- **AND** a writer on another tenant file is not blocked by that queue
 
 ### Requirement: SQLite capabilities are truthful
 

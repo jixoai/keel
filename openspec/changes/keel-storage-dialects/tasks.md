@@ -1121,6 +1121,64 @@
       validate --all --strict` → 54 passed, 0 failed; `git diff --check` →
       exit 0; `./scripts/binary-size.sh --base 3d8bfba8 --budget-kb 4096` → OK
       (keel and runtime, linux/amd64 + arm64, all +0 bytes).
+      **Progress (per-tenant write coordinator, feat/sqlite-write-coordinator,
+      base `3d8bfba8`):** SQLite is embedded in the Keel process, so the
+      kernel/tenant write paths now queue in a per-tenant FIFO in Go before
+      entering SQLite's writer lock instead of each waiting inside the busy
+      handler. `internal/store/sqlite_write_coordinator.go` (`-tags sqlite`)
+      adds `tenantWriteCoordinator.acquire(ctx, tenantID) (release func(),
+      error)`: one slot per tenant file, waiters granted in arrival order,
+      cancellation while queued returns `ctx.Err` with no transaction and no
+      queue entry, different tenants have independent queues, and `close()`
+      wakes queued callers with a typed error so shutdown cannot strand them.
+      The slot precedes `BEGIN IMMEDIATE` and is released after
+      Commit/Rollback/Close (a `sync.Once` release makes it idempotent); the
+      combined release also drops the tenant-pool reference. Wired into
+      `tenantScoped`, `beginTenantTransaction`/`TenantTransaction` (the kernel
+      `SessionTxn` and `SaveCheckpoint` path) and `sqliteBackend.appendEvent`,
+      so `Store.AppendEventDedup`/`AppendEvent` queue too; the PostgreSQL
+      append path is untouched. SQLite's single-writer rule, WAL read
+      concurrency, `busy_timeout` and durability are unchanged: the queue only
+      precedes the writer lock, and a second process on the same files remains
+      outside the supported profile. Not yet routed (still bounded by
+      `busy_timeout`, returning `ErrTransient` on expiry): control-database
+      `CreateTenantReport`/`Migrate`, `Store.CreateSession`,
+      `Store.SaveCheckpoint` (the kernel checkpoint path uses
+      `BeginTenantTransaction` and is queued), `Store.UpsertTaskCardRow`,
+      `Store.CreateSubmission`, the Store-level run queue (`EnqueueRun`/
+      `ClaimRun`/`RenewLease`/`FinishRun`/`RequeueRun`/`CancelQueuedRun`/
+      `ParkRun`; the kernel lease verbs use `BeginTenantTransaction` and are
+      queued), durable tasks/projections, blob/byte-usage writes, plugin
+      platform state/config/dependency, file manifest/snapshot, approval
+      provenance, notifications and any direct `ControlDB()` write;
+      docs/SQLITE.md lists the same set. Tests
+      (`internal/store/sqlite_write_coordinator_test.go`, `-tags sqlite`) pin
+      16 concurrent `BeginTenantTransaction`/`TenantScoped` writers with a 1ms
+      busy timeout all succeeding with no `ErrTransient` and no lost
+      read-modify-write, FIFO grant order, queued cancellation (no callback,
+      no waiter/slot), concurrent different-tenant writers, release on
+      commit/rollback/close/panic/unknown-tenant failure, restart with a clean
+      coordinator, 24 concurrent `AppendEventDedup` appends plus a
+      same-dedupe-key burst, WAL visibility of uncommitted writes, and close
+      waking waiters. Evidence (base `3d8bfba8`, exit 0 unless stated):
+      `gofmt -l .` empty; `go vet ./...` and `go vet -tags sqlite ./...`
+      clean; `go build ./...` and `go build -tags sqlite ./...` OK;
+      `env -u KEEL_TEST_DSN go test -count=1 -tags sqlite
+      ./internal/store/...` → store 5.041s, pgadapter 0.511s, sqliteadapter
+      1.597s, storage 0.403s; the same without the tag → store 1.008s,
+      pgadapter 0.940s, sqliteadapter 1.766s, storage 0.867s;
+      `KEEL_TEST_DSN=postgres://kzf@localhost:5432/keel_v06_test?sslmode=disable
+      go test -p 1 -count=1 ./internal/store/...` → store 20.728s, pgadapter
+      0.360s, sqliteadapter 1.843s, storage 0.201s; `go test -race -count=10
+      -tags sqlite ./internal/store -run
+      'TestSQLiteWriteCoordinator|TestSQLiteTenantScoped|TestSQLiteTenantTransaction|TestTenantHandle'`
+      → 109.323s; `env -u KEEL_TEST_DSN go test -count=1 ./...` → exit 0;
+      `openspec validate keel-storage-dialects --strict` → valid and
+      `openspec validate --all --strict` → 54 passed, 0 failed; `git diff
+      --check` → exit 0; `./scripts/binary-size.sh --base 3d8bfba8
+      --budget-kb 4096` → keel/runtime linux/amd64 and arm64 all +0 bytes,
+      OK. 3.4 stays unchecked: the `keel serve --store sqlite` graph and the
+      remaining write APIs above are still open.
 - [ ] 3.5 Record process RSS and document the lightweight profile limits.
 - [ ] 3.6 Kernel-only restart benchmark: control DB open/version check + HTTP
       listen ≤1s with DB/gateway/sidecars staying up; MCP/skill/plugin

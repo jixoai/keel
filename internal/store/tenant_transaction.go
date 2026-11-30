@@ -23,6 +23,12 @@
 // serialization point), so using a transaction for a read would serialize it
 // against every writer. TenantRead lets the kernel's Lookup path stay a WAL
 // read, matching PGStore's non-transactional Query/QueryRow reads.
+//
+// Both entry points are fronted by the per-tenant write coordinator
+// (sqlite_write_coordinator.go): a writer queues in Go, takes the tenant's slot,
+// then starts BEGIN IMMEDIATE. The handle releases the slot from
+// Commit/Rollback/Close, so a caller canceled while queued returns ctx.Err
+// without a transaction and a panic in TenantScoped cannot strand the slot.
 package store
 
 import (
@@ -190,8 +196,10 @@ func (r closedTenantRow) Scan(...any) error { return r.err }
 // BeginTenantTransaction opens one BEGIN IMMEDIATE transaction on exactly one
 // tenant file and returns a handle that stays live across calls. It is the
 // SQLite-only seam a caller needs when a callback-shaped TenantScoped cannot
-// work (one live transaction, multiple calls). The caller must Commit or
-// Rollback; Close is the deferred safety net.
+// work (one live transaction, multiple calls). It takes the tenant's FIFO
+// write slot before BEGIN; the handle releases it on Commit/Rollback/Close, and
+// a caller canceled while queued gets ctx.Err without a transaction. The caller
+// must Commit or Rollback; Close is the deferred safety net.
 //
 // A nil tenant is ErrNoTenantScope. An unknown or uncatalogued tenant fails
 // closed with ErrNoTenant before a file is created. PostgreSQL (and a default

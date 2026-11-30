@@ -77,14 +77,52 @@ control catalog and runs `fn` inside one `BEGIN IMMEDIATE` transaction on that f
   with `ErrNoTenant` before `fn` runs and without creating a file. A tenant provisioned
   by `CreateTenantReport` but whose file was never opened works on first use: first use
   opens and initializes the file before `fn`; a failing `fn` does not remove it.
-- Concurrent `TenantScoped` writers serialize on SQLite's writer lock (`BEGIN IMMEDIATE`
-  is taken at `Begin`), so a read-then-write inside `fn` cannot lose an update. Writers
-  on different tenant files do not contend. Do not re-enter a `Store` method for the same
-  tenant inside `fn`: it can block on the pool/writer lock and will not see the
-  transaction's uncommitted writes. Only the `TenantTx` handle may be used.
+- Concurrent `TenantScoped` writers queue in the per-tenant write coordinator and then
+  serialize on SQLite's writer lock (`BEGIN IMMEDIATE` is taken at `Begin`), so a
+  read-then-write inside `fn` cannot lose an update. Writers on different tenant files
+  do not contend. Do not re-enter a `Store` method for the same tenant inside `fn`: it
+  can block on the pool/writer lock and will not see the transaction's uncommitted
+  writes. Only the `TenantTx` handle may be used. A coordinated `Store` write
+  re-entered for the same tenant inside `fn` queues behind that transaction's write
+  slot and blocks until its context is canceled; an unqueued single-statement write
+  still takes a second connection and waits on SQLite's busy timeout. Neither can
+  see the uncommitted writes.
 - `OperatorScoped` stays `ErrUnsupported`: it is the RLS-bypass escape hatch and has no
   SQLite equivalent. Tenant scoping is not a capability the adapter claims to police;
   `RowLevelSecurity` remains false.
+
+## Write coordination
+
+SQLite permits one writer per database file. Because the database is embedded in the
+Keel process, concurrent tenant write callers queue in a Go FIFO per tenant file instead
+of waiting inside SQLite's busy handler:
+
+- `TenantScoped`, `BeginTenantTransaction`/`TenantTransaction` (and therefore the
+  kernel's `SessionTxn`), and the SQLite `Store.AppendEventDedup`/`AppendEvent` path take
+  the tenant's slot before `BEGIN IMMEDIATE`. The slot is released after
+  Commit/Rollback/Close; `TenantScoped` releases it when the callback returns or panics.
+  The PostgreSQL append path is unchanged.
+- Waiters are granted in arrival order. A caller canceled while queued returns
+  `ctx.Err` without opening a transaction and without leaving a slot or queue entry
+  behind. Different tenant files have independent queues and never contend.
+- The queue does not change SQLite's single-writer rule, WAL read concurrency or
+  durability. It only precedes SQLite's writer lock; a second process attached to the
+  same files is outside the supported profile and still contends inside SQLite.
+- Not every SQLite write API is routed through it yet. Store-level methods that
+  write outside the entry points above still use `busy_timeout` and return
+  `ErrTransient` when it expires: `CreateTenantReport`/`Migrate` (control
+  database), `Store.CreateSession`, `Store.SaveCheckpoint` (the kernel's
+  `SaveCheckpoint` uses `BeginTenantTransaction` and is queued),
+  `Store.UpsertTaskCardRow`, `Store.CreateSubmission`, the Store-level run queue
+  (`EnqueueRun`/`ClaimRun`/`RenewLease`/`FinishRun`/`RequeueRun`/
+  `CancelQueuedRun`/`ParkRun`; the kernel lease verbs use
+  `BeginTenantTransaction` and are queued), durable tasks and projections,
+  blob/byte-usage writes, plugin state/config/dependency, file
+  manifest/snapshot, approval provenance, notifications, and any direct
+  `ControlDB()` write. They are deliberately out of this slice: routing them
+  requires the same per-tenant transaction audit and is not a blanket
+  per-method change. The kernel session log, `TenantScoped` and event append are
+  covered.
 
 ## In-process notifications and the embedded front-end
 
@@ -101,10 +139,8 @@ the event log is the truth. Wake delivery is best-effort and single-process; a s
 process attached to the same SQLite files is outside the supported profile (SQLite
 declares no cross-process leases).
 
-Concurrent write calls are accepted and serialized by SQLite's single-writer lock; the
-next front-end step is a per-tenant write coordinator in Go so callers queue on a
-channel/mutex instead of waiting in SQLite's busy handler. Reads already use WAL and do
-not take the writer lock.
+Reads already use WAL and do not take the writer lock. Writes take the per-tenant Go
+queue described above before entering SQLite.
 
 ## Durability and WAL
 

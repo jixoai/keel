@@ -63,7 +63,7 @@ func openSQLite(ctx context.Context, cfg Config) (*Store, error) {
 	return &Store{
 		pool:           failClosedDB{backend: BackendSQLite, caps: control.Capabilities()},
 		backend:        BackendSQLite,
-		sqlite:         &sqliteBackend{control: control, tenants: tenants},
+		sqlite:         &sqliteBackend{control: control, tenants: tenants, writer: newTenantWriteCoordinator()},
 		acquireTimeout: cfg.AcquireTimeout,
 	}, nil
 }

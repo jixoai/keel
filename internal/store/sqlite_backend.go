@@ -92,8 +92,12 @@ import (
 )
 
 type sqliteBackend struct {
-	control   *sqliteadapter.DB
-	tenants   *tenantDBPool
+	control *sqliteadapter.DB
+	tenants *tenantDBPool
+	// writer is the per-tenant FIFO in front of SQLite's writer lock
+	// (sqlite_write_coordinator.go). Only the tenant write paths listed there
+	// take a slot; direct single-statement writes still rely on busy_timeout.
+	writer    *tenantWriteCoordinator
 	closeOnce sync.Once
 	closeErr  error
 }
@@ -115,6 +119,7 @@ func (b *sqliteBackend) checkReady(ctx context.Context) error { return b.control
 
 func (b *sqliteBackend) close() error {
 	b.closeOnce.Do(func() {
+		b.writer.close()
 		b.tenants.close()
 		errs := b.tenants.closeErrors()
 		if err := b.control.CloseWithCheckpoint(); err != nil {
@@ -150,13 +155,23 @@ func (b *sqliteBackend) tenantDB(ctx context.Context, tenantID uuid.UUID) (*sqli
 // another tenant_id would store a mislabeled row in this file. The caller still
 // writes its own tenant_id predicate, exactly as on PostgreSQL.
 //
+// The caller first takes the tenant's FIFO write slot (sqlite_write_coordinator.go)
+// so concurrent writers queue in Go with context cancellation instead of
+// waiting inside SQLite's busy handler. The slot is released when this
+// function returns.
+//
 // The deferred Rollback runs after Commit returns too, where it is a no-op, and
 // during a panic unwind; it is never recovered here, so a panicking fn keeps
-// panicking and still releases the file transaction and the pool reference.
-// Inside fn the caller must use the transaction handle: calling a store method
-// would take a second connection and contend with this transaction's writer
-// lock instead of joining it.
+// panicking and still releases the file transaction, the pool reference and the
+// write slot. Inside fn the caller must use the transaction handle: calling a
+// store write method for the same tenant would queue behind this transaction's
+// slot (and still would not see its uncommitted writes).
 func (b *sqliteBackend) tenantScoped(ctx context.Context, tenantID uuid.UUID, fn func(TenantTx) error) error {
+	releaseSlot, err := b.writer.acquire(ctx, tenantID)
+	if err != nil {
+		return err
+	}
+	defer releaseSlot()
 	db, release, err := b.tenantDB(ctx, tenantID)
 	if err != nil {
 		return err
@@ -177,13 +192,25 @@ func (b *sqliteBackend) tenantScoped(ctx context.Context, tenantID uuid.UUID, fn
 }
 
 // beginTenantTransaction is the multi-call form of tenantScoped: the caller
-// owns Commit/Rollback and must Close the handle when done. The file is
+// owns Commit/Rollback and must Close the handle when done. It takes the
+// tenant's write slot before resolving/opening the file and releases it when
+// the handle ends; a failure before Begin releases it immediately. The file is
 // resolved (and initialized on first use) before Begin, so an unknown tenant
 // fails closed without a transaction.
 func (b *sqliteBackend) beginTenantTransaction(ctx context.Context, tenantID uuid.UUID) (*TenantTransaction, error) {
 	if tenantID == uuid.Nil {
 		return nil, ErrNoTenantScope
 	}
+	releaseSlot, err := b.writer.acquire(ctx, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	slotHeld := true
+	defer func() {
+		if slotHeld {
+			releaseSlot()
+		}
+	}()
 	db, release, err := b.tenantDB(ctx, tenantID)
 	if err != nil {
 		return nil, err
@@ -193,7 +220,11 @@ func (b *sqliteBackend) beginTenantTransaction(ctx context.Context, tenantID uui
 		release()
 		return nil, fmt.Errorf("store: begin tenant transaction: %w", err)
 	}
-	return newTenantTransaction(tx, tenantID, release), nil
+	slotHeld = false
+	return newTenantTransaction(tx, tenantID, func() {
+		release()
+		releaseSlot()
+	}), nil
 }
 
 // tenantRead runs fn on the tenant file without a transaction or the SQLite
@@ -363,9 +394,16 @@ func (b *sqliteBackend) getSessionOwnership(ctx context.Context, tenantID, sessi
 
 // appendEvent allocates the next sequence and inserts the event in one
 // BEGIN IMMEDIATE transaction. The session row read is the serialization point
-// inside the transaction; SQLite's writer lock is the cross-process one. A
-// dedupe hit returns the existing sequence without consuming a new one.
+// inside the transaction; SQLite's writer lock is the cross-process one. The
+// caller takes the tenant's FIFO write slot first, so concurrent appends queue
+// in Go rather than in SQLite's busy handler. A dedupe hit returns the existing
+// sequence without consuming a new one.
 func (b *sqliteBackend) appendEvent(ctx context.Context, tenantID, sessionID uuid.UUID, kind string, payload []byte, dedupeKey string) (int64, bool, error) {
+	releaseSlot, err := b.writer.acquire(ctx, tenantID)
+	if err != nil {
+		return 0, false, err
+	}
+	defer releaseSlot()
 	db, release, err := b.tenantDB(ctx, tenantID)
 	if err != nil {
 		return 0, false, err

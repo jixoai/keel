@@ -72,6 +72,8 @@ jobs:
       # SQLite DSN typed instead of panicking on a nil pool.
       - name: sqlite store subset
         run: go test -tags sqlite ./internal/store/... ./internal/kernel ./internal/handoff ./internal/httpapi ./internal/placement/... ./internal/harnessapi
+      - name: sqlite store race
+        run: go test -race -tags sqlite -p 1 ./internal/store/...
       - name: sqlite command guards
         run: go test -tags sqlite ./cmd/runtime ./cmd/keel -run 'SQLite|RequirePostgres'
       - name: sqlite build
