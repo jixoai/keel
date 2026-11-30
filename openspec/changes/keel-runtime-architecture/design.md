@@ -273,11 +273,15 @@ Schema edits are serialized. The core tenant ledger advances append-only:
 1. current: tenant v9 (kernel run integration), catalog v2 (handoff audit)
 2. placement: tenant v10
 3. identity: tenant v11
-4. tenant guard: no ledger version of its own. `tenant_meta` exists from v1;
+4. durable bash jobs: tenant v12 (`bash_jobs` for the lite shell
+   timeout/background path)
+5. tenant config: catalog v3 (`tenants.config`/`config_revision` for the
+   SQLite board tenant switch and settings)
+6. tenant guard: no ledger version of its own. `tenant_meta` exists from v1;
    the guard triggers and the identity immutability triggers are installed and
    refreshed dynamically on every open (and during a migration right after a
-   table-creating statement), so future placement/identity tables are covered
-   without a versioned guard migration.
+   table-creating statement), so future placement/identity/bash tables are
+   covered without a versioned guard migration.
 
 Board and superagent keep independent ledgers in their own namespaces; they
 are not versions of the core tenant schema. Plugin migrations are owned by the
