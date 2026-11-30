@@ -734,6 +734,8 @@ func TestSQLiteLogUnsupportedMethodsAreTyped(t *testing.T) {
 	_, err = f.log.PruneCompactionTasks(ctx, f.tenant, f.session, CompactionTaskPruneRequest{MaxTasks: 1})
 	unsupported("PruneCompactionTasks", err)
 
+	// AddBlobRefs is implemented in the append transaction now: an empty set is
+	// a no-op and is covered by the blob-ref tests.
 	txn, err := f.log.BeginSession(ctx, f.tenant, f.session)
 	if err != nil {
 		t.Fatalf("begin: %v", err)
@@ -742,7 +744,6 @@ func TestSQLiteLogUnsupportedMethodsAreTyped(t *testing.T) {
 	if err := txn.AddBlobRefs(ctx, 1, nil); err != nil {
 		t.Fatalf("empty blob refs = %v, want nil", err)
 	}
-	unsupported("AddBlobRefs", txn.AddBlobRefs(ctx, 1, []uuid.UUID{uuid.New()}))
 }
 
 func TestSQLiteCommitPublishesInProcessWakeup(t *testing.T) {

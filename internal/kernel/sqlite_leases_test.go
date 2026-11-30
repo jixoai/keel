@@ -25,7 +25,6 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/jixoai/keel/internal/store"
-	"github.com/jixoai/keel/internal/store/storage"
 )
 
 type sqliteLeaseFixture struct {
@@ -698,38 +697,97 @@ func TestSQLiteLeaseReclaimAfterRequeue(t *testing.T) {
 	}
 }
 
-func TestSQLiteLeaseFinishLoadoutFailsClosed(t *testing.T) {
+func TestSQLiteLeaseFinishPersistsLoadout(t *testing.T) {
 	f := newSQLiteLeaseFixture(t)
 	ctx := f.ctx
 	scope := f.scope()
 	lease := f.claim(t, scope, "runtime-a", time.Minute)
 
-	// A loadout identity is a run pin this backend cannot persist; the finish
-	// must refuse before writing anything rather than silently drop it.
-	err := f.log.FinishLease(ctx, FinishRequest{
-		Lease: lease,
-		Loadout: RunLoadout{
-			ID: "default", Revision: 2, Generation: 3,
-		},
-	})
-	if !errors.Is(err, storage.ErrUnsupported) {
-		t.Fatalf("finish with loadout = %v, want storage.ErrUnsupported", err)
+	// The claim pins the loadout it is running under.
+	if err := f.log.PinRunLoadout(ctx, lease, "default", 2); err != nil {
+		t.Fatalf("pin loadout: %v", err)
 	}
-	if state := f.find(t, scope); !state.Live || state.Lease.Token != lease.Token {
-		t.Fatalf("refused loadout finish changed the lease: %+v", state)
-	}
-	if run := f.runRow(t, scope); run.Status != RunStatusRunning || run.Attempts != 1 {
-		t.Fatalf("refused loadout finish changed the run: %+v", run)
+	pin, found, err := f.log.ReadRunPin(ctx, scope)
+	if err != nil || !found || pin.LoadoutID != "default" || pin.LoadoutRevision != 2 {
+		t.Fatalf("pin after PinRunLoadout = %+v found=%v err=%v", pin, found, err)
 	}
 
-	// OwnerEpoch alone is the kernel's fence echo, not a pin. Kernel.Finish
-	// fills it on every call, so it must not trip the refusal.
+	// The settle records the loadout identity in the same transaction. A zero
+	// id/revision/generation keeps the pinned values; the owner epoch is always
+	// refreshed from the settled token.
+	if err := f.log.FinishLease(ctx, FinishRequest{
+		Lease:   lease,
+		Loadout: RunLoadout{ID: "default", Revision: 3, Generation: 4, OwnerEpoch: lease.Token.Epoch},
+	}); err != nil {
+		t.Fatalf("finish with loadout: %v", err)
+	}
+	pin, found, err = f.log.ReadRunPin(ctx, scope)
+	if err != nil || !found {
+		t.Fatalf("run pin after finish = %+v found=%v err=%v", pin, found, err)
+	}
+	if pin.Status != RunStatusDone || pin.LoadoutID != "default" || pin.LoadoutRevision != 3 ||
+		pin.LoadoutGeneration != 4 || pin.LoadoutOwnerEpoch != lease.Token.Epoch {
+		t.Fatalf("settled loadout = %+v, want done default/3/4 epoch %d", pin, lease.Token.Epoch)
+	}
+
+	// OwnerEpoch alone is the kernel's fence echo, not a pin: Kernel.Finish
+	// fills it on every call and must not be mistaken for a zero snapshot.
+	f.enqueue(t, scope)
+	lease = f.claim(t, scope, "runtime-a", time.Minute)
+	if err := f.log.PinRunLoadout(ctx, lease, "tenant-loadout", 7); err != nil {
+		t.Fatalf("pin second attempt: %v", err)
+	}
 	k := New(f.log, Options{})
 	if err := k.Finish(ctx, FinishRequest{Lease: lease}); err != nil {
 		t.Fatalf("kernel finish (fence-echo loadout only): %v", err)
 	}
-	if run := f.runRow(t, scope); run.Status != RunStatusDone {
-		t.Fatalf("run after kernel finish = %+v, want done", run)
+	pin, found, err = f.log.ReadRunPin(ctx, scope)
+	if err != nil || !found {
+		t.Fatalf("run pin after kernel finish = %+v found=%v err=%v", pin, found, err)
+	}
+	// A zero FinishRequest.Loadout keeps the pinned id/revision/generation
+	// (PG recordRunLoadoutLocked's COALESCE) and refreshes the epoch.
+	if pin.LoadoutID != "tenant-loadout" || pin.LoadoutRevision != 7 || pin.LoadoutGeneration != 0 {
+		t.Fatalf("zero loadout finish dropped the pin: %+v", pin)
+	}
+	if pin.LoadoutOwnerEpoch != lease.Token.Epoch {
+		t.Fatalf("settle epoch = %d, want %d", pin.LoadoutOwnerEpoch, lease.Token.Epoch)
+	}
+}
+
+// TestSQLiteLeaseClaimClearsLoadoutPin pins PG's claim rule: a new claim
+// invalidates the previous owner's pin before the new owner writes its own.
+func TestSQLiteLeaseClaimClearsLoadoutPin(t *testing.T) {
+	f := newSQLiteLeaseFixture(t)
+	ctx := f.ctx
+	scope := f.scope()
+
+	lease := f.claim(t, scope, "runtime-a", time.Minute)
+	if err := f.log.PinRunLoadout(ctx, lease, "old-loadout", 9); err != nil {
+		t.Fatalf("pin: %v", err)
+	}
+	if err := f.log.ReleaseLease(ctx, scope, lease.Token); err != nil {
+		t.Fatalf("release: %v", err)
+	}
+	// Release (like PG settleLocked) leaves the old pin in place; the next
+	// claim is what invalidates it.
+	pin, found, err := f.log.ReadRunPin(ctx, scope)
+	if err != nil || !found || pin.LoadoutID != "old-loadout" || pin.LoadoutRevision != 9 {
+		t.Fatalf("pin after release = %+v found=%v err=%v", pin, found, err)
+	}
+	next := f.claim(t, scope, "runtime-b", time.Minute)
+	if next.Token.Epoch != lease.Token.Epoch+1 {
+		t.Fatalf("re-claim token = %+v", next.Token)
+	}
+	pin, found, err = f.log.ReadRunPin(ctx, scope)
+	if err != nil || !found {
+		t.Fatalf("pin after re-claim = %+v found=%v err=%v", pin, found, err)
+	}
+	if pin.LoadoutID != "" || pin.LoadoutRevision != 0 || pin.LoadoutGeneration != 0 || pin.LoadoutOwnerEpoch != 0 {
+		t.Fatalf("new claim inherited the old pin: %+v", pin)
+	}
+	if pin.Status != RunStatusRunning || pin.Owner != "runtime-b" || pin.Epoch != next.Token.Epoch {
+		t.Fatalf("run pin after re-claim = %+v", pin)
 	}
 }
 

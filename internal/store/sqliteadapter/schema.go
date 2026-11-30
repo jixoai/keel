@@ -70,7 +70,7 @@ var controlSpec = schemaSpec{
 var tenantSpec = schemaSpec{
 	name:          "tenant",
 	applicationID: 0x4B454C54, // "KELT"
-	version:       8,
+	version:       9,
 	migrations: []migration{
 		{version: 1, statements: tenantSchemaV1},
 		{version: 2, statements: tenantSchemaV2},
@@ -80,6 +80,7 @@ var tenantSpec = schemaSpec{
 		{version: 6, statements: tenantSchemaV6},
 		{version: 7, statements: tenantSchemaV7},
 		{version: 8, statements: tenantSchemaV8},
+		{version: 9, statements: tenantSchemaV9},
 	},
 	requiredTables: []string{
 		"schema_migrations",
@@ -373,8 +374,9 @@ var tenantSchemaV1 = []string{
 //     column: the PG API passes it per FinishRun call and never persists it, so
 //     a column here would create a second, possibly stale, budget.
 //   - cursor_seq is the attempt's cursor; last_error keeps the failure text.
-//     read_watermark (the kernel's proven read point) is appended by v8 so the
-//     store run API and the kernel lease keep their PostgreSQL-shaped columns.
+//     read_watermark (the kernel's proven read point) is appended by v8 and the
+//     run-loadout pin columns by v9, so the store run API and the kernel lease
+//     keep their PostgreSQL-shaped columns.
 //   - pending_input is the durable "unread input" flag RequeueRun sets.
 //   - queue_seq is the placement FIFO key. Placement admission/promotion is not
 //     in this slice, so nothing assigns it yet; the nullable column and its
@@ -798,4 +800,29 @@ var tenantSchemaV7 = []string{
 // writes it in the settle transaction.
 var tenantSchemaV8 = []string{
 	`ALTER TABLE runs ADD COLUMN read_watermark INTEGER NOT NULL DEFAULT 0`,
+}
+
+// tenantSchemaV9 adds the kernel's run-loadout pin to the tenant file.
+//
+// PostgreSQL keeps the claimed run's service-loadout identity in
+// runs.loadout_id / loadout_revision (kernel migrations 0003 and 0005) and the
+// settle metadata in loadout_generation / loadout_owner_epoch. The kernel's
+// PinRunLoadout writes the claim's pin, a claim clears the previous owner's
+// pin, and FinishLease records the identity/generation/epoch the attempt
+// finished under. SQLite's runs table carried none of these columns, so the
+// earlier lease slice refused a non-empty FinishRequest.Loadout with
+// storage.ErrUnsupported instead of dropping it.
+//
+// The four ALTERs are append-only and defaulted, so a v8 file keeps every row
+// and value: an unpinned run reads “/0, exactly PostgreSQL's normalized
+// empty snapshot. No index is needed; the kernel reads and writes the columns
+// by run primary key.
+var tenantSchemaV9 = []string{
+	`ALTER TABLE runs ADD COLUMN loadout_id TEXT NOT NULL DEFAULT ''`,
+
+	`ALTER TABLE runs ADD COLUMN loadout_revision INTEGER NOT NULL DEFAULT 0`,
+
+	`ALTER TABLE runs ADD COLUMN loadout_generation INTEGER NOT NULL DEFAULT 0`,
+
+	`ALTER TABLE runs ADD COLUMN loadout_owner_epoch INTEGER NOT NULL DEFAULT 0`,
 }

@@ -154,7 +154,9 @@ transaction, so concurrent starts agree. Control schema v2 appends the handoff a
 (`runtime_instances`, `handoffs`); tenant schema v2-v5 append the run queue, blobs/tasks,
 plugin platform state and file manifest/snapshots; v6 adds approval provenance and
 notifications; v7 adds the kernel session-row reads (`external_status`, `owner`,
-`owner_epoch`, `lease_until`) and the partial `events_assistant_scan` index.
+`owner_epoch`, `lease_until`) and the partial `events_assistant_scan` index; v8 adds
+`runs.read_watermark`; v9 adds the run-loadout pin columns
+(`loadout_id`/`loadout_revision`/`loadout_generation`/`loadout_owner_epoch`).
 
 ## CI
 
@@ -379,9 +381,13 @@ columns `owner` / `owner_epoch` / `lease_until`, and the partial
 migration 0002). Tenant schema v8 (appended; v1-v7 unchanged) adds
 `runs.read_watermark INTEGER NOT NULL DEFAULT 0`, the attempt's proven read
 point, kept separate from `runs.cursor_seq` exactly as PostgreSQL keeps
-`cursor_seq` and `read_watermark`. Existing rows upgrade in place and read
-zero. The run fields the lease authority needs (`status`, `attempts`,
-`cursor_seq`, `pending_input`, `last_error`,
+`cursor_seq` and `read_watermark`. Tenant schema v9 (appended; v1-v8 unchanged)
+adds the run-loadout pin: `loadout_id TEXT NOT NULL DEFAULT ''`,
+`loadout_revision`, `loadout_generation` and `loadout_owner_epoch` (all
+`INTEGER NOT NULL DEFAULT 0`), matching PostgreSQL kernel migrations 0003 and
+0005 after their historical NULL normalization. Existing rows upgrade in place
+and read as an unpinned run. The run fields the lease authority needs (`status`,
+`attempts`, `cursor_seq`, `pending_input`, `last_error`,
 `owner`/`owner_epoch`/`lease_until`) already exist from the tenant-local run
 slice (tenant schema v2). The columns are now read *and written* by the lease
 verbs under the same tenant-file writer lock.
@@ -389,11 +395,13 @@ verbs under the same tenant-file writer lock.
 `-tags sqlite` exposes `kernel.NewSQLite(*store.Store) (*SQLiteStore, error)`.
 It implements the core `LogStore` seam: `BeginSession` (one live tenant-file
 transaction; `Lease` and `ExternalState` answer from the session row that
-transaction already read), `SessionTxn` `Append`/`Dedupe`/`FindToolCall`/
-`Commit`/`Rollback`, `LoadEvents`, `SaveCheckpoint`/`LoadCheckpoint`/
-`CheckpointByRequest`, `FindDedupe`, `SessionExists`, and the six fenced lease
-verbs `ClaimLease`/`ClaimScope`/`RenewLease`/`FinishLease`/`ReleaseLease`/
-`FindLease` (`internal/kernel/sqlite_leases.go`).
+transaction already read), `SessionTxn` `Append`/`AddBlobRefs`/`Dedupe`/
+`FindToolCall`/`Commit`/`Rollback`, `LoadEvents`, `SaveCheckpoint`/
+`LoadCheckpoint`/`CheckpointByRequest`, `FindDedupe`, `SessionExists`, the six
+fenced lease verbs `ClaimLease`/`ClaimScope`/`RenewLease`/`FinishLease`/
+`ReleaseLease`/`FindLease` (`internal/kernel/sqlite_leases.go`) and the
+`RunPinStore` verbs `PinRunLoadout`/`ReadRunPin`/`RecordRead`
+(`internal/kernel/sqlite_pins.go`).
 
 Every supported call resolves exactly one tenant file. `BeginSession` opens a
 `store.BeginTenantTransaction` handle: one `BEGIN IMMEDIATE` transaction with
@@ -405,9 +413,10 @@ cross-process serialization point that PostgreSQL's `SELECT ... FOR UPDATE`
 provides: two `BeginSession` calls on one session serialize before either reads
 `next_seq`, so sequence allocation cannot duplicate and a rollback leaves no
 gap. The read paths (`LoadEvents`, `FindDedupe`, `SessionExists`,
-`LoadCheckpoint`, `CheckpointByRequest`, `FindLease`) use `store.TenantRead`, a
-non-transactional WAL read, so the Lookup path stays read-only and does not take
-the writer lock (matching PGStore's non-transactional reads).
+`LoadCheckpoint`, `CheckpointByRequest`, `FindLease`, `ReadRunPin`) use
+`store.TenantRead`, a non-transactional WAL read, so the Lookup path stays
+read-only and does not take the writer lock (matching PGStore's
+non-transactional reads).
 
 The lease state machine is PGStore's, including the error vocabulary
 (`ErrLeaseLost`/`ErrLeaseExpired`/`ErrStaleEpoch`/`ErrLeaseHeld`/`ErrNoRunnable`/
@@ -421,13 +430,38 @@ first, and writes `cursor_seq = MAX(cursor_seq, req.Cursor)` and
 cursor is never folded into the watermark). A claim delivers
 `Lease.ReadWatermark` from that column, so the successor can present unread
 input last. `ReleaseLease` returns the run to `pending` while preserving unread
-input and the read point; a non-empty `FinishRequest.Loadout` (a run pin this
-backend cannot persist) fails closed with `storage.ErrUnsupported` before any
-write (the fence-only `OwnerEpoch` echo is not a pin). A session whose session
-authority says "expired" but whose run mirror still says "running with a live
-lease" is refused (`ErrLeaseHeld`), and an external session is never claimable.
-The `Found` predicate is PostgreSQL's: `owner IS NOT NULL AND lease_until IS
-NOT NULL`.
+input and the read point. `FinishLease` also records the loadout identity the
+attempt settled under in the same transaction as the settle
+(`COALESCE(NULLIF(id, ''), loadout_id)` and the same zero-preserving rule for
+revision/generation; `loadout_owner_epoch` is always refreshed), exactly
+PostgreSQL's `recordRunLoadoutLocked`. `PinRunLoadout` writes the claim's
+snapshot id/revision under the session lock; a new claim clears the previous
+owner's pin, generation and epoch. `RecordRead` writes the attempt's proven read
+point monotonically (`MAX(read_watermark, watermark)`), so a killed attempt
+leaves its read point for the successor and a delayed lower write cannot rewind
+it. A session whose session authority says "expired" but whose run mirror still
+says "running with a live lease" is refused (`ErrLeaseHeld`), and an external
+session is never claimable. The `Found` predicate is PostgreSQL's:
+`owner IS NOT NULL AND lease_until IS NOT NULL`.
+
+A committed `user.message` wakes the session's run row in the SAME tenant
+transaction as the append: the run insert/upsert is one statement under the
+writer lock, so a crash between an append and any HTTP-layer bookkeeping cannot
+strand the input. A run that already exists and is executing stays `running`
+(its finish probe decides whether the input needs another turn), a
+placement-queued run stays `queued`, anything else becomes `pending`, and
+`pending_input` is set. An external session is never woken. The tenant schema
+has no placement `group_id`, so PostgreSQL's branch that re-queues a settled run
+inside a placement group cannot arise; a settled run wakes to `pending`, which
+is PostgreSQL's ungated path.
+
+`AddBlobRefs` runs inside the same tenant transaction as the event. The
+INSERT ... SELECT admits only a complete blob of this tenant, the
+`(tenant_id, blob_id, session_id, event_seq)` primary key makes a replay or a
+duplicated id a no-op, and `ref_count` moves only when the INSERT created the
+row. SQLite's writer lock already serializes the transaction against the TTL
+sweeper, so PostgreSQL's savepoint/KEY SHARE race cannot occur; a deleted or
+foreign blob simply selects nothing and the event still commits.
 
 `ClaimLease` is the one global verb. SQLite is multi-file, so it fans out over
 the control catalog's initialized tenant files
@@ -443,40 +477,48 @@ from an obsolete snapshot. The cost is one read per initialized tenant per
 claim, the documented lite-profile limit.
 
 Unsupported, typed `storage.ErrUnsupported`: checkpoint and checkpoint-request
-pruning, every compaction-task method, `AddBlobRefs` for a non-empty set
-(dropping a reference would let the blob TTL sweeper collect a live object; an
-empty set is a no-op), and a non-empty run-loadout pin in `FinishLease` (the
-tenant `runs` table has no loadout columns, so the pin is refused rather than
-dropped). The SQLite append also skips PostgreSQL's edge `user.message` run
-wake. This is not a lite-serve or worker claim; `keel serve --store sqlite`
-remains absent and cmd/runtime/cmd/keel still reject a SQLite DSN.
+pruning, every compaction-task method, and run placement (queue_seq assignment
+and group fairness). This is not a lite-serve or worker claim; `keel serve
+--store sqlite` remains absent and cmd/runtime/cmd/keel still reject a SQLite
+DSN.
 
-Tests in `internal/kernel/sqlite_test.go` and `sqlite_leases_test.go`
-(`-tags sqlite`) cover begin/append/commit/load, rollback without a sequence
-gap, dedupe replay through `Kernel.Commit`/`Lookup`, newest-match tool-call
-lookup (JSON-escaped ids and a malformed row), checkpoint upsert and
-request-ledger semantics, tenant isolation and unknown sessions/tenants,
-close/reopen durability, concurrent appends serialized by `BEGIN IMMEDIATE`,
-claim scope/find, renew and real/forced expiry, stale-token rejection,
-expiry-takeover (`Reclaimed`, epoch and attempt accounting), the finish outcome
-policy (`done`/requeue/failed/cancelled), the `inputSeqs` read-through probe,
-the read-watermark/requeue regression (cursor 3 vs watermark 1), cursor
-monotonicity, release, the global cross-tenant fan-out (order, one claim per
-call, no double claim, external skip, expired-run reclaim, lost-candidate
-rescan, missing initialized-file refusal), concurrent single-winner claims,
-restart durability and cross-tenant lease isolation.
+Tests in `internal/kernel/sqlite_test.go`, `sqlite_leases_test.go`,
+`sqlite_edge_wake_test.go`, `sqlite_pins_test.go` and
+`sqlite_blobrefs_test.go` (`-tags sqlite`) cover begin/append/commit/load,
+rollback without a sequence gap, dedupe replay through `Kernel.Commit`/
+`Lookup`, newest-match tool-call lookup (JSON-escaped ids and a malformed row),
+checkpoint upsert and request-ledger semantics, tenant isolation and unknown
+sessions/tenants, close/reopen durability, concurrent appends serialized by
+`BEGIN IMMEDIATE`, claim scope/find, renew and real/forced expiry, stale-token
+rejection, expiry-takeover (`Reclaimed`, epoch and attempt accounting), the
+finish outcome policy (`done`/requeue/failed/cancelled), the `inputSeqs`
+read-through probe, the read-watermark/requeue regression (cursor 3 vs
+watermark 1), cursor monotonicity, release, the global cross-tenant fan-out
+(order, one claim per call, no double claim, external skip, expired-run reclaim,
+lost-candidate rescan, missing initialized-file refusal), concurrent
+single-winner claims, restart durability and cross-tenant lease isolation. The
+edge-wake tests pin "append alone queues the run" (and the wake shares the
+append transaction: rollback leaves no run), running/queued/external outcomes,
+mid-flight re-queue and concurrent commits producing one run row. The pin tests
+cover fenced `PinRunLoadout`/`RecordRead`, monotonic read records, kernel
+fencing errors, restart durability, cross-tenant isolation and the settle
+loadout (`FinishLease` id/revision/generation/owner epoch, zero values
+preserving the pin, a new claim clearing it). The blob-ref tests cover
+user/assistant/tool references, dedupe and duplicate-id no-ops, incomplete and
+cross-tenant ignores, rollback, and TTL sweeper protection for a referenced
+blob.
 `internal/store/sqlite_tenant_transaction_test.go` covers the handle's
 commit/rollback/close, use-after-close typing, refcounting across reopen and the
 no-writer-lock read path; `sqlite_store_test.go` covers the initialized-tenant
-catalog the global claim reads; `sqliteadapter/schema_v8_test.go` pins the
-v7 → v8 upgrade. The PostgreSQL kernel suite remains the full-contract
-reference and stays green.
+catalog the global claim reads; `sqliteadapter/schema_v8_test.go` and
+`schema_v9_test.go` pin the v7 → v8 and v8 → v9 upgrades. The PostgreSQL kernel
+suite remains the full-contract reference and stays green.
 
 ## Unsupported in this slice
 
-Run placement/admission/promotion, the SQLite kernel's run wake and loadout
-pins (fail closed), blob refs in the append transaction,
-supervisor event-JSON counters, in-transaction blob references (`AddRefTx`),
+Run placement/admission/promotion, supervisor event-JSON counters,
+in-transaction blob references (`AddRefTx` as a store method; the kernel's
+SQLite session transaction records refs directly),
 `GetSubmission`/`SaveSubmission` and submission status updates, checkpoint
 pruning, auth/accounts/roles/profiles/bots, tenant config/quota/listing, model
 settings, MCP OAuth, the plugin install inventory, board sync, external

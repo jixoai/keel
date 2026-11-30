@@ -68,12 +68,13 @@
 //	Migrate / CheckReady                                           (control)
 //
 // Everything else (placement admission/promotion,
-// in-transaction blob references (AddRefTx), auth/identity, plugin install
-// inventory, model settings, MCP OAuth, board sync, checkpoint pruning,
-// supervisor event-JSON counters, operator-scoped (RLS bypass) transactions,
-// Pool/Acquire) is ErrUnsupported in SQLite mode. The kernel's fenced leases
-// and the run loadout pin live in internal/kernel (`-tags sqlite`); a non-empty
-// loadout pin fails closed there.
+// in-transaction blob references via the Store API (AddRefTx), auth/identity,
+// plugin install inventory, model settings, MCP OAuth, board sync, checkpoint
+// pruning, supervisor event-JSON counters, operator-scoped (RLS bypass)
+// transactions, Pool/Acquire) is ErrUnsupported in SQLite mode. The kernel's
+// fenced leases, run loadout pin, edge run wake and in-append blob references
+// live in internal/kernel (`-tags sqlite`); the kernel records blob refs in its
+// own tenant transaction rather than through AddRefTx.
 package store
 
 import (

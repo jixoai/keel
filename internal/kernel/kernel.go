@@ -404,9 +404,10 @@ type FinishRequest struct {
 	// written to the run row in the same transaction that settles the run, so
 	// an audit can answer "which revision/generation did this run finish
 	// under" without trusting process memory; OwnerEpoch is always filled from
-	// the settled lease token. A backend without loadout columns must refuse a
-	// non-empty pin (Snapshot ID / Revision / Generation) with
-	// storage.ErrUnsupported instead of dropping it; SQLite does.
+	// the settled lease token. SQLite persists this in its v9 loadout columns;
+	// a backend without loadout columns must refuse a non-empty pin
+	// (Snapshot ID / Revision / Generation) with storage.ErrUnsupported instead
+	// of dropping it.
 	Loadout RunLoadout
 }
 

@@ -19,11 +19,13 @@
 // that tenant's write transaction, so a candidate read is only a hint.
 //
 // Everything else here (AddRefTx inside a caller transaction) stays
-// ErrUnsupported in SQLite mode: it depends on a PostgreSQL savepoint and the
-// FK/KEY SHARE race, so the kernel's same-transaction reference path remains
-// PostgreSQL only. AddRef records a reference in its own BEGIN IMMEDIATE
-// tenant transaction; TenantScoped hands out a tenant-file transaction, but
-// this reference verb is not ported to it in this slice.
+// ErrUnsupported in SQLite mode: the store's generic Tx surface is not the
+// tenant handle, and the PostgreSQL savepoint exists only to absorb the
+// FK/KEY SHARE race. The kernel's same-transaction reference path does not use
+// this verb on SQLite: kernel.SQLiteStore runs the admission INSERT and the
+// counter update inside its own tenant transaction (internal/kernel/sqlite.go),
+// where the writer lock already excludes the sweeper. AddRef records a
+// reference in its own BEGIN IMMEDIATE tenant transaction.
 
 package store
 

@@ -3,11 +3,13 @@
 package kernel
 
 // SQLiteStore is the SQLite implementation of the kernel's LogStore seam. It
-// covers the session log (events, session row, checkpoint projection) and the
+// covers the session log (events, session row, checkpoint projection), the
 // fenced session-lease authority (ClaimLease/ClaimScope/RenewLease/
-// FinishLease/ReleaseLease/FindLease). It deliberately does NOT implement run
-// placement, compaction tasks, pruning or the edge run wake; those methods
-// return storage.ErrUnsupported instead of a weaker success.
+// FinishLease/ReleaseLease/FindLease), the run-loadout pin
+// (PinRunLoadout/ReadRunPin/RecordRead), the edge user.message run wake and the
+// in-append blob-reference projection. It deliberately does NOT implement run
+// placement, compaction tasks or pruning; those methods return
+// storage.ErrUnsupported instead of a weaker success.
 //
 // Layout: the store is multi-file. The control database holds the tenant
 // catalog; a tenant's sessions/events/runs/checkpoints live in that tenant's
@@ -28,24 +30,26 @@ package kernel
 // lock for their owner+epoch checks.
 //
 // Supported: BeginSession (row read, LeaseState/ExternalState from that row),
-// SessionTxn Append/Dedupe/FindToolCall/Commit/Rollback, LoadEvents,
+// SessionTxn Append (including PostgreSQL's edge user.message run wake)/
+// AddBlobRefs/Dedupe/FindToolCall/Commit/Rollback, LoadEvents,
 // SaveCheckpoint/LoadCheckpoint/CheckpointByRequest, FindDedupe,
-// SessionExists and the six fenced lease verbs.
+// SessionExists, the six fenced lease verbs and the three RunPinStore verbs.
 //
 // Unsupported (typed storage.ErrUnsupported): checkpoint and
-// checkpoint-request pruning, every compaction-task method, AddBlobRefs, and a
-// non-empty FinishRequest.Loadout (the tenant runs table has no loadout
-// columns, so the pin fails closed instead of being dropped). The append also
-// does NOT implement PostgreSQL's edge user.message run wake: the run/queue
-// slice is not part of this kernel log slice, so a SQLite commit writes the log
-// only. The tenant file carries the dedicated runs.read_watermark column (v8),
-// written by FinishLease and delivered by ClaimLease. Do not read this as
-// lite-serve or worker support.
+// checkpoint-request pruning, every compaction-task method, and run placement
+// (queue_seq assignment/group fairness). A user.message wake uses the tenant
+// runs row's `status`/`pending_input` columns only: the tenant schema has no
+// placement `group_id`, so a settled run always wakes to `pending` exactly as
+// PostgreSQL's ungated (no group) case. The tenant file carries the dedicated
+// runs.read_watermark column (v8) and the loadout pin columns (v9). Do not read
+// this as lite-serve or worker support.
 //
-// AddBlobRefs returns ErrUnsupported for a non-empty set rather than silently
-// dropping the projection: a committed event whose references were never
-// recorded would let the blob TTL sweeper collect a live image. An empty set is
-// a no-op (there is nothing to record).
+// AddBlobRefs records the staged event's references inside the same tenant
+// transaction, statement-for-statement PostgreSQL's admission rule: only a
+// complete same-tenant blob admits a row, and the (blob, session, event seq)
+// primary key makes a replay a no-op. The counter moves only when the INSERT
+// created the row, so the blob TTL sweeper can never collect a blob a
+// committed event references.
 import (
 	"context"
 	"database/sql"
@@ -285,8 +289,15 @@ func (t *sqliteTxn) FindToolCall(ctx context.Context, callID string) (ToolCallRe
 // sessions.next_seq update in the open transaction. The sequence materializes
 // only on Commit; a rollback leaves no gap because both writes disappear.
 //
-// This slice writes the log only: PostgreSQL's edge user.message run wake is a
-// run/queue behavior, and the run/placement slice is not implemented here.
+// A user.message also wakes the session's run row in the SAME transaction, as
+// pgTxn.Append does: a run that already exists and is executing stays running
+// (its finish probe decides whether the input needs another turn), a
+// placement-queued run stays queued, and anything else becomes pending. An
+// external session is never enqueued (it has no native run/lease flow). The
+// wake only marks the input unread (`pending_input`), it never clears it. The
+// tenant schema has no placement `group_id`, so the PostgreSQL branch that
+// re-queues a settled run inside a placement group cannot arise here; a settled
+// run wakes to pending, which is PostgreSQL's ungated path.
 func (t *sqliteTxn) Append(ctx context.Context, kind EventKind, payload json.RawMessage, dedupeKey string) (int64, error) {
 	seq := t.nextSeq
 	now := time.Now().UnixMicro()
@@ -302,21 +313,69 @@ func (t *sqliteTxn) Append(ctx context.Context, kind EventKind, payload json.Raw
 		t.tenantID.String(), t.sessionID.String(), seq, string(kind), string(payload), dedupeKey, now); err != nil {
 		return 0, fmt.Errorf("kernel: insert event: %w", sqliteFail(err))
 	}
+	if kind == KindUserMessage {
+		// The wake is one upsert under the writer lock this transaction already
+		// holds: there is no window where the client's message is committed but
+		// no run is queued for it. The external predicate is repeated on the
+		// conflict update so a session that became external cannot be woken
+		// either way.
+		if _, err := t.txn.Exec(ctx,
+			`INSERT INTO runs (tenant_id, session_id, status, pending_input, created_at, updated_at)
+			 SELECT $1, $2, 'pending', 1, $3, $3
+			 WHERE NOT EXISTS (
+			     SELECT 1 FROM sessions
+			     WHERE tenant_id = $1 AND session_id = $2 AND state_owner = 'external')
+			 ON CONFLICT (tenant_id, session_id) DO UPDATE
+			 SET status = CASE
+			         WHEN runs.status = 'running' THEN 'running'
+			         WHEN runs.status = 'queued' THEN 'queued'
+			         ELSE 'pending' END,
+			     pending_input = 1,
+			     updated_at = excluded.updated_at
+			 WHERE NOT EXISTS (
+			     SELECT 1 FROM sessions
+			     WHERE tenant_id = $1 AND session_id = $2 AND state_owner = 'external')`,
+			t.tenantID.String(), t.sessionID.String(), now); err != nil {
+			return 0, fmt.Errorf("kernel: wake run: %w", sqliteFail(err))
+		}
+	}
 	t.nextSeq++
 	t.lastSeq = seq
 	return seq, nil
 }
 
-// AddBlobRefs refuses a non-empty reference set: the SQLite subset does not
-// implement the in-transaction blob reference projection (AddRefTx needs
-// PostgreSQL's savepoint/row-lock race handling). Dropping the refs would let
-// the blob TTL sweeper collect a live image, so this fails closed before the
-// event commits. An empty set is a no-op.
-func (t *sqliteTxn) AddBlobRefs(_ context.Context, _ int64, blobIDs []uuid.UUID) error {
-	if len(blobIDs) == 0 {
-		return nil
+// AddBlobRefs projects the staged event's blob references inside the open
+// tenant transaction. It is pgTxn.AddBlobRefs's admission rule in SQLite SQL:
+// the INSERT ... SELECT only sees a complete blob of this tenant, and the
+// (blob, session, event seq) primary key makes a replay or a duplicated id a
+// no-op. The counter moves only when the INSERT created the row, so an event
+// and its ref_count contribution are one fact and a rolled-back append leaves
+// neither behind. SQLite's writer lock already serializes this transaction
+// against the TTL sweeper, so PostgreSQL's savepoint/KEY SHARE race handling is
+// not needed; a deleted or foreign blob simply selects nothing.
+func (t *sqliteTxn) AddBlobRefs(ctx context.Context, eventSeq int64, blobIDs []uuid.UUID) error {
+	for _, blobID := range blobIDs {
+		tag, err := t.txn.Exec(ctx,
+			`INSERT INTO blob_refs (tenant_id, blob_id, session_id, event_seq)
+			 SELECT $1, $2, $3, $4
+			 FROM blobs b
+			 WHERE b.tenant_id = $1 AND b.blob_id = $2 AND b.complete = 1
+			 ON CONFLICT DO NOTHING`,
+			t.tenantID.String(), blobID.String(), t.sessionID.String(), eventSeq)
+		if err != nil {
+			return fmt.Errorf("kernel: record blob ref: %w", sqliteFail(err))
+		}
+		if tag.RowsAffected() != 1 {
+			continue
+		}
+		if _, err := t.txn.Exec(ctx,
+			`UPDATE blobs SET ref_count = ref_count + 1
+			 WHERE tenant_id = $1 AND blob_id = $2`,
+			t.tenantID.String(), blobID.String()); err != nil {
+			return fmt.Errorf("kernel: record blob ref: %w", sqliteFail(err))
+		}
 	}
-	return sqliteUnsupported("AddBlobRefs")
+	return nil
 }
 
 // Commit applies the staged append and releases the tenant-file reference.

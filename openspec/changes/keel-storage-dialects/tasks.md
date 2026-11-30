@@ -1065,6 +1065,62 @@
       isolation/cancel, SQLite kernel commit wake, SQLite Hub local subscription.
       A per-tenant Go write coordinator (queue concurrent callers instead of
       SQLite busy-wait) remains a documented next front-end step.
+      **Progress (run integration parity, feat/kernel-sqlite-integration, base
+      `3d8bfba8`):** the remaining per-session kernel gaps a real worker/run
+      needs are closed on SQLite. `SessionTxn.Append` now performs PostgreSQL
+      pgTxn.Append's edge `user.message` wake in the SAME tenant transaction:
+      one upsert that leaves an executing run `running`, leaves a
+      placement-queued run `queued`, makes anything else `pending`, sets
+      `pending_input`, and never wakes an external session. The tenant schema
+      has no placement `group_id`, so a settled run wakes to `pending` (PG's
+      ungated path); placement itself stays out. `SQLiteStore` implements
+      `RunPinStore`: `PinRunLoadout` (fenced id/revision write under the session
+      lock, PG's zero-preserving shape), `ReadRunPin` (status/owner/epoch/
+      attempts/cursor/loadout/pending/watermark from the run row; missing
+      session `ErrNotFound`, no run row found=false) and `RecordRead`
+      (fenced monotonic `read_watermark`). Tenant schema v9 (appended; v1-v8
+      untouched) adds `runs.loadout_id` (`TEXT NOT NULL DEFAULT ''`),
+      `loadout_revision`, `loadout_generation` and `loadout_owner_epoch`
+      (`INTEGER NOT NULL DEFAULT 0`), and `schema_v9_test.go` pins the v8 → v9
+      upgrade (old values, zero defaults, write/reopen). `FinishLease` writes
+      the loadout identity/generation/epoch now instead of refusing a non-empty
+      pin, in the settle transaction; a new claim clears the previous owner's
+      pin; `read_watermark` stays independent (`cursor_seq` vs watermark).
+      `AddBlobRefs` runs inside the SQLite session transaction:
+      `INSERT ... SELECT` admits only a complete same-tenant blob,
+      `(blob, session, event seq)` makes a replay/duplicate a no-op, and
+      `ref_count` moves only when the insert created the row; the writer lock
+      excludes the sweeper, so PG's savepoint/FK-race path is unnecessary and
+      the TTL safety property holds. Unsupported stays typed: pruning,
+      compaction tasks and placement. New tests
+      (`sqlite_edge_wake_test.go`, `sqlite_pins_test.go`,
+      `sqlite_blobrefs_test.go`) cover append-only wake (rollback leaves no
+      run), external/queued/running outcomes, concurrent commits → one run
+      row, fenced pins and monotonic reads, restart durability, tenant
+      isolation, settle loadout, claim clearing, blob refs through
+      user/assistant/tool messages, dedupe/rollback and sweeper protection.
+      Evidence (all exit 0 unless noted): `gofmt -l .` empty; `go vet ./...`
+      and `go vet -tags sqlite ./...` clean; `go build ./...` and `go build
+      -tags sqlite ./...` OK; `env -u KEEL_TEST_DSN go test -count=1
+      ./internal/kernel ./internal/store` → kernel 2.010s, store 0.483s; the
+      same with `-tags sqlite` → kernel 3.889s, store 4.544s;
+      `KEEL_TEST_DSN=postgres://kzf@localhost:5432/keel_v06_test?sslmode=disable
+      go test -p 1 -count=1 ./internal/kernel ./internal/store/...` → kernel
+      21.556s, store 13.406s, pgadapter 0.465s, sqliteadapter 1.369s, storage
+      0.358s; `go test -race -count=1 -tags sqlite ./internal/kernel -run
+      'TestSQLite'` → 25.169s; `go test -count=10 -tags sqlite
+      ./internal/kernel -run 'TestSQLite(Lease|Edge|RunPin|BlobRef)'` →
+      12.277s; `go test -race -count=1 -tags sqlite ./internal/store
+      ./internal/store/sqliteadapter -run
+      'TestSQLite|TestTenantSchema|TestTenantScoped|TestTenantRead|TestTenantHandle'`
+      → 43.305s / 5.520s; `go test -count=20 -tags sqlite
+      ./internal/store/sqliteadapter` → 18.983s; `go test -tags sqlite
+      ./internal/store/... ./internal/kernel ./internal/handoff
+      ./internal/httpapi ./internal/placement/... ./internal/harnessapi` → all
+      ok; `env -u KEEL_TEST_DSN go test -count=1 ./...` → exit 0; `openspec
+      validate --all --strict` → 54 passed, 0 failed; `git diff --check` →
+      exit 0; `./scripts/binary-size.sh --base 3d8bfba8 --budget-kb 4096` → OK
+      (keel and runtime, linux/amd64 + arm64, all +0 bytes).
 - [ ] 3.5 Record process RSS and document the lightweight profile limits.
 - [ ] 3.6 Kernel-only restart benchmark: control DB open/version check + HTTP
       listen ≤1s with DB/gateway/sidecars staying up; MCP/skill/plugin

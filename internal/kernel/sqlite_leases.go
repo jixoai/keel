@@ -31,11 +31,15 @@ package kernel
 // into cursor_seq, and a claim delivers it so the successor presents unread
 // input last — the same two monotonic columns PGStore maintains.
 //
-// Deliberately not part of this slice: PostgreSQL's edge user.message run wake,
-// run loadout pins (the SQLite runs table has no loadout columns, so a
-// non-empty FinishRequest.Loadout fails closed with storage.ErrUnsupported
-// instead of silently dropping the pin), blob refs, pruning/compaction,
-// placement and the serve graph.
+// The run-loadout pin lives in the tenant runs row (schema v9):
+// PinRunLoadout records the claim's snapshot id/revision under the session
+// lock, a new claim clears the previous owner's pin, and FinishLease records
+// the id/revision/generation/owner epoch it settled under in the same
+// transaction as the settle. ReadRunPin and RecordRead complete the
+// RunPinStore seam (sqlite_pins.go).
+//
+// Deliberately not part of this slice: run placement (queue_seq assignment and
+// group fairness), pruning/compaction, and the serve graph.
 
 import (
 	"context"
@@ -396,6 +400,10 @@ func sqliteClaimLocked(ctx context.Context, txn *store.TenantTransaction, scope 
 	tag, err = txn.Exec(ctx,
 		`UPDATE runs SET status = 'running', attempts = attempts + 1,
 		                 owner = $3, owner_epoch = $4, lease_until = $5,
+		                 -- A new claim invalidates the previous owner's loadout
+		                 -- pin; the new owner writes its own (PinRunLoadout).
+		                 loadout_id = '', loadout_revision = 0,
+		                 loadout_generation = 0, loadout_owner_epoch = 0,
 		                 updated_at = $6
 		 WHERE tenant_id = $1 AND session_id = $2 AND (`+sqliteClaimablePredicate("", "$6")+`)`,
 		scope.TenantID.String(), scope.SessionID.String(), owner, epoch, leaseUntil, nowMicros)
@@ -463,15 +471,13 @@ func (s *SQLiteStore) RenewLease(ctx context.Context, lease Lease, ttl time.Dura
 
 // FinishLease settles the run in one tenant transaction: validate the token
 // against the authority, apply PostgreSQL's outcome policy (done / requeue /
-// failed), write the attempt's cursor and proven read point independently, and
-// clear both leases. A run-loadout pin would need columns this backend does not
-// have, so a non-empty pin fails closed with storage.ErrUnsupported instead of
-// being silently dropped. OwnerEpoch alone is the kernel's fence echo, not a
-// pin, and does not trigger the refusal.
+// failed), write the attempt's cursor and proven read point independently,
+// record the loadout identity the attempt settled under, and clear both
+// leases. The loadout write is PostgreSQL's recordRunLoadoutLocked: a zero
+// id/revision/generation keeps the earlier value, while OwnerEpoch is always
+// refreshed from the settled token (Kernel.Finish fills it when the caller
+// leaves it zero).
 func (s *SQLiteStore) FinishLease(ctx context.Context, req FinishRequest) error {
-	if req.Loadout.ID != "" || req.Loadout.Revision != 0 || req.Loadout.Generation != 0 {
-		return fmt.Errorf("kernel: SQLite finish does not implement run loadout pins: %w", storage.ErrUnsupported)
-	}
 	nowMicros := time.Now().UnixMicro()
 	scope := req.Lease.Scope
 	txn, err := s.st.BeginTenantTransaction(ctx, scope.TenantID)
@@ -555,6 +561,19 @@ func (s *SQLiteStore) FinishLease(ctx context.Context, req FinishRequest) error 
 		 WHERE tenant_id = $1 AND session_id = $2`,
 		scope.TenantID.String(), scope.SessionID.String(), nowMicros); err != nil {
 		return fmt.Errorf("kernel: clear lease: %w", sqliteFail(err))
+	}
+	// The loadout identity is written under the same session lock as the
+	// settle, so it cannot describe a different attempt than the one that
+	// settled the run (PG recordRunLoadoutLocked parity).
+	if _, err := txn.Exec(ctx,
+		`UPDATE runs SET loadout_id = COALESCE(NULLIF($3, ''), loadout_id),
+		                 loadout_revision = COALESCE(NULLIF($4, 0), loadout_revision),
+		                 loadout_generation = COALESCE(NULLIF($5, 0), loadout_generation),
+		                 loadout_owner_epoch = $6
+		 WHERE tenant_id = $1 AND session_id = $2`,
+		scope.TenantID.String(), scope.SessionID.String(),
+		req.Loadout.ID, req.Loadout.Revision, req.Loadout.Generation, req.Loadout.OwnerEpoch); err != nil {
+		return fmt.Errorf("kernel: record run loadout: %w", sqliteFail(err))
 	}
 	if err := txn.Commit(ctx); err != nil {
 		return fmt.Errorf("kernel: finish commit: %w", sqliteFail(err))
