@@ -1,0 +1,295 @@
+// Package deploymentconfig loads Keel's layered deployment configuration:
+//
+//	~/.keel/config.toml        global daemon defaults + project discovery
+//	<project>/keel.toml        committed project definition
+//	<project>/keel.local.toml  uncommitted local overlay
+//
+// Precedence is global < project < local. Tables deep-merge, scalars
+// override and arrays replace wholesale. Every file is decoded strictly
+// (unknown fields, wrong types and closed-set enums fail); cross-field
+// validation runs on the merged document before any store or listener is
+// opened. Paths keep the origin of the file that declared them and resolve
+// against that file's directory.
+package deploymentconfig
+
+import (
+	"fmt"
+	"strings"
+)
+
+// FormatVersion is the only supported keel.toml/config.toml schema version.
+const FormatVersion = 1
+
+// File names of the project layers. The global layer is selected by the
+// caller (see DefaultGlobalPath).
+const (
+	ProjectFileName = "keel.toml"
+	LocalFileName   = "keel.local.toml"
+)
+
+// Layer names the file a value came from.
+type Layer string
+
+const (
+	LayerGlobal  Layer = "global"
+	LayerProject Layer = "project"
+	LayerLocal   Layer = "local"
+)
+
+// String implements fmt.Stringer.
+func (l Layer) String() string { return string(l) }
+
+// StorageBackend is the closed set of storage dialects a project may select.
+type StorageBackend string
+
+const (
+	StoragePostgres StorageBackend = "postgres"
+	StorageSQLite   StorageBackend = "sqlite"
+)
+
+// AuthMode is the closed set of serving authentication policies.
+type AuthMode string
+
+const (
+	AuthRequired  AuthMode = "required"
+	AuthLocalOnly AuthMode = "local-only"
+	AuthOff       AuthMode = "off"
+)
+
+// RestartPolicy is the daemon's closed set of project restart policies.
+type RestartPolicy string
+
+const (
+	RestartNever     RestartPolicy = "never"
+	RestartOnFailure RestartPolicy = "on-failure"
+	RestartAlways    RestartPolicy = "always"
+)
+
+// PluginRuntime is the closed set of plugin runtime modes.
+type PluginRuntime string
+
+const (
+	PluginInProc  PluginRuntime = "inproc"
+	PluginProcess PluginRuntime = "process"
+)
+
+// Config is the effective, validated deployment document. Path fields are
+// absolute and resolved against the file that declared them.
+type Config struct {
+	Version  int
+	Daemon   DaemonConfig
+	Projects []ProjectEntry
+	Project  ProjectConfig
+	Server   ServerConfig
+	Assembly AssemblyConfig
+	Storage  StorageConfig
+	Modules  ModulesConfig
+	MCP      MCPConfig
+	Plugins  []PluginConfig
+}
+
+// DaemonConfig is the [daemon] table.
+type DaemonConfig struct {
+	// LogDir is the directory the daemon writes per-project logs to. Empty
+	// means the daemon inherits the process stdio.
+	LogDir string
+	// Restart is the project restart policy. The default is "on-failure".
+	Restart RestartPolicy
+}
+
+// ProjectEntry is one [[projects]] entry in the global config.
+type ProjectEntry struct {
+	// Root is the absolute project directory. It may contain keel.toml.
+	Root string
+	// Isolate runs the project as a supervised child process instead of an
+	// in-process runtime.
+	Isolate bool
+}
+
+// ProjectConfig is the [project] table.
+type ProjectConfig struct {
+	// Name is an optional human name used in logs and readiness output.
+	Name string
+	// Roots is the project root array. The first entry is the project home.
+	// The array is resolved against the file that declared it.
+	Roots []string
+}
+
+// ServerConfig is the [server] table.
+type ServerConfig struct {
+	// Addr is the listener address. Empty means the caller's default.
+	Addr string
+	// Auth is required|local-only|off. The default is required.
+	Auth AuthMode
+	// Insecure acknowledges auth=off.
+	Insecure bool
+	// Tenant is the tenant UUID the project acts as for auth=required.
+	Tenant string
+}
+
+// AssemblyConfig is the [assembly] table.
+type AssemblyConfig struct {
+	// File is the tenant assembly document (the config.toml vocabulary).
+	File string
+}
+
+// StorageConfig is the [storage] table.
+type StorageConfig struct {
+	// Backend is postgres|sqlite. It must be set whenever any storage field
+	// is set.
+	Backend StorageBackend
+	// DSNEnv names the environment variable holding the PostgreSQL DSN.
+	// Secret values never appear in a config file.
+	DSNEnv string
+	// SQLiteControl is the SQLite control database path.
+	SQLiteControl string
+	// SQLiteTenantDir is the directory holding one SQLite file per tenant.
+	SQLiteTenantDir string
+	// DisableRLS skips the PostgreSQL row-level-security migration for
+	// deployments whose cluster forbids CREATE ROLE.
+	DisableRLS bool
+}
+
+// ModulesConfig is the [modules] table.
+type ModulesConfig struct {
+	Board      BoardModuleConfig
+	Superagent SuperagentModuleConfig
+}
+
+// BoardModuleConfig is the [modules.board] table.
+type BoardModuleConfig struct {
+	Enabled    bool
+	SQLitePath string
+}
+
+// SuperagentModuleConfig is the [modules.superagent] table.
+type SuperagentModuleConfig struct {
+	Enabled bool
+}
+
+// MCPConfig is the [mcp] table.
+type MCPConfig struct {
+	// Config is the global mcp.json path.
+	Config string
+	// Project is the project mcp.json path.
+	Project string
+	// TokenEnv names an environment variable holding an MCP token. It is a
+	// secret reference: the value is resolved from the environment, never
+	// stored in the document.
+	TokenEnv string
+}
+
+// PluginConfig is one [[plugins]] entry. Plugins are static: adding or
+// removing one requires a kernel rebuild/restart.
+type PluginConfig struct {
+	ID      string
+	Runtime PluginRuntime
+	Enabled bool
+}
+
+// Source records which layer declared a key.
+type Source struct {
+	Layer Layer
+	File  string
+	// Dir is the directory relative paths in that file resolve against.
+	Dir string
+}
+
+// Evidence maps a dotted config key to the layer that declared it. It is the
+// source-layer evidence for the effective document: a value inherited from
+// the global file, overridden by keel.toml and again by keel.local.toml is
+// reported with the local file as its source.
+type Evidence map[string]Source
+
+// Source returns the declaring layer for a dotted key.
+func (e Evidence) Source(key string) (Source, bool) {
+	src, ok := e[key]
+	return src, ok
+}
+
+// Secrets holds values resolved from environment references. The effective
+// Config never contains them.
+type Secrets struct {
+	// DSN is the PostgreSQL DSN referenced by storage.dsn_env.
+	DSN string
+	// MCPToken is the token referenced by mcp.token_env.
+	MCPToken string
+}
+
+// Global is the loaded global layer plus its evidence.
+type Global struct {
+	// Path is the absolute global file path.
+	Path string
+	// Exists reports whether the file was present. A missing global file is
+	// an empty optional layer.
+	Exists bool
+	// Config is the validated global document. Paths are absolute.
+	Config Config
+	// Evidence records the declaring layer for each key.
+	Evidence Evidence
+
+	layer layerFile
+}
+
+// Project is the effective, merged project configuration.
+type Project struct {
+	// Root is the absolute project directory that was loaded.
+	Root string
+	// Home is the first project root (Config.Project.Roots[0]) or Root when
+	// the project declares no roots.
+	Home string
+	// Config is the effective validated document.
+	Config Config
+	// Evidence records the declaring layer for each key.
+	Evidence Evidence
+	// Secrets holds environment-resolved secret values.
+	Secrets Secrets
+}
+
+func defaultConfig() Config {
+	return Config{
+		Version: FormatVersion,
+		Daemon:  DaemonConfig{Restart: RestartOnFailure},
+		Server:  ServerConfig{Auth: AuthRequired},
+	}
+}
+
+func validAuthMode(mode AuthMode) bool {
+	switch mode {
+	case AuthRequired, AuthLocalOnly, AuthOff:
+		return true
+	}
+	return false
+}
+
+func validRestartPolicy(policy RestartPolicy) bool {
+	switch policy {
+	case RestartNever, RestartOnFailure, RestartAlways:
+		return true
+	}
+	return false
+}
+
+func validStorageBackend(backend StorageBackend) bool {
+	switch backend {
+	case StoragePostgres, StorageSQLite:
+		return true
+	}
+	return false
+}
+
+func validPluginRuntime(runtime PluginRuntime) bool {
+	switch runtime {
+	case PluginInProc, PluginProcess:
+		return true
+	}
+	return false
+}
+
+func quotedSet[T ~string](values ...T) string {
+	parts := make([]string, 0, len(values))
+	for _, value := range values {
+		parts = append(parts, fmt.Sprintf("%q", string(value)))
+	}
+	return strings.Join(parts, ", ")
+}

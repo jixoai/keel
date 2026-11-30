@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -13,8 +14,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
+
+	"github.com/jixoai/keel/internal/deploymentconfig"
 	"github.com/jixoai/keel/internal/harnessapi"
 	"github.com/jixoai/keel/internal/logsafe"
+	"github.com/jixoai/keel/internal/store"
 )
 
 // version is the keel product version. It is deliberately separate from the
@@ -46,6 +51,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 	switch args[0] {
 	case "serve":
 		return runServeCmd(args[1:], stdout, stderr)
+	case "daemon":
+		return runDaemonCmd(args[1:], stdout, stderr)
 	case "start":
 		return runStartCmd(args[1:], stdout, stderr)
 	case "install":
@@ -90,7 +97,8 @@ Usage:
   keel start [flags]     One-command local product: bundled PostgreSQL + web, opens the browser
   keel install [flags]   Register this binary as the platform app (macOS .app; no notarization)
   keel uninstall         Remove the installed app (keeps data unless --purge)
-  keel serve [flags]     Host the Harness API (/v1), the web UI and SSE on one origin
+  keel serve [flags]     Host one project (Harness API /v1, web UI and SSE on one origin)
+  keel daemon [flags]    Host every project declared by the global config
   keel tui [flags]       Run the NSH TUI client against a running keel serve
   keel bot <cmd>         Manage Bots (list|show|create|update|archive|start|keys|key-create|key-revoke)
   keel team-bot <cmd>    Manage TeamBots (list|show|create|update|archive|roster|start)
@@ -103,22 +111,22 @@ Usage:
   keel doctor [flags]    Diagnose configuration and build artifacts
   keel version           Print version and build information
 
-Environment (serve):
-  KEEL_DSN                 PostgreSQL DSN (required)
-  KEEL_SERVE_ADDR          listen address (default 127.0.0.1:13750)
-  KEEL_SERVE_TENANT        tenant UUID the server acts as (required with auth=required)
-  KEEL_AUTH                required|local-only|off (default required)
-  KEEL_INSECURE            allow auth=off (loopback only; never expose it)
+Deployment config (serve, daemon):
+  --project <root>         project directory containing keel.toml (serve; default .)
+  --config <path>          global config (default $KEEL_HOME/config.toml or ~/.keel/config.toml)
+  The effective document is global < <root>/keel.toml < <root>/keel.local.toml.
+  Listener, auth, tenant, storage, assembly, MCP and module topology come only
+  from that config; legacy flags/env (--dsn, --tenant, --auth, KEEL_DSN, ...)
+  are not accepted by serve or daemon.
+
+Environment (serve, daemon; operational only):
   KEEL_SECRET_KEY          32-byte base64/hex key for cookie/CSRF signing (required)
   KEEL_BOOTSTRAP_TOKEN     one-time setup token for a container (auth=required, no super admin)
-  KEEL_NO_AUTO_DB          disable auto-init of a local PostgreSQL cluster when KEEL_DSN is unset
-  KEEL_SERVE_WEB_DIR       static build directory (default web/dist)
   KEEL_OAR_JOURNAL_DIR     OAR record journal directory (session-<ref>.ndjson);
                            empty answers 501 on the external projection route
   KEEL_MODEL / KEEL_PROVIDER / KEEL_BASE_URL / KEEL_PROTOCOL / KEEL_API_KEY
                            model selection (fake provider when unset)
   KEEL_MODELS_CONFIG       tenant models document (providers/rules/selection)
-  KEEL_CONFIG_FILE         config.toml path (default $KEEL_HOME/config.toml)
   KEEL_SKILLS_ROOTS        OS path list of skill roots (PI-compatible)
   KEEL_SKILLS_ROOT         managed skill library root (default $KEEL_HOME/skills)
   KEEL_SKILLS_SOURCE_ROOT  managed subscription root (default $KEEL_SKILLS_ROOT/sources)
@@ -154,37 +162,75 @@ func printVersion(w io.Writer) {
 	fmt.Fprintf(w, "  harness-api: %s (%s)\n", harnessapi.APIVersion, harnessapi.Version)
 }
 
+// defaultServeOptions is the operational baseline shared by keel serve, the
+// daemon's in-process project runtime and keel start. Deployment topology
+// (listener address, auth, tenant, storage, assembly, MCP, modules) is NOT
+// part of it: that comes only from the layered project config.
+func defaultServeOptions() serveOptions {
+	return serveOptions{
+		Addr:             defaultServeAddr,
+		WebDir:           defaultWebDir(),
+		CASDir:           os.Getenv("KEEL_CAS_DIR"),
+		OARJournalDir:    os.Getenv("KEEL_OAR_JOURNAL_DIR"),
+		Runs:             envInt("KEEL_RUNS", 64),
+		Model:            os.Getenv("KEEL_MODEL"),
+		Provider:         os.Getenv("KEEL_PROVIDER"),
+		BaseURL:          os.Getenv("KEEL_BASE_URL"),
+		Protocol:         os.Getenv("KEEL_PROTOCOL"),
+		APIKey:           os.Getenv("KEEL_API_KEY"),
+		SystemPrompt:     envOr("KEEL_SYSTEM_PROMPT", ""),
+		SkillsRoots:      splitPaths(os.Getenv("KEEL_SKILLS_ROOTS")),
+		SkillsRoot:       defaultSkillsRoot(),
+		SkillsSourceRoot: os.Getenv("KEEL_SKILLS_SOURCE_ROOT"),
+		LoadoutID:        envOr("KEEL_LOADOUT_ID", ""),
+		LoadoutRevision:  envInt64("KEEL_LOADOUT_REVISION", 1),
+		ModelsConfig:     os.Getenv("KEEL_MODELS_CONFIG"),
+		PluginsRoot:      defaultPluginsRoot(),
+		ExampleBotID:     strings.TrimSpace(os.Getenv("KEEL_EXAMPLE_BOT_ID")),
+		ExampleInterval:  envDuration("KEEL_EXAMPLE_INTERVAL", 0),
+	}
+}
+
+// envSubagentOptions parses the sub-agent mode's environment settings once.
+func envSubagentOptions() (*int, *int, error) {
+	depth, err := parseSubagentMaxDepth(os.Getenv("KEEL_SUBAGENT_MAX_DEPTH"))
+	if err != nil {
+		return nil, nil, fmt.Errorf("KEEL_SUBAGENT_MAX_DEPTH: %w", err)
+	}
+	children, err := parseSubagentMaxChildren(os.Getenv("KEEL_SUBAGENT_MAX_CHILDREN"))
+	if err != nil {
+		return nil, nil, fmt.Errorf("KEEL_SUBAGENT_MAX_CHILDREN: %w", err)
+	}
+	return depth, children, nil
+}
+
+// runServeCmd runs the single-project server. Only the project/global config
+// path is selectable from the CLI; storage, auth, tenant, MCP and module
+// topology come from the layered config.
 func runServeCmd(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("keel serve", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	var (
-		addr             = fs.String("addr", envOr("KEEL_SERVE_ADDR", defaultServeAddr), "listen address")
-		dsn              = fs.String("dsn", os.Getenv("KEEL_DSN"), "PostgreSQL DSN")
-		webDir           = fs.String("web-dir", defaultWebDir(), "static web build directory")
-		casDir           = fs.String("cas", os.Getenv("KEEL_CAS_DIR"), "content-addressed store directory (large originals)")
-		oarJournalDir    = fs.String("oar-journal-dir", os.Getenv("KEEL_OAR_JOURNAL_DIR"), "OAR record journal directory (session-<ref>.ndjson); empty answers 501 on the external projection route")
-		tenantRaw        = fs.String("tenant", os.Getenv("KEEL_SERVE_TENANT"), "tenant UUID the server acts as")
-		authRaw          = fs.String("auth", envOr("KEEL_AUTH", string(authModeRequired)), "authentication mode: required|local-only|off")
-		insecure         = fs.Bool("insecure", envBool("KEEL_INSECURE"), "allow auth=off (loopback only)")
-		runs             = fs.Int("runs", envInt("KEEL_RUNS", 64), "max concurrent agent runs")
-		noWorker         = fs.Bool("no-worker", false, "do not start the agent worker (API-only process)")
-		noAutoDB         = fs.Bool("no-auto-db", envBool("KEEL_NO_AUTO_DB"), "do not auto-initialize a local PostgreSQL cluster when KEEL_DSN is unset")
-		model            = fs.String("model", os.Getenv("KEEL_MODEL"), "model id")
-		provider         = fs.String("provider", os.Getenv("KEEL_PROVIDER"), "provider name")
-		baseURL          = fs.String("base-url", os.Getenv("KEEL_BASE_URL"), "provider base URL")
-		protocol         = fs.String("protocol", os.Getenv("KEEL_PROTOCOL"), "provider protocol")
-		apiKey           = fs.String("api-key", os.Getenv("KEEL_API_KEY"), "provider API key")
-		prompt           = fs.String("system-prompt", envOr("KEEL_SYSTEM_PROMPT", ""), "system prompt override")
-		skills           = fs.String("skills-roots", os.Getenv("KEEL_SKILLS_ROOTS"), "OS path list of skill roots")
-		skillsRoot       = fs.String("skills-root", defaultSkillsRoot(), "managed skill library root ($KEEL_HOME/skills)")
-		skillsSourceRoot = fs.String("skills-source-root", os.Getenv("KEEL_SKILLS_SOURCE_ROOT"), "managed subscription root (default <skills-root>/sources)")
-		loadoutID        = fs.String("loadout-id", envOr("KEEL_LOADOUT_ID", ""), "loadout id")
-		loadoutRev       = fs.Int64("loadout-revision", envInt64("KEEL_LOADOUT_REVISION", 1), "loadout revision")
-		mcpConfig        = fs.String("mcp", os.Getenv("KEEL_MCP_CONFIG"), "global mcp.json path (empty disables MCP)")
-		mcpProject       = fs.String("mcp-project", os.Getenv("KEEL_MCP_PROJECT"), "project mcp.json path")
+		projectRoot = fs.String("project", ".", "project root containing keel.toml (default: current directory)")
+		globalPath  = fs.String("config", "", "global deployment config (default $KEEL_HOME/config.toml or ~/.keel/config.toml)")
+		webDir      = fs.String("web-dir", defaultWebDir(), "static web build directory")
+		casDir      = fs.String("cas", os.Getenv("KEEL_CAS_DIR"), "content-addressed store directory (large originals)")
+		oarJournal  = fs.String("oar-journal-dir", os.Getenv("KEEL_OAR_JOURNAL_DIR"), "OAR record journal directory (session-<ref>.ndjson); empty answers 501 on the external projection route")
+		runs        = fs.Int("runs", envInt("KEEL_RUNS", 64), "max concurrent agent runs")
+		noWorker    = fs.Bool("no-worker", false, "do not start the agent worker (API-only process)")
+		model       = fs.String("model", os.Getenv("KEEL_MODEL"), "model id")
+		provider    = fs.String("provider", os.Getenv("KEEL_PROVIDER"), "provider name")
+		baseURL     = fs.String("base-url", os.Getenv("KEEL_BASE_URL"), "provider base URL")
+		protocol    = fs.String("protocol", os.Getenv("KEEL_PROTOCOL"), "provider protocol")
+		apiKey      = fs.String("api-key", os.Getenv("KEEL_API_KEY"), "provider API key")
+		prompt      = fs.String("system-prompt", envOr("KEEL_SYSTEM_PROMPT", ""), "system prompt override")
+		skills      = fs.String("skills-roots", os.Getenv("KEEL_SKILLS_ROOTS"), "OS path list of skill roots")
+		skillsRoot  = fs.String("skills-root", defaultSkillsRoot(), "managed skill library root ($KEEL_HOME/skills)")
+		skillsSrc   = fs.String("skills-source-root", os.Getenv("KEEL_SKILLS_SOURCE_ROOT"), "managed subscription root (default <skills-root>/sources)")
+		loadoutID   = fs.String("loadout-id", envOr("KEEL_LOADOUT_ID", ""), "loadout id")
+		loadoutRev  = fs.Int64("loadout-revision", envInt64("KEEL_LOADOUT_REVISION", 1), "loadout revision")
 		// modelsConfig carries the tenant models document (providers/rules/selection).
 		modelsConfig = fs.String("models-config", os.Getenv("KEEL_MODELS_CONFIG"), "tenant models document (providers/rules/selection; empty disables provider configuration)")
-		configFile   = fs.String("config-file", defaultConfigFile(), "config.toml path (default $KEEL_HOME/config.toml; missing = empty)")
 		exampleBot   = fs.String("example-bot-id", os.Getenv("KEEL_EXAMPLE_BOT_ID"), "Bot handle the example plugin's triggers fire as (empty: the example plugin declares no trigger)")
 		exampleInt   = fs.Duration("example-interval", envDuration("KEEL_EXAMPLE_INTERVAL", 0), "also register the example plugin's interval trigger (e.g. 5m)")
 		pluginsRoot  = fs.String("plugins-root", defaultPluginsRoot(), "managed plugins directory ($KEEL_HOME/plugins)")
@@ -207,64 +253,44 @@ func runServeCmd(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "keel serve: %v\n", err)
 		return 2
 	}
-	tenantID, err := parseTenant(*tenantRaw)
+	project, err := deploymentconfig.LoadProject(*projectRoot,
+		deploymentconfig.WithGlobalPath(*globalPath),
+		deploymentconfig.WithEnv(os.LookupEnv),
+	)
 	if err != nil {
 		fmt.Fprintf(stderr, "keel serve: %v\n", err)
-		return 2
+		return 1
 	}
-	mode, err := parseAuthMode(*authRaw)
+	opts := defaultServeOptions()
+	opts, err = applyProjectConfig(opts, project)
 	if err != nil {
 		fmt.Fprintf(stderr, "keel serve: %v\n", err)
-		return 2
+		return 1
 	}
-	dsnValue := strings.TrimSpace(*dsn)
-	if dsnValue == "" {
-		if *noAutoDB {
-			fmt.Fprintln(stderr, "keel serve: KEEL_DSN (or --dsn) is required; --no-auto-db/KEEL_NO_AUTO_DB disables the local development cluster")
-			return 2
-		}
-		autoDSN, dir, err := ensureAutoDevDB(stderr)
-		if err != nil {
-			fmt.Fprintf(stderr, "keel serve: %v\n", err)
-			return 1
-		}
-		fmt.Fprintf(stderr, "keel serve: no KEEL_DSN, using the local development database at %s\n", dir)
-		dsnValue = autoDSN
-	}
+	opts.WebDir = *webDir
+	opts.CASDir = *casDir
+	opts.OARJournalDir = *oarJournal
+	opts.Runs = *runs
+	opts.NoWorker = *noWorker
+	opts.Model = *model
+	opts.Provider = *provider
+	opts.BaseURL = *baseURL
+	opts.Protocol = *protocol
+	opts.APIKey = *apiKey
+	opts.SystemPrompt = *prompt
+	opts.SkillsRoots = splitPaths(*skills)
+	opts.SkillsRoot = *skillsRoot
+	opts.SkillsSourceRoot = *skillsSrc
+	opts.LoadoutID = *loadoutID
+	opts.LoadoutRevision = *loadoutRev
+	opts.ModelsConfig = *modelsConfig
+	opts.PluginsRoot = *pluginsRoot
+	opts.ExampleBotID = strings.TrimSpace(*exampleBot)
+	opts.ExampleInterval = *exampleInt
+	opts.SubagentMaxDepth = subagentMaxDepth
+	opts.SubagentMaxChildren = subagentMaxChildren
 	log := slog.New(logsafe.New(slog.NewJSONHandler(stdout, &slog.HandlerOptions{Level: slog.LevelInfo})))
-	opts := serveOptions{
-		Addr:                *addr,
-		DSN:                 dsnValue,
-		WebDir:              *webDir,
-		CASDir:              *casDir,
-		OARJournalDir:       *oarJournalDir,
-		TenantID:            tenantID,
-		AuthMode:            mode,
-		Insecure:            *insecure,
-		Runs:                *runs,
-		NoWorker:            *noWorker,
-		Model:               *model,
-		Provider:            *provider,
-		BaseURL:             *baseURL,
-		Protocol:            *protocol,
-		APIKey:              *apiKey,
-		SystemPrompt:        *prompt,
-		SkillsRoots:         splitPaths(*skills),
-		SkillsRoot:          *skillsRoot,
-		SkillsSourceRoot:    *skillsSourceRoot,
-		LoadoutID:           *loadoutID,
-		LoadoutRevision:     *loadoutRev,
-		MCPConfig:           *mcpConfig,
-		MCPProject:          *mcpProject,
-		ModelsConfig:        *modelsConfig,
-		ConfigFile:          *configFile,
-		PluginsRoot:         *pluginsRoot,
-		ExampleBotID:        strings.TrimSpace(*exampleBot),
-		ExampleInterval:     *exampleInt,
-		SubagentMaxDepth:    subagentMaxDepth,
-		SubagentMaxChildren: subagentMaxChildren,
-		Log:                 log,
-	}
+	opts.Log = log
 	if err := runServe(context.Background(), opts); err != nil {
 		log.Error("keel serve failed", "err", err)
 		return 1
@@ -272,23 +298,44 @@ func runServeCmd(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-// defaultConfigFile resolves the config.toml path: KEEL_CONFIG_FILE wins, then
-// $KEEL_HOME/config.toml, then ~/.keel/config.toml. The file is optional: a
-// missing path is an empty configuration, while an invalid file fails startup.
-func defaultConfigFile() string {
-	if path := strings.TrimSpace(os.Getenv("KEEL_CONFIG_FILE")); path != "" {
-		return path
+// applyProjectConfig maps the effective layered config onto serve options.
+// Storage/auth/tenant/listener/assembly/MCP are config-only sources; a zero
+// DSN is left for runServe's typed storage error.
+func applyProjectConfig(opts serveOptions, project *deploymentconfig.Project) (serveOptions, error) {
+	if project == nil {
+		return opts, errors.New("project config is required")
 	}
-	home := os.Getenv("KEEL_HOME")
-	if home == "" {
-		if dir, err := os.UserHomeDir(); err == nil {
-			home = filepath.Join(dir, ".keel")
+	config := project.Config
+	if config.Server.Addr != "" {
+		opts.Addr = config.Server.Addr
+	}
+	opts.AuthMode = authMode(config.Server.Auth)
+	opts.Insecure = config.Server.Insecure
+	if tenant := strings.TrimSpace(config.Server.Tenant); tenant != "" {
+		parsed, err := uuid.Parse(tenant)
+		if err != nil {
+			return opts, fmt.Errorf("server.tenant %q is not a UUID", tenant)
 		}
+		opts.TenantID = parsed
 	}
-	if home == "" {
-		return ""
+	switch config.Storage.Backend {
+	case "":
+		// No storage section: runServe reports the typed configuration error.
+	case deploymentconfig.StoragePostgres:
+		opts.Backend = store.BackendPostgres
+		opts.DSN = project.Secrets.DSN
+	case deploymentconfig.StorageSQLite:
+		opts.Backend = store.BackendSQLite
+		opts.DSN = config.Storage.SQLiteControl
+		opts.SQLiteTenantDir = config.Storage.SQLiteTenantDir
+	default:
+		return opts, fmt.Errorf("storage.backend %q is not supported", config.Storage.Backend)
 	}
-	return filepath.Join(home, "config.toml")
+	opts.DisableRLS = config.Storage.DisableRLS
+	opts.ConfigFile = config.Assembly.File
+	opts.MCPConfig = config.MCP.Config
+	opts.MCPProject = config.MCP.Project
+	return opts, nil
 }
 
 // defaultPluginsRoot resolves the managed plugins root: KEEL_PLUGINS_ROOT wins,

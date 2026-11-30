@@ -255,15 +255,34 @@ func TestAdminStoreHonoursNoAutoDB(t *testing.T) {
 	}
 }
 
-func TestServeNoAutoDBWithoutDSN(t *testing.T) {
+func TestServeRejectsLegacyTopologyFlags(t *testing.T) {
 	t.Setenv("KEEL_DSN", "")
-	t.Setenv("KEEL_NO_AUTO_DB", "")
 	var stdout, stderr bytes.Buffer
-	code := runServeCmd([]string{"--no-auto-db", "--tenant", "11111111-2222-3333-4444-555555555555"}, &stdout, &stderr)
-	if code != 2 {
-		t.Fatalf("serve --no-auto-db exit = %d; want 2", code)
+	for _, flag := range []string{
+		"--dsn", "--tenant", "--auth", "--store", "--config-file", "--addr", "--insecure", "--no-auto-db", "--mcp",
+	} {
+		stdout.Reset()
+		stderr.Reset()
+		code := runServeCmd([]string{flag, "value"}, &stdout, &stderr)
+		if code != 2 {
+			t.Fatalf("serve %s exit = %d; want 2 (unknown flag)", flag, code)
+		}
+		if !strings.Contains(stderr.String(), "flag provided but not defined") {
+			t.Fatalf("serve %s stderr = %q; want an unknown-flag error", flag, stderr.String())
+		}
 	}
-	if !strings.Contains(stderr.String(), "--no-auto-db") {
-		t.Fatalf("stderr = %q; want the opt-out hint", stderr.String())
+}
+
+func TestServeIgnoresLegacyDSNEnvironment(t *testing.T) {
+	t.Setenv("KEEL_DSN", "postgres://legacy.invalid/keel")
+	root := t.TempDir()
+	global := filepath.Join(t.TempDir(), "config.toml")
+	var stdout, stderr bytes.Buffer
+	code := runServeCmd([]string{"--project", root, "--config", global}, &stdout, &stderr)
+	if code == 0 {
+		t.Fatal("serve without a storage config unexpectedly started")
+	}
+	if !strings.Contains(stderr.String(), "storage is not configured") && !strings.Contains(stdout.String(), "storage is not configured") {
+		t.Fatalf("serve used the legacy KEEL_DSN instead of the layered config: stdout=%q stderr=%q", stdout.String(), stderr.String())
 	}
 }

@@ -80,12 +80,23 @@ import (
 	usagewiring "github.com/jixoai/keel/internal/usage"
 )
 
-// serveOptions is the resolved `keel serve` configuration (flags + environment).
+// serveOptions is the resolved `keel serve` configuration (layered deployment
+// config plus operational flags).
 type serveOptions struct {
-	Addr   string
-	DSN    string
-	WebDir string
-	CASDir string
+	Addr string
+	// Backend selects the storage dialect. Empty infers it from the DSN scheme;
+	// SQLite is rejected by the current serve graph with a typed error.
+	Backend store.Backend
+	DSN     string
+	// SQLiteTenantDir is the per-tenant SQLite directory (backend=sqlite).
+	SQLiteTenantDir string
+	// DisableRLS skips the PostgreSQL row-level-security migration.
+	DisableRLS bool
+	// NoSignal leaves signal handling to the caller (an in-process daemon
+	// project runtime must not install its own handler).
+	NoSignal bool
+	WebDir   string
+	CASDir   string
 	// OARJournalDir is the directory of the OAR record journals
 	// (session-<ref>.ndjson). The external-run projection route reads it; empty
 	// leaves that route answering 501 oar_not_wired (a deployment without OAR
@@ -311,7 +322,7 @@ func runServe(parent context.Context, opts serveOptions) error {
 		log = slog.Default()
 	}
 	if opts.DSN == "" {
-		return errors.New("KEEL_DSN (or --dsn) is required; for a local cluster without Docker run keel db start")
+		return errors.New("storage is not configured: set storage.dsn_env (PostgreSQL) or storage.sqlite_control (SQLite) in the project config")
 	}
 	if opts.Addr == "" {
 		opts.Addr = defaultServeAddr
@@ -335,7 +346,7 @@ func runServe(parent context.Context, opts serveOptions) error {
 		return err
 	}
 	if opts.AuthMode == authModeRequired && opts.TenantID == uuid.Nil {
-		return errors.New("KEEL_SERVE_TENANT is required for auth=required")
+		return errors.New("server.tenant is required for auth=required")
 	}
 	if opts.AuthMode.usesLocalAdmin() && opts.TenantID == uuid.Nil {
 		opts.TenantID = localTenantID
@@ -352,16 +363,23 @@ func runServe(parent context.Context, opts serveOptions) error {
 		opts.SuperagentWorkerTools = newSuperagentToolBackend()
 	}
 
-	ctx, stop := signal.NotifyContext(parent, os.Interrupt, syscall.SIGTERM)
+	ctx, stop := context.WithCancel(parent)
 	defer stop()
+	if !opts.NoSignal {
+		signalCtx, signalStop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+		defer signalStop()
+		ctx = signalCtx
+	}
 
 	st, err := store.Open(ctx, store.Config{
-		DSN:     opts.DSN,
-		Backend: store.BackendPostgres,
+		DSN:             opts.DSN,
+		Backend:         opts.Backend,
+		SQLiteTenantDir: opts.SQLiteTenantDir,
 		// A cluster that forbids CREATE ROLE (a managed service) has to provision
-		// the tenant role out of band; KEEL_RLS=off is the explicit switch for
-		// that deployment. The default is on, because RLS is the schema contract.
-		DisableRLS: strings.EqualFold(strings.TrimSpace(os.Getenv("KEEL_RLS")), "off"),
+		// the tenant role out of band; storage.disable_rls=true is the explicit
+		// switch for that deployment. The default is on, because RLS is the schema
+		// contract.
+		DisableRLS: opts.DisableRLS,
 		// An upgrade from the deployment-level plugin inventory adopts those rows
 		// into the serving tenant (one process = one tenant).
 		PluginTenant: opts.TenantID,

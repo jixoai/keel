@@ -148,11 +148,11 @@ func TestTUIResolutionAndMissingArtifact(t *testing.T) {
 }
 
 func TestServeConfigValidation(t *testing.T) {
-	if err := runServe(context.Background(), serveOptions{}); err == nil || !strings.Contains(err.Error(), "KEEL_DSN") {
-		t.Fatalf("missing dsn: %v", err)
+	if err := runServe(context.Background(), serveOptions{}); err == nil || !strings.Contains(err.Error(), "storage is not configured") {
+		t.Fatalf("missing storage: %v", err)
 	}
 	err := runServe(context.Background(), serveOptions{DSN: "postgres://ignored", AuthMode: authModeRequired})
-	if err == nil || !strings.Contains(err.Error(), "KEEL_SERVE_TENANT") {
+	if err == nil || !strings.Contains(err.Error(), "server.tenant") {
 		t.Fatalf("required auth without tenant: %v", err)
 	}
 	// local-only and off may not bind a public interface.
@@ -164,12 +164,12 @@ func TestServeConfigValidation(t *testing.T) {
 			t.Fatalf("%s on 0.0.0.0: %v", mode, err)
 		}
 	}
-	// off needs the explicit unsafe flag.
+	// off needs the explicit config acknowledgement.
 	err = runServe(context.Background(), serveOptions{
 		DSN: "postgres://ignored", Addr: "127.0.0.1:13750", AuthMode: authModeOff,
 	})
-	if err == nil || !strings.Contains(err.Error(), "--insecure") {
-		t.Fatalf("off without --insecure: %v", err)
+	if err == nil || !strings.Contains(err.Error(), "server.insecure") {
+		t.Fatalf("off without server.insecure: %v", err)
 	}
 }
 

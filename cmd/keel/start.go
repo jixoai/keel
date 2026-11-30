@@ -5,10 +5,12 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
@@ -19,6 +21,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/jixoai/keel/internal/logsafe"
 )
 
 // runDefaultCmd is what a double-click (or a bare `keel`) does: on Windows it
@@ -45,9 +49,10 @@ func runStartCmd(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("keel start", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	var (
-		addr   = fs.String("addr", envOr("KEEL_SERVE_ADDR", "127.0.0.1:13750"), "listen address")
-		dsn    = fs.String("dsn", os.Getenv("KEEL_DSN"), "PostgreSQL DSN (default: the bundled local cluster)")
-		noOpen = fs.Bool("no-open", false, "do not open the browser")
+		addr     = fs.String("addr", envOr("KEEL_SERVE_ADDR", "127.0.0.1:13750"), "listen address")
+		dsn      = fs.String("dsn", os.Getenv("KEEL_DSN"), "PostgreSQL DSN (default: the bundled local cluster)")
+		noOpen   = fs.Bool("no-open", false, "do not open the browser")
+		noAutoDB = fs.Bool("no-auto-db", envBool("KEEL_NO_AUTO_DB"), "do not auto-initialize a local PostgreSQL cluster when no DSN is set")
 	)
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -62,23 +67,61 @@ func runStartCmd(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "keel start: this build has no bundled PostgreSQL; using the local PostgreSQL on PATH")
 	}
 
+	dsnValue := strings.TrimSpace(*dsn)
+	if dsnValue == "" {
+		if *noAutoDB {
+			fmt.Fprintln(stderr, "keel start: no DSN is set and --no-auto-db/KEEL_NO_AUTO_DB disables the local development cluster")
+			return 2
+		}
+		autoDSN, dir, err := ensureAutoDevDB(stderr)
+		if err != nil {
+			fmt.Fprintf(stderr, "keel start: %v\n", err)
+			return 1
+		}
+		fmt.Fprintf(stderr, "keel start: no DSN, using the local development database at %s\n", dir)
+		dsnValue = autoDSN
+	}
+
 	tenant, err := localTenant()
 	if err != nil {
 		fmt.Fprintf(stderr, "keel start: %v\n", err)
 		return 1
 	}
+	tenantID, err := uuid.Parse(tenant)
+	if err != nil {
+		fmt.Fprintf(stderr, "keel start: local tenant %q is not a UUID\n", tenant)
+		return 1
+	}
 
-	serveArgs := []string{"--addr", *addr, "--auth", "local-only", "--tenant", tenant}
+	opts := defaultServeOptions()
+	depth, children, err := envSubagentOptions()
+	if err != nil {
+		fmt.Fprintf(stderr, "keel start: %v\n", err)
+		return 2
+	}
+	opts.SubagentMaxDepth = depth
+	opts.SubagentMaxChildren = children
+	opts.Addr = *addr
+	opts.DSN = dsnValue
+	opts.TenantID = tenantID
+	opts.AuthMode = authModeLocalOnly
+	// keel start is the local bundled-product path, not a layered project.
+	// The assembly document is opt-in: ~/.keel/config.toml is the global
+	// deployment config in the layered model, so it is no longer an implicit
+	// assembly default.
+	opts.ConfigFile = strings.TrimSpace(os.Getenv("KEEL_CONFIG_FILE"))
 	if web := bundledWebDir(); web != "" {
-		serveArgs = append(serveArgs, "--web-dir", web)
+		opts.WebDir = web
 	}
-	if strings.TrimSpace(*dsn) != "" {
-		serveArgs = append(serveArgs, "--dsn", *dsn)
-	}
+	opts.Log = slog.New(logsafe.New(slog.NewJSONHandler(stdout, &slog.HandlerOptions{Level: slog.LevelInfo})))
 	if !*noOpen {
 		go openWhenReady(*addr, stderr)
 	}
-	return runServeCmd(serveArgs, stdout, stderr)
+	if err := runServe(context.Background(), opts); err != nil {
+		opts.Log.Error("keel start failed", "err", err)
+		return 1
+	}
+	return 0
 }
 
 // localTenant keeps one UUID per installation so the local-only product has a

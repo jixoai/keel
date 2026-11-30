@@ -79,7 +79,7 @@ func (m authMode) usesLocalAdmin() bool { return m == authModeLocalOnly || m == 
 // actual listener afterwards (validateListener).
 func validateAuthBinding(mode authMode, insecure bool, addr string) error {
 	if mode == authModeOff && !insecure {
-		return errors.New("auth=off requires the explicit --insecure flag (loopback only, never expose it)")
+		return errors.New("auth=off requires server.insecure = true (loopback only, never expose it)")
 	}
 	if !mode.usesLocalAdmin() {
 		return nil
