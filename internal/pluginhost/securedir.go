@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"runtime"
 )
 
@@ -30,6 +31,19 @@ func ensureSecureDir(path string) error {
 	}
 	if runtime.GOOS != "windows" && info.Mode().Perm()&0o077 != 0 {
 		return fmt.Errorf("%w: %s has mode %04o, want 0700 or stricter", ErrUnsafeStateDir, path, info.Mode().Perm())
+	}
+	parent := filepath.Dir(path)
+	if parent != path {
+		parentInfo, err := os.Lstat(parent)
+		if err != nil {
+			return fmt.Errorf("pluginhost: inspect state dir parent %s: %w", parent, err)
+		}
+		if parentInfo.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("%w: parent %s is a symlink", ErrUnsafeStateDir, parent)
+		}
+		if runtime.GOOS != "windows" && parentInfo.Mode().Perm()&0o022 != 0 {
+			return fmt.Errorf("%w: parent %s is group/world-writable", ErrUnsafeStateDir, parent)
+		}
 	}
 	return checkDirOwner(info)
 }

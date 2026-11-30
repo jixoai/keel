@@ -211,7 +211,7 @@ func TestValidManifests(t *testing.T) {
 			ID:         "keel.compat",
 			Version:    "2.0.0-rc.1+build.7",
 			Runtime:    pluginregistry.RuntimeProcess,
-			Executable: "keel-compat-plugin",
+			Executable: "/opt/keel/keel-compat-plugin",
 			Args:       []string{"serve", "--flag="},
 		},
 	}
@@ -284,11 +284,11 @@ func TestRegistryIsConcurrentSafe(t *testing.T) {
 	}
 }
 
-func TestProcessExecutableMayBeRelative(t *testing.T) {
+func TestProcessExecutableMustBeAbsolute(t *testing.T) {
 	manifest := processManifest()
 	manifest.Executable = "bin/keel-board-plugin"
-	if err := manifest.Validate(); err != nil {
-		t.Fatalf("relative executable: %v", err)
+	if err := manifest.Validate(); !errors.Is(err, pluginregistry.ErrInvalidManifest) {
+		t.Fatalf("relative executable = %v, want ErrInvalidManifest", err)
 	}
 }
 
@@ -354,5 +354,28 @@ func TestValidateIDRejectsWindowsHostileNames(t *testing.T) {
 		if err := pluginregistry.ValidateID(id); err != nil {
 			t.Fatalf("ValidateID(%q) = %v", id, err)
 		}
+	}
+}
+
+func TestCapabilityImplementationsMayShareACapability(t *testing.T) {
+	sqlite := pluginregistry.Manifest{
+		ID: "keel.storage.sqlite", Version: "1.0.0", Runtime: pluginregistry.RuntimeInProc,
+		Capabilities: []string{"storage"}, Implementation: "sqlite",
+	}
+	postgres := pluginregistry.Manifest{
+		ID: "keel.storage.postgres", Version: "1.0.0", Runtime: pluginregistry.RuntimeInProc,
+		Capabilities: []string{"storage"}, Implementation: "postgres",
+	}
+	registry, err := pluginregistry.New(sqlite, postgres)
+	if err != nil {
+		t.Fatalf("alternative storage implementations: %v", err)
+	}
+	if registry.Len() != 2 {
+		t.Fatalf("len = %d", registry.Len())
+	}
+	duplicate := postgres
+	duplicate.ID = "keel.storage.postgres.duplicate"
+	if err := registry.Register(duplicate); !errors.Is(err, pluginregistry.ErrDuplicateCapability) {
+		t.Fatalf("duplicate implementation = %v, want ErrDuplicateCapability", err)
 	}
 }

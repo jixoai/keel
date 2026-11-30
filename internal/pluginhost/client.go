@@ -61,7 +61,70 @@ type Result struct {
 // Session is the dial-only kernel handle for a process plugin. It has no
 // Stop/Shutdown: process ownership belongs to the daemon's Supervisor, and a
 // kernel shutdown must close its session, never stop the plugin.
-type Session = Client
+type Session struct {
+	client *Client
+}
+
+// Call sends one request through the session.
+func (s *Session) Call(ctx context.Context, method string, params any, opts CallOptions) (Result, error) {
+	if s == nil || s.client == nil {
+		return Result{}, ErrClosed
+	}
+	return s.client.Call(ctx, method, params, opts)
+}
+
+// Resolve asks the plugin for the stored outcome of method+key.
+func (s *Session) Resolve(ctx context.Context, method, key string) (Result, bool, error) {
+	if s == nil || s.client == nil {
+		return Result{}, false, ErrClosed
+	}
+	return s.client.Resolve(ctx, method, key)
+}
+
+// Health performs a protocol health request.
+func (s *Session) Health(ctx context.Context) error {
+	if s == nil || s.client == nil {
+		return ErrClosed
+	}
+	return s.client.Health(ctx)
+}
+
+// Handshake returns the verified plugin identity.
+func (s *Session) Handshake() Handshake {
+	if s == nil || s.client == nil {
+		return Handshake{}
+	}
+	return s.client.Handshake()
+}
+
+// PID returns the plugin process id from the handshake.
+func (s *Session) PID() int {
+	if s == nil || s.client == nil {
+		return 0
+	}
+	return s.client.PID()
+}
+
+// RunID returns the per-launch nonce from the handshake.
+func (s *Session) RunID() string {
+	if s == nil || s.client == nil {
+		return ""
+	}
+	return s.client.RunID()
+}
+
+// Closed reports whether the session was closed or broken.
+func (s *Session) Closed() bool {
+	return s == nil || s.client == nil || s.client.Closed()
+}
+
+// Close detaches this kernel from the plugin. It never stops the process.
+func (s *Session) Close() error {
+	if s == nil || s.client == nil {
+		return nil
+	}
+	return s.client.Close()
+}
 
 // Client is one connection to a process plugin. Calls are serialized on the
 // connection; concurrent callers wait context-aware for the in-flight call.
@@ -126,7 +189,11 @@ func Dial(ctx context.Context, manifest pluginregistry.Manifest, endpoint Endpoi
 
 // DialSession is the named dial-only entry point for kernel code.
 func DialSession(ctx context.Context, manifest pluginregistry.Manifest, endpoint Endpoint, opts DialOptions) (*Session, error) {
-	return Dial(ctx, manifest, endpoint, opts)
+	client, err := Dial(ctx, manifest, endpoint, opts)
+	if err != nil {
+		return nil, err
+	}
+	return &Session{client: client}, nil
 }
 
 // DialPlugin derives the rendezvous/token paths for StateDir+manifest and
@@ -145,7 +212,8 @@ func DialPlugin(ctx context.Context, manifest pluginregistry.Manifest, stateDir 
 	}
 	opts.Token = token
 	opts.ExpectedRunID = record.RunID
-	return Dial(ctx, manifest, record.Endpoint, opts)
+	opts.ExpectedPID = record.PID
+	return DialSession(ctx, manifest, record.Endpoint, opts)
 }
 
 // Handshake returns the verified identity advertised by the plugin.

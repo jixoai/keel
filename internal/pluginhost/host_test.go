@@ -220,7 +220,7 @@ func TestStartRefusesHandshakeMismatch(t *testing.T) {
 			if !errors.As(err, &handshakeErr) || handshakeErr.Field != test.field {
 				t.Fatalf("handshake error = %#v, want field %s", err, test.field)
 			}
-			if status := supervisor.Status(); status.State != pluginhost.StateFailed {
+			if status := supervisor.Status(); status.State != pluginhost.StateFailed || status.Restarts != 0 {
 				t.Fatalf("status = %+v", status)
 			}
 		})
@@ -1023,12 +1023,12 @@ func TestSeparateKernelProcessHotRestart(t *testing.T) {
 	}
 }
 
-func TestNewRejectsRelativeExecutable(t *testing.T) {
+func TestNewRejectsMissingExecutable(t *testing.T) {
 	opts := testOptions(t, func(opts *pluginhost.Options) {
-		opts.Manifest.Executable = "bin/keel-plugin"
+		opts.Manifest.Executable = filepath.Join(t.TempDir(), "missing-plugin")
 	})
 	if _, err := pluginhost.New(opts); !errors.Is(err, pluginhost.ErrInvalidExecutable) {
-		t.Fatalf("relative executable = %v, want ErrInvalidExecutable", err)
+		t.Fatalf("missing executable = %v, want ErrInvalidExecutable", err)
 	}
 }
 
@@ -1128,5 +1128,483 @@ func TestRepeatedSessionsDoNotLeakKernelDescriptors(t *testing.T) {
 	}
 	if len(after) > len(before)+4 {
 		t.Fatalf("descriptor count grew from %d to %d after closed sessions", len(before), len(after))
+	}
+}
+
+func TestStopAfterDetachReturnsErrDetached(t *testing.T) {
+	opts := testOptions(t, nil)
+	supervisor := startSupervisor(t, opts)
+	pid := supervisor.PID()
+	if err := supervisor.Detach(); err != nil {
+		t.Fatalf("detach: %v", err)
+	}
+	t.Cleanup(func() {
+		if pluginhost.ProcessAlive(pid) {
+			_ = pluginhost.KillProcess(pid)
+		}
+	})
+	ctx, cancel := callContext(t)
+	defer cancel()
+	if err := supervisor.Stop(ctx); !errors.Is(err, pluginhost.ErrDetached) {
+		t.Fatalf("stop after detach = %v, want ErrDetached", err)
+	}
+	if status := supervisor.Status(); status.State != pluginhost.StateDetached {
+		t.Fatalf("status after detached stop = %+v", status)
+	}
+	if !pluginhost.ProcessAlive(pid) {
+		t.Fatal("detached stop killed the process")
+	}
+}
+
+func TestAttachedStopWaitsForPidDeathAndAllowsNewStart(t *testing.T) {
+	opts := testOptions(t, func(opts *pluginhost.Options) {
+		opts.StopTimeout = 2 * time.Second
+	})
+	owner := startSupervisor(t, opts)
+	pid := owner.PID()
+	if err := owner.Detach(); err != nil {
+		t.Fatalf("detach: %v", err)
+	}
+	ctx, cancel := callContext(t)
+	defer cancel()
+	attached, err := pluginhost.Attach(ctx, opts)
+	if err != nil {
+		t.Fatalf("attach: %v", err)
+	}
+	t.Cleanup(func() {
+		_ = attached.Stop(context.Background())
+		if pluginhost.ProcessAlive(pid) {
+			_ = pluginhost.KillProcess(pid)
+		}
+	})
+
+	callDone := make(chan error, 1)
+	go func() {
+		_, err := attached.Call(context.Background(), "sleep_short", nil, pluginhost.CallOptions{Key: "short-key"})
+		callDone <- err
+	}()
+	time.Sleep(30 * time.Millisecond)
+
+	stopCtx, stopCancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer stopCancel()
+	if err := attached.Stop(stopCtx); err != nil {
+		t.Fatalf("attached stop: %v", err)
+	}
+	if pluginhost.ProcessAlive(pid) {
+		t.Fatalf("attached stop returned success while pid %d is alive", pid)
+	}
+	status := attached.Status()
+	if status.State != pluginhost.StateStopped || status.PID != 0 {
+		t.Fatalf("status after successful attached stop = %+v", status)
+	}
+	select {
+	case <-callDone:
+	case <-time.After(2 * time.Second):
+		t.Fatal("in-flight attached call did not settle")
+	}
+
+	next, err := pluginhost.New(opts)
+	if err != nil {
+		t.Fatalf("new after attached stop: %v", err)
+	}
+	t.Cleanup(func() {
+		_ = next.Stop(context.Background())
+	})
+	startCtx, startCancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer startCancel()
+	if err := next.Start(startCtx); err != nil {
+		t.Fatalf("start after attached stop: %v", err)
+	}
+	if next.PID() == pid {
+		t.Fatalf("new process reused old pid %d", pid)
+	}
+	if pluginhost.ProcessAlive(pid) {
+		t.Fatalf("old pid %d is alive after a new start", pid)
+	}
+	if err := next.Health(startCtx); err != nil {
+		t.Fatalf("new process health: %v", err)
+	}
+}
+
+func TestAttachedStopReportsProcessAliveWhenHandlerDrains(t *testing.T) {
+	opts := testOptions(t, func(opts *pluginhost.Options) {
+		opts.StopTimeout = 250 * time.Millisecond
+		opts.CallTimeout = 10 * time.Second
+	})
+	owner := startSupervisor(t, opts)
+	pid := owner.PID()
+	if err := owner.Detach(); err != nil {
+		t.Fatalf("detach: %v", err)
+	}
+	ctx, cancel := callContext(t)
+	defer cancel()
+	attached, err := pluginhost.Attach(ctx, opts)
+	if err != nil {
+		t.Fatalf("attach: %v", err)
+	}
+	t.Cleanup(func() {
+		if pluginhost.ProcessAlive(pid) {
+			_ = pluginhost.KillProcess(pid)
+		}
+	})
+
+	session, err := pluginhost.DialPlugin(ctx, opts.Manifest, opts.StateDir, pluginhost.DialOptions{})
+	if err != nil {
+		t.Fatalf("dial hung session: %v", err)
+	}
+	t.Cleanup(func() { _ = session.Close() })
+	go func() {
+		_, _ = session.Call(context.Background(), "hang", nil, pluginhost.CallOptions{Key: "drain-key"})
+	}()
+	time.Sleep(100 * time.Millisecond)
+
+	stopCtx, stopCancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer stopCancel()
+	if err := attached.Stop(stopCtx); !errors.Is(err, pluginhost.ErrProcessAlive) {
+		t.Fatalf("attached stop with draining handler = %v, want ErrProcessAlive", err)
+	}
+	status := attached.Status()
+	if status.State != pluginhost.StateFailed || status.PID != pid || status.Endpoint.IsZero() {
+		t.Fatalf("status after failed attached stop = %+v", status)
+	}
+	if !pluginhost.ProcessAlive(pid) {
+		t.Fatal("failed attached stop reported a dead process")
+	}
+
+	// The lock was abandoned: a new Start must get past ownership and refuse
+	// with ErrProcessAlive rather than launching a second process.
+	second, err := pluginhost.New(opts)
+	if err != nil {
+		t.Fatalf("new second supervisor: %v", err)
+	}
+	t.Cleanup(func() { _ = second.Stop(context.Background()) })
+	secondCtx, secondCancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer secondCancel()
+	if err := second.Start(secondCtx); !errors.Is(err, pluginhost.ErrProcessAlive) {
+		t.Fatalf("second start = %v, want ErrProcessAlive", err)
+	}
+	if pluginhost.ProcessAlive(pid) == false {
+		t.Fatal("old process disappeared without a kill")
+	}
+
+	if err := pluginhost.KillProcess(pid); err != nil {
+		t.Fatalf("kill retained pid: %v", err)
+	}
+	waitFor(t, 5*time.Second, "old pid death", func() bool { return !pluginhost.ProcessAlive(pid) })
+
+	recovered, err := pluginhost.New(opts)
+	if err != nil {
+		t.Fatalf("new recovered supervisor: %v", err)
+	}
+	t.Cleanup(func() { _ = recovered.Stop(context.Background()) })
+	recoverCtx, recoverCancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer recoverCancel()
+	if err := recovered.Start(recoverCtx); err != nil {
+		t.Fatalf("start after kill: %v", err)
+	}
+	if recovered.PID() == pid {
+		t.Fatalf("recovered start reused old pid %d", pid)
+	}
+	if err := recovered.Health(recoverCtx); err != nil {
+		t.Fatalf("recovered health: %v", err)
+	}
+}
+
+func TestAttachedStopReportsProcessAliveWhenClientGateIsHeld(t *testing.T) {
+	opts := testOptions(t, func(opts *pluginhost.Options) {
+		opts.StopTimeout = 250 * time.Millisecond
+		opts.CallTimeout = 10 * time.Second
+	})
+	owner := startSupervisor(t, opts)
+	pid := owner.PID()
+	if err := owner.Detach(); err != nil {
+		t.Fatalf("detach: %v", err)
+	}
+	ctx, cancel := callContext(t)
+	defer cancel()
+	attached, err := pluginhost.Attach(ctx, opts)
+	if err != nil {
+		t.Fatalf("attach: %v", err)
+	}
+	t.Cleanup(func() {
+		if pluginhost.ProcessAlive(pid) {
+			_ = pluginhost.KillProcess(pid)
+		}
+	})
+
+	callDone := make(chan error, 1)
+	go func() {
+		_, err := attached.Call(context.Background(), "hang", nil, pluginhost.CallOptions{Key: "gate-key"})
+		callDone <- err
+	}()
+	time.Sleep(100 * time.Millisecond)
+
+	stopCtx, stopCancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer stopCancel()
+	if err := attached.Stop(stopCtx); !errors.Is(err, pluginhost.ErrProcessAlive) {
+		t.Fatalf("attached stop with held client gate = %v, want ErrProcessAlive", err)
+	}
+	if !pluginhost.ProcessAlive(pid) {
+		t.Fatal("failed attached stop reported a dead process")
+	}
+
+	// Endpoint is still listening because shutdown could not be delivered.
+	// The abandoned lock lets a new owner Attach to the same PID.
+	recovered, err := pluginhost.Attach(ctx, opts)
+	if err != nil {
+		t.Fatalf("attach after failed attached stop: %v", err)
+	}
+	t.Cleanup(func() {
+		_ = recovered.Stop(context.Background())
+	})
+	if recovered.PID() != pid {
+		t.Fatalf("recovered pid = %d, want %d", recovered.PID(), pid)
+	}
+	if err := pluginhost.KillProcess(pid); err != nil {
+		t.Fatalf("kill retained pid: %v", err)
+	}
+	waitFor(t, 5*time.Second, "pid death after kill", func() bool { return !pluginhost.ProcessAlive(pid) })
+	recoverCtx, recoverCancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer recoverCancel()
+	if err := recovered.Stop(recoverCtx); err != nil {
+		t.Fatalf("stop recovered supervisor after kill: %v", err)
+	}
+	select {
+	case <-callDone:
+	case <-time.After(2 * time.Second):
+		t.Fatal("held-gate call did not settle")
+	}
+}
+
+func TestOversizedResultIsUnknownBeforeSave(t *testing.T) {
+	opts := testOptions(t, nil)
+	supervisor := startSupervisor(t, opts)
+	ctx, cancel := callContext(t)
+	defer cancel()
+
+	result, err := supervisor.Call(ctx, "huge", nil, pluginhost.CallOptions{Key: "huge-key"})
+	if !errors.Is(err, pluginhost.ErrOutcomeUnknown) {
+		t.Fatalf("huge call = %v, want ErrOutcomeUnknown", err)
+	}
+	if result.Key != "huge-key" {
+		t.Fatalf("huge result identity = %+v", result)
+	}
+	resolved, found, err := supervisor.Resolve(ctx, "huge", "huge-key")
+	if !found {
+		t.Fatalf("oversized outcome was not recorded as unknown: %+v, %v", resolved, err)
+	}
+	if !errors.Is(err, pluginhost.ErrOutcomeUnknown) {
+		t.Fatalf("resolve oversized outcome = %v, want ErrOutcomeUnknown", err)
+	}
+	if err := supervisor.Health(ctx); err != nil {
+		t.Fatalf("plugin health after oversized result: %v", err)
+	}
+}
+
+func TestTwoConnectionsSameKeyExecuteOnce(t *testing.T) {
+	opts := testOptions(t, nil)
+	supervisor := startSupervisor(t, opts)
+	ctx, cancel := callContext(t)
+	defer cancel()
+
+	first, err := pluginhost.DialPlugin(ctx, opts.Manifest, opts.StateDir, pluginhost.DialOptions{})
+	if err != nil {
+		t.Fatalf("first session: %v", err)
+	}
+	defer first.Close()
+	second, err := pluginhost.DialPlugin(ctx, opts.Manifest, opts.StateDir, pluginhost.DialOptions{})
+	if err != nil {
+		t.Fatalf("second session: %v", err)
+	}
+	defer second.Close()
+
+	type response struct {
+		result pluginhost.Result
+		err    error
+	}
+	responses := make(chan response, 2)
+	for _, session := range []*pluginhost.Session{first, second} {
+		go func(session *pluginhost.Session) {
+			result, err := session.Call(ctx, "increment", nil, pluginhost.CallOptions{Key: "two-conn-key"})
+			responses <- response{result: result, err: err}
+		}(session)
+	}
+	duplicates := 0
+	var data string
+	for index := 0; index < 2; index++ {
+		outcome := <-responses
+		if outcome.err != nil {
+			t.Fatalf("same-key call: %v", outcome.err)
+		}
+		if data == "" {
+			data = string(outcome.result.Data)
+		} else if string(outcome.result.Data) != data {
+			t.Fatalf("same-key data changed: %s vs %s", outcome.result.Data, data)
+		}
+		if outcome.result.Duplicate {
+			duplicates++
+		}
+	}
+	if duplicates != 1 {
+		t.Fatalf("duplicates = %d, want 1", duplicates)
+	}
+	calls := mustCall(t, supervisor, "calls", "two-conn-calls")
+	if string(calls.Data) != `{"count":1}` {
+		t.Fatalf("handler executions = %s, want one", calls.Data)
+	}
+}
+
+func TestOutputReopensAfterKernelCloseAcrossRestart(t *testing.T) {
+	logPath := filepath.Join(t.TempDir(), "plugin.log")
+	logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	if err != nil {
+		t.Fatalf("open plugin log: %v", err)
+	}
+	opts := testOptions(t, func(opts *pluginhost.Options) {
+		opts.Output = logFile
+		opts.Restart = pluginhost.RestartOnFailure
+		opts.RestartBackoff = 20 * time.Millisecond
+		opts.MaxRestarts = 2
+	})
+	supervisor := startSupervisor(t, opts)
+	oldPID := supervisor.PID()
+	if err := logFile.Close(); err != nil {
+		t.Fatalf("close kernel-side log handle: %v", err)
+	}
+	ctx, cancel := callContext(t)
+	defer cancel()
+	if _, err := supervisor.Call(ctx, "log", nil, pluginhost.CallOptions{Key: "log-before-crash"}); err != nil {
+		t.Fatalf("log before crash: %v", err)
+	}
+	if _, err := supervisor.Call(ctx, "exit", nil, pluginhost.CallOptions{Key: "output-exit"}); !errors.Is(err, pluginhost.ErrOutcomeUnknown) {
+		t.Fatalf("exit call = %v, want ErrOutcomeUnknown", err)
+	}
+	waitFor(t, 5*time.Second, "output restart", func() bool {
+		status := supervisor.Status()
+		return status.State == pluginhost.StateReady && status.PID != 0 && status.PID != oldPID
+	})
+	if _, err := supervisor.Call(ctx, "log", nil, pluginhost.CallOptions{Key: "log-after-restart"}); err != nil {
+		t.Fatalf("log after restart with a reopened output: %v", err)
+	}
+	if err := supervisor.Health(ctx); err != nil {
+		t.Fatalf("health after output restart: %v", err)
+	}
+}
+
+func TestAttachDoesNotRequireExecutable(t *testing.T) {
+	opts := testOptions(t, nil)
+	owner := startSupervisor(t, opts)
+	pid := owner.PID()
+	if err := owner.Detach(); err != nil {
+		t.Fatalf("detach: %v", err)
+	}
+	attachedOpts := opts
+	attachedOpts.Manifest.Executable = filepath.Join(t.TempDir(), "missing-plugin-binary")
+	ctx, cancel := callContext(t)
+	defer cancel()
+	attached, err := pluginhost.Attach(ctx, attachedOpts)
+	if err != nil {
+		t.Fatalf("attach without a local executable: %v", err)
+	}
+	t.Cleanup(func() {
+		_ = attached.Stop(context.Background())
+	})
+	if attached.PID() != pid {
+		t.Fatalf("attached pid = %d, want %d", attached.PID(), pid)
+	}
+	if err := attached.Health(ctx); err != nil {
+		t.Fatalf("attached health: %v", err)
+	}
+}
+
+func TestExecutableChangeIsRejected(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX executable-mode fixture")
+	}
+	path := filepath.Join(t.TempDir(), "plugin.sh")
+	if err := os.WriteFile(path, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatalf("write executable: %v", err)
+	}
+	if err := os.Chmod(path, 0o755); err != nil {
+		t.Fatalf("chmod executable: %v", err)
+	}
+	opts := testOptions(t, func(opts *pluginhost.Options) {
+		opts.Manifest.Executable = path
+		opts.Manifest.Args = nil
+	})
+	supervisor, err := pluginhost.New(opts)
+	if err != nil {
+		t.Fatalf("new supervisor: %v", err)
+	}
+	t.Cleanup(func() { _ = supervisor.Stop(context.Background()) })
+	if err := os.WriteFile(path, []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
+		t.Fatalf("replace executable: %v", err)
+	}
+	ctx, cancel := callContext(t)
+	defer cancel()
+	if err := supervisor.Start(ctx); !errors.Is(err, pluginhost.ErrExecutableChanged) {
+		t.Fatalf("start after executable change = %v, want ErrExecutableChanged", err)
+	}
+	if status := supervisor.Status(); status.State != pluginhost.StateFailed {
+		t.Fatalf("status after executable change = %+v", status)
+	}
+}
+
+func TestNewRejectsWritableStateDirParent(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX parent-mode check")
+	}
+	looseParent := filepath.Join(t.TempDir(), "loose-parent")
+	if err := os.Mkdir(looseParent, 0o777); err != nil {
+		t.Fatalf("mkdir loose parent: %v", err)
+	}
+	if err := os.Chmod(looseParent, 0o777); err != nil {
+		t.Fatalf("chmod loose parent: %v", err)
+	}
+	stateDir := filepath.Join(looseParent, "state")
+	if err := os.Mkdir(stateDir, 0o700); err != nil {
+		t.Fatalf("mkdir state: %v", err)
+	}
+	if err := os.Chmod(stateDir, 0o700); err != nil {
+		t.Fatalf("chmod state: %v", err)
+	}
+	opts := testOptions(t, func(opts *pluginhost.Options) {
+		opts.StateDir = stateDir
+	})
+	if _, err := pluginhost.New(opts); !errors.Is(err, pluginhost.ErrUnsafeStateDir) {
+		t.Fatalf("writable parent = %v, want ErrUnsafeStateDir", err)
+	}
+}
+
+func TestTokenSymlinkIsRefused(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("O_NOFOLLOW fixture")
+	}
+	opts := testOptions(t, nil)
+	supervisor := startSupervisor(t, opts)
+	tokenPath, err := pluginhost.TokenFile(opts.StateDir, opts.Manifest.ID)
+	if err != nil {
+		t.Fatalf("token path: %v", err)
+	}
+	target := filepath.Join(t.TempDir(), "token-target")
+	if err := os.WriteFile(target, []byte("redirected-token\n"), 0o600); err != nil {
+		t.Fatalf("write token target: %v", err)
+	}
+	if err := os.Remove(tokenPath); err != nil {
+		t.Fatalf("remove token: %v", err)
+	}
+	if err := os.Symlink(target, tokenPath); err != nil {
+		t.Fatalf("symlink token: %v", err)
+	}
+	if _, err := pluginhost.ReadPluginToken(opts.StateDir, opts.Manifest.ID); err == nil {
+		t.Fatal("ReadPluginToken followed a symlink")
+	}
+	ctx, cancel := callContext(t)
+	defer cancel()
+	if _, err := pluginhost.DialPlugin(ctx, opts.Manifest, opts.StateDir, pluginhost.DialOptions{}); err == nil {
+		t.Fatal("DialPlugin followed a token symlink")
+	}
+	if err := supervisor.Health(ctx); err != nil {
+		t.Fatalf("owner health after token symlink: %v", err)
 	}
 }

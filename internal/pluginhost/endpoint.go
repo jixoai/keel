@@ -78,6 +78,7 @@ func (e Endpoint) Validate() error {
 type rendezvousRecord struct {
 	Endpoint Endpoint `json:"endpoint"`
 	RunID    string   `json:"run_id"`
+	PID      int      `json:"pid"`
 }
 
 func pluginDir(stateDir, pluginID string) string {
@@ -157,7 +158,7 @@ func ReadPluginToken(stateDir, pluginID string) (string, error) {
 }
 
 func readRendezvousRecord(path string) (rendezvousRecord, error) {
-	data, err := os.ReadFile(path)
+	data, err := readFileNoSymlink(path)
 	if err != nil {
 		return rendezvousRecord{}, fmt.Errorf("pluginhost: read rendezvous: %w", err)
 	}
@@ -171,17 +172,23 @@ func readRendezvousRecord(path string) (rendezvousRecord, error) {
 	if record.RunID == "" {
 		return rendezvousRecord{}, errors.New("pluginhost: rendezvous has no run id")
 	}
+	if record.PID <= 0 {
+		return rendezvousRecord{}, errors.New("pluginhost: rendezvous has no process id")
+	}
 	return record, nil
 }
 
-func writeRendezvous(path string, endpoint Endpoint, runID string) error {
+func writeRendezvous(path string, endpoint Endpoint, runID string, pid int) error {
 	if err := endpoint.Validate(); err != nil {
 		return err
 	}
 	if runID == "" {
 		return errors.New("pluginhost: rendezvous needs a run id")
 	}
-	data, err := json.Marshal(rendezvousRecord{Endpoint: endpoint, RunID: runID})
+	if pid <= 0 {
+		return errors.New("pluginhost: rendezvous needs a process id")
+	}
+	data, err := json.Marshal(rendezvousRecord{Endpoint: endpoint, RunID: runID, PID: pid})
 	if err != nil {
 		return fmt.Errorf("pluginhost: encode rendezvous: %w", err)
 	}
@@ -264,7 +271,7 @@ func writeToken(path, token string) error {
 }
 
 func readToken(path string) (string, error) {
-	data, err := os.ReadFile(path)
+	data, err := readFileNoSymlink(path)
 	if err != nil {
 		return "", fmt.Errorf("pluginhost: read token: %w", err)
 	}
@@ -323,9 +330,9 @@ func writeFileAtomic(path string, data []byte, perm os.FileMode) error {
 	return nil
 }
 
-func removeRendezvousIfCurrent(path string, endpoint Endpoint, runID string) {
+func removeRendezvousIfCurrent(path string, endpoint Endpoint, runID string, pid int) {
 	record, err := readRendezvousRecord(path)
-	if err != nil || record.Endpoint != endpoint || record.RunID != runID {
+	if err != nil || record.Endpoint != endpoint || record.RunID != runID || record.PID != pid {
 		return
 	}
 	_ = os.Remove(path)

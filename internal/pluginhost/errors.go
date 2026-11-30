@@ -60,6 +60,16 @@ var (
 	// ErrInvalidExecutable rejects a process-plugin executable that is not an
 	// absolute, existing, executable regular file.
 	ErrInvalidExecutable = errors.New("pluginhost: plugin executable is not a runnable absolute file")
+	// ErrProcessAlive means Stop could not prove the attached plugin process
+	// died. The PID/endpoint are retained and the ownership lock is released so
+	// a new owner can Attach and kill by PID.
+	ErrProcessAlive = errors.New("pluginhost: plugin process is still alive")
+	// ErrDetached means Stop was called after Detach; Detach is a handoff, not
+	// a stop, and the caller no longer owns the process.
+	ErrDetached = errors.New("pluginhost: supervisor was detached")
+	// ErrExecutableChanged means the executable bytes changed between
+	// validation and launch (a TOCTOU check).
+	ErrExecutableChanged = errors.New("pluginhost: plugin executable changed since validation")
 )
 
 // IdempotencyConflictError carries the key and the conflicting call identity.

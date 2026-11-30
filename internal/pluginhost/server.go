@@ -59,6 +59,9 @@ func validateStoredResult(stored StoredResult) string {
 	if stored.Result != nil && !json.Valid(stored.Result) {
 		return "stored outcome has invalid JSON"
 	}
+	if len(stored.Result) > MaxFrameBytes {
+		return "stored outcome is too large"
+	}
 	if len(stored.Error) > MaxErrorMessageBytes {
 		return "stored outcome error is too long"
 	}
@@ -148,22 +151,26 @@ type ServerOptions struct {
 	RunID string
 	// Handler is required and may be called concurrently for different keys.
 	Handler Handler
-	// Idempotency is the plugin's durable outcome store. Nil means calls are
-	// executed on every retry and Resolve is unavailable.
+	// Idempotency is the plugin's durable outcome store. It is required for a
+	// process plugin: without it an interrupted call could be re-executed.
 	Idempotency IdempotencyStore
 	// Token is the expected handshake secret. Defaults to KEEL_PLUGIN_TOKEN.
 	Token string
 	// RendezvousPath is where the resolved endpoint is published. Defaults to
 	// KEEL_PLUGIN_RENDEZVOUS.
 	RendezvousPath string
-	// HandshakeTimeout bounds the first frame. Default 5s.
+	// HandshakeTimeout bounds the pre-auth first frame; it is the pre-auth idle
+	// deadline. Default 5s.
 	HandshakeTimeout time.Duration
 	// IdleTimeout closes an authenticated connection that goes quiet for this
 	// long. Default 5m.
 	IdleTimeout time.Duration
 	// WriteTimeout bounds one response write. Default 30s.
 	WriteTimeout time.Duration
-	// MaxConnections caps concurrent authenticated/serving connections.
+	// StoreTimeout bounds one idempotency Save on a background context.
+	// Default 5s.
+	StoreTimeout time.Duration
+	// MaxConnections caps concurrent connections before authentication.
 	// Default 8.
 	MaxConnections int
 	// AllowNoAuth disables the token check. It exists for standalone plugin
@@ -185,7 +192,7 @@ func Serve(ctx context.Context, opts ServerOptions) error {
 		return err
 	}
 	server.listener = listener
-	if err := writeRendezvous(server.rendezvous, endpoint, server.runID); err != nil {
+	if err := writeRendezvous(server.rendezvous, endpoint, server.runID, os.Getpid()); err != nil {
 		_ = listener.Close()
 		if socketPath != "" {
 			_ = os.Remove(socketPath)
@@ -197,7 +204,7 @@ func Serve(ctx context.Context, opts ServerOptions) error {
 		if socketPath != "" {
 			_ = removeSocketIfStale(socketPath)
 		}
-		removeRendezvousIfCurrent(server.rendezvous, endpoint, server.runID)
+		removeRendezvousIfCurrent(server.rendezvous, endpoint, server.runID, os.Getpid())
 	}()
 
 	go func() {
@@ -254,6 +261,7 @@ type server struct {
 	handshakeTimeout time.Duration
 	idleTimeout      time.Duration
 	writeTimeout     time.Duration
+	storeTimeout     time.Duration
 	maxConnections   int
 	logger           *slog.Logger
 
@@ -314,6 +322,9 @@ func newServer(ctx context.Context, opts ServerOptions) (*server, error) {
 	if opts.Handler == nil {
 		return nil, errors.New("pluginhost: a plugin handler is required")
 	}
+	if opts.Idempotency == nil {
+		return nil, errors.New("pluginhost: a process plugin requires an idempotency store")
+	}
 	handshakeTimeout := opts.HandshakeTimeout
 	if handshakeTimeout <= 0 {
 		handshakeTimeout = defaultHandshakeTimeout
@@ -325,6 +336,10 @@ func newServer(ctx context.Context, opts ServerOptions) (*server, error) {
 	writeTimeout := opts.WriteTimeout
 	if writeTimeout <= 0 {
 		writeTimeout = 30 * time.Second
+	}
+	storeTimeout := opts.StoreTimeout
+	if storeTimeout <= 0 {
+		storeTimeout = 5 * time.Second
 	}
 	maxConnections := opts.MaxConnections
 	if maxConnections <= 0 {
@@ -349,6 +364,7 @@ func newServer(ctx context.Context, opts ServerOptions) (*server, error) {
 		handshakeTimeout: handshakeTimeout,
 		idleTimeout:      idleTimeout,
 		writeTimeout:     writeTimeout,
+		storeTimeout:     storeTimeout,
 		maxConnections:   maxConnections,
 		logger:           logger,
 		conns:            make(map[net.Conn]struct{}),
@@ -478,7 +494,7 @@ func (s *server) handleCall(writer *bufio.Writer, request wireRequest) error {
 		return s.writeCallResult(writer, request, statusError, nil, "idempotency key is too long", true, false)
 	}
 	if request.Key == "" || s.store == nil {
-		outcome := s.executeCall(request)
+		outcome := s.fitOutcome(request, s.executeCall(request))
 		if outcome.abort {
 			return ErrAbort
 		}
@@ -513,12 +529,12 @@ func (s *server) callWithStore(request wireRequest) callOutcome {
 		if stored.Fingerprint == "" || stored.Fingerprint != fingerprint {
 			return callOutcome{status: statusConflict, message: conflictMessage(request.Key, request.Method, stored.Method)}
 		}
-		return callOutcome{
+		return s.fitOutcome(request, callOutcome{
 			status: stored.Status, result: cloneRaw(stored.Result), message: stored.Error, duplicate: true,
-		}
+		})
 	}
 
-	outcome := s.executeCall(request)
+	outcome := s.fitOutcome(request, s.executeCall(request))
 	if outcome.abort {
 		return outcome
 	}
@@ -529,8 +545,37 @@ func (s *server) callWithStore(request wireRequest) callOutcome {
 		Result:      cloneRaw(outcome.result),
 		Error:       truncateMessage(outcome.message),
 	}
-	if err := s.store.Save(s.ctx, request.Key, record); err != nil {
+	saveCtx, cancel := context.WithTimeout(context.Background(), s.storeTimeout)
+	defer cancel()
+	if err := s.store.Save(saveCtx, request.Key, record); err != nil {
 		return callOutcome{status: statusUnknown, message: "idempotency save failed: " + truncateMessage(err.Error())}
+	}
+	return outcome
+}
+
+// fitOutcome refuses a reply that would exceed the frame limit before it is
+// saved or written. The handler may have completed, so the truthful status is
+// unknown, not success.
+func (s *server) fitOutcome(request wireRequest, outcome callOutcome) callOutcome {
+	if outcome.abort {
+		return outcome
+	}
+	if len(outcome.result) > MaxFrameBytes {
+		return callOutcome{status: statusUnknown, message: "response exceeds protocol frame limit"}
+	}
+	response := wireResponse{
+		Protocol:  ProtocolVersion,
+		Kind:      kindResult,
+		RequestID: request.ID,
+		Key:       request.Key,
+		Status:    outcome.status,
+		Result:    cloneRaw(outcome.result),
+		Error:     truncateMessage(outcome.message),
+		Duplicate: outcome.duplicate,
+	}
+	encoded, err := json.Marshal(response)
+	if err != nil || len(encoded)+1 > MaxFrameBytes {
+		return callOutcome{status: statusUnknown, message: "response exceeds protocol frame limit"}
 	}
 	return outcome
 }
@@ -591,7 +636,10 @@ func (s *server) handleResolve(writer *bufio.Writer, request wireRequest) error 
 	if stored.Method == "" || stored.Method != request.Method {
 		return s.writeCallResult(writer, request, statusConflict, nil, conflictMessage(request.Key, request.Method, stored.Method), true, false)
 	}
-	return s.writeCallResult(writer, request, stored.Status, stored.Result, stored.Error, true, true)
+	outcome := s.fitOutcome(request, callOutcome{
+		status: stored.Status, result: cloneRaw(stored.Result), message: stored.Error, duplicate: true,
+	})
+	return s.writeCallResult(writer, request, outcome.status, outcome.result, outcome.message, true, outcome.duplicate)
 }
 
 func conflictMessage(key, method, storedMethod string) string {

@@ -76,6 +76,15 @@ func TestHelperPluginProcess(t *testing.T) {
 		case "hang":
 			time.Sleep(time.Hour)
 			return nil, nil
+		case "sleep_short":
+			time.Sleep(150 * time.Millisecond)
+			return json.RawMessage(`{"slept":true}`), nil
+		case "huge":
+			payload, err := json.Marshal(strings.Repeat("x", pluginhost.MaxFrameBytes))
+			if err != nil {
+				return nil, err
+			}
+			return payload, nil
 		case "exit":
 			code := 7
 			if raw := os.Getenv("KEEL_PLUGIN_TEST_EXIT_CODE"); raw != "" {

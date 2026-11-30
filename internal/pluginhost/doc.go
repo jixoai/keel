@@ -13,12 +13,19 @@
 //
 // Ownership is split. A daemon-owned Supervisor starts/locks/supervises the
 // process, restarts it according to RestartPolicy, and is the only side allowed
-// to Stop it. A kernel process uses a dial-only Session (DialSession/DialPlugin);
-// a kernel shutdown closes its sessions and never calls Stop. On a kernel-only
-// restart the plugin process keeps listening, the new kernel dials again, and
-// the daemon Supervisor is untouched. Supervisor.Detach exists for an owner that
-// must hand the process to a new owner: it disarms monitor/restart and releases
-// the ownership lock without stopping or deleting the plugin.
+// to Stop it. A kernel process uses a distinct dial-only Session
+// (DialSession/DialPlugin); a kernel shutdown closes its sessions and never
+// calls Stop. On a kernel-only restart the plugin process keeps listening, the
+// new kernel dials again, and the daemon Supervisor is untouched.
+// Supervisor.Detach exists for an owner that must hand the process to a new
+// owner: it disarms monitor/restart and releases the ownership lock without
+// stopping or deleting the plugin. Stop after Detach returns ErrDetached.
+//
+// An attached Stop succeeds only when both the endpoint disappears and the
+// handshake PID is dead. A draining or hung handler can keep the PID alive
+// after the listener closes; Stop then returns ErrProcessAlive, retains
+// Status().PID/Endpoint, and releases the lock so the daemon can Attach or call
+// KillProcess(pid) and wait for ProcessAlive to become false.
 //
 // Transport is a Unix domain socket on Unix and a loopback (127.0.0.1) TCP
 // listener on Windows. The endpoint is published in a 0600 rendezvous file that
@@ -28,12 +35,14 @@
 // the Supervisor for the plugin's owned lifetime, so concurrent Starts or
 // Attaches have one winner and cleanup can verify it still owns the files.
 //
-// Every handshake carries a per-launch random token, compared in constant time;
-// the token is rotated on every restart. The token is defense in depth, not an
-// OS peer-credential check: a same-UID process that can read the state directory
-// or the child environment can also call the plugin. A daemon-owned Supervisor
-// may pass a durable regular *os.File for plugin logs; arbitrary io.Writers and
-// pipes are refused so a kernel exit cannot deliver EPIPE to a surviving plugin.
+// Every handshake carries a per-launch random token and run id, compared in
+// constant time; the token is rotated on every restart. The token is defense in
+// depth, not an OS peer-credential check: a same-UID process that can read the
+// state directory or the child environment can also call the plugin. A
+// daemon-owned Supervisor may pass a durable regular *os.File for plugin logs;
+// arbitrary io.Writers and pipes are refused so a kernel exit cannot deliver
+// EPIPE to a surviving plugin. The file is reopened by path for each launch, so
+// closing the kernel-side handle does not break a restart.
 //
 // The protocol is newline-delimited JSON, one in-flight request per connection.
 // Every call carries a client-generated request id and an idempotency key. The
@@ -56,5 +65,6 @@
 // SO_PEERCRED/getpeereid; Windows has a loopback-TCP listener plus token and
 // leaves ACL/security-descriptor enforcement to the installer (chmod is not an
 // ACL); Unix Stop kills the plugin's process group, Windows kills the direct
-// child; fd-leak and peer-credential tests are not part of this slice.
+// child; there is no autonomous keepalive ping (idle connections close and the
+// next call reconnects); fd-leak coverage is Unix-side only.
 package pluginhost

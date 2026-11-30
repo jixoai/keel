@@ -11,6 +11,11 @@
 // artifact downloads) is a separate concern that may copy files; it must never
 // call a loader.
 //
+// Process-plugin executables are absolute paths; PATH lookup is not part of the
+// contract. A capability may be provided by alternative implementations (for
+// example sqlite/postgres for "storage") only when Manifest.Implementation
+// differs; two providers with the same capability and implementation collide.
+//
 // A plugin declares one of two runtimes:
 //
 //   - inproc:  the code is linked into the kernel and restarts with it.
@@ -94,9 +99,15 @@ type Manifest struct {
 	// Capabilities are the service names the plugin exposes. The handshake
 	// must report exactly this set.
 	Capabilities []string
-	// Executable is the process-plugin command. It may be an absolute path or
-	// a name resolved through PATH by os/exec; it must not be a shared object.
+	// Executable is the process-plugin command. It MUST be absolute: PATH
+	// lookup is not part of the plugin contract, and a supervisor re-verifies
+	// the file identity before launch. It must not be a shared object.
 	Executable string
+	// Implementation distinguishes alternative providers of one capability
+	// (for example sqlite and postgres for "storage"). Empty means the sole or
+	// default implementation; two plugins may share a capability only when
+	// their implementation names differ.
+	Implementation string
 	// Args are passed to Executable verbatim.
 	Args []string
 }
@@ -104,6 +115,9 @@ type Manifest struct {
 // Validate checks one manifest without consulting the filesystem.
 func (m Manifest) Validate() error {
 	if err := ValidateIdentity(m.ID, m.Version, m.Capabilities); err != nil {
+		return err
+	}
+	if err := ValidateImplementation(m.Implementation); err != nil {
 		return err
 	}
 	switch m.Runtime {
@@ -117,6 +131,9 @@ func (m Manifest) Validate() error {
 		}
 		if m.Executable != strings.TrimSpace(m.Executable) {
 			return invalid("plugin %q executable has surrounding whitespace", m.ID)
+		}
+		if !filepath.IsAbs(m.Executable) {
+			return invalid("plugin %q executable %q must be absolute; PATH lookup is not part of the contract", m.ID, m.Executable)
 		}
 		if strings.IndexByte(m.Executable, 0) >= 0 {
 			return invalid("plugin %q executable contains a NUL byte", m.ID)
@@ -146,6 +163,14 @@ func ValidateIdentity(id, version string, capabilities []string) error {
 		return err
 	}
 	return validateCapabilities(capabilities)
+}
+
+// ValidateImplementation checks the optional alternative-implementation token.
+func ValidateImplementation(implementation string) error {
+	if implementation == "" {
+		return nil
+	}
+	return validateCapabilityName(implementation, "implementation")
 }
 
 // RefuseDynamicLoad returns ErrRuntimeCodeLoading when path names a shared
@@ -206,12 +231,16 @@ func (r *Registry) Register(manifest Manifest) error {
 		return fmt.Errorf("%w: %q collides case-insensitively with %q", ErrDuplicateID, stored.ID, existing)
 	}
 	for _, capability := range stored.Capabilities {
-		if owner, ok := r.capabilities[capability]; ok && owner != stored.ID {
-			return fmt.Errorf("%w: %q is claimed by both %q and %q", ErrDuplicateCapability, capability, owner, stored.ID)
+		key := capabilityKey(capability, stored.Implementation)
+		if owner, ok := r.capabilities[key]; ok && owner != stored.ID {
+			if stored.Implementation == "" {
+				return fmt.Errorf("%w: %q is claimed by both %q and %q", ErrDuplicateCapability, capability, owner, stored.ID)
+			}
+			return fmt.Errorf("%w: %q (implementation %q) is claimed by both %q and %q", ErrDuplicateCapability, capability, stored.Implementation, owner, stored.ID)
 		}
 	}
 	for _, capability := range stored.Capabilities {
-		r.capabilities[capability] = stored.ID
+		r.capabilities[capabilityKey(capability, stored.Implementation)] = stored.ID
 	}
 	r.folded[folded] = stored.ID
 	r.byID[stored.ID] = stored
@@ -386,25 +415,8 @@ func validVersionIdentifiers(text string) bool {
 func validateCapabilities(capabilities []string) error {
 	seen := make(map[string]struct{}, len(capabilities))
 	for _, capability := range capabilities {
-		if capability == "" {
-			return invalid("capability name is empty")
-		}
-		if capability != strings.TrimSpace(capability) {
-			return invalid("capability %q has surrounding whitespace", capability)
-		}
-		if len(capability) > MaxCapabilityLength {
-			return invalid("capability %q is longer than %d bytes", capability, MaxCapabilityLength)
-		}
-		for i := 0; i < len(capability); i++ {
-			c := capability[i]
-			if i == 0 && !asciiAlphaNumeric(c) {
-				return invalid("capability %q must start with a letter or digit", capability)
-			}
-			switch {
-			case asciiAlphaNumeric(c), c == '.', c == '-', c == '_', c == ':':
-			default:
-				return invalid("capability %q contains %q; allowed characters are letters, digits, '.', '-', '_' and ':'", capability, rune(c))
-			}
+		if err := validateCapabilityName(capability, "capability"); err != nil {
+			return err
 		}
 		if _, duplicate := seen[capability]; duplicate {
 			return invalid("capability %q is declared twice", capability)
@@ -412,6 +424,34 @@ func validateCapabilities(capabilities []string) error {
 		seen[capability] = struct{}{}
 	}
 	return nil
+}
+
+func validateCapabilityName(name, kind string) error {
+	if name == "" {
+		return invalid("%s name is empty", kind)
+	}
+	if name != strings.TrimSpace(name) {
+		return invalid("%s %q has surrounding whitespace", kind, name)
+	}
+	if len(name) > MaxCapabilityLength {
+		return invalid("%s %q is longer than %d bytes", kind, name, MaxCapabilityLength)
+	}
+	for i := 0; i < len(name); i++ {
+		c := name[i]
+		if i == 0 && !asciiAlphaNumeric(c) {
+			return invalid("%s %q must start with a letter or digit", kind, name)
+		}
+		switch {
+		case asciiAlphaNumeric(c), c == '.', c == '-', c == '_', c == ':':
+		default:
+			return invalid("%s %q contains %q; allowed characters are letters, digits, '.', '-', '_' and ':'", kind, name, rune(c))
+		}
+	}
+	return nil
+}
+
+func capabilityKey(capability, implementation string) string {
+	return capability + "\x00" + implementation
 }
 
 func asciiAlphaNumeric(c byte) bool {
