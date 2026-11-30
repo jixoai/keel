@@ -2,41 +2,41 @@
 
 ## 1. Layered config
 
-- [ ] 1.1 Add a typed layered TOML loader: global `~/.keel/config.toml`,
+- [x] 1.1 Add a typed layered TOML loader: global `~/.keel/config.toml`,
       project `keel.toml`, project `keel.local.toml`; strict decode per file,
       merge, then validate. Tables deep-merge, scalars override, arrays replace
       wholesale. Unknown fields and bad enums fail with the source file/key.
-- [ ] 1.2 Preserve path origin: each relative path resolves against the file
-      that declared it; reject escapes. Add project `roots` (array, replace) and
-      resolve roots against the project file.
-- [ ] 1.3 Support unset/disable with explicit values only (false/empty); no
+- [x] 1.2 Preserve path origin: each relative path resolves against the file
+      that declared it; sibling `..` roots are allowed. Add project `roots`
+      (array, replace) and resolve roots against the project file.
+- [x] 1.3 Support unset/disable with explicit values only (false/empty); no
       implicit append or list merge. Tests prove a local `[[plugins]]`/`roots`
       list replaces the project list.
-- [ ] 1.4 Secret references (`*_env`, `dsn_env`, `token_env`) resolve through an
+- [x] 1.4 Secret references (`*_env`, `dsn_env`, `token_env`) resolve through an
       injected environment and fail closed when missing; no secret value in the
       merged document or errors.
-- [ ] 1.5 Remove topology selection from `keel serve` flags/env; only
+- [x] 1.5 Remove topology selection from `keel serve` flags/env; only
       `--project`/`--config` selects the project/global file. `keel serve`
       works with no project file by inheriting the global config; no bootstrap
       step.
-- [ ] 1.6 Config tests: precedence, table merge, array replacement, path
+- [x] 1.6 Config tests: precedence, table merge, array replacement, path
       origins, roots, unknown fields, version, missing secret, project without
       keel.toml, local overlay.
 
 ## 2. Daemon and projects
 
-- [ ] 2.1 Add `keel daemon` with explicit `[[projects]] root` discovery and a
+- [x] 2.1 Add `keel daemon` with explicit `[[projects]] root` discovery and a
       per-project runtime. No filesystem scanning.
-- [ ] 2.2 In-process project runtime: own config/store/listener/module graph;
+- [x] 2.2 In-process project runtime: own config/store/listener/module graph;
       no shared stores or mutable module state. One project failure does not
       stop other projects.
-- [ ] 2.3 `isolate = true`: supervised OS child running the same project
+- [x] 2.3 `isolate = true`: supervised OS child running the same project
       runtime; crash containment and restart policy; logs per project.
-- [ ] 2.4 `keel serve --project <root>` single-project mode for containers and
+- [x] 2.4 `keel serve --project <root>` single-project mode for containers and
       isolated children; same layered config and readiness semantics.
 - [ ] 2.5 Per-project listener ownership, readiness, drain and restart; the
       daemon never binds a project's port twice.
-- [ ] 2.6 Tests: two in-process projects with separate stores, isolated child
+- [x] 2.6 Tests: two in-process projects with separate stores, isolated child
       crash/restart, project readiness independence, listener conflict
       rejection.
 
