@@ -111,11 +111,14 @@ type sqliteIdentityStore interface {
 	listResourceRelationsForResources(context.Context, uuid.UUID, string, []string, int) (map[string][]ResourceRelation, error)
 
 	// Auth audit, bootstrap and audited lifecycle writes (auth_events.go,
-	// bootstrap.go).
+	// bootstrap.go), plus the bounded audit read projection (audit_reads.go).
 	recordAuthEvent(context.Context, AuthEvent) (int64, error)
 	listAuthEvents(context.Context, uuid.UUID, AuthEventFilter, int) ([]AuthEvent, error)
 	hasSuperAdmin(context.Context) (bool, error)
 	accountMustChangePassword(context.Context, uuid.UUID, uuid.UUID) (bool, error)
+	queryAuditEvents(context.Context, uuid.UUID, AuditReadFilter) (AuditEventPage, error)
+	getAuditEventByID(context.Context, uuid.UUID, int64) (AuditEventRecord, error)
+	auditGrantableGroups(context.Context, uuid.UUID, []string) (map[string][]string, error)
 	createBootstrapToken(context.Context, uuid.UUID, []byte, time.Time, string) (int64, error)
 	ensureBootstrapToken(context.Context, uuid.UUID, []byte, time.Time, string) (bool, error)
 	ensureLiveBootstrapToken(context.Context, uuid.UUID, []byte, time.Time, time.Duration) (bool, error)

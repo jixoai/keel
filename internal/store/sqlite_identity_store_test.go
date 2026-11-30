@@ -10,6 +10,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -706,5 +707,363 @@ func TestSQLiteSessionOwnershipInheritanceAndStaleBotOwner(t *testing.T) {
 	}
 	if err := st.DeleteRole(ctx, tenant, spareRole.ID); err != nil {
 		t.Fatalf("delete unreferenced role: %v", err)
+	}
+}
+
+func TestSQLiteAuditReadProjectionAndFilters(t *testing.T) {
+	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "identity-audit.db"))
+	ctx := context.Background()
+	account, _, _, bot := sqliteIdentityFixture(t, st)
+	tenant := account.TenantID
+
+	group, err := st.CreatePermissionGroup(ctx, PermissionGroupRecord{
+		TenantID: tenant, ID: uuid.New(), Name: "Operators",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.AddPermissionGroupGrant(ctx, tenant, group.ID, "session.read", PermissionScopeTenant); err != nil {
+		t.Fatal(err)
+	}
+	deniedID, err := st.RecordAuthEvent(ctx, AuthEvent{
+		TenantID: tenant, AccountID: &account.ID, ActorAccountID: &account.ID,
+		Kind: AuthEventPermissionDenied, Result: AuthResultDenied,
+		Detail: map[string]any{
+			"bot_id":       bot.ID,
+			"group_id":     group.ID.String(),
+			"required_key": "session.write",
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.RecordAuthEvent(ctx, AuthEvent{
+		TenantID: tenant, Kind: "bot.invoked", Result: AuthResultOK,
+		Detail: map[string]any{"result": "failed", "bot_id": bot.ID},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	page, err := st.QueryAuditEvents(ctx, tenant, AuditReadFilter{Kinds: []string{AuthEventPermissionDenied}})
+	if err != nil || len(page.Events) != 1 {
+		t.Fatalf("audit page = %+v err=%v", page, err)
+	}
+	event := page.Events[0]
+	if event.EventID != deniedID || event.Result != AuthResultDenied {
+		t.Fatalf("audit event = %+v", event)
+	}
+	if event.Actor == nil || event.Actor.DisplayName != "Owner" ||
+		event.Subject == nil || event.Subject.Username != account.Username {
+		t.Fatalf("joined accounts = %+v %+v", event.Actor, event.Subject)
+	}
+	if event.BotName != bot.Name || event.GroupName != group.Name {
+		t.Fatalf("joined objects = bot %q group %q", event.BotName, event.GroupName)
+	}
+	if event.BotOwner == nil || event.BotOwner.ID != account.ID {
+		t.Fatalf("bot owner = %+v", event.BotOwner)
+	}
+
+	if byID, err := st.GetAuditEventByID(ctx, tenant, deniedID); err != nil || byID.EventID != deniedID {
+		t.Fatalf("audit by id = %+v err=%v", byID, err)
+	}
+	if page, err := st.QueryAuditEvents(ctx, tenant, AuditReadFilter{Query: "session.write"}); err != nil || len(page.Events) != 1 {
+		t.Fatalf("audit query filter = %+v err=%v", page, err)
+	}
+	// bot.invoked's effective result is detail.result, not the write result.
+	if page, err := st.QueryAuditEvents(ctx, tenant, AuditReadFilter{Results: []string{"failed"}}); err != nil ||
+		len(page.Events) != 1 || page.Events[0].Kind != "bot.invoked" {
+		t.Fatalf("effective result filter = %+v err=%v", page, err)
+	}
+	groups, err := st.AuditGrantableGroups(ctx, tenant, []string{"session.read", "missing"})
+	if err != nil || len(groups["session.read"]) != 1 || groups["session.read"][0] != group.Name {
+		t.Fatalf("grantable groups = %+v err=%v", groups, err)
+	}
+	firstPage, err := st.QueryAuditEvents(ctx, tenant, AuditReadFilter{Limit: 1})
+	if err != nil || len(firstPage.Events) != 1 || !firstPage.HasMore || firstPage.NextCursor == "" {
+		t.Fatalf("audit first page = %+v err=%v", firstPage, err)
+	}
+	secondPage, err := st.QueryAuditEvents(ctx, tenant, AuditReadFilter{Limit: 1, After: firstPage.NextCursor})
+	if err != nil || len(secondPage.Events) != 1 ||
+		secondPage.Events[0].EventID == firstPage.Events[0].EventID {
+		t.Fatalf("audit second page = %+v err=%v", secondPage, err)
+	}
+
+	// Unknown tenant: the read projection answers PostgreSQL's empty shape.
+	unknown := uuid.New()
+	if page, err := st.QueryAuditEvents(ctx, unknown, AuditReadFilter{}); err != nil || len(page.Events) != 0 {
+		t.Fatalf("unknown tenant page = %+v err=%v", page, err)
+	}
+	if _, err := st.GetAuditEventByID(ctx, unknown, deniedID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("unknown tenant get = %v, want ErrNotFound", err)
+	}
+	if groups, err := st.AuditGrantableGroups(ctx, unknown, []string{"session.read"}); err != nil || len(groups) != 0 {
+		t.Fatalf("unknown tenant groups = %+v err=%v", groups, err)
+	}
+}
+
+func TestSQLiteLiveBootstrapTokenIgnoresMoreThanTwentyUsedTokens(t *testing.T) {
+	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "identity-live-token.db"))
+	ctx := context.Background()
+	tenant := uuid.New()
+	if created, err := st.CreateTenantReport(ctx, tenant, "live-token"); err != nil || !created {
+		t.Fatalf("create tenant: created=%v err=%v", created, err)
+	}
+	liveHash := BotAPIKeyHash("keel_setup_live_" + uuid.NewString())
+	if _, err := st.CreateBootstrapToken(ctx, tenant, liveHash, time.Now().UTC().Add(time.Hour), "test"); err != nil {
+		t.Fatal(err)
+	}
+	// Twenty-five newer tokens are redeemed. The live token is older than the
+	// LIMIT 20 window, so an implementation that filters used rows in Go would
+	// answer false.
+	for i := 0; i < 25; i++ {
+		hash := BotAPIKeyHash(fmt.Sprintf("keel_setup_used_%d_%s", i, uuid.NewString()))
+		id, err := st.CreateBootstrapToken(ctx, tenant, hash, time.Now().UTC().Add(time.Hour), "test")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := st.RecordAuthEvent(ctx, AuthEvent{
+			TenantID: tenant, Kind: AuthEventBootstrapUsed,
+			Detail: map[string]any{"token_event_id": id},
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if live, err := st.LiveBootstrapToken(ctx, tenant, time.Now().UTC()); err != nil || !live {
+		t.Fatalf("live token behind 25 used tokens = %v err=%v, want true", live, err)
+	}
+}
+
+func TestSQLiteListProfilesForAccountRejectsNilAccount(t *testing.T) {
+	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "identity-profile-nil.db"))
+	ctx := context.Background()
+	account, _, _, _ := sqliteIdentityFixture(t, st)
+	if _, err := st.ListProfilesForAccount(ctx, account.TenantID, uuid.Nil, 0); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("nil account list = %v, want ErrInvalid", err)
+	}
+}
+
+func TestSQLiteResetPasswordInputValidationAndTrim(t *testing.T) {
+	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "identity-reset.db"))
+	ctx := context.Background()
+	account, _, _, _ := sqliteIdentityFixture(t, st)
+	tenant := account.TenantID
+
+	if _, err := st.ResetAccountPassword(ctx, tenant, "   ", "hash", "actor"); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("blank username = %v, want ErrInvalid", err)
+	}
+	if _, err := st.ResetAccountPassword(ctx, uuid.Nil, account.Username, "hash", "actor"); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("nil tenant = %v, want ErrInvalid", err)
+	}
+	if _, err := st.ResetAccountPassword(ctx, tenant, account.Username, "   ", "actor"); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("blank hash = %v, want ErrInvalid", err)
+	}
+	if _, err := st.ResetAccountPasswordByID(ctx, tenant, uuid.Nil, "hash", account.ID); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("nil account = %v, want ErrInvalid", err)
+	}
+	if _, err := st.ResetAccountPasswordByID(ctx, tenant, account.ID, "  ", account.ID); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("blank by-id hash = %v, want ErrInvalid", err)
+	}
+	reset, err := st.ResetAccountPassword(ctx, tenant, "  "+account.Username+"  ", "temporary", account.ID.String())
+	if err != nil || reset.ID != account.ID {
+		t.Fatalf("trimmed username reset = %+v err=%v", reset, err)
+	}
+}
+
+func TestSQLiteConstraintViolationsMapToInvalid(t *testing.T) {
+	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "identity-constraints.db"))
+	ctx := context.Background()
+	account, _, _, _ := sqliteIdentityFixture(t, st)
+	tenant := account.TenantID
+
+	checkErr := st.TenantScoped(ctx, tenant, func(tx TenantTx) error {
+		_, err := tx.Exec(ctx,
+			`INSERT INTO accounts (tenant_id, account_id, username, display_name, kind)
+			 VALUES ($1, $2, 'check-robot', 'Check', 'robot')`,
+			tenant.String(), uuid.NewString())
+		return err
+	})
+	if checkErr == nil {
+		t.Fatal("CHECK violation was accepted")
+	}
+	if mapped := identityWriteError("direct check", checkErr); !errors.Is(mapped, ErrInvalid) {
+		t.Fatalf("CHECK error = %v, want ErrInvalid", mapped)
+	}
+
+	notNullErr := st.TenantScoped(ctx, tenant, func(tx TenantTx) error {
+		_, err := tx.Exec(ctx,
+			`INSERT INTO auth_events (tenant_id, kind) VALUES ($1, NULL)`, tenant.String())
+		return err
+	})
+	if notNullErr == nil {
+		t.Fatal("NOT NULL violation was accepted")
+	}
+	if mapped := identityWriteError("direct not null", notNullErr); !errors.Is(mapped, ErrInvalid) {
+		t.Fatalf("NOT NULL error = %v, want ErrInvalid", mapped)
+	}
+}
+
+func TestSQLiteCredentialLookupSpansSecondTenant(t *testing.T) {
+	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "identity-multitenant.db"))
+	ctx := context.Background()
+	tenantA := uuid.MustParse("00000000-0000-0000-0000-000000000001")
+	tenantB := uuid.MustParse("00000000-0000-0000-0000-000000000002")
+	for _, tenant := range []uuid.UUID{tenantA, tenantB} {
+		if created, err := st.CreateTenantReport(ctx, tenant, "multi-"+tenant.String()[:8]); err != nil || !created {
+			t.Fatalf("create tenant %s: created=%v err=%v", tenant, created, err)
+		}
+	}
+	// Initialize A (it sorts first) so the credential scan visits an empty
+	// tenant file before B's.
+	emptyAccount, err := st.CreateAccount(ctx, AccountRecord{
+		TenantID: tenantA, ID: uuid.New(), Username: "empty-" + tenantA.String()[:8],
+		DisplayName: "Empty", Kind: "human",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = emptyAccount
+	account, _, _, bot := sqliteIdentityFixtureForTenant(t, st, tenantB)
+	keyHash := BotAPIKeyHash("keel_bot_multitenant_" + uuid.NewString())
+	if _, err := st.CreateBotAPIKey(ctx, tenantB, uuid.New(), keyHash, "keel_bot_multi", account.ID, bot.ID, "multi"); err != nil {
+		t.Fatal(err)
+	}
+	if key, err := st.LookupBotAPIKey(ctx, keyHash); err != nil || key.TenantID != tenantB {
+		t.Fatalf("bot key lookup = %+v err=%v, want tenant B", key, err)
+	}
+	session, err := st.CreateAuthSession(ctx, AuthSession{
+		TenantID: tenantB, SessionID: uuid.New(), AccountID: account.ID,
+		IssuedAt: time.Now().UTC(), ExpiresAt: time.Now().UTC().Add(time.Hour),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if found, err := st.GetAuthSessionByID(ctx, session.SessionID); err != nil || found.TenantID != tenantB {
+		t.Fatalf("auth session lookup = %+v err=%v, want tenant B", found, err)
+	}
+}
+
+// sqliteIdentityFixtureForTenant builds the identity graph in an explicit
+// tenant, for the multi-tenant credential scan test.
+func sqliteIdentityFixtureForTenant(t *testing.T, st *Store, tenant uuid.UUID) (AccountRecord, RoleRecord, ProfileRecord, BotRecord) {
+	t.Helper()
+	ctx := context.Background()
+	account, err := st.CreateAccount(ctx, AccountRecord{
+		TenantID: tenant, ID: uuid.New(), Username: "owner-" + tenant.String()[:8],
+		DisplayName: "Owner", Kind: "human",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	role, err := st.CreateRole(ctx, RoleRecord{TenantID: tenant, ID: uuid.New(), Name: "Role"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	profile, err := st.CreateProfile(ctx, ProfileRecord{
+		TenantID: tenant, ID: uuid.New(), AccountID: account.ID, RoleID: role.ID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bot, err := st.CreateBot(ctx, BotRecord{
+		TenantID: tenant, ID: "bot-" + tenant.String()[:8], Name: "Bot",
+		ProfileID: profile.ID, ModelKind: "text",
+		DefaultModel: json.RawMessage(`{"providerId":"p","modelId":"m"}`),
+		Harness:      json.RawMessage(`{"tools":[]}`),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return account, role, profile, bot
+}
+
+func TestSQLiteUnknownTenantReadsMatchPostgresEmptyAnswers(t *testing.T) {
+	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "identity-unknown.db"))
+	ctx := context.Background()
+	unknown := uuid.MustParse("00000000-0000-0000-0000-0000000000ff")
+
+	if _, err := st.GetAccount(ctx, unknown, uuid.New()); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("GetAccount = %v, want ErrNotFound", err)
+	}
+	if _, err := st.GetAccountByUsername(ctx, unknown, "nobody"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("GetAccountByUsername = %v, want ErrNotFound", err)
+	}
+	if _, err := st.GetRole(ctx, unknown, uuid.New()); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("GetRole = %v, want ErrNotFound", err)
+	}
+	if _, err := st.GetProfile(ctx, unknown, uuid.New()); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("GetProfile = %v, want ErrNotFound", err)
+	}
+	if _, err := st.GetBot(ctx, unknown, "bot"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("GetBot = %v, want ErrNotFound", err)
+	}
+	if _, err := st.GetTeamBot(ctx, unknown, "team"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("GetTeamBot = %v, want ErrNotFound", err)
+	}
+	if _, err := st.GetPermissionGroup(ctx, unknown, uuid.New()); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("GetPermissionGroup = %v, want ErrNotFound", err)
+	}
+	if _, err := st.GetBotAPIKey(ctx, unknown, uuid.New()); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("GetBotAPIKey = %v, want ErrNotFound", err)
+	}
+	if _, err := st.GetAuthSession(ctx, unknown, uuid.New()); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("GetAuthSession = %v, want ErrNotFound", err)
+	}
+	if _, err := st.GetSessionOwnership(ctx, unknown, uuid.New()); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("GetSessionOwnership = %v, want ErrNotFound", err)
+	}
+	if _, found, err := st.FirstSuperAdminAccount(ctx, unknown); err != nil || found {
+		t.Fatalf("FirstSuperAdminAccount = %v/%v, want false,nil", found, err)
+	}
+	if owner, found, err := st.SessionOwnerAccount(ctx, unknown, uuid.New()); err != nil || found || owner != uuid.Nil {
+		t.Fatalf("SessionOwnerAccount = %s/%v/%v, want zero,false,nil", owner, found, err)
+	}
+	if must, err := st.AccountMustChangePassword(ctx, unknown, uuid.New()); err != nil || must {
+		t.Fatalf("AccountMustChangePassword = %v/%v, want false,nil", must, err)
+	}
+	if ok, err := st.HasResourceRelation(ctx, unknown, "r", "id", RelationOwner, RelationSubjectAccount, "a"); err != nil || ok {
+		t.Fatalf("HasResourceRelation = %v/%v, want false,nil", ok, err)
+	}
+	if _, err := st.PermissionGroupMembership(ctx, unknown, uuid.New(), uuid.New()); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("PermissionGroupMembership = %v, want ErrNotFound", err)
+	}
+	if live, err := st.LiveBootstrapToken(ctx, unknown, time.Now().UTC()); err != nil || live {
+		t.Fatalf("LiveBootstrapToken = %v/%v, want false,nil", live, err)
+	}
+	if state, err := st.BootstrapTokenState(ctx, unknown, BotAPIKeyHash("x"), time.Now().UTC()); err != nil || state != BootstrapTokenUnknown {
+		t.Fatalf("BootstrapTokenState = %q/%v, want unknown,nil", state, err)
+	}
+
+	if list, err := st.ListAccounts(ctx, unknown, 0); err != nil || len(list) != 0 {
+		t.Fatalf("ListAccounts = %+v/%v, want empty", list, err)
+	}
+	if list, err := st.ListRoles(ctx, unknown, 0); err != nil || len(list) != 0 {
+		t.Fatalf("ListRoles = %+v/%v, want empty", list, err)
+	}
+	if list, err := st.ListProfiles(ctx, unknown, 0); err != nil || len(list) != 0 {
+		t.Fatalf("ListProfiles = %+v/%v, want empty", list, err)
+	}
+	if list, err := st.ListBots(ctx, unknown, true, 0); err != nil || len(list) != 0 {
+		t.Fatalf("ListBots = %+v/%v, want empty", list, err)
+	}
+	if list, err := st.ListTeamBots(ctx, unknown, true, 0); err != nil || len(list) != 0 {
+		t.Fatalf("ListTeamBots = %+v/%v, want empty", list, err)
+	}
+	if list, err := st.ListPermissionGroups(ctx, unknown, 0); err != nil || len(list) != 0 {
+		t.Fatalf("ListPermissionGroups = %+v/%v, want empty", list, err)
+	}
+	if list, err := st.ListBotAPIKeys(ctx, unknown, "", 0); err != nil || len(list) != 0 {
+		t.Fatalf("ListBotAPIKeys = %+v/%v, want empty", list, err)
+	}
+	if list, err := st.ListAuthSessionsForAccount(ctx, unknown, uuid.New(), 0); err != nil || len(list) != 0 {
+		t.Fatalf("ListAuthSessionsForAccount = %+v/%v, want empty", list, err)
+	}
+	if list, err := st.ListResourceRelations(ctx, unknown, "r", "id", 0); err != nil || len(list) != 0 {
+		t.Fatalf("ListResourceRelations = %+v/%v, want empty", list, err)
+	}
+	if list, err := st.ListAuthEvents(ctx, unknown, AuthEventFilter{}, 0); err != nil || len(list) != 0 {
+		t.Fatalf("ListAuthEvents = %+v/%v, want empty", list, err)
+	}
+	if owners, err := st.ResourceOwnerAccounts(ctx, unknown, "r", []string{"id"}); err != nil || len(owners) != 0 {
+		t.Fatalf("ResourceOwnerAccounts = %+v/%v, want empty", owners, err)
 	}
 }

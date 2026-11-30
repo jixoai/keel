@@ -49,13 +49,12 @@ const sqliteSessionSelect = `SELECT s.session_id, s.created_at, s.updated_at,
        COALESCE((SELECT COALESCE(a.display_name, a.username, '')
                    FROM accounts a
                   WHERE a.tenant_id = s.tenant_id
-                    AND a.account_id = COALESCE(
-                        (SELECT rr.subject_id FROM resource_relations rr
-                          WHERE rr.tenant_id = s.tenant_id AND rr.resource_type = 'session'
-                            AND rr.resource_id = s.session_id
-                            AND rr.relation = 'owner' AND rr.subject_type = 'account'
-                          ORDER BY rr.subject_id LIMIT 1),
-                        s.account_id)), '') AS owner_display_name,
+                    AND a.account_id = (
+                        SELECT rr.subject_id FROM resource_relations rr
+                         WHERE rr.tenant_id = s.tenant_id AND rr.resource_type = 'session'
+                           AND rr.resource_id = s.session_id
+                           AND rr.relation = 'owner' AND rr.subject_type = 'account'
+                         ORDER BY rr.subject_id LIMIT 1)), '') AS owner_display_name,
        EXISTS (
          SELECT 1 FROM resource_relations rr
           WHERE rr.tenant_id = s.tenant_id AND rr.resource_type = 'session'

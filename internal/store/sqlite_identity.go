@@ -21,6 +21,13 @@
 // lookups by scanning the initialized tenant catalog (the same explicit
 // operator scan the run queue uses) and checks the catalog on create. Within a
 // tenant the per-file unique indexes still apply, so a duplicate is a conflict.
+//
+// Unknown-tenant reads answer what PostgreSQL's empty database answers: a
+// single-row read is ErrNotFound and a list/map is empty. Writes deliberately
+// keep the routing miss (ErrNoTenant): SQLite cannot create a tenant file for a
+// tenant id the control catalog does not provision, so the operator must create
+// the tenant first. Credential scans only cover initialized tenants; an
+// uninitialized tenant has no file and therefore no rows.
 package store
 
 import (
@@ -79,6 +86,40 @@ func sqliteBoolArg(value bool) int64 {
 		return 1
 	}
 	return 0
+}
+
+// identityReadError classifies a single-row read. A routing miss (the tenant
+// has no catalog row, so no file exists) is PostgreSQL's empty-table answer:
+// ErrNotFound. Writes do not use this: a write to an unprovisioned tenant stays
+// ErrNoTenant because SQLite cannot invent a tenant file.
+func identityReadError(op string, err error) error {
+	if errors.Is(err, ErrNoTenant) {
+		return fmt.Errorf("%s: %w", op, ErrNotFound)
+	}
+	return identityWriteError(op, err)
+}
+
+// identityReadList is the list form of identityReadError: PostgreSQL answers
+// an unknown tenant with an empty page, not an error.
+func identityReadList[T any](values []T, err error, op string) ([]T, error) {
+	if errors.Is(err, ErrNoTenant) {
+		return []T{}, nil
+	}
+	if err != nil {
+		return nil, identityWriteError(op, err)
+	}
+	return values, nil
+}
+
+// identityReadMap is the map form for the relation/credential projections.
+func identityReadMap[K comparable, V any](values map[K]V, err error, op string) (map[K]V, error) {
+	if errors.Is(err, ErrNoTenant) {
+		return map[K]V{}, nil
+	}
+	if err != nil {
+		return nil, identityWriteError(op, err)
+	}
+	return values, nil
 }
 
 func scanAccountSQLite(row storage.Row) (AccountRecord, error) {
@@ -219,7 +260,7 @@ func (b *sqliteBackend) getAccount(ctx context.Context, tenantID, accountID uuid
 		return err
 	})
 	if err != nil {
-		return AccountRecord{}, identityWriteError("get account", err)
+		return AccountRecord{}, identityReadError("get account", err)
 	}
 	return out, nil
 }
@@ -239,7 +280,7 @@ func (b *sqliteBackend) getAccountByUsername(ctx context.Context, tenantID uuid.
 		return err
 	})
 	if err != nil {
-		return AccountRecord{}, identityWriteError("get account by username", err)
+		return AccountRecord{}, identityReadError("get account by username", err)
 	}
 	return out, nil
 }
@@ -269,10 +310,7 @@ func (b *sqliteBackend) listAccounts(ctx context.Context, tenantID uuid.UUID, li
 		}
 		return rows.Err()
 	})
-	if err != nil {
-		return nil, identityWriteError("list accounts", err)
-	}
-	return out, nil
+	return identityReadList(out, err, "list accounts")
 }
 
 func (b *sqliteBackend) firstSuperAdminAccount(ctx context.Context, tenantID uuid.UUID) (AccountRecord, bool, error) {
@@ -289,7 +327,7 @@ func (b *sqliteBackend) firstSuperAdminAccount(ctx context.Context, tenantID uui
 			  LIMIT 1`, tenantID.String()))
 		return err
 	})
-	if errors.Is(err, ErrNotFound) {
+	if errors.Is(err, ErrNoTenant) || errors.Is(err, ErrNotFound) {
 		return AccountRecord{}, false, nil
 	}
 	if err != nil {
@@ -404,7 +442,7 @@ func (b *sqliteBackend) getRole(ctx context.Context, tenantID, roleID uuid.UUID)
 		return err
 	})
 	if err != nil {
-		return RoleRecord{}, identityWriteError("get role", err)
+		return RoleRecord{}, identityReadError("get role", err)
 	}
 	return out, nil
 }
@@ -434,10 +472,7 @@ func (b *sqliteBackend) listRoles(ctx context.Context, tenantID uuid.UUID, limit
 		}
 		return rows.Err()
 	})
-	if err != nil {
-		return nil, identityWriteError("list roles", err)
-	}
-	return out, nil
+	return identityReadList(out, err, "list roles")
 }
 
 func (b *sqliteBackend) updateRole(ctx context.Context, record RoleRecord) (RoleRecord, error) {
@@ -509,7 +544,7 @@ func (b *sqliteBackend) getProfile(ctx context.Context, tenantID, profileID uuid
 		return err
 	})
 	if err != nil {
-		return ProfileRecord{}, identityWriteError("get profile", err)
+		return ProfileRecord{}, identityReadError("get profile", err)
 	}
 	return out, nil
 }
@@ -543,10 +578,7 @@ func (b *sqliteBackend) listProfiles(ctx context.Context, tenantID, accountID uu
 		}
 		return rows.Err()
 	})
-	if err != nil {
-		return nil, identityWriteError("list profiles", err)
-	}
-	return out, nil
+	return identityReadList(out, err, "list profiles")
 }
 
 func (b *sqliteBackend) updateProfile(ctx context.Context, record ProfileRecord) (ProfileRecord, error) {
@@ -789,7 +821,7 @@ func (b *sqliteBackend) getBot(ctx context.Context, tenantID uuid.UUID, botID st
 		return err
 	})
 	if err != nil {
-		return BotRecord{}, identityWriteError("get bot", err)
+		return BotRecord{}, identityReadError("get bot", err)
 	}
 	return out, nil
 }
@@ -819,10 +851,7 @@ func (b *sqliteBackend) listBots(ctx context.Context, tenantID uuid.UUID, includ
 		}
 		return rows.Err()
 	})
-	if err != nil {
-		return nil, identityWriteError("list bots", err)
-	}
-	return out, nil
+	return identityReadList(out, err, "list bots")
 }
 
 // botExists reports whether the tenant has the bot handle. It distinguishes a
@@ -1011,6 +1040,9 @@ func (b *sqliteBackend) providersReferencingProvider(ctx context.Context, tenant
 		}
 		return rows.Err()
 	})
+	if errors.Is(err, ErrNoTenant) {
+		return []ProviderReference{}, nil
+	}
 	if err != nil {
 		return nil, fmt.Errorf("store: providers referencing provider: %w", err)
 	}
@@ -1099,7 +1131,7 @@ func (b *sqliteBackend) getTeamBot(ctx context.Context, tenantID uuid.UUID, team
 		return err
 	})
 	if err != nil {
-		return TeamBotRecord{}, identityWriteError("get team bot", err)
+		return TeamBotRecord{}, identityReadError("get team bot", err)
 	}
 	return out, nil
 }
@@ -1129,10 +1161,7 @@ func (b *sqliteBackend) listTeamBots(ctx context.Context, tenantID uuid.UUID, in
 		}
 		return rows.Err()
 	})
-	if err != nil {
-		return nil, identityWriteError("list team bots", err)
-	}
-	return out, nil
+	return identityReadList(out, err, "list team bots")
 }
 
 func (b *sqliteBackend) teamBotExists(ctx context.Context, tenantID uuid.UUID, teamBotID string) (bool, error) {
@@ -1255,6 +1284,13 @@ const botAPIKeyColumns = `tenant_id, key_id, key_prefix, account_id, bot_id, lab
 // findBotAPIKeyHash resolves the global hash index by scanning the initialized
 // tenant catalog. liveOnly is the auth lookup (revoked keys are not found); a
 // create uses the full row only to report a conflict.
+//
+// The scan is O(initialized tenants): SQLite has one file per tenant and no
+// cross-file unique index. Every per-file statement still carries
+// tenant_id = <this file>, so a mislabeled row cannot answer for another
+// tenant. Cross-file uniqueness is best effort within one process: create
+// checks this scan, but two processes opening the same file set (unsupported)
+// could still create the same hash in two tenant files.
 func (b *sqliteBackend) findBotAPIKeyHash(ctx context.Context, hash []byte, liveOnly bool) (BotAPIKey, bool, error) {
 	tenants, err := b.initializedTenantIDs(ctx)
 	if err != nil {
@@ -1265,11 +1301,12 @@ func (b *sqliteBackend) findBotAPIKeyHash(ctx context.Context, hash []byte, live
 		if err != nil {
 			return BotAPIKey{}, false, err
 		}
-		query := `SELECT ` + botAPIKeyColumns + ` FROM bot_api_keys WHERE key_hash = $1`
+		query := `SELECT ` + botAPIKeyColumns + ` FROM bot_api_keys
+		           WHERE key_hash = $1 AND tenant_id = $2`
 		if liveOnly {
 			query += ` AND revoked_at IS NULL`
 		}
-		record, scanErr := scanBotAPIKeySQLite(db.QueryRow(ctx, query, hash))
+		record, scanErr := scanBotAPIKeySQLite(db.QueryRow(ctx, query, hash, tenantID.String()))
 		release()
 		if errors.Is(scanErr, ErrNotFound) {
 			continue
@@ -1367,7 +1404,7 @@ func (b *sqliteBackend) getBotAPIKey(ctx context.Context, tenantID, keyID uuid.U
 		return err
 	})
 	if err != nil {
-		return BotAPIKey{}, identityWriteError("get bot api key", err)
+		return BotAPIKey{}, identityReadError("get bot api key", err)
 	}
 	return out, nil
 }
@@ -1448,10 +1485,7 @@ func (b *sqliteBackend) listBotAPIKeys(ctx context.Context, tenantID uuid.UUID, 
 		}
 		return rows.Err()
 	})
-	if err != nil {
-		return nil, identityWriteError("list bot api keys", err)
-	}
-	return out, nil
+	return identityReadList(out, err, "list bot api keys")
 }
 
 // --- browser auth sessions ------------------------------------------------
@@ -1496,6 +1530,11 @@ const authSessionColumns = `tenant_id, session_id, account_id, issued_at, expire
 // findAuthSessionAny resolves the cookie's session id before the tenant is
 // known. It scans the initialized tenant catalog; the session id is unique per
 // tenant set in PostgreSQL and the create path checks the same catalog.
+//
+// Like findBotAPIKeyHash this is O(initialized tenants), and every per-file
+// statement keeps its tenant_id predicate. Cross-file uniqueness is best effort
+// in one process; two processes on the same file set are unsupported by the
+// SQLite adapter.
 func (b *sqliteBackend) findAuthSessionAny(ctx context.Context, sessionID uuid.UUID) (AuthSession, bool, error) {
 	tenants, err := b.initializedTenantIDs(ctx)
 	if err != nil {
@@ -1507,8 +1546,9 @@ func (b *sqliteBackend) findAuthSessionAny(ctx context.Context, sessionID uuid.U
 			return AuthSession{}, false, err
 		}
 		record, scanErr := scanAuthSessionSQLite(db.QueryRow(ctx,
-			`SELECT `+authSessionColumns+` FROM auth_sessions WHERE session_id = $1`,
-			sessionID.String()))
+			`SELECT `+authSessionColumns+` FROM auth_sessions
+			  WHERE session_id = $1 AND tenant_id = $2`,
+			sessionID.String(), tenantID.String()))
 		release()
 		if errors.Is(scanErr, ErrNotFound) {
 			continue
@@ -1567,7 +1607,7 @@ func (b *sqliteBackend) getAuthSessionByID(ctx context.Context, sessionID uuid.U
 	}
 	record, found, err := b.findAuthSessionAny(ctx, sessionID)
 	if err != nil {
-		return AuthSession{}, identityWriteError("get auth session", err)
+		return AuthSession{}, identityReadError("get auth session", err)
 	}
 	if !found {
 		return AuthSession{}, identityWriteError("get auth session", ErrNotFound)
@@ -1589,7 +1629,7 @@ func (b *sqliteBackend) getAuthSession(ctx context.Context, tenantID, sessionID 
 		return err
 	})
 	if err != nil {
-		return AuthSession{}, identityWriteError("get auth session", err)
+		return AuthSession{}, identityReadError("get auth session", err)
 	}
 	return out, nil
 }
@@ -1670,10 +1710,7 @@ func (b *sqliteBackend) listAuthSessionsForAccount(ctx context.Context, tenantID
 		}
 		return rows.Err()
 	})
-	if err != nil {
-		return nil, identityWriteError("list auth sessions", err)
-	}
-	return out, nil
+	return identityReadList(out, err, "list auth sessions")
 }
 
 // --- permission groups, members and grants --------------------------------
@@ -1736,7 +1773,7 @@ func (b *sqliteBackend) getPermissionGroup(ctx context.Context, tenantID, groupI
 		return err
 	})
 	if err != nil {
-		return PermissionGroupRecord{}, identityWriteError("get permission group", err)
+		return PermissionGroupRecord{}, identityReadError("get permission group", err)
 	}
 	return out, nil
 }
@@ -1765,10 +1802,7 @@ func (b *sqliteBackend) listPermissionGroups(ctx context.Context, tenantID uuid.
 		}
 		return rows.Err()
 	})
-	if err != nil {
-		return nil, identityWriteError("list permission groups", err)
-	}
-	return out, nil
+	return identityReadList(out, err, "list permission groups")
 }
 
 func (b *sqliteBackend) renamePermissionGroup(ctx context.Context, tenantID, groupID uuid.UUID, name string) (PermissionGroupRecord, error) {
@@ -1888,10 +1922,7 @@ func (b *sqliteBackend) listPermissionGroupMembers(ctx context.Context, tenantID
 		}
 		return rows.Err()
 	})
-	if err != nil {
-		return nil, identityWriteError("list permission group members", err)
-	}
-	return out, nil
+	return identityReadList(out, err, "list permission group members")
 }
 
 func (b *sqliteBackend) addPermissionGroupGrant(ctx context.Context, tenantID, groupID uuid.UUID, permissionKey, scope string) (bool, error) {
@@ -1969,10 +2000,7 @@ func (b *sqliteBackend) listPermissionGroupGrants(ctx context.Context, tenantID,
 		}
 		return rows.Err()
 	})
-	if err != nil {
-		return nil, identityWriteError("list permission group grants", err)
-	}
-	return out, nil
+	return identityReadList(out, err, "list permission group grants")
 }
 
 func scanPermissionGrantSQLite(row storage.Row) (PermissionGrantRecord, error) {
@@ -2073,6 +2101,9 @@ func (b *sqliteBackend) listPermissionGrants(ctx context.Context, tenantID uuid.
 		}
 		return rows.Err()
 	})
+	if errors.Is(err, ErrNoTenant) {
+		return []PermissionGrantRecord{}, nil
+	}
 	if err != nil {
 		return nil, identityWriteError("list permission grants", err)
 	}
@@ -2136,6 +2167,9 @@ func (b *sqliteBackend) listPermissionGroupGrantsForAccount(ctx context.Context,
 		}
 		return rows.Err()
 	})
+	if errors.Is(err, ErrNoTenant) {
+		return []PermissionGroupGrantRecord{}, nil
+	}
 	if err != nil {
 		return nil, identityWriteError("list account group grants", err)
 	}
@@ -2173,10 +2207,7 @@ func (b *sqliteBackend) listPermissionGroupsForAccount(ctx context.Context, tena
 		}
 		return rows.Err()
 	})
-	if err != nil {
-		return nil, identityWriteError("list account groups", err)
-	}
-	return out, nil
+	return identityReadList(out, err, "list account groups")
 }
 
 func (b *sqliteBackend) permissionGroupMembership(ctx context.Context, tenantID, groupID, accountID uuid.UUID) (bool, error) {
@@ -2192,7 +2223,7 @@ func (b *sqliteBackend) permissionGroupMembership(ctx context.Context, tenantID,
 			tenantID.String(), groupID.String(), accountID.String()).Scan(&member)
 	})
 	if err != nil {
-		return false, identityWriteError("permission group membership", err)
+		return false, identityReadError("permission group membership", err)
 	}
 	if member != 0 {
 		return true, nil
@@ -2410,6 +2441,9 @@ func (b *sqliteBackend) hasResourceRelation(ctx context.Context, tenantID uuid.U
 			candidate.TenantID.String(), candidate.ResourceType, candidate.ResourceID,
 			candidate.Relation, candidate.SubjectType, candidate.SubjectID).Scan(&exists)
 	})
+	if errors.Is(err, ErrNoTenant) {
+		return false, nil
+	}
 	if err != nil {
 		return false, identityWriteError("has resource relation", err)
 	}
@@ -2443,10 +2477,7 @@ func (b *sqliteBackend) listResourceRelations(ctx context.Context, tenantID uuid
 		}
 		return rows.Err()
 	})
-	if err != nil {
-		return nil, identityWriteError("list resource relations", err)
-	}
-	return out, nil
+	return identityReadList(out, err, "list resource relations")
 }
 
 func (b *sqliteBackend) listResourceRelationsForSubject(ctx context.Context, tenantID uuid.UUID, subjectType, subjectID, resourceType string, limit int) ([]ResourceRelation, error) {
@@ -2482,10 +2513,7 @@ func (b *sqliteBackend) listResourceRelationsForSubject(ctx context.Context, ten
 		}
 		return rows.Err()
 	})
-	if err != nil {
-		return nil, identityWriteError("list subject relations", err)
-	}
-	return out, nil
+	return identityReadList(out, err, "list subject relations")
 }
 
 func (b *sqliteBackend) resourceOwnerAccounts(ctx context.Context, tenantID uuid.UUID, resourceType string, resourceIDs []string) (map[string]uuid.UUID, error) {
@@ -2528,10 +2556,7 @@ func (b *sqliteBackend) resourceOwnerAccounts(ctx context.Context, tenantID uuid
 		}
 		return rows.Err()
 	})
-	if err != nil {
-		return nil, identityWriteError("resource owners", err)
-	}
-	return out, nil
+	return identityReadMap(out, err, "resource owners")
 }
 
 func (b *sqliteBackend) resourceRelationCounts(ctx context.Context, tenantID uuid.UUID, resourceType string, resourceIDs []string, relations []string) (map[string]int, error) {
@@ -2588,10 +2613,7 @@ func (b *sqliteBackend) resourceRelationCounts(ctx context.Context, tenantID uui
 		}
 		return rows.Err()
 	})
-	if err != nil {
-		return nil, identityWriteError("resource relation counts", err)
-	}
-	return out, nil
+	return identityReadMap(out, err, "resource relation counts")
 }
 
 func (b *sqliteBackend) listResourceRelationsForResources(ctx context.Context, tenantID uuid.UUID, resourceType string, ids []string, limit int) (map[string][]ResourceRelation, error) {
@@ -2638,10 +2660,7 @@ func (b *sqliteBackend) listResourceRelationsForResources(ctx context.Context, t
 		}
 		return rows.Err()
 	})
-	if err != nil {
-		return nil, identityWriteError("list batch relations", err)
-	}
-	return out, nil
+	return identityReadMap(out, err, "list batch relations")
 }
 
 // --- auth audit and bootstrap facts ---------------------------------------
@@ -2769,10 +2788,7 @@ func (b *sqliteBackend) listAuthEvents(ctx context.Context, tenantID uuid.UUID, 
 		}
 		return rows.Err()
 	})
-	if err != nil {
-		return nil, identityWriteError("list auth events", err)
-	}
-	return out, nil
+	return identityReadList(out, err, "list auth events")
 }
 
 // hasSuperAdminAnyTenant preserves PostgreSQL's deployment-wide predicate.
@@ -2840,6 +2856,9 @@ func (b *sqliteBackend) accountMustChangePassword(ctx context.Context, tenantID,
 			tenantID.String(), accountID.String(), AuthEventPasswordReset,
 			AuthEventPasswordChange, AuthResultOK).Scan(&must)
 	})
+	if errors.Is(err, ErrNoTenant) {
+		return false, nil
+	}
 	if err != nil {
 		return false, identityWriteError("account must change password", err)
 	}
@@ -2929,19 +2948,32 @@ func (b *sqliteBackend) ensureLiveBootstrapToken(ctx context.Context, tenantID u
 
 // bootstrapTokenRows returns the recent token events and whether each was
 // redeemed. It mirrors the two JSON predicates PostgreSQL reads.
-func (b *sqliteBackend) bootstrapTokenRows(ctx context.Context, tenantID uuid.UUID) ([]bootstrapTokenRow, error) {
+//
+// unredeemedOnly is the LiveBootstrapToken query: PostgreSQL applies its
+// NOT EXISTS(used) predicate before ORDER BY/LIMIT 20, so a live token older
+// than twenty redeemed ones is still found. BootstrapTokenState deliberately
+// keeps the unfiltered 20-row window: it must still distinguish used from
+// unknown for a replayed token.
+func (b *sqliteBackend) bootstrapTokenRows(ctx context.Context, tenantID uuid.UUID, unredeemedOnly bool) ([]bootstrapTokenRow, error) {
 	var out []bootstrapTokenRow
 	err := b.tenantRead(ctx, tenantID, func(q TenantQuerier) error {
-		rows, err := q.Query(ctx,
-			`SELECT t.event_id, t.detail,
+		query := `SELECT t.event_id, t.detail,
 			        EXISTS (
 			            SELECT 1 FROM auth_events u
 			             WHERE u.tenant_id = t.tenant_id AND u.kind = $2
 			               AND CAST(json_extract(u.detail, '$.token_event_id') AS INTEGER) = t.event_id
 			        )
 			   FROM auth_events t
-			  WHERE t.tenant_id = $1 AND t.kind = $3
-			  ORDER BY t.event_id DESC LIMIT 20`,
+			  WHERE t.tenant_id = $1 AND t.kind = $3`
+		if unredeemedOnly {
+			query += ` AND NOT EXISTS (
+			            SELECT 1 FROM auth_events u
+			             WHERE u.tenant_id = t.tenant_id AND u.kind = $2
+			               AND CAST(json_extract(u.detail, '$.token_event_id') AS INTEGER) = t.event_id
+			        )`
+		}
+		query += ` ORDER BY t.event_id DESC LIMIT 20`
+		rows, err := q.Query(ctx, query,
 			tenantID.String(), AuthEventBootstrapUsed, AuthEventBootstrapToken)
 		if err != nil {
 			return err
@@ -2974,14 +3006,14 @@ func (b *sqliteBackend) liveBootstrapToken(ctx context.Context, tenantID uuid.UU
 	if tenantID == uuid.Nil {
 		return false, invalidIdentity("live bootstrap token", "tenant id is required")
 	}
-	rows, err := b.bootstrapTokenRows(ctx, tenantID)
+	rows, err := b.bootstrapTokenRows(ctx, tenantID, true)
+	if errors.Is(err, ErrNoTenant) {
+		return false, nil
+	}
 	if err != nil {
 		return false, err
 	}
 	for _, row := range rows {
-		if row.used != 0 {
-			continue
-		}
 		var detail scaffoldTokenDetail
 		if err := json.Unmarshal(row.detail, &detail); err != nil {
 			continue
@@ -2999,7 +3031,10 @@ func (b *sqliteBackend) bootstrapTokenState(ctx context.Context, tenantID uuid.U
 	if tenantID == uuid.Nil || len(tokenHash) != 32 {
 		return "", invalidIdentity("bootstrap token state", "tenant and a 32-byte token hash are required")
 	}
-	rows, err := b.bootstrapTokenRows(ctx, tenantID)
+	rows, err := b.bootstrapTokenRows(ctx, tenantID, false)
+	if errors.Is(err, ErrNoTenant) {
+		return BootstrapTokenUnknown, nil
+	}
 	if err != nil {
 		return "", err
 	}
@@ -3251,6 +3286,15 @@ func (b *sqliteBackend) changeAccountPassword(ctx context.Context, tenantID, acc
 
 func (b *sqliteBackend) resetAccountPassword(ctx context.Context, tenantID, accountID uuid.UUID, username,
 	passwordHash string, actor uuid.UUID, by, actorLabel string) (AccountRecord, error) {
+	username = strings.TrimSpace(username)
+	switch {
+	case tenantID == uuid.Nil:
+		return AccountRecord{}, invalidIdentity("reset password", "tenant id is required")
+	case accountID == uuid.Nil && username == "":
+		return AccountRecord{}, invalidIdentity("reset password", "an account id or username is required")
+	case strings.TrimSpace(passwordHash) == "":
+		return AccountRecord{}, invalidIdentity("reset password", "password hash is required")
+	}
 	now := microsNow()
 	var record AccountRecord
 	err := b.withTenantWriteTx(ctx, tenantID, func(tx storage.Tx) error {
@@ -3294,14 +3338,6 @@ func (b *sqliteBackend) resetAccountPassword(ctx context.Context, tenantID, acco
 		return AccountRecord{}, identityWriteError("reset password", err)
 	}
 	return record, nil
-}
-
-func (b *sqliteBackend) resetAccountPasswordByID(ctx context.Context, tenantID, accountID uuid.UUID,
-	passwordHash string, actor uuid.UUID) (AccountRecord, error) {
-	if tenantID == uuid.Nil || accountID == uuid.Nil || strings.TrimSpace(passwordHash) == "" {
-		return AccountRecord{}, invalidIdentity("reset password", "tenant, account and password hash are required")
-	}
-	return b.resetAccountPassword(ctx, tenantID, accountID, "", passwordHash, actor, "admin", "")
 }
 
 func (b *sqliteBackend) disableAccountAudited(ctx context.Context, tenantID, accountID, actor uuid.UUID,
@@ -3634,6 +3670,9 @@ func (b *sqliteBackend) sessionOwnerAccount(ctx context.Context, tenantID, sessi
 		found = true
 		return nil
 	})
+	if errors.Is(err, ErrNoTenant) {
+		return uuid.Nil, false, nil
+	}
 	if err != nil {
 		return uuid.Nil, false, identityWriteError("session owner account", err)
 	}

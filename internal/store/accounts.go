@@ -401,11 +401,11 @@ func (s *Store) ListProfiles(ctx context.Context, tenantID uuid.UUID, limit int)
 
 // ListProfilesForAccount returns up to limit profiles of one account.
 func (s *Store) ListProfilesForAccount(ctx context.Context, tenantID, accountID uuid.UUID, limit int) ([]ProfileRecord, error) {
-	if s.identity != nil {
-		return s.identity.listProfiles(ctx, tenantID, accountID, limit)
-	}
 	if accountID == uuid.Nil {
 		return nil, invalidIdentity("list profiles", "account id is required")
+	}
+	if s.identity != nil {
+		return s.identity.listProfiles(ctx, tenantID, accountID, limit)
 	}
 	return s.listProfiles(ctx, tenantID, accountID, limit)
 }

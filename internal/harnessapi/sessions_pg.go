@@ -14,22 +14,23 @@ import (
 	"github.com/jixoai/keel/internal/store/storage"
 )
 
-// PGSessionLister answers GET /v1/sessions from PostgreSQL with keyset
-// pagination: the cursor is (updated_at, session_id), so pages are stable even
-// while sessions are being written (no OFFSET drift, no duplicates).
+// PGSessionLister answers GET /v1/sessions with keyset pagination: the cursor
+// is (updated_at, session_id), so pages are stable even while sessions are
+// being written (no OFFSET drift, no duplicates).
 //
-// The read seam is the storage contract, not a driver pool: the fallback is the
-// store's control-database handle (Store.ControlDB()) and the RLS path is the
-// existing tenant-scoped transaction (Store.TenantScoped). The SQL stays
-// PostgreSQL-only, so a SQLite store — which has a non-nil ControlDB() of its
-// own dialect — leaves db nil and a page call keeps the historical
-// "not configured" failure instead of sending PostgreSQL SQL to SQLite.
-//
+// On PostgreSQL the read seam is the storage contract, not a driver pool: the
+// fallback is the store's control-database handle (Store.ControlDB()) and the
+// RLS path is the existing tenant-scoped transaction (Store.TenantScoped).
 // When the store has the RLS tenant pool, every page query runs inside a
 // tenant-scoped transaction (set_config('app.tenant_id')): the listing is then
 // filtered twice — once by its own predicate, once by row-level security. That
 // is the request-path proof the spec asks for ("应用连接 MUST 是非 owner 角色，
 // 并在事务内设置 app.tenant_id"), not just a storage-seam demonstration.
+//
+// On SQLite the same projection is the tenant-file query in
+// sessions_sqlite.go (Store.TenantRead). The PostgreSQL SQL never runs against
+// a SQLite handle; the search/export query seams (session_query_pg.go) remain
+// PostgreSQL-only and keep failing closed with their historical error.
 type PGSessionLister struct {
 	db     storage.DB
 	store  *store.Store

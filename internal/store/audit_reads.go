@@ -166,6 +166,9 @@ SELECT e.tenant_id, e.event_id, e.account_id, e.actor_account_id,
 // auth_events_by_created_event backs it. The cursor is exclusive: the next
 // page contains rows strictly older than the last row of this page.
 func (s *Store) QueryAuditEvents(ctx context.Context, tenantID uuid.UUID, filter AuditReadFilter) (AuditEventPage, error) {
+	if s.identity != nil {
+		return s.identity.queryAuditEvents(ctx, tenantID, filter)
+	}
 	if tenantID == uuid.Nil {
 		return AuditEventPage{}, invalidIdentity("query audit events", "tenant id is required")
 	}
@@ -282,6 +285,9 @@ func (s *Store) QueryAuditEvents(ctx context.Context, tenantID uuid.UUID, filter
 // a missing id) answers ErrNotFound: the read never distinguishes existence
 // across a tenant boundary.
 func (s *Store) GetAuditEventByID(ctx context.Context, tenantID uuid.UUID, eventID int64) (AuditEventRecord, error) {
+	if s.identity != nil {
+		return s.identity.getAuditEventByID(ctx, tenantID, eventID)
+	}
 	if tenantID == uuid.Nil || eventID <= 0 {
 		return AuditEventRecord{}, invalidIdentity("get audit event", "tenant id and event id are required")
 	}
@@ -298,6 +304,9 @@ func (s *Store) GetAuditEventByID(ctx context.Context, tenantID uuid.UUID, event
 // that carry it. It answers the 记录 detail's 「可授予组/人」 hint without an
 // N+1 query: one bounded read for the page's distinct missing keys.
 func (s *Store) AuditGrantableGroups(ctx context.Context, tenantID uuid.UUID, keys []string) (map[string][]string, error) {
+	if s.identity != nil {
+		return s.identity.auditGrantableGroups(ctx, tenantID, keys)
+	}
 	if tenantID == uuid.Nil {
 		return nil, invalidIdentity("audit grantable groups", "tenant id is required")
 	}

@@ -336,6 +336,9 @@ func (b *sqliteBackend) createSession(ctx context.Context, tenantID, sessionID u
 
 func (b *sqliteBackend) getSessionOwnership(ctx context.Context, tenantID, sessionID uuid.UUID) (SessionOwnership, error) {
 	db, release, err := b.tenantDB(ctx, tenantID)
+	if errors.Is(err, ErrNoTenant) {
+		return SessionOwnership{}, identityWriteError("get session ownership", ErrNotFound)
+	}
 	if err != nil {
 		return SessionOwnership{}, identityWriteError("get session ownership", err)
 	}

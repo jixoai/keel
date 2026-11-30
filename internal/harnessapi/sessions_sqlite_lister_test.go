@@ -116,6 +116,44 @@ func TestSQLiteSessionListJoinAndPagination(t *testing.T) {
 		t.Fatal("malformed cursor was accepted")
 	}
 
+	// PG parity: owner_account_id falls back to sessions.account_id, but
+	// owner_display_name is joined only through the owner relation. A session
+	// with an account_id column and no relation therefore shows the id and no
+	// display name.
+	noOwner := uuid.New()
+	if err := st.CreateSession(ctx, tenant, noOwner); err != nil {
+		t.Fatalf("create no-owner session: %v", err)
+	}
+	if err := st.TenantScoped(ctx, tenant, func(tx store.TenantTx) error {
+		_, err := tx.Exec(ctx,
+			`UPDATE sessions SET account_id = $3, updated_at = updated_at + 1
+			  WHERE tenant_id = $1 AND session_id = $2`,
+			tenant.String(), noOwner.String(), owner.ID.String())
+		return err
+	}); err != nil {
+		t.Fatalf("set account_id without relation: %v", err)
+	}
+	withNoOwner, err := lister.ListSessionSummaries(ctx, tenant, 10, "")
+	if err != nil {
+		t.Fatalf("list with no-owner session: %v", err)
+	}
+	var foundNoOwner bool
+	for _, summary := range withNoOwner.Sessions {
+		if summary.SessionID != noOwner.String() {
+			continue
+		}
+		foundNoOwner = true
+		if summary.OwnerAccountID != owner.ID.String() {
+			t.Fatalf("no-owner owner id = %q, want %s", summary.OwnerAccountID, owner.ID)
+		}
+		if summary.OwnerDisplayName != "" {
+			t.Fatalf("no-owner display name = %q, want empty (PG joins only the owner relation)", summary.OwnerDisplayName)
+		}
+	}
+	if !foundNoOwner {
+		t.Fatal("no-owner session missing from the page")
+	}
+
 	// Tenant isolation: another tenant's file has no sessions.
 	other, err := lister.ListSessionSummaries(ctx, otherTenant, 10, "")
 	if err != nil || len(other.Sessions) != 0 {

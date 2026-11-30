@@ -640,6 +640,23 @@ func Classify(err error) error {
 	return err
 }
 
+// ConstraintInvalid reports a SQLITE_CONSTRAINT_CHECK or
+// SQLITE_CONSTRAINT_NOTNULL failure. Those are caller input the store's
+// validation did not catch, so the identity layer maps them to store.ErrInvalid.
+// It is exported for the sqlite-tagged store hook; the default PostgreSQL build
+// never links this package through the store.
+func ConstraintInvalid(err error) bool {
+	var sqliteErr *sqlite.Error
+	if !errors.As(err, &sqliteErr) {
+		return false
+	}
+	switch sqliteErr.Code() {
+	case sqlite3.SQLITE_CONSTRAINT_CHECK, sqlite3.SQLITE_CONSTRAINT_NOTNULL:
+		return true
+	}
+	return false
+}
+
 // classifySchema turns "file is not a database" into the typed incompatible
 // schema error so Open never reports it as a generic driver failure.
 func classifySchema(err error) error {

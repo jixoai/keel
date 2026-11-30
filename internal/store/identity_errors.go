@@ -30,6 +30,13 @@ import (
 // taxonomy every backend produces.
 var ErrInvalid = errors.New("store: invalid input")
 
+// sqliteConstraintInvalid reports a SQLite CHECK/NOT NULL violation, which is
+// caller input the store's validation did not catch. The untagged build cannot
+// import modernc.org/sqlite, so the sqlite-tagged build installs this hook
+// (sqlite_identity_errors.go) and the default PostgreSQL build leaves it nil.
+// Postgres still classifies through pgadapter.SQLState below.
+var sqliteConstraintInvalid func(error) bool
+
 // identityWriteError classifies one write error. No rows is "not found", unique
 // and foreign-key violations are conflicts, not-null/check/format violations
 // are invalid input, and everything else is returned wrapped but unclassified.
@@ -39,6 +46,9 @@ func identityWriteError(op string, err error) error {
 	}
 	if errors.Is(err, ErrNotFound) {
 		return fmt.Errorf("%s: %w", op, ErrNotFound)
+	}
+	if sqliteConstraintInvalid != nil && sqliteConstraintInvalid(err) {
+		return fmt.Errorf("%s: %w: %v", op, ErrInvalid, err)
 	}
 	switch pgadapter.SQLState(err) {
 	case "23505": // unique_violation

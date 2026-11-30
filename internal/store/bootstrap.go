@@ -528,12 +528,12 @@ func (s *Store) ChangeAccountPassword(ctx context.Context, tenantID, accountID u
 // require a change). It is deliberately not reachable over HTTP.
 func (s *Store) ResetAccountPassword(ctx context.Context, tenantID uuid.UUID, username,
 	passwordHash, actor string) (AccountRecord, error) {
-	if s.identity != nil {
-		return s.identity.resetAccountPassword(ctx, tenantID, uuid.Nil, username, passwordHash, uuid.Nil, "local-cli", strings.TrimSpace(actor))
-	}
 	username = strings.TrimSpace(username)
 	if tenantID == uuid.Nil || username == "" || strings.TrimSpace(passwordHash) == "" {
 		return AccountRecord{}, invalidIdentity("reset password", "tenant, username and password hash are required")
+	}
+	if s.identity != nil {
+		return s.identity.resetAccountPassword(ctx, tenantID, uuid.Nil, username, passwordHash, uuid.Nil, "local-cli", strings.TrimSpace(actor))
 	}
 	return s.resetAccountPassword(ctx, tenantID, uuid.Nil, username, passwordHash, uuid.Nil, "local-cli", strings.TrimSpace(actor))
 }
@@ -546,11 +546,11 @@ func (s *Store) ResetAccountPassword(ctx context.Context, tenantID uuid.UUID, us
 // in actor_account_id.
 func (s *Store) ResetAccountPasswordByID(ctx context.Context, tenantID, accountID uuid.UUID,
 	passwordHash string, actor uuid.UUID) (AccountRecord, error) {
-	if s.identity != nil {
-		return s.identity.resetAccountPassword(ctx, tenantID, accountID, "", passwordHash, actor, "admin", "")
-	}
 	if tenantID == uuid.Nil || accountID == uuid.Nil || strings.TrimSpace(passwordHash) == "" {
 		return AccountRecord{}, invalidIdentity("reset password", "tenant, account and password hash are required")
+	}
+	if s.identity != nil {
+		return s.identity.resetAccountPassword(ctx, tenantID, accountID, "", passwordHash, actor, "admin", "")
 	}
 	return s.resetAccountPassword(ctx, tenantID, accountID, "", passwordHash, actor, "admin", "")
 }

@@ -1038,8 +1038,9 @@ var tenantSchemaV11 = []string{
 	)`,
 
 	// Usernames are unique per tenant under case folding; the original spelling
-	// is kept for display. SQLite's lower() is ASCII-only, which is the same
-	// closed grammar the login path accepts.
+	// is kept for display. SQLite's lower() folds ASCII only (PostgreSQL folds
+	// Unicode); account usernames are the ASCII credential grammar the login
+	// path accepts, so the two indexes agree on real input.
 	`CREATE UNIQUE INDEX accounts_username
 		ON accounts (tenant_id, lower(username))`,
 
@@ -1080,7 +1081,7 @@ var tenantSchemaV11 = []string{
 		name          TEXT NOT NULL,
 		profile_id    TEXT NOT NULL,
 		model_kind    TEXT NOT NULL,
-		default_model TEXT NOT NULL DEFAULT '{}',
+		default_model TEXT NOT NULL,
 		harness       TEXT NOT NULL DEFAULT '{}',
 		archived      INTEGER NOT NULL DEFAULT 0 CHECK (archived IN (0, 1)),
 		created_at    INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
@@ -1208,9 +1209,12 @@ var tenantSchemaV11 = []string{
 
 	// Append-only auth audit. account_id is nullable because a failed login may
 	// name no existing account; actor_account_id is the operator. No FK: an
-	// audit row must outlive a disabled/renamed account. event_id is one
-	// AUTOINCREMENT sequence (the SQLite bigserial equivalent); the tenant is
-	// the file, so the primary key is the id alone.
+	// audit row must outlive a disabled/renamed account. PostgreSQL's primary
+	// key is (tenant_id, event_id) over one deployment-wide bigserial;
+	// SQLite's tenant file supplies the tenant dimension, so event_id alone is
+	// the primary key and remains the deployment-wide AUTOINCREMENT sequence
+	// (the bigserial equivalent). The tenant_id-first indexes below are the
+	// tenant-scoped reads.
 	`CREATE TABLE auth_events (
 		tenant_id        TEXT NOT NULL,
 		event_id         INTEGER PRIMARY KEY AUTOINCREMENT,
