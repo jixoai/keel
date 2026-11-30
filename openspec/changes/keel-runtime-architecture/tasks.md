@@ -86,9 +86,9 @@
 
 ## 5. Static plugins and hot restart
 
-- [ ] 5.1 Add a static plugin registry/manifest with id, version, runtime
+- [x] 5.1 Add a static plugin registry/manifest with id, version, runtime
       (`inproc|process`) and declared capabilities. No runtime code loading.
-- [ ] 5.2 Process plugin supervisor: handshake, reconnect after kernel
+- [x] 5.2 Process plugin supervisor: handshake, reconnect after kernel
       restart, idempotent durable tasks, explicit unknown outcome; process
       plugins survive kernel restart.
 - [ ] 5.3 Kernel listener handoff: daemon owns the listener; new kernel starts,
