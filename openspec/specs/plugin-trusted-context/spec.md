@@ -1,7 +1,10 @@
 # plugin-trusted-context Specification
 
 ## Purpose
-TBD - created by archiving change plugin-trusted-context. Update Purpose after archive.
+Define how a sidecar tool receives the host-authenticated session principal: a
+short-lived HMAC-signed `keel.invocation` envelope in MCP `_meta`, model-argument
+sanitization, a negotiated `trusted_context` capability, plugin-owned domain ACLs,
+and auditable verification without exposing the envelope or signature to the model.
 
 ## Requirements
 
