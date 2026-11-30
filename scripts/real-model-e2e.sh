@@ -614,12 +614,18 @@ start_serve() { # PORT LOG MODELS_FILE TENANT
   # the document. It is deliberately NOT the flat KEEL_API_KEY, so the picker's
   # credential-aware registry stays observable (the keyless builtin providers
   # must not be offered).
+  local project="$EVIDENCE_DIR/serve-project-$port"
+  # shellcheck source=lib/keel-project-config.sh
+  source "$ROOT/scripts/lib/keel-project-config.sh"
+  keel_write_serve_project "$project" \
+    --addr "127.0.0.1:$port" --auth local-only --tenant "$tenant" --dsn-env KEEL_DSN >/dev/null \
+    || die "could not write $project/keel.toml"
   env \
     KEEL_DSN="$DSN" \
     KEEL_SECRET_KEY="${KEEL_E2E_SECRET_KEY:-$(openssl rand -hex 32)}" \
     KEEL_MODELS_CONFIG="$models" \
     KEEL_SYSTEM_PROMPT="${KEEL_SYSTEM_PROMPT:-You are a deterministic integration-test agent. When the user asks you to call the echo tool, call it exactly once and then answer with the tool result.}" \
-    "$SERVE_BIN" serve -addr "127.0.0.1:$port" -cas "$EVIDENCE_DIR/serve-cas" -auth local-only -tenant "$tenant" \
+    "$SERVE_BIN" serve --project "$project" --config "$project/global.toml" -cas "$EVIDENCE_DIR/serve-cas" \
     >>"$log" 2>&1 &
   SERVE_PID=$!
 

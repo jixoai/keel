@@ -20,10 +20,21 @@
 #   KEEL_BOOTSTRAP_TOKEN  optional one-time setup token for a first boot
 #                         (the container-friendly alternative to the CLI)
 #   KEEL_AUTH             required|local-only|off (default required)
+#   KEEL_RLS              "off" maps to storage.disable_rls (managed clusters)
+#   KEEL_CONFIG_FILE      optional tenant assembly document ([assembly] file;
+#                         this script still honors it even though `keel serve`
+#                         itself reads [assembly].file from the project config)
+#   KEEL_SERVE_CONFIG_DIR where the generated project config lives
+#                         (default: ${TMPDIR:-/tmp}/keel-serve-local-<uid>)
 #   KEEL_SERVE_WEB_DIR    static web build directory
 #   FDE2E_ENV_PERSONAL    path to the env file (default: the main repo's
 #                         .env.personal; this worktree resolves it three levels up)
 #   KEEL_BIN              server binary (default /tmp/keel-app)
+#
+# The script writes a throw-away project layer (keel.toml) with the listener,
+# auth mode, tenant and storage source and passes it to
+# `keel serve --project … --config …/global.toml`. The DSN itself stays in the
+# environment (storage.dsn_env = "KEEL_DSN"); it is never written to disk.
 #
 # First start on an empty database: run `keel admin bootstrap` (or set
 # KEEL_BOOTSTRAP_TOKEN before boot) and complete setup in the browser. The
@@ -139,8 +150,25 @@ fi
 
 ADDR="${KEEL_SERVE_ADDR:-127.0.0.1:13760}"
 WEB_DIR="${KEEL_SERVE_WEB_DIR:-$ROOT/web/.nsh/out}"
+CONFIG_DIR="${KEEL_SERVE_CONFIG_DIR:-${TMPDIR:-/tmp}/keel-serve-local-$(id -u)}"
+ASSEMBLY="${KEEL_SERVE_ASSEMBLY:-${KEEL_CONFIG_FILE:-}}"
+
+# shellcheck source=lib/keel-project-config.sh
+source "$ROOT/scripts/lib/keel-project-config.sh"
+config_args=(--addr "$ADDR" --auth "$AUTH_MODE" --tenant "$KEEL_SERVE_TENANT" --dsn-env KEEL_DSN)
+if [[ "$AUTH_MODE" == "off" ]]; then
+  config_args+=(--insecure)
+fi
+if [[ "$(printf '%s' "${KEEL_RLS:-}" | tr '[:upper:]' '[:lower:]')" == "off" ]]; then
+  config_args+=(--disable-rls)
+fi
+if [[ -n "$ASSEMBLY" ]]; then
+  config_args+=(--assembly "$ASSEMBLY")
+fi
+PROJECT="$(keel_write_serve_project "$CONFIG_DIR" "${config_args[@]}")" || exit 1
 
 echo "keel serve on $ADDR (tenant ${KEEL_SERVE_TENANT%%-*}…, auth $AUTH_MODE, web $WEB_DIR)"
+echo "project config: $PROJECT/keel.toml (global: $PROJECT/global.toml)"
 if [[ "$AUTH_MODE" == "required" ]]; then
   if [[ -n "${KEEL_BOOTSTRAP_TOKEN:-}" ]]; then
     echo "bootstrap token: loaded from KEEL_BOOTSTRAP_TOKEN (one-time; value not printed)"
@@ -152,8 +180,7 @@ if [[ "$AUTH_MODE" == "required" ]]; then
 fi
 
 echo "$$" > "$PIDFILE"
-exec "$ROOT/scripts/lib/keel-serve-compat.sh" "$BIN" serve \
-  --addr "$ADDR" \
-  --tenant "$KEEL_SERVE_TENANT" \
-  --auth "$AUTH_MODE" \
+exec "$BIN" serve \
+  --project "$PROJECT" \
+  --config "$PROJECT/global.toml" \
   --web-dir "$WEB_DIR"

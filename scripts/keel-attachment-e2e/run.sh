@@ -6,8 +6,9 @@
 #   * a throwaway PostgreSQL cluster under the run directory (`keel db`);
 #   * one deterministic scripted model (OpenAI Chat Completions streaming) that
 #     records every request body under the run directory;
-#   * tenant A on port A and tenant B on port B, both `keel serve --auth
-#     required` against the same database and the packaged web build;
+#   * tenant A on port A and tenant B on port B, both `keel serve` with
+#     auth=required in their generated project configs, against the same
+#     database and the packaged web build;
 #   * a 0600 secret directory (bootstrap token, cookie key, account passwords)
 #     that never reaches stdout, steps.json or the report.
 #
@@ -259,15 +260,23 @@ curl -fsS --max-time 1 "http://127.0.0.1:$MODEL_PORT/health" >/dev/null 2>&1 || 
 port_owned "$MODEL_PORT" "$MODEL_PID" || fail "port $MODEL_PORT is not owned by the scripted model"
 
 # ---- 6. serve tenant A ----------------------------------------------------
+# Layered config: each server gets its own project layer (addr/auth/tenant) and
+# an empty global layer; the DSN stays in the environment.
+PROJECT_A="$RUN_DIR/serve-project-a"
+# shellcheck source=../lib/keel-project-config.sh
+source "$ROOT/scripts/lib/keel-project-config.sh"
+keel_write_serve_project "$PROJECT_A" \
+  --addr "127.0.0.1:$PORT" --auth required --tenant "$TENANT" --dsn-env KEEL_DSN >/dev/null \
+  || fail "could not write $PROJECT_A/keel.toml"
 say "starting keel serve (tenant A) on 127.0.0.1:$PORT (evidence $EVIDENCE)"
 KEEL_HOME="$RUN_DIR/home" \
 KEEL_DSN="$DSN" \
 KEEL_BOOTSTRAP_TOKEN="$(cat "$SECRETS/bootstrap.token")" \
 KEEL_SECRET_KEY="$(cat "$SECRETS/secret.key")" \
-KEEL_SERVE_TENANT="$TENANT" \
 KEEL_MODELS_CONFIG="$MODELS_CONFIG" \
 KEEL_E2E_MODEL_KEY="e2e-scripted-key" \
-"$BIN" serve --addr "127.0.0.1:$PORT" --auth required --web-dir "$WEB_DIR" --plugins-root "$RUN_DIR/plugins" \
+"$BIN" serve --project "$PROJECT_A" --config "$PROJECT_A/global.toml" \
+  --web-dir "$WEB_DIR" --plugins-root "$RUN_DIR/plugins" \
   >"$LOG" 2>&1 &
 SERVER_PID=$!
 for _ in $(seq 1 120); do
@@ -297,14 +306,18 @@ KEEL_DSN="$DSN" "$RUN_DIR/seed-tenant" \
   -tenant "$TENANT_B" -username tenant-b-admin -password "$(cat "$SECRETS/tenant-b.password")" \
   || fail "seed-tenant failed"
 
+PROJECT_B="$RUN_DIR/serve-project-b"
+keel_write_serve_project "$PROJECT_B" \
+  --addr "127.0.0.1:$PORT_B" --auth required --tenant "$TENANT_B" --dsn-env KEEL_DSN >/dev/null \
+  || fail "could not write $PROJECT_B/keel.toml"
 say "starting keel serve (tenant B) on 127.0.0.1:$PORT_B"
 KEEL_HOME="$RUN_DIR/home-b" \
 KEEL_DSN="$DSN" \
 KEEL_SECRET_KEY="$(cat "$SECRETS/secret.key")" \
-KEEL_SERVE_TENANT="$TENANT_B" \
 KEEL_MODELS_CONFIG="$MODELS_CONFIG" \
 KEEL_E2E_MODEL_KEY="e2e-scripted-key" \
-"$BIN" serve --addr "127.0.0.1:$PORT_B" --auth required --web-dir "$WEB_DIR" --plugins-root "$RUN_DIR/plugins-b" \
+"$BIN" serve --project "$PROJECT_B" --config "$PROJECT_B/global.toml" \
+  --web-dir "$WEB_DIR" --plugins-root "$RUN_DIR/plugins-b" \
   >"$LOG_B" 2>&1 &
 SERVER_B_PID=$!
 for _ in $(seq 1 120); do

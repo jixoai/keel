@@ -206,8 +206,8 @@ No cell shows a blank area, a fake UI or a fabricated success.
 
 | Variable | Meaning |
 | --- | --- |
-| `KEEL_MCP_CONFIG` / `--mcp` | Global `mcp.json` |
-| `KEEL_MCP_PROJECT` / `--mcp-project` | Project `mcp.json` (same-name entries override the global one) |
+| `[mcp].config` | Global `mcp.json` (`KEEL_MCP_CONFIG` still applies to `keel start`) |
+| `[mcp].project` | Project `mcp.json` (`KEEL_MCP_PROJECT` still applies to `keel start`; same-name entries override the global one) |
 | `KEEL_MCP_PROTOCOL_ERA` | `auto` (default) / `legacy` / `modern`; an invalid value falls back to legacy |
 | `KEEL_MCP_SAMPLING` | `off` / `session` (default) / `on`; MRTR sampling switch |
 | `KEEL_MCP_APP_ORIGIN` | Optional absolute http(s) origin; the base for native WebViews, not used by web |

@@ -160,7 +160,7 @@ ${report.error ? `<div class="card"><h2>运行错误</h2><pre class="error">${es
 <div class="card">
   <h2>环境</h2>
   <table><tbody>${environmentRows}</tbody></table>
-  <p class="muted">真实 PostgreSQL 临时库；<code>keel serve --auth local-only</code> 在 13600–13799 的临时端口；无 Docker。数据库与临时密钥已由 cleanup 删除。</p>
+  <p class="muted">真实 PostgreSQL 临时库；<code>keel serve</code>（生成的 keel.toml 中 auth=local-only）在 13600–13799 的临时端口；无 Docker。数据库与临时密钥已由 cleanup 删除。</p>
   ${cleanup ? `<details><summary>cleanup.json</summary><pre>${esc(JSON.stringify(cleanup, null, 2))}</pre></details>` : ''}
 </div>
 

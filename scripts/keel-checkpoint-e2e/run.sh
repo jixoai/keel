@@ -5,8 +5,8 @@
 # What this starts (nothing is shared with a developer deployment):
 #   * a throwaway PostgreSQL database created with the local `createdb` and
 #     dropped by this script (no Docker);
-#   * one `keel serve --auth local-only` on a free port in 13600-13799, built
-#     from this worktree;
+#   * one `keel serve` (auth=local-only in the generated project config) on a
+#     free port in 13600-13799, built from this worktree;
 #   * the production web build from `nsh package --target web`;
 #   * a deterministic loopback Chat Completions provider
 #     (`fake-provider.mjs`) whose usage matches the prompt size, so the

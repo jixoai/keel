@@ -61,18 +61,34 @@ git clone https://github.com/jixoai/keel.git
 cd keel
 go build -o keel ./cmd/keel
 
-# 2. 启动 Harness
-./keel serve --addr 127.0.0.1:13750 \
-  --tenant 11111111-2222-3333-4444-555555555555 \
-  --auth local-only
+# 2. 启动 Harness（本地产品；自动管理 dev PostgreSQL 集群）
+./keel start
 ```
 
-首次运行会自动初始化本机 PostgreSQL 18（`$KEEL_HOME/dev-pg` 或 `~/.keel/dev-pg`，仅回环）。
-任意 PostgreSQL 18 的 DSN 同样可用（已有实例，或 13741 端口上的 `postgres:18` 容器）：
-设 `KEEL_DSN` 即使用它，设 `KEEL_NO_AUTO_DB=1` 关闭自动初始化。
+`keel start` 在未设置 DSN 时自动初始化本机 PostgreSQL 18（`$KEEL_HOME/dev-pg` 或
+`~/.keel/dev-pg`，仅回环），并以 `auth=local-only`（内置 local-admin）在
+`127.0.0.1:13750` 提供服务，所以本快速开始不需要账号 fixture。任意 PostgreSQL 18 的 DSN
+同样可用（已有实例，或 13741 端口上的 `postgres:18` 容器）：设 `KEEL_DSN` 即使用它，设
+`KEEL_NO_AUTO_DB=1` 关闭自动初始化。`keel serve` 是显式的单项目宿主：拓扑只来自
+`keel.toml`，不再接受 `--dsn/--tenant/--auth/--addr`：
 
-`local-only` 只应答回环并映射内置 local-admin，所以本快速开始不需要账号 fixture。真实部署用
-`--auth required` + `keel admin bootstrap` + 用户名/密码（见[运维](/zh/harness/operations)）。
+```bash
+cat > keel.toml <<'TOML'
+version = 1
+
+[server]
+addr = "127.0.0.1:13750"
+auth = "local-only"
+tenant = "11111111-2222-3333-4444-555555555555"
+
+[storage]
+backend = "postgres"
+dsn_env = "KEEL_DSN"
+TOML
+KEEL_DSN='postgres://…' ./keel serve --project .
+```
+
+真实部署用 `auth = "required"` + `keel admin bootstrap` + 用户名/密码（见[运维](/zh/harness/operations)）。
 
 ```bash
 # 3. 建会话、提交输入、读已提交事件

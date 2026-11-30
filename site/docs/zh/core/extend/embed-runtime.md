@@ -143,4 +143,4 @@ func main() {
 | 稳定的公开 Go API | 运行时包是 `internal/`；不对它们作 semver 承诺 | 走 HTTP [Harness API](/zh/core/agentapi)：`/v1` + 能力探测 |
 | 进程内热替换服务 | 装配被编译进二进制；热拔插旧 goroutine/监听器会让 2GB 边界不可预测 | [handoff](/zh/core/architecture) |
 | 同一会话多写者 | 「一会话一写者」是恢复可证的前提 | 租约与 fencing（claim/epoch） |
-| `keel serve` 的进程级多租户 | `serve` 是单租户壳（`KEEL_SERVE_TENANT`）；多租户运行时是 `cmd/runtime` | `cmd/runtime` + 每请求 `X-Tenant-ID` |
+| `keel serve` 的进程级多租户 | `serve` 是单租户壳（`[server].tenant`）；多租户运行时是 `cmd/runtime` | `cmd/runtime` + 每请求 `X-Tenant-ID` |

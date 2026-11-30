@@ -271,12 +271,20 @@ wait_http "http://127.0.0.1:$MCP_PORT/healthz" "MCP fixture"
 wait_http "http://127.0.0.1:$PROVIDER_PORT/healthz" "provider stub"
 
 log "== start keel serve under --memory=2g =="
+# Layered config: the container reads /run/serve-project/keel.toml (topology +
+# MCP document); the DSN stays in KEEL_DSN inside the container.
+PERF_PROJECT="$RUN_DIR/serve-project"
+# shellcheck source=lib/keel-project-config.sh
+source "$ROOT/scripts/lib/keel-project-config.sh"
+keel_write_serve_project "$PERF_PROJECT" \
+  --addr "127.0.0.1:$SERVE_PORT" --auth local-only --tenant "$TENANT" \
+  --dsn-env KEEL_DSN --mcp /run/mcp.json >/dev/null \
+  || die "could not write $PERF_PROJECT/keel.toml"
 docker run -d --name "$SERVE_CTR" --network "container:$NET_CTR" \
   --memory=2g --memory-swap=2g --cpus=4 \
   -v "$RUN_DIR:/run:ro" \
   -e "KEEL_DSN=$CONTAINER_DSN" \
   -e "KEEL_MODELS_CONFIG=/run/models.json" \
-  -e "KEEL_MCP_CONFIG=/run/mcp.json" \
   -e "KEEL_MCP_PROTOCOL_ERA=modern" \
   -e "KEEL_PPROF_ADDR=127.0.0.1:$PPROF_PORT" \
   -e "PERF_STUB_KEY=perf-stub-not-a-credential" \
@@ -285,9 +293,9 @@ docker run -d --name "$SERVE_CTR" --network "container:$NET_CTR" \
   -e "HOME=/tmp" \
   -e "KEEL_PLUGINS_ROOT=/tmp/plugins" \
   alpine:3.20 /run/keel serve \
-  --addr "127.0.0.1:$SERVE_PORT" --auth local-only --tenant "$TENANT" --runs "$RUN_SLOTS" \
-  --web-dir /tmp/web --cas /tmp/cas \
-  --mcp /run/mcp.json --models-config /run/models.json >/dev/null
+  --project /run/serve-project --config /run/serve-project/global.toml \
+  --runs "$RUN_SLOTS" --web-dir /tmp/web --cas /tmp/cas \
+  --models-config /run/models.json >/dev/null
 
 wait_http "http://127.0.0.1:$SERVE_PORT/v1/health" "keel serve"
 wait_http "http://127.0.0.1:$PPROF_PORT/debug/pprof/" "pprof seam"

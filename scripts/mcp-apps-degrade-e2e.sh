@@ -293,16 +293,26 @@ JSON
   fi
 
   TEST_DSN="$(dsn_for_db "$DB")"
-  local tenant session
+  local tenant session project
   tenant="$(uuidgen | tr '[:upper:]' '[:lower:]')"
   session="$(uuidgen | tr '[:upper:]' '[:lower:]')"
+
+  # Layered config: topology (addr/auth/tenant/storage) and the MCP document
+  # live in the generated project layer; the DSN stays in the environment.
+  project="$RUN_DIR/serve-project"
+  # shellcheck source=lib/keel-project-config.sh
+  source "$ROOT/scripts/lib/keel-project-config.sh"
+  keel_write_serve_project "$project" \
+    --addr "127.0.0.1:$SERVE_PORT" --auth required --tenant "$tenant" \
+    --dsn-env KEEL_DSN --mcp "$RUN_DIR/mcp.json" >/dev/null \
+    || die "could not write $project/keel.toml"
 
   KITE_E2E_KEY="kite-e2e-not-a-credential" \
   KEEL_DSN="$TEST_DSN" KEEL_TEST_DSN="$TEST_DSN" \
   KEEL_SECRET_KEY="$(openssl rand -hex 32)" \
   KEEL_MODELS_CONFIG="$RUN_DIR/models-config.json" \
-    "$KEEL_BIN" serve --addr "127.0.0.1:$SERVE_PORT" --tenant "$tenant" \
-      --web-dir "$WEB_DIR" --mcp "$RUN_DIR/mcp.json" > "$RUN_DIR/serve.log" 2>&1 &
+    "$KEEL_BIN" serve --project "$project" --config "$project/global.toml" \
+      --web-dir "$WEB_DIR" > "$RUN_DIR/serve.log" 2>&1 &
   SERVE_PID=$!
   for _ in $(seq 1 150); do
     if curl -sf -m 1 "http://127.0.0.1:$SERVE_PORT/v1/health" >/dev/null 2>&1; then break; fi

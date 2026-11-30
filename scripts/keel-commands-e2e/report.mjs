@@ -168,7 +168,7 @@ ${report.error ? `<div class="card"><h2>运行错误</h2><pre class="error">${es
 <div class="card">
   <h2>环境</h2>
   <table><tbody>${environmentRows}</tbody></table>
-  <p class="muted">真实 PostgreSQL 临时库 + 真实 <code>keel serve --auth local-only</code>（13600–13799 临时端口）+ 真实插件安装/审批；无 Docker、无夹具命令。数据库与临时密钥已由 cleanup 删除。</p>
+  <p class="muted">真实 PostgreSQL 临时库 + 真实 <code>keel serve</code>（生成的 keel.toml 中 auth=local-only，13600–13799 临时端口）+ 真实插件安装/审批；无 Docker、无夹具命令。数据库与临时密钥已由 cleanup 删除。</p>
   ${cleanup ? `<details><summary>cleanup.json</summary><pre>${esc(JSON.stringify(cleanup, null, 2))}</pre></details>` : ''}
 </div>
 
@@ -228,7 +228,7 @@ ${stepSections}
 <div class="card">
   <h2>范围与限制</h2>
   <ul>
-    <li>真实 PostgreSQL 临时库、真实 <code>keel serve --auth local-only</code>、真实插件 install/enable 两阶段审批；步骤只覆盖目录、<code>/compact</code>、插件命令、同 requestId 重放、拒绝与允许 destructive、停用/卸载和四档视口。</li>
+    <li>真实 PostgreSQL 临时库、真实 <code>keel serve</code>（生成的 keel.toml 中 auth=local-only）、真实插件 install/enable 两阶段审批；步骤只覆盖目录、<code>/compact</code>、插件命令、同 requestId 重放、拒绝与允许 destructive、停用/卸载和四档视口。</li>
     <li>本报告的声明范围就是上列 9 个步骤的断言与截图；未列出的能力不作声明。</li>
     <li>无权限命令态由 TUI 五态门禁覆盖；本页的 403 是 destructive 审批拒绝的预期响应。</li>
     <li><strong>未部署公网</strong>：本报告与截图作为仓库内证据提交，不提供公网链接。</li>

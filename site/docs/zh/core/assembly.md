@@ -87,8 +87,8 @@ absent = true
 内容相同也推进 `revision`，锚点必须严格前进（`config-anchor`）；`Pin()` 是深拷贝，因此轮转永远不改动
 进行中的 run（`docs/ASSEMBLY.md:186`）。
 
-唯一的磁盘适配器是 `internal/configfile.Loader`。`keel serve --config-file` / `KEEL_CONFIG_FILE`
-（默认 `$KEEL_HOME/config.toml`）只在启动时加载：文件缺失 = 空配置，不可读或非法 = 启动失败；轮转顺序是
+唯一的磁盘适配器是 `internal/configfile.Loader`。`keel serve` 从分层部署配置的 `[assembly].file`
+取得 assembly 路径（原 `--config-file` / `KEEL_CONFIG_FILE` 角色），只在启动时加载：文件缺失 = 空配置，不可读或非法 = 启动失败；轮转顺序是
 解析 → 写 `.new` → `fsync(file)` → `rename` → `fsync(dir)`（`docs/ASSEMBLY.md:203`）。`Rotate` 与
 `Reload` 目前是库 API——没有生产调用者，也没有 HTTP 入口（`docs/ASSEMBLY.md:228`）。当前生效版本在
 `GET /v1/capabilities` 的 `configFile` 块可见（hash、revision、anchor、capture mode；从不含本机路径）

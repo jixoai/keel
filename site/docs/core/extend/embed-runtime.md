@@ -154,4 +154,4 @@ Adding a service (rather than a whole process) is the subject of the next page:
 | A stable public Go API | runtime packages are `internal/`; there is no semver promise on them | HTTP [Harness API](/core/agentapi) with `/v1` + capability discovery |
 | In-process hot-swap of services | the assembly is compiled in; hot-plugging old goroutines/listeners makes the 2GB bound unpredictable | [handoff](/core/architecture) |
 | Multiple writers to one session | the one-writer-per-session rule is what makes recovery sound | leases and fencing (claim/epoch) |
-| Process-level multi-tenancy in `keel serve` | `serve` is a single-tenant shell (`KEEL_SERVE_TENANT`); the multi-tenant runtime is `cmd/runtime` | `cmd/runtime` with per-request `X-Tenant-ID` |
+| Process-level multi-tenancy in `keel serve` | `serve` is a single-tenant shell (`[server].tenant`); the multi-tenant runtime is `cmd/runtime` | `cmd/runtime` with per-request `X-Tenant-ID` |

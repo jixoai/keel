@@ -200,9 +200,11 @@ next, _ := rotation.Rotate(config2, nextAnchorEventSeq)    // revision+1
 
 ### 5.4 磁盘加载器（`internal/configfile`）
 
-`internal/configfile.Loader` 是 config.toml 的唯一磁盘适配器。`keel serve`
-（`--config-file` / `KEEL_CONFIG_FILE`，默认 `$KEEL_HOME/config.toml`）只在启动时调用
-`Open`；`Rotate`/`Reload` 是库 API（有测试），本切片没有生产轮转调用者或 HTTP 入口：
+`internal/configfile.Loader` 是 config.toml 的唯一磁盘适配器。`keel serve` 只从分层部署
+配置的 `[assembly].file` 取得这个 assembly 文档路径（`<project>/keel.toml` /
+`keel.local.toml` / 全局 config 中声明；不再是 `--config-file` 或 `KEEL_CONFIG_FILE`），
+并只在启动时调用 `Open`；`Rotate`/`Reload` 是库 API（有测试），本切片没有生产轮转调用者
+或 HTTP 入口：
 
 ```go
 loader, err := configfile.Open(configfile.Options{Path: path, AnchorEventSeq: 0})
@@ -303,7 +305,7 @@ config.toml 磁盘适配器：
 | `AssemblyConfig(tenant, opts)` | 把 `host.TenantConfig` 映射为 config stage：未启用的服务 → absent row；models 文档派生的 llm 版本 → impl 覆盖 |
 | `AssembledServices(tenant, opts)` | `base → serve → config` 叠加后从 active rows 取服务清单；`Blocked` 视为 loadout 失败 |
 | `FromTenantConfig` | 用 `AssembledServices` 决定服务集合，再交给 `servicegraph` 装配 |
-| `configfile.Open` | `keel serve` 启动加载 config.toml；缺失 = 空，非法 = 启动失败 |
+| `configfile.Open` | `keel serve` 启动加载 `[assembly].file` 指向的 assembly 文档；缺失 = 空，非法 = 启动失败 |
 | `configfile.OverlayTenant` | 启动时把文件 setting 叠到 generation 租户文档；per-attempt capture resolver 再以文件 pin 最后覆盖 |
 
 `Loader.Rotate/Reload/Status`（§5.4）是**库 API**：原子轮转、外部采纳与版本事实有针对性

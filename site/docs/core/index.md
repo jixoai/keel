@@ -73,19 +73,36 @@ git clone https://github.com/jixoai/keel.git
 cd keel
 go build -o keel ./cmd/keel
 
-# 2. start the Harness
-./keel serve --addr 127.0.0.1:13750 \
-  --tenant 11111111-2222-3333-4444-555555555555 \
-  --auth local-only
+# 2. start the Harness (local product; manages the dev PostgreSQL cluster)
+./keel start
 ```
 
-On first run this initializes a local PostgreSQL 18 cluster (`$KEEL_HOME/dev-pg` or
-`~/.keel/dev-pg`; loopback only). Any PostgreSQL 18 DSN works as well (an existing server, or a
-`postgres:18` container on port 13741); set `KEEL_DSN` to use it, or `KEEL_NO_AUTO_DB=1` to
-disable auto-init.
+`keel start` initializes a local PostgreSQL 18 cluster (`$KEEL_HOME/dev-pg` or
+`~/.keel/dev-pg`; loopback only) when no DSN is set, and serves on
+`127.0.0.1:13750` with `auth=local-only` (the built-in local admin), so this
+quickstart needs no account fixture. Any PostgreSQL 18 DSN works as well (an
+existing server, or a `postgres:18` container on port 13741); set `KEEL_DSN`
+and `KEEL_NO_AUTO_DB=1` to disable auto-init. `keel serve` itself is the
+explicit single-project host: it reads its topology from `keel.toml`, never
+from `--dsn/--tenant/--auth/--addr`:
 
-`local-only` answers loopback and maps requests to the built-in local admin, so this quickstart
-needs no account fixture. A real deployment uses `--auth required` + `keel admin bootstrap` +
+```bash
+cat > keel.toml <<'TOML'
+version = 1
+
+[server]
+addr = "127.0.0.1:13750"
+auth = "local-only"
+tenant = "11111111-2222-3333-4444-555555555555"
+
+[storage]
+backend = "postgres"
+dsn_env = "KEEL_DSN"
+TOML
+KEEL_DSN='postgres://…' ./keel serve --project .
+```
+
+A real deployment uses `auth = "required"` + `keel admin bootstrap` +
 username/password (see [Operations](/harness/operations)).
 
 ```bash

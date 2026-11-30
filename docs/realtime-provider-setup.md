@@ -460,10 +460,11 @@ GET /v1/realtime
   `X-Keel-CSRF`（登录前先从 `GET /v1/auth/session` 取匿名 token）。未认证返回 401。
 - 机器：`Authorization: Bearer keel_bot_...`（绑定到具体 Bot 的 key）；旧
   `Bearer <passphrase>` 与旧 `keel_session` 全部 401。
-- `--auth local-only` 只应答回环请求并映射内置 local-admin；`off` 还需显式 `--insecure`。
-  空库没有超管，先运行 `keel admin bootstrap`（或设置 `KEEL_BOOTSTRAP_TOKEN`）。
-- 认证启用但 `KEEL_SERVE_TENANT` / `KEEL_SECRET_KEY` 未配置：启动失败或 503
-  （`cmd/keel/auth.go`）。
+- `[server].auth = "local-only"`（项目配置）只应答回环请求并映射内置 local-admin；`off`
+  还需 `[server].insecure = true`。空库没有超管，先运行 `keel admin bootstrap`（或设置
+  `KEEL_BOOTSTRAP_TOKEN`）。
+- 认证启用但 `[server].tenant` / `KEEL_SECRET_KEY` 未配置：启动失败或 503
+  （`cmd/keel/auth.go`）。`keel admin` 仍读 `KEEL_DSN` / `KEEL_SERVE_TENANT`。
 - middleware 会删除客户端自带的 `X-Tenant-ID`，注入登录身份派生/服务端配置的 tenant
   （`cmd/keel/auth.go`）。
 
@@ -731,8 +732,8 @@ Surface 在 `keel.realtime.event` 上进一步归约的事件
 ### 6.1 前置检查
 
 1. 启动带 web 构建的 `keel serve`，确保：
-   - `KEEL_SECRET_KEY` / `KEEL_SERVE_TENANT` 已配置；空库先 `keel admin bootstrap`
-     （或回环 `--auth local-only`）；
+   - `KEEL_SECRET_KEY` / `[server].tenant`（或 `keel start` 的 `KEEL_SERVE_TENANT`）已配置；空库先
+     `keel admin bootstrap`（或回环 `auth = "local-only"`）；
    - 浏览器能打开同源 web UI 并完成账号登录；
    - 数据库/事件 seam 已接线（否则 `/v1/realtime` 会 503，见 §4.6）。
 2. 配置 `KEEL_REALTIME_*` 并重启 Keel 进程。
@@ -743,8 +744,7 @@ curl -sS -H "Authorization: Bearer $KEEL_AGENT_TOKEN" \
   http://127.0.0.1:13750/v1/realtime/status
 ```
 
-（`127.0.0.1:13750` 是 `KEEL_SERVE_ADDR` 的默认值，见
-`cmd/keel/main.go:64`。）
+（`127.0.0.1:13750` 是 `[server].addr` 的默认值，见 `cmd/keel/main.go`。）
 
 期望 `configured:true`，且 `kind`、`models`、`inputSampleRate`、
 `outputSampleRate` 与实际 Provider 配置一致。

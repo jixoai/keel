@@ -17,9 +17,10 @@ predicate returns zero rows rather than another tenant's data; operator paths (p
 pre-tenant auth lookups) opt out explicitly with `app.bypass_rls = 'on'`
 (`internal/store/rls.go:292`).
 
-`KEEL_RLS=off` is the explicit escape hatch for a managed cluster that forbids `CREATE ROLE`
-(`cmd/keel/serve.go:313`); it is never auto-disabled. The isolation and quota layers around this
-schema are on [Tenancy](/core/tenancy).
+`[storage].disable_rls = true` (in the project/global deployment config) is the explicit escape
+hatch for a managed cluster that forbids `CREATE ROLE`; it is never auto-disabled. `keel admin`
+still accepts the legacy `KEEL_RLS=off` for its own store. The isolation and quota layers around
+this schema are on [Tenancy](/core/tenancy).
 
 Why not a process or a SQLite file per tenant: 2GB ÷ 200 tenants = 10MB per tenant, and the Go
 runtime alone needs 10–20MB — the arithmetic rules it out. 200 SQLite files would each carry a page

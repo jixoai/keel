@@ -135,8 +135,8 @@ id 命中、last write wins，命中即**整行**替换（`impl` + `params`，pa
 映射到 `config` stage，并把 `base → serve → config` 叠加成服务集合（`docs/ASSEMBLY.md:302`）。租户文档
 只是这个栈的**一个输入**，row 词汇本身属于装配（`docs/LOADOUT.md:51`）。
 
-`internal/configfile` 是 `config.toml` 的唯一磁盘适配器（`keel serve --config-file` /
-`KEEL_CONFIG_FILE`，默认 `$KEEL_HOME/config.toml`）（`docs/ASSEMBLY.md:203`）。文件缺失 = 空配置；非法
+`internal/configfile` 是租户 assembly `config.toml` 的唯一磁盘适配器；`keel serve` 从分层部署配置的
+`[assembly].file` 取得路径（不再是 `--config-file` / `KEEL_CONFIG_FILE`）（`docs/ASSEMBLY.md:203`）。文件缺失 = 空配置；非法
 文件 = 启动失败；轮转是原子的，产出不可变版本并由 run pin 住，锚点落在账本序列上。当前生效版本在
 `GET /v1/capabilities` 的 `configFile` 块暴露——hash、revision、anchor 与 capture mode，从不含本机路径
 （`internal/harnessapi/api.go:525`）。

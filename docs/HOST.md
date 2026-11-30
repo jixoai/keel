@@ -97,8 +97,9 @@ filesystem:
 `generation-tenant` / `config.toml@revision=<n>`），审计能看出这次 attempt 实际由哪份
 文档治理；在管理员写入触发运行时 reassembly 之前，两者可能相差一个配置版本。
 
-**config.toml 文件源**（`keel serve --config-file` / `KEEL_CONFIG_FILE`，默认
-`$KEEL_HOME/config.toml`）：
+**config.toml 文件源**（assembly 文档；分层部署配置的 `[assembly].file`，例如
+`<project>/keel.toml` 里写 `file = "/etc/keel/assembly.toml"`；不再是
+`--config-file` / `KEEL_CONFIG_FILE`）：
 
 - 启动时严格解析；文件缺失是空配置（可选文件），文件非法则启动失败（fail closed），
   不进入半应用状态。
@@ -176,13 +177,13 @@ filesystem:
 | `KEEL_SKILLS_ROOT` | **仅 `keel serve`**：租户技能库根（默认 `$KEEL_HOME/skills`）。`<root>/<tenant>/active` 自动加入发现；安装/更新/固定经 `/v1/settings/skills`，版本不可变、按内容哈希去重 |
 | `KEEL_SKILLS_SOURCE_ROOT` | **仅 `keel serve`**：技能订阅源根（默认 `<KEEL_SKILLS_ROOT>/sources`）。订阅源 URL 只能解析到这棵根内；`/etc`、`..`、指向根外的 symlink 一律拒绝。模型工具面只能建 untrusted 源 |
 | `KEEL_FILE_READ_TOOL` | skills 索引里的读文件工具名：`read`（默认）/`bash`/`indirect` |
-| `KEEL_MCP_CONFIG` | 全局 `mcp.json` 路径（空 = 不启用 MCP） |
-| `KEEL_MCP_PROJECT` | 项目 `mcp.json` 路径（仅可信项目） |
+| `KEEL_MCP_CONFIG` | **仅 `keel start`**：全局 `mcp.json` 路径（空 = 不启用 MCP）。`keel serve` 用分层配置 `[mcp].config` |
+| `KEEL_MCP_PROJECT` | **仅 `keel start`**：项目 `mcp.json` 路径（仅可信项目）。`keel serve` 用 `[mcp].project` |
 | `KEEL_MCP_APP_ORIGIN` | **仅 `keel serve`**：可选原生 WebView 文档基址（`/v1/capabilities` 的 `mcp.apps.sandboxOrigin`）；非法值保持关闭。`cmd/runtime` 没有 app 面，不读它 |
 | `KEEL_TELEMETRY` | `memory` 时启用内存 telemetry recorder。OTLP 出网由 `keel.telemetry` 插件启用决定（见 `RUNBOOK.md`），不是这个变量的副作用 |
 | `KEEL_ADMIN_KEY` | 管理员 Bearer key（租户 provisioning、租户配置/用量 API、MCP OAuth sign-in）；空 = 管理员 API 关闭（503） |
 | `KEEL_MODEL` / `KEEL_BASE_URL` / `KEEL_PROTOCOL` / `KEEL_PROVIDER` / `KEEL_API_KEY` | provider 选择（空 = fake provider） |
-| `KEEL_CONFIG_FILE` | **仅 `keel serve`**：`config.toml` 路径（默认 `$KEEL_HOME/config.toml`）。缺失 = 空配置；非法文件启动失败；原子轮转/active version 见 §2 |
+| `KEEL_CONFIG_FILE` | **仅 `keel start`**：assembly `config.toml` 路径。`keel serve` 用分层配置 `[assembly].file`；缺失 = 空配置；非法文件启动失败；原子轮转/active version 见 §2 |
 | `KEEL_LOADOUT_ID` / `KEEL_LOADOUT_REVISION` | 默认 loadout 快照 id 与 revision（handoff identity 与 run 元数据共用；默认 `default` / 1） |
 | `KEEL_QUOTA_RUNS` / `KEEL_QUOTA_EVENTS_PER_MINUTE` | 默认租户文档的 per-tenant 配额（并发 run / 每分钟事件）；0 = 不限，租户存储文档可覆盖 |
 
@@ -244,12 +245,12 @@ mcphost.MRTR   ──▶ input_required / legacy 服务端请求执行器
 
 | 项 | 作用 |
 |---|---|
-| `--mcp` / `KEEL_MCP_CONFIG` | 全局 `mcp.json` 路径；空 = 不启用 MCP |
-| `--mcp-project` / `KEEL_MCP_PROJECT` | 项目 `mcp.json` 路径；项目条目可覆盖全局同名条目 |
+| `[mcp].config` | 全局 `mcp.json` 路径；空 = 不启用 MCP |
+| `[mcp].project` | 项目 `mcp.json` 路径；项目条目可覆盖全局同名条目 |
 | `KEEL_MCP_PROTOCOL_ERA` | `auto`（默认）/`legacy`/`modern`；非法值 fail-closed 到 `legacy` |
 | `KEEL_MCP_SAMPLING` | `off`/`session`（默认）/`on`；见 §5.5 |
 | `KEEL_MCP_APP_ORIGIN` | 可选绝对 http(s) origin；只作为**桌面/移动 WebView 的文档基址**，见 §5.7 |
-| `KEEL_SERVE_TENANT` | serve 进程的租户；`TenantID=uuid.Nil` 表示单租户/进程级目录 |
+| `[server].tenant` | serve 进程的租户（分层配置）；`TenantID=uuid.Nil` 表示单租户/进程级目录。`keel start` 仍用 `KEEL_SERVE_TENANT` |
 
 `mcp.json` 使用跨 MCP 客户端的 `mcpServers` 形状，stdio 与 Streamable HTTP 二选一：
 

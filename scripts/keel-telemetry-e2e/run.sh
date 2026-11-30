@@ -6,8 +6,8 @@
 # Nothing is shared with a developer deployment:
 #   * PostgreSQL is a disposable cluster created by `keel db start` under a
 #     temporary directory (never the system cluster);
-#   * `keel serve --auth local-only` binds one free port in 13600-13799 and the
-#     managed plugins root is temporary;
+#   * `keel serve` with auth=local-only in its generated project config binds
+#     one free port in 13600-13799 and the managed plugins root is temporary;
 #   * the OTLP collector and the scripted model are child processes of this
 #     script; every child is terminated and waited for on exit.
 #
@@ -207,7 +207,7 @@ teardown() {
     fi
   done
 
-  pgrep_fact serve "$BIN serve --addr 127.0.0.1:${PORT:-0}" "$residue"
+  pgrep_fact serve "$BIN serve --project ${WORK:-/nonexistent}/serve-project" "$residue"
   pgrep_fact model "keel-telemetry-e2e/fake-provider.mjs ${MODEL_PORT:-0}" "$residue"
   pgrep_fact collector "keel-telemetry-e2e/fake-collector.mjs ${COLLECTOR_PORT:-0}" "$residue"
 
@@ -361,16 +361,24 @@ wait_http "http://127.0.0.1:$MODEL_PORT/health" "$MODEL_PID" "model" "$EVIDENCE/
 
 # ---- 5. real keel serve ----------------------------------------------------
 
+# Layered config: listener/auth/tenant/storage live in the generated project
+# layer; the DSN stays in the environment (storage.dsn_env = "KEEL_DSN").
+PROJECT="$WORK/serve-project"
+# shellcheck source=../lib/keel-project-config.sh
+source "$ROOT/scripts/lib/keel-project-config.sh"
+keel_write_serve_project "$PROJECT" \
+  --addr "127.0.0.1:$PORT" --auth local-only --tenant "$TENANT" --dsn-env KEEL_DSN >/dev/null \
+  || fail "could not write $PROJECT/keel.toml"
 say "starting keel serve on 127.0.0.1:$PORT"
 KEEL_HOME="$WORK/home" \
 KEEL_DSN="$DSN" \
 KEEL_SECRET_KEY="$(cat "$SECRETS/secret.key")" \
-KEEL_SERVE_TENANT="$TENANT" \
 KEEL_MODELS_CONFIG="$WORK/models.json" \
 KEEL_ADMIN_KEY="$(cat "$SECRETS/admin.key")" \
 KEEL_PLUGINS_ROOT="$WORK/plugins" \
 E2E_PROVIDER_KEY="e2e-model-key" \
-  "$BIN" serve --addr "127.0.0.1:$PORT" --auth local-only --tenant "$TENANT" --plugins-root "$WORK/plugins" \
+  "$BIN" serve --project "$PROJECT" --config "$PROJECT/global.toml" \
+  --plugins-root "$WORK/plugins" \
   >"$EVIDENCE/serve.log" 2>&1 &
 SERVER_PID=$!
 wait_http "http://127.0.0.1:$PORT/v1/health" "$SERVER_PID" "keel serve" "$EVIDENCE/serve.log" || fail "keel serve did not become healthy"

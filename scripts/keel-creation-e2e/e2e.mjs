@@ -1116,7 +1116,7 @@ const payload = {
     database: `${process.env.E2E_DB || 'keel_creation_e2e'} (临时 PostgreSQL 集群, port ${process.env.E2E_PG_PORT || '?'})`,
     tenant: TENANT,
     realPostgres: '真实（临时 keel db 集群）',
-    realServe: '真实（keel serve --auth required）',
+    realServe: '真实（keel serve，生成的 keel.toml 中 auth=required）',
     realBrowser: `${HEADLESS ? 'headless' : 'headed'} Chrome (playwright-core)`,
     model: 'e2e-scripted（进程内测试模型）',
     worktree: WORKTREE,

@@ -17,8 +17,8 @@
 - **`keel serve`**：人类用账号 + 密码在 `POST /v1/auth/login` 换 HMAC 签名的 HttpOnly cookie，
   写请求带 `X-Keel-CSRF`；机器客户端用绑定到 Bot 的 `keel_bot_...` key（Bearer）。服务端注入租户
   并剥离客户端传来的 `X-Tenant-ID`（`docs/HARNESS.md`、`cmd/keel/auth.go`）。空库没有超管：
-  `keel admin bootstrap` 生成一次性 setup token；`--auth local-only` 把回环请求映射为内置
-  local-admin，`off` 还需显式 `--insecure`。
+  `keel admin bootstrap` 生成一次性 setup token；项目配置的 `auth = "local-only"` 把回环请求映射为内置
+  local-admin，`off` 还需 `[server].insecure = true`。
 - **`cmd/runtime`**：每个请求用 `X-Tenant-ID` 指定租户；管理员端点额外要求
   `Authorization: Bearer <KEEL_ADMIN_KEY>`。`X-Tenant-ID` 是行 id，从不是身份凭证；未配置 admin key
   时管理员 API 整体关闭（503）。

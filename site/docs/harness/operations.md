@@ -10,32 +10,59 @@ not mediated), the page says so.
 
 ```bash
 export KEEL_DSN='postgres://postgres:<password>@127.0.0.1:13741/runtime?sslmode=disable'
-export KEEL_SERVE_TENANT=<tenant-uuid>
+export KEEL_SERVE_TENANT=<tenant-uuid>          # used by keel admin below
 export KEEL_SECRET_KEY='<32-byte base64/hex>'   # signs the session + CSRF cookies
+
+cat > keel.toml <<'TOML'
+version = 1
+
+[server]
+addr = "127.0.0.1:13750"
+auth = "required"
+tenant = "<tenant-uuid>"
+
+[storage]
+backend = "postgres"
+dsn_env = "KEEL_DSN"
+TOML
+
 keel admin bootstrap --tenant "$KEEL_SERVE_TENANT"   # empty database, once
-keel serve --dsn "$KEEL_DSN" --addr 127.0.0.1:13750
+keel serve --project .
 ```
+
+The effective deployment document is global `<project>/keel.toml` <
+`<project>/keel.local.toml`. Listener, auth, tenant, storage, assembly, MCP and
+module topology come only from that document; `keel serve`/`keel daemon` reject
+the legacy topology flags and env (`--dsn`, `--tenant`, `--auth`, `--addr`,
+`KEEL_DSN`, `KEEL_SERVE_TENANT`, `KEEL_CONFIG_FILE`, `KEEL_BOARD_*`, ...).
 
 | Variable / flag | Meaning | Default |
 | --- | --- | --- |
-| `KEEL_DSN` / `--dsn` | PostgreSQL DSN (required) | — |
-| `KEEL_SERVE_ADDR` / `--addr` | listen address | `127.0.0.1:13750` |
-| `KEEL_SERVE_TENANT` / `--tenant` | the single tenant this process acts as (required when auth is on) | — |
+| `--project <dir>` | project directory containing `keel.toml` | `.` |
+| `--config <path>` | global deployment config (lowest precedence layer) | `$KEEL_HOME/config.toml` or `~/.keel/config.toml` |
+| `[server].addr` | listen address | `127.0.0.1:13750` |
+| `[server].auth` | `required`, `local-only` or `off` | `required` |
+| `[server].tenant` | the single tenant this process acts as (required when auth is on) | — |
+| `[server].insecure` | explicit acknowledgement for `auth = "off"` | `false` |
+| `[storage].backend` | `postgres` (the current serve graph is PostgreSQL-only) | — |
+| `[storage].dsn_env` | name of the environment variable holding the DSN | — |
+| `[storage].disable_rls` | skip the RLS migration on a managed cluster | `false` |
+| `[assembly].file` | tenant assembly `config.toml` (the old `--config-file` role) | — |
+| `KEEL_DSN` | PostgreSQL DSN referenced by `[storage].dsn_env` | — |
 | `KEEL_SECRET_KEY` | 32-byte base64/hex key for cookie + CSRF signing; also enables AES-256-GCM tenant secret storage | required (`auth=required`) |
-| `KEEL_AUTH` / `--auth` | `required`, `local-only` or `off` | `required` |
 | `KEEL_BOOTSTRAP_TOKEN` | one-time setup token for a container-like first boot | — |
 | `KEEL_SERVE_WEB_DIR` / `--web-dir` | static web build directory | `web/dist` |
 | `KEEL_MODEL` / `KEEL_PROVIDER` / `KEEL_BASE_URL` / `KEEL_PROTOCOL` / `KEEL_API_KEY` | model selection (fake provider when unset) | — |
 | `KEEL_MODELS_CONFIG` / `--models-config` | tenant models document (providers/rules/selection) | — |
-| `--config-file` / `KEEL_CONFIG_FILE` | `config.toml` path; missing file = empty config | `$KEEL_HOME/config.toml` |
 | `--plugins-root` / `KEEL_PLUGINS_ROOT` | managed plugin package root (one directory per plugin id; created on first install) | `$KEEL_HOME/plugins` |
 | `KEEL_HOME` | home for the defaults above | `~/.keel` |
 | `KEEL_SKILLS_ROOTS` | OS path list of skill roots (PI-compatible) | — |
 | `KEEL_RUNTIME_ID` | runtime identity written into claims/audit (handoff) | hostname-pid |
 
-(Sources: `cmd/keel/main.go:172` for the config/plugins flags and their defaults,
-`cmd/keel/main.go:262` for the plugins-root resolution order, `cmd/keel/auth.go`,
-`docs/HANDOFF.md`.)
+(Operational flags and env are in `cmd/keel/main.go`; the layered document is
+loaded and validated by `internal/deploymentconfig`. `keel admin` still reads
+`KEEL_DSN`/`KEEL_SERVE_TENANT` because it is an operator command, not a serve
+topology source.)
 
 Operational facts worth knowing before you expose the port:
 
@@ -49,10 +76,11 @@ Operational facts worth knowing before you expose the port:
   Only a CLI/admin password reset leaves a temporary credential that must be
   changed at first login. There is no first-visitor-becomes-admin path.
 - `local-only` answers loopback only and maps requests to a built-in
-  local-admin; `off` additionally requires explicit `--insecure` and refuses a
-  public bind (`cmd/keel/auth.go`).
-- `keel serve` is **single-tenant** (`KEEL_SERVE_TENANT`); multi-tenant reuse
-  needs the multi-tenant front (that is a product decision, not a flag).
+  local-admin; `off` additionally requires `[server].insecure = true` and
+  refuses a public bind (`cmd/keel/auth.go`).
+- `keel serve` is **single-tenant** (`[server].tenant` in the project config);
+  multi-tenant reuse needs the multi-tenant front (that is a product decision,
+  not a flag).
 - The process is stateless: every fact is in PostgreSQL (plus the CAS for
   large blobs), so `kill -9` is a supported failure mode, not an incident
   (`docs/ARCHITECTURE.md` §3).

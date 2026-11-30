@@ -15,6 +15,7 @@
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { serveArgs, writeServeProject } from '../lib/keel-project-config.mjs';
 
 const BASE = (process.env.E2E_BASE || '').replace(/\/$/, '');
 const EVIDENCE = process.env.E2E_EVIDENCE || '';
@@ -159,9 +160,7 @@ function serverEnv() {
     ...process.env,
     KEEL_DSN: DSN,
     KEEL_SECRET_KEY: SECRET,
-    KEEL_SERVE_TENANT: TENANT,
     KEEL_MODELS_CONFIG: MODELS_CONFIG,
-    KEEL_CONFIG_FILE: CONFIG_FILE,
     KEEL_HOME: HOME,
     KEEL_SKILLS_ROOT: path.join(HOME, 'skills'),
     KEEL_CAS_DIR: CAS_DIR,
@@ -188,11 +187,19 @@ async function startServer() {
   const logPath = path.join(EVIDENCE, 'runtime', 'serve.log');
   fs.appendFileSync(logPath, `\n--- start ${new Date().toISOString()} ---\n`);
   serverLog = fs.openSync(logPath, 'a');
-  server = spawn(
-    BIN,
-    ['serve', '--addr', `127.0.0.1:${PORT}`, '--auth', 'local-only', '--tenant', TENANT],
-    { env: serverEnv(), stdio: ['ignore', serverLog, serverLog] },
-  );
+  // Layered config: the listener/auth/tenant/storage topology lives in a
+  // throw-away project layer; E2E_CONFIG_FILE is the tenant assembly document.
+  const projectDir = writeServeProject(path.join(EVIDENCE, 'runtime', 'serve-project'), {
+    addr: `127.0.0.1:${PORT}`,
+    auth: 'local-only',
+    tenant: TENANT,
+    dsnEnv: 'KEEL_DSN',
+    assembly: CONFIG_FILE,
+  });
+  server = spawn(BIN, serveArgs(projectDir), {
+    env: serverEnv(),
+    stdio: ['ignore', serverLog, serverLog],
+  });
   fs.writeFileSync(path.join(EVIDENCE, 'runtime', 'server.pid'), String(server.pid));
   const health = await waitHealth();
   return health;

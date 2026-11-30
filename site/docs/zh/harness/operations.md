@@ -8,31 +8,56 @@
 
 ```bash
 export KEEL_DSN='postgres://postgres:<password>@127.0.0.1:13741/runtime?sslmode=disable'
-export KEEL_SERVE_TENANT=<tenant-uuid>
+export KEEL_SERVE_TENANT=<tenant-uuid>          # 仅下面的 keel admin 使用
 export KEEL_SECRET_KEY='<32-byte base64/hex>'   # 给 session/CSRF cookie 签名
+
+cat > keel.toml <<'TOML'
+version = 1
+
+[server]
+addr = "127.0.0.1:13750"
+auth = "required"
+tenant = "<tenant-uuid>"
+
+[storage]
+backend = "postgres"
+dsn_env = "KEEL_DSN"
+TOML
+
 keel admin bootstrap --tenant "$KEEL_SERVE_TENANT"   # 空库首次
-keel serve --dsn "$KEEL_DSN" --addr 127.0.0.1:13750
+keel serve --project .
 ```
+
+生效文档为全局 `<project>/keel.toml` < `<project>/keel.local.toml`。监听、认证、租户、存储、
+assembly、MCP 与模块拓扑只来自这份文档；`keel serve`/`keel daemon` 拒绝旧拓扑 flag 和环境变量
+（`--dsn`、`--tenant`、`--auth`、`--addr`、`KEEL_DSN`、`KEEL_SERVE_TENANT`、`KEEL_CONFIG_FILE`、
+`KEEL_BOARD_*` 等）。
 
 | 变量 / flag | 含义 | 默认 |
 | --- | --- | --- |
-| `KEEL_DSN` / `--dsn` | PostgreSQL DSN（必需） | — |
-| `KEEL_SERVE_ADDR` / `--addr` | 监听地址 | `127.0.0.1:13750` |
-| `KEEL_SERVE_TENANT` / `--tenant` | 本进程代表的单一租户（开启认证时必需） | — |
+| `--project <dir>` | 含 `keel.toml` 的项目目录 | `.` |
+| `--config <path>` | 全局部署配置（最低优先级层） | `$KEEL_HOME/config.toml` 或 `~/.keel/config.toml` |
+| `[server].addr` | 监听地址 | `127.0.0.1:13750` |
+| `[server].auth` | `required`、`local-only` 或 `off` | `required` |
+| `[server].tenant` | 本进程代表的单一租户（开启认证时必需） | — |
+| `[server].insecure` | `auth = "off"` 的显式确认 | `false` |
+| `[storage].backend` | `postgres`（当前 serve 图仅支持 PostgreSQL） | — |
+| `[storage].dsn_env` | 存放 DSN 的环境变量名 | — |
+| `[storage].disable_rls` | 托管集群跳过 RLS 迁移 | `false` |
+| `[assembly].file` | 租户 assembly `config.toml`（原 `--config-file` 角色） | — |
+| `KEEL_DSN` | 被 `[storage].dsn_env` 引用的 PostgreSQL DSN | — |
 | `KEEL_SECRET_KEY` | 32 字节 base64/hex，签 cookie + CSRF；同时启用 AES-256-GCM 租户密钥存储 | `auth=required` 时必需 |
-| `KEEL_AUTH` / `--auth` | `required`、`local-only` 或 `off` | `required` |
 | `KEEL_BOOTSTRAP_TOKEN` | 容器式首次启动的一次性 setup token | — |
 | `KEEL_SERVE_WEB_DIR` / `--web-dir` | 静态 web 构建目录 | `web/dist` |
 | `KEEL_MODEL` / `KEEL_PROVIDER` / `KEEL_BASE_URL` / `KEEL_PROTOCOL` / `KEEL_API_KEY` | 模型选择（未设 = fake provider） | — |
 | `KEEL_MODELS_CONFIG` / `--models-config` | 租户模型文档（providers/rules/selection） | — |
-| `--config-file` / `KEEL_CONFIG_FILE` | `config.toml` 路径；文件缺失 = 空配置 | `$KEEL_HOME/config.toml` |
 | `--plugins-root` / `KEEL_PLUGINS_ROOT` | 受管插件包根目录（每个插件 id 一个目录；首次安装时创建） | `$KEEL_HOME/plugins` |
 | `KEEL_HOME` | 上述默认值的家目录 | `~/.keel` |
 | `KEEL_SKILLS_ROOTS` | 技能根目录的 OS 路径列表（PI 兼容） | — |
 | `KEEL_RUNTIME_ID` | 写入 claim/审计的运行时身份（handoff） | hostname-pid |
 
-（出处：`cmd/keel/main.go:172` 为 config/plugins flag 及其默认值，`cmd/keel/main.go:262` 为
-plugins-root 的解析顺序；另见 `cmd/keel/auth.go`、`docs/HANDOFF.md`。）
+（运维 flag/环境变量见 `cmd/keel/main.go`；分层文档由 `internal/deploymentconfig` 加载并校验。
+`keel admin` 仍读 `KEEL_DSN`/`KEEL_SERVE_TENANT`，因为它是运维命令，不是 serve 的拓扑来源。）
 
 暴露端口前值得知道的运维事实：
 
@@ -41,10 +66,10 @@ plugins-root 的解析顺序；另见 `cmd/keel/auth.go`、`docs/HANDOFF.md`。�
   剥离客户端提供的 `X-Tenant-ID`（`internal/harnessapi/api.go`、`cmd/keel/auth.go`）。
 - **空库没有超管。** `keel admin bootstrap` 生成一次性 setup token；浏览器完成设置即完成并直接进入。CLI/管理员重置出的临时密码仍需先改密。
   不存在“第一个访问者自动成为超管”。
-- `local-only` 只应答回环并映射内置 local-admin；`off` 还需显式 `--insecure`，公网绑定拒绝启动
-  （`cmd/keel/auth.go`）。
-- `keel serve` 是**单租户**（`KEEL_SERVE_TENANT`）；多租户复用需要多租户前置层（那是产品决策，
-  不是 flag）。
+- `local-only` 只应答回环并映射内置 local-admin；`off` 还需显式 `[server].insecure = true`，
+  公网绑定拒绝启动（`cmd/keel/auth.go`）。
+- `keel serve` 是**单租户**（项目配置的 `[server].tenant`）；多租户复用需要多租户前置层
+  （那是产品决策，不是 flag）。
 - 进程无状态：一切事实在 PostgreSQL（大 blob 另加 CAS），因此 `kill -9` 是被支持的失败模式，
   而不是事故（`docs/ARCHITECTURE.md` §3）。
 - 仓库约定：开发端口位于 **13610–13799**；`keel serve` 默认 13750，TUI 默认连同一 origin

@@ -4,8 +4,9 @@
 # What this starts (nothing is shared with a developer deployment):
 #   * a throwaway PostgreSQL database created with the local `createdb` and
 #     dropped by this script (no Docker);
-#   * one `keel serve --auth local-only` on a free port in 13600-13799, built
-#     from this worktree, with the production web build;
+#   * one `keel serve` (auth=local-only in the generated project config) on a
+#     free port in 13600-13799, built from this worktree, with the production
+#     web build;
 #   * a deterministic loopback Chat Completions provider (reused from the
 #     checkpoint lane) for the manual `/compact` summary;
 #   * the test plugin `scripts/keel-commands-e2e/plugin` (one sidecar with

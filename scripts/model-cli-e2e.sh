@@ -232,10 +232,18 @@ TENANT="$(uuidgen | tr '[:upper:]' '[:lower:]')"
 # The probe must see exactly the credentials this script controls: an inherited
 # process-wide key would turn the needs_auth case into a success.
 unset KEEL_API_KEY KITE_MISSING_KEY KEEL_AGENT_TOKEN
-KEEL_DSN="$TEST_DSN" KEEL_SERVE_TENANT="$TENANT" \
+# Layered config: listener/auth/tenant/storage live in a generated project
+# layer; the DSN stays in the environment (storage.dsn_env = "KEEL_DSN").
+PROJECT="$EVIDENCE/serve-project"
+# shellcheck source=lib/keel-project-config.sh
+source "$ROOT/scripts/lib/keel-project-config.sh"
+keel_write_serve_project "$PROJECT" \
+  --addr "127.0.0.1:$SERVE_PORT" --auth required --tenant "$TENANT" --dsn-env KEEL_DSN >/dev/null \
+  || die "could not write $PROJECT/keel.toml"
+KEEL_DSN="$TEST_DSN" \
   KEEL_SECRET_KEY="$(openssl rand -hex 32)" \
   KEEL_MODELS_CONFIG="$EVIDENCE/models-config.json" \
-  "$KEEL_BIN" serve --addr "127.0.0.1:$SERVE_PORT" --tenant "$TENANT" \
+  "$KEEL_BIN" serve --project "$PROJECT" --config "$PROJECT/global.toml" \
   > "$EVIDENCE/serve.log" 2>&1 &
 SERVE_PID=$!
 for _ in $(seq 1 120); do

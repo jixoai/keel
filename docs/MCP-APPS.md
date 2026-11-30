@@ -66,7 +66,7 @@ base-uri <baseUriDomains|'self'>; frame-ancestors 'self'
 - `TenantID = uuid.Nil`：**进程级目录**（无租户隔离）——只适用于单租户进程。
   HTTP 端点的租户头由鉴权中间件注入，任何已鉴权租户都能读到这份进程级目录。
 - `TenantID = <tenant>`：目录只对该租户可见；其它租户得到空目录，文档 404。
-  `keel serve` 用 serve 进程的租户（`KEEL_SERVE_TENANT`）构造 registry。
+  `keel serve` 用项目配置的 `[server].tenant` 构造 registry。
 
 **多租户部署必须每进程绑定一个租户**：MCP 连接配置（`mcp.json`）是进程级的，
 本阶段没有按租户加载的 MCP 配置。一个进程服务多个租户时，MCP 目录对所有租户相同，

@@ -12,8 +12,9 @@
 #   KEEL_E2E_CSRF                              (X-Keel-CSRF for writes)
 #
 # It never prints a password or a token. Scripts that only need a loopback
-# feature fixture may instead start `keel serve --auth local-only --tenant …`
-# and skip login entirely; lanes that exercise the browser gate use this.
+# feature fixture may instead start `keel serve` with auth=local-only in a
+# generated keel.toml and skip login entirely; lanes that exercise the browser
+# gate use this.
 #
 # Usage (after the server reports healthy):
 #   source "$ROOT/scripts/lib/keel-auth.sh"

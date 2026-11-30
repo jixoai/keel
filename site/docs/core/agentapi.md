@@ -22,8 +22,9 @@ Auth differs by deployment, and it is a network middleware concern, never a kern
   HMAC-signed HttpOnly cookie and sends `X-Keel-CSRF` on writes; a machine presents a Bot-bound
   `keel_bot_...` key as `Authorization: Bearer`. The server injects the tenant and strips any
   client-supplied `X-Tenant-ID` (`docs/HARNESS.md`, `cmd/keel/auth.go`). An empty database has no
-  super admin: `keel admin bootstrap` mints a one-time setup token; `--auth local-only` maps
-  loopback requests to a built-in local admin, and `off` needs explicit `--insecure`.
+  super admin: `keel admin bootstrap` mints a one-time setup token; `auth = "local-only"` in the
+  project config maps loopback requests to a built-in local admin, and `off` needs
+  `[server].insecure = true`.
 - **`cmd/runtime`**: `X-Tenant-ID` names the tenant on every request; administrator endpoints
   additionally require `Authorization: Bearer <KEEL_ADMIN_KEY>`. `X-Tenant-ID` is a row id, never
   an identity credential; with no admin key configured the admin API is closed (503).

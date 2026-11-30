@@ -16,10 +16,23 @@
 ```bash
 # 本地（账号认证 + 同源托管 web/dist）
 export KEEL_DSN='postgres://…'
-export KEEL_SERVE_TENANT=<tenant-uuid>
+export KEEL_SERVE_TENANT=<tenant-uuid>          # 仅 keel admin 使用
 export KEEL_SECRET_KEY='<32-byte base64/hex>'   # cookie/CSRF 签名
 keel admin bootstrap --tenant "$KEEL_SERVE_TENANT"   # 空库首次：一次性 setup token
-keel serve --addr 127.0.0.1:13750 \
+
+cat > keel.toml <<'TOML'
+version = 1
+
+[server]
+addr = "127.0.0.1:13750"
+auth = "required"
+tenant = "<tenant-uuid>"
+
+[storage]
+backend = "postgres"
+dsn_env = "KEEL_DSN"
+TOML
+keel serve --project . \
   [--model … --base-url … --api-key …]
 
 keel tui                 # NSH TUI（同一份 App.tsx，见 docs/WEBUI.md）
@@ -27,22 +40,26 @@ keel doctor              # 只读诊断：配置/DB/schema/web 构建/TUI 产物
 keel version
 ```
 
+- 拓扑只来自分层配置（全局 `~/.keel/config.toml` < `keel.toml` < `keel.local.toml`）；
+  `keel serve`/`keel daemon` 不再接受 `--dsn/--tenant/--auth/--addr` 或 `KEEL_DSN`/
+  `KEEL_SERVE_TENANT`/`KEEL_CONFIG_FILE` 等旧拓扑输入。`keel admin` 仍读
+  `KEEL_DSN`/`KEEL_SERVE_TENANT`（运维命令，不是 serve 拓扑）。
 - 认证是**网络中间件**（`cmd/keel/auth.go`）：人类用账号 + 密码换 HMAC 签名 HttpOnly cookie，
   写请求带 `X-Keel-CSRF`；机器客户端用绑定到 Bot 的 `keel_bot_...` key（`KEEL_AGENT_TOKEN`）。
   服务端注入租户、剥离客户端 `X-Tenant-ID`。
 - 空库没有超管：`keel admin bootstrap` 生成一次性 setup token（或用 `KEEL_BOOTSTRAP_TOKEN`
   传入容器），浏览器完成首次设置即完成（直接进入应用，不再强制改密）。旧 `KEEL_SERVE_PASSWORD`、旧 cookie、旧 API key
   全部失效；旧 schema 启动即拒绝（alpha 零兼容）。
-- `--auth required|local-only|off`：`local-only` 仅回环并映射内置 local-admin；`off` 需显式
-  `--insecure` 且公网拒绝启动。
+- `[server].auth required|local-only|off`：`local-only` 仅回环并映射内置 local-admin；`off` 需显式
+  `[server].insecure = true` 且公网拒绝启动。
 - 静态 UI 同源托管 `web/dist`（`nsh package --target web` 的产物；未构建时 JSON 404 带构建指引）。
-- `keel serve` 是**单租户**产品进程（`KEEL_SERVE_TENANT`）：插件安装/状态/审计按该 tenant 存储与过滤
+- `keel serve` 是**单租户**产品进程（`[server].tenant`）：插件安装/状态/审计按该 tenant 存储与过滤
   （`plugins(tenant_id,id)`、`plugin_audit.tenant_id` NOT NULL；manager 绑定这一个 tenant，不存在部署级
   写入路径）；跨租户请求一律 404。装配面仍是进程级（一个 plugins root、一套工具面），多租户复用需另立
   change（按租户装配隔离）。triggers 读接口仍返回该进程的装配状态。
 - 装配面是 `cmd/runtime` 的子集（kernel/worker/LLM/MCP/插件/触发器）；外部 AgentBackend、telemetry adapter、
   MCP OAuth、技能/压缩等仍只在 `cmd/runtime` 装配。
-- 端口一律 13610–13799（`--addr` 默认 `127.0.0.1:13750`）。
+- 端口一律 13610–13799（`[server].addr` 默认 `127.0.0.1:13750`）。
 
 ## 2. API 面
 

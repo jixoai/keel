@@ -13,8 +13,8 @@ Keel 使用**单个 PostgreSQL 18 库**，每行带 `tenant_id` 与复合键，�
 租户谓词的查询返回零行，而不是别的租户的数据；运维路径（provisioning、租户确定前的鉴权查询）显式用
 `app.bypass_rls = 'on'` 放行（`internal/store/rls.go:292`）。
 
-`KEEL_RLS=off` 是托管集群禁止 `CREATE ROLE` 时的显式逃生门（`cmd/keel/serve.go:313`），永远不会被
-自动关闭。围绕这份 schema 的隔离与配额层见[多租户](/zh/core/tenancy)。
+`[storage].disable_rls = true`（项目/全局部署配置）是托管集群禁止 `CREATE ROLE` 时的显式逃生门，
+永远不会被自动关闭；`keel admin` 仍接受旧的 `KEEL_RLS=off`。围绕这份 schema 的隔离与配额层见[多租户](/zh/core/tenancy)。
 
 为什么不是每租户一个进程或 SQLite 文件：2GB ÷ 200 租户 = 每租户 10MB，而 Go runtime 自身就要
 10–20MB——算术上直接否决。200 个 SQLite 各带 page cache（默认 2MB → 400MB），且无法共享统一的事务/

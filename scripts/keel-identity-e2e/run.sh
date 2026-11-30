@@ -5,7 +5,8 @@
 #   * a throwaway PostgreSQL database on the existing local server
 #     (keel_e2e_identity_<epoch>), created and dropped by this script;
 #   * one fresh tenant UUID;
-#   * one `keel serve --auth required` on a free port in 13600-13799;
+#   * one `keel serve` (auth=required in the generated project config) on a free
+#     port in 13600-13799;
 #   * the production web build from `nsh package --target web`;
 #   * a 0600 bootstrap token / secret key / account passwords directory that
 #     never reaches stdout, steps.json or the report.
@@ -275,16 +276,23 @@ done
 [[ "$SCRIPTED_READY" == "1" ]] || fail "scripted model did not become healthy on 127.0.0.1:$SCRIPTED_PORT"
 
 # ---- 5. serve -------------------------------------------------------------
+# Layered config: listener/auth/tenant/storage live in the generated project
+# layer; the DSN stays in the environment (storage.dsn_env = "KEEL_DSN").
+PROJECT="$RUN_DIR/serve-project"
+# shellcheck source=../lib/keel-project-config.sh
+source "$ROOT/scripts/lib/keel-project-config.sh"
+keel_write_serve_project "$PROJECT" \
+  --addr "127.0.0.1:$PORT" --auth required --tenant "$TENANT" --dsn-env KEEL_DSN >/dev/null \
+  || fail "could not write $PROJECT/keel.toml"
 say "starting keel serve on 127.0.0.1:$PORT (evidence $RUN_DIR)"
 KEEL_DSN="$DSN" \
 KEEL_BOOTSTRAP_TOKEN="$(cat "$SECRETS/bootstrap.token")" \
 KEEL_SECRET_KEY="$(cat "$SECRETS/secret.key")" \
-KEEL_SERVE_TENANT="$TENANT" \
 KEEL_MODELS_CONFIG="$MODELS_CONFIG" \
 KEEL_E2E_MODEL_KEY="e2e-scripted-key" \
 "$BIN" serve \
-  --addr "127.0.0.1:$PORT" \
-  --auth required \
+  --project "$PROJECT" \
+  --config "$PROJECT/global.toml" \
   --web-dir "$WEB_DIR" >"$LOG" 2>&1 &
 SERVER_PID=$!
 

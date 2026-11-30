@@ -2,9 +2,9 @@
 // Live E2E driver for change keel-plugin-telemetry (task 7.4).
 //
 // This lane talks HTTP/JSON only — no browser. It runs against the real stack
-// started by run.sh: a throwaway PostgreSQL cluster, `keel serve --auth
-// local-only`, a deterministic OpenAI-compatible provider and an independent
-// OTLP/HTTP JSON collector.
+// started by run.sh: a throwaway PostgreSQL cluster, `keel serve` with
+// auth=local-only in its generated project config, a deterministic
+// OpenAI-compatible provider and an independent OTLP/HTTP JSON collector.
 //
 // What it proves:
 //   0. the stack is real (PostgreSQL version, local super admin, plugin ships

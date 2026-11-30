@@ -5,8 +5,9 @@
 # is used):
 #   * a throwaway PostgreSQL cluster under the run directory, created and
 #     stopped by `keel db` (the system's PostgreSQL 18 tools);
-#   * one fresh tenant UUID, one `keel serve --auth required` on a free port in
-#     13600-13799, and the production web build from `scripts/package-web.sh`;
+#   * one fresh tenant UUID, one `keel serve` (auth=required in the generated
+#     project config) on a free port in 13600-13799, and the production web
+#     build from `scripts/package-web.sh`;
 #   * a 0600 secret directory (bootstrap token, cookie key, account passwords)
 #     that never reaches stdout, steps.json or the report.
 #
@@ -244,15 +245,23 @@ done
 curl -fsS --max-time 1 "http://127.0.0.1:$MODEL_PORT/health" >/dev/null 2>&1 || fail "scripted model is not healthy"
 
 # ---- 6. serve -------------------------------------------------------------
+# Layered config: listener/auth/tenant/storage live in the generated project
+# layer; the DSN stays in the environment (storage.dsn_env = "KEEL_DSN").
+PROJECT="$RUN_DIR/serve-project"
+# shellcheck source=../lib/keel-project-config.sh
+source "$ROOT/scripts/lib/keel-project-config.sh"
+keel_write_serve_project "$PROJECT" \
+  --addr "127.0.0.1:$PORT" --auth required --tenant "$TENANT" --dsn-env KEEL_DSN >/dev/null \
+  || fail "could not write $PROJECT/keel.toml"
 say "starting keel serve on 127.0.0.1:$PORT (evidence $RUN_DIR)"
 KEEL_HOME="$RUN_DIR/home" \
 KEEL_DSN="$DSN" \
 KEEL_BOOTSTRAP_TOKEN="$(cat "$SECRETS/bootstrap.token")" \
 KEEL_SECRET_KEY="$(cat "$SECRETS/secret.key")" \
-KEEL_SERVE_TENANT="$TENANT" \
 KEEL_MODELS_CONFIG="$MODELS_CONFIG" \
 KEEL_E2E_MODEL_KEY="e2e-scripted-key" \
-"$BIN" serve --addr "127.0.0.1:$PORT" --auth required --web-dir "$WEB_DIR" --plugins-root "$RUN_DIR/plugins" \
+"$BIN" serve --project "$PROJECT" --config "$PROJECT/global.toml" \
+  --web-dir "$WEB_DIR" --plugins-root "$RUN_DIR/plugins" \
   >"$LOG" 2>&1 &
 SERVER_PID=$!
 for _ in $(seq 1 120); do

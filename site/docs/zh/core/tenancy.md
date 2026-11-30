@@ -28,8 +28,8 @@ revision（`internal/store/schema.sql:16`）。`quota_storage_bytes` 通过 `ALT
   不是租户事实，租户角色在它上面没有任何授权（`internal/store/rls.go:54`）。
 - 迁移幂等、用 advisory lock 串行化、对并发目录写错误重试；无法创建角色的集群会**明确失败**，而不是
   留着 `FORCE` RLS 却没有可用的角色（`internal/store/rls.go:120`）。
-- `KEEL_RLS=off` 是托管集群禁止 `CREATE ROLE` 时的显式逃生门（`cmd/keel/serve.go:313`），不会被推断
-  出来。
+- `[storage].disable_rls = true` 是托管集群禁止 `CREATE ROLE` 时的显式逃生门，不会被推断出来。
+  （`keel admin` 仍接受旧的 `KEEL_RLS=off`。）
 
 ## 3. 配额：两套词汇，三个执行点
 
@@ -80,7 +80,7 @@ provisioning（`internal/accessgate/matrix.go:154`、`internal/accessgate/matrix
 
 ## 5. 单租户 `keel serve` 与多租户 `cmd/runtime`
 
-`keel serve` 是**单个租户**的产品进程（`KEEL_SERVE_TENANT`）：它的扩展读接口（plugins/triggers）返回
+`keel serve` 是**单个租户**的产品进程（项目配置的 `[server].tenant`）：它的扩展读接口（plugins/triggers）返回
 该进程的全局装配状态，要做多租户复用需要另立 change（`docs/HARNESS.md:39`）。进程级资源无法在一个
 进程里假装按租户隔离——MCP 目录就是文档举的例子——因此多租户部署是**每租户一个进程**
 （`docs/HOST.md:262`）。

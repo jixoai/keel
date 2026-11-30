@@ -94,8 +94,9 @@ and row order do not change it; any change to `impl`, `params`, `absent` or
 bytes are identical, and the anchor must strictly increase (`config-anchor`); `Pin()` is a deep
 copy, so a rotating file never changes an in-flight run (`docs/ASSEMBLY.md:186`).
 
-The only disk adapter is `internal/configfile.Loader`. `keel serve --config-file` /
-`KEEL_CONFIG_FILE` (default `$KEEL_HOME/config.toml`) loads at startup only: a missing file is an
+The only disk adapter is `internal/configfile.Loader`. `keel serve` reads the assembly path from
+the layered deployment config's `[assembly].file` (the old `--config-file` / `KEEL_CONFIG_FILE`
+role) and loads at startup only: a missing file is an
 empty configuration, an unreadable or invalid file fails startup, and a rotation is
 parse → write `.new` → `fsync(file)` → `rename` → `fsync(dir)` (`docs/ASSEMBLY.md:203`). `Rotate`
 and `Reload` are library APIs today — no production caller and no HTTP entry point

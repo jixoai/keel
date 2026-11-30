@@ -154,8 +154,9 @@ is the only service adapter: it maps the default blueprint to base rows
 (`docs/ASSEMBLY.md:302`). The tenant document is one input to that stack — the row vocabulary
 itself belongs to the assembly (`docs/LOADOUT.md:51`).
 
-`internal/configfile` is the only disk adapter for `config.toml` (`keel serve --config-file` /
-`KEEL_CONFIG_FILE`, default `$KEEL_HOME/config.toml`) (`docs/ASSEMBLY.md:203`). A missing file is
+`internal/configfile` is the only disk adapter for the tenant assembly `config.toml`; `keel serve`
+takes its path from the layered deployment config's `[assembly].file` (not from `--config-file` /
+`KEEL_CONFIG_FILE`) (`docs/ASSEMBLY.md:203`). A missing file is
 an empty configuration, an invalid file fails startup, and a rotation is atomic and produces an
 immutable version that a run pins, anchored to a ledger sequence. The active version is advertised
 in `GET /v1/capabilities` under `configFile` — hash, revision, anchor and capture mode, never the

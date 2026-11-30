@@ -14,6 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
+import { serveArgs, writeServeProject } from '../lib/keel-project-config.mjs';
 
 const BASE = (process.env.E2E_BASE || '').replace(/\/$/, '');
 const EVIDENCE = process.env.E2E_EVIDENCE || '';
@@ -1414,12 +1415,19 @@ async function step8(step, ctx) {
   // refuse startup and keep the data (no silent migration).
   if (LEGACY_DSN_FILE && fs.existsSync(LEGACY_DSN_FILE)) {
     const legacyDsn = readDsn(LEGACY_DSN_FILE);
+    // Layered config: the refusal case still starts a real serve, but its
+    // topology comes from a throw-away project layer instead of removed flags.
+    const legacyProject = writeServeProject(path.join(EVIDENCE, 'runtime', 'legacy-project'), {
+      addr: '127.0.0.1:13799',
+      auth: 'required',
+      tenant: TENANT,
+      dsnEnv: 'KEEL_DSN',
+    });
     const res = await runKeel(
-      ['serve', '--addr', '127.0.0.1:13799', '--auth', 'required', '--tenant', TENANT],
+      serveArgs(legacyProject),
       {
         KEEL_DSN: legacyDsn,
         KEEL_SECRET_KEY: '00'.repeat(32),
-        KEEL_SERVE_TENANT: TENANT,
       },
       15000,
     );

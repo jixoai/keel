@@ -164,8 +164,10 @@ export KEEL_DSN='postgres://postgres:runtime@127.0.0.1:13741/runtime?sslmode=dis
 ### 本地评审服务器（账号登录 / Bot key）
 
 `scripts/serve-local.sh` 从**个人 env 文件**读取 `KEEL_DSN` / `KEEL_SERVE_TENANT` /
-`KEEL_SECRET_KEY` / `KEEL_SERVE_ADDR`，再启动 `keel serve`。cookie/CSRF 签名密钥与 DSN 因此
-不出现在命令行、shell 历史或 `ps` 输出里。
+`KEEL_SECRET_KEY` / `KEEL_SERVE_ADDR`，把监听/认证/租户/存储源写进一份临时
+`keel.toml`（`KEEL_RLS=off` → `disable_rls`，`KEEL_CONFIG_FILE` → `[assembly].file`），
+再以 `keel serve --project … --config …` 启动。cookie/CSRF 签名密钥与 DSN 因此
+不出现在命令行、shell 历史或 `ps` 输出里（DSN 只经 `storage.dsn_env` 引用）。
 
 ```bash
 scripts/serve-local.sh --build   # 编译并前台启动
@@ -186,7 +188,11 @@ env 文件路径：`FDE2E_ENV_PERSONAL`，默认取主仓根目录的 `.env.pers
 
 ### Board（keel-board v0.2.0）
 
-`KEEL_BOARD_ENABLED=1` 时，`keel serve` 挂载 `github.com/jixoai/keel-board@v0.2.0`（commit
+> 当前分层配置切片：`keel serve` 只从 `[modules.board]` 读取 board 拓扑，旧的 `KEEL_BOARD_*`
+> 环境变量会被直接拒绝；本构建尚未接线 board 模块（启动会报 `not implemented in this build`），
+> 接线随 config/storage 合并分支落地。以下行为描述的是 board 模块接线后的契约。
+
+board 模块接线后，`[modules.board].enabled = true` 时，`keel serve` 挂载 `github.com/jixoai/keel-board@v0.2.0`（commit
 `7813e4da67234920fb710f60fec76b5221513d7a`，Apache-2.0；见 `NOTICE`）：
 
 - **API**：`/v1/board/*`（频道/消息/线程/任务/claim/needs/SSE/审计/sync 管理）；沿用 keel

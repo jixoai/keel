@@ -28,14 +28,14 @@ func runDoctorCmd(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("keel doctor", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	var (
-		dsn      = fs.String("dsn", os.Getenv("KEEL_DSN"), "PostgreSQL DSN to test")
+		dsn      = fs.String("dsn", os.Getenv("KEEL_DSN"), "PostgreSQL DSN to test (default KEEL_DSN; keel serve reads storage.dsn_env)")
 		checkDB  = fs.Bool("db", false, "connect to the database and check the schema (read-only)")
 		webDir   = fs.String("web-dir", envOr("KEEL_SERVE_WEB_DIR", defaultServeWebDir), "web build directory")
 		tuiBin   = fs.String("tui-bin", os.Getenv("KEEL_TUI_BIN"), "NSH TUI binary")
-		tenant   = fs.String("tenant", os.Getenv("KEEL_SERVE_TENANT"), "tenant UUID the server acts as")
-		authRaw  = fs.String("auth", envOr("KEEL_AUTH", string(authModeRequired)), "authentication mode: required|local-only|off")
-		insecure = fs.Bool("insecure", envBool("KEEL_INSECURE"), "allow auth=off (loopback only)")
-		addr     = fs.String("addr", envOr("KEEL_SERVE_ADDR", defaultServeAddr), "planned listen address")
+		tenant   = fs.String("tenant", os.Getenv("KEEL_SERVE_TENANT"), "tenant UUID the server acts as (default KEEL_SERVE_TENANT; keel serve reads server.tenant)")
+		authRaw  = fs.String("auth", envOr("KEEL_AUTH", string(authModeRequired)), "authentication mode: required|local-only|off (default KEEL_AUTH; keel serve reads server.auth)")
+		insecure = fs.Bool("insecure", envBool("KEEL_INSECURE"), "allow auth=off (loopback only; keel serve reads server.insecure)")
+		addr     = fs.String("addr", envOr("KEEL_SERVE_ADDR", defaultServeAddr), "planned listen address (default KEEL_SERVE_ADDR; keel serve reads server.addr)")
 	)
 	if err := fs.Parse(args); err != nil {
 		return 2

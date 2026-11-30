@@ -33,8 +33,8 @@ database converges instead of being recreated (`internal/store/schema.sql:703`).
 - The migration is idempotent, serialised by an advisory lock and retried on concurrent-catalog
   errors; a cluster that cannot create the role fails loudly instead of leaving `FORCE` RLS with no
   role to serve (`internal/store/rls.go:120`).
-- `KEEL_RLS=off` is the explicit escape hatch for a managed cluster that forbids `CREATE ROLE`
-  (`cmd/keel/serve.go:313`); it is never inferred.
+- `[storage].disable_rls = true` is the explicit escape hatch for a managed cluster that forbids
+  `CREATE ROLE`; it is never inferred. (`keel admin` still accepts the legacy `KEEL_RLS=off`.)
 
 ## 3. Quotas: two vocabularies, three enforcement points
 
@@ -91,7 +91,7 @@ the access matrix, so an ordinary tenant credential cannot provision
 
 ## 5. Single-tenant `keel serve` vs multi-tenant `cmd/runtime`
 
-`keel serve` is **one tenant's** product process (`KEEL_SERVE_TENANT`): its extension read surface
+`keel serve` is **one tenant's** product process (`[server].tenant` in the project config): its extension read surface
 (plugins, triggers) reports that process's global assembly state, and multi-tenant reuse of that
 surface needs a separate change (`docs/HARNESS.md:39`). Process-level resources cannot pretend to
 be tenant-scoped inside one process — the MCP catalogue is the cited example — so a multi-tenant

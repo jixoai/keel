@@ -4,10 +4,11 @@
 
 无 Docker（推荐）：`keel db` 管理一个本机一次性 PostgreSQL 18 集群——默认目录
 `$KEEL_HOME/dev-pg`（未设置时 `~/.keel/dev-pg`，`--dir` 可改）、仅监听
-`127.0.0.1:13741`、随机密码存 0600 文件、不触碰已有实例。`keel serve`/`keel admin`
+`127.0.0.1:13741`、随机密码存 0600 文件、不触碰已有实例。`keel start`/`keel admin`
 在 `KEEL_DSN` 未设置时会自动复用/初始化该集群，通常不需要先跑下面的命令；
-`KEEL_NO_AUTO_DB=1`（或 `keel serve --no-auto-db`）关闭自动并报错，生产部署请显式设置
-`KEEL_DSN`。
+`KEEL_NO_AUTO_DB=1`（或 `keel start --no-auto-db`）关闭自动并报错，生产部署请显式设置
+`KEEL_DSN`。`keel serve` 自己不再自动初始化，也不直接读 `KEEL_DSN`：它只按项目配置的
+`[storage].dsn_env` 去环境里取 DSN，变量缺失即启动失败。
 
 ```bash
 go build -o keel ./cmd/keel
@@ -117,7 +118,7 @@ Invoke-RestMethod -Method Put -Headers @{Authorization="Bearer $env:KEEL_ADMIN_K
 
 ```bash
 export KEEL_DSN='postgres://…'
-export KEEL_SERVE_TENANT='<tenant-uuid>'
+export KEEL_SERVE_TENANT='<tenant-uuid>'            # 仅下面的 keel admin 使用
 export KEEL_SECRET_KEY='<32-byte base64/hex>'       # cookie/CSRF 签名
 keel admin bootstrap --tenant "$KEEL_SERVE_TENANT"  # 空库首次；一次性 setup token
 cat > keel.toml <<'TOML'
@@ -151,12 +152,16 @@ keel serve --project .
   `create_bot`/`create_team`/`list_bots`/`list_teams` 管理 roster；`create_bot` 默认不授
   任何权限，请求的权限必须是它自己已持有的子集，不能借新 Bot 提权。
   外部 agent 需要凭据时，用现有 Bot 页/CLI 签发它的 key，不会自动打印明文。
-- `--auth required|local-only|off`：`required` 默认；`local-only` 仅回环并映射内置 local-admin；
-  `off` 必须显式 `--insecure`，公网拒绝启动。
+- `[server].auth required|local-only|off`：`required` 默认；`local-only` 仅回环并映射内置 local-admin；
+  `off` 必须显式 `[server].insecure = true`，公网拒绝启动。
 - **零兼容**：`KEEL_SERVE_PASSWORD`、旧 cookie、旧 `api_keys`、旧 `agents`/`agent_teams` schema
   全部失效；启动会拒绝旧 schema 并给出重建指令，不提供迁移。升级即重新初始化账号与 Bot。
 
 ### Board（keel-board v0.2.0）
+
+> 当前分层配置切片：`keel serve` 只从 `[modules.board]` 读取 board 拓扑，旧的 `KEEL_BOARD_*`
+> 环境变量会被直接拒绝；本构建尚未接线 board 模块（启动会报 `not implemented in this build`），
+> 接线随 config/storage 合并分支落地。以下行为描述的是 board 模块接线后的契约。
 
 `keel serve` 启动时在同一个进程内挂载 board 表面（`github.com/jixoai/keel-board@v0.2.0`，
 commit `7813e4da67234920fb710f60fec76b5221513d7a`，tag `v0.2.0`）。board 是独立授权面：
@@ -277,7 +282,7 @@ export KEEL_BOARD_FILE_TIMEOUT=10s   # 可选；单个入站文件下载超时
   `/v1/board/sources/*` 与 webhook/bridge 返回 404 `sync_disabled`。
 - 开关按请求读取（5s 缓存），关闭即时生效；打开 sync 需要重启装载 entry（`keel serve`
   启动时从 board storage namespace 读取 `board_tenant_sync_entries`）。
-- sync entry 固定属于部署租户（`KEEL_SERVE_TENANT`）：`/webhooks/{key}` 没有 tenant 段，
+- sync entry 固定属于部署租户（`[server].tenant`）：`/webhooks/{key}` 没有 tenant 段，
   其他租户的 manage 调用在管理路由上返回 404，避免存下永远收不到平台事件的 entry。
 - entry 只存 `secret_ref`（role → tenant secret 名称）；secret 值用
   `PUT /v1/settings/secrets/{name}`（需 `secret.write`）或 `tenant_secrets` 存储，绝不写入

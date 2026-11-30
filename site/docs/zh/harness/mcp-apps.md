@@ -193,8 +193,8 @@ View 的所有出站动作都经宿主 HTTP 面代理，`appId` 是唯一由客�
 
 | 变量 | 作用 |
 | --- | --- |
-| `KEEL_MCP_CONFIG` / `--mcp` | 全局 `mcp.json` |
-| `KEEL_MCP_PROJECT` / `--mcp-project` | 项目 `mcp.json`（同名条目可覆盖全局） |
+| `[mcp].config` | 全局 `mcp.json`（`KEEL_MCP_CONFIG` 仍用于 `keel start`） |
+| `[mcp].project` | 项目 `mcp.json`（`KEEL_MCP_PROJECT` 仍用于 `keel start`；同名条目可覆盖全局） |
 | `KEEL_MCP_PROTOCOL_ERA` | `auto`（默认）/`legacy`/`modern`；非法值回 legacy |
 | `KEEL_MCP_SAMPLING` | `off`/`session`（默认）/`on`；MRTR sampling 开关 |
 | `KEEL_MCP_APP_ORIGIN` | 可选绝对 http(s) origin；只作桌面/移动 WebView 基址，web 不用 |

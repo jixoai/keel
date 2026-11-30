@@ -647,7 +647,7 @@ settings, MCP OAuth, the plugin install inventory, board sync, external
 sessions, operator-scoped (RLS bypass) transactions, and every method not listed
 in `internal/store/sqlite_backend.go` or `internal/kernel/sqlite.go`. They
 return `ErrUnsupported`; none runs PostgreSQL SQL against SQLite.
-`keel serve --store sqlite` is intentionally absent.
+`keel serve` with `[storage].backend = "sqlite"` is intentionally absent.
 
 ## Attribution
 
