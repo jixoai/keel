@@ -24,6 +24,9 @@ type TenantConfigRecord struct {
 // before the config column existed (or without a write) reports "{}" at
 // revision 1.
 func (s *Store) GetTenantConfig(ctx context.Context, tenantID uuid.UUID) (TenantConfigRecord, error) {
+	if s.sqlite != nil {
+		return s.getSQLiteTenantConfig(ctx, tenantID)
+	}
 	var (
 		raw []byte
 		rev int64
@@ -54,6 +57,9 @@ func (s *Store) SetTenantConfig(ctx context.Context, tenantID uuid.UUID, config 
 	if !json.Valid(config) {
 		return 0, fmt.Errorf("store: tenant config is not valid JSON")
 	}
+	if s.sqlite != nil {
+		return s.setSQLiteTenantConfig(ctx, tenantID, config)
+	}
 	var revision int64
 	err := s.pool.QueryRow(ctx,
 		`UPDATE tenants
@@ -73,6 +79,9 @@ func (s *Store) SetTenantConfig(ctx context.Context, tenantID uuid.UUID, config 
 // GetTenantRevision returns just the config revision, for callers that poll
 // for changes without loading the document.
 func (s *Store) GetTenantRevision(ctx context.Context, tenantID uuid.UUID) (int64, error) {
+	if s.sqlite != nil {
+		return s.getSQLiteTenantRevision(ctx, tenantID)
+	}
 	var revision int64
 	err := s.pool.QueryRow(ctx,
 		`SELECT config_revision FROM tenants WHERE tenant_id = $1`,

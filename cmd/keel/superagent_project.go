@@ -12,6 +12,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -19,6 +20,7 @@ import (
 
 	"github.com/jixoai/keel/internal/deploymentconfig"
 	"github.com/jixoai/keel/internal/pluginstorage"
+	"github.com/jixoai/keel/internal/store"
 	"github.com/jixoai/keel/internal/superagent"
 	"github.com/jixoai/keel/internal/superagentstore"
 )
@@ -66,7 +68,15 @@ func superagentConfigFromProject(cfg deploymentconfig.SuperagentModuleConfig, se
 			return superagentConfig{}, fmt.Errorf("%w: modules.superagent.repo is required for the github source",
 				ErrSuperagentModuleConfig)
 		}
+		if strings.TrimSpace(cfg.TokenEnv) == "" {
+			return superagentConfig{}, fmt.Errorf("%w: modules.superagent.token_env is required for the github source",
+				ErrSuperagentModuleConfig)
+		}
 		result.Token = strings.TrimSpace(secrets.SuperagentToken)
+		if result.Token == "" {
+			return superagentConfig{}, fmt.Errorf("%w: modules.superagent.token_env %q is not resolved",
+				ErrSuperagentModuleConfig, strings.TrimSpace(cfg.TokenEnv))
+		}
 		result.InitialCursor = strings.TrimSpace(cfg.InitialCursor)
 	}
 	actors, err := moduleActorSet(cfg.AllowedActors)
@@ -74,20 +84,17 @@ func superagentConfigFromProject(cfg deploymentconfig.SuperagentModuleConfig, se
 		return superagentConfig{}, err
 	}
 	result.AllowedActors = actors
-	if result.Interval < 0 {
-		return superagentConfig{}, fmt.Errorf("%w: modules.superagent.interval must not be negative", ErrSuperagentModuleConfig)
-	}
-	if result.Interval == 0 {
-		result.Interval = 30 * time.Second
-	} else if result.Interval < time.Second {
+	// The layered loader defaults an omitted interval to 30s. An explicit zero
+	// (or a sub-second value) is ambiguous and fails here instead of running the
+	// queue without a pause.
+	if result.Interval < time.Second {
 		return superagentConfig{}, fmt.Errorf("%w: modules.superagent.interval must be at least 1s", ErrSuperagentModuleConfig)
 	}
 	if result.Slots < 0 {
 		return superagentConfig{}, fmt.Errorf("%w: modules.superagent.slots must not be negative", ErrSuperagentModuleConfig)
 	}
-	if result.Slots == 0 {
-		result.Slots = 2
-	}
+	// Slots == 0 and human_slots == 0 are meaningful: zero is the deployment's
+	// explicit "unbounded / no reservation" and is passed through unchanged.
 	if result.HumanSlots < 0 {
 		return superagentConfig{}, fmt.Errorf("%w: modules.superagent.human_slots must not be negative", ErrSuperagentModuleConfig)
 	}
@@ -119,10 +126,20 @@ func moduleActorSet(actors []string) (map[string]bool, error) {
 	return out, nil
 }
 
-// superagentProjectStorageConfig names the plugin's SQLite namespace. The
-// superagent namespace never shares the core catalog or the board file: it owns
-// one file with its own ledger.
+// superagentProjectStorageConfig names the plugin's namespace. The superagent
+// namespace never shares the core catalog or the board file: it owns one file
+// (SQLite) or one schema (PostgreSQL) with its own ledger.
 type superagentProjectStorageConfig struct {
+	// Backend selects the namespace dialect. Empty means sqlite (the lite
+	// profile); a PostgreSQL core keeps its namespace in the same database.
+	Backend pluginstorage.Kind
+	// DSN is the PostgreSQL DSN for the postgres backend.
+	DSN string
+	// Schema overrides the namespace's PostgreSQL schema. Empty uses the
+	// definition default (keel_superagent).
+	Schema string
+	// DisableRLS mirrors storage.disable_rls for the PostgreSQL namespace.
+	DisableRLS bool
 	// SQLitePath is the namespace file. When empty, BaseDir plus the
 	// superagentstore default file name is used.
 	SQLitePath string
@@ -154,37 +171,89 @@ func (s *superagentProjectStorage) Close() error {
 	return s.Provider.Close()
 }
 
-// openSuperagentProjectStorage opens the super-agent plugin's SQLite namespace
-// for an enabled project config and returns the domain store plus the provider
-// that must outlive it. A disabled module returns (nil, nil) and opens nothing.
+// superagentStorageConfigForServe maps the project's core storage selection to
+// the super-agent namespace. A PostgreSQL core keeps its namespace in the same
+// database (own schema); a SQLite core places the plugin file beside the
+// control database (for example <data>/superagent.db), so the lite project's
+// namespaces stay one directory and each file has its own ledger.
+func superagentStorageConfigForServe(opts serveOptions) superagentProjectStorageConfig {
+	if opts.Backend == store.BackendPostgres {
+		return superagentProjectStorageConfig{
+			Backend:    pluginstorage.KindPostgres,
+			DSN:        opts.DSN,
+			DisableRLS: opts.DisableRLS,
+		}
+	}
+	base := ""
+	if strings.TrimSpace(opts.DSN) != "" {
+		base = filepath.Dir(opts.DSN)
+	} else if strings.TrimSpace(opts.ProjectHome) != "" {
+		base = filepath.Join(opts.ProjectHome, "data")
+	}
+	return superagentProjectStorageConfig{
+		Backend:     pluginstorage.KindSQLite,
+		SQLitePath:  strings.TrimSpace(opts.Modules.Superagent.SQLitePath),
+		BaseDir:     base,
+		BusyTimeout: opts.SQLiteBusyTimeout,
+	}
+}
+
+// openSuperagentProjectStorage opens the super-agent plugin's namespace for an
+// enabled project config and returns the domain store plus the provider that
+// must outlive it. The namespace is SQLite for a lite project (its own file) and
+// PostgreSQL for a PostgreSQL core (its own schema); it never shares the core
+// catalog or the board file. A disabled module returns (nil, nil) and opens
+// nothing.
 func openSuperagentProjectStorage(ctx context.Context, cfg superagentConfig, storage superagentProjectStorageConfig) (*superagentProjectStorage, error) {
 	if !cfg.Enabled {
 		return nil, nil
 	}
-	path := strings.TrimSpace(storage.SQLitePath)
-	base := strings.TrimSpace(storage.BaseDir)
-	if path == "" && base == "" {
-		return nil, fmt.Errorf("%w: modules.superagent needs a sqlite_path or base directory", ErrSuperagentModuleConfig)
-	}
 	if err := validateModuleBusyTimeout(storage.BusyTimeout); err != nil {
 		return nil, fmt.Errorf("%w: super-agent sqlite_busy_timeout: %w", ErrSuperagentModuleConfig, err)
 	}
-	synchronous := strings.ToUpper(strings.TrimSpace(storage.Synchronous))
-	if synchronous == "" {
-		synchronous = "FULL"
-	}
-	sqliteConfig := pluginstorage.SQLiteConfig{
-		BusyTimeout: storage.BusyTimeout,
-		Synchronous: synchronous,
-	}
-	if path != "" {
-		sqliteConfig.Paths = map[pluginstorage.NamespaceName]string{
-			pluginstorage.NamespaceSuperagent: path,
+	defs := []pluginstorage.Definition{superagentstore.Definition()}
+	var (
+		provider pluginstorage.Provider
+		err      error
+	)
+	switch storage.Backend {
+	case pluginstorage.KindPostgres:
+		dsn := strings.TrimSpace(storage.DSN)
+		if dsn == "" {
+			return nil, fmt.Errorf("%w: the postgres super-agent namespace needs a DSN", ErrSuperagentModuleConfig)
 		}
-	} else {
-		sqliteConfig.BaseDir = base
+		pgConfig := pluginstorage.PostgresConfig{DSN: dsn, DisableRLS: storage.DisableRLS}
+		if schema := strings.TrimSpace(storage.Schema); schema != "" {
+			pgConfig.Schemas = map[pluginstorage.NamespaceName]string{
+				pluginstorage.NamespaceSuperagent: schema,
+			}
+		}
+		provider, err = pluginstorage.NewPostgres(pgConfig, defs)
+	case "", pluginstorage.KindSQLite:
+		path := strings.TrimSpace(storage.SQLitePath)
+		base := strings.TrimSpace(storage.BaseDir)
+		if path == "" && base == "" {
+			return nil, fmt.Errorf("%w: modules.superagent needs a sqlite_path or base directory", ErrSuperagentModuleConfig)
+		}
+		synchronous := strings.ToUpper(strings.TrimSpace(storage.Synchronous))
+		if synchronous == "" {
+			synchronous = "FULL"
+		}
+		sqliteConfig := pluginstorage.SQLiteConfig{
+			BusyTimeout: storage.BusyTimeout,
+			Synchronous: synchronous,
+		}
+		if path != "" {
+			sqliteConfig.Paths = map[pluginstorage.NamespaceName]string{
+				pluginstorage.NamespaceSuperagent: path,
+			}
+		} else {
+			sqliteConfig.BaseDir = base
+		}
+		provider, err = pluginstorage.NewSQLite(sqliteConfig, defs)
+	default:
+		return nil, fmt.Errorf("%w: super-agent storage backend %q", ErrSuperagentModuleConfig, storage.Backend)
 	}
-	provider, err := pluginstorage.NewSQLite(sqliteConfig, []pluginstorage.Definition{superagentstore.Definition()})
 	if err != nil {
 		return nil, fmt.Errorf("%w: super-agent namespace: %w", ErrModuleStorage, err)
 	}

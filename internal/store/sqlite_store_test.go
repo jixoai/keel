@@ -900,8 +900,10 @@ func TestSQLiteUnsupportedFailsClosed(t *testing.T) {
 	}); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("CreateOwnedSession = %v, want ErrNotFound for an unknown bot", err)
 	}
-	if _, err := st.GetTenantConfig(ctx, tenant); !errors.Is(err, ErrUnsupported) {
-		t.Fatalf("GetTenantConfig = %v, want ErrUnsupported", err)
+	// The tenant configuration document is implemented on SQLite (control
+	// schema v3): a fresh tenant reads the empty document, not a refusal.
+	if record, err := st.GetTenantConfig(ctx, tenant); err != nil || string(record.Config) != "{}" {
+		t.Fatalf("GetTenantConfig = %+v, %v; want the empty tenant document", record, err)
 	}
 	if _, err := st.GetSessionInfo(ctx, tenant, session); !errors.Is(err, ErrUnsupported) {
 		t.Fatalf("GetSessionInfo = %v, want ErrUnsupported", err)

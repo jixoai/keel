@@ -15,6 +15,7 @@ import (
 	"github.com/jixoai/keel/internal/collab"
 	"github.com/jixoai/keel/internal/deploymentconfig"
 	"github.com/jixoai/keel/internal/superagent"
+	"github.com/jixoai/keel/internal/superagentstore"
 )
 
 // TestSuperagentSQLiteNamespaceLeaseAndRestart opens the plugin's own SQLite
@@ -31,6 +32,7 @@ func TestSuperagentSQLiteNamespaceLeaseAndRestart(t *testing.T) {
 		Source:          superagent.SourceFixture,
 		OrchestratorBot: "orchestrator",
 		WorkerBot:       "worker",
+		Interval:        time.Second,
 	}, deploymentconfig.Secrets{})
 	if err != nil {
 		t.Fatalf("config: %v", err)
@@ -138,5 +140,36 @@ func TestSuperagentSQLiteNamespaceIsIndependent(t *testing.T) {
 		Title: "independent", Status: collab.WorkItemOpen,
 	}); err != nil {
 		t.Fatalf("create work item: %v", err)
+	}
+}
+
+// TestSuperagentSQLiteNamespaceBaseDir proves the derivation branch: with only
+// a BaseDir the plugin file uses the namespace's default file name, and a
+// closed provider makes the domain store fail (no silent use-after-close).
+func TestSuperagentSQLiteNamespaceBaseDir(t *testing.T) {
+	ctx := context.Background()
+	base := t.TempDir()
+	cfg := superagentConfig{
+		Enabled: true, Source: superagent.SourceFixture, OrchestratorBot: "o", WorkerBot: "w",
+	}
+	storage, err := openSuperagentProjectStorage(ctx, cfg, superagentProjectStorageConfig{BaseDir: base})
+	if err != nil {
+		t.Fatalf("open storage: %v", err)
+	}
+	path := filepath.Join(base, superagentstore.Definition().SQLiteFile)
+	if _, err := os.Stat(path); err != nil {
+		t.Fatalf("default namespace file %s: %v", path, err)
+	}
+	if err := storage.Domain.Ping(ctx); err != nil {
+		t.Fatalf("ping before close: %v", err)
+	}
+	if err := storage.Close(); err != nil {
+		t.Fatalf("close storage: %v", err)
+	}
+	if err := storage.Domain.Ping(ctx); err == nil {
+		t.Fatal("domain store still answers after the provider closed")
+	}
+	if _, err := storage.Domain.ListWorkItems(ctx, uuid.New(), collab.WorkFilter{}); err == nil {
+		t.Fatal("domain list still answers after the provider closed")
 	}
 }

@@ -697,10 +697,10 @@ func TestSQLiteUnwiredStoreFailsClosed(t *testing.T) {
 	}
 }
 
-// TestSQLitePlacementTablesAreTenantScoped guards the tenant_id predicate in
-// placement reads and the database tenant guard on writes. A row labelled with
-// another tenant is now rejected by the guard before it can exist; the reads
-// still filter the routing tenant as the second line.
+// TestSQLitePlacementTablesAreTenantScoped guards the tenant boundary from both
+// sides: the database guard refuses a write whose row tenant differs from the
+// file's pin, and the placement reads still filter the routing tenant. The file
+// boundary remains the primary isolation; this pins the second line.
 func TestSQLitePlacementTablesAreTenantScoped(t *testing.T) {
 	st := openSQLitePlacementStore(t, sqlitePlacementPath(t))
 	svc := sqliteService(t, st, 0)
@@ -710,13 +710,13 @@ func TestSQLitePlacementTablesAreTenantScoped(t *testing.T) {
 	other := uuid.New()
 	mislabeledGroup := uuid.New()
 	err := st.TenantTransaction(ctx, tenant, func(tx storage.Tx) error {
-		_, err := tx.Exec(ctx,
+		_, execErr := tx.Exec(ctx,
 			`INSERT INTO groups (tenant_id, group_id, name) VALUES ($1, $2, 'mislabeled')`,
 			other.String(), mislabeledGroup.String())
-		return err
+		return execErr
 	})
 	if err == nil || !strings.Contains(err.Error(), "tenant guard") {
-		t.Fatalf("cross-tenant group insert = %v, want tenant guard rejection", err)
+		t.Fatalf("mislabeled tenant write = %v, want the tenant-guard refusal", err)
 	}
 	groups, err := svc.ListGroups(ctx, tenant)
 	if err != nil {
@@ -731,7 +731,7 @@ func TestSQLitePlacementTablesAreTenantScoped(t *testing.T) {
 		t.Fatalf("groups = %+v, want only %s", groups, group.GroupID)
 	}
 	if _, err := svc.GetGroup(ctx, tenant, mislabeledGroup); !errors.Is(err, ErrGroupNotFound) {
-		t.Fatalf("tenant predicate did not hide the rejected group: %v", err)
+		t.Fatalf("tenant predicate did not hide the mislabeled group: %v", err)
 	}
 }
 

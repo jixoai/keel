@@ -341,6 +341,72 @@ config = "./mcp.json"
 	}
 }
 
+// TestApplyProjectConfigCarriesModuleSecrets pins the plumbing both module
+// mappers depend on: the resolved board DSN and superagent token travel in
+// serveOptions.Secrets, never in the document.
+func TestApplyProjectConfigCarriesModuleSecrets(t *testing.T) {
+	dir := t.TempDir()
+	root := filepath.Join(dir, "app")
+	writeFile(t, filepath.Join(root, "keel.toml"), `
+version = 1
+
+[server]
+addr = "127.0.0.1:19002"
+auth = "local-only"
+
+[storage]
+backend = "postgres"
+dsn_env = "KEEL_TEST_CORE_DSN"
+
+[modules.board]
+enabled = true
+backend = "postgres"
+dsn_env = "KEEL_TEST_BOARD_DSN"
+schema = "board"
+
+[modules.superagent]
+enabled = true
+source = "github"
+repo = "acme/repo"
+token_env = "KEEL_TEST_SUPERAGENT_TOKEN"
+orchestrator_bot = "o"
+worker_bot = "w"
+interval = "1s"
+sqlite_path = "./data/superagent.db"
+`)
+	project, err := deploymentconfig.LoadProject(root,
+		deploymentconfig.WithGlobalPath(filepath.Join(dir, "missing.toml")),
+		deploymentconfig.WithEnv(func(name string) (string, bool) {
+			switch name {
+			case "KEEL_TEST_CORE_DSN":
+				return "postgres://core", true
+			case "KEEL_TEST_BOARD_DSN":
+				return "postgres://board", true
+			case "KEEL_TEST_SUPERAGENT_TOKEN":
+				return "token-value", true
+			default:
+				return "", false
+			}
+		}),
+	)
+	if err != nil {
+		t.Fatalf("LoadProject: %v", err)
+	}
+	opts, err := applyProjectConfig(serveOptions{}, project)
+	if err != nil {
+		t.Fatalf("applyProjectConfig: %v", err)
+	}
+	if opts.Secrets.BoardDSN != "postgres://board" || opts.Secrets.SuperagentToken != "token-value" {
+		t.Fatalf("module secrets = %+v", opts.Secrets)
+	}
+	if opts.ProjectHome != root {
+		t.Fatalf("project home = %q, want %q", opts.ProjectHome, root)
+	}
+	if want := filepath.Join(root, "data", "superagent.db"); opts.Modules.Superagent.SQLitePath != want {
+		t.Fatalf("superagent sqlite_path = %q, want %q", opts.Modules.Superagent.SQLitePath, want)
+	}
+}
+
 func TestDaemonRejectsDuplicateAddress(t *testing.T) {
 	dir := t.TempDir()
 	first := filepath.Join(dir, "first")
@@ -569,13 +635,11 @@ func TestChildProjectRunnerRestartAndLog(t *testing.T) {
 	}
 }
 
-func TestServeRejectsUnwiredModulesAndPlugins(t *testing.T) {
+func TestServeRejectsUnwiredPluginsAndRoots(t *testing.T) {
 	cases := map[string]serveOptions{
-		"board":      {Modules: deploymentconfig.ModulesConfig{Board: deploymentconfig.BoardModuleConfig{Enabled: true}}},
-		"superagent": {Modules: deploymentconfig.ModulesConfig{Superagent: deploymentconfig.SuperagentModuleConfig{Enabled: true}}},
-		"plugin":     {Plugins: []deploymentconfig.PluginConfig{{ID: "keel.board", Enabled: true}}},
-		"roots":      {ProjectRoots: []string{"/srv/app"}},
-		"mcp-token":  {MCPTokenEnv: "MCP_TOKEN"},
+		"plugin":    {Plugins: []deploymentconfig.PluginConfig{{ID: "keel.board", Enabled: true}}},
+		"roots":     {ProjectRoots: []string{"/srv/app"}},
+		"mcp-token": {MCPTokenEnv: "MCP_TOKEN"},
 	}
 	for name, opts := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -585,15 +649,18 @@ func TestServeRejectsUnwiredModulesAndPlugins(t *testing.T) {
 			}
 		})
 	}
-	// Identity and placement are the core modules this graph assembles; their
-	// booleans are honored by the serve wiring, not rejected here.
+	// Core modules (identity, placement) and the module graph assembled from the
+	// project document (board, superagent) are honored by the serve wiring, not
+	// rejected here.
 	for _, opts := range []serveOptions{
 		{},
 		{Modules: deploymentconfig.ModulesConfig{Identity: true, Placement: true}},
 		{Modules: deploymentconfig.ModulesConfig{Identity: false, Placement: false}},
+		{Modules: deploymentconfig.ModulesConfig{Board: deploymentconfig.BoardModuleConfig{Enabled: true}}},
+		{Modules: deploymentconfig.ModulesConfig{Superagent: deploymentconfig.SuperagentModuleConfig{Enabled: true}}},
 	} {
 		if err := rejectUnimplementedServeConfig(opts); err != nil {
-			t.Fatalf("core module config rejected: %v", err)
+			t.Fatalf("supported module config rejected: %v", err)
 		}
 	}
 }

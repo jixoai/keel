@@ -97,12 +97,20 @@ type serveOptions struct {
 	// NoSignal leaves signal handling to the caller (an in-process daemon
 	// project runtime must not install its own handler).
 	NoSignal bool
-	// Modules is the project's effective module document. Enabled modules whose
-	// wiring is not part of this build are rejected before any store opens.
+	// Modules is the project's effective module document. Board and superagent
+	// are assembled from this table; a disabled module opens no storage.
 	Modules deploymentconfig.ModulesConfig
-	// ProjectRoots is the resolved project root list. It is recorded here so a
-	// runtime can expose/log the project home; module/plugin wiring lands with
-	// the merged config/storage branch.
+	// Secrets holds the environment-resolved values referenced by the project
+	// document (board DSN, superagent token). The document itself never carries
+	// a secret.
+	Secrets deploymentconfig.Secrets
+	// ProjectHome is the resolved project home (the first root, or the project
+	// directory when no roots are declared). Module fallbacks resolve beside it.
+	ProjectHome string
+	// SQLiteBusyTimeout is storage.sqlite_busy_timeout; module SQLite
+	// namespaces use the same writer-wait bound as the core store.
+	SQLiteBusyTimeout time.Duration
+	// ProjectRoots is the resolved project root list.
 	ProjectRoots []string
 	// Plugins is the static plugin list from the layered config. This build
 	// rejects any enabled plugin because static plugin wiring is not present.
@@ -347,17 +355,11 @@ func ensureBuiltinGroupsSerialized(ctx context.Context, st *store.Store, tenantI
 }
 
 // rejectUnimplementedServeConfig fails closed for layered config this build
-// cannot honor. Core, identity and placement are assembled by this graph;
-// board/superagent namespaces, project roots, static plugins and MCP tokens are
-// wired by the lite-modules slice.
+// cannot honor. Core, identity, placement, board and superagent are assembled
+// by this graph; project roots, static plugins and MCP tokens are wired by the
+// next slice.
 func rejectUnimplementedServeConfig(opts serveOptions) error {
 	var enabled []string
-	if opts.Modules.Board.Enabled {
-		enabled = append(enabled, "modules.board")
-	}
-	if opts.Modules.Superagent.Enabled {
-		enabled = append(enabled, "modules.superagent")
-	}
 	for _, plugin := range opts.Plugins {
 		if plugin.Enabled {
 			enabled = append(enabled, "plugins["+plugin.ID+"]")
@@ -372,7 +374,7 @@ func rejectUnimplementedServeConfig(opts serveOptions) error {
 	if len(enabled) == 0 {
 		return nil
 	}
-	return fmt.Errorf("%w: %s; module/plugin/root wiring lands with the lite-modules slice",
+	return fmt.Errorf("%w: %s; plugin/root wiring lands with the next slice",
 		ErrNotImplementedInBuild, strings.Join(enabled, ", "))
 }
 
@@ -1241,15 +1243,40 @@ func runServe(parent context.Context, opts serveOptions) error {
 	hostTheme := loadHostTheme(static.root, log)
 
 	// --- board (keel-plugin-split) ---
-	// The board is an independent plugin and storage surface. This build does
-	// not wire modules from the layered config yet; legacy KEEL_BOARD_* env is
-	// rejected by the CLI. The route shape is mounted as disabled so a
-	// deployment never silently inherits a module from the environment.
+	// The board is an independent plugin and storage surface selected by
+	// [modules.board]. A disabled module opens no storage and keeps the route
+	// shape (404 board_disabled); an enabled module either opens its adapter and
+	// configuration namespace or fails startup with a typed error naming the
+	// project configuration. No KEEL_BOARD_* variable is consulted.
+	boardCfg, err := boardConfigFromProject(opts.Modules.Board, opts.Secrets)
+	if err != nil {
+		return err
+	}
+	// The board configuration namespace follows the core RLS policy: a managed
+	// cluster that forbids CREATE ROLE sets storage.disable_rls for the core and
+	// the board namespace must not claim a guard it cannot apply.
+	boardCfg.DisableBoardConfigRLS = opts.DisableRLS
 	boardWiring := disabledBoardWiring()
+	if boardCfg.Enabled {
+		surface, openErr := openBoardProjectModule(ctx, boardCfg, boardModuleDeps{
+			Access:    accessBridge,
+			Store:     st,
+			TenantID:  opts.TenantID,
+			Logger:    log,
+			SecretBox: secretBox,
+			BlobDir:   opts.CASDir,
+		})
+		if openErr != nil {
+			return openErr
+		}
+		boardWiring = boardWiringForSurface(surface)
+	}
 	boardSurface := boardWiring.Surface
 	boardHandler := boardWiring.API
 	boardWebhook := boardWiring.Webhook
 	if boardSurface != nil {
+		// The surface owns its adapter, configuration namespace provider and
+		// background loops. LIFO cleanup closes it before the core store.
 		closers = append(closers, boardSurface.Close)
 		// RLS is PostgreSQL-only. A SQLite board file must never be handed to
 		// pgx for this check (or any other): the board adapter owns it.
@@ -1791,24 +1818,22 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 		Ownership: triggerOwnership,
 	})
 
-	// The super-agent queue is not wired from the layered config in this
-	// build. Legacy KEEL_SUPERAGENT_* topology is rejected by the CLI, so the
-	// plugin always starts disabled. Actual wiring lands with the merged
-	// config/storage branch.
-	superagentChanges := newSuperagentChangeSink()
-	superagentCfg := superagentConfig{}
-	// The superagent plugin owns its own domain store; the core store keeps the
-	// sessions/bots/auth facts. The supervisor is built inside the plugin's
-	// Start, after the board plugin published `board`, so a board that is
-	// absent or failed to start leaves superagent PENDING with no orchestrator,
-	// writer or HTTP/tool surface running. A disabled module opens no storage.
-	// The namespace uses the core DSN with its own PostgreSQL schema; a daemon
-	// hosting several projects passes a project-specific schema instead.
+	// The super-agent queue is selected by [modules.superagent]. The plugin owns
+	// its own domain store; the core store keeps the sessions/bots/auth facts.
+	// The supervisor is built inside the plugin's Start, after the board plugin
+	// published `board`, so a board that is absent or failed to start leaves
+	// superagent PENDING with no orchestrator, writer or HTTP/tool surface
+	// running. A disabled module opens no storage.
 	//
 	// Lifetime: the provider owns the namespace and must outlive every runtime
 	// that uses the domain (the service plugins and the HTTP superagent
 	// service). It is closed by productLayer.close, after the plugin graph is
 	// unloaded. It must not be closed while newProductLayer is still returning.
+	superagentChanges := newSuperagentChangeSink()
+	superagentCfg, err := superagentConfigFromProject(opts.Modules.Superagent, opts.Secrets)
+	if err != nil {
+		return nil, err
+	}
 	var (
 		domain             *superagentstore.Store
 		superagentProvider pluginstorage.Provider
@@ -1820,32 +1845,14 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 		}
 	}()
 	if superagentCfg.Enabled {
-		pgConfig := pluginstorage.PostgresConfig{
-			DSN:        opts.DSN,
-			DisableRLS: strings.EqualFold(strings.TrimSpace(os.Getenv("KEEL_RLS")), "off"),
+		storage, storageErr := openSuperagentProjectStorage(ctx, superagentCfg, superagentStorageConfigForServe(opts))
+		if storageErr != nil {
+			return nil, storageErr
 		}
-		if schema := strings.TrimSpace(os.Getenv("KEEL_SUPERAGENT_SCHEMA")); schema != "" {
-			// A daemon hosting several projects in one database gives each
-			// project its own superagent schema; the definition default is used
-			// only when the deployment names none.
-			pgConfig.Schemas = map[pluginstorage.NamespaceName]string{
-				pluginstorage.NamespaceSuperagent: schema,
-			}
-		}
-		provider, providerErr := pluginstorage.NewPostgres(pgConfig,
-			[]pluginstorage.Definition{superagentstore.Definition()})
-		if providerErr != nil {
-			return nil, fmt.Errorf("super-agent storage provider: %w", providerErr)
-		}
-		superagentProvider = provider
-		superagentNamespace, openErr := superagentProvider.Open(ctx, pluginstorage.NamespaceSuperagent)
-		if openErr != nil {
-			return nil, fmt.Errorf("super-agent storage namespace: %w", openErr)
-		}
-		domain, err = superagentstore.New(superagentNamespace)
-		if err != nil {
-			return nil, fmt.Errorf("super-agent domain store: %w", err)
-		}
+		domain = storage.Domain
+		superagentProvider = storage.Provider
+		log.Info("super-agent storage namespace opened",
+			"source", superagentCfg.Source, "sqlite", st.Backend() == store.BackendSQLite)
 	}
 	var supervisor *superagent.Orchestrator
 	serviceBoard := boardService(boardSurface)

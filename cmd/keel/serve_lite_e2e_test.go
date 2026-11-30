@@ -11,7 +11,6 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -39,6 +38,13 @@ type liteProject struct {
 // through the same applyProjectConfig the CLI uses.
 func newLiteProject(t *testing.T, dir string) liteProject {
 	t.Helper()
+	return newLiteProjectWithModules(t, dir, "")
+}
+
+// newLiteProjectWithModules is newLiteProject with extra [modules.*] tables
+// appended to the same document (board/superagent selection).
+func newLiteProjectWithModules(t *testing.T, dir, modules string) liteProject {
+	t.Helper()
 	root := filepath.Join(dir, "project")
 	if err := os.MkdirAll(filepath.Join(root, "data"), 0o755); err != nil {
 		t.Fatal(err)
@@ -64,7 +70,7 @@ sqlite_tenants = "./data/tenants"
 [modules]
 identity = true
 placement = true
-`, addr)
+`, addr) + modules
 	if err := os.WriteFile(filepath.Join(root, "keel.toml"), []byte(document), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -360,45 +366,5 @@ func TestLiteServeCoreModulesDisabled(t *testing.T) {
 		strings.NewReader(`{"kind":"user.message","payload":{"text":"no placement gate"}}`), csrf)
 	if status != http.StatusOK && status != http.StatusCreated {
 		t.Fatalf("append event without placement module = %d %s", status, body)
-	}
-}
-
-// TestLiteServeFailsClosedForUnwiredModules pins the slice boundary: board and
-// superagent are rejected with the typed build error before any store opens.
-func TestLiteServeFailsClosedForUnwiredModules(t *testing.T) {
-	for _, test := range []struct {
-		name    string
-		modules string
-	}{
-		{name: "board", modules: "[modules.board]\nenabled = true\nbackend = \"sqlite\"\nprofile = \"single\"\nsqlite_path = \"./data/board.db\"\n"},
-		{name: "superagent", modules: "[modules.superagent]\nenabled = true\nsource = \"fixture\"\norchestrator_bot = \"orchestrator\"\nworker_bot = \"worker\"\n[modules.board]\nenabled = true\nbackend = \"sqlite\"\nprofile = \"single\"\nsqlite_path = \"./data/board.db\"\n"},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			dir := t.TempDir()
-			root := filepath.Join(dir, "project")
-			if err := os.MkdirAll(root, 0o755); err != nil {
-				t.Fatal(err)
-			}
-			document := "version = 1\n[project]\nname = \"lite\"\n[storage]\nbackend = \"sqlite\"\nprofile = \"single\"\nsqlite_control = \"./data/control.db\"\nsqlite_tenants = \"./data/tenants\"\n" + test.modules
-			if err := os.WriteFile(filepath.Join(root, "keel.toml"), []byte(document), 0o644); err != nil {
-				t.Fatal(err)
-			}
-			project, err := deploymentconfig.LoadProject(root, deploymentconfig.WithGlobalPath(filepath.Join(dir, "none.toml")))
-			if err != nil {
-				t.Fatalf("load project: %v", err)
-			}
-			opts, err := applyProjectConfig(defaultServeOptions(), project)
-			if err != nil {
-				t.Fatalf("apply project config: %v", err)
-			}
-			opts.Addr = "127.0.0.1:0"
-			opts.AuthMode = authModeOff
-			opts.Insecure = true
-			opts.NoSignal = true
-			err = runServe(context.Background(), opts)
-			if !errors.Is(err, ErrNotImplementedInBuild) {
-				t.Fatalf("runServe(%s) = %v, want ErrNotImplementedInBuild", test.name, err)
-			}
-		})
 	}
 }

@@ -35,17 +35,17 @@ const sqliteBashJobColumns = `tenant_id, job_id, session_id, group_key, command,
 
 func scanSQLiteBashJob(row interface{ Scan(...any) error }) (BashJob, error) {
 	var (
-		job            BashJob
-		tenantText     string
-		jobText        string
-		sessionText    sql.NullString
-		exitCode       sql.NullInt64
-		stdoutText     sql.NullString
-		stderrText     sql.NullString
-		truncated      int64
-		createdAt      int64
-		startedAt      int64
-		finishedAt     sql.NullInt64
+		job         BashJob
+		tenantText  string
+		jobText     string
+		sessionText sql.NullString
+		exitCode    sql.NullInt64
+		stdoutText  sql.NullString
+		stderrText  sql.NullString
+		truncated   int64
+		createdAt   int64
+		startedAt   int64
+		finishedAt  sql.NullInt64
 	)
 	if err := row.Scan(
 		&tenantText, &jobText, &sessionText, &job.GroupKey, &job.Command, &job.Cwd,

@@ -299,6 +299,7 @@ type superagentLayer struct {
 	Slots               *int      `toml:"slots"`
 	HumanSlots          *int      `toml:"human_slots"`
 	OrchestratorSession *string   `toml:"orchestrator_session"`
+	SQLitePath          *string   `toml:"sqlite_path"`
 }
 
 type mcpLayer struct {
@@ -815,6 +816,9 @@ func mergeSuperagentLayer(dst, src *superagentLayer) {
 	if src.OrchestratorSession != nil {
 		dst.OrchestratorSession = src.OrchestratorSession
 	}
+	if src.SQLitePath != nil {
+		dst.SQLitePath = src.SQLitePath
+	}
 }
 
 // --- evidence -------------------------------------------------------------
@@ -1043,6 +1047,9 @@ func effectiveConfig(file fileConfig, evidence Evidence) (Config, error) {
 			if agent.OrchestratorSession != nil {
 				config.Modules.Superagent.OrchestratorSession = *agent.OrchestratorSession
 			}
+			if agent.SQLitePath != nil {
+				config.Modules.Superagent.SQLitePath = *agent.SQLitePath
+			}
 			var err error
 			config.Modules.Superagent.Interval, err = durationFromEvidence(evidence,
 				"modules.superagent.interval", agent.Interval)
@@ -1185,6 +1192,9 @@ func resolveConfigPaths(config *Config, evidence Evidence) error {
 		return err
 	}
 	if config.Modules.Board.SQLitePath, err = resolveEvidencePath(evidence, "modules.board.sqlite_path", config.Modules.Board.SQLitePath); err != nil {
+		return err
+	}
+	if config.Modules.Superagent.SQLitePath, err = resolveEvidencePath(evidence, "modules.superagent.sqlite_path", config.Modules.Superagent.SQLitePath); err != nil {
 		return err
 	}
 	if config.MCP.Config, err = resolveEvidencePath(evidence, "mcp.config", config.MCP.Config); err != nil {
@@ -1404,6 +1414,13 @@ func validateBoardConfig(board BoardModuleConfig, fail func(string, string, ...a
 		if strings.TrimSpace(board.DSNEnv) == "" {
 			return fail("modules.board.dsn_env", "dsn_env is required for the postgres board backend")
 		}
+		if strings.TrimSpace(board.Schema) == "" {
+			return fail("modules.board.schema",
+				"schema is required for the postgres board backend: board_tenant_* rows must live in the board's own schema, not the host catalog")
+		}
+		if !schemaIdentifierPattern.MatchString(strings.TrimSpace(board.Schema)) {
+			return fail("modules.board.schema", "schema %q is not a safe SQL identifier ([A-Za-z_][A-Za-z0-9_]*)", board.Schema)
+		}
 		if board.SQLitePath != "" || board.SQLiteBusyTimeout != 0 {
 			return fail("modules.board.sqlite_path", "postgres board cannot be combined with sqlite_path or sqlite_busy_timeout")
 		}
@@ -1414,21 +1431,40 @@ func validateBoardConfig(board BoardModuleConfig, fail func(string, string, ...a
 		if strings.TrimSpace(board.SQLitePath) == "" {
 			return fail("modules.board.sqlite_path", "sqlite_path is required for the sqlite board backend")
 		}
+		if strings.TrimSpace(board.Schema) != "" {
+			return fail("modules.board.schema", "schema is postgres-only and is refused for the sqlite backend")
+		}
 	default:
 		return fail("modules.board.backend", "backend %q is not one of %s", board.Backend,
 			quotedSet(StoragePostgres, StorageSQLite))
 	}
 	for index, host := range board.FileHosts {
-		if strings.TrimSpace(host) == "" {
-			return fail("modules.board.file_hosts", "file_hosts[%d] is empty", index)
+		if !validModuleHost(host) {
+			return fail("modules.board.file_hosts",
+				"file_hosts[%d] = %q is not a host name (no scheme, path, whitespace or credentials)", index, host)
 		}
 	}
 	for index, host := range board.ProviderHosts {
-		if strings.TrimSpace(host) == "" {
-			return fail("modules.board.provider_hosts", "provider_hosts[%d] is empty", index)
+		if !validModuleHost(host) {
+			return fail("modules.board.provider_hosts",
+				"provider_hosts[%d] = %q is not a host name (no scheme, path, whitespace or credentials)", index, host)
 		}
 	}
 	return nil
+}
+
+// validModuleHost accepts a bare host name (optionally host:port or an IPv6
+// literal). The board mount builds URLs from these entries, so a scheme, path,
+// whitespace or userinfo would turn an allowlist entry into an arbitrary URL.
+func validModuleHost(host string) bool {
+	host = strings.TrimSpace(host)
+	if host == "" {
+		return false
+	}
+	if strings.Contains(host, "://") || strings.ContainsAny(host, " \t\r\n/\\?#@") {
+		return false
+	}
+	return true
 }
 
 func validateSuperagentConfig(board BoardModuleConfig, agent SuperagentModuleConfig, fail func(string, string, ...any) error) error {
@@ -1441,14 +1477,25 @@ func validateSuperagentConfig(board BoardModuleConfig, agent SuperagentModuleCon
 	if !validSuperagentSource(agent.Source) {
 		return fail("modules.superagent.source", "source %q is required and must be one of %q, %q", agent.Source, "github", "fixture")
 	}
-	if agent.Source == "github" && strings.TrimSpace(agent.Repo) == "" {
-		return fail("modules.superagent.repo", "repo is required for the github source")
+	if agent.Source == "github" {
+		if strings.TrimSpace(agent.Repo) == "" {
+			return fail("modules.superagent.repo", "repo is required for the github source")
+		}
+		// GitHub polling needs credentials; an unauthenticated poll is rate
+		// limited to the point of being unusable, so the secret reference is a
+		// required field rather than a silent anonymous mode.
+		if strings.TrimSpace(agent.TokenEnv) == "" {
+			return fail("modules.superagent.token_env", "token_env is required for the github source")
+		}
 	}
 	if strings.TrimSpace(agent.OrchestratorBot) == "" || strings.TrimSpace(agent.WorkerBot) == "" {
 		return fail("modules.superagent.orchestrator_bot",
 			"orchestrator_bot and worker_bot are required when the super-agent is enabled")
 	}
-	if agent.Interval > 0 && agent.Interval < time.Second {
+	// The layered loader defaults an omitted interval to 30s. An explicit zero
+	// is ambiguous (the queue would run without a pause), so it fails here
+	// instead of being silently rewritten to the default.
+	if agent.Interval < time.Second {
 		return fail("modules.superagent.interval", "interval must be at least 1s")
 	}
 	if agent.Slots < 0 {
@@ -1472,6 +1519,11 @@ func validateSuperagentConfig(board BoardModuleConfig, agent SuperagentModuleCon
 
 // envNamePattern is the strict grammar for secret environment references.
 var envNamePattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+
+// schemaIdentifierPattern is the strict grammar for a PostgreSQL schema the
+// project names. The board namespace interpolates it into DDL; a quote or a
+// dot would escape the identifier and reach another schema.
+var schemaIdentifierPattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
 func resolveSecrets(config Config, evidence Evidence, lookup func(string) (string, bool)) (Secrets, error) {
 	if lookup == nil {

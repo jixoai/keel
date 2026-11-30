@@ -62,10 +62,11 @@ type schemaSpec struct {
 var controlSpec = schemaSpec{
 	name:          "control",
 	applicationID: 0x4B454C43, // "KELC"
-	version:       2,
+	version:       3,
 	migrations: []migration{
 		{version: 1, statements: controlSchemaV1},
 		{version: 2, statements: controlSchemaV2},
+		{version: 3, statements: controlSchemaV3},
 	},
 	requiredTables: []string{
 		"schema_migrations",
@@ -250,6 +251,21 @@ var controlSchemaV2 = []string{
 
 	`CREATE INDEX handoffs_by_runtime
 		ON handoffs (from_runtime, started_at DESC)`,
+}
+
+// controlSchemaV3 adds the tenant configuration document to the control file.
+//
+// PostgreSQL keeps tenants.config / config_revision in the control schema: the
+// document is operator/topology data (board switches, telemetry, model
+// selection policy), not a tenant ledger row. SQLite's catalog carries the same
+// columns so a lite deployment's board gate and settings surfaces can read and
+// write the same document without opening a tenant file. The ALTERs are
+// append-only and defaulted; a version-1/2 control file keeps every row and
+// reads as an empty document at revision 1.
+var controlSchemaV3 = []string{
+	`ALTER TABLE tenants ADD COLUMN config TEXT NOT NULL DEFAULT '{}'`,
+
+	`ALTER TABLE tenants ADD COLUMN config_revision INTEGER NOT NULL DEFAULT 1`,
 }
 
 // tenantSchemaV1 is one tenant/cell file. tenant_meta pins the file's identity:

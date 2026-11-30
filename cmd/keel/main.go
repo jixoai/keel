@@ -397,6 +397,7 @@ func applyProjectConfig(opts serveOptions, project *deploymentconfig.Project) (s
 		return opts, fmt.Errorf("storage.backend %q is not supported", config.Storage.Backend)
 	}
 	opts.DisableRLS = config.Storage.DisableRLS
+	opts.SQLiteBusyTimeout = config.Storage.SQLiteBusyTimeout
 	// storage.profile is carried as metadata in this build; the serve graph
 	// does not branch on it yet (single/cluster storage wiring lands with the
 	// merged config/storage branch).
@@ -405,6 +406,8 @@ func applyProjectConfig(opts serveOptions, project *deploymentconfig.Project) (s
 	opts.MCPProject = config.MCP.Project
 	opts.MCPTokenEnv = config.MCP.TokenEnv
 	opts.Modules = config.Modules
+	opts.Secrets = project.Secrets
+	opts.ProjectHome = project.Home
 	opts.ProjectRoots = append([]string(nil), config.Project.Roots...)
 	opts.Plugins = append([]deploymentconfig.PluginConfig(nil), config.Plugins...)
 	return opts, nil

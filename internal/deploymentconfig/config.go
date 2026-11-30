@@ -207,6 +207,11 @@ type SuperagentModuleConfig struct {
 	Slots               int
 	HumanSlots          int
 	OrchestratorSession string
+	// SQLitePath is the plugin namespace file for a SQLite core. Empty derives
+	// the namespace beside the core SQLite control database
+	// (<control dir>/superagent.db). The path is resolved against the file that
+	// declared it.
+	SQLitePath string
 }
 
 // MCPConfig is the [mcp] table.

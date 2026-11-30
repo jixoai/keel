@@ -15,6 +15,7 @@ import (
 
 	"github.com/jixoai/keel/internal/boardconfigstore"
 	"github.com/jixoai/keel/internal/deploymentconfig"
+	"github.com/jixoai/keel/internal/pluginstorage"
 )
 
 // initBoardOwnerSQLiteFile simulates the board adapter creating and migrating
@@ -95,6 +96,12 @@ func TestBoardSQLiteNamespaceRestart(t *testing.T) {
 	if applied != 1 {
 		t.Fatalf("board namespace ledger rows = %d, want 1", applied)
 	}
+	if err := reopened.Close(); err != nil {
+		t.Fatalf("close board storage: %v", err)
+	}
+	if err := reopened.Namespace.DB().Ping(ctx); err == nil {
+		t.Fatal("board namespace still answers after its provider closed")
+	}
 }
 
 // TestBoardSQLiteNamespaceRefusesUninitializedFile proves the shared-file
@@ -115,5 +122,8 @@ func TestBoardSQLiteNamespaceRefusesUninitializedFile(t *testing.T) {
 	}
 	if !errors.Is(err, ErrModuleStorage) {
 		t.Fatalf("error = %v, want ErrModuleStorage", err)
+	}
+	if !errors.Is(err, pluginstorage.ErrSharedSQLiteOwnerMissing) {
+		t.Fatalf("error = %v, want ErrSharedSQLiteOwnerMissing", err)
 	}
 }

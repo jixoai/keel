@@ -60,6 +60,7 @@ func TestSuperagentConfigFromProjectMapping(t *testing.T) {
 	fixture, err := superagentConfigFromProject(deploymentconfig.SuperagentModuleConfig{
 		Enabled: true, Source: superagent.SourceFixture,
 		OrchestratorBot: "orchestrator", WorkerBot: "worker",
+		Interval: time.Second, Slots: 0, HumanSlots: 0,
 	}, deploymentconfig.Secrets{SuperagentToken: "ignored-for-fixture"})
 	if err != nil {
 		t.Fatalf("fixture config: %v", err)
@@ -67,11 +68,10 @@ func TestSuperagentConfigFromProjectMapping(t *testing.T) {
 	if fixture.Repo != "" || fixture.Token != "" || fixture.InitialCursor != "" {
 		t.Fatal("fixture source inherited github-only fields")
 	}
-	if fixture.Interval != 30*time.Second || fixture.Slots != 2 {
-		t.Fatalf("defaults = %v/%d, want 30s/2", fixture.Interval, fixture.Slots)
-	}
-	if fixture.HumanSlots != 0 {
-		t.Fatalf("human slots = %d, want the explicit zero preserved", fixture.HumanSlots)
+	// Zero values are meaningful and must pass through: SlotPolicy.Max 0 is
+	// unbounded and HumanReserved 0 is no human reservation.
+	if fixture.Interval != time.Second || fixture.Slots != 0 || fixture.HumanSlots != 0 {
+		t.Fatalf("explicit zeros = %v/%d/%d, want 1s/0/0", fixture.Interval, fixture.Slots, fixture.HumanSlots)
 	}
 }
 
@@ -110,6 +110,18 @@ func TestSuperagentConfigFromProjectValidation(t *testing.T) {
 		}},
 		{name: "missing repo", cfg: deploymentconfig.SuperagentModuleConfig{
 			Enabled: true, Source: superagent.SourceGitHub, OrchestratorBot: "o", WorkerBot: "w",
+			TokenEnv: "SUPERAGENT_TOKEN", Interval: time.Second,
+		}},
+		{name: "missing github token_env", cfg: deploymentconfig.SuperagentModuleConfig{
+			Enabled: true, Source: superagent.SourceGitHub, Repo: "acme/repo", OrchestratorBot: "o", WorkerBot: "w",
+			Interval: time.Second,
+		}},
+		{name: "unresolved github token", cfg: deploymentconfig.SuperagentModuleConfig{
+			Enabled: true, Source: superagent.SourceGitHub, Repo: "acme/repo", TokenEnv: "SUPERAGENT_TOKEN",
+			OrchestratorBot: "o", WorkerBot: "w", Interval: time.Second,
+		}},
+		{name: "explicit zero interval", cfg: deploymentconfig.SuperagentModuleConfig{
+			Enabled: true, Source: superagent.SourceFixture, OrchestratorBot: "o", WorkerBot: "w",
 		}},
 		{name: "negative interval", cfg: deploymentconfig.SuperagentModuleConfig{
 			Enabled: true, Source: superagent.SourceFixture, OrchestratorBot: "o", WorkerBot: "w",
@@ -120,19 +132,19 @@ func TestSuperagentConfigFromProjectValidation(t *testing.T) {
 			Interval: 500 * time.Millisecond,
 		}},
 		{name: "negative slots", cfg: deploymentconfig.SuperagentModuleConfig{
-			Enabled: true, Source: superagent.SourceFixture, OrchestratorBot: "o", WorkerBot: "w",
+			Enabled: true, Source: superagent.SourceFixture, OrchestratorBot: "o", WorkerBot: "w", Interval: time.Second,
 			Slots: -1,
 		}},
 		{name: "negative human slots", cfg: deploymentconfig.SuperagentModuleConfig{
-			Enabled: true, Source: superagent.SourceFixture, OrchestratorBot: "o", WorkerBot: "w",
+			Enabled: true, Source: superagent.SourceFixture, OrchestratorBot: "o", WorkerBot: "w", Interval: time.Second,
 			HumanSlots: -1,
 		}},
 		{name: "empty actor", cfg: deploymentconfig.SuperagentModuleConfig{
-			Enabled: true, Source: superagent.SourceFixture, OrchestratorBot: "o", WorkerBot: "w",
+			Enabled: true, Source: superagent.SourceFixture, OrchestratorBot: "o", WorkerBot: "w", Interval: time.Second,
 			AllowedActors: []string{" "},
 		}},
 		{name: "bad session", cfg: deploymentconfig.SuperagentModuleConfig{
-			Enabled: true, Source: superagent.SourceFixture, OrchestratorBot: "o", WorkerBot: "w",
+			Enabled: true, Source: superagent.SourceFixture, OrchestratorBot: "o", WorkerBot: "w", Interval: time.Second,
 			OrchestratorSession: "not-a-uuid",
 		}},
 	}
@@ -176,6 +188,7 @@ func TestSuperagentConfigFromProjectIgnoresEnvironment(t *testing.T) {
 		Enabled:         true,
 		Source:          superagent.SourceGitHub,
 		Repo:            "project/repo",
+		TokenEnv:        "PROJECT_SUPERAGENT_TOKEN",
 		OrchestratorBot: "project-orchestrator",
 		WorkerBot:       "project-worker",
 		AllowedActors:   []string{"alice"},
@@ -202,7 +215,7 @@ func TestSuperagentConfigFromProjectIgnoresEnvironment(t *testing.T) {
 
 	fixture, err := superagentConfigFromProject(deploymentconfig.SuperagentModuleConfig{
 		Enabled: true, Source: superagent.SourceFixture,
-		OrchestratorBot: "o", WorkerBot: "w",
+		OrchestratorBot: "o", WorkerBot: "w", Interval: time.Second,
 	}, deploymentconfig.Secrets{})
 	if err != nil {
 		t.Fatalf("fixture config: %v", err)

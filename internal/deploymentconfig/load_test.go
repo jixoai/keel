@@ -579,6 +579,7 @@ version = 1
 [modules.board]
 backend = "postgres"
 dsn_env = "BOARD_DSN"
+schema = "board"
 sqlite_path = ""
 `)
 		project, err := projectConfig(t, global, root, map[string]string{"BOARD_DSN": "postgres://board"})
@@ -1323,6 +1324,7 @@ version = 1
 enabled = true
 backend = "postgres"
 dsn_env = "FULL_BOARD_DSN"
+schema = "board"
 
 [modules.superagent]
 enabled = true

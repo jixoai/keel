@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -42,68 +41,6 @@ type superagentConfig struct {
 }
 
 const superagentModeID = collab.ModeSuperagent
-
-// superagentConfigFromEnv reads the deployment's super-agent configuration.
-// KEEL_SUPERAGENT_SOURCE is the single switch: empty leaves the mode disabled.
-func superagentConfigFromEnv(getenv func(string) string) (superagentConfig, error) {
-	source := strings.ToLower(strings.TrimSpace(getenv("KEEL_SUPERAGENT_SOURCE")))
-	cfg := superagentConfig{Source: source, Interval: 30 * time.Second, Slots: 2, HumanSlots: 1}
-	if source == "" {
-		return cfg, nil
-	}
-	switch source {
-	case superagent.SourceGitHub, superagent.SourceFixture:
-	default:
-		return cfg, fmt.Errorf("KEEL_SUPERAGENT_SOURCE %q is not github or fixture", source)
-	}
-	cfg.Enabled = true
-	cfg.OrchestratorBot = strings.TrimSpace(getenv("KEEL_SUPERAGENT_ORCHESTRATOR_BOT"))
-	cfg.WorkerBot = strings.TrimSpace(getenv("KEEL_SUPERAGENT_WORKER_BOT"))
-	if cfg.OrchestratorBot == "" || cfg.WorkerBot == "" {
-		return cfg, errors.New("KEEL_SUPERAGENT_ORCHESTRATOR_BOT and KEEL_SUPERAGENT_WORKER_BOT are required when the super-agent source is enabled")
-	}
-	cfg.AllowedActors = splitCSV(getenv("KEEL_SUPERAGENT_ALLOWED_ACTORS"))
-	if source == superagent.SourceGitHub {
-		cfg.Repo = strings.TrimSpace(getenv("KEEL_SUPERAGENT_GITHUB_REPO"))
-		if cfg.Repo == "" {
-			return cfg, errors.New("KEEL_SUPERAGENT_GITHUB_REPO is required for the github source")
-		}
-		cfg.Token = strings.TrimSpace(getenv("KEEL_SUPERAGENT_GITHUB_TOKEN"))
-		if cfg.Token == "" {
-			cfg.Token = strings.TrimSpace(getenv("GITHUB_TOKEN"))
-		}
-		cfg.InitialCursor = strings.TrimSpace(getenv("KEEL_SUPERAGENT_GITHUB_SINCE"))
-	}
-	if raw := strings.TrimSpace(getenv("KEEL_SUPERAGENT_INTERVAL")); raw != "" {
-		parsed, err := time.ParseDuration(raw)
-		if err != nil || parsed < time.Second {
-			return cfg, fmt.Errorf("KEEL_SUPERAGENT_INTERVAL must be a duration >= 1s")
-		}
-		cfg.Interval = parsed
-	}
-	if raw := strings.TrimSpace(getenv("KEEL_SUPERAGENT_SLOTS")); raw != "" {
-		parsed, err := strconv.Atoi(raw)
-		if err != nil || parsed < 1 {
-			return cfg, fmt.Errorf("KEEL_SUPERAGENT_SLOTS must be a positive integer")
-		}
-		cfg.Slots = parsed
-	}
-	if raw := strings.TrimSpace(getenv("KEEL_SUPERAGENT_HUMAN_SLOTS")); raw != "" {
-		parsed, err := strconv.Atoi(raw)
-		if err != nil || parsed < 0 {
-			return cfg, fmt.Errorf("KEEL_SUPERAGENT_HUMAN_SLOTS must be a non-negative integer")
-		}
-		cfg.HumanSlots = parsed
-	}
-	if raw := strings.TrimSpace(getenv("KEEL_SUPERAGENT_ORCHESTRATOR_SESSION")); raw != "" {
-		parsed, err := uuid.Parse(raw)
-		if err != nil {
-			return cfg, fmt.Errorf("KEEL_SUPERAGENT_ORCHESTRATOR_SESSION is not a UUID: %w", err)
-		}
-		cfg.OrchestratorSession = parsed
-	}
-	return cfg, nil
-}
 
 // newSuperagentRuntime assembles the orchestrator and enables the mode. It
 // returns nil when no Source is configured, which is the default deployment.
@@ -533,15 +470,4 @@ func (s *superagentChangeSink) Publish(tenantID uuid.UUID) {
 	if api != nil {
 		api.PublishSuperagentChange(tenantID)
 	}
-}
-
-func splitCSV(raw string) map[string]bool {
-	out := make(map[string]bool)
-	for _, item := range strings.Split(raw, ",") {
-		item = strings.TrimSpace(item)
-		if item != "" {
-			out[item] = true
-		}
-	}
-	return out
 }
