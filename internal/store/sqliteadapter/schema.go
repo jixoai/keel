@@ -70,7 +70,7 @@ var controlSpec = schemaSpec{
 var tenantSpec = schemaSpec{
 	name:          "tenant",
 	applicationID: 0x4B454C54, // "KELT"
-	version:       9,
+	version:       10,
 	migrations: []migration{
 		{version: 1, statements: tenantSchemaV1},
 		{version: 2, statements: tenantSchemaV2},
@@ -81,6 +81,7 @@ var tenantSpec = schemaSpec{
 		{version: 7, statements: tenantSchemaV7},
 		{version: 8, statements: tenantSchemaV8},
 		{version: 9, statements: tenantSchemaV9},
+		{version: 10, statements: tenantSchemaV10},
 	},
 	requiredTables: []string{
 		"schema_migrations",
@@ -105,6 +106,11 @@ var tenantSpec = schemaSpec{
 		"session_snapshot",
 		"approval_provenance",
 		"notifications",
+		"groups",
+		"session_placement",
+		"placement_sequence",
+		"run_duration_samples",
+		"trigger_state",
 	},
 }
 
@@ -825,4 +831,139 @@ var tenantSchemaV9 = []string{
 	`ALTER TABLE runs ADD COLUMN loadout_generation INTEGER NOT NULL DEFAULT 0`,
 
 	`ALTER TABLE runs ADD COLUMN loadout_owner_epoch INTEGER NOT NULL DEFAULT 0`,
+}
+
+// tenantSchemaV10 adds the placement model to the tenant file: groups,
+// session_placement, the durable admission/promotion queue on runs, the ETA
+// history and the scheduled-trigger catch-up cursor.
+//
+// It is the SQLite counterpart of the PostgreSQL placement DDL in
+// internal/store/schema.sql, translated to the tenant-file conventions:
+//
+//   - UUIDs are TEXT, every instant is INTEGER Unix microseconds;
+//   - every tenant-owned table keys on (tenant_id, ...) and every index leads
+//     with tenant_id, because SQLite has no RLS and the file is the isolation
+//     boundary;
+//   - no PostgreSQL-only syntax: no advisory locks, ::interval, ctid or
+//     nextval. The queue order is a per-tenant counter row in
+//     placement_sequence; the ETA window order uses the sample_id
+//     autoincrement as the PostgreSQL ctid tie-breaker.
+//
+// rows:
+//
+//   - groups mirrors PostgreSQL's groups row (per-tenant unique name; a
+//     negative or unknown status is refused by CHECK).
+//   - session_placement mirrors PostgreSQL: epoch is the monotonic fence,
+//     lease_until bounds the named worker's authority and a composite FK
+//     keeps the group in the same tenant.
+//   - runs gains group_id (nullable: an ungrouped legacy wake row still counts
+//     against the tenant quota, never a group slot) and memory_bytes (the
+//     admission estimate the memory ceiling and pack strategy sum). The
+//     composite FK (tenant_id, group_id) cannot be added by ALTER TABLE in
+//     SQLite (a single-column ADD COLUMN reference cannot name a composite
+//     parent key), so the placement store checks the group row itself, exactly
+//     as it does before every admission.
+//   - run_duration_samples is append-only with sample_id as the arrival order;
+//     it retains only the newest per-group window (the store prunes it).
+//     trigger_state is the durable last-scheduled cursor one row per
+//     (tenant, trigger). Neither table has a soft-delete or TTL column: the
+//     store decides retention.
+//
+// The migration is append-only: a v9 file keeps every row and value, and the
+// new runs columns read as NULL/0 (no group, no estimate), which the placement
+// store treats as an ungrouped legacy row.
+var tenantSchemaV10 = []string{
+	`CREATE TABLE groups (
+		tenant_id           TEXT NOT NULL,
+		group_id            TEXT NOT NULL,
+		name                TEXT NOT NULL,
+		max_concurrent_runs INTEGER NOT NULL DEFAULT 0,
+		memory_limit_bytes  INTEGER NOT NULL DEFAULT 0,
+		status              TEXT NOT NULL DEFAULT 'active',
+		created_at          INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		updated_at          INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		PRIMARY KEY (tenant_id, group_id),
+		CONSTRAINT groups_max_runs_check CHECK (max_concurrent_runs >= 0),
+		CONSTRAINT groups_memory_check CHECK (memory_limit_bytes >= 0),
+		CONSTRAINT groups_status_check CHECK (status IN ('active', 'draining', 'retired'))
+	)`,
+
+	`CREATE UNIQUE INDEX groups_name
+		ON groups (tenant_id, name)`,
+
+	`CREATE INDEX groups_by_status
+		ON groups (tenant_id, status)`,
+
+	`CREATE TABLE session_placement (
+		tenant_id   TEXT NOT NULL,
+		session_id  TEXT NOT NULL,
+		group_id    TEXT NOT NULL,
+		worker_id   TEXT NOT NULL DEFAULT '',
+		epoch       INTEGER NOT NULL DEFAULT 1,
+		lease_until INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		updated_at  INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		PRIMARY KEY (tenant_id, session_id),
+		CONSTRAINT session_placement_epoch_check CHECK (epoch > 0),
+		CONSTRAINT session_placement_group_fk FOREIGN KEY (tenant_id, group_id)
+			REFERENCES groups (tenant_id, group_id)
+	)`,
+
+	`CREATE INDEX session_placement_group
+		ON session_placement (tenant_id, group_id)`,
+
+	`CREATE INDEX session_placement_lease
+		ON session_placement (tenant_id, lease_until)`,
+
+	// The single-column reference cannot name the composite parent key; the
+	// placement store re-checks the group row before every write.
+	`ALTER TABLE runs ADD COLUMN group_id TEXT`,
+
+	`ALTER TABLE runs ADD COLUMN memory_bytes INTEGER NOT NULL DEFAULT 0`,
+
+	`CREATE INDEX runs_active_group
+		ON runs (tenant_id, group_id)
+		WHERE group_id IS NOT NULL AND status IN ('pending', 'running')`,
+
+	`CREATE INDEX runs_active_tenant
+		ON runs (tenant_id)
+		WHERE status IN ('pending', 'running')`,
+
+	`CREATE INDEX runs_queued_group_fifo
+		ON runs (tenant_id, group_id, queue_seq)
+		WHERE status = 'queued'`,
+
+	// Per-tenant FIFO allocation. A row's next_seq is incremented in the same
+	// BEGIN IMMEDIATE transaction that writes the queued run, so arrival order
+	// is durable and never reused (unlike MAX(queue_seq)+1 after promotion).
+	`CREATE TABLE placement_sequence (
+		tenant_id TEXT PRIMARY KEY NOT NULL,
+		next_seq  INTEGER NOT NULL DEFAULT 0
+	)`,
+
+	`CREATE TABLE run_duration_samples (
+		sample_id   INTEGER PRIMARY KEY AUTOINCREMENT,
+		tenant_id   TEXT NOT NULL,
+		group_id    TEXT NOT NULL,
+		duration_ms INTEGER NOT NULL,
+		observed_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		CONSTRAINT run_duration_samples_duration_check CHECK (duration_ms > 0),
+		CONSTRAINT run_duration_samples_group_fk FOREIGN KEY (tenant_id, group_id)
+			REFERENCES groups (tenant_id, group_id)
+	)`,
+
+	`CREATE INDEX run_duration_samples_group
+		ON run_duration_samples (tenant_id, group_id, observed_at DESC)`,
+
+	`CREATE INDEX run_duration_samples_tenant
+		ON run_duration_samples (tenant_id, observed_at DESC)`,
+
+	`CREATE TABLE trigger_state (
+		tenant_id         TEXT NOT NULL,
+		trigger_id        TEXT NOT NULL,
+		last_scheduled_at INTEGER NOT NULL,
+		last_fired_at     INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		last_status       TEXT NOT NULL DEFAULT '',
+		updated_at        INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		PRIMARY KEY (tenant_id, trigger_id)
+	)`,
 }

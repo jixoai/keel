@@ -67,14 +67,16 @@
 //	                                                     transaction)
 //	Migrate / CheckReady                                           (control)
 //
-// Everything else (placement admission/promotion,
-// in-transaction blob references via the Store API (AddRefTx), auth/identity,
-// plugin install inventory, model settings, MCP OAuth, board sync, checkpoint
-// pruning, supervisor event-JSON counters, operator-scoped (RLS bypass)
-// transactions, Pool/Acquire) is ErrUnsupported in SQLite mode. The kernel's
-// fenced leases, run loadout pin, edge run wake and in-append blob references
-// live in internal/kernel (`-tags sqlite`); the kernel records blob refs in its
-// own tenant transaction rather than through AddRefTx.
+// Everything else (in-transaction blob references via the Store API
+// (AddRefTx), auth/identity, plugin install inventory, model settings, MCP
+// OAuth, board sync, checkpoint pruning, supervisor event-JSON counters,
+// operator-scoped (RLS bypass) transactions, Pool/Acquire) is ErrUnsupported in
+// SQLite mode. Placement admission/promotion lives in internal/placement and
+// has its own tenant-file store over this backend (placement.NewSQLiteStore),
+// so it never reaches this fail-closed pool. The kernel's fenced leases, run
+// loadout pin, edge run wake and in-append blob references live in
+// internal/kernel (`-tags sqlite`); the kernel records blob refs in its own
+// tenant transaction rather than through AddRefTx.
 package store
 
 import (

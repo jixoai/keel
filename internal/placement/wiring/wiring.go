@@ -111,23 +111,43 @@ func New(cfg Config) (*Runtime, error) {
 			return quota.RunConcurrency, nil
 		}
 	}
-	// Placement remains PostgreSQL-only in this slice: its SQL uses advisory
-	// locks, SET LOCAL, ::interval and ctid, and the admission accounting needs a
-	// durable, cross-process lease authority. Fail closed at boot for a backend
-	// that cannot provide them instead of failing on every statement. A nil
-	// control handle is the historical zero-value Store seam used by the FromEnv
-	// unit tests, which build the gate without a database; shipped commands open
-	// and gate a real store first.
+	// The PostgreSQL path is unchanged: its placement SQL needs advisory locks,
+	// SET LOCAL, ::interval and ctid, and the admission accounting needs a
+	// durable, cross-process lease authority. A lite (SQLite) project uses the
+	// tenant-file implementation instead: one BEGIN IMMEDIATE transaction per
+	// operation, the per-file write coordinator as the serialization point, and
+	// the same Store contract. Both branches fail closed at boot for a backend
+	// missing the capability they actually need. A nil control handle is the
+	// historical zero-value Store seam used by the FromEnv unit tests, which
+	// build the gate without a database; shipped commands open and gate a real
+	// store first.
 	control := cfg.Store.ControlDB()
-	if control != nil {
-		if err := control.Capabilities().Require(storage.Capabilities{
-			Durable: true, CrossProcessLeases: true,
-		}); err != nil {
+	var placementStore placement.Store
+	switch cfg.Store.Backend() {
+	case store.BackendSQLite:
+		if err := cfg.Store.RequireSQLiteTenantAccess(); err != nil {
 			return nil, fmt.Errorf("placement wiring: %w", err)
 		}
+		if control != nil {
+			if err := control.Capabilities().Require(storage.Capabilities{
+				Durable: true, Migrations: true,
+			}); err != nil {
+				return nil, fmt.Errorf("placement wiring: %w", err)
+			}
+		}
+		placementStore = placement.NewSQLiteStore(cfg.Store)
+	default:
+		if control != nil {
+			if err := control.Capabilities().Require(storage.Capabilities{
+				Durable: true, CrossProcessLeases: true,
+			}); err != nil {
+				return nil, fmt.Errorf("placement wiring: %w", err)
+			}
+		}
+		placementStore = placement.NewPGStore(control)
 	}
 	service, err := placement.New(placement.Options{
-		Store:                    placement.NewPGStore(control),
+		Store:                    placementStore,
 		Strategy:                 cfg.Strategy,
 		PinGroupID:               cfg.PinGroupID,
 		DefaultMaxConcurrentRuns: cfg.DefaultMaxConcurrentRuns,
@@ -163,7 +183,29 @@ func New(cfg Config) (*Runtime, error) {
 // sessionState is the gate's session check over the store's tenant boundary.
 // It is deliberately a function: the placement package must not import the
 // store, and an external session must never get a placement or run row.
+//
+// SQLite has no control-database sessions table (each tenant owns its file),
+// so the check reads the tenant file directly through the same tenant
+// boundary. PostgreSQL keeps SessionOwner's operator read unchanged.
 func sessionState(st *store.Store) placement.SessionStateFunc {
+	if st.Backend() == store.BackendSQLite {
+		return func(ctx context.Context, tenantID, sessionID uuid.UUID) (bool, bool, error) {
+			var owner string
+			err := st.TenantQuery(ctx, tenantID, func(_ storage.Queryer, r storage.RowQueryer) error {
+				return r.QueryRow(ctx,
+					`SELECT COALESCE(state_owner, 'keel') FROM sessions
+					  WHERE tenant_id = $1 AND session_id = $2`,
+					tenantID.String(), sessionID.String()).Scan(&owner)
+			})
+			if errors.Is(err, storage.ErrNotFound) {
+				return false, false, nil
+			}
+			if err != nil {
+				return false, false, err
+			}
+			return true, owner == store.StateOwnerExternal, nil
+		}
+	}
 	return func(ctx context.Context, tenantID, sessionID uuid.UUID) (bool, bool, error) {
 		owner, exists, err := st.SessionOwner(ctx, tenantID, sessionID)
 		if err != nil {

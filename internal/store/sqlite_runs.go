@@ -21,7 +21,9 @@
 //
 // Everything else in the supervisor/run family that is not listed here keeps
 // failing closed through failClosedDB: event JSON predicates
-// (ResumeAttemptCount/AutoResumeCount/...), placement admission/promotion.
+// (ResumeAttemptCount/AutoResumeCount/...). Placement admission/promotion is
+// not a Store method: internal/placement has its own tenant-file store
+// (placement.NewSQLiteStore) over TenantTransaction/TenantQuery.
 // The kernel's fenced session-lease authority is a separate seam implemented
 // by kernel.SQLiteStore (`-tags sqlite`, internal/kernel/sqlite_leases.go).
 
