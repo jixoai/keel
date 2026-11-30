@@ -246,10 +246,10 @@ renumbers this migration if another change claims v10.
 - Build the lite code with `-tags sqlite`: `go test -tags sqlite ./internal/store/... ./internal/kernel`,
   `go build -tags sqlite ./...`.
 - The default PostgreSQL artifact does not link modernc.org/sqlite; this keeps the
-  existing 4 MiB binary-size gate green. The lite artifact needs its own build/release
-  lane (Phase 2/3).
-- `cmd/runtime` and `cmd/keel` are PostgreSQL-only and fail typed on a SQLite DSN until
-  the remaining PG-only callers are ported.
+  existing 4 MiB binary-size gate green. The lite artifact is built with
+  `-tags 'sqlite keel_board_sqlite'` (see the release workflow).
+- `cmd/runtime` and `keel admin` remain PostgreSQL-only; `keel serve --project`
+  serves the lite graph on SQLite.
 
 ## Runs, queue and leases
 
@@ -601,9 +601,9 @@ claim, the documented lite-profile limit.
 Unsupported, typed `storage.ErrUnsupported`: checkpoint and checkpoint-request
 pruning, every compaction-task method, and placement admission/promotion (the
 placement package owns groups, slots and promotion; the kernel wake only honors
-an existing `group_id`). This is not a lite-serve or worker claim; `keel serve
---store sqlite` remains absent and cmd/runtime/cmd/keel still reject a SQLite
-DSN.
+an existing `group_id`). This is a kernel-seam boundary, not a lite-serve claim:
+`keel serve --project` supports SQLite, while `cmd/runtime` and `keel admin`
+remain PostgreSQL-only.
 
 Tests in `internal/kernel/sqlite_test.go`, `sqlite_leases_test.go`,
 `sqlite_edge_wake_test.go`, `sqlite_pins_test.go` and
