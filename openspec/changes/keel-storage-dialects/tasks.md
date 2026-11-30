@@ -262,9 +262,10 @@
       evidence: control has no session/event/task tables, each tenant file has
       no tenant registry, `tenant_meta` matches the catalog, LRU caps open
       files and the idle janitor closes them, and a missing initialized tenant
-      file is refused while control-only readiness still passes. `keel serve
-      --store sqlite` is intentionally still absent (3.4): the subset is not
-      enough for the full serve graph.
+      file is refused while control-only readiness still passes. A SQLite
+      serve graph is intentionally still absent (3.4): the subset is not enough
+      for the full serve graph, and the eventual selection is config-based
+      rather than `--store`.
       **Review fixes (P1/P2, same branch):** first-use tenant_meta pinning is
       idempotent (`INSERT ... ON CONFLICT(id) DO NOTHING` then compare) and
       refuses an initialized file with no tenant_meta; `TestSQLiteConcurrent
@@ -956,8 +957,9 @@
       3.4 stays unchecked: what remains is the fenced lease authority and run
       pins (Claim/Renew/Finish/Release/FindLease), the append run wake,
       placement/admission/promotion, the SQLite blob-ref projection, and the
-      actual `keel serve --store sqlite` graph (readiness + session/event/board
-      + restart + cross-tenant smoke). Evidence (base `36832ba0` unless noted):
+      config-selected lite graph (owned by `keel-lite-profile`; readiness +
+      session/event/board + restart + cross-tenant smoke). Evidence (base
+      `36832ba0` unless noted):
       `gofmt -l .` empty; `go vet ./...` and `go vet -tags sqlite ./...` clean;
       `go build ./...` and `go build -tags sqlite ./...` OK; default deps link
       0 modernc.org/sqlite, `-tags sqlite` links 3. `env -u KEEL_TEST_DSN go

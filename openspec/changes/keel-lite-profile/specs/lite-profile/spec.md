@@ -7,10 +7,12 @@
 The lite profile MUST be selected by `keel.toml` and MUST include the full
 product surface: HTTP/SSE, store, kernel session log/leases/run pins, placement
 admission/promotion, identity (accounts, bots, roles, profiles, grants, quota,
-API keys), board and superagent. MCP MUST remain an external service with its
-own connection pool. A module that is disabled MUST be absent; a module that is
-enabled but unavailable MUST fail startup. The profile MUST NOT start a
-PostgreSQL process or require a PostgreSQL DSN.
+API keys), board and superagent. Superagent domain tables MUST use the control
+database, matching the existing `superagentstore` contract. MCP MUST be optional
+and MUST NOT be part of the lite acceptance claim. A module that is disabled
+MUST not be assembled and MUST open no storage; a module that is enabled but
+unavailable MUST fail startup. The profile MUST NOT start a PostgreSQL process
+or require a PostgreSQL DSN.
 
 #### Scenario: full lite graph boots without PostgreSQL
 - **WHEN** `keel serve --config keel.toml` runs with SQLite and all lite
@@ -21,8 +23,9 @@ PostgreSQL process or require a PostgreSQL DSN.
 
 #### Scenario: disabled module is absent
 - **WHEN** the config disables the board module
-- **THEN** no board route, tool or plugin assembly exists
-- **AND** board storage is not opened
+- **THEN** no board module is assembled and no board storage is opened
+- **AND** no board tool is registered; an existing HTTP path may answer a
+  typed disabled response
 
 #### Scenario: enabled module unavailable in the artifact
 - **WHEN** the config enables a module whose SQLite implementation was not
@@ -34,12 +37,16 @@ PostgreSQL process or require a PostgreSQL DSN.
 
 The lite profile MUST declare and enforce single-process semantics. It MUST
 NOT claim database-level LISTEN/NOTIFY, cross-process leases or multi-process
-write coordination. Session wakeups MUST use the in-process commit bus after a
-committed event, not a fixed-interval database poll. Tenant writes MUST be
-serialized through the per-tenant/control write coordinator. Readiness MUST NOT
-depend on an external wakeup service. A second process opening the same SQLite
-files MUST be refused where detectable or documented as unsupported; it MUST
-NOT be presented as a supported deployment.
+write coordination. The superagent writer guard MUST be an injected
+process-local lease on SQLite, while PostgreSQL keeps its cross-process
+advisory lock. Session wakeups MUST use the in-process commit bus after a
+committed event, not a fixed-interval database poll. Tenant writes and
+control-file writes MUST be serialized through their per-file write
+coordinators; the control file is one queue shared by superagent and
+board-sync rows. Readiness MUST NOT depend on an external wakeup service. A
+second process opening the same SQLite files MUST be refused where detectable
+or documented as unsupported; it MUST NOT be presented as a supported
+deployment.
 
 #### Scenario: committed event wakes SSE without polling delay
 - **WHEN** an event is committed for a session with an open SSE stream
@@ -52,6 +59,11 @@ NOT be presented as a supported deployment.
 - **THEN** their writes queue in the tenant's coordinator in arrival order
 - **AND** a canceled queued writer returns its context error and opens no
   transaction
+
+#### Scenario: process-local superagent lease
+- **WHEN** the SQLite profile assembles the superagent module
+- **THEN** the writer guard serializes within the process
+- **AND** the storage handle still reports `CrossProcessLeases=false`
 
 #### Scenario: cross-process claim
 - **WHEN** a caller asks the SQLite profile for a cross-process lease or
@@ -87,7 +99,7 @@ discovery or plugin discovery. An enabled module that fails assembly MUST fail
 startup with a typed error rather than leave a partially ready process.
 
 #### Scenario: readiness with MCP unavailable
-- **WHEN** MCP is configured but its external service is slow or unavailable
+- **WHEN** MCP is configured but slow or unavailable, or is not configured
 - **THEN** the lite process still becomes ready for core/identity/board/
   superagent
 - **AND** MCP-dependent actions report their own failure
