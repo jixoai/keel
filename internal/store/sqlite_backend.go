@@ -95,22 +95,31 @@ type sqliteBackend struct {
 	control *sqliteadapter.DB
 	tenants *tenantDBPool
 	// writer is the per-tenant FIFO in front of SQLite's writer lock
-	// (sqlite_write_coordinator.go). Only the tenant write paths listed there
-	// take a slot; direct single-statement writes still rely on busy_timeout.
-	writer    *tenantWriteCoordinator
-	closeOnce sync.Once
-	closeErr  error
+	// (sqlite_write_coordinator.go). Every tenant write path takes its tenant's
+	// slot before the first statement; reads never do.
+	writer *tenantWriteCoordinator
+	// controlWriter is the single FIFO for the control database file. Tenant
+	// creation, first-open catalog updates, control migrations and
+	// Store.ControlDB() writes queue here; no tenant queue is involved.
+	controlWriter *controlWriteCoordinator
+	closeOnce     sync.Once
+	closeErr      error
 }
 
 var _ sqliteSubset = (*sqliteBackend)(nil)
 
-// migrate applies the control schema. Tenant files migrate on first open.
-func (b *sqliteBackend) migrate(ctx context.Context) error { return b.control.Migrate(ctx) }
+// migrate applies the control schema with the control file's write slot held,
+// so it serializes with tenant creation and other control writes. The adapter's
+// own Migrate, run while the control file is being opened, precedes the
+// coordinator (there is no backend yet); this entry point covers later calls.
+func (b *sqliteBackend) migrate(ctx context.Context) error {
+	return b.withControlWrite(ctx, func(storage.DB) error { return b.control.Migrate(ctx) })
+}
 
-// controlDB returns the control-file adapter. The handoff audit is a
+// controlDB returns the coordinated control-file handle. The handoff audit is a
 // control-level table set, so its registry gets this handle and never a tenant
-// file.
-func (b *sqliteBackend) controlDB() storage.DB { return b.control }
+// file; its Exec/Begin calls take the control-file slot.
+func (b *sqliteBackend) controlDB() storage.DB { return coordinatedControlDB{backend: b} }
 
 // checkReady probes only the control database. Readiness is the kernel-only
 // target: control open + schema version + HTTP listen; it must not wait for
@@ -120,6 +129,7 @@ func (b *sqliteBackend) checkReady(ctx context.Context) error { return b.control
 func (b *sqliteBackend) close() error {
 	b.closeOnce.Do(func() {
 		b.writer.close()
+		b.controlWriter.close()
 		b.tenants.close()
 		errs := b.tenants.closeErrors()
 		if err := b.control.CloseWithCheckpoint(); err != nil {
@@ -167,12 +177,7 @@ func (b *sqliteBackend) tenantDB(ctx context.Context, tenantID uuid.UUID) (*sqli
 // store write method for the same tenant would queue behind this transaction's
 // slot (and still would not see its uncommitted writes).
 func (b *sqliteBackend) tenantScoped(ctx context.Context, tenantID uuid.UUID, fn func(TenantTx) error) error {
-	releaseSlot, err := b.writer.acquire(ctx, tenantID)
-	if err != nil {
-		return err
-	}
-	defer releaseSlot()
-	db, release, err := b.tenantDB(ctx, tenantID)
+	db, release, err := b.tenantWrite(ctx, tenantID)
 	if err != nil {
 		return err
 	}
@@ -193,25 +198,15 @@ func (b *sqliteBackend) tenantScoped(ctx context.Context, tenantID uuid.UUID, fn
 
 // beginTenantTransaction is the multi-call form of tenantScoped: the caller
 // owns Commit/Rollback and must Close the handle when done. It takes the
-// tenant's write slot before resolving/opening the file and releases it when
-// the handle ends; a failure before Begin releases it immediately. The file is
-// resolved (and initialized on first use) before Begin, so an unknown tenant
-// fails closed without a transaction.
+// tenant's combined handle+slot release before resolving/opening the file and
+// hands it to the handle; a failure before Begin releases it immediately. The
+// file is resolved (and initialized on first use) before Begin, so an unknown
+// tenant fails closed without a transaction.
 func (b *sqliteBackend) beginTenantTransaction(ctx context.Context, tenantID uuid.UUID) (*TenantTransaction, error) {
 	if tenantID == uuid.Nil {
 		return nil, ErrNoTenantScope
 	}
-	releaseSlot, err := b.writer.acquire(ctx, tenantID)
-	if err != nil {
-		return nil, err
-	}
-	slotHeld := true
-	defer func() {
-		if slotHeld {
-			releaseSlot()
-		}
-	}()
-	db, release, err := b.tenantDB(ctx, tenantID)
+	db, release, err := b.tenantWrite(ctx, tenantID)
 	if err != nil {
 		return nil, err
 	}
@@ -220,11 +215,7 @@ func (b *sqliteBackend) beginTenantTransaction(ctx context.Context, tenantID uui
 		release()
 		return nil, fmt.Errorf("store: begin tenant transaction: %w", err)
 	}
-	slotHeld = false
-	return newTenantTransaction(tx, tenantID, func() {
-		release()
-		releaseSlot()
-	}), nil
+	return newTenantTransaction(tx, tenantID, release), nil
 }
 
 // tenantRead runs fn on the tenant file without a transaction or the SQLite
@@ -246,33 +237,33 @@ func (b *sqliteBackend) tenantRead(ctx context.Context, tenantID uuid.UUID, fn f
 
 func (b *sqliteBackend) createTenantReport(ctx context.Context, tenantID uuid.UUID, name string) (bool, error) {
 	now := microsNow()
-	tx, err := b.control.Begin(ctx)
+	var created bool
+	err := b.withControlWriteTx(ctx, func(tx storage.Tx) error {
+		tag, err := tx.Exec(ctx,
+			`INSERT INTO tenants (tenant_id, name, quota_streams, quota_bytes_per_sec, quota_storage_bytes, created_at)
+			 VALUES ($1, $2, 20, 0, 0, $3)
+			 ON CONFLICT (tenant_id) DO NOTHING`,
+			tenantID.String(), name, now)
+		if err != nil {
+			return fmt.Errorf("store: create tenant: %w", err)
+		}
+		// Repair/initialize the routing catalog in the same control transaction.
+		// A pre-existing tenant whose catalog row is missing becomes routable; a
+		// catalog row that names another cell/file is preserved.
+		if _, err := tx.Exec(ctx,
+			`INSERT INTO tenant_databases (tenant_id, cell, database_file, created_at)
+			 VALUES ($1, 'default', $2, $3)
+			 ON CONFLICT (tenant_id) DO NOTHING`,
+			tenantID.String(), tenantFileName(tenantID), now); err != nil {
+			return fmt.Errorf("store: create tenant catalog: %w", err)
+		}
+		created = tag.RowsAffected() == 1
+		return nil
+	})
 	if err != nil {
-		return false, fmt.Errorf("store: create tenant: %w", err)
+		return false, err
 	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	tag, err := tx.Exec(ctx,
-		`INSERT INTO tenants (tenant_id, name, quota_streams, quota_bytes_per_sec, quota_storage_bytes, created_at)
-		 VALUES ($1, $2, 20, 0, 0, $3)
-		 ON CONFLICT (tenant_id) DO NOTHING`,
-		tenantID.String(), name, now)
-	if err != nil {
-		return false, fmt.Errorf("store: create tenant: %w", err)
-	}
-	// Repair/initialize the routing catalog in the same control transaction.
-	// A pre-existing tenant whose catalog row is missing becomes routable; a
-	// catalog row that names another cell/file is preserved.
-	if _, err := tx.Exec(ctx,
-		`INSERT INTO tenant_databases (tenant_id, cell, database_file, created_at)
-		 VALUES ($1, 'default', $2, $3)
-		 ON CONFLICT (tenant_id) DO NOTHING`,
-		tenantID.String(), tenantFileName(tenantID), now); err != nil {
-		return false, fmt.Errorf("store: create tenant catalog: %w", err)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return false, fmt.Errorf("store: create tenant: %w", err)
-	}
-	return tag.RowsAffected() == 1, nil
+	return created, nil
 }
 
 func (b *sqliteBackend) getTenant(ctx context.Context, tenantID uuid.UUID) (TenantRecord, bool, error) {
@@ -323,20 +314,17 @@ func (b *sqliteBackend) tenantExists(ctx context.Context, tenantID uuid.UUID) (b
 // --- sessions (tenant database) -------------------------------------------
 
 func (b *sqliteBackend) createSession(ctx context.Context, tenantID, sessionID uuid.UUID) error {
-	db, release, err := b.tenantDB(ctx, tenantID)
-	if err != nil {
-		return fmt.Errorf("store: create session: %w", err)
-	}
-	defer release()
 	now := microsNow()
-	if _, err := db.Exec(ctx,
-		`INSERT INTO sessions (tenant_id, session_id, next_seq, state, created_at, updated_at)
-		 VALUES ($1, $2, 1, 'active', $3, $3)
-		 ON CONFLICT (tenant_id, session_id) DO NOTHING`,
-		tenantID.String(), sessionID.String(), now); err != nil {
-		return fmt.Errorf("store: create session: %w", err)
-	}
-	return nil
+	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+		if _, err := db.Exec(ctx,
+			`INSERT INTO sessions (tenant_id, session_id, next_seq, state, created_at, updated_at)
+			 VALUES ($1, $2, 1, 'active', $3, $3)
+			 ON CONFLICT (tenant_id, session_id) DO NOTHING`,
+			tenantID.String(), sessionID.String(), now); err != nil {
+			return fmt.Errorf("store: create session: %w", err)
+		}
+		return nil
+	})
 }
 
 func (b *sqliteBackend) getSessionOwnership(ctx context.Context, tenantID, sessionID uuid.UUID) (SessionOwnership, error) {
@@ -399,64 +387,66 @@ func (b *sqliteBackend) getSessionOwnership(ctx context.Context, tenantID, sessi
 // in Go rather than in SQLite's busy handler. A dedupe hit returns the existing
 // sequence without consuming a new one.
 func (b *sqliteBackend) appendEvent(ctx context.Context, tenantID, sessionID uuid.UUID, kind string, payload []byte, dedupeKey string) (int64, bool, error) {
-	releaseSlot, err := b.writer.acquire(ctx, tenantID)
-	if err != nil {
-		return 0, false, err
-	}
-	defer releaseSlot()
-	db, release, err := b.tenantDB(ctx, tenantID)
-	if err != nil {
-		return 0, false, err
-	}
-	defer release()
-	tx, err := db.Begin(ctx)
-	if err != nil {
-		return 0, false, fmt.Errorf("store: begin: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
+	var (
+		seq      int64
+		inserted bool
+	)
+	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+		tx, err := db.Begin(ctx)
+		if err != nil {
+			return fmt.Errorf("store: begin: %w", err)
+		}
+		defer func() { _ = tx.Rollback(ctx) }()
 
-	var next int64
-	err = tx.QueryRow(ctx,
-		`SELECT next_seq FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
-		tenantID.String(), sessionID.String()).Scan(&next)
-	if errors.Is(err, ErrNotFound) {
-		return 0, false, ErrNoSession
-	}
-	if err != nil {
-		return 0, false, fmt.Errorf("store: lock session: %w", err)
-	}
-	if dedupeKey != "" {
-		var existing int64
-		err := tx.QueryRow(ctx,
-			`SELECT seq FROM events WHERE tenant_id = $1 AND session_id = $2 AND dedupe_key = $3`,
-			tenantID.String(), sessionID.String(), dedupeKey).Scan(&existing)
-		if err == nil {
-			if err := tx.Commit(ctx); err != nil {
-				return 0, false, fmt.Errorf("store: commit dedupe hit: %w", err)
+		var next int64
+		err = tx.QueryRow(ctx,
+			`SELECT next_seq FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
+			tenantID.String(), sessionID.String()).Scan(&next)
+		if errors.Is(err, ErrNotFound) {
+			return ErrNoSession
+		}
+		if err != nil {
+			return fmt.Errorf("store: lock session: %w", err)
+		}
+		if dedupeKey != "" {
+			var existing int64
+			err := tx.QueryRow(ctx,
+				`SELECT seq FROM events WHERE tenant_id = $1 AND session_id = $2 AND dedupe_key = $3`,
+				tenantID.String(), sessionID.String(), dedupeKey).Scan(&existing)
+			if err == nil {
+				if err := tx.Commit(ctx); err != nil {
+					return fmt.Errorf("store: commit dedupe hit: %w", err)
+				}
+				seq, inserted = existing, false
+				return nil
 			}
-			return existing, false, nil
+			if !errors.Is(err, ErrNotFound) {
+				return fmt.Errorf("store: dedupe lookup: %w", err)
+			}
 		}
-		if !errors.Is(err, ErrNotFound) {
-			return 0, false, fmt.Errorf("store: dedupe lookup: %w", err)
+		now := microsNow()
+		if _, err := tx.Exec(ctx,
+			`UPDATE sessions SET next_seq = next_seq + 1, updated_at = $3
+			 WHERE tenant_id = $1 AND session_id = $2`,
+			tenantID.String(), sessionID.String(), now); err != nil {
+			return fmt.Errorf("store: allocate seq: %w", err)
 		}
+		if _, err := tx.Exec(ctx,
+			`INSERT INTO events (tenant_id, session_id, seq, kind, payload, dedupe_key, created_at)
+			 VALUES ($1, $2, $3, $4, $5, NULLIF($6, ''), $7)`,
+			tenantID.String(), sessionID.String(), next, kind, string(payload), dedupeKey, now); err != nil {
+			return fmt.Errorf("store: insert event: %w", err)
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return fmt.Errorf("store: commit event: %w", err)
+		}
+		seq, inserted = next, true
+		return nil
+	})
+	if err != nil {
+		return 0, false, err
 	}
-	now := microsNow()
-	if _, err := tx.Exec(ctx,
-		`UPDATE sessions SET next_seq = next_seq + 1, updated_at = $3
-		 WHERE tenant_id = $1 AND session_id = $2`,
-		tenantID.String(), sessionID.String(), now); err != nil {
-		return 0, false, fmt.Errorf("store: allocate seq: %w", err)
-	}
-	if _, err := tx.Exec(ctx,
-		`INSERT INTO events (tenant_id, session_id, seq, kind, payload, dedupe_key, created_at)
-		 VALUES ($1, $2, $3, $4, $5, NULLIF($6, ''), $7)`,
-		tenantID.String(), sessionID.String(), next, kind, string(payload), dedupeKey, now); err != nil {
-		return 0, false, fmt.Errorf("store: insert event: %w", err)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return 0, false, fmt.Errorf("store: commit event: %w", err)
-	}
-	return next, true, nil
+	return seq, inserted, nil
 }
 
 func (b *sqliteBackend) loadEvents(ctx context.Context, tenantID, sessionID uuid.UUID, afterSeq int64, limit int) ([]Event, error) {
@@ -510,67 +500,56 @@ func (b *sqliteBackend) saveCheckpoint(ctx context.Context, tenantID, sessionID 
 	if summaryHash == "" {
 		summaryHash = checkpointSummaryHash(rec.Summary)
 	}
-	db, release, err := b.tenantDB(ctx, tenantID)
-	if err != nil {
-		return err
-	}
-	defer release()
 	now := microsNow()
-	tx, err := db.Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("store: save checkpoint: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	if _, err := tx.Exec(ctx,
-		`INSERT INTO checkpoints (tenant_id, session_id, upto_seq, kept_from_seq, summary,
-		                          tokens_before, tokens_after, policy_version, summary_hash, request_id, created_at)
-		 VALUES ($1, $2, $3, NULLIF($4, 0), $5, $6, $7, $8, $9, NULLIF($10, ''), $11)
-		 ON CONFLICT (tenant_id, session_id, upto_seq) DO UPDATE SET
-		     summary = excluded.summary,
-		     summary_hash = excluded.summary_hash,
-		     kept_from_seq = COALESCE(excluded.kept_from_seq, checkpoints.kept_from_seq),
-		     tokens_before = CASE WHEN excluded.tokens_before <> 0 OR checkpoints.tokens_before = 0
-		                          THEN excluded.tokens_before ELSE checkpoints.tokens_before END,
-		     tokens_after = CASE WHEN excluded.tokens_after <> 0 OR checkpoints.tokens_after = 0
-		                         THEN excluded.tokens_after ELSE checkpoints.tokens_after END,
-		     policy_version = CASE WHEN excluded.policy_version <> '' THEN excluded.policy_version
-		                           ELSE checkpoints.policy_version END,
-		     request_id = COALESCE(excluded.request_id, checkpoints.request_id)`,
-		tenantID.String(), sessionID.String(), rec.UptoSeq, rec.KeptFromSeq, rec.Summary,
-		rec.TokensBefore, rec.TokensAfter, rec.PolicyVersion, summaryHash, rec.RequestID, now); err != nil {
-		return fmt.Errorf("store: save checkpoint: %w", err)
-	}
-	if rec.RequestID != "" {
-		tag, err := tx.Exec(ctx,
-			`INSERT INTO checkpoint_requests
-			     (tenant_id, session_id, request_id, upto_seq, kept_from_seq, summary, summary_hash,
-			      tokens_before, tokens_after, policy_version, created_at)
-			 SELECT tenant_id, session_id, $3,
-			        upto_seq, COALESCE(kept_from_seq, 0), summary, summary_hash,
-			        tokens_before, tokens_after, policy_version, created_at
-			   FROM checkpoints
-			  WHERE tenant_id = $1 AND session_id = $2 AND upto_seq = $4
-			 ON CONFLICT (tenant_id, session_id, request_id) DO UPDATE
-			 SET upto_seq = excluded.upto_seq,
-			     kept_from_seq = excluded.kept_from_seq,
+	return b.withTenantWriteTx(ctx, tenantID, func(tx storage.Tx) error {
+		if _, err := tx.Exec(ctx,
+			`INSERT INTO checkpoints (tenant_id, session_id, upto_seq, kept_from_seq, summary,
+			                          tokens_before, tokens_after, policy_version, summary_hash, request_id, created_at)
+			 VALUES ($1, $2, $3, NULLIF($4, 0), $5, $6, $7, $8, $9, NULLIF($10, ''), $11)
+			 ON CONFLICT (tenant_id, session_id, upto_seq) DO UPDATE SET
 			     summary = excluded.summary,
 			     summary_hash = excluded.summary_hash,
-			     tokens_before = excluded.tokens_before,
-			     tokens_after = excluded.tokens_after,
-			     policy_version = excluded.policy_version
-			 WHERE checkpoint_requests.upto_seq = excluded.upto_seq`,
-			tenantID.String(), sessionID.String(), rec.RequestID, rec.UptoSeq)
-		if err != nil {
-			return fmt.Errorf("store: save checkpoint request: %w", err)
+			     kept_from_seq = COALESCE(excluded.kept_from_seq, checkpoints.kept_from_seq),
+			     tokens_before = CASE WHEN excluded.tokens_before <> 0 OR checkpoints.tokens_before = 0
+			                          THEN excluded.tokens_before ELSE checkpoints.tokens_before END,
+			     tokens_after = CASE WHEN excluded.tokens_after <> 0 OR checkpoints.tokens_after = 0
+			                         THEN excluded.tokens_after ELSE checkpoints.tokens_after END,
+			     policy_version = CASE WHEN excluded.policy_version <> '' THEN excluded.policy_version
+			                           ELSE checkpoints.policy_version END,
+			     request_id = COALESCE(excluded.request_id, checkpoints.request_id)`,
+			tenantID.String(), sessionID.String(), rec.UptoSeq, rec.KeptFromSeq, rec.Summary,
+			rec.TokensBefore, rec.TokensAfter, rec.PolicyVersion, summaryHash, rec.RequestID, now); err != nil {
+			return fmt.Errorf("store: save checkpoint: %w", err)
 		}
-		if tag.RowsAffected() == 0 {
-			return fmt.Errorf("store: checkpoint requestId already produced a different checkpoint")
+		if rec.RequestID != "" {
+			tag, err := tx.Exec(ctx,
+				`INSERT INTO checkpoint_requests
+				     (tenant_id, session_id, request_id, upto_seq, kept_from_seq, summary, summary_hash,
+				      tokens_before, tokens_after, policy_version, created_at)
+				 SELECT tenant_id, session_id, $3,
+				        upto_seq, COALESCE(kept_from_seq, 0), summary, summary_hash,
+				        tokens_before, tokens_after, policy_version, created_at
+				   FROM checkpoints
+				  WHERE tenant_id = $1 AND session_id = $2 AND upto_seq = $4
+				 ON CONFLICT (tenant_id, session_id, request_id) DO UPDATE
+				 SET upto_seq = excluded.upto_seq,
+				     kept_from_seq = excluded.kept_from_seq,
+				     summary = excluded.summary,
+				     summary_hash = excluded.summary_hash,
+				     tokens_before = excluded.tokens_before,
+				     tokens_after = excluded.tokens_after,
+				     policy_version = excluded.policy_version
+				 WHERE checkpoint_requests.upto_seq = excluded.upto_seq`,
+				tenantID.String(), sessionID.String(), rec.RequestID, rec.UptoSeq)
+			if err != nil {
+				return fmt.Errorf("store: save checkpoint request: %w", err)
+			}
+			if tag.RowsAffected() == 0 {
+				return fmt.Errorf("store: checkpoint requestId already produced a different checkpoint")
+			}
 		}
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("store: save checkpoint: %w", err)
-	}
-	return nil
+		return nil
+	})
 }
 
 func (b *sqliteBackend) loadCheckpoint(ctx context.Context, tenantID, sessionID uuid.UUID) (Checkpoint, bool, error) {
@@ -639,35 +618,31 @@ func (b *sqliteBackend) checkpointByRequest(ctx context.Context, tenantID, sessi
 // --- task cards (tenant database) -----------------------------------------
 
 func (b *sqliteBackend) upsertTaskCardRow(ctx context.Context, row TaskCardRow) error {
-	db, release, err := b.tenantDB(ctx, row.TenantID)
-	if err != nil {
-		return err
-	}
-	defer release()
 	var parent any
 	if row.ParentTaskID != nil {
 		parent = row.ParentTaskID.String()
 	}
 	now := microsNow()
-	_, err = db.Exec(ctx,
-		`INSERT INTO task_cards (tenant_id, session_id, task_id, parent_task_id, title, status,
-		                         origin, origin_seq, created_seq, updated_seq, closed_seq, created_at, updated_at)
-		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$12)
-		 ON CONFLICT (tenant_id, session_id, task_id) DO UPDATE SET
-		   parent_task_id = COALESCE(excluded.parent_task_id, task_cards.parent_task_id),
-		   title          = CASE WHEN excluded.updated_seq >= task_cards.updated_seq THEN excluded.title ELSE task_cards.title END,
-		   status         = CASE WHEN excluded.updated_seq >= task_cards.updated_seq THEN excluded.status ELSE task_cards.status END,
-		   origin_seq     = CASE WHEN excluded.updated_seq >= task_cards.updated_seq THEN excluded.origin_seq ELSE task_cards.origin_seq END,
-		   created_seq    = CASE WHEN excluded.created_seq > 0 AND task_cards.created_seq = 0 THEN excluded.created_seq ELSE task_cards.created_seq END,
-		   updated_seq    = MAX(task_cards.updated_seq, excluded.updated_seq),
-		   closed_seq     = MAX(task_cards.closed_seq, excluded.closed_seq),
-		   updated_at     = $12`,
-		row.TenantID.String(), row.SessionID.String(), row.TaskID.String(), parent, row.Title, row.Status,
-		row.Origin, row.OriginSeq, row.CreatedSeq, row.UpdatedSeq, row.ClosedSeq, now)
-	if err != nil {
-		return fmt.Errorf("store: upsert task card: %w", err)
-	}
-	return nil
+	return b.withTenantWrite(ctx, row.TenantID, func(db *sqliteadapter.DB) error {
+		if _, err := db.Exec(ctx,
+			`INSERT INTO task_cards (tenant_id, session_id, task_id, parent_task_id, title, status,
+			                         origin, origin_seq, created_seq, updated_seq, closed_seq, created_at, updated_at)
+			 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$12)
+			 ON CONFLICT (tenant_id, session_id, task_id) DO UPDATE SET
+			   parent_task_id = COALESCE(excluded.parent_task_id, task_cards.parent_task_id),
+			   title          = CASE WHEN excluded.updated_seq >= task_cards.updated_seq THEN excluded.title ELSE task_cards.title END,
+			   status         = CASE WHEN excluded.updated_seq >= task_cards.updated_seq THEN excluded.status ELSE task_cards.status END,
+			   origin_seq     = CASE WHEN excluded.updated_seq >= task_cards.updated_seq THEN excluded.origin_seq ELSE task_cards.origin_seq END,
+			   created_seq    = CASE WHEN excluded.created_seq > 0 AND task_cards.created_seq = 0 THEN excluded.created_seq ELSE task_cards.created_seq END,
+			   updated_seq    = MAX(task_cards.updated_seq, excluded.updated_seq),
+			   closed_seq     = MAX(task_cards.closed_seq, excluded.closed_seq),
+			   updated_at     = $12`,
+			row.TenantID.String(), row.SessionID.String(), row.TaskID.String(), parent, row.Title, row.Status,
+			row.Origin, row.OriginSeq, row.CreatedSeq, row.UpdatedSeq, row.ClosedSeq, now); err != nil {
+			return fmt.Errorf("store: upsert task card: %w", err)
+		}
+		return nil
+	})
 }
 
 func (b *sqliteBackend) getTaskCardRow(ctx context.Context, tenantID, sessionID, taskID uuid.UUID) (TaskCardRow, error) {
@@ -823,25 +798,27 @@ func (b *sqliteBackend) createSubmission(ctx context.Context, row SubmissionRow)
 	if requestID == "" {
 		requestID = row.SubmissionID.String()
 	}
-	db, release, err := b.tenantDB(ctx, row.TenantID)
-	if err != nil {
-		return SubmissionRow{}, false, err
-	}
-	defer release()
-	now := microsNow()
-	tag, err := db.Exec(ctx,
-		`INSERT INTO submissions (tenant_id, request_id, session_id, submission_id, status,
-		                          type, entry_id, answer_id, reason, detail, seq, created_at, updated_at)
-		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,NULLIF($9,''),$10,$11,$12,$12)
-		 ON CONFLICT (tenant_id, session_id, request_id) DO NOTHING`,
-		row.TenantID.String(), requestID, row.SessionID.String(), row.SubmissionID.String(),
-		row.Status, row.Type, int64OrNil(row.EntryID), int64OrNil(row.AnswerID),
-		row.Reason, sqliteTextOrNil(row.Detail), int64OrNil(row.Seq), now)
-	if err != nil {
-		return SubmissionRow{}, false, fmt.Errorf("store: create submission: %w", err)
-	}
-	created := tag.RowsAffected() == 1
-	stored, err := getSubmissionByRequestDB(ctx, db, row.TenantID, row.SessionID, requestID)
+	var (
+		stored  SubmissionRow
+		created bool
+	)
+	err := b.withTenantWrite(ctx, row.TenantID, func(db *sqliteadapter.DB) error {
+		now := microsNow()
+		tag, err := db.Exec(ctx,
+			`INSERT INTO submissions (tenant_id, request_id, session_id, submission_id, status,
+			                          type, entry_id, answer_id, reason, detail, seq, created_at, updated_at)
+			 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,NULLIF($9,''),$10,$11,$12,$12)
+			 ON CONFLICT (tenant_id, session_id, request_id) DO NOTHING`,
+			row.TenantID.String(), requestID, row.SessionID.String(), row.SubmissionID.String(),
+			row.Status, row.Type, int64OrNil(row.EntryID), int64OrNil(row.AnswerID),
+			row.Reason, sqliteTextOrNil(row.Detail), int64OrNil(row.Seq), now)
+		if err != nil {
+			return fmt.Errorf("store: create submission: %w", err)
+		}
+		created = tag.RowsAffected() == 1
+		stored, err = getSubmissionByRequestDB(ctx, db, row.TenantID, row.SessionID, requestID)
+		return err
+	})
 	if err != nil {
 		return SubmissionRow{}, created, err
 	}

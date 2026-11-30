@@ -77,16 +77,13 @@ control catalog and runs `fn` inside one `BEGIN IMMEDIATE` transaction on that f
   with `ErrNoTenant` before `fn` runs and without creating a file. A tenant provisioned
   by `CreateTenantReport` but whose file was never opened works on first use: first use
   opens and initializes the file before `fn`; a failing `fn` does not remove it.
-- Concurrent `TenantScoped` writers queue in the per-tenant write coordinator and then
+- Concurrent writers queue in the Go coordinator keyed to the tenant file and then
   serialize on SQLite's writer lock (`BEGIN IMMEDIATE` is taken at `Begin`), so a
   read-then-write inside `fn` cannot lose an update. Writers on different tenant files
   do not contend. Do not re-enter a `Store` method for the same tenant inside `fn`: it
-  can block on the pool/writer lock and will not see the transaction's uncommitted
-  writes. Only the `TenantTx` handle may be used. A coordinated `Store` write
-  re-entered for the same tenant inside `fn` queues behind that transaction's write
-  slot and blocks until its context is canceled; an unqueued single-statement write
-  still takes a second connection and waits on SQLite's busy timeout. Neither can
-  see the uncommitted writes.
+  queues behind that transaction's write slot and blocks until its context is canceled,
+  and it would not see the transaction's uncommitted writes. Only the `TenantTx`
+  handle may be used.
 - `OperatorScoped` stays `ErrUnsupported`: it is the RLS-bypass escape hatch and has no
   SQLite equivalent. Tenant scoping is not a capability the adapter claims to police;
   `RowLevelSecurity` remains false.
@@ -94,35 +91,54 @@ control catalog and runs `fn` inside one `BEGIN IMMEDIATE` transaction on that f
 ## Write coordination
 
 SQLite permits one writer per database file. Because the database is embedded in the
-Keel process, concurrent tenant write callers queue in a Go FIFO per tenant file instead
-of waiting inside SQLite's busy handler:
+Keel process, every Store write call queues in a Go FIFO keyed to the file it will
+write, before its first statement, instead of waiting inside SQLite's busy handler:
 
-- `TenantScoped`, `BeginTenantTransaction`/`TenantTransaction` (and therefore the
-  kernel's `SessionTxn`), and the SQLite `Store.AppendEventDedup`/`AppendEvent` path take
-  the tenant's slot before `BEGIN IMMEDIATE`. The slot is released after
-  Commit/Rollback/Close; `TenantScoped` releases it when the callback returns or panics.
-  The PostgreSQL append path is unchanged.
+- Tenant writes take that tenant file's slot. The covered set is every supported
+  tenant write API: `TenantScoped`, `BeginTenantTransaction`/`TenantTransaction`
+  (and therefore the kernel's `SessionTxn`, checkpoint and lease verbs), event
+  append, `CreateSession`, task cards/submissions/events and projection rebuilds,
+  durable tasks, the Store-level run queue (`EnqueueRun`/`ClaimRun`/`RenewLease`/
+  `FinishRun`/`RequeueRun`/`CancelQueuedRun`/`ParkRun`), the kernel lease paths,
+  blob/chunk/byte-usage writes, plugin state/config/dependency, file manifest and
+  session snapshot, notifications and approval provenance. The internal helpers are
+  `withTenantWrite` (one or more statements on the resolved file) and
+  `withTenantWriteTx` (one `BEGIN IMMEDIATE` transaction). The slot is released on
+  every return path, including panic; `TenantScoped` releases it when the callback
+  returns or panics, and the `TenantTransaction` handle releases it from
+  Commit/Rollback/Close.
+- Control writes take one queue keyed to the control database file, not a tenant:
+  `CreateTenantReport`/`CreateTenant` (tenant row + routing catalog in one
+  transaction), `Migrate`, the first-open `initialized = 1` catalog update, and every
+  `Exec`/`Begin` made through `Store.ControlDB()`. The control handle wraps those two
+  operations, so control-level callers (the handoff audit, the superagent store) queue
+  without changing their code. Control reads and the catalog lookup remain plain
+  reads.
+- Slot order is fixed: an operation holds one tenant slot or the control slot, never
+  both, with one exception: the first open of a tenant file holds that tenant's slot
+  while the pool marks the catalog row initialized, so it briefly takes the control
+  slot too. No control-slot holder ever needs a tenant slot, so the order cannot
+  invert. No transaction spans files.
 - Waiters are granted in arrival order. A caller canceled while queued returns
   `ctx.Err` without opening a transaction and without leaving a slot or queue entry
-  behind. Different tenant files have independent queues and never contend.
+  behind. Different tenant files have independent queues and never contend. Closing
+  the backend wakes queued callers with a typed error.
+- Reads (`TenantRead`, `Load`/`List`, the control catalog reads) never take a slot;
+  they stay WAL reads that do not enter SQLite's writer lock.
 - The queue does not change SQLite's single-writer rule, WAL read concurrency or
   durability. It only precedes SQLite's writer lock; a second process attached to the
   same files is outside the supported profile and still contends inside SQLite.
-- Not every SQLite write API is routed through it yet. Store-level methods that
-  write outside the entry points above still use `busy_timeout` and return
-  `ErrTransient` when it expires: `CreateTenantReport`/`Migrate` (control
-  database), `Store.CreateSession`, `Store.SaveCheckpoint` (the kernel's
-  `SaveCheckpoint` uses `BeginTenantTransaction` and is queued),
-  `Store.UpsertTaskCardRow`, `Store.CreateSubmission`, the Store-level run queue
-  (`EnqueueRun`/`ClaimRun`/`RenewLease`/`FinishRun`/`RequeueRun`/
-  `CancelQueuedRun`/`ParkRun`; the kernel lease verbs use
-  `BeginTenantTransaction` and are queued), durable tasks and projections,
-  blob/byte-usage writes, plugin state/config/dependency, file
-  manifest/snapshot, approval provenance, notifications, and any direct
-  `ControlDB()` write. They are deliberately out of this slice: routing them
-  requires the same per-tenant transaction audit and is not a blanket
-  per-method change. The kernel session log, `TenantScoped` and event append are
-  covered.
+
+Intentional exceptions are limited to writes that happen before a file is published:
+
+- The adapter's schema migration at file open (`sqliteadapter.Open` → `Migrate`) runs
+  while the control or tenant file is being created, before the store coordinator for
+  that file exists. `Store.Migrate` after open is queued.
+- The tenant file's `tenant_meta` identity pin runs while the tenant is unpublished:
+  the pool's per-tenant open gate serializes the cold open and no coordinated writer
+  can reach the handle until the pin and schema migration finish. Taking the tenant
+  slot there would deadlock the caller that already holds it.
+- Tests and operator SQL that open the files directly are not Store write paths.
 
 ## In-process notifications and the embedded front-end
 

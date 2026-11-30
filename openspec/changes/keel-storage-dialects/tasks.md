@@ -1184,6 +1184,79 @@
       --budget-kb 4096` → keel/runtime linux/amd64 and arm64 all +0 bytes,
       OK. 3.4 stays unchecked: the config-selected lite graph (owned by
       `keel-lite-profile`) and the remaining write APIs above are still open.
+      **Progress (all SQLite writes coordinated, feat/sqlite-write-coverage,
+      base `9ce55fed`):** every supported SQLite Store write now takes a Go
+      FIFO write slot keyed to the file it writes before the first statement,
+      so concurrent callers queue in-process with context cancellation instead
+      of waiting inside `busy_timeout`. The coordinator is generic over the key:
+      tenant files keep one queue per tenant id, and the control database gets
+      one queue keyed to the control file, not a tenant. New internal helpers
+      (`internal/store/sqlite_write_helpers.go`) are `withTenantWrite` (one or
+      more statements on the resolved tenant file), `withTenantWriteTx` (one
+      `BEGIN IMMEDIATE` transaction with commit-on-nil),
+      `withControlWrite`/`withControlWriteTx` for the control file, and the
+      `coordinatedControlDB`/`coordinatedControlTx` pair returned by
+      `Store.ControlDB()`, which queues `Exec`/`Begin` and releases the control
+      slot from Commit/Rollback. Every helper releases on all return paths,
+      including panic. Slot order is fixed: one tenant slot or the control slot;
+      the only nesting is the first open of a tenant file (tenant slot held,
+      then the control slot for the `initialized = 1` catalog row), and no
+      control-slot holder ever needs a tenant slot. Reads (`TenantRead`,
+      `Load`/`List`, catalog reads) still take no slot and remain WAL reads.
+      Migrated call sites: tenant `CreateSession`, `SaveCheckpoint`,
+      `CreateSubmission`, `UpsertTaskCardRow`, durable tasks
+      (`CreateTask`/`SaveTask`/`InsertTaskEventRow`/`ReplaceTaskSessionProjection`),
+      blobs (`CreateBlob`/`AppendChunk`/`CompleteBlob`/`AddRef`/`SetBlobExpiry`/
+      thumb state/`ReleaseExpired`'s per-tenant reap) and byte usage, plugin
+      state/config/dependency, file manifest/stale deletion/session snapshot,
+      notifications, approval provenance, and the Store-level run queue
+      (`EnqueueRun`/`ClaimRun`/`RenewLease`/`FinishRun`/`RequeueRun`/
+      `CancelQueuedRun`/`ParkRun`); the already-queued `TenantScoped`,
+      `BeginTenantTransaction`/`TenantTransaction`, kernel `SessionTxn` and
+      event append keep their behavior. Control `CreateTenantReport`,
+      `Store.Migrate`, the first-open catalog update and every
+      `Store.ControlDB()` write now share the control queue. The tenant pool
+      also serializes a cold open per tenant (the open gate), so the adapter
+      schema migration and `tenant_meta` pin write an unpublished file with no
+      competing Store writer; those are the only intentional exceptions and are
+      documented in docs/SQLITE.md. No PostgreSQL code or SQL changed; the
+      adapter's error taxonomy and the event-append transient retry budget are
+      unchanged. Tests (`internal/store/sqlite_write_coverage_test.go`,
+      `-tags sqlite`) pin: a deliberately held tenant slot makes ordinary
+      single-statement and transactional Store writes across every family
+      block (the discriminating replacement for high-concurrency-only
+      evidence); a 1ms `busy_timeout` mixed concurrent workload over task
+      cards/submissions/byte usage/plugin state/config/dependency/file
+      manifest/snapshots/notifications/approvals/blob chunks+refs and the run
+      queue completes with no `ErrTransient` and exact totals; control
+      `CreateTenantReport`/`Migrate`/first-open catalog update/`ControlDB()`
+      Exec and Begin all block behind a held control slot and a control
+      transaction blocks tenant creation until commit; queued cancellation on
+      both queues leaves no row/slot; tenant B writes complete while tenant A's
+      slot is held; panic, invalid-SQL rollback and a Store checkpoint
+      requestId conflict release the slot; restart preserves one row per family
+      with a clean coordinator. Evidence (base `9ce55fed`, all exit 0 unless
+      stated): `gofmt -l .` empty; `go vet ./...` and `go vet -tags sqlite
+      ./...` clean; `go build ./...` and `go build -tags sqlite ./...` OK;
+      `env -u KEEL_TEST_DSN go test -count=1 -tags sqlite
+      ./internal/store/...` → store 4.628s, pgadapter 0.407s, sqliteadapter
+      1.463s, storage 0.312s; the same without the tag → store 0.484s,
+      pgadapter 0.423s, sqliteadapter 1.334s, storage 0.334s;
+      `KEEL_TEST_DSN=postgres://kzf@localhost:5432/keel_v06_test?sslmode=disable
+      go test -p 1 -count=1 ./internal/store/...` → store 14.104s, pgadapter
+      0.328s, sqliteadapter 1.248s, storage 0.119s; `go test -race -count=10
+      -tags sqlite ./internal/store -run
+      'TestSQLite(WriteCoordinator|OrdinaryStoreWritesWaitForTenantSlot|MixedStoreWritesQueueWithoutLoss|ControlWritesSerializeOnTheControlFile|WriteCancellationWhileQueued|TenantWritesDoNotShareAQueue|WriteSlotReleasedOnPanicAndRollback|CoordinatedWritesSurviveRestart|ControlDBBeginReleasesOnRollback|InvalidSQLInsideTenantWriteReleases|TenantScoped|TenantTransaction)|TestTenantHandle'`
+      → ok 126.517s; `env -u KEEL_TEST_DSN go test -count=1 -tags sqlite
+      ./internal/kernel ./internal/handoff ./internal/httpapi
+      ./internal/harnessapi` → kernel 4.436s, handoff 1.000s, httpapi 2.498s,
+      harnessapi 2.954s; `env -u KEEL_TEST_DSN go test -count=1 ./...` → exit 0;
+      `openspec validate keel-storage-dialects --strict` → valid and
+      `openspec validate --all --strict` → 54 passed, 0 failed; `git diff
+      --check` → exit 0; `./scripts/binary-size.sh --base 9ce55fed
+      --budget-kb 4096` → keel/runtime linux/amd64 and arm64 all +0 bytes, OK.
+      3.4 stays unchecked: the config-selected lite graph, provider surfaces
+      and remaining unsupported PostgreSQL-only APIs are still open.
 - [ ] 3.5 Record process RSS and document the lightweight profile limits.
 - [ ] 3.6 Kernel-only restart benchmark: control DB open/version check + HTTP
       listen ≤1s with DB/gateway/sidecars staying up; MCP/skill/plugin

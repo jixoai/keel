@@ -22,6 +22,8 @@ import (
 	"fmt"
 
 	"github.com/google/uuid"
+
+	"github.com/jixoai/keel/internal/store/sqliteadapter"
 )
 
 func (b *sqliteBackend) getPluginState(ctx context.Context, tenantID uuid.UUID, pluginID, key string) (string, bool, error) {
@@ -45,37 +47,37 @@ func (b *sqliteBackend) getPluginState(ctx context.Context, tenantID uuid.UUID, 
 }
 
 func (b *sqliteBackend) putPluginState(ctx context.Context, tenantID uuid.UUID, pluginID, key, value string) error {
-	db, release, err := b.tenantDB(ctx, tenantID)
-	if err != nil {
-		return fmt.Errorf("store: put plugin state: %w", err)
-	}
-	defer release()
 	now := microsNow()
-	if _, err := db.Exec(ctx,
-		`INSERT INTO plugin_state (tenant_id, plugin_id, key, value, updated_at)
-		 VALUES ($1,$2,$3,$4,$5)
-		 ON CONFLICT (tenant_id, plugin_id, key)
-		 DO UPDATE SET value = EXCLUDED.value, updated_at = EXCLUDED.updated_at`,
-		tenantID.String(), pluginID, key, value, now); err != nil {
-		return fmt.Errorf("store: put plugin state: %w", err)
-	}
-	return nil
+	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+		if _, err := db.Exec(ctx,
+			`INSERT INTO plugin_state (tenant_id, plugin_id, key, value, updated_at)
+			 VALUES ($1,$2,$3,$4,$5)
+			 ON CONFLICT (tenant_id, plugin_id, key)
+			 DO UPDATE SET value = EXCLUDED.value, updated_at = EXCLUDED.updated_at`,
+			tenantID.String(), pluginID, key, value, now); err != nil {
+			return fmt.Errorf("store: put plugin state: %w", err)
+		}
+		return nil
+	})
 }
 
 func (b *sqliteBackend) deletePluginState(ctx context.Context, tenantID uuid.UUID, pluginID, key string) (bool, error) {
-	db, release, err := b.tenantDB(ctx, tenantID)
+	var deleted bool
+	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+		tag, err := db.Exec(ctx,
+			`DELETE FROM plugin_state
+			 WHERE tenant_id = $1 AND plugin_id = $2 AND key = $3`,
+			tenantID.String(), pluginID, key)
+		if err != nil {
+			return fmt.Errorf("store: delete plugin state: %w", err)
+		}
+		deleted = tag.RowsAffected() > 0
+		return nil
+	})
 	if err != nil {
-		return false, fmt.Errorf("store: delete plugin state: %w", err)
+		return false, err
 	}
-	defer release()
-	tag, err := db.Exec(ctx,
-		`DELETE FROM plugin_state
-		 WHERE tenant_id = $1 AND plugin_id = $2 AND key = $3`,
-		tenantID.String(), pluginID, key)
-	if err != nil {
-		return false, fmt.Errorf("store: delete plugin state: %w", err)
-	}
-	return tag.RowsAffected() > 0, nil
+	return deleted, nil
 }
 
 func (b *sqliteBackend) listPluginState(ctx context.Context, tenantID uuid.UUID, pluginID string) ([]PluginStateRow, error) {
@@ -134,27 +136,28 @@ func (b *sqliteBackend) getPluginConfig(ctx context.Context, tenantID uuid.UUID,
 }
 
 func (b *sqliteBackend) putPluginConfig(ctx context.Context, tenantID uuid.UUID, pluginID string, document json.RawMessage) (PluginConfigRow, error) {
-	db, release, err := b.tenantDB(ctx, tenantID)
-	if err != nil {
-		return PluginConfigRow{}, fmt.Errorf("store: put plugin config: %w", err)
-	}
-	defer release()
 	now := microsNow()
 	var (
 		row       PluginConfigRow
 		stored    string
 		updatedAt int64
 	)
-	err = db.QueryRow(ctx,
-		`INSERT INTO plugin_config (tenant_id, plugin_id, document, updated_at)
-		 VALUES ($1,$2,$3,$4)
-		 ON CONFLICT (tenant_id, plugin_id)
-		 DO UPDATE SET document = EXCLUDED.document, updated_at = EXCLUDED.updated_at
-		 RETURNING plugin_id, document, updated_at`,
-		tenantID.String(), pluginID, string(document), now).Scan(
-		&row.PluginID, &stored, &updatedAt)
+	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+		err := db.QueryRow(ctx,
+			`INSERT INTO plugin_config (tenant_id, plugin_id, document, updated_at)
+			 VALUES ($1,$2,$3,$4)
+			 ON CONFLICT (tenant_id, plugin_id)
+			 DO UPDATE SET document = EXCLUDED.document, updated_at = EXCLUDED.updated_at
+			 RETURNING plugin_id, document, updated_at`,
+			tenantID.String(), pluginID, string(document), now).Scan(
+			&row.PluginID, &stored, &updatedAt)
+		if err != nil {
+			return fmt.Errorf("store: put plugin config: %w", err)
+		}
+		return nil
+	})
 	if err != nil {
-		return PluginConfigRow{}, fmt.Errorf("store: put plugin config: %w", err)
+		return PluginConfigRow{}, err
 	}
 	row.Document = json.RawMessage(stored)
 	row.UpdatedAt = microTime(updatedAt)
@@ -166,31 +169,32 @@ func (b *sqliteBackend) putPluginDependency(ctx context.Context, tenantID uuid.U
 	if err != nil {
 		return PluginDependencyRow{}, fmt.Errorf("store: encode plugin requires: %w", err)
 	}
-	db, release, err := b.tenantDB(ctx, tenantID)
-	if err != nil {
-		return PluginDependencyRow{}, fmt.Errorf("store: put plugin dependency: %w", err)
-	}
-	defer release()
 	now := microsNow()
 	var (
 		row           PluginDependencyRow
 		storedRequire string
 		updatedAt     int64
 	)
-	err = db.QueryRow(ctx,
-		`INSERT INTO plugin_dependency (tenant_id, plugin_id, requires, state, reason, updated_at)
-		 VALUES ($1,$2,$3,$4,$5,$6)
-		 ON CONFLICT (tenant_id, plugin_id) DO UPDATE SET
-		     requires = EXCLUDED.requires,
-		     state = EXCLUDED.state,
-		     reason = EXCLUDED.reason,
-		     updated_at = EXCLUDED.updated_at
-		 RETURNING plugin_id, requires, state, reason, updated_at`,
-		tenantID.String(), dependency.PluginID, string(requires),
-		dependency.State, dependency.Reason, now).Scan(
-		&row.PluginID, &storedRequire, &row.State, &row.Reason, &updatedAt)
+	err = b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+		err := db.QueryRow(ctx,
+			`INSERT INTO plugin_dependency (tenant_id, plugin_id, requires, state, reason, updated_at)
+			 VALUES ($1,$2,$3,$4,$5,$6)
+			 ON CONFLICT (tenant_id, plugin_id) DO UPDATE SET
+			     requires = EXCLUDED.requires,
+			     state = EXCLUDED.state,
+			     reason = EXCLUDED.reason,
+			     updated_at = EXCLUDED.updated_at
+			 RETURNING plugin_id, requires, state, reason, updated_at`,
+			tenantID.String(), dependency.PluginID, string(requires),
+			dependency.State, dependency.Reason, now).Scan(
+			&row.PluginID, &storedRequire, &row.State, &row.Reason, &updatedAt)
+		if err != nil {
+			return fmt.Errorf("store: put plugin dependency: %w", err)
+		}
+		return nil
+	})
 	if err != nil {
-		return PluginDependencyRow{}, fmt.Errorf("store: put plugin dependency: %w", err)
+		return PluginDependencyRow{}, err
 	}
 	if err := json.Unmarshal([]byte(storedRequire), &row.Requires); err != nil {
 		return PluginDependencyRow{}, fmt.Errorf("store: decode plugin requires: %w", err)

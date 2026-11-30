@@ -23,6 +23,9 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+
+	"github.com/jixoai/keel/internal/store/sqliteadapter"
+	"github.com/jixoai/keel/internal/store/storage"
 )
 
 func (b *sqliteBackend) getFileManifestEntry(ctx context.Context, tenantID, sessionID uuid.UUID, path string) (FileManifestRow, bool, error) {
@@ -85,105 +88,85 @@ func (b *sqliteBackend) upsertFileManifestEntries(ctx context.Context, tenantID,
 	if len(entries) == 0 {
 		return nil
 	}
-	db, release, err := b.tenantDB(ctx, tenantID)
-	if err != nil {
-		return fmt.Errorf("store: upsert file manifest: %w", err)
-	}
-	defer release()
-	tx, err := db.Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("store: upsert file manifest: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
 	now := microsNow()
-	for _, entry := range entries {
-		if _, err := tx.Exec(ctx, `
-			INSERT INTO file_manifest (tenant_id, session_id, path, hash, mode, size, updated_seq, last_task_id, updated_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8, ''), $9)
-			ON CONFLICT (tenant_id, session_id, path) DO UPDATE
-			SET hash = excluded.hash,
-			    mode = excluded.mode,
-			    size = excluded.size,
-			    updated_seq = excluded.updated_seq,
-			    last_task_id = excluded.last_task_id,
-			    updated_at = excluded.updated_at
-			WHERE file_manifest.updated_seq <= excluded.updated_seq`,
-			tenantID.String(), sessionID.String(), entry.Path, entry.Hash, entry.Mode, entry.Size,
-			entry.UpdatedSeq, entry.LastTaskID, now); err != nil {
-			return fmt.Errorf("store: upsert file manifest: %w", err)
+	return b.withTenantWriteTx(ctx, tenantID, func(tx storage.Tx) error {
+		for _, entry := range entries {
+			if _, err := tx.Exec(ctx, `
+				INSERT INTO file_manifest (tenant_id, session_id, path, hash, mode, size, updated_seq, last_task_id, updated_at)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8, ''), $9)
+				ON CONFLICT (tenant_id, session_id, path) DO UPDATE
+				SET hash = excluded.hash,
+				    mode = excluded.mode,
+				    size = excluded.size,
+				    updated_seq = excluded.updated_seq,
+				    last_task_id = excluded.last_task_id,
+				    updated_at = excluded.updated_at
+				WHERE file_manifest.updated_seq <= excluded.updated_seq`,
+				tenantID.String(), sessionID.String(), entry.Path, entry.Hash, entry.Mode, entry.Size,
+				entry.UpdatedSeq, entry.LastTaskID, now); err != nil {
+				return fmt.Errorf("store: upsert file manifest: %w", err)
+			}
 		}
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("store: upsert file manifest: %w", err)
-	}
-	return nil
+		return nil
+	})
 }
 
 func (b *sqliteBackend) deleteFileManifestEntry(ctx context.Context, tenantID, sessionID uuid.UUID, path string) error {
-	db, release, err := b.tenantDB(ctx, tenantID)
-	if err != nil {
-		return fmt.Errorf("store: delete file manifest: %w", err)
-	}
-	defer release()
-	if _, err := db.Exec(ctx,
-		`DELETE FROM file_manifest WHERE tenant_id = $1 AND session_id = $2 AND path = $3`,
-		tenantID.String(), sessionID.String(), path); err != nil {
-		return fmt.Errorf("store: delete file manifest: %w", err)
-	}
-	return nil
+	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+		if _, err := db.Exec(ctx,
+			`DELETE FROM file_manifest WHERE tenant_id = $1 AND session_id = $2 AND path = $3`,
+			tenantID.String(), sessionID.String(), path); err != nil {
+			return fmt.Errorf("store: delete file manifest: %w", err)
+		}
+		return nil
+	})
 }
 
 func (b *sqliteBackend) deleteStaleFileManifestEntries(ctx context.Context, tenantID, sessionID uuid.UUID, paths []string, maxSeq int64) error {
 	if len(paths) == 0 {
 		return nil
 	}
-	db, release, err := b.tenantDB(ctx, tenantID)
-	if err != nil {
-		return fmt.Errorf("store: delete stale file manifest rows: %w", err)
-	}
-	defer release()
 	const chunk = 1000
-	for start := 0; start < len(paths); start += chunk {
-		end := start + chunk
-		if end > len(paths) {
-			end = len(paths)
-		}
-		var (
-			query strings.Builder
-			args  = make([]any, 0, end-start+3)
-		)
-		query.WriteString(`DELETE FROM file_manifest WHERE tenant_id = $1 AND session_id = $2 AND path IN (`)
-		args = append(args, tenantID.String(), sessionID.String())
-		for i, path := range paths[start:end] {
-			if i > 0 {
-				query.WriteString(", ")
+	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+		for start := 0; start < len(paths); start += chunk {
+			end := start + chunk
+			if end > len(paths) {
+				end = len(paths)
 			}
-			fmt.Fprintf(&query, "$%d", len(args)+1)
-			args = append(args, path)
+			var (
+				query strings.Builder
+				args  = make([]any, 0, end-start+3)
+			)
+			query.WriteString(`DELETE FROM file_manifest WHERE tenant_id = $1 AND session_id = $2 AND path IN (`)
+			args = append(args, tenantID.String(), sessionID.String())
+			for i, path := range paths[start:end] {
+				if i > 0 {
+					query.WriteString(", ")
+				}
+				fmt.Fprintf(&query, "$%d", len(args)+1)
+				args = append(args, path)
+			}
+			fmt.Fprintf(&query, `) AND updated_seq < $%d`, len(args)+1)
+			args = append(args, maxSeq)
+			if _, err := db.Exec(ctx, query.String(), args...); err != nil {
+				return fmt.Errorf("store: delete stale file manifest rows: %w", err)
+			}
 		}
-		fmt.Fprintf(&query, `) AND updated_seq < $%d`, len(args)+1)
-		args = append(args, maxSeq)
-		if _, err := db.Exec(ctx, query.String(), args...); err != nil {
-			return fmt.Errorf("store: delete stale file manifest rows: %w", err)
-		}
-	}
-	return nil
+		return nil
+	})
 }
 
 func (b *sqliteBackend) putSessionSnapshot(ctx context.Context, tenantID, sessionID uuid.UUID, seq int64, treeHash string) error {
-	db, release, err := b.tenantDB(ctx, tenantID)
-	if err != nil {
-		return fmt.Errorf("store: put session snapshot: %w", err)
-	}
-	defer release()
-	if _, err := db.Exec(ctx, `
-		INSERT INTO session_snapshot (tenant_id, session_id, seq, tree_hash, created_at)
-		VALUES ($1, $2, $3, $4, $5)
-		ON CONFLICT (tenant_id, session_id, seq) DO NOTHING`,
-		tenantID.String(), sessionID.String(), seq, treeHash, microsNow()); err != nil {
-		return fmt.Errorf("store: put session snapshot: %w", err)
-	}
-	return nil
+	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+		if _, err := db.Exec(ctx, `
+			INSERT INTO session_snapshot (tenant_id, session_id, seq, tree_hash, created_at)
+			VALUES ($1, $2, $3, $4, $5)
+			ON CONFLICT (tenant_id, session_id, seq) DO NOTHING`,
+			tenantID.String(), sessionID.String(), seq, treeHash, microsNow()); err != nil {
+			return fmt.Errorf("store: put session snapshot: %w", err)
+		}
+		return nil
+	})
 }
 
 func (b *sqliteBackend) getSessionSnapshot(ctx context.Context, tenantID, sessionID uuid.UUID, seq int64) (string, bool, error) {

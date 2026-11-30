@@ -58,12 +58,18 @@ func openSQLite(ctx context.Context, cfg Config) (*Store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("store: open sqlite control database: %w", err)
 	}
+	controlWriter := newControlWriteCoordinator()
 	tenants := newTenantDBPool(control, tenantDir, tenantCfg,
-		cfg.SQLiteMaxOpenTenants, cfg.SQLiteTenantIdleTimeout)
+		cfg.SQLiteMaxOpenTenants, cfg.SQLiteTenantIdleTimeout, controlWriter)
 	return &Store{
-		pool:           failClosedDB{backend: BackendSQLite, caps: control.Capabilities()},
-		backend:        BackendSQLite,
-		sqlite:         &sqliteBackend{control: control, tenants: tenants, writer: newTenantWriteCoordinator()},
+		pool:    failClosedDB{backend: BackendSQLite, caps: control.Capabilities()},
+		backend: BackendSQLite,
+		sqlite: &sqliteBackend{
+			control:       control,
+			tenants:       tenants,
+			writer:        newTenantWriteCoordinator(),
+			controlWriter: controlWriter,
+		},
 		acquireTimeout: cfg.AcquireTimeout,
 	}, nil
 }

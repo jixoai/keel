@@ -26,6 +26,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/jixoai/keel/internal/store/sqliteadapter"
 	"github.com/jixoai/keel/internal/store/storage"
 )
 
@@ -128,27 +129,28 @@ func (b *sqliteBackend) createTask(ctx context.Context, row TaskRow) (TaskRow, e
 	if len(row.Input) == 0 {
 		row.Input = []byte(`{}`)
 	}
-	db, release, err := b.tenantDB(ctx, row.TenantID)
-	if err != nil {
-		return TaskRow{}, fmt.Errorf("store: create task: %w", err)
-	}
 	now := microsNow()
-	_, err = db.Exec(ctx,
-		`INSERT INTO tasks (tenant_id, session_id, task_id, kind, version, input, checkpoint,
-		                    outcome, status, owner, restarts, started_at, ended_at,
-		                    abort_requested, background, abandon_on_restart, state,
-		                    created_at, updated_at)
-		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,'{}',$17,$17)
-		 ON CONFLICT (tenant_id, session_id, task_id) DO NOTHING`,
-		row.TenantID.String(), row.SessionID.String(), row.TaskID.String(), row.Kind,
-		row.Version, string(row.Input), sqliteTaskJSON(row.Checkpoint), sqliteTaskJSON(row.Outcome),
-		row.Status, nullableTaskUUID(row.Owner), row.Restarts,
-		nullableMicros(row.StartedAt), nullableMicros(row.EndedAt),
-		sqliteBool(row.AbortRequested), sqliteBool(row.Background), sqliteBool(row.AbandonOnRestart),
-		now)
-	release()
+	err := b.withTenantWrite(ctx, row.TenantID, func(db *sqliteadapter.DB) error {
+		_, err := db.Exec(ctx,
+			`INSERT INTO tasks (tenant_id, session_id, task_id, kind, version, input, checkpoint,
+			                    outcome, status, owner, restarts, started_at, ended_at,
+			                    abort_requested, background, abandon_on_restart, state,
+			                    created_at, updated_at)
+			 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,'{}',$17,$17)
+			 ON CONFLICT (tenant_id, session_id, task_id) DO NOTHING`,
+			row.TenantID.String(), row.SessionID.String(), row.TaskID.String(), row.Kind,
+			row.Version, string(row.Input), sqliteTaskJSON(row.Checkpoint), sqliteTaskJSON(row.Outcome),
+			row.Status, nullableTaskUUID(row.Owner), row.Restarts,
+			nullableMicros(row.StartedAt), nullableMicros(row.EndedAt),
+			sqliteBool(row.AbortRequested), sqliteBool(row.Background), sqliteBool(row.AbandonOnRestart),
+			now)
+		if err != nil {
+			return fmt.Errorf("store: create task: %w", err)
+		}
+		return nil
+	})
 	if err != nil {
-		return TaskRow{}, fmt.Errorf("store: create task: %w", err)
+		return TaskRow{}, err
 	}
 	return b.getTask(ctx, row.TenantID, row.SessionID, row.TaskID)
 }
@@ -176,29 +178,26 @@ func (b *sqliteBackend) saveTask(ctx context.Context, row TaskRow) error {
 	if len(row.Input) == 0 {
 		row.Input = []byte(`{}`)
 	}
-	db, release, err := b.tenantDB(ctx, row.TenantID)
-	if err != nil {
-		return fmt.Errorf("store: save task: %w", err)
-	}
-	defer release()
-	tag, err := db.Exec(ctx,
-		`UPDATE tasks SET kind=$4, version=$5, input=$6, checkpoint=$7, outcome=$8,
-		                 status=$9, owner=$10, restarts=$11, started_at=$12, ended_at=$13,
-		                 abort_requested=$14, background=$15, abandon_on_restart=$16, updated_at=$17
-		 WHERE tenant_id=$1 AND session_id=$2 AND task_id=$3`,
-		row.TenantID.String(), row.SessionID.String(), row.TaskID.String(), row.Kind,
-		row.Version, string(row.Input), sqliteTaskJSON(row.Checkpoint), sqliteTaskJSON(row.Outcome),
-		row.Status, nullableTaskUUID(row.Owner), row.Restarts,
-		nullableMicros(row.StartedAt), nullableMicros(row.EndedAt),
-		sqliteBool(row.AbortRequested), sqliteBool(row.Background), sqliteBool(row.AbandonOnRestart),
-		microsNow())
-	if err != nil {
-		return fmt.Errorf("store: save task: %w", err)
-	}
-	if tag.RowsAffected() == 0 {
-		return ErrTaskNotFound
-	}
-	return nil
+	return b.withTenantWrite(ctx, row.TenantID, func(db *sqliteadapter.DB) error {
+		tag, err := db.Exec(ctx,
+			`UPDATE tasks SET kind=$4, version=$5, input=$6, checkpoint=$7, outcome=$8,
+			                 status=$9, owner=$10, restarts=$11, started_at=$12, ended_at=$13,
+			                 abort_requested=$14, background=$15, abandon_on_restart=$16, updated_at=$17
+			 WHERE tenant_id=$1 AND session_id=$2 AND task_id=$3`,
+			row.TenantID.String(), row.SessionID.String(), row.TaskID.String(), row.Kind,
+			row.Version, string(row.Input), sqliteTaskJSON(row.Checkpoint), sqliteTaskJSON(row.Outcome),
+			row.Status, nullableTaskUUID(row.Owner), row.Restarts,
+			nullableMicros(row.StartedAt), nullableMicros(row.EndedAt),
+			sqliteBool(row.AbortRequested), sqliteBool(row.Background), sqliteBool(row.AbandonOnRestart),
+			microsNow())
+		if err != nil {
+			return fmt.Errorf("store: save task: %w", err)
+		}
+		if tag.RowsAffected() == 0 {
+			return ErrTaskNotFound
+		}
+		return nil
+	})
 }
 
 func (b *sqliteBackend) listTasks(ctx context.Context, tenantID, sessionID uuid.UUID, liveOnly bool) ([]TaskRow, error) {
@@ -230,20 +229,17 @@ func (b *sqliteBackend) listTasks(ctx context.Context, tenantID, sessionID uuid.
 }
 
 func (b *sqliteBackend) insertTaskEventRow(ctx context.Context, row TaskEventRow) error {
-	db, release, err := b.tenantDB(ctx, row.TenantID)
-	if err != nil {
-		return fmt.Errorf("store: insert task event: %w", err)
-	}
-	defer release()
-	if _, err := db.Exec(ctx,
-		`INSERT INTO task_events (tenant_id, session_id, seq, task_id, kind, payload)
-		 VALUES ($1,$2,$3,$4,$5,$6)
-		 ON CONFLICT (tenant_id, session_id, seq) DO NOTHING`,
-		row.TenantID.String(), row.SessionID.String(), row.Seq, row.TaskID.String(),
-		row.Kind, sqliteTaskJSON(row.Payload)); err != nil {
-		return fmt.Errorf("store: insert task event: %w", err)
-	}
-	return nil
+	return b.withTenantWrite(ctx, row.TenantID, func(db *sqliteadapter.DB) error {
+		if _, err := db.Exec(ctx,
+			`INSERT INTO task_events (tenant_id, session_id, seq, task_id, kind, payload)
+			 VALUES ($1,$2,$3,$4,$5,$6)
+			 ON CONFLICT (tenant_id, session_id, seq) DO NOTHING`,
+			row.TenantID.String(), row.SessionID.String(), row.Seq, row.TaskID.String(),
+			row.Kind, sqliteTaskJSON(row.Payload)); err != nil {
+			return fmt.Errorf("store: insert task event: %w", err)
+		}
+		return nil
+	})
 }
 
 func (b *sqliteBackend) listSessionTaskEventRows(ctx context.Context, tenantID, sessionID uuid.UUID, kindFilter string, limit int) ([]TaskEventRow, error) {
@@ -365,50 +361,39 @@ func (b *sqliteBackend) replaceTaskSessionProjection(ctx context.Context, tenant
 				event.TenantID, event.SessionID, tenantID, sessionID)
 		}
 	}
-	db, release, err := b.tenantDB(ctx, tenantID)
-	if err != nil {
-		return fmt.Errorf("store: begin task projection tx: %w", err)
-	}
-	defer release()
-	tx, err := db.Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("store: begin task projection tx: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	if _, err := tx.Exec(ctx,
-		`DELETE FROM task_events WHERE tenant_id=$1 AND session_id=$2`,
-		tenantID.String(), sessionID.String()); err != nil {
-		return fmt.Errorf("store: clear task events: %w", err)
-	}
-	if _, err := tx.Exec(ctx,
-		`DELETE FROM task_cards WHERE tenant_id=$1 AND session_id=$2`,
-		tenantID.String(), sessionID.String()); err != nil {
-		return fmt.Errorf("store: clear task cards: %w", err)
-	}
-	for _, card := range cards {
+	return b.withTenantWriteTx(ctx, tenantID, func(tx storage.Tx) error {
 		if _, err := tx.Exec(ctx,
-			`INSERT INTO task_cards (tenant_id, session_id, task_id, parent_task_id, title, status,
-			                         origin, origin_seq, created_seq, updated_seq, closed_seq)
-			 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
-			card.TenantID.String(), card.SessionID.String(), card.TaskID.String(),
-			nullableTaskUUID(card.ParentTaskID), card.Title, card.Status,
-			card.Origin, card.OriginSeq, card.CreatedSeq, card.UpdatedSeq, card.ClosedSeq); err != nil {
-			return fmt.Errorf("store: rewrite task projection: %w", err)
+			`DELETE FROM task_events WHERE tenant_id=$1 AND session_id=$2`,
+			tenantID.String(), sessionID.String()); err != nil {
+			return fmt.Errorf("store: clear task events: %w", err)
 		}
-	}
-	for _, event := range events {
 		if _, err := tx.Exec(ctx,
-			`INSERT INTO task_events (tenant_id, session_id, seq, task_id, kind, payload)
-			 VALUES ($1,$2,$3,$4,$5,$6)`,
-			event.TenantID.String(), event.SessionID.String(), event.Seq, event.TaskID.String(),
-			event.Kind, sqliteTaskJSON(event.Payload)); err != nil {
-			return fmt.Errorf("store: rewrite task projection: %w", err)
+			`DELETE FROM task_cards WHERE tenant_id=$1 AND session_id=$2`,
+			tenantID.String(), sessionID.String()); err != nil {
+			return fmt.Errorf("store: clear task cards: %w", err)
 		}
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("store: commit task projection: %w", err)
-	}
-	return nil
+		for _, card := range cards {
+			if _, err := tx.Exec(ctx,
+				`INSERT INTO task_cards (tenant_id, session_id, task_id, parent_task_id, title, status,
+				                         origin, origin_seq, created_seq, updated_seq, closed_seq)
+				 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+				card.TenantID.String(), card.SessionID.String(), card.TaskID.String(),
+				nullableTaskUUID(card.ParentTaskID), card.Title, card.Status,
+				card.Origin, card.OriginSeq, card.CreatedSeq, card.UpdatedSeq, card.ClosedSeq); err != nil {
+				return fmt.Errorf("store: rewrite task projection: %w", err)
+			}
+		}
+		for _, event := range events {
+			if _, err := tx.Exec(ctx,
+				`INSERT INTO task_events (tenant_id, session_id, seq, task_id, kind, payload)
+				 VALUES ($1,$2,$3,$4,$5,$6)`,
+				event.TenantID.String(), event.SessionID.String(), event.Seq, event.TaskID.String(),
+				event.Kind, sqliteTaskJSON(event.Payload)); err != nil {
+				return fmt.Errorf("store: rewrite task projection: %w", err)
+			}
+		}
+		return nil
+	})
 }
 
 func (b *sqliteBackend) listChildTaskCardRows(ctx context.Context, tenantID, parentSessionID uuid.UUID, limit int, afterUpdatedAt *time.Time, afterTaskID *uuid.UUID) ([]TaskCardRow, error) {

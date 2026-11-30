@@ -27,33 +27,38 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/jixoai/keel/internal/store/sqliteadapter"
 )
 
 func (b *sqliteBackend) createNotification(ctx context.Context, row NotificationRow) (NotificationRow, bool, error) {
-	db, release, err := b.tenantDB(ctx, row.TenantID)
-	if err != nil {
-		return NotificationRow{}, false, fmt.Errorf("store: create notification: %w", err)
-	}
-	defer release()
 	consumers, push := notificationJSON(row)
-	tag, err := db.Exec(ctx,
-		`INSERT INTO notifications
-		   (tenant_id, notification_id, session_id, title, body, status,
-		    created_at, deadline, consumers, push_attempted_at, push, updated_at)
-		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
-		 ON CONFLICT (tenant_id, notification_id) DO NOTHING`,
-		row.TenantID.String(), row.NotificationID.String(), row.SessionID.String(), row.Title,
-		row.Text, row.Status, row.CreatedAt.UnixMicro(), row.Deadline.UnixMicro(),
-		string(consumers), nullableMicros(row.PushAttemptedAt), nullableText(push),
-		row.UpdatedAt.UnixMicro())
+	var created bool
+	err := b.withTenantWrite(ctx, row.TenantID, func(db *sqliteadapter.DB) error {
+		tag, err := db.Exec(ctx,
+			`INSERT INTO notifications
+			   (tenant_id, notification_id, session_id, title, body, status,
+			    created_at, deadline, consumers, push_attempted_at, push, updated_at)
+			 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+			 ON CONFLICT (tenant_id, notification_id) DO NOTHING`,
+			row.TenantID.String(), row.NotificationID.String(), row.SessionID.String(), row.Title,
+			row.Text, row.Status, row.CreatedAt.UnixMicro(), row.Deadline.UnixMicro(),
+			string(consumers), nullableMicros(row.PushAttemptedAt), nullableText(push),
+			row.UpdatedAt.UnixMicro())
+		if err != nil {
+			return fmt.Errorf("store: create notification: %w", err)
+		}
+		created = tag.RowsAffected() == 1
+		return nil
+	})
 	if err != nil {
-		return NotificationRow{}, false, fmt.Errorf("store: create notification: %w", err)
+		return NotificationRow{}, false, err
 	}
 	stored, err := b.getNotification(ctx, row.TenantID, row.NotificationID)
 	if err != nil {
 		return NotificationRow{}, false, err
 	}
-	return stored, tag.RowsAffected() == 1, nil
+	return stored, created, nil
 }
 
 func (b *sqliteBackend) getNotification(ctx context.Context, tenantID, notificationID uuid.UUID) (NotificationRow, error) {
@@ -179,46 +184,46 @@ func (b *sqliteBackend) listDueNotifications(ctx context.Context, now time.Time,
 }
 
 func (b *sqliteBackend) saveNotification(ctx context.Context, row NotificationRow) error {
-	db, release, err := b.tenantDB(ctx, row.TenantID)
-	if err != nil {
-		return fmt.Errorf("store: save notification: %w", err)
-	}
-	defer release()
 	consumers, push := notificationJSON(row)
-	tag, err := db.Exec(ctx,
-		`UPDATE notifications
-		    SET session_id = $3, title = $4, body = $5, status = $6, created_at = $7,
-		        deadline = $8, consumers = $9, push_attempted_at = $10, push = $11, updated_at = $12
-		  WHERE tenant_id = $1 AND notification_id = $2`,
-		row.TenantID.String(), row.NotificationID.String(), row.SessionID.String(), row.Title,
-		row.Text, row.Status, row.CreatedAt.UnixMicro(), row.Deadline.UnixMicro(),
-		string(consumers), nullableMicros(row.PushAttemptedAt), nullableText(push),
-		row.UpdatedAt.UnixMicro())
-	if err != nil {
-		return fmt.Errorf("store: save notification: %w", err)
-	}
-	if tag.RowsAffected() == 0 {
-		return ErrNotFound
-	}
-	return nil
+	return b.withTenantWrite(ctx, row.TenantID, func(db *sqliteadapter.DB) error {
+		tag, err := db.Exec(ctx,
+			`UPDATE notifications
+			    SET session_id = $3, title = $4, body = $5, status = $6, created_at = $7,
+			        deadline = $8, consumers = $9, push_attempted_at = $10, push = $11, updated_at = $12
+			  WHERE tenant_id = $1 AND notification_id = $2`,
+			row.TenantID.String(), row.NotificationID.String(), row.SessionID.String(), row.Title,
+			row.Text, row.Status, row.CreatedAt.UnixMicro(), row.Deadline.UnixMicro(),
+			string(consumers), nullableMicros(row.PushAttemptedAt), nullableText(push),
+			row.UpdatedAt.UnixMicro())
+		if err != nil {
+			return fmt.Errorf("store: save notification: %w", err)
+		}
+		if tag.RowsAffected() == 0 {
+			return ErrNotFound
+		}
+		return nil
+	})
 }
 
 func (b *sqliteBackend) claimNotificationPush(ctx context.Context, tenantID, notificationID uuid.UUID, at time.Time) (bool, error) {
-	db, release, err := b.tenantDB(ctx, tenantID)
+	var claimed bool
+	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+		tag, err := db.Exec(ctx,
+			`UPDATE notifications
+			    SET push_attempted_at = $3, updated_at = $3
+			  WHERE tenant_id = $1 AND notification_id = $2
+			    AND status <> 'consumed' AND push_attempted_at IS NULL AND push IS NULL`,
+			tenantID.String(), notificationID.String(), at.UnixMicro())
+		if err != nil {
+			return fmt.Errorf("store: claim notification push: %w", err)
+		}
+		claimed = tag.RowsAffected() == 1
+		return nil
+	})
 	if err != nil {
-		return false, fmt.Errorf("store: claim notification push: %w", err)
+		return false, err
 	}
-	defer release()
-	tag, err := db.Exec(ctx,
-		`UPDATE notifications
-		    SET push_attempted_at = $3, updated_at = $3
-		  WHERE tenant_id = $1 AND notification_id = $2
-		    AND status <> 'consumed' AND push_attempted_at IS NULL AND push IS NULL`,
-		tenantID.String(), notificationID.String(), at.UnixMicro())
-	if err != nil {
-		return false, fmt.Errorf("store: claim notification push: %w", err)
-	}
-	return tag.RowsAffected() == 1, nil
+	return claimed, nil
 }
 
 func scanSQLiteNotification(row interface{ Scan(dest ...any) error }) (NotificationRow, error) {

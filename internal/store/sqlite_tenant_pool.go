@@ -58,13 +58,20 @@ type tenantDBPool struct {
 	idleTimeout time.Duration
 	handles     map[uuid.UUID]*tenantHandle
 	lru         list.List // front = most recently used
-	closed      bool
-	closeErrs   []error
-	done        chan struct{}
-	closeOnce   sync.Once
+	// opening holds one in-flight open per tenant. A cold open runs the
+	// adapter's schema migration and the tenant_meta pin before the handle is
+	// published; serializing it here means those writes have no competing
+	// Store writer, so they do not need the tenant write slot (which the
+	// caller may already hold).
+	opening   map[uuid.UUID]chan struct{}
+	writer    *controlWriteCoordinator
+	closed    bool
+	closeErrs []error
+	done      chan struct{}
+	closeOnce sync.Once
 }
 
-func newTenantDBPool(control *sqliteadapter.DB, dir string, template sqliteadapter.Config, maxOpen int, idleTimeout time.Duration) *tenantDBPool {
+func newTenantDBPool(control *sqliteadapter.DB, dir string, template sqliteadapter.Config, maxOpen int, idleTimeout time.Duration, writer *controlWriteCoordinator) *tenantDBPool {
 	if maxOpen <= 0 {
 		maxOpen = defaultMaxOpenTenants
 	}
@@ -85,6 +92,8 @@ func newTenantDBPool(control *sqliteadapter.DB, dir string, template sqliteadapt
 		maxOpen:     maxOpen,
 		idleTimeout: idleTimeout,
 		handles:     make(map[uuid.UUID]*tenantHandle),
+		opening:     make(map[uuid.UUID]chan struct{}),
+		writer:      writer,
 		done:        make(chan struct{}),
 	}
 	go p.janitor()
@@ -95,19 +104,44 @@ func newTenantDBPool(control *sqliteadapter.DB, dir string, template sqliteadapt
 // called once the caller is done with the handle (including any transaction it
 // started). The handle stays open until an LRU/idle eviction with refs == 0.
 func (p *tenantDBPool) acquire(ctx context.Context, tenantID uuid.UUID) (*sqliteadapter.DB, func(), error) {
-	p.mu.Lock()
-	if p.closed {
+	for {
+		p.mu.Lock()
+		if p.closed {
+			p.mu.Unlock()
+			return nil, nil, errTenantPoolClosed
+		}
+		if h := p.handles[tenantID]; h != nil {
+			h.refs++
+			p.touchLocked(h)
+			p.mu.Unlock()
+			return h.db, func() { p.release(h) }, nil
+		}
+		if wait := p.opening[tenantID]; wait != nil {
+			p.mu.Unlock()
+			select {
+			case <-wait:
+				continue
+			case <-ctx.Done():
+				return nil, nil, ctx.Err()
+			}
+		}
+		wait := make(chan struct{})
+		p.opening[tenantID] = wait
 		p.mu.Unlock()
-		return nil, nil, errTenantPoolClosed
+		return p.openTenant(ctx, tenantID, wait)
 	}
-	if h := p.handles[tenantID]; h != nil {
-		h.refs++
-		p.touchLocked(h)
-		p.mu.Unlock()
-		return h.db, func() { p.release(h) }, nil
-	}
-	p.mu.Unlock()
+}
 
+// openTenant performs the cold open while holding the tenant's open gate, so
+// exactly one goroutine migrates and pins the file. The deferred close wakes
+// waiters, which retry and find either the published handle or the error.
+func (p *tenantDBPool) openTenant(ctx context.Context, tenantID uuid.UUID, wait chan struct{}) (*sqliteadapter.DB, func(), error) {
+	defer func() {
+		p.mu.Lock()
+		delete(p.opening, tenantID)
+		close(wait)
+		p.mu.Unlock()
+	}()
 	file, initialized, err := p.catalogFile(ctx, tenantID)
 	if err != nil {
 		return nil, nil, err
@@ -135,9 +169,7 @@ func (p *tenantDBPool) acquire(ctx context.Context, tenantID uuid.UUID) (*sqlite
 		return nil, nil, err
 	}
 	if !initialized {
-		if _, err := p.control.Exec(ctx,
-			`UPDATE tenant_databases SET initialized = 1 WHERE tenant_id = $1`,
-			tenantID.String()); err != nil {
+		if err := p.markInitialized(ctx, tenantID); err != nil {
 			db.Close()
 			return nil, nil, fmt.Errorf("store: mark tenant database initialized: %w", err)
 		}
@@ -150,7 +182,8 @@ func (p *tenantDBPool) acquire(ctx context.Context, tenantID uuid.UUID) (*sqlite
 		return nil, nil, errTenantPoolClosed
 	}
 	if h := p.handles[tenantID]; h != nil {
-		// A concurrent acquire opened the same file first; keep one handle.
+		// Defensive: the open gate makes this unreachable, but keeping one
+		// handle is cheaper than leaking the file if it ever changes.
 		h.refs++
 		p.touchLocked(h)
 		p.mu.Unlock()
@@ -163,6 +196,23 @@ func (p *tenantDBPool) acquire(ctx context.Context, tenantID uuid.UUID) (*sqlite
 	p.evictLocked()
 	p.mu.Unlock()
 	return db, func() { p.release(h) }, nil
+}
+
+// markInitialized flips the control catalog row after the tenant file is
+// created. It takes the control file's write slot: tenant creation, control
+// migration and any other Store.ControlDB() write share that queue, and no
+// control-slot holder ever needs a tenant slot, so the tenant-then-control
+// order here is the only nesting.
+func (p *tenantDBPool) markInitialized(ctx context.Context, tenantID uuid.UUID) error {
+	release, err := p.writer.acquire(ctx, controlWriteKey)
+	if err != nil {
+		return err
+	}
+	defer release()
+	_, err = p.control.Exec(ctx,
+		`UPDATE tenant_databases SET initialized = 1 WHERE tenant_id = $1`,
+		tenantID.String())
+	return err
 }
 
 func (p *tenantDBPool) release(h *tenantHandle) {

@@ -24,6 +24,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/jixoai/keel/internal/store/sqliteadapter"
 )
 
 // sqliteApprovalProvenanceColumns quotes "escape": ESCAPE is a reserved SQLite
@@ -33,30 +35,33 @@ const sqliteApprovalProvenanceColumns = `tenant_id, session_id, decision_id, kin
 	opened_at, delivered_at, answered_at, updated_at`
 
 func (b *sqliteBackend) createApprovalProvenance(ctx context.Context, row ApprovalProvenanceRow) (ApprovalProvenanceRow, bool, error) {
-	db, release, err := b.tenantDB(ctx, row.TenantID)
+	var created bool
+	err := b.withTenantWrite(ctx, row.TenantID, func(db *sqliteadapter.DB) error {
+		tag, err := db.Exec(ctx,
+			`INSERT INTO approval_provenance
+			   (tenant_id, session_id, decision_id, kind, mode, status, option_id, answer_text,
+			    validated, "escape", actor, channel, context, opened_at, delivered_at, answered_at, updated_at)
+			 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+			 ON CONFLICT (tenant_id, session_id, decision_id) DO NOTHING`,
+			row.TenantID.String(), row.SessionID.String(), row.DecisionID.String(), row.Kind,
+			row.Mode, row.Status, row.OptionID, row.Text, boolToInt64(row.Validated),
+			boolToInt64(row.Escape), row.Actor, row.Channel, string(approvalContextJSON(row.Context)),
+			nullableMicros(row.OpenedAt), nullableMicros(row.DeliveredAt), nullableMicros(row.AnsweredAt),
+			row.UpdatedAt.UnixMicro())
+		if err != nil {
+			return fmt.Errorf("store: create approval provenance: %w", err)
+		}
+		created = tag.RowsAffected() == 1
+		return nil
+	})
 	if err != nil {
-		return ApprovalProvenanceRow{}, false, fmt.Errorf("store: create approval provenance: %w", err)
-	}
-	defer release()
-	tag, err := db.Exec(ctx,
-		`INSERT INTO approval_provenance
-		   (tenant_id, session_id, decision_id, kind, mode, status, option_id, answer_text,
-		    validated, "escape", actor, channel, context, opened_at, delivered_at, answered_at, updated_at)
-		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
-		 ON CONFLICT (tenant_id, session_id, decision_id) DO NOTHING`,
-		row.TenantID.String(), row.SessionID.String(), row.DecisionID.String(), row.Kind,
-		row.Mode, row.Status, row.OptionID, row.Text, boolToInt64(row.Validated),
-		boolToInt64(row.Escape), row.Actor, row.Channel, string(approvalContextJSON(row.Context)),
-		nullableMicros(row.OpenedAt), nullableMicros(row.DeliveredAt), nullableMicros(row.AnsweredAt),
-		row.UpdatedAt.UnixMicro())
-	if err != nil {
-		return ApprovalProvenanceRow{}, false, fmt.Errorf("store: create approval provenance: %w", err)
+		return ApprovalProvenanceRow{}, false, err
 	}
 	stored, err := b.getApprovalProvenance(ctx, row.TenantID, row.SessionID, row.DecisionID)
 	if err != nil {
 		return ApprovalProvenanceRow{}, false, err
 	}
-	return stored, tag.RowsAffected() == 1, nil
+	return stored, created, nil
 }
 
 func (b *sqliteBackend) getApprovalProvenance(ctx context.Context, tenantID, sessionID, decisionID uuid.UUID) (ApprovalProvenanceRow, error) {
@@ -110,29 +115,26 @@ func (b *sqliteBackend) listApprovalProvenance(ctx context.Context, tenantID, se
 }
 
 func (b *sqliteBackend) saveApprovalProvenance(ctx context.Context, row ApprovalProvenanceRow) error {
-	db, release, err := b.tenantDB(ctx, row.TenantID)
-	if err != nil {
-		return fmt.Errorf("store: save approval provenance: %w", err)
-	}
-	defer release()
-	tag, err := db.Exec(ctx,
-		`UPDATE approval_provenance
-		    SET kind = $4, mode = $5, status = $6, option_id = $7, answer_text = $8,
-		        validated = $9, "escape" = $10, actor = $11, channel = $12, context = $13,
-		        opened_at = $14, delivered_at = $15, answered_at = $16, updated_at = $17
-		  WHERE tenant_id = $1 AND session_id = $2 AND decision_id = $3`,
-		row.TenantID.String(), row.SessionID.String(), row.DecisionID.String(), row.Kind,
-		row.Mode, row.Status, row.OptionID, row.Text, boolToInt64(row.Validated),
-		boolToInt64(row.Escape), row.Actor, row.Channel, string(approvalContextJSON(row.Context)),
-		nullableMicros(row.OpenedAt), nullableMicros(row.DeliveredAt), nullableMicros(row.AnsweredAt),
-		row.UpdatedAt.UnixMicro())
-	if err != nil {
-		return fmt.Errorf("store: save approval provenance: %w", err)
-	}
-	if tag.RowsAffected() == 0 {
-		return ErrNotFound
-	}
-	return nil
+	return b.withTenantWrite(ctx, row.TenantID, func(db *sqliteadapter.DB) error {
+		tag, err := db.Exec(ctx,
+			`UPDATE approval_provenance
+			    SET kind = $4, mode = $5, status = $6, option_id = $7, answer_text = $8,
+			        validated = $9, "escape" = $10, actor = $11, channel = $12, context = $13,
+			        opened_at = $14, delivered_at = $15, answered_at = $16, updated_at = $17
+			  WHERE tenant_id = $1 AND session_id = $2 AND decision_id = $3`,
+			row.TenantID.String(), row.SessionID.String(), row.DecisionID.String(), row.Kind,
+			row.Mode, row.Status, row.OptionID, row.Text, boolToInt64(row.Validated),
+			boolToInt64(row.Escape), row.Actor, row.Channel, string(approvalContextJSON(row.Context)),
+			nullableMicros(row.OpenedAt), nullableMicros(row.DeliveredAt), nullableMicros(row.AnsweredAt),
+			row.UpdatedAt.UnixMicro())
+		if err != nil {
+			return fmt.Errorf("store: save approval provenance: %w", err)
+		}
+		if tag.RowsAffected() == 0 {
+			return ErrNotFound
+		}
+		return nil
+	})
 }
 
 func scanSQLiteApprovalProvenance(row interface{ Scan(dest ...any) error }) (ApprovalProvenanceRow, error) {

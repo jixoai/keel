@@ -37,6 +37,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/jixoai/keel/internal/store/sqliteadapter"
 	"github.com/jixoai/keel/internal/store/storage"
 )
 
@@ -112,23 +113,12 @@ func (b *sqliteBackend) initializedTenantIDs(ctx context.Context) ([]uuid.UUID, 
 // --- enqueue --------------------------------------------------------------
 
 func (b *sqliteBackend) enqueueRun(ctx context.Context, tenantID, sessionID uuid.UUID) error {
-	err := func() error {
-		db, release, err := b.tenantDB(ctx, tenantID)
-		if err != nil {
-			return err
-		}
-		defer release()
-		tx, err := db.Begin(ctx)
-		if err != nil {
-			return err
-		}
-		defer func() { _ = tx.Rollback(ctx) }()
-
+	err := b.withTenantWriteTx(ctx, tenantID, func(tx storage.Tx) error {
 		// BEGIN IMMEDIATE already holds the writer lock, which serializes this
 		// read with any promotion writer on the session row (the PostgreSQL
 		// path's FOR UPDATE serves the same role).
 		var stateOwner string
-		err = tx.QueryRow(ctx,
+		err := tx.QueryRow(ctx,
 			`SELECT COALESCE(state_owner, 'keel') FROM sessions
 			 WHERE tenant_id = $1 AND session_id = $2`,
 			tenantID.String(), sessionID.String()).Scan(&stateOwner)
@@ -152,8 +142,8 @@ func (b *sqliteBackend) enqueueRun(ctx context.Context, tenantID, sessionID uuid
 			tenantID.String(), sessionID.String(), microsNow()); err != nil {
 			return err
 		}
-		return tx.Commit(ctx)
-	}()
+		return nil
+	})
 	if err != nil {
 		return fmt.Errorf("store: enqueue run: %w", err)
 	}
@@ -263,72 +253,78 @@ func (b *sqliteBackend) claimCandidates(ctx context.Context, now int64) ([]sqlit
 // one BEGIN IMMEDIATE transaction, so the row cannot change between the
 // authoritative predicate re-check and the update.
 func (b *sqliteBackend) claimCandidate(ctx context.Context, candidate sqliteRunCandidate, lease time.Duration, now int64) (Run, bool, error) {
-	db, release, err := b.tenantDB(ctx, candidate.tenantID)
-	if err != nil {
-		return Run{}, false, err
-	}
-	defer release()
-	tx, err := db.Begin(ctx)
-	if err != nil {
-		return Run{}, false, err
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
+	var (
+		run     Run
+		claimed bool
+	)
+	err := b.withTenantWrite(ctx, candidate.tenantID, func(db *sqliteadapter.DB) error {
+		tx, err := db.Begin(ctx)
+		if err != nil {
+			return err
+		}
+		defer func() { _ = tx.Rollback(ctx) }()
 
-	var previousStatus string
-	err = tx.QueryRow(ctx,
-		`SELECT runs.status FROM runs
-		  WHERE runs.tenant_id = $1 AND runs.session_id = $2
-		    AND `+sqliteClaimableRunWhere,
-		candidate.tenantID.String(), candidate.sessionID.String(), now).Scan(&previousStatus)
-	if errors.Is(err, ErrNotFound) {
+		var previousStatus string
+		err = tx.QueryRow(ctx,
+			`SELECT runs.status FROM runs
+			  WHERE runs.tenant_id = $1 AND runs.session_id = $2
+			    AND `+sqliteClaimableRunWhere,
+			candidate.tenantID.String(), candidate.sessionID.String(), now).Scan(&previousStatus)
+		if errors.Is(err, ErrNotFound) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		nowMicros := microsNow()
+		leaseUntil := nowMicros + leaseMicros(lease)
+		tag, err := tx.Exec(ctx,
+			`UPDATE runs
+			    SET status = 'running', lease_until = $4, attempts = attempts + 1, updated_at = $3
+			  WHERE runs.tenant_id = $1 AND runs.session_id = $2
+			    AND `+sqliteClaimableRunWhere,
+			candidate.tenantID.String(), candidate.sessionID.String(), nowMicros, leaseUntil)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() != 1 {
+			return nil
+		}
+		run, err = scanSQLiteRun(tx.QueryRow(ctx,
+			`SELECT `+sqliteRunColumns+` FROM runs WHERE tenant_id = $1 AND session_id = $2`,
+			candidate.tenantID.String(), candidate.sessionID.String()))
+		if err != nil {
+			return err
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return err
+		}
+		run.Reclaimed = previousStatus == RunRunning
+		claimed = true
+		return nil
+	})
+	if err != nil {
+		return Run{}, false, err
+	}
+	if !claimed {
 		return Run{}, false, nil
 	}
-	if err != nil {
-		return Run{}, false, err
-	}
-	nowMicros := microsNow()
-	leaseUntil := nowMicros + leaseMicros(lease)
-	tag, err := tx.Exec(ctx,
-		`UPDATE runs
-		    SET status = 'running', lease_until = $4, attempts = attempts + 1, updated_at = $3
-		  WHERE runs.tenant_id = $1 AND runs.session_id = $2
-		    AND `+sqliteClaimableRunWhere,
-		candidate.tenantID.String(), candidate.sessionID.String(), nowMicros, leaseUntil)
-	if err != nil {
-		return Run{}, false, err
-	}
-	if tag.RowsAffected() != 1 {
-		return Run{}, false, nil
-	}
-	run, err := scanSQLiteRun(tx.QueryRow(ctx,
-		`SELECT `+sqliteRunColumns+` FROM runs WHERE tenant_id = $1 AND session_id = $2`,
-		candidate.tenantID.String(), candidate.sessionID.String()))
-	if err != nil {
-		return Run{}, false, err
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return Run{}, false, err
-	}
-	run.Reclaimed = previousStatus == RunRunning
 	return run, true, nil
 }
 
 // --- lease renewal --------------------------------------------------------
 
 func (b *sqliteBackend) renewLease(ctx context.Context, tenantID, sessionID uuid.UUID, lease time.Duration) error {
-	db, release, err := b.tenantDB(ctx, tenantID)
-	if err != nil {
-		return fmt.Errorf("store: renew lease: %w", err)
-	}
-	defer release()
 	now := microsNow()
-	if _, err := db.Exec(ctx,
-		`UPDATE runs SET lease_until = $3, updated_at = $4
-		 WHERE tenant_id = $1 AND session_id = $2 AND status = 'running'`,
-		tenantID.String(), sessionID.String(), now+leaseMicros(lease), now); err != nil {
-		return fmt.Errorf("store: renew lease: %w", err)
-	}
-	return nil
+	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+		if _, err := db.Exec(ctx,
+			`UPDATE runs SET lease_until = $3, updated_at = $4
+			 WHERE tenant_id = $1 AND session_id = $2 AND status = 'running'`,
+			tenantID.String(), sessionID.String(), now+leaseMicros(lease), now); err != nil {
+			return fmt.Errorf("store: renew lease: %w", err)
+		}
+		return nil
+	})
 }
 
 // --- finish ---------------------------------------------------------------
@@ -346,64 +342,56 @@ func (b *sqliteBackend) finishRunAfter(ctx context.Context, tenantID, sessionID 
 			status = RunFailed
 		}
 	}
-	db, release, err := b.tenantDB(ctx, tenantID)
+	err := b.withTenantWriteTx(ctx, tenantID, func(tx storage.Tx) error {
+		// The probe and the guarded update share one write transaction. PostgreSQL
+		// runs them in two statements; making them atomic here can only remove the
+		// race where input committed in between, never change the documented
+		// outcome (newer input after readThrough keeps the run pending).
+		if runErr == nil {
+			var more int64
+			if err := tx.QueryRow(ctx,
+				`SELECT EXISTS (SELECT 1 FROM events
+				                WHERE tenant_id = $1 AND session_id = $2
+				                  AND seq > $3 AND kind = 'user.message')`,
+				tenantID.String(), sessionID.String(), readThrough).Scan(&more); err != nil {
+				return fmt.Errorf("store: check pending input: %w", err)
+			}
+			if more != 0 {
+				status = RunPending
+			}
+		}
+		tag, err := tx.Exec(ctx,
+			`UPDATE runs
+			    SET status = $3,
+			        cursor_seq = CASE WHEN cursor_seq > $4 THEN cursor_seq ELSE $4 END,
+			        last_error = NULLIF($5, ''), lease_until = NULL, updated_at = $7
+			  WHERE tenant_id = $1 AND session_id = $2
+			    AND status = 'running' AND attempts = $6`,
+			tenantID.String(), sessionID.String(), status, cursor, lastError, expectedAttempts, microsNow())
+		if err != nil {
+			return fmt.Errorf("store: finish run: %w", err)
+		}
+		if tag.RowsAffected() == 0 {
+			var (
+				currentStatus   string
+				currentAttempts int
+			)
+			err := tx.QueryRow(ctx,
+				`SELECT status, attempts FROM runs WHERE tenant_id = $1 AND session_id = $2`,
+				tenantID.String(), sessionID.String()).Scan(&currentStatus, &currentAttempts)
+			if errors.Is(err, ErrNotFound) {
+				return fmt.Errorf("%w: run not found", ErrStaleRun)
+			}
+			if err != nil {
+				return fmt.Errorf("store: finish run: inspect stale row: %w", err)
+			}
+			return fmt.Errorf("%w: have status=%s attempts=%d, want running attempts=%d",
+				ErrStaleRun, currentStatus, currentAttempts, expectedAttempts)
+		}
+		return nil
+	})
 	if err != nil {
 		return "", err
-	}
-	defer release()
-	tx, err := db.Begin(ctx)
-	if err != nil {
-		return "", fmt.Errorf("store: finish run: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-
-	// The probe and the guarded update share one write transaction. PostgreSQL
-	// runs them in two statements; making them atomic here can only remove the
-	// race where input committed in between, never change the documented
-	// outcome (newer input after readThrough keeps the run pending).
-	if runErr == nil {
-		var more int64
-		if err := tx.QueryRow(ctx,
-			`SELECT EXISTS (SELECT 1 FROM events
-			                WHERE tenant_id = $1 AND session_id = $2
-			                  AND seq > $3 AND kind = 'user.message')`,
-			tenantID.String(), sessionID.String(), readThrough).Scan(&more); err != nil {
-			return "", fmt.Errorf("store: check pending input: %w", err)
-		}
-		if more != 0 {
-			status = RunPending
-		}
-	}
-	tag, err := tx.Exec(ctx,
-		`UPDATE runs
-		    SET status = $3,
-		        cursor_seq = CASE WHEN cursor_seq > $4 THEN cursor_seq ELSE $4 END,
-		        last_error = NULLIF($5, ''), lease_until = NULL, updated_at = $7
-		  WHERE tenant_id = $1 AND session_id = $2
-		    AND status = 'running' AND attempts = $6`,
-		tenantID.String(), sessionID.String(), status, cursor, lastError, expectedAttempts, microsNow())
-	if err != nil {
-		return "", fmt.Errorf("store: finish run: %w", err)
-	}
-	if tag.RowsAffected() == 0 {
-		var (
-			currentStatus   string
-			currentAttempts int
-		)
-		err := tx.QueryRow(ctx,
-			`SELECT status, attempts FROM runs WHERE tenant_id = $1 AND session_id = $2`,
-			tenantID.String(), sessionID.String()).Scan(&currentStatus, &currentAttempts)
-		if errors.Is(err, ErrNotFound) {
-			return "", fmt.Errorf("%w: run not found", ErrStaleRun)
-		}
-		if err != nil {
-			return "", fmt.Errorf("store: finish run: inspect stale row: %w", err)
-		}
-		return "", fmt.Errorf("%w: have status=%s attempts=%d, want running attempts=%d",
-			ErrStaleRun, currentStatus, currentAttempts, expectedAttempts)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return "", fmt.Errorf("store: finish run: %w", err)
 	}
 	return status, nil
 }
@@ -431,83 +419,94 @@ func (b *sqliteBackend) getRun(ctx context.Context, tenantID, sessionID uuid.UUI
 // --- resume ---------------------------------------------------------------
 
 func (b *sqliteBackend) requeueRun(ctx context.Context, tenantID, sessionID uuid.UUID) (RequeueOutcome, error) {
-	db, release, err := b.tenantDB(ctx, tenantID)
-	if err != nil {
-		return RequeueOutcome{}, fmt.Errorf("store: requeue begin: %w", err)
-	}
-	defer release()
-	tx, err := db.Begin(ctx)
-	if err != nil {
-		return RequeueOutcome{}, fmt.Errorf("store: requeue begin: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-
-	var (
-		status     string
-		attempts   int
-		leaseUntil sql.NullInt64
-	)
-	err = tx.QueryRow(ctx,
-		`SELECT status, attempts, lease_until FROM runs
-		 WHERE tenant_id = $1 AND session_id = $2`,
-		tenantID.String(), sessionID.String()).Scan(&status, &attempts, &leaseUntil)
-	if errors.Is(err, ErrNotFound) {
-		return RequeueOutcome{Status: "no_run"}, nil
-	}
-	if err != nil {
-		return RequeueOutcome{}, fmt.Errorf("store: requeue read: %w", err)
-	}
-	switch status {
-	case RunRunning:
-		if leaseUntil.Valid && leaseUntil.Int64 > microsNow() {
-			return RequeueOutcome{Status: "running", Attempts: attempts}, nil
+	var outcome RequeueOutcome
+	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+		tx, err := db.Begin(ctx)
+		if err != nil {
+			return fmt.Errorf("store: requeue begin: %w", err)
 		}
-		// A running row whose lease expired is a crashed attempt: requeue it.
-	case RunPending:
-		return RequeueOutcome{Status: "pending", Attempts: attempts}, nil
-	case RunQueued:
-		// A placement-queued run is already waiting for a slot; a resume must
-		// not bypass the queue by making it pending. "pending" is the resume
-		// vocabulary's "already enqueued, nothing to do".
-		return RequeueOutcome{Status: "pending", Attempts: attempts}, nil
-	case RunDone:
-		return RequeueOutcome{Status: "done", Attempts: attempts}, nil
-	case RunFailed:
-		// Resumable.
-	default:
-		return RequeueOutcome{}, fmt.Errorf("store: requeue unknown run status %q", status)
+		defer func() { _ = tx.Rollback(ctx) }()
+
+		var (
+			status     string
+			attempts   int
+			leaseUntil sql.NullInt64
+		)
+		err = tx.QueryRow(ctx,
+			`SELECT status, attempts, lease_until FROM runs
+			 WHERE tenant_id = $1 AND session_id = $2`,
+			tenantID.String(), sessionID.String()).Scan(&status, &attempts, &leaseUntil)
+		if errors.Is(err, ErrNotFound) {
+			outcome = RequeueOutcome{Status: "no_run"}
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("store: requeue read: %w", err)
+		}
+		switch status {
+		case RunRunning:
+			if leaseUntil.Valid && leaseUntil.Int64 > microsNow() {
+				outcome = RequeueOutcome{Status: "running", Attempts: attempts}
+				return nil
+			}
+			// A running row whose lease expired is a crashed attempt: requeue it.
+		case RunPending:
+			outcome = RequeueOutcome{Status: "pending", Attempts: attempts}
+			return nil
+		case RunQueued:
+			// A placement-queued run is already waiting for a slot; a resume must
+			// not bypass the queue by making it pending. "pending" is the resume
+			// vocabulary's "already enqueued, nothing to do".
+			outcome = RequeueOutcome{Status: "pending", Attempts: attempts}
+			return nil
+		case RunDone:
+			outcome = RequeueOutcome{Status: "done", Attempts: attempts}
+			return nil
+		case RunFailed:
+			// Resumable.
+		default:
+			return fmt.Errorf("store: requeue unknown run status %q", status)
+		}
+		if _, err := tx.Exec(ctx,
+			`UPDATE runs
+			    SET status = 'pending', attempts = 0, pending_input = 1,
+			        lease_until = NULL, last_error = NULL, updated_at = $3
+			  WHERE tenant_id = $1 AND session_id = $2`,
+			tenantID.String(), sessionID.String(), microsNow()); err != nil {
+			return fmt.Errorf("store: requeue update: %w", err)
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return fmt.Errorf("store: requeue commit: %w", err)
+		}
+		outcome = RequeueOutcome{Status: "requeued", Attempts: 0}
+		return nil
+	})
+	if err != nil {
+		return RequeueOutcome{}, err
 	}
-	if _, err := tx.Exec(ctx,
-		`UPDATE runs
-		    SET status = 'pending', attempts = 0, pending_input = 1,
-		        lease_until = NULL, last_error = NULL, updated_at = $3
-		  WHERE tenant_id = $1 AND session_id = $2`,
-		tenantID.String(), sessionID.String(), microsNow()); err != nil {
-		return RequeueOutcome{}, fmt.Errorf("store: requeue update: %w", err)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return RequeueOutcome{}, fmt.Errorf("store: requeue commit: %w", err)
-	}
-	return RequeueOutcome{Status: "requeued", Attempts: 0}, nil
+	return outcome, nil
 }
 
 // --- cancel / park --------------------------------------------------------
 
 func (b *sqliteBackend) cancelQueuedRun(ctx context.Context, tenantID, sessionID uuid.UUID, reason string) (bool, string, error) {
-	db, release, err := b.tenantDB(ctx, tenantID)
+	var updated bool
+	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+		tag, err := db.Exec(ctx,
+			`UPDATE runs
+			    SET status = 'failed', last_error = $3, lease_until = NULL, updated_at = $4
+			  WHERE tenant_id = $1 AND session_id = $2 AND status IN ('queued', 'pending')`,
+			tenantID.String(), sessionID.String(), reason, microsNow())
+		if err != nil {
+			return fmt.Errorf("store: cancel queued run: %w", err)
+		}
+		updated = tag.RowsAffected() > 0
+		return nil
+	})
 	if err != nil {
-		return false, "", fmt.Errorf("store: cancel queued run: %w", err)
+		return false, "", err
 	}
-	defer release()
-	tag, err := db.Exec(ctx,
-		`UPDATE runs
-		    SET status = 'failed', last_error = $3, lease_until = NULL, updated_at = $4
-		  WHERE tenant_id = $1 AND session_id = $2 AND status IN ('queued', 'pending')`,
-		tenantID.String(), sessionID.String(), reason, microsNow())
-	if err != nil {
-		return false, "", fmt.Errorf("store: cancel queued run: %w", err)
-	}
-	if tag.RowsAffected() > 0 {
+	if updated {
 		return true, RunFailed, nil
 	}
 	run, err := b.getRun(ctx, tenantID, sessionID)
@@ -521,24 +520,27 @@ func (b *sqliteBackend) cancelQueuedRun(ctx context.Context, tenantID, sessionID
 }
 
 func (b *sqliteBackend) parkRun(ctx context.Context, tenantID, sessionID uuid.UUID, reason string) (bool, error) {
-	db, release, err := b.tenantDB(ctx, tenantID)
-	if err != nil {
-		return false, fmt.Errorf("store: park run: %w", err)
-	}
-	defer release()
 	now := microsNow()
-	tag, err := db.Exec(ctx,
-		`UPDATE runs
-		    SET status = 'failed', lease_until = NULL, last_error = $3, updated_at = $4
-		  WHERE tenant_id = $1 AND session_id = $2
-		    AND (status = 'pending'
-		         OR (status = 'running'
-		             AND (lease_until IS NULL OR lease_until < $4)))`,
-		tenantID.String(), sessionID.String(), reason, now)
+	var parked bool
+	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+		tag, err := db.Exec(ctx,
+			`UPDATE runs
+			    SET status = 'failed', lease_until = NULL, last_error = $3, updated_at = $4
+			  WHERE tenant_id = $1 AND session_id = $2
+			    AND (status = 'pending'
+			         OR (status = 'running'
+			             AND (lease_until IS NULL OR lease_until < $4)))`,
+			tenantID.String(), sessionID.String(), reason, now)
+		if err != nil {
+			return fmt.Errorf("store: park run: %w", err)
+		}
+		parked = tag.RowsAffected() > 0
+		return nil
+	})
 	if err != nil {
-		return false, fmt.Errorf("store: park run: %w", err)
+		return false, err
 	}
-	return tag.RowsAffected() > 0, nil
+	return parked, nil
 }
 
 // --- queue depth ----------------------------------------------------------
