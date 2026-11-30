@@ -316,6 +316,9 @@ func (s *Store) GetExternalSession(ctx context.Context, tenantID, sessionID uuid
 // the kernel appends anything, instead of committing and then failing to queue
 // a run.
 func (s *Store) SessionOwner(ctx context.Context, tenantID, sessionID uuid.UUID) (string, bool, error) {
+	if s.sqlite != nil {
+		return s.sqlite.sessionOwner(ctx, tenantID, sessionID)
+	}
 	var owner string
 	err := s.pool.QueryRow(ctx,
 		`SELECT state_owner FROM sessions WHERE tenant_id = $1 AND session_id = $2`,

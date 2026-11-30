@@ -79,7 +79,7 @@ var controlSpec = schemaSpec{
 var tenantSpec = schemaSpec{
 	name:          "tenant",
 	applicationID: 0x4B454C54, // "KELT"
-	version:       11,
+	version:       12,
 	tenantGuard:   true,
 	migrations: []migration{
 		{version: 1, statements: tenantSchemaV1},
@@ -93,6 +93,7 @@ var tenantSpec = schemaSpec{
 		{version: 9, statements: tenantSchemaV9},
 		{version: 10, statements: tenantSchemaV10},
 		{version: 11, statements: tenantSchemaV11},
+		{version: 12, statements: tenantSchemaV12},
 	},
 	requiredTables: []string{
 		"schema_migrations",
@@ -107,6 +108,7 @@ var tenantSpec = schemaSpec{
 		"blobs",
 		"blob_chunks",
 		"blob_refs",
+		"bash_jobs",
 		"tenant_usage",
 		"tasks",
 		"task_events",
@@ -1287,4 +1289,48 @@ var tenantSchemaV11 = []string{
 
 	`CREATE INDEX sessions_by_team_bot
 		ON sessions (tenant_id, team_bot_id) WHERE team_bot_id IS NOT NULL`,
+}
+
+// tenantSchemaV12 adds the durable bash-job facts (keel.shell's timeout-to-
+// background jobs) to the tenant file. PostgreSQL keeps bash_jobs in the
+// control schema; a SQLite deployment has no shared control table for tenant
+// rows, so the job rows live beside the session they belong to. The columns
+// mirror internal/store/jobs.go: UUIDs are TEXT, timestamps are INTEGER Unix
+// microseconds, byte counts are INTEGER and the nullable exit/blob columns keep
+// NULL for "not finished yet".
+//
+// This is an append-only table creation; v1-v11 are untouched. The tenant
+// guard (design §7's v12) follows as the next migration step.
+var tenantSchemaV12 = []string{
+	`CREATE TABLE bash_jobs (
+		tenant_id        TEXT NOT NULL,
+		job_id           TEXT NOT NULL,
+		session_id       TEXT,
+		group_key        TEXT NOT NULL DEFAULT '',
+		command          TEXT NOT NULL,
+		cwd              TEXT NOT NULL DEFAULT '',
+		status           TEXT NOT NULL
+		                 CHECK (status IN ('running', 'exited', 'interrupted', 'canceled', 'failed')),
+		exit_code        INTEGER,
+		stdout_blob_id   TEXT,
+		stderr_blob_id   TEXT,
+		stdout_bytes     INTEGER NOT NULL DEFAULT 0,
+		stderr_bytes     INTEGER NOT NULL DEFAULT 0,
+		stdout_head      TEXT NOT NULL DEFAULT '',
+		stdout_tail      TEXT NOT NULL DEFAULT '',
+		stderr_head      TEXT NOT NULL DEFAULT '',
+		stderr_tail      TEXT NOT NULL DEFAULT '',
+		output_truncated INTEGER NOT NULL DEFAULT 0 CHECK (output_truncated IN (0, 1)),
+		reason           TEXT NOT NULL DEFAULT '',
+		created_at       INTEGER NOT NULL,
+		started_at       INTEGER NOT NULL,
+		finished_at      INTEGER,
+		PRIMARY KEY (tenant_id, job_id)
+	)`,
+
+	`CREATE INDEX bash_jobs_running
+		ON bash_jobs (tenant_id, status, created_at)`,
+
+	`CREATE INDEX bash_jobs_by_session
+		ON bash_jobs (tenant_id, session_id, status)`,
 }

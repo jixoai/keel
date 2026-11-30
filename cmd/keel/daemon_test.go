@@ -571,8 +571,6 @@ func TestChildProjectRunnerRestartAndLog(t *testing.T) {
 
 func TestServeRejectsUnwiredModulesAndPlugins(t *testing.T) {
 	cases := map[string]serveOptions{
-		"identity":   {Modules: deploymentconfig.ModulesConfig{Identity: true}},
-		"placement":  {Modules: deploymentconfig.ModulesConfig{Placement: true}},
 		"board":      {Modules: deploymentconfig.ModulesConfig{Board: deploymentconfig.BoardModuleConfig{Enabled: true}}},
 		"superagent": {Modules: deploymentconfig.ModulesConfig{Superagent: deploymentconfig.SuperagentModuleConfig{Enabled: true}}},
 		"plugin":     {Plugins: []deploymentconfig.PluginConfig{{ID: "keel.board", Enabled: true}}},
@@ -587,8 +585,16 @@ func TestServeRejectsUnwiredModulesAndPlugins(t *testing.T) {
 			}
 		})
 	}
-	if err := rejectUnimplementedServeConfig(serveOptions{}); err != nil {
-		t.Fatalf("empty config rejected: %v", err)
+	// Identity and placement are the core modules this graph assembles; their
+	// booleans are honored by the serve wiring, not rejected here.
+	for _, opts := range []serveOptions{
+		{},
+		{Modules: deploymentconfig.ModulesConfig{Identity: true, Placement: true}},
+		{Modules: deploymentconfig.ModulesConfig{Identity: false, Placement: false}},
+	} {
+		if err := rejectUnimplementedServeConfig(opts); err != nil {
+			t.Fatalf("core module config rejected: %v", err)
+		}
 	}
 }
 

@@ -110,6 +110,12 @@ func scanBashJob(row rowScanner) (BashJob, error) {
 // starts cannot both slip past the cap. maxGlobal/maxGroup <= 0 means no cap
 // for that dimension; exceeding it returns ErrBashJobLimit and writes nothing.
 func (s *Store) CreateBashJob(ctx context.Context, job BashJob, maxGlobal, maxGroup int) error {
+	if s.sqlite != nil {
+		if err := s.sqlite.createBashJob(ctx, job, maxGlobal, maxGroup); err != nil {
+			return fmt.Errorf("store: create bash job: %w", err)
+		}
+		return nil
+	}
 	// uuid.Nil is a legitimate tenant here: the no-auth dev server has no tenant
 	// and its bash jobs still need the same durable facts. Row-level security
 	// treats it as an ordinary tenant_id value.
@@ -191,6 +197,13 @@ type BashJobFinish struct {
 // so a duplicate finish (a sweeper racing the goroutine) is a no-op and the
 // first terminal fact wins. It reports whether this call performed the update.
 func (s *Store) FinishBashJob(ctx context.Context, tenantID, jobID uuid.UUID, finish BashJobFinish) (bool, error) {
+	if s.sqlite != nil {
+		updated, err := s.sqlite.finishBashJob(ctx, tenantID, jobID, finish)
+		if err != nil {
+			return false, fmt.Errorf("store: finish bash job: %w", err)
+		}
+		return updated, nil
+	}
 	if finish.Status == BashJobRunning || finish.Status == "" {
 		return false, errors.New("store: finish bash job needs a terminal status")
 	}
@@ -216,6 +229,13 @@ func (s *Store) FinishBashJob(ctx context.Context, tenantID, jobID uuid.UUID, fi
 // the stream ends, but the last persisted window survives. A terminal row is
 // never overwritten.
 func (s *Store) UpdateBashJobProgress(ctx context.Context, tenantID, jobID uuid.UUID, stdoutHead, stdoutTail, stderrHead, stderrTail string, stdoutBytes, stderrBytes int64, truncated bool) (bool, error) {
+	if s.sqlite != nil {
+		updated, err := s.sqlite.updateBashJobProgress(ctx, tenantID, jobID, stdoutHead, stdoutTail, stderrHead, stderrTail, stdoutBytes, stderrBytes, truncated)
+		if err != nil {
+			return false, fmt.Errorf("store: update bash job progress: %w", err)
+		}
+		return updated, nil
+	}
 	tag, err := s.pool.Exec(ctx,
 		`UPDATE bash_jobs
 		    SET stdout_head = $3, stdout_tail = $4, stderr_head = $5, stderr_tail = $6,
@@ -231,6 +251,16 @@ func (s *Store) UpdateBashJobProgress(ctx context.Context, tenantID, jobID uuid.
 
 // GetBashJob reads one job.
 func (s *Store) GetBashJob(ctx context.Context, tenantID, jobID uuid.UUID) (BashJob, error) {
+	if s.sqlite != nil {
+		job, err := s.sqlite.getBashJob(ctx, tenantID, jobID)
+		if err != nil {
+			if errors.Is(err, ErrNoBashJob) {
+				return BashJob{}, ErrNoBashJob
+			}
+			return BashJob{}, fmt.Errorf("store: get bash job: %w", err)
+		}
+		return job, nil
+	}
 	job, err := scanBashJob(s.pool.QueryRow(ctx,
 		`SELECT `+bashJobColumns+` FROM bash_jobs WHERE tenant_id = $1 AND job_id = $2`,
 		tenantID, jobID))
@@ -246,6 +276,13 @@ func (s *Store) GetBashJob(ctx context.Context, tenantID, jobID uuid.UUID) (Bash
 // ListBashJobs returns the tenant's jobs, running first, newest first. status
 // filters by exact value when non-empty; limit defaults to 20 and caps at 200.
 func (s *Store) ListBashJobs(ctx context.Context, tenantID uuid.UUID, status string, limit int) ([]BashJob, error) {
+	if s.sqlite != nil {
+		jobs, err := s.sqlite.listBashJobs(ctx, tenantID, status, limit)
+		if err != nil {
+			return nil, fmt.Errorf("store: list bash jobs: %w", err)
+		}
+		return jobs, nil
+	}
 	if limit <= 0 || limit > 200 {
 		limit = 20
 	}
@@ -275,6 +312,13 @@ func (s *Store) ListBashJobs(ctx context.Context, tenantID uuid.UUID, status str
 
 // RunningBashJobsBySession lists the session's running jobs (orphan recovery).
 func (s *Store) RunningBashJobsBySession(ctx context.Context, tenantID, sessionID uuid.UUID) ([]BashJob, error) {
+	if s.sqlite != nil {
+		jobs, err := s.sqlite.runningBashJobsBySession(ctx, tenantID, sessionID)
+		if err != nil {
+			return nil, fmt.Errorf("store: running bash jobs by session: %w", err)
+		}
+		return jobs, nil
+	}
 	rows, err := s.pool.Query(ctx,
 		`SELECT `+bashJobColumns+`
 		   FROM bash_jobs
@@ -302,6 +346,13 @@ func (s *Store) RunningBashJobsBySession(ctx context.Context, tenantID, sessionI
 // no-auth dev tenant (uuid.Nil) be addressed explicitly. The return lists the
 // rows exactly as they were converged so a caller can log or attach facts.
 func (s *Store) ConvergeRunningBashJobs(ctx context.Context, tenantID *uuid.UUID, status, reason string) ([]BashJob, error) {
+	if s.sqlite != nil {
+		jobs, err := s.sqlite.convergeRunningBashJobs(ctx, tenantID, status, reason)
+		if err != nil {
+			return nil, fmt.Errorf("store: converge bash jobs: %w", err)
+		}
+		return jobs, nil
+	}
 	if status == "" || status == BashJobRunning {
 		return nil, errors.New("store: converge needs a terminal status")
 	}
@@ -333,6 +384,13 @@ func (s *Store) ConvergeRunningBashJobs(ctx context.Context, tenantID *uuid.UUID
 // SessionActive reports whether the session exists and is not archived. A
 // missing session returns false: its jobs are orphans.
 func (s *Store) SessionActive(ctx context.Context, tenantID, sessionID uuid.UUID) (bool, error) {
+	if s.sqlite != nil {
+		active, err := s.sqlite.sessionActive(ctx, tenantID, sessionID)
+		if err != nil {
+			return false, fmt.Errorf("store: session active: %w", err)
+		}
+		return active, nil
+	}
 	var active bool
 	err := s.pool.QueryRow(ctx,
 		`SELECT EXISTS (SELECT 1 FROM sessions

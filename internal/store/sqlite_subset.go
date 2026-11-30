@@ -55,6 +55,7 @@ type sqliteSubset interface {
 
 	createSession(context.Context, uuid.UUID, uuid.UUID) error
 	getSessionOwnership(context.Context, uuid.UUID, uuid.UUID) (SessionOwnership, error)
+	sessionOwner(context.Context, uuid.UUID, uuid.UUID) (string, bool, error)
 
 	appendEvent(context.Context, uuid.UUID, uuid.UUID, string, []byte, string) (int64, bool, error)
 	loadEvents(context.Context, uuid.UUID, uuid.UUID, int64, int) ([]Event, error)
@@ -157,4 +158,16 @@ type sqliteSubset interface {
 	parkRun(context.Context, uuid.UUID, uuid.UUID, string) (bool, error)
 	countPendingRuns(context.Context) (int64, error)
 	listSupervisorRuns(context.Context, int, *SupervisorCursor) ([]SupervisorRun, error)
+
+	// Durable bash-job facts (sqlite_jobs.go, tenant schema v12). The tenant
+	// file owns the rows; convergeRunningBashJobs with a nil tenant is the
+	// explicit operator scan over every initialized tenant file.
+	createBashJob(context.Context, BashJob, int, int) error
+	finishBashJob(context.Context, uuid.UUID, uuid.UUID, BashJobFinish) (bool, error)
+	updateBashJobProgress(context.Context, uuid.UUID, uuid.UUID, string, string, string, string, int64, int64, bool) (bool, error)
+	getBashJob(context.Context, uuid.UUID, uuid.UUID) (BashJob, error)
+	listBashJobs(context.Context, uuid.UUID, string, int) ([]BashJob, error)
+	runningBashJobsBySession(context.Context, uuid.UUID, uuid.UUID) ([]BashJob, error)
+	convergeRunningBashJobs(context.Context, *uuid.UUID, string, string) ([]BashJob, error)
+	sessionActive(context.Context, uuid.UUID, uuid.UUID) (bool, error)
 }

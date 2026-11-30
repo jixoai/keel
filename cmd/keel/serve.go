@@ -347,16 +347,11 @@ func ensureBuiltinGroupsSerialized(ctx context.Context, st *store.Store, tenantI
 }
 
 // rejectUnimplementedServeConfig fails closed for layered config this build
-// cannot honor. The actual module/plugin wiring lands with the merged
-// config/storage branch.
+// cannot honor. Core, identity and placement are assembled by this graph;
+// board/superagent namespaces, project roots, static plugins and MCP tokens are
+// wired by the lite-modules slice.
 func rejectUnimplementedServeConfig(opts serveOptions) error {
 	var enabled []string
-	if opts.Modules.Identity {
-		enabled = append(enabled, "modules.identity")
-	}
-	if opts.Modules.Placement {
-		enabled = append(enabled, "modules.placement")
-	}
 	if opts.Modules.Board.Enabled {
 		enabled = append(enabled, "modules.board")
 	}
@@ -377,7 +372,7 @@ func rejectUnimplementedServeConfig(opts serveOptions) error {
 	if len(enabled) == 0 {
 		return nil
 	}
-	return fmt.Errorf("%w: %s; module/plugin/root wiring lands with the merged config/storage branch",
+	return fmt.Errorf("%w: %s; module/plugin/root wiring lands with the lite-modules slice",
 		ErrNotImplementedInBuild, strings.Join(enabled, ", "))
 }
 
@@ -421,12 +416,6 @@ func runServe(parent context.Context, opts serveOptions) error {
 	}
 	if err := rejectUnimplementedServeConfig(opts); err != nil {
 		return err
-	}
-	// The current serve graph is PostgreSQL-only. Refuse a SQLite selection
-	// before any store is opened, so a deployment never builds a half graph.
-	if opts.Backend == store.BackendSQLite ||
-		strings.HasPrefix(strings.ToLower(strings.TrimSpace(opts.DSN)), "sqlite:") {
-		return fmt.Errorf("serve storage backend: %w", store.ErrBackendUnsupported)
 	}
 	secretKey, err := ensureAuthSecret(opts.AuthMode, log)
 	if err != nil {
@@ -487,11 +476,14 @@ func runServe(parent context.Context, opts serveOptions) error {
 		return fmt.Errorf("open store: %w", err)
 	}
 	closers = append(closers, st.Close)
-	// The serve graph still constructs PostgreSQL-only components (kernel,
-	// placement, notify, board mounts). Refuse any non-PG backend before those
-	// are built; a nil pool must be a typed startup error, not a panic.
-	if err := st.RequirePostgres(); err != nil {
-		return fmt.Errorf("serve storage backend: %w", err)
+	// The graph is assembled per dialect below: PostgreSQL keeps its pgx-backed
+	// components; the lite build uses the SQLite kernel log store, the
+	// tenant-file placement store and the in-process SSE bus. Board and
+	// superagent own their namespaces and are rejected by the module gate until
+	// the lite-modules slice wires them.
+	backend := st.Backend()
+	if backend != store.BackendPostgres && backend != store.BackendSQLite {
+		return fmt.Errorf("serve storage backend: unsupported backend %q", backend)
 	}
 	if opts.AuthMode.usesLocalAdmin() {
 		localAdmin, err := ensureLocalIdentity(ctx, st, opts.TenantID, log)
@@ -582,7 +574,12 @@ func runServe(parent context.Context, opts serveOptions) error {
 	closers = append(closers, bashManager.Close)
 	opts.Bash = bashManager
 
-	kernelLog, err := kernel.NewPG(ctx, st.ControlDB(), kernel.WithBlobRefs(st))
+	var kernelLog kernel.LogStore
+	if backend == store.BackendSQLite {
+		kernelLog, err = newSQLiteKernel(st)
+	} else {
+		kernelLog, err = kernel.NewPG(ctx, st.ControlDB(), kernel.WithBlobRefs(st))
+	}
 	if err != nil {
 		return fmt.Errorf("kernel migrate: %w", err)
 	}
@@ -607,14 +604,28 @@ func runServe(parent context.Context, opts serveOptions) error {
 	// The harness admission gate is part of the boot contract: without it a run
 	// would only consume the process-local worker semaphore and the group /
 	// tenant durable quota would not exist. A misconfigured gate fails the boot.
-	placementRT, err := newPlacementRuntime(st, limits, kern, runtimeID(), log)
-	if err != nil {
-		return fmt.Errorf("placement admission gate: %w", err)
+	// modules.placement=false keeps the raw kernel as the admission edge and
+	// assembles no placement store.
+	var (
+		admissionEdge kernel.Committer = kern
+		placementGate *placement.Gate
+		settlements   agent.SettlementObserver
+	)
+	if opts.Modules.Placement {
+		placementRT, err := newPlacementRuntime(st, limits, kern, runtimeID(), log)
+		if err != nil {
+			return fmt.Errorf("placement admission gate: %w", err)
+		}
+		// Crash recovery for the placement queue: a queued run whose promotion was
+		// lost with a previous process is promoted by this sweep (the settlement and
+		// release paths handle the in-process cases).
+		go placementwiring.RunQueueSweeper(ctx, placementRT, log)
+		admissionEdge = placementRT.Edge
+		placementGate = placementRT.Gate
+		settlements = placementRT.Gate
+	} else {
+		log.Warn("placement module disabled: runs are admitted without a durable placement gate")
 	}
-	// Crash recovery for the placement queue: a queued run whose promotion was
-	// lost with a previous process is promoted by this sweep (the settlement and
-	// release paths handle the in-process cases).
-	go placementwiring.RunQueueSweeper(ctx, placementRT, log)
 
 	// The task log is a harness service, not a plugin: its attribution gate must
 	// keep working when keel.tasks is disabled. The plugin only supplies the
@@ -748,7 +759,7 @@ func runServe(parent context.Context, opts serveOptions) error {
 	// be served at all (deleted secret, unset environment variable): a settings
 	// row must not be able to brick the next boot.
 	var overrideRevision int64
-	if opts.TenantID != uuid.Nil {
+	if opts.TenantID != uuid.Nil && backend == store.BackendPostgres {
 		document, revision, _, found, err := st.GetModelSettings(ctx, opts.TenantID)
 		if err != nil {
 			return fmt.Errorf("load stored model settings: %w", err)
@@ -758,6 +769,11 @@ func runServe(parent context.Context, opts serveOptions) error {
 			tenantCfg.Models = document
 			overrideRevision = revision
 		}
+	} else if opts.TenantID != uuid.Nil {
+		// The SQLite core graph has no model_settings ledger yet; the deployment
+		// document (KEEL_MODELS_CONFIG / the stored tenant config) stays the
+		// source, and the settings override routes answer 501 (nil store below).
+		log.Info("stored model settings override unavailable on this storage backend")
 	}
 	// The config.toml file is loaded once at startup and fails closed: an
 	// unreadable or invalid document stops the process instead of leaving a
@@ -964,8 +980,9 @@ func runServe(parent context.Context, opts serveOptions) error {
 		// removes the file setting falls back to the stored/boot document.
 		CapturePolicy: newRunCaptureResolver(st, captureDefaults, opts.Workspace, configFile),
 		// A settled attempt frees a placement slot: the gate promotes the FIFO
-		// queue head and records the observed duration for the ETA.
-		Settlements: placementRT.Gate,
+		// queue head and records the observed duration for the ETA. A disabled
+		// placement module leaves the observer nil.
+		Settlements: settlements,
 		Seams: servicehost.Seams{
 			// The run loop keeps the raw kernel: its read-marker/checkpoint
 			// capabilities are derived from the concrete committer, and the
@@ -1246,7 +1263,7 @@ func runServe(parent context.Context, opts serveOptions) error {
 		}
 	}
 
-	product, err := newProductLayer(ctx, st, kern, placementRT.Edge, placementRT.Gate, rt, hooks, runControl, partials, taskLog, opts, secretBox, secretReason,
+	product, err := newProductLayer(ctx, st, kern, admissionEdge, placementGate, rt, hooks, runControl, partials, taskLog, opts, secretBox, secretReason,
 		accessBridge, mcpApps, mcpAppsSandboxOrigin, hostTheme, edge, uploadLimit, mcpMetrics, mrtr,
 		newManualCompactor(rt.Binding(), st, kern, log), sessionPolicies, boardSurface, log)
 	if err != nil {
@@ -1299,8 +1316,8 @@ func runServe(parent context.Context, opts serveOptions) error {
 	api := httpapi.New(httpapi.Config{
 		Store:     st,
 		Hub:       hub,
-		Edge:      placementRT.Edge,
-		Placement: placementRT.Gate,
+		Edge:      admissionEdge,
+		Placement: placementGate,
 		Events:    rt.Projection(),
 		Blobs:     blobReader,
 		Uploader:  blobUploader,
@@ -1898,7 +1915,18 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 	supervisor = activeSupervisor(servicePlugins, supervisor)
 	opts.SuperagentWorkerTools.set(supervisor)
 
-	surface, err := newPluginSurface(ctx, rt, st, opts, accessBridge, hooks, triggers, decisions, approvals, notifications, subagents, partials, taskLog, tenantSecretLookup(st, secretBox, opts.TenantID, log), log)
+	// The plugin inventory (`plugins`) is a PostgreSQL ledger in this slice. A
+	// SQLite deployment keeps the manager's inventory in memory: bundled
+	// plugins still load and the API still answers, but an installed/disabled
+	// state does not survive a restart. The plugin state/config/dependency rows
+	// used by the runtime remain on the tenant file.
+	var pluginPersistence harnessext.PluginPersistence
+	if st.Backend() == store.BackendPostgres {
+		pluginPersistence = st
+	} else {
+		log.Warn("plugin inventory persistence is unavailable on this storage backend; plugin state is process-local")
+	}
+	surface, err := newPluginSurface(ctx, rt, pluginPersistence, opts, accessBridge, hooks, triggers, decisions, approvals, notifications, subagents, partials, taskLog, tenantSecretLookup(st, secretBox, opts.TenantID, log), log)
 	if err != nil {
 		return nil, err
 	}
@@ -1972,6 +2000,24 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 	// The superagent -> board mirror and command bridge attach in serve, after
 	// the board surface exists. The service stays on the product layer so the
 	// wiring does not reach back into this function's locals.
+	// The identity management surface is assembled only when modules.identity
+	// is enabled; core auth and the access bridge stay on the same store. A
+	// disabled module answers 503 on its routes instead of pretending to be
+	// wired, and it opens no additional storage.
+	var identitySurface *store.Store
+	if opts.Modules.Identity {
+		identitySurface = st
+	} else {
+		log.Warn("identity module disabled: /v1/accounts, /v1/bots and the grant surface are not mounted")
+	}
+	// Stored model settings are a PostgreSQL ledger in this slice. A SQLite
+	// deployment serves the deployment document and answers 501 on the settings
+	// override routes (nil store), instead of handing a PostgreSQL query to the
+	// control file.
+	var modelSettingsStore harnessapi.ModelSettingsStore
+	if st.Backend() == store.BackendPostgres {
+		modelSettingsStore = st
+	}
 	api := harnessapi.New(harnessapi.Config{
 		Sessions: harnessapi.NewPGSessionLister(st),
 		// Manual compaction and the session policy surface (change
@@ -1983,7 +2029,7 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 		// Identity/access surface (change keel-bot-identity-access, A4.1): the
 		// same store and authorizer the auth middleware uses. A bot invoke/start
 		// creates an owned session and commits the turn through the one starter.
-		Identity:        st,
+		Identity:        identitySurface,
 		Access:          accessBridge,
 		StartBotSession: newBotSessionStarter(st, starter),
 		// A Bot's Harness tool list is a whitelist of tools the deployment
@@ -2092,7 +2138,7 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 			}
 			return modelSeam
 		},
-		ModelSettingsStore:   st,
+		ModelSettingsStore:   modelSettingsStore,
 		ModelSettingsRuntime: modelSeam,
 		// A provider test is one minimal upstream request through the same
 		// credential resolution an attempt uses; the CLI never sees the value.
@@ -2425,7 +2471,15 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 	// its environment. The listener is loopback-only and its audit sink writes
 	// to the real plugin_audit store. Ownership transfers to the product layer
 	// on a successful return; any error below closes it here.
+	//
+	// The callback's audit sink is the durable plugin inventory; without it the
+	// seam is unarmed (a trusted sidecar tool refuses activation) rather than
+	// serving an unauditable identity.
 	trusted := newTrustedContextWiring(opts, accessBridge, log)
+	if trusted != nil && persistence == nil {
+		log.Warn("plugin trusted context is unarmed: no durable plugin audit store is wired")
+		trusted = nil
+	}
 	var callback *pluginContextCallback
 	hostEnv := map[string]string{}
 	if trusted != nil {

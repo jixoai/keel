@@ -2,8 +2,9 @@
 
 package main
 
-// The serve/admin graphs are still PostgreSQL-only. A SQLite DSN must fail
-// typed at startup instead of reaching the pgx-only components with a nil pool.
+// The serve graph now assembles the SQLite core profile (see
+// serve_lite_e2e_test.go). The admin/operator commands remain PostgreSQL-only:
+// a SQLite selection must fail typed instead of reaching pgx-only SQL.
 
 import (
 	"context"
@@ -18,19 +19,6 @@ import (
 	"github.com/jixoai/keel/internal/handoff"
 	"github.com/jixoai/keel/internal/store"
 )
-
-func TestServeRejectsSQLiteDSN(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "control.db")
-	err := runServe(context.Background(), serveOptions{
-		DSN:      "sqlite:" + path,
-		Addr:     "127.0.0.1:0",
-		AuthMode: authModeOff,
-		Insecure: true,
-	})
-	if !errors.Is(err, store.ErrBackendUnsupported) {
-		t.Fatalf("runServe(SQLite) = %v, want ErrBackendUnsupported", err)
-	}
-}
 
 func TestAdminRejectsSQLiteDSN(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "control.db")

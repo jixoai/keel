@@ -320,10 +320,6 @@ func preflightProjectOptions(opts serveOptions) error {
 	if strings.TrimSpace(opts.DSN) == "" {
 		return fmt.Errorf("%w: storage is not configured", errDeterministicProject)
 	}
-	if opts.Backend == store.BackendSQLite ||
-		strings.HasPrefix(strings.ToLower(strings.TrimSpace(opts.DSN)), "sqlite:") {
-		return fmt.Errorf("serve storage backend: %w", store.ErrBackendUnsupported)
-	}
 	if _, _, err := net.SplitHostPort(opts.Addr); err != nil {
 		return fmt.Errorf("%w: server.addr %q is invalid", errDeterministicProject, opts.Addr)
 	}
@@ -354,8 +350,10 @@ func preflightProjectOptions(opts serveOptions) error {
 		}
 	}
 	// Never echo the DSN (it may carry a password).
-	if _, err := pgxpool.ParseConfig(opts.DSN); err != nil {
-		return fmt.Errorf("%w: storage.dsn_env is not a valid PostgreSQL DSN", errDeterministicProject)
+	if opts.Backend != store.BackendSQLite {
+		if _, err := pgxpool.ParseConfig(opts.DSN); err != nil {
+			return fmt.Errorf("%w: storage.dsn_env is not a valid PostgreSQL DSN", errDeterministicProject)
+		}
 	}
 	return nil
 }

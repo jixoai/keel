@@ -297,6 +297,10 @@ func defaultConfig() Config {
 		Version: FormatVersion,
 		Daemon:  DaemonConfig{Restart: RestartOnFailure},
 		Server:  ServerConfig{Auth: AuthRequired},
+		// Identity and placement are core modules: they are assembled unless a
+		// project explicitly disables them. A project without a [modules] table
+		// therefore keeps the historical serve graph unchanged.
+		Modules: ModulesConfig{Identity: true, Placement: true},
 	}
 }
 
