@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -697,10 +698,9 @@ func TestSQLiteUnwiredStoreFailsClosed(t *testing.T) {
 }
 
 // TestSQLitePlacementTablesAreTenantScoped guards the tenant_id predicate in
-// every placement statement: the SQL filters the routing tenant even when the
-// file happens to contain a row with another tenant_id (a mislabeled row is a
-// writer bug, but the read must still fail closed). The file boundary remains
-// the primary isolation; this pins the second line.
+// placement reads and the database tenant guard on writes. A row labelled with
+// another tenant is now rejected by the guard before it can exist; the reads
+// still filter the routing tenant as the second line.
 func TestSQLitePlacementTablesAreTenantScoped(t *testing.T) {
 	st := openSQLitePlacementStore(t, sqlitePlacementPath(t))
 	svc := sqliteService(t, st, 0)
@@ -709,9 +709,15 @@ func TestSQLitePlacementTablesAreTenantScoped(t *testing.T) {
 	group := mustGroup(t, svc, tenant, "lite-scoped", 1)
 	other := uuid.New()
 	mislabeledGroup := uuid.New()
-	sqliteTenantExec(t, st, tenant,
-		`INSERT INTO groups (tenant_id, group_id, name) VALUES ($1, $2, 'mislabeled')`,
-		other.String(), mislabeledGroup.String())
+	err := st.TenantTransaction(ctx, tenant, func(tx storage.Tx) error {
+		_, err := tx.Exec(ctx,
+			`INSERT INTO groups (tenant_id, group_id, name) VALUES ($1, $2, 'mislabeled')`,
+			other.String(), mislabeledGroup.String())
+		return err
+	})
+	if err == nil || !strings.Contains(err.Error(), "tenant guard") {
+		t.Fatalf("cross-tenant group insert = %v, want tenant guard rejection", err)
+	}
 	groups, err := svc.ListGroups(ctx, tenant)
 	if err != nil {
 		t.Fatalf("list groups: %v", err)
@@ -725,7 +731,7 @@ func TestSQLitePlacementTablesAreTenantScoped(t *testing.T) {
 		t.Fatalf("groups = %+v, want only %s", groups, group.GroupID)
 	}
 	if _, err := svc.GetGroup(ctx, tenant, mislabeledGroup); !errors.Is(err, ErrGroupNotFound) {
-		t.Fatalf("tenant predicate did not hide the mislabeled group: %v", err)
+		t.Fatalf("tenant predicate did not hide the rejected group: %v", err)
 	}
 }
 
