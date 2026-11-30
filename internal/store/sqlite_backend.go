@@ -70,6 +70,8 @@
 //	  Auth-session and bot-key lookups scan the initialized tenant catalog
 //	  because the credential is presented before its tenant is known.
 //	GetTenantQuota / SetTenantQuota                                (control)
+//	Placement admission/promotion (internal/placement)              (tenant)
+//	  placement.NewSQLiteStore runs its tenant-file SQL over this router.
 //	Migrate / CheckReady                                           (control)
 //
 // Everything else (in-transaction blob references via the Store API
