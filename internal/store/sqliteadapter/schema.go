@@ -70,7 +70,7 @@ var controlSpec = schemaSpec{
 var tenantSpec = schemaSpec{
 	name:          "tenant",
 	applicationID: 0x4B454C54, // "KELT"
-	version:       6,
+	version:       7,
 	migrations: []migration{
 		{version: 1, statements: tenantSchemaV1},
 		{version: 2, statements: tenantSchemaV2},
@@ -78,6 +78,7 @@ var tenantSpec = schemaSpec{
 		{version: 4, statements: tenantSchemaV4},
 		{version: 5, statements: tenantSchemaV5},
 		{version: 6, statements: tenantSchemaV6},
+		{version: 7, statements: tenantSchemaV7},
 	},
 	requiredTables: []string{
 		"schema_migrations",
@@ -737,4 +738,43 @@ var tenantSchemaV6 = []string{
 	`CREATE INDEX notifications_due
 		ON notifications (tenant_id, deadline)
 		WHERE status <> 'consumed' AND push_attempted_at IS NULL`,
+}
+
+// tenantSchemaV7 adds the kernel core-session-log reads to the tenant file.
+//
+// The contract kernel's SessionTxn reads the session row once, under the
+// transaction that serializes sequence allocation, and answers Lease,
+// ExternalState and the next sequence from that row. PostgreSQL keeps these
+// columns in internal/store/schema.sql (state_owner, external_status) and the
+// kernel's additive schema/0001-0003 (owner, owner_epoch, lease_until); the
+// SQLite tenant file carried only state_owner until now.
+//
+//   - external_status: the external-session lifecycle mark (” for a native
+//     session). It is NOT NULL with an empty default so every existing row
+//     reads as native without a data rewrite.
+//   - owner / owner_epoch / lease_until: the fencing authority read by
+//     SessionTxn.Lease. This slice adds the columns for an exact row read but
+//     does not implement Claim/Renew/Finish/Release; those methods stay typed
+//     ErrUnsupported, and a fresh row therefore reads as "no live lease".
+//   - events_assistant_scan mirrors PostgreSQL kernel migration 0002: the
+//     partial index makes FindToolCall's newest-match walk step only over
+//     assistant messages. The json_each probe still filters the payload; the
+//     index bounds the candidate window without a PostgreSQL jsonb GIN
+//     equivalent (SQLite has no JSON index operator class).
+//
+// The ALTER statements append nullable/defaulted columns, so a v6 file keeps
+// every row and every value. CREATE INDEX without IF NOT EXISTS follows the
+// v3-v6 convention: an ad-hoc index with this name is refused, not adopted.
+var tenantSchemaV7 = []string{
+	`ALTER TABLE sessions ADD COLUMN external_status TEXT NOT NULL DEFAULT ''`,
+
+	`ALTER TABLE sessions ADD COLUMN owner TEXT`,
+
+	`ALTER TABLE sessions ADD COLUMN owner_epoch INTEGER NOT NULL DEFAULT 0`,
+
+	`ALTER TABLE sessions ADD COLUMN lease_until INTEGER`,
+
+	`CREATE INDEX events_assistant_scan
+		ON events (tenant_id, session_id, seq DESC)
+		WHERE kind = 'assistant.message'`,
 }

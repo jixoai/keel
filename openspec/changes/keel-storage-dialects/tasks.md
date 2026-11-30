@@ -928,6 +928,52 @@
       the owner-bot path.
 - [ ] 3.4 `keel serve --store sqlite` smoke: no PostgreSQL, readiness, session,
       event, board task, restart, cross-tenant tests.
+      **Progress (kernel core session log, feat/kernel-sqlite-core, base
+      `36832ba0`):** the kernel's core `LogStore` seam now has a SQLite
+      implementation, and the store has the transaction handle the seam needs.
+      New API: `store.BeginTenantTransaction` returns a
+      `*store.TenantTransaction` (one `BEGIN IMMEDIATE` on exactly one tenant
+      file; `Query`/`QueryRow`/`Exec`, idempotent `Commit`/`Rollback`, `Close`
+      releases the tenant-pool reference exactly once; nil tenant
+      `ErrNoTenantScope`, unknown tenant `ErrNoTenant`, use-after-close
+      `ErrTenantTransactionClosed`); `store.TenantRead` is the
+      non-transactional WAL read handle so Lookup/LoadEvents do not take the
+      writer lock; both fail `ErrUnsupported` on the PostgreSQL/untagged path.
+      `kernel.NewSQLite(*store.Store)` (`-tags sqlite`) supports BeginSession
+      (session row read; Lease/ExternalState from that row), SessionTxn
+      Append/Dedupe/FindToolCall/Commit/Rollback, LoadEvents,
+      SaveCheckpoint/LoadCheckpoint/CheckpointByRequest, FindDedupe and
+      SessionExists. Tenant schema v7 appends `external_status`, `owner`,
+      `owner_epoch`, `lease_until` and the partial `events_assistant_scan`
+      index (the adapter pins a v6 → v7 upgrade in `schema_v7_test.go`:
+      existing rows and `next_seq` survive, the columns read as native/no-lease
+      defaults, and the index exists). ClaimLease/ClaimScope/RenewLease/FinishLease/ReleaseLease/
+      FindLease, checkpoint/request pruning, every compaction-task method and
+      AddBlobRefs (non-empty) return typed `storage.ErrUnsupported`; the
+      append intentionally omits PostgreSQL's edge user.message run wake.
+      3.4 stays unchecked: what remains is the fenced lease authority and run
+      pins (Claim/Renew/Finish/Release/FindLease), the append run wake,
+      placement/admission/promotion, the SQLite blob-ref projection, and the
+      actual `keel serve --store sqlite` graph (readiness + session/event/board
+      + restart + cross-tenant smoke). Evidence (base `36832ba0` unless noted):
+      `gofmt -l .` empty; `go vet ./...` and `go vet -tags sqlite ./...` clean;
+      `go build ./...` and `go build -tags sqlite ./...` OK; default deps link
+      0 modernc.org/sqlite, `-tags sqlite` links 3. `env -u KEEL_TEST_DSN go
+      test -tags sqlite -count=1 ./internal/kernel ./internal/store/...` →
+      kernel 1.818s, store 3.117s, sqliteadapter 0.875s, storage 0.169s;
+      `KEEL_TEST_DSN=postgres://kzf@localhost:5432/keel_v06_test?sslmode=disable
+      go test -p 1 -count=1 ./internal/kernel ./internal/store/...` → kernel
+      19.401s, store 8.976s, sqliteadapter 0.875s (PG kernel suite stays
+      green); `go test -race -count=10 -tags sqlite ./internal/kernel -run
+      'TestSQLiteLog|TestNewSQLite'` → 21.672s, `./internal/store -run
+      'TestSQLiteTenantTransaction|TestSQLiteTenantRead|TestTenantHandle'` →
+      6.674s, `./internal/store/sqliteadapter -run 'TestTenantSchema|TestOpen'`
+      → 13.810s; `env -u KEEL_TEST_DSN go test -count=1 ./...` → exit 0;
+      `openspec validate keel-storage-dialects --strict` → valid (the
+      repository-wide `--all --strict` still reports the pre-existing,
+      unrelated `plugin-trusted-context` failure); `git diff --check` → exit 0;
+      `./scripts/binary-size.sh --base 36832ba0 --budget-kb 4096` → keel
+      linux/amd64 +8 KiB, arm64 +0; runtime linux/amd64 +12 KiB, arm64 +0; OK.
 - [ ] 3.5 Record process RSS and document the lightweight profile limits.
 - [ ] 3.6 Kernel-only restart benchmark: control DB open/version check + HTTP
       listen ≤1s with DB/gateway/sidecars staying up; MCP/skill/plugin

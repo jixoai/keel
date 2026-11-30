@@ -11,8 +11,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/jixoai/keel/internal/handoff"
-	"github.com/jixoai/keel/internal/kernel"
 	"github.com/jixoai/keel/internal/store/pgadapter"
 )
 
@@ -32,21 +30,8 @@ func readyTestStore(t *testing.T) *Store {
 	// the same, so `go test ./internal/store` on a fresh database is not racy
 	// against whichever package migrates first. (The handoff tables are applied
 	// only by the readiness tests; see applyHandoffSchema.)
-	if _, err := kernel.NewPG(context.Background(), st.ControlDB()); err != nil {
-		t.Fatalf("apply kernel migration: %v", err)
-	}
+	applyKernelSchema(t, st)
 	return st
-}
-
-// applyHandoffSchema applies the handoff audit migration (runtime_instances +
-// handoffs), which cmd/runtime runs at boot after store/kernel. Only readiness
-// tests need it; keeping it out of readyTestStore avoids adding two DDL
-// statements (and their table locks) to every store test.
-func applyHandoffSchema(t *testing.T, st *Store) {
-	t.Helper()
-	if _, err := handoff.NewRegistry(context.Background(), st.ControlDB(), handoff.DialectPostgres, true); err != nil {
-		t.Fatalf("apply handoff migration: %v", err)
-	}
 }
 
 func TestCheckReady(t *testing.T) {

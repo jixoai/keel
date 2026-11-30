@@ -172,6 +172,41 @@ func (b *sqliteBackend) tenantScoped(ctx context.Context, tenantID uuid.UUID, fn
 	return nil
 }
 
+// beginTenantTransaction is the multi-call form of tenantScoped: the caller
+// owns Commit/Rollback and must Close the handle when done. The file is
+// resolved (and initialized on first use) before Begin, so an unknown tenant
+// fails closed without a transaction.
+func (b *sqliteBackend) beginTenantTransaction(ctx context.Context, tenantID uuid.UUID) (*TenantTransaction, error) {
+	if tenantID == uuid.Nil {
+		return nil, ErrNoTenantScope
+	}
+	db, release, err := b.tenantDB(ctx, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	tx, err := db.Begin(ctx)
+	if err != nil {
+		release()
+		return nil, fmt.Errorf("store: begin tenant transaction: %w", err)
+	}
+	return newTenantTransaction(tx, tenantID, release), nil
+}
+
+// tenantRead runs fn on the tenant file without a transaction or the SQLite
+// writer lock. The callback only sees the read surface; the reference is
+// released when fn returns.
+func (b *sqliteBackend) tenantRead(ctx context.Context, tenantID uuid.UUID, fn func(TenantQuerier) error) error {
+	if tenantID == uuid.Nil {
+		return ErrNoTenantScope
+	}
+	db, release, err := b.tenantDB(ctx, tenantID)
+	if err != nil {
+		return err
+	}
+	defer release()
+	return fn(db)
+}
+
 // --- tenants (control database) -------------------------------------------
 
 func (b *sqliteBackend) createTenantReport(ctx context.Context, tenantID uuid.UUID, name string) (bool, error) {

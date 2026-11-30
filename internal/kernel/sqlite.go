@@ -1,0 +1,709 @@
+//go:build sqlite
+
+package kernel
+
+// SQLiteStore is the SQLite implementation of the kernel's CORE session-log
+// seam. It is the first kernel slice on the lite backend: the event log, the
+// session row, the checkpoint projection and the read paths needed to serve a
+// transcript. It deliberately does NOT implement leases, run placement,
+// compaction tasks or pruning; those methods return storage.ErrUnsupported
+// instead of a weaker success.
+//
+// Layout: the store is multi-file. The control database holds the tenant
+// catalog; a tenant's sessions/events/checkpoints live in that tenant's own
+// file. Every statement carries tenant_id and every transaction runs in
+// exactly one tenant file (store.BeginTenantTransaction), so a commit never
+// spans files.
+//
+// SessionTxn and the linearization point: store.TenantScoped is
+// callback-shaped, but a session transaction must stay live across reads and
+// an append. BeginSession therefore opens one store.TenantTransaction (one
+// BEGIN IMMEDIATE on the tenant file), reads the session row under it, and
+// returns a handle whose Commit/Rollback end that transaction. On SQLite the
+// database writer lock is the cross-process serialization point that
+// PostgreSQL's SELECT ... FOR UPDATE provides: two BeginSession calls on one
+// session serialize before either reads next_seq, so a sequence can never be
+// allocated twice and a reader never sees a gap.
+//
+// Supported: BeginSession (row read, LeaseState/ExternalState from that row),
+// SessionTxn Append/Dedupe/FindToolCall/Commit/Rollback, LoadEvents,
+// SaveCheckpoint/LoadCheckpoint/CheckpointByRequest, FindDedupe and
+// SessionExists.
+//
+// Unsupported (typed storage.ErrUnsupported): ClaimLease/ClaimScope/
+// RenewLease/FinishLease/ReleaseLease/FindLease, checkpoint and
+// checkpoint-request pruning, every compaction-task method, and AddBlobRefs.
+// The append also does NOT implement PostgreSQL's edge user.message run wake:
+// the run/queue slice is not part of this kernel log slice, so a SQLite commit
+// writes the log only. Do not read this as lite-serve or worker support.
+//
+// AddBlobRefs returns ErrUnsupported for a non-empty set rather than silently
+// dropping the projection: a committed event whose references were never
+// recorded would let the blob TTL sweeper collect a live image. An empty set is
+// a no-op (there is nothing to record).
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/jixoai/keel/internal/store"
+	"github.com/jixoai/keel/internal/store/storage"
+)
+
+// SQLiteStore implements LogStore over a SQLite-backed store.Store. All
+// supported methods run against one tenant file per operation; the store's
+// tenant routing and reference counting are the only way a file handle is
+// obtained.
+type SQLiteStore struct {
+	st *store.Store
+}
+
+var _ LogStore = (*SQLiteStore)(nil)
+
+// NewSQLite builds the SQLite log store over a store opened with
+// store.BackendSQLite (the `-tags sqlite` lite build). It fails closed for a
+// nil store or a PostgreSQL-backed store: the PostgreSQL kernel keeps PGStore,
+// and running SQLite SQL against PostgreSQL (or the control file against a
+// tenant query) is never an option.
+func NewSQLite(st *store.Store) (*SQLiteStore, error) {
+	if st == nil {
+		return nil, fmt.Errorf("kernel: SQLite log store requires a store")
+	}
+	if st.Backend() != store.BackendSQLite {
+		return nil, fmt.Errorf("kernel: SQLite log store requires the SQLite backend, got %q", st.Backend())
+	}
+	return &SQLiteStore{st: st}, nil
+}
+
+// sqliteUnsupported is the typed refusal for a method this slice does not
+// implement. Every such method returns it before reading or writing anything.
+func sqliteUnsupported(method string) error {
+	return fmt.Errorf("kernel: SQLite log store does not implement %s in this slice: %w", method, storage.ErrUnsupported)
+}
+
+// sqliteFail marks a transient storage failure so Kernel.Commit replays the
+// whole transaction; every other failure keeps its identity.
+func sqliteFail(err error) error {
+	if err == nil {
+		return nil
+	}
+	if isRetryableStorage(err) {
+		return markRetryable(err)
+	}
+	return err
+}
+
+// sqliteSessionNotFound is the indistinguishable answer for a missing session
+// and for another tenant's session.
+func sqliteSessionNotFound(tenantID, sessionID uuid.UUID) error {
+	return fmt.Errorf("kernel: session %s/%s: %w", tenantID, sessionID, ErrNotFound)
+}
+
+// sqliteTenantAbsent reports a tenant the store could not route (uncatalogued
+// or nil). A session under it cannot exist, so read paths treat it exactly like
+// a missing session instead of leaking the routing failure.
+func sqliteTenantAbsent(err error) bool {
+	return errors.Is(err, store.ErrNoTenant) || errors.Is(err, store.ErrNoTenantScope)
+}
+
+// BeginSession opens one BEGIN IMMEDIATE transaction on the tenant file and
+// reads the session row under it. The row read is the linearization point:
+// next_seq, the lease authority and the external marks all come from it, so
+// the transaction that authorizes an append is also the transaction that read
+// the facts the append decision used.
+func (s *SQLiteStore) BeginSession(ctx context.Context, tenantID, sessionID uuid.UUID) (SessionTxn, error) {
+	txn, err := s.st.BeginTenantTransaction(ctx, tenantID)
+	if err != nil {
+		if sqliteTenantAbsent(err) {
+			return nil, sqliteSessionNotFound(tenantID, sessionID)
+		}
+		return nil, fmt.Errorf("kernel: begin session: %w", sqliteFail(err))
+	}
+	var (
+		next           int64
+		stateOwner     string
+		externalStatus string
+		owner          string
+		ownerEpoch     int64
+		leaseUntil     sql.NullInt64
+		leaseLive      bool
+	)
+	nowMicros := time.Now().UnixMicro()
+	err = txn.QueryRow(ctx,
+		`SELECT next_seq,
+		        COALESCE(state_owner, 'keel'),
+		        COALESCE(external_status, ''),
+		        COALESCE(owner, ''),
+		        owner_epoch,
+		        lease_until,
+		        COALESCE(lease_until > $3, 0)
+		 FROM sessions
+		 WHERE tenant_id = $1 AND session_id = $2`,
+		tenantID.String(), sessionID.String(), nowMicros).
+		Scan(&next, &stateOwner, &externalStatus, &owner, &ownerEpoch, &leaseUntil, &leaseLive)
+	if errors.Is(err, storage.ErrNotFound) {
+		_ = txn.Rollback(ctx)
+		return nil, sqliteSessionNotFound(tenantID, sessionID)
+	}
+	if err != nil {
+		_ = txn.Rollback(ctx)
+		return nil, fmt.Errorf("kernel: lock session: %w", sqliteFail(err))
+	}
+	t := &sqliteTxn{
+		txn: txn, tenantID: tenantID, sessionID: sessionID, nextSeq: next,
+		stateOwner: stateOwner, externalStatus: externalStatus,
+		owner: owner, ownerEpoch: ownerEpoch,
+		leaseFound: owner != "" && leaseUntil.Valid, leaseLive: leaseLive,
+	}
+	if leaseUntil.Valid {
+		t.leaseUntil = time.UnixMicro(leaseUntil.Int64).UTC()
+	}
+	return t, nil
+}
+
+// sqliteTxn is one live session transaction on one tenant file. It holds
+// SQLite's writer lock from BeginSession until Commit/Rollback.
+type sqliteTxn struct {
+	txn        *store.TenantTransaction
+	tenantID   uuid.UUID
+	sessionID  uuid.UUID
+	nextSeq    int64
+	done       bool
+	stateOwner string
+	// externalStatus is the external lifecycle mark; "" for a native session.
+	externalStatus string
+	// The fencing authority as read by BeginSession. This slice has no lease
+	// mutations, so a fresh row reads as an empty, non-live lease; the fields
+	// are still returned exactly so a commit that requires a fence fails
+	// closed (ErrLeaseExpired) instead of pretending a claim exists.
+	owner      string
+	ownerEpoch int64
+	leaseUntil time.Time
+	leaseFound bool
+	leaseLive  bool
+}
+
+// Lease answers from the row BeginSession already read; no extra query and no
+// mutation. Found is true only when a lease record exists (owner and
+// lease_until are both set), matching the kernel contract and PGStore; Live is
+// true only when that lease has not expired.
+func (t *sqliteTxn) Lease(context.Context) (LeaseState, error) {
+	return LeaseState{
+		Found: t.leaseFound,
+		Live:  t.leaseLive,
+		Lease: Lease{
+			Scope: Scope{TenantID: t.tenantID, SessionID: t.sessionID},
+			Token: OwnerToken{Owner: t.owner, Epoch: t.ownerEpoch},
+			Until: t.leaseUntil,
+		},
+	}, nil
+}
+
+// ExternalState answers from the row BeginSession already read.
+func (t *sqliteTxn) ExternalState(context.Context) (ExternalState, error) {
+	return ExternalState{StateOwner: t.stateOwner, Status: t.externalStatus}, nil
+}
+
+// Dedupe looks up a committed event by its namespaced dedupe key inside the
+// session transaction.
+func (t *sqliteTxn) Dedupe(ctx context.Context, key string) (Event, bool, error) {
+	if key == "" {
+		return Event{}, false, nil
+	}
+	var ev Event
+	var payload []byte
+	err := t.txn.QueryRow(ctx,
+		`SELECT seq, kind, payload FROM events
+		 WHERE tenant_id = $1 AND session_id = $2 AND dedupe_key = $3`,
+		t.tenantID.String(), t.sessionID.String(), key).Scan(&ev.Seq, &ev.Kind, &payload)
+	if errors.Is(err, storage.ErrNotFound) {
+		return Event{}, false, nil
+	}
+	if err != nil {
+		return Event{}, false, fmt.Errorf("kernel: dedupe lookup: %w", sqliteFail(err))
+	}
+	ev.Payload = payload
+	return ev, true, nil
+}
+
+// FindToolCall locates the newest committed assistant message carrying the
+// tool call id. SQLite has no jsonb path index, so the partial
+// events_assistant_scan index (tenant schema v7) bounds the walk to assistant
+// messages and the correlated json_each probe filters the payload. The
+// newest-match rule and the malformed-payload tolerance match PGStore.
+func (t *sqliteTxn) FindToolCall(ctx context.Context, callID string) (ToolCallRef, bool, error) {
+	var (
+		seq     int64
+		payload []byte
+	)
+	err := t.txn.QueryRow(ctx,
+		`SELECT seq, payload FROM events
+		 WHERE tenant_id = $1 AND session_id = $2 AND kind = $3
+		   AND json_valid(payload)
+		   AND EXISTS (
+		       SELECT 1 FROM json_each(events.payload, '$.content') AS block
+		       WHERE json_extract(block.value, '$.type') = 'toolCall'
+		         AND json_extract(block.value, '$.id') = $4
+		   )
+		 ORDER BY seq DESC LIMIT 1`,
+		t.tenantID.String(), t.sessionID.String(), string(KindAssistantMessage), callID).Scan(&seq, &payload)
+	if errors.Is(err, storage.ErrNotFound) {
+		return ToolCallRef{}, false, nil
+	}
+	if err != nil {
+		return ToolCallRef{}, false, fmt.Errorf("kernel: tool call lookup: %w", sqliteFail(err))
+	}
+	calls, err := toolCallBlocks(payload)
+	if err != nil {
+		// A malformed payload cannot back a pairing decision; treat the call as
+		// absent instead of failing the commit on legacy-written data.
+		return ToolCallRef{}, false, nil
+	}
+	for _, c := range calls {
+		if c.ID == callID {
+			return ToolCallRef{ToolCallID: c.ID, ToolName: c.Name, Seq: seq}, true, nil
+		}
+	}
+	return ToolCallRef{}, false, nil
+}
+
+// Append allocates the next sequence, inserts the event and stages the
+// sessions.next_seq update in the open transaction. The sequence materializes
+// only on Commit; a rollback leaves no gap because both writes disappear.
+//
+// This slice writes the log only: PostgreSQL's edge user.message run wake is a
+// run/queue behavior, and the run/placement slice is not implemented here.
+func (t *sqliteTxn) Append(ctx context.Context, kind EventKind, payload json.RawMessage, dedupeKey string) (int64, error) {
+	seq := t.nextSeq
+	now := time.Now().UnixMicro()
+	if _, err := t.txn.Exec(ctx,
+		`UPDATE sessions SET next_seq = next_seq + 1, updated_at = $3
+		 WHERE tenant_id = $1 AND session_id = $2`,
+		t.tenantID.String(), t.sessionID.String(), now); err != nil {
+		return 0, fmt.Errorf("kernel: allocate seq: %w", sqliteFail(err))
+	}
+	if _, err := t.txn.Exec(ctx,
+		`INSERT INTO events (tenant_id, session_id, seq, kind, payload, dedupe_key, created_at)
+		 VALUES ($1, $2, $3, $4, $5, NULLIF($6, ''), $7)`,
+		t.tenantID.String(), t.sessionID.String(), seq, string(kind), string(payload), dedupeKey, now); err != nil {
+		return 0, fmt.Errorf("kernel: insert event: %w", sqliteFail(err))
+	}
+	t.nextSeq++
+	return seq, nil
+}
+
+// AddBlobRefs refuses a non-empty reference set: the SQLite subset does not
+// implement the in-transaction blob reference projection (AddRefTx needs
+// PostgreSQL's savepoint/row-lock race handling). Dropping the refs would let
+// the blob TTL sweeper collect a live image, so this fails closed before the
+// event commits. An empty set is a no-op.
+func (t *sqliteTxn) AddBlobRefs(_ context.Context, _ int64, blobIDs []uuid.UUID) error {
+	if len(blobIDs) == 0 {
+		return nil
+	}
+	return sqliteUnsupported("AddBlobRefs")
+}
+
+// Commit applies the staged append and releases the tenant-file reference.
+func (t *sqliteTxn) Commit(ctx context.Context) error {
+	if t.done {
+		return nil
+	}
+	t.done = true
+	if err := t.txn.Commit(ctx); err != nil {
+		return fmt.Errorf("kernel: commit event: %w", sqliteFail(err))
+	}
+	return nil
+}
+
+// Rollback discards the transaction. It is idempotent and a no-op after
+// Commit.
+func (t *sqliteTxn) Rollback(ctx context.Context) error {
+	if t.done {
+		return nil
+	}
+	t.done = true
+	return t.txn.Rollback(ctx)
+}
+
+// LoadEvents reads up to limit events with seq > afterSeq in order, without
+// taking the SQLite writer lock. An empty page is checked against the session
+// row, so a foreign or missing session answers ErrNotFound.
+func (s *SQLiteStore) LoadEvents(ctx context.Context, tenantID, sessionID uuid.UUID, afterSeq int64, limit int) ([]Event, error) {
+	if limit < 0 {
+		return nil, fmt.Errorf("kernel: load events: limit must be >= 0")
+	}
+	out := make([]Event, 0, limit)
+	err := s.st.TenantRead(ctx, tenantID, func(q store.TenantQuerier) error {
+		rows, err := q.Query(ctx,
+			`SELECT seq, kind, payload FROM events
+			 WHERE tenant_id = $1 AND session_id = $2 AND seq > $3
+			 ORDER BY seq LIMIT $4`,
+			tenantID.String(), sessionID.String(), afterSeq, limit)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var (
+				ev      Event
+				payload []byte
+			)
+			if err := rows.Scan(&ev.Seq, &ev.Kind, &payload); err != nil {
+				return err
+			}
+			ev.Payload = payload
+			out = append(out, ev)
+		}
+		return rows.Err()
+	})
+	if err != nil {
+		if sqliteTenantAbsent(err) {
+			return nil, sqliteSessionNotFound(tenantID, sessionID)
+		}
+		return nil, fmt.Errorf("kernel: load events: %w", sqliteFail(err))
+	}
+	if len(out) == 0 {
+		exists, existsErr := s.SessionExists(ctx, tenantID, sessionID)
+		if existsErr != nil {
+			return nil, existsErr
+		}
+		if !exists {
+			return nil, sqliteSessionNotFound(tenantID, sessionID)
+		}
+	}
+	return out, nil
+}
+
+// SaveCheckpoint upserts a compaction projection keyed by its upto_seq. The
+// summary hash is validated exactly like PGStore, a missing session answers
+// ErrNotFound, and a non-empty requestId is recorded in the independent
+// idempotency ledger. The event log is untouched.
+func (s *SQLiteStore) SaveCheckpoint(ctx context.Context, tenantID, sessionID uuid.UUID, rec CheckpointRecord) error {
+	summaryHash := CheckpointSummaryHash(rec.Summary)
+	if rec.SummaryHash == "" {
+		rec.SummaryHash = summaryHash
+	} else if rec.SummaryHash != summaryHash {
+		return fmt.Errorf("kernel: checkpoint summary hash does not match the summary")
+	}
+	txn, err := s.st.BeginTenantTransaction(ctx, tenantID)
+	if err != nil {
+		if sqliteTenantAbsent(err) {
+			return sqliteSessionNotFound(tenantID, sessionID)
+		}
+		return fmt.Errorf("kernel: save checkpoint: %w", sqliteFail(err))
+	}
+	defer func() { _ = txn.Close() }()
+
+	var exists int64
+	if err := txn.QueryRow(ctx,
+		`SELECT EXISTS (SELECT 1 FROM sessions WHERE tenant_id = $1 AND session_id = $2)`,
+		tenantID.String(), sessionID.String()).Scan(&exists); err != nil {
+		return fmt.Errorf("kernel: save checkpoint: %w", sqliteFail(err))
+	}
+	if exists == 0 {
+		return sqliteSessionNotFound(tenantID, sessionID)
+	}
+	now := time.Now().UnixMicro()
+	if _, err := txn.Exec(ctx,
+		`INSERT INTO checkpoints (tenant_id, session_id, upto_seq, kept_from_seq, summary,
+		                          tokens_before, tokens_after, policy_version, summary_hash,
+		                          request_id, created_at)
+		 VALUES ($1, $2, $3, NULLIF($4, 0), $5, $6, $7, $8, $9, NULLIF($10, ''), $11)
+		 ON CONFLICT (tenant_id, session_id, upto_seq) DO UPDATE SET
+		     summary = excluded.summary,
+		     summary_hash = excluded.summary_hash,
+		     kept_from_seq = COALESCE(excluded.kept_from_seq, checkpoints.kept_from_seq),
+		     tokens_before = CASE WHEN excluded.tokens_before <> 0 OR checkpoints.tokens_before = 0
+		                          THEN excluded.tokens_before ELSE checkpoints.tokens_before END,
+		     tokens_after = CASE WHEN excluded.tokens_after <> 0 OR checkpoints.tokens_after = 0
+		                         THEN excluded.tokens_after ELSE checkpoints.tokens_after END,
+		     policy_version = CASE WHEN excluded.policy_version <> '' THEN excluded.policy_version
+		                           ELSE checkpoints.policy_version END,
+		     request_id = COALESCE(excluded.request_id, checkpoints.request_id)`,
+		tenantID.String(), sessionID.String(), rec.UptoSeq, rec.KeptFromSeq, rec.Summary,
+		rec.TokensBefore, rec.TokensAfter, rec.PolicyVersion, rec.SummaryHash, rec.RequestID, now); err != nil {
+		return fmt.Errorf("kernel: save checkpoint: %w", sqliteFail(err))
+	}
+	if rec.RequestID != "" {
+		// The ledger copies the final projection row (the upsert may have kept
+		// an earlier tail anchor) and is independent of checkpoint pruning. A
+		// reused requestId for a different seq updates nothing and fails.
+		tag, err := txn.Exec(ctx,
+			`INSERT INTO checkpoint_requests
+			     (tenant_id, session_id, request_id, upto_seq, kept_from_seq, summary,
+			      summary_hash, tokens_before, tokens_after, policy_version, created_at)
+			 SELECT tenant_id, session_id, $3,
+			        upto_seq, COALESCE(kept_from_seq, 0), summary, summary_hash,
+			        tokens_before, tokens_after, policy_version, $5
+			   FROM checkpoints
+			  WHERE tenant_id = $1 AND session_id = $2 AND upto_seq = $4
+			 ON CONFLICT (tenant_id, session_id, request_id) DO UPDATE
+			 SET upto_seq = excluded.upto_seq,
+			     kept_from_seq = excluded.kept_from_seq,
+			     summary = excluded.summary,
+			     summary_hash = excluded.summary_hash,
+			     tokens_before = excluded.tokens_before,
+			     tokens_after = excluded.tokens_after,
+			     policy_version = excluded.policy_version
+			 WHERE checkpoint_requests.upto_seq = excluded.upto_seq`,
+			tenantID.String(), sessionID.String(), rec.RequestID, rec.UptoSeq, now)
+		if err != nil {
+			return fmt.Errorf("kernel: save checkpoint request: %w", sqliteFail(err))
+		}
+		if tag.RowsAffected() == 0 {
+			return fmt.Errorf("kernel: checkpoint requestId already produced a different checkpoint")
+		}
+	}
+	if err := txn.Commit(ctx); err != nil {
+		return fmt.Errorf("kernel: save checkpoint: %w", sqliteFail(err))
+	}
+	return nil
+}
+
+// LoadCheckpoint returns the newest projection with a recorded tail anchor.
+// A missing row answers found=false; a missing session answers ErrNotFound,
+// mirroring LoadEvents.
+func (s *SQLiteStore) LoadCheckpoint(ctx context.Context, tenantID, sessionID uuid.UUID) (Checkpoint, bool, error) {
+	var (
+		cp     Checkpoint
+		found  bool
+		rowErr error
+	)
+	err := s.st.TenantRead(ctx, tenantID, func(q store.TenantQuerier) error {
+		var (
+			tokensBefore, tokensAfter int64
+			createdAt                 int64
+		)
+		rowErr = q.QueryRow(ctx,
+			`SELECT upto_seq, COALESCE(kept_from_seq, 0), summary,
+			        tokens_before, tokens_after, policy_version, summary_hash,
+			        COALESCE(request_id, ''), created_at
+			 FROM checkpoints
+			 WHERE tenant_id = $1 AND session_id = $2 AND kept_from_seq IS NOT NULL
+			 ORDER BY upto_seq DESC LIMIT 1`,
+			tenantID.String(), sessionID.String()).
+			Scan(&cp.UptoSeq, &cp.KeptFromSeq, &cp.Summary, &tokensBefore, &tokensAfter,
+				&cp.PolicyVersion, &cp.SummaryHash, &cp.RequestID, &createdAt)
+		if errors.Is(rowErr, storage.ErrNotFound) {
+			rowErr = nil
+			return nil
+		}
+		if rowErr != nil {
+			return rowErr
+		}
+		cp.TokensBefore = int(tokensBefore)
+		cp.TokensAfter = int(tokensAfter)
+		cp.CreatedAt = time.UnixMicro(createdAt).UTC()
+		found = true
+		return nil
+	})
+	if err != nil {
+		if sqliteTenantAbsent(err) {
+			return Checkpoint{}, false, sqliteSessionNotFound(tenantID, sessionID)
+		}
+		return Checkpoint{}, false, fmt.Errorf("kernel: load checkpoint: %w", sqliteFail(err))
+	}
+	if !found {
+		exists, existsErr := s.SessionExists(ctx, tenantID, sessionID)
+		if existsErr != nil {
+			return Checkpoint{}, false, existsErr
+		}
+		if !exists {
+			return Checkpoint{}, false, sqliteSessionNotFound(tenantID, sessionID)
+		}
+		return Checkpoint{}, false, nil
+	}
+	return cp, true, nil
+}
+
+// CheckpointByRequest resolves a manual-compaction requestId to the projection
+// its earlier call produced. A missing session answers ErrNotFound.
+func (s *SQLiteStore) CheckpointByRequest(ctx context.Context, tenantID, sessionID uuid.UUID, requestID string) (Checkpoint, bool, error) {
+	var (
+		cp     Checkpoint
+		found  bool
+		rowErr error
+	)
+	err := s.st.TenantRead(ctx, tenantID, func(q store.TenantQuerier) error {
+		var (
+			tokensBefore, tokensAfter int64
+			createdAt                 int64
+		)
+		rowErr = q.QueryRow(ctx,
+			`SELECT upto_seq, kept_from_seq, summary,
+			        tokens_before, tokens_after, policy_version, summary_hash,
+			        request_id, created_at
+			 FROM checkpoint_requests
+			 WHERE tenant_id = $1 AND session_id = $2 AND request_id = $3`,
+			tenantID.String(), sessionID.String(), requestID).
+			Scan(&cp.UptoSeq, &cp.KeptFromSeq, &cp.Summary, &tokensBefore, &tokensAfter,
+				&cp.PolicyVersion, &cp.SummaryHash, &cp.RequestID, &createdAt)
+		if errors.Is(rowErr, storage.ErrNotFound) {
+			rowErr = nil
+			return nil
+		}
+		if rowErr != nil {
+			return rowErr
+		}
+		cp.TokensBefore = int(tokensBefore)
+		cp.TokensAfter = int(tokensAfter)
+		cp.CreatedAt = time.UnixMicro(createdAt).UTC()
+		found = true
+		return nil
+	})
+	if err != nil {
+		if sqliteTenantAbsent(err) {
+			return Checkpoint{}, false, sqliteSessionNotFound(tenantID, sessionID)
+		}
+		return Checkpoint{}, false, fmt.Errorf("kernel: checkpoint by request: %w", sqliteFail(err))
+	}
+	if !found {
+		exists, existsErr := s.SessionExists(ctx, tenantID, sessionID)
+		if existsErr != nil {
+			return Checkpoint{}, false, existsErr
+		}
+		if !exists {
+			return Checkpoint{}, false, sqliteSessionNotFound(tenantID, sessionID)
+		}
+		return Checkpoint{}, false, nil
+	}
+	return cp, true, nil
+}
+
+// FindDedupe looks up one committed event by its namespaced dedupe key without
+// taking the writer lock. A missing key or session answers found=false; a
+// session under an unroutable tenant cannot exist, so it answers found=false
+// too (Kernel.Lookup follows with SessionExists, which reports ErrNotFound).
+func (s *SQLiteStore) FindDedupe(ctx context.Context, tenantID, sessionID uuid.UUID, key string) (Event, bool, error) {
+	if key == "" {
+		return Event{}, false, nil
+	}
+	var (
+		ev      Event
+		payload []byte
+		found   bool
+		rowErr  error
+	)
+	err := s.st.TenantRead(ctx, tenantID, func(q store.TenantQuerier) error {
+		rowErr = q.QueryRow(ctx,
+			`SELECT seq, kind, payload FROM events
+			 WHERE tenant_id = $1 AND session_id = $2 AND dedupe_key = $3`,
+			tenantID.String(), sessionID.String(), key).Scan(&ev.Seq, &ev.Kind, &payload)
+		if errors.Is(rowErr, storage.ErrNotFound) {
+			rowErr = nil
+			return nil
+		}
+		if rowErr != nil {
+			return rowErr
+		}
+		ev.Payload = payload
+		found = true
+		return nil
+	})
+	if err != nil {
+		if sqliteTenantAbsent(err) {
+			return Event{}, false, nil
+		}
+		return Event{}, false, fmt.Errorf("kernel: dedupe lookup: %w", sqliteFail(err))
+	}
+	if !found {
+		return Event{}, false, nil
+	}
+	return ev, true, nil
+}
+
+// SessionExists reports whether the (tenant, session) pair exists. An
+// unroutable tenant cannot own sessions, so it answers false, nil exactly as a
+// PostgreSQL query over a missing tenant row would.
+func (s *SQLiteStore) SessionExists(ctx context.Context, tenantID, sessionID uuid.UUID) (bool, error) {
+	var exists bool
+	err := s.st.TenantRead(ctx, tenantID, func(q store.TenantQuerier) error {
+		var found int64
+		if err := q.QueryRow(ctx,
+			`SELECT EXISTS (SELECT 1 FROM sessions WHERE tenant_id = $1 AND session_id = $2)`,
+			tenantID.String(), sessionID.String()).Scan(&found); err != nil {
+			return err
+		}
+		exists = found != 0
+		return nil
+	})
+	if err != nil {
+		if sqliteTenantAbsent(err) {
+			return false, nil
+		}
+		return false, fmt.Errorf("kernel: session probe: %w", sqliteFail(err))
+	}
+	return exists, nil
+}
+
+// PruneCheckpoints is not part of the core log slice.
+func (s *SQLiteStore) PruneCheckpoints(context.Context, uuid.UUID, uuid.UUID, PruneRequest) (int64, error) {
+	return 0, sqliteUnsupported("PruneCheckpoints")
+}
+
+// PruneCheckpointRequests is not part of the core log slice.
+func (s *SQLiteStore) PruneCheckpointRequests(context.Context, uuid.UUID, uuid.UUID, CheckpointRequestPruneRequest) (int64, error) {
+	return 0, sqliteUnsupported("PruneCheckpointRequests")
+}
+
+// SaveCompactionTask is not part of the core log slice.
+func (s *SQLiteStore) SaveCompactionTask(context.Context, uuid.UUID, uuid.UUID, CompactionTaskCheckpoint) error {
+	return sqliteUnsupported("SaveCompactionTask")
+}
+
+// LoadCompactionTask is not part of the core log slice.
+func (s *SQLiteStore) LoadCompactionTask(context.Context, uuid.UUID, uuid.UUID, string) (CompactionTaskCheckpoint, bool, error) {
+	return CompactionTaskCheckpoint{}, false, sqliteUnsupported("LoadCompactionTask")
+}
+
+// ListCompactionTasks is not part of the core log slice.
+func (s *SQLiteStore) ListCompactionTasks(context.Context, uuid.UUID, uuid.UUID) ([]CompactionTaskCheckpoint, error) {
+	return nil, sqliteUnsupported("ListCompactionTasks")
+}
+
+// DeleteCompactionTask is not part of the core log slice.
+func (s *SQLiteStore) DeleteCompactionTask(context.Context, uuid.UUID, uuid.UUID, string) error {
+	return sqliteUnsupported("DeleteCompactionTask")
+}
+
+// PruneCompactionTasks is not part of the core log slice.
+func (s *SQLiteStore) PruneCompactionTasks(context.Context, uuid.UUID, uuid.UUID, CompactionTaskPruneRequest) (int64, error) {
+	return 0, sqliteUnsupported("PruneCompactionTasks")
+}
+
+// ClaimLease is not part of the core log slice: there is no SQLite placement
+// queue and no cross-process lease authority.
+func (s *SQLiteStore) ClaimLease(context.Context, string, time.Duration) (Lease, error) {
+	return Lease{}, sqliteUnsupported("ClaimLease")
+}
+
+// ClaimScope is not part of the core log slice.
+func (s *SQLiteStore) ClaimScope(context.Context, Scope, string, time.Duration) (Lease, error) {
+	return Lease{}, sqliteUnsupported("ClaimScope")
+}
+
+// RenewLease is not part of the core log slice.
+func (s *SQLiteStore) RenewLease(context.Context, Lease, time.Duration) (Lease, error) {
+	return Lease{}, sqliteUnsupported("RenewLease")
+}
+
+// FinishLease is not part of the core log slice.
+func (s *SQLiteStore) FinishLease(context.Context, FinishRequest) error {
+	return sqliteUnsupported("FinishLease")
+}
+
+// ReleaseLease is not part of the core log slice.
+func (s *SQLiteStore) ReleaseLease(context.Context, Scope, OwnerToken) error {
+	return sqliteUnsupported("ReleaseLease")
+}
+
+// FindLease is not part of the core log slice.
+func (s *SQLiteStore) FindLease(context.Context, Scope) (LeaseState, error) {
+	return LeaseState{}, sqliteUnsupported("FindLease")
+}

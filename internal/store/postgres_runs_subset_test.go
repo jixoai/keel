@@ -11,8 +11,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-
-	"github.com/jixoai/keel/internal/kernel"
 )
 
 // openIsolatedPGStore opens a throwaway PostgreSQL database for the run
@@ -59,9 +57,7 @@ func openIsolatedPGStore(t *testing.T) *Store {
 	if err != nil {
 		t.Fatalf("open isolated store: %v", err)
 	}
-	if _, err := kernel.NewPG(ctx, st.ControlDB()); err != nil {
-		t.Fatalf("apply kernel migration: %v", err)
-	}
+	applyKernelSchema(t, st)
 	return st
 }
 

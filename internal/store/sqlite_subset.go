@@ -39,6 +39,14 @@ type sqliteSubset interface {
 	// file is the boundary, and the caller keeps its explicit tenant_id
 	// predicates exactly as on PostgreSQL.
 	tenantScoped(context.Context, uuid.UUID, func(TenantTx) error) error
+	// beginTenantTransaction returns a handle to one live BEGIN IMMEDIATE
+	// transaction on exactly one tenant file (tenant_transaction.go). It is
+	// the multi-call form of tenantScoped, for a caller that must hold the
+	// transaction while it reads, appends and commits.
+	beginTenantTransaction(context.Context, uuid.UUID) (*TenantTransaction, error)
+	// tenantRead runs a read against one tenant file without a transaction, so
+	// a lookup does not take the writer lock.
+	tenantRead(context.Context, uuid.UUID, func(TenantQuerier) error) error
 
 	createSession(context.Context, uuid.UUID, uuid.UUID) error
 	getSessionOwnership(context.Context, uuid.UUID, uuid.UUID) (SessionOwnership, error)
