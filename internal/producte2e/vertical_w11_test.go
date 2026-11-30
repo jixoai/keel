@@ -175,18 +175,32 @@ func startServer(t *testing.T, bin, dsn, work string, tenant uuid.UUID) *serverP
 	if err != nil {
 		t.Fatal(err)
 	}
+	configPath := filepath.Join(work, "keel.toml")
+	config := fmt.Sprintf(`version = 1
+[server]
+addr = "127.0.0.1:%d"
+auth = "local-only"
+tenant = "%s"
+[storage]
+backend = "postgres"
+dsn_env = "KEEL_PRODUCT_E2E_DSN"
+`, port, tenant.String())
+	if err := os.WriteFile(configPath, []byte(config), 0o644); err != nil {
+		logFile.Close()
+		t.Fatal(err)
+	}
 	cmd := exec.Command(bin, "serve",
-		"-addr", fmt.Sprintf("127.0.0.1:%d", port),
-		"-dsn", dsn,
+		"-project", work,
 		"-cas", filepath.Join(work, "cas"),
 		"-web-dir", filepath.Join(work, "web-missing"),
 		"-plugins-root", filepath.Join(work, "plugins"),
-		"-auth", "local-only",
-		"-tenant", tenant.String(),
 		"-runs", "4",
 	)
 	cmd.Dir = work
-	cmd.Env = append(os.Environ(), "KEEL_HOME="+filepath.Join(work, "home"))
+	cmd.Env = append(os.Environ(),
+		"KEEL_HOME="+filepath.Join(work, "home"),
+		"KEEL_PRODUCT_E2E_DSN="+dsn,
+	)
 	cmd.Stdout = logFile
 	cmd.Stderr = logFile
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
