@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/pelletier/go-toml/v2"
@@ -100,7 +101,10 @@ func LoadGlobal(path string, opts ...Option) (*Global, error) {
 	layers := []layerFile{layer}
 	evidence := evidenceFor(layers)
 	merged := cloneFileConfig(layer.cfg)
-	config := effectiveConfig(merged)
+	config, err := effectiveConfig(merged, evidence)
+	if err != nil {
+		return nil, err
+	}
 	if err := resolveConfigPaths(&config, evidence); err != nil {
 		return nil, err
 	}
@@ -170,7 +174,10 @@ func LoadProject(root string, opts ...Option) (*Project, error) {
 	mergeFileConfig(&merged, projectLayer.cfg)
 	mergeFileConfig(&merged, localLayer.cfg)
 
-	config := effectiveConfig(merged)
+	config, err := effectiveConfig(merged, evidence)
+	if err != nil {
+		return nil, err
+	}
 	if err := resolveConfigPaths(&config, evidence); err != nil {
 		return nil, err
 	}
@@ -244,25 +251,52 @@ type assemblyLayer struct {
 }
 
 type storageLayer struct {
-	Backend         *string `toml:"backend"`
-	DSNEnv          *string `toml:"dsn_env"`
-	SQLiteControl   *string `toml:"sqlite_control"`
-	SQLiteTenantDir *string `toml:"sqlite_tenant_dir"`
-	DisableRLS      *bool   `toml:"disable_rls"`
+	Backend           *string `toml:"backend"`
+	Profile           *string `toml:"profile"`
+	DSNEnv            *string `toml:"dsn_env"`
+	SQLiteControl     *string `toml:"sqlite_control"`
+	SQLiteTenants     *string `toml:"sqlite_tenants"`
+	SQLiteBusyTimeout *string `toml:"sqlite_busy_timeout"`
+	DisableRLS        *bool   `toml:"disable_rls"`
 }
 
 type modulesLayer struct {
+	Identity   *bool            `toml:"identity"`
+	Placement  *bool            `toml:"placement"`
 	Board      *boardLayer      `toml:"board"`
 	Superagent *superagentLayer `toml:"superagent"`
 }
 
 type boardLayer struct {
-	Enabled    *bool   `toml:"enabled"`
-	SQLitePath *string `toml:"sqlite_path"`
+	Enabled           *bool     `toml:"enabled"`
+	Backend           *string   `toml:"backend"`
+	Profile           *string   `toml:"profile"`
+	DSNEnv            *string   `toml:"dsn_env"`
+	SQLitePath        *string   `toml:"sqlite_path"`
+	SQLiteBusyTimeout *string   `toml:"sqlite_busy_timeout"`
+	Schema            *string   `toml:"schema"`
+	FileHosts         *[]string `toml:"file_hosts"`
+	ProviderHosts     *[]string `toml:"provider_hosts"`
+	MaxFileBytes      *int64    `toml:"max_file_bytes"`
+	MaxFiles          *int      `toml:"max_files"`
+	MaxLinks          *int      `toml:"max_links"`
+	MaxWebhookBytes   *int64    `toml:"max_webhook_bytes"`
+	FileTimeout       *string   `toml:"file_timeout"`
 }
 
 type superagentLayer struct {
-	Enabled *bool `toml:"enabled"`
+	Enabled             *bool     `toml:"enabled"`
+	Source              *string   `toml:"source"`
+	Repo                *string   `toml:"repo"`
+	TokenEnv            *string   `toml:"token_env"`
+	InitialCursor       *string   `toml:"initial_cursor"`
+	OrchestratorBot     *string   `toml:"orchestrator_bot"`
+	WorkerBot           *string   `toml:"worker_bot"`
+	AllowedActors       *[]string `toml:"allowed_actors"`
+	Interval            *string   `toml:"interval"`
+	Slots               *int      `toml:"slots"`
+	HumanSlots          *int      `toml:"human_slots"`
+	OrchestratorSession *string   `toml:"orchestrator_session"`
 }
 
 type mcpLayer struct {
@@ -286,7 +320,7 @@ func readLayer(layer Layer, path string) (layerFile, bool, error) {
 	if err != nil {
 		return file, false, &Error{File: path, Msg: "read: " + err.Error(), Err: err}
 	}
-	cfg, raw, err := decodeLayer(path, data)
+	cfg, raw, err := decodeLayer(layer, path, data)
 	if err != nil {
 		return file, false, err
 	}
@@ -295,7 +329,7 @@ func readLayer(layer Layer, path string) (layerFile, bool, error) {
 	return file, true, nil
 }
 
-func decodeLayer(path string, data []byte) (fileConfig, map[string]any, error) {
+func decodeLayer(layer Layer, path string, data []byte) (fileConfig, map[string]any, error) {
 	var raw map[string]any
 	if err := toml.Unmarshal(data, &raw); err != nil {
 		return fileConfig{}, nil, wrapTOMLError(path, err)
@@ -306,14 +340,18 @@ func decodeLayer(path string, data []byte) (fileConfig, map[string]any, error) {
 	if err := decoder.Decode(&cfg); err != nil {
 		return fileConfig{}, nil, wrapTOMLError(path, err)
 	}
+	// The global and project files declare the schema version. A local
+	// overlay may omit it and inherit the project/global version; if present
+	// it must still match.
 	if cfg.Version == nil {
-		return fileConfig{}, nil, &Error{
-			File: path,
-			Key:  "version",
-			Msg:  fmt.Sprintf("version = %d is required", FormatVersion),
+		if layer != LayerLocal {
+			return fileConfig{}, nil, &Error{
+				File: path,
+				Key:  "version",
+				Msg:  fmt.Sprintf("version = %d is required", FormatVersion),
+			}
 		}
-	}
-	if *cfg.Version != FormatVersion {
+	} else if *cfg.Version != FormatVersion {
 		return fileConfig{}, nil, &Error{
 			File: path,
 			Key:  "version",
@@ -344,8 +382,9 @@ func wrapTOMLError(path string, err error) error {
 	return &Error{File: path, Key: key, Msg: message, Err: err}
 }
 
-// validateLayer enforces per-file rules: closed enums and structurally
-// complete array entries. Cross-field rules run on the merged document.
+// validateLayer enforces per-file rules: closed enums, duration syntax and
+// structurally complete array entries. Cross-field rules run on the merged
+// document.
 func validateLayer(path string, cfg *fileConfig) error {
 	fail := func(key, format string, args ...any) error {
 		return &Error{File: path, Key: key, Msg: fmt.Sprintf(format, args...)}
@@ -364,11 +403,56 @@ func validateLayer(path string, cfg *fileConfig) error {
 				quotedSet(AuthRequired, AuthLocalOnly, AuthOff))
 		}
 	}
-	if cfg.Storage != nil && cfg.Storage.Backend != nil {
-		backend := StorageBackend(*cfg.Storage.Backend)
-		if !validStorageBackend(backend) {
-			return fail("storage.backend", "backend %q is not one of %s", *cfg.Storage.Backend,
-				quotedSet(StoragePostgres, StorageSQLite))
+	if cfg.Storage != nil {
+		if err := validateBackendAndProfile(fail, "storage",
+			cfg.Storage.Backend, cfg.Storage.Profile); err != nil {
+			return err
+		}
+		if err := validateDurationString(fail, "storage.sqlite_busy_timeout", cfg.Storage.SQLiteBusyTimeout); err != nil {
+			return err
+		}
+	}
+	if cfg.Modules != nil && cfg.Modules.Board != nil {
+		board := cfg.Modules.Board
+		if err := validateBackendAndProfile(fail, "modules.board", board.Backend, board.Profile); err != nil {
+			return err
+		}
+		if err := validateDurationString(fail, "modules.board.sqlite_busy_timeout", board.SQLiteBusyTimeout); err != nil {
+			return err
+		}
+		if err := validateDurationString(fail, "modules.board.file_timeout", board.FileTimeout); err != nil {
+			return err
+		}
+		for key, value := range map[string]*int64{
+			"modules.board.max_file_bytes":    board.MaxFileBytes,
+			"modules.board.max_webhook_bytes": board.MaxWebhookBytes,
+		} {
+			if value != nil && *value < 0 {
+				return fail(key, "%s must not be negative", key)
+			}
+		}
+		for key, value := range map[string]*int{
+			"modules.board.max_files": board.MaxFiles,
+			"modules.board.max_links": board.MaxLinks,
+		} {
+			if value != nil && *value < 0 {
+				return fail(key, "%s must not be negative", key)
+			}
+		}
+	}
+	if cfg.Modules != nil && cfg.Modules.Superagent != nil {
+		agent := cfg.Modules.Superagent
+		if agent.Source != nil && !validSuperagentSource(strings.ToLower(strings.TrimSpace(*agent.Source))) {
+			return fail("modules.superagent.source", "source %q is not one of %q, %q", *agent.Source, "github", "fixture")
+		}
+		if err := validateDurationString(fail, "modules.superagent.interval", agent.Interval); err != nil {
+			return err
+		}
+		if agent.Slots != nil && *agent.Slots < 0 {
+			return fail("modules.superagent.slots", "slots must not be negative")
+		}
+		if agent.HumanSlots != nil && *agent.HumanSlots < 0 {
+			return fail("modules.superagent.human_slots", "human_slots must not be negative")
 		}
 	}
 	if cfg.Plugins != nil {
@@ -393,6 +477,40 @@ func validateLayer(path string, cfg *fileConfig) error {
 				return fail(key+".root", "a project entry must name a root")
 			}
 		}
+	}
+	return nil
+}
+
+func validateBackendAndProfile(fail func(string, string, ...any) error, prefix string, backend, profile *string) error {
+	if backend != nil {
+		if !validStorageBackend(StorageBackend(*backend)) {
+			return fail(prefix+".backend", "backend %q is not one of %s", *backend,
+				quotedSet(StoragePostgres, StorageSQLite))
+		}
+	}
+	if profile != nil {
+		if !validStorageProfile(StorageProfile(*profile)) {
+			return fail(prefix+".profile", "profile %q is not one of %s", *profile,
+				quotedSet(ProfileSingle, ProfileCluster))
+		}
+	}
+	return nil
+}
+
+func validateDurationString(fail func(string, string, ...any) error, key string, raw *string) error {
+	if raw == nil {
+		return nil
+	}
+	value := strings.TrimSpace(*raw)
+	if value == "" {
+		return fail(key, "duration must not be empty")
+	}
+	duration, err := time.ParseDuration(value)
+	if err != nil {
+		return fail(key, "duration %q is invalid", *raw)
+	}
+	if duration < 0 {
+		return fail(key, "duration must not be negative")
 	}
 	return nil
 }
@@ -443,10 +561,22 @@ func cloneFileConfig(in fileConfig) fileConfig {
 		modules := *in.Modules
 		if in.Modules.Board != nil {
 			board := *in.Modules.Board
+			if in.Modules.Board.FileHosts != nil {
+				hosts := append([]string(nil), (*in.Modules.Board.FileHosts)...)
+				board.FileHosts = &hosts
+			}
+			if in.Modules.Board.ProviderHosts != nil {
+				hosts := append([]string(nil), (*in.Modules.Board.ProviderHosts)...)
+				board.ProviderHosts = &hosts
+			}
 			modules.Board = &board
 		}
 		if in.Modules.Superagent != nil {
 			superagent := *in.Modules.Superagent
+			if in.Modules.Superagent.AllowedActors != nil {
+				actors := append([]string(nil), (*in.Modules.Superagent.AllowedActors)...)
+				superagent.AllowedActors = &actors
+			}
 			modules.Superagent = &superagent
 		}
 		out.Modules = &modules
@@ -521,14 +651,20 @@ func mergeFileConfig(dst *fileConfig, src fileConfig) {
 		if src.Storage.Backend != nil {
 			dst.Storage.Backend = src.Storage.Backend
 		}
+		if src.Storage.Profile != nil {
+			dst.Storage.Profile = src.Storage.Profile
+		}
 		if src.Storage.DSNEnv != nil {
 			dst.Storage.DSNEnv = src.Storage.DSNEnv
 		}
 		if src.Storage.SQLiteControl != nil {
 			dst.Storage.SQLiteControl = src.Storage.SQLiteControl
 		}
-		if src.Storage.SQLiteTenantDir != nil {
-			dst.Storage.SQLiteTenantDir = src.Storage.SQLiteTenantDir
+		if src.Storage.SQLiteTenants != nil {
+			dst.Storage.SQLiteTenants = src.Storage.SQLiteTenants
+		}
+		if src.Storage.SQLiteBusyTimeout != nil {
+			dst.Storage.SQLiteBusyTimeout = src.Storage.SQLiteBusyTimeout
 		}
 		if src.Storage.DisableRLS != nil {
 			dst.Storage.DisableRLS = src.Storage.DisableRLS
@@ -538,24 +674,23 @@ func mergeFileConfig(dst *fileConfig, src fileConfig) {
 		if dst.Modules == nil {
 			dst.Modules = &modulesLayer{}
 		}
+		if src.Modules.Identity != nil {
+			dst.Modules.Identity = src.Modules.Identity
+		}
+		if src.Modules.Placement != nil {
+			dst.Modules.Placement = src.Modules.Placement
+		}
 		if src.Modules.Board != nil {
 			if dst.Modules.Board == nil {
 				dst.Modules.Board = &boardLayer{}
 			}
-			if src.Modules.Board.Enabled != nil {
-				dst.Modules.Board.Enabled = src.Modules.Board.Enabled
-			}
-			if src.Modules.Board.SQLitePath != nil {
-				dst.Modules.Board.SQLitePath = src.Modules.Board.SQLitePath
-			}
+			mergeBoardLayer(dst.Modules.Board, src.Modules.Board)
 		}
 		if src.Modules.Superagent != nil {
 			if dst.Modules.Superagent == nil {
 				dst.Modules.Superagent = &superagentLayer{}
 			}
-			if src.Modules.Superagent.Enabled != nil {
-				dst.Modules.Superagent.Enabled = src.Modules.Superagent.Enabled
-			}
+			mergeSuperagentLayer(dst.Modules.Superagent, src.Modules.Superagent)
 		}
 	}
 	if src.MCP != nil {
@@ -574,6 +709,90 @@ func mergeFileConfig(dst *fileConfig, src fileConfig) {
 	}
 	if src.Plugins != nil {
 		dst.Plugins = src.Plugins
+	}
+}
+
+func mergeBoardLayer(dst, src *boardLayer) {
+	if src.Enabled != nil {
+		dst.Enabled = src.Enabled
+	}
+	if src.Backend != nil {
+		dst.Backend = src.Backend
+	}
+	if src.Profile != nil {
+		dst.Profile = src.Profile
+	}
+	if src.DSNEnv != nil {
+		dst.DSNEnv = src.DSNEnv
+	}
+	if src.SQLitePath != nil {
+		dst.SQLitePath = src.SQLitePath
+	}
+	if src.SQLiteBusyTimeout != nil {
+		dst.SQLiteBusyTimeout = src.SQLiteBusyTimeout
+	}
+	if src.Schema != nil {
+		dst.Schema = src.Schema
+	}
+	if src.FileHosts != nil {
+		dst.FileHosts = src.FileHosts
+	}
+	if src.ProviderHosts != nil {
+		dst.ProviderHosts = src.ProviderHosts
+	}
+	if src.MaxFileBytes != nil {
+		dst.MaxFileBytes = src.MaxFileBytes
+	}
+	if src.MaxFiles != nil {
+		dst.MaxFiles = src.MaxFiles
+	}
+	if src.MaxLinks != nil {
+		dst.MaxLinks = src.MaxLinks
+	}
+	if src.MaxWebhookBytes != nil {
+		dst.MaxWebhookBytes = src.MaxWebhookBytes
+	}
+	if src.FileTimeout != nil {
+		dst.FileTimeout = src.FileTimeout
+	}
+}
+
+func mergeSuperagentLayer(dst, src *superagentLayer) {
+	if src.Enabled != nil {
+		dst.Enabled = src.Enabled
+	}
+	if src.Source != nil {
+		dst.Source = src.Source
+	}
+	if src.Repo != nil {
+		dst.Repo = src.Repo
+	}
+	if src.TokenEnv != nil {
+		dst.TokenEnv = src.TokenEnv
+	}
+	if src.InitialCursor != nil {
+		dst.InitialCursor = src.InitialCursor
+	}
+	if src.OrchestratorBot != nil {
+		dst.OrchestratorBot = src.OrchestratorBot
+	}
+	if src.WorkerBot != nil {
+		dst.WorkerBot = src.WorkerBot
+	}
+	if src.AllowedActors != nil {
+		dst.AllowedActors = src.AllowedActors
+	}
+	if src.Interval != nil {
+		dst.Interval = src.Interval
+	}
+	if src.Slots != nil {
+		dst.Slots = src.Slots
+	}
+	if src.HumanSlots != nil {
+		dst.HumanSlots = src.HumanSlots
+	}
+	if src.OrchestratorSession != nil {
+		dst.OrchestratorSession = src.OrchestratorSession
 	}
 }
 
@@ -634,7 +853,7 @@ func flattenKeys(prefix string, value any, out map[string]bool) {
 
 // --- effective document ---------------------------------------------------
 
-func effectiveConfig(file fileConfig) Config {
+func effectiveConfig(file fileConfig, evidence Evidence) (Config, error) {
 	config := defaultConfig()
 	if file.Version != nil {
 		config.Version = *file.Version
@@ -689,30 +908,126 @@ func effectiveConfig(file fileConfig) Config {
 		if file.Storage.Backend != nil {
 			config.Storage.Backend = StorageBackend(*file.Storage.Backend)
 		}
+		if file.Storage.Profile != nil {
+			config.Storage.Profile = StorageProfile(*file.Storage.Profile)
+		}
 		if file.Storage.DSNEnv != nil {
 			config.Storage.DSNEnv = *file.Storage.DSNEnv
 		}
 		if file.Storage.SQLiteControl != nil {
 			config.Storage.SQLiteControl = *file.Storage.SQLiteControl
 		}
-		if file.Storage.SQLiteTenantDir != nil {
-			config.Storage.SQLiteTenantDir = *file.Storage.SQLiteTenantDir
+		if file.Storage.SQLiteTenants != nil {
+			config.Storage.SQLiteTenants = *file.Storage.SQLiteTenants
 		}
 		if file.Storage.DisableRLS != nil {
 			config.Storage.DisableRLS = *file.Storage.DisableRLS
 		}
+		var err error
+		config.Storage.SQLiteBusyTimeout, err = durationFromEvidence(evidence,
+			"storage.sqlite_busy_timeout", file.Storage.SQLiteBusyTimeout)
+		if err != nil {
+			return Config{}, err
+		}
 	}
 	if file.Modules != nil {
+		if file.Modules.Identity != nil {
+			config.Modules.Identity = *file.Modules.Identity
+		}
+		if file.Modules.Placement != nil {
+			config.Modules.Placement = *file.Modules.Placement
+		}
 		if file.Modules.Board != nil {
-			if file.Modules.Board.Enabled != nil {
-				config.Modules.Board.Enabled = *file.Modules.Board.Enabled
+			board := file.Modules.Board
+			if board.Enabled != nil {
+				config.Modules.Board.Enabled = *board.Enabled
 			}
-			if file.Modules.Board.SQLitePath != nil {
-				config.Modules.Board.SQLitePath = *file.Modules.Board.SQLitePath
+			if board.Backend != nil {
+				config.Modules.Board.Backend = StorageBackend(*board.Backend)
+			}
+			if board.Profile != nil {
+				config.Modules.Board.Profile = StorageProfile(*board.Profile)
+			}
+			if board.DSNEnv != nil {
+				config.Modules.Board.DSNEnv = *board.DSNEnv
+			}
+			if board.SQLitePath != nil {
+				config.Modules.Board.SQLitePath = *board.SQLitePath
+			}
+			if board.Schema != nil {
+				config.Modules.Board.Schema = *board.Schema
+			}
+			if board.FileHosts != nil {
+				config.Modules.Board.FileHosts = append([]string(nil), (*board.FileHosts)...)
+			}
+			if board.ProviderHosts != nil {
+				config.Modules.Board.ProviderHosts = append([]string(nil), (*board.ProviderHosts)...)
+			}
+			if board.MaxFileBytes != nil {
+				config.Modules.Board.MaxFileBytes = *board.MaxFileBytes
+			}
+			if board.MaxFiles != nil {
+				config.Modules.Board.MaxFiles = *board.MaxFiles
+			}
+			if board.MaxLinks != nil {
+				config.Modules.Board.MaxLinks = *board.MaxLinks
+			}
+			if board.MaxWebhookBytes != nil {
+				config.Modules.Board.MaxWebhookBytes = *board.MaxWebhookBytes
+			}
+			var err error
+			config.Modules.Board.SQLiteBusyTimeout, err = durationFromEvidence(evidence,
+				"modules.board.sqlite_busy_timeout", board.SQLiteBusyTimeout)
+			if err != nil {
+				return Config{}, err
+			}
+			config.Modules.Board.FileTimeout, err = durationFromEvidence(evidence,
+				"modules.board.file_timeout", board.FileTimeout)
+			if err != nil {
+				return Config{}, err
 			}
 		}
-		if file.Modules.Superagent != nil && file.Modules.Superagent.Enabled != nil {
-			config.Modules.Superagent.Enabled = *file.Modules.Superagent.Enabled
+		if file.Modules.Superagent != nil {
+			agent := file.Modules.Superagent
+			if agent.Enabled != nil {
+				config.Modules.Superagent.Enabled = *agent.Enabled
+			}
+			if agent.Source != nil {
+				config.Modules.Superagent.Source = strings.ToLower(strings.TrimSpace(*agent.Source))
+			}
+			if agent.Repo != nil {
+				config.Modules.Superagent.Repo = *agent.Repo
+			}
+			if agent.TokenEnv != nil {
+				config.Modules.Superagent.TokenEnv = *agent.TokenEnv
+			}
+			if agent.InitialCursor != nil {
+				config.Modules.Superagent.InitialCursor = *agent.InitialCursor
+			}
+			if agent.OrchestratorBot != nil {
+				config.Modules.Superagent.OrchestratorBot = *agent.OrchestratorBot
+			}
+			if agent.WorkerBot != nil {
+				config.Modules.Superagent.WorkerBot = *agent.WorkerBot
+			}
+			if agent.AllowedActors != nil {
+				config.Modules.Superagent.AllowedActors = append([]string(nil), (*agent.AllowedActors)...)
+			}
+			if agent.Slots != nil {
+				config.Modules.Superagent.Slots = *agent.Slots
+			}
+			if agent.HumanSlots != nil {
+				config.Modules.Superagent.HumanSlots = *agent.HumanSlots
+			}
+			if agent.OrchestratorSession != nil {
+				config.Modules.Superagent.OrchestratorSession = *agent.OrchestratorSession
+			}
+			var err error
+			config.Modules.Superagent.Interval, err = durationFromEvidence(evidence,
+				"modules.superagent.interval", agent.Interval)
+			if err != nil {
+				return Config{}, err
+			}
 		}
 	}
 	if file.MCP != nil {
@@ -742,7 +1057,37 @@ func effectiveConfig(file fileConfig) Config {
 			config.Plugins = append(config.Plugins, plugin)
 		}
 	}
-	return config
+	// SQLite always runs the single profile; an omitted profile means single.
+	if config.Storage.Backend == StorageSQLite && config.Storage.Profile == "" {
+		config.Storage.Profile = ProfileSingle
+	}
+	if config.Modules.Board.Backend == StorageSQLite && config.Modules.Board.Profile == "" {
+		config.Modules.Board.Profile = ProfileSingle
+	}
+	return config, nil
+}
+
+func durationFromEvidence(evidence Evidence, key string, raw *string) (time.Duration, error) {
+	if raw == nil {
+		return 0, nil
+	}
+	value := strings.TrimSpace(*raw)
+	duration, err := time.ParseDuration(value)
+	if err != nil {
+		return 0, &Error{
+			File: evidenceSource(evidence, key).File,
+			Key:  key,
+			Msg:  fmt.Sprintf("duration %q is invalid", *raw),
+		}
+	}
+	if duration < 0 {
+		return 0, &Error{
+			File: evidenceSource(evidence, key).File,
+			Key:  key,
+			Msg:  "duration must not be negative",
+		}
+	}
+	return duration, nil
 }
 
 // --- paths ----------------------------------------------------------------
@@ -758,9 +1103,22 @@ func resolveConfigPaths(config *Config, evidence Evidence) error {
 		}
 	}
 	for index := range config.Project.Roots {
-		if config.Project.Roots[index], err = resolveEvidencePath(evidence, "project.roots", config.Project.Roots[index]); err != nil {
+		value := config.Project.Roots[index]
+		source, declared := evidence.Source("project.roots")
+		if !declared {
+			return &Error{Key: "project.roots", Msg: "roots have no declaring layer"}
+		}
+		if strings.TrimSpace(value) == "" {
+			return &PathError{
+				File: source.File, Key: "project.roots", Value: value, Base: source.Dir,
+				Reason: fmt.Sprintf("roots[%d] must not be empty", index), Err: ErrInvalidPath,
+			}
+		}
+		resolved, err := resolveDeclaredPath(source, "project.roots", value)
+		if err != nil {
 			return err
 		}
+		config.Project.Roots[index] = resolved
 	}
 	if config.Assembly.File, err = resolveEvidencePath(evidence, "assembly.file", config.Assembly.File); err != nil {
 		return err
@@ -768,7 +1126,7 @@ func resolveConfigPaths(config *Config, evidence Evidence) error {
 	if config.Storage.SQLiteControl, err = resolveEvidencePath(evidence, "storage.sqlite_control", config.Storage.SQLiteControl); err != nil {
 		return err
 	}
-	if config.Storage.SQLiteTenantDir, err = resolveEvidencePath(evidence, "storage.sqlite_tenant_dir", config.Storage.SQLiteTenantDir); err != nil {
+	if config.Storage.SQLiteTenants, err = resolveEvidencePath(evidence, "storage.sqlite_tenants", config.Storage.SQLiteTenants); err != nil {
 		return err
 	}
 	if config.Modules.Board.SQLitePath, err = resolveEvidencePath(evidence, "modules.board.sqlite_path", config.Modules.Board.SQLitePath); err != nil {
@@ -784,36 +1142,49 @@ func resolveConfigPaths(config *Config, evidence Evidence) error {
 }
 
 func resolveEvidencePath(evidence Evidence, key, value string) (string, error) {
-	if value == "" {
-		return "", nil
-	}
-	source, ok := evidence.Source(key)
-	if !ok {
-		return "", &Error{
-			Key: key,
-			Msg: fmt.Sprintf("path %q has no declaring layer", value),
+	source, declared := evidence.Source(key)
+	if !declared {
+		if strings.TrimSpace(value) == "" {
+			return "", nil
 		}
+		return "", &Error{Key: key, Msg: fmt.Sprintf("path %q has no declaring layer", value)}
 	}
-	return resolveAgainst(source, key, value)
+	return resolveDeclaredPath(source, key, value)
 }
 
-func resolveAgainst(source Source, key, value string) (string, error) {
-	value = strings.TrimSpace(value)
-	if value == "" {
-		return "", nil
+// resolveDeclaredPath resolves a declared path against the directory of the
+// file that declared it. Relative paths may contain ".." and point at sibling
+// directories; there is no sandbox restriction. Empty, whitespace-padded or
+// NUL-containing values are rejected as ambiguous.
+func resolveDeclaredPath(source Source, key, value string) (string, error) {
+	if strings.TrimSpace(value) == "" {
+		return "", &PathError{
+			File: source.File, Key: key, Value: value, Base: source.Dir,
+			Reason: "path must not be empty", Err: ErrInvalidPath,
+		}
+	}
+	if value != strings.TrimSpace(value) {
+		return "", &PathError{
+			File: source.File, Key: key, Value: value, Base: source.Dir,
+			Reason: "path has leading or trailing whitespace", Err: ErrInvalidPath,
+		}
+	}
+	if strings.ContainsRune(value, 0) {
+		return "", &PathError{
+			File: source.File, Key: key, Value: value, Base: source.Dir,
+			Reason: "path must not contain NUL", Err: ErrInvalidPath,
+		}
 	}
 	if filepath.IsAbs(value) {
 		return filepath.Clean(value), nil
 	}
 	if source.Dir == "" {
-		return "", &PathError{File: source.File, Key: key, Value: value, Base: source.Dir, Err: ErrPathEscape}
+		return "", &PathError{
+			File: source.File, Key: key, Value: value, Base: source.Dir,
+			Reason: "declaring directory is unknown", Err: ErrInvalidPath,
+		}
 	}
-	resolved := filepath.Clean(filepath.Join(source.Dir, value))
-	rel, err := filepath.Rel(source.Dir, resolved)
-	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		return "", &PathError{File: source.File, Key: key, Value: value, Base: source.Dir, Err: ErrPathEscape}
-	}
-	return resolved, nil
+	return filepath.Join(source.Dir, value), nil
 }
 
 // --- validation -----------------------------------------------------------
@@ -848,26 +1219,49 @@ func validateConfig(config Config, evidence Evidence) error {
 		}
 	}
 
-	storageConfigured := config.Storage.Backend != "" || config.Storage.DSNEnv != "" ||
-		config.Storage.SQLiteControl != "" || config.Storage.SQLiteTenantDir != "" ||
-		config.Storage.DisableRLS
+	storageConfigured := hasEvidencePrefix(evidence, "storage")
 	if storageConfigured {
+		mixedStorage := evidenceDeclares(evidence, "storage.dsn_env") &&
+			(evidenceDeclares(evidence, "storage.sqlite_control") || evidenceDeclares(evidence, "storage.sqlite_tenants"))
+		if mixedStorage {
+			return fail("storage", "dsn_env cannot be combined with sqlite_control/sqlite_tenants")
+		}
 		switch config.Storage.Backend {
 		case "":
-			return fail("storage.backend", "backend is required when [storage] is configured (want %s)",
+			return fail("storage.backend", "backend is required when [storage] is configured (want %s); an empty backend never defaults to postgres",
 				quotedSet(StoragePostgres, StorageSQLite))
 		case StoragePostgres:
 			if strings.TrimSpace(config.Storage.DSNEnv) == "" {
 				return fail("storage.dsn_env", "dsn_env is required for the postgres backend")
 			}
+			if evidenceDeclares(evidence, "storage.sqlite_control") || evidenceDeclares(evidence, "storage.sqlite_tenants") ||
+				evidenceDeclares(evidence, "storage.sqlite_busy_timeout") {
+				return fail("storage", "postgres cannot be combined with sqlite paths or sqlite_busy_timeout")
+			}
 		case StorageSQLite:
+			if evidenceDeclares(evidence, "storage.dsn_env") {
+				return fail("storage.dsn_env", "sqlite cannot be combined with a postgres dsn_env")
+			}
+			if config.Storage.Profile != ProfileSingle {
+				return fail("storage.profile", "sqlite requires profile %q (got %q)", ProfileSingle, config.Storage.Profile)
+			}
 			if strings.TrimSpace(config.Storage.SQLiteControl) == "" {
 				return fail("storage.sqlite_control", "sqlite_control is required for the sqlite backend")
+			}
+			if strings.TrimSpace(config.Storage.SQLiteTenants) == "" {
+				return fail("storage.sqlite_tenants", "sqlite_tenants is required for the sqlite backend")
 			}
 		default:
 			return fail("storage.backend", "backend %q is not one of %s", config.Storage.Backend,
 				quotedSet(StoragePostgres, StorageSQLite))
 		}
+	}
+
+	if err := validateBoardConfig(config.Modules.Board, evidence, fail); err != nil {
+		return err
+	}
+	if err := validateSuperagentConfig(config.Modules.Board, config.Modules.Superagent, fail); err != nil {
+		return err
 	}
 
 	seenPlugins := map[string]bool{}
@@ -888,18 +1282,117 @@ func validateConfig(config Config, evidence Evidence) error {
 	return nil
 }
 
+func validateBoardConfig(board BoardModuleConfig, evidence Evidence, fail func(string, string, ...any) error) error {
+	if !board.Enabled {
+		return nil
+	}
+	if evidenceDeclares(evidence, "modules.board.dsn_env") && evidenceDeclares(evidence, "modules.board.sqlite_path") {
+		return fail("modules.board", "the board cannot combine dsn_env with sqlite_path")
+	}
+	switch board.Backend {
+	case "":
+		return fail("modules.board.backend",
+			"backend is required when the board is enabled; the board owns its storage and never inherits the core source")
+	case StoragePostgres:
+		if strings.TrimSpace(board.DSNEnv) == "" {
+			return fail("modules.board.dsn_env", "dsn_env is required for the postgres board backend")
+		}
+	case StorageSQLite:
+		if board.Profile != ProfileSingle {
+			return fail("modules.board.profile", "sqlite board requires profile %q (got %q)", ProfileSingle, board.Profile)
+		}
+		if strings.TrimSpace(board.SQLitePath) == "" {
+			return fail("modules.board.sqlite_path", "sqlite_path is required for the sqlite board backend")
+		}
+	default:
+		return fail("modules.board.backend", "backend %q is not one of %s", board.Backend,
+			quotedSet(StoragePostgres, StorageSQLite))
+	}
+	for index, host := range board.FileHosts {
+		if strings.TrimSpace(host) == "" {
+			return fail("modules.board.file_hosts", "file_hosts[%d] is empty", index)
+		}
+	}
+	for index, host := range board.ProviderHosts {
+		if strings.TrimSpace(host) == "" {
+			return fail("modules.board.provider_hosts", "provider_hosts[%d] is empty", index)
+		}
+	}
+	return nil
+}
+
+func validateSuperagentConfig(board BoardModuleConfig, agent SuperagentModuleConfig, fail func(string, string, ...any) error) error {
+	if !agent.Enabled {
+		return nil
+	}
+	if !board.Enabled {
+		return fail("modules.superagent.enabled", "the super-agent requires modules.board enabled")
+	}
+	if !validSuperagentSource(agent.Source) {
+		return fail("modules.superagent.source", "source %q is required and must be one of %q, %q", agent.Source, "github", "fixture")
+	}
+	if agent.Source == "github" && strings.TrimSpace(agent.Repo) == "" {
+		return fail("modules.superagent.repo", "repo is required for the github source")
+	}
+	if strings.TrimSpace(agent.OrchestratorBot) == "" || strings.TrimSpace(agent.WorkerBot) == "" {
+		return fail("modules.superagent.orchestrator_bot",
+			"orchestrator_bot and worker_bot are required when the super-agent is enabled")
+	}
+	if agent.Interval > 0 && agent.Interval < time.Second {
+		return fail("modules.superagent.interval", "interval must be at least 1s")
+	}
+	if agent.Slots < 0 {
+		return fail("modules.superagent.slots", "slots must not be negative")
+	}
+	if agent.HumanSlots < 0 {
+		return fail("modules.superagent.human_slots", "human_slots must not be negative")
+	}
+	if session := strings.TrimSpace(agent.OrchestratorSession); session != "" {
+		if _, err := uuid.Parse(session); err != nil {
+			return fail("modules.superagent.orchestrator_session", "orchestrator_session %q is not a UUID", agent.OrchestratorSession)
+		}
+	}
+	for index, actor := range agent.AllowedActors {
+		if strings.TrimSpace(actor) == "" {
+			return fail("modules.superagent.allowed_actors", "allowed_actors[%d] is empty", index)
+		}
+	}
+	return nil
+}
+
+func hasEvidencePrefix(evidence Evidence, prefix string) bool {
+	for key := range evidence {
+		if key == prefix || strings.HasPrefix(key, prefix+".") {
+			return true
+		}
+	}
+	return false
+}
+
+func evidenceDeclares(evidence Evidence, key string) bool {
+	_, ok := evidence[key]
+	return ok
+}
+
 func resolveSecrets(config Config, evidence Evidence, lookup func(string) (string, bool)) (Secrets, error) {
 	if lookup == nil {
 		lookup = os.LookupEnv
 	}
-	secrets := Secrets{}
-	references := []struct {
+	type secretRef struct {
 		key   string
 		env   string
 		value *string
-	}{
+	}
+	secrets := Secrets{}
+	references := []secretRef{
 		{key: "storage.dsn_env", env: config.Storage.DSNEnv, value: &secrets.DSN},
 		{key: "mcp.token_env", env: config.MCP.TokenEnv, value: &secrets.MCPToken},
+	}
+	if config.Modules.Board.Enabled {
+		references = append(references, secretRef{key: "modules.board.dsn_env", env: config.Modules.Board.DSNEnv, value: &secrets.BoardDSN})
+	}
+	if config.Modules.Superagent.Enabled {
+		references = append(references, secretRef{key: "modules.superagent.token_env", env: config.Modules.Superagent.TokenEnv, value: &secrets.SuperagentToken})
 	}
 	for _, reference := range references {
 		if reference.env == "" {

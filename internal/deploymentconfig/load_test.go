@@ -7,6 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/google/uuid"
 )
 
 func writeConfig(t *testing.T, path, body string) string {
@@ -117,7 +120,9 @@ name = "inherited"
 
 [storage]
 backend = "sqlite"
+profile = "single"
 sqlite_control = "./data/control.db"
+sqlite_tenants = "./data/tenants"
 
 [server]
 auth = "local-only"
@@ -143,6 +148,9 @@ auth = "local-only"
 	if project.Config.Storage.SQLiteControl != wantControl {
 		t.Fatalf("sqlite_control = %q, want %q (global file origin)", project.Config.Storage.SQLiteControl, wantControl)
 	}
+	if got, want := project.Config.Storage.SQLiteTenants, filepath.Join(globalDir, "data", "tenants"); got != want {
+		t.Fatalf("sqlite_tenants = %q, want %q (global file origin)", got, want)
+	}
 	if project.Home != root {
 		t.Fatalf("home = %q, want project root %q without roots", project.Home, root)
 	}
@@ -164,6 +172,7 @@ version = 1
 
 [modules.board]
 enabled = true
+backend = "sqlite"
 
 [server]
 auth = "local-only"
@@ -295,7 +304,9 @@ version = 1
 
 [storage]
 backend = "sqlite"
+profile = "single"
 sqlite_control = "./data/global.db"
+sqlite_tenants = "./data/global-tenants"
 
 [assembly]
 file = "./global-assembly.toml"
@@ -341,55 +352,102 @@ sqlite_control = "./local.db"
 	}
 }
 
-func TestPathEscapesAreRejected(t *testing.T) {
+func TestSiblingPathsAreAccepted(t *testing.T) {
+	globalDir := t.TempDir()
+	root := t.TempDir()
+	parent := filepath.Dir(root)
+	global := globalFor(t, globalDir, `
+version = 1
+
+[storage]
+backend = "sqlite"
+profile = "single"
+sqlite_tenants = "./tenants"
+`)
+	writeConfig(t, filepath.Join(root, ProjectFileName), `
+version = 1
+
+[project]
+roots = [".", "../shared-skills", "../shared-plugins"]
+
+[storage]
+sqlite_control = "../outside.db"
+
+[assembly]
+file = "../assembly.toml"
+`)
+	project, err := projectConfig(t, global, root, nil)
+	if err != nil {
+		t.Fatalf("LoadProject: %v", err)
+	}
+	wantRoots := []string{
+		root,
+		filepath.Join(parent, "shared-skills"),
+		filepath.Join(parent, "shared-plugins"),
+	}
+	if len(project.Config.Project.Roots) != len(wantRoots) {
+		t.Fatalf("roots = %v, want %v", project.Config.Project.Roots, wantRoots)
+	}
+	for index, want := range wantRoots {
+		if project.Config.Project.Roots[index] != want {
+			t.Fatalf("roots[%d] = %q, want %q", index, project.Config.Project.Roots[index], want)
+		}
+	}
+	if project.Home != root {
+		t.Fatalf("home = %q, want %q", project.Home, root)
+	}
+	if got, want := project.Config.Storage.SQLiteControl, filepath.Join(parent, "outside.db"); got != want {
+		t.Fatalf("sqlite_control = %q, want %q", got, want)
+	}
+	if got, want := project.Config.Assembly.File, filepath.Join(parent, "assembly.toml"); got != want {
+		t.Fatalf("assembly.file = %q, want %q", got, want)
+	}
+}
+
+func TestEmptyPathValuesAreRejected(t *testing.T) {
 	globalDir := t.TempDir()
 	root := t.TempDir()
 	global := globalFor(t, globalDir, "version = 1\n")
 	writeConfig(t, filepath.Join(root, ProjectFileName), `
 version = 1
 
-[project]
-roots = ["../shared-skills"]
+[assembly]
+file = ""
 `)
 	_, err := projectConfig(t, global, root, nil)
 	var pathErr *PathError
 	if !errors.As(err, &pathErr) {
-		t.Fatalf("roots escape error = %v, want *PathError", err)
+		t.Fatalf("empty path error = %v, want *PathError", err)
 	}
-	if !errors.Is(err, ErrPathEscape) {
-		t.Fatalf("roots escape does not match ErrPathEscape: %v", err)
+	if !errors.Is(err, ErrInvalidPath) {
+		t.Fatalf("empty path does not match ErrInvalidPath: %v", err)
 	}
-	if pathErr.Key != "project.roots" || pathErr.Value != "../shared-skills" {
+	if pathErr.Key != "assembly.file" || !strings.Contains(pathErr.Reason, "empty") {
 		t.Fatalf("PathError = %+v", pathErr)
 	}
 
 	writeConfig(t, filepath.Join(root, ProjectFileName), `
 version = 1
 
-[storage]
-backend = "sqlite"
-sqlite_control = "../outside.db"
+[assembly]
+file = "   "
 `)
-	_, err = projectConfig(t, global, root, nil)
-	if !errors.As(err, &pathErr) || !errors.Is(err, ErrPathEscape) {
-		t.Fatalf("storage escape error = %v, want *PathError/ErrPathEscape", err)
+	if _, err := projectConfig(t, global, root, nil); !errors.As(err, &pathErr) || !errors.Is(err, ErrInvalidPath) {
+		t.Fatalf("whitespace-only path error = %v, want *PathError/ErrInvalidPath", err)
 	}
 
-	// Absolute paths are allowed even outside the declaring directory.
-	absolute := filepath.Join(t.TempDir(), "absolute.db")
-	writeConfig(t, filepath.Join(root, ProjectFileName), fmt.Sprintf(`
+	writeConfig(t, filepath.Join(root, ProjectFileName), `
 version = 1
 
-[storage]
-backend = "sqlite"
-sqlite_control = %q
-`, absolute))
-	project, err := projectConfig(t, global, root, nil)
-	if err != nil {
-		t.Fatalf("absolute path rejected: %v", err)
+[project]
+roots = ["a", ""]
+`)
+	_, err = projectConfig(t, global, root, nil)
+	if !errors.As(err, &pathErr) || !errors.Is(err, ErrInvalidPath) {
+		t.Fatalf("empty root error = %v, want *PathError/ErrInvalidPath", err)
 	}
-	if project.Config.Storage.SQLiteControl != absolute {
-		t.Fatalf("sqlite_control = %q, want %q", project.Config.Storage.SQLiteControl, absolute)
+	if !strings.Contains(pathErr.Reason, "roots[1]") {
+		t.Fatalf("empty root reason = %q", pathErr.Reason)
 	}
 }
 
@@ -451,6 +509,42 @@ func TestStrictDecoding(t *testing.T) {
 			file: LocalFileName,
 			body: "version = 1\n[storage]\nbackend = \"mysql\"\n",
 			want: []string{"storage.backend", "mysql"},
+		},
+		{
+			name: "bad storage profile",
+			file: LocalFileName,
+			body: "version = 1\n[storage]\nprofile = \"ha\"\n",
+			want: []string{"storage.profile", "ha"},
+		},
+		{
+			name: "bad storage duration",
+			file: LocalFileName,
+			body: "version = 1\n[storage]\nsqlite_busy_timeout = \"soon\"\n",
+			want: []string{"storage.sqlite_busy_timeout", "invalid"},
+		},
+		{
+			name: "bad board backend",
+			file: LocalFileName,
+			body: "version = 1\n[modules.board]\nbackend = \"duckdb\"\n",
+			want: []string{"modules.board.backend", "duckdb"},
+		},
+		{
+			name: "bad board profile",
+			file: LocalFileName,
+			body: "version = 1\n[modules.board]\nprofile = \"ha\"\n",
+			want: []string{"modules.board.profile", "ha"},
+		},
+		{
+			name: "bad superagent source",
+			file: LocalFileName,
+			body: "version = 1\n[modules.superagent]\nsource = \"feishu\"\n",
+			want: []string{"modules.superagent.source", "feishu"},
+		},
+		{
+			name: "bad superagent interval",
+			file: LocalFileName,
+			body: "version = 1\n[modules.superagent]\ninterval = \"soon\"\n",
+			want: []string{"modules.superagent.interval", "invalid"},
 		},
 		{
 			name: "bad restart enum",
@@ -577,6 +671,101 @@ func TestMergedValidation(t *testing.T) {
 			want: "storage.sqlite_control",
 		},
 		{
+			name: "sqlite tenants required",
+			body: "version = 1\n[storage]\nbackend = \"sqlite\"\nprofile = \"single\"\nsqlite_control = \"control.db\"\n",
+			want: "storage.sqlite_tenants",
+		},
+		{
+			name: "sqlite cluster rejected",
+			body: "version = 1\n[storage]\nbackend = \"sqlite\"\nprofile = \"cluster\"\nsqlite_control = \"control.db\"\nsqlite_tenants = \"tenants\"\n",
+			want: "storage.profile",
+		},
+		{
+			name: "postgres and sqlite mixed",
+			body: "version = 1\n[storage]\nbackend = \"postgres\"\ndsn_env = \"KEEL_TEST_DSN\"\nsqlite_control = \"control.db\"\n",
+			want: "cannot be combined",
+		},
+		{
+			name: "postgres and sqlite tenants mixed",
+			body: "version = 1\n[storage]\nbackend = \"postgres\"\ndsn_env = \"KEEL_TEST_DSN\"\nsqlite_tenants = \"tenants\"\n",
+			want: "cannot be combined",
+		},
+		{
+			name: "sqlite and postgres dsn mixed",
+			body: "version = 1\n[storage]\nbackend = \"sqlite\"\nprofile = \"single\"\nsqlite_control = \"control.db\"\nsqlite_tenants = \"tenants\"\ndsn_env = \"KEEL_TEST_DSN\"\n",
+			want: "cannot be combined",
+		},
+		{
+			name: "board backend required",
+			body: "version = 1\n[modules.board]\nenabled = true\n",
+			want: "modules.board.backend",
+		},
+		{
+			name: "board sqlite path required",
+			body: "version = 1\n[modules.board]\nenabled = true\nbackend = \"sqlite\"\n",
+			want: "modules.board.sqlite_path",
+		},
+		{
+			name: "board sqlite cluster rejected",
+			body: "version = 1\n[modules.board]\nenabled = true\nbackend = \"sqlite\"\nprofile = \"cluster\"\nsqlite_path = \"board.db\"\n",
+			want: "modules.board.profile",
+		},
+		{
+			name: "board postgres dsn required",
+			body: "version = 1\n[modules.board]\nenabled = true\nbackend = \"postgres\"\n",
+			want: "modules.board.dsn_env",
+		},
+		{
+			name: "board mixed sources",
+			body: "version = 1\n[modules.board]\nenabled = true\nbackend = \"postgres\"\ndsn_env = \"BOARD_DSN\"\nsqlite_path = \"board.db\"\n",
+			want: "cannot combine",
+		},
+		{
+			name: "board empty host",
+			body: "version = 1\n[modules.board]\nenabled = true\nbackend = \"sqlite\"\nsqlite_path = \"board.db\"\nfile_hosts = [\"a\", \"\"]\n",
+			want: "file_hosts[1]",
+		},
+		{
+			name: "superagent requires board",
+			body: "version = 1\n[modules.superagent]\nenabled = true\nsource = \"fixture\"\norchestrator_bot = \"o\"\nworker_bot = \"w\"\n",
+			want: "requires modules.board",
+		},
+		{
+			name: "superagent github repo required",
+			body: "version = 1\n[modules.board]\nenabled = true\nbackend = \"sqlite\"\nsqlite_path = \"board.db\"\n[modules.superagent]\nenabled = true\nsource = \"github\"\norchestrator_bot = \"o\"\nworker_bot = \"w\"\n",
+			want: "modules.superagent.repo",
+		},
+		{
+			name: "superagent bots required",
+			body: "version = 1\n[modules.board]\nenabled = true\nbackend = \"sqlite\"\nsqlite_path = \"board.db\"\n[modules.superagent]\nenabled = true\nsource = \"fixture\"\n",
+			want: "orchestrator_bot",
+		},
+		{
+			name: "superagent interval",
+			body: "version = 1\n[modules.board]\nenabled = true\nbackend = \"sqlite\"\nsqlite_path = \"board.db\"\n[modules.superagent]\nenabled = true\nsource = \"fixture\"\norchestrator_bot = \"o\"\nworker_bot = \"w\"\ninterval = \"500ms\"\n",
+			want: "at least 1s",
+		},
+		{
+			name: "superagent session uuid",
+			body: "version = 1\n[modules.board]\nenabled = true\nbackend = \"sqlite\"\nsqlite_path = \"board.db\"\n[modules.superagent]\nenabled = true\nsource = \"fixture\"\norchestrator_bot = \"o\"\nworker_bot = \"w\"\norchestrator_session = \"not-a-uuid\"\n",
+			want: "UUID",
+		},
+		{
+			name: "empty actor",
+			body: "version = 1\n[modules.board]\nenabled = true\nbackend = \"sqlite\"\nsqlite_path = \"board.db\"\n[modules.superagent]\nenabled = true\nsource = \"fixture\"\norchestrator_bot = \"o\"\nworker_bot = \"w\"\nallowed_actors = [\"a\", \"\"]\n",
+			want: "allowed_actors[1]",
+		},
+		{
+			name: "negative board limit",
+			body: "version = 1\n[modules.board]\nenabled = true\nbackend = \"sqlite\"\nsqlite_path = \"board.db\"\nmax_files = -1\n",
+			want: "max_files",
+		},
+		{
+			name: "invalid board duration",
+			body: "version = 1\n[modules.board]\nenabled = true\nbackend = \"sqlite\"\nsqlite_path = \"board.db\"\nfile_timeout = \"soon\"\n",
+			want: "modules.board.file_timeout",
+		},
+		{
 			name: "tenant uuid",
 			body: "version = 1\n[server]\ntenant = \"not-a-uuid\"\n",
 			want: "server.tenant",
@@ -603,6 +792,369 @@ func TestMergedValidation(t *testing.T) {
 				t.Fatalf("error = %v, want %q", err, test.want)
 			}
 		})
+	}
+}
+
+func TestLocalOverlayWithoutVersion(t *testing.T) {
+	globalDir := t.TempDir()
+	root := t.TempDir()
+	global := globalFor(t, globalDir, "version = 1\n")
+	writeConfig(t, filepath.Join(root, ProjectFileName), `
+version = 1
+
+[server]
+auth = "local-only"
+`)
+	// A minimal local overlay: no version, only the keys it changes.
+	writeConfig(t, filepath.Join(root, LocalFileName), `
+[server]
+tenant = "11111111-2222-3333-4444-555555555555"
+`)
+	project, err := projectConfig(t, global, root, nil)
+	if err != nil {
+		t.Fatalf("LoadProject with minimal local overlay: %v", err)
+	}
+	if project.Config.Server.Auth != AuthLocalOnly {
+		t.Fatalf("auth = %q, want the project value", project.Config.Server.Auth)
+	}
+	if project.Config.Server.Tenant != "11111111-2222-3333-4444-555555555555" {
+		t.Fatalf("tenant = %q, want the local override", project.Config.Server.Tenant)
+	}
+	if source, _ := project.Evidence.Source("server.tenant"); source.Layer != LayerLocal {
+		t.Fatalf("server.tenant source = %+v, want local", source)
+	}
+}
+
+func TestSQLiteStorageAndBoardValidation(t *testing.T) {
+	globalDir := t.TempDir()
+	root := t.TempDir()
+	global := globalFor(t, globalDir, "version = 1\n")
+	writeConfig(t, filepath.Join(root, ProjectFileName), `
+version = 1
+
+[storage]
+backend = "sqlite"
+sqlite_control = "./data/control.db"
+sqlite_tenants = "./data/tenants"
+sqlite_busy_timeout = "5s"
+
+[modules.board]
+enabled = true
+backend = "sqlite"
+sqlite_path = "./board.db"
+sqlite_busy_timeout = "2s"
+file_timeout = "1500ms"
+`)
+	project, err := projectConfig(t, global, root, nil)
+	if err != nil {
+		t.Fatalf("LoadProject: %v", err)
+	}
+	storage := project.Config.Storage
+	if storage.Backend != StorageSQLite || storage.Profile != ProfileSingle {
+		t.Fatalf("storage = %+v, want sqlite/single", storage)
+	}
+	if storage.SQLiteControl != filepath.Join(root, "data", "control.db") ||
+		storage.SQLiteTenants != filepath.Join(root, "data", "tenants") {
+		t.Fatalf("sqlite paths = %q / %q", storage.SQLiteControl, storage.SQLiteTenants)
+	}
+	if storage.SQLiteBusyTimeout != 5*time.Second {
+		t.Fatalf("sqlite_busy_timeout = %s", storage.SQLiteBusyTimeout)
+	}
+	board := project.Config.Modules.Board
+	if !board.Enabled || board.Backend != StorageSQLite || board.Profile != ProfileSingle {
+		t.Fatalf("board = %+v, want enabled sqlite/single", board)
+	}
+	if board.SQLitePath != filepath.Join(root, "board.db") {
+		t.Fatalf("board sqlite_path = %q", board.SQLitePath)
+	}
+	if board.SQLiteBusyTimeout != 2*time.Second || board.FileTimeout != 1500*time.Millisecond {
+		t.Fatalf("board durations = %s / %s", board.SQLiteBusyTimeout, board.FileTimeout)
+	}
+}
+
+func TestFullSchemaRoundTrip(t *testing.T) {
+	tenant := uuid.NewString()
+	boardSession := uuid.NewString()
+	env := map[string]string{
+		"FULL_DSN":       "postgres://keel:secret@core/keel",
+		"FULL_BOARD_DSN": "postgres://keel:secret@board/keel",
+		"FULL_SA_TOKEN":  "sa-token-secret",
+		"FULL_MCP_TOKEN": "mcp-token-secret",
+	}
+	t.Run("postgres", func(t *testing.T) {
+		globalDir := t.TempDir()
+		root := t.TempDir()
+		parent := filepath.Dir(root)
+		global := globalFor(t, globalDir, "version = 1\n")
+		writeConfig(t, filepath.Join(root, ProjectFileName), `
+version = 1
+
+[daemon]
+log_dir = "./logs"
+restart = "always"
+
+[[projects]]
+root = "."
+isolate = true
+
+[project]
+name = "full"
+roots = [".", "../shared"]
+
+[server]
+addr = "127.0.0.1:19999"
+auth = "local-only"
+insecure = true
+tenant = "`+tenant+`"
+
+[assembly]
+file = "./assembly.toml"
+
+[storage]
+backend = "postgres"
+profile = "cluster"
+dsn_env = "FULL_DSN"
+disable_rls = true
+
+[modules]
+identity = true
+placement = true
+
+[modules.board]
+enabled = true
+backend = "postgres"
+profile = "cluster"
+dsn_env = "FULL_BOARD_DSN"
+schema = "board"
+file_hosts = ["files.example.com"]
+provider_hosts = ["api.example.com"]
+max_file_bytes = 1024
+max_files = 2
+max_links = 3
+max_webhook_bytes = 4096
+file_timeout = "5s"
+
+[modules.superagent]
+enabled = true
+source = "github"
+repo = "acme/repo"
+token_env = "FULL_SA_TOKEN"
+initial_cursor = "cursor-1"
+orchestrator_bot = "orch"
+worker_bot = "worker"
+allowed_actors = ["alice", "bob"]
+interval = "30s"
+slots = 2
+human_slots = 1
+orchestrator_session = "`+boardSession+`"
+
+[mcp]
+config = "./mcp.json"
+project = "./mcp.project.json"
+token_env = "FULL_MCP_TOKEN"
+
+[[plugins]]
+id = "keel.board"
+runtime = "process"
+enabled = true
+
+[[plugins]]
+id = "keel.superagent"
+runtime = "inproc"
+enabled = false
+`)
+		project, err := projectConfig(t, global, root, env)
+		if err != nil {
+			t.Fatalf("LoadProject: %v", err)
+		}
+		config := project.Config
+		if config.Version != 1 || config.Daemon.Restart != RestartAlways ||
+			config.Daemon.LogDir != filepath.Join(root, "logs") {
+			t.Fatalf("daemon = %+v", config.Daemon)
+		}
+		if len(config.Projects) != 1 || config.Projects[0].Root != root || !config.Projects[0].Isolate {
+			t.Fatalf("projects = %+v", config.Projects)
+		}
+		if config.Project.Name != "full" || len(config.Project.Roots) != 2 ||
+			config.Project.Roots[0] != root || config.Project.Roots[1] != filepath.Join(parent, "shared") {
+			t.Fatalf("project = %+v", config.Project)
+		}
+		if config.Server.Addr != "127.0.0.1:19999" || config.Server.Auth != AuthLocalOnly ||
+			!config.Server.Insecure || config.Server.Tenant != tenant {
+			t.Fatalf("server = %+v", config.Server)
+		}
+		if config.Assembly.File != filepath.Join(root, "assembly.toml") {
+			t.Fatalf("assembly = %+v", config.Assembly)
+		}
+		storage := config.Storage
+		if storage.Backend != StoragePostgres || storage.Profile != ProfileCluster ||
+			storage.DSNEnv != "FULL_DSN" || !storage.DisableRLS {
+			t.Fatalf("storage = %+v", storage)
+		}
+		if !config.Modules.Identity || !config.Modules.Placement {
+			t.Fatalf("modules identity/placement = %+v", config.Modules)
+		}
+		board := config.Modules.Board
+		if !board.Enabled || board.Backend != StoragePostgres || board.Profile != ProfileCluster ||
+			board.DSNEnv != "FULL_BOARD_DSN" || board.Schema != "board" ||
+			len(board.FileHosts) != 1 || board.FileHosts[0] != "files.example.com" ||
+			len(board.ProviderHosts) != 1 || board.ProviderHosts[0] != "api.example.com" ||
+			board.MaxFileBytes != 1024 || board.MaxFiles != 2 || board.MaxLinks != 3 ||
+			board.MaxWebhookBytes != 4096 || board.FileTimeout != 5*time.Second {
+			t.Fatalf("board = %+v", board)
+		}
+		agent := config.Modules.Superagent
+		if !agent.Enabled || agent.Source != "github" || agent.Repo != "acme/repo" ||
+			agent.TokenEnv != "FULL_SA_TOKEN" || agent.InitialCursor != "cursor-1" ||
+			agent.OrchestratorBot != "orch" || agent.WorkerBot != "worker" ||
+			len(agent.AllowedActors) != 2 || agent.Interval != 30*time.Second ||
+			agent.Slots != 2 || agent.HumanSlots != 1 ||
+			agent.OrchestratorSession != boardSession {
+			t.Fatalf("superagent = %+v", agent)
+		}
+		if config.MCP.Config != filepath.Join(root, "mcp.json") ||
+			config.MCP.Project != filepath.Join(root, "mcp.project.json") ||
+			config.MCP.TokenEnv != "FULL_MCP_TOKEN" {
+			t.Fatalf("mcp = %+v", config.MCP)
+		}
+		if len(config.Plugins) != 2 || config.Plugins[0].ID != "keel.board" ||
+			config.Plugins[0].Runtime != PluginProcess || !config.Plugins[0].Enabled ||
+			config.Plugins[1].Runtime != PluginInProc || config.Plugins[1].Enabled {
+			t.Fatalf("plugins = %+v", config.Plugins)
+		}
+		if project.Secrets.DSN != env["FULL_DSN"] || project.Secrets.BoardDSN != env["FULL_BOARD_DSN"] ||
+			project.Secrets.SuperagentToken != env["FULL_SA_TOKEN"] || project.Secrets.MCPToken != env["FULL_MCP_TOKEN"] {
+			t.Fatalf("secrets = %+v", project.Secrets)
+		}
+		rendered := fmt.Sprintf("%+v", config)
+		for _, secret := range []string{"secret@core", "secret@board", "sa-token-secret", "mcp-token-secret"} {
+			if strings.Contains(rendered, secret) {
+				t.Fatalf("effective config contains secret %q: %s", secret, rendered)
+			}
+		}
+	})
+
+	t.Run("sqlite", func(t *testing.T) {
+		globalDir := t.TempDir()
+		root := t.TempDir()
+		global := globalFor(t, globalDir, "version = 1\n")
+		writeConfig(t, filepath.Join(root, ProjectFileName), `
+version = 1
+
+[storage]
+backend = "sqlite"
+profile = "single"
+sqlite_control = "./data/control.db"
+sqlite_tenants = "./data/tenants"
+sqlite_busy_timeout = "5s"
+
+[modules.board]
+enabled = true
+backend = "sqlite"
+sqlite_path = "./board.db"
+sqlite_busy_timeout = "2s"
+file_timeout = "1s"
+
+[modules.superagent]
+enabled = true
+source = "fixture"
+orchestrator_bot = "o"
+worker_bot = "w"
+`)
+		project, err := projectConfig(t, global, root, nil)
+		if err != nil {
+			t.Fatalf("LoadProject: %v", err)
+		}
+		if project.Config.Storage.Profile != ProfileSingle ||
+			project.Config.Storage.SQLiteBusyTimeout != 5*time.Second ||
+			project.Config.Modules.Board.Profile != ProfileSingle ||
+			project.Config.Modules.Board.SQLiteBusyTimeout != 2*time.Second ||
+			project.Config.Modules.Board.FileTimeout != time.Second {
+			t.Fatalf("sqlite round-trip = storage %+v board %+v", project.Config.Storage, project.Config.Modules.Board)
+		}
+	})
+}
+
+func TestModuleSecretsFailClosed(t *testing.T) {
+	globalDir := t.TempDir()
+	root := t.TempDir()
+	global := globalFor(t, globalDir, "version = 1\n")
+	writeConfig(t, filepath.Join(root, ProjectFileName), `
+version = 1
+
+[modules.board]
+enabled = true
+backend = "postgres"
+dsn_env = "FULL_BOARD_DSN"
+
+[modules.superagent]
+enabled = true
+source = "fixture"
+token_env = "FULL_SA_TOKEN"
+orchestrator_bot = "o"
+worker_bot = "w"
+`)
+	_, err := projectConfig(t, global, root, nil)
+	var secretErr *SecretError
+	if !errors.As(err, &secretErr) {
+		t.Fatalf("missing module secret error = %v, want *SecretError", err)
+	}
+	if secretErr.Key != "modules.board.dsn_env" || secretErr.Env != "FULL_BOARD_DSN" {
+		t.Fatalf("SecretError = %+v", secretErr)
+	}
+	_, err = projectConfig(t, global, root, map[string]string{
+		"FULL_BOARD_DSN": "postgres://board-hidden",
+	})
+	if !errors.As(err, &secretErr) || secretErr.Key != "modules.superagent.token_env" || secretErr.Env != "FULL_SA_TOKEN" {
+		t.Fatalf("missing superagent token error = %v", err)
+	}
+	if strings.Contains(err.Error(), "board-hidden") {
+		t.Fatalf("error leaks a module secret: %v", err)
+	}
+	project, err := projectConfig(t, global, root, map[string]string{
+		"FULL_BOARD_DSN": "postgres://board-hidden",
+		"FULL_SA_TOKEN":  "agent-hidden",
+	})
+	if err != nil {
+		t.Fatalf("LoadProject with module secrets: %v", err)
+	}
+	if project.Secrets.BoardDSN != "postgres://board-hidden" || project.Secrets.SuperagentToken != "agent-hidden" {
+		t.Fatalf("module secrets not resolved: %+v", project.Secrets)
+	}
+	// A disabled module's unused secret reference is not resolved.
+	writeConfig(t, filepath.Join(root, ProjectFileName), `
+version = 1
+
+[modules.board]
+enabled = false
+backend = "postgres"
+dsn_env = "FULL_BOARD_DSN"
+
+[modules.superagent]
+enabled = false
+token_env = "FULL_SA_TOKEN"
+`)
+	if _, err := projectConfig(t, global, root, nil); err != nil {
+		t.Fatalf("disabled modules must not require secrets: %v", err)
+	}
+}
+
+func TestEmptyBackendNeverDefaultsToPostgres(t *testing.T) {
+	globalDir := t.TempDir()
+	root := t.TempDir()
+	global := globalFor(t, globalDir, "version = 1\n")
+	writeConfig(t, filepath.Join(root, ProjectFileName), `
+version = 1
+
+[server]
+auth = "local-only"
+`)
+	project, err := projectConfig(t, global, root, nil)
+	if err != nil {
+		t.Fatalf("LoadProject: %v", err)
+	}
+	if project.Config.Storage.Backend != "" {
+		t.Fatalf("storage backend = %q, want empty (no default)", project.Config.Storage.Backend)
 	}
 }
 

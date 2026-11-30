@@ -327,7 +327,7 @@ func applyProjectConfig(opts serveOptions, project *deploymentconfig.Project) (s
 	case deploymentconfig.StorageSQLite:
 		opts.Backend = store.BackendSQLite
 		opts.DSN = config.Storage.SQLiteControl
-		opts.SQLiteTenantDir = config.Storage.SQLiteTenantDir
+		opts.SQLiteTenantDir = config.Storage.SQLiteTenants
 	default:
 		return opts, fmt.Errorf("storage.backend %q is not supported", config.Storage.Backend)
 	}

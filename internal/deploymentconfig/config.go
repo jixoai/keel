@@ -9,12 +9,14 @@
 // (unknown fields, wrong types and closed-set enums fail); cross-field
 // validation runs on the merged document before any store or listener is
 // opened. Paths keep the origin of the file that declared them and resolve
-// against that file's directory.
+// against that file's directory; relative paths may contain ".." and point at
+// sibling directories.
 package deploymentconfig
 
 import (
 	"fmt"
 	"strings"
+	"time"
 )
 
 // FormatVersion is the only supported keel.toml/config.toml schema version.
@@ -45,6 +47,14 @@ type StorageBackend string
 const (
 	StoragePostgres StorageBackend = "postgres"
 	StorageSQLite   StorageBackend = "sqlite"
+)
+
+// StorageProfile is the closed set of storage deployment profiles.
+type StorageProfile string
+
+const (
+	ProfileSingle  StorageProfile = "single"
+	ProfileCluster StorageProfile = "cluster"
 )
 
 // AuthMode is the closed set of serving authentication policies.
@@ -136,35 +146,67 @@ type AssemblyConfig struct {
 // StorageConfig is the [storage] table.
 type StorageConfig struct {
 	// Backend is postgres|sqlite. It must be set whenever any storage field
-	// is set.
+	// is set; an empty backend never defaults to postgres.
 	Backend StorageBackend
+	// Profile is single|cluster. SQLite requires the single profile (the
+	// default when omitted); a SQLite cluster is rejected.
+	Profile StorageProfile
 	// DSNEnv names the environment variable holding the PostgreSQL DSN.
 	// Secret values never appear in a config file.
 	DSNEnv string
 	// SQLiteControl is the SQLite control database path.
 	SQLiteControl string
-	// SQLiteTenantDir is the directory holding one SQLite file per tenant.
-	SQLiteTenantDir string
+	// SQLiteTenants is the directory holding one SQLite file per tenant.
+	SQLiteTenants string
+	// SQLiteBusyTimeout bounds a SQLite writer's wait for the writer lock.
+	SQLiteBusyTimeout time.Duration
 	// DisableRLS skips the PostgreSQL row-level-security migration for
 	// deployments whose cluster forbids CREATE ROLE.
 	DisableRLS bool
 }
 
-// ModulesConfig is the [modules] table.
+// ModulesConfig is the [modules] table. Identity and placement are booleans
+// directly on the table; board and superagent are sub-tables.
 type ModulesConfig struct {
+	Identity   bool
+	Placement  bool
 	Board      BoardModuleConfig
 	Superagent SuperagentModuleConfig
 }
 
-// BoardModuleConfig is the [modules.board] table.
+// BoardModuleConfig is the [modules.board] table. Board owns its storage
+// namespace: it never inherits the core storage source.
 type BoardModuleConfig struct {
-	Enabled    bool
-	SQLitePath string
+	Enabled           bool
+	Backend           StorageBackend
+	Profile           StorageProfile
+	DSNEnv            string
+	SQLitePath        string
+	SQLiteBusyTimeout time.Duration
+	Schema            string
+	FileHosts         []string
+	ProviderHosts     []string
+	MaxFileBytes      int64
+	MaxFiles          int
+	MaxLinks          int
+	MaxWebhookBytes   int64
+	FileTimeout       time.Duration
 }
 
 // SuperagentModuleConfig is the [modules.superagent] table.
 type SuperagentModuleConfig struct {
-	Enabled bool
+	Enabled             bool
+	Source              string
+	Repo                string
+	TokenEnv            string
+	InitialCursor       string
+	OrchestratorBot     string
+	WorkerBot           string
+	AllowedActors       []string
+	Interval            time.Duration
+	Slots               int
+	HumanSlots          int
+	OrchestratorSession string
 }
 
 // MCPConfig is the [mcp] table.
@@ -212,8 +254,12 @@ func (e Evidence) Source(key string) (Source, bool) {
 type Secrets struct {
 	// DSN is the PostgreSQL DSN referenced by storage.dsn_env.
 	DSN string
+	// BoardDSN is the PostgreSQL DSN referenced by modules.board.dsn_env.
+	BoardDSN string
 	// MCPToken is the token referenced by mcp.token_env.
 	MCPToken string
+	// SuperagentToken is the token referenced by modules.superagent.token_env.
+	SuperagentToken string
 }
 
 // Global is the loaded global layer plus its evidence.
@@ -273,6 +319,22 @@ func validRestartPolicy(policy RestartPolicy) bool {
 func validStorageBackend(backend StorageBackend) bool {
 	switch backend {
 	case StoragePostgres, StorageSQLite:
+		return true
+	}
+	return false
+}
+
+func validStorageProfile(profile StorageProfile) bool {
+	switch profile {
+	case ProfileSingle, ProfileCluster:
+		return true
+	}
+	return false
+}
+
+func validSuperagentSource(source string) bool {
+	switch source {
+	case "github", "fixture":
 		return true
 	}
 	return false

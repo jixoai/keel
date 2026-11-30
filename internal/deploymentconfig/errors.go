@@ -5,9 +5,10 @@ import (
 	"fmt"
 )
 
-// ErrPathEscape reports a relative path that resolves outside the directory
-// of the file that declared it. Absolute paths are always allowed.
-var ErrPathEscape = errors.New("deploymentconfig: path escapes its declaring directory")
+// ErrInvalidPath reports an empty, ambiguous or otherwise unusable path
+// value. Relative paths themselves are not sandboxed: they may contain ".."
+// and point at sibling directories.
+var ErrInvalidPath = errors.New("deploymentconfig: invalid path")
 
 // Error is one configuration failure tied to a source file and key. It never
 // carries a secret value.
@@ -36,13 +37,14 @@ func (e *Error) Error() string {
 // Unwrap exposes the underlying parse/decode error.
 func (e *Error) Unwrap() error { return e.Err }
 
-// PathError is a typed path-origin failure.
+// PathError is a typed path-resolution failure.
 type PathError struct {
-	File  string
-	Key   string
-	Value string
-	Base  string
-	Err   error
+	File   string
+	Key    string
+	Value  string
+	Base   string
+	Reason string
+	Err    error
 }
 
 // Error implements error.
@@ -54,11 +56,17 @@ func (e *PathError) Error() string {
 	if e.Key != "" {
 		message += ": " + e.Key
 	}
-	message += fmt.Sprintf(": path %q escapes its declaring directory %q", e.Value, e.Base)
+	message += fmt.Sprintf(": path %q is invalid", e.Value)
+	if e.Reason != "" {
+		message += ": " + e.Reason
+	}
+	if e.Base != "" {
+		message += fmt.Sprintf(" (relative paths resolve against %q)", e.Base)
+	}
 	return message
 }
 
-// Unwrap returns ErrPathEscape so callers can use errors.Is.
+// Unwrap returns ErrInvalidPath so callers can use errors.Is.
 func (e *PathError) Unwrap() error { return e.Err }
 
 // SecretError reports a missing or empty secret-bearing environment variable.
