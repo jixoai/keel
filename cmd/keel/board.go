@@ -187,6 +187,9 @@ func newBoardWiringWithOptions(ctx context.Context, keelDSN string, tenantID uui
 		TenantID:            tenantID,
 		Logger:              logger,
 		ChannelScanInterval: envDuration("KEEL_BOARD_CHANNEL_SCAN", 0),
+		// A managed cluster that forbids CREATE ROLE sets KEEL_RLS=off for the
+		// core store; the board configuration namespace follows the same policy.
+		DisableBoardConfigRLS: strings.EqualFold(strings.TrimSpace(os.Getenv("KEEL_RLS")), "off"),
 	}
 	if configure != nil {
 		configure(&options)

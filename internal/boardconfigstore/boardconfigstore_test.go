@@ -12,6 +12,7 @@ import (
 
 	"github.com/jixoai/keel/internal/boardconfigstore"
 	"github.com/jixoai/keel/internal/pluginstorage"
+	"github.com/jixoai/keel/internal/store/storage"
 )
 
 func exerciseStore(t *testing.T, store *boardconfigstore.Store) {
@@ -190,4 +191,23 @@ func TestPostgresBoardNamespace(t *testing.T) {
 		}
 		_, _ = handle.DB().Exec(context.Background(), `DROP SCHEMA IF EXISTS "`+schema+`" CASCADE`)
 	})
+}
+
+type fakeNamespace struct{ name pluginstorage.NamespaceName }
+
+func (f fakeNamespace) Name() pluginstorage.NamespaceName { return f.name }
+func (f fakeNamespace) Kind() pluginstorage.Kind          { return pluginstorage.KindSQLite }
+func (f fakeNamespace) Identity() string                  { return "fake" }
+func (f fakeNamespace) DB() storage.DB                    { return nil }
+func (f fakeNamespace) Capabilities() storage.Capabilities {
+	return storage.Capabilities{Durable: true, Migrations: true}
+}
+func (f fakeNamespace) Migrate(context.Context) error { return nil }
+func (f fakeNamespace) Close() error                  { return nil }
+
+func TestNewRequiresTheBoardNamespace(t *testing.T) {
+	if _, err := boardconfigstore.New(fakeNamespace{name: pluginstorage.NamespaceSuperagent}); err == nil ||
+		!strings.Contains(err.Error(), "not the board namespace") {
+		t.Fatalf("New(superagent namespace) = %v, want a namespace-name refusal", err)
+	}
 }

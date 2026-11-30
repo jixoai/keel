@@ -166,9 +166,20 @@ func newTestEnvBefore(t *testing.T, mutate func(*Options), before func(*testEnv)
 	}
 	env.boardDSN = options.DSN
 	env.options = options
-	// Every board test uses the board namespace it opened explicitly: the
-	// entries it seeds before New must be the entries the mount reads.
-	env.openBoardConfig(t)
+	// Every PostgreSQL board test uses the board namespace it opened
+	// explicitly: the entries it seeds before New must be the entries the mount
+	// reads. A SQLite board lets the Surface own the namespace instead so the
+	// real close path is exercised.
+	switch {
+	case env.options.BoardNamespace != nil:
+		entries, err := boardconfigstore.New(env.options.BoardNamespace)
+		if err != nil {
+			t.Fatalf("board config store over injected namespace: %v", err)
+		}
+		env.entries = entries
+	case env.options.Backend != BackendSQLite:
+		env.openBoardConfig(t)
+	}
 	if before != nil {
 		before(env)
 	}

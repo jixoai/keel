@@ -1593,6 +1593,44 @@ BEGIN
 END
 $$;
 
+-- --- plugin-namespace tables moved out of the core catalog -------------------
+--
+-- The 11 superagent_* tables and the two board_tenant_* configuration tables are
+-- now owned by their storage namespaces (internal/pluginstorage, opened by
+-- internal/superagentstore and internal/boardconfigstore). Their DDL is no
+-- longer created here.
+--
+-- An upgraded database may still carry the old public copies. Leaving them in
+-- place would silently orphan the plugin's data: the new namespace starts empty
+-- and nothing reads the old rows. Policy (same as the retired collab block
+-- above): an empty leftover is dropped; a table that still holds rows refuses
+-- the migration with an explicit export instruction, so an operator can move
+-- the data into the namespace before starting this build.
+DO $$
+DECLARE
+    legacy      text;
+    row_count   bigint;
+BEGIN
+    FOREACH legacy IN ARRAY ARRAY[
+        'superagent_work_items', 'superagent_assignments',
+        'superagent_worker_reports', 'superagent_attentions',
+        'superagent_links', 'superagent_subscriptions',
+        'superagent_source_cursors', 'superagent_source_events',
+        'superagent_outbox', 'superagent_session_index',
+        'superagent_board_links',
+        'board_tenant_sync_entries', 'board_tenant_blob_keys'
+    ] LOOP
+        IF to_regclass('public.' || legacy) IS NOT NULL THEN
+            EXECUTE format('SELECT count(*) FROM public.%I', legacy) INTO row_count;
+            IF row_count > 0 THEN
+                RAISE EXCEPTION '%: the plugin table still holds % rows; this build has no in-place migration path. Export or back up these rows (for example with COPY), drop the old public.%I table (or recreate the database), then import them through the superagent/board APIs into their storage namespace', legacy, row_count, legacy;
+            END IF;
+            EXECUTE format('DROP TABLE public.%I CASCADE', legacy);
+        END IF;
+    END LOOP;
+END
+$$;
+
 -- Command invocations (change keel-plugin-commands): the durable idempotency
 -- and audit row of one chat command call. (tenant, session, requestId) is the
 -- idempotency key: a replay reads the first row instead of executing again, and

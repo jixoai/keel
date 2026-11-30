@@ -188,7 +188,7 @@ env 文件路径：`FDE2E_ENV_PERSONAL`，默认取主仓根目录的 `.env.pers
   `KEEL_DSN`**；要与 keel 同库必须显式设 `KEEL_BOARD_DSN`。`KEEL_BOARD_DSN` 可为
   `postgres://`/`postgresql://`、libpq keyword DSN（如 `host=/var/run/postgresql dbname=keel`）
   或 `sqlite:`/`file:`/path；`KEEL_BOARD_BACKEND` 可省略并只按 scheme/path 推断，未知或
-  混合来源直接报错。`KEEL_BOARD_SCHEMA` 仅 PostgreSQL。
+  混合来源直接报错。`KEEL_BOARD_SCHEMA` 仅 PostgreSQL；board 配置行与 board 表同 schema，因此 PostgreSQL board 必须显式设置。
   `KEEL_BOARD_BACKEND=sqlite` + `KEEL_BOARD_PROFILE=single` + `KEEL_BOARD_SQLITE_PATH=…`
   可把 board 数据放进独立 SQLite 文件：board 适配器自建 schema、WAL/`synchronous=FULL`、
   0600 文件，每条语句带 `tenant_id`（SQLite 无 RLS）；keel 自身身份/会话仍是 PostgreSQL，

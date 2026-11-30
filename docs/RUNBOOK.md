@@ -150,7 +150,7 @@ commit `7813e4da67234920fb710f60fec76b5221513d7a`，tag `v0.2.0`）。board 是�
 ```bash
 export KEEL_BOARD_ENABLED=1          # 默认 0（关闭）：/v1/board/* 与 /webhooks/* 404 board_disabled；1 开启
 export KEEL_BOARD_DSN='postgres://…' # board 专用来源；PG URL/keyword DSN 或 sqlite:/file:；不继承 KEEL_DSN
-export KEEL_BOARD_SCHEMA=board       # 可选；PG-only；board 表独立 schema（不存在时自动 CREATE SCHEMA）
+export KEEL_BOARD_SCHEMA=board       # PostgreSQL board 必填；board 表与 board_tenant_* 配置行都在该 schema（不存在时自动 CREATE SCHEMA）
 export KEEL_BOARD_BACKEND=postgres   # 可选；postgres 或 sqlite；空则按 board DSN scheme/SQLitePath 推断
 export KEEL_BOARD_PROFILE=cluster    # 可选；cluster（默认，要求跨进程 lease）或 single
 export KEEL_BOARD_SQLITE_PATH=/var/lib/keel/board.db # sqlite 后端路径；目录需存在
@@ -172,7 +172,11 @@ export KEEL_BOARD_FILE_TIMEOUT=10s   # 可选；单个入站文件下载超时
   连接设置 tenant，未设置时匹配零行（fail closed）。keel 侧的 sync entry 配置表
   `board_tenant_sync_entries` 与附件映射 `board_tenant_blob_keys` 属于 board storage
   namespace（独立 schema/文件），使用 keel 的 `app.tenant_id` policy + operator bypass；
-  它们不再属于 core catalog，也不在 core 的 `rlsTenantTables` 中。
+  它们不再属于 core catalog，也不在 core 的 `rlsTenantTables` 中。PostgreSQL 下必须显式
+  设置 `KEEL_BOARD_SCHEMA`（不能用 `public`）；board 备份/授权必须包含该 schema
+  （`pg_dump -n "$KEEL_BOARD_SCHEMA"`，并授予 board 角色该 schema 的 USAGE/CREATE 与
+  DML；namespace 会为 `keel_app` 安装同一套 SELECT/INSERT/UPDATE/DELETE + RLS 策略）。
+  `KEEL_RLS=off` 时 board 配置 namespace 跳过策略安装并报告 `RowLevelSecurity=false`。
 - board 的 DSN 建议使用**非超级用户**角色（拥有 board 表即可；`FORCE RLS` 对 owner 生效，
   超级用户/`BYPASSRLS` 总是绕过 RLS）。`keel serve` 启动时会检查该角色并 warn（不阻断）。
   专用库/角色用 `KEEL_BOARD_DSN`；单库单租户也需显式设
@@ -343,6 +347,10 @@ export KEEL_BOARD_FILE_TIMEOUT=10s   # 可选；单个入站文件下载超时
 export KEEL_SECRET_KEY='…'     # 必填；缺失时 board 投影 fail closed（不写、不 claim）
 ```
 
+- superagent storage namespace：PostgreSQL 默认 schema `keel_superagent`，可用
+  `KEEL_SUPERAGENT_SCHEMA` 为每个项目指定独立 schema（同一数据库多项目时必须区分）。
+  备份/授权同样要覆盖该 schema；`KEEL_RLS=off` 时跳过策略安装。SQLite lite 构建使用
+  `superagent.db`（同目录一个文件），由 superagent 自己打开，不经 core。
 - 插件边界：`keel.board` 拥有 task/channel/thread 与 board 存储，暴露
   `boardplugin.Service`；`keel.superagent` 声明 `requires: [board]`，自有 storage
   namespace 承载 `superagent_*` 表与 `superagent_board_links`（不再借用宿主

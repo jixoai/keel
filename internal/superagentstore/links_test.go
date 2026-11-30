@@ -68,6 +68,7 @@ func openTestStore(t *testing.T) *superagentstore.Store {
 // fakeNamespace exposes only a capability set and kind; every data operation
 // would panic, which is the point: New must decide before any SQL runs.
 type fakeNamespace struct {
+	name pluginstorage.NamespaceName
 	kind pluginstorage.Kind
 	caps storage.Capabilities
 	db   storage.DB
@@ -77,9 +78,14 @@ type fakeNamespace struct {
 // capabilities and identity, never run SQL.
 type fakeDB struct{ storage.DB }
 
-func (f fakeNamespace) Name() pluginstorage.NamespaceName { return pluginstorage.NamespaceSuperagent }
-func (f fakeNamespace) Kind() pluginstorage.Kind          { return f.kind }
-func (f fakeNamespace) Identity() string                  { return "fake" }
+func (f fakeNamespace) Name() pluginstorage.NamespaceName {
+	if f.name == "" {
+		return pluginstorage.NamespaceSuperagent
+	}
+	return f.name
+}
+func (f fakeNamespace) Kind() pluginstorage.Kind { return f.kind }
+func (f fakeNamespace) Identity() string         { return "fake" }
 func (f fakeNamespace) DB() storage.DB {
 	if f.db != nil {
 		return f.db
@@ -117,6 +123,14 @@ func TestNewRequiresACapableNamespace(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatalf("New(sqlite namespace) = %v, want a process-local lease", err)
+	}
+	_, err = superagentstore.New(fakeNamespace{
+		name: pluginstorage.NamespaceBoard,
+		kind: pluginstorage.KindPostgres,
+		caps: storage.Capabilities{Durable: true, Migrations: true, CrossProcessLeases: true},
+	})
+	if err == nil || !strings.Contains(err.Error(), "not the superagent namespace") {
+		t.Fatalf("New(board namespace) = %v, want a namespace-name refusal", err)
 	}
 	_, err = superagentstore.New(fakeNamespace{
 		kind: "duckdb",

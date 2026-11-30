@@ -30,6 +30,14 @@ const NamespaceSchema = "keel_board"
 // the board adapter's own path instead.
 const NamespaceSQLiteFile = "board.db"
 
+// The board SQLite adapter owns the shared file. These mirror keel-board's
+// sqliteadapter/schema identity (application_id 0x6b65656c "keel" and the
+// board_schema_migrations ledger).
+const (
+	BoardSQLiteApplicationID int64  = 0x6b65656c
+	BoardSQLiteLedgerTable   string = "board_schema_migrations"
+)
+
 // ErrSyncEntryExists means a create named a key that already exists for the
 // tenant. A create is never an implicit update.
 var ErrSyncEntryExists = errors.New("boardconfigstore: sync entry already exists")
@@ -76,6 +84,9 @@ func New(ns pluginstorage.Namespace) (*Store, error) {
 	if ns == nil {
 		return nil, errors.New("boardconfigstore: a storage namespace is required")
 	}
+	if ns.Name() != pluginstorage.NamespaceBoard {
+		return nil, fmt.Errorf("boardconfigstore: namespace %q is not the board namespace", ns.Name())
+	}
 	caps := ns.Capabilities()
 	if err := caps.Require(storage.Capabilities{Durable: true, Migrations: true}); err != nil {
 		return nil, fmt.Errorf("boardconfigstore: %w", err)
@@ -96,10 +107,14 @@ func New(ns pluginstorage.Namespace) (*Store, error) {
 // board adapter's SQLite file but owns its ledger and tables.
 func Definition() pluginstorage.Definition {
 	return pluginstorage.Definition{
-		Name:               pluginstorage.NamespaceBoard,
-		PostgresSchema:     NamespaceSchema,
-		SQLiteFile:         NamespaceSQLiteFile,
-		SharedSQLiteFile:   true,
+		Name:             pluginstorage.NamespaceBoard,
+		PostgresSchema:   NamespaceSchema,
+		SQLiteFile:       NamespaceSQLiteFile,
+		SharedSQLiteFile: true,
+		SharedOwner: &pluginstorage.SQLiteOwner{
+			ApplicationID: BoardSQLiteApplicationID,
+			LedgerTable:   BoardSQLiteLedgerTable,
+		},
 		PostgresMigrations: []pluginstorage.Migration{{Version: 1, Statements: boardPostgresV1}},
 		SQLiteMigrations:   []pluginstorage.Migration{{Version: 1, Statements: boardSQLiteV1}},
 		TenantTables:       []string{"board_tenant_sync_entries", "board_tenant_blob_keys"},

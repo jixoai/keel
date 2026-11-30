@@ -4,8 +4,10 @@ package superagentstore_test
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -21,8 +23,29 @@ import (
 	"github.com/jixoai/keel/internal/superagentstore"
 )
 
+// initBoardOwnerFile simulates the board adapter creating and migrating the
+// shared SQLite file before the board configuration namespace opens.
+func initBoardOwnerFile(t *testing.T, path string) {
+	t.Helper()
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatalf("open owner file: %v", err)
+	}
+	defer db.Close()
+	if _, err := db.Exec(fmt.Sprintf("PRAGMA application_id = %d", boardconfigstore.BoardSQLiteApplicationID)); err != nil {
+		t.Fatalf("set owner application_id: %v", err)
+	}
+	if _, err := db.Exec(`CREATE TABLE IF NOT EXISTS ` + boardconfigstore.BoardSQLiteLedgerTable + ` (version INTEGER PRIMARY KEY)`); err != nil {
+		t.Fatalf("create owner ledger: %v", err)
+	}
+	if _, err := db.Exec(`INSERT OR IGNORE INTO ` + boardconfigstore.BoardSQLiteLedgerTable + ` (version) VALUES (1)`); err != nil {
+		t.Fatalf("record owner migration: %v", err)
+	}
+}
+
 func openSQLiteProvider(t *testing.T, dir string) *pluginstorage.SQLiteProvider {
 	t.Helper()
+	initBoardOwnerFile(t, filepath.Join(dir, boardconfigstore.NamespaceSQLiteFile))
 	provider, err := pluginstorage.NewSQLite(pluginstorage.SQLiteConfig{BaseDir: dir},
 		[]pluginstorage.Definition{superagentstore.Definition(), boardconfigstore.Definition()})
 	if err != nil {
@@ -89,8 +112,8 @@ func TestSQLiteNamespaceLifecycle(t *testing.T) {
 	if _, err := board.DB().Exec(ctx, `SELECT 1 FROM superagent_work_items`); err == nil {
 		t.Fatal("board namespace can read a superagent table")
 	}
-	// A transaction belongs to one namespace by construction: beginning on the
-	// superagent handle cannot reach the board file, and vice versa.
+	// A transaction belongs to one namespace at the API boundary: beginning on
+	// the superagent handle cannot reach the board file, and vice versa.
 	tx, err := ns.DB().Begin(ctx)
 	if err != nil {
 		t.Fatalf("begin superagent tx: %v", err)
@@ -373,6 +396,40 @@ func TestSQLiteDomainSurface(t *testing.T) {
 	if err := domain.SetState(ctx, tenant, assignment.SessionID, collab.SessionCancelled); err != nil {
 		t.Fatalf("set state: %v", err)
 	}
+
+	// superagent_board_links is the mirror identity map; it has its own partial
+	// unique index and reverse lookup that the SQLite schema must preserve.
+	link, err := domain.PutBoardLink(ctx, superagentstore.BoardLink{
+		TenantID: tenant, Source: "superagent", SourceID: item.ID.String(),
+		Kind: superagentstore.BoardLinkTicket, BoardTaskID: 42,
+	})
+	if err != nil || link.BoardTaskID != 42 {
+		t.Fatalf("put board link = %+v/%v", link, err)
+	}
+	if again, err := domain.PutBoardLink(ctx, superagentstore.BoardLink{
+		TenantID: tenant, Source: "superagent", SourceID: item.ID.String(),
+		Kind: superagentstore.BoardLinkTicket, BoardTaskID: 42,
+	}); err != nil || again.BoardTaskID != 42 {
+		t.Fatalf("idempotent board link = %+v/%v", again, err)
+	}
+	if _, err := domain.PutBoardLink(ctx, superagentstore.BoardLink{
+		TenantID: tenant, Source: "superagent", SourceID: item.ID.String(),
+		Kind: superagentstore.BoardLinkTicket, BoardTaskID: 43,
+	}); err == nil {
+		t.Fatal("a second board task for one source key was accepted")
+	}
+	if err := domain.SetBoardLinkClaimEpoch(ctx, tenant, "superagent", item.ID.String(),
+		superagentstore.BoardLinkTicket, 7); err != nil {
+		t.Fatalf("set claim epoch: %v", err)
+	}
+	if found, ok, err := domain.GetBoardLinkByTask(ctx, tenant, "superagent",
+		superagentstore.BoardLinkTicket, 42); err != nil || !ok || found.ClaimEpoch != 7 {
+		t.Fatalf("board link by task = %+v/%v/%v", found, ok, err)
+	}
+	if _, ok, err := domain.GetBoardLink(ctx, uuid.New(), "superagent", item.ID.String(),
+		superagentstore.BoardLinkTicket); err != nil || ok {
+		t.Fatalf("foreign board link = %v/%v", ok, err)
+	}
 }
 
 // TestDomainSurvivesAssemblyAndStopsOnShutdown pins the provider/namespace
@@ -408,11 +465,44 @@ func TestDomainSurvivesAssemblyAndStopsOnShutdown(t *testing.T) {
 	if _, err := domain.GetWorkItem(ctx, tenant, item.ID); err != nil {
 		t.Fatalf("read after assembly: %v", err)
 	}
+	// Hold the process-local writer lease at shutdown without releasing it. The
+	// namespace close must clear it, or a restart of the same file deadlocks.
+	lease, err := domain.AcquireWriterLease(ctx, tenant)
+	if err != nil {
+		t.Fatalf("acquire lease: %v", err)
+	}
+	if err := lease.Healthy(ctx); err != nil {
+		t.Fatalf("lease health: %v", err)
+	}
 
 	if err := provider.Close(); err != nil {
 		t.Fatalf("shutdown close: %v", err)
 	}
 	if _, err := domain.GetWorkItem(ctx, tenant, item.ID); err == nil {
 		t.Fatal("the store still works after the provider/namespace was closed")
+	}
+
+	// Restart on the same file: the closed namespace released the stale lease,
+	// so the released lease can be reacquired by the new store.
+	restartedProvider := openSQLiteProvider(t, dir)
+	defer restartedProvider.Close()
+	restartedNS, err := restartedProvider.Open(ctx, pluginstorage.NamespaceSuperagent)
+	if err != nil {
+		t.Fatalf("reopen namespace: %v", err)
+	}
+	restarted, err := superagentstore.New(restartedNS)
+	if err != nil {
+		t.Fatalf("reopen store: %v", err)
+	}
+	regained, err := restarted.AcquireWriterLease(ctx, tenant)
+	if err != nil {
+		t.Fatalf("reacquire lease after namespace close: %v", err)
+	}
+	_ = regained.Release(ctx)
+	if err := lease.Healthy(ctx); !errors.Is(err, superagent.ErrWriterLeaseHeld) {
+		t.Fatalf("old lease after namespace close = %v, want ErrWriterLeaseHeld", err)
+	}
+	if _, err := restarted.GetWorkItem(ctx, tenant, item.ID); err != nil {
+		t.Fatalf("read after restart: %v", err)
 	}
 }

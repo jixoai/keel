@@ -14,13 +14,15 @@
 //	superagent  superagent's own database. superagentstore opens it and owns the
 //	            eleven superagent_* tables.
 //
-// Rules this package enforces by construction:
+// Rules this package enforces at the API boundary:
 //
 //   - A namespace handle exposes exactly one storage.DB. There is no method
 //     returning another namespace, the host ControlDB or a tenant-file handle.
-//   - A transaction belongs to one handle; two handles never share a
-//     transaction. Cross-namespace work goes through the owning plugin's
-//     service interface.
+//   - A transaction is begun on exactly one handle; no API combines two
+//     handles into one transaction. This is an interface guarantee, not a
+//     database privilege boundary: a caller that deliberately writes a
+//     schema-qualified name can still reach another PostgreSQL schema when the
+//     same role owns both. A hard boundary needs separate databases or roles.
 //   - Capabilities and migrations are per namespace. A caller that needs a
 //     missing capability fails closed with storage.ErrUnsupported.
 //   - SQLite reports CrossProcessLeases=false; a plugin's process-local lease
@@ -35,6 +37,7 @@ import (
 	"errors"
 	"fmt"
 	"hash/fnv"
+	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
@@ -92,8 +95,14 @@ type Definition struct {
 	SQLiteFile string
 	// SharedSQLiteFile marks a file another adapter already owns (board). The
 	// namespace then only adds its own tables/ledger and never asserts or
-	// changes the file's application_id.
+	// changes the file's application_id. SharedOwner must be set so the adapter
+	// can prove the owner initialized the file before this namespace migrates.
 	SharedSQLiteFile bool
+	// SharedOwner is the owning adapter's SQLite identity. A shared namespace
+	// refuses to create tables until the owner's application_id matches and its
+	// migration ledger has at least one row. It is required for a shared file
+	// and ignored otherwise.
+	SharedOwner *SQLiteOwner
 	// ApplicationID identifies a namespace-owned SQLite file. Zero derives one
 	// from the name. It is ignored for a shared file.
 	ApplicationID int64
@@ -105,6 +114,21 @@ type Definition struct {
 	// FORCE ROW LEVEL SECURITY and the tenant_isolation policy on each, mirroring
 	// the core catalog's guard.
 	TenantTables []string
+}
+
+// SQLiteOwner identifies the adapter that owns a shared SQLite file. The shared
+// namespace only migrates after the owner has created the file, written its
+// application_id and recorded at least one migration in LedgerTable.
+type SQLiteOwner struct {
+	ApplicationID int64
+	LedgerTable   string
+}
+
+// CloseHook is implemented by namespace handles that let in-process components
+// drop state tied to the handle (for example a process-local lease registry).
+// The callback runs after the handle is closed and is never called before.
+type CloseHook interface {
+	OnClose(func())
 }
 
 // Namespace is one opened namespace. DB is the namespace's only storage handle;
@@ -155,6 +179,9 @@ func validateDefinition(def Definition) error {
 	if name == "" {
 		return errors.New("pluginstorage: a namespace name is required")
 	}
+	if !validNamespaceName(name) {
+		return fmt.Errorf("pluginstorage: namespace name %q is not a lowercase identifier", def.Name)
+	}
 	if name == string(NamespaceCore) {
 		// The core namespace belongs to internal/store. Registering it here
 		// would hand a plugin a second catalog path.
@@ -162,6 +189,33 @@ func validateDefinition(def Definition) error {
 	}
 	if def.PostgresSchema != "" && !validIdentifier(def.PostgresSchema) {
 		return fmt.Errorf("pluginstorage: namespace %q has an unsafe PostgreSQL schema name %q", def.Name, def.PostgresSchema)
+	}
+	if !validIdentifier(postgresSchema(def)) {
+		return fmt.Errorf("pluginstorage: namespace %q derives an unsafe PostgreSQL schema name %q", def.Name, postgresSchema(def))
+	}
+	for _, table := range def.TenantTables {
+		if !validIdentifier(table) {
+			return fmt.Errorf("pluginstorage: namespace %q has an unsafe tenant table name %q", def.Name, table)
+		}
+	}
+	if def.SQLiteFile != "" {
+		if filepath.IsAbs(def.SQLiteFile) || strings.ContainsAny(def.SQLiteFile, `/\`) ||
+			def.SQLiteFile == "." || def.SQLiteFile == ".." {
+			return fmt.Errorf("pluginstorage: namespace %q SQLite file %q must be a plain file name inside the base directory", def.Name, def.SQLiteFile)
+		}
+	}
+	if def.SharedSQLiteFile {
+		if def.SharedOwner == nil {
+			return fmt.Errorf("pluginstorage: namespace %q shares a SQLite file but declares no owner identity", def.Name)
+		}
+		if def.SharedOwner.ApplicationID == 0 {
+			return fmt.Errorf("pluginstorage: namespace %q shared owner has no application_id", def.Name)
+		}
+		if !validIdentifier(def.SharedOwner.LedgerTable) {
+			return fmt.Errorf("pluginstorage: namespace %q shared owner has an unsafe ledger table %q", def.Name, def.SharedOwner.LedgerTable)
+		}
+	} else if def.SharedOwner != nil {
+		return fmt.Errorf("pluginstorage: namespace %q declares SharedOwner without SharedSQLiteFile", def.Name)
 	}
 	for label, migrations := range map[string][]Migration{
 		"postgres": def.PostgresMigrations,
@@ -183,6 +237,24 @@ func validateDefinition(def Definition) error {
 		}
 	}
 	return nil
+}
+
+func validNamespaceName(value string) bool {
+	if value == "" || len(value) > 63 {
+		return false
+	}
+	for index, r := range value {
+		switch {
+		case r >= 'a' && r <= 'z':
+		case r >= '0' && r <= '9', r == '_':
+			if index == 0 {
+				return false
+			}
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 func validIdentifier(value string) bool {
@@ -238,6 +310,10 @@ type handleBase struct {
 
 	closeOnce sync.Once
 	closeErr  error
+
+	hooksMu sync.Mutex
+	hooks   []func()
+	closed  bool
 }
 
 func (h *handleBase) Name() NamespaceName                { return h.name }
@@ -251,10 +327,32 @@ func (h *handleBase) Migrate(ctx context.Context) error {
 	}
 	return h.migrateFn(ctx)
 }
+func (h *handleBase) OnClose(fn func()) {
+	if h == nil || fn == nil {
+		return
+	}
+	h.hooksMu.Lock()
+	if h.closed {
+		h.hooksMu.Unlock()
+		fn()
+		return
+	}
+	h.hooks = append(h.hooks, fn)
+	h.hooksMu.Unlock()
+}
+
 func (h *handleBase) Close() error {
 	h.closeOnce.Do(func() {
 		if h.closeFn != nil {
 			h.closeErr = h.closeFn()
+		}
+		h.hooksMu.Lock()
+		h.closed = true
+		hooks := h.hooks
+		h.hooks = nil
+		h.hooksMu.Unlock()
+		for _, hook := range hooks {
+			hook()
 		}
 	})
 	return h.closeErr

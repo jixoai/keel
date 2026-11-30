@@ -50,6 +50,10 @@ const (
 // database (another application or an unrelated SQLite file).
 var ErrIncompatibleSQLiteFile = errors.New("pluginstorage: incompatible SQLite database")
 
+// ErrSharedSQLiteOwnerMissing reports a shared namespace opened before the
+// owning adapter created and migrated its file.
+var ErrSharedSQLiteOwnerMissing = errors.New("pluginstorage: shared SQLite owner has not initialized the file")
+
 // NewSQLite validates the definitions and prepares the provider. At least one
 // namespace path must be resolvable.
 func NewSQLite(cfg SQLiteConfig, defs []Definition) (*SQLiteProvider, error) {
@@ -160,6 +164,12 @@ func openSQLiteNamespace(ctx context.Context, cfg SQLiteConfig, def Definition, 
 		maxOpen = defaultSQLiteMaxOpen
 	}
 
+	if def.SharedSQLiteFile {
+		info, statErr := os.Stat(abs)
+		if statErr != nil || info.IsDir() {
+			return nil, fmt.Errorf("%w: namespace %q expects %s", ErrSharedSQLiteOwnerMissing, def.Name, abs)
+		}
+	}
 	dsn := buildSQLiteDSN(abs, busy, syncPolicy)
 	raw, err := sql.Open("sqlite", dsn)
 	if err != nil {
@@ -177,7 +187,15 @@ func openSQLiteNamespace(ctx context.Context, cfg SQLiteConfig, def Definition, 
 		cleanup()
 		return nil, err
 	}
-	if !def.SharedSQLiteFile {
+	if def.SharedSQLiteFile {
+		// The owner must have created and migrated the file first. Migrating a
+		// shared file before its owner would make this namespace look like the
+		// owner on an empty database.
+		if err := verifySQLiteOwner(ctx, raw, def); err != nil {
+			cleanup()
+			return nil, err
+		}
+	} else {
 		if err := ensureSQLiteApplicationID(ctx, raw, def); err != nil {
 			cleanup()
 			return nil, err
@@ -267,6 +285,35 @@ func verifySQLitePragmas(ctx context.Context, db *sql.DB, busy time.Duration, sy
 		if !strings.EqualFold(got, check.want) {
 			return fmt.Errorf("pluginstorage: PRAGMA %s = %q, want %q", check.name, got, check.want)
 		}
+	}
+	return nil
+}
+
+// verifySQLiteOwner proves the shared file belongs to its declared owner and
+// has already run at least one owner migration. This is the ordering guard for
+// a board-owned file: the namespace must not create tables on a fresh database.
+func verifySQLiteOwner(ctx context.Context, db *sql.DB, def Definition) error {
+	owner := def.SharedOwner
+	if owner == nil {
+		return fmt.Errorf("pluginstorage: namespace %q shares a file without an owner identity", def.Name)
+	}
+	var current int64
+	if err := db.QueryRowContext(ctx, "PRAGMA application_id").Scan(&current); err != nil {
+		return fmt.Errorf("pluginstorage: read shared application_id: %w", classifySQLite(err))
+	}
+	if current != owner.ApplicationID {
+		return fmt.Errorf("%w: namespace %q file has application_id %#x, want owner %#x",
+			ErrIncompatibleSQLiteFile, def.Name, current, owner.ApplicationID)
+	}
+	var applied int64
+	if err := db.QueryRowContext(ctx,
+		`SELECT count(*) FROM "`+owner.LedgerTable+`"`).Scan(&applied); err != nil {
+		return fmt.Errorf("%w: namespace %q owner ledger %s is not readable: %v",
+			ErrSharedSQLiteOwnerMissing, def.Name, owner.LedgerTable, err)
+	}
+	if applied == 0 {
+		return fmt.Errorf("%w: namespace %q owner ledger %s has no migrations",
+			ErrSharedSQLiteOwnerMissing, def.Name, owner.LedgerTable)
 	}
 	return nil
 }

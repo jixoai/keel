@@ -170,3 +170,58 @@ func TestLegacyEmptyPluginTableIsDropped(t *testing.T) {
 		t.Fatal("an empty legacy collab_work_items table survived the migration")
 	}
 }
+
+// TestMovedPluginRowsRefuseStartup is the namespace-move half of the loud
+// refusal: the old public copies of the 11 superagent_* tables and the two
+// board_tenant_* tables must not be silently orphaned. A table with rows stops
+// the migration with an export instruction.
+func TestMovedPluginRowsRefuseStartup(t *testing.T) {
+	st := readyTestStore(t)
+	ctx := context.Background()
+	if _, err := st.Pool().Exec(ctx,
+		`CREATE TABLE public.superagent_work_items (tenant_id uuid NOT NULL)`); err != nil {
+		t.Fatalf("create old moved table: %v", err)
+	}
+	t.Cleanup(func() {
+		_, _ = st.Pool().Exec(context.Background(), `DROP TABLE IF EXISTS public.superagent_work_items CASCADE`)
+	})
+	if _, err := st.Pool().Exec(ctx,
+		`INSERT INTO public.superagent_work_items (tenant_id) VALUES ($1)`, uuid.New()); err != nil {
+		t.Fatalf("insert old row: %v", err)
+	}
+	err := st.Migrate(ctx)
+	if err == nil || !strings.Contains(err.Error(), "superagent_work_items") ||
+		!strings.Contains(err.Error(), "still holds") ||
+		!strings.Contains(err.Error(), "storage namespace") {
+		t.Fatalf("Migrate with moved plugin rows = %v, want the export instruction", err)
+	}
+	var exists bool
+	if err := st.Pool().QueryRow(ctx,
+		`SELECT to_regclass('public.superagent_work_items') IS NOT NULL`).Scan(&exists); err != nil {
+		t.Fatal(err)
+	}
+	if !exists {
+		t.Fatal("the refused migration dropped the old plugin table")
+	}
+}
+
+// TestMovedPluginEmptyTablesAreDropped pins the other half: empty leftovers of
+// the moved tables are retired rather than left as an unreadable second truth.
+func TestMovedPluginEmptyTablesAreDropped(t *testing.T) {
+	st := readyTestStore(t)
+	ctx := context.Background()
+	if _, err := st.Pool().Exec(ctx, `CREATE TABLE public.board_tenant_blob_keys (key text)`); err != nil {
+		t.Fatalf("create old board table: %v", err)
+	}
+	if err := st.Migrate(ctx); err != nil {
+		t.Fatalf("Migrate with an empty moved table: %v", err)
+	}
+	var exists bool
+	if err := st.Pool().QueryRow(ctx,
+		`SELECT to_regclass('public.board_tenant_blob_keys') IS NOT NULL`).Scan(&exists); err != nil {
+		t.Fatal(err)
+	}
+	if exists {
+		t.Fatal("an empty old board_tenant_blob_keys table survived the migration")
+	}
+}

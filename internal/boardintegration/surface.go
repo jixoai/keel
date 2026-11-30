@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/jixoai/keel/internal/accesswire"
+	"github.com/jixoai/keel/internal/boardconfigstore"
 	"github.com/jixoai/keel/internal/pluginstorage"
 	keelstore "github.com/jixoai/keel/internal/store"
 
@@ -67,6 +68,11 @@ type Options struct {
 	// the board namespace from the selected board storage: the board's schema or
 	// the board's SQLite file, through internal/pluginstorage.
 	BoardNamespace pluginstorage.Namespace
+	// DisableBoardConfigRLS skips the board configuration namespace's
+	// tenant_isolation policies. It mirrors KEEL_RLS=off for a managed cluster
+	// that forbids CREATE ROLE; the namespace then reports
+	// RowLevelSecurity=false.
+	DisableBoardConfigRLS bool
 	// Store is keel's identity store, used for bot display names and the
 	// channel-owner relation writes. Defaults to Access.Store.
 	Store *keelstore.Store
@@ -144,28 +150,33 @@ type TextExporter interface {
 // repair loop. Close releases them in dependency order. The fields are the
 // board module's narrow storage interfaces, never a concrete dialect type.
 type Surface struct {
-	handler       *handler
-	webhook       *boardserver.Server
-	board         *boardlog.Board
-	store         LogStorage
-	syncdb        SyncStorage
-	audit         AuditStorage
-	automation    AutomationStorage
-	backend       Backend
-	profile       Profile
-	dsn           string
-	owners        *ChannelOwners
-	metrics       *boardmetrics.Registry
-	identity      *Identity
-	authorizer    *Authorizer
-	flags         *TenantFlags
-	manager       *syncManager
-	webhookTenant uuid.UUID
-	auto          *automationSupervisor
-	cancel        context.CancelFunc
-	done          chan struct{}
-	closeOnce     sync.Once
-	logger        *slog.Logger
+	handler    *handler
+	webhook    *boardserver.Server
+	board      *boardlog.Board
+	store      LogStorage
+	syncdb     SyncStorage
+	audit      AuditStorage
+	automation AutomationStorage
+	backend    Backend
+	profile    Profile
+	dsn        string
+	owners     *ChannelOwners
+	metrics    *boardmetrics.Registry
+	identity   *Identity
+	authorizer *Authorizer
+	flags      *TenantFlags
+	manager    *syncManager
+	// entries is the board configuration namespace adapter; namespaceProvider
+	// owns the namespace when this mount opened it. Both are closed by Close
+	// after the sync manager and automation workers stop.
+	entries           *boardconfigstore.Store
+	namespaceProvider pluginstorage.Provider
+	webhookTenant     uuid.UUID
+	auto              *automationSupervisor
+	cancel            context.CancelFunc
+	done              chan struct{}
+	closeOnce         sync.Once
+	logger            *slog.Logger
 }
 
 // New builds the board surface. It selects the explicit storage backend,
@@ -208,7 +219,6 @@ func New(ctx context.Context, opts Options) (*Surface, error) {
 		storageSet.Close()
 		return nil, err
 	}
-	storageSet.config = entries
 	storageSet.provider = namespaceProvider
 	logStore := storageSet.log
 	board := boardlog.New(boardlog.Options{Store: logStore})
@@ -325,26 +335,28 @@ func New(ctx context.Context, opts Options) (*Surface, error) {
 		logger:     opts.Logger,
 	}
 	surface := &Surface{
-		handler:       handler,
-		webhook:       server,
-		board:         board,
-		store:         logStore,
-		syncdb:        syncdb,
-		audit:         auditStore,
-		automation:    automationStore,
-		backend:       selection.backend,
-		profile:       selection.profile,
-		dsn:           selection.dsn,
-		owners:        owners,
-		metrics:       metricsRegistry,
-		identity:      identity,
-		authorizer:    authorizer,
-		flags:         flags,
-		manager:       manager,
-		webhookTenant: deploymentTenant,
-		cancel:        cancel,
-		done:          make(chan struct{}),
-		logger:        opts.Logger,
+		handler:           handler,
+		webhook:           server,
+		board:             board,
+		store:             logStore,
+		syncdb:            syncdb,
+		audit:             auditStore,
+		automation:        automationStore,
+		backend:           selection.backend,
+		profile:           selection.profile,
+		dsn:               selection.dsn,
+		owners:            owners,
+		metrics:           metricsRegistry,
+		identity:          identity,
+		authorizer:        authorizer,
+		flags:             flags,
+		manager:           manager,
+		entries:           entries,
+		namespaceProvider: namespaceProvider,
+		webhookTenant:     deploymentTenant,
+		cancel:            cancel,
+		done:              make(chan struct{}),
+		logger:            opts.Logger,
 	}
 	// Sync cursors are fixed before the listener accepts writes, then the
 	// workers start. A failure here is a boot failure: half-running sync is
@@ -635,6 +647,9 @@ func (s *Surface) Close() {
 		}
 		if s.store != nil {
 			s.store.Close()
+		}
+		if s.namespaceProvider != nil {
+			_ = s.namespaceProvider.Close()
 		}
 	})
 }

@@ -4,6 +4,8 @@ package boardconfigstore_test
 
 import (
 	"context"
+	"database/sql"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -14,12 +16,33 @@ import (
 	"github.com/jixoai/keel/internal/pluginstorage"
 )
 
+// initBoardOwnerFile simulates the board adapter creating and migrating the
+// shared SQLite file before the configuration namespace opens.
+func initBoardOwnerFile(t *testing.T, path string) {
+	t.Helper()
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatalf("open owner file: %v", err)
+	}
+	defer db.Close()
+	if _, err := db.Exec(fmt.Sprintf("PRAGMA application_id = %d", boardconfigstore.BoardSQLiteApplicationID)); err != nil {
+		t.Fatalf("set owner application_id: %v", err)
+	}
+	if _, err := db.Exec(`CREATE TABLE IF NOT EXISTS ` + boardconfigstore.BoardSQLiteLedgerTable + ` (version INTEGER PRIMARY KEY)`); err != nil {
+		t.Fatalf("create owner ledger: %v", err)
+	}
+	if _, err := db.Exec(`INSERT OR IGNORE INTO ` + boardconfigstore.BoardSQLiteLedgerTable + ` (version) VALUES (1)`); err != nil {
+		t.Fatalf("record owner migration: %v", err)
+	}
+}
+
 // TestSQLiteBoardNamespace runs the board configuration rows on the board's own
 // SQLite file, survives a restart and proves the board namespace does not leak
 // into the core/superagent namespaces.
 func TestSQLiteBoardNamespace(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
+	initBoardOwnerFile(t, filepath.Join(dir, boardconfigstore.NamespaceSQLiteFile))
 	provider, err := pluginstorage.NewSQLite(pluginstorage.SQLiteConfig{BaseDir: dir},
 		[]pluginstorage.Definition{boardconfigstore.Definition()})
 	if err != nil {

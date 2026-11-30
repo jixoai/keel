@@ -416,3 +416,23 @@ func TestNewRefusesUnknownBackend(t *testing.T) {
 		t.Fatalf("unknown backend error = %v", err)
 	}
 }
+
+// TestBoardNamespaceRejectsHostSchemas pins the isolation guard at the mount:
+// the board configuration rows may not share public/the host schema, and a
+// PostgreSQL board must name its schema explicitly so a backup includes them.
+func TestBoardNamespaceRejectsHostSchemas(t *testing.T) {
+	ctx := context.Background()
+	if _, _, err := openBoardNamespace(ctx, Options{}, storageSelection{
+		backend: BackendPostgres,
+		dsn:     "postgres://example/db",
+	}); !errors.Is(err, ErrInvalidStorageConfig) {
+		t.Fatalf("board namespace without a schema = %v, want ErrInvalidStorageConfig", err)
+	}
+	if _, _, err := openBoardNamespace(ctx, Options{}, storageSelection{
+		backend: BackendPostgres,
+		dsn:     "postgres://example/db",
+		schema:  "public",
+	}); err == nil {
+		t.Fatal("the host public schema was accepted for board configuration rows")
+	}
+}

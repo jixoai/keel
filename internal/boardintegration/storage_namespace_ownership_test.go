@@ -4,6 +4,8 @@ package boardintegration
 
 import (
 	"context"
+	"database/sql"
+	"fmt"
 	"path/filepath"
 	"testing"
 
@@ -13,12 +15,31 @@ import (
 	"github.com/jixoai/keel/internal/pluginstorage"
 )
 
+func initBoardOwnerFile(t *testing.T, path string) {
+	t.Helper()
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatalf("open owner file: %v", err)
+	}
+	defer db.Close()
+	if _, err := db.Exec(fmt.Sprintf("PRAGMA application_id = %d", boardconfigstore.BoardSQLiteApplicationID)); err != nil {
+		t.Fatalf("set owner application_id: %v", err)
+	}
+	if _, err := db.Exec(`CREATE TABLE IF NOT EXISTS ` + boardconfigstore.BoardSQLiteLedgerTable + ` (version INTEGER PRIMARY KEY)`); err != nil {
+		t.Fatalf("create owner ledger: %v", err)
+	}
+	if _, err := db.Exec(`INSERT OR IGNORE INTO ` + boardconfigstore.BoardSQLiteLedgerTable + ` (version) VALUES (1)`); err != nil {
+		t.Fatalf("record owner migration: %v", err)
+	}
+}
+
 // TestOpenBoardNamespaceExternalOwnership pins that the board mount never
 // closes a namespace it did not open. The caller that injected BoardNamespace
 // keeps the handle after the board surface closes.
 func TestOpenBoardNamespaceExternalOwnership(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
+	initBoardOwnerFile(t, filepath.Join(dir, boardconfigstore.NamespaceSQLiteFile))
 	externalProvider, err := pluginstorage.NewSQLite(pluginstorage.SQLiteConfig{BaseDir: dir},
 		[]pluginstorage.Definition{boardconfigstore.Definition()})
 	if err != nil {
@@ -55,6 +76,7 @@ func TestOpenBoardNamespaceExternalOwnership(t *testing.T) {
 func TestOpenBoardNamespaceOwnedIsClosedOnShutdown(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "board.db")
+	initBoardOwnerFile(t, path)
 	entries, provider, err := openBoardNamespace(ctx, Options{}, storageSelection{
 		backend:    BackendSQLite,
 		sqlitePath: path,

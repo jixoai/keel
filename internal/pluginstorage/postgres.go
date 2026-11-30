@@ -33,6 +33,13 @@ type PostgresConfig struct {
 	// Schemas overrides the schema per namespace. This is how one database can
 	// host several projects' namespaces.
 	Schemas map[NamespaceName]string
+	// CoreSchema is the schema the core store uses (public by default). A
+	// namespace may not claim it: plugin rows must not land in the host catalog.
+	CoreSchema string
+	// DisableRLS skips the namespace tenant_isolation policies. It exists for a
+	// managed cluster that forbids CREATE ROLE; the namespace then reports
+	// RowLevelSecurity=false instead of claiming a guard it did not apply.
+	DisableRLS bool
 	// MaxConns bounds each namespace pool. Zero uses 8.
 	MaxConns int32
 	// MinConns keeps idle connections ready. Zero uses 0.
@@ -48,6 +55,7 @@ type PostgresProvider struct {
 
 	mu      sync.Mutex
 	defs    map[NamespaceName]Definition
+	schemas map[NamespaceName]string
 	handles map[NamespaceName]Namespace
 	closed  bool
 }
@@ -69,7 +77,51 @@ func NewPostgres(cfg PostgresConfig, defs []Definition) (*PostgresProvider, erro
 			return nil, fmt.Errorf("pluginstorage: namespace %q has no PostgreSQL migrations", name)
 		}
 	}
-	return &PostgresProvider{cfg: cfg, defs: validated, handles: make(map[NamespaceName]Namespace)}, nil
+	schemas, err := resolvePostgresSchemas(cfg, validated)
+	if err != nil {
+		return nil, err
+	}
+	return &PostgresProvider{cfg: cfg, defs: validated, schemas: schemas, handles: make(map[NamespaceName]Namespace)}, nil
+}
+
+// resolvePostgresSchemas fixes each namespace's effective schema and refuses a
+// reserved or duplicated one. A provider that opened two namespaces into the
+// same schema would silently let one read the other's tables.
+func resolvePostgresSchemas(cfg PostgresConfig, defs map[NamespaceName]Definition) (map[NamespaceName]string, error) {
+	core := strings.TrimSpace(cfg.CoreSchema)
+	if core == "" {
+		core = "public"
+	}
+	if !validIdentifier(core) {
+		return nil, fmt.Errorf("pluginstorage: unsafe core schema name %q", cfg.CoreSchema)
+	}
+	reserved := map[string]string{
+		"public":              "public is the default host catalog schema",
+		"pg_catalog":          "pg_catalog is reserved by PostgreSQL",
+		"information_schema":  "information_schema is reserved by PostgreSQL",
+		"pg_toast":            "pg_toast is reserved by PostgreSQL",
+		strings.ToLower(core): "the core catalog schema is not a plugin namespace",
+	}
+	schemas := make(map[NamespaceName]string, len(defs))
+	seen := make(map[string]NamespaceName, len(defs))
+	for name, def := range defs {
+		schema := postgresSchema(def)
+		if override := strings.TrimSpace(string(cfg.Schemas[name])); override != "" {
+			if !validIdentifier(override) {
+				return nil, fmt.Errorf("pluginstorage: unsafe PostgreSQL schema %q for namespace %q", override, name)
+			}
+			schema = override
+		}
+		if reason, ok := reserved[strings.ToLower(schema)]; ok {
+			return nil, fmt.Errorf("pluginstorage: namespace %q may not use schema %q: %s", name, schema, reason)
+		}
+		if other, ok := seen[strings.ToLower(schema)]; ok {
+			return nil, fmt.Errorf("pluginstorage: namespaces %q and %q resolve to the same PostgreSQL schema %q", other, name, schema)
+		}
+		seen[strings.ToLower(schema)] = name
+		schemas[name] = schema
+	}
+	return schemas, nil
 }
 
 // Namespaces lists the configured names in stable order.
@@ -92,13 +144,7 @@ func (p *PostgresProvider) Open(ctx context.Context, name NamespaceName) (Namesp
 	if !ok {
 		return nil, fmt.Errorf("%w: %q", ErrUnknownNamespace, name)
 	}
-	schema := postgresSchema(def)
-	if override := strings.TrimSpace(string(p.cfg.Schemas[name])); override != "" {
-		if !validIdentifier(override) {
-			return nil, fmt.Errorf("pluginstorage: unsafe PostgreSQL schema %q for namespace %q", override, name)
-		}
-		schema = override
-	}
+	schema := p.schemas[name]
 
 	poolConfig, err := pgxpool.ParseConfig(p.cfg.DSN)
 	if err != nil {
@@ -137,7 +183,7 @@ func (p *PostgresProvider) Open(ctx context.Context, name NamespaceName) (Namesp
 		kind:     KindPostgres,
 		identity: "postgres:" + schema,
 		db:       db,
-		caps:     postgresNamespaceCapabilities,
+		caps:     postgresNamespaceCapabilitiesFor(p.cfg.DisableRLS),
 		closeFn:  func() error { db.Close(); return nil },
 	}
 	handle.migrateFn = func(ctx context.Context) error {
@@ -147,7 +193,7 @@ func (p *PostgresProvider) Open(ctx context.Context, name NamespaceName) (Namesp
 		_ = handle.Close()
 		return nil, err
 	}
-	if len(def.TenantTables) > 0 {
+	if len(def.TenantTables) > 0 && !p.cfg.DisableRLS {
 		if err := applyPostgresRLS(ctx, db, schema, def.TenantTables); err != nil {
 			_ = handle.Close()
 			return nil, err
@@ -178,12 +224,14 @@ func (p *PostgresProvider) Close() error {
 	return errors.Join(errs...)
 }
 
-var postgresNamespaceCapabilities = storage.Capabilities{
-	Durable:            true,
-	Migrations:         true,
-	RowLevelSecurity:   true,
-	CrossProcessLeases: true,
-	ListenNotify:       true,
+func postgresNamespaceCapabilitiesFor(disableRLS bool) storage.Capabilities {
+	return storage.Capabilities{
+		Durable:            true,
+		Migrations:         true,
+		RowLevelSecurity:   !disableRLS,
+		CrossProcessLeases: true,
+		ListenNotify:       true,
+	}
 }
 
 const namespaceLedgerTable = "namespace_migrations"

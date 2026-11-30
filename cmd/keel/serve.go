@@ -1696,7 +1696,19 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 		}
 	}()
 	if superagentCfg.Enabled {
-		provider, providerErr := pluginstorage.NewPostgres(pluginstorage.PostgresConfig{DSN: opts.DSN},
+		pgConfig := pluginstorage.PostgresConfig{
+			DSN:        opts.DSN,
+			DisableRLS: strings.EqualFold(strings.TrimSpace(os.Getenv("KEEL_RLS")), "off"),
+		}
+		if schema := strings.TrimSpace(os.Getenv("KEEL_SUPERAGENT_SCHEMA")); schema != "" {
+			// A daemon hosting several projects in one database gives each
+			// project its own superagent schema; the definition default is used
+			// only when the deployment names none.
+			pgConfig.Schemas = map[pluginstorage.NamespaceName]string{
+				pluginstorage.NamespaceSuperagent: schema,
+			}
+		}
+		provider, providerErr := pluginstorage.NewPostgres(pgConfig,
 			[]pluginstorage.Definition{superagentstore.Definition()})
 		if providerErr != nil {
 			return nil, fmt.Errorf("super-agent storage provider: %w", providerErr)

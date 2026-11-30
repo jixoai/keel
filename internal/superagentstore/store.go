@@ -65,6 +65,9 @@ func New(ns pluginstorage.Namespace) (*Store, error) {
 	if ns == nil {
 		return nil, errors.New("superagentstore: a storage namespace is required")
 	}
+	if ns.Name() != pluginstorage.NamespaceSuperagent {
+		return nil, fmt.Errorf("superagentstore: namespace %q is not the superagent namespace", ns.Name())
+	}
 	caps := ns.Capabilities()
 	if err := caps.Require(storage.Capabilities{Durable: true, Migrations: true}); err != nil {
 		return nil, fmt.Errorf("superagentstore: %w", err)
@@ -87,13 +90,22 @@ func New(ns pluginstorage.Namespace) (*Store, error) {
 	default:
 		return nil, fmt.Errorf("%w: superagentstore: storage kind %q", storage.ErrUnsupported, ns.Kind())
 	}
-	return &Store{
+	store := &Store{
 		db:    newDialectDB(raw, ns.Kind()),
 		rawDB: raw,
 		kind:  ns.Kind(),
 		scope: ns.Identity(),
 		held:  make(map[uuid.UUID]struct{}),
-	}, nil
+	}
+	// A provider-owned namespace can close without this Store's Release being
+	// called (process shutdown, failed assembly). Drop the process-local leases
+	// with the handle so a reopen of the same file is not blocked by a stale
+	// holder.
+	if hook, ok := ns.(pluginstorage.CloseHook); ok {
+		scope := store.scope
+		hook.OnClose(func() { processLeases.clearScope(scope) })
+	}
+	return store, nil
 }
 
 // Ping proves the adapter can reach its database.
@@ -1565,6 +1577,19 @@ func (r *localLeaseRegistry) acquire(scope string, tenantID uuid.UUID) bool {
 	return true
 }
 
+func (r *localLeaseRegistry) holds(scope string, tenantID uuid.UUID) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	_, held := r.scopes[scope][tenantID]
+	return held
+}
+
+func (r *localLeaseRegistry) clearScope(scope string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	delete(r.scopes, scope)
+}
+
 func (r *localLeaseRegistry) release(scope string, tenantID uuid.UUID) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -1603,7 +1628,7 @@ func (l *localWriterLease) Healthy(context.Context) error {
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if l.released {
+	if l.released || !processLeases.holds(l.scope, l.tenantID) {
 		return superagent.ErrWriterLeaseHeld
 	}
 	return nil

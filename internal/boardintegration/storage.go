@@ -543,16 +543,20 @@ func openBoardNamespace(ctx context.Context, opts Options, selection storageSele
 	)
 	switch selection.backend {
 	case BackendPostgres:
-		pg := pluginstorage.PostgresConfig{DSN: selection.dsn}
-		if selection.schema != "" {
-			// Share the board adapter's schema when the deployment names one;
-			// otherwise the definition owns a dedicated keel_board schema (the
-			// host catalog's public schema must not carry plugin rows).
-			pg.Schemas = map[pluginstorage.NamespaceName]string{
-				pluginstorage.NamespaceBoard: selection.schema,
-			}
+		if selection.schema == "" {
+			// The board configuration rows live in the board's own schema so the
+			// host catalog does not carry them and a board backup includes them.
+			// The board adapter can still use the default schema on its own, but
+			// this namespace needs an explicit schema to share.
+			return nil, nil, invalidStorageConfig("KEEL_BOARD_SCHEMA is required for PostgreSQL board storage: board_tenant_* rows must live in the board's schema, not the default host schema")
 		}
-		provider, err = pluginstorage.NewPostgres(pg, defs)
+		provider, err = pluginstorage.NewPostgres(pluginstorage.PostgresConfig{
+			DSN:        selection.dsn,
+			DisableRLS: opts.DisableBoardConfigRLS,
+			Schemas: map[pluginstorage.NamespaceName]string{
+				pluginstorage.NamespaceBoard: selection.schema,
+			},
+		}, defs)
 	case BackendSQLite:
 		provider, err = pluginstorage.NewSQLite(pluginstorage.SQLiteConfig{
 			Paths: map[pluginstorage.NamespaceName]string{
