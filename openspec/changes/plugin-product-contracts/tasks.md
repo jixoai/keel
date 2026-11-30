@@ -1,5 +1,9 @@
 # Tasks: plugin-product-contracts
 
+> GitHub intake: [#6](https://github.com/jixoai/keel/issues/6)
+> (plugin metadata) · [#7](https://github.com/jixoai/keel/issues/7)
+> (project root + dataRoot). Implementation and acceptance live here.
+
 ## 1. Namespaced plugin metadata
 
 - [ ] 1.1 Add `ProductMetadata` to `pluginpkg.Manifest` with YAML→canonical JSON

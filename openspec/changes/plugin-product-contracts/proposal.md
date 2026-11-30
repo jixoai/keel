@@ -21,6 +21,17 @@ and allocate a scoped file root without understanding any product's semantics.
 Lens app semantics, Lens `.lens` naming and Lens evidence/report layout remain
 product concerns.
 
+## Related issues
+
+- [jixoai/keel#6 — 插件可扩展元数据：允许产品在 Keel 上定义自己的生态（lensApps）](https://github.com/jixoai/keel/issues/6)
+  → capability `plugin-product-metadata`
+- [jixoai/keel#7 — 项目文件夹契约：layerfs project root + 每插件 dataRoot](https://github.com/jixoai/keel/issues/7)
+  → capability `project-file-roots`
+
+These issues are the intake for this change. Implementation and acceptance are
+tracked by this change and its tasks; the issue threads are closed once the
+intake is linked here (reopen if the scope needs to change).
+
 ## What Changes
 
 ### 1. Namespaced plugin metadata
