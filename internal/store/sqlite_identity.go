@@ -361,7 +361,7 @@ func (b *sqliteBackend) setAccountPasswordHash(ctx context.Context, tenantID, ac
 	if tenantID == uuid.Nil || accountID == uuid.Nil {
 		return invalidIdentity("set account password", "tenant and account ids are required")
 	}
-	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`UPDATE accounts SET password_hash = NULLIF($3, ''), updated_at = $4
 			  WHERE tenant_id = $1 AND account_id = $2`,
@@ -378,7 +378,7 @@ func (b *sqliteBackend) setAccountDisabled(ctx context.Context, tenantID, accoun
 		return invalidIdentity("set account disabled", "tenant and account ids are required")
 	}
 	var affected int64
-	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		now := microsNow()
 		tag, err := db.Exec(ctx,
 			`UPDATE accounts
@@ -499,7 +499,7 @@ func (b *sqliteBackend) deleteRole(ctx context.Context, tenantID, roleID uuid.UU
 	if tenantID == uuid.Nil || roleID == uuid.Nil {
 		return invalidIdentity("delete role", "tenant and role ids are required")
 	}
-	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`DELETE FROM roles WHERE tenant_id = $1 AND role_id = $2`,
 			tenantID.String(), roleID.String())
@@ -658,7 +658,7 @@ func (b *sqliteBackend) deleteProfile(ctx context.Context, tenantID, profileID u
 	if tenantID == uuid.Nil || profileID == uuid.Nil {
 		return invalidIdentity("delete profile", "tenant and profile ids are required")
 	}
-	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`DELETE FROM profiles WHERE tenant_id = $1 AND profile_id = $2`,
 			tenantID.String(), profileID.String())
@@ -988,7 +988,7 @@ func (b *sqliteBackend) archiveBot(ctx context.Context, tenantID uuid.UUID, botI
 		return invalidIdentity("archive bot", "tenant and bot ids are required")
 	}
 	var affected int64
-	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`UPDATE bots SET archived = 1, updated_at = $3
 			  WHERE tenant_id = $1 AND bot_id = $2`,
@@ -1215,7 +1215,7 @@ func (b *sqliteBackend) archiveTeamBot(ctx context.Context, tenantID uuid.UUID, 
 		return invalidIdentity("archive team bot", "tenant and team bot ids are required")
 	}
 	var affected int64
-	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`UPDATE team_bots SET archived = 1, updated_at = $3
 			  WHERE tenant_id = $1 AND team_bot_id = $2`,
@@ -1414,7 +1414,7 @@ func (b *sqliteBackend) revokeBotAPIKey(ctx context.Context, tenantID, keyID uui
 		return invalidIdentity("revoke bot api key", "tenant and key ids are required")
 	}
 	var affected int64
-	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		now := microsNow()
 		tag, err := db.Exec(ctx,
 			`UPDATE bot_api_keys SET revoked_at = COALESCE(revoked_at, $3), updated_at = $3
@@ -1440,7 +1440,7 @@ func (b *sqliteBackend) touchBotAPIKey(ctx context.Context, tenantID, keyID uuid
 	if tenantID == uuid.Nil || keyID == uuid.Nil || at.IsZero() {
 		return invalidIdentity("touch bot api key", "tenant, key id and timestamp are required")
 	}
-	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`UPDATE bot_api_keys
 			    SET last_used_at = CASE WHEN last_used_at IS NULL OR last_used_at < $3 THEN $3
@@ -1639,7 +1639,7 @@ func (b *sqliteBackend) revokeAuthSession(ctx context.Context, tenantID, session
 		return invalidIdentity("revoke auth session", "tenant and session ids are required")
 	}
 	var affected int64
-	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		now := microsNow()
 		tag, err := db.Exec(ctx,
 			`UPDATE auth_sessions SET revoked_at = COALESCE(revoked_at, $3)
@@ -1677,7 +1677,7 @@ func (b *sqliteBackend) revokeAuthSessionsForAccount(ctx context.Context, tenant
 		return 0, invalidIdentity("revoke account sessions", "tenant and account ids are required")
 	}
 	var revoked int64
-	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		var err error
 		revoked, err = revokeAccountSessionsSQLite(ctx, db, tenantID, accountID)
 		return err
@@ -1830,7 +1830,7 @@ func (b *sqliteBackend) deletePermissionGroup(ctx context.Context, tenantID, gro
 	if tenantID == uuid.Nil || groupID == uuid.Nil {
 		return invalidIdentity("delete permission group", "tenant and group ids are required")
 	}
-	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`DELETE FROM permission_groups WHERE tenant_id = $1 AND group_id = $2`,
 			tenantID.String(), groupID.String())
@@ -1846,7 +1846,7 @@ func (b *sqliteBackend) addPermissionGroupMember(ctx context.Context, tenantID, 
 		return false, invalidIdentity("add permission group member", "tenant, group, account and added-by ids are required")
 	}
 	var created bool
-	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`INSERT INTO permission_group_members (tenant_id, group_id, account_id, added_by, created_at)
 			 VALUES ($1, $2, $3, $4, $5)
@@ -1865,7 +1865,7 @@ func (b *sqliteBackend) removePermissionGroupMember(ctx context.Context, tenantI
 	if tenantID == uuid.Nil || groupID == uuid.Nil || accountID == uuid.Nil {
 		return invalidIdentity("remove permission group member", "tenant, group and account ids are required")
 	}
-	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`DELETE FROM permission_group_members
 			  WHERE tenant_id = $1 AND group_id = $2 AND account_id = $3`,
@@ -1934,7 +1934,7 @@ func (b *sqliteBackend) addPermissionGroupGrant(ctx context.Context, tenantID, g
 		return false, err
 	}
 	var created bool
-	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`INSERT INTO permission_group_grants (tenant_id, group_id, permission_key, scope)
 			 VALUES ($1, $2, $3, $4)
@@ -1954,7 +1954,7 @@ func (b *sqliteBackend) removePermissionGroupGrant(ctx context.Context, tenantID
 	if tenantID == uuid.Nil || groupID == uuid.Nil {
 		return invalidIdentity("remove permission group grant", "tenant and group ids are required")
 	}
-	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`DELETE FROM permission_group_grants
 			  WHERE tenant_id = $1 AND group_id = $2 AND permission_key = $3 AND scope = $4`,
@@ -2117,7 +2117,7 @@ func (b *sqliteBackend) deletePermissionGrant(ctx context.Context, tenantID, gra
 	if tenantID == uuid.Nil || grantID == uuid.Nil {
 		return invalidIdentity("delete permission grant", "tenant and grant ids are required")
 	}
-	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`DELETE FROM permission_grants WHERE tenant_id = $1 AND grant_id = $2`,
 			tenantID.String(), grantID.String())
@@ -2327,7 +2327,7 @@ func (b *sqliteBackend) putResourceRelation(ctx context.Context, relation Resour
 		return false, err
 	}
 	var created bool
-	err := b.withTenantWrite(ctx, relation.TenantID, func(db *sqliteadapter.DB) error {
+	err := b.withTenantWrite(ctx, relation.TenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`INSERT INTO resource_relations
 			    (tenant_id, resource_type, resource_id, relation, subject_type, subject_id, created_by, created_at)
@@ -2355,7 +2355,7 @@ func (b *sqliteBackend) deleteResourceRelation(ctx context.Context, tenantID uui
 	if err := validateResourceRelationTuple(candidate); err != nil {
 		return err
 	}
-	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`DELETE FROM resource_relations
 			  WHERE tenant_id = $1 AND resource_type = $2 AND resource_id = $3
@@ -2728,7 +2728,7 @@ func (b *sqliteBackend) recordAuthEvent(ctx context.Context, event AuthEvent) (i
 		return 0, invalidIdentity("record auth event", "detail is not JSON: %v", err)
 	}
 	var id int64
-	err = b.withTenantWrite(ctx, event.TenantID, func(db *sqliteadapter.DB) error {
+	err = b.withTenantWrite(ctx, event.TenantID, func(db *sqliteadapter.Tx) error {
 		var accountID, actorID any
 		if event.AccountID != nil {
 			accountID = event.AccountID.String()
@@ -2885,7 +2885,7 @@ func (b *sqliteBackend) createBootstrapToken(ctx context.Context, tenantID uuid.
 		return 0, err
 	}
 	var id int64
-	err = b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.DB) error {
+	err = b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		return db.QueryRow(ctx,
 			`INSERT INTO auth_events (tenant_id, kind, result, detail, created_at)
 			 VALUES ($1, $2, $3, $4, $5) RETURNING event_id`,

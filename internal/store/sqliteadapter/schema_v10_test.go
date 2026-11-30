@@ -165,9 +165,16 @@ func TestTenantSchemaUpgradesFromV9ToV10(t *testing.T) {
 	groupB := "00000000-0000-0000-0000-0000000000b1"
 	if _, err := db.Exec(ctx,
 		`INSERT INTO groups (tenant_id, group_id, name, max_concurrent_runs, memory_limit_bytes)
-		 VALUES ($1, $2, 'pack-default', 2, 1024), ($3, $4, 'pack-default', 2, 1024)`,
-		tenantID, groupA, otherTenant, groupB); err != nil {
+		 VALUES ($1, $2, 'pack-default', 2, 1024)`,
+		tenantID, groupA); err != nil {
 		t.Fatalf("insert groups: %v", err)
+	}
+	// The tenant guard must reject a row labelled with another tenant even in
+	// the schema-upgrade test.
+	if _, err := db.Exec(ctx,
+		`INSERT INTO groups (tenant_id, group_id, name) VALUES ($1, $2, 'pack-default')`,
+		otherTenant, groupB); err == nil {
+		t.Fatal("cross-tenant group insert was accepted")
 	}
 	if _, err := db.Exec(ctx,
 		`INSERT INTO groups (tenant_id, group_id, name) VALUES ($1, $2, 'pack-default')`,
