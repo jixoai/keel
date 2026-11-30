@@ -28,3 +28,12 @@ func TestSQLiteBackendRefusedWithoutBuildTag(t *testing.T) {
 		t.Fatalf("refused open created %s (stat error %v)", path, statErr)
 	}
 }
+
+// TestListInitializedTenantIDsRefusedWithoutSQLite pins the default build's
+// fail-closed catalog seam: the kernel's global claim fan-out is SQLite-only.
+func TestListInitializedTenantIDsRefusedWithoutSQLite(t *testing.T) {
+	var st Store
+	if _, err := st.ListInitializedTenantIDs(context.Background()); !errors.Is(err, ErrUnsupported) {
+		t.Fatalf("ListInitializedTenantIDs = %v, want ErrUnsupported", err)
+	}
+}

@@ -33,6 +33,11 @@ type sqliteSubset interface {
 	createTenantReport(context.Context, uuid.UUID, string) (bool, error)
 	getTenant(context.Context, uuid.UUID) (TenantRecord, bool, error)
 	tenantExists(context.Context, uuid.UUID) (bool, error)
+	// initializedTenantIDs names the tenants whose file has been opened and
+	// pinned (sqlite_runs.go). Global kernel claims fan out over this catalog
+	// instead of opening every tenant, which would initialize files as a side
+	// effect of a read.
+	initializedTenantIDs(context.Context) ([]uuid.UUID, error)
 
 	// tenantScoped runs fn inside one BEGIN IMMEDIATE transaction on exactly
 	// one tenant file (sqlite_backend.go). There is no tenant setting: the

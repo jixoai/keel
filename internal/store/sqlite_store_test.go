@@ -44,6 +44,32 @@ func mustCreateSQLiteScope(t *testing.T, st *Store) (uuid.UUID, uuid.UUID) {
 	return tenant, session
 }
 
+// TestSQLiteListInitializedTenantIDs pins the catalog seam the kernel's global
+// claim fans out over: a registered tenant without a file is not listed, and
+// listing never opens (initializes) an unused tenant.
+func TestSQLiteListInitializedTenantIDs(t *testing.T) {
+	ctx := context.Background()
+	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "catalog.db"))
+
+	unused, used := uuid.New(), uuid.New()
+	for _, tenantID := range []uuid.UUID{unused, used} {
+		if created, err := st.CreateTenantReport(ctx, tenantID, "catalog-"+tenantID.String()[:8]); err != nil || !created {
+			t.Fatalf("create tenant %s: created=%v err=%v", tenantID, created, err)
+		}
+	}
+	ids, err := st.ListInitializedTenantIDs(ctx)
+	if err != nil || len(ids) != 0 {
+		t.Fatalf("before first use ids=%v err=%v, want none", ids, err)
+	}
+	if err := st.CreateSession(ctx, used, uuid.New()); err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	ids, err = st.ListInitializedTenantIDs(ctx)
+	if err != nil || len(ids) != 1 || ids[0] != used {
+		t.Fatalf("after first use ids=%v err=%v, want [%s]", ids, err, used)
+	}
+}
+
 func sqliteBackendOf(t *testing.T, st *Store) *sqliteBackend {
 	t.Helper()
 	b, ok := st.sqlite.(*sqliteBackend)

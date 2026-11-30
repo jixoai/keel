@@ -70,7 +70,7 @@ var controlSpec = schemaSpec{
 var tenantSpec = schemaSpec{
 	name:          "tenant",
 	applicationID: 0x4B454C54, // "KELT"
-	version:       7,
+	version:       8,
 	migrations: []migration{
 		{version: 1, statements: tenantSchemaV1},
 		{version: 2, statements: tenantSchemaV2},
@@ -79,6 +79,7 @@ var tenantSpec = schemaSpec{
 		{version: 5, statements: tenantSchemaV5},
 		{version: 6, statements: tenantSchemaV6},
 		{version: 7, statements: tenantSchemaV7},
+		{version: 8, statements: tenantSchemaV8},
 	},
 	requiredTables: []string{
 		"schema_migrations",
@@ -371,7 +372,9 @@ var tenantSchemaV1 = []string{
 //   - attempts is the durable attempt count. maxAttempts is deliberately NOT a
 //     column: the PG API passes it per FinishRun call and never persists it, so
 //     a column here would create a second, possibly stale, budget.
-//   - cursor_seq is the read watermark; last_error keeps the failure text.
+//   - cursor_seq is the attempt's cursor; last_error keeps the failure text.
+//     read_watermark (the kernel's proven read point) is appended by v8 so the
+//     store run API and the kernel lease keep their PostgreSQL-shaped columns.
 //   - pending_input is the durable "unread input" flag RequeueRun sets.
 //   - queue_seq is the placement FIFO key. Placement admission/promotion is not
 //     in this slice, so nothing assigns it yet; the nullable column and its
@@ -777,4 +780,22 @@ var tenantSchemaV7 = []string{
 	`CREATE INDEX events_assistant_scan
 		ON events (tenant_id, session_id, seq DESC)
 		WHERE kind = 'assistant.message'`,
+}
+
+// tenantSchemaV8 adds the kernel lease's proven read point to the tenant file.
+//
+// PostgreSQL keeps runs.cursor_seq (the attempt's cursor) and
+// runs.read_watermark (the highest committed seq the attempt's transcript was
+// built from) as separate monotonic columns; the claim delivers the watermark
+// so the successor presents unread input last, and a finish proves a new one
+// without folding it into the cursor. SQLite's tenant runs table carried only
+// cursor_seq, so the earlier lease slice delivered the cursor as the read
+// point. v8 appends the dedicated column with a zero default, so every existing
+// row reads "no attempt has proven a read point" without a data rewrite.
+//
+// The ALTER is append-only: v7 is untouched and a v7 file keeps every row and
+// value. No index is needed; the kernel reads the column by primary key and
+// writes it in the settle transaction.
+var tenantSchemaV8 = []string{
+	`ALTER TABLE runs ADD COLUMN read_watermark INTEGER NOT NULL DEFAULT 0`,
 }

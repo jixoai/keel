@@ -974,6 +974,85 @@
       unrelated `plugin-trusted-context` failure); `git diff --check` → exit 0;
       `./scripts/binary-size.sh --base 36832ba0 --budget-kb 4096` → keel
       linux/amd64 +8 KiB, arm64 +0; runtime linux/amd64 +12 KiB, arm64 +0; OK.
+      **Progress (kernel fenced leases, feat/kernel-sqlite-leases, base
+      `41384573`):** the six fenced lease verbs are implemented on
+      `SQLiteStore` (`internal/kernel/sqlite_leases.go`, `-tags sqlite`):
+      `ClaimLease`, `ClaimScope`, `RenewLease`, `FinishLease`, `ReleaseLease`,
+      `FindLease`. The state machine is PGStore's: the session row is the
+      authority (`owner`/`owner_epoch`/`lease_until`), the runs columns are a
+      mirror written only inside the same tenant transaction, claim increments
+      the session epoch and the run attempt count, expiry is strict
+      `lease_until < now`, and the token checks preserve
+      `ErrLeaseLost`/`ErrLeaseExpired`/`ErrStaleEpoch`/`ErrLeaseHeld`/
+      `ErrNoRunnable`/`ErrNotFound`; `Found` uses PG's
+      `owner IS NOT NULL AND lease_until IS NOT NULL`. Tenant schema v8
+      (append-only; v1-v7 untouched) adds
+      `runs.read_watermark INTEGER NOT NULL DEFAULT 0`. `FinishLease` applies
+      the done/requeue/failed/cancelled policy (including the `inputSeqs`
+      read-through probe and the failed-attempt flag), clears both leases under
+      the token, and writes PG's two independent monotonic columns:
+      `cursor_seq = MAX(cursor_seq, req.Cursor)` and
+      `read_watermark = <proven read-through>`. A claim delivers
+      `Lease.ReadWatermark` from that column, so an attempt that loaded seq1
+      while seq2 arrived and finished at cursor 3/read-through 1 hands the
+      successor PendingInput=true and ReadWatermark=1. A non-empty
+      `FinishRequest.Loadout` fails closed with `storage.ErrUnsupported` before
+      any write (the fence-only OwnerEpoch echo is allowed); `ReleaseLease`
+      returns the run to pending and keeps unread input and the read point.
+      `ClaimScope` checks the session authority and the run mirror (a live
+      mirror with an expired authority is `ErrLeaseHeld`) and refuses external
+      sessions. Every mutation is one `BEGIN IMMEDIATE` transaction on one
+      tenant file; every statement carries `tenant_id`; no transaction spans
+      files. `ClaimLease` is the global fan-out: new
+      `Store.ListInitializedTenantIDs` lists only initialized tenant files
+      (listing never opens an unused tenant), each file's oldest claimable run
+      is read under one `now`, the candidates merge by
+      `(updated_at, tenant_id, session_id)`, and each attempt tries only the
+      globally oldest in that file's transaction; a lost candidate makes the
+      next attempt take a fresh snapshot (bounded by PG's `claimScanAttempts`),
+      exactly PG's loop. A missing initialized tenant file fails the scan
+      instead of counting as an empty queue. Still unsupported: the edge
+      `user.message` run wake, run loadout pins, blob refs,
+      placement/admission/promotion, pruning/compaction and the
+      `keel serve --store sqlite` graph. 3.4 stays unchecked.
+      Tests: `internal/kernel/sqlite_leases_test.go` covers claim scope/find,
+      renew, forced and real-time expiry, stale tokens, expiry takeover
+      (`Reclaimed`/epoch/attempts), the finish outcome policy, the `inputSeqs`
+      probe, the read-watermark/requeue regression (next claim gets watermark 1,
+      not cursor 3), cursor monotonicity, release, re-claim after requeue, the
+      loadout fail-closed refusal, the global two-tenant fan-out
+      (order/limit/no double claim/external skip), global expired-run reclaim,
+      lost-candidate rescan, missing initialized-file refusal, concurrent
+      single-winner claims, concurrent global no-double-claim, restart
+      durability and tenant isolation; `sqlite_test.go` keeps the non-lease
+      unsupported methods typed; `internal/store/sqlite_store_test.go` covers
+      `ListInitializedTenantIDs`, `sqlite_disabled_test.go` pinpoints its
+      untagged `ErrUnsupported`, and
+      `internal/store/sqliteadapter/schema_v8_test.go` pins the v7 → v8 upgrade.
+      Evidence (base `41384573`, all exit 0 unless noted; review-fix round
+      included): `gofmt -l .` empty; `go vet ./...` and
+      `go vet -tags sqlite ./...` clean; `go build ./...` and `go build
+      -tags sqlite ./...` OK; `env -u KEEL_TEST_DSN go test
+      -count=1 ./internal/kernel ./internal/store` → kernel 1.337s, store
+      0.179s; the same with `-tags sqlite` → kernel 2.701s, store 3.344s,
+      sqliteadapter 0.889s; `KEEL_TEST_DSN=postgres://kzf@localhost:5432/keel_v06_test?sslmode=disable
+      go test -p 1 -count=1 ./internal/kernel ./internal/store/...` → kernel
+      20.660s, store 7.219s, pgadapter 0.433s, sqliteadapter 0.913s, storage
+      0.334s (PG lease suites stay green); `go test -race -count=1 -tags sqlite
+      ./internal/kernel -run 'TestSQLite(Log|Lease|NewSQLite)'` → 8.463s;
+      `go test -count=10 -tags sqlite ./internal/kernel -run
+      'TestSQLiteLease'` → 6.960s; `go test -race -count=1 -tags sqlite
+      ./internal/store ./internal/store/sqliteadapter -run
+      'TestSQLite(ListInitializedTenantIDs)|TestTenantSchema|TestTenantScoped|
+      TestTenantRead|TestTenantHandle'` → 1.657s / 2.726s; `env -u
+      KEEL_TEST_DSN go test -count=1 ./...` → exit 0 (the pre-existing
+      `internal/servicehost TestApplyModelsKeepsTheWorkerClaiming` flake was
+      seen in earlier runs and reproduces on base `41384573`: isolated runs on a
+      pristine base archive failed 2 of 5); `openspec validate
+      keel-storage-dialects --strict` → valid, and `openspec validate --all
+      --strict` → 54 passed, 0 failed; `git diff --check` → exit 0;
+      `./scripts/binary-size.sh --base 41384573 --budget-kb 4096` → OK (keel
+      and runtime, linux/amd64 + arm64, all +0 bytes).
 - [ ] 3.5 Record process RSS and document the lightweight profile limits.
 - [ ] 3.6 Kernel-only restart benchmark: control DB open/version check + HTTP
       listen ≤1s with DB/gateway/sidecars staying up; MCP/skill/plugin

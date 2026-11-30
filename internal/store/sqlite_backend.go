@@ -22,6 +22,7 @@
 // UUID/JSON):
 //
 //	CreateTenant / CreateTenantReport / GetTenant / TenantExists   (control)
+//	ListInitializedTenantIDs                                       (control)
 //	TenantScoped / CreateSession / GetSessionOwnership             (tenant)
 //	AppendEvent / AppendEventDedup / LoadEvents / LatestEventSeq    (tenant)
 //	SaveCheckpoint / LoadCheckpoint / CheckpointByRequest           (tenant)
@@ -66,11 +67,13 @@
 //	                                                     transaction)
 //	Migrate / CheckReady                                           (control)
 //
-// Everything else (kernel fenced lease verbs, placement admission/promotion,
+// Everything else (placement admission/promotion,
 // in-transaction blob references (AddRefTx), auth/identity, plugin install
 // inventory, model settings, MCP OAuth, board sync, checkpoint pruning,
 // supervisor event-JSON counters, operator-scoped (RLS bypass) transactions,
-// Pool/Acquire) is ErrUnsupported in SQLite mode.
+// Pool/Acquire) is ErrUnsupported in SQLite mode. The kernel's fenced leases
+// and the run loadout pin live in internal/kernel (`-tags sqlite`); a non-empty
+// loadout pin fails closed there.
 package store
 
 import (

@@ -48,6 +48,22 @@ func (s *Store) ListTenants(ctx context.Context) ([]TenantRecord, error) {
 	return out, nil
 }
 
+// ListInitializedTenantIDs returns the tenants whose SQLite tenant file has
+// been opened and pinned, ordered by id. It is the routing catalog half of a
+// cross-tenant operator scan: a caller fans out over exactly these files and
+// never opens an uninitialized tenant (opening one would create its file and
+// flip the catalog's initialized mark as a side effect of a read).
+//
+// PostgreSQL and the default build without -tags sqlite fail closed with
+// ErrUnsupported; the PostgreSQL store's global SQL already spans all tenants
+// in one database.
+func (s *Store) ListInitializedTenantIDs(ctx context.Context) ([]uuid.UUID, error) {
+	if s == nil || s.sqlite == nil {
+		return nil, fmt.Errorf("%w: initialized tenant ids require the SQLite backend", ErrUnsupported)
+	}
+	return s.sqlite.initializedTenantIDs(ctx)
+}
+
 // GetTenant reads one tenant. found=false is a missing tenant (not an error):
 // the CLI reports it and exits non-zero, the HTTP surface answers 404.
 func (s *Store) GetTenant(ctx context.Context, tenantID uuid.UUID) (TenantRecord, bool, error) {

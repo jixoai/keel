@@ -10,11 +10,13 @@ import (
 
 // LogStore is the narrow persistence seam of the contract kernel.
 //
-// Two implementations exist: MemStore (in-memory fake used by tests and by
-// nothing else) and PGStore (PostgreSQL, built on the same pool as
-// internal/store). The seam deliberately exposes no raw table handle: the only
-// way to append an event is Append on a SessionTxn, and the only way to obtain
-// one is BeginSession, which takes the session's linearization lock.
+// Three implementations exist: MemStore (in-memory fake used by tests and by
+// nothing else), PGStore (PostgreSQL, built on the same pool as internal/store)
+// and SQLiteStore (`-tags sqlite`; one file per tenant, whose cross-file claim
+// is an explicit catalog fan-out). The seam deliberately exposes no raw table
+// handle: the only way to append an event is Append on a SessionTxn, and the
+// only way to obtain one is BeginSession, which takes the session's
+// linearization lock.
 //
 // The session is the single linearization point: BeginSession, ClaimLease,
 // RenewLease, FinishLease and ReleaseLease all take the session row lock before
@@ -109,7 +111,9 @@ type LogStore interface {
 	// validates the token against the authority, applies the same outcome
 	// policy as store.FinishRun (done / re-queued / failed) and clears the
 	// lease. A stale owner's finish is rejected so it cannot clear a newer
-	// owner's lease or overwrite its run state.
+	// owner's lease or overwrite its run state. A backend that cannot persist
+	// the run-loadout pin refuses a non-empty FinishRequest.Loadout with
+	// storage.ErrUnsupported rather than dropping it.
 	FinishLease(ctx context.Context, req FinishRequest) error
 
 	// ReleaseLease gives a claim back without settling it: the lease is cleared

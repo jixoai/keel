@@ -2,18 +2,19 @@
 
 package kernel
 
-// SQLiteStore is the SQLite implementation of the kernel's CORE session-log
-// seam. It is the first kernel slice on the lite backend: the event log, the
-// session row, the checkpoint projection and the read paths needed to serve a
-// transcript. It deliberately does NOT implement leases, run placement,
-// compaction tasks or pruning; those methods return storage.ErrUnsupported
-// instead of a weaker success.
+// SQLiteStore is the SQLite implementation of the kernel's LogStore seam. It
+// covers the session log (events, session row, checkpoint projection) and the
+// fenced session-lease authority (ClaimLease/ClaimScope/RenewLease/
+// FinishLease/ReleaseLease/FindLease). It deliberately does NOT implement run
+// placement, compaction tasks, pruning or the edge run wake; those methods
+// return storage.ErrUnsupported instead of a weaker success.
 //
 // Layout: the store is multi-file. The control database holds the tenant
-// catalog; a tenant's sessions/events/checkpoints live in that tenant's own
-// file. Every statement carries tenant_id and every transaction runs in
+// catalog; a tenant's sessions/events/runs/checkpoints live in that tenant's
+// own file. Every statement carries tenant_id and every transaction runs in
 // exactly one tenant file (store.BeginTenantTransaction), so a commit never
-// spans files.
+// spans files. The global ClaimLease fans out over the control catalog's
+// initialized tenant files and claims in one file (sqlite_leases.go).
 //
 // SessionTxn and the linearization point: store.TenantScoped is
 // callback-shaped, but a session transaction must stay live across reads and
@@ -23,19 +24,23 @@ package kernel
 // database writer lock is the cross-process serialization point that
 // PostgreSQL's SELECT ... FOR UPDATE provides: two BeginSession calls on one
 // session serialize before either reads next_seq, so a sequence can never be
-// allocated twice and a reader never sees a gap.
+// allocated twice and a reader never sees a gap. The lease verbs use the same
+// lock for their owner+epoch checks.
 //
 // Supported: BeginSession (row read, LeaseState/ExternalState from that row),
 // SessionTxn Append/Dedupe/FindToolCall/Commit/Rollback, LoadEvents,
-// SaveCheckpoint/LoadCheckpoint/CheckpointByRequest, FindDedupe and
-// SessionExists.
+// SaveCheckpoint/LoadCheckpoint/CheckpointByRequest, FindDedupe,
+// SessionExists and the six fenced lease verbs.
 //
-// Unsupported (typed storage.ErrUnsupported): ClaimLease/ClaimScope/
-// RenewLease/FinishLease/ReleaseLease/FindLease, checkpoint and
-// checkpoint-request pruning, every compaction-task method, and AddBlobRefs.
-// The append also does NOT implement PostgreSQL's edge user.message run wake:
-// the run/queue slice is not part of this kernel log slice, so a SQLite commit
-// writes the log only. Do not read this as lite-serve or worker support.
+// Unsupported (typed storage.ErrUnsupported): checkpoint and
+// checkpoint-request pruning, every compaction-task method, AddBlobRefs, and a
+// non-empty FinishRequest.Loadout (the tenant runs table has no loadout
+// columns, so the pin fails closed instead of being dropped). The append also
+// does NOT implement PostgreSQL's edge user.message run wake: the run/queue
+// slice is not part of this kernel log slice, so a SQLite commit writes the log
+// only. The tenant file carries the dedicated runs.read_watermark column (v8),
+// written by FinishLease and delivered by ClaimLease. Do not read this as
+// lite-serve or worker support.
 //
 // AddBlobRefs returns ErrUnsupported for a non-empty set rather than silently
 // dropping the projection: a committed event whose references were never
@@ -131,7 +136,8 @@ func (s *SQLiteStore) BeginSession(ctx context.Context, tenantID, sessionID uuid
 		owner          string
 		ownerEpoch     int64
 		leaseUntil     sql.NullInt64
-		leaseLive      bool
+		leaseFound     int64
+		leaseLive      int64
 	)
 	nowMicros := time.Now().UnixMicro()
 	err = txn.QueryRow(ctx,
@@ -141,11 +147,12 @@ func (s *SQLiteStore) BeginSession(ctx context.Context, tenantID, sessionID uuid
 		        COALESCE(owner, ''),
 		        owner_epoch,
 		        lease_until,
+		        COALESCE(owner IS NOT NULL AND lease_until IS NOT NULL, 0),
 		        COALESCE(lease_until > $3, 0)
 		 FROM sessions
 		 WHERE tenant_id = $1 AND session_id = $2`,
 		tenantID.String(), sessionID.String(), nowMicros).
-		Scan(&next, &stateOwner, &externalStatus, &owner, &ownerEpoch, &leaseUntil, &leaseLive)
+		Scan(&next, &stateOwner, &externalStatus, &owner, &ownerEpoch, &leaseUntil, &leaseFound, &leaseLive)
 	if errors.Is(err, storage.ErrNotFound) {
 		_ = txn.Rollback(ctx)
 		return nil, sqliteSessionNotFound(tenantID, sessionID)
@@ -158,7 +165,7 @@ func (s *SQLiteStore) BeginSession(ctx context.Context, tenantID, sessionID uuid
 		txn: txn, tenantID: tenantID, sessionID: sessionID, nextSeq: next,
 		stateOwner: stateOwner, externalStatus: externalStatus,
 		owner: owner, ownerEpoch: ownerEpoch,
-		leaseFound: owner != "" && leaseUntil.Valid, leaseLive: leaseLive,
+		leaseFound: leaseFound != 0, leaseLive: leaseLive != 0,
 	}
 	if leaseUntil.Valid {
 		t.leaseUntil = time.UnixMicro(leaseUntil.Int64).UTC()
@@ -177,10 +184,10 @@ type sqliteTxn struct {
 	stateOwner string
 	// externalStatus is the external lifecycle mark; "" for a native session.
 	externalStatus string
-	// The fencing authority as read by BeginSession. This slice has no lease
-	// mutations, so a fresh row reads as an empty, non-live lease; the fields
-	// are still returned exactly so a commit that requires a fence fails
-	// closed (ErrLeaseExpired) instead of pretending a claim exists.
+	// The fencing authority as read by BeginSession. The lease verbs
+	// (sqlite_leases.go) mutate the same columns under the same writer lock, so
+	// a commit that requires a fence observes a claim made by another
+	// transaction exactly once.
 	owner      string
 	ownerEpoch int64
 	leaseUntil time.Time
@@ -672,38 +679,7 @@ func (s *SQLiteStore) DeleteCompactionTask(context.Context, uuid.UUID, uuid.UUID
 	return sqliteUnsupported("DeleteCompactionTask")
 }
 
-// PruneCompactionTasks is not part of the core log slice.
+// PruneCompactionTasks is not part of this kernel slice.
 func (s *SQLiteStore) PruneCompactionTasks(context.Context, uuid.UUID, uuid.UUID, CompactionTaskPruneRequest) (int64, error) {
 	return 0, sqliteUnsupported("PruneCompactionTasks")
-}
-
-// ClaimLease is not part of the core log slice: there is no SQLite placement
-// queue and no cross-process lease authority.
-func (s *SQLiteStore) ClaimLease(context.Context, string, time.Duration) (Lease, error) {
-	return Lease{}, sqliteUnsupported("ClaimLease")
-}
-
-// ClaimScope is not part of the core log slice.
-func (s *SQLiteStore) ClaimScope(context.Context, Scope, string, time.Duration) (Lease, error) {
-	return Lease{}, sqliteUnsupported("ClaimScope")
-}
-
-// RenewLease is not part of the core log slice.
-func (s *SQLiteStore) RenewLease(context.Context, Lease, time.Duration) (Lease, error) {
-	return Lease{}, sqliteUnsupported("RenewLease")
-}
-
-// FinishLease is not part of the core log slice.
-func (s *SQLiteStore) FinishLease(context.Context, FinishRequest) error {
-	return sqliteUnsupported("FinishLease")
-}
-
-// ReleaseLease is not part of the core log slice.
-func (s *SQLiteStore) ReleaseLease(context.Context, Scope, OwnerToken) error {
-	return sqliteUnsupported("ReleaseLease")
-}
-
-// FindLease is not part of the core log slice.
-func (s *SQLiteStore) FindLease(context.Context, Scope) (LeaseState, error) {
-	return LeaseState{}, sqliteUnsupported("FindLease")
 }

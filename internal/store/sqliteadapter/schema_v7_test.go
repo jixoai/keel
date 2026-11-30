@@ -2,9 +2,10 @@ package sqliteadapter
 
 // Tenant schema v7 is the kernel core-log append: external_status, the
 // read-only fencing authority (owner/owner_epoch/lease_until) and the partial
-// events_assistant_scan index. This test pins the v6 -> v7 upgrade: an
-// official v6 file keeps its session rows and next_seq, gains the columns with
-// defaults, and the new index exists.
+// events_assistant_scan index. This test pins the v6 -> v7 step: an official
+// v6 file keeps its session rows and next_seq, gains the columns with
+// defaults, and the new index exists. (Open also applies v8; the dedicated
+// v7 -> v8 test covers runs.read_watermark.)
 
 import (
 	"context"

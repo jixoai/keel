@@ -2,8 +2,8 @@
 
 Status: build-tagged core plus tenant-local run-queue/lease, blob/task,
 plugin-platform, control-level handoff-audit, file-manifest,
-approval-provenance, notification, tenant transaction/read handle and kernel
-core-session-log slices (`-tags sqlite`).
+approval-provenance, notification, tenant transaction/read handle, kernel
+core-session-log and fenced kernel-lease slices (`-tags sqlite`).
 PostgreSQL remains the default and the only backend wired into `cmd/runtime` and `keel
 serve` until tasks 3.3/3.4 port every PostgreSQL-only caller. The commands reject a
 SQLite DSN with `store.ErrUnsupported` (kernel gate `Store.RequirePostgres`) instead of
@@ -12,8 +12,8 @@ panicking on a nil pool. The handoff registry is already dialect-neutral: it tak
 store also takes `Store.ControlDB()` now. `kernel.NewPG` requires the
 `CrossProcessLeases` capability, so a SQLite handle fails closed with
 `storage.ErrUnsupported` before any DDL runs; the lite build instead constructs
-`kernel.NewSQLite(*store.Store)`, which implements only the core session log (see
-"Kernel core session log" below). The
+`kernel.NewSQLite(*store.Store)`, which implements the core session log and the
+fenced session leases (see "Kernel core session log" below). The
 superagent domain store (`internal/superagentstore`) takes `Store.ControlDB()` as well
 and requires `CrossProcessLeases` for its session-advisory-lock writer lease; SQLite is
 not a superagent domain backend in this slice. The harnessapi session list/search/export
@@ -349,23 +349,31 @@ isolation, close/reopen durability and malformed-JSON reads; the adapter tests c
 v5 → v6 upgrade and an ad-hoc v6 table refusal; `cmd/keel` adds a `-tags sqlite` wiring
 test that both services work with a nil `Pool()`.
 
-## Kernel core session log
+## Kernel core session log and fenced leases
 
 Tenant schema v7 (appended; v1-v6 unchanged) adds the kernel's session-row
 reads: `external_status` (`''` for a native session), the fencing authority
 columns `owner` / `owner_epoch` / `lease_until`, and the partial
 `events_assistant_scan` index (`tenant_id, session_id, seq DESC` where
 `kind = 'assistant.message'`, the SQLite counterpart of PostgreSQL kernel
-migration 0002). The lease columns are read-only in this slice: the lease verbs
-stay `ErrUnsupported`, so a fresh row reads as "no live lease" and a
-lease-fenced commit fails closed rather than pretending a claim exists.
+migration 0002). Tenant schema v8 (appended; v1-v7 unchanged) adds
+`runs.read_watermark INTEGER NOT NULL DEFAULT 0`, the attempt's proven read
+point, kept separate from `runs.cursor_seq` exactly as PostgreSQL keeps
+`cursor_seq` and `read_watermark`. Existing rows upgrade in place and read
+zero. The run fields the lease authority needs (`status`, `attempts`,
+`cursor_seq`, `pending_input`, `last_error`,
+`owner`/`owner_epoch`/`lease_until`) already exist from the tenant-local run
+slice (tenant schema v2). The columns are now read *and written* by the lease
+verbs under the same tenant-file writer lock.
 
 `-tags sqlite` exposes `kernel.NewSQLite(*store.Store) (*SQLiteStore, error)`.
-It implements the core `LogStore` seam only. Supported: `BeginSession` (one live
-tenant-file transaction; `Lease` and `ExternalState` answer from the session row
-that transaction already read), `SessionTxn` `Append`/`Dedupe`/`FindToolCall`/
+It implements the core `LogStore` seam: `BeginSession` (one live tenant-file
+transaction; `Lease` and `ExternalState` answer from the session row that
+transaction already read), `SessionTxn` `Append`/`Dedupe`/`FindToolCall`/
 `Commit`/`Rollback`, `LoadEvents`, `SaveCheckpoint`/`LoadCheckpoint`/
-`CheckpointByRequest`, `FindDedupe`, `SessionExists`.
+`CheckpointByRequest`, `FindDedupe`, `SessionExists`, and the six fenced lease
+verbs `ClaimLease`/`ClaimScope`/`RenewLease`/`FinishLease`/`ReleaseLease`/
+`FindLease` (`internal/kernel/sqlite_leases.go`).
 
 Every supported call resolves exactly one tenant file. `BeginSession` opens a
 `store.BeginTenantTransaction` handle: one `BEGIN IMMEDIATE` transaction with
@@ -377,42 +385,85 @@ cross-process serialization point that PostgreSQL's `SELECT ... FOR UPDATE`
 provides: two `BeginSession` calls on one session serialize before either reads
 `next_seq`, so sequence allocation cannot duplicate and a rollback leaves no
 gap. The read paths (`LoadEvents`, `FindDedupe`, `SessionExists`,
-`LoadCheckpoint`, `CheckpointByRequest`) use `store.TenantRead`, a
+`LoadCheckpoint`, `CheckpointByRequest`, `FindLease`) use `store.TenantRead`, a
 non-transactional WAL read, so the Lookup path stays read-only and does not take
 the writer lock (matching PGStore's non-transactional reads).
 
-Unsupported, typed `storage.ErrUnsupported`: `ClaimLease`, `ClaimScope`,
-`RenewLease`, `FinishLease`, `ReleaseLease`, `FindLease`, checkpoint and
-checkpoint-request pruning, every compaction-task method, and `AddBlobRefs` for
-a non-empty set (dropping a reference would let the blob TTL sweeper collect a
-live object; an empty set is a no-op). The SQLite append also skips PostgreSQL's
-edge `user.message` run wake: the run/queue slice is not part of this kernel log
-slice, so a commit writes the log only. This is not a lite-serve or worker
-claim; `keel serve --store sqlite` remains absent and cmd/runtime/cmd/keel still
-reject a SQLite DSN.
+The lease state machine is PGStore's, including the error vocabulary
+(`ErrLeaseLost`/`ErrLeaseExpired`/`ErrStaleEpoch`/`ErrLeaseHeld`/`ErrNoRunnable`/
+`ErrNotFound`): the session row is the authority, the runs columns are a mirror
+written only under the same transaction, a claim increments the session epoch
+and the run attempt count, and lease expiry is strict (`lease_until < now`).
+`FinishLease` applies the same outcome policy (`done` / requeue to `pending` /
+`failed` after the attempt budget or a cancel), validates the owner+epoch token
+first, and writes `cursor_seq = MAX(cursor_seq, req.Cursor)` and
+`read_watermark = <proven read-through>` as independent monotonic columns (the
+cursor is never folded into the watermark). A claim delivers
+`Lease.ReadWatermark` from that column, so the successor can present unread
+input last. `ReleaseLease` returns the run to `pending` while preserving unread
+input and the read point; a non-empty `FinishRequest.Loadout` (a run pin this
+backend cannot persist) fails closed with `storage.ErrUnsupported` before any
+write (the fence-only `OwnerEpoch` echo is not a pin). A session whose session
+authority says "expired" but whose run mirror still says "running with a live
+lease" is refused (`ErrLeaseHeld`), and an external session is never claimable.
+The `Found` predicate is PostgreSQL's: `owner IS NOT NULL AND lease_until IS
+NOT NULL`.
 
-Tests in `internal/kernel/sqlite_test.go` (`-tags sqlite`) cover
-begin/append/commit/load, rollback without a sequence gap, dedupe replay through
-`Kernel.Commit`/`Lookup`, newest-match tool-call lookup (JSON-escaped ids and a
-malformed row), checkpoint upsert and request-ledger semantics, tenant
-isolation and unknown sessions/tenants, close/reopen durability, and concurrent
-appends serialized by `BEGIN IMMEDIATE`. `internal/store/sqlite_tenant_transaction_test.go`
-covers the handle's commit/rollback/close, use-after-close typing, refcounting
-across reopen and the no-writer-lock read path. The PostgreSQL kernel suite
-remains the full-contract reference and stays green.
+`ClaimLease` is the one global verb. SQLite is multi-file, so it fans out over
+the control catalog's initialized tenant files
+(`Store.ListInitializedTenantIDs`), reads each file's oldest claimable run under
+one `now`, merges the candidates by `(updated_at, tenant_id, session_id)` and
+claims the globally oldest inside that one file's `BEGIN IMMEDIATE`
+transaction. There is no cross-file transaction: the candidate read is a hint
+and the claim re-validates the full predicate (run state, session lease,
+external mark) under the writer lock. Each attempt tries only its globally
+oldest candidate; a candidate that lost its race makes the next attempt re-scan
+(bounded, like PGStore's `claimScanAttempts`) instead of trying a staler entry
+from an obsolete snapshot. The cost is one read per initialized tenant per
+claim, the documented lite-profile limit.
+
+Unsupported, typed `storage.ErrUnsupported`: checkpoint and checkpoint-request
+pruning, every compaction-task method, `AddBlobRefs` for a non-empty set
+(dropping a reference would let the blob TTL sweeper collect a live object; an
+empty set is a no-op), and a non-empty run-loadout pin in `FinishLease` (the
+tenant `runs` table has no loadout columns, so the pin is refused rather than
+dropped). The SQLite append also skips PostgreSQL's edge `user.message` run
+wake. This is not a lite-serve or worker claim; `keel serve --store sqlite`
+remains absent and cmd/runtime/cmd/keel still reject a SQLite DSN.
+
+Tests in `internal/kernel/sqlite_test.go` and `sqlite_leases_test.go`
+(`-tags sqlite`) cover begin/append/commit/load, rollback without a sequence
+gap, dedupe replay through `Kernel.Commit`/`Lookup`, newest-match tool-call
+lookup (JSON-escaped ids and a malformed row), checkpoint upsert and
+request-ledger semantics, tenant isolation and unknown sessions/tenants,
+close/reopen durability, concurrent appends serialized by `BEGIN IMMEDIATE`,
+claim scope/find, renew and real/forced expiry, stale-token rejection,
+expiry-takeover (`Reclaimed`, epoch and attempt accounting), the finish outcome
+policy (`done`/requeue/failed/cancelled), the `inputSeqs` read-through probe,
+the read-watermark/requeue regression (cursor 3 vs watermark 1), cursor
+monotonicity, release, the global cross-tenant fan-out (order, one claim per
+call, no double claim, external skip, expired-run reclaim, lost-candidate
+rescan, missing initialized-file refusal), concurrent single-winner claims,
+restart durability and cross-tenant lease isolation.
+`internal/store/sqlite_tenant_transaction_test.go` covers the handle's
+commit/rollback/close, use-after-close typing, refcounting across reopen and the
+no-writer-lock read path; `sqlite_store_test.go` covers the initialized-tenant
+catalog the global claim reads; `sqliteadapter/schema_v8_test.go` pins the
+v7 → v8 upgrade. The PostgreSQL kernel suite remains the full-contract
+reference and stays green.
 
 ## Unsupported in this slice
 
-Kernel fenced session leases, run placement/admission/promotion, the SQLite
-kernel's run wake and blob-ref projection, supervisor event-JSON
-counters, in-transaction blob references (`AddRefTx`), `GetSubmission`/`SaveSubmission`
-and submission status updates, checkpoint pruning, auth/accounts/roles/profiles/bots,
-tenant config/quota/listing, model settings, MCP OAuth, the plugin install inventory,
-board sync, external sessions, operator-scoped (RLS bypass) transactions, and every
-method not listed in `internal/store/sqlite_backend.go` or
-`internal/kernel/sqlite.go`. They return
-`ErrUnsupported`; none runs PostgreSQL SQL against SQLite. `keel serve --store sqlite`
-is intentionally absent.
+Run placement/admission/promotion, the SQLite kernel's run wake and loadout
+pins (fail closed), blob refs in the append transaction,
+supervisor event-JSON counters, in-transaction blob references (`AddRefTx`),
+`GetSubmission`/`SaveSubmission` and submission status updates, checkpoint
+pruning, auth/accounts/roles/profiles/bots, tenant config/quota/listing, model
+settings, MCP OAuth, the plugin install inventory, board sync, external
+sessions, operator-scoped (RLS bypass) transactions, and every method not listed
+in `internal/store/sqlite_backend.go` or `internal/kernel/sqlite.go`. They
+return `ErrUnsupported`; none runs PostgreSQL SQL against SQLite.
+`keel serve --store sqlite` is intentionally absent.
 
 ## Attribution
 

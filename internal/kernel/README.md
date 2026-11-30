@@ -184,8 +184,9 @@ edge 层把 `ErrNotFound` 映射成 404。
 `kernel.NewPG(ctx, store.ControlDB())` 在启动时按文件名字典序幂等应用（与
 `store.Migrate` 共用 advisory lock）。`NewPG` 消费 `storage.DB` 契约句柄而不是
 pgx pool；SQL 与租约语义仍是 PostgreSQL 专属，因此构造时要求
-`CrossProcessLeases` 能力，未声明该能力的后端（如 SQLite）在跑任何 SQL 前即以
-`storage.ErrUnsupported` 失败关闭：
+`CrossProcessLeases` 能力。SQLite 句柄不声明该能力，所以 lite 构建走
+`kernel.NewSQLite`（同一套 fenced 租约语义，多文件 fan-out；见 `docs/SQLITE.md`）。
+未声明该能力的后端在跑任何 SQL 前即以 `storage.ErrUnsupported` 失败关闭：
 
 - `0001-kernel-fencing.sql`：`sessions` 三列（租约权威）+ `runs` 两列镜像 + 1 个索引。
 - `0002-tool-call-index.sql`：配对查找的两个偏索引（assistant 扫描 btree + 工具调用 GIN）。
@@ -194,6 +195,8 @@ pgx pool；SQL 与租约语义仍是 PostgreSQL 专属，因此构造时要求
 
 `go test ./internal/kernel`：内存实现全量跑；设置 `KEEL_TEST_DSN` 时同一套用例也跑
 PostgreSQL 实现（沿用仓库 gated integration 模式，无 DSN 自动 skip）。
+`go test -tags sqlite ./internal/kernel` 额外跑 SQLite 子集（会话日志 + 六种 fenced
+租约，见 `sqlite_test.go` / `sqlite_leases_test.go`）。
 
 覆盖：重复 requestId / generationId / toolCallId、孤儿结果、重复结果、错误挂载、
 缺结果重试与幂等收敛、双 owner claim、旧 epoch 晚提交（含审计）、过期回收、

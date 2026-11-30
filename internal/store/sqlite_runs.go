@@ -21,8 +21,9 @@
 //
 // Everything else in the supervisor/run family that is not listed here keeps
 // failing closed through failClosedDB: event JSON predicates
-// (ResumeAttemptCount/AutoResumeCount/...), placement admission/promotion and
-// the kernel's fenced lease verbs still return ErrUnsupported.
+// (ResumeAttemptCount/AutoResumeCount/...), placement admission/promotion.
+// The kernel's fenced session-lease authority is a separate seam implemented
+// by kernel.SQLiteStore (`-tags sqlite`, internal/kernel/sqlite_leases.go).
 
 package store
 

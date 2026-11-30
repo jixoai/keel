@@ -25,10 +25,10 @@ import (
 	"github.com/jixoai/keel/internal/store/storage"
 )
 
-// sqliteCoreLog is the supported surface of SQLiteStore as a compile-time
-// contract. It excludes the lease/prune/compaction methods that this slice
-// deliberately refuses; a signature drift fails here.
-type sqliteCoreLog interface {
+// sqliteLogSubset is the supported surface of SQLiteStore as a compile-time
+// contract. It excludes the prune/compaction methods this slice deliberately
+// refuses; a signature drift fails here.
+type sqliteLogSubset interface {
 	BeginSession(context.Context, uuid.UUID, uuid.UUID) (SessionTxn, error)
 	LoadEvents(context.Context, uuid.UUID, uuid.UUID, int64, int) ([]Event, error)
 	SaveCheckpoint(context.Context, uuid.UUID, uuid.UUID, CheckpointRecord) error
@@ -36,11 +36,17 @@ type sqliteCoreLog interface {
 	CheckpointByRequest(context.Context, uuid.UUID, uuid.UUID, string) (Checkpoint, bool, error)
 	FindDedupe(context.Context, uuid.UUID, uuid.UUID, string) (Event, bool, error)
 	SessionExists(context.Context, uuid.UUID, uuid.UUID) (bool, error)
+	ClaimLease(context.Context, string, time.Duration) (Lease, error)
+	ClaimScope(context.Context, Scope, string, time.Duration) (Lease, error)
+	RenewLease(context.Context, Lease, time.Duration) (Lease, error)
+	FinishLease(context.Context, FinishRequest) error
+	ReleaseLease(context.Context, Scope, OwnerToken) error
+	FindLease(context.Context, Scope) (LeaseState, error)
 }
 
 var (
-	_ LogStore      = (*SQLiteStore)(nil)
-	_ sqliteCoreLog = (*SQLiteStore)(nil)
+	_ LogStore        = (*SQLiteStore)(nil)
+	_ sqliteLogSubset = (*SQLiteStore)(nil)
 )
 
 type sqliteLogFixture struct {
@@ -708,7 +714,6 @@ func TestSQLiteLogConcurrentAppendSerialized(t *testing.T) {
 func TestSQLiteLogUnsupportedMethodsAreTyped(t *testing.T) {
 	f := newSQLiteLogFixture(t)
 	ctx := f.ctx
-	scope := f.scope()
 
 	unsupported := func(name string, err error) {
 		t.Helper()
@@ -716,17 +721,7 @@ func TestSQLiteLogUnsupportedMethodsAreTyped(t *testing.T) {
 			t.Fatalf("%s = %v, want storage.ErrUnsupported", name, err)
 		}
 	}
-	_, err := f.log.ClaimLease(ctx, "owner", time.Second)
-	unsupported("ClaimLease", err)
-	_, err = f.log.ClaimScope(ctx, scope, "owner", time.Second)
-	unsupported("ClaimScope", err)
-	_, err = f.log.RenewLease(ctx, Lease{Scope: scope}, time.Second)
-	unsupported("RenewLease", err)
-	unsupported("FinishLease", f.log.FinishLease(ctx, FinishRequest{Lease: Lease{Scope: scope}}))
-	unsupported("ReleaseLease", f.log.ReleaseLease(ctx, scope, OwnerToken{Owner: "o", Epoch: 1}))
-	_, err = f.log.FindLease(ctx, scope)
-	unsupported("FindLease", err)
-	_, err = f.log.PruneCheckpoints(ctx, f.tenant, f.session, PruneRequest{MaxCheckpoints: 1})
+	_, err := f.log.PruneCheckpoints(ctx, f.tenant, f.session, PruneRequest{MaxCheckpoints: 1})
 	unsupported("PruneCheckpoints", err)
 	_, err = f.log.PruneCheckpointRequests(ctx, f.tenant, f.session, CheckpointRequestPruneRequest{MaxRequests: 1})
 	unsupported("PruneCheckpointRequests", err)
