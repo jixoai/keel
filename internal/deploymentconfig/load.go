@@ -5,9 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net"
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strings"
 	"time"
 
@@ -135,6 +137,13 @@ func LoadProject(root string, opts ...Option) (*Project, error) {
 	if err != nil {
 		return nil, &Error{File: root, Msg: "resolve project root: " + err.Error(), Err: err}
 	}
+	info, err := os.Stat(absRoot)
+	if err != nil {
+		return nil, &Error{File: absRoot, Msg: "project root: " + err.Error(), Err: err}
+	}
+	if !info.IsDir() {
+		return nil, &Error{File: absRoot, Msg: "project root is not a directory"}
+	}
 
 	global := options.global
 	if global == nil {
@@ -149,14 +158,7 @@ func LoadProject(root string, opts ...Option) (*Project, error) {
 	}
 	globalLayer := global.layer
 	if globalLayer.path == "" {
-		// A Global constructed by a future caller without the internal layer
-		// still contributes its effective values; the evidence then names the
-		// global path it was loaded from.
-		globalLayer = layerFile{
-			layer: LayerGlobal,
-			path:  global.Path,
-			dir:   filepath.Dir(global.Path),
-		}
+		return nil, &Error{Msg: "WithGlobal requires a Global loaded by LoadGlobal"}
 	}
 
 	projectLayer, _, err := readLayer(LayerProject, filepath.Join(absRoot, ProjectFileName))
@@ -358,36 +360,54 @@ func decodeLayer(layer Layer, path string, data []byte) (fileConfig, map[string]
 			Msg:  fmt.Sprintf("unsupported version %d (want %d)", *cfg.Version, FormatVersion),
 		}
 	}
-	if err := validateLayer(path, &cfg); err != nil {
+	if err := validateLayer(layer, path, &cfg); err != nil {
 		return fileConfig{}, nil, err
 	}
 	return cfg, raw, nil
 }
 
 func wrapTOMLError(path string, err error) error {
-	key := ""
-	message := err.Error()
 	var decodeErr *toml.DecodeError
 	if errors.As(err, &decodeErr) {
-		key = strings.Join([]string(decodeErr.Key()), ".")
-		message = decodeErr.String()
+		row, column := decodeErr.Position()
+		return &Error{
+			File: path,
+			Key:  strings.Join([]string(decodeErr.Key()), "."),
+			Msg:  fmt.Sprintf("%s (line %d, column %d)", decodeErr.Error(), row, column),
+			Err:  err,
+		}
 	}
 	var missing *toml.StrictMissingError
 	if errors.As(err, &missing) {
-		if len(missing.Errors) > 0 {
-			key = strings.Join([]string(missing.Errors[0].Key()), ".")
+		parts := make([]string, 0, len(missing.Errors))
+		key := ""
+		for index := range missing.Errors {
+			item := &missing.Errors[index]
+			if key == "" {
+				key = strings.Join([]string(item.Key()), ".")
+			}
+			row, column := item.Position()
+			parts = append(parts, fmt.Sprintf("%s (line %d, column %d)", item.Error(), row, column))
 		}
-		message = missing.String()
+		if len(parts) == 0 {
+			parts = append(parts, missing.Error())
+		}
+		return &Error{File: path, Key: key, Msg: strings.Join(parts, "; "), Err: err}
 	}
-	return &Error{File: path, Key: key, Msg: message, Err: err}
+	// Never echo source context: it can contain secret literals. The decoder's
+	// plain Error() carries the message only.
+	return &Error{File: path, Msg: err.Error(), Err: err}
 }
 
 // validateLayer enforces per-file rules: closed enums, duration syntax and
 // structurally complete array entries. Cross-field rules run on the merged
 // document.
-func validateLayer(path string, cfg *fileConfig) error {
+func validateLayer(layer Layer, path string, cfg *fileConfig) error {
 	fail := func(key, format string, args ...any) error {
 		return &Error{File: path, Key: key, Msg: fmt.Sprintf(format, args...)}
+	}
+	if layer != LayerGlobal && cfg.Daemon != nil {
+		return fail("daemon", "daemon settings belong in the global config, not %s", path)
 	}
 	if cfg.Daemon != nil && cfg.Daemon.Restart != nil {
 		policy := RestartPolicy(*cfg.Daemon.Restart)
@@ -1028,6 +1048,17 @@ func effectiveConfig(file fileConfig, evidence Evidence) (Config, error) {
 			if err != nil {
 				return Config{}, err
 			}
+			if config.Modules.Superagent.Enabled {
+				if agent.Interval == nil {
+					config.Modules.Superagent.Interval = 30 * time.Second
+				}
+				if agent.Slots == nil {
+					config.Modules.Superagent.Slots = 2
+				}
+				if agent.HumanSlots == nil {
+					config.Modules.Superagent.HumanSlots = 1
+				}
+			}
 		}
 	}
 	if file.MCP != nil {
@@ -1056,6 +1087,26 @@ func effectiveConfig(file fileConfig, evidence Evidence) (Config, error) {
 			}
 			config.Plugins = append(config.Plugins, plugin)
 		}
+	}
+	// Normalize free-form strings once, after merge.
+	config.Project.Name = strings.TrimSpace(config.Project.Name)
+	config.Server.Addr = strings.TrimSpace(config.Server.Addr)
+	config.Server.Tenant = strings.TrimSpace(config.Server.Tenant)
+	for index := range config.Modules.Board.FileHosts {
+		config.Modules.Board.FileHosts[index] = strings.TrimSpace(config.Modules.Board.FileHosts[index])
+	}
+	for index := range config.Modules.Board.ProviderHosts {
+		config.Modules.Board.ProviderHosts[index] = strings.TrimSpace(config.Modules.Board.ProviderHosts[index])
+	}
+	config.Modules.Superagent.Repo = strings.TrimSpace(config.Modules.Superagent.Repo)
+	config.Modules.Superagent.OrchestratorBot = strings.TrimSpace(config.Modules.Superagent.OrchestratorBot)
+	config.Modules.Superagent.WorkerBot = strings.TrimSpace(config.Modules.Superagent.WorkerBot)
+	config.Modules.Superagent.OrchestratorSession = strings.TrimSpace(config.Modules.Superagent.OrchestratorSession)
+	for index := range config.Modules.Superagent.AllowedActors {
+		config.Modules.Superagent.AllowedActors[index] = strings.TrimSpace(config.Modules.Superagent.AllowedActors[index])
+	}
+	for index := range config.Plugins {
+		config.Plugins[index].ID = strings.TrimSpace(config.Plugins[index].ID)
 	}
 	// SQLite always runs the single profile; an omitted profile means single.
 	if config.Storage.Backend == StorageSQLite && config.Storage.Profile == "" {
@@ -1154,13 +1205,17 @@ func resolveEvidencePath(evidence Evidence, key, value string) (string, error) {
 
 // resolveDeclaredPath resolves a declared path against the directory of the
 // file that declared it. Relative paths may contain ".." and point at sibling
-// directories; there is no sandbox restriction. Empty, whitespace-padded or
-// NUL-containing values are rejected as ambiguous.
+// directories; there is no sandbox restriction. An explicit empty value clears
+// an inherited optional path. Whitespace-padded or NUL-containing values are
+// rejected as ambiguous.
 func resolveDeclaredPath(source Source, key, value string) (string, error) {
+	if value == "" {
+		return "", nil
+	}
 	if strings.TrimSpace(value) == "" {
 		return "", &PathError{
 			File: source.File, Key: key, Value: value, Base: source.Dir,
-			Reason: "path must not be empty", Err: ErrInvalidPath,
+			Reason: "path must not be only whitespace", Err: ErrInvalidPath,
 		}
 	}
 	if value != strings.TrimSpace(value) {
@@ -1189,6 +1244,27 @@ func resolveDeclaredPath(source Source, key, value string) (string, error) {
 
 // --- validation -----------------------------------------------------------
 
+func hasEvidencePrefix(evidence Evidence, prefix string) bool {
+	for key := range evidence {
+		if key == prefix || strings.HasPrefix(key, prefix+".") {
+			return true
+		}
+	}
+	return false
+}
+
+func firstDeclared(evidence Evidence, keys ...string) string {
+	for _, key := range keys {
+		if _, ok := evidence[key]; ok {
+			return key
+		}
+	}
+	if len(keys) > 0 {
+		return keys[0]
+	}
+	return ""
+}
+
 func validateConfig(config Config, evidence Evidence) error {
 	fail := func(key, format string, args ...any) error {
 		return &Error{File: evidenceSource(evidence, key).File, Key: key, Msg: fmt.Sprintf(format, args...)}
@@ -1207,6 +1283,26 @@ func validateConfig(config Config, evidence Evidence) error {
 			return fail("server.tenant", "tenant %q is not a UUID", config.Server.Tenant)
 		}
 	}
+	if addr := strings.TrimSpace(config.Server.Addr); addr != "" {
+		if _, _, err := net.SplitHostPort(addr); err != nil {
+			return fail("server.addr", "addr %q must be host:port", config.Server.Addr)
+		}
+	}
+	// Once a project declares server settings, the auth policy must be
+	// complete: a missing tenant or the off/insecure acknowledgement would
+	// otherwise fail only after the store opened.
+	if hasEvidencePrefix(evidence, "server") {
+		switch config.Server.Auth {
+		case AuthRequired:
+			if strings.TrimSpace(config.Server.Tenant) == "" {
+				return fail("server.tenant", "tenant is required for auth=required")
+			}
+		case AuthOff:
+			if !config.Server.Insecure {
+				return fail("server.insecure", "insecure = true is required for auth=off")
+			}
+		}
+	}
 
 	for index, project := range config.Projects {
 		if strings.TrimSpace(project.Root) == "" {
@@ -1219,12 +1315,14 @@ func validateConfig(config Config, evidence Evidence) error {
 		}
 	}
 
-	storageConfigured := hasEvidencePrefix(evidence, "storage")
+	storageConfigured := config.Storage.Backend != "" || config.Storage.Profile != "" ||
+		config.Storage.DSNEnv != "" || config.Storage.SQLiteControl != "" ||
+		config.Storage.SQLiteTenants != "" || config.Storage.SQLiteBusyTimeout != 0 ||
+		config.Storage.DisableRLS
 	if storageConfigured {
-		mixedStorage := evidenceDeclares(evidence, "storage.dsn_env") &&
-			(evidenceDeclares(evidence, "storage.sqlite_control") || evidenceDeclares(evidence, "storage.sqlite_tenants"))
-		if mixedStorage {
-			return fail("storage", "dsn_env cannot be combined with sqlite_control/sqlite_tenants")
+		if config.Storage.DSNEnv != "" &&
+			(config.Storage.SQLiteControl != "" || config.Storage.SQLiteTenants != "") {
+			return fail("storage.dsn_env", "dsn_env cannot be combined with sqlite_control/sqlite_tenants")
 		}
 		switch config.Storage.Backend {
 		case "":
@@ -1234,12 +1332,14 @@ func validateConfig(config Config, evidence Evidence) error {
 			if strings.TrimSpace(config.Storage.DSNEnv) == "" {
 				return fail("storage.dsn_env", "dsn_env is required for the postgres backend")
 			}
-			if evidenceDeclares(evidence, "storage.sqlite_control") || evidenceDeclares(evidence, "storage.sqlite_tenants") ||
-				evidenceDeclares(evidence, "storage.sqlite_busy_timeout") {
-				return fail("storage", "postgres cannot be combined with sqlite paths or sqlite_busy_timeout")
+			if config.Storage.SQLiteControl != "" || config.Storage.SQLiteTenants != "" ||
+				config.Storage.SQLiteBusyTimeout != 0 {
+				return fail(firstDeclared(evidence, "storage.sqlite_control", "storage.sqlite_tenants",
+					"storage.sqlite_busy_timeout", "storage.backend"),
+					"postgres cannot be combined with sqlite paths or sqlite_busy_timeout")
 			}
 		case StorageSQLite:
-			if evidenceDeclares(evidence, "storage.dsn_env") {
+			if config.Storage.DSNEnv != "" {
 				return fail("storage.dsn_env", "sqlite cannot be combined with a postgres dsn_env")
 			}
 			if config.Storage.Profile != ProfileSingle {
@@ -1257,7 +1357,7 @@ func validateConfig(config Config, evidence Evidence) error {
 		}
 	}
 
-	if err := validateBoardConfig(config.Modules.Board, evidence, fail); err != nil {
+	if err := validateBoardConfig(config.Modules.Board, fail); err != nil {
 		return err
 	}
 	if err := validateSuperagentConfig(config.Modules.Board, config.Modules.Superagent, fail); err != nil {
@@ -1282,12 +1382,12 @@ func validateConfig(config Config, evidence Evidence) error {
 	return nil
 }
 
-func validateBoardConfig(board BoardModuleConfig, evidence Evidence, fail func(string, string, ...any) error) error {
+func validateBoardConfig(board BoardModuleConfig, fail func(string, string, ...any) error) error {
 	if !board.Enabled {
 		return nil
 	}
-	if evidenceDeclares(evidence, "modules.board.dsn_env") && evidenceDeclares(evidence, "modules.board.sqlite_path") {
-		return fail("modules.board", "the board cannot combine dsn_env with sqlite_path")
+	if board.DSNEnv != "" && board.SQLitePath != "" {
+		return fail("modules.board.dsn_env", "the board cannot combine dsn_env with sqlite_path")
 	}
 	switch board.Backend {
 	case "":
@@ -1296,6 +1396,9 @@ func validateBoardConfig(board BoardModuleConfig, evidence Evidence, fail func(s
 	case StoragePostgres:
 		if strings.TrimSpace(board.DSNEnv) == "" {
 			return fail("modules.board.dsn_env", "dsn_env is required for the postgres board backend")
+		}
+		if board.SQLitePath != "" || board.SQLiteBusyTimeout != 0 {
+			return fail("modules.board.sqlite_path", "postgres board cannot be combined with sqlite_path or sqlite_busy_timeout")
 		}
 	case StorageSQLite:
 		if board.Profile != ProfileSingle {
@@ -1360,19 +1463,8 @@ func validateSuperagentConfig(board BoardModuleConfig, agent SuperagentModuleCon
 	return nil
 }
 
-func hasEvidencePrefix(evidence Evidence, prefix string) bool {
-	for key := range evidence {
-		if key == prefix || strings.HasPrefix(key, prefix+".") {
-			return true
-		}
-	}
-	return false
-}
-
-func evidenceDeclares(evidence Evidence, key string) bool {
-	_, ok := evidence[key]
-	return ok
-}
+// envNamePattern is the strict grammar for secret environment references.
+var envNamePattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
 func resolveSecrets(config Config, evidence Evidence, lookup func(string) (string, bool)) (Secrets, error) {
 	if lookup == nil {
@@ -1399,11 +1491,11 @@ func resolveSecrets(config Config, evidence Evidence, lookup func(string) (strin
 			continue
 		}
 		source := evidenceSource(evidence, reference.key)
-		if strings.ContainsAny(reference.env, "= \t\r\n") {
+		if !envNamePattern.MatchString(reference.env) {
 			return Secrets{}, &Error{
 				File: source.File,
 				Key:  reference.key,
-				Msg:  fmt.Sprintf("environment variable name %q is invalid", reference.env),
+				Msg:  "environment variable name is invalid (want [A-Za-z_][A-Za-z0-9_]*)",
 			}
 		}
 		value, ok := lookup(reference.env)

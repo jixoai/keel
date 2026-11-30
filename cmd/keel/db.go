@@ -101,9 +101,10 @@ cluster listens on 127.0.0.1 only, uses a random password stored in a 0600
 file, and requires PostgreSQL 18 or newer (initdb/pg_ctl on PATH or via
 pg_config --bindir). `+"`reset`"+` refuses directories it did not create.
 
-keel serve and keel admin use this cluster automatically when KEEL_DSN is
+keel start and keel admin use this cluster automatically when KEEL_DSN is
 unset; run these commands only for explicit control (status/stop/reset/custom
-port or directory) or set KEEL_NO_AUTO_DB=1 to disable auto-init.
+port or directory) or set KEEL_NO_AUTO_DB=1 to disable auto-init. keel serve
+and keel daemon read storage only from the layered project config.
 `)
 }
 

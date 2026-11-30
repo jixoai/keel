@@ -152,7 +152,7 @@ if [[ "$AUTH_MODE" == "required" ]]; then
 fi
 
 echo "$$" > "$PIDFILE"
-exec "$BIN" serve \
+exec "$ROOT/scripts/lib/keel-serve-compat.sh" "$BIN" serve \
   --addr "$ADDR" \
   --tenant "$KEEL_SERVE_TENANT" \
   --auth "$AUTH_MODE" \

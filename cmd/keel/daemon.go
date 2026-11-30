@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -16,8 +17,11 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/jixoai/keel/internal/deploymentconfig"
 	"github.com/jixoai/keel/internal/logsafe"
+	"github.com/jixoai/keel/internal/store"
 )
 
 // ProjectRunner is the testable seam between the daemon supervisor and one
@@ -33,6 +37,9 @@ type daemonProject struct {
 	Isolate bool
 	Config  *deploymentconfig.Project
 
+	// Ready is called by the runner once the project listener is serving.
+	Ready func()
+
 	loadErr error
 }
 
@@ -43,11 +50,20 @@ type daemonProjectStatus struct {
 	Name      string
 	Root      string
 	Isolate   bool
+	Starting  bool
 	Running   bool
 	Failed    bool
 	Restarts  int
 	LastError string
 }
+
+// ErrDuplicateProjectTopology reports two projects that would contend for the
+// same listener address or the same storage identity.
+var ErrDuplicateProjectTopology = errors.New("daemon: duplicate project topology")
+
+// errDeterministicProject marks startup errors that cannot be fixed by a
+// restart (invalid config, unsupported backend).
+var errDeterministicProject = errors.New("deterministic project error")
 
 type daemonOptions struct {
 	GlobalPath string
@@ -132,6 +148,25 @@ func newDaemon(opts daemonOptions) (*daemon, error) {
 			project.loadErr = loadErr
 		} else {
 			project.Config = loaded
+			opts, preflightErr := applyProjectConfig(base, loaded)
+			if preflightErr == nil {
+				preflightErr = rejectUnimplementedServeConfig(opts)
+			}
+			if preflightErr == nil && project.Isolate {
+				switch {
+				case strings.TrimSpace(opts.DSN) == "":
+					preflightErr = fmt.Errorf("%w: storage is not configured", errDeterministicProject)
+				case opts.Backend == store.BackendSQLite:
+					preflightErr = fmt.Errorf("serve storage backend: %w", store.ErrBackendUnsupported)
+				case opts.AuthMode == authModeRequired && opts.TenantID == uuid.Nil:
+					preflightErr = fmt.Errorf("%w: server.tenant is required for auth=required", errDeterministicProject)
+				default:
+					preflightErr = validateAuthBinding(opts.AuthMode, opts.Insecure, opts.Addr)
+				}
+			}
+			if preflightErr != nil {
+				project.loadErr = fmt.Errorf("%w: %v", errDeterministicProject, preflightErr)
+			}
 		}
 		project.Name = daemonProjectName(project)
 		d.projects = append(d.projects, project)
@@ -141,7 +176,73 @@ func newDaemon(opts daemonOptions) (*daemon, error) {
 			Isolate: project.Isolate,
 		})
 	}
+	if err := d.preflight(); err != nil {
+		return nil, err
+	}
 	return d, nil
+}
+
+// preflight rejects projects that would collide before any runtime starts.
+func (d *daemon) preflight() error {
+	addrs := map[string]string{}
+	storage := map[string]string{}
+	for _, project := range d.projects {
+		if project.Config == nil {
+			continue
+		}
+		addr := strings.TrimSpace(project.Config.Config.Server.Addr)
+		if addr == "" {
+			addr = defaultServeAddr
+		}
+		if previous, ok := addrs[addr]; ok {
+			return fmt.Errorf("%w: server.addr %q is used by projects %q and %q", ErrDuplicateProjectTopology, addr, previous, project.Name)
+		}
+		addrs[addr] = project.Name
+		identity := projectStorageIdentity(project.Config)
+		if identity == "" {
+			continue
+		}
+		if previous, ok := storage[identity]; ok {
+			return fmt.Errorf("%w: storage identity for projects %q and %q is identical; give each project its own namespace", ErrDuplicateProjectTopology, previous, project.Name)
+		}
+		storage[identity] = project.Name
+	}
+	return nil
+}
+
+// projectStorageIdentity is a non-secret identity for a project's core
+// storage. The env name (not the DSN value) identifies a PostgreSQL source.
+func projectStorageIdentity(project *deploymentconfig.Project) string {
+	storage := project.Config.Storage
+	switch storage.Backend {
+	case deploymentconfig.StorageSQLite:
+		return "sqlite:" + storage.SQLiteControl + "|" + storage.SQLiteTenants
+	case deploymentconfig.StoragePostgres:
+		if storage.DSNEnv != "" {
+			return "postgres-env:" + storage.DSNEnv
+		}
+	}
+	return ""
+}
+
+func isDeterministicProjectError(err error) bool {
+	if err == nil {
+		return false
+	}
+	if errors.Is(err, errDeterministicProject) || errors.Is(err, ErrNotImplementedInBuild) ||
+		errors.Is(err, store.ErrBackendUnsupported) {
+		return true
+	}
+	var configErr *deploymentconfig.Error
+	if errors.As(err, &configErr) {
+		return true
+	}
+	var pathErr *deploymentconfig.PathError
+	if errors.As(err, &pathErr) {
+		return true
+	}
+	var secretErr *deploymentconfig.SecretError
+	return errors.As(err, &secretErr)
 }
 
 func daemonProjectName(project daemonProject) string {
@@ -174,6 +275,7 @@ func (d *daemon) Run(ctx context.Context) error {
 		wg.Add(1)
 		go func(index int, project daemonProject) {
 			defer wg.Done()
+			project.Ready = func() { d.markReady(index) }
 			d.supervise(runCtx, index, project)
 		}(index, project)
 	}
@@ -194,11 +296,12 @@ func (d *daemon) Statuses() []daemonProjectStatus {
 
 func (d *daemon) supervise(ctx context.Context, index int, project daemonProject) {
 	policy := d.global.Config.Daemon.Restart
+	attempt := 0
 	for {
 		runner := d.runnerFor(project)
-		d.setRunning(index, true)
+		d.markStarting(index)
 		err := runner.Run(ctx, project)
-		d.setRunning(index, false)
+		d.markStopped(index)
 		if ctx.Err() != nil {
 			return
 		}
@@ -210,20 +313,29 @@ func (d *daemon) supervise(ctx context.Context, index int, project daemonProject
 		} else {
 			d.markFailure(index, err)
 			d.logger.Error("project runtime failed", "project", project.Name, "err", err)
-			if policy == deploymentconfig.RestartNever {
+			if policy == deploymentconfig.RestartNever || isDeterministicProjectError(err) {
 				d.markFailed(index, err)
 				return
 			}
 		}
+		attempt++
 		d.markRestart(index)
-		if !d.waitBackoff(ctx) {
+		if !d.waitBackoff(ctx, attempt) {
 			return
 		}
 	}
 }
 
-func (d *daemon) waitBackoff(ctx context.Context) bool {
-	timer := time.NewTimer(d.backoff)
+// waitBackoff uses capped exponential backoff so a crash loop cannot spin.
+func (d *daemon) waitBackoff(ctx context.Context, attempt int) bool {
+	delay := d.backoff
+	for i := 1; i < attempt && delay < time.Minute; i++ {
+		delay *= 2
+	}
+	if delay > time.Minute {
+		delay = time.Minute
+	}
+	timer := time.NewTimer(delay)
 	defer timer.Stop()
 	select {
 	case <-ctx.Done():
@@ -259,9 +371,27 @@ func (r *inProcessProjectRunner) Run(ctx context.Context, project daemonProject)
 	}
 	opts, err := applyProjectConfig(r.base, project.Config)
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %v", errDeterministicProject, err)
+	}
+	if strings.TrimSpace(opts.DSN) == "" {
+		return fmt.Errorf("%w: storage is not configured", errDeterministicProject)
+	}
+	if _, _, err := net.SplitHostPort(opts.Addr); err != nil {
+		return fmt.Errorf("%w: server.addr %q is invalid", errDeterministicProject, opts.Addr)
+	}
+	if err := validateAuthBinding(opts.AuthMode, opts.Insecure, opts.Addr); err != nil {
+		return fmt.Errorf("%w: %v", errDeterministicProject, err)
+	}
+	if opts.AuthMode == authModeRequired && opts.TenantID == uuid.Nil {
+		return fmt.Errorf("%w: server.tenant is required for auth=required", errDeterministicProject)
+	}
+	if opts.AuthMode == authModeRequired {
+		if _, err := ensureAuthSecret(opts.AuthMode, opts.Log); err != nil {
+			return fmt.Errorf("%w: %v", errDeterministicProject, err)
+		}
 	}
 	opts.NoSignal = true
+	opts.OnReady = project.Ready
 	opts.Log = r.base.Log
 	if opts.Log != nil {
 		opts.Log = opts.Log.With("project", project.Name)
@@ -271,14 +401,22 @@ func (r *inProcessProjectRunner) Run(ctx context.Context, project daemonProject)
 	return runServe(ctx, opts)
 }
 
+const childDrainBudget = 5 * time.Second
+
 type childProjectRunner struct {
 	globalPath string
 	logDir     string
 	executable func() (string, error)
+	// command and readiness are test seams. Production uses the keel serve
+	// child command and TCP listener readiness.
+	command   func(context.Context, string, daemonProject) *exec.Cmd
+	readiness func(context.Context, daemonProject) error
 }
 
 // Run launches the same `keel serve` single-project runtime as a supervised
-// OS child. The daemon restarts it according to [daemon] restart.
+// OS child. The daemon restarts it according to [daemon] restart. A stop sends
+// SIGTERM to the child process group and only force-kills after the drain
+// budget.
 func (r *childProjectRunner) Run(ctx context.Context, project daemonProject) error {
 	executable := r.executable
 	if executable == nil {
@@ -288,8 +426,17 @@ func (r *childProjectRunner) Run(ctx context.Context, project daemonProject) err
 	if err != nil {
 		return fmt.Errorf("resolve keel executable: %w", err)
 	}
-	cmd := exec.CommandContext(ctx, path, childServeArgs(r.globalPath, project.Root)...)
+	command := r.command
+	if command == nil {
+		command = func(ctx context.Context, path string, project daemonProject) *exec.Cmd {
+			return exec.CommandContext(ctx, path, childServeArgs(r.globalPath, project.Root)...)
+		}
+	}
+	cmd := command(ctx, path, project)
 	cmd.Env = os.Environ()
+	prepareChildProcess(cmd)
+	cmd.Cancel = func() error { return terminateChild(cmd) }
+	cmd.WaitDelay = childDrainBudget
 	var logFile *os.File
 	if logDir := strings.TrimSpace(r.logDir); logDir != "" {
 		file, err := os.OpenFile(filepath.Join(logDir, safeLogName(project.Name)+".log"),
@@ -305,13 +452,68 @@ func (r *childProjectRunner) Run(ctx context.Context, project daemonProject) err
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr
 	}
-	if err := cmd.Run(); err != nil {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
+	if err := cmd.Start(); err != nil {
+		return fmt.Errorf("start project child %s: %w", project.Name, err)
+	}
+	readiness := r.readiness
+	if readiness == nil {
+		readiness = waitForProjectListener
+	}
+	if err := readiness(ctx, project); err != nil {
+		forceKillChild(cmd)
+		_ = cmd.Wait()
+		return fmt.Errorf("project child %s readiness: %w", project.Name, err)
+	}
+	if project.Ready != nil {
+		project.Ready()
+	}
+	err = cmd.Wait()
+	if ctx.Err() != nil {
+		forceKillChild(cmd)
+		return ctx.Err()
+	}
+	if err != nil {
 		return fmt.Errorf("project child %s: %w", project.Name, err)
 	}
 	return nil
+}
+
+// waitForProjectListener waits until the child accepts TCP connections on the
+// project address. A listener that is bound but not yet serving still counts:
+// the daemon only needs to know the port was acquired.
+func waitForProjectListener(ctx context.Context, project daemonProject) error {
+	addr := defaultServeAddr
+	if project.Config != nil {
+		if configured := strings.TrimSpace(project.Config.Config.Server.Addr); configured != "" {
+			addr = configured
+		}
+	}
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return err
+	}
+	if host == "" || host == "0.0.0.0" || host == "::" || host == "[::]" {
+		host = "127.0.0.1"
+	}
+	target := net.JoinHostPort(host, port)
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		conn, dialErr := net.DialTimeout("tcp", target, 100*time.Millisecond)
+		if dialErr == nil {
+			_ = conn.Close()
+			return nil
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("listener %s did not become ready: %w", target, dialErr)
+		}
+		timer := time.NewTimer(25 * time.Millisecond)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return ctx.Err()
+		case <-timer.C:
+		}
+	}
 }
 
 // childServeArgs is the child command line. The child reloads the same
@@ -341,10 +543,27 @@ func safeLogName(name string) string {
 	return builder.String()
 }
 
-func (d *daemon) setRunning(index int, running bool) {
+func (d *daemon) markStarting(index int) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	d.statuses[index].Running = running
+	d.statuses[index].Starting = true
+	d.statuses[index].Running = false
+}
+
+// markReady is called by the runner once the project listener is serving.
+func (d *daemon) markReady(index int) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.statuses[index].Starting = false
+	d.statuses[index].Running = true
+	d.statuses[index].LastError = ""
+}
+
+func (d *daemon) markStopped(index int) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.statuses[index].Starting = false
+	d.statuses[index].Running = false
 }
 
 func (d *daemon) markFailure(index int, err error) {
@@ -357,6 +576,7 @@ func (d *daemon) markFailed(index int, err error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.statuses[index].Failed = true
+	d.statuses[index].Starting = false
 	d.statuses[index].Running = false
 	d.statuses[index].LastError = err.Error()
 }
@@ -375,6 +595,10 @@ func runDaemonCmd(args []string, stdout, stderr io.Writer) int {
 	configPath := fs.String("config", "", "global deployment config (default $KEEL_HOME/config.toml or ~/.keel/config.toml)")
 	if err := fs.Parse(args); err != nil {
 		return 2
+	}
+	if err := rejectLegacyModuleEnv(os.Environ()); err != nil {
+		fmt.Fprintf(stderr, "keel daemon: %v\n", err)
+		return 1
 	}
 	log := slog.New(logsafe.New(slog.NewJSONHandler(stdout, &slog.HandlerOptions{Level: slog.LevelInfo})))
 	global, err := deploymentconfig.LoadGlobal(*configPath, deploymentconfig.WithEnv(os.LookupEnv))

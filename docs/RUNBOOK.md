@@ -120,8 +120,25 @@ export KEEL_DSN='postgres://…'
 export KEEL_SERVE_TENANT='<tenant-uuid>'
 export KEEL_SECRET_KEY='<32-byte base64/hex>'       # cookie/CSRF 签名
 keel admin bootstrap --tenant "$KEEL_SERVE_TENANT"  # 空库首次；一次性 setup token
-keel serve --addr 127.0.0.1:13750
+cat > keel.toml <<'TOML'
+version = 1
+
+[server]
+addr = "127.0.0.1:13750"
+auth = "required"
+tenant = "<tenant-uuid>"
+
+[storage]
+backend = "postgres"
+dsn_env = "KEEL_DSN"
+TOML
+keel serve --project .
 ```
+
+拓扑只来自分层配置（全局 `~/.keel/config.toml` < `keel.toml` < `keel.local.toml`）；
+`keel serve`/`keel daemon` 不再接受 `--dsn/--tenant/--auth/--addr` 或 `KEEL_DSN` 等旧拓扑输入。
+旧脚本可用临时兼容包装 `scripts/lib/keel-serve-compat.sh <keel-bin> serve <旧参数…>`，
+实际迁移目标仍是 `--project` + `keel.toml`（`[assembly] file` 取代 `--config-file`）。
 
 - 浏览器用 setup token 完成首个超管设置，设置即完成并直接进入；之后用户名/密码登录。CLI/管理员重置出的临时密码仍需先改密。
 - CLI/TUI：`KEEL_ACCOUNT_USERNAME` + `KEEL_ACCOUNT_PASSWORD`（或 `--password-file`）；

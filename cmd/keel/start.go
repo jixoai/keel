@@ -110,6 +110,8 @@ func runStartCmd(args []string, stdout, stderr io.Writer) int {
 	// deployment config in the layered model, so it is no longer an implicit
 	// assembly default.
 	opts.ConfigFile = strings.TrimSpace(os.Getenv("KEEL_CONFIG_FILE"))
+	opts.MCPConfig = strings.TrimSpace(os.Getenv("KEEL_MCP_CONFIG"))
+	opts.MCPProject = strings.TrimSpace(os.Getenv("KEEL_MCP_PROJECT"))
 	if web := bundledWebDir(); web != "" {
 		opts.WebDir = web
 	}

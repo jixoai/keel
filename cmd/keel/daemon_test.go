@@ -3,9 +3,14 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -68,8 +73,8 @@ func TestDaemonProjectRunnerLifecycleAndFailureIsolation(t *testing.T) {
 	dir := t.TempDir()
 	healthyRoot := filepath.Join(dir, "healthy")
 	failingRoot := filepath.Join(dir, "failing")
-	writeFile(t, filepath.Join(healthyRoot, "keel.toml"), "version = 1\n[project]\nname = \"healthy\"\n")
-	writeFile(t, filepath.Join(failingRoot, "keel.toml"), "version = 1\n[project]\nname = \"failing\"\n")
+	writeFile(t, filepath.Join(healthyRoot, "keel.toml"), "version = 1\n[project]\nname = \"healthy\"\n[server]\naddr = \"127.0.0.1:19001\"\nauth = \"local-only\"\n")
+	writeFile(t, filepath.Join(failingRoot, "keel.toml"), "version = 1\n[project]\nname = \"failing\"\n[server]\naddr = \"127.0.0.1:19002\"\nauth = \"local-only\"\n")
 	globalPath := filepath.Join(dir, "config.toml")
 	writeFile(t, globalPath, "version = 1\n[daemon]\nrestart = \"never\"\n"+
 		"[[projects]]\nroot = \""+healthyRoot+"\"\n"+
@@ -84,8 +89,11 @@ func TestDaemonProjectRunnerLifecycleAndFailureIsolation(t *testing.T) {
 		RunnerFor: func(project daemonProject) ProjectRunner {
 			switch project.Name {
 			case "healthy":
-				return runnerFunc(func(ctx context.Context, _ daemonProject) error {
+				return runnerFunc(func(ctx context.Context, project daemonProject) error {
 					healthyStarted.Store(true)
+					if project.Ready != nil {
+						project.Ready()
+					}
 					<-ctx.Done()
 					healthyFinished.Store(true)
 					return ctx.Err()
@@ -148,7 +156,7 @@ func TestDaemonProjectRunnerLifecycleAndFailureIsolation(t *testing.T) {
 func TestDaemonRestartsFailedProjectPerPolicy(t *testing.T) {
 	dir := t.TempDir()
 	root := filepath.Join(dir, "flaky")
-	writeFile(t, filepath.Join(root, "keel.toml"), "version = 1\n[project]\nname = \"flaky\"\n")
+	writeFile(t, filepath.Join(root, "keel.toml"), "version = 1\n[project]\nname = \"flaky\"\n[server]\naddr = \"127.0.0.1:19003\"\nauth = \"local-only\"\n")
 	globalPath := filepath.Join(dir, "config.toml")
 	writeFile(t, globalPath, "version = 1\n[daemon]\nrestart = \"on-failure\"\n"+
 		"[[projects]]\nroot = \""+root+"\"\n")
@@ -159,9 +167,12 @@ func TestDaemonRestartsFailedProjectPerPolicy(t *testing.T) {
 		Global:  global,
 		Backoff: time.Millisecond,
 		RunnerFor: func(daemonProject) ProjectRunner {
-			return runnerFunc(func(ctx context.Context, _ daemonProject) error {
+			return runnerFunc(func(ctx context.Context, project daemonProject) error {
 				if calls.Add(1) <= 2 {
 					return errors.New("transient")
+				}
+				if project.Ready != nil {
+					project.Ready()
 				}
 				<-ctx.Done()
 				return ctx.Err()
@@ -194,7 +205,7 @@ func TestDaemonProjectConfigFailureIsIsolated(t *testing.T) {
 	dir := t.TempDir()
 	healthyRoot := filepath.Join(dir, "healthy")
 	brokenRoot := filepath.Join(dir, "broken")
-	writeFile(t, filepath.Join(healthyRoot, "keel.toml"), "version = 1\n[project]\nname = \"healthy\"\n")
+	writeFile(t, filepath.Join(healthyRoot, "keel.toml"), "version = 1\n[project]\nname = \"healthy\"\n[server]\naddr = \"127.0.0.1:19004\"\nauth = \"local-only\"\n")
 	writeFile(t, filepath.Join(brokenRoot, "keel.toml"), "version = 1\nnot_a_field = true\n")
 	globalPath := filepath.Join(dir, "config.toml")
 	writeFile(t, globalPath, "version = 1\n[daemon]\nrestart = \"never\"\n"+
@@ -206,8 +217,11 @@ func TestDaemonProjectConfigFailureIsIsolated(t *testing.T) {
 	d, err := newDaemon(daemonOptions{
 		Global: global,
 		RunnerFor: func(project daemonProject) ProjectRunner {
-			return runnerFunc(func(ctx context.Context, _ daemonProject) error {
+			return runnerFunc(func(ctx context.Context, project daemonProject) error {
 				started.Store(true)
+				if project.Ready != nil {
+					project.Ready()
+				}
 				<-ctx.Done()
 				return ctx.Err()
 			})
@@ -324,5 +338,338 @@ config = "./mcp.json"
 	}
 	if opts.MCPConfig != filepath.Join(root, "mcp.json") {
 		t.Fatalf("mcp config = %q", opts.MCPConfig)
+	}
+}
+
+func TestDaemonRejectsDuplicateAddress(t *testing.T) {
+	dir := t.TempDir()
+	first := filepath.Join(dir, "first")
+	second := filepath.Join(dir, "second")
+	writeFile(t, filepath.Join(first, "keel.toml"), "version = 1\n[project]\nname = \"first\"\n[server]\naddr = \"127.0.0.1:19101\"\nauth = \"local-only\"\n")
+	writeFile(t, filepath.Join(second, "keel.toml"), "version = 1\n[project]\nname = \"second\"\n[server]\naddr = \"127.0.0.1:19101\"\nauth = \"local-only\"\n")
+	globalPath := filepath.Join(dir, "config.toml")
+	writeFile(t, globalPath, "version = 1\n[[projects]]\nroot = \""+first+"\"\n[[projects]]\nroot = \""+second+"\"\n")
+	global := loadGlobal(t, globalPath)
+	if _, err := newDaemon(daemonOptions{Global: global}); !errors.Is(err, ErrDuplicateProjectTopology) {
+		t.Fatalf("duplicate addr error = %v, want ErrDuplicateProjectTopology", err)
+	}
+}
+
+func TestDaemonRejectsDuplicateStorageIdentity(t *testing.T) {
+	dir := t.TempDir()
+	first := filepath.Join(dir, "first")
+	second := filepath.Join(dir, "second")
+	writeFile(t, filepath.Join(first, "keel.toml"), "version = 1\n[project]\nname = \"first\"\n[server]\naddr = \"127.0.0.1:19102\"\nauth = \"local-only\"\n")
+	writeFile(t, filepath.Join(second, "keel.toml"), "version = 1\n[project]\nname = \"second\"\n[server]\naddr = \"127.0.0.1:19103\"\nauth = \"local-only\"\n")
+	control := filepath.Join(dir, "shared", "control.db")
+	tenants := filepath.Join(dir, "shared", "tenants")
+	globalPath := filepath.Join(dir, "config.toml")
+	writeFile(t, globalPath, fmt.Sprintf(`
+version = 1
+
+[storage]
+backend = "sqlite"
+profile = "single"
+sqlite_control = %q
+sqlite_tenants = %q
+
+[[projects]]
+root = %q
+
+[[projects]]
+root = %q
+`, control, tenants, first, second))
+	global := loadGlobal(t, globalPath)
+	if _, err := newDaemon(daemonOptions{Global: global}); !errors.Is(err, ErrDuplicateProjectTopology) {
+		t.Fatalf("duplicate storage error = %v, want ErrDuplicateProjectTopology", err)
+	}
+}
+
+func TestDaemonReadyOnlyAfterRunnerSignal(t *testing.T) {
+	dir := t.TempDir()
+	root := filepath.Join(dir, "app")
+	writeFile(t, filepath.Join(root, "keel.toml"), "version = 1\n[project]\nname = \"app\"\n[server]\naddr = \"127.0.0.1:19104\"\nauth = \"local-only\"\n")
+	globalPath := filepath.Join(dir, "config.toml")
+	writeFile(t, globalPath, "version = 1\n[[projects]]\nroot = \""+root+"\"\n")
+	global := loadGlobal(t, globalPath)
+	started := make(chan struct{})
+	d, err := newDaemon(daemonOptions{
+		Global: global,
+		RunnerFor: func(daemonProject) ProjectRunner {
+			return runnerFunc(func(ctx context.Context, _ daemonProject) error {
+				close(started)
+				<-ctx.Done()
+				return ctx.Err()
+			})
+		},
+	})
+	if err != nil {
+		t.Fatalf("newDaemon: %v", err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- d.Run(ctx) }()
+	<-started
+	waitFor(t, "the project to be starting", func() bool {
+		return statusFor(t, d.Statuses(), "app").Starting
+	})
+	if status := statusFor(t, d.Statuses(), "app"); status.Running {
+		t.Fatalf("project was reported Running before the ready signal: %+v", status)
+	}
+	cancel()
+	<-done
+}
+
+func TestDaemonDeterministicErrorIsNotRestarted(t *testing.T) {
+	dir := t.TempDir()
+	root := filepath.Join(dir, "app")
+	writeFile(t, filepath.Join(root, "keel.toml"), "version = 1\n[project]\nname = \"app\"\n[server]\naddr = \"127.0.0.1:19105\"\nauth = \"local-only\"\n")
+	globalPath := filepath.Join(dir, "config.toml")
+	writeFile(t, globalPath, "version = 1\n[daemon]\nrestart = \"on-failure\"\n[[projects]]\nroot = \""+root+"\"\n")
+	global := loadGlobal(t, globalPath)
+	var calls atomic.Int32
+	d, err := newDaemon(daemonOptions{
+		Global:  global,
+		Backoff: time.Millisecond,
+		RunnerFor: func(daemonProject) ProjectRunner {
+			return runnerFunc(func(context.Context, daemonProject) error {
+				calls.Add(1)
+				return fmt.Errorf("%w: bad config", errDeterministicProject)
+			})
+		},
+	})
+	if err != nil {
+		t.Fatalf("newDaemon: %v", err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- d.Run(ctx) }()
+	waitFor(t, "the deterministic failure to settle", func() bool {
+		status := statusFor(t, d.Statuses(), "app")
+		return status.Failed && status.Restarts == 0
+	})
+	if calls.Load() != 1 {
+		t.Fatalf("deterministic error restarted %d times", calls.Load()-1)
+	}
+	cancel()
+	<-done
+}
+
+func waitForLogFile(path, contains string) error {
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		data, err := os.ReadFile(path)
+		if err == nil && strings.Contains(string(data), contains) {
+			return nil
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	data, _ := os.ReadFile(path)
+	return fmt.Errorf("log %s never contained %q: %q", path, contains, string(data))
+}
+
+func TestChildProjectRunnerGracefulStop(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell trap test is Unix-only")
+	}
+	logDir := t.TempDir()
+	logPath := filepath.Join(logDir, "graceful.log")
+	ready := make(chan struct{})
+	runner := &childProjectRunner{
+		logDir:     logDir,
+		executable: func() (string, error) { return "/bin/sh", nil },
+		command: func(ctx context.Context, path string, _ daemonProject) *exec.Cmd {
+			return exec.CommandContext(ctx, path, "-c", `echo ready; trap 'echo drained; exit 0' TERM; while :; do sleep 0.05; done`)
+		},
+		readiness: func(context.Context, daemonProject) error {
+			return waitForLogFile(logPath, "ready")
+		},
+	}
+	project := daemonProject{Name: "graceful", Root: t.TempDir(), Ready: func() { close(ready) }}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- runner.Run(ctx, project) }()
+	select {
+	case <-ready:
+	case <-time.After(3 * time.Second):
+		t.Fatal("child did not become ready")
+	}
+	cancel()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("child stop = %v, want context.Canceled", err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("child did not drain after SIGTERM")
+	}
+	logData, err := os.ReadFile(logPath)
+	if err != nil {
+		t.Fatalf("read child log: %v", err)
+	}
+	if !strings.Contains(string(logData), "drained") {
+		t.Fatalf("child was killed instead of drained; log = %q", string(logData))
+	}
+}
+
+func TestChildProjectRunnerRestartAndLog(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell child test is Unix-only")
+	}
+	dir := t.TempDir()
+	logDir := filepath.Join(dir, "logs")
+	root := filepath.Join(dir, "app")
+	writeFile(t, filepath.Join(root, "keel.toml"), "version = 1\n[project]\nname = \"app\"\n[server]\naddr = \"127.0.0.1:19106\"\nauth = \"local-only\"\n")
+	globalPath := filepath.Join(dir, "config.toml")
+	writeFile(t, globalPath, fmt.Sprintf("version = 1\n[daemon]\nlog_dir = %q\nrestart = \"on-failure\"\n[[projects]]\nroot = %q\n", logDir, root))
+	global := loadGlobal(t, globalPath)
+	logPath := filepath.Join(logDir, "app.log")
+	var attempts atomic.Int32
+	d, err := newDaemon(daemonOptions{
+		Global:  global,
+		Backoff: 5 * time.Millisecond,
+		RunnerFor: func(daemonProject) ProjectRunner {
+			return &childProjectRunner{
+				globalPath: globalPath,
+				logDir:     logDir,
+				executable: func() (string, error) { return "/bin/sh", nil },
+				command: func(ctx context.Context, path string, _ daemonProject) *exec.Cmd {
+					n := attempts.Add(1)
+					script := fmt.Sprintf(`if [ %d -eq 1 ]; then echo attempt-%d; exit 7; fi; trap 'exit 0' TERM; echo attempt-%d; while :; do sleep 0.05; done`, n, n, n)
+					return exec.CommandContext(ctx, path, "-c", script)
+				},
+				readiness: func(context.Context, daemonProject) error {
+					return waitForLogFile(logPath, fmt.Sprintf("attempt-%d", attempts.Load()))
+				},
+			}
+		},
+	})
+	if err != nil {
+		t.Fatalf("newDaemon: %v", err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- d.Run(ctx) }()
+	waitFor(t, "the child to restart and become ready", func() bool {
+		status := statusFor(t, d.Statuses(), "app")
+		return status.Restarts >= 1 && status.Running
+	})
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(3 * time.Second):
+		t.Fatal("daemon did not stop")
+	}
+	logData, err := os.ReadFile(filepath.Join(logDir, "app.log"))
+	if err != nil {
+		t.Fatalf("read child log: %v", err)
+	}
+	if !strings.Contains(string(logData), "attempt-1") || !strings.Contains(string(logData), "attempt-2") {
+		t.Fatalf("child log does not record both attempts: %q", string(logData))
+	}
+}
+
+func TestServeRejectsUnwiredModulesAndPlugins(t *testing.T) {
+	cases := map[string]serveOptions{
+		"identity":   {Modules: deploymentconfig.ModulesConfig{Identity: true}},
+		"placement":  {Modules: deploymentconfig.ModulesConfig{Placement: true}},
+		"board":      {Modules: deploymentconfig.ModulesConfig{Board: deploymentconfig.BoardModuleConfig{Enabled: true}}},
+		"superagent": {Modules: deploymentconfig.ModulesConfig{Superagent: deploymentconfig.SuperagentModuleConfig{Enabled: true}}},
+		"plugin":     {Plugins: []deploymentconfig.PluginConfig{{ID: "keel.board", Enabled: true}}},
+		"roots":      {ProjectRoots: []string{"/srv/app"}},
+		"mcp-token":  {MCPTokenEnv: "MCP_TOKEN"},
+	}
+	for name, opts := range cases {
+		t.Run(name, func(t *testing.T) {
+			err := rejectUnimplementedServeConfig(opts)
+			if !errors.Is(err, ErrNotImplementedInBuild) {
+				t.Fatalf("error = %v, want ErrNotImplementedInBuild", err)
+			}
+		})
+	}
+	if err := rejectUnimplementedServeConfig(serveOptions{}); err != nil {
+		t.Fatalf("empty config rejected: %v", err)
+	}
+}
+
+func TestLegacyModuleEnvRejectedWithoutValues(t *testing.T) {
+	err := rejectLegacyModuleEnv([]string{
+		"PATH=/usr/bin",
+		"KEEL_BOARD_ENABLED=1",
+		"KEEL_SUPERAGENT_GITHUB_TOKEN=super-secret-token",
+	})
+	if !errors.Is(err, ErrNotImplementedInBuild) {
+		t.Fatalf("error = %v, want ErrNotImplementedInBuild", err)
+	}
+	for _, name := range []string{"KEEL_BOARD_ENABLED", "KEEL_SUPERAGENT_GITHUB_TOKEN"} {
+		if !strings.Contains(err.Error(), name) {
+			t.Fatalf("error %q does not name %s", err, name)
+		}
+	}
+	if strings.Contains(err.Error(), "super-secret-token") {
+		t.Fatalf("legacy env error echoed a value: %v", err)
+	}
+}
+
+func TestEnsureBuiltinGroupsSerialized(t *testing.T) {
+	original := ensureBuiltinGroupsFn
+	defer func() { ensureBuiltinGroupsFn = original }()
+	var active, peak int32
+	ensureBuiltinGroupsFn = func(context.Context, *store.Store, uuid.UUID) error {
+		current := atomic.AddInt32(&active, 1)
+		for {
+			observed := atomic.LoadInt32(&peak)
+			if current <= observed || atomic.CompareAndSwapInt32(&peak, observed, current) {
+				break
+			}
+		}
+		time.Sleep(10 * time.Millisecond)
+		atomic.AddInt32(&active, -1)
+		return nil
+	}
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := ensureBuiltinGroupsSerialized(context.Background(), nil, uuid.Nil); err != nil {
+				t.Errorf("seed: %v", err)
+			}
+		}()
+	}
+	wg.Wait()
+	if peak != 1 {
+		t.Fatalf("built-in group seeding ran %d times concurrently", peak)
+	}
+}
+
+func TestRunServeBindConflictReturnsPromptly(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	before := runtime.NumGoroutine()
+	start := time.Now()
+	err = runServe(context.Background(), serveOptions{
+		DSN:      "postgres://ignored",
+		Addr:     ln.Addr().String(),
+		AuthMode: authModeOff,
+		Insecure: true,
+		NoSignal: true,
+	})
+	elapsed := time.Since(start)
+	if err == nil || !strings.Contains(err.Error(), "listen") {
+		t.Fatalf("bind conflict error = %v, want a listen error", err)
+	}
+	if elapsed > 2*time.Second {
+		t.Fatalf("bind conflict took %s; cleanup did not cancel first", elapsed)
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for runtime.NumGoroutine() > before+2 && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if after := runtime.NumGoroutine(); after > before+2 {
+		t.Fatalf("goroutine leak after bind conflict: before=%d after=%d", before, after)
 	}
 }

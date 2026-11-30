@@ -118,16 +118,30 @@ git clone https://github.com/jixoai/keel.git && cd keel
 # 1. 构建 CLI
 go build -o keel ./cmd/keel
 
-# 2. 启动产品壳（首次自动初始化本机 PostgreSQL 18，无 Docker）
-./keel serve --addr 127.0.0.1:13750 --auth local-only \
-  --tenant 11111111-2222-3333-4444-555555555555
+# 2. 一键本地产品（首次自动初始化本机 PostgreSQL 18，无 Docker）
+./keel start
+
+# 单项目模式使用分层配置（全局 < keel.toml < keel.local.toml）
+cat > keel.toml <<'TOML'
+version = 1
+
+[server]
+addr = "127.0.0.1:13750"
+auth = "local-only"
+tenant = "11111111-2222-3333-4444-555555555555"
+
+[storage]
+backend = "postgres"
+dsn_env = "KEEL_DSN"
+TOML
+KEEL_DSN='postgres://…' ./keel serve --project .
 ```
 
-首次启动会自动初始化本机 PostgreSQL 18 集群（默认 `$KEEL_HOME/dev-pg`，未设置时
+`keel start` 会自动初始化本机 PostgreSQL 18 集群（默认 `$KEEL_HOME/dev-pg`，未设置时
 `~/.keel/dev-pg`；仅回环、随机 0600 密码），不需要 Docker，也不需要先执行建库命令。
-要用已有数据库，设 `KEEL_DSN`；要关闭自动初始化，设 `KEEL_NO_AUTO_DB=1`。
+`keel serve` / `keel daemon` 只从分层配置读取存储、监听、认证与模块拓扑，不再读取
+`KEEL_DSN` 等旧拓扑变量；`KEEL_NO_AUTO_DB=1` 只影响 `keel start`/`keel admin`。
 `keel db status|stop|reset --yes` 用于管理本地集群，`keel db start` 仍可显式启动。
-多租户 API 进程 `cmd/runtime` 仍要求显式 DSN。
 
 **已有 PG 或偏好容器**：`keel` 只认一个 PostgreSQL 18 DSN，任选其一——
 

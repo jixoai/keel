@@ -86,7 +86,7 @@ func TestSuperagentConfigRequiresSourceFields(t *testing.T) {
 	}
 }
 
-func TestSuperagentWorkerToolsRegisterOnlyWhenEnabled(t *testing.T) {
+func TestSuperagentWorkerToolsIgnoreLegacyEnv(t *testing.T) {
 	t.Setenv("KEEL_SUPERAGENT_SOURCE", "")
 	backend := newSuperagentToolBackend()
 	if tools := superagentWorkerModelTools(backend); len(tools) != 0 {
@@ -96,16 +96,13 @@ func TestSuperagentWorkerToolsRegisterOnlyWhenEnabled(t *testing.T) {
 		t.Fatalf("missing backend registered %d worker tools", len(tools))
 	}
 
+	// Legacy module topology no longer registers product tools; the layered
+	// module wiring lands with the merged config/storage branch.
 	t.Setenv("KEEL_SUPERAGENT_SOURCE", superagent.SourceFixture)
 	t.Setenv("KEEL_SUPERAGENT_ORCHESTRATOR_BOT", "orchestrator")
 	t.Setenv("KEEL_SUPERAGENT_WORKER_BOT", "worker")
-	tools := superagentWorkerModelTools(backend)
-	if len(tools) != 2 {
-		t.Fatalf("enabled deployment registered %d worker tools, want 2", len(tools))
-	}
-	names := []string{tools[0].Name(), tools[1].Name()}
-	if names[0] != "report" || names[1] != "ask" {
-		t.Fatalf("worker tool names = %v", names)
+	if tools := superagentWorkerModelTools(backend); len(tools) != 0 {
+		t.Fatalf("legacy env registered %d worker tools", len(tools))
 	}
 }
 

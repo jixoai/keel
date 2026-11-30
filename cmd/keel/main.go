@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -117,7 +118,9 @@ Deployment config (serve, daemon):
   The effective document is global < <root>/keel.toml < <root>/keel.local.toml.
   Listener, auth, tenant, storage, assembly, MCP and module topology come only
   from that config; legacy flags/env (--dsn, --tenant, --auth, KEEL_DSN, ...)
-  are not accepted by serve or daemon.
+  are not accepted by serve or daemon. Enabled modules/plugins/roots are
+  rejected as "not implemented in this build" until the merged config/storage
+  branch wires them.
 
 Environment (serve, daemon; operational only):
   KEEL_SECRET_KEY          32-byte base64/hex key for cookie/CSRF signing (required)
@@ -204,6 +207,32 @@ func envSubagentOptions() (*int, *int, error) {
 	return depth, children, nil
 }
 
+// rejectLegacyModuleEnv fails closed when the pre-layered board/super-agent
+// topology environment is present. The values are never echoed (some carry
+// credentials); only the variable names are reported.
+func rejectLegacyModuleEnv(environ []string) error {
+	prefixes := []string{"KEEL_BOARD_", "KEEL_SUPERAGENT_", "KEEL_PLACEMENT_"}
+	var names []string
+	for _, entry := range environ {
+		name := entry
+		if index := strings.IndexByte(name, '='); index >= 0 {
+			name = name[:index]
+		}
+		for _, prefix := range prefixes {
+			if strings.HasPrefix(name, prefix) {
+				names = append(names, name)
+				break
+			}
+		}
+	}
+	if len(names) == 0 {
+		return nil
+	}
+	sort.Strings(names)
+	return fmt.Errorf("%w: legacy module topology environment %s; use [modules.*] in the layered config",
+		ErrNotImplementedInBuild, strings.Join(names, ", "))
+}
+
 // runServeCmd runs the single-project server. Only the project/global config
 // path is selectable from the CLI; storage, auth, tenant, MCP and module
 // topology come from the layered config.
@@ -242,6 +271,10 @@ func runServeCmd(args []string, stdout, stderr io.Writer) int {
 	)
 	if err := fs.Parse(args); err != nil {
 		return 2
+	}
+	if err := rejectLegacyModuleEnv(os.Environ()); err != nil {
+		fmt.Fprintf(stderr, "keel serve: %v\n", err)
+		return 1
 	}
 	subagentMaxDepth, err := parseSubagentMaxDepth(*subagentDepthRaw)
 	if err != nil {
@@ -335,6 +368,10 @@ func applyProjectConfig(opts serveOptions, project *deploymentconfig.Project) (s
 	opts.ConfigFile = config.Assembly.File
 	opts.MCPConfig = config.MCP.Config
 	opts.MCPProject = config.MCP.Project
+	opts.MCPTokenEnv = config.MCP.TokenEnv
+	opts.Modules = config.Modules
+	opts.ProjectRoots = append([]string(nil), config.Project.Roots...)
+	opts.Plugins = append([]deploymentconfig.PluginConfig(nil), config.Plugins...)
 	return opts, nil
 }
 

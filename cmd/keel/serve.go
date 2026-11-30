@@ -15,6 +15,7 @@ import (
 	"reflect"
 	"runtime/debug"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -35,6 +36,7 @@ import (
 	"github.com/jixoai/keel/internal/collab"
 	"github.com/jixoai/keel/internal/compaction"
 	"github.com/jixoai/keel/internal/configfile"
+	"github.com/jixoai/keel/internal/deploymentconfig"
 	"github.com/jixoai/keel/internal/fileplugin"
 	"github.com/jixoai/keel/internal/handoff"
 	"github.com/jixoai/keel/internal/harnessapi"
@@ -95,8 +97,23 @@ type serveOptions struct {
 	// NoSignal leaves signal handling to the caller (an in-process daemon
 	// project runtime must not install its own handler).
 	NoSignal bool
-	WebDir   string
-	CASDir   string
+	// Modules is the project's effective module document. Enabled modules whose
+	// wiring is not part of this build are rejected before any store opens.
+	Modules deploymentconfig.ModulesConfig
+	// ProjectRoots is the resolved project root list. It is recorded here so a
+	// runtime can expose/log the project home; module/plugin wiring lands with
+	// the merged config/storage branch.
+	ProjectRoots []string
+	// Plugins is the static plugin list from the layered config. This build
+	// rejects any enabled plugin because static plugin wiring is not present.
+	Plugins []deploymentconfig.PluginConfig
+	// MCPTokenEnv is a secret reference this build does not consume.
+	MCPTokenEnv string
+	// OnReady is called once the project listener is bound and serving. A
+	// daemon reports the project Running only after this callback.
+	OnReady func()
+	WebDir  string
+	CASDir  string
 	// OARJournalDir is the directory of the OAR record journals
 	// (session-<ref>.ndjson). The external-run projection route reads it; empty
 	// leaves that route answering 501 oar_not_wired (a deployment without OAR
@@ -313,6 +330,57 @@ func openHandoffRegistry(ctx context.Context, st *store.Store) (*handoff.DBRegis
 	return handoff.NewRegistry(ctx, st.ControlDB(), handoff.Dialect(st.Backend()), true)
 }
 
+// ErrNotImplementedInBuild reports configuration this build cannot honor. It is
+// a deterministic startup error: a daemon must not restart such a project.
+var ErrNotImplementedInBuild = errors.New("not implemented in this build")
+
+// ensureBuiltinGroupsFn is the seeding seam; tests replace it to prove the
+// startup path serializes concurrent project boots.
+var ensureBuiltinGroupsFn = accesswire.EnsureBuiltinGroups
+
+var builtinGroupsSeedMu sync.Mutex
+
+func ensureBuiltinGroupsSerialized(ctx context.Context, st *store.Store, tenantID uuid.UUID) error {
+	builtinGroupsSeedMu.Lock()
+	defer builtinGroupsSeedMu.Unlock()
+	return ensureBuiltinGroupsFn(ctx, st, tenantID)
+}
+
+// rejectUnimplementedServeConfig fails closed for layered config this build
+// cannot honor. The actual module/plugin wiring lands with the merged
+// config/storage branch.
+func rejectUnimplementedServeConfig(opts serveOptions) error {
+	var enabled []string
+	if opts.Modules.Identity {
+		enabled = append(enabled, "modules.identity")
+	}
+	if opts.Modules.Placement {
+		enabled = append(enabled, "modules.placement")
+	}
+	if opts.Modules.Board.Enabled {
+		enabled = append(enabled, "modules.board")
+	}
+	if opts.Modules.Superagent.Enabled {
+		enabled = append(enabled, "modules.superagent")
+	}
+	for _, plugin := range opts.Plugins {
+		if plugin.Enabled {
+			enabled = append(enabled, "plugins["+plugin.ID+"]")
+		}
+	}
+	if len(opts.ProjectRoots) > 0 {
+		enabled = append(enabled, "project.roots")
+	}
+	if opts.MCPTokenEnv != "" {
+		enabled = append(enabled, "mcp.token_env")
+	}
+	if len(enabled) == 0 {
+		return nil
+	}
+	return fmt.Errorf("%w: %s; module/plugin/root wiring lands with the merged config/storage branch",
+		ErrNotImplementedInBuild, strings.Join(enabled, ", "))
+}
+
 // runServe assembles the product server and blocks until the process is
 // signalled. It is the only place that knows about every layer; the packages it
 // wires stay unaware of each other's policy.
@@ -351,6 +419,15 @@ func runServe(parent context.Context, opts serveOptions) error {
 	if opts.AuthMode.usesLocalAdmin() && opts.TenantID == uuid.Nil {
 		opts.TenantID = localTenantID
 	}
+	if err := rejectUnimplementedServeConfig(opts); err != nil {
+		return err
+	}
+	// The current serve graph is PostgreSQL-only. Refuse a SQLite selection
+	// before any store is opened, so a deployment never builds a half graph.
+	if opts.Backend == store.BackendSQLite ||
+		strings.HasPrefix(strings.ToLower(strings.TrimSpace(opts.DSN)), "sqlite:") {
+		return fmt.Errorf("serve storage backend: %w", store.ErrBackendUnsupported)
+	}
 	secretKey, err := ensureAuthSecret(opts.AuthMode, log)
 	if err != nil {
 		return err
@@ -363,12 +440,34 @@ func runServe(parent context.Context, opts serveOptions) error {
 		opts.SuperagentWorkerTools = newSuperagentToolBackend()
 	}
 
-	ctx, stop := context.WithCancel(parent)
-	defer stop()
+	ctx, cancel := context.WithCancel(parent)
+	signalStop := func() {}
 	if !opts.NoSignal {
-		signalCtx, signalStop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
-		defer signalStop()
+		signalCtx, stopSignals := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 		ctx = signalCtx
+		signalStop = stopSignals
+	}
+	// Cleanup order is explicit: cancel the local context first (background
+	// loops gate every close), then close resources in reverse dependency order.
+	var closers []func()
+	defer func() {
+		cancel()
+		signalStop()
+		for i := len(closers) - 1; i >= 0; i-- {
+			closers[i]()
+		}
+	}()
+
+	// Bind the listener before opening the store. A bind conflict must fail
+	// promptly without leaving stores, workers or loops that only stop on the
+	// cancelled context.
+	ln, err := net.Listen("tcp", opts.Addr)
+	if err != nil {
+		return fmt.Errorf("listen %s: %w", opts.Addr, err)
+	}
+	closers = append(closers, func() { _ = ln.Close() })
+	if err := validateListener(opts.AuthMode, ln); err != nil {
+		return err
 	}
 
 	st, err := store.Open(ctx, store.Config{
@@ -387,14 +486,13 @@ func runServe(parent context.Context, opts serveOptions) error {
 	if err != nil {
 		return fmt.Errorf("open store: %w", err)
 	}
+	closers = append(closers, st.Close)
 	// The serve graph still constructs PostgreSQL-only components (kernel,
 	// placement, notify, board mounts). Refuse any non-PG backend before those
 	// are built; a nil pool must be a typed startup error, not a panic.
 	if err := st.RequirePostgres(); err != nil {
-		st.Close()
 		return fmt.Errorf("serve storage backend: %w", err)
 	}
-	defer st.Close()
 	if opts.AuthMode.usesLocalAdmin() {
 		localAdmin, err := ensureLocalIdentity(ctx, st, opts.TenantID, log)
 		if err != nil {
@@ -417,7 +515,7 @@ func runServe(parent context.Context, opts serveOptions) error {
 	// The built-in permission-group presets are part of the deployment's
 	// authority surface: seed (idempotently) before any request can be served. A
 	// failure is fatal, so the product never runs with a half-seeded preset.
-	if err := accesswire.EnsureBuiltinGroups(ctx, st, opts.TenantID); err != nil {
+	if err := ensureBuiltinGroupsSerialized(ctx, st, opts.TenantID); err != nil {
 		return fmt.Errorf("seed built-in permission groups: %w", err)
 	}
 
@@ -430,7 +528,11 @@ func runServe(parent context.Context, opts serveOptions) error {
 	if err != nil {
 		return err
 	}
-	defer fileStore.Close()
+	closers = append(closers, func() {
+		if err := fileStore.Close(); err != nil {
+			log.Warn("close file store", "err", err)
+		}
+	})
 	var fileService *fileplugin.Service
 	sandbox, err := bashbridge.NewLayerWorkspaces(bashbridge.LayerWorkspaceOptions{
 		Store:   fileStore,
@@ -474,9 +576,10 @@ func runServe(parent context.Context, opts serveOptions) error {
 		return fmt.Errorf("bash job manager: %w", err)
 	}
 	if err := bashManager.Start(ctx); err != nil {
+		bashManager.Close()
 		return fmt.Errorf("bash job recovery: %w", err)
 	}
-	defer bashManager.Close()
+	closers = append(closers, bashManager.Close)
 	opts.Bash = bashManager
 
 	kernelLog, err := kernel.NewPG(ctx, st.ControlDB(), kernel.WithBlobRefs(st))
@@ -1064,13 +1167,13 @@ func runServe(parent context.Context, opts serveOptions) error {
 	// instead of a snapshot keeps validation correct after plugin install or a
 	// tenant reassembly.
 	ownerToolBackend.setServedSource(func() []string { return ownerBotTools(rt) })
-	defer func() {
-		closeCtx, cancel := context.WithTimeout(context.Background(), serveShutdownTimeout)
-		defer cancel()
+	closers = append(closers, func() {
+		closeCtx, closeCancel := context.WithTimeout(context.Background(), serveShutdownTimeout)
+		defer closeCancel()
 		if err := rt.Close(closeCtx); err != nil {
 			log.Warn("close service loadout", "err", err)
 		}
-	}()
+	})
 	// The runtime is up: the sampling executor now points at this generation's
 	// model service (the same seam the runner uses, never a second provider
 	// path). A deployment without a model leaves it nil and sampling fails
@@ -1121,23 +1224,16 @@ func runServe(parent context.Context, opts serveOptions) error {
 	hostTheme := loadHostTheme(static.root, log)
 
 	// --- board (keel-plugin-split) ---
-	// The board is an independent plugin and storage surface: it is mounted
-	// beside the httpapi mux (not behind accessgate) because its own authorizer
-	// maps board.read/write/manage plus channel relations, and its webhook
-	// namespace must stay outside the session edge. It is built before the
-	// product layer so the superagent plugin can declare it as a dependency.
-	// The board is off by default (design §20); the routes stay mounted but
-	// answer 404 board_disabled. The tenant-level board.enabled /
-	// board.sync.enabled flags narrow this deployment switch.
-	boardWiring, err := newBoardWiringWithOptions(ctx, opts.DSN, opts.TenantID, accessBridge, st, log, boardServeOptions(secretBox, opts.CASDir))
-	if err != nil {
-		return err
-	}
+	// The board is an independent plugin and storage surface. This build does
+	// not wire modules from the layered config yet; legacy KEEL_BOARD_* env is
+	// rejected by the CLI. The route shape is mounted as disabled so a
+	// deployment never silently inherits a module from the environment.
+	boardWiring := disabledBoardWiring()
 	boardSurface := boardWiring.Surface
 	boardHandler := boardWiring.API
 	boardWebhook := boardWiring.Webhook
 	if boardSurface != nil {
-		defer boardSurface.Close()
+		closers = append(closers, boardSurface.Close)
 		// RLS is PostgreSQL-only. A SQLite board file must never be handed to
 		// pgx for this check (or any other): the board adapter owns it.
 		if boardSurface.Backend() == boardintegration.BackendPostgres {
@@ -1161,7 +1257,7 @@ func runServe(parent context.Context, opts serveOptions) error {
 	// The decision broker and approval provenance now exist: destructive MCP
 	// calls can ask a human instead of refusing for lack of a seam.
 	mcpApproval.bind(product.decisions, product.approvals, log)
-	defer product.close()
+	closers = append(closers, product.close)
 
 	// Automatic recovery is default behavior, not a button: scan every
 	// non-terminal run before the listener opens, record the recovery facts and
@@ -1235,7 +1331,7 @@ func runServe(parent context.Context, opts serveOptions) error {
 		// A tenant created through the operator API gets the same built-in
 		// permission-group presets as the serving tenant at boot (idempotent).
 		TenantCreated: func(ctx context.Context, tenantID uuid.UUID) error {
-			return accesswire.EnsureBuiltinGroups(ctx, st, tenantID)
+			return ensureBuiltinGroupsSerialized(ctx, st, tenantID)
 		},
 		// A4.2a: every /v1 route is gated by the single route permission matrix
 		// before its handler runs. The startup check below refuses to serve when a
@@ -1324,26 +1420,22 @@ func runServe(parent context.Context, opts serveOptions) error {
 		MaxHeaderBytes:    16 << 10,
 		ErrorLog:          slog.NewLogLogger(log.Handler(), slog.LevelWarn),
 	}
-	ln, err := net.Listen("tcp", opts.Addr)
-	if err != nil {
-		return fmt.Errorf("listen %s: %w", opts.Addr, err)
-	}
-	if err := validateListener(opts.AuthMode, ln); err != nil {
-		_ = ln.Close()
-		return err
-	}
 	inventory := product.pluginManager.Snapshot()
 	log.Info("keel serve listening", "addr", opts.Addr, "tenant", opts.TenantID.String(),
 		"auth", product.auth.mode(), "web", webBuildSummary(opts.WebDir), "web_ready", static.available(),
 		"worker", !opts.NoWorker, "provider", rt.ProviderName(), "model", rt.Model(),
 		"plugins", len(inventory.Plugins), "plugins_enabled", len(inventory.Enabled),
-		"plugins_root", opts.PluginsRoot, "triggers", len(product.triggers.List()))
+		"plugins_root", opts.PluginsRoot, "triggers", len(product.triggers.List()),
+		"project_roots", len(opts.ProjectRoots))
 	go func() {
 		if err := hs.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Error("serve", "err", err)
-			stop()
+			cancel()
 		}
 	}()
+	if opts.OnReady != nil {
+		opts.OnReady()
+	}
 
 	<-ctx.Done()
 	// Drain: stop claiming immediately, wake SSE streams, give them a bounded
@@ -1682,17 +1774,14 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 		Ownership: triggerOwnership,
 	})
 
-	// The super-agent queue (change keel-collab-superagent) is assembled only
-	// when KEEL_SUPERAGENT_SOURCE names a Source and both role Bots. The config
-	// is parsed once: it decides whether the plugin is disabled and supplies the
-	// WorkerBot the board importer must stamp on an imported ticket.
+	// The super-agent queue is not wired from the layered config in this
+	// build. Legacy KEEL_SUPERAGENT_* topology is rejected by the CLI, so the
+	// plugin always starts disabled. Actual wiring lands with the merged
+	// config/storage branch.
 	superagentChanges := newSuperagentChangeSink()
-	superagentCfg, err := superagentConfigFromEnv(os.Getenv)
-	if err != nil {
-		return nil, fmt.Errorf("super-agent config: %w", err)
-	}
-	// The superagent plugin owns its own storage namespace; the core store keeps
-	// the sessions/bots/auth facts. The supervisor is built inside the plugin's
+	superagentCfg := superagentConfig{}
+	// The superagent plugin owns its own domain store; the core store keeps the
+	// sessions/bots/auth facts. The supervisor is built inside the plugin's
 	// Start, after the board plugin published `board`, so a board that is
 	// absent or failed to start leaves superagent PENDING with no orchestrator,
 	// writer or HTTP/tool surface running. A disabled module opens no storage.

@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"os"
 	"strings"
 	"sync"
 	"time"
@@ -17,17 +16,12 @@ import (
 )
 
 // superagentWorkerModelTools returns the report/ask tools only when the
-// deployment's source switch enables the mode. The default deployment keeps
-// the eleven-tool builtin surface and the default manifest hash.
+// deployment's source switch enables the mode. Static module wiring is not part
+// of this build, so the legacy environment switch is ignored and the default
+// eleven-tool builtin surface is kept.
 func superagentWorkerModelTools(backend *superagentToolBackend) []agentcore.AgentTool {
-	if backend == nil {
-		return nil
-	}
-	cfg, err := superagentConfigFromEnv(os.Getenv)
-	if err != nil || !cfg.Enabled {
-		return nil
-	}
-	return toolsurface.NewSuperagentTools(backend)
+	_ = backend
+	return nil
 }
 
 // superagentToolBackend is the product-layer adapter behind the model-facing

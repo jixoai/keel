@@ -53,18 +53,21 @@ version = 1
 
 [server]
 addr = "127.0.0.1:1111"
+auth = "local-only"
 `)
 	writeConfig(t, filepath.Join(root, "keel.toml"), `
 version = 1
 
 [server]
 addr = "127.0.0.1:2222"
+auth = "local-only"
 `)
 	writeConfig(t, filepath.Join(root, "keel.local.toml"), `
 version = 1
 
 [server]
 addr = "127.0.0.1:3333"
+auth = "local-only"
 `)
 	project, err := projectConfig(t, global, root, nil)
 	if err != nil {
@@ -404,7 +407,7 @@ file = "../assembly.toml"
 	}
 }
 
-func TestEmptyPathValuesAreRejected(t *testing.T) {
+func TestEmptyPathsClearAndAmbiguousAreRejected(t *testing.T) {
 	globalDir := t.TempDir()
 	root := t.TempDir()
 	global := globalFor(t, globalDir, "version = 1\n")
@@ -414,16 +417,12 @@ version = 1
 [assembly]
 file = ""
 `)
-	_, err := projectConfig(t, global, root, nil)
-	var pathErr *PathError
-	if !errors.As(err, &pathErr) {
-		t.Fatalf("empty path error = %v, want *PathError", err)
+	project, err := projectConfig(t, global, root, nil)
+	if err != nil {
+		t.Fatalf("an explicit empty optional path must clear, not fail: %v", err)
 	}
-	if !errors.Is(err, ErrInvalidPath) {
-		t.Fatalf("empty path does not match ErrInvalidPath: %v", err)
-	}
-	if pathErr.Key != "assembly.file" || !strings.Contains(pathErr.Reason, "empty") {
-		t.Fatalf("PathError = %+v", pathErr)
+	if project.Config.Assembly.File != "" {
+		t.Fatalf("assembly.file = %q, want empty", project.Config.Assembly.File)
 	}
 
 	writeConfig(t, filepath.Join(root, ProjectFileName), `
@@ -432,8 +431,19 @@ version = 1
 [assembly]
 file = "   "
 `)
+	var pathErr *PathError
 	if _, err := projectConfig(t, global, root, nil); !errors.As(err, &pathErr) || !errors.Is(err, ErrInvalidPath) {
 		t.Fatalf("whitespace-only path error = %v, want *PathError/ErrInvalidPath", err)
+	}
+
+	writeConfig(t, filepath.Join(root, ProjectFileName), `
+version = 1
+
+[assembly]
+file = "bad\u0000path"
+`)
+	if _, err := projectConfig(t, global, root, nil); !errors.As(err, &pathErr) || !errors.Is(err, ErrInvalidPath) {
+		t.Fatalf("NUL path error = %v, want *PathError/ErrInvalidPath", err)
 	}
 
 	writeConfig(t, filepath.Join(root, ProjectFileName), `
@@ -449,6 +459,80 @@ roots = ["a", ""]
 	if !strings.Contains(pathErr.Reason, "roots[1]") {
 		t.Fatalf("empty root reason = %q", pathErr.Reason)
 	}
+}
+
+func TestStorageBackendSwitchOverrides(t *testing.T) {
+	t.Run("sqlite to postgres", func(t *testing.T) {
+		globalDir := t.TempDir()
+		root := t.TempDir()
+		global := globalFor(t, globalDir, `
+version = 1
+
+[storage]
+backend = "sqlite"
+profile = "single"
+sqlite_control = "./control.db"
+sqlite_tenants = "./tenants"
+`)
+		writeConfig(t, filepath.Join(root, ProjectFileName), `
+version = 1
+
+[storage]
+backend = "postgres"
+dsn_env = "SWITCH_DSN"
+sqlite_control = ""
+sqlite_tenants = ""
+`)
+		project, err := projectConfig(t, global, root, map[string]string{"SWITCH_DSN": "postgres://switch"})
+		if err != nil {
+			t.Fatalf("sqlite->postgres override: %v", err)
+		}
+		if project.Config.Storage.Backend != StoragePostgres {
+			t.Fatalf("backend = %q", project.Config.Storage.Backend)
+		}
+		if project.Config.Storage.SQLiteControl != "" || project.Config.Storage.SQLiteTenants != "" {
+			t.Fatalf("inherited sqlite paths were not cleared: %+v", project.Config.Storage)
+		}
+		if project.Secrets.DSN != "postgres://switch" {
+			t.Fatalf("dsn not resolved: %+v", project.Secrets)
+		}
+	})
+
+	t.Run("postgres to sqlite", func(t *testing.T) {
+		globalDir := t.TempDir()
+		root := t.TempDir()
+		global := globalFor(t, globalDir, `
+version = 1
+
+[storage]
+backend = "postgres"
+profile = "cluster"
+dsn_env = "SWITCH_DSN"
+`)
+		writeConfig(t, filepath.Join(root, ProjectFileName), `
+version = 1
+
+[storage]
+backend = "sqlite"
+profile = "single"
+dsn_env = ""
+sqlite_control = "./control.db"
+sqlite_tenants = "./tenants"
+`)
+		project, err := projectConfig(t, global, root, nil)
+		if err != nil {
+			t.Fatalf("postgres->sqlite override: %v", err)
+		}
+		if project.Config.Storage.Backend != StorageSQLite || project.Config.Storage.Profile != ProfileSingle {
+			t.Fatalf("storage = %+v", project.Config.Storage)
+		}
+		if project.Config.Storage.DSNEnv != "" {
+			t.Fatalf("inherited postgres dsn_env was not cleared: %q", project.Config.Storage.DSNEnv)
+		}
+		if project.Secrets.DSN != "" {
+			t.Fatalf("an unused inherited DSN was resolved: %+v", project.Secrets)
+		}
+	})
 }
 
 func TestStrictDecoding(t *testing.T) {
@@ -505,6 +589,12 @@ func TestStrictDecoding(t *testing.T) {
 			want: []string{"server.auth", "sometimes"},
 		},
 		{
+			name: "daemon settings in project file",
+			file: ProjectFileName,
+			body: "version = 1\n[daemon]\nrestart = \"never\"\n",
+			want: []string{"daemon", "global config"},
+		},
+		{
 			name: "bad storage enum",
 			file: LocalFileName,
 			body: "version = 1\n[storage]\nbackend = \"mysql\"\n",
@@ -545,12 +635,6 @@ func TestStrictDecoding(t *testing.T) {
 			file: LocalFileName,
 			body: "version = 1\n[modules.superagent]\ninterval = \"soon\"\n",
 			want: []string{"modules.superagent.interval", "invalid"},
-		},
-		{
-			name: "bad restart enum",
-			file: LocalFileName,
-			body: "version = 1\n[daemon]\nrestart = \"sometimes\"\n",
-			want: []string{"daemon.restart", "sometimes"},
 		},
 		{
 			name: "bad plugin runtime",
@@ -771,6 +855,21 @@ func TestMergedValidation(t *testing.T) {
 			want: "server.tenant",
 		},
 		{
+			name: "auth required needs tenant",
+			body: "version = 1\n[server]\nauth = \"required\"\n",
+			want: "tenant is required for auth=required",
+		},
+		{
+			name: "auth off needs insecure",
+			body: "version = 1\n[server]\nauth = \"off\"\n",
+			want: "server.insecure",
+		},
+		{
+			name: "addr must be host port",
+			body: "version = 1\n[server]\nauth = \"local-only\"\naddr = \"not-an-address\"\n",
+			want: "server.addr",
+		},
+		{
 			name: "duplicate plugin",
 			body: "version = 1\n[[plugins]]\nid = \"same\"\n[[plugins]]\nid = \"same\"\n",
 			want: "appears twice",
@@ -885,13 +984,15 @@ func TestFullSchemaRoundTrip(t *testing.T) {
 		globalDir := t.TempDir()
 		root := t.TempDir()
 		parent := filepath.Dir(root)
-		global := globalFor(t, globalDir, "version = 1\n")
-		writeConfig(t, filepath.Join(root, ProjectFileName), `
+		global := globalFor(t, globalDir, `
 version = 1
 
 [daemon]
 log_dir = "./logs"
 restart = "always"
+`)
+		writeConfig(t, filepath.Join(root, ProjectFileName), `
+version = 1
 
 [[projects]]
 root = "."
@@ -969,7 +1070,7 @@ enabled = false
 		}
 		config := project.Config
 		if config.Version != 1 || config.Daemon.Restart != RestartAlways ||
-			config.Daemon.LogDir != filepath.Join(root, "logs") {
+			config.Daemon.LogDir != filepath.Join(globalDir, "logs") {
 			t.Fatalf("daemon = %+v", config.Daemon)
 		}
 		if len(config.Projects) != 1 || config.Projects[0].Root != root || !config.Projects[0].Isolate {
@@ -1158,6 +1259,47 @@ auth = "local-only"
 	}
 }
 
+func TestErrorsDoNotEchoSecretValues(t *testing.T) {
+	globalDir := t.TempDir()
+	root := t.TempDir()
+	global := globalFor(t, globalDir, "version = 1\n")
+	secret := "super-secret-value"
+
+	// A literal secret in an unknown field must not be repeated by the strict
+	// decoder (nor its source line).
+	writeConfig(t, filepath.Join(root, ProjectFileName), "version = 1\n[storage]\nbackend = \"postgres\"\ndsn = \"postgres://user:"+secret+"@db/keel\"\n")
+	_, err := projectConfig(t, global, root, nil)
+	if err == nil {
+		t.Fatal("literal secret field was accepted")
+	}
+	if strings.Contains(err.Error(), secret) || strings.Contains(err.Error(), "postgres://") {
+		t.Fatalf("strict decode error echoes a secret: %v", err)
+	}
+
+	// An invalid environment reference is a grammar error and must not echo
+	// the would-be value either.
+	writeConfig(t, filepath.Join(root, ProjectFileName), "version = 1\n[storage]\nbackend = \"postgres\"\ndsn_env = \"postgres://user:"+secret+"@db/keel\"\n")
+	_, err = projectConfig(t, global, root, nil)
+	if err == nil {
+		t.Fatal("invalid dsn_env was accepted")
+	}
+	if strings.Contains(err.Error(), secret) || strings.Contains(err.Error(), "postgres://") {
+		t.Fatalf("env-ref error echoes a secret: %v", err)
+	}
+	if !strings.Contains(err.Error(), "environment variable name is invalid") {
+		t.Fatalf("invalid env-ref error = %v", err)
+	}
+}
+
+func TestGlobalDaemonRestartEnum(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.toml")
+	writeConfig(t, path, "version = 1\n[daemon]\nrestart = \"sometimes\"\n")
+	_, err := LoadGlobal(path)
+	if err == nil || !strings.Contains(err.Error(), "daemon.restart") || !strings.Contains(err.Error(), "sometimes") {
+		t.Fatalf("global restart enum error = %v", err)
+	}
+}
+
 func TestGlobalMissingIsEmptyOptionalLayer(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "absent", "config.toml")
 	global, err := LoadGlobal(path)
@@ -1208,6 +1350,30 @@ isolate = true
 	}
 }
 
+func TestLocalOverlayProjectsListReplacesProjectList(t *testing.T) {
+	globalDir := t.TempDir()
+	root := t.TempDir()
+	global := globalFor(t, globalDir, "version = 1\n")
+	writeConfig(t, filepath.Join(root, ProjectFileName), `
+version = 1
+
+[[projects]]
+root = "./from-project"
+`)
+	writeConfig(t, filepath.Join(root, LocalFileName), `
+[[projects]]
+root = "./from-local"
+`)
+	project, err := projectConfig(t, global, root, nil)
+	if err != nil {
+		t.Fatalf("LoadProject: %v", err)
+	}
+	want := filepath.Join(root, "from-local")
+	if len(project.Config.Projects) != 1 || project.Config.Projects[0].Root != want {
+		t.Fatalf("projects = %+v, want exactly [%s]", project.Config.Projects, want)
+	}
+}
+
 func TestEvidenceReportsOverridingLayer(t *testing.T) {
 	globalDir := t.TempDir()
 	root := t.TempDir()
@@ -1217,6 +1383,7 @@ version = 1
 [server]
 addr = "127.0.0.1:1111"
 auth = "required"
+tenant = "11111111-2222-3333-4444-555555555555"
 `)
 	writeConfig(t, filepath.Join(root, ProjectFileName), `
 version = 1
@@ -1243,6 +1410,7 @@ version = 1
 
 [server]
 addr = "127.0.0.1:1111"
+auth = "local-only"
 `)
 	overridden := t.TempDir()
 	writeConfig(t, filepath.Join(overridden, ProjectFileName), `
@@ -1250,6 +1418,7 @@ version = 1
 
 [server]
 addr = "127.0.0.1:2222"
+auth = "local-only"
 `)
 	inherited := t.TempDir()
 
