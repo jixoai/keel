@@ -26,6 +26,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -932,9 +933,11 @@ func (n *Namespace) load(hash layerfs.Hash) (*node, error) {
 	return n.loadTree(hash, 0)
 }
 
+const maxTreeDepth = 256
+
 func (n *Namespace) loadTree(hash layerfs.Hash, depth int) (*node, error) {
-	if depth > 256 {
-		return nil, fmt.Errorf("%w: tree depth exceeds 256", ErrInvalid)
+	if depth > maxTreeDepth {
+		return nil, fmt.Errorf("%w: tree depth exceeds %d", ErrInvalid, maxTreeDepth)
 	}
 	entries, err := n.store.Tree(hash)
 	if err != nil {
@@ -1014,14 +1017,16 @@ func safeRel(rel string) (string, error) {
 	if clean == "." || clean == ".." || strings.HasPrefix(clean, "../") {
 		return "", fmt.Errorf("%w: path %q", ErrInvalid, rel)
 	}
+	if len(clean) > 4096 || strings.Count(clean, "/") >= maxTreeDepth {
+		return "", fmt.Errorf("%w: path %q exceeds the depth/length limit", ErrInvalid, rel)
+	}
 	return clean, nil
 }
 
+var pluginIDPattern = regexp.MustCompile(`^[a-z][a-z0-9._-]{1,63}$`)
+
 func safeComponent(name string) bool {
-	if name == "" || len(name) > 128 || name == "." || name == ".." {
-		return false
-	}
-	return !strings.ContainsAny(name, "/\\\x00")
+	return pluginIDPattern.MatchString(name)
 }
 
 func under(rel, dir string) bool {

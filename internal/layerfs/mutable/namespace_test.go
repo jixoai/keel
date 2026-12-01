@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -249,5 +250,26 @@ func TestNamespacePluginListAndPointerAtomicity(t *testing.T) {
 		if filepath.Ext(entry.Name()) != ".json" {
 			t.Fatalf("unexpected pointer artifact %q", entry.Name())
 		}
+	}
+}
+
+func TestDeepOrInvalidPluginPathsAreRejectedBeforePersisting(t *testing.T) {
+	namespace := openTestNamespace(t)
+	root, err := namespace.Root("acme.plugin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	deep := strings.Repeat("data/", maxTreeDepth) + "x"
+	if err := root.Write(context.Background(), deep, []byte("x"), 0o600); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("deep write = %v, want ErrInvalid", err)
+	}
+	if err := root.Write(context.Background(), strings.Repeat("a", 5000), []byte("x"), 0o600); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("long write = %v, want ErrInvalid", err)
+	}
+	if _, err := root.List(context.Background(), "data"); err != nil {
+		t.Fatalf("root became unreadable after rejected writes: %v", err)
+	}
+	if _, err := namespace.Root("A"); err == nil {
+		t.Fatal("invalid plugin id was accepted")
 	}
 }

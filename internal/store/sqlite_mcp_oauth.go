@@ -236,7 +236,7 @@ func (b *sqliteBackend) findMCPOAuthPendingByState(ctx context.Context, state st
 		found := false
 		err := b.tenantRead(ctx, tenantID, func(db TenantQuerier) error {
 			row, err := scanMCPOAuthPendingSQLite(db.QueryRow(ctx,
-				`SELECT `+mcpOAuthPendingColumns+` FROM mcp_oauth_pending WHERE state = $1`, state))
+				`SELECT `+mcpOAuthPendingColumns+` FROM mcp_oauth_pending WHERE state = $1 AND tenant_id = $2`, state, tenantID.String()))
 			if errors.Is(err, ErrMCPOAuthNotFound) {
 				return nil
 			}

@@ -465,7 +465,7 @@ func (b *localBackend) Write(ctx context.Context, rel string, data []byte, mode 
 	if existing, err := os.Lstat(target); err == nil && existing.Mode()&os.ModeSymlink != 0 {
 		return ErrSymlink
 	}
-	return os.WriteFile(target, data, mode)
+	return writeAtomic(target, data, mode)
 }
 
 func (b *localBackend) Replace(ctx context.Context, rel string, data []byte, mode os.FileMode) error {
