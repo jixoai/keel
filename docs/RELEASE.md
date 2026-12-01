@@ -80,6 +80,14 @@ and the zonky `darwin-arm64v8` PostgreSQL artifact.
 Binary bytes are stable across rebuilds; archive bytes move slightly with tar
 timestamps, so the guardrails use MiB-scale limits, not exact equality.
 
+Integrated branch measurement (project roots + updater; macOS arm64, web+PG
+assets present): thin `keel` 57,784,434 B (55.1 MiB) / 33,204,577 B archive;
+`keel-full` 129,562,098 B (123.6 MiB) / 105,000,749 B archive; `keel-lite`
+62,609,442 B (59.7 MiB) / 35,229,594 B archive; PostgreSQL runtime asset
+71,220,732 B. First-run thin total is ~101 MB. The table above records the
+earlier `b1b52f7c` measurement (pre-project-roots/updater); use the integrated
+numbers for the next release.
+
 The compressed web payload removes ~10.5 MB from every binary. The `.tar.gz`
 release archives are roughly unchanged because the old archive gzip already
 compressed the raw web files inside the binary; the win is binary size and the

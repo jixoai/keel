@@ -21,9 +21,9 @@ Keel 解决一个具体问题：当你要同时跑很多持续会话（每个都
 | `keel-full` | 内嵌网页客户端 + PostgreSQL 18 运行时 | 完全离线，直接解压启动 |
 | `keel-lite` | SQLite 内核 + board 适配器 + 网页客户端 | 不含也不下载 PostgreSQL；`keel-lite serve --project <dir>` |
 
-macOS arm64 实测：`keel` 归档 31.6 MB / 二进制 55 MB，`keel-full` 100 MB / 123 MB，
-`keel-lite` 33.5 MB / 59 MB，PostgreSQL 运行时资产 67.9 MB；精简版首次启动总计约
-104 MB。其他平台为交叉构建，Windows 实机验收仍待完成。
+macOS arm64 实测：`keel` 归档 33.2 MB / 二进制 58 MB，`keel-full` 105 MB / 130 MB，
+`keel-lite` 35.2 MB / 63 MB，PostgreSQL 运行时资产 67.9 MB；精简版首次启动总计约
+101 MB。其他平台为交叉构建，Windows 实机验收仍待完成。
 
 v0.7.1 早于这套矩阵：其平台归档包含自包含的 `keel`（角色等同下一版 `keel-full`）与
 `keel-lite`，没有独立的 `keel-full` 或 `keel-pg-*` 资产；三变体布局从下一版开始。

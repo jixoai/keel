@@ -60,12 +60,12 @@ macOS arm64 + PostgreSQL 18.7.0 实测（方法记录在 `docs/RELEASE.md`）：
 
 | 产物 | 二进制 | 归档 |
 |---|---:|---:|
-| `keel`（默认精简） | 55 MB | 31.6 MB |
-| `keel-full`（自包含） | 123 MB | 100 MB |
-| `keel-lite`（SQLite） | 59 MB | 33.5 MB |
+| `keel`（默认精简） | 58 MB | 33.2 MB |
+| `keel-full`（自包含） | 130 MB | 105 MB |
+| `keel-lite`（SQLite） | 63 MB | 35.2 MB |
 | `keel-pg-18.7.0-darwin-arm64.txz` | — | 67.9 MB |
 
-精简版首次启动总计约 **104 MB**（31.6 MB 归档 + 67.9 MB 运行时），接近旧的自包含下载。
+精简版首次启动总计约 **101 MB**（33.2 MB 归档 + 67.9 MB 运行时），接近旧的自包含下载。
 已有运行时树或使用 `keel-full` 的用户不会下载它。归档超过体积门禁时发布
 直接失败：默认 `keel` 与 `keel-lite` 60 MB，`keel-full` 140 MB，`keel-pg-*` 100 MB
 （`.github/workflows/release.yml`）。

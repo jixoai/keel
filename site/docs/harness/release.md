@@ -66,12 +66,12 @@ Measured on macOS arm64 with PostgreSQL 18.7.0 (the packaging change records the
 
 | Artifact | Binary | Archive |
 |---|---:|---:|
-| `keel` (thin default) | 55 MB | 31.6 MB |
-| `keel-full` (self-contained) | 123 MB | 100 MB |
-| `keel-lite` (SQLite) | 59 MB | 33.5 MB |
+| `keel` (thin default) | 58 MB | 33.2 MB |
+| `keel-full` (self-contained) | 130 MB | 105 MB |
+| `keel-lite` (SQLite) | 63 MB | 35.2 MB |
 | `keel-pg-18.7.0-darwin-arm64.txz` | — | 67.9 MB |
 
-The thin first run is about **104 MB** total (31.6 MB archive + 67.9 MB runtime), close to the old
+The thin first run is about **101 MB** total (33.2 MB archive + 67.9 MB runtime), close to the old
 self-contained download. Users who already have the runtime tree or use `keel-full` never
 download it. The release fails when an archive exceeds its guardrail: 60 MB for
 the default `keel` and `keel-lite`, 140 MB for `keel-full`, 100 MB for `keel-pg-*`

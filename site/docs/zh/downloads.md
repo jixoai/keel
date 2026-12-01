@@ -41,12 +41,12 @@ macOS arm64（PostgreSQL 18.7.0）实测，来自本次发布打包变更：
 
 | 产物 | 二进制 | 归档 |
 |---|---:|---:|
-| `keel`（默认精简） | 55 MB | 31.6 MB |
-| `keel-full`（自包含） | 123 MB | 100 MB |
-| `keel-lite`（SQLite） | 59 MB | 33.5 MB |
+| `keel`（默认精简） | 58 MB | 33.2 MB |
+| `keel-full`（自包含） | 130 MB | 105 MB |
+| `keel-lite`（SQLite） | 63 MB | 35.2 MB |
 | `keel-pg-18.7.0-darwin-arm64.txz` | — | 67.9 MB |
 
-精简版首次启动总计约 **104 MB**（31.6 MB 归档 + 67.9 MB 运行时），接近旧的自包含
+精简版首次启动总计约 **101 MB**（33.2 MB 归档 + 67.9 MB 运行时），接近旧的自包含
 下载；已有运行时或使用 `keel-full` 的用户不会下载它。内嵌网页负载现在是一个约
 17.8 MB 的 `web.tar.gz`，启动时解压。macOS arm64 为实测；其他平台为交叉构建，
 Windows 实机验收仍待完成——不要把交叉编译绿灯当成 Windows 验收。
