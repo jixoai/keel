@@ -739,7 +739,7 @@ func writeAtomic(target string, data []byte, mode os.FileMode) error {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	if err := os.Rename(tmpName, target); err != nil {
+	if err := renameWithRetry(tmpName, target); err != nil {
 		return err
 	}
 	if dir, err := os.Open(parent); err == nil {
@@ -826,4 +826,17 @@ func reservedPathName(name string) bool {
 		return base[3] >= '1' && base[3] <= '9'
 	}
 	return false
+}
+
+// renameWithRetry lets a concurrent reader close its handle on Windows, where
+// rename cannot replace a file that is currently open. Unix succeeds first try.
+func renameWithRetry(src, dst string) error {
+	var err error
+	for i := 0; i < 200; i++ {
+		if err = os.Rename(src, dst); err == nil {
+			return nil
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	return err
 }

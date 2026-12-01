@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -40,7 +41,7 @@ func TestLocalProjectLayoutAndScopedRoot(t *testing.T) {
 		if err != nil || !info.IsDir() {
 			t.Fatalf("%s missing: %v", dir, err)
 		}
-		if info.Mode().Perm() != 0o700 {
+		if runtime.GOOS != "windows" && info.Mode().Perm() != 0o700 {
 			t.Fatalf("%s mode = %o, want 0700", dir, info.Mode().Perm())
 		}
 	}
