@@ -141,6 +141,9 @@ func releaseAssetURL(doc releaseDoc, name string) (string, bool) {
 
 func httpGet(rawURL string) (*http.Response, []byte, error) {
 	target := rewriteDownloadURL(rawURL)
+	if err := selfupdate.ValidateDownloadURL(target); err != nil {
+		return nil, nil, err
+	}
 	client := &http.Client{Timeout: 15 * time.Minute}
 	req, err := http.NewRequest(http.MethodGet, target, nil)
 	if err != nil {
@@ -173,6 +176,9 @@ func fetch(url string) ([]byte, error) {
 // RAM.
 func downloadToFile(rawURL, dst string, maxBytes int64) (int64, error) {
 	target := rewriteDownloadURL(rawURL)
+	if err := selfupdate.ValidateDownloadURL(target); err != nil {
+		return 0, err
+	}
 	client := &http.Client{Timeout: 30 * time.Minute}
 	req, err := http.NewRequest(http.MethodGet, target, nil)
 	if err != nil {
