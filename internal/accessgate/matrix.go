@@ -342,6 +342,16 @@ var rules = []Rule{
 	// model-configure one.
 	route(http.MethodPut, "/v1/settings/providers/{id}/credential", ModeKey, access.KeySecretWrite),
 
+	// --- settings: self-update ------------------------------------------------
+	// Local product only: the host wires the update service for `keel start`
+	// and local-only serve; a multi-tenant deployment answers 501. The manage
+	// key replaces the running binary, so a read key never authorizes it.
+	route(http.MethodGet, "/v1/settings/update", ModeKey, access.KeyUpdateRead),
+	route(http.MethodGet, "/v1/settings/update/progress", ModeKey, access.KeyUpdateRead),
+	route(http.MethodPost, "/v1/settings/update/check", ModeKey, access.KeyUpdateRead),
+	route(http.MethodPost, "/v1/settings/update/apply", ModeKey, access.KeyUpdateManage),
+	route(http.MethodPut, "/v1/settings/update/settings", ModeKey, access.KeyUpdateManage),
+
 	// --- settings: skills ----------------------------------------------------
 	route(http.MethodGet, "/v1/settings/skills", ModeKey, access.KeySkillRead),
 	route(http.MethodPost, "/v1/settings/skills", ModeKey, access.KeySkillManage),

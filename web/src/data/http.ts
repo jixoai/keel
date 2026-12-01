@@ -71,6 +71,7 @@ import type {
   WireEvent,
 } from "./contract";
 import { parseQueueFacts } from "./queue";
+import { parseUpdateStatus, type UpdateStatus } from "./update";
 import { parseCommandCatalog } from "./commands";
 import type {
   BoardActorsPage,
@@ -1423,6 +1424,38 @@ export class KeelHttp implements SettingsApi, BoardApi {
     const response = await this.request(`/v1/settings/models${query}`, { method: "DELETE" });
     const body = asRecord(await response.json());
     return { revision: numberOr(body.revision, 0), source: "deployment" };
+  }
+
+  // ---- self-update (Settings → About → 更新) ------------------------------
+
+  /** `GET /v1/settings/update` — the local install's current update snapshot. */
+  async updateStatus(): Promise<UpdateStatus> {
+    const response = await this.request("/v1/settings/update");
+    return parseUpdateStatus(await response.json());
+  }
+
+  /** `POST /v1/settings/update/check` — discover the latest release. */
+  async checkUpdate(): Promise<UpdateStatus> {
+    const response = await this.request("/v1/settings/update/check", { method: "POST" });
+    return parseUpdateStatus(await response.json());
+  }
+
+  /** `POST /v1/settings/update/apply` — download, verify, replace and request
+   * a relaunch. The request may drop when the host exits to restart; a client
+   * should still read the last progress snapshot. */
+  async applyUpdate(): Promise<UpdateStatus> {
+    const response = await this.request("/v1/settings/update/apply", { method: "POST" });
+    return parseUpdateStatus(await response.json());
+  }
+
+  /** `PUT /v1/settings/update/settings` — persist the mirror/manifest. */
+  async saveUpdateSettings(settings: { mirrorUrl?: string; manifestUrl?: string }): Promise<UpdateStatus> {
+    const response = await this.request("/v1/settings/update/settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(settings),
+    });
+    return parseUpdateStatus(await response.json());
   }
 
   /** `POST /v1/sessions/{id}/retry {turnId}` — the server re-asks the input the

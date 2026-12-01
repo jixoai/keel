@@ -64,6 +64,7 @@ import (
 	"github.com/jixoai/keel/internal/pluginstore/storeadapter"
 	"github.com/jixoai/keel/internal/provider"
 	"github.com/jixoai/keel/internal/quota"
+	"github.com/jixoai/keel/internal/selfupdate"
 	"github.com/jixoai/keel/internal/servicehost"
 	"github.com/jixoai/keel/internal/sessionbinding"
 	"github.com/jixoai/keel/internal/sessionpolicy"
@@ -129,6 +130,13 @@ type serveOptions struct {
 	// OnReady is called once the project listener is bound and serving. A
 	// daemon reports the project Running only after this callback.
 	OnReady func()
+	// UpdatesEnabled mounts the local self-update settings surface. It is set
+	// by `keel start` and `keel serve`, never by the daemon (a supervised child
+	// must not replace and relaunch the daemon's binary behind it).
+	UpdatesEnabled bool
+	// Updates is the manager runServe builds for the local product. It is
+	// carried to newProductLayer; nil leaves /v1/settings/update at 501.
+	Updates *selfupdate.Manager
 	WebDir  string
 	CASDir  string
 	// OARJournalDir is the directory of the OAR record journals
@@ -1324,6 +1332,26 @@ func runServe(parent context.Context, opts serveOptions) error {
 		}
 	}
 
+	// Local self-update: only a local product may replace the binary it runs
+	// from. The manager serializes check/apply and its relaunch callback joins
+	// the serve drain below, so the helper starts the new binary after this
+	// process exits.
+	restartRequested := make(chan struct{}, 1)
+	if opts.UpdatesEnabled && opts.AuthMode.usesLocalAdmin() {
+		opts.Updates = selfupdate.NewManager(selfupdate.Options{
+			CurrentVersion:  version,
+			Home:            keelHome(),
+			AssetStem:       updateAssetStem,
+			RequestRelaunch: true,
+			RelaunchArgs:    os.Args[1:],
+			OnRelaunch: func() {
+				select {
+				case restartRequested <- struct{}{}:
+				default:
+				}
+			},
+		})
+	}
 	product, err := newProductLayer(ctx, st, kern, admissionEdge, placementGate, rt, hooks, runControl, partials, taskLog, opts, secretBox, secretReason,
 		accessBridge, mcpApps, mcpAppsSandboxOrigin, hostTheme, edge, uploadLimit, mcpMetrics, mrtr,
 		newManualCompactor(rt.Binding(), st, kern, log), sessionPolicies, boardSurface, log)
@@ -1518,7 +1546,12 @@ func runServe(parent context.Context, opts serveOptions) error {
 		opts.OnReady()
 	}
 
-	<-ctx.Done()
+	select {
+	case <-ctx.Done():
+	case <-restartRequested:
+		log.Info("update installed; restarting after drain")
+		cancel()
+	}
 	// Drain: stop claiming immediately, wake SSE streams, give them a bounded
 	// window to close before shutting the listener down.
 	drainer.Begin()
@@ -2254,7 +2287,10 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 		},
 		// The skill settings surface and the session-local completion sources:
 		// both read services the tools already use, never a second copy.
-		Skills:       opts.Skills,
+		Skills: opts.Skills,
+		// The local self-update state machine (nil on a multi-tenant or daemon
+		// deployment: /v1/settings/update answers 501).
+		Updates:      opts.Updates,
 		SessionFiles: opts.FileService,
 		SessionTasks: taskLog,
 		// Bounded transcript search/export (W12 `keel.session-query`). The

@@ -67,6 +67,12 @@ const (
 	// deployment surface.
 	KeyAppRead = "app.read"
 
+	// Self-update (the local product's Settings → About → 更新 surface). The
+	// manage key replaces the running binary, so it is critical and tenant
+	// scope only.
+	KeyUpdateRead   = "update.read"
+	KeyUpdateManage = "update.manage"
+
 	// Files (tenant blob storage). Files have no ReBAC tuples of their own; the
 	// key is tenant-scoped and the blob store carries the tenant predicate.
 	KeyFileRead  = "file.read"
@@ -275,6 +281,11 @@ var keyCatalog = []KeySpec{
 
 	// Application discovery and quota.
 	key(KeyAppRead, "Read application capabilities", RiskNormal, RelationNone, tenantScopes...),
+
+	// Self-update. The read half polls status/progress; the manage half replaces
+	// the installed binary and changes the mirror/manifest.
+	key(KeyUpdateRead, "Read update status", RiskNormal, RelationNone, tenantScopes...),
+	key(KeyUpdateManage, "Install updates and change update settings", RiskCritical, RelationNone, tenantScopes...),
 
 	// Files (tenant blob storage).
 	key(KeyFileRead, "Read files", RiskNormal, RelationNone, tenantScopes...),

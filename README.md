@@ -43,20 +43,63 @@ chmod +x keel
 
 ## 升级（无需签名）
 
+两种入口共用同一套 `internal/selfupdate` 实现（清单解析、镜像改写、SHA-256、
+原子替换、macOS 重签名、重启）：
+
+- **界面**：设置 → 关于 →「更新」。显示当前/最新版本、Release notes、镜像地址、
+  下载进度与错误；`下载并安装` 校验通过后替换二进制并在 macOS 重新 ad-hoc 签名，
+  然后请求应用重启。安装成功但窗口没有自动回来时，手动重新打开 Keel 即可。
+- **命令行**：
+
 ```bash
-./keel update --check   # 只检查是否有新版本
-./keel update           # 下载 → SHA-256 校验 → 原子替换
+./keel update --check            # 只检查是否有新版本
+./keel update                    # 下载 → SHA-256 校验 → 原子替换
+./keel update --mirror https://gh-proxy.com
 ```
 
-更新读取 GitHub Release 发布页（不走有 60 次/时限制的 API），按当前产物变体
-（`keel` / `keel-full` / `keel-lite`）选择同名资产，用同版本 `SHA256SUMS.txt`
-校验后替换。`KEEL_DOWNLOAD_MIRROR` / `KEEL_GH_PROXY` 同样作用于更新下载。
+默认读取 GitHub Release 发布页（不走有 60 次/时限制的 API），按当前构建的变体
+资产名 `<stem>-<version>-<os>-<arch>` 选包（`stem` 为 `keel`、`keel-full` 或
+`keel-lite`；更新器优先用 `AssetStem` 选项，其次识别运行中的可执行文件名），
+从同一个 `SHA256SUMS.txt` 校验后替换。更新 thin 包不会把 full/lite 换成别的变体；
+`KEEL_UPDATE_MIRROR` / `KEEL_DOWNLOAD_MIRROR` / `KEEL_GH_PROXY` 同时作用于更新和
+thin 运行时的 PostgreSQL 下载。
 不需要 Apple 公证或 Windows 代码签名：macOS `.app` 内替换后重新 ad-hoc 签名，
 Windows 由退出后的小助手换掉运行中的 exe 再启动。`--force` 重装同版本，
-`--manifest URL` 指向自建发布；`KEEL_UPDATE_MANIFEST` 可设默认值。
+`--manifest URL` 指向自建发布。
+
+### 镜像与自定义清单
+
+优先级：命令行显式参数 > `$KEEL_HOME/update.json` > 环境变量 > 默认 Release 页。
+镜像环境变量按顺序取第一个非空值：`KEEL_UPDATE_MIRROR`、`KEEL_DOWNLOAD_MIRROR`、
+`KEEL_GH_PROXY`；后两个与 thin 运行时的 PostgreSQL 下载器同名，一个设置同时加速
+产品更新和运行时下载。
+
+- 前缀镜像（gh-proxy 约定）：`https://gh-proxy.com` → 请求
+  `https://gh-proxy.com/https://github.com/...`；
+- 模板镜像：`https://proxy.example/fetch?url={url}`，`{url}` 会被 URL 转义；
+- 只改写 GitHub 主机（`github.com`、`api.github.com`、`codeload.github.com`、
+  `objects.githubusercontent.com`、`raw.githubusercontent.com`）；自建清单/发布
+  服务器的 URL 原样直连；
+- 清单和每一个资产请求都会按同一规则改写；
+- 除 loopback（`localhost`/`127.0.0.1`/`::1`）外只接受 HTTPS；错误信息不打印
+  URL 的 userinfo 或 query；
+- 设置文件是 `$KEEL_HOME/update.json`（`{"mirrorUrl":"...","manifestUrl":"..."}`，
+  0600）。界面里的「镜像与自定义清单」保存后立即生效；
+- HTTP API：`GET /v1/settings/update`、`GET /v1/settings/update/progress`、
+  `POST /v1/settings/update/check`、`POST /v1/settings/update/apply`、
+  `PUT /v1/settings/update/settings`，由 `update.read` / `update.manage` 权限门保护。
+
 Windows 安装版未进 PATH 时用 `%LOCALAPPDATA%\Keel\keel.exe update`。
 
 > v0.3.1 及更早的二进制没有 `update` 子命令，第一次升级需要手动下载；从 0.4.0 起可用。
+
+### NSH 原生更新的边界
+
+`web/src/data/update-nsh.ts` 只有在**原生 NSH 宿主且该 app 的 `nsh.json` 声明了
+`updater`** 时才动态加载 `nsh/updater`（`nsh/desktop` 的 `isAvailable` 为真）；
+其他情况一律回退到 Keel 自己的更新 API。当前桌面端是 Go `.app`，不是 NSH 打包的
+应用，所以 `nsh/updater` 不能替换它，也不支持运行时镜像/代理；Keel 的镜像能力在
+Go 更新器里完成。只有将来发布 NSH 打包版本时，原生适配器才会接管签名清单与安装。
 
 ## 设计目标
 

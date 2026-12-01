@@ -157,7 +157,7 @@ test("TUI: 超管——统一叫超级管理员，概览显示全部能力", asy
   const screen = view.texts().join("\n");
   expect(screen).toContain("超级管理员");
   expect(screen).not.toContain("部署管理员");
-  expect(screen).toContain("全部能力（56 项）");
+  expect(screen).toContain("全部能力（58 项）");
   expect(screen).toContain("身份由部署决定");
   expect(view.shows("id:account-add-group-head")).toBe(false);
 });

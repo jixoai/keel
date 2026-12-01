@@ -96,6 +96,7 @@ func runStartCmd(args []string, stdout, stderr io.Writer) int {
 	}
 
 	opts := defaultServeOptions()
+	opts.UpdatesEnabled = true
 	depth, children, err := envSubagentOptions()
 	if err != nil {
 		fmt.Fprintf(stderr, "keel start: %v\n", err)

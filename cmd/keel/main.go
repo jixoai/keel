@@ -109,7 +109,7 @@ Usage:
   keel admin <cmd>       Provision tenants, API keys and quotas (operator)
   keel db <cmd>          Manage the local development PostgreSQL 18 cluster
                          (start|stop|status|dsn|env|reset)
-  keel update [flags]    Self-update from GitHub releases (--check|--force|--manifest)
+  keel update [flags]    Self-update from GitHub releases (--check|--force|--manifest|--mirror)
   keel doctor [flags]    Diagnose configuration and build artifacts
   keel version           Print version and build information
 
@@ -135,6 +135,13 @@ Environment (serve, daemon; operational only):
   KEEL_SKILLS_ROOTS        OS path list of skill roots (PI-compatible)
   KEEL_SKILLS_ROOT         managed skill library root (default $KEEL_HOME/skills)
   KEEL_SKILLS_SOURCE_ROOT  managed subscription root (default $KEEL_SKILLS_ROOT/sources)
+
+Environment (update):
+  KEEL_UPDATE_MANIFEST     release page / custom manifest (persisted update.json wins)
+  KEEL_UPDATE_MIRROR       gh-proxy prefix or {url} template for GitHub URLs
+  KEEL_DOWNLOAD_MIRROR     alias for the thin runtime downloader and updater
+  KEEL_GH_PROXY            alias for KEEL_DOWNLOAD_MIRROR
+  KEEL_HOME                install state dir (update.json, runtime, data)
 
 Environment (tui, bot, team-bot, model, skills):
   KEEL_TUI_BIN             path to the NSH TUI binary
@@ -349,6 +356,7 @@ func runServeCmd(args []string, stdout, stderr io.Writer) int {
 		return serveExitCode(err)
 	}
 	opts := defaultServeOptions()
+	opts.UpdatesEnabled = true
 	opts, err = applyProjectConfig(opts, project)
 	if err != nil {
 		fmt.Fprintf(stderr, "keel serve: %v\n", err)
