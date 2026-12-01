@@ -372,6 +372,7 @@ var rules = []Rule{
 	route(http.MethodPost, "/v1/plugins/{id}/enable", ModeKey, access.KeyPluginLifecycleEnable),
 	route(http.MethodPost, "/v1/plugins/{id}/disable", ModeKey, access.KeyPluginLifecycleDisable),
 	route(http.MethodPost, "/v1/plugins/{id}/uninstall", ModeKey, access.KeyPluginLifecycleUninstall),
+	route(http.MethodPost, "/v1/plugins/{id}/purge-data", ModeKey, access.KeyPluginLifecycleUninstall),
 	// An update replaces the installed code; the install authority is the closest
 	// registry key (there is no coarse plugin.write).
 	route(http.MethodPost, "/v1/plugins/{id}/update", ModeKey, access.KeyPluginLifecycleInstall),
