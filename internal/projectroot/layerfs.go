@@ -2,6 +2,7 @@ package projectroot
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -99,8 +100,11 @@ func (p *LayerFSProject) ID() string { return p.id }
 func (p *LayerFSProject) Kind() RootKind { return RootLayerFS }
 
 func (p *LayerFSProject) Capabilities() Capabilities {
-	return Capabilities{Kind: RootLayerFS, AtomicReplace: true, Quota: true, List: true, Remove: true}
+	return Capabilities{Kind: RootLayerFS, AtomicReplace: true, Quota: true, List: true, Remove: true, AtomicImport: true}
 }
+
+// AtomicImport reports the two-phase pointer import.
+func (p *LayerFSProject) AtomicImport() bool { return true }
 
 func (p *LayerFSProject) quota(pluginID string) Quota {
 	if p.quotaFor != nil {
@@ -141,7 +145,19 @@ func (p *LayerFSProject) Export(ctx context.Context, w io.Writer, opts ExportOpt
 }
 
 func (p *LayerFSProject) Import(ctx context.Context, r io.Reader) error {
-	return p.namespace.Import(ctx, r)
+	err := p.namespace.ImportWithOptions(ctx, r, mutable.ImportOptions{
+		Limits: func(pluginID string) mutable.ImportLimits {
+			quota := p.quota(pluginID)
+			return mutable.ImportLimits{Bytes: quota.Bytes, Entries: int64(quota.Entries)}
+		},
+	})
+	if errors.Is(err, mutable.ErrQuota) {
+		return fmt.Errorf("%w: %v", ErrQuota, err)
+	}
+	if errors.Is(err, mutable.ErrInvalid) {
+		return fmt.Errorf("%w: %v", ErrInvalidPath, err)
+	}
+	return err
 }
 
 func (p *LayerFSProject) PurgePlugin(ctx context.Context, pluginID string) error {

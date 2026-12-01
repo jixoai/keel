@@ -2,7 +2,9 @@ package projectroot
 
 import (
 	"archive/tar"
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -82,8 +84,12 @@ func (p *LocalProject) ID() string { return p.id }
 func (p *LocalProject) Kind() RootKind { return RootLocal }
 
 func (p *LocalProject) Capabilities() Capabilities {
-	return Capabilities{Kind: RootLocal, AtomicReplace: true, Quota: true, List: true, Remove: true}
+	return Capabilities{Kind: RootLocal, AtomicReplace: true, Quota: true, List: true, Remove: true, AtomicImport: true}
 }
+
+// AtomicImport reports the staged import: roots are swapped only after every
+// entry, manifest and quota check passed.
+func (p *LocalProject) AtomicImport() bool { return true }
 
 func (p *LocalProject) quota(pluginID string) Quota {
 	if p.quotaFor != nil {
@@ -173,8 +179,27 @@ func (p *LocalProject) Export(ctx context.Context, w io.Writer, opts ExportOptio
 // Import restores a tar produced by Export. Only plugins/<id>/data/** and
 // plugins/<id>/migrations/manifest.json are accepted; cache and any path that
 // escapes the product namespace are refused.
+//
+// The import is staged under the product namespace and published only after
+// every entry parsed, every path/type/manifest validated and every plugin's
+// quota checked. A failure before publish leaves the previous roots untouched;
+// a failure during publish rolls back the roots already swapped.
 func (p *LocalProject) Import(ctx context.Context, r io.Reader) error {
-	roots := make(map[string]ScopedRoot)
+	staging, err := os.MkdirTemp(p.base, ".import-*")
+	if err != nil {
+		return fmt.Errorf("projectroot: create import staging: %w", err)
+	}
+	defer os.RemoveAll(staging)
+	if err := os.Chmod(staging, 0o700); err != nil {
+		return err
+	}
+	type stagedPlugin struct {
+		id      string
+		dir     string
+		bytes   int64
+		entries int64
+	}
+	staged := make(map[string]*stagedPlugin)
 	tr := tar.NewReader(r)
 	for {
 		if err := ctx.Err(); err != nil {
@@ -182,7 +207,7 @@ func (p *LocalProject) Import(ctx context.Context, r io.Reader) error {
 		}
 		header, err := tr.Next()
 		if err == io.EOF {
-			return nil
+			break
 		}
 		if err != nil {
 			return fmt.Errorf("projectroot: read import: %w", err)
@@ -209,35 +234,154 @@ func (p *LocalProject) Import(ctx context.Context, r io.Reader) error {
 		if !underData(rel) && rel != path.Join(metadataDirName, manifestName) {
 			return fmt.Errorf("%w: import entry %q is not data/ or the migration manifest", ErrInvalidPath, header.Name)
 		}
-		root, ok := roots[pluginID]
+		plugin, ok := staged[pluginID]
 		if !ok {
-			root, err = p.PluginDataRoot(ctx, pluginID)
-			if err != nil {
+			dir := filepath.Join(staging, pluginID)
+			if err := ensurePrivateDir(dir); err != nil {
 				return err
 			}
-			roots[pluginID] = root
+			plugin = &stagedPlugin{id: pluginID, dir: dir}
+			staged[pluginID] = plugin
+		}
+		target := filepath.Join(plugin.dir, filepath.FromSlash(rel))
+		if !IsInside(plugin.dir, target) {
+			return ErrCrossPlugin
 		}
 		switch header.Typeflag {
 		case tar.TypeDir:
-			// Directories are implied by their files; an empty exported directory
-			// is recreated by the layout ensure of PluginDataRoot.
-			continue
+			if err := ensurePrivateDir(target); err != nil {
+				return err
+			}
 		case tar.TypeReg:
 			data, err := io.ReadAll(tr)
 			if err != nil {
 				return fmt.Errorf("projectroot: read import entry %q: %w", header.Name, err)
 			}
+			if rel == path.Join(metadataDirName, manifestName) {
+				if err := validateImportManifest(data); err != nil {
+					return fmt.Errorf("projectroot: import %q: %w", header.Name, err)
+				}
+			}
+			if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
+				return err
+			}
 			mode := os.FileMode(header.Mode) & 0o777
 			if mode == 0 {
 				mode = 0o600
 			}
-			if err := root.Replace(ctx, rel, data, mode); err != nil {
-				return fmt.Errorf("projectroot: import %q: %w", header.Name, err)
+			if err := os.WriteFile(target, data, mode); err != nil {
+				return fmt.Errorf("projectroot: stage import entry %q: %w", header.Name, err)
+			}
+			if underData(rel) {
+				plugin.entries++
+				plugin.bytes += int64(len(data))
 			}
 		default:
 			return fmt.Errorf("%w: import entry %q is not a regular file", ErrInvalidPath, header.Name)
 		}
 	}
+	if len(staged) == 0 {
+		return nil
+	}
+	// Quota and layout are validated before any visible root changes.
+	ids := make([]string, 0, len(staged))
+	for id, plugin := range staged {
+		quota := p.quota(id)
+		if quota.Bytes > 0 && plugin.bytes > quota.Bytes {
+			return fmt.Errorf("%w: import for %s is %d bytes (limit %d)", ErrQuota, id, plugin.bytes, quota.Bytes)
+		}
+		if quota.Entries > 0 && plugin.entries > int64(quota.Entries) {
+			return fmt.Errorf("%w: import for %s has %d entries (limit %d)", ErrQuota, id, plugin.entries, quota.Entries)
+		}
+		for _, dir := range []string{"data", "cache", metadataDirName} {
+			if err := ensurePrivateDir(filepath.Join(plugin.dir, dir)); err != nil {
+				return err
+			}
+		}
+		manifest := filepath.Join(plugin.dir, metadataDirName, manifestName)
+		if _, err := os.Stat(manifest); errorsIsNotExist(err) {
+			if err := writeAtomic(manifest, []byte(defaultManifest), 0o600); err != nil {
+				return err
+			}
+		}
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	pluginsDir := filepath.Join(p.base, "plugins")
+	if err := ensurePrivateDir(pluginsDir); err != nil {
+		return err
+	}
+	type published struct {
+		id     string
+		root   string
+		backup string
+	}
+	done := make([]published, 0, len(ids))
+	rollback := func() {
+		for i := len(done) - 1; i >= 0; i-- {
+			_ = os.RemoveAll(done[i].root)
+			if done[i].backup != "" {
+				_ = os.Rename(done[i].backup, done[i].root)
+			}
+		}
+	}
+	for _, id := range ids {
+		if err := ctx.Err(); err != nil {
+			rollback()
+			return err
+		}
+		plugin := staged[id]
+		root := filepath.Join(pluginsDir, id)
+		backup := ""
+		if info, err := os.Lstat(root); err == nil {
+			if info.Mode()&os.ModeSymlink != 0 {
+				rollback()
+				return fmt.Errorf("%w: %s", ErrSymlink, root)
+			}
+			backup = filepath.Join(staging, ".backup-"+id)
+			if err := os.Rename(root, backup); err != nil {
+				rollback()
+				return fmt.Errorf("projectroot: stage previous root %s: %w", id, err)
+			}
+		} else if !errorsIsNotExist(err) {
+			rollback()
+			return err
+		}
+		if err := os.Rename(plugin.dir, root); err != nil {
+			if backup != "" {
+				_ = os.Rename(backup, root)
+			}
+			rollback()
+			return fmt.Errorf("projectroot: publish import root %s: %w", id, err)
+		}
+		done = append(done, published{id: id, root: root, backup: backup})
+	}
+	return nil
+}
+
+// validateImportManifest requires a JSON object with a non-negative numeric
+// schemaVersion. The host does not run migrations, but it refuses a manifest a
+// plugin could not read back.
+func validateImportManifest(raw []byte) error {
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	var document map[string]any
+	if err := decoder.Decode(&document); err != nil {
+		return fmt.Errorf("%w: migration manifest is not a JSON object", ErrInvalidPath)
+	}
+	value, ok := document["schemaVersion"]
+	if !ok {
+		return fmt.Errorf("%w: migration manifest has no schemaVersion", ErrInvalidPath)
+	}
+	number, ok := value.(json.Number)
+	if !ok {
+		return fmt.Errorf("%w: migration manifest schemaVersion is not a number", ErrInvalidPath)
+	}
+	version, err := number.Int64()
+	if err != nil || version < 0 {
+		return fmt.Errorf("%w: migration manifest schemaVersion must be a non-negative integer", ErrInvalidPath)
+	}
+	return nil
 }
 
 // PurgePlugin deletes one plugin root. It is the explicit purge; uninstall

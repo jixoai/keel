@@ -803,6 +803,7 @@ func (l *SidecarLoader) environment(pkg pluginpkg.Package, manifest *pluginpkg.M
 		base = withoutEnvNames(base, map[string]string{
 			projectroot.EnvDataRoot:       "",
 			projectroot.EnvDataRootMarker: "",
+			projectroot.EnvDataRootToken:  "",
 			projectroot.EnvDataRootURL:    "",
 		})
 	}
@@ -820,6 +821,7 @@ func (l *SidecarLoader) environment(pkg pluginpkg.Package, manifest *pluginpkg.M
 		env = append(env,
 			projectroot.EnvDataRoot+"="+dataRoot.Path,
 			projectroot.EnvDataRootMarker+"="+dataRoot.Marker,
+			projectroot.EnvDataRootToken+"="+dataRoot.Token,
 		)
 		if dataRoot.URL != "" {
 			env = append(env, projectroot.EnvDataRootURL+"="+dataRoot.URL)

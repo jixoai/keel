@@ -24,8 +24,13 @@ const (
 	// EnvDataRootMarker proves the directory was allocated by this host for
 	// this plugin. It is per process and never written to disk.
 	EnvDataRootMarker = "KEEL_PLUGIN_DATA_ROOT_MARKER"
+	// EnvDataRootToken is the per-plugin bearer secret the sidecar presents to
+	// the guard with every path request. It is distinct from the marker and is
+	// never logged.
+	EnvDataRootToken = "KEEL_PLUGIN_DATA_ROOT_TOKEN"
 	// EnvDataRootURL is the loopback path-validation endpoint. Every request
-	// carries the marker; the host refuses a path outside that plugin's root.
+	// carries the marker and token; the host refuses a path outside that
+	// plugin's root.
 	EnvDataRootURL = "KEEL_PLUGIN_DATA_ROOT_URL"
 	// GuardPath is the path-validation endpoint.
 	GuardPath = "/v1/project-root/resolve"
@@ -35,6 +40,7 @@ const (
 type SidecarDataRoot struct {
 	Path   string
 	Marker string
+	Token  string
 	URL    string
 }
 
@@ -59,6 +65,7 @@ type Host struct {
 
 	mu       sync.Mutex
 	markers  map[string]string // marker -> plugin id
+	tokens   map[string]string // plugin id -> bearer token
 	byPlugin map[string]string // plugin id -> marker
 	endpoint string
 	secret   string
@@ -78,6 +85,7 @@ func NewHost(opts HostOptions) (*Host, error) {
 		requirements: opts.Requirements,
 		random:       random,
 		markers:      make(map[string]string),
+		tokens:       make(map[string]string),
 		byPlugin:     make(map[string]string),
 	}, nil
 }
@@ -132,6 +140,7 @@ func (h *Host) Purge(ctx context.Context, pluginID string) error {
 		delete(h.markers, marker)
 		delete(h.byPlugin, pluginID)
 	}
+	delete(h.tokens, pluginID)
 	h.mu.Unlock()
 	return nil
 }
@@ -177,39 +186,56 @@ func (h *Host) Sidecar(ctx context.Context, pluginID string) (SidecarDataRoot, e
 	if !ok {
 		return SidecarDataRoot{}, fmt.Errorf("%w: sidecar data roots require a local-path backend", ErrCapability)
 	}
-	marker, err := h.marker(pluginID)
+	marker, token, err := h.credentials(pluginID)
 	if err != nil {
 		return SidecarDataRoot{}, err
 	}
 	h.mu.Lock()
 	endpoint := h.endpoint
 	h.mu.Unlock()
-	return SidecarDataRoot{Path: locator.LocalPath(), Marker: marker, URL: endpoint}, nil
+	return SidecarDataRoot{Path: locator.LocalPath(), Marker: marker, Token: token, URL: endpoint}, nil
 }
 
-func (h *Host) marker(pluginID string) (string, error) {
+func (h *Host) credentials(pluginID string) (string, string, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if marker, ok := h.byPlugin[pluginID]; ok {
-		return marker, nil
+		return marker, h.tokens[pluginID], nil
 	}
-	buffer := make([]byte, 32)
-	if _, err := io.ReadFull(h.random, buffer); err != nil {
-		return "", fmt.Errorf("projectroot: generate data-root marker: %w", err)
+	marker, err := newSecret(h.random)
+	if err != nil {
+		return "", "", fmt.Errorf("projectroot: generate data-root marker: %w", err)
 	}
-	marker := hex.EncodeToString(buffer)
+	token, err := newSecret(h.random)
+	if err != nil {
+		return "", "", fmt.Errorf("projectroot: generate data-root token: %w", err)
+	}
 	h.markers[marker] = pluginID
 	h.byPlugin[pluginID] = marker
-	return marker, nil
+	h.tokens[pluginID] = token
+	return marker, token, nil
 }
 
-// Resolve validates one sidecar path request against the marker's plugin root
-// and returns the absolute path. It never accepts a plugin id from the caller.
-func (h *Host) Resolve(ctx context.Context, marker, rel string) (string, error) {
+func newSecret(random io.Reader) (string, error) {
+	buffer := make([]byte, 32)
+	if _, err := io.ReadFull(random, buffer); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(buffer), nil
+}
+
+// Resolve validates one sidecar path request against the marker and token of
+// its plugin root and returns the absolute path. It never accepts a plugin id
+// from the caller and never logs either credential.
+func (h *Host) Resolve(ctx context.Context, marker, token, rel string) (string, error) {
 	h.mu.Lock()
 	pluginID, ok := h.markers[marker]
+	expected := ""
+	if ok {
+		expected = h.tokens[pluginID]
+	}
 	h.mu.Unlock()
-	if !ok {
+	if !ok || subtle.ConstantTimeCompare([]byte(token), []byte(expected)) != 1 {
 		return "", ErrUnauthorized
 	}
 	root, err := h.Allocate(ctx, pluginID)
@@ -248,13 +274,14 @@ func (h *Host) Handler() http.Handler {
 		}
 		var request struct {
 			Marker string `json:"marker"`
+			Token  string `json:"token"`
 			Path   string `json:"path"`
 		}
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10)).Decode(&request); err != nil {
 			writeGuardError(w, http.StatusBadRequest, "malformed request")
 			return
 		}
-		resolved, err := h.Resolve(r.Context(), request.Marker, request.Path)
+		resolved, err := h.Resolve(r.Context(), request.Marker, request.Token, request.Path)
 		if err != nil {
 			status := http.StatusForbidden
 			if errors.Is(err, ErrInvalidPath) || errors.Is(err, ErrCrossPlugin) {

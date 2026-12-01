@@ -244,37 +244,48 @@ func TestHostAllocationSidecarAndGuard(t *testing.T) {
 	if sidecar.Path != want {
 		t.Fatalf("sidecar path = %q, want %q", sidecar.Path, want)
 	}
-	if sidecar.Marker == "" {
-		t.Fatal("sidecar marker is empty")
+	if sidecar.Marker == "" || sidecar.Token == "" {
+		t.Fatalf("sidecar credentials = %+v", sidecar)
 	}
 	other, err := host.Sidecar(ctx, "vendor.two")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if other.Marker == sidecar.Marker {
-		t.Fatal("two plugins received the same sidecar marker")
+	if other.Marker == sidecar.Marker || other.Token == sidecar.Token {
+		t.Fatal("two plugins received shared sidecar credentials")
 	}
-	if _, err := host.Resolve(ctx, "wrong-marker", "data/x.txt"); !errors.Is(err, ErrUnauthorized) {
+	if _, err := host.Resolve(ctx, "wrong-marker", sidecar.Token, "data/x.txt"); !errors.Is(err, ErrUnauthorized) {
 		t.Fatalf("wrong marker = %v", err)
 	}
-	resolved, err := host.Resolve(ctx, sidecar.Marker, "data/new.txt")
+	if _, err := host.Resolve(ctx, sidecar.Marker, "wrong-token", "data/x.txt"); !errors.Is(err, ErrUnauthorized) {
+		t.Fatalf("wrong token = %v", err)
+	}
+	resolved, err := host.Resolve(ctx, sidecar.Marker, sidecar.Token, "data/new.txt")
 	if err != nil || !strings.HasPrefix(resolved, want) {
 		t.Fatalf("resolve = %q err=%v", resolved, err)
 	}
-	if _, err := host.Resolve(ctx, sidecar.Marker, "../vendor.two/data/x.txt"); !errors.Is(err, ErrCrossPlugin) {
+	if _, err := host.Resolve(ctx, sidecar.Marker, sidecar.Token, "../vendor.two/data/x.txt"); !errors.Is(err, ErrCrossPlugin) {
 		t.Fatalf("cross-plugin resolve = %v", err)
 	}
 
-	// The guard handler is the HTTP form of Resolve; it never echoes the marker.
+	// The guard handler is the HTTP form of Resolve; it never echoes either
+	// credential.
 	request := httptest.NewRequest("POST", GuardPath, strings.NewReader(
-		`{"marker":"`+sidecar.Marker+`","path":"data/new.txt"}`))
+		`{"marker":"`+sidecar.Marker+`","token":"`+sidecar.Token+`","path":"data/new.txt"}`))
 	response := httptest.NewRecorder()
 	host.Handler().ServeHTTP(response, request)
 	if response.Code != 200 {
 		t.Fatalf("guard status = %d body=%s", response.Code, response.Body.String())
 	}
-	if strings.Contains(response.Body.String(), sidecar.Marker) {
-		t.Fatal("guard echoed the marker")
+	if strings.Contains(response.Body.String(), sidecar.Marker) || strings.Contains(response.Body.String(), sidecar.Token) {
+		t.Fatal("guard echoed a sidecar credential")
+	}
+	forged := httptest.NewRequest("POST", GuardPath, strings.NewReader(
+		`{"marker":"`+sidecar.Marker+`","token":"forged","path":"data/new.txt"}`))
+	forgedResponse := httptest.NewRecorder()
+	host.Handler().ServeHTTP(forgedResponse, forged)
+	if forgedResponse.Code != 403 {
+		t.Fatalf("forged token guard status = %d", forgedResponse.Code)
 	}
 	account, err := host.Allocate(ctx, "vendor.atomic")
 	if err != nil || account == nil {

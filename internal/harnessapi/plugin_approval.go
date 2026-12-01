@@ -276,6 +276,10 @@ func pluginDecisionKey(kind string) (string, bool) {
 		return access.KeyPluginLifecycleDisable, true
 	case store.PluginActionUninstall:
 		return access.KeyPluginLifecycleUninstall, true
+	case store.PluginActionPurge:
+		// Deleting retained plugin data is the destructive half of uninstall and
+		// requires the same operator key.
+		return access.KeyPluginLifecycleUninstall, true
 	}
 	return access.KeyPluginInvoke, true
 }
@@ -415,6 +419,8 @@ func pluginApprovalPrompt(ask pluginApprovalAsk) string {
 		if ask.ContentHash != "" {
 			prompt += fmt.Sprintf("\nContent hash: %s", ask.ContentHash)
 		}
+	case store.PluginActionPurge:
+		prompt = fmt.Sprintf("Delete the retained project data of plugin %s? This permanently removes its files and cannot be undone.", label)
 	default:
 		prompt = fmt.Sprintf("Approve plugin %s of %s?", ask.Action, label)
 	}

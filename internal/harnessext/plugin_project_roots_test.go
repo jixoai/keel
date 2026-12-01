@@ -128,7 +128,12 @@ func TestSidecarEnvironmentCarriesOnlyItsOwnDataRoot(t *testing.T) {
 		t.Fatal(err)
 	}
 	loader := NewSidecarLoader(SidecarOptions{
-		BaseEnv:   []string{"PATH=/bin", projectroot.EnvDataRoot + "=/poisoned", "KEEL_PLUGIN_DATA_ROOT_MARKER=poisoned"},
+		BaseEnv: []string{
+			"PATH=/bin",
+			projectroot.EnvDataRoot + "=/poisoned",
+			"KEEL_PLUGIN_DATA_ROOT_MARKER=poisoned",
+			"KEEL_PLUGIN_DATA_ROOT_TOKEN=poisoned",
+		},
 		Logger:    testLogger(),
 		DataRoots: host,
 	})
@@ -147,8 +152,11 @@ func TestSidecarEnvironmentCarriesOnlyItsOwnDataRoot(t *testing.T) {
 	if values[projectroot.EnvDataRootMarker] != dataRoot.Marker {
 		t.Fatalf("marker env = %q, want %q", values[projectroot.EnvDataRootMarker], dataRoot.Marker)
 	}
-	if values["KEEL_PLUGIN_DATA_ROOT_MARKER"] == "poisoned" {
-		t.Fatal("the process environment shadowed the host marker")
+	if values[projectroot.EnvDataRootToken] != dataRoot.Token {
+		t.Fatalf("token env = %q, want the host token", values[projectroot.EnvDataRootToken])
+	}
+	if values["KEEL_PLUGIN_DATA_ROOT_MARKER"] == "poisoned" || values["KEEL_PLUGIN_DATA_ROOT_TOKEN"] == "poisoned" {
+		t.Fatal("the process environment shadowed host credentials")
 	}
 	if dataRoot.URL == "" {
 		t.Fatal("guard URL was not set on the host")

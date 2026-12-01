@@ -120,6 +120,17 @@ type serveOptions struct {
 	// ProjectProductRoot is the resolved product base directory; empty uses
 	// <project home>/.keel/products/<product>.
 	ProjectProductRoot string
+	// ProjectDataBackend selects the project data-root backend: local (default),
+	// layerfs or remote.
+	ProjectDataBackend string
+	// ProjectDataRoot is the effective product base directory (data_root, or the
+	// legacy product_root).
+	ProjectDataRoot string
+	// ProjectDataRemoteURL is the remote project-root server (remote backend).
+	ProjectDataRemoteURL string
+	// ProjectDataRemoteToken is the env-resolved bearer token for the remote
+	// backend. It is never stored or logged.
+	ProjectDataRemoteToken string
 	// Listener is a test/embedding seam: a pre-bound listener replaces the
 	// net.Listen on Addr, so a caller can learn the real port without a
 	// bind-close-rebind race. The server still owns and closes it.

@@ -55,6 +55,13 @@ type PluginManager interface {
 	Audit(ctx context.Context, tenantID *uuid.UUID, pluginID string, after int64, limit int) ([]store.PluginAuditEntry, error)
 }
 
+// PluginDataPurgeManager is the optional manager capability behind
+// POST /v1/plugins/{id}/purge-data: delete a retained root even when the
+// plugin row is gone.
+type PluginDataPurgeManager interface {
+	PurgePluginData(ctx context.Context, id string, audit harnessext.AuditContext) error
+}
+
 // PluginDataPurger is the optional manager capability behind `purge: true` on
 // uninstall. A manager without it preserves the data root (the safe default).
 type PluginDataPurger interface {
@@ -71,6 +78,7 @@ func (s *Server) pluginRoutes() {
 	s.mux.HandleFunc("POST /v1/plugins/{id}/enable", s.enablePlugin)
 	s.mux.HandleFunc("POST /v1/plugins/{id}/disable", s.disablePlugin)
 	s.mux.HandleFunc("POST /v1/plugins/{id}/uninstall", s.uninstallPlugin)
+	s.mux.HandleFunc("POST /v1/plugins/{id}/purge-data", s.purgePluginData)
 	s.mux.HandleFunc("POST /v1/plugins/{id}/update", s.updatePlugin)
 	s.pluginApprovalRoutes()
 	s.pluginBridgeRoutes()
@@ -267,6 +275,45 @@ func (s *Server) uninstallPlugin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"plugin": view})
+}
+
+// purgePluginDataRequest is POST /v1/plugins/{id}/purge-data. purge=true is
+// mandatory: the route never deletes retained data by omission.
+type purgePluginDataRequest struct {
+	Purge bool `json:"purge"`
+	pluginApprovalRequest
+}
+
+func (s *Server) purgePluginData(w http.ResponseWriter, r *http.Request) {
+	id, ok := s.pluginIDFrom(w, r)
+	if !ok {
+		return
+	}
+	var body purgePluginDataRequest
+	if r.ContentLength != 0 {
+		if err := decodeBody(w, r, s.cfg.MaxBody, &body); err != nil {
+			writeErr(w, http.StatusBadRequest, err)
+			return
+		}
+	}
+	if !body.Purge {
+		writeErr(w, http.StatusBadRequest, errors.New("purge=true is required to delete retained plugin data"))
+		return
+	}
+	manager, audit, ok := s.pluginWriteContext(w, r, s.pluginIDApprovalAsk(store.PluginActionPurge, id), body.pluginApprovalRequest)
+	if !ok {
+		return
+	}
+	purger, ok := manager.(PluginDataPurgeManager)
+	if !ok {
+		writeErr(w, http.StatusServiceUnavailable, errors.New("standalone plugin data purge is not available in this deployment"))
+		return
+	}
+	if err := purger.PurgePluginData(r.Context(), id, audit); err != nil {
+		s.writePluginError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"purged": true, "plugin": id})
 }
 
 // updatePluginRequest is the POST /v1/plugins/{id}/update body. An empty path

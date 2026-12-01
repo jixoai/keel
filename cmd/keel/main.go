@@ -463,6 +463,13 @@ func applyProjectConfig(opts serveOptions, project *deploymentconfig.Project) (s
 	opts.ProjectRoots = append([]string(nil), config.Project.Roots...)
 	opts.ProjectProduct = config.Project.Product
 	opts.ProjectProductRoot = config.Project.ProductRoot
+	opts.ProjectDataBackend = config.Project.DataBackend
+	opts.ProjectDataRoot = config.Project.DataRoot
+	if strings.TrimSpace(opts.ProjectDataRoot) == "" {
+		opts.ProjectDataRoot = config.Project.ProductRoot
+	}
+	opts.ProjectDataRemoteURL = config.Project.DataRemoteURL
+	opts.ProjectDataRemoteToken = project.Secrets.DataRemoteToken
 	opts.Plugins = append([]deploymentconfig.PluginConfig(nil), config.Plugins...)
 	return opts, nil
 }

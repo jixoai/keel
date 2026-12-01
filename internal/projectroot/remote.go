@@ -161,6 +161,9 @@ func (p *RemoteProject) Export(ctx context.Context, w io.Writer, opts ExportOpti
 }
 
 func (p *RemoteProject) Import(ctx context.Context, r io.Reader) error {
+	if !p.caps.AtomicImport {
+		return fmt.Errorf("%w: remote mount cannot import atomically", ErrCapability)
+	}
 	importer, ok := p.mount.(RemoteImporter)
 	if !ok {
 		return fmt.Errorf("%w: remote mount cannot import", ErrCapability)
@@ -473,6 +476,9 @@ type RemoteServerOptions struct {
 	Token string
 	// Capabilities is used when the project handle does not report its own.
 	Capabilities Capabilities
+	// AtomicImport advertises/accepts atomic import when the project handle
+	// does not implement AtomicImportReporter (default false: fail closed).
+	AtomicImport bool
 	// MaxBody bounds one upload (0 uses 256 MiB).
 	MaxBody int64
 }
@@ -496,6 +502,11 @@ func NewRemoteHandler(project ProjectHandle, opts RemoteServerOptions) (http.Han
 	}
 	if caps.Kind == "" {
 		caps.Kind = project.Kind()
+	}
+	if reporter, ok := project.(AtomicImportReporter); ok {
+		caps.AtomicImport = reporter.AtomicImport()
+	} else {
+		caps.AtomicImport = opts.AtomicImport
 	}
 	if opts.MaxBody <= 0 {
 		opts.MaxBody = 256 << 20
@@ -558,7 +569,7 @@ func (s *remoteServer) export(w http.ResponseWriter, r *http.Request) {
 
 func (s *remoteServer) importTar(w http.ResponseWriter, r *http.Request) {
 	importer, ok := s.project.(Importer)
-	if !ok {
+	if !ok || !s.caps.AtomicImport {
 		remoteWriteError(w, http.StatusNotImplemented, "capability")
 		return
 	}

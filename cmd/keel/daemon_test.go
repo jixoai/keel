@@ -300,6 +300,8 @@ version = 1
 roots = [".", "../shared-skills"]
 product = "lens"
 product_root = "../shared-product"
+data_backend = "layerfs"
+data_root = "../shared-product"
 
 [server]
 addr = "127.0.0.1:19001"
@@ -358,6 +360,9 @@ config = "./mcp.json"
 	}
 	if opts.ProjectProduct != "lens" || opts.ProjectProductRoot != filepath.Join(dir, "shared-product") {
 		t.Fatalf("project product = %q root=%q", opts.ProjectProduct, opts.ProjectProductRoot)
+	}
+	if opts.ProjectDataBackend != "layerfs" || opts.ProjectDataRoot != filepath.Join(dir, "shared-product") {
+		t.Fatalf("project data backend = %q root=%q", opts.ProjectDataBackend, opts.ProjectDataRoot)
 	}
 }
 

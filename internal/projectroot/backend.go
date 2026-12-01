@@ -54,6 +54,13 @@ type Importer interface {
 	Import(ctx context.Context, r io.Reader) error
 }
 
+// AtomicImportReporter marks an Importer whose restore publishes whole plugin
+// roots atomically (staged or server-side). A remote server advertises
+// Capabilities.AtomicImport only for such a project.
+type AtomicImportReporter interface {
+	AtomicImport() bool
+}
+
 // PluginLister is implemented by a project backend that can enumerate the
 // plugin roots it owns (export/import and remote discovery).
 type PluginLister interface {

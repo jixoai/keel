@@ -42,6 +42,9 @@ const (
 	PluginActionUninstall = "uninstall"
 	PluginActionUpdate    = "update"
 	PluginActionDiscover  = "discover"
+	// PluginActionPurge records an explicit deletion of a retained project data
+	// root (the plugin row may already be gone).
+	PluginActionPurge = "purge"
 	// PluginActionConfigure records a plugin applying a configuration change
 	// (keel.telemetry: exporter/signals/sampling). It is an audit action only;
 	// no new lifecycle state is implied.

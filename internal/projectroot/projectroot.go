@@ -47,6 +47,9 @@ var (
 	ErrCapability = errors.New("projectroot: required capability is unavailable")
 	// ErrUnauthorized reports a sidecar path request with an unknown marker.
 	ErrUnauthorized = errors.New("projectroot: sidecar data-root marker is not valid")
+	// ErrConfig reports an unusable project data-root configuration (for
+	// example remote without a URL or token).
+	ErrConfig = errors.New("projectroot: invalid project data-root configuration")
 )
 
 // Capabilities describes what one scoped root can guarantee. A plugin that
@@ -59,6 +62,10 @@ type Capabilities struct {
 	Quota         bool
 	List          bool
 	Remove        bool
+	// AtomicImport reports a server-side import that publishes a whole plugin
+	// root atomically (remote) or a backend whose Import is staged and swapped
+	// (local/layerfs).
+	AtomicImport bool
 }
 
 // Quota is one plugin root's byte/entry budget. Zero means unlimited. It only

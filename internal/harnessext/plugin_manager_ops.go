@@ -1003,6 +1003,40 @@ func (m *Manager) UninstallWithOptions(ctx context.Context, id string, opts Unin
 	return view, nil
 }
 
+// PurgePluginData deletes a retained project data root even after the plugin
+// row is gone. It is the explicit standalone purge: uninstall without
+// UninstallOptions{Purge} still preserves. An enabled plugin must be disabled
+// first; the plugin row (if any) is left in place.
+func (m *Manager) PurgePluginData(ctx context.Context, id string, audit AuditContext) error {
+	if err := m.checkTenant("purge", id, audit); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.projectRoots == nil {
+		return pluginErrf(ErrPluginProjectRoot, "purge", id, "this project exposes no plugin data root")
+	}
+	version := ""
+	if entry, ok := m.entries[id]; ok {
+		version = entry.manifestVersion()
+		if entry.state == LifecycleEnabled {
+			err := pluginErrf(ErrPluginState, "purge", id, "disable the plugin before purging its data root")
+			m.auditLocked(ctx, audit, id, version, store.PluginActionPurge, store.PluginResultRefused, detailOf(err))
+			return err
+		}
+	}
+	if err := m.projectRoots.Purge(ctx, id); err != nil {
+		m.auditLocked(ctx, audit, id, version, store.PluginActionPurge, store.PluginResultFailed,
+			map[string]any{"error": err.Error()})
+		return pluginErrf(ErrPluginProjectRoot, "purge", id, "purge project data root: %v", err)
+	}
+	m.auditLocked(ctx, audit, id, version, store.PluginActionPurge, store.PluginResultOK,
+		map[string]any{"dataRootPurged": true})
+	m.bumpRevisionLocked()
+	m.log.Info("plugin project data root purged", "plugin", id, "actor", audit.Actor)
+	return nil
+}
+
 // applyEnabledLocked reassembles the runtime from the currently enabled
 // entries; callers mutate entry.state first and roll it back if this fails. It
 // returns the runtime status per plugin id plus the per-id materialization

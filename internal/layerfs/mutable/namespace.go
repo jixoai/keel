@@ -17,6 +17,7 @@ package mutable
 
 import (
 	"archive/tar"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -47,6 +48,21 @@ var ErrNotFound = errors.New("layerfs/mutable: path does not exist")
 
 // ErrInvalid reports an unsafe path, plugin id or manifest.
 var ErrInvalid = errors.New("layerfs/mutable: invalid input")
+
+// ErrQuota reports an import that exceeds a plugin's configured budget.
+var ErrQuota = errors.New("layerfs/mutable: quota exceeded")
+
+// ImportLimits is one plugin's byte/entry budget during import (0 = unlimited).
+type ImportLimits struct {
+	Bytes   int64
+	Entries int64
+}
+
+// ImportOptions configures ImportWithOptions.
+type ImportOptions struct {
+	// Limits reports one plugin's budget. Nil means unlimited.
+	Limits func(pluginID string) ImportLimits
+}
 
 // Options configures a Namespace.
 type Options struct {
@@ -246,7 +262,17 @@ func (n *Namespace) Export(ctx context.Context, w io.Writer) error {
 
 // Import restores a tar produced by Export (or the local adapter).
 func (n *Namespace) Import(ctx context.Context, r io.Reader) error {
-	roots := make(map[string]*Root)
+	return n.ImportWithOptions(ctx, r, ImportOptions{})
+}
+
+// ImportWithOptions restores a tar in two phases: every entry is validated and
+// written to the object store first, then each plugin's pointer is atomically
+// replaced. A validation/quota failure changes no visible root; a pointer
+// write failure restores the pointers already published.
+func (n *Namespace) ImportWithOptions(ctx context.Context, r io.Reader, opts ImportOptions) error {
+	trees := make(map[string]*node)
+	bytesUsed := make(map[string]int64)
+	entriesUsed := make(map[string]int64)
 	tr := tar.NewReader(r)
 	for {
 		if err := ctx.Err(); err != nil {
@@ -254,7 +280,7 @@ func (n *Namespace) Import(ctx context.Context, r io.Reader) error {
 		}
 		header, err := tr.Next()
 		if err == io.EOF {
-			return nil
+			break
 		}
 		if err != nil {
 			return fmt.Errorf("layerfs/mutable: read import: %w", err)
@@ -281,33 +307,190 @@ func (n *Namespace) Import(ctx context.Context, r io.Reader) error {
 		if !under(inner, "data") && inner != path.Join("migrations", "manifest.json") {
 			return fmt.Errorf("%w: import entry %q is not data/ or the migration manifest", ErrInvalid, header.Name)
 		}
-		root, ok := roots[pluginID]
+		tree, ok := trees[pluginID]
 		if !ok {
-			root, err = n.Root(pluginID)
-			if err != nil {
-				return err
-			}
-			roots[pluginID] = root
+			tree = &node{dir: true, children: make(map[string]*node)}
+			trees[pluginID] = tree
 		}
 		switch header.Typeflag {
 		case tar.TypeDir:
-			continue
+			if err := ensureNodeDir(tree, inner); err != nil {
+				return err
+			}
 		case tar.TypeReg:
 			data, err := io.ReadAll(tr)
 			if err != nil {
 				return fmt.Errorf("layerfs/mutable: read import entry %q: %w", header.Name, err)
 			}
+			if inner == path.Join("migrations", "manifest.json") {
+				if err := validateImportManifest(data); err != nil {
+					return fmt.Errorf("layerfs/mutable: import %q: %w", header.Name, err)
+				}
+			}
 			mode := os.FileMode(header.Mode) & 0o777
 			if mode == 0 {
 				mode = DefaultFileMode
 			}
-			if err := root.Write(ctx, inner, data, mode); err != nil {
-				return fmt.Errorf("layerfs/mutable: import %q: %w", header.Name, err)
+			hash, size, err := n.store.PutBytes(data)
+			if err != nil {
+				return err
+			}
+			if err := setImportFile(tree, inner, hash, mode, size); err != nil {
+				return err
+			}
+			if under(inner, "data") {
+				bytesUsed[pluginID] += size
+				entriesUsed[pluginID]++
 			}
 		default:
 			return fmt.Errorf("%w: import entry %q is not a regular file", ErrInvalid, header.Name)
 		}
 	}
+	if len(trees) == 0 {
+		return nil
+	}
+	ids := make([]string, 0, len(trees))
+	hashes := make(map[string]layerfs.Hash, len(trees))
+	for id, tree := range trees {
+		if opts.Limits != nil {
+			limits := opts.Limits(id)
+			if limits.Bytes > 0 && bytesUsed[id] > limits.Bytes {
+				return fmt.Errorf("%w: import for %s is %d bytes (limit %d)", ErrQuota, id, bytesUsed[id], limits.Bytes)
+			}
+			if limits.Entries > 0 && entriesUsed[id] > limits.Entries {
+				return fmt.Errorf("%w: import for %s has %d entries (limit %d)", ErrQuota, id, entriesUsed[id], limits.Entries)
+			}
+		}
+		if _, err := n.ensureLayout(tree); err != nil {
+			return err
+		}
+		hash, err := n.persist(tree)
+		if err != nil {
+			return err
+		}
+		hashes[id] = hash
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	restore := make(map[string]previousPointer, len(ids))
+	published := make([]string, 0, len(ids))
+	for _, id := range ids {
+		if err := ctx.Err(); err != nil {
+			n.rollbackPointers(published, restore)
+			return err
+		}
+		raw, err := os.ReadFile(n.pointerPath(id))
+		if err == nil {
+			restore[id] = previousPointer{raw: raw, exists: true}
+		} else if errors.Is(err, os.ErrNotExist) {
+			restore[id] = previousPointer{}
+		} else {
+			n.rollbackPointers(published, restore)
+			return err
+		}
+		if err := n.publishTree(id, hashes[id]); err != nil {
+			n.rollbackPointers(published, restore)
+			return err
+		}
+		published = append(published, id)
+	}
+	return nil
+}
+
+func (n *Namespace) publishTree(pluginID string, hash layerfs.Hash) error {
+	manifest, err := n.readManifest(pluginID)
+	if err != nil {
+		if !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		manifest = Manifest{Version: pointerVersion, Plugin: pluginID}
+	}
+	manifest.Tree = hash
+	manifest.Revision++
+	manifest.UpdatedAt = n.now()
+	raw, err := json.Marshal(manifest)
+	if err != nil {
+		return err
+	}
+	return atomicWrite(n.pointerPath(pluginID), raw)
+}
+
+func (n *Namespace) rollbackPointers(published []string, restore map[string]previousPointer) {
+	for i := len(published) - 1; i >= 0; i-- {
+		id := published[i]
+		previous := restore[id]
+		if previous.exists {
+			_ = atomicWrite(n.pointerPath(id), previous.raw)
+			continue
+		}
+		_ = os.Remove(n.pointerPath(id))
+	}
+}
+
+// previousPointer is the pointer bytes saved before a publish.
+type previousPointer struct {
+	raw    []byte
+	exists bool
+}
+
+func ensureNodeDir(root *node, rel string) error {
+	current := root
+	for _, part := range strings.Split(rel, "/") {
+		child, ok := current.children[part]
+		if ok && !child.dir {
+			return fmt.Errorf("%w: %q is a file, not a directory", ErrInvalid, part)
+		}
+		if !ok {
+			child = &node{dir: true, children: make(map[string]*node)}
+			current.children[part] = child
+		}
+		current = child
+	}
+	return nil
+}
+
+func setImportFile(root *node, rel string, hash layerfs.Hash, mode os.FileMode, size int64) error {
+	parts := strings.Split(rel, "/")
+	current := root
+	for _, part := range parts[:len(parts)-1] {
+		child, ok := current.children[part]
+		if ok && !child.dir {
+			return fmt.Errorf("%w: %q is a file, not a directory", ErrInvalid, part)
+		}
+		if !ok {
+			child = &node{dir: true, children: make(map[string]*node)}
+			current.children[part] = child
+		}
+		current = child
+	}
+	name := parts[len(parts)-1]
+	if existing, ok := current.children[name]; ok && existing.dir {
+		return fmt.Errorf("%w: %q is a directory", ErrInvalid, rel)
+	}
+	current.children[name] = &node{hash: hash, mode: mode, size: size}
+	return nil
+}
+
+func validateImportManifest(raw []byte) error {
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	var document map[string]any
+	if err := decoder.Decode(&document); err != nil {
+		return fmt.Errorf("%w: migration manifest is not a JSON object", ErrInvalid)
+	}
+	value, ok := document["schemaVersion"]
+	if !ok {
+		return fmt.Errorf("%w: migration manifest has no schemaVersion", ErrInvalid)
+	}
+	number, ok := value.(json.Number)
+	if !ok {
+		return fmt.Errorf("%w: migration manifest schemaVersion is not a number", ErrInvalid)
+	}
+	version, err := number.Int64()
+	if err != nil || version < 0 {
+		return fmt.Errorf("%w: migration manifest schemaVersion must be a non-negative integer", ErrInvalid)
+	}
+	return nil
 }
 
 // Root is one plugin's mutable namespace.
