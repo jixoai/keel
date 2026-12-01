@@ -17,26 +17,37 @@
       first-use download with safe extraction, marker, mirror/proxy support and
       offline `keel-full` fallback.
 - [x] 1.4 Record binary/archive sizes and add a release size report; no UPX.
-- [ ] 1.5 macOS thin/full/lite start+install smoke; Windows compile only.
+- [x] 1.5 macOS thin/full/lite start+install smoke; Windows compile only.
 
 ## 2. App updater
 
-- [ ] 2.1 Extract `internal/selfupdate`: check, notes, download, progress,
+> Evidence: `internal/selfupdate` (variant-aware check/apply, mirror, settings,
+> atomic replace, .app re-sign, relaunch), `/v1/settings/update*` owner-gated
+> API, Settings → About → 更新 UI, `web/src/data/update-nsh.ts` capability-gated
+> NSH adapter, and tests in `internal/selfupdate/*_test.go`,
+> `internal/harnessapi/updates_test.go`, `web/src/data/update.test.ts`.
+> Integrated branch: thin `keel` 55 MB binary / 32 MB archive, `keel-full`
+> 124 MB / 100 MB, `keel-lite` 60 MB / 34 MB (macOS arm64, web+PG assets present).
+> Thin start/install and full start/install both reached `/v1/health` 200; lite
+> serve reached 200 on SQLite. Mirror precedence and escaped `{url}` are shared
+> with the thin PostgreSQL downloader.
+
+- [x] 2.1 Extract `internal/selfupdate`: check, notes, download, progress,
       SHA-256, atomic stage/replace, `.app` re-sign/relaunch; CLI uses it.
-- [ ] 2.2 Mirror/proxy: `--mirror`, `KEEL_UPDATE_MIRROR`, persisted
+- [x] 2.2 Mirror/proxy: `--mirror`, `KEEL_UPDATE_MIRROR`, persisted
       `$KEEL_HOME/update.json`; prefix and `{url}` templates; custom manifest.
-- [ ] 2.3 Owner-gated `/v1/update/status|check|apply|progress`; one apply at a
+- [x] 2.3 Owner-gated `/v1/update/status|check|apply|progress`; one apply at a
       time; typed errors.
-- [ ] 2.4 Settings/About custom UI: version, notes, mirror, check, progress,
+- [x] 2.4 Settings/About custom UI: version, notes, mirror, check, progress,
       install/relaunch, empty/loading/error/success states.
-- [ ] 2.5 NSH-native adapter when `nsh/updater` is available; document the
+- [x] 2.5 NSH-native adapter when `nsh/updater` is available; document the
       fixed-origin limitation and never fake a runtime proxy.
-- [ ] 2.6 Tests: URL rewriting, settings persistence, checksum/version, API
+- [x] 2.6 Tests: URL rewriting, settings persistence, checksum/version, API
       state machine, UI store; macOS smoke.
 
 ## 3. Close-out
 
-- [ ] 3.1 Update README/site/RUNBOOK for variant names, mirror setup and the
+- [x] 3.1 Update README/site/RUNBOOK for variant names, mirror setup and the
       macOS-first/Windows-later boundary.
 - [ ] 3.2 `openspec validate --all --strict`, full macOS tests, tagged lite
       tests, release build and SHA verification.
