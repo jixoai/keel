@@ -13,6 +13,7 @@ import (
 
 	"github.com/jixoai/keel/internal/agentcore"
 	"github.com/jixoai/keel/internal/pluginpkg"
+	"github.com/jixoai/keel/internal/projectroot"
 	"github.com/jixoai/keel/internal/telemetry"
 )
 
@@ -93,6 +94,17 @@ type PluginEnv struct {
 	// It is bound to this plugin's id/version and never carries payloads,
 	// secrets or header values.
 	Audit func(ctx context.Context, action, result string, detail map[string]any)
+	// DataRoot is this plugin's scoped project file root (data/, cache/,
+	// migrations/). It is nil when the project exposes no product root or the
+	// caller wired no DataRoots source. A plugin receives only its own root: the
+	// project root and another plugin's root are never reachable through it.
+	DataRoot projectroot.ScopedRoot
+}
+
+// DataRootSource resolves one plugin's scoped project file root. The runtime
+// calls it once per activation; (nil, nil) means the project exposes no root.
+type DataRootSource interface {
+	PluginDataRoot(ctx context.Context, pluginID string) (projectroot.ScopedRoot, error)
 }
 
 // Plugin is one agent extension.
@@ -147,6 +159,9 @@ type RuntimeOptions struct {
 	Audit  func(ctx context.Context, pluginID, version, action, result string, detail map[string]any)
 	Logger *slog.Logger
 	Now    func() time.Time
+	// DataRoots resolves the scoped project file root handed to each plugin at
+	// Start. Nil means the project exposes no product data root.
+	DataRoots DataRootSource
 }
 
 // PluginStatus is the observable plugin state (GET /v1/plugins).
@@ -190,6 +205,7 @@ type Runtime struct {
 	promptSink func(sections []PromptSection) error
 	telHub     *telemetry.Hub
 	audit      func(ctx context.Context, pluginID, version, action, result string, detail map[string]any)
+	dataRoots  DataRootSource
 	log        *slog.Logger
 	now        func() time.Time
 
@@ -235,6 +251,7 @@ func NewRuntime(opts RuntimeOptions) *Runtime {
 		promptSink: opts.Prompt,
 		telHub:     opts.Telemetry,
 		audit:      opts.Audit,
+		dataRoots:  opts.DataRoots,
 		log:        opts.Logger,
 		now:        opts.Now,
 		plugins:    append([]*Plugin(nil), opts.Plugins...),
@@ -396,6 +413,13 @@ func (r *Runtime) activate(ctx context.Context, plugin *Plugin) (*activatedPlugi
 		Partials:  r.partials,
 		Logger:    r.log,
 		Telemetry: r.telHub,
+	}
+	if r.dataRoots != nil {
+		root, err := r.dataRoots.PluginDataRoot(ctx, plugin.ID)
+		if err != nil {
+			return nil, fmt.Errorf("data root: %w", err)
+		}
+		env.DataRoot = root
 	}
 	if r.audit != nil {
 		pluginID, version := plugin.ID, plugin.Version

@@ -18,6 +18,7 @@ import (
 	"github.com/jixoai/keel/internal/gateway"
 	"github.com/jixoai/keel/internal/plugincontext"
 	"github.com/jixoai/keel/internal/pluginpkg"
+	"github.com/jixoai/keel/internal/projectroot"
 )
 
 // Sidecar plugin loader (change keel-plugin-core, spec S1-S3: `kind: sidecar`).
@@ -107,8 +108,20 @@ type SidecarOptions struct {
 	// declares the same *name* in entry.env. Values always come from the host;
 	// a manifest can ask for a name but never supply a value.
 	HostEnv map[string]string
-	Logger  *slog.Logger
-	Now     func() time.Time
+	// DataRoots resolves the one data-root path/marker a sidecar may receive.
+	// Nil means the project exposes no product file root. A backend without a
+	// local path fails this plugin closed (typed), because a process cannot be
+	// handed a scoped object.
+	DataRoots SidecarDataRootProvider
+	Logger    *slog.Logger
+	Now       func() time.Time
+}
+
+// SidecarDataRootProvider is the project-root seam the sidecar loader consults
+// once per activation. The host decides which plugin owns which path; the
+// sidecar never names a plugin id or a project path.
+type SidecarDataRootProvider interface {
+	Sidecar(ctx context.Context, pluginID string) (projectroot.SidecarDataRoot, error)
 }
 
 // SidecarHealth is the supervision view of one loaded sidecar.
@@ -224,11 +237,24 @@ func (l *SidecarLoader) Load(ctx context.Context, pkg pluginpkg.Package, manifes
 	connectCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), l.opts.ConnectTimeout)
 	defer cancel()
 
+	// Resolve the data root before spawning: a backend that cannot serve a
+	// sidecar (no local path) or a plugin that needs a missing capability is
+	// refused without leaving a process behind.
+	var dataRoot *projectroot.SidecarDataRoot
+	if l.opts.DataRoots != nil {
+		resolved, err := l.opts.DataRoots.Sidecar(connectCtx, manifest.ID)
+		if err != nil {
+			return nil, NewPluginError("assemble", manifest.ID, ErrPluginKind,
+				"project data root: %v", err)
+		}
+		dataRoot = &resolved
+	}
+
 	transport, err := gateway.SpawnStdio(gateway.SpawnOptions{
 		Command:    command,
 		Args:       args,
 		Dir:        pkg.Dir,
-		Env:        l.environment(pkg, manifest),
+		Env:        l.environment(pkg, manifest, dataRoot),
 		Stderr:     l.stderr(manifest.ID),
 		CloseGrace: l.opts.CloseGrace,
 	})
@@ -758,7 +784,11 @@ func (l *SidecarLoader) resolveCommand(pkg pluginpkg.Package, manifest *pluginpk
 // injects them only for names the manifest declared. They are appended after
 // the filtered host environment, and any same-named host variable is removed
 // first, so a deployment cannot shadow the generated value.
-func (l *SidecarLoader) environment(pkg pluginpkg.Package, manifest *pluginpkg.Manifest) []string {
+//
+// The data root is a different kind of host-generated value: it is the plugin's
+// own scoped directory plus a per-process marker, so it is injected for every
+// sidecar when the project exposes one (never overridable from the environment).
+func (l *SidecarLoader) environment(pkg pluginpkg.Package, manifest *pluginpkg.Manifest, dataRoot *projectroot.SidecarDataRoot) []string {
 	base := l.opts.BaseEnv
 	if base == nil {
 		base = os.Environ()
@@ -768,6 +798,13 @@ func (l *SidecarLoader) environment(pkg pluginpkg.Package, manifest *pluginpkg.M
 		// Even a non-trusted package must not inherit a same-named host
 		// variable; the value is reserved for trusted manifests.
 		base = withoutEnvNames(base, hostEnv)
+	}
+	if dataRoot != nil {
+		base = withoutEnvNames(base, map[string]string{
+			projectroot.EnvDataRoot:       "",
+			projectroot.EnvDataRootMarker: "",
+			projectroot.EnvDataRootURL:    "",
+		})
 	}
 	allowed := append([]string(nil), gateway.DefaultEnvAllowlist...)
 	allowed = append(allowed, manifest.Entry.Env...)
@@ -779,6 +816,15 @@ func (l *SidecarLoader) environment(pkg pluginpkg.Package, manifest *pluginpkg.M
 		"KEEL_PLUGIN_PROTOCOL="+gateway.ProtocolVersion,
 		"KEEL_VERSION="+l.version(),
 	)
+	if dataRoot != nil {
+		env = append(env,
+			projectroot.EnvDataRoot+"="+dataRoot.Path,
+			projectroot.EnvDataRootMarker+"="+dataRoot.Marker,
+		)
+		if dataRoot.URL != "" {
+			env = append(env, projectroot.EnvDataRootURL+"="+dataRoot.URL)
+		}
+	}
 	// The callback URL/service secret are host-generated authority. Inject them
 	// only into a package that actually declares a trusted-context tool; a
 	// legacy sidecar has no reason to hold the shared callback secret.

@@ -43,22 +43,56 @@
 - [x] 2.2 Implement the local-directory adapter: containment checks, no
       absolute/`..`/NUL, symlink refusal, 0700 roots, atomic `Replace`, quota,
       listing and removal.
-- [ ] 2.3 Implement the layerfs adapter over a mutable product namespace with
+- [x] 2.3 Implement the layerfs adapter over a mutable product namespace with
       the same `ScopedRoot` semantics and tree revisioning; add the remote
       capability adapter or fail closed with a typed error.
-- [ ] 2.4 Allocate `dataRoot` per enabled plugin under
+      Evidence: `internal/layerfs/mutable` (per-plugin JSON pointer, atomic
+      pointer replace, tree revisions), `internal/projectroot/layerfs.go`,
+      `internal/projectroot/remote.go` (`RemoteMount`, `HTTPMount`,
+      `NewRemoteHandler`). Conformance runs local+layerfs+remote:
+      `internal/projectroot/conformance_test.go`, `remote_test.go`,
+      `internal/layerfs/mutable/namespace_test.go`.
+- [x] 2.4 Allocate `dataRoot` per enabled plugin under
       `<project>/.keel/products/<product>/plugins/<plugin>/`; create
       `data/`, `cache/`, `migrations/manifest.json`; no project root exposure.
-- [ ] 2.5 Expose only `ScopedRoot` to in-process plugins and only the resolved
+      Evidence: `internal/projectroot/host.go` (`Host.Allocate`),
+      `internal/harnessext/plugin_manager_ops.go` (`allocateProjectRoot` on
+      install/enable/assembly). Test:
+      `internal/harnessext/plugin_project_roots_test.go`
+      (`TestManagerAllocatesPreservesAndPurgesProjectDataRoot`).
+- [x] 2.5 Expose only `ScopedRoot` to in-process plugins and only the resolved
       data-root path/marker to sidecars; host validates every path request.
-- [ ] 2.6 Lifecycle: preserve on disable/update, preserve on uninstall by
+      Evidence: `harnessext.PluginEnv.DataRoot` + `RuntimeOptions.DataRoots`
+      (`internal/harnessext/plugin.go`), sidecar env injection
+      (`internal/harnessext/plugin_sidecar.go`), host guard
+      (`internal/projectroot/host.go`) and `cmd/keel/project_root.go`. Tests:
+      `TestRuntimeHandsEachPluginItsOwnScopedRoot`,
+      `TestSidecarEnvironmentCarriesOnlyItsOwnDataRoot`,
+      `TestHostAllocationSidecarAndGuard`.
+- [x] 2.6 Lifecycle: preserve on disable/update, preserve on uninstall by
       default, explicit purge, export includes data+manifest and excludes
       cache, secrets never enter the tree.
-- [ ] 2.7 Tests: traversal/symlink/NUL/reserved names, atomic replace/read,
+      Evidence: `internal/harnessext/plugin_manager_ops.go`
+      (`preserveProjectRoot`, `UninstallWithOptions`, `UninstallOptions`);
+      `POST /v1/plugins/{id}/uninstall {"purge":true}` in
+      `internal/harnessapi/plugins.go`; export/import in
+      `internal/projectroot/{local,layerfs,remote}.go`; conformance
+      export/import/purge subtests.
+- [x] 2.7 Tests: traversal/symlink/NUL/reserved names, atomic replace/read,
       quota, cross-plugin denial, local/layerfs parity, restart/export/import,
       purge vs preserve, sidecar path validation.
-- [ ] 2.8 Documentation: project root layout, product id configuration, plugin
+      Evidence: `internal/projectroot/local_test.go`,
+      `conformance_test.go` (traversal, NUL, reserved, cross-plugin,
+      concurrent replace, quota, export/import/purge),
+      `remote_test.go` (capability fail-closed, HTTP capabilities, host
+      marker/guard), `internal/layerfs/mutable/namespace_test.go`
+      (restart persistence, export/import), and
+      `internal/harnessext/plugin_project_roots_test.go` (lifecycle,
+      in-process root isolation, sidecar env).
+- [x] 2.8 Documentation: project root layout, product id configuration, plugin
       capability, migration/export rules, cache/evidence boundaries.
+      Evidence: `docs/PROJECT-FILE-ROOTS.md` (layout, backends, capabilities,
+      lifecycle, export/import, in-process/sidecar boundary, layerfs/remote).
 
 ## 3. Close-out
 

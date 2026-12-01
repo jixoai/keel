@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 )
 
 const (
@@ -30,9 +31,13 @@ type LocalProject struct {
 	base         string
 	quotaBytes   int64
 	quotaEntries int
+	quotaFor     func(pluginID string) Quota
 }
 
 var _ ProjectHandle = (*LocalProject)(nil)
+var _ Purger = (*LocalProject)(nil)
+var _ Importer = (*LocalProject)(nil)
+var _ PluginLister = (*LocalProject)(nil)
 
 // NewLocal builds a local project root. Missing product/plugin directories are
 // created lazily by PluginDataRoot; the product base itself is checked or
@@ -68,12 +73,24 @@ func NewLocal(opts LocalOptions) (*LocalProject, error) {
 		base:         base,
 		quotaBytes:   opts.QuotaBytes,
 		quotaEntries: opts.QuotaEntries,
+		quotaFor:     opts.QuotaFor,
 	}, nil
 }
 
 func (p *LocalProject) ID() string { return p.id }
 
 func (p *LocalProject) Kind() RootKind { return RootLocal }
+
+func (p *LocalProject) Capabilities() Capabilities {
+	return Capabilities{Kind: RootLocal, AtomicReplace: true, Quota: true, List: true, Remove: true}
+}
+
+func (p *LocalProject) quota(pluginID string) Quota {
+	if p.quotaFor != nil {
+		return p.quotaFor(pluginID)
+	}
+	return Quota{Bytes: p.quotaBytes, Entries: p.quotaEntries}
+}
 
 // PluginDataRoot creates/returns one plugin's scoped root. The layout is
 // <base>/plugins/<plugin>/{data,cache,migrations}; only data/ counts toward
@@ -103,7 +120,29 @@ func (p *LocalProject) PluginDataRoot(ctx context.Context, pluginID string) (Sco
 	} else if err != nil {
 		return nil, fmt.Errorf("projectroot: inspect migration manifest: %w", err)
 	}
-	return &localRoot{root: root, quotaBytes: p.quotaBytes, quotaEntries: p.quotaEntries}, nil
+	return &localRoot{scopedRoot: newScopedRoot(pluginID, &localBackend{root: root}, p.quota(pluginID)), root: root}, nil
+}
+
+// Plugins lists the allocated plugin roots, sorted.
+func (p *LocalProject) Plugins(ctx context.Context) ([]string, error) {
+	entries, err := os.ReadDir(filepath.Join(p.base, "plugins"))
+	if errorsIsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("projectroot: list plugins: %w", err)
+	}
+	out := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		if entry.IsDir() && pluginPattern.MatchString(entry.Name()) {
+			out = append(out, entry.Name())
+		}
+	}
+	sort.Strings(out)
+	return out, nil
 }
 
 // Export streams a tar of every plugin's data/ and migrations/manifest.json.
@@ -112,26 +151,18 @@ func (p *LocalProject) Export(ctx context.Context, w io.Writer, opts ExportOptio
 	if opts.IncludeCache {
 		return fmt.Errorf("%w: cache is never exported", ErrUnsupported)
 	}
-	pluginsDir := filepath.Join(p.base, "plugins")
-	entries, err := os.ReadDir(pluginsDir)
-	if errorsIsNotExist(err) {
-		return nil
-	}
+	plugins, err := p.Plugins(ctx)
 	if err != nil {
-		return fmt.Errorf("projectroot: list plugins: %w", err)
+		return err
 	}
-	sort.Slice(entries, func(i, j int) bool { return entries[i].Name() < entries[j].Name() })
 	tw := tar.NewWriter(w)
 	defer tw.Close()
-	for _, entry := range entries {
+	for _, pluginID := range plugins {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if !entry.IsDir() || !pluginPattern.MatchString(entry.Name()) {
-			continue
-		}
-		for _, rel := range []string{"data", filepath.Join(metadataDirName, manifestName)} {
-			if err := tarPath(ctx, tw, p.base, filepath.Join("plugins", entry.Name(), rel)); err != nil {
+		for _, rel := range []string{"data", path.Join(metadataDirName, manifestName)} {
+			if err := tarPath(ctx, tw, p.base, path.Join("plugins", pluginID, rel)); err != nil {
 				return err
 			}
 		}
@@ -139,7 +170,82 @@ func (p *LocalProject) Export(ctx context.Context, w io.Writer, opts ExportOptio
 	return nil
 }
 
-func (p *LocalProject) PurgePlugin(pluginID string) error {
+// Import restores a tar produced by Export. Only plugins/<id>/data/** and
+// plugins/<id>/migrations/manifest.json are accepted; cache and any path that
+// escapes the product namespace are refused.
+func (p *LocalProject) Import(ctx context.Context, r io.Reader) error {
+	roots := make(map[string]ScopedRoot)
+	tr := tar.NewReader(r)
+	for {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		header, err := tr.Next()
+		if err == io.EOF {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("projectroot: read import: %w", err)
+		}
+		name, err := NormalizeRel(strings.TrimSuffix(header.Name, "/"))
+		if err != nil {
+			return err
+		}
+		if name == "" {
+			continue
+		}
+		parts := strings.Split(name, "/")
+		if len(parts) < 4 || parts[0] != "plugins" {
+			return fmt.Errorf("%w: import entry %q is outside plugins/<id>/<kind>", ErrInvalidPath, header.Name)
+		}
+		pluginID := parts[1]
+		if !pluginPattern.MatchString(pluginID) {
+			return fmt.Errorf("%w: import plugin id %q", ErrInvalidPath, pluginID)
+		}
+		rel := path.Join(parts[2:]...)
+		if underCache(rel) {
+			continue
+		}
+		if !underData(rel) && rel != path.Join(metadataDirName, manifestName) {
+			return fmt.Errorf("%w: import entry %q is not data/ or the migration manifest", ErrInvalidPath, header.Name)
+		}
+		root, ok := roots[pluginID]
+		if !ok {
+			root, err = p.PluginDataRoot(ctx, pluginID)
+			if err != nil {
+				return err
+			}
+			roots[pluginID] = root
+		}
+		switch header.Typeflag {
+		case tar.TypeDir:
+			// Directories are implied by their files; an empty exported directory
+			// is recreated by the layout ensure of PluginDataRoot.
+			continue
+		case tar.TypeReg:
+			data, err := io.ReadAll(tr)
+			if err != nil {
+				return fmt.Errorf("projectroot: read import entry %q: %w", header.Name, err)
+			}
+			mode := os.FileMode(header.Mode) & 0o777
+			if mode == 0 {
+				mode = 0o600
+			}
+			if err := root.Replace(ctx, rel, data, mode); err != nil {
+				return fmt.Errorf("projectroot: import %q: %w", header.Name, err)
+			}
+		default:
+			return fmt.Errorf("%w: import entry %q is not a regular file", ErrInvalidPath, header.Name)
+		}
+	}
+}
+
+// PurgePlugin deletes one plugin root. It is the explicit purge; uninstall
+// without it preserves the root for a reinstall.
+func (p *LocalProject) PurgePlugin(ctx context.Context, pluginID string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	pluginID = strings.TrimSpace(pluginID)
 	if !pluginPattern.MatchString(pluginID) {
 		return fmt.Errorf("%w: plugin id %q", ErrInvalidPath, pluginID)
@@ -161,20 +267,24 @@ func (p *LocalProject) PurgePlugin(pluginID string) error {
 	return os.RemoveAll(root)
 }
 
-type localRoot struct {
-	root         string
-	quotaBytes   int64
-	quotaEntries int
+// localBackend is the local-directory storage primitive. The shared
+// scopedRoot validates every rel first; this type only refuses symlinks and
+// keeps permissions private.
+type localBackend struct {
+	root string
 }
 
-var _ ScopedRoot = (*localRoot)(nil)
+var _ Backend = (*localBackend)(nil)
 
-func (r *localRoot) Capabilities() Capabilities {
-	return Capabilities{AtomicReplace: true, Quota: true, List: true, Remove: true}
+func (b *localBackend) Capabilities() Capabilities {
+	return Capabilities{Kind: RootLocal, AtomicReplace: true, Quota: true, List: true, Remove: true}
 }
 
-func (r *localRoot) Read(ctx context.Context, rel string) ([]byte, error) {
-	target, err := r.target(rel, false)
+func (b *localBackend) Read(ctx context.Context, rel string) ([]byte, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	target, err := b.resolve(rel, false)
 	if err != nil {
 		return nil, err
 	}
@@ -191,24 +301,21 @@ func (r *localRoot) Read(ctx context.Context, rel string) ([]byte, error) {
 	return os.ReadFile(target)
 }
 
-func (r *localRoot) Write(ctx context.Context, rel string, data []byte, mode os.FileMode) error {
+func (b *localBackend) Write(ctx context.Context, rel string, data []byte, mode os.FileMode) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	target, err := r.target(rel, true)
+	target, err := b.resolve(rel, true)
 	if err != nil {
 		return err
 	}
-	if target == r.root {
+	if target == b.root {
 		return fmt.Errorf("%w: a file path is required", ErrInvalidPath)
-	}
-	if err := r.checkQuota(target, int64(len(data)), mode); err != nil {
-		return err
 	}
 	if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
 		return err
 	}
-	if err := checkNoSymlink(r.root, filepath.Dir(target), true); err != nil {
+	if err := checkNoSymlink(b.root, filepath.Dir(target), true); err != nil {
 		return err
 	}
 	if existing, err := os.Lstat(target); err == nil && existing.Mode()&os.ModeSymlink != 0 {
@@ -217,32 +324,32 @@ func (r *localRoot) Write(ctx context.Context, rel string, data []byte, mode os.
 	return os.WriteFile(target, data, mode)
 }
 
-func (r *localRoot) Replace(ctx context.Context, rel string, data []byte, mode os.FileMode) error {
+func (b *localBackend) Replace(ctx context.Context, rel string, data []byte, mode os.FileMode) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	target, err := r.target(rel, true)
+	target, err := b.resolve(rel, true)
 	if err != nil {
 		return err
 	}
-	if target == r.root {
+	if target == b.root {
 		return fmt.Errorf("%w: a file path is required", ErrInvalidPath)
-	}
-	if err := r.checkQuota(target, int64(len(data)), mode); err != nil {
-		return err
 	}
 	parent := filepath.Dir(target)
 	if err := os.MkdirAll(parent, 0o700); err != nil {
 		return err
 	}
-	if err := checkNoSymlink(r.root, parent, true); err != nil {
+	if err := checkNoSymlink(b.root, parent, true); err != nil {
 		return err
 	}
 	return writeAtomic(target, data, mode)
 }
 
-func (r *localRoot) List(ctx context.Context, rel string) ([]Entry, error) {
-	target, err := r.target(rel, false)
+func (b *localBackend) List(ctx context.Context, rel string) ([]Entry, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	target, err := b.resolve(rel, false)
 	if err != nil {
 		return nil, err
 	}
@@ -276,8 +383,11 @@ func (r *localRoot) List(ctx context.Context, rel string) ([]Entry, error) {
 	return out, nil
 }
 
-func (r *localRoot) Stat(ctx context.Context, rel string) (Entry, error) {
-	target, err := r.target(rel, false)
+func (b *localBackend) Stat(ctx context.Context, rel string) (Entry, error) {
+	if err := ctx.Err(); err != nil {
+		return Entry{}, err
+	}
+	target, err := b.resolve(rel, false)
 	if err != nil {
 		return Entry{}, err
 	}
@@ -294,12 +404,15 @@ func (r *localRoot) Stat(ctx context.Context, rel string) (Entry, error) {
 	return entryOf(rel, info), nil
 }
 
-func (r *localRoot) Remove(ctx context.Context, rel string) error {
-	target, err := r.target(rel, false)
+func (b *localBackend) Remove(ctx context.Context, rel string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	target, err := b.resolve(rel, false)
 	if err != nil {
 		return err
 	}
-	if target == r.root {
+	if target == b.root {
 		return fmt.Errorf("%w: the plugin root itself cannot be removed through a scoped root", ErrInvalidPath)
 	}
 	info, err := os.Lstat(target)
@@ -315,18 +428,9 @@ func (r *localRoot) Remove(ctx context.Context, rel string) error {
 	return os.Remove(target)
 }
 
-func (r *localRoot) Quota(ctx context.Context) (int64, int64, error) {
-	bytes, _, err := r.usage(ctx)
-	if errorsIsNotExist(err) {
-		return 0, r.quotaBytes, nil
-	}
-	return bytes, r.quotaBytes, err
-}
-
-// usage returns the persistent data/ tree's bytes and file count.
-func (r *localRoot) usage(ctx context.Context) (int64, int64, error) {
+func (b *localBackend) Usage(ctx context.Context) (int64, int64, error) {
 	var bytes, entries int64
-	err := filepath.WalkDir(filepath.Join(r.root, "data"), func(path string, d os.DirEntry, err error) error {
+	err := filepath.WalkDir(filepath.Join(b.root, "data"), func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -350,57 +454,56 @@ func (r *localRoot) usage(ctx context.Context) (int64, int64, error) {
 	return bytes, entries, err
 }
 
-func (r *localRoot) target(rel string, allowMissing bool) (string, error) {
-	target, err := securePath(r.root, rel)
-	if err != nil {
-		return "", err
+func (b *localBackend) resolve(rel string, allowMissing bool) (string, error) {
+	target := b.root
+	if rel != "" {
+		target = filepath.Join(b.root, filepath.FromSlash(rel))
 	}
-	if err := checkNoSymlink(r.root, target, allowMissing); err != nil {
+	if !IsInside(b.root, target) {
+		return "", ErrCrossPlugin
+	}
+	if err := checkNoSymlink(b.root, target, allowMissing); err != nil {
 		return "", err
 	}
 	return target, nil
 }
 
-func (r *localRoot) checkQuota(target string, incoming int64, mode os.FileMode) error {
-	if r.quotaBytes <= 0 && r.quotaEntries <= 0 {
-		return nil
+// localRoot is the concrete local ScopedRoot shape used by the sidecar path
+// seam: it is a scopedRoot plus a PathLocator.
+type localRoot struct {
+	*scopedRoot
+	root string
+}
+
+var _ PathLocator = (*localRoot)(nil)
+
+func (r *localRoot) LocalPath() string { return r.root }
+
+func (r *localRoot) ResolvePath(ctx context.Context, rel string) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
 	}
-	rel, err := filepath.Rel(r.root, target)
+	clean, err := NormalizeRel(rel)
 	if err != nil {
-		return err
+		return "", err
 	}
-	rel = filepath.ToSlash(rel)
-	if rel == "cache" || strings.HasPrefix(rel, "cache/") {
-		return nil
+	target := r.root
+	if clean != "" {
+		target = filepath.Join(r.root, filepath.FromSlash(clean))
 	}
-	usedBytes, usedEntries, err := r.usage(context.Background())
-	if err != nil && !errorsIsNotExist(err) {
-		return err
+	if !IsInside(r.root, target) {
+		return "", ErrCrossPlugin
 	}
-	old := int64(0)
-	exists := false
-	if info, err := os.Lstat(target); err == nil && info.Mode().IsRegular() {
-		old = info.Size()
-		exists = true
+	if err := checkNoSymlink(r.root, target, true); err != nil {
+		return "", err
 	}
-	if r.quotaBytes > 0 && usedBytes-old+incoming > r.quotaBytes {
-		return fmt.Errorf("%w: %d bytes would exceed %d", ErrQuota, usedBytes-old+incoming, r.quotaBytes)
-	}
-	if r.quotaEntries > 0 {
-		next := usedEntries
-		if !exists && incoming >= 0 {
-			next++
-		}
-		if next > int64(r.quotaEntries) {
-			return fmt.Errorf("%w: %d entries would exceed %d", ErrQuota, next, r.quotaEntries)
-		}
-	}
-	return nil
+	return target, nil
 }
 
 func entryOf(parent string, info os.FileInfo) Entry {
+	rel := strings.TrimSuffix(parent, "/")
 	return Entry{
-		Path:     path.Join(strings.TrimPrefix(filepath.ToSlash(parent), "./"), info.Name()),
+		Path:     path.Join(rel, info.Name()),
 		Name:     info.Name(),
 		IsDir:    info.IsDir(),
 		Size:     info.Size(),
@@ -427,13 +530,13 @@ func tarPath(ctx context.Context, tw *tar.Writer, root, rel string) error {
 			return err
 		}
 		if len(entries) == 0 {
-			return writeTarDir(tw, rel, info)
+			return writeTarDir(tw, rel, info, info.ModTime().UTC())
 		}
 		for _, entry := range entries {
 			if err := ctx.Err(); err != nil {
 				return err
 			}
-			if err := tarPath(ctx, tw, root, filepath.Join(rel, entry.Name())); err != nil {
+			if err := tarPath(ctx, tw, root, path.Join(rel, entry.Name())); err != nil {
 				return err
 			}
 		}
@@ -443,7 +546,7 @@ func tarPath(ctx context.Context, tw *tar.Writer, root, rel string) error {
 	if err != nil {
 		return err
 	}
-	header.Name = filepath.ToSlash(rel)
+	header.Name = path.Clean(filepath.ToSlash(rel))
 	if err := tw.WriteHeader(header); err != nil {
 		return err
 	}
@@ -459,12 +562,13 @@ func tarPath(ctx context.Context, tw *tar.Writer, root, rel string) error {
 	return closeErr
 }
 
-func writeTarDir(tw *tar.Writer, rel string, info os.FileInfo) error {
-	header, err := tar.FileInfoHeader(info, "")
-	if err != nil {
-		return err
+func writeTarDir(tw *tar.Writer, rel string, info os.FileInfo, modified time.Time) error {
+	header := &tar.Header{
+		Typeflag: tar.TypeDir,
+		Name:     path.Clean(filepath.ToSlash(rel)) + "/",
+		Mode:     int64(info.Mode().Perm()),
+		ModTime:  modified,
 	}
-	header.Name = filepath.ToSlash(rel) + "/"
 	return tw.WriteHeader(header)
 }
 
@@ -499,40 +603,6 @@ func writeAtomic(target string, data []byte, mode os.FileMode) error {
 		_ = dir.Close()
 	}
 	return nil
-}
-
-func securePath(root, rel string) (string, error) {
-	if strings.IndexByte(rel, 0) >= 0 {
-		return "", fmt.Errorf("%w: NUL byte", ErrInvalidPath)
-	}
-	if filepath.IsAbs(rel) || strings.HasPrefix(rel, "/") {
-		return "", fmt.Errorf("%w: absolute path %q", ErrInvalidPath, rel)
-	}
-	if volume := filepath.VolumeName(rel); volume != "" {
-		return "", fmt.Errorf("%w: volume-qualified path %q", ErrInvalidPath, rel)
-	}
-	clean := path.Clean(strings.ReplaceAll(rel, "\\", "/"))
-	if clean == ".." || strings.HasPrefix(clean, "../") {
-		return "", fmt.Errorf("%w: traversal %q", ErrCrossPlugin, rel)
-	}
-	if clean == "." {
-		clean = ""
-	}
-	if clean != "" {
-		for _, part := range strings.Split(clean, "/") {
-			if part == "" || part == "." || part == ".." {
-				return "", fmt.Errorf("%w: path component %q", ErrInvalidPath, part)
-			}
-			if reservedPathName(part) {
-				return "", fmt.Errorf("%w: reserved name %q", ErrInvalidPath, part)
-			}
-		}
-	}
-	target := filepath.Join(root, filepath.FromSlash(clean))
-	if !IsInside(root, target) {
-		return "", ErrCrossPlugin
-	}
-	return target, nil
 }
 
 func checkNoSymlink(root, target string, allowMissing bool) error {

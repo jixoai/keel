@@ -7,8 +7,10 @@ package projectroot
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
+	"strings"
 	"time"
 )
 
@@ -19,7 +21,7 @@ const (
 	// RootLocal is a local directory owned by the host.
 	RootLocal RootKind = "local"
 	// RootLayerFS is a mutable product namespace over the immutable layerfs
-	// content layer. The adapter lands with the layerfs mutable-namespace work.
+	// content layer (internal/layerfs/mutable).
 	RootLayerFS RootKind = "layerfs"
 	// RootRemote is a capability-backed remote mount.
 	RootRemote RootKind = "remote"
@@ -39,16 +41,71 @@ var (
 	ErrCrossPlugin = errors.New("projectroot: cross-plugin access is refused")
 	// ErrUnsupported reports an adapter/capability this build does not provide.
 	ErrUnsupported = errors.New("projectroot: operation is unsupported")
+	// ErrCapability reports a plugin that requires a ScopedRoot capability its
+	// backend cannot guarantee. The host fails that plugin closed instead of
+	// handing it a weaker implementation silently.
+	ErrCapability = errors.New("projectroot: required capability is unavailable")
+	// ErrUnauthorized reports a sidecar path request with an unknown marker.
+	ErrUnauthorized = errors.New("projectroot: sidecar data-root marker is not valid")
 )
 
 // Capabilities describes what one scoped root can guarantee. A plugin that
 // requires a missing capability fails closed instead of receiving a weaker
 // implementation silently.
 type Capabilities struct {
+	// Kind is the backend that reported these capabilities.
+	Kind          RootKind
 	AtomicReplace bool
 	Quota         bool
 	List          bool
 	Remove        bool
+}
+
+// Quota is one plugin root's byte/entry budget. Zero means unlimited. It only
+// applies to the persistent data/ tree: cache/ is disposable and migrations/
+// is host-owned.
+type Quota struct {
+	Bytes   int64
+	Entries int
+}
+
+// Requirements is the capability set a plugin needs from its data root. A
+// backend that cannot guarantee one refuses the plugin with ErrCapability.
+type Requirements struct {
+	AtomicReplace bool
+	Quota         bool
+	List          bool
+	Remove        bool
+}
+
+// Missing returns the capability names a backend lacks, sorted.
+func (c Capabilities) Missing(required Requirements) []string {
+	var missing []string
+	if required.AtomicReplace && !c.AtomicReplace {
+		missing = append(missing, "atomic-replace")
+	}
+	if required.Quota && !c.Quota {
+		missing = append(missing, "quota")
+	}
+	if required.List && !c.List {
+		missing = append(missing, "list")
+	}
+	if required.Remove && !c.Remove {
+		missing = append(missing, "remove")
+	}
+	return missing
+}
+
+// Require refuses a root that cannot guarantee required. It is the only
+// capability gate: a plugin never receives a root weaker than it declared.
+func Require(root ScopedRoot, required Requirements) error {
+	if root == nil {
+		return fmt.Errorf("%w: no data root", ErrCapability)
+	}
+	if missing := root.Capabilities().Missing(required); len(missing) > 0 {
+		return fmt.Errorf("%w: backend %s lacks %s", ErrCapability, root.Capabilities().Kind, strings.Join(missing, ", "))
+	}
+	return nil
 }
 
 // Entry is one file or directory relative to a scoped root.
@@ -106,4 +163,7 @@ type LocalOptions struct {
 	// unlimited; cache is always disposable and excluded.
 	QuotaBytes   int64
 	QuotaEntries int
+	// QuotaFor overrides the default quota for one plugin id. Nil uses
+	// QuotaBytes/QuotaEntries for every plugin.
+	QuotaFor func(pluginID string) Quota
 }

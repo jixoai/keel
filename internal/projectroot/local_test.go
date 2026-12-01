@@ -237,7 +237,7 @@ func TestLocalProjectPurgeAndPreserve(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(pluginDir, "data", "keep.txt")); err != nil {
 		t.Fatalf("data missing before purge: %v", err)
 	}
-	if err := project.PurgePlugin("vendor.plugin"); err != nil {
+	if err := project.PurgePlugin(context.Background(), "vendor.plugin"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(pluginDir); !os.IsNotExist(err) {

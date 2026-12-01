@@ -1979,11 +1979,17 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 	// The callback listener is owned by the product layer now. Until the layer
 	// is built (and its close path registered), an error below must stop it.
 	callbackOwned := surface.callback
+	projectRootOwned := surface.projectRoot
 	defer func() {
 		if callbackOwned != nil {
 			closeCtx, cancel := context.WithTimeout(context.Background(), serveShutdownTimeout)
 			defer cancel()
 			callbackOwned.Close(closeCtx)
+		}
+		if projectRootOwned != nil {
+			closeCtx, cancel := context.WithTimeout(context.Background(), serveShutdownTimeout)
+			defer cancel()
+			projectRootOwned.Close(closeCtx)
 		}
 	}()
 	manager, toolIndex, plugins := surface.manager, surface.toolIndex, surface.runtime
@@ -2340,6 +2346,7 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 		// after the supervised sidecars (and their in-flight calls) are gone.
 		// It closes through surface (never the ownership flag, which is cleared
 		// on the successful return below).
+		func(ctx context.Context) { surface.projectRoot.Close(ctx) },
 		func(ctx context.Context) { surface.callback.Close(ctx) },
 		func(ctx context.Context) { plugins.Close(ctx) },
 		func(context.Context) { triggers.Close() },
@@ -2417,6 +2424,9 @@ type pluginSurface struct {
 	// callback is the loopback verification listener; nil when trusted context
 	// is unarmed (no deployment secret/access bridge).
 	callback *pluginContextCallback
+	// projectRoot is the project file-root host and its sidecar guard; nil when
+	// the project configures no [project] product.
+	projectRoot *projectRootWiring
 }
 
 // trustedOptions unwraps the loader options from the wiring (nil when unarmed).
@@ -2568,6 +2578,30 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 			callbackOwned.Close(closeCtx)
 		}
 	}()
+	// Project file roots are opt-in per project: a project without a product
+	// namespace exposes no data root, and a plugin's DataRoot stays nil.
+	projectRoots, err := newProjectRootWiring(opts, log)
+	if err != nil {
+		return nil, err
+	}
+	projectRootOwned := projectRoots
+	defer func() {
+		if projectRootOwned != nil {
+			closeCtx, cancel := context.WithTimeout(context.Background(), serveShutdownTimeout)
+			defer cancel()
+			projectRootOwned.Close(closeCtx)
+		}
+	}()
+	var (
+		dataRootSource harnessext.DataRootSource
+		managerRoots   harnessext.ProjectRoots
+		sidecarRoots   harnessext.SidecarDataRootProvider
+	)
+	if projectRoots != nil {
+		dataRootSource = projectRoots.host
+		managerRoots = projectRoots.host
+		sidecarRoots = projectRoots.host
+	}
 	builtinFactories := map[string]func() *harnessext.Plugin{
 		harnessext.ExamplePluginID: func() *harnessext.Plugin {
 			return harnessext.NewExamplePlugin(harnessext.ExamplePluginOptions{
@@ -2657,7 +2691,7 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 		pluginManager.RecordAudit(ctx, harnessext.AuditContext{TenantID: &tenantID, Actor: "system:plugin-start"},
 			pluginID, version, action, result, detail)
 	}
-	plugins := newPluginRuntime(rt, toolIndex, hooks, triggers, decisions, subagents, partials, auditSink, log)
+	plugins := newPluginRuntime(rt, toolIndex, hooks, triggers, decisions, subagents, partials, dataRootSource, auditSink, log)
 	manager, err := harnessext.NewPluginManager(harnessext.ManagerOptions{
 		// Plugin install/state/audit is tenant-scoped (keel-creation). `keel serve`
 		// is a single-tenant process, so this is the one tenant and the only code
@@ -2679,6 +2713,7 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 				Logger:         log,
 				TrustedContext: trustedOptions(trusted),
 				HostEnv:        hostEnv,
+				DataRoots:      sidecarRoots,
 			}),
 		},
 		KeelVersion: version,
@@ -2687,6 +2722,7 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 		// tools receive, but only keys from the closed access registry exist:
 		// a plugin can never register a global key at runtime.
 		KnownPermissionKey: func(key string) bool { return access.ValidateKey(key) == nil },
+		ProjectRoots:       managerRoots,
 		// Telemetry lifecycle rows carry the exporter/signals/endpoint/sampling
 		// projection; header values and payloads never enter audit.
 		AuditDetail: func(pluginID string) map[string]any {
@@ -2726,10 +2762,11 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 	if err != nil {
 		return nil, fmt.Errorf("assemble plugins: %w", err)
 	}
-	surface := &pluginSurface{manager: manager, toolIndex: toolIndex, runtime: plugins, callback: callback}
-	// The product layer owns the listener from here; the deferred cleanup is
+	surface := &pluginSurface{manager: manager, toolIndex: toolIndex, runtime: plugins, callback: callback, projectRoot: projectRoots}
+	// The product layer owns the listeners from here; the deferred cleanup is
 	// for the error paths above.
 	callbackOwned = nil
+	projectRootOwned = nil
 	return surface, nil
 }
 
@@ -2745,13 +2782,14 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 //
 // The prompt sink is what makes a plugin's PromptSections reach the model:
 // RuntimeOptions.Prompt is the runtime's seam, and this is its wiring.
-func newPluginRuntime(rt *servicehost.Runtime, toolIndex *productToolIndex, hooks *harnessext.HookBus, triggers *harnessext.TriggerEngine, decisions *harnessext.DecisionBroker, subagents *harnessext.SubagentRunner, partials *harnessext.PartialHub, audit func(ctx context.Context, pluginID, version, action, result string, detail map[string]any), log *slog.Logger) *harnessext.Runtime {
+func newPluginRuntime(rt *servicehost.Runtime, toolIndex *productToolIndex, hooks *harnessext.HookBus, triggers *harnessext.TriggerEngine, decisions *harnessext.DecisionBroker, subagents *harnessext.SubagentRunner, partials *harnessext.PartialHub, dataRoots harnessext.DataRootSource, audit func(ctx context.Context, pluginID, version, action, result string, detail map[string]any), log *slog.Logger) *harnessext.Runtime {
 	return harnessext.NewRuntime(harnessext.RuntimeOptions{
 		Hooks:     hooks,
 		Triggers:  triggers,
 		Decisions: decisions,
 		Subagents: subagents,
 		Partials:  partials,
+		DataRoots: dataRoots,
 		// The telemetry hub is the same process object the run path uses; a
 		// plugin registering an exporter later is exactly the late-registration
 		// seam the hub exists for.

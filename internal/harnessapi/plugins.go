@@ -55,6 +55,12 @@ type PluginManager interface {
 	Audit(ctx context.Context, tenantID *uuid.UUID, pluginID string, after int64, limit int) ([]store.PluginAuditEntry, error)
 }
 
+// PluginDataPurger is the optional manager capability behind `purge: true` on
+// uninstall. A manager without it preserves the data root (the safe default).
+type PluginDataPurger interface {
+	UninstallWithOptions(ctx context.Context, id string, opts harnessext.UninstallOptions, audit harnessext.AuditContext) (harnessext.PluginView, error)
+}
+
 // pluginAuditMaxLimit bounds GET /v1/plugins/audit.
 const pluginAuditMaxLimit = 200
 
@@ -220,6 +226,12 @@ func (s *Server) disablePlugin(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"plugin": view})
 }
 
+// uninstallPluginRequest is the optional POST /v1/plugins/{id}/uninstall body.
+// The plugin's project data root is preserved unless purge is explicitly true.
+type uninstallPluginRequest struct {
+	Purge bool `json:"purge,omitempty"`
+}
+
 func (s *Server) uninstallPlugin(w http.ResponseWriter, r *http.Request) {
 	manager, audit, ok := s.pluginCallContext(w, r)
 	if !ok {
@@ -229,7 +241,27 @@ func (s *Server) uninstallPlugin(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	view, err := manager.Uninstall(r.Context(), id, audit)
+	var body uninstallPluginRequest
+	if r.ContentLength != 0 {
+		if err := decodeBody(w, r, s.cfg.MaxBody, &body); err != nil {
+			writeErr(w, http.StatusBadRequest, err)
+			return
+		}
+	}
+	var (
+		view harnessext.PluginView
+		err  error
+	)
+	if body.Purge {
+		purger, ok := manager.(PluginDataPurger)
+		if !ok {
+			writeErr(w, http.StatusServiceUnavailable, errors.New("explicit data-root purge is not available in this deployment"))
+			return
+		}
+		view, err = purger.UninstallWithOptions(r.Context(), id, harnessext.UninstallOptions{Purge: true}, audit)
+	} else {
+		view, err = manager.Uninstall(r.Context(), id, audit)
+	}
 	if err != nil {
 		s.writePluginError(w, err)
 		return
