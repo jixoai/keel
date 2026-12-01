@@ -578,3 +578,18 @@ func TestDefinitionValidation(t *testing.T) {
 		t.Fatalf("valid single-letter namespace: %v", err)
 	}
 }
+
+// TestUnknownNamespaceFailsClosed pins the missing-namespace negative path: a
+// provider only opens the definitions it was configured with.
+func TestUnknownNamespaceFailsClosed(t *testing.T) {
+	provider, err := pluginstorage.NewPostgres(
+		pluginstorage.PostgresConfig{DSN: "postgres://example.invalid/keel"},
+		testDefinitions("unknown"),
+	)
+	if err != nil {
+		t.Fatalf("new provider: %v", err)
+	}
+	if _, err := provider.Open(context.Background(), pluginstorage.NamespaceName("gamma")); !errors.Is(err, pluginstorage.ErrUnknownNamespace) {
+		t.Fatalf("open unknown namespace = %v, want ErrUnknownNamespace", err)
+	}
+}

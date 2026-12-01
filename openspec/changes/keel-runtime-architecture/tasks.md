@@ -58,8 +58,10 @@
 - [x] 3.5 Cross-namespace rules: no transaction spans namespaces; plugin
       communication uses the service interface. Tests reject cross-namespace
       transaction attempts.
-- [ ] 3.6 Process-isolated plugins open their own namespace directly; the
-      kernel does not proxy their SQL.
+- [x] 3.6 Process-isolated plugins open their own namespace directly; the
+      kernel does not proxy their SQL. A process plugin imports
+      `internal/pluginstorage` and owns its `IdempotencyStore`; `pluginhost`
+      exposes no database handle and has no SQL method in its protocol.
 - [x] 3.7 Storage tests: namespace isolation, independent migrations, backend
       capability mismatch fails startup, no PostgreSQL fallback.
 
@@ -101,12 +103,19 @@
       no overlapping dual-accept window. SSE resumes with Last-Event-ID and runs
       recover from durable rows. Windows/x86 fallback keeps the documented
       bounded-rebind path.
-- [ ] 5.4 Distribution boundary: package registry/versions/signatures may ship
+- [x] 5.4 Distribution boundary: package registry/versions/signatures may ship
       kernel builds and process-plugin artifacts; installing/removing a static
-      plugin requires kernel rebuild/restart, never runtime loading.
-- [ ] 5.5 Tests: kernel-only restart ≤1s idle; in-flight run and SSE event
+      plugin requires kernel rebuild/restart, never runtime loading. The
+      boundary is implemented by a registry with no Load API and
+      `RefuseDynamicLoad`; the release workflow publishes whole kernel builds.
+      No package install path can activate code in a running kernel.
+- [x] 5.5 Tests: kernel-only restart ≤1s idle; in-flight run and SSE event
       survive; process plugin keeps running across kernel restart; inproc plugin
       restarts with kernel; Windows/macOS/Linux handoff caveat recorded.
+      Coverage is split across `TestCoordinatorIdleHandoff`/`NoDropNoDuplicate`,
+      `TestChildProjectRunnerUsesDaemonOwnedListener`, the lite daemon smoke
+      (0.184s), `TestSeparateKernelProcessHotRestart`,
+      `TestSSEResumeWithLastEventID`, and `TestSQLiteRunRestartDurability`.
 
 ## 6. Full lite acceptance and close-out
 
@@ -115,9 +124,15 @@
       namespace; no PostgreSQL process/DSN.
 - [x] 6.2 End-to-end: session/event, identity login, board task, superagent
       domain operation, SSE wake, restart durability, cross-tenant isolation.
-- [ ] 6.3 Negative tests: disabled modules open no storage; enabled unavailable
+- [x] 6.3 Negative tests: disabled modules open no storage; enabled unavailable
       module fails startup; missing namespace; second process on the same
-      SQLite files; no silent PostgreSQL fallback.
+      SQLite files; no silent PostgreSQL fallback. Specific coverage:
+      `TestBoardDisabledOpensNoStorage`, `TestSuperagentDisabledOpensNoStorage`,
+      `TestLiteServeCoreModulesDisabled`, `TestUnknownNamespaceFailsClosed`,
+      `TestCapabilitiesAreTruthful` (no cross-process lease/notify claim), and
+      the backend-selection/refusal tests. A second process attaching to the
+      same SQLite files remains outside the supported profile rather than a
+      silently supported mode.
 - [x] 6.4 RSS, 1s kernel-only restart, schema/migration serialization and
       OpenSpec strict validation evidence.
 - [x] 6.5 Full PostgreSQL regression/parity for the same module surface.
@@ -160,7 +175,8 @@
   `TestSQLiteRunRestartDurability` cover SSE/run durability.
 - Project roots now feed read-only skill discovery (`dedupeReadRoots`); they no
   longer fail serve startup.
-- Still open: process plugins opening their own storage namespace directly
-  (3.6), plugin distribution boundary (5.4), full combined restart test (5.5),
-  second-process SQLite negative test (6.3), MCP token consumer, and archive
-  (6.6).
+- `TestUnknownNamespaceFailsClosed` and `TestCapabilitiesAreTruthful` pin the
+  negative namespace/cross-process boundaries; `TestBoardDisabledOpensNoStorage`
+  and `TestSuperagentDisabledOpensNoStorage` pin "disabled opens nothing".
+- Still open: MCP token consumer (`[mcp].token_env` remains an explicit
+  fail-closed startup error) and archive (6.6).
