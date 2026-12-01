@@ -20,8 +20,8 @@
 | R10 | Docs/release truth | site v0.6.2; stale RUNBOOK/CLI help | Fix in v0.8 release lane |
 | R11 | Release version `(dirty)` | release workflow asset injection | Fixed with `-buildvcs=false` in release-slim |
 | R12 | v0.7.0 tag CI red | superseded by v0.7.1 | Do not rewrite a published tag |
-| R13 | Full binary 133 MB / lite 70 MB (macOS) | PG runtime 68 MB + web 29 MB raw; two binaries per archive | `release-slim`: compress web, thin PG download, split archives |
-| R14 | No in-app updater UI / mirror | `keel update` CLI only; NSH `nsh/updater` exists but has no runtime mirror override | `updater`: Go self-update service + custom UI + gh-proxy/custom mirror |
+| R13 | Binary size | v0.7.1 full archive 100 MB, lite 33.6 MB (macOS arm64) | `keel-distribution-updater`: default thin `keel` 31.6 MB archive, `keel-full` 100 MB, `keel-lite` 33.5 MB; PostgreSQL 67.9 MB downloaded on demand |
+| R14 | No in-app updater UI / mirror | `keel update` CLI only; NSH `nsh/updater` exists but has no runtime mirror override | `keel-distribution-updater`: Go self-update service + custom UI + gh-proxy/custom mirror |
 
 Frozen / folded: `keel-ecosystem` (68 open, Owner freeze), `runtime-foundation`
 (folded; archived 2026-12-01 with `--skip-specs`).
@@ -93,6 +93,9 @@ check/download/install, `gh-proxy` prefix or `{url}` mirror templates, persisted
 mirror/manifest config, and an NSH-native adapter where `nsh/updater` is
 available. The current Go .app uses the Keel service; NSH's updater cannot
 override its origin at runtime, so it cannot be the sole implementation.
+
+OpenSpec change: `openspec/changes/keel-distribution-updater/` (runtime packaging
+and app updater; see `b1b52f7c` for the measured slim packaging).
 
 ## Phase 3 — v0.9 runtime hardening
 
