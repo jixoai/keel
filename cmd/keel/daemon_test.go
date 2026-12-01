@@ -668,10 +668,9 @@ func TestChildProjectRunnerRestartAndLog(t *testing.T) {
 	}
 }
 
-func TestServeRejectsUnwiredPluginsAndMCPToken(t *testing.T) {
+func TestServeRejectsUnwiredPlugins(t *testing.T) {
 	cases := map[string]serveOptions{
-		"plugin":    {Plugins: []deploymentconfig.PluginConfig{{ID: "keel.board", Enabled: true}}},
-		"mcp-token": {MCPTokenEnv: "MCP_TOKEN"},
+		"plugin": {Plugins: []deploymentconfig.PluginConfig{{ID: "keel.board", Enabled: true}}},
 	}
 	for name, opts := range cases {
 		t.Run(name, func(t *testing.T) {

@@ -307,9 +307,8 @@ type superagentLayer struct {
 }
 
 type mcpLayer struct {
-	Config   *string `toml:"config"`
-	Project  *string `toml:"project"`
-	TokenEnv *string `toml:"token_env"`
+	Config  *string `toml:"config"`
+	Project *string `toml:"project"`
 }
 
 type pluginLayer struct {
@@ -738,9 +737,6 @@ func mergeFileConfig(dst *fileConfig, src fileConfig) {
 		if src.MCP.Project != nil {
 			dst.MCP.Project = src.MCP.Project
 		}
-		if src.MCP.TokenEnv != nil {
-			dst.MCP.TokenEnv = src.MCP.TokenEnv
-		}
 	}
 	if src.Plugins != nil {
 		dst.Plugins = src.Plugins
@@ -1103,9 +1099,6 @@ func effectiveConfig(file fileConfig, evidence Evidence) (Config, error) {
 		}
 		if file.MCP.Project != nil {
 			config.MCP.Project = *file.MCP.Project
-		}
-		if file.MCP.TokenEnv != nil {
-			config.MCP.TokenEnv = *file.MCP.TokenEnv
 		}
 	}
 	if file.Plugins != nil {
@@ -1609,7 +1602,6 @@ func resolveSecrets(config Config, evidence Evidence, lookup func(string) (strin
 	secrets := Secrets{}
 	references := []secretRef{
 		{key: "storage.dsn_env", env: config.Storage.DSNEnv, value: &secrets.DSN},
-		{key: "mcp.token_env", env: config.MCP.TokenEnv, value: &secrets.MCPToken},
 	}
 	if config.Modules.Board.Enabled {
 		references = append(references, secretRef{key: "modules.board.dsn_env", env: config.Modules.Board.DSNEnv, value: &secrets.BoardDSN})

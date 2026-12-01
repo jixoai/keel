@@ -426,7 +426,6 @@ func applyProjectConfig(opts serveOptions, project *deploymentconfig.Project) (s
 	opts.ConfigFile = config.Assembly.File
 	opts.MCPConfig = config.MCP.Config
 	opts.MCPProject = config.MCP.Project
-	opts.MCPTokenEnv = config.MCP.TokenEnv
 	opts.Modules = config.Modules
 	opts.Secrets = project.Secrets
 	opts.ProjectHome = project.Home

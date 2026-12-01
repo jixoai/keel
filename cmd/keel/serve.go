@@ -126,8 +126,6 @@ type serveOptions struct {
 	// Plugins is the static plugin list from the layered config. This build
 	// rejects any enabled plugin because static plugin wiring is not present.
 	Plugins []deploymentconfig.PluginConfig
-	// MCPTokenEnv is a secret reference this build does not consume.
-	MCPTokenEnv string
 	// OnReady is called once the project listener is bound and serving. A
 	// daemon reports the project Running only after this callback.
 	OnReady func()
@@ -375,9 +373,6 @@ func rejectUnimplementedServeConfig(opts serveOptions) error {
 		if plugin.Enabled {
 			enabled = append(enabled, "plugins["+plugin.ID+"]")
 		}
-	}
-	if opts.MCPTokenEnv != "" {
-		enabled = append(enabled, "mcp.token_env")
 	}
 	if len(enabled) == 0 {
 		return nil

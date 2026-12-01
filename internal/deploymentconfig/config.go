@@ -236,10 +236,6 @@ type MCPConfig struct {
 	Config string
 	// Project is the project mcp.json path.
 	Project string
-	// TokenEnv names an environment variable holding an MCP token. It is a
-	// secret reference: the value is resolved from the environment, never
-	// stored in the document.
-	TokenEnv string
 }
 
 // PluginConfig is one [[plugins]] entry. Plugins are static: adding or
@@ -277,8 +273,6 @@ type Secrets struct {
 	DSN string
 	// BoardDSN is the PostgreSQL DSN referenced by modules.board.dsn_env.
 	BoardDSN string
-	// MCPToken is the token referenced by mcp.token_env.
-	MCPToken string
 	// SuperagentToken is the token referenced by modules.superagent.token_env.
 	SuperagentToken string
 }
