@@ -120,8 +120,9 @@ Deployment config (serve, daemon):
   Listener, auth, tenant, storage, assembly, MCP and module topology come only
   from that config; legacy flags/env (--dsn, --tenant, --auth, KEEL_DSN, ...)
   are not accepted by serve or daemon. Board/superagent come from [modules.*];
-  enabled plugins and project roots are still rejected as "not implemented in
-  this build" until their wiring lands.
+  project roots feed read-only skill discovery; an enabled [[plugins]] entry is
+  still rejected as "not implemented in this build" until static process-plugin
+  assembly lands.
 
 Environment (serve, daemon; operational only):
   KEEL_SECRET_KEY          32-byte base64/hex key for cookie/CSRF signing (required)

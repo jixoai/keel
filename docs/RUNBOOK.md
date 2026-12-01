@@ -159,9 +159,8 @@ keel serve --project .
 
 ### Board（keel-board v0.2.0）
 
-> 当前分层配置切片：`keel serve` 只从 `[modules.board]` 读取 board 拓扑，旧的 `KEEL_BOARD_*`
-> 环境变量会被直接拒绝；本构建尚未接线 board 模块（启动会报 `not implemented in this build`），
-> 接线随 config/storage 合并分支落地。以下行为描述的是 board 模块接线后的契约。
+> `keel serve` 只从 `[modules.board]` 读取 board 拓扑；旧的 `KEEL_BOARD_*`
+> 环境变量会被直接拒绝。board 模块已接线（完整 lite 图见 `docs/SQLITE.md`）。
 
 `keel serve` 启动时在同一个进程内挂载 board 表面（`github.com/jixoai/keel-board@v0.2.0`，
 commit `7813e4da67234920fb710f60fec76b5221513d7a`，tag `v0.2.0`）。board 是独立授权面：
@@ -987,7 +986,8 @@ docker stop keel-keel-1   # SIGTERM -> drain -> 关闭
   `postgres:18` service，注入 `KEEL_TEST_DSN`）、`go build ./...`、
   `scripts/acceptance-rss.sh --self-test`（VmRSS 解析/求和/阈值夹具，不启动进程）；
 - `image` job：`docker build -t keel:ci .`；
-- `chaos-nightly`：schedule 触发，当前为 TODO 占位（随机 kill 10 分钟场景待接）。
+- `chaos-nightly`：schedule/workflow_dispatch 触发，`scripts/acceptance-g5-chaos.sh`
+  跑 600s、每 30s SIGKILL 一次并审计 ledger 不变量；证据作为 artifact 上传。
 
 本地等价门：
 

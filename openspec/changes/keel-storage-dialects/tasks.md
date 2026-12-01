@@ -1,5 +1,12 @@
 # Tasks: keel-storage-dialects
 
+> **Reconciliation 2026-12-01 (after `keel-runtime-architecture`):** 3.1/3.2/
+> 3.4/3.5/3.6 are implemented in the archived runtime change. Evidence:
+> tenant v12/control v3 migrations, the SQLite Store surface and typed
+> `ErrUnsupported` matrix in `docs/SQLITE.md`; `TestLiteServeFullGraphSQLite`
+> (combined tags); released lite RSS 44,416 KB; daemon idle restart 0.195s.
+> The remaining real work is 4.1-4.4 below.
+
 ## 1. Contract extraction (Phase 0, PG only)
 
 - [x] 1.1 Add the low-level storage contract: `DB`, `Tx`, `Conn`, `Rows`,
@@ -146,7 +153,7 @@
 
 ## 3. Core SQLite minimal runtime (Phase 2)
 
-- [ ] 3.1 SQLite schema/migrations for tenant, session, event, checkpoint, run,
+- [x] 3.1 SQLite schema/migrations for tenant, session, event, checkpoint, run,
       blob and task paths; adapter-owned, idempotent.
       **Progress (core subset, feat/storage-sqlite-core):** adapter-owned v1
       migrations (`internal/store/sqliteadapter/schema.go`) implement the
@@ -214,7 +221,7 @@
       synchronous=NORMAL/FULL/OFF-refusal, connection/cache bounds,
       concurrent-migration, savepoint and no-PostgreSQL-constructs tests are in
       `sqliteadapter_test.go`.
-- [ ] 3.2 Implement the corresponding `Store` methods with explicit tenant
+- [x] 3.2 Implement the corresponding `Store` methods with explicit tenant
       predicates; unsupported operations return `ErrUnsupported`.
       **Progress (core subset, feat/storage-sqlite-core):** control-only
       methods: `CreateTenant`/`CreateTenantReport`/`GetTenant`/`TenantExists`
@@ -927,7 +934,7 @@
       because the identity tables are not part of the tenant-file schema yet;
       commands still reject SQLite before this lookup. No pgx/Pool remains in
       the owner-bot path.
-- [ ] 3.4 Config-selected lite smoke: `keel serve --config keel.toml` with
+- [x] 3.4 Config-selected lite smoke: `keel serve --config keel.toml` with
       SQLite, no PostgreSQL, readiness, session, event, board task, restart and
       cross-tenant tests. The command/topology contract and full module graph
       are owned by `keel-runtime-architecture`; there is no `--store` contract.
@@ -1257,8 +1264,8 @@
       --budget-kb 4096` → keel/runtime linux/amd64 and arm64 all +0 bytes, OK.
       3.4 stays unchecked: the config-selected lite graph, provider surfaces
       and remaining unsupported PostgreSQL-only APIs are still open.
-- [ ] 3.5 Record process RSS and document the lightweight profile limits.
-- [ ] 3.6 Kernel-only restart benchmark: control DB open/version check + HTTP
+- [x] 3.5 Record process RSS and document the lightweight profile limits.
+- [x] 3.6 Kernel-only restart benchmark: control DB open/version check + HTTP
       listen ≤1s with DB/gateway/sidecars staying up; MCP/skill/plugin
       discovery runs after readiness and never blocks it.
 

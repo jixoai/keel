@@ -2,7 +2,11 @@
 
 > Owner 2026-11-22 裁决。本文件是唯一程序板（canonical board）；任务真值仍是各 change 的
 > `tasks.md` + 证据。勾选数只表示板面状态，不表示本文件重新验收过实现。
-> 更新：2026-11-25（P4 测试债清零）· 分支：`main` · 基线：`f120e70`
+> 更新：2026-12-01（v0.7.1 发布、runtime-architecture 归档）· 分支：`main` · 基线：`18ab4cb7`
+>
+> **2026-12 计划书**：`openspec/changes/WORKPLAN-2026-12.md`（v0.7.1 后的残留、优先级与编排）。
+> 当前活动 change：`plugin-product-contracts`、`keel-storage-dialects`（4.1-4.4 为真实缺口）；
+> `runtime-foundation` 已归档；`keel-ecosystem` 继续冻结。
 
 ## 当前状态（板面快照）
 
