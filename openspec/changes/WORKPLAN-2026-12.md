@@ -18,8 +18,10 @@
 | R8 | Daemon hardening | isolate-only handoff; Windows child rebind | New `keel-daemon-hardening` |
 | R9 | Platform verification | Windows CI has no sqlite tags; Linux smoke absent | Real-machine lite+daemon matrix |
 | R10 | Docs/release truth | site v0.6.2; stale RUNBOOK/CLI help | Fix in v0.8 release lane |
-| R11 | Release version `(dirty)` | release workflow asset injection | `-buildvcs=false` or build before copying assets |
+| R11 | Release version `(dirty)` | release workflow asset injection | Fixed with `-buildvcs=false` in release-slim |
 | R12 | v0.7.0 tag CI red | superseded by v0.7.1 | Do not rewrite a published tag |
+| R13 | Full binary 133 MB / lite 70 MB (macOS) | PG runtime 68 MB + web 29 MB raw; two binaries per archive | `release-slim`: compress web, thin PG download, split archives |
+| R14 | No in-app updater UI / mirror | `keel update` CLI only; NSH `nsh/updater` exists but has no runtime mirror override | `updater`: Go self-update service + custom UI + gh-proxy/custom mirror |
 
 Frozen / folded: `keel-ecosystem` (68 open, Owner freeze), `runtime-foundation`
 (folded; archived 2026-12-01 with `--skip-specs`).
@@ -42,11 +44,14 @@ Exit: active changes are only real work; no duplicate schema/migration plan.
 size/depth limits, content hash, install/enable/update/uninstall preservation,
 `PluginView.metadata`, both plugin APIs, conformance tests.
 
-### Lane B — project file roots, local adapter (`plugin-product-contracts` 2.1-2.2, 2.4)
+### Lane B — project file roots, all adapters (`plugin-product-contracts` 2.1-2.8)
 
-`ProjectHandle`/`ScopedRoot`, `[project] product` path origin, local adapter
-(traversal/symlink/NUL refusal, 0700, atomic replace, quota, list/stat/remove),
-`dataRoot` layout. layerfs/remote may fail closed typed in the first slice.
+`ProjectHandle`/`ScopedRoot`, `[project] product` path origin, local + layerfs +
+remote adapters behind one backend interface, full traversal/symlink/quota/
+atomic-replace semantics, `dataRoot` lifecycle, in-process capability and
+sidecar path marker, export/import/purge, docs and tests. No typed-unavailable
+deferral: if a backend lacks a capability, the adapter declares it and only
+plugins requiring that capability are refused.
 
 ### Lane C — SQLite plugin inventory (P0 prerequisite)
 
@@ -74,6 +79,21 @@ inventory durable; docs match the release.
 - Linux and Windows real-machine lite+daemon smoke.
 - Release v0.8.0 with SHA/RSS/restart evidence and clean `version`.
 
+### Lane F — binary size and thin distribution (parallel)
+
+`release-slim`: compress the embedded web payload, keep lite PostgreSQL-free,
+ship split full/lite archives, add a thin full app that downloads a checksummed
+PostgreSQL runtime with the same mirror/proxy rules, and record before/after
+sizes. macOS first; Windows real-machine later.
+
+### Lane G — updater and mirror (parallel)
+
+`updater`: reusable self-update service, custom Settings UI, GitHub Releases
+check/download/install, `gh-proxy` prefix or `{url}` mirror templates, persisted
+mirror/manifest config, and an NSH-native adapter where `nsh/updater` is
+available. The current Go .app uses the Keel service; NSH's updater cannot
+override its origin at runtime, so it cannot be the sole implementation.
+
 ## Phase 3 — v0.9 runtime hardening
 
 - `keel-plugin-runtime`: `[[plugins]]` static process plugin assembly, supervisor,
@@ -81,6 +101,19 @@ inventory durable; docs match the release.
 - `keel-daemon-hardening`: in-process listener ownership/hot swap, orphan
   adoption, Windows bounded rebind real-machine gate, config reload.
 - SQLite parity expansion only after an explicit implement-vs-501 decision.
+
+## Decisions already made (no Owner input needed)
+
+- Implement local, layerfs and remote project roots completely; no "local only"
+  or typed-unavailable stopping point. A missing capability is declared per
+  adapter, not used to skip the adapter.
+- Remove `[mcp].token_env` in alpha zero-compatibility instead of keeping a
+  parsed-but-unused field.
+- The current Go .app remains the update target; add an NSH-native adapter only
+  where the native module is available. Do not pretend `nsh/updater` can
+  accelerate GitHub through a runtime mirror it does not support.
+- Windows compilation stays green; real Windows runtime verification is
+  deferred to the Owner's Windows machine.
 
 ## Orchestration
 
@@ -94,6 +127,9 @@ inventory durable; docs match the release.
 
 One worktree per change; independent subagent review (no Codex); serialize
 SQLite schema edits; `cmd/keel/serve.go` is a hotspot and merges in order.
+Parallel lanes: projectroot-full, updater, storage-parity, release-slim,
+docs-release. Each branch commits independently; integration rebases in the
+order projectroot → storage → updater → release → docs.
 
 ## Gates
 
