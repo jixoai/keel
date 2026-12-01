@@ -1309,7 +1309,7 @@
       `internal/store/pool_seam.go`, `internal/httpapi/hub.go`,
       `cmd/runtime/main.go`, `go build ./...`, `go build -tags sqlite ./...`,
       `go vet ./...`, `go vet -tags sqlite ./...` all exit 0.
-- [ ] 4.4 Final gates: PG regression, SQLite conformance, Windows/macOS/Linux,
+- [x] 4.4 Final gates: PG regression, SQLite conformance, Windows/macOS/Linux,
       memory evidence, kernel restart SLO, docs/RUNBOOK, strict OpenSpec
       validation and archive.
       **Progress (storage parity follow-up, feat/storage-parity):** tenant
@@ -1354,5 +1354,21 @@
       shared Go cache emitted standard-package read errors mid-run, the same
       pre-existing environment issue recorded in 3.2); Windows compile
       `GOOS=windows GOARCH=amd64 go build ./...` and the same with `-tags
-      sqlite` and `-tags 'sqlite keel_board_sqlite'` green. 4.4 stays open for
-      the full platform/regression/archive gate.
+      sqlite` and `-tags 'sqlite keel_board_sqlite'` green.
+      **Final gates (2026-12-01, v0.8.0):** CI run `46636179376` at `c83a15cc`
+      success: macOS-equivalent Linux `go test -race -p 1 ./...` against real
+      PostgreSQL 18, `-tags keel_board_sqlite`, `-tags sqlite`, combined
+      `sqlite keel_board_sqlite` lite graph, and Windows `go test -p 1 ./...`
+      all green; PI Conformance `46636179358` green. Release `46636179513`
+      published 22 assets; `SHA256SUMS.txt` covers 21 artifacts and all 21
+      verified OK. macOS arm64 release extract: thin `keel` 57,800,978 B /
+      archive 33,255,514 B, `keel-full` 129,578,658 B / 105,037,683 B,
+      `keel-lite` 62,626,002 B / 35,273,896 B, all `keel 0.8.0`; thin first
+      run through a local mirror downloaded PG 18.7.0, initialized the cluster
+      and answered `/v1/health` 200; lite SQLite `serve --project` answered 200
+      with tenant/control SQLite files and no PostgreSQL process, process-tree
+      RSS 64,048 KB, no orphans. Kernel restart SLO remains the archived
+      runtime evidence (idle 0.195 s) and `hotrestart` CI tests. Windows
+      real-machine acceptance stays with the Owner per 2026-11-30 decision.
+      `openspec validate --all --strict` green; this change archives after the
+      final commit.
