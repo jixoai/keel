@@ -7,7 +7,7 @@ hero:
   tagline: 开源的 Go 智能体运行时。无状态、多租户，2GB 预算内跑 1000 个持续会话——杀掉进程，会话继续。
   actions:
     - theme: brand
-      text: 下载 v0.7.1
+      text: 下载 v0.8.0
       link: /zh/downloads
     - theme: alt
       text: Core —— 原理
@@ -66,16 +66,15 @@ chmod +x keel
 ./keel start
 ```
 
-从下一版开始，默认 `keel` 是**精简**构建：内嵌网页客户端，首次 `start`/`install`
+从 v0.8.0 起，默认 `keel` 是**精简**构建：内嵌网页客户端，首次 `start`/`install`
 下载 PostgreSQL 18 运行时并校验 SHA-256。`keel-full` 是自包含的离线构建；
-`keel-lite` 用 SQLite，从不内嵌也从不下载 PostgreSQL。v0.7.1 的 `keel` 仍是
-自包含版本（下一版由 `keel-full` 承担这个角色）。不需要 Docker、不需要
+`keel-lite` 用 SQLite，从不内嵌也从不下载 PostgreSQL。不需要 Docker、不需要
 `KEEL_DSN`、不需要 `createdb`、不需要 setup token：`keel start` 会在
 `$KEEL_HOME/runtime` 下准备运行时，初始化仅回环的本地库，以 `auth=local-only`
 起 Harness，并打开 `http://127.0.0.1:13750`。`keel db status|stop|reset` 管理本地
 集群；`keel uninstall` 移除应用但保留数据（`--purge` 才删）。
 
-变体矩阵、首次下载、镜像与历史 v0.7.1 资产见[下载](/zh/downloads)。
+v0.8.0 矩阵、首次下载、镜像与更新设置见[下载](/zh/downloads)。
 
 源码构建（`git clone`、`go build`）同样可用，并且也走 `keel start`；见仓库 README。
 Docker compose 变体则把 PostgreSQL 作为 service，而不是内嵌。

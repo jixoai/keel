@@ -4,8 +4,8 @@ title: Download
 
 # Download keel
 
-From the next release keel ships **three variants per platform**, all with a
-compressed web client and the README embedded:
+keel 0.8.0 ships **three variants per platform**, all with a compressed web
+client and the README embedded:
 
 - **`keel`** (default, recommended) — thin: no PostgreSQL bytes. The first
   `start`/`install` downloads the PostgreSQL 18 runtime from the same release,
@@ -20,18 +20,18 @@ compressed web client and the README embedded:
 > contains Chinese characters. v0.6.2 extracts the embedded runtime to an ASCII
 > cache while the database stays under `KEEL_HOME`.
 
-**Current release: `v0.7.1`** (pre-1.0; expect breaking changes between minor
-versions.) v0.7.1 predates this variant matrix: each v0.7.1 platform archive
-contains the self-contained `keel` (the same role as `keel-full`) and
-`keel-lite`; there is no separate `keel-full` or `keel-pg-*` asset for v0.7.1.
-The matrix below starts with the next release.
+**Current release: `v0.8.0`** (pre-1.0; expect breaking changes between minor
+versions.) Every v0.8.0 platform has the full matrix below: the thin `keel`,
+the self-contained `keel-full`, the SQLite `keel-lite`, plus a separate
+PostgreSQL runtime and the web client.
 
-A v0.7.1 binary has no variant stamp, so its `keel update` follows the old
-`keel-<version>-<os>-<arch>` asset — the thin default in the next release.
-Download and switch to `keel-full` explicitly if you want to stay
-self-contained.
+v0.7.1 is historical: it predates this matrix, so each v0.7.1 platform archive
+contains the self-contained `keel` (the role `keel-full` has today) and
+`keel-lite`; there is no separate `keel-full` or `keel-pg-*` asset. A v0.7.1
+binary has no variant stamp, so its updater follows the old thin asset name.
+Download `keel-full` explicitly if that install must stay self-contained.
 
-## Next release layout
+## v0.8.0 layout
 
 | Asset | Variant / contents | PostgreSQL |
 |---|---|---|
@@ -42,7 +42,8 @@ self-contained.
 | `keel-web-<version>.zip` | the packaged web client (optional, for `serve -web-dir`) | — |
 | `SHA256SUMS.txt` | one SHA-256 line per artifact | — |
 
-Measured on macOS arm64 (PostgreSQL 18.7.0), from the release packaging change:
+Measured on macOS arm64 with PostgreSQL 18.7.0 for v0.8.0; archive bytes move
+slightly with tar timestamps:
 
 | Artifact | Binary | Archive |
 |---|---:|---:|
@@ -50,34 +51,47 @@ Measured on macOS arm64 (PostgreSQL 18.7.0), from the release packaging change:
 | `keel-full` (self-contained) | 130 MB | 105 MB |
 | `keel-lite` (SQLite) | 63 MB | 35.2 MB |
 | `keel-pg-18.7.0-darwin-arm64.txz` | — | 67.9 MB |
+| `web.tar.gz` (embedded in every variant) | — | 18.6 MB |
 
 The thin first run is about **101 MB** in total (33.2 MB archive + 67.9 MB
 runtime), close to the old self-contained download; users who already have the
 runtime, or use `keel-full`, never download it. The embedded web payload is now
-one `web.tar.gz` (about 17.8 MB) extracted at startup. macOS arm64 is measured;
-the other platforms are cross-built, and Windows real-machine verification is
-still pending — do not treat a green cross-build as Windows acceptance.
+one `web.tar.gz` (about 18.6 MB, from a ~28 MB raw tree) extracted at startup
+under `$KEEL_HOME/runtime/<version>/web` in every variant. macOS arm64 is
+measured; the other platforms are cross-built, and Windows real-machine
+verification is still pending — do not treat a green cross-build as Windows
+acceptance.
 
-## Download v0.7.1
+## Download v0.8.0
 
-Historical v0.7.1 assets remain valid:
+Every archive contains only its own binary and `README.md`.
 
-| Platform | Archive |
+| Platform | `keel` (thin, recommended) | `keel-full` (offline) | `keel-lite` (SQLite) |
+|---|---|---|---|
+| macOS · Apple silicon | [keel-0.8.0-darwin-arm64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.8.0/keel-0.8.0-darwin-arm64.tar.gz) | [keel-full-0.8.0-darwin-arm64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.8.0/keel-full-0.8.0-darwin-arm64.tar.gz) | [keel-lite-0.8.0-darwin-arm64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.8.0/keel-lite-0.8.0-darwin-arm64.tar.gz) |
+| macOS · Intel | [keel-0.8.0-darwin-amd64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.8.0/keel-0.8.0-darwin-amd64.tar.gz) | [keel-full-0.8.0-darwin-amd64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.8.0/keel-full-0.8.0-darwin-amd64.tar.gz) | [keel-lite-0.8.0-darwin-amd64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.8.0/keel-lite-0.8.0-darwin-amd64.tar.gz) |
+| Linux · x86-64 | [keel-0.8.0-linux-amd64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.8.0/keel-0.8.0-linux-amd64.tar.gz) | [keel-full-0.8.0-linux-amd64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.8.0/keel-full-0.8.0-linux-amd64.tar.gz) | [keel-lite-0.8.0-linux-amd64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.8.0/keel-lite-0.8.0-linux-amd64.tar.gz) |
+| Linux · arm64 | [keel-0.8.0-linux-arm64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.8.0/keel-0.8.0-linux-arm64.tar.gz) | [keel-full-0.8.0-linux-arm64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.8.0/keel-full-0.8.0-linux-arm64.tar.gz) | [keel-lite-0.8.0-linux-arm64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.8.0/keel-lite-0.8.0-linux-arm64.tar.gz) |
+| Windows · x86-64 | [keel-0.8.0-windows-amd64.zip](https://github.com/jixoai/keel/releases/download/v0.8.0/keel-0.8.0-windows-amd64.zip) | [keel-full-0.8.0-windows-amd64.zip](https://github.com/jixoai/keel/releases/download/v0.8.0/keel-full-0.8.0-windows-amd64.zip) | [keel-lite-0.8.0-windows-amd64.zip](https://github.com/jixoai/keel/releases/download/v0.8.0/keel-lite-0.8.0-windows-amd64.zip) |
+
+PostgreSQL runtime (thin first run; `keel start` picks the matching asset):
+
+| Platform | Runtime |
 |---|---|
-| macOS · Apple silicon | [keel-0.7.1-darwin-arm64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.7.1/keel-0.7.1-darwin-arm64.tar.gz) |
-| macOS · Intel | [keel-0.7.1-darwin-amd64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.7.1/keel-0.7.1-darwin-amd64.tar.gz) |
-| Linux · x86-64 | [keel-0.7.1-linux-amd64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.7.1/keel-0.7.1-linux-amd64.tar.gz) |
-| Linux · arm64 | [keel-0.7.1-linux-arm64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.7.1/keel-0.7.1-linux-arm64.tar.gz) |
-| Windows · x86-64 | [keel-0.7.1-windows-amd64.zip](https://github.com/jixoai/keel/releases/download/v0.7.1/keel-0.7.1-windows-amd64.zip) |
-| Web client | [keel-web-0.7.1.zip](https://github.com/jixoai/keel/releases/download/v0.7.1/keel-web-0.7.1.zip) |
+| macOS · Apple silicon | [keel-pg-18.7.0-darwin-arm64.txz](https://github.com/jixoai/keel/releases/download/v0.8.0/keel-pg-18.7.0-darwin-arm64.txz) |
+| macOS · Intel | [keel-pg-18.7.0-darwin-amd64.txz](https://github.com/jixoai/keel/releases/download/v0.8.0/keel-pg-18.7.0-darwin-amd64.txz) |
+| Linux · x86-64 | [keel-pg-18.7.0-linux-amd64.txz](https://github.com/jixoai/keel/releases/download/v0.8.0/keel-pg-18.7.0-linux-amd64.txz) |
+| Linux · arm64 | [keel-pg-18.7.0-linux-arm64.txz](https://github.com/jixoai/keel/releases/download/v0.8.0/keel-pg-18.7.0-linux-arm64.txz) |
+| Windows · x86-64 | [keel-pg-18.7.0-windows-amd64.txz](https://github.com/jixoai/keel/releases/download/v0.8.0/keel-pg-18.7.0-windows-amd64.txz) |
 
-All assets: [the v0.7.1 release](https://github.com/jixoai/keel/releases/tag/v0.7.1) ·
-[`SHA256SUMS.txt`](https://github.com/jixoai/keel/releases/download/v0.7.1/SHA256SUMS.txt)
+Web client and checksums: [keel-web-0.8.0.zip](https://github.com/jixoai/keel/releases/download/v0.8.0/keel-web-0.8.0.zip) ·
+[`SHA256SUMS.txt`](https://github.com/jixoai/keel/releases/download/v0.8.0/SHA256SUMS.txt) ·
+[the v0.8.0 release](https://github.com/jixoai/keel/releases/tag/v0.8.0)
 
 ## Start
 
 ```bash
-# Default thin build (next release): the first run downloads PostgreSQL.
+# Default thin build: the first run downloads PostgreSQL.
 chmod +x keel
 ./keel install        # macOS: generate ~/Applications/Keel.app (ad-hoc signed, no notarization)
 ./keel start          # any platform: run in place (Windows registers on first run)
@@ -94,8 +108,8 @@ chmod +x keel-full
   SHA-256, streams the archive to a temporary file and extracts it to
   `$KEEL_HOME/runtime/<version>/pg` (marker `.pg-ready`);
 - `keel-full` extracts its embedded copy with no network access;
-- the embedded `web.tar.gz` is extracted under `$KEEL_HOME/runtime/<version>/web`
-  in both cases.
+- the embedded `web.tar.gz` (about 18.6 MB) is extracted under
+  `$KEEL_HOME/runtime/<version>/web` in both cases.
 
 Then the product initializes a loopback-only PostgreSQL cluster, serves the
 Harness on `http://127.0.0.1:13750` in local-only mode, and opens the browser.
@@ -106,22 +120,41 @@ run `keel update` and `keel db`; it prints a PATH hint when that directory is no
 on PATH. `keel uninstall` removes the app and keeps the data; `--purge` removes
 it too.
 
-### Mirrors for the first-run download
+### Mirrors and update settings
 
-`KEEL_DOWNLOAD_MIRROR` (or its alias `KEEL_GH_PROXY`) rewrites GitHub download
-URLs for both the runtime download and `keel update`. It accepts a prefix or a
-`{url}` template:
+One mirror setting covers the first-run PostgreSQL download and `keel update`.
+The in-app **Settings → About → Update** card (the local desktop product; guarded
+by `update.read` / `update.manage`) writes the mirror and optional manifest to
+`$KEEL_HOME/update.json` (mode 0600) and calls the `/v1/settings/update/*` API.
+
+Mirror precedence, highest first:
+
+1. `--mirror` on `keel update`
+2. `$KEEL_HOME/update.json`
+3. `KEEL_UPDATE_MIRROR`
+4. `KEEL_DOWNLOAD_MIRROR`
+5. `KEEL_GH_PROXY`
+
+Each value is a gh-proxy prefix or a `{url}` template; `{url}` is URL-escaped:
 
 ```bash
-KEEL_DOWNLOAD_MIRROR=https://ghproxy.example/ ./keel start
+./keel update --mirror https://ghproxy.example/
+./keel start   # with KEEL_DOWNLOAD_MIRROR=https://ghproxy.example/
 KEEL_DOWNLOAD_MIRROR='https://mirror.example/fetch?url={url}' ./keel start
 ```
 
 Only GitHub hosts are rewritten; local/self-hosted URLs pass through unchanged.
-The checksum file and the runtime archive are both fetched through the mirror,
-so use HTTPS and a mirror you control. The checksum detects truncation,
-corruption or a mixed-up asset, not a compromised mirror or release account.
-`keel-full` avoids the runtime download entirely.
+The checksum file and the runtime archive both go through the mirror, so use a
+mirror you control. Plain HTTP is accepted only for loopback (`localhost`,
+`127.0.0.1`, `::1`); every other update or runtime URL must be HTTPS. The
+checksum detects truncation, corruption or a mixed-up asset, not a compromised
+mirror or release account. `keel-full` avoids the runtime download entirely.
+
+On a native NSH host whose app declares an `updater` block, the About card
+delegates to `nsh/updater` instead: that path verifies the signed manifest whose
+origin is fixed by the app package (`nsh.json`), so there is no runtime mirror
+field and the Keel mirror does not apply. Keel's desktop binary is a Go `.app`
+with no such block, so it always uses the Keel update API.
 
 ### Lite build (SQLite, no PostgreSQL)
 
@@ -189,7 +222,14 @@ limited to 60 unauthenticated requests per hour per IP), picks the asset that
 matches the **running variant** (`keel`, `keel-full` or `keel-lite`), and
 verifies it against that release's `SHA256SUMS.txt`. A thin binary stays thin, a
 self-contained binary stays self-contained, and a SQLite binary stays SQLite.
-`KEEL_DOWNLOAD_MIRROR` / `KEEL_GH_PROXY` applies to update downloads too.
+
+The desktop product exposes the same path at **Settings → About → Update**: it
+shows current/latest version, release notes, download progress and
+`staged` / `installing` / `restart-required` / `error` states, and saves the
+mirror and optional manifest to `$KEEL_HOME/update.json`. Mirror precedence and
+the NSH adapter boundary are described under [Mirrors and update
+settings](#mirrors-and-update-settings). `--mirror` and `--manifest` override
+the persisted settings for one CLI run.
 
 No code signing or notarization is involved: inside a generated `.app` it
 re-signs ad hoc after the swap, and on Windows a helper replaces the running
@@ -211,8 +251,8 @@ The native binaries and the Docker variant share the same server and web client.
 ## Verify what you downloaded
 
 ```bash
-curl -LO https://github.com/jixoai/keel/releases/download/v0.7.1/SHA256SUMS.txt
-curl -LO https://github.com/jixoai/keel/releases/download/v0.7.1/keel-0.7.1-linux-amd64.tar.gz
+curl -LO https://github.com/jixoai/keel/releases/download/v0.8.0/SHA256SUMS.txt
+curl -LO https://github.com/jixoai/keel/releases/download/v0.8.0/keel-0.8.0-linux-amd64.tar.gz
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing
 ```
 
@@ -228,15 +268,18 @@ The thin runtime asset is verified the same way: its SHA-256 is in the release's
   runtime on first use; `keel-full` embeds it and works offline; `keel-lite`
   uses SQLite and never touches PostgreSQL. All three use a loopback-only
   cluster or SQLite file under `$KEEL_HOME`.
-- **First run needs network for the thin default.** The runtime download is
-  SHA-256 verified; a failed attempt starts over rather than resuming a partial
-  archive. An existing `$KEEL_HOME/runtime/<version>/pg` tree is reused without
-  downloading. Choose `keel-full` for offline or controlled internal networks.
+- **First run needs network for the thin default.** The ~67.9 MB runtime
+  download is SHA-256 verified; a failed attempt starts over rather than
+  resuming a partial archive. An existing `$KEEL_HOME/runtime/<version>/pg`
+  tree is reused without downloading. Choose `keel-full` for offline or
+  controlled internal networks.
 - **Pre-1.0.** The Harness API is versioned (`apiVersion: v1`) but the product
   surface still moves; the plugin contract is the stable part.
 - **Alpha zero compatibility.** Old environment names and old account schemas
   are gone; an old database refuses to start and prints the rebuild instruction.
-- **Mirrors.** If GitHub is slow, set `KEEL_DOWNLOAD_MIRROR` or `KEEL_GH_PROXY`
-  (prefix or `{url}` template); the generic GitHub proxies
+- **Mirrors.** If GitHub is slow, set `KEEL_UPDATE_MIRROR`,
+  `KEEL_DOWNLOAD_MIRROR` or `KEEL_GH_PROXY`, or save the mirror in **Settings →
+  About → Update** (`$KEEL_HOME/update.json`). Precedence and the HTTPS/loopback
+  rule are described above. The generic GitHub proxies
   `https://gh.fde2e.tweb.xin/` and `https://ghfast.top/https://github.com/…`
   follow the same path rules.

@@ -13,7 +13,8 @@ Keel 解决一个具体问题：当你要同时跑很多持续会话（每个都
 
 ## 下载与一键开始（推荐）
 
-每个平台发布**三种产物**（完整清单与体积门禁见 [`docs/RELEASE.md`](docs/RELEASE.md)）：
+当前版本 **v0.8.0**（[发布页](https://github.com/jixoai/keel/releases/tag/v0.8.0)）。每个平台发布
+**三种产物**（完整清单与体积门禁见 [`docs/RELEASE.md`](docs/RELEASE.md)）：
 
 | 产物 | 内容 | 首次启动 |
 |---|---|---|
@@ -23,12 +24,12 @@ Keel 解决一个具体问题：当你要同时跑很多持续会话（每个都
 
 macOS arm64 实测：`keel` 归档 33.2 MB / 二进制 58 MB，`keel-full` 105 MB / 130 MB，
 `keel-lite` 35.2 MB / 63 MB，PostgreSQL 运行时资产 67.9 MB；精简版首次启动总计约
-101 MB。其他平台为交叉构建，Windows 实机验收仍待完成。
+101 MB。网页负载统一为约 18.6 MB 的 `web.tar.gz`，启动时解到
+`$KEEL_HOME/runtime/<version>/web`。其他平台为交叉构建，Windows 实机验收仍待完成。
 
-v0.7.1 早于这套矩阵：其平台归档包含自包含的 `keel`（角色等同下一版 `keel-full`）与
-`keel-lite`，没有独立的 `keel-full` 或 `keel-pg-*` 资产；三变体布局从下一版开始。
-v0.7.1 二进制没有变体标记，`keel update` 会按旧的 `keel-...` 资产更新到下一版的精简
-默认版；要继续自包含请显式改用 `keel-full`。
+v0.7.1 是历史版本：其平台归档同时包含自包含 `keel`（角色等同今天的 `keel-full`）与
+`keel-lite`，没有独立的 `keel-full` 或 `keel-pg-*` 资产。v0.7.1 二进制没有变体标记，
+`keel update` 会跟随旧的精简资产名；要继续自包含请显式改用 `keel-full`。
 
 ```bash
 # 从 Releases 下载对应平台的归档（默认精简版）
@@ -113,8 +114,11 @@ isolate = true           # 受管子进程；省略/false = 进程内
 
 桌面端的 **设置 → 关于 → 更新** 提供自定义升级界面：当前/最新版本、Release
 notes、镜像地址、下载进度、错误/成功状态与安装重启；它与 CLI 共用
-`internal/selfupdate`（SHA-256、原子替换、macOS 重签名）。完整的界面与 NSH
-边界说明见 `web/README.md`。
+`internal/selfupdate`（SHA-256、原子替换、macOS 重签名）。界面调用
+`/v1/settings/update/*`（`update.read` / `update.manage`），镜像与可选清单保存在
+`$KEEL_HOME/update.json`（0600）。完整的界面与 NSH 边界说明见 `web/README.md`；
+在声明 `updater` 块的原生 NSH 宿主上会改用 `nsh/updater` 的签名清单（源站由
+`nsh.json` 固定，没有运行时镜像），Keel 的 Go `.app` 始终走 Keel 更新 API。
 
 ```bash
 ./keel update --check   # 只检查是否有新版本
@@ -126,7 +130,8 @@ notes、镜像地址、下载进度、错误/成功状态与安装重启；它�
 校验后替换。精简版保持精简，自包含版保持自包含，SQLite 版保持 SQLite。
 镜像优先级：`--mirror` > `$KEEL_HOME/update.json` > `KEEL_UPDATE_MIRROR` >
 `KEEL_DOWNLOAD_MIRROR` > `KEEL_GH_PROXY`；前缀与 `{url}` 模板都支持，thin
-运行时的 PostgreSQL 下载共用同一套镜像规则。
+运行时的 PostgreSQL 下载共用同一套镜像规则。只有 GitHub host 会被改写；明文 HTTP
+只允许回环地址（`localhost`、`127.0.0.1`、`::1`），其他更新/运行时 URL 必须 HTTPS。
 不需要 Apple 公证或 Windows 代码签名：macOS `.app` 内替换后重新 ad-hoc 签名，
 Windows 由退出后的小助手换掉运行中的 exe 再启动。`--force` 重装同版本，
 `--manifest URL` 指向自建发布；`KEEL_UPDATE_MANIFEST` 可设默认值。

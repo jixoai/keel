@@ -43,32 +43,34 @@ GOMEMLIMIT=1610612736 /tmp/keel-runtime \
 - `-bandwidth` 是全局出站字节/秒（0=不限）；生产按链路 85–90% 设。
 - `-cas` 必须与上传目录一致，否则 >1MiB 的图读不出来。
 
-## 发布产物与首次运行（下一版起）
+## 发布产物与首次运行（v0.8.0 起）
 
 每个平台三个变体 + 一个 PostgreSQL 运行时资产；构建差异见 `cmd/keel/runtime_variant.go`：
 
 | 产物 | 构建标签 | PostgreSQL | macOS arm64 实测（二进制 / 归档） |
 |---|---|---|---|
-| `keel-<ver>-<os>-<arch>` | `keel_thin` | 首次 `start`/`install` 下载，SHA-256 校验 | 55 MB / 31.6 MB |
-| `keel-full-<ver>-<os>-<arch>` | `keel_pg_embedded` | 内嵌，可完全离线 | 123 MB / 100 MB |
-| `keel-lite-<ver>-<os>-<arch>` | `sqlite keel_board_sqlite keel_lite` | 无（从不内嵌、从不下载） | 59 MB / 33.5 MB |
+| `keel-<ver>-<os>-<arch>` | `keel_thin` | 首次 `start`/`install` 下载，SHA-256 校验 | 58 MB / 33.2 MB |
+| `keel-full-<ver>-<os>-<arch>` | `keel_pg_embedded` | 内嵌，可完全离线 | 130 MB / 105 MB |
+| `keel-lite-<ver>-<os>-<arch>` | `sqlite keel_board_sqlite keel_lite` | 无（从不内嵌、从不下载） | 63 MB / 35.2 MB |
 | `keel-pg-<pg-version>-<os>-<arch>.txz` | — | 精简版下载源 | — / 67.9 MB |
 
 - **精简默认版**：`keel start`/`install`（以及本地库启动）从同一 Release 取
   `SHA256SUMS.txt` 与 `keel-pg-<pg-version>-<os>-<arch>.txz`，校验后流式写临时文件、
   解到 `$KEEL_HOME/runtime/<version>/pg`，写 `.pg-ready` 标记；之后启动只读标记。
-  首次启动网络总量约 104 MB（31.6 MB 归档 + 67.9 MB 运行时）。已有 PG 树会直接复用。
+  首次启动按发布标签约 101 MB（33.2 MB 归档 + 67.9 MB 运行时）。已有 PG 树会直接复用。
 - **自包含版**：`keel-full` 解内嵌 PostgreSQL 副本，不访问网络；离线/受控内网用它。
-- **网页负载**：所有变体内嵌一个约 17.8 MB 的 `web.tar.gz`，启动时解到
+- **网页负载**：所有变体内嵌一个约 18.6 MB 的 `web.tar.gz`，启动时解到
   `$KEEL_HOME/runtime/<version>/web`；不再内嵌未压缩的网页树。
-- **镜像**：`KEEL_DOWNLOAD_MIRROR`（别名 `KEEL_GH_PROXY`）接受前缀或含 `{url}` 的模板，
-  同时作用于运行时下载与 `keel update`；只有 GitHub host 会被改写，校验和与归档都走镜像。
+- **镜像**：`KEEL_UPDATE_MIRROR` / `KEEL_DOWNLOAD_MIRROR`（别名 `KEEL_GH_PROXY`）与
+  `$KEEL_HOME/update.json`、`--mirror` 共用一套优先级，同时作用于运行时下载与
+  `keel update`；只有 GitHub host 会被改写，校验和与归档都走镜像。明文 HTTP 仅限回环。
 - **更新**：`keel update` 跟随当前运行变体（`keel` / `keel-full` / `keel-lite`）选同名
-  资产，不会把精简、自包含或 SQLite 安装换成别的变体。
+  资产，不会把精简、自包含或 SQLite 安装换成别的变体；桌面端在 **设置 → 关于 → 更新**
+  提供同一路径。
 - **平台边界**：尺寸只在 macOS arm64 + PostgreSQL 18.7.0 实测；其他平台交叉构建，
   Windows 实机验收仍待完成，不能把交叉编译绿灯当成 Windows 验收。
 - **v0.7.1 历史**：其平台归档同时含自包含 `keel`（角色等同 `keel-full`）与 `keel-lite`，
-  没有独立 `keel-full`/`keel-pg-*` 资产；三变体布局从下一版开始。
+  没有独立 `keel-full`/`keel-pg-*` 资产；三变体布局从 v0.8.0 开始。
 
 ## Lite（SQLite）构建（`keel-lite`）
 
@@ -127,11 +129,11 @@ isolate = true           # 受管子进程；省略/false = 进程内
   一个项目启动失败不影响其他项目；确定性配置错误（child exit 78）不重启，其余按
   `restart` 策略做有上限的指数退避。
 
-## Windows 实机验收（v0.7.1 历史步骤；下一版复用）
+## Windows 实机验收（v0.7.1 历史步骤；v0.8.0 复用）
 
-下一版默认 `keel.exe` 是精简版（内嵌 web，首次启动下载 PostgreSQL 运行时并校验
+v0.8.0 默认 `keel.exe` 是精简版（内嵌 web，首次启动下载 PostgreSQL 运行时并校验
 SHA-256）；`keel-full.exe` 自包含 PostgreSQL，适合离线/内网。Windows 对这套 thin/full
-拆分的实机验收仍待完成——下面保留 v0.7.1 自包含归档的历史步骤，下一版复验时把归档/路径
+拆分的实机验收仍待完成——下面保留 v0.7.1 自包含归档的历史步骤，v0.8.0 复验时把归档/路径
 换成对应的 `keel`、`keel-full` 或 `keel-lite` 资产即可。`0.6.1` 修复了两个首启缺陷，
 `0.6.2` 修复了中文 `KEEL_HOME`（见末尾排障）。
 
@@ -141,13 +143,13 @@ Get-FileHash .\keel-0.7.1-windows-amd64.zip -Algorithm SHA256
 Get-Content .\SHA256SUMS.txt | Select-String 'windows-amd64'
 Expand-Archive .\keel-0.7.1-windows-amd64.zip -DestinationPath .\keel-0.7.1 -Force
 .\keel-0.7.1\keel.exe version   # keel 0.7.1, go ... windows/amd64
-# v0.7.1 的 keel-lite.exe 同在此目录；下一版分别来自 keel-full/keel-lite 归档
+# v0.7.1 的 keel-lite.exe 同在此目录；v0.8.0 分别来自 keel-full/keel-lite 归档
 .\keel-0.7.1\keel-lite.exe version
 
 # 2) 无参首启（等价双击）：首次会自动安装到 %LOCALAPPDATA%\Keel
 $env:KEEL_DSN = $null; $env:KEEL_HOME = $null
 Start-Process .\keel-0.7.1\keel.exe
-# 等 ready 200（下一版 thin 首次会下载 PG 并解压运行时；离线验收改用 keel-full.exe）；serving 127.0.0.1:13750，PG 127.0.0.1:13741
+# 等 ready 200（v0.8.0 thin 首次会下载 PG 并解压运行时；离线验收改用 keel-full.exe）；serving 127.0.0.1:13750，PG 127.0.0.1:13741
 for ($i=0; $i -lt 120; $i++) {
   try { if ((Invoke-WebRequest http://127.0.0.1:13750/v1/ready -UseBasicParsing).StatusCode -eq 200) { break } } catch {}
   Start-Sleep -Seconds 1
@@ -181,7 +183,7 @@ Stop-Process -Name keel -ErrorAction SilentlyContinue
 .\keel-0.7.1\keel-lite.exe serve --project 'D:\Keel 验收 测试\sqlite-project'
 # 等 ready 200；/v1/capabilities 报告 backend=sqlite，且任务管理器里没有 postgres 进程
 
-# 7) 自更新：keel.exe update --check（下一版会停留在当前变体；不要覆盖唯一验收产物）
+# 7) 自更新：keel.exe update --check（v0.8.0 会停留在当前变体；不要覆盖唯一验收产物）
 ```
 
 - Windows 无 code signing：浏览器下载的 zip 可能带 Mark-of-the-Web，SmartScreen 可能提示；
