@@ -34,8 +34,11 @@
       runtime; crash containment and restart policy; logs per project.
 - [x] 2.4 `keel serve --project <root>` single-project mode for containers and
       isolated children; same layered config and readiness semantics.
-- [ ] 2.5 Per-project listener ownership, readiness, drain and restart; the
-      daemon never binds a project's port twice.
+- [x] 2.5 Per-project listener ownership, readiness, drain and restart; the
+      daemon never binds a project's port twice. An isolated project binds once
+      in the daemon; each child acquires the descriptor and reports readiness
+      only after `runServe` starts. In-process projects bind once per runtime.
+      Windows uses the documented bounded-rebind path.
 - [x] 2.6 Tests: two in-process projects with separate stores, isolated child
       crash/restart, project readiness independence, listener conflict
       rejection.
@@ -91,9 +94,13 @@
 - [x] 5.2 Process plugin supervisor: handshake, reconnect after kernel
       restart, idempotent durable tasks, explicit unknown outcome; process
       plugins survive kernel restart.
-- [ ] 5.3 Kernel listener handoff: daemon owns the listener; new kernel starts,
-      old drains, listener transfers (FD passing on Unix; SO_REUSEPORT or
-      bounded handoff elsewhere). SSE uses Last-Event-ID; runs recover from DB.
+- [x] 5.3 Kernel listener handoff: the daemon owns an isolated project's
+      listener; a child acquires it over an authenticated Unix control socket
+      and never rebinds. Restart is sequential (the old child drains on SIGTERM
+      and exits, then the successor acquires the still-bound socket); there is
+      no overlapping dual-accept window. SSE resumes with Last-Event-ID and runs
+      recover from durable rows. Windows/x86 fallback keeps the documented
+      bounded-rebind path.
 - [ ] 5.4 Distribution boundary: package registry/versions/signatures may ship
       kernel builds and process-plugin artifacts; installing/removing a static
       plugin requires kernel rebuild/restart, never runtime loading.
@@ -111,7 +118,7 @@
 - [ ] 6.3 Negative tests: disabled modules open no storage; enabled unavailable
       module fails startup; missing namespace; second process on the same
       SQLite files; no silent PostgreSQL fallback.
-- [ ] 6.4 RSS, 1s kernel-only restart, schema/migration serialization and
+- [x] 6.4 RSS, 1s kernel-only restart, schema/migration serialization and
       OpenSpec strict validation evidence.
 - [x] 6.5 Full PostgreSQL regression/parity for the same module surface.
 - [ ] 6.6 Archive and release only after the lite smoke and hot-restart gates
@@ -138,5 +145,22 @@
 - PostgreSQL regression green on a disposable DB: store, auth, harnessapi,
   boardintegration, superagentstore (run separately).
 - Lite process RSS after ready: 44,496 KB (≈43.4 MiB).
-- Still open: kernel-only restart ≤1s (daemon listener handoff), project roots,
-  static process plugins, MCP token config.
+- Daemon-owned listener smoke (`keel-lite daemon`, `isolate = true`, SQLite
+  lite project, 2026-12-01): first ready 0.9s; `SIGKILL` of the child, then
+  `/v1/health` 200 again after **0.184s** with the same bound port, no rebind
+  error. The successor acquired the daemon descriptor; the 100ms first-retry
+  backoff plus ~70ms child boot meets the 1s idle restart SLO.
+- `TestChildProjectRunnerUsesDaemonOwnedListener`: a real separate child
+  acquires the daemon listener, serves HTTP on the same address, and the
+  address stays unbindable after the child exits.
+- `TestCoordinatorIdleHandoff` and `TestCoordinatorNoDropNoDuplicate` cover the
+  in-process swap (≤1s, no drop/duplicate).
+- `TestSeparateKernelProcessHotRestart` covers a process plugin surviving a
+  kernel process exit; `TestSSEResumeWithLastEventID` and
+  `TestSQLiteRunRestartDurability` cover SSE/run durability.
+- Project roots now feed read-only skill discovery (`dedupeReadRoots`); they no
+  longer fail serve startup.
+- Still open: process plugins opening their own storage namespace directly
+  (3.6), plugin distribution boundary (5.4), full combined restart test (5.5),
+  second-process SQLite negative test (6.3), MCP token consumer, and archive
+  (6.6).
