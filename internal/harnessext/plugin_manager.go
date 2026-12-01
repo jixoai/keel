@@ -229,10 +229,10 @@ type ManagerOptions struct {
 	Root string
 	// Runtime is the assembly engine (required).
 	Runtime *Runtime
-	// Persistence is the inventory/audit store. Nil keeps the manager and its
-	// audit trail in memory: tests use it, and keel serve passes nil on a backend
-	// without a durable plugin ledger (SQLite), where the inventory is
-	// process-local and lifecycle audit rows are not recorded.
+	// Persistence is the inventory/audit store. *store.Store satisfies it on both
+	// supported backends (PostgreSQL catalog tables or the SQLite control file's
+	// plugins/plugin_audit rows). Nil keeps the manager and its audit trail in
+	// memory: tests use it and no durable inventory is claimed.
 	Persistence PluginPersistence
 	// Builtins are the compiled-in plugins.
 	Builtins []Builtin

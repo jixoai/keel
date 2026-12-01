@@ -97,7 +97,7 @@ func TestSQLiteBackendSelection(t *testing.T) {
 			if st.backend != BackendSQLite || st.sqlite == nil {
 				t.Fatalf("backend = %q sqlite=%v, want sqlite", st.backend, st.sqlite != nil)
 			}
-			if st.Pool() != nil {
+			if st.PoolForTest() != nil {
 				t.Fatal("Pool() must be nil in SQLite mode")
 			}
 		})
@@ -137,7 +137,7 @@ func TestSQLiteControlDBIsTheControlFile(t *testing.T) {
 	if st.Backend() != BackendSQLite {
 		t.Fatalf("Backend() = %q, want sqlite", st.Backend())
 	}
-	if st.Pool() != nil {
+	if st.PoolForTest() != nil {
 		t.Fatal("Pool() must stay nil in SQLite mode")
 	}
 	control := st.ControlDB()
@@ -927,14 +927,13 @@ func TestSQLiteUnsupportedFailsClosed(t *testing.T) {
 	if err := st.OperatorScoped(ctx, func(TenantTx) error { return nil }); !errors.Is(err, ErrUnsupported) {
 		t.Fatalf("OperatorScoped = %v, want ErrUnsupported", err)
 	}
-	if _, err := st.Acquire(ctx); !errors.Is(err, ErrUnsupported) {
-		t.Fatalf("Acquire = %v, want ErrUnsupported", err)
+	// The MCP OAuth refresh lock is supported on SQLite as an in-process FIFO
+	// (single-process profile); cross-process leases stay false.
+	if err := st.WithMCPOAuthRefreshLock(ctx, tenant, "server", time.Second, func(context.Context) error { return nil }); err != nil {
+		t.Fatalf("WithMCPOAuthRefreshLock = %v, want supported", err)
 	}
-	if err := st.WithMCPOAuthRefreshLock(ctx, tenant, "server", time.Second, func(context.Context) error { return nil }); !errors.Is(err, ErrUnsupported) {
-		t.Fatalf("WithMCPOAuthRefreshLock = %v, want ErrUnsupported", err)
-	}
-	if st.Pool() != nil {
-		t.Fatal("Pool() must be nil for SQLite")
+	if st.PoolForTest() != nil {
+		t.Fatal("PoolForTest() must be nil for SQLite")
 	}
 	if err := st.RequirePostgres(); !errors.Is(err, ErrUnsupported) {
 		t.Fatalf("RequirePostgres() = %v, want ErrUnsupported", err)

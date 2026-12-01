@@ -93,14 +93,14 @@ func seedBindingPG(t *testing.T, st *store.Store) (tenant, accountID uuid.UUID, 
 	}
 	t.Cleanup(func() {
 		ctx := context.Background()
-		_, _ = st.Pool().Exec(ctx, `DELETE FROM events WHERE tenant_id = $1`, tenant)
-		_, _ = st.Pool().Exec(ctx, `DELETE FROM sessions WHERE tenant_id = $1`, tenant)
-		_, _ = st.Pool().Exec(ctx, `DELETE FROM team_bots WHERE tenant_id = $1`, tenant)
-		_, _ = st.Pool().Exec(ctx, `DELETE FROM bots WHERE tenant_id = $1`, tenant)
-		_, _ = st.Pool().Exec(ctx, `DELETE FROM profiles WHERE tenant_id = $1`, tenant)
-		_, _ = st.Pool().Exec(ctx, `DELETE FROM roles WHERE tenant_id = $1`, tenant)
-		_, _ = st.Pool().Exec(ctx, `DELETE FROM accounts WHERE tenant_id = $1`, tenant)
-		_, _ = st.Pool().Exec(ctx, `DELETE FROM tenants WHERE tenant_id = $1`, tenant)
+		_, _ = st.PoolForTest().Exec(ctx, `DELETE FROM events WHERE tenant_id = $1`, tenant)
+		_, _ = st.PoolForTest().Exec(ctx, `DELETE FROM sessions WHERE tenant_id = $1`, tenant)
+		_, _ = st.PoolForTest().Exec(ctx, `DELETE FROM team_bots WHERE tenant_id = $1`, tenant)
+		_, _ = st.PoolForTest().Exec(ctx, `DELETE FROM bots WHERE tenant_id = $1`, tenant)
+		_, _ = st.PoolForTest().Exec(ctx, `DELETE FROM profiles WHERE tenant_id = $1`, tenant)
+		_, _ = st.PoolForTest().Exec(ctx, `DELETE FROM roles WHERE tenant_id = $1`, tenant)
+		_, _ = st.PoolForTest().Exec(ctx, `DELETE FROM accounts WHERE tenant_id = $1`, tenant)
+		_, _ = st.PoolForTest().Exec(ctx, `DELETE FROM tenants WHERE tenant_id = $1`, tenant)
 	})
 	return tenant, account.ID, bot, team
 }

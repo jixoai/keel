@@ -114,6 +114,28 @@ type sqliteSubset interface {
 	getSubmissionByRequest(context.Context, uuid.UUID, uuid.UUID, string) (SubmissionRow, error)
 	listSubmissions(context.Context, uuid.UUID, uuid.UUID) ([]SubmissionRow, error)
 
+	// Stored tenant model settings and encrypted tenant secrets, plus the MCP
+	// OAuth/app-context tables (tenant schema v13). The settings API is the same
+	// one internal/store/model_settings.go serves on PostgreSQL.
+	getModelSettings(context.Context, uuid.UUID) (json.RawMessage, int64, time.Time, bool, error)
+	setModelSettings(context.Context, uuid.UUID, int64, json.RawMessage) (int64, error)
+	deleteModelSettings(context.Context, uuid.UUID, int64) (int64, error)
+	listTenantSecrets(context.Context, uuid.UUID) ([]TenantSecretMeta, error)
+	getTenantSecret(context.Context, uuid.UUID, string, *SecretBox) ([]byte, bool, error)
+	putTenantSecret(context.Context, uuid.UUID, string, []byte, *SecretBox) (time.Time, error)
+	deleteTenantSecret(context.Context, uuid.UUID, string) (bool, error)
+	loadMCPOAuthCredentials(context.Context, uuid.UUID, string, *SecretBox) (MCPOAuthCredentials, error)
+	saveMCPOAuthCredentials(context.Context, MCPOAuthCredentials, *SecretBox) error
+	deleteMCPOAuthCredentials(context.Context, uuid.UUID, string) error
+	startMCPOAuthPending(context.Context, MCPOAuthPending) error
+	getMCPOAuthPending(context.Context, uuid.UUID, string, string) (MCPOAuthPending, error)
+	findMCPOAuthPendingByState(context.Context, string) (MCPOAuthPending, error)
+	consumeMCPOAuthPending(context.Context, uuid.UUID, string, string) (MCPOAuthPending, error)
+	pruneMCPOAuthPending(context.Context, time.Time) (int64, error)
+	withMCPOAuthRefreshLock(context.Context, uuid.UUID, string, time.Duration, func(context.Context) error) error
+	upsertMCPAppContext(context.Context, MCPAppContext) error
+	listMCPAppContexts(context.Context, uuid.UUID, uuid.UUID) ([]MCPAppContext, error)
+
 	// Plugin platform state/config/dependency (sqlite_plugin_platform.go).
 	getPluginState(context.Context, uuid.UUID, string, string) (string, bool, error)
 	putPluginState(context.Context, uuid.UUID, string, string, string) error

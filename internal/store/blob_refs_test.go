@@ -19,7 +19,7 @@ func waitForLockWait(t *testing.T, st *Store, needle string) {
 	deadline := time.Now().Add(10 * time.Second)
 	for {
 		var waiting bool
-		err := st.Pool().QueryRow(context.Background(),
+		err := st.PoolForTest().QueryRow(context.Background(),
 			`SELECT EXISTS(
 			   SELECT 1 FROM pg_stat_activity
 			   WHERE datname = current_database()
@@ -66,7 +66,7 @@ func TestAddRefToleratesConcurrentSweepDelete(t *testing.T) {
 		t.Fatalf("expire: ok=%v err=%v", ok, err)
 	}
 
-	tx, err := st.Pool().Begin(ctx)
+	tx, err := st.PoolForTest().Begin(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +114,7 @@ func TestAddRefToleratesConcurrentSweepDelete(t *testing.T) {
 	}
 
 	var refs int
-	if err := st.Pool().QueryRow(ctx,
+	if err := st.PoolForTest().QueryRow(ctx,
 		`SELECT count(*) FROM blob_refs WHERE tenant_id = $1 AND blob_id = $2`,
 		tenant, blobID).Scan(&refs); err != nil {
 		t.Fatal(err)

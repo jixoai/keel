@@ -481,7 +481,7 @@ func TestReplayFallsBackWithoutCheckpoint(t *testing.T) {
 	tenant, session, k, _, _ := seedCompaction(t, st)
 	scope := kernel.Scope{TenantID: tenant, SessionID: session}
 
-	if _, err := st.Pool().Exec(ctx, `DELETE FROM checkpoints WHERE tenant_id = $1 AND session_id = $2`, tenant, session); err != nil {
+	if _, err := st.PoolForTest().Exec(ctx, `DELETE FROM checkpoints WHERE tenant_id = $1 AND session_id = $2`, tenant, session); err != nil {
 		t.Fatalf("delete checkpoint: %v", err)
 	}
 	commitInput(t, k, scope, "r3", "continue", "", nil)
@@ -518,7 +518,7 @@ func TestReplayFallsBackWithoutAnchor(t *testing.T) {
 	tenant, session, k, cp, _ := seedCompaction(t, st)
 	scope := kernel.Scope{TenantID: tenant, SessionID: session}
 
-	if _, err := st.Pool().Exec(ctx,
+	if _, err := st.PoolForTest().Exec(ctx,
 		`UPDATE checkpoints SET kept_from_seq = NULL WHERE tenant_id = $1 AND session_id = $2 AND upto_seq = $3`,
 		tenant, session, cp.UptoSeq); err != nil {
 		t.Fatalf("unanchor checkpoint: %v", err)
@@ -541,7 +541,7 @@ func TestReplayFallsBackWithoutAnchor(t *testing.T) {
 func checkpointRows(t *testing.T, st *store.Store, tenant, session uuid.UUID) int {
 	t.Helper()
 	var n int
-	if err := st.Pool().QueryRow(context.Background(),
+	if err := st.PoolForTest().QueryRow(context.Background(),
 		`SELECT count(*) FROM checkpoints WHERE tenant_id = $1 AND session_id = $2`,
 		tenant, session).Scan(&n); err != nil {
 		t.Fatalf("count checkpoints: %v", err)

@@ -18,7 +18,7 @@ import (
 func cleanupTenant(t *testing.T, st *Store, tenantID uuid.UUID) {
 	t.Helper()
 	t.Cleanup(func() {
-		if _, err := st.Pool().Exec(context.Background(),
+		if _, err := st.PoolForTest().Exec(context.Background(),
 			`DELETE FROM accounts WHERE tenant_id = $1`, tenantID); err != nil {
 			t.Logf("cleanup accounts for %s: %v", tenantID, err)
 		}

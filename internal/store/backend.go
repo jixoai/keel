@@ -147,12 +147,12 @@ func isASCIIAlpha(b byte) bool {
 // RequirePostgres reports ErrUnsupported when this Store is not backed by the
 // PostgreSQL adapter. The operator-only commands that unconditionally construct
 // PG-only components (cmd/runtime, cmd/keel admin) call it right after Open:
-// Pool() is nil on SQLite, and handing that typed-nil pool to those components
-// would panic instead of failing closed. keel serve does not call it: the lite
-// graph branches on the backend and builds the SQLite kernel, placement,
-// submission/binding, board and superagent stores instead.
+// the PostgreSQL handle is nil on SQLite, and handing that typed-nil pool to
+// those components would panic instead of failing closed. keel serve does not
+// call it: the lite graph branches on the backend and builds the SQLite kernel,
+// placement, submission/binding, board and superagent stores instead.
 func (s *Store) RequirePostgres() error {
-	if s == nil || s.Pool() == nil {
+	if s == nil || s.pool == nil || s.Backend() != BackendPostgres {
 		return fmt.Errorf("%w: this command requires the PostgreSQL backend; the runtime/admin operator graph is not ported to SQLite", ErrUnsupported)
 	}
 	return nil

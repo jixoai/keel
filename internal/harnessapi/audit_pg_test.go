@@ -33,7 +33,7 @@ func seedAudit(t *testing.T, env *identityEnv, tenant uuid.UUID, accountID, acto
 		t.Fatal(err)
 	}
 	var id int64
-	if err := env.st.Pool().QueryRow(context.Background(),
+	if err := env.st.PoolForTest().QueryRow(context.Background(),
 		`INSERT INTO auth_events
 		    (tenant_id, account_id, actor_account_id, kind, result, detail, created_at)
 		 VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7)

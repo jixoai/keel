@@ -27,7 +27,7 @@ func runTestSession(t *testing.T, st *Store) (uuid.UUID, uuid.UUID) {
 // FinishRun directly keeps these tests deterministic.
 func markRunning(t *testing.T, st *Store, tenant, session uuid.UUID, attempts int) {
 	t.Helper()
-	if _, err := st.Pool().Exec(context.Background(),
+	if _, err := st.PoolForTest().Exec(context.Background(),
 		`UPDATE runs SET status = 'running', attempts = $3,
 		                lease_until = now() + interval '30 seconds', updated_at = now()
 		 WHERE tenant_id = $1 AND session_id = $2`, tenant, session, attempts); err != nil {
@@ -92,7 +92,7 @@ func TestEnqueueRunSerializesWithExternalPromotion(t *testing.T) {
 	st := readyTestStore(t)
 	ctx := context.Background()
 	tenant, session := runTestSession(t, st)
-	tx, err := st.Pool().Begin(ctx)
+	tx, err := st.PoolForTest().Begin(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}

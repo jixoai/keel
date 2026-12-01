@@ -356,7 +356,7 @@ func TestRLSMigrationIsIdempotent(t *testing.T) {
 		}
 	}
 	var enabled, forced bool
-	if err := st.Pool().QueryRow(ctx,
+	if err := st.PoolForTest().QueryRow(ctx,
 		`SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE oid = 'public.sessions'::regclass`).
 		Scan(&enabled, &forced); err != nil {
 		t.Fatal(err)

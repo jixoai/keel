@@ -41,7 +41,7 @@ func blobRefCount(t *testing.T, h *harness, tenant, blobID uuid.UUID) int32 {
 func blobRefRows(t *testing.T, h *harness, tenant, blobID uuid.UUID) int {
 	t.Helper()
 	var n int
-	if err := h.st.Pool().QueryRow(context.Background(),
+	if err := h.st.PoolForTest().QueryRow(context.Background(),
 		`SELECT count(*) FROM blob_refs WHERE tenant_id = $1 AND blob_id = $2`,
 		tenant, blobID).Scan(&n); err != nil {
 		t.Fatalf("count refs: %v", err)
@@ -72,7 +72,7 @@ func TestBlobRefsFollowCommittedEvents(t *testing.T) {
 		t.Fatalf("blob_refs rows = %d, want 1", got)
 	}
 	var refSeq int64
-	if err := h.st.Pool().QueryRow(ctx,
+	if err := h.st.PoolForTest().QueryRow(ctx,
 		`SELECT event_seq FROM blob_refs WHERE tenant_id = $1 AND blob_id = $2`,
 		tenant, userBlob).Scan(&refSeq); err != nil {
 		t.Fatalf("read ref seq: %v", err)
@@ -144,7 +144,7 @@ func TestBlobRefsFollowCommittedEvents(t *testing.T) {
 	unknownPayload := fmt.Sprintf(`{"text":"missing","attachments":[{"fileId":%q}]}`, unknown.String())
 	h.mustCommit(CommitRequest{Kind: KindUserMessage, RequestID: "blob-ref-unknown", Payload: []byte(unknownPayload)})
 	var unknownRefs int
-	if err := h.st.Pool().QueryRow(ctx,
+	if err := h.st.PoolForTest().QueryRow(ctx,
 		`SELECT count(*) FROM blob_refs WHERE tenant_id = $1 AND blob_id = $2`,
 		tenant, unknown).Scan(&unknownRefs); err != nil {
 		t.Fatalf("count unknown refs: %v", err)
@@ -170,7 +170,7 @@ func TestEventCommitSurvivesBlobRefFKViolation(t *testing.T) {
 
 	name := "test_blob_ref_fk_" + strings.ReplaceAll(uuid.NewString(), "-", "_")
 	fn := name + "_fn"
-	if _, err := h.st.Pool().Exec(ctx, fmt.Sprintf(`
+	if _, err := h.st.PoolForTest().Exec(ctx, fmt.Sprintf(`
 		CREATE FUNCTION %s() RETURNS trigger LANGUAGE plpgsql AS $fn$
 		BEGIN
 			RAISE EXCEPTION 'simulated concurrent TTL sweep' USING ERRCODE = '23503';
@@ -178,16 +178,16 @@ func TestEventCommitSurvivesBlobRefFKViolation(t *testing.T) {
 		$fn$`, fn)); err != nil {
 		t.Fatalf("create trigger function: %v", err)
 	}
-	if _, err := h.st.Pool().Exec(ctx, fmt.Sprintf(`
+	if _, err := h.st.PoolForTest().Exec(ctx, fmt.Sprintf(`
 		CREATE TRIGGER %s BEFORE INSERT ON blob_refs
 		FOR EACH ROW WHEN (NEW.tenant_id = '%s'::uuid AND NEW.blob_id = '%s'::uuid)
 		EXECUTE FUNCTION %s()`, name, h.tenant, blobID, fn)); err != nil {
-		_, _ = h.st.Pool().Exec(ctx, "DROP FUNCTION "+fn+"() CASCADE")
+		_, _ = h.st.PoolForTest().Exec(ctx, "DROP FUNCTION "+fn+"() CASCADE")
 		t.Fatalf("create trigger: %v", err)
 	}
 	t.Cleanup(func() {
-		_, _ = h.st.Pool().Exec(context.Background(), "DROP TRIGGER IF EXISTS "+name+" ON blob_refs")
-		_, _ = h.st.Pool().Exec(context.Background(), "DROP FUNCTION IF EXISTS "+fn+"() CASCADE")
+		_, _ = h.st.PoolForTest().Exec(context.Background(), "DROP TRIGGER IF EXISTS "+name+" ON blob_refs")
+		_, _ = h.st.PoolForTest().Exec(context.Background(), "DROP FUNCTION IF EXISTS "+fn+"() CASCADE")
 	})
 
 	payload := fmt.Sprintf(`{"text":"raced","attachments":[{"fileId":%q,"mime":"image/png"}]}`, blobID.String())

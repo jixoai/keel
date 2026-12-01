@@ -500,7 +500,7 @@ func TestSessionPrincipalComesFromOwnership(t *testing.T) {
 		t.Fatalf("disabled account principal error = %v, want ErrNoPrincipal", err)
 	}
 	unowned := uuid.New()
-	if _, err := e.st.Pool().Exec(e.ctx,
+	if _, err := e.st.PoolForTest().Exec(e.ctx,
 		`INSERT INTO sessions (tenant_id, session_id) VALUES ($1, $2)`, e.tenant, unowned); err != nil {
 		t.Fatal(err)
 	}
@@ -514,7 +514,7 @@ func TestSessionPrincipalComesFromOwnership(t *testing.T) {
 	}
 
 	// An archived Bot refuses its sessions' principal.
-	if _, err := e.st.Pool().Exec(e.ctx,
+	if _, err := e.st.PoolForTest().Exec(e.ctx,
 		`UPDATE bots SET archived = true WHERE tenant_id = $1 AND bot_id = $2`, e.tenant, e.captain.ID); err != nil {
 		t.Fatal(err)
 	}

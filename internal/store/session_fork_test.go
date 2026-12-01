@@ -94,7 +94,7 @@ func TestSessionForkCleanupHelpers(t *testing.T) {
 		t.Fatal(err)
 	}
 	var archivedAt *time.Time
-	if err := st.Pool().QueryRow(ctx,
+	if err := st.PoolForTest().QueryRow(ctx,
 		`SELECT archived_at FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
 		tenant, child).Scan(&archivedAt); err != nil {
 		t.Fatal(err)
@@ -111,7 +111,7 @@ func TestSessionForkCleanupHelpers(t *testing.T) {
 	if err := st.CreateSession(ctx, tenant, withEvent); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.Pool().Exec(ctx,
+	if _, err := st.PoolForTest().Exec(ctx,
 		`INSERT INTO events (tenant_id, session_id, seq, kind, payload)
 		 VALUES ($1, $2, 1, 'user.message', '{"text":"x"}'::jsonb)`,
 		tenant, withEvent); err != nil {

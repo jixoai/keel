@@ -803,7 +803,7 @@ func runServe(parent context.Context, opts serveOptions) error {
 	// be served at all (deleted secret, unset environment variable): a settings
 	// row must not be able to brick the next boot.
 	var overrideRevision int64
-	if opts.TenantID != uuid.Nil && backend == store.BackendPostgres {
+	if opts.TenantID != uuid.Nil {
 		document, revision, _, found, err := st.GetModelSettings(ctx, opts.TenantID)
 		if err != nil {
 			return fmt.Errorf("load stored model settings: %w", err)
@@ -813,11 +813,6 @@ func runServe(parent context.Context, opts serveOptions) error {
 			tenantCfg.Models = document
 			overrideRevision = revision
 		}
-	} else if opts.TenantID != uuid.Nil {
-		// The SQLite core graph has no model_settings ledger yet; the deployment
-		// document (KEEL_MODELS_CONFIG / the stored tenant config) stays the
-		// source, and the settings override routes answer 501 (nil store below).
-		log.Info("stored model settings override unavailable on this storage backend")
 	}
 	// The config.toml file is loaded once at startup and fails closed: an
 	// unreadable or invalid document stops the process instead of leaving a
@@ -1402,6 +1397,11 @@ func runServe(parent context.Context, opts serveOptions) error {
 	if boardSurface != nil {
 		metricsExporter = boardSurface.Expo(metricsReg)
 	}
+	// MCP OAuth sign-in: enabled only when the deployment configured the secret
+	// key, an https callback URL and KEEL_ADMIN_KEY. Credentials persist through
+	// the tenant store on both dialects; absent configuration leaves the shared
+	// routes at their truthful 503 instead of pretending sign-in is available.
+	mcpOAuthConfig := serveMCPOAuth(st, opts.TenantID, mcpEntries, secretBox, rt.ReconnectMCP, log)
 	api := httpapi.New(httpapi.Config{
 		Store:     st,
 		Hub:       hub,
@@ -1414,6 +1414,8 @@ func runServe(parent context.Context, opts serveOptions) error {
 		Admitter:  stream.NewAdmitter(200, 400),
 		Limiter:   stream.NewLimiter(0),
 		Metrics:   streamMetrics,
+		// MCP OAuth sign-in endpoints: nil answers 503.
+		MCPOAuth: mcpOAuthConfig,
 		// The input path re-checks the tenant's stored bytes before accepting an
 		// attachment reference. The upload middleware already enforces the same
 		// ceiling; this seam keeps the two from disagreeing (a lowered quota).
@@ -2068,16 +2070,24 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 	if accessBridge == nil {
 		return nil, errors.New("access bridge is required")
 	}
-	// PostgreSQL-only product seams. A SQLite core leaves them nil so the
-	// capability document reports the truth and the handlers answer 503/501
-	// instead of running PostgreSQL SQL against the control file. The central
-	// harnessapi error mapping turns a stray store.ErrUnsupported into a 501.
+	// Dialect-specific product seams. The PostgreSQL-only ones (bounded
+	// transcript search/export, command invocations, subagent-link and
+	// external-session projections) stay nil on SQLite so the capability
+	// document reports the truth and the handlers answer 503/501 instead of
+	// running PostgreSQL SQL against the control file. The central harnessapi
+	// error mapping turns a stray store.ErrUnsupported into a 501.
 	pgBackend := st.Backend() == store.BackendPostgres
+	// Tenant secret storage needs the KEEL_SECRET_KEY-backed cipher, not a
+	// dialect: the same encrypted row API serves PostgreSQL and the SQLite
+	// tenant file.
 	var secretStore harnessapi.SecretStore
-	if pgBackend && secretBox != nil {
+	if secretBox != nil {
 		secretStore = tenantSecretSeam{store: st, box: secretBox}
 	}
-	// The bounded transcript reads (W12 session-query) are PostgreSQL-only.
+	// The bounded transcript reads (W12 session-query) and the command
+	// invocation state machine remain PostgreSQL-only. The plugin audit, MCP app
+	// audit/contexts, subagent links and external-session projection are
+	// tenant-table surfaces now implemented on both backends.
 	var (
 		sessionSearch   harnessapi.SessionSearcher
 		sessionExport   harnessapi.SessionExporter
@@ -2093,12 +2103,12 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 		sessionSearch = query
 		sessionExport = query
 		commandStore = st
-		pluginAudit = pluginAuditStore{store: st}
-		mcpAppAudit = st
-		mcpAppContexts = st
 		subagentLinks = collabSubagentLinks{store: st}
 		externalSession = st
 	}
+	pluginAudit = pluginAuditStore{store: st}
+	mcpAppAudit = st
+	mcpAppContexts = st
 	// A typed nil *superagent.Orchestrator in an interface would advertise the
 	// board as wired; keep the interface nil unless the supervisor's plugin is
 	// active (board published, Build succeeded, services provided).
@@ -2119,12 +2129,11 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 	} else {
 		log.Warn("identity module disabled: /v1/accounts, /v1/bots and the grant surface are not mounted")
 	}
-	// Stored model settings are a PostgreSQL ledger in this slice. A SQLite
-	// deployment serves the deployment document and answers 501 on the settings
-	// override routes (nil store), instead of handing a PostgreSQL query to the
-	// control file.
+	// The stored models override is a tenant table on both supported backends
+	// (tenant schema v13 on SQLite). The route is wired whenever a serving tenant
+	// exists; the runtime seam performs its own validation/apply.
 	var modelSettingsStore harnessapi.ModelSettingsStore
-	if st.Backend() == store.BackendPostgres {
+	if opts.TenantID != uuid.Nil {
 		modelSettingsStore = st
 	}
 	api := harnessapi.New(harnessapi.Config{

@@ -28,8 +28,8 @@ func TestPostgresProvenanceRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		_, _ = st.Pool().Exec(context.Background(), `DELETE FROM approval_provenance WHERE tenant_id = $1`, tenant)
-		_, _ = st.Pool().Exec(context.Background(), `DELETE FROM tenants WHERE tenant_id = $1`, tenant)
+		_, _ = st.PoolForTest().Exec(context.Background(), `DELETE FROM approval_provenance WHERE tenant_id = $1`, tenant)
+		_, _ = st.PoolForTest().Exec(context.Background(), `DELETE FROM tenants WHERE tenant_id = $1`, tenant)
 	})
 
 	session := uuid.New()
@@ -122,7 +122,7 @@ func TestPostgresProvenanceConformance(t *testing.T) {
 	if len(used) == 0 {
 		return
 	}
-	pool := st.Pool()
+	pool := st.PoolForTest()
 	if pool == nil {
 		t.Fatal("PostgreSQL store has no pool")
 	}
@@ -153,8 +153,8 @@ func TestPostgresProvenanceMalformedContext(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		_, _ = st.Pool().Exec(context.Background(), `DELETE FROM approval_provenance WHERE tenant_id = $1`, tenant)
-		_, _ = st.Pool().Exec(context.Background(), `DELETE FROM tenants WHERE tenant_id = $1`, tenant)
+		_, _ = st.PoolForTest().Exec(context.Background(), `DELETE FROM approval_provenance WHERE tenant_id = $1`, tenant)
+		_, _ = st.PoolForTest().Exec(context.Background(), `DELETE FROM tenants WHERE tenant_id = $1`, tenant)
 	})
 	writer := NewPostgresStore(st)
 	if _, _, err := writer.Create(ctx, Record{
@@ -164,7 +164,7 @@ func TestPostgresProvenanceMalformedContext(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("create: %v", err)
 	}
-	if _, err := st.Pool().Exec(ctx,
+	if _, err := st.PoolForTest().Exec(ctx,
 		`UPDATE approval_provenance SET context = '"not-an-object"'::jsonb
 		 WHERE tenant_id = $1 AND session_id = $2 AND decision_id = $3`,
 		tenant, session, decision); err != nil {

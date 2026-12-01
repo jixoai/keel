@@ -28,8 +28,8 @@ func TestPostgresNotificationStore(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		_, _ = st.Pool().Exec(context.Background(), `DELETE FROM notifications WHERE tenant_id = $1`, tenant)
-		_, _ = st.Pool().Exec(context.Background(), `DELETE FROM tenants WHERE tenant_id = $1`, tenant)
+		_, _ = st.PoolForTest().Exec(context.Background(), `DELETE FROM notifications WHERE tenant_id = $1`, tenant)
+		_, _ = st.PoolForTest().Exec(context.Background(), `DELETE FROM tenants WHERE tenant_id = $1`, tenant)
 	})
 	session := uuid.New()
 	pg := NewPostgresStore(st)
@@ -165,7 +165,7 @@ func TestPostgresNotificationConformance(t *testing.T) {
 		t.Fatalf("open store: %v", err)
 	}
 	t.Cleanup(st.Close)
-	pool := st.Pool()
+	pool := st.PoolForTest()
 	if pool == nil {
 		t.Fatal("PostgreSQL store has no pool")
 	}
@@ -203,8 +203,8 @@ func TestPostgresNotificationMalformedJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		_, _ = st.Pool().Exec(context.Background(), `DELETE FROM notifications WHERE tenant_id = $1`, tenant)
-		_, _ = st.Pool().Exec(context.Background(), `DELETE FROM tenants WHERE tenant_id = $1`, tenant)
+		_, _ = st.PoolForTest().Exec(context.Background(), `DELETE FROM notifications WHERE tenant_id = $1`, tenant)
+		_, _ = st.PoolForTest().Exec(context.Background(), `DELETE FROM tenants WHERE tenant_id = $1`, tenant)
 	})
 	writer := NewPostgresStore(st)
 	now := time.Date(2026, 11, 19, 10, 0, 0, 0, time.UTC)
@@ -216,7 +216,7 @@ func TestPostgresNotificationMalformedJSON(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("create: %v", err)
 	}
-	if _, err := st.Pool().Exec(ctx,
+	if _, err := st.PoolForTest().Exec(ctx,
 		`UPDATE notifications SET consumers = '"not-an-array"'::jsonb WHERE tenant_id = $1`, tenant); err != nil {
 		t.Fatalf("corrupt consumers: %v", err)
 	}
@@ -224,7 +224,7 @@ func TestPostgresNotificationMalformedJSON(t *testing.T) {
 		t.Fatal("malformed consumers read succeeded; want a decode error")
 	}
 	// Repair the consumers array; the malformed push degrades to nil.
-	if _, err := st.Pool().Exec(ctx,
+	if _, err := st.PoolForTest().Exec(ctx,
 		`UPDATE notifications SET consumers = '[]'::jsonb, push = '"not-an-object"'::jsonb
 		 WHERE tenant_id = $1`, tenant); err != nil {
 		t.Fatalf("corrupt push: %v", err)

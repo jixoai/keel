@@ -16,7 +16,7 @@ func TestPlacementSchemaMigratesWithRLS(t *testing.T) {
 
 	for _, table := range []string{"groups", "session_placement"} {
 		var exists bool
-		if err := st.Pool().QueryRow(ctx,
+		if err := st.PoolForTest().QueryRow(ctx,
 			`SELECT to_regclass($1) IS NOT NULL`, table).Scan(&exists); err != nil {
 			t.Fatalf("probe %s: %v", table, err)
 		}
@@ -28,7 +28,7 @@ func TestPlacementSchemaMigratesWithRLS(t *testing.T) {
 		}
 		var enabled, forced bool
 		var policies int
-		if err := st.Pool().QueryRow(ctx,
+		if err := st.PoolForTest().QueryRow(ctx,
 			`SELECT c.relrowsecurity, c.relforcerowsecurity,
 			        (SELECT count(*) FROM pg_policy p
 			          WHERE p.polrelid = c.oid AND p.polname = 'tenant_isolation')
@@ -44,7 +44,7 @@ func TestPlacementSchemaMigratesWithRLS(t *testing.T) {
 	}
 
 	var groupColumn string
-	if err := st.Pool().QueryRow(ctx,
+	if err := st.PoolForTest().QueryRow(ctx,
 		`SELECT data_type FROM information_schema.columns
 		  WHERE table_schema = current_schema() AND table_name = 'runs' AND column_name = 'group_id'`).
 		Scan(&groupColumn); err != nil {
@@ -54,7 +54,7 @@ func TestPlacementSchemaMigratesWithRLS(t *testing.T) {
 		t.Fatalf("runs.group_id type = %q, want uuid", groupColumn)
 	}
 	var fkCount int
-	if err := st.Pool().QueryRow(ctx,
+	if err := st.PoolForTest().QueryRow(ctx,
 		`SELECT count(*) FROM pg_constraint
 		  WHERE conname = 'runs_group_fk' AND conrelid = 'runs'::regclass`).Scan(&fkCount); err != nil {
 		t.Fatal(err)
@@ -64,7 +64,7 @@ func TestPlacementSchemaMigratesWithRLS(t *testing.T) {
 	}
 	for _, index := range []string{"runs_active_group", "runs_active_tenant", "groups_name"} {
 		var exists bool
-		if err := st.Pool().QueryRow(ctx,
+		if err := st.PoolForTest().QueryRow(ctx,
 			`SELECT to_regclass($1) IS NOT NULL`, index).Scan(&exists); err != nil {
 			t.Fatalf("probe index %s: %v", index, err)
 		}
@@ -82,12 +82,12 @@ func TestPlacementSchemaMigratesWithRLS(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := st.Pool().Exec(ctx,
+	if _, err := st.PoolForTest().Exec(ctx,
 		`INSERT INTO groups (tenant_id, group_id, name) VALUES ($1, $2, 'fk-other')`,
 		tenantB, groupB); err != nil {
 		t.Fatalf("insert group B: %v", err)
 	}
-	if _, err := st.Pool().Exec(ctx,
+	if _, err := st.PoolForTest().Exec(ctx,
 		`INSERT INTO runs (tenant_id, session_id, status, group_id) VALUES ($1, $2, 'pending', $3)`,
 		tenantA, uuid.New(), groupB); err == nil {
 		t.Fatal("a run admitted into another tenant's group was accepted")
@@ -112,13 +112,13 @@ func TestPlacementRLSIsolatesTenants(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := st.Pool().Exec(ctx,
+	if _, err := st.PoolForTest().Exec(ctx,
 		`INSERT INTO groups (tenant_id, group_id, name, max_concurrent_runs)
 		 VALUES ($1, $2, 'rls-a', 2), ($3, $4, 'rls-b', 2)`,
 		tenantA, groupA, tenantB, groupB); err != nil {
 		t.Fatalf("insert groups: %v", err)
 	}
-	if _, err := st.Pool().Exec(ctx,
+	if _, err := st.PoolForTest().Exec(ctx,
 		`INSERT INTO session_placement (tenant_id, session_id, group_id, epoch, lease_until)
 		 VALUES ($1, $2, $3, 3, now() + interval '1 hour'),
 		        ($4, $5, $6, 3, now() + interval '1 hour')`,

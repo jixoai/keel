@@ -75,14 +75,14 @@ func starterFixture(t *testing.T) (*store.Store, uuid.UUID, uuid.UUID, store.Bot
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		_, _ = st.Pool().Exec(context.Background(), `DELETE FROM events WHERE tenant_id = $1`, tenant)
-		_, _ = st.Pool().Exec(context.Background(), `DELETE FROM sessions WHERE tenant_id = $1`, tenant)
-		_, _ = st.Pool().Exec(context.Background(), `DELETE FROM team_bots WHERE tenant_id = $1`, tenant)
-		_, _ = st.Pool().Exec(context.Background(), `DELETE FROM bots WHERE tenant_id = $1`, tenant)
-		_, _ = st.Pool().Exec(context.Background(), `DELETE FROM profiles WHERE tenant_id = $1`, tenant)
-		_, _ = st.Pool().Exec(context.Background(), `DELETE FROM roles WHERE tenant_id = $1`, tenant)
-		_, _ = st.Pool().Exec(context.Background(), `DELETE FROM accounts WHERE tenant_id = $1`, tenant)
-		_, _ = st.Pool().Exec(context.Background(), `DELETE FROM tenants WHERE tenant_id = $1`, tenant)
+		_, _ = st.PoolForTest().Exec(context.Background(), `DELETE FROM events WHERE tenant_id = $1`, tenant)
+		_, _ = st.PoolForTest().Exec(context.Background(), `DELETE FROM sessions WHERE tenant_id = $1`, tenant)
+		_, _ = st.PoolForTest().Exec(context.Background(), `DELETE FROM team_bots WHERE tenant_id = $1`, tenant)
+		_, _ = st.PoolForTest().Exec(context.Background(), `DELETE FROM bots WHERE tenant_id = $1`, tenant)
+		_, _ = st.PoolForTest().Exec(context.Background(), `DELETE FROM profiles WHERE tenant_id = $1`, tenant)
+		_, _ = st.PoolForTest().Exec(context.Background(), `DELETE FROM roles WHERE tenant_id = $1`, tenant)
+		_, _ = st.PoolForTest().Exec(context.Background(), `DELETE FROM accounts WHERE tenant_id = $1`, tenant)
+		_, _ = st.PoolForTest().Exec(context.Background(), `DELETE FROM tenants WHERE tenant_id = $1`, tenant)
 	})
 	return st, tenant, account.ID, bot, team
 }

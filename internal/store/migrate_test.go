@@ -17,7 +17,7 @@ func TestMigrateLeavesPoolSettingsAlone(t *testing.T) {
 		t.Fatalf("migrate: %v", err)
 	}
 	var statement, lock string
-	if err := st.Pool().QueryRow(ctx,
+	if err := st.PoolForTest().QueryRow(ctx,
 		"SELECT current_setting('statement_timeout'), current_setting('lock_timeout')").
 		Scan(&statement, &lock); err != nil {
 		t.Fatalf("read settings: %v", err)
@@ -35,7 +35,7 @@ func TestMigrateLeavesPoolSettingsAlone(t *testing.T) {
 func TestMigrateTransactionRunsWithoutStatementTimeout(t *testing.T) {
 	st := readyTestStore(t)
 	ctx := context.Background()
-	tx, err := st.Pool().Begin(ctx)
+	tx, err := st.PoolForTest().Begin(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}

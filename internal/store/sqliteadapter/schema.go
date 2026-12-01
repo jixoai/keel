@@ -83,7 +83,7 @@ var controlSpec = schemaSpec{
 var tenantSpec = schemaSpec{
 	name:          "tenant",
 	applicationID: 0x4B454C54, // "KELT"
-	version:       12,
+	version:       13,
 	tenantGuard:   true,
 	migrations: []migration{
 		{version: 1, statements: tenantSchemaV1},
@@ -98,6 +98,7 @@ var tenantSpec = schemaSpec{
 		{version: 10, statements: tenantSchemaV10},
 		{version: 11, statements: tenantSchemaV11},
 		{version: 12, statements: tenantSchemaV12},
+		{version: 13, statements: tenantSchemaV13},
 	},
 	requiredTables: []string{
 		"schema_migrations",
@@ -141,6 +142,12 @@ var tenantSpec = schemaSpec{
 		"auth_sessions",
 		"auth_events",
 		"bot_api_keys",
+		"model_settings",
+		"model_settings_history",
+		"tenant_secrets",
+		"mcp_oauth_credentials",
+		"mcp_oauth_pending",
+		"mcp_app_contexts",
 	},
 }
 
@@ -1395,4 +1402,101 @@ var tenantSchemaV12 = []string{
 
 	`CREATE INDEX bash_jobs_by_session
 		ON bash_jobs (tenant_id, session_id, status)`,
+}
+
+// tenantSchemaV13 adds the remaining tenant-local product tables that were
+// PostgreSQL-only in earlier slices: the stored models-document override and
+// its append-only history, encrypted tenant secrets, MCP OAuth credentials and
+// pending browser steps, and MCP app model contexts. They are tenant-local by
+// construction — each row belongs to the tenant whose file it lives in — so
+// they follow the tenant-file conventions: TEXT UUIDs/JSON, BLOB ciphertext,
+// INTEGER Unix-microsecond times, tenant_id first in every key/index, and the
+// database-enforced tenant guard from tenant_guard.go.
+//
+// The DDL mirrors internal/store/schema.sql one-for-one. The partial unique
+// index keeps at most one active pending sign-in per server, exactly like the
+// PostgreSQL index; the global state lookup becomes a bounded scan over the
+// catalog's initialized tenant files (a state is a capability, so no caller
+// knows the tenant), never a cross-file transaction.
+//
+// This is an append-only migration: v1-v12 are untouched.
+var tenantSchemaV13 = []string{
+	`CREATE TABLE model_settings (
+		tenant_id  TEXT NOT NULL PRIMARY KEY,
+		revision   INTEGER NOT NULL,
+		document   TEXT NOT NULL,
+		updated_at INTEGER NOT NULL
+	)`,
+
+	`CREATE TABLE model_settings_history (
+		tenant_id  TEXT NOT NULL,
+		revision   INTEGER NOT NULL,
+		document   TEXT,
+		source     TEXT NOT NULL,
+		created_at INTEGER NOT NULL,
+		PRIMARY KEY (tenant_id, revision)
+	)`,
+
+	`CREATE TABLE tenant_secrets (
+		tenant_id  TEXT NOT NULL,
+		name       TEXT NOT NULL,
+		ciphertext BLOB NOT NULL,
+		preview    TEXT,
+		created_at INTEGER NOT NULL,
+		updated_at INTEGER NOT NULL,
+		PRIMARY KEY (tenant_id, name)
+	)`,
+
+	`CREATE TABLE mcp_oauth_credentials (
+		tenant_id  TEXT NOT NULL,
+		server     TEXT NOT NULL,
+		payload    BLOB NOT NULL,
+		scopes     TEXT,
+		expires_at INTEGER,
+		version    INTEGER NOT NULL DEFAULT 1,
+		created_at INTEGER NOT NULL,
+		updated_at INTEGER NOT NULL,
+		PRIMARY KEY (tenant_id, server)
+	)`,
+
+	`CREATE TABLE mcp_oauth_pending (
+		tenant_id         TEXT NOT NULL,
+		server            TEXT NOT NULL,
+		state             TEXT NOT NULL,
+		code_verifier     TEXT NOT NULL,
+		redirect_uri      TEXT NOT NULL,
+		authorization_url TEXT NOT NULL,
+		scopes            TEXT,
+		expires_at        INTEGER NOT NULL,
+		consumed_at       INTEGER,
+		created_at        INTEGER NOT NULL,
+		PRIMARY KEY (tenant_id, server, state)
+	)`,
+
+	// A state is the unguessable capability the browser callback carries; it is
+	// unique within a tenant file (the file holds one tenant, so this is the
+	// deployment-wide unique index PostgreSQL keeps).
+	`CREATE UNIQUE INDEX mcp_oauth_pending_state
+		ON mcp_oauth_pending (state)`,
+
+	`CREATE UNIQUE INDEX mcp_oauth_pending_one_active
+		ON mcp_oauth_pending (tenant_id, server)
+		WHERE consumed_at IS NULL`,
+
+	`CREATE INDEX mcp_oauth_pending_active
+		ON mcp_oauth_pending (tenant_id, server, expires_at DESC)
+		WHERE consumed_at IS NULL`,
+
+	`CREATE TABLE mcp_app_contexts (
+		tenant_id  TEXT NOT NULL,
+		session_id TEXT NOT NULL,
+		app_id     TEXT NOT NULL,
+		content    TEXT,
+		structured TEXT,
+		updated_at INTEGER NOT NULL,
+		PRIMARY KEY (tenant_id, session_id, app_id)
+	)`,
+
+	`CREATE INDEX mcp_app_contexts_session
+		ON mcp_app_contexts (tenant_id, session_id, updated_at)`,
 }

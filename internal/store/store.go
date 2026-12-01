@@ -324,13 +324,12 @@ func (s *Store) Close() {
 // shutdown. It is safe to call after Close; calling it before Close reports nil.
 func (s *Store) CloseError() error { return s.closeErr }
 
-// Pool exposes the underlying PostgreSQL pool for the legacy callers that still
-// need pgx specifics (the SSE notify listener, the session search/list APIs and
-// tests). It is a PostgreSQL-only escape hatch and returns nil for a zero-value
-// Store or a non-PostgreSQL backend; those callers must not use it. Phase 2
-// replaces every caller with a contract port (or a capability-gated PostgreSQL
-// branch) and deletes this method.
-func (s *Store) Pool() *pgxpool.Pool { return pgxPool(s.pool) }
+// PoolForTest exposes the underlying PostgreSQL pool to test fixtures that
+// need pgx specifics (raw fixture SQL, SaveBatch setup). It is a PostgreSQL-only,
+// test-only escape hatch: production code uses PoolStats (metrics),
+// ListenNotifications (SSE) or ControlDB (control-level tables), and it returns
+// nil for a zero-value Store or a non-PostgreSQL backend.
+func (s *Store) PoolForTest() *pgxpool.Pool { return pgxPool(s.pool) }
 
 // Backend reports the dialect selected at Open. A zero-value Store that still
 // carries a PostgreSQL test seam reports postgres, matching its behaviour.
@@ -458,27 +457,6 @@ func (s *Store) migrateOnce(ctx context.Context, sql string) error {
 // still bounded by lock_timeout, and 55P03 is in the retry loop's retryable
 // set, so a busy database backs off instead of hanging.
 const migrateSessionSettings = "SET LOCAL statement_timeout = 0; SET LOCAL lock_timeout = '30s'"
-
-// Acquire returns a PostgreSQL connection with a short timeout: when the pool
-// is saturated the caller gets a fast failure it can turn into 503 +
-// Retry-After instead of letting the queue grow.
-//
-// PostgreSQL-only escape hatch: its only caller is the LISTEN/NOTIFY hub, which
-// needs pgx's WaitForNotification. Phase 2 replaces it with a capability-gated
-// notification port; use storage.DB.Acquire for generic checked-out work.
-func (s *Store) Acquire(ctx context.Context) (*pgxpool.Conn, error) {
-	pool := s.Pool()
-	if pool == nil {
-		return nil, fmt.Errorf("%w: Acquire requires a PostgreSQL backend", ErrUnsupported)
-	}
-	ctx, cancel := context.WithTimeout(ctx, s.acquireTimeout)
-	defer cancel()
-	conn, err := pool.Acquire(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("store: acquire: %w", err)
-	}
-	return conn, nil
-}
 
 // CreateTenant inserts a tenant (idempotent by id).
 func (s *Store) CreateTenant(ctx context.Context, tenantID uuid.UUID, name string) error {

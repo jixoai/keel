@@ -47,7 +47,7 @@ type taskGraphCounts struct {
 func readTaskGraphCounts(t *testing.T, st *store.Store, tenant, session uuid.UUID) taskGraphCounts {
 	t.Helper()
 	var counts taskGraphCounts
-	err := st.Pool().QueryRow(context.Background(), `
+	err := st.PoolForTest().QueryRow(context.Background(), `
 		SELECT
 		  (SELECT count(*) FROM task_cards  WHERE tenant_id = $1 AND session_id = $2),
 		  (SELECT count(*) FROM task_events WHERE tenant_id = $1 AND session_id = $2),
@@ -205,7 +205,7 @@ func TestExternalProjectionDoesNotPolluteTaskGraph(t *testing.T) {
 		t.Fatalf("projection identity = %+v", wire)
 	}
 	var cardStillThere bool
-	if err := st.Pool().QueryRow(ctx,
+	if err := st.PoolForTest().QueryRow(ctx,
 		`SELECT EXISTS (SELECT 1 FROM task_cards WHERE tenant_id = $1 AND session_id = $2 AND task_id = $3)`,
 		tenant, sessionID, card.TaskID).Scan(&cardStillThere); err != nil {
 		t.Fatalf("card existence: %v", err)

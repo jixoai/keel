@@ -29,12 +29,14 @@ The handoff registry, notifications, approvals, durable bash jobs, submissions
 and session binding are dialect-neutral (they take `Store.ControlDB()` or the
 tenant-file boundary). The kernel log store takes `kernel.NewSQLite(*store.Store)`
 on SQLite. PostgreSQL-only product seams left unset on SQLite: transcript
-search/export, tenant secret storage, command execution, plugin
-inventory/audit persistence, MCP app context persistence, subagent-link
-projection, external-session projection, the trigger catch-up cursor and the
-stored model-settings override. Their routes report the corresponding capability
-false or answer 501 through the central `store.ErrUnsupported` mapping; no
-PostgreSQL SQL is sent to the control file.
+search/export, command execution, subagent-link projection, external-session
+projection and the trigger catch-up cursor. Their routes report the corresponding
+capability false or answer 501 through the central `store.ErrUnsupported` mapping;
+no PostgreSQL SQL is sent to the control file. The plugin inventory/audit, stored
+model settings, encrypted tenant secrets, MCP OAuth credentials/pending steps and
+MCP app contexts are tenant tables on both backends (control schema v4 for the
+plugin inventory/audit; tenant schema v13 for the rest) and are mounted on
+SQLite.
 
 ## File layout
 
@@ -42,17 +44,21 @@ SQLite is multi-file by owner decision (2026-11-29):
 
 - **Control DB**: the file named by `Config.DSN` (`sqlite:<path>`). It contains
   `tenants`, the `tenant_databases` routing catalog (`cell`, `database_file`,
-  `initialized`), the handoff audit (`runtime_instances`, `handoffs`), and the
+  `initialized`), the handoff audit (`runtime_instances`, `handoffs`), the
+  plugin inventory/audit (`plugins`, `plugin_audit`), and the
   `schema_migrations` ledger.
 - **Tenant DBs**: one file per tenant/cell under `SQLiteTenantDir` (default
   `<control-db-path>.tenants`, so two control DBs in one directory never share tenant
   files). A tenant file contains `tenant_meta`, `sessions`, `events`, `checkpoints`,
   `checkpoint_requests`, `submissions`, `task_cards`, `runs`, `blobs`, `blob_chunks`,
   `blob_refs`, `bash_jobs` (tenant v12), `tenant_usage`, `tasks`, `task_events`,
-  `plugin_state`, `plugin_config`, and `plugin_dependency`. Every transaction for one
-  tenant runs in that file; nothing spans files. The control DB also carries
-  `tenants.config`/`config_revision` (control v3) for the tenant document the board
-  switch and settings readers use.
+  `plugin_state`, `plugin_config`, `plugin_dependency`, `model_settings`,
+  `model_settings_history`, `tenant_secrets`, `mcp_oauth_credentials`,
+  `mcp_oauth_pending`, `mcp_app_contexts` (tenant v13), plus the identity,
+  placement, file-manifest, approval and notification tables. Every transaction
+  for one tenant runs in that file; nothing spans files. The control DB also
+  carries `tenants.config`/`config_revision` (control v3) for the tenant document
+  the board switch and settings readers use.
 
 Only the control DB opens at boot. Tenant files open lazily and are kept in a
 reference-counted LRU (`SQLiteMaxOpenTenants`, default 16; `SQLiteTenantIdleTimeout`,
@@ -127,11 +133,12 @@ write, before its first statement, instead of waiting inside SQLite's busy handl
   durable tasks, the Store-level run queue (`EnqueueRun`/`ClaimRun`/`RenewLease`/
   `FinishRun`/`RequeueRun`/`CancelQueuedRun`/`ParkRun`), the kernel lease paths,
   blob/chunk/byte-usage writes, plugin state/config/dependency, file manifest and
-  session snapshot, notifications and approval provenance. The internal helpers are
-  `withTenantWrite` (one or more statements on the resolved file) and
-  `withTenantWriteTx` (one `BEGIN IMMEDIATE` transaction). The slot is released on
-  every return path, including panic; `TenantScoped` releases it when the callback
-  returns or panics, and the `TenantTransaction` handle releases it from
+  session snapshot, notifications, approval provenance, model settings/history,
+  tenant secrets, MCP OAuth credentials/pending steps and MCP app contexts. The
+  internal helpers are `withTenantWrite` (one or more statements on the resolved
+  file) and `withTenantWriteTx` (one `BEGIN IMMEDIATE` transaction). The slot is
+  released on every return path, including panic; `TenantScoped` releases it when
+  the callback returns or panics, and the `TenantTransaction` handle releases it from
   Commit/Rollback/Close.
 - Control writes take one queue keyed to the control database file, not a tenant:
   `CreateTenantReport`/`CreateTenant` (tenant row + routing catalog in one
@@ -248,8 +255,12 @@ notifications; v7 adds the kernel session-row reads (`external_status`, `owner`,
 (`loadout_id`/`loadout_revision`/`loadout_generation`/`loadout_owner_epoch`); v10 adds
 the placement model: `groups`, `session_placement`, `placement_sequence`,
 `run_duration_samples`, `trigger_state`, and the `runs.group_id`/`runs.memory_bytes`
-columns with their active/queued indexes. The number is branch-local: integration
-renumbers this migration if another change claims v10.
+columns with their active/queued indexes; v11-v12 add the identity/auth tables and
+durable bash jobs; v13 adds the stored model-settings override/history, encrypted
+tenant secrets, MCP OAuth credentials/pending browser steps and MCP app contexts.
+Control schema v4 adds the tenant-scoped plugin inventory (`plugins`) and lifecycle
+audit (`plugin_audit`). The number is branch-local: integration renumbers a
+migration if another change claims the same version.
 
 ## CI
 
@@ -398,6 +409,41 @@ The serving graph no longer builds the plugin platform over `*pgxpool.Pool`:
 memory adapter is unchanged. Conformance covers memory, the adapter on a SQLite tenant
 file, and the adapter on PostgreSQL (`KEEL_TEST_DSN`).
 
+The plugin inventory (`plugins`) and lifecycle audit (`plugin_audit`) are control
+schema v4: tenant-scoped rows in the control file, so a lifecycle write never opens a
+tenant file and the manager's boot read does not initialize one. `Store.UpsertPlugin`/
+`GetPlugin`/`ListPlugins`/`DeletePlugin`/`AppendPluginAudit`/`ListPluginAudit` are the
+same API on both dialects, and `keel serve` passes `harnessext.PluginPersistence(st)`
+unconditionally. `TestLiteServePluginLifecycleSQLiteE2E` drives the product routes
+(GET inventory, disable a bundled plugin, GET the durable audit row), stops and
+restarts the process on the same project, and re-reads the disabled state and audit
+row.
+
+### Durable plugin-action boundary (storage-dialects 4.1)
+
+The 4.1 contract asks for every mutating static-plugin action to be a database
+task with state/lease/idempotency and explicit unknown-outcome semantics. This
+slice deliberately does **not** claim that contract; the concrete state is:
+
+- The product plugin path (`harnessext.Manager`) performs lifecycle actions
+  (install/enable/disable/uninstall/update) synchronously. Their durable facts are
+  the inventory row, the durable approval decision (install/enable/update) and the
+  append-only audit row; a process death mid-action leaves the pre- or post-row and
+  the boot reconcile repairs staged package directories. There is no task row with
+  `pending/leased/running/succeeded/failed/unknown/cancelled` states, no lease
+  owner/expiry, and no host-side idempotency key for these actions.
+- The process-plugin protocol (`internal/pluginhost`) does define per-call
+  idempotency keys, a plugin-owned durable `IdempotencyStore`, `ErrOutcomeUnknown`
+  and `Resolve(method, key)`. It is not wired into `cmd/keel` or `cmd/runtime`:
+  neither command constructs `pluginregistry`/`pluginhost`, so there is no product
+  path that dispatches a static process-plugin action today.
+- Therefore no plugin-action task table is added to the SQLite schema. Adding one
+  without a dispatcher/reclaimer would be an unused state machine and would claim a
+  recovery behavior nothing exercises. The layout constraint is already satisfied
+  for the future work: a durable action row belongs in the tenant file, next to the
+  session/event/task rows it must be atomic with, and no external service writes
+  the primary SQLite file.
+
 ## Handoff audit
 
 Control schema v2 (appended; v1 unchanged) adds `runtime_instances` and `handoffs` to
@@ -413,8 +459,8 @@ and no handoff transaction spans files.
 statement_timeout/lock_timeout` discipline and `pg_advisory_xact_lock(714322)`; on
 SQLite it skips that DDL entirely (the adapter owns schema v2) and every query uses
 SQLite SQL with explicit `int64` microsecond binding. `cmd/runtime` and `keel serve`
-build it from `Store.ControlDB()`/`Store.Backend()`; no handoff path takes
-`Store.Pool()`. Conformance covers memory, PostgreSQL (`KEEL_TEST_DSN`) and SQLite,
+build it from `Store.ControlDB()`/`Store.Backend()`; no handoff path reaches the
+driver pool. Conformance covers memory, PostgreSQL (`KEEL_TEST_DSN`) and SQLite,
 including restart durability, tenant-filter isolation and the PostgreSQL upsert
 lifecycle rules.
 
@@ -432,7 +478,7 @@ owning tenant file; no manifest operation spans files.
 
 The file plugin never holds a PostgreSQL pool. `internal/fileplugin.NewStoreManifest`
 implements the unchanged `fileplugin.Manifest` over the core `*store.Store`, and
-`cmd/keel/serve.go` wires it (plus fork snapshots) instead of `st.Pool()`. PostgreSQL
+`cmd/keel/serve.go` wires it (plus fork snapshots) instead of a PostgreSQL pool handle. PostgreSQL
 preserves the previous behaviour: the `updated_seq <=` upsert guard,
 `ON CONFLICT DO NOTHING` snapshots, `updated_seq < maxSeq` stale cutoff,
 `ORDER BY seq DESC LIMIT 1` reads and one transaction per upsert batch (batched in
@@ -501,7 +547,7 @@ order/session filters/limits, status transitions (approval service) and due
 selection/claim/reconciliation (notifications). The SQLite tests add two-tenant file
 isolation, close/reopen durability and malformed-JSON reads; the adapter tests cover the
 v5 → v6 upgrade and an ad-hoc v6 table refusal; `cmd/keel` adds a `-tags sqlite` wiring
-test that both services work with a nil `Pool()`.
+test that both services work with a nil PostgreSQL pool (the SQLite backend).
 
 ## Kernel core session log and fenced leases
 
@@ -655,18 +701,105 @@ catalog the global claim reads; `sqliteadapter/schema_v8_test.go` and
 `schema_v9_test.go` pin the v7 → v8 and v8 → v9 upgrades. The PostgreSQL kernel
 suite remains the full-contract reference and stays green.
 
+## Settings, secrets, MCP OAuth and app contexts (tenant schema v13)
+
+Tenant schema v13 (appended; v1-v12 untouched) adds five tenant-local tables
+whose PostgreSQL versions live in the catalog schema:
+
+- `model_settings` (one row per tenant: `revision`, `document` TEXT JSON,
+  `updated_at`) and `model_settings_history` (append-only; `document` is NULL
+  for a reset, `source` is `stored`/`deployment`). The store API
+  (`GetModelSettings`/`SetModelSettings`/`DeleteModelSettings`) is the PostgreSQL
+  one verbatim: the revision is derived over both tables so it never decreases
+  across a reset, `expectedRevision` mismatch is the typed
+  `*ModelSettingsConflictError`, and a reset with no override is
+  `ErrNoModelSettings`. SQLite has no advisory lock; the read-derive-write runs
+  inside one `BEGIN IMMEDIATE` tenant transaction (with the tenant's write slot
+  held), so concurrent writers cannot both claim a revision. Reading an
+  unprovisioned tenant answers found=false (PostgreSQL parity); writing one fails
+  `ErrNoTenant`.
+- `tenant_secrets`: `ciphertext` is BLOB AES-256-GCM ciphertext from the same
+  `store.SecretBox`/`KEEL_SECRET_KEY` as PostgreSQL, bound to `(tenant, name)` as
+  AAD; `preview` is the write-time mask. No plaintext column, response, log or
+  error exists, and a deployment without a key (`nil` box) fails closed with
+  `ErrSecretKeyMissing`. The CRUD API and the `/v1/settings/secrets` routes are
+  shared with PostgreSQL; the route is enabled only when `KEEL_SECRET_KEY` is
+  configured.
+- `mcp_oauth_credentials` (AES-256-GCM `payload`, plaintext `scopes`/`expires_at`
+  for operators, `version`) and `mcp_oauth_pending` (PKCE verifier, redirect and
+  authorization URLs, expiry, consumed mark). The partial unique index
+  `mcp_oauth_pending_one_active` keeps at most one active browser step per
+  server, and a second start supersedes the first in the same tenant transaction.
+  `FindMCPOAuthPendingByState` (the callback capability) and
+  `PruneMCPOAuthPending` are global in PostgreSQL; on SQLite they scan the
+  catalog's initialized tenant files one at a time, and no transaction spans
+  files.
+- `mcp_app_contexts`: one overwrite-only row per `(tenant, session, app)`, the
+  same 64 KiB-per-document bound and JSON validation as PostgreSQL. The
+  `mcp.apps.context` capability is mounted whenever the MCP app registry exists.
+
+The MCP OAuth refresh lock is the one deliberate semantic difference:
+PostgreSQL uses a session advisory lock across processes. SQLite's supported
+profile is a single process, so `WithMCPOAuthRefreshLock` takes an in-process
+FIFO keyed by `(tenant, server)`; it serializes concurrent refreshes in this
+process and makes no cross-process claim (`CrossProcessLeases` stays false). The
+`keel serve` sign-in endpoints are mounted only when `KEEL_SECRET_KEY`, an https
+`KEEL_MCP_OAUTH_CALLBACK_URL` and `KEEL_ADMIN_KEY` are configured; otherwise the
+shared routes answer their existing truthful 503. The `cmd/runtime` sign-in
+surface remains PostgreSQL-only and refuses SQLite at startup with the typed
+`store.ErrUnsupported` from `RequirePostgres`.
+
+Plugin inventory and lifecycle audit are control schema v4 (`plugins`,
+`plugin_audit`): every row carries `tenant_id`, a lifecycle write never opens a
+tenant file, and a boot read does not initialize one. The manager is wired with
+the store persistence on both dialects, so install/enable/disable/uninstall/update
+state and the audit trail survive a restart. The `/v1/plugins` lifecycle is
+covered end-to-end by a serve-level SQLite test (disable a bundled plugin, read
+the durable audit row, restart and re-read the disabled state).
+
+## Supported / unsupported matrix
+
+| Surface | PostgreSQL | SQLite |
+|---|---|---|
+| control DB / tenant catalog / readiness | yes | yes |
+| tenants + quota rows | yes | yes (`tenants`, control v1; quota rows control v3) |
+| sessions / events / checkpoints / submissions / task cards | yes | yes (tenant file) |
+| run queue and fenced kernel leases | yes | yes (tenant file; `kernel.NewSQLite`) |
+| blobs/chunks/refs, byte usage, durable tasks | yes | yes (tenant file; `AddRefTx` remains unsupported) |
+| placement admission/promotion | yes | yes (`placement.SQLiteStore`) |
+| handoff audit, notifications, approvals | yes | yes (control/tenant files) |
+| identity/accounts/bots/roles/grants/auth sessions | yes | yes (tenant file) |
+| plugin platform state/config/dependency | yes | yes (tenant file v4) |
+| plugin inventory + lifecycle audit | yes | yes (control file v4) |
+| stored model settings + history | yes | yes (tenant file v13) |
+| encrypted tenant secrets | yes | yes (tenant file v13; `KEEL_SECRET_KEY`) |
+| MCP OAuth credentials/pending + refresh lock | yes | credentials/pending yes (v13); lock in-process only, no cross-process claim |
+| MCP app contexts | yes | yes (tenant file v13) |
+| transcript search/export | yes | no (`ErrUnsupported` / 501) |
+| command invocation state machine | yes | no (`ErrUnsupported` / 501) |
+| subagent-link and external-session projections | yes | no (`ErrUnsupported` / 501) |
+| supervisor event-JSON counters / checkpoint pruning | yes | no (`ErrUnsupported` / 501) |
+| operator-scoped (RLS bypass) transactions | yes | no (`ErrUnsupported`; the file is the boundary) |
+| LISTEN/NOTIFY | yes | no; in-process commit bus + SSE polling fallback |
+| cross-process leases | yes | no (in-process write coordinator + writer lock) |
+| `Store.ControlDB()` (control-level handle) | yes | yes (control file, coordinated writes) |
+| `Store.PoolForTest()` (pgx pool, test-only) | yes | nil |
+| `Store.PoolStats()` / `ListenNotifications()` | yes | nil / `ErrUnsupported` |
+
 ## Unsupported in this slice
 
 Supervisor event-JSON counters, in-transaction blob references (`AddRefTx` as a
 store method; the kernel's SQLite session transaction records refs directly),
-checkpoint pruning, model settings, MCP OAuth, the plugin install inventory
-(the serving graph keeps the manager inventory in memory on SQLite; bundled
-plugins still load), external-session projection and operator-scoped (RLS
-bypass) transactions, plus every method not listed in
-`internal/store/sqlite_backend.go`, `internal/store/sqlite_jobs.go`,
+checkpoint pruning, transcript search/export, the command invocation state
+machine, subagent-link and external-session projections, the trigger catch-up
+cursor, and operator-scoped (RLS bypass) transactions, plus every method not
+listed in `internal/store/sqlite_backend.go`, `internal/store/sqlite_jobs.go`,
 `internal/store/sqlite_product_io.go` or `internal/kernel/sqlite.go`. They
 return `ErrUnsupported`; none runs PostgreSQL SQL against SQLite. The lite
 product graph (`keel serve --project`, SQLite storage) is supported.
+`cmd/runtime` and `keel admin` remain PostgreSQL-only: they call
+`Store.RequirePostgres` after open and refuse SQLite with a typed
+`store.ErrUnsupported` at startup (not a request-time 500).
 
 ## Attribution
 

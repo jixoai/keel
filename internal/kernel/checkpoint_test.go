@@ -236,7 +236,7 @@ func TestPruneCheckpointRequestsBoundsLedger(t *testing.T) {
 			}
 			if h.mem != nil {
 				h.clock.advanceTo(h.clock.Now().Add(48 * time.Hour))
-			} else if _, err := h.st.Pool().Exec(ctx,
+			} else if _, err := h.st.PoolForTest().Exec(ctx,
 				`UPDATE checkpoint_requests SET created_at = now() - interval '10 days'
 				  WHERE tenant_id = $1 AND session_id = $2`, scope.TenantID, scope.SessionID); err != nil {
 				t.Fatalf("age request rows: %v", err)
@@ -377,7 +377,7 @@ func TestPruneCheckpointsKeepsNewest(t *testing.T) {
 			if h.mem != nil {
 				h.clock.advanceTo(time.Now().Add(48 * time.Hour))
 			} else {
-				if _, err := h.st.Pool().Exec(ctx,
+				if _, err := h.st.PoolForTest().Exec(ctx,
 					`UPDATE checkpoints SET created_at = $3 WHERE tenant_id = $1 AND session_id = $2`,
 					scope.TenantID, scope.SessionID, age); err != nil {
 					t.Fatalf("age checkpoints: %v", err)

@@ -27,7 +27,7 @@ func TestPostgresCoreSubsetRegression(t *testing.T) {
 			`DELETE FROM sessions WHERE tenant_id = $1`,
 			`DELETE FROM tenants WHERE tenant_id = $1`,
 		} {
-			if _, err := st.Pool().Exec(cleanupCtx, statement, tenant); err != nil {
+			if _, err := st.PoolForTest().Exec(cleanupCtx, statement, tenant); err != nil {
 				t.Logf("cleanup %q: %v", statement, err)
 			}
 		}

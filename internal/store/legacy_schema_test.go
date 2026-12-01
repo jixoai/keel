@@ -22,7 +22,7 @@ func TestLegacyTablesAreRetired(t *testing.T) {
 	ctx := context.Background()
 	for _, table := range []string{"agents", "agent_teams", "api_keys"} {
 		var exists bool
-		if err := st.Pool().QueryRow(ctx,
+		if err := st.PoolForTest().QueryRow(ctx,
 			`SELECT to_regclass('public.' || $1) IS NOT NULL`, table).Scan(&exists); err != nil {
 			t.Fatal(err)
 		}
@@ -64,20 +64,20 @@ func TestLegacyRowsRefuseStartup(t *testing.T) {
 		},
 	} {
 		t.Run(tc.table, func(t *testing.T) {
-			if _, err := st.Pool().Exec(ctx, tc.ddl); err != nil {
+			if _, err := st.PoolForTest().Exec(ctx, tc.ddl); err != nil {
 				t.Fatalf("create legacy table: %v", err)
 			}
 			t.Cleanup(func() {
-				_, _ = st.Pool().Exec(context.Background(), `DROP TABLE IF EXISTS public.`+tc.table+` CASCADE`)
+				_, _ = st.PoolForTest().Exec(context.Background(), `DROP TABLE IF EXISTS public.`+tc.table+` CASCADE`)
 			})
 			if tc.table == "api_keys" {
-				if _, err := st.Pool().Exec(ctx,
+				if _, err := st.PoolForTest().Exec(ctx,
 					`INSERT INTO public.api_keys (tenant_id, key_id) VALUES ($1, $2)`,
 					uuid.New(), uuid.New()); err != nil {
 					t.Fatal(err)
 				}
 			} else {
-				if _, err := st.Pool().Exec(ctx,
+				if _, err := st.PoolForTest().Exec(ctx,
 					`INSERT INTO public.`+tc.table+` (tenant_id) VALUES ($1)`, uuid.New()); err != nil {
 					t.Fatal(err)
 				}
@@ -88,7 +88,7 @@ func TestLegacyRowsRefuseStartup(t *testing.T) {
 			}
 			// The refusal leaves the table (and its rows) in place for the operator.
 			var exists bool
-			if err := st.Pool().QueryRow(ctx,
+			if err := st.PoolForTest().QueryRow(ctx,
 				`SELECT to_regclass('public.' || $1) IS NOT NULL`, tc.table).Scan(&exists); err != nil {
 				t.Fatal(err)
 			}
@@ -104,17 +104,17 @@ func TestLegacyRowsRefuseStartup(t *testing.T) {
 func TestLegacyEmptyTableIsDropped(t *testing.T) {
 	st := readyTestStore(t)
 	ctx := context.Background()
-	if _, err := st.Pool().Exec(ctx, `CREATE TABLE public.agents (tenant_id uuid NOT NULL)`); err != nil {
+	if _, err := st.PoolForTest().Exec(ctx, `CREATE TABLE public.agents (tenant_id uuid NOT NULL)`); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		_, _ = st.Pool().Exec(context.Background(), `DROP TABLE IF EXISTS public.agents CASCADE`)
+		_, _ = st.PoolForTest().Exec(context.Background(), `DROP TABLE IF EXISTS public.agents CASCADE`)
 	})
 	if err := st.Migrate(ctx); err != nil {
 		t.Fatalf("Migrate with an empty legacy table: %v", err)
 	}
 	var exists bool
-	if err := st.Pool().QueryRow(ctx, `SELECT to_regclass('public.agents') IS NOT NULL`).Scan(&exists); err != nil {
+	if err := st.PoolForTest().QueryRow(ctx, `SELECT to_regclass('public.agents') IS NOT NULL`).Scan(&exists); err != nil {
 		t.Fatal(err)
 	}
 	if exists {
@@ -129,13 +129,13 @@ func TestLegacyEmptyTableIsDropped(t *testing.T) {
 func TestLegacyPluginRowsRefuseStartup(t *testing.T) {
 	st := readyTestStore(t)
 	ctx := context.Background()
-	if _, err := st.Pool().Exec(ctx, `CREATE TABLE public.board_links (tenant_id uuid NOT NULL)`); err != nil {
+	if _, err := st.PoolForTest().Exec(ctx, `CREATE TABLE public.board_links (tenant_id uuid NOT NULL)`); err != nil {
 		t.Fatalf("create legacy board_links: %v", err)
 	}
 	t.Cleanup(func() {
-		_, _ = st.Pool().Exec(context.Background(), `DROP TABLE IF EXISTS public.board_links CASCADE`)
+		_, _ = st.PoolForTest().Exec(context.Background(), `DROP TABLE IF EXISTS public.board_links CASCADE`)
 	})
-	if _, err := st.Pool().Exec(ctx, `INSERT INTO public.board_links (tenant_id) VALUES ($1)`, uuid.New()); err != nil {
+	if _, err := st.PoolForTest().Exec(ctx, `INSERT INTO public.board_links (tenant_id) VALUES ($1)`, uuid.New()); err != nil {
 		t.Fatal(err)
 	}
 	err := st.Migrate(ctx)
@@ -143,7 +143,7 @@ func TestLegacyPluginRowsRefuseStartup(t *testing.T) {
 		t.Fatalf("Migrate with legacy board_links rows = %v, want the export instruction", err)
 	}
 	var exists bool
-	if err := st.Pool().QueryRow(ctx, `SELECT to_regclass('public.board_links') IS NOT NULL`).Scan(&exists); err != nil {
+	if err := st.PoolForTest().QueryRow(ctx, `SELECT to_regclass('public.board_links') IS NOT NULL`).Scan(&exists); err != nil {
 		t.Fatal(err)
 	}
 	if !exists {
@@ -156,14 +156,14 @@ func TestLegacyPluginRowsRefuseStartup(t *testing.T) {
 func TestLegacyEmptyPluginTableIsDropped(t *testing.T) {
 	st := readyTestStore(t)
 	ctx := context.Background()
-	if _, err := st.Pool().Exec(ctx, `CREATE TABLE public.collab_work_items (tenant_id uuid NOT NULL)`); err != nil {
+	if _, err := st.PoolForTest().Exec(ctx, `CREATE TABLE public.collab_work_items (tenant_id uuid NOT NULL)`); err != nil {
 		t.Fatalf("create legacy table: %v", err)
 	}
 	if err := st.Migrate(ctx); err != nil {
 		t.Fatalf("Migrate with an empty legacy collab table: %v", err)
 	}
 	var exists bool
-	if err := st.Pool().QueryRow(ctx, `SELECT to_regclass('public.collab_work_items') IS NOT NULL`).Scan(&exists); err != nil {
+	if err := st.PoolForTest().QueryRow(ctx, `SELECT to_regclass('public.collab_work_items') IS NOT NULL`).Scan(&exists); err != nil {
 		t.Fatal(err)
 	}
 	if exists {
@@ -178,14 +178,14 @@ func TestLegacyEmptyPluginTableIsDropped(t *testing.T) {
 func TestMovedPluginRowsRefuseStartup(t *testing.T) {
 	st := readyTestStore(t)
 	ctx := context.Background()
-	if _, err := st.Pool().Exec(ctx,
+	if _, err := st.PoolForTest().Exec(ctx,
 		`CREATE TABLE public.superagent_work_items (tenant_id uuid NOT NULL)`); err != nil {
 		t.Fatalf("create old moved table: %v", err)
 	}
 	t.Cleanup(func() {
-		_, _ = st.Pool().Exec(context.Background(), `DROP TABLE IF EXISTS public.superagent_work_items CASCADE`)
+		_, _ = st.PoolForTest().Exec(context.Background(), `DROP TABLE IF EXISTS public.superagent_work_items CASCADE`)
 	})
-	if _, err := st.Pool().Exec(ctx,
+	if _, err := st.PoolForTest().Exec(ctx,
 		`INSERT INTO public.superagent_work_items (tenant_id) VALUES ($1)`, uuid.New()); err != nil {
 		t.Fatalf("insert old row: %v", err)
 	}
@@ -196,7 +196,7 @@ func TestMovedPluginRowsRefuseStartup(t *testing.T) {
 		t.Fatalf("Migrate with moved plugin rows = %v, want the export instruction", err)
 	}
 	var exists bool
-	if err := st.Pool().QueryRow(ctx,
+	if err := st.PoolForTest().QueryRow(ctx,
 		`SELECT to_regclass('public.superagent_work_items') IS NOT NULL`).Scan(&exists); err != nil {
 		t.Fatal(err)
 	}
@@ -210,14 +210,14 @@ func TestMovedPluginRowsRefuseStartup(t *testing.T) {
 func TestMovedPluginEmptyTablesAreDropped(t *testing.T) {
 	st := readyTestStore(t)
 	ctx := context.Background()
-	if _, err := st.Pool().Exec(ctx, `CREATE TABLE public.board_tenant_blob_keys (key text)`); err != nil {
+	if _, err := st.PoolForTest().Exec(ctx, `CREATE TABLE public.board_tenant_blob_keys (key text)`); err != nil {
 		t.Fatalf("create old board table: %v", err)
 	}
 	if err := st.Migrate(ctx); err != nil {
 		t.Fatalf("Migrate with an empty moved table: %v", err)
 	}
 	var exists bool
-	if err := st.Pool().QueryRow(ctx,
+	if err := st.PoolForTest().QueryRow(ctx,
 		`SELECT to_regclass('public.board_tenant_blob_keys') IS NOT NULL`).Scan(&exists); err != nil {
 		t.Fatal(err)
 	}

@@ -1344,7 +1344,7 @@ func waitForClaimBlocked(t *testing.T, h *harness) {
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
 		var blocked int
-		err := h.st.Pool().QueryRow(ctx,
+		err := h.st.PoolForTest().QueryRow(ctx,
 			`SELECT count(*) FROM pg_stat_activity
 			 WHERE wait_event_type = 'Lock'
 			   AND (query LIKE '%attempts = attempts + 1%'
@@ -1380,7 +1380,7 @@ func TestClaimDoesNotResurrectSettledRun(t *testing.T) {
 		h.expire(old) // the crashed owner: running, lease expired
 
 		// The racing writer takes the run row lock it is about to settle under.
-		tx, err := h.st.Pool().Begin(ctx)
+		tx, err := h.st.PoolForTest().Begin(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1467,13 +1467,13 @@ func TestClaimRefusesARunWithALiveMirror(t *testing.T) {
 			h := newPGHarness(t)
 			// A held run whose authority lease already expired: the candidate
 			// scan may consider it, the run row itself says otherwise.
-			if _, err := h.st.Pool().Exec(ctx,
+			if _, err := h.st.PoolForTest().Exec(ctx,
 				`UPDATE sessions SET owner = 'runtime-ghost', owner_epoch = 7, lease_until = now() - interval '1 hour'
 				 WHERE tenant_id = $1 AND session_id = $2`,
 				h.scope.TenantID, h.scope.SessionID); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := h.st.Pool().Exec(ctx,
+			if _, err := h.st.PoolForTest().Exec(ctx,
 				`UPDATE runs SET status = 'running', attempts = 3, owner = 'runtime-ghost', owner_epoch = 7,
 				                  lease_until = now() + interval '1 hour'
 				 WHERE tenant_id = $1 AND session_id = $2`,

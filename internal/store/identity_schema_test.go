@@ -40,7 +40,7 @@ func TestIdentitySchemaMigratesWithRLS(t *testing.T) {
 	}
 	for _, table := range identityTenantTables {
 		var exists bool
-		if err := st.Pool().QueryRow(ctx,
+		if err := st.PoolForTest().QueryRow(ctx,
 			`SELECT to_regclass($1) IS NOT NULL`, table).Scan(&exists); err != nil {
 			t.Fatalf("probe %s: %v", table, err)
 		}
@@ -55,7 +55,7 @@ func TestIdentitySchemaMigratesWithRLS(t *testing.T) {
 		}
 		var enabled, forced bool
 		var policies int
-		if err := st.Pool().QueryRow(ctx,
+		if err := st.PoolForTest().QueryRow(ctx,
 			`SELECT c.relrowsecurity, c.relforcerowsecurity,
 			        (SELECT count(*) FROM pg_policy p
 			          WHERE p.polrelid = c.oid AND p.polname = 'tenant_isolation')
@@ -81,7 +81,7 @@ func TestIdentitySchemaMigratesWithRLS(t *testing.T) {
 		{"team_bot_id", "text"},
 	} {
 		var dataType, nullable string
-		if err := st.Pool().QueryRow(ctx,
+		if err := st.PoolForTest().QueryRow(ctx,
 			`SELECT data_type, is_nullable FROM information_schema.columns
 			  WHERE table_schema = current_schema()
 			    AND table_name = 'sessions' AND column_name = $1`, column.name).
@@ -105,7 +105,7 @@ func TestIdentitySchemaMigratesWithRLS(t *testing.T) {
 		"permission_grants_unique",
 	} {
 		var exists bool
-		if err := st.Pool().QueryRow(ctx,
+		if err := st.PoolForTest().QueryRow(ctx,
 			`SELECT to_regclass($1) IS NOT NULL`, index).Scan(&exists); err != nil {
 			t.Fatalf("probe index %s: %v", index, err)
 		}
@@ -144,57 +144,57 @@ func TestIdentityRLSIsolatesTenants(t *testing.T) {
 	// Insert one row per table for each tenant. The operator pool carries the
 	// bypass marker, so these writes are not subject to the policy; the
 	// tenant-scoped reads below are.
-	if _, err := st.Pool().Exec(ctx,
+	if _, err := st.PoolForTest().Exec(ctx,
 		`INSERT INTO accounts (tenant_id, account_id, username, display_name, kind)
 		 VALUES ($1, $2, 'alice', 'Alice', 'human'), ($3, $4, 'bob', 'Bob', 'human')`,
 		tenantA, accountA, tenantB, accountB); err != nil {
 		t.Fatalf("insert accounts: %v", err)
 	}
-	if _, err := st.Pool().Exec(ctx,
+	if _, err := st.PoolForTest().Exec(ctx,
 		`INSERT INTO roles (tenant_id, role_id, name, instruction)
 		 VALUES ($1, $2, 'role-a', ''), ($3, $4, 'role-b', '')`,
 		tenantA, roleA, tenantB, roleB); err != nil {
 		t.Fatalf("insert roles: %v", err)
 	}
-	if _, err := st.Pool().Exec(ctx,
+	if _, err := st.PoolForTest().Exec(ctx,
 		`INSERT INTO profiles (tenant_id, profile_id, account_id, role_id)
 		 VALUES ($1, $2, $3, $4), ($5, $6, $7, $8)`,
 		tenantA, profileA, accountA, roleA, tenantB, profileB, accountB, roleB); err != nil {
 		t.Fatalf("insert profiles: %v", err)
 	}
-	if _, err := st.Pool().Exec(ctx,
+	if _, err := st.PoolForTest().Exec(ctx,
 		`INSERT INTO bots (tenant_id, bot_id, name, profile_id, model_kind, default_model, harness)
 		 VALUES ($1, 'bot-a', 'Bot A', $2, 'text', '{"providerId":"p","modelId":"m"}', '{}'),
 		        ($3, 'bot-b', 'Bot B', $4, 'text', '{"providerId":"p","modelId":"m"}', '{}')`,
 		tenantA, profileA, tenantB, profileB); err != nil {
 		t.Fatalf("insert bots: %v", err)
 	}
-	if _, err := st.Pool().Exec(ctx,
+	if _, err := st.PoolForTest().Exec(ctx,
 		`INSERT INTO team_bots (tenant_id, team_bot_id, name, mission, roster)
 		 VALUES ($1, 'team-a', 'Team A', 'mission a', '[]'),
 		        ($2, 'team-b', 'Team B', 'mission b', '[]')`,
 		tenantA, tenantB); err != nil {
 		t.Fatalf("insert team bots: %v", err)
 	}
-	if _, err := st.Pool().Exec(ctx,
+	if _, err := st.PoolForTest().Exec(ctx,
 		`INSERT INTO permission_groups (tenant_id, group_id, name)
 		 VALUES ($1, $2, 'group-a'), ($3, $4, 'group-b')`,
 		tenantA, groupA, tenantB, groupB); err != nil {
 		t.Fatalf("insert permission groups: %v", err)
 	}
-	if _, err := st.Pool().Exec(ctx,
+	if _, err := st.PoolForTest().Exec(ctx,
 		`INSERT INTO permission_group_members (tenant_id, group_id, account_id, added_by)
 		 VALUES ($1, $2, $3, $3), ($4, $5, $6, $6)`,
 		tenantA, groupA, accountA, tenantB, groupB, accountB); err != nil {
 		t.Fatalf("insert permission group members: %v", err)
 	}
-	if _, err := st.Pool().Exec(ctx,
+	if _, err := st.PoolForTest().Exec(ctx,
 		`INSERT INTO permission_group_grants (tenant_id, group_id, permission_key, scope)
 		 VALUES ($1, $2, 'session.read', 'own'), ($3, $4, 'session.read', 'own')`,
 		tenantA, groupA, tenantB, groupB); err != nil {
 		t.Fatalf("insert permission group grants: %v", err)
 	}
-	if _, err := st.Pool().Exec(ctx,
+	if _, err := st.PoolForTest().Exec(ctx,
 		`INSERT INTO permission_grants
 		    (tenant_id, grant_id, subject_type, subject_id, permission_key, scope, granted_by)
 		 VALUES ($1, $2, 'account', $3, 'session.read', 'own', $3),
@@ -202,7 +202,7 @@ func TestIdentityRLSIsolatesTenants(t *testing.T) {
 		tenantA, grantA, accountA, tenantB, grantB, accountB); err != nil {
 		t.Fatalf("insert permission grants: %v", err)
 	}
-	if _, err := st.Pool().Exec(ctx,
+	if _, err := st.PoolForTest().Exec(ctx,
 		`INSERT INTO resource_relations
 		    (tenant_id, resource_type, resource_id, relation, subject_type, subject_id, created_by)
 		 VALUES ($1, 'session', $2, 'owner', 'account', $3, $4),
@@ -211,19 +211,19 @@ func TestIdentityRLSIsolatesTenants(t *testing.T) {
 		tenantB, sessionB.String(), accountB.String(), accountB); err != nil {
 		t.Fatalf("insert resource relations: %v", err)
 	}
-	if _, err := st.Pool().Exec(ctx,
+	if _, err := st.PoolForTest().Exec(ctx,
 		`INSERT INTO auth_sessions (tenant_id, session_id, account_id, expires_at)
 		 VALUES ($1, $2, $3, now() + interval '1 hour'), ($4, $5, $6, now() + interval '1 hour')`,
 		tenantA, authSessionA, accountA, tenantB, authSessionB, accountB); err != nil {
 		t.Fatalf("insert auth sessions: %v", err)
 	}
-	if _, err := st.Pool().Exec(ctx,
+	if _, err := st.PoolForTest().Exec(ctx,
 		`INSERT INTO auth_events (tenant_id, account_id, kind)
 		 VALUES ($1, $2, 'login_success'), ($3, $4, 'login_success')`,
 		tenantA, accountA, tenantB, accountB); err != nil {
 		t.Fatalf("insert auth events: %v", err)
 	}
-	if _, err := st.Pool().Exec(ctx,
+	if _, err := st.PoolForTest().Exec(ctx,
 		`INSERT INTO bot_api_keys (tenant_id, key_id, key_hash, key_prefix, account_id, bot_id)
 		 VALUES ($1, $2, $3, 'keel_bot_a', $4, 'bot-a'),
 		        ($5, $6, $7, 'keel_bot_b', $8, 'bot-b')`,

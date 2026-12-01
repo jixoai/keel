@@ -631,7 +631,7 @@ func TestExternalPromotionRefusesSubmissionHistory(t *testing.T) {
 	h := newPGHarness(t)
 	ctx := context.Background()
 	scope := h.bareSession()
-	if _, err := h.st.Pool().Exec(ctx,
+	if _, err := h.st.PoolForTest().Exec(ctx,
 		`INSERT INTO submissions (tenant_id, request_id, session_id, submission_id)
 		 VALUES ($1, 'legacy-1', $2, $3)`,
 		scope.TenantID, scope.SessionID, uuid.New()); err != nil {
@@ -659,7 +659,7 @@ func TestExternalSessionNeverClaimedEvenWithDirtyRun(t *testing.T) {
 				h.mem.sessions[scope].run = &memRun{status: RunStatusPending}
 				h.mem.mu.Unlock()
 			} else {
-				if _, err := h.st.Pool().Exec(ctx,
+				if _, err := h.st.PoolForTest().Exec(ctx,
 					`INSERT INTO runs (tenant_id, session_id, status) VALUES ($1, $2, 'pending')`,
 					scope.TenantID, scope.SessionID); err != nil {
 					t.Fatal(err)

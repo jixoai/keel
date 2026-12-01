@@ -172,7 +172,7 @@ func (f *placementFixture) input(t *testing.T, session uuid.UUID, requestID, tex
 func (f *placementFixture) runRow(t *testing.T, session uuid.UUID) (status string, group *uuid.UUID, eventSeq int64) {
 	t.Helper()
 	var groupText string
-	if err := f.st.Pool().QueryRow(context.Background(),
+	if err := f.st.PoolForTest().QueryRow(context.Background(),
 		`SELECT status, COALESCE(group_id::text, '') FROM runs WHERE tenant_id = $1 AND session_id = $2`,
 		f.tenant, session).Scan(&status, &groupText); err != nil {
 		t.Fatalf("read run row: %v", err)
@@ -184,7 +184,7 @@ func (f *placementFixture) runRow(t *testing.T, session uuid.UUID) (status strin
 		}
 		group = &parsed
 	}
-	_ = f.st.Pool().QueryRow(context.Background(),
+	_ = f.st.PoolForTest().QueryRow(context.Background(),
 		`SELECT COALESCE(max(seq), 0) FROM events WHERE tenant_id = $1 AND session_id = $2 AND kind = 'user.message'`,
 		f.tenant, session).Scan(&eventSeq)
 	return status, group, eventSeq
@@ -193,7 +193,7 @@ func (f *placementFixture) runRow(t *testing.T, session uuid.UUID) (status strin
 func (f *placementFixture) runRows(t *testing.T, session uuid.UUID) int {
 	t.Helper()
 	var n int
-	if err := f.st.Pool().QueryRow(context.Background(),
+	if err := f.st.PoolForTest().QueryRow(context.Background(),
 		`SELECT count(*) FROM runs WHERE tenant_id = $1 AND session_id = $2`,
 		f.tenant, session).Scan(&n); err != nil {
 		t.Fatalf("count run rows: %v", err)
@@ -204,7 +204,7 @@ func (f *placementFixture) runRows(t *testing.T, session uuid.UUID) int {
 func (f *placementFixture) activeGroupRuns(t *testing.T, group uuid.UUID) int {
 	t.Helper()
 	var n int
-	if err := f.st.Pool().QueryRow(context.Background(),
+	if err := f.st.PoolForTest().QueryRow(context.Background(),
 		`SELECT count(*) FROM runs WHERE tenant_id = $1 AND group_id = $2
 		  AND status IN ('pending','running')`, f.tenant, group).Scan(&n); err != nil {
 		t.Fatalf("count active group runs: %v", err)
@@ -260,7 +260,7 @@ func TestPlacementHTTPGroupFullQueues202(t *testing.T) {
 		t.Fatalf("first input = %d %v", res.code, res.body)
 	}
 	// The worker claimed the run; one observed attempt gives the queue its ETA.
-	if _, err := f.st.Pool().Exec(context.Background(),
+	if _, err := f.st.PoolForTest().Exec(context.Background(),
 		`UPDATE runs SET status = 'running', lease_until = now() + interval '2 seconds'
 		  WHERE tenant_id = $1 AND session_id = $2`, f.tenant, running); err != nil {
 		t.Fatal(err)
@@ -298,7 +298,7 @@ func TestPlacementHTTPGroupFullQueues202(t *testing.T) {
 	}
 
 	// The running attempt settles: the settlement hook promotes the FIFO head.
-	if _, err := f.st.Pool().Exec(context.Background(),
+	if _, err := f.st.PoolForTest().Exec(context.Background(),
 		`UPDATE runs SET status = 'done', lease_until = NULL WHERE tenant_id = $1 AND session_id = $2`,
 		f.tenant, running); err != nil {
 		t.Fatal(err)
@@ -339,7 +339,7 @@ func TestPlacementHTTPTenantQuotaAcrossGroups429(t *testing.T) {
 		t.Fatal("tenant quota refusal missing Retry-After")
 	}
 
-	if _, err := f.st.Pool().Exec(context.Background(),
+	if _, err := f.st.PoolForTest().Exec(context.Background(),
 		`UPDATE runs SET status = 'failed' WHERE tenant_id = $1 AND session_id = $2`,
 		f.tenant, sessionA); err != nil {
 		t.Fatal(err)
@@ -393,17 +393,17 @@ func TestPlacementHTTPConcurrentAdmissionsNoOversell(t *testing.T) {
 		t.Fatalf("active runs in group = %d, want %d", got, limit)
 	}
 	var committed, stored, waiting int
-	if err := f.st.Pool().QueryRow(context.Background(),
+	if err := f.st.PoolForTest().QueryRow(context.Background(),
 		`SELECT count(*) FROM events WHERE tenant_id = $1 AND kind = 'user.message'`,
 		f.tenant).Scan(&committed); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.st.Pool().QueryRow(context.Background(),
+	if err := f.st.PoolForTest().QueryRow(context.Background(),
 		`SELECT count(*) FROM runs WHERE tenant_id = $1 AND group_id = $2 AND status = 'queued'`,
 		f.tenant, group.GroupID).Scan(&waiting); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.st.Pool().QueryRow(context.Background(),
+	if err := f.st.PoolForTest().QueryRow(context.Background(),
 		`SELECT count(*) FROM runs WHERE tenant_id = $1 AND group_id = $2`,
 		f.tenant, group.GroupID).Scan(&stored); err != nil {
 		t.Fatal(err)
@@ -536,7 +536,7 @@ func TestPlacementHTTPDrainingGroup409(t *testing.T) {
 		t.Fatalf("conflict carried Retry-After %q; only a capacity refusal does", res.header.Get("Retry-After"))
 	}
 	var seq int64
-	if err := f.st.Pool().QueryRow(context.Background(),
+	if err := f.st.PoolForTest().QueryRow(context.Background(),
 		`SELECT COALESCE(max(seq), 0) FROM events WHERE tenant_id = $1 AND session_id = $2 AND kind = 'user.message'`,
 		f.tenant, session).Scan(&seq); err != nil {
 		t.Fatal(err)
@@ -561,7 +561,7 @@ func TestPlacementHTTPTriggerRunGated(t *testing.T) {
 	}
 	// One observed attempt: the queued /run answer must carry the same ETA
 	// fields (etaSamples/etaBasis) as input/retry, not a reduced body.
-	if _, err := f.st.Pool().Exec(context.Background(),
+	if _, err := f.st.PoolForTest().Exec(context.Background(),
 		`INSERT INTO run_duration_samples (tenant_id, group_id, duration_ms)
 		 VALUES ($1, $2, 4000)`, f.tenant, group.GroupID); err != nil {
 		t.Fatalf("insert duration sample: %v", err)

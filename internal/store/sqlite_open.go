@@ -66,6 +66,7 @@ func openSQLite(ctx context.Context, cfg Config) (*Store, error) {
 		tenants:       tenants,
 		writer:        newTenantWriteCoordinator(),
 		controlWriter: controlWriter,
+		oauthLocks:    &keyedLockSet{},
 	}
 	return &Store{
 		pool:           failClosedDB{backend: BackendSQLite, caps: control.Capabilities()},

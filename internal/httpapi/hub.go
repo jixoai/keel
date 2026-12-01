@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 	"github.com/jixoai/keel/internal/store"
 )
 
@@ -122,7 +121,9 @@ func (h *Hub) Run(ctx context.Context) {
 	backoff := notifyInitialBackoff
 	for ctx.Err() == nil {
 		started := time.Now()
-		err := h.listen(ctx)
+		err := h.store.ListenNotifications(ctx, "keel_events", func(payload string) {
+			h.wake(trimSeq(payload))
+		})
 		if ctx.Err() != nil {
 			return
 		}
@@ -141,31 +142,6 @@ func (h *Hub) Run(ctx context.Context) {
 		case <-timer.C:
 		}
 		backoff = nextNotifyBackoff(backoff)
-	}
-}
-
-func (h *Hub) listen(ctx context.Context) error {
-	conn, err := h.store.Pool().Acquire(ctx)
-	if err != nil {
-		return err
-	}
-	defer conn.Release()
-	if _, err := conn.Exec(ctx, "LISTEN keel_events"); err != nil {
-		return err
-	}
-	for {
-		n, err := conn.Conn().WaitForNotification(ctx)
-		if err != nil {
-			if ctx.Err() != nil {
-				return ctx.Err()
-			}
-			// A closed connection ends the Acquire; reconnect on the next loop.
-			if err == pgx.ErrTxClosed {
-				return err
-			}
-			return err
-		}
-		h.wake(trimSeq(n.Payload))
 	}
 }
 

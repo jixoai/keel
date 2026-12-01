@@ -42,7 +42,7 @@ func TestServeHandoffRegistryUsesControlDBOnSQLite(t *testing.T) {
 		t.Fatalf("open SQLite store: %v", err)
 	}
 	defer st.Close()
-	if st.Pool() != nil {
+	if st.PoolForTest() != nil {
 		t.Fatal("SQLite store exposed a PostgreSQL pool")
 	}
 	reg, err := openHandoffRegistry(ctx, st)

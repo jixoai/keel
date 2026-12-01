@@ -160,7 +160,7 @@ func TestDirectGrantGroupSubjectIsRejectedAtEveryLayer(t *testing.T) {
 	// ...and the schema has the matching CHECK, so a row cannot exist to begin
 	// with. The adapter's ValidateDirectGrantSubject is the third layer.
 	var constraint bool
-	if err := st.Pool().QueryRow(context.Background(),
+	if err := st.PoolForTest().QueryRow(context.Background(),
 		`SELECT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'permission_grants_subject_check')`).
 		Scan(&constraint); err != nil {
 		t.Fatal(err)
