@@ -278,14 +278,17 @@ func TestSuperagentStorageConfigUsesResolvedBackend(t *testing.T) {
 	if pg.Backend != pluginstorage.KindPostgres || pg.DSN != "postgres://core/db" || pg.Schema != "agent_super" || !pg.DisableRLS {
 		t.Fatalf("postgres mapping = %+v", pg)
 	}
-	for _, dsn := range []string{"/var/lib/keel/control.db", "sqlite:/var/lib/keel/control.db"} {
+	control := filepath.Join(t.TempDir(), "keel", "control.db")
+	wantBase := filepath.Dir(control)
+	for _, dsn := range []string{control, "sqlite:" + control} {
 		cfg := superagentStorageConfigForServe(serveOptions{DSN: dsn}, store.BackendSQLite)
-		if cfg.Backend != pluginstorage.KindSQLite || cfg.BaseDir != "/var/lib/keel" {
+		if cfg.Backend != pluginstorage.KindSQLite || cfg.BaseDir != wantBase {
 			t.Fatalf("sqlite DSN %q mapping = %+v", dsn, cfg)
 		}
 	}
-	cfg := superagentStorageConfigForServe(serveOptions{ProjectHome: "/srv/app"}, store.BackendSQLite)
-	if cfg.BaseDir != filepath.Join("/srv/app", "data") {
+	projectHome := filepath.Join(t.TempDir(), "app")
+	cfg := superagentStorageConfigForServe(serveOptions{ProjectHome: projectHome}, store.BackendSQLite)
+	if cfg.BaseDir != filepath.Join(projectHome, "data") {
 		t.Fatalf("project-home base = %q", cfg.BaseDir)
 	}
 }

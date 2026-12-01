@@ -49,6 +49,10 @@ type daemonProject struct {
 
 	// Ready is called by the runner once the project listener is serving.
 	Ready func()
+	// ReadyFile is set for a supervised child: the child writes it after
+	// runServe reports readiness, and the daemon waits for it instead of
+	// dialing the listener it already owns.
+	ReadyFile string
 
 	loadErr error
 }
@@ -96,7 +100,9 @@ type daemon struct {
 	logger     *slog.Logger
 	runnerFor  func(daemonProject) ProjectRunner
 
-	mu sync.Mutex
+	mu       sync.Mutex
+	runnerMu sync.Mutex
+	runners  map[string]ProjectRunner
 }
 
 // newDaemon loads the global config and every declared project. A project
@@ -135,7 +141,9 @@ func newDaemon(opts daemonOptions) (*daemon, error) {
 	base.Log = opts.Logger
 	backoff := opts.Backoff
 	if backoff <= 0 {
-		backoff = time.Second
+		// The first retry is fast enough to keep an idle kernel restart under
+		// the 1s SLO; the exponential cap still protects a crash loop.
+		backoff = 100 * time.Millisecond
 	}
 	d := &daemon{
 		global:     global,
@@ -377,6 +385,7 @@ func daemonProjectName(project daemonProject) string {
 func (d *daemon) Run(ctx context.Context) error {
 	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	defer d.closeRunners()
 
 	var wg sync.WaitGroup
 	for index := range d.projects {
@@ -460,16 +469,45 @@ func (d *daemon) waitBackoff(ctx context.Context, attempt int) bool {
 }
 
 // defaultRunner selects the in-process runtime unless the project asked for
-// process isolation.
+// process isolation. Isolated runners are retained per project so the daemon
+// owns one listener across child restarts.
 func (d *daemon) defaultRunner(project daemonProject) ProjectRunner {
 	if project.Isolate {
-		return &childProjectRunner{
+		d.runnerMu.Lock()
+		defer d.runnerMu.Unlock()
+		if d.runners == nil {
+			d.runners = map[string]ProjectRunner{}
+		}
+		if runner, ok := d.runners[project.Root]; ok {
+			return runner
+		}
+		runner := &childProjectRunner{
 			globalPath: d.globalPath,
 			logDir:     d.global.Config.Daemon.LogDir,
 			executable: os.Executable,
+			handoff:    &projectHandoff{},
+			baseLogger: d.logger,
 		}
+		d.runners[project.Root] = runner
+		return runner
 	}
 	return &inProcessProjectRunner{base: d.base}
+}
+
+// closeRunners releases daemon-owned project listeners after every supervised
+// child has drained.
+func (d *daemon) closeRunners() {
+	d.runnerMu.Lock()
+	runners := make([]ProjectRunner, 0, len(d.runners))
+	for _, runner := range d.runners {
+		runners = append(runners, runner)
+	}
+	d.runnerMu.Unlock()
+	for _, runner := range runners {
+		if child, ok := runner.(*childProjectRunner); ok && child.handoff != nil {
+			child.handoff.close()
+		}
+	}
 }
 
 type inProcessProjectRunner struct {
@@ -514,6 +552,10 @@ type childProjectRunner struct {
 	globalPath string
 	logDir     string
 	executable func() (string, error)
+	// handoff is daemon-owned and persists across child attempts. A nil value
+	// keeps the legacy child-binds path (tests, non-FD platforms).
+	handoff    *projectHandoff
+	baseLogger *slog.Logger
 	// command and readiness are test seams. Production uses the keel serve
 	// child command and TCP listener readiness.
 	command   func(context.Context, string, daemonProject) *exec.Cmd
@@ -540,7 +582,30 @@ func (r *childProjectRunner) Run(ctx context.Context, project daemonProject) err
 		}
 	}
 	cmd := command(ctx, path, project)
-	cmd.Env = os.Environ()
+	// Preserve a test seam's environment additions; production commands leave
+	// Env nil and inherit the daemon environment.
+	cmd.Env = append(os.Environ(), cmd.Env...)
+	var readyDir string
+	if r.handoff != nil {
+		control, err := r.handoff.ensure(projectListenAddress(project), listenerIDFor(project.Root), r.logger())
+		if err != nil {
+			return fmt.Errorf("claim project listener: %w", err)
+		}
+		if control != nil {
+			dir, err := os.MkdirTemp("", "keel-ready-")
+			if err != nil {
+				return fmt.Errorf("create readiness directory: %w", err)
+			}
+			readyDir = dir
+			project.ReadyFile = filepath.Join(dir, "ready")
+			_ = os.Remove(project.ReadyFile)
+			cmd.Env = append(cmd.Env, control.ChildEnv()...)
+			cmd.Env = append(cmd.Env, serveReadyFileEnv+"="+project.ReadyFile)
+		}
+	}
+	if readyDir != "" {
+		defer os.RemoveAll(readyDir)
+	}
 	prepareChildProcess(cmd)
 	cmd.Cancel = func() error { return terminateChild(cmd) }
 	cmd.WaitDelay = childDrainBudget
@@ -608,6 +673,9 @@ func childRunError(project daemonProject, err error) error {
 // project address. A listener that is bound but not yet serving still counts:
 // the daemon only needs to know the port was acquired.
 func waitForProjectListener(ctx context.Context, project daemonProject, wait *childWait) error {
+	if project.ReadyFile != "" {
+		return waitForReadyFile(ctx, project.ReadyFile, wait)
+	}
 	addr := defaultServeAddr
 	if project.Config != nil {
 		if configured := strings.TrimSpace(project.Config.Config.Server.Addr); configured != "" {
@@ -660,6 +728,43 @@ func waitForProjectListener(ctx context.Context, project daemonProject, wait *ch
 	}
 }
 
+// waitForReadyFile waits for the child's post-runServe marker. A queued
+// connection on the daemon-owned listener is not readiness.
+func waitForReadyFile(ctx context.Context, path string, wait *childWait) error {
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		if _, err := os.Stat(path); err == nil {
+			return nil
+		}
+		select {
+		case <-wait.done:
+			if wait.err == nil {
+				return errors.New("child exited before the readiness marker was written")
+			}
+			return wait.err
+		case <-ctx.Done():
+			return ctx.Err()
+		default:
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("child readiness marker %s was not written", path)
+		}
+		timer := time.NewTimer(10 * time.Millisecond)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return ctx.Err()
+		case <-wait.done:
+			timer.Stop()
+			if wait.err == nil {
+				return errors.New("child exited before the readiness marker was written")
+			}
+			return wait.err
+		case <-timer.C:
+		}
+	}
+}
+
 // childServeArgs is the child command line. The child reloads the same
 // layered config; only the two config paths are passed.
 func childServeArgs(globalPath, root string) []string {
@@ -668,6 +773,13 @@ func childServeArgs(globalPath, root string) []string {
 		args = append(args, "--config", globalPath)
 	}
 	return args
+}
+
+func (r *childProjectRunner) logger() *slog.Logger {
+	if r != nil && r.baseLogger != nil {
+		return r.baseLogger
+	}
+	return slog.Default()
 }
 
 func safeLogName(name string) string {

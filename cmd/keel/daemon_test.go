@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -20,6 +21,12 @@ import (
 	"github.com/jixoai/keel/internal/deploymentconfig"
 	"github.com/jixoai/keel/internal/store"
 )
+
+// tomlQuote renders a filesystem path as a TOML basic string. Tests on Windows
+// otherwise embed backslashes that TOML reads as escape introducers.
+func tomlQuote(value string) string {
+	return strconv.Quote(value)
+}
 
 type runnerFunc func(context.Context, daemonProject) error
 
@@ -77,8 +84,8 @@ func TestDaemonProjectRunnerLifecycleAndFailureIsolation(t *testing.T) {
 	writeFile(t, filepath.Join(failingRoot, "keel.toml"), "version = 1\n[project]\nname = \"failing\"\n[server]\naddr = \"127.0.0.1:19002\"\nauth = \"local-only\"\n")
 	globalPath := filepath.Join(dir, "config.toml")
 	writeFile(t, globalPath, "version = 1\n[daemon]\nrestart = \"never\"\n"+
-		"[[projects]]\nroot = \""+healthyRoot+"\"\n"+
-		"[[projects]]\nroot = \""+failingRoot+"\"\n")
+		"[[projects]]\nroot = "+tomlQuote(healthyRoot)+"\n"+
+		"[[projects]]\nroot = "+tomlQuote(failingRoot)+"\n")
 
 	global := loadGlobal(t, globalPath)
 	var healthyStarted atomic.Bool
@@ -159,7 +166,7 @@ func TestDaemonRestartsFailedProjectPerPolicy(t *testing.T) {
 	writeFile(t, filepath.Join(root, "keel.toml"), "version = 1\n[project]\nname = \"flaky\"\n[server]\naddr = \"127.0.0.1:19003\"\nauth = \"local-only\"\n")
 	globalPath := filepath.Join(dir, "config.toml")
 	writeFile(t, globalPath, "version = 1\n[daemon]\nrestart = \"on-failure\"\n"+
-		"[[projects]]\nroot = \""+root+"\"\n")
+		"[[projects]]\nroot = "+tomlQuote(root)+"\n")
 	global := loadGlobal(t, globalPath)
 
 	var calls atomic.Int32
@@ -209,8 +216,8 @@ func TestDaemonProjectConfigFailureIsIsolated(t *testing.T) {
 	writeFile(t, filepath.Join(brokenRoot, "keel.toml"), "version = 1\nnot_a_field = true\n")
 	globalPath := filepath.Join(dir, "config.toml")
 	writeFile(t, globalPath, "version = 1\n[daemon]\nrestart = \"never\"\n"+
-		"[[projects]]\nroot = \""+healthyRoot+"\"\n"+
-		"[[projects]]\nroot = \""+brokenRoot+"\"\n")
+		"[[projects]]\nroot = "+tomlQuote(healthyRoot)+"\n"+
+		"[[projects]]\nroot = "+tomlQuote(brokenRoot)+"\n")
 	global := loadGlobal(t, globalPath)
 
 	var started atomic.Bool
@@ -289,6 +296,9 @@ func TestApplyProjectConfigUsesLayeredDocument(t *testing.T) {
 	writeFile(t, filepath.Join(root, "keel.toml"), `
 version = 1
 
+[project]
+roots = [".", "../shared-skills"]
+
 [server]
 addr = "127.0.0.1:19001"
 auth = "local-only"
@@ -338,6 +348,24 @@ config = "./mcp.json"
 	}
 	if opts.MCPConfig != filepath.Join(root, "mcp.json") {
 		t.Fatalf("mcp config = %q", opts.MCPConfig)
+	}
+	wantRoots := []string{root, filepath.Join(dir, "shared-skills")}
+	if len(opts.ProjectRoots) != len(wantRoots) ||
+		opts.ProjectRoots[0] != wantRoots[0] || opts.ProjectRoots[1] != wantRoots[1] {
+		t.Fatalf("project roots = %v, want %v", opts.ProjectRoots, wantRoots)
+	}
+}
+
+func TestDedupeReadRoots(t *testing.T) {
+	got := dedupeReadRoots([]string{" /srv/app ", "", "/srv/shared"}, []string{"/srv/shared", "/srv/extra"})
+	want := []string{"/srv/app", "/srv/shared", "/srv/extra"}
+	if len(got) != len(want) {
+		t.Fatalf("roots = %v, want %v", got, want)
+	}
+	for index := range want {
+		if got[index] != want[index] {
+			t.Fatalf("roots = %v, want %v", got, want)
+		}
 	}
 }
 
@@ -414,7 +442,7 @@ func TestDaemonRejectsDuplicateAddress(t *testing.T) {
 	writeFile(t, filepath.Join(first, "keel.toml"), "version = 1\n[project]\nname = \"first\"\n[server]\naddr = \"127.0.0.1:19101\"\nauth = \"local-only\"\n")
 	writeFile(t, filepath.Join(second, "keel.toml"), "version = 1\n[project]\nname = \"second\"\n[server]\naddr = \"0.0.0.0:19101\"\nauth = \"local-only\"\n")
 	globalPath := filepath.Join(dir, "config.toml")
-	writeFile(t, globalPath, "version = 1\n[[projects]]\nroot = \""+first+"\"\n[[projects]]\nroot = \""+second+"\"\n")
+	writeFile(t, globalPath, "version = 1\n[[projects]]\nroot = "+tomlQuote(first)+"\n[[projects]]\nroot = "+tomlQuote(second)+"\n")
 	global := loadGlobal(t, globalPath)
 	if _, err := newDaemon(daemonOptions{Global: global}); !errors.Is(err, ErrDuplicateProjectTopology) {
 		t.Fatalf("duplicate addr error = %v, want ErrDuplicateProjectTopology", err)
@@ -456,7 +484,7 @@ func TestDaemonReadyOnlyAfterRunnerSignal(t *testing.T) {
 	root := filepath.Join(dir, "app")
 	writeFile(t, filepath.Join(root, "keel.toml"), "version = 1\n[project]\nname = \"app\"\n[server]\naddr = \"127.0.0.1:19104\"\nauth = \"local-only\"\n")
 	globalPath := filepath.Join(dir, "config.toml")
-	writeFile(t, globalPath, "version = 1\n[[projects]]\nroot = \""+root+"\"\n")
+	writeFile(t, globalPath, "version = 1\n[[projects]]\nroot = "+tomlQuote(root)+"\n")
 	global := loadGlobal(t, globalPath)
 	started := make(chan struct{})
 	d, err := newDaemon(daemonOptions{
@@ -491,7 +519,7 @@ func TestDaemonDeterministicErrorIsNotRestarted(t *testing.T) {
 	root := filepath.Join(dir, "app")
 	writeFile(t, filepath.Join(root, "keel.toml"), "version = 1\n[project]\nname = \"app\"\n[server]\naddr = \"127.0.0.1:19105\"\nauth = \"local-only\"\n")
 	globalPath := filepath.Join(dir, "config.toml")
-	writeFile(t, globalPath, "version = 1\n[daemon]\nrestart = \"on-failure\"\n[[projects]]\nroot = \""+root+"\"\n")
+	writeFile(t, globalPath, "version = 1\n[daemon]\nrestart = \"on-failure\"\n[[projects]]\nroot = "+tomlQuote(root)+"\n")
 	global := loadGlobal(t, globalPath)
 	var calls atomic.Int32
 	d, err := newDaemon(daemonOptions{
@@ -635,10 +663,9 @@ func TestChildProjectRunnerRestartAndLog(t *testing.T) {
 	}
 }
 
-func TestServeRejectsUnwiredPluginsAndRoots(t *testing.T) {
+func TestServeRejectsUnwiredPluginsAndMCPToken(t *testing.T) {
 	cases := map[string]serveOptions{
 		"plugin":    {Plugins: []deploymentconfig.PluginConfig{{ID: "keel.board", Enabled: true}}},
-		"roots":     {ProjectRoots: []string{"/srv/app"}},
 		"mcp-token": {MCPTokenEnv: "MCP_TOKEN"},
 	}
 	for name, opts := range cases {
@@ -658,6 +685,7 @@ func TestServeRejectsUnwiredPluginsAndRoots(t *testing.T) {
 		{Modules: deploymentconfig.ModulesConfig{Identity: false, Placement: false}},
 		{Modules: deploymentconfig.ModulesConfig{Board: deploymentconfig.BoardModuleConfig{Enabled: true}}},
 		{Modules: deploymentconfig.ModulesConfig{Superagent: deploymentconfig.SuperagentModuleConfig{Enabled: true}}},
+		{ProjectRoots: []string{"/srv/app"}},
 	} {
 		if err := rejectUnimplementedServeConfig(opts); err != nil {
 			t.Fatalf("supported module config rejected: %v", err)
@@ -738,7 +766,7 @@ file = "./bad-assembly.toml"
 `)
 	writeFile(t, filepath.Join(root, "bad-assembly.toml"), "this is not a config\n")
 	globalPath := filepath.Join(dir, "config.toml")
-	writeFile(t, globalPath, "version = 1\n[daemon]\nrestart = \"on-failure\"\n[[projects]]\nroot = \""+root+"\"\n")
+	writeFile(t, globalPath, "version = 1\n[daemon]\nrestart = \"on-failure\"\n[[projects]]\nroot = "+tomlQuote(root)+"\n")
 	global := loadGlobal(t, globalPath)
 	d, err := newDaemon(daemonOptions{
 		Global:    global,
@@ -777,7 +805,7 @@ backend = "postgres"
 dsn_env = "PREFLIGHT_DSN"
 `)
 	globalPath := filepath.Join(dir, "config.toml")
-	writeFile(t, globalPath, "version = 1\n[daemon]\nrestart = \"on-failure\"\n[[projects]]\nroot = \""+root+"\"\n")
+	writeFile(t, globalPath, "version = 1\n[daemon]\nrestart = \"on-failure\"\n[[projects]]\nroot = "+tomlQuote(root)+"\n")
 	global := loadGlobal(t, globalPath)
 	d, err := newDaemon(daemonOptions{
 		Global:    global,
@@ -822,7 +850,7 @@ backend = "postgres"
 dsn_env = "PREFLIGHT_DSN"
 `, tenant))
 	globalPath := filepath.Join(dir, "config.toml")
-	writeFile(t, globalPath, "version = 1\n[daemon]\nrestart = \"on-failure\"\n[[projects]]\nroot = \""+root+"\"\nisolate = true\n")
+	writeFile(t, globalPath, "version = 1\n[daemon]\nrestart = \"on-failure\"\n[[projects]]\nroot = "+tomlQuote(root)+"\nisolate = true\n")
 	global := loadGlobal(t, globalPath)
 	d, err := newDaemon(daemonOptions{
 		Global:    global,
@@ -854,7 +882,7 @@ func TestChildDeterministicExitIsNotRestarted(t *testing.T) {
 	root := filepath.Join(dir, "app")
 	writeFile(t, filepath.Join(root, "keel.toml"), "version = 1\n[project]\nname = \"app\"\n[server]\naddr = \"127.0.0.1:19113\"\nauth = \"local-only\"\n")
 	globalPath := filepath.Join(dir, "config.toml")
-	writeFile(t, globalPath, "version = 1\n[daemon]\nrestart = \"on-failure\"\n[[projects]]\nroot = \""+root+"\"\n")
+	writeFile(t, globalPath, "version = 1\n[daemon]\nrestart = \"on-failure\"\n[[projects]]\nroot = "+tomlQuote(root)+"\n")
 	global := loadGlobal(t, globalPath)
 	var calls atomic.Int32
 	d, err := newDaemon(daemonOptions{
@@ -966,7 +994,7 @@ func TestDaemonModuleFailuresAreDeterministic(t *testing.T) {
 			root := filepath.Join(dir, "app")
 			writeFile(t, filepath.Join(root, "keel.toml"), "version = 1\n[project]\nname = \"app\"\n[server]\naddr = \"127.0.0.1:19106\"\nauth = \"local-only\"\n")
 			globalPath := filepath.Join(dir, "config.toml")
-			writeFile(t, globalPath, "version = 1\n[daemon]\nrestart = \"on-failure\"\n[[projects]]\nroot = \""+root+"\"\n")
+			writeFile(t, globalPath, "version = 1\n[daemon]\nrestart = \"on-failure\"\n[[projects]]\nroot = "+tomlQuote(root)+"\n")
 			global := loadGlobal(t, globalPath)
 			var calls atomic.Int32
 			d, err := newDaemon(daemonOptions{
@@ -1018,7 +1046,7 @@ dsn_env = "BOARD_DSN"
 schema = "public"
 `)
 	globalPath := filepath.Join(dir, "config.toml")
-	writeFile(t, globalPath, "version = 1\n[[projects]]\nroot = \""+root+"\"\n")
+	writeFile(t, globalPath, "version = 1\n[[projects]]\nroot = "+tomlQuote(root)+"\n")
 	global := loadGlobal(t, globalPath)
 	d, err := newDaemon(daemonOptions{
 		Global: global,

@@ -19,6 +19,7 @@ import (
 
 	"github.com/jixoai/keel/internal/deploymentconfig"
 	"github.com/jixoai/keel/internal/harnessapi"
+	"github.com/jixoai/keel/internal/hotrestart"
 	"github.com/jixoai/keel/internal/logsafe"
 	"github.com/jixoai/keel/internal/store"
 )
@@ -356,6 +357,25 @@ func runServeCmd(args []string, stdout, stderr io.Writer) int {
 	if err := preflightProjectOptions(opts); err != nil {
 		log.Error("keel serve preflight failed", "err", err)
 		return serveExitCode(err)
+	}
+	// A daemon-supervised child receives the already-bound project listener.
+	// It must never bind a second time; on platforms without descriptor
+	// passing this environment is absent and the child binds itself.
+	if os.Getenv(hotrestart.EnvControlAddress) != "" {
+		listener, err := hotrestart.AcquireFromEnv(context.Background())
+		if err != nil {
+			log.Error("keel serve listener handoff failed", "err", err)
+			return serveExitCode(err)
+		}
+		opts.Listener = listener
+		opts.Addr = listener.Addr().String()
+	}
+	if readyFile := strings.TrimSpace(os.Getenv(serveReadyFileEnv)); readyFile != "" {
+		opts.OnReady = func() {
+			if err := os.WriteFile(readyFile, []byte("ready\n"), 0o600); err != nil {
+				log.Warn("keel serve could not write its readiness marker", "err", err)
+			}
+		}
 	}
 	if err := runServe(context.Background(), opts); err != nil {
 		log.Error("keel serve failed", "err", err)

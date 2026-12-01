@@ -111,7 +111,8 @@ type serveOptions struct {
 	// SQLiteBusyTimeout is storage.sqlite_busy_timeout; module SQLite
 	// namespaces use the same writer-wait bound as the core store.
 	SQLiteBusyTimeout time.Duration
-	// ProjectRoots is the resolved project root list.
+	// ProjectRoots is the resolved project root list. The first root is the
+	// project home; every root is also a read root for skill discovery.
 	ProjectRoots []string
 	// Listener is a test/embedding seam: a pre-bound listener replaces the
 	// net.Listen on Addr, so a caller can learn the real port without a
@@ -361,17 +362,14 @@ func ensureBuiltinGroupsSerialized(ctx context.Context, st *store.Store, tenantI
 
 // rejectUnimplementedServeConfig fails closed for layered config this build
 // cannot honor. Core, identity, placement, board and superagent are assembled
-// by this graph; project roots, static plugins and MCP tokens are wired by the
-// next slice.
+// by this graph, and project roots feed read-only skill discovery; static
+// plugins and the MCP token consumer are wired by the next slice.
 func rejectUnimplementedServeConfig(opts serveOptions) error {
 	var enabled []string
 	for _, plugin := range opts.Plugins {
 		if plugin.Enabled {
 			enabled = append(enabled, "plugins["+plugin.ID+"]")
 		}
-	}
-	if len(opts.ProjectRoots) > 0 {
-		enabled = append(enabled, "project.roots")
 	}
 	if opts.MCPTokenEnv != "" {
 		enabled = append(enabled, "mcp.token_env")
@@ -381,6 +379,27 @@ func rejectUnimplementedServeConfig(opts serveOptions) error {
 	}
 	return fmt.Errorf("%w: %s; plugin/root wiring lands with the next slice",
 		ErrNotImplementedInBuild, strings.Join(enabled, ", "))
+}
+
+// dedupeReadRoots merges project and explicit read roots in precedence order,
+// dropping empty entries and exact duplicates.
+func dedupeReadRoots(groups ...[]string) []string {
+	seen := map[string]struct{}{}
+	var out []string
+	for _, group := range groups {
+		for _, raw := range group {
+			root := strings.TrimSpace(raw)
+			if root == "" {
+				continue
+			}
+			if _, ok := seen[root]; ok {
+				continue
+			}
+			seen[root] = struct{}{}
+			out = append(out, root)
+		}
+	}
+	return out
 }
 
 // runServe assembles the product server and blocks until the process is
@@ -749,7 +768,11 @@ func runServe(parent context.Context, opts serveOptions) error {
 		Logger:     log,
 	})
 	opts.Skills = skillLibrary
-	skillsRoots := append([]string(nil), opts.SkillsRoots...)
+	// Project roots are read roots: the first is the project home used by
+	// module fallbacks, and every root participates in skill discovery. The
+	// explicit CLI/env roots and the tenant-managed library follow, with
+	// duplicates removed so one skill directory is not scanned twice.
+	skillsRoots := dedupeReadRoots(opts.ProjectRoots, opts.SkillsRoots)
 	if managed := skillLibrary.ActiveRoot(opts.TenantID); managed != "" {
 		skillsRoots = append(skillsRoots, managed)
 	}
