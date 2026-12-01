@@ -561,10 +561,32 @@ func (s *remoteServer) plugins(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *remoteServer) export(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/x-tar")
-	if err := s.project.Export(r.Context(), w, ExportOptions{}); err != nil {
+	// Materialize the export before writing a status/header: a mid-stream
+	// failure would otherwise be appended to a 200 tar body and look like a
+	// truncated but successful download.
+	tmp, err := os.CreateTemp("", "keel-project-export-*.tar")
+	if err != nil {
 		remoteWriteFailure(w, err)
+		return
 	}
+	name := tmp.Name()
+	defer os.Remove(name)
+	if err := s.project.Export(r.Context(), tmp, ExportOptions{}); err != nil {
+		_ = tmp.Close()
+		remoteWriteFailure(w, err)
+		return
+	}
+	if _, err := tmp.Seek(0, io.SeekStart); err != nil {
+		_ = tmp.Close()
+		remoteWriteFailure(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/x-tar")
+	if _, err := io.Copy(w, tmp); err != nil {
+		_ = tmp.Close()
+		return
+	}
+	_ = tmp.Close()
 }
 
 func (s *remoteServer) importTar(w http.ResponseWriter, r *http.Request) {
