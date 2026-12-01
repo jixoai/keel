@@ -126,7 +126,7 @@ upload, download, ranges and thumbnails is on [Files](/core/files).
 
 **No dedicated storage engine.** The research conclusion is explicit: Haystack/SeaweedFS/LMDB/bbolt/
 Badger all have RSS ≈ data size or a 4MB buffer per read, with no benefit at 1GbE; local CAS + page
-cache + PostgreSQL metadata is the ceiling (`docs/ARCHITECTURE.md:152`). The full trade-off study is
+cache + PostgreSQL metadata is the ceiling (`docs/ARCHITECTURE.md:153`). The full trade-off study is
 `docs/BLOB-STORAGE-RESEARCH.md`.
 
 ## 3. Admission: pools, not queues

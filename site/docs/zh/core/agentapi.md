@@ -131,7 +131,7 @@
 ```
 
 生命周期状态是闭集 `installed/enabled/disabled/failed/invalid`
-（`internal/harnessext/plugin_manager.go:31`）；`uninstalled` 只出现在审计轨迹里，因为行已被删除。
+（`internal/harnessext/plugin_manager.go:45`）；`uninstalled` 只出现在审计轨迹里，因为行已被删除。
 需要 durable 审批的 install/enable/update 返回 202，带 `decisionId` 重投同一请求才执行
 （`internal/harnessapi/plugins.go:13`）。
 

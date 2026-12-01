@@ -84,7 +84,7 @@ contributes:
 | `iframe` | iframe / WebView 页面 | 浏览器 | 否 | ✅ | ✅ | ❌ |
 | `data` | 宿主消费的 JSON | 无 | 是 | ✅ | ✅ | ✅ |
 
-这张矩阵是契约（`docs/PLUGIN-EXTENSIBILITY.md:112`），也是客户端自己的表
+这张矩阵是契约（`docs/PLUGIN-EXTENSIBILITY.md:113`），也是客户端自己的表
 （`web/src/plugins/forms.ts:32`）。
 
 形态规则：

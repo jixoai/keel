@@ -126,7 +126,7 @@ typed `unsupported_capability` / `invalid_capability` and there is no fallback c
 So "which services exist" is decided by the overlay, not by a second set of if/else branches —
 `servicegraph` remains the only loader/activator. What is not wired: non-service `config.toml`
 rows do not reach the production service graph, there is no production rotation caller, and the
-other mode bundles plus real seam-provider registration are still open work (`docs/ASSEMBLY.md:315`).
+other mode bundles plus real seam-provider registration are still open work (`docs/ASSEMBLY.md:316`).
 
 ## 8. Verify
 

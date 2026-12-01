@@ -128,7 +128,7 @@ harnessext.Runtime（装配：此刻装载了什么）
 `internal/pluginpkg/builtin/` 下的内置清单共十二个：`keel.file`、`keel.model`、`keel.bot`、
 `keel.team-bot`、`keel.spill`、`keel.tasks`、`keel.shell`、`keel.approval`、`keel.notify`、
 `keel.creation`、`keel.example` 与 `keel.testkit`（除 `keel.testkit` 外全部默认启用，
-`cmd/keel/serve.go:1752`）。`plugins/` 下的官方可安装包另有 `keel.plugin-market`、
+`cmd/keel/serve.go:2751`）。`plugins/` 下的官方可安装包另有 `keel.plugin-market`、
 `keel.web-search` 与 `keel.context-memory`。子代理原语是 harness 内建的 `agent` 工具，不是
 插件工具。
 

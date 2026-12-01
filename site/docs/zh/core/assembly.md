@@ -114,7 +114,7 @@ requirements；不支持的组合以 `unsupported_capability` / `invalid_capabil
 
 也就是说「哪些服务存在」由覆盖决定，而不是第二套 if/else——`servicegraph` 仍是唯一的加载/激活器。
 尚未接线的是：非 service 的 `config.toml` row 不进入生产服务图、没有生产轮转调用者，其余 mode bundle
-与真实 seam provider 注册仍是未完成工作（`docs/ASSEMBLY.md:315`）。
+与真实 seam provider 注册仍是未完成工作（`docs/ASSEMBLY.md:316`）。
 
 ## 8. 校验
 

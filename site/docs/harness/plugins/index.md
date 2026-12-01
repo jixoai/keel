@@ -130,7 +130,7 @@ The package contract is implemented end to end:
 - **Creation mode** — `keel.creation` is a bundled plugin with six actions
   (`catalog`, `scaffold`, `validate`, `install`, `list`, `remove`;
   `internal/harnessext/creation.go:91`), enabled by default like every builtin
-  except `keel.testkit` (`cmd/keel/serve.go:1752`).
+  except `keel.testkit` (`cmd/keel/serve.go:2751`).
 
 Out of the box, `keel serve` assembles the bundled set — `keel.example`
 (`internal/harnessext/builtin.go:38`), `keel.file`, `keel.model`, `keel.bot`,

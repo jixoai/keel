@@ -99,7 +99,7 @@ Field-by-field semantics and enforcement points:
 Rules that are *not* field-level but are part of the same contract:
 
 - **invalid manifest → refusal with a field-level reason**; the plugin directory
-  is not adopted and no row is written (`internal/pluginpkg/manifest.go:653`);
+  is not adopted and no row is written (`internal/pluginpkg/manifest.go:859`);
 - **version gate** — `engines.keel` mismatch refuses install and enable, naming
   the supported range (`internal/harnessext/plugin_manager_ops.go:577`, `:687`);
 - **content hash** — installation validates manifest, version gate and package

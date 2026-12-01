@@ -35,7 +35,7 @@ closed when denied" is the interesting one.
   `kind`, `engines.keel` outside range — each fails with a **field-level
   reason** and leaves the plugin directory unadopted
   (`internal/pluginpkg/manifest_test.go`, validator at
-  `internal/pluginpkg/manifest.go:653`).
+  `internal/pluginpkg/manifest.go:859`).
 - `provides.hooks` entries outside the closed set are rejected at registration,
   never silently ignored (`internal/harnessext/hooks.go:249`).
 - Tool-name conflict detection is order-independent: whichever plugin is
