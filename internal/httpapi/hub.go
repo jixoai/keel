@@ -113,9 +113,10 @@ func nextNotifyBackoff(current time.Duration) time.Duration {
 // delay, so one early blip does not slow every later reconnect.
 func (h *Hub) Run(ctx context.Context) {
 	if h.store == nil || h.store.Backend() != store.BackendPostgres {
-		// SQLite reports ListenNotify=false. The SSE handler already polls on a
-		// short interval; a listener here would only panic on a nil pgx pool.
-		h.log.Info("event notify listener disabled for this storage backend; SSE uses polling")
+		// SQLite reports ListenNotify=false. Wakeups come from the store's
+		// in-process commit bus (SubscribeSessionEvents); this listener would
+		// only panic on a nil pgx pool.
+		h.log.Info("event notify listener not used; SQLite uses the in-process commit bus")
 		return
 	}
 	backoff := notifyInitialBackoff
