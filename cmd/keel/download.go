@@ -20,6 +20,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"github.com/jixoai/keel/internal/selfupdate"
 )
 
 const keelRepoURL = "https://github.com/jixoai/keel"
@@ -38,10 +40,12 @@ const defaultUpdateManifest = keelRepoURL + "/releases/latest"
 //
 // KEEL_GH_PROXY is accepted as an alias for the same value.
 func downloadMirror() string {
-	if mirror := strings.TrimSpace(os.Getenv("KEEL_DOWNLOAD_MIRROR")); mirror != "" {
-		return mirror
+	for _, name := range []string{"KEEL_UPDATE_MIRROR", "KEEL_DOWNLOAD_MIRROR", "KEEL_GH_PROXY"} {
+		if mirror := strings.TrimSpace(os.Getenv(name)); mirror != "" {
+			return mirror
+		}
 	}
-	return strings.TrimSpace(os.Getenv("KEEL_GH_PROXY"))
+	return ""
 }
 
 // rewriteDownloadURL applies the configured mirror only to GitHub hosts. Local
@@ -55,10 +59,11 @@ func rewriteDownloadURL(raw string) string {
 	if err != nil || u.Host == "" || !isGitHubHost(u.Hostname()) {
 		return raw
 	}
-	if strings.Contains(mirror, "{url}") {
-		return strings.ReplaceAll(mirror, "{url}", raw)
+	rewritten, err := selfupdate.RewriteURL(raw, mirror)
+	if err != nil {
+		return raw
 	}
-	return strings.TrimRight(mirror, "/") + "/" + raw
+	return rewritten
 }
 
 func isGitHubHost(host string) bool {

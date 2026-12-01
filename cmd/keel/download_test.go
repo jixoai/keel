@@ -1,11 +1,13 @@
 package main
 
 import (
+	"net/url"
 	"strings"
 	"testing"
 )
 
 func TestRewriteDownloadURL(t *testing.T) {
+	t.Setenv("KEEL_UPDATE_MIRROR", "")
 	t.Setenv("KEEL_DOWNLOAD_MIRROR", "")
 	t.Setenv("KEEL_GH_PROXY", "")
 	canonical := "https://github.com/jixoai/keel/releases/download/v0.7.1/keel-pg-18.7.0-darwin-arm64.txz"
@@ -23,7 +25,7 @@ func TestRewriteDownloadURL(t *testing.T) {
 	}
 
 	t.Setenv("KEEL_DOWNLOAD_MIRROR", "https://mirror.example/fetch?url={url}")
-	want = "https://mirror.example/fetch?url=" + canonical
+	want = "https://mirror.example/fetch?url=" + url.QueryEscape(canonical)
 	if got := rewriteDownloadURL(canonical); got != want {
 		t.Fatalf("template mirror = %q; want %q", got, want)
 	}
