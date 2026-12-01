@@ -3,11 +3,23 @@ package pluginregistry_test
 import (
 	"errors"
 	"fmt"
+	"path/filepath"
+	"runtime"
 	"sync"
 	"testing"
 
 	"github.com/jixoai/keel/internal/pluginregistry"
 )
+
+// testExecutable returns an OS-absolute path. The registry contract requires
+// filepath.IsAbs, which is false for a Unix-style path on Windows.
+func testExecutable(name string) string {
+	root := string(filepath.Separator)
+	if runtime.GOOS == "windows" {
+		root = `C:\`
+	}
+	return filepath.Join(root, "keel", name)
+}
 
 func processManifest() pluginregistry.Manifest {
 	return pluginregistry.Manifest{
@@ -15,7 +27,7 @@ func processManifest() pluginregistry.Manifest {
 		Version:      "1.4.0",
 		Runtime:      pluginregistry.RuntimeProcess,
 		Capabilities: []string{"board", "tasks"},
-		Executable:   "/opt/keel/keel-board-plugin",
+		Executable:   testExecutable("keel-board-plugin"),
 		Args:         []string{"--serve"},
 	}
 }
@@ -176,14 +188,14 @@ func TestManifestValidation(t *testing.T) {
 		{
 			name: "shared object executable",
 			mutate: func(m *pluginregistry.Manifest) {
-				m.Executable = "/opt/keel/libboard.so"
+				m.Executable = testExecutable("libboard.so")
 			},
 			want: pluginregistry.ErrRuntimeCodeLoading,
 		},
 		{
 			name: "versioned shared object executable",
 			mutate: func(m *pluginregistry.Manifest) {
-				m.Executable = "/opt/keel/libboard.so.1"
+				m.Executable = testExecutable("libboard.so.1")
 			},
 			want: pluginregistry.ErrRuntimeCodeLoading,
 		},
@@ -211,7 +223,7 @@ func TestValidManifests(t *testing.T) {
 			ID:         "keel.compat",
 			Version:    "2.0.0-rc.1+build.7",
 			Runtime:    pluginregistry.RuntimeProcess,
-			Executable: "/opt/keel/keel-compat-plugin",
+			Executable: testExecutable("keel-compat-plugin"),
 			Args:       []string{"serve", "--flag="},
 		},
 	}

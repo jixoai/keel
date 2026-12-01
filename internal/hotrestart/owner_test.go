@@ -3,6 +3,7 @@ package hotrestart
 import (
 	"errors"
 	"net"
+	"runtime"
 	"testing"
 )
 
@@ -59,6 +60,11 @@ func TestBindValidatesListenerID(t *testing.T) {
 }
 
 func TestReusePort(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		// Windows has no SO_REUSEPORT; the documented fallback is a bounded
+		// rebind during handoff (owner_windows.go), not a dual bind.
+		t.Skip("SO_REUSEPORT is unavailable on Windows; bounded rebind is the fallback")
+	}
 	first, err := Bind("127.0.0.1:0", WithListenerID("first"), WithReusePort())
 	if err != nil {
 		t.Fatalf("first reuseport bind: %v", err)
