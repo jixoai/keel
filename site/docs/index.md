@@ -7,7 +7,7 @@ hero:
   tagline: Open-source agent runtime in Go. Stateless, multi-tenant, 1000 concurrent sessions inside a 2GB budget — kill the process and sessions continue.
   actions:
     - theme: brand
-      text: Download v0.6.2
+      text: Download v0.7.1
       link: /downloads
     - theme: alt
       text: Core — how it works
@@ -61,7 +61,7 @@ The commands below were run against the repository at the revision this site doc
 response shapes shown are the actual ones.
 
 ```bash
-# 1. download the single binary for your platform from /downloads, then:
+# 1. download the archive for your platform from /downloads, then:
 chmod +x keel
 
 # 2. macOS: generate ~/Applications/Keel.app (ad-hoc signed locally)
@@ -71,12 +71,19 @@ chmod +x keel
 ./keel start
 ```
 
-One binary carries PostgreSQL 18, the web client and the README. There is no
+From the next release the default `keel` is a **thin** build: the web client is
+embedded and the PostgreSQL 18 runtime is downloaded and SHA-256 verified on the
+first `start`/`install`. `keel-full` is the self-contained offline build;
+`keel-lite` uses SQLite and never embeds or downloads PostgreSQL. The v0.7.1
+`keel` is still self-contained (the role `keel-full` takes next). There is no
 Docker requirement, no `KEEL_DSN`, no `createdb`, no setup token: `keel start`
-extracts the runtime under `$KEEL_HOME/runtime`, initializes a loopback-only
+prepares the runtime under `$KEEL_HOME/runtime`, initializes a loopback-only
 cluster, serves the Harness with `auth=local-only`, and opens
 `http://127.0.0.1:13750`. `keel db status|stop|reset` manages the local cluster;
 `keel uninstall` removes the app but keeps data (`--purge` deletes it).
+
+See [Download](/downloads) for the variant matrix, first-run download, mirrors
+and the historical v0.7.1 assets.
 
 Source builds (`git clone`, `go build`) still work and use the same `keel start`;
 see the repository README. A Docker compose variant keeps PostgreSQL as a

@@ -13,7 +13,7 @@ Keel 解决一个具体问题：当你要同时跑很多持续会话（每个都
 
 ## 下载与一键开始（推荐）
 
-每个平台发布三种产物（完整清单与体积门禁见 [docs/RELEASE.md](docs/RELEASE.md)）：
+每个平台发布**三种产物**（完整清单与体积门禁见 [`docs/RELEASE.md`](docs/RELEASE.md)）：
 
 | 产物 | 内容 | 首次启动 |
 |---|---|---|
@@ -21,8 +21,17 @@ Keel 解决一个具体问题：当你要同时跑很多持续会话（每个都
 | `keel-full` | 内嵌网页客户端 + PostgreSQL 18 运行时 | 完全离线，直接解压启动 |
 | `keel-lite` | SQLite 内核 + board 适配器 + 网页客户端 | 不含也不下载 PostgreSQL；`keel-lite serve --project <dir>` |
 
+macOS arm64 实测：`keel` 归档 31.6 MB / 二进制 55 MB，`keel-full` 100 MB / 123 MB，
+`keel-lite` 33.5 MB / 59 MB，PostgreSQL 运行时资产 67.9 MB；精简版首次启动总计约
+104 MB。其他平台为交叉构建，Windows 实机验收仍待完成。
+
+v0.7.1 早于这套矩阵：其平台归档包含自包含的 `keel`（角色等同下一版 `keel-full`）与
+`keel-lite`，没有独立的 `keel-full` 或 `keel-pg-*` 资产；三变体布局从下一版开始。
+v0.7.1 二进制没有变体标记，`keel update` 会按旧的 `keel-...` 资产更新到下一版的精简
+默认版；要继续自包含请显式改用 `keel-full`。
+
 ```bash
-# 从 Releases 下载对应平台的 keel（默认精简版）
+# 从 Releases 下载对应平台的归档（默认精简版）
 chmod +x keel
 
 # macOS：生成 ~/Applications/Keel.app（本机 ad-hoc 签名，不公证），双击即用
@@ -34,72 +43,96 @@ chmod +x keel
 
 `keel install` 还会写一个 `~/.local/bin/keel` 启动器（只覆盖自己生成的文件），
 装了 `.app` 也能直接 `keel update` / `keel db`；该目录不在 PATH 时会打印提示。
-`keel start` / `keel install` 首次会准备运行时：默认 `keel` 下载 PostgreSQL
-（可用 `KEEL_DOWNLOAD_MIRROR` 或 `KEEL_GH_PROXY` 配镜像/gh-proxy），`keel-full`
-直接用内嵌副本；随后解压网页客户端、自动初始化本地库、以 local-only 模式起服务并
+`keel start` / `keel install` 首次会准备运行时：默认 `keel` 下载 PostgreSQL（可用
+`KEEL_DOWNLOAD_MIRROR` 或 `KEEL_GH_PROXY` 配镜像/gh-proxy），`keel-full` 直接用
+内嵌副本；随后解压内嵌 `web.tar.gz`、自动初始化本地库、以 local-only 模式起服务并
 打开浏览器。`keel uninstall` 移除应用（默认保留数据，`--purge` 才删）。需要完全
 离线或受控内网时请下载 `keel-full`。Docker 用户仍可用 compose（PG 容器在 compose
 里，二进制不内嵌）。
 
-## 升级（无需签名）
+### Lite 构建（SQLite，不含 PostgreSQL）
 
-两种入口共用同一套 `internal/selfupdate` 实现（清单解析、镜像改写、SHA-256、
-原子替换、macOS 重签名、重启）：
+`keel-lite` 是同一个 CLI，链接 SQLite 核心与 board 适配器。项目 `keel.toml`：
 
-- **界面**：设置 → 关于 →「更新」。显示当前/最新版本、Release notes、镜像地址、
-  下载进度与错误；`下载并安装` 校验通过后替换二进制并在 macOS 重新 ad-hoc 签名，
-  然后请求应用重启。安装成功但窗口没有自动回来时，手动重新打开 Keel 即可。
-- **命令行**：
+```toml
+version = 1
 
-```bash
-./keel update --check            # 只检查是否有新版本
-./keel update                    # 下载 → SHA-256 校验 → 原子替换
-./keel update --mirror https://gh-proxy.com
+[storage]
+backend = "sqlite"
+profile = "single"
+sqlite_control = "./data/control.db"
+sqlite_tenants = "./data/tenants"
 ```
 
-默认读取 GitHub Release 发布页（不走有 60 次/时限制的 API），按当前构建的变体
-资产名 `<stem>-<version>-<os>-<arch>` 选包（`stem` 为 `keel`、`keel-full` 或
-`keel-lite`；更新器优先用 `AssetStem` 选项，其次识别运行中的可执行文件名），
-从同一个 `SHA256SUMS.txt` 校验后替换。更新 thin 包不会把 full/lite 换成别的变体；
-`KEEL_UPDATE_MIRROR` / `KEEL_DOWNLOAD_MIRROR` / `KEEL_GH_PROXY` 同时作用于更新和
-thin 运行时的 PostgreSQL 下载。
+```bash
+./keel-lite serve --project . --config ~/.keel/config.toml
+```
+
+控制库是一个文件；每个租户在 `sqlite_tenants` 下有自己的文件，按需懒打开。不需要
+PostgreSQL DSN、进程、运行时下载或 Docker。`keel-lite install` 按设计被拒绝（桌面应用
+需要 PostgreSQL 来源）；`keel-lite start` 也不是 SQLite 路径——单项目用 `serve`，
+多项目用 `daemon`。
+
+### 首次下载镜像
+
+`KEEL_DOWNLOAD_MIRROR`（别名 `KEEL_GH_PROXY`）接受前缀或 `{url}` 模板，同时作用于
+精简版运行时下载与 `keel update`：
+
+```bash
+KEEL_DOWNLOAD_MIRROR=https://ghproxy.example/ ./keel start
+KEEL_DOWNLOAD_MIRROR='https://mirror.example/fetch?url={url}' ./keel start
+```
+
+只有 GitHub host 会被改写；校验和与运行时归档都走镜像，请用 HTTPS 和你控制的镜像。
+`keel-full` 完全不需要下载运行时。
+
+### 多项目守护进程与监听器交接（`keel daemon`）
+
+`keel daemon --config ~/.keel/config.toml` 按全局配置启动每个 `[[projects]]`：
+
+```toml
+[daemon]
+restart = "on-failure"   # never | on-failure | always
+log_dir = "~/.keel/logs"
+
+[[projects]]
+root = "/srv/keel/one"   # 含 keel.toml 的项目目录
+isolate = true           # 受管子进程；省略/false = 进程内
+```
+
+- **Linux/macOS（`isolate = true`）**：daemon 只 bind 一次项目监听地址，通过带随机 token
+  的 Unix control socket 用 SCM_RIGHTS 把 listening descriptor 交给每个 child；child
+  崩溃或空闲重启不重新 bind、不丢端口，实测被杀后 0.184–0.195s 再次 ready（1s SLO）。
+- **Windows / 无 fd 传递平台 = bounded rebind**：daemon 关闭自己的 listener，successor
+  在有界窗口内重试 `net.Listen` 同一地址；窗口内新连接被拒绝。这是文档化降级，不是
+  descriptor 交接。
+- `isolate` 省略或 `false` 的项目在 daemon 进程内运行，各自 bind 自己的 `server.addr`；
+  同一地址或同一存储身份的两个项目在启动前被拒绝。`keel-lite daemon` 使用同一套交接。
+
+## 升级（无需签名）
+
+桌面端的 **设置 → 关于 → 更新** 提供自定义升级界面：当前/最新版本、Release
+notes、镜像地址、下载进度、错误/成功状态与安装重启；它与 CLI 共用
+`internal/selfupdate`（SHA-256、原子替换、macOS 重签名）。完整的界面与 NSH
+边界说明见 `web/README.md`。
+
+```bash
+./keel update --check   # 只检查是否有新版本
+./keel update           # 下载 → SHA-256 校验 → 原子替换
+```
+
+更新读取 GitHub Release 发布页（不走有 60 次/时限制的 API），按**当前运行变体**
+（`keel` / `keel-full` / `keel-lite`）选择同名资产，用同版本 `SHA256SUMS.txt`
+校验后替换。精简版保持精简，自包含版保持自包含，SQLite 版保持 SQLite。
+镜像优先级：`--mirror` > `$KEEL_HOME/update.json` > `KEEL_UPDATE_MIRROR` >
+`KEEL_DOWNLOAD_MIRROR` > `KEEL_GH_PROXY`；前缀与 `{url}` 模板都支持，thin
+运行时的 PostgreSQL 下载共用同一套镜像规则。
 不需要 Apple 公证或 Windows 代码签名：macOS `.app` 内替换后重新 ad-hoc 签名，
 Windows 由退出后的小助手换掉运行中的 exe 再启动。`--force` 重装同版本，
-`--manifest URL` 指向自建发布。
-
-### 镜像与自定义清单
-
-优先级：命令行显式参数 > `$KEEL_HOME/update.json` > 环境变量 > 默认 Release 页。
-镜像环境变量按顺序取第一个非空值：`KEEL_UPDATE_MIRROR`、`KEEL_DOWNLOAD_MIRROR`、
-`KEEL_GH_PROXY`；后两个与 thin 运行时的 PostgreSQL 下载器同名，一个设置同时加速
-产品更新和运行时下载。
-
-- 前缀镜像（gh-proxy 约定）：`https://gh-proxy.com` → 请求
-  `https://gh-proxy.com/https://github.com/...`；
-- 模板镜像：`https://proxy.example/fetch?url={url}`，`{url}` 会被 URL 转义；
-- 只改写 GitHub 主机（`github.com`、`api.github.com`、`codeload.github.com`、
-  `objects.githubusercontent.com`、`raw.githubusercontent.com`）；自建清单/发布
-  服务器的 URL 原样直连；
-- 清单和每一个资产请求都会按同一规则改写；
-- 除 loopback（`localhost`/`127.0.0.1`/`::1`）外只接受 HTTPS；错误信息不打印
-  URL 的 userinfo 或 query；
-- 设置文件是 `$KEEL_HOME/update.json`（`{"mirrorUrl":"...","manifestUrl":"..."}`，
-  0600）。界面里的「镜像与自定义清单」保存后立即生效；
-- HTTP API：`GET /v1/settings/update`、`GET /v1/settings/update/progress`、
-  `POST /v1/settings/update/check`、`POST /v1/settings/update/apply`、
-  `PUT /v1/settings/update/settings`，由 `update.read` / `update.manage` 权限门保护。
-
+`--manifest URL` 指向自建发布；`KEEL_UPDATE_MANIFEST` 可设默认值。
 Windows 安装版未进 PATH 时用 `%LOCALAPPDATA%\Keel\keel.exe update`。
 
 > v0.3.1 及更早的二进制没有 `update` 子命令，第一次升级需要手动下载；从 0.4.0 起可用。
-
-### NSH 原生更新的边界
-
-`web/src/data/update-nsh.ts` 只有在**原生 NSH 宿主且该 app 的 `nsh.json` 声明了
-`updater`** 时才动态加载 `nsh/updater`（`nsh/desktop` 的 `isAvailable` 为真）；
-其他情况一律回退到 Keel 自己的更新 API。当前桌面端是 Go `.app`，不是 NSH 打包的
-应用，所以 `nsh/updater` 不能替换它，也不支持运行时镜像/代理；Keel 的镜像能力在
-Go 更新器里完成。只有将来发布 NSH 打包版本时，原生适配器才会接管签名清单与安装。
 
 ## 设计目标
 

@@ -7,6 +7,16 @@ layered project document with SQLite storage; no PostgreSQL DSN or process is
 required. The default binary remains PostgreSQL-only and does not link the
 SQLite driver.
 
+Release distribution is the `keel-lite-<version>-<os>-<arch>` archive (see
+`site/docs/harness/release.md`); v0.7.1 predates the three-variant matrix and
+shipped `keel-lite` inside the combined archive. `keel-lite` is the same CLI
+built with `-tags 'sqlite keel_board_sqlite keel_lite'`; it embeds the web client
+and board adapters, intentionally embeds no PostgreSQL runtime, and never
+downloads the `keel-pg-*` runtime asset. `keel-lite serve --project` serves one
+SQLite project; `keel-lite daemon` supervises isolated projects with the same
+daemon-owned listener handoff as the full build (Unix descriptor passing,
+Windows bounded rebind).
+
 Per-module selection comes from `keel.toml`: `[modules] identity/placement`,
 `[modules.board]` (own SQLite file or PostgreSQL schema) and
 `[modules.superagent]` (own SQLite file beside the core control DB, or a
@@ -18,12 +28,11 @@ error. PostgreSQL keeps the same graph with `kernel.NewPG`, the placement
 The handoff registry, notifications, approvals, durable bash jobs, submissions
 and session binding are dialect-neutral (they take `Store.ControlDB()` or the
 tenant-file boundary). The kernel log store takes `kernel.NewSQLite(*store.Store)`
-on SQLite. Plugin inventory and lifecycle audit are durable in the control
-file (control schema v4), so install/enable/disable/uninstall survive a
-restart. PostgreSQL-only product seams left unset on SQLite: transcript
-search/export, tenant secret storage, command execution, MCP app context
-persistence, subagent-link projection, external-session projection, the trigger
-catch-up cursor and the stored model-settings override. Their routes report the corresponding capability
+on SQLite. PostgreSQL-only product seams left unset on SQLite: transcript
+search/export, tenant secret storage, command execution, plugin
+inventory/audit persistence, MCP app context persistence, subagent-link
+projection, external-session projection, the trigger catch-up cursor and the
+stored model-settings override. Their routes report the corresponding capability
 false or answer 501 through the central `store.ErrUnsupported` mapping; no
 PostgreSQL SQL is sent to the control file.
 
@@ -650,8 +659,10 @@ suite remains the full-contract reference and stays green.
 
 Supervisor event-JSON counters, in-transaction blob references (`AddRefTx` as a
 store method; the kernel's SQLite session transaction records refs directly),
-checkpoint pruning, model settings, MCP OAuth, external-session projection and
-operator-scoped (RLS bypass) transactions, plus every method not listed in
+checkpoint pruning, model settings, MCP OAuth, the plugin install inventory
+(the serving graph keeps the manager inventory in memory on SQLite; bundled
+plugins still load), external-session projection and operator-scoped (RLS
+bypass) transactions, plus every method not listed in
 `internal/store/sqlite_backend.go`, `internal/store/sqlite_jobs.go`,
 `internal/store/sqlite_product_io.go` or `internal/kernel/sqlite.go`. They
 return `ErrUnsupported`; none runs PostgreSQL SQL against SQLite. The lite

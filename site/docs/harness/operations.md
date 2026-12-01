@@ -44,7 +44,7 @@ the legacy topology flags and env (`--dsn`, `--tenant`, `--auth`, `--addr`,
 | `[server].auth` | `required`, `local-only` or `off` | `required` |
 | `[server].tenant` | the single tenant this process acts as (required when auth is on) | — |
 | `[server].insecure` | explicit acknowledgement for `auth = "off"` | `false` |
-| `[storage].backend` | `postgres` (the current serve graph is PostgreSQL-only) | — |
+| `[storage].backend` | `postgres` (the default `keel` build) or `sqlite` (the `keel-lite` build; `profile = "single"`) | — |
 | `[storage].dsn_env` | name of the environment variable holding the DSN | — |
 | `[storage].disable_rls` | skip the RLS migration on a managed cluster | `false` |
 | `[assembly].file` | tenant assembly `config.toml` (the old `--config-file` role) | — |
@@ -63,6 +63,13 @@ the legacy topology flags and env (`--dsn`, `--tenant`, `--auth`, `--addr`,
 loaded and validated by `internal/deploymentconfig`. `keel admin` still reads
 `KEEL_DSN`/`KEEL_SERVE_TENANT` because it is an operator command, not a serve
 topology source.)
+
+`keel` (thin) and `keel-full` are the PostgreSQL variants: thin downloads the
+runtime on first use, full embeds it. `keel-lite` selects SQLite with
+`[storage].backend = "sqlite"`, `sqlite_control` and `sqlite_tenants`, and never
+embeds or downloads PostgreSQL. `keel daemon` with `isolate = true` hands the
+project listener to child runtimes on Unix; Windows uses the documented
+bounded-rebind fallback (see [Download](/downloads)).
 
 Operational facts worth knowing before you expose the port:
 
