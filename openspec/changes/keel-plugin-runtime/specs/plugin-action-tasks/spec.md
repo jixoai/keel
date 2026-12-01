@@ -10,7 +10,7 @@ tenant data, not a general workflow engine.
 
 ### Requirement: Every mutating plugin action is a durable task
 
-Before any mutating call is sent to a process plugin, the host MUST persist a
+Before any mutating call is sent to a static plugin, the host MUST persist a
 task in the tenant database with a plugin ID, method, payload, payload
 fingerprint and idempotency key. Enqueue MUST be idempotent by
 `(tenant, plugin, method, idempotency_key)`: a duplicate returns the existing

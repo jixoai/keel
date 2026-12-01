@@ -419,11 +419,13 @@ unconditionally. `TestLiteServePluginLifecycleSQLiteE2E` drives the product rout
 restarts the process on the same project, and re-reads the disabled state and audit
 row.
 
-### Durable plugin-action boundary (storage-dialects 4.1)
+### Durable plugin-action boundary (storage-dialects 4.1 → keel-plugin-runtime)
 
 The 4.1 contract asks for every mutating static-plugin action to be a database
 task with state/lease/idempotency and explicit unknown-outcome semantics. This
-slice deliberately does **not** claim that contract; the concrete state is:
+change deliberately does **not** claim that contract; ownership moved to
+`openspec/changes/keel-plugin-runtime/` on 2026-12-01, where the table,
+dispatcher, reclaimer and verification live. The concrete state at handoff is:
 
 - The product plugin path (`harnessext.Manager`) performs lifecycle actions
   (install/enable/disable/uninstall/update) synchronously. Their durable facts are
@@ -443,6 +445,10 @@ slice deliberately does **not** claim that contract; the concrete state is:
   for the future work: a durable action row belongs in the tenant file, next to the
   session/event/task rows it must be atomic with, and no external service writes
   the primary SQLite file.
+
+`keel-plugin-runtime` tasks 1.x assemble static process plugins, and tasks 2.x
+own the durable action table, dispatcher and reclaimer. Neither is implemented
+here.
 
 ## Handoff audit
 

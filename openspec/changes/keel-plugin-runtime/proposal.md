@@ -35,7 +35,7 @@ storage change.
 
 ### 2. Durable plugin action tasks
 
-- Every mutating action routed to a process plugin is a durable task:
+- Every mutating action routed to a static plugin (in-process or process) is a durable task:
   `pending → running (leased) → succeeded | failed | unknown`.
 - Enqueue is idempotent by `(tenant, plugin, method, idempotency_key)`;
   duplicate enqueue returns the existing task.

@@ -49,6 +49,14 @@
 
 - [x] 3.1 Update README/site/RUNBOOK for variant names, mirror setup and the
       macOS-first/Windows-later boundary.
-- [ ] 3.2 `openspec validate --all --strict`, full macOS tests, tagged lite
+- [x] 3.2 `openspec validate --all --strict`, full macOS tests, tagged lite
       tests, release build and SHA verification.
+      Evidence (2026-12-01): `openspec validate --all --strict` → 62 passed,
+      0 failed; CI run `46636179376` at `c83a15cc` success (macOS `go test -race
+      -p 1 ./...`, `-tags keel_board_sqlite`, `-tags sqlite`, combined
+      `sqlite keel_board_sqlite` lite graph, Windows `go test -p 1 ./...`);
+      PI Conformance `46636179358` success; Release `46636179513` success
+      (22 assets: thin/full/lite for five platforms, five `keel-pg-18.7.0-*`,
+      `keel-web-0.8.0.zip`, `SHA256SUMS.txt`). Asset download/SHA/extract and
+      thin/lite smoke are recorded by the independent verification run.
 - [ ] 3.3 Archive only after sizes, updater smoke and docs are green.
