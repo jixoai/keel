@@ -146,6 +146,10 @@ jobs:
           One archive per platform: keel embeds PostgreSQL 18 and the web client;
           keel-lite embeds the SQLite core + board adapters and serves a project
           selected by keel.toml without PostgreSQL.
+          Daemon: an isolated project binds its listener once in the daemon; a
+          child kernel acquires the descriptor (Unix FD passing) and is serving
+          again in under a second after an idle restart. Windows keeps the
+          documented bounded-rebind fallback.
           macOS:  chmod +x keel && ./keel install   (generates ~/Applications/Keel.app, ad-hoc signed, no notarization)
           Others: chmod +x keel && ./keel start     (no database, no KEEL_DSN, no Docker)
           Lite:   ./keel-lite serve --project <dir> --config ~/.keel/config.toml
