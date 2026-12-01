@@ -1,5 +1,9 @@
 # plugin-storage Specification
 
+## Purpose
+
+Defines the static storage-plugin boundary: each product namespace opens its own database or schema, owns its migrations and capabilities, and never receives the host catalog handle.
+
 ## ADDED Requirements
 
 ### Requirement: Storage is a static plugin capability

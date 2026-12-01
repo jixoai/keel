@@ -1,6 +1,10 @@
 # lite-profile Specification
 
-## ADDED Requirements
+## Purpose
+
+Defines the full SQLite-backed project runtime: the same product module surface as PostgreSQL, one process, per-module namespaces, and no silent fallback or PostgreSQL requirement.
+
+## Requirements
 
 ### Requirement: The lite profile is a full project runtime
 

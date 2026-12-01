@@ -1,5 +1,9 @@
 # deployment-config Specification
 
+## Purpose
+
+Defines the layered TOML document that selects a project's storage, listener, auth, modules, plugins and secrets with explicit path origins and no implicit merge surprises.
+
 ## ADDED Requirements
 
 ### Requirement: Configuration is layered

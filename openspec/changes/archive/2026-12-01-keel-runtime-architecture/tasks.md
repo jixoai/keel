@@ -136,7 +136,7 @@
 - [x] 6.4 RSS, 1s kernel-only restart, schema/migration serialization and
       OpenSpec strict validation evidence.
 - [x] 6.5 Full PostgreSQL regression/parity for the same module surface.
-- [ ] 6.6 Archive and release only after the lite smoke and hot-restart gates
+- [x] 6.6 Archive and release only after the lite smoke and hot-restart gates
       are green.
 
 ## Dependencies and ordering
@@ -178,5 +178,13 @@
 - `TestUnknownNamespaceFailsClosed` and `TestCapabilitiesAreTruthful` pin the
   negative namespace/cross-process boundaries; `TestBoardDisabledOpensNoStorage`
   and `TestSuperagentDisabledOpensNoStorage` pin "disabled opens nothing".
-- Still open: MCP token consumer (`[mcp].token_env` remains an explicit
-  fail-closed startup error) and archive (6.6).
+- Release v0.7.1 (`87667151`) published all five platform archives plus
+  `keel-web-0.7.1.zip`; every `SHA256SUMS.txt` entry verified. The released
+  `keel-lite` (darwin-arm64) reported `keel 0.7.1`, served a SQLite project
+  through `keel daemon` with `isolate = true`, held RSS at 44,416 KB, and
+  recovered from a killed child in **0.195s**.
+- Windows CI (`test-windows`) is green after the attached-Stop liveness fix and
+  platform-absolute test paths.
+- Known explicit limitation: `[mcp].token_env` remains a fail-closed startup
+  error; it is resolved and validated but has no product consumer yet. MCP
+  server auth still comes from `mcp.json` headers/`env:` references.

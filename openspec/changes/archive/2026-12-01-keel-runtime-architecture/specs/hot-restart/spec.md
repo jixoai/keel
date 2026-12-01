@@ -1,5 +1,9 @@
 # hot-restart Specification
 
+## Purpose
+
+Defines the static plugin execution model, process supervision and kernel-only listener handoff that let a kernel restart without rebinding the project port or losing durable work.
+
 ## ADDED Requirements
 
 ### Requirement: Plugin code is static

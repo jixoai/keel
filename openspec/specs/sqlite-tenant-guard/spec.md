@@ -1,6 +1,10 @@
 # sqlite-tenant-guard Specification
 
-## ADDED Requirements
+## Purpose
+
+Defines the SQLite tenant isolation enforcement: an immutable file identity plus guard triggers and a guarded runtime connection authorizer, with no writable scope table or trusted-callback exception.
+
+## Requirements
 
 ### Requirement: The file identity is the sole tenant authority
 
