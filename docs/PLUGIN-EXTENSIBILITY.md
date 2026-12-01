@@ -37,6 +37,9 @@ version: 1.0.0                   # semver
 kind: webview                    # in-process | sidecar | webview
 layer: ui                        # kernel | harness | provider | ui | service（可选）
 description: One line.
+metadata:                        # 可选：产品命名空间 -> 不透明 JSON，Keel 不解释
+  lens.fde2e.com/apps:
+    - { id: geo, label: GEO, order: 20 }
 
 provides:
   tools: [panel_refresh]         # 安装期显式扩展工具面
@@ -63,7 +66,15 @@ extensibility:                   # 官方插件必填；第三方可选
   schema: extensibility.json
 ```
 
-### 2.1 严格性
+### 2.1 产品元数据
+
+`metadata` 是产品自己的显示数据，Key 形如 `<reverse-domain>/<name>`（例如
+`lens.fde2e.com/apps`），Value 必须是 JSON 兼容文档。Keel 只校验命名空间语法、JSON 兼容性、
+总大小（64 KiB）、单值（16 KiB）、深度（8）和命名空间数量（128），不校验产品内部 schema。
+未知命名空间原样保留，经 `GET /v1/plugins` 的 `metadata` 字段返回；它不参与调度、工具发现、
+权限或执行，产品必须按不可信展示数据校验和渲染。
+
+### 2.2 严格性
 
 - 未知字段、重复键、第二个 YAML 文档：一律字段级拒绝（`KnownFields(true)`，无未知字段回退）。
 - `provides.slots[].id`：必须匹配 `^[a-z][a-z0-9._-]{2,127}$`、含 `.`、且前缀等于本插件 id。
@@ -82,7 +93,7 @@ extensibility:                   # 官方插件必填；第三方可选
   只能列宿主封闭权限 registry（`access.Keys()`）中的 key，安装期逐项校验，未知 key 字段级拒绝。
   只有 `sidecar` / `webview` 可以声明（`in-process` 拒绝）。
 
-### 2.2 layer 与承载约束
+### 2.3 layer 与承载约束
 
 | layer | 允许 kind | 理由 |
 |---|---|---|
