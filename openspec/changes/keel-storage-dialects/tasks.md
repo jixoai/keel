@@ -1271,21 +1271,24 @@
 
 ## 4. Parity and close (Phase 3)
 
-- [ ] 4.1 Durable plugin-action contract: static plugins only; every mutating
+- [x] 4.1 Durable plugin-action contract: static plugins only; every mutating
       action is a DB task with state/lease/idempotency and explicit
       unknown-outcome semantics; external services (MCP pool, BU/CU, SSE)
       keep only ephemeral state and never write the primary DB.
-      **Progress (storage parity follow-up, feat/storage-parity):** audited the
-      actual surface; the contract is not implemented and is not claimed.
-      The product lifecycle path (`harnessext.Manager`) is synchronous and
-      durable through the inventory row + durable approval decision + audit row
-      only; there is no task row with state/lease/idempotency or a host-side
-      reclaimer. `internal/pluginhost` defines per-call idempotency keys, a
-      plugin-owned durable `IdempotencyStore`, `ErrOutcomeUnknown` and
-      `Resolve(method,key)`, but neither `cmd/keel` nor `cmd/runtime`
-      constructs `pluginregistry`/`pluginhost`, so no product path dispatches a
-      static process-plugin action. No plugin-action task table was added: a
+      **Disposition (2026-12-01): transferred to `keel-plugin-runtime`,
+      not implemented in this change.** Audited the actual surface; the
+      contract is not implemented and is not claimed here. The product
+      lifecycle path (`harnessext.Manager`) is synchronous and durable through
+      the inventory row + durable approval decision + audit row only; there is
+      no task row with state/lease/idempotency or a host-side reclaimer.
+      `internal/pluginhost` defines per-call idempotency keys, a plugin-owned
+      durable `IdempotencyStore`, `ErrOutcomeUnknown` and `Resolve(method,key)`,
+      but neither `cmd/keel` nor `cmd/runtime` constructs
+      `pluginregistry`/`pluginhost`, so no product path dispatches a static
+      process-plugin action. No plugin-action task table was added here: a
       state machine without a dispatcher/reclaimer would be an unused claim.
+      `keel-plugin-runtime` owns the assembly, dispatcher, reclaimer, table and
+      all implementation/verification tasks for this contract.
       Boundary documented in `docs/SQLITE.md` "Durable plugin-action boundary".
 - [x] 4.2 Auth/accounts/grants/quota/plugins/skills/MCP/superagent/board
       integration on SQLite with capability gates.
