@@ -96,9 +96,15 @@
 
 ## 3. Close-out
 
-- [ ] 3.1 Run `openspec validate --all --strict`, full tests, vet/build and the
+> 2026-12-01 evidence: default `go test ./...` green; combined sqlite tags
+> green; `go vet ./...`; Windows cross-build; `openspec validate --all
+> --strict` 60/60; site build 37 pairs / 4457 links verified; macOS thin/full
+> start+install and lite serve smokes. Docs: `docs/PROJECT-FILE-ROOTS.md`,
+> `docs/PLUGIN-EXTENSIBILITY.md` metadata section, README/RUNBOOK/site matrix.
+
+- [x] 3.1 Run `openspec validate --all --strict`, full tests, vet/build and the
       project-file/metadata conformance suite.
-- [ ] 3.2 Update plugin and project docs; add examples for a product namespace
+- [x] 3.2 Update plugin and project docs; add examples for a product namespace
       and a generic `dataRoot`.
 - [ ] 3.3 Archive only after both capabilities have passing evidence.
 
