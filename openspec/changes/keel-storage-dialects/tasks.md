@@ -1275,12 +1275,81 @@
       action is a DB task with state/lease/idempotency and explicit
       unknown-outcome semantics; external services (MCP pool, BU/CU, SSE)
       keep only ephemeral state and never write the primary DB.
+      **Progress (storage parity follow-up, feat/storage-parity):** audited the
+      actual surface; the contract is not implemented and is not claimed.
+      The product lifecycle path (`harnessext.Manager`) is synchronous and
+      durable through the inventory row + durable approval decision + audit row
+      only; there is no task row with state/lease/idempotency or a host-side
+      reclaimer. `internal/pluginhost` defines per-call idempotency keys, a
+      plugin-owned durable `IdempotencyStore`, `ErrOutcomeUnknown` and
+      `Resolve(method,key)`, but neither `cmd/keel` nor `cmd/runtime`
+      constructs `pluginregistry`/`pluginhost`, so no product path dispatches a
+      static process-plugin action. No plugin-action task table was added: a
+      state machine without a dispatcher/reclaimer would be an unused claim.
+      Boundary documented in `docs/SQLITE.md` "Durable plugin-action boundary".
 - [ ] 4.2 Auth/accounts/grants/quota/plugins/skills/MCP/superagent/board
       integration on SQLite with capability gates.
-- [ ] 4.3 Remove the public PostgreSQL escape hatch; callers depend only on the
+- [x] 4.3 Remove the public PostgreSQL escape hatch; callers depend only on the
       contract; the Keel board mount is wired to the storage adapter interface
       (2.7), while removing the core `Pool()`/`Acquire()` escape hatches
       remains open.
+      **Progress (storage parity follow-up, feat/storage-parity):** the public
+      production escape hatches are gone. `Store.Acquire()` is deleted;
+      `Store.Pool()` is renamed `Store.PoolForTest()` and is referenced only by
+      test fixtures (no production caller); `RequirePostgres` checks the
+      backend/handle directly. New contract-shaped seams replace the production
+      uses: `Store.PoolStats()` (pgx stats projection for metrics, nil on
+      SQLite) and `Store.ListenNotifications(ctx, channel, deliver)` (the SSE
+      LISTEN loop, `ErrUnsupported` on SQLite). `Store.ControlDB()` remains the
+      control-level contract handle (handoff audit, kernel leases, placement
+      wiring, session fallback) and is never a tenant-file handle. Evidence:
+      `internal/store/pool_seam.go`, `internal/httpapi/hub.go`,
+      `cmd/runtime/main.go`, `go build ./...`, `go build -tags sqlite ./...`,
+      `go vet ./...`, `go vet -tags sqlite ./...` all exit 0.
 - [ ] 4.4 Final gates: PG regression, SQLite conformance, Windows/macOS/Linux,
       memory evidence, kernel restart SLO, docs/RUNBOOK, strict OpenSpec
       validation and archive.
+      **Progress (storage parity follow-up, feat/storage-parity):** tenant
+      schema v13 closes the remaining tenant-local product gaps. Stored model
+      settings/history, encrypted tenant secrets (KEEL_SECRET_KEY, AES-256-GCM),
+      MCP OAuth credentials/pending browser steps (in-process refresh lock;
+      cross-process exclusivity not claimed), and MCP app contexts are
+      implemented on SQLite with the PostgreSQL API and wired in `keel serve`
+      (`/v1/settings/models`, `/v1/settings/secrets`, `/v1/mcp/...` context and
+      sign-in endpoints when configured). The plugin inventory/audit
+      (control schema v4) is verified end-to-end by
+      `TestLiteServePluginLifecycleSQLiteE2E` (disable → audit → restart →
+      disabled). Evidence: default `go test ./...` exit 0 (99 ok packages);
+      `go test -tags sqlite ./internal/store/... ./cmd/keel` green; new tests
+      `TestTenantSchemaUpgradesFromV12ToV13`,
+      `TestSQLiteModelSettingsLifecycleAndRestart`,
+      `TestSQLiteModelSettingsConcurrentGuard`,
+      `TestSQLiteTenantSecretsEncryptedAtRest`,
+      `TestSQLiteMCPOAuthCredentialsAndPending`,
+      `TestSQLiteMCPOAuthRefreshLockInProcess`,
+      `TestSQLiteMCPAppContextOverwriteAndRestart`,
+      `TestLiteServeModelSettingsSQLiteE2E`,
+      `TestLiteServeTenantSecretsSQLiteE2E`,
+      `TestServeMCPOAuthWiringSQLite`. Commands (all exit 0):
+      `gofmt -l cmd internal` empty; `git diff --check` clean;
+      `openspec validate keel-storage-dialects --strict` valid;
+      `go build ./...`, `go build -tags sqlite ./...`,
+      `go build -tags 'sqlite keel_board_sqlite' ./...`;
+      `env -u KEEL_TEST_DSN go test -count=1 ./...` (99 ok packages, 0 FAIL);
+      `env -u KEEL_TEST_DSN go test -count=1 -tags sqlite
+      ./internal/store/... ./cmd/keel ./internal/httpapi ./internal/kernel
+      ./internal/mcp/oauth ./internal/harnessext ./cmd/runtime` green;
+      `env -u KEEL_TEST_DSN go test -count=1 -tags 'sqlite keel_board_sqlite'
+      ./cmd/keel` green; real PG on a fresh database
+      (`createdb keel_parity_test`; the shared `keel_v06_test` carries an
+      unrelated legacy `superagent_work_items` fixture that blocks migration):
+      `KEEL_TEST_DSN=postgres://kzf@localhost:5432/keel_parity_test?sslmode=disable
+      go test -count=1 -p 1 ./internal/store/... ./cmd/runtime
+      ./internal/httpapi ./cmd/keel` green, the same with `-tags sqlite` on
+      `./internal/store/... ./cmd/keel` green; `-race` on the new SQLite store
+      tests and the three serve tests green (fresh `GOCACHE`/`GOTMPDIR`: the
+      shared Go cache emitted standard-package read errors mid-run, the same
+      pre-existing environment issue recorded in 3.2); Windows compile
+      `GOOS=windows GOARCH=amd64 go build ./...` and the same with `-tags
+      sqlite` and `-tags 'sqlite keel_board_sqlite'` green. 4.4 stays open for
+      the full platform/regression/archive gate.

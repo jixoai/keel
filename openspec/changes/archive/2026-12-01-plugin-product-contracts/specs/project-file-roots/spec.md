@@ -1,5 +1,9 @@
 # project-file-roots Specification
 
+## Purpose
+
+Defines the project handle and per-plugin scoped file roots: path safety, quota, atomic writes, lifecycle/export, and local, layerfs and remote backend parity.
+
 ## ADDED Requirements
 
 ### Requirement: A project exposes an opaque handle and scoped roots

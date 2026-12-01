@@ -62,6 +62,12 @@ func (s *Store) UpsertMCPAppContext(ctx context.Context, entry MCPAppContext) er
 	if entry.UpdatedAt.IsZero() {
 		entry.UpdatedAt = time.Now().UTC()
 	}
+	if s.sqlite != nil {
+		entry.AppID = appID
+		entry.Content = content
+		entry.Structured = structured
+		return s.sqlite.upsertMCPAppContext(ctx, entry)
+	}
 	_, err = s.pool.Exec(ctx,
 		`INSERT INTO mcp_app_contexts (tenant_id, session_id, app_id, content, structured, updated_at)
 		 VALUES ($1, $2, $3, $4, $5, $6)
@@ -81,6 +87,9 @@ func (s *Store) UpsertMCPAppContext(ctx context.Context, entry MCPAppContext) er
 func (s *Store) ListMCPAppContexts(ctx context.Context, tenantID, sessionID uuid.UUID) ([]MCPAppContext, error) {
 	if tenantID == uuid.Nil || sessionID == uuid.Nil {
 		return nil, errors.New("store: mcp app context requires tenant and session")
+	}
+	if s.sqlite != nil {
+		return s.sqlite.listMCPAppContexts(ctx, tenantID, sessionID)
 	}
 	rows, err := s.pool.Query(ctx,
 		`SELECT tenant_id, session_id, app_id, content, structured, updated_at

@@ -138,7 +138,7 @@ Listing and plugin response shapes (abridged):
 ```
 
 The lifecycle states are the closed set `installed/enabled/disabled/failed/invalid`
-(`internal/harnessext/plugin_manager.go:31`); `uninstalled` only appears in the audit trail, because
+(`internal/harnessext/plugin_manager.go:45`); `uninstalled` only appears in the audit trail, because
 the row is deleted. An install/enable/update that needs a durable approval answers 202 and the same
 request is repeated with the `decisionId` (`internal/harnessapi/plugins.go:13`).
 

@@ -102,7 +102,7 @@ type Plugin struct {
   在客户端是显式的不支持面（`web/src/plugins/slots.tsx:1`、`:590`）。
 - **创造模式**——`keel.creation` 是内置插件，提供六个动作（`catalog`、`scaffold`、`validate`、
   `install`、`list`、`remove`；`internal/harnessext/creation.go:91`），与除 `keel.testkit` 外的
-  所有内置插件一样默认启用（`cmd/keel/serve.go:1752`）。
+  所有内置插件一样默认启用（`cmd/keel/serve.go:2751`）。
 
 开箱即用，`keel serve` 装配内置集合——`keel.example`（`internal/harnessext/builtin.go:38`）、
 `keel.file`、`keel.model`、`keel.bot`、`keel.team-bot`、`keel.spill`、`keel.tasks`、

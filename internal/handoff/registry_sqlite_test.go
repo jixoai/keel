@@ -24,7 +24,7 @@ func openSQLiteRegistry(t *testing.T, path string) (*store.Store, Registry) {
 	if err != nil {
 		t.Fatalf("open SQLite store: %v", err)
 	}
-	if st.Pool() != nil {
+	if st.PoolForTest() != nil {
 		st.Close()
 		t.Fatal("SQLite store exposed a PostgreSQL pool")
 	}

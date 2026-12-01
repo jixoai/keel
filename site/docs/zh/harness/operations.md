@@ -41,7 +41,7 @@ assembly、MCP 与模块拓扑只来自这份文档；`keel serve`/`keel daemon`
 | `[server].auth` | `required`、`local-only` 或 `off` | `required` |
 | `[server].tenant` | 本进程代表的单一租户（开启认证时必需） | — |
 | `[server].insecure` | `auth = "off"` 的显式确认 | `false` |
-| `[storage].backend` | `postgres`（当前 serve 图仅支持 PostgreSQL） | — |
+| `[storage].backend` | `postgres`（默认 `keel` 构建）或 `sqlite`（`keel-lite` 构建；`profile = "single"`） | — |
 | `[storage].dsn_env` | 存放 DSN 的环境变量名 | — |
 | `[storage].disable_rls` | 托管集群跳过 RLS 迁移 | `false` |
 | `[assembly].file` | 租户 assembly `config.toml`（原 `--config-file` 角色） | — |
@@ -58,6 +58,12 @@ assembly、MCP 与模块拓扑只来自这份文档；`keel serve`/`keel daemon`
 
 （运维 flag/环境变量见 `cmd/keel/main.go`；分层文档由 `internal/deploymentconfig` 加载并校验。
 `keel admin` 仍读 `KEEL_DSN`/`KEEL_SERVE_TENANT`，因为它是运维命令，不是 serve 的拓扑来源。）
+
+`keel`（精简）与 `keel-full` 是 PostgreSQL 变体：精简版首次使用下载运行时，full
+内嵌它。`keel-lite` 用 `[storage].backend = "sqlite"`、`sqlite_control` 与
+`sqlite_tenants` 选择 SQLite，从不内嵌也从不下载 PostgreSQL。
+`keel daemon` 在 `isolate = true` 时把项目监听器交给 child runtime（Unix）；
+Windows 使用文档化的 bounded-rebind 降级（见[下载](/zh/downloads)）。
 
 暴露端口前值得知道的运维事实：
 

@@ -279,7 +279,7 @@ func cleanupAuthTenant(t *testing.T, st *store.Store, tenantID uuid.UUID) {
 			`DELETE FROM permission_group_members WHERE tenant_id = $1`,
 			`DELETE FROM accounts WHERE tenant_id = $1`,
 		} {
-			if _, err := st.Pool().Exec(ctx, statement, tenantID); err != nil {
+			if _, err := st.PoolForTest().Exec(ctx, statement, tenantID); err != nil {
 				t.Logf("cleanup %q: %v", statement, err)
 			}
 		}
@@ -303,8 +303,8 @@ func TestEnsureServeTenantProvisionsEmptyDatabase(t *testing.T) {
 	t.Cleanup(st.Close)
 	tenantID := uuid.New()
 	t.Cleanup(func() {
-		_, _ = st.Pool().Exec(context.Background(), `DELETE FROM auth_events WHERE tenant_id = $1`, tenantID)
-		_, _ = st.Pool().Exec(context.Background(), `DELETE FROM tenants WHERE tenant_id = $1`, tenantID)
+		_, _ = st.PoolForTest().Exec(context.Background(), `DELETE FROM auth_events WHERE tenant_id = $1`, tenantID)
+		_, _ = st.PoolForTest().Exec(context.Background(), `DELETE FROM tenants WHERE tenant_id = $1`, tenantID)
 	})
 	if err := ensureServeTenant(ctx, st, tenantID, discardLogger()); err != nil {
 		t.Fatalf("ensure serve tenant: %v", err)

@@ -822,9 +822,8 @@ version = 1
 backend = "postgres"
 dsn_env = "KEEL_TEST_DSN"
 
-[mcp]
-token_env = "KEEL_TEST_MCP_TOKEN"
 `)
+
 	_, err := projectConfig(t, global, root, nil)
 	var secretErr *SecretError
 	if !errors.As(err, &secretErr) {
@@ -838,17 +837,16 @@ token_env = "KEEL_TEST_MCP_TOKEN"
 	}
 
 	project, err := projectConfig(t, global, root, map[string]string{
-		"KEEL_TEST_DSN":       "postgres://keel:super-secret@db/keel",
-		"KEEL_TEST_MCP_TOKEN": "mcp-secret",
+		"KEEL_TEST_DSN": "postgres://keel:super-secret@db/keel",
 	})
 	if err != nil {
 		t.Fatalf("LoadProject with secrets: %v", err)
 	}
-	if project.Secrets.DSN != "postgres://keel:super-secret@db/keel" || project.Secrets.MCPToken != "mcp-secret" {
+	if project.Secrets.DSN != "postgres://keel:super-secret@db/keel" {
 		t.Fatalf("secrets not resolved: %+v", project.Secrets)
 	}
 	rendered := fmt.Sprintf("%+v", project.Config)
-	if strings.Contains(rendered, "super-secret") || strings.Contains(rendered, "mcp-secret") {
+	if strings.Contains(rendered, "super-secret") {
 		t.Fatalf("effective config contains a secret value: %s", rendered)
 	}
 	if project.Config.Storage.DSNEnv != "KEEL_TEST_DSN" {
@@ -1189,7 +1187,6 @@ orchestrator_session = "`+boardSession+`"
 [mcp]
 config = "./mcp.json"
 project = "./mcp.project.json"
-token_env = "FULL_MCP_TOKEN"
 
 [[plugins]]
 id = "keel.board"
@@ -1251,8 +1248,7 @@ enabled = false
 			t.Fatalf("superagent = %+v", agent)
 		}
 		if config.MCP.Config != filepath.Join(root, "mcp.json") ||
-			config.MCP.Project != filepath.Join(root, "mcp.project.json") ||
-			config.MCP.TokenEnv != "FULL_MCP_TOKEN" {
+			config.MCP.Project != filepath.Join(root, "mcp.project.json") {
 			t.Fatalf("mcp = %+v", config.MCP)
 		}
 		if len(config.Plugins) != 2 || config.Plugins[0].ID != "keel.board" ||
@@ -1261,11 +1257,11 @@ enabled = false
 			t.Fatalf("plugins = %+v", config.Plugins)
 		}
 		if project.Secrets.DSN != env["FULL_DSN"] || project.Secrets.BoardDSN != env["FULL_BOARD_DSN"] ||
-			project.Secrets.SuperagentToken != env["FULL_SA_TOKEN"] || project.Secrets.MCPToken != env["FULL_MCP_TOKEN"] {
+			project.Secrets.SuperagentToken != env["FULL_SA_TOKEN"] {
 			t.Fatalf("secrets = %+v", project.Secrets)
 		}
 		rendered := fmt.Sprintf("%+v", config)
-		for _, secret := range []string{"secret@core", "secret@board", "sa-token-secret", "mcp-token-secret"} {
+		for _, secret := range []string{"secret@core", "secret@board", "sa-token-secret"} {
 			if strings.Contains(rendered, secret) {
 				t.Fatalf("effective config contains secret %q: %s", secret, rendered)
 			}
@@ -1576,5 +1572,62 @@ auth = "local-only"
 	}
 	if global.Config.Server.Addr != "127.0.0.1:1111" || global.Exists == false {
 		t.Fatalf("global document mutated: %+v", global.Config.Server)
+	}
+}
+
+func TestProjectProductAndProductRootResolveAgainstDeclaringFile(t *testing.T) {
+	root := t.TempDir()
+	global := globalFor(t, t.TempDir(), "version = 1\n")
+	writeConfig(t, filepath.Join(root, ProjectFileName), `
+version = 1
+
+[project]
+product = "lens"
+product_root = "../shared-product"
+`)
+	project, err := projectConfig(t, global, root, nil)
+	if err != nil {
+		t.Fatalf("LoadProject: %v", err)
+	}
+	if project.Config.Project.Product != "lens" {
+		t.Fatalf("product = %q", project.Config.Project.Product)
+	}
+	want := filepath.Join(filepath.Dir(root), "shared-product")
+	if project.Config.Project.ProductRoot != want {
+		t.Fatalf("product_root = %q, want %q", project.Config.Project.ProductRoot, want)
+	}
+
+	writeConfig(t, filepath.Join(root, LocalFileName), `
+version = 1
+
+[project]
+product_root = "./local-product"
+`)
+	project, err = projectConfig(t, global, root, nil)
+	if err != nil {
+		t.Fatalf("LoadProject local overlay: %v", err)
+	}
+	if want := filepath.Join(root, "local-product"); project.Config.Project.ProductRoot != want {
+		t.Fatalf("local product_root = %q, want %q", project.Config.Project.ProductRoot, want)
+	}
+	if got, ok := project.Evidence.Source("project.product_root"); !ok || got.Layer != LayerLocal {
+		t.Fatalf("product_root source = %+v ok=%v", got, ok)
+	}
+}
+
+func TestProjectProductValidation(t *testing.T) {
+	root := t.TempDir()
+	global := globalFor(t, t.TempDir(), "version = 1\n")
+	for name, body := range map[string]string{
+		"invalid product":      "[project]\nproduct = \"Lens\"\n",
+		"path traversal":       "[project]\nproduct = \"../lens\"\n",
+		"root without product": "[project]\nproduct_root = \"../shared\"\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			writeConfig(t, filepath.Join(root, ProjectFileName), "version = 1\n"+body)
+			if _, err := projectConfig(t, global, root, nil); err == nil {
+				t.Fatal("invalid product config was accepted")
+			}
+		})
 	}
 }

@@ -146,7 +146,7 @@ The built-in manifests under `internal/pluginpkg/builtin/` are all twelve:
 `keel.file`, `keel.model`, `keel.bot`, `keel.team-bot`, `keel.spill`,
 `keel.tasks`, `keel.shell`, `keel.approval`, `keel.notify`, `keel.creation`,
 `keel.example` and `keel.testkit` (all default-enabled except `keel.testkit`,
-`cmd/keel/serve.go:1752`). Official installable packages under `plugins/` add
+`cmd/keel/serve.go:2751`). Official installable packages under `plugins/` add
 `keel.plugin-market`, `keel.web-search` and `keel.context-memory`. The sub-agent
 primitive is the harness-owned `agent` tool, not a plugin tool.
 

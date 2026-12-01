@@ -111,11 +111,11 @@ echo "bins:    ${bins[*]}"
 mkdir -p "$work_dir/base" "$work_dir/current" "$work_dir/gotmp"
 git -C "$repo_root" archive "$base_sha" | tar -x -C "$work_dir/base"
 # The current tree is copied by path, not with `tar -c .`: deployment artifacts
-# under cmd/keel/assets (pg.txz, web/, icon.png) are gitignored and must not be
-# measured as source. `git ls-files -co --exclude-standard` lists tracked files
-# plus new files a developer has not committed yet, but never ignored ones; it
-# reads their working-tree contents, so an uncommitted edit is still measured.
-# The result is identical in a clean checkout.
+# under cmd/keel/assets or cmd/keel/pgassets (web.tar.gz, icon.png, pg.txz) are
+# gitignored and must not be measured as source. `git ls-files -co --exclude-standard`
+# lists tracked files plus new files a developer has not committed yet, but never
+# ignored ones; it reads their working-tree contents, so an uncommitted edit is
+# still measured. The result is identical in a clean checkout.
 git -C "$repo_root" ls-files -co --exclude-standard -z \
   | tar -C "$repo_root" --null -T - -cf - \
   | tar -xf - -C "$work_dir/current"

@@ -70,6 +70,9 @@ func TenantSecretAAD(tenantID uuid.UUID, name string) []byte {
 // tenant's secrets in name order. A tenant with none is an empty slice, not an
 // error.
 func (s *Store) ListTenantSecrets(ctx context.Context, tenantID uuid.UUID) ([]TenantSecretMeta, error) {
+	if s.sqlite != nil {
+		return s.sqlite.listTenantSecrets(ctx, tenantID)
+	}
 	rows, err := s.pool.Query(ctx,
 		`SELECT name, preview, created_at, updated_at FROM tenant_secrets
 		 WHERE tenant_id = $1 ORDER BY name`, tenantID)
@@ -101,6 +104,9 @@ func (s *Store) GetTenantSecret(ctx context.Context, tenantID uuid.UUID, name st
 	if box == nil {
 		return nil, false, ErrSecretKeyMissing
 	}
+	if s.sqlite != nil {
+		return s.sqlite.getTenantSecret(ctx, tenantID, name, box)
+	}
 	var sealed []byte
 	err := s.pool.QueryRow(ctx,
 		`SELECT ciphertext FROM tenant_secrets WHERE tenant_id = $1 AND name = $2`,
@@ -127,6 +133,9 @@ func (s *Store) PutTenantSecret(ctx context.Context, tenantID uuid.UUID, name st
 	if box == nil {
 		return time.Time{}, ErrSecretKeyMissing
 	}
+	if s.sqlite != nil {
+		return s.sqlite.putTenantSecret(ctx, tenantID, name, plaintext, box)
+	}
 	sealed, err := box.Seal(plaintext, TenantSecretAAD(tenantID, name))
 	if err != nil {
 		return time.Time{}, err
@@ -149,6 +158,9 @@ func (s *Store) PutTenantSecret(ctx context.Context, tenantID uuid.UUID, name st
 // a delete of a name that was never stored is not an error, and the caller may
 // answer idempotently.
 func (s *Store) DeleteTenantSecret(ctx context.Context, tenantID uuid.UUID, name string) (bool, error) {
+	if s.sqlite != nil {
+		return s.sqlite.deleteTenantSecret(ctx, tenantID, name)
+	}
 	tag, err := s.pool.Exec(ctx,
 		`DELETE FROM tenant_secrets WHERE tenant_id = $1 AND name = $2`,
 		tenantID, name)

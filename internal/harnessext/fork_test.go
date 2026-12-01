@@ -407,7 +407,7 @@ func TestResumeContinuesTheSameSession(t *testing.T) {
 		t.Fatalf("resume pending = %+v err=%v", result, err)
 	}
 	// Simulate an interrupted attempt: failed with a spent budget.
-	if _, err := st.Pool().Exec(ctx, `
+	if _, err := st.PoolForTest().Exec(ctx, `
 		UPDATE runs SET status = 'failed', attempts = 3, pending_input = false,
 		                last_error = 'interrupted'
 		 WHERE tenant_id = $1 AND session_id = $2`, tenant, child); err != nil {
@@ -425,7 +425,7 @@ func TestResumeContinuesTheSameSession(t *testing.T) {
 		t.Fatalf("resume result = %+v", first)
 	}
 	// Same requestId + same interrupted state converges on the same fact.
-	if _, err := st.Pool().Exec(ctx, `
+	if _, err := st.PoolForTest().Exec(ctx, `
 		UPDATE runs SET status = 'failed', attempts = 3, pending_input = false,
 		                last_error = 'interrupted'
 		 WHERE tenant_id = $1 AND session_id = $2`, tenant, child); err != nil {
@@ -465,7 +465,7 @@ func TestResumeContinuesTheSameSession(t *testing.T) {
 		t.Fatalf("resume override = %s (validator calls %d)", resumePayload.Selection, len(validator.seen))
 	}
 	var cards int
-	if err := st.Pool().QueryRow(ctx, `SELECT count(*) FROM task_cards WHERE tenant_id = $1 AND session_id = $2`, tenant, child).Scan(&cards); err != nil {
+	if err := st.PoolForTest().QueryRow(ctx, `SELECT count(*) FROM task_cards WHERE tenant_id = $1 AND session_id = $2`, tenant, child).Scan(&cards); err != nil {
 		t.Fatal(err)
 	}
 	if cards != 0 {
@@ -811,7 +811,7 @@ func TestForkCapacityRetryConvergesToOneCard(t *testing.T) {
 			t.Fatalf("attempt %d left a fork fact: found=%v err=%v", attempt, found, err)
 		}
 		var archivedAt *time.Time
-		if err := st.Pool().QueryRow(ctx,
+		if err := st.PoolForTest().QueryRow(ctx,
 			`SELECT archived_at FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
 			tenant, child).Scan(&archivedAt); err != nil {
 			t.Fatalf("attempt %d read session: %v", attempt, err)
@@ -820,7 +820,7 @@ func TestForkCapacityRetryConvergesToOneCard(t *testing.T) {
 			t.Fatalf("attempt %d left the child session visible", attempt)
 		}
 		var cards, open int
-		if err := st.Pool().QueryRow(ctx,
+		if err := st.PoolForTest().QueryRow(ctx,
 			`SELECT count(*), count(*) FILTER (WHERE status <> 'closed')
 			   FROM task_cards WHERE tenant_id = $1 AND session_id = $2`,
 			tenant, child).Scan(&cards, &open); err != nil {
@@ -830,7 +830,7 @@ func TestForkCapacityRetryConvergesToOneCard(t *testing.T) {
 			t.Fatalf("attempt %d cards = %d (open %d), want one closed card", attempt, cards, open)
 		}
 		var inputs int
-		if err := st.Pool().QueryRow(ctx,
+		if err := st.PoolForTest().QueryRow(ctx,
 			`SELECT count(*) FROM events WHERE tenant_id = $1 AND session_id = $2 AND kind = 'user.message'`,
 			tenant, child).Scan(&inputs); err != nil {
 			t.Fatalf("attempt %d read inputs: %v", attempt, err)
@@ -862,7 +862,7 @@ func TestForkCapacityRetryConvergesToOneCard(t *testing.T) {
 		t.Fatalf("fork fact = %+v found=%v err=%v", fact, found, err)
 	}
 	var archivedAt *time.Time
-	if err := st.Pool().QueryRow(ctx,
+	if err := st.PoolForTest().QueryRow(ctx,
 		`SELECT archived_at FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
 		tenant, child).Scan(&archivedAt); err != nil {
 		t.Fatal(err)
@@ -872,7 +872,7 @@ func TestForkCapacityRetryConvergesToOneCard(t *testing.T) {
 	}
 	var cards, open int
 	var parentTaskID *uuid.UUID
-	if err := st.Pool().QueryRow(ctx,
+	if err := st.PoolForTest().QueryRow(ctx,
 		`SELECT count(*), count(*) FILTER (WHERE status <> 'closed'), (array_agg(parent_task_id))[1]
 		   FROM task_cards WHERE tenant_id = $1 AND session_id = $2`,
 		tenant, child).Scan(&cards, &open, &parentTaskID); err != nil {
@@ -882,7 +882,7 @@ func TestForkCapacityRetryConvergesToOneCard(t *testing.T) {
 		t.Fatalf("final cards = %d (open %d) parent=%v, want one open card under %s", cards, open, parentTaskID, record.ParentTaskID)
 	}
 	var inputs int
-	if err := st.Pool().QueryRow(ctx,
+	if err := st.PoolForTest().QueryRow(ctx,
 		`SELECT count(*) FROM events WHERE tenant_id = $1 AND session_id = $2 AND kind = 'user.message'`,
 		tenant, child).Scan(&inputs); err != nil {
 		t.Fatal(err)

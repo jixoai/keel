@@ -73,6 +73,7 @@ import type {
   WireEvent,
 } from "./contract";
 import type { ExternalProjectionView } from "./oar-projection";
+import type { UpdateApi } from "./update";
 import { asString, payloadOf, textOf, contentOf } from "./wire";
 import { providerCredentialSecretName } from "./model-catalog";
 import { refreshDeploymentCapabilities, setDeploymentCapabilities } from "./capabilities";
@@ -609,6 +610,8 @@ class KeelStore {
    * before (and without) a live service its calls fail with the network's own
    * reason — the store never swaps in a fabricated one. */
   private client: Client = new KeelHttp("");
+  /** Test/host seam for the local self-update surface (Settings → About). */
+  private updateClient: UpdateApi | null = null;
   /** Test/host seam for the identity/access surface (the identity harness
    * answers it in memory so the real parsing runs without a network). `null`
    * uses the app's own transport. */
@@ -2530,6 +2533,17 @@ class KeelStore {
     this.clearSessionState();
     this.auth.set("required");
     this.authNotice.set("会话已过期，请重新登录。");
+  }
+
+  /** Test/host seam: answer the local self-update surface without a network.
+   * `null` restores the app's own transport. */
+  setUpdateTransport(client: UpdateApi | null): void {
+    this.updateClient = client;
+  }
+
+  /** The transport the update card calls: the test seam or the live client. */
+  updateApi(): UpdateApi {
+    return this.updateClient ?? this.client;
   }
 
   /** Test/host seam: answer the skill library without a network. `null`

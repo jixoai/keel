@@ -78,7 +78,7 @@ func TestTenantSchemaUpgradesFromV11ToV12(t *testing.T) {
 	if err := db.QueryRow(ctx, `SELECT max(version) FROM schema_migrations`).Scan(&version); err != nil {
 		t.Fatalf("read ledger: %v", err)
 	}
-	if version != 12 {
-		t.Fatalf("ledger version = %d, want 12", version)
+	if version != tenantSpec.version {
+		t.Fatalf("ledger version = %d, want %d", version, tenantSpec.version)
 	}
 }

@@ -32,7 +32,7 @@ build」返回 `409`（`internal/harnessext/plugin_manager.go:64`）。
 `keel.file`、`keel.model`、`keel.bot`、`keel.team-bot`、`keel.spill`、`keel.tasks`、
 `keel.shell`、`keel.approval`、`keel.notify`、`keel.creation`、`keel.example` 与
 `keel.testkit`。除 `keel.testkit`（E2E grant 过滤夹具）外全部默认启用
-（`cmd/keel/serve.go:1752`）。内置插件可经 API 停用，但不能卸载、也不能从包升级：它们的行
+（`cmd/keel/serve.go:2751`）。内置插件可经 API 停用，但不能卸载、也不能从包升级：它们的行
 标记 `bundled: true`，动作被拒（`internal/harnessext/plugin_manager_ops.go:824`）。
 
 ## 2. `sidecar`

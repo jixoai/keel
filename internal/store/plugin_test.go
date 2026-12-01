@@ -136,18 +136,18 @@ VALUES (NULL, 'boot', 'keel.creation', '1.0.0', 'discover', 'ok');
 		t.Fatalf("audit not adopted: %+v", entries[0])
 	}
 	var pkDef, pluginNullable, auditNullable string
-	if err := st.Pool().QueryRow(ctx, `SELECT pg_get_constraintdef(oid) FROM pg_constraint
+	if err := st.PoolForTest().QueryRow(ctx, `SELECT pg_get_constraintdef(oid) FROM pg_constraint
 	    WHERE conrelid = 'public.plugins'::regclass AND contype = 'p'`).Scan(&pkDef); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(pkDef, "tenant_id") || !strings.Contains(pkDef, "id") {
 		t.Fatalf("plugins primary key = %q, want (tenant_id,id)", pkDef)
 	}
-	if err := st.Pool().QueryRow(ctx, `SELECT is_nullable FROM information_schema.columns
+	if err := st.PoolForTest().QueryRow(ctx, `SELECT is_nullable FROM information_schema.columns
 	    WHERE table_schema = 'public' AND table_name = 'plugins' AND column_name = 'tenant_id'`).Scan(&pluginNullable); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.Pool().QueryRow(ctx, `SELECT is_nullable FROM information_schema.columns
+	if err := st.PoolForTest().QueryRow(ctx, `SELECT is_nullable FROM information_schema.columns
 	    WHERE table_schema = 'public' AND table_name = 'plugin_audit' AND column_name = 'tenant_id'`).Scan(&auditNullable); err != nil {
 		t.Fatal(err)
 	}
@@ -182,7 +182,7 @@ func TestPluginInventoryRoundTrip(t *testing.T) {
 	}
 	t.Cleanup(func() {
 		_, _ = st.DeletePlugin(ctx, tenant, id)
-		_, _ = st.Pool().Exec(ctx, `DELETE FROM plugin_audit WHERE plugin_id = $1`, id)
+		_, _ = st.PoolForTest().Exec(ctx, `DELETE FROM plugin_audit WHERE plugin_id = $1`, id)
 	})
 
 	row, found, err := st.GetPlugin(ctx, tenant, id)
@@ -285,7 +285,7 @@ func TestPluginAuditTrail(t *testing.T) {
 	tenant := uuid.New()
 	other := uuid.New()
 	t.Cleanup(func() {
-		_, _ = st.Pool().Exec(ctx, `DELETE FROM plugin_audit WHERE plugin_id = $1`, id)
+		_, _ = st.PoolForTest().Exec(ctx, `DELETE FROM plugin_audit WHERE plugin_id = $1`, id)
 	})
 
 	results := []string{PluginResultOK, PluginResultFailed, PluginResultRefused, PluginResultOK}

@@ -73,3 +73,25 @@ func TestFindPGToolResolvesExe(t *testing.T) {
 		t.Fatalf("findPGTool = %q; want %q", got, path)
 	}
 }
+
+func TestExtractTarRejectsUnsafeLinkTargets(t *testing.T) {
+	for name, header := range map[string]tar.Header{
+		"absolute symlink":  {Name: "web/link", Linkname: "/etc/passwd", Typeflag: tar.TypeSymlink},
+		"parent symlink":    {Name: "web/link", Linkname: "../../escape", Typeflag: tar.TypeSymlink},
+		"absolute hardlink": {Name: "web/link", Linkname: "/etc/passwd", Typeflag: tar.TypeLink},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var buf bytes.Buffer
+			tw := tar.NewWriter(&buf)
+			if err := tw.WriteHeader(&header); err != nil {
+				t.Fatal(err)
+			}
+			if err := tw.Close(); err != nil {
+				t.Fatal(err)
+			}
+			if err := extractTar(bytes.NewReader(buf.Bytes()), t.TempDir()); err == nil {
+				t.Fatal("unsafe link target was accepted")
+			}
+		})
+	}
+}

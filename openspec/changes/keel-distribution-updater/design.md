@@ -49,9 +49,11 @@ The CLI and HTTP API are adapters over this service. The API is owner-gated and
 streams progress (SSE or bounded polling). A second apply while one is running
 is a conflict.
 
-Settings live in `$KEEL_HOME/update.json` (0600): `manifest`, `mirror`. Flags
-and environment override the file for the current invocation; the UI edits the
-file.
+Settings live in `$KEEL_HOME/update.json` (0600): `manifest`, `mirror`. For one
+invocation, a flag beats the persisted setting, which beats the environment
+(`KEEL_UPDATE_MIRROR`, then `KEEL_DOWNLOAD_MIRROR`, then `KEEL_GH_PROXY`), which
+beats the default. The UI edits the persisted file; a deployment-wide env value
+does not silently override an operator's explicit UI choice.
 
 ## 4. NSH boundary
 

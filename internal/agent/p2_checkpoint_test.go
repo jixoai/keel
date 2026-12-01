@@ -126,7 +126,7 @@ func TestRunLazilyPrunesExpiredCheckpoints(t *testing.T) {
 		t.Fatalf("checkpoint rows = %d, want 2", n)
 	}
 	// Age both rows past the policy TTL. The newest stays protected regardless.
-	if _, err := st.Pool().Exec(ctx,
+	if _, err := st.PoolForTest().Exec(ctx,
 		`UPDATE checkpoints SET created_at = now() - interval '48 hours'
 		  WHERE tenant_id = $1 AND session_id = $2`, tenant, session); err != nil {
 		t.Fatalf("age checkpoints: %v", err)

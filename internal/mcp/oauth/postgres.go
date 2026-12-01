@@ -14,7 +14,9 @@ import (
 	"github.com/jixoai/keel/internal/store"
 )
 
-// PostgresStore persists one tenant/server's OAuth state in PostgreSQL.
+// PostgresStore persists one tenant/server's OAuth state through the store
+// API. The name is historical: the same adapter serves PostgreSQL and the
+// SQLite tenant file, and the refresh lock is an in-process FIFO on SQLite.
 type PostgresStore struct {
 	DB       *store.Store
 	Box      *store.SecretBox

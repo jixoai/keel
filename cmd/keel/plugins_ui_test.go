@@ -411,8 +411,8 @@ contributes:
 	})
 	t.Cleanup(func() {
 		ctx := context.Background()
-		_, _ = stForCleanup.Pool().Exec(ctx, `DELETE FROM plugin_audit WHERE tenant_id = $1`, tenant)
-		_, _ = stForCleanup.Pool().Exec(ctx, `DELETE FROM plugins WHERE tenant_id = $1`, tenant)
+		_, _ = stForCleanup.PoolForTest().Exec(ctx, `DELETE FROM plugin_audit WHERE tenant_id = $1`, tenant)
+		_, _ = stForCleanup.PoolForTest().Exec(ctx, `DELETE FROM plugins WHERE tenant_id = $1`, tenant)
 	})
 
 	asset := "/plugins/vendor.panel/ui/settings.js"

@@ -38,7 +38,7 @@ func cleanupManifestTenants(t *testing.T, st *store.Store, tenants []uuid.UUID) 
 	if len(tenants) == 0 {
 		return
 	}
-	pool := st.Pool()
+	pool := st.PoolForTest()
 	if pool == nil {
 		t.Fatal("PostgreSQL store has no pool")
 	}
@@ -94,7 +94,7 @@ func TestPostgresFileManifestColumns(t *testing.T) {
 		lastTaskID *string
 		updatedAt  time.Time
 	)
-	if err := st.Pool().QueryRow(ctx, `
+	if err := st.PoolForTest().QueryRow(ctx, `
 		SELECT mode, size, updated_seq, last_task_id, updated_at
 		FROM file_manifest
 		WHERE tenant_id = $1 AND session_id = $2 AND path = 'dir/file.txt'`,
@@ -116,7 +116,7 @@ func TestPostgresFileManifestColumns(t *testing.T) {
 		t.Fatalf("put snapshot: %v", err)
 	}
 	var createdAt time.Time
-	if err := st.Pool().QueryRow(ctx, `
+	if err := st.PoolForTest().QueryRow(ctx, `
 		SELECT created_at FROM session_snapshot
 		WHERE tenant_id = $1 AND session_id = $2 AND seq = 42`,
 		tenant, session).Scan(&createdAt); err != nil {

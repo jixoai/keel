@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 	"github.com/jixoai/keel/internal/store"
 )
 
@@ -114,15 +113,18 @@ func nextNotifyBackoff(current time.Duration) time.Duration {
 // delay, so one early blip does not slow every later reconnect.
 func (h *Hub) Run(ctx context.Context) {
 	if h.store == nil || h.store.Backend() != store.BackendPostgres {
-		// SQLite reports ListenNotify=false. The SSE handler already polls on a
-		// short interval; a listener here would only panic on a nil pgx pool.
-		h.log.Info("event notify listener disabled for this storage backend; SSE uses polling")
+		// SQLite reports ListenNotify=false. Wakeups come from the store's
+		// in-process commit bus (SubscribeSessionEvents); this listener would
+		// only panic on a nil pgx pool.
+		h.log.Info("event notify listener not used; SQLite uses the in-process commit bus")
 		return
 	}
 	backoff := notifyInitialBackoff
 	for ctx.Err() == nil {
 		started := time.Now()
-		err := h.listen(ctx)
+		err := h.store.ListenNotifications(ctx, "keel_events", func(payload string) {
+			h.wake(trimSeq(payload))
+		})
 		if ctx.Err() != nil {
 			return
 		}
@@ -141,31 +143,6 @@ func (h *Hub) Run(ctx context.Context) {
 		case <-timer.C:
 		}
 		backoff = nextNotifyBackoff(backoff)
-	}
-}
-
-func (h *Hub) listen(ctx context.Context) error {
-	conn, err := h.store.Pool().Acquire(ctx)
-	if err != nil {
-		return err
-	}
-	defer conn.Release()
-	if _, err := conn.Exec(ctx, "LISTEN keel_events"); err != nil {
-		return err
-	}
-	for {
-		n, err := conn.Conn().WaitForNotification(ctx)
-		if err != nil {
-			if ctx.Err() != nil {
-				return ctx.Err()
-			}
-			// A closed connection ends the Acquire; reconnect on the next loop.
-			if err == pgx.ErrTxClosed {
-				return err
-			}
-			return err
-		}
-		h.wake(trimSeq(n.Payload))
 	}
 }
 

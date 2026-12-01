@@ -3,7 +3,7 @@
 package main
 
 // Approval provenance and notifications used to be constructed from
-// st.Pool(), which is nil on the SQLite backend. This test is the
+// a PostgreSQL pool handle, which is nil on the SQLite backend. This test is the
 // constructor-level proof that the serve wiring hands the store adapter to both
 // packages and their operations work on a SQLite tenant file.
 
@@ -29,7 +29,7 @@ func TestApprovalNotifyConstructorsWorkOnSQLite(t *testing.T) {
 		t.Fatalf("open sqlite store: %v", err)
 	}
 	t.Cleanup(st.Close)
-	if st.Pool() != nil {
+	if st.PoolForTest() != nil {
 		t.Fatal("SQLite store exposes a pool; this test is not exercising the nil-pool path")
 	}
 	tenant, session := uuid.New(), uuid.New()

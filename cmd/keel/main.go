@@ -27,7 +27,7 @@ import (
 // version is the keel product version. It is deliberately separate from the
 // HarnessAPI contract version (harnessapi.APIVersion): a UI pins /v1 and asks
 // /v1/capabilities, never a binary version.
-var version = "0.7.1"
+var version = "0.8.0"
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
@@ -96,7 +96,7 @@ func usage(w io.Writer) {
 	fmt.Fprint(w, `keel — the Bot product shell over the Keel runtime
 
 Usage:
-  keel start [flags]     One-command local product: bundled PostgreSQL + web, opens the browser
+  keel start [flags]     One-command local product: bundled/downloaded PostgreSQL + web, opens the browser
   keel install [flags]   Register this binary as the platform app (macOS .app; no notarization)
   keel uninstall         Remove the installed app (keeps data unless --purge)
   keel serve [flags]     Host one project (Harness API /v1, web UI and SSE on one origin)
@@ -109,7 +109,7 @@ Usage:
   keel admin <cmd>       Provision tenants, API keys and quotas (operator)
   keel db <cmd>          Manage the local development PostgreSQL 18 cluster
                          (start|stop|status|dsn|env|reset)
-  keel update [flags]    Self-update from GitHub releases (--check|--force|--manifest)
+  keel update [flags]    Self-update from GitHub releases (--check|--force|--manifest|--mirror)
   keel doctor [flags]    Diagnose configuration and build artifacts
   keel version           Print version and build information
 
@@ -135,6 +135,13 @@ Environment (serve, daemon; operational only):
   KEEL_SKILLS_ROOTS        OS path list of skill roots (PI-compatible)
   KEEL_SKILLS_ROOT         managed skill library root (default $KEEL_HOME/skills)
   KEEL_SKILLS_SOURCE_ROOT  managed subscription root (default $KEEL_SKILLS_ROOT/sources)
+
+Environment (update):
+  KEEL_UPDATE_MANIFEST     release page / custom manifest (persisted update.json wins)
+  KEEL_UPDATE_MIRROR       gh-proxy prefix or {url} template for GitHub URLs
+  KEEL_DOWNLOAD_MIRROR     alias for the thin runtime downloader and updater
+  KEEL_GH_PROXY            alias for KEEL_DOWNLOAD_MIRROR
+  KEEL_HOME                install state dir (update.json, runtime, data)
 
 Environment (tui, bot, team-bot, model, skills):
   KEEL_TUI_BIN             path to the NSH TUI binary
@@ -264,6 +271,18 @@ func rejectLegacyModuleEnv(environ []string) error {
 		ErrNotImplementedInBuild, strings.Join(names, ", "))
 }
 
+// flagWasSet reports whether the caller named a flag, distinguishing an
+// explicit default value from the computed default.
+func flagWasSet(fs *flag.FlagSet, name string) bool {
+	set := false
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == name {
+			set = true
+		}
+	})
+	return set
+}
+
 // runServeCmd runs the single-project server. Only the project/global config
 // path is selectable from the CLI; storage, auth, tenant, MCP and module
 // topology come from the layered config.
@@ -303,6 +322,17 @@ func runServeCmd(args []string, stdout, stderr io.Writer) int {
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
+	// A release binary embeds the web client. Extract it for `serve` too, but
+	// only when the caller did not select a web build explicitly: a thin binary
+	// serving an external-DSN deployment must not trigger the PostgreSQL
+	// download just to read this flag.
+	if !flagWasSet(fs, "web-dir") && strings.TrimSpace(os.Getenv("KEEL_SERVE_WEB_DIR")) == "" {
+		if _, err := ensureWebRuntime(stderr); err != nil {
+			fmt.Fprintf(stderr, "keel serve: web runtime: %v\n", err)
+		} else if dir := bundledWebDir(); dir != "" {
+			*webDir = dir
+		}
+	}
 	if err := rejectLegacyModuleEnv(os.Environ()); err != nil {
 		fmt.Fprintf(stderr, "keel serve: %v\n", err)
 		return serveExitCode(err)
@@ -326,6 +356,7 @@ func runServeCmd(args []string, stdout, stderr io.Writer) int {
 		return serveExitCode(err)
 	}
 	opts := defaultServeOptions()
+	opts.UpdatesEnabled = true
 	opts, err = applyProjectConfig(opts, project)
 	if err != nil {
 		fmt.Fprintf(stderr, "keel serve: %v\n", err)
@@ -426,11 +457,19 @@ func applyProjectConfig(opts serveOptions, project *deploymentconfig.Project) (s
 	opts.ConfigFile = config.Assembly.File
 	opts.MCPConfig = config.MCP.Config
 	opts.MCPProject = config.MCP.Project
-	opts.MCPTokenEnv = config.MCP.TokenEnv
 	opts.Modules = config.Modules
 	opts.Secrets = project.Secrets
 	opts.ProjectHome = project.Home
 	opts.ProjectRoots = append([]string(nil), config.Project.Roots...)
+	opts.ProjectProduct = config.Project.Product
+	opts.ProjectProductRoot = config.Project.ProductRoot
+	opts.ProjectDataBackend = config.Project.DataBackend
+	opts.ProjectDataRoot = config.Project.DataRoot
+	if strings.TrimSpace(opts.ProjectDataRoot) == "" {
+		opts.ProjectDataRoot = config.Project.ProductRoot
+	}
+	opts.ProjectDataRemoteURL = config.Project.DataRemoteURL
+	opts.ProjectDataRemoteToken = project.Secrets.DataRemoteToken
 	opts.Plugins = append([]deploymentconfig.PluginConfig(nil), config.Plugins...)
 	return opts, nil
 }

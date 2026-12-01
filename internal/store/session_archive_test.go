@@ -22,9 +22,9 @@ func TestArchiveSessionStoreRoundTrip(t *testing.T) {
 		t.Fatalf("create session: %v", err)
 	}
 	t.Cleanup(func() {
-		_, _ = st.Pool().Exec(context.Background(),
+		_, _ = st.PoolForTest().Exec(context.Background(),
 			`DELETE FROM events WHERE tenant_id = $1`, tenant)
-		_, _ = st.Pool().Exec(context.Background(),
+		_, _ = st.PoolForTest().Exec(context.Background(),
 			`DELETE FROM sessions WHERE tenant_id = $1`, tenant)
 	})
 
@@ -53,7 +53,7 @@ func TestArchiveSessionStoreRoundTrip(t *testing.T) {
 
 	// The ledger row survives; the mark is set.
 	var events int
-	if err := st.Pool().QueryRow(ctx,
+	if err := st.PoolForTest().QueryRow(ctx,
 		`SELECT count(*) FROM events WHERE tenant_id = $1 AND session_id = $2`,
 		tenant, session).Scan(&events); err != nil {
 		t.Fatalf("count events: %v", err)
@@ -62,7 +62,7 @@ func TestArchiveSessionStoreRoundTrip(t *testing.T) {
 		t.Fatalf("events = %d, want the ledger row intact", events)
 	}
 	var archived bool
-	if err := st.Pool().QueryRow(ctx,
+	if err := st.PoolForTest().QueryRow(ctx,
 		`SELECT archived_at IS NOT NULL FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
 		tenant, session).Scan(&archived); err != nil {
 		t.Fatalf("read archived_at: %v", err)

@@ -86,7 +86,7 @@ contributes:
 | `iframe` | iframe / WebView page | browser | no | ✅ | ✅ | ❌ |
 | `data` | JSON consumed by the host | none | yes | ✅ | ✅ | ✅ |
 
-The matrix is the contract (`docs/PLUGIN-EXTENSIBILITY.md:112`) and the client's own table
+The matrix is the contract (`docs/PLUGIN-EXTENSIBILITY.md:113`) and the client's own table
 (`web/src/plugins/forms.ts:32`).
 
 Shape rules:

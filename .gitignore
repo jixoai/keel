@@ -14,10 +14,13 @@ __pycache__/
 /board-sync-e2e
 
 # self-contained release assets (scripts/package-self-contained.sh)
-/cmd/keel/assets/pg.txz
 /cmd/keel/assets/web/
+/cmd/keel/assets/web.tar.gz
 /cmd/keel/assets/icon.png
 /cmd/keel/assets/README.md
+# legacy path from before pgassets/ split; remove stale copies
+/cmd/keel/assets/pg.txz
+/cmd/keel/pgassets/
 
 # release staging
 /dist/

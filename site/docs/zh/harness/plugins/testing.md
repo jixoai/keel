@@ -28,7 +28,7 @@
 
 - 清单：缺 `id`/`version`/`kind`、id 不合文法、semver 非法、未知 `kind`、`engines.keel`
   超区间——每种都以**字段级原因**失败，且插件目录不被采用
-  （`internal/pluginpkg/manifest_test.go`，校验器在 `internal/pluginpkg/manifest.go:653`）。
+  （`internal/pluginpkg/manifest_test.go`，校验器在 `internal/pluginpkg/manifest.go:859`）。
 - `provides.hooks` 中不在闭集里的条目在注册时被拒，绝不静默忽略
   （`internal/harnessext/hooks.go:249`）。
 - 工具重名检测与顺序无关：谁第二个被装配，谁 fail-closed

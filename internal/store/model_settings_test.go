@@ -26,7 +26,7 @@ type modelSettingsHistoryRow struct {
 
 func readModelSettingsHistory(t *testing.T, st *Store, tenantID uuid.UUID) []modelSettingsHistoryRow {
 	t.Helper()
-	rows, err := st.Pool().Query(context.Background(),
+	rows, err := st.PoolForTest().Query(context.Background(),
 		`SELECT revision, document::text, source, created_at
 		 FROM model_settings_history WHERE tenant_id = $1 ORDER BY revision`, tenantID)
 	if err != nil {

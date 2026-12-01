@@ -82,7 +82,7 @@ func pgStoreForSupervisor(t *testing.T) *store.Store {
 	t.Cleanup(st.Close)
 	// The supervisor scans every tenant, so each test starts from an empty
 	// queue/ledger. Tests in this package run sequentially.
-	if _, err := st.Pool().Exec(context.Background(),
+	if _, err := st.PoolForTest().Exec(context.Background(),
 		`TRUNCATE TABLE events, runs, sessions, tenants CASCADE`); err != nil {
 		t.Fatalf("reset supervisor test database: %v", err)
 	}

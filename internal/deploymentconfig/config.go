@@ -123,6 +123,44 @@ type ProjectConfig struct {
 	// Roots is the project root array. The first entry is the project home.
 	// The array is resolved against the file that declared it.
 	Roots []string
+	// Product is the product namespace that owns this project's plugin file
+	// roots. It is a lowercase path component (for example "lens"); empty means
+	// the project exposes no product data roots.
+	Product string
+	// ProductRoot overrides the default product base directory
+	// (<project>/.keel/products/<product>). It is resolved against the file that
+	// declared it and may point outside the project directory.
+	ProductRoot string
+	// DataBackend selects the project data-root backend: local (default),
+	// layerfs or remote.
+	DataBackend string
+	// DataRoot is the preferred spelling of the product base directory. It has
+	// the same path-origin semantics as ProductRoot; when both are set they must
+	// resolve to the same directory.
+	DataRoot string
+	// DataRemoteURL is the remote project-root server (remote backend only).
+	// It must be an absolute http(s) URL.
+	DataRemoteURL string
+	// DataRemoteTokenEnv names the environment variable holding the remote
+	// bearer token. The value is resolved into Secrets and never stored in the
+	// document.
+	DataRemoteTokenEnv string
+}
+
+// Project data-root backends.
+const (
+	DataBackendLocal   = "local"
+	DataBackendLayerFS = "layerfs"
+	DataBackendRemote  = "remote"
+)
+
+// ValidDataBackend reports whether backend is one of the closed set.
+func ValidDataBackend(backend string) bool {
+	switch backend {
+	case "", DataBackendLocal, DataBackendLayerFS, DataBackendRemote:
+		return true
+	}
+	return false
 }
 
 // ServerConfig is the [server] table.
@@ -228,10 +266,6 @@ type MCPConfig struct {
 	Config string
 	// Project is the project mcp.json path.
 	Project string
-	// TokenEnv names an environment variable holding an MCP token. It is a
-	// secret reference: the value is resolved from the environment, never
-	// stored in the document.
-	TokenEnv string
 }
 
 // PluginConfig is one [[plugins]] entry. Plugins are static: adding or
@@ -269,10 +303,12 @@ type Secrets struct {
 	DSN string
 	// BoardDSN is the PostgreSQL DSN referenced by modules.board.dsn_env.
 	BoardDSN string
-	// MCPToken is the token referenced by mcp.token_env.
-	MCPToken string
 	// SuperagentToken is the token referenced by modules.superagent.token_env.
 	SuperagentToken string
+	// DataRemoteToken is the bearer token referenced by
+	// project.data_remote_token_env. It is never written to the config document
+	// or logs.
+	DataRemoteToken string
 }
 
 // Global is the loaded global layer plus its evidence.

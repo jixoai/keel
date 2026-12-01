@@ -342,14 +342,45 @@ func (m *Manager) rowLocked(ctx context.Context, id string) (store.PluginRecord,
 // caller decides what the failure means for the entry's state. The runtime's own
 // activation failures (dependency waits, tool conflicts) are visible in the
 // snapshot afterwards.
+// allocateProjectRoot creates/ensures one plugin's scoped data root and
+// enforces its required capabilities. It is the single allocation call: install,
+// enable and every assembly (boot/update) go through it, so the layout and
+// capability gate never diverge.
+func (m *Manager) allocateProjectRoot(ctx context.Context, pluginID string) error {
+	if m.projectRoots == nil {
+		return nil
+	}
+	if _, err := m.projectRoots.Allocate(ctx, pluginID); err != nil {
+		return pluginErrf(ErrPluginProjectRoot, "assemble", pluginID, "project data root: %v", err)
+	}
+	return nil
+}
+
+// preserveProjectRoot keeps a root across disable/update/uninstall-default. A
+// repair failure is logged, never fatal: removing a plugin must not depend on
+// its data directory being writable.
+func (m *Manager) preserveProjectRoot(ctx context.Context, pluginID string) {
+	if m.projectRoots == nil {
+		return
+	}
+	if err := m.projectRoots.Preserve(ctx, pluginID); err != nil && !errors.Is(err, context.Canceled) {
+		m.log.Warn("plugin project data root was not repaired", "plugin", pluginID, "err", err)
+	}
+}
+
 func (m *Manager) assembleLocked(ctx context.Context) (map[string]error, error) {
 	plugins := make([]*Plugin, 0, len(m.entries))
 	failures := make(map[string]error)
 	for _, id := range m.enabledIDsLocked() {
 		entry := m.entries[id]
+		if err := m.allocateProjectRoot(ctx, id); err != nil {
+			failures[id] = err
+			continue
+		}
 		if !entry.hasRuntimeSurface() {
 			// A UI-only webview plugin contributes nothing to the in-process
-			// runtime: enabling it gates its hosted UI, nothing else.
+			// runtime: enabling it gates its hosted UI, nothing else. Its data
+			// root was still allocated above.
 			continue
 		}
 		plugin, err := m.materializeLocked(ctx, entry)
@@ -555,6 +586,10 @@ func (m *Manager) Install(ctx context.Context, req InstallRequest, audit AuditCo
 		m.auditLocked(ctx, audit, entry.id, pkg.Version(), store.PluginActionInstall, store.PluginResultRefused, detailOf(err))
 		return PluginView{}, err
 	}
+	if err := m.allocateProjectRoot(ctx, entry.id); err != nil {
+		m.auditLocked(ctx, audit, entry.id, pkg.Version(), store.PluginActionInstall, store.PluginResultFailed, detailOf(err))
+		return PluginView{}, err
+	}
 	if err := m.commitPackageLocked(entry, pkg); err != nil {
 		m.auditLocked(ctx, audit, entry.id, pkg.Version(), store.PluginActionInstall, store.PluginResultFailed, detailOf(err))
 		return PluginView{}, err
@@ -735,6 +770,10 @@ func (m *Manager) Enable(ctx context.Context, id string, audit AuditContext) (Pl
 		m.auditLocked(ctx, audit, id, entry.manifestVersion(), store.PluginActionEnable, store.PluginResultRefused, detailOf(err))
 		return view, err
 	}
+	if err := m.allocateProjectRoot(ctx, id); err != nil {
+		m.auditLocked(ctx, audit, id, entry.manifestVersion(), store.PluginActionEnable, store.PluginResultFailed, detailOf(err))
+		return m.viewLocked(entry), err
+	}
 	uiOnly := !entry.hasRuntimeSurface()
 	previous := entry.state
 	entry.state = LifecycleEnabled
@@ -848,6 +887,7 @@ func (m *Manager) Disable(ctx context.Context, id string, audit AuditContext) (P
 	if err := m.persistLocked(ctx, entry); err != nil {
 		return m.viewLocked(entry), err
 	}
+	m.preserveProjectRoot(ctx, id)
 	m.auditLocked(ctx, audit, id, entry.manifestVersion(), store.PluginActionDisable, store.PluginResultOK,
 		withAttachmentClaimDetail(nil, entry.extension))
 	m.bumpRevisionLocked()
@@ -855,11 +895,23 @@ func (m *Manager) Disable(ctx context.Context, id string, audit AuditContext) (P
 	return m.viewLocked(entry), nil
 }
 
+// UninstallOptions controls what happens to the plugin's project data root.
+// The zero value preserves it: data is removed only by an explicit purge.
+type UninstallOptions struct {
+	Purge bool
+}
+
 // Uninstall removes a disabled plugin: its row, its managed directory and its
 // state. An enabled plugin must be disabled first (the state machine is
 // explicit about the order, and a live plugin must not be deleted underneath
-// the runtime).
+// the runtime). The project data root is preserved.
 func (m *Manager) Uninstall(ctx context.Context, id string, audit AuditContext) (PluginView, error) {
+	return m.UninstallWithOptions(ctx, id, UninstallOptions{}, audit)
+}
+
+// UninstallWithOptions is Uninstall with an explicit purge decision. Only
+// Purge=true deletes the plugin's data root.
+func (m *Manager) UninstallWithOptions(ctx context.Context, id string, opts UninstallOptions, audit AuditContext) (PluginView, error) {
 	if err := m.checkTenant("uninstall", id, audit); err != nil {
 		return PluginView{}, err
 	}
@@ -922,11 +974,67 @@ func (m *Manager) Uninstall(ctx context.Context, id string, audit AuditContext) 
 	if _, _, err := m.applyEnabledLocked(ctx); err != nil {
 		return view, err
 	}
+	dataRootPreserved := false
+	dataRootPurged := false
+	dataRootPurgeFailed := false
+	if m.projectRoots != nil {
+		if opts.Purge {
+			if err := m.projectRoots.Purge(ctx, id); err != nil {
+				dataRootPurgeFailed = true
+				m.log.Warn("plugin uninstall: purging the project data root failed", "plugin", id, "err", err)
+			} else {
+				dataRootPurged = true
+			}
+		} else {
+			m.preserveProjectRoot(ctx, id)
+			dataRootPreserved = true
+		}
+	}
 	m.auditLocked(ctx, audit, id, view.Version, store.PluginActionUninstall, store.PluginResultOK,
-		withAttachmentClaimDetail(map[string]any{"removed": entry.dir != ""}, entry.extension))
+		withAttachmentClaimDetail(map[string]any{
+			"removed":              entry.dir != "",
+			"dataRootPreserved":    dataRootPreserved,
+			"dataRootPurged":       dataRootPurged,
+			"dataRootPurgeFailed":  dataRootPurgeFailed,
+			"dataRootPurgeRequest": opts.Purge,
+		}, entry.extension))
 	m.bumpRevisionLocked()
-	m.log.Info("plugin uninstalled", "plugin", id, "actor", audit.Actor)
+	m.log.Info("plugin uninstalled", "plugin", id, "purge", opts.Purge, "actor", audit.Actor)
 	return view, nil
+}
+
+// PurgePluginData deletes a retained project data root even after the plugin
+// row is gone. It is the explicit standalone purge: uninstall without
+// UninstallOptions{Purge} still preserves. An enabled plugin must be disabled
+// first; the plugin row (if any) is left in place.
+func (m *Manager) PurgePluginData(ctx context.Context, id string, audit AuditContext) error {
+	if err := m.checkTenant("purge", id, audit); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.projectRoots == nil {
+		return pluginErrf(ErrPluginProjectRoot, "purge", id, "this project exposes no plugin data root")
+	}
+	version := ""
+	if entry, ok := m.entries[id]; ok {
+		version = entry.manifestVersion()
+		if entry.state == LifecycleEnabled {
+			err := pluginErrf(ErrPluginState, "purge", id, "disable the plugin before purging its data root")
+			m.auditLocked(ctx, audit, id, version, store.PluginActionPurge, store.PluginResultRefused, detailOf(err))
+			return err
+		}
+	}
+	if err := m.projectRoots.Purge(ctx, id); err != nil {
+		m.auditLocked(ctx, audit, id, version, store.PluginActionPurge, store.PluginResultFailed,
+			map[string]any{"error": err.Error()})
+		return pluginErrf(ErrPluginProjectRoot, "purge", id, "purge project data root: %v", err)
+	}
+	m.auditLocked(ctx, audit, id, version, store.PluginActionPurge, store.PluginResultOK,
+		map[string]any{"dataRootPurged": true})
+	m.bumpRevisionLocked()
+	m.log.Info("plugin project data root purged", "plugin", id, "actor", audit.Actor)
+	return nil
 }
 
 // applyEnabledLocked reassembles the runtime from the currently enabled
@@ -1137,6 +1245,7 @@ func (m *Manager) Update(ctx context.Context, id string, req UpdateRequest, audi
 	if err := m.persistLocked(ctx, entry); err != nil {
 		return m.viewLocked(entry), err
 	}
+	m.preserveProjectRoot(ctx, id)
 	m.auditLocked(ctx, audit, id, entry.manifestVersion(), store.PluginActionUpdate, store.PluginResultOK,
 		withAttachmentClaimDetail(map[string]any{"from": previous.manifestVersion(), "to": entry.manifestVersion(), "hash": entry.hash, "enabled": entry.state == LifecycleEnabled}, entry.extension))
 	m.bumpRevisionLocked()

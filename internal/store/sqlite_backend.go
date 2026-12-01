@@ -75,9 +75,14 @@
 //	Migrate / CheckReady                                           (control)
 //
 // Everything else (in-transaction blob references via the Store API
-// (AddRefTx), plugin install inventory, model settings, MCP OAuth, board sync,
-// checkpoint pruning, supervisor event-JSON counters, operator-scoped (RLS
-// bypass) transactions, Pool/Acquire) is ErrUnsupported in SQLite mode.
+// (AddRefTx), board sync, transcript search/export, command invocations,
+// subagent-link/external-session projections, checkpoint pruning, supervisor
+// event-JSON counters, operator-scoped (RLS bypass) transactions, PoolForTest)
+// is ErrUnsupported in SQLite mode. Plugin inventory/audit, model settings,
+// tenant secrets, MCP OAuth credentials/pending and MCP app contexts have
+// their own SQLite implementations (sqlite_plugin_inventory.go,
+// sqlite_model_settings.go, sqlite_secrets.go, sqlite_mcp_oauth.go,
+// sqlite_mcp_app_context.go).
 // Placement admission/promotion lives in internal/placement and has its own
 // tenant-file store over this backend (placement.NewSQLiteStore), so it never
 // reaches this fail-closed pool. The kernel's fenced leases, run loadout pin,
@@ -111,8 +116,11 @@ type sqliteBackend struct {
 	// creation, first-open catalog updates, control migrations and
 	// Store.ControlDB() writes queue here; no tenant queue is involved.
 	controlWriter *controlWriteCoordinator
-	closeOnce     sync.Once
-	closeErr      error
+	// oauthLocks is the in-process MCP OAuth refresh lock set (one process is
+	// the supported SQLite profile; no cross-process claim).
+	oauthLocks *keyedLockSet
+	closeOnce  sync.Once
+	closeErr   error
 }
 
 var _ sqliteSubset = (*sqliteBackend)(nil)

@@ -910,7 +910,7 @@ func TestMCPAppAuditNoBodyAgainstStore(t *testing.T) {
 
 	// Scan every row and every potentially free-text column.
 	var leaked int
-	if err := st.Pool().QueryRow(ctx,
+	if err := st.PoolForTest().QueryRow(ctx,
 		`SELECT count(*) FROM mcp_app_audit
 		  WHERE detail LIKE '%' || $1 || '%'
 		     OR server LIKE '%' || $1 || '%'

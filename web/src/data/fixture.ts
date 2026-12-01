@@ -70,6 +70,7 @@ import type {
   WireEvent,
 } from "./contract";
 import { KeelApiError } from "./http";
+import type { UpdateStatus } from "./update";
 import { providerCredentialSecretName } from "./model-catalog";
 import { FixtureBoard } from "./fixture-board";
 import type { BoardApi, BoardStreamOptions } from "./board-wire";
@@ -1866,6 +1867,47 @@ export class FixtureClient implements SettingsApi, BoardApi {
     const requestId = `retry:${this.sequence++}-${Math.random().toString(36).slice(2, 8)}`;
     await this.send(peer, source.text ?? "", "queue", requestId, undefined, source.selection);
     return { created: true, seq: peer.nextSeq - 1, requestId };
+  }
+
+  // ---- self-update (fixture) ---------------------------------------------
+  //
+  // The fixture is a browser demo, not a local install; there is nothing to
+  // update and no process to replace. It answers the neutral idle shape so the
+  // settings card explains the deployment instead of showing a fake version.
+  private fixtureUpdateStatus(): UpdateStatus {
+    return {
+      state: "idle",
+      current: "demo",
+      latest: "",
+      notes: "",
+      assets: [],
+      canInstall: false,
+      updateAvailable: false,
+      mirrorUrl: "",
+      manifestUrl: "",
+      progress: null,
+      staged: false,
+      installed: false,
+      restartRequired: false,
+      error: "",
+      checkedAt: null,
+    };
+  }
+
+  async updateStatus(): Promise<UpdateStatus> {
+    return this.fixtureUpdateStatus();
+  }
+
+  async checkUpdate(): Promise<UpdateStatus> {
+    return this.fixtureUpdateStatus();
+  }
+
+  async applyUpdate(): Promise<UpdateStatus> {
+    return this.fixtureUpdateStatus();
+  }
+
+  async saveUpdateSettings(_settings: { mirrorUrl?: string; manifestUrl?: string }): Promise<UpdateStatus> {
+    return this.fixtureUpdateStatus();
   }
 
   // ---- identity & access (change keel-bot-identity-access, A4.4a) ---------

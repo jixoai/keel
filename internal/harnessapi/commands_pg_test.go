@@ -54,10 +54,10 @@ func newCommandPGHarness(t *testing.T, mutate ...func(*Config)) *commandPGHarnes
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		_, _ = st.Pool().Exec(context.Background(), `DELETE FROM command_invocations WHERE tenant_id = $1`, tenant)
-		_, _ = st.Pool().Exec(context.Background(), `DELETE FROM events WHERE tenant_id = $1`, tenant)
-		_, _ = st.Pool().Exec(context.Background(), `DELETE FROM sessions WHERE tenant_id = $1`, tenant)
-		_, _ = st.Pool().Exec(context.Background(), `DELETE FROM tenants WHERE tenant_id = $1`, tenant)
+		_, _ = st.PoolForTest().Exec(context.Background(), `DELETE FROM command_invocations WHERE tenant_id = $1`, tenant)
+		_, _ = st.PoolForTest().Exec(context.Background(), `DELETE FROM events WHERE tenant_id = $1`, tenant)
+		_, _ = st.PoolForTest().Exec(context.Background(), `DELETE FROM sessions WHERE tenant_id = $1`, tenant)
+		_, _ = st.PoolForTest().Exec(context.Background(), `DELETE FROM tenants WHERE tenant_id = $1`, tenant)
 	})
 	compact := &fakeCompact{result: CompactResult{CheckpointID: 11, Performed: true, TokensBefore: 50, TokensAfter: 5}}
 	broker := harnessext.NewDecisionBroker(harnessext.DecisionBrokerOptions{Logger: testLogger()})
@@ -122,10 +122,10 @@ func TestCommandPGTenantBoundaryAndAudit(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		_, _ = harness.st.Pool().Exec(context.Background(), `DELETE FROM command_invocations WHERE tenant_id = $1`, otherTenant)
-		_, _ = harness.st.Pool().Exec(context.Background(), `DELETE FROM events WHERE tenant_id = $1`, otherTenant)
-		_, _ = harness.st.Pool().Exec(context.Background(), `DELETE FROM sessions WHERE tenant_id = $1`, otherTenant)
-		_, _ = harness.st.Pool().Exec(context.Background(), `DELETE FROM tenants WHERE tenant_id = $1`, otherTenant)
+		_, _ = harness.st.PoolForTest().Exec(context.Background(), `DELETE FROM command_invocations WHERE tenant_id = $1`, otherTenant)
+		_, _ = harness.st.PoolForTest().Exec(context.Background(), `DELETE FROM events WHERE tenant_id = $1`, otherTenant)
+		_, _ = harness.st.PoolForTest().Exec(context.Background(), `DELETE FROM sessions WHERE tenant_id = $1`, otherTenant)
+		_, _ = harness.st.PoolForTest().Exec(context.Background(), `DELETE FROM tenants WHERE tenant_id = $1`, otherTenant)
 	})
 
 	// A foreign session is the same 404 as a missing one, before any side effect.
@@ -156,7 +156,7 @@ func TestCommandPGTenantBoundaryAndAudit(t *testing.T) {
 	}
 
 	var payload []byte
-	if err := harness.st.Pool().QueryRow(context.Background(),
+	if err := harness.st.PoolForTest().QueryRow(context.Background(),
 		`SELECT payload FROM events WHERE tenant_id=$1 AND session_id=$2 AND kind=$3 ORDER BY seq DESC LIMIT 1`,
 		harness.tenant, harness.session, store.EventCommandInvoked).Scan(&payload); err != nil {
 		t.Fatalf("read command.invoked: %v", err)

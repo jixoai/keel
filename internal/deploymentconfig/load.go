@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"net"
+	"net/url"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -237,8 +238,14 @@ type projectEntryLayer struct {
 }
 
 type projectLayer struct {
-	Name  *string   `toml:"name"`
-	Roots *[]string `toml:"roots"`
+	Name               *string   `toml:"name"`
+	Roots              *[]string `toml:"roots"`
+	Product            *string   `toml:"product"`
+	ProductRoot        *string   `toml:"product_root"`
+	DataBackend        *string   `toml:"data_backend"`
+	DataRoot           *string   `toml:"data_root"`
+	DataRemoteURL      *string   `toml:"data_remote_url"`
+	DataRemoteTokenEnv *string   `toml:"data_remote_token_env"`
 }
 
 type serverLayer struct {
@@ -305,9 +312,8 @@ type superagentLayer struct {
 }
 
 type mcpLayer struct {
-	Config   *string `toml:"config"`
-	Project  *string `toml:"project"`
-	TokenEnv *string `toml:"token_env"`
+	Config  *string `toml:"config"`
+	Project *string `toml:"project"`
 }
 
 type pluginLayer struct {
@@ -645,6 +651,24 @@ func mergeFileConfig(dst *fileConfig, src fileConfig) {
 		if src.Project.Roots != nil {
 			dst.Project.Roots = src.Project.Roots
 		}
+		if src.Project.Product != nil {
+			dst.Project.Product = src.Project.Product
+		}
+		if src.Project.ProductRoot != nil {
+			dst.Project.ProductRoot = src.Project.ProductRoot
+		}
+		if src.Project.DataBackend != nil {
+			dst.Project.DataBackend = src.Project.DataBackend
+		}
+		if src.Project.DataRoot != nil {
+			dst.Project.DataRoot = src.Project.DataRoot
+		}
+		if src.Project.DataRemoteURL != nil {
+			dst.Project.DataRemoteURL = src.Project.DataRemoteURL
+		}
+		if src.Project.DataRemoteTokenEnv != nil {
+			dst.Project.DataRemoteTokenEnv = src.Project.DataRemoteTokenEnv
+		}
 	}
 	if src.Server != nil {
 		if dst.Server == nil {
@@ -729,9 +753,6 @@ func mergeFileConfig(dst *fileConfig, src fileConfig) {
 		}
 		if src.MCP.Project != nil {
 			dst.MCP.Project = src.MCP.Project
-		}
-		if src.MCP.TokenEnv != nil {
-			dst.MCP.TokenEnv = src.MCP.TokenEnv
 		}
 	}
 	if src.Plugins != nil {
@@ -922,6 +943,24 @@ func effectiveConfig(file fileConfig, evidence Evidence) (Config, error) {
 		if file.Project.Roots != nil {
 			config.Project.Roots = append([]string(nil), (*file.Project.Roots)...)
 		}
+		if file.Project.Product != nil {
+			config.Project.Product = *file.Project.Product
+		}
+		if file.Project.ProductRoot != nil {
+			config.Project.ProductRoot = *file.Project.ProductRoot
+		}
+		if file.Project.DataBackend != nil {
+			config.Project.DataBackend = *file.Project.DataBackend
+		}
+		if file.Project.DataRoot != nil {
+			config.Project.DataRoot = *file.Project.DataRoot
+		}
+		if file.Project.DataRemoteURL != nil {
+			config.Project.DataRemoteURL = *file.Project.DataRemoteURL
+		}
+		if file.Project.DataRemoteTokenEnv != nil {
+			config.Project.DataRemoteTokenEnv = *file.Project.DataRemoteTokenEnv
+		}
 	}
 	if file.Server != nil {
 		if file.Server.Addr != nil {
@@ -1090,9 +1129,6 @@ func effectiveConfig(file fileConfig, evidence Evidence) (Config, error) {
 		if file.MCP.Project != nil {
 			config.MCP.Project = *file.MCP.Project
 		}
-		if file.MCP.TokenEnv != nil {
-			config.MCP.TokenEnv = *file.MCP.TokenEnv
-		}
 	}
 	if file.Plugins != nil {
 		config.Plugins = make([]PluginConfig, 0, len(*file.Plugins))
@@ -1195,6 +1231,12 @@ func resolveConfigPaths(config *Config, evidence Evidence) error {
 			return err
 		}
 		config.Project.Roots[index] = resolved
+	}
+	if config.Project.ProductRoot, err = resolveEvidencePath(evidence, "project.product_root", config.Project.ProductRoot); err != nil {
+		return err
+	}
+	if config.Project.DataRoot, err = resolveEvidencePath(evidence, "project.data_root", config.Project.DataRoot); err != nil {
+		return err
 	}
 	if config.Assembly.File, err = resolveEvidencePath(evidence, "assembly.file", config.Assembly.File); err != nil {
 		return err
@@ -1340,6 +1382,61 @@ func validateConfig(config Config, evidence Evidence) error {
 	for index, root := range config.Project.Roots {
 		if strings.TrimSpace(root) == "" {
 			return fail("project.roots", "roots[%d] is empty", index)
+		}
+	}
+	if product := strings.TrimSpace(config.Project.Product); product != "" {
+		if !productPathPattern.MatchString(product) || product == "." || product == ".." {
+			return fail("project.product", "product %q must be a lowercase path component", product)
+		}
+	} else if strings.TrimSpace(config.Project.ProductRoot) != "" {
+		return fail("project.product", "product is required when product_root is set")
+	}
+	// Project data roots: the backend is a closed set; the remote backend needs
+	// a URL and an env-only token reference, and every data-root setting needs
+	// the product namespace that names it.
+	backend := strings.TrimSpace(config.Project.DataBackend)
+	if !ValidDataBackend(backend) {
+		return fail("project.data_backend", "data_backend %q is not one of local, layerfs, remote", config.Project.DataBackend)
+	}
+	if backend == "" {
+		backend = DataBackendLocal
+	}
+	dataConfigured := backend != DataBackendLocal ||
+		strings.TrimSpace(config.Project.DataRoot) != "" ||
+		strings.TrimSpace(config.Project.DataRemoteURL) != "" ||
+		strings.TrimSpace(config.Project.DataRemoteTokenEnv) != ""
+	if dataConfigured && strings.TrimSpace(config.Project.Product) == "" {
+		return fail("project.product", "product is required when project data roots are configured")
+	}
+	if root, preferred := strings.TrimSpace(config.Project.ProductRoot), strings.TrimSpace(config.Project.DataRoot); root != "" && preferred != "" {
+		if filepath.Clean(root) != filepath.Clean(preferred) {
+			return fail("project.data_root", "data_root and product_root name different directories; set only one")
+		}
+	}
+	switch backend {
+	case DataBackendLocal, DataBackendLayerFS:
+		if strings.TrimSpace(config.Project.DataRemoteURL) != "" {
+			return fail("project.data_remote_url", "data_remote_url is only valid with data_backend = \"remote\"")
+		}
+		if strings.TrimSpace(config.Project.DataRemoteTokenEnv) != "" {
+			return fail("project.data_remote_token_env", "data_remote_token_env is only valid with data_backend = \"remote\"")
+		}
+	case DataBackendRemote:
+		rawURL := strings.TrimSpace(config.Project.DataRemoteURL)
+		if rawURL == "" {
+			return fail("project.data_remote_url", "data_remote_url is required for data_backend = \"remote\"")
+		}
+		parsed, err := url.Parse(rawURL)
+		if err != nil || parsed.Scheme == "" || parsed.Host == "" ||
+			(parsed.Scheme != "http" && parsed.Scheme != "https") {
+			return fail("project.data_remote_url", "data_remote_url %q must be an absolute http(s) URL", rawURL)
+		}
+		tokenEnv := strings.TrimSpace(config.Project.DataRemoteTokenEnv)
+		if tokenEnv == "" {
+			return fail("project.data_remote_token_env", "data_remote_token_env is required for data_backend = \"remote\"")
+		}
+		if !envNamePattern.MatchString(tokenEnv) {
+			return fail("project.data_remote_token_env", "environment variable name is invalid (want [A-Za-z_][A-Za-z0-9_]*)")
 		}
 	}
 
@@ -1550,6 +1647,8 @@ var schemaIdentifierPattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 // reservedSchemaNames are PostgreSQL's built-in schemas. A board namespace in
 // one of them would put board_* tables in a shared catalog namespace and let
 // the adapter's DDL run before pluginstorage refuses the name.
+var productPathPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,127}$`)
+
 var reservedSchemaNames = map[string]struct{}{
 	"public": {}, "pg_catalog": {}, "information_schema": {}, "pg_toast": {},
 }
@@ -1583,7 +1682,11 @@ func resolveSecrets(config Config, evidence Evidence, lookup func(string) (strin
 	secrets := Secrets{}
 	references := []secretRef{
 		{key: "storage.dsn_env", env: config.Storage.DSNEnv, value: &secrets.DSN},
-		{key: "mcp.token_env", env: config.MCP.TokenEnv, value: &secrets.MCPToken},
+	}
+	if strings.TrimSpace(config.Project.DataBackend) == DataBackendRemote {
+		references = append(references, secretRef{
+			key: "project.data_remote_token_env", env: config.Project.DataRemoteTokenEnv, value: &secrets.DataRemoteToken,
+		})
 	}
 	if config.Modules.Board.Enabled {
 		references = append(references, secretRef{key: "modules.board.dsn_env", env: config.Modules.Board.DSNEnv, value: &secrets.BoardDSN})

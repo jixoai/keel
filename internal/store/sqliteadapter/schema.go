@@ -62,11 +62,12 @@ type schemaSpec struct {
 var controlSpec = schemaSpec{
 	name:          "control",
 	applicationID: 0x4B454C43, // "KELC"
-	version:       3,
+	version:       4,
 	migrations: []migration{
 		{version: 1, statements: controlSchemaV1},
 		{version: 2, statements: controlSchemaV2},
 		{version: 3, statements: controlSchemaV3},
+		{version: 4, statements: controlSchemaV4},
 	},
 	requiredTables: []string{
 		"schema_migrations",
@@ -74,13 +75,15 @@ var controlSpec = schemaSpec{
 		"tenant_databases",
 		"runtime_instances",
 		"handoffs",
+		"plugins",
+		"plugin_audit",
 	},
 }
 
 var tenantSpec = schemaSpec{
 	name:          "tenant",
 	applicationID: 0x4B454C54, // "KELT"
-	version:       12,
+	version:       13,
 	tenantGuard:   true,
 	migrations: []migration{
 		{version: 1, statements: tenantSchemaV1},
@@ -95,6 +98,7 @@ var tenantSpec = schemaSpec{
 		{version: 10, statements: tenantSchemaV10},
 		{version: 11, statements: tenantSchemaV11},
 		{version: 12, statements: tenantSchemaV12},
+		{version: 13, statements: tenantSchemaV13},
 	},
 	requiredTables: []string{
 		"schema_migrations",
@@ -138,6 +142,12 @@ var tenantSpec = schemaSpec{
 		"auth_sessions",
 		"auth_events",
 		"bot_api_keys",
+		"model_settings",
+		"model_settings_history",
+		"tenant_secrets",
+		"mcp_oauth_credentials",
+		"mcp_oauth_pending",
+		"mcp_app_contexts",
 	},
 }
 
@@ -266,6 +276,48 @@ var controlSchemaV3 = []string{
 	`ALTER TABLE tenants ADD COLUMN config TEXT NOT NULL DEFAULT '{}'`,
 
 	`ALTER TABLE tenants ADD COLUMN config_revision INTEGER NOT NULL DEFAULT 1`,
+}
+
+// controlSchemaV4 adds the tenant-scoped plugin inventory and lifecycle audit
+// to the control file. PostgreSQL keeps both in the catalog schema; SQLite's
+// control file is the equivalent catalog. The tables carry tenant_id on every
+// row, but they are not tenant-file ledgers: a plugin lifecycle write never
+// opens a tenant file, and the manager's boot read does not initialize one.
+var controlSchemaV4 = []string{
+	`CREATE TABLE plugins (
+		tenant_id    TEXT NOT NULL,
+		id           TEXT NOT NULL,
+		version      TEXT NOT NULL,
+		kind         TEXT NOT NULL,
+		state        TEXT NOT NULL DEFAULT 'installed',
+		bundled      INTEGER NOT NULL DEFAULT 0,
+		source       TEXT NOT NULL DEFAULT '{}',
+		manifest     TEXT NOT NULL DEFAULT '{}',
+		content_hash TEXT NOT NULL DEFAULT '',
+		path         TEXT NOT NULL DEFAULT '',
+		diagnostics  TEXT NOT NULL DEFAULT '[]',
+		installed_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		updated_at   INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		enabled_at   INTEGER,
+		disabled_at  INTEGER,
+		PRIMARY KEY (tenant_id, id)
+	)`,
+
+	`CREATE TABLE plugin_audit (
+		audit_id  INTEGER PRIMARY KEY AUTOINCREMENT,
+		ts        INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		tenant_id TEXT NOT NULL,
+		actor     TEXT NOT NULL DEFAULT '',
+		plugin_id TEXT NOT NULL,
+		version   TEXT NOT NULL DEFAULT '',
+		action    TEXT NOT NULL,
+		result    TEXT NOT NULL,
+		detail    TEXT NOT NULL DEFAULT '{}'
+	)`,
+
+	`CREATE INDEX plugin_audit_tenant ON plugin_audit (tenant_id, audit_id)`,
+
+	`CREATE INDEX plugin_audit_plugin ON plugin_audit (plugin_id, audit_id)`,
 }
 
 // tenantSchemaV1 is one tenant/cell file. tenant_meta pins the file's identity:
@@ -1350,4 +1402,101 @@ var tenantSchemaV12 = []string{
 
 	`CREATE INDEX bash_jobs_by_session
 		ON bash_jobs (tenant_id, session_id, status)`,
+}
+
+// tenantSchemaV13 adds the remaining tenant-local product tables that were
+// PostgreSQL-only in earlier slices: the stored models-document override and
+// its append-only history, encrypted tenant secrets, MCP OAuth credentials and
+// pending browser steps, and MCP app model contexts. They are tenant-local by
+// construction — each row belongs to the tenant whose file it lives in — so
+// they follow the tenant-file conventions: TEXT UUIDs/JSON, BLOB ciphertext,
+// INTEGER Unix-microsecond times, tenant_id first in every key/index, and the
+// database-enforced tenant guard from tenant_guard.go.
+//
+// The DDL mirrors internal/store/schema.sql one-for-one. The partial unique
+// index keeps at most one active pending sign-in per server, exactly like the
+// PostgreSQL index; the global state lookup becomes a bounded scan over the
+// catalog's initialized tenant files (a state is a capability, so no caller
+// knows the tenant), never a cross-file transaction.
+//
+// This is an append-only migration: v1-v12 are untouched.
+var tenantSchemaV13 = []string{
+	`CREATE TABLE model_settings (
+		tenant_id  TEXT NOT NULL PRIMARY KEY,
+		revision   INTEGER NOT NULL,
+		document   TEXT NOT NULL,
+		updated_at INTEGER NOT NULL
+	)`,
+
+	`CREATE TABLE model_settings_history (
+		tenant_id  TEXT NOT NULL,
+		revision   INTEGER NOT NULL,
+		document   TEXT,
+		source     TEXT NOT NULL,
+		created_at INTEGER NOT NULL,
+		PRIMARY KEY (tenant_id, revision)
+	)`,
+
+	`CREATE TABLE tenant_secrets (
+		tenant_id  TEXT NOT NULL,
+		name       TEXT NOT NULL,
+		ciphertext BLOB NOT NULL,
+		preview    TEXT,
+		created_at INTEGER NOT NULL,
+		updated_at INTEGER NOT NULL,
+		PRIMARY KEY (tenant_id, name)
+	)`,
+
+	`CREATE TABLE mcp_oauth_credentials (
+		tenant_id  TEXT NOT NULL,
+		server     TEXT NOT NULL,
+		payload    BLOB NOT NULL,
+		scopes     TEXT,
+		expires_at INTEGER,
+		version    INTEGER NOT NULL DEFAULT 1,
+		created_at INTEGER NOT NULL,
+		updated_at INTEGER NOT NULL,
+		PRIMARY KEY (tenant_id, server)
+	)`,
+
+	`CREATE TABLE mcp_oauth_pending (
+		tenant_id         TEXT NOT NULL,
+		server            TEXT NOT NULL,
+		state             TEXT NOT NULL,
+		code_verifier     TEXT NOT NULL,
+		redirect_uri      TEXT NOT NULL,
+		authorization_url TEXT NOT NULL,
+		scopes            TEXT,
+		expires_at        INTEGER NOT NULL,
+		consumed_at       INTEGER,
+		created_at        INTEGER NOT NULL,
+		PRIMARY KEY (tenant_id, server, state)
+	)`,
+
+	// A state is the unguessable capability the browser callback carries; it is
+	// unique within a tenant file (the file holds one tenant, so this is the
+	// deployment-wide unique index PostgreSQL keeps).
+	`CREATE UNIQUE INDEX mcp_oauth_pending_state
+		ON mcp_oauth_pending (state)`,
+
+	`CREATE UNIQUE INDEX mcp_oauth_pending_one_active
+		ON mcp_oauth_pending (tenant_id, server)
+		WHERE consumed_at IS NULL`,
+
+	`CREATE INDEX mcp_oauth_pending_active
+		ON mcp_oauth_pending (tenant_id, server, expires_at DESC)
+		WHERE consumed_at IS NULL`,
+
+	`CREATE TABLE mcp_app_contexts (
+		tenant_id  TEXT NOT NULL,
+		session_id TEXT NOT NULL,
+		app_id     TEXT NOT NULL,
+		content    TEXT,
+		structured TEXT,
+		updated_at INTEGER NOT NULL,
+		PRIMARY KEY (tenant_id, session_id, app_id)
+	)`,
+
+	`CREATE INDEX mcp_app_contexts_session
+		ON mcp_app_contexts (tenant_id, session_id, updated_at)`,
 }

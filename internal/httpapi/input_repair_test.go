@@ -132,7 +132,7 @@ func TestInputRepairsBookkeepingAfterCrash(t *testing.T) {
 		status     string
 		seq        *int64
 	)
-	if err := st.Pool().QueryRow(ctx,
+	if err := st.PoolForTest().QueryRow(ctx,
 		`SELECT count(*) FROM events WHERE tenant_id = $1 AND session_id = $2`,
 		tenantID, session).Scan(&eventCount); err != nil {
 		t.Fatal(err)
@@ -140,7 +140,7 @@ func TestInputRepairsBookkeepingAfterCrash(t *testing.T) {
 	if eventCount != 1 {
 		t.Fatalf("events = %d, want exactly 1 (the retry must not append)", eventCount)
 	}
-	if err := st.Pool().QueryRow(ctx,
+	if err := st.PoolForTest().QueryRow(ctx,
 		`SELECT status, seq FROM submissions WHERE tenant_id = $1 AND request_id = $2`,
 		tenantID, requestID).Scan(&status, &seq); err != nil {
 		t.Fatalf("submissions row: %v", err)
@@ -154,7 +154,7 @@ func TestInputRepairsBookkeepingAfterCrash(t *testing.T) {
 		map[string]string{"text": "different text", "requestId": requestID}, nil); code != http.StatusConflict {
 		t.Fatalf("conflicting retry: %d, want 409", code)
 	}
-	if err := st.Pool().QueryRow(ctx,
+	if err := st.PoolForTest().QueryRow(ctx,
 		`SELECT count(*) FROM events WHERE tenant_id = $1 AND session_id = $2`,
 		tenantID, session).Scan(&eventCount); err != nil {
 		t.Fatal(err)

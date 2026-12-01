@@ -26,6 +26,7 @@ export type {
 } from "../../../packages/chat-surface/src/types";
 
 import type { DecisionView, Delivery, SurfaceCommands, WireEvent } from "../../../packages/chat-surface/src/types";
+import type { UpdateStatus } from "./update";
 
 /** The queue block a 202 admission carries (POST input/retry/run). position is
  * 1-based; etaSeconds is null when there is no observed history. */
@@ -1239,6 +1240,12 @@ export interface SettingsApi {
   plugins(): Promise<PluginsView>;
   triggers(): Promise<TriggersView>;
   fireTrigger(id: string, reason?: string): Promise<FireResultView>;
+  /** Local self-update (Settings → About → 更新). These routes exist only in a
+   * local product; a deployment without them answers 501. */
+  updateStatus(): Promise<UpdateStatus>;
+  checkUpdate(): Promise<UpdateStatus>;
+  applyUpdate(): Promise<UpdateStatus>;
+  saveUpdateSettings(settings: { mirrorUrl?: string; manifestUrl?: string }): Promise<UpdateStatus>;
   /** Re-ask the input an earlier turn answered: a new user.message carrying
    * retryOf, plus a run. The ledger only grows. */
   retryTurn(sessionId: string, turnId: string): Promise<RetryResult>;

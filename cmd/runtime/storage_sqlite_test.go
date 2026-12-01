@@ -39,7 +39,7 @@ func TestRequirePostgresRejectsSQLiteStore(t *testing.T) {
 	if err := st.RequirePostgres(); !errors.Is(err, store.ErrUnsupported) {
 		t.Fatalf("RequirePostgres() = %v, want ErrUnsupported", err)
 	}
-	if st.Pool() != nil {
+	if st.PoolForTest() != nil {
 		t.Fatal("SQLite store exposed a PostgreSQL pool")
 	}
 }

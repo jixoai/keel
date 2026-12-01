@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jixoai/keel/internal/pluginpkg"
+	"github.com/jixoai/keel/internal/projectroot"
 	"github.com/jixoai/keel/internal/store"
 )
 
@@ -84,6 +85,9 @@ var (
 	// negotiated envelope is not the host's. Activation fails closed; there is
 	// no args-only fallback.
 	ErrPluginTrustedContext = errors.New("harnessext: plugin trusted context is not available")
+	// ErrPluginProjectRoot reports a plugin whose project data root could not
+	// be allocated or whose backend lacks a capability the plugin requires.
+	ErrPluginProjectRoot = errors.New("harnessext: plugin project data root is unavailable")
 )
 
 // PluginError is the structured failure of a plugin action: a sentinel for the
@@ -199,6 +203,20 @@ type PluginPersistence interface {
 	ListPluginAudit(ctx context.Context, tenantID uuid.UUID, pluginID string, after int64, limit int) ([]store.PluginAuditEntry, error)
 }
 
+// ProjectRoots is the project file-root authority the manager drives across a
+// plugin's lifecycle. Nil means the project exposes no product data root.
+// *projectroot.Host satisfies it.
+type ProjectRoots interface {
+	// Allocate creates/returns the plugin's scoped root and enforces its
+	// required capabilities.
+	Allocate(ctx context.Context, pluginID string) (projectroot.ScopedRoot, error)
+	// Preserve keeps the root (and repairs the standard layout). It never
+	// deletes data.
+	Preserve(ctx context.Context, pluginID string) error
+	// Purge deletes the root; only an explicit operator purge calls it.
+	Purge(ctx context.Context, pluginID string) error
+}
+
 // ManagerOptions wires the plugin manager.
 type ManagerOptions struct {
 	// TenantID is the tenant this manager owns (required). A single-tenant
@@ -211,10 +229,10 @@ type ManagerOptions struct {
 	Root string
 	// Runtime is the assembly engine (required).
 	Runtime *Runtime
-	// Persistence is the inventory/audit store. Nil keeps the manager and its
-	// audit trail in memory: tests use it, and keel serve passes nil on a backend
-	// without a durable plugin ledger (SQLite), where the inventory is
-	// process-local and lifecycle audit rows are not recorded.
+	// Persistence is the inventory/audit store. *store.Store satisfies it on both
+	// supported backends (PostgreSQL catalog tables or the SQLite control file's
+	// plugins/plugin_audit rows). Nil keeps the manager and its audit trail in
+	// memory: tests use it and no durable inventory is claimed.
 	Persistence PluginPersistence
 	// Builtins are the compiled-in plugins.
 	Builtins []Builtin
@@ -234,6 +252,9 @@ type ManagerOptions struct {
 	// already-sanitized facts (keel.telemetry reports signals/endpoint
 	// host/sample ratio there; never header values or payloads). Nil adds none.
 	AuditDetail func(pluginID string) map[string]any
+	// ProjectRoots allocates/preserves/purges the per-plugin project file root.
+	// Nil means this project exposes no product data root.
+	ProjectRoots ProjectRoots
 }
 
 // managerEntry is the manager's view of one plugin: intent state, package
@@ -279,6 +300,7 @@ type Manager struct {
 	knownHook          func(string) bool
 	knownPermissionKey func(string) bool
 	auditInfo          func(string) map[string]any
+	projectRoots       ProjectRoots
 
 	mu       sync.Mutex
 	entries  map[string]*managerEntry
@@ -359,6 +381,7 @@ func NewPluginManager(opts ManagerOptions) (*Manager, error) {
 		knownHook:          opts.KnownHookEvent,
 		knownPermissionKey: opts.KnownPermissionKey,
 		auditInfo:          opts.AuditDetail,
+		projectRoots:       opts.ProjectRoots,
 		entries:            make(map[string]*managerEntry),
 	}
 	// A loader that refuses permissions at its own boundary hands the manager

@@ -33,9 +33,9 @@ func TestTelemetryPluginPersistenceWithPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		_, _ = st.Pool().Exec(context.Background(), `DELETE FROM plugin_audit WHERE tenant_id = $1`, tenant)
-		_, _ = st.Pool().Exec(context.Background(), `DELETE FROM plugins WHERE tenant_id = $1`, tenant)
-		_, _ = st.Pool().Exec(context.Background(), `DELETE FROM tenants WHERE tenant_id = $1`, tenant)
+		_, _ = st.PoolForTest().Exec(context.Background(), `DELETE FROM plugin_audit WHERE tenant_id = $1`, tenant)
+		_, _ = st.PoolForTest().Exec(context.Background(), `DELETE FROM plugins WHERE tenant_id = $1`, tenant)
+		_, _ = st.PoolForTest().Exec(context.Background(), `DELETE FROM tenants WHERE tenant_id = $1`, tenant)
 	})
 
 	collector := newTelemetryCollector(t)

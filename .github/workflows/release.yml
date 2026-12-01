@@ -72,14 +72,23 @@ jobs:
           mkdir -p dist
           VERSION="${{ steps.ver.outputs.version }}"
           (cd "$RUNNER_TEMP/webdist" && zip -q -r "$GITHUB_WORKSPACE/dist/keel-web-$VERSION.zip" .)
+          # Every binary embeds this one compressed payload instead of the raw
+          # ~28 MiB tree. The raw web tree is also what the standalone zip
+          # above ships for browser-only hosting.
+          tar -C "$RUNNER_TEMP/webdist/Keel" -czf "$RUNNER_TEMP/web.tar.gz" .
+          ls -lh "$RUNNER_TEMP/web.tar.gz"
           ls -la dist
 
-      - name: build self-contained binaries
+      - name: build release binaries
         run: |
           set -euo pipefail
           VERSION="${{ steps.ver.outputs.version }}"
-          WEB="$RUNNER_TEMP/webdist"
-          PG_VERSION="18.7.0"
+          WEB_TAR="$RUNNER_TEMP/web.tar.gz"
+          PG_VERSION="$(sed -n 's/^[[:space:]]*pgRuntimeVersion = "\(.*\)"/\1/p' cmd/keel/bundle.go)"
+          if [ -z "$PG_VERSION" ]; then
+            echo "::error::cannot read pgRuntimeVersion from cmd/keel/bundle.go"
+            exit 1
+          fi
           mkdir -p dist build
           for target in darwin/arm64 darwin/amd64 linux/amd64 linux/arm64 windows/amd64; do
             GOOS="${target%/*}"; GOARCH="${target#*/}"
@@ -90,42 +99,101 @@ jobs:
               linux/arm64) pgart="linux-arm64v8" ;;
               windows/amd64) pgart="windows-amd64" ;;
             esac
-            OUT="keel"; [ "$GOOS" = "windows" ] && OUT="keel.exe"
-            LITE="keel-lite"; [ "$GOOS" = "windows" ] && LITE="keel-lite.exe"
+            OUT="keel"; FULL="keel-full"; LITE="keel-lite"
+            if [ "$GOOS" = "windows" ]; then
+              OUT="$OUT.exe"; FULL="$FULL.exe"; LITE="$LITE.exe"
+            fi
             DIR="build/$GOOS-$GOARCH"
             mkdir -p "$DIR"
 
-            echo "→ $GOOS/$GOARCH (PostgreSQL $pgart $PG_VERSION)"
-            JAR_URL="https://repo1.maven.org/maven2/io/zonky/test/postgres/embedded-postgres-binaries-${pgart}/${PG_VERSION}/embedded-postgres-binaries-${pgart}-${PG_VERSION}.jar"
-            curl -fsSL --retry 3 -o /tmp/pg.jar "$JAR_URL"
-            unzip -p /tmp/pg.jar '*.txz' > cmd/keel/assets/pg.txz
-            rm -rf cmd/keel/assets/web
-            mkdir -p cmd/keel/assets/web
-            cp -R "$WEB/Keel/." cmd/keel/assets/web/
+            # Common embedded assets: one web archive, icon and release README.
+            # pgassets is deliberately separate so no thin/lite build can pick
+            # up a stray PostgreSQL archive.
+            rm -rf cmd/keel/assets/web cmd/keel/pgassets
+            rm -f cmd/keel/assets/pg.txz
+            cp "$WEB_TAR" cmd/keel/assets/web.tar.gz
             cp web/icon.png cmd/keel/assets/icon.png
             cp README.md cmd/keel/assets/README.md
 
+            # Default artifact: thin. No PostgreSQL bytes; the first
+            # `keel start`/`install` downloads the runtime asset below.
+            echo "→ $GOOS/$GOARCH thin"
             CGO_ENABLED=0 GOOS="$GOOS" GOARCH="$GOARCH" go build \
-              -trimpath -ldflags "-s -w -X main.version=$VERSION" \
+              -tags keel_thin \
+              -buildvcs=false -trimpath -ldflags "-s -w -X main.version=$VERSION" \
               -o "$DIR/$OUT" ./cmd/keel
-            # The lite artifact is the same CLI with the embedded SQLite core
-            # and board adapters linked. It serves a project selected by
-            # keel.toml without a PostgreSQL process.
+
+            # Lite: SQLite core + board adapters, never PostgreSQL.
+            echo "→ $GOOS/$GOARCH lite"
             CGO_ENABLED=0 GOOS="$GOOS" GOARCH="$GOARCH" go build \
-              -tags "sqlite keel_board_sqlite" \
-              -trimpath -ldflags "-s -w -X main.version=$VERSION" \
+              -tags "sqlite keel_board_sqlite keel_lite" \
+              -buildvcs=false -trimpath -ldflags "-s -w -X main.version=$VERSION" \
               -o "$DIR/$LITE" ./cmd/keel
+
+            # Publish the PostgreSQL runtime separately; the thin binary
+            # downloads exactly this asset, and SHA256SUMS.txt verifies it.
+            echo "→ $GOOS/$GOARCH PostgreSQL $pgart $PG_VERSION"
+            JAR_URL="https://repo1.maven.org/maven2/io/zonky/test/postgres/embedded-postgres-binaries-${pgart}/${PG_VERSION}/embedded-postgres-binaries-${pgart}-${PG_VERSION}.jar"
+            curl -fsSL --retry 3 -o /tmp/pg.jar "$JAR_URL"
+            mkdir -p cmd/keel/pgassets
+            unzip -p /tmp/pg.jar '*.txz' > cmd/keel/pgassets/pg.txz
+            PG_ASSET="keel-pg-$PG_VERSION-$GOOS-$GOARCH.txz"
+            cp cmd/keel/pgassets/pg.txz "dist/$PG_ASSET"
+
+            # Optional self-contained full artifact: same binary code path with
+            # the PostgreSQL runtime embedded.
+            echo "→ $GOOS/$GOARCH full (self-contained)"
+            CGO_ENABLED=0 GOOS="$GOOS" GOARCH="$GOARCH" go build \
+              -tags keel_pg_embedded \
+              -buildvcs=false -trimpath -ldflags "-s -w -X main.version=$VERSION" \
+              -o "$DIR/$FULL" ./cmd/keel
+            rm -rf cmd/keel/pgassets
+
             cp README.md "$DIR/README.md"
             if [ "$GOOS" = "windows" ]; then
-              (cd "$DIR" && zip -q -r "../../dist/keel-$VERSION-$GOOS-$GOARCH.zip" .)
+              (cd "$DIR" && zip -q -r "../../dist/keel-$VERSION-$GOOS-$GOARCH.zip" "$OUT" README.md)
+              (cd "$DIR" && zip -q -r "../../dist/keel-full-$VERSION-$GOOS-$GOARCH.zip" "$FULL" README.md)
+              (cd "$DIR" && zip -q -r "../../dist/keel-lite-$VERSION-$GOOS-$GOARCH.zip" "$LITE" README.md)
             else
-              tar -C "$DIR" -czf "dist/keel-$VERSION-$GOOS-$GOARCH.tar.gz" .
+              tar -C "$DIR" -czf "dist/keel-$VERSION-$GOOS-$GOARCH.tar.gz" "$OUT" README.md
+              tar -C "$DIR" -czf "dist/keel-full-$VERSION-$GOOS-$GOARCH.tar.gz" "$FULL" README.md
+              tar -C "$DIR" -czf "dist/keel-lite-$VERSION-$GOOS-$GOARCH.tar.gz" "$LITE" README.md
             fi
-            ls -lh "$DIR/$OUT" "$DIR/$LITE"
+            ls -lh "$DIR/$OUT" "$DIR/$FULL" "$DIR/$LITE"
           done
           # The next checkout/build starts from the placeholder again.
-          rm -rf cmd/keel/assets/pg.txz cmd/keel/assets/web cmd/keel/assets/icon.png cmd/keel/assets/README.md
+          rm -rf cmd/keel/assets/web cmd/keel/assets/web.tar.gz cmd/keel/assets/icon.png cmd/keel/assets/README.md cmd/keel/pgassets
+          rm -f cmd/keel/assets/pg.txz
           ls -la dist
+
+      - name: size report and guardrails
+        env:
+          MAX_DEFAULT_MB: "60"
+          MAX_FULL_MB: "140"
+          MAX_LITE_MB: "60"
+          MAX_PG_MB: "100"
+        run: |
+          set -euo pipefail
+          cd dist
+          printf '%-56s %14s\n' artifact bytes
+          fail=0
+          for f in *; do
+            [ "$f" = "SHA256SUMS.txt" ] && continue
+            size="$(stat -c %s "$f")"
+            printf '%-56s %14d\n' "$f" "$size"
+            case "$f" in
+              keel-full-*) limit=$((MAX_FULL_MB * 1024 * 1024)) ;;
+              keel-lite-*) limit=$((MAX_LITE_MB * 1024 * 1024)) ;;
+              keel-pg-*)   limit=$((MAX_PG_MB * 1024 * 1024)) ;;
+              keel-*)      limit=$((MAX_DEFAULT_MB * 1024 * 1024)) ;;
+              *) continue ;;
+            esac
+            if [ "$size" -gt "$limit" ]; then
+              echo "::error::$f is $size bytes, over the $limit-byte guardrail"
+              fail=1
+            fi
+          done
+          [ "$fail" -eq 0 ]
 
       - name: checksums
         run: |
@@ -141,11 +209,22 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${{ steps.ver.outputs.tag }}"
+          PG_VERSION="$(sed -n 's/^[[:space:]]*pgRuntimeVersion = "\(.*\)"/\1/p' cmd/keel/bundle.go)"
           NOTES="keel ${{ steps.ver.outputs.version }} — ${{ github.event.repository.name }} build ${GITHUB_SHA::7}
 
-          One archive per platform: keel embeds PostgreSQL 18 and the web client;
-          keel-lite embeds the SQLite core + board adapters and serves a project
-          selected by keel.toml without PostgreSQL.
+          Three variants per platform:
+          • keel       (recommended) embeds the compressed web client; the first
+                       start/install downloads the PostgreSQL 18 runtime from
+                       this release, verifies SHA256SUMS.txt, and extracts it
+                       under \$KEEL_HOME/runtime/<version>.
+          • keel-full  self-contained: the same app with the PostgreSQL runtime
+                       embedded (larger, works fully offline).
+          • keel-lite  SQLite core + board adapters and the web client; no
+                       PostgreSQL at all. Serves a project from keel.toml.
+          PostgreSQL runtime assets are published separately as
+          keel-pg-$PG_VERSION-<os>-<arch>.txz and verified from SHA256SUMS.txt.
+          Mirror/gh-proxy: KEEL_DOWNLOAD_MIRROR or KEEL_GH_PROXY (prefix, or a
+          template containing {url}) applies to runtime and update downloads.
           Daemon: an isolated project binds its listener once in the daemon; a
           child kernel acquires the descriptor (Unix FD passing) and is serving
           again in under a second after an idle restart. Windows keeps the
@@ -153,7 +232,7 @@ jobs:
           macOS:  chmod +x keel && ./keel install   (generates ~/Applications/Keel.app, ad-hoc signed, no notarization)
           Others: chmod +x keel && ./keel start     (no database, no KEEL_DSN, no Docker)
           Lite:   ./keel-lite serve --project <dir> --config ~/.keel/config.toml
-          Update: chmod +x keel && ./keel update     (SHA-256 verified; no signing required)
+          Update: chmod +x keel && ./keel update     (stays on the same variant; SHA-256 verified)
 
           Nothing is code-signed as a binary; macOS may quarantine the download. The
           installed .app is ad-hoc signed locally. SHA256SUMS.txt has every asset."

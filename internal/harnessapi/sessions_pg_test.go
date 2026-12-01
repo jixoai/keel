@@ -244,7 +244,7 @@ func TestPGSessionListerTitlesFromFirstUserMessage(t *testing.T) {
 
 	// createdAt is the session's creation time, and every row carries one.
 	var createdAt time.Time
-	if err := st.Pool().QueryRow(ctx,
+	if err := st.PoolForTest().QueryRow(ctx,
 		`SELECT created_at FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
 		tenantID, titledSessionID).Scan(&createdAt); err != nil {
 		t.Fatal(err)

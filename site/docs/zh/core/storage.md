@@ -107,7 +107,7 @@ Range 与缩略图的 HTTP 面见[文件](/zh/core/files)。
 
 **不引入专用存储引擎**。调研结论很明确：Haystack/SeaweedFS/LMDB/bbolt/Badger 的 RSS ≈ 数据量，或
 每读一次占 4MB 缓冲，在 1GbE 下没有收益；本地 CAS + 页缓存 + PG 元数据就是上限
-（`docs/ARCHITECTURE.md:152`）。完整权衡研究见 `docs/BLOB-STORAGE-RESEARCH.md`。
+（`docs/ARCHITECTURE.md:153`）。完整权衡研究见 `docs/BLOB-STORAGE-RESEARCH.md`。
 
 ## 3. 准入：分池，不排队
 

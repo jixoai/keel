@@ -93,7 +93,7 @@ func newIdentityEnv(t *testing.T) *identityEnv {
 	// HasSuperAdmin is deployment-global: clear the flag at teardown so another
 	// package's bootstrap test does not inherit this fixture's super admin.
 	t.Cleanup(func() {
-		_, _ = st.Pool().Exec(context.Background(),
+		_, _ = st.PoolForTest().Exec(context.Background(),
 			`UPDATE accounts SET is_super_admin = false WHERE tenant_id = $1`, tenant)
 	})
 	if err := st.CreateTenant(ctx, tenant, "a41-"+tenant.String()[:8]); err != nil {

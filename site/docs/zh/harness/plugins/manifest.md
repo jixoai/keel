@@ -93,7 +93,7 @@ source: { type: builtin | local | git | npm, path?, url?, ref?, package? }
 不属于单字段、但同属一份契约的规则：
 
 - **清单非法 → 带字段级原因拒绝**；插件目录不被采用，行也不落库
-  （`internal/pluginpkg/manifest.go:653`）；
+  （`internal/pluginpkg/manifest.go:859`）；
 - **版本门**——`engines.keel` 不匹配时安装与启用都被拒，并明示支持区间
   （`internal/harnessext/plugin_manager_ops.go:577`、`:687`）；
 - **内容 hash**——安装校验清单、版本门与包内容树，然后拷贝包并记录内容树的 SHA-256

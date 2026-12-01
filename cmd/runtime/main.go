@@ -147,7 +147,9 @@ func main() {
 		if st.Backend() != store.BackendPostgres {
 			return nil
 		}
-		return st.Pool().Stat()
+		// The store exposes the pgx stats projection without handing out the
+		// driver-specific pool.
+		return st.PoolStats()
 	})
 	// The MCP metric families are fixed at boot whether or not servers are
 	// configured (P4.7): a scrape always sees the same series set.

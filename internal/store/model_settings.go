@@ -60,6 +60,9 @@ func (e *ModelSettingsConflictError) Unwrap() error { return ErrModelSettingsCon
 // A tenant with no settings at all is not an error: the settings are keyed by
 // the tenant the session names, independent of the tenants row.
 func (s *Store) GetModelSettings(ctx context.Context, tenantID uuid.UUID) (json.RawMessage, int64, time.Time, bool, error) {
+	if s.sqlite != nil {
+		return s.sqlite.getModelSettings(ctx, tenantID)
+	}
 	var (
 		raw       []byte
 		revision  int64
@@ -104,6 +107,9 @@ func (s *Store) GetModelSettings(ctx context.Context, tenantID uuid.UUID) (json.
 func (s *Store) SetModelSettings(ctx context.Context, tenantID uuid.UUID, expectedRevision int64, document json.RawMessage) (int64, error) {
 	if len(document) == 0 || !json.Valid(document) {
 		return 0, fmt.Errorf("store: model settings document is not valid JSON")
+	}
+	if s.sqlite != nil {
+		return s.sqlite.setModelSettings(ctx, tenantID, expectedRevision, document)
 	}
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -150,6 +156,9 @@ func (s *Store) SetModelSettings(ctx context.Context, tenantID uuid.UUID, expect
 // A tenant with no override is refused with ErrNoModelSettings (the caller may
 // answer idempotently); expectedRevision guards exactly like SetModelSettings.
 func (s *Store) DeleteModelSettings(ctx context.Context, tenantID uuid.UUID, expectedRevision int64) (int64, error) {
+	if s.sqlite != nil {
+		return s.sqlite.deleteModelSettings(ctx, tenantID, expectedRevision)
+	}
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("store: delete model settings begin: %w", err)

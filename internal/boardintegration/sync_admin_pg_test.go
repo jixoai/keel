@@ -131,7 +131,7 @@ func TestSyncEntryAdminRoutes(t *testing.T) {
 		t.Fatalf("credential status leaked a value: %s", statusResp.body)
 	}
 	// Corrupt the ciphertext: the status must be invalid, not configured.
-	if _, err := env.st.Pool().Exec(ctx,
+	if _, err := env.st.PoolForTest().Exec(ctx,
 		`UPDATE tenant_secrets SET ciphertext = '\x00'::bytea WHERE tenant_id = $1 AND name = 'SLACK_SIGNING'`,
 		env.tenant); err != nil {
 		t.Fatalf("corrupt secret: %v", err)

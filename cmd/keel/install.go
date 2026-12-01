@@ -134,8 +134,8 @@ func installMacApp(dir string, noOpen, force bool, stdout, stderr io.Writer) int
 		fmt.Fprintf(stderr, "keel install: %s exists; pass --force to replace it\n", app)
 		return 1
 	}
-	if !hasEmbeddedPG() {
-		fmt.Fprintln(stderr, "keel install: this build has no bundled assets; download the self-contained release")
+	if !hasInstallableAssets() {
+		fmt.Fprintf(stderr, "keel install: the %s build has no installable PostgreSQL + web assets; download keel (small, fetches PostgreSQL on first run) or keel-full (self-contained); keel-lite has no PostgreSQL\n", currentRuntimeVariant())
 		return 1
 	}
 	runtimeDir, err := ensureRuntime(stderr)
@@ -147,14 +147,16 @@ func installMacApp(dir string, noOpen, force bool, stdout, stderr io.Writer) int
 		fmt.Fprintf(stderr, "keel install: %v\n", err)
 		return 1
 	}
-	if force {
-		if err := os.RemoveAll(app); err != nil {
-			fmt.Fprintf(stderr, "keel install: %v\n", err)
-			return 1
-		}
-	}
-	macOS := filepath.Join(app, "Contents", "MacOS")
-	resources := filepath.Join(app, "Contents", "Resources")
+	// Stage a complete bundle first. Removing the old app before reading the
+	// running executable or its Resources destroys the very source `--force`
+	// is supposed to replace.
+	staging := fmt.Sprintf("%s.new-%d", app, os.Getpid())
+	backup := fmt.Sprintf("%s.old-%d", app, os.Getpid())
+	_ = os.RemoveAll(staging)
+	_ = os.RemoveAll(backup)
+	defer os.RemoveAll(staging)
+	macOS := filepath.Join(staging, "Contents", "MacOS")
+	resources := filepath.Join(staging, "Contents", "Resources")
 	for _, path := range []string{macOS, resources} {
 		if err := os.MkdirAll(path, 0o755); err != nil {
 			fmt.Fprintf(stderr, "keel install: %v\n", err)
@@ -187,11 +189,31 @@ func installMacApp(dir string, noOpen, force bool, stdout, stderr io.Writer) int
 	}
 	_ = copyFileIfExists(filepath.Join(runtimeDir, "icon.png"), filepath.Join(resources, "icon.png"))
 	_ = copyFileIfExists(filepath.Join(runtimeDir, "README.md"), filepath.Join(resources, "README.md"))
-	if err := os.WriteFile(filepath.Join(app, "Contents", "Info.plist"), []byte(infoPlist()), 0o644); err != nil {
+	if signature := runtimeSignature(); signature != "" {
+		if err := os.WriteFile(filepath.Join(resources, ".keel-runtime"), []byte(signature+"\n"), 0o600); err != nil {
+			fmt.Fprintf(stderr, "keel install: %v\n", err)
+			return 1
+		}
+	}
+	if err := os.WriteFile(filepath.Join(staging, "Contents", "Info.plist"), []byte(infoPlist()), 0o644); err != nil {
 		fmt.Fprintf(stderr, "keel install: %v\n", err)
 		return 1
 	}
-	signApp(app, stderr)
+	signApp(staging, stderr)
+	if _, err := os.Stat(app); err == nil {
+		if err := os.Rename(app, backup); err != nil {
+			fmt.Fprintf(stderr, "keel install: move old app aside: %v\n", err)
+			return 1
+		}
+	}
+	if err := os.Rename(staging, app); err != nil {
+		if _, statErr := os.Stat(backup); statErr == nil {
+			_ = os.Rename(backup, app)
+		}
+		fmt.Fprintf(stderr, "keel install: install app: %v\n", err)
+		return 1
+	}
+	_ = os.RemoveAll(backup)
 	// The source binary may carry the browser's download quarantine; the app is
 	// generated locally, so clear it before the first open.
 	_ = exec.Command("xattr", "-dr", "com.apple.quarantine", app).Run()
@@ -274,13 +296,8 @@ func installWindows(noOpen, force bool, stdout, stderr io.Writer) int {
 		return 1
 	}
 	if !same {
-		if !hasEmbeddedPG() {
-			fmt.Fprintln(stderr, "keel install: this build has no bundled assets; download the self-contained release")
-			return 1
-		}
-		runtimeDir, err := ensureRuntime(stderr)
-		if err != nil {
-			fmt.Fprintf(stderr, "keel install: %v\n", err)
+		if !hasInstallableAssets() {
+			fmt.Fprintf(stderr, "keel install: the %s build has no installable PostgreSQL + web assets; download keel (small, fetches PostgreSQL on first run) or keel-full (self-contained); keel-lite has no PostgreSQL\n", currentRuntimeVariant())
 			return 1
 		}
 		if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -291,10 +308,10 @@ func installWindows(noOpen, force bool, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stderr, "keel install: %v\n", err)
 			return 1
 		}
-		// The binary already embeds the runtime; the first `start` extracts it
-		// under %USERPROFILE%\.keel. Copying the PG tree here would duplicate
-		// 300 MB and hit Windows symlink privileges.
-		_ = copyFileIfExists(filepath.Join(runtimeDir, "README.md"), filepath.Join(dir, "README.md"))
+		// Do not extract PostgreSQL here: the first `start` downloads (thin) or
+		// extracts (full) under %USERPROFILE%\.keel. Copying the tree into the
+		// install directory would duplicate hundreds of megabytes.
+		_ = copyEmbeddedFile(embeddedReadme, filepath.Join(dir, "README.md"))
 	}
 	if err := registerWindowsScheme(target); err != nil {
 		fmt.Fprintf(stderr, "keel install: registry: %v\n", err)

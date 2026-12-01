@@ -69,11 +69,25 @@ func TestControlSchemaUpgradesFromV2ToV3(t *testing.T) {
 	if want := migrationChecksum(controlSpec.migrations[2]); checksum != want {
 		t.Fatalf("v3 checksum = %q, want %q", checksum, want)
 	}
+	var v4checksum string
+	if err := db.QueryRow(ctx,
+		`SELECT checksum FROM schema_migrations WHERE version = 4`).Scan(&v4checksum); err != nil {
+		t.Fatalf("read v4 checksum: %v", err)
+	}
+	if want := migrationChecksum(controlSpec.migrations[3]); v4checksum != want {
+		t.Fatalf("v4 checksum = %q, want %q", v4checksum, want)
+	}
+	for _, table := range []string{"plugins", "plugin_audit"} {
+		var count int
+		if err := db.QueryRow(ctx, `SELECT count(*) FROM `+table).Scan(&count); err != nil || count != 0 {
+			t.Fatalf("%s after migration = %d err=%v", table, count, err)
+		}
+	}
 	var version int64
 	if err := db.QueryRow(ctx, `SELECT max(version) FROM schema_migrations`).Scan(&version); err != nil {
 		t.Fatal(err)
 	}
-	if version != 3 {
-		t.Fatalf("control ledger version = %d, want 3", version)
+	if version != 4 {
+		t.Fatalf("control ledger version = %d, want 4", version)
 	}
 }

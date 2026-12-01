@@ -298,6 +298,10 @@ version = 1
 
 [project]
 roots = [".", "../shared-skills"]
+product = "lens"
+product_root = "../shared-product"
+data_backend = "layerfs"
+data_root = "../shared-product"
 
 [server]
 addr = "127.0.0.1:19001"
@@ -353,6 +357,12 @@ config = "./mcp.json"
 	if len(opts.ProjectRoots) != len(wantRoots) ||
 		opts.ProjectRoots[0] != wantRoots[0] || opts.ProjectRoots[1] != wantRoots[1] {
 		t.Fatalf("project roots = %v, want %v", opts.ProjectRoots, wantRoots)
+	}
+	if opts.ProjectProduct != "lens" || opts.ProjectProductRoot != filepath.Join(dir, "shared-product") {
+		t.Fatalf("project product = %q root=%q", opts.ProjectProduct, opts.ProjectProductRoot)
+	}
+	if opts.ProjectDataBackend != "layerfs" || opts.ProjectDataRoot != filepath.Join(dir, "shared-product") {
+		t.Fatalf("project data backend = %q root=%q", opts.ProjectDataBackend, opts.ProjectDataRoot)
 	}
 }
 
@@ -663,10 +673,9 @@ func TestChildProjectRunnerRestartAndLog(t *testing.T) {
 	}
 }
 
-func TestServeRejectsUnwiredPluginsAndMCPToken(t *testing.T) {
+func TestServeRejectsUnwiredPlugins(t *testing.T) {
 	cases := map[string]serveOptions{
-		"plugin":    {Plugins: []deploymentconfig.PluginConfig{{ID: "keel.board", Enabled: true}}},
-		"mcp-token": {MCPTokenEnv: "MCP_TOKEN"},
+		"plugin": {Plugins: []deploymentconfig.PluginConfig{{ID: "keel.board", Enabled: true}}},
 	}
 	for name, opts := range cases {
 		t.Run(name, func(t *testing.T) {

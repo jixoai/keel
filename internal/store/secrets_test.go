@@ -34,7 +34,7 @@ func TestTenantSecretEncryptedAtRest(t *testing.T) {
 	}
 
 	var sealed []byte
-	if err := st.Pool().QueryRow(ctx,
+	if err := st.PoolForTest().QueryRow(ctx,
 		`SELECT ciphertext FROM tenant_secrets WHERE tenant_id = $1 AND name = $2`,
 		tenant, "s2api").Scan(&sealed); err != nil {
 		t.Fatalf("read ciphertext: %v", err)
@@ -117,7 +117,7 @@ func TestTenantSecretEncryptedAtRest(t *testing.T) {
 
 	// A row that predates the preview column lists with an empty preview (the
 	// client renders "已保存"), never a NULL scan error.
-	if _, err := st.Pool().Exec(ctx,
+	if _, err := st.PoolForTest().Exec(ctx,
 		`UPDATE tenant_secrets SET preview = NULL WHERE tenant_id = $1 AND name = $2`,
 		tenant, "s2api"); err != nil {
 		t.Fatalf("clear preview: %v", err)

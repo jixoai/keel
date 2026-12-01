@@ -306,8 +306,9 @@ func SQLState(err error) string {
 }
 
 // Pool returns the pgx pool behind db, and false when db is another adapter.
-// PostgreSQL-only escape hatch used by Store.Pool() and the legacy callers it
-// serves; Phase 2 removes those callers.
+// PostgreSQL-only unwrap used by Store.PoolForTest (test fixtures) and by the
+// store-owned PoolStats/ListenNotifications seams; production code never hands
+// the pool to a caller.
 func UnwrapPool(db storage.DB) (*pgxpool.Pool, bool) {
 	pg, ok := db.(*DB)
 	if !ok || pg == nil || pg.pool == nil {

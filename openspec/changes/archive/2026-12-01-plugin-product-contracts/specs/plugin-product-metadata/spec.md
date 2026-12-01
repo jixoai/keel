@@ -1,5 +1,9 @@
 # plugin-product-metadata Specification
 
+## Purpose
+
+Defines the opaque, namespaced metadata a product may attach to a plugin manifest and read back verbatim from the plugin API without Keel interpreting product semantics.
+
 ## ADDED Requirements
 
 ### Requirement: Plugin packages carry namespaced product metadata

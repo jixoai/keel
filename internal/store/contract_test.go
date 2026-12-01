@@ -35,15 +35,19 @@ func TestMCPOAuthRefreshLockRefusesNonLeaseBackend(t *testing.T) {
 	}
 }
 
-// TestAcquireRefusesNonPostgresBackend pins the escape hatch's typed refusal:
-// a store without a pgx pool returns ErrUnsupported instead of panicking in a
-// nil dereference.
-func TestAcquireRefusesNonPostgresBackend(t *testing.T) {
+// TestPoolSeamsRefuseNonPostgresBackend pins the typed refusal of the remaining
+// PostgreSQL-only seams: a store without a pgx pool reports no stats and the
+// LISTEN loop fails with ErrUnsupported instead of panicking in a nil
+// dereference.
+func TestPoolSeamsRefuseNonPostgresBackend(t *testing.T) {
 	st := &Store{}
-	if pool := st.Pool(); pool != nil {
-		t.Fatalf("zero Store Pool() = %v, want nil", pool)
+	if pool := st.PoolForTest(); pool != nil {
+		t.Fatalf("zero Store PoolForTest() = %v, want nil", pool)
 	}
-	if _, err := st.Acquire(context.Background()); !errors.Is(err, ErrUnsupported) {
-		t.Fatalf("Acquire error = %v, want ErrUnsupported", err)
+	if stats := st.PoolStats(); stats != nil {
+		t.Fatalf("zero Store PoolStats() = %v, want nil", stats)
+	}
+	if err := st.ListenNotifications(context.Background(), "keel_events", func(string) {}); !errors.Is(err, ErrUnsupported) {
+		t.Fatalf("ListenNotifications error = %v, want ErrUnsupported", err)
 	}
 }

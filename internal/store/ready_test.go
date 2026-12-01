@@ -182,7 +182,7 @@ func TestClaimRunReportsExpiredLease(t *testing.T) {
 		}
 		makeOldest := func() {
 			t.Helper()
-			if _, err := st.Pool().Exec(ctx,
+			if _, err := st.PoolForTest().Exec(ctx,
 				`UPDATE runs SET updated_at = now() - interval '100 years'
 				 WHERE tenant_id = $1 AND session_id = $2`, tenant, session); err != nil {
 				t.Fatal(err)

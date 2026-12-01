@@ -41,7 +41,7 @@ The bundled set is twelve manifests embedded in the binary
 `keel.bot`, `keel.team-bot`, `keel.spill`, `keel.tasks`, `keel.shell`,
 `keel.approval`, `keel.notify`, `keel.creation`, `keel.example` and
 `keel.testkit`. All are enabled by default except `keel.testkit`, which is the
-E2E grant-filter fixture (`cmd/keel/serve.go:1752`). Bundled plugins can be
+E2E grant-filter fixture (`cmd/keel/serve.go:2751`). Bundled plugins can be
 disabled through the API but not uninstalled or updated from a package: their
 rows say `bundled: true` and the action is refused
 (`internal/harnessext/plugin_manager_ops.go:824`).

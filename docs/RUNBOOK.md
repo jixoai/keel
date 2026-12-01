@@ -43,22 +43,111 @@ GOMEMLIMIT=1610612736 /tmp/keel-runtime \
 - `-bandwidth` 是全局出站字节/秒（0=不限）；生产按链路 85–90% 设。
 - `-cas` 必须与上传目录一致，否则 >1MiB 的图读不出来。
 
-## Windows 实机验收（0.6.2 起）
+## 发布产物与首次运行（下一版起）
 
-发布资产是自包含 `keel.exe`（内嵌 PostgreSQL 18 + web）。Windows 11 x64 实机按以下顺序验收，
-证据保存命令输出与截图；`0.6.1` 修复了两个首启缺陷，`0.6.2` 修复了中文 `KEEL_HOME`（见末尾排障）。
+每个平台三个变体 + 一个 PostgreSQL 运行时资产；构建差异见 `cmd/keel/runtime_variant.go`：
+
+| 产物 | 构建标签 | PostgreSQL | macOS arm64 实测（二进制 / 归档） |
+|---|---|---|---|
+| `keel-<ver>-<os>-<arch>` | `keel_thin` | 首次 `start`/`install` 下载，SHA-256 校验 | 55 MB / 31.6 MB |
+| `keel-full-<ver>-<os>-<arch>` | `keel_pg_embedded` | 内嵌，可完全离线 | 123 MB / 100 MB |
+| `keel-lite-<ver>-<os>-<arch>` | `sqlite keel_board_sqlite keel_lite` | 无（从不内嵌、从不下载） | 59 MB / 33.5 MB |
+| `keel-pg-<pg-version>-<os>-<arch>.txz` | — | 精简版下载源 | — / 67.9 MB |
+
+- **精简默认版**：`keel start`/`install`（以及本地库启动）从同一 Release 取
+  `SHA256SUMS.txt` 与 `keel-pg-<pg-version>-<os>-<arch>.txz`，校验后流式写临时文件、
+  解到 `$KEEL_HOME/runtime/<version>/pg`，写 `.pg-ready` 标记；之后启动只读标记。
+  首次启动网络总量约 104 MB（31.6 MB 归档 + 67.9 MB 运行时）。已有 PG 树会直接复用。
+- **自包含版**：`keel-full` 解内嵌 PostgreSQL 副本，不访问网络；离线/受控内网用它。
+- **网页负载**：所有变体内嵌一个约 17.8 MB 的 `web.tar.gz`，启动时解到
+  `$KEEL_HOME/runtime/<version>/web`；不再内嵌未压缩的网页树。
+- **镜像**：`KEEL_DOWNLOAD_MIRROR`（别名 `KEEL_GH_PROXY`）接受前缀或含 `{url}` 的模板，
+  同时作用于运行时下载与 `keel update`；只有 GitHub host 会被改写，校验和与归档都走镜像。
+- **更新**：`keel update` 跟随当前运行变体（`keel` / `keel-full` / `keel-lite`）选同名
+  资产，不会把精简、自包含或 SQLite 安装换成别的变体。
+- **平台边界**：尺寸只在 macOS arm64 + PostgreSQL 18.7.0 实测；其他平台交叉构建，
+  Windows 实机验收仍待完成，不能把交叉编译绿灯当成 Windows 验收。
+- **v0.7.1 历史**：其平台归档同时含自包含 `keel`（角色等同 `keel-full`）与 `keel-lite`，
+  没有独立 `keel-full`/`keel-pg-*` 资产；三变体布局从下一版开始。
+
+## Lite（SQLite）构建（`keel-lite`）
+
+发布产物里的 `keel-lite` 是同一个 CLI 加 `-tags 'sqlite keel_board_sqlite keel_lite'`
+构建：SQLite 核心 + board 适配器 + 网页客户端，**不内嵌也不下载 PostgreSQL 运行时**。
+它用 `keel.toml` 选择 SQLite 项目，不需要 PostgreSQL 进程或 DSN：
+
+```toml
+version = 1
+
+[storage]
+backend = "sqlite"
+profile = "single"
+sqlite_control = "./data/control.db"
+sqlite_tenants = "./data/tenants"
+```
+
+```bash
+./keel-lite serve --project . --config ~/.keel/config.toml
+# 或多项目守护进程；isolate 项目同样享受监听器交接
+./keel-lite daemon --config ~/.keel/config.toml
+```
+
+- 控制库只有 `tenants`、路由目录、handoff 审计与迁移账本；每个租户一个文件在
+  `sqlite_tenants` 下，按需懒打开（默认 LRU 上限 16，busy handle 不会被驱逐）。
+- 默认 PostgreSQL 构建不链接 SQLite driver；`keel-lite-<version>-<os>-<arch>` 是
+  分发形态。
+- `keel-lite install` 按设计被拒绝（桌面应用需要 PostgreSQL 来源）；`keel-lite start`
+  也不是 SQLite 路径，SQLite 项目用 `serve`/`daemon`。
+- SQLite 数据与备份边界见 `docs/SQLITE.md`（每租户文件、WAL、在线 `.backup`）。
+
+## `keel daemon` 与监听器交接（0.7.1 起）
+
+`keel daemon --config ~/.keel/config.toml` 按全局配置启动每个 `[[projects]]`：
+
+```toml
+[daemon]
+restart = "on-failure"   # never | on-failure | always
+log_dir = "~/.keel/logs" # 每项目日志；空 = 继承 stdio
+
+[[projects]]
+root = "/srv/keel/one"   # 含 keel.toml 的项目目录
+isolate = true           # 受管子进程；省略/false = 进程内
+```
+
+- **监听器归 daemon 所有（`isolate = true`，Linux/macOS）**：daemon 只 bind 一次，
+  通过带随机 token 的 Unix control socket 用 SCM_RIGHTS 把 listening descriptor 交给
+  每个 child；child 崩溃/空闲重启不重新 bind、不丢端口。证据：child 被 `SIGKILL` 后
+  0.184–0.195s 再次 ready（首个退避 100ms，1s SLO；`keel-lite daemon` 同样验证）。
+- **Windows / 无 fd 传递平台 = bounded rebind**：daemon 返回 `rebind` 并关闭自己的
+  listener，successor 在 Acquire 超时窗口内重试 `net.Listen` 同一地址；窗口内新连接被
+  拒绝。这是文档化降级，不把「端口交接成功」写进证据。
+- `isolate` 省略或 `false` 的项目在 daemon 进程内运行，各自 bind 自己的
+  `server.addr`，不涉及 fd 传递。
+- 同一地址/同一存储身份的两个 project 在启动前被拒绝（`ErrDuplicateProjectTopology`）；
+  一个项目启动失败不影响其他项目；确定性配置错误（child exit 78）不重启，其余按
+  `restart` 策略做有上限的指数退避。
+
+## Windows 实机验收（v0.7.1 历史步骤；下一版复用）
+
+下一版默认 `keel.exe` 是精简版（内嵌 web，首次启动下载 PostgreSQL 运行时并校验
+SHA-256）；`keel-full.exe` 自包含 PostgreSQL，适合离线/内网。Windows 对这套 thin/full
+拆分的实机验收仍待完成——下面保留 v0.7.1 自包含归档的历史步骤，下一版复验时把归档/路径
+换成对应的 `keel`、`keel-full` 或 `keel-lite` 资产即可。`0.6.1` 修复了两个首启缺陷，
+`0.6.2` 修复了中文 `KEEL_HOME`（见末尾排障）。
 
 ```powershell
 # 1) 资产与版本
-Get-FileHash .\keel-0.6.2-windows-amd64.zip -Algorithm SHA256
+Get-FileHash .\keel-0.7.1-windows-amd64.zip -Algorithm SHA256
 Get-Content .\SHA256SUMS.txt | Select-String 'windows-amd64'
-Expand-Archive .\keel-0.6.2-windows-amd64.zip -DestinationPath .\keel-0.6.2 -Force
-.\keel-0.6.2\keel.exe version   # keel 0.6.2, go ... windows/amd64
+Expand-Archive .\keel-0.7.1-windows-amd64.zip -DestinationPath .\keel-0.7.1 -Force
+.\keel-0.7.1\keel.exe version   # keel 0.7.1, go ... windows/amd64
+# v0.7.1 的 keel-lite.exe 同在此目录；下一版分别来自 keel-full/keel-lite 归档
+.\keel-0.7.1\keel-lite.exe version
 
 # 2) 无参首启（等价双击）：首次会自动安装到 %LOCALAPPDATA%\Keel
 $env:KEEL_DSN = $null; $env:KEEL_HOME = $null
-Start-Process .\keel-0.6.2\keel.exe
-# 等 ready 200（首次会解压运行时）；serving 127.0.0.1:13750，PG 127.0.0.1:13741
+Start-Process .\keel-0.7.1\keel.exe
+# 等 ready 200（下一版 thin 首次会下载 PG 并解压运行时；离线验收改用 keel-full.exe）；serving 127.0.0.1:13750，PG 127.0.0.1:13741
 for ($i=0; $i -lt 120; $i++) {
   try { if ((Invoke-WebRequest http://127.0.0.1:13750/v1/ready -UseBasicParsing).StatusCode -eq 200) { break } } catch {}
   Start-Sleep -Seconds 1
@@ -69,24 +158,30 @@ Invoke-WebRequest http://127.0.0.1:13750/v1/capabilities -UseBasicParsing
 
 # 3) 隔离数据目录（不污染默认安装）；先停上一实例与本地 PG，13741/13750 必须空闲
 Stop-Process -Name keel -ErrorAction SilentlyContinue
-.\keel-0.6.2\keel.exe db stop
+.\keel-0.7.1\keel.exe db stop
 $env:KEEL_HOME = 'D:\Keel 验收 测试\home'
-Start-Process .\keel-0.6.2\keel.exe
+Start-Process .\keel-0.7.1\keel.exe
 
 # 4) 重启持久化：停进程 + keel db stop 后再启动，确认会话/看板任务仍在
 # 5) 看板：keel start 不启用 board；用 [modules.board] 的 keel.toml + keel serve --project
 Stop-Process -Name keel -ErrorAction SilentlyContinue
-.\keel-0.6.2\keel.exe db stop
+.\keel-0.7.1\keel.exe db stop
 $env:KEEL_ADMIN_KEY = '<local-test-key>'       # 仅本机测试；不要写入公开材料
 # 在项目目录写 keel.toml（[storage] + [modules.board] enabled=true/backend/schema），再：
-Start-Process .\keel-0.6.2\keel.exe -ArgumentList 'serve','--project','D:\Keel 验收 测试\project' 
+Start-Process .\keel-0.7.1\keel.exe -ArgumentList 'serve','--project','D:\Keel 验收 测试\project'
 # 等 ready 200（同 step 2），然后写 tenant 级 board.enabled
 $tenant = (Invoke-RestMethod http://127.0.0.1:13750/v1/auth/session).tenantId
 Invoke-RestMethod -Method Put -Headers @{Authorization="Bearer $env:KEEL_ADMIN_KEY"} `
   -ContentType application/json `
   -Body '{"board":{"enabled":true,"sync":{"enabled":true}}}' `
   "http://127.0.0.1:13750/v1/tenants/$tenant/config"
-# 6) 自更新：keel.exe update --check（不要覆盖唯一验收产物）
+
+# 6) lite（SQLite）冒烟：另写一个 [storage] backend=sqlite/sqlite_control/sqlite_tenants 的项目
+Stop-Process -Name keel -ErrorAction SilentlyContinue
+.\keel-0.7.1\keel-lite.exe serve --project 'D:\Keel 验收 测试\sqlite-project'
+# 等 ready 200；/v1/capabilities 报告 backend=sqlite，且任务管理器里没有 postgres 进程
+
+# 7) 自更新：keel.exe update --check（下一版会停留在当前变体；不要覆盖唯一验收产物）
 ```
 
 - Windows 无 code signing：浏览器下载的 zip 可能带 Mark-of-the-Web，SmartScreen 可能提示；
@@ -234,7 +329,8 @@ schema = "board"                  # postgres 必填；不能是 public/pg_catalo
   （`[modules.board] enabled = true`）；若要让 runtime 也提供 board，需要另一条接入 lane。keel 的
   默认二进制预算为 **4096 KiB**（board + sync/secrets 约 3.0 MiB；`cmd/runtime` 未新增依赖，
   仍受同一脚本的 4096 KiB 上限约束）。带 `keel_board_sqlite` 的构建不计入该默认预算，
-  作为独立 lite 产物管理（Phase 2 再定分发形态）。
+  并作为 `keel-lite-<version>-<os>-<arch>` 独立分发（SQLite 核心 + board 适配器，
+  不含 PostgreSQL 运行时；见 `docs/SQLITE.md`）。
 - 跨租户：HTTP 侧 tenant 只来自登录 principal（不读 header/path），A 租户读不到 B 的行；
   数据库侧见 `internal/boardintegration` 的 RLS 测试（restricted role + unset tenant）。
 
@@ -817,7 +913,7 @@ curl -s http://127.0.0.1:13740/metrics | head
 session 级只能**收窄** tenant 上限：不能开启 tenant 关闭的能力，不能超过
 `maxCheckpoints`/`ttlHours`/`keepRecentTokens` 上限，不能比 tenant 更早触发压缩。
 收窄由 `compaction.NarrowCheckpointPolicy` 计算并返回 `PolicyNarrowing`（仅字段名与
-原因，不含正文）；设置页面接线后可直接呈现。
+原因，不含正文）；设置页（`web/src/screens/settings-checkpoints.tsx`）已接线并直接呈现。
 
 ### 切点与失败
 
@@ -882,7 +978,8 @@ X-Tenant-ID: <tenant>
   夹到 tenant 值并在 `narrowed` 中说明；tenant 关闭的能力不能被 session 打开；
   tenant 设了绝对 `thresholdTokens` 时 session 不能回退到更早的窗口触发；
 - PUT `{}` 清除 override；负数返回 400；响应与日志都不含对话正文。
-- 当前只提供 API 与只读投影，设置页 UI 尚未接入（后续 change）。
+- 设置页 UI 已接线（`web/src/screens/settings-checkpoints.tsx`）：读取 GET 投影、
+  呈现 `narrowed` 收窄，并支持 PUT 覆盖与 `{}` 清除。
 
 MCP 工具指标当前**不暴露**：`internal/mcp` 尚无调用计数，注册空 family 只会产生
 没有样本的 `# HELP`/`# TYPE`。接入计数后按 `tool`/`status` 重新加入。

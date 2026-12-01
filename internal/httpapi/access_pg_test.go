@@ -133,7 +133,7 @@ func newAccessPGEnv(t *testing.T) *accessPGEnv {
 	ctx := context.Background()
 	env := &accessPGEnv{t: t, st: st, tenant: uuid.New(), other: uuid.New()}
 	t.Cleanup(func() {
-		_, _ = st.Pool().Exec(context.Background(),
+		_, _ = st.PoolForTest().Exec(context.Background(),
 			`UPDATE accounts SET is_super_admin = false WHERE tenant_id = ANY($1)`,
 			[]uuid.UUID{env.tenant, env.other})
 	})
@@ -542,7 +542,7 @@ func TestDirectGrantsOverBoundFailClosed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = env.st.Pool().Exec(context.Background(),
+	_, err = env.st.PoolForTest().Exec(context.Background(),
 		`INSERT INTO permission_grants
 		    (tenant_id, grant_id, subject_type, subject_id, permission_key, scope, granted_by)
 		 SELECT $1, gen_random_uuid(), 'account', $2,
@@ -705,20 +705,20 @@ func TestGrantAuditFailureReturnsError(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	if _, err := env.st.Pool().Exec(ctx, `
+	if _, err := env.st.PoolForTest().Exec(ctx, `
 		CREATE OR REPLACE FUNCTION a42a_fail_audit() RETURNS trigger AS $$
 		BEGIN RAISE EXCEPTION 'audit store is down'; END;
 		$$ LANGUAGE plpgsql`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := env.st.Pool().Exec(ctx, `
+	if _, err := env.st.PoolForTest().Exec(ctx, `
 		CREATE TRIGGER a42a_fail_audit BEFORE INSERT ON auth_events
 		FOR EACH ROW EXECUTE FUNCTION a42a_fail_audit()`); err != nil {
 		t.Fatal(err)
 	}
 	defer func() {
-		_, _ = env.st.Pool().Exec(context.Background(), `DROP TRIGGER IF EXISTS a42a_fail_audit ON auth_events`)
-		_, _ = env.st.Pool().Exec(context.Background(), `DROP FUNCTION IF EXISTS a42a_fail_audit()`)
+		_, _ = env.st.PoolForTest().Exec(context.Background(), `DROP TRIGGER IF EXISTS a42a_fail_audit ON auth_events`)
+		_, _ = env.st.PoolForTest().Exec(context.Background(), `DROP FUNCTION IF EXISTS a42a_fail_audit()`)
 	}()
 	status, body := env.do(http.MethodPost, "/v1/permission-groups/"+group.ID.String()+"/grants", env.super,
 		map[string]any{"key": access.KeySessionRead, "scope": string(access.ScopeTenant)})

@@ -13,7 +13,7 @@
 | R3 | storage-dialects 4.1-4.4 | same change | Finish: durable plugin actions, SQLite module surface, PG escape-hatch removal, final gates |
 | R4 | SQLite plugin inventory/audit persistence | `cmd/keel/serve.go` | P0 prerequisite for R1 lifecycle |
 | R5 | Static process plugins in the product graph | `[[plugins]]` still fail-closed | New `keel-plugin-runtime`; defer if no product carrier |
-| R6 | `[mcp].token_env` has no consumer | deployment config | Remove in alpha zero-compat, or define a default bearer |
+| R6 | `[mcp].token_env` has no consumer | deployment config | Removed in alpha zero-compat (no parsed-but-unused field) |
 | R7 | SQLite PG-only surfaces | `docs/SQLITE.md` | Implement or declare permanent 501 per surface |
 | R8 | Daemon hardening | isolate-only handoff; Windows child rebind | New `keel-daemon-hardening` |
 | R9 | Platform verification | Windows CI has no sqlite tags; Linux smoke absent | Real-machine lite+daemon matrix |
@@ -59,10 +59,11 @@ Persist plugin inventory and lifecycle audit on SQLite; restart keeps
 install/enable/disable/uninstall state. Required before metadata and dataRoot
 lifecycle claims on SQLite.
 
-### Lane D — MCP token
+### Lane D — MCP token (done)
 
-Remove `[mcp].token_env` (recommended, alpha zero-compat) or implement a
-defined default bearer that never overrides explicit MCP headers. No third state.
+`[mcp].token_env` and the unused `Secrets.MCPToken` field are removed. MCP auth
+stays in `mcp.json` headers/`env:` references; there is no parsed-but-unused
+config path. Strict TOML decoding now rejects the old key.
 
 ### Lane E — release/docs truth
 

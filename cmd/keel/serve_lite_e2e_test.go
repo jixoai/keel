@@ -312,11 +312,19 @@ func TestLiteServeCoreSQLiteE2E(t *testing.T) {
 	}
 
 	// PostgreSQL-only seams must not be advertised on the SQLite core, and the
-	// nil-seam routes answer 501.
+	// nil-seam routes answer 501. The plugin audit, MCP app contexts and stored
+	// model settings are tenant tables implemented on SQLite now (tenant schema
+	// v13); settings.secrets additionally requires KEEL_SECRET_KEY, which this
+	// test clears.
 	features := liteCapabilities(t, client, base)
-	for _, name := range []string{"session.search", "session.export", "settings.secrets", "commands.execute", "plugins.audit", "mcp.apps.context"} {
+	for _, name := range []string{"session.search", "session.export", "settings.secrets", "commands.execute"} {
 		if features[name] {
 			t.Fatalf("capability %q advertised on SQLite: %v", name, features)
+		}
+	}
+	for _, name := range []string{"settings.models", "plugins.audit", "mcp.apps.context"} {
+		if !features[name] {
+			t.Fatalf("capability %q missing on SQLite: %v", name, features)
 		}
 	}
 	status, body = liteDo(t, client, http.MethodGet, base+"/v1/sessions/search?q=lite", nil, "")
@@ -439,8 +447,8 @@ func TestLiteServeCoreSQLiteE2E(t *testing.T) {
 		t.Fatalf("reopen SQLite store: %v", err)
 	}
 	defer st.Close()
-	if st.Backend() != store.BackendSQLite || st.Pool() != nil {
-		t.Fatalf("store backend = %q pool=%v, want sqlite with no PostgreSQL pool", st.Backend(), st.Pool())
+	if st.Backend() != store.BackendSQLite || st.PoolForTest() != nil {
+		t.Fatalf("store backend = %q pool=%v, want sqlite with no PostgreSQL pool", st.Backend(), st.PoolForTest())
 	}
 	if err := st.CheckReady(context.Background()); err != nil {
 		t.Fatalf("sqlite readiness: %v", err)

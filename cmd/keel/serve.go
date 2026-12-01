@@ -64,6 +64,7 @@ import (
 	"github.com/jixoai/keel/internal/pluginstore/storeadapter"
 	"github.com/jixoai/keel/internal/provider"
 	"github.com/jixoai/keel/internal/quota"
+	"github.com/jixoai/keel/internal/selfupdate"
 	"github.com/jixoai/keel/internal/servicehost"
 	"github.com/jixoai/keel/internal/sessionbinding"
 	"github.com/jixoai/keel/internal/sessionpolicy"
@@ -114,6 +115,22 @@ type serveOptions struct {
 	// ProjectRoots is the resolved project root list. The first root is the
 	// project home; every root is also a read root for skill discovery.
 	ProjectRoots []string
+	// ProjectProduct is the product namespace that owns plugin file roots.
+	ProjectProduct string
+	// ProjectProductRoot is the resolved product base directory; empty uses
+	// <project home>/.keel/products/<product>.
+	ProjectProductRoot string
+	// ProjectDataBackend selects the project data-root backend: local (default),
+	// layerfs or remote.
+	ProjectDataBackend string
+	// ProjectDataRoot is the effective product base directory (data_root, or the
+	// legacy product_root).
+	ProjectDataRoot string
+	// ProjectDataRemoteURL is the remote project-root server (remote backend).
+	ProjectDataRemoteURL string
+	// ProjectDataRemoteToken is the env-resolved bearer token for the remote
+	// backend. It is never stored or logged.
+	ProjectDataRemoteToken string
 	// Listener is a test/embedding seam: a pre-bound listener replaces the
 	// net.Listen on Addr, so a caller can learn the real port without a
 	// bind-close-rebind race. The server still owns and closes it.
@@ -121,11 +138,16 @@ type serveOptions struct {
 	// Plugins is the static plugin list from the layered config. This build
 	// rejects any enabled plugin because static plugin wiring is not present.
 	Plugins []deploymentconfig.PluginConfig
-	// MCPTokenEnv is a secret reference this build does not consume.
-	MCPTokenEnv string
 	// OnReady is called once the project listener is bound and serving. A
 	// daemon reports the project Running only after this callback.
 	OnReady func()
+	// UpdatesEnabled mounts the local self-update settings surface. It is set
+	// by `keel start` and `keel serve`, never by the daemon (a supervised child
+	// must not replace and relaunch the daemon's binary behind it).
+	UpdatesEnabled bool
+	// Updates is the manager runServe builds for the local product. It is
+	// carried to newProductLayer; nil leaves /v1/settings/update at 501.
+	Updates *selfupdate.Manager
 	WebDir  string
 	CASDir  string
 	// OARJournalDir is the directory of the OAR record journals
@@ -370,9 +392,6 @@ func rejectUnimplementedServeConfig(opts serveOptions) error {
 		if plugin.Enabled {
 			enabled = append(enabled, "plugins["+plugin.ID+"]")
 		}
-	}
-	if opts.MCPTokenEnv != "" {
-		enabled = append(enabled, "mcp.token_env")
 	}
 	if len(enabled) == 0 {
 		return nil
@@ -795,7 +814,7 @@ func runServe(parent context.Context, opts serveOptions) error {
 	// be served at all (deleted secret, unset environment variable): a settings
 	// row must not be able to brick the next boot.
 	var overrideRevision int64
-	if opts.TenantID != uuid.Nil && backend == store.BackendPostgres {
+	if opts.TenantID != uuid.Nil {
 		document, revision, _, found, err := st.GetModelSettings(ctx, opts.TenantID)
 		if err != nil {
 			return fmt.Errorf("load stored model settings: %w", err)
@@ -805,11 +824,6 @@ func runServe(parent context.Context, opts serveOptions) error {
 			tenantCfg.Models = document
 			overrideRevision = revision
 		}
-	} else if opts.TenantID != uuid.Nil {
-		// The SQLite core graph has no model_settings ledger yet; the deployment
-		// document (KEEL_MODELS_CONFIG / the stored tenant config) stays the
-		// source, and the settings override routes answer 501 (nil store below).
-		log.Info("stored model settings override unavailable on this storage backend")
 	}
 	// The config.toml file is loaded once at startup and fails closed: an
 	// unreadable or invalid document stops the process instead of leaving a
@@ -1324,6 +1338,26 @@ func runServe(parent context.Context, opts serveOptions) error {
 		}
 	}
 
+	// Local self-update: only a local product may replace the binary it runs
+	// from. The manager serializes check/apply and its relaunch callback joins
+	// the serve drain below, so the helper starts the new binary after this
+	// process exits.
+	restartRequested := make(chan struct{}, 1)
+	if opts.UpdatesEnabled && opts.AuthMode.usesLocalAdmin() {
+		opts.Updates = selfupdate.NewManager(selfupdate.Options{
+			CurrentVersion:  version,
+			Home:            keelHome(),
+			AssetStem:       updateAssetStem,
+			RequestRelaunch: true,
+			RelaunchArgs:    os.Args[1:],
+			OnRelaunch: func() {
+				select {
+				case restartRequested <- struct{}{}:
+				default:
+				}
+			},
+		})
+	}
 	product, err := newProductLayer(ctx, st, kern, admissionEdge, placementGate, rt, hooks, runControl, partials, taskLog, opts, secretBox, secretReason,
 		accessBridge, mcpApps, mcpAppsSandboxOrigin, hostTheme, edge, uploadLimit, mcpMetrics, mrtr,
 		newManualCompactor(rt.Binding(), st, kern, log), sessionPolicies, boardSurface, log)
@@ -1374,6 +1408,11 @@ func runServe(parent context.Context, opts serveOptions) error {
 	if boardSurface != nil {
 		metricsExporter = boardSurface.Expo(metricsReg)
 	}
+	// MCP OAuth sign-in: enabled only when the deployment configured the secret
+	// key, an https callback URL and KEEL_ADMIN_KEY. Credentials persist through
+	// the tenant store on both dialects; absent configuration leaves the shared
+	// routes at their truthful 503 instead of pretending sign-in is available.
+	mcpOAuthConfig := serveMCPOAuth(st, opts.TenantID, mcpEntries, secretBox, rt.ReconnectMCP, log)
 	api := httpapi.New(httpapi.Config{
 		Store:     st,
 		Hub:       hub,
@@ -1386,6 +1425,8 @@ func runServe(parent context.Context, opts serveOptions) error {
 		Admitter:  stream.NewAdmitter(200, 400),
 		Limiter:   stream.NewLimiter(0),
 		Metrics:   streamMetrics,
+		// MCP OAuth sign-in endpoints: nil answers 503.
+		MCPOAuth: mcpOAuthConfig,
 		// The input path re-checks the tenant's stored bytes before accepting an
 		// attachment reference. The upload middleware already enforces the same
 		// ceiling; this seam keeps the two from disagreeing (a lowered quota).
@@ -1518,7 +1559,12 @@ func runServe(parent context.Context, opts serveOptions) error {
 		opts.OnReady()
 	}
 
-	<-ctx.Done()
+	select {
+	case <-ctx.Done():
+	case <-restartRequested:
+		log.Info("update installed; restarting after drain")
+		cancel()
+	}
 	// Drain: stop claiming immediately, wake SSE streams, give them a bounded
 	// window to close before shutting the listener down.
 	drainer.Begin()
@@ -1966,17 +2012,12 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 	supervisor = activeSupervisor(servicePlugins, supervisor)
 	opts.SuperagentWorkerTools.set(supervisor)
 
-	// The plugin inventory (`plugins`) is a PostgreSQL ledger in this slice. A
-	// SQLite deployment keeps the manager's inventory in memory: bundled
-	// plugins still load and the API still answers, but an installed/disabled
-	// state does not survive a restart. The plugin state/config/dependency rows
-	// used by the runtime remain on the tenant file.
-	var pluginPersistence harnessext.PluginPersistence
-	if st.Backend() == store.BackendPostgres {
-		pluginPersistence = st
-	} else {
-		log.Warn("plugin inventory and audit persistence are unavailable on this storage backend; plugin state is process-local and lifecycle audit rows are not recorded")
-	}
+	// The plugin inventory (`plugins`) and lifecycle audit are durable on both
+	// supported backends. PostgreSQL keeps them in the catalog schema; SQLite
+	// keeps them in the control file (control schema v4), so a lifecycle write
+	// never opens a tenant file and an installed/disabled state survives a
+	// restart. The plugin state/config/dependency rows remain on the tenant file.
+	pluginPersistence := harnessext.PluginPersistence(st)
 	surface, err := newPluginSurface(ctx, rt, pluginPersistence, opts, accessBridge, hooks, triggers, decisions, approvals, notifications, subagents, partials, taskLog, tenantSecretLookup(st, secretBox, opts.TenantID, log), log)
 	if err != nil {
 		return nil, err
@@ -1984,11 +2025,17 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 	// The callback listener is owned by the product layer now. Until the layer
 	// is built (and its close path registered), an error below must stop it.
 	callbackOwned := surface.callback
+	projectRootOwned := surface.projectRoot
 	defer func() {
 		if callbackOwned != nil {
 			closeCtx, cancel := context.WithTimeout(context.Background(), serveShutdownTimeout)
 			defer cancel()
 			callbackOwned.Close(closeCtx)
+		}
+		if projectRootOwned != nil {
+			closeCtx, cancel := context.WithTimeout(context.Background(), serveShutdownTimeout)
+			defer cancel()
+			projectRootOwned.Close(closeCtx)
 		}
 	}()
 	manager, toolIndex, plugins := surface.manager, surface.toolIndex, surface.runtime
@@ -2034,16 +2081,24 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 	if accessBridge == nil {
 		return nil, errors.New("access bridge is required")
 	}
-	// PostgreSQL-only product seams. A SQLite core leaves them nil so the
-	// capability document reports the truth and the handlers answer 503/501
-	// instead of running PostgreSQL SQL against the control file. The central
-	// harnessapi error mapping turns a stray store.ErrUnsupported into a 501.
+	// Dialect-specific product seams. The PostgreSQL-only ones (bounded
+	// transcript search/export, command invocations, subagent-link and
+	// external-session projections) stay nil on SQLite so the capability
+	// document reports the truth and the handlers answer 503/501 instead of
+	// running PostgreSQL SQL against the control file. The central harnessapi
+	// error mapping turns a stray store.ErrUnsupported into a 501.
 	pgBackend := st.Backend() == store.BackendPostgres
+	// Tenant secret storage needs the KEEL_SECRET_KEY-backed cipher, not a
+	// dialect: the same encrypted row API serves PostgreSQL and the SQLite
+	// tenant file.
 	var secretStore harnessapi.SecretStore
-	if pgBackend && secretBox != nil {
+	if secretBox != nil {
 		secretStore = tenantSecretSeam{store: st, box: secretBox}
 	}
-	// The bounded transcript reads (W12 session-query) are PostgreSQL-only.
+	// The bounded transcript reads (W12 session-query) and the command
+	// invocation state machine remain PostgreSQL-only. The plugin audit, MCP app
+	// audit/contexts, subagent links and external-session projection are
+	// tenant-table surfaces now implemented on both backends.
 	var (
 		sessionSearch   harnessapi.SessionSearcher
 		sessionExport   harnessapi.SessionExporter
@@ -2059,12 +2114,12 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 		sessionSearch = query
 		sessionExport = query
 		commandStore = st
-		pluginAudit = pluginAuditStore{store: st}
-		mcpAppAudit = st
-		mcpAppContexts = st
 		subagentLinks = collabSubagentLinks{store: st}
 		externalSession = st
 	}
+	pluginAudit = pluginAuditStore{store: st}
+	mcpAppAudit = st
+	mcpAppContexts = st
 	// A typed nil *superagent.Orchestrator in an interface would advertise the
 	// board as wired; keep the interface nil unless the supervisor's plugin is
 	// active (board published, Build succeeded, services provided).
@@ -2085,12 +2140,11 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 	} else {
 		log.Warn("identity module disabled: /v1/accounts, /v1/bots and the grant surface are not mounted")
 	}
-	// Stored model settings are a PostgreSQL ledger in this slice. A SQLite
-	// deployment serves the deployment document and answers 501 on the settings
-	// override routes (nil store), instead of handing a PostgreSQL query to the
-	// control file.
+	// The stored models override is a tenant table on both supported backends
+	// (tenant schema v13 on SQLite). The route is wired whenever a serving tenant
+	// exists; the runtime seam performs its own validation/apply.
 	var modelSettingsStore harnessapi.ModelSettingsStore
-	if st.Backend() == store.BackendPostgres {
+	if opts.TenantID != uuid.Nil {
 		modelSettingsStore = st
 	}
 	api := harnessapi.New(harnessapi.Config{
@@ -2253,7 +2307,10 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 		},
 		// The skill settings surface and the session-local completion sources:
 		// both read services the tools already use, never a second copy.
-		Skills:       opts.Skills,
+		Skills: opts.Skills,
+		// The local self-update state machine (nil on a multi-tenant or daemon
+		// deployment: /v1/settings/update answers 501).
+		Updates:      opts.Updates,
 		SessionFiles: opts.FileService,
 		SessionTasks: taskLog,
 		// Bounded transcript search/export (W12 `keel.session-query`). The
@@ -2345,6 +2402,7 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 		// after the supervised sidecars (and their in-flight calls) are gone.
 		// It closes through surface (never the ownership flag, which is cleared
 		// on the successful return below).
+		func(ctx context.Context) { surface.projectRoot.Close(ctx) },
 		func(ctx context.Context) { surface.callback.Close(ctx) },
 		func(ctx context.Context) { plugins.Close(ctx) },
 		func(context.Context) { triggers.Close() },
@@ -2422,6 +2480,9 @@ type pluginSurface struct {
 	// callback is the loopback verification listener; nil when trusted context
 	// is unarmed (no deployment secret/access bridge).
 	callback *pluginContextCallback
+	// projectRoot is the project file-root host and its sidecar guard; nil when
+	// the project configures no [project] product.
+	projectRoot *projectRootWiring
 }
 
 // trustedOptions unwraps the loader options from the wiring (nil when unarmed).
@@ -2573,6 +2634,30 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 			callbackOwned.Close(closeCtx)
 		}
 	}()
+	// Project file roots are opt-in per project: a project without a product
+	// namespace exposes no data root, and a plugin's DataRoot stays nil.
+	projectRoots, err := newProjectRootWiring(opts, log)
+	if err != nil {
+		return nil, err
+	}
+	projectRootOwned := projectRoots
+	defer func() {
+		if projectRootOwned != nil {
+			closeCtx, cancel := context.WithTimeout(context.Background(), serveShutdownTimeout)
+			defer cancel()
+			projectRootOwned.Close(closeCtx)
+		}
+	}()
+	var (
+		dataRootSource harnessext.DataRootSource
+		managerRoots   harnessext.ProjectRoots
+		sidecarRoots   harnessext.SidecarDataRootProvider
+	)
+	if projectRoots != nil {
+		dataRootSource = projectRoots.host
+		managerRoots = projectRoots.host
+		sidecarRoots = projectRoots.host
+	}
 	builtinFactories := map[string]func() *harnessext.Plugin{
 		harnessext.ExamplePluginID: func() *harnessext.Plugin {
 			return harnessext.NewExamplePlugin(harnessext.ExamplePluginOptions{
@@ -2662,7 +2747,7 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 		pluginManager.RecordAudit(ctx, harnessext.AuditContext{TenantID: &tenantID, Actor: "system:plugin-start"},
 			pluginID, version, action, result, detail)
 	}
-	plugins := newPluginRuntime(rt, toolIndex, hooks, triggers, decisions, subagents, partials, auditSink, log)
+	plugins := newPluginRuntime(rt, toolIndex, hooks, triggers, decisions, subagents, partials, dataRootSource, auditSink, log)
 	manager, err := harnessext.NewPluginManager(harnessext.ManagerOptions{
 		// Plugin install/state/audit is tenant-scoped (keel-creation). `keel serve`
 		// is a single-tenant process, so this is the one tenant and the only code
@@ -2684,6 +2769,7 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 				Logger:         log,
 				TrustedContext: trustedOptions(trusted),
 				HostEnv:        hostEnv,
+				DataRoots:      sidecarRoots,
 			}),
 		},
 		KeelVersion: version,
@@ -2692,6 +2778,7 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 		// tools receive, but only keys from the closed access registry exist:
 		// a plugin can never register a global key at runtime.
 		KnownPermissionKey: func(key string) bool { return access.ValidateKey(key) == nil },
+		ProjectRoots:       managerRoots,
 		// Telemetry lifecycle rows carry the exporter/signals/endpoint/sampling
 		// projection; header values and payloads never enter audit.
 		AuditDetail: func(pluginID string) map[string]any {
@@ -2731,10 +2818,11 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 	if err != nil {
 		return nil, fmt.Errorf("assemble plugins: %w", err)
 	}
-	surface := &pluginSurface{manager: manager, toolIndex: toolIndex, runtime: plugins, callback: callback}
-	// The product layer owns the listener from here; the deferred cleanup is
+	surface := &pluginSurface{manager: manager, toolIndex: toolIndex, runtime: plugins, callback: callback, projectRoot: projectRoots}
+	// The product layer owns the listeners from here; the deferred cleanup is
 	// for the error paths above.
 	callbackOwned = nil
+	projectRootOwned = nil
 	return surface, nil
 }
 
@@ -2750,13 +2838,14 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 //
 // The prompt sink is what makes a plugin's PromptSections reach the model:
 // RuntimeOptions.Prompt is the runtime's seam, and this is its wiring.
-func newPluginRuntime(rt *servicehost.Runtime, toolIndex *productToolIndex, hooks *harnessext.HookBus, triggers *harnessext.TriggerEngine, decisions *harnessext.DecisionBroker, subagents *harnessext.SubagentRunner, partials *harnessext.PartialHub, audit func(ctx context.Context, pluginID, version, action, result string, detail map[string]any), log *slog.Logger) *harnessext.Runtime {
+func newPluginRuntime(rt *servicehost.Runtime, toolIndex *productToolIndex, hooks *harnessext.HookBus, triggers *harnessext.TriggerEngine, decisions *harnessext.DecisionBroker, subagents *harnessext.SubagentRunner, partials *harnessext.PartialHub, dataRoots harnessext.DataRootSource, audit func(ctx context.Context, pluginID, version, action, result string, detail map[string]any), log *slog.Logger) *harnessext.Runtime {
 	return harnessext.NewRuntime(harnessext.RuntimeOptions{
 		Hooks:     hooks,
 		Triggers:  triggers,
 		Decisions: decisions,
 		Subagents: subagents,
 		Partials:  partials,
+		DataRoots: dataRoots,
 		// The telemetry hub is the same process object the run path uses; a
 		// plugin registering an exporter later is exactly the late-registration
 		// seam the hub exists for.

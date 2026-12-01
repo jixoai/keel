@@ -314,7 +314,7 @@ func TestEdgeCommitKeepsAPlacementQueuedRunQueued(t *testing.T) {
 				h.mem.sessions[scope].run = &memRun{status: RunStatusQueued}
 				h.mem.mu.Unlock()
 			} else {
-				if _, err := h.st.Pool().Exec(ctx,
+				if _, err := h.st.PoolForTest().Exec(ctx,
 					`INSERT INTO runs (tenant_id, session_id, status, queue_seq)
 					 VALUES ($1, $2, 'queued', nextval('runs_queue_seq'))`,
 					scope.TenantID, scope.SessionID); err != nil {

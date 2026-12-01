@@ -63,7 +63,7 @@ func openIsolatedPGStore(t *testing.T) *Store {
 
 func pgRunExec(t *testing.T, st *Store, statement string, args ...any) {
 	t.Helper()
-	if _, err := st.Pool().Exec(context.Background(), statement, args...); err != nil {
+	if _, err := st.PoolForTest().Exec(context.Background(), statement, args...); err != nil {
 		t.Fatalf("exec %q: %v", statement, err)
 	}
 }
@@ -71,7 +71,7 @@ func pgRunExec(t *testing.T, st *Store, statement string, args ...any) {
 func pgRunInt(t *testing.T, st *Store, statement string, args ...any) int64 {
 	t.Helper()
 	var n int64
-	if err := st.Pool().QueryRow(context.Background(), statement, args...).Scan(&n); err != nil {
+	if err := st.PoolForTest().QueryRow(context.Background(), statement, args...).Scan(&n); err != nil {
 		t.Fatalf("query %q: %v", statement, err)
 	}
 	return n
@@ -80,7 +80,7 @@ func pgRunInt(t *testing.T, st *Store, statement string, args ...any) int64 {
 func pgRunString(t *testing.T, st *Store, statement string, args ...any) string {
 	t.Helper()
 	var s string
-	if err := st.Pool().QueryRow(context.Background(), statement, args...).Scan(&s); err != nil {
+	if err := st.PoolForTest().QueryRow(context.Background(), statement, args...).Scan(&s); err != nil {
 		t.Fatalf("query %q: %v", statement, err)
 	}
 	return s
@@ -89,7 +89,7 @@ func pgRunString(t *testing.T, st *Store, statement string, args ...any) string 
 func pgRunTime(t *testing.T, st *Store, statement string, args ...any) time.Time {
 	t.Helper()
 	var at time.Time
-	if err := st.Pool().QueryRow(context.Background(), statement, args...).Scan(&at); err != nil {
+	if err := st.PoolForTest().QueryRow(context.Background(), statement, args...).Scan(&at); err != nil {
 		t.Fatalf("query %q: %v", statement, err)
 	}
 	return at

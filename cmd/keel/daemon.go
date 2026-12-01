@@ -856,6 +856,13 @@ func runDaemonCmd(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "keel daemon: %v\n", err)
 		return 1
 	}
+	// Release binaries embed the web client; extract it once for daemon-served
+	// projects without triggering a PostgreSQL download (they use their
+	// configured DSNs).
+	if _, err := ensureWebRuntime(stderr); err != nil {
+		fmt.Fprintf(stderr, "keel daemon: web runtime: %v\n", err)
+		return 1
+	}
 	log := slog.New(logsafe.New(slog.NewJSONHandler(stdout, &slog.HandlerOptions{Level: slog.LevelInfo})))
 	global, err := deploymentconfig.LoadGlobal(*configPath, deploymentconfig.WithEnv(os.LookupEnv))
 	if err != nil {

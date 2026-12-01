@@ -88,6 +88,9 @@ export const CAPABILITIES: CapabilitySpec[] = [
   spec("profile.manage", "管理身份档案", "high", TENANT_SCOPES),
   // Application discovery.
   spec("app.read", "查看应用能力", "normal", TENANT_SCOPES),
+  // Local self-update (Settings → About → 更新).
+  spec("update.read", "查看更新状态", "normal", TENANT_SCOPES),
+  spec("update.manage", "安装更新与修改更新设置", "critical", TENANT_SCOPES),
   // Files.
   spec("file.read", "读取文件", "normal", TENANT_SCOPES),
   spec("file.write", "写入文件", "high", TENANT_SCOPES),

@@ -26,7 +26,7 @@ func TestRequeueRunResumesOnlyInterruptedRuns(t *testing.T) {
 
 	// A failed run is resumable; the attempt budget restarts because an explicit
 	// resume is a new operator decision.
-	if _, err := st.Pool().Exec(ctx, `
+	if _, err := st.PoolForTest().Exec(ctx, `
 		UPDATE runs SET status = 'failed', attempts = 5, pending_input = false,
 		                last_error = 'provider exhausted', lease_until = NULL
 		 WHERE tenant_id = $1 AND session_id = $2`, tenant, session); err != nil {
@@ -42,7 +42,7 @@ func TestRequeueRunResumesOnlyInterruptedRuns(t *testing.T) {
 		pendingInput bool
 		lastError    string
 	)
-	if err := st.Pool().QueryRow(ctx, `
+	if err := st.PoolForTest().QueryRow(ctx, `
 		SELECT status, attempts, pending_input, COALESCE(last_error, '')
 		  FROM runs WHERE tenant_id = $1 AND session_id = $2`, tenant, session).Scan(
 		&status, &attempts, &pendingInput, &lastError); err != nil {
@@ -53,7 +53,7 @@ func TestRequeueRunResumesOnlyInterruptedRuns(t *testing.T) {
 	}
 
 	// A live attempt wins: resume must not create a second attempt.
-	if _, err := st.Pool().Exec(ctx, `
+	if _, err := st.PoolForTest().Exec(ctx, `
 		UPDATE runs SET status = 'running', attempts = 1,
 		                lease_until = now() + interval '1 minute'
 		 WHERE tenant_id = $1 AND session_id = $2`, tenant, session); err != nil {
@@ -64,7 +64,7 @@ func TestRequeueRunResumesOnlyInterruptedRuns(t *testing.T) {
 	}
 
 	// A completed run is terminal.
-	if _, err := st.Pool().Exec(ctx, `
+	if _, err := st.PoolForTest().Exec(ctx, `
 		UPDATE runs SET status = 'done', lease_until = NULL
 		 WHERE tenant_id = $1 AND session_id = $2`, tenant, session); err != nil {
 		t.Fatal(err)
@@ -74,7 +74,7 @@ func TestRequeueRunResumesOnlyInterruptedRuns(t *testing.T) {
 	}
 
 	// A lease-expired running row is a crashed attempt: requeue it.
-	if _, err := st.Pool().Exec(ctx, `
+	if _, err := st.PoolForTest().Exec(ctx, `
 		UPDATE runs SET status = 'running', lease_until = now() - interval '1 minute'
 		 WHERE tenant_id = $1 AND session_id = $2`, tenant, session); err != nil {
 		t.Fatal(err)

@@ -168,6 +168,9 @@ func (s *Store) LoadMCPOAuthCredentials(ctx context.Context, tenantID uuid.UUID,
 	if box == nil {
 		return MCPOAuthCredentials{}, ErrSecretKeyMissing
 	}
+	if s.sqlite != nil {
+		return s.sqlite.loadMCPOAuthCredentials(ctx, tenantID, server, box)
+	}
 	var row MCPOAuthCredentials
 	var sealed []byte
 	err := s.pool.QueryRow(ctx,
@@ -196,6 +199,9 @@ func (s *Store) SaveMCPOAuthCredentials(ctx context.Context, credentials MCPOAut
 	if credentials.Server == "" {
 		return errors.New("store: MCP OAuth server name is required")
 	}
+	if s.sqlite != nil {
+		return s.sqlite.saveMCPOAuthCredentials(ctx, credentials, box)
+	}
 	sealed, err := box.Seal(credentials.Payload, MCPOAuthAAD(credentials.TenantID, credentials.Server))
 	if err != nil {
 		return err
@@ -220,6 +226,9 @@ func (s *Store) SaveMCPOAuthCredentials(ctx context.Context, credentials MCPOAut
 
 // DeleteMCPOAuthCredentials drops one server's credentials (sign-out).
 func (s *Store) DeleteMCPOAuthCredentials(ctx context.Context, tenantID uuid.UUID, server string) error {
+	if s.sqlite != nil {
+		return s.sqlite.deleteMCPOAuthCredentials(ctx, tenantID, server)
+	}
 	if _, err := s.pool.Exec(ctx,
 		`DELETE FROM mcp_oauth_credentials WHERE tenant_id = $1 AND server = $2`,
 		tenantID, server); err != nil {
@@ -262,6 +271,9 @@ type MCPOAuthPending struct {
 func (s *Store) StartMCPOAuthPending(ctx context.Context, pending MCPOAuthPending) error {
 	if pending.State == "" || pending.CodeVerifier == "" || pending.RedirectURL == "" {
 		return errors.New("store: MCP OAuth pending needs state, verifier, and redirect URI")
+	}
+	if s.sqlite != nil {
+		return s.sqlite.startMCPOAuthPending(ctx, pending)
 	}
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -310,6 +322,9 @@ const pendingColumns = `tenant_id, server, state, code_verifier, redirect_uri,
 
 // GetMCPOAuthPending reads one pending step, consumed or not.
 func (s *Store) GetMCPOAuthPending(ctx context.Context, tenantID uuid.UUID, server, state string) (MCPOAuthPending, error) {
+	if s.sqlite != nil {
+		return s.sqlite.getMCPOAuthPending(ctx, tenantID, server, state)
+	}
 	pending, err := scanPending(s.pool.QueryRow(ctx,
 		`SELECT `+pendingColumns+` FROM mcp_oauth_pending
 		 WHERE tenant_id = $1 AND server = $2 AND state = $3`, tenantID, server, state))
@@ -325,6 +340,9 @@ func (s *Store) GetMCPOAuthPending(ctx context.Context, tenantID uuid.UUID, serv
 // FindMCPOAuthPendingByState finds a pending step by its unguessable state. The
 // browser callback route has no tenant header, so state is the capability.
 func (s *Store) FindMCPOAuthPendingByState(ctx context.Context, state string) (MCPOAuthPending, error) {
+	if s.sqlite != nil {
+		return s.sqlite.findMCPOAuthPendingByState(ctx, state)
+	}
 	pending, err := scanPending(s.pool.QueryRow(ctx,
 		`SELECT `+pendingColumns+` FROM mcp_oauth_pending WHERE state = $1`, state))
 	if err != nil {
@@ -341,6 +359,9 @@ func (s *Store) FindMCPOAuthPendingByState(ctx context.Context, state string) (M
 // ErrMCPOAuthNotFound. Consume before exchanging the code so only one caller
 // can spend it.
 func (s *Store) ConsumeMCPOAuthPending(ctx context.Context, tenantID uuid.UUID, server, state string) (MCPOAuthPending, error) {
+	if s.sqlite != nil {
+		return s.sqlite.consumeMCPOAuthPending(ctx, tenantID, server, state)
+	}
 	pending, err := scanPending(s.pool.QueryRow(ctx,
 		`UPDATE mcp_oauth_pending SET consumed_at = now()
 		 WHERE tenant_id = $1 AND server = $2 AND state = $3 AND consumed_at IS NULL
@@ -367,6 +388,9 @@ func (s *Store) PruneMCPOAuthPending(ctx context.Context, before time.Time) (int
 	if before.IsZero() {
 		before = time.Now()
 	}
+	if s.sqlite != nil {
+		return s.sqlite.pruneMCPOAuthPending(ctx, before)
+	}
 	tag, err := s.pool.Exec(ctx,
 		`DELETE FROM mcp_oauth_pending
 		 WHERE (consumed_at IS NOT NULL AND consumed_at <= $1) OR expires_at <= $1`, before)
@@ -390,6 +414,13 @@ func (s *Store) WithMCPOAuthRefreshLock(ctx context.Context, tenantID uuid.UUID,
 	}
 	if wait <= 0 {
 		wait = 30 * time.Second
+	}
+	if s.sqlite != nil {
+		// SQLite is embedded and single-process; the refresh lock is an in-process
+		// FIFO keyed by (tenant, server). Cross-process exclusivity is not claimed
+		// (CrossProcessLeases stays false), and a second process on the same files
+		// is outside the supported profile.
+		return s.sqlite.withMCPOAuthRefreshLock(ctx, tenantID, server, wait, fn)
 	}
 	if s.lockPool == nil {
 		return fmt.Errorf("%w: MCP OAuth refresh lock requires a lease-capable backend", ErrUnsupported)

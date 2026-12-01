@@ -110,7 +110,7 @@ func TestNativeEdgeCommitSerializesWithPromotion(t *testing.T) {
 	}
 
 	// The promotion wins the race and holds the session row lock until commit.
-	tx, err := h.st.Pool().Begin(ctx)
+	tx, err := h.st.PoolForTest().Begin(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}

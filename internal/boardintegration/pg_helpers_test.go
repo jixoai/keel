@@ -197,7 +197,7 @@ func newTestEnvBefore(t *testing.T, mutate func(*Options), before func(*testEnv)
 		surface.Close()
 		dropCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		_, _ = st.Pool().Exec(dropCtx, "DROP SCHEMA IF EXISTS "+quoteIdent(env.schema)+" CASCADE")
+		_, _ = st.PoolForTest().Exec(dropCtx, "DROP SCHEMA IF EXISTS "+quoteIdent(env.schema)+" CASCADE")
 	})
 	return env
 }

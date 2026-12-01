@@ -18,14 +18,14 @@ func cleanupSessionBindingTenant(t *testing.T, st *Store, tenants ...uuid.UUID) 
 	t.Cleanup(func() {
 		ctx := context.Background()
 		for _, tenant := range tenants {
-			_, _ = st.Pool().Exec(ctx, `DELETE FROM events WHERE tenant_id = $1`, tenant)
-			_, _ = st.Pool().Exec(ctx, `DELETE FROM sessions WHERE tenant_id = $1`, tenant)
-			_, _ = st.Pool().Exec(ctx, `DELETE FROM team_bots WHERE tenant_id = $1`, tenant)
-			_, _ = st.Pool().Exec(ctx, `DELETE FROM bots WHERE tenant_id = $1`, tenant)
-			_, _ = st.Pool().Exec(ctx, `DELETE FROM profiles WHERE tenant_id = $1`, tenant)
-			_, _ = st.Pool().Exec(ctx, `DELETE FROM roles WHERE tenant_id = $1`, tenant)
-			_, _ = st.Pool().Exec(ctx, `DELETE FROM accounts WHERE tenant_id = $1`, tenant)
-			_, _ = st.Pool().Exec(ctx, `DELETE FROM tenants WHERE tenant_id = $1`, tenant)
+			_, _ = st.PoolForTest().Exec(ctx, `DELETE FROM events WHERE tenant_id = $1`, tenant)
+			_, _ = st.PoolForTest().Exec(ctx, `DELETE FROM sessions WHERE tenant_id = $1`, tenant)
+			_, _ = st.PoolForTest().Exec(ctx, `DELETE FROM team_bots WHERE tenant_id = $1`, tenant)
+			_, _ = st.PoolForTest().Exec(ctx, `DELETE FROM bots WHERE tenant_id = $1`, tenant)
+			_, _ = st.PoolForTest().Exec(ctx, `DELETE FROM profiles WHERE tenant_id = $1`, tenant)
+			_, _ = st.PoolForTest().Exec(ctx, `DELETE FROM roles WHERE tenant_id = $1`, tenant)
+			_, _ = st.PoolForTest().Exec(ctx, `DELETE FROM accounts WHERE tenant_id = $1`, tenant)
+			_, _ = st.PoolForTest().Exec(ctx, `DELETE FROM tenants WHERE tenant_id = $1`, tenant)
 		}
 	})
 }
@@ -39,7 +39,7 @@ func TestSessionBindingSchemaDropsLegacyColumns(t *testing.T) {
 
 	for _, column := range []string{"bound_agent_id", "bound_team_id", "bound_seq", "bound_at"} {
 		var exists bool
-		if err := st.Pool().QueryRow(ctx,
+		if err := st.PoolForTest().QueryRow(ctx,
 			`SELECT EXISTS (
 			    SELECT 1 FROM information_schema.columns
 			     WHERE table_schema = current_schema() AND table_name = 'sessions' AND column_name = $1
@@ -52,7 +52,7 @@ func TestSessionBindingSchemaDropsLegacyColumns(t *testing.T) {
 	}
 	for _, index := range []string{"sessions_bound_agent", "sessions_bound_team"} {
 		var exists bool
-		if err := st.Pool().QueryRow(ctx,
+		if err := st.PoolForTest().QueryRow(ctx,
 			`SELECT to_regclass($1) IS NOT NULL`, index).Scan(&exists); err != nil {
 			t.Fatal(err)
 		}
@@ -62,7 +62,7 @@ func TestSessionBindingSchemaDropsLegacyColumns(t *testing.T) {
 	}
 	for _, column := range []string{"bot_id", "team_bot_id"} {
 		var exists bool
-		if err := st.Pool().QueryRow(ctx,
+		if err := st.PoolForTest().QueryRow(ctx,
 			`SELECT EXISTS (
 			    SELECT 1 FROM information_schema.columns
 			     WHERE table_schema = current_schema() AND table_name = 'sessions' AND column_name = $1

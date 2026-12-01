@@ -28,8 +28,9 @@ type MCPOAuth struct {
 	// Servers resolves one configured MCP server. Returning an error makes the
 	// endpoint answer 404; the runtime indexes its loaded mcp.json entries here.
 	Servers func(tenantID uuid.UUID, name string) (MCPOAuthServer, error)
-	// NewStore builds the tenant/server OAuth store (PostgreSQL-backed). It
-	// returns nil when OAuth is not configured (no secret key).
+	// NewStore builds the tenant/server OAuth store. It persists through the
+	// store API, so the same adapter works on PostgreSQL and SQLite; it returns
+	// nil when OAuth is not configured (no secret key).
 	NewStore func(tenantID uuid.UUID, name string) *oauth.PostgresStore
 	// HTTPClient is used for authorization-server requests. Nil uses the SSRF
 	// guarded client.

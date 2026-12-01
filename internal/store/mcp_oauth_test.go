@@ -662,7 +662,7 @@ func TestMCPOAuthLockPoolBudgetAndTimeouts(t *testing.T) {
 	if before.TotalConns() != 0 {
 		t.Errorf("lock pool opened %d connections before first use, want 0", before.TotalConns())
 	}
-	if mainMax := st.Pool().Stat().MaxConns(); mainMax != 24 {
+	if mainMax := st.PoolForTest().Stat().MaxConns(); mainMax != 24 {
 		t.Errorf("main pool max conns = %d, want the default 24 (separate budget)", mainMax)
 	}
 
@@ -682,7 +682,7 @@ func TestMCPOAuthLockPoolBudgetAndTimeouts(t *testing.T) {
 		if lockTimeout != 0 {
 			t.Errorf("lock connection statement_timeout = %d, want 0", lockTimeout)
 		}
-		if err := st.Pool().QueryRow(lockCtx,
+		if err := st.PoolForTest().QueryRow(lockCtx,
 			`SELECT setting::int FROM pg_settings WHERE name = 'statement_timeout'`).Scan(&mainTimeout); err != nil {
 			return err
 		}
