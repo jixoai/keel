@@ -20,7 +20,8 @@ __pycache__/
 /cmd/keel/assets/README.md
 # legacy path from before pgassets/ split; remove stale copies
 /cmd/keel/assets/pg.txz
-/cmd/keel/pgassets/
+/cmd/keel/pgassets/*
+!/cmd/keel/pgassets/README.txt
 
 # release staging
 /dist/

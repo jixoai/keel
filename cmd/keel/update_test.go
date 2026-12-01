@@ -23,7 +23,7 @@ type cliReleaseDoc struct {
 }
 
 func cliAssetName(ver string) string {
-	name := "keel-" + ver + "-" + runtime.GOOS + "-" + runtime.GOARCH
+	name := updateAssetStem + "-" + ver + "-" + runtime.GOOS + "-" + runtime.GOARCH
 	if runtime.GOOS == "windows" {
 		return name + ".zip"
 	}
