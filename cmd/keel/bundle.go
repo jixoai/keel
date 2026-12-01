@@ -557,13 +557,33 @@ func extractTar(r io.Reader, dst string) error {
 	}
 }
 
-// replaceDir installs src as dst atomically enough for startup: the old tree is
-// removed first only because Windows cannot rename over an existing directory.
+// replaceDir installs src as dst without destroying the old tree before the
+// new one is known to be renameable. Windows cannot rename over an existing
+// directory, so the old tree is moved aside first; a failed install restores
+// it. A running file lock (Windows PostgreSQL binaries) leaves the old tree in
+// place and returns the error instead of deleting it.
 func replaceDir(src, dst string) error {
-	if err := os.RemoveAll(dst); err != nil {
+	backup := fmt.Sprintf("%s.old-%d", dst, os.Getpid())
+	_ = os.RemoveAll(backup)
+	moved := false
+	if _, err := os.Stat(dst); err == nil {
+		if err := os.Rename(dst, backup); err != nil {
+			return fmt.Errorf("move old runtime aside: %w", err)
+		}
+		moved = true
+	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	return os.Rename(src, dst)
+	if err := os.Rename(src, dst); err != nil {
+		if moved {
+			_ = os.Rename(backup, dst)
+		}
+		return fmt.Errorf("install runtime: %w", err)
+	}
+	if moved {
+		_ = os.RemoveAll(backup)
+	}
+	return nil
 }
 
 func copyEmbeddedFile(name, dst string) error {
