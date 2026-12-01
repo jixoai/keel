@@ -1287,7 +1287,7 @@
       static process-plugin action. No plugin-action task table was added: a
       state machine without a dispatcher/reclaimer would be an unused claim.
       Boundary documented in `docs/SQLITE.md` "Durable plugin-action boundary".
-- [ ] 4.2 Auth/accounts/grants/quota/plugins/skills/MCP/superagent/board
+- [x] 4.2 Auth/accounts/grants/quota/plugins/skills/MCP/superagent/board
       integration on SQLite with capability gates.
 - [x] 4.3 Remove the public PostgreSQL escape hatch; callers depend only on the
       contract; the Keel board mount is wired to the storage adapter interface
