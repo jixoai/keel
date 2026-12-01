@@ -96,7 +96,7 @@ func usage(w io.Writer) {
 	fmt.Fprint(w, `keel — the Bot product shell over the Keel runtime
 
 Usage:
-  keel start [flags]     One-command local product: bundled PostgreSQL + web, opens the browser
+  keel start [flags]     One-command local product: bundled/downloaded PostgreSQL + web, opens the browser
   keel install [flags]   Register this binary as the platform app (macOS .app; no notarization)
   keel uninstall         Remove the installed app (keeps data unless --purge)
   keel serve [flags]     Host one project (Harness API /v1, web UI and SSE on one origin)
@@ -264,6 +264,18 @@ func rejectLegacyModuleEnv(environ []string) error {
 		ErrNotImplementedInBuild, strings.Join(names, ", "))
 }
 
+// flagWasSet reports whether the caller named a flag, distinguishing an
+// explicit default value from the computed default.
+func flagWasSet(fs *flag.FlagSet, name string) bool {
+	set := false
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == name {
+			set = true
+		}
+	})
+	return set
+}
+
 // runServeCmd runs the single-project server. Only the project/global config
 // path is selectable from the CLI; storage, auth, tenant, MCP and module
 // topology come from the layered config.
@@ -302,6 +314,17 @@ func runServeCmd(args []string, stdout, stderr io.Writer) int {
 	)
 	if err := fs.Parse(args); err != nil {
 		return 2
+	}
+	// A release binary embeds the web client. Extract it for `serve` too, but
+	// only when the caller did not select a web build explicitly: a thin binary
+	// serving an external-DSN deployment must not trigger the PostgreSQL
+	// download just to read this flag.
+	if !flagWasSet(fs, "web-dir") && strings.TrimSpace(os.Getenv("KEEL_SERVE_WEB_DIR")) == "" {
+		if _, err := ensureWebRuntime(stderr); err != nil {
+			fmt.Fprintf(stderr, "keel serve: web runtime: %v\n", err)
+		} else if dir := bundledWebDir(); dir != "" {
+			*webDir = dir
+		}
 	}
 	if err := rejectLegacyModuleEnv(os.Environ()); err != nil {
 		fmt.Fprintf(stderr, "keel serve: %v\n", err)

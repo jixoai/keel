@@ -1,17 +1,27 @@
-// The self-contained distribution: one platform binary carries the PostgreSQL
-// runtime, the packaged web client and the release README. A source checkout
-// builds with only assets/README.txt; the release script fills the rest.
+// Distribution assets. Three release variants share one code path:
 //
-// The runtime is extracted once per version under $KEEL_HOME/runtime/<version>
-// (or used in place from a .app's Contents/Resources), never from /tmp: the
-// data directory and the server binaries must survive a reboot and belong to
-// the user. On Windows a non-ASCII KEEL_HOME uses an ASCII cache instead
-// (runtimeRoot) because PostgreSQL's tools cannot bootstrap from a non-ASCII
-// install path.
+//	keel        thin: the web client is embedded; the PostgreSQL runtime is
+//	            downloaded on first use from the matching GitHub release,
+//	            SHA-256 verified and extracted under $KEEL_HOME/runtime/<version>
+//	keel-full   self-contained: the web client and pg.txz are both embedded
+//	keel-lite   SQLite-only: the web client is embedded, PostgreSQL is never
+//	            embedded and never downloaded
+//
+// A source checkout builds with only assets/README.txt; `keel start` then falls
+// back to an external PostgreSQL and web/dist. The release workflow (and
+// scripts/package-self-contained.sh) fills assets/web.tar.gz plus, for the full
+// variant only, pgassets/pg.txz.
+//
+// Assets are extracted once per version under $KEEL_HOME/runtime/<version> (or
+// used in place from a .app's Contents/Resources), never from /tmp: the data
+// directory and server binaries must survive a reboot and belong to the user.
+// On Windows a non-ASCII KEEL_HOME uses an ASCII cache instead (runtimeRoot)
+// because PostgreSQL's tools cannot bootstrap from a non-ASCII install path.
 package main
 
 import (
 	"archive/tar"
+	"compress/gzip"
 	"embed"
 	"errors"
 	"fmt"
@@ -28,21 +38,44 @@ import (
 //go:embed assets
 var embeddedAssets embed.FS
 
+// bundledAssets is the test seam for the non-PostgreSQL assets. Tests replace
+// it with an fstest.MapFS; production always reads embeddedAssets.
+var bundledAssets fs.FS = embeddedAssets
+
 const (
-	embeddedPGRoot = "assets/pg.txz"
-	embeddedWeb    = "assets/web"
-	embeddedIcon   = "assets/icon.png"
-	embeddedReadme = "assets/README.md"
-	runtimeMarker  = ".ready"
+	embeddedPGRoot     = "pgassets/pg.txz"
+	embeddedWebArchive = "assets/web.tar.gz"
+	embeddedIcon       = "assets/icon.png"
+	embeddedReadme     = "assets/README.md"
+	runtimeMarker      = ".ready"
+	pgRuntimeMarker    = ".pg-ready"
+	// pgRuntimeVersion must match the asset published by release.yml as
+	// keel-pg-<version>-<os>-<arch>.txz.
+	pgRuntimeVersion = "18.7.0"
+	// A relocatable PostgreSQL 18 tree compresses to roughly 68 MiB; the limit
+	// leaves room for a larger platform build without ever buffering it in RAM.
+	maxPGRuntimeArchiveBytes = 256 << 20
 )
 
-func hasEmbeddedPG() bool {
-	f, err := embeddedAssets.Open(embeddedPGRoot)
-	if err != nil {
-		return false
+func assetInfo(name string) (fs.FileInfo, bool) {
+	info, err := fs.Stat(bundledAssets, name)
+	if err != nil || info.IsDir() {
+		return nil, false
 	}
-	_ = f.Close()
-	return true
+	return info, true
+}
+
+func hasEmbeddedWeb() bool {
+	info, ok := assetInfo(embeddedWebArchive)
+	return ok && info.Size() > 0
+}
+
+func embeddedWebSize() int64 {
+	info, ok := assetInfo(embeddedWebArchive)
+	if !ok {
+		return 0
+	}
+	return info.Size()
 }
 
 func keelHome() string {
@@ -167,82 +200,282 @@ func defaultWebDir() string {
 	return defaultServeWebDir
 }
 
-func assetSignature() string {
-	f, err := embeddedAssets.Open(embeddedPGRoot)
-	if err != nil {
+// webSignature keys the extracted web tree to this binary's embedded archive.
+// A rebuild over a running install re-extracts once.
+func webSignature() string {
+	if !hasEmbeddedWeb() {
 		return ""
 	}
-	defer f.Close()
-	info, err := f.Stat()
-	if err != nil {
-		return ""
-	}
-	return fmt.Sprintf("%s %d", version, info.Size())
+	return fmt.Sprintf("%s web %d", version, embeddedWebSize())
 }
 
-// ensureRuntime makes the embedded assets available and returns the directory
-// that holds `pg/` and `web/`. It is idempotent and keyed by the binary's
-// version + asset size, so rebuilding over a running install re-extracts once.
-func ensureRuntime(stderr io.Writer) (string, error) {
+// pgSignature keys the extracted PostgreSQL tree to its source: an embedded
+// archive or the exact release asset the thin variant downloads.
+func pgSignature() string {
+	switch {
+	case hasEmbeddedPG():
+		return fmt.Sprintf("%s pg-embedded %d", version, embeddedPGSize())
+	case currentRuntimeVariant().downloadsPostgres():
+		return fmt.Sprintf("%s pg-download %s %s/%s", version, pgRuntimeVersion, runtime.GOOS, runtime.GOARCH)
+	default:
+		return ""
+	}
+}
+
+// usesBundledRuntime reports whether this binary has any bundled asset or a
+// download source, i.e. whether `keel start` should prepare the runtime.
+func usesBundledRuntime() bool {
+	return hasEmbeddedPG() || hasEmbeddedWeb() || currentRuntimeVariant().downloadsPostgres()
+}
+
+// supportsLocalPostgres reports whether this binary can provide the local
+// PostgreSQL runtime (embedded or downloaded). Lite and source builds cannot.
+func supportsLocalPostgres() bool {
+	return currentRuntimeVariant().supportsPostgres() || hasEmbeddedPG()
+}
+
+// ensureWebRuntime extracts only the embedded web client. `keel serve` uses it
+// so a release binary serves its packaged UI without forcing a PostgreSQL
+// download for deployments that use an external DSN.
+func ensureWebRuntime(stderr io.Writer) (string, error) {
 	if res, ok := installedResources(); ok {
 		return res, nil
+	}
+	if webSignature() == "" {
+		return "", nil
 	}
 	root := runtimeRoot()
 	if root == "" {
 		return "", errors.New("cannot resolve KEEL_HOME for the runtime")
 	}
-	marker := filepath.Join(root, runtimeMarker)
-	want := assetSignature()
-	if want != "" {
-		if got, err := os.ReadFile(marker); err == nil && strings.TrimSpace(string(got)) == want {
-			return root, nil
-		}
-	}
-	if !hasEmbeddedPG() {
-		return "", errors.New("this build has no bundled PostgreSQL; run `keel db start` with the local PostgreSQL tools on PATH")
-	}
-	if err := os.MkdirAll(filepath.Dir(root), 0o700); err != nil {
+	if err := os.MkdirAll(root, 0o700); err != nil {
 		return "", err
 	}
-	tmp := root + fmt.Sprintf(".tmp-%d", os.Getpid())
-	_ = os.RemoveAll(tmp)
-	if err := os.MkdirAll(tmp, 0o700); err != nil {
+	if err := ensureEmbeddedWeb(root, stderr); err != nil {
 		return "", err
-	}
-	if err := extractPostgres(filepath.Join(tmp, "pg")); err != nil {
-		_ = os.RemoveAll(tmp)
-		return "", err
-	}
-	if err := copyEmbeddedDir(embeddedWeb, filepath.Join(tmp, "web")); err != nil {
-		_ = os.RemoveAll(tmp)
-		return "", err
-	}
-	if err := copyEmbeddedFile(embeddedIcon, filepath.Join(tmp, "icon.png")); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		_ = os.RemoveAll(tmp)
-		return "", err
-	}
-	if err := copyEmbeddedFile(embeddedReadme, filepath.Join(tmp, "README.md")); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		_ = os.RemoveAll(tmp)
-		return "", err
-	}
-	if want != "" {
-		if err := os.WriteFile(filepath.Join(tmp, runtimeMarker), []byte(want+"\n"), 0o600); err != nil {
-			_ = os.RemoveAll(tmp)
-			return "", err
-		}
-	}
-	_ = os.RemoveAll(root)
-	if err := os.Rename(tmp, root); err != nil {
-		return "", err
-	}
-	if stderr != nil {
-		fmt.Fprintf(stderr, "keel: runtime extracted to %s\n", root)
 	}
 	return root, nil
 }
 
+// ensureRuntime makes the bundled assets available and returns the directory
+// that holds `pg/` and `web/`. It is idempotent and keyed per component, so a
+// web update never re-downloads PostgreSQL and a failed web extraction never
+// destroys an existing database runtime.
+func ensureRuntime(stderr io.Writer) (string, error) {
+	if res, ok := installedResources(); ok {
+		return res, nil
+	}
+	if !usesBundledRuntime() {
+		return "", errors.New("this build has no bundled runtime; run `keel db start` with the local PostgreSQL tools on PATH")
+	}
+	root := runtimeRoot()
+	if root == "" {
+		return "", errors.New("cannot resolve KEEL_HOME for the runtime")
+	}
+	if err := os.MkdirAll(root, 0o700); err != nil {
+		return "", err
+	}
+	if err := ensureEmbeddedWeb(root, stderr); err != nil {
+		return "", err
+	}
+	if err := ensurePGRuntime(root, stderr); err != nil {
+		return "", err
+	}
+	if err := copyEmbeddedFile(embeddedIcon, filepath.Join(root, "icon.png")); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return "", err
+	}
+	if err := copyEmbeddedFile(embeddedReadme, filepath.Join(root, "README.md")); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return "", err
+	}
+	return root, nil
+}
+
+func ensureEmbeddedWeb(root string, stderr io.Writer) error {
+	want := webSignature()
+	if want == "" {
+		return nil
+	}
+	marker := filepath.Join(root, runtimeMarker)
+	if got, err := os.ReadFile(marker); err == nil && strings.TrimSpace(string(got)) == want && isDir(filepath.Join(root, "web")) {
+		return nil
+	}
+	f, err := bundledAssets.Open(embeddedWebArchive)
+	if err != nil {
+		return fmt.Errorf("open embedded web archive: %w", err)
+	}
+	defer f.Close()
+
+	tmp := root + fmt.Sprintf(".web.tmp-%d", os.Getpid())
+	_ = os.RemoveAll(tmp)
+	if err := os.MkdirAll(tmp, 0o700); err != nil {
+		return err
+	}
+	if err := extractWebPayload(f, tmp); err != nil {
+		_ = os.RemoveAll(tmp)
+		return fmt.Errorf("extract embedded web client: %w", err)
+	}
+	webDir := filepath.Join(root, "web")
+	if err := replaceDir(tmp, webDir); err != nil {
+		_ = os.RemoveAll(tmp)
+		return err
+	}
+	if err := os.WriteFile(marker, []byte(want+"\n"), 0o600); err != nil {
+		return err
+	}
+	if stderr != nil {
+		fmt.Fprintf(stderr, "keel: web client extracted to %s (from %d embedded bytes)\n", webDir, embeddedWebSize())
+	}
+	return nil
+}
+
+func ensurePGRuntime(root string, stderr io.Writer) error {
+	want := pgSignature()
+	if want == "" {
+		return nil
+	}
+	marker := filepath.Join(root, pgRuntimeMarker)
+	if got, err := os.ReadFile(marker); err == nil && strings.TrimSpace(string(got)) == want && pgRuntimePresent(root) {
+		return nil
+	}
+	// Reuse a tree another build already extracted for this version (for
+	// example a self-contained binary replaced by the thin one).
+	if pgRuntimePresent(root) {
+		return os.WriteFile(marker, []byte(want+"\n"), 0o600)
+	}
+	if hasEmbeddedPG() {
+		if err := extractEmbeddedPostgres(root); err != nil {
+			return err
+		}
+		if stderr != nil {
+			fmt.Fprintf(stderr, "keel: PostgreSQL runtime extracted to %s\n", filepath.Join(root, "pg"))
+		}
+	} else if currentRuntimeVariant().downloadsPostgres() {
+		if err := downloadPGRuntime(root, stderr); err != nil {
+			return err
+		}
+	} else {
+		return nil
+	}
+	if err := os.WriteFile(marker, []byte(want+"\n"), 0o600); err != nil {
+		return err
+	}
+	return nil
+}
+
+func pgRuntimePresent(root string) bool {
+	return findPGTool(filepath.Join(root, "pg", "bin"), "initdb") != ""
+}
+
+func extractEmbeddedPostgres(root string) error {
+	tmp := root + fmt.Sprintf(".pg.tmp-%d", os.Getpid())
+	_ = os.RemoveAll(tmp)
+	if err := os.MkdirAll(tmp, 0o700); err != nil {
+		return err
+	}
+	if err := extractPostgres(filepath.Join(tmp, "pg")); err != nil {
+		_ = os.RemoveAll(tmp)
+		return err
+	}
+	if err := replaceDir(filepath.Join(tmp, "pg"), filepath.Join(root, "pg")); err != nil {
+		_ = os.RemoveAll(tmp)
+		return err
+	}
+	_ = os.RemoveAll(tmp)
+	return nil
+}
+
+// pgRuntimeAssetName is the separately published PostgreSQL archive the thin
+// variant downloads. It is published for every release target by release.yml.
+func pgRuntimeAssetName() (string, error) {
+	switch runtime.GOOS + "/" + runtime.GOARCH {
+	case "darwin/arm64", "darwin/amd64", "linux/amd64", "linux/arm64", "windows/amd64":
+	default:
+		return "", fmt.Errorf("no PostgreSQL runtime is published for %s/%s", runtime.GOOS, runtime.GOARCH)
+	}
+	return fmt.Sprintf("keel-pg-%s-%s-%s.txz", pgRuntimeVersion, runtime.GOOS, runtime.GOARCH), nil
+}
+
+func downloadPGRuntime(root string, stderr io.Writer) error {
+	asset, err := pgRuntimeAssetName()
+	if err != nil {
+		return err
+	}
+	tag := "v" + version
+	sumsURL := releaseAssetURLFor(tag, "SHA256SUMS.txt")
+	assetURL := releaseAssetURLFor(tag, asset)
+	if stderr != nil {
+		fmt.Fprintf(stderr, "keel: downloading PostgreSQL %s runtime %s\n", pgRuntimeVersion, asset)
+	}
+	if err := downloadPGRuntimeFrom(root, asset, assetURL, sumsURL); err != nil {
+		return err
+	}
+	if stderr != nil {
+		fmt.Fprintf(stderr, "keel: PostgreSQL runtime ready at %s\n", filepath.Join(root, "pg"))
+	}
+	return nil
+}
+
+// downloadPGRuntimeFrom is the network-facing half, separated from the release
+// URL construction so a test can point it at an httptest server.
+func downloadPGRuntimeFrom(root, asset, assetURL, sumsURL string) error {
+	sums, err := fetch(sumsURL)
+	if err != nil {
+		return fmt.Errorf("download PostgreSQL checksums: %w (set KEEL_DOWNLOAD_MIRROR or KEEL_GH_PROXY to use a mirror)", err)
+	}
+	want, err := checksumFor(string(sums), asset)
+	if err != nil {
+		return fmt.Errorf("release checksums: %w", err)
+	}
+
+	tmp := root + fmt.Sprintf(".pg.tmp-%d", os.Getpid())
+	_ = os.RemoveAll(tmp)
+	if err := os.MkdirAll(tmp, 0o700); err != nil {
+		return err
+	}
+	archive := filepath.Join(tmp, asset)
+	if _, err := downloadToFile(assetURL, archive, maxPGRuntimeArchiveBytes); err != nil {
+		_ = os.RemoveAll(tmp)
+		return fmt.Errorf("download PostgreSQL runtime: %w (set KEEL_DOWNLOAD_MIRROR or KEEL_GH_PROXY to use a mirror)", err)
+	}
+	got, err := fileSHA256(archive)
+	if err != nil {
+		_ = os.RemoveAll(tmp)
+		return err
+	}
+	if got != want {
+		_ = os.RemoveAll(tmp)
+		return fmt.Errorf("checksum mismatch for %s: got %s, want %s", asset, got, want)
+	}
+	f, err := os.Open(archive)
+	if err != nil {
+		_ = os.RemoveAll(tmp)
+		return err
+	}
+	xr, err := xz.NewReader(f)
+	if err != nil {
+		_ = f.Close()
+		_ = os.RemoveAll(tmp)
+		return fmt.Errorf("read PostgreSQL runtime archive: %w", err)
+	}
+	if err := extractTar(xr, filepath.Join(tmp, "pg")); err != nil {
+		_ = f.Close()
+		_ = os.RemoveAll(tmp)
+		return err
+	}
+	if err := f.Close(); err != nil {
+		_ = os.RemoveAll(tmp)
+		return err
+	}
+	if err := replaceDir(filepath.Join(tmp, "pg"), filepath.Join(root, "pg")); err != nil {
+		_ = os.RemoveAll(tmp)
+		return err
+	}
+	_ = os.RemoveAll(tmp)
+	return nil
+}
+
 func extractPostgres(dst string) error {
-	f, err := embeddedAssets.Open(embeddedPGRoot)
+	f, err := openEmbeddedPG()
 	if err != nil {
 		return err
 	}
@@ -254,6 +487,15 @@ func extractPostgres(dst string) error {
 	return extractTar(xr, dst)
 }
 
+func extractWebPayload(r io.Reader, dst string) error {
+	gz, err := gzip.NewReader(r)
+	if err != nil {
+		return fmt.Errorf("read embedded web archive: %w", err)
+	}
+	defer gz.Close()
+	return extractTar(gz, dst)
+}
+
 func extractTar(r io.Reader, dst string) error {
 	tr := tar.NewReader(r)
 	for {
@@ -262,14 +504,14 @@ func extractTar(r io.Reader, dst string) error {
 			return nil
 		}
 		if err != nil {
-			return fmt.Errorf("read bundled PostgreSQL archive: %w", err)
+			return fmt.Errorf("read archive: %w", err)
 		}
 		name := filepath.Clean(hdr.Name)
 		if name == "." || name == "" {
 			continue
 		}
 		if filepath.IsAbs(name) || strings.HasPrefix(name, ".."+string(os.PathSeparator)) || name == ".." {
-			return fmt.Errorf("bundled PostgreSQL archive has an unsafe path %q", hdr.Name)
+			return fmt.Errorf("archive has an unsafe path %q", hdr.Name)
 		}
 		target := filepath.Join(dst, name)
 		switch hdr.Typeflag {
@@ -309,34 +551,23 @@ func extractTar(r io.Reader, dst string) error {
 			}
 		default:
 			// Character/block devices and FIFOs are not part of a PostgreSQL
-			// runtime; skipping them is safer than trying to create them.
+			// runtime or a web build; skipping them is safer than trying to
+			// create them.
 		}
 	}
 }
 
-func copyEmbeddedDir(root, dst string) error {
-	return fs.WalkDir(embeddedAssets, root, func(path string, entry fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if entry.IsDir() {
-			return nil
-		}
-		rel := strings.TrimPrefix(path, root+"/")
-		target := filepath.Join(dst, filepath.FromSlash(rel))
-		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-			return err
-		}
-		data, err := embeddedAssets.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		return os.WriteFile(target, data, 0o644)
-	})
+// replaceDir installs src as dst atomically enough for startup: the old tree is
+// removed first only because Windows cannot rename over an existing directory.
+func replaceDir(src, dst string) error {
+	if err := os.RemoveAll(dst); err != nil {
+		return err
+	}
+	return os.Rename(src, dst)
 }
 
 func copyEmbeddedFile(name, dst string) error {
-	data, err := embeddedAssets.ReadFile(name)
+	data, err := fs.ReadFile(bundledAssets, name)
 	if err != nil {
 		return err
 	}

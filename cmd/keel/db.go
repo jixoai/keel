@@ -243,6 +243,14 @@ func runDBStart(args []string, stdout, stderr io.Writer) int {
 // a stopped cluster is started, a missing cluster is initialized, and the
 // database is created if needed.
 func (d devDB) ensure(stderr io.Writer) (string, error) {
+	// The thin release fetches PostgreSQL here on first use; the full release
+	// extracts its embedded copy. Both are idempotent, so `keel start` calling
+	// ensureRuntime first costs only a marker read.
+	if supportsLocalPostgres() {
+		if _, err := ensureRuntime(stderr); err != nil {
+			return "", err
+		}
+	}
 	if d.initialized() {
 		meta, err := d.loadMeta()
 		if errors.Is(err, os.ErrNotExist) {
@@ -649,7 +657,7 @@ func pgTool(name string) (string, error) {
 			}
 		}
 	}
-	return "", fmt.Errorf("missing PostgreSQL tool %q (bundled runtime or PATH); install PostgreSQL 18 or use the self-contained release", name)
+	return "", fmt.Errorf("missing PostgreSQL tool %q (bundled runtime, release download or PATH); install PostgreSQL 18, download the keel or keel-full release, or set KEEL_PG_DIR", name)
 }
 
 // findPGTool resolves the Windows `.exe` suffix as well as the POSIX name.

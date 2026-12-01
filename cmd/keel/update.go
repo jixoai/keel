@@ -15,13 +15,11 @@ import (
 	"compress/gzip"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"net"
-	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
@@ -30,25 +28,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
-	"time"
 )
-
-// defaultUpdateManifest is the public release page, not the GitHub API: the
-// API allows only 60 unauthenticated requests per IP per hour, which breaks
-// updates for users behind shared NAT. The page redirects to the tag page; the
-// command reads the tag from that redirect and downloads assets directly.
-const defaultUpdateManifest = "https://github.com/jixoai/keel/releases/latest"
-
-type releaseAsset struct {
-	Name               string `json:"name"`
-	BrowserDownloadURL string `json:"browser_download_url"`
-}
-
-type releaseDoc struct {
-	TagName      string         `json:"tag_name"`
-	Assets       []releaseAsset `json:"assets"`
-	DownloadBase string         `json:"-"`
-}
 
 func runUpdateCmd(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("keel update", flag.ContinueOnError)
@@ -134,7 +114,7 @@ func runUpdateCmd(args []string, stdout, stderr io.Writer) int {
 	if runtime.GOOS == "windows" {
 		binary += ".exe"
 	}
-	if err := extractUpdateBinary(archiveBytes, archiveKind, binary); err != nil {
+	if err := extractUpdateBinary(archiveBytes, archiveKind, binary, updateBinaryName()); err != nil {
 		fmt.Fprintf(stderr, "keel update: %v\n", err)
 		return 1
 	}
@@ -226,88 +206,22 @@ func verifyStagedBinary(binary, want string) error {
 	return nil
 }
 
-func fetchRelease(manifest string) (releaseDoc, error) {
-	resp, body, err := httpGet(manifest)
-	if err != nil {
-		return releaseDoc{}, fmt.Errorf("fetch release: %w", err)
-	}
-	var doc releaseDoc
-	if json.Unmarshal(body, &doc) == nil && strings.TrimSpace(doc.TagName) != "" {
-		return doc, nil
-	}
-	// The public release page redirects to /releases/tag/<tag>. Derive the
-	// direct download base from that URL so no API token is needed.
-	tag, base, ok := releaseFromURL(resp.Request.URL)
-	if !ok {
-		return releaseDoc{}, fmt.Errorf("cannot read a release tag from %s", resp.Request.URL)
-	}
-	doc.TagName = tag
-	doc.DownloadBase = base
-	return doc, nil
-}
-
-func releaseFromURL(u *url.URL) (tag, base string, ok bool) {
-	const marker = "/releases/tag/"
-	i := strings.Index(u.Path, marker)
-	if i < 0 {
-		return "", "", false
-	}
-	tag = strings.TrimSuffix(strings.TrimPrefix(u.Path[i:], marker), "/")
-	if tag == "" {
-		return "", "", false
-	}
-	base = u.Scheme + "://" + u.Host + strings.TrimSuffix(u.Path[:i], "/") + "/releases/download/" + tag
-	return tag, base, true
-}
-
-func releaseAssetURL(doc releaseDoc, name string) (string, bool) {
-	if asset, ok := assetByName(doc, name); ok {
-		return asset.BrowserDownloadURL, true
-	}
-	if doc.DownloadBase != "" {
-		return strings.TrimSuffix(doc.DownloadBase, "/") + "/" + name, true
-	}
-	return "", false
-}
-
-func httpGet(url string) (*http.Response, []byte, error) {
-	client := &http.Client{Timeout: 15 * time.Minute}
-	req, err := http.NewRequest(http.MethodGet, url, nil)
-	if err != nil {
-		return nil, nil, err
-	}
-	req.Header.Set("User-Agent", "keel/"+version)
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, nil, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, nil, fmt.Errorf("%s: %s", url, resp.Status)
-	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 512<<20))
-	if err != nil {
-		return nil, nil, err
-	}
-	return resp, body, nil
-}
-
-func fetch(url string) ([]byte, error) {
-	_, body, err := httpGet(url)
-	return body, err
-}
-
-func assetByName(doc releaseDoc, name string) (releaseAsset, bool) {
-	for _, asset := range doc.Assets {
-		if asset.Name == name {
-			return asset, true
-		}
-	}
-	return releaseAsset{}, false
+// updateBinaryName is the member name inside the release archive. The archive
+// prefix and the binary keep the variant stem so a downloaded keel-full is not
+// silently renamed to the thin default.
+func updateBinaryName() string {
+	return currentRuntimeVariant().binaryName()
 }
 
 func updateAssetName(ver string) (name, kind string) {
-	name = fmt.Sprintf("keel-%s-%s-%s", ver, runtime.GOOS, runtime.GOARCH)
+	return updateAssetNameFor(currentRuntimeVariant(), ver)
+}
+
+// updateAssetNameFor keeps a binary on its own variant: a self-contained
+// keel-full stays self-contained, a lite build stays SQLite-only, and the thin
+// default updates to the thin default.
+func updateAssetNameFor(v runtimeVariant, ver string) (name, kind string) {
+	name = fmt.Sprintf("%s-%s-%s-%s", v.assetStem(), ver, runtime.GOOS, runtime.GOARCH)
 	if runtime.GOOS == "windows" {
 		return name + ".zip", "zip"
 	}
@@ -358,24 +272,7 @@ func versionNumbers(v string) ([]int, error) {
 	return nums, nil
 }
 
-func checksumFor(sums, name string) (string, error) {
-	for _, line := range strings.Split(sums, "\n") {
-		fields := strings.Fields(line)
-		if len(fields) < 2 {
-			continue
-		}
-		file := strings.TrimPrefix(fields[1], "*")
-		if file == name {
-			if len(fields[0]) != sha256.Size*2 {
-				return "", fmt.Errorf("invalid checksum for %s", name)
-			}
-			return strings.ToLower(fields[0]), nil
-		}
-	}
-	return "", fmt.Errorf("SHA256SUMS.txt has no entry for %s", name)
-}
-
-func extractUpdateBinary(archive []byte, kind, dst string) error {
+func extractUpdateBinary(archive []byte, kind, dst, binaryName string) error {
 	switch kind {
 	case "tar.gz":
 		gz, err := gzip.NewReader(bytes.NewReader(archive))
@@ -392,19 +289,19 @@ func extractUpdateBinary(archive []byte, kind, dst string) error {
 			if err != nil {
 				return fmt.Errorf("read archive: %w", err)
 			}
-			if path.Base(hdr.Name) != "keel" || hdr.Typeflag != tar.TypeReg {
+			if path.Base(hdr.Name) != binaryName || hdr.Typeflag != tar.TypeReg {
 				continue
 			}
 			return writeReader(dst, tr)
 		}
-		return errors.New("archive has no keel binary")
+		return fmt.Errorf("archive has no %s binary", binaryName)
 	case "zip":
 		zr, err := zip.NewReader(bytes.NewReader(archive), int64(len(archive)))
 		if err != nil {
 			return fmt.Errorf("read archive: %w", err)
 		}
 		for _, file := range zr.File {
-			if path.Base(file.Name) != "keel.exe" || file.FileInfo().IsDir() {
+			if path.Base(file.Name) != binaryName || file.FileInfo().IsDir() {
 				continue
 			}
 			rc, err := file.Open()
@@ -414,7 +311,7 @@ func extractUpdateBinary(archive []byte, kind, dst string) error {
 			defer rc.Close()
 			return writeReader(dst, rc)
 		}
-		return errors.New("archive has no keel.exe")
+		return fmt.Errorf("archive has no %s binary", binaryName)
 	default:
 		return fmt.Errorf("unknown archive kind %q", kind)
 	}

@@ -13,11 +13,16 @@ Keel 解决一个具体问题：当你要同时跑很多持续会话（每个都
 
 ## 下载与一键开始（推荐）
 
-每个平台一个**单体二进制**：内嵌 PostgreSQL 18、网页客户端与图标，不需要 Docker、
-不需要 `KEEL_DSN`、不需要手动建库。
+每个平台发布三种产物（完整清单与体积门禁见 [docs/RELEASE.md](docs/RELEASE.md)）：
+
+| 产物 | 内容 | 首次启动 |
+|---|---|---|
+| `keel`（默认，推荐） | 内嵌压缩网页客户端；**不含** PostgreSQL 字节 | 从同一 Release 下载 PostgreSQL 18 运行时，SHA-256 校验后解到 `$KEEL_HOME/runtime/<version>` |
+| `keel-full` | 内嵌网页客户端 + PostgreSQL 18 运行时 | 完全离线，直接解压启动 |
+| `keel-lite` | SQLite 内核 + board 适配器 + 网页客户端 | 不含也不下载 PostgreSQL；`keel-lite serve --project <dir>` |
 
 ```bash
-# 从 Releases 下载对应平台的 keel（macOS/Linux/Windows）
+# 从 Releases 下载对应平台的 keel（默认精简版）
 chmod +x keel
 
 # macOS：生成 ~/Applications/Keel.app（本机 ad-hoc 签名，不公证），双击即用
@@ -29,9 +34,12 @@ chmod +x keel
 
 `keel install` 还会写一个 `~/.local/bin/keel` 启动器（只覆盖自己生成的文件），
 装了 `.app` 也能直接 `keel update` / `keel db`；该目录不在 PATH 时会打印提示。
-`keel start` 首次会把内嵌运行时解到 `$KEEL_HOME/runtime/<version>`，自动初始化本地库、
-以 local-only 模式起服务并打开浏览器。`keel uninstall` 移除应用（默认保留数据，
-`--purge` 才删）。Docker 用户仍可用 compose（PG 容器在 compose 里，二进制不内嵌）。
+`keel start` / `keel install` 首次会准备运行时：默认 `keel` 下载 PostgreSQL
+（可用 `KEEL_DOWNLOAD_MIRROR` 或 `KEEL_GH_PROXY` 配镜像/gh-proxy），`keel-full`
+直接用内嵌副本；随后解压网页客户端、自动初始化本地库、以 local-only 模式起服务并
+打开浏览器。`keel uninstall` 移除应用（默认保留数据，`--purge` 才删）。需要完全
+离线或受控内网时请下载 `keel-full`。Docker 用户仍可用 compose（PG 容器在 compose
+里，二进制不内嵌）。
 
 ## 升级（无需签名）
 
@@ -40,8 +48,9 @@ chmod +x keel
 ./keel update           # 下载 → SHA-256 校验 → 原子替换
 ```
 
-更新读取 GitHub Release 发布页（不走有 60 次/时限制的 API），按
-`keel-<version>-<os>-<arch>` 选资产，用同版本 `SHA256SUMS.txt` 校验后替换。
+更新读取 GitHub Release 发布页（不走有 60 次/时限制的 API），按当前产物变体
+（`keel` / `keel-full` / `keel-lite`）选择同名资产，用同版本 `SHA256SUMS.txt`
+校验后替换。`KEEL_DOWNLOAD_MIRROR` / `KEEL_GH_PROXY` 同样作用于更新下载。
 不需要 Apple 公证或 Windows 代码签名：macOS `.app` 内替换后重新 ad-hoc 签名，
 Windows 由退出后的小助手换掉运行中的 exe 再启动。`--force` 重装同版本，
 `--manifest URL` 指向自建发布；`KEEL_UPDATE_MANIFEST` 可设默认值。

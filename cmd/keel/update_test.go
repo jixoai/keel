@@ -58,7 +58,7 @@ func TestChecksumFor(t *testing.T) {
 
 func TestUpdateAssetName(t *testing.T) {
 	name, kind := updateAssetName("0.4.0")
-	want := "keel-0.4.0-" + runtime.GOOS + "-" + runtime.GOARCH
+	want := currentRuntimeVariant().assetStem() + "-0.4.0-" + runtime.GOOS + "-" + runtime.GOARCH
 	if runtime.GOOS == "windows" {
 		want += ".zip"
 		if kind != "zip" {
@@ -72,6 +72,53 @@ func TestUpdateAssetName(t *testing.T) {
 	}
 	if name != want {
 		t.Errorf("asset=%q want %q", name, want)
+	}
+}
+
+func TestUpdateAssetNameForVariant(t *testing.T) {
+	cases := []struct {
+		variant runtimeVariant
+		stem    string
+	}{
+		{variantSource, "keel"},
+		{variantThin, "keel"},
+		{variantFull, "keel-full"},
+		{variantLite, "keel-lite"},
+	}
+	for _, tc := range cases {
+		name, _ := updateAssetNameFor(tc.variant, "1.2.3")
+		if !strings.HasPrefix(name, tc.stem+"-1.2.3-") {
+			t.Errorf("variant %s asset=%q want prefix %q", tc.variant, name, tc.stem+"-1.2.3-")
+		}
+	}
+}
+
+func TestExtractUpdateBinaryUsesVariantName(t *testing.T) {
+	var buf bytes.Buffer
+	gz := gzip.NewWriter(&buf)
+	tw := tar.NewWriter(gz)
+	body := []byte("full-keel")
+	if err := tw.WriteHeader(&tar.Header{Name: "keel-full", Mode: 0o755, Size: int64(len(body))}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tw.Write(body); err != nil {
+		t.Fatal(err)
+	}
+	if err := tw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := gz.Close(); err != nil {
+		t.Fatal(err)
+	}
+	dst := filepath.Join(t.TempDir(), "keel-full")
+	if err := extractUpdateBinary(buf.Bytes(), "tar.gz", dst, "keel-full"); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(dst); err != nil || string(got) != string(body) {
+		t.Fatalf("binary=%q err=%v", got, err)
+	}
+	if err := extractUpdateBinary(buf.Bytes(), "tar.gz", filepath.Join(t.TempDir(), "keel"), "keel"); err == nil {
+		t.Fatal("accepted an archive without the requested variant binary")
 	}
 }
 
@@ -93,7 +140,7 @@ func TestExtractUpdateBinaryTar(t *testing.T) {
 		t.Fatal(err)
 	}
 	dst := filepath.Join(t.TempDir(), "keel")
-	if err := extractUpdateBinary(buf.Bytes(), "tar.gz", dst); err != nil {
+	if err := extractUpdateBinary(buf.Bytes(), "tar.gz", dst, "keel"); err != nil {
 		t.Fatal(err)
 	}
 	got, err := os.ReadFile(dst)
@@ -119,7 +166,7 @@ func TestExtractUpdateBinaryZip(t *testing.T) {
 		t.Fatal(err)
 	}
 	dst := filepath.Join(t.TempDir(), "keel.exe")
-	if err := extractUpdateBinary(buf.Bytes(), "zip", dst); err != nil {
+	if err := extractUpdateBinary(buf.Bytes(), "zip", dst, "keel.exe"); err != nil {
 		t.Fatal(err)
 	}
 	got, err := os.ReadFile(dst)

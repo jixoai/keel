@@ -30,7 +30,7 @@ import (
 // first registers the app for the current user if needed, then starts the
 // product. No arguments, no environment, no terminal input.
 func runDefaultCmd(stdout, stderr io.Writer) int {
-	if runtime.GOOS == "windows" {
+	if runtime.GOOS == "windows" && hasInstallableAssets() {
 		if dir, err := windowsInstallDir(); err == nil {
 			target := filepath.Join(dir, "keel.exe")
 			exe, _ := os.Executable()
@@ -59,13 +59,14 @@ func runStartCmd(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
-	if hasEmbeddedPG() {
+	if usesBundledRuntime() {
 		if _, err := ensureRuntime(stderr); err != nil {
 			fmt.Fprintf(stderr, "keel start: %v\n", err)
 			return 1
 		}
-	} else {
-		fmt.Fprintln(stderr, "keel start: this build has no bundled PostgreSQL; using the local PostgreSQL on PATH")
+	}
+	if !supportsLocalPostgres() {
+		fmt.Fprintln(stderr, "keel start: this build has no PostgreSQL runtime (lite/source); using the local PostgreSQL on PATH")
 	}
 
 	dsnValue := strings.TrimSpace(*dsn)

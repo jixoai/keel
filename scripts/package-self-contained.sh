@@ -38,17 +38,23 @@ trap 'rm -rf "$tmp"' EXIT
 echo "→ fetching PostgreSQL ${pg_version} (${artifact})"
 curl -fsSL --retry 3 -o "$tmp/pg.jar" "$jar"
 echo "→ extracting the relocatable PG tree"
-unzip -p "$tmp/pg.jar" '*.txz' > "$root/cmd/keel/assets/pg.txz"
+mkdir -p "$root/cmd/keel/pgassets"
+unzip -p "$tmp/pg.jar" '*.txz' > "$root/cmd/keel/pgassets/pg.txz"
 
 echo "→ packaging the web client"
 ./scripts/package-web.sh "$root/web/dist/web/keel" >/dev/null
-rm -rf "$root/cmd/keel/assets/web"
-cp -R "$root/web/dist/web/keel/Keel" "$root/cmd/keel/assets/web"
+rm -rf "$root/cmd/keel/assets/web" "$root/cmd/keel/assets/web.tar.gz"
+rm -f "$root/cmd/keel/assets/pg.txz"
+tar -C "$root/web/dist/web/keel/Keel" -czf "$root/cmd/keel/assets/web.tar.gz" .
 cp "$root/web/icon.png" "$root/cmd/keel/assets/icon.png"
 cp "$root/README.md" "$root/cmd/keel/assets/README.md"
 
 mkdir -p "$out"
-echo "→ building the single binary"
-CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o "$out/keel" ./cmd/keel
-size="$(du -h "$out/keel" | cut -f1)"
-echo "✓ $out/keel ($size)  [PG ${pg_version}, ${artifact}]"
+echo "→ building the self-contained binary (keel-full)"
+# The default `go build` is the thin source variant; the embedded PostgreSQL
+# runtime is opt-in through the keel_pg_embedded tag so a checkout build never
+# carries ~68 MiB by accident.
+CGO_ENABLED=0 go build -tags keel_pg_embedded -trimpath \
+  -buildvcs=false -ldflags "-s -w" -o "$out/keel-full" ./cmd/keel
+size="$(du -h "$out/keel-full" | cut -f1)"
+echo "✓ $out/keel-full ($size)  [PG ${pg_version}, ${artifact}]"

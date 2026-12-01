@@ -134,8 +134,8 @@ func installMacApp(dir string, noOpen, force bool, stdout, stderr io.Writer) int
 		fmt.Fprintf(stderr, "keel install: %s exists; pass --force to replace it\n", app)
 		return 1
 	}
-	if !hasEmbeddedPG() {
-		fmt.Fprintln(stderr, "keel install: this build has no bundled assets; download the self-contained release")
+	if !hasInstallableAssets() {
+		fmt.Fprintf(stderr, "keel install: the %s build has no installable PostgreSQL + web assets; download keel (small, fetches PostgreSQL on first run) or keel-full (self-contained); keel-lite has no PostgreSQL\n", currentRuntimeVariant())
 		return 1
 	}
 	runtimeDir, err := ensureRuntime(stderr)
@@ -274,13 +274,8 @@ func installWindows(noOpen, force bool, stdout, stderr io.Writer) int {
 		return 1
 	}
 	if !same {
-		if !hasEmbeddedPG() {
-			fmt.Fprintln(stderr, "keel install: this build has no bundled assets; download the self-contained release")
-			return 1
-		}
-		runtimeDir, err := ensureRuntime(stderr)
-		if err != nil {
-			fmt.Fprintf(stderr, "keel install: %v\n", err)
+		if !hasInstallableAssets() {
+			fmt.Fprintf(stderr, "keel install: the %s build has no installable PostgreSQL + web assets; download keel (small, fetches PostgreSQL on first run) or keel-full (self-contained); keel-lite has no PostgreSQL\n", currentRuntimeVariant())
 			return 1
 		}
 		if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -291,10 +286,10 @@ func installWindows(noOpen, force bool, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stderr, "keel install: %v\n", err)
 			return 1
 		}
-		// The binary already embeds the runtime; the first `start` extracts it
-		// under %USERPROFILE%\.keel. Copying the PG tree here would duplicate
-		// 300 MB and hit Windows symlink privileges.
-		_ = copyFileIfExists(filepath.Join(runtimeDir, "README.md"), filepath.Join(dir, "README.md"))
+		// Do not extract PostgreSQL here: the first `start` downloads (thin) or
+		// extracts (full) under %USERPROFILE%\.keel. Copying the tree into the
+		// install directory would duplicate hundreds of megabytes.
+		_ = copyEmbeddedFile(embeddedReadme, filepath.Join(dir, "README.md"))
 	}
 	if err := registerWindowsScheme(target); err != nil {
 		fmt.Fprintf(stderr, "keel install: registry: %v\n", err)

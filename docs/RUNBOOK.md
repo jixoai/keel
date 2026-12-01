@@ -45,8 +45,10 @@ GOMEMLIMIT=1610612736 /tmp/keel-runtime \
 
 ## Windows 实机验收（0.6.2 起）
 
-发布资产是自包含 `keel.exe`（内嵌 PostgreSQL 18 + web）。Windows 11 x64 实机按以下顺序验收，
-证据保存命令输出与截图；`0.6.1` 修复了两个首启缺陷，`0.6.2` 修复了中文 `KEEL_HOME`（见末尾排障）。
+发布资产默认是精简 `keel.exe`（内嵌 web，首次启动下载 PostgreSQL 18 运行时并校验
+SHA-256）；`keel-full.exe` 自包含 PostgreSQL，适合离线/内网验收。Windows 11 x64 实机按
+以下顺序验收，证据保存命令输出与截图；`0.6.1` 修复了两个首启缺陷，`0.6.2` 修复了中文
+`KEEL_HOME`（见末尾排障）。
 
 ```powershell
 # 1) 资产与版本
@@ -58,7 +60,7 @@ Expand-Archive .\keel-0.6.2-windows-amd64.zip -DestinationPath .\keel-0.6.2 -For
 # 2) 无参首启（等价双击）：首次会自动安装到 %LOCALAPPDATA%\Keel
 $env:KEEL_DSN = $null; $env:KEEL_HOME = $null
 Start-Process .\keel-0.6.2\keel.exe
-# 等 ready 200（首次会解压运行时）；serving 127.0.0.1:13750，PG 127.0.0.1:13741
+# 等 ready 200（首次会下载 PG 并解压运行时；离线验收改用 keel-full.exe）；serving 127.0.0.1:13750，PG 127.0.0.1:13741
 for ($i=0; $i -lt 120; $i++) {
   try { if ((Invoke-WebRequest http://127.0.0.1:13750/v1/ready -UseBasicParsing).StatusCode -eq 200) { break } } catch {}
   Start-Sleep -Seconds 1
