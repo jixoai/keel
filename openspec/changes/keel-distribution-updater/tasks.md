@@ -2,15 +2,21 @@
 
 ## 1. Runtime packaging
 
-- [ ] 1.1 Split release archives and build lite without `pg.txz`; one binary
+> Delivered by `keel-release-slim` (archived) at `b1b52f7c` + `5bddc223`:
+> thin default `keel` 31.6 MB archive, `keel-full` 100 MB, `keel-lite` 33.5 MB,
+> PostgreSQL runtime 67.9 MB downloaded on demand, web payload compressed to
+> 18.6 MB tar.gz, `-buildvcs=false`, split archives. Exact sizes are in
+> `docs/RELEASE.md`.
+
+- [x] 1.1 Split release archives and build lite without `pg.txz`; one binary
       plus README per archive. Evidence: macOS arm64 full archive 100 MB, lite
       34 MB after the first split (before web compression/thin).
-- [ ] 1.2 Compress the embedded web payload and extract it at runtime; no raw
+- [x] 1.2 Compress the embedded web payload and extract it at runtime; no raw
       web tree in the binary.
-- [ ] 1.3 Publish a checksummed PostgreSQL runtime asset and implement thin
+- [x] 1.3 Publish a checksummed PostgreSQL runtime asset and implement thin
       first-use download with safe extraction, marker, mirror/proxy support and
       offline `keel-full` fallback.
-- [ ] 1.4 Record binary/archive sizes and add a release size report; no UPX.
+- [x] 1.4 Record binary/archive sizes and add a release size report; no UPX.
 - [ ] 1.5 macOS thin/full/lite start+install smoke; Windows compile only.
 
 ## 2. App updater
