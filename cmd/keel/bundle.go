@@ -617,7 +617,7 @@ func replaceDir(src, dst string) error {
 }
 
 func safeArchiveLink(dst, link string) bool {
-	if filepath.IsAbs(link) {
+	if filepath.IsAbs(link) || strings.HasPrefix(link, "/") || strings.HasPrefix(link, `\`) {
 		return false
 	}
 	target := filepath.Clean(filepath.Join(dst, link))

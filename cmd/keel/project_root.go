@@ -24,17 +24,23 @@ import (
 // at all: plugins receive a nil DataRoot and sidecars receive no
 // KEEL_PLUGIN_DATA_ROOT* variables.
 type projectRootWiring struct {
-	host   *projectroot.Host
-	guard  *projectRootGuard
-	logger *slog.Logger
+	host    *projectroot.Host
+	project projectroot.ProjectHandle
+	guard   *projectRootGuard
+	logger  *slog.Logger
 }
 
 // Close stops the loopback guard. It runs after the plugin runtime unloads.
 func (w *projectRootWiring) Close(ctx context.Context) {
-	if w == nil || w.guard == nil {
+	if w == nil {
 		return
 	}
-	w.guard.Close(ctx)
+	if w.guard != nil {
+		w.guard.Close(ctx)
+	}
+	if closer, ok := w.project.(interface{ Close() error }); ok {
+		_ = closer.Close()
+	}
 }
 
 // projectRootGuard is the loopback listener that validates sidecar path
@@ -144,7 +150,7 @@ func newProjectRootWiring(opts serveOptions, log *slog.Logger) (*projectRootWiri
 	host.SetSidecarEndpoint(guard.url, "")
 	// The token is deliberately absent from this line: it is env-only.
 	log.Info("project file roots enabled", "product", product, "backend", backend, "root", projectRoot, "guard", guard.url)
-	return &projectRootWiring{host: host, guard: guard, logger: log}, nil
+	return &projectRootWiring{host: host, project: project, guard: guard, logger: log}, nil
 }
 
 func startProjectRootGuard(host *projectroot.Host, log *slog.Logger) (*projectRootGuard, error) {
