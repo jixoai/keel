@@ -152,6 +152,10 @@ type Manifest struct {
 	Layer Layer `yaml:"layer,omitempty" json:"layer,omitempty"`
 	// Description is one line shown in listings.
 	Description string `yaml:"description" json:"description"`
+	// Metadata is opaque product-owned display metadata. Keys are product
+	// namespaces; Keel validates only the namespace, JSON compatibility and
+	// limits, and never interprets the inner document.
+	Metadata ProductMetadata `yaml:"metadata,omitempty" json:"metadata,omitempty"`
 	// Engines carries the host compatibility gate; a missing keel entry means
 	// "compatible with any keel".
 	Engines Engines `yaml:"engines,omitempty" json:"engines,omitempty"`
@@ -836,7 +840,11 @@ func ParseManifest(raw []byte) (*Manifest, error) {
 	decoder := yaml.NewDecoder(strings.NewReader(string(raw)))
 	decoder.KnownFields(true)
 	if err := decoder.Decode(&manifest); err != nil {
-		return nil, &ValidationError{Errors: []FieldError{{Field: "", Message: "plugin.yaml: " + err.Error()}}}
+		field := ""
+		if strings.Contains(err.Error(), "metadata[") || strings.HasPrefix(err.Error(), "metadata:") {
+			field = "metadata"
+		}
+		return nil, &ValidationError{Errors: []FieldError{{Field: field, Message: "plugin.yaml: " + err.Error()}}}
 	}
 	// A second document is refused: one package, one manifest.
 	var extra any
@@ -855,6 +863,7 @@ func (m *Manifest) Validate(env Environment) error {
 		m.ParsedVersion, _ = ParseSemVer(m.Version)
 	}
 	m.validateEngines(errs)
+	m.Metadata.Validate(errs)
 	m.validateLayer(errs, validKind)
 	m.validateProvides(errs, env, validKind)
 	m.validateRequires(errs, validID)

@@ -1010,3 +1010,76 @@ func containsAction(actions []string, want string) bool {
 	}
 	return false
 }
+
+func TestPluginManagerPreservesProductMetadata(t *testing.T) {
+	root := t.TempDir()
+	harness := newManagerHarness(t, root, nil)
+	ctx := context.Background()
+	if err := harness.manager.Boot(ctx); err != nil {
+		t.Fatal(err)
+	}
+	manifest := func(version string) string {
+		return fmt.Sprintf(`id: vendor.metadata
+version: %s
+kind: webview
+description: metadata carrier
+engines:
+  keel: ">=0.1.0 <1.0.0"
+metadata:
+  lens.fde2e.com/apps:
+    - id: geo
+      order: 20
+provides:
+  ui:
+    entry: ui/index.html
+    title: Panel
+`, version)
+	}
+	source := writePluginPackage(t, filepath.Join(t.TempDir(), "v1"), map[string]string{
+		"plugin.yaml":   manifest("1.0.0"),
+		"ui/index.html": "<html>panel</html>",
+	})
+	view, err := harness.manager.Install(ctx, InstallRequest{Path: source}, AuditContext{Actor: "tester"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `[{"id":"geo","order":20}]`
+	if got := string(view.Metadata["lens.fde2e.com/apps"]); got != want {
+		t.Fatalf("installed metadata = %q, want %q", got, want)
+	}
+	row := harness.store.row(t, testTenantID, "vendor.metadata")
+	var persisted pluginpkg.Manifest
+	if err := json.Unmarshal(row.Manifest, &persisted); err != nil {
+		t.Fatalf("persisted manifest: %v", err)
+	}
+	if got := string(persisted.Metadata["lens.fde2e.com/apps"]); got != want {
+		t.Fatalf("persisted metadata = %q, want %q", got, want)
+	}
+	if _, err := harness.manager.Enable(ctx, "vendor.metadata", AuditContext{Actor: "tester"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := harness.manager.Disable(ctx, "vendor.metadata", AuditContext{Actor: "tester"}); err != nil {
+		t.Fatal(err)
+	}
+	inventory := harness.manager.Snapshot()
+	if len(inventory.Plugins) != 1 || string(inventory.Plugins[0].Metadata["lens.fde2e.com/apps"]) != want {
+		t.Fatalf("metadata after disable = %+v", inventory.Plugins)
+	}
+	update := writePluginPackage(t, filepath.Join(t.TempDir(), "v2"), map[string]string{
+		"plugin.yaml":   manifest("1.1.0"),
+		"ui/index.html": "<html>panel v2</html>",
+	})
+	view, err = harness.manager.Update(ctx, "vendor.metadata", UpdateRequest{Path: update}, AuditContext{Actor: "tester"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if view.Version != "1.1.0" || string(view.Metadata["lens.fde2e.com/apps"]) != want {
+		t.Fatalf("metadata after update = %+v", view)
+	}
+	if _, err := harness.manager.Uninstall(ctx, "vendor.metadata", AuditContext{Actor: "tester"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(harness.manager.Snapshot().Plugins) != 0 {
+		t.Fatal("metadata survived package uninstall")
+	}
+}

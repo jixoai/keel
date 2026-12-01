@@ -282,7 +282,11 @@ func TestPluginAPILifecycleRoutesAndAuditAttribution(t *testing.T) {
 	manager := &fakePluginManager{inventory: harnessext.PluginInventory{
 		Root: "/var/keel/plugins", Revision: 3, Generation: 7,
 		Plugins: []harnessext.PluginView{{ID: "keel.example", Version: "1.0.0", Kind: "in-process", State: harnessext.LifecycleEnabled, Bundled: true,
-			Source: pluginpkg.Source{Type: pluginpkg.SourceBuiltin}, Provides: pluginpkg.Provides{Tools: []string{"example_status"}}}},
+			Source: pluginpkg.Source{Type: pluginpkg.SourceBuiltin},
+			Metadata: pluginpkg.ProductMetadata{
+				"lens.fde2e.com/apps": json.RawMessage(`[{"id":"geo","order":20}]`),
+			},
+			Provides: pluginpkg.Provides{Tools: []string{"example_status"}}}},
 		Tools:   []string{"example_status"},
 		Enabled: []string{"keel.example"},
 	}}
@@ -304,6 +308,9 @@ func TestPluginAPILifecycleRoutesAndAuditAttribution(t *testing.T) {
 	}
 	if inventory.Plugins[0].Source.Type != pluginpkg.SourceBuiltin || !inventory.Plugins[0].Bundled {
 		t.Fatalf("plugin row = %+v", inventory.Plugins[0])
+	}
+	if got := string(inventory.Plugins[0].Metadata["lens.fde2e.com/apps"]); got != `[{"id":"geo","order":20}]` {
+		t.Fatalf("plugin metadata = %q", got)
 	}
 
 	// Install: the approval protocol runs first, then the action; asking does not

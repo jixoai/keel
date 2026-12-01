@@ -19,6 +19,8 @@ type PluginView struct {
 	Kind string `json:"kind,omitempty"`
 	// Description is the manifest's one-liner.
 	Description string `json:"description,omitempty"`
+	// Metadata is the manifest's opaque product metadata, returned verbatim.
+	Metadata pluginpkg.ProductMetadata `json:"metadata,omitempty"`
 	// State is the lifecycle state (installed|enabled|disabled|failed|invalid).
 	State LifecycleState `json:"state"`
 	// Bundled marks a plugin compiled into the binary.
@@ -190,6 +192,7 @@ func (m *Manager) viewWithStatus(entry *managerEntry, status PluginStatus) Plugi
 		view.Version = entry.manifest.Version
 		view.Kind = string(entry.manifest.Kind)
 		view.Description = entry.manifest.Description
+		view.Metadata = entry.manifest.Metadata.Clone()
 		view.Engines = entry.manifest.Engines
 		view.Provides = entry.manifest.Provides
 		view.Requires = append([]string(nil), entry.manifest.Requires...)

@@ -6,18 +6,24 @@
 
 ## 1. Namespaced plugin metadata
 
-- [ ] 1.1 Add `ProductMetadata` to `pluginpkg.Manifest` with YAML→canonical JSON
+> 2026-12-01 evidence: `internal/pluginpkg/metadata.go` (YAML->canonical JSON,
+> namespace grammar, limits, depth, aliases/timestamps refused); `Metadata` on
+> `Manifest`; package hash changes with metadata-only edits; `PluginView.Metadata`
+> and `/v1/plugins` round-trip; manager install/enable/disable/update/uninstall
+> preservation test.
+
+- [x] 1.1 Add `ProductMetadata` to `pluginpkg.Manifest` with YAML→canonical JSON
       decoding, strict duplicate handling and a JSON round-trip type. No
       product field in `Provides`.
-- [ ] 1.2 Validate namespace grammar, JSON compatibility, total/per-key size,
+- [x] 1.2 Validate namespace grammar, JSON compatibility, total/per-key size,
       depth and namespace count; return field-level errors on `metadata[...]`.
-- [ ] 1.3 Include canonical metadata in the package content hash and pack
+- [x] 1.3 Include canonical metadata in the package content hash and pack
       revision; prove metadata-only changes alter the hash.
-- [ ] 1.4 Preserve metadata across install, enable, disable and update; remove
+- [x] 1.4 Preserve metadata across install, enable, disable and update; remove
       it only with the package. No ghost metadata after uninstall.
-- [ ] 1.5 Add `metadata` to `harnessext.PluginView` and both plugin APIs;
+- [x] 1.5 Add `metadata` to `harnessext.PluginView` and both plugin APIs;
       return it verbatim and never interpret it in scheduling/tools/permissions.
-- [ ] 1.6 Tests: valid namespaces, unknown namespace preserved, invalid key,
+- [x] 1.6 Tests: valid namespaces, unknown namespace preserved, invalid key,
       non-JSON/YAML-tag value, oversize/deep/narrow limits, hash/lifecycle,
       API round-trip, clients ignoring unknown namespaces.
 
