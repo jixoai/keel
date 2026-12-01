@@ -109,6 +109,7 @@ and app updater; see `b1b52f7c` for the measured slim packaging).
   drain, storage namespace, kernel-restart survival; owns the durable
   plugin-action task contract moved from `keel-storage-dialects` 4.1
   (state/lease/idempotency/unknown outcome + reclaimer, with a real dispatcher).
+  Change created 2026-12-01: `openspec/changes/keel-plugin-runtime/` (0/19).
 - `keel-daemon-hardening`: in-process listener ownership/hot swap, orphan
   adoption, Windows bounded rebind real-machine gate, config reload.
 - SQLite parity expansion only after an explicit implement-vs-501 decision.

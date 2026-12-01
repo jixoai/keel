@@ -59,4 +59,12 @@
       (22 assets: thin/full/lite for five platforms, five `keel-pg-18.7.0-*`,
       `keel-web-0.8.0.zip`, `SHA256SUMS.txt`). Asset download/SHA/extract and
       thin/lite smoke are recorded by the independent verification run.
-- [ ] 3.3 Archive only after sizes, updater smoke and docs are green.
+- [x] 3.3 Archive only after sizes, updater smoke and docs are green.
+      Evidence (2026-12-01): published sizes verified from the actual archives
+      (thin macOS arm64 33,255,514 B, full 105,037,683 B, lite 35,273,896 B,
+      PG 71,220,732 B); `SHA256SUMS.txt` 21/21 OK; thin first-run through a
+      local mirror reached `/v1/health` 200 with PG 18.7; lite SQLite
+      `serve --project` reached 200 with control+tenant files and no PostgreSQL
+      process; docs commit `bf7dc556` updated README/site/RUNBOOK/RELEASE to
+      v0.8.0, and `pnpm build` reports 37 page pairs, 3330 links and 1457
+      citations verified.
