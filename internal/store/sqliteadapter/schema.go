@@ -62,11 +62,12 @@ type schemaSpec struct {
 var controlSpec = schemaSpec{
 	name:          "control",
 	applicationID: 0x4B454C43, // "KELC"
-	version:       3,
+	version:       4,
 	migrations: []migration{
 		{version: 1, statements: controlSchemaV1},
 		{version: 2, statements: controlSchemaV2},
 		{version: 3, statements: controlSchemaV3},
+		{version: 4, statements: controlSchemaV4},
 	},
 	requiredTables: []string{
 		"schema_migrations",
@@ -74,6 +75,8 @@ var controlSpec = schemaSpec{
 		"tenant_databases",
 		"runtime_instances",
 		"handoffs",
+		"plugins",
+		"plugin_audit",
 	},
 }
 
@@ -266,6 +269,48 @@ var controlSchemaV3 = []string{
 	`ALTER TABLE tenants ADD COLUMN config TEXT NOT NULL DEFAULT '{}'`,
 
 	`ALTER TABLE tenants ADD COLUMN config_revision INTEGER NOT NULL DEFAULT 1`,
+}
+
+// controlSchemaV4 adds the tenant-scoped plugin inventory and lifecycle audit
+// to the control file. PostgreSQL keeps both in the catalog schema; SQLite's
+// control file is the equivalent catalog. The tables carry tenant_id on every
+// row, but they are not tenant-file ledgers: a plugin lifecycle write never
+// opens a tenant file, and the manager's boot read does not initialize one.
+var controlSchemaV4 = []string{
+	`CREATE TABLE plugins (
+		tenant_id    TEXT NOT NULL,
+		id           TEXT NOT NULL,
+		version      TEXT NOT NULL,
+		kind         TEXT NOT NULL,
+		state        TEXT NOT NULL DEFAULT 'installed',
+		bundled      INTEGER NOT NULL DEFAULT 0,
+		source       TEXT NOT NULL DEFAULT '{}',
+		manifest     TEXT NOT NULL DEFAULT '{}',
+		content_hash TEXT NOT NULL DEFAULT '',
+		path         TEXT NOT NULL DEFAULT '',
+		diagnostics  TEXT NOT NULL DEFAULT '[]',
+		installed_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		updated_at   INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		enabled_at   INTEGER,
+		disabled_at  INTEGER,
+		PRIMARY KEY (tenant_id, id)
+	)`,
+
+	`CREATE TABLE plugin_audit (
+		audit_id  INTEGER PRIMARY KEY AUTOINCREMENT,
+		ts        INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		tenant_id TEXT NOT NULL,
+		actor     TEXT NOT NULL DEFAULT '',
+		plugin_id TEXT NOT NULL,
+		version   TEXT NOT NULL DEFAULT '',
+		action    TEXT NOT NULL,
+		result    TEXT NOT NULL,
+		detail    TEXT NOT NULL DEFAULT '{}'
+	)`,
+
+	`CREATE INDEX plugin_audit_tenant ON plugin_audit (tenant_id, audit_id)`,
+
+	`CREATE INDEX plugin_audit_plugin ON plugin_audit (plugin_id, audit_id)`,
 }
 
 // tenantSchemaV1 is one tenant/cell file. tenant_meta pins the file's identity:

@@ -1971,17 +1971,12 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 	supervisor = activeSupervisor(servicePlugins, supervisor)
 	opts.SuperagentWorkerTools.set(supervisor)
 
-	// The plugin inventory (`plugins`) is a PostgreSQL ledger in this slice. A
-	// SQLite deployment keeps the manager's inventory in memory: bundled
-	// plugins still load and the API still answers, but an installed/disabled
-	// state does not survive a restart. The plugin state/config/dependency rows
-	// used by the runtime remain on the tenant file.
-	var pluginPersistence harnessext.PluginPersistence
-	if st.Backend() == store.BackendPostgres {
-		pluginPersistence = st
-	} else {
-		log.Warn("plugin inventory and audit persistence are unavailable on this storage backend; plugin state is process-local and lifecycle audit rows are not recorded")
-	}
+	// The plugin inventory (`plugins`) and lifecycle audit are durable on both
+	// supported backends. PostgreSQL keeps them in the catalog schema; SQLite
+	// keeps them in the control file (control schema v4), so a lifecycle write
+	// never opens a tenant file and an installed/disabled state survives a
+	// restart. The plugin state/config/dependency rows remain on the tenant file.
+	pluginPersistence := harnessext.PluginPersistence(st)
 	surface, err := newPluginSurface(ctx, rt, pluginPersistence, opts, accessBridge, hooks, triggers, decisions, approvals, notifications, subagents, partials, taskLog, tenantSecretLookup(st, secretBox, opts.TenantID, log), log)
 	if err != nil {
 		return nil, err

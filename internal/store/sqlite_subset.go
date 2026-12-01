@@ -33,6 +33,12 @@ type sqliteSubset interface {
 	createTenantReport(context.Context, uuid.UUID, string) (bool, error)
 	getTenant(context.Context, uuid.UUID) (TenantRecord, bool, error)
 	tenantExists(context.Context, uuid.UUID) (bool, error)
+	upsertPlugin(context.Context, PluginRecord) error
+	getPlugin(context.Context, uuid.UUID, string) (PluginRecord, bool, error)
+	listPlugins(context.Context, uuid.UUID) ([]PluginRecord, error)
+	deletePlugin(context.Context, uuid.UUID, string) (bool, error)
+	appendPluginAudit(context.Context, PluginAuditEntry) (PluginAuditEntry, error)
+	listPluginAudit(context.Context, uuid.UUID, string, int64, int) ([]PluginAuditEntry, error)
 	// initializedTenantIDs names the tenants whose file has been opened and
 	// pinned (sqlite_runs.go). Global kernel claims fan out over this catalog
 	// instead of opening every tenant, which would initialize files as a side

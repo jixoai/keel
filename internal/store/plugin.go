@@ -105,6 +105,9 @@ type PluginAuditEntry struct {
 // installation is not reset by a state change). The row is keyed by
 // (tenant_id, id).
 func (s *Store) UpsertPlugin(ctx context.Context, record PluginRecord) error {
+	if s.sqlite != nil {
+		return s.sqlite.upsertPlugin(ctx, record)
+	}
 	if record.TenantID == uuid.Nil {
 		return errors.New("store: plugin tenant id is required")
 	}
@@ -159,6 +162,9 @@ func (s *Store) UpsertPlugin(ctx context.Context, record PluginRecord) error {
 // GetPlugin reads one inventory row of a tenant. found=false means the id is
 // unknown to that tenant (the same answer a cross-tenant caller gets).
 func (s *Store) GetPlugin(ctx context.Context, tenantID uuid.UUID, id string) (PluginRecord, bool, error) {
+	if s.sqlite != nil {
+		return s.sqlite.getPlugin(ctx, tenantID, id)
+	}
 	if tenantID == uuid.Nil {
 		return PluginRecord{}, false, errors.New("store: plugin tenant id is required")
 	}
@@ -175,6 +181,9 @@ func (s *Store) GetPlugin(ctx context.Context, tenantID uuid.UUID, id string) (P
 
 // ListPlugins returns one tenant's inventory, ordered by id.
 func (s *Store) ListPlugins(ctx context.Context, tenantID uuid.UUID) ([]PluginRecord, error) {
+	if s.sqlite != nil {
+		return s.sqlite.listPlugins(ctx, tenantID)
+	}
 	if tenantID == uuid.Nil {
 		return nil, errors.New("store: plugin tenant id is required")
 	}
@@ -197,6 +206,9 @@ func (s *Store) ListPlugins(ctx context.Context, tenantID uuid.UUID) ([]PluginRe
 // DeletePlugin removes one tenant's inventory row. found=false means it was
 // already gone (or belongs to another tenant).
 func (s *Store) DeletePlugin(ctx context.Context, tenantID uuid.UUID, id string) (bool, error) {
+	if s.sqlite != nil {
+		return s.sqlite.deletePlugin(ctx, tenantID, id)
+	}
 	if tenantID == uuid.Nil {
 		return false, errors.New("store: plugin tenant id is required")
 	}
@@ -240,6 +252,9 @@ func scanPlugin(row rowScanner) (PluginRecord, error) {
 // AppendPluginAudit writes one audit row and returns it with its cursor. The
 // tenant is required: every lifecycle fact belongs to exactly one tenant.
 func (s *Store) AppendPluginAudit(ctx context.Context, entry PluginAuditEntry) (PluginAuditEntry, error) {
+	if s.sqlite != nil {
+		return s.sqlite.appendPluginAudit(ctx, entry)
+	}
 	if entry.TenantID == uuid.Nil {
 		return PluginAuditEntry{}, errors.New("store: audit tenant id is required")
 	}
@@ -317,6 +332,9 @@ $$;`); err != nil {
 // deployment-wide read: a caller that does not name a tenant has no
 // cross-tenant view.
 func (s *Store) ListPluginAudit(ctx context.Context, tenantID uuid.UUID, pluginID string, after int64, limit int) ([]PluginAuditEntry, error) {
+	if s.sqlite != nil {
+		return s.sqlite.listPluginAudit(ctx, tenantID, pluginID, after, limit)
+	}
 	if tenantID == uuid.Nil {
 		return nil, errors.New("store: audit tenant id is required")
 	}
