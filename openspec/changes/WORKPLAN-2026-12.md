@@ -1,27 +1,28 @@
-# Keel Workplan — 2026-12 (after v0.7.1)
+# Keel Workplan — 2026-12 (current: after v0.8.0)
 
 > Program-level plan, not a change. Task truth stays in each change's `tasks.md`.
-> Baseline: `v0.7.1` / `main@18ab4cb7`, CI green; `keel-runtime-architecture`
-> archived and its main specs synced.
+> Baseline: `v0.8.0` / `main@c83a15cc`, Release run `46636179513`, CI green;
+> `keel-runtime-architecture`, `runtime-foundation`, `keel-release-slim` and
+> `plugin-product-contracts` archived.
 
 ## Residual inventory
 
 | ID | Residual | Where | Disposition |
 |---|---|---|---|
-| R1 | Namespaced plugin metadata + project file roots | `plugin-product-contracts` (0/17) | Do now; two independent lanes |
+| R1 | Namespaced plugin metadata + project file roots | `plugin-product-contracts` (17/17) | **Done**, archived 2026-12-01 |
 | R2 | storage-dialects 3.x reconciliation | `keel-storage-dialects` | Checked 2026-12-01 against runtime-architecture evidence |
-| R3 | storage-dialects 4.1-4.4 | same change | Finish: durable plugin actions, SQLite module surface, PG escape-hatch removal, final gates |
-| R4 | SQLite plugin inventory/audit persistence | `cmd/keel/serve.go` | P0 prerequisite for R1 lifecycle |
-| R5 | Static process plugins in the product graph | `[[plugins]]` still fail-closed | New `keel-plugin-runtime`; defer if no product carrier |
-| R6 | `[mcp].token_env` has no consumer | deployment config | Removed in alpha zero-compat (no parsed-but-unused field) |
-| R7 | SQLite PG-only surfaces | `docs/SQLITE.md` | Implement or declare permanent 501 per surface |
+| R3 | storage-dialects 4.1-4.4 | same change | 4.2/4.3 done; 4.4 final gates evidenced by v0.8.0 CI/release; 4.1 moves to R5 |
+| R4 | SQLite plugin inventory/audit persistence | `cmd/keel/serve.go` | **Done**: control v4 inventory/audit, lite lifecycle E2E |
+| R5 | Static process plugins in the product graph + durable plugin-action tasks | `[[plugins]]` still fail-closed | New `keel-plugin-runtime`; owns storage 4.1 |
+| R6 | `[mcp].token_env` has no consumer | deployment config | **Done**: removed in alpha zero-compat |
+| R7 | SQLite PG-only surfaces | `docs/SQLITE.md` | Implemented model settings/secrets/MCP OAuth/app contexts; remaining surfaces keep the typed 501 matrix |
 | R8 | Daemon hardening | isolate-only handoff; Windows child rebind | New `keel-daemon-hardening` |
 | R9 | Platform verification | Windows CI has no sqlite tags; Linux smoke absent | Real-machine lite+daemon matrix |
-| R10 | Docs/release truth | site v0.6.2; stale RUNBOOK/CLI help | Fix in v0.8 release lane |
+| R10 | Docs/release truth | site/README/docs | **Done in v0.8.0 lane** (site rewrite pending merge of `feat/docs-080`) |
 | R11 | Release version `(dirty)` | release workflow asset injection | Fixed with `-buildvcs=false` in release-slim |
 | R12 | v0.7.0 tag CI red | superseded by v0.7.1 | Do not rewrite a published tag |
-| R13 | Binary size | v0.7.1 full archive 100 MB, lite 33.6 MB (macOS arm64) | `keel-distribution-updater`: default thin `keel` 31.6 MB archive, `keel-full` 100 MB, `keel-lite` 33.5 MB; PostgreSQL 67.9 MB downloaded on demand |
-| R14 | No in-app updater UI / mirror | `keel update` CLI only; NSH `nsh/updater` exists but has no runtime mirror override | `keel-distribution-updater`: Go self-update service + custom UI + gh-proxy/custom mirror |
+| R13 | Binary size | v0.7.1 full archive 100 MB, lite 33.6 MB (macOS arm64) | **Done**: v0.8.0 thin `keel` 33.3 MB, `keel-full` 105.0 MB, `keel-lite` 35.3 MB; PG runtime 71.2 MB downloaded on demand |
+| R14 | No in-app updater UI / mirror | `keel update` CLI only; NSH `nsh/updater` exists but has no runtime mirror override | **Done**: Go self-update service + custom UI + gh-proxy/custom mirror, shipped in v0.8.0 |
 
 Frozen / folded: `keel-ecosystem` (68 open, Owner freeze), `runtime-foundation`
 (folded; archived 2026-12-01 with `--skip-specs`).
@@ -73,12 +74,16 @@ statements; `-buildvcs=false`; automated asset SHA + lite smoke.
 Exit: metadata API/hash/lifecycle green; local scoped root green; SQLite
 inventory durable; docs match the release.
 
-## Phase 2 — v0.8 close
+## Phase 2 — v0.8 close (delivered 2026-12-01)
 
-- `plugin-product-contracts` 2.3/2.5-2.8 and 3.1-3.3.
-- `keel-storage-dialects` 4.1-4.4 with an explicit SQLite unsupported matrix.
-- Linux and Windows real-machine lite+daemon smoke.
-- Release v0.8.0 with SHA/RSS/restart evidence and clean `version`.
+- `plugin-product-contracts` 2.3/2.5-2.8 and 3.1-3.3 — **done**, archived.
+- `keel-storage-dialects` 4.2/4.3 done; 4.4 gates evidenced by v0.8.0 CI/release;
+  4.1 moves to Phase 3 (no product dispatcher exists yet, so a task table there
+  would be an unused claim).
+- Linux and Windows real-machine lite+daemon smoke — Windows deferred to Owner's
+  real machine; macOS verified; Linux CI builds and tests run.
+- Release v0.8.0 with SHA/RSS/restart evidence and clean `version` — **done**,
+  tag `v0.8.0` @ `c83a15cc`, Release run `46636179513`.
 
 ### Lane F — binary size and thin distribution (parallel)
 
@@ -101,7 +106,9 @@ and app updater; see `b1b52f7c` for the measured slim packaging).
 ## Phase 3 — v0.9 runtime hardening
 
 - `keel-plugin-runtime`: `[[plugins]]` static process plugin assembly, supervisor,
-  drain, storage namespace, kernel-restart survival.
+  drain, storage namespace, kernel-restart survival; owns the durable
+  plugin-action task contract moved from `keel-storage-dialects` 4.1
+  (state/lease/idempotency/unknown outcome + reclaimer, with a real dispatcher).
 - `keel-daemon-hardening`: in-process listener ownership/hot swap, orphan
   adoption, Windows bounded rebind real-machine gate, config reload.
 - SQLite parity expansion only after an explicit implement-vs-501 decision.

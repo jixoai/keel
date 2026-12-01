@@ -2,11 +2,12 @@
 
 > Owner 2026-11-22 裁决。本文件是唯一程序板（canonical board）；任务真值仍是各 change 的
 > `tasks.md` + 证据。勾选数只表示板面状态，不表示本文件重新验收过实现。
-> 更新：2026-12-01（v0.7.1 发布、runtime-architecture 归档）· 分支：`main` · 基线：`18ab4cb7`
+> 更新：2026-12-01（v0.8.0 发布、plugin-product-contracts/runtime-foundation 归档）· 分支：`main` · 基线：`c83a15cc`
 >
-> **2026-12 计划书**：`openspec/changes/WORKPLAN-2026-12.md`（v0.7.1 后的残留、优先级与编排）。
-> 当前活动 change：`plugin-product-contracts`、`keel-storage-dialects`（4.1-4.4 为真实缺口）；
-> `runtime-foundation` 已归档；`keel-ecosystem` 继续冻结。
+> **2026-12 计划书**：`openspec/changes/WORKPLAN-2026-12.md`（v0.8.0 后的残留、优先级与编排）。
+> 当前活动 change：`keel-distribution-updater`（发布验证后归档）、`keel-storage-dialects`
+> （4.4 门禁已出；4.1 转移到 Phase 3 `keel-plugin-runtime`）；`runtime-foundation`、
+> `plugin-product-contracts` 已归档；`keel-ecosystem` 继续冻结。
 
 ## 当前状态（板面快照）
 
@@ -18,6 +19,15 @@
 | `keel-agent-team-v1` | 61/62 | 已被取代 | 归档；最后 1 条设计任务不做 |
 
 已交付/已归档的锚点（只作事实引用，不重复验收）：
+
+- **v0.8.0 插件产品面 + 瘦分发 + 应用内升级（2026-12-01）**：tag `v0.8.0` @ `c83a15cc`，
+  Release run `46636179513` 成功，22 个资产。默认 thin `keel`（macOS arm64 33.3 MB /
+  Windows 34.3 MB）首用下载 PostgreSQL 运行时；`keel-full` 105.0 MB 内嵌 PG；`keel-lite`
+  35.3 MB 纯 SQLite；web 载荷压缩到 18.7 MB；PG 运行时 71.2 MB（macOS）/ 15.1 MB（Linux）。
+  同版交付插件产品元数据、local/layerfs/remote 项目文件根、SQLite 插件清单/审计与模型设置/
+  密钥/MCP OAuth 平价、应用内更新（gh-proxy/自定义 mirror、SHA-256、`.app` 重签重启）
+  与 Settings → About UI。归档：`plugin-product-contracts`、`runtime-foundation`、
+  `keel-release-slim`。
 
 - **v0.3.0 自包含发布（2026-11-25）**：tag `v0.3.0`；五平台单体二进制内嵌 PostgreSQL 18 +
   web 客户端；macOS `keel install` 生成 ad-hoc 签名 `.app`（不公证），`keel start` 零配置；
