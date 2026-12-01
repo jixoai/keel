@@ -136,10 +136,33 @@ func installedResources() (string, bool) {
 		return "", false
 	}
 	resources := filepath.Join(filepath.Dir(filepath.Dir(macOS)), "Resources")
-	if isDir(filepath.Join(resources, "pg")) && isDir(filepath.Join(resources, "web")) {
-		return resources, true
+	if !isDir(filepath.Join(resources, "pg")) || !isDir(filepath.Join(resources, "web")) {
+		return "", false
 	}
-	return "", false
+	// Resources are a snapshot from install time. A binary replaced by the
+	// updater must not keep serving that snapshot: the marker binds the
+	// directory to the embedded web/PostgreSQL signatures of THIS build.
+	want := runtimeSignature()
+	if want == "" {
+		return "", false
+	}
+	got, err := os.ReadFile(filepath.Join(resources, ".keel-runtime"))
+	if err != nil || strings.TrimSpace(string(got)) != want {
+		return "", false
+	}
+	return resources, true
+}
+
+// runtimeSignature binds an installed Resources tree to the asset payloads of
+// this binary. A mismatch makes ensureRuntime/ensureWebRuntime re-extract from
+// the new binary instead of serving the previous release's web/PG tree.
+func runtimeSignature() string {
+	web := webSignature()
+	pg := pgSignature()
+	if web == "" && pg == "" {
+		return ""
+	}
+	return web + "|" + pg
 }
 
 func executableDir() string {
@@ -535,6 +558,9 @@ func extractTar(r io.Reader, dst string) error {
 				return err
 			}
 		case tar.TypeSymlink:
+			if !safeArchiveLink(dst, hdr.Linkname) {
+				return fmt.Errorf("archive has an unsafe symlink target %q", hdr.Linkname)
+			}
 			if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 				return err
 			}
@@ -543,10 +569,14 @@ func extractTar(r io.Reader, dst string) error {
 				return err
 			}
 		case tar.TypeLink:
+			link := filepath.Clean(hdr.Linkname)
+			if filepath.IsAbs(link) || link == ".." || strings.HasPrefix(link, ".."+string(os.PathSeparator)) {
+				return fmt.Errorf("archive has an unsafe hardlink target %q", hdr.Linkname)
+			}
 			if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 				return err
 			}
-			if err := os.Link(filepath.Join(dst, filepath.Clean(hdr.Linkname)), target); err != nil {
+			if err := os.Link(filepath.Join(dst, link), target); err != nil {
 				return err
 			}
 		default:
@@ -584,6 +614,18 @@ func replaceDir(src, dst string) error {
 		_ = os.RemoveAll(backup)
 	}
 	return nil
+}
+
+func safeArchiveLink(dst, link string) bool {
+	if filepath.IsAbs(link) {
+		return false
+	}
+	target := filepath.Clean(filepath.Join(dst, link))
+	rel, err := filepath.Rel(dst, target)
+	if err != nil {
+		return false
+	}
+	return rel != ".." && !strings.HasPrefix(rel, ".."+string(os.PathSeparator))
 }
 
 func copyEmbeddedFile(name, dst string) error {
