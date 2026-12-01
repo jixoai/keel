@@ -114,6 +114,11 @@ type serveOptions struct {
 	// ProjectRoots is the resolved project root list. The first root is the
 	// project home; every root is also a read root for skill discovery.
 	ProjectRoots []string
+	// ProjectProduct is the product namespace that owns plugin file roots.
+	ProjectProduct string
+	// ProjectProductRoot is the resolved product base directory; empty uses
+	// <project home>/.keel/products/<product>.
+	ProjectProductRoot string
 	// Listener is a test/embedding seam: a pre-bound listener replaces the
 	// net.Listen on Addr, so a caller can learn the real port without a
 	// bind-close-rebind race. The server still owns and closes it.

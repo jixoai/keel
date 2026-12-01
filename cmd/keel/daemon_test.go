@@ -298,6 +298,8 @@ version = 1
 
 [project]
 roots = [".", "../shared-skills"]
+product = "lens"
+product_root = "../shared-product"
 
 [server]
 addr = "127.0.0.1:19001"
@@ -353,6 +355,9 @@ config = "./mcp.json"
 	if len(opts.ProjectRoots) != len(wantRoots) ||
 		opts.ProjectRoots[0] != wantRoots[0] || opts.ProjectRoots[1] != wantRoots[1] {
 		t.Fatalf("project roots = %v, want %v", opts.ProjectRoots, wantRoots)
+	}
+	if opts.ProjectProduct != "lens" || opts.ProjectProductRoot != filepath.Join(dir, "shared-product") {
+		t.Fatalf("project product = %q root=%q", opts.ProjectProduct, opts.ProjectProductRoot)
 	}
 }
 

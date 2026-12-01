@@ -29,10 +29,18 @@
 
 ## 2. Project file roots
 
-- [ ] 2.1 Define `ProjectHandle`, `ScopedRoot`, `RootKind`, `Entry`,
+> 2026-12-01 evidence: `internal/projectroot` defines `ProjectHandle`,
+> `ScopedRoot`, `RootKind`, `Entry`, `ExportOptions` and capabilities; the local
+> adapter rejects traversal/absolute/NUL/reserved names/symlinks, creates
+> 0700 roots, performs atomic Replace, enforces byte/entry quota, exports
+> data+migrations and excludes cache, and purges/preserves plugin roots.
+> `[project].product` / `product_root` resolve against the declaring layer
+> (`internal/deploymentconfig` tests).
+
+- [x] 2.1 Define `ProjectHandle`, `ScopedRoot`, `RootKind`, `Entry`,
       `ExportOptions` and capability requirements; resolve the product id/root
       from project config with path-origin rules.
-- [ ] 2.2 Implement the local-directory adapter: containment checks, no
+- [x] 2.2 Implement the local-directory adapter: containment checks, no
       absolute/`..`/NUL, symlink refusal, 0700 roots, atomic `Replace`, quota,
       listing and removal.
 - [ ] 2.3 Implement the layerfs adapter over a mutable product namespace with

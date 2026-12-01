@@ -1578,3 +1578,60 @@ auth = "local-only"
 		t.Fatalf("global document mutated: %+v", global.Config.Server)
 	}
 }
+
+func TestProjectProductAndProductRootResolveAgainstDeclaringFile(t *testing.T) {
+	root := t.TempDir()
+	global := globalFor(t, t.TempDir(), "version = 1\n")
+	writeConfig(t, filepath.Join(root, ProjectFileName), `
+version = 1
+
+[project]
+product = "lens"
+product_root = "../shared-product"
+`)
+	project, err := projectConfig(t, global, root, nil)
+	if err != nil {
+		t.Fatalf("LoadProject: %v", err)
+	}
+	if project.Config.Project.Product != "lens" {
+		t.Fatalf("product = %q", project.Config.Project.Product)
+	}
+	want := filepath.Join(filepath.Dir(root), "shared-product")
+	if project.Config.Project.ProductRoot != want {
+		t.Fatalf("product_root = %q, want %q", project.Config.Project.ProductRoot, want)
+	}
+
+	writeConfig(t, filepath.Join(root, LocalFileName), `
+version = 1
+
+[project]
+product_root = "./local-product"
+`)
+	project, err = projectConfig(t, global, root, nil)
+	if err != nil {
+		t.Fatalf("LoadProject local overlay: %v", err)
+	}
+	if want := filepath.Join(root, "local-product"); project.Config.Project.ProductRoot != want {
+		t.Fatalf("local product_root = %q, want %q", project.Config.Project.ProductRoot, want)
+	}
+	if got, ok := project.Evidence.Source("project.product_root"); !ok || got.Layer != LayerLocal {
+		t.Fatalf("product_root source = %+v ok=%v", got, ok)
+	}
+}
+
+func TestProjectProductValidation(t *testing.T) {
+	root := t.TempDir()
+	global := globalFor(t, t.TempDir(), "version = 1\n")
+	for name, body := range map[string]string{
+		"invalid product":      "[project]\nproduct = \"Lens\"\n",
+		"path traversal":       "[project]\nproduct = \"../lens\"\n",
+		"root without product": "[project]\nproduct_root = \"../shared\"\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			writeConfig(t, filepath.Join(root, ProjectFileName), "version = 1\n"+body)
+			if _, err := projectConfig(t, global, root, nil); err == nil {
+				t.Fatal("invalid product config was accepted")
+			}
+		})
+	}
+}

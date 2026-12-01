@@ -237,8 +237,10 @@ type projectEntryLayer struct {
 }
 
 type projectLayer struct {
-	Name  *string   `toml:"name"`
-	Roots *[]string `toml:"roots"`
+	Name        *string   `toml:"name"`
+	Roots       *[]string `toml:"roots"`
+	Product     *string   `toml:"product"`
+	ProductRoot *string   `toml:"product_root"`
 }
 
 type serverLayer struct {
@@ -645,6 +647,12 @@ func mergeFileConfig(dst *fileConfig, src fileConfig) {
 		if src.Project.Roots != nil {
 			dst.Project.Roots = src.Project.Roots
 		}
+		if src.Project.Product != nil {
+			dst.Project.Product = src.Project.Product
+		}
+		if src.Project.ProductRoot != nil {
+			dst.Project.ProductRoot = src.Project.ProductRoot
+		}
 	}
 	if src.Server != nil {
 		if dst.Server == nil {
@@ -922,6 +930,12 @@ func effectiveConfig(file fileConfig, evidence Evidence) (Config, error) {
 		if file.Project.Roots != nil {
 			config.Project.Roots = append([]string(nil), (*file.Project.Roots)...)
 		}
+		if file.Project.Product != nil {
+			config.Project.Product = *file.Project.Product
+		}
+		if file.Project.ProductRoot != nil {
+			config.Project.ProductRoot = *file.Project.ProductRoot
+		}
 	}
 	if file.Server != nil {
 		if file.Server.Addr != nil {
@@ -1196,6 +1210,9 @@ func resolveConfigPaths(config *Config, evidence Evidence) error {
 		}
 		config.Project.Roots[index] = resolved
 	}
+	if config.Project.ProductRoot, err = resolveEvidencePath(evidence, "project.product_root", config.Project.ProductRoot); err != nil {
+		return err
+	}
 	if config.Assembly.File, err = resolveEvidencePath(evidence, "assembly.file", config.Assembly.File); err != nil {
 		return err
 	}
@@ -1341,6 +1358,13 @@ func validateConfig(config Config, evidence Evidence) error {
 		if strings.TrimSpace(root) == "" {
 			return fail("project.roots", "roots[%d] is empty", index)
 		}
+	}
+	if product := strings.TrimSpace(config.Project.Product); product != "" {
+		if !productPathPattern.MatchString(product) || product == "." || product == ".." {
+			return fail("project.product", "product %q must be a lowercase path component", product)
+		}
+	} else if strings.TrimSpace(config.Project.ProductRoot) != "" {
+		return fail("project.product", "product is required when product_root is set")
 	}
 
 	storageConfigured := config.Storage.Backend != "" || config.Storage.Profile != "" ||
@@ -1550,6 +1574,8 @@ var schemaIdentifierPattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 // reservedSchemaNames are PostgreSQL's built-in schemas. A board namespace in
 // one of them would put board_* tables in a shared catalog namespace and let
 // the adapter's DDL run before pluginstorage refuses the name.
+var productPathPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,127}$`)
+
 var reservedSchemaNames = map[string]struct{}{
 	"public": {}, "pg_catalog": {}, "information_schema": {}, "pg_toast": {},
 }

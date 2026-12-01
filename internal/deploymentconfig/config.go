@@ -123,6 +123,14 @@ type ProjectConfig struct {
 	// Roots is the project root array. The first entry is the project home.
 	// The array is resolved against the file that declared it.
 	Roots []string
+	// Product is the product namespace that owns this project's plugin file
+	// roots. It is a lowercase path component (for example "lens"); empty means
+	// the project exposes no product data roots.
+	Product string
+	// ProductRoot overrides the default product base directory
+	// (<project>/.keel/products/<product>). It is resolved against the file that
+	// declared it and may point outside the project directory.
+	ProductRoot string
 }
 
 // ServerConfig is the [server] table.

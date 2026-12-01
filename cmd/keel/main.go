@@ -431,6 +431,8 @@ func applyProjectConfig(opts serveOptions, project *deploymentconfig.Project) (s
 	opts.Secrets = project.Secrets
 	opts.ProjectHome = project.Home
 	opts.ProjectRoots = append([]string(nil), config.Project.Roots...)
+	opts.ProjectProduct = config.Project.Product
+	opts.ProjectProductRoot = config.Project.ProductRoot
 	opts.Plugins = append([]deploymentconfig.PluginConfig(nil), config.Plugins...)
 	return opts, nil
 }
