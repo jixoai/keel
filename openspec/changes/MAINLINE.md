@@ -5,8 +5,9 @@
 > 更新：2026-12-01（v0.8.0 发布、plugin-product-contracts/runtime-foundation 归档）· 分支：`main` · 基线：`c83a15cc`
 >
 > **2026-12 计划书**：`openspec/changes/WORKPLAN-2026-12.md`（v0.8.0 后的残留、优先级与编排）。
-> 当前活动 change：`keel-distribution-updater`（发布验证后归档）、`keel-storage-dialects`
-> （4.4 门禁已出；4.1 转移到 Phase 3 `keel-plugin-runtime`）；`runtime-foundation`、
+> 当前活动 change：`keel-distribution-updater`（文档合并后归档）、`keel-plugin-runtime`
+> （Phase 3：静态进程插件装配 + durable action tasks）；`keel-storage-dialects` 已归档
+> 2026-12-01（4.1 转移到 `keel-plugin-runtime`）；`runtime-foundation`、
 > `plugin-product-contracts` 已归档；`keel-ecosystem` 继续冻结。
 
 ## 当前状态（板面快照）
