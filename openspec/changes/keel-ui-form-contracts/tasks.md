@@ -75,6 +75,18 @@
 - [ ] 4.1 `nsh check`, `nsh test --target tui`, `nsh package --target web`.
 - [ ] 4.2 Visual evidence at 390 px and desktop: provider dialog credential
       modes, long dialog fixed header/footer, left-nav dialog body scroll.
-- [ ] 4.3 Independent subagent review; fix P0/P1 before release.
+- [x] 4.3 Independent subagent review; fix P0/P1 before release.
+      Review found no P0 and four P1s; all fixed:
+      (1) service-key mode no longer saves a hidden reference draft;
+      (2) `maxHeight` caps a content-sized card (short stays compact), `fill`
+      owns the definite height; a capped-short TUI test covers it;
+      (3) the unavailable explanation renders in reference mode; the harness
+      now simulates `secretsUnavailable` and the test asserts the copy without
+      the internal key name;
+      (4) TUI cannot drive a nested Scroll, so the long/nav tests pin the
+      body-vs-card geometry, clipped last line and fixed footer instead of a
+      synthetic scroll offset; the web host owns actual wheel scrolling.
+      New regression tests: stale hidden reference, capped short dialog,
+      secret-unavailable default reference.
 - [ ] 4.4 Bump the product version, publish a patch release with the normal CI
       release workflow, verify assets and the site/version references.

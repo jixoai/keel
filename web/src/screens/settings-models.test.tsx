@@ -9,11 +9,12 @@
 // information architecture (cards, not rows), the dialog's prefilled fields,
 // and the round trip: a save closes the dialog and the card's badge changes.
 import { expect, open, test } from "nsh/test";
-import { store } from "../data/store";
 
 const HARNESS = "./settings-models.harness.tsx";
 
 const openModels = () => open(HARNESS, { host: { params: { fixture: true } } });
+const openModelsWithoutSecrets = () =>
+  open(HARNESS, { host: { params: { fixture: true, secretsUnavailable: true } } });
 
 test("TUI: 模型分区——当前默认区显示 provider 与模型，只有更换/刷新两个动作", async () => {
   const app = await openModels();
@@ -477,22 +478,38 @@ test("TUI: 模型分区——1440 宽屏：默认模型摘要与 provider 卡片
 
 // ---- credential mode with no secret box -----------------------------------
 
-test("TUI: 凭据——密钥库禁用时切到引用模式，不展示内部配置键", async () => {
-  const app = await openModels();
+test("TUI: 凭据——密钥库禁用时默认引用模式，不展示内部配置键", async () => {
+  const app = await openModelsWithoutSecrets();
   await app.waitFor("id:provider-add");
   await app.press("label:添加 Provider");
   await app.waitFor("id:provider-config-dialog");
-  store.secretsAvailable.set(false);
-  store.secretsReason.set("tenant secret storage is not enabled: KEEL_SECRET_KEY is not configured");
-  await app.press("label:凭据引用");
   await app.waitFor("id:provider-config-credential-reference");
 
   // With no secret box the service-key mode cannot save; the reference mode is
   // usable and the internal configuration key is never echoed as a save error.
   expect(app.shows("id:provider-config-credential-service-key")).toBe(false);
+  expect(app.texts().join("\n")).toContain("服务端尚未启用密钥存储");
   expect(app.texts().join("\n")).not.toContain("KEEL_SECRET_KEY");
 
   await app.press("label:取消");
-  store.secretsAvailable.set(true);
-  store.secretsReason.set(null);
+});
+
+test("TUI: 凭据——服务密钥模式不会保存隐藏的引用草稿", async () => {
+  const app = await openModels();
+  await app.waitFor("id:provider-add");
+  await app.press("label:添加 Provider");
+  await app.waitFor("id:provider-config-dialog");
+  await app.type("id:provider-config-id", "stale-ref");
+  await app.type("id:provider-config-endpoint", "https://stale.example.com/v1");
+  await app.press("label:凭据引用");
+  await app.waitFor("id:provider-config-credential-reference");
+  await app.type("id:provider-config-credential-reference", "A6API_KEY");
+  await app.press("label:A6API_KEY");
+
+  // Switch back to the service-key mode with no pasted key: the hidden
+  // reference draft must not save.
+  await app.press("label:服务密钥");
+  await app.press("label:保存并生效");
+  await app.waitFor("text:/请粘贴服务密钥/");
+  expect(app.shows("id:provider-config-dialog")).toBe(true);
 });

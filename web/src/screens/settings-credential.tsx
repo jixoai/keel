@@ -175,7 +175,7 @@ export function CredentialField(props: {
           value={props.mode}
           onChange={props.onModeChange}
         />
-        {unavailable() && serviceKeyActive() ? (
+        {unavailable() ? (
           <View
             testID={`${testID()}-unavailable`}
             style={{

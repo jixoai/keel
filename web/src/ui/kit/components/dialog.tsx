@@ -166,11 +166,14 @@ export function Dialog(props: {
               borderRadius: radius.xl,
               ...glassPopover(),
               overflow: "hidden",
-              // `fill` or an explicit `maxHeight` makes the card definite: the
-              // body can then take exactly the space the header and footer
-              // leave, and the Scroll has a real viewport. Without either, the
-              // card stays content-sized and a short dialog stays compact.
-              ...(bounded() ? { height: cardMaxHeight() } : null),
+              // `fill` needs a definite card; an explicit `maxHeight` only
+              // caps a content-sized card, so a short form stays compact and a
+              // long body scrolls inside the cap. (`height` is reserved for
+              // `fill`; the TUI honors the max cap on this pipeline.)
+              ...(props.fill === true ? { height: cardMaxHeight() } : null),
+              ...(props.maxHeight !== undefined && props.fill !== true
+                ? { maxHeight: cardMaxHeight() }
+                : null),
             },
             props.style ?? null,
           ]}

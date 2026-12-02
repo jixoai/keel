@@ -1447,12 +1447,14 @@ const saveProvider = async () => {
   }
   // The active mode is the only credential source that may save. A stale draft
   // in the other mode is ignored; switching modes never decides by itself.
+  const derivedServiceRef = `secret:${providerCredentialSecretName(id)}`;
+  const existingServiceRef = credential === derivedServiceRef;
   if (credentialMode === "reference") {
     if (!parseCredentialReference(credential)) {
       editorCredentialError.set("凭据引用不能为空：选择 env 或 secret，并填写名称。");
       invalid = true;
     }
-  } else if (!directCredential.trim() && !credential && !editorCredentialPreview()) {
+  } else if (!directCredential.trim() && !editorCredentialPreview() && !existingServiceRef) {
     editorCredentialError.set(
       store.secretsAvailable()
         ? "请粘贴服务密钥，或切换到「凭据引用」。"
@@ -1495,21 +1497,18 @@ const saveProvider = async () => {
   provider.api = { ...asRecord(provider.api), type: editorApiType(), baseUrl };
   const access = { ...asRecord(provider.access) };
   access.type = typeof access.type === "string" && access.type ? access.type : "api-key";
-  if (directRef) {
+  if (credentialMode === "reference") {
+    applyCredential(access, credential);
+  } else if (directRef) {
     // The just-written reference wins: a direct paste is the reader saying
     // "use this key now". The literal is not in `directRef` — it is a
     // `secret:NAME` reference the server minted.
     access.ref = directRef;
     delete access.env;
-  } else if (credential) {
-    applyCredential(access, credential);
-  } else if (editorCredentialPreview()) {
-    // A blank credential field with a stored direct credential keeps the
-    // reference already in the document (or the derived one for a new
-    // provider): a blank field must never erase it.
-    if (typeof access.ref !== "string" || !access.ref) {
-      access.ref = `secret:${providerCredentialSecretName(id)}`;
-    }
+  } else if (editorCredentialPreview() || existingServiceRef) {
+    // A stored service key keeps its derived reference; a hidden reference
+    // draft from the other mode is never written here.
+    access.ref = derivedServiceRef;
     delete access.env;
   }
   provider.access = access;

@@ -173,3 +173,13 @@ test("TUI: Dialog fill 让正文占满剩余高度，页脚仍然固定", async 
   const footerAfter = layoutOf(app, "dialog-fill-footer");
   expect(roundedY(footerAfter)).toBe(roundedY(footer));
 });
+test("TUI: Dialog maxHeight 不把短正文撑满", async () => {
+  const app = await open("./harness-overlay.tsx", { width: 390, height: 844 });
+  await app.press("id:open-dialog-capped");
+  await app.waitFor("id:dialog-capped");
+  const card = layoutOf(app, "dialog-capped-card");
+  const body = layoutOf(app, "dialog-capped-body");
+  expect(card.height).toBeLessThan(300);
+  expect(body.height).toBeGreaterThan(0);
+  expect(app.shows("id:dialog-capped-footer")).toBe(true);
+});

@@ -35,6 +35,7 @@ const dialogShortOpen = signal(false);
 const dialogLongOpen = signal(false);
 const dialogNavOpen = signal(false);
 const dialogFillOpen = signal(false);
+const dialogCappedOpen = signal(false);
 const alertOpen = signal(false);
 const sheetOpen = signal(false);
 const popoverOpen = signal(false);
@@ -60,6 +61,7 @@ function Harness() {
         <Button testID="open-dialog-long" label="长对话框" onPress={() => dialogLongOpen.set(true)} />
         <Button testID="open-dialog-nav" label="导航对话框" onPress={() => dialogNavOpen.set(true)} />
         <Button testID="open-dialog-fill" label="填充对话框" onPress={() => dialogFillOpen.set(true)} />
+        <Button testID="open-dialog-capped" label="上限短对话框" onPress={() => dialogCappedOpen.set(true)} />
       </View>
 
       <Button
@@ -237,6 +239,20 @@ function Harness() {
         <View testID="dialog-fill-content" style={{ flexDirection: "column", gap: 4 }}>
           <Text style={{ fontSize: typeScale.sm }}>填充对话框正文</Text>
         </View>
+      </Dialog>
+
+      <Dialog
+        open={dialogCappedOpen()}
+        testID="dialog-capped"
+        title="上限短对话框"
+        description="有 maxHeight，但正文很短"
+        maxHeight={720}
+        onOpenChange={(event) => {
+          if (!event.open) dialogCappedOpen.set(false);
+        }}
+        footer={<Button testID="dialog-capped-close" variant="outline" label="关闭上限短对话框" onPress={() => dialogCappedOpen.set(false)} />}
+      >
+        <Text style={{ fontSize: typeScale.sm }}>短正文</Text>
       </Dialog>
 
       <AlertDialog
