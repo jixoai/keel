@@ -921,6 +921,13 @@ func (e *TriggerEngine) refuseFire(rt *triggerRuntime, id string, req FireReques
 	return result, err
 }
 
+// CatchUpAvailable reports whether a durable catch-up cursor is wired. Without
+// it a scheduled trigger keeps the no-replay behavior; every fire still works,
+// but restart catch-up is unavailable and clients must report that truth.
+func (e *TriggerEngine) CatchUpAvailable() bool {
+	return e != nil && e.state != nil
+}
+
 // List returns every trigger's state, sorted by id.
 func (e *TriggerEngine) List() []TriggerStatus {
 	e.mu.Lock()

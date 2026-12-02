@@ -288,6 +288,10 @@ func Open(ctx context.Context, cfg Config) (*DB, error) {
 			return d, nil
 		}
 		d.closeDB()
+		// A cold-open IOERR must not turn the bounded retry into an immediate
+		// rejection loop: clear the latch before the next attempt. The runtime
+		// close path deliberately keeps it.
+		d.resetFailure()
 		// Only a normalized busy/locked failure is worth retrying: another
 		// process may still be converting the file to WAL or committing its
 		// migration. The wait is bounded and then the typed ErrTransient is
@@ -307,12 +311,21 @@ func Open(ctx context.Context, cfg Config) (*DB, error) {
 func (d *DB) closeDB() {
 	if d.wal != nil {
 		d.wal.close()
-		d.wal = nil
 	}
 	if d.db != nil {
 		_ = d.db.Close()
-		d.db = nil
 	}
+}
+
+// resetFailure clears the sync-failure latch. Open calls it between bounded
+// retry attempts so one IOERR on a cold open does not make every later attempt
+// fail immediately; the runtime close path keeps the latch.
+func (d *DB) resetFailure() {
+	d.failMu.Lock()
+	d.failCause = nil
+	d.failMu.Unlock()
+	d.failed.Store(false)
+	d.syncReported.Store(false)
 }
 
 // initialize is the startup sequence. A tenant file is migrated on a
@@ -331,7 +344,7 @@ func (d *DB) initialize(ctx context.Context) error {
 	// The checkpoint pool is a separate one-connection pool: a RESTART
 	// checkpoint can wait behind readers and must never consume one of the
 	// tenant's 1-2 main connections.
-	d.wal = newWALGovernor(openPool(d.dsn, authorizer, 1), d.dbKind(), d.walLimit, d.observer)
+	d.wal = newWALGovernor(d, openPool(d.dsn, authorizer, 1), d.dbKind(), d.walLimit, d.observer)
 	if err := d.Ping(ctx); err != nil {
 		return fmt.Errorf("ping: %w", err)
 	}
@@ -518,13 +531,15 @@ func (d *DB) Ping(ctx context.Context) error {
 	return classified
 }
 
-// Close implements storage.DB.
+// Close implements storage.DB. The db/wal pointers stay non-nil so a
+// concurrent read on an already-closing handle cannot race with a nil store;
+// database/sql returns ErrDBClosed and the governor's closed flag gates new
+// checks.
 func (d *DB) Close() {
 	if d == nil || d.db == nil {
 		return
 	}
 	d.wal.close()
-	d.wal = nil
 	_ = d.db.Close()
 }
 
@@ -551,10 +566,8 @@ func (d *DB) CloseWithCheckpoint() error {
 		busy, logFrames, checkpointed, err = d.wal.truncate(ctx, d.db)
 	}
 	closeErr := d.db.Close()
-	d.db = nil
 	if d.wal != nil {
 		d.wal.close()
-		d.wal = nil
 	}
 	if err != nil {
 		return errors.Join(fmt.Errorf("sqliteadapter: wal_checkpoint(TRUNCATE): %w", err), closeErr)

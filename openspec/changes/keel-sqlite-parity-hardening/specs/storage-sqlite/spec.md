@@ -2,29 +2,39 @@
 
 ## ADDED Requirements
 
-### Requirement: SQLite WAL growth is bounded by the write side
+### Requirement: SQLite WAL growth is governed by the write side
 
-The SQLite adapter MUST bound WAL growth for every file it owns. After a write
-slot is released it MUST measure the WAL with `PRAGMA wal_checkpoint(PASSIVE)`
-and compare `log_frames * page_size` with a configured limit (`wal_limit`,
-default 64 MiB). When the limit is exceeded it MUST attempt
-`PRAGMA wal_checkpoint(RESTART)` and wait at most 100ms for readers. The check
-MUST run outside the write slot and MUST NOT block or reorder commits. A failed
-or busy checkpoint MUST back off until the WAL has grown by another quarter of
-the limit; it MUST NOT retry in a tight loop.
+The SQLite adapter MUST bound WAL growth for every file it owns **while readers
+allow checkpointing**. After a write slot is released it MUST measure the WAL
+with `PRAGMA wal_checkpoint(PASSIVE)` and compare `log_frames * page_size` with a
+configured limit (`wal_limit`, default 64 MiB). When the limit is exceeded it
+MUST attempt `PRAGMA wal_checkpoint(RESTART)` and wait at most 100ms for
+readers. The check MUST run outside the write slot and MUST NOT block or reorder
+commits. A failed or busy checkpoint MUST back off until the WAL has grown by
+another quarter of the limit; it MUST NOT retry in a tight loop.
+
+A reader holding an old WAL snapshot prevents RESTART from resetting the log, so
+the WAL MAY exceed the limit for as long as that reader lives. The adapter MUST
+NOT claim an absolute bound independent of readers; it MUST back off, report
+the checkpoint result through metrics, and route sync-class checkpoint I/O
+failures into the file's durability latch.
 
 A limit of `0` MUST disable the size-triggered checkpoint without disabling the
 shutdown checkpoint. Close MUST use `PRAGMA wal_checkpoint(TRUNCATE)` so a
 stopped process leaves no committed frames in the WAL; a failed or busy close
-checkpoint MUST be reported through `Store.CloseError()` rather than discarded.
+checkpoint MUST be reported through `Store.CloseError()` (and logged by
+`keel serve`) rather than discarded.
 
 #### Scenario: sustained writes with a slow reader
 
 - **WHEN** a reader holds a WAL snapshot while writers commit continuously and
-  the WAL would exceed the configured limit
+  the WAL exceeds the configured limit
 - **THEN** the governor attempts RESTART, waits at most 100ms for the reader,
   and backs off by a quarter of the limit instead of blocking writers
-- **AND** the WAL does not grow without bound
+- **AND** while the reader holds its snapshot the WAL may exceed the limit; the
+  governor does not spin and reports busy/timeout
+- **AND** after the reader releases, the next successful RESTART leaves the
+  active WAL under 1.25× the limit
 - **AND** every reported commit remains durable and in commit order
 
 #### Scenario: shutdown

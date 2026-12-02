@@ -432,6 +432,28 @@ func dedupeReadRoots(groups ...[]string) []string {
 	return out
 }
 
+// storeCloser is the shutdown surface closeStoreAndLog needs. *store.Store
+// implements it; the interface exists so the ordering/logging is testable.
+type storeCloser interface {
+	Close()
+	CloseError() error
+}
+
+// closeStoreAndLog closes the store and records a checkpoint/close failure.
+// The HTTP metrics endpoint is already stopped by the time deferred closers
+// run, so the log line is the operator-visible signal for a failed shutdown
+// checkpoint; the corresponding counter was incremented when the failure was
+// detected.
+func closeStoreAndLog(st storeCloser, log *slog.Logger) {
+	if st == nil {
+		return
+	}
+	st.Close()
+	if err := st.CloseError(); err != nil && log != nil {
+		log.Error("close sqlite store", "err", err)
+	}
+}
+
 // runServe assembles the product server and blocks until the process is
 // signalled. It is the only place that knows about every layer; the packages it
 // wires stay unaware of each other's policy.
@@ -554,7 +576,7 @@ func runServe(parent context.Context, opts serveOptions) error {
 	if err != nil {
 		return fmt.Errorf("open store: %w", err)
 	}
-	closers = append(closers, st.Close)
+	closers = append(closers, func() { closeStoreAndLog(st, log) })
 	// The graph is assembled per dialect below: PostgreSQL keeps its pgx-backed
 	// components; the lite build uses the SQLite kernel log store, the
 	// tenant-file placement store and the in-process SSE bus. Board and
@@ -1915,6 +1937,11 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 	var triggerState harnessext.TriggerStateStore
 	if st.Backend() == store.BackendPostgres {
 		triggerState = st
+	} else {
+		// Not a silent downgrade: /v1/capabilities reports
+		// triggers.catchup=false so a client never offers replay on SQLite.
+		log.Info("trigger catch-up cursor unavailable on this backend",
+			"backend", st.Backend(), "capability", "triggers.catchup=false")
 	}
 	triggers := harnessext.NewTriggerEngine(harnessext.TriggerEngineOptions{
 		Starter: starter,

@@ -74,3 +74,21 @@
 - [x] 6.4 `GOOS=windows GOARCH=amd64 go build -tags sqlite ./cmd/keel`
 - [x] 6.5 commit（消息带 🤖），不 push / 不 merge；汇报 commit hash、逐项证据、
   未实现项与理由、对 lite 体积/重启 SLO 的影响。
+
+## 7. 独立复核修复（2026-12-03）
+
+- [x] 7.1 P1-1 能力表补 `command execution`、`trigger catch-up cursor`、
+  `ListenNotifications()`；SQLite 上 `/v1/capabilities` 报
+  `triggers.catchup=false` / `commands.execute=false`，并写启动日志。
+  `TestSQLiteSurfaceDecisionTableMatchesDocs` 比较 docs 与代码表条目集合；
+  `TestTriggerCatchUpAvailable`、`TestCapabilities`、lite E2E 断言能力位。
+- [x] 7.2 P1-2 WAL `measure`/`RESTART` 错误接入 `noteSyncFailure` + 指标 + 退避；
+  `TestWALGovernorErrorFeedsLatchAndBackoff` 覆盖 IOERR latch 与真实 measure 失败。
+- [x] 7.3 P1-3 WAL 上界文案收窄：spec/docs/测试改为“reader 允许 checkpoint 时有界；
+  旧快照期间可增长，由退避与 busy/timeout 指标治理”，测试改名
+  `TestWALGovernorBoundsGrowthAfterReaderReleases`。
+- [x] 7.4 P1-4 `keel serve` 关停调用 `CloseError` 并写 `close sqlite store` 日志；
+  `TestCloseStoreAndLog` 覆盖错误/干净两条路径；docs 明确 metrics endpoint 可能已停。
+- [x] 7.5 P2 `d.db`/`d.wal`/`g.db` 不再在关闭路径置 nil；`resetFailure` 只用于
+  Open 重试；tenant 丢弃 latch 时过滤 `ErrSyncFailed`。`-race` 覆盖
+  `TestConcurrentCloseAndUse`、WAL/sync/close 用例与 store 配置/能力用例。

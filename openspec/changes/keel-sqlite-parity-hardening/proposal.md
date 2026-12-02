@@ -31,8 +31,10 @@ modernc**；但“下次想换驱动时先过哪些闸门”必须写成 spec，
   reader 100ms。
 - checkpoint 失败按“WAL 再增长 1/4 上限”退避，绝不阻塞写槽；同一文件同一时刻
   只有一个 checkpoint goroutine。
+- reader 持旧快照时 RESTART 无法 reset，WAL 会随该 reader 的生命期增长；这是显式
+  边界：治理提供退避与 `busy`/`timeout` 指标，不承诺与 reader 无关的绝对上界。
 - close 改为 `PRAGMA wal_checkpoint(TRUNCATE)`（停机语义），失败仍进入
-  `Store.CloseError()`。
+  `Store.CloseError()` 并由 `keel serve` 关停日志记录。
 
 ### 2. sync/I-O 失败 fail-closed（按文件）
 
@@ -50,6 +52,9 @@ modernc**；但“下次想换驱动时先过哪些闸门”必须写成 spec，
 
 - 把 `docs/SQLITE.md` 的 PG-only 面逐项变成决策表：
   `implemented | accepted-501（理由 + 复核日期） | not-applicable（理由）`。
+- trigger catch-up cursor 与 command execution 同样入表；SQLite 上
+  `/v1/capabilities` 明确报告 `triggers.catchup=false` / `commands.execute=false`，
+  不允许“引擎存在但能力不可见”的静默降级。
 - 新增 `internal/store` 的 SQLite 决策表与 conformance 测试：每个
   accepted-501 面断言 `ErrUnsupported`/501，每个 implemented 面跑通，每个
   not-applicable 面断言能力位为 false 或显式拒绝。

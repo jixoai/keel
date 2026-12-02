@@ -673,7 +673,11 @@ func (s *Server) capabilities(w http.ResponseWriter, _ *http.Request) {
 		"plugins.bridge":    s.cfg.PluginManager != nil,
 		"telemetry.status":  s.cfg.Telemetry != nil,
 		"triggers":          s.cfg.Triggers != nil,
-		"subagents":         s.cfg.Subagents != nil,
+		// triggers.catchup is separate from triggers: the engine can fire
+		// without a durable cursor, but a restart then has no replay. Clients
+		// that show a catch-up affordance must check this flag.
+		"triggers.catchup": s.cfg.Triggers != nil && s.cfg.Triggers.CatchUpAvailable(),
+		"subagents":        s.cfg.Subagents != nil,
 		// collab.modes is the read-only collaboration catalogue. It does not
 		// gate a write surface: session creation remains the Host's job.
 		"collab.modes": s.cfg.CollabModes != nil,

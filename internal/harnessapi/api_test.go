@@ -135,6 +135,9 @@ func TestCapabilities(t *testing.T) {
 			t.Fatalf("feature %s reported false: %+v", feature, body.Features)
 		}
 	}
+	if body.Features["triggers.catchup"] {
+		t.Fatal("triggers.catchup must be false when no durable cursor is wired")
+	}
 	if body.Features["subagents"] {
 		t.Fatal("subagents must be false when the runner is not wired")
 	}

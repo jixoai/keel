@@ -30,8 +30,9 @@ and session binding are dialect-neutral (they take `Store.ControlDB()` or the
 tenant-file boundary). The kernel log store takes `kernel.NewSQLite(*store.Store)`
 on SQLite. PostgreSQL-only product seams left unset on SQLite: transcript
 search/export, command execution, subagent-link projection, external-session
-projection and the trigger catch-up cursor. Their routes report the corresponding
-capability false or answer 501 through the central `store.ErrUnsupported` mapping;
+projection and the trigger catch-up cursor. Their routes or capability bits
+report the truth (`commands.execute=false`, `triggers.catchup=false`, or a 501
+through the central `store.ErrUnsupported` mapping);
 no PostgreSQL SQL is sent to the control file. The plugin inventory/audit, stored
 model settings, encrypted tenant secrets, MCP OAuth credentials/pending steps and
 MCP app contexts are tenant tables on both backends (control schema v4 for the
@@ -223,21 +224,28 @@ queue described above before entering SQLite.
 ### WAL governance (`wal_limit`)
 
 SQLite has one writer per file; without write-side checkpoints a long-lived tenant file
-can grow its WAL without bound. The adapter runs a governor after each write slot is
-released (`store.Config.SQLiteWALLimit` → `sqliteadapter.Config.WALLimit`):
+can let its WAL grow with no governance. The adapter runs a governor after each write
+slot is released (`store.Config.SQLiteWALLimit` → `sqliteadapter.Config.WALLimit`):
 
-- `storage.wal_limit` (default `64MiB`) bounds the WAL. `0` disables the size-triggered
-  checkpoint; close still truncates. Accepted values: plain bytes, `KiB`, `MiB`, `GiB`
-  (binary) and `KB`, `MB`, `GB` (decimal).
+- `storage.wal_limit` (default `64MiB`) bounds the WAL **while readers allow
+  checkpointing**. `0` disables the size-triggered checkpoint; close still truncates.
+  Accepted values: plain bytes, `KiB`, `MiB`, `GiB` (binary) and `KB`, `MB`, `GB`
+  (decimal).
 - The governor measures with `PRAGMA wal_checkpoint(PASSIVE)` (`log_frames * page_size`).
   Above the limit it attempts `PRAGMA wal_checkpoint(RESTART)` with a 100ms reader
   budget. RESTART resets the log so later writes reuse the file; it does not shrink the
   file's high-water mark (TRUNCATE does that at close).
+- A reader holding an old WAL snapshot prevents RESTART from resetting the log. In that
+  case the WAL can exceed the limit for the reader's lifetime: the governor backs off
+  by a quarter of the limit and reports `busy`/`timeout`; the adapter does not claim an
+  absolute bound independent of readers.
 - The check runs outside the write slot and on a dedicated one-connection pool, so a
   slow reader cannot stall writers or consume a tenant's 1–2 main connections. At most
   one check is in flight per file.
 - A busy/timed-out checkpoint backs off until the WAL has grown by another quarter of
-  the limit (`limit/4`); it never retries in a tight loop.
+  the limit (`limit/4`); it never retries in a tight loop. A checkpoint-path I/O error
+  also feeds the file's sync-failure latch (see below) and always sets the backoff, so
+  a persistent error cannot turn every write release into a retry.
 - Commits are never reordered or lost: the governor only checkpoints frames that are
   already durable.
 
@@ -253,7 +261,10 @@ every later Query/QueryRow/Exec/Begin/Ping returns a typed error satisfying both
   reopens, re-migrates and re-pins it. Rows committed before the failure are untouched:
   SQLite only reports a commit error when the commit did not succeed.
 - The control file has no transparent rebuild: every call fails closed until the process
-  restarts. `Store.CloseError()` and `sqlite_sync_failures_total` carry the fact.
+  restarts. `sqlite_sync_failures_total` is incremented at detection;
+  `Store.CloseError()` and the `keel serve` shutdown log (`close sqlite store`) carry
+  the close-time fact. The metrics endpoint may already be stopped when the log line is
+  written, so the log is the operator signal for shutdown failures.
 - Setting the option to `false` returns the original error and still increments the
   metric; it is an explicit operator escape hatch, not a silent continue path.
 - Detection boundary: if a platform error is wrapped without `SQLITE_IOERR`, the adapter
@@ -854,6 +865,8 @@ observable behavior. Review date: 2026-12-03.
 |---|---|---|---|
 | transcript search/export | `accepted-501` | the serve graph leaves `SessionSearch`/`SessionExport` nil; `/v1/sessions/search` and export answer 501 | 2026-12-03 |
 | command invocation state machine | `accepted-501` | no tenant-file table or lease semantics; the store method fails closed before writing | 2026-12-03 |
+| command execution | `accepted-501` | the serve graph leaves `CommandInvocationStore` nil; `/v1/capabilities` reports `commands.execute=false` and the route answers 501 | 2026-12-03 |
+| trigger catch-up cursor | `accepted-501` | the serve graph leaves `TriggerState` nil; scheduled fires still work, but restart catch-up is unavailable and `/v1/capabilities` reports `triggers.catchup=false` | 2026-12-03 |
 | subagent-link projection | `accepted-501` | the projection SQL is PostgreSQL-only; no SQLite table exists | 2026-12-03 |
 | external-session projection | `accepted-501` | the read joins PostgreSQL-only state; SQLite keeps the typed refusal | 2026-12-03 |
 | supervisor event-JSON counters | `accepted-501` | counters are computed from PostgreSQL event JSON | 2026-12-03 |

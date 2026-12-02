@@ -326,7 +326,18 @@ func (p *tenantDBPool) removeLocked(h *tenantHandle) {
 		p.lru.Remove(h.elem)
 		h.elem = nil
 	}
-	if err := h.db.CloseWithCheckpoint(); err != nil {
+	p.closeHandle(h)
+}
+
+// closeHandle closes one tenant file. A latched handle's ErrSyncFailed is
+// already reported through sqlite_sync_failures_total and the caller is
+// discarding/reopening it; recording it again would make a later clean shutdown
+// report a non-nil CloseError.
+func (p *tenantDBPool) closeHandle(h *tenantHandle) {
+	if h == nil || h.db == nil {
+		return
+	}
+	if err := h.db.CloseWithCheckpoint(); err != nil && !errors.Is(err, sqliteadapter.ErrSyncFailed) {
 		p.closeErrs = append(p.closeErrs, err)
 	}
 }
@@ -358,9 +369,7 @@ func (p *tenantDBPool) close() {
 				p.lru.Remove(h.elem)
 				h.elem = nil
 			}
-			if err := h.db.CloseWithCheckpoint(); err != nil {
-				p.closeErrs = append(p.closeErrs, err)
-			}
+			p.closeHandle(h)
 		}
 		p.handles = make(map[uuid.UUID]*tenantHandle)
 		p.mu.Unlock()

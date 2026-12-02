@@ -317,10 +317,13 @@ func TestLiteServeCoreSQLiteE2E(t *testing.T) {
 	// v13); settings.secrets additionally requires KEEL_SECRET_KEY, which this
 	// test clears.
 	features := liteCapabilities(t, client, base)
-	for _, name := range []string{"session.search", "session.export", "settings.secrets", "commands.execute"} {
+	for _, name := range []string{"session.search", "session.export", "settings.secrets", "commands.execute", "triggers.catchup"} {
 		if features[name] {
 			t.Fatalf("capability %q advertised on SQLite: %v", name, features)
 		}
+	}
+	if !features["triggers"] {
+		t.Fatalf("triggers must stay available on SQLite (firing works; only catch-up is absent): %v", features)
 	}
 	for _, name := range []string{"settings.models", "plugins.audit", "mcp.apps.context"} {
 		if !features[name] {

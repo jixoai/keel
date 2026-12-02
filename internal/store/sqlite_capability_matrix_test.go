@@ -5,7 +5,9 @@ package store
 import (
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -41,6 +43,79 @@ func TestSQLiteSurfaceDecisionTableIsWellFormed(t *testing.T) {
 			t.Fatalf("%s has no conformance probe", decision.Surface)
 		}
 	}
+	// These surfaces were called out in review; keeping them in this list stops
+	// a future edit from dropping both the code row and the docs row.
+	for _, surface := range []string{
+		"command execution",
+		"trigger catch-up cursor",
+		"ListenNotifications()",
+	} {
+		if !seen[surface] {
+			t.Fatalf("required surface %q is missing from the decision table", surface)
+		}
+	}
+}
+
+// TestSQLiteSurfaceDecisionTableMatchesDocs pins the two decision tables
+// together. The docs table is the operator-facing contract; a row that exists
+// in only one place is how a silent degradation gets re-introduced.
+func TestSQLiteSurfaceDecisionTableMatchesDocs(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", "docs", "SQLITE.md"))
+	if err != nil {
+		t.Fatalf("read docs/SQLITE.md: %v", err)
+	}
+	docs := make(map[string]bool)
+	inSection := false
+	rows := 0
+	for _, line := range strings.Split(string(data), "\n") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "### PostgreSQL-only surface decisions" {
+			inSection = true
+			continue
+		}
+		if !inSection {
+			continue
+		}
+		if strings.HasPrefix(trimmed, "|") {
+			cells := strings.Split(trimmed, "|")
+			if len(cells) < 3 {
+				continue
+			}
+			surface := strings.ReplaceAll(strings.TrimSpace(cells[1]), "`", "")
+			if surface == "" || surface == "Surface" || strings.Contains(surface, "---") {
+				continue
+			}
+			docs[surface] = true
+			rows++
+			continue
+		}
+		if rows > 0 && trimmed != "" {
+			break // past the table
+		}
+	}
+	code := make(map[string]bool, len(SQLiteSurfaceDecisions))
+	for _, decision := range SQLiteSurfaceDecisions {
+		code[decision.Surface] = true
+	}
+	var missing, extra []string
+	for surface := range docs {
+		if !code[surface] {
+			missing = append(missing, surface)
+		}
+	}
+	for surface := range code {
+		if !docs[surface] {
+			extra = append(extra, surface)
+		}
+	}
+	sort.Strings(missing)
+	sort.Strings(extra)
+	if len(missing) > 0 || len(extra) > 0 {
+		t.Fatalf("docs/code decision tables differ: docs-only=%v code-only=%v", missing, extra)
+	}
+	if len(docs) == 0 {
+		t.Fatal("parsed no docs decision rows")
+	}
 }
 
 // TestSQLiteSurfaceConformance asserts the observable result for every row of
@@ -57,12 +132,12 @@ func TestSQLiteSurfaceConformance(t *testing.T) {
 		t.Run(decision.Surface, func(t *testing.T) {
 			switch decision.Probe {
 			case SQLiteProbeServeSeam:
-				// The serve graph owns this seam: it stays nil on SQLite and
-				// the HTTP route answers 501. cmd/keel's lite E2E test asserts
-				// /v1/sessions/search = 501; here we pin the decision wording so
-				// a silent "implemented" claim fails.
-				if decision.Status != SQLiteSurfaceAccepted501 || !strings.Contains(decision.Reason, "501") {
-					t.Fatalf("serve seam decision must stay accepted-501 with a 501 reason: %+v", decision)
+				// The serve graph owns this seam. Depending on the surface the
+				// observable is an HTTP 501 or a false capability bit; both
+				// must be named in the decision so a client can see the truth.
+				if decision.Status != SQLiteSurfaceAccepted501 ||
+					(!strings.Contains(decision.Reason, "501") && !strings.Contains(decision.Reason, "capabilities")) {
+					t.Fatalf("serve seam decision must stay accepted-501 with a 501/capability reason: %+v", decision)
 				}
 				if st.Backend() != BackendSQLite {
 					t.Fatalf("backend = %q, want sqlite", st.Backend())

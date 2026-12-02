@@ -43,7 +43,8 @@ PRAGMA wal_checkpoint(PASSIVE)  -> busy, log_frames, checkpointed
                                 |
                                 +-- ok      -> clear backoff
                                 +-- busy    -> retry_at = bytes + limit/4
-                                +-- error   -> retry_at = bytes + limit/4
+                                +-- error   -> latch (if SQLITE_IOERR)
+                                                + retry_at = bytes + limit/4
 ```
 
 - The check runs on a dedicated one-connection pool, so it never consumes one of
@@ -52,9 +53,14 @@ PRAGMA wal_checkpoint(PASSIVE)  -> busy, log_frames, checkpointed
   because shutdown must leave the smallest possible WAL.
 - `RESTART` may block behind readers. The governor uses a 100ms context; the
   write slot is already released, so a slow reader cannot stall writers.
+- A reader holding an old snapshot prevents RESTART from resetting the log; the
+  WAL can then grow for that reader's lifetime. The governor reports
+  `busy`/`timeout` and backs off; the spec deliberately does not promise an
+  absolute bound independent of readers.
 - On failure the next attempt waits until the WAL grew by another `limit/4`
   beyond the failed size. That is the “增长 1/4 上限” backoff and prevents a
-  busy-loop.
+  busy-loop. A measure/RESTART I/O error also feeds `noteSyncFailure` and always
+  sets the backoff, so a persistent error cannot retry on every write release.
 - Commit ordering is unchanged: the governor never writes rows and never
   reorders commits. It only checkpoints frames that are already durable.
 
@@ -72,8 +78,10 @@ PRAGMA wal_checkpoint(PASSIVE)  -> busy, log_frames, checkpointed
   handle. Already-reported commits are not rolled back: SQLite only reports a
   commit error when the commit did not succeed.
 - Control file: there is no transparent rebuild. All calls fail-closed until the
-  process restarts; the operator sees `Store.CloseError()` and the
-  `sqlite_sync_failures_total` metric.
+  process restarts; `sqlite_sync_failures_total` is incremented at detection and
+  `keel serve` logs `close sqlite store` on the shutdown path. The metrics
+  endpoint may already be down when that log is written, so the log is the
+  operator signal for close-time failures.
 - `fail_closed_on_sync_error=false` keeps the original error and the metric but
   does not latch. It is an explicit operator escape hatch, never a silent path.
 
@@ -81,14 +89,14 @@ PRAGMA wal_checkpoint(PASSIVE)  -> busy, log_frames, checkpointed
 
 The matrix lives in code (`internal/store/sqlite_capability_matrix.go`) and is
 mirrored in `docs/SQLITE.md`. Each row carries status, reason and review date.
-The conformance test walks the matrix and asserts the observable behavior, so a
-future change that flips a status without implementing it fails.
-
-Statuses:
+The conformance test walks the matrix and asserts the observable behavior, and a
+second test compares the docs table's surface set with the code table so a row
+cannot go missing from either side. Statuses:
 
 - `implemented`: a supported SQLite path exists; the test runs it.
 - `accepted-501`: the surface stays refused; the test asserts the typed
-  `ErrUnsupported` (mapped to HTTP 501 by the central handler).
+  `ErrUnsupported` (mapped to HTTP 501 by the central handler) or the explicit
+  capability bit (`triggers.catchup=false`, `commands.execute=false`).
 - `not-applicable`: the concept does not exist in the SQLite profile (for
   example RLS bypass or cross-process leases); the test asserts the capability
   bit is false or the operation is explicitly refused.

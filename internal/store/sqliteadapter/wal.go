@@ -36,6 +36,7 @@ const (
 
 // walGovernor owns the WAL checks for one database file.
 type walGovernor struct {
+	owner    *DB
 	db       *sql.DB
 	kind     string
 	limit    int64
@@ -50,8 +51,9 @@ type walGovernor struct {
 	closeOnce    sync.Once
 }
 
-func newWALGovernor(db *sql.DB, kind string, limit int64, observer storage.SQLiteObserver) *walGovernor {
+func newWALGovernor(owner *DB, db *sql.DB, kind string, limit int64, observer storage.SQLiteObserver) *walGovernor {
 	g := &walGovernor{
+		owner:    owner,
 		db:       db,
 		kind:     kind,
 		limit:    limit,
@@ -100,6 +102,7 @@ func (g *walGovernor) run() {
 	bytes, err := g.measure()
 	if err != nil {
 		g.report("error")
+		g.fail(err, 0)
 		return
 	}
 	g.reportBytes(bytes)
@@ -111,14 +114,32 @@ func (g *walGovernor) run() {
 		return
 	}
 
-	result, after := g.restart()
+	result, after, err := g.restart()
 	g.report(result)
+	if err != nil {
+		g.fail(err, bytes)
+		return
+	}
 	if result == "ok" {
 		g.setRetryAt(0)
 		g.reportBytes(after)
 		return
 	}
 	g.setRetryAt(bytes + g.backoff())
+}
+
+// fail routes a checkpoint-path I/O error into the file's sync-failure latch
+// and sets a quarter-limit backoff even when the error is not sync-class. A
+// persistent error therefore never turns every write release into a retry.
+func (g *walGovernor) fail(err error, measured int64) {
+	if g.owner != nil {
+		g.owner.noteSyncFailure(err)
+	}
+	base := measured
+	if base <= 0 {
+		base = g.limit
+	}
+	g.setRetryAt(base + g.backoff())
 }
 
 func (g *walGovernor) measure() (int64, error) {
@@ -132,21 +153,22 @@ func (g *walGovernor) measure() (int64, error) {
 }
 
 // restart runs one RESTART checkpoint with a bounded reader wait. It returns
-// the metric result and the post-checkpoint WAL size when known.
-func (g *walGovernor) restart() (string, int64) {
+// the metric result, the post-checkpoint WAL size when known, and the error
+// that must feed the durability latch.
+func (g *walGovernor) restart() (string, int64, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), walCheckpointBudget)
 	defer cancel()
 	busy, logFrames, _, err := walCheckpoint(ctx, g.db, "RESTART")
 	if err != nil {
 		if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
-			return "timeout", 0
+			return "timeout", 0, err
 		}
-		return "error", 0
+		return "error", 0, err
 	}
 	if busy != 0 {
-		return "busy", logFrames * g.pageSize
+		return "busy", logFrames * g.pageSize, nil
 	}
-	return "ok", logFrames * g.pageSize
+	return "ok", logFrames * g.pageSize, nil
 }
 
 // walCheckpoint runs one PRAGMA wal_checkpoint and consumes the whole result
@@ -245,7 +267,9 @@ func (g *walGovernor) truncate(ctx context.Context, db *sql.DB) (busy, logFrames
 	return busy, logFrames, checkpointed, err
 }
 
-// close stops checks and closes the dedicated checkpoint connection.
+// close stops checks and closes the dedicated checkpoint connection. The
+// pointer stays non-nil so a concurrent maybeCheckpoint reads an immutable
+// field; the closed flag is the lifecycle gate.
 func (g *walGovernor) close() {
 	if g == nil {
 		return
@@ -254,7 +278,6 @@ func (g *walGovernor) close() {
 		g.stop()
 		if g.db != nil {
 			_ = g.db.Close()
-			g.db = nil
 		}
 	})
 }

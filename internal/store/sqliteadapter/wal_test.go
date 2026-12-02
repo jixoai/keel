@@ -115,10 +115,12 @@ func waitGovernorIdle(t *testing.T, db *DB) {
 	t.Fatal("WAL governor did not become idle")
 }
 
-// TestWALGovernorBoundsGrowthWithOverlappingReader pins the write-side bound:
-// a slow reader must not let the WAL grow without limit, and every reported
-// commit stays present and ordered.
-func TestWALGovernorBoundsGrowthWithOverlappingReader(t *testing.T) {
+// TestWALGovernorBoundsGrowthAfterReaderReleases pins the honest bound: while a
+// reader holds an old snapshot RESTART cannot reset the log and the WAL may
+// grow; once the reader releases, the next successful RESTART returns the
+// active WAL under 1.25× the limit, and every reported commit stays present and
+// ordered.
+func TestWALGovernorBoundsGrowthAfterReaderReleases(t *testing.T) {
 	const limit = 64 << 10
 	observer := &walObserver{}
 	db := openWALTestDB(t, limit, observer)
@@ -298,6 +300,117 @@ func TestWALCheckpointBackoffOnBusyReader(t *testing.T) {
 	_, third := observer.snapshot()
 	if len(third) == 0 || third[len(third)-1] != "ok" {
 		t.Fatalf("post-reader checkpoint = %v, want ok", third)
+	}
+}
+
+// TestWALGovernorErrorFeedsLatchAndBackoff pins P1-2: a checkpoint-path I/O
+// error must reach the file latch, count the sync failure, and set a backoff;
+// a non-sync error still backs off instead of retrying on every write release.
+func TestWALGovernorErrorFeedsLatchAndBackoff(t *testing.T) {
+	observer := &walObserver{}
+	db := openWALTestDB(t, 64<<10, observer)
+	db.wal.fail(codeError{code: 10}, 0)
+	if !db.SyncFailed() {
+		t.Fatal("governor I/O error did not latch the file")
+	}
+	if syncs := observer.syncCount(); syncs != 1 {
+		t.Fatalf("sync failures = %d, want 1", syncs)
+	}
+	if retryAt := db.wal.retryAt(); retryAt <= db.wal.limit {
+		t.Fatalf("retryAt = %d, want > limit %d", retryAt, db.wal.limit)
+	}
+
+	// A non-sync error is not a durability failure but must still back off.
+	other := openWALTestDB(t, 64<<10, &walObserver{})
+	other.wal.fail(errors.New("checkpoint probe failed"), 4096)
+	if other.SyncFailed() {
+		t.Fatal("non-sync governor error latched the file")
+	}
+	if retryAt := other.wal.retryAt(); retryAt <= 4096 {
+		t.Fatalf("non-sync retryAt = %d, want > measured 4096", retryAt)
+	}
+
+	// The real measure path also backs off when the checkpoint connection is
+	// gone; the error is not sync-class, so the file stays writable.
+	closed := openWALTestDB(t, 64<<10, &walObserver{})
+	_ = closed.wal.db.Close()
+	closed.wal.setRetryAt(0)
+	closed.wal.run()
+	if closed.SyncFailed() {
+		t.Fatal("closed checkpoint connection latched the file")
+	}
+	if retryAt := closed.wal.retryAt(); retryAt == 0 {
+		t.Fatal("measure failure did not set a retry threshold")
+	}
+}
+
+// TestConcurrentCloseAndUse pins the lifecycle safety the race detector checks:
+// closing the handle while queries and WAL checks are still calling it must not
+// race on the db/wal pointers. Errors after close are expected; a panic or a
+// data race is not.
+func TestConcurrentCloseAndUse(t *testing.T) {
+	db := openWALTestDB(t, 64<<10, &walObserver{})
+	insertEvent(t, db, "tenant-wal", "session-wal", 1, 256)
+	ctx := context.Background()
+
+	var wg sync.WaitGroup
+	start := make(chan struct{})
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			for j := 0; j < 50; j++ {
+				_, _ = db.Exec(ctx, "SELECT 1")
+				_ = db.QueryRow(ctx, "SELECT 1").Scan(new(int))
+			}
+		}()
+	}
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		<-start
+		for j := 0; j < 50; j++ {
+			db.MaybeCheckpointWAL()
+		}
+	}()
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		<-start
+		_ = db.CloseWithCheckpoint()
+	}()
+	close(start)
+	wg.Wait()
+}
+
+// TestCloseDBAndResetFailureReopens pins the cold-open retry: an IOERR during
+// initialize must not make every later attempt fail before touching SQLite.
+func TestCloseDBAndResetFailureReopens(t *testing.T) {
+	observer := &walObserver{}
+	db := openWALTestDB(t, 0, observer)
+	db.noteSyncFailure(codeError{code: 10})
+	if !db.SyncFailed() {
+		t.Fatal("setup latch failed")
+	}
+	db.closeDB()
+	// closeDB preserves the latch for the runtime close path; Open explicitly
+	// clears it before retrying.
+	if !db.SyncFailed() {
+		t.Fatal("closeDB cleared the runtime latch")
+	}
+	db.resetFailure()
+	if db.SyncFailed() {
+		t.Fatal("resetFailure did not clear the latch")
+	}
+	if err := db.initialize(context.Background()); err != nil {
+		t.Fatalf("initialize after reset: %v", err)
+	}
+	if db.SyncFailed() {
+		t.Fatal("initialize after reset re-latched")
+	}
+	if _, err := db.Exec(context.Background(), "SELECT 1"); err != nil {
+		t.Fatalf("Exec after reinitialize: %v", err)
 	}
 }
 

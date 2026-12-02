@@ -70,6 +70,20 @@ var SQLiteSurfaceDecisions = []SQLiteSurfaceDecision{
 		Probe:      SQLiteProbeClaimCommand,
 	},
 	{
+		Surface:    "command execution",
+		Status:     SQLiteSurfaceAccepted501,
+		Reason:     "the serve graph leaves CommandInvocationStore nil on SQLite; /v1/capabilities reports commands.execute=false and the route answers 501",
+		ReviewDate: SQLiteCapabilityReviewDate,
+		Probe:      SQLiteProbeServeSeam,
+	},
+	{
+		Surface:    "trigger catch-up cursor",
+		Status:     SQLiteSurfaceAccepted501,
+		Reason:     "the serve graph leaves TriggerState nil on SQLite; scheduled fires still work but restart catch-up is unavailable and /v1/capabilities reports triggers.catchup=false",
+		ReviewDate: SQLiteCapabilityReviewDate,
+		Probe:      SQLiteProbeServeSeam,
+	},
+	{
 		Surface:    "subagent-link projection",
 		Status:     SQLiteSurfaceAccepted501,
 		Reason:     "the projection SQL is PostgreSQL-only; no SQLite table exists in this slice",
@@ -126,14 +140,14 @@ var SQLiteSurfaceDecisions = []SQLiteSurfaceDecision{
 		Probe:      SQLiteProbeCapabilities,
 	},
 	{
-		Surface:    "Store.ControlDB() control-level handle",
+		Surface:    "Store.ControlDB() (control-level handle)",
 		Status:     SQLiteSurfaceImplemented,
 		Reason:     "the control file is opened at boot and its Exec/Begin writes queue on the control FIFO",
 		ReviewDate: SQLiteCapabilityReviewDate,
 		Probe:      SQLiteProbeControlDB,
 	},
 	{
-		Surface:    "Store.PoolForTest()",
+		Surface:    "Store.PoolForTest() (pgx pool, test-only)",
 		Status:     SQLiteSurfaceImplemented,
 		Reason:     "it is a PostgreSQL test escape hatch and returns nil for SQLite",
 		ReviewDate: SQLiteCapabilityReviewDate,
@@ -145,5 +159,12 @@ var SQLiteSurfaceDecisions = []SQLiteSurfaceDecision{
 		Reason:     "it returns nil for SQLite; SQLite pool counters are exposed by the adapter's Stats seam",
 		ReviewDate: SQLiteCapabilityReviewDate,
 		Probe:      SQLiteProbePoolStats,
+	},
+	{
+		Surface:    "ListenNotifications()",
+		Status:     SQLiteSurfaceAccepted501,
+		Reason:     "typed ErrUnsupported; SSE uses the in-process commit bus",
+		ReviewDate: SQLiteCapabilityReviewDate,
+		Probe:      SQLiteProbeListenNotifications,
 	},
 }
