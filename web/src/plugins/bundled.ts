@@ -18,6 +18,11 @@ export const BUNDLED_CHUNKS: Record<string, ChunkFactory> = {
   // A chunk that never finishes loading, for the preview timeout face. It is
   // reachable only through the explicit `fixture:` prefix.
   "fixture:w12-loading": () => new Promise<PluginChunkModule>(() => {}),
+  // The Open Intelligent catalog (change keel-open-intelligent-plugin): a
+  // first-party builtin route contribution, not inventory. Its key is the
+  // contribution's `entry`.
+  "keel.open-intelligent:route": () =>
+    import("../open-intelligent/catalog/chunk").then((module) => module as unknown as PluginChunkModule),
   // The OAR external-run card (change keel-oar-renderer): a first-party builtin
   // contribution, not inventory. Its key is the contribution's `entry`.
   "keel.oar:tool-renderer": () =>

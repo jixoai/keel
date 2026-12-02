@@ -54,7 +54,18 @@ scripts/package-web.sh                      # 静态站点 → web/dist/web/keel
 rustup 的 `wasm32-unknown-unknown`、`llvm-tools` 与 `wasm-bindgen-cli 0.2.129`；macOS 原生包
 固定 Rust 1.100.1。需要新特性直接向作者提。
 
-## 5. 视觉证据
+## 5. 内置 Open Intelligent 组件库
+
+`web/src/open-intelligent/` 以 vendored 源码（上游 `bd86b38`，MIT，出处见
+`UPSTREAM.md`）携带 open-intelligent-nsh 的 52 个已移植组件、15 个布局原语与 6 个内容部件。
+它作为客户端 builtin UI 插件 `keel.open-intelligent` 默认启用（不经过服务端 inventory，也不起
+外部进程），在 Plugins 页有默认可见入口；路由是 `keel.ui.route` chunk，web/native/tui 同源渲染，
+终端显示完整清单、五态词汇与关键组件示例。组件只读宿主 `web/theme.json` 令牌，不引入第二套
+主题。`web/src/open-intelligent/components.ts` 导出 IUI 名称到 NSH 组件的 `components` map；
+prop/事件翻译留给未来的 IUI 渲染器。视觉与五态证据见 change
+`openspec/changes/keel-open-intelligent-plugin/evidence/`。
+
+## 6. 视觉证据
 
 - `web/qa/screens/*.png`：21 个 web 关键状态（深/浅色、移动端、审批、引导、停止、partial、
   重连、搜索、删除确认…）。

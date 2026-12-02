@@ -1,0 +1,103 @@
+{
+  "base": "http://127.0.0.1:13691",
+  "screenshots": [
+    {
+      "file": "01-plugins-entry.png",
+      "label": "Plugins page with the built-in catalog card"
+    },
+    {
+      "file": "02-catalog-foundations.png",
+      "label": "Catalog default: Foundations, Button and status surfaces"
+    },
+    {
+      "file": "03-catalog-forms.png",
+      "label": "Form controls: Input default/invalid/disabled and fields"
+    },
+    {
+      "file": "04-catalog-overlays.png",
+      "label": "Overlays: dialog, alert, drawer, popover cards"
+    },
+    {
+      "file": "05-catalog-dialog-open.png",
+      "label": "Dialog open over the catalog (native modal)"
+    },
+    {
+      "file": "06-catalog-tabs.png",
+      "label": "Navigation: Tabs (line and pill) and accordion"
+    },
+    {
+      "file": "07-catalog-data.png",
+      "label": "Data display: stats and the virtualized DataTable"
+    },
+    {
+      "file": "08-catalog-datatable.png",
+      "label": "DataTable rows and header at rest"
+    },
+    {
+      "file": "09-catalog-state-permission.png",
+      "label": "Five faces: permission denied"
+    },
+    {
+      "file": "10-catalog-state-error.png",
+      "label": "Five faces: error with retry"
+    },
+    {
+      "file": "11-catalog-state-empty.png",
+      "label": "Five faces: empty"
+    },
+    {
+      "file": "12-catalog-state-loading.png",
+      "label": "Five faces: loading"
+    },
+    {
+      "file": "13-catalog-state-success.png",
+      "label": "Five faces: success"
+    },
+    {
+      "file": "14-catalog-blocked.png",
+      "label": "Blocked entries with reasons and alternatives"
+    },
+    {
+      "file": "15-catalog-search-empty.png",
+      "label": "Search with no match (page empty state)"
+    },
+    {
+      "file": "16-catalog-narrow-forms.png",
+      "label": "Narrow 390 px catalog: category select and stacked form cards"
+    },
+    {
+      "file": "17-plugins-entry-narrow.png",
+      "label": "Plugins page at 390 px with the built-in catalog card"
+    }
+  ],
+  "consoleErrors": [],
+  "pageErrors": [],
+  "failedRequests": [],
+  "checks": [
+    {
+      "label": "builtin card is default visible",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "label": "catalog route renders",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "label": "no horizontal overflow at 390 px",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "label": "no page errors",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "label": "no failed requests",
+      "ok": true,
+      "detail": []
+    }
+  ]
+}

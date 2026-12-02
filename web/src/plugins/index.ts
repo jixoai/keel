@@ -7,6 +7,7 @@
 import type { PluginsView } from "../data/contract";
 import { currentPluginTarget } from "./forms";
 import { registerOarToolRenderer } from "./oar";
+import { registerOpenIntelligentPlugin } from "./open-intelligent";
 import { SlotRegistry, slots } from "./registry";
 import { syncPluginInventory } from "./sync";
 import type { MountedContribution, SlotTarget } from "./types";
@@ -25,6 +26,10 @@ export function installPluginRuntime(): void {
   // never named `keel.oar` still renders it (or falls back to its text row when
   // the projection route says 501).
   registerOarToolRenderer(slots);
+  // The Open Intelligent component catalog (change
+  // keel-open-intelligent-plugin) ships with this build and is enabled by
+  // default: the Plugins page opens its builtin route on every target.
+  registerOpenIntelligentPlugin(slots);
 }
 
 /** Apply one `GET /v1/plugins` answer. The base slots are always present; an

@@ -1,0 +1,76 @@
+// TUI acceptance for the Open Intelligent plugin (change
+// keel-open-intelligent-plugin, tasks 2.3-2.5 and 3.5).
+//
+// The whole app on the terminal host: the Plugins page must show the builtin
+// catalog entry with no inventory enable step, opening it must render the
+// catalog's terminal view (not hand the address to a browser), and the five
+// key controls plus the five-state vocabulary must be readable as native
+// views.
+import { expect, open, test } from "nsh/test";
+
+const openApp = () => open("../../App.tsx", { host: { params: { fixture: true } } });
+
+const openPlugins = async () => {
+  const app = await openApp();
+  await app.waitFor("id:session-list");
+  await app.press("label:打开设置");
+  await app.press("id:settings-section-plugins");
+  await app.press("label:打开插件页");
+  await app.waitFor("text:已装插件");
+  return app;
+};
+
+test("TUI: 插件页默认显示内置组件库，打开后渲染终端目录", async () => {
+  const app = await openPlugins();
+  expect(app.texts()).toContain("Open Intelligent 组件库");
+  expect(app.shows("id:plugins-open-intelligent")).toBe(true);
+
+  await app.press("id:open-intelligent-open");
+  await app.waitFor("id:open-intelligent-catalog");
+  // The terminal view is explicit about its reduced surface.
+  expect(app.texts()).toContain("终端视图");
+  // The complete inventory is present, including the blocked entries.
+  expect(app.texts()).toContain("完整清单");
+  expect(app.texts().join("\n")).toContain("FileInput (blocked)");
+  expect(app.texts().join("\n")).toContain("ImageCropper (blocked)");
+  expect(app.texts().join("\n")).toContain("Preferences (blocked)");
+  // The five faces are all named.
+  for (const face of ["加载", "空", "错", "权限不足", "成功"]) {
+    expect(app.texts()).toContain(face);
+  }
+});
+
+test("TUI: 关键组件 Button/Input/Tabs/DataTable 原生渲染", async () => {
+  const app = await openPlugins();
+  await app.press("id:open-intelligent-open");
+  await app.waitFor("id:open-intelligent-catalog");
+
+  // Button variants and states.
+  expect(app.texts()).toContain("Solid");
+  expect(app.texts()).toContain("Secondary");
+  expect(app.texts()).toContain("Saving");
+  expect(app.texts()).toContain("Disabled");
+  // Input states (placeholders are not text; the accessible name is).
+  expect(app.shows("label:Project name")).toBe(true);
+  expect(app.shows("label:Invalid email")).toBe(true);
+  expect(app.shows("label:Disabled field")).toBe(true);
+  // DataTable cells.
+  expect(app.texts()).toContain("api-gateway");
+  expect(app.texts()).toContain("us-east-1");
+  // Tabs: the selected panel and a real switch.
+  expect(app.texts()).toContain("Overview panel");
+  await app.press("label:Activity");
+  await app.waitFor("text:Activity panel");
+  expect(app.texts()).toContain("Activity panel");
+});
+
+test("TUI: 会话/插件页原路径不被内置入口挤掉", async () => {
+  const app = await openPlugins();
+  // The server inventory keeps its own cards and the existing plugin flow.
+  expect(app.texts()).toContain("Keel Team");
+  expect(app.texts()).toContain("Demo Workflow");
+  await app.press("label:返回工作区");
+  await app.waitFor("text:发布准备周报");
+  await app.press("label:打开会话 发布准备周报");
+  await app.waitFor("id:composer-input");
+});

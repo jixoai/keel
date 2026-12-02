@@ -78,7 +78,9 @@ import { CliCapabilityRow } from "./cli-capability";
 import { prefillComposer } from "./composer";
 import { currentPluginTarget } from "../plugins/forms";
 import { pluginSlots } from "../plugins";
+import { OPEN_INTELLIGENT_PLUGIN_ID } from "../plugins/open-intelligent";
 import { PluginRouteSurface, PluginSurfaceSlot } from "../plugins/slots";
+import { UPSTREAM } from "../open-intelligent/catalog/inventory";
 
 // ---- where a plugin's page lives -----------------------------------------
 
@@ -131,6 +133,12 @@ const pluginPath = (id: string): string => `/plugins/${encodeURIComponent(id)}`;
 
 /** The absolute address when an origin is known, the path otherwise. */
 const pluginUrl = (id: string): string => `${pageOrigin()}${pluginPath(id)}`;
+
+/** The display name of a plugin page. Builtin plugins get the name a reader
+ * can say; server plugin ids stay raw until their manifest gains a display
+ * name. */
+const pluginTitle = (id: string): string =>
+  id === OPEN_INTELLIGENT_PLUGIN_ID ? "Open Intelligent 组件库" : id;
 
 /** Whether this launch serves the plugin's hosted page (`/plugins/<id>`). The
  * route belongs to the web page host; the packaged native app has no page and
@@ -242,6 +250,16 @@ const openInBrowser = async (id: string, url: string) => {
  * probe is sent. */
 const openPlugin = (id: string) => {
   browserOutcome.set(null);
+  // A plugin that contributes a native host-tree route opens in-app on every
+  // target: unloaded chunks are not for the terminal, but a builtin route is
+  // exactly the surface the terminal can draw. A plugin without one keeps the
+  // terminal's browser hand-off below.
+  if (pluginHasRoute(id)) {
+    openId.set(id);
+    pageProbe.set({ state: "checking" });
+    webviewError.set(null);
+    return;
+  }
   if (platform.idiom === "terminal") {
     void openInBrowser(id, pluginUrl(id));
     return;
@@ -555,7 +573,13 @@ function PluginCard(props: { plugin: () => PluginStatusView }) {
               variant="outline"
               size="sm"
               icon="external"
-              label={platform.idiom === "terminal" ? "在浏览器打开" : "打开"}
+              label={
+                pluginHasRoute(props.plugin().id)
+                  ? "打开"
+                  : platform.idiom === "terminal"
+                    ? "在浏览器打开"
+                    : "打开"
+              }
               accessibilityLabel={`打开插件 ${pluginName(props.plugin().id)}`}
               onPress={() => openPlugin(props.plugin().id)}
             />
@@ -696,6 +720,47 @@ function Inventory() {
           gap: space["2xl"],
         }}
       >
+        {/* A client builtin, not an inventory row: it ships with this build and
+            is enabled before the first render, so it stays visible while the
+            server inventory loads, fails or is forbidden. */}
+        <Card testID="plugins-open-intelligent">
+          <CardHeader
+            title="Open Intelligent 组件库"
+            description="内置 UI 组件库 · 默认启用 · 原生 NSH TSX · 不替换 Keel kit。"
+            action={
+              <Button
+                testID="open-intelligent-open"
+                variant="outline"
+                size="sm"
+                icon="spark"
+                label="浏览组件"
+                accessibilityLabel="浏览 Open Intelligent 组件库"
+                onPress={() => openPlugin(OPEN_INTELLIGENT_PLUGIN_ID)}
+              />
+            }
+          />
+          <CardContent>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
+              <Badge variant="success" icon="check" label="内置 · 默认启用" />
+              <Badge variant="secondary" label={`${UPSTREAM.ported} / ${UPSTREAM.addressed} ported`} />
+              <Badge variant="warning" icon="alert" label={`${UPSTREAM.blocked} blocked`} />
+              <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+                {`${UPSTREAM.license} · ${UPSTREAM.commit}`}
+              </Text>
+            </View>
+            <Text
+              style={{
+                fontSize: typeScale.sm,
+                lineHeight: Math.round(typeScale.sm * lineHeight.normal),
+                color: color.mutedForeground,
+              }}
+            >
+              逐组件浏览全部已移植条目、关键组件状态与 blocked 说明；同一份源码读取 Keel 的 solid-glass
+              令牌。终端可读完整清单与关键组件示例，完整视觉目录在浏览器中查看。
+            </Text>
+          </CardContent>
+        </Card>
+
         <Card testID="plugins-inventory">
           <CardHeader
             title="已装插件"
@@ -1193,7 +1258,7 @@ export function PluginsScreen() {
             numberOfLines: 1,
           }}
         >
-          {openId() ?? "插件"}
+          {openId() ? pluginTitle(openId() ?? "") : "插件"}
         </Text>
         <If
           when={pluginHasRoute(openId() ?? "")}
