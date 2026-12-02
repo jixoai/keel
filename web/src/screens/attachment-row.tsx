@@ -6,9 +6,10 @@
 // thumbnail lifecycle, the explicit no-permission face, and the plugin preview
 // above the facts. The facts line — name, size, MIME and download — is always
 // drawn: a preview or its failure can never hide or remove it.
-import { cleanup, effect, Image, openUrl, platform, signal, Text, View } from "nsh";
+import { cleanup, effect, Image, platform, signal, Text, View } from "nsh";
 import type { AttachmentPart, AttachmentRef } from "../data/contract";
 import { absoluteAttachmentUrl } from "../data/attachment-link";
+import { chatViewOpenExternal } from "../embed/runtime";
 import {
   attachmentPartKey,
   attachmentPartState,
@@ -141,8 +142,8 @@ export function AttachmentRow(props: {
     openNote.set(null);
     try {
       const absolute = await absoluteAttachmentUrl(download());
-      const result = await openUrl(absolute);
-      if (!result.opened) openNote.set(`没有应用能打开：${absolute}`);
+      const result = await chatViewOpenExternal(absolute);
+      if (!result.opened) openNote.set(result.reason ?? `没有应用能打开：${absolute}`);
     } catch (error) {
       openNote.set(error instanceof Error ? error.message : String(error));
     }

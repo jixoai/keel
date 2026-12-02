@@ -1,0 +1,129 @@
+// TUI verification for the embeddable chat view — change
+// keel-embeddable-chat-view.
+//
+// The harness (`chat-view.harness.tsx`) mounts `KeelHarnessChatView` on the
+// app's fixture transport with a scripted identity transport for the
+// collaboration reads. The matrix:
+//
+//   captain        no collaboration rail / team entry, main conversation only
+//   collaboration  member task cards + subagent records, session navigation
+//   team-only      subagents hidden, team cards still drawn
+//   nav-ignored    a board entry with no sink: the press is a no-op
+//   nav-custom     a board entry with a sink: one intent, no self-navigation
+//   approval       the option press emits onDecision/onApproval and answers
+//   approval-ro    read-only: no composer, options locked, no event
+//   mention        onMention/onSend fire and a handled send never hits the store
+//   composer-*     send/stop/whole-composer switches
+import { expect, open, test } from "nsh/test";
+
+const harness = (scenario: string, width = 1440) =>
+  open("./chat-view.harness.tsx", { width, host: { params: { fixture: true, scenario } } });
+
+const screenOf = (view: { texts: () => string[] }) => view.texts().join("\n");
+
+test("TUI: captain-only——只画主 Bot 对话，协作面与团队入口都不出现", async () => {
+  const app = await harness("captain");
+  await app.waitFor("text:/本周发布准备已基本就绪/");
+  expect(app.shows("id:keel-chat-view")).toBe(true);
+  expect(app.shows("id:chat-view-collaboration")).toBe(false);
+  expect(app.shows("id:chat-view-nav")).toBe(false);
+  expect(screenOf(app)).not.toContain("归档查询");
+  expect(screenOf(app)).toContain("session:demo-chat");
+});
+
+test("TUI: collaboration——成员任务卡与子代理记录可见，选中只发导航事件", async () => {
+  const app = await harness("collaboration");
+  await app.waitFor("id:chat-view-collaboration");
+  expect(app.shows("id:chat-collab-task-task-archive")).toBe(true);
+  expect(app.shows("id:chat-collab-task-task-terms")).toBe(true);
+  expect(app.shows("id:chat-collab-subagent-demo-member-archive")).toBe(true);
+  expect(screenOf(app)).toContain("归档查询");
+  expect(screenOf(app)).toContain("条款核对");
+  expect(screenOf(app)).toContain("子代理");
+  // The captain conversation is still the main column.
+  expect(screenOf(app)).toContain("本周发布准备已基本就绪");
+
+  await app.press("id:chat-collab-task-task-archive");
+  await app.waitFor("text:nav:session:demo-member-archive");
+  await app.press("id:chat-collab-subagent-demo-member-terms");
+  await app.waitFor("text:nav:session:demo-member-terms");
+});
+
+test("TUI: team-only——隐藏子代理后团队卡仍在，子代理行不画", async () => {
+  const app = await harness("team-only");
+  await app.waitFor("id:chat-view-collaboration");
+  expect(app.shows("id:chat-collab-task-task-archive")).toBe(true);
+  expect(app.shows("id:chat-collab-subagent-demo-member-archive")).toBe(false);
+  const screen = screenOf(app);
+  expect(screen).toContain("归档查询");
+  expect(screen).not.toContain("知识库");
+  expect(screen).not.toContain("分叉不计");
+});
+
+test("TUI: navigation 无宿主 sink——按键是 no-op，路由与对话不变", async () => {
+  const app = await harness("nav-ignored");
+  await app.waitFor("id:chat-view-nav");
+  await app.press("id:chat-view-nav-board");
+  // No event row, no Keel route change, and the chat is still on screen.
+  expect(screenOf(app)).not.toContain("nav:board");
+  expect(screenOf(app)).toContain("route:workspace");
+  expect(screenOf(app)).toContain("本周发布准备已基本就绪");
+});
+
+test("TUI: navigation 自定义 sink——只发一个 intent，视图自己不导航", async () => {
+  const app = await harness("nav-custom");
+  await app.waitFor("id:chat-view-nav");
+  await app.press("id:chat-view-nav-board");
+  await app.waitFor("text:nav:board:");
+  expect(screenOf(app)).toContain("route:workspace");
+  expect(screenOf(app)).toContain("本周发布准备已基本就绪");
+});
+
+test("TUI: 审批事件——onDecision/onApproval 收到选项，未接管时仍由 Keel 作答", async () => {
+  const app = await harness("approval");
+  await app.waitFor("text:需要你的确认");
+  await app.press("text:批准发布");
+  await app.waitFor("text:decision:dec-release:approve");
+  await app.waitFor("text:approval:dec-release:approve");
+  await app.waitFor("text:/已确认/");
+});
+
+test("TUI: readOnly——没有 composer，审批选项锁定且不发事件", async () => {
+  const app = await harness("approval-ro");
+  await app.waitFor("text:需要你的确认");
+  expect(app.shows("id:composer-input")).toBe(false);
+  expect(app.shows("id:composer-dock")).toBe(false);
+  // The option is rendered but disabled: pressing it is refused by the host,
+  // and the component emits no answer event of its own.
+  expect(screenOf(app)).not.toContain("decision:");
+  expect(screenOf(app)).not.toContain("approval:");
+  // The history and the question stay readable.
+  expect(screenOf(app)).toContain("发布包已构建并签名");
+});
+
+test("TUI: composer 开关——send 隐藏 / stop 隐藏 / 整体关闭", async () => {
+  const nosend = await harness("composer-nosend");
+  await nosend.waitFor("id:composer-input");
+  expect(nosend.shows("id:composer-send")).toBe(false);
+
+  const nostop = await harness("composer-nostop");
+  await nostop.waitFor("id:composer-input");
+  expect(nostop.shows("id:composer-stop")).toBe(false);
+
+  const off = await harness("composer-off");
+  await off.waitFor("id:keel-chat-view");
+  expect(off.shows("id:composer-input")).toBe(false);
+  expect(off.shows("id:composer-dock")).toBe(false);
+});
+
+test("TUI: onMention/onSend——宿主接管的发送不写存储", async () => {
+  const app = await harness("mention");
+  await app.waitFor("id:composer-input");
+  await app.type("id:composer-input", "@alice 看一下发布清单");
+  await app.press("label:发送");
+  await app.waitFor("text:mention:alice");
+  await app.waitFor("text:send:queue:@alice 看一下发布清单");
+  // A handled send clears the draft but does not start a Keel run: the
+  // fixture's canned reply never arrives.
+  expect(screenOf(app)).not.toContain("已检查当前工作区");
+});

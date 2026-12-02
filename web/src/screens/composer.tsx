@@ -30,6 +30,14 @@ import {
 import type { PendingAttachment } from "../data/store";
 import { store } from "../data/store";
 import {
+  chatViewComposer,
+  chatViewError,
+  chatViewMention,
+  chatViewReadOnly,
+  chatViewSend,
+  chatViewStop,
+} from "../embed/runtime";
+import {
   alpha,
   Badge,
   Button,
@@ -188,6 +196,11 @@ const sendHint = () => (
   </Tooltip>
 );
 
+/** The `@handle`s a send carries (the pure extractor lives in the embed
+ * module so a unit test can pin it without the composer's host seams). */
+export { extractMentions } from "../embed/mentions";
+import { extractMentions } from "../embed/mentions";
+
 export function Composer(props: { view: ConversationView | null; compact?: boolean }) {
   let input: InputRef | undefined;
   const rich = richEditor();
@@ -231,10 +244,15 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
   const view = () => props.view;
   const busy = () => !!view()?.busy;
   const stopping = () => !!view()?.stopping;
+  // The embedding options: the app's defaults when no ChatView wraps this
+  // component (the composer harnesses). Every switch is independent.
+  const options = () => chatViewComposer();
+  const sendEnabled = () => options().enabled && options().send && !chatViewReadOnly();
   // An idle session has no run to steer: queue is the effective mode by
-  // definition, so the mode control shows 队列 and 引导 is disabled.
-  const effectiveMode = (): Delivery => (busy() ? mode() : "queue");
-  const canSend = () => !!draft().trim() || attachments().length > 0;
+  // definition, so the mode control shows 队列 and 引导 is disabled. A host
+  // that hid the guide tab cannot leave a stale guide selection behind.
+  const effectiveMode = (): Delivery => (busy() && options().guide ? mode() : "queue");
+  const canSend = () => sendEnabled() && (!!draft().trim() || attachments().length > 0);
   const submitOnEnter = () => platform.idiom !== "phone";
   // The shell reports its single-column layout (≤767px) as `compact`: with a
   // toolbar this dense, the state hint is the first thing it drops. The
@@ -349,7 +367,7 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
 
   const executeCommandForm = () => {
     const command = formCommand();
-    if (!command) return;
+    if (!command || !sendEnabled()) return;
     const built = buildCommandArgs(commandFields(command), commandValues());
     if (Object.keys(built.errors).length > 0) {
       commandErrors.set(built.errors);
@@ -465,7 +483,7 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
   };
 
   const send = async () => {
-    if (!canSend() || stopping() || sending() || commandSubmitting()) return;
+    if (!sendEnabled() || !canSend() || stopping() || sending() || commandSubmitting()) return;
     const raw = draft();
     // `/learn` is a client prompt template, deliberately NOT a catalog command:
     // it keeps the ordinary-message path below.
@@ -548,6 +566,9 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
     // sent, never "learned".
     const text = learn ? buildLearnInstruction(learn.prompt) : raw;
     const pending = attachments();
+    const sessionId = store.activeId() ?? "";
+    const delivery = effectiveMode();
+    const mentions = extractMentions(text);
     draft.set("");
     if (rich) {
       applyingRichDraft = true;
@@ -561,7 +582,17 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
     if (learn) {
       store.flash({ tone: "info", text: "已发送沉淀请求；以 Agent 的 skills 工具结果为准。" });
     }
-    const ok = await store.send(text, effectiveMode(), pending);
+    if (sessionId) chatViewMention({ sessionId, text, mentions });
+    const hostHandled =
+      !!sessionId &&
+      (await chatViewSend({
+        sessionId,
+        text,
+        delivery,
+        attachmentCount: pending.length,
+        mentions,
+      }));
+    const ok = hostHandled ? true : await store.send(text, delivery, pending);
     sending.set(false);
     if (!ok) {
       // Nothing was committed: give the writer their words back (attachment
@@ -576,9 +607,14 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
     }
   };
 
-  const stop = () => {
-    if (stopping()) return;
-    void store.stop();
+  const stop = async () => {
+    if (stopping() || !options().stop) return;
+    const sessionId = store.activeId();
+    if (sessionId && (await chatViewStop({ sessionId }))) return;
+    const ok = await store.stop();
+    if (!ok && sessionId) {
+      chatViewError({ sessionId, phase: "stop", message: store.notice()?.text ?? "停止失败" });
+    }
   };
 
   // The web host turns Enter in this composer into `keel.send` (host.js): the
@@ -593,13 +629,14 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
   });
 
   const placeholder = () =>
-    stopping()
+    options().placeholder ??
+    (stopping()
       ? "停止中，等待任务结束…"
       : busy()
         ? mode() === "guide"
           ? "输入引导，注入当前任务…"
           : "输入消息，当前任务后发送…"
-        : "给 Keel 发消息，空闲时直接开始…";
+        : "给 Keel 发消息，空闲时直接开始…");
   const hint = () =>
     stopping()
       ? "停止中，引导将转为队列"
@@ -618,8 +655,10 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
         composerWidth.set(next);
       }}
     >
-      <QueueCard queue={view()?.queue ?? []} />
-      <If when={attachments().length > 0}>
+      <If when={options().queue}>
+        <QueueCard queue={view()?.queue ?? []} />
+      </If>
+      <If when={options().attachments && attachments().length > 0}>
         <View
           style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm }}
           accessibilityLabel="已添加附件"
@@ -820,29 +859,37 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
           </View>
         </If>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-          <IconButton
-            testID="composer-attach"
-            icon="paperclip"
-            label="添加附件"
-            onPress={() => void addPicked()}
-          />
-          <Tabs accessibilityLabel="投递方式" testID="composer-mode">
-            <Tab
-              testID="composer-mode-queue"
-              label="队列"
-              icon="clock"
-              selected={effectiveMode() === "queue"}
-              onPress={() => mode.set("queue")}
+          <If when={options().attachments}>
+            <IconButton
+              testID="composer-attach"
+              icon="paperclip"
+              label="添加附件"
+              onPress={() => void addPicked()}
             />
-            <Tab
-              testID="composer-mode-guide"
-              label="引导"
-              icon="external"
-              selected={effectiveMode() === "guide"}
-              disabled={!busy()}
-              onPress={() => mode.set("guide")}
-            />
-          </Tabs>
+          </If>
+          <If when={options().queue || options().guide}>
+            <Tabs accessibilityLabel="投递方式" testID="composer-mode">
+              <If when={options().queue}>
+                <Tab
+                  testID="composer-mode-queue"
+                  label="队列"
+                  icon="clock"
+                  selected={effectiveMode() === "queue"}
+                  onPress={() => mode.set("queue")}
+                />
+              </If>
+              <If when={options().guide}>
+                <Tab
+                  testID="composer-mode-guide"
+                  label="引导"
+                  icon="external"
+                  selected={effectiveMode() === "guide"}
+                  disabled={!busy()}
+                  onPress={() => mode.set("guide")}
+                />
+              </If>
+            </Tabs>
+          </If>
           <View style={{ flex: 1 }} />
           <If when={showHint()}>
             <Text
@@ -852,7 +899,7 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
               {hint()}
             </Text>
           </If>
-          <If when={busy()}>
+          <If when={busy() && options().stop}>
             <Button
               testID="composer-stop"
               variant="destructive"
@@ -862,20 +909,22 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
               loading={stopping()}
               disabled={stopping()}
               accessibilityLabel={stopping() ? "正在停止" : "停止当前任务"}
-              onPress={() => stop()}
+              onPress={() => void stop()}
             />
           </If>
-          <Button
-            testID="composer-send"
-            variant="default"
-            size="icon"
-            icon="arrow-up"
-            loading={sending()}
-            disabled={!canSend() || stopping() || sending() || commandSubmitting()}
-            accessibilityLabel="发送"
-            onPress={() => void send()}
-            tooltip={submitOnEnter() ? sendHint() : undefined}
-          />
+          <If when={options().send}>
+            <Button
+              testID="composer-send"
+              variant="default"
+              size="icon"
+              icon="arrow-up"
+              loading={sending()}
+              disabled={!canSend() || stopping() || sending() || commandSubmitting()}
+              accessibilityLabel="发送"
+              onPress={() => void send()}
+              tooltip={submitOnEnter() ? sendHint() : undefined}
+            />
+          </If>
         </View>
       </ComposerSurface>
     </View>

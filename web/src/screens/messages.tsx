@@ -1408,6 +1408,8 @@ export function ApprovalCard(props: {
   active: () => boolean;
   timeoutAt: () => number | undefined;
   submitting: () => boolean;
+  /** A read-only embed: the options stay readable and are not answerable. */
+  readOnly?: boolean;
   onAnswer: (decisionId: string, optionId: string) => void;
   now: () => number;
 }) {
@@ -1460,8 +1462,9 @@ export function ApprovalCard(props: {
     if (option) props.onAnswer(props.decision().decisionId, option.optionId);
   };
   /** The rows are locked while the question is not answerable any more. */
-  const locked = () => !open() || expired() || props.submitting();
-  const keyboardReady = () => open() && !expired() && !props.submitting() && props.active();
+  const locked = () => !open() || expired() || props.submitting() || props.readOnly === true;
+  const keyboardReady = () =>
+    open() && !expired() && !props.submitting() && props.readOnly !== true && props.active();
   if (platform.idiom === "terminal") {
     keymap.bind("up", () => keyboardReady() && moveCursor(-1), { when: "notEditing" });
     keymap.bind("left", () => keyboardReady() && moveCursor(-1), { when: "notEditing" });

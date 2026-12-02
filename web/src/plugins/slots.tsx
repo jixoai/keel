@@ -5,9 +5,10 @@
 // screen's guess. A chunk renders inside a guarded call: a throwing plugin
 // shows its code in place and leaves the rest of the page alone.
 import type { JSX } from "nsh";
-import { cleanup, effect, openUrl, signal, Text, View, WebView } from "nsh";
+import { cleanup, effect, signal, Text, View, WebView } from "nsh";
 import { absoluteAttachmentUrl } from "../data/attachment-link";
 import type { AttachmentPart } from "../data/contract";
+import { chatViewOpenExternal, chatViewPluginsVisible } from "../embed/runtime";
 import { Alert, Button, Spinner, alpha, color, font, iconSize, radius, space, typeScale, weight } from "../ui/kit";
 import { currentPluginTarget } from "./forms";
 import type { SlotRegistry } from "./registry";
@@ -471,17 +472,19 @@ export function PluginToolRendererSlot(props: { call: { toolCallId: string; name
   const target = currentPluginTarget();
   const entry = () => registry.toolRenderer(props.call.name, target);
   return (
-    <If when={entry()}>
-      {(candidate) =>
-        safeRender(
-          candidate(),
-          candidate().declaration.slot,
-          registry.slot("keel.ui.tool-renderer"),
-          registry,
-          target,
-          props.call,
-        )
-      }
+    <If when={chatViewPluginsVisible()}>
+      <If when={entry()}>
+        {(candidate) =>
+          safeRender(
+            candidate(),
+            candidate().declaration.slot,
+            registry.slot("keel.ui.tool-renderer"),
+            registry,
+            target,
+            props.call,
+          )
+        }
+      </If>
     </If>
   );
 }
@@ -503,17 +506,19 @@ export function PluginToolRendererEntry(props: {
   const target = currentPluginTarget();
   const candidate = () => registry.toolRenderer(props.toolName, target);
   return (
-    <If when={candidate()} else={props.fallback}>
-      {(entry) =>
-        safeRender(
-          entry(),
-          entry().declaration.slot,
-          registry.slot("keel.ui.tool-renderer"),
-          registry,
-          target,
-          props.props,
-        )
-      }
+    <If when={chatViewPluginsVisible()} else={props.fallback}>
+      <If when={candidate()} else={props.fallback}>
+        {(entry) =>
+          safeRender(
+            entry(),
+            entry().declaration.slot,
+            registry.slot("keel.ui.tool-renderer"),
+            registry,
+            target,
+            props.props,
+          )
+        }
+      </If>
     </If>
   );
 }
@@ -525,17 +530,19 @@ export function PluginMessagePartSlot(props: { partKind: string; props?: unknown
   const target = currentPluginTarget();
   const entry = () => registry.messagePart(props.partKind, target);
   return (
-    <If when={entry()}>
-      {(candidate) =>
-        safeRender(
-          candidate(),
-          candidate().declaration.slot,
-          registry.slot("keel.ui.message-part"),
-          registry,
-          target,
-          props.props,
-        )
-      }
+    <If when={chatViewPluginsVisible()}>
+      <If when={entry()}>
+        {(candidate) =>
+          safeRender(
+            candidate(),
+            candidate().declaration.slot,
+            registry.slot("keel.ui.message-part"),
+            registry,
+            target,
+            props.props,
+          )
+        }
+      </If>
     </If>
   );
 }
@@ -563,6 +570,9 @@ export function PluginAttachmentPreview(props: {
   registry?: SlotRegistry;
   testID?: string;
 }) {
+  // The embed host asked for a transcript without plugin contributions; the
+  // host's own attachment row still draws its facts and download.
+  if (!chatViewPluginsVisible()) return <View testID="plugin-attachment-hidden" />;
   const registry = registryOf(props.registry);
   const target = () => currentPluginTarget();
   const selection = () => registry.attachmentSelection(props.part.mime, target());
@@ -591,8 +601,8 @@ export function PluginAttachmentPreview(props: {
     openNote.set(null);
     try {
       const absolute = await absoluteAttachmentUrl(url);
-      const result = await openUrl(absolute);
-      if (!result.opened) openNote.set(`没有应用能打开：${absolute}`);
+      const result = await chatViewOpenExternal(absolute);
+      if (!result.opened) openNote.set(result.reason ?? `没有应用能打开：${absolute}`);
     } catch (error) {
       openNote.set(error instanceof Error ? error.message : String(error));
     }
@@ -763,9 +773,9 @@ export function PluginIframeEntry(props: { entry: MountedContribution; compact?:
   const open = async () => {
     try {
       const absolute = await absoluteAttachmentUrl(url());
-      await openUrl(absolute);
+      await chatViewOpenExternal(absolute);
     } catch {
-      /* the address stays on screen; openUrl refuses cross-origin or unknown */
+      /* the address stays on screen; the host refuses cross-origin or unknown */
     }
   };
   return (

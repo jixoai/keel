@@ -42,8 +42,9 @@ import { resetRunUi } from "./src/screens/books/run";
 import { taskPanelAccess } from "./src/data/tasks";
 import { boardStore } from "./src/data/board";
 import { CommandPalette } from "./src/screens/command-palette";
-import { Conversation } from "./src/screens/conversation";
 import { deleteRequest } from "./src/screens/delete-dialog";
+import { KeelHarnessChatView } from "./src/embed/chat-view";
+import type { ChatViewNavigationIntent } from "./src/embed/contract";
 import { LoginScreen } from "./src/screens/login";
 import { SessionModelChip, SessionModelFacts, SessionModelPicker } from "./src/screens/model-picker";
 import { PluginsScreen } from "./src/screens/plugins";
@@ -383,6 +384,39 @@ function WorkspaceHeader() {
 
 // ---- the workspace ---------------------------------------------------------
 
+/** The Keel host's navigation sink for the embeddable chat view. The component
+ * never routes by itself; this is the one place the app maps its intents to
+ * the workspace's own chapters. A downstream host passes its own sink (or
+ * none, which makes every navigation entry a no-op). */
+const keelChatNavigate = (intent: ChatViewNavigationIntent) => {
+  switch (intent.kind) {
+    case "session":
+      store.openChapter("workspace");
+      selectSession(intent.sessionId);
+      break;
+    case "settings":
+      store.openSettings();
+      break;
+    case "plugin":
+      store.openPlugins();
+      break;
+    case "board":
+      store.openBoard("queue", intent.taskId ?? null);
+      break;
+    case "bot":
+      if (intent.botId) store.openBot(intent.botId);
+      else store.openChapter("bots");
+      break;
+    case "team":
+      if (intent.teamId) store.openTeam(intent.teamId);
+      else store.openChapter("teams");
+      break;
+    case "account":
+      store.openChapter("identity");
+      break;
+  }
+};
+
 /** The workspace: the kit's shell with its three slots filled. On a single
  * column the sidebar slot stays empty on purpose — a drawer only the shell can
  * close would fight the app's own two screens — and the main column shows the
@@ -399,9 +433,10 @@ function Workspace() {
         singleColumn() && screen() === "list" ? (
           <SessionList onSelect={selectSession} activeId={store.activeId()} wide={false} />
         ) : (
-          // `wide` is the layout word the conversation still speaks: off, its
-          // composer and error banner go compact (the single column).
-          <Conversation wide={!singleColumn()} />
+          // The same component a downstream host compiles: the app's shell
+          // supplies the layout word and its own navigation sink; all opt-in
+          // surfaces stay off, so the workspace looks and behaves as before.
+          <KeelHarnessChatView layout={singleColumn() ? "compact" : "wide"} onNavigate={keelChatNavigate} />
         )
       }
       sidePane={

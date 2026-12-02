@@ -29,7 +29,7 @@
 // NSH components run once and update through fine-grained bindings: every
 // signal/prop is read inside JSX or an `<If>`, never copied into a local at the
 // top of a component (that would freeze the value).
-import { cleanup, effect, List, type ListRef, platform, signal, Text, untracked, View, windowSize } from "nsh";
+import { cleanup, effect, type JSX, List, type ListRef, platform, signal, Text, untracked, View, windowSize } from "nsh";
 import type { CommandInvocationView, ConversationView, DecisionView, QueueItemView, ScrollState, TurnView } from "../data/contract";
 import { store } from "../data/store";
 import { localizeDecision } from "../data/commands";
@@ -37,6 +37,8 @@ import { Badge, color, ComposerDock, ConversationColumn, row, Skeleton, space, t
 import { ApprovalCard, EmptyConversation, GuideWaitingRow, OfflineBanner, TurnErrorBanner, TurnRow } from "./messages";
 import { CommandInvocationRow } from "./command-invocation";
 import { Composer, prefillComposer } from "./composer";
+import { chatViewComposer, chatViewDecision, chatViewError, chatViewNavigate, chatViewReadOnly, chatViewRuntime } from "../embed/runtime";
+import type { ChatViewInitialScroll } from "../embed/contract";
 import { ImageSurface } from "../surfaces/image";
 import { RealtimeSurface } from "../surfaces/realtime";
 import { SpeechSurface } from "../surfaces/speech";
@@ -78,6 +80,9 @@ const scroll = signal<ScrollState>({ intent: "following", offset: 0 });
 const overflowing = signal(false);
 /** The session whose saved position has already been handed to the list. */
 const scrollRestored = signal<string | null>(null);
+/** The session an explicit host initial-scroll was applied to (once per
+ * session; a later prop change does not yank a reader mid-scroll). */
+const initialScrollApplied = signal<string | null>(null);
 /** A detached session's restore in flight: while the list lays its rows out it
  * may report offsets of its own; they are not the reader's intent, and the
  * saved offset is applied again until it sticks. */
@@ -161,11 +166,35 @@ function RowCell(props: { row: () => Row }) {
             active={() => isActiveDecision(props.row().decision!.decisionId)}
             timeoutAt={() => store.decisionTimeout(props.row().decision!.decisionId)}
             submitting={() => !!submitting()[props.row().decision!.decisionId]}
+            readOnly={chatViewReadOnly()}
             now={() => now()}
             onAnswer={(decisionId, optionId) => {
-              if (submitting()[decisionId]) return;
+              if (chatViewReadOnly() || submitting()[decisionId]) return;
+              const decision = props.row().decision!;
+              const sessionId = store.conversation()?.sessionId ?? store.activeId() ?? "";
               submitting.update((map) => ({ ...map, [decisionId]: true }));
-              void store.answerDecision(decisionId, optionId).finally(() => {
+              void (async () => {
+                // Change keel-embeddable-chat-view: the host may answer through
+                // its own store; only a non-handled answer falls through.
+                const handled = sessionId
+                  ? await chatViewDecision({
+                      sessionId,
+                      decisionId,
+                      optionId,
+                      question: decision.question,
+                    })
+                  : false;
+                if (!handled) {
+                  const ok = await store.answerDecision(decisionId, optionId);
+                  if (!ok) {
+                    chatViewError({
+                      sessionId,
+                      phase: "decision",
+                      message: store.notice()?.text ?? "审批答案提交失败",
+                    });
+                  }
+                }
+              })().finally(() => {
                 submitting.update((map) => {
                   const next = { ...map };
                   delete next[decisionId];
@@ -200,7 +229,17 @@ function LoadingRows() {
 // The panel keeps the two callbacks the old in-panel header used (`onBack`,
 // `onOpenList`): the signature is shared with the shell, which owns those
 // affordances now, and a shell that still hands them down must keep compiling.
-function LlmConversation(props: { wide: boolean; onOpenList?: () => void; onBack?: () => void }) {
+function LlmConversation(props: {
+  wide: boolean;
+  onOpenList?: () => void;
+  onBack?: () => void;
+  /** The embed host's starting position; `saved` is the app's own memory. */
+  initialScroll?: ChatViewInitialScroll;
+  /** Host-owned greeting face; the app's own when absent. */
+  empty?: JSX.Element;
+  /** Host-owned banner above the composer's own banners. */
+  banner?: JSX.Element;
+}) {
   let list: ListRef | undefined;
   // The conversation's own width: what the kit's blocks are keyed on. 0 until
   // the first layout lands — the window is the stand-in for that one frame.
@@ -234,6 +273,7 @@ function LlmConversation(props: { wide: boolean; onOpenList?: () => void; onBack
     if (!id) {
       if (scrollRestored() !== null) {
         scrollRestored.set(null);
+        initialScrollApplied.set(null);
         pendingRestore = null;
         scroll.set({ intent: "following", offset: 0 });
         overflowing.set(false);
@@ -249,6 +289,34 @@ function LlmConversation(props: { wide: boolean; onOpenList?: () => void; onBack
     scroll.set(saved);
     overflowing.set(false);
     pendingRestore = null;
+    // An embed host may choose the opening position. It wins once for the
+    // session (a later prop change never yanks a reader mid-scroll).
+    const initial = props.initialScroll;
+    if (initial && initial !== "saved" && untracked(initialScrollApplied) !== id) {
+      initialScrollApplied.set(id);
+      if (initial === "bottom") {
+        const following = { intent: "following" as const, offset: 0 };
+        scroll.set(following);
+        store.saveScrollState(id, following);
+        const timers = [32, 240].map((delay) =>
+          setTimeout(() => list?.scrollToEnd({ animated: false }), delay),
+        );
+        return () => {
+          for (const timer of timers) clearTimeout(timer);
+        };
+      }
+      const offset = initial === "top" ? 0 : initial.offset;
+      const detached = { intent: "detached" as const, offset };
+      scroll.set(detached);
+      store.saveScrollState(id, detached);
+      pendingRestore = { sessionId: id, offset, tries: 0 };
+      const timers = [32, 240].map((delay) =>
+        setTimeout(() => list?.scrollToOffset({ offset, animated: false }), delay),
+      );
+      return () => {
+        for (const timer of timers) clearTimeout(timer);
+      };
+    }
     // Put a detached reader back exactly where they were (offset 0 included).
     // The offset is applied here and again by every scroll report until it
     // sticks — a list still measuring its new rows must not be mistaken for a
@@ -318,7 +386,9 @@ function LlmConversation(props: { wide: boolean; onOpenList?: () => void; onBack
           <LoadingRows />
         </If>
         <If when={ready() && empty()}>
-          <EmptyConversation onSuggestion={(text) => prefillComposer(text)} />
+          <If when={!!props.empty} else={<EmptyConversation onSuggestion={(text) => prefillComposer(text)} />}>
+            {props.empty}
+          </If>
         </If>
         <If when={ready() && !empty()}>
           <List
@@ -355,23 +425,26 @@ function LlmConversation(props: { wide: boolean; onOpenList?: () => void; onBack
           </List>
         </If>
       </ConversationColumn>
-      <ComposerDock
-        draft={draft()}
-        rail={false}
-        windowWidthPx={paneWidth()}
-        backToBottomVisible={scroll().intent === "detached" && overflowing()}
-        onBackToBottom={jumpToEnd}
-        backToBottomLabel="回到底部"
-        testID="composer-dock"
-      >
-        {/* The failure's reason sits directly above the input it belongs to
-            (C5): same column, same layer, closable and retryable. The offline
-            face rides the same slot — the reader learns the service is gone
-            here, before a send can vanish. */}
-        <OfflineBanner />
-        <TurnErrorBanner compact={!props.wide} />
-        <Composer view={store.conversation()} compact={!props.wide} />
-      </ComposerDock>
+      <If when={!chatViewReadOnly() && chatViewComposer().enabled}>
+        <ComposerDock
+          draft={draft()}
+          rail={false}
+          windowWidthPx={paneWidth()}
+          backToBottomVisible={scroll().intent === "detached" && overflowing()}
+          onBackToBottom={jumpToEnd}
+          backToBottomLabel="回到底部"
+          testID="composer-dock"
+        >
+          {/* The failure's reason sits directly above the input it belongs to
+              (C5): same column, same layer, closable and retryable. The offline
+              face rides the same slot — the reader learns the service is gone
+              here, before a send can vanish. */}
+          <If when={!!props.banner}>{props.banner}</If>
+          <OfflineBanner />
+          <TurnErrorBanner compact={!props.wide} />
+          <Composer view={store.conversation()} compact={!props.wide} />
+        </ComposerDock>
+      </If>
     </View>
   );
 }
@@ -386,7 +459,14 @@ function LlmConversation(props: { wide: boolean; onOpenList?: () => void; onBack
  * panel, and they mount the honest placeholder — falling through to the chat
  * shell (the old behaviour) presented a video or unknown-provider session as a
  * text conversation with an empty history. */
-export function Conversation(props: { wide: boolean; onOpenList?: () => void; onBack?: () => void }) {
+export function Conversation(props: {
+  wide: boolean;
+  onOpenList?: () => void;
+  onBack?: () => void;
+  initialScroll?: ChatViewInitialScroll;
+  empty?: JSX.Element;
+  banner?: JSX.Element;
+}) {
   const resolved = () =>
     resolveSelectionSurface(
       store.sessionSelection() ?? store.tenantSelection(),
@@ -396,6 +476,12 @@ export function Conversation(props: { wide: boolean; onOpenList?: () => void; on
   const kind = () => resolved().kind;
   const descriptor = () => (kind() === "llm" ? null : resolved().descriptor) as SurfaceDescriptor | null;
   const openSettings = () => {
+    // Host-agnostic: a mounted ChatView reports the navigation to its host; a
+    // direct mount outside one (a harness) keeps the app's own route.
+    if (chatViewRuntime()) {
+      chatViewNavigate({ kind: "settings" });
+      return;
+    }
     store.openSettings();
     if (store.mode() === "http" && !store.settings() && !store.settingsLoading()) void store.loadModelsSettings();
   };
@@ -411,7 +497,16 @@ export function Conversation(props: { wide: boolean; onOpenList?: () => void; on
               else={
                 <If
                   when={kind() === "video" || kind() === "generic"}
-                  else={<LlmConversation wide={props.wide} onOpenList={props.onOpenList} onBack={props.onBack} />}
+                  else={
+                    <LlmConversation
+                      wide={props.wide}
+                      onOpenList={props.onOpenList}
+                      onBack={props.onBack}
+                      initialScroll={props.initialScroll}
+                      empty={props.empty}
+                      banner={props.banner}
+                    />
+                  }
                 >
                   <UnsupportedSurface
                     wide={props.wide}

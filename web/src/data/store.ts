@@ -2410,6 +2410,30 @@ class KeelStore {
     }
   }
 
+  // ---- host seams ---------------------------------------------------------
+
+  /** Host seam (change keel-embeddable-chat-view): install the transport an
+   * embedded ChatView reads/writes, without the app's page-route boot.
+   *
+   * The host owns authentication: a native shell either shares the kernel's
+   * session cookies or supplies a `fetch` that adds them. The store then reads
+   * the session list through the same `KeelHttp` the app uses, so every chat
+   * read/write (events, commands, decisions, team tasks, subagents) follows
+   * the injected origin. No transport keeps the app's own.
+   *
+   * One ChatView per NSH engine: the store is a process singleton and an
+   * embedded NSH view is its own engine. */
+  installChatTransport(options: { baseUrl?: string; fetch?: FetchLike } = {}): void {
+    this.detectToken += 1;
+    const http = new KeelHttp(options.baseUrl ?? apiBase(), options.fetch);
+    this.probeClient = http;
+    this.http = http;
+    this.client = http;
+    this.mode.set("http");
+    this.installUnauthorized(http);
+    void this.refreshSessions();
+  }
+
   // ---- test seams ---------------------------------------------------------
 
   /** Test/host seam: install the transport a harness answers in memory. The
@@ -3118,22 +3142,29 @@ class KeelStore {
     }
   }
 
-  async stop() {
+  /** Stop the open run. Returns false when the stop could not be written (the
+   * composer's ChatView host needs the fact; existing callers ignore it). */
+  async stop(): Promise<boolean> {
     const sessionId = this.activeId();
     const engine = this.engine;
-    if (!sessionId || !engine) return;
+    if (!sessionId || !engine) return false;
     engine.requestStop();
     try {
       await this.client.commands(sessionId).stop();
+      return true;
     } catch (error) {
       engine.resetStopping();
       this.notice.set({ tone: "danger", text: `停止失败：${messageOf(error)}` });
+      return false;
     }
   }
 
-  async answerDecision(decisionId: string, answer: string) {
+  /** Answer an open decision. Returns false when nothing was written (no open
+   * session, an already-answered id, or a refused write); the ChatView host
+   * uses the fact, existing callers ignore it. */
+  async answerDecision(decisionId: string, answer: string): Promise<boolean> {
     const sessionId = this.activeId();
-    if (!sessionId || this.answered.has(decisionId)) return;
+    if (!sessionId || this.answered.has(decisionId)) return false;
     this.answered.add(decisionId);
     try {
       await this.client.commands(sessionId).answerDecision(decisionId, answer);
@@ -3141,9 +3172,11 @@ class KeelStore {
       // A destructive command's question is answered: replay the SAME
       // requestId so the host executes it once (or records the refusal).
       this.replayPendingForDecision(decisionId);
+      return true;
     } catch (error) {
       this.answered.delete(decisionId);
       this.notice.set({ tone: "danger", text: `提交答案失败：${messageOf(error)}` });
+      return false;
     }
   }
 
