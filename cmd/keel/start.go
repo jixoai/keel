@@ -215,9 +215,19 @@ func desktopLaunchFor(runtimeDir, addr string) *nativeClientLaunch {
 
 func nativeClientCommand(client nativeClientLaunch) *exec.Cmd {
 	cmd := exec.Command(client.Path, client.Args...)
+	// The UI process needs the kernel origin, not the deployment secret. Keep
+	// KEEL_SECRET_KEY out of the child even though runStartCmd exports it for
+	// the in-process auth/secret box.
+	env := make([]string, 0, len(os.Environ())+len(client.Env))
+	for _, entry := range os.Environ() {
+		if strings.HasPrefix(entry, "KEEL_SECRET_KEY=") {
+			continue
+		}
+		env = append(env, entry)
+	}
 	// os/exec uses the last duplicate key, so an explicit origin here overrides
 	// whatever the parent environment carried.
-	cmd.Env = append(os.Environ(), client.Env...)
+	cmd.Env = append(env, client.Env...)
 	return cmd
 }
 

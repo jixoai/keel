@@ -211,6 +211,7 @@ func TestNativeClientLaunchUsesRunnerName(t *testing.T) {
 
 func TestNativeClientCommandAppliesOriginEnv(t *testing.T) {
 	t.Setenv("KEEL_AGENT_URL", "http://127.0.0.1:1")
+	t.Setenv("KEEL_SECRET_KEY", "must-not-leak")
 	origin := "http://127.0.0.1:14003"
 	cmd := nativeClientCommand(nativeClientLaunch{
 		Path: "/tmp/Keel",
@@ -233,6 +234,11 @@ func TestNativeClientCommandAppliesOriginEnv(t *testing.T) {
 	}
 	if last != "KEEL_AGENT_URL="+origin {
 		t.Fatalf("last KEEL_AGENT_URL = %q; want %q (os/exec uses the last duplicate)", last, origin)
+	}
+	for _, entry := range cmd.Env {
+		if strings.HasPrefix(entry, "KEEL_SECRET_KEY=") {
+			t.Fatalf("native client env leaked %q", entry)
+		}
 	}
 }
 
