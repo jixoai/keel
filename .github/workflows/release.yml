@@ -47,13 +47,12 @@ jobs:
         run: |
           set -euo pipefail
           rustup toolchain install 1.100.1 --profile minimal
-          rustup target add x86_64-apple-darwin --toolchain 1.100.1
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin --toolchain 1.100.1
           rustc --version
 
       - name: package the native client (arm64)
         env:
           NSH_NATIVE_ARCH: arm64
-          NSH_RUST_TOOLCHAIN: 1.100.1-aarch64-apple-darwin
           CARGO_TARGET_DIR: ${{ runner.temp }}/nsh-target
           CARGO_PROFILE_RELEASE_STRIP: none
         run: |
@@ -64,7 +63,6 @@ jobs:
       - name: package the native client (x86_64)
         env:
           NSH_NATIVE_ARCH: x86_64
-          NSH_RUST_TOOLCHAIN: 1.100.1-aarch64-apple-darwin
           CARGO_TARGET_DIR: ${{ runner.temp }}/nsh-target
           CARGO_PROFILE_RELEASE_STRIP: none
         run: |

@@ -7,7 +7,7 @@ hero:
   tagline: 开源的 Go 智能体运行时。无状态、多租户，2GB 预算内跑 1000 个持续会话——杀掉进程，会话继续。
   actions:
     - theme: brand
-      text: 下载 v0.8.1
+      text: 下载 v0.9.0
       link: /zh/downloads
     - theme: alt
       text: Core —— 原理
@@ -62,7 +62,7 @@ chmod +x keel
 # 2. macOS：生成 ~/Applications/Keel.app（本机 ad-hoc 签名）
 ./keel install
 
-# 或者任意平台原地启动（就绪后自动打开浏览器）
+# 或者任意平台原地启动（macOS 原生窗口；其他平台自动打开浏览器）
 ./keel start
 ```
 
@@ -71,10 +71,11 @@ chmod +x keel
 `keel-lite` 用 SQLite，从不内嵌也从不下载 PostgreSQL。不需要 Docker、不需要
 `KEEL_DSN`、不需要 `createdb`、不需要 setup token：`keel start` 会在
 `$KEEL_HOME/runtime` 下准备运行时，初始化仅回环的本地库，以 `auth=local-only`
-起 Harness，并打开 `http://127.0.0.1:13750`。`keel db status|stop|reset` 管理本地
+起 Harness，并打开 `http://127.0.0.1:13750`（打包的 macOS 客户端在该源上打开原生
+窗口）。`keel db status|stop|reset` 管理本地
 集群；`keel uninstall` 移除应用但保留数据（`--purge` 才删）。
 
-v0.8.1 矩阵、首次下载、镜像与更新设置见[下载](/zh/downloads)。
+v0.9.0 矩阵、首次下载、镜像与更新设置见[下载](/zh/downloads)。
 
 源码构建（`git clone`、`go build`）同样可用，并且也走 `keel start`；见仓库 README。
 Docker compose 变体则把 PostgreSQL 作为 service，而不是内嵌。

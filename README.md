@@ -13,7 +13,7 @@ Keel 解决一个具体问题：当你要同时跑很多持续会话（每个都
 
 ## 下载与一键开始（推荐）
 
-当前版本 **v0.8.1**（[发布页](https://github.com/jixoai/keel/releases/tag/v0.8.1)）。每个平台发布
+当前版本 **v0.9.0**（[发布页](https://github.com/jixoai/keel/releases/tag/v0.9.0)）。每个平台发布
 **三种产物**（完整清单与体积门禁见 [`docs/RELEASE.md`](docs/RELEASE.md)）：
 
 | 产物 | 内容 | 首次启动 |
@@ -22,10 +22,14 @@ Keel 解决一个具体问题：当你要同时跑很多持续会话（每个都
 | `keel-full` | 内嵌网页客户端 + PostgreSQL 18 运行时 | 完全离线，直接解压启动 |
 | `keel-lite` | SQLite 内核 + board 适配器 + 网页客户端 | 不含也不下载 PostgreSQL；`keel-lite serve --project <dir>` |
 
-macOS arm64 实测：`keel` 归档 33.2 MB / 二进制 58 MB，`keel-full` 105 MB / 130 MB，
-`keel-lite` 35.2 MB / 63 MB，PostgreSQL 运行时资产 67.9 MB；精简版首次启动总计约
-101 MB。网页负载统一为约 18.6 MB 的 `web.tar.gz`，启动时解到
+macOS arm64 实测：`keel` 归档 49.1 MB / 二进制 73.8 MB，`keel-full` 120.9 MB / 145.6 MB，
+`keel-lite` 51.2 MB / 78.6 MB，PostgreSQL 运行时资产 67.9 MB；精简版首次启动总计约
+117.0 MB。网页负载统一为约 15.8 MB 的 `web.tar.gz`，启动时解到
 `$KEEL_HOME/runtime/<version>/web`。其他平台为交叉构建，Windows 实机验收仍待完成。
+
+macOS 归档内嵌 **NSH 原生客户端**（arm64 / x86_64 各一份，约 18.7 / 20.5 MB）：
+`keel install` 生成 `~/Applications/Keel.app`，双击后启动本地内核并打开原生 AppKit
+窗口，不再打开浏览器；Linux/Windows 继续使用网页客户端（原生端为后续平台）。
 
 v0.7.1 是历史版本：其平台归档同时包含自包含 `keel`（角色等同今天的 `keel-full`）与
 `keel-lite`，没有独立的 `keel-full` 或 `keel-pg-*` 资产。v0.7.1 二进制没有变体标记，
@@ -46,8 +50,9 @@ chmod +x keel
 装了 `.app` 也能直接 `keel update` / `keel db`；该目录不在 PATH 时会打印提示。
 `keel start` / `keel install` 首次会准备运行时：默认 `keel` 下载 PostgreSQL（可用
 `KEEL_DOWNLOAD_MIRROR` 或 `KEEL_GH_PROXY` 配镜像/gh-proxy），`keel-full` 直接用
-内嵌副本；随后解压内嵌 `web.tar.gz`、自动初始化本地库、以 local-only 模式起服务并
-打开浏览器。`keel uninstall` 移除应用（默认保留数据，`--purge` 才删）。需要完全
+内嵌副本；随后解压内嵌 `web.tar.gz`、自动初始化本地库、以 local-only 模式起服务；
+macOS 启动原生窗口，其他平台打开浏览器。`keel uninstall` 移除应用（默认保留数据，
+`--purge` 才删）。需要完全
 离线或受控内网时请下载 `keel-full`。Docker 用户仍可用 compose（PG 容器在 compose
 里，二进制不内嵌）。
 

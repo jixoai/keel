@@ -15,7 +15,8 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 out="${1:-$root/web/.nsh/out-native}"
 arch="${NSH_NATIVE_ARCH:-arm64}"
-toolchain="${NSH_RUST_TOOLCHAIN:-1.100.1-aarch64-apple-darwin}"
+host="$(rustup run stable rustc -vV 2>/dev/null | sed -n 's/^host: //p')"
+toolchain="${NSH_RUST_TOOLCHAIN:-1.100.1-${host:-aarch64-apple-darwin}}"
 
 if ! command -v nsh >/dev/null 2>&1; then
   echo "package-native: nsh 0.8.x is required" >&2
@@ -37,9 +38,9 @@ fi
 if ! rustup toolchain list | grep -q "^${toolchain}"; then
   rustup toolchain install "$toolchain" --profile minimal
 fi
-if [ "$arch" = "universal" ] || [ "$arch" = "x86_64" ]; then
-  rustup target add x86_64-apple-darwin --toolchain "$toolchain" >/dev/null
-fi
+# Both macOS targets are installed regardless of the build host, so the same
+# job can produce arm64, x86_64 or universal on either runner architecture.
+rustup target add aarch64-apple-darwin x86_64-apple-darwin --toolchain "$toolchain" >/dev/null
 
 # A developer machine may have a custom `cargo` fork first on PATH; the NSH
 # runner must go through rustup so the pinned toolchain and
