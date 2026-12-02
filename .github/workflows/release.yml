@@ -33,7 +33,7 @@ jobs:
   # cannot cross-build AppKit). The release job embeds the resulting archive
   # into every darwin binary; Linux/Windows get a placeholder.
   native-macos:
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
 

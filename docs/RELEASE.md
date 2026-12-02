@@ -80,7 +80,7 @@ such block, so it always uses the Keel update API.
 ## Native macOS client
 
 The macOS artifacts embed the NSH-compiled AppKit client. The release
-`native-macos` job (macos-14) installs NSH **0.8.0** and Rust **1.100.1**,
+`native-macos` job (macOS 15, arm64) installs NSH **0.8.0** and Rust **1.100.1**,
 then runs `scripts/package-native.sh` for `arm64` and `x86_64`:
 
 ```
