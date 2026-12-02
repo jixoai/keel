@@ -438,13 +438,17 @@ func (s *Server) createBotWithInlineIdentity(
 	if err != nil {
 		if errors.Is(err, store.ErrConflict) {
 			// The transaction rolled back, so there is no half-created account.
-			// Naming the username field lets the form put the message beside the
-			// input instead of printing a generic conflict.
+			// Name the field that actually collided: an existing account means
+			// the username; otherwise the generated Bot handle lost its race.
+			field, message := "username", "username "+username+" is already taken in this tenant"
+			if _, lookupErr := s.cfg.Identity.GetAccountByUsername(r.Context(), tenantID, username); lookupErr != nil {
+				field = "botId"
+				message = "bot id " + record.ID + " is already taken in this tenant"
+			}
 			writeJSON(w, http.StatusConflict, map[string]any{
-				"error": "the account username or Bot id is already taken", "code": "conflict",
+				"error": message, "code": "conflict",
 				"fields": []botteam.FieldError{{
-					Field: "username", Code: "conflict",
-					Message: "username " + username + " is already taken in this tenant",
+					Field: field, Code: "conflict", Message: message,
 				}},
 			})
 			return
@@ -465,7 +469,7 @@ func (s *Server) createBotWithInlineIdentity(
 			return
 		}
 	}
-	s.identityChanged(tenantID, IdentityEventAccounts, IdentityEventBots)
+	s.identityChanged(tenantID, IdentityEventAccounts, IdentityEventPermissions, IdentityEventBots)
 	writeJSON(w, http.StatusCreated, map[string]any{
 		"bot":            s.botViewWithSharedCount(r, tenantID, created),
 		"ownerAccountId": accountID.String(),
@@ -512,6 +516,11 @@ func (s *Server) updateBot(w http.ResponseWriter, r *http.Request) {
 	var body botWriteRequest
 	if err := decodeBody(w, r, s.cfg.MaxBody, &body); err != nil {
 		writeIdentityError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		return
+	}
+	if body.Account != nil || body.Persona != nil {
+		writeIdentityError(w, http.StatusBadRequest, "invalid_request",
+			"account and persona are create-only; a PATCH cannot change a Bot's identity")
 		return
 	}
 	current, err := s.cfg.Identity.GetBot(r.Context(), tenantID, botID)

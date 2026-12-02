@@ -428,6 +428,10 @@ const CURRENT_PERMISSIONS: Record<string, PermissionScope> = {
   "account.permission.grant": "tenant",
   "permission.read": "tenant",
   "permission.manage": "tenant",
+  "role.read": "tenant",
+  "role.manage": "tenant",
+  "profile.read": "tenant",
+  "profile.manage": "tenant",
   "audit.read": "tenant",
   "secret.read.metadata": "tenant",
   "model.read": "tenant",
@@ -442,6 +446,17 @@ const CURRENT_PERMISSIONS: Record<string, PermissionScope> = {
   "board.write": "tenant",
   "board.manage": "tenant",
 };
+
+const fixtureScopeRank = (scope: PermissionScope): number =>
+  ({ own: 0, team: 1, tenant: 2, all: 3 })[scope] ?? -1;
+
+/** The server's grant ⊆ own check, mirrored so the fixture cannot fake a
+ * membership write the real API refuses. */
+const fixtureCanGrant = (grants: Array<{ key: string; scope: PermissionScope }>): boolean =>
+  grants.every((grant) => {
+    const held = CURRENT_PERMISSIONS[grant.key];
+    return held !== undefined && fixtureScopeRank(held) >= fixtureScopeRank(grant.scope);
+  });
 
 export class FixtureIdentity implements IdentityApi {
   private readonly roles: RoleView[] = [
@@ -923,7 +938,7 @@ export class FixtureIdentity implements IdentityApi {
 
   async createAccount(input: CreateAccountInput): Promise<AccountView> {
     const username = input.username.trim();
-    if (this.accounts.some((row) => row.username === username)) {
+    if (this.accounts.some((row) => row.username.toLowerCase() === username.toLowerCase())) {
       throw new KeelApiError(409, "这个用户名已被占用，请换一个。", [], undefined, "username_taken");
     }
     const created = account(`account-${username}`, username, input.displayName?.trim() || username, input.kind ?? "human", { createdDaysAgo: 0 });
@@ -973,6 +988,11 @@ export class FixtureIdentity implements IdentityApi {
   async addAccountGroup(accountId: string, groupId: string): Promise<void> {
     const group = this.groups.find((row) => row.summary.groupId === groupId);
     if (!group) throw new KeelApiError(404, "没有找到这个权限组。");
+    if (!fixtureCanGrant(group.grants)) {
+      throw new KeelApiError(403, "你没有这个组里每项能力的授予范围。", [], undefined, "missing_grant", {
+        reason: "missing_grant", requiredKey: "account.permission.grant",
+      });
+    }
     if (!group.members.some((member) => member.accountId === accountId)) {
       group.members.push({ accountId, addedBy: CURRENT_ACCOUNT.accountId, createdAt: nowIso() });
       group.summary.updatedAt = nowIso();
@@ -1020,8 +1040,13 @@ export class FixtureIdentity implements IdentityApi {
   async addPermissionGroupMember(groupId: string, accountId: string): Promise<void> {
     const group = this.groups.find((row) => row.summary.groupId === groupId);
     if (!group) throw new KeelApiError(404, "没有找到这个权限组。");
-    // Membership is editable on built-in groups too: the preset is the grant
-    // list, not the roster.
+    // Membership is editable on built-in groups too, but the caller still has
+    // to cover every grant the group confers (the server's grant ⊆ own check).
+    if (!fixtureCanGrant(group.grants)) {
+      throw new KeelApiError(403, "你没有这个组里每项能力的授予范围。", [], undefined, "missing_grant", {
+        reason: "missing_grant", requiredKey: "account.permission.grant",
+      });
+    }
     if (!group.members.some((member) => member.accountId === accountId)) {
       group.members.push({ accountId, addedBy: CURRENT_ACCOUNT.accountId, createdAt: nowIso() });
       group.summary.updatedAt = nowIso();
@@ -1189,6 +1214,11 @@ export class FixtureIdentity implements IdentityApi {
   }
 
   async createBot(input: CreateBotInput): Promise<BotView> {
+    // Refuse a duplicate name before any account/role/profile row is written:
+    // a fixture create must not leave a ghost identity behind.
+    if (this.bots.some((entry) => entry.name === input.name && !entry.archived)) {
+      throw new KeelApiError(409, "已经有一个同名 Bot 了，换一个名字。");
+    }
     let profile = this.profiles.find((entry) => entry.profileId === input.profileId);
     if (input.account && input.persona) {
       const username = input.account.username.trim();
@@ -1221,9 +1251,6 @@ export class FixtureIdentity implements IdentityApi {
       profile = createdProfile;
     }
     if (!profile) throw new KeelApiError(400, "这个身份档案不存在。");
-    if (this.bots.some((entry) => entry.name === input.name && !entry.archived)) {
-      throw new KeelApiError(409, "已经有一个同名 Bot 了，换一个名字。");
-    }
     const created: BotView = {
       botId: input.botId || id(`bot-created-${this.bots.length}`),
       name: input.name.trim(),

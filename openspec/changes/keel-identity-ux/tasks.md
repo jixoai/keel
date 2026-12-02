@@ -14,17 +14,23 @@
       TestSQLiteCreateBotWithAccountProfileIsAtomic` (success + duplicate
       rollback).
 - [x] 1.3 `internal/harnessapi/bots.go`: accept inline `account` + `persona` on
-      `POST /v1/bots`; refuse ambiguous profile/inline requests; map conflicts
-      to the username field; keep the existing `profileId` path.
-      Evidence: inline branch + 409 `fields[].field=username`; TUI create flow
-      drives the fixture's same shape.
+      `POST /v1/bots`; refuse ambiguous profile/inline requests; map a
+      username conflict to `fields[].field=username` and a Bot-handle conflict
+      to `fields[].field=botId`; reject `account`/`persona` on PATCH.
+      Evidence: `TestInlineBotCreateWritesIdentityAndRollsBackConflict`
+      asserts 201, the stored account/role/profile/bot/owner relation, the
+      `account.created` event, the username 409 field, the botId 409 field and
+      the PATCH 400.
 - [x] 1.4 `internal/harnessapi/permission_groups.go`: include the built-in
       description in the group view.
       Evidence: `permissionGroupView.description` from `access.LookupBuiltinGroup`.
 - [x] 1.5 Go tests: inline create success, duplicate username rollback,
       validation rollback, preset description.
-      Evidence: `TestSQLiteCreateBotWithAccountProfileIsAtomic`;
-      `go test ./internal/access ./internal/harnessapi` green.
+      Evidence: `TestSQLiteCreateBotWithAccountProfileIsAtomic` (store success
+      + duplicate rollback); `TestInlineBotCreateWritesIdentityAndRollsBackConflict`
+      (HTTP success/owner relation/account.created/username+botId 409/PATCH 400);
+      `go test -tags sqlite ./internal/store ./internal/access ./internal/harnessapi`
+      green.
 
 ## 2. Bot creation UI
 
@@ -49,31 +55,46 @@
       Evidence: `account-create-kind-*` tabs; TUI switches kinds and checks the
       fields.
 - [x] 3.2 Support `fixedKind` (tabs hidden) and expose an opener that the Bot
-      chapter uses in 精灵 mode.
-      Evidence: `openCreateAccount("bot")`; `bots-create-sprite`; TUI asserts
-      the tab list is gone.
-- [x] 3.3 Per-kind validation and one-time credential success face.
-      Evidence: 用户 shows the temporary password; 精灵/服务 show the key
-      guidance. **Blocked:** the deployment has no account-level key issuance
-      route (`bot_api_keys` binds to a Bot), so 服务 cannot print a one-time key
-      at creation; the dialog says so instead of inventing one. This needs a
-      separate generic-account key surface.
+      chapter uses in 精灵 mode. The entry and the 精灵 tab require
+      `role.manage` + `profile.manage`; the form explains the missing pair and
+      disables the tab.
+      Evidence: `openCreateAccount("bot")`; `bots-create-sprite` gated by both
+      document capabilities; TUI fixed-mode test; harness
+      `no-profile-manage` test disables the 精灵 tab and shows the reason.
+- [x] 3.3 Per-kind validation and the success face. Submit captures the
+      submitted kind/username/password/persona before any await; the form is
+      disabled while busy; password length counts runes.
+      Evidence: 用户 shows the temporary password; TUI `create-pending` test
+      asserts the tabs/inputs/regenerate are disabled while busy; wrong
+      one-time credentials cannot be shown from a late signal read.
+      **Blocked:** the deployment has no account-level key issuance route
+      (`bot_api_keys` binds to a Bot), so 服务 cannot print a one-time key at
+      creation; the dialog says so instead of inventing one. Depends on
+      `keel-account-api-keys` and MUST merge before release; the spec MUST is
+      not downgraded here.
 - [x] 3.4 Fixture: account creation returns the view; Bot account creation
       does not need a password.
 
 ## 4. Permission groups
 
-- [x] 4.1 `groups.tsx`: members editable for built-in groups
-      (`canGrantMembership()` only); keep grants read-only; refresh after
-      add/remove.
-      Evidence: TUI adds and removes 陈墨 on the built-in 超级管理员 group.
+- [x] 4.1 `groups.tsx`: members editable for built-in groups only when the
+      caller's own scopes cover every grant in the group (`grant ⊆ own`); keep
+      grants read-only; refresh after add/remove.
+      Evidence: TUI shows 超级管理员 has no add control (tenant admin cannot
+      grant `all`), then adds/removes 陈墨 on 租户管理员 (tenant-scoped grants).
+      The fixture mirrors the server's `checkGroupGrantable`.
 - [x] 4.2 `accounts.tsx`: allow removing a built-in membership from the account
       page.
-- [x] 4.3 Fixture: stop refusing built-in membership writes.
+- [x] 4.3 Fixture: allow built-in membership writes while mirroring the
+      server's `grant ⊆ own` check (a super-admin membership is refused for a
+      tenant-scoped caller).
 - [x] 4.4 `groups.tsx`: preset picker in 新建权限组 with name, description and
-      grant count; choosing a preset copies its grants (no members).
+      grant count; choosing a preset copies its grants (no members). A preset
+      whose detail is unread is not offered, and a stale selection refuses to
+      create an empty group.
       Evidence: TUI reads 超级管理员/租户管理员 descriptions and creates a copy
-      with 9 grants and 0 members.
+      with 9 grants and 0 members; harness `preset-missing-detail` shows the
+      preset row is absent and the blank choice remains.
 - [x] 4.5 Show the preset description on the group page/index.
       Evidence: `group-preset-description`; TUI sees 部署级全权.
 - [x] 4.6 `identity.ts` / `identity-api.ts` / `http.ts` / fixture: parse and
@@ -92,11 +113,13 @@
       Evidence: TUI switches English → 中文 and the same page updates.
 - [x] 5.4 Replace touched identity/account/Bot/permission/settings strings with
       `t(key)`; update `groupDisplayName` and `accountKindLabel`.
-- [x] 5.5 Document the remaining hardcoded surfaces (workspace, board, teams,
-      records, plugins, skills) in this file.
-      Remaining: those screens' copy is still Chinese/hardcoded except the
-      shared `accountKindLabel` and group display names. The locale
-      infrastructure and the identity dialogs are ready for their migration.
+- [x] 5.5 Dead keys removed; `en.json` no longer contains Chinese except the
+      language label "中文". `groupDisplayName` treats localized labels as
+      aliases only for groups the server marks builtin. The remaining hardcoded
+      surfaces are the workspace, board, teams, records, plugins and skills
+      screens (their copy stays Chinese except shared `accountKindLabel` and
+      group display names). The identity/account/Bot/permission dialogs touched
+      by this change are keyed.
 
 ## 6. Tests and evidence
 
@@ -106,16 +129,18 @@
       the TUI asserts the successful inline create and account visibility.
 - [x] 6.2 TUI: account tabs and fixed 精灵 mode.
 - [x] 6.3 TUI: add/remove a member on a built-in group; grants stay read-only.
-- [x] 6.4 TUI: preset picker names and descriptions; English locale smoke.
+- [x] 6.4 TUI: preset picker names and descriptions; English locale smoke with
+      `afterEach` restoring the locale.
 - [x] 6.5 Go tests (`go test -tags sqlite ./internal/store ./internal/access
       ./internal/harnessapi`), `nsh check`, targeted `nsh test --target tui`.
       Evidence:
       - `nsh check` exit 0.
-      - `nsh test --target tui src/screens/books/books.tui.test.tsx` 23/23.
+      - `nsh test --target tui src/screens/books/books.tui.test.tsx` 27/27.
       - `nsh test --target tui src/screens/books/bots-teams.tui.test.tsx` 25/25.
       - `nsh test --target tui src/screens/settings-models.test.tsx` 20/20.
       - `nsh test --target tui src/screens/books/task-panel.tui.test.tsx` 9/9.
       - `nsh test --target tui src/data/identity.test.ts` 10/10.
+      - `nsh test --target tui src/data/bots.test.ts` 2/2.
       - `go test -tags sqlite ./internal/store ./internal/access
         ./internal/harnessapi` green.
 - [x] 6.6 Screenshots: not added (no web host run in this worktree). The TUI
@@ -123,12 +148,18 @@
 
 ## 7. Deliberately deferred / blocked
 
-- **Blocked:** account-level API keys for 服务 (and a 精灵 created from the
-  account page without a Bot). `bot_api_keys` requires a `bot_id`, so the
-  dialog cannot print a one-time key for those kinds. A generic account key
-  table + auth path is a separate change.
+- **Blocked (dependency):** account-level API keys for 服务 (and a 精灵
+  created from the account page without a Bot). `bot_api_keys` requires a
+  `bot_id`, so the dialog cannot print a one-time key for those kinds. This
+  depends on `keel-account-api-keys` and MUST merge before release; the spec's
+  MUST is not downgraded in this branch.
 - Full-app translation of the workspace/board/teams/records/plugins/skills
   screens (their strings remain hardcoded for now; the locale foundation is in
   place and those files are the migration path).
 - Translating server-generated audit summaries and API error prose.
 - A full rich-text toolbar beyond NSH `RichEditor`'s starter kit.
+- Selected P2s fixed in this branch: fixture duplicate-name-before-write and
+  case-insensitive username, distinct botId conflict field, memoized default
+  username, Bot-create busy guard, create-only PATCH rejection, account 409
+  username field, rune-length password, narrowed builtin label aliases, dead
+  locale keys removed, locale test restore. Other P2s remain follow-ups.

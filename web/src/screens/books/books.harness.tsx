@@ -26,6 +26,7 @@ import { store } from "../../data/store";
 import { BooksChrome } from "./shell";
 import { color } from "../../ui/kit";
 import { IdentityChapter } from "./identity";
+import { CreateAccountDialog } from "./accounts";
 import { RecordsChapter } from "./records";
 
 interface HarnessParams {
@@ -100,8 +101,18 @@ const apiFor = (name: string): IdentityApi => ({
     if (name === "empty") return pageOf([]);
     return pageOf([account("lina", "李娜"), account("chenmo", "陈墨")]);
   },
+  async createAccount() {
+    if (name === "create-pending") return new Promise<AccountView>(() => {});
+    return account("pending", "Pending");
+  },
+  async getAccount(accountId: string) {
+    return { account: account("lina", "李娜"), groups: [group] };
+  },
   async listPermissionGroups() {
     if (name === "error") throw new KeelApiError(500, "服务暂时没有响应", [], undefined, undefined, {}, "req-42");
+    if (name === "preset-missing-detail") {
+      return pageOf([{ groupId: "grp-super", name: "super-admin", builtin: true, description: "Deployment-wide authority." }]);
+    }
     if (name === "groups-forbidden") {
       throw new KeelApiError(403, "你没有查看权限组的权限。", [], undefined, undefined, {
         reason: "missing_grant",
@@ -112,6 +123,7 @@ const apiFor = (name: string): IdentityApi => ({
   },
   async getPermissionGroup(groupId: string) {
     if (name === "group-loading") return new Promise(() => {});
+    if (name === "preset-missing-detail") throw new KeelApiError(500, "服务暂时没有响应");
     if (name === "groups-forbidden" || name === "group-forbidden") {
       throw new KeelApiError(403, "你没有查看权限组的权限。", [], undefined, undefined, {
         reason: "missing_grant",
@@ -157,6 +169,15 @@ const ALL_KEYS: Record<string, PermissionScope> = {
   "permission.manage": "tenant",
   "audit.read": "tenant",
   "session.read": "team",
+  "role.manage": "tenant",
+  "profile.manage": "tenant",
+};
+
+const withoutProfileManage = (): Record<string, PermissionScope> => {
+  const keys = { ...ALL_KEYS };
+  delete keys["role.manage"];
+  delete keys["profile.manage"];
+  return keys;
 };
 
 const readonlyKeys = (): Record<string, PermissionScope> => {
@@ -201,7 +222,9 @@ function configure(p: HarnessParams): void {
       ? { "session.read": "team" as PermissionScope }
       : scenarioOf(p) === "group-readonly"
         ? readonlyKeys()
-        : ALL_KEYS,
+        : scenarioOf(p) === "no-profile-manage"
+          ? withoutProfileManage()
+          : ALL_KEYS,
     false,
   );
 }
@@ -220,6 +243,7 @@ function Harness() {
           <If when={recordsChapter()} else={<IdentityChapter />}>
             <RecordsChapter />
           </If>
+          <CreateAccountDialog />
         </BooksChrome>
       </View>
     </If>

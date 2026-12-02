@@ -33,6 +33,7 @@ export function PersonaEditor(props: {
   onChange: (value: string) => void;
   placeholder: string;
   testID?: string;
+  disabled?: boolean;
 }) {
   const rich = editor();
   if (!rich) {
@@ -44,6 +45,7 @@ export function PersonaEditor(props: {
         placeholder={props.placeholder}
         accessibilityLabel={props.placeholder}
         rows={5}
+        disabled={props.disabled === true}
       />
     );
   }
@@ -79,6 +81,7 @@ export function PersonaEditor(props: {
     >
       <RichEditor
         editor={rich}
+        editable={props.disabled !== true}
         testID={props.testID ?? "persona-editor"}
         accessibilityLabel={props.placeholder}
         placeholder={null}

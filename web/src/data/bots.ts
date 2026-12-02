@@ -48,9 +48,15 @@ import type { SessionCancelView } from "./bots-wire";
 
 const failureOf = (error: unknown): AccessFailure => {
   if (error instanceof KeelApiError) {
-    const failure: AccessFailure = { status: error.status, message: errorMessageOf(error) };
+    const failure: AccessFailure = {
+      status: error.status,
+      message: errorMessageOf(error),
+      serverMessage: error.message,
+    };
     if (error.requiredKey) failure.requiredKey = error.requiredKey;
     if (error.requestId) failure.requestId = error.requestId;
+    if (error.code) failure.code = error.code;
+    if (error.issues.length) failure.issues = error.issues.map((issue) => ({ field: issue.field, message: issue.message }));
     return failure;
   }
   return { status: null, message: errorMessageOf(error) };
@@ -1066,6 +1072,12 @@ class BotAccessStore {
         ...(input.defaultModel ? { defaultModel: input.defaultModel } : {}),
       });
       await this.loadBots();
+      // The inline create also wrote a Role/Profile; the persona names beside
+      // the new Bot must not read "人设未读取" until a stream event arrives.
+      if (input.account || input.persona) {
+        this.profilesAttempted = false;
+        this.ensureProfiles();
+      }
       // The inline create also adds an account; refresh the identity index so
       // the Bot's owner name is resolvable immediately.
       if (input.account && can("account.read")) void identityAccess.loadAccounts();
@@ -2049,7 +2061,16 @@ const humanWriteError = (error: unknown, action: string): string => {
     }。找对象归属者或超级管理员。`;
   }
   if (failure.status === 404) return `${action}失败：没有找到这个对象，或者你没有访问权限。`;
-  if (failure.status === 409) return `${action}失败：对象刚被改过或已归档；刷新后再试。`;
+  if (failure.status === 409) {
+    // A 409 is not only "someone changed it": a create can lose a uniqueness
+    // race. Keep the server's field issue so the form can name the username
+    // (or the Bot handle) instead of replacing it with a stale-edit sentence.
+    const issue =
+      failure.issues?.find((entry) => entry.field === "username") ??
+      failure.issues?.[0];
+    const detail = issue?.message || failure.serverMessage || failure.message;
+    return `${action}失败：${detail}`;
+  }
   if (failure.status === 400) return `${action}失败：${failure.message}`;
   return `${action}失败：${failure.message}`;
 };

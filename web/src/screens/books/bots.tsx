@@ -157,6 +157,7 @@ const botCreatePersona = signal("");
 const botCreateKind = signal("text");
 const botCreateModel = signal("");
 const botCreateFormError = signal<string | null>(null);
+const botCreateBusy = signal(false);
 const botKeyCopied = signal(false);
 const lastBotId = signal<string | null>(null);
 
@@ -188,6 +189,7 @@ export function resetBotsUi(): void {
   botCreateKind.set("text");
   botCreateModel.set("");
   botCreateFormError.set(null);
+  botCreateBusy.set(false);
   botKeyCopied.set(false);
   lastBotId.set(null);
 }
@@ -245,10 +247,10 @@ export function BotsIndex() {
               </If>
             </>
           }
-          description="我的 AI 员工有哪些、各自能干什么、现在能不能用。"
+          description={t("identity.bots.page.description")}
           actions={
             <View style={{ flexDirection: "row", gap: space.sm, flexWrap: "wrap" }}>
-              <If when={can("bot.create") && can("account.manage")}>
+              <If when={can("bot.create") && can("account.manage") && can("role.manage") && can("profile.manage")}>
                 <Button
                   testID="bots-create-sprite"
                   variant="outline"
@@ -265,8 +267,8 @@ export function BotsIndex() {
                   testID="bots-create"
                   size="field"
                   icon="plus"
-                  label="新建 Bot"
-                  accessibilityLabel="新建 Bot"
+                  label={t("identity.bots.create.action")}
+                  accessibilityLabel={t("identity.bots.create.action")}
                   onPress={() => botCreateOpen.set(true)}
                   style={touchStyle()}
                 />
@@ -1989,8 +1991,13 @@ function BotRebindDialog() {
 
 /** A Bot's default username when the reader leaves the field empty: a slug of
  * the name, or a stable-looking sprite handle for a non-Latin name. The server
- * still owns uniqueness; a collision is shown beside the field. */
+ * still owns uniqueness; a collision is shown beside the field. The value is
+ * memoized per name so the placeholder and the submitted username cannot drift
+ * across renders. */
+let botUsernameName = "";
+let botUsernameValue = "";
 const botUsernameFor = (name: string): string => {
+  if (name === botUsernameName && botUsernameValue) return botUsernameValue;
   const slug = name
     .trim()
     .toLowerCase()
@@ -1998,12 +2005,18 @@ const botUsernameFor = (name: string): string => {
     .replace(/[^a-z0-9._:-]+/g, "")
     .replace(/^[-._:]+|[-._:]+$/g, "")
     .slice(0, 40);
-  if (/[a-z0-9]/.test(slug)) return slug;
+  if (/[a-z0-9]/.test(slug)) {
+    botUsernameName = name;
+    botUsernameValue = slug;
+    return slug;
+  }
   const bytes = new Uint8Array(3);
   const cryptoAny = globalThis.crypto as { getRandomValues?: (array: Uint8Array) => Uint8Array } | undefined;
   if (cryptoAny?.getRandomValues) cryptoAny.getRandomValues(bytes);
   else for (let index = 0; index < bytes.length; index += 1) bytes[index] = Math.floor(Math.random() * 256);
-  return `sprite-${Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
+  botUsernameName = name;
+  botUsernameValue = `sprite-${Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
+  return botUsernameValue;
 };
 
 /** The create dialog: name, account username, Markdown persona and model. The
@@ -2026,6 +2039,7 @@ function BotCreateDialog() {
       botCreateKind.set("text");
       botCreateModel.set("");
       botCreateFormError.set(null);
+      botCreateBusy.set(false);
       botAccess.botActionError.set(null);
     }
     wasOpen = now;
@@ -2041,10 +2055,12 @@ function BotCreateDialog() {
       }));
   const effectiveUsername = () => botCreateUsername().trim() || botUsernameFor(botCreateName());
   const canSubmit = () =>
+    !botCreateBusy() &&
     botCreateName().trim() !== "" &&
     botCreatePersona().trim() !== "" &&
     modelOfKey(botCreateModel()) !== undefined;
   const submit = () => {
+    if (botCreateBusy()) return;
     const name = botCreateName().trim();
     if (!name) {
       botCreateFormError.set(t("identity.bot.create.error.nameRequired"));
@@ -2060,6 +2076,7 @@ function BotCreateDialog() {
       return;
     }
     botCreateFormError.set(null);
+    botCreateBusy.set(true);
     void botAccess
       .createBot({
         name,
@@ -2070,6 +2087,7 @@ function BotCreateDialog() {
       })
       .then((created) => {
         if (!created) {
+          botCreateBusy.set(false);
           const message = botAccess.botActionError() ?? "";
           botCreateFormError.set(
             message.includes("username") || message.includes("用户名")
@@ -2080,6 +2098,7 @@ function BotCreateDialog() {
           );
           return;
         }
+        botCreateBusy.set(false);
         botCreateOpen.set(false);
         store.openBot(created.botId);
       });

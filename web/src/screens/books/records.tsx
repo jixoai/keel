@@ -629,7 +629,7 @@ function RecordDetail(props: { event: () => AuditEventView; showActions?: boolea
     if (event().objectType === "权限组") return "超级管理员";
     return undefined;
   };
-  const grantable = () => (event().grantableBy ?? []).map(groupDisplayName);
+  const grantable = () => (event().grantableBy ?? []).map((name) => groupDisplayName(name));
   return (
     <View testID="record-detail" style={{ flexDirection: "column", gap: space.md }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>

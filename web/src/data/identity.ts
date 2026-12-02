@@ -63,26 +63,42 @@ export interface PermissionGroupSummary {
   updatedAt?: string;
 }
 
-/** The canonical preset behind either spelling: the server token
- * (`super-admin`) or the fixture/product label (`超级管理员`). */
+/** The canonical preset behind a server token or a built-in fixture label. */
 type BuiltinPreset = "superAdmin" | "tenantAdmin" | "botOperator" | "viewer" | "auditor";
 
-const builtinPresetOf = (name: string | undefined): BuiltinPreset | undefined => {
+/** The stable server token behind a preset. These tokens are reserved and are
+ * mapped even when a caller has not passed the `builtin` flag. */
+const tokenPresetOf = (name: string | undefined): BuiltinPreset | undefined => {
   switch ((name ?? "").trim()) {
     case "super-admin":
-    case "超级管理员":
       return "superAdmin";
     case "tenant-admin":
-    case "租户管理员":
       return "tenantAdmin";
     case "bot-operator":
+      return "botOperator";
+    case "viewer":
+      return "viewer";
+    case "auditor":
+      return "auditor";
+    default:
+      return undefined;
+  }
+};
+
+/** The fixture/product labels are aliases, not tokens: only a group the server
+ * marked `builtin` may use them. A custom group that happens to be named
+ * 超级管理员 keeps its own name. */
+const labelPresetOf = (name: string | undefined): BuiltinPreset | undefined => {
+  switch ((name ?? "").trim()) {
+    case "超级管理员":
+      return "superAdmin";
+    case "租户管理员":
+      return "tenantAdmin";
     case "Bot 运营":
     case "精灵运营":
       return "botOperator";
-    case "viewer":
     case "只读成员":
       return "viewer";
-    case "auditor":
     case "审计员":
       return "auditor";
     default:
@@ -90,13 +106,16 @@ const builtinPresetOf = (name: string | undefined): BuiltinPreset | undefined =>
   }
 };
 
+const builtinPresetOf = (name: string | undefined, builtin: boolean): BuiltinPreset | undefined =>
+  tokenPresetOf(name) ?? (builtin ? labelPresetOf(name) : undefined);
+
 /** The built-in group tokens the server seeds (`internal/access/builtin.go`)
  * and the localized words the product uses for them. A custom group keeps its
  * own name; an unknown built-in token travels verbatim rather than being
  * guessed. `t` is read at render time, so a language switch updates labels. */
-export const groupDisplayName = (name: string | undefined): string => {
+export const groupDisplayName = (name: string | undefined, builtin = false): string => {
   const token = (name ?? "").trim();
-  switch (builtinPresetOf(token)) {
+  switch (builtinPresetOf(token, builtin)) {
     case "superAdmin":
       return t("identity.group.name.superAdmin");
     case "tenantAdmin":
@@ -117,8 +136,9 @@ export const groupDisplayName = (name: string | undefined): string => {
 export const groupPresetDescription = (
   name: string | undefined,
   fallback?: string,
+  builtin = true,
 ): string => {
-  switch (builtinPresetOf(name)) {
+  switch (builtinPresetOf(name, builtin)) {
     case "superAdmin":
       return t("identity.group.description.superAdmin");
     case "tenantAdmin":
@@ -133,10 +153,6 @@ export const groupPresetDescription = (
       return fallback?.trim() || t("identity.group.presets.descriptionFallback");
   }
 };
-
-/** A stable key for the preset's picker row (the token, never the label). */
-export const builtinPresetKey = (name: string | undefined): BuiltinPreset | undefined =>
-  builtinPresetOf(name);
 
 /** The deployment's full-authority preset, in either the server token or the
  * product word (the fixture and a live deployment use different spellings). */

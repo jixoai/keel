@@ -40,6 +40,7 @@ import {
 import { Icon, type IconName } from "../../ui/icons";
 import { store } from "../../data/store";
 import {
+  canGrantGroupMembership,
   canGrantMembership,
   canManageGroups,
   identityAccess,
@@ -90,7 +91,7 @@ const visibleGroups = (): PermissionGroupSummary[] => {
   const query = identityAccess.groupsQuery().trim().toLowerCase();
   const rows = identityAccess.groups();
   if (!query) return rows;
-  return rows.filter((group) => group.name.toLowerCase().includes(query) || groupDisplayName(group.name).toLowerCase().includes(query));
+  return rows.filter((group) => group.name.toLowerCase().includes(query) || groupDisplayName(group.name, group.builtin).toLowerCase().includes(query));
 };
 
 /** The group the paper opens on at ≥1440 when the route names none: the first
@@ -123,15 +124,15 @@ function GroupIndexRow(props: { group: PermissionGroupSummary; selected: boolean
   return (
     <PressRow
       testID={`group-row-${props.group.groupId}`}
-      accessibilityLabel={`打开权限组 ${groupDisplayName(props.group.name)}`}
+      accessibilityLabel={`打开权限组 ${groupDisplayName(props.group.name, props.group.builtin)}`}
       selected={props.selected}
       onPress={() => store.openIdentityObject("groups", props.group.groupId)}
       style={{ borderBottomWidth: 0, minHeight: 52, borderRadius: radius.sm }}
     >
-      <Avatar name={groupDisplayName(props.group.name)} size="sm" />
+      <Avatar name={groupDisplayName(props.group.name, props.group.builtin)} size="sm" />
       <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: 1 }}>
         <Text style={{ fontSize: typeScale.sm, fontWeight: weight.medium, color: color.foreground, numberOfLines: 1, textOverflow: "ellipsis" }}>
-          {groupDisplayName(props.group.name)}
+          {groupDisplayName(props.group.name, props.group.builtin)}
         </Text>
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
           {props.group.builtin ? "内置 · " : ""}
@@ -243,7 +244,7 @@ export function GroupsPage() {
           testID="groups-head"
           kicker={{ icon: "shield", text: "04 / 身份 · 权限组" }}
           title="权限组"
-          description="谁能做什么，按组维护；内置组只读，可以另存为副本。"
+          description={t("identity.groups.page.description")}
           facts={
             noData()
               ? [{ label: "共", value: "—" }]
@@ -352,12 +353,12 @@ function GroupsTable() {
             <TableBodyRow testID={`group-row-${group().groupId}`}>
               <Td>
                 <PressRow
-                  accessibilityLabel={`打开权限组 ${groupDisplayName(group().name)}`}
+                  accessibilityLabel={`打开权限组 ${groupDisplayName(group().name, group().builtin)}`}
                   onPress={() => store.openIdentityObject("groups", group().groupId)}
                   style={{ borderBottomWidth: 0, minHeight: 44, marginHorizontal: -space.lg, paddingHorizontal: space.lg }}
                 >
-                  <Avatar name={groupDisplayName(group().name)} size="sm" />
-                  <Text style={{ fontSize: typeScale.base, color: color.foreground }}>{groupDisplayName(group().name)}</Text>
+                  <Avatar name={groupDisplayName(group().name, group().builtin)} size="sm" />
+                  <Text style={{ fontSize: typeScale.base, color: color.foreground }}>{groupDisplayName(group().name, group().builtin)}</Text>
                 </PressRow>
               </Td>
               <Td width={GROUP_TYPE_WIDTH}>
@@ -395,7 +396,7 @@ function GroupsCards() {
         {(group) => (
           <PressRow
             testID={`group-card-${group().groupId}`}
-            accessibilityLabel={`打开权限组 ${groupDisplayName(group().name)}`}
+            accessibilityLabel={`打开权限组 ${groupDisplayName(group().name, group().builtin)}`}
             onPress={() => store.openIdentityObject("groups", group().groupId)}
             style={{
               flexDirection: "column",
@@ -409,8 +410,8 @@ function GroupsCards() {
             }}
           >
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
-              <Avatar name={groupDisplayName(group().name)} size="sm" />
-              <Text style={{ flex: 1, fontSize: typeScale.base, fontWeight: weight.medium, color: color.foreground }}>{groupDisplayName(group().name)}</Text>
+              <Avatar name={groupDisplayName(group().name, group().builtin)} size="sm" />
+              <Text style={{ flex: 1, fontSize: typeScale.base, fontWeight: weight.medium, color: color.foreground }}>{groupDisplayName(group().name, group().builtin)}</Text>
               <Badge variant={group().builtin ? "outline" : "secondary"} label={group().builtin ? "内置组" : "自定义"} />
             </View>
             <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{groupCountsOf(group())}</Text>
@@ -445,7 +446,7 @@ export function GroupPage(props: { groupId: string; showBack: boolean }) {
   const detail = () => identityAccess.groupDetail();
   const builtin = () => detail()?.group.builtin === true;
   const editable = () => canManageGroups() && !builtin();
-  const name = () => groupDisplayName(detail()?.group.name ?? identityAccess.groups().find((row) => row.groupId === id())?.name ?? "权限组");
+  const name = () => groupDisplayName(detail()?.group.name ?? identityAccess.groups().find((row) => row.groupId === id())?.name ?? "权限组", detail()?.group.builtin === true);
   return (
     <View style={{ flex: 1, minHeight: 0, flexDirection: "column" }}>
     <ScrollArea testID="group-page-scroll" accessibilityLabel={`权限组 ${name()}`} style={{ flex: 1, minHeight: 0 }}>
@@ -543,7 +544,7 @@ function GroupHead(props: { groupId: string; editable: boolean; builtin: boolean
   const grants = () => detail()?.grants.length ?? 0;
   const changes = () => identityAccess.groupChanges();
   const full = () => isSuperAdminGroup(detail()?.group.name);
-  const title = () => groupDisplayName(detail()?.group.name ?? "权限组");
+  const title = () => groupDisplayName(detail()?.group.name ?? "权限组", detail()?.group.builtin === true);
   return (
     <SheetHead
       testID="group-head"
@@ -1114,7 +1115,7 @@ function GroupSignoff() {
       >
         <Icon name="lock" size={14} tint={color.mutedForeground} />
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-          {builtin() ? "只读 · 另存为副本后可修改" : "只读 · 缺「管理权限组」能力"}
+          {builtin() ? t("identity.groups.readonly.builtin") : t("identity.groups.readonly.missing")}
         </Text>
         <If when={builtin() && canManageGroups()}>
           <Button
@@ -1240,7 +1241,11 @@ function GroupMembers(props: { groupId: string; builtin: boolean }) {
   const detail = () => identityAccess.groupDetail();
   const members = () => detail()?.members ?? [];
   const rowOf = (accountId: string) => identityAccess.accounts().find((account) => account.accountId === accountId);
-  const editable = () => canGrantMembership();
+  const editable = () => canGrantGroupMembership(detail() ?? undefined);
+  const grantReason = () =>
+    !canGrantMembership()
+      ? t("identity.group.members.readonly")
+      : t("identity.group.members.noGrantScope");
   return (
     <View testID="group-members" style={{ flexDirection: "column", gap: space.md }}>
       <BandHead
@@ -1251,7 +1256,7 @@ function GroupMembers(props: { groupId: string; builtin: boolean }) {
             when={editable()}
             else={
               <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-                {t("identity.group.members.readonly")}
+                {grantReason()}
               </Text>
             }
           >
@@ -1296,8 +1301,8 @@ function GroupMembers(props: { groupId: string; builtin: boolean }) {
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={{ fontSize: typeScale.base, color: color.foreground }}>{name}</Text>
                 <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-                  {account ? `${account.username} · ${accountKindLabel(account.kind)}` : "账号未在索引里读到"}
-                  {member().createdAt ? ` · 加入于 ${formatWhen(member().createdAt)}` : ""}
+                  {account ? `${account.username} · ${accountKindLabel(account.kind)}` : t("identity.group.members.accountMissing")}
+                  {member().createdAt ? t("identity.group.members.joinedAt", { when: formatWhen(member().createdAt) }) : ""}
                 </Text>
               </View>
               <If when={editable()}>
@@ -1409,14 +1414,26 @@ function CreateGroupDialog() {
   const busy = signal(false);
   const error = signal<string | null>(null);
   const close = () => createGroupDialog.set(false);
-  const presets = () => identityAccess.groups().filter((group) => group.builtin);
+  // A preset without a readable detail cannot be copied: its grant list is
+  // unknown, so it is not offered (and a stale selection is refused below)
+  // rather than silently creating an empty group.
+  const presets = () =>
+    identityAccess.groups().filter(
+      (group) => group.builtin && identityAccess.groupDetailOf(group.groupId) !== undefined,
+    );
   const descriptionOf = (group: PermissionGroupSummary) =>
     groupPresetDescription(group.name, group.description);
   const submit = async () => {
     if (!name().trim() || busy()) return;
     busy.set(true);
     error.set(null);
-    const source = presetId() ? identityAccess.groupDetailOf(presetId() ?? "") : undefined;
+    const selected = presetId();
+    const source = selected ? identityAccess.groupDetailOf(selected) : undefined;
+    if (selected && !source) {
+      busy.set(false);
+      error.set(t("identity.group.presets.detailUnavailable"));
+      return;
+    }
     const group = source
       ? await identityAccess.copyGroupAs(source, name().trim())
       : await identityAccess.createGroup(name().trim());
@@ -1486,14 +1503,14 @@ function CreateGroupDialog() {
               {(group) => (
                 <PressRow
                   testID={`group-create-preset-${group().groupId}`}
-                  accessibilityLabel={groupDisplayName(group().name)}
+                  accessibilityLabel={groupDisplayName(group().name, group().builtin)}
                   selected={presetId() === group().groupId}
                   onPress={() => presetId.set(group().groupId)}
                   style={{ borderBottomWidth: 0, borderRadius: radius.sm }}
                 >
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-                      <Text style={{ fontSize: typeScale.base, color: color.foreground }}>{groupDisplayName(group().name)}</Text>
+                      <Text style={{ fontSize: typeScale.base, color: color.foreground }}>{groupDisplayName(group().name, group().builtin)}</Text>
                       <Badge variant="outline" label={t("identity.group.presets.builtinTag")} />
                     </View>
                     <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{descriptionOf(group())}</Text>
@@ -1524,7 +1541,7 @@ function CopyGroupDialog(props: { groupId: string }) {
     const detail = source();
     if (!detail || detail.group.groupId !== props.groupId || seededFor === detail.group.groupId) return;
     seededFor = detail.group.groupId;
-    name.set(`${groupDisplayName(detail.group.name)} 副本`);
+    name.set(`${groupDisplayName(detail.group.name, detail.group.builtin)} 副本`);
   });
   const close = () => groupCopyDialog.set(false);
   const submit = async () => {

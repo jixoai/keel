@@ -45,6 +45,7 @@ import {
 import { store } from "../../data/store";
 import { can } from "../../data/permissions";
 import {
+  canGrantGroupMembership,
   canGrantMembership,
   canManageAccounts,
   canReadGroups,
@@ -119,7 +120,7 @@ const visibleAccounts = (): AccountView[] => {
     if (status === "disabled" && !row.disabledAt) return false;
     if (!query) return true;
     const groups = (row as { groups?: PermissionGroupSummary[] }).groups ?? [];
-    return [row.displayName, row.username, ...groups.flatMap((group) => [group.name, groupDisplayName(group.name)])]
+    return [row.displayName, row.username, ...groups.flatMap((group) => [group.name, groupDisplayName(group.name, group.builtin)])]
       .filter((part): part is string => typeof part === "string")
       .some((part) => part.toLowerCase().includes(query));
   });
@@ -129,7 +130,7 @@ const groupTextOf = (row: AccountView): string => {
   const groups = (row as { groups?: PermissionGroupSummary[] }).groups;
   if (groups === undefined) return "—";
   if (groups.length === 0) return "—";
-  return groups.map((group) => (group.builtin ? `${groupDisplayName(group.name)}（内置组）` : groupDisplayName(group.name))).join(" · ");
+  return groups.map((group) => (group.builtin ? `${groupDisplayName(group.name, group.builtin)}${t("identity.group.builtinSuffix")}` : groupDisplayName(group.name, group.builtin))).join(" · ");
 };
 
 /** The account the paper opens on when the route names none: the reader's own
@@ -599,11 +600,11 @@ const effectiveOf = (accountId: string): Array<{ key: string; scope: PermissionS
     for (const grant of groupDetail.grants) {
       const previous = map.get(grant.key);
       if (!previous) {
-        map.set(grant.key, { scope: grant.scope, sources: [groupDisplayName(group.name)] });
+        map.set(grant.key, { scope: grant.scope, sources: [groupDisplayName(group.name, group.builtin)] });
         continue;
       }
       if (scopeIndex(grant.scope) > scopeIndex(previous.scope)) previous.scope = grant.scope;
-      const label = groupDisplayName(group.name);
+      const label = groupDisplayName(group.name, group.builtin);
       if (!previous.sources.includes(label)) previous.sources.push(label);
     }
   }
@@ -704,10 +705,10 @@ function AccountHead(props: { accountId: string; name: string; disabled: boolean
             <Badge variant="info" label="超级管理员" />
           </If>
           <Each of={roles().slice(0, 2)} key={(group) => group.groupId}>
-            {(group) => <Badge variant="secondary" label={groupDisplayName(group().name)} />}
+            {(group) => <Badge variant="secondary" label={groupDisplayName(group().name, group().builtin)} />}
           </Each>
           <If when={roles().length > 2}>
-            <View tooltip={<Tooltip label={roles().map((group) => groupDisplayName(group.name)).join("、")} />}>
+            <View tooltip={<Tooltip label={roles().map((group) => groupDisplayName(group.name, group.builtin)).join("、")} />}>
               <Badge variant="outline" label={`+${roles().length - 2}`} accessibilityLabel={`还有 ${roles().length - 2} 个角色`} />
             </View>
           </If>
@@ -862,7 +863,7 @@ function AccountOverview(props: { accountId: string }) {
             {(group) => (
               <Badge
                 variant={group().builtin ? "outline" : "secondary"}
-                label={group().builtin ? `${groupDisplayName(group().name)} · 内置` : groupDisplayName(group().name)}
+                label={group().builtin ? `${groupDisplayName(group().name, group().builtin)} · 内置` : groupDisplayName(group().name, group().builtin)}
               />
             )}
           </Each>
@@ -1099,7 +1100,7 @@ function AccountGroups(props: { accountId: string }) {
             >
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={{ fontSize: typeScale.base, color: color.foreground }}>
-                  {groupDisplayName(group().name)}
+                  {groupDisplayName(group().name, group().builtin)}
                   {group().builtin ? <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}> · 内置组</Text> : null}
                 </Text>
                 <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
@@ -1110,7 +1111,7 @@ function AccountGroups(props: { accountId: string }) {
                 variant="ghost"
                 size="sm"
                 label="查看"
-                accessibilityLabel={`打开权限组 ${groupDisplayName(group().name)}`}
+                accessibilityLabel={`打开权限组 ${groupDisplayName(group().name, group().builtin)}`}
                 onPress={() => store.openIdentityObject("groups", group().groupId)}
               />
               <If when={canGrantMembership()}>
@@ -1118,8 +1119,8 @@ function AccountGroups(props: { accountId: string }) {
                   variant="ghost"
                   size="sm"
                   label={t("identity.group.members.remove")}
-                  accessibilityLabel={`${t("identity.group.members.remove")} ${groupDisplayName(group().name)}`}
-                  onPress={() => removeGroupRequest.set({ accountId: props.accountId, groupId: group().groupId, name: groupDisplayName(group().name) })}
+                  accessibilityLabel={`${t("identity.group.members.remove")} ${groupDisplayName(group().name, group().builtin)}`}
+                  onPress={() => removeGroupRequest.set({ accountId: props.accountId, groupId: group().groupId, name: groupDisplayName(group().name, group().builtin) })}
                   style={touchStyle()}
                 />
               </If>
@@ -1256,6 +1257,10 @@ function AccountSecurity(props: { accountId: string; name: string; disabled: boo
 
 type AccountKind = "human" | "bot" | "service";
 
+/** A 精灵's profile is a Role + Profile write, so the form needs both document
+ * capabilities; the Bot create dialog's atomic inline endpoint does not. */
+const canStoreSpriteProfile = (): boolean => can("role.manage") && can("profile.manage");
+
 const createAccountDialog = signal(false);
 const createAccountFixedKind = signal<AccountKind | null>(null);
 const addGroupDialog = signal(false);
@@ -1315,48 +1320,63 @@ export function CreateAccountDialog() {
   const submit = async () => {
     if (busy()) return;
     error.set(null);
-    if (!username().trim()) {
+    // Capture the submitted values before the writes: the form is disabled
+    // while busy, and a late re-read of a signal must not describe a different
+    // kind/password/persona than the one the server received.
+    const submittedKind = kind();
+    const submittedUsername = username().trim();
+    const submittedDisplayName = displayName().trim();
+    const submittedPassword = password();
+    const submittedPersonaName = personaName().trim();
+    const submittedPersona = persona().trim();
+    if (!submittedUsername) {
       error.set(t("identity.account.create.error.usernameRequired"));
       return;
     }
-    if (kind() === "human" && password().length < 8) {
+    if (submittedKind === "human" && Array.from(submittedPassword).length < 8) {
       error.set(t("identity.account.create.error.passwordLength"));
       return;
     }
-    if (kind() === "bot" && !persona().trim()) {
+    if (submittedKind === "bot" && !submittedPersona) {
       error.set(t("identity.account.create.error.personaRequired"));
+      return;
+    }
+    if (submittedKind === "bot" && !canStoreSpriteProfile()) {
+      error.set(t("identity.account.create.error.profileCapability"));
       return;
     }
     busy.set(true);
     const account = await identityAccess.createAccount({
-      username: username().trim(),
-      displayName: displayName().trim() || undefined,
-      kind: kind(),
-      ...(kind() === "human" ? { password: password() } : {}),
+      username: submittedUsername,
+      displayName: submittedDisplayName || undefined,
+      kind: submittedKind,
+      ...(submittedKind === "human" ? { password: submittedPassword } : {}),
     });
     if (!account) {
       busy.set(false);
-      error.set(identityAccess.accountActionError() ?? t("identity.account.create.error.generic"));
+      const failure = identityAccess.accountActionFailure();
+      const issue = failure?.issues?.find((entry) => entry.field === "username");
+      error.set(issue?.message ?? identityAccess.accountActionError() ?? t("identity.account.create.error.generic"));
       return;
     }
     let personaError: string | null = null;
-    if (kind() === "bot") {
+    if (submittedKind === "bot") {
       const outcome = await identityAccess.createRoleAndProfile(account.accountId, {
-        name: personaName().trim() || displayName().trim() || account.username,
-        instruction: persona().trim(),
+        name: submittedPersonaName || submittedDisplayName || account.username,
+        instruction: submittedPersona,
       });
       if (!outcome.ok) {
         personaError =
           outcome.step === "role"
-            ? `账号已创建，但人设没有保存：${outcome.message}`
-            : `账号与人设已创建，但身份档案没有绑定：${outcome.message}`;
+            ? t("identity.account.create.personaRoleFailed", { message: outcome.message })
+            : t("identity.account.create.personaProfileFailed", { message: outcome.message });
       }
     }
     busy.set(false);
     created.set({
       name: account.displayName || account.username,
-      kind: kind(),
-      password: password(),
+      kind: submittedKind,
+      password: submittedPassword,
       accountId: account.accountId,
       personaError,
     });
@@ -1396,7 +1416,7 @@ export function CreateAccountDialog() {
               disabled={
                 busy() ||
                 !username().trim() ||
-                (kind() === "human" && password().length < 8) ||
+                (kind() === "human" && Array.from(password()).length < 8) ||
                 (kind() === "bot" && !persona().trim())
               }
               onPress={() => void submit()}
@@ -1406,7 +1426,7 @@ export function CreateAccountDialog() {
         )
       }
     >
-      <If when={created() !== null} else={<CreateAccountForm username={username} displayName={displayName} kind={kind} fixedKind={fixedKind} password={password} personaName={personaName} persona={persona} error={error} />}>
+      <If when={created() !== null} else={<CreateAccountForm username={username} displayName={displayName} kind={kind} fixedKind={fixedKind} password={password} personaName={personaName} persona={persona} error={error} busy={busy} />}>
         <View style={{ flexDirection: "column", gap: space.md }}>
           <Text style={{ fontSize: typeScale.base, color: color.foreground }}>
             {t("identity.account.create.successBody", { name: created()?.name ?? "" })}
@@ -1452,6 +1472,7 @@ function CreateAccountForm(props: {
   personaName: { (): string; set: (value: string) => void };
   persona: { (): string; set: (value: string) => void };
   error: { (): string | null };
+  busy: { (): boolean };
 }) {
   const fixed = () => props.fixedKind() !== null;
   return (
@@ -1465,21 +1486,27 @@ function CreateAccountForm(props: {
             testID="account-create-kind-human"
             label={t("identity.kind.human")}
             selected={props.kind() === "human"}
+            disabled={props.busy()}
             onPress={() => props.kind.set("human")}
           />
           <Tab
             testID="account-create-kind-bot"
             label={t("identity.kind.bot")}
             selected={props.kind() === "bot"}
+            disabled={props.busy() || !canStoreSpriteProfile()}
             onPress={() => props.kind.set("bot")}
           />
           <Tab
             testID="account-create-kind-service"
             label={t("identity.kind.service")}
             selected={props.kind() === "service"}
+            disabled={props.busy()}
             onPress={() => props.kind.set("service")}
           />
         </Tabs>
+      </If>
+      <If when={!canStoreSpriteProfile()}>
+        <StateNote tone="info" icon="info" text={t("identity.account.create.spriteNeedsProfile")} />
       </If>
       <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
         {t("identity.account.create.kindHint")}
@@ -1487,6 +1514,7 @@ function CreateAccountForm(props: {
       <Field label={t("identity.account.create.username")} required hint={t("identity.account.create.usernameHint")}>
         <Input
           testID="account-create-username"
+          disabled={props.busy()}
           value={props.username()}
           onChange={(value) => props.username.set(value)}
           placeholder={t("identity.account.create.usernamePlaceholder")}
@@ -1498,6 +1526,7 @@ function CreateAccountForm(props: {
       <Field label={t("identity.account.create.displayName")} hint={t("identity.account.create.displayNameHint")}>
         <Input
           testID="account-create-name"
+          disabled={props.busy()}
           value={props.displayName()}
           onChange={(value) => props.displayName.set(value)}
           placeholder={t("identity.account.create.displayNamePlaceholder")}
@@ -1511,6 +1540,7 @@ function CreateAccountForm(props: {
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
             <Input
               testID="account-create-password"
+              disabled={props.busy()}
               value={props.password()}
               onChange={(value) => props.password.set(value)}
               accessibilityLabel={t("identity.account.create.password")}
@@ -1523,6 +1553,7 @@ function CreateAccountForm(props: {
               size="field"
               label={t("identity.account.create.regenerate")}
               accessibilityLabel={t("identity.account.create.regenerate")}
+              disabled={props.busy()}
               onPress={() => props.password.set(temporaryPassword())}
               style={touchStyle()}
             />
@@ -1533,6 +1564,7 @@ function CreateAccountForm(props: {
         <Field label={t("identity.account.create.personaName")} hint={t("identity.account.create.personaNameHint")}>
           <Input
             testID="account-create-persona-name"
+            disabled={props.busy()}
             value={props.personaName()}
             onChange={(value) => props.personaName.set(value)}
             placeholder={props.displayName() || props.username()}
@@ -1547,6 +1579,7 @@ function CreateAccountForm(props: {
             onChange={props.persona.set}
             placeholder={t("identity.account.create.personaPlaceholder")}
             testID="account-create-persona"
+            disabled={props.busy()}
           />
         </Field>
       </If>
@@ -1566,8 +1599,11 @@ export function AddGroupDialog(props: { accountId: string }) {
   const rows = () =>
     identityAccess.groups().filter((group) => {
       if (joined().has(group.groupId)) return false;
+      // The server refuses a membership whose group carries a grant the caller
+      // cannot grant; a group whose detail is unread is unknown, not allowed.
+      if (!canGrantGroupMembership(identityAccess.groupDetailOf(group.groupId))) return false;
       const text = query().trim().toLowerCase();
-      return !text || group.name.toLowerCase().includes(text) || groupDisplayName(group.name).toLowerCase().includes(text);
+      return !text || group.name.toLowerCase().includes(text) || groupDisplayName(group.name, group.builtin).toLowerCase().includes(text);
     });
   const close = () => addGroupDialog.set(false);
   const add = async (groupId: string) => {
@@ -1608,13 +1644,13 @@ export function AddGroupDialog(props: { accountId: string }) {
           {(group) => (
             <PressRow
               testID={`account-add-group-${group().groupId}`}
-              accessibilityLabel={`加入 ${groupDisplayName(group().name)}`}
+              accessibilityLabel={`加入 ${groupDisplayName(group().name, group().builtin)}`}
               onPress={() => void add(group().groupId)}
               disabled={busy() !== null}
             >
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={{ fontSize: typeScale.base, color: color.foreground }}>
-                  {groupDisplayName(group().name)}
+                  {groupDisplayName(group().name, group().builtin)}
                   {group().builtin ? <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}> · 内置组</Text> : null}
                 </Text>
                 <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>

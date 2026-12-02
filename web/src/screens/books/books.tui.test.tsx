@@ -10,12 +10,13 @@
 // Layout under test: the daily rail and phone tabs carry only 工作区 / 员工 /
 // 团队; 身份 and 记录 are entered from the settings page's 管理入口, which
 // keeps their old `books-chapter-*` test ids and their permission gates.
-import { expect, open, test } from "nsh/test";
+import { afterEach, expect, open, test } from "nsh/test";
 import { setLocale } from "nsh/i18n";
 
 /** These screens' copy is asserted in Chinese; pin the engine locale before the
  * app mounts (the app itself follows the system locale by default). */
 const zh = () => setLocale("zh-CN");
+afterEach(() => setLocale(null));
 const app = (width = 1440) => {
   zh();
   return open("../../../App.tsx", {
@@ -529,29 +530,37 @@ test("TUI: 内置权限组——底部只说只读与另存为副本，没有登
   expect(view.shows("id:group-save")).toBe(false);
 });
 
-test("TUI: 内置权限组——成员可加可移除，能力仍只读", async () => {
+test("TUI: 内置权限组——成员按 grant⊆own 可加可移除，能力仍只读", async () => {
   const view = await app(1440);
   await openManagement(view, "identity");
   await view.waitFor("id:identity-index");
   await view.press("id:identity-segment-groups");
+
+  // super-admin carries every key at `all`; a tenant-scoped admin cannot grant
+  // it, so the server would refuse. The UI must not offer the write.
   await view.waitFor("label:打开权限组 超级管理员");
   await view.press("label:打开权限组 超级管理员");
   await view.waitFor("id:group-matrix");
-  // The built-in preset is still read-only as authority, but its roster is the
-  // editable part: the add/remove controls are present.
+  expect(view.shows("id:group-add-member")).toBe(false);
+  expect(view.texts().join("\n")).toContain("你缺少这个组里某些能力的授予范围");
+
+  // tenant-admin's grants are tenant-scoped and the caller holds them, so the
+  // built-in roster is editable while its grants stay read-only.
+  await view.press("label:打开权限组 租户管理员");
+  await view.waitFor("id:group-matrix");
   expect(view.shows("id:group-add-member")).toBe(true);
   expect(view.shows("id:group-save")).toBe(false);
 
   await view.press("id:group-add-member");
   await view.waitFor("id:group-add-member-dialog");
   await view.press("label:添加成员 陈墨");
-  await view.waitFor("text:2 位成员");
+  await view.waitFor("text:4 位成员");
   expect(view.texts()).toContain("陈墨");
 
   await view.press("label:移除 陈墨");
   await view.waitFor("id:group-remove-member-dialog");
   await view.press("id:group-remove-member-dialog-confirm");
-  await view.waitFor("text:1 位成员");
+  await view.waitFor("text:3 位成员");
   expect(view.texts()).not.toContain("陈墨");
 });
 
@@ -631,4 +640,41 @@ test("TUI: 新建账号成功——临时密码只在这一面出现，关闭后
   await view.press("label:查看账号");
   await view.waitFor("id:account-head");
   expect(view.texts().join("\n")).not.toContain(password ?? "");
+});
+
+test("TUI: 精灵入口按 role.manage+profile.manage 门控，缺能力时说明并禁用", async () => {
+  const view = await harness(1440, { scenario: "no-profile-manage", chapter: "identity" });
+  await view.waitFor("id:identity-index");
+  await view.press("id:accounts-create");
+  await view.waitFor("id:account-create-dialog");
+  expect(view.texts().join("\n")).toContain("管理身份档案");
+  expect(view.enabled("id:account-create-kind-bot")).toBe(false);
+});
+
+test("TUI: 提交期间类型/输入/换一个都被禁用，成功面使用提交时的快照", async () => {
+  const view = await harness(1440, { scenario: "create-pending", chapter: "identity" });
+  await view.waitFor("id:identity-index");
+  await view.press("id:accounts-create");
+  await view.waitFor("id:account-create-dialog");
+  await view.type("id:account-create-username", "pending-race");
+  await view.press("id:account-create-submit");
+  await view.waitFor("text:创建中…");
+  expect(view.enabled("id:account-create-kind-human")).toBe(false);
+  expect(view.enabled("id:account-create-kind-bot")).toBe(false);
+  expect(view.enabled("id:account-create-username")).toBe(false);
+  expect(view.enabled("label:换一个")).toBe(false);
+});
+
+test("TUI: 预设详情缺失时不提供该预设，也不会静默建空组", async () => {
+  const view = await harness(1440, {
+    scenario: "preset-missing-detail",
+    chapter: "identity",
+    section: "groups",
+  });
+  await view.waitFor("id:identity-index");
+  await view.waitFor("id:groups-create");
+  await view.press("id:groups-create");
+  await view.waitFor("id:group-create-dialog");
+  expect(view.shows("id:group-create-preset-grp-super")).toBe(false);
+  expect(view.shows("id:group-create-preset-blank")).toBe(true);
 });

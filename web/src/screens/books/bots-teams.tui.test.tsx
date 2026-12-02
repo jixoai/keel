@@ -67,6 +67,9 @@ test("TUI: 新建 Bot——人设直接写在表单里，创建后新账号与 B
   await view.waitFor("id:bot-capabilities");
   expect(view.texts()).toContain("精灵验收");
   expect(view.texts().join("\n")).toContain("归属者");
+  // The inline create refreshed the profile projection: the persona is no
+  // longer "未读取" after the new Bot opens.
+  expect(view.texts().join("\n")).not.toContain("人设未读取");
 
   // The same flow created the account: it is searchable in the identity index.
   await view.press("id:books-settings");

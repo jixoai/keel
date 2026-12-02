@@ -17,6 +17,7 @@
 // which capability is missing; `can()` only decides what to offer before the
 // request — the server refuses the write either way.
 import { signal } from "nsh";
+import { t } from "nsh/i18n";
 import { KeelApiError, errorMessageOf } from "./http";
 import { can, scopeOf } from "./permissions";
 import { store } from "./store";
@@ -45,6 +46,13 @@ export interface AccessFailure {
   message: string;
   /** The capability a 403 named, when the server named one. */
   requiredKey?: string;
+  /** The server's field-level issues (a 409's `fields`, a 400's diagnostics),
+   * kept verbatim so a form can point at the offending input. */
+  issues?: Array<{ field: string; message: string }>;
+  /** The server's stable failure code (`username_taken`, …). */
+  code?: string;
+  /** The server's own message, before the page's friendly prefix. */
+  serverMessage?: string;
   /** The server's request id, when the edge answered one. */
   requestId?: string;
   /** The transport does not serve this surface at all (no method, or the
@@ -80,9 +88,15 @@ export interface GroupChange {
 
 const failureOf = (error: unknown): AccessFailure => {
   if (error instanceof KeelApiError) {
-    const failure: AccessFailure = { status: error.status, message: errorMessageOf(error) };
+    const failure: AccessFailure = {
+      status: error.status,
+      message: errorMessageOf(error),
+      serverMessage: error.message,
+    };
     if (error.requiredKey) failure.requiredKey = error.requiredKey;
     if (error.requestId) failure.requestId = error.requestId;
+    if (error.code) failure.code = error.code;
+    if (error.issues.length) failure.issues = error.issues.map((issue) => ({ field: issue.field, message: issue.message }));
     return failure;
   }
   return { status: null, message: errorMessageOf(error) };
@@ -267,12 +281,15 @@ class IdentityAccessStore {
   async createAccount(input: CreateAccountInput): Promise<AccountView | null> {
     const api = this.api();
     if (!api?.createAccount) return null;
+    this.accountActionFailure.set(null);
     try {
       const account = await api.createAccount(input);
         this.reloadAccountsSoon();
       return account;
     } catch (error) {
-      this.accountActionError.set(failureOf(error).message);
+      const failure = failureOf(error);
+      this.accountActionFailure.set(failure);
+      this.accountActionError.set(failure.message);
       return null;
     }
   }
@@ -286,7 +303,7 @@ class IdentityAccessStore {
   ): Promise<{ ok: true; roleId: string; profileId: string } | { ok: false; step: "role" | "profile"; message: string }> {
     const api = this.api();
     if (!api?.createRole || !api.createProfile) {
-      return { ok: false, step: "role", message: "这个传输不支持建立身份档案。" };
+      return { ok: false, step: "role", message: t("identity.account.create.error.profileTransport") };
     }
     let roleId = "";
     try {
@@ -360,6 +377,8 @@ class IdentityAccessStore {
   }
 
   readonly accountActionError = signal<string | null>(null);
+  /** The last account write failure, including the server's fields. */
+  readonly accountActionFailure = signal<AccessFailure | null>(null);
   readonly accountActionBusy = signal<string | null>(null);
 
   async setAccountDisabled(accountId: string, disabled: boolean, reason?: string): Promise<boolean> {
@@ -835,7 +854,7 @@ class IdentityAccessStore {
     const groups = row?.groups ?? [];
     const preferred =
       groups.find((group) => group.builtin && !isSuperAdminGroup(group.name)) ?? groups[0];
-    return preferred ? groupDisplayName(preferred.name) : "成员";
+    return preferred ? groupDisplayName(preferred.name, preferred.builtin) : "成员";
   }
 
   // ---- boot ----------------------------------------------------------------
@@ -977,4 +996,16 @@ export const canGrantMembership = (): boolean => can("account.permission.grant")
 export const canReadGroups = (): boolean => can("permission.read");
 export const canManageGroups = (): boolean => can("permission.manage");
 export const canReadRecords = (): boolean => can("audit.read");
+
+/** The server's grant ⊆ own check for a membership write. Membership confers
+ * every grant in the group, so the caller must hold each key at a scope at
+ * least as wide. A group whose detail has not been read is not grantable: the
+ * answer is "unknown", not "yes". */
+export const canGrantGroupMembership = (detail: PermissionGroupDetail | undefined): boolean => {
+  if (!detail || !canGrantMembership()) return false;
+  return detail.grants.every((grant) => {
+    const held = scopeOf(grant.key);
+    return held !== undefined && scopeRank(held) >= scopeRank(grant.scope);
+  });
+};
 
