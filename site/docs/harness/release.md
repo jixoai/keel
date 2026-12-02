@@ -33,9 +33,10 @@ go run ./cmd/keel version          # prints: keel 0.9.1
 # tag must be v + that number, or the run fails before publishing
 ```
 
-The gate is `.github/workflows/release.yml:42`: `go run ./cmd/keel version` is parsed, and a mismatch between the tag
+The gate is the `version gate (tag ↔ keel version)` step in
+`.github/workflows/release.yml`: `go run ./cmd/keel version` is parsed, and a mismatch between the tag
 and the reported version aborts the run with "bump the version constant before tagging"
-(`.github/workflows/release.yml:50`). A tag that lies about the binary is worse than a red build.
+(the same `version gate` step). A tag that lies about the binary is worse than a red build.
 
 ## 3. What a tag publishes
 
@@ -118,11 +119,11 @@ distribution point, so there is no second page whose checksums could drift.
 
 The web build is deliberately fail-closed: v0.2.0 shipped without its zip because the step was
 `continue-on-error`, and a partial release is worse than a red run that can be fixed and re-tagged
-(`.github/workflows/release.yml:59`).
+(the `web-client` job).
 
 Reproducibility is the intent, not a guarantee: `-trimpath` and `-buildvcs=false` with a pinned
 toolchain make a rerun of the same source produce the same bytes
-(`.github/workflows/release.yml:123`); a different Go patch release or a different NSH pin is a
+(the `build release binaries` step); a different Go patch release or a different NSH pin is a
 different input.
 
 ## 5. Cutting the site over

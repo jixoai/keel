@@ -44,6 +44,18 @@ start with an actionable error; the file MUST NOT be replaced automatically.
 - **THEN** `keel start` exits non-zero and names the file
 - **AND** does not generate a replacement
 
+### Requirement: The key does not leak through child environments
+
+The key MUST be passed to the auth layer and tenant secret box through
+`serveOptions`; `keel start` MUST NOT export it process-wide. Browser helpers,
+PostgreSQL, MCP stdio servers, command hooks and update helpers MUST NOT
+inherit the deployment secret.
+
+#### Scenario: native client and sidecars
+
+- **WHEN** `keel start` launches the native client or any sidecar
+- **THEN** its environment contains `KEEL_AGENT_URL` but not `KEEL_SECRET_KEY`
+
 ### Requirement: Production `keel serve` stays explicit
 
 `keel serve` MUST keep requiring `KEEL_SECRET_KEY` for the tenant secret box;

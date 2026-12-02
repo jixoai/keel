@@ -72,8 +72,11 @@ func runStartCmd(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "keel start: this build has no PostgreSQL runtime (lite/source); using the local PostgreSQL on PATH")
 	}
 	// The local desktop must have a durable secret box without manual setup:
-	// persist one key under KEEL_HOME and let auth/CSRF/tenant secrets share it.
-	if err := ensureLocalSecretKey(); err != nil {
+	// persist one key under KEEL_HOME and pass it to serveOptions. Never
+	// export it process-wide: child processes (browser, PostgreSQL, MCP
+	// servers, hooks, updater) must not inherit the deployment secret.
+	localSecret, err := ensureLocalSecretKey()
+	if err != nil {
 		fmt.Fprintf(stderr, "keel start: %v\n", err)
 		return 1
 	}
@@ -105,6 +108,8 @@ func runStartCmd(args []string, stdout, stderr io.Writer) int {
 	}
 
 	opts := defaultServeOptions()
+	opts.SecretKey = localSecret
+	opts.SecretKeyPersistent = true
 	opts.UpdatesEnabled = true
 	depth, children, err := envSubagentOptions()
 	if err != nil {

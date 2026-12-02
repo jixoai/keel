@@ -111,7 +111,7 @@ chmod +x keel-full
   SHA-256, streams the archive to a temporary file and extracts it to
   `$KEEL_HOME/runtime/<version>/pg` (marker `.pg-ready`);
 - `keel-full` extracts its embedded copy with no network access;
-- the embedded `web.tar.gz` (about 18.6 MB) is extracted under
+- the embedded `web.tar.gz` (about 15.8 MB) is extracted under
   `$KEEL_HOME/runtime/<version>/web` in both cases.
 
 Then the product initializes a loopback-only PostgreSQL cluster, serves the

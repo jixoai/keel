@@ -76,6 +76,10 @@ jobs:
             exit 1
           }
           file "$RUNNER_TEMP/native-arm64/Keel.app/Contents/MacOS/Keel"
+          file "$RUNNER_TEMP/native-arm64/Keel.app/Contents/MacOS/Keel" | grep -q "arm64" || {
+            echo "::error::native client arm64 archive is not an arm64 binary"
+            exit 1
+          }
           ls -lh "$RUNNER_TEMP/client-arm64.tar.gz"
 
       - name: package the native client (x86_64)
@@ -94,6 +98,10 @@ jobs:
             exit 1
           }
           file "$RUNNER_TEMP/native-x86_64/Keel.app/Contents/MacOS/Keel"
+          file "$RUNNER_TEMP/native-x86_64/Keel.app/Contents/MacOS/Keel" | grep -q "x86_64" || {
+            echo "::error::native client x86_64 archive is not an x86_64 binary"
+            exit 1
+          }
           ls -lh "$RUNNER_TEMP/client-x86_64.tar.gz"
 
       - uses: actions/upload-artifact@v4
@@ -371,7 +379,7 @@ jobs:
           macOS:  chmod +x keel && ./keel install   (native NSH AppKit window; ad-hoc signed, no notarization)
           Others: chmod +x keel && ./keel start     (web UI; no database, no KEEL_DSN, no Docker)
           Local:  keel start persists \$KEEL_HOME/secret.key (0600), so the
-                  credential "service key" mode works without exporting
+                  credential service-key mode works without exporting
                   KEEL_SECRET_KEY; an explicit key still wins.
           Lite:   ./keel-lite serve --project <dir> --config ~/.keel/config.toml
           Update: chmod +x keel && ./keel update     (stays on the same variant; SHA-256 verified)

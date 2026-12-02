@@ -3,13 +3,14 @@
 ## 1. Local key provisioning
 
 - [x] 1.1 Add `ensureLocalSecretKey()`: explicit env wins; read/validate an
-      existing `$KEEL_HOME/secret.key`; otherwise generate 32 random bytes and
-      write base64 with mode 0600 through `O_EXCL` (a concurrent first start
-      reads the winner instead of overwriting it).
-- [x] 1.2 Call it from `runStartCmd` before `runServe`, so the auth layer and
-      the tenant secret box both see the persisted key.
-- [x] 1.3 Fail closed on an unreadable or invalid existing key; never
-      overwrite it silently.
+      existing `$KEEL_HOME/secret.key`; otherwise generate 32 random bytes,
+      write a 0600 temp file, and publish it with `link` so a concurrent first
+      start reads a complete key instead of overwriting it.
+- [x] 1.2 Call it from `runStartCmd` and pass the key through `serveOptions`
+      (`SecretKey`, `SecretKeyPersistent`) so auth and the tenant secret box
+      use it without exporting `KEEL_SECRET_KEY` to child processes.
+- [x] 1.3 Fail closed on an unreadable, invalid, symlink or non-regular
+      existing key; re-secure a loose 0600 mode; never overwrite silently.
 
 ## 2. Tests and acceptance
 

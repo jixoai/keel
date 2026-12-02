@@ -158,9 +158,14 @@ type serveOptions struct {
 	TenantID      uuid.UUID
 	AuthMode      authMode
 	Insecure      bool
-	// SecretKey is the 32-byte KEEL_SECRET_KEY (or an ephemeral key in
+	// SecretKey is the 32-byte deployment secret (or an ephemeral key in
 	// local-only/off when it is unset). It signs the session cookie and CSRF.
+	// `keel start` passes it explicitly so it is not exported process-wide.
 	SecretKey []byte
+	// SecretKeyPersistent distinguishes a durable key (explicit env or the
+	// local key file) from the ephemeral local-only fallback. Tenant secret
+	// storage is enabled only for a durable key.
+	SecretKeyPersistent bool
 	// LocalAdmin is the built-in principal for local-only/off.
 	LocalAdmin   auth.Principal
 	Runs         int
@@ -462,11 +467,15 @@ func runServe(parent context.Context, opts serveOptions) error {
 	if err := rejectUnimplementedServeConfig(opts); err != nil {
 		return err
 	}
-	secretKey, err := ensureAuthSecret(opts.AuthMode, log)
-	if err != nil {
-		return err
+	if len(opts.SecretKey) == 0 {
+		secretKey, err := ensureAuthSecret(opts.AuthMode, log)
+		if err != nil {
+			return err
+		}
+		opts.SecretKey = secretKey
+		_, envErr := store.SecretKeyFromEnv(os.Getenv)
+		opts.SecretKeyPersistent = envErr == nil
 	}
-	opts.SecretKey = secretKey
 	// The super-agent worker tools are captured by the host assembly during
 	// Boot; the orchestrator they call is assembled later and installed through
 	// this holder. A default deployment registers no report/ask tool.
@@ -498,10 +507,11 @@ func runServe(parent context.Context, opts serveOptions) error {
 	// caller-provided port; its address is the one every log and probe uses.
 	ln := opts.Listener
 	if ln == nil {
-		ln, err = net.Listen("tcp", opts.Addr)
+		listener, err := net.Listen("tcp", opts.Addr)
 		if err != nil {
 			return fmt.Errorf("listen %s: %w", opts.Addr, err)
 		}
+		ln = listener
 	} else {
 		opts.Addr = ln.Addr().String()
 	}
@@ -762,15 +772,10 @@ func runServe(parent context.Context, opts serveOptions) error {
 	// plaintext.
 	var secretBox *store.SecretBox
 	secretReason := ""
-	if key, err := store.SecretKeyFromEnv(os.Getenv); err != nil {
-		if errors.Is(err, store.ErrSecretKeyMissing) {
-			secretReason = "tenant secret storage is not enabled: KEEL_SECRET_KEY is not configured"
-			log.Info("tenant secret storage disabled", "reason", "KEEL_SECRET_KEY is not set")
-		} else {
-			secretReason = "tenant secret storage is not enabled: " + err.Error()
-			log.Error("tenant secret storage disabled", "err", err)
-		}
-	} else if box, err := store.NewSecretBox(key); err != nil {
+	if !opts.SecretKeyPersistent || len(opts.SecretKey) != 32 {
+		secretReason = "tenant secret storage is not enabled: KEEL_SECRET_KEY is not configured"
+		log.Info("tenant secret storage disabled", "reason", "no durable deployment key")
+	} else if box, err := store.NewSecretBox(opts.SecretKey); err != nil {
 		secretReason = "tenant secret storage is not enabled: " + err.Error()
 		log.Error("tenant secret storage disabled", "err", err)
 	} else {

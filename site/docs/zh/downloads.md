@@ -102,7 +102,7 @@ chmod +x keel-full
   `keel-pg-<pg-version>-<os>-<arch>.txz`，校验 SHA-256，把归档流式写入临时文件并解到
   `$KEEL_HOME/runtime/<version>/pg`（标记 `.pg-ready`）；
 - `keel-full` 直接解内嵌副本，不访问网络；
-- 两种情况都会把内嵌 `web.tar.gz`（约 18.6 MB）解到
+- 两种情况都会把内嵌 `web.tar.gz`（约 15.8 MB）解到
   `$KEEL_HOME/runtime/<version>/web`。
 
 随后初始化仅回环的本地 PostgreSQL 集群，以 local-only 模式在

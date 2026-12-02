@@ -17,6 +17,9 @@ credentials are never stored in plaintext.
   a 32-byte key once and persist it at `$KEEL_HOME/secret.key` with mode 0600.
 - Export the persisted key through `KEEL_SECRET_KEY` before `runServe`, so auth
   cookies, CSRF tokens and the tenant secret box use the same durable key.
+- **Correction (implementation):** do not export it process-wide. Pass it via
+  `serveOptions`; browser helpers, PostgreSQL, MCP servers, hooks and update
+  helpers must not inherit the deployment secret.
 - An explicit `KEEL_SECRET_KEY` always wins and is never overwritten.
 - An existing but invalid `secret.key` fails closed with an actionable error;
   it is never silently replaced (that would orphan stored secrets).

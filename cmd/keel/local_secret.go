@@ -6,6 +6,10 @@
 // signs auth cookies/CSRF tokens and seals tenant secrets, so both survive a
 // restart. `keel serve` keeps its explicit-key contract — this helper is only
 // called from runStartCmd.
+//
+// The key is returned to the caller and placed in serveOptions; it is never
+// exported process-wide, so browser helpers, PostgreSQL, MCP servers, hooks and
+// update helpers do not inherit the deployment secret.
 package main
 
 import (
@@ -22,72 +26,104 @@ import (
 
 const localSecretKeyFile = "secret.key"
 
-// ensureLocalSecretKey resolves KEEL_SECRET_KEY for the local desktop. An
-// explicit value wins. An existing key file is validated and reused; a
-// damaged file fails closed instead of being replaced (replacing it would
-// orphan every secret sealed with the old key).
-func ensureLocalSecretKey() error {
+// ensureLocalSecretKey resolves the local desktop key. An explicit value wins.
+// An existing key file is validated and reused; a damaged file fails closed
+// instead of being replaced (replacing it would orphan every secret sealed
+// with the old key).
+func ensureLocalSecretKey() ([]byte, error) {
 	if strings.TrimSpace(os.Getenv("KEEL_SECRET_KEY")) != "" {
-		return nil
+		key, err := store.SecretKeyFromEnv(os.Getenv)
+		if err != nil {
+			return nil, fmt.Errorf("KEEL_SECRET_KEY: %w", err)
+		}
+		return key, nil
 	}
 	home := keelHome()
 	if home == "" {
-		return errors.New("cannot resolve KEEL_HOME for the local secret key")
+		return nil, errors.New("cannot resolve KEEL_HOME for the local secret key")
 	}
 	path := filepath.Join(home, localSecretKeyFile)
-	if value, err := readLocalSecretKey(path); err == nil {
-		return os.Setenv("KEEL_SECRET_KEY", value)
+	if key, err := readLocalSecretKey(path); err == nil {
+		return key, nil
 	} else if !errors.Is(err, os.ErrNotExist) {
-		return err
+		return nil, err
 	}
 	if err := os.MkdirAll(home, 0o700); err != nil {
-		return fmt.Errorf("create KEEL_HOME: %w", err)
+		return nil, fmt.Errorf("create KEEL_HOME: %w", err)
 	}
 	key := make([]byte, 32)
 	if _, err := rand.Read(key); err != nil {
-		return fmt.Errorf("generate local secret key: %w", err)
+		return nil, fmt.Errorf("generate local secret key: %w", err)
 	}
 	value := base64.RawStdEncoding.EncodeToString(key)
-	// O_EXCL makes concurrent first starts deterministic: the loser reads the
-	// winner's key instead of silently overwriting it.
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-	if errors.Is(err, os.ErrExist) {
+	tmp, err := os.CreateTemp(home, ".secret.key.tmp-*")
+	if err != nil {
+		return nil, fmt.Errorf("create local secret key temporary file: %w", err)
+	}
+	tmpName := tmp.Name()
+	cleanup := func() {
+		_ = tmp.Close()
+		_ = os.Remove(tmpName)
+	}
+	if err := tmp.Chmod(0o600); err != nil {
+		cleanup()
+		return nil, fmt.Errorf("secure local secret key temporary file: %w", err)
+	}
+	if _, err := tmp.WriteString(value + "\n"); err != nil {
+		cleanup()
+		return nil, fmt.Errorf("write local secret key: %w", err)
+	}
+	if err := tmp.Sync(); err != nil {
+		cleanup()
+		return nil, fmt.Errorf("sync local secret key: %w", err)
+	}
+	if err := tmp.Close(); err != nil {
+		_ = os.Remove(tmpName)
+		return nil, fmt.Errorf("close local secret key: %w", err)
+	}
+	// Link publishes the fully written inode atomically; a concurrent first
+	// start either wins the link or reads the winner's complete file. Rename
+	// would silently overwrite a winner with another key.
+	if err := os.Link(tmpName, path); err != nil {
+		_ = os.Remove(tmpName)
+		if !errors.Is(err, os.ErrExist) {
+			return nil, fmt.Errorf("publish local secret key %s: %w", path, err)
+		}
 		existing, readErr := readLocalSecretKey(path)
 		if readErr != nil {
-			return readErr
+			return nil, readErr
 		}
-		return os.Setenv("KEEL_SECRET_KEY", existing)
+		return existing, nil
 	}
-	if err != nil {
-		return fmt.Errorf("create local secret key %s: %w", path, err)
-	}
-	if _, err := f.WriteString(value + "\n"); err != nil {
-		_ = f.Close()
-		_ = os.Remove(path)
-		return fmt.Errorf("write local secret key %s: %w", path, err)
-	}
-	if err := f.Sync(); err != nil {
-		_ = f.Close()
-		_ = os.Remove(path)
-		return fmt.Errorf("sync local secret key %s: %w", path, err)
-	}
-	if err := f.Close(); err != nil {
-		_ = os.Remove(path)
-		return fmt.Errorf("close local secret key %s: %w", path, err)
-	}
-	return os.Setenv("KEEL_SECRET_KEY", value)
+	_ = os.Remove(tmpName)
+	return key, nil
 }
 
-// readLocalSecretKey reads and validates one key file without ever printing
-// its contents.
-func readLocalSecretKey(path string) (string, error) {
+// readLocalSecretKey reads, validates and re-secures one key file without ever
+// printing its contents.
+func readLocalSecretKey(path string) ([]byte, error) {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return nil, err
+	}
+	if info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("local secret key %s must be a regular file, not a symlink or special file", path)
+	}
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	value := strings.TrimSpace(string(data))
-	if _, err := store.ParseSecretKey(value); err != nil {
-		return "", fmt.Errorf("local secret key %s is invalid: %w (restore the file or set KEEL_SECRET_KEY)", path, err)
+	key, err := store.ParseSecretKey(value)
+	if err != nil {
+		return nil, fmt.Errorf("local secret key %s is invalid: %w (restore the file or set KEEL_SECRET_KEY)", path, err)
 	}
-	return value, nil
+	// Re-secure a pre-existing file; creating with 0600 is not enough if an
+	// older release or a backup restored looser permissions.
+	if info.Mode().Perm() != 0o600 {
+		if err := os.Chmod(path, 0o600); err != nil {
+			return nil, fmt.Errorf("secure local secret key %s: %w", path, err)
+		}
+	}
+	return key, nil
 }

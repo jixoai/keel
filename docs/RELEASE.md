@@ -189,7 +189,7 @@ per dependency change; it measures the source variant without release assets.
 
 - The PostgreSQL runtime is still ~68 MiB compressed (~300 MiB extracted) and
   dominates `keel-full`. It is now optional and verified.
-- The web payload is ~18.6 MB (17.8 MiB) compressed and dominates the thin
+- The web payload is ~15.8 MB (17.8 MiB) compressed and dominates the thin
   binary. Next options: drop duplicate `.gz` sidecars when `.br` exists (the
   server already prefers Brotli), or move the largest wasm chunks behind a
   first-run cache.

@@ -31,8 +31,9 @@ go run ./cmd/keel version          # 输出：keel 0.9.1
 # tag 必须是 v + 这个数字，否则在发布前失败
 ```
 
-门禁在 `.github/workflows/release.yml:42`：解析 `go run ./cmd/keel version` 的输出，tag 与报告版本不一致即中止，
-并提示「先 bump 版本常量再打 tag」（`.github/workflows/release.yml:50`）。一个对二进制撒谎的 tag
+门禁在 `.github/workflows/release.yml` 的 `version gate (tag ↔ keel version)` 步骤：解析
+`go run ./cmd/keel version` 的输出，tag 与报告版本不一致即中止，
+并提示「先 bump 版本常量再打 tag」（同一步骤）。一个对二进制撒谎的 tag
 比一次红色构建更糟。
 
 ## 3. 一个 tag 发布什么
@@ -105,10 +106,10 @@ TUI 不是打包产物：`nsh package` 没有 `tui` target，所以 `keel tui` �
 唯一分发出口，不存在第二份会漂移的发布页。
 
 网页构建刻意 fail-closed：v0.2.0 曾因该步骤是 `continue-on-error` 而漏发 zip，而「半个发布」比一次
-可修复的红色构建更糟（`.github/workflows/release.yml:59`）。
+可修复的红色构建更糟（`web-client` job）。
 
 可复现是意图，不是保证：`-trimpath` 与 `-buildvcs=false` 加固定工具链让同一份源码重跑产出
-同样字节（`.github/workflows/release.yml:123`）；换了 Go 补丁版本或换了 NSH pin，就是换了输入。
+同样字节（`build release binaries` 步骤）；换了 Go 补丁版本或换了 NSH pin，就是换了输入。
 
 ## 5. 站点切版
 
