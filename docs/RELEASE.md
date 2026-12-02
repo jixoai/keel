@@ -90,7 +90,7 @@ CGO_ENABLED=0 GOOS=<os> GOARCH=<arch> go build \
 No UPX or unsafe binary packer. `-tags` is the only difference between the
 variants; the web payload is always the same compressed archive.
 
-## Measured sizes (macOS arm64, keel 0.8.0, PG 18.7.0)
+## Measured sizes (macOS arm64, keel 0.8.1, PG 18.7.0)
 
 Reproduced locally with the real packaged web client (`scripts/package-web.sh`)
 and the zonky `darwin-arm64v8` PostgreSQL artifact, including project roots and
@@ -102,11 +102,11 @@ the updater. Exact bytes:
 | `keel-full` (self-contained) | 129,578,658 B (123.6 MiB) | 105,037,683 B (100.2 MiB) |
 | `keel-lite` (SQLite) | 62,626,002 B (59.7 MiB) | 35,273,896 B (33.6 MiB) |
 | `keel-pg-18.7.0-darwin-arm64.txz` | — | 71,220,732 B (67.9 MiB) |
-| `keel-web-0.8.0.zip` | — | 18,673,750 B (17.8 MiB) |
+| `keel-web-0.8.1.zip` | — | 18,673,750 B (17.8 MiB) |
 
 The download page and release notes round these to 58 MB / 33.2 MB,
 130 MB / 105 MB, 63 MB / 35.2 MB and 67.9 MB. The embedded `web.tar.gz` is
-about 18.6 MB; the separately published `keel-web-0.8.0.zip` is 18,673,750 B.
+about 18.6 MB; the separately published `keel-web-0.8.1.zip` is 18,673,750 B.
 The published labels make the thin first run about 101 MB (33.2 MB archive +
 67.9 MB runtime), close to the old self-contained 105 MB archive; exact bytes
 above are authoritative. The difference is that the default artifact is
