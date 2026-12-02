@@ -13,6 +13,7 @@
 // the settings page) and 44px controls.
 import type { JSX, StyleProp, ViewStyle } from "nsh";
 import { Clipboard, Text, View, windowSize } from "nsh";
+import { t } from "nsh/i18n";
 import {
   Avatar,
   Badge,
@@ -136,9 +137,15 @@ export const formatDay = (iso: string | undefined): string => {
   return `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
 };
 
-/** 人 / Bot / 服务 — the label only; `can()` decides what may be done. */
+/** 用户 / 精灵 / 服务 — the label only; `can()` decides what may be done. */
 export const accountKindLabel = (kind: string | undefined): string =>
-  kind === "bot" ? "Bot" : kind === "service" ? "服务" : kind === "human" ? "人" : kind || "未知";
+  kind === "bot"
+    ? t("identity.kind.bot")
+    : kind === "service"
+      ? t("identity.kind.service")
+      : kind === "human"
+        ? t("identity.kind.human")
+        : kind || t("identity.kind.unknown");
 
 /** The avatar's letter: a Chinese name's last character reads better as a
  * mark than its pinyin initials. */

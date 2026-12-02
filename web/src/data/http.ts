@@ -2790,6 +2790,24 @@ export class KeelHttp implements SettingsApi, BoardApi {
     );
   }
 
+  async createRole(input: { name: string; instruction: string }): Promise<RoleView> {
+    const response = await this.request("/v1/roles", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: input.name, instruction: input.instruction }),
+    });
+    return parseRole(asRecord(await response.json()).role);
+  }
+
+  async createProfile(input: { accountId: string; roleId: string }): Promise<ProfileView> {
+    const response = await this.request("/v1/profiles", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ accountId: input.accountId, roleId: input.roleId }),
+    });
+    return parseProfile(asRecord(await response.json()).profile);
+  }
+
   async listPermissionGroups(limit = 100): Promise<IdentityPage<PermissionGroupSummary>> {
     const bounded = identityLimitOf(limit);
     const response = await this.request(`/v1/permission-groups?limit=${bounded}`);
@@ -2876,7 +2894,9 @@ export class KeelHttp implements SettingsApi, BoardApi {
       body: JSON.stringify({
         ...(input.botId ? { botId: input.botId } : {}),
         name: input.name,
-        profileId: input.profileId,
+        ...(input.profileId ? { profileId: input.profileId } : {}),
+        ...(input.account ? { account: input.account } : {}),
+        ...(input.persona ? { persona: input.persona } : {}),
         modelKind: input.modelKind,
         ...(input.defaultModel ? { defaultModel: input.defaultModel } : {}),
         ...(input.harness ? { harness: input.harness } : {}),

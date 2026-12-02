@@ -121,6 +121,121 @@ func (s *Store) CreateBotWithOwner(ctx context.Context, record BotRecord, ownerA
 	return created, nil
 }
 
+// CreateBotWithAccountProfile is the one-flow Bot identity create: the Bot
+// account, its persona Role, the Profile binding them, the Bot and the owner
+// relation are inserted in one transaction. Either every row lands or none
+// does, so a failed create can never leave a duplicate account or an orphan
+// Profile behind.
+//
+// The caller owns the business validation (the account is kind `bot`, the
+// persona is Markdown); this layer proves the ids line up and the records are
+// storable.
+func (s *Store) CreateBotWithAccountProfile(
+	ctx context.Context,
+	account AccountRecord,
+	role RoleRecord,
+	profile ProfileRecord,
+	bot BotRecord,
+	createdBy uuid.UUID,
+) (BotRecord, error) {
+	if s.identity != nil {
+		return s.identity.createBotWithAccountProfile(ctx, account, role, profile, bot, createdBy)
+	}
+	if err := validateAccountRecord(account); err != nil {
+		return BotRecord{}, err
+	}
+	if err := validateRoleRecord(role); err != nil {
+		return BotRecord{}, err
+	}
+	if err := validateProfileRecord(profile); err != nil {
+		return BotRecord{}, err
+	}
+	if err := validateBotRecord(bot); err != nil {
+		return BotRecord{}, err
+	}
+	switch {
+	case account.Kind != "bot":
+		return BotRecord{}, invalidIdentity("create bot identity", "the inline account must be kind bot")
+	case account.PasswordHash != "":
+		return BotRecord{}, invalidIdentity("create bot identity", "a bot account must not carry a password hash")
+	case createdBy == uuid.Nil:
+		return BotRecord{}, invalidIdentity("create bot identity", "creator account is required")
+	case account.TenantID != role.TenantID || account.TenantID != profile.TenantID || account.TenantID != bot.TenantID:
+		return BotRecord{}, invalidIdentity("create bot identity", "account, role, profile and bot must share one tenant")
+	case profile.AccountID != account.ID:
+		return BotRecord{}, invalidIdentity("create bot identity", "profile account must be the inline account")
+	case profile.RoleID != role.ID:
+		return BotRecord{}, invalidIdentity("create bot identity", "profile role must be the inline role")
+	case bot.ProfileID != profile.ID:
+		return BotRecord{}, invalidIdentity("create bot identity", "bot profile must be the inline profile")
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return BotRecord{}, identityWriteError("create bot identity", err)
+	}
+	defer tx.Rollback(ctx)
+	if _, err := scanAccountRow(tx.QueryRow(ctx,
+		`INSERT INTO accounts
+		    (tenant_id, account_id, username, display_name, kind, password_hash, is_super_admin)
+		 VALUES ($1, $2, $3, $4, $5, NULL, false)
+		 RETURNING tenant_id, account_id, username, display_name, kind,
+		           COALESCE(password_hash, ''), is_super_admin, disabled_at,
+		           created_at, updated_at`,
+		account.TenantID, account.ID, account.Username, account.DisplayName, account.Kind)); err != nil {
+		return BotRecord{}, identityWriteError("create bot account", err)
+	}
+	detail, _ := json.Marshal(map[string]any{
+		"username": account.Username,
+		"kind":     account.Kind,
+		"via":      "bot.create",
+	})
+	if _, err := tx.Exec(ctx,
+		`INSERT INTO auth_events (tenant_id, account_id, actor_account_id, kind, result, detail)
+		 VALUES ($1, $2, $3, $4, $5, $6::jsonb)`,
+		account.TenantID, account.ID, createdBy, AuthEventAccountCreated, AuthResultOK, detail); err != nil {
+		return BotRecord{}, identityWriteError("audit bot account create", err)
+	}
+	if _, err := scanRoleRow(tx.QueryRow(ctx,
+		`INSERT INTO roles (tenant_id, role_id, name, instruction)
+		 VALUES ($1, $2, $3, $4)
+		 RETURNING tenant_id, role_id, name, instruction, created_at, updated_at`,
+		role.TenantID, role.ID, role.Name, role.Instruction)); err != nil {
+		return BotRecord{}, identityWriteError("create bot persona", err)
+	}
+	if _, err := scanProfileRow(tx.QueryRow(ctx,
+		`INSERT INTO profiles (tenant_id, profile_id, account_id, role_id)
+		 VALUES ($1, $2, $3, $4)
+		 RETURNING tenant_id, profile_id, account_id, role_id, created_at, updated_at`,
+		profile.TenantID, profile.ID, profile.AccountID, profile.RoleID)); err != nil {
+		return BotRecord{}, identityWriteError("create bot profile", err)
+	}
+	created, err := scanBotRow(tx.QueryRow(ctx,
+		`INSERT INTO bots
+		    (tenant_id, bot_id, name, profile_id, model_kind, default_model, harness, archived)
+		 VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, false)
+		 RETURNING tenant_id, bot_id, name, profile_id, model_kind, default_model,
+		           harness, archived, created_at, updated_at`,
+		bot.TenantID, bot.ID, bot.Name, bot.ProfileID, bot.ModelKind,
+		string(bot.DefaultModel), string(bot.Harness)))
+	if err != nil {
+		return BotRecord{}, identityWriteError("create bot", err)
+	}
+	if _, err := tx.Exec(ctx,
+		`INSERT INTO resource_relations
+		    (tenant_id, resource_type, resource_id, relation, subject_type, subject_id, created_by)
+		 VALUES ($1, 'bot', $2, $3, $4, $5, $6)
+		 ON CONFLICT (tenant_id, resource_type, resource_id, relation, subject_type, subject_id)
+		 DO NOTHING`,
+		bot.TenantID, created.ID, RelationOwner, RelationSubjectAccount,
+		account.ID.String(), createdBy); err != nil {
+		return BotRecord{}, identityWriteError("create bot owner relation", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return BotRecord{}, identityWriteError("create bot", err)
+	}
+	return created, nil
+}
+
 // UpdateBotWithOwner replaces a Bot's editable content and moves its owner
 // relation in the same transaction (Profile rebind). newOwner/oldOwner are
 // zero when the Profile did not change. A stale CAS or a relation failure rolls

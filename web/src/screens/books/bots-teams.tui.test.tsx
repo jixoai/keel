@@ -6,24 +6,77 @@
 // five states run in a harness inside the app's module graph, because a test's
 // module graph is not the app's.
 import { expect, open, test } from "nsh/test";
+import { setLocale } from "nsh/i18n";
 
-const app = (width = 1440) => open("../../../App.tsx", { width, host: { params: { fixture: true } } });
-const harness = (width: number, params: Record<string, string>) =>
-  open("./bots.harness.tsx", { width, host: { params } });
+const zh = () => setLocale("zh-CN");
+const app = (width = 1440) => {
+  zh();
+  return open("../../../App.tsx", {
+    width,
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    host: { params: { fixture: true } },
+  });
+};
+const harness = (width: number, params: Record<string, string>) => {
+  zh();
+  return open("./bots.harness.tsx", {
+    width,
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    host: { params },
+  });
+};
 const waitRun = (view: { waitFor: (selector: string, options?: { timeout?: number }) => Promise<void> }) =>
   view.waitFor("id:run-lanes", { timeout: 20000 });
 
-test("TUI: 新建 Bot 表单——名字/身份档案/模型类型/默认模型四个 Field，缺项不可提交", async () => {
+test("TUI: 新建 Bot 表单——名字/账号用户名/人设/模型四个 Field，缺项不可提交", async () => {
   const view = await app(1440);
   await view.press("id:books-chapter-bots");
   await view.waitFor("id:bots-head");
   await view.press("id:bots-create");
   await view.waitFor("id:bot-create-dialog");
   const form = view.texts().join("\n");
-  expect(form).toContain("身份档案（账号 + 人设）");
+  expect(form).toContain("名字");
+  expect(form).toContain("账号用户名");
+  expect(form).toContain("人设（Markdown）");
   expect(form).toContain("模型类型");
   expect(form).toContain("默认模型");
+  expect(form).not.toContain("身份档案（账号 + 人设）");
   expect(view.enabled("id:bot-create-confirm")).toBe(false);
+  await view.type("id:bot-create-name", "验收精灵");
+  await view.type("id:bot-create-persona", "你是验收精灵。先核对事实，再回答。");
+  // A name + persona is not enough: the default model is still unchosen.
+  expect(view.enabled("id:bot-create-confirm")).toBe(false);
+});
+
+test("TUI: 新建 Bot——人设直接写在表单里，创建后新账号与 Bot 同时出现", async () => {
+  const view = await app(1440);
+  await view.press("id:books-chapter-bots");
+  await view.waitFor("id:bots-head");
+  await view.press("id:bots-create");
+  await view.waitFor("id:bot-create-dialog");
+  await view.type("id:bot-create-name", "精灵验收");
+  await view.type("id:bot-create-username", "sprite-acceptance");
+  await view.type("id:bot-create-persona", "你是验收精灵。先核对事实，再回答；无法核实就升级人工。");
+  await view.press("id:bot-create-model");
+  await view.press("text:DeepSeek V4.1 Flash · s2api");
+  expect(view.enabled("id:bot-create-confirm")).toBe(true);
+  await view.press("id:bot-create-confirm");
+  // The created Bot opens; its identity shows the name and the persona role.
+  await view.waitFor("id:bot-capabilities");
+  expect(view.texts()).toContain("精灵验收");
+  expect(view.texts().join("\n")).toContain("归属者");
+
+  // The same flow created the account: it is searchable in the identity index.
+  await view.press("id:books-settings");
+  await view.waitFor("id:settings-page");
+  await view.press("id:settings-section-general");
+  await view.waitFor("id:settings-chapters");
+  await view.press("id:books-chapter-identity");
+  await view.waitFor("id:identity-index");
+  await view.type("id:accounts-search", "sprite-acceptance");
+  expect(view.texts()).toContain("精灵验收");
 });
 
 test("TUI: 新建团队表单——团队名/使命/队长三个 Field，缺项不可提交", async () => {

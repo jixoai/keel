@@ -13,6 +13,7 @@
 //   - the model's answer is not this page's: 试跑 starts a real session and the
 //     page shows the receipt, then opens the workspace for the stream.
 import { effect, signal, Text, View } from "nsh";
+import { t } from "nsh/i18n";
 import {
   AlertDialog,
   Badge,
@@ -78,6 +79,8 @@ import {
   touchStyle,
 } from "./common";
 import { BackToIndex } from "./shell";
+import { PersonaEditor } from "./persona-editor";
+import { openCreateAccount } from "./accounts";
 
 // ---- labels ---------------------------------------------------------------
 
@@ -149,9 +152,11 @@ const botRebindAccount = signal("");
 const botRebindProfile = signal("");
 const botCreateOpen = signal(false);
 const botCreateName = signal("");
-const botCreateProfile = signal("");
+const botCreateUsername = signal("");
+const botCreatePersona = signal("");
 const botCreateKind = signal("text");
 const botCreateModel = signal("");
+const botCreateFormError = signal<string | null>(null);
 const botKeyCopied = signal(false);
 const lastBotId = signal<string | null>(null);
 
@@ -178,9 +183,11 @@ export function resetBotsUi(): void {
   botRebindProfile.set("");
   botCreateOpen.set(false);
   botCreateName.set("");
-  botCreateProfile.set("");
+  botCreateUsername.set("");
+  botCreatePersona.set("");
   botCreateKind.set("text");
   botCreateModel.set("");
+  botCreateFormError.set(null);
   botKeyCopied.set(false);
   lastBotId.set(null);
 }
@@ -240,17 +247,31 @@ export function BotsIndex() {
           }
           description="我的 AI 员工有哪些、各自能干什么、现在能不能用。"
           actions={
-            <If when={can("bot.create")}>
-              <Button
-                testID="bots-create"
-                size="field"
-                icon="plus"
-                label="新建 Bot"
-                accessibilityLabel="新建 Bot"
-                onPress={() => botCreateOpen.set(true)}
-                style={touchStyle()}
-              />
-            </If>
+            <View style={{ flexDirection: "row", gap: space.sm, flexWrap: "wrap" }}>
+              <If when={can("bot.create") && can("account.manage")}>
+                <Button
+                  testID="bots-create-sprite"
+                  variant="outline"
+                  size="field"
+                  icon="user-plus"
+                  label={t("identity.bot.create.accountAction")}
+                  accessibilityLabel={t("identity.bot.create.accountAction")}
+                  onPress={() => openCreateAccount("bot")}
+                  style={touchStyle()}
+                />
+              </If>
+              <If when={can("bot.create")}>
+                <Button
+                  testID="bots-create"
+                  size="field"
+                  icon="plus"
+                  label="新建 Bot"
+                  accessibilityLabel="新建 Bot"
+                  onPress={() => botCreateOpen.set(true)}
+                  style={touchStyle()}
+                />
+              </If>
+            </View>
           }
         />
         <View style={{ flexDirection: "row", gap: space.sm, flexWrap: "wrap", alignItems: "center" }}>
@@ -1966,14 +1987,48 @@ function BotRebindDialog() {
   );
 }
 
+/** A Bot's default username when the reader leaves the field empty: a slug of
+ * the name, or a stable-looking sprite handle for a non-Latin name. The server
+ * still owns uniqueness; a collision is shown beside the field. */
+const botUsernameFor = (name: string): string => {
+  const slug = name
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, "-")
+    .replace(/[^a-z0-9._:-]+/g, "")
+    .replace(/^[-._:]+|[-._:]+$/g, "")
+    .slice(0, 40);
+  if (/[a-z0-9]/.test(slug)) return slug;
+  const bytes = new Uint8Array(3);
+  const cryptoAny = globalThis.crypto as { getRandomValues?: (array: Uint8Array) => Uint8Array } | undefined;
+  if (cryptoAny?.getRandomValues) cryptoAny.getRandomValues(bytes);
+  else for (let index = 0; index < bytes.length; index += 1) bytes[index] = Math.floor(Math.random() * 256);
+  return `sprite-${Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
+};
+
+/** The create dialog: name, account username, Markdown persona and model. The
+ * identity (account + role + profile) is created by the same server request,
+ * so there is no profile Select and no second step. */
 function BotCreateDialog() {
-  const accounts = () => identityAccess.accounts();
-  const profiles = () => botAccess.profiles();
   effect(() => {
     if (!botCreateOpen()) return;
-    if (accounts().length === 0 && can("account.read")) void identityAccess.loadAccounts();
-    botAccess.ensureProfiles();
     if (!store.registryLoaded() && !store.modelsError()) void store.loadRegistry();
+  });
+  // Opening starts a clean form: a previous attempt's draft or error must not
+  // reappear behind a new Bot.
+  let wasOpen = false;
+  effect(() => {
+    const now = botCreateOpen();
+    if (now && !wasOpen) {
+      botCreateName.set("");
+      botCreateUsername.set("");
+      botCreatePersona.set("");
+      botCreateKind.set("text");
+      botCreateModel.set("");
+      botCreateFormError.set(null);
+      botAccess.botActionError.set(null);
+    }
+    wasOpen = now;
   });
   const modelItems = () =>
     store
@@ -1984,49 +2039,76 @@ function BotCreateDialog() {
         title: `${displayNameOf(model.modelId) || model.modelId} · ${model.providerId}`,
         group: model.providerId,
       }));
-  const profileLabel = (profileId: string): string => {
-    const profile = profiles().find((entry) => entry.profileId === profileId);
-    const role = profile ? botAccess.roleOf(profile) : undefined;
-    const owner = profile ? botAccess.accountNameOf(profile.accountId) : "";
-    return [owner || "账号", role?.name || "人设未读取"].join(" · ");
+  const effectiveUsername = () => botCreateUsername().trim() || botUsernameFor(botCreateName());
+  const canSubmit = () =>
+    botCreateName().trim() !== "" &&
+    botCreatePersona().trim() !== "" &&
+    modelOfKey(botCreateModel()) !== undefined;
+  const submit = () => {
+    const name = botCreateName().trim();
+    if (!name) {
+      botCreateFormError.set(t("identity.bot.create.error.nameRequired"));
+      return;
+    }
+    if (!botCreatePersona().trim()) {
+      botCreateFormError.set(t("identity.bot.create.error.personaRequired"));
+      return;
+    }
+    const model = modelOfKey(botCreateModel());
+    if (!model) {
+      botCreateFormError.set(t("identity.bot.create.error.modelRequired"));
+      return;
+    }
+    botCreateFormError.set(null);
+    void botAccess
+      .createBot({
+        name,
+        account: { username: effectiveUsername(), displayName: name },
+        persona: { name, instruction: botCreatePersona().trim() },
+        modelKind: botCreateKind(),
+        defaultModel: model,
+      })
+      .then((created) => {
+        if (!created) {
+          const message = botAccess.botActionError() ?? "";
+          botCreateFormError.set(
+            message.includes("username") || message.includes("用户名")
+              ? t("identity.bot.create.usernameTaken")
+              : message.includes("同名") || message.includes("already")
+                ? t("identity.bot.create.duplicateName")
+                : message || t("identity.account.create.error.generic"),
+          );
+          return;
+        }
+        botCreateOpen.set(false);
+        store.openBot(created.botId);
+      });
   };
   return (
     <Dialog
       testID="bot-create-dialog"
       open={botCreateOpen()}
-      title="新建 Bot"
-      description="给它一个身份、一个默认模型和一组工具。创建后可以在能力页调整授权。"
+      title={t("identity.bot.create.title")}
+      description={t("identity.bot.create.description")}
       size="lg"
       onOpenChange={(event) => {
         if (!event.open) botCreateOpen.set(false);
       }}
       footer={
         <>
-          <Button variant="outline" label="取消" accessibilityLabel="取消新建" onPress={() => botCreateOpen.set(false)} style={touchStyle()} />
+          <Button
+            variant="outline"
+            label={t("identity.bot.create.cancel")}
+            accessibilityLabel={t("identity.bot.create.cancel")}
+            onPress={() => botCreateOpen.set(false)}
+            style={touchStyle()}
+          />
           <Button
             testID="bot-create-confirm"
-            label="创建 Bot"
-            accessibilityLabel="创建 Bot"
-            disabled={
-              botCreateName().trim() === "" ||
-              botCreateProfile() === "" ||
-              modelOfKey(botCreateModel()) === undefined
-            }
-            onPress={() => {
-              const model = modelOfKey(botCreateModel());
-              void botAccess
-                .createBot({
-                  name: botCreateName().trim(),
-                  profileId: botCreateProfile(),
-                  modelKind: botCreateKind(),
-                  ...(model ? { defaultModel: model } : {}),
-                })
-                .then((created) => {
-                  if (!created) return;
-                  botCreateOpen.set(false);
-                  store.openBot(created.botId);
-                });
-            }}
+            label={t("identity.bot.create.submit")}
+            accessibilityLabel={t("identity.bot.create.submit")}
+            disabled={!canSubmit()}
+            onPress={submit}
             style={touchStyle()}
           />
         </>
@@ -2034,46 +2116,50 @@ function BotCreateDialog() {
     >
       <ScrollArea maxHeight={isMobile() ? 420 : 520} style={{ flexDirection: "column" }}>
         <View style={{ flexDirection: "column", gap: space.md }}>
-          <Field label="名字">
+          <Field label={t("identity.bot.create.name")}>
             <Input
               testID="bot-create-name"
               value={botCreateName()}
               onChange={botCreateName.set}
-              placeholder="客服一号"
-              accessibilityLabel="Bot 名字"
+              placeholder={t("identity.bot.create.namePlaceholder")}
+              accessibilityLabel={t("identity.bot.create.name")}
               size="field"
               height={fieldHeightProp()}
             />
           </Field>
-          <Field
-            label="身份档案（账号 + 人设）"
-            hint={profiles().length === 0 ? "还没有可用的身份档案。先让管理员为账号建立身份档案，再回来创建 Bot。" : undefined}
-          >
-            <Select
-              testID="bot-create-profile"
+          <Field label={t("identity.bot.create.username")} hint={t("identity.bot.create.usernameHint")}>
+            <Input
+              testID="bot-create-username"
+              value={botCreateUsername()}
+              onChange={botCreateUsername.set}
+              placeholder={effectiveUsername()}
+              accessibilityLabel={t("identity.bot.create.username")}
               size="field"
-              items={profiles().map((profile) => ({ value: profile.profileId, title: profileLabel(profile.profileId) }))}
-              value={botCreateProfile()}
-              searchable
-              onChange={(value) => botCreateProfile.set(value ?? "")}
-              accessibilityLabel="身份档案"
               height={fieldHeightProp()}
             />
           </Field>
-          <Field label="模型类型">
+          <Field label={t("identity.bot.create.persona")} hint={t("identity.bot.create.personaHint")}>
+            <PersonaEditor
+              value={botCreatePersona}
+              onChange={botCreatePersona.set}
+              placeholder={t("identity.bot.create.personaPlaceholder")}
+              testID="bot-create-persona"
+            />
+          </Field>
+          <Field label={t("identity.bot.create.modelKind")}>
             <Select
               testID="bot-create-kind"
               size="field"
               items={MODEL_KIND_ITEMS}
               value={botCreateKind()}
               onChange={(value) => botCreateKind.set(value ?? "text")}
-              accessibilityLabel="模型类型"
+              accessibilityLabel={t("identity.bot.create.modelKind")}
               height={fieldHeightProp()}
             />
           </Field>
           <Field
-            label="默认模型"
-            hint={modelItems().length === 0 ? "模型目录还没有读到；先去「设置 → 模型接入」检查。" : undefined}
+            label={t("identity.bot.create.defaultModel")}
+            hint={modelItems().length === 0 ? t("identity.bot.create.defaultModelHint") : undefined}
           >
             <Select
               testID="bot-create-model"
@@ -2083,17 +2169,13 @@ function BotCreateDialog() {
               searchable
               disabled={modelItems().length === 0}
               onChange={(value) => botCreateModel.set(value ?? "")}
-              accessibilityLabel="默认模型"
+              accessibilityLabel={t("identity.bot.create.defaultModel")}
               height={fieldHeightProp()}
             />
           </Field>
-          <StateNote
-            tone="info"
-            icon="info"
-            text="新建的 Bot 工作范围是空的：空名单表示它暂时什么也不能做。创建后到「能力」页逐项允许它需要的能力。"
-          />
-          <If when={botAccess.botActionError() !== null}>
-            <StateNote tone="danger" icon="alert" text={botAccess.botActionError() ?? ""} />
+          <StateNote tone="info" icon="info" text={t("identity.bot.create.emptyListNote")} />
+          <If when={botCreateFormError() !== null}>
+            <StateNote tone="danger" icon="alert" text={botCreateFormError() ?? ""} />
           </If>
         </View>
       </ScrollArea>

@@ -277,6 +277,32 @@ class IdentityAccessStore {
     }
   }
 
+  /** The 精灵 account's persona: a Role document, then the Profile binding it.
+   * These are two explicit server writes; a failure names which step failed so
+   * the dialog can say what exists and what does not. */
+  async createRoleAndProfile(
+    accountId: string,
+    persona: { name: string; instruction: string },
+  ): Promise<{ ok: true; roleId: string; profileId: string } | { ok: false; step: "role" | "profile"; message: string }> {
+    const api = this.api();
+    if (!api?.createRole || !api.createProfile) {
+      return { ok: false, step: "role", message: "这个传输不支持建立身份档案。" };
+    }
+    let roleId = "";
+    try {
+      const role = await api.createRole(persona);
+      roleId = role.roleId;
+    } catch (error) {
+      return { ok: false, step: "role", message: failureOf(error).message };
+    }
+    try {
+      const profile = await api.createProfile({ accountId, roleId });
+      return { ok: true, roleId, profileId: profile.profileId };
+    } catch (error) {
+      return { ok: false, step: "profile", message: failureOf(error).message };
+    }
+  }
+
   /** One account's detail. The list's group memberships are the fallback while
    * the detail read is in flight. */
   async loadAccount(accountId: string): Promise<void> {

@@ -46,6 +46,7 @@ type sqliteIdentityStore interface {
 	// Bots and team bots (bots.go, team_bots.go).
 	createBot(context.Context, BotRecord) (BotRecord, error)
 	createBotWithOwner(context.Context, BotRecord, uuid.UUID, uuid.UUID) (BotRecord, error)
+	createBotWithAccountProfile(context.Context, AccountRecord, RoleRecord, ProfileRecord, BotRecord, uuid.UUID) (BotRecord, error)
 	updateBotWithOwner(context.Context, BotRecord, bool, uuid.UUID, uuid.UUID, uuid.UUID) (BotRecord, error)
 	getBot(context.Context, uuid.UUID, string) (BotRecord, error)
 	listBots(context.Context, uuid.UUID, bool, int) ([]BotRecord, error)

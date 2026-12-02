@@ -2,6 +2,7 @@
 // Unknown scopes, empty ids and unknown kinds are dropped at the boundary, not
 // guessed into a safe-looking value.
 import { expect, test } from "nsh/test";
+import { setLocale } from "nsh/i18n";
 import {
   groupDisplayName,
   identityPage,
@@ -166,9 +167,10 @@ test("pagination: a full page is a lower bound on more, not a total", () => {
 });
 
 test("built-in groups: the server tokens read as the product's role words", () => {
+  setLocale("zh-CN");
   expect(groupDisplayName("super-admin")).toBe("超级管理员");
   expect(groupDisplayName("tenant-admin")).toBe("租户管理员");
-  expect(groupDisplayName("bot-operator")).toBe("Bot 运营");
+  expect(groupDisplayName("bot-operator")).toBe("精灵运营");
   expect(groupDisplayName("viewer")).toBe("只读成员");
   expect(groupDisplayName("auditor")).toBe("审计员");
   expect(groupDisplayName("客服组")).toBe("客服组");

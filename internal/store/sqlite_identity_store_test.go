@@ -1067,3 +1067,85 @@ func TestSQLiteUnknownTenantReadsMatchPostgresEmptyAnswers(t *testing.T) {
 		t.Fatalf("ResourceOwnerAccounts = %+v/%v, want empty", owners, err)
 	}
 }
+
+func TestSQLiteCreateBotWithAccountProfileIsAtomic(t *testing.T) {
+	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "bot-identity.db"))
+	ctx := context.Background()
+	tenant := uuid.New()
+	if created, err := st.CreateTenantReport(ctx, tenant, "bot-id-"+tenant.String()[:8]); err != nil || !created {
+		t.Fatalf("create tenant: created=%v err=%v", created, err)
+	}
+	actor, err := st.CreateAccount(ctx, AccountRecord{
+		TenantID: tenant, ID: uuid.New(), Username: "actor-" + tenant.String()[:8],
+		DisplayName: "Actor", Kind: "human",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	account := AccountRecord{
+		TenantID: tenant, ID: uuid.New(), Username: "sprite-" + tenant.String()[:8],
+		DisplayName: "Sprite One", Kind: "bot",
+	}
+	role := RoleRecord{TenantID: tenant, ID: uuid.New(), Name: "Sprite One", Instruction: "# Persona\nBe concise."}
+	profile := ProfileRecord{TenantID: tenant, ID: uuid.New(), AccountID: account.ID, RoleID: role.ID}
+	bot := BotRecord{
+		TenantID: tenant, ID: "bot-" + tenant.String()[:8], Name: "Sprite One",
+		ProfileID: profile.ID, ModelKind: "text",
+		DefaultModel: json.RawMessage(`{"providerId":"magpie","modelId":"qwen"}`),
+		Harness:      json.RawMessage(`{"tools":[],"context":{"permissions":[]}}`),
+	}
+	created, err := st.CreateBotWithAccountProfile(ctx, account, role, profile, bot, actor.ID)
+	if err != nil {
+		t.Fatalf("create bot identity: %v", err)
+	}
+	if created.ID != bot.ID || created.ProfileID != profile.ID {
+		t.Fatalf("created bot = %+v", created)
+	}
+	storedAccount, err := st.GetAccount(ctx, tenant, account.ID)
+	if err != nil || storedAccount.Kind != "bot" || storedAccount.PasswordHash != "" {
+		t.Fatalf("stored account = %+v err=%v", storedAccount, err)
+	}
+	storedRole, err := st.GetRole(ctx, tenant, role.ID)
+	if err != nil || storedRole.Instruction != role.Instruction {
+		t.Fatalf("stored role = %+v err=%v", storedRole, err)
+	}
+	if _, err := st.GetProfile(ctx, tenant, profile.ID); err != nil {
+		t.Fatalf("stored profile: %v", err)
+	}
+	if _, err := st.GetBot(ctx, tenant, bot.ID); err != nil {
+		t.Fatalf("stored bot: %v", err)
+	}
+
+	// A duplicate username rolls the whole insert back: no second bot, no
+	// orphan profile/role, and no second account row.
+	accountsBefore, err := st.ListAccounts(ctx, tenant, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	profilesBefore, err := st.ListProfiles(ctx, tenant, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	duplicate := account
+	duplicate.ID = uuid.New()
+	duplicateRole := RoleRecord{TenantID: tenant, ID: uuid.New(), Name: "Duplicate", Instruction: "x"}
+	duplicateProfile := ProfileRecord{TenantID: tenant, ID: uuid.New(), AccountID: duplicate.ID, RoleID: duplicateRole.ID}
+	duplicateBot := bot
+	duplicateBot.ID = "bot-dup-" + tenant.String()[:8]
+	duplicateBot.ProfileID = duplicateProfile.ID
+	if _, err := st.CreateBotWithAccountProfile(ctx, duplicate, duplicateRole, duplicateProfile, duplicateBot, actor.ID); !errors.Is(err, ErrConflict) {
+		t.Fatalf("duplicate username err = %v, want ErrConflict", err)
+	}
+	accountsAfter, err := st.ListAccounts(ctx, tenant, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	profilesAfter, err := st.ListProfiles(ctx, tenant, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(accountsAfter) != len(accountsBefore) || len(profilesAfter) != len(profilesBefore) {
+		t.Fatalf("rollback left rows: accounts %d→%d, profiles %d→%d",
+			len(accountsBefore), len(accountsAfter), len(profilesBefore), len(profilesAfter))
+	}
+}

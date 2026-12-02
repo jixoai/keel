@@ -807,6 +807,115 @@ func (b *sqliteBackend) createBotWithOwner(ctx context.Context, record BotRecord
 	return out, nil
 }
 
+// createBotWithAccountProfile is the SQLite form of the one-flow Bot identity
+// create: account, role, profile, bot and owner relation in one tenant-file
+// transaction. Any duplicate or invalid write rolls the whole set back.
+func (b *sqliteBackend) createBotWithAccountProfile(
+	ctx context.Context,
+	account AccountRecord,
+	role RoleRecord,
+	profile ProfileRecord,
+	bot BotRecord,
+	createdBy uuid.UUID,
+) (BotRecord, error) {
+	if err := validateAccountRecord(account); err != nil {
+		return BotRecord{}, err
+	}
+	if err := validateRoleRecord(role); err != nil {
+		return BotRecord{}, err
+	}
+	if err := validateProfileRecord(profile); err != nil {
+		return BotRecord{}, err
+	}
+	if err := validateBotRecord(bot); err != nil {
+		return BotRecord{}, err
+	}
+	switch {
+	case account.Kind != "bot":
+		return BotRecord{}, invalidIdentity("create bot identity", "the inline account must be kind bot")
+	case account.PasswordHash != "":
+		return BotRecord{}, invalidIdentity("create bot identity", "a bot account must not carry a password hash")
+	case createdBy == uuid.Nil:
+		return BotRecord{}, invalidIdentity("create bot identity", "creator account is required")
+	case account.TenantID != role.TenantID || account.TenantID != profile.TenantID || account.TenantID != bot.TenantID:
+		return BotRecord{}, invalidIdentity("create bot identity", "account, role, profile and bot must share one tenant")
+	case profile.AccountID != account.ID:
+		return BotRecord{}, invalidIdentity("create bot identity", "profile account must be the inline account")
+	case profile.RoleID != role.ID:
+		return BotRecord{}, invalidIdentity("create bot identity", "profile role must be the inline role")
+	case bot.ProfileID != profile.ID:
+		return BotRecord{}, invalidIdentity("create bot identity", "bot profile must be the inline profile")
+	}
+	now := microsNow()
+	var out BotRecord
+	err := b.withTenantWriteTx(ctx, account.TenantID, func(tx storage.Tx) error {
+		if _, err := scanAccountSQLite(tx.QueryRow(ctx,
+			`INSERT INTO accounts
+			    (tenant_id, account_id, username, display_name, kind, password_hash,
+			     is_super_admin, created_at, updated_at)
+			 VALUES ($1, $2, $3, $4, $5, NULL, 0, $6, $6)
+			 RETURNING `+accountColumns,
+			account.TenantID.String(), account.ID.String(), account.Username, account.DisplayName,
+			account.Kind, now)); err != nil {
+			return fmt.Errorf("create bot account: %w", err)
+		}
+		detail, _ := json.Marshal(map[string]any{
+			"username": account.Username,
+			"kind":     account.Kind,
+			"via":      "bot.create",
+		})
+		if _, err := tx.Exec(ctx,
+			`INSERT INTO auth_events (tenant_id, account_id, actor_account_id, kind, result, detail, created_at)
+			 VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+			account.TenantID.String(), account.ID.String(), createdBy.String(), AuthEventAccountCreated,
+			AuthResultOK, string(detail), now); err != nil {
+			return fmt.Errorf("audit bot account create: %w", err)
+		}
+		if _, err := scanRoleSQLite(tx.QueryRow(ctx,
+			`INSERT INTO roles (tenant_id, role_id, name, instruction, created_at, updated_at)
+			 VALUES ($1, $2, $3, $4, $5, $5)
+			 RETURNING `+roleColumns,
+			role.TenantID.String(), role.ID.String(), role.Name, role.Instruction, now)); err != nil {
+			return fmt.Errorf("create bot persona: %w", err)
+		}
+		if _, err := scanProfileSQLite(tx.QueryRow(ctx,
+			`INSERT INTO profiles (tenant_id, profile_id, account_id, role_id, created_at, updated_at)
+			 VALUES ($1, $2, $3, $4, $5, $5)
+			 RETURNING `+profileColumns,
+			profile.TenantID.String(), profile.ID.String(), profile.AccountID.String(),
+			profile.RoleID.String(), now)); err != nil {
+			return fmt.Errorf("create bot profile: %w", err)
+		}
+		created, err := scanBotSQLiteProfile(tx.QueryRow(ctx,
+			`INSERT INTO bots
+			    (tenant_id, bot_id, name, profile_id, model_kind, default_model,
+			     harness, archived, created_at, updated_at)
+			 VALUES ($1, $2, $3, $4, $5, $6, $7, 0, $8, $8)
+			 RETURNING `+botColumns,
+			bot.TenantID.String(), bot.ID, bot.Name, bot.ProfileID.String(),
+			bot.ModelKind, string(bot.DefaultModel), string(bot.Harness), now))
+		if err != nil {
+			return fmt.Errorf("create bot: %w", err)
+		}
+		out = created
+		if _, err := tx.Exec(ctx,
+			`INSERT INTO resource_relations
+			    (tenant_id, resource_type, resource_id, relation, subject_type, subject_id, created_by)
+			 VALUES ($1, 'bot', $2, $3, $4, $5, $6)
+			 ON CONFLICT (tenant_id, resource_type, resource_id, relation, subject_type, subject_id)
+			 DO NOTHING`,
+			bot.TenantID.String(), out.ID, RelationOwner, RelationSubjectAccount,
+			account.ID.String(), createdBy.String()); err != nil {
+			return fmt.Errorf("create bot owner relation: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return BotRecord{}, identityWriteError("create bot identity", err)
+	}
+	return out, nil
+}
+
 func (b *sqliteBackend) getBot(ctx context.Context, tenantID uuid.UUID, botID string) (BotRecord, error) {
 	botID = strings.TrimSpace(botID)
 	if tenantID == uuid.Nil || botID == "" {

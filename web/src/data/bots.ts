@@ -1044,7 +1044,9 @@ class BotAccessStore {
 
   async createBot(input: {
     name: string;
-    profileId: string;
+    profileId?: string;
+    account?: { username: string; displayName?: string };
+    persona?: { name?: string; instruction: string };
     modelKind: string;
     defaultModel?: ModelRef;
   }): Promise<BotView | null> {
@@ -1057,11 +1059,16 @@ class BotAccessStore {
     try {
       const bot = await api.createBot({
         name: input.name,
-        profileId: input.profileId,
+        ...(input.profileId ? { profileId: input.profileId } : {}),
+        ...(input.account ? { account: input.account } : {}),
+        ...(input.persona ? { persona: input.persona } : {}),
         modelKind: input.modelKind,
         ...(input.defaultModel ? { defaultModel: input.defaultModel } : {}),
       });
       await this.loadBots();
+      // The inline create also adds an account; refresh the identity index so
+      // the Bot's owner name is resolvable immediately.
+      if (input.account && can("account.read")) void identityAccess.loadAccounts();
       return bot;
     } catch (error) {
       this.botActionError.set(humanWriteError(error, "创建"));

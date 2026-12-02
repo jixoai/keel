@@ -48,6 +48,8 @@
 // component.
 import type { JSX } from "nsh";
 import { cleanup, colorScheme, effect, host, openUrl, signal, Storage, Text, View, windowSize } from "nsh";
+import { t } from "nsh/i18n";
+import { applyLocale, localePreference, type LocalePreference } from "../ui/locale";
 import type {
   DeploymentCapabilitiesApi,
   MediaCapabilitiesView,
@@ -846,6 +848,12 @@ function AccountSessionCard() {
 function AppearanceSection() {
   const currentScheme = () =>
     colorScheme() === "dark" ? "深色" : "浅色";
+  const languageLabel = () => {
+    const preference = localePreference();
+    if (preference === "zh-CN") return t("settings.language.zh");
+    if (preference === "en") return t("settings.language.en");
+    return t("settings.language.system");
+  };
   return (
     <Card testID="settings-appearance">
       <CardHeader title="外观" description="主题跟随系统，或固定为浅色 / 深色；选择会被记住，下次启动照此显示。" />
@@ -866,6 +874,23 @@ function AppearanceSection() {
             onChange={(value) => applyAppearance(value as Appearance)}
             accessibilityLabel="颜色偏好"
             testID="settings-appearance-preference"
+            optionStyle={isMobile() ? { minHeight: 44 } : undefined}
+          />
+        </Field>
+        <Field
+          label={t("settings.language.title")}
+          hint={`${t("settings.language.hint")} ${t("settings.language.current", { language: languageLabel() })}`}
+        >
+          <RadioGroup
+            value={localePreference()}
+            options={[
+              { value: "system", label: t("settings.language.system") },
+              { value: "zh-CN", label: t("settings.language.zh") },
+              { value: "en", label: t("settings.language.en") },
+            ]}
+            onChange={(value) => applyLocale(value as LocalePreference)}
+            accessibilityLabel={t("settings.language.title")}
+            testID="settings-language-preference"
             optionStyle={isMobile() ? { minHeight: 44 } : undefined}
           />
         </Field>

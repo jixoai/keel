@@ -73,6 +73,11 @@ export interface IdentityApi {
   resetAccountPassword?(accountId: string, password: string): Promise<void>;
   addAccountGroup?(accountId: string, groupId: string): Promise<void>;
   removeAccountGroup?(accountId: string, groupId: string): Promise<void>;
+  /** The persona pieces of a 精灵 account: a Role document and the Profile
+   * binding it to the account. The account create itself is separate, so the
+   * dialog can report a partial failure honestly. */
+  createRole?(input: { name: string; instruction: string }): Promise<RoleView>;
+  createProfile?(input: { accountId: string; roleId: string }): Promise<ProfileView>;
 
   listPermissionGroups?(limit?: number): Promise<IdentityPage<PermissionGroupSummary>>;
   getPermissionGroup?(groupId: string): Promise<PermissionGroupDetail>;

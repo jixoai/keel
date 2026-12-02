@@ -21,8 +21,14 @@ import (
 // flag: that stays a deployment bootstrap fact and the only super-admin
 // mechanism (L6/L17).
 type BuiltinGroup struct {
-	// Name is the tenant-unique display name ("tenant-admin").
+	// Name is the tenant-unique stable token ("tenant-admin"). It is the
+	// preset's API identity: renaming it would break seeded rows and client
+	// caches, so the product localizes the display name instead.
 	Name string
+	// Description is a one-line, human-readable statement of what the preset
+	// is for. The UI localizes it by token; this English sentence is the
+	// fallback for clients that do not.
+	Description string
 	// Grants is the preset's (key, scope) set.
 	Grants []Grant
 }
@@ -53,9 +59,17 @@ func BuiltinGroupID(tenantID uuid.UUID, name string) uuid.UUID {
 //   - auditor: the audit trail and the account/permission directories, without
 //     mutation.
 var builtinGroups = []BuiltinGroup{
-	{Name: "super-admin", Grants: allKeysAt(ScopeAll)},
-	{Name: "tenant-admin", Grants: allKeysAt(ScopeTenant)},
-	{Name: "bot-operator", Grants: []Grant{
+	{
+		Name:        "super-admin",
+		Description: "Deployment-wide full authority: manages every organization, account, Bot and setting.",
+		Grants:      allKeysAt(ScopeAll),
+	},
+	{
+		Name:        "tenant-admin",
+		Description: "Runs this organization day to day: accounts, permission groups, Bots, models and settings.",
+		Grants:      allKeysAt(ScopeTenant),
+	},
+	{Name: "bot-operator", Description: "Operates and orchestrates Bots: creates and invokes them, runs teams and handles tasks; does not change accounts or permissions.", Grants: []Grant{
 		{Key: KeySessionRead, Scope: ScopeTeam},
 		{Key: KeySessionWrite, Scope: ScopeTeam},
 		{Key: KeySessionDelete, Scope: ScopeTeam},
@@ -113,7 +127,7 @@ var builtinGroups = []BuiltinGroup{
 		{Key: KeyApprovalWrite, Scope: ScopeTeam},
 		{Key: KeyDecisionAsk, Scope: ScopeTeam},
 	}},
-	{Name: "viewer", Grants: []Grant{
+	{Name: "viewer", Description: "Read-only: sees its own sessions and Bots plus the organization's models and plugins; changes nothing.", Grants: []Grant{
 		{Key: KeySessionRead, Scope: ScopeOwn},
 		{Key: KeyBotRead, Scope: ScopeOwn},
 		{Key: KeyTeamBotRead, Scope: ScopeOwn},
@@ -133,7 +147,7 @@ var builtinGroups = []BuiltinGroup{
 		// write cards, run the shell or open approvals.
 		{Key: KeyTaskRead, Scope: ScopeOwn},
 	}},
-	{Name: "auditor", Grants: []Grant{
+	{Name: "auditor", Description: "Compliance read-only: the audit trail plus the account and permission directories.", Grants: []Grant{
 		{Key: KeyAuditRead, Scope: ScopeTenant},
 		{Key: KeyAccountRead, Scope: ScopeTenant},
 		{Key: KeyPermissionRead, Scope: ScopeTenant},
@@ -159,8 +173,9 @@ func BuiltinGroups() []BuiltinGroup {
 	out := make([]BuiltinGroup, len(builtinGroups))
 	for index, group := range builtinGroups {
 		out[index] = BuiltinGroup{
-			Name:   group.Name,
-			Grants: append([]Grant(nil), group.Grants...),
+			Name:        group.Name,
+			Description: group.Description,
+			Grants:      append([]Grant(nil), group.Grants...),
 		}
 	}
 	return out
@@ -181,7 +196,7 @@ func LookupBuiltinGroup(name string) (BuiltinGroup, bool) {
 	name = strings.TrimSpace(name)
 	for _, group := range builtinGroups {
 		if group.Name == name {
-			return BuiltinGroup{Name: group.Name, Grants: append([]Grant(nil), group.Grants...)}, true
+			return BuiltinGroup{Name: group.Name, Description: group.Description, Grants: append([]Grant(nil), group.Grants...)}, true
 		}
 	}
 	return BuiltinGroup{}, false
@@ -213,6 +228,9 @@ func selfCheckBuiltinGroups(groups []BuiltinGroup) error {
 			return fmt.Errorf("%s: duplicate group name %q (already at builtin[%d])", where, name, previous)
 		}
 		seen[strings.ToLower(name)] = index
+		if strings.TrimSpace(group.Description) == "" {
+			return fmt.Errorf("%s (%s): description is empty", where, name)
+		}
 		if len(group.Grants) == 0 {
 			return fmt.Errorf("%s (%s): grants are empty", where, name)
 		}

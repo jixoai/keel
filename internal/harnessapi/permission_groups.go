@@ -23,18 +23,27 @@ import (
 )
 
 type permissionGroupView struct {
-	GroupID   string `json:"groupId"`
-	Name      string `json:"name"`
-	Builtin   bool   `json:"builtin"`
-	CreatedAt any    `json:"createdAt"`
-	UpdatedAt any    `json:"updatedAt"`
+	GroupID     string `json:"groupId"`
+	Name        string `json:"name"`
+	Description string `json:"description,omitempty"`
+	Builtin     bool   `json:"builtin"`
+	CreatedAt   any    `json:"createdAt"`
+	UpdatedAt   any    `json:"updatedAt"`
 }
 
 func permissionGroupViewOf(record store.PermissionGroupRecord) permissionGroupView {
-	return permissionGroupView{
+	view := permissionGroupView{
 		GroupID: record.ID.String(), Name: record.Name, Builtin: record.Builtin,
 		CreatedAt: timeView(record.CreatedAt), UpdatedAt: timeView(record.UpdatedAt),
 	}
+	// A built-in group's description is part of its code-defined preset, not a
+	// stored column: reading it here keeps the seed and the API from drifting.
+	if record.Builtin {
+		if preset, ok := access.LookupBuiltinGroup(record.Name); ok {
+			view.Description = preset.Description
+		}
+	}
+	return view
 }
 
 func (s *Server) listPermissionGroups(w http.ResponseWriter, r *http.Request) {

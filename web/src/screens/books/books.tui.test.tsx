@@ -11,10 +11,30 @@
 // 团队; 身份 and 记录 are entered from the settings page's 管理入口, which
 // keeps their old `books-chapter-*` test ids and their permission gates.
 import { expect, open, test } from "nsh/test";
+import { setLocale } from "nsh/i18n";
 
-const app = (width = 1440) => open("../../../App.tsx", { width, platform: "macos", host: { params: { fixture: true } } });
-const harness = (width: number, params: Record<string, string>) =>
-  open("./books.harness.tsx", { width, host: { params } });
+/** These screens' copy is asserted in Chinese; pin the engine locale before the
+ * app mounts (the app itself follows the system locale by default). */
+const zh = () => setLocale("zh-CN");
+const app = (width = 1440) => {
+  zh();
+  return open("../../../App.tsx", {
+    width,
+    platform: "macos",
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    host: { params: { fixture: true } },
+  });
+};
+const harness = (width: number, params: Record<string, string>) => {
+  zh();
+  return open("./books.harness.tsx", {
+    width,
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    host: { params },
+  });
+};
 
 /** 身份 / 记录 are no longer rail entries: the settings page is their door.
  * Both the desktop rail's settings entry and the phone's own entry land on the
@@ -280,7 +300,7 @@ test("TUI: 记录筛选行——范围、类型、结果与搜索同排可用（
   expect(phone.shows("id:records-kind-stamp")).toBe(true);
 });
 
-test("TUI: 新建账号表单——Field 标签与提示成对出现，用户名为空时提交禁用", async () => {
+test("TUI: 新建账号——用户/精灵/服务同一表单，按类型校验并一次显示凭据", async () => {
   const view = await app(1440);
   await openManagement(view, "identity");
   await view.waitFor("id:identity-index");
@@ -291,11 +311,40 @@ test("TUI: 新建账号表单——Field 标签与提示成对出现，用户名
   expect(form).toContain("登录名；创建后不改。");
   expect(form).toContain("显示名");
   expect(form).toContain("列表与记录里显示的名字。");
-  expect(form).toContain("类型");
+  expect(form).toContain("用户");
+  expect(form).toContain("精灵");
+  expect(form).toContain("服务");
   expect(form).toContain("临时密码");
   expect(view.enabled("id:account-create-submit")).toBe(false);
   await view.type("id:account-create-username", "验收账号");
   expect(view.enabled("id:account-create-submit")).toBe(true);
+
+  // 精灵: password disappears, persona appears; persona is required.
+  await view.press("id:account-create-kind-bot");
+  await view.waitFor("id:account-create-persona");
+  expect(view.shows("id:account-create-password")).toBe(false);
+  expect(view.enabled("id:account-create-submit")).toBe(false);
+  await view.type("id:account-create-persona", "你是验收精灵，先核对事实再回答。");
+  expect(view.enabled("id:account-create-submit")).toBe(true);
+
+  // 服务: neither password nor persona.
+  await view.press("id:account-create-kind-service");
+  await view.waitFor("id:account-create-persona", { state: "gone" });
+  expect(view.shows("id:account-create-password")).toBe(false);
+  expect(view.enabled("id:account-create-submit")).toBe(true);
+});
+
+test("TUI: 从 Bot 页新建精灵——同一个账号对话框固定类型，不显示切换", async () => {
+  const view = await app(1440);
+  await view.press("id:books-chapter-bots");
+  await view.waitFor("id:bots-head");
+  await view.press("id:bots-create-sprite");
+  await view.waitFor("id:account-create-dialog");
+  const form = view.texts().join("\n");
+  expect(form).toContain("类型固定为精灵");
+  expect(view.shows("id:account-create-kind")).toBe(false);
+  expect(view.shows("id:account-create-persona")).toBe(true);
+  expect(view.shows("id:account-create-password")).toBe(false);
 });
 
 test("TUI: 五态·加载——账号读未返回时是骨架，不是空态", async () => {
@@ -478,4 +527,108 @@ test("TUI: 内置权限组——底部只说只读与另存为副本，没有登
   expect(screen).toContain("只读 · 另存为副本后可修改");
   expect(screen).not.toContain("本次登记人");
   expect(view.shows("id:group-save")).toBe(false);
+});
+
+test("TUI: 内置权限组——成员可加可移除，能力仍只读", async () => {
+  const view = await app(1440);
+  await openManagement(view, "identity");
+  await view.waitFor("id:identity-index");
+  await view.press("id:identity-segment-groups");
+  await view.waitFor("label:打开权限组 超级管理员");
+  await view.press("label:打开权限组 超级管理员");
+  await view.waitFor("id:group-matrix");
+  // The built-in preset is still read-only as authority, but its roster is the
+  // editable part: the add/remove controls are present.
+  expect(view.shows("id:group-add-member")).toBe(true);
+  expect(view.shows("id:group-save")).toBe(false);
+
+  await view.press("id:group-add-member");
+  await view.waitFor("id:group-add-member-dialog");
+  await view.press("label:添加成员 陈墨");
+  await view.waitFor("text:2 位成员");
+  expect(view.texts()).toContain("陈墨");
+
+  await view.press("label:移除 陈墨");
+  await view.waitFor("id:group-remove-member-dialog");
+  await view.press("id:group-remove-member-dialog-confirm");
+  await view.waitFor("text:1 位成员");
+  expect(view.texts()).not.toContain("陈墨");
+});
+
+test("TUI: 权限组预设——创建时解释每个选择，选中后复制能力且不带成员", async () => {
+  const view = await app(1440);
+  await openManagement(view, "identity");
+  await view.waitFor("id:identity-index");
+  await view.press("id:identity-segment-groups");
+  await view.waitFor("label:打开权限组 超级管理员");
+  await view.press("id:groups-create");
+  await view.waitFor("id:group-create-dialog");
+  const dialog = view.texts().join("\n");
+  expect(dialog).toContain("从预设开始");
+  expect(dialog).toContain("超级管理员");
+  expect(dialog).toContain("租户管理员");
+  expect(dialog).toContain("部署级全权");
+  expect(dialog).toContain("本组织的日常管理");
+
+  await view.press("id:group-create-dialog >> label:租户管理员");
+  await view.type("id:group-create-name", "预设副本验收");
+  await view.press("id:group-create-submit");
+  await view.waitFor("id:group-head");
+  const created = view.texts().join("\n");
+  expect(created).toContain("预设副本验收");
+  expect(created).toContain("0 位成员");
+  expect(created).toContain("已授 9 项");
+});
+
+test("TUI: 英文与语言切换——身份界面双语，设置里的选择即时生效", async () => {
+  const view = await open("../../../App.tsx", {
+    width: 1440,
+    platform: "macos",
+    locale: "en-US",
+    localeSettings: { languages: ["en"] },
+    host: { params: { fixture: true } },
+  });
+  await view.press("id:books-settings");
+  await view.waitFor("id:settings-page");
+  await view.press("id:settings-section-general");
+  await view.waitFor("id:settings-chapters");
+  await view.press("id:books-chapter-identity");
+  await view.waitFor("id:identity-index");
+  // Built-in preset names and account kinds are English in this locale.
+  expect(view.texts()).toContain("Organization admin");
+  expect(view.texts()).toContain("User");
+  await view.press("id:accounts-create");
+  await view.waitFor("id:account-create-dialog");
+  const dialog = view.texts().join("\n");
+  expect(dialog).toContain("New account");
+  expect(dialog).toContain("Username");
+  expect(dialog).toContain("Service");
+  await view.keyboard.press("escape");
+
+  // Settings → Appearance: switching to 中文 updates the same surface at once.
+  await view.press("id:books-settings");
+  await view.waitFor("id:settings-page");
+  await view.press("id:settings-section-appearance");
+  await view.waitFor("id:settings-appearance");
+  expect(view.texts()).toContain("Language");
+  await view.press("label:中文");
+  await view.waitFor("text:语言");
+  expect(view.texts()).toContain("跟随系统");
+});
+
+test("TUI: 新建账号成功——临时密码只在这一面出现，关闭后不回读", async () => {
+  const view = await app(1440);
+  await openManagement(view, "identity");
+  await view.waitFor("id:identity-index");
+  await view.press("id:accounts-create");
+  await view.waitFor("id:account-create-dialog");
+  await view.type("id:account-create-username", "acceptance-human");
+  await view.press("id:account-create-submit");
+  await view.waitFor("text:账号已创建");
+  expect(view.texts()).toContain("临时密码（只显示这一次）");
+  const password = view.texts().find((text) => text.startsWith("Keel-"));
+  expect(password !== undefined).toBe(true);
+  await view.press("label:查看账号");
+  await view.waitFor("id:account-head");
+  expect(view.texts().join("\n")).not.toContain(password ?? "");
 });

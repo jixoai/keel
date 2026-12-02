@@ -57,6 +57,7 @@ import { restoreSoundPreferences } from "./src/data/sound";
 import { canShareResource, openSessionShare } from "./src/data/shares";
 import { applyPluginInventory, installPluginRuntime } from "./src/plugins";
 import { restoreAppearance } from "./src/ui/appearance";
+import { restoreLocale } from "./src/ui/locale";
 import { type IconName } from "./src/ui/icons";
 import {
   AlertDialog,
@@ -626,6 +627,15 @@ function App() {
     if (appearanceApplied) return;
     appearanceApplied = true;
     void restoreAppearance();
+  });
+  // … the interface language (system by default; the settings page writes the
+  // same preference). Restoring it before the first product render keeps the
+  // initial paint in the remembered language.
+  let localeApplied = false;
+  effect(() => {
+    if (localeApplied) return;
+    localeApplied = true;
+    void restoreLocale();
   });
   // … the system bar's sound preference (the same one the sound dialog writes)
   // and whether this host plays a sound at all.

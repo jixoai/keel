@@ -19,7 +19,6 @@ import {
   AccountsIndex,
   AccountsPage,
   AccountsWelcome,
-  CreateAccountDialog,
   preferredAccountId,
 } from "./accounts";
 import { GroupDialogs, GroupPage, GroupsIndex, GroupsPage, GroupsWelcome, preferredGroupId } from "./groups";
@@ -156,9 +155,8 @@ export function IdentityChapter() {
             </If>
           </Paper>
         </If>
-        {/* The chapter's dialogs live here, outside the two layouts: the index's
-            create actions must work before any object is open. */}
-        <CreateAccountDialog />
+        {/* The chapter's own dialogs. The account create dialog is mounted by
+            the books shell, so the Bot page opens the same form. */}
         <AccountConfirmations />
         <GroupDialogs />
       </If>

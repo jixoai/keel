@@ -12,6 +12,7 @@
 // page note, never 「未记录」 on every row. An account whose group memberships
 // could not be read shows "—", not "no groups".
 import { effect, signal, Text, View } from "nsh";
+import { t } from "nsh/i18n";
 import {
   AlertDialog,
   Avatar,
@@ -25,9 +26,11 @@ import {
   Input,
   ScrollArea,
   Select,
+  Tab,
   Table,
   TableBodyRow,
   TableHeaderRow,
+  Tabs,
   Td,
   Th,
   Tooltip,
@@ -76,6 +79,7 @@ import {
   touchStyle,
 } from "./common";
 import { BackToIndex } from "./shell";
+import { PersonaEditor } from "./persona-editor";
 
 type AccountSection = "overview" | "capabilities" | "groups" | "bots" | "security";
 
@@ -272,7 +276,7 @@ export function AccountsIndex() {
             icon="plus"
             label="新建账号"
             accessibilityLabel="新建账号"
-            onPress={() => createAccountDialog.set(true)}
+            onPress={() => openCreateAccount()}
             style={[{ alignSelf: "stretch" }, touchStyle()]}
           />
         </If>
@@ -313,7 +317,7 @@ export function AccountsPage() {
                 label="新建账号"
                 accessibilityLabel="新建账号"
                 disabled={busy()}
-                onPress={() => createAccountDialog.set(true)}
+                onPress={() => openCreateAccount()}
                 style={touchStyle()}
               />
             ) : undefined
@@ -420,7 +424,7 @@ export function AccountsPage() {
             title="还没有人加入这台部署"
             description="先建一个账号，再决定他能看到什么。也可以先建权限组，再往里加人。"
             primaryLabel={canManageAccounts() ? "新建账号" : undefined}
-            onPrimary={canManageAccounts() ? () => createAccountDialog.set(true) : undefined}
+            onPrimary={canManageAccounts() ? () => openCreateAccount() : undefined}
             secondaryLabel={canReadGroups() ? "先建权限组" : undefined}
             onSecondary={canReadGroups() ? () => store.openIdentitySection("groups") : undefined}
           />
@@ -1109,12 +1113,12 @@ function AccountGroups(props: { accountId: string }) {
                 accessibilityLabel={`打开权限组 ${groupDisplayName(group().name)}`}
                 onPress={() => store.openIdentityObject("groups", group().groupId)}
               />
-              <If when={canGrantMembership() && !group().builtin}>
+              <If when={canGrantMembership()}>
                 <Button
                   variant="ghost"
                   size="sm"
-                  label="移除"
-                  accessibilityLabel={`移除 ${groupDisplayName(group().name)}`}
+                  label={t("identity.group.members.remove")}
+                  accessibilityLabel={`${t("identity.group.members.remove")} ${groupDisplayName(group().name)}`}
                   onPress={() => removeGroupRequest.set({ accountId: props.accountId, groupId: group().groupId, name: groupDisplayName(group().name) })}
                   style={touchStyle()}
                 />
@@ -1250,29 +1254,51 @@ function AccountSecurity(props: { accountId: string; name: string; disabled: boo
 
 // ---- dialogs (module-level so a route change keeps them closed) -------------
 
+type AccountKind = "human" | "bot" | "service";
+
 const createAccountDialog = signal(false);
+const createAccountFixedKind = signal<AccountKind | null>(null);
 const addGroupDialog = signal(false);
 const removeGroupRequest = signal<{ accountId: string; groupId: string; name: string } | null>(null);
 const disableAccountRequest = signal<{ accountId: string; name: string } | null>(null);
 const resetPasswordRequest = signal<{ accountId: string; name: string } | null>(null);
 
-/** 新建账号: username, display name, kind, and — for a human — a generated
- * temporary password shown once. A Bot account takes no password (it signs in
- * with a Bot-bound key). */
+/** Open the one account dialog. `kind` fixes the type and hides the tabs; the
+ * Bot chapter uses it to create a 精灵 without forking the form. */
+export function openCreateAccount(kind?: AccountKind) {
+  createAccountFixedKind.set(kind ?? null);
+  createAccountDialog.set(true);
+}
+
+/** 新建账号: one form for 用户 / 精灵 / 服务. A human gets a generated temporary
+ * password shown once. 精灵 also stores a persona (Role + Profile) after the
+ * account is created; 服务 has no profile. Neither key-based kind takes a
+ * password. */
 export function CreateAccountDialog() {
   const username = signal("");
   const displayName = signal("");
-  const kind = signal<"human" | "bot" | "service">("human");
+  const kind = signal<AccountKind>("human");
   const password = signal("");
+  const personaName = signal("");
+  const persona = signal("");
   const busy = signal(false);
   const error = signal<string | null>(null);
-  const created = signal<{ name: string; password: string; bot: boolean; accountId: string } | null>(null);
+  const created = signal<{
+    name: string;
+    kind: AccountKind;
+    password: string;
+    accountId: string;
+    personaError: string | null;
+  } | null>(null);
+  const fixedKind = () => createAccountFixedKind();
   const open = () => createAccountDialog();
   const reset = () => {
     username.set("");
     displayName.set("");
-    kind.set("human");
+    kind.set(fixedKind() ?? "human");
     password.set(temporaryPassword());
+    personaName.set("");
+    persona.set("");
     busy.set(false);
     error.set(null);
     created.set(null);
@@ -1290,11 +1316,15 @@ export function CreateAccountDialog() {
     if (busy()) return;
     error.set(null);
     if (!username().trim()) {
-      error.set("请填写用户名。");
+      error.set(t("identity.account.create.error.usernameRequired"));
       return;
     }
-    if (kind() === "human" && password().length < 12) {
-      error.set("人账号的密码至少要 8 个字符。");
+    if (kind() === "human" && password().length < 8) {
+      error.set(t("identity.account.create.error.passwordLength"));
+      return;
+    }
+    if (kind() === "bot" && !persona().trim()) {
+      error.set(t("identity.account.create.error.personaRequired"));
       return;
     }
     busy.set(true);
@@ -1304,12 +1334,32 @@ export function CreateAccountDialog() {
       kind: kind(),
       ...(kind() === "human" ? { password: password() } : {}),
     });
-    busy.set(false);
     if (!account) {
-      error.set(identityAccess.accountActionError() ?? "创建失败。");
+      busy.set(false);
+      error.set(identityAccess.accountActionError() ?? t("identity.account.create.error.generic"));
       return;
     }
-    created.set({ name: account.displayName || account.username, password: password(), bot: account.kind === "bot", accountId: account.accountId });
+    let personaError: string | null = null;
+    if (kind() === "bot") {
+      const outcome = await identityAccess.createRoleAndProfile(account.accountId, {
+        name: personaName().trim() || displayName().trim() || account.username,
+        instruction: persona().trim(),
+      });
+      if (!outcome.ok) {
+        personaError =
+          outcome.step === "role"
+            ? `账号已创建，但人设没有保存：${outcome.message}`
+            : `账号与人设已创建，但身份档案没有绑定：${outcome.message}`;
+      }
+    }
+    busy.set(false);
+    created.set({
+      name: account.displayName || account.username,
+      kind: kind(),
+      password: password(),
+      accountId: account.accountId,
+      personaError,
+    });
   };
   return (
     <Dialog
@@ -1318,15 +1368,15 @@ export function CreateAccountDialog() {
       onOpenChange={(event) => {
         if (!event.open) close();
       }}
-      title={created() ? "账号已创建" : "新建账号"}
-      description={created() ? "把凭据通过安全渠道交给对方。" : "账号是权限主体；能力来自加入的权限组。"}
+      title={created() ? t("identity.account.create.successTitle") : t("identity.account.create.title")}
+      description={created() ? t("identity.account.create.successDescription") : t("identity.account.create.description")}
       footer={
         created() ? (
           <>
-            <Button variant="outline" label="关闭" accessibilityLabel="关闭新建账号" onPress={close} style={touchStyle()} />
+            <Button variant="outline" label={t("common.close")} accessibilityLabel={t("common.close")} onPress={close} style={touchStyle()} />
             <Button
-              label="查看账号"
-              accessibilityLabel="查看新建的账号"
+              label={t("identity.account.create.view")}
+              accessibilityLabel={t("identity.account.create.view")}
               onPress={() => {
                 const accountId = created()?.accountId ?? "";
                 close();
@@ -1337,13 +1387,18 @@ export function CreateAccountDialog() {
           </>
         ) : (
           <>
-            <Button variant="ghost" label="取消" accessibilityLabel="取消新建账号" onPress={close} style={touchStyle()} />
+            <Button variant="ghost" label={t("common.cancel")} accessibilityLabel={t("common.cancel")} onPress={close} style={touchStyle()} />
             <Button
               testID="account-create-submit"
-              label={busy() ? "创建中…" : "创建账号"}
-              accessibilityLabel="创建账号"
+              label={busy() ? t("identity.account.create.creating") : t("identity.account.create.submit")}
+              accessibilityLabel={t("identity.account.create.submit")}
               loading={busy()}
-              disabled={busy() || !username().trim()}
+              disabled={
+                busy() ||
+                !username().trim() ||
+                (kind() === "human" && password().length < 8) ||
+                (kind() === "bot" && !persona().trim())
+              }
               onPress={() => void submit()}
               style={touchStyle()}
             />
@@ -1351,16 +1406,13 @@ export function CreateAccountDialog() {
         )
       }
     >
-      <If when={created() !== null} else={<CreateAccountForm username={username} displayName={displayName} kind={kind} password={password} error={error} />}>
+      <If when={created() !== null} else={<CreateAccountForm username={username} displayName={displayName} kind={kind} fixedKind={fixedKind} password={password} personaName={personaName} persona={persona} error={error} />}>
         <View style={{ flexDirection: "column", gap: space.md }}>
-          <Text style={{ fontSize: typeScale.base, color: color.foreground }}>{created()?.name} 已创建。</Text>
-          <If when={!!created()?.bot}>
-            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-              Bot 账号用密钥登录；Bot 本身在「员工」章创建。
-            </Text>
-          </If>
-          <If when={!created()?.bot}>
-            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>临时密码（只显示这一次）</Text>
+          <Text style={{ fontSize: typeScale.base, color: color.foreground }}>
+            {t("identity.account.create.successBody", { name: created()?.name ?? "" })}
+          </Text>
+          <If when={created()?.kind === "human"}>
+            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.account.create.tempPassword")}</Text>
             <View
               style={{
                 padding: space.md,
@@ -1374,9 +1426,16 @@ export function CreateAccountDialog() {
                 {created()?.password ?? ""}
               </Text>
             </View>
-            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-              需要更换时，由有「重置账号密码」能力的人在这个账号的安全页重置。
-            </Text>
+            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.account.create.tempPasswordNote")}</Text>
+          </If>
+          <If when={created()?.kind === "bot" || created()?.kind === "service"}>
+            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.account.create.keyNote")}</Text>
+          </If>
+          <If when={created()?.kind === "service"}>
+            <StateNote tone="warning" icon="alert" text={t("identity.account.create.serviceKeyGap")} />
+          </If>
+          <If when={created()?.personaError !== null}>
+            <StateNote tone="danger" icon="alert" text={created()?.personaError ?? ""} />
           </If>
         </View>
       </If>
@@ -1387,57 +1446,74 @@ export function CreateAccountDialog() {
 function CreateAccountForm(props: {
   username: { (): string; set: (value: string) => void };
   displayName: { (): string; set: (value: string) => void };
-  kind: { (): "human" | "bot" | "service"; set: (value: "human" | "bot" | "service") => void };
+  kind: { (): AccountKind; set: (value: AccountKind) => void };
+  fixedKind: { (): AccountKind | null };
   password: { (): string; set: (value: string) => void };
+  personaName: { (): string; set: (value: string) => void };
+  persona: { (): string; set: (value: string) => void };
   error: { (): string | null };
 }) {
+  const fixed = () => props.fixedKind() !== null;
   return (
     <View style={{ flexDirection: "column", gap: space.md }}>
-      <Field label="用户名" required hint="登录名；创建后不改。">
+      <If when={fixed()}>
+        <StateNote tone="info" icon="info" text={t("identity.account.create.fixedSprite")} />
+      </If>
+      <If when={!fixed()}>
+        <Tabs testID="account-create-kind" accessibilityLabel={t("identity.account.create.kind")}>
+          <Tab
+            testID="account-create-kind-human"
+            label={t("identity.kind.human")}
+            selected={props.kind() === "human"}
+            onPress={() => props.kind.set("human")}
+          />
+          <Tab
+            testID="account-create-kind-bot"
+            label={t("identity.kind.bot")}
+            selected={props.kind() === "bot"}
+            onPress={() => props.kind.set("bot")}
+          />
+          <Tab
+            testID="account-create-kind-service"
+            label={t("identity.kind.service")}
+            selected={props.kind() === "service"}
+            onPress={() => props.kind.set("service")}
+          />
+        </Tabs>
+      </If>
+      <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
+        {t("identity.account.create.kindHint")}
+      </Text>
+      <Field label={t("identity.account.create.username")} required hint={t("identity.account.create.usernameHint")}>
         <Input
           testID="account-create-username"
           value={props.username()}
           onChange={(value) => props.username.set(value)}
-          placeholder="例如 zhangsan"
-          accessibilityLabel="用户名"
+          placeholder={t("identity.account.create.usernamePlaceholder")}
+          accessibilityLabel={t("identity.account.create.username")}
           size="field"
           height={fieldHeightProp()}
         />
       </Field>
-      <Field label="显示名" hint="列表与记录里显示的名字。">
+      <Field label={t("identity.account.create.displayName")} hint={t("identity.account.create.displayNameHint")}>
         <Input
           testID="account-create-name"
           value={props.displayName()}
           onChange={(value) => props.displayName.set(value)}
-          placeholder="例如 张三"
-          accessibilityLabel="显示名"
+          placeholder={t("identity.account.create.displayNamePlaceholder")}
+          accessibilityLabel={t("identity.account.create.displayName")}
           size="field"
-          height={fieldHeightProp()}
-        />
-      </Field>
-      <Field label="类型" hint="人账号用密码登录；Bot/服务账号用密钥登录。">
-        <Select
-          testID="account-create-kind"
-          size="field"
-          items={[
-            { value: "human", title: "人" },
-            { value: "bot", title: "Bot" },
-            { value: "service", title: "服务" },
-          ]}
-          value={props.kind()}
-          onChange={(value) => props.kind.set((value as "human" | "bot" | "service") ?? "human")}
-          accessibilityLabel="账号类型"
           height={fieldHeightProp()}
         />
       </Field>
       <If when={props.kind() === "human"}>
-        <Field label="临时密码" hint="至少 8 个字符；创建后只显示一次。">
+        <Field label={t("identity.account.create.password")} hint={t("identity.account.create.passwordHint")}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
             <Input
               testID="account-create-password"
               value={props.password()}
               onChange={(value) => props.password.set(value)}
-              accessibilityLabel="临时密码"
+              accessibilityLabel={t("identity.account.create.password")}
               size="field"
               height={fieldHeightProp()}
               style={{ flex: 1 }}
@@ -1445,12 +1521,33 @@ function CreateAccountForm(props: {
             <Button
               variant="outline"
               size="field"
-              label="换一个"
-              accessibilityLabel="换一个临时密码"
+              label={t("identity.account.create.regenerate")}
+              accessibilityLabel={t("identity.account.create.regenerate")}
               onPress={() => props.password.set(temporaryPassword())}
               style={touchStyle()}
             />
           </View>
+        </Field>
+      </If>
+      <If when={props.kind() === "bot"}>
+        <Field label={t("identity.account.create.personaName")} hint={t("identity.account.create.personaNameHint")}>
+          <Input
+            testID="account-create-persona-name"
+            value={props.personaName()}
+            onChange={(value) => props.personaName.set(value)}
+            placeholder={props.displayName() || props.username()}
+            accessibilityLabel={t("identity.account.create.personaName")}
+            size="field"
+            height={fieldHeightProp()}
+          />
+        </Field>
+        <Field label={t("identity.account.create.persona")} hint={t("identity.account.create.personaHint")} required>
+          <PersonaEditor
+            value={props.persona}
+            onChange={props.persona.set}
+            placeholder={t("identity.account.create.personaPlaceholder")}
+            testID="account-create-persona"
+          />
         </Field>
       </If>
       <If when={props.error() !== null}>
@@ -1705,7 +1802,7 @@ export function AccountsWelcome() {
           : "左侧是这台部署的账号；点一行在右侧查看它的能力来源与安全操作。"
       }
       primaryLabel={canManageAccounts() ? "新建账号" : undefined}
-      onPrimary={canManageAccounts() ? () => createAccountDialog.set(true) : undefined}
+      onPrimary={canManageAccounts() ? () => openCreateAccount() : undefined}
       secondaryLabel={empty() && canReadGroups() ? "先建权限组" : undefined}
       onSecondary={empty() && canReadGroups() ? () => store.openIdentitySection("groups") : undefined}
     />

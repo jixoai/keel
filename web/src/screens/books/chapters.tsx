@@ -13,6 +13,7 @@ import { canAny } from "../../data/permissions";
 import { PagePermission, PageUnavailable, touchStyle } from "./common";
 import { Paper } from "./shell";
 import { IdentityChapter } from "./identity";
+import { CreateAccountDialog } from "./accounts";
 import { RecordsChapter } from "./records";
 import { BotsChapter } from "./bots";
 import { TeamsChapter } from "./teams";
@@ -34,6 +35,9 @@ export function BooksChapterRoute() {
       <If when={route() === "identity"} else={<NotIdentity />}>
         <IdentityChapter />
       </If>
+      {/* The account dialog belongs to the books shell, not one chapter: the
+          Bot index opens the same form in fixed 精灵 mode. */}
+      <CreateAccountDialog />
     </View>
   );
 }

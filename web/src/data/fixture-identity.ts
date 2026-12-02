@@ -480,14 +480,14 @@ export class FixtureIdentity implements IdentityApi {
 
   private readonly groups: FixtureGroup[] = [
     {
-      summary: { groupId: id("group-super"), name: "超级管理员", builtin: true, updatedAt: daysAgoIso(21) },
+      summary: { groupId: id("group-super"), name: "超级管理员", builtin: true, description: "部署级全权：跨组织管理全部账号、员工与设置。", updatedAt: daysAgoIso(21) },
       members: [{ accountId: id("wangqiang") }],
       // The built-in super-admin group is the whole catalogue at 全部 (the
       // server seeds it that way): a short list here would understate it.
       grants: CAPABILITIES.map((capability) => grant(capability.key, "all")),
     },
     {
-      summary: { groupId: id("group-tenant-admin"), name: "租户管理员", builtin: true, updatedAt: daysAgoIso(6) },
+      summary: { groupId: id("group-tenant-admin"), name: "租户管理员", builtin: true, description: "本组织的日常管理：账号、权限组、员工与模型。", updatedAt: daysAgoIso(6) },
       members: [{ accountId: id("lina") }, { accountId: id("xuning") }, { accountId: id("zhaoym") }],
       grants: [
         grant("account.read", "tenant"),
@@ -523,7 +523,7 @@ export class FixtureIdentity implements IdentityApi {
       ],
     },
     {
-      summary: { groupId: id("group-bot-ops"), name: "Bot 运营", builtin: false, updatedAt: daysAgoIso(2) },
+      summary: { groupId: id("group-bot-ops"), name: "Bot 运营", builtin: false, description: "运行与编排员工：创建、调用 Bot，开团队、接任务，不改账号与权限。", updatedAt: daysAgoIso(2) },
       members: [
         { accountId: id("lina") },
         { accountId: id("butler") },
@@ -541,7 +541,7 @@ export class FixtureIdentity implements IdentityApi {
       ],
     },
     {
-      summary: { groupId: id("group-auditor"), name: "审计员", builtin: true, updatedAt: daysAgoIso(10) },
+      summary: { groupId: id("group-auditor"), name: "审计员", builtin: true, description: "只读合规：审计记录与账号/权限目录，不做修改。", updatedAt: daysAgoIso(10) },
       members: [{ accountId: id("zhaoym") }, { accountId: id("wangqiang") }],
       grants: [
         grant("audit.read", "tenant"),
@@ -973,7 +973,6 @@ export class FixtureIdentity implements IdentityApi {
   async addAccountGroup(accountId: string, groupId: string): Promise<void> {
     const group = this.groups.find((row) => row.summary.groupId === groupId);
     if (!group) throw new KeelApiError(404, "没有找到这个权限组。");
-    if (group.summary.builtin) throw new KeelApiError(403, "这是内置组，不能直接修改。");
     if (!group.members.some((member) => member.accountId === accountId)) {
       group.members.push({ accountId, addedBy: CURRENT_ACCOUNT.accountId, createdAt: nowIso() });
       group.summary.updatedAt = nowIso();
@@ -983,7 +982,6 @@ export class FixtureIdentity implements IdentityApi {
   async removeAccountGroup(accountId: string, groupId: string): Promise<void> {
     const group = this.groups.find((row) => row.summary.groupId === groupId);
     if (!group) throw new KeelApiError(404, "没有找到这个权限组。");
-    if (group.summary.builtin) throw new KeelApiError(403, "这是内置组，不能直接修改。");
     group.members = group.members.filter((member) => member.accountId !== accountId);
     group.summary.updatedAt = nowIso();
   }
@@ -1022,7 +1020,8 @@ export class FixtureIdentity implements IdentityApi {
   async addPermissionGroupMember(groupId: string, accountId: string): Promise<void> {
     const group = this.groups.find((row) => row.summary.groupId === groupId);
     if (!group) throw new KeelApiError(404, "没有找到这个权限组。");
-    if (group.summary.builtin) throw new KeelApiError(403, "这是内置组，不能直接修改。");
+    // Membership is editable on built-in groups too: the preset is the grant
+    // list, not the roster.
     if (!group.members.some((member) => member.accountId === accountId)) {
       group.members.push({ accountId, addedBy: CURRENT_ACCOUNT.accountId, createdAt: nowIso() });
       group.summary.updatedAt = nowIso();
@@ -1032,7 +1031,6 @@ export class FixtureIdentity implements IdentityApi {
   async removePermissionGroupMember(groupId: string, accountId: string): Promise<void> {
     const group = this.groups.find((row) => row.summary.groupId === groupId);
     if (!group) throw new KeelApiError(404, "没有找到这个权限组。");
-    if (group.summary.builtin) throw new KeelApiError(403, "这是内置组，不能直接修改。");
     group.members = group.members.filter((member) => member.accountId !== accountId);
     group.summary.updatedAt = nowIso();
   }
@@ -1153,6 +1151,30 @@ export class FixtureIdentity implements IdentityApi {
     return pageOf(this.roles.map((role) => ({ ...role })), limit);
   }
 
+  async createRole(input: { name: string; instruction: string }): Promise<RoleView> {
+    const role: RoleView = {
+      roleId: id(`role-created-${this.roles.length}`),
+      name: input.name.trim(),
+      instruction: input.instruction,
+    };
+    this.roles.push(role);
+    return { ...role };
+  }
+
+  async createProfile(input: { accountId: string; roleId: string }): Promise<ProfileView> {
+    const account = this.accounts.find((row) => row.accountId === input.accountId);
+    if (!account) throw new KeelApiError(400, "这个账号不存在。");
+    const role = this.roles.find((row) => row.roleId === input.roleId);
+    if (!role) throw new KeelApiError(400, "这个人设不存在。");
+    const profile: ProfileView = {
+      profileId: id(`profile-created-${this.profiles.length}`),
+      accountId: input.accountId,
+      roleId: input.roleId,
+    };
+    this.profiles.push(profile);
+    return { ...profile };
+  }
+
   // ---- bots ----------------------------------------------------------------
 
   async listBots(limit = 100, includeArchived = false): Promise<IdentityPage<BotView>> {
@@ -1167,7 +1189,37 @@ export class FixtureIdentity implements IdentityApi {
   }
 
   async createBot(input: CreateBotInput): Promise<BotView> {
-    const profile = this.profiles.find((entry) => entry.profileId === input.profileId);
+    let profile = this.profiles.find((entry) => entry.profileId === input.profileId);
+    if (input.account && input.persona) {
+      const username = input.account.username.trim();
+      if (!username) throw new KeelApiError(400, "请填写用户名。");
+      if (this.accounts.some((row) => row.username.toLowerCase() === username.toLowerCase())) {
+        throw new KeelApiError(409, "这个用户名已被占用，请换一个。", [], undefined, "username_taken");
+      }
+      const createdAccount = account(
+        `account-${username}`,
+        username,
+        input.account.displayName?.trim() || input.name.trim(),
+        "bot",
+        { createdDaysAgo: 0 },
+      );
+      createdAccount.createdAt = nowIso();
+      createdAccount.updatedAt = nowIso();
+      this.accounts.unshift(createdAccount);
+      const role: RoleView = {
+        roleId: id(`role-created-${this.roles.length}`),
+        name: input.persona.name?.trim() || input.name.trim(),
+        instruction: input.persona.instruction,
+      };
+      this.roles.push(role);
+      const createdProfile: ProfileView = {
+        profileId: id(`profile-created-${this.profiles.length}`),
+        accountId: createdAccount.accountId,
+        roleId: role.roleId,
+      };
+      this.profiles.push(createdProfile);
+      profile = createdProfile;
+    }
     if (!profile) throw new KeelApiError(400, "这个身份档案不存在。");
     if (this.bots.some((entry) => entry.name === input.name && !entry.archived)) {
       throw new KeelApiError(409, "已经有一个同名 Bot 了，换一个名字。");

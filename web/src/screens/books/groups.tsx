@@ -9,6 +9,7 @@
 // the server writes the record. Nothing here is a second truth: the draft is a
 // comparison against the last server answer, and a save re-reads the group.
 import { effect, signal, Text, View } from "nsh";
+import { t } from "nsh/i18n";
 import {
   AlertDialog,
   Avatar,
@@ -57,6 +58,7 @@ import {
 } from "../../data/permission-catalog";
 import {
   groupDisplayName,
+  groupPresetDescription,
   isSuperAdminGroup,
   type PermissionGroupDetail,
   type PermissionGroupSummary,
@@ -74,6 +76,7 @@ import {
   SheetHead,
   StateNote,
   ScopeStamp,
+  accountKindLabel,
   fieldHeightProp,
   formatWhen,
   isMobile,
@@ -473,6 +476,18 @@ export function GroupPage(props: { groupId: string; showBack: boolean }) {
         </If>
         <If when={detail() !== null && identityAccess.groupDetailError() === null}>
           <GroupHead groupId={id()} editable={editable()} builtin={builtin()} />
+          <If when={builtin()}>
+            <Text
+              testID="group-preset-description"
+              style={{
+                fontSize: typeScale.sm,
+                lineHeight: Math.round(typeScale.sm * lineHeight.normal),
+                color: color.mutedForeground,
+              }}
+            >
+              {groupPresetDescription(detail()?.group.name, detail()?.group.description)}
+            </Text>
+          </If>
           <If when={savedNotice() !== null}>
             <StateNote tone="success" icon="check" text={savedNotice() ?? ""} testID="group-saved-notice">
               <View style={{ flexDirection: "row", gap: space.sm, flexWrap: "wrap", paddingTop: space.xs }}>
@@ -502,7 +517,7 @@ export function GroupPage(props: { groupId: string; showBack: boolean }) {
             <StateNote
               tone="info"
               icon="lock"
-              text="这是内置组，不能直接修改。可以「另存为副本」再调整；副本从这些能力开始，成员另加。"
+              text={t("identity.group.builtinReadonly")}
             />
           </If>
           <If when={!builtin() && !canManageGroups()}>
@@ -1219,23 +1234,24 @@ function LedgerSheet() {
   );
 }
 
-/** 成员: the roster with the account names the index already read. */
+/** 成员: the roster with the account names the index already read. Membership
+ * is the editable part of a built-in group, so `builtin` does not disable it. */
 function GroupMembers(props: { groupId: string; builtin: boolean }) {
   const detail = () => identityAccess.groupDetail();
   const members = () => detail()?.members ?? [];
   const rowOf = (accountId: string) => identityAccess.accounts().find((account) => account.accountId === accountId);
-  const editable = () => canGrantMembership() && !props.builtin;
+  const editable = () => canGrantMembership();
   return (
     <View testID="group-members" style={{ flexDirection: "column", gap: space.md }}>
       <BandHead
         num="04 / 03"
-        title="成员"
+        title={t("identity.group.members.title")}
         right={
           <If
             when={editable()}
             else={
               <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-                {props.builtin ? "内置组只读" : "缺「授予账号权限」能力"}
+                {t("identity.group.members.readonly")}
               </Text>
             }
           >
@@ -1244,8 +1260,8 @@ function GroupMembers(props: { groupId: string; builtin: boolean }) {
               variant="outline"
               size="sm"
               icon="user-plus"
-              label="添加成员"
-              accessibilityLabel="添加成员"
+              label={t("identity.group.members.add")}
+              accessibilityLabel={t("identity.group.members.add")}
               onPress={() => addMemberDialog.set(true)}
               style={touchStyle()}
             />
@@ -1253,14 +1269,17 @@ function GroupMembers(props: { groupId: string; builtin: boolean }) {
         }
       />
       <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-        {members().length} 位成员 · 成员的能力是它所有组的并集
+        {t("identity.group.members.summary", { count: members().length })}
       </Text>
+      <If when={editable() && props.builtin}>
+        <StateNote tone="info" icon="info" text={t("identity.group.membersEditable")} />
+      </If>
       <If when={members().length === 0}>
         <PageEmpty
           icon="users"
-          title="这个组还没有成员"
-          description="加人之后，组里的能力才会作用到对方的下一次操作。"
-          primaryLabel={editable() ? "添加成员" : undefined}
+          title={t("identity.group.members.emptyTitle")}
+          description={t("identity.group.members.emptyDescription")}
+          primaryLabel={editable() ? t("identity.group.members.add") : undefined}
           onPrimary={editable() ? () => addMemberDialog.set(true) : undefined}
         />
       </If>
@@ -1277,7 +1296,7 @@ function GroupMembers(props: { groupId: string; builtin: boolean }) {
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={{ fontSize: typeScale.base, color: color.foreground }}>{name}</Text>
                 <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-                  {account ? `${account.username} · ${account.kind === "bot" ? "Bot" : account.kind === "service" ? "服务" : "人"}` : "账号未在索引里读到"}
+                  {account ? `${account.username} · ${accountKindLabel(account.kind)}` : "账号未在索引里读到"}
                   {member().createdAt ? ` · 加入于 ${formatWhen(member().createdAt)}` : ""}
                 </Text>
               </View>
@@ -1285,8 +1304,8 @@ function GroupMembers(props: { groupId: string; builtin: boolean }) {
                 <Button
                   variant="ghost"
                   size="sm"
-                  label="移除"
-                  accessibilityLabel={`移除成员 ${name}`}
+                  label={t("identity.group.members.remove")}
+                  accessibilityLabel={`${t("identity.group.members.remove")} ${name}`}
                   onPress={() => removeMemberRequest.set({ groupId: props.groupId, accountId: member().accountId, name })}
                   style={touchStyle()}
                 />
@@ -1322,7 +1341,7 @@ function AddMemberDialog(props: { groupId: string }) {
     const ok = await identityAccess.addGroupMember(props.groupId, accountId);
     busy.set(null);
     if (ok) close();
-    else error.set(identityAccess.groupActionError() ?? "添加失败。");
+    else error.set(identityAccess.groupActionError() ?? t("identity.group.members.addFailed"));
   };
   return (
     <Dialog
@@ -1331,28 +1350,28 @@ function AddMemberDialog(props: { groupId: string }) {
       onOpenChange={(event) => {
         if (!event.open) close();
       }}
-      title="添加成员"
-      description="候选行显示对方已在的组，避免重复授权。"
-      footer={<Button variant="ghost" label="关闭" accessibilityLabel="关闭添加成员" onPress={close} style={touchStyle()} />}
+      title={t("identity.group.members.addDialogTitle")}
+      description={t("identity.group.members.addDialogDescription")}
+      footer={<Button variant="ghost" label={t("common.close")} accessibilityLabel={t("common.close")} onPress={close} style={touchStyle()} />}
     >
       <Input
         testID="group-add-member-search"
         value={query()}
         onChange={(value) => query.set(value)}
-        placeholder="搜索名字或用户名"
-        accessibilityLabel="搜索成员"
+        placeholder={t("identity.group.members.search")}
+        accessibilityLabel={t("identity.group.members.search")}
         size="field"
         height={fieldHeightProp()}
       />
       <If when={rows().length === 0}>
-        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>没有可添加的人。换个名字，或先建账号。</Text>
+        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.group.members.none")}</Text>
       </If>
       <ScrollArea maxHeight={320} style={{ flexDirection: "column" }}>
         <Each of={rows()} key={(account) => account.accountId}>
           {(account) => (
             <PressRow
               testID={`group-add-member-${account().accountId}`}
-              accessibilityLabel={`添加成员 ${account().displayName}`}
+              accessibilityLabel={`${t("identity.group.members.add")} ${account().displayName}`}
               onPress={() => void add(account().accountId)}
               disabled={busy() !== null}
             >
@@ -1362,11 +1381,13 @@ function AddMemberDialog(props: { groupId: string }) {
                   {account().displayName || account().username}
                 </Text>
                 <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-                  {account().username} · {account().kind === "bot" ? "Bot" : account().kind === "service" ? "服务" : "人"}
+                  {account().username} · {accountKindLabel(account().kind)}
                 </Text>
               </View>
               <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-                {busy() === account().accountId ? "添加中…" : "添加"}
+                {busy() === account().accountId
+                  ? t("identity.group.members.adding")
+                  : t("identity.group.members.addingAction")}
               </Text>
             </PressRow>
           )}
@@ -1379,24 +1400,34 @@ function AddMemberDialog(props: { groupId: string }) {
   );
 }
 
-/** 新建权限组 / 另存为副本 — the two create paths. */
+/** 新建权限组 / 另存为副本 — the two create paths. A preset is copied through
+ * the existing grant writes: the new group starts with the preset's grants and
+ * no members. */
 function CreateGroupDialog() {
   const name = signal("");
+  const presetId = signal<string | null>(null);
   const busy = signal(false);
   const error = signal<string | null>(null);
   const close = () => createGroupDialog.set(false);
+  const presets = () => identityAccess.groups().filter((group) => group.builtin);
+  const descriptionOf = (group: PermissionGroupSummary) =>
+    groupPresetDescription(group.name, group.description);
   const submit = async () => {
     if (!name().trim() || busy()) return;
     busy.set(true);
     error.set(null);
-    const group = await identityAccess.createGroup(name().trim());
+    const source = presetId() ? identityAccess.groupDetailOf(presetId() ?? "") : undefined;
+    const group = source
+      ? await identityAccess.copyGroupAs(source, name().trim())
+      : await identityAccess.createGroup(name().trim());
     busy.set(false);
     if (group) {
       close();
       name.set("");
+      presetId.set(null);
       store.openIdentityObject("groups", group.groupId);
     } else {
-      error.set(identityAccess.groupActionError() ?? "创建失败。");
+      error.set(identityAccess.groupActionError() ?? t("identity.group.create.failed"));
     }
   };
   return (
@@ -1406,15 +1437,15 @@ function CreateGroupDialog() {
       onOpenChange={(event) => {
         if (!event.open) close();
       }}
-      title="新建权限组"
-      description="先建一个空组，再选能力、加成员。"
+      title={t("identity.group.create.title")}
+      description={t("identity.group.create.description")}
       footer={
         <>
-          <Button variant="ghost" label="取消" accessibilityLabel="取消新建权限组" onPress={close} style={touchStyle()} />
+          <Button variant="ghost" label={t("common.cancel")} accessibilityLabel={t("common.cancel")} onPress={close} style={touchStyle()} />
           <Button
             testID="group-create-submit"
-            label={busy() ? "创建中…" : "创建"}
-            accessibilityLabel="创建权限组"
+            label={busy() ? t("identity.group.create.creating") : t("identity.group.create.submit")}
+            accessibilityLabel={t("identity.group.create.submit")}
             loading={busy()}
             disabled={busy() || !name().trim()}
             onPress={() => void submit()}
@@ -1423,16 +1454,58 @@ function CreateGroupDialog() {
         </>
       }
     >
-      <Field label="名称" required>
+      <Field label={t("identity.group.create.name")} required>
         <Input
           testID="group-create-name"
           value={name()}
           onChange={(value) => name.set(value)}
-          placeholder="例如 客服组"
-          accessibilityLabel="权限组名称"
+          placeholder={t("identity.group.create.namePlaceholder")}
+          accessibilityLabel={t("identity.group.create.name")}
           size="field"
           height={fieldHeightProp()}
         />
+      </Field>
+      <Field label={t("identity.group.presets.title")} hint={t("identity.group.presets.copyNote")}>
+        <ScrollArea maxHeight={260} style={{ flexDirection: "column" }}>
+          <View style={{ flexDirection: "column", gap: space.xs }}>
+            <PressRow
+              testID="group-create-preset-blank"
+              accessibilityLabel={t("identity.group.presets.blank")}
+              selected={presetId() === null}
+              onPress={() => presetId.set(null)}
+              style={{ borderBottomWidth: 0, borderRadius: radius.sm }}
+            >
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={{ fontSize: typeScale.base, color: color.foreground }}>{t("identity.group.presets.blank")}</Text>
+                <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
+                  {t("identity.group.presets.blankDescription")}
+                </Text>
+              </View>
+            </PressRow>
+            <Each of={presets()} key={(group) => group.groupId}>
+              {(group) => (
+                <PressRow
+                  testID={`group-create-preset-${group().groupId}`}
+                  accessibilityLabel={groupDisplayName(group().name)}
+                  selected={presetId() === group().groupId}
+                  onPress={() => presetId.set(group().groupId)}
+                  style={{ borderBottomWidth: 0, borderRadius: radius.sm }}
+                >
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+                      <Text style={{ fontSize: typeScale.base, color: color.foreground }}>{groupDisplayName(group().name)}</Text>
+                      <Badge variant="outline" label={t("identity.group.presets.builtinTag")} />
+                    </View>
+                    <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{descriptionOf(group())}</Text>
+                    <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
+                      {t("identity.group.presets.grantCount", { count: group().grantCount ?? 0 })}
+                    </Text>
+                  </View>
+                </PressRow>
+              )}
+            </Each>
+          </View>
+        </ScrollArea>
       </Field>
       <If when={error() !== null}>
         <StateNote tone="danger" icon="alert" text={error() ?? ""} />
@@ -1522,10 +1595,10 @@ export function GroupDialogs() {
       <AlertDialog
         testID="group-remove-member-dialog"
         open={remove() !== null}
-        title="移出这个成员？"
-        description={`移除后 ${remove()?.name ?? ""} 仍保留其他组与直接授权带来的能力。`}
-        confirmLabel="移出"
-        cancelLabel="取消"
+        title={t("identity.group.members.removeTitle")}
+        description={t("identity.group.members.removeDescription", { name: remove()?.name ?? "" })}
+        confirmLabel={t("identity.group.members.removeConfirm")}
+        cancelLabel={t("common.cancel")}
         destructive
         onConfirm={() => {
           const request = remove();

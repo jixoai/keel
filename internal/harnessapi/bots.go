@@ -182,15 +182,29 @@ func (s *Server) setBotSharedCounts(ctx context.Context, tenantID uuid.UUID, vie
 	}
 }
 
+type botAccountRequest struct {
+	Username    string `json:"username"`
+	DisplayName string `json:"displayName"`
+}
+
+type botPersonaRequest struct {
+	Name        string `json:"name"`
+	Instruction string `json:"instruction"`
+}
+
 type botWriteRequest struct {
-	BotID            string            `json:"botId"`
-	Name             string            `json:"name"`
-	ProfileID        string            `json:"profileId"`
-	ModelKind        string            `json:"modelKind"`
-	DefaultModel     *botteam.ModelRef `json:"defaultModel"`
-	Harness          *botteam.Harness  `json:"harness"`
-	Archived         *bool             `json:"archived"`
-	ExpectedArchived *bool             `json:"expectedArchived"`
+	BotID            string             `json:"botId"`
+	Name             string             `json:"name"`
+	ProfileID        string             `json:"profileId"`
+	ModelKind        string             `json:"modelKind"`
+	DefaultModel     *botteam.ModelRef  `json:"defaultModel"`
+	Harness          *botteam.Harness   `json:"harness"`
+	Archived         *bool              `json:"archived"`
+	ExpectedArchived *bool              `json:"expectedArchived"`
+	// Account and Persona are create-only: they make the Bot's identity in the
+	// same request instead of requiring a pre-existing Profile.
+	Account *botAccountRequest `json:"account"`
+	Persona *botPersonaRequest `json:"persona"`
 }
 
 // botRecordFrom validates a create/update request into a store record.
@@ -274,8 +288,26 @@ func (s *Server) createBot(w http.ResponseWriter, r *http.Request) {
 		writeIdentityError(w, http.StatusBadRequest, "invalid_request", "a bot cannot be created archived")
 		return
 	}
+	inlineIdentity := body.Account != nil || body.Persona != nil
+	if inlineIdentity && strings.TrimSpace(body.ProfileID) != "" {
+		writeIdentityError(w, http.StatusBadRequest, "invalid_request",
+			"send either profileId or account+persona, not both")
+		return
+	}
+	if inlineIdentity && (body.Account == nil || body.Persona == nil) {
+		writeIdentityError(w, http.StatusBadRequest, "invalid_request",
+			"account and persona are required together")
+		return
+	}
+	validationProfileID := record.ProfileID
+	if validationProfileID == uuid.Nil && inlineIdentity {
+		// The inline flow assigns the real Profile in the transaction; a
+		// throwaway id lets the shared domain validation check every other
+		// field (name, handle, model, harness) before any row is written.
+		validationProfileID = uuid.New()
+	}
 	domain := botteam.Bot{
-		ID: record.ID, Name: record.Name, ProfileID: record.ProfileID,
+		ID: record.ID, Name: record.Name, ProfileID: validationProfileID,
 		ModelKind: botteam.ModelKind(record.ModelKind),
 	}
 	_ = json.Unmarshal(record.DefaultModel, &domain.DefaultModel)
@@ -290,6 +322,10 @@ func (s *Server) createBot(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := validateHarnessPermissions(domain.Harness.Context.Permissions); err != nil {
 		writeIdentityError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		return
+	}
+	if inlineIdentity {
+		s.createBotWithInlineIdentity(w, r, principal, tenantID, record, body)
 		return
 	}
 	profile, err := s.cfg.Identity.GetProfile(r.Context(), tenantID, record.ProfileID)
@@ -332,6 +368,110 @@ func (s *Server) createBot(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, map[string]any{
 		"bot":            s.botViewWithSharedCount(r, tenantID, created),
 		"ownerAccountId": profile.AccountID.String(),
+	})
+}
+
+// createBotWithInlineIdentity finishes a create whose identity is part of the
+// request: the Bot account, persona Role, Profile, Bot and owner relation are
+// written by one store transaction. The caller has already validated the Bot
+// document (name, handle, model, harness).
+func (s *Server) createBotWithInlineIdentity(
+	w http.ResponseWriter,
+	r *http.Request,
+	principal access.Principal,
+	tenantID uuid.UUID,
+	record store.BotRecord,
+	body botWriteRequest,
+) {
+	accountID, roleID, profileID := uuid.New(), uuid.New(), uuid.New()
+	username := strings.TrimSpace(body.Account.Username)
+	displayName := strings.TrimSpace(body.Account.DisplayName)
+	if displayName == "" {
+		displayName = record.Name
+	}
+	accountRecord := store.AccountRecord{
+		TenantID: tenantID, ID: accountID, Username: username,
+		DisplayName: displayName, Kind: string(botteam.AccountKindBot),
+	}
+	accountDomain := botteam.Account{
+		ID: accountID, Username: username, DisplayName: displayName,
+		Kind: botteam.AccountKindBot,
+	}
+	if err := accountDomain.Validate(); err != nil {
+		writeValidationError(w, err)
+		return
+	}
+	personaName := strings.TrimSpace(body.Persona.Name)
+	if personaName == "" {
+		personaName = record.Name
+	}
+	instruction := strings.TrimSpace(body.Persona.Instruction)
+	roleRecord := store.RoleRecord{
+		TenantID: tenantID, ID: roleID, Name: personaName, Instruction: instruction,
+	}
+	roleDomain := botteam.Role{ID: roleID, Name: personaName, Instruction: instruction}
+	if err := roleDomain.Validate(); err != nil {
+		writeValidationError(w, err)
+		return
+	}
+	if instruction == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]any{
+			"error": "a persona is required when the Bot brings its own identity", "code": "invalid_request",
+			"fields": []botteam.FieldError{{
+				Field: "persona.instruction", Code: botteam.CodeMissingName,
+				Message: "persona instruction must not be empty",
+			}},
+		})
+		return
+	}
+	profileRecord := store.ProfileRecord{
+		TenantID: tenantID, ID: profileID, AccountID: accountID, RoleID: roleID,
+	}
+	profileDomain := botteam.Profile{ID: profileID, AccountID: accountID, RoleID: roleID}
+	if err := profileDomain.Validate(); err != nil {
+		writeValidationError(w, err)
+		return
+	}
+	record.ProfileID = profileID
+	created, err := s.cfg.Identity.CreateBotWithAccountProfile(
+		r.Context(), accountRecord, roleRecord, profileRecord, record, principal.AccountID)
+	if err != nil {
+		if errors.Is(err, store.ErrConflict) {
+			// The transaction rolled back, so there is no half-created account.
+			// Naming the username field lets the form put the message beside the
+			// input instead of printing a generic conflict.
+			writeJSON(w, http.StatusConflict, map[string]any{
+				"error": "the account username or Bot id is already taken", "code": "conflict",
+				"fields": []botteam.FieldError{{
+					Field: "username", Code: "conflict",
+					Message: "username " + username + " is already taken in this tenant",
+				}},
+			})
+			return
+		}
+		writeStoreError(w, err)
+		return
+	}
+	if err := s.cfg.Access.AuditRelation(r.Context(), tenantID, principal.AccountID, "create", "bot", created.ID,
+		store.RelationOwner, store.RelationSubjectAccount, accountID.String()); err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	if principal.IsSuperAdmin {
+		if err := s.cfg.Access.AuditSuperAdmin(r.Context(), principal, "bot.create", map[string]any{
+			"bot_id": created.ID, "account_id": accountID.String(), "inline_identity": true,
+		}); err != nil {
+			writeErr(w, http.StatusInternalServerError, err)
+			return
+		}
+	}
+	s.identityChanged(tenantID, IdentityEventAccounts, IdentityEventBots)
+	writeJSON(w, http.StatusCreated, map[string]any{
+		"bot":            s.botViewWithSharedCount(r, tenantID, created),
+		"ownerAccountId": accountID.String(),
+		"accountId":      accountID.String(),
+		"profileId":      profileID.String(),
+		"roleId":         roleID.String(),
 	})
 }
 

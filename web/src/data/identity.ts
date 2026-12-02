@@ -13,6 +13,8 @@
 //   - a permission key is `domain.action`, its scope is `own|team|tenant|all`,
 //     and the effective set is the server's answer, never a client union.
 
+import { t } from "nsh/i18n";
+
 /** The scopes, broad to narrow. `own < team < tenant < all`. */
 export const PERMISSION_SCOPES = ["own", "team", "tenant", "all"] as const;
 export type PermissionScope = (typeof PERMISSION_SCOPES)[number];
@@ -54,26 +56,87 @@ export interface AccountView {
 export interface PermissionGroupSummary {
   groupId: string;
   name: string;
+  /** One-line purpose of a built-in preset. Custom groups leave it empty. */
+  description?: string;
   builtin: boolean;
   createdAt?: string;
   updatedAt?: string;
 }
 
-/** The built-in group tokens the server seeds (`internal/access/builtin.go`)
- * and the words the product uses for them. A custom group keeps its own name;
- * an unknown built-in token travels verbatim rather than being guessed. */
-const BUILTIN_GROUP_LABELS: Record<string, string> = {
-  "super-admin": "超级管理员",
-  "tenant-admin": "租户管理员",
-  "bot-operator": "Bot 运营",
-  viewer: "只读成员",
-  auditor: "审计员",
+/** The canonical preset behind either spelling: the server token
+ * (`super-admin`) or the fixture/product label (`超级管理员`). */
+type BuiltinPreset = "superAdmin" | "tenantAdmin" | "botOperator" | "viewer" | "auditor";
+
+const builtinPresetOf = (name: string | undefined): BuiltinPreset | undefined => {
+  switch ((name ?? "").trim()) {
+    case "super-admin":
+    case "超级管理员":
+      return "superAdmin";
+    case "tenant-admin":
+    case "租户管理员":
+      return "tenantAdmin";
+    case "bot-operator":
+    case "Bot 运营":
+    case "精灵运营":
+      return "botOperator";
+    case "viewer":
+    case "只读成员":
+      return "viewer";
+    case "auditor":
+    case "审计员":
+      return "auditor";
+    default:
+      return undefined;
+  }
 };
 
+/** The built-in group tokens the server seeds (`internal/access/builtin.go`)
+ * and the localized words the product uses for them. A custom group keeps its
+ * own name; an unknown built-in token travels verbatim rather than being
+ * guessed. `t` is read at render time, so a language switch updates labels. */
 export const groupDisplayName = (name: string | undefined): string => {
   const token = (name ?? "").trim();
-  return BUILTIN_GROUP_LABELS[token] ?? token;
+  switch (builtinPresetOf(token)) {
+    case "superAdmin":
+      return t("identity.group.name.superAdmin");
+    case "tenantAdmin":
+      return t("identity.group.name.tenantAdmin");
+    case "botOperator":
+      return t("identity.group.name.botOperator");
+    case "viewer":
+      return t("identity.group.name.viewer");
+    case "auditor":
+      return t("identity.group.name.auditor");
+    default:
+      return token;
+  }
 };
+
+/** The one-line purpose of a preset. The catalogue is the source; a stored
+ * summary's description is the fallback for a token this build does not know. */
+export const groupPresetDescription = (
+  name: string | undefined,
+  fallback?: string,
+): string => {
+  switch (builtinPresetOf(name)) {
+    case "superAdmin":
+      return t("identity.group.description.superAdmin");
+    case "tenantAdmin":
+      return t("identity.group.description.tenantAdmin");
+    case "botOperator":
+      return t("identity.group.description.botOperator");
+    case "viewer":
+      return t("identity.group.description.viewer");
+    case "auditor":
+      return t("identity.group.description.auditor");
+    default:
+      return fallback?.trim() || t("identity.group.presets.descriptionFallback");
+  }
+};
+
+/** A stable key for the preset's picker row (the token, never the label). */
+export const builtinPresetKey = (name: string | undefined): BuiltinPreset | undefined =>
+  builtinPresetOf(name);
 
 /** The deployment's full-authority preset, in either the server token or the
  * product word (the fixture and a live deployment use different spellings). */
@@ -362,7 +425,13 @@ export interface CreateAccountInput {
 export interface CreateBotInput {
   botId?: string;
   name: string;
-  profileId: string;
+  /** An existing Profile (rebind/compatibility). Omit when sending `account`
+   * and `persona`: the server creates the identity in the same transaction. */
+  profileId?: string;
+  /** The Bot account created with the Bot (kind `bot`, API-key login). */
+  account?: { username: string; displayName?: string };
+  /** The persona is Markdown and becomes the Role instruction. */
+  persona?: { name?: string; instruction: string };
   modelKind: string;
   defaultModel?: ModelRef;
   harness?: HarnessView;
@@ -427,6 +496,7 @@ export function parsePermissionGroup(value: unknown): PermissionGroupSummary {
   return {
     groupId: text(row.groupId),
     name: text(row.name),
+    ...(textOrUndefined(row.description) ? { description: text(row.description) } : {}),
     builtin: bool(row.builtin),
     createdAt: textOrUndefined(row.createdAt),
     updatedAt: textOrUndefined(row.updatedAt),
