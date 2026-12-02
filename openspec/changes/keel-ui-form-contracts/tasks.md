@@ -72,7 +72,10 @@
 
 ## 4. Gates
 
-- [ ] 4.1 `nsh check`, `nsh test --target tui`, `nsh package --target web`.
+- [x] 4.1 `nsh check`, `nsh test --target tui`, `nsh package --target web`.
+      Evidence (2026-12-03, main after the ChatView merge): `nsh check` exit 0;
+      full `nsh test --target tui` 590/590; `nsh package --target web` built
+      Keel, 13.9 MB.
 - [ ] 4.2 Visual evidence at 390 px and desktop: provider dialog credential
       modes, long dialog fixed header/footer, left-nav dialog body scroll.
 - [x] 4.3 Independent subagent review; fix P0/P1 before release.
