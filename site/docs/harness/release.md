@@ -15,7 +15,7 @@ so a published SHA means something.
 
 | Number | Where | Meaning |
 |---|---|---|
-| product version | `cmd/keel/main.go:30` | the release (`0.9.0`); what `keel version` prints |
+| product version | `cmd/keel/main.go:30` | the release (`0.9.1`); what `keel version` prints |
 | HarnessAPI version | `harnessapi.APIVersion` | the `/v1` contract; a client pins the major and asks `/v1/capabilities` |
 
 The comment above the constant states the separation (`cmd/keel/main.go:27`), and `printVersion`
@@ -29,7 +29,7 @@ is built, it compares the tag to the binary's own report:
 
 ```bash
 # what the gate does, locally
-go run ./cmd/keel version          # prints: keel 0.9.0
+go run ./cmd/keel version          # prints: keel 0.9.1
 # tag must be v + that number, or the run fails before publishing
 ```
 
@@ -134,7 +134,7 @@ A release cutover is therefore a version bump, the page edits, and then the gate
 # 1. the version constant (one file, one line)
 sed -n '30p' cmd/keel/main.go
 
-# 2. where the site quotes the current version (v0.9.0 today)
+# 2. where the site quotes the current version (v0.9.1 today)
 rg -n 'v0\.8\.0' site/docs/index.md site/docs/zh/index.md site/docs/downloads.md \
   site/docs/zh/downloads.md site/docs/harness/release.md site/docs/zh/harness/release.md
 
@@ -168,7 +168,7 @@ Rules for the edit:
 GitHub is the origin; the same path suffix is served by mirrors for slow networks:
 
 ```bash
-VER=0.9.0
+VER=0.9.1
 BASE=https://github.com/jixoai/keel/releases/download/v$VER
 MIRROR=https://gh.fde2e.tweb.xin/jixoai/keel/releases/download/v$VER
 
@@ -177,7 +177,7 @@ curl -fsSL "$BASE/SHA256SUMS.txt" -o sums.origin
 curl -fsSL "$MIRROR/SHA256SUMS.txt" -o sums.mirror
 cmp sums.origin sums.mirror
 
-# 2. the artifact must match that checksum file (thin v0.9.0 archive)
+# 2. the artifact must match that checksum file (thin v0.9.1 archive)
 curl -fsSL "$MIRROR/keel-$VER-linux-amd64.tar.gz" -o "keel-$VER-linux-amd64.tar.gz"
 shasum -a 256 -c sums.mirror --ignore-missing
 ```
@@ -288,10 +288,10 @@ the fix as a new patch version.
 
 ## 9. Verifying a download
 
-The v0.9.0 check:
+The v0.9.1 check:
 
 ```bash
-VER=0.9.0
+VER=0.9.1
 curl -LO "https://github.com/jixoai/keel/releases/download/v$VER/SHA256SUMS.txt"
 curl -LO "https://github.com/jixoai/keel/releases/download/v$VER/keel-$VER-linux-amd64.tar.gz"
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing

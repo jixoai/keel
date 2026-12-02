@@ -7,7 +7,7 @@ hero:
   tagline: Open-source agent runtime in Go. Stateless, multi-tenant, 1000 concurrent sessions inside a 2GB budget — kill the process and sessions continue.
   actions:
     - theme: brand
-      text: Download v0.9.0
+      text: Download v0.9.1
       link: /downloads
     - theme: alt
       text: Core — how it works
@@ -82,7 +82,7 @@ serves the Harness with `auth=local-only`, and opens
 against that origin). `keel db status|stop|reset` manages the local cluster;
 `keel uninstall` removes the app but keeps data (`--purge` deletes it).
 
-See [Download](/downloads) for the v0.9.0 matrix, first-run download, mirrors
+See [Download](/downloads) for the v0.9.1 matrix, first-run download, mirrors
 and the update settings.
 
 Source builds (`git clone`, `go build`) still work and use the same `keel start`;

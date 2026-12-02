@@ -14,7 +14,7 @@ PostgreSQL 运行时归档、一份网页客户端 zip、一份校验和文件�
 
 | 版本号 | 位置 | 含义 |
 |---|---|---|
-| 产品版本 | `cmd/keel/main.go:30` | 发版号（`0.9.0`）；`keel version` 输出的就是它 |
+| 产品版本 | `cmd/keel/main.go:30` | 发版号（`0.9.1`）；`keel version` 输出的就是它 |
 | HarnessAPI 版本 | `harnessapi.APIVersion` | `/v1` 契约；客户端只锁 major 并查 `/v1/capabilities` |
 
 常量上方的注释写明了这个区分（`cmd/keel/main.go:27`），`printVersion` 渲染 `keel <version>`
@@ -27,7 +27,7 @@ PostgreSQL 运行时归档、一份网页客户端 zip、一份校验和文件�
 
 ```bash
 # 门禁在本地做的事
-go run ./cmd/keel version          # 输出：keel 0.9.0
+go run ./cmd/keel version          # 输出：keel 0.9.1
 # tag 必须是 v + 这个数字，否则在发布前失败
 ```
 
@@ -119,7 +119,7 @@ TUI 不是打包产物：`nsh package` 没有 `tui` target，所以 `keel tui` �
 # 1. 版本常量（一个文件一行）
 sed -n '30p' cmd/keel/main.go
 
-# 2. 站点里引用当前版本号的地方（今天是 v0.9.0）
+# 2. 站点里引用当前版本号的地方（今天是 v0.9.1）
 rg -n 'v0\.8\.0' site/docs/index.md site/docs/zh/index.md site/docs/downloads.md \
   site/docs/zh/downloads.md site/docs/harness/release.md site/docs/zh/harness/release.md
 
@@ -149,7 +149,7 @@ cd site && pnpm build
 GitHub 是源站；慢网络下同一路径后缀由镜像提供：
 
 ```bash
-VER=0.9.0
+VER=0.9.1
 BASE=https://github.com/jixoai/keel/releases/download/v$VER
 MIRROR=https://gh.fde2e.tweb.xin/jixoai/keel/releases/download/v$VER
 
@@ -158,7 +158,7 @@ curl -fsSL "$BASE/SHA256SUMS.txt" -o sums.origin
 curl -fsSL "$MIRROR/SHA256SUMS.txt" -o sums.mirror
 cmp sums.origin sums.mirror
 
-# 2. 产物必须对得上这份校验和文件（v0.9.0 精简归档）
+# 2. 产物必须对得上这份校验和文件（v0.9.1 精简归档）
 curl -fsSL "$MIRROR/keel-$VER-linux-amd64.tar.gz" -o "keel-$VER-linux-amd64.tar.gz"
 shasum -a 256 -c sums.mirror --ignore-missing
 ```
@@ -253,10 +253,10 @@ daemon 释放监听器，successor 在有界窗口内重试对同一地址 `net.
 
 ## 9. 校验一次下载
 
-v0.9.0 的校验：
+v0.9.1 的校验：
 
 ```bash
-VER=0.9.0
+VER=0.9.1
 curl -LO "https://github.com/jixoai/keel/releases/download/v$VER/SHA256SUMS.txt"
 curl -LO "https://github.com/jixoai/keel/releases/download/v$VER/keel-$VER-linux-amd64.tar.gz"
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing

@@ -51,7 +51,7 @@
       darwin/arm64/amd64 and Windows/Linux cross-builds.
 - [x] 5.2 macOS smoke: install, open `~/Applications/Keel.app`, native window,
       session list/dialog/credential modes, no browser process.
-- [ ] 5.3 Release v0.9.0 with native client assets; verify SHA/manifests and
+- [x] 5.3 Release v0.9.0 with native client assets; verify SHA/manifests and
       update docs/site to the native launch path.
 
 ## Evidence

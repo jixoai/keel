@@ -13,7 +13,7 @@ Keel 解决一个具体问题：当你要同时跑很多持续会话（每个都
 
 ## 下载与一键开始（推荐）
 
-当前版本 **v0.9.0**（[发布页](https://github.com/jixoai/keel/releases/tag/v0.9.0)）。每个平台发布
+当前版本 **v0.9.1**（[发布页](https://github.com/jixoai/keel/releases/tag/v0.9.1)）。每个平台发布
 **三种产物**（完整清单与体积门禁见 [`docs/RELEASE.md`](docs/RELEASE.md)）：
 
 | 产物 | 内容 | 首次启动 |

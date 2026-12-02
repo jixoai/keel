@@ -79,9 +79,12 @@ such block, so it always uses the Keel update API.
 
 ## Native macOS client
 
-The macOS artifacts embed the NSH-compiled AppKit client. The release
-`native-macos` job (macOS 15, arm64) installs NSH **0.8.0** and Rust **1.100.1**,
-then runs `scripts/package-native.sh` for `arm64` and `x86_64`:
+The macOS artifacts embed the NSH-compiled AppKit client. The release builds
+three independent artifacts in parallel: `native-arm64` and `native-x86_64`
+(macOS 15) each install NSH **0.8.0** and Rust **1.100.1**, while `web-client`
+builds the wasm web bundle on Ubuntu. The `release` job only assembles the Go
+binaries, so its wall time is the slowest builder rather than the sum of all
+three. Each native job runs:
 
 ```
 NSH_NATIVE_ARCH=arm64 CARGO_PROFILE_RELEASE_STRIP=none \
@@ -89,8 +92,8 @@ NSH_NATIVE_ARCH=arm64 CARGO_PROFILE_RELEASE_STRIP=none \
 ```
 
 The script routes `cargo`/`rustc` through rustup (a developer machine may have
-a custom cargo fork first on PATH), adds the x86_64 target for the Intel build,
-and tars the ad-hoc-signed `Keel.app` as `cmd/keel/assets/client.tar.gz`.
+a custom cargo fork first on PATH), installs both macOS targets, and tars the
+ad-hoc-signed `Keel.app` as `cmd/keel/assets/client.tar.gz`.
 `strip=debuginfo` breaks the NSH runner's proc-macro dylibs, so
 `CARGO_PROFILE_RELEASE_STRIP=none` is part of the build contract.
 
@@ -123,7 +126,7 @@ CGO_ENABLED=0 GOOS=<os> GOARCH=<arch> go build \
 No UPX or unsafe binary packer. `-tags` is the only difference between the
 variants; the web payload is always the same compressed archive.
 
-## Measured sizes (macOS arm64, keel 0.9.0, PG 18.7.0)
+## Measured sizes (macOS arm64, keel 0.9.1, PG 18.7.0)
 
 Reproduced locally with the real packaged web client (`scripts/package-web.sh`,
 NSH 0.8.0), the arm64 NSH native client (`scripts/package-native.sh`) and the
@@ -136,12 +139,12 @@ updater. Exact bytes:
 | `keel-full` (self-contained) | 145,595,442 B (138.9 MiB) | 120,927,576 B (115.3 MiB) |
 | `keel-lite` (SQLite) | 78,642,802 B (75.0 MiB) | 51,158,420 B (48.8 MiB) |
 | `keel-pg-18.7.0-darwin-arm64.txz` | — | 71,220,732 B (67.9 MiB) |
-| `keel-web-0.9.0.zip` | — | 15,808,449 B (15.1 MiB) |
+| `keel-web-0.9.1.zip` | — | 15,808,449 B (15.1 MiB) |
 | `client-arm64.tar.gz` (NSH `.app`) | 42,303,344 B runner | 18,748,161 B (17.9 MiB) |
 
 The download page and release notes round these to 73.8 MB / 49.1 MB,
 145.6 MB / 120.9 MB, 78.6 MB / 51.2 MB and 67.9 MB. The embedded
-`web.tar.gz` is 15,796,360 B; the separately published `keel-web-0.9.0.zip`
+`web.tar.gz` is 15,796,360 B; the separately published `keel-web-0.9.1.zip`
 is 15,808,449 B.
 
 The macOS thin archive grows by the embedded NSH client (18.7 MB arm64 /

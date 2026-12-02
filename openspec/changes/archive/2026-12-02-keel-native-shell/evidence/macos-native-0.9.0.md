@@ -62,3 +62,11 @@ Accessibility (CGEvent clicks to the session row were accepted; keystrokes
 were not). Native streaming uses the same NSH native `fetch`/`ReadableStream`
 path recorded in the 0.9.0 host spike; the shared `HttpEventSource` unit tests
 stay green.
+
+## Published artifact check
+
+v0.9.0 has 22 release assets; `SHA256SUMS.txt` verified both
+`keel-0.9.0-darwin-arm64.tar.gz` and `keel-full-0.9.0-darwin-arm64.tar.gz`.
+The downloaded full binary was installed into a clean `KEEL_HOME`; it served
+`Contents/Resources/web`, launched `Contents/Resources/client/Keel.app`, and the
+native window plus `/v1/sessions` traffic were observed.
