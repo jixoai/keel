@@ -19,5 +19,6 @@
 - [x] 2.2 `go test ./cmd/keel`; run the local app with no `KEEL_SECRET_KEY`,
       confirm `settings.secrets.available=true` and a `PUT
       /v1/settings/secrets/TEST_KEY` returns a preview.
-- [ ] 2.3 Release patch version with the fix; verify the published macOS
-      binary reports the key store available on a fresh `KEEL_HOME`.
+- [x] 2.3 Released v0.9.1; the downloaded full binary created `secret.key`
+      (0600), reported `settings.secrets.available=true`, accepted a PUT, and
+      the native client process had no `KEEL_SECRET_KEY` in its environment.
