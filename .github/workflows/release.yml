@@ -29,10 +29,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # The NSH macOS client is built on a macOS runner (the Ubuntu release job
-  # cannot cross-build AppKit). The release job embeds the resulting archive
-  # into every darwin binary; Linux/Windows get a placeholder.
-  native-macos:
+  # The native clients and the web client are independent artifacts. Build
+  # them in parallel so the release wall time is the slowest builder, not the
+  # sum of arm64 + x86_64 + wasm builds. The release job only assembles the Go
+  # binaries and publishes.
+  native-arm64:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -43,12 +44,20 @@ jobs:
           curl -fsSL https://nsh.dev/install.sh | NSH_VERSION=v0.8.0 sh -s --
           echo "$HOME/.nsh/bin" >> "$GITHUB_PATH"
 
-      - name: install Rust 1.100.1 and both macOS targets
+      - name: install Rust 1.100.1 and macOS targets
         run: |
           set -euo pipefail
           rustup toolchain install 1.100.1 --profile minimal
           rustup target add aarch64-apple-darwin x86_64-apple-darwin --toolchain 1.100.1
           rustc --version
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ${{ runner.temp }}/nsh-target
+          key: nsh-arm64-${{ runner.arch }}-0.8.0-rust-1.100.1-v1
 
       - name: package the native client (arm64)
         env:
@@ -59,6 +68,46 @@ jobs:
           set -euo pipefail
           ./scripts/package-native.sh "$RUNNER_TEMP/native-arm64"
           cp cmd/keel/assets/client.tar.gz "$RUNNER_TEMP/client-arm64.tar.gz"
+          REF="${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}"; VERSION="${REF#v}"
+          GOT="$(plutil -extract CFBundleShortVersionString raw "$RUNNER_TEMP/native-arm64/Keel.app/Contents/Info.plist")"
+          test "$GOT" = "$VERSION" || {
+            echo "::error::native client arm64 version $GOT != tag $VERSION"
+            exit 1
+          }
+          file "$RUNNER_TEMP/native-arm64/Keel.app/Contents/MacOS/Keel"
+          ls -lh "$RUNNER_TEMP/client-arm64.tar.gz"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: keel-native-client-arm64
+          path: ${{ runner.temp }}/client-arm64.tar.gz
+          if-no-files-found: error
+
+  native-x86_64:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: install NSH
+        run: |
+          set -euo pipefail
+          curl -fsSL https://nsh.dev/install.sh | NSH_VERSION=v0.8.0 sh -s --
+          echo "$HOME/.nsh/bin" >> "$GITHUB_PATH"
+
+      - name: install Rust 1.100.1 and macOS targets
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.100.1 --profile minimal
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin --toolchain 1.100.1
+          rustc --version
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ${{ runner.temp }}/nsh-target
+          key: nsh-x86_64-${{ runner.arch }}-0.8.0-rust-1.100.1-v1
 
       - name: package the native client (x86_64)
         env:
@@ -69,26 +118,14 @@ jobs:
           set -euo pipefail
           ./scripts/package-native.sh "$RUNNER_TEMP/native-x86_64"
           cp cmd/keel/assets/client.tar.gz "$RUNNER_TEMP/client-x86_64.tar.gz"
-
-      - name: verify native app versions
-        run: |
-          set -euo pipefail
           REF="${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}"; VERSION="${REF#v}"
-          for arch in arm64 x86_64; do
-            GOT="$(plutil -extract CFBundleShortVersionString raw "$RUNNER_TEMP/native-$arch/Keel.app/Contents/Info.plist")"
-            test "$GOT" = "$VERSION" || {
-              echo "::error::native client $arch version $GOT != tag $VERSION"
-              exit 1
-            }
-            file "$RUNNER_TEMP/native-$arch/Keel.app/Contents/MacOS/Keel"
-            ls -lh "$RUNNER_TEMP/client-$arch.tar.gz"
-          done
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: keel-native-client-arm64
-          path: ${{ runner.temp }}/client-arm64.tar.gz
-          if-no-files-found: error
+          GOT="$(plutil -extract CFBundleShortVersionString raw "$RUNNER_TEMP/native-x86_64/Keel.app/Contents/Info.plist")"
+          test "$GOT" = "$VERSION" || {
+            echo "::error::native client x86_64 version $GOT != tag $VERSION"
+            exit 1
+          }
+          file "$RUNNER_TEMP/native-x86_64/Keel.app/Contents/MacOS/Keel"
+          ls -lh "$RUNNER_TEMP/client-x86_64.tar.gz"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -96,8 +133,58 @@ jobs:
           path: ${{ runner.temp }}/client-x86_64.tar.gz
           if-no-files-found: error
 
+  web-client:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: install NSH
+        run: |
+          set -euo pipefail
+          curl -fsSL https://nsh.dev/install.sh | NSH_VERSION=v0.8.0 sh -s --
+          echo "$HOME/.nsh/bin" >> "$GITHUB_PATH"
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cargo/bin/wasm-bindgen
+          key: wasm-bindgen-0.2.129-v1
+
+      - name: build the web client
+        # A failed web build fails the release: v0.2.0 shipped without its zip
+        # because this step was continue-on-error.
+        run: |
+          set -euo pipefail
+          # 0.8 packages the official nsh-extra module (speech) from Rust/wasm.
+          rustup target add wasm32-unknown-unknown
+          rustup component add llvm-tools
+          if ! command -v wasm-bindgen >/dev/null 2>&1 || [ "$(wasm-bindgen --version | awk '{print $2}')" != "0.2.129" ]; then
+            cargo install wasm-bindgen-cli --version 0.2.129 --locked
+          fi
+          RUSTBIN="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin"
+          export PATH="$HOME/.nsh/bin:$HOME/.cargo/bin:$RUSTBIN:$PATH"
+          nsh --version
+          wasm-bindgen --version
+          ./scripts/package-web.sh "$RUNNER_TEMP/webdist"
+          mkdir -p "$RUNNER_TEMP/web-artifact"
+          REF="${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}"; VERSION="${REF#v}"
+          (cd "$RUNNER_TEMP/webdist" && zip -q -r "$RUNNER_TEMP/web-artifact/keel-web-$VERSION.zip" .)
+          # Every binary embeds this one compressed payload instead of the raw
+          # ~24 MiB tree. The raw web tree is also what the standalone zip
+          # above ships for browser-only hosting.
+          tar -C "$RUNNER_TEMP/webdist/Keel" -czf "$RUNNER_TEMP/web-artifact/web.tar.gz" .
+          ls -lh "$RUNNER_TEMP/web-artifact"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: keel-web
+          path: ${{ runner.temp }}/web-artifact/*
+          if-no-files-found: error
+
   release:
-    needs: native-macos
+    needs: [native-arm64, native-x86_64, web-client]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
@@ -113,6 +200,11 @@ jobs:
           path: ${{ runner.temp }}/native-client
           merge-multiple: true
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: keel-web
+          path: ${{ runner.temp }}/web-client
+
       - name: version gate (tag ↔ keel version)
         id: ver
         run: |
@@ -127,39 +219,22 @@ jobs:
           fi
           echo "✓ tag v$VERSION matches the binary's reported version"
 
-      - name: build the web client
-        id: web
-        # A failed web build fails the release: v0.2.0 shipped without its zip
-        # because this step was continue-on-error.
+      - name: stage web client
         run: |
           set -euo pipefail
-          curl -fsSL https://nsh.dev/install.sh | NSH_VERSION=v0.8.0 sh -s --
-          # 0.8 packages the official nsh-extra module (speech) from Rust/wasm.
-          rustup target add wasm32-unknown-unknown
-          rustup component add llvm-tools
-          cargo install wasm-bindgen-cli --version 0.2.129 --locked
-          RUSTBIN="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin"
-          export PATH="$HOME/.nsh/bin:$HOME/.cargo/bin:$RUSTBIN:$PATH"
-          nsh --version
-          wasm-bindgen --version
-          ./scripts/package-web.sh "$RUNNER_TEMP/webdist"
-          mkdir -p dist
           VERSION="${{ steps.ver.outputs.version }}"
-          (cd "$RUNNER_TEMP/webdist" && zip -q -r "$GITHUB_WORKSPACE/dist/keel-web-$VERSION.zip" .)
-          # Every binary embeds this one compressed payload instead of the raw
-          # ~28 MiB tree. The raw web tree is also what the standalone zip
-          # above ships for browser-only hosting.
-          tar -C "$RUNNER_TEMP/webdist/Keel" -czf "$RUNNER_TEMP/web.tar.gz" .
-          ls -lh "$RUNNER_TEMP/web.tar.gz"
-          ls -la dist
+          mkdir -p dist
+          cp "$RUNNER_TEMP/web-client/keel-web-$VERSION.zip" dist/
+          test -f "$RUNNER_TEMP/web-client/web.tar.gz"
+          ls -lh dist "$RUNNER_TEMP/web-client"
 
       - name: build release binaries
         env:
           NATIVE_CLIENT_DIR: ${{ runner.temp }}/native-client
+          WEB_TAR: ${{ runner.temp }}/web-client/web.tar.gz
         run: |
           set -euo pipefail
           VERSION="${{ steps.ver.outputs.version }}"
-          WEB_TAR="$RUNNER_TEMP/web.tar.gz"
           PG_VERSION="$(sed -n 's/^[[:space:]]*pgRuntimeVersion = "\(.*\)"/\1/p' cmd/keel/bundle.go)"
           if [ -z "$PG_VERSION" ]; then
             echo "::error::cannot read pgRuntimeVersion from cmd/keel/bundle.go"
@@ -318,8 +393,8 @@ jobs:
           child kernel acquires the descriptor (Unix FD passing) and is serving
           again in under a second after an idle restart. Windows keeps the
           documented bounded-rebind fallback.
-          macOS:  chmod +x keel && ./keel install   (generates ~/Applications/Keel.app, ad-hoc signed, no notarization)
-          Others: chmod +x keel && ./keel start     (no database, no KEEL_DSN, no Docker)
+          macOS:  chmod +x keel && ./keel install   (native NSH AppKit window; ad-hoc signed, no notarization)
+          Others: chmod +x keel && ./keel start     (web UI; no database, no KEEL_DSN, no Docker)
           Lite:   ./keel-lite serve --project <dir> --config ~/.keel/config.toml
           Update: chmod +x keel && ./keel update     (stays on the same variant; SHA-256 verified)
 
