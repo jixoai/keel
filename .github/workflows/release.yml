@@ -455,7 +455,7 @@ jobs:
           again in under a second after an idle restart. Windows keeps the
           documented bounded-rebind fallback.
           macOS:  chmod +x keel && ./keel install   (native NSH AppKit window; ad-hoc signed, no notarization)
-          Windows: keel.exe install                 (native NSH window; per-user, no admin prompt)
+          Windows: keel.exe install                 (web UI in this build; native client follows when bundled)
           Linux:  chmod +x keel && ./keel start     (web UI; no database, no KEEL_DSN, no Docker)
           Local:  keel start persists \$KEEL_HOME/secret.key (0600), so the
                   credential service-key mode works without exporting
