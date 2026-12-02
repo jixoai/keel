@@ -36,6 +36,7 @@ import {
   space,
   typeScale,
 } from "../ui/kit";
+import { apiBase } from "../data/native-origin";
 import { PluginAttachmentPreview } from "../plugins/slots";
 import type { SlotRegistry } from "../plugins/registry";
 
@@ -43,9 +44,9 @@ import type { SlotRegistry } from "../plugins/registry";
  * `pending`, `failed` or `none` blob is a placeholder: the original bytes must
  * never be cropped into the thumbnail box. Exported so the rule has a direct
  * reverse test. */
-export function thumbnailSource(part: AttachmentPart): string {
+export function thumbnailSource(part: AttachmentPart, base = apiBase()): string {
   if (part.kind !== "image") return "";
-  if (part.thumbStatus === "ready" && part.thumbnailUrl) return part.thumbnailUrl;
+  if (part.thumbStatus === "ready" && part.thumbnailUrl) return `${base}${part.thumbnailUrl}`;
   return "";
 }
 

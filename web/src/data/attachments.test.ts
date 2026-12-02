@@ -8,6 +8,7 @@ import {
   attachmentKind,
   attachmentPartKey,
   attachmentPartState,
+  attachmentProbeUrl,
   formatAttachmentSize,
   loadAttachmentPart,
   localAttachmentPart,
@@ -124,4 +125,27 @@ test("thumbnail source: only a ready thumbnail; pending/failed/none never fall b
   expect(thumbnailSource({ ...part, thumbStatus: "failed", thumbnailUrl: undefined })).toBe("");
   expect(thumbnailSource({ ...part, thumbStatus: "none", thumbnailUrl: undefined })).toBe("");
   expect(thumbnailSource({ ...part, kind: "pdf" })).toBe("");
+});
+
+test("access probe URL: same-origin on web, absolute on the native shell", () => {
+  // The web page (and the TUI/test hosts) resolve the metadata route against
+  // its own origin, exactly as before.
+  expect(attachmentProbeUrl(part.downloadUrl, "")).toBe(
+    "/v1/files/11111111-1111-4111-8111-111111111111/meta",
+  );
+  expect(attachmentProbeUrl(part.thumbnailUrl!, "")).toBe(
+    "/v1/files/11111111-1111-4111-8111-111111111111/meta",
+  );
+  // The native shell's NSURLSession only accepts absolute URLs: the same path
+  // starts from the launcher's kernel origin instead.
+  expect(attachmentProbeUrl(part.downloadUrl, "http://127.0.0.1:13750")).toBe(
+    "http://127.0.0.1:13750/v1/files/11111111-1111-4111-8111-111111111111/meta",
+  );
+  // An existing `/meta` is not doubled, and a query is dropped.
+  expect(attachmentProbeUrl("/v1/files/a/meta?x=1", "http://127.0.0.1:13750")).toBe(
+    "http://127.0.0.1:13750/v1/files/a/meta",
+  );
+  // A fixture asset / optimistic blob is local and never probed.
+  expect(attachmentProbeUrl("asset:/fig.png", "http://127.0.0.1:13750")).toBe("");
+  expect(attachmentProbeUrl("blob:http://x/y", "http://127.0.0.1:13750")).toBe("");
 });

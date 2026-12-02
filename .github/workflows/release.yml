@@ -29,7 +29,77 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The NSH macOS client is built on a macOS runner (the Ubuntu release job
+  # cannot cross-build AppKit). The release job embeds the resulting archive
+  # into every darwin binary; Linux/Windows get a placeholder.
+  native-macos:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: install NSH
+        run: |
+          set -euo pipefail
+          curl -fsSL https://nsh.dev/install.sh | NSH_VERSION=v0.8.0 sh -s --
+          echo "$HOME/.nsh/bin" >> "$GITHUB_PATH"
+
+      - name: install Rust 1.100.1 and both macOS targets
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.100.1 --profile minimal
+          rustup target add x86_64-apple-darwin --toolchain 1.100.1
+          rustc --version
+
+      - name: package the native client (arm64)
+        env:
+          NSH_NATIVE_ARCH: arm64
+          NSH_RUST_TOOLCHAIN: 1.100.1-aarch64-apple-darwin
+          CARGO_TARGET_DIR: ${{ runner.temp }}/nsh-target
+          CARGO_PROFILE_RELEASE_STRIP: none
+        run: |
+          set -euo pipefail
+          ./scripts/package-native.sh "$RUNNER_TEMP/native-arm64"
+          cp cmd/keel/assets/client.tar.gz "$RUNNER_TEMP/client-arm64.tar.gz"
+
+      - name: package the native client (x86_64)
+        env:
+          NSH_NATIVE_ARCH: x86_64
+          NSH_RUST_TOOLCHAIN: 1.100.1-aarch64-apple-darwin
+          CARGO_TARGET_DIR: ${{ runner.temp }}/nsh-target
+          CARGO_PROFILE_RELEASE_STRIP: none
+        run: |
+          set -euo pipefail
+          ./scripts/package-native.sh "$RUNNER_TEMP/native-x86_64"
+          cp cmd/keel/assets/client.tar.gz "$RUNNER_TEMP/client-x86_64.tar.gz"
+
+      - name: verify native app versions
+        run: |
+          set -euo pipefail
+          REF="${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}"; VERSION="${REF#v}"
+          for arch in arm64 x86_64; do
+            GOT="$(plutil -extract CFBundleShortVersionString raw "$RUNNER_TEMP/native-$arch/Keel.app/Contents/Info.plist")"
+            test "$GOT" = "$VERSION" || {
+              echo "::error::native client $arch version $GOT != tag $VERSION"
+              exit 1
+            }
+            file "$RUNNER_TEMP/native-$arch/Keel.app/Contents/MacOS/Keel"
+            ls -lh "$RUNNER_TEMP/client-$arch.tar.gz"
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: keel-native-client-arm64
+          path: ${{ runner.temp }}/client-arm64.tar.gz
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: keel-native-client-x86_64
+          path: ${{ runner.temp }}/client-x86_64.tar.gz
+          if-no-files-found: error
+
   release:
+    needs: native-macos
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -38,6 +108,12 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: keel-native-client-*
+          path: ${{ runner.temp }}/native-client
+          merge-multiple: true
 
       - name: version gate (tag ↔ keel version)
         id: ver
@@ -59,8 +135,8 @@ jobs:
         # because this step was continue-on-error.
         run: |
           set -euo pipefail
-          curl -fsSL https://nsh.dev/install.sh | NSH_VERSION=v0.7.1 sh -s --
-          # 0.7 packages the official nsh-extra module (speech) from Rust/wasm.
+          curl -fsSL https://nsh.dev/install.sh | NSH_VERSION=v0.8.0 sh -s --
+          # 0.8 packages the official nsh-extra module (speech) from Rust/wasm.
           rustup target add wasm32-unknown-unknown
           rustup component add llvm-tools
           cargo install wasm-bindgen-cli --version 0.2.129 --locked
@@ -80,6 +156,8 @@ jobs:
           ls -la dist
 
       - name: build release binaries
+        env:
+          NATIVE_CLIENT_DIR: ${{ runner.temp }}/native-client
         run: |
           set -euo pipefail
           VERSION="${{ steps.ver.outputs.version }}"
@@ -114,6 +192,11 @@ jobs:
             cp "$WEB_TAR" cmd/keel/assets/web.tar.gz
             cp web/icon.png cmd/keel/assets/icon.png
             cp README.md cmd/keel/assets/README.md
+            if [ "$GOOS" = "darwin" ]; then
+              cp "$NATIVE_CLIENT_DIR/client-$GOARCH.tar.gz" cmd/keel/assets/client.tar.gz
+            else
+              printf 'native client is macOS-only; this build uses the web/TUI host\n' > cmd/keel/assets/client.tar.gz
+            fi
 
             # Default artifact: thin. No PostgreSQL bytes; the first
             # `keel start`/`install` downloads the runtime asset below.
@@ -164,6 +247,7 @@ jobs:
           # The next checkout/build starts from the placeholder again.
           rm -rf cmd/keel/assets/web cmd/keel/assets/web.tar.gz cmd/keel/assets/icon.png cmd/keel/assets/README.md cmd/keel/pgassets
           rm -f cmd/keel/assets/pg.txz
+          git checkout -- cmd/keel/assets/client.tar.gz 2>/dev/null || true
           ls -la dist
 
       - name: size report and guardrails

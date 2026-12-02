@@ -132,6 +132,12 @@ const pluginPath = (id: string): string => `/plugins/${encodeURIComponent(id)}`;
 /** The absolute address when an origin is known, the path otherwise. */
 const pluginUrl = (id: string): string => `${pageOrigin()}${pluginPath(id)}`;
 
+/** Whether this launch serves the plugin's hosted page (`/plugins/<id>`). The
+ * route belongs to the web page host; the packaged native app has no page and
+ * its fetch refuses relative URLs, so it shows the plugin's own
+ * settings/action surface instead of probing a page it cannot load. */
+export const pluginPageServedBy = (platformOs: string): boolean => platformOs === "web";
+
 // ---- state the page owns --------------------------------------------------
 
 /** The plugin whose page the web view shows; `null` on the inventory. The
@@ -231,7 +237,9 @@ const openInBrowser = async (id: string, url: string) => {
 };
 
 /** Web: check the page's address, then carry it in the web view. Terminal: hand
- * the address to the browser and leave every bit of page state alone. */
+ * the address to the browser and leave every bit of page state alone. Native:
+ * open the plugin's own surface; its page route is not served there, so no
+ * probe is sent. */
 const openPlugin = (id: string) => {
   browserOutcome.set(null);
   if (platform.idiom === "terminal") {
@@ -239,7 +247,7 @@ const openPlugin = (id: string) => {
     return;
   }
   openId.set(id);
-  void probePluginPage(id);
+  if (pluginPageServedBy(platform.os)) void probePluginPage(id);
 };
 
 const closePlugin = () => {
@@ -1008,6 +1016,107 @@ function PluginPage(props: { id: string }) {
   );
 }
 
+// ---- the native surface (no page route) -----------------------------------
+
+/** Native shell: the hosted page (`/plugins/<id>`) belongs to the web page
+ * host and is not served here. The app shows what the plugin itself
+ * contributes as its settings/action surface (`keel.ui.surface`) and offers
+ * the page address to the system browser; it never probes or frames a page it
+ * cannot load. */
+function PluginNativeSurface(props: { id: string }) {
+  const plugin = () => store.plugins()?.plugins?.find((row) => row.id === props.id);
+  const facts = () => {
+    const row = plugin();
+    if (!row) return "";
+    return [
+      row.version ? `v${row.version}` : "",
+      `${(row.tools ?? []).length} 个工具`,
+      `${(row.triggers ?? []).length} 个触发器`,
+    ]
+      .filter((part) => part.length > 0)
+      .join(" · ");
+  };
+  return (
+    <ScrollArea
+      testID="plugin-native-surface"
+      accessibilityLabel="插件原生表面"
+      style={{ flex: 1, minHeight: 0 }}
+      contentStyle={{ flexDirection: "column" }}
+    >
+      <View
+        style={{
+          width: "100%",
+          maxWidth: SETTINGS_CONTENT_MAX_WIDTH_PX,
+          alignSelf: "center",
+          padding: space.xl,
+          gap: space.lg,
+        }}
+      >
+        <Card>
+          <CardHeader
+            title={pluginName(props.id)}
+            description="原生壳不提供插件网页路由；这里显示插件声明的设置/动作表面。"
+            action={
+              <Badge
+                variant={pluginStateVariant(plugin()?.state ?? "unknown")}
+                label={pluginStateLabel(plugin()?.state ?? "unknown")}
+              />
+            }
+          />
+          <CardContent>
+            <If when={!!facts()}>
+              <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{facts()}</Text>
+            </If>
+            <PluginSurfaceSlot pluginId={props.id} />
+          </CardContent>
+        </Card>
+
+        <Card testID="plugin-native-page-note">
+          <CardHeader
+            title="插件网页"
+            description="插件页面由网页宿主提供；原生壳不加载它，也不探测一个不存在的路由。"
+          />
+          <CardContent>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" }}>
+              <Button
+                variant="outline"
+                size="sm"
+                icon="external"
+                label="在浏览器打开"
+                accessibilityLabel={`在浏览器打开插件 ${pluginName(props.id)} 的页面`}
+                onPress={() => void openInBrowser(props.id, pluginUrl(props.id))}
+              />
+              <Text
+                style={{
+                  flexShrink: 1,
+                  minWidth: 0,
+                  fontFamily: font.mono,
+                  fontSize: typeScale.xs,
+                  color: color.mutedForeground,
+                  numberOfLines: 1,
+                  userSelect: "text",
+                }}
+              >
+                {pluginUrl(props.id)}
+              </Text>
+            </View>
+            <If when={browserOutcome()?.id === props.id}>
+              <Text
+                style={{
+                  fontSize: typeScale.sm,
+                  color: browserOutcome()?.ok ? color.success : color.danger,
+                }}
+              >
+                {browserOutcome()?.text ?? ""}
+              </Text>
+            </If>
+          </CardContent>
+        </Card>
+      </View>
+    </ScrollArea>
+  );
+}
+
 // ---- the page -------------------------------------------------------------
 
 /** `/plugins` — the plugin face. `PluginsScreen` is the name the app root
@@ -1122,7 +1231,14 @@ export function PluginsScreen() {
       </View>
       <If when={openId()} else={<Inventory />}>
         {(id) => (
-          <If when={pluginHasRoute(id())} else={<PluginPage id={id()} />}>
+          <If
+            when={pluginHasRoute(id())}
+            else={
+              <If when={pluginPageServedBy(platform.os)} else={<PluginNativeSurface id={id()} />}>
+                <PluginPage id={id()} />
+              </If>
+            }
+          >
             <PluginRouteSurface pluginId={id()} />
           </If>
         )}

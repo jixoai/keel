@@ -7,6 +7,7 @@ import { host, platform, signal } from "nsh";
 import { createCoreEngine, type CoreEngine } from "./core";
 import { FixtureClient } from "./fixture";
 import { KeelApiError, KeelHttp, errorMessageOf, type FetchLike } from "./http";
+import { apiBase } from "./native-origin";
 import {
   applyTargetAvailability,
   commandFieldErrors,
@@ -609,7 +610,7 @@ class KeelStore {
   /** The transport every call goes through. A real HTTP client from the start:
    * before (and without) a live service its calls fail with the network's own
    * reason — the store never swaps in a fabricated one. */
-  private client: Client = new KeelHttp("");
+  private client: Client = new KeelHttp(apiBase());
   /** Test/host seam for the local self-update surface (Settings → About). */
   private updateClient: UpdateApi | null = null;
   /** Test/host seam for the identity/access surface (the identity harness
@@ -765,7 +766,7 @@ class KeelStore {
       await this.refreshSessions();
       return;
     }
-    const http = this.probeClient ?? new KeelHttp("");
+    const http = this.probeClient ?? new KeelHttp(apiBase());
     this.installUnauthorized(http);
     this.http = http;
     this.client = http;
@@ -897,7 +898,7 @@ class KeelStore {
 
   /** Exchange username+password for the server session (login gate). */
   async login(username: string, password: string): Promise<boolean> {
-    const http = this.http ?? new KeelHttp("");
+    const http = this.http ?? new KeelHttp(apiBase());
     this.installUnauthorized(http);
     this.http = http;
     this.client = http;
@@ -924,7 +925,7 @@ class KeelStore {
    * password chosen here is final, so the immediate login lands in the app
    * (`auth=ok`); only a CLI/admin reset produces a must-change account. */
   async bootstrap(token: string, username: string, password: string, displayName?: string): Promise<boolean> {
-    const http = this.http ?? new KeelHttp("");
+    const http = this.http ?? new KeelHttp(apiBase());
     this.installUnauthorized(http);
     this.http = http;
     this.client = http;
@@ -2418,7 +2419,7 @@ class KeelStore {
     this.detectToken += 1; // the boot probe must not overwrite the harness state
     this.probeClient = http;
     this.http = http;
-    this.client = http ?? new KeelHttp("");
+    this.client = http ?? new KeelHttp(apiBase());
     this.mode.set("http");
     if (http) this.installUnauthorized(http);
   }

@@ -8,15 +8,17 @@
 
 | 项 | 值 |
 |---|---|
-| CLI | **nsh 0.7.1 (f78eace)**，2026-11-26 由 0.6.1 (2f51d86) 升级 |
-| 安装 | `curl -fsSL https://nsh.dev/install.sh \| NSH_VERSION=v0.7.1 sh -s --`（校验 `sha256` 通过） |
-| 组件 | `web`、`tui`（由 `nsh package/run/test` 自动安装）；Rust 工具链 + `wasm32-unknown-unknown` + `llvm-tools` + `wasm-bindgen-cli 0.2.129`（web 打包的 nshm 前置） |
+| CLI | **nsh 0.8.0 (9a8afff)**，2026-12-02 由 0.7.1 (f78eace) 升级 |
+| 安装 | `curl -fsSL https://nsh.dev/install.sh \| NSH_VERSION=v0.8.0 sh -s --`（校验 `sha256` 通过） |
+| 组件 | `web`、`tui`（由 `nsh package/run/test` 自动安装）；Rust 1.100.1 + `wasm32-unknown-unknown` + `llvm-tools` + `wasm-bindgen-cli 0.2.129`（web 打包的 nshm 前置） |
 | 关键特性 | `List alignment="bottom"`、`--target tui` 开发宿主、`TextView` markdown/streaming、`Picker`、`host` 通道、`nsh test --target tui`、`nshm`（`nsh add` + `nsh.lock`）、`app.fake` |
 | 本地参考检出 | `~/Development/GitHub/longbridge/nsh` |
+| 0.8.0 升级适配 | `nsh-extra` 升至 `^0.8`（0.8.0，checksum 见 `nsh.lock`）；`nsh check`、TUI 测试与 `package --target macos --arch arm64` 全部在 Rust 1.100.1 下通过。macOS 原生包由 `scripts/package-native.sh` 固定该工具链（经 rustup 的 `cargo`/`rustc`，避开自定义 cargo fork）。 |
 | 0.7.0/0.7.1 升级适配 | ① `Speech` 从 `nsh` 移到 **`nsh-extra`**：`nsh add nsh-extra --features speech`，`import { Speech } from "nsh-extra"`；测试从 `app.speechRequests()/hear()/endSpeech()` 改为 `await app.fake("nsh-extra/speech", "requests"\|"hear"\|"end", ...)`；② `nsh.lock` 记录 nshm 版本与 checksum；③ web 打包现在会编译 Rust/wasm，需要 rustup 的 wasm target、`llvm-tools` 的 `llvm-ar` 与匹配版本的 `wasm-bindgen-cli` |
 
-**为什么锁 v0.7.1**：0.7 把 `Speech` 抽成官方 `nsh-extra` 模块，是当前稳定 release；迁移后
-`nsh check` 0 错、`nsh test --target tui` 全绿、`nsh package --target web` 可产出静态站点。
+**为什么锁 v0.8.0**：0.8 是当前稳定 release，`nsh-extra` 0.8 与 0.7 的 Speech API 保持兼容；迁移后
+`nsh check` 0 错、`nsh test --target tui` 全绿、`nsh package --target web` 可产出静态站点、
+`nsh package --target macos --arch arm64` 产出原生 `.app`。
 **不跟随 nightly**：nightly 是滚动目标，不能作为可复现的发布输入（0.6.x nightly 曾移除
 `Speech` 导出导致 web 构建失败）。web 打包需要：
 `rustup target add wasm32-unknown-unknown && rustup component add llvm-tools && cargo install wasm-bindgen-cli --version 0.2.129 --locked`，

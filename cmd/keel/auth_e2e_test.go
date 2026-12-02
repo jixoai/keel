@@ -27,6 +27,7 @@ type authTestEnv struct {
 	t        *testing.T
 	st       *store.Store
 	ctl      *authController
+	handler  http.Handler
 	server   *httptest.Server
 	client   *http.Client
 	tenantID uuid.UUID
@@ -121,9 +122,11 @@ func newAuthTestEnvWithMux(t *testing.T, mode authMode, tenantID uuid.UUID, moun
 	if mount != nil {
 		mount(mux, st)
 	}
-	server := httptest.NewUnstartedServer(ctl.wrap(mux))
+	handler := ctl.wrap(mux)
+	server := httptest.NewUnstartedServer(handler)
 	server.StartTLS()
 	t.Cleanup(server.Close)
+	env.handler = handler
 	env.server = server
 	env.client = env.newClient()
 	return env
@@ -138,6 +141,13 @@ func (e *authTestEnv) newClient() *http.Client {
 
 func (e *authTestEnv) do(client *http.Client, method, path string, body any, headers map[string]string) (int, map[string]any, http.Header) {
 	e.t.Helper()
+	return e.doAt(client, e.server.URL, method, path, body, headers)
+}
+
+// doAt is do against an explicit base URL, so one fixture can drive both the
+// TLS server and a plain-HTTP loopback server (the native shell transport).
+func (e *authTestEnv) doAt(client *http.Client, base, method, path string, body any, headers map[string]string) (int, map[string]any, http.Header) {
+	e.t.Helper()
 	var reader io.Reader
 	if body != nil {
 		raw, err := json.Marshal(body)
@@ -146,7 +156,7 @@ func (e *authTestEnv) do(client *http.Client, method, path string, body any, hea
 		}
 		reader = bytes.NewReader(raw)
 	}
-	req, err := http.NewRequest(method, e.server.URL+path, reader)
+	req, err := http.NewRequest(method, base+path, reader)
 	if err != nil {
 		e.t.Fatal(err)
 	}
@@ -173,7 +183,12 @@ func (e *authTestEnv) do(client *http.Client, method, path string, body any, hea
 
 func (e *authTestEnv) csrf(client *http.Client) string {
 	e.t.Helper()
-	parsed, _ := url.Parse(e.server.URL)
+	return e.csrfAt(client, e.server.URL)
+}
+
+func (e *authTestEnv) csrfAt(client *http.Client, base string) string {
+	e.t.Helper()
+	parsed, _ := url.Parse(base)
 	for _, cookie := range client.Jar.Cookies(parsed) {
 		if cookie.Name == auth.CSRFCookieName {
 			return cookie.Value
@@ -184,7 +199,12 @@ func (e *authTestEnv) csrf(client *http.Client) string {
 
 func (e *authTestEnv) csrfHeader(client *http.Client) map[string]string {
 	e.t.Helper()
-	token := e.csrf(client)
+	return e.csrfHeaderAt(client, e.server.URL)
+}
+
+func (e *authTestEnv) csrfHeaderAt(client *http.Client, base string) map[string]string {
+	e.t.Helper()
+	token := e.csrfAt(client, base)
 	if token == "" {
 		e.t.Fatal("no csrf cookie in the jar")
 	}
@@ -260,7 +280,7 @@ func (e *authTestEnv) bootstrapAdmin(password string) (uuid.UUID, map[string]str
 	if status != http.StatusOK || loginBody["mustChangePassword"] != false {
 		e.t.Fatalf("first login: %d %v", status, loginBody)
 	}
-	assertSessionCookieAttributes(e.t, loginHeaders)
+	assertSessionCookieAttributes(e.t, loginHeaders, true)
 	return e.accountID(loginBody), e.csrfHeader(e.client)
 }
 
@@ -594,9 +614,11 @@ func sessionCookieValue(t *testing.T, client *http.Client, base string) string {
 	return ""
 }
 
-// assertSessionCookieAttributes pins the spec's cookie flags: HttpOnly, Secure
-// and SameSite=Lax, with the CSRF cookie readable by the app.
-func assertSessionCookieAttributes(t *testing.T, headers http.Header) {
+// assertSessionCookieAttributes pins the cookie flags: HttpOnly, SameSite=Lax
+// and the Secure expectation for the request transport. The TLS fixture passes
+// secure=true; the loopback plain-HTTP case passes false because NSURLSession
+// in the native shell discards Secure cookies over cleartext.
+func assertSessionCookieAttributes(t *testing.T, headers http.Header, secure bool) {
 	t.Helper()
 	var session, csrf string
 	for _, value := range headers.Values("Set-Cookie") {
@@ -610,13 +632,23 @@ func assertSessionCookieAttributes(t *testing.T, headers http.Header) {
 	if session == "" || csrf == "" {
 		t.Fatalf("login did not set both cookies: %v", headers.Values("Set-Cookie"))
 	}
-	for _, flag := range []string{"HttpOnly", "Secure", "SameSite=Lax"} {
+	flags := []string{"HttpOnly", "SameSite=Lax"}
+	if secure {
+		flags = append(flags, "Secure")
+	}
+	for _, flag := range flags {
 		if !strings.Contains(session, flag) {
 			t.Fatalf("session cookie lacks %s: %s", flag, session)
 		}
 	}
-	if !strings.Contains(csrf, "Secure") || !strings.Contains(csrf, "SameSite=Lax") {
-		t.Fatalf("csrf cookie lacks Secure/SameSite: %s", csrf)
+	if !strings.Contains(csrf, "SameSite=Lax") {
+		t.Fatalf("csrf cookie lacks SameSite: %s", csrf)
+	}
+	if secure != strings.Contains(csrf, "Secure") {
+		t.Fatalf("csrf cookie Secure = %v; want %v: %s", strings.Contains(csrf, "Secure"), secure, csrf)
+	}
+	if !secure && strings.Contains(session, "Secure") {
+		t.Fatalf("session cookie must omit Secure over loopback HTTP: %s", session)
 	}
 	if strings.Contains(csrf, "HttpOnly") {
 		t.Fatalf("csrf cookie must be readable by the app: %s", csrf)
@@ -638,6 +670,38 @@ func TestLoopbackRequestRequiresBothHostAndPeer(t *testing.T) {
 	}
 	if loopback("127.0.0.1:13750", "203.0.113.5:2222") {
 		t.Fatal("a non-loopback peer was admitted")
+	}
+}
+
+// TestAuthCookiesOverLoopbackHTTPE2E is the packaged-native-shell path: the app
+// fetches http://127.0.0.1 and NSURLSession follows RFC 6265 strictly, so a
+// Secure cookie received over cleartext is discarded. Login over plain loopback
+// HTTP must set non-Secure cookies and leave a session that a strict cookie jar
+// still sends back.
+func TestAuthCookiesOverLoopbackHTTPE2E(t *testing.T) {
+	env := newAuthTestEnv(t, authModeRequired, uuid.Nil)
+	env.bootstrapAdmin("admin-password-123")
+	plain := httptest.NewServer(env.handler)
+	t.Cleanup(plain.Close)
+	jar, _ := cookiejar.New(nil)
+	client := &http.Client{Jar: jar}
+
+	if status, body, _ := env.doAt(client, plain.URL, http.MethodGet, "/v1/auth/session", nil, nil); status != http.StatusOK {
+		t.Fatalf("anonymous session over loopback HTTP: %d %v", status, body)
+	}
+	headers := env.csrfHeaderAt(client, plain.URL)
+	status, body, loginHeaders := env.doAt(client, plain.URL, http.MethodPost, "/v1/auth/login",
+		map[string]any{"username": "root", "password": "admin-password-123"}, headers)
+	if status != http.StatusOK || body["authenticated"] != true {
+		t.Fatalf("login over loopback HTTP: %d %v", status, body)
+	}
+	assertSessionCookieAttributes(t, loginHeaders, false)
+	if sessionCookieValue(t, client, plain.URL) == "" {
+		t.Fatal("strict cookie jar discarded the session cookie over loopback HTTP")
+	}
+	status, body, _ = env.doAt(client, plain.URL, http.MethodGet, "/v1/auth/session", nil, nil)
+	if status != http.StatusOK || body["authenticated"] != true {
+		t.Fatalf("session over loopback HTTP: %d %v", status, body)
 	}
 }
 

@@ -9,6 +9,7 @@
 import { signal } from "nsh";
 import type { AttachmentKind, AttachmentPart, AttachmentRef, AttachmentThumbStatus } from "./contract";
 import { KeelApiError } from "./http";
+import { apiBase } from "./native-origin";
 import { normalizeMime } from "../plugins/mime";
 
 export type AttachmentPartStatus = "loading" | "ready" | "error" | "forbidden";
@@ -164,14 +165,27 @@ export function retryAttachmentPart(key: string): void {
  * principal may read the blob (`file.read`) without transferring bytes. */
 export type AttachmentAccess = "checking" | "ok" | "forbidden" | "error";
 
-/** Probe a same-origin blob URL's read access. The metadata route carries the
- * same `file.read` predicate as the bytes route but returns no viewable bytes,
- * which is why the probe never downloads the attachment. Non-`/v1/` URLs (a
- * fixture's asset, an optimistic blob:) are local and need no probe. */
-export async function probeAttachmentAccess(url: string): Promise<AttachmentAccess> {
-  if (!url || !url.startsWith("/v1/files/")) return "ok";
+/** The metadata probe's address for a blob URL, or `""` when the URL is not a
+ * kernel blob path (a fixture asset, an optimistic `blob:`). The base is the
+ * launch's `apiBase()`: `""` (same-origin) on the web page/TUI/tests, absolute
+ * on the native shell, whose fetch refuses relative URLs. Pure, so the base
+ * resolution is unit-tested without a network. */
+export function attachmentProbeUrl(url: string, base = apiBase()): string {
+  if (!url || !url.startsWith("/v1/files/")) return "";
   const value = url.split("?", 1)[0]!;
   const metaUrl = value.endsWith("/meta") ? value : `${value.replace(/\/thumbnail$/, "")}/meta`;
+  return `${base}${metaUrl}`;
+}
+
+/** Probe a kernel blob URL's read access. The metadata route carries the same
+ * `file.read` predicate as the bytes route but returns no viewable bytes,
+ * which is why the probe never downloads the attachment. The request goes to
+ * the launch's API base, so the native shell's absolute-only fetch accepts it.
+ * Non-`/v1/` URLs (a fixture's asset, an optimistic blob:) are local and need
+ * no probe. */
+export async function probeAttachmentAccess(url: string, base = apiBase()): Promise<AttachmentAccess> {
+  const metaUrl = attachmentProbeUrl(url, base);
+  if (!metaUrl) return "ok";
   try {
     const response = await fetch(metaUrl, { credentials: "same-origin" });
     if (response.status === 401 || response.status === 403) return "forbidden";

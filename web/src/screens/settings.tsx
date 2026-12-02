@@ -61,6 +61,7 @@ import type {
   TriggerStatusView,
 } from "../data/contract";
 import { KeelApiError, KeelHttp, errorMessageOf, type FetchLike } from "../data/http";
+import { apiBase } from "../data/native-origin";
 import {
   INPUT_MODALITIES,
   OUTPUT_MODALITIES,
@@ -3602,16 +3603,17 @@ let capabilityFetch: FetchLike | null = null;
 
 /** Test/host seam: answers the two probes without a network. The product
  * never calls this — a real run leaves it null and the transport uses the
- * platform's `globalThis.fetch`, same origin as the app. The TUI harness needs
- * it because an in-memory terminal has no origin for a relative URL to resolve
- * against. */
+ * platform's `globalThis.fetch` against the launch's API base (same-origin on
+ * the web, absolute on the native shell, which refuses relative URLs). The TUI
+ * harness needs it because an in-memory terminal has no origin for a relative
+ * URL to resolve against. */
 export const setCapabilityFetch = (fetchImpl: FetchLike | null): void => {
   capabilityFetch = fetchImpl;
   capabilityClient = null;
 };
 
 const capabilityTransport = (): DeploymentCapabilitiesApi =>
-  (capabilityClient ??= new KeelHttp("", capabilityFetch ?? undefined));
+  (capabilityClient ??= new KeelHttp(apiBase(), capabilityFetch ?? undefined));
 
 /** Bumped per load: a section switch unmounts and remounts, and the older
  * answer must not overwrite the newer one. */

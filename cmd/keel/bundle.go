@@ -7,10 +7,12 @@
 //	keel-lite   SQLite-only: the web client is embedded, PostgreSQL is never
 //	            embedded and never downloaded
 //
-// A source checkout builds with only assets/README.txt; `keel start` then falls
-// back to an external PostgreSQL and web/dist. The release workflow (and
+// A source checkout builds with only assets/README.txt and the non-gzip
+// client.tar.gz placeholder; `keel start` then falls back to an external
+// PostgreSQL and web/dist. The release workflow (and
 // scripts/package-self-contained.sh) fills assets/web.tar.gz plus, for the full
-// variant only, pgassets/pg.txz.
+// variant only, pgassets/pg.txz; a native release also replaces the client
+// placeholder with the NSH .app tar.
 //
 // Assets are extracted once per version under $KEEL_HOME/runtime/<version> (or
 // used in place from a .app's Contents/Resources), never from /tmp: the data
@@ -21,7 +23,9 @@ package main
 
 import (
 	"archive/tar"
+	"bytes"
 	"compress/gzip"
+	"crypto/sha256"
 	"embed"
 	"errors"
 	"fmt"
@@ -43,12 +47,19 @@ var embeddedAssets embed.FS
 var bundledAssets fs.FS = embeddedAssets
 
 const (
-	embeddedPGRoot     = "pgassets/pg.txz"
-	embeddedWebArchive = "assets/web.tar.gz"
-	embeddedIcon       = "assets/icon.png"
-	embeddedReadme     = "assets/README.md"
-	runtimeMarker      = ".ready"
-	pgRuntimeMarker    = ".pg-ready"
+	embeddedPGRoot        = "pgassets/pg.txz"
+	embeddedWebArchive    = "assets/web.tar.gz"
+	embeddedClientArchive = "assets/client.tar.gz"
+	embeddedIcon          = "assets/icon.png"
+	embeddedReadme        = "assets/README.md"
+	runtimeMarker         = ".ready"
+	pgRuntimeMarker       = ".pg-ready"
+	clientMarker          = ".client-ready"
+	// The native client archive holds the contents of client/, i.e. a
+	// top-level Keel.app. The runner name is overridable at resolve time so a
+	// renamed NSH binary still launches.
+	nativeClientBundle = "Keel.app"
+	nativeClientRunner = "Keel"
 	// pgRuntimeVersion must match the asset published by release.yml as
 	// keel-pg-<version>-<os>-<arch>.txz.
 	pgRuntimeVersion = "18.7.0"
@@ -76,6 +87,67 @@ func embeddedWebSize() int64 {
 		return 0
 	}
 	return info.Size()
+}
+
+// nativeClientSignature keys the extracted native client to the embedded
+// archive. The source checkout and non-darwin release targets ship a non-gzip
+// placeholder, so an empty signature means "this build has no native client".
+func nativeClientSignature() string {
+	data, err := fs.ReadFile(bundledAssets, embeddedClientArchive)
+	if err != nil || !isNativeClientArchive(data) {
+		return ""
+	}
+	sum := sha256.Sum256(data)
+	return fmt.Sprintf("%x", sum)
+}
+
+func isNativeClientArchive(data []byte) bool {
+	// gzip magic. The placeholder is plain text and must never reach
+	// extractWebPayload.
+	return len(data) > 2 && data[0] == 0x1f && data[1] == 0x8b
+}
+
+func hasEmbeddedNativeClient() bool {
+	return nativeClientSignature() != ""
+}
+
+// nativeClientExecutable resolves the NSH runner inside a payload directory
+// (the one containing Keel.app). NSH names it Keel; if the packaging step
+// renames it, the runner is found by scanning Contents/MacOS.
+func nativeClientExecutable(payloadDir string) string {
+	if payloadDir == "" {
+		return ""
+	}
+	macOS := filepath.Join(payloadDir, nativeClientBundle, "Contents", "MacOS")
+	preferred := filepath.Join(macOS, nativeClientRunner)
+	if info, err := os.Stat(preferred); err == nil && info.Mode().IsRegular() {
+		return preferred
+	}
+	entries, err := os.ReadDir(macOS)
+	if err != nil {
+		return ""
+	}
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		info, err := entry.Info()
+		if err != nil || !info.Mode().IsRegular() {
+			continue
+		}
+		return filepath.Join(macOS, entry.Name())
+	}
+	return ""
+}
+
+func nativeClientPayloadDir(root string) string {
+	return filepath.Join(root, "client")
+}
+
+// nativeClientAppPresent reports whether dir (the payload root, not the
+// runtime root) contains the expected .app layout.
+func nativeClientAppPresent(dir string) bool {
+	return isDir(filepath.Join(dir, nativeClientBundle, "Contents", "MacOS"))
 }
 
 func keelHome() string {
@@ -131,11 +203,19 @@ func installedResources() (string, bool) {
 	if err != nil {
 		return "", false
 	}
+	return installedResourcesAt(exe)
+}
+
+// installedResourcesAt is the path-only form: `exe` is
+// .../Keel.app/Contents/MacOS/keel, so Resources is its sibling under
+// Contents. Keeping this separate lets the install-layout test exercise the
+// real bundle tree without replacing the test process executable.
+func installedResourcesAt(exe string) (string, bool) {
 	macOS := filepath.Dir(exe)
 	if filepath.Base(macOS) != "MacOS" {
 		return "", false
 	}
-	resources := filepath.Join(filepath.Dir(filepath.Dir(macOS)), "Resources")
+	resources := filepath.Join(filepath.Dir(macOS), "Resources")
 	if !isDir(filepath.Join(resources, "pg")) || !isDir(filepath.Join(resources, "web")) {
 		return "", false
 	}
@@ -155,14 +235,15 @@ func installedResources() (string, bool) {
 
 // runtimeSignature binds an installed Resources tree to the asset payloads of
 // this binary. A mismatch makes ensureRuntime/ensureWebRuntime re-extract from
-// the new binary instead of serving the previous release's web/PG tree.
+// the new binary instead of serving the previous release's web/PG/client tree.
 func runtimeSignature() string {
 	web := webSignature()
 	pg := pgSignature()
-	if web == "" && pg == "" {
+	client := nativeClientSignature()
+	if web == "" && pg == "" && client == "" {
 		return ""
 	}
-	return web + "|" + pg
+	return web + "|" + pg + "|" + client
 }
 
 func executableDir() string {
@@ -248,7 +329,7 @@ func pgSignature() string {
 // usesBundledRuntime reports whether this binary has any bundled asset or a
 // download source, i.e. whether `keel start` should prepare the runtime.
 func usesBundledRuntime() bool {
-	return hasEmbeddedPG() || hasEmbeddedWeb() || currentRuntimeVariant().downloadsPostgres()
+	return hasEmbeddedPG() || hasEmbeddedWeb() || hasEmbeddedNativeClient() || currentRuntimeVariant().downloadsPostgres()
 }
 
 // supportsLocalPostgres reports whether this binary can provide the local
@@ -302,6 +383,9 @@ func ensureRuntime(stderr io.Writer) (string, error) {
 		return "", err
 	}
 	if err := ensurePGRuntime(root, stderr); err != nil {
+		return "", err
+	}
+	if err := ensureNativeClient(root, stderr); err != nil {
 		return "", err
 	}
 	if err := copyEmbeddedFile(embeddedIcon, filepath.Join(root, "icon.png")); err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -387,6 +471,55 @@ func ensurePGRuntime(root string, stderr io.Writer) error {
 
 func pgRuntimePresent(root string) bool {
 	return findPGTool(filepath.Join(root, "pg", "bin"), "initdb") != ""
+}
+
+// ensureNativeClient extracts the embedded NSH .app once per payload. It is a
+// no-op on non-darwin (the release embeds a placeholder there) and on source
+// builds, where the archive is not gzip.
+func ensureNativeClient(root string, stderr io.Writer) error {
+	if runtime.GOOS != "darwin" {
+		return nil
+	}
+	want := nativeClientSignature()
+	if want == "" {
+		return nil
+	}
+	marker := filepath.Join(root, clientMarker)
+	if got, err := os.ReadFile(marker); err == nil && strings.TrimSpace(string(got)) == want && nativeClientAppPresent(nativeClientPayloadDir(root)) {
+		return nil
+	}
+	data, err := fs.ReadFile(bundledAssets, embeddedClientArchive)
+	if err != nil {
+		return fmt.Errorf("open embedded native client archive: %w", err)
+	}
+	tmp := root + fmt.Sprintf(".client.tmp-%d", os.Getpid())
+	_ = os.RemoveAll(tmp)
+	if err := os.MkdirAll(tmp, 0o700); err != nil {
+		return err
+	}
+	if err := extractWebPayload(bytes.NewReader(data), tmp); err != nil {
+		_ = os.RemoveAll(tmp)
+		return fmt.Errorf("extract embedded native client: %w", err)
+	}
+	if !nativeClientAppPresent(tmp) {
+		_ = os.RemoveAll(tmp)
+		return fmt.Errorf("embedded native client has no %s/Contents/MacOS layout", nativeClientBundle)
+	}
+	if exe := nativeClientExecutable(tmp); exe != "" {
+		_ = os.Chmod(exe, 0o755)
+	}
+	clientDir := nativeClientPayloadDir(root)
+	if err := replaceDir(tmp, clientDir); err != nil {
+		_ = os.RemoveAll(tmp)
+		return err
+	}
+	if err := os.WriteFile(marker, []byte(want+"\n"), 0o600); err != nil {
+		return err
+	}
+	if stderr != nil {
+		fmt.Fprintf(stderr, "keel: native client extracted to %s\n", clientDir)
+	}
+	return nil
 }
 
 func extractEmbeddedPostgres(root string) error {

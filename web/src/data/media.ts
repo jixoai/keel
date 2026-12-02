@@ -16,6 +16,7 @@
 // leaves the surface in its labelled demo mode, and video/tts stay out of this
 // client entirely.
 import { withCSRF } from "./http";
+import { apiBase } from "./native-origin";
 
 export type MediaErrorKind = "notConfigured" | "aborted" | "http" | "network" | "invalidResponse";
 
@@ -94,19 +95,30 @@ const CAPABILITIES_PATH = "/v1/media/capabilities";
 const GENERATE_PATH = "/v1/media/images/generate";
 const EDIT_PATH = "/v1/media/images/edit";
 
-/** The origin the media paths resolve against. Production leaves it empty:
- * the gateway is same-origin behind `keel serve`. A headless renderer has no
- * origin for a relative URL to resolve against, so its harness sets a
- * synthetic one and the same request/response path (and the same parsing)
- * still runs. */
-let mediaBase = "";
+/** A harness override of the launch's own base; `null` means "use the launch". */
+let mediaBaseOverride: string | null = null;
 
-/** Test/host seam: pass `""` to restore same-origin requests. */
-export function setMediaBase(base: string): void {
-  mediaBase = base.replace(/\/$/, "");
+/** The origin the media paths resolve against: `apiBase()` — `""` (same-origin)
+ * on the web page/TUI/tests, the absolute kernel origin on the native shell,
+ * whose fetch refuses relative URLs. A headless renderer (the TUI harness) has
+ * no origin either, so it installs a synthetic one through the seam below and
+ * the same request/response path (and the same parsing) still runs. */
+export function mediaBase(): string {
+  return mediaBaseOverride ?? apiBase();
 }
 
-const mediaUrl = (path: string): string => `${mediaBase}${path}`;
+/** Test/host seam: a non-empty base overrides the launch's origin; `""`
+ * restores the launch's own base (same-origin on the web, absolute on native). */
+export function setMediaBase(base: string): void {
+  const trimmed = base.replace(/\/$/, "");
+  mediaBaseOverride = trimmed === "" ? null : trimmed;
+}
+
+/** One media path as this launch must request it. Exported for the base
+ * resolution test; requests themselves always use the launch base. */
+export function mediaUrl(path: string, base = mediaBase()): string {
+  return `${base}${path}`;
+}
 
 const asRecord = (value: unknown): Record<string, unknown> =>
   value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};

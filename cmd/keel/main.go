@@ -27,13 +27,18 @@ import (
 // version is the keel product version. It is deliberately separate from the
 // HarnessAPI contract version (harnessapi.APIVersion): a UI pins /v1 and asks
 // /v1/capabilities, never a binary version.
-var version = "0.8.1"
+var version = "0.9.0"
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
 
 func run(args []string, stdout, stderr io.Writer) int {
+	// LaunchServices may append a process serial number to a bundle
+	// executable; a double-click must behave like a bare `keel`.
+	for len(args) > 0 && strings.HasPrefix(args[0], "-psn_") {
+		args = args[1:]
+	}
 	if len(args) == 0 {
 		return runDefaultCmd(stdout, stderr)
 	}

@@ -59,11 +59,14 @@ func runStartCmd(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
+	runtimeDir := ""
 	if usesBundledRuntime() {
-		if _, err := ensureRuntime(stderr); err != nil {
+		dir, err := ensureRuntime(stderr)
+		if err != nil {
 			fmt.Fprintf(stderr, "keel start: %v\n", err)
 			return 1
 		}
+		runtimeDir = dir
 	}
 	if !supportsLocalPostgres() {
 		fmt.Fprintln(stderr, "keel start: this build has no PostgreSQL runtime (lite/source); using the local PostgreSQL on PATH")
@@ -121,7 +124,11 @@ func runStartCmd(args []string, stdout, stderr io.Writer) int {
 	}
 	opts.Log = slog.New(logsafe.New(slog.NewJSONHandler(stdout, &slog.HandlerOptions{Level: slog.LevelInfo})))
 	if !*noOpen {
-		go openWhenReady(*addr, stderr)
+		if client := desktopLaunchFor(runtimeDir, *addr); client != nil {
+			go launchNativeWhenReady(*addr, *client, stderr)
+		} else {
+			go openWhenReady(*addr, stderr)
+		}
 	}
 	if err := runServe(context.Background(), opts); err != nil {
 		opts.Log.Error("keel start failed", "err", err)
@@ -164,24 +171,92 @@ func localTenant() (string, error) {
 	return tenant, nil
 }
 
+// nativeClientLaunch is the concrete command line for the NSH native client.
+type nativeClientLaunch struct {
+	Path string
+	Args []string
+	Env  []string
+}
+
+// nativeClientLaunchFor resolves the embedded native client below root (a
+// runtime dir or an installed Resources dir). It is nil outside macOS and for
+// source builds with no native payload, which keeps the browser fallback.
+func nativeClientLaunchFor(root, origin string) (nativeClientLaunch, bool) {
+	if runtime.GOOS != "darwin" || strings.TrimSpace(origin) == "" {
+		return nativeClientLaunch{}, false
+	}
+	exe := nativeClientExecutable(nativeClientPayloadDir(root))
+	if exe == "" {
+		return nativeClientLaunch{}, false
+	}
+	return nativeClientLaunch{
+		Path: exe,
+		Args: []string{"--api-base=" + origin},
+		Env:  []string{"KEEL_AGENT_URL=" + origin},
+	}, true
+}
+
+// desktopLaunchFor selects the native window on macOS. A nil result is the
+// browser fallback (source build or non-darwin); a native client never opens a
+// browser.
+func desktopLaunchFor(runtimeDir, addr string) *nativeClientLaunch {
+	client, ok := nativeClientLaunchFor(runtimeDir, browserURL(addr))
+	if !ok {
+		return nil
+	}
+	return &client
+}
+
+func nativeClientCommand(client nativeClientLaunch) *exec.Cmd {
+	cmd := exec.Command(client.Path, client.Args...)
+	// os/exec uses the last duplicate key, so an explicit origin here overrides
+	// whatever the parent environment carried.
+	cmd.Env = append(os.Environ(), client.Env...)
+	return cmd
+}
+
+func launchNativeClient(client nativeClientLaunch) error {
+	return nativeClientCommand(client).Start()
+}
+
+func launchNativeWhenReady(addr string, client nativeClientLaunch, stderr io.Writer) {
+	if !waitForReady(addr, 20*time.Second) {
+		fmt.Fprintf(stderr, "keel start: server did not become ready; launch %s manually\n", client.Path)
+		return
+	}
+	if err := launchNativeClient(client); err != nil {
+		fmt.Fprintf(stderr, "keel start: launch native client %s: %v\n", client.Path, err)
+	}
+}
+
 func openWhenReady(addr string, stderr io.Writer) {
 	url := browserURL(addr)
+	if !waitForReady(addr, 20*time.Second) {
+		fmt.Fprintf(stderr, "keel start: server did not become ready; open %s manually\n", url)
+		return
+	}
+	if err := openBrowser(url); err != nil {
+		fmt.Fprintf(stderr, "keel start: open %s: %v\n", url, err)
+	}
+}
+
+// waitForReady polls the readiness probe, not liveness: a process that is
+// listening but still assembling storage must not receive the client yet.
+func waitForReady(addr string, timeout time.Duration) bool {
+	url := browserURL(addr) + "/v1/ready"
 	client := &http.Client{Timeout: 500 * time.Millisecond}
-	deadline := time.Now().Add(20 * time.Second)
+	deadline := time.Now().Add(timeout)
 	for time.Now().Before(deadline) {
-		resp, err := client.Get(url + "/v1/health")
+		resp, err := client.Get(url)
 		if err == nil {
 			_ = resp.Body.Close()
 			if resp.StatusCode == http.StatusOK {
-				if err := openBrowser(url); err != nil {
-					fmt.Fprintf(stderr, "keel start: open %s: %v\n", url, err)
-				}
-				return
+				return true
 			}
 		}
 		time.Sleep(200 * time.Millisecond)
 	}
-	fmt.Fprintf(stderr, "keel start: server did not become ready; open %s manually\n", url)
+	return false
 }
 
 func browserURL(addr string) string {

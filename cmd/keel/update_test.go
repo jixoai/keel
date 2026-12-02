@@ -109,7 +109,7 @@ func TestInstallCLIShim(t *testing.T) {
 		t.Fatal(err)
 	}
 	script := string(data)
-	if !strings.Contains(script, cliShimMarker) || !strings.Contains(script, "keel-bin") {
+	if !strings.Contains(script, cliShimMarker) || !strings.Contains(script, filepath.Join("Contents", "MacOS", "keel")) {
 		t.Fatalf("unexpected shim:\n%s", script)
 	}
 	// A foreign file at the same path must survive a reinstall.

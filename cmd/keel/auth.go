@@ -243,7 +243,7 @@ func (a *authController) serve(w http.ResponseWriter, r *http.Request, next http
 
 	principal, ok, err := a.sessionPrincipal(r)
 	if err != nil {
-		clearSessionCookies(w)
+		clearSessionCookies(w, r)
 		writeAuthError(w, http.StatusUnauthorized, "invalid_session", "authentication required")
 		return
 	}
@@ -470,7 +470,7 @@ func (a *authController) login(w http.ResponseWriter, r *http.Request) {
 		a.writeLoginError(w, err)
 		return
 	}
-	a.writeSessionResult(w, result, http.StatusOK)
+	a.writeSessionResult(w, r, result, http.StatusOK)
 }
 
 func (a *authController) writeLoginError(w http.ResponseWriter, err error) {
@@ -501,7 +501,7 @@ func (a *authController) logout(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	clearSessionCookies(w)
+	clearSessionCookies(w, r)
 	writeAuthJSON(w, http.StatusOK, map[string]any{"authenticated": false})
 }
 
@@ -517,7 +517,7 @@ func (a *authController) session(w http.ResponseWriter, r *http.Request) {
 	}
 	principal, ok, err := a.sessionPrincipal(r)
 	if err != nil {
-		clearSessionCookies(w)
+		clearSessionCookies(w, r)
 		writeAuthError(w, http.StatusUnauthorized, "invalid_session", "authentication required")
 		return
 	}
@@ -528,7 +528,7 @@ func (a *authController) session(w http.ResponseWriter, r *http.Request) {
 	if ok && principal.SessionID != uuid.Nil {
 		subject = principal.SessionID.String()
 	}
-	token, err := a.issueCSRF(w, subject)
+	token, err := a.issueCSRF(w, r, subject)
 	if err != nil {
 		writeAuthError(w, http.StatusInternalServerError, "internal_error", "could not issue a csrf token")
 		return
@@ -563,7 +563,7 @@ func (a *authController) changePassword(w http.ResponseWriter, r *http.Request) 
 	var limited *auth.RateLimitedError
 	switch {
 	case err == nil:
-		a.writeSessionResult(w, result, http.StatusOK)
+		a.writeSessionResult(w, r, result, http.StatusOK)
 	case errors.As(err, &limited):
 		seconds := int(limited.RetryAfter.Round(time.Second).Seconds())
 		if seconds < 1 {
@@ -579,7 +579,7 @@ func (a *authController) changePassword(w http.ResponseWriter, r *http.Request) 
 	case errors.Is(err, auth.ErrInvalidCredentials):
 		writeAuthError(w, http.StatusUnauthorized, "invalid_credentials", "the current password is not valid")
 	case errors.Is(err, auth.ErrSessionInvalid):
-		clearSessionCookies(w)
+		clearSessionCookies(w, r)
 		writeAuthError(w, http.StatusUnauthorized, "invalid_session", "authentication required")
 	default:
 		a.logger.Error("change password", "err", err)
@@ -637,18 +637,30 @@ func (a *authController) bootstrap(w http.ResponseWriter, r *http.Request) {
 
 // --- response/cookie helpers ------------------------------------------------
 
-func (a *authController) writeSessionResult(w http.ResponseWriter, result auth.SessionResult, status int) {
+// cookieSecure reports whether auth cookies must carry Secure. HTTPS always
+// qualifies. Plain HTTP qualifies only when the request is not loopback:
+// browsers special-case localhost for Secure cookies, but the packaged native
+// shell fetches over http://127.0.0.1 and NSURLSession follows RFC 6265
+// strictly, discarding a Secure cookie received over cleartext. Non-loopback
+// HTTP keeps Secure, preserving the previous policy for every remote client.
+// X-Forwarded-Proto is deliberately not consulted: this edge has never trusted
+// forwarding headers (see internal/httpapi/mcp_oauth.go).
+func cookieSecure(r *http.Request) bool {
+	return r.TLS != nil || !loopbackRequest(r)
+}
+
+func (a *authController) writeSessionResult(w http.ResponseWriter, r *http.Request, result auth.SessionResult, status int) {
 	principal := result.Principal
 	subject := auth.AnonymousCSRFSubject
 	if principal.SessionID != uuid.Nil {
 		subject = principal.SessionID.String()
 	}
-	token, err := a.issueCSRF(w, subject)
+	token, err := a.issueCSRF(w, r, subject)
 	if err != nil {
 		writeAuthError(w, http.StatusInternalServerError, "internal_error", "could not issue a csrf token")
 		return
 	}
-	a.setSessionCookie(w, result.Session)
+	a.setSessionCookie(w, r, result.Session)
 	body := a.sessionBody(principal, token, principal.MustChangePassword)
 	body["expiresAt"] = result.Session.ExpiresAt.UTC()
 	writeAuthJSON(w, status, body)
@@ -680,37 +692,37 @@ func (a *authController) sessionBody(principal auth.Principal, csrfToken string,
 	return body
 }
 
-func (a *authController) setSessionCookie(w http.ResponseWriter, session store.AuthSession) {
+func (a *authController) setSessionCookie(w http.ResponseWriter, r *http.Request, session store.AuthSession) {
 	maxAge := int(session.ExpiresAt.Sub(a.cfg.Now()).Seconds())
 	if maxAge < 1 {
 		maxAge = int(a.cfg.SessionTTL.Seconds())
 	}
 	http.SetCookie(w, &http.Cookie{
 		Name: auth.SessionCookieName, Value: a.cookie.Sign(session.SessionID),
-		Path: "/", MaxAge: maxAge, HttpOnly: true, Secure: true,
+		Path: "/", MaxAge: maxAge, HttpOnly: true, Secure: cookieSecure(r),
 		SameSite: http.SameSiteLaxMode,
 	})
 }
 
-func (a *authController) issueCSRF(w http.ResponseWriter, subject string) (string, error) {
+func (a *authController) issueCSRF(w http.ResponseWriter, r *http.Request, subject string) (string, error) {
 	token, err := a.csrf.Issue(subject)
 	if err != nil {
 		return "", err
 	}
 	http.SetCookie(w, &http.Cookie{
 		Name: auth.CSRFCookieName, Value: token, Path: "/",
-		MaxAge: int(a.cfg.SessionTTL.Seconds()), HttpOnly: false, Secure: true,
+		MaxAge: int(a.cfg.SessionTTL.Seconds()), HttpOnly: false, Secure: cookieSecure(r),
 		SameSite: http.SameSiteLaxMode,
 	})
 	return token, nil
 }
 
-func clearSessionCookies(w http.ResponseWriter) {
+func clearSessionCookies(w http.ResponseWriter, r *http.Request) {
 	for _, name := range []string{auth.SessionCookieName, auth.CSRFCookieName} {
 		http.SetCookie(w, &http.Cookie{
 			Name: name, Value: "", Path: "/", MaxAge: -1,
 			Expires: time.Unix(0, 0), HttpOnly: name == auth.SessionCookieName,
-			Secure: true, SameSite: http.SameSiteLaxMode,
+			Secure: cookieSecure(r), SameSite: http.SameSiteLaxMode,
 		})
 	}
 }

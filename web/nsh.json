@@ -1,8 +1,8 @@
 {
   "name": "Keel",
   "id": "com.fde2e.keel",
-  "version": "0.8.1",
-  "build": 9,
+  "version": "0.9.0",
+  "build": 10,
   "appearance": "dark",
   "theme": "theme.json",
   "capabilities": {
@@ -25,6 +25,11 @@
     "host": [
       "keel.*"
     ],
+    "process": {
+      "env": [
+        "KEEL_AGENT_URL"
+      ]
+    },
     "audio": true,
     "clipboard": true,
     "picker": true,
@@ -42,7 +47,7 @@
   ],
   "dependencies": {
     "nsh-extra": {
-      "version": "^0.7.1",
+      "version": "^0.8",
       "features": [
         "speech"
       ]

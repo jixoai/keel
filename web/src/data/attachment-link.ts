@@ -4,6 +4,7 @@
 // absolute URLs. The page’s own origin is the only source used here — never a
 // tenant header, a query parameter or a second base URL.
 import { host } from "nsh";
+import { apiBase } from "./native-origin";
 
 const ABSOLUTE = /^https?:\/\//i;
 
@@ -18,6 +19,9 @@ export function isSameOrigin(value: string, origin: string): boolean {
 }
 
 async function pageOrigin(): Promise<string> {
+  // The native shell has no page; its kernel origin is the API base.
+  const nativeBase = apiBase();
+  if (/^https?:\/\//i.test(nativeBase)) return nativeBase;
   const location = (globalThis as { location?: { origin?: string } }).location;
   const origin = typeof location?.origin === "string" ? location.origin.trim() : "";
   if (origin && /^https?:\/\//i.test(origin)) return origin;
