@@ -395,6 +395,9 @@ jobs:
           documented bounded-rebind fallback.
           macOS:  chmod +x keel && ./keel install   (native NSH AppKit window; ad-hoc signed, no notarization)
           Others: chmod +x keel && ./keel start     (web UI; no database, no KEEL_DSN, no Docker)
+          Local:  keel start persists \$KEEL_HOME/secret.key (0600), so the
+                  credential "service key" mode works without exporting
+                  KEEL_SECRET_KEY; an explicit key still wins.
           Lite:   ./keel-lite serve --project <dir> --config ~/.keel/config.toml
           Update: chmod +x keel && ./keel update     (stays on the same variant; SHA-256 verified)
 
