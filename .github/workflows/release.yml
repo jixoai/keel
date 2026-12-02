@@ -36,7 +36,7 @@ jobs:
   native-arm64:
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
 
       - name: install NSH
         run: |
@@ -86,7 +86,7 @@ jobs:
   native-x86_64:
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
 
       - name: install NSH
         run: |
@@ -136,7 +136,7 @@ jobs:
   web-client:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
 
       - name: install NSH
         run: |
