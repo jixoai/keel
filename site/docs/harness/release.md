@@ -66,9 +66,9 @@ Measured on macOS arm64 with PostgreSQL 18.7.0 (the packaging change records the
 
 | Artifact | Binary | Archive |
 |---|---:|---:|
-| `keel` (thin default) | 57,800,978 B (55.1 MiB) | 33,255,514 B (31.7 MiB) |
-| `keel-full` (self-contained) | 129,578,658 B (123.6 MiB) | 105,037,683 B (100.2 MiB) |
-| `keel-lite` (SQLite) | 62,626,002 B (59.7 MiB) | 35,273,896 B (33.6 MiB) |
+| `keel` (thin default) | 57,817,490 B (55.1 MiB) | 33,266,778 B (31.7 MiB) |
+| `keel-full` (self-contained) | 129,578,658 B (123.6 MiB) | 105,047,097 B (100.2 MiB) |
+| `keel-lite` (SQLite) | 62,642,514 B (59.7 MiB) | 35,287,144 B (33.6 MiB) |
 | `keel-pg-18.7.0-darwin-arm64.txz` | — | 71,220,732 B (67.9 MiB) |
 
 The download page and release notes round these to 58 MB / 33.2 MB, 130 MB / 105 MB,
