@@ -37,7 +37,7 @@ PLAYWRIGHT_CORE=<playwright-core/index.mjs> node scripts/open-intelligent-eviden
 | `screens/05-catalog-dialog-open.png` | Dialog open with the native modal layer, blurred backdrop and centered card. |
 | `screens/06-catalog-tabs.png` | Tabs (line and pill variants) plus accordion/collapsible/pagination/tree. |
 | `screens/07-catalog-data.png` | Stats, virtualized DataTable, chart and data cards. |
-| `screens/08-catalog-datatable.png` | DataTable rows, sortable header, loading and empty tables. |
+| `screens/08-catalog-data-lower.png` | Data display lower half: chart, timeline, waterfall, code block and progress. |
 | `screens/09-catalog-state-permission.png` | Five faces: permission denied (no dead action). |
 | `screens/10-catalog-state-error.png` | Five faces: error with a real retry. |
 | `screens/11-catalog-state-empty.png` | Five faces: empty. |

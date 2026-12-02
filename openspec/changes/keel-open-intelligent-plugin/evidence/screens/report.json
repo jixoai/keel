@@ -30,8 +30,8 @@
       "label": "Data display: stats and the virtualized DataTable"
     },
     {
-      "file": "08-catalog-datatable.png",
-      "label": "DataTable rows and header at rest"
+      "file": "08-catalog-data-lower.png",
+      "label": "Data display lower half: chart, timeline, waterfall and code block"
     },
     {
       "file": "09-catalog-state-permission.png",

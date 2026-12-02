@@ -112,9 +112,9 @@ await shot("06-catalog-tabs.png", "Navigation: Tabs (line and pill) and accordio
 // 6. DataTable and data widgets.
 await section("data");
 await shot("07-catalog-data.png", "Data display: stats and the virtualized DataTable");
-await page.getByText("Data table", { exact: true }).scrollIntoViewIfNeeded();
+await page.getByText("Code block", { exact: true }).scrollIntoViewIfNeeded();
 await page.waitForTimeout(400);
-await shot("08-catalog-datatable.png", "DataTable rows and header at rest");
+await shot("08-catalog-data-lower.png", "Data display lower half: chart, timeline, waterfall and code block");
 
 // 7. The five-state vocabulary, one image per face.
 await section("layout");
