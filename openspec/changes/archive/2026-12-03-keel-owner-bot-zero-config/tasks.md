@@ -22,6 +22,6 @@
 
 ## 3. Release
 
-- [ ] 3.1 Ship a patch release; verify a fresh installed app shows the Owner
-      Bot before any model configuration.
+- [x] 3.1 Shipped v0.9.2; a fresh installed app returned the Owner Bot in
+      `GET /v1/bots` before any provider was configured.
 
