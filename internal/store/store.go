@@ -91,6 +91,18 @@ type Config struct {
 	// 2; values above 2 are clamped to 2 so the process-level FD/page-cache
 	// cost stays bounded by the LRU.
 	SQLiteTenantConns int
+	// SQLiteWALLimit is the WAL size in bytes that triggers a RESTART
+	// checkpoint after a write slot is released. Nil uses 64 MiB; 0 disables
+	// the size-triggered path (close still truncates). Ignored by PostgreSQL.
+	SQLiteWALLimit *int64
+	// SQLiteFailClosedOnSyncError latches a SQLite file after a detected
+	// sync/I-O failure, so every later call returns a typed transient error
+	// until the handle is closed and reopened. Nil uses true. Ignored by
+	// PostgreSQL.
+	SQLiteFailClosedOnSyncError *bool
+	// SQLiteObserver receives fixed-cardinality SQLite engine metrics. Nil
+	// disables reporting without changing behavior. Ignored by PostgreSQL.
+	SQLiteObserver storage.SQLiteObserver
 	// PluginTenant, when set, adopts legacy deployment-level plugin rows into
 	// this tenant during Migrate. `keel serve` passes its KEEL_SERVE_TENANT so an
 	// upgrade moves the old inventory into the tenant view instead of failing.

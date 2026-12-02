@@ -112,6 +112,12 @@ type serveOptions struct {
 	// SQLiteBusyTimeout is storage.sqlite_busy_timeout; module SQLite
 	// namespaces use the same writer-wait bound as the core store.
 	SQLiteBusyTimeout time.Duration
+	// SQLiteWALLimit is storage.wal_limit (nil uses 64 MiB; 0 disables the
+	// size-triggered checkpoint).
+	SQLiteWALLimit *int64
+	// SQLiteFailClosedOnSyncError is storage.sqlite_fail_closed_on_sync_error
+	// (nil uses true).
+	SQLiteFailClosedOnSyncError *bool
 	// ProjectRoots is the resolved project root list. The first root is the
 	// project home; every root is also a read root for skill discovery.
 	ProjectRoots []string
@@ -520,6 +526,13 @@ func runServe(parent context.Context, opts serveOptions) error {
 		return err
 	}
 
+	// The metrics registry is created before the store so SQLite engine metrics
+	// (WAL bytes, checkpoints, sync failures) can be reported from the first
+	// open. The runtime/MCP sets register into the same registry below.
+	metricsReg := keelmetrics.NewRegistry()
+	keelmetrics.BindGoRuntime(metricsReg)
+	sqliteMetrics := keelmetrics.NewSQLiteSet(metricsReg)
+
 	st, err := store.Open(ctx, store.Config{
 		DSN:             opts.DSN,
 		Backend:         opts.Backend,
@@ -532,6 +545,11 @@ func runServe(parent context.Context, opts serveOptions) error {
 		// An upgrade from the deployment-level plugin inventory adopts those rows
 		// into the serving tenant (one process = one tenant).
 		PluginTenant: opts.TenantID,
+		// SQLite engine governance: bounded WAL growth, fail-closed sync errors
+		// and fixed-cardinality metrics. Ignored by PostgreSQL.
+		SQLiteWALLimit:              opts.SQLiteWALLimit,
+		SQLiteFailClosedOnSyncError: opts.SQLiteFailClosedOnSyncError,
+		SQLiteObserver:              sqliteMetrics,
 	})
 	if err != nil {
 		return fmt.Errorf("open store: %w", err)
@@ -734,10 +752,8 @@ func runServe(parent context.Context, opts serveOptions) error {
 	// no server is configured: an empty catalogue is a valid answer, and the
 	// capability bits then honestly report an unwired-app surface.
 	mcpAppsPublication := newDynamicSurface(log)
-	// The MCP metric set (P4.7) is registered once at boot: /metrics exports
-	// the fixed series, and the registry/bridge report into the same set.
-	metricsReg := keelmetrics.NewRegistry()
-	keelmetrics.BindGoRuntime(metricsReg)
+	// The MCP metric set (P4.7) registers into the boot registry created before
+	// the store, so /metrics exports one fixed series set.
 	// The runtime metric set (G3/G5): the worker's run-concurrency gauge and
 	// completion counters are the scale evidence. `cmd/runtime` has wired the
 	// same set since its W6 acceptance; `keel serve` owns a worker too, so the

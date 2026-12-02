@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -260,13 +261,15 @@ type assemblyLayer struct {
 }
 
 type storageLayer struct {
-	Backend           *string `toml:"backend"`
-	Profile           *string `toml:"profile"`
-	DSNEnv            *string `toml:"dsn_env"`
-	SQLiteControl     *string `toml:"sqlite_control"`
-	SQLiteTenants     *string `toml:"sqlite_tenants"`
-	SQLiteBusyTimeout *string `toml:"sqlite_busy_timeout"`
-	DisableRLS        *bool   `toml:"disable_rls"`
+	Backend                     *string `toml:"backend"`
+	Profile                     *string `toml:"profile"`
+	DSNEnv                      *string `toml:"dsn_env"`
+	SQLiteControl               *string `toml:"sqlite_control"`
+	SQLiteTenants               *string `toml:"sqlite_tenants"`
+	SQLiteBusyTimeout           *string `toml:"sqlite_busy_timeout"`
+	SQLiteWALLimit              *string `toml:"wal_limit"`
+	SQLiteFailClosedOnSyncError *bool   `toml:"sqlite_fail_closed_on_sync_error"`
+	DisableRLS                  *bool   `toml:"disable_rls"`
 }
 
 type modulesLayer struct {
@@ -440,6 +443,9 @@ func validateLayer(layer Layer, path string, cfg *fileConfig) error {
 		if err := validateDurationString(fail, "storage.sqlite_busy_timeout", cfg.Storage.SQLiteBusyTimeout); err != nil {
 			return err
 		}
+		if err := validateByteSizeString(fail, "storage.wal_limit", cfg.Storage.SQLiteWALLimit); err != nil {
+			return err
+		}
 	}
 	if cfg.Modules != nil && cfg.Modules.Board != nil {
 		board := cfg.Modules.Board
@@ -546,6 +552,65 @@ func validateDurationString(fail func(string, string, ...any) error, key string,
 		return fail(key, "duration must not be negative")
 	}
 	return nil
+}
+
+// validateByteSizeString validates a byte-size setting such as "64MiB", "0" or
+// "67108864". An empty value clears an inherited setting.
+func validateByteSizeString(fail func(string, string, ...any) error, key string, raw *string) error {
+	if raw == nil {
+		return nil
+	}
+	if strings.TrimSpace(*raw) == "" {
+		return nil
+	}
+	if _, err := parseByteSize(*raw); err != nil {
+		return fail(key, "%v", err)
+	}
+	return nil
+}
+
+// parseByteSize parses a plain byte count or a binary/decimal size suffix:
+// B, KB/KiB, MB/MiB, GB/GiB. KB/MB/GB are decimal (1000); KiB/MiB/GiB are
+// binary (1024). Negative values are rejected.
+func parseByteSize(raw string) (int64, error) {
+	value := strings.ToUpper(strings.TrimSpace(raw))
+	if value == "" {
+		return 0, fmt.Errorf("byte size is empty")
+	}
+	suffixes := []struct {
+		suffix     string
+		multiplier int64
+	}{
+		{"GIB", 1 << 30},
+		{"MIB", 1 << 20},
+		{"KIB", 1 << 10},
+		{"GB", 1000 * 1000 * 1000},
+		{"MB", 1000 * 1000},
+		{"KB", 1000},
+		{"B", 1},
+	}
+	multiplier := int64(1)
+	for _, entry := range suffixes {
+		if strings.HasSuffix(value, entry.suffix) {
+			multiplier = entry.multiplier
+			value = strings.TrimSpace(strings.TrimSuffix(value, entry.suffix))
+			break
+		}
+	}
+	if value == "" {
+		return 0, fmt.Errorf("byte size %q has no number", raw)
+	}
+	number, err := strconv.ParseInt(value, 10, 64)
+	if err != nil {
+		return 0, fmt.Errorf("byte size %q is invalid", raw)
+	}
+	if number < 0 {
+		return 0, fmt.Errorf("byte size %q must not be negative", raw)
+	}
+	if number > (1<<63-1)/multiplier {
+		return 0, fmt.Errorf("byte size %q overflows int64", raw)
+	}
+	return number * multiplier, nil
 }
 
 // --- merge ----------------------------------------------------------------
@@ -716,6 +781,12 @@ func mergeFileConfig(dst *fileConfig, src fileConfig) {
 		}
 		if src.Storage.SQLiteBusyTimeout != nil {
 			dst.Storage.SQLiteBusyTimeout = src.Storage.SQLiteBusyTimeout
+		}
+		if src.Storage.SQLiteWALLimit != nil {
+			dst.Storage.SQLiteWALLimit = src.Storage.SQLiteWALLimit
+		}
+		if src.Storage.SQLiteFailClosedOnSyncError != nil {
+			dst.Storage.SQLiteFailClosedOnSyncError = src.Storage.SQLiteFailClosedOnSyncError
 		}
 		if src.Storage.DisableRLS != nil {
 			dst.Storage.DisableRLS = src.Storage.DisableRLS
@@ -1004,6 +1075,14 @@ func effectiveConfig(file fileConfig, evidence Evidence) (Config, error) {
 		if err != nil {
 			return Config{}, err
 		}
+		config.Storage.SQLiteWALLimit, err = byteSizeFromEvidence(evidence,
+			"storage.wal_limit", file.Storage.SQLiteWALLimit)
+		if err != nil {
+			return Config{}, err
+		}
+		if file.Storage.SQLiteFailClosedOnSyncError != nil {
+			config.Storage.SQLiteFailClosedOnSyncError = file.Storage.SQLiteFailClosedOnSyncError
+		}
 	}
 	if file.Modules != nil {
 		if file.Modules.Identity != nil {
@@ -1202,7 +1281,26 @@ func durationFromEvidence(evidence Evidence, key string, raw *string) (time.Dura
 	return duration, nil
 }
 
-// --- paths ----------------------------------------------------------------
+// byteSizeFromEvidence parses an optional byte-size string. Nil and an empty
+// string both mean "not set" (the adapter default applies).
+func byteSizeFromEvidence(evidence Evidence, key string, raw *string) (*int64, error) {
+	if raw == nil {
+		return nil, nil
+	}
+	value := strings.TrimSpace(*raw)
+	if value == "" {
+		return nil, nil
+	}
+	bytes, err := parseByteSize(value)
+	if err != nil {
+		return nil, &Error{
+			File: evidenceSource(evidence, key).File,
+			Key:  key,
+			Msg:  err.Error(),
+		}
+	}
+	return &bytes, nil
+}
 
 func resolveConfigPaths(config *Config, evidence Evidence) error {
 	var err error
@@ -1443,6 +1541,7 @@ func validateConfig(config Config, evidence Evidence) error {
 	storageConfigured := config.Storage.Backend != "" || config.Storage.Profile != "" ||
 		config.Storage.DSNEnv != "" || config.Storage.SQLiteControl != "" ||
 		config.Storage.SQLiteTenants != "" || config.Storage.SQLiteBusyTimeout != 0 ||
+		config.Storage.SQLiteWALLimit != nil || config.Storage.SQLiteFailClosedOnSyncError != nil ||
 		config.Storage.DisableRLS
 	if storageConfigured {
 		if config.Storage.DSNEnv != "" &&
@@ -1458,10 +1557,12 @@ func validateConfig(config Config, evidence Evidence) error {
 				return fail("storage.dsn_env", "dsn_env is required for the postgres backend")
 			}
 			if config.Storage.SQLiteControl != "" || config.Storage.SQLiteTenants != "" ||
-				config.Storage.SQLiteBusyTimeout != 0 {
+				config.Storage.SQLiteBusyTimeout != 0 || config.Storage.SQLiteWALLimit != nil ||
+				config.Storage.SQLiteFailClosedOnSyncError != nil {
 				return fail(firstDeclared(evidence, "storage.sqlite_control", "storage.sqlite_tenants",
-					"storage.sqlite_busy_timeout", "storage.backend"),
-					"postgres cannot be combined with sqlite paths or sqlite_busy_timeout")
+					"storage.sqlite_busy_timeout", "storage.wal_limit",
+					"storage.sqlite_fail_closed_on_sync_error", "storage.backend"),
+					"postgres cannot be combined with sqlite paths, sqlite_busy_timeout or wal_limit")
 			}
 		case StorageSQLite:
 			if config.Storage.DSNEnv != "" {

@@ -1,0 +1,398 @@
+package sqliteadapter
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/jixoai/keel/internal/store/storage"
+)
+
+// walObserver is a test SQLiteObserver.
+type walObserver struct {
+	mu          sync.Mutex
+	bytes       int64
+	checkpoints []string
+	syncs       int
+}
+
+func (o *walObserver) WALBytes(_ string, bytes int64) {
+	o.mu.Lock()
+	o.bytes = bytes
+	o.mu.Unlock()
+}
+
+func (o *walObserver) Checkpoint(_ string, result string) {
+	o.mu.Lock()
+	o.checkpoints = append(o.checkpoints, result)
+	o.mu.Unlock()
+}
+
+func (o *walObserver) SyncFailure() {
+	o.mu.Lock()
+	o.syncs++
+	o.mu.Unlock()
+}
+
+func (o *walObserver) snapshot() (int64, []string) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.bytes, append([]string(nil), o.checkpoints...)
+}
+
+func (o *walObserver) syncCount() int {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.syncs
+}
+
+func openWALTestDB(t *testing.T, limit int64, observer *walObserver) *DB {
+	t.Helper()
+	db, err := Open(context.Background(), Config{
+		Path:     filepath.Join(t.TempDir(), "wal.db"),
+		TenantID: "tenant-wal",
+		WALLimit: &limit,
+		Observer: observer,
+	})
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	t.Cleanup(db.Close)
+	return db
+}
+
+func insertEvent(t *testing.T, db *DB, tenant, session string, seq int, payloadSize int) {
+	t.Helper()
+	ctx := context.Background()
+	tx, err := db.BeginTenant(ctx, tenant)
+	if err != nil {
+		t.Fatalf("begin tenant: %v", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	payload := strings.Repeat("x", payloadSize)
+	if _, err := tx.Exec(ctx,
+		`INSERT INTO events (tenant_id, session_id, seq, kind, payload) VALUES (?, ?, ?, 'test', ?)`,
+		tenant, session, seq, payload); err != nil {
+		t.Fatalf("insert event %d: %v", seq, err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatalf("commit event %d: %v", seq, err)
+	}
+}
+
+// walBytes measures the active WAL by frames, not by the file's allocated size
+// (RESTART resets the log without necessarily shrinking the file).
+func walBytes(t *testing.T, db *DB) int64 {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	_, logFrames, _, err := walCheckpoint(ctx, db.db, "PASSIVE")
+	if err != nil {
+		t.Fatalf("measure wal: %v", err)
+	}
+	return logFrames * db.wal.pageSize
+}
+
+func waitGovernorIdle(t *testing.T, db *DB) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		db.wal.mu.Lock()
+		checking := db.wal.checking
+		db.wal.mu.Unlock()
+		if !checking {
+			return
+		}
+		time.Sleep(time.Millisecond)
+	}
+	t.Fatal("WAL governor did not become idle")
+}
+
+// TestWALGovernorBoundsGrowthWithOverlappingReader pins the write-side bound:
+// a slow reader must not let the WAL grow without limit, and every reported
+// commit stays present and ordered.
+func TestWALGovernorBoundsGrowthWithOverlappingReader(t *testing.T) {
+	const limit = 64 << 10
+	observer := &walObserver{}
+	db := openWALTestDB(t, limit, observer)
+	ctx := context.Background()
+	const tenant = "tenant-wal"
+	const session = "session-wal"
+
+	stop := make(chan struct{})
+	var readerWG sync.WaitGroup
+	readerWG.Add(1)
+	go func() {
+		defer readerWG.Done()
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+			}
+			tx, err := db.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+			if err != nil {
+				return
+			}
+			var count int
+			_ = tx.QueryRowContext(ctx, "SELECT count(*) FROM events").Scan(&count)
+			time.Sleep(5 * time.Millisecond)
+			_ = tx.Rollback()
+			time.Sleep(2 * time.Millisecond)
+		}
+	}()
+
+	const writes = 120
+	for seq := 1; seq <= writes; seq++ {
+		insertEvent(t, db, tenant, session, seq, 4<<10)
+		db.MaybeCheckpointWAL()
+		if seq%10 == 0 {
+			time.Sleep(time.Millisecond)
+		}
+	}
+	close(stop)
+	readerWG.Wait()
+	waitGovernorIdle(t, db)
+	if bytes, checkpoints := observer.snapshot(); bytes == 0 || len(checkpoints) == 0 {
+		t.Fatalf("governor reported bytes=%d checkpoints=%v, want an observed check", bytes, checkpoints)
+	}
+
+	// Force a final check even if a previous failure set a backoff threshold.
+	db.wal.setRetryAt(0)
+	db.wal.run()
+
+	// A RESTART resets the log; a subsequent write makes PASSIVE report the
+	// new active frame count instead of the pre-reset high-water mark.
+	insertEvent(t, db, tenant, "probe", 1, 256)
+	bytes := walBytes(t, db)
+	if bytes > limit+limit/4 {
+		t.Fatalf("WAL = %d bytes, want <= 1.25 * %d", bytes, limit)
+	}
+
+	// Every commit is present exactly once and in sequence order.
+	rows, err := db.Query(ctx,
+		`SELECT seq FROM events WHERE tenant_id = ? AND session_id = ? ORDER BY seq`, tenant, session)
+	if err != nil {
+		t.Fatalf("read events: %v", err)
+	}
+	defer rows.Close()
+	got := 0
+	for rows.Next() {
+		var seq int
+		if err := rows.Scan(&seq); err != nil {
+			t.Fatalf("scan seq: %v", err)
+		}
+		got++
+		if seq != got {
+			t.Fatalf("event order: got seq %d at position %d", seq, got)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatalf("rows err: %v", err)
+	}
+	if got != writes {
+		t.Fatalf("events = %d, want %d", got, writes)
+	}
+}
+
+// TestWALLimitZeroDisablesSizeCheckpoints pins the rollback switch: limit 0
+// performs no size-triggered checkpoint (close still truncates).
+func TestWALLimitZeroDisablesSizeCheckpoints(t *testing.T) {
+	observer := &walObserver{}
+	db := openWALTestDB(t, 0, observer)
+	for seq := 1; seq <= 20; seq++ {
+		insertEvent(t, db, "tenant-wal", "session-wal", seq, 8<<10)
+		db.MaybeCheckpointWAL()
+	}
+	waitGovernorIdle(t, db)
+	_, checkpoints := observer.snapshot()
+	if len(checkpoints) != 0 {
+		t.Fatalf("wal_limit=0 checkpoints = %v, want none", checkpoints)
+	}
+}
+
+// TestCloseTruncatesWAL pins the shutdown semantics.
+func TestCloseTruncatesWAL(t *testing.T) {
+	observer := &walObserver{}
+	db := openWALTestDB(t, 64<<10, observer)
+	for seq := 1; seq <= 10; seq++ {
+		insertEvent(t, db, "tenant-wal", "session-wal", seq, 8<<10)
+	}
+	path := db.path
+	if err := db.CloseWithCheckpoint(); err != nil {
+		t.Fatalf("close with checkpoint: %v", err)
+	}
+	info, err := os.Stat(path + "-wal")
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("stat -wal: %v", err)
+	}
+	if err == nil && info.Size() != 0 {
+		t.Fatalf("-wal size = %d, want 0", info.Size())
+	}
+	_, checkpoints := observer.snapshot()
+	foundOK := false
+	for _, result := range checkpoints {
+		if result == "ok" {
+			foundOK = true
+		}
+	}
+	if !foundOK {
+		t.Fatalf("close checkpoints = %v, want an ok result", checkpoints)
+	}
+}
+
+// TestWALCheckpointBackoffOnBusyReader pins the quarter-limit backoff: a failed
+// RESTART sets the next attempt threshold instead of hammering the reader.
+func TestWALCheckpointBackoffOnBusyReader(t *testing.T) {
+	const limit = 16 << 10
+	observer := &walObserver{}
+	db := openWALTestDB(t, limit, observer)
+	ctx := context.Background()
+
+	// Hold a read snapshot before the writes so it still needs the old WAL
+	// frames; a snapshot taken after a checkpoint does not block a RESTART.
+	reader, err := db.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		t.Fatalf("begin reader: %v", err)
+	}
+	var count int
+	if err := reader.QueryRowContext(ctx, "SELECT count(*) FROM events").Scan(&count); err != nil {
+		t.Fatalf("start reader snapshot: %v", err)
+	}
+	for seq := 1; seq <= 12; seq++ {
+		insertEvent(t, db, "tenant-wal", "session-wal", seq, 4<<10)
+	}
+	bytesBefore := walBytes(t, db)
+	if bytesBefore <= limit {
+		t.Fatalf("setup WAL = %d, want > %d", bytesBefore, limit)
+	}
+
+	db.wal.setRetryAt(0)
+	db.wal.run()
+	retryAt := db.wal.retryAt()
+	if retryAt <= bytesBefore {
+		t.Fatalf("retryAt = %d, want > measured %d", retryAt, bytesBefore)
+	}
+	_, first := observer.snapshot()
+	if len(first) == 0 || (first[len(first)-1] != "busy" && first[len(first)-1] != "timeout") {
+		t.Fatalf("checkpoint results = %v, want busy or timeout", first)
+	}
+
+	// Below the retry threshold the governor must not attempt another RESTART.
+	db.wal.run()
+	_, second := observer.snapshot()
+	if len(second) != len(first) {
+		t.Fatalf("backoff attempted another checkpoint: %v -> %v", first, second)
+	}
+
+	_ = reader.Rollback()
+	db.wal.setRetryAt(0)
+	db.wal.run()
+	_, third := observer.snapshot()
+	if len(third) == 0 || third[len(third)-1] != "ok" {
+		t.Fatalf("post-reader checkpoint = %v, want ok", third)
+	}
+}
+
+// TestSyncFailureLatchStateMachine pins the fail-closed latch without needing a
+// real fsync failure: a synthetic SQLITE_IOERR latches the handle, every entry
+// point refuses, and a fresh handle is usable.
+func TestSyncFailureLatchStateMachine(t *testing.T) {
+	observer := &walObserver{}
+	db := openWALTestDB(t, 0, observer)
+	ctx := context.Background()
+	tenant := "tenant-wal"
+
+	fake := codeError{code: 10} // SQLITE_IOERR
+	if !IsSyncFailure(fake) {
+		t.Fatal("IsSyncFailure(10) = false")
+	}
+	db.noteSyncFailure(fake)
+	if !db.SyncFailed() {
+		t.Fatal("handle did not latch")
+	}
+	if _, err := db.Exec(ctx, "SELECT 1"); err == nil || !errors.Is(err, ErrSyncFailed) || !errors.Is(err, storage.ErrTransient) {
+		t.Fatalf("latched Exec = %v, want ErrSyncFailed + ErrTransient", err)
+	}
+	if err := db.Ping(ctx); !errors.Is(err, ErrSyncFailed) {
+		t.Fatalf("latched Ping = %v, want ErrSyncFailed", err)
+	}
+	if _, err := db.BeginTenant(ctx, tenant); !errors.Is(err, ErrSyncFailed) {
+		t.Fatalf("latched BeginTenant = %v, want ErrSyncFailed", err)
+	}
+	if err := db.QueryRow(ctx, "SELECT 1").Scan(new(int)); !errors.Is(err, ErrSyncFailed) {
+		t.Fatalf("latched QueryRow = %v, want ErrSyncFailed", err)
+	}
+	if err := db.CloseWithCheckpoint(); !errors.Is(err, ErrSyncFailed) {
+		t.Fatalf("latched close = %v, want ErrSyncFailed", err)
+	}
+	if syncs := observer.syncCount(); syncs != 1 {
+		t.Fatalf("sync failures = %d, want 1", syncs)
+	}
+
+	// A fresh open is a fresh state machine and works.
+	fresh, err := Open(ctx, Config{Path: db.path, TenantID: tenant})
+	if err != nil {
+		t.Fatalf("reopen after latch: %v", err)
+	}
+	defer fresh.Close()
+	if fresh.SyncFailed() {
+		t.Fatal("fresh handle is latched")
+	}
+	if _, err := fresh.Exec(ctx, "SELECT 1"); err != nil {
+		t.Fatalf("fresh Exec = %v", err)
+	}
+}
+
+// codeError is a synthetic SQLite result-code error.
+type codeError struct{ code int }
+
+func (e codeError) Error() string { return fmt.Sprintf("sqlite code %d", e.code) }
+func (e codeError) Code() int     { return e.code }
+
+// TestSyncFailureLatchCanBeDisabled pins the explicit escape hatch: the error
+// is returned unchanged and counted, but the file is not latched.
+func TestSyncFailureLatchCanBeDisabled(t *testing.T) {
+	observer := &walObserver{}
+	disabled := false
+	db, err := Open(context.Background(), Config{
+		Path:                  filepath.Join(t.TempDir(), "wal.db"),
+		TenantID:              "tenant-wal",
+		WALLimit:              new(int64),
+		FailClosedOnSyncError: &disabled,
+		Observer:              observer,
+	})
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	defer db.Close()
+	ctx := context.Background()
+
+	fake := codeError{code: 10}
+	db.noteSyncFailure(fake)
+	if db.SyncFailed() {
+		t.Fatal("fail_closed_on_sync_error=false still latched")
+	}
+	if _, err := db.Exec(ctx, "SELECT 1"); err != nil {
+		t.Fatalf("unlatched Exec = %v", err)
+	}
+	if syncs := observer.syncCount(); syncs != 1 {
+		t.Fatalf("sync failures = %d, want 1", syncs)
+	}
+	// The raw error is returned unchanged by the DB-aware classifier.
+	if err := db.classify(fake); err != fake {
+		t.Fatalf("classify(fake) = %v, want the original error", err)
+	}
+	// The pure classifier still maps it to the typed transient error.
+	classified := Classify(fake)
+	if !errors.Is(classified, ErrSyncFailed) || !errors.Is(classified, storage.ErrTransient) {
+		t.Fatalf("Classify(fake) = %v, want ErrSyncFailed + ErrTransient", classified)
+	}
+}

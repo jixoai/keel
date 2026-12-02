@@ -49,6 +49,7 @@ var AllowedLabelNames = map[string]bool{
 	"state":     true, // bounded connection state (connected/disconnected)
 	"result":    true, // bounded result vocabulary (ok/error/reused/refused)
 	"direction": true, // bounded direction (in/out)
+	"db_kind":   true, // bounded SQLite database kind (control/tenant/board/plugin)
 }
 
 // forbiddenLabelFragments rejects high-cardinality identity labels even when a

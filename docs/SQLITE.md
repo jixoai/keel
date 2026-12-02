@@ -178,10 +178,11 @@ file is published, plus the WAL checkpoint on eviction/close:
   the pool's per-tenant open gate serializes the cold open and no coordinated writer
   can reach the handle until the pin and schema migration finish. Taking the tenant
   slot there would deadlock the caller that already holds it.
-- `PRAGMA wal_checkpoint(PASSIVE)` on idle-handle eviction or backend close runs
-  outside the coordinator. Eviction is exclusive because it requires `refs == 0`
-  under the pool mutex; close stops new admissions, and PASSIVE is safe alongside
-  any in-flight writer that already holds a handle.
+- The WAL governor's check runs after the write slot is released, outside the
+  coordinator; it never writes rows or reorders commits. A shutdown/eviction
+  `PRAGMA wal_checkpoint(TRUNCATE)` requires `refs == 0` under the pool mutex (eviction)
+  or a stopped backend (close), so it is exclusive. The governor itself uses a dedicated
+  checkpoint connection and only measures/checkpoints already-durable frames.
 - Tests and operator SQL that open the files directly are not Store write paths.
 
 ## In-process notifications and the embedded front-end
@@ -211,12 +212,72 @@ queue described above before entering SQLite.
 - `busy_timeout` is bounded; sub-millisecond values round up to 1 ms. A timeout surfaces
   as `ErrTransient`; the event append path retries it a bounded 4 times (PostgreSQL
   parity), other operations return it to the caller.
-- Close checkpoints the WAL (`PRAGMA wal_checkpoint(PASSIVE)`) before closing and records
+- Close checkpoints the WAL (`PRAGMA wal_checkpoint(TRUNCATE)`) before closing and records
   checkpoint/close failures in `Store.CloseError()`; a busy checkpoint is not silently
-  discarded.
+  discarded. TRUNCATE is the shutdown semantic: a stopped process leaves no committed
+  frames in the WAL.
 - A committed event survives an abrupt process exit (WAL recovery); the test suite
   kills a child process after `AppendEvent` and reopens the files. Power-loss durability
   requires `FULL`.
+
+### WAL governance (`wal_limit`)
+
+SQLite has one writer per file; without write-side checkpoints a long-lived tenant file
+can grow its WAL without bound. The adapter runs a governor after each write slot is
+released (`store.Config.SQLiteWALLimit` → `sqliteadapter.Config.WALLimit`):
+
+- `storage.wal_limit` (default `64MiB`) bounds the WAL. `0` disables the size-triggered
+  checkpoint; close still truncates. Accepted values: plain bytes, `KiB`, `MiB`, `GiB`
+  (binary) and `KB`, `MB`, `GB` (decimal).
+- The governor measures with `PRAGMA wal_checkpoint(PASSIVE)` (`log_frames * page_size`).
+  Above the limit it attempts `PRAGMA wal_checkpoint(RESTART)` with a 100ms reader
+  budget. RESTART resets the log so later writes reuse the file; it does not shrink the
+  file's high-water mark (TRUNCATE does that at close).
+- The check runs outside the write slot and on a dedicated one-connection pool, so a
+  slow reader cannot stall writers or consume a tenant's 1–2 main connections. At most
+  one check is in flight per file.
+- A busy/timed-out checkpoint backs off until the WAL has grown by another quarter of
+  the limit (`limit/4`); it never retries in a tight loop.
+- Commits are never reordered or lost: the governor only checkpoints frames that are
+  already durable.
+
+### Sync/I-O failure is fail-closed
+
+The adapter detects SQLite's I/O error family (`SQLITE_IOERR`, primary result code 10,
+including extended codes) on WAL/main-database write or sync. With
+`storage.sqlite_fail_closed_on_sync_error = true` (default), the affected `*DB` latches:
+every later Query/QueryRow/Exec/Begin/Ping returns a typed error satisfying both
+`errors.Is(err, sqliteadapter.ErrSyncFailed)` and `errors.Is(err, storage.ErrTransient)`.
+
+- A tenant file is discarded when its last LRU reference is released; the next access
+  reopens, re-migrates and re-pins it. Rows committed before the failure are untouched:
+  SQLite only reports a commit error when the commit did not succeed.
+- The control file has no transparent rebuild: every call fails closed until the process
+  restarts. `Store.CloseError()` and `sqlite_sync_failures_total` carry the fact.
+- Setting the option to `false` returns the original error and still increments the
+  metric; it is an explicit operator escape hatch, not a silent continue path.
+- Detection boundary: if a platform error is wrapped without `SQLITE_IOERR`, the adapter
+  cannot classify it. That limitation is documented rather than papered over.
+
+### Engine replacement gate
+
+Replacing `modernc.org/sqlite` requires an explicit evaluation of: exported authorizer
+support (the archived `sqlite-tenant-guard` MUSTs), DSN compatibility, error-code
+semantics (unique/foreign-key and busy/locked), driver-name coexistence (the board
+adapter also registers `sqlite`), per-connection memory and FD cost (including the
+Windows commit path), and Go version coupling. The 2026-12-03 evaluation of
+`liustack/sqlite v0.4.1` is recorded in
+`openspec/changes/keel-sqlite-parity-hardening/design.md`; it failed the authorizer,
+DSN, error-code and driver-name gates, so modernc remains the engine.
+
+### Metrics
+
+The SQLite adapter reports fixed-cardinality metrics through the existing registry:
+`sqlite_wal_bytes{db_kind}`, `sqlite_checkpoint_total{db_kind,result}` and
+`sqlite_sync_failures_total`. `db_kind` is one of `control`, `tenant`, `board` or
+`plugin`; tenant ids, session ids and paths are never label values. The board adapter
+lives in the external `keel-board` module, so it does not emit these series in this
+change; the core control/tenant files do.
 
 ## Backup and restore
 
@@ -781,16 +842,30 @@ the durable audit row, restart and re-read the disabled state).
 | encrypted tenant secrets | yes | yes (tenant file v13; `KEEL_SECRET_KEY`) |
 | MCP OAuth credentials/pending + refresh lock | yes | credentials/pending yes (v13); lock in-process only, no cross-process claim |
 | MCP app contexts | yes | yes (tenant file v13) |
-| transcript search/export | yes | no (`ErrUnsupported` / 501) |
-| command invocation state machine | yes | no (`ErrUnsupported` / 501) |
-| subagent-link and external-session projections | yes | no (`ErrUnsupported` / 501) |
-| supervisor event-JSON counters / checkpoint pruning | yes | no (`ErrUnsupported` / 501) |
-| operator-scoped (RLS bypass) transactions | yes | no (`ErrUnsupported`; the file is the boundary) |
-| LISTEN/NOTIFY | yes | no; in-process commit bus + SSE polling fallback |
-| cross-process leases | yes | no (in-process write coordinator + writer lock) |
-| `Store.ControlDB()` (control-level handle) | yes | yes (control file, coordinated writes) |
-| `Store.PoolForTest()` (pgx pool, test-only) | yes | nil |
-| `Store.PoolStats()` / `ListenNotifications()` | yes | nil / `ErrUnsupported` |
+
+### PostgreSQL-only surface decisions
+
+Every PostgreSQL-only surface has an explicit decision. The same table lives in
+`internal/store/sqlite_capability_matrix.go` and is asserted by
+`TestSQLiteSurfaceConformance`; a status cannot be changed without changing the
+observable behavior. Review date: 2026-12-03.
+
+| Surface | SQLite decision | Reason | Review |
+|---|---|---|---|
+| transcript search/export | `accepted-501` | the serve graph leaves `SessionSearch`/`SessionExport` nil; `/v1/sessions/search` and export answer 501 | 2026-12-03 |
+| command invocation state machine | `accepted-501` | no tenant-file table or lease semantics; the store method fails closed before writing | 2026-12-03 |
+| subagent-link projection | `accepted-501` | the projection SQL is PostgreSQL-only; no SQLite table exists | 2026-12-03 |
+| external-session projection | `accepted-501` | the read joins PostgreSQL-only state; SQLite keeps the typed refusal | 2026-12-03 |
+| supervisor event-JSON counters | `accepted-501` | counters are computed from PostgreSQL event JSON | 2026-12-03 |
+| checkpoint pruning | `accepted-501` | no tenant-file port; events remain the truth and are never deleted | 2026-12-03 |
+| in-transaction blob references (`AddRefTx`) | `accepted-501` | needs a PostgreSQL savepoint and the FK/KEY SHARE race; `AddRef` records its own tenant transaction | 2026-12-03 |
+| operator-scoped (RLS bypass) transactions | `not-applicable` | SQLite has no RLS; the tenant file is the boundary | 2026-12-03 |
+| LISTEN/NOTIFY | `not-applicable` | no database-level pub/sub; in-process commit bus + SSE resume | 2026-12-03 |
+| cross-process leases | `not-applicable` | the supported SQLite profile is one process; coordinator + writer lock | 2026-12-03 |
+| `Store.ControlDB()` (control-level handle) | `implemented` | control file opened at boot; Exec/Begin writes queue on the control FIFO | 2026-12-03 |
+| `Store.PoolForTest()` (pgx pool, test-only) | `implemented` | PostgreSQL test escape hatch; returns nil for SQLite | 2026-12-03 |
+| `Store.PoolStats()` | `implemented` | returns nil for SQLite; the adapter exposes its own Stats seam | 2026-12-03 |
+| `ListenNotifications()` | `accepted-501` | typed `ErrUnsupported`; SSE uses the in-process commit bus | 2026-12-03 |
 
 ## Unsupported in this slice
 
@@ -806,6 +881,12 @@ product graph (`keel serve --project`, SQLite storage) is supported.
 `cmd/runtime` and `keel admin` remain PostgreSQL-only: they call
 `Store.RequirePostgres` after open and refuse SQLite with a typed
 `store.ErrUnsupported` at startup (not a request-time 500).
+
+The decision table above is authoritative: a surface not listed there is
+`ErrUnsupported` by default, and the conformance test fails if a listed status
+and its observable behavior diverge. Engine-level failures are fail-closed:
+a sync/I-O failure latches the file (see "Sync/I-O failure is fail-closed"),
+and a WAL over the configured limit triggers a bounded RESTART checkpoint.
 
 ## Attribution
 

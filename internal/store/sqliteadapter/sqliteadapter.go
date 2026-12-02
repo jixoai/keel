@@ -71,6 +71,61 @@ var sqliteCapabilities = storage.Capabilities{
 // returned before any table is created or dropped.
 var ErrIncompatibleSchema = errors.New("sqliteadapter: incompatible SQLite database")
 
+// ErrSyncFailed reports that SQLite returned SQLITE_IOERR for a WAL or
+// main-database write/sync. With fail-closed enabled the file latches: every
+// later call on the handle returns this error (which also satisfies
+// storage.ErrTransient) until the handle is closed and reopened.
+var ErrSyncFailed = errors.New("sqliteadapter: durability failure: SQLite sync/I-O error; file is fail-closed")
+
+// syncFailureError is the typed transient error returned after a file latches.
+type syncFailureError struct {
+	cause error
+}
+
+func (e *syncFailureError) Error() string {
+	if e.cause == nil {
+		return ErrSyncFailed.Error()
+	}
+	return ErrSyncFailed.Error() + ": " + e.cause.Error()
+}
+
+func (e *syncFailureError) Unwrap() []error {
+	if e.cause == nil {
+		return []error{storage.ErrTransient, ErrSyncFailed}
+	}
+	return []error{storage.ErrTransient, ErrSyncFailed, e.cause}
+}
+
+// sqliteCoder is the result-code surface of a SQLite driver error. It is an
+// interface so tests can inject a code without constructing the driver's
+// unexported Error value.
+type sqliteCoder interface {
+	Code() int
+}
+
+func sqliteCode(err error) (int, bool) {
+	var coder sqliteCoder
+	if errors.As(err, &coder) {
+		return coder.Code(), true
+	}
+	return 0, false
+}
+
+// IsSyncFailure reports whether err is SQLite's I/O error family. That family
+// covers WAL and main-database write/fsync failures (primary result code 10,
+// including its extended codes). If the driver wraps a platform error without
+// this code, the adapter cannot classify it; that limitation is documented.
+func IsSyncFailure(err error) bool {
+	if err == nil {
+		return false
+	}
+	if errors.Is(err, ErrSyncFailed) {
+		return true
+	}
+	code, ok := sqliteCode(err)
+	return ok && code&0xff == sqlite3.SQLITE_IOERR
+}
+
 // Config tunes one SQLite database handle.
 type Config struct {
 	// Path is a filesystem path. ":memory:" and in-memory URIs are refused: a
@@ -104,6 +159,16 @@ type Config struct {
 	// adopted. The store sets it from its catalog row; direct adapter users
 	// leave it false and get the fail-closed behavior.
 	InitializeTenant bool
+	// WALLimit is the WAL size in bytes that triggers a RESTART checkpoint after
+	// a write slot is released. Nil uses DefaultWALLimit (64 MiB); 0 disables
+	// the size-triggered checkpoint (close still truncates).
+	WALLimit *int64
+	// FailClosedOnSyncError makes a detected SQLITE_IOERR latch this file
+	// fail-closed until the handle is closed and reopened. Nil uses true.
+	FailClosedOnSyncError *bool
+	// Observer receives fixed-cardinality WAL/checkpoint/sync metrics. Nil
+	// disables reporting without changing behavior.
+	Observer storage.SQLiteObserver
 }
 
 // DB adapts one SQLite database/sql handle to storage.DB.
@@ -117,6 +182,14 @@ type DB struct {
 	tenantID         string
 	initializeTenant bool
 	maxOpenConns     int
+	walLimit         int64
+	failClosed       bool
+	observer         storage.SQLiteObserver
+	wal              *walGovernor
+	failed           atomic.Bool
+	syncReported     atomic.Bool
+	failMu           sync.Mutex
+	failCause        error
 }
 
 var _ storage.DB = (*DB)(nil)
@@ -181,6 +254,17 @@ func Open(ctx context.Context, cfg Config) (*DB, error) {
 	if maxOpen <= 0 {
 		maxOpen = defaultMaxOpenConn
 	}
+	walLimit := DefaultWALLimit
+	if cfg.WALLimit != nil {
+		walLimit = *cfg.WALLimit
+		if walLimit < 0 {
+			return nil, fmt.Errorf("sqliteadapter: wal_limit must not be negative")
+		}
+	}
+	failClosed := true
+	if cfg.FailClosedOnSyncError != nil {
+		failClosed = *cfg.FailClosedOnSyncError
+	}
 
 	dsn := buildDSN(path, busy, syncPolicy)
 	d := &DB{
@@ -192,6 +276,9 @@ func Open(ctx context.Context, cfg Config) (*DB, error) {
 		tenantID:         strings.TrimSpace(cfg.TenantID),
 		initializeTenant: cfg.InitializeTenant,
 		maxOpenConns:     maxOpen,
+		walLimit:         walLimit,
+		failClosed:       failClosed,
+		observer:         cfg.Observer,
 	}
 	const attempts = 6
 	var lastErr error
@@ -218,6 +305,10 @@ func Open(ctx context.Context, cfg Config) (*DB, error) {
 }
 
 func (d *DB) closeDB() {
+	if d.wal != nil {
+		d.wal.close()
+		d.wal = nil
+	}
 	if d.db != nil {
 		_ = d.db.Close()
 		d.db = nil
@@ -229,14 +320,18 @@ func (d *DB) closeDB() {
 // migrated on its own attach-deny pool (its catalog needs DDL). A transient
 // result is retried by Open with a fresh pool.
 func (d *DB) initialize(ctx context.Context) error {
+	authorizer := attachDenyOnly
 	if d.spec.tenantGuard {
 		if err := d.runPrivilegedMigration(ctx); err != nil {
 			return err
 		}
-		d.db = openPool(d.dsn, tenantGuardAuthorizer, d.maxOpenConns)
-	} else {
-		d.db = openPool(d.dsn, attachDenyOnly, d.maxOpenConns)
+		authorizer = tenantGuardAuthorizer
 	}
+	d.db = openPool(d.dsn, authorizer, d.maxOpenConns)
+	// The checkpoint pool is a separate one-connection pool: a RESTART
+	// checkpoint can wait behind readers and must never consume one of the
+	// tenant's 1-2 main connections.
+	d.wal = newWALGovernor(openPool(d.dsn, authorizer, 1), d.dbKind(), d.walLimit, d.observer)
 	if err := d.Ping(ctx); err != nil {
 		return fmt.Errorf("ping: %w", err)
 	}
@@ -249,28 +344,117 @@ func (d *DB) initialize(ctx context.Context) error {
 	return d.Migrate(ctx)
 }
 
+// dbKind is the fixed metric label for this file.
+func (d *DB) dbKind() string {
+	if d.spec.tenantGuard {
+		return storage.SQLiteDBKindTenant
+	}
+	return storage.SQLiteDBKindControl
+}
+
 // Capabilities implements storage.DB.
 func (d *DB) Capabilities() storage.Capabilities { return sqliteCapabilities }
 
+// SyncFailed reports whether this handle has latched after a sync/I-O failure.
+// A latched tenant handle is discarded by the store's LRU when its last
+// reference is released.
+func (d *DB) SyncFailed() bool { return d != nil && d.failed.Load() }
+
+// WALimit reports the configured WAL limit in bytes (0 disables the
+// size-triggered checkpoint).
+func (d *DB) WALimit() int64 {
+	if d == nil {
+		return 0
+	}
+	return d.walLimit
+}
+
+// failure is the latch check at every public entry point.
+func (d *DB) failure() error {
+	if d == nil || !d.failed.Load() {
+		return nil
+	}
+	d.failMu.Lock()
+	cause := d.failCause
+	d.failMu.Unlock()
+	return &syncFailureError{cause: cause}
+}
+
+// noteSyncFailure records the first detected sync/I-O failure. The metric is
+// emitted even when the latch is disabled; only the latch is configurable.
+func (d *DB) noteSyncFailure(err error) {
+	if d == nil || !IsSyncFailure(err) {
+		return
+	}
+	if d.syncReported.CompareAndSwap(false, true) && d.observer != nil {
+		d.observer.SyncFailure()
+	}
+	if !d.failClosed {
+		return
+	}
+	d.failMu.Lock()
+	if d.failCause == nil {
+		d.failCause = err
+	}
+	d.failMu.Unlock()
+	d.failed.Store(true)
+}
+
+// classify applies the storage taxonomy. When the fail-closed latch is
+// disabled, a sync/I-O error is returned unchanged (the caller sees the
+// original driver error); the metric still records it.
+func (d *DB) classify(err error) error {
+	if err == nil {
+		return nil
+	}
+	if d != nil && !d.failClosed && IsSyncFailure(err) {
+		return err
+	}
+	return Classify(err)
+}
+
+// MaybeCheckpointWAL starts a non-blocking WAL check after a write slot is
+// released. It is a no-op when wal_limit=0, the handle is latched or the
+// database is closed.
+func (d *DB) MaybeCheckpointWAL() {
+	if d == nil || d.failed.Load() || d.wal == nil {
+		return
+	}
+	d.wal.maybeCheckpoint()
+}
+
 // Query implements storage.DB.
 func (d *DB) Query(ctx context.Context, sqlText string, args ...any) (storage.Rows, error) {
+	if err := d.failure(); err != nil {
+		return nil, err
+	}
 	rows, err := d.db.QueryContext(ctx, sqlText, args...)
 	if err != nil {
-		return nil, Classify(err)
+		classified := d.classify(err)
+		d.noteSyncFailure(classified)
+		return nil, classified
 	}
-	return &Rows{rows: rows}, nil
+	return &Rows{rows: rows, db: d}, nil
 }
 
 // QueryRow implements storage.DB.
 func (d *DB) QueryRow(ctx context.Context, sqlText string, args ...any) storage.Row {
-	return &Row{row: d.db.QueryRowContext(ctx, sqlText, args...)}
+	if err := d.failure(); err != nil {
+		return &Row{err: err}
+	}
+	return &Row{row: d.db.QueryRowContext(ctx, sqlText, args...), db: d}
 }
 
 // Exec implements storage.DB.
 func (d *DB) Exec(ctx context.Context, sqlText string, args ...any) (storage.Result, error) {
+	if err := d.failure(); err != nil {
+		return nil, err
+	}
 	res, err := d.db.ExecContext(ctx, sqlText, args...)
 	if err != nil {
-		return nil, Classify(err)
+		classified := d.classify(err)
+		d.noteSyncFailure(classified)
+		return nil, classified
 	}
 	return Result{res: res}, nil
 }
@@ -279,11 +463,16 @@ func (d *DB) Exec(ctx context.Context, sqlText string, args ...any) (storage.Res
 // the _txlock=immediate DSN setting. It asserts no tenant identity; callers
 // that need the assertion use BeginTenant.
 func (d *DB) Begin(ctx context.Context) (storage.Tx, error) {
+	if err := d.failure(); err != nil {
+		return nil, err
+	}
 	tx, err := d.db.BeginTx(ctx, nil)
 	if err != nil {
-		return nil, Classify(err)
+		classified := d.classify(err)
+		d.noteSyncFailure(classified)
+		return nil, classified
 	}
-	return &Tx{tx: tx}, nil
+	return &Tx{tx: tx, db: d}, nil
 }
 
 // BeginTenant starts one BEGIN IMMEDIATE transaction on this tenant file and
@@ -297,15 +486,20 @@ func (d *DB) BeginTenant(ctx context.Context, tenantID string) (*Tx, error) {
 	if tenantID == "" {
 		return nil, ErrTenantScopeRequired
 	}
+	if err := d.failure(); err != nil {
+		return nil, err
+	}
 	tx, err := d.db.BeginTx(ctx, nil)
 	if err != nil {
-		return nil, Classify(err)
+		classified := d.classify(err)
+		d.noteSyncFailure(classified)
+		return nil, classified
 	}
 	if err := verifyPinnedTenant(ctx, tx, tenantID); err != nil {
 		_ = tx.Rollback()
 		return nil, err
 	}
-	return &Tx{tx: tx}, nil
+	return &Tx{tx: tx, db: d}, nil
 }
 
 // Acquire implements storage.DB. SQLite has no session-scoped lease or LISTEN
@@ -315,33 +509,58 @@ func (d *DB) Acquire(ctx context.Context) (storage.Conn, error) {
 }
 
 // Ping implements storage.DB.
-func (d *DB) Ping(ctx context.Context) error { return Classify(d.db.PingContext(ctx)) }
+func (d *DB) Ping(ctx context.Context) error {
+	if err := d.failure(); err != nil {
+		return err
+	}
+	classified := d.classify(d.db.PingContext(ctx))
+	d.noteSyncFailure(classified)
+	return classified
+}
 
 // Close implements storage.DB.
 func (d *DB) Close() {
 	if d == nil || d.db == nil {
 		return
 	}
+	d.wal.close()
+	d.wal = nil
 	_ = d.db.Close()
 }
 
 // CloseWithCheckpoint checkpoints the WAL before closing and returns both the
 // checkpoint and close errors. The tenant LRU and Store.Close use it so a busy
 // checkpoint or a close failure is recorded instead of silently discarded.
+// Shutdown uses TRUNCATE: a stopped process must leave no committed frames in
+// the WAL. A latched handle skips the checkpoint (the file is already unsafe)
+// and returns the typed durability error.
 func (d *DB) CloseWithCheckpoint() error {
 	if d == nil || d.db == nil {
 		return nil
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	if err := d.failure(); err != nil {
+		d.closeDB()
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), walTruncateBudget)
 	defer cancel()
 	var busy, logFrames, checkpointed int64
-	err := d.db.QueryRowContext(ctx, "PRAGMA wal_checkpoint(PASSIVE)").Scan(&busy, &logFrames, &checkpointed)
+	var err error
+	if d.wal != nil {
+		d.wal.stop()
+		busy, logFrames, checkpointed, err = d.wal.truncate(ctx, d.db)
+	}
 	closeErr := d.db.Close()
+	d.db = nil
+	if d.wal != nil {
+		d.wal.close()
+		d.wal = nil
+	}
 	if err != nil {
-		return errors.Join(fmt.Errorf("sqliteadapter: wal_checkpoint: %w", err), closeErr)
+		return errors.Join(fmt.Errorf("sqliteadapter: wal_checkpoint(TRUNCATE): %w", err), closeErr)
 	}
 	if busy != 0 {
-		return errors.Join(fmt.Errorf("sqliteadapter: wal_checkpoint busy (log=%d checkpointed=%d)", logFrames, checkpointed), closeErr)
+		return errors.Join(fmt.Errorf("sqliteadapter: wal_checkpoint(TRUNCATE) busy (log=%d checkpointed=%d)", logFrames, checkpointed), closeErr)
 	}
 	return closeErr
 }
@@ -627,7 +846,9 @@ func (d *DB) verifyPragmas(ctx context.Context) error {
 	for _, check := range checks {
 		var got string
 		if err := d.db.QueryRowContext(ctx, "PRAGMA "+check.name).Scan(&got); err != nil {
-			return fmt.Errorf("sqliteadapter: read PRAGMA %s: %w", check.name, Classify(err))
+			classified := d.classify(err)
+			d.noteSyncFailure(classified)
+			return fmt.Errorf("sqliteadapter: read PRAGMA %s: %w", check.name, classified)
 		}
 		if !strings.EqualFold(got, check.want) {
 			return fmt.Errorf("sqliteadapter: PRAGMA %s = %q, want %q", check.name, got, check.want)
@@ -642,6 +863,7 @@ func (d *DB) verifyPragmas(ctx context.Context) error {
 // scope to clear; savepoints and root transactions share the same guards.
 type Tx struct {
 	tx        *sql.Tx
+	db        *DB
 	savepoint string
 }
 
@@ -651,61 +873,106 @@ var savepointSeq atomic.Uint64
 
 // Query implements storage.Tx.
 func (t *Tx) Query(ctx context.Context, sqlText string, args ...any) (storage.Rows, error) {
+	if err := t.db.failure(); err != nil {
+		return nil, err
+	}
 	rows, err := t.tx.QueryContext(ctx, sqlText, args...)
 	if err != nil {
-		return nil, Classify(err)
+		classified := t.db.classify(err)
+		t.db.noteSyncFailure(classified)
+		return nil, classified
 	}
-	return &Rows{rows: rows}, nil
+	return &Rows{rows: rows, db: t.db}, nil
 }
 
 // QueryRow implements storage.Tx.
 func (t *Tx) QueryRow(ctx context.Context, sqlText string, args ...any) storage.Row {
-	return &Row{row: t.tx.QueryRowContext(ctx, sqlText, args...)}
+	if err := t.db.failure(); err != nil {
+		return &Row{err: err}
+	}
+	return &Row{row: t.tx.QueryRowContext(ctx, sqlText, args...), db: t.db}
 }
 
 // Exec implements storage.Tx.
 func (t *Tx) Exec(ctx context.Context, sqlText string, args ...any) (storage.Result, error) {
+	if err := t.db.failure(); err != nil {
+		return nil, err
+	}
 	res, err := t.tx.ExecContext(ctx, sqlText, args...)
 	if err != nil {
-		return nil, Classify(err)
+		classified := t.db.classify(err)
+		t.db.noteSyncFailure(classified)
+		return nil, classified
 	}
 	return Result{res: res}, nil
 }
 
 // Begin implements storage.Tx with a savepoint.
 func (t *Tx) Begin(ctx context.Context) (storage.Tx, error) {
+	if err := t.db.failure(); err != nil {
+		return nil, err
+	}
 	name := fmt.Sprintf("keel_sp_%d", savepointSeq.Add(1))
 	if _, err := t.tx.ExecContext(ctx, "SAVEPOINT "+name); err != nil {
-		return nil, Classify(err)
+		classified := t.db.classify(err)
+		t.db.noteSyncFailure(classified)
+		return nil, classified
 	}
-	return &Tx{tx: t.tx, savepoint: name}, nil
+	return &Tx{tx: t.tx, db: t.db, savepoint: name}, nil
 }
 
 // Commit implements storage.Tx. A nested transaction releases its savepoint.
 func (t *Tx) Commit(ctx context.Context) error {
+	if err := t.db.failure(); err != nil {
+		// Do not run a commit after the file latched; clean up the transaction
+		// and report the durability failure.
+		_ = t.tx.Rollback()
+		return err
+	}
 	if t.savepoint != "" {
 		_, err := t.tx.ExecContext(ctx, "RELEASE SAVEPOINT "+t.savepoint)
-		return Classify(err)
+		classified := t.db.classify(err)
+		t.db.noteSyncFailure(classified)
+		return classified
 	}
-	return Classify(t.tx.Commit())
+	classified := t.db.classify(t.tx.Commit())
+	t.db.noteSyncFailure(classified)
+	return classified
 }
 
 // Rollback implements storage.Tx. A nested transaction rolls back to its
 // savepoint and releases it; the enclosing transaction stays usable.
 func (t *Tx) Rollback(ctx context.Context) error {
+	latchErr := t.db.failure()
 	if t.savepoint != "" {
 		if _, err := t.tx.ExecContext(ctx, "ROLLBACK TO SAVEPOINT "+t.savepoint); err != nil {
-			return Classify(err)
+			classified := t.db.classify(err)
+			t.db.noteSyncFailure(classified)
+			if latchErr != nil {
+				return latchErr
+			}
+			return classified
 		}
 		_, err := t.tx.ExecContext(ctx, "RELEASE SAVEPOINT "+t.savepoint)
-		return Classify(err)
+		classified := t.db.classify(err)
+		t.db.noteSyncFailure(classified)
+		if latchErr != nil {
+			return latchErr
+		}
+		return classified
 	}
-	return Classify(t.tx.Rollback())
+	classified := t.db.classify(t.tx.Rollback())
+	t.db.noteSyncFailure(classified)
+	if latchErr != nil {
+		return latchErr
+	}
+	return classified
 }
 
 // Rows adapts a database/sql result set.
 type Rows struct {
 	rows *sql.Rows
+	db   *DB
 }
 
 var _ storage.Rows = (*Rows)(nil)
@@ -714,10 +981,18 @@ var _ storage.Rows = (*Rows)(nil)
 func (r *Rows) Next() bool { return r.rows.Next() }
 
 // Scan implements storage.Rows.
-func (r *Rows) Scan(dest ...any) error { return Classify(r.rows.Scan(dest...)) }
+func (r *Rows) Scan(dest ...any) error {
+	classified := r.db.classify(r.rows.Scan(dest...))
+	r.db.noteSyncFailure(classified)
+	return classified
+}
 
 // Err implements storage.Rows.
-func (r *Rows) Err() error { return Classify(r.rows.Err()) }
+func (r *Rows) Err() error {
+	classified := r.db.classify(r.rows.Err())
+	r.db.noteSyncFailure(classified)
+	return classified
+}
 
 // Close implements storage.Rows.
 func (r *Rows) Close() {
@@ -729,13 +1004,23 @@ func (r *Rows) Close() {
 // Row adapts a database/sql single row.
 type Row struct {
 	row *sql.Row
+	db  *DB
+	err error
 }
 
 var _ storage.Row = (*Row)(nil)
 
 // Scan implements storage.Row and normalizes sql.ErrNoRows to
-// storage.ErrNotFound.
-func (r *Row) Scan(dest ...any) error { return Classify(r.row.Scan(dest...)) }
+// storage.ErrNotFound. A latched handle returns its typed durability error
+// instead of touching the driver.
+func (r *Row) Scan(dest ...any) error {
+	if r.err != nil {
+		return r.err
+	}
+	classified := r.db.classify(r.row.Scan(dest...))
+	r.db.noteSyncFailure(classified)
+	return classified
+}
 
 // Result adapts a database/sql result.
 type Result struct {
@@ -779,6 +1064,9 @@ func Classify(err error) error {
 	if err == nil {
 		return nil
 	}
+	if errors.Is(err, ErrSyncFailed) {
+		return err
+	}
 	if errors.Is(err, storage.ErrNotFound) || errors.Is(err, storage.ErrConflict) ||
 		errors.Is(err, storage.ErrTransient) || errors.Is(err, storage.ErrUnsupported) {
 		return err
@@ -786,10 +1074,13 @@ func Classify(err error) error {
 	if errors.Is(err, sql.ErrNoRows) {
 		return &classifiedError{kind: storage.ErrNotFound, cause: err}
 	}
-	var sqliteErr *sqlite.Error
-	if errors.As(err, &sqliteErr) {
-		code := sqliteErr.Code()
+	if code, ok := sqliteCode(err); ok {
 		switch code & 0xff { // primary result code
+		case sqlite3.SQLITE_IOERR:
+			// WAL/main-database write or fsync failure. The typed error also
+			// satisfies storage.ErrTransient, so retry-aware callers stop
+			// after the handle latches.
+			return &syncFailureError{cause: err}
 		case sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED:
 			return &classifiedError{kind: storage.ErrTransient, cause: err}
 		case sqlite3.SQLITE_CONSTRAINT:

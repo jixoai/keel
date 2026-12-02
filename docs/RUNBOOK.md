@@ -86,6 +86,11 @@ backend = "sqlite"
 profile = "single"
 sqlite_control = "./data/control.db"
 sqlite_tenants = "./data/tenants"
+# 可选：WAL 超过该大小时在写后触发 RESTART checkpoint；0 关闭尺寸触发。
+# 默认 64MiB。支持 0 / 字节数 / KiB/MiB/GiB。
+# wal_limit = "64MiB"
+# 可选：sync/I-O 失败后把该文件 fail-closed；默认 true。
+# sqlite_fail_closed_on_sync_error = true
 ```
 
 ```bash
@@ -889,6 +894,9 @@ curl -s http://127.0.0.1:13740/metrics | head
 | `keel_draining` | gauge | SIGTERM 排水期为 1 |
 | `go_goroutines` / `go_memstats_heap_alloc_bytes` / `go_memstats_heap_sys_bytes` | gauge | Go 运行时 |
 | `pgxpool_*` | gauge/counter | 连接池占用与累计统计（可选） |
+| `sqlite_wal_bytes{db_kind}` | gauge | 最近一次测量的 SQLite WAL 字节数；`db_kind` 固定为 `control`/`tenant`/`board`/`plugin` |
+| `sqlite_checkpoint_total{db_kind,result}` | counter | SQLite checkpoint 尝试；`result` 固定为 `ok`/`busy`/`error`/`timeout` |
+| `sqlite_sync_failures_total` | counter | 检测到的 SQLite sync/I-O 失败次数 |
 
 僵尸 attempt（租约被接管或终态已提交）会被 FinishRun 的
 `status='running'` + `attempts` 守卫拒绝（`ErrStaleRun`），worker 记

@@ -573,6 +573,7 @@ func TestTenantGuardMigrationCreatedTableIsGuarded(t *testing.T) {
 		`INSERT INTO future_guarded (tenant_id, item_id) VALUES ('`+guardTenantA+`', 'own')`,
 		`INSERT INTO plugin_state (tenant_id, plugin_id, key, value)
 		 VALUES ('`+guardTenantA+`', 'migration', 'backfilled', 'yes')`)
+	defer restore()
 	db = openGuardedTenant(t, path)
 	defer db.Close()
 	if got := countGuardTriggers(t, db, "future_guarded"); got != 3 {

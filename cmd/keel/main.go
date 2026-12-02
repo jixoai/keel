@@ -456,6 +456,8 @@ func applyProjectConfig(opts serveOptions, project *deploymentconfig.Project) (s
 	}
 	opts.DisableRLS = config.Storage.DisableRLS
 	opts.SQLiteBusyTimeout = config.Storage.SQLiteBusyTimeout
+	opts.SQLiteWALLimit = config.Storage.SQLiteWALLimit
+	opts.SQLiteFailClosedOnSyncError = config.Storage.SQLiteFailClosedOnSyncError
 	// storage.profile is carried as metadata in this build; the serve graph
 	// does not branch on it yet (single/cluster storage wiring lands with the
 	// merged config/storage branch).

@@ -56,6 +56,9 @@ func (b *sqliteBackend) tenantWrite(ctx context.Context, tenantID uuid.UUID) (*s
 		once.Do(func() {
 			releaseHandle()
 			releaseSlot()
+			// The WAL check runs after the slot is released: a slow reader
+			// must never hold the tenant's writer slot. It is non-blocking.
+			db.MaybeCheckpointWAL()
 		})
 	}, nil
 }
@@ -103,7 +106,10 @@ func (b *sqliteBackend) withControlWrite(ctx context.Context, fn func(storage.DB
 	if err != nil {
 		return err
 	}
-	defer release()
+	defer func() {
+		release()
+		b.control.MaybeCheckpointWAL()
+	}()
 	return fn(b.control)
 }
 
@@ -191,12 +197,16 @@ func (d coordinatedControlDB) Begin(ctx context.Context) (storage.Tx, error) {
 	if err != nil {
 		return nil, err
 	}
+	releaseAndCheck := func() {
+		release()
+		d.backend.control.MaybeCheckpointWAL()
+	}
 	tx, err := d.backend.control.Begin(ctx)
 	if err != nil {
-		release()
+		releaseAndCheck()
 		return nil, err
 	}
-	return &coordinatedControlTx{Tx: tx, release: release}, nil
+	return &coordinatedControlTx{Tx: tx, release: releaseAndCheck}, nil
 }
 
 func (d coordinatedControlDB) Acquire(ctx context.Context) (storage.Conn, error) {

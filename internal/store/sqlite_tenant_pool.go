@@ -222,7 +222,10 @@ func (p *tenantDBPool) markInitialized(ctx context.Context, tenantID uuid.UUID) 
 	if err != nil {
 		return err
 	}
-	defer release()
+	defer func() {
+		release()
+		p.control.MaybeCheckpointWAL()
+	}()
 	_, err = p.control.Exec(ctx,
 		`UPDATE tenant_databases SET initialized = 1 WHERE tenant_id = $1`,
 		tenantID.String())
@@ -236,6 +239,14 @@ func (p *tenantDBPool) release(h *tenantHandle) {
 		h.refs--
 	}
 	p.touchLocked(h)
+	// A file that latched after a sync/I-O failure is discarded as soon as its
+	// last reference is released; the next access reopens and re-migrates it.
+	// Already-reported commits are not touched: SQLite only reports a commit
+	// error when the commit did not succeed.
+	if h.refs == 0 && h.db.SyncFailed() {
+		p.removeLocked(h)
+		return
+	}
 	// Sweep on release as well as on open: a burst that briefly exceeded the
 	// cap must return to it as soon as the busy handles become idle.
 	p.evictLocked()

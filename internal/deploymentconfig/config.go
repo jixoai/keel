@@ -198,6 +198,13 @@ type StorageConfig struct {
 	SQLiteTenants string
 	// SQLiteBusyTimeout bounds a SQLite writer's wait for the writer lock.
 	SQLiteBusyTimeout time.Duration
+	// SQLiteWALLimit bounds the WAL size that triggers a RESTART checkpoint.
+	// Nil uses the adapter default (64 MiB); 0 disables the size-triggered
+	// path. Only meaningful for the sqlite backend.
+	SQLiteWALLimit *int64
+	// SQLiteFailClosedOnSyncError latches a SQLite file after a sync/I-O
+	// failure. Nil uses true. Only meaningful for the sqlite backend.
+	SQLiteFailClosedOnSyncError *bool
 	// DisableRLS skips the PostgreSQL row-level-security migration for
 	// deployments whose cluster forbids CREATE ROLE.
 	DisableRLS bool

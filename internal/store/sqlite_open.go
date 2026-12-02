@@ -44,16 +44,22 @@ func openSQLite(ctx context.Context, cfg Config) (*Store, error) {
 	}
 
 	adapterCfg := sqliteadapter.Config{
-		BusyTimeout: cfg.SQLiteBusyTimeout,
-		Synchronous: cfg.SQLiteSynchronous,
+		BusyTimeout:           cfg.SQLiteBusyTimeout,
+		Synchronous:           cfg.SQLiteSynchronous,
+		WALLimit:              cfg.SQLiteWALLimit,
+		FailClosedOnSyncError: cfg.SQLiteFailClosedOnSyncError,
+		Observer:              cfg.SQLiteObserver,
 	}
 	tenantCfg := adapterCfg
 	tenantCfg.MaxOpenConns = cfg.SQLiteTenantConns
 	control, err := sqliteadapter.Open(ctx, sqliteadapter.Config{
-		Path:        controlPath,
-		Schema:      sqliteadapter.ControlSchema,
-		BusyTimeout: adapterCfg.BusyTimeout,
-		Synchronous: adapterCfg.Synchronous,
+		Path:                  controlPath,
+		Schema:                sqliteadapter.ControlSchema,
+		BusyTimeout:           adapterCfg.BusyTimeout,
+		Synchronous:           adapterCfg.Synchronous,
+		WALLimit:              adapterCfg.WALLimit,
+		FailClosedOnSyncError: adapterCfg.FailClosedOnSyncError,
+		Observer:              adapterCfg.Observer,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("store: open sqlite control database: %w", err)
