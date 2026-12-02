@@ -191,7 +191,14 @@ jobs:
             cp web/icon.png cmd/keel/assets/icon.png
             cp README.md cmd/keel/assets/README.md
             if [ "$GOOS" = "darwin" ]; then
-              cp "$NATIVE_CLIENT_DIR/client-$GOARCH.tar.gz" cmd/keel/assets/client.tar.gz
+              # The native job names its archives after the NSH arch
+              # (`arm64`, `x86_64`), while Go calls Intel `amd64`.
+              case "$GOARCH" in
+                arm64) native_arch=arm64 ;;
+                amd64) native_arch=x86_64 ;;
+                *) echo "::error::no native client for darwin/$GOARCH"; exit 1 ;;
+              esac
+              cp "$NATIVE_CLIENT_DIR/client-$native_arch.tar.gz" cmd/keel/assets/client.tar.gz
             else
               printf 'native client is macOS-only; this build uses the web/TUI host\n' > cmd/keel/assets/client.tar.gz
             fi
