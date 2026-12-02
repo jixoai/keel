@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -94,7 +95,7 @@ func TestWindowsEnsureNativeClientExtractsAndReuses(t *testing.T) {
 	}
 	if info, err := os.Stat(exe); err != nil {
 		t.Fatal(err)
-	} else if info.Mode().Perm()&0o111 == 0 {
+	} else if runtime.GOOS != "windows" && info.Mode().Perm()&0o111 == 0 {
 		t.Fatalf("runner mode = %v; want executable", info.Mode())
 	}
 	if body, err := os.ReadFile(filepath.Join(client, "bundle", "index.html")); err != nil || string(body) != "<html>keel</html>" {
