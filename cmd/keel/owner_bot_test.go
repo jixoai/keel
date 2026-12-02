@@ -279,11 +279,54 @@ func TestSeedOwnerBotForBootDefersWithoutRuntime(t *testing.T) {
 		t.Fatal(err)
 	}
 	admin := ownerTestAdmin(t, st, tenant)
-	// No runtime means no default model. The boot wrapper must leave the
-	// identity untouched and stay silent (a nil logger is the default logger).
-	seedOwnerBotForBoot(ctx, st, tenant, admin.ID, nil, nil, nil)
+	// No runtime means no default model. A required-auth deployment must leave
+	// the identity untouched and stay silent (a nil logger is the default logger).
+	seedOwnerBotForBoot(ctx, st, tenant, admin.ID, nil, nil, nil, false)
 	if _, err := st.GetBot(ctx, tenant, ownerBotID); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("owner bot exists without a default model: %v", err)
+	}
+}
+
+func TestSeedOwnerBotForBootSeedsLocalZeroConfig(t *testing.T) {
+	st := testStore(t)
+	ctx := context.Background()
+	tenant := uuid.New()
+	if err := st.CreateTenant(ctx, tenant, "owner-boot-local-"+tenant.String()[:8]); err != nil {
+		t.Fatal(err)
+	}
+	cleanupAuthTenant(t, st, tenant)
+	if err := accesswire.EnsureBuiltinGroups(ctx, st, tenant); err != nil {
+		t.Fatal(err)
+	}
+	admin := ownerTestAdmin(t, st, tenant)
+
+	seedOwnerBotForBoot(ctx, st, tenant, admin.ID, nil, nil, nil, true)
+	bot, err := st.GetBot(ctx, tenant, ownerBotID)
+	if err != nil {
+		t.Fatalf("local zero-config owner bot: %v", err)
+	}
+	var model botteam.ModelRef
+	if err := json.Unmarshal(bot.DefaultModel, &model); err != nil {
+		t.Fatal(err)
+	}
+	if model.ProviderID != "fake" || model.ModelID != "fake" {
+		t.Fatalf("owner bot model = %+v; want fake/fake", model)
+	}
+
+	// A later complete default model replaces the placeholder through the
+	// normal reconcile path.
+	if err := ensureOwnerBot(ctx, st, tenant, admin.ID, botteam.ModelRef{ProviderID: "real", ModelID: "model-1"}, nil, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	bot, err = st.GetBot(ctx, tenant, ownerBotID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(bot.DefaultModel, &model); err != nil {
+		t.Fatal(err)
+	}
+	if model.ProviderID != "real" || model.ModelID != "model-1" {
+		t.Fatalf("owner bot model after reconcile = %+v; want real/model-1", model)
 	}
 }
 

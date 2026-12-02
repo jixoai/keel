@@ -4,7 +4,7 @@ title: 下载
 
 # 下载 keel
 
-keel 0.9.1 每个平台交付**三种变体**，都内嵌压缩后的网页客户端与 README：
+keel 0.9.2 每个平台交付**三种变体**，都内嵌压缩后的网页客户端与 README：
 
 - **`keel`**（默认，推荐）——精简版：不含 PostgreSQL 字节。首次 `start`/`install`
   从同一 Release 下载 PostgreSQL 18 运行时，校验 SHA-256 后解到
@@ -18,7 +18,7 @@ keel 0.9.1 每个平台交付**三种变体**，都内嵌压缩后的网页客�
 > ready 后卡住；v0.6.1 修复了这一点，但 `KEEL_HOME` 含中文时仍会失败。v0.6.2
 > 把内嵌 runtime 解到 ASCII 缓存，数据库仍留在 `KEEL_HOME`。
 
-**当前版本：`v0.9.1`**（1.0 之前；小版本之间可能有不兼容变更。）v0.9.1 每个平台
+**当前版本：`v0.9.2`**（1.0 之前；小版本之间可能有不兼容变更。）v0.9.2 每个平台
 都有下面的完整矩阵：精简 `keel`、自包含 `keel-full`、SQLite `keel-lite`，外加独立的
 PostgreSQL 运行时与网页客户端产物。
 
@@ -27,7 +27,7 @@ v0.7.1 是历史版本：它早于这套矩阵，其平台归档包含自包含�
 二进制没有变体标记，`keel update` 会按旧的精简资产名更新；要继续保持自包含，请显式
 下载 `keel-full`。
 
-## v0.9.1 发布形态
+## v0.9.2 发布形态
 
 | 产物 | 变体 / 内容 | PostgreSQL |
 |---|---|---|
@@ -38,7 +38,7 @@ v0.7.1 是历史版本：它早于这套矩阵，其平台归档包含自包含�
 | `keel-web-<version>.zip` | 打包的网页客户端（可选，供 `serve -web-dir`） | — |
 | `SHA256SUMS.txt` | 每个产物一行 SHA-256 | — |
 
-macOS arm64 + PostgreSQL 18.7.0 对 v0.9.1 实测；归档字节会随 tar 时间戳轻微变化：
+macOS arm64 + PostgreSQL 18.7.0 对 v0.9.2 实测；归档字节会随 tar 时间戳轻微变化：
 
 | 产物 | 二进制 | 归档 |
 |---|---:|---:|
@@ -57,31 +57,31 @@ macOS 归档还内嵌 **NSH 原生客户端**（18.7 MB arm64 / 20.5 MB x86_64�
 Linux / Windows 继续使用网页客户端，原生打包为后续平台。macOS arm64 为实测；其他平台为
 交叉构建，Windows 实机验收仍待完成——不要把交叉编译绿灯当成 Windows 验收。
 
-## 下载 v0.9.1
+## 下载 v0.9.2
 
 每个归档只含自己的二进制与 `README.md`。
 
 | 平台 | `keel`（精简，推荐） | `keel-full`（离线） | `keel-lite`（SQLite） |
 |---|---|---|---|
-| macOS · Apple 芯片 | [keel-0.9.1-darwin-arm64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.9.1/keel-0.9.1-darwin-arm64.tar.gz) | [keel-full-0.9.1-darwin-arm64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.9.1/keel-full-0.9.1-darwin-arm64.tar.gz) | [keel-lite-0.9.1-darwin-arm64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.9.1/keel-lite-0.9.1-darwin-arm64.tar.gz) |
-| macOS · Intel | [keel-0.9.1-darwin-amd64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.9.1/keel-0.9.1-darwin-amd64.tar.gz) | [keel-full-0.9.1-darwin-amd64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.9.1/keel-full-0.9.1-darwin-amd64.tar.gz) | [keel-lite-0.9.1-darwin-amd64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.9.1/keel-lite-0.9.1-darwin-amd64.tar.gz) |
-| Linux · x86-64 | [keel-0.9.1-linux-amd64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.9.1/keel-0.9.1-linux-amd64.tar.gz) | [keel-full-0.9.1-linux-amd64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.9.1/keel-full-0.9.1-linux-amd64.tar.gz) | [keel-lite-0.9.1-linux-amd64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.9.1/keel-lite-0.9.1-linux-amd64.tar.gz) |
-| Linux · arm64 | [keel-0.9.1-linux-arm64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.9.1/keel-0.9.1-linux-arm64.tar.gz) | [keel-full-0.9.1-linux-arm64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.9.1/keel-full-0.9.1-linux-arm64.tar.gz) | [keel-lite-0.9.1-linux-arm64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.9.1/keel-lite-0.9.1-linux-arm64.tar.gz) |
-| Windows · x86-64 | [keel-0.9.1-windows-amd64.zip](https://github.com/jixoai/keel/releases/download/v0.9.1/keel-0.9.1-windows-amd64.zip) | [keel-full-0.9.1-windows-amd64.zip](https://github.com/jixoai/keel/releases/download/v0.9.1/keel-full-0.9.1-windows-amd64.zip) | [keel-lite-0.9.1-windows-amd64.zip](https://github.com/jixoai/keel/releases/download/v0.9.1/keel-lite-0.9.1-windows-amd64.zip) |
+| macOS · Apple 芯片 | [keel-0.9.2-darwin-arm64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.9.2/keel-0.9.2-darwin-arm64.tar.gz) | [keel-full-0.9.2-darwin-arm64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.9.2/keel-full-0.9.2-darwin-arm64.tar.gz) | [keel-lite-0.9.2-darwin-arm64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.9.2/keel-lite-0.9.2-darwin-arm64.tar.gz) |
+| macOS · Intel | [keel-0.9.2-darwin-amd64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.9.2/keel-0.9.2-darwin-amd64.tar.gz) | [keel-full-0.9.2-darwin-amd64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.9.2/keel-full-0.9.2-darwin-amd64.tar.gz) | [keel-lite-0.9.2-darwin-amd64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.9.2/keel-lite-0.9.2-darwin-amd64.tar.gz) |
+| Linux · x86-64 | [keel-0.9.2-linux-amd64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.9.2/keel-0.9.2-linux-amd64.tar.gz) | [keel-full-0.9.2-linux-amd64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.9.2/keel-full-0.9.2-linux-amd64.tar.gz) | [keel-lite-0.9.2-linux-amd64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.9.2/keel-lite-0.9.2-linux-amd64.tar.gz) |
+| Linux · arm64 | [keel-0.9.2-linux-arm64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.9.2/keel-0.9.2-linux-arm64.tar.gz) | [keel-full-0.9.2-linux-arm64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.9.2/keel-full-0.9.2-linux-arm64.tar.gz) | [keel-lite-0.9.2-linux-arm64.tar.gz](https://github.com/jixoai/keel/releases/download/v0.9.2/keel-lite-0.9.2-linux-arm64.tar.gz) |
+| Windows · x86-64 | [keel-0.9.2-windows-amd64.zip](https://github.com/jixoai/keel/releases/download/v0.9.2/keel-0.9.2-windows-amd64.zip) | [keel-full-0.9.2-windows-amd64.zip](https://github.com/jixoai/keel/releases/download/v0.9.2/keel-full-0.9.2-windows-amd64.zip) | [keel-lite-0.9.2-windows-amd64.zip](https://github.com/jixoai/keel/releases/download/v0.9.2/keel-lite-0.9.2-windows-amd64.zip) |
 
 PostgreSQL 运行时（精简版首次启动自动选择对应资产）：
 
 | 平台 | 运行时 |
 |---|---|
-| macOS · Apple 芯片 | [keel-pg-18.7.0-darwin-arm64.txz](https://github.com/jixoai/keel/releases/download/v0.9.1/keel-pg-18.7.0-darwin-arm64.txz) |
-| macOS · Intel | [keel-pg-18.7.0-darwin-amd64.txz](https://github.com/jixoai/keel/releases/download/v0.9.1/keel-pg-18.7.0-darwin-amd64.txz) |
-| Linux · x86-64 | [keel-pg-18.7.0-linux-amd64.txz](https://github.com/jixoai/keel/releases/download/v0.9.1/keel-pg-18.7.0-linux-amd64.txz) |
-| Linux · arm64 | [keel-pg-18.7.0-linux-arm64.txz](https://github.com/jixoai/keel/releases/download/v0.9.1/keel-pg-18.7.0-linux-arm64.txz) |
-| Windows · x86-64 | [keel-pg-18.7.0-windows-amd64.txz](https://github.com/jixoai/keel/releases/download/v0.9.1/keel-pg-18.7.0-windows-amd64.txz) |
+| macOS · Apple 芯片 | [keel-pg-18.7.0-darwin-arm64.txz](https://github.com/jixoai/keel/releases/download/v0.9.2/keel-pg-18.7.0-darwin-arm64.txz) |
+| macOS · Intel | [keel-pg-18.7.0-darwin-amd64.txz](https://github.com/jixoai/keel/releases/download/v0.9.2/keel-pg-18.7.0-darwin-amd64.txz) |
+| Linux · x86-64 | [keel-pg-18.7.0-linux-amd64.txz](https://github.com/jixoai/keel/releases/download/v0.9.2/keel-pg-18.7.0-linux-amd64.txz) |
+| Linux · arm64 | [keel-pg-18.7.0-linux-arm64.txz](https://github.com/jixoai/keel/releases/download/v0.9.2/keel-pg-18.7.0-linux-arm64.txz) |
+| Windows · x86-64 | [keel-pg-18.7.0-windows-amd64.txz](https://github.com/jixoai/keel/releases/download/v0.9.2/keel-pg-18.7.0-windows-amd64.txz) |
 
-网页客户端与校验和：[keel-web-0.9.1.zip](https://github.com/jixoai/keel/releases/download/v0.9.1/keel-web-0.9.1.zip) ·
-[`SHA256SUMS.txt`](https://github.com/jixoai/keel/releases/download/v0.9.1/SHA256SUMS.txt) ·
-[v0.9.1 发布页](https://github.com/jixoai/keel/releases/tag/v0.9.1)
+网页客户端与校验和：[keel-web-0.9.2.zip](https://github.com/jixoai/keel/releases/download/v0.9.2/keel-web-0.9.2.zip) ·
+[`SHA256SUMS.txt`](https://github.com/jixoai/keel/releases/download/v0.9.2/SHA256SUMS.txt) ·
+[v0.9.2 发布页](https://github.com/jixoai/keel/releases/tag/v0.9.2)
 
 ## 启动
 
@@ -226,8 +226,8 @@ docker compose up -d --build
 ## 校验你下到的东西
 
 ```bash
-curl -LO https://github.com/jixoai/keel/releases/download/v0.9.1/SHA256SUMS.txt
-curl -LO https://github.com/jixoai/keel/releases/download/v0.9.1/keel-0.9.1-linux-amd64.tar.gz
+curl -LO https://github.com/jixoai/keel/releases/download/v0.9.2/SHA256SUMS.txt
+curl -LO https://github.com/jixoai/keel/releases/download/v0.9.2/keel-0.9.2-linux-amd64.tar.gz
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing
 ```
 

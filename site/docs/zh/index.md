@@ -7,7 +7,7 @@ hero:
   tagline: 开源的 Go 智能体运行时。无状态、多租户，2GB 预算内跑 1000 个持续会话——杀掉进程，会话继续。
   actions:
     - theme: brand
-      text: 下载 v0.9.1
+      text: 下载 v0.9.2
       link: /zh/downloads
     - theme: alt
       text: Core —— 原理
@@ -75,7 +75,7 @@ chmod +x keel
 窗口）。`keel db status|stop|reset` 管理本地
 集群；`keel uninstall` 移除应用但保留数据（`--purge` 才删）。
 
-v0.9.1 矩阵、首次下载、镜像与更新设置见[下载](/zh/downloads)。
+v0.9.2 矩阵、首次下载、镜像与更新设置见[下载](/zh/downloads)。
 
 源码构建（`git clone`、`go build`）同样可用，并且也走 `keel start`；见仓库 README。
 Docker compose 变体则把 PostgreSQL 作为 service，而不是内嵌。

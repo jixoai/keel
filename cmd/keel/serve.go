@@ -2356,9 +2356,10 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 	// The Owner Bot is the first agent an operator can talk to. It is seeded
 	// through the ordinary identity store (independent bot account + tenant-admin
 	// grants) once a default model and the current tool assembly exist. A
-	// model-less deployment defers the seed without blocking the admin surface.
+	// model-less auth=required deployment defers; the built-in local admin seeds
+	// with the placeholder model so a fresh desktop is never empty.
 	seedOwner := func(seedCtx context.Context, actorAccountID uuid.UUID) {
-		seedOwnerBotForBoot(seedCtx, st, opts.TenantID, actorAccountID, rt, accessBridge, log)
+		seedOwnerBotForBoot(seedCtx, st, opts.TenantID, actorAccountID, rt, accessBridge, log, opts.AuthMode.usesLocalAdmin())
 	}
 	auth, err := newAuthController(authConfig{
 		Mode:       opts.AuthMode,

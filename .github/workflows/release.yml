@@ -247,9 +247,12 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/native-client" "$RUNNER_TEMP/web-client"
-          for name in keel-native-client-arm64 keel-native-client-x86_64 keel-native-client-windows; do
+          for name in keel-native-client-arm64 keel-native-client-x86_64; do
             gh run download "${{ inputs.reuse_run_id }}" --repo "$GITHUB_REPOSITORY" -n "$name" -D "$RUNNER_TEMP/native-client"
           done
+          if ! gh run download "${{ inputs.reuse_run_id }}" --repo "$GITHUB_REPOSITORY" -n keel-native-client-windows -D "$RUNNER_TEMP/native-client"; then
+            echo "::warning::reused run has no Windows native artifact; Windows will use the web client"
+          fi
           gh run download "${{ inputs.reuse_run_id }}" --repo "$GITHUB_REPOSITORY" -n keel-web -D "$RUNNER_TEMP/web-client"
 
       - name: version gate (tag ↔ keel version)
@@ -275,7 +278,7 @@ jobs:
           set -euo pipefail
           VERSION="${{ steps.ver.outputs.version }}"
           mkdir -p dist
-          cp "$RUNNER_TEMP/web-client/keel-web-$VERSION.zip" dist/
+          cp "$RUNNER_TEMP/web-client"/keel-web-*.zip "dist/keel-web-$VERSION.zip"
           test -f "$RUNNER_TEMP/web-client/web.tar.gz"
           ls -lh dist "$RUNNER_TEMP/web-client"
 
@@ -326,8 +329,12 @@ jobs:
               esac
               cp "$NATIVE_CLIENT_DIR/client-$native_arch.tar.gz" cmd/keel/assets/client.tar.gz
             elif [ "$GOOS" = "windows" ]; then
-              cp "$NATIVE_CLIENT_DIR/client-windows-amd64.zip" cmd/keel/assets/client.zip
-              printf 'native client for windows is client.zip\n' > cmd/keel/assets/client.tar.gz
+              if [ -f "$NATIVE_CLIENT_DIR/client-windows-amd64.zip" ]; then
+                cp "$NATIVE_CLIENT_DIR/client-windows-amd64.zip" cmd/keel/assets/client.zip
+                printf 'native client for windows is client.zip\n' > cmd/keel/assets/client.tar.gz
+              else
+                printf 'native client for windows is unavailable in this build; web fallback\n' > cmd/keel/assets/client.tar.gz
+              fi
             else
               printf 'native client is macOS/Windows-only; this build uses the web/TUI host\n' > cmd/keel/assets/client.tar.gz
             fi

@@ -442,11 +442,20 @@ func firstSuperAdminAccount(ctx context.Context, st *store.Store, tenantID uuid.
 // default model or a super admin is not an error, and a seed failure must not
 // prevent the admin surface from starting.
 func seedOwnerBotForBoot(ctx context.Context, st *store.Store, tenantID, actorAccountID uuid.UUID,
-	rt *servicehost.Runtime, bridge *accesswire.Bridge, log *slog.Logger) {
+	rt *servicehost.Runtime, bridge *accesswire.Bridge, log *slog.Logger, allowZeroConfig bool) {
 	if log == nil {
 		log = slog.Default()
 	}
 	model, ok := ownerBotModelFromRuntime(rt)
+	if !ok && allowZeroConfig {
+		// The built-in local admin has no provider yet on a fresh install. Seed
+		// the Owner Bot with the zero-config placeholder, so the first agent is
+		// visible immediately; a later complete default model replaces it via
+		// reconcileSeededOwnerBot.
+		model = botteam.ModelRef{ProviderID: "fake", ModelID: "fake"}
+		ok = true
+		log.Warn("owner bot seed: using the zero-config placeholder model", "tenant", tenantID.String())
+	}
 	if !ok {
 		log.Warn("owner bot seed deferred: no complete default model", "tenant", tenantID.String())
 		return
