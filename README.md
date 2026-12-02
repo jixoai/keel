@@ -22,14 +22,15 @@ Keel 解决一个具体问题：当你要同时跑很多持续会话（每个都
 | `keel-full` | 内嵌网页客户端 + PostgreSQL 18 运行时 | 完全离线，直接解压启动 |
 | `keel-lite` | SQLite 内核 + board 适配器 + 网页客户端 | 不含也不下载 PostgreSQL；`keel-lite serve --project <dir>` |
 
-macOS arm64 实测：`keel` 归档 49.1 MB / 二进制 73.8 MB，`keel-full` 120.9 MB / 145.6 MB，
-`keel-lite` 51.2 MB / 78.6 MB，PostgreSQL 运行时资产 67.9 MB；精简版首次启动总计约
-117.0 MB。网页负载统一为约 15.8 MB 的 `web.tar.gz`，启动时解到
+macOS arm64 实测（v0.9.2 发布资产）：`keel` 归档 49.4 MB / 二进制 74.1 MB，`keel-full`
+121.2 MB / 145.8 MB，`keel-lite` 51.4 MB / 78.9 MB，PostgreSQL 运行时资产 67.9 MB；
+精简版首次启动总计约 117.3 MB。网页负载统一为约 15.8 MB 的 `web.tar.gz`，启动时解到
 `$KEEL_HOME/runtime/<version>/web`。其他平台为交叉构建，Windows 实机验收仍待完成。
 
 macOS 归档内嵌 **NSH 原生客户端**（arm64 / x86_64 各一份，约 18.7 / 20.5 MB）：
 `keel install` 生成 `~/Applications/Keel.app`，双击后启动本地内核并打开原生 AppKit
-窗口，不再打开浏览器；Linux/Windows 继续使用网页客户端（原生端为后续平台）。
+窗口，不再打开浏览器。v0.9.2 发布态 Linux/Windows 仍用网页客户端；Windows 原生包已
+实现并合入 main，随下一版发布并在真机验收。
 
 v0.7.1 是历史版本：其平台归档同时包含自包含 `keel`（角色等同今天的 `keel-full`）与
 `keel-lite`，没有独立的 `keel-full` 或 `keel-pg-*` 资产。v0.7.1 二进制没有变体标记，

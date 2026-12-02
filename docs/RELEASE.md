@@ -128,34 +128,34 @@ variants; the web payload is always the same compressed archive.
 
 ## Measured sizes (macOS arm64, keel 0.9.2, PG 18.7.0)
 
-Reproduced locally with the real packaged web client (`scripts/package-web.sh`,
-NSH 0.8.0), the arm64 NSH native client (`scripts/package-native.sh`) and the
-zonky `darwin-arm64v8` PostgreSQL artifact, including project roots and the
-updater. Exact bytes:
+Measured from the published v0.9.2 `darwin-arm64` assets: archives downloaded
+from the Release, binaries extracted and `stat`ed. The web and native payloads
+inside those archives are the ones CI published; a local rebuild can differ in
+the last bytes.
 
 | Artifact | Binary | Archive |
 |---|---:|---:|
-| `keel` (thin default) | 73,817,762 B (70.4 MiB) | 49,131,553 B (46.9 MiB) |
-| `keel-full` (self-contained) | 145,595,442 B (138.9 MiB) | 120,927,576 B (115.3 MiB) |
-| `keel-lite` (SQLite) | 78,642,802 B (75.0 MiB) | 51,158,420 B (48.8 MiB) |
+| `keel` (thin default) | 74,081,954 B (70.7 MiB) | 49,392,785 B (47.1 MiB) |
+| `keel-full` (self-contained) | 145,843,122 B (139.1 MiB) | 121,174,766 B (115.6 MiB) |
+| `keel-lite` (SQLite) | 78,890,498 B (75.2 MiB) | 51,416,149 B (49.0 MiB) |
 | `keel-pg-18.7.0-darwin-arm64.txz` | — | 71,220,732 B (67.9 MiB) |
-| `keel-web-0.9.2.zip` | — | 15,808,449 B (15.1 MiB) |
-| `client-arm64.tar.gz` (NSH `.app`) | 42,303,344 B runner | 18,748,161 B (17.9 MiB) |
+| `keel-web-0.9.2.zip` | — | 15,802,813 B (15.1 MiB) |
+| `client-arm64.tar.gz` (NSH `.app`, local build) | 42,303,344 B runner | 18,748,161 B (17.9 MiB) |
 
-The download page and release notes round these to 73.8 MB / 49.1 MB,
-145.6 MB / 120.9 MB, 78.6 MB / 51.2 MB and 67.9 MB. The embedded
-`web.tar.gz` is 15,796,360 B; the separately published `keel-web-0.9.2.zip`
-is 15,808,449 B.
+The download page and release notes round these to 74.1 MB / 49.4 MB,
+145.8 MB / 121.2 MB, 78.9 MB / 51.4 MB and 67.9 MB. The separately published
+`keel-web-0.9.2.zip` is 15,802,813 B.
 
 The macOS thin archive grows by the embedded NSH client (18.7 MB arm64 /
 20.5 MB x86_64), which is the price of a single download that opens a native
-window. The published labels make the thin first run about 117 MB (49.1 MB
+window. The published labels make the thin first run about 117.3 MB (49.4 MB
 archive + 67.9 MB runtime); `keel-full` remains the single-download offline
 option. Non-darwin builds embed a text placeholder instead of the client, so
 their archives stay at the previous thin scale.
 
-Binary bytes are stable across rebuilds; archive bytes move slightly with tar
-timestamps, so the guardrails use MiB-scale limits, not exact equality.
+Archive bytes move slightly with tar timestamps; binary bytes can differ when
+a rebuild changes the embedded web/native payload or build metadata, so the
+guardrails use MiB-scale limits, not exact equality.
 
 ### v0.7.1 history
 
