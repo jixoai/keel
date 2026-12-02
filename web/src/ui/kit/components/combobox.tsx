@@ -16,6 +16,8 @@
 // | disabled | boolean? | false | dimmed, does not open |
 // | invalid | boolean? | false | destructive shell border + ring |
 // | cleanable | boolean? | true | a × clears the value |
+// | prefix | JSX.Element? | search icon | the inline-start slot before the field (a select, a glyph) |
+// | suffix | JSX.Element? | – | the inline-end slot after the trigger button |
 // | accessibilityLabel | string? | – | what screen readers call the choice |
 // | testID | string? | – | `id:` selector for tests |
 //
@@ -39,6 +41,11 @@ export function Combobox(props: {
   disabled?: boolean;
   invalid?: boolean;
   cleanable?: boolean;
+  /** The inline-start slot inside the field, before the text (default: the
+   * search icon). One slot: typing still goes to the single native input. */
+  prefix?: JSX.Element;
+  /** The inline-end slot, after the trigger button (native `nsh/base` order). */
+  suffix?: JSX.Element;
   accessibilityLabel?: string;
   testID?: string;
   empty?: JSX.Element;
@@ -61,7 +68,8 @@ export function Combobox(props: {
       clearButton={<Icon name="x" size={12} tint={color.mutedForeground} />}
       clearButtonAccessibilityLabel="清除选择"
       triggerButton={<Icon name="chevron-down" size={14} tint={color.mutedForeground} />}
-      prefix={<Icon name="search" size={14} tint={color.mutedForeground} />}
+      prefix={props.prefix ?? <Icon name="search" size={14} tint={color.mutedForeground} />}
+      suffix={props.suffix}
       popupStyle={popupSurface()}
       listStyle={{ maxHeight: 260 }}
       itemStyle={[menuRow(), { fontSize: typeScale.base, color: color.popoverForeground }]}

@@ -1,7 +1,13 @@
 // C4 · Dialog — shadcn/ui `Dialog` (+ Header / Title / Description / Footer) on
 // NSH's native `nsh/base` Dialog: Escape / backdrop / (iOS) swipe closing, the
 // modal layer and its semantics are the runtime's; the kit carries the popup
-// card, the header stack and the footer row.
+// card, its fixed header, its body and the footer row.
+//
+// Frame: the card is a flex column — header (title / description / close), body
+// (an optional fixed left nav beside the one Scroll) and footer. Only the body
+// Scroll scrolls, so a long form keeps its title and actions in place. The card
+// is content-sized; it shrinks against the window cap only when the body would
+// pass it (or `fill` asks for the whole surface).
 //
 // Placement: NSH gives the dialog layer a plain `position: fixed; inset: 0`
 // box with no flex parent, so the popup would land in the top-left corner. The
@@ -10,7 +16,7 @@
 // backdrop); the visible card is its single child, centered on both axes. This
 // is the wrapper form the runtime supports: no transform is used, so the
 // native open/close animation cannot overwrite the centering, and the card's
-// width / max height / scrolling are its own.
+// width / height / scrolling are its own.
 //
 // Props
 // | prop | type | default | notes |
@@ -18,18 +24,21 @@
 // | open | boolean? | true | shown while true (the app owns it) |
 // | onOpenChange | (e) => void? | – | reports a close attempt: set `open` from it |
 // | title / description | string? | – | header stack inside the popup |
-// | children | JSX.Element? | – | the body (scrolls when the card overflows) |
-// | footer | JSX.Element? | – | action row (right-aligned Buttons) |
+// | children | JSX.Element? | – | the body (the only scrolling region) |
+// | footer | JSX.Element? | – | fixed action row (right-aligned Buttons) |
+// | nav | JSX.Element? | – | fixed left navigation inside the body |
+// | navWidth | number? | 200 | the navigation column's width |
 // | size | "sm" \| "default" \| "lg" | "default" | 360 / 440 / 560 px (capped at 90%) |
 // | showClose | boolean? | true | an × in the corner (closes via `onOpenChange`) |
 // | closeOnEscape / closeOnBackdropPress | boolean? | true | native close policy |
-// | fill | boolean? | false | the body takes the dialog's remaining height |
+// | fill | boolean? | false | the card takes the surface; the body takes the rest |
 // | accessibilityLabel | string? | title | what screen readers call the modal |
-// | testID | string? | – | `id:` selector for tests |
+// | testID | string? | – | `id:` selector for tests (`-card`, `-header`, `-body`, `-scroll`, `-nav`, `-footer`, `-backdrop`) |
 //
 // States: open · closing (native exit) · closed (`open={false}` renders
-// nothing) · with/without footer · scrollable body (`maxHeight`). TUI: the popup
-// renders as a block with the title/description/body text.
+// nothing) · with/without footer · with/without nav · content-sized · bounded
+// (`maxHeight` / `fill`, the body scrolls). TUI: the popup renders as a block
+// with the title/description/body text; `app.layout` reads each region.
 import type { JSX, StyleProp, ViewStyle } from "nsh";
 import { Scroll, safeAreaInsets, Text, View, windowSize } from "nsh";
 import { Dialog as NativeDialog, Button as NativeButton } from "nsh/base";
@@ -49,29 +58,40 @@ export function Dialog(props: {
   description?: string;
   children?: JSX.Element;
   footer?: JSX.Element;
+  /** Fixed left navigation inside the body; only the right body scrolls. */
+  nav?: JSX.Element;
+  /** The navigation column's width; 200 by default (nav only). */
+  navWidth?: number;
   size?: DialogSize;
   showClose?: boolean;
   closeOnEscape?: boolean;
   closeOnBackdropPress?: boolean;
-  /** The body takes the dialog's remaining height (a fullscreen surface): the
-   * region and body wrappers grow, so a `flex: 1` child can fill them. */
+  /** The card takes the surface and the body takes its remaining height (a
+   * fullscreen surface): a `flex: 1` child can fill the body. */
   fill?: boolean;
   maxHeight?: number;
   accessibilityLabel?: string;
   testID?: string;
   style?: StyleProp<ViewStyle>;
 }) {
-  const fill = props.fill === true ? { flex: 1, minHeight: 0 } : null;
   const insets = safeAreaInsets();
-  // A max-height is not carried through NSH's style pipeline on this target.
-  // The card therefore sits in a fixed-height Scroll viewport with
-  // `centerContent`: short cards are centered, tall cards scroll as one card.
-  // The viewport is transparent and `box-none`, so a press outside the card is
-  // still the backdrop's.
+  const part = (name: string) => (props.testID !== undefined ? `${props.testID}-${name}` : undefined);
+  // A max-height is not carried through NSH's style pipeline on every target.
+  // The card therefore sits in a fixed-height viewport too: its own height
+  // stays content-sized, and `flexShrink: 1` only lets it shrink when the
+  // content would pass the cap. Short dialogs stay compact; a tall one gives
+  // the body Scroll the remaining room. (`maxHeight` is what bounds the
+  // viewport on the TUI, where an explicit height on a container of content
+  // is not honored; `height` bounds it on the native and web hosts.)
   const cardMaxHeight = () => {
     const windowCap = Math.max(240, Math.round(windowSize().height * 0.9) - space["2xl"]);
     return props.maxHeight === undefined ? windowCap : Math.min(props.maxHeight, windowCap);
   };
+  // A bounded dialog (an explicit maxHeight or fill) gets a definite card
+  // height, so the body Scroll gets a definite remainder on every host. The
+  // TUI does not honor flex-grow/shrink against a content-sized ancestor; the
+  // explicit height is what makes header/body/footer a real column there.
+  const bounded = () => props.fill === true || props.maxHeight !== undefined;
   return (
     <NativeDialog
       open={props.open ?? true}
@@ -88,14 +108,14 @@ export function Dialog(props: {
       // dark appearance), plus the reference's `backdrop-blur-xs` so what is
       // behind the modal visibly recedes instead of merely dimming.
       backdropStyle={{ backgroundColor: color.glassShade, backdropFilter: "blur(4px)" }}
-      backdropTestID={props.testID !== undefined ? `${props.testID}-backdrop` : undefined}
+      backdropTestID={part("backdrop")}
       style={{
         position: "absolute",
         top: 0,
         right: 0,
         bottom: 0,
         left: 0,
-        // A definite height lets the card's own max-height resolve against it
+        // A definite height lets the card's flex-shrink cap resolve against it
         // (a percentage cap of an inset-only box is indefinite in layout).
         height: windowSize().height,
         alignItems: "center",
@@ -108,9 +128,12 @@ export function Dialog(props: {
       }}
     >
       <View
+        testID={part("viewport")}
         style={{
           width: "100%",
+          // `height` bounds the native/web hosts; `maxHeight` the TUI.
           height: cardMaxHeight(),
+          maxHeight: cardMaxHeight(),
           minHeight: 0,
           flexShrink: 0,
           overflow: "hidden",
@@ -119,82 +142,121 @@ export function Dialog(props: {
           justifyContent: "center",
         }}
       >
-      <Scroll
-        testID={props.testID !== undefined ? `${props.testID}-scroll` : undefined}
-        centerContent
-        style={{ flex: 1, width: "100%", pointerEvents: "box-none" }}
-        contentStyle={{
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          width: "100%",
-          minHeight: "100%",
-          pointerEvents: "none",
-        }}
-      >
-      <View
-        testID={props.testID !== undefined ? `${props.testID}-card` : undefined}
-        style={[
-          {
-            width: "100%",
-            maxWidth: dialogWidth(props.size ?? "default"),
-            minWidth: 0,
-            pointerEvents: "auto",
-            flexDirection: "column",
-            gap: space.xl,
-            padding: space.xl,
-            // A phone's bottom safe area is inside the dialog layer; the card
-            // keeps its last action above the home indicator.
-            paddingBottom: space.xl + insets().bottom,
-            borderRadius: radius.xl,
-            ...glassPopover(),
-            overflow: "hidden",
-          },
-          props.style ?? null,
-        ]}
-      >
         <View
+          testID={part("card")}
           role="region"
           accessibilityLabel={props.accessibilityLabel ?? props.title}
-          style={[{ flexDirection: "column", gap: space.xl }, fill]}
+          style={[
+            {
+              width: "100%",
+              maxWidth: dialogWidth(props.size ?? "default"),
+              minWidth: 0,
+              // Content-sized; the viewport cap above only starts shrinking it
+              // once the body no longer fits.
+              flexShrink: 1,
+              minHeight: 0,
+              pointerEvents: "auto",
+              flexDirection: "column",
+              gap: space.xl,
+              padding: space.xl,
+              // A phone's bottom safe area is inside the dialog layer; the card
+              // keeps its last action above the home indicator, and the footer
+              // is outside the body Scroll so it never scrolls away.
+              paddingBottom: space.xl + insets().bottom,
+              borderRadius: radius.xl,
+              ...glassPopover(),
+              overflow: "hidden",
+              // `fill` or an explicit `maxHeight` makes the card definite: the
+              // body can then take exactly the space the header and footer
+              // leave, and the Scroll has a real viewport. Without either, the
+              // card stays content-sized and a short dialog stays compact.
+              ...(bounded() ? { height: cardMaxHeight() } : null),
+            },
+            props.style ?? null,
+          ]}
         >
-          <View style={{ flexDirection: "row", alignItems: "flex-start", gap: space.md }}>
-            <View style={{ flex: 1, flexDirection: "column", gap: space.xs }}>
-              {props.title !== undefined ? (
-                <Text style={{ fontSize: typeScale.lg, fontWeight: weight.semibold, color: color.popoverForeground }}>
-                  {props.title}
-                </Text>
-              ) : null}
-              {props.description !== undefined ? (
-                <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{props.description}</Text>
+          <View
+            testID={part("header")}
+            style={{ flexDirection: "column", flexShrink: 0 }}
+          >
+            <View style={{ flexDirection: "row", alignItems: "flex-start", gap: space.md }}>
+              <View style={{ flex: 1, flexDirection: "column", gap: space.xs }}>
+                {props.title !== undefined ? (
+                  <Text style={{ fontSize: typeScale.lg, fontWeight: weight.semibold, color: color.popoverForeground }}>
+                    {props.title}
+                  </Text>
+                ) : null}
+                {props.description !== undefined ? (
+                  <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{props.description}</Text>
+                ) : null}
+              </View>
+              {(props.showClose ?? true) ? (
+                <NativeButton
+                  accessibilityLabel="关闭"
+                  onPress={() => props.onOpenChange?.({ open: false, reason: "cancel" })}
+                  hoverStyle={{ backgroundColor: color.hover }}
+                  focusStyle={focusRing()}
+                  disabledStyle={{ opacity: disabledOpacity }}
+                  style={{
+                    width: 24,
+                    height: 24,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    borderRadius: radius.sm,
+                  }}
+                >
+                  <Icon name="x" size={14} tint={color.mutedForeground} />
+                </NativeButton>
               ) : null}
             </View>
-            {(props.showClose ?? true) ? (
-              <NativeButton
-                accessibilityLabel="关闭"
-                onPress={() => props.onOpenChange?.({ open: false, reason: "cancel" })}
-                hoverStyle={{ backgroundColor: color.hover }}
-                focusStyle={focusRing()}
-                disabledStyle={{ opacity: disabledOpacity }}
+          </View>
+          <View
+            testID={part("body")}
+            style={{
+              flexDirection: "row",
+              ...(bounded() ? { flex: 1 } : { flexGrow: 1, flexBasis: "auto" }),
+              flexShrink: 1,
+              minHeight: 0,
+              gap: space.lg,
+            }}
+          >
+            {props.nav !== undefined ? (
+              // Flat, not wrapped in a Scroll: the navigation stays put while
+              // only the right-hand body scrolls.
+              <View
+                testID={part("nav")}
                 style={{
-                  width: 24,
-                  height: 24,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  borderRadius: radius.sm,
+                  width: props.navWidth ?? 200,
+                  flexShrink: 0,
+                  flexDirection: "column",
+                  gap: space.md,
                 }}
               >
-                <Icon name="x" size={14} tint={color.mutedForeground} />
-              </NativeButton>
+                {props.nav}
+              </View>
             ) : null}
+            <Scroll
+              // `-scroll` is the body's scroll target kept from the whole-card
+              // Scroll; `-body` names the body region around it.
+              testID={part("scroll")}
+              scrollbar
+              style={{
+                ...(bounded() ? { flex: 1 } : { flexGrow: 1, flexBasis: "auto" }),
+                flexShrink: 1,
+                minWidth: 0,
+                minHeight: 0,
+              }}
+              contentStyle={{ flexDirection: "column", gap: space.md, flexShrink: 0 }}
+            >
+              {props.children}
+            </Scroll>
           </View>
-          {/* The card's Scroll viewport owns the scroll for a long dialog. */}
-          <View style={[{ flexDirection: "column", gap: space.md }, fill]}>{props.children}</View>
           {props.footer !== undefined ? (
             <View
-              testID={props.testID !== undefined ? `${props.testID}-footer` : undefined}
+              testID={part("footer")}
               style={{
                 flexDirection: "row",
+                flexShrink: 0,
                 // The footer is one action row: every action sits on one
                 // baseline, and a narrow phone wraps a long destructive label
                 // onto its own line instead of forcing it off the card.
@@ -209,8 +271,6 @@ export function Dialog(props: {
             </View>
           ) : null}
         </View>
-      </View>
-      </Scroll>
       </View>
     </NativeDialog>
   );

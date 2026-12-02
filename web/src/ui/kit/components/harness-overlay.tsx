@@ -31,6 +31,10 @@ import {
 } from "../index";
 
 const dialogOpen = signal(false);
+const dialogShortOpen = signal(false);
+const dialogLongOpen = signal(false);
+const dialogNavOpen = signal(false);
+const dialogFillOpen = signal(false);
 const alertOpen = signal(false);
 const sheetOpen = signal(false);
 const popoverOpen = signal(false);
@@ -39,6 +43,8 @@ const toasts = signal<{ id: string; title: string; description?: string; tone?: 
   { id: "t1", title: "已保存", description: "模型配置", tone: "success" },
 ]);
 const lastAction = signal("未操作");
+// Enough rows to overflow every hosted dialog cap the layout tests use.
+const dialogLines = Array.from({ length: 40 }, (_, index) => index);
 
 function Harness() {
   return (
@@ -47,6 +53,13 @@ function Harness() {
         <Button testID="open-dialog" label="打开对话框" onPress={() => dialogOpen.set(true)} />
         <Button testID="open-alert" label="打开确认框" onPress={() => alertOpen.set(true)} />
         <Button testID="open-sheet" label="打开抽屉" onPress={() => sheetOpen.set(true)} />
+      </View>
+
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        <Button testID="open-dialog-short" label="短对话框" onPress={() => dialogShortOpen.set(true)} />
+        <Button testID="open-dialog-long" label="长对话框" onPress={() => dialogLongOpen.set(true)} />
+        <Button testID="open-dialog-nav" label="导航对话框" onPress={() => dialogNavOpen.set(true)} />
+        <Button testID="open-dialog-fill" label="填充对话框" onPress={() => dialogFillOpen.set(true)} />
       </View>
 
       <Button
@@ -149,6 +162,81 @@ function Harness() {
         footer={<Button testID="dialog-cancel" variant="outline" label="取消" onPress={() => dialogOpen.set(false)} />}
       >
         <Text style={{ fontSize: typeScale.sm }}>对话框内容</Text>
+      </Dialog>
+
+      {/* Frame probes: a short card, a capped long card, a card with a fixed
+          left nav, and a fill card. The TUI gate measures their regions. */}
+      <Dialog
+        open={dialogShortOpen()}
+        testID="dialog-short"
+        title="短对话框"
+        description="内容不多，卡片按内容收缩"
+        onOpenChange={(event) => {
+          if (!event.open) dialogShortOpen.set(false);
+        }}
+        footer={<Button testID="dialog-short-close" variant="outline" label="关闭短对话框" onPress={() => dialogShortOpen.set(false)} />}
+      >
+        <Text style={{ fontSize: typeScale.sm }}>短对话框正文</Text>
+      </Dialog>
+
+      <Dialog
+        open={dialogLongOpen()}
+        testID="dialog-long"
+        title="长对话框"
+        description="只有正文滚动，标题与操作固定"
+        maxHeight={420}
+        onOpenChange={(event) => {
+          if (!event.open) dialogLongOpen.set(false);
+        }}
+        footer={<Button testID="dialog-long-close" variant="outline" label="关闭长对话框" onPress={() => dialogLongOpen.set(false)} />}
+      >
+        {dialogLines.map((line) => (
+          <Text testID={`dialog-long-line-${line}`} style={{ fontSize: typeScale.sm }}>
+            {`长表单第 ${line + 1} 行`}
+          </Text>
+        ))}
+      </Dialog>
+
+      <Dialog
+        open={dialogNavOpen()}
+        testID="dialog-nav"
+        title="导航对话框"
+        description="左侧导航固定，右侧正文滚动"
+        navWidth={180}
+        maxHeight={420}
+        nav={
+          <View style={{ flexDirection: "column", gap: 8 }}>
+            <Text testID="dialog-nav-item-0" style={{ fontSize: typeScale.sm }}>常规</Text>
+            <Text testID="dialog-nav-item-1" style={{ fontSize: typeScale.sm }}>模型</Text>
+            <Text testID="dialog-nav-item-2" style={{ fontSize: typeScale.sm }}>凭据</Text>
+          </View>
+        }
+        onOpenChange={(event) => {
+          if (!event.open) dialogNavOpen.set(false);
+        }}
+        footer={<Button testID="dialog-nav-close" variant="outline" label="关闭导航对话框" onPress={() => dialogNavOpen.set(false)} />}
+      >
+        {dialogLines.map((line) => (
+          <Text testID={`dialog-nav-line-${line}`} style={{ fontSize: typeScale.sm }}>
+            {`导航右侧第 ${line + 1} 行`}
+          </Text>
+        ))}
+      </Dialog>
+
+      <Dialog
+        open={dialogFillOpen()}
+        testID="dialog-fill"
+        title="填充对话框"
+        description="正文占满剩余高度"
+        fill
+        onOpenChange={(event) => {
+          if (!event.open) dialogFillOpen.set(false);
+        }}
+        footer={<Button testID="dialog-fill-close" variant="outline" label="关闭填充对话框" onPress={() => dialogFillOpen.set(false)} />}
+      >
+        <View testID="dialog-fill-content" style={{ flexDirection: "column", gap: 4 }}>
+          <Text style={{ fontSize: typeScale.sm }}>填充对话框正文</Text>
+        </View>
       </Dialog>
 
       <AlertDialog

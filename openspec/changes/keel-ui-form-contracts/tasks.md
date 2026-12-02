@@ -1,0 +1,80 @@
+# Tasks: keel-ui-form-contracts
+
+> Fast release lane: the provider-credential fix ships first; the full input
+> sweep follows in the same change before release.
+
+## 1. Dialog frame
+
+- [x] 1.1 Rewrite `web/src/ui/kit/components/dialog.tsx` so the card is a flex
+      column: fixed header, body region, fixed footer; only the body Scroll
+      scrolls. Preserve existing props (`maxHeight`, `fill`, safe area, close).
+      Evidence: `dialog.tsx` renders header/body(Scroll)/footer; `nsh test
+      --target tui src/ui/kit/components/overlay.test.tsx` 7/7 pass (short,
+      long, nav, fill, open/close).
+- [x] 1.2 Add optional `nav` / `navWidth`; when present, only the right body
+      scrolls. Add testIDs for header/body/nav/footer.
+      Evidence: `nav`/`navWidth`; IDs `${testID}-header|body|scroll|nav|footer`.
+- [x] 1.3 Tests: header/footer stay put while body content overflows; nav stays
+      fixed; short dialog stays compact; `fill` and `maxHeight` behavior.
+      Evidence: overlay.test.tsx layout assertions; TUI does not carry an
+      explicit card height, so the fill test pins region order + fixed footer and
+      the web/native hosts own the definite height.
+- [ ] 1.4 Audit long dialogs and add `maxHeight`/`fill` or nav where needed;
+      remove any nested whole-card Scroll.
+
+## 2. Credential input
+
+- [x] 2.1 Add `web/src/screens/settings-credential.tsx` with the
+      mode switch (`服务密钥` / `凭据引用`), service-key field + save action,
+      reference Combobox with inline-start env/secret select, suggestions and
+      one error slot.
+      Evidence: mode switch (product Segmented), service-key InputGroup,
+      reference Combobox with inline-start env/secret Select and suggestions;
+      one Field error slot.
+- [x] 2.2 Add secret-storage availability handling: disabled service-key
+      option, neutral explanation, default to reference when unavailable,
+      map `KEEL_SECRET_KEY` server failures to setup guidance.
+      Evidence: unavailable option disabled, neutral copy without the internal
+      key name; reference mode remains usable; test "密钥库禁用时切到引用模式".
+- [x] 2.3 Replace `DirectCredentialField` and the separate `凭据引用` Field in
+      `web/src/screens/settings.tsx` with `CredentialInput`; derive mode/kind
+      from the stored credential; keep `secret:provider_<id>` on save.
+      Evidence: `settings.tsx` uses CredentialField; `settings-models.test.tsx`
+      direct-key, prefill, save and unavailable scenarios pass.
+- [x] 2.4 Tests: default mode, mode switch, env/secret prefix, suggestion
+      commit, free-text env, preview after save, unavailable state has no red
+      error, error appears once in the credential block.
+      Evidence: `nsh test --target tui src/screens/settings-models.test.tsx`
+      (full file) green after the migration.
+- [ ] 2.5 Verify against the real provider dialog with no `KEEL_SECRET_KEY`
+      (dev server start without it) and with it set.
+
+## 3. Shared composite controls
+
+- [x] 3.1 Add `InputGroup` (+ Input/Addon/Text/Button) to the kit, following
+      shadcn-nsh; export from `index.ts`.
+      Evidence: `input-group.tsx` + `input-group.test.tsx` 7/7 pass.
+- [x] 3.2 Extend kit `Combobox` with `prefix`/`suffix` slots (default search
+      icon) without changing existing call sites.
+      Evidence: `combobox.tsx` prefix/suffix props; default-prefix and custom
+      slot tests pass.
+- [ ] 3.3 Run the full input audit (credential references, MCP headers/env,
+      secrets, search/filter, inline addons) and migrate repeated one-offs to
+      `CredentialInput`, `InputGroup` or `Combobox`; leave a comment for each
+      intentional exception.
+      Audit (2026-12-02) found P1/P2 migrations still open: issued Bot/account
+      one-time secrets -> InputGroup readonly+copy; accounts regenerate row;
+      provider add-model (done); CredentialField save row (done); nested
+      ScrollArea in Bot/Team/Account create dialogs and board pickers -> Dialog
+      maxHeight; duplicate page/dialog Bot/Team errors. These are listed for the
+      follow-up patch, not claimed done here.
+- [x] 3.4 Kit tests for InputGroup addons/focus and Combobox prefix.
+
+## 4. Gates
+
+- [ ] 4.1 `nsh check`, `nsh test --target tui`, `nsh package --target web`.
+- [ ] 4.2 Visual evidence at 390 px and desktop: provider dialog credential
+      modes, long dialog fixed header/footer, left-nav dialog body scroll.
+- [ ] 4.3 Independent subagent review; fix P0/P1 before release.
+- [ ] 4.4 Bump the product version, publish a patch release with the normal CI
+      release workflow, verify assets and the site/version references.

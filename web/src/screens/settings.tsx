@@ -139,6 +139,10 @@ import {
   Field,
   FieldGroup,
   Input,
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
   Kbd,
   Label,
   Progress,
@@ -171,6 +175,7 @@ import {
   type SettingsSectionEntry,
 } from "../ui/kit";
 import { defaultReasoningFor } from "./model-picker";
+import { CredentialField, parseCredentialReference } from "./settings-credential";
 import { CheckpointsSection } from "./settings-checkpoints";
 import { SkillsSection } from "./settings-skills";
 import { LiveBadge, PressRow, fieldHeightProp, isMobile, touchStyle } from "./books/common";
@@ -266,6 +271,8 @@ const editorName = signal("");
 const editorApiType = signal("openai-chat-completions");
 const editorBaseUrl = signal("");
 const editorCredential = signal("");
+const editorCredentialMode = signal<"service-key" | "reference">("service-key");
+const editorCredentialKind = signal<"env" | "secret">("env");
 const editorModelIds = signal<string[]>([]);
 const editorModelInput = signal("");
 const editorIdError = signal<string | null>(null);
@@ -1081,8 +1088,29 @@ const closeProviderEditor = () => {
   confirmDeleteProvider.set(false);
   editorDirectCredential.set("");
   editorCredentialPreview.set(null);
+  editorCredentialMode.set("service-key");
+  editorCredentialKind.set("env");
   saveFailure.set(null);
   saveAttempted.set(false);
+};
+
+/** Seed the credential control from the document. A stored provider_<id>
+ * secret is the service-key path; every other reference is the explicit
+ * reference path. With no secret box, a new provider starts on reference. */
+const seedCredentialControl = (raw: string, providerId: string) => {
+  const parts = parseCredentialReference(raw);
+  if (parts?.kind === "secret" && parts.name === providerCredentialSecretName(providerId)) {
+    editorCredentialMode.set("service-key");
+    editorCredentialKind.set("secret");
+    return;
+  }
+  if (parts) {
+    editorCredentialMode.set("reference");
+    editorCredentialKind.set(parts.kind);
+    return;
+  }
+  editorCredentialMode.set(store.secretsAvailable() ? "service-key" : "reference");
+  editorCredentialKind.set("env");
 };
 
 const seedEditor = (provider: DraftProvider) => {
@@ -1093,6 +1121,7 @@ const seedEditor = (provider: DraftProvider) => {
   editorApiType.set(provider.apiType || "openai-chat-completions");
   editorBaseUrl.set(provider.baseUrl);
   editorCredential.set(provider.credential);
+  seedCredentialControl(provider.credential, provider.id);
   editorModelIds.set([...provider.modelIds]);
   editorModelInput.set("");
   editorIdError.set(null);
@@ -1105,7 +1134,34 @@ const seedEditor = (provider: DraftProvider) => {
   saveAttempted.set(false);
 };
 
+/** Environment names already used by the document, for the reference
+ * completion. Env names cannot be enumerated from the server, so this is an
+ * assist; the reader can still type any name. */
+const editorEnvSuggestions = () => {
+  const names = new Set<string>();
+  for (const provider of draftProviders()) {
+    const parts = parseCredentialReference(provider.credential);
+    if (parts?.kind === "env") names.add(parts.name);
+  }
+  return [...names];
+};
+
+/** Tenant secret names plus the provider's derived secret, for the reference
+ * completion. A name that is not in this list can still be typed; the server
+ * decides whether it resolves. */
+const editorSecretSuggestions = () => {
+  const names = new Set(store.secrets().map((secret) => secret.name));
+  const id = editorId().trim();
+  if (id) names.add(providerCredentialSecretName(id));
+  for (const provider of draftProviders()) {
+    const parts = parseCredentialReference(provider.credential);
+    if (parts?.kind === "secret") names.add(parts.name);
+  }
+  return [...names];
+};
+
 const openProviderEditor = (providerId: string) => {
+  void store.loadSecrets();
   const provider = draftProviders().find((row) => row.id === providerId);
   if (provider) seedEditor(provider);
 };
@@ -1118,6 +1174,8 @@ const openNewProvider = () => {
   editorApiType.set("openai-chat-completions");
   editorBaseUrl.set("");
   editorCredential.set("");
+  editorCredentialMode.set(store.secretsAvailable() ? "service-key" : "reference");
+  editorCredentialKind.set("env");
   editorModelIds.set([]);
   editorModelInput.set("");
   editorIdError.set(null);
@@ -1369,6 +1427,9 @@ const saveProvider = async () => {
   const baseUrl = editorBaseUrl().trim();
   const credential = editorCredential().trim();
   const directCredential = editorDirectCredential();
+  // A disabled secret box cannot save a service key; the control falls back to
+  // the explicit reference mode even if the availability view arrived late.
+  const credentialMode = store.secretsAvailable() ? editorCredentialMode() : "reference";
   let invalid = false;
   if (!id) {
     editorIdError.set("给这个 Provider 一个 id，例如 s2api。");
@@ -1384,25 +1445,33 @@ const saveProvider = async () => {
     editorBaseUrlError.set("服务地址不能为空，例如 https://api.example.com/v1。");
     invalid = true;
   }
-  // A credential is required unless one is (or is about to be) stored directly:
-  // the direct field is a convenience that produces `secret:provider_<id>`.
-  const credentialSource = credential || directCredential.trim() || editorCredentialPreview();
-  if (!credentialSource) {
-    editorCredentialError.set("凭据引用不能为空：env:NAME 或 secret:NAME，或在下面直接粘贴一个密钥。");
+  // The active mode is the only credential source that may save. A stale draft
+  // in the other mode is ignored; switching modes never decides by itself.
+  if (credentialMode === "reference") {
+    if (!parseCredentialReference(credential)) {
+      editorCredentialError.set("凭据引用不能为空：选择 env 或 secret，并填写名称。");
+      invalid = true;
+    }
+  } else if (!directCredential.trim() && !credential && !editorCredentialPreview()) {
+    editorCredentialError.set(
+      store.secretsAvailable()
+        ? "请粘贴服务密钥，或切换到「凭据引用」。"
+        : "服务端尚未启用密钥存储；请切换到「凭据引用」，或联系管理员启用后重启。",
+    );
     invalid = true;
   }
   if (invalid) return;
 
-  // The direct-entry value is written to the encrypted tenant secret store
+  // The service-key value is written to the encrypted tenant secret store
   // first, under the provider's stable name; the document then carries only the
   // reference the server answered. A blank field leaves the stored credential
   // alone (the input is one-shot and cleared after a successful write).
   let directRef: string | null = null;
-  if (directCredential.trim()) {
+  if (credentialMode === "service-key" && directCredential.trim()) {
     const saved = await store.saveProviderCredential(id, directCredential.trim());
     if (!saved) {
       editorCredentialError.set(
-        `直接粘贴的凭据没有保存：${store.credentialError()?.message ?? "未知原因"}`,
+        `服务密钥没有保存：${store.credentialError()?.message ?? "未知原因"}`,
       );
       return;
     }
@@ -1756,70 +1825,6 @@ function ProvidersSection() {
 
 // ---- the second level: one provider ---------------------------------------
 
-/** The direct-entry credential field (change keel-model-catalog A): the reader
- * pastes an API key once. Saving writes it to the encrypted tenant secret store
- * under `provider_<id>` and puts only `secret:provider_<id>` in the document;
- * the field clears and the masked preview stays. A blank field never erases a
- * stored credential. */
-function DirectCredentialField() {
-  const saving = () => store.credentialSaving() === editorId().trim();
-  const failure = () => {
-    const error = store.credentialError();
-    return error && error.providerId === editorId().trim() ? error.message : null;
-  };
-  const preview = () => editorCredentialPreview();
-  return (
-    <Field
-      label="直接粘贴密钥（可选）"
-      hint="不想先建环境变量或「密钥」条目时，直接把密钥粘贴到这里：保存时写入服务端加密的租户密钥库（名字 provider_<id>），配置里只留 secret:provider_<id> 引用。输入框在保存成功后清空，之后只显示掩码预览；留空不会删除已保存的凭据。"
-      error={failure() ?? undefined}
-    >
-      <View style={{ flexDirection: "column", gap: space.sm }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
-          <View style={{ flex: 1, minWidth: 180 }}>
-            <Input
-              testID="provider-config-direct-credential"
-              accessibilityLabel="直接粘贴密钥"
-              value={editorDirectCredential()}
-              placeholder="sk-…（只保存一次，不回显）"
-              masked
-              maxLength={4096}
-              disabled={saving()}
-              onChange={(value) => {
-                editorDirectCredential.set(value);
-                editorCredentialError.set(null);
-              }}
-            />
-          </View>
-          <Button
-            testID="provider-config-credential-save"
-            variant="outline"
-            size="sm"
-            icon="key"
-            label={saving() ? "保存中…" : "保存密钥"}
-            accessibilityLabel="保存直接粘贴的密钥"
-            loading={saving()}
-            disabled={saving() || store.settingsSaving() || !editorDirectCredential().trim() || !editorId().trim()}
-            onPress={() => void saveDirectCredential()}
-          />
-        </View>
-        <If when={!!preview()}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
-            <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>当前凭据</Text>
-            <Text
-              testID="provider-config-credential-preview"
-              style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.foreground }}
-            >
-              {secretPreviewLabel(preview() ?? "")}
-            </Text>
-            <Badge variant="success" label="已保存" />
-          </View>
-        </If>
-      </View>
-    </Field>
-  );
-}
-
 /** The probe's measured line in the editor: status, latency, the live count and
  * the failure reason. Never a credential; the server composes the reason from
  * field paths. */
@@ -1883,12 +1888,17 @@ const saveDirectCredential = async () => {
     return;
   }
   if (!value.trim()) return;
+  if (!store.secretsAvailable()) {
+    editorCredentialError.set("服务端尚未启用密钥存储；请切换到「凭据引用」，或联系管理员启用后重启。");
+    return;
+  }
   editorCredentialError.set(null);
   const saved = await store.saveProviderCredential(id, value);
   if (!saved) {
-    editorCredentialError.set(`直接粘贴的凭据没有保存：${store.credentialError()?.message ?? "未知原因"}`);
+    editorCredentialError.set(`服务密钥没有保存：${store.credentialError()?.message ?? "未知原因"}`);
     return;
   }
+  editorCredentialMode.set("service-key");
   editorCredentialPreview.set(saved.preview);
   editorDirectCredential.set("");
   // Saving a pasted key is the reader saying "use this now": the reference
@@ -2039,25 +2049,37 @@ function ProviderConfigDialog() {
               }}
             />
           </Field>
-          <Field
-            label="凭据引用"
-            hint="三种写法：${NAME} 或 env:NAME 指环境变量，secret:NAME 指「密钥」分区里保存的密钥；这里永远不存凭据的值。内置 Provider 的 env:NAME 在环境变量未设置时，会自动改用「密钥」里同名的密钥（环境变量优先），所以自托管只需在「密钥」存一个同名条目即可。"
-            error={editorCredentialError() ?? undefined}
-          >
-            <Input
-              testID="provider-config-credential"
-              accessibilityLabel="凭据引用"
-              value={editorCredential()}
-              placeholder="env:S2API_KEY 或 secret:name"
-              size="field"
-              height={fieldHeightProp()}
-              onChange={(value) => {
-                editorCredential.set(value);
-                editorCredentialError.set(null);
-              }}
-            />
-          </Field>
-          <DirectCredentialField />
+          <CredentialField
+            mode={store.secretsAvailable() ? editorCredentialMode() : "reference"}
+            onModeChange={(mode) => {
+              editorCredentialMode.set(mode);
+              editorCredentialError.set(null);
+              if (mode === "reference") editorDirectCredential.set("");
+            }}
+            kind={editorCredentialKind()}
+            onKindChange={editorCredentialKind.set}
+            reference={editorCredential()}
+            onReferenceChange={(value) => {
+              editorCredential.set(value);
+              editorCredentialError.set(null);
+            }}
+            keyValue={editorDirectCredential()}
+            onKeyValueChange={(value) => {
+              editorDirectCredential.set(value);
+              editorCredentialError.set(null);
+            }}
+            preview={editorCredentialPreview()}
+            keySaving={store.credentialSaving() === editorId().trim()}
+            onSaveKey={() => void saveDirectCredential()}
+            secretStorageAvailable={store.secretsAvailable()}
+            secretStorageReason={store.secretsReason()}
+            envSuggestions={editorEnvSuggestions()}
+            secretSuggestions={editorSecretSuggestions()}
+            invalid={!!editorCredentialError()}
+            error={editorCredentialError()}
+            disabled={store.settingsSaving()}
+            testID="provider-config-credential"
+          />
           <View style={{ gap: space.sm }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" }}>
               <Label label="模型列表" />
@@ -2094,30 +2116,27 @@ function ProviderConfigDialog() {
                 )}
               </Each>
             </View>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-              <View style={{ flex: 1 }}>
-                <Input
-                  testID="provider-config-model-input"
-                  accessibilityLabel="要添加的模型 ID"
-                  value={editorModelInput()}
-                  placeholder="模型 ID，例如 deepseek-v4.1-flash"
-                  submitBehavior="submit"
-                  size="field"
-                  height={fieldHeightProp()}
-                  onChange={(value) => editorModelInput.set(value)}
-                  onSubmit={() => addEditorModel()}
-                />
-              </View>
-              <Button
-                variant="outline"
-                size="field"
-                icon="plus"
-                label="添加模型"
-                accessibilityLabel="添加模型"
-                onPress={addEditorModel}
-                style={touchStyle()}
+            <InputGroup size="field">
+              <InputGroupInput
+                testID="provider-config-model-input"
+                accessibilityLabel="要添加的模型 ID"
+                value={editorModelInput()}
+                placeholder="模型 ID，例如 deepseek-v4.1-flash"
+                submitBehavior="submit"
+                onChange={(value) => editorModelInput.set(value)}
+                onSubmit={() => addEditorModel()}
               />
-            </View>
+              <InputGroupAddon align="inline-end">
+                <InputGroupButton
+                  variant="outline"
+                  size="sm"
+                  icon="plus"
+                  label="添加模型"
+                  accessibilityLabel="添加模型"
+                  onPress={addEditorModel}
+                />
+              </InputGroupAddon>
+            </InputGroup>
             <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
               模型 ID 必须与服务商的清单一致；保存后按凭据解析可执行性。拉取只并入新 ID，不会删除已配置的模型。
             </Text>

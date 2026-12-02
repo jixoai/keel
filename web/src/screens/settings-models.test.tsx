@@ -9,6 +9,7 @@
 // information architecture (cards, not rows), the dialog's prefilled fields,
 // and the round trip: a save closes the dialog and the card's badge changes.
 import { expect, open, test } from "nsh/test";
+import { store } from "../data/store";
 
 const HARNESS = "./settings-models.harness.tsx";
 
@@ -68,7 +69,7 @@ test("TUI: 模型分区——点「配置」打开 Dialog，字段按该 provide
   expect(app.value("id:provider-config-id")).toBe("s2api");
   expect(app.value("id:provider-config-name")).toBe("S2API");
   expect(app.value("id:provider-config-endpoint")).toBe("https://s2api.top/v1");
-  expect(app.value("id:provider-config-credential")).toBe("env:S2API_KEY");
+  expect(app.texts().join("\n")).toContain("env:S2API_KEY");
   const texts = app.texts();
   expect(texts).toContain("OpenAI 兼容");
   expect(texts).toContain("DeepSeek V4.1 Flash");
@@ -87,8 +88,9 @@ test("TUI: 模型分区——保存后回到列表，卡片状态与徽标随之
   await app.waitFor("id:provider-config-dialog");
 
   // Point A6API at a credential this process cannot resolve.
-  await app.clear("id:provider-config-credential");
-  await app.type("id:provider-config-credential", "env:MISSING_KEY");
+  await app.clear("id:provider-config-credential-reference");
+  await app.type("id:provider-config-credential-reference", "MISSING_KEY");
+  await app.press("text:/使用环境变量/");
   await app.press("label:保存并生效");
 
   await app.waitFor("id:provider-config-dialog", { state: "gone" });
@@ -98,7 +100,6 @@ test("TUI: 模型分区——保存后回到列表，卡片状态与徽标随之
   // A6API joined Anthropic in the 不可用 state; S2API and Magpie stay 已配置.
   expect(texts.filter((text) => text === "不可用").length).toBe(2);
   expect(texts.filter((text) => text === "已配置").length).toBe(2);
-  expect(app.value("id:provider-config-credential")).toBe(null);
 });
 
 test("TUI: 模型分区——保存失败时给出可读原因，Dialog 不关闭且输入不丢", async () => {
@@ -122,7 +123,7 @@ test("TUI: 模型分区——保存失败时给出可读原因，Dialog 不关�
   // The dialog is still the top layer, with the typed values intact.
   expect(app.shows("id:provider-config-dialog")).toBe(true);
   expect(app.value("id:provider-config-endpoint")).toBe("https://s2api.top/v1");
-  expect(app.value("id:provider-config-credential")).toBe("env:S2API_KEY");
+  expect(app.texts().join("\n")).toContain("env:S2API_KEY");
 });
 
 test("TUI: 模型分区——添加 Provider 的三步路径（点添加→填地址与凭据→保存即出现卡片）", async () => {
@@ -138,7 +139,10 @@ test("TUI: 模型分区——添加 Provider 的三步路径（点添加→填�
   await app.type("id:provider-config-id", "local");
   await app.type("id:provider-config-name", "Local Gateway");
   await app.type("id:provider-config-endpoint", "https://local.example.com/v1");
-  await app.type("id:provider-config-credential", "env:A6API_KEY");
+  await app.press("label:凭据引用");
+  await app.waitFor("id:provider-config-credential-reference");
+  await app.type("id:provider-config-credential-reference", "A6API_KEY");
+  await app.press("label:A6API_KEY");
   await app.type("id:provider-config-model-input", "deepseek-v4.1-flash");
   await app.press("label:添加模型");
   await app.waitFor("id:provider-config-model-deepseek-v4.1-flash");
@@ -161,10 +165,13 @@ test("TUI: 凭据——直接粘贴密钥保存后输入框清空，显示掩码
   await app.press("label:配置 S2API");
   await app.waitFor("id:provider-config-dialog");
 
+  // This provider already uses an env reference, so the control opens on the
+  // reference mode; switch to the service-key mode for the paste path.
+  await app.press("label:服务密钥");
   // The one-shot field: type a >18-rune key and save it without touching the
   // document yet.
-  await app.type("id:provider-config-direct-credential", "sk-live-0123456789-abcdefghijklmnop");
-  await app.press("label:保存直接粘贴的密钥");
+  await app.type("id:provider-config-credential-service-key", "sk-live-0123456789-abcdefghijklmnop");
+  await app.press("label:保存服务密钥");
 
   // The value is gone from the field and never echoed: the masked preview is
   // first6 + … + last6 (the >18 rule).
@@ -172,11 +179,11 @@ test("TUI: 凭据——直接粘贴密钥保存后输入框清空，显示掩码
   const texts = app.texts();
   expect(texts.join("\n")).toContain("sk-liv…klmnop");
   expect(texts.join("\n")).not.toContain("sk-live-0123456789-abcdefghijklmnop");
-  expect(app.value("id:provider-config-direct-credential")).toBe("");
+  expect(app.value("id:provider-config-credential-service-key")).toBe("");
 
   // A short key shows the fixed mask and no prefix.
-  await app.type("id:provider-config-direct-credential", "shortkey");
-  await app.press("label:保存直接粘贴的密钥");
+  await app.type("id:provider-config-credential-service-key", "shortkey");
+  await app.press("label:保存服务密钥");
   await app.waitFor("text:/••••••••/");
   expect(app.texts().join("\n")).not.toContain("shortkey");
 
@@ -466,4 +473,26 @@ test("TUI: 模型分区——1440 宽屏：默认模型摘要与 provider 卡片
   const text = app.texts().join("\n");
   expect(text).toContain("128K 上下文 · 8,192 输出 · 输入 USD 0.27 · 输出 USD 1.10 / 1M tokens");
   expect(app.shows("id:provider-card-a6api")).toBe(true);
+});
+
+// ---- credential mode with no secret box -----------------------------------
+
+test("TUI: 凭据——密钥库禁用时切到引用模式，不展示内部配置键", async () => {
+  const app = await openModels();
+  await app.waitFor("id:provider-add");
+  await app.press("label:添加 Provider");
+  await app.waitFor("id:provider-config-dialog");
+  store.secretsAvailable.set(false);
+  store.secretsReason.set("tenant secret storage is not enabled: KEEL_SECRET_KEY is not configured");
+  await app.press("label:凭据引用");
+  await app.waitFor("id:provider-config-credential-reference");
+
+  // With no secret box the service-key mode cannot save; the reference mode is
+  // usable and the internal configuration key is never echoed as a save error.
+  expect(app.shows("id:provider-config-credential-service-key")).toBe(false);
+  expect(app.texts().join("\n")).not.toContain("KEEL_SECRET_KEY");
+
+  await app.press("label:取消");
+  store.secretsAvailable.set(true);
+  store.secretsReason.set(null);
 });
