@@ -42,13 +42,13 @@ macOS arm64 + PostgreSQL 18.7.0 对 v0.9.2 实测；归档字节会随 tar 时�
 
 | 产物 | 二进制 | 归档 |
 |---|---:|---:|
-| `keel`（默认精简） | 73.8 MB | 49.1 MB |
-| `keel-full`（自包含） | 145.6 MB | 120.9 MB |
-| `keel-lite`（SQLite） | 78.6 MB | 51.2 MB |
+| `keel`（默认精简） | 74.1 MB | 49.4 MB |
+| `keel-full`（自包含） | 145.8 MB | 121.2 MB |
+| `keel-lite`（SQLite） | 78.9 MB | 51.4 MB |
 | `keel-pg-18.7.0-darwin-arm64.txz` | — | 67.9 MB |
 | `web.tar.gz`（所有变体内嵌） | — | 15.8 MB |
 
-精简版首次启动总计约 **117 MB**（49.1 MB 归档 + 67.9 MB 运行时）；已有运行时或使用
+精简版首次启动总计约 **117.3 MB**（49.4 MB 归档 + 67.9 MB 运行时）；已有运行时或使用
 `keel-full` 的用户不会下载它。内嵌网页负载是一个约 15.8 MB 的 `web.tar.gz`，所有变体
 都在启动时解到 `$KEEL_HOME/runtime/<version>/web`。
 

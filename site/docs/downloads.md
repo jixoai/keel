@@ -47,13 +47,13 @@ slightly with tar timestamps:
 
 | Artifact | Binary | Archive |
 |---|---:|---:|
-| `keel` (thin default) | 73.8 MB | 49.1 MB |
-| `keel-full` (self-contained) | 145.6 MB | 120.9 MB |
-| `keel-lite` (SQLite) | 78.6 MB | 51.2 MB |
+| `keel` (thin default) | 74.1 MB | 49.4 MB |
+| `keel-full` (self-contained) | 145.8 MB | 121.2 MB |
+| `keel-lite` (SQLite) | 78.9 MB | 51.4 MB |
 | `keel-pg-18.7.0-darwin-arm64.txz` | — | 67.9 MB |
 | `web.tar.gz` (embedded in every variant) | — | 15.8 MB |
 
-The thin first run is about **117 MB** in total (49.1 MB archive + 67.9 MB
+The thin first run is about **117.3 MB** in total (49.4 MB archive + 67.9 MB
 runtime); users who already have the runtime, or use `keel-full`, never
 download it. The embedded web payload is one `web.tar.gz` (about 15.8 MB)
 extracted at startup under `$KEEL_HOME/runtime/<version>/web` in every variant.

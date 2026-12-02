@@ -49,15 +49,15 @@ GOMEMLIMIT=1610612736 /tmp/keel-runtime \
 
 | 产物 | 构建标签 | PostgreSQL | macOS arm64 实测（二进制 / 归档） |
 |---|---|---|---|
-| `keel-<ver>-<os>-<arch>` | `keel_thin` | 首次 `start`/`install` 下载，SHA-256 校验 | 73.8 MB / 49.1 MB |
-| `keel-full-<ver>-<os>-<arch>` | `keel_pg_embedded` | 内嵌，可完全离线 | 145.6 MB / 120.9 MB |
-| `keel-lite-<ver>-<os>-<arch>` | `sqlite keel_board_sqlite keel_lite` | 无（从不内嵌、从不下载） | 78.6 MB / 51.2 MB |
+| `keel-<ver>-<os>-<arch>` | `keel_thin` | 首次 `start`/`install` 下载，SHA-256 校验 | 74.1 MB / 49.4 MB |
+| `keel-full-<ver>-<os>-<arch>` | `keel_pg_embedded` | 内嵌，可完全离线 | 145.8 MB / 121.2 MB |
+| `keel-lite-<ver>-<os>-<arch>` | `sqlite keel_board_sqlite keel_lite` | 无（从不内嵌、从不下载） | 78.9 MB / 51.4 MB |
 | `keel-pg-<pg-version>-<os>-<arch>.txz` | — | 精简版下载源 | — / 67.9 MB |
 
 - **精简默认版**：`keel start`/`install`（以及本地库启动）从同一 Release 取
   `SHA256SUMS.txt` 与 `keel-pg-<pg-version>-<os>-<arch>.txz`，校验后流式写临时文件、
   解到 `$KEEL_HOME/runtime/<version>/pg`，写 `.pg-ready` 标记；之后启动只读标记。
-  首次启动按发布标签约 117 MB（49.1 MB 归档 + 67.9 MB 运行时）。已有 PG 树会直接复用。
+  首次启动按发布标签约 117.3 MB（49.4 MB 归档 + 67.9 MB 运行时）。已有 PG 树会直接复用。
 - **自包含版**：`keel-full` 解内嵌 PostgreSQL 副本，不访问网络；离线/受控内网用它。
 - **网页负载**：所有变体内嵌一个约 15.8 MB 的 `web.tar.gz`，启动时解到
   `$KEEL_HOME/runtime/<version>/web`；不再内嵌未压缩的网页树。
