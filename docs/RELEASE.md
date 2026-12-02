@@ -80,11 +80,11 @@ such block, so it always uses the Keel update API.
 ## Native macOS client
 
 The macOS artifacts embed the NSH-compiled AppKit client. The release builds
-three independent artifacts in parallel: `native-arm64` and `native-x86_64`
-(macOS 15) each install NSH **0.8.0** and Rust **1.100.1**, while `web-client`
-builds the wasm web bundle on Ubuntu. The `release` job only assembles the Go
-binaries, so its wall time is the slowest builder rather than the sum of all
-three. Each native job runs:
+the native clients in one `native-macos` job (macOS 15) and the wasm web bundle
+in a parallel `web-client` job (Ubuntu). GitHub's hosted arm64 capacity is
+intermittent; keeping both arches in one macOS job means one queue slot instead
+of two jobs that can both expire in the 15-minute queue. The `release` job only
+assembles the Go binaries.
 
 ```
 NSH_NATIVE_ARCH=arm64 CARGO_PROFILE_RELEASE_STRIP=none \

@@ -29,11 +29,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # The native clients and the web client are independent artifacts. Build
-  # them in parallel so the release wall time is the slowest builder, not the
-  # sum of arm64 + x86_64 + wasm builds. The release job only assembles the Go
-  # binaries and publishes.
-  native-arm64:
+  # GitHub's hosted macOS arm64 capacity is intermittent; two native jobs can
+  # wait past the 15-minute queue window and be cancelled. Build both arches
+  # sequentially in one macOS job (one queue slot) while the web client builds
+  # in parallel. The per-arch target dirs keep the two Rust builds independent.
+  native-macos:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v7.0.1
@@ -56,13 +56,14 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            ${{ runner.temp }}/nsh-target
-          key: nsh-arm64-${{ runner.arch }}-0.8.0-rust-1.100.1-v1
+            ${{ runner.temp }}/nsh-target-arm64
+            ${{ runner.temp }}/nsh-target-x86_64
+          key: nsh-macos-${{ runner.arch }}-0.8.0-rust-1.100.1-v1
 
       - name: package the native client (arm64)
         env:
           NSH_NATIVE_ARCH: arm64
-          CARGO_TARGET_DIR: ${{ runner.temp }}/nsh-target
+          CARGO_TARGET_DIR: ${{ runner.temp }}/nsh-target-arm64
           CARGO_PROFILE_RELEASE_STRIP: none
         run: |
           set -euo pipefail
@@ -77,42 +78,10 @@ jobs:
           file "$RUNNER_TEMP/native-arm64/Keel.app/Contents/MacOS/Keel"
           ls -lh "$RUNNER_TEMP/client-arm64.tar.gz"
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: keel-native-client-arm64
-          path: ${{ runner.temp }}/client-arm64.tar.gz
-          if-no-files-found: error
-
-  native-x86_64:
-    runs-on: macos-15
-    steps:
-      - uses: actions/checkout@v7.0.1
-
-      - name: install NSH
-        run: |
-          set -euo pipefail
-          curl -fsSL https://nsh.dev/install.sh | NSH_VERSION=v0.8.0 sh -s --
-          echo "$HOME/.nsh/bin" >> "$GITHUB_PATH"
-
-      - name: install Rust 1.100.1 and macOS targets
-        run: |
-          set -euo pipefail
-          rustup toolchain install 1.100.1 --profile minimal
-          rustup target add aarch64-apple-darwin x86_64-apple-darwin --toolchain 1.100.1
-          rustc --version
-
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            ${{ runner.temp }}/nsh-target
-          key: nsh-x86_64-${{ runner.arch }}-0.8.0-rust-1.100.1-v1
-
       - name: package the native client (x86_64)
         env:
           NSH_NATIVE_ARCH: x86_64
-          CARGO_TARGET_DIR: ${{ runner.temp }}/nsh-target
+          CARGO_TARGET_DIR: ${{ runner.temp }}/nsh-target-x86_64
           CARGO_PROFILE_RELEASE_STRIP: none
         run: |
           set -euo pipefail
@@ -126,6 +95,12 @@ jobs:
           }
           file "$RUNNER_TEMP/native-x86_64/Keel.app/Contents/MacOS/Keel"
           ls -lh "$RUNNER_TEMP/client-x86_64.tar.gz"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: keel-native-client-arm64
+          path: ${{ runner.temp }}/client-arm64.tar.gz
+          if-no-files-found: error
 
       - uses: actions/upload-artifact@v4
         with:
@@ -184,7 +159,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: [native-arm64, native-x86_64, web-client]
+    needs: [native-macos, web-client]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
