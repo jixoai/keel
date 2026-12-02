@@ -107,7 +107,7 @@ const apiFor = (name: string): IdentityApi => ({
       // proves it describes the submitted values, not a re-read signal. Long
       // enough for the TUI's synchronous assertions not to race the resolution.
       await new Promise((resolve) => setTimeout(resolve, 1500));
-      return account(input.username, input.displayName || input.username);
+      return { account: account(input.username, input.displayName || input.username) };
     }
     if (name === "create-conflict") {
       const message = "username " + input.username + " is already taken in this tenant";
@@ -119,7 +119,7 @@ const apiFor = (name: string): IdentityApi => ({
         "username_taken",
       );
     }
-    return account("pending", "Pending");
+    return { account: account("pending", "Pending") };
   },
   async getAccount(accountId: string) {
     return { account: account("lina", "李娜"), groups: [group] };

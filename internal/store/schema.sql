@@ -1539,6 +1539,33 @@ CREATE UNIQUE INDEX IF NOT EXISTS bot_api_keys_hash ON bot_api_keys (key_hash);
 CREATE INDEX IF NOT EXISTS bot_api_keys_by_bot
     ON bot_api_keys (tenant_id, bot_id, created_at DESC);
 
+-- Account credentials (change keel-account-api-keys). A service account key
+-- binds to (tenant, account) and never to a Bot: authentication produces an
+-- account principal with no Bot Harness narrowing. The plaintext is returned
+-- once and only its SHA-256 digest plus a display prefix are stored. key_hash
+-- is unique globally because the lookup happens before the tenant is known;
+-- the tenant is the answer, not the question (same shape as bot_api_keys).
+CREATE TABLE IF NOT EXISTS account_api_keys (
+    tenant_id    uuid NOT NULL,
+    key_id       uuid NOT NULL,
+    key_hash     bytea NOT NULL,
+    key_prefix   text NOT NULL,
+    account_id   uuid NOT NULL,
+    label        text NOT NULL DEFAULT '',
+    created_at   timestamptz NOT NULL DEFAULT now(),
+    updated_at   timestamptz NOT NULL DEFAULT now(),
+    revoked_at   timestamptz,
+    last_used_at timestamptz,
+    PRIMARY KEY (tenant_id, key_id),
+    CONSTRAINT account_api_keys_hash_len_check CHECK (octet_length(key_hash) = 32),
+    CONSTRAINT account_api_keys_account_fk FOREIGN KEY (tenant_id, account_id)
+        REFERENCES accounts (tenant_id, account_id) ON DELETE CASCADE
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS account_api_keys_hash ON account_api_keys (key_hash);
+CREATE INDEX IF NOT EXISTS account_api_keys_by_account
+    ON account_api_keys (tenant_id, account_id, created_at DESC);
+
 -- Session ownership projections (A4 closes the non-null contract; A1 only adds
 -- the nullable columns so new code can start writing them without touching the
 -- old run path). account_id is derived from the Bot's profile; created_by

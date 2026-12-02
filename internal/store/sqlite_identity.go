@@ -1597,6 +1597,406 @@ func (b *sqliteBackend) listBotAPIKeys(ctx context.Context, tenantID uuid.UUID, 
 	return identityReadList(out, err, "list bot api keys")
 }
 
+// --- account API keys -----------------------------------------------------
+
+// scanAccountAPIKeySQLite reads one metadata row. The hash is deliberately not
+// selected: the projection never carries a credential secret.
+func scanAccountAPIKeySQLite(row storage.Row) (AccountAPIKey, error) {
+	var (
+		record    AccountAPIKey
+		rawTenant string
+		rawKey    string
+		rawAcct   string
+		createdAt int64
+		updatedAt int64
+		revoked   sql.NullInt64
+		lastUsed  sql.NullInt64
+	)
+	if err := row.Scan(&rawTenant, &rawKey, &record.Prefix, &rawAcct,
+		&record.Label, &createdAt, &updatedAt, &revoked, &lastUsed); err != nil {
+		return AccountAPIKey{}, err
+	}
+	var err error
+	if record.TenantID, err = parseSQLiteUUID(rawTenant); err != nil {
+		return AccountAPIKey{}, err
+	}
+	if record.KeyID, err = parseSQLiteUUID(rawKey); err != nil {
+		return AccountAPIKey{}, err
+	}
+	if record.AccountID, err = parseSQLiteUUID(rawAcct); err != nil {
+		return AccountAPIKey{}, err
+	}
+	record.CreatedAt = microTime(createdAt)
+	record.UpdatedAt = microTime(updatedAt)
+	record.RevokedAt = microsPointer(revoked)
+	record.LastUsedAt = microsPointer(lastUsed)
+	return record, nil
+}
+
+const accountAPIKeyColumns = `tenant_id, key_id, key_prefix, account_id, label,
+	created_at, updated_at, revoked_at, last_used_at`
+
+// findAccountAPIKeyHash resolves the global hash index by scanning the
+// initialized tenant catalog, exactly like findBotAPIKeyHash. liveOnly is the
+// auth lookup (revoked keys are not found); a create uses the full row only to
+// report a conflict.
+func (b *sqliteBackend) findAccountAPIKeyHash(ctx context.Context, hash []byte, liveOnly bool) (AccountAPIKey, bool, error) {
+	tenants, err := b.initializedTenantIDs(ctx)
+	if err != nil {
+		return AccountAPIKey{}, false, err
+	}
+	for _, tenantID := range tenants {
+		db, release, err := b.tenantDB(ctx, tenantID)
+		if err != nil {
+			return AccountAPIKey{}, false, err
+		}
+		query := `SELECT ` + accountAPIKeyColumns + ` FROM account_api_keys
+		           WHERE key_hash = $1 AND tenant_id = $2`
+		if liveOnly {
+			query += ` AND revoked_at IS NULL`
+		}
+		record, scanErr := scanAccountAPIKeySQLite(db.QueryRow(ctx, query, hash, tenantID.String()))
+		release()
+		if errors.Is(scanErr, ErrNotFound) {
+			continue
+		}
+		if scanErr != nil {
+			return AccountAPIKey{}, false, scanErr
+		}
+		return record, true, nil
+	}
+	return AccountAPIKey{}, false, nil
+}
+
+func (b *sqliteBackend) createAccountAPIKey(ctx context.Context, tenantID, keyID uuid.UUID, hash []byte,
+	prefix string, accountID uuid.UUID, label string) (AccountAPIKey, error) {
+	if err := validateAccountKeyMaterial(tenantID, keyID, hash, prefix, accountID); err != nil {
+		return AccountAPIKey{}, err
+	}
+	prefix = strings.TrimSpace(prefix)
+	label = strings.TrimSpace(label)
+	if _, exists, err := b.findAccountAPIKeyHash(ctx, hash, false); err != nil {
+		return AccountAPIKey{}, identityWriteError("create account api key", err)
+	} else if exists {
+		return AccountAPIKey{}, identityWriteError("create account api key", fmt.Errorf("%w: key hash already exists", ErrConflict))
+	}
+	var out AccountAPIKey
+	err := b.withTenantWriteTx(ctx, tenantID, func(tx storage.Tx) error {
+		var service int64
+		if err := tx.QueryRow(ctx,
+			`SELECT EXISTS (
+			    SELECT 1 FROM accounts
+			     WHERE tenant_id = $1 AND account_id = $2 AND kind = 'service'
+			 )`, tenantID.String(), accountID.String()).Scan(&service); err != nil {
+			return err
+		}
+		if service == 0 {
+			return invalidIdentity("create account api key",
+				"account %s is not a service account in this tenant", accountID)
+		}
+		now := microsNow()
+		var err error
+		out, err = scanAccountAPIKeySQLite(tx.QueryRow(ctx,
+			`INSERT INTO account_api_keys
+			    (tenant_id, key_id, key_hash, key_prefix, account_id, label, created_at, updated_at)
+			 VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
+			 RETURNING `+accountAPIKeyColumns,
+			tenantID.String(), keyID.String(), hash, prefix, accountID.String(), label, now))
+		return err
+	})
+	if err != nil {
+		if errors.Is(err, ErrInvalid) {
+			return AccountAPIKey{}, err
+		}
+		return AccountAPIKey{}, identityWriteError("create account api key", err)
+	}
+	return out, nil
+}
+
+func (b *sqliteBackend) createAccountAPIKeyAudited(ctx context.Context, tenantID, keyID uuid.UUID, hash []byte,
+	prefix string, accountID uuid.UUID, label string, actor uuid.UUID) (AccountAPIKey, error) {
+	if err := validateAccountKeyMaterial(tenantID, keyID, hash, prefix, accountID); err != nil {
+		return AccountAPIKey{}, err
+	}
+	prefix = strings.TrimSpace(prefix)
+	label = strings.TrimSpace(label)
+	if _, exists, err := b.findAccountAPIKeyHash(ctx, hash, false); err != nil {
+		return AccountAPIKey{}, identityWriteError("create account api key", err)
+	} else if exists {
+		return AccountAPIKey{}, identityWriteError("create account api key", fmt.Errorf("%w: key hash already exists", ErrConflict))
+	}
+	var out AccountAPIKey
+	err := b.withTenantWriteTx(ctx, tenantID, func(tx storage.Tx) error {
+		var service int64
+		if err := tx.QueryRow(ctx,
+			`SELECT EXISTS (
+			    SELECT 1 FROM accounts
+			     WHERE tenant_id = $1 AND account_id = $2 AND kind = 'service'
+			 )`, tenantID.String(), accountID.String()).Scan(&service); err != nil {
+			return err
+		}
+		if service == 0 {
+			return invalidIdentity("create account api key",
+				"account %s is not a service account in this tenant", accountID)
+		}
+		now := microsNow()
+		var err error
+		out, err = scanAccountAPIKeySQLite(tx.QueryRow(ctx,
+			`INSERT INTO account_api_keys
+			    (tenant_id, key_id, key_hash, key_prefix, account_id, label, created_at, updated_at)
+			 VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
+			 RETURNING `+accountAPIKeyColumns,
+			tenantID.String(), keyID.String(), hash, prefix, accountID.String(), label, now))
+		if err != nil {
+			return err
+		}
+		return insertAccountKeyEventSQLite(ctx, tx, out, actor, "issue", now)
+	})
+	if err != nil {
+		if errors.Is(err, ErrInvalid) {
+			return AccountAPIKey{}, err
+		}
+		return AccountAPIKey{}, identityWriteError("create account api key", err)
+	}
+	return out, nil
+}
+
+func (b *sqliteBackend) createAccountWithAPIKeyAudited(ctx context.Context, record AccountRecord,
+	keyID uuid.UUID, hash []byte, prefix, label string, actor uuid.UUID) (AccountRecord, AccountAPIKey, error) {
+	if err := validateAccountRecord(record); err != nil {
+		return AccountRecord{}, AccountAPIKey{}, err
+	}
+	if record.Kind != "service" {
+		return AccountRecord{}, AccountAPIKey{}, invalidIdentity("create service account",
+			"an account key is only issued to a service account")
+	}
+	if record.PasswordHash != "" {
+		return AccountRecord{}, AccountAPIKey{}, invalidIdentity("create service account",
+			"a service account must not carry a password hash")
+	}
+	if err := validateAccountKeyMaterial(record.TenantID, keyID, hash, prefix, record.ID); err != nil {
+		return AccountRecord{}, AccountAPIKey{}, err
+	}
+	prefix = strings.TrimSpace(prefix)
+	label = strings.TrimSpace(label)
+	now := microsNow()
+	var (
+		created AccountRecord
+		key     AccountAPIKey
+	)
+	err := b.withTenantWriteTx(ctx, record.TenantID, func(tx storage.Tx) error {
+		var err error
+		created, err = scanAccountSQLite(tx.QueryRow(ctx,
+			`INSERT INTO accounts
+			    (tenant_id, account_id, username, display_name, kind, password_hash,
+			     is_super_admin, created_at, updated_at)
+			 VALUES ($1, $2, $3, $4, $5, NULL, 0, $6, $6)
+			 RETURNING `+accountColumns,
+			record.TenantID.String(), record.ID.String(), record.Username, record.DisplayName,
+			record.Kind, now))
+		if err != nil {
+			return err
+		}
+		accountDetail, _ := json.Marshal(map[string]any{
+			"username": created.Username, "kind": created.Kind, "is_super_admin": false,
+		})
+		var actorID any
+		if actor != uuid.Nil {
+			actorID = actor.String()
+		}
+		if _, err := tx.Exec(ctx,
+			`INSERT INTO auth_events (tenant_id, account_id, actor_account_id, kind, result, detail, created_at)
+			 VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+			created.TenantID.String(), created.ID.String(), actorID, AuthEventAccountCreated,
+			AuthResultOK, string(accountDetail), now); err != nil {
+			return err
+		}
+		key, err = scanAccountAPIKeySQLite(tx.QueryRow(ctx,
+			`INSERT INTO account_api_keys
+			    (tenant_id, key_id, key_hash, key_prefix, account_id, label, created_at, updated_at)
+			 VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
+			 RETURNING `+accountAPIKeyColumns,
+			created.TenantID.String(), keyID.String(), hash, prefix, created.ID.String(), label, now))
+		if err != nil {
+			return err
+		}
+		return insertAccountKeyEventSQLite(ctx, tx, key, actor, "issue", now)
+	})
+	if err != nil {
+		return AccountRecord{}, AccountAPIKey{}, identityWriteError("create service account", err)
+	}
+	return created, key, nil
+}
+
+func (b *sqliteBackend) lookupAccountAPIKey(ctx context.Context, hash []byte) (AccountAPIKey, error) {
+	if len(hash) != 32 {
+		return AccountAPIKey{}, invalidIdentity("lookup account api key", "key hash must be 32 bytes")
+	}
+	record, found, err := b.findAccountAPIKeyHash(ctx, hash, true)
+	if err != nil {
+		return AccountAPIKey{}, identityWriteError("lookup account api key", err)
+	}
+	if !found {
+		return AccountAPIKey{}, identityWriteError("lookup account api key", ErrNotFound)
+	}
+	return record, nil
+}
+
+func (b *sqliteBackend) getAccountAPIKey(ctx context.Context, tenantID, keyID uuid.UUID) (AccountAPIKey, error) {
+	if tenantID == uuid.Nil || keyID == uuid.Nil {
+		return AccountAPIKey{}, invalidIdentity("get account api key", "tenant and key ids are required")
+	}
+	var out AccountAPIKey
+	err := b.tenantRead(ctx, tenantID, func(q TenantQuerier) error {
+		var err error
+		out, err = scanAccountAPIKeySQLite(q.QueryRow(ctx,
+			`SELECT `+accountAPIKeyColumns+` FROM account_api_keys WHERE tenant_id = $1 AND key_id = $2`,
+			tenantID.String(), keyID.String()))
+		return err
+	})
+	if err != nil {
+		return AccountAPIKey{}, identityReadError("get account api key", err)
+	}
+	return out, nil
+}
+
+func (b *sqliteBackend) revokeAccountAPIKey(ctx context.Context, tenantID, keyID uuid.UUID) error {
+	if tenantID == uuid.Nil || keyID == uuid.Nil {
+		return invalidIdentity("revoke account api key", "tenant and key ids are required")
+	}
+	var affected int64
+	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
+		now := microsNow()
+		tag, err := db.Exec(ctx,
+			`UPDATE account_api_keys SET revoked_at = COALESCE(revoked_at, $3), updated_at = $3
+			  WHERE tenant_id = $1 AND key_id = $2`,
+			tenantID.String(), keyID.String(), now)
+		if err != nil {
+			return identityWriteError("revoke account api key", err)
+		}
+		affected = tag.RowsAffected()
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	if affected > 0 {
+		return nil
+	}
+	_, err = b.getAccountAPIKey(ctx, tenantID, keyID)
+	return err
+}
+
+func (b *sqliteBackend) revokeAccountAPIKeyAudited(ctx context.Context, tenantID, keyID, actor uuid.UUID) (AccountAPIKey, error) {
+	if tenantID == uuid.Nil || keyID == uuid.Nil {
+		return AccountAPIKey{}, invalidIdentity("revoke account api key", "tenant and key ids are required")
+	}
+	var out AccountAPIKey
+	err := b.withTenantWriteTx(ctx, tenantID, func(tx storage.Tx) error {
+		var err error
+		out, err = scanAccountAPIKeySQLite(tx.QueryRow(ctx,
+			`SELECT `+accountAPIKeyColumns+` FROM account_api_keys
+			  WHERE tenant_id = $1 AND key_id = $2`,
+			tenantID.String(), keyID.String()))
+		if err != nil {
+			return err
+		}
+		now := microsNow()
+		if out.RevokedAt == nil {
+			out, err = scanAccountAPIKeySQLite(tx.QueryRow(ctx,
+				`UPDATE account_api_keys SET revoked_at = $3, updated_at = $3
+				  WHERE tenant_id = $1 AND key_id = $2
+				  RETURNING `+accountAPIKeyColumns,
+				tenantID.String(), keyID.String(), now))
+			if err != nil {
+				return err
+			}
+			if err := insertAccountKeyEventSQLite(ctx, tx, out, actor, "revoke", now); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return AccountAPIKey{}, identityWriteError("revoke account api key", err)
+	}
+	return out, nil
+}
+
+func (b *sqliteBackend) touchAccountAPIKey(ctx context.Context, tenantID, keyID uuid.UUID, at time.Time) error {
+	if tenantID == uuid.Nil || keyID == uuid.Nil || at.IsZero() {
+		return invalidIdentity("touch account api key", "tenant, key id and timestamp are required")
+	}
+	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
+		tag, err := db.Exec(ctx,
+			`UPDATE account_api_keys
+			    SET last_used_at = CASE WHEN last_used_at IS NULL OR last_used_at < $3 THEN $3
+			                            ELSE last_used_at END,
+			        updated_at = $4
+			  WHERE tenant_id = $1 AND key_id = $2`,
+			tenantID.String(), keyID.String(), at.UTC().UnixMicro(), microsNow())
+		if err != nil {
+			return identityWriteError("touch account api key", err)
+		}
+		return identityRowsResult("touch account api key", tag.RowsAffected())
+	})
+}
+
+func (b *sqliteBackend) listAccountAPIKeys(ctx context.Context, tenantID, accountID uuid.UUID, limit int) ([]AccountAPIKey, error) {
+	if tenantID == uuid.Nil || accountID == uuid.Nil {
+		return nil, invalidIdentity("list account api keys", "tenant and account ids are required")
+	}
+	var out []AccountAPIKey
+	err := b.tenantRead(ctx, tenantID, func(q TenantQuerier) error {
+		rows, err := q.Query(ctx,
+			`SELECT `+accountAPIKeyColumns+` FROM account_api_keys
+			  WHERE tenant_id = $1 AND account_id = $2
+			  ORDER BY created_at DESC, key_id LIMIT $3`,
+			tenantID.String(), accountID.String(), identityListLimit(limit))
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		out = make([]AccountAPIKey, 0, 8)
+		for rows.Next() {
+			record, err := scanAccountAPIKeySQLite(rows)
+			if err != nil {
+				return err
+			}
+			out = append(out, record)
+		}
+		return rows.Err()
+	})
+	return identityReadList(out, err, "list account api keys")
+}
+
+// insertAccountKeyEventSQLite appends the account-key lifecycle fact. The
+// detail carries identifiers and the display prefix, never the hash.
+func insertAccountKeyEventSQLite(ctx context.Context, tx sqliteIdentityQuerier, key AccountAPIKey,
+	actor uuid.UUID, action string, now int64) error {
+	kind := AuthEventAccountKeyIssued
+	if action == "revoke" {
+		kind = AuthEventAccountKeyRevoked
+	}
+	detail, _ := json.Marshal(map[string]any{
+		"key_id": key.KeyID.String(), "key_prefix": key.Prefix,
+		"label": key.Label, "action": action,
+	})
+	var actorID any
+	if actor != uuid.Nil {
+		actorID = actor.String()
+	}
+	_, err := tx.Exec(ctx,
+		`INSERT INTO auth_events (tenant_id, account_id, actor_account_id, kind, result, detail, created_at)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+		key.TenantID.String(), key.AccountID.String(), actorID, kind,
+		AuthResultOK, string(detail), now)
+	if err != nil {
+		return identityWriteError("audit account key "+action, err)
+	}
+	return nil
+}
+
 // --- browser auth sessions ------------------------------------------------
 
 func scanAuthSessionSQLite(row storage.Row) (AuthSession, error) {

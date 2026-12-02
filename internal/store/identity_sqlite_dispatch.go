@@ -69,6 +69,18 @@ type sqliteIdentityStore interface {
 	touchBotAPIKey(context.Context, uuid.UUID, uuid.UUID, time.Time) error
 	listBotAPIKeys(context.Context, uuid.UUID, string, int) ([]BotAPIKey, error)
 
+	// Account API keys (account_keys.go). The lookup happens before the tenant
+	// is known, so SQLite scans the initialized tenant files.
+	createAccountAPIKey(context.Context, uuid.UUID, uuid.UUID, []byte, string, uuid.UUID, string) (AccountAPIKey, error)
+	createAccountAPIKeyAudited(context.Context, uuid.UUID, uuid.UUID, []byte, string, uuid.UUID, string, uuid.UUID) (AccountAPIKey, error)
+	createAccountWithAPIKeyAudited(context.Context, AccountRecord, uuid.UUID, []byte, string, string, uuid.UUID) (AccountRecord, AccountAPIKey, error)
+	lookupAccountAPIKey(context.Context, []byte) (AccountAPIKey, error)
+	getAccountAPIKey(context.Context, uuid.UUID, uuid.UUID) (AccountAPIKey, error)
+	revokeAccountAPIKey(context.Context, uuid.UUID, uuid.UUID) error
+	revokeAccountAPIKeyAudited(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (AccountAPIKey, error)
+	touchAccountAPIKey(context.Context, uuid.UUID, uuid.UUID, time.Time) error
+	listAccountAPIKeys(context.Context, uuid.UUID, uuid.UUID, int) ([]AccountAPIKey, error)
+
 	// Browser auth sessions (auth_sessions.go). GetAuthSessionByID resolves the
 	// cookie before the tenant is known.
 	createAuthSession(context.Context, AuthSession) (AuthSession, error)

@@ -86,6 +86,7 @@ import {
 } from "./fixture-identity";
 import { demoOarEvents, demoOarProjection, FIXTURE_OAR_SESSION_ID } from "./fixture-oar";
 import type {
+  AccountKeyView,
   AccountView,
   AuditEventView,
   AuditQuery,
@@ -107,6 +108,7 @@ import type {
   UpdateTeamBotInput,
   WhoAmI,
 } from "./identity";
+import type { CreateAccountResult, IssuedAccountKeyView } from "./identity-api";
 import type {
   ProfileView,
   RoleView,
@@ -2111,7 +2113,7 @@ export class FixtureClient implements SettingsApi, BoardApi {
     return this.identity.listAccounts(limit);
   }
 
-  createAccount(input: CreateAccountInput): Promise<AccountView> {
+  createAccount(input: CreateAccountInput): Promise<CreateAccountResult> {
     return this.identity.createAccount(input);
   }
 
@@ -2198,6 +2200,18 @@ export class FixtureClient implements SettingsApi, BoardApi {
 
   revokeBotKey(botId: string, keyId: string): Promise<void> {
     return this.identity.revokeBotKey(botId, keyId);
+  }
+
+  listAccountKeys(accountId: string): Promise<AccountKeyView[]> {
+    return this.identity.listAccountKeys(accountId);
+  }
+
+  issueAccountKey(accountId: string, label = ""): Promise<IssuedAccountKeyView> {
+    return this.identity.issueAccountKey(accountId, label);
+  }
+
+  revokeAccountKey(accountId: string, keyId: string): Promise<void> {
+    return this.identity.revokeAccountKey(accountId, keyId);
   }
 
   listProfiles(limit = 100): Promise<IdentityPage<ProfileView>> {

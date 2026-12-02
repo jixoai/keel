@@ -64,7 +64,7 @@ func (b *Bridge) Principal(ctx context.Context, tenantID uuid.UUID) (access.Prin
 	principal := access.Principal{
 		TenantID:     edge.TenantID,
 		AccountID:    edge.AccountID,
-		IsSuperAdmin: edge.IsSuperAdmin && !edge.IsBot(),
+		IsSuperAdmin: edge.IsSuperAdmin && !edge.IsMachine(),
 	}
 	if edge.IsBot() {
 		principal.BotID = edge.BotID
@@ -139,8 +139,10 @@ func (b *Bridge) SessionPrincipal(ctx context.Context, tenantID, sessionID uuid.
 		return principal, nil
 	}
 	// A pre-A4 session belongs to its creating account and has no Bot Harness to
-	// narrow it. The account row supplies the super-admin flag.
-	principal.IsSuperAdmin = account.IsSuperAdmin
+	// narrow it. The account row supplies the super-admin flag, except for
+	// machine identities: deployment authority is never delegated to a bot or a
+	// service account even if its row was marked.
+	principal.IsSuperAdmin = account.IsSuperAdmin && account.Kind != "bot" && account.Kind != "service"
 	return principal, nil
 }
 

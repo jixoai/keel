@@ -124,6 +124,7 @@ import {
 import {
   identityPage,
   parseAccount,
+  parseAccountKey,
   parseAuditEvent,
   parseAuthSession,
   parseBot,
@@ -133,6 +134,7 @@ import {
   parseShareView,
   parseTeamBot,
   parseWhoAmI,
+  type AccountKeyView,
   type AccountView,
   type AuditEventView,
   type AuditQuery,
@@ -168,6 +170,7 @@ import {
   type SubagentResumeView,
   type SubagentView,
 } from "./bots-wire";
+import type { CreateAccountResult, IssuedAccountKeyView } from "./identity-api";
 
 /** The structured detail of a refusal: the permission engine's 403 names the
  * key and reason; a 429 names the wait. */
@@ -2730,7 +2733,7 @@ export class KeelHttp implements SettingsApi, BoardApi {
     return this.readAccountList(`/v1/accounts?limit=${bounded}`, bounded);
   }
 
-  async createAccount(input: CreateAccountInput): Promise<AccountView> {
+  async createAccount(input: CreateAccountInput): Promise<CreateAccountResult> {
     const response = await this.request("/v1/accounts", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -2739,9 +2742,19 @@ export class KeelHttp implements SettingsApi, BoardApi {
         ...(input.displayName ? { displayName: input.displayName } : {}),
         ...(input.kind ? { kind: input.kind } : {}),
         ...(input.password ? { password: input.password } : {}),
+        ...(input.issueKey ? { issueKey: true } : {}),
       }),
     });
-    return parseAccount(asRecord(await response.json()).account);
+    const body = asRecord(await response.json());
+    const result: CreateAccountResult = { account: parseAccount(body.account) };
+    if (typeof body.plaintext === "string") {
+      result.issuedKey = {
+        key: parseAccountKey(body.key),
+        plaintext: body.plaintext,
+        notice: String(body.notice ?? ""),
+      };
+    }
+    return result;
   }
 
   async getAccount(accountId: string): Promise<{ account: AccountView; groups: PermissionGroupSummary[] }> {
@@ -2980,6 +2993,34 @@ export class KeelHttp implements SettingsApi, BoardApi {
   async revokeBotKey(botId: string, keyId: string): Promise<void> {
     await this.request(
       `/v1/bots/${encodeURIComponent(botId)}/keys/${encodeURIComponent(keyId)}`,
+      { method: "DELETE" },
+    );
+  }
+
+  async listAccountKeys(accountId: string): Promise<AccountKeyView[]> {
+    const response = await this.request(`/v1/accounts/${encodeURIComponent(accountId)}/keys`);
+    return listOf(asRecord(await response.json()).keys).map(parseAccountKey);
+  }
+
+  /** Issue an account-level service credential. The plaintext appears in this
+   * answer only; the caller must show it once and never keep it. */
+  async issueAccountKey(accountId: string, label = ""): Promise<IssuedAccountKeyView> {
+    const response = await this.request(`/v1/accounts/${encodeURIComponent(accountId)}/keys`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ label }),
+    });
+    const body = asRecord(await response.json());
+    return {
+      key: parseAccountKey(body.key),
+      plaintext: String(body.plaintext ?? ""),
+      notice: String(body.notice ?? ""),
+    };
+  }
+
+  async revokeAccountKey(accountId: string, keyId: string): Promise<void> {
+    await this.request(
+      `/v1/accounts/${encodeURIComponent(accountId)}/keys/${encodeURIComponent(keyId)}`,
       { method: "DELETE" },
     );
   }

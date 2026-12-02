@@ -349,6 +349,31 @@ func TestBridgeResolvesPrincipalAndNarrowsByHarness(t *testing.T) {
 		t.Fatal("harness narrowing dropped session.read")
 	}
 
+	// A service key is an account principal with no Bot and no Harness
+	// narrowing. It never inherits super-admin authority even if the edge
+	// marked it (defense in depth; the auth service already clears the flag).
+	serviceEdge := edge
+	serviceEdge.Kind = "service"
+	serviceEdge.BotID = ""
+	serviceEdge.IsSuperAdmin = true
+	servicePrincipal, err := bridge.Principal(WithEdgePrincipal(ctx, serviceEdge), f.tenant)
+	if err != nil {
+		t.Fatalf("service Principal: %v", err)
+	}
+	if servicePrincipal.BotID != "" || servicePrincipal.IsSuperAdmin {
+		t.Fatalf("service principal = %+v", servicePrincipal)
+	}
+	serviceEffective, err := bridge.Effective(ctx, servicePrincipal)
+	if err != nil {
+		t.Fatalf("service Effective: %v", err)
+	}
+	if scope, ok := serviceEffective.ScopeOf(access.KeyBotRead); !ok || scope != access.ScopeTenant {
+		t.Fatalf("service effective bot.read = %q ok=%v", scope, ok)
+	}
+	if _, ok := serviceEffective.ScopeOf(access.KeySessionRead); !ok {
+		t.Fatal("service principal lost its direct grant")
+	}
+
 	// A tenant mismatch (header injection attempt) is not a principal.
 	if _, err := bridge.Principal(WithEdgePrincipal(ctx, edge), uuid.New()); err == nil {
 		t.Fatal("tenant mismatch resolved a principal")

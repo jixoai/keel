@@ -83,7 +83,7 @@ var controlSpec = schemaSpec{
 var tenantSpec = schemaSpec{
 	name:          "tenant",
 	applicationID: 0x4B454C54, // "KELT"
-	version:       13,
+	version:       14,
 	tenantGuard:   true,
 	migrations: []migration{
 		{version: 1, statements: tenantSchemaV1},
@@ -99,6 +99,7 @@ var tenantSpec = schemaSpec{
 		{version: 11, statements: tenantSchemaV11},
 		{version: 12, statements: tenantSchemaV12},
 		{version: 13, statements: tenantSchemaV13},
+		{version: 14, statements: tenantSchemaV14},
 	},
 	requiredTables: []string{
 		"schema_migrations",
@@ -142,6 +143,7 @@ var tenantSpec = schemaSpec{
 		"auth_sessions",
 		"auth_events",
 		"bot_api_keys",
+		"account_api_keys",
 		"model_settings",
 		"model_settings_history",
 		"tenant_secrets",
@@ -1499,4 +1501,36 @@ var tenantSchemaV13 = []string{
 
 	`CREATE INDEX mcp_app_contexts_session
 		ON mcp_app_contexts (tenant_id, session_id, updated_at)`,
+}
+
+// tenantSchemaV14 adds account-level service credentials
+// (change keel-account-api-keys). It mirrors PostgreSQL's account_api_keys:
+// a key binds to (tenant, account) and never to a Bot, and only its SHA-256
+// digest plus a display prefix are stored. key_hash is unique within the
+// tenant file; the backend resolves the pre-tenant lookup by scanning the
+// initialized tenant catalog, exactly like bot_api_keys.
+//
+// This is an append-only migration: v1-v13 are untouched.
+var tenantSchemaV14 = []string{
+	`CREATE TABLE account_api_keys (
+		tenant_id    TEXT NOT NULL,
+		key_id       TEXT NOT NULL,
+		key_hash     BLOB NOT NULL CHECK (length(key_hash) = 32),
+		key_prefix   TEXT NOT NULL,
+		account_id   TEXT NOT NULL,
+		label        TEXT NOT NULL DEFAULT '',
+		created_at   INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		updated_at   INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		revoked_at   INTEGER,
+		last_used_at INTEGER,
+		PRIMARY KEY (tenant_id, key_id),
+		FOREIGN KEY (tenant_id, account_id)
+			REFERENCES accounts (tenant_id, account_id) ON DELETE CASCADE
+	)`,
+
+	`CREATE UNIQUE INDEX account_api_keys_hash
+		ON account_api_keys (key_hash)`,
+
+	`CREATE INDEX account_api_keys_by_account
+		ON account_api_keys (tenant_id, account_id, created_at DESC)`,
 }

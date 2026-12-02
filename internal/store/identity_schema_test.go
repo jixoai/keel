@@ -25,6 +25,7 @@ var identityTenantTables = []string{
 	"auth_sessions",
 	"auth_events",
 	"bot_api_keys",
+	"account_api_keys",
 }
 
 // TestIdentitySchemaMigratesWithRLS pins the A1 schema contract: every new
@@ -230,6 +231,15 @@ func TestIdentityRLSIsolatesTenants(t *testing.T) {
 		tenantA, keyA, BotAPIKeyHash("key-a-"+tenantA.String()), accountA,
 		tenantB, keyB, BotAPIKeyHash("key-b-"+tenantB.String()), accountB); err != nil {
 		t.Fatalf("insert bot api keys: %v", err)
+	}
+	accountKeyA, accountKeyB := uuid.New(), uuid.New()
+	if _, err := st.PoolForTest().Exec(ctx,
+		`INSERT INTO account_api_keys (tenant_id, key_id, key_hash, key_prefix, account_id)
+		 VALUES ($1, $2, $3, 'keel_svc_a', $4),
+		        ($5, $6, $7, 'keel_svc_b', $8)`,
+		tenantA, accountKeyA, AccountAPIKeyHash("svc-key-a-"+tenantA.String()), accountA,
+		tenantB, accountKeyB, AccountAPIKeyHash("svc-key-b-"+tenantB.String()), accountB); err != nil {
+		t.Fatalf("insert account api keys: %v", err)
 	}
 
 	if err := st.TenantScoped(ctx, tenantA, func(tx TenantTx) error {

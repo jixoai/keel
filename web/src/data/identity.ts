@@ -275,6 +275,18 @@ export interface BotKeyView {
   lastUsedAt?: string;
 }
 
+/** One account-level service credential's metadata. It never carries the
+ * plaintext or the hash; a Bot key stays a `BotKeyView` with a botId. */
+export interface AccountKeyView {
+  keyId: string;
+  prefix: string;
+  accountId: string;
+  label: string;
+  createdAt?: string;
+  revokedAt?: string;
+  lastUsedAt?: string;
+}
+
 /** The caller's identity and materialized permissions (GET /v1/auth/whoami). */
 export interface WhoAmI {
   tenantId: string;
@@ -436,6 +448,9 @@ export interface CreateAccountInput {
   displayName?: string;
   kind?: "human" | "bot" | "service";
   password?: string;
+  /** Ask the same request to mint a service account's first key. Only legal
+   * with kind=service; the account and key commit together on the server. */
+  issueKey?: boolean;
 }
 
 export interface CreateBotInput {
@@ -643,6 +658,19 @@ export function parseBotKey(value: unknown): BotKeyView {
     prefix: text(row.prefix),
     accountId: text(row.accountId),
     botId: text(row.botId),
+    label: text(row.label),
+    createdAt: textOrUndefined(row.createdAt),
+    revokedAt: textOrUndefined(row.revokedAt),
+    lastUsedAt: textOrUndefined(row.lastUsedAt),
+  };
+}
+
+export function parseAccountKey(value: unknown): AccountKeyView {
+  const row = asRecord(value);
+  return {
+    keyId: text(row.keyId),
+    prefix: text(row.prefix),
+    accountId: text(row.accountId),
     label: text(row.label),
     createdAt: textOrUndefined(row.createdAt),
     revokedAt: textOrUndefined(row.revokedAt),

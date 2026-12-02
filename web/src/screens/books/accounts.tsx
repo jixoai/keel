@@ -56,8 +56,10 @@ import { CAPABILITIES, capabilityOf, groupCapabilities, scopeLabel } from "../..
 import {
   groupDisplayName,
   isSuperAdminGroup,
+  type AccountKeyView,
   type AccountView,
   type BotView,
+  type ModelRef,
   type PermissionGroupSummary,
   type PermissionScope,
 } from "../../data/identity";
@@ -73,6 +75,7 @@ import {
   SheetHead,
   StateNote,
   accountKindLabel,
+  copyText,
   fieldHeightProp,
   formatDay,
   formatWhen,
@@ -678,7 +681,7 @@ export function AccountPage(props: { accountId: string; showBack: boolean }) {
               <AccountBots accountId={id()} />
             </If>
             <If when={accountSection() === "security"}>
-              <AccountSecurity accountId={id()} name={name()} disabled={disabled()} superAdmin={superAdmin()} botAccount={botAccount()} />
+              <AccountSecurity accountId={id()} name={name()} kind={detail()?.account.kind ?? ""} disabled={disabled()} superAdmin={superAdmin()} botAccount={botAccount()} />
             </If>
           </View>
         </If>
@@ -1166,7 +1169,7 @@ function AccountBots(props: { accountId: string }) {
   );
 }
 
-function AccountSecurity(props: { accountId: string; name: string; disabled: boolean; superAdmin: boolean; botAccount: boolean }) {
+function AccountSecurity(props: { accountId: string; name: string; kind: string; disabled: boolean; superAdmin: boolean; botAccount: boolean }) {
   const error = () => identityAccess.accountActionError();
   const busy = () => identityAccess.accountActionBusy() === props.accountId;
   return (
@@ -1246,10 +1249,278 @@ function AccountSecurity(props: { accountId: string; name: string; disabled: boo
           </View>
         </If>
       </View>
+      <If when={props.kind === "service"}>
+        <Hairline />
+        <AccountKeysPanel accountId={props.accountId} name={props.name} disabled={props.disabled} />
+      </If>
       <If when={error() !== null}>
         <StateNote tone="danger" icon="alert" text={error() ?? ""} />
       </If>
     </View>
+  );
+}
+
+// ---- account-level service keys (keel-account-api-keys) --------------------
+
+function AccountKeysPanel(props: { accountId: string; name: string; disabled: boolean }) {
+  const manage = () => can("account.manage");
+  effect(() => {
+    if (!manage()) return;
+    if (identityAccess.accountKeysAccountId() === props.accountId) return;
+    void identityAccess.loadAccountKeys(props.accountId);
+  });
+  const keys = () => identityAccess.accountKeys();
+  const active = () => keys().filter((key) => !key.revokedAt);
+  const revoked = () => keys().filter((key) => key.revokedAt);
+  return (
+    <View testID="account-keys" style={{ flexDirection: "column", gap: space.md }}>
+      <SectionLabel text={t("identity.account.keys.title")} note={t("identity.account.keys.hint")} />
+      <If
+        when={manage()}
+        else={
+          <StateNote
+            tone="warning"
+            icon="lock"
+            text={t("identity.account.keys.permission")}
+          />
+        }
+      >
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" }}>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
+            {t("identity.account.keys.count", { active: String(active().length), revoked: String(revoked().length) })}
+          </Text>
+          <Button
+            testID="account-key-issue"
+            size={isMobile() ? "lg" : "sm"}
+            label={t("identity.account.keys.issue")}
+            accessibilityLabel={t("identity.account.keys.issue")}
+            disabled={props.disabled}
+            onPress={() => {
+              accountKeyIssueLabel.set("");
+              accountKeyIssueOpen.set(true);
+            }}
+            style={{ marginLeft: "auto", ...touchStyle() }}
+          />
+        </View>
+        <Text style={{ fontSize: typeScale.sm, lineHeight: Math.round(typeScale.sm * lineHeight.normal), color: color.mutedForeground }}>
+          {t("identity.account.keys.body")}
+        </Text>
+        <If when={identityAccess.accountKeysError() !== null}>
+          <If when={identityAccess.accountKeysError()?.status === 403} else={<PageError
+            title={t("identity.account.keys.errorTitle")}
+            message={identityAccess.accountKeysError()?.message ?? ""}
+            requestId={identityAccess.accountKeysError()?.requestId}
+            onRetry={() => void identityAccess.loadAccountKeys(props.accountId)}
+            retrying={identityAccess.accountKeysLoading()}
+            testID="account-keys-error"
+          />}>
+            <PagePermission
+              capability={capabilityOf(identityAccess.accountKeysError()?.requiredKey ?? "account.manage").displayName}
+              capabilityKey={identityAccess.accountKeysError()?.requiredKey ?? "account.manage"}
+            />
+          </If>
+        </If>
+        <If when={identityAccess.accountKeysLoading() && !identityAccess.accountKeysLoaded()}>
+          <PageLoading rows={3} testID="account-keys-loading" />
+        </If>
+        <If when={identityAccess.accountKeysLoaded() && identityAccess.accountKeysError() === null && keys().length === 0}>
+          <PageEmpty
+            icon="key"
+            title={t("identity.account.keys.emptyTitle")}
+            description={t("identity.account.keys.emptyBody")}
+            primaryLabel={t("identity.account.keys.issue")}
+            onPrimary={() => {
+              accountKeyIssueLabel.set("");
+              accountKeyIssueOpen.set(true);
+            }}
+          />
+        </If>
+        <If when={keys().length > 0}>
+          <View style={{ flexDirection: "column" }}>
+            <Each of={keys()} key={(key) => key.keyId}>
+              {(key) => <AccountKeyRow keyView={key()} accountId={props.accountId} />}
+            </Each>
+          </View>
+        </If>
+      </If>
+    </View>
+  );
+}
+
+function AccountKeyRow(props: { keyView: AccountKeyView; accountId: string }) {
+  const revoked = () => !!props.keyView.revokedAt;
+  return (
+    <View
+      testID={`account-key-${props.keyView.keyId}`}
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: space.md,
+        minHeight: 52,
+        borderTopWidth: 1,
+        borderTopColor: color.border,
+        opacity: revoked() ? 0.6 : 1,
+      }}
+    >
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={{ fontSize: typeScale.base, color: color.foreground, numberOfLines: 1, textOverflow: "ellipsis" }}>
+          {props.keyView.label || t("identity.account.keys.unnamed")}
+        </Text>
+        <Text style={{ fontFamily: font.mono, fontSize: typeScale.key, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
+          {props.keyView.prefix}… · {t("identity.account.keys.lastUsed", { when: formatWhen(props.keyView.lastUsedAt) })}
+        </Text>
+      </View>
+      <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
+        {t("identity.account.keys.created", { when: formatWhen(props.keyView.createdAt) })}
+      </Text>
+      <If when={revoked()} else={
+        <Button
+          testID={`account-key-revoke-${props.keyView.keyId}`}
+          variant="ghost"
+          size="sm"
+          label={t("identity.account.keys.revoke")}
+          accessibilityLabel={`${t("identity.account.keys.revoke")} ${props.keyView.label}`}
+          onPress={() => accountKeyRevoke.set({ accountId: props.accountId, keyId: props.keyView.keyId, label: props.keyView.label })}
+          style={touchStyle()}
+        />
+      }>
+        <Badge variant="secondary" label={t("identity.account.keys.revoked")} />
+      </If>
+    </View>
+  );
+}
+
+function AccountKeyIssueDialog(props: { accountId: string; name: string }) {
+  return (
+    <Dialog
+      testID="account-key-issue-dialog"
+      open={accountKeyIssueOpen()}
+      title={t("identity.account.keys.issueTitle")}
+      description={t("identity.account.keys.issueDescription", { name: props.name })}
+      onOpenChange={(event) => {
+        if (!event.open) accountKeyIssueOpen.set(false);
+      }}
+      footer={
+        <>
+          <Button variant="outline" label={t("common.cancel")} accessibilityLabel={t("common.cancel")} onPress={() => accountKeyIssueOpen.set(false)} style={touchStyle()} />
+          <Button
+            testID="account-key-issue-confirm"
+            label={identityAccess.accountKeyBusy() === "issue" ? t("identity.account.keys.issuing") : t("identity.account.keys.issue")}
+            accessibilityLabel={t("identity.account.keys.issue")}
+            loading={identityAccess.accountKeyBusy() === "issue"}
+            onPress={() => {
+              void identityAccess.issueAccountKey(props.accountId, accountKeyIssueLabel()).then((ok) => {
+                if (ok) accountKeyIssueOpen.set(false);
+              });
+            }}
+            style={touchStyle()}
+          />
+        </>
+      }
+    >
+      <View style={{ flexDirection: "column", gap: space.sm }}>
+        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.account.keys.label")}</Text>
+        <Input
+          testID="account-key-issue-label"
+          value={accountKeyIssueLabel()}
+          onChange={accountKeyIssueLabel.set}
+          placeholder={t("identity.account.keys.labelPlaceholder")}
+          accessibilityLabel={t("identity.account.keys.label")}
+          size="field"
+          height={fieldHeightProp()}
+        />
+        <If when={identityAccess.accountActionError() !== null}>
+          <StateNote tone="danger" icon="alert" text={identityAccess.accountActionError() ?? ""} />
+        </If>
+      </View>
+    </Dialog>
+  );
+}
+
+function AccountKeyIssuedDialog() {
+  const issued = () => identityAccess.issuedAccountKey();
+  const copied = () => accountKeyCopied();
+  return (
+    <Dialog
+      testID="account-key-issued-dialog"
+      open={issued() !== null}
+      title={t("identity.account.keys.issuedTitle")}
+      description={t("identity.account.keys.issuedDescription")}
+      onOpenChange={(event) => {
+        if (!event.open) {
+          identityAccess.closeIssuedAccountKey();
+          accountKeyCopied.set(false);
+        }
+      }}
+      footer={
+        <Button
+          testID="account-key-issued-done"
+          label={t("identity.account.keys.saved")}
+          accessibilityLabel={t("identity.account.keys.saved")}
+          onPress={() => {
+            identityAccess.closeIssuedAccountKey();
+            accountKeyCopied.set(false);
+          }}
+          style={touchStyle()}
+        />
+      }
+    >
+      <View style={{ flexDirection: "column", gap: space.md }}>
+        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
+          {issued()?.key.label || t("identity.account.keys.unnamed")} · {t("identity.account.keys.prefix", { prefix: issued()?.key.prefix ?? "" })}
+        </Text>
+        <View
+          style={{
+            padding: space.md,
+            borderRadius: radius.sm,
+            borderWidth: 1,
+            borderColor: color.fieldEdge,
+            backgroundColor: color.field,
+          }}
+        >
+          <Text testID="account-key-issued-plaintext" style={{ fontFamily: font.mono, fontSize: typeScale.key, color: color.foreground }}>
+            {issued()?.plaintext ?? ""}
+          </Text>
+        </View>
+        <View style={{ flexDirection: "row", gap: space.sm, alignItems: "center" }}>
+          <Button
+            testID="account-key-issued-copy"
+            variant="outline"
+            size="sm"
+            label={t("identity.account.keys.copy")}
+            accessibilityLabel={t("identity.account.keys.copy")}
+            onPress={() => {
+              void copyText(issued()?.plaintext ?? "").then((ok) => accountKeyCopied.set(ok));
+            }}
+          />
+          <If when={copied()}>
+            <Text style={{ fontSize: typeScale.sm, color: color.success }}>{t("identity.account.keys.copied")}</Text>
+          </If>
+        </View>
+        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{issued()?.notice}</Text>
+      </View>
+    </Dialog>
+  );
+}
+
+function AccountKeyRevokeDialog() {
+  const target = () => accountKeyRevoke();
+  return (
+    <AlertDialog
+      testID="account-key-revoke-dialog"
+      open={target() !== null}
+      title={t("identity.account.keys.revokeTitle")}
+      description={t("identity.account.keys.revokeDescription", { label: target()?.label || t("identity.account.keys.unnamed") })}
+      confirmLabel={t("identity.account.keys.revoke")}
+      cancelLabel={t("common.cancel")}
+      destructive
+      onConfirm={() => {
+        const current = target();
+        if (!current) return;
+        accountKeyRevoke.set(null);
+        void identityAccess.revokeAccountKey(current.accountId, current.keyId);
+      }}
+    />
   );
 }
 
@@ -1267,6 +1538,11 @@ const addGroupDialog = signal(false);
 const removeGroupRequest = signal<{ accountId: string; groupId: string; name: string } | null>(null);
 const disableAccountRequest = signal<{ accountId: string; name: string } | null>(null);
 const resetPasswordRequest = signal<{ accountId: string; name: string } | null>(null);
+const accountKeyIssueOpen = signal(false);
+const accountKeyIssueLabel = signal("");
+const accountKeyRevoke = signal<{ accountId: string; keyId: string; label: string } | null>(null);
+const accountKeyCopied = signal(false);
+const accountCreatedKeyCopied = signal(false);
 
 /** Open the one account dialog. `kind` fixes the type and hides the tabs; the
  * Bot chapter uses it to create a 精灵 without forking the form. */
@@ -1276,9 +1552,10 @@ export function openCreateAccount(kind?: AccountKind) {
 }
 
 /** 新建账号: one form for 用户 / 精灵 / 服务. A human gets a generated temporary
- * password shown once. 精灵 also stores a persona (Role + Profile) after the
- * account is created; 服务 has no profile. Neither key-based kind takes a
- * password. */
+ * password shown once. 精灵 creates a real Bot (inline account + persona +
+ * model) and issues a Bot-bound key; 服务 creates an account and its first
+ * account-level key in one server transaction. Neither key-based kind takes a
+ * password, and no kind claims a credential the server did not return. */
 export function CreateAccountDialog() {
   const username = signal("");
   const displayName = signal("");
@@ -1286,6 +1563,8 @@ export function CreateAccountDialog() {
   const password = signal("");
   const personaName = signal("");
   const persona = signal("");
+  const spriteKind = signal("text");
+  const spriteModel = signal("");
   const busy = signal(false);
   const error = signal<string | null>(null);
   const created = signal<{
@@ -1293,7 +1572,10 @@ export function CreateAccountDialog() {
     kind: AccountKind;
     password: string;
     accountId: string;
-    personaError: string | null;
+    botId?: string;
+    plaintext?: string;
+    keyPrefix?: string;
+    keyError?: string | null;
   } | null>(null);
   const fixedKind = () => createAccountFixedKind();
   const open = () => createAccountDialog();
@@ -1304,9 +1586,13 @@ export function CreateAccountDialog() {
     password.set(temporaryPassword());
     personaName.set("");
     persona.set("");
+    spriteKind.set("text");
+    spriteModel.set("");
     busy.set(false);
     error.set(null);
     created.set(null);
+    accountCreatedKeyCopied.set(false);
+    identityAccess.accountActionError.set(null);
   };
   const close = () => {
     // A pending create owns the dialog; allowing close+reopen would race two
@@ -1314,14 +1600,34 @@ export function CreateAccountDialog() {
     if (busy()) return;
     createAccountDialog.set(false);
   };
+  // The Bot path needs a runnable default model; load the registry when that
+  // kind becomes visible rather than at app boot.
+  effect(() => {
+    if (createAccountDialog() && kind() === "bot" && !store.registryLoaded() && !store.modelsError()) {
+      void store.loadRegistry();
+    }
+  });
   // Opening the dialog starts a clean form: a previous success's one-time
-  // password must never reappear behind a new attempt.
+  // credential must never reappear behind a new attempt.
   let wasOpen = false;
   effect(() => {
     const openNow = createAccountDialog();
     if (openNow && !wasOpen) reset();
     wasOpen = openNow;
   });
+  const spriteModelItems = () =>
+    store
+      .models()
+      .filter((model) => model.selectable !== false && model.executable !== false)
+      .map((model) => ({
+        value: `${model.providerId}/${model.modelId}`,
+        title: `${model.modelId} · ${model.providerId}`,
+        group: model.providerId,
+      }));
+  const spriteModelOf = (key: string): ModelRef | undefined => {
+    const [providerId, modelId] = key.split("/");
+    return providerId && modelId ? { providerId, modelId } : undefined;
+  };
   const submit = async () => {
     if (busy()) return;
     error.set(null);
@@ -1334,6 +1640,8 @@ export function CreateAccountDialog() {
     const submittedPassword = password();
     const submittedPersonaName = personaName().trim();
     const submittedPersona = persona().trim();
+    const submittedSpriteKind = spriteKind();
+    const submittedSpriteModel = spriteModelOf(spriteModel());
     if (!submittedUsername) {
       error.set(t("identity.account.create.error.usernameRequired"));
       return;
@@ -1350,15 +1658,57 @@ export function CreateAccountDialog() {
       error.set(t("identity.account.create.error.profileCapability"));
       return;
     }
+    if (submittedKind === "bot" && !submittedSpriteModel) {
+      error.set(t("identity.account.create.error.modelRequired"));
+      return;
+    }
     busy.set(true);
-    const account = await identityAccess.createAccount({
+    if (submittedKind === "bot") {
+      const outcome = await identityAccess.createSprite({
+        username: submittedUsername,
+        displayName: submittedDisplayName || undefined,
+        personaName: submittedPersonaName || undefined,
+        persona: submittedPersona,
+        modelKind: submittedSpriteKind,
+        defaultModel: submittedSpriteModel!,
+      });
+      busy.set(false);
+      if (!outcome.ok) {
+        if (outcome.step === "key") {
+          created.set({
+            name: submittedDisplayName || submittedUsername,
+            kind: "bot",
+            password: "",
+            accountId: outcome.accountId ?? "",
+            botId: outcome.botId,
+            keyError: t("identity.account.create.spriteKeyFailed", { message: outcome.message }),
+          });
+          return;
+        }
+        error.set(outcome.message || t("identity.account.create.error.generic"));
+        return;
+      }
+      created.set({
+        name: submittedDisplayName || submittedUsername,
+        kind: "bot",
+        password: "",
+        accountId: outcome.accountId,
+        botId: outcome.botId,
+        plaintext: outcome.issuedKey.plaintext,
+        keyPrefix: outcome.issuedKey.key.prefix,
+        keyError: null,
+      });
+      return;
+    }
+    const result = await identityAccess.createAccount({
       username: submittedUsername,
       displayName: submittedDisplayName || undefined,
       kind: submittedKind,
       ...(submittedKind === "human" ? { password: submittedPassword } : {}),
+      ...(submittedKind === "service" ? { issueKey: true } : {}),
     });
-    if (!account) {
-      busy.set(false);
+    busy.set(false);
+    if (!result) {
       const failure = identityAccess.accountActionFailure();
       const issue = failure?.issues?.find((entry) => entry.field === "username");
       // The server's prose is English; map its stable code back to the form's
@@ -1372,27 +1722,37 @@ export function CreateAccountDialog() {
       error.set(mapped ?? issue?.message ?? identityAccess.accountActionError() ?? t("identity.account.create.error.generic"));
       return;
     }
-    let personaError: string | null = null;
-    if (submittedKind === "bot") {
-      const outcome = await identityAccess.createRoleAndProfile(account.accountId, {
-        name: submittedPersonaName || submittedDisplayName || account.username,
-        instruction: submittedPersona,
-      });
-      if (!outcome.ok) {
-        personaError =
-          outcome.step === "role"
-            ? t("identity.account.create.personaRoleFailed", { message: outcome.message })
-            : t("identity.account.create.personaProfileFailed", { message: outcome.message });
-      }
-    }
-    busy.set(false);
+    const account = result.account;
     created.set({
       name: account.displayName || account.username,
       kind: submittedKind,
       password: submittedPassword,
       accountId: account.accountId,
-      personaError,
+      plaintext: result.issuedKey?.plaintext,
+      keyPrefix: result.issuedKey?.key.prefix,
+      keyError:
+        submittedKind === "service" && !result.issuedKey
+          ? t("identity.account.create.serviceKeyMissing")
+          : null,
     });
+  };
+  const retrySpriteKey = async () => {
+    const current = created();
+    if (!current?.botId) return;
+    const issued = await identityAccess.issueSpriteKey(current.botId);
+    if (issued) {
+      created.update((entry) =>
+        entry
+          ? { ...entry, plaintext: issued.plaintext, keyPrefix: issued.key.prefix, keyError: null }
+          : entry,
+      );
+    } else {
+      created.update((entry) =>
+        entry
+          ? { ...entry, keyError: identityAccess.accountActionError() ?? t("identity.account.create.error.generic") }
+          : entry,
+      );
+    }
   };
   return (
     <Dialog
@@ -1430,7 +1790,7 @@ export function CreateAccountDialog() {
                 busy() ||
                 !username().trim() ||
                 (kind() === "human" && Array.from(password()).length < 8) ||
-                (kind() === "bot" && !persona().trim())
+                (kind() === "bot" && (!persona().trim() || !spriteModelOf(spriteModel())))
               }
               onPress={() => void submit()}
               style={touchStyle()}
@@ -1439,7 +1799,7 @@ export function CreateAccountDialog() {
         )
       }
     >
-      <If when={created() !== null} else={<CreateAccountForm username={username} displayName={displayName} kind={kind} fixedKind={fixedKind} password={password} personaName={personaName} persona={persona} error={error} busy={busy} />}>
+      <If when={created() !== null} else={<CreateAccountForm username={username} displayName={displayName} kind={kind} fixedKind={fixedKind} password={password} personaName={personaName} persona={persona} spriteKind={spriteKind} spriteModel={spriteModel} spriteModelItems={spriteModelItems} error={error} busy={busy} />}>
         <View style={{ flexDirection: "column", gap: space.md }}>
           <Text style={{ fontSize: typeScale.base, color: color.foreground }}>
             {t("identity.account.create.successBody", { name: created()?.name ?? "" })}
@@ -1462,13 +1822,58 @@ export function CreateAccountDialog() {
             <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.account.create.tempPasswordNote")}</Text>
           </If>
           <If when={created()?.kind === "bot" || created()?.kind === "service"}>
-            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.account.create.keyNote")}</Text>
+            <If
+              when={created()?.plaintext !== undefined}
+              else={
+                <View style={{ flexDirection: "column", gap: space.sm }}>
+                  <StateNote tone="warning" icon="alert" text={created()?.keyError ?? t("identity.account.create.serviceKeyMissing")} />
+                  <If when={created()?.kind === "bot" && created()?.botId !== undefined}>
+                    <Button
+                      testID="account-create-key-retry"
+                      variant="outline"
+                      label={t("identity.account.create.retryKey")}
+                      accessibilityLabel={t("identity.account.create.retryKey")}
+                      onPress={() => void retrySpriteKey()}
+                      style={touchStyle()}
+                    />
+                  </If>
+                </View>
+              }
+            >
+              <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.account.create.keyOnce")}</Text>
+              <View
+                style={{
+                  padding: space.md,
+                  borderRadius: radius.md,
+                  borderWidth: 1,
+                  borderColor: color.border,
+                  backgroundColor: color.muted,
+                }}
+              >
+                <Text testID="account-create-issued-key" style={{ fontFamily: font.mono, fontSize: typeScale.caption, color: color.foreground, userSelect: "text" }}>
+                  {created()?.plaintext ?? ""}
+                </Text>
+              </View>
+              <View style={{ flexDirection: "row", gap: space.sm, alignItems: "center" }}>
+                <Button
+                  testID="account-create-copy-key"
+                  variant="outline"
+                  size="sm"
+                  label={t("identity.account.create.copyKey")}
+                  accessibilityLabel={t("identity.account.create.copyKey")}
+                  onPress={() => {
+                    void copyText(created()?.plaintext ?? "").then((ok) => accountCreatedKeyCopied.set(ok));
+                  }}
+                />
+                <If when={accountCreatedKeyCopied()}>
+                  <Text style={{ fontSize: typeScale.sm, color: color.success }}>{t("identity.account.keys.copied")}</Text>
+                </If>
+              </View>
+              <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.account.create.keyNote")}</Text>
+            </If>
           </If>
-          <If when={created()?.kind === "service"}>
-            <StateNote tone="warning" icon="alert" text={t("identity.account.create.serviceKeyGap")} />
-          </If>
-          <If when={created()?.personaError !== null}>
-            <StateNote tone="danger" icon="alert" text={created()?.personaError ?? ""} />
+          <If when={created()?.keyError && created()?.plaintext !== undefined}>
+            <StateNote tone="warning" icon="alert" text={created()?.keyError ?? ""} />
           </If>
         </View>
       </If>
@@ -1484,6 +1889,9 @@ function CreateAccountForm(props: {
   password: { (): string; set: (value: string) => void };
   personaName: { (): string; set: (value: string) => void };
   persona: { (): string; set: (value: string) => void };
+  spriteKind: { (): string; set: (value: string) => void };
+  spriteModel: { (): string; set: (value: string) => void };
+  spriteModelItems: () => Array<{ value: string; title: string; group?: string }>;
   error: { (): string | null };
   busy: { (): boolean };
 }) {
@@ -1593,6 +2001,38 @@ function CreateAccountForm(props: {
             placeholder={t("identity.account.create.personaPlaceholder")}
             testID="account-create-persona"
             disabled={props.busy()}
+          />
+        </Field>
+        <Field label={t("identity.bot.create.modelKind")}>
+          <Select
+            testID="account-create-model-kind"
+            size="field"
+            items={[
+              { value: "text", title: t("identity.modelKind.text") },
+              { value: "image", title: t("identity.modelKind.image") },
+              { value: "decision", title: t("identity.modelKind.decision") },
+              { value: "realtime", title: t("identity.modelKind.realtime") },
+            ]}
+            value={props.spriteKind()}
+            onChange={(value) => props.spriteKind.set(value ?? "text")}
+            accessibilityLabel={t("identity.bot.create.modelKind")}
+            height={fieldHeightProp()}
+          />
+        </Field>
+        <Field
+          label={t("identity.bot.create.defaultModel")}
+          hint={props.spriteModelItems().length === 0 ? t("identity.bot.create.defaultModelHint") : undefined}
+        >
+          <Select
+            testID="account-create-model"
+            size="field"
+            items={props.spriteModelItems()}
+            value={props.spriteModel()}
+            searchable
+            disabled={props.spriteModelItems().length === 0}
+            onChange={(value) => props.spriteModel.set(value ?? "")}
+            accessibilityLabel={t("identity.bot.create.defaultModel")}
+            height={fieldHeightProp()}
           />
         </Field>
       </If>
@@ -1723,6 +2163,12 @@ export function AccountConfirmations() {
       />
       <ResetPasswordDialog />
       <AddGroupDialog accountId={identityAccess.accountDetailId() ?? ""} />
+      <AccountKeyIssueDialog
+        accountId={identityAccess.accountDetailId() ?? ""}
+        name={identityAccess.accountDetail()?.account.displayName ?? ""}
+      />
+      <AccountKeyIssuedDialog />
+      <AccountKeyRevokeDialog />
     </>
   );
 }

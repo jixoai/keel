@@ -290,20 +290,27 @@ func (a *authController) serve(w http.ResponseWriter, r *http.Request, next http
 // servePrincipal applies the principal's restrictions, injects the identity
 // headers and forwards. Client-supplied identity headers are always replaced.
 func (a *authController) servePrincipal(w http.ResponseWriter, r *http.Request, principal auth.Principal, next http.Handler) {
-	if principal.IsBot() {
-		// A bot key never drives the browser auth surface (login/session/password/
-		// bootstrap), but whoami is identity introspection and must answer for a
-		// bot credential too (A4.1).
+	if principal.IsMachine() {
+		// A machine credential never drives the browser auth surface (login/
+		// session/password/bootstrap), but whoami is identity introspection and
+		// must answer for a key too (A4.1).
 		if strings.HasPrefix(r.URL.Path, "/v1/auth/") && r.URL.Path != "/v1/auth/whoami" {
-			writeAuthError(w, http.StatusForbidden, "bot_browser_forbidden", "a bot key cannot use the browser auth surface")
+			writeAuthError(w, http.StatusForbidden, "machine_browser_forbidden", "an API key cannot use the browser auth surface")
 			return
 		}
-		if target := botIDFromPath(r.URL.Path); target != "" && target != principal.BotID {
-			writeAuthError(w, http.StatusForbidden, "bot_mismatch", "this key is bound to another bot")
-			return
-		}
-		if claimed := strings.TrimSpace(r.Header.Get("X-Bot-ID")); claimed != "" && claimed != principal.BotID {
-			writeAuthError(w, http.StatusForbidden, "bot_mismatch", "this key is bound to another bot")
+		if principal.IsBot() {
+			if target := botIDFromPath(r.URL.Path); target != "" && target != principal.BotID {
+				writeAuthError(w, http.StatusForbidden, "bot_mismatch", "this key is bound to another bot")
+				return
+			}
+			if claimed := strings.TrimSpace(r.Header.Get("X-Bot-ID")); claimed != "" && claimed != principal.BotID {
+				writeAuthError(w, http.StatusForbidden, "bot_mismatch", "this key is bound to another bot")
+				return
+			}
+		} else if claimed := strings.TrimSpace(r.Header.Get("X-Bot-ID")); claimed != "" {
+			// A service key has no Bot identity; refusing a claimed one keeps a
+			// client from believing it can act as a Bot through this credential.
+			writeAuthError(w, http.StatusForbidden, "bot_mismatch", "this key is not bound to a bot")
 			return
 		}
 	} else {
@@ -325,14 +332,15 @@ func (a *authController) servePrincipal(w http.ResponseWriter, r *http.Request, 
 	next.ServeHTTP(w, r)
 }
 
-// machinePrincipal resolves X-API-Key / Bearer keel_bot_*. handled=false means
-// no machine credential was present and the session path still owns the
-// request. Every other Authorization value is rejected rather than forwarded:
-// the old passphrase and old api_keys must not reach a handler.
+// machinePrincipal resolves X-API-Key / Bearer keel_bot_* or keel_svc_*.
+// handled=false means no machine credential was present and the session path
+// still owns the request. Every other Authorization value is rejected rather
+// than forwarded: the old passphrase and old api_keys must not reach a
+// handler.
 func (a *authController) machinePrincipal(w http.ResponseWriter, r *http.Request, next http.Handler) (*auth.Principal, bool) {
 	if value := strings.TrimSpace(r.Header.Get("X-API-Key")); value != "" {
-		principal, err := a.service.AuthenticateBotKey(r.Context(), value)
-		if err != nil {
+		principal, ok := a.authenticateMachineKey(r, value)
+		if !ok {
 			writeAuthError(w, http.StatusUnauthorized, "invalid_api_key", "invalid api key")
 			return nil, true
 		}
@@ -353,6 +361,14 @@ func (a *authController) machinePrincipal(w http.ResponseWriter, r *http.Request
 	switch {
 	case auth.LooksLikeBotKey(token) || strings.HasPrefix(token, auth.BotKeyScheme):
 		principal, err := a.service.AuthenticateBotKey(r.Context(), token)
+		if err != nil {
+			writeAuthError(w, http.StatusUnauthorized, "invalid_api_key", "invalid api key")
+			return nil, true
+		}
+		r.Header.Del("Authorization")
+		return &principal, true
+	case auth.LooksLikeServiceKey(token) || strings.HasPrefix(token, auth.ServiceKeyScheme):
+		principal, err := a.service.AuthenticateServiceKey(r.Context(), token)
 		if err != nil {
 			writeAuthError(w, http.StatusUnauthorized, "invalid_api_key", "invalid api key")
 			return nil, true
@@ -385,6 +401,22 @@ func (a *authController) machinePrincipal(w http.ResponseWriter, r *http.Request
 	// Any other bearer is the retired passphrase or an unknown credential.
 	writeAuthError(w, http.StatusUnauthorized, "invalid_credential", "invalid credentials")
 	return nil, true
+}
+
+// authenticateMachineKey dispatches an X-API-Key header by credential shape.
+// The prefix is the authority boundary: a bot key only reaches the bot table,
+// a service key only the account table.
+func (a *authController) authenticateMachineKey(r *http.Request, value string) (auth.Principal, bool) {
+	switch {
+	case auth.LooksLikeBotKey(value) || strings.HasPrefix(value, auth.BotKeyScheme):
+		principal, err := a.service.AuthenticateBotKey(r.Context(), value)
+		return principal, err == nil
+	case auth.LooksLikeServiceKey(value) || strings.HasPrefix(value, auth.ServiceKeyScheme):
+		principal, err := a.service.AuthenticateServiceKey(r.Context(), value)
+		return principal, err == nil
+	default:
+		return auth.Principal{}, false
+	}
 }
 
 // operatorAdminRoute reports whether (method, path) is an accessgate ModeOperator
@@ -680,7 +712,10 @@ func (a *authController) sessionBody(principal auth.Principal, csrfToken string,
 	}
 	if principal.IsBot() {
 		body["botId"] = principal.BotID
+	}
+	if principal.IsMachine() {
 		body["keyId"] = principal.KeyID.String()
+		body["keyPrefix"] = principal.KeyPrefix
 	}
 	if principal.SessionID != uuid.Nil {
 		body["sessionId"] = principal.SessionID.String()

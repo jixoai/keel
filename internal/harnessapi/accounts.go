@@ -73,6 +73,9 @@ type createAccountRequest struct {
 	Kind         string `json:"kind"`
 	Password     string `json:"password"`
 	IsSuperAdmin bool   `json:"isSuperAdmin"`
+	// IssueKey asks the same request to mint the account's first service key.
+	// It is only legal for kind=service; the account and key commit together.
+	IssueKey bool `json:"issueKey"`
 }
 
 func (s *Server) createAccount(w http.ResponseWriter, r *http.Request) {
@@ -130,6 +133,24 @@ func (s *Server) createAccount(w http.ResponseWriter, r *http.Request) {
 		writeIdentityError(w, http.StatusBadRequest, "invalid_request", "a bot account uses a bot-bound API key, not a password")
 		return
 	}
+	if body.IssueKey && kind != string(botteam.AccountKindService) {
+		writeIdentityError(w, http.StatusBadRequest, "issue_key_kind_mismatch",
+			"issueKey is only supported for kind=service; human accounts use a password and bot-kind accounts issue keys through their Bot")
+		return
+	}
+	if body.IssueKey && password != "" {
+		writeIdentityError(w, http.StatusBadRequest, "invalid_request", "a service account signs in with its key, not a password")
+		return
+	}
+	var minted auth.MintedServiceKey
+	if body.IssueKey {
+		key, err := auth.MintServiceKey()
+		if err != nil {
+			writeErr(w, http.StatusInternalServerError, err)
+			return
+		}
+		minted = key
+	}
 	if password != "" {
 		hash, err := auth.HashPassword(password)
 		if err != nil {
@@ -138,7 +159,17 @@ func (s *Server) createAccount(w http.ResponseWriter, r *http.Request) {
 		}
 		record.PasswordHash = hash
 	}
-	created, err := s.cfg.Identity.CreateAccountAudited(r.Context(), record, principal.AccountID)
+	var (
+		created store.AccountRecord
+		key     store.AccountAPIKey
+		err     error
+	)
+	if body.IssueKey {
+		created, key, err = s.cfg.Identity.CreateAccountWithAPIKeyAudited(r.Context(), record,
+			uuid.New(), minted.Hash, minted.Prefix, "initial", principal.AccountID)
+	} else {
+		created, err = s.cfg.Identity.CreateAccountAudited(r.Context(), record, principal.AccountID)
+	}
 	if err != nil {
 		// The inline Bot path names the collided field; the account form needs
 		// the same precision to attach the message to the username input.
@@ -158,13 +189,172 @@ func (s *Server) createAccount(w http.ResponseWriter, r *http.Request) {
 	if principal.IsSuperAdmin {
 		if err := s.cfg.Access.AuditSuperAdmin(r.Context(), principal, "account.create", map[string]any{
 			"target_account_id": created.ID.String(), "kind": created.Kind,
+			"issue_key": body.IssueKey,
 		}); err != nil {
 			writeErr(w, http.StatusInternalServerError, err)
 			return
 		}
 	}
 	s.identityChanged(tenantID, IdentityEventAccounts)
-	writeJSON(w, http.StatusCreated, map[string]any{"account": accountViewOf(created)})
+	answer := map[string]any{"account": accountViewOf(created)}
+	if body.IssueKey {
+		answer["key"] = accountKeyViewOf(key)
+		answer["plaintext"] = minted.Plaintext
+		answer["notice"] = "this key is shown once; it cannot be read again"
+	}
+	writeJSON(w, http.StatusCreated, answer)
+}
+
+// accountKeyView is the metadata projection of one service credential. It
+// never carries the hash or plaintext.
+type accountKeyView struct {
+	KeyID      string     `json:"keyId"`
+	Prefix     string     `json:"prefix"`
+	AccountID  string     `json:"accountId"`
+	Label      string     `json:"label"`
+	CreatedAt  time.Time  `json:"createdAt"`
+	RevokedAt  *time.Time `json:"revokedAt"`
+	LastUsedAt *time.Time `json:"lastUsedAt"`
+}
+
+func accountKeyViewOf(key store.AccountAPIKey) accountKeyView {
+	return accountKeyView{
+		KeyID: key.KeyID.String(), Prefix: key.Prefix, AccountID: key.AccountID.String(),
+		Label: key.Label, CreatedAt: key.CreatedAt.UTC(),
+		RevokedAt: key.RevokedAt, LastUsedAt: key.LastUsedAt,
+	}
+}
+
+// serviceAccount resolves the account-key target. The account-key surface is
+// only for kind=service: a bot-kind account's credentials live on its Bot.
+func (s *Server) serviceAccount(w http.ResponseWriter, r *http.Request, tenantID, accountID uuid.UUID) (store.AccountRecord, bool) {
+	account, err := s.cfg.Identity.GetAccount(r.Context(), tenantID, accountID)
+	if err != nil {
+		writeStoreError(w, err)
+		return store.AccountRecord{}, false
+	}
+	if account.Kind != string(botteam.AccountKindService) {
+		writeIdentityError(w, http.StatusBadRequest, "account_kind_not_service",
+			"account-level keys are only issued to kind=service; a bot-kind account issues keys through its Bot")
+		return store.AccountRecord{}, false
+	}
+	return account, true
+}
+
+func (s *Server) listAccountKeys(w http.ResponseWriter, r *http.Request) {
+	if !s.identityReady(w) {
+		return
+	}
+	_, tenantID, ok := s.requireKey(w, r, access.KeyAccountManage)
+	if !ok {
+		return
+	}
+	accountID, ok := pathUUID(w, r, "id", "invalid_account_id")
+	if !ok {
+		return
+	}
+	if _, ok := s.serviceAccount(w, r, tenantID, accountID); !ok {
+		return
+	}
+	keys, err := s.cfg.Identity.ListAccountAPIKeys(r.Context(), tenantID, accountID, maxIdentityPageLimit)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	views := make([]accountKeyView, 0, len(keys))
+	for _, key := range keys {
+		views = append(views, accountKeyViewOf(key))
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"accountId": accountID.String(), "keys": views})
+}
+
+type issueAccountKeyRequest struct {
+	Label string `json:"label"`
+}
+
+func (s *Server) issueAccountKey(w http.ResponseWriter, r *http.Request) {
+	if !s.identityReady(w) {
+		return
+	}
+	principal, tenantID, ok := s.requireKey(w, r, access.KeyAccountManage)
+	if !ok {
+		return
+	}
+	accountID, ok := pathUUID(w, r, "id", "invalid_account_id")
+	if !ok {
+		return
+	}
+	account, ok := s.serviceAccount(w, r, tenantID, accountID)
+	if !ok {
+		return
+	}
+	if account.DisabledAt != nil {
+		writeIdentityError(w, http.StatusConflict, "account_disabled",
+			"a disabled account cannot receive a credential")
+		return
+	}
+	var body issueAccountKeyRequest
+	if err := decodeBody(w, r, s.cfg.MaxBody, &body); err != nil {
+		writeIdentityError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		return
+	}
+	minted, err := auth.MintServiceKey()
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	key, err := s.cfg.Identity.CreateAccountAPIKeyAudited(r.Context(), tenantID, uuid.New(), minted.Hash,
+		minted.Prefix, accountID, strings.TrimSpace(body.Label), principal.AccountID)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	s.identityChanged(tenantID, IdentityEventAccounts)
+	writeJSON(w, http.StatusCreated, map[string]any{
+		"key":       accountKeyViewOf(key),
+		"plaintext": minted.Plaintext,
+		"notice":    "this key is shown once; it cannot be read again",
+	})
+}
+
+func (s *Server) revokeAccountKey(w http.ResponseWriter, r *http.Request) {
+	if !s.identityReady(w) {
+		return
+	}
+	principal, tenantID, ok := s.requireKey(w, r, access.KeyAccountManage)
+	if !ok {
+		return
+	}
+	accountID, ok := pathUUID(w, r, "id", "invalid_account_id")
+	if !ok {
+		return
+	}
+	if _, ok := s.serviceAccount(w, r, tenantID, accountID); !ok {
+		return
+	}
+	keyID, ok := pathUUID(w, r, "keyId", "invalid_key_id")
+	if !ok {
+		return
+	}
+	key, err := s.cfg.Identity.GetAccountAPIKey(r.Context(), tenantID, keyID)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	// A key of another account answers exactly like a missing one.
+	if key.AccountID != accountID {
+		writeIdentityError(w, http.StatusNotFound, "not_found", "not found")
+		return
+	}
+	key, err = s.cfg.Identity.RevokeAccountAPIKeyAudited(r.Context(), tenantID, keyID, principal.AccountID)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	s.identityChanged(tenantID, IdentityEventAccounts)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"accountId": accountID.String(), "keyId": key.KeyID.String(), "revoked": true,
+	})
 }
 
 func (s *Server) getAccount(w http.ResponseWriter, r *http.Request) {

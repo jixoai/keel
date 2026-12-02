@@ -24,6 +24,7 @@ import type {
   TaskPanelView,
 } from "./contract";
 import type {
+  AccountKeyView,
   AccountView,
   AuditEventView,
   AuditQuery,
@@ -63,11 +64,25 @@ export interface IssuedBotKeyView {
   notice: string;
 }
 
+/** An account-level service credential, shown once. */
+export interface IssuedAccountKeyView {
+  key: AccountKeyView;
+  plaintext: string;
+  notice: string;
+}
+
+/** `POST /v1/accounts`: the account plus, when `issueKey` was requested, its
+ * one-time service key. */
+export interface CreateAccountResult {
+  account: AccountView;
+  issuedKey?: IssuedAccountKeyView;
+}
+
 export interface IdentityApi {
   whoami?(): Promise<WhoAmI>;
 
   listAccounts?(limit?: number): Promise<IdentityPage<AccountView>>;
-  createAccount?(input: CreateAccountInput): Promise<AccountView>;
+  createAccount?(input: CreateAccountInput): Promise<CreateAccountResult>;
   getAccount?(accountId: string): Promise<{ account: AccountView; groups: PermissionGroupSummary[] }>;
   setAccountDisabled?(accountId: string, disabled: boolean, reason?: string): Promise<AccountView>;
   resetAccountPassword?(accountId: string, password: string): Promise<void>;
@@ -103,6 +118,12 @@ export interface IdentityApi {
   listBotKeys?(botId: string): Promise<BotKeyView[]>;
   issueBotKey?(botId: string, label?: string, accountId?: string): Promise<IssuedBotKeyView>;
   revokeBotKey?(botId: string, keyId: string): Promise<void>;
+
+  /** Account-level service credentials. Only kind=service accounts have this
+   * surface; bot-kind accounts use the Bot key routes above. */
+  listAccountKeys?(accountId: string): Promise<AccountKeyView[]>;
+  issueAccountKey?(accountId: string, label?: string): Promise<IssuedAccountKeyView>;
+  revokeAccountKey?(accountId: string, keyId: string): Promise<void>;
 
   /** The TeamBot index and one TeamBot. */
   listTeamBots?(limit?: number, includeArchived?: boolean): Promise<IdentityPage<TeamBotView>>;

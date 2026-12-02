@@ -46,7 +46,11 @@ const (
 	AuthEventBootstrapUsed  = "bootstrap.used"
 	AuthEventBotKeyIssued   = "bot_key.issued"
 	AuthEventBotKeyRevoked  = "bot_key.revoked"
-	AuthEventSuperAdmin     = "superadmin.action"
+	// Account credentials (change keel-account-api-keys). A service key binds
+	// to the account, not a Bot; the rows carry key_id and display prefix only.
+	AuthEventAccountKeyIssued  = "account_key.issued"
+	AuthEventAccountKeyRevoked = "account_key.revoked"
+	AuthEventSuperAdmin        = "superadmin.action"
 )
 
 // Auth result values.

@@ -68,8 +68,9 @@ test("auth: the anonymous session token authorizes the login POST; the session's
   const signedIn = await http.login("admin", "s3cret-passphrase");
   expect(signedIn.authenticated).toBe(true);
   expect(http.csrf()).toBe("session-csrf");
-  const account = await http.createAccount({ username: "bob", password: "another-passphrase" });
-  expect(account.accountId).toBe("a-2");
+  const created = await http.createAccount({ username: "bob", password: "another-passphrase" });
+  expect(created.account.accountId).toBe("a-2");
+  expect(created.issuedKey).toBeUndefined();
   // No write ran without a token.
   expect(calls.filter((call) => call.method !== "GET").every((call) => call.headers["X-Keel-CSRF"])).toBe(true);
 });

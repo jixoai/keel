@@ -30,9 +30,10 @@ import (
 
 // Principal kinds.
 const (
-	PrincipalHuman = "human"
-	PrincipalBot   = "bot"
-	PrincipalLocal = "local"
+	PrincipalHuman   = "human"
+	PrincipalBot     = "bot"
+	PrincipalService = "service"
+	PrincipalLocal   = "local"
 )
 
 // Service errors. HTTP maps each to one status; the response body never says
@@ -47,6 +48,7 @@ var (
 	ErrForbidden             = errors.New("auth: operation is not permitted")
 	ErrTenantNotConfigured   = errors.New("auth: tenant is not configured")
 	ErrInvalidBotKey         = errors.New("auth: invalid bot key")
+	ErrInvalidServiceKey     = errors.New("auth: invalid service key")
 	ErrInvalidAccount        = errors.New("auth: invalid account input")
 )
 
@@ -61,8 +63,8 @@ func (e *RateLimitedError) Error() string {
 	return fmt.Sprintf("auth: too many login attempts; retry in %s", e.RetryAfter.Round(time.Second))
 }
 
-// Principal is the authenticated caller. SessionID is empty for a bot key and
-// BotID is empty for a human/local caller.
+// Principal is the authenticated caller. SessionID is empty for a machine
+// credential; BotID is empty for a human/local caller and for a service key.
 type Principal struct {
 	Kind         string
 	TenantID     uuid.UUID
@@ -84,6 +86,14 @@ func (p Principal) IsHuman() bool { return p.Kind == PrincipalHuman || p.Kind ==
 
 // IsBot reports whether the principal is a bot key.
 func (p Principal) IsBot() bool { return p.Kind == PrincipalBot }
+
+// IsService reports whether the principal is an account-level service key. It
+// carries no Bot identity and no Harness narrowing.
+func (p Principal) IsService() bool { return p.Kind == PrincipalService }
+
+// IsMachine reports whether the principal authenticated with a key rather than
+// a browser session.
+func (p Principal) IsMachine() bool { return p.IsBot() || p.IsService() }
 
 // Service is the login/auth policy over one store and one deployment tenant.
 type Service struct {
@@ -557,6 +567,42 @@ func (s *Service) AuthenticateBotKey(ctx context.Context, plaintext string) (Pri
 	}, nil
 }
 
+// AuthenticateServiceKey resolves an account-level service credential. The key
+// names its tenant; a request never chooses its tenant by header. Revoked
+// keys, disabled accounts, wrong-tenant rows and non-service accounts are all
+// one 401. The resulting principal has no Bot identity and is never a super
+// admin: authority comes only from the account's direct and group grants.
+func (s *Service) AuthenticateServiceKey(ctx context.Context, plaintext string) (Principal, error) {
+	if s == nil || s.Store == nil || !LooksLikeServiceKey(plaintext) {
+		return Principal{}, ErrInvalidServiceKey
+	}
+	key, err := s.Store.LookupAccountAPIKey(ctx, HashServiceKey(plaintext))
+	if err != nil {
+		return Principal{}, ErrInvalidServiceKey
+	}
+	if key.TenantID != s.TenantID {
+		return Principal{}, ErrInvalidServiceKey
+	}
+	account, err := s.Store.GetAccount(ctx, key.TenantID, key.AccountID)
+	if err != nil || account.DisabledAt != nil {
+		return Principal{}, ErrInvalidServiceKey
+	}
+	if account.Kind != "service" {
+		// Issuance already refuses non-service accounts; this is defense in
+		// depth for a row written around the API.
+		return Principal{}, ErrInvalidServiceKey
+	}
+	_ = s.Store.TouchAccountAPIKey(ctx, key.TenantID, key.KeyID, s.now())
+	return Principal{
+		Kind: PrincipalService, TenantID: key.TenantID, AccountID: key.AccountID,
+		KeyID: key.KeyID, KeyPrefix: key.Prefix,
+		Username: account.Username, DisplayName: account.DisplayName,
+		// A service credential is a machine identity, never deployment
+		// authority, even if its account row was marked.
+		IsSuperAdmin: false,
+	}, nil
+}
+
 // RevokeBotKey revokes one credential on behalf of a super admin.
 func (s *Service) RevokeBotKey(ctx context.Context, actor Principal, keyID uuid.UUID) error {
 	if err := s.requireSuperAdmin(ctx, actor); err != nil {
@@ -583,8 +629,10 @@ func (s *Service) ListBotKeys(ctx context.Context, actor Principal, botID string
 
 // requireSuperAdmin re-reads the actor's account: a session that was issued
 // while the account was a super admin must stop acting as one after a change.
+// Machine credentials are never deployment authority: a bot or service key
+// cannot use this path even if its account row is marked.
 func (s *Service) requireSuperAdmin(ctx context.Context, actor Principal) error {
-	if actor.IsBot() || actor.AccountID == uuid.Nil {
+	if actor.IsMachine() || actor.AccountID == uuid.Nil {
 		return ErrForbidden
 	}
 	account, err := s.Store.GetAccount(ctx, actor.TenantID, actor.AccountID)

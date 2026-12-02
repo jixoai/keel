@@ -112,6 +112,7 @@ var rlsTenantTables = []string{
 	"auth_sessions",
 	"auth_events",
 	"bot_api_keys",
+	"account_api_keys",
 	// Plugin platform storage (keel-plugin-split): opaque state/config and the
 	// host's dependency status. Every row belongs to exactly one tenant.
 	"plugin_state",

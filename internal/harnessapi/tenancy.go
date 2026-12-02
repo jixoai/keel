@@ -109,7 +109,7 @@ func (s *Server) whoAmI(w http.ResponseWriter, r *http.Request) {
 	if principal.BotID != "" {
 		answer["bot"] = map[string]any{"id": principal.BotID}
 	}
-	if edge, ok := auth.PrincipalFromContext(r.Context()); ok && edge.IsBot() {
+	if edge, ok := auth.PrincipalFromContext(r.Context()); ok && edge.IsMachine() {
 		answer["keyId"] = edge.KeyID.String()
 		answer["keyPrefix"] = edge.KeyPrefix
 	}

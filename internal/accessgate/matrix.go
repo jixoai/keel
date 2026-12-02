@@ -261,6 +261,12 @@ var rules = []Rule{
 	route(http.MethodGet, "/v1/accounts/{id}/groups", ModeKey, access.KeyAccountRead),
 	route(http.MethodPost, "/v1/accounts/{id}/groups", ModeKey, access.KeyAccountPermissionGrant),
 	route(http.MethodDelete, "/v1/accounts/{id}/groups/{groupId}", ModeKey, access.KeyAccountPermissionGrant),
+	// Account-level service credentials (change keel-account-api-keys). The
+	// handler additionally requires kind=service; the key is the tenant-level
+	// management authority and the path supplies the resource boundary.
+	route(http.MethodGet, "/v1/accounts/{id}/keys", ModeKey, access.KeyAccountManage),
+	route(http.MethodPost, "/v1/accounts/{id}/keys", ModeKey, access.KeyAccountManage),
+	route(http.MethodDelete, "/v1/accounts/{id}/keys/{keyId}", ModeKey, access.KeyAccountManage),
 
 	// --- identity: roles and profiles --------------------------------------
 	// Both are tenant-level documents. Role never grants authority; Profile is

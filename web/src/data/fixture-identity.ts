@@ -30,6 +30,7 @@ import type {
   SubagentView,
 } from "./bots-wire";
 import type {
+  AccountKeyView,
   AccountView,
   AuditEventView,
   AuditKind,
@@ -54,6 +55,7 @@ import type {
   UpdateTeamBotInput,
   WhoAmI,
 } from "./identity";
+import type { CreateAccountResult, IssuedAccountKeyView } from "./identity-api";
 
 const TENANT_ID = "8f14e45f-ceea-467f-a1b2-6c1d2f4e7a90";
 
@@ -661,6 +663,10 @@ export class FixtureIdentity implements IdentityApi {
   ];
   private issuedPlaintext: string | null = null;
 
+  /** Account-level service credentials. The fixture never stores a plaintext:
+   * the issue answer carries it once and only metadata remains. */
+  private readonly accountKeys: AccountKeyView[] = [];
+
   /** In-memory relation tuples for the share dialogs. The keys are
    * `<kind>:<resourceId>`, the values the viewer/editor tuples. Two seeds keep
    * the success faces real: 客服一号 is shared with 陈墨, 客服团队 with 客服组. */
@@ -936,7 +942,7 @@ export class FixtureIdentity implements IdentityApi {
     return pageOf(this.accounts, limit);
   }
 
-  async createAccount(input: CreateAccountInput): Promise<AccountView> {
+  async createAccount(input: CreateAccountInput): Promise<CreateAccountResult> {
     const username = input.username.trim();
     if (this.accounts.some((row) => row.username.toLowerCase() === username.toLowerCase())) {
       throw new KeelApiError(
@@ -947,11 +953,65 @@ export class FixtureIdentity implements IdentityApi {
         "username_taken",
       );
     }
-    const created = account(`account-${username}`, username, input.displayName?.trim() || username, input.kind ?? "human", { createdDaysAgo: 0 });
+    const kind = input.kind ?? "human";
+    if (input.issueKey && kind !== "service") {
+      throw new KeelApiError(400, "只有服务账号可以在创建时签发账号密钥。", [], undefined, "issue_key_kind_mismatch");
+    }
+    const created = account(`account-${username}`, username, input.displayName?.trim() || username, kind, { createdDaysAgo: 0 });
     created.createdAt = nowIso();
     created.updatedAt = nowIso();
     this.accounts.unshift(created);
-    return created;
+    const result: CreateAccountResult = { account: created };
+    if (input.issueKey) {
+      result.issuedKey = this.mintAccountKey(created, "initial");
+    }
+    return result;
+  }
+
+  private mintAccountKey(account: AccountView, label: string): IssuedAccountKeyView {
+    const suffix = account.accountId.replace(/-/g, "").slice(0, 12);
+    const key: AccountKeyView = {
+      keyId: id(`account-key-${account.accountId}-${this.accountKeys.length}`),
+      prefix: `keel_svc_${suffix.slice(0, 8)}`,
+      accountId: account.accountId,
+      label: label.trim() || "未命名密钥",
+      createdAt: nowIso(),
+    };
+    this.accountKeys.push(key);
+    return {
+      key: { ...key },
+      plaintext: `keel_svc_${suffix}${id(`secret-${this.accountKeys.length}`).replace(/-/g, "")}`,
+      notice: "这个密钥只显示一次，关闭后不能回读。",
+    };
+  }
+
+  private requireServiceAccount(accountId: string): AccountView {
+    const found = this.accounts.find((row) => row.accountId === accountId);
+    if (!found) throw new KeelApiError(404, "没有找到这个账号。", [], undefined, "account_not_found");
+    if (found.kind !== "service") {
+      throw new KeelApiError(400, "账号级密钥只发给服务账号；精灵的密钥在它的 Bot 页签发。", [], undefined, "account_kind_not_service");
+    }
+    return found;
+  }
+
+  async listAccountKeys(accountId: string): Promise<AccountKeyView[]> {
+    this.requireServiceAccount(accountId);
+    return this.accountKeys.filter((key) => key.accountId === accountId).map((key) => ({ ...key }));
+  }
+
+  async issueAccountKey(accountId: string, label = ""): Promise<IssuedAccountKeyView> {
+    const account = this.requireServiceAccount(accountId);
+    if (account.disabledAt) {
+      throw new KeelApiError(409, "已禁用的账号不能签发密钥。", [], undefined, "account_disabled");
+    }
+    return this.mintAccountKey(account, label);
+  }
+
+  async revokeAccountKey(accountId: string, keyId: string): Promise<void> {
+    this.requireServiceAccount(accountId);
+    const found = this.accountKeys.find((key) => key.accountId === accountId && key.keyId === keyId);
+    if (!found) throw new KeelApiError(404, "没有找到这把密钥。");
+    found.revokedAt = found.revokedAt ?? nowIso();
   }
 
   async getAccount(accountId: string): Promise<{ account: AccountView; groups: PermissionGroupSummary[] }> {

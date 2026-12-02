@@ -331,6 +331,10 @@ test("TUI: 新建账号——用户/精灵/服务同一表单，按类型校验�
   expect(view.shows("id:account-create-password")).toBe(false);
   expect(view.enabled("id:account-create-submit")).toBe(false);
   await view.type("id:account-create-persona", "你是验收精灵，先核对事实再回答。");
+  // A persona alone is not enough: a 精灵 is a real Bot and needs a model.
+  expect(view.enabled("id:account-create-submit")).toBe(false);
+  await view.press("id:account-create-model");
+  await view.press("text:deepseek-v4.1-flash · s2api");
   expect(view.enabled("id:account-create-submit")).toBe(true);
 
   // 服务: neither password nor persona.
@@ -721,4 +725,77 @@ test("TUI: 账户页与组页一致——移除成员也要求 grant⊆own", asy
   await view.press("id:account-section-groups");
   await view.waitFor("id:account-groups");
   expect(view.shows("label:移除 超级管理员")).toBe(false);
+});
+
+test("TUI: 新建服务账号——成功面显示一次性 keel_svc 密钥，关闭后只能重签，可吊销", async () => {
+  const view = await app(1440);
+  await openManagement(view, "identity");
+  await view.waitFor("id:identity-index");
+  await view.press("id:accounts-create");
+  await view.waitFor("id:account-create-dialog");
+  await view.type("id:account-create-username", "acceptance-service");
+  await view.press("id:account-create-kind-service");
+  await view.press("id:account-create-submit");
+  await view.waitFor("text:账号已创建");
+  const key = view.texts().find((text) => text.startsWith("keel_svc_"));
+  expect(key !== undefined).toBe(true);
+  expect(view.shows("id:account-create-issued-key")).toBe(true);
+  expect(view.texts().join("\n")).toContain("API 密钥（只显示这一次）");
+
+  // Closing the dialog is the end of the plaintext; the account page can only
+  // issue a new key.
+  await view.press("label:查看账号");
+  await view.waitFor("id:account-head");
+  await view.waitFor("id:account-create-dialog", { state: "gone" });
+  expect(view.texts().join("\n")).not.toContain(key ?? "");
+  await view.press("id:account-section-security");
+  await view.waitFor("id:account-keys");
+  expect(view.texts()).toContain("服务密钥");
+  expect(view.texts()).toContain("initial");
+
+  // A second key is shown once, then revoked immediately.
+  await view.press("id:account-key-issue");
+  await view.waitFor("id:account-key-issue-dialog");
+  await view.type("id:account-key-issue-label", "验收密钥");
+  await view.press("id:account-key-issue-confirm");
+  await view.waitFor("id:account-key-issued-dialog");
+  const second = view
+    .texts()
+    .find((text) => /^keel_svc_[A-Za-z0-9_-]{20,}$/.test(text));
+  expect(second !== undefined && second !== key).toBe(true);
+  await view.press("id:account-key-issued-done");
+  await view.waitFor("text:验收密钥");
+  expect(view.texts().join("\n")).not.toContain(second ?? "");
+  await view.press("label:吊销 验收密钥");
+  await view.waitFor("id:account-key-revoke-dialog");
+  await view.press("id:account-key-revoke-dialog-confirm");
+  await view.waitFor("text:已吊销");
+});
+
+test("TUI: 精灵从账号对话框创建真实 Bot，并显示一次性 Bot 密钥", async () => {
+  const view = await app(1440);
+  await view.press("id:books-chapter-bots");
+  await view.waitFor("id:bots-head");
+  await view.press("id:bots-create-sprite");
+  await view.waitFor("id:account-create-dialog");
+  await view.type("id:account-create-username", "sprite-key-acceptance");
+  await view.type("id:account-create-name", "验收精灵密钥");
+  await view.type("id:account-create-persona", "你是验收精灵。先核对事实，再回答。");
+  await view.press("id:account-create-model");
+  await view.press("text:deepseek-v4.1-flash · s2api");
+  await view.press("id:account-create-submit");
+  await view.waitFor("text:账号已创建");
+  const key = view.texts().find((text) => text.startsWith("kb_new_"));
+  expect(key !== undefined).toBe(true);
+  expect(view.shows("id:account-create-issued-key")).toBe(true);
+
+  // The success is a real Bot: the account page lists it as an owned Bot, and
+  // the bot-kind account has no account-level key panel.
+  await view.press("label:查看账号");
+  await view.waitFor("id:account-head");
+  await view.press("id:account-section-bots");
+  await view.waitFor("id:account-bots");
+  expect(view.texts()).toContain("验收精灵密钥");
+  await view.press("id:account-section-security");
+  expect(view.shows("id:account-keys")).toBe(false);
 });

@@ -328,6 +328,9 @@ var identityEndpointCatalog = []access.Endpoint{
 	{Kind: access.EndpointHTTP, Name: "GET /v1/accounts/{id}/groups", RequiredKey: access.KeyAccountRead},
 	{Kind: access.EndpointHTTP, Name: "POST /v1/accounts/{id}/groups", RequiredKey: access.KeyAccountPermissionGrant},
 	{Kind: access.EndpointHTTP, Name: "DELETE /v1/accounts/{id}/groups/{groupId}", RequiredKey: access.KeyAccountPermissionGrant},
+	{Kind: access.EndpointHTTP, Name: "GET /v1/accounts/{id}/keys", RequiredKey: access.KeyAccountManage},
+	{Kind: access.EndpointHTTP, Name: "POST /v1/accounts/{id}/keys", RequiredKey: access.KeyAccountManage},
+	{Kind: access.EndpointHTTP, Name: "DELETE /v1/accounts/{id}/keys/{keyId}", RequiredKey: access.KeyAccountManage},
 
 	{Kind: access.EndpointHTTP, Name: "GET /v1/roles", RequiredKey: access.KeyRoleRead},
 	{Kind: access.EndpointHTTP, Name: "POST /v1/roles", RequiredKey: access.KeyRoleManage},
@@ -410,6 +413,9 @@ func (s *Server) identityRoutes() {
 	s.mux.HandleFunc("GET /v1/accounts/{id}/groups", s.listAccountGroups)
 	s.mux.HandleFunc("POST /v1/accounts/{id}/groups", s.addAccountGroup)
 	s.mux.HandleFunc("DELETE /v1/accounts/{id}/groups/{groupId}", s.removeAccountGroup)
+	s.mux.HandleFunc("GET /v1/accounts/{id}/keys", s.listAccountKeys)
+	s.mux.HandleFunc("POST /v1/accounts/{id}/keys", s.issueAccountKey)
+	s.mux.HandleFunc("DELETE /v1/accounts/{id}/keys/{keyId}", s.revokeAccountKey)
 
 	s.mux.HandleFunc("GET /v1/roles", s.listRoles)
 	s.mux.HandleFunc("POST /v1/roles", s.createRole)

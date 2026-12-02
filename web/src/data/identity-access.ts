@@ -25,17 +25,19 @@ import {
   groupDisplayName,
   isSuperAdminGroup,
   scopeRank,
+  type AccountKeyView,
   type AccountView,
   type AuditEventView,
   type AuditQuery,
   type BotView,
   type CreateAccountInput,
   type IdentityPage,
+  type ModelRef,
   type PermissionGroupDetail,
   type PermissionGroupSummary,
   type PermissionScope,
 } from "./identity";
-import type { IdentityApi } from "./identity-api";
+import type { CreateAccountResult, IdentityApi, IssuedAccountKeyView } from "./identity-api";
 import { isHighRisk } from "./permission-catalog";
 
 /** A failed read or write, kept as facts (not a pre-built sentence) so a page
@@ -165,8 +167,18 @@ class IdentityAccessStore {
   readonly accountBots = signal<BotView[]>([]);
   readonly accountBotsLoaded = signal(false);
   readonly accountBotsError = signal<AccessFailure | null>(null);
+  readonly accountKeys = signal<AccountKeyView[]>([]);
+  readonly accountKeysLoaded = signal(false);
+  readonly accountKeysLoading = signal(false);
+  readonly accountKeysError = signal<AccessFailure | null>(null);
+  readonly accountKeysAccountId = signal<string | null>(null);
+  /** The one-time plaintext of the last account-key issue. It lives only until
+   * the reader closes the issue dialog. */
+  readonly issuedAccountKey = signal<IssuedAccountKeyView | null>(null);
+  readonly accountKeyBusy = signal<string | null>(null);
   private accountToken = 0;
   private accountBotsToken = 0;
+  private accountKeysToken = 0;
 
   // ---- one group -----------------------------------------------------------
   readonly groupDetail = signal<PermissionGroupDetail | null>(null);
@@ -278,14 +290,17 @@ class IdentityAccessStore {
     );
   }
 
-  async createAccount(input: CreateAccountInput): Promise<AccountView | null> {
+  async createAccount(input: CreateAccountInput): Promise<CreateAccountResult | null> {
     const api = this.api();
     if (!api?.createAccount) return null;
     this.accountActionFailure.set(null);
     try {
-      const account = await api.createAccount(input);
-        this.reloadAccountsSoon();
-      return account;
+      const result = await api.createAccount(input);
+      this.reloadAccountsSoon();
+      // The create dialog owns the one-time credential from this response. It
+      // is deliberately not copied into issuedAccountKey: that signal drives the
+      // account page's issue dialog, and a later navigation must not reopen it.
+      return result;
     } catch (error) {
       const failure = failureOf(error);
       this.accountActionFailure.set(failure);
@@ -294,9 +309,58 @@ class IdentityAccessStore {
     }
   }
 
+  /**
+   * 精灵 creation: one Bot create carries the inline account + persona, then the
+   * Bot key route issues the one-time credential. A Bot-create failure leaves no
+   * account; a key failure leaves a real Bot with no key, which the dialog must
+   * report and offer to retry. This never creates a bare bot-kind account.
+   */
+  async createSprite(input: {
+    username: string;
+    displayName?: string;
+    personaName?: string;
+    persona: string;
+    modelKind: string;
+    defaultModel: ModelRef;
+  }): Promise<
+    | { ok: true; accountId: string; botId: string; issuedKey: IssuedAccountKeyView }
+    | { ok: false; step: "bot" | "key"; message: string; accountId?: string; botId?: string }
+  > {
+    const api = this.api();
+    if (!api?.createBot || !api.issueBotKey) {
+      return { ok: false, step: "bot", message: "这个传输不支持建立 Bot 身份。" };
+    }
+    let bot: BotView;
+    try {
+      const name = input.displayName?.trim() || input.username;
+      bot = await api.createBot({
+        name,
+        account: { username: input.username, displayName: name },
+        persona: { name: input.personaName?.trim() || name, instruction: input.persona },
+        modelKind: input.modelKind,
+        defaultModel: input.defaultModel,
+      });
+    } catch (error) {
+      return { ok: false, step: "bot", message: failureOf(error).message };
+    }
+    this.reloadAccountsSoon();
+    try {
+      const issuedKey = await api.issueBotKey(bot.botId, "created-with-account");
+      return { ok: true, accountId: bot.accountId ?? "", botId: bot.botId, issuedKey };
+    } catch (error) {
+      return {
+        ok: false,
+        step: "key",
+        accountId: bot.accountId,
+        botId: bot.botId,
+        message: failureOf(error).message,
+      };
+    }
+  }
+
   /** The 精灵 account's persona: a Role document, then the Profile binding it.
-   * These are two explicit server writes; a failure names which step failed so
-   * the dialog can say what exists and what does not. */
+   * Kept for callers that already have an account; the create dialog uses
+   * createSprite so the persona belongs to a real Bot. */
   async createRoleAndProfile(
     accountId: string,
     persona: { name: string; instruction: string },
@@ -373,6 +437,98 @@ class IdentityAccessStore {
       this.accountBotsError.set(failureOf(error));
       this.accountBots.set([]);
       this.accountBotsLoaded.set(true);
+    }
+  }
+
+  /**
+   * A service account's key metadata. The plaintext is never part of this read;
+   * issue is the only place it exists.
+   */
+  async loadAccountKeys(accountId: string): Promise<void> {
+    const api = this.api();
+    const token = ++this.accountKeysToken;
+    this.accountKeysAccountId.set(accountId);
+    if (!api?.listAccountKeys) {
+      this.accountKeys.set([]);
+      this.accountKeysLoaded.set(true);
+      this.accountKeysError.set({ status: null, message: "这个传输不提供账号密钥。", unavailable: true });
+      return;
+    }
+    this.accountKeysLoading.set(true);
+    this.accountKeysError.set(null);
+    try {
+      const keys = await api.listAccountKeys(accountId);
+      if (token !== this.accountKeysToken) return;
+      this.accountKeys.set(keys);
+      this.accountKeysLoaded.set(true);
+    } catch (error) {
+      if (token !== this.accountKeysToken) return;
+      this.accountKeysError.set(failureOf(error));
+      this.accountKeys.set([]);
+      this.accountKeysLoaded.set(true);
+    } finally {
+      if (token === this.accountKeysToken) this.accountKeysLoading.set(false);
+    }
+  }
+
+  async issueAccountKey(accountId: string, label: string): Promise<boolean> {
+    const api = this.api();
+    if (!api?.issueAccountKey) {
+      this.accountActionError.set("这个传输不支持签发账号密钥。");
+      return false;
+    }
+    this.accountKeyBusy.set("issue");
+    this.accountActionError.set(null);
+    try {
+      const issued = await api.issueAccountKey(accountId, label.trim());
+      this.issuedAccountKey.set(issued);
+      await this.loadAccountKeys(accountId);
+      return true;
+    } catch (error) {
+      this.accountActionError.set(failureOf(error).message);
+      return false;
+    } finally {
+      this.accountKeyBusy.set(null);
+    }
+  }
+
+  closeIssuedAccountKey(): void {
+    this.issuedAccountKey.set(null);
+  }
+
+  async revokeAccountKey(accountId: string, keyId: string): Promise<boolean> {
+    const api = this.api();
+    if (!api?.revokeAccountKey) {
+      this.accountActionError.set("这个传输不支持吊销账号密钥。");
+      return false;
+    }
+    this.accountKeyBusy.set(keyId);
+    this.accountActionError.set(null);
+    try {
+      await api.revokeAccountKey(accountId, keyId);
+      await this.loadAccountKeys(accountId);
+      return true;
+    } catch (error) {
+      this.accountActionError.set(failureOf(error).message);
+      return false;
+    } finally {
+      this.accountKeyBusy.set(null);
+    }
+  }
+
+  /** Retry the Bot-key half of a 精灵 create that already made the Bot. */
+  async issueSpriteKey(botId: string): Promise<IssuedAccountKeyView | null> {
+    const api = this.api();
+    if (!api?.issueBotKey) {
+      this.accountActionError.set("这个传输不支持签发 Bot 密钥。");
+      return null;
+    }
+    this.accountActionError.set(null);
+    try {
+      return await api.issueBotKey(botId, "created-with-account");
+    } catch (error) {
+      this.accountActionError.set(failureOf(error).message);
+      return null;
     }
   }
 
@@ -910,6 +1066,14 @@ class IdentityAccessStore {
     this.accountBots.set([]);
     this.accountBotsError.set(null);
     this.accountBotsLoaded.set(false);
+    this.accountKeysToken += 1;
+    this.accountKeys.set([]);
+    this.accountKeysError.set(null);
+    this.accountKeysLoading.set(false);
+    this.accountKeysLoaded.set(false);
+    this.accountKeysAccountId.set(null);
+    this.issuedAccountKey.set(null);
+    this.accountKeyBusy.set(null);
     this.groupDetail.set(null);
     this.groupDetailError.set(null);
     this.groupDetailLoading.set(false);
@@ -970,6 +1134,7 @@ class IdentityAccessStore {
       if (accountId && this.accountDetail()) {
         await this.loadAccount(accountId);
         if (this.accountBotsLoaded() && can("bot.read")) await this.loadAccountBots(accountId);
+        if (this.accountKeysLoaded() && can("account.manage")) await this.loadAccountKeys(accountId);
       }
     }
     // The account index's 「最近活动」 is derived from the audit ledger; a
