@@ -71,6 +71,12 @@ func runStartCmd(args []string, stdout, stderr io.Writer) int {
 	if !supportsLocalPostgres() {
 		fmt.Fprintln(stderr, "keel start: this build has no PostgreSQL runtime (lite/source); using the local PostgreSQL on PATH")
 	}
+	// The local desktop must have a durable secret box without manual setup:
+	// persist one key under KEEL_HOME and let auth/CSRF/tenant secrets share it.
+	if err := ensureLocalSecretKey(); err != nil {
+		fmt.Fprintf(stderr, "keel start: %v\n", err)
+		return 1
+	}
 
 	dsnValue := strings.TrimSpace(*dsn)
 	if dsnValue == "" {
