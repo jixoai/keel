@@ -20,12 +20,16 @@ on:
       tag:
         description: "Tag to publish (e.g. v0.3.0)"
         required: true
+      reuse_run_id:
+        description: "Optional: reuse native/web build artifacts from this workflow run id"
+        required: false
 
 permissions:
   contents: write
+  actions: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -34,9 +38,12 @@ jobs:
   # sequentially in one macOS job (one queue slot) while the web client builds
   # in parallel. The per-arch target dirs keep the two Rust builds independent.
   native-macos:
+    if: ${{ inputs.reuse_run_id == '' }}
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
 
       - name: install NSH
         run: |
@@ -117,9 +124,12 @@ jobs:
           if-no-files-found: error
 
   web-client:
+    if: ${{ inputs.reuse_run_id == '' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
 
       - name: install NSH
         run: |
@@ -168,9 +178,12 @@ jobs:
 
   release:
     needs: [native-macos, web-client]
+    if: ${{ always() && (inputs.reuse_run_id != '' || (needs.native-macos.result == 'success' && needs.web-client.result == 'success')) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
 
       - uses: actions/setup-go@v7.1.0
         with:
@@ -178,21 +191,39 @@ jobs:
           cache: true
 
       - uses: actions/download-artifact@v4
+        if: inputs.reuse_run_id == ''
         with:
           pattern: keel-native-client-*
           path: ${{ runner.temp }}/native-client
           merge-multiple: true
 
       - uses: actions/download-artifact@v4
+        if: inputs.reuse_run_id == ''
         with:
           name: keel-web
           path: ${{ runner.temp }}/web-client
+
+      - name: download reusable build artifacts
+        if: inputs.reuse_run_id != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/native-client" "$RUNNER_TEMP/web-client"
+          for name in keel-native-client-arm64 keel-native-client-x86_64; do
+            gh run download "${{ inputs.reuse_run_id }}" --repo "$GITHUB_REPOSITORY" -n "$name" -D "$RUNNER_TEMP/native-client"
+          done
+          gh run download "${{ inputs.reuse_run_id }}" --repo "$GITHUB_REPOSITORY" -n keel-web -D "$RUNNER_TEMP/web-client"
 
       - name: version gate (tag ↔ keel version)
         id: ver
         run: |
           REF="${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}"
           VERSION="${REF#v}"
+          if [ "$(git rev-parse HEAD)" != "$(git rev-parse "${REF}^{commit}")" ]; then
+            echo "::error::$REF does not point at the checked-out source"
+            exit 1
+          fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
           BUILT="$(go run ./cmd/keel version | sed -n 's/^keel //p' | head -1)"
