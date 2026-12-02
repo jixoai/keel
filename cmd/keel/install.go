@@ -314,9 +314,11 @@ func installWindows(noOpen, force bool, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stderr, "keel install: %v\n", err)
 			return 1
 		}
-		// Do not extract PostgreSQL here: the first `start` downloads (thin) or
-		// extracts (full) under %USERPROFILE%\.keel. Copying the tree into the
-		// install directory would duplicate hundreds of megabytes.
+		// Do not extract PostgreSQL or the native client here: the first
+		// `start` downloads/extracts PostgreSQL (thin/full) and extracts the
+		// embedded NSH client under %USERPROFILE%\.keel. Copying those trees
+		// into the install directory would duplicate hundreds of megabytes and
+		// split the client marker from the keel.exe that owns it.
 		_ = copyEmbeddedFile(embeddedReadme, filepath.Join(dir, "README.md"))
 	}
 	if err := registerWindowsScheme(target); err != nil {

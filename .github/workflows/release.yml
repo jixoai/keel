@@ -33,10 +33,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # GitHub's hosted macOS arm64 capacity is intermittent; two native jobs can
-  # wait past the 15-minute queue window and be cancelled. Build both arches
-  # sequentially in one macOS job (one queue slot) while the web client builds
-  # in parallel. The per-arch target dirs keep the two Rust builds independent.
+  # GitHub's hosted macOS arm64 capacity is intermittent; separate native jobs
+  # can wait past the 15-minute queue window and be cancelled. Build both
+  # macOS arches and the cross-compiled Windows client sequentially in one
+  # macOS job (one queue slot) while the web client builds in parallel.
   native-macos:
     if: ${{ inputs.reuse_run_id == '' }}
     runs-on: macos-15
@@ -51,11 +51,12 @@ jobs:
           curl -fsSL https://nsh.dev/install.sh | NSH_VERSION=v0.8.0 sh -s --
           echo "$HOME/.nsh/bin" >> "$GITHUB_PATH"
 
-      - name: install Rust 1.100.1 and macOS targets
+      - name: install Rust 1.100.1 and targets
         run: |
           set -euo pipefail
           rustup toolchain install 1.100.1 --profile minimal
-          rustup target add aarch64-apple-darwin x86_64-apple-darwin --toolchain 1.100.1
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin x86_64-pc-windows-msvc --toolchain 1.100.1
+          rustup component add llvm-tools --toolchain 1.100.1
           rustc --version
 
       - uses: actions/cache@v4
@@ -63,9 +64,11 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
+            ~/.cargo/bin/cargo-xwin
             ${{ runner.temp }}/nsh-target-arm64
             ${{ runner.temp }}/nsh-target-x86_64
-          key: nsh-macos-${{ runner.arch }}-0.8.0-rust-1.100.1-v1
+            ${{ runner.temp }}/nsh-windows-target
+          key: nsh-native-${{ runner.arch }}-0.8.0-rust-1.100.1-v2
 
       - name: package the native client (arm64)
         env:
@@ -111,6 +114,33 @@ jobs:
           }
           ls -lh "$RUNNER_TEMP/client-x86_64.tar.gz"
 
+      - name: install cargo-xwin for the Windows cross-build
+        run: |
+          set -euo pipefail
+          if [ ! -x "$HOME/.cargo/bin/cargo-xwin" ]; then
+            rustup run 1.100.1 cargo install --locked cargo-xwin
+          fi
+          "$HOME/.cargo/bin/cargo-xwin" --version
+
+      - name: package the native client (Windows amd64)
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/nsh-windows-target
+          CARGO_PROFILE_RELEASE_STRIP: none
+        run: |
+          set -euo pipefail
+          ./scripts/package-native-windows.sh "$RUNNER_TEMP/native-windows" "$RUNNER_TEMP/client-windows-amd64.zip"
+          unzip -p "$RUNNER_TEMP/client-windows-amd64.zip" Keel.exe > "$RUNNER_TEMP/Keel.exe"
+          file "$RUNNER_TEMP/Keel.exe"
+          file "$RUNNER_TEMP/Keel.exe" | grep -q 'PE32+' || {
+            echo "::error::native client Windows archive is not a PE32+ binary"
+            exit 1
+          }
+          file "$RUNNER_TEMP/Keel.exe" | grep -q 'x86-64' || {
+            echo "::error::native client Windows archive is not x86-64"
+            exit 1
+          }
+          ls -lh "$RUNNER_TEMP/client-windows-amd64.zip"
+
       - uses: actions/upload-artifact@v4
         with:
           name: keel-native-client-arm64
@@ -122,6 +152,13 @@ jobs:
           name: keel-native-client-x86_64
           path: ${{ runner.temp }}/client-x86_64.tar.gz
           if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: keel-native-client-windows
+          path: ${{ runner.temp }}/client-windows-amd64.zip
+          if-no-files-found: error
+
 
   web-client:
     if: ${{ inputs.reuse_run_id == '' }}
@@ -210,7 +247,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/native-client" "$RUNNER_TEMP/web-client"
-          for name in keel-native-client-arm64 keel-native-client-x86_64; do
+          for name in keel-native-client-arm64 keel-native-client-x86_64 keel-native-client-windows; do
             gh run download "${{ inputs.reuse_run_id }}" --repo "$GITHUB_REPOSITORY" -n "$name" -D "$RUNNER_TEMP/native-client"
           done
           gh run download "${{ inputs.reuse_run_id }}" --repo "$GITHUB_REPOSITORY" -n keel-web -D "$RUNNER_TEMP/web-client"
@@ -275,7 +312,7 @@ jobs:
             # pgassets is deliberately separate so no thin/lite build can pick
             # up a stray PostgreSQL archive.
             rm -rf cmd/keel/assets/web cmd/keel/pgassets
-            rm -f cmd/keel/assets/pg.txz
+            rm -f cmd/keel/assets/pg.txz cmd/keel/assets/client.zip
             cp "$WEB_TAR" cmd/keel/assets/web.tar.gz
             cp web/icon.png cmd/keel/assets/icon.png
             cp README.md cmd/keel/assets/README.md
@@ -288,8 +325,11 @@ jobs:
                 *) echo "::error::no native client for darwin/$GOARCH"; exit 1 ;;
               esac
               cp "$NATIVE_CLIENT_DIR/client-$native_arch.tar.gz" cmd/keel/assets/client.tar.gz
+            elif [ "$GOOS" = "windows" ]; then
+              cp "$NATIVE_CLIENT_DIR/client-windows-amd64.zip" cmd/keel/assets/client.zip
+              printf 'native client for windows is client.zip\n' > cmd/keel/assets/client.tar.gz
             else
-              printf 'native client is macOS-only; this build uses the web/TUI host\n' > cmd/keel/assets/client.tar.gz
+              printf 'native client is macOS/Windows-only; this build uses the web/TUI host\n' > cmd/keel/assets/client.tar.gz
             fi
 
             # Default artifact: thin. No PostgreSQL bytes; the first
@@ -340,7 +380,7 @@ jobs:
           done
           # The next checkout/build starts from the placeholder again.
           rm -rf cmd/keel/assets/web cmd/keel/assets/web.tar.gz cmd/keel/assets/icon.png cmd/keel/assets/README.md cmd/keel/pgassets
-          rm -f cmd/keel/assets/pg.txz
+          rm -f cmd/keel/assets/pg.txz cmd/keel/assets/client.zip
           git checkout -- cmd/keel/assets/client.tar.gz 2>/dev/null || true
           ls -la dist
 
@@ -408,7 +448,8 @@ jobs:
           again in under a second after an idle restart. Windows keeps the
           documented bounded-rebind fallback.
           macOS:  chmod +x keel && ./keel install   (native NSH AppKit window; ad-hoc signed, no notarization)
-          Others: chmod +x keel && ./keel start     (web UI; no database, no KEEL_DSN, no Docker)
+          Windows: keel.exe install                 (native NSH window; per-user, no admin prompt)
+          Linux:  chmod +x keel && ./keel start     (web UI; no database, no KEEL_DSN, no Docker)
           Local:  keel start persists \$KEEL_HOME/secret.key (0600), so the
                   credential service-key mode works without exporting
                   KEEL_SECRET_KEY; an explicit key still wins.

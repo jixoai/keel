@@ -1,7 +1,8 @@
 // `keel start`: the one command a downloaded binary needs. It extracts the
-// embedded runtime (PostgreSQL + web client), lets the existing auto-DB path
-// initialize the local cluster, starts the product server on loopback, and
-// opens the browser. No KEEL_DSN, no Docker, no manual initdb.
+// embedded runtime (PostgreSQL + web + native client), lets the existing auto-DB
+// path initialize the local cluster, starts the product server on loopback, and
+// opens the native window (or the browser when this build has no native client).
+// No KEEL_DSN, no Docker, no manual initdb.
 package main
 
 import (
@@ -190,13 +191,18 @@ type nativeClientLaunch struct {
 }
 
 // nativeClientLaunchFor resolves the embedded native client below root (a
-// runtime dir or an installed Resources dir). It is nil outside macOS and for
-// source builds with no native payload, which keeps the browser fallback.
+// runtime dir or an installed Resources dir). It is false for source builds
+// with no native payload and for OS targets without one, which keeps the
+// browser fallback.
 func nativeClientLaunchFor(root, origin string) (nativeClientLaunch, bool) {
-	if runtime.GOOS != "darwin" || strings.TrimSpace(origin) == "" {
+	return nativeClientLaunchForOS(runtime.GOOS, root, origin)
+}
+
+func nativeClientLaunchForOS(goos, root, origin string) (nativeClientLaunch, bool) {
+	if _, ok := nativeClientTargetFor(goos); !ok || strings.TrimSpace(origin) == "" {
 		return nativeClientLaunch{}, false
 	}
-	exe := nativeClientExecutable(nativeClientPayloadDir(root))
+	exe := nativeClientExecutableFor(goos, nativeClientPayloadDir(root))
 	if exe == "" {
 		return nativeClientLaunch{}, false
 	}
@@ -207,11 +213,15 @@ func nativeClientLaunchFor(root, origin string) (nativeClientLaunch, bool) {
 	}, true
 }
 
-// desktopLaunchFor selects the native window on macOS. A nil result is the
-// browser fallback (source build or non-darwin); a native client never opens a
-// browser.
+// desktopLaunchFor selects the native window when this build has one. A nil
+// result is the browser fallback (source build or an OS without a native
+// client); a native client never opens a browser.
 func desktopLaunchFor(runtimeDir, addr string) *nativeClientLaunch {
-	client, ok := nativeClientLaunchFor(runtimeDir, browserURL(addr))
+	return desktopLaunchForOS(runtime.GOOS, runtimeDir, addr)
+}
+
+func desktopLaunchForOS(goos, runtimeDir, addr string) *nativeClientLaunch {
+	client, ok := nativeClientLaunchForOS(goos, runtimeDir, browserURL(addr))
 	if !ok {
 		return nil
 	}
@@ -220,9 +230,12 @@ func desktopLaunchFor(runtimeDir, addr string) *nativeClientLaunch {
 
 func nativeClientCommand(client nativeClientLaunch) *exec.Cmd {
 	cmd := exec.Command(client.Path, client.Args...)
+	// The Windows runner resolves its bundle and sibling DLLs relative to its
+	// own directory; macOS is insensitive to cwd but one rule keeps one launch
+	// path.
+	cmd.Dir = filepath.Dir(client.Path)
 	// The UI process needs the kernel origin, not the deployment secret. Keep
-	// KEEL_SECRET_KEY out of the child even though runStartCmd exports it for
-	// the in-process auth/secret box.
+	// KEEL_SECRET_KEY out even if the parent environment carries it.
 	env := make([]string, 0, len(os.Environ())+len(client.Env))
 	for _, entry := range os.Environ() {
 		if strings.HasPrefix(entry, "KEEL_SECRET_KEY=") {

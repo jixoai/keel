@@ -7,12 +7,12 @@
 //	keel-lite   SQLite-only: the web client is embedded, PostgreSQL is never
 //	            embedded and never downloaded
 //
-// A source checkout builds with only assets/README.txt and the non-gzip
-// client.tar.gz placeholder; `keel start` then falls back to an external
-// PostgreSQL and web/dist. The release workflow (and
+// A source checkout builds with no runtime assets at all; `keel start` then
+// falls back to an external PostgreSQL and web/dist. The release workflow (and
 // scripts/package-self-contained.sh) fills assets/web.tar.gz plus, for the full
-// variant only, pgassets/pg.txz; a native release also replaces the client
-// placeholder with the NSH .app tar.
+// variant only, pgassets/pg.txz. A native release adds the OS payload:
+// assets/client.tar.gz (a gzip tar of Keel.app) on darwin or
+// assets/client.zip (the NSH Windows app directory) on windows.
 //
 // Assets are extracted once per version under $KEEL_HOME/runtime/<version> (or
 // used in place from a .app's Contents/Resources), never from /tmp: the data
@@ -23,6 +23,7 @@ package main
 
 import (
 	"archive/tar"
+	"archive/zip"
 	"bytes"
 	"compress/gzip"
 	"crypto/sha256"
@@ -32,6 +33,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -47,19 +49,22 @@ var embeddedAssets embed.FS
 var bundledAssets fs.FS = embeddedAssets
 
 const (
-	embeddedPGRoot        = "pgassets/pg.txz"
-	embeddedWebArchive    = "assets/web.tar.gz"
-	embeddedClientArchive = "assets/client.tar.gz"
-	embeddedIcon          = "assets/icon.png"
-	embeddedReadme        = "assets/README.md"
-	runtimeMarker         = ".ready"
-	pgRuntimeMarker       = ".pg-ready"
-	clientMarker          = ".client-ready"
-	// The native client archive holds the contents of client/, i.e. a
-	// top-level Keel.app. The runner name is overridable at resolve time so a
+	embeddedPGRoot               = "pgassets/pg.txz"
+	embeddedWebArchive           = "assets/web.tar.gz"
+	embeddedClientArchive        = "assets/client.tar.gz"
+	embeddedWindowsClientArchive = "assets/client.zip"
+	embeddedIcon                 = "assets/icon.png"
+	embeddedReadme               = "assets/README.md"
+	runtimeMarker                = ".ready"
+	pgRuntimeMarker              = ".pg-ready"
+	clientMarker                 = ".client-ready"
+	// The native client payload holds the contents of client/. macOS keeps the
+	// NSH .app (a top-level Keel.app); Windows keeps the app directory with
+	// Keel.exe at its root. The runner name is overridable at resolve time so a
 	// renamed NSH binary still launches.
-	nativeClientBundle = "Keel.app"
-	nativeClientRunner = "Keel"
+	nativeClientBundle        = "Keel.app"
+	nativeClientRunner        = "Keel"
+	nativeClientWindowsRunner = "Keel.exe"
 	// pgRuntimeVersion must match the asset published by release.yml as
 	// keel-pg-<version>-<os>-<arch>.txz.
 	pgRuntimeVersion = "18.7.0"
@@ -89,22 +94,70 @@ func embeddedWebSize() int64 {
 	return info.Size()
 }
 
+// nativeClientTarget describes the native client payload for one operating
+// system. Only darwin and windows embed one; source builds and other release
+// targets have no payload and keep the browser/TUI path.
+type nativeClientTarget struct {
+	goos    string
+	archive string
+	bundle  string // macOS .app directory; empty on Windows
+	runner  string // preferred runner name inside the payload
+}
+
+func nativeClientTargetFor(goos string) (nativeClientTarget, bool) {
+	switch goos {
+	case "darwin":
+		return nativeClientTarget{
+			goos:    goos,
+			archive: embeddedClientArchive,
+			bundle:  nativeClientBundle,
+			runner:  nativeClientRunner,
+		}, true
+	case "windows":
+		return nativeClientTarget{
+			goos:    goos,
+			archive: embeddedWindowsClientArchive,
+			runner:  nativeClientWindowsRunner,
+		}, true
+	default:
+		return nativeClientTarget{}, false
+	}
+}
+
 // nativeClientSignature keys the extracted native client to the embedded
-// archive. The source checkout and non-darwin release targets ship a non-gzip
-// placeholder, so an empty signature means "this build has no native client".
+// archive. A missing archive (source checkout) or a non-archive placeholder
+// yields an empty signature, meaning "this build has no native client".
 func nativeClientSignature() string {
-	data, err := fs.ReadFile(bundledAssets, embeddedClientArchive)
-	if err != nil || !isNativeClientArchive(data) {
+	return nativeClientSignatureFor(runtime.GOOS)
+}
+
+func nativeClientSignatureFor(goos string) string {
+	target, ok := nativeClientTargetFor(goos)
+	if !ok {
+		return ""
+	}
+	data, err := fs.ReadFile(bundledAssets, target.archive)
+	if err != nil || !isNativeClientArchive(target.goos, data) {
 		return ""
 	}
 	sum := sha256.Sum256(data)
 	return fmt.Sprintf("%x", sum)
 }
 
-func isNativeClientArchive(data []byte) bool {
-	// gzip magic. The placeholder is plain text and must never reach
-	// extractWebPayload.
-	return len(data) > 2 && data[0] == 0x1f && data[1] == 0x8b
+// isNativeClientArchive checks the OS archive's magic. The placeholder text
+// used on platforms without a native client must never reach an extractor.
+func isNativeClientArchive(goos string, data []byte) bool {
+	switch goos {
+	case "darwin":
+		return len(data) > 2 && data[0] == 0x1f && data[1] == 0x8b
+	case "windows":
+		// A non-empty ZIP starts with PK\x03\x04; an empty one with PK\x05\x06
+		// (which later fails the layout check with a readable error).
+		return len(data) >= 4 && data[0] == 'P' && data[1] == 'K' &&
+			((data[2] == 0x03 && data[3] == 0x04) || (data[2] == 0x05 && data[3] == 0x06))
+	default:
+		return false
+	}
 }
 
 func hasEmbeddedNativeClient() bool {
@@ -112,15 +165,42 @@ func hasEmbeddedNativeClient() bool {
 }
 
 // nativeClientExecutable resolves the NSH runner inside a payload directory
-// (the one containing Keel.app). NSH names it Keel; if the packaging step
-// renames it, the runner is found by scanning Contents/MacOS.
+// (the one containing Keel.app or Keel.exe). On macOS NSH names it Keel; on
+// Windows Keel.exe. A renamed runner is found by scanning the expected
+// directory, so repackaging does not silently fall back to the browser.
 func nativeClientExecutable(payloadDir string) string {
-	if payloadDir == "" {
+	return nativeClientExecutableFor(runtime.GOOS, payloadDir)
+}
+
+func nativeClientExecutableFor(goos, payloadDir string) string {
+	target, ok := nativeClientTargetFor(goos)
+	if !ok || payloadDir == "" {
 		return ""
 	}
-	macOS := filepath.Join(payloadDir, nativeClientBundle, "Contents", "MacOS")
-	preferred := filepath.Join(macOS, nativeClientRunner)
-	if info, err := os.Stat(preferred); err == nil && info.Mode().IsRegular() {
+	if target.goos == "windows" {
+		preferred := filepath.Join(payloadDir, target.runner)
+		if isRegularFile(preferred) {
+			return preferred
+		}
+		entries, err := os.ReadDir(payloadDir)
+		if err != nil {
+			return ""
+		}
+		for _, entry := range entries {
+			if entry.IsDir() || !strings.EqualFold(filepath.Ext(entry.Name()), ".exe") {
+				continue
+			}
+			info, err := entry.Info()
+			if err != nil || !info.Mode().IsRegular() {
+				continue
+			}
+			return filepath.Join(payloadDir, entry.Name())
+		}
+		return ""
+	}
+	macOS := filepath.Join(payloadDir, target.bundle, "Contents", "MacOS")
+	preferred := filepath.Join(macOS, target.runner)
+	if isRegularFile(preferred) {
 		return preferred
 	}
 	entries, err := os.ReadDir(macOS)
@@ -140,14 +220,32 @@ func nativeClientExecutable(payloadDir string) string {
 	return ""
 }
 
+func isRegularFile(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.Mode().IsRegular()
+}
+
 func nativeClientPayloadDir(root string) string {
 	return filepath.Join(root, "client")
 }
 
 // nativeClientAppPresent reports whether dir (the payload root, not the
-// runtime root) contains the expected .app layout.
+// runtime root) contains the expected native layout.
 func nativeClientAppPresent(dir string) bool {
-	return isDir(filepath.Join(dir, nativeClientBundle, "Contents", "MacOS"))
+	return nativeClientAppPresentFor(runtime.GOOS, dir)
+}
+
+func nativeClientAppPresentFor(goos, dir string) bool {
+	target, ok := nativeClientTargetFor(goos)
+	if !ok {
+		return false
+	}
+	if target.goos == "windows" {
+		// The marker, not a directory listing, is the reuse authority; still
+		// require the runner so a partially removed tree re-extracts.
+		return nativeClientExecutableFor(goos, dir) != ""
+	}
+	return isDir(filepath.Join(dir, target.bundle, "Contents", "MacOS"))
 }
 
 func keelHome() string {
@@ -473,22 +571,26 @@ func pgRuntimePresent(root string) bool {
 	return findPGTool(filepath.Join(root, "pg", "bin"), "initdb") != ""
 }
 
-// ensureNativeClient extracts the embedded NSH .app once per payload. It is a
-// no-op on non-darwin (the release embeds a placeholder there) and on source
-// builds, where the archive is not gzip.
+// ensureNativeClient extracts the embedded NSH client once per payload. It is
+// a no-op on targets without an embedded client (Linux, source builds).
 func ensureNativeClient(root string, stderr io.Writer) error {
-	if runtime.GOOS != "darwin" {
+	return ensureNativeClientFor(runtime.GOOS, root, stderr)
+}
+
+func ensureNativeClientFor(goos, root string, stderr io.Writer) error {
+	target, ok := nativeClientTargetFor(goos)
+	if !ok {
 		return nil
 	}
-	want := nativeClientSignature()
+	want := nativeClientSignatureFor(goos)
 	if want == "" {
 		return nil
 	}
 	marker := filepath.Join(root, clientMarker)
-	if got, err := os.ReadFile(marker); err == nil && strings.TrimSpace(string(got)) == want && nativeClientAppPresent(nativeClientPayloadDir(root)) {
+	if got, err := os.ReadFile(marker); err == nil && strings.TrimSpace(string(got)) == want && nativeClientAppPresentFor(goos, nativeClientPayloadDir(root)) {
 		return nil
 	}
-	data, err := fs.ReadFile(bundledAssets, embeddedClientArchive)
+	data, err := fs.ReadFile(bundledAssets, target.archive)
 	if err != nil {
 		return fmt.Errorf("open embedded native client archive: %w", err)
 	}
@@ -497,17 +599,20 @@ func ensureNativeClient(root string, stderr io.Writer) error {
 	if err := os.MkdirAll(tmp, 0o700); err != nil {
 		return err
 	}
-	if err := extractWebPayload(bytes.NewReader(data), tmp); err != nil {
+	if err := extractNativeClientPayload(target, data, tmp); err != nil {
 		_ = os.RemoveAll(tmp)
 		return fmt.Errorf("extract embedded native client: %w", err)
 	}
-	if !nativeClientAppPresent(tmp) {
+	if !nativeClientAppPresentFor(goos, tmp) {
 		_ = os.RemoveAll(tmp)
-		return fmt.Errorf("embedded native client has no %s/Contents/MacOS layout", nativeClientBundle)
+		return fmt.Errorf("embedded native client has no %s", nativeClientLayoutHint(target))
 	}
-	if exe := nativeClientExecutable(tmp); exe != "" {
-		_ = os.Chmod(exe, 0o755)
+	exe := nativeClientExecutableFor(goos, tmp)
+	if exe == "" {
+		_ = os.RemoveAll(tmp)
+		return fmt.Errorf("embedded native client has no %s", nativeClientLayoutHint(target))
 	}
+	_ = os.Chmod(exe, 0o755)
 	clientDir := nativeClientPayloadDir(root)
 	if err := replaceDir(tmp, clientDir); err != nil {
 		_ = os.RemoveAll(tmp)
@@ -520,6 +625,103 @@ func ensureNativeClient(root string, stderr io.Writer) error {
 		fmt.Fprintf(stderr, "keel: native client extracted to %s\n", clientDir)
 	}
 	return nil
+}
+
+func nativeClientLayoutHint(target nativeClientTarget) string {
+	if target.goos == "windows" {
+		return target.runner + " runner"
+	}
+	return target.bundle + "/Contents/MacOS layout"
+}
+
+func extractNativeClientPayload(target nativeClientTarget, data []byte, dst string) error {
+	switch target.goos {
+	case "darwin":
+		return extractWebPayload(bytes.NewReader(data), dst)
+	case "windows":
+		return extractNativeClientZip(data, dst)
+	default:
+		return fmt.Errorf("no native client extractor for %s", target.goos)
+	}
+}
+
+// extractNativeClientZip unpacks the NSH Windows app directory. ZIP names use
+// forward slashes; backslashes and drive prefixes are refused because they are
+// path separators or drive syntax on the target even though they are literal
+// bytes in the archive.
+func extractNativeClientZip(data []byte, dst string) error {
+	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		return fmt.Errorf("read embedded native client zip: %w", err)
+	}
+	for _, entry := range zr.File {
+		name, err := safeZipEntryName(entry.Name)
+		if err != nil {
+			return err
+		}
+		mode := entry.Mode()
+		if mode&os.ModeSymlink != 0 {
+			return fmt.Errorf("native client zip has a symlink entry %q", entry.Name)
+		}
+		target := filepath.Join(dst, name)
+		if entry.FileInfo().IsDir() {
+			if err := os.MkdirAll(target, 0o755); err != nil {
+				return err
+			}
+			continue
+		}
+		if !mode.IsRegular() {
+			return fmt.Errorf("native client zip has an unsupported entry %q", entry.Name)
+		}
+		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+			return err
+		}
+		perm := mode.Perm()
+		if perm == 0 {
+			perm = 0o644
+		}
+		rc, err := entry.Open()
+		if err != nil {
+			return err
+		}
+		out, err := os.OpenFile(target, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, perm)
+		if err != nil {
+			_ = rc.Close()
+			return err
+		}
+		_, copyErr := io.Copy(out, rc)
+		closeErr := rc.Close()
+		writeErr := out.Close()
+		if copyErr != nil {
+			return copyErr
+		}
+		if closeErr != nil {
+			return closeErr
+		}
+		if writeErr != nil {
+			return writeErr
+		}
+	}
+	return nil
+}
+
+// safeZipEntryName rejects absolute, traversal, drive/UNC and empty names and
+// returns the entry path relative to the extraction root.
+func safeZipEntryName(name string) (string, error) {
+	if name == "" {
+		return "", fmt.Errorf("native client zip has an empty entry name")
+	}
+	if strings.ContainsAny(name, `\:`) {
+		return "", fmt.Errorf("native client zip has an unsafe path %q", name)
+	}
+	if path.IsAbs(name) {
+		return "", fmt.Errorf("native client zip has an unsafe path %q", name)
+	}
+	clean := path.Clean(name)
+	if clean == "." || clean == ".." || strings.HasPrefix(clean, "../") {
+		return "", fmt.Errorf("native client zip has an unsafe path %q", name)
+	}
+	return filepath.FromSlash(clean), nil
 }
 
 func extractEmbeddedPostgres(root string) error {

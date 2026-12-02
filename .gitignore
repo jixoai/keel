@@ -17,6 +17,7 @@ __pycache__/
 /cmd/keel/assets/web/
 /cmd/keel/assets/web.tar.gz
 /cmd/keel/assets/client.tar.gz
+/cmd/keel/assets/client.zip
 /cmd/keel/assets/icon.png
 /cmd/keel/assets/README.md
 # legacy path from before pgassets/ split; remove stale copies
