@@ -11,7 +11,7 @@
 // sink; the app shell's header, sidebar and status pane stay outside it. That
 // is what keeps the app's behavior and the embeddable surface one
 // implementation.
-import { cleanup, effect, type JSX, setColorScheme, signal, Text, View, windowSize } from "nsh";
+import { cleanup, effect, type JSX, setColorScheme, signal, View, windowSize } from "nsh";
 import type {
   ChatViewNavigationIntent,
   ChatViewVisibility,
@@ -154,29 +154,41 @@ export function KeelHarnessChatView(props: KeelHarnessChatViewProps) {
     const transport = props.data?.transport;
     if (!transport) return;
     if (installedBase === transport.baseUrl && installedFetch === transport.fetch) return;
-    const base = transport.baseUrl;
-    const fetchImpl = transport.fetch;
-    const timer = setTimeout(() => {
-      installedBase = base;
-      installedFetch = fetchImpl;
-      store.installChatTransport({ baseUrl: base, fetch: fetchImpl });
-    }, 0);
-    cleanup(() => clearTimeout(timer));
+    installedBase = transport.baseUrl;
+    installedFetch = transport.fetch;
+    // Installed synchronously: the session-open effect below must never run
+    // ahead of it, so there is one ordering, not two 0ms timers racing.
+    store.installChatTransport({ baseUrl: transport.baseUrl, fetch: transport.fetch });
   });
 
   // ---- the session scope ---------------------------------------------------
   let wantedSession: string | null = null;
+  let openGeneration = 0;
   effect(() => {
     const wanted = props.sessionId;
-    if (!wanted || wanted === wantedSession) return;
+    if (!wanted) return;
     // Wait for the store's boot probe / an injected transport to settle and
     // for the session list to land: opening against a half-built transport
     // would report a session that is not there yet.
     if (store.mode() === "checking" || store.sessionsLoading()) return;
-    wantedSession = wanted;
-    if (store.activeId() === wanted) return;
-    const timer = setTimeout(() => void store.openSession(wanted), 0);
-    cleanup(() => clearTimeout(timer));
+    if (store.activeId() === wanted) {
+      wantedSession = wanted;
+      return;
+    }
+    if (wantedSession === wanted) return;
+    // The dedupe mark is set when the open actually starts, not when the timer
+    // is scheduled: an effect re-run that cancels this timer must leave the
+    // session openable, not mark it as already opened.
+    const generation = ++openGeneration;
+    const timer = setTimeout(() => {
+      if (generation !== openGeneration) return;
+      wantedSession = wanted;
+      void store.openSession(wanted);
+    }, 0);
+    cleanup(() => {
+      if (generation === openGeneration) openGeneration += 1;
+      clearTimeout(timer);
+    });
   });
 
   let lastSession: string | null | undefined = undefined;
@@ -222,15 +234,39 @@ export function KeelHarnessChatView(props: KeelHarnessChatViewProps) {
     }
     lastConnection = status;
   });
+  // `openSession` keeps its failure in the store's notice; a host listening for
+  // `phase:"session"` must see the real reason, not only a generic closed
+  // connection. The prefix is the store's own wording, not a client string.
+  let lastNotice = "";
+  effect(() => {
+    const text = store.notice()?.text ?? "";
+    if (!text) {
+      lastNotice = "";
+      return;
+    }
+    if (text === lastNotice) return;
+    lastNotice = text;
+    const prefix = "打开会话失败：";
+    if (text.startsWith(prefix)) {
+      runtime.error({
+        sessionId: store.activeId(),
+        phase: "session",
+        message: text.slice(prefix.length),
+        retryable: true,
+      });
+    }
+  });
 
   // ---- collaboration -------------------------------------------------------
   const teamVisible = () => props.mode === "collaboration" && props.visibility?.team === true;
   const subagentsVisible = () => props.mode === "collaboration" && props.visibility?.subagents === true;
-  // The rail needs a minimum width to keep the conversation usable; a narrow
-  // host can supply `slots.collaboration` instead (the rail is a side pane,
-  // not a drawer).
+  // The built-in rail needs a minimum width to keep the conversation usable.
+  // A host-supplied `slots.collaboration` is not width-gated (the host owns
+  // its own responsive design) and does not need `visibility.team/subagents`:
+  // those two flags belong to the built-in rail's sections.
   const collaborationVisible = () =>
     (teamVisible() || subagentsVisible()) && width() >= 720;
+  const collaborationSlot = () => props.mode === "collaboration" && !!props.slots?.collaboration;
   const navEntries = () => entriesFor(props);
 
   return (
@@ -268,16 +304,15 @@ export function KeelHarnessChatView(props: KeelHarnessChatViewProps) {
           <SlotRow testID="chat-view-footer">{props.slots?.footer}</SlotRow>
         </If>
       </View>
-      <If when={collaborationVisible()}>
-        <If when={!!props.slots?.collaboration} else={
-          <CollaborationRail
-            team={teamVisible()}
-            subagents={subagentsVisible()}
-            compact={props.density === "compact"}
-          />
-        }>
-          {props.slots?.collaboration}
-        </If>
+      <If when={collaborationSlot()}>
+        {props.slots?.collaboration}
+      </If>
+      <If when={!props.slots?.collaboration && collaborationVisible()}>
+        <CollaborationRail
+          team={teamVisible()}
+          subagents={subagentsVisible()}
+          compact={props.density === "compact"}
+        />
       </If>
     </View>
   );

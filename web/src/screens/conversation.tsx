@@ -257,6 +257,17 @@ function LlmConversation(props: {
   const loading = () => !draft() && !store.conversation();
   const ready = () => !loading();
   const empty = () => draft() || rows().length === 0;
+  // The composer is a write surface; the failure/offline faces are not. A
+  // read-only host (or one that hides the composer) still needs the reason its
+  // history stopped, so the banners get their own dock when the composer is
+  // absent instead of disappearing with it.
+  const composerShown = () => !chatViewReadOnly() && chatViewComposer().enabled;
+  const bannersVisible = () => {
+    if (props.banner) return true;
+    if (store.mode() === "offline") return true;
+    const row = store.turnError();
+    return !!row && row.sessionId === store.activeId();
+  };
   const jumpToEnd = () => {
     const id = store.activeId();
     scroll.set({ intent: "following", offset: 0 });
@@ -297,7 +308,8 @@ function LlmConversation(props: {
       if (initial === "bottom") {
         const following = { intent: "following" as const, offset: 0 };
         scroll.set(following);
-        store.saveScrollState(id, following);
+        // One opening choice is not the reader's remembered place: do not
+        // write it back to the scroll memory. A later real scroll still does.
         const timers = [32, 240].map((delay) =>
           setTimeout(() => list?.scrollToEnd({ animated: false }), delay),
         );
@@ -308,7 +320,6 @@ function LlmConversation(props: {
       const offset = initial === "top" ? 0 : initial.offset;
       const detached = { intent: "detached" as const, offset };
       scroll.set(detached);
-      store.saveScrollState(id, detached);
       pendingRestore = { sessionId: id, offset, tries: 0 };
       const timers = [32, 240].map((delay) =>
         setTimeout(() => list?.scrollToOffset({ offset, animated: false }), delay),
@@ -386,7 +397,7 @@ function LlmConversation(props: {
           <LoadingRows />
         </If>
         <If when={ready() && empty()}>
-          <If when={!!props.empty} else={<EmptyConversation onSuggestion={(text) => prefillComposer(text)} />}>
+          <If when={!!props.empty} else={<EmptyConversation onSuggestion={(text) => prefillComposer(text)} suggestions={composerShown()} />}>
             {props.empty}
           </If>
         </If>
@@ -425,7 +436,7 @@ function LlmConversation(props: {
           </List>
         </If>
       </ConversationColumn>
-      <If when={!chatViewReadOnly() && chatViewComposer().enabled}>
+      <If when={composerShown()}>
         <ComposerDock
           draft={draft()}
           rail={false}
@@ -443,6 +454,18 @@ function LlmConversation(props: {
           <OfflineBanner />
           <TurnErrorBanner compact={!props.wide} />
           <Composer view={store.conversation()} compact={!props.wide} />
+        </ComposerDock>
+      </If>
+      <If when={!composerShown() && bannersVisible()}>
+        <ComposerDock
+          draft={draft()}
+          rail={false}
+          windowWidthPx={paneWidth()}
+          testID="conversation-banners"
+        >
+          <If when={!!props.banner}>{props.banner}</If>
+          <OfflineBanner />
+          <TurnErrorBanner compact={!props.wide} />
         </ComposerDock>
       </If>
     </View>

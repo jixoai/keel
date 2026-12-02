@@ -1806,7 +1806,7 @@ function greetingFor(date: Date): string {
   return "夜深了";
 }
 
-export function EmptyConversation(props: { onSuggestion: (text: string) => void }) {
+export function EmptyConversation(props: { onSuggestion: (text: string) => void; suggestions?: boolean }) {
   const suggestions = [
     "帮我总结一下这周的发布准备情况",
     "检查三个服务的健康状态",
@@ -1820,16 +1820,20 @@ export function EmptyConversation(props: { onSuggestion: (text: string) => void 
         <EmptyDescription label="发送一条消息，Keel 会在这里开始工作。" />
         <EmptyDescription label="运行中可以补充引导，需要时再处理审批。" />
       </View>
-      <EmptyContent style={{ flexWrap: "wrap", justifyContent: "center", maxWidth: 560 }}>
-        {suggestions.map((text) => (
-          <Button
-            variant="secondary"
-            label={text}
-            accessibilityLabel={`使用建议 ${text}`}
-            onPress={() => props.onSuggestion(text)}
-          />
-        ))}
-      </EmptyContent>
+      {/* A hidden composer has nowhere to put the suggestion: the buttons would
+          set a draft no visible input can show. */}
+      <If when={props.suggestions !== false}>
+        <EmptyContent style={{ flexWrap: "wrap", justifyContent: "center", maxWidth: 560 }}>
+          {suggestions.map((text) => (
+            <Button
+              variant="secondary"
+              label={text}
+              accessibilityLabel={`使用建议 ${text}`}
+              onPress={() => props.onSuggestion(text)}
+            />
+          ))}
+        </EmptyContent>
+      </If>
     </Empty>
   );
 }

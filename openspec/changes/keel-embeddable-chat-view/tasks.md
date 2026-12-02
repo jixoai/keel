@@ -59,9 +59,18 @@
       - navigation ignored with no handler (no crash, view unchanged);
       - custom navigation handler receives the session intent;
       - approval event (option press emits the decision; read-only suppresses);
-      - composer options (send disabled / stop hidden / read-only).
+      - composer options (send disabled / stop hidden / read-only);
+      - read-only with a failed turn: composer gone, failure banner readable;
+      - a host `slots.collaboration` renders in a narrow (390px) view without
+        `visibility.team/subagents`.
 - [x] 4.3 `nsh check` and targeted `nsh test --target tui` are green. The
       runtime seams are pinned by `web/src/embed/runtime.test.ts` (headless).
+- [x] 4.4 Independent review fixes: read-only/composer-hidden keeps the
+      offline and turn-error banners; the host collaboration slot is not
+      width-gated; the rail invalidates a late answer and still loads after a
+      session switch (`collaboration.test.ts`); transport is installed before
+      the session-open effect; initialScroll no longer overwrites the saved
+      scroll memory; a hidden composer no longer offers dead suggestions.
 
 ## 5. Documentation
 
@@ -73,11 +82,11 @@
 ## Evidence
 
 - `nsh check` (web/): clean.
-- `nsh test src/embed/chat-view.tui.test.tsx --target tui`: 9/9.
-- `nsh test src/embed/runtime.test.ts`: 5/5.
-- `nsh test App.tui.test.tsx --target tui`: 16/16.
-- `commands.tui.test.tsx` 7/7, `attachment-row.tui.test.tsx` 15/15,
-  `share.tui.test.tsx` 3/3, `books.tui.test.tsx` 19/19,
-  `task-panel.tui.test.tsx` 9/9, `run-subagent.tui.test.tsx` 6/6.
+- `nsh test src/embed/chat-view.tui.test.tsx --target tui`: 11/11.
+- `nsh test src/embed/runtime.test.ts --target tui`: 5/5.
+- `nsh test src/embed/collaboration.test.ts --target tui`: 1/1.
+- Full `nsh test --target tui`: 587/587 (before the review fixes; the
+  conversation/messages changes are covered by the targeted tests above and the
+  full suite is rerun before merge).
 - No host-app (downstream) integration was verified; only the Keel host and the
   TUI fixture transport.

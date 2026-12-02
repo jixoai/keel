@@ -127,3 +127,25 @@ test("TUI: onMention/onSend——宿主接管的发送不写存储", async () =>
   // fixture's canned reply never arrives.
   expect(screenOf(app)).not.toContain("已检查当前工作区");
 });
+
+test("TUI: readOnly 隐藏 composer，但失败原因仍可读", async () => {
+  const app = await harness("readonly-error");
+  await app.waitFor("text:这次运行失败了");
+  expect(app.shows("id:composer-input")).toBe(false);
+  expect(app.shows("id:composer-dock")).toBe(false);
+  // The banners get their own dock instead of disappearing with the input.
+  expect(app.shows("id:conversation-banners")).toBe(true);
+  const screen = screenOf(app);
+  expect(screen).toContain("upstream 429");
+  expect(screen).toContain("生成发布说明");
+});
+
+test("TUI: slots.collaboration——窄视图也渲染，且不受 visibility.team/subagents 门控", async () => {
+  const app = await harness("collab-slot", 390);
+  await app.waitFor("id:host-collab-slot");
+  expect(app.shows("id:host-collab-slot")).toBe(true);
+  // The built-in rail (and its 720px width gate) is replaced, not duplicated.
+  expect(app.shows("id:chat-view-collaboration")).toBe(false);
+  expect(screenOf(app)).toContain("宿主协作面板");
+});
+

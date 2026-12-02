@@ -69,7 +69,10 @@ class CollaborationAccess {
    * must not draw into the current rail. */
   private token = 0;
   private attempted = new Set<string>();
-  private inFlight = false;
+  /** The key of the read currently in flight. A newer key may start its own
+   * read (it bumps the generation and invalidates the older one), so this is a
+   * dedupe for the same read, not a global lock. */
+  private loadingKey: string | null = null;
 
   private keyOf(sessionId: string, team: boolean, subagents: boolean): string {
     return `${sessionId}|${team ? "team" : "-"}|${subagents ? "sub" : "-"}`;
@@ -78,6 +81,12 @@ class CollaborationAccess {
   ensure(sessionId: string, team: boolean, subagents: boolean): void {
     if (!sessionId || (!team && !subagents)) return;
     if (this.sessionId() !== sessionId) {
+      // Abandon the previous session's read before clearing its rows: its
+      // answer is late the moment the session changed (the generation bump
+      // makes every pending continuation a no-op), and the new session must
+      // still start its own read instead of queueing behind the old one.
+      this.token += 1;
+      this.loadingKey = null;
       this.tasks.set([]);
       this.subagents.set([]);
       this.error.set(null);
@@ -85,78 +94,84 @@ class CollaborationAccess {
       this.phase.set("idle");
       this.sessionId.set(sessionId);
     }
-    if (this.inFlight) return;
     const key = this.keyOf(sessionId, team, subagents);
     if (this.attempted.has(key)) return;
+    if (this.loadingKey === key) return;
     this.attempted.add(key);
     void this.load(sessionId, team, subagents);
   }
 
   retry(sessionId: string, team: boolean, subagents: boolean): void {
     this.attempted.clear();
-    this.inFlight = false;
+    this.token += 1;
+    this.loadingKey = null;
     this.ensure(sessionId, team, subagents);
   }
 
   private async load(sessionId: string, team: boolean, subagents: boolean): Promise<void> {
     const token = ++this.token;
-    this.inFlight = true;
+    this.loadingKey = this.keyOf(sessionId, team, subagents);
     this.phase.set("loading");
     this.error.set(null);
-    const api = store.identityApi();
-    let teamSupported = false;
-    let subagentSupported = false;
-    let failure: string | null = null;
-    let tasks: TeamTaskView[] = [];
-    let records: SubagentView[] = [];
+    try {
+      const api = store.identityApi();
+      let teamSupported = false;
+      let subagentSupported = false;
+      let failure: string | null = null;
+      let tasks: TeamTaskView[] = [];
+      let records: SubagentView[] = [];
 
-    if (team) {
-      if (!api?.teamTasks) {
-        // No projection: the section says so, not "no members".
-      } else {
-        teamSupported = true;
-        try {
-          const page = await api.teamTasks(sessionId, 100);
-          if (token !== this.token) return;
-          tasks = page.tasks ?? [];
-        } catch (error) {
-          if (token !== this.token) return;
-          failure = failureOf(error);
-        }
-      }
-    }
-
-    if (subagents) {
-      if (!api?.listSubagents) {
-        // Same rule as team: no read, no invented rows.
-      } else {
-        subagentSupported = true;
-        try {
-          records = await api.listSubagents(sessionId, 100);
-          if (token !== this.token) return;
-        } catch {
-          // The durable tree answers the same delegation facts when the warm
-          // registry is cold or the parent listing is refused.
+      if (team) {
+        if (!api?.teamTasks) {
+          // No projection: the section says so, not "no members".
+        } else {
+          teamSupported = true;
           try {
-            records = api.listSubagentTree ? await api.listSubagentTree(sessionId, 100) : [];
+            const page = await api.teamTasks(sessionId, 100);
             if (token !== this.token) return;
+            tasks = page.tasks ?? [];
           } catch (error) {
             if (token !== this.token) return;
-            failure = failure ?? failureOf(error);
+            failure = failureOf(error);
           }
         }
       }
-    }
 
-    this.tasks.set(tasks);
-    this.subagents.set(records);
-    this.error.set(failure);
-    this.inFlight = false;
-    if (!teamSupported && !subagentSupported) {
-      this.phase.set("unsupported");
-      return;
+      if (subagents) {
+        if (!api?.listSubagents) {
+          // Same rule as team: no read, no invented rows.
+        } else {
+          subagentSupported = true;
+          try {
+            records = await api.listSubagents(sessionId, 100);
+            if (token !== this.token) return;
+          } catch {
+            // The durable tree answers the same delegation facts when the warm
+            // registry is cold or the parent listing is refused.
+            try {
+              records = api.listSubagentTree ? await api.listSubagentTree(sessionId, 100) : [];
+              if (token !== this.token) return;
+            } catch (error) {
+              if (token !== this.token) return;
+              failure = failure ?? failureOf(error);
+            }
+          }
+        }
+      }
+
+      this.tasks.set(tasks);
+      this.subagents.set(records);
+      this.error.set(failure);
+      if (!teamSupported && !subagentSupported) {
+        this.phase.set("unsupported");
+        return;
+      }
+      this.phase.set("ready");
+    } finally {
+      // Only the generation that still owns the rail clears its loading key;
+      // an abandoned read must not unlock or overwrite the newer read.
+      if (token === this.token) this.loadingKey = null;
     }
-    this.phase.set("ready");
   }
 }
 

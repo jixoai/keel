@@ -200,11 +200,13 @@ const sessionFor = (): string => {
   if (params.session) return String(params.session);
   if (scenario() === "approval" || scenario() === "approval-ro") return "demo-approval";
   if (scenario() === "composer-nostop") return "demo-guide";
+  if (scenario() === "readonly-error") return "demo-failed";
   return "demo-chat";
 };
 
-const readOnly = scenario() === "readonly" || scenario() === "approval-ro";
-const collaborationMode = scenario() === "collaboration" || scenario() === "team-only";
+const readOnly = scenario() === "readonly" || scenario() === "approval-ro" || scenario() === "readonly-error";
+const collaborationMode =
+  scenario() === "collaboration" || scenario() === "team-only" || scenario() === "collab-slot";
 
 function Harness() {
   return (
@@ -239,6 +241,11 @@ function Harness() {
           composer={composerFor()}
           readOnly={readOnly}
           layout="wide"
+          slots={
+            scenario() === "collab-slot"
+              ? { collaboration: <Text testID="host-collab-slot">宿主协作面板</Text> }
+              : undefined
+          }
           onNavigate={onNavigate}
           onDecision={onDecision}
           onApproval={onApproval}
