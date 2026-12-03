@@ -49,11 +49,14 @@ func BuiltinGroupID(tenantID uuid.UUID, name string) uuid.UUID {
 //     deployment super admins; the flag is separate, and cross-tenant reach is
 //     still governed by the request's tenant boundary.
 //   - tenant-admin: every key at tenant scope — the tenant-wide administrator.
-//   - bot-operator: runs and operates bots and team bots (sessions, invocation,
-//     triggers, read-only model/role/profile/plugin/secret-metadata access). It
-//     also carries board.read/board.write at team scope: the superagent mirror
-//     grants its operator groups a relation on the queue channel, and without
-//     the board keys that relation would be inert.
+//   - bot-operator: runs and operates existing bots and team bots (sessions,
+//     invocation, triggers, read-only model/role/profile/plugin/secret-metadata
+//     access). It does not create identities: it carries bot.create for the
+//     legacy profileId API path, but not the account/role/profile document keys
+//     an inline identity create needs, so the UI never offers it a create
+//     flow. It also carries board.read/board.write at team scope: the superagent
+//     mirror grants its operator groups a relation on the queue channel, and
+//     without the board keys that relation would be inert.
 //   - viewer: read-only visibility of its own sessions/bots/team bots plus the
 //     tenant's roles, profiles, models and plugins.
 //   - auditor: the audit trail and the account/permission directories, without
@@ -69,7 +72,7 @@ var builtinGroups = []BuiltinGroup{
 		Description: "Runs this organization day to day: accounts, permission groups, Bots, models and settings.",
 		Grants:      allKeysAt(ScopeTenant),
 	},
-	{Name: "bot-operator", Description: "Operates and orchestrates Bots: creates and invokes them, runs teams and handles tasks; does not change accounts or permissions.", Grants: []Grant{
+	{Name: "bot-operator", Description: "Operates existing Bots: invokes them and runs teams and tasks; does not create identities, accounts or permissions.", Grants: []Grant{
 		{Key: KeySessionRead, Scope: ScopeTeam},
 		{Key: KeySessionWrite, Scope: ScopeTeam},
 		{Key: KeySessionDelete, Scope: ScopeTeam},

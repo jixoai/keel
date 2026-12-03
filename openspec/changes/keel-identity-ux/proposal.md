@@ -22,7 +22,13 @@ the development fixture returns 403 — the product contradicts its own model.
 
 - `POST /v1/bots` accepts an inline identity: `account { username,
   displayName }` + `persona { name, instruction }`, in addition to the existing
-  `profileId` path.
+  `profileId` path. Inline create requires `bot.create` plus `account.manage`,
+  `role.manage` and `profile.manage`; the UI gates it on all four. The
+  `profileId` compatibility path still requires only `bot.create` but stays
+  unexposed in the UI.
+- The built-in `bot-operator` preset carries `bot.create` (legacy path) but not
+  the three document keys, so its description says it operates existing Bots and
+  does not create identities; it is never offered the create flow.
 - The store creates Account (kind `bot`), Role (persona Markdown), Profile,
   Bot and the owner relation in one transaction. A duplicate username, a
   duplicate bot handle or any validation failure leaves no row behind.
@@ -60,11 +66,14 @@ the development fixture returns 403 — the product contradicts its own model.
 
 ### 4. Built-in groups keep read-only grants, editable membership
 
-- The group page shows 添加成员 / 移除 for every group the caller may grant
-  membership on, built-in included. Grants remain read-only; 另存为副本 stays
-  the customization path.
-- The fixture stops refusing built-in membership writes, matching the server.
-- The account page's membership remove action also accepts built-in groups.
+- The group page shows 添加成员 / 移除 only for a group whose every grant the
+  caller's own effective set covers (`grant ⊆ own`), built-in included; a
+  tenant admin therefore cannot edit the super-admin group. Grants remain
+  read-only; 另存为副本 stays the customization path.
+- The fixture mirrors the server's `grant ⊆ own` refusal instead of accepting
+  every built-in membership write.
+- The account page's membership remove action applies the same condition; add
+  and remove are equally checked because both confer the whole group.
 - After add/remove the group detail and index are re-read (the existing store
   path already does this).
 

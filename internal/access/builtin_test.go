@@ -100,6 +100,29 @@ func TestBotOperatorCarriesBoardKeys(t *testing.T) {
 	}
 }
 
+// TestBotOperatorDoesNotCreateIdentities pins the product contract: the preset
+// keeps bot.create for the legacy profileId path, but it does not carry the
+// account/role/profile document keys an inline identity create needs, so the UI
+// must not offer it a create flow.
+func TestBotOperatorDoesNotCreateIdentities(t *testing.T) {
+	preset, ok := LookupBuiltinGroup("bot-operator")
+	if !ok {
+		t.Fatal("bot-operator preset missing")
+	}
+	held := make(map[string]bool, len(preset.Grants))
+	for _, grant := range preset.Grants {
+		held[grant.Key] = true
+	}
+	if !held[KeyBotCreate] {
+		t.Fatal("bot-operator keeps bot.create for the compatibility path")
+	}
+	for _, key := range []string{KeyAccountManage, KeyRoleManage, KeyProfileManage} {
+		if held[key] {
+			t.Fatalf("bot-operator must not grant %q: it does not create identities", key)
+		}
+	}
+}
+
 func TestBuiltinTenantAdminIsTenantScoped(t *testing.T) {
 	preset, ok := LookupBuiltinGroup("tenant-admin")
 	if !ok {

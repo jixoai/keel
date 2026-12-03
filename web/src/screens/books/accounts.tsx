@@ -1361,7 +1361,15 @@ export function CreateAccountDialog() {
       busy.set(false);
       const failure = identityAccess.accountActionFailure();
       const issue = failure?.issues?.find((entry) => entry.field === "username");
-      error.set(issue?.message ?? identityAccess.accountActionError() ?? t("identity.account.create.error.generic"));
+      // The server's prose is English; map its stable code back to the form's
+      // language. Other failures keep their server/field message.
+      const mapped =
+        failure?.code === "username_taken"
+          ? t("identity.account.create.usernameTaken")
+          : failure?.code === "invalid_username" && issue
+            ? t("identity.account.create.usernameInvalid")
+            : undefined;
+      error.set(mapped ?? issue?.message ?? identityAccess.accountActionError() ?? t("identity.account.create.error.generic"));
       return;
     }
     let personaError: string | null = null;

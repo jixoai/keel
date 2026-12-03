@@ -145,6 +145,12 @@ func TestInlineBotCreateWritesIdentityAndRollsBackConflict(t *testing.T) {
 	if afterBadName, err := st.ListBots(ctx, tenant, true, 100); err != nil || len(afterBadName) != 1 {
 		t.Fatalf("bots after 400 = %d err=%v", len(afterBadName), err)
 	}
+	if afterBadName, err := st.ListRoles(ctx, tenant, 100); err != nil || len(afterBadName) != 1 {
+		t.Fatalf("roles after 400 = %d err=%v", len(afterBadName), err)
+	}
+	if afterBadName, err := st.ListProfiles(ctx, tenant, 100); err != nil || len(afterBadName) != 1 {
+		t.Fatalf("profiles after 400 = %d err=%v", len(afterBadName), err)
+	}
 
 	// The inline branch writes Account/Role/Profile: bot.create alone is not
 	// enough. Each missing document key answers 403 with its own requiredKey.
@@ -297,10 +303,18 @@ func TestRemoveBuiltinMembershipRequiresGrantable(t *testing.T) {
 		api.ServeHTTP(rec, req)
 		return rec
 	}
+	removeFromGroupPage := func() *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodDelete,
+			"/v1/permission-groups/"+superGroup.String()+"/members/"+actor.ID.String(), nil)
+		req.Header.Set("X-Tenant-ID", tenant.String())
+		rec := httptest.NewRecorder()
+		api.ServeHTTP(rec, req)
+		return rec
+	}
 	fa.canGrantErr = errors.New("grant exceeds own")
 	denied := remove()
 	if denied.Code != http.StatusForbidden {
-		t.Fatalf("low authority remove status = %d body=%s", denied.Code, denied.Body.String())
+		t.Fatalf("low authority account remove status = %d body=%s", denied.Code, denied.Body.String())
 	}
 	var body struct {
 		Code string `json:"code"`
@@ -309,7 +323,21 @@ func TestRemoveBuiltinMembershipRequiresGrantable(t *testing.T) {
 		t.Fatal(err)
 	}
 	if body.Code != "grant_exceeds_own" {
-		t.Fatalf("low authority code = %q body=%s", body.Code, denied.Body.String())
+		t.Fatalf("low authority account code = %q body=%s", body.Code, denied.Body.String())
+	}
+	// The group page route applies the same check before the store write.
+	groupDenied := removeFromGroupPage()
+	if groupDenied.Code != http.StatusForbidden {
+		t.Fatalf("low authority group remove status = %d body=%s", groupDenied.Code, groupDenied.Body.String())
+	}
+	if err := json.Unmarshal(groupDenied.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Code != "grant_exceeds_own" {
+		t.Fatalf("low authority group code = %q body=%s", body.Code, groupDenied.Body.String())
+	}
+	if held, err := st.PermissionGroupMembership(ctx, tenant, superGroup, actor.ID); err != nil || !held {
+		t.Fatalf("membership removed by denied write held=%v err=%v", held, err)
 	}
 	fa.canGrantErr = nil
 	allowed := remove()

@@ -115,6 +115,12 @@ const modelOfKey = (key: string): ModelRef | undefined => {
 const canCreateBotIdentity = (): boolean =>
   can("bot.create") && can("account.manage") && can("role.manage") && can("profile.manage");
 
+/** The Bot chapter's 新建精灵 action opens the account dialog, not the inline
+ * Bot form: it writes Account + Role + Profile but no Bot, so it must NOT
+ * require `bot.create`. */
+const canCreateSpriteAccount = (): boolean =>
+  can("account.manage") && can("role.manage") && can("profile.manage");
+
 const modelLabel = (model: ModelRef | undefined): string => {
   if (!model || (!model.providerId && !model.modelId)) return "未设置";
   return `${model.providerId ? `${model.providerId} / ` : ""}${displayNameOf(model.modelId) || model.modelId}`;
@@ -256,7 +262,7 @@ export function BotsIndex() {
           description={t("identity.bots.page.description")}
           actions={
             <View style={{ flexDirection: "row", gap: space.sm, flexWrap: "wrap" }}>
-              <If when={canCreateBotIdentity()}>
+              <If when={canCreateSpriteAccount()}>
                 <Button
                   testID="bots-create-sprite"
                   variant="outline"
@@ -2034,6 +2040,16 @@ const botCreateErrorText = (failure: AccessFailure | null): string => {
   if (failure.code === "username_taken") return t("identity.bot.create.usernameTaken");
   if (failure.code === "bot_id_taken") return t("identity.bot.create.duplicateBotId");
   if (failure.code === "bot_name_taken") return t("identity.bot.create.duplicateName");
+  if (failure.status === 403) {
+    const key = failure.requiredKey;
+    if (key) {
+      return t("identity.bot.create.missingCapability", {
+        capability: capabilityOf(key).displayName,
+        key,
+      });
+    }
+    return failure.serverMessage || failure.message || t("identity.account.create.error.generic");
+  }
   if (failure.status === 409) return t("identity.bot.create.staleEdit");
   if (usernameIssue) return t("identity.bot.create.usernameInvalid");
   const issue = failure.issues?.[0];
@@ -2082,6 +2098,7 @@ function BotCreateDialog() {
     botCreateOpen.set(false);
   };
   const canSubmit = () =>
+    canCreateBotIdentity() &&
     !botCreateBusy() &&
     botCreateName().trim() !== "" &&
     botCreatePersona().trim() !== "" &&

@@ -3,6 +3,7 @@
 // guessed into a safe-looking value.
 import { afterEach, expect, test } from "nsh/test";
 import { setLocale } from "nsh/i18n";
+import { Storage } from "nsh";
 import {
   groupDisplayName,
   identityPage,
@@ -15,8 +16,12 @@ import {
   parseTeamBot,
   parseWhoAmI,
 } from "./identity";
+import { LOCALE_STORAGE_KEY } from "../ui/locale";
 
-afterEach(() => setLocale(null));
+afterEach(async () => {
+  setLocale(null);
+  await Storage.removeItem(LOCALE_STORAGE_KEY).catch(() => {});
+});
 
 test("whoami: account, bot binding and the effective (key, scope) set", () => {
   const me = parseWhoAmI({

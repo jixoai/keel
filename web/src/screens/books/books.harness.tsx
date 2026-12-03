@@ -109,6 +109,16 @@ const apiFor = (name: string): IdentityApi => ({
       await new Promise((resolve) => setTimeout(resolve, 1500));
       return account(input.username, input.displayName || input.username);
     }
+    if (name === "create-conflict") {
+      const message = "username " + input.username + " is already taken in this tenant";
+      throw new KeelApiError(
+        409,
+        message,
+        [{ field: "username", message }],
+        undefined,
+        "username_taken",
+      );
+    }
     return account("pending", "Pending");
   },
   async getAccount(accountId: string) {

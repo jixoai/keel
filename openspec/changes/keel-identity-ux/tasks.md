@@ -6,6 +6,10 @@
       one line per preset; keep the five stable tokens.
       Evidence: `super-admin`, `tenant-admin`, `bot-operator`, `viewer`,
       `auditor` unchanged; SelfCheck now refuses an empty description.
+      `bot-operator`'s description now says it operates existing Bots and does
+      not create identities; `TestBotOperatorDoesNotCreateIdentities` pins that
+      it keeps `bot.create` but not `account.manage`/`role.manage`/
+      `profile.manage`.
 - [x] 1.2 `internal/store`: add `CreateBotWithAccountProfile` (PostgreSQL) and
       the SQLite implementation; one transaction for account + role + profile +
       bot + owner relation + `account.created`; add it to the sqlite dispatch
@@ -45,8 +49,10 @@
       optional `account` and `persona`.
 - [x] 2.2 `bots.tsx`: replace the profile Select with a Markdown persona
       editor (`RichEditor` on web, `Textarea` elsewhere); add optional username
-      with a name-derived default; disable submit until name/persona/model are
-      present (the username is generated when blank).
+      with a name-derived default; gate the inline create on
+      `bot.create` + `account.manage` + `role.manage` + `profile.manage`, and
+      recheck the four keys in `canSubmit`; disable submit until name/persona/
+      model are present (the username is generated when blank).
       Evidence: new `persona-editor.tsx`; TUI create test types the persona and
       creates the Bot.
 - [x] 2.3 `bots.ts`: pass the inline identity; refresh the account index after
@@ -62,12 +68,15 @@
       Evidence: `account-create-kind-*` tabs; TUI switches kinds and checks the
       fields.
 - [x] 3.2 Support `fixedKind` (tabs hidden) and expose an opener that the Bot
-      chapter uses in 精灵 mode. The entry and the 精灵 tab require
-      `role.manage` + `profile.manage`; the form explains the missing pair and
-      disables the tab.
-      Evidence: `openCreateAccount("bot")`; `bots-create-sprite` gated by both
-      document capabilities; TUI fixed-mode test; harness
-      `no-profile-manage` test disables the 精灵 tab and shows the reason.
+      chapter uses in 精灵 mode. The account write requires `account.manage` +
+      `role.manage` + `profile.manage`, so the Bot chapter's `新建精灵账号`
+      entry uses `canCreateSpriteAccount` (those three keys, not `bot.create`);
+      the form explains a missing profile pair and disables the tab.
+      Evidence: `openCreateAccount("bot")`; `bots-create-sprite` uses the
+      three-key gate while inline `bots-create` uses the four-key gate; TUI
+      fixed-mode test; harness `bot-operator` (bot.create only) hides both,
+      `identity-only` (three account keys) shows 新建精灵 but not 新建 Bot;
+      `no-profile-manage` disables the 精灵 tab and shows the reason.
 - [x] 3.3 Per-kind validation and the success face. Submit captures the
       submitted kind/username/password/persona before any await; the form is
       disabled while busy; password length counts runes.
@@ -93,6 +102,9 @@
       Evidence: TUI shows 超级管理员 has no add control (tenant admin cannot
       grant `all`), then adds/removes 陈墨 on 租户管理员 (tenant-scoped grants).
       The fixture mirrors the server's `checkGroupGrantable`.
+      `TestRemoveBuiltinMembershipRequiresGrantable` covers both the account
+      route and the group route: each answers 403 `grant_exceeds_own` before
+      the write, leaves membership intact, then succeeds once grantable.
 - [x] 4.2 `accounts.tsx`: allow removing a built-in membership from the account
       page under the same `grant ⊆ own` check as the group page.
       Evidence: account removal uses `canGrantGroupMembership`; the TUI
@@ -141,18 +153,23 @@
       username each keep the dialog and draft with the mapped message).
       Evidence: the success test also finds the new account in the identity
       index; the attribution test covers `bot_name_taken`, `username_taken` and
-      a 400 `invalid_username` field. The SQLite test covers the server rollback.
+      a 400 `invalid_username` field and asserts the concrete draft values.
+      A 403 test asserts the form names `requiredKey` (`role.manage`). The
+      SQLite test covers the server rollback and asserts accounts, roles,
+      profiles and bots are unchanged after a 400.
 - [x] 6.2 TUI: account tabs and fixed 精灵 mode.
 - [x] 6.3 TUI: add/remove a member on a built-in group; grants stay read-only.
 - [x] 6.4 TUI: preset picker names and descriptions; English locale smoke with
-      `afterEach` restoring the locale in `books`, `bots-teams` and
-      `identity.test.ts`.
+      `afterEach` restoring the locale and removing `keel:locale` from storage in
+      `books`, `bots-teams` and `identity.test.ts`.
 - [x] 6.5 Go tests (`go test -tags sqlite ./internal/store ./internal/access
       ./internal/harnessapi`), `nsh check`, targeted `nsh test --target tui`.
       Evidence:
       - `nsh check` exit 0.
-      - `nsh test --target tui src/screens/books/books.tui.test.tsx` 28/28.
-      - `nsh test --target tui src/screens/books/bots-teams.tui.test.tsx` 27/27.
+      - `nsh test --target tui src/screens/books/books.tui.test.tsx` 29/29.
+      - `nsh test --target tui src/screens/books/bots-teams.tui.test.tsx` 29/29.
+      - `nsh test --target web --filter "新建 Bot 提交中" .../bots-teams.tui.test.tsx`
+        1/1 (RichEditor `editable=false` refuses typing while busy).
       - `nsh test --target tui src/screens/settings-models.test.tsx` 20/20.
       - `nsh test --target tui src/screens/books/task-panel.tui.test.tsx` 9/9.
       - `nsh test --target tui src/data/identity.test.ts` 10/10.

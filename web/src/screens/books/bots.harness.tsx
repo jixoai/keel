@@ -106,6 +106,20 @@ const apiFor = (name: string): IdentityApi => ({
     if (name === "bot-detail-error") throw failure();
     return BOT;
   },
+  async createBot(input) {
+    if (name === "bot-create-pending") {
+      // Long enough for the test to inspect the disabled busy form.
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+      return { ...BOT, botId: "bot-pending", name: input.name };
+    }
+    if (name === "bot-create-forbidden") {
+      throw new KeelApiError(403, "permission denied", [], undefined, "missing_grant", {
+        reason: "missing_grant",
+        requiredKey: "role.manage",
+      });
+    }
+    return { ...BOT, name: input.name };
+  },
   async listTeamBots() {
     if (name === "team-loading") return new Promise(() => {});
     if (name === "team-error") throw failure();
@@ -155,12 +169,28 @@ identityAccess.resetForTest();
 botAccess.resetForTest();
 store.skipBootForTest();
 store.setIdentityTransport(apiFor(scenario()));
+// The create dialog reads the model registry; a harness has no model route.
+store.models.set([
+  { providerId: "s2api", modelId: "deepseek-v4.1-flash", selectable: true, executable: true },
+]);
+store.registryLoaded.set(true);
 const withoutProfileManage = (): Record<string, PermissionScope> => {
   const keys = { ...ALL_KEYS };
   delete keys["role.manage"];
   delete keys["profile.manage"];
   return keys;
 };
+const operatorKeys = (): Record<string, PermissionScope> => ({
+  "bot.read": "tenant",
+  "bot.create": "tenant",
+  "session.read": "team",
+});
+const identityOnlyKeys = (): Record<string, PermissionScope> => ({
+  "bot.read": "tenant",
+  "account.manage": "tenant",
+  "role.manage": "tenant",
+  "profile.manage": "tenant",
+});
 setEffectivePermissions(
   scenario() === "bot-permission"
     ? { "session.read": "team" }
@@ -168,7 +198,11 @@ setEffectivePermissions(
       ? { "bot.read": "tenant", "session.read": "team" }
       : scenario() === "no-profile-manage"
         ? withoutProfileManage()
-        : ALL_KEYS,
+        : scenario() === "bot-operator"
+          ? operatorKeys()
+          : scenario() === "identity-only"
+            ? identityOnlyKeys()
+            : ALL_KEYS,
   false,
 );
 if (chapter() === "teams") store.openChapter("teams");

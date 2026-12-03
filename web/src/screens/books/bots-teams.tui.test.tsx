@@ -7,8 +7,13 @@
 // module graph is not the app's.
 import { afterEach, expect, open, test } from "nsh/test";
 import { setLocale } from "nsh/i18n";
+import { Storage } from "nsh";
+import { LOCALE_STORAGE_KEY } from "../../ui/locale";
 
-afterEach(() => setLocale(null));
+afterEach(async () => {
+  setLocale(null);
+  await Storage.removeItem(LOCALE_STORAGE_KEY).catch(() => {});
+});
 
 const zh = () => setLocale("zh-CN");
 const app = (width = 1440) => {
@@ -106,9 +111,64 @@ test("TUI: 新建 Bot 失败按 code/字段归因——同名、用户名占用�
   await view.waitFor("text:这个用户名已被占用，请换一个。");
   await submit("精灵格式错误", "bad name");
   await view.waitFor("text:用户名格式不正确：不能包含空格，且不超过 128 个字符。");
-  // The draft survives each failure; nothing was created.
+  // The draft survives each failure with its submitted values; nothing was
+  // created.
   expect(view.shows("id:bot-create-dialog")).toBe(true);
   expect(view.enabled("id:bot-create-confirm")).toBe(true);
+  expect(view.value("id:bot-create-name")).toBe("精灵格式错误");
+  expect(view.value("id:bot-create-username")).toBe("bad name");
+  expect(view.value("id:bot-create-persona")).toContain("你是验收精灵。");
+});
+
+test("TUI: 新建 Bot 提交中——名字/用户名/人设/型号/模型/取消全部禁用", async () => {
+  const view = await harness(1440, { scenario: "bot-create-pending", chapter: "bots" });
+  await view.waitFor("id:bots-head");
+  await view.press("id:bots-create");
+  await view.waitFor("id:bot-create-dialog");
+  await view.type("id:bot-create-name", "忙态精灵");
+  await view.type("id:bot-create-username", "busy-sprite");
+  await view.type("id:bot-create-persona", "你是忙态精灵。");
+  await view.press("id:bot-create-model");
+  await view.press("text:DeepSeek V4.1 Flash · s2api");
+  await view.press("id:bot-create-confirm");
+  expect(view.enabled("id:bot-create-name")).toBe(false);
+  expect(view.enabled("id:bot-create-username")).toBe(false);
+  // The native Textarea reports disabled; the web RichEditor's editable=false
+  // does not surface as accessibility-disabled, so prove refusal by typing.
+  await view.type("id:bot-create-persona", "不应写入").catch(() => {});
+  expect(view.value("id:bot-create-persona")).toBe("你是忙态精灵。");
+  // The kit Select keeps its testID on the trigger while the disabled state
+  // sits on the control: a press is refused (disabled, or no pressable view).
+  const refused = async (selector: string) => {
+    let code: string | undefined;
+    try {
+      await view.press(selector);
+    } catch (error) {
+      code = (error as { code?: string }).code;
+    }
+    expect(code === "ERR_NSH_TEST_DISABLED" || code === "ERR_NSH_TEST_NOT_FOUND").toBe(true);
+  };
+  await refused("id:bot-create-kind");
+  await refused("id:bot-create-model");
+  expect(view.enabled("id:bot-create-confirm")).toBe(false);
+  expect(view.enabled("label:取消")).toBe(false);
+});
+
+test("TUI: 新建 Bot 的 403 按 requiredKey 指出缺的能力，草稿保留", async () => {
+  const view = await harness(1440, { scenario: "bot-create-forbidden", chapter: "bots" });
+  await view.waitFor("id:bots-head");
+  await view.press("id:bots-create");
+  await view.waitFor("id:bot-create-dialog");
+  await view.type("id:bot-create-name", "权限精灵");
+  await view.type("id:bot-create-username", "forbidden-sprite");
+  await view.type("id:bot-create-persona", "你是权限精灵。");
+  await view.press("id:bot-create-model");
+  await view.press("text:DeepSeek V4.1 Flash · s2api");
+  await view.press("id:bot-create-confirm");
+  await view.waitFor("text:缺少「管理人设」能力（role.manage），不能创建 Bot。");
+  expect(view.value("id:bot-create-name")).toBe("权限精灵");
+  expect(view.value("id:bot-create-username")).toBe("forbidden-sprite");
+  expect(view.value("id:bot-create-persona")).toContain("你是权限精灵。");
 });
 
 test("TUI: 新建团队表单——团队名/使命/队长三个 Field，缺项不可提交", async () => {
@@ -570,9 +630,26 @@ test("TUI: 员工 / 团队详情五态——错误带请求编号与重试", asy
   expect(team.texts()).toContain("请求编号 k-test-1");
 });
 
-test("TUI: 内联 Bot 创建按 bot.create+account/role/profile.manage 一致门控", async () => {
-  const view = await harness(1440, { scenario: "no-profile-manage", chapter: "bots" });
-  await view.waitFor("id:bots-head");
-  expect(view.shows("id:bots-create")).toBe(false);
-  expect(view.shows("id:bots-create-sprite")).toBe(false);
+test("TUI: 内联 Bot 创建四键门控；新建精灵只需账号/人设/档案三键", async () => {
+  const noProfile = await harness(1440, { scenario: "no-profile-manage", chapter: "bots" });
+  await noProfile.waitFor("id:bots-head");
+  expect(noProfile.shows("id:bots-create")).toBe(false);
+  expect(noProfile.shows("id:bots-create-sprite")).toBe(false);
+
+  // bot.create alone is not enough to create an identity: bot-operator has no
+  // account/role/profile document keys, so neither create action appears.
+  const operator = await harness(1440, { scenario: "bot-operator", chapter: "bots" });
+  await operator.waitFor("id:bots-head");
+  expect(operator.shows("id:bots-create")).toBe(false);
+  expect(operator.shows("id:bots-create-sprite")).toBe(false);
+
+  // 新建精灵账号 opens the account dialog and writes no Bot: account.manage +
+  // role.manage + profile.manage are enough, bot.create is not required.
+  const identityOnly = await harness(1440, { scenario: "identity-only", chapter: "bots" });
+  await identityOnly.waitFor("id:bots-head");
+  expect(identityOnly.shows("id:bots-create")).toBe(false);
+  expect(identityOnly.shows("id:bots-create-sprite")).toBe(true);
+  await identityOnly.press("id:bots-create-sprite");
+  await identityOnly.waitFor("id:account-create-dialog");
+  expect(identityOnly.texts().join("\n")).toContain("从 Bot 页打开：类型固定为精灵。");
 });

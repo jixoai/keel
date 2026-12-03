@@ -12,11 +12,16 @@
 // keeps their old `books-chapter-*` test ids and their permission gates.
 import { afterEach, expect, open, test } from "nsh/test";
 import { setLocale } from "nsh/i18n";
+import { Storage } from "nsh";
+import { LOCALE_STORAGE_KEY } from "../../ui/locale";
 
 /** These screens' copy is asserted in Chinese; pin the engine locale before the
  * app mounts (the app itself follows the system locale by default). */
 const zh = () => setLocale("zh-CN");
-afterEach(() => setLocale(null));
+afterEach(async () => {
+  setLocale(null);
+  await Storage.removeItem(LOCALE_STORAGE_KEY).catch(() => {});
+});
 const app = (width = 1440) => {
   zh();
   return open("../../../App.tsx", {
@@ -542,6 +547,7 @@ test("TUI: 内置权限组——成员按 grant⊆own 可加可移除，能力�
   await view.press("label:打开权限组 超级管理员");
   await view.waitFor("id:group-matrix");
   expect(view.shows("id:group-add-member")).toBe(false);
+  expect(view.shows("label:移除 王强")).toBe(false);
   expect(view.texts().join("\n")).toContain("你缺少这个组里某些能力的授予范围");
 
   // tenant-admin's grants are tenant-scoped and the caller holds them, so the
@@ -642,6 +648,18 @@ test("TUI: 新建账号成功——临时密码只在这一面出现，关闭后
   expect(view.texts().join("\n")).not.toContain(password ?? "");
 });
 
+test("TUI: 账号创建 409 用本地化用户名占用提示，不回显英文 server prose", async () => {
+  const view = await harness(1440, { scenario: "create-conflict", chapter: "identity" });
+  await view.waitFor("id:identity-index");
+  await view.press("id:accounts-create");
+  await view.waitFor("id:account-create-dialog");
+  await view.type("id:account-create-username", "taken-user");
+  await view.press("id:account-create-submit");
+  await view.waitFor("text:这个用户名已被占用，请换一个。");
+  const body = view.texts().join("\n");
+  expect(body).not.toContain("already taken in this tenant");
+});
+
 test("TUI: 精灵入口按 role.manage+profile.manage 门控，缺能力时说明并禁用", async () => {
   const view = await harness(1440, { scenario: "no-profile-manage", chapter: "identity" });
   await view.waitFor("id:identity-index");
@@ -651,7 +669,7 @@ test("TUI: 精灵入口按 role.manage+profile.manage 门控，缺能力时说�
   expect(view.enabled("id:account-create-kind-bot")).toBe(false);
 });
 
-test("TUI: 提交期间类型/输入/换一个都被禁用，成功面使用提交时的快照", async () => {
+test("TUI: 提交期间类型/输入/换一个/取消都禁用，pending 结束后成功面使用提交快照", async () => {
   const view = await harness(1440, { scenario: "create-pending", chapter: "identity" });
   await view.waitFor("id:identity-index");
   await view.press("id:accounts-create");

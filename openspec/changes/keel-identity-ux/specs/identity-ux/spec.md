@@ -19,11 +19,25 @@ owner relation in one transaction. A failure of any part MUST leave none of the
 rows behind. The connection MUST also keep accepting an existing `profileId`
 for rebinding and compatibility paths; a request naming both MUST be refused.
 
+Inline create writes an Account, Role and Profile, so it MUST require
+`bot.create` plus `account.manage`, `role.manage` and `profile.manage`; the UI
+MUST gate the inline flow on all four. The built-in `bot-operator` preset
+carries `bot.create` but not the three document keys, so it MUST NOT be offered
+an identity-create flow (its description states that it does not create
+identities). The `profileId` path keeps requiring `bot.create` only for API
+compatibility, but the UI MUST NOT expose it.
+
 #### Scenario: first Bot on an empty deployment
-- **WHEN** an account with `bot.create` posts a Bot with inline account and persona
+- **WHEN** an account holding `bot.create`, `account.manage`, `role.manage` and `profile.manage` posts a Bot with inline account and persona
 - **THEN** the response is 201 with the Bot, its account and its profile
 - **AND** the Bot appears in the Bot list and the account appears in the account list
 - **AND** the persona Markdown is stored as the Role instruction
+
+#### Scenario: an operator without document keys cannot create an identity
+- **WHEN** an account holding `bot.create` but missing `account.manage`, `role.manage` or `profile.manage` posts an inline identity
+- **THEN** the response is 403 naming the missing document key
+- **AND** no Bot, account, role or profile row is created
+- **AND** the UI does not offer the inline create action to that account
 
 #### Scenario: duplicate username rolls back
 - **WHEN** the inline account username already exists in the tenant
@@ -81,22 +95,31 @@ MUST fix it to 精灵.
 
 ### Requirement: Built-in group membership is editable
 
-Built-in permission groups MUST keep read-only names and grants, but their
-membership MUST be addable and removable by a caller holding
-`account.permission.grant`. The group page MUST show 添加成员 and 移除 for
-built-in groups; the account page MUST also allow removing a built-in
-membership. The fixture transport MUST NOT refuse these writes. After a
-mutation the UI MUST re-read the group and the index.
+Built-in permission groups MUST keep read-only names and grants. Adding and
+removing a membership both confer the whole group, so both MUST require the
+caller to hold `account.permission.grant` and to have an effective grant set
+that covers every grant in the group (`grant ⊆ own`). A caller below any grant
+MUST be refused with `grant_exceeds_own`, and no membership write may happen.
+The group page MUST show 添加成员 and 移除 only when that caller can grant the
+group's full set; the account page MUST apply the same condition. The fixture
+transport MUST mirror the server's refusal. After a mutation the UI MUST
+re-read the group and the index.
 
 #### Scenario: add a member to a built-in group
-- **WHEN** the reader opens a built-in group and adds an account
+- **WHEN** a reader whose own grants cover every grant in the group adds an account
 - **THEN** the member appears in the roster
 - **AND** the group's member count refreshes
 
 #### Scenario: remove a member from a built-in group
-- **WHEN** the reader removes a member from a built-in group
+- **WHEN** a reader whose own grants cover every grant in the group removes a member
 - **THEN** the member disappears from the roster
 - **AND** the grants section stays read-only
+
+#### Scenario: a tenant admin cannot edit a super-admin membership
+- **WHEN** an account holding tenant-scoped grants tries to add or remove a member of the super-admin group
+- **THEN** the response is 403 `grant_exceeds_own`
+- **AND** the roster is unchanged
+- **AND** the group page and the account page show no add or remove affordance for it
 
 #### Scenario: grants remain locked
 - **WHEN** the reader presses a scope control on a built-in group
