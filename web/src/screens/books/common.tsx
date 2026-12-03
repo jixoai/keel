@@ -12,9 +12,8 @@
 // ≤767 is a single column with a 3-tab daily bottom bar (身份 / 记录 enter from
 // the settings page) and 44px controls.
 import type { JSX, StyleProp, ViewStyle } from "nsh";
-import { Clipboard, Text, View, windowSize } from "nsh";
+import { Clipboard, Text, View, locale, windowSize } from "nsh";
 import { t } from "nsh/i18n";
-import { localePreference } from "../../ui/locale";
 import {
   Avatar,
   Badge,
@@ -126,7 +125,9 @@ export const formatWhen = (iso: string | undefined): string => {
   const yesterday = today - 86_400_000;
   if (day === today) return t("time.today", { time: clock });
   if (day === yesterday) return t("time.yesterday", { time: clock });
-  const tag = localePreference() === "system" ? undefined : localePreference();
+  // `locale()` is the effective UI locale: it follows setLocale("en") and the
+  // system's language, so a language switch changes dates without a reload.
+  const tag = locale();
   if (at.getFullYear() === now.getFullYear()) {
     return new Intl.DateTimeFormat(tag, { month: "short", day: "numeric" }).format(at);
   }

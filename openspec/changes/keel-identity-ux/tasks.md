@@ -26,7 +26,8 @@
       `account.created` event, the username 409 (`code=username_taken`) field,
       the botId 409 (`code=bot_id_taken`) field, the PATCH 400 and a denied-key
       loop proving `account.manage`/`role.manage`/`profile.manage` are each
-      required with their own `requiredKey`.
+      required with their own `requiredKey`, plus identity-only (those three
+      without `bot.create`) answering 403 `requiredKey=bot.create`.
 - [x] 1.4 `internal/harnessapi/permission_groups.go`: include the built-in
       description in the group view.
       Evidence: `permissionGroupView.description` from `access.LookupBuiltinGroup`.
@@ -68,15 +69,18 @@
       Evidence: `account-create-kind-*` tabs; TUI switches kinds and checks the
       fields.
 - [x] 3.2 Support `fixedKind` (tabs hidden) and expose an opener that the Bot
-      chapter uses in 精灵 mode. The account write requires `account.manage` +
-      `role.manage` + `profile.manage`, so the Bot chapter's `新建精灵账号`
-      entry uses `canCreateSpriteAccount` (those three keys, not `bot.create`);
-      the form explains a missing profile pair and disables the tab.
-      Evidence: `openCreateAccount("bot")`; `bots-create-sprite` uses the
-      three-key gate while inline `bots-create` uses the four-key gate; TUI
-      fixed-mode test; harness `bot-operator` (bot.create only) hides both,
-      `identity-only` (three account keys) shows 新建精灵 but not 新建 Bot;
-      `no-profile-manage` disables the 精灵 tab and shows the reason.
+      chapter uses in 精灵 mode. A 精灵 is a real Bot and `POST /v1/bots`
+      requires `bot.create` first, so the entry uses
+      `canCreateSpriteAccount` = `bot.create` + `account.manage` +
+      `role.manage` + `profile.manage`; the account page's 精灵 tab uses the
+      same predicate, and the form explains a missing key and disables the tab.
+      Evidence: `openCreateAccount("bot")`; `bots-create-sprite` and inline
+      `bots-create` both use the four-key gate; the account page's 精灵 tab
+      shares it; TUI fixed-mode test; harness `bot-operator` (bot.create only)
+      hides both, `identity-only` (account documents without bot.create) hides
+      新建精灵 and disables the account tab, `identity-bot-create` (documents +
+      bot.create) shows both; `no-profile-manage` disables the 精灵 tab and
+      shows the reason.
 - [x] 3.3 Per-kind validation and the success face. Submit captures the
       submitted kind/username/password/persona before any await; the form is
       disabled while busy; password length counts runes.
@@ -140,11 +144,14 @@
       Settings → Appearance copy with `t(key)`; update `groupDisplayName`,
       `accountKindLabel`, capability names, risk/scope/domain labels and
       relative dates.
-      Evidence: `i18n-english.tui.test.tsx` covers the accounts page, permission
-      groups page, Settings → Appearance and the Bot index/identity page; the
-      dump of those English pages contains Chinese only in fixture data (person
-      and custom-group names), server/audit prose and the global system-bar
-      labels outside this change.
+      Evidence: `i18n-english.tui.test.tsx` covers the accounts page, account
+      capabilities, permission groups page, Settings → Appearance and the Bot
+      index plus identity/work/keys/sessions/try-run; the dump of those English
+      pages contains Chinese only in fixture data (person, Bot, custom-group
+      and key labels), server/audit prose and the five exact global system-bar
+      chrome nodes on TUI (filtered as whole nodes, so a delivered surface is
+      still checked). `formatWhen` uses the effective `locale()`, so web rows
+      render English months after `setLocale("en")`.
 - [x] 5.5 Dead keys removed; `en.json` no longer contains Chinese except the
       language label "中文". `groupDisplayName` treats localized labels as
       aliases only for groups the server marks builtin. This change's identity,
@@ -173,9 +180,12 @@
       ./internal/harnessapi`), `nsh check`, targeted `nsh test --target tui`.
       Evidence:
       - `nsh check` exit 0.
-      - `nsh test --target tui src/screens/books/books.tui.test.tsx` 32/32.
+      - `nsh test --target tui src/screens/books/books.tui.test.tsx` 33/33.
       - `nsh test --target tui src/screens/books/bots-teams.tui.test.tsx` 29/29.
-      - `nsh test --target tui src/screens/books/i18n-english.tui.test.tsx` 4/4.
+      - `nsh test --target tui src/screens/books/i18n-english.tui.test.tsx` 7/7.
+      - `nsh test --target web src/screens/books/i18n-english.tui.test.tsx` 7/7
+        (Bot key dates render English months through `locale()`).
+      - `nsh test src/screens/books/i18n-english.tui.test.tsx` 7/7 (headless).
       - `nsh test --target web --filter "新建 Bot 提交中" .../bots-teams.tui.test.tsx`
         1/1 (RichEditor `editable=false` refuses typing while busy).
       - `nsh test --target web --filter "人设直接写在表单里" .../bots-teams.tui.test.tsx`

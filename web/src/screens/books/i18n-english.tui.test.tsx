@@ -50,8 +50,14 @@ const FIXTURE_DATA = [
   "生产 Webhook",
   "旧版触发器",
 ];
+/** The TUI host abbreviates the global system bar to these labels; they are
+ * shell chrome, not a delivered surface. Filtered as whole text nodes so the
+ * delivered screens are still checked character for character. */
+const SYSTEM_BAR_CHROME = new Set(["声", "音设", "通知2", "浅色", "命令"]);
 const expectNoChineseUi = (texts: string[]) => {
-  let joined = texts.join("\n");
+  let joined = texts
+    .filter((text) => !SYSTEM_BAR_CHROME.has(text))
+    .join("\n");
   // Longest first: the full fixture sentence must go before its prefix.
   for (const data of [...FIXTURE_DATA].sort((left, right) => right.length - left.length)) {
     joined = joined.split(data).join("");
