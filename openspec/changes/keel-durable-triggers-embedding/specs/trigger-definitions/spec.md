@@ -9,11 +9,13 @@ Keel 的持久触发定义契约：把周期/手动/webhook 触发从进程内�
 ### Requirement: Trigger definitions are durable and queryable
 
 Keel MUST persist trigger definitions with tenant, Bot, kind (`interval`/`cron`/`webhook`),
-schedule, prompt, enabled, owner, idempotency policy, max concurrency, catch-up bound,
-attempt/backoff settings, optional pinned session, webhook secret *name* and a revision.
-A definition MUST be readable, creatable, updatable and deletable through the API; the API
-MUST NOT return a webhook secret value. Updates MUST support optimistic concurrency so a
-stale editor cannot overwrite a newer definition.
+schedule, prompt, enabled, owner, `idempotency` policy (`window|caller`), `maxConcurrent`,
+`catchUpLimit`, attempt/backoff settings, optional pinned session, `webhookSecretEnv`,
+`webhookToleranceSec` and a revision.
+The wire shape MUST be the existing `TriggerSpec`; storage columns MUST be its projection,
+not a second public schema. A definition MUST be readable, creatable, updatable and
+deletable through the API; the API MUST NOT return a webhook secret value. Updates MUST
+support optimistic concurrency so a stale editor cannot overwrite a newer definition.
 
 #### Scenario: create and read a weekly trigger
 - **WHEN** a caller creates a cron trigger for a Bot with a prompt and weekly schedule
@@ -27,9 +29,8 @@ stale editor cannot overwrite a newer definition.
 
 The engine MUST load enabled definitions from the database at boot and apply create,
 update, delete and enable/disable changes without a restart. Product triggers MUST NOT
-depend on in-process plugin registration; a sidecar or pack declares definitions through
-the same definition service. A definition whose Bot is missing, archived or in another
-tenant MUST fail closed at fire time and remain visible with a failure status.
+depend on in-process plugin registration. A definition whose Bot is missing, archived or
+in another tenant MUST fail closed at fire time and remain visible with a failure status.
 
 #### Scenario: definition change takes effect live
 - **WHEN** a definition is disabled while the process is running
@@ -44,8 +45,8 @@ tenant MUST fail closed at fire time and remain visible with a failure status.
 At most one scheduler per tenant MUST be active. It MUST acquire and renew a durable
 lease; a process that loses the lease MUST stop scheduling immediately, and a new holder
 MUST continue from the durable catch-up cursor. Fire MUST keep the existing idempotency
-key/window semantics so a brief lease overlap cannot commit the same turn twice.
-Catch-up MUST remain bounded; manual and webhook fires MUST NOT catch up.
+key/window semantics so a brief lease overlap cannot commit the same turn twice. Catch-up
+MUST remain bounded; manual and webhook fires MUST NOT catch up.
 
 #### Scenario: lease takeover
 - **WHEN** the active scheduler stops and another process takes the lease
@@ -57,11 +58,13 @@ Catch-up MUST remain bounded; manual and webhook fires MUST NOT catch up.
 
 ### Requirement: Ownership and declaration are explicit
 
-Every definition MUST have a server-set immutable owner: `user:<account>`, `plugin:<id>`,
-`pack:<id>` or `builtin`. A client MUST NOT choose another owner. Plugin and pack
-declarations MUST use the same definition service; uninstall/disable of the owner MUST
-disable or remove its definitions according to the pack policy. A pack-owned definition
-MAY be paused by a user, and that pause MUST be visible as a user edit.
+Every definition MUST have a server-set immutable owner from the v1 set:
+`builtin`, `pack:<id>` or `user:<account>`. A client MUST NOT choose another owner. A
+product-pack schedule template MUST use the same definition service with `owner=pack:<id>`.
+A sidecar plugin MUST NOT declare definitions in v1; the manifest's `provides.triggers` ids
+are a static inventory claim, MUST NOT be consumed into definitions, and the `plugin:<id>`
+owner value MUST NOT be written. A pack-owned definition MAY be paused by a user, and that
+pause MUST be visible as a user edit.
 
 #### Scenario: client cannot forge an owner
 - **WHEN** a create request carries an owner field
@@ -70,6 +73,10 @@ MAY be paused by a user, and that pause MUST be visible as a user edit.
 #### Scenario: pack declaration
 - **WHEN** a pack applies a schedule template
 - **THEN** the definition is created with `owner=pack:<id>` and is visible in the trigger list
+
+#### Scenario: sidecar ids are not auto-declared
+- **WHEN** a sidecar manifest lists `provides.triggers` ids
+- **THEN** activation does not create definitions from those ids, and the ids remain inventory only
 
 ### Requirement: Fire reuses durable execution semantics
 
@@ -87,9 +94,9 @@ its cursor; an in-flight fire MAY finish under its existing idempotency key.
 - **WHEN** a definition is deleted while a fire is in flight
 - **THEN** the in-flight fire is not duplicated, no new window is scheduled and the cursor is removed
 
-### Requirement: Trigger quota and cost are visible
+### Requirement: Trigger admission and cost are visible
 
-Every fire MUST consume the existing model/run quota and respect the definition's
+Every fire MUST consume the existing run admission quota and respect the definition's
 `maxConcurrent`; excess fires MUST receive the existing bounded busy refusal. Per-trigger
 status MUST expose fires, failures, dedupes, throttled/skipped counts and the last status
 and error. Cost MUST be visible through the existing usage ledger and provider telemetry,
