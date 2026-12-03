@@ -44,14 +44,22 @@ in another tenant MUST fail closed at fire time and remain visible with a failur
 ### Requirement: One scheduler per tenant with idempotent fires
 
 At most one scheduler per tenant MUST be active. It MUST acquire and renew a durable
-lease; a process that loses the lease MUST stop scheduling immediately, and a new holder
-MUST continue from the durable catch-up cursor. Fire MUST keep the existing idempotency
-key/window semantics so a brief lease overlap cannot commit the same turn twice. Catch-up
-MUST remain bounded; manual and webhook fires MUST NOT catch up.
+lease; a process that loses the lease MUST stop scheduling immediately. On a backend with a
+durable catch-up cursor (v1: PostgreSQL), a new holder MUST continue from that cursor. On
+SQLite, which reports `triggers.catchup=false`, the holder MUST resume at the current
+window, mark definitions `catchup=unsupported`, and MUST NOT fabricate catch-up or skipped
+audit. Fire MUST keep the existing idempotency key/window semantics so a brief lease overlap
+cannot commit the same turn twice. Catch-up MUST remain bounded; manual and webhook fires
+MUST NOT catch up.
 
 #### Scenario: lease takeover
-- **WHEN** the active scheduler stops and another process takes the lease
+- **WHEN** the active PostgreSQL scheduler stops and another process takes the lease
 - **THEN** the new holder continues from the last processed window and no turn is duplicated
+
+#### Scenario: SQLite lease takeover is bounded
+- **WHEN** a SQLite scheduler restarts
+- **THEN** `triggers.catchup=false` and `catchup=unsupported` are reported, scheduling resumes
+  at the current window, and no catch-up or skipped audit is fabricated
 
 #### Scenario: overlap does not double-fire
 - **WHEN** two processes briefly believe they hold the scheduler lease

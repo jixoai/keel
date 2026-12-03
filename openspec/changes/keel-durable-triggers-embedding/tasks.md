@@ -17,8 +17,9 @@
 ## A2. Engine
 
 - [ ] A2.1 Load enabled definitions at boot and apply live create/update/delete changes;
-      remove product reliance on in-process registration; delete the `Plugin.Triggers`
-      activation loop (no compatibility shim); `provides.triggers` is inventory-only.
+      seed built-in triggers once with `owner=builtin`; remove product reliance on
+      in-process registration; delete the `Plugin.Triggers` activation loop (no
+      compatibility shim); `provides.triggers` is inventory-only.
 - [ ] A2.2 Implement the tenant scheduler lease with heartbeat, expiry and takeover; stop
       scheduling immediately on lease loss.
 - [ ] A2.3 Keep fire on the existing idempotent/durable/audit/task-card/ownership path;

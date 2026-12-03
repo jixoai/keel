@@ -64,8 +64,6 @@
 - [ ] 4.3 Add a conformance suite reusable by a real adapter and the in-process mock;
       include cross-account, lease, human, timeout/cancel/unknown, evidence and redaction
       cases. Journal persistence is host-side, not an adapter responsibility.
-- [ ] 4.4 Prove Lens can build its browser flow against the mock with no Omni names in its
-      domain model or UI.
 
 ## 5. BU adapter boundary (follow-up)
 

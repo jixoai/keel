@@ -163,7 +163,7 @@ Preflight is read-only and runs before a decision is opened or any mutation:
    | action | per-effect keys |
    |---|---|
    | apply | plugin.lifecycle.install, plugin.lifecycle.enable, account.manage, role.manage, profile.manage, permission.manage, account.permission.grant, bot.create, team_bot.manage, skill.manage, trigger.manage |
-   | upgrade | same as apply; add plugin.lifecycle.disable and plugin.lifecycle.uninstall only when the new revision disables or removes a declared plugin |
+   | upgrade | same as apply; add `bot.manage` when a pack-owned Bot is updated or archived; add plugin.lifecycle.disable and plugin.lifecycle.uninstall only when the new revision disables or removes a declared plugin |
    | uninstall | plugin.lifecycle.disable, plugin.lifecycle.uninstall, account.manage, bot.manage, team_bot.manage, role.manage, profile.manage, permission.manage, skill.manage, trigger.manage |
 
    `bot.manage`/`team_bot.manage` are resource keys: beside the grant, the caller MUST own

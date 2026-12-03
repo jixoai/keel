@@ -64,7 +64,7 @@ active lease per `profileRef`.
 - **THEN** the call is refused with `policy_denied` and no profile is opened
 
 #### Scenario: missing trusted context
-- **WHEN** a browser command arrives without a verified envelope or authenticated service principal
+- **WHEN** a browser command arrives without a verified envelope
 - **THEN** it fails closed with `adapter_unavailable` or `policy_denied`, never with an anonymous profile
 
 ### Requirement: One active lease per profile and account binding
@@ -130,18 +130,19 @@ page bodies, form values or credentials. `profile_busy` and
 
 ### Requirement: Evidence is bounded, hashed and reusable
 
-Every command result MUST carry evidence with URL, title, observation timestamp, bounded
-HTML/text and SHA-256 hashes, with flat screenshot fields
+Every result that observed a page MUST carry evidence with URL, title, observation
+timestamp, bounded HTML/text and SHA-256 hashes, with flat screenshot fields
 (`screenshotSha256`/`screenshotRef`/`screenshotWidth`/`screenshotHeight`) and flat download
 fields (`downloadSha256`/`downloadRef`/`downloadFilename`/`downloadBytes`). Each result
 carries at most one screenshot and one download; both are flat fields, and their bytes are
-never inlined. Evidence MUST be immutable per capture; an updated page MUST produce a new
+never inlined. A refused result before any browser action MAY carry zero-value evidence. Evidence MUST be immutable per capture; an updated page MUST produce a new
 capture. Oversized content MUST be represented by a truncated inline prefix plus a
 reference; truncation without a reference MUST fail the command. Evidence MUST be redacted
 of credential-shaped values. Evidence bytes are adapter-local and lease-scoped; they are
-never persisted host-side and are not retrievable over the wire. A ref is valid only while
-its lease is live; after release or restart it resolves as `not_found`. Inline bounded
-evidence plus hashes are the v1 durable artifact.
+never persisted host-side. A ref is retrievable only through the lease-scoped
+`GET /v1/browser-port/v1/leases/{leaseId}/evidence/{ref}` route, valid only while its lease
+is live; after release or restart it resolves as `not_found`. Inline bounded evidence plus
+hashes are the v1 durable artifact.
 
 #### Scenario: screenshot and download evidence
 - **WHEN** a command captures a screenshot or downloads a file

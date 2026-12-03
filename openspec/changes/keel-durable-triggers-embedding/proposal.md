@@ -75,6 +75,11 @@ ephemeral state.
 - `harness-core`: the trigger dedupe/catch-up and concurrency/ownership requirements gain
   the database-backed definition source and the per-tenant scheduler lease. The precise
   delta is in `specs/harness-core/spec.md`.
+- `plugin-system`: the lifecycle requirement retires trigger registration; definitions are
+  database-owned and built-ins are seeded with `owner=builtin`. Delta in
+  `specs/plugin-system/spec.md`.
+- `plugin-architecture`: the reversible-side-effect requirement removes triggers from the
+  registration set. Delta in `specs/plugin-architecture/spec.md`.
 
 ## Impact
 

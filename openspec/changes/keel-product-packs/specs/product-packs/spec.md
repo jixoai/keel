@@ -122,12 +122,12 @@ Removal order MUST be the reverse of creation:
 
 | kind | remove operation |
 |---|---|
-| accounts | `POST /v1/accounts/{id}/disable {disabled:true}` — row, username, group membership and audit retained; no new credential can be issued |
-| bots | `POST /v1/bots/{id}/archive` |
-| team_bots | `POST /v1/team-bots/{id}/archive` |
-| profiles, roles, permission_groups | `DELETE` (profile.manage, role.manage, permission.manage) |
-| skills | `DELETE /v1/settings/skills/{name}` |
 | schedules | delete the trigger definition with `owner=pack:<id>` |
+| skills | `DELETE /v1/settings/skills/{name}` |
+| team_bots | `POST /v1/team-bots/{id}/archive` |
+| bots | `POST /v1/bots/{id}/archive` |
+| permission_groups, profiles, roles | `DELETE` (permission.manage, profile.manage, role.manage) |
+| accounts | `POST /v1/accounts/{id}/disable {disabled:true}` — row, username, group membership and audit retained; no new credential can be issued |
 
 Before each delete/archive the uninstall MUST run a reference check and MUST skip, never
 force, a template referenced by a live non-pack-owned resource: a Bot row still holds
