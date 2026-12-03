@@ -86,6 +86,11 @@ func TestFileRoutesUseThePrincipalTenant(t *testing.T) {
 		for key, value := range headers {
 			req.Header.Set(key, value)
 		}
+		// Header auth: a signed-in client carries its bearer; the anonymous
+		// client has no token in the map and stays anonymous.
+		if req.Header.Get("Authorization") == "" && env.tokens[client] != "" {
+			req.Header.Set("Authorization", "Bearer "+env.tokens[client])
+		}
 		res, err := client.Do(req)
 		if err != nil {
 			t.Fatalf("GET %s: %v", path, err)
