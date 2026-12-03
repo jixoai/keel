@@ -265,6 +265,9 @@ type Result struct {
 	State *PageState `json:"state,omitempty"`
 	// Lease is set by open, release, close and heartbeat.
 	Lease *LeaseInfo `json:"lease,omitempty"`
+	// JournalID is host-assigned only for unknown_outcome and its
+	// reconciliation. An adapter returns an empty value.
+	JournalID string `json:"journalId,omitempty"`
 	// SnapshotRefs are the stable element references a snapshot produced.
 	SnapshotRefs []SnapshotRef `json:"snapshotRefs,omitempty"`
 }

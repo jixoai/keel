@@ -645,7 +645,7 @@ func caseTimeoutAndCancel(h *harness) {
 	}), opened))
 	h.requireOutcome(wait, browserport.OutcomeTimeout)
 	if wait.Timeout == nil || wait.Timeout.Phase != browserport.TimeoutObserve || wait.Timeout.Attempted {
-		h.t.Fatalf("waitFor timeout detail = %+v, want phase waitFor attempted=false", wait.Timeout)
+		h.t.Fatalf("waitFor timeout detail = %+v, want phase observe attempted=false", wait.Timeout)
 	}
 	h.requireCode(wait, browserport.CodeTimeout)
 	if wait.Error == nil || wait.Error.Retryable {
