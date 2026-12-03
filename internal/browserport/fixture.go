@@ -27,6 +27,9 @@ type ConformanceFixture struct {
 	Roles map[string]string
 	// TTL is the lease idle lifetime. The suite advances the clock past it.
 	TTL time.Duration
+	// HumanTTL is the human-challenge lifetime. The suite advances the clock
+	// past it while the lease is still alive; it must be shorter than TTL.
+	HumanTTL time.Duration
 	// AdvanceHuman resolves the pending human challenge for a profile, as a
 	// human typing into the visible window would.
 	AdvanceHuman func(ProfileRef) error
@@ -37,7 +40,8 @@ type ConformanceFixture struct {
 	// Restart drops every lease and context, as an adapter process restart does.
 	Restart func()
 	// ResolveRef returns the stored bytes behind a content-addressed evidence
-	// reference. Nil skips digest cross-checks.
+	// reference. It is required: the suite scans referenced blobs for secrets
+	// and cross-checks their SHA-256.
 	ResolveRef func(ref string) ([]byte, error)
 	// ForceRedactionFailure injects a redaction failure when non-nil. Nil means
 	// the adapter cannot simulate one and the suite skips that case.

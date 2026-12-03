@@ -154,7 +154,7 @@ type MockFailure struct {
 	Selector  string
 	Outcome   Outcome
 	Code      ErrorCode
-	Phase     string
+	Phase     TimeoutPhase
 	Attempted bool
 	Message   string
 }
@@ -273,7 +273,7 @@ func defaultMockPages() []MockPage {
 			Failures: []MockFailure{
 				{
 					Command: CommandClick, Selector: SelectorPay, Outcome: OutcomeUnknownOutcome,
-					Code: CodeUnknownOutcome, Phase: "dispatch", Attempted: true,
+					Code: CodeUnknownOutcome, Phase: TimeoutDispatch, Attempted: true,
 					Message: "the submit was dispatched but the response was lost",
 				},
 			},
@@ -407,11 +407,25 @@ func NewMock(cfg MockConfig) *Mock {
 		}
 		m.pages[page.URL] = page
 	}
+	seenProfiles := make(map[struct {
+		tenant     string
+		accountRef AccountRef
+		profileRef ProfileRef
+	}]bool, len(m.bindings))
 	for _, binding := range m.bindings {
 		if binding.TenantID == "" || binding.AccountID == "" ||
 			binding.AccountRef == "" || binding.ProfileRef == "" {
 			panic("browserport: mock binding has an empty field")
 		}
+		key := struct {
+			tenant     string
+			accountRef AccountRef
+			profileRef ProfileRef
+		}{binding.TenantID, binding.AccountRef, binding.ProfileRef}
+		if seenProfiles[key] {
+			panic("browserport: duplicate mock profile binding")
+		}
+		seenProfiles[key] = true
 	}
 	return m
 }
@@ -426,10 +440,18 @@ func (m *Mock) Fixture() ConformanceFixture {
 	for role, pageURL := range m.roles {
 		roles[role] = pageURL
 	}
+	var humanTTL time.Duration
+	for _, page := range m.pages {
+		if page.Human != nil && page.Human.ExpiresIn > 0 {
+			humanTTL = page.Human.ExpiresIn
+			break
+		}
+	}
 	return ConformanceFixture{
 		Bindings:     append([]Binding(nil), m.bindings...),
 		Roles:        roles,
 		TTL:          m.ttl,
+		HumanTTL:     humanTTL,
 		AdvanceHuman: m.AdvanceHuman,
 		AdvanceClock: m.clock.Advance,
 		Restart:      m.Restart,
@@ -879,7 +901,7 @@ func (m *Mock) waitFor(request Request, session *mockSession) Result {
 	}
 	// The mock never sleeps: an unmet condition at the deadline is a typed
 	// timeout with the waitFor phase and no attempted side effect.
-	return timeoutResult(session, evidence, "waitFor", false, "the condition was not satisfied within the deadline")
+	return timeoutResult(session, evidence, TimeoutObserve, false, "the condition was not satisfied within the deadline")
 }
 
 func (m *Mock) upload(request Request, session *mockSession) Result {
@@ -980,7 +1002,7 @@ func (m *Mock) resume(request Request, session *mockSession) Result {
 		if typed != nil {
 			return m.redactionFailure(session)
 		}
-		return timeoutResult(session, evidence, "human", false, "the human challenge expired before it was resolved")
+		return timeoutResult(session, evidence, TimeoutHuman, false, "the human challenge expired before it was resolved")
 	}
 	if !session.human.resolved {
 		// Re-observe and report the still-pending challenge; never fabricate
@@ -1296,7 +1318,7 @@ func needsHuman(session *mockSession, evidence Evidence) Result {
 	}
 }
 
-func timeoutResult(session *mockSession, evidence Evidence, phase string, attempted bool, message string) Result {
+func timeoutResult(session *mockSession, evidence Evidence, phase TimeoutPhase, attempted bool, message string) Result {
 	return Result{
 		Outcome:  OutcomeTimeout,
 		Evidence: evidence,

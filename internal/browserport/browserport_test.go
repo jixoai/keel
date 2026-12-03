@@ -81,6 +81,24 @@ func TestOutcomesAndCodesAreClosed(t *testing.T) {
 	}
 }
 
+func TestTimeoutPhasesAreClosed(t *testing.T) {
+	want := []TimeoutPhase{TimeoutConnect, TimeoutDispatch, TimeoutObserve, TimeoutHuman, TimeoutDownload}
+	got := TimeoutPhaseNames()
+	if len(got) != len(want) {
+		t.Fatalf("TimeoutPhaseNames = %v, want %d entries", got, len(want))
+	}
+	for index, phase := range got {
+		if phase != want[index] || !phase.Valid() {
+			t.Fatalf("timeout phase %d = %q, want %q and valid", index, phase, want[index])
+		}
+	}
+	for _, foreign := range []TimeoutPhase{"waitFor", "nav", ""} {
+		if foreign.Valid() {
+			t.Fatalf("foreign timeout phase %q is accepted", foreign)
+		}
+	}
+}
+
 func TestInvocationFailsClosedOnMissingIdentity(t *testing.T) {
 	valid := Invocation{
 		TenantID: "tenant", BotID: "bot", AccountID: "account",
@@ -244,16 +262,47 @@ func TestRedactionRemovesHTMLEscapedKnownValues(t *testing.T) {
 	}
 }
 
+func TestJSONCredentialShapesAreRedacted(t *testing.T) {
+	input := `{"accessToken":"opaque-live-token-123","refreshToken":"refresh-456",` +
+		`"access-token":"hyphen-token","cookie":"sid=abc",` +
+		`"authorization":"Basic dXNlcjpwYXNz","x-api-key":"key-789",` +
+		`"clientSecret":"client-secret","idToken":"id-token"}`
+	out, err := DefaultRedaction(input)
+	if err != nil {
+		t.Fatalf("DefaultRedaction: %v", err)
+	}
+	for _, secret := range []string{
+		"opaque-live-token-123", "refresh-456", "hyphen-token", "sid=abc",
+		"Basic dXNlcjpwYXNz", "key-789", "client-secret", "id-token",
+	} {
+		if strings.Contains(out, secret) {
+			t.Fatalf("JSON credential %q survived redaction: %s", secret, out)
+		}
+	}
+}
+
+func TestKnownValueLowercasePercentEncodingIsRedacted(t *testing.T) {
+	out, err := RedactWithValues(nil, "path=abc%2fdef", []string{"abc/def"})
+	if err != nil {
+		t.Fatalf("RedactWithValues: %v", err)
+	}
+	if strings.Contains(out, "abc%2fdef") {
+		t.Fatalf("lowercase percent-encoded known value survived: %s", out)
+	}
+}
+
 func TestCredentialKeyClassification(t *testing.T) {
 	for _, key := range []string{
 		"password", "PASSWORD", "access_token", "refreshToken", "csrf_token",
 		"XSRF-TOKEN", "api_key", "apikey", "session_id", "client_secret",
+		"accessToken", "access-token", "idToken", "clientSecret", "cookie",
+		"set-cookie", "authorization", "Authorization", "x-api-key", "X-Api-Key",
 	} {
 		if !IsCredentialKey(key) {
 			t.Fatalf("credential key %q is not classified as one", key)
 		}
 	}
-	for _, key := range []string{"q", "page", "next", "email", "item_id"} {
+	for _, key := range []string{"q", "page", "next", "email", "item_id", "author"} {
 		if IsCredentialKey(key) {
 			t.Fatalf("benign key %q is classified as a credential", key)
 		}
@@ -404,6 +453,40 @@ func TestLeaseRegistryOneProfileOneLeaseAcrossPlugins(t *testing.T) {
 	if _, typed := registry.Lookup(other, aw, pw, lease.ID()); typed == nil || typed.Code != CodePolicyDenied {
 		t.Fatalf("cross-plugin lookup = %+v, want policy_denied", typed)
 	}
+}
+
+func TestLeaseRegistryOneProfileAcrossAccounts(t *testing.T) {
+	clock := NewClock(time.Date(2026, 11, 29, 10, 0, 0, 0, time.UTC))
+	registry := NewLeaseRegistry(clock.Now, NewSequentialMinter(), time.Minute, 10*time.Minute)
+	inv := Invocation{TenantID: "t", BotID: "b", AccountID: "a", SessionID: "s", ToolCallID: "c"}
+	aw := AccountRef("acct")
+	pw := ProfileRef("profile")
+	lease, typed := registry.Acquire(inv, aw, pw)
+	if typed != nil {
+		t.Fatalf("Acquire: %v", typed)
+	}
+	other := inv
+	other.AccountID = "a2"
+	if _, typed := registry.Acquire(other, aw, pw); typed == nil || typed.Code != CodeProfileBusy {
+		t.Fatalf("cross-account acquire = %+v, want profile_busy", typed)
+	}
+	if _, typed := registry.Lookup(other, aw, pw, lease.ID()); typed == nil || typed.Code != CodePolicyDenied {
+		t.Fatalf("cross-account lookup = %+v, want policy_denied", typed)
+	}
+}
+
+func TestNewMockRejectsDuplicateProfileBindings(t *testing.T) {
+	cfg := DefaultMockConfig()
+	cfg.Bindings = append(cfg.Bindings, Binding{
+		TenantID: "tenant-a", AccountID: "account-99",
+		AccountRef: "acct-alpha", ProfileRef: "profile-alpha",
+	})
+	defer func() {
+		if recover() == nil {
+			t.Fatalf("duplicate profile bindings were accepted")
+		}
+	}()
+	NewMock(cfg)
 }
 
 func TestLeaseRegistryHeartbeatRespectsAbsoluteLifetime(t *testing.T) {

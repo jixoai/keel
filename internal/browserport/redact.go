@@ -30,36 +30,46 @@ var credentialKeys = map[string]bool{
 	"api_key": true, "apikey": true, "auth": true, "session": true,
 	"sessionid": true, "session_id": true, "csrf": true, "csrf_token": true,
 	"csrftoken": true, "xsrf": true, "xsrf_token": true, "_csrf": true,
+	"cookie": true, "set-cookie": true, "authorization": true,
+	"proxy-authorization": true, "x-api-key": true,
 }
 
 // IsCredentialKey reports whether a query/parameter name is credential-shaped.
-// The match is case-insensitive; names carrying "token", "secret" or "password"
-// are included so a caller cannot sidestep the list with a prefixed name.
+// The match is case-insensitive and ignores `-`, `_`, `.` and spaces, so
+// `accessToken`, `access-token`, `access_token` and `access token` are one
+// class. Names carrying "token", "secret" or "password" are included so a
+// caller cannot sidestep the list with a prefixed name.
 func IsCredentialKey(key string) bool {
 	lower := strings.ToLower(strings.TrimSpace(key))
 	if credentialKeys[lower] {
 		return true
 	}
-	return strings.Contains(lower, "token") || strings.Contains(lower, "secret") ||
-		strings.Contains(lower, "password") || strings.Contains(lower, "csrf") ||
-		strings.Contains(lower, "xsrf") || strings.HasSuffix(lower, "apikey") ||
-		strings.HasSuffix(lower, "api_key")
+	normalized := strings.NewReplacer("-", "", "_", "", ".", "", " ", "").Replace(lower)
+	switch normalized {
+	case "cookie", "setcookie", "authorization", "proxyauthorization", "xapikey":
+		return true
+	}
+	return strings.Contains(normalized, "token") || strings.Contains(normalized, "secret") ||
+		strings.Contains(normalized, "password") || strings.Contains(normalized, "csrf") ||
+		strings.Contains(normalized, "xsrf") || strings.HasSuffix(normalized, "apikey")
 }
 
 var (
-	// headerLine matches an HTTP-style header line whose value is a credential.
-	// Group 1 is the header name, group 2 the separator, group 3 the value.
-	headerLine = regexp.MustCompile(`(?im)^((?:proxy-)?authorization|cookie|set-cookie|x-api-key)(\s*:\s*)([^\r\n]*)`)
+	// headerLine matches any HTTP-style header line. The key is classified by
+	// IsCredentialKey, so authorization/cookie/api-key spellings share one path.
+	headerLine = regexp.MustCompile(`(?im)^([A-Za-z0-9-]+)(\s*:\s*)([^\r\n]*)`)
 	// bearerToken matches a bearer credential anywhere in text.
 	bearerToken = regexp.MustCompile(`(?i)(bearer\s+)([A-Za-z0-9._~+/=-]+)`)
 	// jwtToken matches a three-part JWT-shaped value.
 	jwtToken = regexp.MustCompile(`eyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}`)
 	// privateKey matches a PEM private key block.
 	privateKey = regexp.MustCompile(`(?s)-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----`)
-	// credentialPair matches name=value with an optional opening quote.
-	credentialPair = regexp.MustCompile(`(?i)((?:password|passwd|pwd|secret|token|access_token|refresh_token|id_token|api_key|apikey|auth|session|sessionid|session_id|csrf|csrf_token|csrftoken|xsrf|xsrf_token|_csrf)\s*=\s*["']?)([^"'&;<> \t\r\n]+)`)
-	// quotedCredentialPair matches a JSON/quoted `"name": "value"` member.
-	quotedCredentialPair = regexp.MustCompile(`(?i)("((?:password|passwd|pwd|secret|token|access_token|refresh_token|id_token|api_key|apikey|auth|session|sessionid|session_id|csrf|csrf_token|csrftoken|xsrf|xsrf_token|_csrf))"\s*:\s*")([^"]*)(")`)
+	// credentialPair matches any name=value with an optional opening quote; the
+	// key is filtered through IsCredentialKey at replacement time.
+	credentialPair = regexp.MustCompile(`(?i)([A-Za-z0-9_.-]+)(\s*=\s*["']?)([^"'&;<> \t\r\n]+)`)
+	// quotedCredentialPair matches any JSON/quoted `"name": "value"` member; the
+	// key is filtered through IsCredentialKey at replacement time.
+	quotedCredentialPair = regexp.MustCompile(`(?i)("([^"]+)"\s*:\s*")([^"]*)(")`)
 	// inputTag matches one HTML input element.
 	inputTag = regexp.MustCompile(`(?is)<input\b[^>]*>`)
 	// valueAttr matches an attribute value inside an input tag.
@@ -90,12 +100,30 @@ func DefaultRedaction(input string) (string, error) {
 			return sub[1] + `"` + RedactedValue + `"`
 		})
 	})
-	out = headerLine.ReplaceAllString(out, "${1}${2}"+RedactedValue)
+	out = headerLine.ReplaceAllStringFunc(out, func(match string) string {
+		sub := headerLine.FindStringSubmatch(match)
+		if len(sub) != 4 || !IsCredentialKey(sub[1]) {
+			return match
+		}
+		return sub[1] + sub[2] + RedactedValue
+	})
 	out = bearerToken.ReplaceAllString(out, "${1}"+RedactedValue)
 	out = privateKey.ReplaceAllString(out, "[REDACTED PRIVATE KEY]")
 	out = jwtToken.ReplaceAllString(out, RedactedValue)
-	out = credentialPair.ReplaceAllString(out, "${1}"+RedactedValue)
-	out = quotedCredentialPair.ReplaceAllString(out, "${1}"+RedactedValue+"${4}")
+	out = credentialPair.ReplaceAllStringFunc(out, func(match string) string {
+		sub := credentialPair.FindStringSubmatch(match)
+		if len(sub) != 4 || !IsCredentialKey(sub[1]) {
+			return match
+		}
+		return sub[1] + sub[2] + RedactedValue
+	})
+	out = quotedCredentialPair.ReplaceAllStringFunc(out, func(match string) string {
+		sub := quotedCredentialPair.FindStringSubmatch(match)
+		if len(sub) != 5 || !IsCredentialKey(sub[2]) {
+			return match
+		}
+		return sub[1] + RedactedValue + sub[4]
+	})
 	if err := verifyNoSecrets(out); err != nil {
 		return "", err
 	}
@@ -116,12 +144,14 @@ func sensitiveInputText(tag string) bool {
 // output secret-free.
 func verifyNoSecrets(input string) error {
 	for _, match := range credentialPair.FindAllStringSubmatch(input, -1) {
-		if len(match) == 3 && match[2] != RedactedValue {
+		if len(match) == 4 && IsCredentialKey(match[1]) &&
+			strings.TrimSpace(match[3]) != "" && match[3] != RedactedValue {
 			return fmt.Errorf("%w: a credential parameter survived redaction", ErrRedaction)
 		}
 	}
 	for _, match := range headerLine.FindAllStringSubmatch(input, -1) {
-		if len(match) == 4 && strings.TrimSpace(match[3]) != "" && match[3] != RedactedValue {
+		if len(match) == 4 && IsCredentialKey(match[1]) &&
+			strings.TrimSpace(match[3]) != "" && match[3] != RedactedValue {
 			return fmt.Errorf("%w: a credential header survived redaction", ErrRedaction)
 		}
 	}
@@ -131,7 +161,8 @@ func verifyNoSecrets(input string) error {
 		}
 	}
 	for _, match := range quotedCredentialPair.FindAllStringSubmatch(input, -1) {
-		if len(match) == 5 && match[3] != RedactedValue {
+		if len(match) == 5 && IsCredentialKey(match[2]) &&
+			strings.TrimSpace(match[3]) != "" && match[3] != RedactedValue {
 			return fmt.Errorf("%w: a quoted credential member survived redaction", ErrRedaction)
 		}
 	}
@@ -176,10 +207,14 @@ func secretEncodings(secret string) []string {
 	base := html.EscapeString(secret)
 	namedQuote := strings.ReplaceAll(base, "&#34;", "&quot;")
 	hexApostrophe := strings.ReplaceAll(base, "&#39;", "&#x27;")
+	queryEscaped := url.QueryEscape(secret)
+	pathEscaped := url.PathEscape(secret)
 	forms := []string{
 		secret,
-		url.QueryEscape(secret),
-		url.PathEscape(secret),
+		queryEscaped,
+		pathEscaped,
+		lowerPercentHex(queryEscaped),
+		lowerPercentHex(pathEscaped),
 		base,
 		namedQuote,
 		hexApostrophe,
@@ -200,6 +235,38 @@ func secretEncodings(secret string) []string {
 	// longer encoding and leave the remainder behind.
 	sort.Slice(unique, func(i, j int) bool { return len(unique[i]) > len(unique[j]) })
 	return unique
+}
+
+// lowerPercentHex lowercases only the two hex digits of each percent escape.
+// Browsers and intermediaries spell the same escape as either %2F or %2f; a
+// known value must not survive because of that case difference.
+func lowerPercentHex(value string) string {
+	var out strings.Builder
+	out.Grow(len(value))
+	for index := 0; index < len(value); index++ {
+		if value[index] == '%' && index+2 < len(value) &&
+			isHexDigit(value[index+1]) && isHexDigit(value[index+2]) {
+			out.WriteByte('%')
+			out.WriteByte(asciiLower(value[index+1]))
+			out.WriteByte(asciiLower(value[index+2]))
+			index += 2
+			continue
+		}
+		out.WriteByte(value[index])
+	}
+	return out.String()
+}
+
+func isHexDigit(value byte) bool {
+	return (value >= '0' && value <= '9') ||
+		(value >= 'a' && value <= 'f') || (value >= 'A' && value <= 'F')
+}
+
+func asciiLower(value byte) byte {
+	if value >= 'A' && value <= 'Z' {
+		return value + ('a' - 'A')
+	}
+	return value
 }
 
 // redactKnownValues replaces caller-known secrets in every common literal form

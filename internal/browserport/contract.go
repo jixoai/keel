@@ -73,12 +73,39 @@ type HumanRequest struct {
 	ExpiresAt     time.Time   `json:"expiresAt"`
 }
 
+// TimeoutPhase is the closed phase vocabulary a timeout reports. It is shared
+// with the v1 wire contract so a caller does not need a second mapping.
+type TimeoutPhase string
+
+// Timeout phases. waitFor timeouts are observation timeouts; connect, dispatch
+// and download name the network/action phase; human names a human challenge.
+const (
+	TimeoutConnect  TimeoutPhase = "connect"
+	TimeoutDispatch TimeoutPhase = "dispatch"
+	TimeoutObserve  TimeoutPhase = "observe"
+	TimeoutHuman    TimeoutPhase = "human"
+	TimeoutDownload TimeoutPhase = "download"
+)
+
+var timeoutPhaseSet = map[TimeoutPhase]bool{
+	TimeoutConnect: true, TimeoutDispatch: true, TimeoutObserve: true,
+	TimeoutHuman: true, TimeoutDownload: true,
+}
+
+// TimeoutPhaseNames returns the closed timeout-phase vocabulary.
+func TimeoutPhaseNames() []TimeoutPhase {
+	return []TimeoutPhase{TimeoutConnect, TimeoutDispatch, TimeoutObserve, TimeoutHuman, TimeoutDownload}
+}
+
+// Valid reports whether p is in the closed timeout-phase vocabulary.
+func (p TimeoutPhase) Valid() bool { return timeoutPhaseSet[p] }
+
 // TimeoutDetail identifies a timed-out phase and whether a side effect may
 // already have been dispatched. A timed-out side effect MUST NOT be
 // automatically retried.
 type TimeoutDetail struct {
-	Phase     string `json:"phase"`
-	Attempted bool   `json:"attempted"`
+	Phase     TimeoutPhase `json:"phase"`
+	Attempted bool         `json:"attempted"`
 }
 
 // LeaseState is the state of a lease as observed by the caller.
@@ -151,7 +178,7 @@ func (m AuthMethod) Valid() bool {
 
 // WaitCondition is at least one condition waitFor polls. The adapter stops when
 // every supplied condition holds; an adapter that cannot satisfy them within
-// the deadline returns timeout with phase "waitFor".
+// the deadline returns timeout with phase "observe".
 type WaitCondition struct {
 	Selector string `json:"selector,omitempty"`
 	Text     string `json:"text,omitempty"`
