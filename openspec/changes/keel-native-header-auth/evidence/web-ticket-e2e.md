@@ -27,7 +27,7 @@ matching family and derives the audience from the request:
 | `file:<id>` | `GET /v1/files/<id>[/thumbnail\|/meta]`, `GET /v1/sessions/<sid>/attachments/<id>/part` |
 | `realtime:<sid>` | `GET /v1/realtime?session_id=<sid>` |
 
-TTL: 5 min (mcpapp/realtime), 15 min (file), 60 min (plugin bridge). The ticket
+TTL: 5 min (mcpapp/realtime), 15 min (file and plugin bridge). The ticket
 still resolves through `authenticateSession`, so revocation/expiry apply.
 
 ## Unit / integration
