@@ -221,7 +221,12 @@ try {
   // evidence-only entry): it is the one surface that exercises the left-nav
   // dialog state, which no product screen uses yet.
   const harnessDist = "/tmp/keel-dialog-evidence/KeelDialogEvidence";
-  if (existsSync(join(harnessDist, "index.html"))) {
+  if (!existsSync(join(harnessDist, "index.html"))) {
+    throw new Error(
+      `no dialog harness build at ${harnessDist}; run: (cd web && nsh package --target web -o /tmp/keel-dialog-evidence evidence-nav)`,
+    );
+  }
+  {
     const harnessServer = createServer((request, response) => {
       const parsed = new URL(request.url || "/", `http://127.0.0.1:${PORT + 1}`);
       let path = decodeURIComponent(parsed.pathname);

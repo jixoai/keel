@@ -157,17 +157,13 @@ const botRebindOpen = signal(false);
 const botRebindAccount = signal("");
 const botRebindProfile = signal("");
 const botCreateOpen = signal(false);
-/** An overlay that reports the shared action/save error in its own body. The
- * page note stays silent while one is open, so a failure never renders twice
- * (behind the modal and inside it). */
-const botActionSurfaceOpen = () =>
-  botTryOpen() ||
-  botLedgerOpen() ||
-  botArchiveOpen() ||
-  botIssueOpen() ||
-  botRevoke() !== null ||
-  botRebindOpen() ||
-  botCreateOpen();
+/** Overlays that render the shared action error in their own body. The page
+ * note stays silent while one is open, so one failure never renders twice.
+ * Revoke/archive are bare confirmations that stay open on failure, so their
+ * error must keep the page note (nothing inside the alert would show it). */
+const botActionErrorSurfaceOpen = () => botIssueOpen() || botRebindOpen() || botCreateOpen();
+/** The ledger sheet is the save-error surface; the page note yields to it. */
+const botSaveErrorSurfaceOpen = () => botLedgerOpen();
 const botCreateName = signal("");
 const botCreateUsername = signal("");
 const botCreatePersona = signal("");
@@ -708,10 +704,10 @@ export function BotPage(props: { botId: string }) {
               <If when={botAccess.botNotice() !== null}>
                 <StateNote tone="success" icon="check" text={botAccess.botNotice() ?? ""} testID="bot-notice" />
               </If>
-              <If when={botAccess.botActionError() !== null && !botActionSurfaceOpen()}>
+              <If when={botAccess.botActionError() !== null && !botActionErrorSurfaceOpen()}>
                 <StateNote tone="danger" icon="alert" text={botAccess.botActionError() ?? ""} testID="bot-action-error" />
               </If>
-              <If when={botAccess.botSaveError() !== null && !botActionSurfaceOpen()}>
+              <If when={botAccess.botSaveError() !== null && !botSaveErrorSurfaceOpen()}>
                 <StateNote tone="danger" icon="alert" text={botAccess.botSaveError() ?? ""} testID="bot-save-error" />
               </If>
               <If when={bot()?.archived === true}>

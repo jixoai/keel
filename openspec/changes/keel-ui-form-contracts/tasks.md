@@ -22,12 +22,15 @@
 - [x] 1.4 Audit long dialogs and add `maxHeight`/`fill` or nav where needed;
       remove any nested whole-card Scroll.
       Evidence: Bot/Team/Group/Account create and picker dialogs no longer nest
-      a bounded ScrollArea; the Dialog body is the only scroll and each dialog
-      carries an explicit `maxHeight` (560/640 at desktop, 520/600 at 390). The
-      provider editor keeps `maxHeight={720}`. The model picker's list keeps its
-      own viewport as a deliberate, commented exception (a picker with a fixed
-      selection summary above it). `web/scripts/ui-form-evidence.mjs` measures
-      the header/footer and left-nav geometry before/after scrolling.
+      a bounded ScrollArea; the Dialog body is the only scroll. Bot/Team/Group
+      create and picker dialogs carry an explicit `maxHeight` (560/640 desktop,
+      520/600 at 390); the account create/key dialogs are short and stay on the
+      Dialog window cap. The provider editor keeps `maxHeight={720}`. The model
+      picker's list keeps its own viewport as a deliberate, commented exception
+      (a picker with a fixed selection summary above it). The search field now
+      scrolls with the body in the three pickers; that is the accepted cost of
+      one scroll region. `web/scripts/ui-form-evidence.mjs` measures the
+      header/footer and left-nav geometry before/after scrolling.
 
 ## 2. Credential input
 

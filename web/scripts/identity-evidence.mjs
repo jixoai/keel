@@ -592,8 +592,8 @@ async function flowSpriteCreate() {
     await chooseOption(page, "account-create-model", /deepseek.*· s2api/i);
     await shot(page, "id-11-account-sprite-fixed-1440.png", "固定精灵模式：用户名、人设与模型", s1);
     await click(page, "account-create-submit");
-    await page.waitForSelector('[data-testid="account-create-issued-key"]', { state: "visible", timeout: 20_000 });
-    const key = await page.locator('[data-testid="account-create-issued-key"]').innerText();
+    await page.waitForSelector('[data-testid="account-create-issued-key-value"]', { state: "visible", timeout: 20_000 });
+    const key = await page.locator('[data-testid="account-create-issued-key-value"]').inputValue();
     addStepCheck(s1, "精灵成功面展示一次性 Bot key", key.length > 8, key);
     if (!key.startsWith("keel_bot_")) {
       addFinding({
@@ -854,8 +854,8 @@ async function flowServiceKeys() {
     await fill(page, "account-create-name", displayName);
     await shot(page, "shared-service-form-1440.png", "服务账号：用户名", s1, { changes: ["both"] });
     await click(page, "account-create-submit");
-    await page.waitForSelector('[data-testid="account-create-issued-key"]', { state: "visible", timeout: 20_000 });
-    const plaintext = await page.locator('[data-testid="account-create-issued-key"]').innerText();
+    await page.waitForSelector('[data-testid="account-create-issued-key-value"]', { state: "visible", timeout: 20_000 });
+    const plaintext = await page.locator('[data-testid="account-create-issued-key-value"]').inputValue();
     addStepCheck(s1, "服务成功面显示 keel_svc_ 明文", plaintext.startsWith("keel_svc_"), plaintext);
     await shot(page, "shared-service-success-1440.png", "服务账号创建成功：一次性 keel_svc_ 密钥", s1, { changes: ["both"] });
 
@@ -925,7 +925,7 @@ async function flowServiceKeys() {
     await shot(page, "ak-04-service-key-issue-dialog-1440.png", "签发表单：标签", s4);
     await click(page, "account-key-issue-confirm");
     await page.waitForSelector('[data-testid="account-key-issued-dialog"]', { state: "visible", timeout: 15_000 });
-    const issued = await page.locator('[data-testid="account-key-issued-plaintext"]').innerText();
+    const issued = await page.locator('[data-testid="account-key-issued-plaintext"]').inputValue();
     addStepCheck(s4, "签发结果显示一次性 keel_svc_ 明文", issued.startsWith("keel_svc_"), issued);
     await shot(page, "ak-05-service-key-issued-1440.png", "签发成功：一次性明文", s4);
     await click(page, "account-key-issued-done");
@@ -978,8 +978,8 @@ async function flowNarrowAccount() {
     await fill(page, "account-create-username", username);
     await shot(page, "shared-service-form-390.png", "390：服务 tab", s1, { changes: ["both"] });
     await click(page, "account-create-submit");
-    await page.waitForSelector('[data-testid="account-create-issued-key"]', { state: "visible", timeout: 20_000 });
-    const key = await page.locator('[data-testid="account-create-issued-key"]').innerText();
+    await page.waitForSelector('[data-testid="account-create-issued-key-value"]', { state: "visible", timeout: 20_000 });
+    const key = await page.locator('[data-testid="account-create-issued-key-value"]').inputValue();
     addStepCheck(s1, "390 服务成功面显示 keel_svc_ 明文", key.startsWith("keel_svc_"), key);
     await shot(page, "shared-service-success-390.png", "390：服务创建成功（一次性密钥）", s1, { changes: ["both"] });
 
