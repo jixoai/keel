@@ -750,9 +750,9 @@ test("TUI: 新建服务账号——成功面显示一次性 keel_svc 密钥，�
   await view.press("id:account-create-kind-service");
   await view.press("id:account-create-submit");
   await view.waitFor("text:账号已创建");
-  const key = view.texts().find((text) => text.startsWith("keel_svc_"));
-  expect(key !== undefined).toBe(true);
-  expect(view.shows("id:account-create-issued-key")).toBe(true);
+  const key = view.value("id:account-create-issued-key-value") ?? "";
+  expect(key.startsWith("keel_svc_")).toBe(true);
+  expect(view.shows("id:account-create-issued-key-value")).toBe(true);
   expect(view.texts().join("\n")).toContain("API 密钥（只显示这一次）");
 
   // Closing the dialog is the end of the plaintext; the account page can only
@@ -776,10 +776,9 @@ test("TUI: 新建服务账号——成功面显示一次性 keel_svc 密钥，�
   await view.type("id:account-key-issue-label", "验收密钥");
   await view.press("id:account-key-issue-confirm");
   await view.waitFor("id:account-key-issued-dialog");
-  const second = view
-    .texts()
-    .find((text) => /^keel_svc_[A-Za-z0-9_-]{20,}$/.test(text));
-  expect(second !== undefined && second !== key).toBe(true);
+  const second = view.value("id:account-key-issued-plaintext") ?? "";
+  expect(second).toMatch(/^keel_svc_[A-Za-z0-9_-]{20,}$/);
+  expect(second).not.toBe(key);
   await view.press("id:account-key-issued-done");
   await view.waitFor("text:验收密钥");
   expect(view.texts().join("\n")).not.toContain(second ?? "");
@@ -802,9 +801,9 @@ test("TUI: 精灵从账号对话框创建真实 Bot，并显示一次性 Bot 密
   await view.press("text:deepseek-v4.1-flash · s2api");
   await view.press("id:account-create-submit");
   await view.waitFor("text:账号已创建");
-  const key = view.texts().find((text) => text.startsWith("keel_bot_"));
-  expect(key !== undefined).toBe(true);
-  expect(view.shows("id:account-create-issued-key")).toBe(true);
+  const key = view.value("id:account-create-issued-key-value") ?? "";
+  expect(key.startsWith("keel_bot_")).toBe(true);
+  expect(view.shows("id:account-create-issued-key-value")).toBe(true);
 
   // The success is a real Bot: the account page lists it as an owned Bot, and
   // the bot-kind account has no account-level key panel.

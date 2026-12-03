@@ -1189,6 +1189,7 @@ function NeedsDialog(props: { taskId: string; task: BoardTaskView | undefined })
       open={dialog()?.kind === "needs"}
       title={`前置依赖 #${props.taskId}`}
       description="最多 20 个前置；保存空数组表示无前置。"
+      maxHeight={isMobile() ? 520 : 600}
       onOpenChange={(event) => !event.open && closeDialog()}
       footer={
         <>
@@ -1220,7 +1221,7 @@ function NeedsDialog(props: { taskId: string; task: BoardTaskView | undefined })
           onChange={(value) => needsQuery.set(value)}
         />
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>已选 {needsPicked().length}/20</Text>
-        <ScrollArea maxHeight={240} style={{ borderWidth: 1, borderColor: color.border, borderRadius: radius.md }}>
+        <View style={{ borderWidth: 1, borderColor: color.border, borderRadius: radius.md }}>
           <View style={{ flexDirection: "column", padding: space.sm, gap: 2 }}>
             <Each of={candidates()} key={(entry) => entry.id}>
               {(entry) => (
@@ -1236,7 +1237,7 @@ function NeedsDialog(props: { taskId: string; task: BoardTaskView | undefined })
               )}
             </Each>
           </View>
-        </ScrollArea>
+        </View>
       </View>
     </Dialog>
   );

@@ -24,6 +24,10 @@ import {
   Field,
   IconButton,
   Input,
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
   ScrollArea,
   Select,
   Tab,
@@ -1477,34 +1481,29 @@ function AccountKeyIssuedDialog() {
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
           {issued()?.key.label || t("identity.account.keys.unnamed")} · {t("identity.account.keys.prefix", { prefix: issued()?.key.prefix ?? "" })}
         </Text>
-        <View
-          style={{
-            padding: space.md,
-            borderRadius: radius.sm,
-            borderWidth: 1,
-            borderColor: color.fieldEdge,
-            backgroundColor: color.field,
-          }}
-        >
-          <Text testID="account-key-issued-plaintext" style={{ fontFamily: font.mono, fontSize: typeScale.key, color: color.foreground }}>
-            {issued()?.plaintext ?? ""}
-          </Text>
-        </View>
-        <View style={{ flexDirection: "row", gap: space.sm, alignItems: "center" }}>
-          <Button
-            testID="account-key-issued-copy"
-            variant="outline"
-            size="sm"
-            label={t("identity.account.keys.copy")}
-            accessibilityLabel={t("identity.account.keys.copy")}
-            onPress={() => {
-              void copyText(issued()?.plaintext ?? "").then((ok) => accountKeyCopied.set(ok));
-            }}
+        <InputGroup size="field">
+          <InputGroupInput
+            testID="account-key-issued-plaintext"
+            value={issued()?.plaintext ?? ""}
+            readonly
+            accessibilityLabel={t("identity.account.keys.issuedTitle")}
+            style={{ fontFamily: font.mono, fontSize: typeScale.key }}
           />
-          <If when={copied()}>
-            <Text style={{ fontSize: typeScale.sm, color: color.success }}>{t("identity.account.keys.copied")}</Text>
-          </If>
-        </View>
+          <InputGroupAddon align="inline-end">
+            <InputGroupButton
+              testID="account-key-issued-copy"
+              icon="copy"
+              label={t("identity.account.keys.copy")}
+              accessibilityLabel={t("identity.account.keys.copy")}
+              onPress={() => {
+                void copyText(issued()?.plaintext ?? "").then((ok) => accountKeyCopied.set(ok));
+              }}
+            />
+          </InputGroupAddon>
+        </InputGroup>
+        <If when={copied()}>
+          <Text style={{ fontSize: typeScale.sm, color: color.success }}>{t("identity.account.keys.copied")}</Text>
+        </If>
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{issued()?.notice}</Text>
       </View>
     </Dialog>
@@ -1865,34 +1864,29 @@ export function CreateAccountDialog() {
               }
             >
               <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.account.create.keyOnce")}</Text>
-              <View
-                style={{
-                  padding: space.md,
-                  borderRadius: radius.md,
-                  borderWidth: 1,
-                  borderColor: color.border,
-                  backgroundColor: color.muted,
-                }}
-              >
-                <Text testID="account-create-issued-key" style={{ fontFamily: font.mono, fontSize: typeScale.caption, color: color.foreground, userSelect: "text" }}>
-                  {created()?.plaintext ?? ""}
-                </Text>
-              </View>
-              <View style={{ flexDirection: "row", gap: space.sm, alignItems: "center" }}>
-                <Button
-                  testID="account-create-copy-key"
-                  variant="outline"
-                  size="sm"
-                  label={t("identity.account.create.copyKey")}
-                  accessibilityLabel={t("identity.account.create.copyKey")}
-                  onPress={() => {
-                    void copyText(created()?.plaintext ?? "").then((ok) => accountCreatedKeyCopied.set(ok));
-                  }}
+              <InputGroup size="field" testID="account-create-issued-key">
+                <InputGroupInput
+                  testID="account-create-issued-key-value"
+                  value={created()?.plaintext ?? ""}
+                  readonly
+                  accessibilityLabel={t("identity.account.create.keyOnce")}
+                  style={{ fontFamily: font.mono, fontSize: typeScale.caption }}
                 />
-                <If when={accountCreatedKeyCopied()}>
-                  <Text style={{ fontSize: typeScale.sm, color: color.success }}>{t("identity.account.keys.copied")}</Text>
-                </If>
-              </View>
+                <InputGroupAddon align="inline-end">
+                  <InputGroupButton
+                    testID="account-create-copy-key"
+                    icon="copy"
+                    label={t("identity.account.create.copyKey")}
+                    accessibilityLabel={t("identity.account.create.copyKey")}
+                    onPress={() => {
+                      void copyText(created()?.plaintext ?? "").then((ok) => accountCreatedKeyCopied.set(ok));
+                    }}
+                  />
+                </InputGroupAddon>
+              </InputGroup>
+              <If when={accountCreatedKeyCopied()}>
+                <Text style={{ fontSize: typeScale.sm, color: color.success }}>{t("identity.account.keys.copied")}</Text>
+              </If>
               <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.account.create.keyNote")}</Text>
             </If>
           </If>
@@ -1982,27 +1976,23 @@ function CreateAccountForm(props: {
       </Field>
       <If when={props.kind() === "human"}>
         <Field label={t("identity.account.create.password")} hint={t("identity.account.create.passwordHint")}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-            <Input
+          <InputGroup size="field">
+            <InputGroupInput
               testID="account-create-password"
               disabled={props.busy()}
               value={props.password()}
               onChange={(value) => props.password.set(value)}
               accessibilityLabel={t("identity.account.create.password")}
-              size="field"
-              height={fieldHeightProp()}
-              style={{ flex: 1 }}
             />
-            <Button
-              variant="outline"
-              size="field"
-              label={t("identity.account.create.regenerate")}
-              accessibilityLabel={t("identity.account.create.regenerate")}
-              disabled={props.busy()}
-              onPress={() => props.password.set(temporaryPassword())}
-              style={touchStyle()}
-            />
-          </View>
+            <InputGroupAddon align="inline-end">
+              <InputGroupButton
+                label={t("identity.account.create.regenerate")}
+                accessibilityLabel={t("identity.account.create.regenerate")}
+                disabled={props.busy()}
+                onPress={() => props.password.set(temporaryPassword())}
+              />
+            </InputGroupAddon>
+          </InputGroup>
         </Field>
       </If>
       <If when={props.kind() === "bot"}>
@@ -2100,6 +2090,7 @@ export function AddGroupDialog(props: { accountId: string }) {
       }}
       title={t("identity.accounts.addGroup")}
       description={t("identity.accounts.addGroupHint")}
+      maxHeight={isMobile() ? 520 : 600}
       footer={<Button variant="ghost" label={t("identity.accounts.close")} accessibilityLabel={t("identity.accounts.closeAddGroup")} onPress={close} style={touchStyle()} />}
     >
       <Input
@@ -2116,7 +2107,7 @@ export function AddGroupDialog(props: { accountId: string }) {
           {t("identity.accounts.addGroupEmpty")}
         </Text>
       </If>
-      <ScrollArea maxHeight={320} style={{ flexDirection: "column" }}>
+      <View style={{ flexDirection: "column" }}>
         <Each of={rows()} key={(group) => group.groupId}>
           {(group) => (
             <PressRow
@@ -2140,7 +2131,7 @@ export function AddGroupDialog(props: { accountId: string }) {
             </PressRow>
           )}
         </Each>
-      </ScrollArea>
+      </View>
       <If when={error() !== null}>
         <StateNote tone="danger" icon="alert" text={error() ?? ""} />
       </If>
@@ -2261,25 +2252,21 @@ function ResetPasswordDialog() {
       <If when={done()} else={
         <View style={{ flexDirection: "column", gap: space.md }}>
           <Field label={t("identity.accounts.tempPassword")} hint={t("identity.accounts.tempPasswordHint")}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-              <Input
+            <InputGroup size="field">
+              <InputGroupInput
                 testID="account-reset-password"
                 value={password()}
                 onChange={(value) => password.set(value)}
                 accessibilityLabel={t("identity.accounts.tempPassword")}
-                size="field"
-                height={fieldHeightProp()}
-                style={{ flex: 1 }}
               />
-              <Button
-                variant="outline"
-                size="field"
-                label={t("identity.accounts.regenerate")}
-                accessibilityLabel={t("identity.accounts.regenerateLabel")}
-                onPress={() => password.set(temporaryPassword())}
-                style={touchStyle()}
-              />
-            </View>
+              <InputGroupAddon align="inline-end">
+                <InputGroupButton
+                  label={t("identity.accounts.regenerate")}
+                  accessibilityLabel={t("identity.accounts.regenerateLabel")}
+                  onPress={() => password.set(temporaryPassword())}
+                />
+              </InputGroupAddon>
+            </InputGroup>
           </Field>
           <If when={error() !== null}>
             <StateNote tone="danger" icon="alert" text={error() ?? ""} />

@@ -118,6 +118,15 @@ const teamCreateOpen = signal(false);
 const teamCreateName = signal("");
 const teamCreateMission = signal("");
 const teamCreateCaptain = signal("");
+/** An overlay that reports the shared action/save error in its own body; the
+ * page note stays silent then so one failure never renders twice. */
+const teamActionSurfaceOpen = () =>
+  teamLedgerOpen() ||
+  teamArchiveOpen() ||
+  teamStartOpen() ||
+  teamAddMemberOpen() ||
+  teamCaptainOpen() ||
+  teamCreateOpen();
 const lastTeamId = signal<string | null>(null);
 
 const sectionLabel = (section: TeamSection): string => TEAM_SECTIONS.find((item) => item.id === section)?.label ?? "成员";
@@ -594,10 +603,10 @@ export function TeamPage(props: { teamId: string }) {
               <If when={botAccess.teamNotice() !== null}>
                 <StateNote tone="success" icon="check" text={botAccess.teamNotice() ?? ""} testID="team-notice" />
               </If>
-              <If when={botAccess.teamActionError() !== null}>
+              <If when={botAccess.teamActionError() !== null && !teamActionSurfaceOpen()}>
                 <StateNote tone="danger" icon="alert" text={botAccess.teamActionError() ?? ""} testID="team-action-error" />
               </If>
-              <If when={botAccess.teamSaveError() !== null}>
+              <If when={botAccess.teamSaveError() !== null && !teamActionSurfaceOpen()}>
                 <StateNote tone="danger" icon="alert" text={botAccess.teamSaveError() ?? ""} testID="team-save-error" />
               </If>
               <If when={team()?.archived === true}>
@@ -1497,6 +1506,7 @@ function TeamCreateDialog() {
       title="新建团队"
       description="一句使命 + 一名队长；其他成员可以在创建后加入。"
       size="lg"
+      maxHeight={isMobile() ? 560 : 640}
       onOpenChange={(event) => {
         if (!event.open) teamCreateOpen.set(false);
       }}
@@ -1524,49 +1534,47 @@ function TeamCreateDialog() {
         </>
       }
     >
-      <ScrollArea maxHeight={isMobile() ? 420 : 520} style={{ flexDirection: "column" }}>
-        <View style={{ flexDirection: "column", gap: space.md }}>
-          <Field label="团队名">
-            <Input
-              testID="team-create-name"
-              value={teamCreateName()}
-              onChange={teamCreateName.set}
-              placeholder="客服团队"
-              accessibilityLabel="团队名"
-              size="field"
-              height={fieldHeightProp()}
-            />
-          </Field>
-          <Field label="使命">
-            <Textarea
-              testID="team-create-mission"
-              value={teamCreateMission()}
-              onChange={teamCreateMission.set}
-              rows={5}
-              placeholder="在 24 小时内解决客户问题；无法解决时升级给人工。"
-              accessibilityLabel="团队使命"
-            />
-          </Field>
-          <Field label="队长">
-            <Select
-              testID="team-create-captain"
-              size="field"
-              items={captainOptions()}
-              value={teamCreateCaptain()}
-              searchable
-              onChange={(value) => teamCreateCaptain.set(value ?? "")}
-              accessibilityLabel="团队队长"
-              height={fieldHeightProp()}
-            />
-          </Field>
-          <If when={!can("bot.invoke")}>
-            <StateNote tone="warning" icon="lock" text="创建团队需要你能调用队长：先获得「调用 Bot」能力。" />
-          </If>
-          <If when={botAccess.teamActionError() !== null}>
-            <StateNote tone="danger" icon="alert" text={botAccess.teamActionError() ?? ""} />
-          </If>
-        </View>
-      </ScrollArea>
+      <View style={{ flexDirection: "column", gap: space.md }}>
+        <Field label="团队名">
+          <Input
+            testID="team-create-name"
+            value={teamCreateName()}
+            onChange={teamCreateName.set}
+            placeholder="客服团队"
+            accessibilityLabel="团队名"
+            size="field"
+            height={fieldHeightProp()}
+          />
+        </Field>
+        <Field label="使命">
+          <Textarea
+            testID="team-create-mission"
+            value={teamCreateMission()}
+            onChange={teamCreateMission.set}
+            rows={5}
+            placeholder="在 24 小时内解决客户问题；无法解决时升级给人工。"
+            accessibilityLabel="团队使命"
+          />
+        </Field>
+        <Field label="队长">
+          <Select
+            testID="team-create-captain"
+            size="field"
+            items={captainOptions()}
+            value={teamCreateCaptain()}
+            searchable
+            onChange={(value) => teamCreateCaptain.set(value ?? "")}
+            accessibilityLabel="团队队长"
+            height={fieldHeightProp()}
+          />
+        </Field>
+        <If when={!can("bot.invoke")}>
+          <StateNote tone="warning" icon="lock" text="创建团队需要你能调用队长：先获得「调用 Bot」能力。" />
+        </If>
+        <If when={botAccess.teamActionError() !== null}>
+          <StateNote tone="danger" icon="alert" text={botAccess.teamActionError() ?? ""} />
+        </If>
+      </View>
     </Dialog>
   );
 }
