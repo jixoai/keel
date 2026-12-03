@@ -22,15 +22,44 @@ without a prior token exchange.
 
 ### Requirement: Plugin WebView assets use a scoped cookie
 
-The signed `keel_session` cookie MAY be set only for `/plugins/<id>/` asset
-requests, because a WebView module graph cannot attach an Authorization header.
-It MUST be HttpOnly, MUST use `Path=/plugins/`, and MUST NOT authenticate any
-`/v1` request. API requests with only that cookie MUST answer 401.
+The signed `keel_plugin_session` cookie MAY be set only for `/plugins/<id>/`
+asset requests, because a WebView module graph cannot attach an Authorization
+header. It MUST be HttpOnly, MUST use `Path=/plugins/`, and MUST NOT
+authenticate any `/v1` request. The retired `keel_session` cookie MUST be
+expired on login/logout and MUST never be accepted. API requests with only a
+plugin cookie MUST answer 401.
 
 #### Scenario: plugin asset after login
 - **WHEN** a WebView requests `/plugins/vendor.panel/ui/panel.js`
-- **THEN** the scoped cookie authenticates the asset request
+- **THEN** the scoped `keel_plugin_session` cookie authenticates the asset request
 - **AND** the same cookie on `/v1/sessions` is rejected.
+
+### Requirement: Browser subresources use audience-bound tickets
+
+Loads that cannot attach `Authorization` MUST authenticate with a short-lived
+`keel_wvt_...` ticket minted by `POST /v1/auth/webticket` from a human session.
+The ticket MUST name the session, one audience and an expiry, and the edge MUST
+derive the same audience from the request. The closed audience list is
+`plugin:<id>` (`/v1/plugins/<id>/bridge/...`), `mcpapp:<id>`
+(`GET /v1/mcp/apps/<id>/view`), `file:<uuid>`
+(`GET/HEAD /v1/files/<uuid>[/thumbnail|/meta]` and
+`GET /v1/sessions/<sid>/attachments/<fileId>/part`) and `realtime:<uuid>`
+(`GET /v1/realtime?session_id=<uuid>`). A ticket MUST NOT authenticate any
+other route, MUST fail after expiry, and MUST resolve through the same session
+row so revocation applies. The client MUST mint tickets for the MCP App
+document, attachment thumbnail/download, plugin page URL and realtime
+handshake, and append them to the URL (or `X-Keel-Ticket`) before the load.
+
+#### Scenario: MCP App document without a header
+- **WHEN** the host mounts an app iframe with `?ticket=` for `mcpapp:<id>`
+- **THEN** the document GET answers 200 with the session's tenant
+- **AND** the same ticket on another app, a file or `/v1/sessions` answers 401.
+
+#### Scenario: attachment thumbnail and download
+- **WHEN** an image row loads `/v1/files/<id>/thumbnail` and the reader clicks
+  download
+- **THEN** both URLs carry a fresh `file:<id>` ticket and return the bytes
+- **AND** a local-only deployment without a session still works anonymously.
 
 ### Requirement: The client persists and attaches the bearer
 

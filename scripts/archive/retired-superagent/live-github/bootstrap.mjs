@@ -36,7 +36,7 @@ async function readAuthSession() {
   cookie = cookieHeader(
     response.headers.getSetCookie ? response.headers.getSetCookie() : [response.headers.get('set-cookie')],
   );
-  csrf = body.csrfToken || '';
+  csrf = body.token || '';
   return body;
 }
 

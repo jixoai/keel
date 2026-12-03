@@ -26,12 +26,19 @@ the reader had to OCR the server message.
   bootstrap accept anonymous posts without a prior token exchange.
 - Keep the machine credentials unchanged: `keel_bot_...` / `keel_svc_...`
   continue as bearers, still disjoint from human sessions.
-- Keep the signed `keel_session` cookie **only** for `/plugins/<id>/` WebView
-  asset requests, whose module graph cannot attach a header. It is rejected on
-  `/v1`; it is a hosting detail, not API auth.
+- Keep the signed `keel_plugin_session` cookie **only** for `/plugins/<id>/`
+  WebView asset requests, whose module graph cannot attach a header. It is
+  rejected on `/v1`; it is a hosting detail, not API auth. The retired
+  `keel_session` cookie is expired on login/logout and never accepted.
+- Loads that cannot attach a header at all — an MCP App iframe document, an
+  `<Image>` thumbnail or external download, a plugin WebView bridge fetch, a
+  realtime WebSocket handshake — present a short-lived, audience-bound
+  `keel_wvt_...` ticket minted from the session. The ticket names one resource
+  and expires; it never authenticates another route.
 - The web/native client stores the bearer (NSH `Storage` on non-terminal hosts),
-  attaches it to API/media/attachment/SSE requests, and clears it on logout or
-  401. The CLI logs in and uses the same bearer.
+  attaches it to API/media/attachment/SSE requests, mints the tickets above
+  before each browser load, and clears the bearer on logout or 401. The CLI
+  logs in and uses the same bearer.
 - `Toast` gains a copy button for danger toasts (title + description), claiming
   success only when `Clipboard.writeText` did not resolve `"failed"`; the toast
   stays readable.

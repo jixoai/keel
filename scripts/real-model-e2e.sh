@@ -607,8 +607,8 @@ start_serve() { # PORT LOG MODELS_FILE TENANT
   : > "$log"
   info "starting keel serve on 127.0.0.1:$port (log: $log)"
   # local-only keeps this feature lane on loopback with the built-in local
-  # admin: no passphrase, no account fixture. Writes still carry the CSRF pair
-  # from serve_login.
+  # admin: no passphrase, no account fixture, no CSRF exchange. A signed-in
+  # run still carries the Authorization bearer from serve_login.
   # KEEL_E2E_MODEL_KEY is the variable the models document's access.env names:
   # the credential reaches the process through the environment, never through
   # the document. It is deliberately NOT the flat KEEL_API_KEY, so the picker's
@@ -651,9 +651,9 @@ serve_login() { # PORT JAR — local-only: fetch the CSRF pair, no account login
   [ "$code" = "200" ] || die "auth/session returned HTTP $code: $(cat "$EVIDENCE_DIR/serve-login.json" 2>/dev/null)"
   SERVE_CSRF="$(python3 - "$EVIDENCE_DIR/serve-login.json" <<'PY'
 import json, sys
-token = json.load(open(sys.argv[1])).get("csrfToken") or ""
+token = json.load(open(sys.argv[1])).get("token") or ""
 if not token:
-    raise SystemExit("no csrfToken")
+    raise SystemExit("no token")
 print(token)
 PY
 )" || die "auth/session did not issue a CSRF token"
@@ -665,7 +665,7 @@ serve_json() {
   local method="$1" jar="$2" url="$3" out="$4" data="${5:-}"
   local -a args=(-sS -m 30 -o "$out" -w '%{http_code}' -b "$jar" -c "$jar" -X "$method" "$url")
   if [ "$method" != "GET" ] && [ -n "${SERVE_CSRF:-}" ]; then
-    args+=(-H "X-Keel-CSRF: $SERVE_CSRF")
+    args+=(-H "Authorization: Bearer $SERVE_CSRF")
   fi
   if [ -n "$data" ]; then
     curl "${args[@]}" -H 'Content-Type: application/json' -d "$data"

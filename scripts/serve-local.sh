@@ -4,8 +4,9 @@
 # Authentication changed in keel-bot-identity-access (alpha zero compatibility):
 # there is no deployment passphrase any more. A human signs in with a username
 # and password; a machine presents a Bot key (`keel_bot_...`). The server signs
-# its session cookie and CSRF token with KEEL_SECRET_KEY, so that key is a
-# deployment secret and lives in the personal env file just like the DSN.
+# its session bearer, plugin-asset cookie and web tickets with KEEL_SECRET_KEY,
+# so that key is a deployment secret and lives in the personal env file just
+# like the DSN.
 #
 #   scripts/serve-local.sh            # start in the foreground
 #   scripts/serve-local.sh --build    # rebuild the binary first
@@ -14,7 +15,7 @@
 # Environment (read from the personal env file, never printed):
 #   KEEL_DSN              PostgreSQL DSN (required)
 #   KEEL_SERVE_TENANT     tenant UUID this process acts as (required)
-#   KEEL_SECRET_KEY       32-byte base64/hex cookie/CSRF signing key
+#   KEEL_SECRET_KEY       32-byte base64/hex signing key
 #                         (required unless KEEL_AUTH=local-only|off)
 #   KEEL_SERVE_ADDR       listen address (default 127.0.0.1:13760)
 #   KEEL_BOOTSTRAP_TOKEN  optional one-time setup token for a first boot

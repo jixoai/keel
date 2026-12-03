@@ -161,6 +161,36 @@ export function retryAttachmentPart(key: string): void {
   });
 }
 
+/** Per-file web tickets. A thumbnail is an <Image> source and a download opens
+ * outside the app, so neither can attach the session bearer; the server's
+ * `file:<id>` ticket is the credential. The server TTL is 15 minutes, so the
+ * cache refreshes a minute early. */
+const fileTickets = new Map<string, { value: string; expiresAt: number }>();
+
+export async function fileWebTicket(
+  fileId: string,
+  mint: (audience: string) => Promise<string>,
+): Promise<string> {
+  const now = Date.now();
+  const hit = fileTickets.get(fileId);
+  if (hit && hit.expiresAt - 60_000 > now) return hit.value;
+  const value = await mint(`file:${fileId}`);
+  if (value) fileTickets.set(fileId, { value, expiresAt: now + 14 * 60_000 });
+  return value;
+}
+
+/** Append a query-form ticket to a relative or absolute URL. */
+export function appendWebTicket(url: string, ticket: string): string {
+  if (!url || !ticket) return url;
+  return `${url}${url.includes("?") ? "&" : "?"}ticket=${encodeURIComponent(ticket)}`;
+}
+
+/** The file id a projection URL names (`/v1/files/<uuid>[/...]`), or "". */
+export function fileIdFromUrl(url: string): string {
+  const match = String(url ?? "").match(/^(?:https?:\/\/[^/]+)?\/v1\/files\/([0-9a-fA-F-]{36})(?:[/?]|$)/);
+  return match ? match[1]! : "";
+}
+
 /** The read-access verdict for a blob URL. `HEAD` asks the server whether this
  * principal may read the blob (`file.read`) without transferring bytes. */
 export type AttachmentAccess = "checking" | "ok" | "forbidden" | "error";

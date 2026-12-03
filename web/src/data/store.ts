@@ -183,6 +183,9 @@ type Client = SettingsApi &
    * the app host then shows its readable fallback instead of rows it did not
    * read. */
   mcpApps?(): Promise<McpAppCatalogueView>;
+  /** `POST /v1/auth/webticket`: a short-lived browser-subresource credential.
+   * Optional: a local-only transport (or a fixture) does not need one. */
+  webTicket?(audience: string): Promise<string>;
   /** Best-effort audit write for an app protocol violation (P3.7 wires the
    * durable store; a transport without it returns false). */
   auditMcpApp?(entry: McpAppAuditEntry): Promise<boolean>;
@@ -2999,6 +3002,15 @@ class KeelStore {
       throw new Error("此传输不提供 MCP Apps 目录");
     }
     return client.mcpApps();
+  }
+
+  /** A browser-subresource ticket for the active transport. A fixture/local
+   * transport without the surface returns "" and the loader falls back to an
+   * unauthenticated URL (which is what local-only mode expects). */
+  async webTicket(audience: string): Promise<string> {
+    const client = this.client;
+    if (!client?.webTicket) return "";
+    return client.webTicket(audience);
   }
 
   /** Best effort: a deployment without `/v1/mcp/apps/audit` (P3.7) answers a

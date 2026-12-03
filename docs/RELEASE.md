@@ -111,7 +111,7 @@ The Go outer app waits for `/v1/ready`, then launches
 `capabilities.process.env`) and `--api-base`. The native client never opens a
 browser. API authentication is a `keel_sess_...` bearer in
 `Authorization`; there is no API cookie and no CSRF header. The signed
-`keel_session` cookie is scoped to `/plugins/` WebView assets only, where a
+`keel_plugin_session` cookie is scoped to `/plugins/` WebView assets only, where a
 module graph cannot attach a header. Loopback HTTP omits `Secure` on that
 cookie because NSURLSession follows RFC 6265; remote HTTP and HTTPS keep it.
 

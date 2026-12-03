@@ -727,6 +727,10 @@ const startCall = async () => {
   muted.set(false);
   mic.set("unknown");
   setPhase("connecting", `正在连接 ${target.model} …`);
+  // A WebSocket handshake cannot set Authorization. The host appends this
+  // short-lived `realtime:<session>` ticket to the bridge URL; it is bound to
+  // this voice session, so it cannot open another one.
+  const voiceTicket = await store.webTicket(`realtime:${target.sessionId}`).catch(() => "");
   const reply = await callHost(
     "keel.realtime.start",
     {
@@ -735,6 +739,7 @@ const startCall = async () => {
       sessionId: target.sessionId,
       model: target.model,
       providerKind: providerKindOf(target),
+      ...(voiceTicket ? { ticket: voiceTicket } : {}),
       ...rates,
       ...(target.providerId ? { providerId: target.providerId } : {}),
     },

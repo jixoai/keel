@@ -9,7 +9,7 @@
 #   KEEL_E2E_PASSWORD / KEEL_ACCOUNT_PASSWORD  (final password, not printed)
 #   KEEL_E2E_ACCOUNT_ID
 #   KEEL_E2E_JAR                               (curl -b / -c cookie jar)
-#   KEEL_E2E_CSRF                              (X-Keel-CSRF for writes)
+#   KEEL_E2E_CSRF                              (bearer token for writes)
 #
 # It never prints a password or a token. Scripts that only need a loopback
 # feature fixture may instead start `keel serve` with auth=local-only in a

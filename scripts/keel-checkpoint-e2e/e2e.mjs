@@ -253,7 +253,7 @@ async function readAuthSession() {
   const body = await response.json();
   sessionDocument = body;
   cookie = cookieHeader(response.headers.getSetCookie ? response.headers.getSetCookie() : [response.headers.get('set-cookie')]);
-  csrf = body.csrfToken || '';
+  csrf = body.token || '';
   return body;
 }
 
@@ -261,7 +261,7 @@ async function api(method, endpoint, body) {
   const headers = {};
   if (cookie) headers.Cookie = cookie;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
-  if (method !== 'GET' && method !== 'HEAD') headers['X-Keel-CSRF'] = csrf;
+  if (method !== 'GET' && method !== 'HEAD') headers['Authorization'] = 'Bearer ' + csrf;
   const response = await fetch(`${BASE}${endpoint}`, {
     method,
     headers,

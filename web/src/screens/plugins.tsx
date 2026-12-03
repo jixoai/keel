@@ -37,6 +37,7 @@
 // function the JSX calls — nothing is copied into a local at the top.
 import { cleanup, effect, host, openUrl, platform, signal, Text, View, WebView } from "nsh";
 import type { PluginStatusView, TriggerSpecView, TriggerStatusView } from "../data/contract";
+import { appendWebTicket } from "../data/attachments";
 import { withAuth } from "../data/http";
 import { requestCredentials } from "../data/native-origin";
 import { can, permissionHint } from "../data/permissions";
@@ -1038,7 +1039,25 @@ function Inventory() {
  * keel-plugin-core and is not served yet, and a raw 404 inside the frame would
  * read as a broken app rather than as a missing dependency. */
 function PluginPage(props: { id: string }) {
-  const url = () => pluginUrl(props.id);
+  // The hosted page's bridge fetches need a credential a WebView cannot
+  // attach. Mint the `plugin:<id>` ticket and put it on the page URL; the
+  // template's bridge calls carry it as a query parameter.
+  const ticket = signal("");
+  effect(() => {
+    let live = true;
+    cleanup(() => {
+      live = false;
+    });
+    void store
+      .webTicket(`plugin:${props.id}`)
+      .then((value) => {
+        if (live) ticket.set(value);
+      })
+      .catch(() => {
+        /* local-only refuses the mint; the anonymous bridge is its policy */
+      });
+  });
+  const url = () => appendWebTicket(pluginUrl(props.id), ticket());
   const state = () => pageProbe().state;
   const detail = () => {
     const probe = pageProbe();

@@ -266,7 +266,7 @@ export KEEL_SERVE_ADDR="127.0.0.1:$SERVE_PORT"
 api() {
   local method="$1" path="$2" body="${3:-}"
   local -a args=(-sS -b "$KEEL_E2E_JAR" -c "$KEEL_E2E_JAR" -X "$method"
-    -H "X-Keel-CSRF: $KEEL_E2E_CSRF")
+    -H "Authorization: Bearer $KEEL_E2E_CSRF")
   local base="http://127.0.0.1:$SERVE_PORT"
   if [[ -n "$body" ]]; then
     curl "${args[@]}" "$base$path" -H 'Content-Type: application/json' \

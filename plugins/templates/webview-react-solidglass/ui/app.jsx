@@ -16,8 +16,14 @@ function pluginIDFromPath() {
 
 const PLUGIN_ID = pluginIDFromPath();
 
+/** The host mints a short-lived `plugin:<id>` web ticket and appends it to this
+ * page's URL. A bridge call is a /v1 fetch from a WebView, which cannot attach
+ * the session bearer, so the ticket is the only credential it can carry. */
+const BRIDGE_TICKET = new URLSearchParams(window.location.search).get("ticket") || "";
+
 function bridgeURL(verb) {
-  return "/v1/plugins/" + encodeURIComponent(PLUGIN_ID) + "/bridge/" + verb;
+  const query = BRIDGE_TICKET ? "?ticket=" + encodeURIComponent(BRIDGE_TICKET) : "";
+  return "/v1/plugins/" + encodeURIComponent(PLUGIN_ID) + "/bridge/" + verb + query;
 }
 
 async function readJSON(response) {

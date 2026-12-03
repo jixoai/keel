@@ -58,12 +58,9 @@ type mcpAppsEnv struct {
 	out    string
 	phase  string
 	dbName string
-	// client carries the CSRF cookie pair; local-only auth still enforces the
-	// double-submit token on writes. csrf is refreshed after every boot because
-	// the process's ephemeral signing key changes across SIGKILL restarts.
-	client     *http.Client
-	csrf       string
-	csrfCookie string
+	// client talks to the loopback deployment. Local-only/off maps anonymous
+	// requests to the local admin; there is no cookie/CSRF exchange.
+	client *http.Client
 
 	cmd     *exec.Cmd
 	logFile *os.File
@@ -318,9 +315,9 @@ func (e *mcpAppsEnv) start(phase, scenario string, toolDelayMS int, extra ...str
 			res.Body.Close()
 			if res.StatusCode == 200 {
 				// local-only provisions the tenant and its local-admin identity
-				// during boot; there is no separate tenant write to make. The
-				// CSRF pair is per-process (ephemeral signing key), so every
-				// start refreshes it before the scenario writes.
+				// during boot; there is no separate tenant write to make. Header
+				// auth has no token exchange, so a restart only needs the session
+				// probe to confirm the new process is up.
 				if err := e.refreshCSRF(context.Background()); err != nil {
 					e.kill9()
 					return fmt.Errorf("refresh csrf: %w", err)
@@ -586,10 +583,8 @@ func countMarkers(markers []fakeMarker, pred func(fakeMarker) bool) int {
 
 // --- HTTP helpers ----------------------------------------------------------
 
-// refreshCSRF reads the double-submit pair. local-only authenticates the
-// request as the built-in local admin, but non-GET requests still require the
-// token. The cookie is carried explicitly because Go's jar refuses Secure
-// cookies over plain-HTTP loopback.
+// refreshCSRF checks the local-only deployment's session probe. Header auth
+// removed the CSRF exchange; anonymous loopback requests are the local admin.
 func (e *mcpAppsEnv) refreshCSRF(ctx context.Context) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, e.base+"/v1/auth/session", nil)
 	if err != nil {
@@ -600,34 +595,8 @@ func (e *mcpAppsEnv) refreshCSRF(ctx context.Context) error {
 		return err
 	}
 	defer res.Body.Close()
-	raw, err := io.ReadAll(res.Body)
-	if err != nil {
-		return err
-	}
 	if res.StatusCode != http.StatusOK {
 		return fmt.Errorf("GET /v1/auth/session: HTTP %d", res.StatusCode)
-	}
-	var body struct {
-		CSRF string `json:"csrfToken"`
-	}
-	if err := json.Unmarshal(raw, &body); err != nil {
-		return fmt.Errorf("decode /v1/auth/session: %w", err)
-	}
-	if body.CSRF == "" {
-		return fmt.Errorf("GET /v1/auth/session returned no csrfToken")
-	}
-	e.csrf = body.CSRF
-	// The cookie is Secure; Go's jar refuses to send it over plain-HTTP
-	// loopback (unlike Chrome/curl), so carry the value explicitly.
-	e.csrfCookie = ""
-	for _, cookie := range res.Cookies() {
-		if cookie.Name == "keel_csrf" {
-			e.csrfCookie = cookie.Value
-			break
-		}
-	}
-	if e.csrfCookie == "" {
-		return fmt.Errorf("GET /v1/auth/session set no keel_csrf cookie")
 	}
 	return nil
 }
@@ -647,10 +616,6 @@ func (e *mcpAppsEnv) request(ctx context.Context, method, path, tenant string, b
 	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
-	}
-	if method != http.MethodGet && method != http.MethodHead && e.csrf != "" {
-		req.Header.Set("X-Keel-CSRF", e.csrf)
-		req.AddCookie(&http.Cookie{Name: "keel_csrf", Value: e.csrfCookie})
 	}
 	if tenant != "" {
 		req.Header.Set("X-Tenant-ID", tenant)
