@@ -98,7 +98,8 @@ type LeaseInfo struct {
 	LeaseID  string `json:"leaseId"`
 	TenantID string `json:"tenantId"`
 	// PluginID is the sidecar/plugin whose accountRef domain the lease belongs
-	// to. The lease key is (tenant, plugin, accountRef, profileRef).
+	// to. It is checked on lookup, but it is not part of the single-active key:
+	// the lease key is (tenant, accountRef, profileRef).
 	PluginID   string     `json:"pluginId,omitempty"`
 	BotID      string     `json:"botId"`
 	AccountID  string     `json:"accountId"`
