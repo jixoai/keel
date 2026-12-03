@@ -97,7 +97,7 @@ existing requirement's text changes.
   contract or Lens's domain model/UI.
 - `internal/store`: a `browser_port_journal` table (PostgreSQL and SQLite) for durable
   `unknown_outcome` reconciliation; tenant-scoped queries, no page bodies or credentials.
-- Audit and blob evidence references reuse the existing audit and blob store; no cookie or
-  credential persistence.
+- Audit rows reuse the existing audit store; evidence bytes stay in the adapter-local blob
+  store (not host-persisted); no cookie or credential persistence.
 - Docs: `site/docs/harness/` BrowserPort contract, `docs/PLUGIN-EXTENSIBILITY.md`, the Lens
   browser integration note, and the bid-pack limitation note.
