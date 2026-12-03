@@ -118,15 +118,11 @@ const teamCreateOpen = signal(false);
 const teamCreateName = signal("");
 const teamCreateMission = signal("");
 const teamCreateCaptain = signal("");
-/** An overlay that reports the shared action/save error in its own body; the
- * page note stays silent then so one failure never renders twice. */
-const teamActionSurfaceOpen = () =>
-  teamLedgerOpen() ||
-  teamArchiveOpen() ||
-  teamStartOpen() ||
-  teamAddMemberOpen() ||
-  teamCaptainOpen() ||
-  teamCreateOpen();
+/** Overlays that report the shared error in their own body; the page note
+ * yields so one failure never renders twice. The archive confirmation is a
+ * bare AlertDialog that stays open on failure, so the page note stays too. */
+const teamActionErrorSurfaceOpen = () => teamCreateOpen();
+const teamSaveErrorSurfaceOpen = () => teamLedgerOpen();
 const lastTeamId = signal<string | null>(null);
 
 const sectionLabel = (section: TeamSection): string => TEAM_SECTIONS.find((item) => item.id === section)?.label ?? "成员";
@@ -603,10 +599,10 @@ export function TeamPage(props: { teamId: string }) {
               <If when={botAccess.teamNotice() !== null}>
                 <StateNote tone="success" icon="check" text={botAccess.teamNotice() ?? ""} testID="team-notice" />
               </If>
-              <If when={botAccess.teamActionError() !== null && !teamActionSurfaceOpen()}>
+              <If when={botAccess.teamActionError() !== null && !teamActionErrorSurfaceOpen()}>
                 <StateNote tone="danger" icon="alert" text={botAccess.teamActionError() ?? ""} testID="team-action-error" />
               </If>
-              <If when={botAccess.teamSaveError() !== null && !teamActionSurfaceOpen()}>
+              <If when={botAccess.teamSaveError() !== null && !teamSaveErrorSurfaceOpen()}>
                 <StateNote tone="danger" icon="alert" text={botAccess.teamSaveError() ?? ""} testID="team-save-error" />
               </If>
               <If when={team()?.archived === true}>

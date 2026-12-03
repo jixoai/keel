@@ -760,6 +760,7 @@ test("TUI: 新建服务账号——成功面显示一次性 keel_svc 密钥，�
   await view.press("label:查看账号");
   await view.waitFor("id:account-head");
   await view.waitFor("id:account-create-dialog", { state: "gone" });
+  expect(view.value("id:account-create-issued-key-value")).toBe(null);
   expect(view.texts().join("\n")).not.toContain(key ?? "");
   await view.press("id:account-section-security");
   await view.waitFor("id:account-keys");
@@ -781,6 +782,8 @@ test("TUI: 新建服务账号——成功面显示一次性 keel_svc 密钥，�
   expect(second).not.toBe(key);
   await view.press("id:account-key-issued-done");
   await view.waitFor("text:验收密钥");
+  await view.waitFor("id:account-key-issued-dialog", { state: "gone" });
+  expect(view.value("id:account-key-issued-plaintext")).toBe(null);
   expect(view.texts().join("\n")).not.toContain(second ?? "");
   await view.press("label:吊销 验收密钥");
   await view.waitFor("id:account-key-revoke-dialog");
