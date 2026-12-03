@@ -32,7 +32,7 @@ const VIEWPORT_PHONE = { width: 390, height: 844 };
 const VIEWPORT_DESKTOP = { width: 1440, height: 1000 };
 
 const CHANGE_ROOTS = {
-  identity: join(REPO, "openspec/changes/keel-identity-ux/evidence"),
+  identity: join(REPO, "openspec/changes/archive/2026-12-04-keel-identity-ux/evidence"),
   keys: "/tmp/identity-keys-evidence",
 };
 for (const root of Object.values(CHANGE_ROOTS)) mkdirSync(join(root, "screens"), { recursive: true });
