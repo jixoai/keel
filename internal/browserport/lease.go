@@ -1,0 +1,338 @@
+package browserport
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"sync"
+	"time"
+)
+
+// Lease policy. A lease is ephemeral: bounded idle TTL, bounded total lifetime,
+// and never persisted. There is no durable lease across an adapter restart.
+const (
+	// DefaultLeaseTTL is the idle lifetime between heartbeats/commands.
+	DefaultLeaseTTL = 5 * time.Minute
+	// DefaultLeaseMaxLifetime bounds a lease's total life even with heartbeats,
+	// so a leaked lease id cannot hold a profile forever.
+	DefaultLeaseMaxLifetime = 60 * time.Minute
+	// minLeaseTTL is the smallest accepted TTL; anything smaller is a config
+	// mistake that would make leases unusably short.
+	minLeaseTTL = 5 * time.Second
+	// DefaultBusyRetryAfter is the profile_busy hint when the busy holder's
+	// remaining TTL is unknown.
+	DefaultBusyRetryAfter = 2 * time.Second
+	// maxBusyRetryAfter bounds the retry hint.
+	maxBusyRetryAfter = 30 * time.Second
+	// maxLeaseIDBytes bounds inbound lease ids before any lookup.
+	maxLeaseIDBytes = 128
+)
+
+// leaseKey is the single-active namespace: one tenant, plugin, account and
+// profile. A profile is never shared across tenants, plugins or accounts.
+type leaseKey struct {
+	TenantID   string
+	PluginID   string
+	AccountID  string
+	AccountRef AccountRef
+	ProfileRef ProfileRef
+}
+
+func (k leaseKey) String() string {
+	return k.TenantID + "|" + k.PluginID + "|" + k.AccountID + "|" +
+		string(k.AccountRef) + "|" + string(k.ProfileRef)
+}
+
+// Lease is one active profile lease.
+type Lease struct {
+	leaseID   string
+	key       leaseKey
+	pluginID  string
+	botID     string
+	sessionID string
+	toolCall  string
+	createdAt time.Time
+	at        time.Time // last activity
+	expiresAt time.Time // idle deadline
+	deadline  time.Time // absolute lifetime deadline
+	state     LeaseState
+}
+
+// LeaseMinter produces lease ids. Tests inject a deterministic minter; the
+// default is 128 random bits.
+type LeaseMinter func() (string, error)
+
+// NewLeaseID returns a random, opaque lease id.
+func NewLeaseID() (string, error) {
+	buf := make([]byte, 16)
+	if _, err := rand.Read(buf); err != nil {
+		return "", err
+	}
+	return "lease-" + hex.EncodeToString(buf), nil
+}
+
+// LeaseRegistry owns the single-active lease invariant. It is safe for
+// concurrent use.
+type LeaseRegistry struct {
+	mu     sync.Mutex
+	now    func() time.Time
+	mint   LeaseMinter
+	ttl    time.Duration
+	maxAge time.Duration
+	active map[string]*Lease // by lease id
+	byKey  map[string]*Lease // by leaseKey.String()
+}
+
+// NewLeaseRegistry builds a registry. ttl <= 0 uses DefaultLeaseTTL; maxAge <= 0
+// uses DefaultLeaseMaxLifetime (and must be >= ttl).
+func NewLeaseRegistry(now func() time.Time, mint LeaseMinter, ttl, maxAge time.Duration) *LeaseRegistry {
+	if now == nil {
+		now = func() time.Time { return time.Now().UTC() }
+	}
+	if mint == nil {
+		mint = NewLeaseID
+	}
+	if ttl <= 0 {
+		ttl = DefaultLeaseTTL
+	}
+	if ttl < minLeaseTTL {
+		ttl = minLeaseTTL
+	}
+	if maxAge <= 0 {
+		maxAge = DefaultLeaseMaxLifetime
+	}
+	if maxAge < ttl {
+		maxAge = ttl
+	}
+	return &LeaseRegistry{
+		now:    now,
+		mint:   mint,
+		ttl:    ttl,
+		maxAge: maxAge,
+		active: make(map[string]*Lease),
+		byKey:  make(map[string]*Lease),
+	}
+}
+
+// Acquire takes the single active lease for key. It returns the lease and nil
+// on success; an existing live lease yields profile_busy with retryAfterMs.
+// A lease that has passed its idle or absolute deadline is expired first, so a
+// stale holder never blocks a new caller forever.
+func (r *LeaseRegistry) Acquire(inv Invocation, accountRef AccountRef, profileRef ProfileRef) (*Lease, *Error) {
+	if err := inv.Validate(); err != nil {
+		return nil, err
+	}
+	if err := accountRef.Validate(); err != nil {
+		return nil, err
+	}
+	if err := profileRef.Validate(); err != nil {
+		return nil, err
+	}
+	key := leaseKey{
+		TenantID: inv.TenantID, PluginID: inv.PluginID, AccountID: inv.AccountID,
+		AccountRef: accountRef, ProfileRef: profileRef,
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	at := r.now()
+	r.expireLocked(at)
+	if existing, ok := r.byKey[key.String()]; ok {
+		remaining := existing.expiresAt.Sub(at)
+		if remaining > maxBusyRetryAfter {
+			remaining = maxBusyRetryAfter
+		}
+		if remaining < time.Millisecond {
+			remaining = time.Millisecond
+		}
+		return nil, &Error{
+			Code:         CodeProfileBusy,
+			Message:      "the profile already has an active lease",
+			Retryable:    true,
+			RetryAfterMs: remaining.Milliseconds(),
+		}
+	}
+	leaseID, err := r.mint()
+	if err != nil {
+		return nil, &Error{Code: CodeAdapterUnavailable, Message: "the lease id could not be generated"}
+	}
+	lease := &Lease{
+		leaseID:   leaseID,
+		key:       key,
+		pluginID:  inv.PluginID,
+		botID:     inv.BotID,
+		sessionID: inv.SessionID,
+		toolCall:  inv.ToolCallID,
+		createdAt: at,
+		at:        at,
+		expiresAt: at.Add(r.ttl),
+		deadline:  at.Add(r.maxAge),
+		state:     LeaseActive,
+	}
+	r.active[leaseID] = lease
+	r.byKey[key.String()] = lease
+	return lease, nil
+}
+
+// Lookup returns the live lease for an id belonging to the caller's exact
+// binding. An unknown id, a released/expired lease, or a lease of another
+// tenant/account/session is lease_lost; a lease presented with different refs
+// is policy_denied. The returned lease is a snapshot copy.
+func (r *LeaseRegistry) Lookup(inv Invocation, accountRef AccountRef, profileRef ProfileRef, leaseID string) (LeaseInfo, *Error) {
+	if err := inv.Validate(); err != nil {
+		return LeaseInfo{}, err
+	}
+	if err := accountRef.Validate(); err != nil {
+		return LeaseInfo{}, err
+	}
+	if err := profileRef.Validate(); err != nil {
+		return LeaseInfo{}, err
+	}
+	if leaseID == "" || len(leaseID) > maxLeaseIDBytes {
+		return LeaseInfo{}, &Error{Code: CodeLeaseLost, Message: "the lease id is missing or malformed"}
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	at := r.now()
+	r.expireLocked(at)
+	lease, ok := r.active[leaseID]
+	if !ok {
+		return LeaseInfo{}, &Error{Code: CodeLeaseLost, Message: "the lease is not active"}
+	}
+	if lease.state != LeaseActive {
+		return LeaseInfo{}, &Error{Code: CodeLeaseLost, Message: "the lease is no longer active"}
+	}
+	if lease.key.TenantID != inv.TenantID || lease.key.AccountID != inv.AccountID ||
+		lease.key.PluginID != inv.PluginID || lease.sessionID != inv.SessionID {
+		return LeaseInfo{}, &Error{Code: CodePolicyDenied, Message: "the lease belongs to another tenant, account, plugin or session"}
+	}
+	if lease.key.AccountRef != accountRef || lease.key.ProfileRef != profileRef {
+		return LeaseInfo{}, &Error{Code: CodePolicyDenied, Message: "the lease belongs to another profile binding"}
+	}
+	info := lease.info()
+	return info, nil
+}
+
+// Touch records activity on a live lease and renews its idle deadline. It
+// returns the refreshed info or the typed loss reason.
+func (r *LeaseRegistry) Touch(inv Invocation, accountRef AccountRef, profileRef ProfileRef, leaseID string) (LeaseInfo, *Error) {
+	// Validate and expire through Lookup first; the lock is re-acquired below
+	// for the renewal itself.
+	if _, typed := r.Lookup(inv, accountRef, profileRef, leaseID); typed != nil {
+		return LeaseInfo{}, typed
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	lease, ok := r.active[leaseID]
+	if !ok {
+		return LeaseInfo{}, &Error{Code: CodeLeaseLost, Message: "the lease is not active"}
+	}
+	at := r.now()
+	// Renewal never extends past the absolute lifetime.
+	expires := at.Add(r.ttl)
+	if expires.After(lease.deadline) {
+		expires = lease.deadline
+	}
+	if !expires.After(at) {
+		r.releaseLocked(lease, LeaseExpired)
+		return LeaseInfo{}, &Error{Code: CodeLeaseLost, Message: "the lease has reached its maximum lifetime"}
+	}
+	lease.at = at
+	lease.expiresAt = expires
+	return lease.info(), nil
+}
+
+// Release drops a lease. It is idempotent: an unknown or already released id
+// still returns the same released state, never an error. A lease of another
+// binding is policy_denied, so a caller cannot release someone else's profile.
+func (r *LeaseRegistry) Release(inv Invocation, accountRef AccountRef, profileRef ProfileRef, leaseID string) (LeaseInfo, *Error) {
+	if err := inv.Validate(); err != nil {
+		return LeaseInfo{}, err
+	}
+	if err := accountRef.Validate(); err != nil {
+		return LeaseInfo{}, err
+	}
+	if err := profileRef.Validate(); err != nil {
+		return LeaseInfo{}, err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	lease, ok := r.active[leaseID]
+	if !ok {
+		// Idempotent: the binding is identical by construction, and a second
+		// release of this id cannot distinguish "already released" from
+		// "never issued". Neither is a security question.
+		return LeaseInfo{
+			LeaseID: leaseID, TenantID: inv.TenantID, BotID: inv.BotID,
+			AccountID: inv.AccountID, SessionID: inv.SessionID,
+			AccountRef: accountRef, ProfileRef: profileRef,
+			State: LeaseReleased,
+		}, nil
+	}
+	if lease.key.TenantID != inv.TenantID || lease.key.AccountID != inv.AccountID ||
+		lease.key.PluginID != inv.PluginID || lease.sessionID != inv.SessionID ||
+		lease.key.AccountRef != accountRef || lease.key.ProfileRef != profileRef {
+		return LeaseInfo{}, &Error{Code: CodePolicyDenied, Message: "the lease belongs to another binding"}
+	}
+	r.releaseLocked(lease, LeaseReleased)
+	info := lease.info()
+	return info, nil
+}
+
+// Restart invalidates every lease, as an adapter process restart does. It
+// returns the number of leases lost. A restart never replays an in-flight
+// side effect.
+func (r *LeaseRegistry) Restart() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	count := 0
+	for _, lease := range r.active {
+		if lease.state == LeaseActive {
+			lease.state = LeaseLost
+			count++
+		}
+	}
+	r.active = make(map[string]*Lease)
+	r.byKey = make(map[string]*Lease)
+	return count
+}
+
+// expireLocked marks expired leases lost and frees their keys. It runs on every
+// lookup/acquisition so no background goroutine is needed.
+func (r *LeaseRegistry) expireLocked(at time.Time) {
+	for _, lease := range r.active {
+		if lease.state != LeaseActive {
+			continue
+		}
+		if at.After(lease.expiresAt) || at.After(lease.deadline) {
+			state := LeaseExpired
+			if at.After(lease.deadline) {
+				state = LeaseLost
+			}
+			r.releaseLocked(lease, state)
+		}
+	}
+}
+
+// releaseLocked removes a lease from both indexes.
+func (r *LeaseRegistry) releaseLocked(lease *Lease, state LeaseState) {
+	lease.state = state
+	delete(r.active, lease.leaseID)
+	if current, ok := r.byKey[lease.key.String()]; ok && current == lease {
+		delete(r.byKey, lease.key.String())
+	}
+}
+
+// info returns a non-secret snapshot of the lease.
+func (l *Lease) info() LeaseInfo {
+	return LeaseInfo{
+		LeaseID: l.leaseID, TenantID: l.key.TenantID, PluginID: l.pluginID, BotID: l.botID,
+		AccountID: l.key.AccountID, SessionID: l.sessionID,
+		AccountRef: l.key.AccountRef, ProfileRef: l.key.ProfileRef,
+		CreatedAt: l.createdAt, ExpiresAt: l.expiresAt, State: l.state,
+	}
+}
+
+// ID returns the opaque lease id.
+func (l *Lease) ID() string { return l.leaseID }
+
+// Key describes the lease namespace without exposing the refs' meaning.
+func (l *Lease) Key() string { return l.key.String() }
