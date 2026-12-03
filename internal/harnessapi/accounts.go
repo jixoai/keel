@@ -140,6 +140,18 @@ func (s *Server) createAccount(w http.ResponseWriter, r *http.Request) {
 	}
 	created, err := s.cfg.Identity.CreateAccountAudited(r.Context(), record, principal.AccountID)
 	if err != nil {
+		// The inline Bot path names the collided field; the account form needs
+		// the same precision to attach the message to the username input.
+		if errors.Is(err, store.ErrConflict) {
+			message := "username " + record.Username + " is already taken in this tenant"
+			writeJSON(w, http.StatusConflict, map[string]any{
+				"error": message, "code": "username_taken",
+				"fields": []botteam.FieldError{{
+					Field: "username", Code: "username_taken", Message: message,
+				}},
+			})
+			return
+		}
 		writeStoreError(w, err)
 		return
 	}
@@ -402,6 +414,16 @@ func (s *Server) removeAccountGroup(w http.ResponseWriter, r *http.Request) {
 	}
 	groupID, ok := pathUUID(w, r, "groupId", "invalid_group_id")
 	if !ok {
+		return
+	}
+	group, err := s.cfg.Identity.GetPermissionGroup(r.Context(), tenantID, groupID)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	// Removing a membership revokes every grant the group confers; require the
+	// same grant ⊆ own check as adding it.
+	if err := s.checkGroupGrantable(w, r, principal, tenantID, group); err != nil {
 		return
 	}
 	if err := s.cfg.Identity.RemovePermissionGroupMember(r.Context(), tenantID, groupID, accountID); err != nil {

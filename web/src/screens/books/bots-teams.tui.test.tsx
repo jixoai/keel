@@ -5,8 +5,10 @@
 // deployment): six Bots, three teams and one real (in-memory) run ledger. The
 // five states run in a harness inside the app's module graph, because a test's
 // module graph is not the app's.
-import { expect, open, test } from "nsh/test";
+import { afterEach, expect, open, test } from "nsh/test";
 import { setLocale } from "nsh/i18n";
+
+afterEach(() => setLocale(null));
 
 const zh = () => setLocale("zh-CN");
 const app = (width = 1440) => {
@@ -80,6 +82,33 @@ test("TUI: 新建 Bot——人设直接写在表单里，创建后新账号与 B
   await view.waitFor("id:identity-index");
   await view.type("id:accounts-search", "sprite-acceptance");
   expect(view.texts()).toContain("精灵验收");
+});
+
+test("TUI: 新建 Bot 失败按 code/字段归因——同名、用户名占用、格式错误", async () => {
+  const view = await app(1440);
+  await view.press("id:books-chapter-bots");
+  await view.waitFor("id:bots-head");
+  await view.press("id:bots-create");
+  await view.waitFor("id:bot-create-dialog");
+  await view.type("id:bot-create-persona", "你是验收精灵。");
+  await view.press("id:bot-create-model");
+  await view.press("text:DeepSeek V4.1 Flash · s2api");
+  const submit = async (name: string, username: string) => {
+    await view.clear("id:bot-create-name");
+    await view.type("id:bot-create-name", name);
+    await view.clear("id:bot-create-username");
+    await view.type("id:bot-create-username", username);
+    await view.press("id:bot-create-confirm");
+  };
+  await submit("客服一号", "sprite-unique-one");
+  await view.waitFor("text:已经有一个同名 Bot 了，换一个名字。");
+  await submit("精灵用户名占用", "lina");
+  await view.waitFor("text:这个用户名已被占用，请换一个。");
+  await submit("精灵格式错误", "bad name");
+  await view.waitFor("text:用户名格式不正确：不能包含空格，且不超过 128 个字符。");
+  // The draft survives each failure; nothing was created.
+  expect(view.shows("id:bot-create-dialog")).toBe(true);
+  expect(view.enabled("id:bot-create-confirm")).toBe(true);
 });
 
 test("TUI: 新建团队表单——团队名/使命/队长三个 Field，缺项不可提交", async () => {
@@ -539,4 +568,11 @@ test("TUI: 员工 / 团队详情五态——错误带请求编号与重试", asy
   await team.waitFor("id:team-error");
   expect(team.texts()).toContain("没能读到这个团队");
   expect(team.texts()).toContain("请求编号 k-test-1");
+});
+
+test("TUI: 内联 Bot 创建按 bot.create+account/role/profile.manage 一致门控", async () => {
+  const view = await harness(1440, { scenario: "no-profile-manage", chapter: "bots" });
+  await view.waitFor("id:bots-head");
+  expect(view.shows("id:bots-create")).toBe(false);
+  expect(view.shows("id:bots-create-sprite")).toBe(false);
 });

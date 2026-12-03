@@ -456,6 +456,9 @@ class BotAccessStore {
   readonly botSaving = signal(false);
   readonly botSaveError = signal<string | null>(null);
   readonly botActionError = signal<string | null>(null);
+  /** The structured failure behind `botActionError` (code/status/fields), so a
+   * form can attribute an error without matching prose. */
+  readonly botActionFailure = signal<AccessFailure | null>(null);
   readonly botNotice = signal<string | null>(null);
   private botToken = 0;
 
@@ -1062,6 +1065,7 @@ class BotAccessStore {
       return null;
     }
     this.botActionError.set(null);
+    this.botActionFailure.set(null);
     try {
       const bot = await api.createBot({
         name: input.name,
@@ -1083,6 +1087,7 @@ class BotAccessStore {
       if (input.account && can("account.read")) void identityAccess.loadAccounts();
       return bot;
     } catch (error) {
+      this.botActionFailure.set(failureOf(error));
       this.botActionError.set(humanWriteError(error, "创建"));
       return null;
     }

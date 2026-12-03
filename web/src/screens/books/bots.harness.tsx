@@ -143,6 +143,9 @@ const ALL_KEYS: Record<string, PermissionScope> = {
   "team_bot.read": "tenant",
   "team_bot.manage": "tenant",
   "account.read": "tenant",
+  "account.manage": "tenant",
+  "role.manage": "tenant",
+  "profile.manage": "tenant",
   "permission.read": "tenant",
   "session.read": "team",
   "audit.read": "tenant",
@@ -152,12 +155,20 @@ identityAccess.resetForTest();
 botAccess.resetForTest();
 store.skipBootForTest();
 store.setIdentityTransport(apiFor(scenario()));
+const withoutProfileManage = (): Record<string, PermissionScope> => {
+  const keys = { ...ALL_KEYS };
+  delete keys["role.manage"];
+  delete keys["profile.manage"];
+  return keys;
+};
 setEffectivePermissions(
   scenario() === "bot-permission"
     ? { "session.read": "team" }
     : scenario() === "team-permission"
       ? { "bot.read": "tenant", "session.read": "team" }
-      : ALL_KEYS,
+      : scenario() === "no-profile-manage"
+        ? withoutProfileManage()
+        : ALL_KEYS,
   false,
 );
 if (chapter() === "teams") store.openChapter("teams");

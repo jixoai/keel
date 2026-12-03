@@ -122,5 +122,8 @@
   "identity.groups.readonly.missing": "只读 · 缺「管理权限组」能力",
   "identity.group.members.accountMissing": "账号未在索引里读到",
   "identity.group.members.joinedAt": " · 加入于 %{when}",
-  "identity.group.presets.detailUnavailable": "预设详情没有读到；已取消从它建组。"
+  "identity.group.presets.detailUnavailable": "预设详情没有读到；已取消从它建组。",
+  "identity.bot.create.usernameInvalid": "用户名格式不正确：不能包含空格，且不超过 128 个字符。",
+  "identity.bot.create.duplicateBotId": "这个 Bot 句柄已被占用；请重新创建。",
+  "identity.bot.create.staleEdit": "创建期间 Bot 已被改动；核对后再试。"
 }

@@ -308,6 +308,17 @@ func (s *Server) removePermissionGroupMember(w http.ResponseWriter, r *http.Requ
 	if !ok {
 		return
 	}
+	group, err := s.cfg.Identity.GetPermissionGroup(r.Context(), tenantID, groupID)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	// Removing a membership takes away every grant the group confers. The
+	// caller must be able to grant that same set, or they could strip a preset
+	// they cannot hand back.
+	if err := s.checkGroupGrantable(w, r, principal, tenantID, group); err != nil {
+		return
+	}
 	if err := s.cfg.Identity.RemovePermissionGroupMember(r.Context(), tenantID, groupID, accountID); err != nil {
 		writeStoreError(w, err)
 		return

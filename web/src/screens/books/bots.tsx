@@ -47,6 +47,7 @@ import { Icon } from "../../ui/icons";
 import { store } from "../../data/store";
 import { can, canAny } from "../../data/permissions";
 import { identityAccess } from "../../data/identity-access";
+import type { AccessFailure } from "../../data/identity-access";
 import { botAccess, type BotChange, type BotOption } from "../../data/bots";
 import { canShareResource, openBotShare, sharedBadgeOf } from "../../data/shares";
 import { capabilityOf, scopeLabel, type CapabilityRisk } from "../../data/permission-catalog";
@@ -108,6 +109,11 @@ const modelOfKey = (key: string): ModelRef | undefined => {
   if (slash <= 0) return undefined;
   return { providerId: key.slice(0, slash), modelId: key.slice(slash + 1) };
 };
+
+/** Inline Bot creation writes Account + Role + Profile, so the UI gate must
+ * match the server's `bot.create` + document keys. */
+const canCreateBotIdentity = (): boolean =>
+  can("bot.create") && can("account.manage") && can("role.manage") && can("profile.manage");
 
 const modelLabel = (model: ModelRef | undefined): string => {
   if (!model || (!model.providerId && !model.modelId)) return "未设置";
@@ -250,7 +256,7 @@ export function BotsIndex() {
           description={t("identity.bots.page.description")}
           actions={
             <View style={{ flexDirection: "row", gap: space.sm, flexWrap: "wrap" }}>
-              <If when={can("bot.create") && can("account.manage") && can("role.manage") && can("profile.manage")}>
+              <If when={canCreateBotIdentity()}>
                 <Button
                   testID="bots-create-sprite"
                   variant="outline"
@@ -262,7 +268,7 @@ export function BotsIndex() {
                   style={touchStyle()}
                 />
               </If>
-              <If when={can("bot.create")}>
+              <If when={canCreateBotIdentity()}>
                 <Button
                   testID="bots-create"
                   size="field"
@@ -341,8 +347,8 @@ export function BotsIndex() {
             icon="bot"
             title="还没有 AI 员工"
             description="先建一个 Bot：给它一个身份、一个默认模型和一组工具。"
-            primaryLabel={can("bot.create") ? "创建第一个 Bot" : undefined}
-            onPrimary={() => botCreateOpen.set(true)}
+            primaryLabel={canCreateBotIdentity() ? "创建第一个 Bot" : undefined}
+            onPrimary={canCreateBotIdentity() ? () => botCreateOpen.set(true) : undefined}
             secondaryLabel="去身份"
             onSecondary={() => store.openChapter("identity")}
           />
@@ -2019,6 +2025,21 @@ const botUsernameFor = (name: string): string => {
   return botUsernameValue;
 };
 
+/** Attribute a create failure from the server's structured facts, not prose:
+ * a 409 username_taken is not an invalid username, and a bot_id_taken is not a
+ * duplicate Bot name. */
+const botCreateErrorText = (failure: AccessFailure | null): string => {
+  if (!failure) return t("identity.account.create.error.generic");
+  const usernameIssue = failure.issues?.find((issue) => issue.field === "username");
+  if (failure.code === "username_taken") return t("identity.bot.create.usernameTaken");
+  if (failure.code === "bot_id_taken") return t("identity.bot.create.duplicateBotId");
+  if (failure.code === "bot_name_taken") return t("identity.bot.create.duplicateName");
+  if (failure.status === 409) return t("identity.bot.create.staleEdit");
+  if (usernameIssue) return t("identity.bot.create.usernameInvalid");
+  const issue = failure.issues?.[0];
+  return issue?.message || failure.serverMessage || failure.message || t("identity.account.create.error.generic");
+};
+
 /** The create dialog: name, account username, Markdown persona and model. The
  * identity (account + role + profile) is created by the same server request,
  * so there is no profile Select and no second step. */
@@ -2054,6 +2075,12 @@ function BotCreateDialog() {
         group: model.providerId,
       }));
   const effectiveUsername = () => botCreateUsername().trim() || botUsernameFor(botCreateName());
+  // A pending create owns the dialog: closing and reopening it could start a
+  // second request with the same account identity. Only settle first.
+  const close = () => {
+    if (botCreateBusy()) return;
+    botCreateOpen.set(false);
+  };
   const canSubmit = () =>
     !botCreateBusy() &&
     botCreateName().trim() !== "" &&
@@ -2088,14 +2115,7 @@ function BotCreateDialog() {
       .then((created) => {
         if (!created) {
           botCreateBusy.set(false);
-          const message = botAccess.botActionError() ?? "";
-          botCreateFormError.set(
-            message.includes("username") || message.includes("用户名")
-              ? t("identity.bot.create.usernameTaken")
-              : message.includes("同名") || message.includes("already")
-                ? t("identity.bot.create.duplicateName")
-                : message || t("identity.account.create.error.generic"),
-          );
+          botCreateFormError.set(botCreateErrorText(botAccess.botActionFailure()));
           return;
         }
         botCreateBusy.set(false);
@@ -2111,7 +2131,7 @@ function BotCreateDialog() {
       description={t("identity.bot.create.description")}
       size="lg"
       onOpenChange={(event) => {
-        if (!event.open) botCreateOpen.set(false);
+        if (!event.open) close();
       }}
       footer={
         <>
@@ -2119,7 +2139,8 @@ function BotCreateDialog() {
             variant="outline"
             label={t("identity.bot.create.cancel")}
             accessibilityLabel={t("identity.bot.create.cancel")}
-            onPress={() => botCreateOpen.set(false)}
+            disabled={botCreateBusy()}
+            onPress={close}
             style={touchStyle()}
           />
           <Button
@@ -2142,6 +2163,7 @@ function BotCreateDialog() {
               onChange={botCreateName.set}
               placeholder={t("identity.bot.create.namePlaceholder")}
               accessibilityLabel={t("identity.bot.create.name")}
+              disabled={botCreateBusy()}
               size="field"
               height={fieldHeightProp()}
             />
@@ -2153,6 +2175,7 @@ function BotCreateDialog() {
               onChange={botCreateUsername.set}
               placeholder={effectiveUsername()}
               accessibilityLabel={t("identity.bot.create.username")}
+              disabled={botCreateBusy()}
               size="field"
               height={fieldHeightProp()}
             />
@@ -2163,6 +2186,7 @@ function BotCreateDialog() {
               onChange={botCreatePersona.set}
               placeholder={t("identity.bot.create.personaPlaceholder")}
               testID="bot-create-persona"
+              disabled={botCreateBusy()}
             />
           </Field>
           <Field label={t("identity.bot.create.modelKind")}>
@@ -2171,6 +2195,7 @@ function BotCreateDialog() {
               size="field"
               items={MODEL_KIND_ITEMS}
               value={botCreateKind()}
+              disabled={botCreateBusy()}
               onChange={(value) => botCreateKind.set(value ?? "text")}
               accessibilityLabel={t("identity.bot.create.modelKind")}
               height={fieldHeightProp()}
@@ -2186,7 +2211,7 @@ function BotCreateDialog() {
               items={modelItems()}
               value={botCreateModel()}
               searchable
-              disabled={modelItems().length === 0}
+              disabled={modelItems().length === 0 || botCreateBusy()}
               onChange={(value) => botCreateModel.set(value ?? "")}
               accessibilityLabel={t("identity.bot.create.defaultModel")}
               height={fieldHeightProp()}

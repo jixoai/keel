@@ -19,16 +19,23 @@
       to `fields[].field=botId`; reject `account`/`persona` on PATCH.
       Evidence: `TestInlineBotCreateWritesIdentityAndRollsBackConflict`
       asserts 201, the stored account/role/profile/bot/owner relation, the
-      `account.created` event, the username 409 field, the botId 409 field and
-      the PATCH 400.
+      `account.created` event, the username 409 (`code=username_taken`) field,
+      the botId 409 (`code=bot_id_taken`) field, the PATCH 400 and a denied-key
+      loop proving `account.manage`/`role.manage`/`profile.manage` are each
+      required with their own `requiredKey`.
 - [x] 1.4 `internal/harnessapi/permission_groups.go`: include the built-in
       description in the group view.
       Evidence: `permissionGroupView.description` from `access.LookupBuiltinGroup`.
 - [x] 1.5 Go tests: inline create success, duplicate username rollback,
-      validation rollback, preset description.
+      validation rollback, account 409 fields, preset description.
       Evidence: `TestSQLiteCreateBotWithAccountProfileIsAtomic` (store success
       + duplicate rollback); `TestInlineBotCreateWritesIdentityAndRollsBackConflict`
-      (HTTP success/owner relation/account.created/username+botId 409/PATCH 400);
+      (HTTP success/owner relation/account.created/username+botId 409/PATCH 400/
+      document-key 403s/400 leaves no account, role, profile or bot);
+      `TestAccountCreateConflictNamesUsername` (account create 409 carries
+      `code=username_taken` and `fields[].field=username`);
+      `TestBuiltinGroupDescriptionsInAPI` (every built-in group's API
+      description equals its code-defined preset);
       `go test -tags sqlite ./internal/store ./internal/access ./internal/harnessapi`
       green.
 
@@ -65,8 +72,11 @@
       submitted kind/username/password/persona before any await; the form is
       disabled while busy; password length counts runes.
       Evidence: 用户 shows the temporary password; TUI `create-pending` test
-      asserts the tabs/inputs/regenerate are disabled while busy; wrong
-      one-time credentials cannot be shown from a late signal read.
+      asserts the tabs/inputs/regenerate/cancel are disabled while busy, then
+      lets the pending request settle and asserts the success face carries the
+      submitted username; wrong one-time credentials cannot be shown from a
+      late signal read. Cancel and close are refused while busy, so a pending
+      create cannot be closed and reopened into a double submit.
       **Blocked:** the deployment has no account-level key issuance route
       (`bot_api_keys` binds to a Bot), so 服务 cannot print a one-time key at
       creation; the dialog says so instead of inventing one. Depends on
@@ -84,10 +94,13 @@
       grant `all`), then adds/removes 陈墨 on 租户管理员 (tenant-scoped grants).
       The fixture mirrors the server's `checkGroupGrantable`.
 - [x] 4.2 `accounts.tsx`: allow removing a built-in membership from the account
-      page.
+      page under the same `grant ⊆ own` check as the group page.
+      Evidence: account removal uses `canGrantGroupMembership`; the TUI
+      consistency test shows 租户管理员 removable and 超级管理员 not removable.
 - [x] 4.3 Fixture: allow built-in membership writes while mirroring the
       server's `grant ⊆ own` check (a super-admin membership is refused for a
-      tenant-scoped caller).
+      tenant-scoped caller); the SQLite HTTP test proves remove answers 403
+      `grant_exceeds_own` before the store write and 200 after.
 - [x] 4.4 `groups.tsx`: preset picker in 新建权限组 with name, description and
       grant count; choosing a preset copies its grants (no members). A preset
       whose detail is unread is not offered, and a stale selection refuses to
@@ -124,23 +137,26 @@
 ## 6. Tests and evidence
 
 - [x] 6.1 TUI: Bot create with inline persona (empty submit disabled; filled
-      submit opens the new Bot; duplicate username retains the draft).
-      Note: the duplicate-username path is covered by the SQLite rollback test;
-      the TUI asserts the successful inline create and account visibility.
+      submit opens the new Bot; duplicate name, duplicate username and invalid
+      username each keep the dialog and draft with the mapped message).
+      Evidence: the success test also finds the new account in the identity
+      index; the attribution test covers `bot_name_taken`, `username_taken` and
+      a 400 `invalid_username` field. The SQLite test covers the server rollback.
 - [x] 6.2 TUI: account tabs and fixed 精灵 mode.
 - [x] 6.3 TUI: add/remove a member on a built-in group; grants stay read-only.
 - [x] 6.4 TUI: preset picker names and descriptions; English locale smoke with
-      `afterEach` restoring the locale.
+      `afterEach` restoring the locale in `books`, `bots-teams` and
+      `identity.test.ts`.
 - [x] 6.5 Go tests (`go test -tags sqlite ./internal/store ./internal/access
       ./internal/harnessapi`), `nsh check`, targeted `nsh test --target tui`.
       Evidence:
       - `nsh check` exit 0.
-      - `nsh test --target tui src/screens/books/books.tui.test.tsx` 27/27.
-      - `nsh test --target tui src/screens/books/bots-teams.tui.test.tsx` 25/25.
+      - `nsh test --target tui src/screens/books/books.tui.test.tsx` 28/28.
+      - `nsh test --target tui src/screens/books/bots-teams.tui.test.tsx` 27/27.
       - `nsh test --target tui src/screens/settings-models.test.tsx` 20/20.
       - `nsh test --target tui src/screens/books/task-panel.tui.test.tsx` 9/9.
       - `nsh test --target tui src/data/identity.test.ts` 10/10.
-      - `nsh test --target tui src/data/bots.test.ts` 2/2.
+      - `nsh test --target tui src/data/bots.test.ts` 3/3.
       - `go test -tags sqlite ./internal/store ./internal/access
         ./internal/harnessapi` green.
 - [x] 6.6 Screenshots: not added (no web host run in this worktree). The TUI
@@ -160,6 +176,9 @@
 - A full rich-text toolbar beyond NSH `RichEditor`'s starter kit.
 - Selected P2s fixed in this branch: fixture duplicate-name-before-write and
   case-insensitive username, distinct botId conflict field, memoized default
-  username, Bot-create busy guard, create-only PATCH rejection, account 409
-  username field, rune-length password, narrowed builtin label aliases, dead
-  locale keys removed, locale test restore. Other P2s remain follow-ups.
+  username, Bot-create busy guard with every input/cancel disabled, close and
+  cancel refused while a create is pending (no close/reopen double submit),
+  `create-pending` resolving to a snapshot-built success face, create-only PATCH
+  rejection, account 409 username field, rune-length password, narrowed builtin
+  label aliases, dead locale keys removed, locale test restore in books,
+  bots-teams and identity tests. Other P2s remain follow-ups.

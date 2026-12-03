@@ -1114,7 +1114,7 @@ function AccountGroups(props: { accountId: string }) {
                 accessibilityLabel={`打开权限组 ${groupDisplayName(group().name, group().builtin)}`}
                 onPress={() => store.openIdentityObject("groups", group().groupId)}
               />
-              <If when={canGrantMembership()}>
+              <If when={canGrantGroupMembership(known())}>
                 <Button
                   variant="ghost"
                   size="sm"
@@ -1308,7 +1308,12 @@ export function CreateAccountDialog() {
     error.set(null);
     created.set(null);
   };
-  const close = () => createAccountDialog.set(false);
+  const close = () => {
+    // A pending create owns the dialog; allowing close+reopen would race two
+    // submissions for the same username.
+    if (busy()) return;
+    createAccountDialog.set(false);
+  };
   // Opening the dialog starts a clean form: a previous success's one-time
   // password must never reappear behind a new attempt.
   let wasOpen = false;
@@ -1407,7 +1412,7 @@ export function CreateAccountDialog() {
           </>
         ) : (
           <>
-            <Button variant="ghost" label={t("common.cancel")} accessibilityLabel={t("common.cancel")} onPress={close} style={touchStyle()} />
+            <Button variant="ghost" label={t("common.cancel")} accessibilityLabel={t("common.cancel")} disabled={busy()} onPress={close} style={touchStyle()} />
             <Button
               testID="account-create-submit"
               label={busy() ? t("identity.account.create.creating") : t("identity.account.create.submit")}

@@ -661,8 +661,16 @@ test("TUI: 提交期间类型/输入/换一个都被禁用，成功面使用提�
   await view.waitFor("text:创建中…");
   expect(view.enabled("id:account-create-kind-human")).toBe(false);
   expect(view.enabled("id:account-create-kind-bot")).toBe(false);
+  expect(view.enabled("id:account-create-kind-service")).toBe(false);
   expect(view.enabled("id:account-create-username")).toBe(false);
   expect(view.enabled("label:换一个")).toBe(false);
+  expect(view.enabled("label:取消")).toBe(false);
+  // The pending request settles after the busy assertions; the success face is
+  // built from the submitted values, not from a late signal read.
+  await view.waitFor("text:账号已创建");
+  const success = view.texts().join("\n");
+  expect(success).toContain("pending-race");
+  expect(view.texts()).toContain("临时密码（只显示这一次）");
 });
 
 test("TUI: 预设详情缺失时不提供该预设，也不会静默建空组", async () => {
@@ -677,4 +685,22 @@ test("TUI: 预设详情缺失时不提供该预设，也不会静默建空组", 
   await view.waitFor("id:group-create-dialog");
   expect(view.shows("id:group-create-preset-grp-super")).toBe(false);
   expect(view.shows("id:group-create-preset-blank")).toBe(true);
+});
+
+test("TUI: 账户页与组页一致——移除成员也要求 grant⊆own", async () => {
+  const view = await app(1440);
+  await openManagement(view, "identity");
+  await view.waitFor("id:identity-index");
+  await view.press("id:account-section-groups");
+  await view.waitFor("id:account-groups");
+  // 李娜 can grant tenant-admin's grants; the remove affordance is present.
+  expect(view.shows("label:移除 租户管理员")).toBe(true);
+
+  // 王强 is in super-admin (all scope); a tenant admin cannot grant it, so the
+  // account page must not offer removal.
+  await view.press("label:打开账号 王强");
+  await view.waitFor("id:account-head");
+  await view.press("id:account-section-groups");
+  await view.waitFor("id:account-groups");
+  expect(view.shows("label:移除 超级管理员")).toBe(false);
 });

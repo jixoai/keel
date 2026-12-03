@@ -122,5 +122,8 @@
   "identity.groups.readonly.missing": "Read-only · missing the permission.manage capability",
   "identity.group.members.accountMissing": "Account not in the index",
   "identity.group.members.joinedAt": " · joined %{when}",
-  "identity.group.presets.detailUnavailable": "The preset details could not be read; creating a group from it was cancelled."
+  "identity.group.presets.detailUnavailable": "The preset details could not be read; creating a group from it was cancelled.",
+  "identity.bot.create.usernameInvalid": "The username is not valid: use a single token without whitespace, under 128 characters.",
+  "identity.bot.create.duplicateBotId": "This Bot handle is already taken. Try creating again.",
+  "identity.bot.create.staleEdit": "The Bot changed while you were creating it; review and try again."
 }

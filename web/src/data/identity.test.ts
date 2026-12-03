@@ -1,7 +1,7 @@
 // The identity parsers: the server's wire shapes stay exactly what it sent.
 // Unknown scopes, empty ids and unknown kinds are dropped at the boundary, not
 // guessed into a safe-looking value.
-import { expect, test } from "nsh/test";
+import { afterEach, expect, test } from "nsh/test";
 import { setLocale } from "nsh/i18n";
 import {
   groupDisplayName,
@@ -15,6 +15,8 @@ import {
   parseTeamBot,
   parseWhoAmI,
 } from "./identity";
+
+afterEach(() => setLocale(null));
 
 test("whoami: account, bot binding and the effective (key, scope) set", () => {
   const me = parseWhoAmI({

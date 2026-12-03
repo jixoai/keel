@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -17,6 +18,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/jixoai/keel/internal/access"
+	"github.com/jixoai/keel/internal/accesswire"
 	"github.com/jixoai/keel/internal/store"
 )
 
@@ -120,6 +122,63 @@ func TestInlineBotCreateWritesIdentityAndRollsBackConflict(t *testing.T) {
 		t.Fatalf("account.created events = %d err=%v", len(events), err)
 	}
 
+	// A validation failure is answered before the transaction; no Account, Role,
+	// Profile or Bot may remain.
+	invalid := postBot(t, api, tenant, map[string]any{
+		"name":      "Invalid Sprite",
+		"modelKind": "text",
+		"defaultModel": map[string]any{
+			"providerId": "magic", "modelId": "qwen",
+		},
+		"harness": map[string]any{
+			"tools": []string{}, "context": map[string]any{"instruction": "", "permissions": []string{}},
+		},
+		"account": map[string]any{"username": "bad name", "displayName": "Invalid"},
+		"persona": map[string]any{"name": "Invalid", "instruction": "x"},
+	})
+	if invalid.Code != http.StatusBadRequest {
+		t.Fatalf("invalid account status = %d body=%s", invalid.Code, invalid.Body.String())
+	}
+	if afterBadName, err := st.ListAccounts(ctx, tenant, 100); err != nil || len(afterBadName) != 2 {
+		t.Fatalf("accounts after 400 = %d err=%v", len(afterBadName), err)
+	}
+	if afterBadName, err := st.ListBots(ctx, tenant, true, 100); err != nil || len(afterBadName) != 1 {
+		t.Fatalf("bots after 400 = %d err=%v", len(afterBadName), err)
+	}
+
+	// The inline branch writes Account/Role/Profile: bot.create alone is not
+	// enough. Each missing document key answers 403 with its own requiredKey.
+	for index, key := range []string{access.KeyAccountManage, access.KeyRoleManage, access.KeyProfileManage} {
+		fa.decisions = map[string]access.Decision{
+			key: {Allow: false, Key: key, Reason: access.ReasonMissingGrant, Detail: "test denial"},
+		}
+		denied := postBot(t, api, tenant, map[string]any{
+			"name":      "Denied " + key,
+			"modelKind": "text",
+			"defaultModel": map[string]any{
+				"providerId": "magic", "modelId": "qwen",
+			},
+			"harness": map[string]any{
+				"tools": []string{}, "context": map[string]any{"instruction": "", "permissions": []string{}},
+			},
+			"account": map[string]any{"username": username + "-denied-" + string(rune('a'+index))},
+			"persona": map[string]any{"name": "Denied", "instruction": "x"},
+		})
+		if denied.Code != http.StatusForbidden {
+			t.Fatalf("denied %s status = %d body=%s", key, denied.Code, denied.Body.String())
+		}
+		var body struct {
+			RequiredKey string `json:"requiredKey"`
+		}
+		if err := json.Unmarshal(denied.Body.Bytes(), &body); err != nil {
+			t.Fatal(err)
+		}
+		if body.RequiredKey != key {
+			t.Fatalf("denied %s requiredKey = %q", key, body.RequiredKey)
+		}
+	}
+	fa.decisions = nil
+
 	// A second request with the same username but a different Bot name loses the
 	// uniqueness race; the transaction rolls back and the response names the
 	// username field.
@@ -197,5 +256,186 @@ func TestInlineBotCreateWritesIdentityAndRollsBackConflict(t *testing.T) {
 	accounts, err := st.ListAccounts(ctx, tenant, 100)
 	if err != nil || len(accounts) != 2 { // actor + one Bot account
 		t.Fatalf("accounts after rollback = %d err=%v", len(accounts), err)
+	}
+}
+
+func TestRemoveBuiltinMembershipRequiresGrantable(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Open(ctx, store.Config{
+		Backend: store.BackendSQLite,
+		DSN:     "sqlite:" + filepath.Join(t.TempDir(), "control.db"),
+	})
+	if err != nil {
+		t.Fatalf("open sqlite store: %v", err)
+	}
+	t.Cleanup(st.Close)
+	tenant := uuid.New()
+	if created, err := st.CreateTenantReport(ctx, tenant, "remove-member-"+tenant.String()[:8]); err != nil || !created {
+		t.Fatalf("create tenant: created=%v err=%v", created, err)
+	}
+	if err := accesswire.EnsureBuiltinGroups(ctx, st, tenant); err != nil {
+		t.Fatal(err)
+	}
+	actor, err := st.CreateAccount(ctx, store.AccountRecord{
+		TenantID: tenant, ID: uuid.New(), Username: "admin-" + tenant.String()[:8],
+		DisplayName: "Admin", Kind: "human",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	superGroup := access.BuiltinGroupID(tenant, "super-admin")
+	if _, err := st.AddPermissionGroupMember(ctx, tenant, superGroup, actor.ID, actor.ID); err != nil {
+		t.Fatal(err)
+	}
+	fa := &fakeAccess{principal: access.Principal{TenantID: tenant, AccountID: actor.ID}}
+	api := New(Config{Identity: st, Access: fa, Logger: testLogger()})
+	remove := func() *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodDelete,
+			"/v1/accounts/"+actor.ID.String()+"/groups/"+superGroup.String(), nil)
+		req.Header.Set("X-Tenant-ID", tenant.String())
+		rec := httptest.NewRecorder()
+		api.ServeHTTP(rec, req)
+		return rec
+	}
+	fa.canGrantErr = errors.New("grant exceeds own")
+	denied := remove()
+	if denied.Code != http.StatusForbidden {
+		t.Fatalf("low authority remove status = %d body=%s", denied.Code, denied.Body.String())
+	}
+	var body struct {
+		Code string `json:"code"`
+	}
+	if err := json.Unmarshal(denied.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Code != "grant_exceeds_own" {
+		t.Fatalf("low authority code = %q body=%s", body.Code, denied.Body.String())
+	}
+	fa.canGrantErr = nil
+	allowed := remove()
+	if allowed.Code != http.StatusOK {
+		t.Fatalf("high authority remove status = %d body=%s", allowed.Code, allowed.Body.String())
+	}
+	if held, err := st.PermissionGroupMembership(ctx, tenant, superGroup, actor.ID); err != nil || held {
+		t.Fatalf("membership still held=%v err=%v", held, err)
+	}
+}
+
+func TestAccountCreateConflictNamesUsername(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Open(ctx, store.Config{
+		Backend: store.BackendSQLite,
+		DSN:     "sqlite:" + filepath.Join(t.TempDir(), "control.db"),
+	})
+	if err != nil {
+		t.Fatalf("open sqlite store: %v", err)
+	}
+	t.Cleanup(st.Close)
+	tenant := uuid.New()
+	if created, err := st.CreateTenantReport(ctx, tenant, "account-conflict-"+tenant.String()[:8]); err != nil || !created {
+		t.Fatalf("create tenant: created=%v err=%v", created, err)
+	}
+	actor, err := st.CreateAccount(ctx, store.AccountRecord{
+		TenantID: tenant, ID: uuid.New(), Username: "actor-" + tenant.String()[:8],
+		DisplayName: "Actor", Kind: "human",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fa := &fakeAccess{principal: access.Principal{TenantID: tenant, AccountID: actor.ID}}
+	api := New(Config{Identity: st, Access: fa, Logger: testLogger()})
+	post := func(username string) *httptest.ResponseRecorder {
+		raw, err := json.Marshal(map[string]any{
+			"username": username, "displayName": "Human", "kind": "human", "password": "correct horse battery",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		req := httptest.NewRequest(http.MethodPost, "/v1/accounts", bytes.NewReader(raw))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-Tenant-ID", tenant.String())
+		rec := httptest.NewRecorder()
+		api.ServeHTTP(rec, req)
+		return rec
+	}
+	username := "human-" + tenant.String()[:8]
+	if first := post(username); first.Code != http.StatusCreated {
+		t.Fatalf("create status = %d body=%s", first.Code, first.Body.String())
+	}
+	duplicate := post(username)
+	if duplicate.Code != http.StatusConflict {
+		t.Fatalf("duplicate status = %d body=%s", duplicate.Code, duplicate.Body.String())
+	}
+	var body struct {
+		Code   string `json:"code"`
+		Fields []struct {
+			Field string `json:"field"`
+			Code  string `json:"code"`
+		} `json:"fields"`
+	}
+	if err := json.Unmarshal(duplicate.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Code != "username_taken" || len(body.Fields) != 1 ||
+		body.Fields[0].Field != "username" || body.Fields[0].Code != "username_taken" {
+		t.Fatalf("duplicate body = %s", duplicate.Body.String())
+	}
+}
+
+func TestBuiltinGroupDescriptionsInAPI(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Open(ctx, store.Config{
+		Backend: store.BackendSQLite,
+		DSN:     "sqlite:" + filepath.Join(t.TempDir(), "control.db"),
+	})
+	if err != nil {
+		t.Fatalf("open sqlite store: %v", err)
+	}
+	t.Cleanup(st.Close)
+	tenant := uuid.New()
+	if created, err := st.CreateTenantReport(ctx, tenant, "preset-description-"+tenant.String()[:8]); err != nil || !created {
+		t.Fatalf("create tenant: created=%v err=%v", created, err)
+	}
+	if err := accesswire.EnsureBuiltinGroups(ctx, st, tenant); err != nil {
+		t.Fatal(err)
+	}
+	actor, err := st.CreateAccount(ctx, store.AccountRecord{
+		TenantID: tenant, ID: uuid.New(), Username: "reader-" + tenant.String()[:8],
+		DisplayName: "Reader", Kind: "human",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	api := New(Config{Identity: st, Access: &fakeAccess{
+		principal: access.Principal{TenantID: tenant, AccountID: actor.ID},
+	}, Logger: testLogger()})
+	req := httptest.NewRequest(http.MethodGet, "/v1/permission-groups", nil)
+	req.Header.Set("X-Tenant-ID", tenant.String())
+	rec := httptest.NewRecorder()
+	api.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("list groups status = %d body=%s", rec.Code, rec.Body.String())
+	}
+	var body struct {
+		Groups []struct {
+			Name        string `json:"name"`
+			Description string `json:"description"`
+			Builtin     bool   `json:"builtin"`
+		} `json:"groups"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if len(body.Groups) != len(access.BuiltinGroups()) {
+		t.Fatalf("groups = %d, want %d", len(body.Groups), len(access.BuiltinGroups()))
+	}
+	for _, group := range body.Groups {
+		preset, ok := access.LookupBuiltinGroup(group.Name)
+		if !group.Builtin || !ok {
+			t.Fatalf("group %q builtin=%v ok=%v", group.Name, group.Builtin, ok)
+		}
+		if group.Description == "" || group.Description != preset.Description {
+			t.Fatalf("group %q description = %q, want %q", group.Name, group.Description, preset.Description)
+		}
 	}
 }

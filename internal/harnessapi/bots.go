@@ -325,6 +325,21 @@ func (s *Server) createBot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if inlineIdentity {
+		// The inline branch writes an Account, Role and Profile. `bot.create`
+		// alone is not enough: the caller must also hold the document keys the
+		// three writes need. The legacy profileId path stays bot.create-only.
+		for _, key := range []string{access.KeyAccountManage, access.KeyRoleManage, access.KeyProfileManage} {
+			decision, err := s.cfg.Access.Authorize(r.Context(), principal, key,
+				access.Resource{TenantID: tenantID})
+			if err != nil {
+				writeErr(w, http.StatusInternalServerError, err)
+				return
+			}
+			if decision.Denied() {
+				writeDenied(w, decision)
+				return
+			}
+		}
 		s.createBotWithInlineIdentity(w, r, principal, tenantID, record, body)
 		return
 	}
@@ -440,15 +455,16 @@ func (s *Server) createBotWithInlineIdentity(
 			// The transaction rolled back, so there is no half-created account.
 			// Name the field that actually collided: an existing account means
 			// the username; otherwise the generated Bot handle lost its race.
-			field, message := "username", "username "+username+" is already taken in this tenant"
+			field, code, message := "username", "username_taken",
+				"username "+username+" is already taken in this tenant"
 			if _, lookupErr := s.cfg.Identity.GetAccountByUsername(r.Context(), tenantID, username); lookupErr != nil {
-				field = "botId"
+				field, code = "botId", "bot_id_taken"
 				message = "bot id " + record.ID + " is already taken in this tenant"
 			}
 			writeJSON(w, http.StatusConflict, map[string]any{
-				"error": message, "code": "conflict",
+				"error": message, "code": code,
 				"fields": []botteam.FieldError{{
-					Field: field, Code: "conflict", Message: message,
+					Field: field, Code: code, Message: message,
 				}},
 			})
 			return

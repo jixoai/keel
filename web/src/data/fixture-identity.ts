@@ -939,7 +939,13 @@ export class FixtureIdentity implements IdentityApi {
   async createAccount(input: CreateAccountInput): Promise<AccountView> {
     const username = input.username.trim();
     if (this.accounts.some((row) => row.username.toLowerCase() === username.toLowerCase())) {
-      throw new KeelApiError(409, "这个用户名已被占用，请换一个。", [], undefined, "username_taken");
+      throw new KeelApiError(
+        409,
+        "这个用户名已被占用，请换一个。",
+        [{ field: "username", message: "这个用户名已被占用，请换一个。" }],
+        undefined,
+        "username_taken",
+      );
     }
     const created = account(`account-${username}`, username, input.displayName?.trim() || username, input.kind ?? "human", { createdDaysAgo: 0 });
     created.createdAt = nowIso();
@@ -1002,6 +1008,11 @@ export class FixtureIdentity implements IdentityApi {
   async removeAccountGroup(accountId: string, groupId: string): Promise<void> {
     const group = this.groups.find((row) => row.summary.groupId === groupId);
     if (!group) throw new KeelApiError(404, "没有找到这个权限组。");
+    if (!fixtureCanGrant(group.grants)) {
+      throw new KeelApiError(403, "你没有这个组里每项能力的授予范围。", [], undefined, "missing_grant", {
+        reason: "missing_grant", requiredKey: "account.permission.grant",
+      });
+    }
     group.members = group.members.filter((member) => member.accountId !== accountId);
     group.summary.updatedAt = nowIso();
   }
@@ -1056,6 +1067,11 @@ export class FixtureIdentity implements IdentityApi {
   async removePermissionGroupMember(groupId: string, accountId: string): Promise<void> {
     const group = this.groups.find((row) => row.summary.groupId === groupId);
     if (!group) throw new KeelApiError(404, "没有找到这个权限组。");
+    if (!fixtureCanGrant(group.grants)) {
+      throw new KeelApiError(403, "你没有这个组里每项能力的授予范围。", [], undefined, "missing_grant", {
+        reason: "missing_grant", requiredKey: "account.permission.grant",
+      });
+    }
     group.members = group.members.filter((member) => member.accountId !== accountId);
     group.summary.updatedAt = nowIso();
   }
@@ -1217,12 +1233,21 @@ export class FixtureIdentity implements IdentityApi {
     // Refuse a duplicate name before any account/role/profile row is written:
     // a fixture create must not leave a ghost identity behind.
     if (this.bots.some((entry) => entry.name === input.name && !entry.archived)) {
-      throw new KeelApiError(409, "已经有一个同名 Bot 了，换一个名字。");
+      throw new KeelApiError(409, "已经有一个同名 Bot 了，换一个名字。", [], undefined, "bot_name_taken");
     }
     let profile = this.profiles.find((entry) => entry.profileId === input.profileId);
     if (input.account && input.persona) {
       const username = input.account.username.trim();
       if (!username) throw new KeelApiError(400, "请填写用户名。");
+      if (/\s/.test(username) || Array.from(username).length > 128) {
+        throw new KeelApiError(
+          400,
+          "用户名不能包含空白字符，且不超过 128 个字符。",
+          [{ field: "username", message: "用户名不能包含空白字符，且不超过 128 个字符。" }],
+          undefined,
+          "invalid_username",
+        );
+      }
       if (this.accounts.some((row) => row.username.toLowerCase() === username.toLowerCase())) {
         throw new KeelApiError(409, "这个用户名已被占用，请换一个。", [], undefined, "username_taken");
       }

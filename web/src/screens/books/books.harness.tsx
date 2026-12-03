@@ -101,8 +101,14 @@ const apiFor = (name: string): IdentityApi => ({
     if (name === "empty") return pageOf([]);
     return pageOf([account("lina", "李娜"), account("chenmo", "陈墨")]);
   },
-  async createAccount() {
-    if (name === "create-pending") return new Promise<AccountView>(() => {});
+  async createAccount(input) {
+    if (name === "create-pending") {
+      // Let the test observe the busy face, then settle so the success face
+      // proves it describes the submitted values, not a re-read signal. Long
+      // enough for the TUI's synchronous assertions not to race the resolution.
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      return account(input.username, input.displayName || input.username);
+    }
     return account("pending", "Pending");
   },
   async getAccount(accountId: string) {
