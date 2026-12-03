@@ -75,10 +75,11 @@ migration or schema ownership; CA/USB browser support.
 
 ### Modified Capabilities
 
-- `plugin-system`: the lifecycle/uninstall rule gains the pack-owned refusal. The removed
-  `provides.agents`/`provides.agent_teams` fields were never in the plugin-system behavior
-  contract and had no runtime consumer; the pack capability owns identity templates. The
-  precise delta is in `specs/plugin-system/spec.md`.
+- `plugin-system`: adds a pack-owned plugin lifecycle requirement with the `pack_owned`
+  uninstall refusal and degradation on disable. Trigger registration is not touched by this
+  change; the durable-triggers change owns that replacement. The removed `provides.agents`/`provides.agent_teams` fields were never in
+  the plugin-system behavior contract and had no runtime consumer; the pack capability
+  owns identity templates. The precise delta is in `specs/plugin-system/spec.md`.
 
 ## Impact
 

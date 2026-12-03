@@ -27,9 +27,18 @@ edge-bypass route evaluated before `machinePrincipal`, in the same shape as
 `/v1/board/sync/bridge`; the handler compares the per-process secret in constant time, then
 verifies the envelope signature, expiry and nonce, and binds tenant/Bot/account/session/
 tool-call id from the verified envelope. There is no anonymous access, no human session, no
-bot-key substitute and no CSRF on this route. The journal read route is
-`GET /v1/browser-port/v1/journal/{journalId}` and uses the same edge-bypass secret plus the
-same trusted caller binding.
+bot-key substitute and no CSRF on this route. A lease-scoped evidence read route is
+`GET /v1/browser-port/v1/leases/{leaseId}/evidence/{ref}`; it uses the same edge-bypass
+secret and envelope binding and returns `not_found` after release or restart. The caller
+journal read route is `GET /v1/browser-port/v1/journal/{journalId}` with the same
+edge-bypass secret and trusted caller binding. Operators read the journal through the host
+admin surface (`GET /v1/admin/browser-port/journal/{journalId}`), not through the sidecar
+secret.
+
+The wire JSON and the in-process `Args` carry the same flat fields: `selector`/`url`/`text`
+for `waitFor`, `timeoutMs` for the deadline, and `authMethod` for the login flow. v1 has no
+`viewport` or `visible` field. The wire handler validates the JSON and maps it directly to
+`Args`; there is no second shape.
 
 The calling plugin resolves opaque refs from the trusted principal and its own domain
 store, then calls the port. A host-side lease registry keys every lease by `(tenant,
@@ -52,7 +61,7 @@ MUST NOT read identity from model arguments.
   "profileRef": "lens-profile:...",
   "deadlineMs": 30000,
   "invocation": { "keel.invocation": { "…": "the envelope received in tool-call _meta" } },
-  "args": { "url": "https://example.test/", "viewport": {"width":1280,"height":800} }
+  "args": { "url": "https://example.test/" }
 }
 ```
 
@@ -123,7 +132,7 @@ Command argument shapes (closed; unknown arguments are `invalid_request`):
 
 | Command | `args` | Result additions |
 |---|---|---|
-| `open` | `url`, optional `viewport{width,height}`, optional `visible` | `lease`, page `url`/`title` in evidence |
+| `open` | `url`, optional `authMethod` | `lease`, page `url`/`title` in evidence |
 | `read` | optional `selector`, `format: text\|html` | bounded inline body + `htmlRef`/`textRef` |
 | `snapshot` | none | accessibility/DOM summary in `text` + `textRef` |
 | `click` | `selector` or `ref` | evidence |
@@ -148,8 +157,8 @@ observation time, not the request time.
 ## 3. Identity and isolation
 
 - Tenant, Bot, account, session and tool-call id come only from the verified invocation
-  envelope or the authenticated service principal. Without a verified identity, a command
-  fails closed with `adapter_unavailable`/`policy_denied`; there is no args-only fallback.
+  envelope. All five are mandatory. Without a verified envelope a command fails closed with
+  `adapter_unavailable`/`policy_denied`; there is no args-only fallback.
 - `accountRef` and `profileRef` are opaque strings. The caller derives them from the
   trusted principal and its domain store; they are not model-visible tool arguments. The
   lease registry rejects the same `profileRef` under a different tenant or account, and
@@ -244,10 +253,6 @@ enforced by this contract.
 - **Mock adapter** (this change): in-process, deterministic, scripted pages and human
   states. It implements every command and every typed outcome, needs no browser binary and
   is the conformance reference for Lens development.
-- **Mock HTTP server** (this change): serves the same v1 wire contract on a loopback port
-  with a fixed service secret and scripted responses, so Lens (a separate process) can
-  develop without Keel's full assembly. It is development-only and refuses non-loopback
-  binds.
 - **BU adapter** (follow-up): implements the same contract over the existing loopback Omni
   bridge. It maps Omni commands internally; the contract, evidence and audit never expose
   Omni names. It reuses the archived `plugin-trusted-context` envelope; that contract has
