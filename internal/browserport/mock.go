@@ -284,6 +284,9 @@ func defaultMockPages() []MockPage {
 			Title: "Callback",
 			HTML: `<html><head><title>Callback</title></head><body>` +
 				`<p>Callback complete</p>` +
+				`<p>Authorization: Basic dXNlcjpwYXNz</p>` +
+				`<p>X-Api-Key: key-4</p>` +
+				`<p>Cookie: sessionid=session-abc123</p>` +
 				`<input type="hidden" name="csrf_token" value="csrf-abc123">` +
 				`<a id="home" href="/home">Home</a></body></html>`,
 			Text:     "Callback complete\nCookie: sessionid=session-abc123\nAuthorization: Bearer tok-live-abc123",
