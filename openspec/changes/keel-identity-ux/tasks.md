@@ -198,14 +198,19 @@
       - `nsh test --target tui src/data/bots.test.ts` 3/3.
       - `go test -tags sqlite ./internal/store ./internal/access
         ./internal/harnessapi` green.
-- [x] 6.6 Screenshots: refreshed the two 390px proof shots from a packaged web
-      build on the fixture transport:
-      `openspec/changes/keel-identity-ux/evidence/screens/id-04-bot-detail-after-create-1440.png`
-      shows the new Bot detail open after creation (the old bug stayed on the
-      index), `.../id-36-group-super-admin-members-390.png` shows the full
-      grant⊆own refusal, and
-      `openspec/changes/archive/2026-12-03-keel-account-api-keys/evidence/screens/ak-09-service-keys-panel-390.png`
-      shows the full disable-impact sentence wrapped instead of clipped.
+- [x] 6.6 Screenshots: `web/scripts/identity-evidence.mjs` regenerates the full
+      identity evidence set from a packaged web build on the fixture transport
+      (41 shots / 17 steps, 0 failed checks, 0 errors; report at
+      `openspec/changes/keel-identity-ux/evidence/index.html`), including
+      `.../screens/id-04-bot-detail-after-create-1440.png` (the new Bot detail
+      opens after creation instead of staying on the index),
+      `.../id-36-group-super-admin-members-390.png` (full grant⊆own refusal) and
+      English locale checks on the identity/accounts/groups surfaces. The 390
+      disable-impact wrap remains covered by
+      `openspec/changes/archive/2026-12-03-keel-account-api-keys/evidence/screens/ak-09-service-keys-panel-390.png`.
+      Remaining P2: the service-key loading/empty/error/permission states cannot
+      be injected by the current fixture, so only their implemented code paths
+      are reviewed, not screenshotted.
 
 ## 7. Deliberately deferred / blocked
 
