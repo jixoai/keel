@@ -331,7 +331,8 @@ the placement model: `groups`, `session_placement`, `placement_sequence`,
 `run_duration_samples`, `trigger_state`, and the `runs.group_id`/`runs.memory_bytes`
 columns with their active/queued indexes; v11-v12 add the identity/auth tables and
 durable bash jobs; v13 adds the stored model-settings override/history, encrypted
-tenant secrets, MCP OAuth credentials/pending browser steps and MCP app contexts.
+tenant secrets, MCP OAuth credentials/pending browser steps and MCP app contexts;
+v14 adds account-level service API keys; v15 adds durable plugin action tasks.
 Control schema v4 adds the tenant-scoped plugin inventory (`plugins`) and lifecycle
 audit (`plugin_audit`). The number is branch-local: integration renumbers a
 migration if another change claims the same version.
@@ -493,36 +494,35 @@ unconditionally. `TestLiteServePluginLifecycleSQLiteE2E` drives the product rout
 restarts the process on the same project, and re-reads the disabled state and audit
 row.
 
-### Durable plugin-action boundary (storage-dialects 4.1 → keel-plugin-runtime)
+### Durable plugin action tasks (tenant schema v15)
 
-The 4.1 contract asks for every mutating static-plugin action to be a database
-task with state/lease/idempotency and explicit unknown-outcome semantics. This
-change deliberately does **not** claim that contract; ownership moved to
-`openspec/changes/keel-plugin-runtime/` on 2026-12-01, where the table,
-dispatcher, reclaimer and verification live. The concrete state at handoff is:
+Tenant schema v15 (appended; v1-v14 untouched) adds `plugin_action_tasks`: the
+durable envelope for one mutating static-process-plugin call. The columns mirror
+PostgreSQL's table one-for-one — TEXT UUIDs/JSON, INTEGER Unix microseconds, and
+the unique `(tenant_id, plugin_id, method, idempotency_key)` that makes enqueue
+idempotent. A different payload under the same key stores both fingerprints and
+is refused with the typed conflict; the row is never overwritten. The claim
+index leads with `(tenant_id, state, created_at, id)`; the lease index covers
+expired `running` rows for the startup reclaimer.
 
-- The product plugin path (`harnessext.Manager`) performs lifecycle actions
-  (install/enable/disable/uninstall/update) synchronously. Their durable facts are
-  the inventory row, the durable approval decision (install/enable/update) and the
-  append-only audit row; a process death mid-action leaves the pre- or post-row and
-  the boot reconcile repairs staged package directories. There is no task row with
-  `pending/leased/running/succeeded/failed/unknown/cancelled` states, no lease
-  owner/expiry, and no host-side idempotency key for these actions.
-- The process-plugin protocol (`internal/pluginhost`) does define per-call
-  idempotency keys, a plugin-owned durable `IdempotencyStore`, `ErrOutcomeUnknown`
-  and `Resolve(method, key)`. It is not wired into `cmd/keel` or `cmd/runtime`:
-  neither command constructs `pluginregistry`/`pluginhost`, so there is no product
-  path that dispatches a static process-plugin action today.
-- Therefore no plugin-action task table is added to the SQLite schema. Adding one
-  without a dispatcher/reclaimer would be an unused state machine and would claim a
-  recovery behavior nothing exercises. The layout constraint is already satisfied
-  for the future work: a durable action row belongs in the tenant file, next to the
-  session/event/task rows it must be atomic with, and no external service writes
-  the primary SQLite file.
+The single-winner claim is one `BEGIN IMMEDIATE` transaction on the owning
+tenant file: SQLite's writer lock serializes claims across processes, and the
+in-process per-file write coordinator serializes them inside this process. A
+lost race returns no task; a task is never handed to a second owner. Lease
+renewal, settlement and the `unknown` transitions use the same write slot, so a
+stale owner's settle is refused by the `state`/`lease_owner`/`lease_expires_at`
+predicate. The dispatcher and reclaimer live in `internal/pluginaction`; the
+store adapter is `internal/pluginaction/storeadapter`. There is no in-memory
+fallback: a build without the SQLite adapter cannot open the backend, and the
+product graph never wires a process-local queue.
 
-`keel-plugin-runtime` tasks 1.x assemble static process plugins, and tasks 2.x
-own the durable action table, dispatcher and reclaimer. Neither is implemented
-here.
+Expired `running` rows become `unknown` (never directly `pending`) and retain
+`previous_owner` for audit. `Resolve` consults the plugin-owned idempotency
+record on the *same task id key the dispatcher used*: a stored outcome settles
+the row; no record returns a retry-safe task to `pending` only while the attempt
+budget allows, otherwise the row fails with `attempts_exhausted` or
+`outcome_unknown`. PostgreSQL uses `FOR UPDATE SKIP LOCKED` for the same
+transitions. `docs/PLUGINS.md` is the operator contract.
 
 ## Handoff audit
 
@@ -850,6 +850,7 @@ the durable audit row, restart and re-read the disabled state).
 | handoff audit, notifications, approvals | yes | yes (control/tenant files) |
 | identity/accounts/bots/roles/grants/auth sessions | yes | yes (tenant file) |
 | plugin platform state/config/dependency | yes | yes (tenant file v4) |
+| durable plugin action tasks | yes | yes (tenant file v15; `BEGIN IMMEDIATE` claim) |
 | plugin inventory + lifecycle audit | yes | yes (control file v4) |
 | stored model settings + history | yes | yes (tenant file v13) |
 | encrypted tenant secrets | yes | yes (tenant file v13; `KEEL_SECRET_KEY`) |

@@ -56,6 +56,7 @@ import (
 	"github.com/jixoai/keel/internal/notify"
 	"github.com/jixoai/keel/internal/placement"
 	placementwiring "github.com/jixoai/keel/internal/placement/wiring"
+	"github.com/jixoai/keel/internal/pluginassembly"
 	"github.com/jixoai/keel/internal/plugincontext"
 	"github.com/jixoai/keel/internal/pluginpkg"
 	"github.com/jixoai/keel/internal/pluginpkg/builtin"
@@ -141,9 +142,20 @@ type serveOptions struct {
 	// net.Listen on Addr, so a caller can learn the real port without a
 	// bind-close-rebind race. The server still owns and closes it.
 	Listener net.Listener
-	// Plugins is the static plugin list from the layered config. This build
-	// rejects any enabled plugin because static plugin wiring is not present.
+	// Plugins is the static plugin list from the layered config. Enabled
+	// process plugins (an executable + declared capabilities) are assembled at
+	// startup; an enabled entry without an executable is refused.
 	Plugins []deploymentconfig.PluginConfig
+	// PluginsStateDir is the stable runtime directory for process-plugin
+	// sockets/tokens/locks. Empty resolves KEEL_PLUGIN_STATE_DIR, then
+	// $KEEL_HOME/plugin-state, then ~/.keel/plugin-state.
+	PluginsStateDir string
+	// StaticPlugins is the started process-plugin assembly (runtime wiring set
+	// by runServe; nil when no process plugin is configured).
+	StaticPlugins *pluginassembly.Assembly
+	// PluginActions is the tenant-bound durable action service (runtime wiring
+	// set by runServe). Nil answers 503 on the action routes.
+	PluginActions harnessapi.PluginActionService
 	// OnReady is called once the project listener is bound and serving. A
 	// daemon reports the project Running only after this callback.
 	OnReady func()
@@ -394,20 +406,27 @@ func ensureBuiltinGroupsSerialized(ctx context.Context, st *store.Store, tenantI
 }
 
 // rejectUnimplementedServeConfig fails closed for layered config this build
-// cannot honor. Core, identity, placement, board and superagent are assembled
-// by this graph, and project roots feed read-only skill discovery; static
-// plugins and the MCP token consumer are wired by the next slice.
+// cannot honor. Core, identity, placement, board, superagent and static
+// process plugins are assembled by this graph; project roots feed read-only
+// skill discovery. An enabled plugin declaration without a process executable
+// (a compiled-in/inproc entry) is not served through [[plugins]].
 func rejectUnimplementedServeConfig(opts serveOptions) error {
 	var enabled []string
 	for _, plugin := range opts.Plugins {
-		if plugin.Enabled {
+		if !plugin.Enabled {
+			continue
+		}
+		// A process plugin needs an executable. An enabled inproc declaration is
+		// either the historical compiled-in entry this build does not serve
+		// through [[plugins]] or a misconfiguration; both fail deterministically.
+		if strings.TrimSpace(plugin.Executable) == "" {
 			enabled = append(enabled, "plugins["+plugin.ID+"]")
 		}
 	}
 	if len(enabled) == 0 {
 		return nil
 	}
-	return fmt.Errorf("%w: %s; plugin/root wiring lands with the next slice",
+	return fmt.Errorf("%w: %s; an enabled plugin needs a process executable (inproc plugins are compiled in)",
 		ErrNotImplementedInBuild, strings.Join(enabled, ", "))
 }
 
@@ -610,6 +629,19 @@ func runServe(parent context.Context, opts serveOptions) error {
 	// failure is fatal, so the product never runs with a half-seeded preset.
 	if err := ensureBuiltinGroupsSerialized(ctx, st, opts.TenantID); err != nil {
 		return fmt.Errorf("seed built-in permission groups: %w", err)
+	}
+
+	// Static process plugins are configured, not discovered. The action runtime
+	// starts after the serving tenant exists (recovery opens the tenant file).
+	// The closer runs after the dispatcher has drained.
+	staticPlugins, pluginActions, stopStaticPlugins, err := startStaticPluginAssembly(ctx, st, opts, log)
+	if err != nil {
+		return err
+	}
+	opts.StaticPlugins = staticPlugins
+	opts.PluginActions = pluginActions
+	if stopStaticPlugins != nil {
+		closers = append(closers, stopStaticPlugins)
 	}
 
 	// The file plugin's byte layer and its per-session execution space are built
@@ -2241,6 +2273,16 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 		// plugin UIs receive the host theme tokens with their state.
 		PluginAuditWriter: pluginAudit,
 		PluginTools:       &pluginToolBridge{index: toolIndex, manager: manager},
+		// Static process plugins and the durable action envelope (change
+		// keel-plugin-runtime). Both are nil when the deployment declares no
+		// process plugin; the routes then answer 503.
+		PluginActions: opts.PluginActions,
+		StaticPlugins: func() []pluginassembly.Status {
+			if opts.StaticPlugins == nil {
+				return nil
+			}
+			return opts.StaticPlugins.Statuses()
+		},
 		// Telemetry status and the enable question read the process hub and the
 		// tenant section; the question re-reads the stored document so it shows
 		// what the next enable will actually apply.

@@ -43,7 +43,7 @@ var requiredTables = []string{
 	"tasks", "blobs", "blob_chunks", "blob_refs", "runs",
 	"usage_ledger", "mcp_oauth_pending", "mcp_oauth_credentials",
 	"runtime_instances", "handoffs",
-	"plugin_state", "plugin_config", "plugin_dependency",
+	"plugin_state", "plugin_config", "plugin_dependency", "plugin_action_tasks",
 }
 
 // CheckReady verifies that the selected backend is reachable and the runtime

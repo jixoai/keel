@@ -257,8 +257,8 @@ id = "local-one"
 	if len(project.Config.Plugins) != 1 || project.Config.Plugins[0].ID != "local-one" {
 		t.Fatalf("plugins = %+v, want exactly the local list", project.Config.Plugins)
 	}
-	if project.Config.Plugins[0].Runtime != PluginInProc || !project.Config.Plugins[0].Enabled {
-		t.Fatalf("plugin defaults = %+v, want inproc enabled", project.Config.Plugins[0])
+	if project.Config.Plugins[0].Runtime != "" || !project.Config.Plugins[0].Enabled {
+		t.Fatalf("plugin defaults = %+v, want runtime inferred at assembly and enabled", project.Config.Plugins[0])
 	}
 	if source, _ := project.Evidence.Source("plugins"); source.Layer != LayerLocal {
 		t.Fatalf("plugins source = %+v, want local", source)
@@ -1191,6 +1191,9 @@ project = "./mcp.project.json"
 [[plugins]]
 id = "keel.board"
 runtime = "process"
+version = "1.0.0"
+executable = "/opt/keel/keel-board"
+capabilities = ["board"]
 enabled = true
 
 [[plugins]]
@@ -1627,6 +1630,109 @@ func TestProjectProductValidation(t *testing.T) {
 			writeConfig(t, filepath.Join(root, ProjectFileName), "version = 1\n"+body)
 			if _, err := projectConfig(t, global, root, nil); err == nil {
 				t.Fatal("invalid product config was accepted")
+			}
+		})
+	}
+}
+
+func TestProcessPluginConfigRoundTrip(t *testing.T) {
+	global := globalFor(t, t.TempDir(), "version = 1\n")
+	root := t.TempDir()
+	writeConfig(t, filepath.Join(root, ProjectFileName), `
+version = 1
+
+[[plugins]]
+id = "com.example.search"
+version = "1.4.0"
+executable = "./bin/keel-search"
+capabilities = ["search.query", "search.index"]
+args = ["--mode", "serve"]
+data_namespace = "com.example.search"
+env = { LOG_LEVEL = "info", REGION = "eu" }
+`)
+	project, err := projectConfig(t, global, root, nil)
+	if err != nil {
+		t.Fatalf("LoadProject: %v", err)
+	}
+	if len(project.Config.Plugins) != 1 {
+		t.Fatalf("plugins = %+v", project.Config.Plugins)
+	}
+	plugin := project.Config.Plugins[0]
+	if plugin.ID != "com.example.search" || plugin.Version != "1.4.0" || !plugin.Enabled {
+		t.Fatalf("plugin = %+v", plugin)
+	}
+	// Runtime may be omitted for a process plugin; the assembly infers it from
+	// the executable. The path is resolved against the declaring file.
+	if plugin.Runtime != "" {
+		t.Fatalf("runtime = %q, want omitted", plugin.Runtime)
+	}
+	if plugin.Executable != filepath.Join(root, "bin", "keel-search") {
+		t.Fatalf("executable = %q, want the absolute path beside keel.toml", plugin.Executable)
+	}
+	if len(plugin.Capabilities) != 2 || plugin.Capabilities[1] != "search.index" {
+		t.Fatalf("capabilities = %+v", plugin.Capabilities)
+	}
+	if len(plugin.Args) != 2 || plugin.Args[0] != "--mode" {
+		t.Fatalf("args = %+v", plugin.Args)
+	}
+	if plugin.DataNamespace != "com.example.search" || plugin.Env["LOG_LEVEL"] != "info" {
+		t.Fatalf("namespace/env = %q %+v", plugin.DataNamespace, plugin.Env)
+	}
+}
+
+func TestProcessPluginConfigRefusals(t *testing.T) {
+	cases := []struct {
+		name string
+		body string
+		want string
+	}{
+		{
+			name: "process without executable",
+			body: "version = 1\n[[plugins]]\nid = \"p\"\nruntime = \"process\"\nversion = \"1.0.0\"\ncapabilities = [\"c\"]\n",
+			want: "executable",
+		},
+		{
+			name: "inproc with executable",
+			body: "version = 1\n[[plugins]]\nid = \"p\"\nruntime = \"inproc\"\nexecutable = \"/bin/p\"\n",
+			want: "inproc",
+		},
+		{
+			name: "process without version",
+			body: "version = 1\n[[plugins]]\nid = \"p\"\nexecutable = \"/bin/p\"\ncapabilities = [\"c\"]\n",
+			want: "version",
+		},
+		{
+			name: "process without capabilities",
+			body: "version = 1\n[[plugins]]\nid = \"p\"\nexecutable = \"/bin/p\"\nversion = \"1.0.0\"\n",
+			want: "capabilities",
+		},
+		{
+			name: "args without executable",
+			body: "version = 1\n[[plugins]]\nid = \"p\"\nargs = [\"--x\"]\n",
+			want: "args",
+		},
+		{
+			name: "bad env name",
+			body: "version = 1\n[[plugins]]\nid = \"p\"\nexecutable = \"/bin/p\"\nversion = \"1.0.0\"\ncapabilities = [\"c\"]\nenv = { \"BAD-NAME\" = \"x\" }\n",
+			want: "environment name",
+		},
+		{
+			name: "unknown plugin key",
+			body: "version = 1\n[[plugins]]\nid = \"p\"\nexecutable = \"/bin/p\"\nversion = \"1.0.0\"\ncapabilities = [\"c\"]\nloader = \"so\"\n",
+			want: "unknown",
+		},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			global := globalFor(t, t.TempDir(), "version = 1\n")
+			root := t.TempDir()
+			writeConfig(t, filepath.Join(root, ProjectFileName), test.body)
+			_, err := projectConfig(t, global, root, nil)
+			if err == nil {
+				t.Fatal("invalid plugin config was accepted")
+			}
+			if !strings.Contains(err.Error(), test.want) {
+				t.Fatalf("error = %v, want it to mention %q", err, test.want)
 			}
 		})
 	}

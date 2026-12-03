@@ -83,7 +83,7 @@ var controlSpec = schemaSpec{
 var tenantSpec = schemaSpec{
 	name:          "tenant",
 	applicationID: 0x4B454C54, // "KELT"
-	version:       14,
+	version:       15,
 	tenantGuard:   true,
 	migrations: []migration{
 		{version: 1, statements: tenantSchemaV1},
@@ -100,6 +100,7 @@ var tenantSpec = schemaSpec{
 		{version: 12, statements: tenantSchemaV12},
 		{version: 13, statements: tenantSchemaV13},
 		{version: 14, statements: tenantSchemaV14},
+		{version: 15, statements: tenantSchemaV15},
 	},
 	requiredTables: []string{
 		"schema_migrations",
@@ -121,6 +122,7 @@ var tenantSpec = schemaSpec{
 		"plugin_state",
 		"plugin_config",
 		"plugin_dependency",
+		"plugin_action_tasks",
 		"file_manifest",
 		"session_snapshot",
 		"approval_provenance",
@@ -1533,4 +1535,48 @@ var tenantSchemaV14 = []string{
 
 	`CREATE INDEX account_api_keys_by_account
 		ON account_api_keys (tenant_id, account_id, created_at DESC)`,
+}
+
+// tenantSchemaV15 adds the durable plugin action task table (change
+// keel-plugin-runtime, capability plugin-action-tasks). It mirrors
+// PostgreSQL's plugin_action_tasks one-for-one: TEXT UUIDs/JSON, INTEGER Unix
+// microseconds, tenant_id first in the primary key and every index, and the
+// unique (tenant, plugin, method, idempotency_key) key that makes enqueue
+// idempotent. The claim index orders pending rows; the lease index lets the
+// reclaimer find expired running rows.
+//
+// This is an append-only migration: v1-v14 are untouched.
+var tenantSchemaV15 = []string{
+	`CREATE TABLE plugin_action_tasks (
+		id              TEXT PRIMARY KEY NOT NULL,
+		tenant_id       TEXT NOT NULL,
+		plugin_id       TEXT NOT NULL,
+		method          TEXT NOT NULL,
+		capability      TEXT NOT NULL DEFAULT '',
+		idempotency_key TEXT NOT NULL,
+		payload         TEXT NOT NULL DEFAULT '{}',
+		payload_sha256  TEXT NOT NULL,
+		retry_safe      INTEGER NOT NULL DEFAULT 0 CHECK (retry_safe IN (0, 1)),
+		state           TEXT NOT NULL DEFAULT 'pending'
+		                CHECK (state IN ('pending', 'running', 'succeeded', 'failed', 'unknown')),
+		attempts        INTEGER NOT NULL DEFAULT 0,
+		lease_owner     TEXT,
+		lease_expires_at INTEGER,
+		result          TEXT,
+		error_code      TEXT NOT NULL DEFAULT '',
+		error_message   TEXT NOT NULL DEFAULT '',
+		previous_owner  TEXT NOT NULL DEFAULT '',
+		created_at      INTEGER NOT NULL,
+		updated_at      INTEGER NOT NULL,
+		settled_at      INTEGER
+	)`,
+
+	`CREATE UNIQUE INDEX plugin_action_tasks_idempotency
+		ON plugin_action_tasks (tenant_id, plugin_id, method, idempotency_key)`,
+
+	`CREATE INDEX plugin_action_tasks_claim
+		ON plugin_action_tasks (tenant_id, state, created_at, id)`,
+
+	`CREATE INDEX plugin_action_tasks_lease
+		ON plugin_action_tasks (tenant_id, state, lease_expires_at)`,
 }

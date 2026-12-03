@@ -277,10 +277,33 @@ type MCPConfig struct {
 
 // PluginConfig is one [[plugins]] entry. Plugins are static: adding or
 // removing one requires a kernel rebuild/restart.
+//
+// A process plugin is declared by Version, an absolute (or config-relative,
+// resolved at load) Executable and its Capabilities. Runtime may be omitted:
+// an entry with an executable is a process plugin, one without is the
+// compiled-in inproc plugin the historical config named. There is no PATH
+// lookup and no runtime code loading; the executable must be a real file and a
+// shared library is refused by the assembly.
 type PluginConfig struct {
 	ID      string
 	Runtime PluginRuntime
 	Enabled bool
+	// Version is the exact plugin version the process handshake must report.
+	Version string
+	// Executable is the process-plugin binary. A relative value is resolved
+	// against the file that declared it and frozen as an absolute path.
+	Executable string
+	// Capabilities are the service names the plugin exposes. The handshake
+	// must report exactly this set.
+	Capabilities []string
+	// Args are passed to Executable verbatim.
+	Args []string
+	// Env is appended to the child's minimal environment. It cannot override
+	// the KEEL_PLUGIN_* variables the supervisor sets.
+	Env map[string]string
+	// DataNamespace is the plugin's data namespace, passed to the child as
+	// KEEL_PLUGIN_DATA_NAMESPACE. Empty uses the plugin ID.
+	DataNamespace string
 }
 
 // Source records which layer declared a key.

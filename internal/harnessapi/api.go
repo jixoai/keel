@@ -43,6 +43,7 @@ import (
 	"github.com/jixoai/keel/internal/harnessext"
 	"github.com/jixoai/keel/internal/logsafe"
 	"github.com/jixoai/keel/internal/notify"
+	"github.com/jixoai/keel/internal/pluginassembly"
 	"github.com/jixoai/keel/internal/routemux"
 	"github.com/jixoai/keel/internal/store"
 	"github.com/jixoai/keel/internal/tasklog"
@@ -136,6 +137,15 @@ type Config struct {
 	// PluginTools is the plugin UI bridge's tool invocation seam: calling a tool
 	// the plugin declared. Nil answers 501 on bridge calls.
 	PluginTools PluginToolInvoker
+	// PluginActions is the durable action task surface (enqueue/status/resolve)
+	// for static process plugins. Nil answers 503 on the action routes and
+	// reports plugins.actions=false.
+	PluginActions PluginActionService
+	// StaticPlugins reports the configured process-plugin assembly (readiness,
+	// supervisor state and declared capabilities). Nil omits the block from
+	// GET /v1/plugins and reports plugins.static=false. Capabilities of a
+	// non-ready plugin are reported but never advertised as available.
+	StaticPlugins func() []pluginassembly.Status
 	// Telemetry is the process-level PI telemetry hub behind
 	// GET /v1/telemetry/status. Nil answers 503 and reports the capability false.
 	Telemetry *telemetry.Hub
@@ -671,8 +681,12 @@ func (s *Server) capabilities(w http.ResponseWriter, _ *http.Request) {
 		// control. plugins.bridge is the plugin-UI capability channel.
 		"plugins.approvals": s.cfg.PluginManager != nil && s.cfg.Decisions != nil,
 		"plugins.bridge":    s.cfg.PluginManager != nil,
-		"telemetry.status":  s.cfg.Telemetry != nil,
-		"triggers":          s.cfg.Triggers != nil,
+		// plugins.static is the process-plugin assembly (configuration-derived,
+		// no dynamic loading); plugins.actions is the durable task envelope.
+		"plugins.static":   s.cfg.StaticPlugins != nil,
+		"plugins.actions":  s.cfg.PluginActions != nil,
+		"telemetry.status": s.cfg.Telemetry != nil,
+		"triggers":         s.cfg.Triggers != nil,
 		// triggers.catchup is separate from triggers: the engine can fire
 		// without a durable cursor, but a restart then has no replay. Clients
 		// that show a catch-up affordance must check this flag.

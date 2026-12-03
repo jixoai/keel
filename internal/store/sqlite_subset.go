@@ -89,6 +89,21 @@ type sqliteSubset interface {
 	replaceTaskSessionProjection(context.Context, uuid.UUID, uuid.UUID, []TaskCardRow, []TaskEventRow) error
 	countTaskEvents(context.Context, uuid.UUID, uuid.UUID) (int, error)
 
+	// Durable plugin action tasks (sqlite_plugin_actions.go, tenant schema v15).
+	enqueuePluginAction(context.Context, PluginActionTaskRow) (PluginActionTaskRow, bool, error)
+	getPluginAction(context.Context, uuid.UUID, uuid.UUID) (PluginActionTaskRow, error)
+	claimPluginAction(context.Context, uuid.UUID, string, time.Duration) (PluginActionTaskRow, bool, error)
+	renewPluginAction(context.Context, uuid.UUID, uuid.UUID, string, time.Duration) (bool, error)
+	settlePluginAction(context.Context, uuid.UUID, uuid.UUID, string, string, json.RawMessage, string, string) (bool, error)
+	markPluginActionUnknown(context.Context, uuid.UUID, uuid.UUID, string, string) (bool, error)
+	retryPluginAction(context.Context, uuid.UUID, uuid.UUID, string, int) (PluginActionTaskRow, error)
+	requeueUnknownPluginAction(context.Context, uuid.UUID, uuid.UUID, int) (PluginActionTaskRow, error)
+	resolvePluginAction(context.Context, uuid.UUID, uuid.UUID, string, json.RawMessage, string, string) (PluginActionTaskRow, error)
+	failPluginAction(context.Context, uuid.UUID, uuid.UUID, string, string) (PluginActionTaskRow, error)
+	expirePluginActionLeases(context.Context, uuid.UUID, time.Time) ([]PluginActionTaskRow, error)
+	listPluginActionsByState(context.Context, uuid.UUID, string, int) ([]PluginActionTaskRow, error)
+	listPluginActions(context.Context, uuid.UUID, int) ([]PluginActionTaskRow, error)
+
 	// Blob store and byte usage (sqlite_blobs.go). addRef stays tenant-scoped;
 	// casBlobExists, pendingThumbnails and releaseExpired are operator scans
 	// over initialized tenant files because their PostgreSQL SQL is global.

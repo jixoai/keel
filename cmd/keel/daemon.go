@@ -326,6 +326,9 @@ func preflightProjectOptions(opts serveOptions) error {
 	if err := rejectUnimplementedServeConfig(opts); err != nil {
 		return err
 	}
+	if err := validateStaticPluginConfig(opts); err != nil {
+		return fmt.Errorf("%w: static plugin: %v", errDeterministicProject, err)
+	}
 	if strings.TrimSpace(opts.DSN) == "" {
 		return fmt.Errorf("%w: storage is not configured", errDeterministicProject)
 	}

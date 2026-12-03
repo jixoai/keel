@@ -32,6 +32,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jixoai/keel/internal/harnessext"
+	"github.com/jixoai/keel/internal/pluginassembly"
 	"github.com/jixoai/keel/internal/pluginpkg"
 	"github.com/jixoai/keel/internal/store"
 )
@@ -82,6 +83,7 @@ func (s *Server) pluginRoutes() {
 	s.mux.HandleFunc("POST /v1/plugins/{id}/update", s.updatePlugin)
 	s.pluginApprovalRoutes()
 	s.pluginBridgeRoutes()
+	s.pluginActionRoutes()
 }
 
 // pluginInventoryResponse is the GET /v1/plugins body.
@@ -100,8 +102,12 @@ type pluginInventoryResponse struct {
 	Hooks     harnessext.StatsSummary    `json:"hooks"`
 	HookStats []harnessext.HookStat      `json:"hookStats,omitempty"`
 	Triggers  []harnessext.TriggerStatus `json:"triggers,omitempty"`
-	Lifecycle string                     `json:"lifecycle"`
-	Limits    map[string]int             `json:"limits,omitempty"`
+	// Static is the configured process-plugin assembly. A plugin that is
+	// stopped, restarting or handshake-failed is present here with ready=false;
+	// its capabilities are declaration, not availability.
+	Static    []pluginassembly.Status `json:"static,omitempty"`
+	Lifecycle string                  `json:"lifecycle"`
+	Limits    map[string]int          `json:"limits,omitempty"`
 }
 
 // pluginsInventory implements GET /v1/plugins. Without a manager it answers the
@@ -140,6 +146,7 @@ func (s *Server) pluginsInventory(w http.ResponseWriter, r *http.Request) {
 	if s.cfg.Hooks != nil {
 		body.HookStats = s.cfg.Hooks.Stats()
 	}
+	body.Static = s.staticPluginStatuses()
 	if body.Plugins == nil {
 		body.Plugins = []harnessext.PluginView{}
 	}

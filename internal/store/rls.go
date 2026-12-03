@@ -118,6 +118,9 @@ var rlsTenantTables = []string{
 	"plugin_state",
 	"plugin_config",
 	"plugin_dependency",
+	// Durable plugin action tasks (keel-plugin-runtime). A task row is tenant
+	// data; a foreign-tenant read returns zero rows under the policy.
+	"plugin_action_tasks",
 	// Commands (keel-plugin-commands): the requestId ledger is tenant-scoped.
 	"command_invocations",
 }

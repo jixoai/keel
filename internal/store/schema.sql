@@ -765,6 +765,43 @@ CREATE TABLE IF NOT EXISTS plugin_dependency (
 
 CREATE INDEX IF NOT EXISTS plugin_dependency_state ON plugin_dependency (tenant_id, state);
 
+-- Durable plugin action tasks (change keel-plugin-runtime, capability
+-- plugin-action-tasks). One row per logical mutating plugin call; the state
+-- machine is pending -> running (leased) -> succeeded | failed | unknown.
+-- Enqueue is idempotent by the unique (tenant, plugin, method, idempotency_key)
+-- and a payload fingerprint: reusing a key for a different payload is a typed
+-- conflict, never a replayed success. PostgreSQL claims with FOR UPDATE SKIP
+-- LOCKED; SQLite claims under BEGIN IMMEDIATE (tenant schema v15).
+CREATE TABLE IF NOT EXISTS plugin_action_tasks (
+    id               uuid PRIMARY KEY,
+    tenant_id        uuid NOT NULL,
+    plugin_id        text NOT NULL,
+    method           text NOT NULL,
+    capability       text NOT NULL DEFAULT '',
+    idempotency_key  text NOT NULL,
+    payload          jsonb NOT NULL DEFAULT '{}'::jsonb,
+    payload_sha256   text NOT NULL,
+    retry_safe       boolean NOT NULL DEFAULT false,
+    state            text NOT NULL DEFAULT 'pending'
+                     CHECK (state IN ('pending', 'running', 'succeeded', 'failed', 'unknown')),
+    attempts         int NOT NULL DEFAULT 0,
+    lease_owner      text,
+    lease_expires_at timestamptz,
+    result           jsonb,
+    error_code       text NOT NULL DEFAULT '',
+    error_message    text NOT NULL DEFAULT '',
+    previous_owner   text NOT NULL DEFAULT '',
+    created_at       timestamptz NOT NULL DEFAULT now(),
+    updated_at       timestamptz NOT NULL DEFAULT now(),
+    settled_at       timestamptz,
+    UNIQUE (tenant_id, plugin_id, method, idempotency_key)
+);
+
+CREATE INDEX IF NOT EXISTS plugin_action_tasks_claim
+    ON plugin_action_tasks (tenant_id, state, created_at, id);
+CREATE INDEX IF NOT EXISTS plugin_action_tasks_lease
+    ON plugin_action_tasks (tenant_id, state, lease_expires_at);
+
 -- Compatibility for the pre-keel-creation shape. The schema only makes the new
 -- columns addressable: it must not assign a tenant to an old deployment-level
 -- row (only the serving process knows that tenant) and it must not retire audit

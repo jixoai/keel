@@ -18,6 +18,7 @@ import (
 	"github.com/jixoai/keel/internal/kernel"
 	"github.com/jixoai/keel/internal/logsafe"
 	"github.com/jixoai/keel/internal/placement"
+	"github.com/jixoai/keel/internal/pluginassembly"
 	"github.com/jixoai/keel/internal/store"
 )
 
@@ -43,7 +44,19 @@ func (s *Server) listPlugins(w http.ResponseWriter, r *http.Request) {
 	if s.cfg.Hooks != nil {
 		body["hookStats"] = s.cfg.Hooks.Stats()
 	}
+	if static := s.staticPluginStatuses(); static != nil {
+		body["static"] = static
+	}
 	writeJSON(w, http.StatusOK, body)
+}
+
+// staticPluginStatuses is the process-plugin assembly projection shared by the
+// managed inventory (GET /v1/plugins) and the compiled-in snapshot.
+func (s *Server) staticPluginStatuses() []pluginassembly.Status {
+	if s.cfg.StaticPlugins == nil {
+		return nil
+	}
+	return s.cfg.StaticPlugins()
 }
 
 func (s *Server) listTriggers(w http.ResponseWriter, r *http.Request) {

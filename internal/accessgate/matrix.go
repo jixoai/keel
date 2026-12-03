@@ -391,6 +391,12 @@ var rules = []Rule{
 	route(http.MethodPost, "/v1/plugins/{id}/bridge/call", ModeKey, access.KeyPluginInvoke),
 	route(http.MethodPost, "/v1/plugins/{id}/bridge/approve", ModeKey, access.KeyPluginInvoke),
 	route(http.MethodPost, "/v1/plugins/{id}/bridge/approvals/{decisionId}", ModeKey, access.KeyPluginInvoke),
+	// Durable plugin actions (change keel-plugin-runtime). Enqueue/resolve carry
+	// the high-risk plugin.invoke key (the owner-level action authority); the
+	// task store is tenant-scoped. Status is a plugin read.
+	route(http.MethodPost, "/v1/plugins/{id}/actions", ModeKey, access.KeyPluginInvoke),
+	route(http.MethodGet, "/v1/plugin-actions/{task}", ModeKey, access.KeyPluginRead),
+	route(http.MethodPost, "/v1/plugin-actions/{task}/resolve", ModeKey, access.KeyPluginInvoke),
 
 	// --- MCP servers and apps ------------------------------------------------
 	route(http.MethodGet, "/v1/mcp/servers", ModeKey, access.KeyMCPRead),

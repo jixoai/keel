@@ -259,6 +259,57 @@ keel serve --project .
 - **零兼容**：`KEEL_SERVE_PASSWORD`、旧 cookie、旧 `api_keys`、旧 `agents`/`agent_teams` schema
   全部失效；启动会拒绝旧 schema 并给出重建指令，不提供迁移。升级即重新初始化账号与 Bot。
 
+### 静态进程插件与动作任务（keel-plugin-runtime）
+
+`[[plugins]]` 是编译期配置，不是发现：带 `executable` 的条目由 `keel serve` 通过
+`pluginhost.Supervisor` 启动，内核只用 dial-only Session 调它。没有 PATH 查找、
+`plugin.Open` 或运行时下载；共享库后缀直接拒绝。完整配置/契约见
+[`docs/PLUGINS.md`](PLUGINS.md)。
+
+```toml
+[[plugins]]
+id = "com.example.search"
+version = "1.4.0"
+executable = "/opt/keel/plugins/search"   # 绝对路径；相对路径按声明文件目录解析
+capabilities = ["search.query", "search.index"]
+args = ["--mode", "serve"]
+data_namespace = "com.example.search"
+env = { LOG_LEVEL = "info" }
+```
+
+启动与排障：
+
+- 状态目录默认 `$KEEL_HOME/plugin-state`（可用 `KEEL_PLUGIN_STATE_DIR` 覆盖），
+  内含每个插件的 socket/token/lock 与 `plugin.log`；必须跨重启保留，内核重启才能
+  重新 dial 存活子进程（PID 不变）。
+- `GET /v1/plugins` 的 `static` 数组给出 `ready/state/pid/last_error`；只有
+  handshake 成功的插件 `ready=true`。启动日志同样打印 ready/unroutable。
+- 停止顺序：停止接受新 action → 等待 dispatcher 收尾（默认 10s 上限）→ 关闭
+  Session → `Stop` 子进程。正常重启不需要手工 kill；崩溃后子进程若仍存活，新的
+  `keel serve` 会先尝试 Attach（同一状态目录），失败才拉起新进程。
+- 重试参数：`KEEL_PLUGIN_ACTION_MAX_ATTEMPTS`（默认 5）、`KEEL_PLUGIN_ACTION_LEASE`
+  （默认 30s）、`KEEL_PLUGIN_ACTION_RENEW`（默认 10s）、
+  `KEEL_PLUGIN_ACTION_CALL_TIMEOUT`（默认 30s）、`KEEL_PLUGIN_ACTION_POLL`
+  （默认 250ms）。
+
+动作任务（tenant 数据，PG / SQLite 同一状态机）：
+
+```bash
+# 入队（202 新建；200 表示幂等重放）
+curl -sS -X POST "$BASE/v1/plugins/com.example.search/actions" \
+  -H "X-Tenant-ID: $TENANT" -H "Content-Type: application/json" \
+  -d '{"method":"search.index","capability":"search.index","payload":{"docId":"a1"},"idempotencyKey":"idx-a1","retrySafe":true}'
+
+# 状态 / 未知结果结算
+curl -sS "$BASE/v1/plugin-actions/<task-id>" -H "X-Tenant-ID: $TENANT"
+curl -sS -X POST "$BASE/v1/plugin-actions/<task-id>/resolve" -H "X-Tenant-ID: $TENANT" -d '{}'
+```
+
+`unknown` 表示动作可能已执行。重启后的 reclaimer 会把过期 `running` 置为
+`unknown`，`resolve` 读取插件自己的幂等记录：有记录 → 成功/失败；无记录且
+`retrySafe=true` 且未超预算 → 回到 `pending`；否则失败为
+`attempts_exhausted` / `outcome_unknown`。非幂等动作绝不会被自动重放。
+
 ### Board（keel-board v0.2.0）
 
 > `keel serve` 只从 `[modules.board]` 读取 board 拓扑；旧的 `KEEL_BOARD_*`

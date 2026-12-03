@@ -320,9 +320,15 @@ type mcpLayer struct {
 }
 
 type pluginLayer struct {
-	ID      *string `toml:"id"`
-	Runtime *string `toml:"runtime"`
-	Enabled *bool   `toml:"enabled"`
+	ID            *string            `toml:"id"`
+	Runtime       *string            `toml:"runtime"`
+	Enabled       *bool              `toml:"enabled"`
+	Version       *string            `toml:"version"`
+	Executable    *string            `toml:"executable"`
+	Capabilities  *[]string          `toml:"capabilities"`
+	Args          *[]string          `toml:"args"`
+	Env           *map[string]string `toml:"env"`
+	DataNamespace *string            `toml:"data_namespace"`
 }
 
 func readLayer(layer Layer, path string) (layerFile, bool, error) {
@@ -1212,7 +1218,7 @@ func effectiveConfig(file fileConfig, evidence Evidence) (Config, error) {
 	if file.Plugins != nil {
 		config.Plugins = make([]PluginConfig, 0, len(*file.Plugins))
 		for _, entry := range *file.Plugins {
-			plugin := PluginConfig{Runtime: PluginInProc, Enabled: true}
+			plugin := PluginConfig{Enabled: true}
 			if entry.ID != nil {
 				plugin.ID = *entry.ID
 			}
@@ -1221,6 +1227,27 @@ func effectiveConfig(file fileConfig, evidence Evidence) (Config, error) {
 			}
 			if entry.Enabled != nil {
 				plugin.Enabled = *entry.Enabled
+			}
+			if entry.Version != nil {
+				plugin.Version = *entry.Version
+			}
+			if entry.Executable != nil {
+				plugin.Executable = *entry.Executable
+			}
+			if entry.Capabilities != nil {
+				plugin.Capabilities = append([]string(nil), (*entry.Capabilities)...)
+			}
+			if entry.Args != nil {
+				plugin.Args = append([]string(nil), (*entry.Args)...)
+			}
+			if entry.Env != nil {
+				plugin.Env = make(map[string]string, len(*entry.Env))
+				for key, value := range *entry.Env {
+					plugin.Env[key] = value
+				}
+			}
+			if entry.DataNamespace != nil {
+				plugin.DataNamespace = *entry.DataNamespace
 			}
 			config.Plugins = append(config.Plugins, plugin)
 		}
@@ -1356,6 +1383,22 @@ func resolveConfigPaths(config *Config, evidence Evidence) error {
 	}
 	if config.MCP.Project, err = resolveEvidencePath(evidence, "mcp.project", config.MCP.Project); err != nil {
 		return err
+	}
+	for index := range config.Plugins {
+		executable := config.Plugins[index].Executable
+		if executable == "" || filepath.IsAbs(executable) {
+			continue
+		}
+		key := fmt.Sprintf("plugins[%d].executable", index)
+		source := evidenceSource(evidence, key)
+		if strings.TrimSpace(source.File) == "" {
+			return &Error{Key: key, Msg: fmt.Sprintf("path %q has no declaring layer", executable)}
+		}
+		resolved, err := resolveDeclaredPath(source, key, executable)
+		if err != nil {
+			return err
+		}
+		config.Plugins[index].Executable = resolved
 	}
 	return nil
 }
@@ -1602,7 +1645,7 @@ func validateConfig(config Config, evidence Evidence) error {
 		if strings.TrimSpace(plugin.ID) == "" {
 			return fail(key+".id", "a plugin entry must name an id")
 		}
-		if !validPluginRuntime(plugin.Runtime) {
+		if plugin.Runtime != "" && !validPluginRuntime(plugin.Runtime) {
 			return fail(key+".runtime", "runtime %q is not one of %s", plugin.Runtime,
 				quotedSet(PluginInProc, PluginProcess))
 		}
@@ -1610,6 +1653,50 @@ func validateConfig(config Config, evidence Evidence) error {
 			return fail(key+".id", "plugin id %q appears twice", plugin.ID)
 		}
 		seenPlugins[plugin.ID] = true
+		// An executable makes this a process plugin; runtime may be omitted.
+		// An explicit inproc runtime with an executable is contradictory.
+		isProcess := plugin.Executable != "" || plugin.Runtime == PluginProcess
+		if isProcess {
+			if plugin.Runtime == PluginInProc {
+				return fail(key+".runtime",
+					"runtime %q cannot carry an executable; a process plugin declares runtime %q or omits it",
+					PluginInProc, PluginProcess)
+			}
+			if strings.TrimSpace(plugin.Executable) == "" {
+				return fail(key+".executable", "a process plugin needs an executable")
+			}
+			if strings.TrimSpace(plugin.Version) == "" {
+				return fail(key+".version", "a process plugin needs a version")
+			}
+			if len(plugin.Capabilities) == 0 {
+				return fail(key+".capabilities", "a process plugin must declare at least one capability")
+			}
+		}
+		if plugin.Runtime == PluginInProc && plugin.Executable != "" {
+			return fail(key+".executable", "an inproc plugin must not declare an executable")
+		}
+		if len(plugin.Args) > 0 && plugin.Executable == "" {
+			return fail(key+".args", "args are only valid for a process plugin")
+		}
+		for argIndex, arg := range plugin.Args {
+			if strings.IndexByte(arg, 0) >= 0 {
+				return fail(fmt.Sprintf("%s.args[%d]", key, argIndex), "an argument must not contain a NUL byte")
+			}
+		}
+		for name, value := range plugin.Env {
+			if !envNamePattern.MatchString(name) {
+				return fail(key+".env", "environment name %q is invalid (want [A-Za-z_][A-Za-z0-9_]*)", name)
+			}
+			if strings.IndexByte(value, 0) >= 0 {
+				return fail(key+".env."+name, "an environment value must not contain a NUL byte")
+			}
+		}
+		if plugin.DataNamespace != strings.TrimSpace(plugin.DataNamespace) {
+			return fail(key+".data_namespace", "data_namespace has surrounding whitespace")
+		}
+		if strings.IndexByte(plugin.DataNamespace, 0) >= 0 {
+			return fail(key+".data_namespace", "data_namespace must not contain a NUL byte")
+		}
 	}
 	return nil
 }
