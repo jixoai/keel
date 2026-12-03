@@ -146,17 +146,31 @@ Preflight is read-only and runs before a decision is opened or any mutation:
    schedule id is owned by another applied pack.
 3. Template ids and cross-references; account username collisions; role/profile/bot/
    team-bot references; `defaultModel` resolves to a configured provider/model in the
-   model catalog; harness tool names exist in the tool surface; harness permission keys
-   exist in the closed registry; permission-group grant keys/scopes exist; group members
-   are declared accounts.
+   model catalog; harness tool names exist in the union of the current runtime tool surface
+   and the pack's statically declared plugin tools (`provides.tools`); harness permission
+   keys exist in the closed registry; permission-group grant keys/scopes exist; group
+   members are declared accounts. A tool present only in the pack set is satisfiable by
+   enabling that plugin; `provider_types` in a pack plugin configures no provider instance.
+   The plan returns `prerequisites: [{kind: plugin.tool|adapter|provider|model, key,
+   source: current_surface|pack_manifest|config, satisfied, action}]`; `satisfied:false`
+   blocks apply, and `pack_manifest` entries are re-checked after enable.
 4. Port inside the deployment's registered loopback service range (default 13610–13799)
    and free; companion `exec` resolves under the pack directory, `execHash` matches the
    file, `dataDir` is safe and writable; health path starts with `/`.
-5. The caller's effective grants for every effect: `pack.manage` for the action plus the
-   per-effect keys — plugin lifecycle install/enable/update, `account.manage`,
-   `role.manage`, `profile.manage`, `bot.create`, `team_bot.manage`, `permission.manage`,
-   `account.permission.grant`, `skill.manage` and `trigger.manage`. A missing key refuses
-   before mutation. `GET /v1/packs*` requires `pack.read`.
+5. The caller's effective grants for every effect. `pack.read` covers plan/GET;
+   `pack.manage` covers every action plus the per-effect keys:
+
+   | action | per-effect keys |
+   |---|---|
+   | apply | plugin.lifecycle.install, plugin.lifecycle.enable, account.manage, role.manage, profile.manage, permission.manage, account.permission.grant, bot.create, team_bot.manage, skill.manage, trigger.manage |
+   | upgrade | same as apply; add plugin.lifecycle.disable and plugin.lifecycle.uninstall only when the new revision disables or removes a declared plugin |
+   | uninstall | plugin.lifecycle.disable, plugin.lifecycle.uninstall, account.manage, bot.manage, team_bot.manage, role.manage, profile.manage, permission.manage, skill.manage, trigger.manage |
+
+   `bot.manage`/`team_bot.manage` are resource keys: beside the grant, the caller MUST own
+   the relation. Apply creates a Bot under the operator's identity and records the owner
+   tuple; if another operator runs uninstall, preflight MUST report `missing_relation` and
+   finish an owner transfer before approval, otherwise archive will be denied. A missing
+   key refuses before mutation.
 6. Existing pack resources: an id collision with a resource that is not recorded as
    pack-owned is a conflict, never an adoption.
 

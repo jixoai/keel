@@ -5,10 +5,11 @@
 - [ ] 1.1 Freeze the `GET /v1/auth/session` response shape and document it: anonymous shape,
       human session, local admin, invalid/expired 401, machine-credential 403. Document
       `GET /v1/auth/whoami` as the bot/service introspection contract.
-- [ ] 1.2 Add `account.kind`, `bootstrapRequired`, `csrfHeader`, `csrfCookie` and
-      `capabilities` to the authenticated response; add `capabilities: {}` and the CSRF
-      names to the anonymous shape; return the stored session expiry as `expiresAt`; keep
-      the existing cookie/CSRF issuance behavior.
+- [ ] 1.2 Add `account.kind` from the stored account row (never `local`), plus
+      `bootstrapRequired`, `csrfHeader`, `csrfCookie` and `capabilities` to the
+      authenticated response; add `capabilities: {}` and the CSRF names to the anonymous
+      shape; return the stored session expiry as `expiresAt`; keep the existing cookie/CSRF
+      issuance behavior.
 - [ ] 1.3 Project effective capabilities with the same authorization model as
       `GET /v1/auth/whoami`, including the loopback local admin.
 - [ ] 1.4 Add tests proving no secret is serialized, a revoked grant disappears on the
@@ -41,7 +42,8 @@
       disable, session revoke/expiry; audit issuance/use/revoke without the token value.
 - [ ] 3.6 Refuse token use for the auth surface, password change, bootstrap, admin/
       provisioning, plugin/pack lifecycle and approvals, MCP sign-in, key issuance and token
-      minting/revocation; prove no escalation and deny-by-default for new routes.
+      minting/revocation; prove BFF-token writes pass without cookies/CSRF under the
+      session grants; prove no escalation and deny-by-default for new routes.
 - [ ] 3.7 Tests: expiry, logout revocation, cross-session refusal, allowlist refusal,
       prefix/precedence, route denial and same-origin BFF not needing the token.
 

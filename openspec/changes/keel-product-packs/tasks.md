@@ -16,8 +16,10 @@
       availability, companion executable/data directory and the caller's effective grants.
 - [ ] 1.5 Preflight template validity: account username collisions, role/profile/bot/
       team-bot references, `defaultModel` against the configured model catalog, harness
-      tools against the tool surface, harness and permission-group keys against the closed
-      registry, permission-group members as accounts, skill name/hash and schedule Bot.
+      tools against the union of the current surface and static pack manifests, harness and
+      permission-group keys against the closed registry, permission-group members as
+      accounts, skill name/hash and schedule Bot; return the prerequisite plan and block
+      unsatisfied entries.
 - [ ] 1.6 Remove `provides.agents` and `provides.agent_teams` from `pluginpkg` parsing and
       validation; reject them as unknown fields with no compatibility path.
 
@@ -41,8 +43,9 @@
       `keel.pack.approval.v1` namespace, bound to pack hash/action (`purgeData` included for
       uninstall), answered through `/v1/pack-approvals/{decisionId}`; no per-plugin
       decision during pack apply.
-- [ ] 3.3 Wire the caller's effective grants for every effect; refuse before mutation when
-      a required key is missing.
+- [ ] 3.3 Wire the caller's effective grants for every effect using the per-action matrix
+      in `design.md` §3.5, including plugin disable/uninstall and `bot.manage` for
+      uninstall; refuse before mutation when a required key or owner relation is missing.
 - [ ] 3.4 Emit audit rows for plan/apply/upgrade/uninstall, plugin effects, companion
       lifecycle and purge; never log template bodies or secrets.
 
@@ -58,8 +61,10 @@
       failed optional plugins; assert no orphan process.
 - [ ] 4.4 Implement the three-way diff with the managed-field rule, conflict reporting and
       non-pack resource collision refusal.
-- [ ] 4.5 Implement uninstall ordering, retained user-edited templates, default data
-      preservation and the explicit `purgeData` path with the `data_ownership` boundary.
+- [ ] 4.5 Implement the per-kind remove verb table, reference-check skip/retained
+      reporting, idempotent already-removed handling, retained user-edited templates,
+      default data preservation and the explicit `purgeData` path with the
+      `data_ownership` boundary.
 - [ ] 4.6 Implement idempotent re-apply (same hash) and boot reconciliation (pack/plugin/
       companion hash mismatch marks degraded, never silently re-applies templates).
 

@@ -16,7 +16,9 @@ CSRF token plus `csrfHeader`/`csrfCookie`, and the effective `capabilities` map.
 anonymous shape MUST carry `authenticated:false`, `mode`, `bootstrapRequired`, the CSRF
 token/header/cookie names and `capabilities: {}`.
 `expiresAt` MUST be the stored session expiry. `tenantId` MUST be the authenticated tenant,
-never a request-supplied value. The response MUST NOT contain a session cookie value,
+never a request-supplied value. `account.kind` MUST be the stored account row kind, exactly
+`human|bot|service`; `local` is never a kind. The loopback local admin carries
+`localAdmin:true` and `kind:"service"`. The response MUST NOT contain a session cookie value,
 session signing key, password hash, bot key, provider credential or any other secret. A
 machine credential MUST NOT be given a session shape on this route: it is refused by the
 auth edge (`403 machine_browser_forbidden`) and MUST use `GET /v1/auth/whoami` for machine
@@ -113,8 +115,15 @@ escalate or mint another token. It MUST have no refresh; logout, password change
 disable, session revoke/expiry or an explicit revoke MUST invalidate it immediately. The
 auth edge MUST distinguish it by prefix/precedence: `X-API-Key` remains bot/service-only,
 `Authorization: Bearer keel_bff_…` goes to the BFF-token store, and `keel_bot_`/`keel_svc_`
-bearers go to the bot/service key tables. A BFF token MUST NOT be accepted on the auth
-surface (`/v1/auth/*`), admin/provisioning (`/v1/admin/*`, `/v1/tenants*`,
+bearers go to the bot/service key tables. A BFF token MUST resolve to a distinct edge
+principal `kind="bff"` carrying the session's tenant/account/session. It is CSRF-exempt:
+the cookie double-submit rule MUST NOT apply because its credential is an explicit
+`Authorization` header, not an ambient cookie; it MUST NOT be accepted in place of the
+session/CSRF cookies. Its route scope is derived from `accessgate.Match` and is accepted
+only for `key|held_key|tenant_key|resource_key` rules; `public|operator|delegated` rules
+(therefore all `/v1/auth/*`, including whoami and BFF-token mint/revoke) are denied. A
+bot/service key MUST NOT be accepted as a substitute. A BFF token MUST NOT be accepted on
+the auth surface (`/v1/auth/*`), admin/provisioning (`/v1/admin/*`, `/v1/tenants*`,
 `/v1/runtime/*`), plugin/pack lifecycle or approval routes, MCP sign-in, or bot/account key
 issuance; those require a human cookie session. New routes are deny-by-default for the
 token. No long-lived tenant-wide or service token is introduced.
@@ -126,6 +135,10 @@ token. No long-lived tenant-wide or service token is introduced.
 #### Scenario: session logout revokes the token
 - **WHEN** the underlying human session logs out
 - **THEN** a previously issued BFF token for that session stops authenticating immediately
+
+#### Scenario: token write without cookies
+- **WHEN** a BFF token POSTs a product route with no `Cookie` and no `X-Keel-CSRF`
+- **THEN** the write succeeds under the session's grants and is not refused as `csrf_failed`
 
 #### Scenario: no escalation
 - **WHEN** a BFF token is used to change a password, mint another BFF token, or reach a plugin/admin lifecycle route

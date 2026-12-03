@@ -37,12 +37,14 @@ trigger_definitions (
 )
 ```
 
-`trigger_state` stays the durable catch-up cursor. `trigger_engine_leases` holds one row
-per tenant (`holder`, `expires_at`, `heartbeat_at`) and is the only scheduler ownership
-fact. No webhook secret value is stored: only the environment variable name. The secret is
-resolved at fire time and never serialized. The SQLite migration uses the same logical
-columns; tenant scoping is enforced by the store's queries in both dialects (SQLite has no
-RLS).
+`trigger_state` is the durable catch-up cursor on PostgreSQL, the only v1 backend that
+provides it. SQLite creates the same logical tables and enforces tenant scoping in the
+store queries (SQLite has no RLS), but reports `triggers.catchup=false`, marks definitions
+with `catchup=unsupported`, and resumes from the current window after a restart; it MUST
+NOT fabricate catch-up or skipped audit. `trigger_engine_leases` holds one row per tenant
+(`holder`, `expires_at`, `heartbeat_at`) and is the only scheduler ownership fact. No
+webhook secret value is stored: only the environment variable name. The secret is resolved
+at fire time and never serialized.
 
 ### A2. CRUD, ownership and declarations
 
@@ -156,16 +158,19 @@ requires it; the model tool always supplies a host-generated one.
 
 ### B2. Providers and local runtime
 
-- A provider plugin declares the `embedding` provider type and serves the
-  `embedding.create` feature port. The provider instance selects the adapter:
-  - **local**: the plugin supervises `llama-server` (llama.cpp, GGUF, CPU) on loopback,
-    exposing an OpenAI-compatible `/v1/embeddings`. The instance configuration names
-    `binaryPath` and `modelPath`. Keel core does not bundle and does not auto-download
-    either the binary or the weights; an absent path fails closed. A distribution (for
-    example `keel-lens`) MAY ship both, but their presence is configuration, not a Keel
-    download. ONNX Runtime is deferred; CGO/bundled runtimes are not added in v1.
+- A provider plugin MAY declare the `embedding` provider type and the
+  `embedding.create` feature port as metadata, but v1 adapters are host code selected by a
+  configured provider instance; no feature-port RPC is exposed. The instance selects:
+  - **local**: host-supervised `llama-server` (llama.cpp, GGUF, CPU) on loopback, exposing
+    an OpenAI-compatible `/v1/embeddings`. The instance configuration names `binaryPath`
+    and `modelPath`. Keel core does not bundle and does not auto-download either the binary
+    or the weights; an absent path fails closed. A distribution (for example `keel-lens`)
+    MAY ship both, but their presence is configuration, not a Keel download. ONNX Runtime
+    is deferred; CGO/bundled runtimes are not added in v1.
   - **cloud**: any OpenAI-compatible `/v1/embeddings` endpoint, with the credential through
     the existing `CredentialRef` (`${NAME}`/`env:`/`secret:`); no long-lived key in config.
+  - An instance declared only by a sidecar plugin, not a host adapter, fails with
+    `feature_port_not_served` (`embedding_unavailable` subtype) and never attempts RPC.
 - The adapter reports the actual model id, dimension and version. The host does not assume
   that two models with the same name share a dimension.
 - There is no automatic local→cloud fallback. A fallback is allowed only when the provider

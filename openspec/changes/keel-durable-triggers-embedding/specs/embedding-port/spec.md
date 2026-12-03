@@ -28,20 +28,30 @@ the same `requestId` MUST record at most one usage row.
 - **WHEN** the same `requestId` is submitted twice
 - **THEN** the usage ledger still has one entry for that request
 
-### Requirement: Providers are local or cloud adapters with explicit runtime
+### Requirement: v1 adapters are host code; feature ports are declarations
 
-The port MUST be served by a provider plugin that declares the `embedding` provider type and
-the `embedding.create` feature port. The local adapter MUST run as a supervised loopback
-process with explicitly configured `binaryPath` and `modelPath`; Keel core MUST NOT bundle
-or auto-download the `llama-server` binary or the model weights, and an absent path MUST
-fail closed. A distribution MAY ship both, but Keel core never fetches them. The v1 local
-runtime choice is recorded in design (llama.cpp). The cloud adapter MUST use an
-OpenAI-compatible `/v1/embeddings` endpoint with a credential reference, never a credential
-value in configuration. ONNX Runtime is not the v1 runtime.
+`embedding.create` MUST be served by host code selected by a configured `embedding` provider
+instance: local is a host-supervised `llama-server` child; cloud is a host OpenAI-compatible
+client. A provider plugin MAY declare the `embedding` type and `embedding.create` in
+`provides.feature_ports`/`provides.provider.feature_ports`, but the declaration is metadata
+only; v1 MUST NOT require a plugin process to serve the port and MUST NOT expose a
+feature-port RPC. The sidecar method set remains
+initialize/tools/list/tools/call/health/close. An instance whose declaring plugin is not a
+host adapter MUST fail with typed `feature_port_not_served` (`embedding_unavailable`
+subtype), never fall back. The local adapter MUST use explicitly configured `binaryPath` and
+`modelPath`; Keel core MUST NOT bundle or auto-download the `llama-server` binary or model
+weights, and an absent path MUST fail closed. A distribution MAY ship both, but Keel core
+never fetches them. The v1 local runtime choice is recorded in design (llama.cpp). The cloud
+adapter MUST use an OpenAI-compatible `/v1/embeddings` endpoint with a credential reference,
+never a credential value in configuration. ONNX Runtime is not the v1 runtime.
 
 #### Scenario: local model missing
 - **WHEN** the local adapter is configured without a model file or binary
 - **THEN** the call fails with `embedding_unavailable`/`model_not_found` and does not download anything
+
+#### Scenario: sidecar claims embedding.create
+- **WHEN** a configured instance is declared only by a sidecar plugin, not a host adapter
+- **THEN** the call fails with `feature_port_not_served` and no feature-port RPC is attempted
 
 #### Scenario: cloud credential
 - **WHEN** a cloud embedding provider is configured with a secret reference

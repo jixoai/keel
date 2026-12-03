@@ -54,9 +54,11 @@ Anonymous:
   the account's grants; for the loopback local admin it is the full registry at `all`
   scope. It is computed per request and never cached across sessions, so a revoked grant is
   visible on the next probe.
-- `account.kind` is added so a BFF can distinguish human/bot/service/local without
-  guessing from other fields. `account` fields are `id`, `username`, `displayName`, `kind`,
-  `isSuperAdmin`; no `disabled` flag is added by this contract.
+- `account.kind` is the stored account row kind, exactly `human|bot|service`
+  (`accounts_kind_check`); `local` is never a kind. The loopback local admin is signaled by
+  top-level `localAdmin:true`; because the local identity is seeded as `kind:"service"`,
+  its `account.kind` is `service`. `account` fields are `id`, `username`, `displayName`,
+  `kind`, `isSuperAdmin`; no `disabled` flag is added by this contract.
 - Anonymous responses include `csrfHeader`/`csrfCookie` and an explicit `capabilities: {}`.
   They do not include `tenantId`, `account`, `sessionId`, `expiresAt` or
   `mustChangePassword`.
@@ -125,8 +127,13 @@ origin, the BFF forwards `/v1/*` to Keel.
   key table; any other bearer is 401. A BFF token is never accepted in `X-API-Key` and is
   never treated as a bot/service key, even if its stored hash collides (it cannot: the
   prefix and separate table make the authority boundary explicit).
-- It authenticates as the same human principal and session. Authorization is the session's
-  current grants, so a revoked grant applies immediately.
+- It resolves to a distinct edge principal `kind="bff"` carrying the session's
+  tenant/account/session. Authorization is the session's current grants, so a revoked grant
+  applies immediately. The principal is CSRF-exempt because its credential is an explicit
+  `Authorization` header, not an ambient cookie; it MUST NOT be accepted in place of the
+  session/CSRF cookies. Its route scope is `accessgate.Match` and is accepted only for
+  `key|held_key|tenant_key|resource_key` rules; `public|operator|delegated` rules (including
+  all `/v1/auth/*`) are denied. A bot/service key is not a substitute.
 - **Route restrictions (deny by default).** A BFF token MUST NOT be accepted on:
   `/v1/auth/*` (including login/logout/password/bootstrap/session/whoami and the
   bff-token mint/revoke routes), `/v1/admin/*`, `/v1/tenants` or `/v1/tenants/*`,
