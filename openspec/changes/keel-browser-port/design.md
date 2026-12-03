@@ -37,8 +37,9 @@ secret.
 The wire JSON and the in-process `Args` carry the same flat fields: `selector`/`url`/`text`
 for `waitFor`, `timeoutMs` for the optional per-command observation bound, and `authMethod`
 (`password|ca_certificate|usb_key`; CA/USB return `unsupported` in v1) for the login flow.
-`args.timeoutMs` is bounded by the host `deadlineMs`; the effective bound is the smaller of
-the two. v1 has no `viewport` or `visible` field. The wire handler validates the JSON and maps it directly to
+A positive `args.timeoutMs` is clamped to the host `deadlineMs`; absent or zero applies no
+additional bound (the host deadline and the adapter default apply). v1 has no `viewport` or
+`visible` field. The wire handler validates the JSON and maps it directly to
 `Args`; there is no second shape.
 
 The calling plugin resolves opaque refs from the trusted principal and its own domain
@@ -113,7 +114,7 @@ Result:
     "ttlMs": 120000,
     "expiresAt": "2026-11-29T10:02:00Z"
   },
-  "snapshotRefs": ["blob:<blobId>"],
+  "snapshotRefs": [{"ref": "snap-1", "selector": "#submit", "label": "Submit"}],
   "evidence": {
     "url": "https://example.test/",
     "title": "Example",
@@ -248,7 +249,7 @@ enforced by this contract.
   duration, `journalId` and evidence hashes. It never stores the page body, form values,
   cookies or credentials. The journal is the durable record of `unknown_outcome` rows and
   their later reconciliation; `GET /v1/browser-port/v1/journal/{journalId}` is available to
-  the same trusted caller (and operators) and returns no page content.
+  the same trusted caller only; operators use the admin route. It returns no page content.
 - Cross-account audit is a query: "which Bot/account/session used which profile" is
   answerable from the same row.
 

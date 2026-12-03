@@ -30,7 +30,7 @@ error.
 Keel MUST serve the contract at a versioned loopback HTTP route
 (`POST /v1/browser-port/v1/commands`) with a JSON request/result schema carrying `v`,
 `requestId`, `command`, `leaseId`, `accountRef`, `profileRef`, `deadlineMs`, `args`,
-`outcome`, `error`, `timeout`, `human`, `lease`, `evidence` and an optional `journalId`.
+`outcome`, `error`, `timeout`, `human`, `lease`, `evidence`, `snapshotRefs` and an optional `journalId`.
 The only v1 caller is a sidecar presenting the host-injected per-process browser-port
 service secret and the host-signed `keel.invocation` envelope from the archived
 `plugin-trusted-context` contract. The wire route is an explicit edge-bypass route
