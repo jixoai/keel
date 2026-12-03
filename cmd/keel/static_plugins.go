@@ -11,6 +11,8 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -18,6 +20,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/google/uuid"
 
 	"github.com/jixoai/keel/internal/deploymentconfig"
 	"github.com/jixoai/keel/internal/pluginaction"
@@ -74,20 +78,42 @@ func hasEnabledProcessPlugin(plugins []deploymentconfig.PluginConfig) bool {
 
 // pluginStateDir resolves the stable plugin runtime directory. It survives a
 // kernel restart, which is what lets the next kernel re-dial a live child.
+//
+// The base is always scoped by tenant and project home: a daemon with several
+// projects must not share a socket/token/lock directory, or one project could
+// attach to another project's orphaned child and read its data namespace.
 func pluginStateDir(opts serveOptions) string {
+	base := ""
 	if value := strings.TrimSpace(opts.PluginsStateDir); value != "" {
-		return value
+		base = value
+	} else if value := strings.TrimSpace(os.Getenv("KEEL_PLUGIN_STATE_DIR")); value != "" {
+		base = value
+	} else if home := strings.TrimSpace(os.Getenv("KEEL_HOME")); home != "" {
+		base = filepath.Join(home, "plugin-state")
+	} else if home, err := os.UserHomeDir(); err == nil && home != "" {
+		base = filepath.Join(home, ".keel", "plugin-state")
+	} else {
+		base = filepath.Join(opts.ProjectHome, ".keel", "plugin-state")
 	}
-	if value := strings.TrimSpace(os.Getenv("KEEL_PLUGIN_STATE_DIR")); value != "" {
-		return value
+	return filepath.Join(base, pluginStateScope(opts))
+}
+
+// pluginStateScope is the tenant/project identity appended to every state-dir
+// base. The project part is a short hash of the resolved project home, so the
+// path is filesystem-safe and two roots never share a directory.
+func pluginStateScope(opts serveOptions) string {
+	tenant := "default"
+	if opts.TenantID != uuid.Nil {
+		tenant = opts.TenantID.String()
 	}
-	if home := strings.TrimSpace(os.Getenv("KEEL_HOME")); home != "" {
-		return filepath.Join(home, "plugin-state")
+	project := "default"
+	if home := strings.TrimSpace(opts.ProjectHome); home != "" {
+		if abs, err := filepath.Abs(home); err == nil {
+			sum := sha256.Sum256([]byte(abs))
+			project = hex.EncodeToString(sum[:6])
+		}
 	}
-	if home, err := os.UserHomeDir(); err == nil && home != "" {
-		return filepath.Join(home, ".keel", "plugin-state")
-	}
-	return filepath.Join(opts.ProjectHome, ".keel", "plugin-state")
+	return filepath.Join(tenant, project)
 }
 
 func staticAssemblyOptions(opts serveOptions, log *slog.Logger) pluginassembly.Options {
@@ -178,16 +204,26 @@ func startStaticPluginAssembly(ctx context.Context, st *store.Store, opts serveO
 		MaxAttempts: maxAttempts, Logger: log, Now: time.Now,
 	}
 	reclaimCtx, reclaimCancel := context.WithTimeout(ctx, 15*time.Second)
-	report, reclaimErr := reclaimer.Reclaim(reclaimCtx)
+	report, reclaimErr := reclaimer.ReclaimStartup(reclaimCtx)
 	reclaimCancel()
 	if reclaimErr != nil {
 		stopAssembly(assembly, log)
 		return nil, nil, nil, fmt.Errorf("plugin action recovery: %w", reclaimErr)
 	}
-	log.Info("plugin action recovery",
-		"expired", report.Expired, "resolved", report.Resolved,
-		"requeued", report.Requeued, "failed", report.Failed,
-		"deferred", report.Deferred, "errors", report.Errors)
+	log.Info("plugin action startup recovery",
+		"recovered", report.Recovered, "expired", report.Expired,
+		"resolved", report.Resolved, "requeued", report.Requeued,
+		"failed", report.Failed, "deferred", report.Deferred, "errors", report.Errors)
+
+	// A periodic pass recovers leases whose dispatcher died after startup (for
+	// example a sidecar restart that did not restart the kernel). Startup
+	// already handled every row that was running at process start.
+	recoveryCtx, recoveryCancel := context.WithCancel(ctx)
+	recoveryDone := make(chan struct{})
+	go func() {
+		defer close(recoveryDone)
+		pluginActionRecoveryLoop(recoveryCtx, reclaimer, log)
+	}()
 
 	dispatchCtx, dispatchCancel := context.WithCancel(ctx)
 	dispatchDone := make(chan struct{})
@@ -196,16 +232,56 @@ func startStaticPluginAssembly(ctx context.Context, st *store.Store, opts serveO
 		dispatcher.Run(dispatchCtx)
 	}()
 	closeFn := func() {
+		// Stop claiming first, then give the current plugin call its settle
+		// window. Only after the bounded drain deadline is the call cancelled.
 		dispatcher.Close()
+		drainCtx, drainCancel := context.WithTimeout(context.Background(), serveShutdownTimeout)
+		if err := dispatcher.Drain(drainCtx); err != nil {
+			log.Warn("plugin action dispatcher drain deadline reached", "err", err)
+		}
+		drainCancel()
+		recoveryCancel()
 		dispatchCancel()
-		select {
-		case <-dispatchDone:
-		case <-time.After(serveShutdownTimeout):
-			log.Warn("plugin action dispatcher did not drain before the shutdown deadline")
+		for _, done := range []chan struct{}{dispatchDone, recoveryDone} {
+			select {
+			case <-done:
+			case <-time.After(serveShutdownTimeout):
+				log.Warn("plugin action shutdown did not finish before the deadline")
+			}
 		}
 		stopAssembly(assembly, log)
 	}
 	return assembly, service, closeFn, nil
+}
+
+// pluginActionRecoveryLoop periodically expires dead dispatcher leases and
+// settles unknown tasks. It never claims or executes an action.
+func pluginActionRecoveryLoop(ctx context.Context, reclaimer *pluginaction.Reclaimer, log *slog.Logger) {
+	interval := envDuration("KEEL_PLUGIN_ACTION_RECOVERY", 5*time.Second)
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+		passCtx, cancel := context.WithTimeout(ctx, interval)
+		report, err := reclaimer.Reclaim(passCtx)
+		cancel()
+		if err != nil {
+			if ctx.Err() == nil {
+				log.Warn("plugin action periodic recovery", "err", err)
+			}
+			continue
+		}
+		if report.Expired+report.Resolved+report.Requeued+report.Failed > 0 {
+			log.Info("plugin action periodic recovery",
+				"expired", report.Expired, "resolved", report.Resolved,
+				"requeued", report.Requeued, "failed", report.Failed,
+				"deferred", report.Deferred, "errors", report.Errors)
+		}
+	}
 }
 
 func stopAssembly(assembly *pluginassembly.Assembly, log *slog.Logger) {

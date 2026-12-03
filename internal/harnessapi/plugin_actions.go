@@ -9,8 +9,8 @@ package harnessapi
 // The routes never execute the action inline. Enqueue persists a task, status
 // reads it, and resolve asks the plugin for its stored outcome. The tenant is
 // the request identity (X-Tenant-ID injected by the auth edge); a body field
-// can never select another tenant. Access is owner-level: plugin.invoke at
-// tenant scope for the two writes, plugin.read for the status read.
+// can never select another tenant. Access is the high-risk plugin.invoke key
+// for the two writes and plugin.read for the status read.
 
 import (
 	"context"

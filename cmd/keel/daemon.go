@@ -172,6 +172,9 @@ func newDaemon(opts daemonOptions) (*daemon, error) {
 					preflightErr = preflightProjectOptions(opts)
 				} else {
 					preflightErr = rejectUnimplementedServeConfig(opts)
+					if preflightErr == nil {
+						preflightErr = validateStaticPluginConfig(opts)
+					}
 				}
 			}
 			if preflightErr != nil {
@@ -218,6 +221,7 @@ func (d *daemon) preflight() error {
 	exact := map[listenKey]string{}
 	wildcard := map[string]string{} // port -> project
 	storage := map[string]string{}
+	pluginScope := map[string]string{}
 	for _, project := range d.projects {
 		if project.Config == nil {
 			continue
@@ -251,6 +255,25 @@ func (d *daemon) preflight() error {
 			}
 			exact[key] = project.Name
 		}
+		// Static process plugins keep their socket/token/lock in a
+		// tenant+project-scoped directory. Two projects that resolve to the
+		// same scope would share an orphanable child; refuse before any
+		// runtime starts.
+		tenant := strings.TrimSpace(project.Config.Config.Server.Tenant)
+		if tenant == "" {
+			tenant = "local"
+		}
+		home := project.Root
+		if roots := project.Config.Config.Project.Roots; len(roots) > 0 {
+			home = roots[0]
+		}
+		key := tenant + "\x00" + filepath.Clean(home)
+		if previous, ok := pluginScope[key]; ok {
+			return fmt.Errorf("%w: projects %q and %q share the plugin state scope %q; give each project its own tenant or plugin state directory",
+				ErrDuplicateProjectTopology, previous, project.Name, key)
+		}
+		pluginScope[key] = project.Name
+
 		identity := projectStorageIdentity(project.Config)
 		if identity == "" {
 			continue

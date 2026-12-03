@@ -14,12 +14,14 @@
 package pluginaction
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 	"time"
 
@@ -165,6 +167,10 @@ type Store interface {
 	// ExpireLeases moves every expired running task to unknown and returns the
 	// transitioned rows (with PreviousOwner populated).
 	ExpireLeases(ctx context.Context, tenantID uuid.UUID, now time.Time) ([]Task, error)
+	// RecoverRunning marks every running task unknown at kernel startup. A
+	// previous dispatcher no longer exists, so its lease is not live even
+	// inside the expiry window. PreviousOwner is retained for audit.
+	RecoverRunning(ctx context.Context, tenantID uuid.UUID, reason string) ([]Task, error)
 	// ListByState returns tasks of one state, oldest first.
 	ListByState(ctx context.Context, tenantID uuid.UUID, state State, limit int) ([]Task, error)
 	// List returns the tenant's newest tasks.
@@ -201,9 +207,18 @@ func CanonicalPayload(raw json.RawMessage) (json.RawMessage, string, error) {
 	if len(raw) == 0 {
 		raw = json.RawMessage(`{}`)
 	}
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	// UseNumber keeps a numeric token exact. Decoding into float64 would round
+	// integers above 2^53 and could collapse two distinct actions onto one
+	// derived idempotency key.
+	decoder.UseNumber()
 	var value any
-	if err := json.Unmarshal(raw, &value); err != nil {
+	if err := decoder.Decode(&value); err != nil {
 		return nil, "", fmt.Errorf("%w: payload is not valid JSON: %v", ErrInvalidTask, err)
+	}
+	var trailing any
+	if err := decoder.Decode(&trailing); !errors.Is(err, io.EOF) {
+		return nil, "", fmt.Errorf("%w: payload has trailing data", ErrInvalidTask)
 	}
 	canonical, err := json.Marshal(value)
 	if err != nil {

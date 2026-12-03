@@ -267,6 +267,9 @@ func specEnv(spec Spec) ([]string, error) {
 	out := make([]string, 0, len(names)+1)
 	for _, name := range names {
 		value := spec.Env[name]
+		if strings.HasPrefix(name, "KEEL_PLUGIN_") {
+			return nil, fmt.Errorf("pluginassembly: plugin %q env %q uses the reserved KEEL_PLUGIN_* namespace", spec.ID, name)
+		}
 		if strings.IndexByte(name, 0) >= 0 || strings.IndexByte(value, 0) >= 0 {
 			return nil, fmt.Errorf("pluginassembly: plugin %q env %q contains a NUL byte", spec.ID, name)
 		}
@@ -680,11 +683,34 @@ func (a *Assembly) Stop(ctx context.Context) error {
 			defer wg.Done()
 			if err := item.super.Stop(ctx); err != nil && !errors.Is(err, pluginhost.ErrDetached) {
 				errs[index] = fmt.Errorf("plugin %q: %w", item.manifest.ID, err)
+				if errors.Is(err, pluginhost.ErrProcessAlive) {
+					// Stop proved the process did not die (a draining or hung
+					// handler kept the PID alive). Never leave an orphan owned
+					// by nobody: kill by the retained handshake PID.
+					if pid := item.super.Status().PID; pid > 0 {
+						if killErr := pluginhost.KillProcess(pid); killErr != nil {
+							errs[index] = errors.Join(errs[index],
+								fmt.Errorf("plugin %q kill pid %d: %w", item.manifest.ID, pid, killErr))
+						} else {
+							waitProcessGone(pid, 2*time.Second)
+						}
+					}
+				}
 			}
 		}(index, item)
 	}
 	wg.Wait()
 	return errors.Join(errs...)
+}
+
+func waitProcessGone(pid int, timeout time.Duration) {
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		if !pluginhost.ProcessAlive(pid) {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
 }
 
 func (a *Assembly) snapshotSlotsLocked() []*slot {

@@ -122,6 +122,19 @@ func (s *Store) ExpireLeases(ctx context.Context, tenantID uuid.UUID, now time.T
 	return out, nil
 }
 
+// RecoverRunning implements pluginaction.Store.
+func (s *Store) RecoverRunning(ctx context.Context, tenantID uuid.UUID, reason string) ([]pluginaction.Task, error) {
+	rows, err := s.core.RecoverRunningPluginActions(ctx, tenantID, reason)
+	if err != nil {
+		return nil, contractError(err)
+	}
+	out := make([]pluginaction.Task, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, taskOf(row))
+	}
+	return out, nil
+}
+
 // ListByState implements pluginaction.Store.
 func (s *Store) ListByState(ctx context.Context, tenantID uuid.UUID, state pluginaction.State, limit int) ([]pluginaction.Task, error) {
 	rows, err := s.core.ListPluginActionsByState(ctx, tenantID, string(state), limit)

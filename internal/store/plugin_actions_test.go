@@ -106,6 +106,25 @@ func TestPGPluginActionTasks(t *testing.T) {
 		t.Fatalf("resolve = %+v err=%v", settled, err)
 	}
 
+	// Kernel restart inside a live lease: startup recovery marks running
+	// unknown even though the 1h lease has not expired.
+	row3 := pgPluginActionRow(tenant, "key-"+uuid.NewString())
+	if _, _, err := st.EnqueuePluginAction(ctx, row3); err != nil {
+		t.Fatal(err)
+	}
+	task3, ok, err := st.ClaimPluginAction(ctx, tenant, "crashed-kernel", time.Hour)
+	if err != nil || !ok {
+		t.Fatalf("claim3: ok=%v err=%v", ok, err)
+	}
+	recovered, err := st.RecoverRunningPluginActions(ctx, tenant, "kernel restarted")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(recovered) != 1 || recovered[0].ID != task3.ID ||
+		recovered[0].State != PluginActionUnknown || recovered[0].PreviousOwner != "crashed-kernel" {
+		t.Fatalf("recovered = %+v", recovered)
+	}
+
 	// Tenant isolation.
 	other := uuid.New()
 	if err := st.CreateTenant(ctx, other, "plugin-action-other-"+other.String()[:8]); err != nil {
@@ -119,5 +138,13 @@ func TestPGPluginActionTasks(t *testing.T) {
 	}
 	if _, ok, err := st.ClaimPluginAction(ctx, other, "foreign", time.Minute); err != nil || ok {
 		t.Fatalf("foreign claim: ok=%v err=%v", ok, err)
+	}
+
+	// PostgreSQL parity with SQLite: an empty caller state is born pending.
+	emptyState := pgPluginActionRow(tenant, "empty-"+uuid.NewString())
+	emptyState.State = ""
+	emptyStored, created, err := st.EnqueuePluginAction(ctx, emptyState)
+	if err != nil || !created || emptyStored.State != PluginActionPending {
+		t.Fatalf("empty-state enqueue = %+v created=%v err=%v", emptyStored, created, err)
 	}
 }

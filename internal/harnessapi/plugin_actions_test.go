@@ -189,6 +189,13 @@ func TestPluginActionRouteErrors(t *testing.T) {
 	if code != http.StatusAccepted || body["outcomeUnknown"] != true {
 		t.Fatalf("outcome-unknown resolve = %d body=%v", code, body)
 	}
+	// A plugin that cannot answer is a 503, not a 500.
+	service.resolveErr = pluginaction.ErrPluginUnavailable
+	if code := doJSON(t, client, http.MethodPost,
+		server.URL+"/v1/plugin-actions/00000000-0000-7000-8000-000000000001/resolve",
+		tenant, map[string]any{}, nil); code != http.StatusServiceUnavailable {
+		t.Fatalf("unavailable resolve = %d, want 503", code)
+	}
 
 	// The routes answer 503 when no service is wired.
 	unwired := httptest.NewServer(New(Config{Logger: testLogger()}))

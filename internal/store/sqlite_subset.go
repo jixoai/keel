@@ -101,6 +101,7 @@ type sqliteSubset interface {
 	resolvePluginAction(context.Context, uuid.UUID, uuid.UUID, string, json.RawMessage, string, string) (PluginActionTaskRow, error)
 	failPluginAction(context.Context, uuid.UUID, uuid.UUID, string, string) (PluginActionTaskRow, error)
 	expirePluginActionLeases(context.Context, uuid.UUID, time.Time) ([]PluginActionTaskRow, error)
+	recoverRunningPluginActions(context.Context, uuid.UUID, string) ([]PluginActionTaskRow, error)
 	listPluginActionsByState(context.Context, uuid.UUID, string, int) ([]PluginActionTaskRow, error)
 	listPluginActions(context.Context, uuid.UUID, int) ([]PluginActionTaskRow, error)
 

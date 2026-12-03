@@ -1712,6 +1712,11 @@ func TestProcessPluginConfigRefusals(t *testing.T) {
 			want: "args",
 		},
 		{
+			name: "reserved supervisor env",
+			body: "version = 1\n[[plugins]]\nid = \"p\"\nexecutable = \"/bin/p\"\nversion = \"1.0.0\"\ncapabilities = [\"c\"]\nenv = { KEEL_PLUGIN_TOKEN = \"spoof\" }\n",
+			want: "reserved",
+		},
+		{
 			name: "bad env name",
 			body: "version = 1\n[[plugins]]\nid = \"p\"\nexecutable = \"/bin/p\"\nversion = \"1.0.0\"\ncapabilities = [\"c\"]\nenv = { \"BAD-NAME\" = \"x\" }\n",
 			want: "environment name",

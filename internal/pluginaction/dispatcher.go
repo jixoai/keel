@@ -53,7 +53,15 @@ type Dispatcher struct {
 	log           *slog.Logger
 
 	closed atomic.Bool
-	wg     sync.WaitGroup
+
+	// Drain coordination. At most one execute is in flight in the Run loop;
+	// the counters make "stop claiming, then wait for the current settle"
+	// race-free even when DispatchOnce and Drain are called concurrently.
+	inflightMu     sync.Mutex
+	inflightCount  int
+	inflightDone   chan struct{}
+	inflightCancel context.CancelFunc
+	inflightToken  *int
 }
 
 // NewDispatcher validates the wiring.
@@ -94,9 +102,9 @@ func NewDispatcher(opts DispatcherOptions) (*Dispatcher, error) {
 	}, nil
 }
 
-// Run claims and executes until ctx is cancelled, then waits for the in-flight
-// call to settle (the call context is derived from ctx, so a plugin call is
-// cancelled too and reported unknown rather than silently retried).
+// Run claims and executes until ctx is cancelled. An in-flight call is not
+// derived from ctx: shutdown drains it (Drain) before cancelling the remainder,
+// so a normal restart does not turn a completed plugin call into unknown.
 func (d *Dispatcher) Run(ctx context.Context) {
 	if d == nil {
 		return
@@ -129,9 +137,15 @@ func (d *Dispatcher) DispatchOnce(ctx context.Context) (bool, error) {
 	if d == nil {
 		return false, nil
 	}
+	d.inflightMu.Lock()
 	if d.closed.Load() {
+		d.inflightMu.Unlock()
 		return false, nil
 	}
+	d.inflightCount++
+	d.inflightMu.Unlock()
+	defer d.finishInflight()
+
 	task, ok, err := d.store.Claim(ctx, d.tenantID, d.owner, d.lease)
 	if err != nil {
 		return false, err
@@ -143,9 +157,35 @@ func (d *Dispatcher) DispatchOnce(ctx context.Context) (bool, error) {
 	return true, nil
 }
 
+func (d *Dispatcher) finishInflight() {
+	d.inflightMu.Lock()
+	defer d.inflightMu.Unlock()
+	d.inflightCount--
+	if d.inflightCount == 0 && d.inflightDone != nil {
+		close(d.inflightDone)
+		d.inflightDone = nil
+	}
+}
+
 func (d *Dispatcher) execute(ctx context.Context, task Task) {
-	callCtx, cancel := context.WithTimeout(ctx, d.callTimeout)
-	defer cancel()
+	// WithoutCancel: a serve-shutdown context cancellation must not abort the
+	// call while Drain is still waiting for its settle. Drain cancels it only
+	// after the bounded drain window expires.
+	callCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), d.callTimeout)
+	token := new(int)
+	d.inflightMu.Lock()
+	d.inflightCancel = cancel
+	d.inflightToken = token
+	d.inflightMu.Unlock()
+	defer func() {
+		d.inflightMu.Lock()
+		if d.inflightToken == token {
+			d.inflightCancel = nil
+			d.inflightToken = nil
+		}
+		d.inflightMu.Unlock()
+		cancel()
+	}()
 
 	var renewWG sync.WaitGroup
 	done := make(chan struct{})
@@ -238,26 +278,71 @@ func (d *Dispatcher) reportSettle(task Task, settled bool, err error, state Stat
 }
 
 // Close stops accepting new claims. An in-flight execute is not interrupted;
-// cancel the Run context for that.
+// use Drain to wait for it (or for the bounded deadline, then cancel it).
 func (d *Dispatcher) Close() {
 	if d != nil {
 		d.closed.Store(true)
 	}
 }
 
-// ReclaimReport is the startup recovery answer.
-type ReclaimReport struct {
-	Expired  int `json:"expired"`
-	Resolved int `json:"resolved"`
-	Requeued int `json:"requeued"`
-	Failed   int `json:"failed"`
-	Deferred int `json:"deferred"`
-	Errors   int `json:"errors"`
+// Drain stops accepting new claims and waits for the current execute (plugin
+// call, renewal stop and settle) to finish. If ctx expires first, the in-flight
+// call is cancelled and Drain waits a short bound for the executor to record
+// the outcome. The returned error is ctx.Err() on that timeout path.
+func (d *Dispatcher) Drain(ctx context.Context) error {
+	if d == nil {
+		return nil
+	}
+	d.closed.Store(true)
+	d.inflightMu.Lock()
+	if d.inflightCount == 0 {
+		d.inflightMu.Unlock()
+		return nil
+	}
+	done := make(chan struct{})
+	d.inflightDone = done
+	d.inflightMu.Unlock()
+	select {
+	case <-done:
+		return nil
+	case <-ctx.Done():
+	}
+	d.inflightMu.Lock()
+	cancel := d.inflightCancel
+	d.inflightMu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+	}
+	return ctx.Err()
 }
 
-// Reclaimer performs the bounded startup recovery: expired leases become
-// unknown, unknown tasks are settled from the plugin record (or requeued/
-// failed), and pending tasks over the attempt budget fail explicitly.
+// ReclaimReport is the startup/periodic recovery answer.
+type ReclaimReport struct {
+	Recovered int `json:"recovered"`
+	Expired   int `json:"expired"`
+	Resolved  int `json:"resolved"`
+	Requeued  int `json:"requeued"`
+	Failed    int `json:"failed"`
+	Deferred  int `json:"deferred"`
+	Errors    int `json:"errors"`
+}
+
+const (
+	// recoveryPageSize is the store page used by the reclaimer. It is a page,
+	// not a cap: the loops continue while a page yields unseen rows.
+	recoveryPageSize = 200
+	// maxRecoveryPages bounds one pass even if the queue is pathological.
+	maxRecoveryPages = 100
+)
+
+// Reclaimer performs the bounded recovery pass: expired leases (or, at
+// startup, every still-running row) become unknown, unknown tasks are settled
+// from the plugin record (or requeued/failed), and pending tasks over the
+// attempt budget fail explicitly.
 type Reclaimer struct {
 	TenantID    uuid.UUID
 	Store       Store
@@ -267,8 +352,21 @@ type Reclaimer struct {
 	Now         func() time.Time
 }
 
-// Reclaim runs one recovery pass. It is idempotent and tenant-scoped.
+// Reclaim runs the periodic recovery pass: only leases past their expiry are
+// moved to unknown. It is idempotent and tenant-scoped.
 func (r *Reclaimer) Reclaim(ctx context.Context) (ReclaimReport, error) {
+	return r.reclaim(ctx, false)
+}
+
+// ReclaimStartup is the kernel-start recovery pass: the previous dispatcher no
+// longer exists, so a `running` row is unknown even when its lease has not
+// expired yet (a restart inside a 30s lease must not leave it stuck). The
+// lease-expiry pass still runs afterwards for any row it finds.
+func (r *Reclaimer) ReclaimStartup(ctx context.Context) (ReclaimReport, error) {
+	return r.reclaim(ctx, true)
+}
+
+func (r *Reclaimer) reclaim(ctx context.Context, startup bool) (ReclaimReport, error) {
 	report := ReclaimReport{}
 	if r == nil || r.Store == nil || r.Service == nil {
 		return report, errors.New("pluginaction: reclaimer is not wired")
@@ -282,6 +380,17 @@ func (r *Reclaimer) Reclaim(ctx context.Context) (ReclaimReport, error) {
 	if r.MaxAttempts <= 0 {
 		r.MaxAttempts = DefaultMaxAttempts
 	}
+	if startup {
+		recovered, err := r.Store.RecoverRunning(ctx, r.TenantID, "the kernel restarted while the task was running")
+		if err != nil {
+			return report, err
+		}
+		report.Recovered = len(recovered)
+		for _, task := range recovered {
+			r.Logger.Warn("plugin action was running at kernel start; task is unknown",
+				"task", task.ID, "plugin", task.PluginID, "previous_owner", task.PreviousOwner)
+		}
+	}
 	expired, err := r.Store.ExpireLeases(ctx, r.TenantID, r.Now().UTC())
 	if err != nil {
 		return report, err
@@ -291,52 +400,90 @@ func (r *Reclaimer) Reclaim(ctx context.Context) (ReclaimReport, error) {
 		r.Logger.Warn("plugin action lease expired; task is unknown",
 			"task", task.ID, "plugin", task.PluginID, "previous_owner", task.PreviousOwner)
 	}
-	unknown, err := r.Store.ListByState(ctx, r.TenantID, StateUnknown, 200)
-	if err != nil {
+	if err := r.settleUnknown(ctx, &report); err != nil {
 		return report, err
 	}
-	for _, task := range unknown {
-		settled, resolveErr := r.Service.Resolve(ctx, task.ID)
-		switch {
-		case resolveErr != nil && errors.Is(resolveErr, ErrOutcomeUnknown):
-			report.Deferred++
-		case resolveErr != nil:
-			// The plugin may not be ready yet; leave the durable row unknown
-			// for the operator or a later pass.
-			report.Errors++
-			r.Logger.Warn("plugin action could not be resolved", "task", task.ID, "err", resolveErr)
-		default:
-			switch settled.State {
-			case StateSucceeded:
-				report.Resolved++
-			case StatePending:
-				report.Requeued++
-			case StateFailed:
-				report.Failed++
-			default:
-				report.Deferred++
-			}
-		}
-	}
-	pending, err := r.Store.ListByState(ctx, r.TenantID, StatePending, 200)
-	if err != nil {
+	if err := r.failExhaustedPending(ctx, &report); err != nil {
 		return report, err
-	}
-	for _, task := range pending {
-		if task.Attempts < r.MaxAttempts {
-			continue
-		}
-		failed, failErr := r.Store.Fail(ctx, r.TenantID, task.ID, "attempts_exhausted",
-			"the task exceeded its retry budget without a stored outcome")
-		if failErr != nil {
-			report.Errors++
-			r.Logger.Warn("plugin action attempts-exhausted failure", "task", task.ID, "err", failErr)
-			continue
-		}
-		report.Failed++
-		r.Logger.Warn("plugin action attempts exhausted", "task", failed.ID, "plugin", failed.PluginID)
 	}
 	return report, nil
+}
+
+func (r *Reclaimer) settleUnknown(ctx context.Context, report *ReclaimReport) error {
+	seen := make(map[uuid.UUID]bool)
+	for page := 0; page < maxRecoveryPages; page++ {
+		tasks, err := r.Store.ListByState(ctx, r.TenantID, StateUnknown, recoveryPageSize)
+		if err != nil {
+			return err
+		}
+		progressed := 0
+		for _, task := range tasks {
+			if seen[task.ID] {
+				continue
+			}
+			seen[task.ID] = true
+			progressed++
+			settled, resolveErr := r.Service.Resolve(ctx, task.ID)
+			switch {
+			case resolveErr != nil && errors.Is(resolveErr, ErrOutcomeUnknown):
+				report.Deferred++
+			case resolveErr != nil:
+				// The plugin may not be ready yet; leave the durable row unknown
+				// for the operator or a later pass.
+				report.Errors++
+				r.Logger.Warn("plugin action could not be resolved", "task", task.ID, "err", resolveErr)
+			default:
+				switch settled.State {
+				case StateSucceeded:
+					report.Resolved++
+				case StatePending:
+					report.Requeued++
+				case StateFailed:
+					report.Failed++
+				default:
+					report.Deferred++
+				}
+			}
+		}
+		if len(tasks) < recoveryPageSize || progressed == 0 {
+			return nil
+		}
+	}
+	return nil
+}
+
+func (r *Reclaimer) failExhaustedPending(ctx context.Context, report *ReclaimReport) error {
+	seen := make(map[uuid.UUID]bool)
+	for page := 0; page < maxRecoveryPages; page++ {
+		tasks, err := r.Store.ListByState(ctx, r.TenantID, StatePending, recoveryPageSize)
+		if err != nil {
+			return err
+		}
+		progressed := 0
+		for _, task := range tasks {
+			if seen[task.ID] {
+				continue
+			}
+			seen[task.ID] = true
+			progressed++
+			if task.Attempts < r.MaxAttempts {
+				continue
+			}
+			failed, failErr := r.Store.Fail(ctx, r.TenantID, task.ID, "attempts_exhausted",
+				"the task exceeded its retry budget without a stored outcome")
+			if failErr != nil {
+				report.Errors++
+				r.Logger.Warn("plugin action attempts-exhausted failure", "task", task.ID, "err", failErr)
+				continue
+			}
+			report.Failed++
+			r.Logger.Warn("plugin action attempts exhausted", "task", failed.ID, "plugin", failed.PluginID)
+		}
+		if len(tasks) < recoveryPageSize || progressed == 0 {
+			return nil
+		}
+	}
+	return nil
 }
 
 // ResultJSON decodes a stored result for callers that need a typed value.

@@ -273,6 +273,27 @@ func (m *memoryStore) ExpireLeases(_ context.Context, tenantID uuid.UUID, now ti
 	return out, nil
 }
 
+func (m *memoryStore) RecoverRunning(_ context.Context, tenantID uuid.UUID, reason string) ([]Task, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	now := m.now().UTC()
+	var out []Task
+	for _, task := range m.tasks {
+		if task.TenantID != tenantID || task.State != StateRunning {
+			continue
+		}
+		task.State = StateUnknown
+		task.PreviousOwner = task.LeaseOwner
+		task.LeaseOwner = ""
+		task.LeaseExpiresAt = nil
+		task.ErrorCode = "kernel_restart"
+		task.ErrorMessage = reason
+		task.UpdatedAt = now
+		out = append(out, cloneTask(*task))
+	}
+	return out, nil
+}
+
 func (m *memoryStore) ListByState(_ context.Context, tenantID uuid.UUID, state State, limit int) ([]Task, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

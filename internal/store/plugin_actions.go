@@ -76,6 +76,15 @@ const pluginActionColumns = `id, tenant_id, plugin_id, method, capability, idemp
 	lease_expires_at, result, error_code, error_message, previous_owner, created_at, updated_at,
 	settled_at`
 
+// pluginActionColumnsQualified is the same projection for a query that joins
+// another relation (the claim's UPDATE ... FROM candidate). PostgreSQL resolves
+// an unqualified RETURNING name against every relation in scope, so `id` alone
+// is ambiguous between the task table and the candidate CTE (SQLSTATE 42702).
+const pluginActionColumnsQualified = `t.id, t.tenant_id, t.plugin_id, t.method, t.capability,
+	t.idempotency_key, t.payload, t.payload_sha256, t.retry_safe, t.state, t.attempts,
+	COALESCE(t.lease_owner, ''), t.lease_expires_at, t.result, t.error_code, t.error_message,
+	t.previous_owner, t.created_at, t.updated_at, t.settled_at`
+
 func scanPluginAction(row storage.Row) (PluginActionTaskRow, error) {
 	var (
 		out       PluginActionTaskRow
@@ -188,7 +197,7 @@ func (s *Store) ClaimPluginAction(ctx context.Context, tenantID uuid.UUID, owner
 		        updated_at=now()
 		   FROM candidate
 		  WHERE t.id=candidate.id
-		 RETURNING `+pluginActionColumns, tenantID, owner, lease.String()))
+		 RETURNING `+pluginActionColumnsQualified, tenantID, owner, lease.String()))
 	if errors.Is(err, ErrNotFound) {
 		return PluginActionTaskRow{}, false, nil
 	}
@@ -373,6 +382,29 @@ func (s *Store) ExpirePluginActionLeases(ctx context.Context, tenantID uuid.UUID
 		out = append(out, row)
 	}
 	return out, rows.Err()
+}
+
+// RecoverRunningPluginActions marks every running task unknown at startup.
+// A kernel restart proves the previous dispatcher is gone, so a lease that is
+// still inside its expiry window is not a live owner: waiting for it would
+// strand the task for the full lease duration. The previous owner is retained
+// for audit; the plugin's durable idempotency record settles the task.
+func (s *Store) RecoverRunningPluginActions(ctx context.Context, tenantID uuid.UUID, reason string) ([]PluginActionTaskRow, error) {
+	if s.sqlite != nil {
+		return s.sqlite.recoverRunningPluginActions(ctx, tenantID, reason)
+	}
+	rows, err := s.pool.Query(ctx,
+		`UPDATE plugin_action_tasks
+		    SET state='unknown', previous_owner=COALESCE(lease_owner, ''),
+		        lease_owner=NULL, lease_expires_at=NULL,
+		        error_code='kernel_restart', error_message=$2, updated_at=now()
+		  WHERE tenant_id=$1 AND state='running'
+		  RETURNING `+pluginActionColumns, tenantID, messageOrReason(reason))
+	if err != nil {
+		return nil, fmt.Errorf("store: recover running plugin actions: %w", err)
+	}
+	defer rows.Close()
+	return collectPluginActions(rows)
 }
 
 // ListPluginActionsByState returns one state's tasks, oldest first.

@@ -1684,6 +1684,10 @@ func validateConfig(config Config, evidence Evidence) error {
 			}
 		}
 		for name, value := range plugin.Env {
+			if strings.HasPrefix(name, "KEEL_PLUGIN_") {
+				return fail(key+".env."+name,
+					"the KEEL_PLUGIN_* namespace is reserved for the supervisor handshake")
+			}
 			if !envNamePattern.MatchString(name) {
 				return fail(key+".env", "environment name %q is invalid (want [A-Za-z_][A-Za-z0-9_]*)", name)
 			}

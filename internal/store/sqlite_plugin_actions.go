@@ -102,6 +102,11 @@ func (b *sqliteBackend) enqueuePluginAction(ctx context.Context, task PluginActi
 	if len(task.Payload) == 0 {
 		task.Payload = json.RawMessage(`{}`)
 	}
+	if task.State == "" {
+		// Parity with PostgreSQL: enqueue is always born pending; the caller's
+		// zero state must not turn into a CHECK violation.
+		task.State = PluginActionPending
+	}
 	now := microsNow()
 	var (
 		stored  PluginActionTaskRow
@@ -416,6 +421,42 @@ func (b *sqliteBackend) expirePluginActionLeases(ctx context.Context, tenantID u
 			row, err := scanSQLitePluginAction(rows)
 			if err != nil {
 				return fmt.Errorf("store: scan expired plugin action: %w", err)
+			}
+			out = append(out, row)
+		}
+		return rows.Err()
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (b *sqliteBackend) recoverRunningPluginActions(ctx context.Context, tenantID uuid.UUID, reason string) ([]PluginActionTaskRow, error) {
+	now := microsNow()
+	var out []PluginActionTaskRow
+	err := b.withTenantWrite(ctx, tenantID, func(tx *sqliteadapter.Tx) error {
+		if _, err := tx.Exec(ctx,
+			`UPDATE plugin_action_tasks
+			    SET state='unknown', previous_owner=COALESCE(lease_owner, ''),
+			        lease_owner=NULL, lease_expires_at=NULL,
+			        error_code='kernel_restart', error_message=$2, updated_at=$3
+			  WHERE tenant_id=$1 AND state='running'`,
+			tenantID.String(), messageOrReason(reason), now); err != nil {
+			return fmt.Errorf("store: recover running plugin actions: %w", err)
+		}
+		rows, err := tx.Query(ctx,
+			`SELECT `+sqlitePluginActionColumns+` FROM plugin_action_tasks
+			 WHERE tenant_id=$1 AND state='unknown' AND error_code='kernel_restart' AND updated_at=$2
+			 ORDER BY created_at, id`, tenantID.String(), now)
+		if err != nil {
+			return fmt.Errorf("store: list recovered plugin actions: %w", err)
+		}
+		defer rows.Close()
+		for rows.Next() {
+			row, err := scanSQLitePluginAction(rows)
+			if err != nil {
+				return fmt.Errorf("store: scan recovered plugin action: %w", err)
 			}
 			out = append(out, row)
 		}

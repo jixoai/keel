@@ -276,3 +276,46 @@ func TestSQLitePluginActionRestartRecovery(t *testing.T) {
 		t.Fatalf("loaded after restart = %+v err=%v", loaded, err)
 	}
 }
+
+func TestSQLitePluginActionEnqueueDefaultsPending(t *testing.T) {
+	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "control.db"))
+	tenant, _ := mustCreateSQLiteScope(t, st)
+	ctx := context.Background()
+	row := pluginActionRow(tenant, "default-state", "h")
+	row.State = ""
+	row.RetrySafe = false
+	stored, created, err := st.EnqueuePluginAction(ctx, row)
+	if err != nil || !created {
+		t.Fatalf("enqueue: created=%v err=%v", created, err)
+	}
+	// SQLite parity with PostgreSQL: an empty caller state is born pending, not
+	// a CHECK violation.
+	if stored.State != PluginActionPending {
+		t.Fatalf("stored state = %q, want pending", stored.State)
+	}
+}
+
+func TestSQLitePluginActionStartupRecoveryLiveLease(t *testing.T) {
+	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "control.db"))
+	tenant, _ := mustCreateSQLiteScope(t, st)
+	ctx := context.Background()
+	if _, _, err := st.EnqueuePluginAction(ctx, pluginActionRow(tenant, "live-lease", "h")); err != nil {
+		t.Fatal(err)
+	}
+	task, ok, err := st.ClaimPluginAction(ctx, tenant, "crashed-kernel", time.Hour)
+	if err != nil || !ok {
+		t.Fatalf("claim: ok=%v err=%v", ok, err)
+	}
+	recovered, err := st.RecoverRunningPluginActions(ctx, tenant, "kernel restarted")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(recovered) != 1 || recovered[0].ID != task.ID ||
+		recovered[0].State != PluginActionUnknown || recovered[0].PreviousOwner != "crashed-kernel" {
+		t.Fatalf("recovered = %+v", recovered)
+	}
+	settled, err := st.GetPluginAction(ctx, tenant, task.ID)
+	if err != nil || settled.State != PluginActionUnknown {
+		t.Fatalf("stored after recovery = %+v err=%v", settled, err)
+	}
+}

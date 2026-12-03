@@ -8,7 +8,10 @@ package main
 import (
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
+
+	"github.com/google/uuid"
 
 	"github.com/jixoai/keel/internal/deploymentconfig"
 )
@@ -54,17 +57,64 @@ func TestStaticPluginSpecsFromConfig(t *testing.T) {
 }
 
 func TestStaticPluginStateDirPrecedence(t *testing.T) {
+	tenant := uuid.New()
 	t.Setenv("KEEL_PLUGIN_STATE_DIR", "")
 	t.Setenv("KEEL_HOME", "/tmp/keel-home-test")
-	if got := pluginStateDir(serveOptions{}); got != filepath.Join("/tmp/keel-home-test", "plugin-state") {
-		t.Fatalf("state dir = %q", got)
+	got := pluginStateDir(serveOptions{TenantID: tenant})
+	if !strings.HasPrefix(got, filepath.Join("/tmp/keel-home-test", "plugin-state", tenant.String())) {
+		t.Fatalf("state dir = %q, not scoped under the home base", got)
 	}
-	if got := pluginStateDir(serveOptions{PluginsStateDir: "/explicit"}); got != "/explicit" {
-		t.Fatalf("explicit state dir = %q", got)
+	explicit := pluginStateDir(serveOptions{TenantID: tenant, PluginsStateDir: "/explicit"})
+	if !strings.HasPrefix(explicit, filepath.Join("/explicit", tenant.String())) {
+		t.Fatalf("explicit state dir = %q, not scoped under the explicit base", explicit)
 	}
 	t.Setenv("KEEL_PLUGIN_STATE_DIR", "/env")
-	if got := pluginStateDir(serveOptions{}); got != "/env" {
-		t.Fatalf("env state dir = %q", got)
+	got = pluginStateDir(serveOptions{TenantID: tenant})
+	if !strings.HasPrefix(got, filepath.Join("/env", tenant.String())) {
+		t.Fatalf("env state dir = %q, not scoped under the env base", got)
+	}
+}
+
+func TestPluginStateDirScopesByTenantAndProject(t *testing.T) {
+	t.Setenv("KEEL_PLUGIN_STATE_DIR", "")
+	t.Setenv("KEEL_HOME", "/tmp/keel-scope-test")
+	tenantA, tenantB := uuid.New(), uuid.New()
+	one := pluginStateDir(serveOptions{TenantID: tenantA, ProjectHome: "/projects/one"})
+	two := pluginStateDir(serveOptions{TenantID: tenantA, ProjectHome: "/projects/two"})
+	if one == two {
+		t.Fatalf("two projects share one plugin state dir: %q", one)
+	}
+	otherTenant := pluginStateDir(serveOptions{TenantID: tenantB, ProjectHome: "/projects/one"})
+	if one == otherTenant {
+		t.Fatalf("two tenants share one plugin state dir: %q", one)
+	}
+}
+
+func TestDaemonPreflightRejectsSharedPluginStateScope(t *testing.T) {
+	tenant := uuid.New().String()
+	project := func(root, addr string) daemonProject {
+		cfg := deploymentconfig.Config{
+			Server: deploymentconfig.ServerConfig{Addr: addr, Tenant: tenant},
+		}
+		cfg.Project.Roots = []string{root}
+		return daemonProject{
+			Root: root, Name: filepath.Base(root),
+			Config: &deploymentconfig.Project{Root: root, Config: cfg},
+		}
+	}
+	d := &daemon{projects: []daemonProject{
+		project("/projects/a", "127.0.0.1:19001"),
+		project("/projects/a", "127.0.0.1:19002"),
+	}}
+	if err := d.preflight(); !errors.Is(err, ErrDuplicateProjectTopology) {
+		t.Fatalf("shared plugin scope error = %v, want ErrDuplicateProjectTopology", err)
+	}
+	d = &daemon{projects: []daemonProject{
+		project("/projects/a", "127.0.0.1:19001"),
+		project("/projects/b", "127.0.0.1:19002"),
+	}}
+	if err := d.preflight(); err != nil {
+		t.Fatalf("distinct plugin scopes were refused: %v", err)
 	}
 }
 

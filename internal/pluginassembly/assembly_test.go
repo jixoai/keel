@@ -262,6 +262,14 @@ func TestNewRefusesInvalidDeclarationsBeforeAnyChild(t *testing.T) {
 			wantText: "compiled-in",
 		},
 		{
+			name: "reserved supervisor env",
+			specs: []pluginassembly.Spec{testSpec(t, func(spec *pluginassembly.Spec) {
+				spec.Env["KEEL_PLUGIN_TOKEN"] = "spoof"
+			})},
+			stateDir: stateDir,
+			wantText: "reserved",
+		},
+		{
 			name:     "missing state dir",
 			specs:    []pluginassembly.Spec{testSpec(t, nil)},
 			stateDir: "",

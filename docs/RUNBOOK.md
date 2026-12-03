@@ -280,13 +280,17 @@ env = { LOG_LEVEL = "info" }
 启动与排障：
 
 - 状态目录默认 `$KEEL_HOME/plugin-state`（可用 `KEEL_PLUGIN_STATE_DIR` 覆盖），
-  内含每个插件的 socket/token/lock 与 `plugin.log`；必须跨重启保留，内核重启才能
-  重新 dial 存活子进程（PID 不变）。
+  并按 `<tenant>/<project-home-hash>` 分域；多项目守护进程不会共享
+  socket/token/lock，`keel daemon` 预检会拒绝同一域的两个项目。内含每个插件的
+  socket/token/lock 与 `plugin.log`；必须跨重启保留，内核重启才能重新 dial 存活
+  子进程（PID 不变）。`KEEL_PLUGIN_*` 是 supervisor 保留命名空间，不能写进
+  `env`。
 - `GET /v1/plugins` 的 `static` 数组给出 `ready/state/pid/last_error`；只有
   handshake 成功的插件 `ready=true`。启动日志同样打印 ready/unroutable。
-- 停止顺序：停止接受新 action → 等待 dispatcher 收尾（默认 10s 上限）→ 关闭
-  Session → `Stop` 子进程。正常重启不需要手工 kill；崩溃后子进程若仍存活，新的
-  `keel serve` 会先尝试 Attach（同一状态目录），失败才拉起新进程。
+- 停止顺序：停止接受新 action → `Drain` 等待当前插件调用与落库（默认 10s 上限，
+  超时才取消调用）→ 关闭 Session → `Stop` 子进程；`Stop` 仍失败时按 handshake PID
+  兜底 kill。正常重启不需要手工 kill；崩溃后子进程若仍存活，新的 `keel serve`
+  会先尝试 Attach（同一状态目录），失败才拉起新进程。
 - 重试参数：`KEEL_PLUGIN_ACTION_MAX_ATTEMPTS`（默认 5）、`KEEL_PLUGIN_ACTION_LEASE`
   （默认 30s）、`KEEL_PLUGIN_ACTION_RENEW`（默认 10s）、
   `KEEL_PLUGIN_ACTION_CALL_TIMEOUT`（默认 30s）、`KEEL_PLUGIN_ACTION_POLL`
@@ -305,8 +309,8 @@ curl -sS "$BASE/v1/plugin-actions/<task-id>" -H "X-Tenant-ID: $TENANT"
 curl -sS -X POST "$BASE/v1/plugin-actions/<task-id>/resolve" -H "X-Tenant-ID: $TENANT" -d '{}'
 ```
 
-`unknown` 表示动作可能已执行。重启后的 reclaimer 会把过期 `running` 置为
-`unknown`，`resolve` 读取插件自己的幂等记录：有记录 → 成功/失败；无记录且
+`unknown` 表示动作可能已执行。启动时 reclaimer 会把所有 `running`（即使租约
+尚未到期）置为 `unknown`，之后周期 reclaim 只处理过期租约；`resolve` 读取插件自己的幂等记录：有记录 → 成功/失败；无记录且
 `retrySafe=true` 且未超预算 → 回到 `pending`；否则失败为
 `attempts_exhausted` / `outcome_unknown`。非幂等动作绝不会被自动重放。
 

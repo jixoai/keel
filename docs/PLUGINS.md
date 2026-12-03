@@ -38,8 +38,12 @@ enabled = true                             # default true
 
 The stable runtime directory (socket, token, lock, `plugin.log`) is
 `KEEL_PLUGIN_STATE_DIR`, else `$KEEL_HOME/plugin-state`, else
-`~/.keel/plugin-state`, else `<project>/.keel/plugin-state`. It must survive a
-kernel restart; the next kernel re-dials the live child from it.
+`~/.keel/plugin-state`, else `<project>/.keel/plugin-state`. Every base is
+scoped by `<tenant-id>/<project-home-hash>`: a daemon with several projects
+never shares a socket/token/lock directory, and `keel daemon` refuses two
+projects that resolve to one scope. It must survive a kernel restart; the next
+kernel re-dials the live child from it. The `KEEL_PLUGIN_*` environment
+namespace is reserved for the supervisor handshake and is refused in `env`.
 
 ## Lifecycle and readiness
 
@@ -89,8 +93,12 @@ refused.
 completion cannot be established (disconnect, timeout, plugin crash). That task
 enters `unknown`; it is never retried automatically.
 
-Startup recovery marks every expired `running` lease `unknown` and records the
-previous owner. `POST /v1/plugin-actions/{task}/resolve` then consults the
+Startup recovery marks every `running` row `unknown` (a restarted kernel has no
+live dispatcher, so a lease inside its 30s window is not a live owner) and
+records the previous owner. A periodic pass then expires dead leases found
+after startup. The serving graph assumes **one dispatcher per tenant**: a
+second live kernel on the same tenant must not run the action dispatcher, or
+its startup pass would treat the first kernel's live rows as stale. `POST /v1/plugin-actions/{task}/resolve` then consults the
 plugin's own durable idempotency record (keyed by the task id the dispatcher
 used):
 
@@ -108,7 +116,10 @@ is reported as deferred by the reclaimer.
 
 ## API
 
-Owner-gated, tenant from the request identity (never the body):
+Permission-gated with `plugin.invoke` for the two writes and `plugin.read`
+for the status read (the `plugin.invoke` key is the high-risk owner-level
+authority; there is no separate account-owner relation on this tenant-global
+surface). The tenant is the request identity, never the body:
 
 ```text
 POST /v1/plugins/{id}/actions

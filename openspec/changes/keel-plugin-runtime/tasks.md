@@ -88,3 +88,38 @@ Commands run on `feat/plugin-runtime` (base `936af35f`); all exit 0:
 Remaining close-out: 4.3's independent subagent review and 4.4's archive are the
 orchestrator's steps; this implementation session cannot act as its own
 independent reviewer.
+
+### Review round 1 (commit aaddbabb) fixes
+
+The independent review raised one P0 and five P1s; all were implemented on this
+branch:
+
+- P0 PostgreSQL claim: the `UPDATE ... FROM candidate RETURNING` projection now
+  uses `t.`-qualified columns (an unqualified `id` was ambiguous, SQLSTATE
+  42702). Real PostgreSQL 18.7 run:
+  `KEEL_TEST_DSN=postgres://…/keel_plugin_action_test go test ./internal/store
+  -run TestPGPluginActionTasks -count=1 -v` → PASS (0.24s), disposable cluster
+  stopped and removed afterwards.
+- P1 fast restart: `Reclaimer.ReclaimStartup` moves every `running` row to
+  `unknown` at kernel start (even inside the lease), then the periodic pass
+  expires dead leases. Tests: `TestStartupRecoveryRecoversLiveLease`,
+  `TestSQLitePluginActionStartupRecoveryLiveLease`, PG recovery assertion.
+- P1 shutdown drain: `Dispatcher.Drain(ctx)` stops claiming, waits for the
+  in-flight call/settle, and cancels only after the deadline. Tests:
+  `TestDispatcherDrainWaitsForInflightSettle`,
+  `TestDispatcherDrainCancelsAfterDeadline`.
+- P1 global state: `pluginStateDir` is scoped by `<tenant>/<project-home-hash>`;
+  `daemon.preflight` rejects two projects with the same scope. Tests:
+  `TestPluginStateDirScopesByTenantAndProject`,
+  `TestDaemonPreflightRejectsSharedPluginStateScope`.
+- P1 payload canonicalization: `json.Decoder.UseNumber` plus trailing-data
+  rejection keeps integers above 2^53 exact. Tests:
+  `TestCanonicalPayloadKeepsLargeIntegersExact`.
+
+High-value P2s addressed: resolve transport errors are 503 (wrapped as
+`ErrPluginUnavailable`), failed `Stop` kills the retained PID, `KEEL_PLUGIN_*`
+env overrides are refused, SQLite enqueue defaults an empty state to `pending`,
+the reclaimer pages past one batch (250-task test), and a direct-import
+architecture guard pins the MCP/realtime ephemeral boundary. The API docs now
+describe the actual `plugin.invoke`/`plugin.read` permission gate instead of
+claiming an account-owner relation.

@@ -214,7 +214,9 @@ func (s *Service) Resolve(ctx context.Context, taskID uuid.UUID) (Task, error) {
 				State: StateFailed, ErrorCode: "plugin_error", ErrorMessage: truncateMessage(pluginErr.Message),
 			})
 		}
-		return task, err
+		// Any other failure is "the plugin could not answer", not a task
+		// failure: the API maps it to 503 and the row stays unknown.
+		return task, fmt.Errorf("%w: %v", ErrPluginUnavailable, err)
 	}
 	if found {
 		return s.store.ResolveSettle(ctx, s.tenantID, task.ID, Outcome{

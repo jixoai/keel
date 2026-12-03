@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -29,12 +30,16 @@ func testRegistry(t *testing.T) *pluginregistry.Registry {
 // fakeRuntime is a scripted PluginRuntime.
 type fakeRuntime struct {
 	call     func(key string) (pluginhost.Result, error)
+	callCtx  func(ctx context.Context, key string) (pluginhost.Result, error)
 	resolve  func(key string) (pluginhost.Result, bool, error)
 	callKeys []string
 }
 
-func (f *fakeRuntime) Call(_ context.Context, pluginID, method string, params any, key string) (pluginhost.Result, error) {
+func (f *fakeRuntime) Call(ctx context.Context, pluginID, method string, params any, key string) (pluginhost.Result, error) {
 	f.callKeys = append(f.callKeys, key)
+	if f.callCtx != nil {
+		return f.callCtx(ctx, key)
+	}
 	if f.call == nil {
 		return pluginhost.Result{Key: key}, nil
 	}
@@ -262,6 +267,20 @@ func TestUnknownOutcomeResolveMatrix(t *testing.T) {
 	if err != nil || requeued.State != StatePending {
 		t.Fatalf("retry-safe resolve = %+v err=%v", requeued, err)
 	}
+
+	// A plugin that cannot answer is "unavailable", not a generic 500: the
+	// durable row stays unknown.
+	runtime.resolve = func(key string) (pluginhost.Result, bool, error) {
+		return pluginhost.Result{}, false, errors.New("dial failed")
+	}
+	markUnknown(retrySafe)
+	if _, err := service.Resolve(ctx, retrySafe.ID); !errors.Is(err, ErrPluginUnavailable) {
+		t.Fatalf("transport resolve error = %v, want ErrPluginUnavailable", err)
+	}
+	stillUnknown, err := service.Status(ctx, retrySafe.ID)
+	if err != nil || stillUnknown.State != StateUnknown {
+		t.Fatalf("task after transport error = %+v err=%v", stillUnknown, err)
+	}
 }
 
 func TestRetryBudgetFailsAttemptsExhausted(t *testing.T) {
@@ -354,5 +373,174 @@ func TestExternalSSEFanOutEnqueuesInsteadOfCallingPlugin(t *testing.T) {
 	}
 	if len(runtime.callKeys) != 1 || runtime.callKeys[0] != task.ID.String() {
 		t.Fatalf("dispatcher calls = %v, want the task id %s", runtime.callKeys, task.ID)
+	}
+}
+
+func TestStartupRecoveryRecoversLiveLease(t *testing.T) {
+	ctx := context.Background()
+	store := newMemoryStore(nil)
+	runtime := &fakeRuntime{resolve: func(key string) (pluginhost.Result, bool, error) {
+		return pluginhost.Result{Key: key, Data: json.RawMessage(`{"stored":true}`)}, true, nil
+	}}
+	service := newTestService(t, store, runtime)
+	task := enqueueTest(t, service, runtime)
+	if _, ok, err := store.Claim(ctx, task.TenantID, "crashed-kernel", 30*time.Second); err != nil || !ok {
+		t.Fatalf("claim: ok=%v err=%v", ok, err)
+	}
+	reclaimer := &Reclaimer{TenantID: service.TenantID(), Store: store, Service: service}
+	// A periodic pass must NOT touch a live lease.
+	report, err := reclaimer.Reclaim(ctx)
+	if err != nil || report.Expired != 0 {
+		t.Fatalf("periodic reclaim = %+v err=%v", report, err)
+	}
+	running, _ := store.Get(ctx, task.TenantID, task.ID)
+	if running.State != StateRunning {
+		t.Fatalf("periodic reclaim changed a live lease: %+v", running)
+	}
+	// A kernel-start pass treats the row as unknown even inside the lease.
+	report, err = reclaimer.ReclaimStartup(ctx)
+	if err != nil || report.Recovered != 1 || report.Resolved != 1 {
+		t.Fatalf("startup reclaim = %+v err=%v", report, err)
+	}
+	settled, err := store.Get(ctx, task.TenantID, task.ID)
+	if err != nil || settled.State != StateSucceeded || settled.PreviousOwner != "crashed-kernel" {
+		t.Fatalf("settled = %+v err=%v", settled, err)
+	}
+}
+
+func TestDispatcherDrainWaitsForInflightSettle(t *testing.T) {
+	ctx := context.Background()
+	store := newMemoryStore(nil)
+	started := make(chan struct{})
+	runtime := &fakeRuntime{callCtx: func(callCtx context.Context, key string) (pluginhost.Result, error) {
+		close(started)
+		time.Sleep(100 * time.Millisecond)
+		return pluginhost.Result{Key: key, Data: json.RawMessage(`{"ok":true}`)}, nil
+	}}
+	service := newTestService(t, store, runtime)
+	dispatcher, err := NewDispatcher(DispatcherOptions{
+		TenantID: service.TenantID(), Store: store, Plugins: runtime, Owner: "drain-worker",
+		Lease: time.Minute, CallTimeout: 5 * time.Second,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	task := enqueueTest(t, service, runtime)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_, _ = dispatcher.DispatchOnce(ctx)
+	}()
+	<-started
+	drainCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := dispatcher.Drain(drainCtx); err != nil {
+		t.Fatalf("drain: %v", err)
+	}
+	<-done
+	settled, err := store.Get(ctx, task.TenantID, task.ID)
+	if err != nil || settled.State != StateSucceeded {
+		t.Fatalf("drained task = %+v err=%v", settled, err)
+	}
+}
+
+func TestDispatcherDrainCancelsAfterDeadline(t *testing.T) {
+	ctx := context.Background()
+	store := newMemoryStore(nil)
+	started := make(chan struct{})
+	canceled := make(chan struct{})
+	runtime := &fakeRuntime{callCtx: func(callCtx context.Context, key string) (pluginhost.Result, error) {
+		close(started)
+		<-callCtx.Done()
+		close(canceled)
+		return pluginhost.Result{Key: key}, &pluginhost.UnknownOutcomeError{Method: "echo", Key: key}
+	}}
+	service := newTestService(t, store, runtime)
+	dispatcher, err := NewDispatcher(DispatcherOptions{
+		TenantID: service.TenantID(), Store: store, Plugins: runtime, Owner: "drain-worker",
+		Lease: time.Minute, CallTimeout: 30 * time.Second,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	task := enqueueTest(t, service, runtime)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_, _ = dispatcher.DispatchOnce(ctx)
+	}()
+	<-started
+	drainCtx, cancel := context.WithTimeout(context.Background(), 75*time.Millisecond)
+	defer cancel()
+	err = dispatcher.Drain(drainCtx)
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("drain error = %v, want DeadlineExceeded", err)
+	}
+	select {
+	case <-canceled:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the in-flight call was not cancelled after the drain deadline")
+	}
+	<-done
+	taskState, err := store.Get(ctx, task.TenantID, task.ID)
+	if err != nil || taskState.State != StateUnknown {
+		t.Fatalf("task after deadline drain = %+v err=%v", taskState, err)
+	}
+}
+
+func TestCanonicalPayloadKeepsLargeIntegersExact(t *testing.T) {
+	_, firstHash, err := CanonicalPayload(json.RawMessage(`{"n":9007199254740993}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	canonical, secondHash, err := CanonicalPayload(json.RawMessage(`{"n":9007199254740992}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(canonical) != `{"n":9007199254740992}` {
+		t.Fatalf("canonical payload = %s, want the exact integer", canonical)
+	}
+	if firstHash == secondHash {
+		t.Fatal("2^53+1 and 2^53 collapsed to the same fingerprint")
+	}
+	tenant := uuid.New()
+	if DeriveKey(tenant, "p", "m", firstHash) == DeriveKey(tenant, "p", "m", secondHash) {
+		t.Fatal("distinct large integers derived the same idempotency key")
+	}
+	if _, _, err := CanonicalPayload(json.RawMessage(`{"a":1} {"b":2}`)); !errors.Is(err, ErrInvalidTask) {
+		t.Fatalf("trailing data error = %v, want ErrInvalidTask", err)
+	}
+}
+
+func TestReclaimerPagesPastOneBatch(t *testing.T) {
+	ctx := context.Background()
+	store := newMemoryStore(nil)
+	runtime := &fakeRuntime{resolve: func(key string) (pluginhost.Result, bool, error) {
+		return pluginhost.Result{Key: key, Data: json.RawMessage(`{"ok":true}`)}, true, nil
+	}}
+	service := newTestService(t, store, runtime)
+	for index := 0; index < 250; index++ {
+		task, _, err := service.Enqueue(ctx, EnqueueRequest{
+			PluginID: "test.echo", Method: "echo",
+			IdempotencyKey: "paged-" + strconv.Itoa(index),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		claimed, ok, err := store.Claim(ctx, task.TenantID, "crashed", time.Minute)
+		if err != nil || !ok {
+			t.Fatalf("claim %d: ok=%v err=%v", index, ok, err)
+		}
+		if ok, err := store.MarkUnknown(ctx, task.TenantID, claimed.ID, "crashed", "test"); err != nil || !ok {
+			t.Fatalf("mark unknown %d: ok=%v err=%v", index, ok, err)
+		}
+	}
+	reclaimer := &Reclaimer{TenantID: service.TenantID(), Store: store, Service: service}
+	report, err := reclaimer.Reclaim(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.Resolved != 250 {
+		t.Fatalf("resolved = %d, want all 250 (page is not a cap)", report.Resolved)
 	}
 }
