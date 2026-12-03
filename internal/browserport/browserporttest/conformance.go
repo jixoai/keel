@@ -435,7 +435,7 @@ func casePressScrollUploadWait(h *harness) {
 	scroll := h.execute(h.withLease(h.request(0, browserport.CommandScroll, browserport.Args{DY: 120}), opened))
 	h.requireOutcome(scroll, browserport.OutcomeOK)
 	wait := h.execute(h.withLease(h.request(0, browserport.CommandWaitFor, browserport.Args{
-		Wait: browserport.WaitCondition{Text: "report"},
+		Text: "report",
 	}), opened))
 	h.requireOutcome(wait, browserport.OutcomeOK)
 	upload := h.execute(h.withLease(h.request(0, browserport.CommandUpload, browserport.Args{
@@ -516,6 +516,9 @@ func caseLeaseTTLAndRelease(h *harness) {
 	h.requireCode(state, browserport.CodeLeaseLost)
 	if state.Evidence.URL != "" {
 		h.t.Fatalf("a lease_lost result fabricated page evidence: %+v", state.Evidence)
+	}
+	if _, err := h.fixture.ResolveRef(opened.Evidence.HTMLRef); err == nil {
+		h.t.Fatalf("an evidence ref survived its lease expiry")
 	}
 	// The expired lease frees the profile.
 	reopened := h.execute(h.request(0, browserport.CommandOpen, browserport.Args{URL: h.url(browserport.FixtureOpen)}))
@@ -641,7 +644,7 @@ func caseNeedsHumanResume(h *harness) {
 func caseTimeoutAndCancel(h *harness) {
 	opened := h.open(0, browserport.FixtureTimeout)
 	wait := h.execute(h.withLease(h.request(0, browserport.CommandWaitFor, browserport.Args{
-		Wait: browserport.WaitCondition{Text: "this text never appears"},
+		Text: "this text never appears",
 	}), opened))
 	h.requireOutcome(wait, browserport.OutcomeTimeout)
 	if wait.Timeout == nil || wait.Timeout.Phase != browserport.TimeoutObserve || wait.Timeout.Attempted {

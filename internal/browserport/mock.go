@@ -343,6 +343,7 @@ type mockSession struct {
 	scrollY  int
 	uploads  []string
 	secrets  []string
+	refs     map[string]bool
 	human    *humanState
 	snapshot []SnapshotRef
 }
@@ -458,13 +459,32 @@ func (m *Mock) Fixture() ConformanceFixture {
 		AdvanceHuman: m.AdvanceHuman,
 		AdvanceClock: m.clock.Advance,
 		Restart:      m.Restart,
-		ResolveRef:   m.blobs.Get,
+		ResolveRef:   m.resolveRef,
 		ForceRedactionFailure: func(fail bool) {
 			m.mu.Lock()
 			defer m.mu.Unlock()
 			m.brokenRedactor = fail
 		},
 	}
+}
+
+// resolveRef returns evidence bytes only while the producing lease is active.
+// The mock's in-memory store is dev-only; the lease check is what makes the
+// conformance contract's not_found-after-release behavior observable.
+func (m *Mock) resolveRef(ref string) ([]byte, error) {
+	m.mu.Lock()
+	active := false
+	for _, session := range m.sessions {
+		if session.refs[ref] {
+			active = true
+			break
+		}
+	}
+	m.mu.Unlock()
+	if !active {
+		return nil, fmt.Errorf("browserport: evidence ref %q is not active", ref)
+	}
+	return m.blobs.Get(ref)
 }
 
 // AdvanceHuman simulates the human completing the challenge for a profile. It
@@ -520,6 +540,10 @@ func (m *Mock) Execute(ctx context.Context, request Request) Result {
 	}
 	info, typed := m.leases.Lookup(request.Invocation, request.AccountRef, request.ProfileRef, request.LeaseID)
 	if typed != nil {
+		if typed.Code == CodeLeaseLost {
+			// An expired/lost lease's context and evidence refs are gone.
+			delete(m.sessions, request.LeaseID)
+		}
 		return refused(typed)
 	}
 	session, ok := m.sessions[info.LeaseID]
@@ -734,6 +758,7 @@ func (m *Mock) snapshot(request Request, session *mockSession) Result {
 	if err != nil {
 		return m.redactionFailure(session)
 	}
+	m.registerRefs(session, evidence.SnapshotRef)
 	return Result{
 		Outcome:      OutcomeOK,
 		Evidence:     evidence,
@@ -882,7 +907,10 @@ func (m *Mock) scroll(request Request, session *mockSession) Result {
 }
 
 func (m *Mock) waitFor(request Request, session *mockSession) Result {
-	if request.Args.Wait.Empty() {
+	condition := WaitCondition{
+		Selector: request.Args.Selector, Text: request.Args.Text, URL: request.Args.URL,
+	}
+	if condition.Empty() {
 		return refused(&Error{Code: CodeInvalidRequest, Message: "waitFor requires a selector, text or URL condition"})
 	}
 	if failure := m.scriptedFailure(request, session, ""); failure != nil {
@@ -892,7 +920,7 @@ func (m *Mock) waitFor(request Request, session *mockSession) Result {
 	if typed != nil {
 		return m.redactionFailure(session)
 	}
-	if m.conditionHolds(request.Args.Wait, session) {
+	if m.conditionHolds(condition, session) {
 		return Result{
 			Outcome:  OutcomeOK,
 			Evidence: evidence,
@@ -952,6 +980,7 @@ func (m *Mock) download(request Request, session *mockSession) Result {
 	if err != nil {
 		return m.redactionFailure(session)
 	}
+	m.registerRefs(session, updated.DownloadRef)
 	return Result{
 		Outcome:  OutcomeOK,
 		Evidence: updated,
@@ -985,6 +1014,7 @@ func (m *Mock) screenshot(_ Request, session *mockSession) Result {
 	if err != nil {
 		return m.redactionFailure(session)
 	}
+	m.registerRefs(session, updated.ScreenshotRef)
 	return Result{
 		Outcome:  OutcomeOK,
 		Evidence: updated,
@@ -1098,6 +1128,17 @@ func (m *Mock) navigate(session *mockSession, target string) bool {
 	return true
 }
 
+func (m *Mock) registerRefs(session *mockSession, refs ...string) {
+	if session.refs == nil {
+		session.refs = make(map[string]bool)
+	}
+	for _, ref := range refs {
+		if ref != "" {
+			session.refs[ref] = true
+		}
+	}
+}
+
 // renderEvidence redacts, bounds and hashes the page observation. Any failure
 // is a redaction/storage failure: the command fails instead of returning an
 // unredacted value.
@@ -1112,6 +1153,7 @@ func (m *Mock) renderEvidence(session *mockSession) (Evidence, *Error) {
 	if err != nil {
 		return Evidence{}, &Error{Code: CodePolicyDenied, Message: "evidence redaction failed; the secret was not returned"}
 	}
+	m.registerRefs(session, evidence.HTMLRef, evidence.TextRef)
 	return evidence, nil
 }
 

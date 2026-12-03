@@ -214,10 +214,11 @@ type Args struct {
 	// DX and DY scroll by a signed offset.
 	DX int `json:"dx,omitempty"`
 	DY int `json:"dy,omitempty"`
-	// Wait is the waitFor predicate.
-	Wait WaitCondition `json:"wait,omitempty"`
-	// Timeout bounds a command's deadline. Zero means the adapter default.
-	Timeout time.Duration `json:"timeout,omitempty"`
+	// Text is the waitFor text predicate; Selector and URL are the other
+	// waitFor predicates. They are flat on the wire and in-process.
+	Text string `json:"text,omitempty"`
+	// TimeoutMs bounds a command's deadline. Zero means the adapter default.
+	TimeoutMs int `json:"timeoutMs,omitempty"`
 	// FileRef is a Keel file reference for upload. An arbitrary host path is
 	// never accepted.
 	FileRef string `json:"fileRef,omitempty"`
