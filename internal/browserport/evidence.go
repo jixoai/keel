@@ -10,16 +10,18 @@ import (
 )
 
 // BlobStore is the content-addressed storage the evidence layer writes to. The
-// mock uses an in-memory implementation; a real adapter binds the host blob
-// store. Put is idempotent per digest.
+// mock uses an in-memory, dev-only implementation; a real adapter binds an
+// adapter-local store whose refs are valid only while the lease is live. Put is
+// idempotent per digest.
 type BlobStore interface {
 	Put(data []byte) (ref string, sha256Hex string, err error)
 	Get(ref string) ([]byte, error)
 }
 
-// MemoryBlobs is an in-memory content-addressed store. Immutable: a ref always
-// returns the bytes it was created from, and an updated page produces a new
-// capture with a new ref.
+// MemoryBlobs is a dev-only in-memory content-addressed store. It is not
+// lease-scoped or durable: the real adapter owns evidence lifetime. Immutable:
+// a ref always returns the bytes it was created from, and an updated page
+// produces a new capture with a new ref.
 type MemoryBlobs struct {
 	mu      sync.RWMutex
 	objects map[string][]byte
