@@ -193,14 +193,14 @@ type botPersonaRequest struct {
 }
 
 type botWriteRequest struct {
-	BotID            string             `json:"botId"`
-	Name             string             `json:"name"`
-	ProfileID        string             `json:"profileId"`
-	ModelKind        string             `json:"modelKind"`
-	DefaultModel     *botteam.ModelRef  `json:"defaultModel"`
-	Harness          *botteam.Harness   `json:"harness"`
-	Archived         *bool              `json:"archived"`
-	ExpectedArchived *bool              `json:"expectedArchived"`
+	BotID            string            `json:"botId"`
+	Name             string            `json:"name"`
+	ProfileID        string            `json:"profileId"`
+	ModelKind        string            `json:"modelKind"`
+	DefaultModel     *botteam.ModelRef `json:"defaultModel"`
+	Harness          *botteam.Harness  `json:"harness"`
+	Archived         *bool             `json:"archived"`
+	ExpectedArchived *bool             `json:"expectedArchived"`
 	// Account and Persona are create-only: they make the Bot's identity in the
 	// same request instead of requiring a pre-existing Profile.
 	Account *botAccountRequest `json:"account"`
