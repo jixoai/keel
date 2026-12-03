@@ -49,19 +49,23 @@ func IsCredentialKey(key string) bool {
 	normalized := strings.NewReplacer("-", "", "_", "", ".", "", " ", "").Replace(lower)
 	switch normalized {
 	case "cookie", "setcookie", "authorization", "proxyauthorization", "xapikey",
-		"sid", "phpsessid", "jsessionid", "sessid", "otp", "totp", "onetimecode":
+		"sid", "phpsessid", "jsessionid", "sessid", "sessionid", "otp", "totp", "onetimecode":
 		return true
 	}
 	return strings.Contains(normalized, "token") || strings.Contains(normalized, "secret") ||
 		strings.Contains(normalized, "password") || strings.Contains(normalized, "csrf") ||
-		strings.Contains(normalized, "xsrf") || strings.HasSuffix(normalized, "apikey")
+		strings.Contains(normalized, "xsrf") || strings.HasSuffix(normalized, "apikey") ||
+		// Prefixed session-cookie names: connect.sid, laravel_session,
+		// ASP.NET_SessionId and similar.
+		strings.HasSuffix(normalized, "session") || strings.HasSuffix(normalized, "sessionid") ||
+		strings.HasSuffix(normalized, "sid")
 }
 
 var (
 	// headerLine matches an HTTP-style header at a text-node boundary: the
 	// start of a line or immediately after an HTML tag. Group 1 is the boundary
 	// prefix (`>` plus indentation), 2 the key, 3 the separator, 4 the value.
-	headerLine = regexp.MustCompile(`(?im)((?:^|>)[ \t]*)([A-Za-z0-9-]+)(\s*:\s*)([^\r\n<]*)`)
+	headerLine = regexp.MustCompile(`(?im)((?:^|[>\s])[ \t]*)([A-Za-z0-9-]+)(\s*:\s*)([^\r\n<]*)`)
 	// bearerToken matches a bearer credential anywhere in text.
 	bearerToken = regexp.MustCompile(`(?i)(bearer\s+)([A-Za-z0-9._~+/=-]+)`)
 	// jwtToken matches a three-part JWT-shaped value.

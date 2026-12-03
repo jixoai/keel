@@ -1,6 +1,7 @@
 package browserport
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
@@ -562,5 +563,56 @@ func TestErrorRendersWithoutSecrets(t *testing.T) {
 	}
 	if (&Error{Code: CodeLeaseLost}).Error() != "lease_lost" {
 		t.Fatalf("Error() without a message included one")
+	}
+}
+
+func TestCredentialKeyClassificationSessionCookieVariants(t *testing.T) {
+	for _, key := range []string{
+		"session-id", "_session_id", "sessionid", "connect.sid",
+		"laravel_session", "ASP.NET_SessionId", "phpsessid", "jsessionid",
+	} {
+		if !IsCredentialKey(key) {
+			t.Fatalf("session cookie key %q is not classified as a credential", key)
+		}
+	}
+}
+
+func TestEmbeddedHeaderAndDerivedTextAreRedacted(t *testing.T) {
+	input := `Callback complete Authorization: Basic dXNlcjpwYXNz X-Api-Key: key-4 Cookie: sid=abc123`
+	out, err := DefaultRedaction(input)
+	if err != nil {
+		t.Fatalf("Redact: %v", err)
+	}
+	for _, secret := range []string{"dXNlcjpwYXNz", "key-4", "sid=abc123"} {
+		if strings.Contains(out, secret) {
+			t.Fatalf("embedded header secret %q survived: %s", secret, out)
+		}
+	}
+	// Derived text (tags replaced with spaces) must use the same boundary.
+	derived := `Callback complete <p>Authorization: Basic dXNlcjpwYXNz</p> <p>X-Api-Key: key-4</p>`
+	out, err = DefaultRedaction(derived)
+	if err != nil {
+		t.Fatalf("Redact derived: %v", err)
+	}
+	if strings.Contains(out, "dXNlcjpwYXNz") || strings.Contains(out, "key-4") {
+		t.Fatalf("HTML-embedded header secret survived: %s", out)
+	}
+}
+
+func TestEvidenceRefsExpireWithTheLease(t *testing.T) {
+	mock := NewMock(DefaultMockConfig())
+	ctx := context.Background()
+	inv := Invocation{TenantID: "tenant-a", BotID: "bot-a", AccountID: "account-1", SessionID: "session-a", ToolCallID: "call-a"}
+	result := mock.Execute(ctx, Request{
+		Invocation: inv, AccountRef: "acct-alpha", ProfileRef: "profile-alpha", Command: CommandOpen,
+		Args: Args{URL: "https://mock.example/dashboard"},
+	})
+	if result.Outcome != OutcomeOK || result.Evidence.HTMLRef == "" {
+		t.Fatalf("open = %+v, want evidence with an HTML ref", result)
+	}
+	fixture := mock.Fixture()
+	fixture.AdvanceClock(DefaultLeaseTTL + time.Second)
+	if _, err := fixture.ResolveRef(result.Evidence.HTMLRef); err == nil {
+		t.Fatal("an evidence ref resolved after its lease expired; refs must be lease-scoped")
 	}
 }

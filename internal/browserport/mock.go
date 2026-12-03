@@ -473,17 +473,19 @@ func (m *Mock) Fixture() ConformanceFixture {
 // conformance contract's not_found-after-release behavior observable.
 func (m *Mock) resolveRef(ref string) ([]byte, error) {
 	m.mu.Lock()
+	defer m.mu.Unlock()
 	active := false
-	for _, session := range m.sessions {
-		if session.refs[ref] {
+	for leaseID, session := range m.sessions {
+		if session.refs[ref] && m.leases.Live(leaseID) {
 			active = true
 			break
 		}
 	}
-	m.mu.Unlock()
 	if !active {
 		return nil, fmt.Errorf("browserport: evidence ref %q is not active", ref)
 	}
+	// Keep the mock lock through the read so a concurrent release cannot pass
+	// the liveness check and still return bytes.
 	return m.blobs.Get(ref)
 }
 
