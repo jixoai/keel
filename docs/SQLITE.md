@@ -889,13 +889,15 @@ reason. Review date: 2026-12-03.
 Supervisor event-JSON counters, in-transaction blob references (`AddRefTx` as a
 store method; the kernel's SQLite session transaction records refs directly),
 checkpoint pruning, transcript search/export, the command invocation state
-machine, subagent-link and external-session projections, the trigger catch-up
-cursor, and operator-scoped (RLS bypass) transactions, plus every method not
-listed in `internal/store/sqlite_backend.go`, `internal/store/sqlite_jobs.go`,
+machine, subagent-link and external-session projections, and operator-scoped
+(RLS bypass) transactions, plus every method not listed in
+`internal/store/sqlite_backend.go`, `internal/store/sqlite_jobs.go`,
 `internal/store/sqlite_product_io.go` or `internal/kernel/sqlite.go`. They
-return `ErrUnsupported`; none runs PostgreSQL SQL against SQLite. The lite
-product graph (`keel serve --project`, SQLite storage) is supported.
-`cmd/runtime` and `keel admin` remain PostgreSQL-only: they call
+return `ErrUnsupported`; none runs PostgreSQL SQL against SQLite. The trigger
+catch-up cursor is an `accepted-capability`, not a request-time 501: triggers
+still fire, the API reports `triggers.catchup=false`, and startup logs the
+missing cursor. The lite product graph (`keel serve --project`, SQLite storage)
+is supported. `cmd/runtime` and `keel admin` remain PostgreSQL-only: they call
 `Store.RequirePostgres` after open and refuse SQLite with a typed
 `store.ErrUnsupported` at startup (not a request-time 500).
 
