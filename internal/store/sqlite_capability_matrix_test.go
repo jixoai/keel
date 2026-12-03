@@ -29,7 +29,8 @@ func TestSQLiteSurfaceDecisionTableIsWellFormed(t *testing.T) {
 		}
 		seen[decision.Surface] = true
 		switch decision.Status {
-		case SQLiteSurfaceImplemented, SQLiteSurfaceAccepted501, SQLiteSurfaceNotApplicable:
+		case SQLiteSurfaceImplemented, SQLiteSurfaceAccepted501,
+			SQLiteSurfaceAcceptedCapability, SQLiteSurfaceNotApplicable:
 		default:
 			t.Fatalf("%s has unknown status %q", decision.Surface, decision.Status)
 		}
@@ -58,13 +59,19 @@ func TestSQLiteSurfaceDecisionTableIsWellFormed(t *testing.T) {
 
 // TestSQLiteSurfaceDecisionTableMatchesDocs pins the two decision tables
 // together. The docs table is the operator-facing contract; a row that exists
-// in only one place is how a silent degradation gets re-introduced.
+// in only one place, or whose status/reason/review date drifted, is how a
+// silent degradation gets re-introduced.
 func TestSQLiteSurfaceDecisionTableMatchesDocs(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join("..", "..", "docs", "SQLITE.md"))
 	if err != nil {
 		t.Fatalf("read docs/SQLITE.md: %v", err)
 	}
-	docs := make(map[string]bool)
+	type docRow struct{ status, reason, review string }
+	normalize := func(s string) string {
+		s = strings.ReplaceAll(s, "`", "")
+		return strings.Join(strings.Fields(s), " ")
+	}
+	docs := make(map[string]docRow)
 	inSection := false
 	rows := 0
 	for _, line := range strings.Split(string(data), "\n") {
@@ -78,14 +85,18 @@ func TestSQLiteSurfaceDecisionTableMatchesDocs(t *testing.T) {
 		}
 		if strings.HasPrefix(trimmed, "|") {
 			cells := strings.Split(trimmed, "|")
-			if len(cells) < 3 {
+			if len(cells) < 5 {
 				continue
 			}
 			surface := strings.ReplaceAll(strings.TrimSpace(cells[1]), "`", "")
 			if surface == "" || surface == "Surface" || strings.Contains(surface, "---") {
 				continue
 			}
-			docs[surface] = true
+			docs[surface] = docRow{
+				status: normalize(cells[2]),
+				reason: normalize(cells[3]),
+				review: normalize(cells[4]),
+			}
 			rows++
 			continue
 		}
@@ -93,25 +104,36 @@ func TestSQLiteSurfaceDecisionTableMatchesDocs(t *testing.T) {
 			break // past the table
 		}
 	}
+	var missing, extra []string
+	for _, decision := range SQLiteSurfaceDecisions {
+		doc, ok := docs[decision.Surface]
+		if !ok {
+			missing = append(missing, decision.Surface)
+			continue
+		}
+		if doc.status != string(decision.Status) {
+			t.Errorf("%s status: docs=%q code=%q", decision.Surface, doc.status, decision.Status)
+		}
+		if doc.reason != normalize(decision.Reason) {
+			t.Errorf("%s reason: docs=%q code=%q", decision.Surface, doc.reason, normalize(decision.Reason))
+		}
+		if doc.review != decision.ReviewDate {
+			t.Errorf("%s review: docs=%q code=%q", decision.Surface, doc.review, decision.ReviewDate)
+		}
+	}
 	code := make(map[string]bool, len(SQLiteSurfaceDecisions))
 	for _, decision := range SQLiteSurfaceDecisions {
 		code[decision.Surface] = true
 	}
-	var missing, extra []string
 	for surface := range docs {
 		if !code[surface] {
-			missing = append(missing, surface)
-		}
-	}
-	for surface := range code {
-		if !docs[surface] {
 			extra = append(extra, surface)
 		}
 	}
 	sort.Strings(missing)
 	sort.Strings(extra)
 	if len(missing) > 0 || len(extra) > 0 {
-		t.Fatalf("docs/code decision tables differ: docs-only=%v code-only=%v", missing, extra)
+		t.Fatalf("docs/code decision tables differ: docs-only=%v code-only=%v", extra, missing)
 	}
 	if len(docs) == 0 {
 		t.Fatal("parsed no docs decision rows")
@@ -132,12 +154,24 @@ func TestSQLiteSurfaceConformance(t *testing.T) {
 		t.Run(decision.Surface, func(t *testing.T) {
 			switch decision.Probe {
 			case SQLiteProbeServeSeam:
-				// The serve graph owns this seam. Depending on the surface the
-				// observable is an HTTP 501 or a false capability bit; both
-				// must be named in the decision so a client can see the truth.
-				if decision.Status != SQLiteSurfaceAccepted501 ||
-					(!strings.Contains(decision.Reason, "501") && !strings.Contains(decision.Reason, "capabilities")) {
-					t.Fatalf("serve seam decision must stay accepted-501 with a 501/capability reason: %+v", decision)
+				// The serve graph owns this seam. accepted-501 must name a 501
+				// route; accepted-capability must name the capability bit and
+				// must not pretend a 501 route exists.
+				switch decision.Status {
+				case SQLiteSurfaceAccepted501:
+					if !strings.Contains(decision.Reason, "501") && !strings.Contains(decision.Reason, "capabilities") {
+						t.Fatalf("accepted-501 serve seam has no 501 reason: %+v", decision)
+					}
+				case SQLiteSurfaceAcceptedCapability:
+					if !strings.Contains(decision.Reason, "triggers.catchup") &&
+						!strings.Contains(decision.Reason, "capability") {
+						t.Fatalf("accepted-capability seam has no capability reason: %+v", decision)
+					}
+					if strings.Contains(decision.Reason, "answers 501") {
+						t.Fatalf("accepted-capability seam claims a 501 route: %+v", decision)
+					}
+				default:
+					t.Fatalf("serve seam decision has unsupported status %q: %+v", decision.Status, decision)
 				}
 				if st.Backend() != BackendSQLite {
 					t.Fatalf("backend = %q, want sqlite", st.Backend())

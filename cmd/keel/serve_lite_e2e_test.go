@@ -318,11 +318,15 @@ func TestLiteServeCoreSQLiteE2E(t *testing.T) {
 	// test clears.
 	features := liteCapabilities(t, client, base)
 	for _, name := range []string{"session.search", "session.export", "settings.secrets", "commands.execute", "triggers.catchup"} {
-		if features[name] {
+		value, ok := features[name]
+		if !ok {
+			t.Fatalf("capability %q is missing from the capability document: %v", name, features)
+		}
+		if value {
 			t.Fatalf("capability %q advertised on SQLite: %v", name, features)
 		}
 	}
-	if !features["triggers"] {
+	if value, ok := features["triggers"]; !ok || !value {
 		t.Fatalf("triggers must stay available on SQLite (firing works; only catch-up is absent): %v", features)
 	}
 	for _, name := range []string{"settings.models", "plugins.audit", "mcp.apps.context"} {
@@ -347,6 +351,15 @@ func TestLiteServeCoreSQLiteE2E(t *testing.T) {
 		t.Fatalf("create session body: %v: %s", err, body)
 	}
 	sessionID := created.SessionID
+
+	// The command execution route is a real 501 on SQLite, matching the
+	// decision table (not merely a false capability key).
+	status, body = liteDo(t, client, http.MethodPost,
+		base+"/v1/sessions/"+sessionID+"/commands/compact",
+		strings.NewReader(`{"requestId":"cap-501"}`), csrf)
+	if status != http.StatusNotImplemented {
+		t.Fatalf("command execute on SQLite = %d %s, want 501", status, body)
+	}
 
 	// SSE subscribes before the append: the in-process SQLite commit bus must
 	// wake the stream without a database LISTEN connection or a 5s poll.

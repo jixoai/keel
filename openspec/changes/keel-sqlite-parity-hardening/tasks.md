@@ -92,3 +92,21 @@
 - [x] 7.5 P2 `d.db`/`d.wal`/`g.db` 不再在关闭路径置 nil；`resetFailure` 只用于
   Open 重试；tenant 丢弃 latch 时过滤 `ErrSyncFailed`。`-race` 覆盖
   `TestConcurrentCloseAndUse`、WAL/sync/close 用例与 store 配置/能力用例。
+
+## 8. 增量复核修复（2026-12-03）
+
+- [x] 8.1 P1-A `command execution` 的 nil-store 分支改为 typed `store.ErrUnsupported`
+  + 501（保留 `code=not_wired`）；`TestCommandExecuteNotWiredIs501` 与 lite E2E
+  对 SQLite 路由断言 501；矩阵/docs 的 reason 同步为真实状态。
+- [x] 8.2 P1-A `TestSQLiteSurfaceDecisionTableMatchesDocs` 现在逐行比较
+  surface + status + reason + review date，不只比较 surface 集合。
+- [x] 8.3 P1-B 新增 `accepted-capability` 状态，trigger catch-up 使用它；
+  spec/design/docs/代码注释统一为“能力位 false + 启动日志，不假装有 501 路由”。
+  `TestSQLiteSurfaceConformance` 区分 accepted-501 与 accepted-capability；
+  harnessapi/lite E2E 用 `, ok := features[...]` 断言 `triggers.catchup` 键存在。
+- [x] 8.4 P1-C `run()` 在 measure 前检查 `retryAfter`；measure 失败设置短时间
+  退避，`maybeCheckpoint` 也门控；`TestWALGovernorMeasureBackoffSkipsMeasure`
+  验证第二次 run 不调用 measure、backoff 到期恢复、sync-class 仍 latch。
+- [x] 8.5 P2 `CloseWithCheckpoint` 幂等（共享 `closeOnce`，重复调用返回首次结果）；
+  tenant eviction 的 busy TRUNCATE 不再进 `closeErrs`（仅最终关停记录）；
+  `resetFailure` 不再重置 `syncReported`（冷开失败只计一次）。

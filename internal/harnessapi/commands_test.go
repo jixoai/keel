@@ -1250,6 +1250,26 @@ func TestCommandCatalogMarksNotWired(t *testing.T) {
 	}
 }
 
+// TestCommandExecuteNotWiredIs501 pins the storage-capability refusal: an
+// absent command store is a 501 with the not_wired code, not a 503, matching
+// the SQLite decision table.
+func TestCommandExecuteNotWiredIs501(t *testing.T) {
+	harness := newCommandHarness(t, func(cfg *Config) {
+		cfg.CommandStore = nil
+		cfg.SessionIdle = nil
+	})
+	harness.addPluginCommands(pluginCommandFixture("vendor.one", "refresh", pluginpkg.DangerWrite, true, ""))
+	code, body := harness.do(t, http.MethodPost, harness.commandPath("vendor.one:refresh"), map[string]any{
+		"requestId": "r501",
+	})
+	if code != http.StatusNotImplemented {
+		t.Fatalf("not-wired execute = %d %v, want 501", code, body)
+	}
+	if body["code"] != CommandCodeNotWired {
+		t.Fatalf("not-wired execute code = %v, want %q", body["code"], CommandCodeNotWired)
+	}
+}
+
 func TestCommandCatalogDegradesWhenSkillLibraryFails(t *testing.T) {
 	harness := newCommandHarness(t, nil)
 	harness.addPluginCommands(pluginCommandFixture("vendor.one", "refresh", pluginpkg.DangerWrite, true, ""))

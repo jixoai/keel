@@ -90,13 +90,16 @@ PRAGMA wal_checkpoint(PASSIVE)  -> busy, log_frames, checkpointed
 The matrix lives in code (`internal/store/sqlite_capability_matrix.go`) and is
 mirrored in `docs/SQLITE.md`. Each row carries status, reason and review date.
 The conformance test walks the matrix and asserts the observable behavior, and a
-second test compares the docs table's surface set with the code table so a row
-cannot go missing from either side. Statuses:
+second test compares the docs table with the code table (surface set, status,
+reason and review date) so a row or decision cannot drift. Statuses:
 
 - `implemented`: a supported SQLite path exists; the test runs it.
 - `accepted-501`: the surface stays refused; the test asserts the typed
-  `ErrUnsupported` (mapped to HTTP 501 by the central handler) or the explicit
-  capability bit (`triggers.catchup=false`, `commands.execute=false`).
+  `ErrUnsupported` (mapped to HTTP 501 by the central handler) or a 501 route
+  with the command `not_wired` code.
+- `accepted-capability`: there is no request route to refuse; the test asserts
+  the named capability bit is false and startup logs the reason
+  (`triggers.catchup=false`). The status must never be described as a 501 route.
 - `not-applicable`: the concept does not exist in the SQLite profile (for
   example RLS bypass or cross-process leases); the test asserts the capability
   bit is false or the operation is explicitly refused.

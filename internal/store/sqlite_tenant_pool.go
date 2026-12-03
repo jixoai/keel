@@ -326,18 +326,20 @@ func (p *tenantDBPool) removeLocked(h *tenantHandle) {
 		p.lru.Remove(h.elem)
 		h.elem = nil
 	}
-	p.closeHandle(h)
+	p.closeHandle(h, false)
 }
 
-// closeHandle closes one tenant file. A latched handle's ErrSyncFailed is
-// already reported through sqlite_sync_failures_total and the caller is
-// discarding/reopening it; recording it again would make a later clean shutdown
-// report a non-nil CloseError.
-func (p *tenantDBPool) closeHandle(h *tenantHandle) {
+// closeHandle closes one tenant file. Eviction/recovery (record=false) does not
+// append its checkpoint result: a busy TRUNCATE on an idle-handle eviction is
+// expected and must not make a later clean shutdown report a non-nil
+// CloseError. A latched handle's ErrSyncFailed is already reported through
+// sqlite_sync_failures_total. Final backend shutdown (record=true) records
+// everything except that typed latch.
+func (p *tenantDBPool) closeHandle(h *tenantHandle, record bool) {
 	if h == nil || h.db == nil {
 		return
 	}
-	if err := h.db.CloseWithCheckpoint(); err != nil && !errors.Is(err, sqliteadapter.ErrSyncFailed) {
+	if err := h.db.CloseWithCheckpoint(); err != nil && record && !errors.Is(err, sqliteadapter.ErrSyncFailed) {
 		p.closeErrs = append(p.closeErrs, err)
 	}
 }
@@ -369,7 +371,7 @@ func (p *tenantDBPool) close() {
 				p.lru.Remove(h.elem)
 				h.elem = nil
 			}
-			p.closeHandle(h)
+			p.closeHandle(h, true)
 		}
 		p.handles = make(map[uuid.UUID]*tenantHandle)
 		p.mu.Unlock()

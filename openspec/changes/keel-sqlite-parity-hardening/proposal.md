@@ -14,8 +14,8 @@
 2. **sync/I-O 失败没有停机语义**：SQLite 报 `SQLITE_IOERR` 后，调用方可能继续写；
    lite 场景没有“这个文件已经不可信”的显式状态。
 3. **能力差异没有收口**：`docs/SQLITE.md` 的 PG-only 面是一张说明表，缺少
-   “implemented / accepted-501 / not-applicable”的逐项裁决、理由、复核日期和
-   conformance 断言，容易在后续迭代里静默降级。
+   “implemented / accepted-501 / accepted-capability / not-applicable”的逐项裁决、
+   理由、复核日期和 conformance 断言，容易在后续迭代里静默降级。
 
 同时，社区已有 `liustack/sqlite` 这类替代驱动。本次评估结论是**继续使用
 modernc**；但“下次想换驱动时先过哪些闸门”必须写成 spec，而不是口头共识。
@@ -51,13 +51,15 @@ modernc**；但“下次想换驱动时先过哪些闸门”必须写成 spec，
 ### 3. 能力收口
 
 - 把 `docs/SQLITE.md` 的 PG-only 面逐项变成决策表：
-  `implemented | accepted-501（理由 + 复核日期） | not-applicable（理由）`。
+  `implemented | accepted-501（理由 + 复核日期） | accepted-capability（能力位
+  false + 启动日志，不假装有 501 路由） | not-applicable（理由）`。
 - trigger catch-up cursor 与 command execution 同样入表；SQLite 上
   `/v1/capabilities` 明确报告 `triggers.catchup=false` / `commands.execute=false`，
-  不允许“引擎存在但能力不可见”的静默降级。
+  command 执行路由返回 501（code=not_wired），不允许“引擎存在但能力不可见”的静默降级。
 - 新增 `internal/store` 的 SQLite 决策表与 conformance 测试：每个
-  accepted-501 面断言 `ErrUnsupported`/501，每个 implemented 面跑通，每个
-  not-applicable 面断言能力位为 false 或显式拒绝。
+  accepted-501 面断言 `ErrUnsupported`/501，每个 accepted-capability 面断言能力位
+  false 且键存在，每个 implemented 面跑通，每个 not-applicable 面断言能力位为 false
+  或显式拒绝。
 - 禁止“表格写了 supported、代码却静默降级”。
 
 ### 4. 驱动替换闸门

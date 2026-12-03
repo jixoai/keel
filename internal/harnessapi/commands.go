@@ -647,8 +647,7 @@ func (s *Server) executeSessionCommand(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.cfg.CommandStore == nil || s.cfg.SessionIdle == nil {
-		writeCommandError(w, http.StatusServiceUnavailable, CommandCodeNotWired,
-			"command execution is not wired in this deployment")
+		writeCommandUnsupported(w, fmt.Errorf("%w: command execution is not wired in this deployment", store.ErrUnsupported))
 		return
 	}
 	resolved, found, err := s.resolveCommand(r.Context(), tenantID, sessionID, rawName)
@@ -1494,6 +1493,21 @@ func commandErrorStatus(code string) int {
 	default:
 		return http.StatusInternalServerError
 	}
+}
+
+// writeCommandUnsupported is the typed storage-capability refusal for a route
+// whose backing seam is absent on this backend. It keeps the command error
+// code while mapping store.ErrUnsupported to 501, matching the capability
+// decision table.
+func writeCommandUnsupported(w http.ResponseWriter, err error) {
+	if err != nil && errors.Is(err, store.ErrUnsupported) {
+		writeJSON(w, http.StatusNotImplemented, map[string]any{
+			"error": logsafe.Redact(err.Error()),
+			"code":  CommandCodeNotWired,
+		})
+		return
+	}
+	writeErr(w, http.StatusServiceUnavailable, err)
 }
 
 func writeCommandError(w http.ResponseWriter, status int, code, message string) {

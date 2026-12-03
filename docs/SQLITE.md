@@ -243,9 +243,11 @@ slot is released (`store.Config.SQLiteWALLimit` → `sqliteadapter.Config.WALLim
   slow reader cannot stall writers or consume a tenant's 1–2 main connections. At most
   one check is in flight per file.
 - A busy/timed-out checkpoint backs off until the WAL has grown by another quarter of
-  the limit (`limit/4`); it never retries in a tight loop. A checkpoint-path I/O error
-  also feeds the file's sync-failure latch (see below) and always sets the backoff, so
-  a persistent error cannot turn every write release into a retry.
+  the limit (`limit/4`); it never retries in a tight loop. A failed measurement has no
+  byte count to compare, so it uses a short bounded time backoff and the next write
+  release does not issue another PASSIVE measurement until it expires. A checkpoint-path
+  I/O error also feeds the file's sync-failure latch (see below) and always sets a
+  backoff, so a persistent error cannot turn every write release into a retry.
 - Commits are never reordered or lost: the governor only checkpoints frames that are
   already durable.
 
@@ -858,27 +860,29 @@ the durable audit row, restart and re-read the disabled state).
 
 Every PostgreSQL-only surface has an explicit decision. The same table lives in
 `internal/store/sqlite_capability_matrix.go` and is asserted by
-`TestSQLiteSurfaceConformance`; a status cannot be changed without changing the
-observable behavior. Review date: 2026-12-03.
+`TestSQLiteSurfaceConformance` and `TestSQLiteSurfaceDecisionTableMatchesDocs`
+(surface set plus status/reason/review date). `accepted-capability` means there
+is no request route to refuse: the capability bit is false and startup logs the
+reason. Review date: 2026-12-03.
 
 | Surface | SQLite decision | Reason | Review |
 |---|---|---|---|
-| transcript search/export | `accepted-501` | the serve graph leaves `SessionSearch`/`SessionExport` nil; `/v1/sessions/search` and export answer 501 | 2026-12-03 |
-| command invocation state machine | `accepted-501` | no tenant-file table or lease semantics; the store method fails closed before writing | 2026-12-03 |
-| command execution | `accepted-501` | the serve graph leaves `CommandInvocationStore` nil; `/v1/capabilities` reports `commands.execute=false` and the route answers 501 | 2026-12-03 |
-| trigger catch-up cursor | `accepted-501` | the serve graph leaves `TriggerState` nil; scheduled fires still work, but restart catch-up is unavailable and `/v1/capabilities` reports `triggers.catchup=false` | 2026-12-03 |
-| subagent-link projection | `accepted-501` | the projection SQL is PostgreSQL-only; no SQLite table exists | 2026-12-03 |
-| external-session projection | `accepted-501` | the read joins PostgreSQL-only state; SQLite keeps the typed refusal | 2026-12-03 |
-| supervisor event-JSON counters | `accepted-501` | counters are computed from PostgreSQL event JSON | 2026-12-03 |
-| checkpoint pruning | `accepted-501` | no tenant-file port; events remain the truth and are never deleted | 2026-12-03 |
-| in-transaction blob references (`AddRefTx`) | `accepted-501` | needs a PostgreSQL savepoint and the FK/KEY SHARE race; `AddRef` records its own tenant transaction | 2026-12-03 |
-| operator-scoped (RLS bypass) transactions | `not-applicable` | SQLite has no RLS; the tenant file is the boundary | 2026-12-03 |
-| LISTEN/NOTIFY | `not-applicable` | no database-level pub/sub; in-process commit bus + SSE resume | 2026-12-03 |
-| cross-process leases | `not-applicable` | the supported SQLite profile is one process; coordinator + writer lock | 2026-12-03 |
-| `Store.ControlDB()` (control-level handle) | `implemented` | control file opened at boot; Exec/Begin writes queue on the control FIFO | 2026-12-03 |
-| `Store.PoolForTest()` (pgx pool, test-only) | `implemented` | PostgreSQL test escape hatch; returns nil for SQLite | 2026-12-03 |
-| `Store.PoolStats()` | `implemented` | returns nil for SQLite; the adapter exposes its own Stats seam | 2026-12-03 |
-| `ListenNotifications()` | `accepted-501` | typed `ErrUnsupported`; SSE uses the in-process commit bus | 2026-12-03 |
+| transcript search/export | `accepted-501` | the serve graph leaves SessionSearch/SessionExport nil on SQLite; /v1/sessions/search and export answer 501 instead of sending PostgreSQL SQL to the control file | 2026-12-03 |
+| command invocation state machine | `accepted-501` | no tenant-file table or lease semantics are implemented; the store method fails closed before writing | 2026-12-03 |
+| command execution | `accepted-501` | the serve graph leaves CommandInvocationStore nil on SQLite; /v1/capabilities reports commands.execute=false and the route answers 501 with code=not_wired | 2026-12-03 |
+| trigger catch-up cursor | `accepted-capability` | the serve graph leaves TriggerState nil on SQLite; scheduled fires still work but restart catch-up is unavailable. There is no request route to refuse: /v1/capabilities reports triggers.catchup=false and startup logs the reason | 2026-12-03 |
+| subagent-link projection | `accepted-501` | the projection SQL is PostgreSQL-only; no SQLite table exists in this slice | 2026-12-03 |
+| external-session projection | `accepted-501` | the external-session read joins PostgreSQL-only state; SQLite keeps the typed refusal | 2026-12-03 |
+| supervisor event-JSON counters | `accepted-501` | the supervisor counters are computed from PostgreSQL event JSON; no SQLite implementation | 2026-12-03 |
+| checkpoint pruning | `accepted-501` | the PostgreSQL prune SQL has no tenant-file port; events remain the source of truth and are never deleted | 2026-12-03 |
+| in-transaction blob references (AddRefTx) | `accepted-501` | AddRefTx depends on a PostgreSQL savepoint and FK/KEY SHARE race; the supported AddRef records its own tenant-file transaction | 2026-12-03 |
+| operator-scoped (RLS bypass) transactions | `not-applicable` | SQLite has no RLS; the tenant file itself is the boundary, so there is no bypass escape hatch | 2026-12-03 |
+| LISTEN/NOTIFY | `not-applicable` | SQLite has no database-level pub/sub; the lite profile uses the in-process commit bus plus SSE resume | 2026-12-03 |
+| cross-process leases | `not-applicable` | the supported SQLite profile is one process; the in-process write coordinator plus SQLite's writer lock is the boundary | 2026-12-03 |
+| Store.ControlDB() (control-level handle) | `implemented` | the control file is opened at boot and its Exec/Begin writes queue on the control FIFO | 2026-12-03 |
+| Store.PoolForTest() (pgx pool, test-only) | `implemented` | it is a PostgreSQL test escape hatch and returns nil for SQLite | 2026-12-03 |
+| Store.PoolStats() | `implemented` | it returns nil for SQLite; SQLite pool counters are exposed by the adapter's Stats seam | 2026-12-03 |
+| ListenNotifications() | `accepted-501` | typed ErrUnsupported; SSE uses the in-process commit bus | 2026-12-03 |
 
 ## Unsupported in this slice
 

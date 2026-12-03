@@ -30,6 +30,10 @@ const (
 	walCheckpointBudget = 100 * time.Millisecond
 	// walMeasureBudget bounds the PASSIVE measurement query.
 	walMeasureBudget = 2 * time.Second
+	// walMeasureBackoff is the minimum delay after a failed measurement. A
+	// byte-growth threshold cannot gate a measurement that never produced a
+	// byte count, so this failure uses a short time backoff.
+	walMeasureBackoff = time.Second
 	// walTruncateBudget bounds the shutdown TRUNCATE checkpoint.
 	walTruncateBudget = 5 * time.Second
 )
@@ -43,23 +47,31 @@ type walGovernor struct {
 	pageSize int64
 	observer storage.SQLiteObserver
 
+	// measureFn is the PASSIVE measurement seam (tests replace it to count
+	// calls). The default is measure.
+	measureFn      func() (int64, error)
+	measureBackoff time.Duration
+
 	mu           sync.Mutex
 	checking     bool
 	closed       bool
 	retryAtBytes int64
+	retryAfter   time.Time
 	wg           sync.WaitGroup
 	closeOnce    sync.Once
 }
 
 func newWALGovernor(owner *DB, db *sql.DB, kind string, limit int64, observer storage.SQLiteObserver) *walGovernor {
 	g := &walGovernor{
-		owner:    owner,
-		db:       db,
-		kind:     kind,
-		limit:    limit,
-		pageSize: 4096,
-		observer: observer,
+		owner:          owner,
+		db:             db,
+		kind:           kind,
+		limit:          limit,
+		pageSize:       4096,
+		observer:       observer,
+		measureBackoff: walMeasureBackoff,
 	}
+	g.measureFn = g.measure
 	if db != nil {
 		ctx, cancel := context.WithTimeout(context.Background(), walMeasureBudget)
 		defer cancel()
@@ -79,7 +91,7 @@ func (g *walGovernor) maybeCheckpoint() {
 		return
 	}
 	g.mu.Lock()
-	if g.closed || g.checking {
+	if g.closed || g.checking || time.Now().Before(g.retryAfter) {
 		g.mu.Unlock()
 		return
 	}
@@ -99,12 +111,17 @@ func (g *walGovernor) maybeCheckpoint() {
 }
 
 func (g *walGovernor) run() {
-	bytes, err := g.measure()
+	if g.inMeasureBackoff() {
+		return
+	}
+	bytes, err := g.measureFn()
 	if err != nil {
 		g.report("error")
 		g.fail(err, 0)
+		g.setRetryAfter(time.Now().Add(g.measureBackoff))
 		return
 	}
+	g.clearRetryAfter()
 	g.reportBytes(bytes)
 	if bytes <= g.limit {
 		g.setRetryAt(0)
@@ -213,6 +230,24 @@ func (g *walGovernor) retryAt() int64 {
 func (g *walGovernor) setRetryAt(bytes int64) {
 	g.mu.Lock()
 	g.retryAtBytes = bytes
+	g.mu.Unlock()
+}
+
+func (g *walGovernor) inMeasureBackoff() bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return !g.retryAfter.IsZero() && time.Now().Before(g.retryAfter)
+}
+
+func (g *walGovernor) setRetryAfter(at time.Time) {
+	g.mu.Lock()
+	g.retryAfter = at
+	g.mu.Unlock()
+}
+
+func (g *walGovernor) clearRetryAfter() {
+	g.mu.Lock()
+	g.retryAfter = time.Time{}
 	g.mu.Unlock()
 }
 

@@ -190,6 +190,8 @@ type DB struct {
 	syncReported     atomic.Bool
 	failMu           sync.Mutex
 	failCause        error
+	closeOnce        sync.Once
+	closeResult      error
 }
 
 var _ storage.DB = (*DB)(nil)
@@ -319,13 +321,14 @@ func (d *DB) closeDB() {
 
 // resetFailure clears the sync-failure latch. Open calls it between bounded
 // retry attempts so one IOERR on a cold open does not make every later attempt
-// fail immediately; the runtime close path keeps the latch.
+// fail immediately; the runtime close path keeps the latch. The per-handle
+// sync metric is intentionally not reset: one cold-open failure counts once,
+// not once per retry.
 func (d *DB) resetFailure() {
 	d.failMu.Lock()
 	d.failCause = nil
 	d.failMu.Unlock()
 	d.failed.Store(false)
-	d.syncReported.Store(false)
 }
 
 // initialize is the startup sequence. A tenant file is migrated on a
@@ -534,13 +537,16 @@ func (d *DB) Ping(ctx context.Context) error {
 // Close implements storage.DB. The db/wal pointers stay non-nil so a
 // concurrent read on an already-closing handle cannot race with a nil store;
 // database/sql returns ErrDBClosed and the governor's closed flag gates new
-// checks.
+// checks. Close and CloseWithCheckpoint share one closeOnce, so a second call
+// is a no-op instead of a query against a closed pool.
 func (d *DB) Close() {
 	if d == nil || d.db == nil {
 		return
 	}
-	d.wal.close()
-	_ = d.db.Close()
+	d.closeOnce.Do(func() {
+		d.wal.close()
+		_ = d.db.Close()
+	})
 }
 
 // CloseWithCheckpoint checkpoints the WAL before closing and returns both the
@@ -548,11 +554,19 @@ func (d *DB) Close() {
 // checkpoint or a close failure is recorded instead of silently discarded.
 // Shutdown uses TRUNCATE: a stopped process must leave no committed frames in
 // the WAL. A latched handle skips the checkpoint (the file is already unsafe)
-// and returns the typed durability error.
+// and returns the typed durability error. It is idempotent; the first result
+// is returned to every later caller.
 func (d *DB) CloseWithCheckpoint() error {
 	if d == nil || d.db == nil {
 		return nil
 	}
+	d.closeOnce.Do(func() {
+		d.closeResult = d.closeWithCheckpoint()
+	})
+	return d.closeResult
+}
+
+func (d *DB) closeWithCheckpoint() error {
 	if err := d.failure(); err != nil {
 		d.closeDB()
 		return err

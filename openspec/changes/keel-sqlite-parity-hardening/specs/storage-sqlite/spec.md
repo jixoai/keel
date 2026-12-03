@@ -11,7 +11,9 @@ configured limit (`wal_limit`, default 64 MiB). When the limit is exceeded it
 MUST attempt `PRAGMA wal_checkpoint(RESTART)` and wait at most 100ms for
 readers. The check MUST run outside the write slot and MUST NOT block or reorder
 commits. A failed or busy checkpoint MUST back off until the WAL has grown by
-another quarter of the limit; it MUST NOT retry in a tight loop.
+another quarter of the limit; it MUST NOT retry in a tight loop. A failed
+measurement has no byte count to compare, so it MUST use a short bounded time
+backoff and MUST NOT issue another PASSIVE measurement on every write release.
 
 A reader holding an old WAL snapshot prevents RESTART from resetting the log, so
 the WAL MAY exceed the limit for as long as that reader lives. The adapter MUST
@@ -87,22 +89,36 @@ exactly one of:
 - `implemented`: a real SQLite implementation exists;
 - `accepted-501`: the surface is intentionally refused with a typed
   `ErrUnsupported` (HTTP 501), with a reason and a review date;
+- `accepted-capability`: there is no request route to refuse; the backend
+  reports a false capability bit and logs the reason at startup. It MUST NOT be
+  described as a 501 route or as implemented;
 - `not-applicable`: the concept does not exist in the SQLite profile (for
   example RLS bypass or cross-process leases), with a reason.
 
 The decision table MUST be mirrored in code and a conformance test MUST assert
 the observable result for every row: an accepted-501 row returns the typed
-refusal, an implemented row runs, and a not-applicable row reports the
-capability false or refuses explicitly. A surface MUST NOT be described as
-supported while silently degrading.
+refusal (or a 501 route with a typed refusal), an accepted-capability row
+reports the named capability false and logs the reason, an implemented row
+runs, and a not-applicable row reports the capability false or refuses
+explicitly. A surface MUST NOT be described as supported while silently
+degrading.
 
 #### Scenario: accepted-501 stays refused
 
 - **WHEN** a caller uses transcript search/export, the command invocation state
-  machine, subagent-link/external-session projections, supervisor event-JSON
-  counters, checkpoint pruning or `AddRefTx` on SQLite
-- **THEN** the call returns `ErrUnsupported` before mutating data
-- **AND** the HTTP layer maps it to 501
+  machine, command execution, subagent-link/external-session projections,
+  supervisor event-JSON counters, checkpoint pruning or `AddRefTx` on SQLite
+- **THEN** the call returns `ErrUnsupported` before mutating data or the route
+  answers 501 with the command `not_wired` code
+- **AND** the capability table and docs name the same status
+
+#### Scenario: accepted-capability is visible
+
+- **WHEN** the trigger catch-up cursor is unavailable on SQLite
+- **THEN** `/v1/capabilities` contains `triggers.catchup=false` (the key exists,
+  not a zero-value lookup) and startup logs the reason
+- **AND** trigger firing remains available; no route pretends to return 501
+  catch-up results
 
 #### Scenario: not-applicable is explicit
 

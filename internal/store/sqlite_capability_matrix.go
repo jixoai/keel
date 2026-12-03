@@ -1,10 +1,10 @@
 package store
 
 // SQLite surface decisions. Every PostgreSQL-only surface is classified as
-// implemented, accepted-501 or not-applicable, with a reason and a review
-// date. The conformance test walks this table so a status cannot be changed
-// without changing observable behavior. The same table is mirrored in
-// docs/SQLITE.md.
+// implemented, accepted-501, accepted-capability or not-applicable, with a
+// reason and a review date. The conformance test walks this table so a status
+// cannot be changed without changing observable behavior. The same table is
+// mirrored in docs/SQLITE.md.
 
 // SQLiteSurfaceStatus is the decision vocabulary.
 type SQLiteSurfaceStatus string
@@ -15,6 +15,10 @@ const (
 	// SQLiteSurfaceAccepted501 means the surface is intentionally refused with
 	// a typed ErrUnsupported (HTTP 501) before any mutation.
 	SQLiteSurfaceAccepted501 SQLiteSurfaceStatus = "accepted-501"
+	// SQLiteSurfaceAcceptedCapability means there is no request route to
+	// refuse: the backend reports a false capability bit and logs the reason at
+	// startup. It MUST NOT be described as a 501 route or as implemented.
+	SQLiteSurfaceAcceptedCapability SQLiteSurfaceStatus = "accepted-capability"
 	// SQLiteSurfaceNotApplicable means the concept does not exist in the
 	// SQLite profile.
 	SQLiteSurfaceNotApplicable SQLiteSurfaceStatus = "not-applicable"
@@ -72,14 +76,14 @@ var SQLiteSurfaceDecisions = []SQLiteSurfaceDecision{
 	{
 		Surface:    "command execution",
 		Status:     SQLiteSurfaceAccepted501,
-		Reason:     "the serve graph leaves CommandInvocationStore nil on SQLite; /v1/capabilities reports commands.execute=false and the route answers 501",
+		Reason:     "the serve graph leaves CommandInvocationStore nil on SQLite; /v1/capabilities reports commands.execute=false and the route answers 501 with code=not_wired",
 		ReviewDate: SQLiteCapabilityReviewDate,
 		Probe:      SQLiteProbeServeSeam,
 	},
 	{
 		Surface:    "trigger catch-up cursor",
-		Status:     SQLiteSurfaceAccepted501,
-		Reason:     "the serve graph leaves TriggerState nil on SQLite; scheduled fires still work but restart catch-up is unavailable and /v1/capabilities reports triggers.catchup=false",
+		Status:     SQLiteSurfaceAcceptedCapability,
+		Reason:     "the serve graph leaves TriggerState nil on SQLite; scheduled fires still work but restart catch-up is unavailable. There is no request route to refuse: /v1/capabilities reports triggers.catchup=false and startup logs the reason",
 		ReviewDate: SQLiteCapabilityReviewDate,
 		Probe:      SQLiteProbeServeSeam,
 	},

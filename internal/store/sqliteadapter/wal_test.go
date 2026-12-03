@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -303,6 +304,60 @@ func TestWALCheckpointBackoffOnBusyReader(t *testing.T) {
 	}
 }
 
+// TestWALGovernorMeasureBackoffSkipsMeasure pins P1-C: a failed measurement
+// sets a time backoff, and the next run must not issue another PASSIVE query
+// until it expires. A sync-class measurement error still latches.
+func TestWALGovernorMeasureBackoffSkipsMeasure(t *testing.T) {
+	db := openWALTestDB(t, 64<<10, &walObserver{})
+	var calls atomic.Int32
+	db.wal.measureFn = func() (int64, error) {
+		calls.Add(1)
+		return 0, errors.New("measure probe failed")
+	}
+	db.wal.measureBackoff = time.Hour
+	db.wal.run()
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("measure calls = %d, want 1", got)
+	}
+	if db.SyncFailed() {
+		t.Fatal("non-sync measure error latched the file")
+	}
+	if !db.wal.inMeasureBackoff() {
+		t.Fatal("measure failure did not set a time backoff")
+	}
+	db.wal.run()
+	time.Sleep(5 * time.Millisecond)
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("measure ran during backoff: calls = %d", got)
+	}
+	db.wal.maybeCheckpoint()
+	time.Sleep(5 * time.Millisecond)
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("maybeCheckpoint measured during backoff: calls = %d", got)
+	}
+
+	// After the backoff expires the next run measures again.
+	db.wal.setRetryAfter(time.Now().Add(-time.Millisecond))
+	db.wal.measureFn = func() (int64, error) {
+		calls.Add(1)
+		return 0, nil
+	}
+	db.wal.run()
+	if got := calls.Load(); got != 2 {
+		t.Fatalf("measure calls after backoff = %d, want 2", got)
+	}
+	if db.wal.inMeasureBackoff() {
+		t.Fatal("successful measure did not clear the time backoff")
+	}
+
+	syncDB := openWALTestDB(t, 64<<10, &walObserver{})
+	syncDB.wal.measureFn = func() (int64, error) { return 0, codeError{code: 10} }
+	syncDB.wal.run()
+	if !syncDB.SyncFailed() {
+		t.Fatal("sync-class measure error did not latch")
+	}
+}
+
 // TestWALGovernorErrorFeedsLatchAndBackoff pins P1-2: a checkpoint-path I/O
 // error must reach the file latch, count the sync failure, and set a backoff;
 // a non-sync error still backs off instead of retrying on every write release.
@@ -341,6 +396,30 @@ func TestWALGovernorErrorFeedsLatchAndBackoff(t *testing.T) {
 	}
 	if retryAt := closed.wal.retryAt(); retryAt == 0 {
 		t.Fatal("measure failure did not set a retry threshold")
+	}
+}
+
+// TestCloseWithCheckpointIdempotent pins the shared closeOnce: a second
+// CloseWithCheckpoint (or a Close after it) must not query the closed pool or
+// change the first result.
+func TestCloseWithCheckpointIdempotent(t *testing.T) {
+	db := openWALTestDB(t, 64<<10, &walObserver{})
+	insertEvent(t, db, "tenant-wal", "session-wal", 1, 256)
+	if err := db.CloseWithCheckpoint(); err != nil {
+		t.Fatalf("first close: %v", err)
+	}
+	if err := db.CloseWithCheckpoint(); err != nil {
+		t.Fatalf("second close: %v", err)
+	}
+	db.Close()
+
+	latched := openWALTestDB(t, 0, &walObserver{})
+	latched.noteSyncFailure(codeError{code: 10})
+	if err := latched.CloseWithCheckpoint(); !errors.Is(err, ErrSyncFailed) {
+		t.Fatalf("latched first close = %v, want ErrSyncFailed", err)
+	}
+	if err := latched.CloseWithCheckpoint(); !errors.Is(err, ErrSyncFailed) {
+		t.Fatalf("latched second close = %v, want the same ErrSyncFailed", err)
 	}
 }
 
@@ -403,6 +482,13 @@ func TestCloseDBAndResetFailureReopens(t *testing.T) {
 	if db.SyncFailed() {
 		t.Fatal("resetFailure did not clear the latch")
 	}
+	// resetFailure must not re-arm the per-handle metric: a cold open that
+	// retries several times still reports one detected failure.
+	db.noteSyncFailure(codeError{code: 10})
+	if got := observer.syncCount(); got != 1 {
+		t.Fatalf("sync failures after reset = %d, want 1", got)
+	}
+	db.resetFailure()
 	if err := db.initialize(context.Background()); err != nil {
 		t.Fatalf("initialize after reset: %v", err)
 	}
