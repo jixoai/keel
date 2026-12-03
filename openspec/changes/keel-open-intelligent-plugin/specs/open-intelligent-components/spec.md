@@ -15,8 +15,10 @@ The client MUST vendor `open-intelligent-nsh` `src/ui/` at a recorded upstream
 commit under `web/src/open-intelligent/`, together with the upstream MIT
 `LICENSE` and `NOTICE`. The vendored components MUST read the host's
 `web/theme.json` through `token()` and MUST NOT ship a second theme file,
-palette or scale that redefines Keel's colors, radii, spacing or type. Only
-adaptations that replace a raw color with a host theme role are allowed.
+palette or scale that redefines Keel's colors, radii, spacing or type. Local
+adaptations are allowed only when they keep that single token source (a raw
+color becomes a host theme role) or fix a rendering/typing defect without
+forking behavior; each MUST be recorded in `UPSTREAM.md`.
 
 #### Scenario: token resolution
 - **WHEN** the catalog renders under Keel's dark or light appearance

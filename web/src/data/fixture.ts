@@ -1762,6 +1762,77 @@ export class FixtureClient implements SettingsApi, BoardApi {
           ],
         },
         {
+          // P1-1 fixtures (change keel-open-intelligent-plugin): three server
+          // route declarations that must NOT become in-app native routes.
+          // A data route is a navigation payload, a web-only chunk is
+          // unavailable in the terminal, and a failed chunk has no renderer.
+          id: "test-route-data",
+          version: "1.0.0",
+          state: "enabled",
+          layer: "ui",
+          provides: {},
+          requires: [],
+          tools: [],
+          hooks: [],
+          triggers: [],
+          diagnostics: [],
+          startedAt: started,
+          contributes: [
+            {
+              id: "route",
+              slot: "keel.ui.route",
+              form: "data",
+              title: "Test data route",
+              payload: { path: "/plugins/test-route-data", label: "Test data route" },
+            },
+          ],
+        },
+        {
+          id: "test-route-web-only",
+          version: "1.0.0",
+          state: "enabled",
+          layer: "ui",
+          provides: {},
+          requires: [],
+          tools: [],
+          hooks: [],
+          triggers: [],
+          diagnostics: [],
+          startedAt: started,
+          contributes: [
+            {
+              id: "route",
+              slot: "keel.ui.route",
+              form: "chunk",
+              entry: "fixture:w12-hello",
+              title: "Test web-only route",
+              targets: ["web"],
+            },
+          ],
+        },
+        {
+          id: "test-route-failed",
+          version: "1.0.0",
+          state: "enabled",
+          layer: "ui",
+          provides: {},
+          requires: [],
+          tools: [],
+          hooks: [],
+          triggers: [],
+          diagnostics: [],
+          startedAt: started,
+          contributes: [
+            {
+              id: "route",
+              slot: "keel.ui.route",
+              form: "chunk",
+              entry: "fixture:w12-broken-load",
+              title: "Test failed route",
+            },
+          ],
+        },
+        {
           id: "demo.webhook",
           version: "0.2.0",
           state: "failed",
@@ -1784,7 +1855,11 @@ export class FixtureClient implements SettingsApi, BoardApi {
     ];
     return {
       generation: 3,
-      plugins: this.pluginFixtures ? plugins : plugins.filter((plugin) => plugin.id !== "keel.w12.fixture"),
+      plugins: this.pluginFixtures
+        ? plugins
+        : plugins.filter(
+            (plugin) => plugin.id !== "keel.w12.fixture" && !plugin.id.startsWith("test-route-"),
+          ),
       hooks: { subscriptions: 6, emitted: 42, delivered: 42, dropped: 0, failed: 1, queued: 0, capacity: 256 },
       tools: ["workflow.plan", "workflow.status", "clock.now"],
       hookStats: { subscriptions: 6, emitted: 42, delivered: 42, dropped: 0, failed: 1, queued: 0, capacity: 256 },

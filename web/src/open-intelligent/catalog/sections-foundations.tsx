@@ -1,5 +1,5 @@
 import { signal, Text, View } from "nsh";
-import { Badge, Button, ButtonGroup, Card, CardContent, CardHeader, Empty, IconButton, Kbd, Separator, Skeleton, Spinner, Avatar, Progress, Meter, Tooltip, Popover, Toast, ToastStack } from "../ui";
+import { Badge, Button, ButtonGroup, Card, CardContent, CardFooter, CardHeader, Empty, IconButton, Kbd, Separator, Skeleton, Spinner, Avatar, Progress, Meter, Tooltip, Popover, Toast, ToastStack } from "../ui";
 import { Icon } from "../ui/icons";
 import { alpha, color, font, radius, space, typeScale, weight } from "../ui/tokens";
 import { DemoCard, SectionHeader, StateRow } from "./shell";
@@ -10,7 +10,7 @@ export function FoundationsSection() {
     <View style={{ flexDirection: "column", gap: space["2xl"] }}>
       <SectionHeader
         title="Foundations"
-        badge="18 entries"
+        badge="ported"
         description="The solid-glass faces every port composes: actions, status, surfaces and the loading/empty vocabulary. Hover states are real pointer states; the screenshots capture one hovered control per section."
       />
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.lg, alignItems: "flex-start" }}>
@@ -109,6 +109,10 @@ export function FoundationsSection() {
               <Text style={{ fontSize: typeScale["3xl"], fontWeight: weight.semibold, color: color.foreground, fontVariant: "tabular-nums" }}>1,284</Text>
               <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>requests / minute</Text>
             </CardContent>
+            <CardFooter>
+              <Button size="sm" variant="outline" label="Inspect" />
+              <Button size="sm" label="Open" />
+            </CardFooter>
           </Card>
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
             <Kbd>⌘</Kbd><Kbd>⇧</Kbd><Kbd>P</Kbd>

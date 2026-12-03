@@ -1,5 +1,6 @@
 import { Text, View } from "nsh";
-import { BlockedEntry, Button, Carousel, ColorPicker, Resizable, ScrollArea } from "../ui";
+import demoShot from "../../../assets/demo-shot.png";
+import { BlockedEntry, Button, Carousel, ColorPicker, MediaImage, Resizable, ScrollArea } from "../ui";
 import { Icon } from "../ui/icons";
 import { color, space, typeScale } from "../ui/tokens";
 import { DemoCard, SectionHeader } from "./shell";
@@ -10,7 +11,7 @@ export function MediaSection() {
     <View style={{ flexDirection: "column", gap: space["2xl"] }}>
       <SectionHeader
         title="Media & layout"
-        badge="4 entries"
+        badge="ported"
         description="Carousel, color picker, resizable panels and the scroll area. The blocked entries follow on the last page."
       />
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.lg, alignItems: "flex-start" }}>
@@ -65,15 +66,14 @@ export function MediaSection() {
           </ScrollArea>
         </DemoCard>
 
-        <DemoCard title="Image" badge="ported" description="Native image decoding with the glass frame; remote URLs follow the app's network capability.">
+        <DemoCard title="Image" badge="ported" description="MediaImage renders an imported asset with the glass frame; remote URLs follow the app's network capability.">
           <View style={{ flexDirection: "row", gap: space.md }}>
-            <View style={{ flex: 1, height: 120, borderRadius: 12, backgroundColor: color.glassState, borderWidth: 1, borderColor: color.glassEdge, alignItems: "center", justifyContent: "center", gap: space.xs }}>
-              <Icon name="image" size={22} tint={color.mutedForeground} />
-              <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>Image / network capability</Text>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <MediaImage src={demoShot} height={120} radius={12} />
             </View>
             <View style={{ flex: 1, height: 120, borderRadius: 12, backgroundColor: color.glassState, borderWidth: 1, borderColor: color.glassEdge, alignItems: "center", justifyContent: "center", gap: space.xs }}>
-              <Icon name="sparkles" size={22} tint={color.brand} />
-              <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>Placeholder / empty image</Text>
+              <Icon name="image" size={22} tint={color.mutedForeground} />
+              <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>Empty image placeholder</Text>
             </View>
           </View>
         </DemoCard>

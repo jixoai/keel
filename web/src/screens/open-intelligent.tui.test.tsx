@@ -10,6 +10,9 @@ import { expect, open, test } from "nsh/test";
 
 const openApp = () => open("../../App.tsx", { host: { params: { fixture: true } } });
 
+const openAppWithPluginFixtures = () =>
+  open("../../App.tsx", { host: { params: { fixture: true, plugins: true } } });
+
 const openPlugins = async () => {
   const app = await openApp();
   await app.waitFor("id:session-list");
@@ -34,6 +37,9 @@ test("TUI: 插件页默认显示内置组件库，打开后渲染终端目录", 
   expect(app.texts().join("\n")).toContain("FileInput (blocked)");
   expect(app.texts().join("\n")).toContain("ImageCropper (blocked)");
   expect(app.texts().join("\n")).toContain("Preferences (blocked)");
+  // The blocked rows carry at least one reason and one alternative.
+  expect(app.texts().join("\n")).toContain("No cross-platform file-picker");
+  expect(app.texts().join("\n")).toContain("替代：");
   // The five faces are all named.
   for (const face of ["加载", "空", "错", "权限不足", "成功"]) {
     expect(app.texts()).toContain(face);
@@ -73,4 +79,25 @@ test("TUI: 会话/插件页原路径不被内置入口挤掉", async () => {
   await app.waitFor("text:发布准备周报");
   await app.press("label:打开会话 发布准备周报");
   await app.waitFor("id:composer-input");
+});
+
+test("TUI: 服务端 data / unavailable / failed 路由仍走原兜底", async () => {
+  const app = await openAppWithPluginFixtures();
+  await app.waitFor("id:session-list");
+  await app.press("label:打开设置");
+  await app.press("id:settings-section-plugins");
+  await app.press("label:打开插件页");
+  await app.waitFor("text:已装插件");
+
+  // Three server plugins declare keel.ui.route, but none is a runnable native
+  // route on the terminal: data is a navigation payload, web-only is
+  // target-unavailable, and the chunk fails to load. Each must keep the
+  // terminal's browser hand-off instead of opening a broken in-app route.
+  for (const id of ["test-route-data", "test-route-web-only", "test-route-failed"]) {
+    await app.press(`id:plugin-open-${id}`);
+    await app.waitFor("text:已装插件");
+    expect(app.shows("id:plugins-back")).toBe(false);
+    expect(app.shows("id:open-intelligent-catalog")).toBe(false);
+  }
+  await app.waitFor("text:/已在浏览器中打开|没有应用能打开|无法打开/");
 });

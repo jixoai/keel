@@ -18,6 +18,9 @@ export const BUNDLED_CHUNKS: Record<string, ChunkFactory> = {
   // A chunk that never finishes loading, for the preview timeout face. It is
   // reachable only through the explicit `fixture:` prefix.
   "fixture:w12-loading": () => new Promise<PluginChunkModule>(() => {}),
+  // P1-1 fixture: a chunk factory that rejects, so a server route contribution
+  // can be asserted as failed rather than opened in-app.
+  "fixture:w12-broken-load": () => Promise.reject(new Error("fixture chunk failed to load")),
   // The Open Intelligent catalog (change keel-open-intelligent-plugin): a
   // first-party builtin route contribution, not inventory. Its key is the
   // contribution's `entry`.

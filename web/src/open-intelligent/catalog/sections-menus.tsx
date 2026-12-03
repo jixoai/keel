@@ -28,7 +28,7 @@ export function SelectionSection() {
     <View style={{ flexDirection: "column", gap: space["2xl"] }}>
       <SectionHeader
         title="Selection"
-        badge="7 entries"
+        badge="ported"
         description="Choose one or many. nsh/base owns typeahead, keyboard movement, popup placement and multiple-selection semantics; the library owns the glass face."
       />
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.lg, alignItems: "flex-start" }}>
@@ -157,7 +157,7 @@ export function MenusSection() {
     <View style={{ flexDirection: "column", gap: space["2xl"] }}>
       <SectionHeader
         title="Menus & search"
-        badge="7 entries"
+        badge="ported"
         description="Menu, menubar, command palette, and the caret trigger menu. Menus use the popup surface; the command list is virtualized by nsh/base."
       />
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.lg, alignItems: "flex-start" }}>
@@ -249,7 +249,7 @@ export function OverlaysSection() {
     <View style={{ flexDirection: "column", gap: space["2xl"] }}>
       <SectionHeader
         title="Overlays"
-        badge="7 entries"
+        badge="ported"
         description="Every overlay is modal and keyboard-accessible through nsh/base: focus stays inside, Escape/back closes, and the glass surface is shared."
       />
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.lg, alignItems: "flex-start" }}>

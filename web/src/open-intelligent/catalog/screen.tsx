@@ -21,6 +21,7 @@ import {
 } from "../ui";
 import { alpha, color, radius, space, typeScale, weight } from "../ui/tokens";
 import { glassStateFill } from "../ui/styles";
+import { blockedComponents } from "../components";
 import {
   CATALOG_ENTRIES,
   CATALOG_SECTIONS,
@@ -408,22 +409,39 @@ function BrowserCatalog() {
 /** A text row for the terminal inventory. */
 function TuiInventory() {
   return (
-      <DemoCard
-        title="完整清单"
-        badge={`${CATALOG_ENTRIES.length} 个导出名`}
-        wide
-        description="终端列出全部导出名与状态；52 个上游条目、15 个布局原语与 6 个内容部件都在此展开。图形窗口的完整卡片与媒体示例在浏览器中打开。"
-      >
+        <DemoCard
+          title="完整清单"
+          badge={`${CATALOG_ENTRIES.length} 个导出名`}
+          wide
+          description="终端列出全部导出名与状态；52 个上游条目、布局原语与内容部件都在此展开。图形窗口的完整卡片与媒体示例在浏览器中打开。"
+        >
       {CATALOG_SECTIONS.map((section) => (
         <View style={{ flexDirection: "column", gap: 2 }}>
           <Text style={{ fontSize: typeScale.xs, fontWeight: weight.semibold, color: color.foreground }}>
-            {`${section.label} · ${section.count} entries`}
+            {`${section.label} · ${sectionCount(section.id)} entries`}
           </Text>
           <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
             {sectionEntries(section.id)
               .map((entry) => (entry.status === "blocked" ? `${entry.name} (blocked)` : entry.name))
               .join(" · ")}
           </Text>
+          {section.id === "blocked" ? (
+            <View style={{ flexDirection: "column", gap: space.xs, paddingTop: space.xs }}>
+              {blockedComponents.map((entry) => (
+                <View style={{ flexDirection: "column", gap: 1 }}>
+                  <Text style={{ fontSize: typeScale.xs, fontWeight: weight.semibold, color: color.warning }}>
+                    {entry.name}
+                  </Text>
+                  <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+                    {entry.reason}
+                  </Text>
+                  <Text style={{ fontSize: typeScale.xs, color: color.foreground }}>
+                    {`替代：${entry.alternative}`}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
         </View>
       ))}
     </DemoCard>

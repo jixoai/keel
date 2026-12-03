@@ -1,7 +1,8 @@
 import { signal, Text, View } from "nsh";
 import {
-  Button, Checkbox, CheckboxGroup, Field, FieldDescription, FieldError, FieldLabel, Input, InputClear, InputGroup,
-  Label, NumberInput, OTPInput, PasswordInput, RadioGroup, Rating, Slider, Switch, Textarea, TokenInput,
+  Button, Checkbox, CheckboxGroup, Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldSet, Input,
+  InputClear, InputGroup, Label, NumberInput, OTPInput, PasswordInput, RadioGroup, Rating, Slider, Switch, Textarea,
+  TokenInput,
 } from "../ui";
 import { Icon } from "../ui/icons";
 import { color, radius, space, typeScale } from "../ui/tokens";
@@ -22,7 +23,7 @@ export function FormsSection() {
     <View style={{ flexDirection: "column", gap: space["2xl"] }}>
       <SectionHeader
         title="Form controls"
-        badge="16 entries"
+        badge="ported"
         description="Native typing, caret, IME, selection and focus semantics from nsh/base, wrapped in the glass field shell. Invalid and disabled are real states, not only colors."
       />
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.lg, alignItems: "flex-start" }}>
@@ -38,22 +39,26 @@ export function FormsSection() {
           </InputGroup>
         </DemoCard>
 
-        <DemoCard title="Field, label & error" badge="ported" description="Label, description and validation text form one accessible group.">
-          <Field name="username">
-            <FieldLabel>Username</FieldLabel>
-            <Input defaultValue="hollis" accessibilityLabel="Username" />
-            <FieldDescription>This is your public name. It can be changed later.</FieldDescription>
-          </Field>
-          <Field name="email" invalid>
-            <FieldLabel>Email</FieldLabel>
-            <Input invalid defaultValue="hollis@" accessibilityLabel="Email" />
-            <FieldError>Enter a complete email address, for example name@example.com.</FieldError>
-          </Field>
-          <Field name="slug">
-            <FieldLabel disabled>Workspace slug</FieldLabel>
-            <Input disabled defaultValue="acme-prod" accessibilityLabel="Workspace slug" />
-            <FieldDescription>Only an owner can change the workspace slug.</FieldDescription>
-          </Field>
+        <DemoCard title="Field, label & error" badge="ported" description="FieldSet groups fields; FieldGroup spaces them; label, description and validation text form one accessible group.">
+          <FieldSet legend="Account">
+            <FieldGroup>
+              <Field name="username">
+                <FieldLabel>Username</FieldLabel>
+                <Input defaultValue="hollis" accessibilityLabel="Username" />
+                <FieldDescription>This is your public name. It can be changed later.</FieldDescription>
+              </Field>
+              <Field name="email" invalid>
+                <FieldLabel>Email</FieldLabel>
+                <Input invalid defaultValue="hollis@" accessibilityLabel="Email" />
+                <FieldError>Enter a complete email address, for example name@example.com.</FieldError>
+              </Field>
+              <Field name="slug">
+                <FieldLabel disabled>Workspace slug</FieldLabel>
+                <Input disabled defaultValue="acme-prod" accessibilityLabel="Workspace slug" />
+                <FieldDescription>Only an owner can change the workspace slug.</FieldDescription>
+              </Field>
+            </FieldGroup>
+          </FieldSet>
         </DemoCard>
 
         <DemoCard title="Textarea" badge="ported" description="Multiline native editing, fixed height, invalid and disabled.">

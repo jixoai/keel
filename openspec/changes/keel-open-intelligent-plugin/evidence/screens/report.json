@@ -58,21 +58,30 @@
       "label": "Blocked entries with reasons and alternatives"
     },
     {
-      "file": "15-catalog-search-empty.png",
+      "file": "15-catalog-media.png",
+      "label": "Media: carousel, color picker, resizable, scroll area"
+    },
+    {
+      "file": "15b-catalog-media-image.png",
+      "label": "Media lower: MediaImage with a real imported asset"
+    },
+    {
+      "file": "16-catalog-search-empty.png",
       "label": "Search with no match (page empty state)"
     },
     {
-      "file": "16-catalog-narrow-forms.png",
+      "file": "17-catalog-narrow-forms.png",
       "label": "Narrow 390 px catalog: category select and stacked form cards"
     },
     {
-      "file": "17-plugins-entry-narrow.png",
+      "file": "18-plugins-entry-narrow.png",
       "label": "Plugins page at 390 px with the built-in catalog card"
     }
   ],
   "consoleErrors": [],
   "pageErrors": [],
   "failedRequests": [],
+  "ignoredFailedRequests": [],
   "checks": [
     {
       "label": "builtin card is default visible",
@@ -85,9 +94,36 @@
       "detail": null
     },
     {
-      "label": "no horizontal overflow at 390 px",
+      "label": "catalog data at 390 px: no horizontal overflow",
       "ok": true,
-      "detail": null
+      "detail": {
+        "inner": 390,
+        "doc": 390
+      }
+    },
+    {
+      "label": "catalog media at 390 px: no horizontal overflow",
+      "ok": true,
+      "detail": {
+        "inner": 390,
+        "doc": 390
+      }
+    },
+    {
+      "label": "catalog layout at 390 px: no horizontal overflow",
+      "ok": true,
+      "detail": {
+        "inner": 390,
+        "doc": 390
+      }
+    },
+    {
+      "label": "plugins entry at 390 px: no horizontal overflow",
+      "ok": true,
+      "detail": {
+        "inner": 390,
+        "doc": 390
+      }
     },
     {
       "label": "no page errors",

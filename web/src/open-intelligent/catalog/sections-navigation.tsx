@@ -11,7 +11,7 @@ export function NavigationSection() {
     <View style={{ flexDirection: "column", gap: space["2xl"] }}>
       <SectionHeader
         title="Navigation"
-        badge="7 entries"
+        badge="ported"
         description="Disclosure and movement: tabs, accordion, collapsible, pagination, a navigation menu and a virtualized tree."
       />
       <Breadcrumb items={["Workspace", "Components", "Navigation"]} />

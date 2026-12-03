@@ -23,12 +23,32 @@ mkdirSync(OUT, { recursive: true });
 const { chromium } = await import(PLAYWRIGHT);
 const browser = await chromium.launch({ executablePath: CHROME, headless: true });
 const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1.5 });
-const report = { base: BASE, screenshots: [], consoleErrors: [], pageErrors: [], failedRequests: [], checks: [] };
+const report = {
+  base: BASE,
+  screenshots: [],
+  consoleErrors: [],
+  pageErrors: [],
+  failedRequests: [],
+  ignoredFailedRequests: [],
+  checks: [],
+};
 page.on("pageerror", (error) => report.pageErrors.push(error.message));
 page.on("console", (message) => {
   if (message.type() === "error") report.consoleErrors.push(message.text());
 });
-page.on("requestfailed", (request) => report.failedRequests.push(`${request.method()} ${request.url()}`));
+page.on("requestfailed", (request) => {
+  const error = request.failure()?.errorText ?? "";
+  const line = `${request.method()} ${request.url()} ${error}`;
+  // A navigation cancels in-flight wasm/js fetches (ERR_ABORTED) and the
+  // single-process harness can reset one (ERR_CONNECTION_RESET). Those are
+  // recorded separately; only a real 4xx/5xx or a stable resource failure
+  // fails the run.
+  if (error.includes("ERR_ABORTED") || error.includes("ERR_CONNECTION_RESET")) {
+    report.ignoredFailedRequests.push(line);
+    return;
+  }
+  report.failedRequests.push(line);
+});
 
 const check = (label, ok, detail = null) => {
   report.checks.push({ label, ok: Boolean(ok), detail });
@@ -129,37 +149,62 @@ await shot("12-catalog-state-loading.png", "Five faces: loading");
 await page.getByText("成功", { exact: true }).first().click();
 await shot("13-catalog-state-success.png", "Five faces: success");
 
-// 8. Blocked entries.
+// 9. Blocked entries.
 await section("blocked");
 await shot("14-catalog-blocked.png", "Blocked entries with reasons and alternatives");
 
-// 9. Search with no match: the page's own empty state.
+// 10. Media: MediaImage is a real imported asset, not a placeholder.
+await section("media");
+await shot("15-catalog-media.png", "Media: carousel, color picker, resizable, scroll area");
+await page.getByText("Image", { exact: true }).scrollIntoViewIfNeeded();
+await page.waitForTimeout(400);
+await shot("15b-catalog-media-image.png", "Media lower: MediaImage with a real imported asset");
+
+// 11. Search with no match: the page's own empty state.
 const search = page.locator('[data-testid="oi-search"]');
 const searchInput = (await search.evaluate((element) => element.tagName)) === "INPUT"
   ? search
   : page.locator('[data-testid="oi-search"] input');
 await searchInput.fill("zzzz-not-a-component");
 await page.waitForTimeout(500);
-await shot("15-catalog-search-empty.png", "Search with no match (page empty state)");
+await shot("16-catalog-search-empty.png", "Search with no match (page empty state)");
 await searchInput.fill("");
 
-// 10. Narrow (390 px): category select, stacked cards, key forms.
+// 12. Narrow (390 px): category select, stacked cards, key forms.
 await section("forms");
 await page.setViewportSize({ width: 390, height: 844 });
 await page.waitForTimeout(600);
-await shot("16-catalog-narrow-forms.png", "Narrow 390 px catalog: category select and stacked form cards");
+await shot("17-catalog-narrow-forms.png", "Narrow 390 px catalog: category select and stacked form cards");
 await page.setViewportSize({ width: 1440, height: 1000 });
 await page.waitForTimeout(500);
 
-// 11. Back to the Plugins page at narrow width: the entry card remains usable.
+const overflowAt = async (label) => {
+  const value = await page.evaluate(() => ({
+    inner: window.innerWidth,
+    doc: document.documentElement.scrollWidth,
+  }));
+  check(`${label}: no horizontal overflow`, value.doc <= value.inner, value);
+};
+
+// The narrow catalog must not overflow on the media/data/layout sections
+// either, not just the Plugins page.
+for (const id of ["data", "media", "layout"]) {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await section(id);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(500);
+  await overflowAt(`catalog ${id} at 390 px`);
+}
+
+// 13. Back to the Plugins page at narrow width: the entry card remains usable.
+await page.setViewportSize({ width: 1440, height: 1000 });
 await page.click('[data-testid="plugins-back"]');
 await page.waitForSelector('[data-testid="plugins-open-intelligent"]');
 await page.setViewportSize({ width: 390, height: 844 });
 await page.waitForTimeout(600);
-await shot("17-plugins-entry-narrow.png", "Plugins page at 390 px with the built-in catalog card");
+await shot("18-plugins-entry-narrow.png", "Plugins page at 390 px with the built-in catalog card");
+await overflowAt("plugins entry at 390 px");
 
-const noOverflow = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
-check("no horizontal overflow at 390 px", noOverflow);
 check("no page errors", report.pageErrors.length === 0, report.pageErrors);
 check("no failed requests", report.failedRequests.length === 0, report.failedRequests);
 

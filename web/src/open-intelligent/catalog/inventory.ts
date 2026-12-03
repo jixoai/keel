@@ -22,10 +22,6 @@ export interface CatalogSection {
   label: string;
   description: string;
   icon: IconName;
-  /** The upstream entry count this section demonstrates (52 ported + 3
-   * blocked = 55 addressed). The inventory below also lists compound parts,
-   * which is why the export-name count is larger. */
-  count: number;
 }
 
 export interface CatalogEntry {
@@ -50,77 +46,66 @@ export const UPSTREAM = {
 export const CATALOG_SECTIONS: CatalogSection[] = [
   {
     id: "foundations",
-    count: 18,
     label: "Foundations",
     description: "Actions, status, surfaces and the loading/empty vocabulary.",
     icon: "sparkles",
   },
   {
     id: "forms",
-    count: 16,
     label: "Form controls",
     description: "Native typing, focus and validation in the glass field shell.",
     icon: "sliders",
   },
   {
     id: "selection",
-    count: 7,
     label: "Selection",
     description: "Select, combobox, autocomplete, listbox and segmented choice.",
     icon: "check-circle",
   },
   {
     id: "overlays",
-    count: 7,
     label: "Overlays",
     description: "Dialog, alert dialog, drawer, popover, tooltip and hover card.",
     icon: "layers",
   },
   {
     id: "menus",
-    count: 7,
     label: "Menus & search",
     description: "Menus, menubar, command palette and caret-triggered suggestions.",
     icon: "menu",
   },
   {
     id: "dates",
-    count: 4,
     label: "Dates & time",
     description: "Calendar, picker and typed date/time fields.",
     icon: "calendar",
   },
   {
     id: "navigation",
-    count: 7,
     label: "Navigation",
     description: "Tabs, accordion, collapsible, pagination, nav menu and tree.",
     icon: "panel-left",
   },
   {
     id: "data",
-    count: 8,
     label: "Data display",
     description: "Virtualized table, charts, stats, timeline and waterfall.",
     icon: "bar-chart",
   },
   {
     id: "media",
-    count: 4,
     label: "Media",
     description: "Carousel, color picker, resizable panels, scroll and image.",
     icon: "image",
   },
   {
     id: "layout",
-    count: 15,
     label: "Layout & states",
-    description: "The 15 layout primitives and the five-state vocabulary.",
+    description: "The layout primitives and the five-state vocabulary.",
     icon: "grid",
   },
   {
     id: "blocked",
-    count: 3,
     label: "Blocked",
     description: "The three entries the public NSH surface cannot port faithfully.",
     icon: "alert-circle",
@@ -256,8 +241,7 @@ export const sectionLabel = (id: CatalogSectionId): string =>
 export const sectionEntries = (id: CatalogSectionId): CatalogEntry[] =>
   CATALOG_ENTRIES.filter((entry) => entry.section === id);
 
-export const sectionCount = (id: CatalogSectionId): number =>
-  CATALOG_SECTIONS.find((section) => section.id === id)?.count ?? sectionEntries(id).length;
+export const sectionCount = (id: CatalogSectionId): number => sectionEntries(id).length;
 
 /** The search: case-insensitive over the export name and its section, so
  * "dialog" and "overlays" both find the overlays. */

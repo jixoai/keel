@@ -21,7 +21,9 @@ export function registerOpenIntelligentPlugin(registry: SlotRegistry): RegisterR
     pluginId: OPEN_INTELLIGENT_PLUGIN_ID,
     contributes: [
       {
-        id: "catalog-route",
+        // A contribution id is namespaced like the manifest shape so a server
+        // plugin cannot claim the same id in the shared registry.
+        id: "keel.open-intelligent.catalog-route",
         slot: "keel.ui.route",
         form: "chunk",
         entry: OPEN_INTELLIGENT_ROUTE_ENTRY,

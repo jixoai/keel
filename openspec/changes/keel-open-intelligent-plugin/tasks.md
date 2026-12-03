@@ -82,3 +82,24 @@
       vision findings and the fixed defects. Link it from `docs/WEBUI.md`.
 - [x] 5.6 Commit with the `🤖` marker; report hash, file list, commands,
       screenshots and remaining risks. Do not push or merge.
+
+## 6. Independent-review fixes
+
+- [x] 6.1 P1-1: only a runnable `chunk`/`iframe` route on the current target is
+      an in-app native route; `data`, target-unavailable and failed server
+      routes keep the browser/PluginPage fallback. Cover the pure decision and
+      the three TUI fixture cases.
+- [x] 6.2 P1-2: add visible CardFooter, FieldSet/FieldGroup and MediaImage
+      examples; refresh the affected screenshots.
+- [x] 6.3 P1-3: derive every section count from its visible entries; remove
+      duplicated section-header counts; add the inventory equality test.
+- [x] 6.4 P2: namespace the builtin contribution id; render the builtin card's
+      real registry state with a retry face; correct `UPSTREAM.md`, proposal,
+      design and spec wording.
+- [x] 6.5 P2: filter navigation-time wasm/js aborts in the evidence report,
+      check 390 px overflow on catalog data/media/layout, and regenerate
+      `report.json`.
+- [x] 6.6 P2: TUI blocked list carries one reason and alternative; the
+      components-map test asserts every value is a real library export.
+- [x] 6.7 Re-run `nsh check`, the targeted tests, the packaged web build and the
+      screenshots; commit with the `🤖` marker.

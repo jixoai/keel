@@ -28,9 +28,11 @@ resolve to.
   demo app or second `theme.json` enters the tree: every component reads the
   host's `web/theme.json` through `token()` and the same token names the kit
   uses.
-- Minimal adaptations only: dialog backdrops use the host's `glass-shade`
-  token instead of a raw black; the color-picker's neutral ring uses `knob`.
-  Everything else is byte-compatible with upstream at the pinned commit.
+- Minimal adaptations only, each recorded in `UPSTREAM.md`: dialog backdrops
+  use the host's `glass-shade` token and the color-picker ring uses `knob`;
+  `MediaImage.src` also accepts `ImageAsset` so the packager copies an imported
+  asset; `BlockedEntry` wraps long text at a numeric measure. No component is
+  forked and no second theme or palette is introduced.
 
 ### 2. Default-enabled built-in plugin
 

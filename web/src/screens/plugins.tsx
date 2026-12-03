@@ -78,8 +78,12 @@ import { CliCapabilityRow } from "./cli-capability";
 import { prefillComposer } from "./composer";
 import { currentPluginTarget } from "../plugins/forms";
 import { pluginSlots } from "../plugins";
-import { OPEN_INTELLIGENT_PLUGIN_ID } from "../plugins/open-intelligent";
+import {
+  OPEN_INTELLIGENT_PLUGIN_ID,
+  registerOpenIntelligentPlugin,
+} from "../plugins/open-intelligent";
 import { PluginRouteSurface, PluginSurfaceSlot } from "../plugins/slots";
+import type { SlotView } from "../plugins/types";
 import { UPSTREAM } from "../open-intelligent/catalog/inventory";
 
 // ---- where a plugin's page lives -----------------------------------------
@@ -139,6 +143,56 @@ const pluginUrl = (id: string): string => `${pageOrigin()}${pluginPath(id)}`;
  * name. */
 const pluginTitle = (id: string): string =>
   id === OPEN_INTELLIGENT_PLUGIN_ID ? "Open Intelligent 组件库" : id;
+
+/** Only a runnable chunk/iframe route is a native in-app route. A `data` route
+ * is a navigation payload (not a page), and an unavailable/failed contribution
+ * belongs to the host's fallback (browser) or the plugin's own page, never to
+ * an in-app surface that cannot draw it. */
+export function routeCanOpenInApp(view: SlotView | null | undefined, pluginId: string): boolean {
+  return (view?.contributions ?? []).some(
+    (entry) =>
+      entry.declaration.pluginId === pluginId &&
+      (entry.declaration.form === "chunk" || entry.declaration.form === "iframe") &&
+      entry.status !== "failed" &&
+      entry.status !== "unavailable",
+  );
+}
+
+/** The registry's answer for a plugin on this target, through the one
+ * route-aware helper. */
+const pluginHasRoute = (pluginId: string): boolean =>
+  routeCanOpenInApp(pluginSlots.resolve("keel.ui.route", currentPluginTarget()), pluginId);
+
+type BuiltinRouteState = {
+  state: "ready" | "failed" | "unavailable" | "missing";
+  code?: string;
+  reason?: string;
+};
+
+/** The builtin card must not claim "enabled" when the registry never accepted
+ * the route contribution (or the current target cannot run it). */
+const builtinRouteState = (): BuiltinRouteState => {
+  const view = pluginSlots.resolve("keel.ui.route", currentPluginTarget());
+  const entries = [...(view?.contributions ?? []), ...(view?.unavailable ?? [])].filter(
+    (entry) => entry.declaration.pluginId === OPEN_INTELLIGENT_PLUGIN_ID,
+  );
+  if (entries.length === 0) {
+    return { state: "missing", reason: "内置路由贡献未注册。" };
+  }
+  const failed = entries.find((entry) => entry.status === "failed");
+  if (failed) {
+    return { state: "failed", code: failed.code, reason: failed.reason ?? "内置路由装载失败。" };
+  }
+  const unavailable = entries.find((entry) => entry.status === "unavailable");
+  if (unavailable) {
+    return {
+      state: "unavailable",
+      code: unavailable.code,
+      reason: unavailable.reason ?? "内置路由在当前目标不可用。",
+    };
+  }
+  return { state: "ready" };
+};
 
 /** Whether this launch serves the plugin's hosted page (`/plugins/<id>`). The
  * route belongs to the web page host; the packaged native app has no page and
@@ -704,6 +758,25 @@ function Inventory() {
   // is the same state, not a generic load error.
   const canRead = () => can("plugin.read");
   const readForbidden = () => store.pluginsErrorStatus() === 403;
+  // The builtin's own registry state, not a slogan: a registration or chunk
+  // failure shows its code and a retry instead of "default enabled".
+  const builtin = signal<BuiltinRouteState>(builtinRouteState());
+  const refreshBuiltin = () => builtin.set(builtinRouteState());
+  effect(() => {
+    refreshBuiltin();
+  });
+  const builtinLabel = (): string => {
+    switch (builtin().state) {
+      case "ready":
+        return "内置 · 默认启用";
+      case "failed":
+        return "内置 · 注册失败";
+      case "unavailable":
+        return "内置 · 当前目标不可用";
+      default:
+        return "内置 · 未注册";
+    }
+  };
   return (
     <ScrollArea
       testID="plugins-scroll"
@@ -726,7 +799,7 @@ function Inventory() {
         <Card testID="plugins-open-intelligent">
           <CardHeader
             title="Open Intelligent 组件库"
-            description="内置 UI 组件库 · 默认启用 · 原生 NSH TSX · 不替换 Keel kit。"
+            description="内置 UI 组件库 · 原生 NSH TSX · 不替换 Keel kit。"
             action={
               <Button
                 testID="open-intelligent-open"
@@ -735,19 +808,48 @@ function Inventory() {
                 icon="spark"
                 label="浏览组件"
                 accessibilityLabel="浏览 Open Intelligent 组件库"
+                disabled={builtin().state !== "ready"}
                 onPress={() => openPlugin(OPEN_INTELLIGENT_PLUGIN_ID)}
               />
             }
           />
           <CardContent>
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
-              <Badge variant="success" icon="check" label="内置 · 默认启用" />
+              <Badge
+                variant={
+                  builtin().state === "ready"
+                    ? "success"
+                    : builtin().state === "failed"
+                      ? "destructive"
+                      : "warning"
+                }
+                icon={builtin().state === "ready" ? "check" : "alert"}
+                label={builtinLabel()}
+              />
               <Badge variant="secondary" label={`${UPSTREAM.ported} / ${UPSTREAM.addressed} ported`} />
               <Badge variant="warning" icon="alert" label={`${UPSTREAM.blocked} blocked`} />
               <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
                 {`${UPSTREAM.license} · ${UPSTREAM.commit}`}
               </Text>
             </View>
+            <If when={builtin().state !== "ready"}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
+                <Text style={{ flexShrink: 1, minWidth: 0, fontSize: typeScale.xs, color: color.warning }}>
+                  {`${builtin().code ?? ""} ${builtin().reason ?? ""}`.trim()}
+                </Text>
+                <Button
+                  testID="open-intelligent-retry"
+                  variant="outline"
+                  size="sm"
+                  icon="refresh"
+                  label="重试注册"
+                  onPress={() => {
+                    registerOpenIntelligentPlugin(pluginSlots);
+                    refreshBuiltin();
+                  }}
+                />
+              </View>
+            </If>
             <Text
               style={{
                 fontSize: typeScale.sm,
@@ -1311,12 +1413,3 @@ export function PluginsScreen() {
     </View>
   );
 }
-
-/** Does the plugin contribute a route slot? A Native plugin's page is then the
- * host-tree route, not a hosted webview page. */
-const pluginHasRoute = (pluginId: string): boolean => {
-  const view = pluginSlots.resolve("keel.ui.route", currentPluginTarget());
-  return [...(view?.contributions ?? []), ...(view?.unavailable ?? [])].some(
-    (entry) => entry.declaration.pluginId === pluginId,
-  );
-};

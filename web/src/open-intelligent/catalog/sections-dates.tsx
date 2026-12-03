@@ -10,7 +10,7 @@ export function DatesSection() {
     <View style={{ flexDirection: "column", gap: space["2xl"] }}>
       <SectionHeader
         title="Dates & time"
-        badge="4 entries"
+        badge="ported"
         description="Calendar grids, pickers and typed date/time fields. The calendar's arrow keys, Home/End and Page Up/Down are native."
       />
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.lg, alignItems: "flex-start" }}>

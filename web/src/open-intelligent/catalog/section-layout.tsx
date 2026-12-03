@@ -168,7 +168,7 @@ export function LayoutSection() {
     <View style={{ flexDirection: "column", gap: space["2xl"] }}>
       <SectionHeader
         title="Layout & states"
-        badge="15 primitives · 5 states"
+        badge="14 primitives · 5 states"
         description="The layout vocabulary the source markup composes with, and the five faces every catalog surface must answer: loading, empty, error, permission denied and success."
       />
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.lg, alignItems: "flex-start" }}>

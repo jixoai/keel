@@ -46,14 +46,18 @@ The catalog is a `keel.ui.route` chunk contribution. `PluginsScreen` already
 renders `PluginRouteSurface` when a plugin contributes a route; the new builtin
 card opens that route. One fix is required for the terminal: `openPlugin()`
 currently hands every terminal plugin press to the system browser before
-checking routes. It will check `pluginHasRoute(id)` first, so a native route
-opens in-app on `tui` and a plugin without a route keeps the existing browser
-hand-off. This is the spec's "chunk works in TUI" rule.
+checking routes. It will check a strict in-app route first — only a runnable
+`chunk`/`iframe` contribution on the current target counts. `data`,
+target-unavailable and failed contributions keep the existing browser or
+PluginPage fallback, so a server plugin is never turned into a broken in-app
+surface. This is the spec's "chunk works in TUI" rule.
 
 The Plugins page gets one built-in card **outside** the server inventory's
 `plugin.read` gate. The card is a local fact ("ships with this build"), not a
 server row; it must remain visible while the inventory loads, errors or is
-forbidden. The server inventory above/below it keeps its existing five states.
+forbidden. Its badge reads the registry's actual route state; if registration
+or the chunk fails it shows the code and a retry instead of claiming "enabled".
+The server inventory above/below it keeps its existing five states.
 
 ## 3. Token strategy
 
@@ -69,6 +73,12 @@ Three raw colors in upstream `overlays.tsx` / `media.tsx` are adapted:
 - dialog/alert/drawer backdrops: `alpha("#000000", 0.55|0.6)` →
   `color.glassShade` (the kit's own backdrop token);
 - color-picker thumb rings: `"#ffffff"` → `color.knob`.
+
+Two non-color fixes are also recorded in `UPSTREAM.md`: `MediaImage.src` is
+widened to `string | ImageAsset` so an imported asset reaches the packager's
+asset map, and `BlockedEntry` uses a numeric text measure so a long reason
+wraps inside its card instead of clipping at the rounded edge. Neither changes
+another component's behavior.
 
 Color-picker presets stay literal hex values: they are user-selectable color
 data, not design tokens.

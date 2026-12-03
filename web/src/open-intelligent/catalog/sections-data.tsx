@@ -17,7 +17,7 @@ export function DataSection() {
     <View style={{ flexDirection: "column", gap: space["2xl"] }}>
       <SectionHeader
         title="Data display"
-        badge="8 entries"
+        badge="ported"
         description="The DataTable is the one high-frequency surface: it wraps nsh/base's virtualized Rust table, so only visible cells are created. Charts are Canvas drawings in the theme's chart tokens."
       />
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.lg, alignItems: "flex-start" }}>
