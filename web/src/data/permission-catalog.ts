@@ -12,6 +12,7 @@
 //
 // Keep the entries in the registry's own order (domain, then key) so a diff
 // against `keys.go` is readable.
+import { t, type TranslationKey } from "nsh/i18n";
 import type { PermissionScope } from "./identity";
 
 export type CapabilityRisk = "normal" | "high" | "critical";
@@ -137,23 +138,26 @@ export function capabilityOf(key: string): CapabilitySpec {
   };
 }
 
-export const RISK_LABEL: Record<CapabilityRisk, string> = {
-  normal: "常规",
-  high: "敏感",
-  critical: "高危",
-};
+/** A capability's localized row label; an unknown key stays its own token. */
+export const capabilityLabel = (key: string): string =>
+  isKnownKey(key)
+    ? t(`identity.capability.${key.replace(/\./g, "_")}` as TranslationKey)
+    : key;
 
-/** The five scope words the UI prints; `undefined` is 未授予. */
-export const SCOPE_LABEL: Record<PermissionScope, string> = {
-  own: "仅自己",
-  team: "本团队",
-  tenant: "整个租户",
-  all: "全部",
-};
+export const riskLabel = (risk: CapabilityRisk): string =>
+  t(`identity.risk.${risk}` as TranslationKey);
 
-/** A scope word, or 未授予. */
+/** The scope words the UI prints; `undefined` is not granted. */
 export const scopeLabel = (scope: PermissionScope | undefined): string =>
-  scope === undefined ? "未授予" : SCOPE_LABEL[scope];
+  scope === undefined
+    ? t("identity.scope.none")
+    : t(`identity.scope.${scope}` as TranslationKey);
+
+/** A capability domain's localized heading. */
+export const domainLabel = (id: string): string =>
+  domainIndex.has(id)
+    ? t(`identity.domain.${id}` as TranslationKey)
+    : id;
 
 /** The domains the matrix groups by, in display order. A domain that is not
  * listed still renders (its own token as the label). */
@@ -208,7 +212,7 @@ export function groupCapabilities(keys: string[]): CapabilityDomain[] {
       const known = DOMAIN_ORDER.find((domain) => domain.id === id);
       return {
         id,
-        label: known?.label ?? id,
+        label: known ? domainLabel(id) : id,
         icon: known?.icon ?? "layers",
         items: items.sort((left, right) => CAPABILITIES.indexOf(left) - CAPABILITIES.indexOf(right)),
       };
@@ -229,7 +233,7 @@ export const isKnownKey = (key: string): boolean => byKey.has(key);
 export const scopesOf = (key: string): PermissionScope[] => capabilityOf(key).scopes;
 
 /** The risk label; an unknown key is 常规, its token still visible. */
-export const riskLabelOf = (key: string): string => RISK_LABEL[capabilityOf(key).risk];
+export const riskLabelOf = (key: string): string => riskLabel(capabilityOf(key).risk);
 
 export const isHighRisk = (key: string): boolean => capabilityOf(key).risk === "critical";
 

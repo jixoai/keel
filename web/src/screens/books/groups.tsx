@@ -48,10 +48,11 @@ import {
   type GroupChange,
 } from "../../data/identity-access";
 import {
-  SCOPE_LABEL,
   allCapabilityDomains,
+  capabilityLabel,
   capabilityOf,
   isKnownKey,
+  riskLabelOf,
   scopeCeilingOf,
   scopeDisabledReason,
   scopeLabel,
@@ -104,9 +105,9 @@ export const preferredGroupId = (): string | null => {
 
 const groupGrantText = (group: PermissionGroupSummary): string => {
   const row = identityAccess.groups().find((entry) => entry.groupId === group.groupId);
-  if (!row || row.grantCount === undefined) return "成员与能力未读到";
-  if (isSuperAdminGroup(group.name)) return `全部能力 · ${row.grantCount} 项`;
-  return `${row.grantCount} 项`;
+  if (!row || row.grantCount === undefined) return t("identity.accounts.membersUnread");
+  if (isSuperAdminGroup(group.name)) return t("identity.groups.allCapabilities", { count: row.grantCount });
+  return t("identity.groups.itemsCount", { count: row.grantCount });
 };
 
 const groupCountsOf = (group: PermissionGroupSummary): string => {
@@ -114,17 +115,17 @@ const groupCountsOf = (group: PermissionGroupSummary): string => {
   const loading =
     identityAccess.groupsLoading() ||
     (group.groupId === identityAccess.groupDetailId() && identityAccess.groupDetailLoading());
-  if (loading && (row === undefined || row.grantCount === undefined)) return "读取中…";
-  if (!row || row.memberCount === undefined) return "成员与能力未读到";
+  if (loading && (row === undefined || row.grantCount === undefined)) return t("identity.groups.reading");
+  if (!row || row.memberCount === undefined) return t("identity.accounts.membersUnread");
   const unsaved = group.groupId === identityAccess.groupDetailId() ? identityAccess.groupChanges().length : 0;
-  return `${groupGrantText(group)} · ${row.memberCount} 人${unsaved ? ` · ${unsaved} 项未保存` : ""}`;
+  return t("identity.groups.grantSummary", { grants: groupGrantText(group), members: t("identity.groups.membersCount", { count: row.memberCount }), unsaved: unsaved ? t("identity.groups.unsavedPart", { count: unsaved }) : "" });
 };
 
 function GroupIndexRow(props: { group: PermissionGroupSummary; selected: boolean }) {
   return (
     <PressRow
       testID={`group-row-${props.group.groupId}`}
-      accessibilityLabel={`打开权限组 ${groupDisplayName(props.group.name, props.group.builtin)}`}
+      accessibilityLabel={t("identity.groups.open", { name: groupDisplayName(props.group.name, props.group.builtin) })}
       selected={props.selected}
       onPress={() => store.openIdentityObject("groups", props.group.groupId)}
       style={{ borderBottomWidth: 0, minHeight: 52, borderRadius: radius.sm }}
@@ -135,12 +136,12 @@ function GroupIndexRow(props: { group: PermissionGroupSummary; selected: boolean
           {groupDisplayName(props.group.name, props.group.builtin)}
         </Text>
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
-          {props.group.builtin ? "内置 · " : ""}
+          {props.group.builtin ? t("identity.groups.builtinPrefix") : ""}
           {groupCountsOf(props.group)}
         </Text>
       </View>
       <If when={props.group.groupId === identityAccess.groupDetailId() && identityAccess.groupChanges().length > 0}>
-        <Badge variant="warning" label="改" />
+        <Badge variant="warning" label={t("identity.groups.change")} />
       </If>
     </PressRow>
   );
@@ -157,12 +158,12 @@ export function GroupsIndex() {
           testID="groups-search"
           value={identityAccess.groupsQuery()}
           onChange={(value) => identityAccess.groupsQuery.set(value)}
-          placeholder="搜索权限组"
-          accessibilityLabel="搜索权限组"
+          placeholder={t("identity.accounts.searchGroups")}
+          accessibilityLabel={t("identity.accounts.searchGroups")}
           size="field"
         />
       </View>
-      <ScrollArea testID="groups-index-scroll" accessibilityLabel="权限组列表" style={{ flex: 1, minHeight: 0 }}>
+      <ScrollArea testID="groups-index-scroll" accessibilityLabel={t("identity.groups.listLabel")} style={{ flex: 1, minHeight: 0 }}>
         <View style={{ flexDirection: "column", padding: space.sm, gap: space.xxs }}>
           <If when={identityAccess.groupsLoading() && identityAccess.groups().length === 0}>
             <PageLoading rows={5} testID="groups-index-loading" />
@@ -172,7 +173,7 @@ export function GroupsIndex() {
               when={identityAccess.groupsError()?.status === 403}
               else={
                 <PageError
-                  title="没能读到权限组"
+                  title={t("identity.groups.loadErrorNamed")}
                   message={identityAccess.groupsError()?.message ?? ""}
                   onRetry={() => void identityAccess.loadGroups()}
                   retrying={identityAccess.groupsLoading()}
@@ -181,7 +182,7 @@ export function GroupsIndex() {
               }
             >
               <PagePermission
-                capability={capabilityOf(identityAccess.groupsError()?.requiredKey ?? "permission.read").displayName}
+                capability={capabilityLabel(identityAccess.groupsError()?.requiredKey ?? "permission.read")}
                 capabilityKey={identityAccess.groupsError()?.requiredKey ?? "permission.read"}
               />
             </If>
@@ -190,12 +191,12 @@ export function GroupsIndex() {
             <If when={all().length === 0}>
               <View testID="groups-index-empty" style={{ padding: space.lg }}>
                 <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-                  还没有权限组。在主区新建第一个权限组。
+                  {t("identity.groups.indexEmpty")}
                 </Text>
               </View>
             </If>
             <If when={all().length > 0}>
-              <PageEmpty icon="shield" title="没有匹配的权限组" description="换个名字再试。" />
+              <PageEmpty icon="shield" title={t("identity.groups.noMatch")} description={t("identity.groups.nameTakenHint")} />
             </If>
           </If>
           <Each of={visibleGroups()} key={(group) => group.groupId}>
@@ -210,10 +211,10 @@ export function GroupsIndex() {
       </ScrollArea>
       <View style={{ padding: space.lg, borderTopWidth: 1, borderTopColor: color.border }}>
         <If when={!canManageGroups()}>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>只读：缺「管理权限组」能力。</Text>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.groups.readonlyMissing")}</Text>
         </If>
         <If when={canManageGroups() && busy()}>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>读取完成后再新建权限组。</Text>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.groups.loadFirst")}</Text>
         </If>
         <If when={canManageGroups() && !busy() && all().length > 0}>
           <Button
@@ -221,8 +222,8 @@ export function GroupsIndex() {
             variant="outline"
             size="field"
             icon="plus"
-            label="新建权限组"
-            accessibilityLabel="新建权限组"
+            label={t("identity.group.create.title")}
+            accessibilityLabel={t("identity.group.create.title")}
             onPress={() => createGroupDialog.set(true)}
             style={[{ alignSelf: "stretch" }, touchStyle()]}
           />
@@ -238,21 +239,21 @@ export function GroupsPage() {
   const noData = () => (identityAccess.groupsLoading() || identityAccess.groupsError() !== null) && all().length === 0;
   const busy = () => identityAccess.groupsLoading() || identityAccess.groupsError() !== null;
   return (
-    <ScrollArea testID="groups-page-scroll" accessibilityLabel="权限组" style={{ flex: 1, minHeight: 0 }}>
+    <ScrollArea testID="groups-page-scroll" accessibilityLabel={t("identity.accounts.tab.groups")} style={{ flex: 1, minHeight: 0 }}>
       <View style={{ flexDirection: "column", gap: space.lg }}>
         <SheetHead
           testID="groups-head"
-          kicker={{ icon: "shield", text: "04 / 身份 · 权限组" }}
-          title="权限组"
+          kicker={{ icon: "shield", text: t("identity.groups.kicker") }}
+          title={t("identity.accounts.tab.groups")}
           description={t("identity.groups.page.description")}
           facts={
             noData()
-              ? [{ label: "共", value: "—" }]
+              ? [{ label: t("identity.groups.totalLabel"), value: "—" }]
               : [
-                  { label: "共", value: `${all().length} 个组` },
+                  { label: t("identity.groups.totalLabel"), value: t("identity.groups.totalValue", { count: all().length }) },
                   {
                     label: "",
-                    value: `${all().filter((group) => group.builtin).length} 个内置 · ${all().filter((group) => !group.builtin).length} 个自定义`,
+                    value: t("identity.groups.splitValue", { builtin: all().filter((group) => group.builtin).length, custom: all().filter((group) => !group.builtin).length }),
                   },
                 ]
           }
@@ -262,8 +263,8 @@ export function GroupsPage() {
                 testID="groups-create-page"
                 size="field"
                 icon="plus"
-                label="新建权限组"
-                accessibilityLabel="新建权限组"
+                label={t("identity.group.create.title")}
+                accessibilityLabel={t("identity.group.create.title")}
                 disabled={busy()}
                 onPress={() => createGroupDialog.set(true)}
                 style={touchStyle()}
@@ -275,8 +276,8 @@ export function GroupsPage() {
             testID="groups-search-page"
             value={identityAccess.groupsQuery()}
             onChange={(value) => identityAccess.groupsQuery.set(value)}
-            placeholder="搜索权限组"
-            accessibilityLabel="搜索权限组"
+            placeholder={t("identity.accounts.searchGroups")}
+            accessibilityLabel={t("identity.accounts.searchGroups")}
             size="field"
             height={fieldHeightProp()}
           />
@@ -287,13 +288,13 @@ export function GroupsPage() {
         <If when={!identityAccess.groupsLoading() && identityAccess.groupsError() !== null}>
           <If when={identityAccess.groupsError()?.status === 403}>
             <PagePermission
-              capability={capabilityOf(identityAccess.groupsError()?.requiredKey ?? "permission.read").displayName}
+              capability={capabilityLabel(identityAccess.groupsError()?.requiredKey ?? "permission.read")}
               capabilityKey={identityAccess.groupsError()?.requiredKey ?? "permission.read"}
             />
           </If>
           <If when={identityAccess.groupsError()?.status !== 403}>
             <PageError
-              title="没能读到权限组"
+              title={t("identity.groups.loadErrorNamed")}
               message={identityAccess.groupsError()?.message ?? ""}
               onRetry={() => void identityAccess.loadGroups()}
               retrying={identityAccess.groupsLoading()}
@@ -305,9 +306,9 @@ export function GroupsPage() {
           <PageEmpty
             testID="groups-empty"
             icon="shield"
-            title="还没有自定义组"
-            description="内置组已经覆盖常见岗位。团队有自己的分工时，再建一个组。"
-            primaryLabel={canManageGroups() ? "新建权限组" : undefined}
+            title={t("identity.groups.emptyCustom")}
+            description={t("identity.groups.emptyBuiltinBody")}
+            primaryLabel={canManageGroups() ? t("identity.group.create.title") : undefined}
             onPrimary={canManageGroups() ? () => createGroupDialog.set(true) : undefined}
           />
         </If>
@@ -328,22 +329,22 @@ const GROUP_MODIFIED_WIDTH = 130;
 
 function GroupsTable() {
   return (
-    <Table testID="groups-table" bare accessibilityLabel="权限组列表">
+    <Table testID="groups-table" bare accessibilityLabel={t("identity.groups.listLabel")}>
       <TableHeaderRow testID="groups-table-head">
         <Th>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>权限组</Text>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.groups.column.groups")}</Text>
         </Th>
         <Th width={GROUP_TYPE_WIDTH}>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>类型</Text>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.groups.column.type")}</Text>
         </Th>
         <Th width={GROUP_MEMBERS_WIDTH} align="end">
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>成员</Text>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.groups.column.members")}</Text>
         </Th>
         <Th width={GROUP_CAPABILITIES_WIDTH} align="end">
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>能力</Text>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.groups.column.capabilities")}</Text>
         </Th>
         <Th width={GROUP_MODIFIED_WIDTH}>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>最近修改</Text>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.groups.column.updated")}</Text>
         </Th>
       </TableHeaderRow>
       <Each of={visibleGroups()} key={(group) => group.groupId}>
@@ -353,7 +354,7 @@ function GroupsTable() {
             <TableBodyRow testID={`group-row-${group().groupId}`}>
               <Td>
                 <PressRow
-                  accessibilityLabel={`打开权限组 ${groupDisplayName(group().name, group().builtin)}`}
+                  accessibilityLabel={t("identity.groups.open", { name: groupDisplayName(group().name, group().builtin) })}
                   onPress={() => store.openIdentityObject("groups", group().groupId)}
                   style={{ borderBottomWidth: 0, minHeight: 44, marginHorizontal: -space.lg, paddingHorizontal: space.lg }}
                 >
@@ -364,18 +365,18 @@ function GroupsTable() {
               <Td width={GROUP_TYPE_WIDTH}>
                 <Badge
                   variant={group().builtin ? "outline" : "secondary"}
-                  label={group().builtin ? "内置组" : "自定义"}
+                  label={group().builtin ? t("identity.groups.builtinGroup") : t("identity.groups.custom")}
                   style={{ alignSelf: "flex-start" }}
                 />
               </Td>
               <Td width={GROUP_MEMBERS_WIDTH} align="end">
                 <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-                  {row()?.memberCount !== undefined ? `${row()?.memberCount} 人` : "—"}
+                  {row()?.memberCount !== undefined ? t("identity.groups.membersCount", { count: row()?.memberCount ?? 0 }) : "—"}
                 </Text>
               </Td>
               <Td width={GROUP_CAPABILITIES_WIDTH} align="end">
                 <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-                  {row()?.grantCount !== undefined ? `${row()?.grantCount} 项` : "—"}
+                  {row()?.grantCount !== undefined ? t("identity.groups.itemsCount", { count: row()?.grantCount ?? 0 }) : "—"}
                 </Text>
               </Td>
               <Td width={GROUP_MODIFIED_WIDTH}>
@@ -396,7 +397,7 @@ function GroupsCards() {
         {(group) => (
           <PressRow
             testID={`group-card-${group().groupId}`}
-            accessibilityLabel={`打开权限组 ${groupDisplayName(group().name, group().builtin)}`}
+            accessibilityLabel={t("identity.groups.open", { name: groupDisplayName(group().name, group().builtin) })}
             onPress={() => store.openIdentityObject("groups", group().groupId)}
             style={{
               flexDirection: "column",
@@ -412,7 +413,7 @@ function GroupsCards() {
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
               <Avatar name={groupDisplayName(group().name, group().builtin)} size="sm" />
               <Text style={{ flex: 1, fontSize: typeScale.base, fontWeight: weight.medium, color: color.foreground }}>{groupDisplayName(group().name, group().builtin)}</Text>
-              <Badge variant={group().builtin ? "outline" : "secondary"} label={group().builtin ? "内置组" : "自定义"} />
+              <Badge variant={group().builtin ? "outline" : "secondary"} label={group().builtin ? t("identity.groups.builtinGroup") : t("identity.groups.custom")} />
             </View>
             <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{groupCountsOf(group())}</Text>
           </PressRow>
@@ -446,13 +447,13 @@ export function GroupPage(props: { groupId: string; showBack: boolean }) {
   const detail = () => identityAccess.groupDetail();
   const builtin = () => detail()?.group.builtin === true;
   const editable = () => canManageGroups() && !builtin();
-  const name = () => groupDisplayName(detail()?.group.name ?? identityAccess.groups().find((row) => row.groupId === id())?.name ?? "权限组", detail()?.group.builtin === true);
+  const name = () => groupDisplayName(detail()?.group.name ?? identityAccess.groups().find((row) => row.groupId === id())?.name ?? t("identity.accounts.tab.groups"), detail()?.group.builtin === true);
   return (
     <View style={{ flex: 1, minHeight: 0, flexDirection: "column" }}>
-    <ScrollArea testID="group-page-scroll" accessibilityLabel={`权限组 ${name()}`} style={{ flex: 1, minHeight: 0 }}>
+    <ScrollArea testID="group-page-scroll" accessibilityLabel={t("identity.groups.pageLabel", { name: name() })} style={{ flex: 1, minHeight: 0 }}>
       <View style={{ flexDirection: "column", gap: space.lg }}>
         <If when={props.showBack}>
-          <BackToIndex label="权限组" onPress={() => store.closeIdentityObject()} />
+          <BackToIndex label={t("identity.accounts.tab.groups")} onPress={() => store.closeIdentityObject()} />
         </If>
         <If when={identityAccess.groupDetailLoading() && detail() === null}>
           <PageLoading rows={6} testID="group-loading" />
@@ -460,13 +461,13 @@ export function GroupPage(props: { groupId: string; showBack: boolean }) {
         <If when={identityAccess.groupDetailError() !== null}>
           <If when={identityAccess.groupDetailError()?.status === 403}>
             <PagePermission
-              capability={capabilityOf(identityAccess.groupDetailError()?.requiredKey ?? "permission.read").displayName}
+              capability={capabilityLabel(identityAccess.groupDetailError()?.requiredKey ?? "permission.read")}
               capabilityKey={identityAccess.groupDetailError()?.requiredKey ?? "permission.read"}
             />
           </If>
           <If when={identityAccess.groupDetailError()?.status !== 403}>
             <PageError
-              title="没能读到这个权限组"
+              title={t("identity.groups.detailError")}
               message={identityAccess.groupDetailError()?.message ?? ""}
               onRetry={() => void identityAccess.loadGroup(id())}
               retrying={identityAccess.groupDetailLoading()}
@@ -495,16 +496,16 @@ export function GroupPage(props: { groupId: string; showBack: boolean }) {
                 <Button
                   variant="outline"
                   size="sm"
-                  label="去记录查看"
-                  accessibilityLabel="去记录查看"
+                  label={t("identity.groups.goRecords")}
+                  accessibilityLabel={t("identity.groups.goRecords")}
                   onPress={() => store.openChapter("records")}
                   style={touchStyle()}
                 />
                 <Button
                   variant="link"
                   size="sm"
-                  label="继续加成员"
-                  accessibilityLabel="继续加成员"
+                  label={t("identity.groups.continueMembers")}
+                  accessibilityLabel={t("identity.groups.continueMembers")}
                   onPress={() => addMemberDialog.set(true)}
                   style={isMobile() ? { minHeight: 44 } : undefined}
                 />
@@ -522,7 +523,7 @@ export function GroupPage(props: { groupId: string; showBack: boolean }) {
             />
           </If>
           <If when={!builtin() && !canManageGroups()}>
-            <StateNote tone="warning" icon="lock" text="你可以查看，但不能修改：缺「管理权限组」能力。" />
+            <StateNote tone="warning" icon="lock" text={t("identity.groups.readonlyMissingFull")} />
           </If>
           <GroupMatrix editable={editable()} builtin={builtin()} />
           <GroupChanges editable={editable()} />
@@ -544,32 +545,32 @@ function GroupHead(props: { groupId: string; editable: boolean; builtin: boolean
   const grants = () => detail()?.grants.length ?? 0;
   const changes = () => identityAccess.groupChanges();
   const full = () => isSuperAdminGroup(detail()?.group.name);
-  const title = () => groupDisplayName(detail()?.group.name ?? "权限组", detail()?.group.builtin === true);
+  const title = () => groupDisplayName(detail()?.group.name ?? t("identity.accounts.tab.groups"), detail()?.group.builtin === true);
   return (
     <SheetHead
       testID="group-head"
-      kicker={{ icon: "shield", text: "04 / 身份 · 权限组" }}
+      kicker={{ icon: "shield", text: t("identity.groups.kicker") }}
       title={title()}
       badges={
         <>
-          <Badge variant="outline" label={props.builtin ? "内置组" : "自定义"} />
-          <Badge variant="secondary" label={`${detail()?.members.length ?? 0} 位成员`} />
-          <Badge variant="secondary" label={full() ? `全部能力 · ${grants()} 项` : `已授 ${grants()} 项`} />
+          <Badge variant="outline" label={props.builtin ? t("identity.groups.builtinGroup") : t("identity.groups.custom")} />
+          <Badge variant="secondary" label={t("identity.groups.membersBadge", { count: detail()?.members.length ?? 0 })} />
+          <Badge variant="secondary" label={full() ? t("identity.groups.allCapabilities", { count: grants() }) : t("identity.groups.grantedCount", { count: grants() })} />
           <If when={changes().length > 0}>
-            <Badge variant="warning" label={`${changes().length} 项未保存`} testID="group-unsaved-head" />
+            <Badge variant="warning" label={t("identity.groups.unsaved", { count: changes().length })} testID="group-unsaved-head" />
           </If>
         </>
       }
-      description="权限只做加法：账号的最终能力是所有组与直接授权的并集。登记后写入记录 05。"
-      facts={[{ label: "最近修改", value: formatWhen(detail()?.group.updatedAt) }]}
+      description={t("identity.groups.additiveNote")}
+      facts={[{ label: t("identity.groups.updated"), value: formatWhen(detail()?.group.updatedAt) }]}
       actions={
         <>
           <Button
             testID="group-records-link"
             variant="ghost"
             size="sm"
-            label="记录 05"
-            accessibilityLabel="打开记录"
+            label={t("identity.accounts.records")}
+            accessibilityLabel={t("identity.groups.openRecords")}
             onPress={() => store.openChapter("records")}
             style={touchStyle()}
           />
@@ -577,8 +578,8 @@ function GroupHead(props: { groupId: string; editable: boolean; builtin: boolean
             testID="group-copy"
             variant="outline"
             size="sm"
-            label="另存为副本"
-            accessibilityLabel="另存为副本"
+            label={t("identity.groups.saveCopy")}
+            accessibilityLabel={t("identity.groups.saveCopy")}
             disabled={!canManageGroups()}
             onPress={() => groupCopyDialog.set(true)}
             style={touchStyle()}
@@ -603,7 +604,7 @@ const matrixDomains = (detail: PermissionGroupDetail | null): MatrixDomain[] => 
     id: domain.id,
     label: domain.label,
     icon: domain.icon,
-    items: domain.items.map((item) => ({ key: item.key, displayName: item.displayName, risk: item.risk })),
+    items: domain.items.map((item) => ({ key: item.key, displayName: capabilityLabel(item.key), risk: item.risk })),
   }));
   if (!detail) return domains;
   const seen = new Set(domains.flatMap((domain) => domain.items.map((item) => item.key)));
@@ -612,7 +613,7 @@ const matrixDomains = (detail: PermissionGroupDetail | null): MatrixDomain[] => 
     seen.add(grant.key);
     const capability = capabilityOf(grant.key);
     const existing = domains.find((domain) => domain.id === capability.domain);
-    const item = { key: grant.key, displayName: capability.displayName, risk: capability.risk };
+    const item = { key: grant.key, displayName: capabilityLabel(grant.key), risk: capability.risk };
     if (existing) existing.items.push(item);
     else domains.push({ id: capability.domain, label: capability.domain, icon: "layers", items: [item] });
   }
@@ -648,14 +649,14 @@ function GroupMatrix(props: { editable: boolean; builtin: boolean }) {
     <View testID="group-matrix" style={{ flexDirection: "column", gap: space.md }}>
       <BandHead
         num="04 / 02"
-        title="能力"
+        title={t("identity.accounts.tab.capabilities")}
         right={
           <Input
             testID="group-capability-search"
             value={identityAccess.groupSearch()}
             onChange={(value) => identityAccess.groupSearch.set(value)}
-            placeholder="搜索能力或 key"
-            accessibilityLabel="搜索能力"
+            placeholder={t("identity.groups.searchCapabilitiesKey")}
+            accessibilityLabel={t("identity.groups.searchCapabilities")}
             size="field"
             height={fieldHeightProp()}
             style={{ width: isMobile() ? 150 : 220 }}
@@ -664,8 +665,8 @@ function GroupMatrix(props: { editable: boolean; builtin: boolean }) {
       />
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" }}>
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-          已授 {Object.values(draft()).filter((scope) => scope !== undefined).length} 项
-          {identityAccess.groupChanges().length ? ` · ${identityAccess.groupChanges().length} 项未保存` : ""}
+          {t("identity.groups.grantedCount", { count: Object.values(draft()).filter((scope) => scope !== undefined).length })}
+          {identityAccess.groupChanges().length ? t("identity.groups.unsavedPart", { count: identityAccess.groupChanges().length }) : ""}
         </Text>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
           <View
@@ -678,7 +679,7 @@ function GroupMatrix(props: { editable: boolean; builtin: boolean }) {
               borderColor: color.border,
             }}
           />
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>未授予</Text>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.groups.notGranted")}</Text>
           <View
             style={{
               width: 18,
@@ -689,15 +690,15 @@ function GroupMatrix(props: { editable: boolean; builtin: boolean }) {
               backgroundColor: color.muted,
             }}
           />
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>已授</Text>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.groups.granted")}</Text>
         </View>
         <If when={!props.editable}>
-          <Badge variant="outline" label="只读" />
+          <Badge variant="outline" label={t("identity.groups.readonly")} />
         </If>
       </View>
       <If when={props.editable}>
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-          你只能授予自己持有的范围；超出的选项会锁定，并在行内写明这项能力你能授到的上限。
+          {t("identity.groups.ceilingHint")}
         </Text>
       </If>
       <If when={Object.values(draft()).filter((scope) => scope !== undefined).length === 0}>
@@ -705,7 +706,7 @@ function GroupMatrix(props: { editable: boolean; builtin: boolean }) {
           testID="group-matrix-empty"
           tone="info"
           icon="info"
-          text="这个组还没有任何能力。从下面的域开始选择第一项；登记前会先给你看这次的变更。"
+          text={t("identity.groups.emptyCapabilities")}
         />
       </If>
       <If when={!isMobile()}>
@@ -720,17 +721,17 @@ function GroupMatrix(props: { editable: boolean; builtin: boolean }) {
             maxWidth: 820,
           }}
         >
-          <Text style={{ flex: 1, fontSize: typeScale.sm, color: color.mutedForeground }}>能力</Text>
-          <Text style={{ width: 74, fontSize: typeScale.sm, color: color.mutedForeground }}>风险</Text>
+          <Text style={{ flex: 1, fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.groups.column.capabilities")}</Text>
+          <Text style={{ width: 74, fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.groups.column.risk")}</Text>
           <Text style={{ width: 168, fontSize: typeScale.sm, color: color.mutedForeground }}>KEY</Text>
-          <Text style={{ width: 150, fontSize: typeScale.sm, color: color.mutedForeground }}>范围</Text>
+          <Text style={{ width: 150, fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.groups.column.scope")}</Text>
         </View>
       </If>
       <Each of={domains()} key={(domain) => domain.id}>
         {(domain) => (
           <View testID={`group-domain-${domain().id}`} style={{ flexDirection: "column", maxWidth: 820 }}>
             <PressRow
-              accessibilityLabel={`${isOpen(domain()) ? "折叠" : "展开"} ${domain().label} 能力`}
+              accessibilityLabel={t("identity.groups.domainToggle", { action: isOpen(domain()) ? t("identity.groups.collapse") : t("identity.groups.expand"), domain: domain().label })}
               onPress={() => toggle(domain())}
               style={{
                 borderBottomWidth: 0,
@@ -745,7 +746,7 @@ function GroupMatrix(props: { editable: boolean; builtin: boolean }) {
               <Icon name={domain().icon as IconName} size={14} tint={color.mutedForeground} />
               <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>{domain().label}</Text>
               <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-                已授 {grantedOf(domain())} / {domain().items.length}
+                {t("identity.groups.granted")} {grantedOf(domain())} / {domain().items.length}
               </Text>
               <View style={{ marginLeft: "auto" }}>
                 <Icon name={isOpen(domain()) ? "chevron-down" : "chevron-right"} size={12} tint={color.mutedForeground} />
@@ -765,8 +766,8 @@ function GroupMatrix(props: { editable: boolean; builtin: boolean }) {
       <If when={domains().length === 0}>
         <PageEmpty
           icon="search"
-          title="没有匹配的能力"
-          description="换个能力名或 key；清空搜索会回到全部域。"
+          title={t("identity.groups.noCapabilityMatch")}
+          description={t("identity.groups.noCapabilityHint")}
         />
       </If>
     </View>
@@ -795,8 +796,8 @@ function CapabilityRow(props: {
   const canEdit = () => props.editable && isKnownKey(props.capability.key);
   const microLabel = () => {
     if (!limited()) return "";
-    if (held() === undefined) return "缺这项能力";
-    return `最高：${scopeLabel(ceiling())}`;
+    if (held() === undefined) return t("identity.groups.missingCapability");
+    return t("identity.groups.ceiling", { scope: scopeLabel(ceiling()) });
   };
   return (
     <View
@@ -824,17 +825,17 @@ function CapabilityRow(props: {
               }}
             >
               {props.capability.displayName}
-              {changed() ? <Text style={{ color: color.warning }}> · 未保存</Text> : null}
+              {changed() ? <Text style={{ color: color.warning }}>{t("identity.groups.dirtyMark")}</Text> : null}
             </Text>
             <If when={microLabel() !== ""}>
-              <View tooltip={<Tooltip label={held() === undefined ? "你没有这项能力，不能授予。" : `你最多只能授予「${scopeLabel(ceiling())}」。`} />}>
+              <View tooltip={<Tooltip label={held() === undefined ? t("identity.groups.cannotGrant") : t("identity.groups.maxGrant", { scope: scopeLabel(ceiling()) })} />}>
                 <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 1 }}>
                   {microLabel()}
                 </Text>
               </View>
             </If>
             <If when={!isKnownKey(props.capability.key)}>
-              <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>不在当前能力目录；按原样保留</Text>
+              <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.groups.unknownCapability")}</Text>
             </If>
           </View>
           <View style={{ width: 74 }}>
@@ -890,7 +891,7 @@ function CapabilityRowPhone(props: {
       <If when={props.canEdit} else={<ScopeStamp label={scopeLabel(value())} unset={value() === undefined} disabled />}>
         <ScopeStamp
           testID={`capability-scope-${props.capability.key}`}
-          label={`范围 · ${scopeLabel(value())}`}
+          label={t("identity.groups.scopeValue", { scope: scopeLabel(value()) })}
           unset={value() === undefined}
           onPress={() => scopeSheetKey.set(props.capability.key)}
         />
@@ -910,19 +911,19 @@ function ScopeSheet() {
       testID="capability-scope-sheet"
       open={key() !== null}
       side={isMobile() ? "bottom" : "right"}
-      title={key() ? capabilityOf(key()!).displayName : "范围"}
-      description="选择这个组在这项能力上的范围。"
+      title={key() ? capabilityLabel(key()!) : t("identity.group.scope.title")}
+      description={t("identity.groups.scopeHint")}
       style={isMobile() ? { height: 360, maxHeight: "80%" } : undefined}
       onOpenChange={(event) => {
         if (!event.open) close();
       }}
-      footer={<Button variant="outline" label="完成" accessibilityLabel="完成选择范围" onPress={close} style={touchStyle()} />}
+      footer={<Button variant="outline" label={t("identity.groups.done")} accessibilityLabel={t("identity.groups.doneScope")} onPress={close} style={touchStyle()} />}
     >
       <ScrollArea style={{ flex: 1, minHeight: 0 }}>
       <View style={{ flexDirection: "column", gap: 0 }}>
         <ScopeChoice
           testID="scope-choice-unset"
-          label="未授予"
+          label={t("identity.scope.none")}
           selected={value() === undefined}
           onPress={() => { identityAccess.setDraftScope(key()!, undefined); close(); }}
         />
@@ -932,7 +933,7 @@ function ScopeSheet() {
             return (
               <ScopeChoice
                 testID={`scope-choice-${scope()}`}
-                label={SCOPE_LABEL[scope()]}
+                label={scopeLabel(scope())}
                 selected={value() === scope()}
                 reason={reason()}
                 onPress={() => {
@@ -983,7 +984,7 @@ function ScopeChoice(props: { label: string; selected: boolean; reason?: string;
 }
 
 const changeLabel = (change: GroupChange): string =>
-  change.kind === "add" ? "新增" : change.kind === "raise" ? "范围提升" : change.kind === "revoke" ? "撤销" : "收窄";
+  change.kind === "add" ? t("identity.groups.added") : change.kind === "raise" ? t("identity.groups.scopeRaised") : change.kind === "revoke" ? t("identity.groups.undo") : t("identity.groups.narrow");
 
 function GroupChanges(props: { editable: boolean }) {
   const changes = () => identityAccess.groupChanges();
@@ -991,13 +992,13 @@ function GroupChanges(props: { editable: boolean }) {
   return (
     <If when={changes().length > 0}>
       <View testID="group-changes" style={{ flexDirection: "column", gap: space.sm }}>
-        <BandHead num="—" title="本次变更" right={<Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>登记前可核对</Text>} />
+        <BandHead num="—" title={t("identity.groups.changes")} right={<Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.groups.reviewBefore")}</Text>} />
         <Each of={changes()} key={(change) => change.key}>
           {(change) => (
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 32, borderTopWidth: 1, borderTopColor: color.border }}>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={{ fontSize: typeScale.base, color: color.foreground }}>
-                  {capabilityOf(change().key).displayName}
+                  {capabilityLabel(change().key)}
                 </Text>
                 <Text style={{ fontFamily: font.mono, fontSize: typeScale.key, color: color.mutedForeground }}>{change().key}</Text>
               </View>
@@ -1017,11 +1018,11 @@ function GroupChanges(props: { editable: boolean }) {
         <View style={{ flexDirection: "row", alignItems: "flex-start", gap: space.sm }}>
           <Icon name="alert" size={12} tint={color.mutedForeground} />
           <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.sm, lineHeight: Math.round(typeScale.sm * lineHeight.normal), color: color.mutedForeground }}>
-            这次变更影响 {members()} 位成员的下一次操作；正在运行的会话不受影响，撤销在下一次工具调用时生效。
+            {t("identity.groups.impactHint", { count: members() })}
           </Text>
         </View>
         <If when={!props.editable}>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>只读：这里不提供登记。</Text>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.groups.registrationReadonly")}</Text>
         </If>
       </View>
     </If>
@@ -1057,18 +1058,18 @@ function GroupSignoff() {
         >
           <View style={{ flexDirection: "column", minWidth: 0 }}>
             <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>
-              本次登记人：{me()?.displayName || me()?.username || "你的账号"} · {identityAccess.currentRoleLabel()}
+              {t("identity.group.registrar", { name: me()?.displayName || me()?.username || t("identity.group.yourAccount") })} · {identityAccess.currentRoleLabel()}
             </Text>
-            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>登记后写入记录 05 · 立即生效</Text>
+            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.groups.registerLine")}</Text>
           </View>
           <If when={dirty()}>
-            <Badge variant="warning" label={`${changes().length} 项未保存`} />
+            <Badge variant="warning" label={t("identity.groups.unsaved", { count: changes().length })} />
           </If>
           <If when={dirty() && changes().some((change) => change.highRisk)}>
-            <Badge variant="destructive" label={`${changes().filter((change) => change.highRisk).length} 项高危 · 需确认`} />
+            <Badge variant="destructive" label={t("identity.groups.highRiskCount", { count: changes().filter((change) => change.highRisk).length })} />
           </If>
           <If when={!dirty()}>
-            <Badge testID="group-no-changes" variant="outline" label="无变更" />
+            <Badge testID="group-no-changes" variant="outline" label={t("identity.groups.noChanges")} />
           </If>
           <View style={{ marginLeft: "auto", flexDirection: "row", alignItems: "center", gap: space.sm }}>
             <If when={dirty()}>
@@ -1076,8 +1077,8 @@ function GroupSignoff() {
                 testID="group-discard"
                 variant="ghost"
                 size="sm"
-                label="放弃"
-                accessibilityLabel="放弃修改"
+                label={t("identity.groups.discard")}
+                accessibilityLabel={t("identity.groups.discardChanges")}
                 onPress={() => identityAccess.discardDraft()}
                 style={touchStyle()}
               />
@@ -1087,8 +1088,8 @@ function GroupSignoff() {
               variant={dirty() ? "default" : "outline"}
               size="field"
               icon="check"
-              label={identityAccess.groupSaving() ? "登记中…" : "检查并登记"}
-              accessibilityLabel="检查并登记"
+              label={identityAccess.groupSaving() ? t("identity.groups.registering") : t("identity.groups.checkAndRegister")}
+              accessibilityLabel={t("identity.groups.checkAndRegister")}
               disabled={!dirty() || identityAccess.groupSaving()}
               loading={identityAccess.groupSaving()}
               onPress={() => {
@@ -1122,8 +1123,8 @@ function GroupSignoff() {
             testID="group-readonly-copy"
             variant="outline"
             size="sm"
-            label="另存为副本"
-            accessibilityLabel="另存为副本"
+            label={t("identity.groups.saveCopy")}
+            accessibilityLabel={t("identity.groups.saveCopy")}
             onPress={() => groupCopyDialog.set(true)}
             style={[touchStyle(), { marginLeft: "auto" }]}
           />
@@ -1147,7 +1148,7 @@ function LedgerSheet() {
     const result = await identityAccess.saveGroupDraft();
     if (result.ok) {
       ledgerOpen.set(false);
-      savedNotice.set(`已登记 ${result.applied} 项变更 · 已写入记录 05。`);
+      savedNotice.set(t("identity.groups.registered", { applied: result.applied }));
       confirmHighRisk.set({});
     }
   };
@@ -1157,19 +1158,19 @@ function LedgerSheet() {
       open={ledgerOpen()}
       side={isMobile() ? "bottom" : "right"}
       style={isMobile() ? { height: 520, maxHeight: "88%" } : undefined}
-      title={`确认 ${changes().length} 项变更`}
-      description="登记前核对：这次变更会立即影响这些成员的下一次操作。"
+      title={t("identity.groups.confirmChanges", { count: changes().length })}
+      description={t("identity.groups.confirmHint")}
       onOpenChange={(event) => {
         if (!event.open) close();
       }}
       footer={
         <>
-          <Button variant="outline" label="取消" accessibilityLabel="取消登记" onPress={close} style={touchStyle()} />
+          <Button variant="outline" label={t("common.cancel")} accessibilityLabel={t("identity.groups.cancelRegister")} onPress={close} style={touchStyle()} />
           <Button
             testID="group-ledger-confirm"
             variant={allTicked() ? "default" : "outline"}
-            label={identityAccess.groupSaving() ? "登记中…" : "确认并登记"}
-            accessibilityLabel="确认并登记"
+            label={identityAccess.groupSaving() ? t("identity.groups.registering") : t("identity.groups.confirmRegister")}
+            accessibilityLabel={t("identity.groups.confirmRegister")}
             loading={identityAccess.groupSaving()}
             disabled={!allTicked() || identityAccess.groupSaving()}
             onPress={() => void submit()}
@@ -1181,19 +1182,19 @@ function LedgerSheet() {
       <ScrollArea style={{ flex: 1, minHeight: 0 }}>
       <View style={{ flexDirection: "column", gap: space.md }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
-        <If when={high().length > 0} else={<Badge variant="outline" label="无高危" />}>
-          <Badge variant="destructive" label={`${high().length} 项高危 · 需确认`} />
+        <If when={high().length > 0} else={<Badge variant="outline" label={t("identity.groups.noHighRisk")} />}>
+          <Badge variant="destructive" label={t("identity.groups.highRiskCount", { count: high().length })} />
         </If>
       </View>
       <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-        本次登记人：{me()?.displayName || me()?.username || "你的账号"} · {identityAccess.currentRoleLabel()}
+        {t("identity.group.registrar", { name: me()?.displayName || me()?.username || t("identity.group.yourAccount") })} · {identityAccess.currentRoleLabel()}
       </Text>
       <ScrollArea maxHeight={isMobile() ? 260 : 360} style={{ flexDirection: "column" }}>
         <Each of={changes()} key={(change) => change.key}>
           {(change) => (
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 36, borderTopWidth: 1, borderTopColor: color.border }}>
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={{ fontSize: typeScale.base, color: color.foreground }}>{capabilityOf(change().key).displayName}</Text>
+                <Text style={{ fontSize: typeScale.base, color: color.foreground }}>{capabilityLabel(change().key)}</Text>
                 <Text style={{ fontFamily: font.mono, fontSize: typeScale.key, color: color.mutedForeground }}>{change().key}</Text>
               </View>
               <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
@@ -1201,30 +1202,30 @@ function LedgerSheet() {
               </Text>
               <Badge variant={change().kind === "add" || change().kind === "raise" ? "info" : "secondary"} label={changeLabel(change())} />
               <If when={change().highRisk}>
-                <Badge variant="destructive" label="高危" />
+                <Badge variant="destructive" label={t("identity.risk.critical")} />
               </If>
             </View>
           )}
         </Each>
       </ScrollArea>
-      <StateNote tone="info" icon="info" text={`影响 ${members()} 位成员的下一次操作 · 写入记录 05。`} />
+      <StateNote tone="info" icon="info" text={t("identity.groups.impactLine", { count: members() })} />
       <Each of={high()} key={(change) => change.key}>
         {(change) => {
           const target = () =>
-            `${capabilityOf(change().key).displayName}」的「${scopeLabel(change().to)}」范围（高危）`;
+            t("identity.groups.highRiskItem", { capability: capabilityLabel(change().key), scope: scopeLabel(change().to) });
           return (
             <Checkbox
               testID={`group-high-risk-${change().key}`}
               checked={confirmHighRisk()[change().key] === true}
               onChange={(checked) => confirmHighRisk.update((map) => ({ ...map, [change().key]: checked }))}
-              label={`我确认「${target()}`}
+              label={t("identity.groups.confirmHighRisk", { target: target() })}
               style={isMobile() ? { minHeight: 44 } : undefined}
             />
           );
         }}
       </Each>
       <If when={high().length > 0 && !allTicked()}>
-        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>勾选后才能登记。</Text>
+        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.groups.checkToRegister")}</Text>
       </If>
       <If when={identityAccess.groupSaveError() !== null}>
         <StateNote tone="danger" icon="alert" text={identityAccess.groupSaveError() ?? ""} />
@@ -1252,14 +1253,7 @@ function GroupMembers(props: { groupId: string; builtin: boolean }) {
         num="04 / 03"
         title={t("identity.group.members.title")}
         right={
-          <If
-            when={editable()}
-            else={
-              <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-                {grantReason()}
-              </Text>
-            }
-          >
+          editable() ? (
             <Button
               testID="group-add-member"
               variant="outline"
@@ -1270,9 +1264,20 @@ function GroupMembers(props: { groupId: string; builtin: boolean }) {
               onPress={() => addMemberDialog.set(true)}
               style={touchStyle()}
             />
-          </If>
+          ) : !isMobile() ? (
+            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
+              {grantReason()}
+            </Text>
+          ) : undefined
         }
       />
+      {/* A phone has no room beside the heading: give the refusal its own
+          wrapping line instead of clipping it at the edge. */}
+      <If when={!editable() && isMobile()}>
+        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
+          {grantReason()}
+        </Text>
+      </If>
       <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
         {t("identity.group.members.summary", { count: members().length })}
       </Text>
@@ -1541,7 +1546,7 @@ function CopyGroupDialog(props: { groupId: string }) {
     const detail = source();
     if (!detail || detail.group.groupId !== props.groupId || seededFor === detail.group.groupId) return;
     seededFor = detail.group.groupId;
-    name.set(`${groupDisplayName(detail.group.name, detail.group.builtin)} 副本`);
+    name.set(t("identity.groups.copyNameValue", { name: groupDisplayName(detail.group.name, detail.group.builtin) }));
   });
   const close = () => groupCopyDialog.set(false);
   const submit = async () => {
@@ -1555,7 +1560,7 @@ function CopyGroupDialog(props: { groupId: string }) {
       close();
       store.openIdentityObject("groups", created.groupId);
     } else {
-      error.set(identityAccess.groupActionError() ?? "复制失败。");
+      error.set(identityAccess.groupActionError() ?? t("identity.groups.copyFailed"));
     }
   };
   return (
@@ -1565,15 +1570,15 @@ function CopyGroupDialog(props: { groupId: string }) {
       onOpenChange={(event) => {
         if (!event.open) close();
       }}
-      title="另存为副本"
-      description="副本从这些能力开始，成员另加；原组不受影响。"
+      title={t("identity.groups.saveCopy")}
+      description={t("identity.groups.copyHint")}
       footer={
         <>
-          <Button variant="ghost" label="取消" accessibilityLabel="取消另存为副本" onPress={close} style={touchStyle()} />
+          <Button variant="ghost" label={t("common.cancel")} accessibilityLabel={t("identity.groups.cancelCopy")} onPress={close} style={touchStyle()} />
           <Button
             testID="group-copy-submit"
-            label={busy() ? "复制中…" : "创建副本"}
-            accessibilityLabel="创建副本"
+            label={busy() ? t("identity.groups.copying") : t("identity.groups.copyCreate")}
+            accessibilityLabel={t("identity.groups.copyCreate")}
             loading={busy()}
             disabled={busy() || !name().trim()}
             onPress={() => void submit()}
@@ -1582,18 +1587,18 @@ function CopyGroupDialog(props: { groupId: string }) {
         </>
       }
     >
-      <Field label="副本名称" required>
+      <Field label={t("identity.groups.copyName")} required>
         <Input
           testID="group-copy-name"
           value={name()}
           onChange={(value) => name.set(value)}
-          accessibilityLabel="副本名称"
+          accessibilityLabel={t("identity.groups.copyName")}
           size="field"
           height={fieldHeightProp()}
         />
       </Field>
       <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-        会复制每个 key 的最宽范围；成员不会复制，避免把同一批人意外放进新组。
+        {t("identity.groups.copyPresetHint")}
       </Text>
       <If when={error() !== null}>
         <StateNote tone="danger" icon="alert" text={error() ?? ""} />
@@ -1640,13 +1645,13 @@ export function GroupsWelcome() {
     <PageEmpty
       testID="groups-welcome"
       icon="shield"
-      title={empty() ? "还没有权限组" : "选择一个权限组"}
+      title={empty() ? t("identity.groups.emptyTitle") : t("identity.groups.selectTitle")}
       description={
         empty()
-          ? "内置组覆盖常见岗位；团队有自己的分工时，再建一个自定义组。"
-          : "左侧是这台部署的权限组；点一行查看并编辑它的能力与成员。"
+          ? t("identity.groups.builtinNote")
+          : t("identity.groups.selectBody")
       }
-      primaryLabel={canManageGroups() ? "新建权限组" : undefined}
+      primaryLabel={canManageGroups() ? t("identity.group.create.title") : undefined}
       onPrimary={canManageGroups() ? () => createGroupDialog.set(true) : undefined}
     />
   );

@@ -12,6 +12,7 @@
 //     managed and the API answers 400);
 //   - an owner-only action is hidden unless the caller owns the resource or is
 //     a deployment super admin; the server still answers 403 if that changed.
+import { t } from "nsh/i18n";
 import { signal } from "nsh";
 import { botAccess } from "./bots";
 import { KeelApiError, errorMessageOf } from "./http";
@@ -77,7 +78,7 @@ export const canShareResource = (kind: ShareResourceKind, ownerAccountId: string
 
 /** 「已共享 N」only when N > 0. */
 export const sharedBadgeOf = (count: number | undefined): string | undefined =>
-  typeof count === "number" && count > 0 ? `已共享 ${count}` : undefined;
+  typeof count === "number" && count > 0 ? t("share.badge", { count }) : undefined;
 
 export const relationLabel = (relation: ShareRelation): string =>
   relation === "editor" ? "可编辑" : "可查看";

@@ -24,7 +24,7 @@ import { KeelApiError, errorMessageOf } from "./http";
 import { can, canAny } from "./permissions";
 import { store } from "./store";
 import { identityAccess, type AccessFailure } from "./identity-access";
-import { capabilityOf, isHighRisk, isKnownKey, type CapabilityRisk } from "./permission-catalog";
+import { capabilityLabel, capabilityOf, isHighRisk, isKnownKey, type CapabilityRisk } from "./permission-catalog";
 import { formatDuration, summaryOf } from "./wire";
 import {
   eventPayload as payloadOfEvent,
@@ -419,7 +419,7 @@ function denialsOf(tools: RunToolView[]): RunPermissionView[] {
     const key = found?.[1] ?? "";
     denials.push({
       key: key || tool.name,
-      label: key ? capabilityOf(key).displayName : tool.name,
+      label: key ? capabilityLabel(key) : tool.name,
       decision: "denied",
       detail: tool.text,
     });
@@ -808,7 +808,7 @@ class BotAccessStore {
         kind: "allow",
         field: "permission",
         key,
-        label: capabilityOf(key).displayName,
+        label: capabilityLabel(key),
         from: "收窄",
         to: "允许",
         highRisk: isHighRisk(key),
@@ -820,7 +820,7 @@ class BotAccessStore {
         kind: "narrow",
         field: "permission",
         key,
-        label: capabilityOf(key).displayName,
+        label: capabilityLabel(key),
         from: "允许",
         to: "收窄",
         highRisk: false,
@@ -917,13 +917,13 @@ class BotAccessStore {
         accountScope === undefined ? "missing" : isAllowed ? "usable" : "narrowed";
       if (
         trimmed &&
-        ![spec.displayName, key, spec.domain].some((part) => part.toLowerCase().includes(trimmed))
+        ![capabilityLabel(key), spec.displayName, key, spec.domain].some((part) => part.toLowerCase().includes(trimmed))
       ) {
         continue;
       }
       rows.push({
         key,
-        label: spec.displayName,
+        label: capabilityLabel(key),
         risk: spec.risk,
         accountScope,
         allowed: isAllowed,

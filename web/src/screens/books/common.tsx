@@ -14,6 +14,7 @@
 import type { JSX, StyleProp, ViewStyle } from "nsh";
 import { Clipboard, Text, View, windowSize } from "nsh";
 import { t } from "nsh/i18n";
+import { localePreference } from "../../ui/locale";
 import {
   Avatar,
   Badge,
@@ -38,7 +39,7 @@ import {
 } from "../../ui/kit";
 import { Icon, type IconName } from "../../ui/icons";
 import { store } from "../../data/store";
-import { RISK_LABEL, capabilityOf, type CapabilityRisk } from "../../data/permission-catalog";
+import { riskLabel, type CapabilityRisk } from "../../data/permission-catalog";
 
 // ---- measurements the shell owns ------------------------------------------
 
@@ -123,10 +124,13 @@ export const formatWhen = (iso: string | undefined): string => {
   const day = start(at);
   const today = start(now);
   const yesterday = today - 86_400_000;
-  if (day === today) return `今天 ${clock}`;
-  if (day === yesterday) return `昨天 ${clock}`;
-  if (at.getFullYear() === now.getFullYear()) return `${at.getMonth() + 1} 月 ${at.getDate()} 日`;
-  return `${at.getFullYear()} 年 ${at.getMonth() + 1} 月 ${at.getDate()} 日`;
+  if (day === today) return t("time.today", { time: clock });
+  if (day === yesterday) return t("time.yesterday", { time: clock });
+  const tag = localePreference() === "system" ? undefined : localePreference();
+  if (at.getFullYear() === now.getFullYear()) {
+    return new Intl.DateTimeFormat(tag, { month: "short", day: "numeric" }).format(at);
+  }
+  return new Intl.DateTimeFormat(tag, { year: "numeric", month: "short", day: "numeric" }).format(at);
 };
 
 /** 2026-11-02 — the one absolute date the facts use. */
@@ -342,10 +346,10 @@ export function IdentitySegmented(props: { section: "accounts" | "groups"; group
   return (
     <Segmented
       testID="identity-segment"
-      accessibilityLabel="身份子页"
+      accessibilityLabel={t("identity.segment.label")}
       items={[
-        { id: "accounts", label: "账号" },
-        { id: "groups", label: "权限组", count: props.groupCount !== undefined ? String(props.groupCount) : undefined },
+        { id: "accounts", label: t("identity.segment.accounts") },
+        { id: "groups", label: t("identity.segment.groups"), count: props.groupCount !== undefined ? String(props.groupCount) : undefined },
       ]}
       value={props.section}
       onSelect={(id) => store.openIdentitySection(id as "accounts" | "groups")}
@@ -642,8 +646,17 @@ export function PaperBody(props: { children?: JSX.Element; testID?: string }) {
   );
 }
 
-/** A fact line: a fixed-width key and a value that may truncate. */
-export function FactLine(props: { label: string; value: string; mono?: boolean }) {
+/** Navigate one task after a Dialog closes. Removing a Dialog removes its NSH
+ * history entry; Player.syncHistory answers with history.go(-1), which would pop
+ * a route pushed in the same turn and send the page back to its index. */
+export function navigateAfterDialogClose(open: () => void): void {
+  setTimeout(open, 100);
+}
+
+/** A fact line: a fixed-width key and a value. By default the value stays one
+ * line; `wrap` lets a consequence sentence continue instead of clipping on a
+ * phone. */
+export function FactLine(props: { label: string; value: string; mono?: boolean; wrap?: boolean }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "baseline", gap: space.md, minWidth: 0 }}>
       <Text style={{ width: 64, flexShrink: 0, fontSize: typeScale.sm, color: color.mutedForeground }}>{props.label}</Text>
@@ -654,8 +667,7 @@ export function FactLine(props: { label: string; value: string; mono?: boolean }
           fontSize: props.mono ? typeScale.key : typeScale.sm,
           fontFamily: props.mono ? font.mono : undefined,
           color: color.foreground,
-          numberOfLines: 1,
-          textOverflow: "ellipsis",
+          ...(props.wrap ? {} : { numberOfLines: 1, textOverflow: "ellipsis" }),
         }}
       >
         {props.value}
@@ -670,7 +682,7 @@ const riskVariant = (risk: CapabilityRisk): BadgeVariant =>
 /** 常规 / 敏感 / 高危 — an independent yellow→red scale, never the amber
  * "unsaved" wash. */
 export function RiskBadge(props: { risk: CapabilityRisk; testID?: string }) {
-  return <Badge testID={props.testID} variant={riskVariant(props.risk)} label={RISK_LABEL[props.risk]} />;
+  return <Badge testID={props.testID} variant={riskVariant(props.risk)} label={riskLabel(props.risk)} />;
 }
 
 /** The 32px scope stamp: a value + chevron in a bordered box. 未授予 is a true

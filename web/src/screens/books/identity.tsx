@@ -9,6 +9,7 @@
 // The chapter gates on the capability, not on the route: a deep link to an
 // object the account may not read renders the four-part permission page.
 import { effect, View } from "nsh";
+import { t } from "nsh/i18n";
 import { color, space } from "../../ui/kit";
 import { store } from "../../data/store";
 import { canAny } from "../../data/permissions";
@@ -23,6 +24,7 @@ import {
 } from "./accounts";
 import { GroupDialogs, GroupPage, GroupsIndex, GroupsPage, GroupsWelcome, preferredGroupId } from "./groups";
 import { IdentitySegmented, Kicker, PageEmpty, PageLoading, PagePermission, isWide } from "./common";
+import { capabilityLabel } from "../../data/permission-catalog";
 import { IndexColumn, Paper } from "./shell";
 
 /** The chapter's own capability gate (the shell hides the tab, a deep link
@@ -52,7 +54,7 @@ export function IdentityChapter() {
         else={
           <View style={{ flex: 1, minHeight: 0, justifyContent: "center" }}>
             <PagePermission
-              capability={section() === "groups" ? "查看权限组" : "查看账号"}
+              capability={capabilityLabel(section() === "groups" ? "permission.read" : "account.read")}
               capabilityKey={section() === "groups" ? "permission.read" : "account.read"}
             />
           </View>
@@ -61,7 +63,7 @@ export function IdentityChapter() {
         <If when={isWide()} else={<NarrowIdentity />}>
           <IndexColumn>
             <View style={{ paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: space.md, gap: space.md }}>
-              <Kicker icon="shield" text="身份" />
+              <Kicker icon="shield" text={t("identity.kicker")} />
               <IdentitySegmented section={section()} groupCount={identityAccess.groups().length || undefined} />
             </View>
             <If when={section() === "accounts"} else={<GroupsIndex />}>
@@ -75,11 +77,11 @@ export function IdentityChapter() {
                   <PageEmpty
                     testID="accounts-paper-error"
                     icon="alert"
-                    title="账号列表读取失败"
+                    title={t("identity.accounts.error.title")}
                     description={
                       identityAccess.accountsError()?.status === 403
-                        ? "你没有查看账号的权限；左侧写明了缺什么、找谁。"
-                        : "在左侧重试；读取成功后，这里会显示账号详情供你选择。"
+                        ? t("identity.accounts.error.forbidden")
+                        : t("identity.accounts.error.retry")
                     }
                   />
                 </View>
@@ -117,11 +119,11 @@ export function IdentityChapter() {
                   <PageEmpty
                     testID="groups-paper-error"
                     icon="alert"
-                    title="权限组列表读取失败"
+                    title={t("identity.groups.error.title")}
                     description={
                       identityAccess.groupsError()?.status === 403
-                        ? "你没有查看权限组的权限；左侧写明了缺什么、找谁。"
-                        : "在左侧重试；读取成功后，这里会显示权限组详情供你选择。"
+                        ? t("identity.groups.error.forbidden")
+                        : t("identity.groups.error.retry")
                     }
                   />
                 </View>

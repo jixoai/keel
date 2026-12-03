@@ -72,6 +72,7 @@ test("TUI: 新建 Bot——人设直接写在表单里，创建后新账号与 B
   await view.press("id:bot-create-confirm");
   // The created Bot opens; its identity shows the name and the persona role.
   await view.waitFor("id:bot-capabilities");
+  expect(view.shows("id:bot-create-dialog")).toBe(false);
   expect(view.texts()).toContain("精灵验收");
   expect(view.texts().join("\n")).toContain("归属者");
   // The inline create refreshed the profile projection: the persona is no

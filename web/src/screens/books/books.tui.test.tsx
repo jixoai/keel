@@ -649,6 +649,7 @@ test("TUI: 新建账号成功——临时密码只在这一面出现，关闭后
   expect(password !== undefined).toBe(true);
   await view.press("label:查看账号");
   await view.waitFor("id:account-head");
+  expect(view.shows("id:account-create-dialog")).toBe(false);
   expect(view.texts().join("\n")).not.toContain(password ?? "");
 });
 
@@ -802,4 +803,22 @@ test("TUI: 精灵从账号对话框创建真实 Bot，并显示一次性 Bot 密
   expect(view.texts()).toContain("验收精灵密钥");
   await view.press("id:account-section-security");
   expect(view.shows("id:account-keys")).toBe(false);
+});
+
+test("TUI: 精灵创建真实 Bot 后主动刷新，Bot 索引无需事件流即可见", async () => {
+  const view = await app(1440);
+  await view.press("id:books-chapter-bots");
+  await view.waitFor("id:bots-head");
+  await view.press("id:bots-create-sprite");
+  await view.waitFor("id:account-create-dialog");
+  await view.type("id:account-create-username", "sprite-index-refresh");
+  await view.type("id:account-create-name", "索引刷新精灵");
+  await view.type("id:account-create-persona", "你是索引刷新精灵。");
+  await view.press("id:account-create-model");
+  await view.press("text:deepseek-v4.1-flash · s2api");
+  await view.press("id:account-create-submit");
+  await view.waitFor("text:账号已创建");
+  await view.press("id:account-create-dialog >> label:关闭 >> nth=0");
+  await view.waitFor("id:bots-head");
+  expect(view.texts()).toContain("索引刷新精灵");
 });

@@ -208,24 +208,26 @@ export const settingsSection = signal<SettingsSection>("models");
 
 /** The rail's entries. `group` sits on the first entry of each run, because
  * the shell prints a group label above every entry that carries one. */
-const SECTIONS: SettingsSectionEntry[] = [
-  { id: "general", label: "通用", icon: "settings", group: "常规" },
-  { id: "appearance", label: "外观", icon: "sun" },
-  { id: "models", label: "模型接入", icon: "brain", group: "配置" },
-  { id: "checkpoints", label: "检查点", icon: "clock" },
-  { id: "capabilities", label: "能力", icon: "spark" },
-  { id: "secrets", label: "密钥", icon: "key" },
-  { id: "plugins", label: "插件", icon: "layers" },
-  { id: "skills", label: "技能", icon: "spark" },
-  { id: "shortcuts", label: "快捷键", icon: "keyboard", group: "参考" },
-  { id: "about", label: "关于", icon: "info" },
+const SECTIONS: Array<SettingsSectionEntry & { labelKey: string; groupKey?: string }> = [
+  { id: "general", label: "", labelKey: "settings.section.general", icon: "settings", groupKey: "settings.group.routine" },
+  { id: "appearance", label: "", labelKey: "settings.section.appearance", icon: "sun" },
+  { id: "models", label: "", labelKey: "settings.section.models", icon: "brain", groupKey: "settings.group.config" },
+  { id: "checkpoints", label: "", labelKey: "settings.section.checkpoints", icon: "clock" },
+  { id: "capabilities", label: "", labelKey: "settings.section.capabilities", icon: "spark" },
+  { id: "secrets", label: "", labelKey: "settings.section.secrets", icon: "key" },
+  { id: "plugins", label: "", labelKey: "settings.section.plugins", icon: "layers" },
+  { id: "skills", label: "", labelKey: "settings.section.skills", icon: "spark" },
+  { id: "shortcuts", label: "", labelKey: "settings.section.shortcuts", icon: "keyboard", groupKey: "settings.group.reference" },
+  { id: "about", label: "", labelKey: "settings.section.about", icon: "info" },
 ];
 
 const isSection = (value: string): value is SettingsSection =>
   SECTIONS.some((entry) => entry.id === value);
 
-const sectionLabel = (): string =>
-  SECTIONS.find((entry) => entry.id === settingsSection())?.label ?? "设置";
+const sectionLabel = (): string => {
+  const entry = SECTIONS.find((section) => section.id === settingsSection());
+  return entry ? t(entry.labelKey as Parameters<typeof t>[0]) : t("settings.title");
+};
 
 /** Bumped whenever the section moves by hand: a storage read that resolves
  * afterwards must not pull the reader back to the remembered section. */
@@ -847,7 +849,7 @@ function AccountSessionCard() {
  * page and the boot can never disagree. */
 function AppearanceSection() {
   const currentScheme = () =>
-    colorScheme() === "dark" ? "深色" : "浅色";
+    colorScheme() === "dark" ? t("settings.appearance.dark") : t("settings.appearance.light");
   const languageLabel = () => {
     const preference = localePreference();
     if (preference === "zh-CN") return t("settings.language.zh");
@@ -856,23 +858,25 @@ function AppearanceSection() {
   };
   return (
     <Card testID="settings-appearance">
-      <CardHeader title="外观" description="主题跟随系统，或固定为浅色 / 深色；选择会被记住，下次启动照此显示。" />
+      <CardHeader title={t("settings.appearance.title")} description={t("settings.appearance.description")} />
       <CardContent>
         <Field
-          label="颜色偏好"
-          hint={`当前生效：${currentScheme()}${
-            appearancePreference() === "system" ? " · 跟随系统" : ""
-          }`}
+          label={t("settings.appearance.preference")}
+          hint={
+            appearancePreference() === "system"
+              ? t("settings.appearance.currentSystem", { value: currentScheme() })
+              : t("settings.appearance.current", { value: currentScheme() })
+          }
         >
           <RadioGroup
             value={appearancePreference()}
             options={[
-              { value: "system", label: "跟随系统" },
-              { value: "light", label: "浅色" },
-              { value: "dark", label: "深色" },
+              { value: "system", label: t("settings.appearance.system") },
+              { value: "light", label: t("settings.appearance.light") },
+              { value: "dark", label: t("settings.appearance.dark") },
             ]}
             onChange={(value) => applyAppearance(value as Appearance)}
-            accessibilityLabel="颜色偏好"
+            accessibilityLabel={t("settings.appearance.preference")}
             testID="settings-appearance-preference"
             optionStyle={isMobile() ? { minHeight: 44 } : undefined}
           />
@@ -4499,11 +4503,15 @@ export function SettingsScreen() {
   return (
     <SettingsShell
       testID="settings-page"
-      sections={SECTIONS}
+      sections={SECTIONS.map(({ labelKey, groupKey, ...entry }) => ({
+        ...entry,
+        label: t(labelKey as Parameters<typeof t>[0]),
+        ...(groupKey ? { group: t(groupKey as Parameters<typeof t>[0]) } : {}),
+      }))}
       section={settingsSection()}
       onSectionChange={chooseSection}
-      breadcrumb={["设置", sectionLabel()]}
-      backLabel={windowSize().width >= SETTINGS_RAIL_WIDE_MIN_WINDOW_PX ? undefined : "返回"}
+      breadcrumb={[t("settings.title"), sectionLabel()]}
+      backLabel={windowSize().width >= SETTINGS_RAIL_WIDE_MIN_WINDOW_PX ? t("settings.backToWorkspace") : t("settings.back")}
       onBack={() => store.closeSettings()}
     >
       <View testID="settings-section-body" style={{ flexDirection: "column" }}>

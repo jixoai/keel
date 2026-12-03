@@ -12,7 +12,7 @@
 // page note, never 「未记录」 on every row. An account whose group memberships
 // could not be read shows "—", not "no groups".
 import { effect, signal, Text, View } from "nsh";
-import { t } from "nsh/i18n";
+import { t, type TranslationKey } from "nsh/i18n";
 import {
   AlertDialog,
   Avatar,
@@ -44,6 +44,7 @@ import {
 } from "../../ui/kit";
 import { store } from "../../data/store";
 import { can } from "../../data/permissions";
+import { botAccess } from "../../data/bots";
 import {
   canGrantGroupMembership,
   canGrantMembership,
@@ -80,6 +81,7 @@ import {
   formatDay,
   formatWhen,
   isMobile,
+  navigateAfterDialogClose,
   touchStyle,
 } from "./common";
 import { BackToIndex } from "./shell";
@@ -87,12 +89,12 @@ import { PersonaEditor } from "./persona-editor";
 
 type AccountSection = "overview" | "capabilities" | "groups" | "bots" | "security";
 
-const ACCOUNT_SECTIONS: Array<{ id: AccountSection; num: string; label: string }> = [
-  { id: "overview", num: "01", label: "概览" },
-  { id: "capabilities", num: "02", label: "能力" },
-  { id: "groups", num: "03", label: "权限组" },
-  { id: "bots", num: "04", label: "Bot" },
-  { id: "security", num: "05", label: "安全" },
+const ACCOUNT_SECTIONS: Array<{ id: AccountSection; num: string; labelKey: TranslationKey }> = [
+  { id: "overview", num: "01", labelKey: "identity.accounts.tab.overview" },
+  { id: "capabilities", num: "02", labelKey: "identity.accounts.tab.capabilities" },
+  { id: "groups", num: "03", labelKey: "identity.accounts.tab.groups" },
+  { id: "bots", num: "04", labelKey: "identity.accounts.tab.bots" },
+  { id: "security", num: "05", labelKey: "identity.accounts.tab.security" },
 ];
 
 const accountSection = signal<AccountSection>("overview");
@@ -155,9 +157,9 @@ const roleBadgesOf = (row: AccountView | undefined, detail: { groups: Permission
 
 const statusBadge = (row: AccountView) =>
   row.disabledAt ? (
-    <Badge variant="destructive" label="已禁用" style={{ alignSelf: "flex-start" }} />
+    <Badge variant="destructive" label={t("identity.status.disabled")} style={{ alignSelf: "flex-start" }} />
   ) : (
-    <Badge variant="success" label="启用" icon="check" style={{ alignSelf: "flex-start" }} />
+    <Badge variant="success" label={t("identity.status.active")} icon="check" style={{ alignSelf: "flex-start" }} />
   );
 
 /** One row in the 280 index column (or the phone's card). */
@@ -165,7 +167,7 @@ function AccountIndexRow(props: { row: AccountView; selected: boolean }) {
   return (
     <PressRow
       testID={`account-row-${props.row.accountId}`}
-      accessibilityLabel={`打开账号 ${props.row.displayName}`}
+      accessibilityLabel={t("identity.accounts.open", { name: props.row.displayName })}
       selected={props.selected}
       onPress={() => store.openIdentityObject("accounts", props.row.accountId)}
       style={{ borderBottomWidth: 0, minHeight: 52, borderRadius: radius.sm }}
@@ -177,11 +179,11 @@ function AccountIndexRow(props: { row: AccountView; selected: boolean }) {
         </Text>
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
           {props.row.username} · {accountKindLabel(props.row.kind)}
-          {props.row.disabledAt ? " · 已禁用" : ""}
+          {props.row.disabledAt ? t("identity.accounts.disabledSuffix") : ""}
         </Text>
       </View>
       <If when={props.row.isSuperAdmin}>
-        <Badge variant="info" label="超级管理员" />
+        <Badge variant="info" label={t("identity.group.name.superAdmin")} />
       </If>
     </PressRow>
   );
@@ -199,12 +201,12 @@ export function AccountsIndex() {
           testID="accounts-search"
           value={identityAccess.accountsQuery()}
           onChange={(value) => identityAccess.accountsQuery.set(value)}
-          placeholder="搜索名字、用户名或权限组"
-          accessibilityLabel="搜索账号"
+          placeholder={t("identity.accounts.searchPlaceholder")}
+          accessibilityLabel={t("identity.accounts.searchLabel")}
           size="field"
         />
       </View>
-      <ScrollArea testID="accounts-index-scroll" accessibilityLabel="账号列表" style={{ flex: 1, minHeight: 0 }}>
+      <ScrollArea testID="accounts-index-scroll" accessibilityLabel={t("identity.accounts.listLabel")} style={{ flex: 1, minHeight: 0 }}>
         <View style={{ flexDirection: "column", padding: space.sm, gap: space.xxs }}>
           <If when={identityAccess.accountsLoading() && identityAccess.accounts().length === 0}>
             <PageLoading rows={6} testID="accounts-index-loading" />
@@ -214,7 +216,7 @@ export function AccountsIndex() {
               when={identityAccess.accountsError()?.status === 403}
               else={
                 <PageError
-                  title="没能读到账号列表"
+                  title={t("identity.accounts.loadError")}
                   message={identityAccess.accountsError()?.message ?? ""}
                   onRetry={() => void identityAccess.loadAccounts()}
                   retrying={identityAccess.accountsLoading()}
@@ -232,15 +234,15 @@ export function AccountsIndex() {
             <If when={all().length === 0}>
               <View testID="accounts-index-empty" style={{ padding: space.lg }}>
                 <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-                  还没有账号。在主区新建第一个账号。
+                  {t("identity.accounts.indexEmpty")}
                 </Text>
               </View>
             </If>
             <If when={all().length > 0}>
               <PageEmpty
                 icon="users"
-                title="没有匹配的账号"
-                description="换个名字或用户名；也可以清空类型/状态筛选。"
+                title={t("identity.accounts.noMatch")}
+                description={t("identity.accounts.noMatchHint")}
               />
             </If>
           </If>
@@ -260,17 +262,17 @@ export function AccountsIndex() {
             testID="accounts-load-more-index"
             variant="ghost"
             size="sm"
-            label="加载更多"
-            accessibilityLabel="加载更多账号"
+            label={t("identity.accounts.loadMore")}
+            accessibilityLabel={t("identity.accounts.loadMoreLabel")}
             onPress={() => void identityAccess.loadMoreAccounts()}
             style={{ alignSelf: "stretch" }}
           />
         </If>
         <If when={!canManageAccounts()}>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>只读：缺「管理账号」能力。</Text>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.accounts.readonlyMissing")}</Text>
         </If>
         <If when={canManageAccounts() && busy()}>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>读取完成后再新建账号。</Text>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.accounts.loadFirst")}</Text>
         </If>
         <If when={canManageAccounts() && !busy() && all().length > 0}>
           <Button
@@ -278,8 +280,8 @@ export function AccountsIndex() {
             variant="outline"
             size="field"
             icon="plus"
-            label="新建账号"
-            accessibilityLabel="新建账号"
+            label={t("identity.accounts.new")}
+            accessibilityLabel={t("identity.accounts.new")}
             onPress={() => openCreateAccount()}
             style={[{ alignSelf: "stretch" }, touchStyle()]}
           />
@@ -298,18 +300,18 @@ export function AccountsPage() {
   const noData = () => (identityAccess.accountsLoading() || identityAccess.accountsError() !== null) && all().length === 0;
   const busy = () => identityAccess.accountsLoading() || identityAccess.accountsError() !== null;
   return (
-    <ScrollArea testID="accounts-page-scroll" accessibilityLabel="账号" style={{ flex: 1, minHeight: 0 }}>
+    <ScrollArea testID="accounts-page-scroll" accessibilityLabel={t("identity.accounts.unknownName")} style={{ flex: 1, minHeight: 0 }}>
       <View style={{ flexDirection: "column", gap: space.lg }}>
         <SheetHead
           testID="accounts-head"
-          kicker={{ icon: "shield", text: "04 / 身份 · 账号" }}
-          title="账号"
-          description="这台部署里有谁，他们能做什么，现在是否可用。"
+          kicker={{ icon: "shield", text: t("identity.accounts.kicker") }}
+          title={t("identity.accounts.unknownName")}
+          description={t("identity.accounts.description")}
           facts={[
-            { label: "共", value: noData() ? "—" : `${all().length} 个账号` },
+            { label: t("identity.accounts.totalLabel"), value: noData() ? "—" : t("identity.accounts.totalValue", { count: all().length }) },
             {
-              label: "构成",
-              value: noData() ? "—" : `${people()} 人 · ${bots()} Bot${services() ? ` · ${services()} 服务` : ""}`,
+              label: t("identity.accounts.compositionLabel"),
+              value: noData() ? "—" : t("identity.accounts.compositionValue", { people: people(), bots: bots(), services: services() ? t("identity.accounts.servicesPart", { count: services() }) : "" }),
             },
           ]}
           actions={
@@ -318,8 +320,8 @@ export function AccountsPage() {
                 testID="accounts-create-page"
                 size="field"
                 icon="plus"
-                label="新建账号"
-                accessibilityLabel="新建账号"
+                label={t("identity.accounts.new")}
+                accessibilityLabel={t("identity.accounts.new")}
                 disabled={busy()}
                 onPress={() => openCreateAccount()}
                 style={touchStyle()}
@@ -332,8 +334,8 @@ export function AccountsPage() {
               testID="accounts-search-page"
               value={identityAccess.accountsQuery()}
               onChange={(value) => identityAccess.accountsQuery.set(value)}
-              placeholder="搜索名字、用户名或权限组"
-              accessibilityLabel="搜索账号"
+              placeholder={t("identity.accounts.searchPlaceholder")}
+              accessibilityLabel={t("identity.accounts.searchLabel")}
               size="field"
               height={fieldHeightProp()}
               style={{ flex: 1, minWidth: 180 }}
@@ -345,15 +347,15 @@ export function AccountsPage() {
                   testID="accounts-status-filter"
                   size="field"
                   items={[
-                    { value: "all", title: "全部状态" },
-                    { value: "active", title: "启用" },
-                    { value: "disabled", title: "已禁用" },
+                    { value: "all", title: t("identity.accounts.status.all") },
+                    { value: "active", title: t("identity.status.active") },
+                    { value: "disabled", title: t("identity.status.disabled") },
                   ]}
                   value={identityAccess.accountsStatus()}
                   onChange={(value) =>
                     identityAccess.accountsStatus.set((value as "all" | "active" | "disabled") ?? "all")
                   }
-                  accessibilityLabel="按状态筛选"
+                  accessibilityLabel={t("identity.accounts.statusLabel")}
                   style={{ width: 120 }}
                 />
               }
@@ -361,9 +363,9 @@ export function AccountsPage() {
               <View style={{ flexDirection: "row", gap: space.xs, width: "100%" }}>
                 <Each
                   of={[
-                    { value: "all", title: "全部" },
-                    { value: "active", title: "启用" },
-                    { value: "disabled", title: "已禁用" },
+                    { value: "all", title: t("identity.accounts.status.allShort") },
+                    { value: "active", title: t("identity.status.active") },
+                    { value: "disabled", title: t("identity.status.disabled") },
                   ]}
                   key={(item) => item.value}
                 >
@@ -412,7 +414,7 @@ export function AccountsPage() {
           </If>
           <If when={identityAccess.accountsError()?.status !== 403}>
             <PageError
-              title="没能读到账号列表"
+              title={t("identity.accounts.loadError")}
               message={identityAccess.accountsError()?.message ?? ""}
               onRetry={() => void identityAccess.loadAccounts()}
               retrying={identityAccess.accountsLoading()}
@@ -425,11 +427,11 @@ export function AccountsPage() {
           <PageEmpty
             testID="accounts-empty"
             icon="users"
-            title="还没有人加入这台部署"
-            description="先建一个账号，再决定他能看到什么。也可以先建权限组，再往里加人。"
-            primaryLabel={canManageAccounts() ? "新建账号" : undefined}
+            title={t("identity.accounts.emptyTitle")}
+            description={t("identity.accounts.emptyBody")}
+            primaryLabel={canManageAccounts() ? t("identity.accounts.new") : undefined}
             onPrimary={canManageAccounts() ? () => openCreateAccount() : undefined}
-            secondaryLabel={canReadGroups() ? "先建权限组" : undefined}
+            secondaryLabel={canReadGroups() ? t("identity.accounts.emptyGroups") : undefined}
             onSecondary={canReadGroups() ? () => store.openIdentitySection("groups") : undefined}
           />
         </If>
@@ -439,15 +441,15 @@ export function AccountsPage() {
           </If>
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, paddingTop: space.sm }}>
             <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-              已显示 {visibleAccounts().length} / {all().length} 个账号
+              {t("identity.accounts.shown", { visible: visibleAccounts().length, total: all().length })}
             </Text>
             <If when={identityAccess.accountsHasMore()}>
               <Button
                 testID="accounts-load-more"
                 variant="outline"
                 size="sm"
-                label="加载更多"
-                accessibilityLabel="加载更多账号"
+                label={t("identity.accounts.loadMore")}
+                accessibilityLabel={t("identity.accounts.loadMoreLabel")}
                 onPress={() => void identityAccess.loadMoreAccounts()}
                 style={[touchStyle(), { marginLeft: "auto" }]}
               />
@@ -465,8 +467,8 @@ export function AccountsPage() {
               style={{ fontSize: typeScale.sm, lineHeight: Math.round(typeScale.sm * lineHeight.normal), color: color.mutedForeground }}
             >
               {identityAccess.activityState() === "unavailable"
-                ? "活动追踪待接入：账号接口没有最近活动字段，审计读取也未接通；这一列显示「—」，不显示推测值。"
-                : "你没有「查看记录」能力，所以「最近活动」显示「—」；这是一条说明，不逐行重复。"}
+                ? t("identity.accounts.activityPending")
+                : t("identity.accounts.activityForbidden")}
             </Text>
           </If>
         </If>
@@ -477,22 +479,22 @@ export function AccountsPage() {
 
 function AccountsTable() {
   return (
-    <Table testID="accounts-table" bare accessibilityLabel="账号列表">
+    <Table testID="accounts-table" bare accessibilityLabel={t("identity.accounts.listLabel")}>
       <TableHeaderRow testID="accounts-table-head">
         <Th>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>账号</Text>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.accounts.column.account")}</Text>
         </Th>
         <Th width={80}>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>类型</Text>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.accounts.column.type")}</Text>
         </Th>
         <Th>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>权限组</Text>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.accounts.column.groups")}</Text>
         </Th>
         <Th width={110}>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>状态</Text>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.accounts.column.status")}</Text>
         </Th>
         <Th width={120}>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>最近活动</Text>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.accounts.column.lastActivity")}</Text>
         </Th>
       </TableHeaderRow>
       <Each of={visibleAccounts()} key={(row) => row.accountId}>
@@ -500,7 +502,7 @@ function AccountsTable() {
           <TableBodyRow testID={`account-row-${row().accountId}`}>
             <Td>
               <PressRow
-                accessibilityLabel={`打开账号 ${row().displayName}`}
+                accessibilityLabel={t("identity.accounts.open", { name: row().displayName })}
                 onPress={() => store.openIdentityObject("accounts", row().accountId)}
                 style={{ borderBottomWidth: 0, minHeight: 44, marginHorizontal: -space.lg, paddingHorizontal: space.lg }}
               >
@@ -543,7 +545,7 @@ function AccountsCards() {
         {(row) => (
           <PressRow
             testID={`account-card-${row().accountId}`}
-            accessibilityLabel={`打开账号 ${row().displayName}`}
+            accessibilityLabel={t("identity.accounts.open", { name: row().displayName })}
             onPress={() => store.openIdentityObject("accounts", row().accountId)}
             style={{
               flexDirection: "column",
@@ -572,7 +574,7 @@ function AccountsCards() {
             <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
               {groupTextOf(row())}
               {identityAccess.lastActivityOf(row())
-                ? ` · 最近 ${formatWhen(identityAccess.lastActivityOf(row())?.occurredAt)}`
+                ? t("identity.accounts.lastSeen", { when: formatWhen(identityAccess.lastActivityOf(row())?.occurredAt) })
                 : ""}
             </Text>
           </PressRow>
@@ -593,7 +595,7 @@ const effectiveOf = (accountId: string): Array<{ key: string; scope: PermissionS
     return CAPABILITIES.map((capability) => ({
       key: capability.key,
       scope: "all" as PermissionScope,
-      sources: ["超级管理员"],
+      sources: [t("identity.group.name.superAdmin")],
     }));
   }
   const map = new Map<string, { scope: PermissionScope; sources: string[] }>();
@@ -632,15 +634,15 @@ export function AccountPage(props: { accountId: string; showBack: boolean }) {
   });
   const detail = () => identityAccess.accountDetail();
   const row = () => identityAccess.accounts().find((entry) => entry.accountId === id());
-  const name = () => detail()?.account.displayName || row()?.displayName || row()?.username || "账号";
+  const name = () => detail()?.account.displayName || row()?.displayName || row()?.username || t("identity.accounts.unknownName");
   const disabled = () => !!detail()?.account.disabledAt;
   const superAdmin = () => detail()?.account.isSuperAdmin === true;
   const botAccount = () => (detail()?.account.kind ?? row()?.kind) === "bot";
   return (
-    <ScrollArea testID="account-page-scroll" accessibilityLabel={`账号 ${name()}`} style={{ flex: 1, minHeight: 0 }}>
+    <ScrollArea testID="account-page-scroll" accessibilityLabel={t("identity.accounts.pageLabel", { name: name() })} style={{ flex: 1, minHeight: 0 }}>
       <View style={{ flexDirection: "column", gap: space.lg }}>
         <If when={props.showBack}>
-          <BackToIndex label="账号" onPress={() => store.closeIdentityObject()} />
+          <BackToIndex label={t("identity.accounts.unknownName")} onPress={() => store.closeIdentityObject()} />
         </If>
         <If when={identityAccess.accountDetailLoading() && detail() === null}>
           <PageLoading rows={5} testID="account-loading" />
@@ -654,7 +656,7 @@ export function AccountPage(props: { accountId: string; showBack: boolean }) {
           </If>
           <If when={identityAccess.accountDetailError()?.status !== 403}>
             <PageError
-              title="没能读到这个账号"
+              title={t("identity.accounts.detailError")}
               message={identityAccess.accountDetailError()?.message ?? ""}
               onRetry={() => void identityAccess.loadAccount(id())}
               retrying={identityAccess.accountDetailLoading()}
@@ -698,38 +700,38 @@ function AccountHead(props: { accountId: string; name: string; disabled: boolean
   return (
     <SheetHead
       testID="account-head"
-      kicker={{ icon: "shield", text: "04 / 身份 · 账号" }}
+      kicker={{ icon: "shield", text: t("identity.accounts.kicker") }}
       leading={<Avatar name={props.name} size="lg" />}
       title={props.name}
       badges={
         <>
           <Badge variant="outline" label={accountKindLabel(detail()?.account.kind)} />
           <If when={props.superAdmin}>
-            <Badge variant="info" label="超级管理员" />
+            <Badge variant="info" label={t("identity.group.name.superAdmin")} />
           </If>
           <Each of={roles().slice(0, 2)} key={(group) => group.groupId}>
             {(group) => <Badge variant="secondary" label={groupDisplayName(group().name, group().builtin)} />}
           </Each>
           <If when={roles().length > 2}>
             <View tooltip={<Tooltip label={roles().map((group) => groupDisplayName(group.name, group.builtin)).join("、")} />}>
-              <Badge variant="outline" label={`+${roles().length - 2}`} accessibilityLabel={`还有 ${roles().length - 2} 个角色`} />
+              <Badge variant="outline" label={`+${roles().length - 2}`} accessibilityLabel={t("identity.accounts.moreRoles", { count: roles().length - 2 })} />
             </View>
           </If>
-          <If when={props.disabled} else={<Badge variant="success" label="启用" icon="check" />}>
-            <Badge variant="destructive" label="已禁用" />
+          <If when={props.disabled} else={<Badge variant="success" label={t("identity.status.active")} icon="check" />}>
+            <Badge variant="destructive" label={t("identity.status.disabled")} />
           </If>
         </>
       }
-      description={`@${detail()?.account.username ?? "—"} · ${groups().length} 个权限组`}
+      description={t("identity.accounts.groupsCount", { username: detail()?.account.username ?? "—", count: groups().length })}
       facts={[
-        { label: "创建于", value: formatDay(detail()?.account.createdAt) },
-        { label: "最近变更", value: formatWhen(detail()?.account.updatedAt) },
+        { label: t("identity.accounts.createdAt"), value: formatDay(detail()?.account.createdAt) },
+        { label: t("identity.accounts.updatedAt"), value: formatWhen(detail()?.account.updatedAt) },
       ]}
       actions={
         <>
           <If when={props.superAdmin}>
             <Text testID="account-superadmin-identity-note" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-              身份由部署决定
+              {t("identity.accounts.identityByDeployment")}
             </Text>
           </If>
           <If when={!props.superAdmin && canGrantMembership()}>
@@ -737,8 +739,8 @@ function AccountHead(props: { accountId: string; name: string; disabled: boolean
               testID="account-add-group-head"
               size="field"
               icon="user-plus"
-              label="加入权限组"
-              accessibilityLabel="加入权限组"
+              label={t("identity.accounts.addGroup")}
+              accessibilityLabel={t("identity.accounts.addGroup")}
               onPress={() => addGroupDialog.set(true)}
               style={touchStyle()}
             />
@@ -746,20 +748,20 @@ function AccountHead(props: { accountId: string; name: string; disabled: boolean
           <If when={!props.superAdmin && can("account.manage")}>
             <DropdownMenu
               testID="account-more"
-              accessibilityLabel="更多账号操作"
+              accessibilityLabel={t("identity.accounts.more")}
               align="end"
               trigger={
                 <IconButton
                   testID="account-more-trigger"
                   icon="dots"
-                  label="更多账号操作"
+                  label={t("identity.accounts.more")}
                   style={isMobile() ? { width: 44, height: 44 } : undefined}
                 />
               }
             >
               <DropdownMenuItem
                 testID="account-disable-menu"
-                label={props.disabled ? "启用账号" : "禁用账号"}
+                label={props.disabled ? t("identity.accounts.enable") : t("identity.accounts.disable")}
                 icon={props.disabled ? "check" : "lock"}
                 danger={!props.disabled}
                 style={isMobile() ? { height: 44 } : undefined}
@@ -778,8 +780,8 @@ function AccountHead(props: { accountId: string; name: string; disabled: boolean
           testID="account-records-link-inline"
           variant="link"
           size="sm"
-          label="记录 05"
-          accessibilityLabel="查看记录"
+          label={t("identity.accounts.records")}
+          accessibilityLabel={t("identity.accounts.viewRecords")}
           onPress={() => store.openChapter("records")}
           style={isMobile() ? { minHeight: 44 } : undefined}
         />
@@ -802,8 +804,8 @@ function AccountSectionIndex() {
               testID={`account-section-${section().id}`}
               variant="ghost"
               size="sm"
-              label={`${section().num} ${section().label}`}
-              accessibilityLabel={`账号章节 ${section().label}`}
+              label={`${section().num} ${t(section().labelKey)}`}
+              accessibilityLabel={t("identity.accounts.sectionLabel", { section: t(section().labelKey) })}
               selected={active()}
               onPress={() => accountSection.set(section().id)}
               style={[
@@ -832,33 +834,33 @@ function AccountOverview(props: { accountId: string }) {
   return (
     <View style={{ flexDirection: "column", gap: space["2xl"] }}>
       <View testID="account-summary" style={{ flexDirection: "column", gap: space.xs }}>
-        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>账本摘要</Text>
+        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.accounts.summary")}</Text>
         <View style={{ flexDirection: "row", alignItems: "baseline", gap: space.sm, flexWrap: "wrap" }}>
           <Text style={{ fontSize: typeScale.lg, fontWeight: weight.medium, color: color.foreground }}>
-            {groups().length} 个权限组
+            {t("identity.accounts.groupsOwned", { count: groups().length })}
           </Text>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>·</Text>
           <Text style={{ fontSize: typeScale.lg, fontWeight: weight.medium, color: color.foreground }}>
-            {identityAccess.accountBotsLoaded() ? `${bots().length} 个 Bot` : "Bot 未读到"}
+            {identityAccess.accountBotsLoaded() ? t("identity.accounts.botsCount", { count: bots().length }) : t("identity.accounts.botsUnread")}
           </Text>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>·</Text>
           <Text style={{ fontSize: typeScale.lg, fontWeight: weight.medium, color: color.foreground }}>
-            {superAdmin() ? `全部能力（${effective().length} 项）` : `${effective().length} 项有效能力`}
+            {superAdmin() ? t("identity.accounts.allCapabilities", { count: effective().length }) : t("identity.accounts.effectiveCount", { count: effective().length })}
           </Text>
         </View>
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-          {lastActivity() ? `最近活动 ${formatWhen(lastActivity()?.occurredAt)} · ${lastActivity()?.summary ?? "有记录"}` : "最近活动 —"}
+          {lastActivity() ? t("identity.accounts.lastActivityLine", { when: formatWhen(lastActivity()?.occurredAt), summary: lastActivity()?.summary ?? t("identity.accounts.hasRecord") }) : t("identity.accounts.activityNone")}
         </Text>
       </View>
       <View style={{ flexDirection: "column", gap: space.md }}>
         <SectionLabel
-          text="权限组"
-          note="改权限请去「身份 → 权限组」"
+          text={t("identity.accounts.tab.groups")}
+          note={t("identity.accounts.changeGroupNote")}
           onNotePress={canReadGroups() ? () => store.openIdentitySection("groups") : undefined}
         />
         <If when={groups().length === 0}>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-            这个账号还没有加入任何权限组。加入一个组后，能力才会出现。
+            {t("identity.accounts.groupsEmptyInline")}
           </Text>
         </If>
         <View style={{ flexDirection: "row", gap: space.sm, flexWrap: "wrap" }}>
@@ -866,7 +868,7 @@ function AccountOverview(props: { accountId: string }) {
             {(group) => (
               <Badge
                 variant={group().builtin ? "outline" : "secondary"}
-                label={group().builtin ? `${groupDisplayName(group().name, group().builtin)} · 内置` : groupDisplayName(group().name, group().builtin)}
+                label={group().builtin ? t("identity.accounts.builtinGroup", { name: groupDisplayName(group().name, group().builtin) }) : groupDisplayName(group().name, group().builtin)}
               />
             )}
           </Each>
@@ -874,8 +876,8 @@ function AccountOverview(props: { accountId: string }) {
       </View>
       <View style={{ flexDirection: "column", gap: space.md }}>
         <SectionLabel
-          text="拥有的 Bot"
-          note="Bot 在「员工」章管理"
+          text={t("identity.accounts.botsOwned")}
+          note={t("identity.accounts.botsManagedNote")}
           onNotePress={() => store.openChapter("bots")}
         />
         <If when={identityAccess.accountBotsError() !== null}>
@@ -884,7 +886,7 @@ function AccountOverview(props: { accountId: string }) {
           </Text>
         </If>
         <If when={identityAccess.accountBotsError() === null && bots().length === 0}>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>这个账号还没有 Bot。</Text>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.accounts.botsEmptyInline")}</Text>
         </If>
         <Each of={bots().slice(0, 3)} key={(bot) => bot.botId}>
           {(bot) => <BotRow bot={bot()} />}
@@ -893,8 +895,8 @@ function AccountOverview(props: { accountId: string }) {
           <Button
             variant="link"
             size="sm"
-            label={`查看全部 ${bots().length} 个 Bot`}
-            accessibilityLabel="打开员工章"
+            label={t("identity.accounts.viewAllBots", { count: bots().length })}
+            accessibilityLabel={t("identity.accounts.openEmployees")}
             onPress={() => store.openChapter("bots")}
             style={isMobile() ? { minHeight: 44 } : undefined}
           />
@@ -905,10 +907,10 @@ function AccountOverview(props: { accountId: string }) {
         icon={detail()?.account.isSuperAdmin ? "shield" : detail()?.account.disabledAt ? "lock" : "info"}
         text={
           detail()?.account.isSuperAdmin
-            ? "超级管理员由部署级身份短路为全部能力；不可禁用或删除，找回密码只能在这台机器的终端进行。"
+            ? t("identity.accounts.noteSuper")
             : detail()?.account.disabledAt
-              ? "已禁用：登录会话已吊销，Bot 密钥不可用。启用后对方才能再次登录。"
-              : "账号可用。权限来自所属权限组的并集；直接授权只走 API/CLI，不在本页编辑。"
+              ? t("identity.accounts.noteDisabled")
+              : t("identity.accounts.noteActive")
         }
       />
     </View>
@@ -922,11 +924,11 @@ function BotRow(props: { bot: BotView }) {
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={{ fontSize: typeScale.base, color: color.foreground, numberOfLines: 1, textOverflow: "ellipsis" }}>{props.bot.name}</Text>
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-          {props.bot.modelKind || "模型类型未知"} · {props.bot.defaultModel.modelId || "默认模型未设置"}
+          {props.bot.modelKind || t("identity.accounts.modelUnknown")} · {props.bot.defaultModel.modelId || t("identity.accounts.defaultModelUnset")}
         </Text>
       </View>
       <If when={props.bot.archived}>
-        <Badge variant="outline" label="已归档" />
+        <Badge variant="outline" label={t("identity.accounts.archived")} />
       </If>
     </View>
   );
@@ -944,23 +946,23 @@ function AccountCapabilities(props: { accountId: string }) {
         icon="shield"
         text={
           detail()?.account.isSuperAdmin
-            ? `超级管理员由服务端短路为全部能力（按目录 ${effective().length} 项列出），范围均为「全部」。`
-            : "有效能力 = 这个账号所属权限组的并集（取最宽范围）。直接授权不在本页展示；本页只读。"
+            ? t("identity.accounts.superShortcut", { count: effective().length })
+            : t("identity.accounts.effectiveNote")
         }
       />
       <If when={unread() > 0}>
         <StateNote
           tone="warning"
           icon="alert"
-          text={`有 ${unread()} 个权限组没有读到，下面可能不完整。`}
+          text={t("identity.accounts.unreadGroups", { count: unread() })}
         />
       </If>
       <If when={effective().length === 0} else={<CapabilityDomains domains={domains} sources />}>
         <PageEmpty
           icon="shield"
-          title="这个账号还没有能力"
-          description="加入一个权限组，能力会按组出现在这里。"
-          primaryLabel={detail()?.account.isSuperAdmin !== true && canGrantMembership() ? "加入权限组" : undefined}
+          title={t("identity.accounts.capabilitiesEmptyTitle")}
+          description={t("identity.accounts.capabilitiesEmptyBody")}
+          primaryLabel={detail()?.account.isSuperAdmin !== true && canGrantMembership() ? t("identity.accounts.addGroup") : undefined}
           onPrimary={detail()?.account.isSuperAdmin !== true && canGrantMembership() ? () => addGroupDialog.set(true) : undefined}
         />
       </If>
@@ -978,7 +980,7 @@ function SourceCell(props: { sources: string[] }) {
     <View
       style={{ width: 140, flexDirection: "row", alignItems: "center", gap: space.xxs, minWidth: 0 }}
       tooltip={<Tooltip label={props.sources.join("、")} />}
-      accessibilityLabel={`来源 ${props.sources.join("、")}`}
+      accessibilityLabel={t("identity.accounts.sourcesLabel", { sources: props.sources.join(" · ") })}
     >
       <Text style={{ flexShrink: 1, minWidth: 0, fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
         {head}
@@ -1005,16 +1007,16 @@ function CapabilityDomains(props: {
   return (
     <View style={{ flexDirection: "column", gap: space.lg }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, paddingBottom: space.xs, borderBottomWidth: 1, borderBottomColor: color.border }}>
-        <Text style={{ flex: 1, fontSize: typeScale.sm, color: color.mutedForeground }}>能力</Text>
-        <Text style={{ width: 110, fontSize: typeScale.sm, color: color.mutedForeground }}>范围</Text>
-        <Text style={{ width: 140, fontSize: typeScale.sm, color: color.mutedForeground }}>来源</Text>
+        <Text style={{ flex: 1, fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.accounts.capabilityHeader")}</Text>
+        <Text style={{ width: 110, fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.accounts.scopeHeader")}</Text>
+        <Text style={{ width: 140, fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.accounts.sourceHeader")}</Text>
       </View>
       <Each of={props.domains()} key={(domain) => domain.id}>
         {(domain) => (
           <View style={{ flexDirection: "column" }}>
             <View style={{ flexDirection: "row", alignItems: "baseline", gap: space.md, paddingBottom: space.xs }}>
               <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>{domain().label}</Text>
-              <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{domain().items.length} 项</Text>
+              <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.accounts.itemsCount", { count: domain().items.length })}</Text>
             </View>
             <Each of={domain().items} key={(item) => item.key}>
               {(item) => (
@@ -1056,13 +1058,13 @@ function AccountGroups(props: { accountId: string }) {
     <View testID="account-groups" style={{ flexDirection: "column", gap: space.lg }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
         <Text style={{ fontSize: typeScale.base, fontWeight: weight.medium, color: color.foreground }}>
-          所属权限组 {groups().length} 个
+          {t("identity.accounts.groupsOwned", { count: groups().length })}
         </Text>
         <If
           when={!superAdmin() && canGrantMembership()}
           else={
             <Text style={{ marginLeft: "auto", fontSize: typeScale.sm, color: color.mutedForeground }}>
-              {superAdmin() ? "身份由部署决定；超级管理员固定拥有全部能力。" : "只读：缺「授予账号权限」能力。"}
+              {superAdmin() ? t("identity.accounts.superIdentityNote") : t("identity.accounts.grantMissing")}
             </Text>
           }
         >
@@ -1070,20 +1072,20 @@ function AccountGroups(props: { accountId: string }) {
             testID="account-add-group"
             size="sm"
             icon="user-plus"
-            label="加入权限组"
-            accessibilityLabel="加入权限组"
+            label={t("identity.accounts.addGroup")}
+            accessibilityLabel={t("identity.accounts.addGroup")}
             onPress={() => addGroupDialog.set(true)}
             style={[touchStyle(), { marginLeft: "auto" }]}
           />
         </If>
       </View>
-      <StateNote tone="info" icon="info" text="权限只做加法：账号的最终能力是所有组与直接授权的并集。移除一个组不会影响它从其他组得到的能力。" />
+      <StateNote tone="info" icon="info" text={t("identity.accounts.groupsNote")} />
       <If when={groups().length === 0}>
         <PageEmpty
           icon="shield"
-          title="还没有加入任何权限组"
-          description="加入一个组，组里的能力会出现在这个账号的能力页。"
-          primaryLabel={!superAdmin() && canGrantMembership() ? "加入权限组" : undefined}
+          title={t("identity.accounts.groupsEmptyTitle")}
+          description={t("identity.accounts.groupsEmptyBody")}
+          primaryLabel={!superAdmin() && canGrantMembership() ? t("identity.accounts.addGroup") : undefined}
           onPrimary={!superAdmin() && canGrantMembership() ? () => addGroupDialog.set(true) : undefined}
         />
       </If>
@@ -1104,17 +1106,17 @@ function AccountGroups(props: { accountId: string }) {
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={{ fontSize: typeScale.base, color: color.foreground }}>
                   {groupDisplayName(group().name, group().builtin)}
-                  {group().builtin ? <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}> · 内置组</Text> : null}
+                  {group().builtin ? <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.accounts.builtinTag")}</Text> : null}
                 </Text>
                 <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-                  {known() ? `${known()!.members.length} 位成员 · ${known()!.grants.length} 项能力` : "成员与能力未读到"}
+                  {known() ? t("identity.accounts.membersAndGrants", { members: known()!.members.length, grants: known()!.grants.length }) : t("identity.accounts.membersUnread")}
                 </Text>
               </View>
               <Button
                 variant="ghost"
                 size="sm"
-                label="查看"
-                accessibilityLabel={`打开权限组 ${groupDisplayName(group().name, group().builtin)}`}
+                label={t("identity.accounts.view")}
+                accessibilityLabel={t("identity.accounts.openGroup", { name: groupDisplayName(group().name, group().builtin) })}
                 onPress={() => store.openIdentityObject("groups", group().groupId)}
               />
               <If when={canGrantGroupMembership(known())}>
@@ -1133,7 +1135,7 @@ function AccountGroups(props: { accountId: string }) {
       </Each>
       <If when={!canGrantMembership() && !superAdmin()}>
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-          你可以查看，但不能修改成员：需要「授予账号权限」能力。
+          {t("identity.accounts.membersReadonly")}
         </Text>
       </If>
     </View>
@@ -1144,10 +1146,10 @@ function AccountBots(props: { accountId: string }) {
   const bots = () => identityAccess.accountBots();
   return (
     <View testID="account-bots" style={{ flexDirection: "column", gap: space.lg }}>
-      <StateNote tone="info" icon="bot" text="这里只列这个账号拥有的 Bot；身份、工作方式与密钥在「员工」章管理。" />
+      <StateNote tone="info" icon="bot" text={t("identity.accounts.botsNote")} />
       <If when={identityAccess.accountBotsError() !== null}>
         <PageError
-          title="没能读到 Bot 列表"
+          title={t("identity.accounts.botsError")}
           message={identityAccess.accountBotsError()?.message ?? ""}
           onRetry={() => void identityAccess.loadAccountBots(props.accountId)}
           requestId={identityAccess.accountBotsError()?.requestId}
@@ -1156,9 +1158,9 @@ function AccountBots(props: { accountId: string }) {
       <If when={identityAccess.accountBotsError() === null && bots().length === 0}>
         <PageEmpty
           icon="bot"
-          title="这个账号还没有 Bot"
-          description="Bot 在「员工」章创建；创建后需要它的归属账号与工作范围都允许，才能行动。"
-          secondaryLabel="去员工章"
+          title={t("identity.accounts.botsEmptyTitle")}
+          description={t("identity.accounts.botsEmptyBody")}
+          secondaryLabel={t("identity.accounts.goEmployees")}
           onSecondary={() => store.openChapter("bots")}
         />
       </If>
@@ -1175,34 +1177,34 @@ function AccountSecurity(props: { accountId: string; name: string; kind: string;
   return (
     <View testID="account-security" style={{ flexDirection: "column", gap: space.lg }}>
       <View style={{ flexDirection: "column", gap: space.md }}>
-        <SectionLabel text="状态" />
-        <FactLine label="当前" value={props.disabled ? "已禁用" : "启用"} />
-        <FactLine label="影响" value="禁用会吊销这个账号的全部会话；Bot 密钥随之不可用。" />
+        <SectionLabel text={t("identity.accounts.status")} />
+        <FactLine label={t("identity.accounts.current")} value={props.disabled ? t("identity.status.disabled") : t("identity.status.active")} />
+        <FactLine label={t("identity.accounts.impact")} value={t("identity.accounts.impactBody")} wrap />
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" }}>
           <If when={props.superAdmin}>
             <Button
               testID="account-disable"
               variant="outline"
-              label="禁用账号"
-              accessibilityLabel="禁用账号"
+              label={t("identity.accounts.disable")}
+              accessibilityLabel={t("identity.accounts.disable")}
               disabled
               style={touchStyle()}
             />
-            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>超级管理员不可禁用或删除。</Text>
+            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.accounts.superProtected")}</Text>
           </If>
           <If
             when={!props.superAdmin && can("account.manage")}
             else={
               <If when={!props.superAdmin}>
-                <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>缺「管理账号」能力，不能改变状态。</Text>
+                <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.accounts.statusMissing")}</Text>
               </If>
             }
           >
             <Button
               testID="account-disable"
               variant={props.disabled ? "outline" : "destructive"}
-              label={props.disabled ? "启用账号" : "禁用账号"}
-              accessibilityLabel={props.disabled ? "启用账号" : "禁用账号"}
+              label={props.disabled ? t("identity.accounts.enable") : t("identity.accounts.disable")}
+              accessibilityLabel={props.disabled ? t("identity.accounts.enable") : t("identity.accounts.disable")}
               loading={busy()}
               onPress={() => {
                 if (props.disabled) void identityAccess.setAccountDisabled(props.accountId, false);
@@ -1215,27 +1217,27 @@ function AccountSecurity(props: { accountId: string; name: string; kind: string;
       </View>
       <Hairline />
       <View style={{ flexDirection: "column", gap: space.md }}>
-        <SectionLabel text="密码" />
+        <SectionLabel text={t("identity.accounts.password")} />
         <If when={props.superAdmin}>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-            超级管理员的密码只能在这台机器的终端重置（keel admin reset）；网页不提供入口。
+            {t("identity.accounts.superPasswordNote")}
           </Text>
         </If>
         <If when={!props.superAdmin && props.botAccount}>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-            Bot 账号用绑定 Bot 的密钥登录，不设置密码；密钥在 Bot 页签发与吊销。
+            {t("identity.accounts.botPasswordNote")}
           </Text>
         </If>
         <If when={!props.superAdmin && props.kind === "service"}>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-            服务账号只用 keel_svc_ 密钥登录，不设置密码；密钥在下方「服务密钥」签发与吊销。
+            {t("identity.accounts.servicePasswordNote")}
           </Text>
         </If>
         <If
           when={!props.superAdmin && !props.botAccount && props.kind !== "service" && canResetCredentials()}
           else={
             <If when={!props.superAdmin && !props.botAccount && props.kind !== "service"}>
-              <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>缺「重置账号密码」能力，不能重置密码。</Text>
+              <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.accounts.resetMissing")}</Text>
             </If>
           }
         >
@@ -1243,13 +1245,13 @@ function AccountSecurity(props: { accountId: string; name: string; kind: string;
             <Button
               testID="account-reset"
               variant="outline"
-              label="重置密码"
-              accessibilityLabel="重置密码"
+              label={t("identity.accounts.resetPassword")}
+              accessibilityLabel={t("identity.accounts.resetPassword")}
               onPress={() => resetPasswordRequest.set({ accountId: props.accountId, name: props.name })}
               style={touchStyle()}
             />
             <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-              生成一次临时密码；对方下次登录必须修改，其他会话全部失效。
+              {t("identity.accounts.resetHint")}
             </Text>
           </View>
         </If>
@@ -1537,6 +1539,16 @@ type AccountKind = "human" | "bot" | "service";
  * capabilities; the Bot create dialog's atomic inline endpoint does not. */
 const canStoreSpriteProfile = (): boolean => can("role.manage") && can("profile.manage");
 
+/** A 精灵 is a real Bot plus its account. The fixture has no identity event
+ * stream, so a create must refresh both projections itself or the Bot index
+ * keeps showing the pre-create list. */
+const refreshSpriteIndexes = async (): Promise<void> => {
+  await Promise.all([
+    identityAccess.loadAccounts(),
+    can("bot.read") ? botAccess.loadBots() : Promise.resolve(),
+  ]);
+};
+
 const createAccountDialog = signal(false);
 const createAccountFixedKind = signal<AccountKind | null>(null);
 const addGroupDialog = signal(false);
@@ -1681,6 +1693,7 @@ export function CreateAccountDialog() {
         modelKind: submittedSpriteKind,
         defaultModel: submittedSpriteModel!,
       });
+      if (outcome.ok || outcome.step === "key") await refreshSpriteIndexes();
       busy.set(false);
       if (!outcome.ok) {
         if (outcome.step === "key") {
@@ -1782,7 +1795,7 @@ export function CreateAccountDialog() {
               onPress={() => {
                 const accountId = created()?.accountId ?? "";
                 close();
-                if (accountId) store.openIdentityObject("accounts", accountId);
+                if (accountId) navigateAfterDialogClose(() => store.openIdentityObject("accounts", accountId));
               }}
               style={touchStyle()}
             />
@@ -2074,7 +2087,7 @@ export function AddGroupDialog(props: { accountId: string }) {
     const ok = await identityAccess.addAccountGroup(props.accountId, groupId);
     busy.set(null);
     if (ok) close();
-    else error.set(identityAccess.accountActionError() ?? "加入失败。");
+    else error.set(identityAccess.accountActionError() ?? t("identity.accounts.addGroupFailed"));
   };
   return (
     <Dialog
@@ -2083,22 +2096,22 @@ export function AddGroupDialog(props: { accountId: string }) {
       onOpenChange={(event) => {
         if (!event.open) close();
       }}
-      title="加入权限组"
-      description="加入后，这个组带来的能力会出现在账号的能力页。"
-      footer={<Button variant="ghost" label="关闭" accessibilityLabel="关闭加入权限组" onPress={close} style={touchStyle()} />}
+      title={t("identity.accounts.addGroup")}
+      description={t("identity.accounts.addGroupHint")}
+      footer={<Button variant="ghost" label={t("identity.accounts.close")} accessibilityLabel={t("identity.accounts.closeAddGroup")} onPress={close} style={touchStyle()} />}
     >
       <Input
         testID="account-add-group-search"
         value={query()}
         onChange={(value) => query.set(value)}
-        placeholder="搜索权限组"
-        accessibilityLabel="搜索权限组"
+        placeholder={t("identity.accounts.searchGroups")}
+        accessibilityLabel={t("identity.accounts.searchGroups")}
         size="field"
         height={fieldHeightProp()}
       />
       <If when={rows().length === 0}>
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-          没有可加入的组。这个账号已经在所有组里，或还没有更多组。
+          {t("identity.accounts.addGroupEmpty")}
         </Text>
       </If>
       <ScrollArea maxHeight={320} style={{ flexDirection: "column" }}>
@@ -2106,21 +2119,21 @@ export function AddGroupDialog(props: { accountId: string }) {
           {(group) => (
             <PressRow
               testID={`account-add-group-${group().groupId}`}
-              accessibilityLabel={`加入 ${groupDisplayName(group().name, group().builtin)}`}
+              accessibilityLabel={t("identity.accounts.joinGroupNamed", { name: groupDisplayName(group().name, group().builtin) })}
               onPress={() => void add(group().groupId)}
               disabled={busy() !== null}
             >
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={{ fontSize: typeScale.base, color: color.foreground }}>
                   {groupDisplayName(group().name, group().builtin)}
-                  {group().builtin ? <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}> · 内置组</Text> : null}
+                  {group().builtin ? <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.accounts.builtinTag")}</Text> : null}
                 </Text>
                 <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-                  {group().memberCount !== undefined ? `${group().memberCount} 位成员 · ${group().grantCount ?? 0} 项能力` : "成员与能力未读到"}
+                  {group().memberCount !== undefined ? t("identity.accounts.membersAndGrants", { members: group().memberCount ?? 0, grants: group().grantCount ?? 0 }) : t("identity.accounts.membersUnread")}
                 </Text>
               </View>
-              <If when={busy() === group().groupId} else={<Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>加入</Text>}>
-                <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>加入中…</Text>
+              <If when={busy() === group().groupId} else={<Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.accounts.join")}</Text>}>
+                <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.accounts.joining")}</Text>
               </If>
             </PressRow>
           )}
@@ -2143,25 +2156,25 @@ export function AccountConfirmations() {
       <AlertDialog
         testID="account-disable-dialog"
         open={disable() !== null}
-        title="禁用账号？"
-        description={`禁用 ${disable()?.name ?? ""} 会吊销该账号的全部会话；Bot 密钥随之不可用。可以随时重新启用。`}
-        confirmLabel="禁用"
-        cancelLabel="取消"
+        title={t("identity.accounts.disableTitle")}
+        description={t("identity.accounts.disableBody", { name: disable()?.name ?? "" })}
+        confirmLabel={t("identity.accounts.disableConfirm")}
+        cancelLabel={t("common.cancel")}
         destructive
         onConfirm={() => {
           const request = disable();
           disableAccountRequest.set(null);
-          if (request) void identityAccess.setAccountDisabled(request.accountId, true, "在身份页禁用");
+          if (request) void identityAccess.setAccountDisabled(request.accountId, true, t("identity.accounts.disableAudit"));
         }}
         onCancel={() => disableAccountRequest.set(null)}
       />
       <AlertDialog
         testID="account-remove-group-dialog"
         open={remove() !== null}
-        title="移出这个权限组？"
-        description={`移除后 ${remove()?.name ?? ""} 仍保留其他组与直接授权带来的能力。`}
-        confirmLabel="移除"
-        cancelLabel="取消"
+        title={t("identity.accounts.removeGroupTitle")}
+        description={t("identity.accounts.removeGroupBody", { name: remove()?.name ?? "" })}
+        confirmLabel={t("identity.accounts.removeGroupConfirm")}
+        cancelLabel={t("common.cancel")}
         destructive
         onConfirm={() => {
           const request = remove();
@@ -2213,7 +2226,7 @@ function ResetPasswordDialog() {
     const ok = await identityAccess.resetAccountPassword(target.accountId, password());
     busy.set(false);
     if (ok) done.set(true);
-    else error.set(identityAccess.accountActionError() ?? "重置失败。");
+    else error.set(identityAccess.accountActionError() ?? t("identity.accounts.resetFailed"));
   };
   return (
     <Dialog
@@ -2222,18 +2235,18 @@ function ResetPasswordDialog() {
       onOpenChange={(event) => {
         if (!event.open) close();
       }}
-      title={done() ? "密码已重置" : `重置 ${request()?.name ?? ""} 的密码`}
-      description={done() ? "其他会话已全部失效；对方下次登录必须修改密码。" : "生成一次临时密码，只显示这一次。"}
+      title={done() ? t("identity.accounts.resetDoneTitle") : t("identity.accounts.resetTitle", { name: request()?.name ?? "" })}
+      description={done() ? t("identity.accounts.resetDoneBody") : t("identity.accounts.resetBody")}
       footer={
         done() ? (
-          <Button label="我已保存" accessibilityLabel="我已保存密码" onPress={close} style={touchStyle()} />
+          <Button label={t("identity.accounts.saved")} accessibilityLabel={t("identity.accounts.savedPassword")} onPress={close} style={touchStyle()} />
         ) : (
           <>
-            <Button variant="ghost" label="取消" accessibilityLabel="取消重置密码" onPress={close} style={touchStyle()} />
+            <Button variant="ghost" label={t("common.cancel")} accessibilityLabel={t("identity.accounts.cancelReset")} onPress={close} style={touchStyle()} />
             <Button
               testID="account-reset-submit"
-              label={busy() ? "重置中…" : "确认重置"}
-              accessibilityLabel="确认重置密码"
+              label={busy() ? t("identity.accounts.resetting") : t("identity.accounts.resetConfirm")}
+              accessibilityLabel={t("identity.accounts.resetConfirmLabel")}
               loading={busy()}
               disabled={busy()}
               onPress={() => void submit()}
@@ -2245,13 +2258,13 @@ function ResetPasswordDialog() {
     >
       <If when={done()} else={
         <View style={{ flexDirection: "column", gap: space.md }}>
-          <Field label="临时密码" hint="至少 8 个字符；可以换一个。">
+          <Field label={t("identity.accounts.tempPassword")} hint={t("identity.accounts.tempPasswordHint")}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
               <Input
                 testID="account-reset-password"
                 value={password()}
                 onChange={(value) => password.set(value)}
-                accessibilityLabel="临时密码"
+                accessibilityLabel={t("identity.accounts.tempPassword")}
                 size="field"
                 height={fieldHeightProp()}
                 style={{ flex: 1 }}
@@ -2259,8 +2272,8 @@ function ResetPasswordDialog() {
               <Button
                 variant="outline"
                 size="field"
-                label="换一个"
-                accessibilityLabel="换一个临时密码"
+                label={t("identity.accounts.regenerate")}
+                accessibilityLabel={t("identity.accounts.regenerateLabel")}
                 onPress={() => password.set(temporaryPassword())}
                 style={touchStyle()}
               />
@@ -2272,7 +2285,7 @@ function ResetPasswordDialog() {
         </View>
       }>
         <View style={{ flexDirection: "column", gap: space.md }}>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>临时密码（只显示这一次）</Text>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.account.create.tempPassword")}</Text>
           <View
             style={{
               padding: space.md,
@@ -2299,15 +2312,15 @@ export function AccountsWelcome() {
     <PageEmpty
       testID="accounts-welcome"
       icon="shield"
-      title={empty() ? "还没有人加入这台部署" : "选择一个账号"}
+      title={empty() ? t("identity.accounts.emptyTitle") : t("identity.accounts.selectTitle")}
       description={
         empty()
-          ? "先建一个账号，再决定他能看到什么；也可以先建权限组，再往里加人。"
-          : "左侧是这台部署的账号；点一行在右侧查看它的能力来源与安全操作。"
+          ? t("identity.accounts.selectEmptyBody")
+          : t("identity.accounts.selectBody")
       }
-      primaryLabel={canManageAccounts() ? "新建账号" : undefined}
+      primaryLabel={canManageAccounts() ? t("identity.accounts.new") : undefined}
       onPrimary={canManageAccounts() ? () => openCreateAccount() : undefined}
-      secondaryLabel={empty() && canReadGroups() ? "先建权限组" : undefined}
+      secondaryLabel={empty() && canReadGroups() ? t("identity.accounts.emptyGroups") : undefined}
       onSecondary={empty() && canReadGroups() ? () => store.openIdentitySection("groups") : undefined}
     />
   );

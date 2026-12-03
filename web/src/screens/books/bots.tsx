@@ -50,7 +50,7 @@ import { identityAccess } from "../../data/identity-access";
 import type { AccessFailure } from "../../data/identity-access";
 import { botAccess, type BotChange, type BotOption } from "../../data/bots";
 import { canShareResource, openBotShare, sharedBadgeOf } from "../../data/shares";
-import { capabilityOf, scopeLabel, type CapabilityRisk } from "../../data/permission-catalog";
+import { capabilityLabel, capabilityOf, scopeLabel, type CapabilityRisk } from "../../data/permission-catalog";
 import type { BotKeyView, BotView, ModelRef, PermissionScope } from "../../data/identity";
 import { displayNameOf, selectionDisplay } from "../../data/wire";
 import {
@@ -72,11 +72,13 @@ import {
   Segmented,
   SheetHead,
   StateNote,
+  accountKindLabel,
   copyText,
   fieldHeightProp,
   formatWhen,
   isMobile,
   isNarrow,
+  navigateAfterDialogClose,
   touchStyle,
 } from "./common";
 import { BackToIndex } from "./shell";
@@ -85,20 +87,14 @@ import { openCreateAccount } from "./accounts";
 
 // ---- labels ---------------------------------------------------------------
 
-const MODEL_KIND_LABEL: Record<string, string> = {
-  text: "文本",
-  image: "图像",
-  decision: "决策",
-  realtime: "实时",
-};
+const modelKindLabel = (kind: string | undefined): string =>
+  kind ? t(`identity.modelKind.${kind}` as Parameters<typeof t>[0]) : t("identity.modelKind.unset");
 
-const modelKindLabel = (kind: string | undefined): string => (kind ? MODEL_KIND_LABEL[kind] ?? kind : "未设置");
-
-const MODEL_KIND_ITEMS = [
-  { value: "text", title: "文本" },
-  { value: "image", title: "图像" },
-  { value: "decision", title: "决策" },
-  { value: "realtime", title: "实时" },
+const modelKindItems = () => [
+  { value: "text", title: t("identity.modelKind.text") },
+  { value: "image", title: t("identity.modelKind.image") },
+  { value: "decision", title: t("identity.modelKind.decision") },
+  { value: "realtime", title: t("identity.modelKind.realtime") },
 ];
 
 const modelKeyOf = (model: ModelRef | undefined): string =>
@@ -122,15 +118,15 @@ const canCreateSpriteAccount = (): boolean =>
   can("account.manage") && can("role.manage") && can("profile.manage");
 
 const modelLabel = (model: ModelRef | undefined): string => {
-  if (!model || (!model.providerId && !model.modelId)) return "未设置";
+  if (!model || (!model.providerId && !model.modelId)) return t("identity.modelKind.unset");
   return `${model.providerId ? `${model.providerId} / ` : ""}${displayNameOf(model.modelId) || model.modelId}`;
 };
 
 const statusBadge = (bot: BotView) =>
   bot.archived ? (
-    <Badge variant="secondary" label="已归档" icon="lock" style={{ alignSelf: "flex-start" }} />
+    <Badge variant="secondary" label={t("identity.bots.status.archived")} icon="lock" style={{ alignSelf: "flex-start" }} />
   ) : (
-    <Badge variant="success" label="可用" style={{ alignSelf: "flex-start" }} />
+    <Badge variant="success" label={t("identity.bots.status.available")} style={{ alignSelf: "flex-start" }} />
   );
 
 const accountLabel = (accountId: string | undefined): string =>
@@ -140,12 +136,12 @@ const accountLabel = (accountId: string | undefined): string =>
 
 type BotSection = "identity" | "work" | "capabilities" | "keys" | "sessions";
 
-const BOT_SECTIONS: Array<{ id: BotSection; num: string; label: string }> = [
-  { id: "identity", num: "01", label: "身份" },
-  { id: "work", num: "02", label: "工作方式" },
-  { id: "capabilities", num: "03", label: "能力" },
-  { id: "keys", num: "04", label: "密钥" },
-  { id: "sessions", num: "05", label: "会话" },
+const BOT_SECTIONS: Array<{ id: BotSection; num: string; labelKey: string }> = [
+  { id: "identity", num: "01", labelKey: "identity.bots.section.identity" },
+  { id: "work", num: "02", labelKey: "identity.bots.section.work" },
+  { id: "capabilities", num: "03", labelKey: "identity.bots.section.capabilities" },
+  { id: "keys", num: "04", labelKey: "identity.bots.section.keys" },
+  { id: "sessions", num: "05", labelKey: "identity.bots.section.sessions" },
 ];
 
 const botSection = signal<BotSection>("capabilities");
@@ -173,7 +169,10 @@ const botCreateBusy = signal(false);
 const botKeyCopied = signal(false);
 const lastBotId = signal<string | null>(null);
 
-const sectionLabel = (section: BotSection): string => BOT_SECTIONS.find((item) => item.id === section)?.label ?? "能力";
+const sectionLabel = (section: BotSection): string => {
+  const item = BOT_SECTIONS.find((entry) => entry.id === section);
+  return item ? t(item.labelKey as Parameters<typeof t>[0]) : t("identity.bots.section.capabilities");
+};
 
 const sectionNum = (section: BotSection): string => BOT_SECTIONS.find((item) => item.id === section)?.num ?? "03";
 
@@ -244,18 +243,18 @@ export function BotsIndex() {
   const archived = () => botAccess.bots().filter((bot) => bot.archived).length;
   const filtered = () => !!botAccess.botsQuery().trim() || botAccess.botsModelKind() !== "all" || botAccess.botsStatus() !== "all";
   return (
-    <ScrollArea testID="bots-index" accessibilityLabel="Bot 索引" style={{ flex: 1, minHeight: 0 }}>
+    <ScrollArea testID="bots-index" accessibilityLabel={t("identity.bots.indexLabel")} style={{ flex: 1, minHeight: 0 }}>
       <PaperBody testID="bots-paper">
         <SheetHead
           testID="bots-head"
-          kicker={{ icon: "bot", text: "02 / 员工 · Bot" }}
-          title="员工"
+          kicker={{ icon: "bot", text: t("identity.bots.kicker") }}
+          title={t("identity.bots.title")}
           badges={
             <>
-              <Badge variant="secondary" label={`${botAccess.bots().length} 个 Bot`} />
-              <Badge variant="secondary" label={`${active()} 个可用`} />
+              <Badge variant="secondary" label={t("identity.bots.count", { count: botAccess.bots().length })} />
+              <Badge variant="secondary" label={t("identity.bots.activeCount", { count: active() })} />
               <If when={archived() > 0}>
-                <Badge variant="outline" label={`${archived()} 个已归档`} />
+                <Badge variant="outline" label={t("identity.bots.archivedCount", { count: archived() })} />
               </If>
             </>
           }
@@ -293,8 +292,8 @@ export function BotsIndex() {
             testID="bots-search"
             value={botAccess.botsQuery()}
             onChange={(value) => botAccess.botsQuery.set(value)}
-            placeholder="搜索名字、账号或模型"
-            accessibilityLabel="搜索 Bot"
+            placeholder={t("identity.bots.searchPlaceholder")}
+            accessibilityLabel={t("identity.bots.searchLabel")}
             size="field"
             height={fieldHeightProp()}
             style={{ width: isMobile() ? "100%" : 260 }}
@@ -303,10 +302,10 @@ export function BotsIndex() {
             <Select
               testID="bots-kind-filter"
               size="field"
-              items={[{ value: "all", title: "全部模型类型" }, ...MODEL_KIND_ITEMS]}
+              items={[{ value: "all", title: t("identity.bots.filter.allKinds") }, ...modelKindItems()]}
               value={botAccess.botsModelKind()}
               onChange={(value) => botAccess.botsModelKind.set(value ?? "all")}
-              accessibilityLabel="按模型类型筛选"
+              accessibilityLabel={t("identity.bots.filter.kind")}
               height={fieldHeightProp()}
             />
           </View>
@@ -315,13 +314,13 @@ export function BotsIndex() {
               testID="bots-status-filter"
               size="field"
               items={[
-                { value: "all", title: "全部状态" },
-                { value: "active", title: "可用" },
+                { value: "all", title: t("identity.accounts.status.all") },
+                { value: "active", title: t("identity.bots.status.available") },
                 { value: "archived", title: "已归档" },
               ]}
               value={botAccess.botsStatus()}
               onChange={(value) => botAccess.botsStatus.set((value ?? "all") as "all" | "active" | "archived")}
-              accessibilityLabel="按状态筛选"
+              accessibilityLabel={t("identity.bots.filter.status")}
               height={fieldHeightProp()}
             />
           </View>
@@ -333,15 +332,15 @@ export function BotsIndex() {
 
         <If when={failed() && !loading()}>
           <If when={error()?.status === 403} else={<PageError
-            title="没能读到 Bot 列表"
-            message={error()?.unavailable ? "这个部署还没有接入 Bot 索引。" : error()?.message ?? ""}
+            title={t("identity.bots.error.list")}
+            message={error()?.unavailable ? t("identity.bots.error.unavailable") : error()?.message ?? ""}
             requestId={error()?.requestId}
             onRetry={() => void botAccess.loadBots()}
             retrying={botAccess.botsLoading()}
             testID="bots-index-error"
           />}>
             <PagePermission
-              capability={capabilityOf(error()?.requiredKey ?? "bot.read").displayName}
+              capability={capabilityLabel(error()?.requiredKey ?? "bot.read")}
               capabilityKey={error()?.requiredKey ?? "bot.read"}
             />
           </If>
@@ -351,11 +350,11 @@ export function BotsIndex() {
           <PageEmpty
             testID="bots-index-empty"
             icon="bot"
-            title="还没有 AI 员工"
-            description="先建一个 Bot：给它一个身份、一个默认模型和一组工具。"
-            primaryLabel={canCreateBotIdentity() ? "创建第一个 Bot" : undefined}
+            title={t("identity.bots.empty.title")}
+            description={t("identity.bots.empty.body")}
+            primaryLabel={canCreateBotIdentity() ? t("identity.bots.empty.create") : undefined}
             onPrimary={canCreateBotIdentity() ? () => botCreateOpen.set(true) : undefined}
-            secondaryLabel="去身份"
+            secondaryLabel={t("identity.bots.empty.identity")}
             onSecondary={() => store.openChapter("identity")}
           />
         </If>
@@ -363,9 +362,9 @@ export function BotsIndex() {
         <If when={!loading() && !failed() && botAccess.bots().length > 0 && visible().length === 0}>
           <PageEmpty
             icon="search"
-            title="没有匹配的 Bot"
-            description="换个名字或清空筛选；筛选不会改变服务端的名单。"
-            primaryLabel="清空筛选"
+            title={t("identity.bots.noMatch.title")}
+            description={t("identity.bots.noMatch.body")}
+            primaryLabel={t("identity.bots.clearFilters")}
             onPrimary={() => {
               botAccess.botsQuery.set("");
               botAccess.botsModelKind.set("all");
@@ -380,16 +379,16 @@ export function BotsIndex() {
           </If>
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, paddingTop: space.xs }}>
             <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-              显示 {visible().length} / {botAccess.bots().length} 个 Bot
-              {filtered() ? "（已筛选）" : ""}
+              {t("identity.bots.shown", { visible: visible().length, total: botAccess.bots().length })}
+              {filtered() ? t("identity.bots.filteredSuffix") : ""}
             </Text>
             <If when={botAccess.botsHasMore()}>
               <Button
                 testID="bots-load-more"
                 variant="ghost"
                 size="sm"
-                label="加载更多"
-                accessibilityLabel="加载更多 Bot"
+                label={t("identity.bots.loadMore")}
+                accessibilityLabel={t("identity.bots.loadMoreLabel")}
                 loading={botAccess.botsLoading()}
                 onPress={() => void botAccess.loadMoreBots()}
                 style={touchStyle()}
@@ -397,7 +396,7 @@ export function BotsIndex() {
             </If>
           </View>
           <Text style={{ fontSize: typeScale.sm, lineHeight: Math.round(typeScale.sm * lineHeight.normal), color: color.mutedForeground }}>
-            「最近活动」还没有从服务端返回；这一列留空，不显示推测值。打开一个 Bot 可以看它的工作方式、能力与密钥。
+            {t("identity.bots.activityPending")}
           </Text>
         </If>
       </PaperBody>
@@ -407,25 +406,25 @@ export function BotsIndex() {
 
 function BotsTable(props: { rows: BotView[] }) {
   return (
-    <Table testID="bots-table" bare accessibilityLabel="Bot 列表">
+    <Table testID="bots-table" bare accessibilityLabel={t("identity.bots.listLabel")}>
       <TableHeaderRow testID="bots-table-head">
         <Th>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>Bot</Text>
         </Th>
         <Th width={150}>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>所属账号</Text>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.bots.column.account")}</Text>
         </Th>
         <Th width={86}>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>模型类型</Text>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.bots.column.kind")}</Text>
         </Th>
         <Th width={170}>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>默认模型</Text>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.bots.column.model")}</Text>
         </Th>
         <Th width={90}>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>状态</Text>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.bots.column.status")}</Text>
         </Th>
         <Th width={110}>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>最近活动</Text>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.bots.column.lastActivity")}</Text>
         </Th>
       </TableHeaderRow>
       <Each of={props.rows} key={(bot) => bot.botId}>
@@ -433,7 +432,7 @@ function BotsTable(props: { rows: BotView[] }) {
           <TableBodyRow testID={`bot-row-${bot().botId}`}>
             <Td>
               <PressRow
-                accessibilityLabel={`打开 Bot ${bot().name}`}
+                accessibilityLabel={t("identity.bots.open", { name: bot().name })}
                 onPress={() => store.openBot(bot().botId)}
                 style={{ borderBottomWidth: 0, minHeight: 44, marginHorizontal: -space.lg, paddingHorizontal: space.lg }}
               >
@@ -459,7 +458,7 @@ function BotsTable(props: { rows: BotView[] }) {
             <Td>
               <View style={{ flexDirection: "column", minWidth: 0 }}>
                 <Text style={{ fontSize: typeScale.sm, color: color.foreground, numberOfLines: 1, textOverflow: "ellipsis" }}>
-                  {displayNameOf(bot().defaultModel.modelId) || bot().defaultModel.modelId || "未设置"}
+                  {displayNameOf(bot().defaultModel.modelId) || bot().defaultModel.modelId || t("identity.modelKind.unset")}
                 </Text>
                 <Text style={{ fontFamily: font.mono, fontSize: typeScale.key, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
                   {bot().defaultModel.providerId || "—"}
@@ -491,7 +490,7 @@ function BotsCards(props: { rows: BotView[] }) {
         {(bot) => (
           <PressRow
             testID={`bot-card-${bot().botId}`}
-            accessibilityLabel={`打开 Bot ${bot().name}`}
+            accessibilityLabel={t("identity.bots.open", { name: bot().name })}
             onPress={() => store.openBot(bot().botId)}
             style={{
               flexDirection: "column",
@@ -523,7 +522,7 @@ function BotsCards(props: { rows: BotView[] }) {
               </View>
             </View>
             <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
-              {modelLabel(bot().defaultModel)} · 最近活动未记录
+              {t("identity.bots.cardActivity", { model: modelLabel(bot().defaultModel) })}
             </Text>
           </PressRow>
         )}
@@ -567,23 +566,24 @@ export function BotPage(props: { botId: string }) {
         <ObjectSpine
           testID="bot-spine"
           testIDPrefix="bot-section"
-          kicker={{ icon: "bot", text: "员工 / Bot" }}
+          kicker={{ icon: "bot", text: t("identity.bots.breadcrumb") }}
           title={name()}
           subtitle={bot() ? `${modelKindLabel(bot()!.modelKind)} · ${modelLabel(bot()!.defaultModel)}` : ""}
           description={bot()?.harness.context.instruction || undefined}
           facts={
             bot()
               ? [
-                  { label: "归属者", value: accountLabel(bot()!.accountId) },
-                  { label: "人设", value: botAccess.roleOf(botAccess.profileOf(bot()))?.name ?? "未读取" },
-                  { label: "最近活动", value: "未记录" },
-                  { label: "共享", value: sharedBadgeOf(bot()!.sharedCount) ?? "未共享" },
-                  { label: "状态", value: bot()!.archived ? "已归档" : "可用" },
+                  { label: t("identity.bots.fact.owner"), value: accountLabel(bot()!.accountId) },
+                  { label: t("identity.bots.fact.persona"), value: botAccess.roleOf(botAccess.profileOf(bot()))?.name ?? t("identity.bots.value.unread") },
+                  { label: t("identity.bots.column.lastActivity"), value: t("identity.bots.value.unrecorded") },
+                  { label: t("identity.bots.fact.shared"), value: sharedBadgeOf(bot()!.sharedCount) ?? t("identity.bots.value.unshared") },
+                  { label: t("identity.bots.column.status"), value: bot()!.archived ? t("identity.bots.status.archived") : t("identity.bots.status.available") },
                 ]
               : []
           }
           items={BOT_SECTIONS.map((item) => ({
             ...item,
+            label: t(item.labelKey as Parameters<typeof t>[0]),
             count:
               item.id === "capabilities"
                 ? `${botAccess.botCapabilityRows(false, "").length}`
@@ -605,8 +605,8 @@ export function BotPage(props: { botId: string }) {
                 variant={dirty() ? "outline" : "default"}
                 size="sm"
                 icon="play"
-                label="试跑"
-                accessibilityLabel="试跑这个 Bot"
+                label={t("identity.bots.action.try")}
+                accessibilityLabel={t("identity.bots.action.tryLabel")}
                 disabled={tryReason() !== ""}
                 onPress={() => {
                   botAccess.resetTryRun();
@@ -616,18 +616,18 @@ export function BotPage(props: { botId: string }) {
               />
               <DropdownMenu
                 testID="bot-more"
-                accessibilityLabel="更多 Bot 操作"
+                accessibilityLabel={t("identity.bots.action.more")}
                 align="start"
-                trigger={<Button variant="ghost" size="sm" icon="dots" label="更多" accessibilityLabel="更多 Bot 操作" style={{ width: "100%" }} />}
+                trigger={<Button variant="ghost" size="sm" icon="dots" label={t("identity.bots.action.moreShort")} accessibilityLabel={t("identity.bots.action.more")} style={{ width: "100%" }} />}
               >
                 <DropdownMenuItem
-                  label="共享 Bot"
+                  label={t("identity.bots.action.share")}
                   icon="users"
                   disabled={!canShareResource("bot", bot()?.accountId)}
                   onSelect={() => openBotShare(id(), name())}
                 />
                 <DropdownMenuItem
-                  label="改绑身份档案"
+                  label={t("identity.bots.action.rebind")}
                   icon="users"
                   disabled={!canBind() || !canManage()}
                   onSelect={() => {
@@ -638,7 +638,7 @@ export function BotPage(props: { botId: string }) {
                 />
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
-                  label="归档 Bot"
+                  label={t("identity.bots.action.archive")}
                   icon="trash"
                   danger
                   disabled={!canManage() || bot()?.archived === true}
@@ -648,15 +648,15 @@ export function BotPage(props: { botId: string }) {
               <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, lineHeight: Math.round(typeScale.sm * lineHeight.normal) }}>
                 {tryReason() ||
                   (dirty()
-                    ? "有未保存的变更；保存后立即影响下一次会话。试跑仍使用已保存的工作范围。"
-                    : `最近保存 ${formatWhen(bot()?.updatedAt)}`)}
+                    ? t("identity.bots.dirtyNote")
+                    : t("identity.bots.lastSaved", { when: formatWhen(bot()?.updatedAt) }))}
               </Text>
             </>
           }
         />
       </If>
       <View style={{ flex: 1, minWidth: 0, minHeight: 0, flexDirection: "column" }}>
-        <ScrollArea testID="bot-page-scroll" accessibilityLabel={`Bot ${name()}`} style={{ flex: 1, minHeight: 0 }}>
+        <ScrollArea testID="bot-page-scroll" accessibilityLabel={t("identity.bots.pageLabel", { name: name() })} style={{ flex: 1, minHeight: 0 }}>
           <View
             style={{
               width: "100%",
@@ -670,7 +670,7 @@ export function BotPage(props: { botId: string }) {
             }}
           >
             <If when={isNarrow()}>
-              <BackToIndex label="员工" onPress={() => store.closeBot()} />
+              <BackToIndex label={t("identity.bots.title")} onPress={() => store.closeBot()} />
               <BotSummary botId={id()} />
             </If>
             <If when={loading()}>
@@ -678,7 +678,7 @@ export function BotPage(props: { botId: string }) {
             </If>
             <If when={failed() && !loading()}>
               <If when={error()?.status === 403} else={<PageError
-                title="没能读到这个 Bot"
+                title={t("identity.bots.detailError")}
                 message={error()?.message ?? ""}
                 requestId={error()?.requestId}
                 onRetry={() => void botAccess.loadBot(id())}
@@ -686,7 +686,7 @@ export function BotPage(props: { botId: string }) {
                 testID="bot-error"
               />}>
                 <PagePermission
-                  capability={capabilityOf(error()?.requiredKey ?? "bot.read").displayName}
+                  capability={capabilityLabel(error()?.requiredKey ?? "bot.read")}
                   capabilityKey={error()?.requiredKey ?? "bot.read"}
                 />
               </If>
@@ -711,7 +711,7 @@ export function BotPage(props: { botId: string }) {
                 right={
                   isNarrow() ? undefined : (
                     <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-                      {botSection() === "capabilities" ? "账号范围 · Bot 授权 → 有效能力" : accountLabel(bot()?.accountId)}
+                      {botSection() === "capabilities" ? t("identity.bots.capabilities.heading") : accountLabel(bot()?.accountId)}
                     </Text>
                   )
                 }
@@ -757,7 +757,7 @@ function BotSummary(props: { botId: string }) {
           backgroundColor: color.hoverFaint,
         }}
       >
-        <Kicker icon="bot" text="员工 · Bot" />
+        <Kicker icon="bot" text={t("identity.bots.summaryKicker")} />
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
           <Text
             style={{
@@ -772,26 +772,26 @@ function BotSummary(props: { botId: string }) {
           >
             {bot()?.name ?? "Bot"}
           </Text>
-          <If when={bot()?.archived === true} else={<Badge variant="success" label="可用" />}>
-            <Badge variant="secondary" label="已归档" icon="lock" />
+          <If when={bot()?.archived === true} else={<Badge variant="success" label={t("identity.bots.status.available")} />}>
+            <Badge variant="secondary" label={t("identity.bots.status.archived")} icon="lock" />
           </If>
         </View>
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
-          {modelKindLabel(bot()?.modelKind)} · {modelLabel(bot()?.defaultModel)} · 归属者 {accountLabel(bot()?.accountId)}
-          {role() ? ` · 人设 ${role()}` : ""}
+          {t("identity.bots.summaryLine", { kind: modelKindLabel(bot()?.modelKind), model: modelLabel(bot()?.defaultModel), owner: accountLabel(bot()?.accountId) })}
+          {role() ? t("identity.bots.summaryPersona", { name: role() ?? "" }) : ""}
         </Text>
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-          {available()} 项有效能力
-          {dirty() > 0 ? ` · ${dirty()} 项未保存` : ""}
-          {high() > 0 ? ` · 含 ${high()} 项高危` : ""}
+          {t("identity.bots.summaryCapabilities", { count: available() })}
+          {dirty() > 0 ? t("identity.bots.summaryDirty", { count: dirty() }) : ""}
+          {high() > 0 ? t("identity.bots.summaryHighRisk", { count: high() }) : ""}
         </Text>
       </View>
       <Segmented
         testID="bot-segment"
-        accessibilityLabel="Bot 章节"
+        accessibilityLabel={t("identity.bots.sectionLabel")}
         items={BOT_SECTIONS.map((item) => ({
           id: item.id,
-          label: item.label,
+          label: t(item.labelKey as Parameters<typeof t>[0]),
           count: item.id === "capabilities" ? String(botAccess.botCapabilityRows(false, "").length) : undefined,
         }))}
         value={botSection()}
@@ -825,8 +825,8 @@ function BotMobileBar(props: { canManage: boolean; tryReason: string }) {
           <Button
             size="lg"
             icon="play"
-            label="试跑"
-            accessibilityLabel="试跑这个 Bot"
+            label={t("identity.bots.action.try")}
+            accessibilityLabel={t("identity.bots.action.tryLabel")}
             disabled={props.tryReason !== ""}
             onPress={() => {
               botAccess.resetTryRun();
@@ -840,8 +840,8 @@ function BotMobileBar(props: { canManage: boolean; tryReason: string }) {
           variant="outline"
           size="lg"
           icon="play"
-          label="试跑"
-          accessibilityLabel="试跑这个 Bot"
+          label={t("identity.bots.action.try")}
+          accessibilityLabel={t("identity.bots.action.tryLabel")}
           disabled={props.tryReason !== ""}
           onPress={() => {
             botAccess.resetTryRun();
@@ -878,23 +878,23 @@ function BotIdentitySection() {
   return (
     <View testID="bot-identity" style={{ flexDirection: "column", gap: space.lg }}>
       <View style={{ flexDirection: "column", gap: space.sm, maxWidth: 720 }}>
-        <FactLine label="归属账号" value={account()?.displayName || account()?.username || bot()?.accountId || "未读取"} />
-        <FactLine label="账号类型" value={account()?.kind === "bot" ? "Bot 账号" : account()?.kind === "service" ? "服务账号" : "人账号"} />
-        <FactLine label="人设" value={role()?.name ?? (botAccess.profilesError() ? "未读取（缺「查看身份档案」）" : "未设置")} />
-        <FactLine label="身份档案" value={bot()?.profileId ?? "—"} mono />
-        <FactLine label="创建时间" value={formatWhen(bot()?.createdAt)} />
-        <FactLine label="最近修改" value={formatWhen(bot()?.updatedAt)} />
+        <FactLine label={t("identity.bots.identity.owner")} value={account()?.displayName || account()?.username || bot()?.accountId || t("identity.bots.value.unread")} />
+        <FactLine label={t("identity.bots.identity.accountKind")} value={accountKindLabel(account()?.kind)} />
+        <FactLine label={t("identity.bots.identity.persona")} value={role()?.name ?? (botAccess.profilesError() ? t("identity.bots.identity.personaUnread") : t("identity.bots.value.unread"))} />
+        <FactLine label={t("identity.bots.identity.profile")} value={bot()?.profileId ?? "—"} mono />
+        <FactLine label={t("identity.bots.identity.created")} value={formatWhen(bot()?.createdAt)} />
+        <FactLine label={t("identity.bots.identity.updated")} value={formatWhen(bot()?.updatedAt)} />
       </View>
       <If when={botAccess.profilesError() !== null}>
         <StateNote
           tone="info"
           icon="info"
-          text={`身份档案没有读到：${botAccess.profilesError()?.message ?? ""}。归属账号仍来自 Bot 自己；人设名称留空，不猜测。`}
+          text={t("identity.bots.identity.profileError", { message: botAccess.profilesError()?.message ?? "" })}
         />
       </If>
       <If when={role()?.instruction}>
         <View style={{ flexDirection: "column", gap: space.xs, maxWidth: 720 }}>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>人设说明</Text>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.bots.identity.personaNote")}</Text>
           <Text style={{ fontSize: typeScale.base, lineHeight: Math.round(typeScale.base * lineHeight.normal), color: color.foreground }}>
             {role()?.instruction}
           </Text>
@@ -903,13 +903,13 @@ function BotIdentitySection() {
       <StateNote
         tone="info"
         icon="info"
-        text="人设决定语气与做法，不授予任何能力。Bot 的能力只来自所属账号的范围与它自己的工作范围。"
+        text={t("identity.bots.identity.personaHint")}
       />
       <View style={{ flexDirection: "row", gap: space.sm, flexWrap: "wrap" }}>
         <Button
           testID="bot-rebind"
           variant="outline"
-          label="改绑身份档案"
+          label={t("identity.bots.action.rebind")}
           accessibilityLabel="改绑身份档案"
           disabled={!canBind() || !canManage()}
           onPress={() => {
@@ -923,7 +923,7 @@ function BotIdentitySection() {
           testID="bot-archive"
           variant="outline"
           icon="trash"
-          label="归档 Bot"
+          label={t("identity.bots.action.archive")}
           accessibilityLabel="归档 Bot"
           disabled={!canManage() || bot()?.archived === true}
           onPress={() => botArchiveOpen.set(true)}
@@ -932,7 +932,7 @@ function BotIdentitySection() {
       </View>
       <If when={!canBind()}>
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-          改绑身份档案需要「绑定 Bot 密钥」能力；归档需要「管理 Bot」能力。
+          {t("identity.bots.identity.bindingHint")}
         </Text>
       </If>
     </View>
@@ -966,17 +966,17 @@ function BotWorkSection() {
   return (
     <View testID="bot-work" style={{ flexDirection: "column", gap: space.lg, maxWidth: 760 }}>
       <View style={{ flexDirection: "column", gap: space.xs }}>
-        <Text style={{ fontSize: typeScale.sm, fontWeight: weight.medium, color: color.foreground }}>模型类型</Text>
+        <Text style={{ fontSize: typeScale.sm, fontWeight: weight.medium, color: color.foreground }}>{t("identity.bots.column.kind")}</Text>
         <Select
           testID="bot-model-kind"
           size="field"
-          items={MODEL_KIND_ITEMS}
+          items={modelKindItems()}
           value={draft()?.modelKind ?? bot()?.modelKind ?? "text"}
           disabled={!canManage()}
           onChange={(value) => {
             if (value) botAccess.setBotField("modelKind", value);
           }}
-          accessibilityLabel="模型类型"
+          accessibilityLabel={t("identity.bots.column.kind")}
           height={fieldHeightProp()}
         />
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
@@ -984,7 +984,7 @@ function BotWorkSection() {
         </Text>
       </View>
       <View style={{ flexDirection: "column", gap: space.xs }}>
-        <Text style={{ fontSize: typeScale.sm, fontWeight: weight.medium, color: color.foreground }}>默认模型</Text>
+        <Text style={{ fontSize: typeScale.sm, fontWeight: weight.medium, color: color.foreground }}>{t("identity.bots.column.model")}</Text>
         <Select
           testID="bot-default-model"
           size="field"
@@ -997,7 +997,7 @@ function BotWorkSection() {
             const model = value ? modelOfKey(value) : undefined;
             if (model) botAccess.setBotDefaultModel(model);
           }}
-          accessibilityLabel="默认模型"
+          accessibilityLabel={t("identity.bots.column.model")}
           height={fieldHeightProp()}
         />
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
@@ -1058,15 +1058,15 @@ function BotCapabilitiesSection() {
     <View testID="bot-capabilities" style={{ flexDirection: "column", gap: space.md }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" }}>
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-          已授 {allowed()} 项 · 被 Bot 授权收窄 {narrowed()} 项 · 账号未授予 {missing()} 项
+          {t("identity.bots.capabilities.summary", { allowed: allowed(), narrowed: narrowed(), missing: missing() })}
         </Text>
         <View style={{ marginLeft: "auto", width: isMobile() ? "100%" : 240 }}>
           <Input
             testID="bot-capability-search"
             value={botCapQuery()}
             onChange={(value) => botCapQuery.set(value)}
-            placeholder="为什么它不能…？输入能力名"
-            accessibilityLabel="搜索能力"
+            placeholder={t("identity.bots.capabilities.searchPlaceholder")}
+            accessibilityLabel={t("identity.bots.capabilities.searchLabel")}
             size="field"
             height={fieldHeightProp()}
             style={{ width: "100%" }}
@@ -1074,28 +1074,28 @@ function BotCapabilitiesSection() {
         </View>
       </View>
       <Text style={{ fontSize: typeScale.sm, lineHeight: Math.round(typeScale.sm * lineHeight.normal), color: color.mutedForeground }}>
-        Bot 只能做账号范围允许、且 Bot 授权允许的事。Bot 授权是允许名单：空名单表示它什么也不能做，不是继承账号。
+        {t("identity.bots.capabilities.note")}
       </Text>
       <If when={unknown().length > 0}>
         <StateNote
           tone="danger"
           icon="alert"
-          text={`这个 Bot 的工作范围里有不在当前能力目录的 key：${unknown().join("、")}。服务端会拒绝登记；把对应行改为「收窄」移除它。`}
+          text={t("identity.bots.capabilities.unknownKeys", { keys: unknown().join(" · ") })}
         />
       </If>
       <If when={!botAccess.accountScopeKnown(bot()?.accountId)}>
         <StateNote
           tone="info"
           icon="info"
-          text="账号范围没有读到：缺「查看权限组」能力，或者部署还没有权限组。账号范围未知时，有效能力不显示为可用。"
+          text={t("identity.bots.capabilities.scopeUnread")}
         />
       </If>
       <If when={rows().length === 0}>
         <PageEmpty
           icon="search"
-          title="没有匹配的能力"
-          description="换个能力名或 key；清空搜索会回到当前清单。"
-          primaryLabel="清空搜索"
+          title={t("identity.bots.capabilities.noMatch")}
+          description={t("identity.bots.capabilities.noMatchHint")}
+          primaryLabel={t("identity.bots.capabilities.clearSearch")}
           onPrimary={() => botCapQuery.set("")}
         />
       </If>
@@ -1112,11 +1112,11 @@ function BotCapabilitiesSection() {
                 borderBottomColor: color.border,
               }}
             >
-              <Text style={{ flex: 1, fontFamily: font.mono, fontSize: typeScale.key, letterSpacing: 0.6, color: color.mutedForeground }}>能力</Text>
-              <Text style={{ width: 64, fontFamily: font.mono, fontSize: typeScale.key, letterSpacing: 0.6, color: color.mutedForeground }}>风险</Text>
-              <Text style={{ width: 132, fontFamily: font.mono, fontSize: typeScale.key, letterSpacing: 0.6, color: color.mutedForeground }}>账号范围</Text>
-              <Text style={{ width: 138, fontFamily: font.mono, fontSize: typeScale.key, letterSpacing: 0.6, color: color.mutedForeground }}>Bot 授权</Text>
-              <Text style={{ width: 104, fontFamily: font.mono, fontSize: typeScale.key, letterSpacing: 0.6, color: color.mutedForeground }}>有效能力</Text>
+              <Text style={{ flex: 1, fontFamily: font.mono, fontSize: typeScale.key, letterSpacing: 0.6, color: color.mutedForeground }}>{t("identity.bots.capabilities.column.capability")}</Text>
+              <Text style={{ width: 64, fontFamily: font.mono, fontSize: typeScale.key, letterSpacing: 0.6, color: color.mutedForeground }}>{t("identity.bots.capabilities.column.risk")}</Text>
+              <Text style={{ width: 132, fontFamily: font.mono, fontSize: typeScale.key, letterSpacing: 0.6, color: color.mutedForeground }}>{t("identity.bots.capabilities.column.accountScope")}</Text>
+              <Text style={{ width: 138, fontFamily: font.mono, fontSize: typeScale.key, letterSpacing: 0.6, color: color.mutedForeground }}>{t("identity.bots.capabilities.column.botGrant")}</Text>
+              <Text style={{ width: 104, fontFamily: font.mono, fontSize: typeScale.key, letterSpacing: 0.6, color: color.mutedForeground }}>{t("identity.bots.capabilities.column.effective")}</Text>
             </View>
             <Each of={rows()} key={(row) => row.key}>
               {(row) => <BotCapabilityRow row={row()} canManage={canManage()} />}
@@ -1125,14 +1125,14 @@ function BotCapabilitiesSection() {
         </If>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap", maxWidth: 820 }}>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-            {rows().length} 项 · 虚线 = 未授予
+            {t("identity.bots.capabilities.rowCount", { count: rows().length })}
           </Text>
           <Button
             testID="bot-capability-all"
             variant="ghost"
             size="sm"
-            label={botShowAll() ? "收起完整清单" : "展开完整清单"}
-            accessibilityLabel={botShowAll() ? "收起完整清单" : "展开完整清单"}
+            label={botShowAll() ? t("identity.bots.capabilities.collapseAll") : t("identity.bots.capabilities.expandAll")}
+            accessibilityLabel={botShowAll() ? t("identity.bots.capabilities.collapseAll") : t("identity.bots.capabilities.expandAll")}
             onPress={() => botShowAll.set(!botShowAll())}
             style={touchStyle()}
           />
@@ -1140,12 +1140,12 @@ function BotCapabilitiesSection() {
         <BotChanges />
         <If when={!canManage()}>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-            只读：需要这个 Bot 的「管理 Bot」能力才能修改它的授权。
+            {t("identity.bots.capabilities.readonly")}
           </Text>
         </If>
         <If when={canManage() && botAccess.unknownDraftKeys().length > 0}>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-            先处理未知 key，登记才会可用。
+            {t("identity.bots.capabilities.fixUnknown")}
           </Text>
         </If>
       </If>
@@ -1154,14 +1154,14 @@ function BotCapabilitiesSection() {
 }
 
 function effectiveBadge(row: BotOption) {
-  if (row.effective === "usable") return <Badge variant="success" icon="check" label="可用" />;
-  if (row.effective === "narrowed") return <Badge variant="outline" icon="lock" label="收窄" />;
-  return <Badge variant="outline" icon="x" label="不可用" />;
+  if (row.effective === "usable") return <Badge variant="success" icon="check" label={t("identity.bots.status.available")} />;
+  if (row.effective === "narrowed") return <Badge variant="outline" icon="lock" label={t("identity.bots.effective.narrowed")} />;
+  return <Badge variant="outline" icon="x" label={t("identity.bots.effective.unusable")} />;
 }
 
 function accountScopeText(row: BotOption): string {
   if (row.accountScope !== undefined) return scopeLabel(row.accountScope);
-  return row.effective === "missing" ? "未授予" : "—";
+  return row.effective === "missing" ? t("identity.scope.none") : "—";
 }
 
 function BotCapabilityRow(props: { row: BotOption; canManage: boolean }) {
@@ -1186,7 +1186,7 @@ function BotCapabilityRow(props: { row: BotOption; canManage: boolean }) {
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={{ fontSize: typeScale.base, color: color.foreground, numberOfLines: 1, textOverflow: "ellipsis" }}>
           {row().label}
-          {changed() ? <Text style={{ color: color.warning }}> · 未保存</Text> : null}
+          {changed() ? <Text style={{ color: color.warning }}>{t("identity.bots.grant.unsavedMark")}</Text> : null}
         </Text>
         <Text
           style={{
@@ -1197,7 +1197,7 @@ function BotCapabilityRow(props: { row: BotOption; canManage: boolean }) {
             textOverflow: "ellipsis",
           }}
         >
-          {row().unknown ? `${row().key} · 不在能力目录` : row().key}
+          {row().unknown ? t("identity.bots.grant.unknownTag", { key: row().key }) : row().key}
         </Text>
       </View>
       <View style={{ width: 64 }}>
@@ -1207,17 +1207,17 @@ function BotCapabilityRow(props: { row: BotOption; canManage: boolean }) {
         {accountScopeText(row())}
       </Text>
       <View style={{ width: 138 }}>
-        <If when={props.canManage} else={<Badge variant="outline" label={row().allowed ? "允许" : "收窄"} />}>
+        <If when={props.canManage} else={<Badge variant="outline" label={row().allowed ? t("identity.bots.grant.allow") : t("identity.bots.grant.narrow")} />}>
           <Select
             testID={`bot-harness-${row().key}`}
             size="sm"
             items={[
-              { value: "allow", title: "允许" },
-              { value: "narrow", title: "收窄" },
+              { value: "allow", title: t("identity.bots.grant.allow") },
+              { value: "narrow", title: t("identity.bots.grant.narrow") },
             ]}
             value={row().allowed ? "allow" : "narrow"}
             onChange={(value) => botAccess.setHarnessAllowed(row().key, value === "allow")}
-            accessibilityLabel={`${row().label} 的 Bot 授权`}
+            accessibilityLabel={t("identity.bots.grant.controlLabel", { label: row().label })}
           />
         </If>
       </View>
@@ -1264,17 +1264,17 @@ function BotCapabilityRowsPhone(props: { rows: BotOption[]; canManage: boolean }
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
               <Text style={{ width: 64, fontSize: typeScale.sm, color: color.mutedForeground }}>Bot 授权</Text>
               <View style={{ flex: 1 }}>
-                <If when={props.canManage} else={<Badge variant="outline" label={row().allowed ? "允许" : "收窄"} />}>
+                <If when={props.canManage} else={<Badge variant="outline" label={row().allowed ? t("identity.bots.grant.allow") : t("identity.bots.grant.narrow")} />}>
                   <Select
                     testID={`bot-harness-${row().key}`}
                     size="field"
                     items={[
-                      { value: "allow", title: "允许" },
-                      { value: "narrow", title: "收窄" },
+                      { value: "allow", title: t("identity.bots.grant.allow") },
+                      { value: "narrow", title: t("identity.bots.grant.narrow") },
                     ]}
                     value={row().allowed ? "allow" : "narrow"}
                     onChange={(value) => botAccess.setHarnessAllowed(row().key, value === "allow")}
-                    accessibilityLabel={`${row().label} 的 Bot 授权`}
+                    accessibilityLabel={t("identity.bots.grant.controlLabel", { label: row().label })}
                     height={fieldHeightProp()}
                   />
                 </If>
@@ -2136,8 +2136,13 @@ function BotCreateDialog() {
           return;
         }
         botCreateBusy.set(false);
+        // The success turn closes the Dialog and opens the new Bot. Closing a
+        // Dialog removes its NSH history entry; Player.syncHistory answers that
+        // with history.go(-1), which would pop the address pushed in the same
+        // turn and send the route back to the index. Let the close settle
+        // first, then navigate to the created Bot.
         botCreateOpen.set(false);
-        store.openBot(created.botId);
+        navigateAfterDialogClose(() => store.openBot(created.botId));
       });
   };
   return (
@@ -2210,7 +2215,7 @@ function BotCreateDialog() {
             <Select
               testID="bot-create-kind"
               size="field"
-              items={MODEL_KIND_ITEMS}
+              items={modelKindItems()}
               value={botCreateKind()}
               disabled={botCreateBusy()}
               onChange={(value) => botCreateKind.set(value ?? "text")}

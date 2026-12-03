@@ -21,6 +21,7 @@
 // theirs (`books-tab-*`).
 import type { JSX } from "nsh";
 import { effect, safeAreaInsets, Text, View, windowSize } from "nsh";
+import { t, type TranslationKey } from "nsh/i18n";
 import {
   Button,
   GLASS_BLUR,
@@ -53,17 +54,18 @@ export type ChapterId = "workspace" | "board" | "bots" | "teams" | "identity" | 
 interface ChapterEntry {
   id: ChapterId;
   num: string;
-  label: string;
+  /** The locale key of the chapter's label. */
+  labelKey: TranslationKey;
   icon: IconName;
   /** The keys that make the chapter visible (workspace always is). */
   keys?: string[];
 }
 
 const CHAPTERS: ChapterEntry[] = [
-  { id: "workspace", num: "01", label: "工作区", icon: "message" },
-  { id: "board", num: "02", label: "任务", icon: "inbox", keys: TASK_KEYS },
-  { id: "bots", num: "03", label: "员工", icon: "bot", keys: MANAGEMENT_KEYS.bots },
-  { id: "teams", num: "04", label: "团队", icon: "users", keys: MANAGEMENT_KEYS.teams },
+  { id: "workspace", num: "01", labelKey: "shell.chapter.workspace", icon: "message" },
+  { id: "board", num: "02", labelKey: "shell.chapter.board", icon: "inbox", keys: TASK_KEYS },
+  { id: "bots", num: "03", labelKey: "shell.chapter.bots", icon: "bot", keys: MANAGEMENT_KEYS.bots },
+  { id: "teams", num: "04", labelKey: "shell.chapter.teams", icon: "users", keys: MANAGEMENT_KEYS.teams },
 ];
 
 const chapterVisible = (chapter: ChapterEntry): boolean => !chapter.keys || canAny(chapter.keys);
@@ -88,7 +90,7 @@ function RailEntry(props: { chapter: ChapterEntry }) {
       role="button"
       focusable
       onPress={() => store.openChapter(props.chapter.id)}
-      accessibilityLabel={`打开${props.chapter.label}`}
+      accessibilityLabel={t("shell.openChapter", { chapter: t(props.chapter.labelKey) })}
       accessibilityState={{ selected: active() }}
       hoverStyle={active() ? undefined : { backgroundColor: color.hover }}
       focusStyle={booksFocusStyle()}
@@ -139,7 +141,7 @@ function RailEntry(props: { chapter: ChapterEntry }) {
             numberOfLines: 1,
           }}
         >
-          {props.chapter.label}
+          {t(props.chapter.labelKey)}
         </Text>
       </If>
     </View>
@@ -153,7 +155,7 @@ function ChapterRail() {
   return (
     <View
       testID="books-rail"
-      accessibilityLabel="章节导航"
+      accessibilityLabel={t("shell.navigation")}
       style={{
         width: compact() ? BOOK_RAIL_COMPACT_WIDTH_PX : BOOK_RAIL_WIDTH_PX,
         flexShrink: 0,
@@ -179,7 +181,7 @@ function ChapterRail() {
               textTransform: "uppercase",
             }}
           >
-            章节
+            {t("shell.chapters")}
           </Text>
         </If>
         <Each of={CHAPTERS.filter((chapter) => chapterVisible(chapter))} key={(chapter) => chapter.id}>
@@ -193,7 +195,7 @@ function ChapterRail() {
           role="button"
           focusable
           onPress={() => store.openSettings()}
-          accessibilityLabel="打开设置"
+          accessibilityLabel={t("shell.openSettings")}
           hoverStyle={{ backgroundColor: color.hover }}
           focusStyle={booksFocusStyle()}
           style={{
@@ -210,7 +212,7 @@ function ChapterRail() {
         >
           <Icon name="settings" size={16} tint={color.mutedForeground} />
           <If when={!compact()}>
-            <Text style={{ fontSize: typeScale.base, color: color.mutedForeground }}>设置</Text>
+            <Text style={{ fontSize: typeScale.base, color: color.mutedForeground }}>{t("shell.settings")}</Text>
           </If>
         </View>
       </View>
@@ -225,7 +227,7 @@ function BottomBar() {
   return (
     <View
       testID="books-tabbar"
-      accessibilityLabel="章节导航"
+      accessibilityLabel={t("shell.navigation")}
       style={{
         flexDirection: "row",
         alignItems: "stretch",
@@ -246,7 +248,7 @@ function BottomBar() {
               role="button"
               focusable
               onPress={() => store.openChapter(chapter().id)}
-              accessibilityLabel={`打开${chapter().label}`}
+              accessibilityLabel={t("shell.openChapter", { chapter: t(chapter().labelKey) })}
               accessibilityState={{ selected: active() }}
               style={{
                 flex: 1,
@@ -273,7 +275,7 @@ function BottomBar() {
                   numberOfLines: 1,
                 }}
               >
-                {chapter().label}
+                {t(chapter().labelKey)}
               </Text>
             </View>
           );
@@ -294,7 +296,7 @@ function BottomBar() {
         <IconButton
           testID="books-mobile-settings"
           icon="settings"
-          label="打开设置"
+          label={t("shell.openSettings")}
           onPress={() => store.openSettings()}
           style={{ width: BOOK_TOUCH_PX, height: BOOK_TOUCH_PX }}
         />
@@ -390,7 +392,7 @@ export function BackToIndex(props: { label: string; onPress: () => void }) {
         size="sm"
         icon="chevron-left"
         label={props.label}
-        accessibilityLabel={`返回${props.label}`}
+        accessibilityLabel={t("shell.back", { label: props.label })}
         onPress={props.onPress}
         style={touchStyle()}
       />

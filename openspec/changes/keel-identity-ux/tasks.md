@@ -136,15 +136,22 @@
 - [x] 5.3 Settings → 外观: language preference control with immediate
       `setLocale`.
       Evidence: TUI switches English → 中文 and the same page updates.
-- [x] 5.4 Replace touched identity/account/Bot/permission/settings strings with
-      `t(key)`; update `groupDisplayName` and `accountKindLabel`.
+- [x] 5.4 Replace the delivered identity/account/Bot/permission group and
+      Settings → Appearance copy with `t(key)`; update `groupDisplayName`,
+      `accountKindLabel`, capability names, risk/scope/domain labels and
+      relative dates.
+      Evidence: `i18n-english.tui.test.tsx` covers the accounts page, permission
+      groups page, Settings → Appearance and the Bot index/identity page; the
+      dump of those English pages contains Chinese only in fixture data (person
+      and custom-group names), server/audit prose and the global system-bar
+      labels outside this change.
 - [x] 5.5 Dead keys removed; `en.json` no longer contains Chinese except the
       language label "中文". `groupDisplayName` treats localized labels as
-      aliases only for groups the server marks builtin. The remaining hardcoded
-      surfaces are the workspace, board, teams, records, plugins and skills
-      screens (their copy stays Chinese except shared `accountKindLabel` and
-      group display names). The identity/account/Bot/permission dialogs touched
-      by this change are keyed.
+      aliases only for groups the server marks builtin. This change's identity,
+      accounts, Bot index/detail identity+captures, permission groups and
+      Settings appearance surfaces are keyed; workspace, board, teams, records,
+      plugins, skills and the rest of Settings remain the migration path and
+      are not claimed as translated.
 
 ## 6. Tests and evidence
 
@@ -166,18 +173,29 @@
       ./internal/harnessapi`), `nsh check`, targeted `nsh test --target tui`.
       Evidence:
       - `nsh check` exit 0.
-      - `nsh test --target tui src/screens/books/books.tui.test.tsx` 29/29.
+      - `nsh test --target tui src/screens/books/books.tui.test.tsx` 32/32.
       - `nsh test --target tui src/screens/books/bots-teams.tui.test.tsx` 29/29.
+      - `nsh test --target tui src/screens/books/i18n-english.tui.test.tsx` 4/4.
       - `nsh test --target web --filter "新建 Bot 提交中" .../bots-teams.tui.test.tsx`
         1/1 (RichEditor `editable=false` refuses typing while busy).
+      - `nsh test --target web --filter "人设直接写在表单里" .../bots-teams.tui.test.tsx`
+        1/1 (after create the Dialog is closed and the new Bot detail is shown).
+      - `nsh test --target web --filter "新建账号成功" .../books.tui.test.tsx`
+        1/1 (View account closes the Dialog and lands on the account page).
       - `nsh test --target tui src/screens/settings-models.test.tsx` 20/20.
       - `nsh test --target tui src/screens/books/task-panel.tui.test.tsx` 9/9.
       - `nsh test --target tui src/data/identity.test.ts` 10/10.
       - `nsh test --target tui src/data/bots.test.ts` 3/3.
       - `go test -tags sqlite ./internal/store ./internal/access
         ./internal/harnessapi` green.
-- [x] 6.6 Screenshots: not added (no web host run in this worktree). The TUI
-      text evidence above is the recorded visual proof for this branch.
+- [x] 6.6 Screenshots: refreshed the two 390px proof shots from a packaged web
+      build on the fixture transport:
+      `openspec/changes/keel-identity-ux/evidence/screens/id-04-bot-detail-after-create-1440.png`
+      shows the new Bot detail open after creation (the old bug stayed on the
+      index), `.../id-36-group-super-admin-members-390.png` shows the full
+      grant⊆own refusal, and
+      `openspec/changes/archive/2026-12-03-keel-account-api-keys/evidence/screens/ak-09-service-keys-panel-390.png`
+      shows the full disable-impact sentence wrapped instead of clipped.
 
 ## 7. Deliberately deferred / blocked
 
@@ -191,6 +209,12 @@
   place and those files are the migration path).
 - Translating server-generated audit summaries and API error prose.
 - A full rich-text toolbar beyond NSH `RichEditor`'s starter kit.
+- Evidence review fixes: Bot creation closes the Dialog and then navigates
+  after the modal history entry settles, so `/bots/<id>` is not popped back to
+  the index; 查看账号 follows the same order. The sprite create awaits a
+  bots/accounts refresh (fixture has no identity event stream). The 390px
+  member-refusal and disable-impact sentences wrap. English coverage now spans
+  the delivered identity/accounts/Bot/permission/Settings-appearance surfaces.
 - Selected P2s fixed in this branch: fixture duplicate-name-before-write and
   case-insensitive username, distinct botId conflict field, memoized default
   username, Bot-create busy guard with every input/cancel disabled, close and
