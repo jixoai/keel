@@ -253,6 +253,20 @@ func (r *LeaseRegistry) Touch(inv Invocation, accountRef AccountRef, profileRef 
 	return lease.info(), nil
 }
 
+// Live reports whether leaseID is still an active lease after expiring idle
+// and absolute deadlines. Evidence refs are readable only while their producing
+// lease is live.
+func (r *LeaseRegistry) Live(leaseID string) bool {
+	if leaseID == "" {
+		return false
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.expireLocked(r.now())
+	_, ok := r.active[leaseID]
+	return ok
+}
+
 // Release drops a lease. It is idempotent: an unknown or already released id
 // still returns the same released state, never an error. A lease of another
 // binding is policy_denied, so a caller cannot release someone else's profile.
