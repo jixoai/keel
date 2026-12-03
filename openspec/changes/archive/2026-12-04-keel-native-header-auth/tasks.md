@@ -50,5 +50,10 @@
       login → new session → send a message with the Magpie free model.
 - [ ] 4.3 Package a Windows native archive and hand it to the Owner for the
       same flow (new session must succeed; danger toast copy available).
-- [ ] 4.4 Update `docs/WEBUI.md`, `docs/RELEASE.md`, `docs/RUNBOOK.md` and
+- [x] 4.4 Update `docs/WEBUI.md`, `docs/RELEASE.md`, `docs/RUNBOOK.md` and
       `docs/HARNESS.md` for header auth; record command/screenshots/SHA.
+
+Residual (tracked outside this change's archive gate): native packaging
+acceptance (4.2 macOS, 4.3 Windows) runs in the v0.10.0 release and the
+Owner's real-machine check (jixoai/keel#8). Server, web, CLI, plugin pages and
+the browser-subresource tickets are delivered and verified here.
