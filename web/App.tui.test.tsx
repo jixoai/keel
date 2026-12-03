@@ -69,7 +69,7 @@ test("TUI: 逐字预览开关", async () => {
   // The token-level partial switch lives in the settings page's 通用 section
   // (change keel-harness-shell: the sidebar footer carries only the connection
   // badge — the workspace shows no switch). One switch, the store's one fact.
-  await app.press("label:打开设置");
+  await app.press("id:system-bar-settings");
   await app.press("id:settings-section-general");
   await app.waitFor("text:逐字预览 开");
   await app.press("label:切换逐字预览");
@@ -84,7 +84,7 @@ test("TUI: 设置页——模型分区两层结构（默认卡 + provider 卡片
 
   // 工作区入口（窄屏在会话列表头部）→ 独立设置页（工作区不再是当前 shell）。
   await app.press("label:返回会话列表");
-  await app.press("label:打开设置");
+  await app.press("id:system-bar-settings");
   await app.waitFor("text:当前默认模型");
   expect(app.texts()).toContain("部署默认");
   expect(app.texts().join("\n")).toContain("第 3 版");
@@ -402,7 +402,7 @@ test("TUI: MCP app 结果——不挂 iframe，文本兜底与能力提示", asy
 
 test("TUI: 设置页——检查点策略读取、收窄与恢复租户默认", async () => {
   const app = await openApp();
-  await app.press("label:打开设置");
+  await app.press("id:system-bar-settings");
   await app.waitFor("id:settings-section-general");
   await app.press("id:settings-section-checkpoints");
   await app.waitFor("id:settings-checkpoint-section");

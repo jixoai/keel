@@ -170,6 +170,13 @@ function SystemBarActions() {
         onPress={toggleTheme}
       />
       <BarAction
+        testID="system-bar-settings"
+        icon="settings"
+        label="打开设置"
+        terminalLabel="设置"
+        onPress={() => store.openSettings()}
+      />
+      <BarAction
         testID="system-bar-command"
         icon="command"
         label="打开命令面板"
