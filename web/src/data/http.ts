@@ -70,6 +70,7 @@ import type {
   UiCommands,
   WireEvent,
 } from "./contract";
+import { requestCredentials } from "./native-origin";
 import { parseQueueFacts } from "./queue";
 import { parseUpdateStatus, type UpdateStatus } from "./update";
 import { parseCommandCatalog } from "./commands";
@@ -977,7 +978,7 @@ export class KeelHttp implements SettingsApi, BoardApi {
   async request(path: string, init?: RequestInit): Promise<Response> {
     const method = (init?.method ?? "GET").toUpperCase();
     const response = await this.fetchImpl(this.url(path), {
-      credentials: "same-origin",
+      credentials: requestCredentials(this.base),
       ...init,
       headers: this.headersFor(init, method),
     });
@@ -1012,7 +1013,7 @@ export class KeelHttp implements SettingsApi, BoardApi {
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const response = await fetch(this.url("/v1/capabilities"), {
-        credentials: "same-origin",
+        credentials: requestCredentials(this.base),
         signal: controller.signal,
       });
       if (response.ok) return "ok";
@@ -1128,7 +1129,7 @@ export class KeelHttp implements SettingsApi, BoardApi {
       this.url(`/v1/mcp/apps/${encodeURIComponent(appId)}/${action}`),
       {
         method: "POST",
-        credentials: "same-origin",
+        credentials: requestCredentials(this.base),
         headers: this.headersFor({ headers: { "Content-Type": "application/json" } }, "POST"),
         body: JSON.stringify(body),
       },
@@ -2636,7 +2637,7 @@ export class KeelHttp implements SettingsApi, BoardApi {
       try {
         const response = await this.transport()(
           this.url(`/v1/board/events${params.length ? `?${params.join("&")}` : ""}`),
-          { headers, signal: controller.signal, credentials: "same-origin" },
+          { headers, signal: controller.signal, credentials: requestCredentials(this.base) },
         );
         if (!response.ok) {
           if (response.status === 404 || response.status === 403 || response.status === 401) {
@@ -3361,7 +3362,7 @@ export class HttpEventSource implements EventSource {
         // global here silently bypassed it.
         const response = await this.http.transport()(
           this.http.url(`/v1/sessions/${encodeURIComponent(this.sessionId)}/events/stream?${query.toString()}`),
-          { headers, signal: controller.signal, credentials: "same-origin" },
+          { headers, signal: controller.signal, credentials: requestCredentials(this.http.base) },
         );
         if (!response.ok) {
           const message = await readError(response);

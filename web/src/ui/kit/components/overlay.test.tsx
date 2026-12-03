@@ -74,6 +74,17 @@ test("TUI: C4 Empty / Breadcrumb / Toast", async () => {
   await app.waitFor("text:常显提示");
 });
 
+test("TUI: danger Toast 提供复制错误入口", async () => {
+  const app = await open("./harness-overlay.tsx");
+  await app.press("id:add-danger-toast");
+  await app.waitFor("text:新建会话失败");
+  expect(app.shows("label:复制错误")).toBe(true);
+  await app.press("label:复制错误");
+  // The toast stays readable after the copy attempt; the platform's clipboard
+  // answer only changes the button's label.
+  await app.waitFor("text:新建会话失败");
+});
+
 // ---- dialog layout contract ------------------------------------------------
 
 test("TUI: Dialog 短卡片按内容收缩", async () => {
