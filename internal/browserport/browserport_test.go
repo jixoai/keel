@@ -145,6 +145,12 @@ func TestRedactionRemovesCredentialShapes(t *testing.T) {
 		`Authorization: Bearer tok-live-abc123`,
 		`Cookie: sessionid=session-abc123`,
 		`Set-Cookie: sid=abc; HttpOnly`,
+		`<p>Authorization: Basic dXNlcjpwYXNz</p>`,
+		`<p>X-Api-Key: key-4</p>`,
+		`<p>Cookie: sid=abc123</p>`,
+		`<div>Set-Cookie: sid=abc123</div>`,
+		`  X-Api-Key: key-5`,
+		`<input name="otp" value="123456">`,
 		`{"access_token":"json-abc123","refresh_token":"json-def456"}`,
 		`eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.signature-part`,
 		`-----BEGIN RSA PRIVATE KEY-----keymaterial-----END RSA PRIVATE KEY-----`,
@@ -156,6 +162,7 @@ func TestRedactionRemovesCredentialShapes(t *testing.T) {
 	for _, secret := range []string{
 		"hunter2", "csrf-abc123", "tok-live-abc123", "session-abc123",
 		"json-abc123", "json-def456", "eyJhbGciOiJIUzI1NiJ9", "keymaterial",
+		"dXNlcjpwYXNz", "key-4", "abc123", "123456",
 	} {
 		if strings.Contains(out, secret) {
 			t.Fatalf("redacted output still contains %q:\n%s", secret, out)
@@ -213,6 +220,16 @@ func TestRedactURLRemovesSecretsAndUserinfo(t *testing.T) {
 	if !strings.Contains(out, "next=%2Fhome") {
 		t.Fatalf("redaction removed a benign query parameter: %s", out)
 	}
+	// Session-cookie names are credential-shaped in a URL query too.
+	sessionURL, err := RedactURL("https://mock.example/cb?PHPSESSID=php-session-1&sid=sid-value")
+	if err != nil {
+		t.Fatalf("RedactURL session: %v", err)
+	}
+	for _, secret := range []string{"php-session-1", "sid-value"} {
+		if strings.Contains(sessionURL, secret) {
+			t.Fatalf("session URL leaked %q: %s", secret, sessionURL)
+		}
+	}
 	// A non-parseable URL is a redaction failure, never a raw echo.
 	if _, err := RedactURL("https://mock.example/%zz"); err == nil {
 		t.Fatalf("an unparseable URL was accepted")
@@ -266,7 +283,9 @@ func TestJSONCredentialShapesAreRedacted(t *testing.T) {
 	input := `{"accessToken":"opaque-live-token-123","refreshToken":"refresh-456",` +
 		`"access-token":"hyphen-token","cookie":"sid=abc",` +
 		`"authorization":"Basic dXNlcjpwYXNz","x-api-key":"key-789",` +
-		`"clientSecret":"client-secret","idToken":"id-token"}`
+		`"clientSecret":"client-secret","idToken":"id-token",` +
+		`"PHPSESSID":"php-session-1","JSESSIONID":"j-session-2",` +
+		`"sid":"sid-value","otp":"123456","one-time-code":"654321"}`
 	out, err := DefaultRedaction(input)
 	if err != nil {
 		t.Fatalf("DefaultRedaction: %v", err)
@@ -274,6 +293,7 @@ func TestJSONCredentialShapesAreRedacted(t *testing.T) {
 	for _, secret := range []string{
 		"opaque-live-token-123", "refresh-456", "hyphen-token", "sid=abc",
 		"Basic dXNlcjpwYXNz", "key-789", "client-secret", "id-token",
+		"php-session-1", "j-session-2", "sid-value", "123456", "654321",
 	} {
 		if strings.Contains(out, secret) {
 			t.Fatalf("JSON credential %q survived redaction: %s", secret, out)
@@ -297,6 +317,7 @@ func TestCredentialKeyClassification(t *testing.T) {
 		"XSRF-TOKEN", "api_key", "apikey", "session_id", "client_secret",
 		"accessToken", "access-token", "idToken", "clientSecret", "cookie",
 		"set-cookie", "authorization", "Authorization", "x-api-key", "X-Api-Key",
+		"PHPSESSID", "JSESSIONID", "sid", "otp", "one-time-code", "totp",
 	} {
 		if !IsCredentialKey(key) {
 			t.Fatalf("credential key %q is not classified as one", key)

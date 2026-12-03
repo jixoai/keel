@@ -690,7 +690,7 @@ func caseEvidenceHashRedaction(h *harness) {
 		h.t.Fatalf("evidence URL leaked a query credential: %s", opened.Evidence.URL)
 	}
 	// The page's cookie, bearer token and CSRF input value never appear.
-	h.requireNoSecretRefs(opened, "session-abc123", "tok-live-abc123", "csrf-abc123")
+	h.requireNoSecretRefs(opened, "session-abc123", "tok-live-abc123", "csrf-abc123", "dXNlcjpwYXNz", "key-4")
 	if !strings.Contains(opened.Evidence.HTML, browserport.RedactedValue) {
 		h.t.Fatalf("credential-shaped HTML was not redacted: %s", opened.Evidence.HTML)
 	}
@@ -793,9 +793,9 @@ func caseRedactionFailure(h *harness) {
 func caseNoCredentials(h *harness) {
 	opened := h.open(0, browserport.FixtureCredential)
 	read := h.execute(h.withLease(h.request(0, browserport.CommandRead, browserport.Args{}), opened))
-	h.requireNoSecretRefs(read, "session-abc123", "tok-live-abc123", "csrf-abc123", "supers3cret")
+	h.requireNoSecretRefs(read, "session-abc123", "tok-live-abc123", "csrf-abc123", "supers3cret", "dXNlcjpwYXNz", "key-4")
 	closeResult := h.execute(h.withLease(h.request(0, browserport.CommandClose, browserport.Args{}), opened))
-	h.requireNoSecretRefs(closeResult, "session-abc123", "tok-live-abc123", "csrf-abc123", "supers3cret")
+	h.requireNoSecretRefs(closeResult, "session-abc123", "tok-live-abc123", "csrf-abc123", "supers3cret", "dXNlcjpwYXNz", "key-4")
 	// A credential header line is present only in its redacted form; the raw
 	// values are already covered by requireNoSecret above.
 	text := resultText(read)

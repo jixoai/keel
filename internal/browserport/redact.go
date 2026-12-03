@@ -32,6 +32,8 @@ var credentialKeys = map[string]bool{
 	"csrftoken": true, "xsrf": true, "xsrf_token": true, "_csrf": true,
 	"cookie": true, "set-cookie": true, "authorization": true,
 	"proxy-authorization": true, "x-api-key": true,
+	"sid": true, "phpsessid": true, "jsessionid": true, "sessid": true,
+	"otp": true, "totp": true, "one-time-code": true,
 }
 
 // IsCredentialKey reports whether a query/parameter name is credential-shaped.
@@ -46,7 +48,8 @@ func IsCredentialKey(key string) bool {
 	}
 	normalized := strings.NewReplacer("-", "", "_", "", ".", "", " ", "").Replace(lower)
 	switch normalized {
-	case "cookie", "setcookie", "authorization", "proxyauthorization", "xapikey":
+	case "cookie", "setcookie", "authorization", "proxyauthorization", "xapikey",
+		"sid", "phpsessid", "jsessionid", "sessid", "otp", "totp", "onetimecode":
 		return true
 	}
 	return strings.Contains(normalized, "token") || strings.Contains(normalized, "secret") ||
@@ -55,9 +58,10 @@ func IsCredentialKey(key string) bool {
 }
 
 var (
-	// headerLine matches any HTTP-style header line. The key is classified by
-	// IsCredentialKey, so authorization/cookie/api-key spellings share one path.
-	headerLine = regexp.MustCompile(`(?im)^([A-Za-z0-9-]+)(\s*:\s*)([^\r\n]*)`)
+	// headerLine matches an HTTP-style header at a text-node boundary: the
+	// start of a line or immediately after an HTML tag. Group 1 is the boundary
+	// prefix (`>` plus indentation), 2 the key, 3 the separator, 4 the value.
+	headerLine = regexp.MustCompile(`(?im)((?:^|>)[ \t]*)([A-Za-z0-9-]+)(\s*:\s*)([^\r\n<]*)`)
 	// bearerToken matches a bearer credential anywhere in text.
 	bearerToken = regexp.MustCompile(`(?i)(bearer\s+)([A-Za-z0-9._~+/=-]+)`)
 	// jwtToken matches a three-part JWT-shaped value.
@@ -102,10 +106,10 @@ func DefaultRedaction(input string) (string, error) {
 	})
 	out = headerLine.ReplaceAllStringFunc(out, func(match string) string {
 		sub := headerLine.FindStringSubmatch(match)
-		if len(sub) != 4 || !IsCredentialKey(sub[1]) {
+		if len(sub) != 5 || !IsCredentialKey(sub[2]) {
 			return match
 		}
-		return sub[1] + sub[2] + RedactedValue
+		return sub[1] + sub[2] + sub[3] + RedactedValue
 	})
 	out = bearerToken.ReplaceAllString(out, "${1}"+RedactedValue)
 	out = privateKey.ReplaceAllString(out, "[REDACTED PRIVATE KEY]")
@@ -150,8 +154,8 @@ func verifyNoSecrets(input string) error {
 		}
 	}
 	for _, match := range headerLine.FindAllStringSubmatch(input, -1) {
-		if len(match) == 4 && IsCredentialKey(match[1]) &&
-			strings.TrimSpace(match[3]) != "" && match[3] != RedactedValue {
+		if len(match) == 5 && IsCredentialKey(match[2]) &&
+			strings.TrimSpace(match[4]) != "" && match[4] != RedactedValue {
 			return fmt.Errorf("%w: a credential header survived redaction", ErrRedaction)
 		}
 	}
