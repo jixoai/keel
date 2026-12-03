@@ -19,8 +19,15 @@
       Evidence: overlay.test.tsx layout assertions; TUI does not carry an
       explicit card height, so the fill test pins region order + fixed footer and
       the web/native hosts own the definite height.
-- [ ] 1.4 Audit long dialogs and add `maxHeight`/`fill` or nav where needed;
+- [x] 1.4 Audit long dialogs and add `maxHeight`/`fill` or nav where needed;
       remove any nested whole-card Scroll.
+      Evidence: Bot/Team/Group/Account create and picker dialogs no longer nest
+      a bounded ScrollArea; the Dialog body is the only scroll and each dialog
+      carries an explicit `maxHeight` (560/640 at desktop, 520/600 at 390). The
+      provider editor keeps `maxHeight={720}`. The model picker's list keeps its
+      own viewport as a deliberate, commented exception (a picker with a fixed
+      selection summary above it). `web/scripts/ui-form-evidence.mjs` measures
+      the header/footer and left-nav geometry before/after scrolling.
 
 ## 2. Credential input
 
@@ -58,16 +65,20 @@
       icon) without changing existing call sites.
       Evidence: `combobox.tsx` prefix/suffix props; default-prefix and custom
       slot tests pass.
-- [ ] 3.3 Run the full input audit (credential references, MCP headers/env,
+- [x] 3.3 Run the full input audit (credential references, MCP headers/env,
       secrets, search/filter, inline addons) and migrate repeated one-offs to
       `CredentialInput`, `InputGroup` or `Combobox`; leave a comment for each
       intentional exception.
-      Audit (2026-12-02) found P1/P2 migrations still open: issued Bot/account
-      one-time secrets -> InputGroup readonly+copy; accounts regenerate row;
-      provider add-model (done); CredentialField save row (done); nested
-      ScrollArea in Bot/Team/Account create dialogs and board pickers -> Dialog
-      maxHeight; duplicate page/dialog Bot/Team errors. These are listed for the
-      follow-up patch, not claimed done here.
+      Audit (2026-12-02) found P1/P2 migrations still open; all are closed now:
+      issued Bot/account one-time secrets and the account create/reset
+      password+regenerate rows use `InputGroup` readonly+copy/regenerate;
+      provider add-model and `CredentialField` save row were already done;
+      nested ScrollAreas in the Bot/Team/Group/Account create and picker dialogs
+      and the board needs picker are gone (Dialog body scroll + `maxHeight`);
+      the page-level Bot/Team action/save errors stay silent while the overlay
+      that reports them is open, so one failure renders once.
+      Evidence: books 33/33, bots-teams 29/29, `nsh check` exit 0; the two
+      account-key tests read the issued key through the input's value.
 - [x] 3.4 Kit tests for InputGroup addons/focus and Combobox prefix.
 
 ## 4. Gates
@@ -76,8 +87,17 @@
       Evidence (2026-12-03, main after the ChatView merge): `nsh check` exit 0;
       full `nsh test --target tui` 590/590; `nsh package --target web` built
       Keel, 13.9 MB.
-- [ ] 4.2 Visual evidence at 390 px and desktop: provider dialog credential
+- [x] 4.2 Visual evidence at 390 px and desktop: provider dialog credential
       modes, long dialog fixed header/footer, left-nav dialog body scroll.
+      Evidence: `web/scripts/ui-form-evidence.mjs` regenerates
+      `openspec/changes/keel-ui-form-contracts/evidence/index.html` from the
+      packaged build (10 shots / 3 steps, 0 failed checks, 0 errors): S2API
+      credential reference/service-key modes at 1440 and 390, the provider
+      long form with the body scrolled while the header/footer stay fixed, and
+      the kit overlay harness at 1440/390 for the long and left-nav dialogs
+      (0 failed checks; nav/header/footer rectangles unchanged after scrolling).
+      One P2 is recorded: at 390 the settings page's model-fact summary behind
+      the modal overflows to 427px; the dialog card itself does not overflow.
 - [x] 4.3 Independent subagent review; fix P0/P1 before release.
       Review found no P0 and four P1s; all fixed:
       (1) service-key mode no longer saves a hidden reference draft;

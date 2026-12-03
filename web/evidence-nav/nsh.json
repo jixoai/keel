@@ -1,0 +1,11 @@
+{
+  "name": "KeelDialogEvidence",
+  "id": "com.fde2e.keel.evidence.dialog",
+  "version": "0.0.0",
+  "build": 1,
+  "appearance": "dark",
+  "theme": "theme.json",
+  "entry": "entry.tsx",
+  "capabilities": { "application": true },
+  "web": { "base": "/", "host": "./host.js" }
+}
