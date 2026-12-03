@@ -46,11 +46,15 @@ import {
 import { Icon } from "../../ui/icons";
 import { store } from "../../data/store";
 import { can, canAny } from "../../data/permissions";
-import { identityAccess } from "../../data/identity-access";
+// Inline Bot creation writes Account + Role + Profile, so the UI gate must
+// match the server's `bot.create` + document keys. The 新建精灵 entry is the
+// same inline create: it opens the account dialog in fixed sprite mode, which
+// still creates a real Bot and therefore needs `bot.create` too.
+import { canCreateBotIdentity, canCreateSpriteAccount, identityAccess } from "../../data/identity-access";
 import type { AccessFailure } from "../../data/identity-access";
 import { botAccess, type BotChange, type BotOption } from "../../data/bots";
 import { canShareResource, openBotShare, sharedBadgeOf } from "../../data/shares";
-import { capabilityLabel, capabilityOf, scopeLabel, type CapabilityRisk } from "../../data/permission-catalog";
+import { capabilityLabel, scopeLabel, type CapabilityRisk } from "../../data/permission-catalog";
 import type { BotKeyView, BotView, ModelRef, PermissionScope } from "../../data/identity";
 import { displayNameOf, selectionDisplay } from "../../data/wire";
 import {
@@ -106,17 +110,6 @@ const modelOfKey = (key: string): ModelRef | undefined => {
   return { providerId: key.slice(0, slash), modelId: key.slice(slash + 1) };
 };
 
-/** Inline Bot creation writes Account + Role + Profile, so the UI gate must
- * match the server's `bot.create` + document keys. */
-const canCreateBotIdentity = (): boolean =>
-  can("bot.create") && can("account.manage") && can("role.manage") && can("profile.manage");
-
-/** The Bot chapter's 新建精灵 action opens the account dialog, not the inline
- * Bot form: it writes Account + Role + Profile but no Bot, so it must NOT
- * require `bot.create`. */
-const canCreateSpriteAccount = (): boolean =>
-  can("account.manage") && can("role.manage") && can("profile.manage");
-
 const modelLabel = (model: ModelRef | undefined): string => {
   if (!model || (!model.providerId && !model.modelId)) return t("identity.modelKind.unset");
   return `${model.providerId ? `${model.providerId} / ` : ""}${displayNameOf(model.modelId) || model.modelId}`;
@@ -130,7 +123,8 @@ const statusBadge = (bot: BotView) =>
   );
 
 const accountLabel = (accountId: string | undefined): string =>
-  botAccess.accountNameOf(accountId) || (accountId ? "账号名未读取" : "未知账号");
+  botAccess.accountNameOf(accountId) ||
+  (accountId ? t("identity.bots.accountNameUnread") : t("identity.bots.accountUnknown"));
 
 // ---- the page state -------------------------------------------------------
 
@@ -148,7 +142,7 @@ const botSection = signal<BotSection>("capabilities");
 const botShowAll = signal(false);
 const botCapQuery = signal("");
 const botTryOpen = signal(false);
-const botTryText = signal("帮我查一下订单 88213 的物流状态，并拟一条给客户的回复。");
+const botTryText = signal("");
 const botLedgerOpen = signal(false);
 const botConfirmHigh = signal<Record<string, boolean>>({});
 const botArchiveOpen = signal(false);
@@ -169,6 +163,13 @@ const botCreateBusy = signal(false);
 const botKeyCopied = signal(false);
 const lastBotId = signal<string | null>(null);
 
+/** Open the try sheet with a localized example when the field is still empty. */
+const openBotTry = (): void => {
+  botAccess.resetTryRun();
+  if (!botTryText().trim()) botTryText.set(t("identity.bots.try.sampleOrder"));
+  botTryOpen.set(true);
+};
+
 const sectionLabel = (section: BotSection): string => {
   const item = BOT_SECTIONS.find((entry) => entry.id === section);
   return item ? t(item.labelKey as Parameters<typeof t>[0]) : t("identity.bots.section.capabilities");
@@ -183,7 +184,7 @@ export function resetBotsUi(): void {
   botShowAll.set(false);
   botCapQuery.set("");
   botTryOpen.set(false);
-  botTryText.set("帮我查一下订单 88213 的物流状态，并拟一条给客户的回复。");
+  botTryText.set("");
   botLedgerOpen.set(false);
   botConfirmHigh.set({});
   botArchiveOpen.set(false);
@@ -219,7 +220,7 @@ export function BotsChapter() {
         when={allowed()}
         else={
           <View style={{ flex: 1, minHeight: 0, justifyContent: "center" }}>
-            <PagePermission capability="查看 Bot" capabilityKey="bot.read" />
+            <PagePermission capability={capabilityLabel("bot.read")} capabilityKey="bot.read" />
           </View>
         }
       >
@@ -316,7 +317,7 @@ export function BotsIndex() {
               items={[
                 { value: "all", title: t("identity.accounts.status.all") },
                 { value: "active", title: t("identity.bots.status.available") },
-                { value: "archived", title: "已归档" },
+                { value: "archived", title: t("identity.bots.status.archived") },
               ]}
               value={botAccess.botsStatus()}
               onChange={(value) => botAccess.botsStatus.set((value ?? "all") as "all" | "active" | "archived")}
@@ -556,9 +557,9 @@ export function BotPage(props: { botId: string }) {
   const canBind = () => can("bot.bind", { archived: bot()?.archived === true });
   const tryReason = () =>
     bot()?.archived
-      ? "这个 Bot 已归档，不能开始新的会话。"
+      ? t("identity.bots.tryReason.archived")
       : !can("bot.invoke", { archived: false })
-        ? "你需要这个 Bot 的调用权，才能试跑。"
+        ? t("identity.bots.tryReason.missingInvoke")
         : "";
   return (
     <View testID="bot-page" style={{ flex: 1, minHeight: 0, flexDirection: "row" }}>
@@ -608,10 +609,7 @@ export function BotPage(props: { botId: string }) {
                 label={t("identity.bots.action.try")}
                 accessibilityLabel={t("identity.bots.action.tryLabel")}
                 disabled={tryReason() !== ""}
-                onPress={() => {
-                  botAccess.resetTryRun();
-                  botTryOpen.set(true);
-                }}
+                onPress={openBotTry}
                 style={{ width: "100%" }}
               />
               <DropdownMenu
@@ -702,7 +700,7 @@ export function BotPage(props: { botId: string }) {
                 <StateNote tone="danger" icon="alert" text={botAccess.botSaveError() ?? ""} testID="bot-save-error" />
               </If>
               <If when={bot()?.archived === true}>
-                <StateNote tone="warning" icon="lock" text="这个 Bot 已归档：不能开始新会话或签发密钥；历史会话仍然可读。" />
+                <StateNote tone="warning" icon="lock" text={t("identity.bots.archivedNote")} />
               </If>
               <BandHead
                 testID="bot-band-head"
@@ -828,10 +826,7 @@ function BotMobileBar(props: { canManage: boolean; tryReason: string }) {
             label={t("identity.bots.action.try")}
             accessibilityLabel={t("identity.bots.action.tryLabel")}
             disabled={props.tryReason !== ""}
-            onPress={() => {
-              botAccess.resetTryRun();
-              botTryOpen.set(true);
-            }}
+            onPress={openBotTry}
             style={{ flex: 1, height: 44 }}
           />
         }
@@ -843,17 +838,14 @@ function BotMobileBar(props: { canManage: boolean; tryReason: string }) {
           label={t("identity.bots.action.try")}
           accessibilityLabel={t("identity.bots.action.tryLabel")}
           disabled={props.tryReason !== ""}
-          onPress={() => {
-            botAccess.resetTryRun();
-            botTryOpen.set(true);
-          }}
+          onPress={openBotTry}
           style={{ flex: 1, height: 44 }}
         />
         <Button
           size="lg"
           icon="check"
-          label="检查并登记"
-          accessibilityLabel="检查并登记"
+          label={t("identity.bots.action.register")}
+          accessibilityLabel={t("identity.bots.action.register")}
           disabled={!props.canManage}
           onPress={() => {
             botConfirmHigh.set({});
@@ -910,7 +902,7 @@ function BotIdentitySection() {
           testID="bot-rebind"
           variant="outline"
           label={t("identity.bots.action.rebind")}
-          accessibilityLabel="改绑身份档案"
+          accessibilityLabel={t("identity.bots.action.rebind")}
           disabled={!canBind() || !canManage()}
           onPress={() => {
             botRebindAccount.set(bot()?.accountId ?? "");
@@ -924,7 +916,7 @@ function BotIdentitySection() {
           variant="outline"
           icon="trash"
           label={t("identity.bots.action.archive")}
-          accessibilityLabel="归档 Bot"
+          accessibilityLabel={t("identity.bots.action.archive")}
           disabled={!canManage() || bot()?.archived === true}
           onPress={() => botArchiveOpen.set(true)}
           style={touchStyle()}
@@ -959,7 +951,12 @@ function BotWorkSection() {
         disabled: model.enabled === false,
       }));
     if (current && !rows.some((row) => row.value === current)) {
-      rows.unshift({ value: current, title: `${modelLabel(draft()?.defaultModel)}（当前）`, group: "当前", disabled: false });
+      rows.unshift({
+        value: current,
+        title: t("identity.bots.work.currentModel", { model: modelLabel(draft()?.defaultModel) }),
+        group: t("identity.bots.work.currentGroup"),
+        disabled: false,
+      });
     }
     return rows;
   };
@@ -980,7 +977,7 @@ function BotWorkSection() {
           height={fieldHeightProp()}
         />
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-          模型类型决定它能处理文字、图像、实时语音或做判断；改变后请确认默认模型仍然可用。
+          {t("identity.bots.work.kindHint")}
         </Text>
       </View>
       <View style={{ flexDirection: "column", gap: space.xs }}>
@@ -992,7 +989,7 @@ function BotWorkSection() {
           value={modelKeyOf(draft()?.defaultModel)}
           disabled={!canManage() || modelItems().length === 0}
           searchable
-          searchPlaceholder="搜索模型"
+          searchPlaceholder={t("identity.bots.work.searchModel")}
           onChange={(value) => {
             const model = value ? modelOfKey(value) : undefined;
             if (model) botAccess.setBotDefaultModel(model);
@@ -1001,12 +998,12 @@ function BotWorkSection() {
           height={fieldHeightProp()}
         />
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-          运行时可以由调用参数覆盖；每次会话会记录实际使用的模型。{" "}
-          <If when={modelItems().length === 0}>模型目录还没有读到，先去「设置 → 模型接入」检查。</If>
+          {t("identity.bots.work.modelHint")}{" "}
+          <If when={modelItems().length === 0}>{t("identity.bots.work.catalogMissing")}</If>
         </Text>
       </View>
       <View style={{ flexDirection: "column", gap: space.xs }}>
-        <Text style={{ fontSize: typeScale.sm, fontWeight: weight.medium, color: color.foreground }}>工作说明</Text>
+        <Text style={{ fontSize: typeScale.sm, fontWeight: weight.medium, color: color.foreground }}>{t("identity.bots.work.instruction")}</Text>
         <Textarea
           testID="bot-instruction"
           value={draft()?.instruction ?? ""}
@@ -1014,18 +1011,18 @@ function BotWorkSection() {
           rows={6}
           maxLength={4000}
           disabled={!canManage()}
-          placeholder="写它怎么做事、语气、边界；不授予任何能力。"
-          accessibilityLabel="工作说明"
+          placeholder={t("identity.bots.work.instructionPlaceholder")}
+          accessibilityLabel={t("identity.bots.work.instruction")}
         />
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-          {draft()?.instruction.length ?? 0} / 4000 · 工作说明只影响语气与做法，不产生能力。
+          {t("identity.bots.work.instructionCount", { count: draft()?.instruction.length ?? 0 })}
         </Text>
       </View>
       <View style={{ flexDirection: "column", gap: space.xs }}>
-        <Text style={{ fontSize: typeScale.sm, fontWeight: weight.medium, color: color.foreground }}>工具</Text>
+        <Text style={{ fontSize: typeScale.sm, fontWeight: weight.medium, color: color.foreground }}>{t("identity.bots.work.tools")}</Text>
         <If
           when={(bot()?.harness.tools.length ?? 0) > 0}
-          else={<Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>这个 Bot 没有固定工具白名单；它能用的工具由部署的注册表决定。</Text>}
+          else={<Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.bots.work.noTools")}</Text>}
         >
           <View style={{ flexDirection: "row", gap: space.xs, flexWrap: "wrap" }}>
             <Each of={bot()?.harness.tools ?? []} key={(tool) => tool}>
@@ -1034,11 +1031,11 @@ function BotWorkSection() {
           </View>
         </If>
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-          工具目录还没有从服务端返回；这里只显示 Bot 自己保存的工具白名单，不猜测可用性。
+          {t("identity.bots.work.toolsNote")}
         </Text>
       </View>
       <If when={!canManage()}>
-        <StateNote tone="warning" icon="lock" text="你可以查看，但不能修改：需要这个 Bot 的「管理 Bot」能力。" />
+        <StateNote tone="warning" icon="lock" text={t("identity.bots.work.readonly")} />
       </If>
     </View>
   );
@@ -1256,13 +1253,14 @@ function BotCapabilityRowsPhone(props: { rows: BotOption[]; canManage: boolean }
             </View>
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" }}>
               <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-                账号范围 <Text style={{ color: color.foreground }}>{accountScopeText(row())}</Text>
+                {t("identity.bots.capabilities.column.accountScope")}{" "}
+                <Text style={{ color: color.foreground }}>{accountScopeText(row())}</Text>
               </Text>
-              <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>有效能力</Text>
+              <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.bots.capabilities.column.effective")}</Text>
               {effectiveBadge(row())}
             </View>
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-              <Text style={{ width: 64, fontSize: typeScale.sm, color: color.mutedForeground }}>Bot 授权</Text>
+              <Text style={{ width: 64, fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.bots.capabilities.column.botGrant")}</Text>
               <View style={{ flex: 1 }}>
                 <If when={props.canManage} else={<Badge variant="outline" label={row().allowed ? t("identity.bots.grant.allow") : t("identity.bots.grant.narrow")} />}>
                   <Select
@@ -1292,7 +1290,7 @@ function BotChanges() {
   return (
     <If when={changes().length > 0}>
       <View testID="bot-changes" style={{ flexDirection: "column", gap: space.sm, maxWidth: 820 }}>
-        <BandHead num="—" title="本次变更" right={<Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>登记前可核对</Text>} />
+        <BandHead num="—" title={t("identity.bots.changes.title")} right={<Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.bots.changes.subtitle")}</Text>} />
         <Each of={changes()} key={(change) => `${change.field}-${change.key ?? ""}`}>
           {(change) => (
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 36, borderTopWidth: 1, borderTopColor: color.border }}>
@@ -1306,13 +1304,13 @@ function BotChanges() {
                 {change().from} → <Text style={{ color: color.foreground }}>{change().to}</Text>
               </Text>
               <If when={change().highRisk}>
-                <Badge variant="destructive" label="高危" />
+                <Badge variant="destructive" label={t("identity.bots.changes.highRisk")} />
               </If>
             </View>
           )}
         </Each>
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-          影响下一次会话；正在运行的会话不会被改写。登记后会写入记录 05。
+          {t("identity.bots.changes.note")}
         </Text>
       </View>
     </If>
@@ -1339,23 +1337,23 @@ function BotSignoff() {
     >
       <View style={{ flexDirection: "column", minWidth: 0 }}>
         <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>
-          本次登记人：{me()?.displayName || me()?.username || "你的账号"}
+          {t("identity.bots.signoff.actor", { name: me()?.displayName || me()?.username || t("identity.bots.signoff.accountFallback") })}
         </Text>
-        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>登记后写入记录 05 · 影响下一次会话</Text>
+        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.bots.signoff.note")}</Text>
       </View>
       <If when={dirty()}>
-        <Badge variant="warning" label={`${changes().length} 项未保存`} />
+        <Badge variant="warning" label={t("identity.bots.signoff.unsaved", { count: changes().length })} />
       </If>
       <If when={high().length > 0}>
-        <Badge variant="destructive" label={`${high().length} 项高危 · 需确认`} />
+        <Badge variant="destructive" label={t("identity.bots.signoff.highRisk", { count: high().length })} />
       </If>
       <View style={{ marginLeft: "auto", flexDirection: "row", alignItems: "center", gap: space.sm }}>
         <Button
           testID="bot-discard"
           variant="ghost"
           size="sm"
-          label="放弃"
-          accessibilityLabel="放弃修改"
+          label={t("identity.bots.action.discard")}
+          accessibilityLabel={t("identity.bots.action.discardLabel")}
           disabled={!dirty()}
           onPress={() => botAccess.discardBotDraft()}
           style={touchStyle()}
@@ -1364,8 +1362,8 @@ function BotSignoff() {
           testID="bot-save"
           size="field"
           icon="check"
-          label="检查并登记"
-          accessibilityLabel="检查并登记"
+          label={t("identity.bots.action.register")}
+          accessibilityLabel={t("identity.bots.action.register")}
           disabled={!dirty() || !can("bot.manage", { archived: false })}
           onPress={() => {
             botConfirmHigh.set({});
@@ -1397,20 +1395,20 @@ function BotKeysSection(props: { botId: string }) {
           <StateNote
             tone="warning"
             icon="lock"
-            text="密钥需要这个 Bot 的「管理 Bot」能力才能读取与签发；「绑定 Bot 密钥」用于改绑身份档案。"
+            text={t("identity.bots.keys.readonly")}
           />
         }
       >
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" }}>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-            {active().length} 把有效密钥 · {revoked().length} 把已吊销
+            {t("identity.bots.keys.counts", { active: active().length, revoked: revoked().length })}
           </Text>
           <Button
             testID="bot-key-issue"
             size={isMobile() ? "lg" : "sm"}
             icon="key"
-            label="签发密钥"
-            accessibilityLabel="签发密钥"
+            label={t("identity.bots.keys.issue")}
+            accessibilityLabel={t("identity.bots.keys.issue")}
             disabled={bot()?.archived === true}
             onPress={() => {
               botIssueLabel.set("");
@@ -1420,11 +1418,11 @@ function BotKeysSection(props: { botId: string }) {
           />
         </View>
         <Text style={{ fontSize: typeScale.sm, lineHeight: Math.round(typeScale.sm * lineHeight.normal), color: color.mutedForeground }}>
-          密钥用于触发器或 Webhook 以这个 Bot 的身份行动。明文只显示一次，关闭后不能回读；吊销立即生效。
+          {t("identity.bots.keys.note")}
         </Text>
         <If when={botAccess.botKeysError() !== null}>
           <If when={botAccess.botKeysError()?.status === 403} else={<PageError
-            title="没能读到密钥"
+            title={t("identity.bots.keys.error")}
             message={botAccess.botKeysError()?.message ?? ""}
             requestId={botAccess.botKeysError()?.requestId}
             onRetry={() => void botAccess.loadBotKeys(props.botId)}
@@ -1432,7 +1430,7 @@ function BotKeysSection(props: { botId: string }) {
             testID="bot-keys-error"
           />}>
             <PagePermission
-              capability={capabilityOf(botAccess.botKeysError()?.requiredKey ?? "bot.manage").displayName}
+              capability={capabilityLabel(botAccess.botKeysError()?.requiredKey ?? "bot.manage")}
               capabilityKey={botAccess.botKeysError()?.requiredKey ?? "bot.manage"}
             />
           </If>
@@ -1443,9 +1441,9 @@ function BotKeysSection(props: { botId: string }) {
         <If when={botAccess.botKeysLoaded() && botAccess.botKeysError() === null && keys().length === 0}>
           <PageEmpty
             icon="key"
-            title="还没有密钥"
-            description="触发器或 Webhook 需要一把密钥，才能以这个 Bot 的身份行动。"
-            primaryLabel="签发密钥"
+            title={t("identity.bots.keys.emptyTitle")}
+            description={t("identity.bots.keys.emptyBody")}
+            primaryLabel={t("identity.bots.keys.issue")}
             onPrimary={() => {
               botIssueLabel.set("");
               botIssueOpen.set(true);
@@ -1482,27 +1480,27 @@ function BotKeyRow(props: { keyView: BotKeyView; botId: string }) {
       <Icon name="key" size={14} tint={color.mutedForeground} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={{ fontSize: typeScale.base, color: color.foreground, numberOfLines: 1, textOverflow: "ellipsis" }}>
-          {props.keyView.label || "未命名密钥"}
+          {props.keyView.label || t("identity.bots.keys.unnamed")}
         </Text>
         <Text style={{ fontFamily: font.mono, fontSize: typeScale.key, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
-          {props.keyView.prefix}… · 最近使用 {formatWhen(props.keyView.lastUsedAt)}
+          {props.keyView.prefix}… · {t("identity.bots.keys.lastUsed", { when: formatWhen(props.keyView.lastUsedAt) })}
         </Text>
       </View>
       <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-        创建 {formatWhen(props.keyView.createdAt)}
+        {t("identity.bots.keys.created", { when: formatWhen(props.keyView.createdAt) })}
       </Text>
       <If when={revoked()} else={
         <Button
           testID={`bot-key-revoke-${props.keyView.keyId}`}
           variant="ghost"
           size="sm"
-          label="吊销"
-          accessibilityLabel={`吊销密钥 ${props.keyView.label}`}
+          label={t("identity.bots.keys.revoke")}
+          accessibilityLabel={t("identity.bots.keys.revokeLabel", { label: props.keyView.label })}
           onPress={() => botRevoke.set({ keyId: props.keyView.keyId, label: props.keyView.label })}
           style={touchStyle()}
         />
       }>
-        <Badge variant="secondary" label="已吊销" />
+        <Badge variant="secondary" label={t("identity.bots.keys.revoked")} />
       </If>
     </View>
   );
@@ -1515,18 +1513,18 @@ function BotSessionsSection() {
     <View testID="bot-sessions" style={{ flexDirection: "column", gap: space.md, maxWidth: 720 }}>
       <PageUnavailable
         icon="message"
-        title="Bot 的最近会话将在下一版本上线"
-        description="现在可以在工作区按 Bot 名称找到会话；等会话索引接口接入后，这里会列出这个 Bot 最近的会话、状态与用量。"
+        title={t("identity.bots.sessions.title")}
+        description={t("identity.bots.sessions.description")}
         testID="bot-sessions-unavailable"
       >
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, textAlign: "center" }}>
-          技术详情：需要 GET /v1/sessions?botId={"{botId}"} 才能按 Bot 过滤会话。
+          {t("identity.bots.sessions.tech")}
         </Text>
       </PageUnavailable>
       <Button
         variant="outline"
-        label="去工作区"
-        accessibilityLabel="去工作区"
+        label={t("identity.bots.sessions.openWorkspace")}
+        accessibilityLabel={t("identity.bots.sessions.openWorkspace")}
         onPress={() => store.openChapter("workspace")}
         style={touchStyle()}
       />
@@ -1563,18 +1561,18 @@ function BotTrySheet() {
       testID="bot-try-sheet"
       open={botTryOpen()}
       side="right"
-      title={bot() ? `试跑 ${bot()!.name}` : "试跑"}
-      description="用一句话看看它会怎么做。试跑会创建一个真实会话。"
+      title={bot() ? t("identity.bots.try.title", { name: bot()!.name }) : t("identity.bots.try.titleBare")}
+      description={t("identity.bots.try.description")}
       onOpenChange={(event) => {
         if (!event.open) close();
       }}
       footer={
         <>
-          <Button variant="outline" label="关闭" accessibilityLabel="关闭试跑" onPress={close} style={touchStyle()} />
+          <Button variant="outline" label={t("common.close")} accessibilityLabel={t("identity.bots.try.closeLabel")} onPress={close} style={touchStyle()} />
           <Button
             testID="bot-try-run"
-            label={phase() === "running" ? "正在开始…" : "开始试跑"}
-            accessibilityLabel="开始试跑"
+            label={phase() === "running" ? t("identity.bots.try.starting") : t("identity.bots.try.start")}
+            accessibilityLabel={t("identity.bots.try.start")}
             loading={phase() === "running"}
             disabled={botTryText().trim() === "" || phase() === "running"}
             onPress={() => void botAccess.tryRun(bot()?.botId ?? "", botTryText())}
@@ -1590,41 +1588,41 @@ function BotTrySheet() {
             value={botTryText()}
             onChange={botTryText.set}
             rows={4}
-            placeholder="说一句话，看看它会怎么做。"
-            accessibilityLabel="试跑任务"
+            placeholder={t("identity.bots.try.placeholder")}
+            accessibilityLabel={t("identity.bots.try.inputLabel")}
           />
           <View style={{ flexDirection: "row", gap: space.xs, flexWrap: "wrap" }}>
             <Button
               variant="ghost"
               size="sm"
-              label="查订单物流"
-              accessibilityLabel="填入查订单物流"
-              onPress={() => botTryText.set("帮我查一下订单 88213 的物流状态，并拟一条给客户的回复。")}
+              label={t("identity.bots.try.sampleOrderLabel")}
+              accessibilityLabel={t("identity.bots.try.sampleOrderFill")}
+              onPress={() => botTryText.set(t("identity.bots.try.sampleOrder"))}
             />
             <Button
               variant="ghost"
               size="sm"
-              label="总结退款原因"
-              accessibilityLabel="填入总结退款原因"
-              onPress={() => botTryText.set("把本周退款原因按渠道拆开，找出异常升高的两类。")}
+              label={t("identity.bots.try.sampleRefundLabel")}
+              accessibilityLabel={t("identity.bots.try.sampleRefundFill")}
+              onPress={() => botTryText.set(t("identity.bots.try.sampleRefund"))}
             />
           </View>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, lineHeight: Math.round(typeScale.sm * lineHeight.normal) }}>
-            试跑通过 POST /v1/bots/{bot()?.botId || "{id}"}/invoke 开始一轮。页面只显示调用回执；回答在工作区里流式显示。
+            {t("identity.bots.try.receipt", { id: bot()?.botId || "{id}" })}
           </Text>
           <If when={phase() === "done" && botAccess.tryRunResult() !== null}>
-            <StateNote tone="success" icon="check" text="这一轮已经创建了会话。" testID="bot-try-success">
+            <StateNote tone="success" icon="check" text={t("identity.bots.try.success")} testID="bot-try-success">
               <Text style={{ fontFamily: font.mono, fontSize: typeScale.key, color: color.mutedForeground }}>
-                会话 {botAccess.tryRunResult()?.sessionId}
-                {botAccess.tryRunResult()?.deduped ? " · 已去重" : ""}
+                {t("identity.bots.try.session", { id: botAccess.tryRunResult()?.sessionId ?? "" })}
+                {botAccess.tryRunResult()?.deduped ? t("identity.bots.try.deduped") : ""}
               </Text>
               <View style={{ flexDirection: "row", gap: space.sm, paddingTop: space.xs, flexWrap: "wrap" }}>
                 <Button
                   testID="bot-try-open"
                   size="sm"
                   icon="external"
-                  label="打开会话"
-                  accessibilityLabel="打开试跑会话"
+                  label={t("identity.bots.try.open")}
+                  accessibilityLabel={t("identity.bots.try.openLabel")}
                   onPress={() => {
                     const sessionId = botAccess.tryRunResult()?.sessionId;
                     if (!sessionId) return;
@@ -1636,8 +1634,8 @@ function BotTrySheet() {
                 <Button
                   variant="outline"
                   size="sm"
-                  label="再试一次"
-                  accessibilityLabel="再试一次"
+                  label={t("identity.bots.try.again")}
+                  accessibilityLabel={t("identity.bots.try.again")}
                   onPress={() => botAccess.resetTryRun()}
                 />
               </View>
@@ -1759,18 +1757,18 @@ function BotIssueDialog() {
     <Dialog
       testID="bot-issue-dialog"
       open={botIssueOpen()}
-      title="签发一把新密钥"
-      description="明文只显示一次。它只能以这个 Bot 的身份行动。"
+      title={t("identity.bots.keys.issueTitle")}
+      description={t("identity.bots.keys.issueDescription")}
       onOpenChange={(event) => {
         if (!event.open) botIssueOpen.set(false);
       }}
       footer={
         <>
-          <Button variant="outline" label="取消" accessibilityLabel="取消签发" onPress={() => botIssueOpen.set(false)} style={touchStyle()} />
+          <Button variant="outline" label={t("common.cancel")} accessibilityLabel={t("common.cancel")} onPress={() => botIssueOpen.set(false)} style={touchStyle()} />
           <Button
             testID="bot-issue-confirm"
-            label={botAccess.keyBusy() === "issue" ? "生成中…" : "签发"}
-            accessibilityLabel="签发密钥"
+            label={botAccess.keyBusy() === "issue" ? t("identity.bots.keys.issueBusy") : t("identity.bots.keys.issueSubmit")}
+            accessibilityLabel={t("identity.bots.keys.issue")}
             loading={botAccess.keyBusy() === "issue"}
             onPress={() => {
               void botAccess.issueBotKey(botAccess.botDetail()?.botId ?? "", botIssueLabel()).then((ok) => {
@@ -1783,13 +1781,13 @@ function BotIssueDialog() {
       }
     >
       <View style={{ flexDirection: "column", gap: space.sm }}>
-        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>标签（例如：生产 Webhook）</Text>
+        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.bots.keys.issueLabel")}</Text>
         <Input
           testID="bot-issue-label"
           value={botIssueLabel()}
           onChange={botIssueLabel.set}
-          placeholder="生产 Webhook"
-          accessibilityLabel="密钥标签"
+          placeholder={t("identity.bots.keys.issueLabelPlaceholder")}
+          accessibilityLabel={t("identity.bots.keys.issueLabelA11y")}
           size="field"
           height={fieldHeightProp()}
         />
@@ -1808,8 +1806,8 @@ function IssuedKeyDialog() {
     <Dialog
       testID="bot-issued-dialog"
       open={issued() !== null}
-      title="密钥已签发"
-      description="复制它并保存好。关闭后不能回读。"
+      title={t("identity.bots.keys.issuedTitle")}
+      description={t("identity.bots.keys.issuedDescription")}
       onOpenChange={(event) => {
         if (!event.open) {
           botAccess.closeIssuedKey();
@@ -1819,8 +1817,8 @@ function IssuedKeyDialog() {
       footer={
         <Button
           testID="bot-issued-done"
-          label="我已保存"
-          accessibilityLabel="我已保存密钥"
+          label={t("identity.bots.keys.issuedSaved")}
+          accessibilityLabel={t("identity.bots.keys.issuedSavedLabel")}
           onPress={() => {
             botAccess.closeIssuedKey();
             botKeyCopied.set(false);
@@ -1831,7 +1829,10 @@ function IssuedKeyDialog() {
     >
       <View style={{ flexDirection: "column", gap: space.md }}>
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-          {issued()?.key.label || "未命名密钥"} · 前缀 {issued()?.key.prefix}
+          {t("identity.bots.keys.issuedMeta", {
+            label: issued()?.key.label || t("identity.bots.keys.unnamed"),
+            prefix: issued()?.key.prefix ?? "",
+          })}
         </Text>
         <View
           style={{
@@ -1852,14 +1853,14 @@ function IssuedKeyDialog() {
             variant="outline"
             size="sm"
             icon="copy"
-            label="复制密钥"
-            accessibilityLabel="复制密钥"
+            label={t("identity.bots.keys.copy")}
+            accessibilityLabel={t("identity.bots.keys.copy")}
             onPress={() => {
               void copyText(issued()?.plaintext ?? "").then((ok) => botKeyCopied.set(ok));
             }}
           />
           <If when={copied()}>
-            <Text style={{ fontSize: typeScale.sm, color: color.success }}>已复制</Text>
+            <Text style={{ fontSize: typeScale.sm, color: color.success }}>{t("identity.bots.keys.copied")}</Text>
           </If>
         </View>
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{issued()?.notice}</Text>
@@ -1874,10 +1875,10 @@ function BotRevokeDialog() {
     <AlertDialog
       testID="bot-revoke-dialog"
       open={target() !== null}
-      title="吊销这把密钥？"
-      description={`使用「${target()?.label || "未命名密钥"}」的触发器或 Webhook 会在下一次调用时立即失败。`}
-      confirmLabel="吊销"
-      cancelLabel="取消"
+      title={t("identity.bots.keys.revokeTitle")}
+      description={t("identity.bots.keys.revokeDescription", { label: target()?.label || t("identity.bots.keys.unnamed") })}
+      confirmLabel={t("identity.bots.keys.revoke")}
+      cancelLabel={t("common.cancel")}
       destructive
       onConfirm={() => {
         const current = target();
@@ -2044,7 +2045,7 @@ const botCreateErrorText = (failure: AccessFailure | null): string => {
     const key = failure.requiredKey;
     if (key) {
       return t("identity.bot.create.missingCapability", {
-        capability: capabilityOf(key).displayName,
+        capability: capabilityLabel(key),
         key,
       });
     }

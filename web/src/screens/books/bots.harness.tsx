@@ -191,6 +191,12 @@ const identityOnlyKeys = (): Record<string, PermissionScope> => ({
   "role.manage": "tenant",
   "profile.manage": "tenant",
 });
+/** Identity document keys plus `bot.create`: exactly the server's inline Bot
+ * create gate, and the predicate the sprite entry must use. */
+const identityBotCreateKeys = (): Record<string, PermissionScope> => ({
+  ...identityOnlyKeys(),
+  "bot.create": "tenant",
+});
 setEffectivePermissions(
   scenario() === "bot-permission"
     ? { "session.read": "team" }
@@ -202,7 +208,9 @@ setEffectivePermissions(
           ? operatorKeys()
           : scenario() === "identity-only"
             ? identityOnlyKeys()
-            : ALL_KEYS,
+            : scenario() === "identity-bot-create"
+              ? identityBotCreateKeys()
+              : ALL_KEYS,
   false,
 );
 if (chapter() === "teams") store.openChapter("teams");

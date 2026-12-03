@@ -46,6 +46,7 @@ import { store } from "../../data/store";
 import { can } from "../../data/permissions";
 import { botAccess } from "../../data/bots";
 import {
+  canCreateSpriteAccount,
   canGrantGroupMembership,
   canGrantMembership,
   canManageAccounts,
@@ -53,7 +54,7 @@ import {
   canResetCredentials,
   identityAccess,
 } from "../../data/identity-access";
-import { CAPABILITIES, capabilityOf, groupCapabilities, scopeLabel } from "../../data/permission-catalog";
+import { CAPABILITIES, capabilityLabel, groupCapabilities, scopeLabel } from "../../data/permission-catalog";
 import {
   groupDisplayName,
   isSuperAdminGroup,
@@ -225,7 +226,7 @@ export function AccountsIndex() {
               }
             >
               <PagePermission
-                capability={capabilityOf(identityAccess.accountsError()?.requiredKey ?? "account.read").displayName}
+                capability={capabilityLabel(identityAccess.accountsError()?.requiredKey ?? "account.read")}
                 capabilityKey={identityAccess.accountsError()?.requiredKey ?? "account.read"}
               />
             </If>
@@ -408,7 +409,7 @@ export function AccountsPage() {
         <If when={!identityAccess.accountsLoading() && identityAccess.accountsError() !== null}>
           <If when={identityAccess.accountsError()?.status === 403}>
             <PagePermission
-              capability={capabilityOf(identityAccess.accountsError()?.requiredKey ?? "account.read").displayName}
+              capability={capabilityLabel(identityAccess.accountsError()?.requiredKey ?? "account.read")}
               capabilityKey={identityAccess.accountsError()?.requiredKey ?? "account.read"}
             />
           </If>
@@ -650,7 +651,7 @@ export function AccountPage(props: { accountId: string; showBack: boolean }) {
         <If when={identityAccess.accountDetailError() !== null}>
           <If when={identityAccess.accountDetailError()?.status === 403}>
             <PagePermission
-              capability={capabilityOf(identityAccess.accountDetailError()?.requiredKey ?? "account.read").displayName}
+              capability={capabilityLabel(identityAccess.accountDetailError()?.requiredKey ?? "account.read")}
               capabilityKey={identityAccess.accountDetailError()?.requiredKey ?? "account.read"}
             />
           </If>
@@ -1032,7 +1033,7 @@ function CapabilityDomains(props: {
                 >
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={{ fontSize: typeScale.base, color: color.foreground, numberOfLines: 1, textOverflow: "ellipsis" }}>
-                      {item().displayName}
+                      {capabilityLabel(item().key)}
                     </Text>
                     <Text style={{ fontFamily: font.mono, fontSize: typeScale.key, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
                       {item().key}
@@ -1322,7 +1323,7 @@ function AccountKeysPanel(props: { accountId: string; name: string; disabled: bo
             testID="account-keys-error"
           />}>
             <PagePermission
-              capability={capabilityOf(identityAccess.accountKeysError()?.requiredKey ?? "account.manage").displayName}
+              capability={capabilityLabel(identityAccess.accountKeysError()?.requiredKey ?? "account.manage")}
               capabilityKey={identityAccess.accountKeysError()?.requiredKey ?? "account.manage"}
             />
           </If>
@@ -1535,9 +1536,10 @@ function AccountKeyRevokeDialog() {
 
 type AccountKind = "human" | "bot" | "service";
 
-/** A 精灵's profile is a Role + Profile write, so the form needs both document
- * capabilities; the Bot create dialog's atomic inline endpoint does not. */
-const canStoreSpriteProfile = (): boolean => can("role.manage") && can("profile.manage");
+/** A 精灵 is a real Bot plus its account: the tab uses the same four-key
+ * predicate as the Bot chapter's inline create (`bot.create` + account/role/
+ * profile document keys). */
+const canStoreSpriteProfile = canCreateSpriteAccount;
 
 /** A 精灵 is a real Bot plus its account. The fixture has no identity event
  * stream, so a create must refresh both projections itself or the Bot index

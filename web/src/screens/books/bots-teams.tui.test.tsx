@@ -631,7 +631,7 @@ test("TUI: 员工 / 团队详情五态——错误带请求编号与重试", asy
   expect(team.texts()).toContain("请求编号 k-test-1");
 });
 
-test("TUI: 内联 Bot 创建四键门控；新建精灵只需账号/人设/档案三键", async () => {
+test("TUI: 内联 Bot 创建四键门控；新建精灵同样需要 bot.create", async () => {
   const noProfile = await harness(1440, { scenario: "no-profile-manage", chapter: "bots" });
   await noProfile.waitFor("id:bots-head");
   expect(noProfile.shows("id:bots-create")).toBe(false);
@@ -644,13 +644,21 @@ test("TUI: 内联 Bot 创建四键门控；新建精灵只需账号/人设/档�
   expect(operator.shows("id:bots-create")).toBe(false);
   expect(operator.shows("id:bots-create-sprite")).toBe(false);
 
-  // 新建精灵账号 opens the account dialog and writes no Bot: account.manage +
-  // role.manage + profile.manage are enough, bot.create is not required.
+  // 新建精灵账号 opens the same account dialog in fixed sprite mode, but a
+  // 精灵 is a real Bot: the submit path calls POST /v1/bots, which requires
+  // bot.create first. Identity-only (no bot.create) cannot start it.
   const identityOnly = await harness(1440, { scenario: "identity-only", chapter: "bots" });
   await identityOnly.waitFor("id:bots-head");
   expect(identityOnly.shows("id:bots-create")).toBe(false);
-  expect(identityOnly.shows("id:bots-create-sprite")).toBe(true);
-  await identityOnly.press("id:bots-create-sprite");
-  await identityOnly.waitFor("id:account-create-dialog");
-  expect(identityOnly.texts().join("\n")).toContain("从 Bot 页打开：类型固定为精灵。");
+  expect(identityOnly.shows("id:bots-create-sprite")).toBe(false);
+
+  // Adding bot.create completes the server's inline-create gate, so the sprite
+  // entry appears and opens the fixed-type dialog.
+  const spriteCreator = await harness(1440, { scenario: "identity-bot-create", chapter: "bots" });
+  await spriteCreator.waitFor("id:bots-head");
+  expect(spriteCreator.shows("id:bots-create")).toBe(true);
+  expect(spriteCreator.shows("id:bots-create-sprite")).toBe(true);
+  await spriteCreator.press("id:bots-create-sprite");
+  await spriteCreator.waitFor("id:account-create-dialog");
+  expect(spriteCreator.texts().join("\n")).toContain("从 Bot 页打开：类型固定为精灵。");
 });

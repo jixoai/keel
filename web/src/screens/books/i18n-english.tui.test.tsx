@@ -1,6 +1,7 @@
 // English coverage for the identity surfaces this change delivers: accounts,
 // permission groups, the Bot index/detail and Settings → Appearance. Fixture
-// names (people, custom groups) and server/audit prose stay as data.
+// names (people, Bots, custom groups, key labels), server/audit prose and the
+// global system bar stay as data.
 import { afterEach, expect, open, test } from "nsh/test";
 import { setLocale } from "nsh/i18n";
 
@@ -22,6 +23,40 @@ const openIdentity = async (view: Awaited<ReturnType<typeof app>>) => {
   await view.waitFor("id:settings-chapters");
   await view.press("id:books-chapter-identity");
   await view.waitFor("id:identity-index");
+};
+
+/** Fixture data that stays verbatim in either locale: people and custom group
+ * names, the Bot and its persona, and the fixture's key labels. */
+const FIXTURE_DATA = [
+  "李娜",
+  "王强",
+  "陈墨",
+  "赵一鸣",
+  "赵一",
+  "吴桐",
+  "周雨",
+  "许宁",
+  "郑好",
+  "林可",
+  "管家",
+  "财务助手",
+  "财务",
+  "客服一号",
+  "客服专员",
+  "客服一线：查订单、拟回复、升级人工。",
+  "客服一线",
+  "客服组",
+  "Bot 运营",
+  "生产 Webhook",
+  "旧版触发器",
+];
+const expectNoChineseUi = (texts: string[]) => {
+  let joined = texts.join("\n");
+  // Longest first: the full fixture sentence must go before its prefix.
+  for (const data of [...FIXTURE_DATA].sort((left, right) => right.length - left.length)) {
+    joined = joined.split(data).join("");
+  }
+  expect(joined).not.toMatch(/[\u3400-\u9fff]/);
 };
 
 test("English: accounts page labels are translated", async () => {
@@ -96,4 +131,80 @@ test("English: Bot index and identity page labels are translated", async () => {
   expect(detail).toContain("Bot grant");
   expect(detail).not.toContain("账号范围");
   expect(detail).not.toContain("未授予");
+});
+
+test("English: account capabilities render translated capability names", async () => {
+  const view = await app();
+  await openIdentity(view);
+  await view.press("id:account-section-capabilities");
+  await view.waitFor("id:account-capabilities");
+  const page = view.texts().join("\n");
+  expect(page).toContain("View sessions");
+  expect(page).toContain("Manage Bots");
+  expect(page).not.toContain("查看会话");
+  expect(page).not.toContain("管理 Bot");
+  expectNoChineseUi(view.texts());
+});
+
+test("English: Bot work, keys, sessions and try run are translated", async () => {
+  const view = await app();
+  await view.press("id:books-chapter-bots");
+  await view.waitFor("id:bots-head");
+  await view.press("label:Open Bot 客服一号");
+  await view.waitFor("id:bot-capabilities");
+
+  await view.press("id:bot-section-work");
+  await view.waitFor("id:bot-work");
+  let page = view.texts().join("\n");
+  expect(page).toContain("Work instruction");
+  expect(page).toContain("Model kind");
+  expect(page).toContain("Tools");
+  expect(page).not.toContain("工作说明");
+  expect(page).not.toContain("模型类型决定");
+  expectNoChineseUi(view.texts());
+
+  await view.press("id:bot-section-keys");
+  await view.waitFor("id:bot-keys");
+  page = view.texts().join("\n");
+  expect(page).toContain("Issue key");
+  expect(page).toContain("Revoked");
+  expect(page).toContain("Last used");
+  expect(page).not.toContain("签发密钥");
+  expect(page).not.toContain("已吊销");
+  expect(page).not.toContain("未命名密钥");
+  expectNoChineseUi(view.texts());
+
+  await view.press("id:bot-section-sessions");
+  await view.waitFor("id:bot-sessions");
+  page = view.texts().join("\n");
+  expect(page).toContain("Recent sessions");
+  expect(page).toContain("Go to workspace");
+  expect(page).not.toContain("去工作区");
+  expectNoChineseUi(view.texts());
+
+  await view.press("id:bot-try");
+  await view.waitFor("id:bot-try-run");
+  page = view.texts().join("\n");
+  expect(page).toContain("Start try run");
+  expect(page).toContain("Check order delivery");
+  expect(page).not.toContain("开始试跑");
+  expect(page).not.toContain("试跑任务");
+  expect(page).not.toContain("查订单物流");
+  expectNoChineseUi(view.texts());
+});
+
+test("English: phone Bot capability rows translate scope and grant titles", async () => {
+  const view = await app(390);
+  await view.press("id:books-tab-bots");
+  await view.waitFor("id:bots-head");
+  await view.press("label:Open Bot 客服一号");
+  await view.waitFor("id:bot-capabilities");
+  const page = view.texts().join("\n");
+  expect(page).toContain("Account scope");
+  expect(page).toContain("Effective");
+  expect(page).toContain("Bot grant");
+  expect(page).not.toContain("账号范围");
+  expect(page).not.toContain("有效能力");
+  expect(page).not.toContain("Bot 授权");
+  expectNoChineseUi(view.texts());
 });

@@ -576,7 +576,7 @@ export function ObjectSpine(props: {
                     role="button"
                     focusable
                     onPress={() => props.onSection(item().id)}
-                    accessibilityLabel={`打开${item().label}`}
+                    accessibilityLabel={t("identity.common.openSection", { label: item().label })}
                     accessibilityState={{ selected: active() }}
                     hoverStyle={active() ? undefined : { backgroundColor: color.hover }}
                     focusStyle={booksFocusStyle()}
@@ -697,7 +697,7 @@ export function ScopeStamp(props: { label: string; unset?: boolean; disabled?: b
       role={props.onPress ? "button" : "text"}
       focusable={props.onPress !== undefined && !props.disabled}
       onPress={props.onPress !== undefined && !props.disabled ? props.onPress : undefined}
-      accessibilityLabel={`范围：${props.label}${unset() && props.label !== "未授予" ? "，未授予" : ""}${props.disabled ? "，只读" : ""}`}
+      accessibilityLabel={`${t("identity.common.scopeA11y", { label: props.label })}${unset() && props.label !== t("identity.scope.none") ? t("identity.common.scopeUnset") : ""}${props.disabled ? t("identity.common.scopeReadonly") : ""}`}
       accessibilityState={{ disabled: props.disabled === true }}
       hoverStyle={props.onPress && !props.disabled ? { borderColor: color.ring } : undefined}
       focusStyle={booksFocusStyle()}

@@ -1171,6 +1171,17 @@ export const canReadGroups = (): boolean => can("permission.read");
 export const canManageGroups = (): boolean => can("permission.manage");
 export const canReadRecords = (): boolean => can("audit.read");
 
+/** A Bot created with an inline identity writes an Account, a Role and a
+ * Profile in the same request, so the server requires `bot.create` plus the
+ * three document keys. A 精灵 is exactly that Bot: the account page's sprite
+ * tab and the Bot chapter's sprite entry use this same predicate. */
+export const canCreateBotIdentity = (): boolean =>
+  can("bot.create") && can("account.manage") && can("role.manage") && can("profile.manage");
+
+/** The account page's sprite entry: a 精灵 is a real Bot, so it is gated by the
+ * same four keys as the Bot chapter's inline create. */
+export const canCreateSpriteAccount = canCreateBotIdentity;
+
 /** The server's grant ⊆ own check for a membership write. Membership confers
  * every grant in the group, so the caller must hold each key at a scope at
  * least as wide. A group whose detail has not been read is not grantable: the

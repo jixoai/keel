@@ -183,6 +183,36 @@ func TestInlineBotCreateWritesIdentityAndRollsBackConflict(t *testing.T) {
 			t.Fatalf("denied %s requiredKey = %q", key, body.RequiredKey)
 		}
 	}
+	// Identity-only is not enough either: the first gate is bot.create, so a
+	// caller holding account.manage/role.manage/profile.manage but not
+	// bot.create must be refused before any identity row is written.
+	fa.decisions = map[string]access.Decision{
+		access.KeyBotCreate: {Allow: false, Key: access.KeyBotCreate, Reason: access.ReasonMissingGrant, Detail: "test denial"},
+	}
+	identityOnly := postBot(t, api, tenant, map[string]any{
+		"name":      "Identity Only",
+		"modelKind": "text",
+		"defaultModel": map[string]any{
+			"providerId": "magic", "modelId": "qwen",
+		},
+		"harness": map[string]any{
+			"tools": []string{}, "context": map[string]any{"instruction": "", "permissions": []string{}},
+		},
+		"account": map[string]any{"username": username + "-identity-only", "displayName": "Identity Only"},
+		"persona": map[string]any{"name": "Identity Only", "instruction": "x"},
+	})
+	if identityOnly.Code != http.StatusForbidden {
+		t.Fatalf("identity-only status = %d body=%s", identityOnly.Code, identityOnly.Body.String())
+	}
+	var identityBody struct {
+		RequiredKey string `json:"requiredKey"`
+	}
+	if err := json.Unmarshal(identityOnly.Body.Bytes(), &identityBody); err != nil {
+		t.Fatal(err)
+	}
+	if identityBody.RequiredKey != access.KeyBotCreate {
+		t.Fatalf("identity-only requiredKey = %q, want %q", identityBody.RequiredKey, access.KeyBotCreate)
+	}
 	fa.decisions = nil
 
 	// A second request with the same username but a different Bot name loses the

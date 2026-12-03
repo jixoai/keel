@@ -178,6 +178,7 @@ const ALL_KEYS: Record<string, PermissionScope> = {
   "account.read": "tenant",
   "account.manage": "tenant",
   "bot.read": "tenant",
+  "bot.create": "tenant",
   "team_bot.read": "tenant",
   "account.credential.reset": "tenant",
   "account.permission.grant": "tenant",
@@ -201,6 +202,16 @@ const readonlyKeys = (): Record<string, PermissionScope> => {
   delete keys["permission.manage"];
   return keys;
 };
+
+/** Identity document keys without bot.create: enough for accounts and groups
+ * but not enough to create a Bot or a 精灵. */
+const identityOnlyKeys = (): Record<string, PermissionScope> => ({
+  "account.read": "tenant",
+  "account.manage": "tenant",
+  "role.manage": "tenant",
+  "profile.manage": "tenant",
+  "permission.read": "tenant",
+});
 
 let configured = false;
 
@@ -240,7 +251,9 @@ function configure(p: HarnessParams): void {
         ? readonlyKeys()
         : scenarioOf(p) === "no-profile-manage"
           ? withoutProfileManage()
-          : ALL_KEYS,
+          : scenarioOf(p) === "identity-only"
+            ? identityOnlyKeys()
+            : ALL_KEYS,
     false,
   );
 }

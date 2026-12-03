@@ -674,6 +674,18 @@ test("TUI: 精灵入口按 role.manage+profile.manage 门控，缺能力时说�
   expect(view.enabled("id:account-create-kind-bot")).toBe(false);
 });
 
+test("TUI: 精灵页签同样需要 bot.create，身份文档键不足以创建 Bot", async () => {
+  const view = await harness(1440, { scenario: "identity-only", chapter: "identity" });
+  await view.waitFor("id:identity-index");
+  await view.press("id:accounts-create");
+  await view.waitFor("id:account-create-dialog");
+  expect(view.texts().join("\n")).toContain("创建 Bot");
+  expect(view.enabled("id:account-create-kind-bot")).toBe(false);
+  // Non-sprite kinds are unaffected: the account and service tabs stay usable.
+  expect(view.enabled("id:account-create-kind-human")).toBe(true);
+  expect(view.enabled("id:account-create-kind-service")).toBe(true);
+});
+
 test("TUI: 提交期间类型/输入/换一个/取消都禁用，pending 结束后成功面使用提交快照", async () => {
   const view = await harness(1440, { scenario: "create-pending", chapter: "identity" });
   await view.waitFor("id:identity-index");
