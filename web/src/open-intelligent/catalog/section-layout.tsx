@@ -153,11 +153,10 @@ export function LayoutSection() {
               </Text>
             </Row>
             <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
-              52 个条目已移植，3 个 blocked 有明确原因与替代；默认启用，无需安装。
+              55 个条目已移植；默认启用，无需安装。
             </Text>
             <Row gap={space.sm}>
-              <Badge variant="success" icon="check" label="52 ported" />
-              <Badge variant="warning" icon="alert-circle" label="3 blocked" />
+              <Badge variant="success" icon="check" label="55 ported" />
             </Row>
           </View>
         );

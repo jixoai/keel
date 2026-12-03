@@ -1,6 +1,6 @@
 import { Text, View } from "nsh";
 import demoShot from "../../../assets/demo-shot.png";
-import { BlockedEntry, Button, Carousel, ColorPicker, MediaImage, Resizable, ScrollArea } from "../ui";
+import { Button, Carousel, ColorPicker, MediaImage, Resizable, ScrollArea } from "../ui";
 import { Icon } from "../ui/icons";
 import { color, space, typeScale } from "../ui/tokens";
 import { DemoCard, SectionHeader } from "./shell";
@@ -12,7 +12,7 @@ export function MediaSection() {
       <SectionHeader
         title="Media & layout"
         badge="ported"
-        description="Carousel, color picker, resizable panels and the scroll area. The blocked entries follow on the last page."
+        description="Carousel, color picker, resizable panels and the scroll area."
       />
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.lg, alignItems: "flex-start" }}>
         <DemoCard title="Carousel" badge="ported" description="Swipe, wheel and arrow keys; previous/next and pagination share one index.">
@@ -78,49 +78,6 @@ export function MediaSection() {
           </View>
         </DemoCard>
       </View>
-    </View>
-  );
-}
-
-export function BlockedSection() {
-  return (
-    <View style={{ flexDirection: "column", gap: space["2xl"], width: "100%", minWidth: 0 }}>
-      <SectionHeader
-        title="Blocked entries"
-        badge="3 blocked"
-        description="These three cannot be ported faithfully with today's NSH public APIs. Each names the exact limitation and the NSH-native alternative that replaces it."
-      />
-      <View style={{ flexDirection: "column", gap: space.lg, width: "100%", minWidth: 0 }}>
-        <BlockedEntry
-          title="File Input"
-          reason="No cross-platform file-picker component in nsh/base: choosing files needs a host picker (NSH assets/picker capability), and drag-and-drop needs the desktop onFileDrop host, which the web target does not expose."
-          alternative="An app-owned AssetPicker: call the host picker (or NSH's assets import), then render the chosen files with the same FileInputItem glass row and a removable chip list. This library ships the row/list visuals; selection stays in the app."
-        />
-        <BlockedEntry
-          title="Image Cropper"
-          reason="No image decode/crop API in NSH's public surface: raw pixels and a re-encoded crop cannot be produced from a TSX component, and a webview implementation is excluded by the native-only constraint."
-          alternative="A transform-only CropFrame: render the image inside a clipped glass viewport with pan/zoom/rotate (View transforms), report a normalized crop rectangle to the host, and let the host (Rust nshm or a server) apply the pixel crop."
-        />
-        <BlockedEntry
-          title="Preferences"
-          reason="The source's Preferences entry is not a markup component: it needs a JavaScript controller object that writes data attributes for styles. NSH has no DOM attributes; its equivalent is reactive theme/appearance state."
-          alternative="Use `<state persist>` plus NSH's appearance APIs (setColorScheme/theme tokens). The demo shell's appearance icon is the intended entry point; no component is needed."
-        />
-      </View>
-      <DemoCard title="What a blocked row looks like" badge="policy" description="Every blocked entry keeps its alternatives visible next to the reason, so an integrator can choose a path without inventing one.">
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.md }}>
-          <BlockedEntry title="Example" reason="Platform API missing." alternative="Route through an nshm or host callback." />
-          <View style={{ flexDirection: "column", gap: space.sm, flex: 1, minWidth: 260, padding: space.lg, borderRadius: 12, borderWidth: 1, borderColor: color.glassEdge, backgroundColor: color.glassState }}>
-            <Text style={{ fontSize: typeScale.sm, fontWeight: 600, color: color.foreground }}>FileInputItem visual (ported half)</Text>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, padding: space.sm, borderRadius: 8, backgroundColor: color.field, borderWidth: 1, borderColor: color.fieldEdge }}>
-              <Icon name="file-text" size={14} tint={color.mutedForeground} />
-              <Text style={{ flex: 1, fontSize: typeScale.sm, color: color.foreground }}>release-notes.pdf</Text>
-              <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>2.4 MB</Text>
-              <Button size="sm" variant="ghost" icon="x" accessibilityLabel="Remove release-notes.pdf" />
-            </View>
-          </View>
-        </View>
-      </DemoCard>
     </View>
   );
 }

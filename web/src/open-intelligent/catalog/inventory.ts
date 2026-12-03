@@ -15,7 +15,7 @@ export type CatalogSectionId =
   | "data"
   | "media"
   | "layout"
-  | "blocked";
+  | "files";
 
 export interface CatalogSection {
   id: CatalogSectionId;
@@ -29,18 +29,18 @@ export interface CatalogEntry {
    * exists). */
   name: string;
   section: CatalogSectionId;
-  status: "ported" | "blocked";
+  status: "ported";
   /** A one-line qualification (a part, a delegated behavior, a blocker). */
   note?: string;
 }
 
 export const UPSTREAM = {
   repository: "https://github.com/jixoai/open-intelligent-nsh",
-  commit: "bd86b38",
+  commit: "0ab5d27",
   license: "MIT",
   addressed: 55,
-  ported: 52,
-  blocked: 3,
+  ported: 55,
+  blocked: 0,
 } as const;
 
 export const CATALOG_SECTIONS: CatalogSection[] = [
@@ -105,19 +105,18 @@ export const CATALOG_SECTIONS: CatalogSection[] = [
     icon: "grid",
   },
   {
-    id: "blocked",
-    label: "Blocked",
-    description: "The three entries the public NSH surface cannot port faithfully.",
-    icon: "alert-circle",
+    id: "files",
+    label: "Files & preferences",
+    description: "Picker, drop and paste intake, a real pixel crop, and persisted preferences.",
+    icon: "folder",
   },
 ];
 
 const entries = (
   section: CatalogSectionId,
   names: string[],
-  status: "ported" | "blocked" = "ported",
   note?: string,
-): CatalogEntry[] => names.map((name) => ({ name, section, status, note }));
+): CatalogEntry[] => names.map((name) => ({ name, section, status: "ported", note }));
 
 /** Every entry, in section order. A component appears once; a compound card
  * lists each part it demonstrates. */
@@ -219,17 +218,8 @@ export const CATALOG_ENTRIES: CatalogEntry[] = [
     "BodyText",
     "Icon",
   ]),
-  ...entries(
-    "blocked",
-    ["FileInput", "ImageCropper", "Preferences"],
-    "blocked",
-    "Platform API missing; see the alternative.",
-  ),
+  ...entries("files", ["FileInput", "ImageCropper", "Preferences"]),
 ];
-
-export const BLOCKED_ENTRIES: CatalogEntry[] = CATALOG_ENTRIES.filter(
-  (entry) => entry.status === "blocked",
-);
 
 export const PORTED_ENTRIES: CatalogEntry[] = CATALOG_ENTRIES.filter(
   (entry) => entry.status === "ported",

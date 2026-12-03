@@ -21,7 +21,6 @@ import {
 } from "../ui";
 import { alpha, color, radius, space, typeScale, weight } from "../ui/tokens";
 import { glassStateFill } from "../ui/styles";
-import { blockedComponents } from "../components";
 import {
   CATALOG_ENTRIES,
   CATALOG_SECTIONS,
@@ -37,7 +36,8 @@ import { DatesSection } from "./sections-dates";
 import { DataSection } from "./sections-data";
 import { FormsSection } from "./sections-forms";
 import { FoundationsSection } from "./sections-foundations";
-import { MediaSection, BlockedSection } from "./sections-media";
+import { MediaSection } from "./sections-media";
+import { FilesSection } from "./sections-files";
 import {
   MenusSection,
   OverlaysSection,
@@ -54,12 +54,8 @@ const SECTION_TABS = CATALOG_SECTIONS.map((section) => ({
 }));
 
 /** The status pill every list row carries. */
-function StatusBadge(props: { status: CatalogEntry["status"] }) {
-  return props.status === "blocked" ? (
-    <Badge variant="warning" icon="alert-circle" label="blocked" />
-  ) : (
-    <Badge variant="success" icon="check" label="ported" />
-  );
+function StatusBadge(_props: { status: CatalogEntry["status"] }) {
+  return <Badge variant="success" icon="check" label="ported" />;
 }
 
 /** The inventory row used by search results: choosing one opens its section. */
@@ -90,8 +86,7 @@ function ResultRow(props: { entry: CatalogEntry; onOpen: () => void }) {
   );
 }
 
-/** The section rail: every catalog section, with its entry count and a warn
- * mark on the blocked section. */
+/** The section rail: every catalog section with its entry count. */
 function CatalogRail(props: { active: () => CatalogSectionId; onSelect: (id: CatalogSectionId) => void }) {
   return (
     <View
@@ -171,7 +166,7 @@ function CatalogRail(props: { active: () => CatalogSectionId; onSelect: (id: Cat
               >
                 {entry.label}
               </Text>
-              <Text style={{ fontSize: typeScale["2xs"], color: entry.id === "blocked" ? color.warning : color.mutedForeground }}>
+              <Text style={{ fontSize: typeScale["2xs"], color: color.mutedForeground }}>
                 {count}
               </Text>
             </View>
@@ -207,7 +202,7 @@ function CatalogHeader(props: { onOpenRepo: () => void; note: () => string }) {
             Open Intelligent 组件库
           </Text>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, maxWidth: 760 }}>
-            open-intelligent-nsh 的原生 NSH TSX 组件目录：同一套 solid-glass 令牌、逐组件状态与 3 个 blocked 说明。
+            open-intelligent-nsh 的原生 NSH TSX 组件目录：同一套 solid-glass 令牌与逐组件状态。
             不替换 Keel 现有 kit。
           </Text>
         </View>
@@ -287,7 +282,7 @@ function ActiveSection(props: { section: () => CatalogSectionId }) {
       ) : props.section() === "layout" ? (
         <LayoutSection />
       ) : (
-        <BlockedSection />
+        <FilesSection />
       )}
     </View>
   );
@@ -413,7 +408,7 @@ function TuiInventory() {
           title="完整清单"
           badge={`${CATALOG_ENTRIES.length} 个导出名`}
           wide
-          description="终端列出全部导出名与状态；52 个上游条目、布局原语与内容部件都在此展开。图形窗口的完整卡片与媒体示例在浏览器中打开。"
+          description="终端列出全部导出名与状态；55 个上游条目、布局原语与内容部件都在此展开。图形窗口的完整卡片与媒体示例在浏览器中打开。"
         >
       {CATALOG_SECTIONS.map((section) => (
         <View style={{ flexDirection: "column", gap: 2 }}>
@@ -421,27 +416,8 @@ function TuiInventory() {
             {`${section.label} · ${sectionCount(section.id)} entries`}
           </Text>
           <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
-            {sectionEntries(section.id)
-              .map((entry) => (entry.status === "blocked" ? `${entry.name} (blocked)` : entry.name))
-              .join(" · ")}
+            {sectionEntries(section.id).map((entry) => entry.name).join(" · ")}
           </Text>
-          {section.id === "blocked" ? (
-            <View style={{ flexDirection: "column", gap: space.xs, paddingTop: space.xs }}>
-              {blockedComponents.map((entry) => (
-                <View style={{ flexDirection: "column", gap: 1 }}>
-                  <Text style={{ fontSize: typeScale.xs, fontWeight: weight.semibold, color: color.warning }}>
-                    {entry.name}
-                  </Text>
-                  <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
-                    {entry.reason}
-                  </Text>
-                  <Text style={{ fontSize: typeScale.xs, color: color.foreground }}>
-                    {`替代：${entry.alternative}`}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          ) : null}
         </View>
       ))}
     </DemoCard>
@@ -463,7 +439,7 @@ function TuiCatalog() {
           description="chunk 在终端宿主内原生渲染：完整清单、五态词汇与 Button/Input/Tabs/DataTable 示例。图表、媒体与颜色选择器需要图形窗口。"
         >
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-            {`${UPSTREAM.ported} 个条目已移植，${UPSTREAM.blocked} 个 blocked；默认启用，无外部进程。`}
+            {`${UPSTREAM.ported} 个条目已移植；默认启用，无外部进程。`}
           </Text>
         </DemoCard>
 
@@ -529,7 +505,7 @@ function TuiCatalog() {
             ["空", "没有匹配的组件；清除搜索回到全部分区。"],
             ["错", "组件目录读取失败；重试是真实动作。"],
             ["权限不足", "需要 plugin.read；服务端清单不显示，内置库只读可用。"],
-            ["成功", "52 ported / 3 blocked；默认启用。"],
+            ["成功", "55 ported；默认启用。"],
           ].map(([label, detail]) => (
             <View style={{ flexDirection: "row", gap: space.sm }}>
               <Text style={{ width: 64, fontSize: typeScale.xs, color: color.foreground }}>{label}</Text>

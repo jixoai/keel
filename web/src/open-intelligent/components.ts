@@ -36,6 +36,9 @@ export const intelligentComponents = {
   CheckboxGroup: asComponent(UI.CheckboxGroup),
   Collapsible: asComponent(UI.Collapsible),
   ColorPicker: asComponent(UI.ColorPicker),
+  FileInput: asComponent(UI.FileInput),
+  ImageCropper: asComponent(UI.ImageCropper),
+  Preferences: asComponent(UI.Preferences),
   Combobox: asComponent(UI.Combobox),
   Command: asComponent(UI.Command),
   DateInput: asComponent(UI.DateInput),
@@ -123,37 +126,3 @@ export type IntelligentComponentName = keyof typeof intelligentComponents;
 export const intelligentComponentNames: IntelligentComponentName[] = Object.keys(
   intelligentComponents,
 ) as IntelligentComponentName[];
-
-export interface BlockedComponent {
-  name: string;
-  reason: string;
-  alternative: string;
-}
-
-/** The three entries the public NSH surface cannot port faithfully. They are
- * intentionally absent from `intelligentComponents`. */
-export const blockedComponents: BlockedComponent[] = [
-  {
-    name: "FileInput",
-    reason:
-      "No cross-platform file-picker or drag-and-drop component in nsh/base; choosing files needs a host picker and drag-and-drop needs a desktop host hook the web target does not expose.",
-    alternative:
-      "An app-owned AssetPicker: call the host picker (or NSH's assets import), then render the chosen files with the shipped glass file row and a removable chip list.",
-  },
-  {
-    name: "ImageCropper",
-    reason:
-      "No public image decode/crop API; a TSX component cannot produce raw pixels and a re-encoded crop, and a webview implementation is excluded by the native-TSX constraint.",
-    alternative:
-      "A transform-only CropFrame: pan/zoom/rotate the image in a clipped glass viewport, report a normalized crop rectangle to the host, and let the host (Rust or a server) apply the pixel crop.",
-  },
-  {
-    name: "Preferences",
-    reason:
-      "The source entry is a JavaScript controller that writes DOM attributes, not a markup component; NSH has no DOM attributes and its equivalent is reactive theme/appearance state.",
-    alternative:
-      "Use <state persist> plus NSH appearance APIs (setColorScheme and theme tokens). No component is needed.",
-  },
-];
-
-export const blockedComponentNames = blockedComponents.map((entry) => entry.name);
