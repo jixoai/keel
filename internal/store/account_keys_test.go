@@ -99,7 +99,7 @@ func TestCreateAccountWithAPIKeyIsAtomicPG(t *testing.T) {
 	keyID := uuid.New()
 	hash := AccountAPIKeyHash("keel_svc_plaintext_" + uuid.NewString())
 	created, key, err := st.CreateAccountWithAPIKeyAudited(ctx, record, keyID, hash, "keel_svc_abcd1234",
-		"initial", owner.ID)
+		"initial", owner.ID, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +114,7 @@ func TestCreateAccountWithAPIKeyIsAtomicPG(t *testing.T) {
 	_, _, err = st.CreateAccountWithAPIKeyAudited(ctx, AccountRecord{
 		TenantID: tenant, ID: uuid.New(), Username: record.Username,
 		DisplayName: "Duplicate", Kind: "service",
-	}, uuid.New(), duplicateHash, "keel_svc_dup12345", "", owner.ID)
+	}, uuid.New(), duplicateHash, "keel_svc_dup12345", "", owner.ID, false)
 	if !errors.Is(err, ErrConflict) {
 		t.Fatalf("duplicate create err = %v, want ErrConflict", err)
 	}

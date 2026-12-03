@@ -107,19 +107,67 @@
 - Store PostgreSQL: `TestAccountAPIKeysStore`,
   `TestCreateAccountWithAPIKeyIsAtomicPG` — pass.
 - Auth: `TestMintServiceKeyFormat`, `TestLooksLikeServiceKeyRejectsForeignShapes`,
-  `TestSQLiteServiceKeyAuthentication`, `TestSQLiteServiceKeyTenantAndKindBoundaries`
-  — pass; the existing `TestSQLiteBootstrapAndBotKeyAuthentication` regression
-  stays green.
+  `TestSQLiteServiceKeyAuthentication`, `TestSQLiteServiceKeyTenantAndKindBoundaries`,
+  `TestSQLiteServiceAccountCannotPasswordLogin` — pass; the existing
+  `TestSQLiteBootstrapAndBotKeyAuthentication` regression stays green.
+- Edge: `TestServiceKeyEdgeBehaviour` proves service key acceptance, no Bot,
+  whoami metadata, browser-auth refusal and `X-Bot-ID` refusal.
+- Store: `TestSQLiteSuperAdminCreateWithKeyAuditIsAtomic` proves a failed
+  super-admin audit rolls account and key back; the plugin approval suite adds
+  a service-key 403.
 - HarnessAPI: `TestAccountKeysHTTPSurface` — pass (issue/list/revoke,
   `account.manage`, bot/human refusal, `issueKey` refusal, audit rows, one-time
-  plaintext).
+  plaintext). `TestAccountKeyManagementRejectsMachinePrincipals` proves Bot and
+  service keys holding `account.manage` get 403 `human_session_required`.
+  `TestInlineBotCreateDefaultsHarnessAndCreatorCanIssueKey` proves a real HTTP
+  inline create without `harness` succeeds and the non-super-admin creator can
+  read and issue the first key. `TestSuperAdminCreateWithKeyAuditsInTransaction`
+  proves the super-admin row rides the same transaction.
 - Bridge: `TestBridgeResolvesPrincipalAndNarrowsByHarness` covers the service
   principal (no Bot, no Harness narrowing, no super-admin).
 - Web: `nsh check` exit 0; `nsh test src/data/identity.test.ts` 10/10,
-  `fixture-identity.test.ts` 3/3, `http.identity.test.ts` 11/11,
+  `fixture-identity.test.ts` 4/4, `http.identity.test.ts` 11/11,
   `identity-access.test.ts` 3/3.
-- TUI: `books.tui.test.tsx` 26/26 (two new tests: service key success/close/
-  reissue/revoke and real-Bot sprite key); `bots-teams.tui.test.tsx` 25/25.
+- TUI: `books.tui.test.tsx` 31/31 (service key success/close/reissue/revoke,
+  real-Bot sprite key, plus the identity P1 snapshot/grant-gate tests);
+  `bots-teams.tui.test.tsx` 29/29 (identity P1 four-key gate and structured
+  error tests included).
 - Known gap: no browser-host screenshots were run in this worktree; the TUI
   text assertions are the recorded UI evidence, matching the identity change's
   own testing style.
+
+## 8. Independent review fixes
+
+- [x] P0-1 Account-key list/issue/revoke and `createAccount`'s `issueKey`
+      branch require a human browser session. Bot and service keys get 403
+      `human_session_required` even with `account.manage`.
+      Evidence: `TestAccountKeyManagementRejectsMachinePrincipals` (bot and
+      service principals, all four routes).
+- [x] P1-1 `POST /v1/bots` defaults a missing Harness to `{}`; real-HTTP create
+      without `harness` succeeds.
+      Evidence: `TestInlineBotCreateDefaultsHarnessAndCreatorCanIssueKey`.
+- [x] P1-2 Inline Bot creation adds the creator's `bot` `owner` relation in the
+      same transaction; a non-super-admin tenant admin can read/manage/issue
+      the new Bot's first key.
+      Evidence: same real-HTTP test (GET Bot + POST keys as Alice).
+- [x] P1-3 Super-admin `account.create` audit is written inside the
+      account+key transaction; a failed audit rolls both rows back.
+      Evidence: `TestSuperAdminCreateWithKeyAuditsInTransaction`,
+      `TestSQLiteSuperAdminCreateWithKeyAuditIsAtomic`.
+- [x] P1-4 Plugin lifecycle approval rejects every machine credential, not only
+      Bot keys.
+      Evidence: `TestPluginApprovalServiceKeyCannotAnswer` and the existing bot
+      test.
+- [x] P2 Service accounts are key-only: password login/change/reset (HTTP and
+      `keel admin reset`) and password-bearing creation are refused.
+- [x] P2 Account switch clears key metadata/plaintext; closing the create
+      success face clears its plaintext immediately.
+- [x] P2 Records page maps `account_key.*` to account events; en locale has no
+      Chinese text; fixture Bot keys use `keel_bot_` and validate the
+      account/profile chain.
+- [x] P2 Edge service-key coverage: browser surface refusal, `X-Bot-ID`
+      refusal, whoami/edge principal metadata.
+- [x] P2 SQLite cross-file hash precheck and single-process boundary are
+      documented in `docs/HARNESS.md`.
+- [x] P2 Board protocol has no machine actor kind; a service key maps to a
+      person actor (documented in `docs/HARNESS.md`).

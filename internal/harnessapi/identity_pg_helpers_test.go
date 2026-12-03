@@ -234,12 +234,29 @@ func newIdentityEnv(t *testing.T) *identityEnv {
 		if err != nil {
 			t.Fatalf("X-Test-Account must be a uuid: %q", raw)
 		}
+		kind := r.Header.Get("X-Test-Kind")
+		if kind == "" {
+			kind = auth.PrincipalHuman
+		}
 		principal := auth.Principal{
-			Kind: auth.PrincipalHuman, TenantID: env.tenant, AccountID: accountID,
+			Kind: kind, TenantID: env.tenant, AccountID: accountID,
 			IsSuperAdmin: r.Header.Get("X-Test-Super") == "1",
+			BotID:        r.Header.Get("X-Test-Bot-ID"),
+			KeyPrefix:    r.Header.Get("X-Test-Key-Prefix"),
+		}
+		if rawKey := r.Header.Get("X-Test-Key-ID"); rawKey != "" {
+			keyID, err := uuid.Parse(rawKey)
+			if err != nil {
+				t.Fatalf("X-Test-Key-ID must be a uuid: %q", rawKey)
+			}
+			principal.KeyID = keyID
 		}
 		r.Header.Del("X-Test-Account")
 		r.Header.Del("X-Test-Super")
+		r.Header.Del("X-Test-Kind")
+		r.Header.Del("X-Test-Bot-ID")
+		r.Header.Del("X-Test-Key-ID")
+		r.Header.Del("X-Test-Key-Prefix")
 		r.Header.Set("X-Tenant-ID", env.tenant.String())
 		api.ServeHTTP(w, r.WithContext(auth.WithPrincipal(r.Context(), principal)))
 	}))
@@ -260,6 +277,14 @@ func profileIDToAccount(t *testing.T, st *store.Store, tenant, profileID uuid.UU
 
 // do issues one request as account, returning the status and decoded body.
 func (e *identityEnv) do(method, path string, account store.AccountRecord, super bool, body any) (int, map[string]any) {
+	return e.doAsPrincipal(method, path, auth.Principal{
+		Kind: auth.PrincipalHuman, TenantID: e.tenant, AccountID: account.ID, IsSuperAdmin: super,
+	}, body)
+}
+
+// doAsPrincipal issues one request with the exact edge principal the test
+// wants: kind, BotID, key id/prefix included. The test server rehydrates it.
+func (e *identityEnv) doAsPrincipal(method, path string, principal auth.Principal, body any) (int, map[string]any) {
 	e.t.Helper()
 	var reader *bytes.Reader
 	if body != nil {
@@ -278,9 +303,19 @@ func (e *identityEnv) do(method, path string, account store.AccountRecord, super
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	req.Header.Set("X-Test-Account", account.ID.String())
-	if super {
+	req.Header.Set("X-Test-Account", principal.AccountID.String())
+	req.Header.Set("X-Test-Kind", principal.Kind)
+	if principal.IsSuperAdmin {
 		req.Header.Set("X-Test-Super", "1")
+	}
+	if principal.BotID != "" {
+		req.Header.Set("X-Test-Bot-ID", principal.BotID)
+	}
+	if principal.KeyID != uuid.Nil {
+		req.Header.Set("X-Test-Key-ID", principal.KeyID.String())
+	}
+	if principal.KeyPrefix != "" {
+		req.Header.Set("X-Test-Key-Prefix", principal.KeyPrefix)
 	}
 	res, err := e.server.Client().Do(req)
 	if err != nil {

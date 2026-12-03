@@ -752,6 +752,10 @@ test("TUI: 新建服务账号——成功面显示一次性 keel_svc 密钥，�
   await view.waitFor("id:account-keys");
   expect(view.texts()).toContain("服务密钥");
   expect(view.texts()).toContain("initial");
+  // A service account is key-only: the password reset entry must not be a dead
+  // affordance here.
+  expect(view.shows("id:account-reset")).toBe(false);
+  expect(view.texts().join("\n")).toContain("服务账号只用 keel_svc_ 密钥登录，不设置密码");
 
   // A second key is shown once, then revoked immediately.
   await view.press("id:account-key-issue");
@@ -785,7 +789,7 @@ test("TUI: 精灵从账号对话框创建真实 Bot，并显示一次性 Bot 密
   await view.press("text:deepseek-v4.1-flash · s2api");
   await view.press("id:account-create-submit");
   await view.waitFor("text:账号已创建");
-  const key = view.texts().find((text) => text.startsWith("kb_new_"));
+  const key = view.texts().find((text) => text.startsWith("keel_bot_"));
   expect(key !== undefined).toBe(true);
   expect(view.shows("id:account-create-issued-key")).toBe(true);
 

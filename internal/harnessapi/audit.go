@@ -80,6 +80,7 @@ var auditKindRawKinds = map[string][]string{
 		store.AuthEventAccountEnable, store.AuthEventAccountBoot,
 		store.AuthEventBootstrapToken, store.AuthEventBootstrapUsed,
 		store.AuthEventBotKeyIssued, store.AuthEventBotKeyRevoked,
+		store.AuthEventAccountKeyIssued, store.AuthEventAccountKeyRevoked,
 	},
 }
 
@@ -397,6 +398,7 @@ func auditKindView(raw string) string {
 	case strings.HasPrefix(raw, "account.") ||
 		strings.HasPrefix(raw, "bootstrap.") ||
 		strings.HasPrefix(raw, "bot_key.") ||
+		strings.HasPrefix(raw, "account_key.") ||
 		raw == store.AuthEventPasswordChange || raw == store.AuthEventPasswordReset:
 		return "account"
 	case strings.HasPrefix(raw, "team.") || strings.HasPrefix(raw, "team_bot.") ||
@@ -535,6 +537,7 @@ func auditObjectOf(record store.AuditEventRecord) (string, string, string) {
 	case store.AuthEventAccountCreated, store.AuthEventAccountDisable,
 		store.AuthEventAccountEnable, store.AuthEventAccountBoot,
 		store.AuthEventPasswordChange, store.AuthEventPasswordReset,
+		store.AuthEventAccountKeyIssued, store.AuthEventAccountKeyRevoked,
 		store.AuthEventLoginSucceeded, store.AuthEventLoginFailed,
 		store.AuthEventLoginRateLimit, store.AuthEventSessionReject,
 		store.AuthEventLogout, store.AuthEventBootstrapUsed:
@@ -709,6 +712,10 @@ func auditSummaryOf(record store.AuditEventRecord, objectName string) string {
 		summary = "签发 Bot 密钥"
 	case store.AuthEventBotKeyRevoked:
 		summary = "吊销 Bot 密钥"
+	case store.AuthEventAccountKeyIssued:
+		summary = "签发账号密钥"
+	case store.AuthEventAccountKeyRevoked:
+		summary = "吊销账号密钥"
 	default:
 		summary = record.Kind
 	}

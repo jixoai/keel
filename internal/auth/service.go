@@ -163,7 +163,7 @@ func (s *Service) Login(ctx context.Context, input LoginInput) (SessionResult, e
 		s.limiterFailure(ctx, username, ip, "unknown_account")
 		return SessionResult{}, ErrInvalidCredentials
 	}
-	if account.Kind == "bot" || strings.TrimSpace(account.PasswordHash) == "" {
+	if account.Kind == "bot" || account.Kind == "service" || strings.TrimSpace(account.PasswordHash) == "" {
 		s.verifyDummy(input.Password)
 		s.limiterFailure(ctx, account.Username, ip, "password_login_not_allowed")
 		return SessionResult{}, ErrInvalidCredentials
@@ -219,8 +219,10 @@ func (s *Service) Login(ctx context.Context, input LoginInput) (SessionResult, e
 }
 
 // AuthenticateSession resolves a cookie's session id to a principal. A missing,
-// revoked or expired row, a disabled account and a deleted account all answer
-// ErrSessionInvalid; the middleware must not distinguish them.
+// revoked or expired row, a disabled account, a non-human account and a deleted
+// account all answer ErrSessionInvalid; the middleware must not distinguish
+// them. Password sessions are human-only: a bot or service row that predates
+// the key-only policy is revoked on the first use.
 func (s *Service) AuthenticateSession(ctx context.Context, sessionID uuid.UUID) (Principal, error) {
 	if s == nil || s.Store == nil || sessionID == uuid.Nil {
 		return Principal{}, ErrSessionInvalid
@@ -245,6 +247,18 @@ func (s *Service) AuthenticateSession(ctx context.Context, sessionID uuid.UUID) 
 			TenantID: session.TenantID, AccountID: &account.ID, Kind: store.AuthEventSessionReject,
 			Result: store.AuthResultDenied,
 			Detail: map[string]any{"reason": "account_disabled", "session_id": session.SessionID.String()},
+		})
+		return Principal{}, ErrSessionInvalid
+	}
+	if account.Kind != "human" {
+		_ = s.Store.RevokeAuthSession(ctx, session.TenantID, session.SessionID)
+		s.audit(ctx, store.AuthEvent{
+			TenantID: session.TenantID, AccountID: &account.ID, Kind: store.AuthEventSessionReject,
+			Result: store.AuthResultDenied,
+			Detail: map[string]any{
+				"reason": "account_not_human", "account_kind": account.Kind,
+				"session_id": session.SessionID.String(),
+			},
 		})
 		return Principal{}, ErrSessionInvalid
 	}
@@ -289,6 +303,11 @@ func (s *Service) ChangePassword(ctx context.Context, principal Principal, curre
 	}
 	if account.DisabledAt != nil {
 		return SessionResult{}, ErrSessionInvalid
+	}
+	if account.Kind != "human" {
+		// Bot and service accounts are key-only; a password change on them is
+		// not a weaker path, it is a different (and unsupported) credential.
+		return SessionResult{}, ErrForbidden
 	}
 	if strings.TrimSpace(account.PasswordHash) == "" {
 		return SessionResult{}, ErrInvalidCredentials
@@ -441,7 +460,7 @@ func (s *Service) CreateAccount(ctx context.Context, actor Principal, input Acco
 	}
 	passwordHash := ""
 	if strings.TrimSpace(input.Password) != "" {
-		if kind == "bot" {
+		if kind != "human" {
 			return store.AccountRecord{}, ErrInvalidAccount
 		}
 		hash, err := HashPassword(input.Password)

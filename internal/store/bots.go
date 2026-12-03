@@ -230,6 +230,23 @@ func (s *Store) CreateBotWithAccountProfile(
 		account.ID.String(), createdBy); err != nil {
 		return BotRecord{}, identityWriteError("create bot owner relation", err)
 	}
+	// The creator also owns what it just created. `bot.manage` is owner-tier
+	// (manage -> owner relation), so without this tuple a non-super-admin
+	// creator could create the Bot but could not read it, manage it or issue
+	// its first key. The owner is still the Profile's account; this second
+	// tuple grants the creator the same full control.
+	if createdBy != account.ID {
+		if _, err := tx.Exec(ctx,
+			`INSERT INTO resource_relations
+			    (tenant_id, resource_type, resource_id, relation, subject_type, subject_id, created_by)
+			 VALUES ($1, 'bot', $2, $3, $4, $5, $6)
+			 ON CONFLICT (tenant_id, resource_type, resource_id, relation, subject_type, subject_id)
+			 DO NOTHING`,
+			bot.TenantID, created.ID, RelationOwner, RelationSubjectAccount,
+			createdBy.String(), createdBy); err != nil {
+			return BotRecord{}, identityWriteError("create bot creator relation", err)
+		}
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return BotRecord{}, identityWriteError("create bot", err)
 	}

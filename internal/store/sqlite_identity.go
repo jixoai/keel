@@ -908,6 +908,21 @@ func (b *sqliteBackend) createBotWithAccountProfile(
 			account.ID.String(), createdBy.String()); err != nil {
 			return fmt.Errorf("create bot owner relation: %w", err)
 		}
+		// The creator also owns what it just created: bot.manage is owner-tier,
+		// so without this tuple a non-super-admin creator could not read, manage
+		// or issue the first key of the Bot it created.
+		if createdBy != account.ID {
+			if _, err := tx.Exec(ctx,
+				`INSERT INTO resource_relations
+				    (tenant_id, resource_type, resource_id, relation, subject_type, subject_id, created_by)
+				 VALUES ($1, 'bot', $2, $3, $4, $5, $6)
+				 ON CONFLICT (tenant_id, resource_type, resource_id, relation, subject_type, subject_id)
+				 DO NOTHING`,
+				bot.TenantID.String(), out.ID, RelationOwner, RelationSubjectAccount,
+				createdBy.String(), createdBy.String()); err != nil {
+				return fmt.Errorf("create bot creator relation: %w", err)
+			}
+		}
 		return nil
 	})
 	if err != nil {
@@ -1762,7 +1777,7 @@ func (b *sqliteBackend) createAccountAPIKeyAudited(ctx context.Context, tenantID
 }
 
 func (b *sqliteBackend) createAccountWithAPIKeyAudited(ctx context.Context, record AccountRecord,
-	keyID uuid.UUID, hash []byte, prefix, label string, actor uuid.UUID) (AccountRecord, AccountAPIKey, error) {
+	keyID uuid.UUID, hash []byte, prefix, label string, actor uuid.UUID, superAdmin bool) (AccountRecord, AccountAPIKey, error) {
 	if err := validateAccountRecord(record); err != nil {
 		return AccountRecord{}, AccountAPIKey{}, err
 	}
@@ -1820,7 +1835,15 @@ func (b *sqliteBackend) createAccountWithAPIKeyAudited(ctx context.Context, reco
 		if err != nil {
 			return err
 		}
-		return insertAccountKeyEventSQLite(ctx, tx, key, actor, "issue", now)
+		if err := insertAccountKeyEventSQLite(ctx, tx, key, actor, "issue", now); err != nil {
+			return err
+		}
+		if superAdmin {
+			if err := insertSuperAdminAccountCreateEventSQLite(ctx, tx, created, actor, now); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 	if err != nil {
 		return AccountRecord{}, AccountAPIKey{}, identityWriteError("create service account", err)
@@ -1993,6 +2016,37 @@ func insertAccountKeyEventSQLite(ctx context.Context, tx sqliteIdentityQuerier, 
 		AuthResultOK, string(detail), now)
 	if err != nil {
 		return identityWriteError("audit account key "+action, err)
+	}
+	return nil
+}
+
+// insertSuperAdminAccountCreateEventSQLite records the super-admin action in
+// the same tenant transaction as the account and key. A failure here rolls all
+// three back, so a 500 never leaves a live credential without its audit row.
+func insertSuperAdminAccountCreateEventSQLite(ctx context.Context, tx sqliteIdentityQuerier,
+	account AccountRecord, actor uuid.UUID, now int64) error {
+	if actor == uuid.Nil {
+		return invalidIdentity("audit super-admin account create", "actor account is required")
+	}
+	detail, _ := json.Marshal(map[string]any{
+		"action":            "account.create",
+		"super_admin":       true,
+		"tenant_id":         account.TenantID.String(),
+		"target_account_id": account.ID.String(),
+		"kind":              account.Kind,
+		"issue_key":         true,
+	})
+	var actorID any
+	if actor != uuid.Nil {
+		actorID = actor.String()
+	}
+	_, err := tx.Exec(ctx,
+		`INSERT INTO auth_events (tenant_id, account_id, actor_account_id, kind, result, detail, created_at)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+		account.TenantID.String(), account.ID.String(), actorID, AuthEventSuperAdmin,
+		AuthResultOK, string(detail), now)
+	if err != nil {
+		return identityWriteError("audit super-admin account create", err)
 	}
 	return nil
 }

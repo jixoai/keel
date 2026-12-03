@@ -284,6 +284,12 @@ func (s *Server) createBot(w http.ResponseWriter, r *http.Request) {
 		writeIdentityError(w, http.StatusBadRequest, "invalid_request", err.Error())
 		return
 	}
+	// A create that omits the Harness means "nothing allowed yet", not a
+	// malformed document. The store still refuses an empty/invalid Harness, so
+	// the default is set once here for every create path (profileId and inline).
+	if len(record.Harness) == 0 {
+		record.Harness = json.RawMessage(`{}`)
+	}
 	if record.Archived {
 		writeIdentityError(w, http.StatusBadRequest, "invalid_request", "a bot cannot be created archived")
 		return
@@ -476,6 +482,13 @@ func (s *Server) createBotWithInlineIdentity(
 		store.RelationOwner, store.RelationSubjectAccount, accountID.String()); err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
+	}
+	if principal.AccountID != accountID {
+		if err := s.cfg.Access.AuditRelation(r.Context(), tenantID, principal.AccountID, "create", "bot", created.ID,
+			store.RelationOwner, store.RelationSubjectAccount, principal.AccountID.String()); err != nil {
+			writeErr(w, http.StatusInternalServerError, err)
+			return
+		}
 	}
 	if principal.IsSuperAdmin {
 		if err := s.cfg.Access.AuditSuperAdmin(r.Context(), principal, "bot.create", map[string]any{

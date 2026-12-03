@@ -71,7 +71,11 @@ Routes and required key:
 
 The handlers resolve the account in the caller's tenant, require
 `kind=service`, refuse a disabled account for issuance, and return 404 for a key
-that belongs to another account (same shape as the Bot-key path). The access
+that belongs to another account (same shape as the Bot-key path). They also
+require a **human browser session**: a Bot key or service key is refused with
+403 `human_session_required` even when `account.manage` and a tenant scope are
+held. Permission is necessary, not sufficient, because a machine credential
+could otherwise mint a credential outside its own Harness/account narrowing. The access
 gate's tenant boundary is the `account.manage` key; the handler adds the target
 account check.
 
@@ -86,7 +90,8 @@ that, in one transaction:
 
 1. inserts the account row;
 2. inserts the `account_api_keys` row (selecting only a `service` account);
-3. writes `account.created` and `account_key.issued`.
+3. writes `account.created` and `account_key.issued`; when the actor is a
+   super admin it also writes the `superadmin.action` row here.
 
 The handler mints the plaintext before the transaction, so the response can
 return it after commit. A duplicate username, failed insert or audit write rolls

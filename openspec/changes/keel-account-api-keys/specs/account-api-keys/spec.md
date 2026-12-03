@@ -18,7 +18,9 @@ principal with no Bot identity, `IsSuperAdmin=false`, and effective permissions
 computed from the account's direct and permission-group grants. The Bot Harness
 narrowing MUST NOT apply. Only `SHA-256(plaintext)` and a short display prefix
 MAY be stored; the plaintext MUST appear once in the issue response and MUST
-NOT be stored, logged, echoed or recoverable.
+NOT be stored, logged, echoed or recoverable. A service account is key-only:
+password login, password change and password reset (HTTP or `keel admin reset`)
+MUST be refused, and account creation MUST NOT attach a password to it.
 
 #### Scenario: service key authenticates as the account, not a Bot
 - **GIVEN** service account A has key K
@@ -38,6 +40,12 @@ NOT be stored, logged, echoed or recoverable.
 - **THEN** the next request returns 401
 - **AND** the response does not distinguish the reason
 
+#### Scenario: service account is key-only
+- **GIVEN** a service account
+- **WHEN** it tries password login, a password change, a password reset, or creation with a password
+- **THEN** each request is refused
+- **AND** its account key remains the only credential path
+
 #### Scenario: Bot keys are unchanged
 - **GIVEN** a `keel_bot_` key bound to (account, bot)
 - **WHEN** it authenticates
@@ -53,8 +61,10 @@ The system MUST expose:
 - `DELETE /v1/accounts/{id}/keys/{keyId}` revoking idempotently.
 
 Every route MUST require `account.manage` and MUST enforce the caller's tenant
-boundary. Only accounts whose kind is `service` MAY use this surface. A
-bot-kind account MUST be refused (its credentials come from
+boundary. Only a **human browser session** MAY manage account keys: a Bot key
+or an account-level service key MUST be refused even when its effective grants
+include `account.manage`. Only accounts whose kind is `service` MAY use this
+surface. A bot-kind account MUST be refused (its credentials come from
 `/v1/bots/{id}/keys`). The response MUST NOT contain the hash, and a key that
 belongs to another account MUST answer 404.
 
@@ -68,6 +78,12 @@ belongs to another account MUST answer 404.
 - **WHEN** a caller posts to `/v1/accounts/{botAccount}/keys`
 - **THEN** the response is refused with a clear error
 - **AND** no key row is written
+
+#### Scenario: machine credentials cannot manage account keys
+- **GIVEN** a Bot key or service key whose account holds `account.manage`
+- **WHEN** it calls any account-key list/issue/revoke route, or sends `issueKey: true` on create
+- **THEN** the response is 403 `human_session_required`
+- **AND** no key or account is minted; a human session still succeeds
 
 #### Scenario: cross-tenant and missing key
 - **WHEN** the account is in another tenant or the key id belongs to another account

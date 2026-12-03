@@ -122,6 +122,13 @@ keel version
 | GET | `/v1/audit/events?from=&to=&since=&kind=&result=&accountId=&q=&after=&limit=` | 记录页的审计账本只读投影（需 `audit.read`）；`from/to` 收 RFC3339 或 unix（`since` 是 `from` 的 Web 别名），时间窗 ≤90 天，`limit` 1–200，keyset 分页（`nextCursor`/`hasMore`；`cursor` 同 `after`）；`detail` 过 redaction：凭据类 password/token/api key/hash 只回占位，能力 key 保留用于缺权提示。超管可用 `tenantId=` 跨租户 |
 | GET | `/v1/audit/events/{id}` | 单条审计事件（需 `audit.read`；跨租户 id 404；无权限 403） |
 
+- **内联 Bot 创建**：`POST /v1/bots` 省略 `harness` 时服务端默认 `{}`（空工具/空 Harness 权限），
+  不是 400；创建事务同时给创建者写 `bot` `owner` relation，因此非超管创建者可以立即读取、
+  管理并签发该 Bot 的第一把 key。普通创建（`profileId`）与内联创建共用这一默认。
+- **board actor**：board 协议只有 `person`/`agent` 两种 actor；service key 目前映射为
+  `person` actor（账号 ID，无 Bot profile），不是 Bot。若未来 board 需要独立机器 actor 种类，
+  应另立协议变更，不在本 change 内伪装成 Bot。
+
 旧 `/v1/agents`、`/v1/teams` 已删除（404，不重定向/不设别名）。
 
 #### 账号级服务密钥（change `keel-account-api-keys`）
@@ -130,21 +137,32 @@ keel version
   **不绑定 Bot**；认证后的 principal 没有 `BotID`，有效权限只来自该账号的直接授权与权限组并集，
   不做 Bot Harness 收窄，且 `IsSuperAdmin=false`（即使账号行被标记也不继承部署权力）。
   与 `keel_bot_` 完全分离：Bot key 仍绑定 `(account, bot)` 并受 Harness 收窄。
-- **谁能用**：只有 `kind=service` 账号可以签发/列出/吊销账号级 key；`kind=bot` 走
-  `/v1/bots/{id}/keys`，`kind=human` 用密码。管理接口需要 `account.manage`，并受租户与目标账号边界约束。
+- **谁能用**：只有**人类浏览器会话**可以签发/列出/吊销账号级 key；Bot key 与账号级
+  service key 即使持有 `account.manage` 也一律 403（`human_session_required`），否则机器凭据
+  可以铸造/管理自己 Harness/账号范围之外的凭据。只有 `kind=service` 账号是目标；
+  `kind=bot` 走 `/v1/bots/{id}/keys`，`kind=human` 用密码。管理接口需要
+  `account.manage`，并受租户与目标账号边界约束。
 - **一次性明文**：签发响应返回 metadata + `plaintext` + notice；列表只返回 `keyId/prefix/label/
   createdAt/lastUsedAt/revokedAt`，不返回明文或 hash。`POST /v1/accounts` 对 `kind=service`
   支持 `issueKey: true`：账号、首个 key、`account.created` 与 `account_key.issued` 在同一事务提交；
   失败全部回滚，可用同一用户名重试。`issueKey` 对 human/bot 拒绝。
 - **生命周期**：轮换＝签发新 key 再吊销旧 key；吊销幂等且下一次请求立即 401。禁用账号使该账号
   所有 key 401（无需逐把吊销），重新启用后未单独吊销的 key 恢复；删除账号级联删除 key 行。
-  `last_used_at` 单调更新，写入失败不阻断认证。
+  `last_used_at` 单调更新，写入失败不阻断认证。service 账号是 key-only：密码登录与密码重置
+  （HTTP 与 `keel admin reset`）都拒绝；`POST /v1/accounts` 也不会给它设置密码。
+- **SQLite 跨文件索引**：SQLite 每个租户一个文件，`key_hash` 的唯一约束在文件内；单独的 key
+  签发（`CreateAccountAPIKey` / `CreateAccountAPIKeyAudited`）在写入前显式预检已初始化租户文件；
+  账号+首 key 的原子创建（`CreateAccountWithAPIKeyAudited`）只依赖目标租户文件内的唯一约束；
+  认证时扫描同一目录。单进程是支持形态；多进程共享同一文件集不在保证内。
 - **审计**：`auth_events` 的 `account_key.issued` / `account_key.revoked` 记录 actor、目标
-  account、key id、display prefix 与 label；不落 plaintext/hash。
+  account、key id、display prefix 与 label；不落 plaintext/hash。记录页把
+  `account_key.*` 归入「账号」事件并显示「签发/吊销账号密钥」，凭据形状的 detail 仍走 redaction。
+  超管在 `issueKey` 创建中的 `superadmin.action` 与账号、key 同事务写入；审计失败则一起回滚。
 - **UI**：新建账号的「服务」成功面只显示一次 `keel_svc_...`，关闭后不可回读，只能在账号安全页
   重新签发；「精灵」改用 `POST /v1/bots` inline account+persona 创建真实 Bot，再用
   `/v1/bots/{id}/keys` 签发 Bot key；key 步骤失败时明确说明 Bot 已建但无 key 并可重试，不伪造成功。
-  账号安全页的「服务密钥」面板提供签发/列表/吊销与加载、空、错、权限不足、成功五态。
+  账号安全页的「服务密钥」面板提供签发/列表/吊销与加载、空、错、权限不足、成功五态；切换账号
+  清空上一账号的 key 元数据与明文。
 - **Alpha 零兼容**：本 change 只新增 `account_api_keys` 表（PG 与 SQLite tenant v14）和
   `keel_svc_` 形状，不保留旧凭据迁移垫片；已有 `keel_bot_` 行、路由和 Harness 语义不变。
 

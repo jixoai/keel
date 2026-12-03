@@ -287,6 +287,38 @@ func TestPluginApprovalBotCannotAnswer(t *testing.T) {
 	}
 }
 
+// TestPluginApprovalServiceKeyCannotAnswer: a service key is a machine
+// credential even though it is not a Bot. It must not pass the human-only
+// lifecycle approval gate, even when its account holds the lifecycle key.
+func TestPluginApprovalServiceKeyCannotAnswer(t *testing.T) {
+	manager := &fakePluginManager{}
+	service := auth.Principal{
+		Kind: auth.PrincipalService, AccountID: pluginTestAccount, TenantID: pluginTestTenant,
+		KeyID: uuid.New(), KeyPrefix: "keel_svc_test",
+	}
+	harness := newPluginAPITestAs(t, manager, service)
+	var asked struct {
+		Decision harnessext.Decision `json:"decision"`
+	}
+	if code := harness.write(t, http.MethodPost, "/v1/plugins/install", pluginTestTenant,
+		map[string]any{"path": "/tmp/panel"}, &asked); code != http.StatusAccepted {
+		t.Fatalf("service key opened the question = %d", code)
+	}
+	code := harness.write(t, http.MethodPost, "/v1/plugin-approvals/"+asked.Decision.DecisionID,
+		pluginTestTenant, map[string]any{"optionId": pluginApprovalAllow}, nil)
+	if code != http.StatusForbidden {
+		t.Fatalf("service answer = %d, want 403", code)
+	}
+	pending, found := harness.broker.Get(context.Background(), pluginTestTenant,
+		pluginApprovalSession(pluginTestTenant), uuid.MustParse(asked.Decision.DecisionID))
+	if !found || pending.Status != harnessext.DecisionOpen {
+		t.Fatalf("a service answer changed the decision: %+v", pending)
+	}
+	if len(manager.calls) != 0 {
+		t.Fatalf("the service answer reached the manager: %v", manager.calls)
+	}
+}
+
 // TestPluginApprovalRequiresLifecycleKey: answering an install approval needs
 // plugin.lifecycle.install even when the caller can invoke plugin tools.
 func TestPluginApprovalRequiresLifecycleKey(t *testing.T) {

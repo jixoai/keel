@@ -153,7 +153,7 @@ func TestSQLiteCreateAccountWithAPIKeyIsAtomic(t *testing.T) {
 	keyID := uuid.New()
 	hash := AccountAPIKeyHash("keel_svc_" + uuid.NewString())
 	created, key, err := st.CreateAccountWithAPIKeyAudited(ctx, record, keyID, hash, "keel_svc_abcd1234",
-		"initial", owner.ID)
+		"initial", owner.ID, false)
 	if err != nil {
 		t.Fatalf("create service account with key: %v", err)
 	}
@@ -175,7 +175,7 @@ func TestSQLiteCreateAccountWithAPIKeyIsAtomic(t *testing.T) {
 	_, _, err = st.CreateAccountWithAPIKeyAudited(ctx, AccountRecord{
 		TenantID: tenant, ID: uuid.New(), Username: record.Username,
 		DisplayName: "Duplicate", Kind: "service",
-	}, uuid.New(), duplicateHash, "keel_svc_dup12345", "", owner.ID)
+	}, uuid.New(), duplicateHash, "keel_svc_dup12345", "", owner.ID, false)
 	if !errors.Is(err, ErrConflict) {
 		t.Fatalf("duplicate create err = %v, want ErrConflict", err)
 	}
@@ -191,14 +191,14 @@ func TestSQLiteCreateAccountWithAPIKeyIsAtomic(t *testing.T) {
 	if _, _, err := st.CreateAccountWithAPIKeyAudited(ctx, AccountRecord{
 		TenantID: tenant, ID: uuid.New(), Username: "human-" + tenant.String()[:8],
 		DisplayName: "Human", Kind: "human",
-	}, uuid.New(), AccountAPIKeyHash("human-"+uuid.NewString()), "keel_svc_human123", "", owner.ID); !errors.Is(err, ErrInvalid) {
+	}, uuid.New(), AccountAPIKeyHash("human-"+uuid.NewString()), "keel_svc_human123", "", owner.ID, false); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("human create-with-key err = %v, want ErrInvalid", err)
 	}
 	// The key material is validated before the account insert too.
 	if _, _, err := st.CreateAccountWithAPIKeyAudited(ctx, AccountRecord{
 		TenantID: tenant, ID: uuid.New(), Username: "badkey-" + tenant.String()[:8],
 		DisplayName: "Bad Key", Kind: "service",
-	}, uuid.New(), []byte("short"), "keel_svc_short", "", owner.ID); !errors.Is(err, ErrInvalid) {
+	}, uuid.New(), []byte("short"), "keel_svc_short", "", owner.ID, false); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("bad key material err = %v, want ErrInvalid", err)
 	}
 }
@@ -227,5 +227,55 @@ func TestSQLiteAccountKeyDetailNeverStoresPlaintext(t *testing.T) {
 	}
 	if len(stored) != 32 {
 		t.Fatalf("stored digest length = %d, want 32", len(stored))
+	}
+}
+
+// TestSQLiteSuperAdminCreateWithKeyAuditIsAtomic: the super-admin action is
+// part of the same transaction as the account and key. A forced audit failure
+// rolls all three back, so the caller never sees a 500 over a live credential.
+func TestSQLiteSuperAdminCreateWithKeyAuditIsAtomic(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "account-key-superadmin.db")
+	st := openSQLiteTestStore(t, path)
+	ctx := context.Background()
+	owner, _, _, _ := sqliteIdentityFixture(t, st)
+	tenant := owner.TenantID
+
+	record := AccountRecord{
+		TenantID: tenant, ID: uuid.New(), Username: "sa-" + tenant.String()[:8],
+		DisplayName: "Super Admin Created", Kind: "service",
+	}
+	hash := AccountAPIKeyHash("keel_svc_" + uuid.NewString())
+	created, key, err := st.CreateAccountWithAPIKeyAudited(ctx, record, uuid.New(), hash,
+		"keel_svc_superadm", "initial", owner.ID, true)
+	if err != nil {
+		t.Fatalf("create service account with super-admin audit: %v", err)
+	}
+	if created.ID != record.ID || key.AccountID != record.ID {
+		t.Fatalf("created = %+v key = %+v", created, key)
+	}
+	events, err := st.ListAuthEvents(ctx, tenant, AuthEventFilter{Kind: AuthEventSuperAdmin}, 0)
+	if err != nil || len(events) != 1 {
+		t.Fatalf("superadmin events = %+v err=%v", events, err)
+	}
+	if events[0].Detail["target_account_id"] != record.ID.String() || events[0].Detail["issue_key"] != true {
+		t.Fatalf("superadmin detail = %+v", events[0].Detail)
+	}
+
+	// A super-admin audit without an actor is refused inside the transaction;
+	// the account and key must roll back with it.
+	failed := AccountRecord{
+		TenantID: tenant, ID: uuid.New(), Username: "sa-fail-" + tenant.String()[:8],
+		DisplayName: "Super Admin Failed", Kind: "service",
+	}
+	failedHash := AccountAPIKeyHash("keel_svc_" + uuid.NewString())
+	if _, _, err := st.CreateAccountWithAPIKeyAudited(ctx, failed, uuid.New(), failedHash,
+		"keel_svc_fail", "initial", uuid.Nil, true); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("create with a missing super-admin audit actor = %v, want ErrInvalid", err)
+	}
+	if _, err := st.GetAccountByUsername(ctx, tenant, failed.Username); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("rolled-back account = %v, want ErrNotFound", err)
+	}
+	if _, err := st.LookupAccountAPIKey(ctx, failedHash); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("rolled-back key = %v, want ErrNotFound", err)
 	}
 }

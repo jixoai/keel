@@ -1226,10 +1226,15 @@ function AccountSecurity(props: { accountId: string; name: string; kind: string;
             Bot 账号用绑定 Bot 的密钥登录，不设置密码；密钥在 Bot 页签发与吊销。
           </Text>
         </If>
+        <If when={!props.superAdmin && props.kind === "service"}>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
+            服务账号只用 keel_svc_ 密钥登录，不设置密码；密钥在下方「服务密钥」签发与吊销。
+          </Text>
+        </If>
         <If
-          when={!props.superAdmin && !props.botAccount && canResetCredentials()}
+          when={!props.superAdmin && !props.botAccount && props.kind !== "service" && canResetCredentials()}
           else={
-            <If when={!props.superAdmin && !props.botAccount}>
+            <If when={!props.superAdmin && !props.botAccount && props.kind !== "service"}>
               <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>缺「重置账号密码」能力，不能重置密码。</Text>
             </If>
           }
@@ -1599,6 +1604,10 @@ export function CreateAccountDialog() {
     // submissions for the same username.
     if (busy()) return;
     createAccountDialog.set(false);
+    // The success face's one-time plaintext dies with the dialog, not with the
+    // next reset.
+    created.set(null);
+    accountCreatedKeyCopied.set(false);
   };
   // The Bot path needs a runnable default model; load the registry when that
   // kind becomes visible rather than at app boot.

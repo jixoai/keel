@@ -73,7 +73,7 @@ type sqliteIdentityStore interface {
 	// is known, so SQLite scans the initialized tenant files.
 	createAccountAPIKey(context.Context, uuid.UUID, uuid.UUID, []byte, string, uuid.UUID, string) (AccountAPIKey, error)
 	createAccountAPIKeyAudited(context.Context, uuid.UUID, uuid.UUID, []byte, string, uuid.UUID, string, uuid.UUID) (AccountAPIKey, error)
-	createAccountWithAPIKeyAudited(context.Context, AccountRecord, uuid.UUID, []byte, string, string, uuid.UUID) (AccountRecord, AccountAPIKey, error)
+	createAccountWithAPIKeyAudited(context.Context, AccountRecord, uuid.UUID, []byte, string, string, uuid.UUID, bool) (AccountRecord, AccountAPIKey, error)
 	lookupAccountAPIKey(context.Context, []byte) (AccountAPIKey, error)
 	getAccountAPIKey(context.Context, uuid.UUID, uuid.UUID) (AccountAPIKey, error)
 	revokeAccountAPIKey(context.Context, uuid.UUID, uuid.UUID) error

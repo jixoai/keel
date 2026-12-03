@@ -49,3 +49,14 @@ test("fixture taskPanel: 事件页保留最新 N 条并说明截断", async () =
   expect(paged.members).toHaveLength(1);
   expect(paged.limits?.truncated).toBe(false);
 });
+
+test("fixture Bot key: keel_bot_ shape and a live account/profile chain", async () => {
+  const identity = new FixtureIdentity();
+  const bots = await identity.listBots(100, true);
+  const target = bots.items.find((bot) => bot.name === "客服一号");
+  expect(target !== undefined).toBe(true);
+  const issued = await identity.issueBotKey(target!.botId, "fixture-check");
+  expect(issued.plaintext.startsWith("keel_bot_")).toBe(true);
+  expect(issued.key.prefix.startsWith("keel_bot_")).toBe(true);
+  expect(issued.key.accountId).toBe(target!.accountId);
+});

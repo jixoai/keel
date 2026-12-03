@@ -643,7 +643,7 @@ export class FixtureIdentity implements IdentityApi {
   private readonly botKeys: BotKeyView[] = [
     {
       keyId: id("key-support-prod"),
-      prefix: "kb_sup",
+      prefix: "keel_bot_sup1234",
       accountId: id("lina"),
       botId: id("bot-support"),
       label: "生产 Webhook",
@@ -652,7 +652,7 @@ export class FixtureIdentity implements IdentityApi {
     },
     {
       keyId: id("key-support-old"),
-      prefix: "kb_old",
+      prefix: "keel_bot_old1234",
       accountId: id("lina"),
       botId: id("bot-support"),
       label: "旧版触发器",
@@ -1408,16 +1408,26 @@ export class FixtureIdentity implements IdentityApi {
     const found = this.bots.find((entry) => entry.botId === botId);
     if (!found) throw new KeelApiError(404, "没有找到这个 Bot。");
     if (found.archived) throw new KeelApiError(409, "已归档的 Bot 不能签发密钥。");
+    // The fixture enforces the same ownership chain the server does: a Bot's
+    // account must exist and its profile must still bind that account.
+    if (!found.accountId || !this.accounts.some((entry) => entry.accountId === found.accountId)) {
+      throw new KeelApiError(409, "这个 Bot 的归属账号不存在，不能签发密钥。");
+    }
+    const profile = this.profiles.find((entry) => entry.profileId === found.profileId);
+    if (!profile || profile.accountId !== found.accountId) {
+      throw new KeelApiError(409, "这个 Bot 的身份档案已失效，不能签发密钥。");
+    }
+    const suffix = found.botId.replace(/[^a-z0-9]/gi, "").slice(-12).padEnd(8, "0");
     const key: BotKeyView = {
       keyId: id(`key-new-${this.botKeys.length}`),
-      prefix: "kb_new",
-      accountId: found.accountId ?? "",
+      prefix: `keel_bot_${suffix.slice(0, 8)}`,
+      accountId: found.accountId,
       botId,
       label: label.trim() || "未命名密钥",
       createdAt: nowIso(),
     };
     this.botKeys.push(key);
-    this.issuedPlaintext = `kb_new_${key.keyId.replace(/-/g, "")}`;
+    this.issuedPlaintext = `keel_bot_${suffix}${key.keyId.replace(/-/g, "")}`;
     return {
       key: { ...key },
       plaintext: this.issuedPlaintext,

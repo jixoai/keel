@@ -91,6 +91,12 @@ func (s *Server) createAccount(w http.ResponseWriter, r *http.Request) {
 		writeIdentityError(w, http.StatusBadRequest, "invalid_request", err.Error())
 		return
 	}
+	// Issuing a key is account-key management even when it rides the create
+	// request: a machine credential may create an account only if it never
+	// mints that account's credential.
+	if body.IssueKey && !s.requireHumanSession(w, r) {
+		return
+	}
 	// The super-admin flag is reserved to the bootstrap/CLI path. Refuse rather
 	// than ignore: a caller asking for it believes it succeeded.
 	if body.IsSuperAdmin {
@@ -133,6 +139,10 @@ func (s *Server) createAccount(w http.ResponseWriter, r *http.Request) {
 		writeIdentityError(w, http.StatusBadRequest, "invalid_request", "a bot account uses a bot-bound API key, not a password")
 		return
 	}
+	if kind == string(botteam.AccountKindService) && password != "" {
+		writeIdentityError(w, http.StatusBadRequest, "invalid_request", "a service account uses an account-level API key, not a password")
+		return
+	}
 	if body.IssueKey && kind != string(botteam.AccountKindService) {
 		writeIdentityError(w, http.StatusBadRequest, "issue_key_kind_mismatch",
 			"issueKey is only supported for kind=service; human accounts use a password and bot-kind accounts issue keys through their Bot")
@@ -166,7 +176,7 @@ func (s *Server) createAccount(w http.ResponseWriter, r *http.Request) {
 	)
 	if body.IssueKey {
 		created, key, err = s.cfg.Identity.CreateAccountWithAPIKeyAudited(r.Context(), record,
-			uuid.New(), minted.Hash, minted.Prefix, "initial", principal.AccountID)
+			uuid.New(), minted.Hash, minted.Prefix, "initial", principal.AccountID, principal.IsSuperAdmin)
 	} else {
 		created, err = s.cfg.Identity.CreateAccountAudited(r.Context(), record, principal.AccountID)
 	}
@@ -186,10 +196,12 @@ func (s *Server) createAccount(w http.ResponseWriter, r *http.Request) {
 		writeStoreError(w, err)
 		return
 	}
-	if principal.IsSuperAdmin {
+	if principal.IsSuperAdmin && !body.IssueKey {
+		// The issueKey branch records this action inside the account+key
+		// transaction; auditing it again here would be a second, non-atomic row.
 		if err := s.cfg.Access.AuditSuperAdmin(r.Context(), principal, "account.create", map[string]any{
 			"target_account_id": created.ID.String(), "kind": created.Kind,
-			"issue_key": body.IssueKey,
+			"issue_key": false,
 		}); err != nil {
 			writeErr(w, http.StatusInternalServerError, err)
 			return
@@ -225,6 +237,21 @@ func accountKeyViewOf(key store.AccountAPIKey) accountKeyView {
 	}
 }
 
+// requireHumanSession gates account-key management to a browser session. A
+// machine credential (Bot key or account-level service key) must never mint or
+// manage another account key: the key would outlive the Harness/account
+// narrowing it authenticated under. This is intentionally stricter than
+// account.manage: permission is necessary, not sufficient.
+func (s *Server) requireHumanSession(w http.ResponseWriter, r *http.Request) bool {
+	edge, ok := auth.PrincipalFromContext(r.Context())
+	if !ok || !edge.IsHuman() {
+		writeIdentityError(w, http.StatusForbidden, "human_session_required",
+			"account keys are managed by a human browser session; API keys cannot create, list or revoke account keys")
+		return false
+	}
+	return true
+}
+
 // serviceAccount resolves the account-key target. The account-key surface is
 // only for kind=service: a bot-kind account's credentials live on its Bot.
 func (s *Server) serviceAccount(w http.ResponseWriter, r *http.Request, tenantID, accountID uuid.UUID) (store.AccountRecord, bool) {
@@ -243,6 +270,9 @@ func (s *Server) serviceAccount(w http.ResponseWriter, r *http.Request, tenantID
 
 func (s *Server) listAccountKeys(w http.ResponseWriter, r *http.Request) {
 	if !s.identityReady(w) {
+		return
+	}
+	if !s.requireHumanSession(w, r) {
 		return
 	}
 	_, tenantID, ok := s.requireKey(w, r, access.KeyAccountManage)
@@ -274,6 +304,9 @@ type issueAccountKeyRequest struct {
 
 func (s *Server) issueAccountKey(w http.ResponseWriter, r *http.Request) {
 	if !s.identityReady(w) {
+		return
+	}
+	if !s.requireHumanSession(w, r) {
 		return
 	}
 	principal, tenantID, ok := s.requireKey(w, r, access.KeyAccountManage)
@@ -319,6 +352,9 @@ func (s *Server) issueAccountKey(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) revokeAccountKey(w http.ResponseWriter, r *http.Request) {
 	if !s.identityReady(w) {
+		return
+	}
+	if !s.requireHumanSession(w, r) {
 		return
 	}
 	principal, tenantID, ok := s.requireKey(w, r, access.KeyAccountManage)
@@ -468,6 +504,11 @@ func (s *Server) resetAccountPassword(w http.ResponseWriter, r *http.Request) {
 	target, err := s.cfg.Identity.GetAccount(r.Context(), tenantID, accountID)
 	if err != nil {
 		writeStoreError(w, err)
+		return
+	}
+	if target.Kind != string(botteam.AccountKindHuman) {
+		writeIdentityError(w, http.StatusBadRequest, "account_kind_password_forbidden",
+			"bot and service accounts authenticate with keys and have no password to reset")
 		return
 	}
 	// A super admin credential is deployment-level: an ordinary administrator

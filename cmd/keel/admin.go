@@ -239,9 +239,21 @@ func runAdminReset(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	defer st.Close()
-	account, err := st.ResetAccountPassword(ctx, tenantID, strings.TrimSpace(*username), hash, "local-cli")
+	accountName := strings.TrimSpace(*username)
+	// Bot and service accounts are key-only. A password reset would create a
+	// credential the product does not recognize, so refuse before minting one.
+	existing, lookupErr := st.GetAccountByUsername(ctx, tenantID, accountName)
+	if lookupErr != nil && !errors.Is(lookupErr, store.ErrNotFound) {
+		fmt.Fprintf(stderr, "keel admin: reset %q: %v\n", accountName, lookupErr)
+		return 1
+	}
+	if lookupErr == nil && existing.Kind != "human" {
+		fmt.Fprintf(stderr, "keel admin: reset %q: %s accounts authenticate with keys, not passwords\n", accountName, existing.Kind)
+		return 1
+	}
+	account, err := st.ResetAccountPassword(ctx, tenantID, accountName, hash, "local-cli")
 	if err != nil {
-		fmt.Fprintf(stderr, "keel admin: reset %q: %v\n", strings.TrimSpace(*username), err)
+		fmt.Fprintf(stderr, "keel admin: reset %q: %v\n", accountName, err)
 		return 1
 	}
 	fmt.Fprintf(stdout, "tenant:  %s\n", tenantID)

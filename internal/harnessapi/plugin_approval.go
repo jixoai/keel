@@ -299,8 +299,8 @@ func (s *Server) authorizePluginDecisionAnswer(w http.ResponseWriter, r *http.Re
 		writeErr(w, http.StatusUnauthorized, errors.New("authentication required to answer a plugin approval"))
 		return "", "", false
 	}
-	if edge.IsBot() {
-		writeErr(w, http.StatusForbidden, errors.New("a bot key cannot approve plugin lifecycle actions"))
+	if edge.IsMachine() {
+		writeErr(w, http.StatusForbidden, errors.New("a machine key cannot approve plugin lifecycle actions"))
 		return "", "", false
 	}
 	if s.cfg.Access == nil {

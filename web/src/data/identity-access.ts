@@ -390,6 +390,15 @@ class IdentityAccessStore {
     const api = this.api();
     const token = ++this.accountToken;
     this.accountDetailId.set(accountId);
+    if (this.accountKeysAccountId() !== accountId) {
+      // Switching accounts drops the previous account's key metadata and any
+      // plaintext that happened to be shown for it before the new read lands.
+      this.accountKeysToken += 1;
+      this.accountKeys.set([]);
+      this.accountKeysLoaded.set(false);
+      this.accountKeysError.set(null);
+      this.accountKeysAccountId.set(null);
+    }
     if (!api) {
       this.accountDetailError.set({ status: null, message: "这个传输不提供身份接口，页面无法读取账号。", unavailable: true });
       return;

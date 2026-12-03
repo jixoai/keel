@@ -132,9 +132,9 @@ func (s *Store) CreateAccountAPIKeyAudited(ctx context.Context, tenantID, keyID 
 // `account_key.issued` all land or none does, so a successful response always
 // carries a usable credential and a failed one leaves nothing to retry around.
 func (s *Store) CreateAccountWithAPIKeyAudited(ctx context.Context, record AccountRecord,
-	keyID uuid.UUID, hash []byte, prefix, label string, actor uuid.UUID) (AccountRecord, AccountAPIKey, error) {
+	keyID uuid.UUID, hash []byte, prefix, label string, actor uuid.UUID, superAdmin bool) (AccountRecord, AccountAPIKey, error) {
 	if s.identity != nil {
-		return s.identity.createAccountWithAPIKeyAudited(ctx, record, keyID, hash, prefix, label, actor)
+		return s.identity.createAccountWithAPIKeyAudited(ctx, record, keyID, hash, prefix, label, actor, superAdmin)
 	}
 	if err := validateAccountRecord(record); err != nil {
 		return AccountRecord{}, AccountAPIKey{}, err
@@ -190,6 +190,11 @@ func (s *Store) CreateAccountWithAPIKeyAudited(ctx context.Context, record Accou
 	}
 	if err := insertAccountKeyEvent(ctx, tx, key, actor, "issue"); err != nil {
 		return AccountRecord{}, AccountAPIKey{}, err
+	}
+	if superAdmin {
+		if err := insertSuperAdminAccountCreateEvent(ctx, tx, created, actor); err != nil {
+			return AccountRecord{}, AccountAPIKey{}, err
+		}
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return AccountRecord{}, AccountAPIKey{}, identityWriteError("create service account commit", err)
@@ -401,6 +406,32 @@ func insertAccountKeyEvent(ctx context.Context, tx storage.Executor, key Account
 		key.TenantID, key.AccountID, nullableUUID(actor), kind, AuthResultOK, detail)
 	if err != nil {
 		return identityWriteError("audit account key "+action, err)
+	}
+	return nil
+}
+
+// insertSuperAdminAccountCreateEvent records the super-admin action in the
+// same transaction as the account and key. A failure here rolls all three
+// back, so a 500 can never leave a live credential whose audit row is missing.
+func insertSuperAdminAccountCreateEvent(ctx context.Context, tx storage.Executor, account AccountRecord, actor uuid.UUID) error {
+	if actor == uuid.Nil {
+		return invalidIdentity("audit super-admin account create", "actor account is required")
+	}
+	detail, _ := json.Marshal(map[string]any{
+		"action":            "account.create",
+		"super_admin":       true,
+		"tenant_id":         account.TenantID.String(),
+		"target_account_id": account.ID.String(),
+		"kind":              account.Kind,
+		"issue_key":         true,
+	})
+	_, err := tx.Exec(ctx,
+		`INSERT INTO auth_events (tenant_id, account_id, actor_account_id, kind, result, detail)
+		 VALUES ($1, $2, $3, $4, $5, $6::jsonb)`,
+		account.TenantID, account.ID, nullableUUID(actor), AuthEventSuperAdmin,
+		AuthResultOK, detail)
+	if err != nil {
+		return identityWriteError("audit super-admin account create", err)
 	}
 	return nil
 }

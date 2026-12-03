@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -121,5 +122,73 @@ func TestSQLiteServiceKeyTenantAndKindBoundaries(t *testing.T) {
 	}
 	if _, err := service.AuthenticateServiceKey(ctx, wrongKey); !errors.Is(err, ErrInvalidServiceKey) {
 		t.Fatalf("non-service account key = %v, want ErrInvalidServiceKey", err)
+	}
+}
+
+// TestSQLiteServiceAccountCannotPasswordLogin: a service account is key-only.
+// Even a store row carrying a password hash (written around the API) does not
+// open the browser login path.
+func TestSQLiteServiceAccountCannotPasswordLogin(t *testing.T) {
+	ctx := context.Background()
+	st, tenant := openSQLiteAuthStore(t)
+	hash, err := HashPassword("service-password")
+	if err != nil {
+		t.Fatal(err)
+	}
+	account, err := st.CreateAccount(ctx, store.AccountRecord{
+		TenantID: tenant, ID: uuid.New(), Username: "svc-login-" + tenant.String()[:8],
+		DisplayName: "Service Login", Kind: "service", PasswordHash: hash,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	service := NewService(st, tenant)
+	if _, err := service.Login(ctx, LoginInput{
+		Username: account.Username, Password: "service-password", IP: "127.0.0.1",
+	}); !errors.Is(err, ErrInvalidCredentials) {
+		t.Fatalf("service password login = %v, want ErrInvalidCredentials", err)
+	}
+}
+
+// TestSQLiteServiceAccountStalePasswordSessionIsRevoked: a password session
+// minted before an account became key-only (or written around Login) is not a
+// usable human session. The first AuthenticateSession refuses and revokes it,
+// so the browser cannot keep acting as the service account.
+func TestSQLiteServiceAccountStalePasswordSessionIsRevoked(t *testing.T) {
+	ctx := context.Background()
+	st, tenant := openSQLiteAuthStore(t)
+	account, err := st.CreateAccount(ctx, store.AccountRecord{
+		TenantID: tenant, ID: uuid.New(), Username: "svc-session-" + tenant.String()[:8],
+		DisplayName: "Service Session", Kind: "service",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	session, err := st.CreateAuthSession(ctx, store.AuthSession{
+		TenantID: tenant, SessionID: uuid.New(), AccountID: account.ID,
+		IssuedAt: now, ExpiresAt: now.Add(time.Hour),
+	})
+	if err != nil {
+		t.Fatalf("create stale service session: %v", err)
+	}
+
+	service := NewService(st, tenant)
+	if _, err := service.AuthenticateSession(ctx, session.SessionID); !errors.Is(err, ErrSessionInvalid) {
+		t.Fatalf("service password session = %v, want ErrSessionInvalid", err)
+	}
+	stored, err := st.GetAuthSessionByID(ctx, session.SessionID)
+	if err != nil {
+		t.Fatalf("read rejected session: %v", err)
+	}
+	if stored.RevokedAt == nil || stored.Active(time.Now().UTC()) {
+		t.Fatalf("rejected session was not revoked: %+v", stored)
+	}
+	events, err := st.ListAuthEvents(ctx, tenant, store.AuthEventFilter{Kind: store.AuthEventSessionReject}, 0)
+	if err != nil || len(events) != 1 {
+		t.Fatalf("session.rejected events = %+v err=%v", events, err)
+	}
+	if events[0].Detail["reason"] != "account_not_human" || events[0].Detail["account_kind"] != "service" {
+		t.Fatalf("session.rejected detail = %+v", events[0].Detail)
 	}
 }
