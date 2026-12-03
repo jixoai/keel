@@ -33,7 +33,7 @@ func TestSessionTokenRoundTrip(t *testing.T) {
 	if _, err := token.Verify("v1.AAAA.BBBB"); err != ErrBadSessionToken {
 		t.Fatalf("old format err = %v", err)
 	}
-	if _, err := token.Verify(strings.TrimPrefix(value, SessionTokenScheme)+".x"); err != ErrBadSessionToken {
+	if _, err := token.Verify(strings.TrimPrefix(value, SessionTokenScheme) + ".x"); err != ErrBadSessionToken {
 		t.Fatalf("missing scheme err = %v", err)
 	}
 	body := strings.TrimPrefix(value, SessionTokenScheme)
