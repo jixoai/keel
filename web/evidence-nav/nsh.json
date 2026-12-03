@@ -4,8 +4,13 @@
   "version": "0.0.0",
   "build": 1,
   "appearance": "dark",
-  "theme": "theme.json",
+  "theme": "../theme.json",
   "entry": "entry.tsx",
-  "capabilities": { "application": true },
-  "web": { "base": "/", "host": "./host.js" }
+  "capabilities": {
+    "application": true
+  },
+  "web": {
+    "base": "/",
+    "host": "./host.js"
+  }
 }
