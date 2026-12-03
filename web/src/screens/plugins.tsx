@@ -37,6 +37,8 @@
 // function the JSX calls — nothing is copied into a local at the top.
 import { cleanup, effect, host, openUrl, platform, signal, Text, View, WebView } from "nsh";
 import type { PluginStatusView, TriggerSpecView, TriggerStatusView } from "../data/contract";
+import { withAuth } from "../data/http";
+import { requestCredentials } from "../data/native-origin";
 import { can, permissionHint } from "../data/permissions";
 import { store } from "../data/store";
 import { displayNameOf, formatTime, pluginStateLabel } from "../data/wire";
@@ -232,7 +234,10 @@ const probePluginPage = async (id: string) => {
   pageProbe.set({ state: "checking" });
   webviewError.set(null);
   try {
-    const response = await fetch(pluginPath(id), { credentials: "same-origin" });
+    const response = await fetch(pluginPath(id), {
+      credentials: requestCredentials(),
+      headers: withAuth(undefined),
+    });
     if (openId() !== id) return;
     if (response.ok) {
       pageProbe.set({ state: "ready" });

@@ -6,7 +6,7 @@
 import { host, platform, signal } from "nsh";
 import { createCoreEngine, type CoreEngine } from "./core";
 import { FixtureClient } from "./fixture";
-import { KeelApiError, KeelHttp, errorMessageOf, type FetchLike } from "./http";
+import { KeelApiError, KeelHttp, errorMessageOf, hydrateSessionToken, type FetchLike } from "./http";
 import { apiBase } from "./native-origin";
 import {
   applyTargetAvailability,
@@ -274,8 +274,6 @@ const loginErrorOf = (error: unknown): string => {
   switch (error.code) {
     case "invalid_credentials":
       return "用户名或密码不正确。请检查后重试。";
-    case "csrf_failed":
-      return "登录表单的安全令牌已失效，请刷新页面后重试。";
     case "bootstrap_required":
       return "这个部署还没有管理员，请先完成初始化。";
     case "tenant_not_configured":
@@ -301,8 +299,6 @@ const bootstrapErrorOf = (error: unknown): string => {
       return "密码不符合要求：至少 8 个字符，最多 1024 字节。";
     case "tenant_not_configured":
       return "服务还没有配置租户，请联系超级管理员。";
-    case "csrf_failed":
-      return "设置表单的安全令牌已失效，请刷新页面后重试。";
     default:
       return errorMessageOf(error);
   }
@@ -766,6 +762,7 @@ class KeelStore {
       await this.refreshSessions();
       return;
     }
+    if (!this.probeClient) await hydrateSessionToken();
     const http = this.probeClient ?? new KeelHttp(apiBase());
     this.installUnauthorized(http);
     this.http = http;
@@ -779,9 +776,10 @@ class KeelStore {
       session = await http.authSession();
     } catch (error) {
       if (token !== this.detectToken) return;
-      // A stale/invalid cookie is not an outage: the server answered, and the
-      // login form is the way forward (the server already cleared its cookies).
+      // A stale/invalid bearer is not an outage: the server answered, and the
+      // login form is the way forward.
       if (error instanceof KeelApiError && error.status === 401) {
+        http.clearAuth();
         this.mode.set("http");
         this.auth.set("required");
         this.authNotice.set("会话已过期，请重新登录。");
@@ -912,7 +910,7 @@ class KeelStore {
       return true;
     } catch (error) {
       this.authError.set(loginErrorOf(error));
-      this.authDenied.set(error instanceof KeelApiError && error.status === 403 && error.code !== "csrf_failed");
+      this.authDenied.set(error instanceof KeelApiError && error.status === 403);
       if (error instanceof KeelApiError) {
         if (error.status === 429) this.authRetryAfter.set(error.retryAfterSeconds ?? null);
         if (error.code === "bootstrap_required") this.auth.set("bootstrap");
@@ -937,7 +935,7 @@ class KeelStore {
       await http.bootstrap(token.trim(), username.trim(), password, displayName);
     } catch (error) {
       this.authError.set(bootstrapErrorOf(error));
-      this.authDenied.set(error instanceof KeelApiError && error.status === 403 && error.code !== "csrf_failed");
+      this.authDenied.set(error instanceof KeelApiError && error.status === 403);
       if (error instanceof KeelApiError && error.code === "bootstrap_complete") this.auth.set("required");
       return false;
     }
@@ -969,7 +967,7 @@ class KeelStore {
       return true;
     } catch (error) {
       this.authError.set(passwordChangeErrorOf(error));
-      this.authDenied.set(error instanceof KeelApiError && error.status === 403 && error.code !== "csrf_failed");
+      this.authDenied.set(error instanceof KeelApiError && error.status === 403);
       if (error instanceof KeelApiError && error.status === 429) {
         this.authRetryAfter.set(error.retryAfterSeconds ?? null);
       }
@@ -984,18 +982,11 @@ class KeelStore {
     try {
       await http?.logout();
     } catch {
-      /* the local gate still closes: cookies are the server's, not ours */
+      /* the local gate still closes; the bearer is already unusable here */
     }
     this.clearSessionState();
     this.auth.set("required");
     this.authNotice.set("已安全退出登录。");
-    // The logout response cleared the CSRF cookie with the session; a fresh
-    // anonymous token is what the next login POST needs.
-    try {
-      await http?.authSession();
-    } catch {
-      /* the login form will read it again */
-    }
   }
 
   /** Drop everything scoped to the signed-in account, so a login page never

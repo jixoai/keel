@@ -456,10 +456,10 @@ GET /v1/realtime
 
 - `/v1/realtime` 和 `/v1/realtime/status` 不在 auth 豁免列表里，必须经过
   auth middleware（`cmd/keel/auth.go:52-63`）。
-- 人类：`POST /v1/auth/login {username,password}` 换 `keel_session` cookie；写请求另需
-  `X-Keel-CSRF`（登录前先从 `GET /v1/auth/session` 取匿名 token）。未认证返回 401。
+- 人类：`POST /v1/auth/login {username,password}` 返回 `keel_sess_...` bearer；之后每个
+  `/v1` 请求带 `Authorization: Bearer`。没有 CSRF 头。未认证返回 401。
 - 机器：`Authorization: Bearer keel_bot_...`（绑定到具体 Bot 的 key）；旧
-  `Bearer <passphrase>` 与旧 `keel_session` 全部 401。
+  `Bearer <passphrase>` 与旧 cookie 会话全部 401。
 - `[server].auth = "local-only"`（项目配置）只应答回环请求并映射内置 local-admin；`off`
   还需 `[server].insecure = true`。空库没有超管，先运行 `keel admin bootstrap`（或设置
   `KEEL_BOOTSTRAP_TOKEN`）。

@@ -17,12 +17,12 @@ const fetchImpl: FetchLike = async (input, init) => {
   const method = (init?.method ?? "GET").toUpperCase();
   switch (`${method} ${path}`) {
     case "GET /v1/auth/session":
-      return json(200, { authenticated: false, mode: "required", csrfToken: "anon" });
+      return json(200, { authenticated: false, mode: "required" });
     case "POST /v1/auth/login":
       return json(200, {
         authenticated: true,
         mode: "required",
-        csrfToken: "session-csrf",
+        token: "keel_sess_test",
         mustChangePassword: mustChange,
         tenantId: "t-1",
         account: { id: "a-1", username: "admin", displayName: "管理员", isSuperAdmin: false },

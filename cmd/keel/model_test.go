@@ -20,7 +20,6 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/jixoai/keel/internal/auth"
 	"github.com/jixoai/keel/internal/modelcfg"
 )
 
@@ -60,16 +59,10 @@ func (f *fakeModelAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.mu.Unlock()
 
 	if r.Method == http.MethodGet && r.URL.Path == "/v1/auth/session" {
-		writeFakeJSON(w, http.StatusOK, map[string]any{
-			"authenticated": false, "csrfToken": f.csrf,
-		})
+		writeFakeJSON(w, http.StatusOK, map[string]any{"authenticated": false})
 		return
 	}
 	if r.Method == http.MethodPost && r.URL.Path == "/v1/auth/login" {
-		if strings.TrimSpace(r.Header.Get("X-Keel-CSRF")) != f.csrf {
-			writeFakeJSON(w, http.StatusForbidden, map[string]any{"error": "a valid X-Keel-CSRF header is required for writes"})
-			return
-		}
 		var body struct {
 			Username string `json:"username"`
 			Password string `json:"password"`
@@ -79,16 +72,13 @@ func (f *fakeModelAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			writeFakeJSON(w, http.StatusUnauthorized, map[string]any{"error": "invalid username or password"})
 			return
 		}
-		http.SetCookie(w, &http.Cookie{Name: auth.SessionCookieName, Value: "fake-session", Path: "/"})
-		writeFakeJSON(w, http.StatusOK, map[string]any{"authenticated": true, "csrfToken": f.csrf})
+		writeFakeJSON(w, http.StatusOK, map[string]any{
+			"authenticated": true, "token": "keel_sess_" + f.csrf,
+		})
 		return
 	}
-	if cookie, err := r.Cookie(auth.SessionCookieName); err != nil || cookie.Value != "fake-session" {
+	if strings.TrimSpace(r.Header.Get("Authorization")) != "Bearer keel_sess_"+f.csrf {
 		writeFakeJSON(w, http.StatusUnauthorized, map[string]any{"error": "authentication required"})
-		return
-	}
-	if r.Method != http.MethodGet && strings.TrimSpace(r.Header.Get("X-Keel-CSRF")) != f.csrf {
-		writeFakeJSON(w, http.StatusForbidden, map[string]any{"error": "a valid X-Keel-CSRF header is required for writes"})
 		return
 	}
 	switch {

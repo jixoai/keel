@@ -8,8 +8,8 @@
 // built from the event payload, explicitly marked as not persisted.
 import { signal } from "nsh";
 import type { AttachmentKind, AttachmentPart, AttachmentRef, AttachmentThumbStatus } from "./contract";
-import { KeelApiError } from "./http";
-import { apiBase, requestCredentials } from "./native-origin";
+import { KeelApiError, withAuth } from "./http";
+import { apiBase } from "./native-origin";
 import { normalizeMime } from "../plugins/mime";
 
 export type AttachmentPartStatus = "loading" | "ready" | "error" | "forbidden";
@@ -187,7 +187,9 @@ export async function probeAttachmentAccess(url: string, base = apiBase()): Prom
   const metaUrl = attachmentProbeUrl(url, base);
   if (!metaUrl) return "ok";
   try {
-    const response = await fetch(metaUrl, { credentials: requestCredentials(apiBase()) });
+    const response = await fetch(metaUrl, {
+      headers: withAuth(undefined),
+    });
     if (response.status === 401 || response.status === 403) return "forbidden";
     if (response.status >= 400) return "error";
     return "ok";

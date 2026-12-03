@@ -52,8 +52,8 @@ func TestBotCLICreateCarriesHarnessAndDefaultModel(t *testing.T) {
 		t.Fatalf("exit %d: %s", code, stderr)
 	}
 	request := fake.lastRequest(t, "POST", "/v1/bots")
-	if request.CSRF == "" {
-		t.Fatal("the write carried no CSRF token")
+	if !strings.HasPrefix(request.Auth, "Bearer keel_sess_") {
+		t.Fatalf("the write carried no human session bearer: %q", request.Auth)
 	}
 	var body struct {
 		Name         string            `json:"name"`

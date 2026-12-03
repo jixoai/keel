@@ -63,7 +63,7 @@ function Harness() {
               {
                 id: "t-danger",
                 title: "新建会话失败",
-                description: "a valid X-Keel-CSRF header is required for writes",
+                description: "authentication required",
                 tone: "danger",
               },
             ])

@@ -2,6 +2,7 @@
 // `SurfaceCommands` that write through it. Same origin by default (`keel
 // serve` hosts the web build, the API and the stream), so no CORS and no
 // tenant headers in the browser; a dev origin can be passed explicitly.
+import { platform, Storage } from "nsh";
 import type {
   AttachmentPart,
   AttachmentRef,
@@ -70,7 +71,6 @@ import type {
   UiCommands,
   WireEvent,
 } from "./contract";
-import { requestCredentials } from "./native-origin";
 import { parseQueueFacts } from "./queue";
 import { parseUpdateStatus, type UpdateStatus } from "./update";
 import { parseCommandCatalog } from "./commands";
@@ -716,23 +716,44 @@ const textOr = (value: unknown): string | undefined =>
 const objectOr = (value: unknown): Record<string, unknown> | undefined =>
   value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
 
-/** The CSRF token of the app's live session. KeelHttp keeps it current; the
- * media module (which writes through its own fetch) reads it so every non-GET
- * `/v1` request carries the header, whichever code path sends it. */
-let activeCSRFToken: string | null = null;
+/** The bearer of the app's live human session. KeelHttp keeps it current; the
+ * media module (which writes through its own fetch) reads it so every `/v1`
+ * request carries the same Authorization header, whichever code path sends it. */
+let activeSessionToken: string | null = null;
 
-export const currentCSRFToken = (): string | null => activeCSRFToken;
+const SESSION_TOKEN_KEY = "keel.session.bearer.v1";
 
-/** Attach the session's CSRF token to a non-GET request's headers. */
-export function withCSRF(
-  headers: Record<string, string> | undefined,
-  method: string,
-): Record<string, string> {
-  const merged = headers ? { ...headers } : {};
-  const upper = method.toUpperCase();
-  if (activeCSRFToken && upper !== "GET" && upper !== "HEAD" && upper !== "OPTIONS") {
-    merged["X-Keel-CSRF"] = activeCSRFToken;
+/** Restore the persisted bearer before the first API call. The terminal is
+ * headless and its tests must not share credentials across runs, so it keeps
+ * the token in memory only. */
+export async function hydrateSessionToken(): Promise<void> {
+  if (platform.idiom === "terminal") return;
+  try {
+    activeSessionToken = await Storage.getItem(SESSION_TOKEN_KEY);
+  } catch {
+    activeSessionToken = null;
   }
+}
+
+function rememberSessionToken(token: string): void {
+  activeSessionToken = token;
+  if (platform.idiom === "terminal") return;
+  void Storage.setItem(SESSION_TOKEN_KEY, token).catch(() => {});
+}
+
+function forgetSessionToken(): void {
+  activeSessionToken = null;
+  if (platform.idiom === "terminal") return;
+  void Storage.removeItem(SESSION_TOKEN_KEY).catch(() => {});
+}
+
+export const currentSessionToken = (): string | null => activeSessionToken;
+
+/** Attach the session bearer to a request's headers. Header auth needs no CSRF
+ * token: a cross-site page cannot set Authorization. */
+export function withAuth(headers: Record<string, string> | undefined): Record<string, string> {
+  const merged = headers ? { ...headers } : {};
+  if (activeSessionToken) merged.Authorization = `Bearer ${activeSessionToken}`;
   return merged;
 }
 
@@ -901,9 +922,9 @@ function parseSchedule(value: unknown): BoardScheduleView {
 export class KeelHttp implements SettingsApi, BoardApi {
   readonly base: string;
   private readonly fetchImpl: FetchLike;
-  /** The double-submit CSRF token (`/v1/auth/session` and every login/password
-   * answer carry it). Writes attach it as X-Keel-CSRF. */
-  private csrfToken: string | null = null;
+  /** The human session bearer returned by login. Every `/v1` request attaches
+   * it; there is no cookie and no CSRF token. */
+  private sessionToken: string | null = null;
   /** Called on a 401 that means "the session is no longer valid" (an expired,
    * revoked or disabled session). The store turns that into the login gate; a
    * failed login attempt is not routed here. */
@@ -913,17 +934,18 @@ export class KeelHttp implements SettingsApi, BoardApi {
     this.base = base.replace(/\/$/, "");
     // Deferred, so constructing a client never touches a platform without
     // `fetch`; only a request does.
-    this.fetchImpl = fetchImpl ?? ((input, init) => fetch(input, init));
+    this.fetchImpl = fetchImpl ?? ((input: string, init?: RequestInit) => fetch(input, init));
   }
 
   url(path: string): string {
     return `${this.base}${path}`;
   }
 
-  /** The request transport. The event stream needs it too, so the type stays
-   * usable by a test or a host that supplies its own fetch. */
+  /** The request transport with the session bearer already attached; event
+   * streams use it too. */
   transport(): FetchLike {
-    return this.fetchImpl;
+    return (input, init) =>
+      this.fetchImpl(input, { ...init, headers: this.headersFor(init) });
   }
 
   /** Install the session-expiry callback (the store's login gate). */
@@ -931,32 +953,30 @@ export class KeelHttp implements SettingsApi, BoardApi {
     this.unauthorizedHandler = handler;
   }
 
-  /** The CSRF token in force, if any (a test can assert the header). */
-  csrf(): string | null {
-    return this.csrfToken;
+  /** The bearer in force, if any (a test can assert the header). */
+  token(): string | null {
+    return this.sessionToken;
   }
 
-  /** Forget the session's CSRF token (logout, or a rejected session). */
+  /** Forget the session bearer (logout, or a rejected session). */
   clearAuth(): void {
-    this.csrfToken = null;
-    activeCSRFToken = null;
+    this.sessionToken = null;
+    forgetSessionToken();
   }
 
-  /** Parse a session document and remember its CSRF token. */
+  /** Parse a session document and remember its bearer. */
   private captureSession(value: unknown): AuthSessionView {
     const session = parseAuthSession(value);
-    if (session.csrfToken) {
-      this.csrfToken = session.csrfToken;
-      activeCSRFToken = session.csrfToken;
+    if (session.token) {
+      this.sessionToken = session.token;
+      rememberSessionToken(session.token);
     }
     return session;
   }
 
-  /** The headers a request runs with: the caller's own plus the CSRF token for
-   * every non-GET write. A write without a token is still sent (the server's
-   * 403 is the test of the browser's session); it does not silently succeed.
+  /** The headers a request runs with: the caller's own plus the session bearer.
    * Plain objects keep this working on a host with no `Headers` global. */
-  private headersFor(init: RequestInit | undefined, method: string): Record<string, string> {
+  private headersFor(init: RequestInit | undefined): Record<string, string> {
     const headers: Record<string, string> = {};
     const raw = init?.headers;
     if (raw && typeof Headers !== "undefined" && raw instanceof Headers) {
@@ -968,19 +988,17 @@ export class KeelHttp implements SettingsApi, BoardApi {
     } else if (raw) {
       Object.assign(headers, raw as Record<string, string>);
     }
-    const token = this.csrfToken ?? activeCSRFToken;
-    if (token && method !== "GET" && method !== "HEAD" && method !== "OPTIONS") {
-      headers["X-Keel-CSRF"] = token;
+    const token = this.sessionToken ?? activeSessionToken;
+    if (token && !headers.Authorization && !headers.authorization) {
+      headers.Authorization = `Bearer ${token}`;
     }
     return headers;
   }
 
   async request(path: string, init?: RequestInit): Promise<Response> {
-    const method = (init?.method ?? "GET").toUpperCase();
     const response = await this.fetchImpl(this.url(path), {
-      credentials: requestCredentials(this.base),
       ...init,
-      headers: this.headersFor(init, method),
+      headers: this.headersFor(init),
     });
     if (!response.ok) {
       const { message, issues, revision, code, eventSeq, detail } = await readErrorBody(response);
@@ -1012,8 +1030,8 @@ export class KeelHttp implements SettingsApi, BoardApi {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const response = await fetch(this.url("/v1/capabilities"), {
-        credentials: requestCredentials(this.base),
+      const response = await this.fetchImpl(this.url("/v1/capabilities"), {
+        headers: this.headersFor(undefined),
         signal: controller.signal,
       });
       if (response.ok) return "ok";
@@ -1027,20 +1045,20 @@ export class KeelHttp implements SettingsApi, BoardApi {
   }
 
   /**
-   * The session document. It is also the anonymous CSRF source: a browser that
-   * has never logged in needs the token this answer issues before it can POST
-   * the login form (the server checks CSRF on every auth write).
+   * The session document. Anonymous means no bearer is configured yet; the
+   * login form needs no CSRF exchange before it posts.
    */
   async authSession(): Promise<AuthSessionView> {
     const response = await this.request("/v1/auth/session");
     return this.captureSession(await response.json());
   }
 
-  /** Exchange username+password for the server session. The answer carries
+  /** Exchange username+password for a human session bearer. The answer carries
    * `mustChangePassword`; a 401 is the same shape for a missing account and a
    * wrong password (the server does not say which). */
   async login(username: string, password: string): Promise<AuthSessionView> {
-    if (!this.csrfToken) await this.authSession();
+    // A login starts a fresh credential; a stale bearer must not shadow it.
+    this.clearAuth();
     const response = await this.request("/v1/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -1052,7 +1070,7 @@ export class KeelHttp implements SettingsApi, BoardApi {
   /** Redeem the one-time setup token. The server does not log the browser in:
    * the account starts in the must-change state, so the caller logs in next. */
   async bootstrap(token: string, username: string, password: string, displayName?: string): Promise<void> {
-    if (!this.csrfToken) await this.authSession();
+    this.clearAuth();
     await this.request("/v1/auth/bootstrap", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -1066,7 +1084,7 @@ export class KeelHttp implements SettingsApi, BoardApi {
   }
 
   /** Change the password; the server revokes every old session and answers the
-   * fresh one (its CSRF token included). */
+   * fresh bearer. */
   async changePassword(currentPassword: string, newPassword: string): Promise<AuthSessionView> {
     const response = await this.request("/v1/auth/password", {
       method: "POST",
@@ -1129,8 +1147,7 @@ export class KeelHttp implements SettingsApi, BoardApi {
       this.url(`/v1/mcp/apps/${encodeURIComponent(appId)}/${action}`),
       {
         method: "POST",
-        credentials: requestCredentials(this.base),
-        headers: this.headersFor({ headers: { "Content-Type": "application/json" } }, "POST"),
+        headers: this.headersFor({ headers: { "Content-Type": "application/json" } }),
         body: JSON.stringify(body),
       },
     );
@@ -2637,7 +2654,7 @@ export class KeelHttp implements SettingsApi, BoardApi {
       try {
         const response = await this.transport()(
           this.url(`/v1/board/events${params.length ? `?${params.join("&")}` : ""}`),
-          { headers, signal: controller.signal, credentials: requestCredentials(this.base) },
+          { headers, signal: controller.signal },
         );
         if (!response.ok) {
           if (response.status === 404 || response.status === 403 || response.status === 401) {
@@ -3362,7 +3379,7 @@ export class HttpEventSource implements EventSource {
         // global here silently bypassed it.
         const response = await this.http.transport()(
           this.http.url(`/v1/sessions/${encodeURIComponent(this.sessionId)}/events/stream?${query.toString()}`),
-          { headers, signal: controller.signal, credentials: requestCredentials(this.http.base) },
+          { headers, signal: controller.signal },
         );
         if (!response.ok) {
           const message = await readError(response);

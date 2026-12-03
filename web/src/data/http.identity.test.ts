@@ -39,23 +39,22 @@ const stub = (handlers: Record<string, (call: Call) => Response>) => {
   return { fetchImpl, calls };
 };
 
-test("auth: the anonymous session token authorizes the login POST; the session's token authorizes writes", async () => {
+test("auth: login returns a bearer; every later write carries Authorization", async () => {
   const { fetchImpl, calls } = stub({
-    "GET /v1/auth/session": () =>
-      json(200, { authenticated: false, mode: "required", bootstrapRequired: false, csrfToken: "anon-csrf" }),
+    "GET /v1/auth/session": () => json(200, { authenticated: false, mode: "required", bootstrapRequired: false }),
     "POST /v1/auth/login": (call) => {
-      expect(call.headers["X-Keel-CSRF"]).toBe("anon-csrf");
+      expect(call.headers.Authorization).toBeUndefined();
       expect(JSON.parse(call.body)).toEqual({ username: "admin", password: "s3cret-passphrase" });
       return json(200, {
         authenticated: true,
         mode: "required",
-        csrfToken: "session-csrf",
+        token: "keel_sess_session",
         account: { id: "a-1", username: "admin", isSuperAdmin: true },
         mustChangePassword: false,
       });
     },
     "POST /v1/accounts": (call) => {
-      expect(call.headers["X-Keel-CSRF"]).toBe("session-csrf");
+      expect(call.headers.Authorization).toBe("Bearer keel_sess_session");
       expect(JSON.parse(call.body)).toEqual({ username: "bob", password: "another-passphrase" });
       return json(201, {
         account: { accountId: "a-2", username: "bob", displayName: "bob", kind: "human", isSuperAdmin: false },
@@ -64,30 +63,30 @@ test("auth: the anonymous session token authorizes the login POST; the session's
   });
   const http = new KeelHttp("", fetchImpl);
   const session = await http.authSession();
-  expect(session.csrfToken).toBe("anon-csrf");
+  expect(session.token).toBeUndefined();
   const signedIn = await http.login("admin", "s3cret-passphrase");
   expect(signedIn.authenticated).toBe(true);
-  expect(http.csrf()).toBe("session-csrf");
+  expect(http.token()).toBe("keel_sess_session");
   const created = await http.createAccount({ username: "bob", password: "another-passphrase" });
   expect(created.account.accountId).toBe("a-2");
   expect(created.issuedKey).toBeUndefined();
-  // No write ran without a token.
-  expect(calls.filter((call) => call.method !== "GET").every((call) => call.headers["X-Keel-CSRF"])).toBe(true);
+  // Every write after login carries the bearer (the login itself has none).
+  expect(
+    calls
+      .filter((call) => call.method !== "GET" && !call.url.endsWith("/v1/auth/login"))
+      .every((call) => call.headers.Authorization === "Bearer keel_sess_session"),
+  ).toBe(true);
 });
 
-test("auth: login without a prior session read fetches the anonymous CSRF token first", async () => {
+test("auth: login needs no prior session read and no CSRF exchange", async () => {
   const { fetchImpl, calls } = stub({
-    "GET /v1/auth/session": () => json(200, { authenticated: false, csrfToken: "anon" }),
-    "POST /v1/auth/login": (call) => {
-      expect(call.headers["X-Keel-CSRF"]).toBe("anon");
-      return json(200, { authenticated: true, csrfToken: "next", mustChangePassword: true });
-    },
+    "POST /v1/auth/login": () =>
+      json(200, { authenticated: true, token: "keel_sess_next", mustChangePassword: true }),
   });
   const http = new KeelHttp("", fetchImpl);
   const session = await http.login("admin", "pass");
   expect(session.mustChangePassword).toBe(true);
   expect(calls.map((call) => call.method + " " + call.url.split("?")[0])).toEqual([
-    "GET /v1/auth/session",
     "POST /v1/auth/login",
   ]);
 });
@@ -143,7 +142,7 @@ test("shares: the three families use the same trio; add/revoke keep the tuple bo
       });
     },
     "POST /v1/team-bots/support-team/shares/revoke": (call) => {
-      expect(call.headers["X-Keel-CSRF"]).toBe("csrf-1");
+      expect(call.headers.Authorization).toBe("Bearer keel_sess_share");
       expect(JSON.parse(call.body)).toEqual({ subjectType: "account", subjectId: "a-2", relation: "viewer" });
       return json(200, {
         revoked: true,
@@ -151,7 +150,12 @@ test("shares: the three families use the same trio; add/revoke keep the tuple bo
       });
     },
     "GET /v1/auth/session": () =>
-      json(200, { authenticated: true, mode: "required", csrfToken: "csrf-1", account: { id: "a-1" } }),
+      json(200, {
+        authenticated: true,
+        mode: "required",
+        token: "keel_sess_share",
+        account: { id: "a-1" },
+      }),
   });
   const http = new KeelHttp("", fetchImpl);
   await http.authSession();
@@ -254,7 +258,7 @@ test("writes: team roster CAS, grant scope query and one-time bot key plaintext"
   });
   const http = new KeelHttp("", fetchImpl);
   // A signed-in client's token; only the paths/bodies matter here.
-  (http as unknown as { csrfToken: string }).csrfToken = "csrf";
+  (http as unknown as { token: string }).token = "keel_sess_test";
   const team = await http.updateTeamBotRoster("support-team", [{ botId: "support-1", role: "captain" }], 3);
   expect(team.revision).toBe(4);
   await http.removePermissionGroupGrant("g-1", "bot.invoke", "tenant");

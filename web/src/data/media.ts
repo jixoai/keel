@@ -15,8 +15,8 @@
 // Nothing here invents a capability: a response that does not say `image: true`
 // leaves the surface in its labelled demo mode, and video/tts stay out of this
 // client entirely.
-import { withCSRF } from "./http";
-import { apiBase, requestCredentials } from "./native-origin";
+import { withAuth } from "./http";
+import { apiBase } from "./native-origin";
 
 export type MediaErrorKind = "notConfigured" | "aborted" | "http" | "network" | "invalidResponse";
 
@@ -168,9 +168,8 @@ async function requestJson(
   let response: Response;
   try {
     response = await fetch(mediaUrl(path), {
-      credentials: requestCredentials(),
       ...init,
-      headers: withCSRF(init.headers as Record<string, string> | undefined, init.method ?? "GET"),
+      headers: withAuth(init.headers as Record<string, string> | undefined),
       ...(signal ? { signal } : {}),
     });
   } catch (error) {
@@ -300,8 +299,7 @@ export async function synthesizeSpeech(
   try {
     response = await fetch(mediaUrl(SPEECH_PATH), {
       method: "POST",
-      credentials: requestCredentials(),
-      headers: withCSRF({ "Content-Type": "application/json" }, "POST"),
+      headers: withAuth({ "Content-Type": "application/json" }),
       body: JSON.stringify({
         text: request.text,
         ...(request.voice ? { voice: request.voice } : {}),
@@ -339,8 +337,7 @@ export async function transcribeAudio(
   try {
     response = await fetch(mediaUrl(TRANSCRIBE_PATH), {
       method: "POST",
-      credentials: requestCredentials(),
-      headers: withCSRF(undefined, "POST"),
+      headers: withAuth(undefined),
       body: form,
       ...(options?.signal ? { signal: options.signal } : {}),
     });

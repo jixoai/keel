@@ -80,8 +80,10 @@ test("TUI: danger Toast 提供复制错误入口", async () => {
   await app.waitFor("text:新建会话失败");
   expect(app.shows("label:复制错误")).toBe(true);
   await app.press("label:复制错误");
-  // The toast stays readable after the copy attempt; the platform's clipboard
-  // answer only changes the button's label.
+  // The copy action writes title + reason through the platform clipboard and
+  // only claims success when the platform did not answer "failed".
+  expect(app.clipboard()).toBe("新建会话失败\nauthentication required");
+  await app.waitFor("label:已复制错误");
   await app.waitFor("text:新建会话失败");
 });
 

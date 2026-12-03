@@ -43,11 +43,11 @@ test("whoami: account, bot binding and the effective (key, scope) set", () => {
   expect(me.permissions["secret.read"]).toBe(undefined);
 });
 
-test("session: login answer carries csrf + mustChangePassword; bootstrapRequired is anonymous", () => {
+test("session: login answer carries the bearer + mustChangePassword; bootstrapRequired is anonymous", () => {
   const signedIn = parseAuthSession({
     authenticated: true,
     mode: "required",
-    csrfToken: "csrf-1",
+    token: "keel_sess_1",
     account: { id: "a-1", username: "admin", displayName: "管理员", isSuperAdmin: false },
     mustChangePassword: true,
     tenantId: "t-1",
@@ -55,7 +55,7 @@ test("session: login answer carries csrf + mustChangePassword; bootstrapRequired
     expiresAt: "2026-11-23T00:00:00Z",
   });
   expect(signedIn.authenticated).toBe(true);
-  expect(signedIn.csrfToken).toBe("csrf-1");
+  expect(signedIn.token).toBe("keel_sess_1");
   expect(signedIn.mustChangePassword).toBe(true);
   expect(signedIn.accountId).toBe("a-1");
   expect(signedIn.sessionId).toBe("s-1");
@@ -64,7 +64,6 @@ test("session: login answer carries csrf + mustChangePassword; bootstrapRequired
     authenticated: false,
     mode: "required",
     bootstrapRequired: true,
-    csrfToken: "csrf-anon",
   });
   expect(anonymous.authenticated).toBe(false);
   expect(anonymous.bootstrapRequired).toBe(true);

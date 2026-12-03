@@ -86,13 +86,9 @@ export function apiBase(): string {
   });
 }
 
-/** Fetch credentials mode for an API base.
- *
- * A native shell's document origin is the NSH bundle, not the loopback API:
- * `same-origin` would drop both auth cookies on every request, and the server
- * answers CSRF 403 on the first write. `include` is what the native runtime
- * needs; a browser page with a relative base keeps the same-origin default.
- */
+/** Fetch credentials mode for a request that still reads a scoped cookie
+ * (the `/plugins/` WebView asset probe). API authentication is a bearer header
+ * and does not depend on this option. */
 export function requestCredentials(base = apiBase()): "same-origin" | "include" {
   return base && platform.os !== "web" ? "include" : "same-origin";
 }

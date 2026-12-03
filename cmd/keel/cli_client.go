@@ -7,15 +7,14 @@
 // 404 for a missing id, 409 for a reference conflict and 403 for a missing
 // permission, and this file renders them.
 //
-// Authentication (change keel-bot-identity-access, A4.3/A4.2b3a): a human
-// caller logs in with KEEL_ACCOUNT_USERNAME + KEEL_ACCOUNT_PASSWORD (or
-// --password-file) and the session cookie carries the login; a machine caller
-// presents a bot key (KEEL_AGENT_TOKEN, keel_bot_...) as a Bearer credential and
-// never logs in. Every non-GET request carries the X-Keel-CSRF token issued by
-// /v1/auth/session and refreshed by login. A password is never accepted on the
-// command line (a flag shows up in `ps`) and no credential is ever printed; the
-// only credential-shaped output is the server's own error text, which is
-// redacted on the server side.
+// Authentication: a human caller logs in with KEEL_ACCOUNT_USERNAME +
+// KEEL_ACCOUNT_PASSWORD (or --password-file) and receives a keel_sess_ bearer;
+// a machine caller presents a bot key (KEEL_AGENT_TOKEN, keel_bot_...) and never
+// logs in. Every API call carries `Authorization: Bearer`; there is no session
+// cookie and no CSRF exchange. A password is never accepted on the command line
+// (a flag shows up in `ps`) and no credential is ever printed; the only
+// credential-shaped output is the server's own error text, which is redacted on
+// the server side.
 package main
 
 import (
@@ -26,7 +25,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/http/cookiejar"
 	"net/url"
 	"os"
 	"strings"
@@ -147,9 +145,9 @@ type cliClient struct {
 	debug bool
 	// botKey is the Bearer credential of a machine caller; it never logs in.
 	botKey string
-	// csrf is the X-Keel-CSRF value for writes (the session's double-submit
-	// token). Empty means no human session has been established.
-	csrf string
+	// token is the human session bearer returned by login. Empty means no human
+	// session has been established.
+	token string
 }
 
 // apiError is a refusal from the server, carrying the machine code and the
@@ -198,15 +196,11 @@ func newCLIClient(server string) (*cliClient, error) {
 	if err != nil {
 		return nil, err
 	}
-	jar, err := cookiejar.New(nil)
-	if err != nil {
-		return nil, err
-	}
 	credential, err := resolveCLIAuth()
 	if err != nil {
 		return nil, err
 	}
-	client := &cliClient{base: base, http: &http.Client{Jar: jar}}
+	client := &cliClient{base: base, http: &http.Client{}}
 	if err := client.login(credential); err != nil {
 		return nil, err
 	}
@@ -234,13 +228,12 @@ func normalizeServerURL(raw string) (string, error) {
 }
 
 // login authenticates the resolved credential. A bot key needs no login (it is
-// presented on every request); an account first reads the anonymous CSRF token
-// from GET /v1/auth/session (the server requires X-Keel-CSRF even for the login
-// POST), then exchanges username+password for the session cookie and the
-// session's own CSRF token. No credential configured is a no-op: a loopback
-// local-only server answers without one, and a server with authentication
-// answers 401 on the real request (which names the missing setting), so no
-// error is invented here.
+// presented on every request); an account first reads GET /v1/auth/session to
+// learn whether the deployment still needs bootstrap, then exchanges
+// username+password for a keel_sess_ bearer. No credential configured is a
+// no-op: a loopback local-only server answers without one, and a server with
+// authentication answers 401 on the real request (which names the missing
+// setting), so no error is invented here.
 func (c *cliClient) login(credential cliCredential) error {
 	if credential.usesBotKey() {
 		c.botKey = credential.Token
@@ -249,36 +242,32 @@ func (c *cliClient) login(credential cliCredential) error {
 	if !credential.usesAccount() {
 		return nil
 	}
-	if err := c.prepareCSRF(); err != nil {
+	if err := c.prepareSession(); err != nil {
 		return err
 	}
 	var answer struct {
-		CSRF string `json:"csrfToken"`
+		Token string `json:"token"`
 	}
 	body := map[string]string{"username": credential.Username, "password": credential.Password}
 	if err := c.do(http.MethodPost, "/v1/auth/login", body, &answer); err != nil {
 		return fmt.Errorf("login to %s failed: %w", c.base, err)
 	}
-	if answer.CSRF != "" {
-		c.csrf = answer.CSRF
+	if answer.Token == "" {
+		return fmt.Errorf("login to %s returned no session token", c.base)
 	}
+	c.token = answer.Token
 	return nil
 }
 
-// prepareCSRF reads the anonymous session document: it sets the CSRF cookie and
-// returns the matching token, and it is also where a deployment with no super
-// admin says so (bootstrapRequired).
-func (c *cliClient) prepareCSRF() error {
+// prepareSession reads the anonymous session document: it says whether the
+// deployment still needs a super admin. It is also the pre-login probe.
+func (c *cliClient) prepareSession() error {
 	var session struct {
-		CSRF              string `json:"csrfToken"`
-		Authenticated     bool   `json:"authenticated"`
-		BootstrapRequired bool   `json:"bootstrapRequired"`
+		Authenticated     bool `json:"authenticated"`
+		BootstrapRequired bool `json:"bootstrapRequired"`
 	}
 	if err := c.do(http.MethodGet, "/v1/auth/session", nil, &session); err != nil {
 		return fmt.Errorf("read %s/v1/auth/session: %w", c.base, err)
-	}
-	if session.CSRF != "" {
-		c.csrf = session.CSRF
 	}
 	if session.BootstrapRequired {
 		return fmt.Errorf("%s has no super admin: run `keel admin bootstrap` and finish setup before logging in", c.base)
@@ -305,10 +294,9 @@ func (c *cliClient) do(method, path string, body, out any) error {
 	}
 	request.Header.Set("Accept", "application/json")
 	if c.botKey != "" {
-		// A bot key is the whole credential: no session, no CSRF token.
 		request.Header.Set("Authorization", "Bearer "+c.botKey)
-	} else if c.csrf != "" && method != http.MethodGet && method != http.MethodHead && method != http.MethodOptions {
-		request.Header.Set("X-Keel-CSRF", c.csrf)
+	} else if c.token != "" {
+		request.Header.Set("Authorization", "Bearer "+c.token)
 	}
 	response, err := c.http.Do(request)
 	if err != nil {
@@ -322,7 +310,7 @@ func (c *cliClient) do(method, path string, body, out any) error {
 			// A 401 on a read with no credential configured is the server asking
 			// for the login this shell never supplied. Name the variables instead
 			// of making the reader infer them from a one-word body.
-			if typed.Status == http.StatusUnauthorized && c.botKey == "" && c.csrf == "" {
+			if typed.Status == http.StatusUnauthorized && c.botKey == "" && c.token == "" {
 				typed.Message += " (set KEEL_ACCOUNT_USERNAME + KEEL_ACCOUNT_PASSWORD, or KEEL_AGENT_TOKEN for a bot key)"
 			}
 		}

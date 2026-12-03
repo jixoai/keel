@@ -130,7 +130,7 @@ Deployment config (serve, daemon):
   assembly lands.
 
 Environment (serve, daemon; operational only):
-  KEEL_SECRET_KEY          32-byte base64/hex key for cookie/CSRF signing (required)
+  KEEL_SECRET_KEY          32-byte base64/hex key for session token signing (required)
   KEEL_BOOTSTRAP_TOKEN     one-time setup token for a container (auth=required, no super admin)
   KEEL_OAR_JOURNAL_DIR     OAR record journal directory (session-<ref>.ndjson);
                            empty answers 501 on the external projection route

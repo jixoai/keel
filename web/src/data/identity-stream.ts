@@ -17,7 +17,6 @@
 // account writes produces one re-read, not one request per frame.
 import { signal } from "nsh";
 import type { FetchLike } from "./http";
-import { requestCredentials } from "./native-origin";
 import { can } from "./permissions";
 import { store } from "./store";
 import { identityAccess } from "./identity-access";
@@ -134,7 +133,6 @@ class IdentityStream {
       const response = await transport.transport()(transport.url("/v1/identity/events"), {
         method: "GET",
         headers: { Accept: "text/event-stream" },
-        credentials: requestCredentials(),
         signal: controller.signal,
       });
       if (!this.live(generation)) {

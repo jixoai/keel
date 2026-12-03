@@ -260,8 +260,8 @@ export KEEL_DSN='postgres://postgres:runtime@127.0.0.1:13741/runtime?sslmode=dis
 ### 本地评审服务器（账号登录 / Bot key）
 
 `scripts/serve-local.sh` 从**个人 env 文件**读取 `KEEL_DSN` / `KEEL_SERVE_TENANT` /
-`KEEL_SECRET_KEY` / `KEEL_SERVE_ADDR`，再启动 `keel serve`。cookie/CSRF 签名密钥与 DSN 因此
-不出现在命令行、shell 历史或 `ps` 输出里。
+`KEEL_SECRET_KEY` / `KEEL_SERVE_ADDR`，再启动 `keel serve`。会话 token/租户密钥签名密钥与 DSN
+因此不出现在命令行、shell 历史或 `ps` 输出里。
 
 ```bash
 scripts/serve-local.sh --build   # 编译并前台启动
@@ -269,7 +269,7 @@ scripts/serve-local.sh --stop    # 停止
 ```
 
 - **人类**用账号用户名 + 密码登录（`KEEL_ACCOUNT_USERNAME` / `KEEL_ACCOUNT_PASSWORD`，或
-  `--password-file`）；第一次用 CLI/TUI 前先登录，写请求带 `X-Keel-CSRF`。
+  `--password-file`）；第一次用 CLI/TUI 前先登录，登录后每个请求带 `Authorization: Bearer`。
 - **机器客户端**用绑定到具体 Bot 的 key（`KEEL_AGENT_TOKEN`，`keel_bot_...`），不走浏览器登录。
 - 空库首次启动：运行 `keel admin bootstrap`（或设置 `KEEL_BOOTSTRAP_TOKEN`），在浏览器用一次性
   setup token 设置首个超管；密码设置即完成，直接进入应用。脚本只提示，不打印令牌。

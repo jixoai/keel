@@ -7,8 +7,6 @@
 //   bootstrap    no super admin: the setup form, then straight into the app
 //   must-change  an authenticated session whose password must be replaced
 //   denied       the login endpoint answers 403 (not CSRF): the permission face
-//   csrf         the anonymous session carries no token, so the login POST is
-//                refused with csrf_failed (a client that lost the cookie)
 //   pending      the session document never answers (the loading state)
 //
 // Every route the store touches after a successful sign-in is answered:
@@ -42,20 +40,15 @@ const sessionBody = () => {
       return {
         authenticated: true,
         mode: "required",
-        csrfToken: "session-csrf",
         mustChangePassword: true,
         tenantId: "t-1",
         account: { id: "a-1", username: "admin", displayName: "管理员", isSuperAdmin: true },
         sessionId: "s-1",
       };
     case "bootstrap":
-      return { authenticated: false, mode: "required", bootstrapRequired: true, csrfToken: "anon-csrf" };
-    case "csrf":
-      // No token: the login POST will carry no header, exactly like a browser
-      // whose CSRF cookie was lost.
-      return { authenticated: false, mode: "required", bootstrapRequired: false };
+      return { authenticated: false, mode: "required", bootstrapRequired: true };
     default:
-      return { authenticated: false, mode: "required", bootstrapRequired: false, csrfToken: "anon-csrf" };
+      return { authenticated: false, mode: "required", bootstrapRequired: false };
   }
 };
 
@@ -64,7 +57,6 @@ const stub: FetchLike = async (input, init) => {
   const path = url.split("?")[0] ?? url;
   const method = (init?.method ?? "GET").toUpperCase();
   const body = typeof init?.body === "string" ? (JSON.parse(init.body) as Record<string, unknown>) : {};
-  const headers = (init?.headers as Record<string, string> | undefined) ?? {};
   const route = `${method} ${path}`;
 
   switch (route) {
@@ -78,18 +70,13 @@ const stub: FetchLike = async (input, init) => {
       if (scenario() === "denied") {
         return json(403, { error: "forbidden", code: "bot_browser_forbidden" });
       }
-      if (scenario() === "csrf") {
-        return headers["X-Keel-CSRF"] === "anon-csrf"
-          ? json(200, { authenticated: true, csrfToken: "session-csrf", mustChangePassword: false })
-          : json(403, { error: "a valid X-Keel-CSRF header is required for writes", code: "csrf_failed" });
-      }
       if (body.username !== "admin" || body.password !== (scenario() === "bootstrap" ? setupPassword : password)) {
         return json(401, { error: "invalid username or password", code: "invalid_credentials" });
       }
       return json(200, {
         authenticated: true,
         mode: "required",
-        csrfToken: "session-csrf",
+        token: "keel_sess_test",
         mustChangePassword: false,
         tenantId: "t-1",
         account: { id: "a-1", username: "admin", displayName: "管理员", isSuperAdmin: false },
@@ -106,7 +93,7 @@ const stub: FetchLike = async (input, init) => {
       return json(200, {
         authenticated: true,
         mode: "required",
-        csrfToken: "session-csrf-2",
+        token: "keel_sess_test_2",
         mustChangePassword: false,
         tenantId: "t-1",
         account: { id: "a-1", username: "admin", displayName: "管理员", isSuperAdmin: false },

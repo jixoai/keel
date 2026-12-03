@@ -88,13 +88,10 @@ func newFakeProductAPI(t *testing.T) *fakeProductAPI {
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/auth/session", func(w http.ResponseWriter, r *http.Request) {
-		writeFakeJSON(w, 200, map[string]any{"csrfToken": f.csrf, "authenticated": false})
+		writeFakeJSON(w, 200, map[string]any{"authenticated": false})
 	})
 	mux.HandleFunc("POST /v1/auth/login", func(w http.ResponseWriter, r *http.Request) {
 		f.record(r, "login")
-		if !f.writeAllowed(w, r) {
-			return
-		}
 		var body struct {
 			Username string `json:"username"`
 			Password string `json:"password"`
@@ -104,7 +101,7 @@ func newFakeProductAPI(t *testing.T) *fakeProductAPI {
 			writeFakeJSON(w, 401, map[string]any{"error": "invalid credentials", "code": "invalid_credentials"})
 			return
 		}
-		writeFakeJSON(w, 200, map[string]any{"csrfToken": f.csrf, "authenticated": true})
+		writeFakeJSON(w, 200, map[string]any{"token": "keel_sess_" + f.csrf, "authenticated": true})
 	})
 	mux.HandleFunc("GET /v1/bots", func(w http.ResponseWriter, r *http.Request) {
 		f.record(r, "bots.list")
@@ -323,11 +320,12 @@ func (f *fakeProductAPI) writeAllowed(w http.ResponseWriter, r *http.Request) bo
 	if r.Method == http.MethodGet {
 		return true
 	}
-	if r.Header.Get("X-Keel-CSRF") != f.csrf {
-		writeFakeJSON(w, 403, map[string]any{"error": "csrf token required", "code": "csrf_failed"})
-		return false
+	if r.Header.Get("Authorization") == "Bearer keel_sess_"+f.csrf ||
+		r.Header.Get("X-Keel-CSRF") == f.csrf {
+		return true
 	}
-	return true
+	writeFakeJSON(w, 403, map[string]any{"error": "a bearer credential is required", "code": "forbidden"})
+	return false
 }
 
 func (f *fakeProductAPI) lastRequest(t *testing.T, method, path string) recordedRequest {

@@ -10,7 +10,7 @@ without ever storing tenant credentials in plaintext.
 
 `keel start` MUST generate a 32-byte key on first run when
 `KEEL_SECRET_KEY` is unset, persist it at `$KEEL_HOME/secret.key` with mode
-0600, and use it for auth cookies, CSRF tokens and the tenant secret box. It
+0600, and use it for human session bearers and the tenant secret box. It
 MUST reuse the same key on later starts.
 
 #### Scenario: first launch
