@@ -29,7 +29,7 @@
 // (removed from `toasts`). TUI: only the newest toast shows, on the viewport's
 // status line.
 import type { JSX, StyleProp, ViewStyle } from "nsh";
-import { Text, View } from "nsh";
+import { Clipboard, signal, Text, View } from "nsh";
 import { Toast as NativeToast, ToastStack as NativeToastStack, type Anchor, type ToastTransitionStatus } from "nsh/base";
 import { color, radius, space, typeScale, weight, zIndex } from "../tokens";
 import { IconButton } from "./button";
@@ -71,6 +71,18 @@ export function Toast(props: {
   style?: StyleProp<ViewStyle>;
 }) {
   const tint = () => toastTint(props.tone ?? "default");
+  // A native window has no browser devtools and an error toast may be the only
+  // place the server's reason is shown (the Windows CSRF report). Copy the
+  // whole face in one press instead of forcing the reader to retype it.
+  const copied = signal(false);
+  const copyError = () => {
+    const text = [props.title, props.description].filter((part): part is string => !!part).join("\n");
+    if (!text) return;
+    void Clipboard.writeText(text).then(
+      () => copied.set(true),
+      () => copied.set(false),
+    );
+  };
   return (
     <NativeToast
       testID={props.testID}
@@ -105,6 +117,14 @@ export function Toast(props: {
         </View>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
           {props.action}
+          <If when={props.tone === "danger" && !!(props.title || props.description)}>
+            <IconButton
+              icon="copy"
+              size="sm"
+              label={copied() ? "已复制错误" : "复制错误"}
+              onPress={copyError}
+            />
+          </If>
           {/* A real button, not a `×` inside a `Text`: NSH's `Text` takes no
               `focusable` / `focusStyle` / `hitSlop`, so the old control could
               not join the tab order and drew no focus (2.4.7), and its glyph

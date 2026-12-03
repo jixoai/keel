@@ -16,7 +16,7 @@
 // leaves the surface in its labelled demo mode, and video/tts stay out of this
 // client entirely.
 import { withCSRF } from "./http";
-import { apiBase } from "./native-origin";
+import { apiBase, requestCredentials } from "./native-origin";
 
 export type MediaErrorKind = "notConfigured" | "aborted" | "http" | "network" | "invalidResponse";
 
@@ -168,7 +168,7 @@ async function requestJson(
   let response: Response;
   try {
     response = await fetch(mediaUrl(path), {
-      credentials: "same-origin",
+      credentials: requestCredentials(),
       ...init,
       headers: withCSRF(init.headers as Record<string, string> | undefined, init.method ?? "GET"),
       ...(signal ? { signal } : {}),
@@ -300,7 +300,7 @@ export async function synthesizeSpeech(
   try {
     response = await fetch(mediaUrl(SPEECH_PATH), {
       method: "POST",
-      credentials: "same-origin",
+      credentials: requestCredentials(),
       headers: withCSRF({ "Content-Type": "application/json" }, "POST"),
       body: JSON.stringify({
         text: request.text,
@@ -339,7 +339,7 @@ export async function transcribeAudio(
   try {
     response = await fetch(mediaUrl(TRANSCRIBE_PATH), {
       method: "POST",
-      credentials: "same-origin",
+      credentials: requestCredentials(),
       headers: withCSRF(undefined, "POST"),
       body: form,
       ...(options?.signal ? { signal: options.signal } : {}),

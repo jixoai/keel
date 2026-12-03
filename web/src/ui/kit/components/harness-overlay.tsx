@@ -54,6 +54,21 @@ function Harness() {
         <Button testID="open-dialog" label="打开对话框" onPress={() => dialogOpen.set(true)} />
         <Button testID="open-alert" label="打开确认框" onPress={() => alertOpen.set(true)} />
         <Button testID="open-sheet" label="打开抽屉" onPress={() => sheetOpen.set(true)} />
+        <Button
+          testID="add-danger-toast"
+          label="加错误提示"
+          onPress={() =>
+            toasts.update((list) => [
+              ...list,
+              {
+                id: "t-danger",
+                title: "新建会话失败",
+                description: "a valid X-Keel-CSRF header is required for writes",
+                tone: "danger",
+              },
+            ])
+          }
+        />
       </View>
 
       <View style={{ flexDirection: "row", gap: 8 }}>

@@ -65,7 +65,15 @@ rustup 的 `wasm32-unknown-unknown`、`llvm-tools` 与 `wasm-bindgen-cli 0.2.129
 prop/事件翻译留给未来的 IUI 渲染器。视觉与五态证据见 change
 `openspec/changes/keel-open-intelligent-plugin/evidence/`。
 
-## 6. 视觉证据
+## 6. Native 会话凭据
+
+原生壳的文档 origin 不是 loopback API origin，因此 `KeelHttp` 在绝对 base 下必须用
+`credentials: "include"` 发送 session/CSRF cookie；浏览器页面（相对 base）保持
+`same-origin`。`requestCredentials(base)`（`web/src/data/native-origin.ts`）是唯一判定，
+API、事件流、媒体、附件和身份流都走它。缺这个属性时，首个写请求（例如新建会话）会被
+服务端以 `403 csrf_failed` 拒绝。
+
+## 7. 视觉证据
 
 - `web/qa/screens/*.png`：21 个 web 关键状态（深/浅色、移动端、审批、引导、停止、partial、
   重连、搜索、删除确认…）。
