@@ -47,8 +47,9 @@ the same grant check as any other `model.invoke` route. The journal read route i
 
 The calling plugin resolves opaque refs from the trusted principal and its own domain
 store, then calls the port. A host-side lease registry keys every lease by `(tenant,
-caller, accountRef, profileRef)` and refuses a ref presented under a different
-tenant/account. The adapter remains responsible for its own account/profile binding and
+accountRef, profileRef)` and refuses a ref presented under a different tenant/account;
+the caller/plugin identity is recorded and checked on lookup, not part of the single-active
+key. The adapter remains responsible for its own account/profile binding and
 MUST NOT read identity from model arguments.
 
 ## 2. Wire contract (v1)
