@@ -213,7 +213,7 @@ api() { # METHOD PATH [BODY] [JAR] → status on stdout, body in last-body.json
   local base="http://127.0.0.1:$SERVE_PORT"
   local -a args=(-sS -b "$jar" -c "$jar" -X "$method")
   if [[ -s "$RUN_DIR/csrf.txt" ]]; then
-    args+=(-H "X-Keel-CSRF: $(cat "$RUN_DIR/csrf.txt")")
+    args+=(-H "Authorization: Bearer $(cat "$RUN_DIR/csrf.txt")")
   fi
   if [[ -n "$body" ]]; then
     curl "${args[@]}" "$base$path" -H 'Content-Type: application/json' \

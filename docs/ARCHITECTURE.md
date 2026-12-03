@@ -199,7 +199,7 @@ TeamBot 不拥有 Session，也不是权限主体。数据表为 `accounts` / `r
 
 认证：人类账号 + 密码（Argon2id）换 `keel_sess_...` bearer，每个 `/v1` 请求带
 `Authorization`；机器客户端用绑定 `(account_id, bot_id)` 的 Bot key。API 不使用 cookie/CSRF；
-`keel_session` cookie 只用于 `/plugins/` WebView 静态资源。旧 `KEEL_SERVE_PASSWORD`、旧 cookie
+`keel_plugin_session` cookie 只用于 `/plugins/` WebView 静态资源。旧 `KEEL_SERVE_PASSWORD`、旧 cookie
 会话、旧 `api_keys`、旧 `agents`/`agent_teams` 表删除；旧 schema 启动即拒绝，不写迁移（alpha 零兼容）。
 权限：permission-key + scope + ReBAC-lite 关系元组，`Account 权限 ∩ Harness permissions`
 是 Bot 的有效权限，Role 不授权。术语对表见 `docs/PRODUCT-TERMS.md`。

@@ -167,11 +167,8 @@ type finalResult struct {
 
 type driver struct {
 	config loadConfig
-	// csrf is the X-Keel-CSRF value for writes. Even loopback local-only auth
-	// requires the double-submit token (the cookie pair is issued by
-	// GET /v1/auth/session).
-	csrf          string
-	csrfCookie    string
+	// Human API auth is a bearer; this load fixture runs against local-only/off
+	// loopback deployments, so it needs no credential and sends no CSRF header.
 	api           *http.Client
 	sseClient     *http.Client
 	controlClient *http.Client

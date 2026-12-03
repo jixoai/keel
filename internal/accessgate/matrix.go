@@ -123,6 +123,9 @@ var rules = []Rule{
 	route(http.MethodGet, "/v1/auth/session", ModePublic, ""),
 	route(http.MethodPost, "/v1/auth/password", ModePublic, ""),
 	route(http.MethodPost, "/v1/auth/bootstrap", ModePublic, ""),
+	// The edge authenticates the session and mints an audience-bound ticket;
+	// the resource handler still owns the actual read/write decision.
+	route(http.MethodPost, "/v1/auth/webticket", ModePublic, ""),
 	// whoami is identity introspection, not a resource read: A2's own surface
 	// answers it for every authenticated credential (including bot keys).
 	route(http.MethodGet, "/v1/auth/whoami", ModePublic, ""),

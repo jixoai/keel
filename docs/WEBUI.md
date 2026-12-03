@@ -73,9 +73,16 @@ cookie，也没有 `X-Keel-CSRF`：跨站页面无法设置 Authorization 头，
 `KeelHttp` 在登录/改密时捕获 token，所有 `/v1`、媒体、附件和 SSE 都带同一头；
 非终端宿主用 NSH `Storage` 跨启动保存，登出/401 清除。CLI 同样登录后使用 bearer。
 
-`keel_session` cookie 只保留给 `/plugins/<id>/` 的 WebView 静态资源（模块图无法加
+`keel_plugin_session` cookie 只保留给 `/plugins/<id>/` 的 WebView 静态资源（模块图无法加
 header），Path 限定 `/plugins/`，在 `/v1` 上不被接受。`requestCredentials` 仍服务于
 这类资源请求，不是 API 认证。
+
+浏览器子资源（MCP App iframe 文档、`<Image>` 缩略图、外部下载、插件 WebView 的
+bridge fetch、实时语音 WebSocket 握手）无法加 header：客户端先用会话 bearer 调
+`POST /v1/auth/webticket` 换一枚短时、按受众绑定的 `keel_wvt_...` ticket
+（`mcpapp:<id>` / `file:<id>` / `plugin:<id>` / `realtime:<session>`），再放进 URL
+（或 `X-Keel-Ticket`）。ticket 只对那一个受众和路由族有效，过期、换受众、换路由都
+401；服务端仍按会话行校验，所以登出/吊销立即生效。
 
 ## 7. 视觉证据
 

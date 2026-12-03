@@ -224,7 +224,7 @@ class Api {
     const headers = { ...(options.headers || {}) };
     if (this.cookies.size > 0) headers.Cookie = this.cookieHeader();
     if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS' && this.csrf) {
-      headers['X-Keel-CSRF'] = this.csrf;
+      headers['Authorization'] = 'Bearer ' + this.csrf;
     }
     let body;
     if (options.body !== undefined) {
@@ -248,8 +248,8 @@ class Api {
         parsed = { raw: text.slice(0, 500) };
       }
     }
-    if (parsed && typeof parsed === 'object' && typeof parsed.csrfToken === 'string') {
-      this.csrf = parsed.csrfToken;
+    if (parsed && typeof parsed === 'object' && typeof parsed.token === 'string') {
+      this.csrf = parsed.token;
     }
     const account = parsed && typeof parsed === 'object' ? parsed.account : null;
     if (account && account.id) this.accountId = String(account.id);

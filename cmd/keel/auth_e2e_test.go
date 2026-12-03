@@ -562,7 +562,7 @@ func TestAuthRequiredLifecycleE2E(t *testing.T) {
 		headers map[string]string
 	}{
 		{"old passphrase", map[string]string{"Authorization": "Bearer old-serve-password"}},
-		{"old cookie", map[string]string{"Cookie": auth.SessionCookieName + "=AAAA.BBBB"}},
+		{"old cookie", map[string]string{"Cookie": auth.LegacySessionCookieName + "=" + env.ctl.cookie.Sign(uuid.New())}},
 	} {
 		if status, _, _ := env.do(env.newClient(), http.MethodGet, "/v1/sessions", nil, request.headers); status != http.StatusUnauthorized {
 			t.Fatalf("%s: %d", request.name, status)
@@ -614,7 +614,7 @@ func assertSessionCookieAttributes(t *testing.T, headers http.Header, secure boo
 	t.Helper()
 	var session string
 	for _, value := range headers.Values("Set-Cookie") {
-		if strings.HasPrefix(value, auth.SessionCookieName+"=") {
+		if strings.HasPrefix(value, auth.PluginSessionCookieName+"=") {
 			session = value
 		}
 	}
@@ -901,7 +901,7 @@ func TestAuthRejectsCrossTenantSessionAndKeyE2E(t *testing.T) {
 	}
 	cookie, _ := auth.NewSessionCookie(env.secret)
 	req, _ := http.NewRequest(http.MethodGet, env.server.URL+"/v1/sessions", nil)
-	req.Header.Set("Cookie", auth.SessionCookieName+"="+cookie.Sign(otherSession.SessionID))
+	req.Header.Set("Cookie", auth.PluginSessionCookieName+"="+cookie.Sign(otherSession.SessionID))
 	res, err := env.server.Client().Do(req)
 	if err != nil {
 		t.Fatal(err)

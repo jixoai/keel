@@ -9,10 +9,16 @@
 - [x] 1.2 Remove CSRF checks from the API edge; login, bootstrap and the
       anonymous session probe need no prior token. Machine keys keep their
       existing bearer paths.
-- [x] 1.3 Scope the remaining `keel_session` cookie to `/plugins/` WebView
-      assets only; `/v1` with only that cookie answers 401.
+- [x] 1.3 Scope the remaining `keel_plugin_session` cookie to `/plugins/`
+      WebView assets only; the retired `keel_session` cookie is expired on
+      login/logout and is rejected on `/v1`.
 - [x] 1.4 CLI logs in for a bearer and sends it on every request; no
       `X-Keel-CSRF`.
+- [x] 1.5 Mint short-lived audience-bound `keel_wvt_...` tickets
+      (`POST /v1/auth/webticket`) and accept them only on the four browser
+      subresource families: plugin bridge, MCP App view, file/attachment
+      reads, realtime upgrade. Wrong audience, expiry, unknown session and
+      any other route answer 401.
 
 ## 2. Client transport
 
@@ -25,6 +31,10 @@
       API path depends on cookies.
 - [x] 2.4 Session parsing exposes `token`; tests and fixtures no longer read
       `csrfToken`.
+- [x] 2.5 The client mints tickets for the MCP App document (gated until the
+      ticket resolves), the attachment thumbnail/download (`file:<id>`, fresh
+      at click time), the plugin page URL (template bridge calls carry it) and
+      the realtime handshake (host appends it to the WebSocket URL).
 
 ## 3. Error copy
 

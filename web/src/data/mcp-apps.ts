@@ -212,6 +212,10 @@ export interface AppDocumentSourceOptions {
   /** A reload generation: changing it makes NSH load the app document again
    * (the server ignores the parameter; the hash URL stays the identity). */
   reload?: number;
+  /** A short-lived `mcpapp:<id>` web ticket: the iframe document load cannot
+   * attach an Authorization header. Absent in local-only mode, where the
+   * anonymous loopback request is the local admin. */
+  ticket?: string;
 }
 
 /** The URL a `WebView` actually loads: an absolute http(s) URL whose origin is
@@ -255,6 +259,12 @@ export function appDocumentSource(
   }
   if (options.reload !== undefined && options.reload > 0) {
     url.searchParams.set("reload", String(options.reload));
+  }
+  if (options.ticket) {
+    // The document GET is a browser navigation: the ticket is the only
+    // credential it can carry. The audience is this app, so the URL is useless
+    // for another app, another route family, or after its short expiry.
+    url.searchParams.set("ticket", options.ticket);
   }
   return { url: url.toString() };
 }

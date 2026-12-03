@@ -26,7 +26,10 @@ const (
 	// SessionTokenScheme prefixes every human session bearer token.
 	SessionTokenScheme = "keel_sess_"
 	// SessionCookieName is retained only for plugin WebView asset hosting.
-	SessionCookieName = "keel_session"
+	PluginSessionCookieName = "keel_plugin_session"
+	// LegacySessionCookieName is the pre-header-auth cookie; it is expired on
+	// login/logout and never accepted.
+	LegacySessionCookieName = "keel_session"
 )
 
 // ErrBadSessionToken means a session bearer is absent, malformed, tampered with
@@ -110,7 +113,7 @@ func NewSessionCookie(secret []byte) (*SessionCookie, error) {
 	if len(secret) != 32 {
 		return nil, fmt.Errorf("auth: cookie key must be 32 bytes, got %d", len(secret))
 	}
-	return &SessionCookie{key: deriveKey(secret, "keel-session-cookie-v1")}, nil
+	return &SessionCookie{key: deriveKey(secret, "keel-plugin-asset-cookie-v1")}, nil
 }
 
 // Sign returns "v1.<base64url(session uuid)>.<base64url(hmac)>".

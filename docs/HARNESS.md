@@ -47,7 +47,7 @@ keel version
 - 认证是**网络中间件**（`cmd/keel/auth.go`）：人类用账号 + 密码换
   `keel_sess_...` bearer，每个 `/v1` 请求带 `Authorization: Bearer`；写请求不需要 CSRF。
   机器客户端用绑定到 Bot 的 `keel_bot_...` key（`KEEL_AGENT_TOKEN`）。服务端注入租户、剥离客户端
-  `X-Tenant-ID`。`keel_session` cookie 只用于 `/plugins/` WebView 静态资源。
+  `X-Tenant-ID`。`keel_plugin_session` cookie 只用于 `/plugins/` WebView 静态资源。
 - 空库没有超管：`keel admin bootstrap` 生成一次性 setup token（或用 `KEEL_BOOTSTRAP_TOKEN`
   传入容器），浏览器完成首次设置即完成（直接进入应用，不再强制改密）。旧 `KEEL_SERVE_PASSWORD`、旧
   cookie 会话、旧 API key 全部失效；旧 schema 启动即拒绝（alpha 零兼容）。

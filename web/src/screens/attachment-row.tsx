@@ -11,8 +11,11 @@ import type { AttachmentPart, AttachmentRef } from "../data/contract";
 import { absoluteAttachmentUrl } from "../data/attachment-link";
 import { chatViewOpenExternal } from "../embed/runtime";
 import {
+  appendWebTicket,
   attachmentPartKey,
   attachmentPartState,
+  fileIdFromUrl,
+  fileWebTicket,
   formatAttachmentSize,
   loadAttachmentPart,
   localAttachmentPart,
@@ -108,7 +111,8 @@ export function AttachmentRow(props: {
   /** Only the projection's ready thumbnail is ever a thumbnail. A `none` or
    * `failed` blob is a placeholder, never the original bytes under a
    * 280×158 crop. */
-  const thumbSrc = () => thumbnailSource(part());
+  const thumbTicket = signal("");
+  const thumbSrc = () => appendWebTicket(thumbnailSource(part()), thumbTicket());
   const thumbLoadedFor = signal<string | null>(null);
   const thumbError = signal<{ src: string; code?: string } | null>(null);
   const thumbLoaded = () => !!thumbSrc() && thumbLoadedFor() === thumbSrc();
@@ -141,13 +145,39 @@ export function AttachmentRow(props: {
   const openDownload = async () => {
     openNote.set(null);
     try {
-      const absolute = await absoluteAttachmentUrl(download());
+      const target = download();
+      const fileId = props.item.fileId || fileIdFromUrl(target);
+      // A system-browser download has no session header. Mint a fresh file
+      // ticket at click time (the cached thumbnail one may be old) and append
+      // it to the same-origin URL.
+      const ticket = fileId
+        ? await fileWebTicket(fileId, (audience) => store.webTicket(audience)).catch(() => "")
+        : "";
+      const absolute = await absoluteAttachmentUrl(appendWebTicket(target, ticket));
       const result = await chatViewOpenExternal(absolute);
       if (!result.opened) openNote.set(result.reason ?? `没有应用能打开：${absolute}`);
     } catch (error) {
       openNote.set(error instanceof Error ? error.message : String(error));
     }
   };
+  // The thumbnail is an <Image> source: no header, so it needs the same
+  // audience-bound ticket the download uses. A local-only deployment refuses
+  // the mint; the URL then stays unauthenticated, which is that mode's policy.
+  effect(() => {
+    const fileId = props.item.fileId || fileIdFromUrl(part().thumbnailUrl ?? part().downloadUrl);
+    if (!fileId) return;
+    let live = true;
+    cleanup(() => {
+      live = false;
+    });
+    void fileWebTicket(fileId, (audience) => store.webTicket(audience))
+      .then((value) => {
+        if (live) thumbTicket.set(value);
+      })
+      .catch(() => {
+        /* no mint route: the loader's anonymous request is the next word */
+      });
+  });
   effect(() => {
     if (injected()) return;
     if (props.item.fileId && props.seq !== undefined && store.attachmentPartAvailable()) {

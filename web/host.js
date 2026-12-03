@@ -652,6 +652,9 @@ function createRealtime(player) {
       model: String(args?.model ?? ""),
     });
     if (args?.providerId) query.set("provider_id", String(args.providerId));
+    // The WebSocket handshake cannot send Authorization; the app mints a
+    // short-lived `realtime:<session>` ticket and passes it here.
+    if (args?.ticket) query.set("ticket", String(args.ticket));
     return `${scheme}//${location.host}/v1/realtime?${query.toString()}`;
   };
 

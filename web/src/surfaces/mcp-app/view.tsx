@@ -69,11 +69,15 @@ interface SessionSignals {
   height: Getter<number>;
   mode: Getter<DisplayMode>;
   reload: Getter<number>;
+  /** `null` while the ticket is being minted; `""` when this deployment needs
+   * none (local-only) or the mint refused. */
+  ticket: Getter<string | null>;
   setPhase: (value: BridgePhase) => void;
   setDiagnostic: (value: BridgeFailure | null) => void;
   setHeight: (value: number) => void;
   setMode: (value: DisplayMode) => void;
   setReload: (value: number) => void;
+  setTicket: (value: string | null) => void;
 }
 
 interface AppSession {
@@ -94,6 +98,8 @@ interface AppSession {
   budget: ReloadBudget;
   disposed: boolean;
   cleanupRegistered: boolean;
+  /** The document identity the current ticket was minted for. */
+  ticketKey: string;
 }
 
 const sessions = new Map<string, AppSession>();
@@ -312,6 +318,7 @@ function createSession(callId: string, props: McpAppViewProps): AppSession {
   const height = signal(INLINE_DEFAULT_HEIGHT);
   const mode = signal<DisplayMode>("inline");
   const reload = signal(0);
+  const ticket = signal<string | null>(null);
   const session: AppSession = {
     live: props,
     ref: {},
@@ -321,11 +328,13 @@ function createSession(callId: string, props: McpAppViewProps): AppSession {
       height,
       mode,
       reload,
+      ticket,
       setPhase: (value) => phase.set(value),
       setDiagnostic: (value) => diagnostic.set(value),
       setHeight: (value) => height.set(value),
       setMode: (value) => mode.set(value),
       setReload: (value) => reload.set(value),
+      setTicket: (value) => ticket.set(value),
     },
     bridge: undefined as unknown as AppBridge,
     instance: newInstance(),
@@ -334,6 +343,7 @@ function createSession(callId: string, props: McpAppViewProps): AppSession {
     budget: createReloadBudget(),
     disposed: false,
     cleanupRegistered: false,
+    ticketKey: "",
   };
   session.bridge = buildBridge(session);
   sessions.set(callId, session);
@@ -431,6 +441,7 @@ export function McpAppView(props: McpAppViewProps) {
       sandboxOrigin: props.sandboxOrigin,
       instance: session.instance,
       reload: session.signals.reload(),
+      ticket: session.signals.ticket() || undefined,
     });
   const url = () => {
     const resolution = source();
@@ -444,6 +455,31 @@ export function McpAppView(props: McpAppViewProps) {
    * reload with a new hash is a new View and restarts the bridge. */
   const documentKey = () => `${props.app.appId}:${props.app.hash}`;
   const title = () => titleOf(props.app);
+
+  // The document is loaded by the browser/WebView, so it cannot carry the
+  // session bearer. Mint the `mcpapp:<id>` ticket first: the URL is useless to
+  // another app and expires quickly, while the load still resolves to the same
+  // session (revocation included). A deployment without the mint route
+  // (local-only) refuses, and the frame then loads anonymously — that mode maps
+  // loopback requests to the local admin.
+  effect(() => {
+    const key = documentKey();
+    if (session.ticketKey === key) return;
+    session.ticketKey = key;
+    session.signals.setTicket(null);
+    let live = true;
+    cleanup(() => {
+      live = false;
+    });
+    void store
+      .webTicket(`mcpapp:${props.app.appId}`)
+      .then((value) => {
+        if (live) session.signals.setTicket(value);
+      })
+      .catch(() => {
+        if (live) session.signals.setTicket("");
+      });
+  });
 
   if (platform.os === "web") {
     // The component body runs once; the probe is idempotent and sets the
@@ -563,11 +599,14 @@ export function McpAppView(props: McpAppViewProps) {
   const webLoading = () =>
     platform.os === "web" && (webOrigin().status === "idle" || webOrigin().status === "loading");
   const webOriginError = () => platform.os === "web" && webOrigin().status === "error";
+  /** The document load waits for its ticket: a frame mounted first would answer
+   * 401 and then reload, which reads as a broken app. */
+  const ticketPending = () => session.signals.ticket() === null;
 
-  const loadingRow = () => (
+  const loadingRow = (label = "正在读取页面来源…") => (
     <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, padding: space.md }}>
       <Icon name="clock" size={14} tint={color.mutedForeground} />
-      <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>正在读取页面来源…</Text>
+      <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{label}</Text>
     </View>
   );
 
@@ -631,8 +670,9 @@ export function McpAppView(props: McpAppViewProps) {
   const frame = (fullscreen: boolean) => (
     <View style={frameWrapperStyle(fullscreen)}>
       <If when={webLoading()}>{() => loadingRow()}</If>
+      <If when={ticketPending()}>{() => loadingRow("正在准备交互界面…")}</If>
       <If when={webOriginError()}>{() => originErrorRow()}</If>
-      <If when={!webLoading() && !webOriginError()}>
+      <If when={!webLoading() && !ticketPending() && !webOriginError()}>
         {() => (
           <If when={url()} else={sourceErrorRow()}>
             {(src) => frameContent(src(), fullscreen)}

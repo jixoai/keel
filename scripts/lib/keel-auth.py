@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
 """Authenticate an E2E script against a fresh `keel serve`.
 
-The product moved from one deployment passphrase to account login plus CSRF
-(change keel-bot-identity-access, alpha zero compatibility). Shell E2E scripts
-still need a cookie jar and an `X-Keel-CSRF` value for raw `curl` calls; this
-helper produces both without ever writing a password or a setup token to
-stdout:
+The product uses account login plus a header bearer (no CSRF). Shell E2E
+scripts need the bearer for raw `curl` calls; this helper produces it without
+ever writing a password or a setup token to stdout:
 
   * `bootstrap` reads a one-time setup token from a 0600 file, sets the first
     super admin's username/password, logs in, and changes the password once
@@ -37,7 +35,6 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import http.cookiejar
 import json
 import os
 import stat
@@ -45,7 +42,7 @@ import sys
 import urllib.error
 import urllib.request
 
-CSRF_HEADER = "X-Keel-CSRF"
+AUTH_HEADER = "Authorization"
 
 
 class Failure(RuntimeError):
@@ -55,43 +52,22 @@ class Failure(RuntimeError):
 class Client:
     def __init__(self, base: str):
         self.base = base.rstrip("/")
-        self.jar = http.cookiejar.MozillaCookieJar()
-        self.opener = urllib.request.build_opener(
-            urllib.request.HTTPCookieProcessor(self.jar)
-        )
-        self.csrf = ""
+        self.token = ""
         self.account_id = ""
 
-    def _allow_secure_loopback(self) -> None:
-        """Send Secure cookies over plain-HTTP loopback in tests.
-
-        The server marks `keel_session` and the CSRF cookie Secure (correct for
-        production). Python's cookie policy refuses to send them over http://
-        even though browsers treat loopback as a trustworthy origin, so the
-        test helper drops the flag for 127.0.0.1/localhost only. The saved
-        Netscape jar therefore stays usable by curl as well.
-        """
-
-        if not self.base.startswith("http://"):
-            return
-        for cookie in self.jar:
-            if cookie.domain in ("127.0.0.1", "localhost", "::1"):
-                cookie.secure = False
-
     def _request(self, method: str, path: str, body: dict | None = None) -> dict:
-        self._allow_secure_loopback()
         raw = None
         headers = {}
         if body is not None:
             raw = json.dumps(body).encode("utf-8")
             headers["Content-Type"] = "application/json"
-        if method not in ("GET", "HEAD", "OPTIONS") and self.csrf:
-            headers[CSRF_HEADER] = self.csrf
+        if self.token:
+            headers[AUTH_HEADER] = "Bearer " + self.token
         request = urllib.request.Request(
             self.base + path, data=raw, headers=headers, method=method
         )
         try:
-            with self.opener.open(request, timeout=20) as response:
+            with urllib.request.urlopen(request, timeout=20) as response:
                 payload = response.read()
         except urllib.error.HTTPError as err:
             payload = err.read()
@@ -109,24 +85,19 @@ class Client:
             raise Failure(f"{method} {path}: response is not JSON") from None
 
     def session(self) -> dict:
-        body = self._request("GET", "/v1/auth/session")
-        token = body.get("csrfToken") or ""
-        if not token:
-            raise Failure("GET /v1/auth/session returned no csrfToken")
-        self.csrf = token
-        return body
+        return self._request("GET", "/v1/auth/session")
 
-    def _keep_csrf(self, body: dict) -> dict:
-        token = body.get("csrfToken") or ""
+    def _keep_token(self, body: dict) -> dict:
+        token = body.get("token") or ""
         if token:
-            self.csrf = token
+            self.token = token
         account = body.get("account") or {}
         if isinstance(account, dict) and account.get("id"):
             self.account_id = str(account["id"])
         return body
 
     def bootstrap(self, token: str, username: str, password: str) -> dict:
-        return self._keep_csrf(
+        return self._keep_token(
             self._request(
                 "POST",
                 "/v1/auth/bootstrap",
@@ -135,7 +106,7 @@ class Client:
         )
 
     def login(self, username: str, password: str) -> dict:
-        return self._keep_csrf(
+        return self._keep_token(
             self._request(
                 "POST",
                 "/v1/auth/login",
@@ -144,7 +115,7 @@ class Client:
         )
 
     def change_password(self, current: str, new: str) -> dict:
-        return self._keep_csrf(
+        return self._keep_token(
             self._request(
                 "POST",
                 "/v1/auth/password",
@@ -153,10 +124,13 @@ class Client:
         )
 
     def save(self, jar_path: str, csrf_path: str) -> None:
-        self.jar.save(jar_path, ignore_discard=True, ignore_expires=True)
+        # The jar path is kept for callers that still pass -b; API auth is the
+        # bearer written to csrf_path (kept name for the existing scripts).
+        with open(jar_path, "w", encoding="utf-8") as handle:
+            handle.write("# Netscape HTTP Cookie File\n")
         os.chmod(jar_path, stat.S_IRUSR | stat.S_IWUSR)
         with open(csrf_path, "w", encoding="utf-8") as handle:
-            handle.write(self.csrf + "\n")
+            handle.write(self.token + "\n")
         os.chmod(csrf_path, stat.S_IRUSR | stat.S_IWUSR)
 
 

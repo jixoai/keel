@@ -7,7 +7,9 @@
 import type { JSX } from "nsh";
 import { cleanup, effect, signal, Text, View, WebView } from "nsh";
 import { absoluteAttachmentUrl } from "../data/attachment-link";
+import { appendWebTicket } from "../data/attachments";
 import type { AttachmentPart } from "../data/contract";
+import { store } from "../data/store";
 import { chatViewOpenExternal, chatViewPluginsVisible } from "../embed/runtime";
 import { Alert, Button, Spinner, alpha, color, font, iconSize, radius, space, typeScale, weight } from "../ui/kit";
 import { currentPluginTarget } from "./forms";
@@ -769,8 +771,30 @@ export function PluginAttachmentPreview(props: {
  * theme. The terminal never reaches it (the registry marks the target
  * unsupported first). */
 export function PluginIframeEntry(props: { entry: MountedContribution; compact?: boolean; src?: string }) {
+  const pluginId = () => props.entry.declaration.pluginId;
+  // The hosted page's module graph already carries the plugin-asset cookie, but
+  // its bridge fetches are /v1 requests and need a header. The page cannot read
+  // the HttpOnly session, so the host mints an audience-bound `plugin:<id>`
+  // ticket and puts it on the page URL; the template reads it for the bridge.
+  const ticket = signal("");
   const entryUrl = () => props.entry.declaration.entry ?? "";
-  const url = () => props.src ?? entryUrl();
+  effect(() => {
+    const id = pluginId();
+    if (!id) return;
+    let live = true;
+    cleanup(() => {
+      live = false;
+    });
+    void store
+      .webTicket(`plugin:${id}`)
+      .then((value) => {
+        if (live) ticket.set(value);
+      })
+      .catch(() => {
+        /* local-only refuses the mint; the anonymous bridge is its policy */
+      });
+  });
+  const url = () => appendWebTicket(props.src ?? entryUrl(), ticket());
   const open = async () => {
     try {
       const absolute = await absoluteAttachmentUrl(url());

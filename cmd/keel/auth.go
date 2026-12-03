@@ -30,6 +30,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"regexp"
 	"strings"
 	"time"
 
@@ -134,6 +135,7 @@ type authController struct {
 	service *auth.Service
 	cookie  *auth.SessionCookie
 	token   *auth.SessionToken
+	tickets *auth.WebTicket
 }
 
 func newAuthController(cfg authConfig, log *slog.Logger) (*authController, error) {
@@ -166,7 +168,13 @@ func newAuthController(cfg authConfig, log *slog.Logger) (*authController, error
 	if err != nil {
 		return nil, err
 	}
-	return &authController{cfg: cfg, logger: log, service: service, cookie: cookie, token: token}, nil
+	tickets, err := auth.NewWebTicket(cfg.SecretKey)
+	if err != nil {
+		return nil, err
+	}
+	return &authController{
+		cfg: cfg, logger: log, service: service, cookie: cookie, token: token, tickets: tickets,
+	}, nil
 }
 
 // register mounts the auth surface on the API mux.
@@ -176,6 +184,7 @@ func (a *authController) register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /v1/auth/session", a.session)
 	mux.HandleFunc("POST /v1/auth/password", a.changePassword)
 	mux.HandleFunc("POST /v1/auth/bootstrap", a.bootstrap)
+	mux.HandleFunc("POST /v1/auth/webticket", a.webTicket)
 	// Bot credentials live under /v1/bots/{id}/keys (A4.1). The A2 bridge routes
 	// were removed with no alias: the old paths answer 404.
 }
@@ -249,6 +258,19 @@ func (a *authController) serve(w http.ResponseWriter, r *http.Request, next http
 	if ok {
 		a.servePrincipal(w, r, principal, next)
 		return
+	}
+	// Browser loads that cannot attach a header (an iframe document, an <Image>
+	// source, a WebSocket handshake, a plugin WebView's module fetch) carry a
+	// short-lived audience-bound ticket instead. It is not a general bearer:
+	// only the four named subresource families accept it, and the ticket must
+	// name that exact resource. The session row still decides revocation.
+	if r.Header.Get("Authorization") == "" {
+		if principal, handled := a.webTicketPrincipal(w, r); handled {
+			if principal != nil {
+				a.servePrincipal(w, r, *principal, next)
+			}
+			return
+		}
 	}
 
 	if a.cfg.Mode == authModeRequired {
@@ -459,7 +481,7 @@ func (a *authController) sessionPrincipal(r *http.Request) (auth.Principal, bool
 	if !strings.HasPrefix(r.URL.Path, pluginUIPrefix) {
 		return auth.Principal{}, false, nil
 	}
-	cookie, err := r.Cookie(auth.SessionCookieName)
+	cookie, err := r.Cookie(auth.PluginSessionCookieName)
 	if err != nil {
 		return auth.Principal{}, false, nil
 	}
@@ -472,6 +494,210 @@ func (a *authController) sessionPrincipal(r *http.Request) (auth.Principal, bool
 		return auth.Principal{}, false, err
 	}
 	return principal, true, nil
+}
+
+// --- browser subresource tickets -------------------------------------------
+
+const (
+	webTicketPluginPrefix   = "plugin:"
+	webTicketMCPAppPrefix   = "mcpapp:"
+	webTicketFilePrefix     = "file:"
+	webTicketRealtimePrefix = "realtime:"
+)
+
+var (
+	webTicketPluginIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
+	webTicketAppIDPattern    = regexp.MustCompile(`^mcpapp_[0-9a-f]{16}$`)
+)
+
+type webTicketRequest struct {
+	Audience string `json:"audience"`
+}
+
+type webTicketResponse struct {
+	Ticket    string `json:"ticket"`
+	Audience  string `json:"audience"`
+	ExpiresAt string `json:"expiresAt"`
+}
+
+// webTicketTTL is per audience family: a document load or WebSocket handshake
+// happens immediately after minting, a file URL may sit in an attachment row
+// for a while, and a plugin page keeps its bridge ticket for one editing
+// session. All are far shorter than the session itself.
+func webTicketTTL(audience string) time.Duration {
+	switch {
+	case strings.HasPrefix(audience, webTicketFilePrefix):
+		return 15 * time.Minute
+	case strings.HasPrefix(audience, webTicketPluginPrefix):
+		return time.Hour
+	default:
+		return 5 * time.Minute
+	}
+}
+
+// canonicalWebTicketAudience validates and normalizes the one audience shape
+// the mint endpoint accepts. It never accepts a bare path or URL: the ticket
+// names a resource kind and id, and the edge independently derives the same
+// audience from the request it authorizes.
+func canonicalWebTicketAudience(raw string) (string, bool) {
+	raw = strings.TrimSpace(raw)
+	switch {
+	case strings.HasPrefix(raw, webTicketPluginPrefix):
+		id := strings.TrimPrefix(raw, webTicketPluginPrefix)
+		if !webTicketPluginIDPattern.MatchString(id) {
+			return "", false
+		}
+		return webTicketPluginPrefix + id, true
+	case strings.HasPrefix(raw, webTicketMCPAppPrefix):
+		id := strings.TrimPrefix(raw, webTicketMCPAppPrefix)
+		if !webTicketAppIDPattern.MatchString(id) {
+			return "", false
+		}
+		return webTicketMCPAppPrefix + id, true
+	case strings.HasPrefix(raw, webTicketFilePrefix):
+		id := strings.TrimPrefix(raw, webTicketFilePrefix)
+		parsed, err := uuid.Parse(id)
+		if err != nil || parsed.String() != id {
+			return "", false
+		}
+		return webTicketFilePrefix + id, true
+	case strings.HasPrefix(raw, webTicketRealtimePrefix):
+		id := strings.TrimPrefix(raw, webTicketRealtimePrefix)
+		parsed, err := uuid.Parse(id)
+		if err != nil || parsed.String() != id {
+			return "", false
+		}
+		return webTicketRealtimePrefix + id, true
+	default:
+		return "", false
+	}
+}
+
+// webTicket mints a short-lived browser-subresource credential for the calling
+// session. Minting does not authorize the resource: the handler still applies
+// its own permission predicate and the session row still decides revocation.
+func (a *authController) webTicket(w http.ResponseWriter, r *http.Request) {
+	principal, ok := principalFrom(r.Context())
+	if !ok || !principal.IsHuman() || principal.SessionID == uuid.Nil {
+		writeAuthError(w, http.StatusUnauthorized, "session_required", "a browser session is required to mint a web ticket")
+		return
+	}
+	var body webTicketRequest
+	if !decodeJSONBody(w, r, &body) {
+		return
+	}
+	audience, ok := canonicalWebTicketAudience(body.Audience)
+	if !ok {
+		writeAuthError(w, http.StatusBadRequest, "invalid_audience",
+			"audience must be plugin:<id>, mcpapp:<id>, file:<uuid> or realtime:<uuid>")
+		return
+	}
+	now := a.cfg.Now()
+	expires := now.Add(webTicketTTL(audience))
+	writeAuthJSON(w, http.StatusOK, webTicketResponse{
+		Ticket:    a.tickets.Sign(principal.SessionID, audience, expires),
+		Audience:  audience,
+		ExpiresAt: expires.UTC().Format(time.RFC3339),
+	})
+}
+
+// webTicketPrincipal resolves a ticket presented on a browser-subresource
+// route. handled=false means the request carried no ticket and the ordinary
+// auth policy still owns the answer. A presented ticket that is invalid, or
+// names a route family it was not minted for, is answered here.
+func (a *authController) webTicketPrincipal(w http.ResponseWriter, r *http.Request) (*auth.Principal, bool) {
+	value := strings.TrimSpace(r.Header.Get(auth.WebTicketHeaderName))
+	if value == "" {
+		value = strings.TrimSpace(r.URL.Query().Get(auth.WebTicketQueryName))
+	}
+	if value == "" {
+		return nil, false
+	}
+	audience, ok := webTicketAudienceFor(r)
+	if !ok {
+		writeAuthError(w, http.StatusUnauthorized, "invalid_web_ticket", "a web ticket cannot be used on this route")
+		return nil, true
+	}
+	sessionID, err := a.tickets.Verify(value, audience, a.cfg.Now())
+	if err != nil {
+		writeAuthError(w, http.StatusUnauthorized, "invalid_web_ticket", "authentication required")
+		return nil, true
+	}
+	principal, err := a.service.AuthenticateSession(r.Context(), sessionID)
+	if err != nil {
+		writeAuthError(w, http.StatusUnauthorized, "invalid_web_ticket", "authentication required")
+		return nil, true
+	}
+	return &principal, true
+}
+
+// webTicketAudienceFor derives the exact audience a ticketable request needs.
+// The list is deliberately closed:
+//
+//	/v1/plugins/{id}/bridge/...        plugin:<id>      (state/subscribe/call/approve)
+//	/v1/mcp/apps/{id}/view             mcpapp:<id>      (the iframe document)
+//	/v1/files/{id}[/thumbnail|/meta]   file:<id>        (<Image> and downloads)
+//	/v1/sessions/{sid}/attachments/{fileId}/part  file:<fileId>
+//	/v1/realtime?session_id=<sid>      realtime:<sid>   (WebSocket upgrade)
+//
+// Any other path has no ticket audience, so a ticket can never authenticate a
+// general API call.
+func webTicketAudienceFor(r *http.Request) (string, bool) {
+	path := r.URL.Path
+	if rest, ok := strings.CutPrefix(path, "/v1/plugins/"); ok {
+		id, tail, ok := strings.Cut(rest, "/")
+		if !ok || id == "" || !strings.HasPrefix(tail, "bridge/") {
+			return "", false
+		}
+		return webTicketPluginPrefix + id, true
+	}
+	if rest, ok := strings.CutPrefix(path, "/v1/mcp/apps/"); ok {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			return "", false
+		}
+		id, tail, ok := strings.Cut(rest, "/")
+		if ok && id != "" && tail == "view" {
+			return webTicketMCPAppPrefix + id, true
+		}
+		return "", false
+	}
+	if rest, ok := strings.CutPrefix(path, "/v1/files/"); ok {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			return "", false
+		}
+		id, tail, _ := strings.Cut(rest, "/")
+		if id == "" {
+			return "", false
+		}
+		if tail != "" && tail != "thumbnail" && tail != "meta" {
+			return "", false
+		}
+		if _, err := uuid.Parse(id); err != nil {
+			return "", false
+		}
+		return webTicketFilePrefix + id, true
+	}
+	if rest, ok := strings.CutPrefix(path, "/v1/sessions/"); ok {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			return "", false
+		}
+		parts := strings.Split(rest, "/")
+		if len(parts) != 4 || parts[1] != "attachments" || parts[3] != "part" || parts[2] == "" {
+			return "", false
+		}
+		if _, err := uuid.Parse(parts[2]); err != nil {
+			return "", false
+		}
+		return webTicketFilePrefix + parts[2], true
+	}
+	if path == "/v1/realtime" && r.Method == http.MethodGet {
+		sessionID, err := uuid.Parse(strings.TrimSpace(r.URL.Query().Get("session_id")))
+		if err != nil {
+			return "", false
+		}
+		return webTicketRealtimePrefix + sessionID.String(), true
+	}
+	return "", false
 }
 
 // --- handlers ---------------------------------------------------------------
@@ -730,16 +956,37 @@ func (a *authController) setPluginSessionCookie(w http.ResponseWriter, r *http.R
 		maxAge = int(a.cfg.SessionTTL.Seconds())
 	}
 	http.SetCookie(w, &http.Cookie{
-		Name: auth.SessionCookieName, Value: a.cookie.Sign(session.SessionID),
+		Name: auth.PluginSessionCookieName, Value: a.cookie.Sign(session.SessionID),
 		Path: "/plugins/", MaxAge: maxAge, HttpOnly: true, Secure: cookieSecure(r),
 		SameSite: http.SameSiteLaxMode,
 	})
+	expireLegacyAuthCookies(w, r)
 }
 
 func clearPluginSessionCookie(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{
-		Name: auth.SessionCookieName, Value: "", Path: "/plugins/", MaxAge: -1,
+		Name: auth.PluginSessionCookieName, Value: "", Path: "/plugins/", MaxAge: -1,
 		Expires: time.Unix(0, 0), HttpOnly: true,
+		Secure: cookieSecure(r), SameSite: http.SameSiteLaxMode,
+	})
+	expireLegacyAuthCookies(w, r)
+}
+
+// expireLegacyAuthCookies removes the pre-header-auth cookie pair. The old
+// keel_session was signed with a different key label, but browsers may still
+// hold it at Path=/, so login and logout delete both path variants (and the
+// old readable CSRF cookie) instead of leaving a stale credential behind.
+func expireLegacyAuthCookies(w http.ResponseWriter, r *http.Request) {
+	for _, path := range []string{"/", "/plugins/"} {
+		http.SetCookie(w, &http.Cookie{
+			Name: auth.LegacySessionCookieName, Value: "", Path: path, MaxAge: -1,
+			Expires: time.Unix(0, 0), HttpOnly: true,
+			Secure: cookieSecure(r), SameSite: http.SameSiteLaxMode,
+		})
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name: "keel_csrf", Value: "", Path: "/", MaxAge: -1,
+		Expires: time.Unix(0, 0), HttpOnly: false,
 		Secure: cookieSecure(r), SameSite: http.SameSiteLaxMode,
 	})
 }

@@ -112,7 +112,7 @@ func TestPluginCookieSecureByTransport(t *testing.T) {
 			session := store.AuthSession{SessionID: uuid.New(), ExpiresAt: ctl.cfg.Now().Add(time.Hour)}
 			ctl.setPluginSessionCookie(rec, req, session)
 			cookies := cookiesByName(t, rec)
-			cookie, ok := cookies[auth.SessionCookieName]
+			cookie, ok := cookies[auth.PluginSessionCookieName]
 			if !ok {
 				t.Fatalf("plugin session cookie missing: %v", cookies)
 			}
@@ -151,9 +151,13 @@ func TestClearPluginCookieUsesRequestSecurity(t *testing.T) {
 			rec := httptest.NewRecorder()
 			clearPluginSessionCookie(rec, req)
 			cookies := cookiesByName(t, rec)
-			cookie, ok := cookies[auth.SessionCookieName]
-			if !ok || len(cookies) != 1 {
-				t.Fatalf("clear set %d cookies; want only %s", len(cookies), auth.SessionCookieName)
+			cookie, ok := cookies[auth.PluginSessionCookieName]
+			if !ok {
+				t.Fatalf("clear did not expire %s: %v", auth.PluginSessionCookieName, cookies)
+			}
+			legacy, ok := cookies[auth.LegacySessionCookieName]
+			if !ok || legacy.Path != "/plugins/" {
+				t.Fatalf("clear did not expire the legacy session cookie: %v", cookies)
 			}
 			if cookie.Secure != tc.secure {
 				t.Errorf("plugin cookie Secure = %v; want %v", cookie.Secure, tc.secure)

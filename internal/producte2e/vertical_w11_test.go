@@ -307,36 +307,20 @@ func tailFile(path string, lines int) string {
 // local-only session authenticates the loopback request as the built-in local
 // admin, and writes carry the double-submit CSRF pair (cookie + header).
 type apiClient struct {
-	t      *testing.T
-	base   string
-	http   *http.Client
-	csrf   string
-	cookie string
+	t    *testing.T
+	base string
+	http *http.Client
 }
 
 func newAPIClient(t *testing.T, base string) *apiClient {
 	t.Helper()
-	client := &apiClient{t: t, base: base, http: &http.Client{Timeout: 60 * time.Second}}
-	code, headers, raw := client.raw("GET", "/v1/auth/session", nil, false)
-	if code != 200 {
-		t.Fatalf("GET /v1/auth/session = %d: %s", code, raw)
-	}
-	var body struct {
-		CSRF string `json:"csrfToken"`
-	}
-	if err := json.Unmarshal(raw, &body); err != nil || body.CSRF == "" {
-		t.Fatalf("GET /v1/auth/session carried no csrfToken: %v body=%s", err, raw)
-	}
-	client.csrf = body.CSRF
-	cookies := headers.Values("Set-Cookie")
-	if len(cookies) == 0 {
-		t.Fatalf("GET /v1/auth/session set no cookie: %v", headers)
-	}
-	client.cookie = strings.SplitN(cookies[0], ";", 2)[0]
-	return client
+	// The product E2E harness runs a local-only/off deployment: anonymous
+	// loopback requests are the local admin, and header auth removed CSRF.
+	return &apiClient{t: t, base: base, http: &http.Client{Timeout: 60 * time.Second}}
 }
 
-// raw performs one request. write=true adds the CSRF pair.
+// raw performs one request. write is retained for call-site readability; the
+// local admin needs no CSRF/header credential.
 func (c *apiClient) raw(method, path string, body any, write bool) (int, http.Header, []byte) {
 	var reader io.Reader
 	if body != nil {
@@ -352,10 +336,6 @@ func (c *apiClient) raw(method, path string, body any, write bool) (int, http.He
 	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
-	}
-	if write {
-		req.Header.Set("X-Keel-CSRF", c.csrf)
-		req.Header.Set("Cookie", c.cookie)
 	}
 	res, err := c.http.Do(req)
 	if err != nil {

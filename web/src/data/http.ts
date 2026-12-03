@@ -1111,6 +1111,23 @@ export class KeelHttp implements SettingsApi, BoardApi {
     return (await response.json()) as Record<string, unknown>;
   }
 
+  /** `POST /v1/auth/webticket`: a short-lived, audience-bound credential for a
+   * browser subresource that cannot attach `Authorization` (an iframe
+   * document, an <Image> source, a WebSocket handshake, a plugin WebView
+   * bridge). The ticket is not a general bearer: it still names this session,
+   * so revocation and expiry apply. */
+  async webTicket(audience: string): Promise<string> {
+    const response = await this.request("/v1/auth/webticket", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ audience }),
+    });
+    const body = asRecord(await response.json());
+    const ticket = typeof body.ticket === "string" ? body.ticket : "";
+    if (!ticket) throw new Error("服务端没有返回 web ticket");
+    return ticket;
+  }
+
   /** `GET /v1/mcp/apps`: the app catalogue (plus the theme palettes and the
    * optional second origin). A deployment without the surface answers 501; the
    * caller reports the server's reason and falls back to text. */
