@@ -3,9 +3,10 @@
 //
 // The package is a contract, not a browser engine. It defines:
 //
-//   - one closed command set (open, read, snapshot, click, fill, press, scroll,
-//     waitFor, upload, download, screenshot, getState) plus the control
-//     operations resume, release, close and heartbeat;
+//   - one closed page-command set (open, read, snapshot, click, fill, press,
+//     scroll, waitFor, upload, download, screenshot, getState) plus the control
+//     operations resume, release and close; heartbeat is a separate
+//     Port.Heartbeat control, not a page command;
 //   - identity that comes only from a trusted Invocation (tenant, Bot, account,
 //     session and tool-call id); accountRef and profileRef are opaque strings
 //     the calling plugin derives from that trusted principal and its own domain
@@ -18,10 +19,10 @@
 //   - typed outcomes (ok, needs_human, timeout, cancelled, unknown_outcome,
 //     failed) that distinguish a timeout phase, an attempted side effect and a
 //     terminal unknown outcome from an ordinary failure;
-//   - evidence with URL, title, capture time, bounded HTML/text and
-//     content-addressed SHA-256 references for HTML, text, screenshots and
-//     downloads; credential-shaped values are redacted, and a redaction
-//     failure fails the command instead of returning the secret.
+//   - evidence with URL, title, capture time, bounded HTML/text, flat screenshot
+//     and download fields, and SHA-256 hashes; credential-shaped values are
+//     redacted, and a redaction failure fails the command instead of returning
+//     the secret.
 //
 // Keel ships the in-process mock adapter (Mock) as the conformance reference.
 // The BU adapter is a follow-up: it must implement the same Port and pass the
