@@ -454,10 +454,25 @@ func caseLeaseContention(h *harness) {
 	if state.State.Lease.LeaseID != first.LeaseID {
 		h.t.Fatalf("busy contention changed the active lease")
 	}
+	// PluginID is caller metadata, not a second profile namespace: another
+	// plugin is still profile_busy, and it cannot use the first plugin's lease.
+	otherPlugin := h.request(0, browserport.CommandOpen, browserport.Args{URL: h.url(browserport.FixtureOpen)})
+	otherPlugin.Invocation.PluginID = "plugin-other"
+	pluginBusy := h.execute(otherPlugin)
+	h.requireOutcome(pluginBusy, browserport.OutcomeFailed)
+	h.requireCode(pluginBusy, browserport.CodeProfileBusy)
+	foreignPlugin := h.withLease(h.request(0, browserport.CommandGetState, browserport.Args{}), first)
+	foreignPlugin.Invocation.PluginID = "plugin-other"
+	h.requireCode(h.execute(foreignPlugin), browserport.CodePolicyDenied)
+	// A different session presenting the same lease is a policy denial too.
+	foreignSession := h.withLease(h.request(0, browserport.CommandGetState, browserport.Args{}), first)
+	foreignSession.Invocation.SessionID = "session-other"
+	h.requireCode(h.execute(foreignSession), browserport.CodePolicyDenied)
 	// After release the profile is free again.
 	h.closeLease(h.withLease(h.request(0, browserport.CommandClose, browserport.Args{}), first))
 	again := h.execute(h.request(0, browserport.CommandOpen, browserport.Args{URL: h.url(browserport.FixtureOpen)}))
 	h.requireOutcome(again, browserport.OutcomeOK)
+	h.closeLease(h.withLease(h.request(0, browserport.CommandClose, browserport.Args{}), again))
 }
 
 func caseLeaseTTLAndRelease(h *harness) {
@@ -488,6 +503,19 @@ func caseLeaseTTLAndRelease(h *harness) {
 	h.requireOutcome(second, browserport.OutcomeOK)
 	if second.Lease == nil || second.Lease.State != browserport.LeaseReleased {
 		h.t.Fatalf("second close changed the recorded state: %+v", second.Lease)
+	}
+	// The release control operation has the same idempotent semantics as close.
+	releaseTarget := h.open(0, browserport.FixtureOpen)
+	releaseRequest := h.withLease(h.request(0, browserport.CommandRelease, browserport.Args{}), releaseTarget)
+	released := h.execute(releaseRequest)
+	h.requireOutcome(released, browserport.OutcomeOK)
+	if released.Lease == nil || released.Lease.State != browserport.LeaseReleased {
+		h.t.Fatalf("release did not report a released lease: %+v", released.Lease)
+	}
+	releasedAgain := h.execute(releaseRequest)
+	h.requireOutcome(releasedAgain, browserport.OutcomeOK)
+	if releasedAgain.Lease == nil || releasedAgain.Lease.State != browserport.LeaseReleased {
+		h.t.Fatalf("second release changed the recorded state: %+v", releasedAgain.Lease)
 	}
 
 	// Heartbeat renews a live lease; a lost one is refused.
@@ -818,6 +846,11 @@ func resultText(result browserport.Result) string {
 	}
 	if result.State != nil {
 		builder.WriteString(result.State.URL + "|" + result.State.Title + "|")
+		builder.WriteString(result.State.Lease.LeaseID + "|" + string(result.State.Lease.AccountRef) + "|" +
+			string(result.State.Lease.ProfileRef) + "|" + string(result.State.Lease.State) + "|")
+		if result.State.Human != nil {
+			builder.WriteString(string(result.State.Human.Reason) + "|" + result.State.Human.Instructions + "|")
+		}
 	}
 	for _, ref := range result.SnapshotRefs {
 		builder.WriteString(ref.Ref + "|" + ref.Selector + "|" + ref.Label + "|")

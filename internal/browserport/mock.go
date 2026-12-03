@@ -501,7 +501,7 @@ func (m *Mock) Execute(ctx context.Context, request Request) Result {
 	if !ok {
 		return refused(&Error{Code: CodeLeaseLost, Message: "the lease context is not active"})
 	}
-	if ctx.Err() != nil && request.Command.IsPageCommand() {
+	if ctx.Err() != nil {
 		return m.cancelled(request, session)
 	}
 	result := m.dispatch(request, session, info)
@@ -714,8 +714,8 @@ func (m *Mock) snapshot(request Request, session *mockSession) Result {
 		Evidence:     evidence,
 		LeaseID:      session.leaseID,
 		PageID:       pageID(session),
-		URL:          session.url,
-		Title:        session.title,
+		URL:          evidence.URL,
+		Title:        evidence.Title,
 		SnapshotRefs: refs,
 	}
 }
@@ -749,8 +749,8 @@ func (m *Mock) click(request Request, session *mockSession) Result {
 				Evidence: evidence,
 				LeaseID:  session.leaseID,
 				PageID:   pageID(session),
-				URL:      session.url,
-				Title:    session.title,
+				URL:      evidence.URL,
+				Title:    evidence.Title,
 			}
 		}
 		// The click dispatched but the navigation target is unknown: the side
@@ -827,8 +827,8 @@ func (m *Mock) press(request Request, session *mockSession) Result {
 				Evidence: evidence,
 				LeaseID:  session.leaseID,
 				PageID:   pageID(session),
-				URL:      session.url,
-				Title:    session.title,
+				URL:      evidence.URL,
+				Title:    evidence.Title,
 			}
 		}
 		return m.unknownOutcome(session, "the submit was dispatched but the destination could not be observed")
@@ -873,8 +873,8 @@ func (m *Mock) waitFor(request Request, session *mockSession) Result {
 			Evidence: evidence,
 			LeaseID:  session.leaseID,
 			PageID:   pageID(session),
-			URL:      session.url,
-			Title:    session.title,
+			URL:      evidence.URL,
+			Title:    evidence.Title,
 		}
 	}
 	// The mock never sleeps: an unmet condition at the deadline is a typed
@@ -932,8 +932,8 @@ func (m *Mock) download(request Request, session *mockSession) Result {
 		Evidence: updated,
 		LeaseID:  session.leaseID,
 		PageID:   pageID(session),
-		URL:      session.url,
-		Title:    session.title,
+		URL:      updated.URL,
+		Title:    updated.Title,
 	}
 }
 
@@ -965,8 +965,8 @@ func (m *Mock) screenshot(_ Request, session *mockSession) Result {
 		Evidence: updated,
 		LeaseID:  session.leaseID,
 		PageID:   pageID(session),
-		URL:      session.url,
-		Title:    session.title,
+		URL:      updated.URL,
+		Title:    updated.Title,
 	}
 }
 
@@ -1165,8 +1165,8 @@ func (m *Mock) failureResult(_ Request, session *mockSession, failure *MockFailu
 		Evidence: evidence,
 		LeaseID:  session.leaseID,
 		PageID:   pageID(session),
-		URL:      session.url,
-		Title:    session.title,
+		URL:      evidence.URL,
+		Title:    evidence.Title,
 		Error:    &Error{Code: code, Message: message, Retryable: false},
 	}
 	switch failure.Outcome {

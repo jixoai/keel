@@ -27,18 +27,19 @@ const (
 	maxLeaseIDBytes = 128
 )
 
-// leaseKey is the single-active namespace: one tenant, plugin, account and
-// profile. A profile is never shared across tenants, plugins or accounts.
+// leaseKey is the single-active namespace: one tenant, account and profile.
+// The plugin that acquired the lease is recorded on the Lease and checked on
+// every lookup/release, but it is not part of the key: one profile must not be
+// opened twice just because two callers' plugin ids differ.
 type leaseKey struct {
 	TenantID   string
-	PluginID   string
 	AccountID  string
 	AccountRef AccountRef
 	ProfileRef ProfileRef
 }
 
 func (k leaseKey) String() string {
-	return k.TenantID + "|" + k.PluginID + "|" + k.AccountID + "|" +
+	return k.TenantID + "|" + k.AccountID + "|" +
 		string(k.AccountRef) + "|" + string(k.ProfileRef)
 }
 
@@ -78,8 +79,8 @@ type LeaseRegistry struct {
 	mint   LeaseMinter
 	ttl    time.Duration
 	maxAge time.Duration
-	active map[string]*Lease // by lease id
-	byKey  map[string]*Lease // by leaseKey.String()
+	active map[string]*Lease   // by lease id
+	byKey  map[leaseKey]*Lease // by profile identity; no string concatenation
 }
 
 // NewLeaseRegistry builds a registry. ttl <= 0 uses DefaultLeaseTTL; maxAge <= 0
@@ -109,7 +110,7 @@ func NewLeaseRegistry(now func() time.Time, mint LeaseMinter, ttl, maxAge time.D
 		ttl:    ttl,
 		maxAge: maxAge,
 		active: make(map[string]*Lease),
-		byKey:  make(map[string]*Lease),
+		byKey:  make(map[leaseKey]*Lease),
 	}
 }
 
@@ -128,14 +129,14 @@ func (r *LeaseRegistry) Acquire(inv Invocation, accountRef AccountRef, profileRe
 		return nil, err
 	}
 	key := leaseKey{
-		TenantID: inv.TenantID, PluginID: inv.PluginID, AccountID: inv.AccountID,
+		TenantID: inv.TenantID, AccountID: inv.AccountID,
 		AccountRef: accountRef, ProfileRef: profileRef,
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	at := r.now()
 	r.expireLocked(at)
-	if existing, ok := r.byKey[key.String()]; ok {
+	if existing, ok := r.byKey[key]; ok {
 		remaining := existing.expiresAt.Sub(at)
 		if remaining > maxBusyRetryAfter {
 			remaining = maxBusyRetryAfter
@@ -168,8 +169,26 @@ func (r *LeaseRegistry) Acquire(inv Invocation, accountRef AccountRef, profileRe
 		state:     LeaseActive,
 	}
 	r.active[leaseID] = lease
-	r.byKey[key.String()] = lease
+	r.byKey[key] = lease
 	return lease, nil
+}
+
+// validateLeaseQuery checks the caller binding and lease id shape before any
+// registry lookup. It performs no locking.
+func validateLeaseQuery(inv Invocation, accountRef AccountRef, profileRef ProfileRef, leaseID string) *Error {
+	if err := inv.Validate(); err != nil {
+		return err
+	}
+	if err := accountRef.Validate(); err != nil {
+		return err
+	}
+	if err := profileRef.Validate(); err != nil {
+		return err
+	}
+	if leaseID == "" || len(leaseID) > maxLeaseIDBytes {
+		return &Error{Code: CodeLeaseLost, Message: "the lease id is missing or malformed"}
+	}
+	return nil
 }
 
 // Lookup returns the live lease for an id belonging to the caller's exact
@@ -177,21 +196,18 @@ func (r *LeaseRegistry) Acquire(inv Invocation, accountRef AccountRef, profileRe
 // tenant/account/session is lease_lost; a lease presented with different refs
 // is policy_denied. The returned lease is a snapshot copy.
 func (r *LeaseRegistry) Lookup(inv Invocation, accountRef AccountRef, profileRef ProfileRef, leaseID string) (LeaseInfo, *Error) {
-	if err := inv.Validate(); err != nil {
-		return LeaseInfo{}, err
-	}
-	if err := accountRef.Validate(); err != nil {
-		return LeaseInfo{}, err
-	}
-	if err := profileRef.Validate(); err != nil {
-		return LeaseInfo{}, err
-	}
-	if leaseID == "" || len(leaseID) > maxLeaseIDBytes {
-		return LeaseInfo{}, &Error{Code: CodeLeaseLost, Message: "the lease id is missing or malformed"}
+	if typed := validateLeaseQuery(inv, accountRef, profileRef, leaseID); typed != nil {
+		return LeaseInfo{}, typed
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	at := r.now()
+	return r.lookupLocked(inv, accountRef, profileRef, leaseID, r.now())
+}
+
+// lookupLocked implements Lookup with the registry lock already held. Using a
+// single critical section is what keeps an expiry check and a later renewal
+// from racing with the clock.
+func (r *LeaseRegistry) lookupLocked(inv Invocation, accountRef AccountRef, profileRef ProfileRef, leaseID string, at time.Time) (LeaseInfo, *Error) {
 	r.expireLocked(at)
 	lease, ok := r.active[leaseID]
 	if !ok {
@@ -201,31 +217,28 @@ func (r *LeaseRegistry) Lookup(inv Invocation, accountRef AccountRef, profileRef
 		return LeaseInfo{}, &Error{Code: CodeLeaseLost, Message: "the lease is no longer active"}
 	}
 	if lease.key.TenantID != inv.TenantID || lease.key.AccountID != inv.AccountID ||
-		lease.key.PluginID != inv.PluginID || lease.sessionID != inv.SessionID {
+		lease.pluginID != inv.PluginID || lease.sessionID != inv.SessionID {
 		return LeaseInfo{}, &Error{Code: CodePolicyDenied, Message: "the lease belongs to another tenant, account, plugin or session"}
 	}
 	if lease.key.AccountRef != accountRef || lease.key.ProfileRef != profileRef {
 		return LeaseInfo{}, &Error{Code: CodePolicyDenied, Message: "the lease belongs to another profile binding"}
 	}
-	info := lease.info()
-	return info, nil
+	return lease.info(), nil
 }
 
 // Touch records activity on a live lease and renews its idle deadline. It
 // returns the refreshed info or the typed loss reason.
 func (r *LeaseRegistry) Touch(inv Invocation, accountRef AccountRef, profileRef ProfileRef, leaseID string) (LeaseInfo, *Error) {
-	// Validate and expire through Lookup first; the lock is re-acquired below
-	// for the renewal itself.
-	if _, typed := r.Lookup(inv, accountRef, profileRef, leaseID); typed != nil {
+	if typed := validateLeaseQuery(inv, accountRef, profileRef, leaseID); typed != nil {
 		return LeaseInfo{}, typed
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	lease, ok := r.active[leaseID]
-	if !ok {
-		return LeaseInfo{}, &Error{Code: CodeLeaseLost, Message: "the lease is not active"}
-	}
 	at := r.now()
+	if _, typed := r.lookupLocked(inv, accountRef, profileRef, leaseID, at); typed != nil {
+		return LeaseInfo{}, typed
+	}
+	lease := r.active[leaseID]
 	// Renewal never extends past the absolute lifetime.
 	expires := at.Add(r.ttl)
 	if expires.After(lease.deadline) {
@@ -268,7 +281,7 @@ func (r *LeaseRegistry) Release(inv Invocation, accountRef AccountRef, profileRe
 		}, nil
 	}
 	if lease.key.TenantID != inv.TenantID || lease.key.AccountID != inv.AccountID ||
-		lease.key.PluginID != inv.PluginID || lease.sessionID != inv.SessionID ||
+		lease.pluginID != inv.PluginID || lease.sessionID != inv.SessionID ||
 		lease.key.AccountRef != accountRef || lease.key.ProfileRef != profileRef {
 		return LeaseInfo{}, &Error{Code: CodePolicyDenied, Message: "the lease belongs to another binding"}
 	}
@@ -291,7 +304,7 @@ func (r *LeaseRegistry) Restart() int {
 		}
 	}
 	r.active = make(map[string]*Lease)
-	r.byKey = make(map[string]*Lease)
+	r.byKey = make(map[leaseKey]*Lease)
 	return count
 }
 
@@ -316,8 +329,8 @@ func (r *LeaseRegistry) expireLocked(at time.Time) {
 func (r *LeaseRegistry) releaseLocked(lease *Lease, state LeaseState) {
 	lease.state = state
 	delete(r.active, lease.leaseID)
-	if current, ok := r.byKey[lease.key.String()]; ok && current == lease {
-		delete(r.byKey, lease.key.String())
+	if current, ok := r.byKey[lease.key]; ok && current == lease {
+		delete(r.byKey, lease.key)
 	}
 }
 

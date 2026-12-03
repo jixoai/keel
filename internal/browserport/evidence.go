@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"sync"
 	"time"
 	"unicode/utf8"
 )
@@ -20,6 +21,7 @@ type BlobStore interface {
 // returns the bytes it was created from, and an updated page produces a new
 // capture with a new ref.
 type MemoryBlobs struct {
+	mu      sync.RWMutex
 	objects map[string][]byte
 }
 
@@ -33,6 +35,8 @@ func (m *MemoryBlobs) Put(data []byte) (string, string, error) {
 	sum := sha256.Sum256(data)
 	digest := hex.EncodeToString(sum[:])
 	ref := RefPrefix + digest
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	if existing, ok := m.objects[ref]; ok {
 		if len(existing) != len(data) {
 			return "", "", fmt.Errorf("browserport: digest collision for %s", ref)
@@ -45,6 +49,8 @@ func (m *MemoryBlobs) Put(data []byte) (string, string, error) {
 
 // Get returns the bytes behind a reference.
 func (m *MemoryBlobs) Get(ref string) ([]byte, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
 	data, ok := m.objects[ref]
 	if !ok {
 		return nil, fmt.Errorf("browserport: no evidence object %q", ref)
@@ -53,7 +59,11 @@ func (m *MemoryBlobs) Get(ref string) ([]byte, error) {
 }
 
 // Len reports the number of stored objects (test helper).
-func (m *MemoryBlobs) Len() int { return len(m.objects) }
+func (m *MemoryBlobs) Len() int {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return len(m.objects)
+}
 
 // BoundedCapture is one redacted observation, hashed and bounded for the
 // caller. The full value is always stored as a content-addressed object.
@@ -117,6 +127,13 @@ type EvidenceBuilder struct {
 // copies.
 func (b EvidenceBuilder) BuildEvidence(obs observation, html, text string, secrets []string) (Evidence, error) {
 	redactedURL, err := RedactURL(obs.url)
+	if err != nil {
+		return Evidence{}, err
+	}
+	// A URL can echo a fill value under a benign query key (`?q=...`), not only
+	// under a credential-shaped one. RedactURL handles the latter; known caller
+	// values must be removed from the URL too, or evidence.URL leaks them.
+	redactedURL, err = redactKnownValues(redactedURL, secrets)
 	if err != nil {
 		return Evidence{}, err
 	}

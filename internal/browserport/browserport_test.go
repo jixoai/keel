@@ -201,6 +201,49 @@ func TestRedactURLRemovesSecretsAndUserinfo(t *testing.T) {
 	}
 }
 
+func TestEvidenceURLRedactsKnownFillValue(t *testing.T) {
+	builder := EvidenceBuilder{Store: NewMemoryBlobs()}
+	evidence, err := builder.BuildEvidence(observation{
+		url:        "https://mock.example/results?q=lens-query-7&next=%2Fhome",
+		title:      "Results",
+		capturedAt: time.Date(2026, 11, 29, 10, 0, 0, 0, time.UTC),
+	}, "<p>Results</p>", "Results", []string{"lens-query-7"})
+	if err != nil {
+		t.Fatalf("BuildEvidence: %v", err)
+	}
+	if strings.Contains(evidence.URL, "lens-query-7") {
+		t.Fatalf("evidence URL leaked a known fill value: %s", evidence.URL)
+	}
+	if !strings.Contains(evidence.URL, "next=%2Fhome") {
+		t.Fatalf("evidence URL lost a benign query parameter: %s", evidence.URL)
+	}
+}
+
+func TestRedactionRemovesHTMLEscapedKnownValues(t *testing.T) {
+	input := `<div title="a&amp;b=c">a&amp;b=c</div>` +
+		`<div title="ab&quot;cd">ab&quot;cd</div>` +
+		`<div title="a&#38;b=c">a&#38;b=c</div>`
+	out, err := RedactWithValues(nil, input, []string{"a&b=c", `ab"cd`})
+	if err != nil {
+		t.Fatalf("RedactWithValues: %v", err)
+	}
+	for _, form := range []string{
+		"a&b=c", "a&amp;b=c", "a&#38;b=c", `ab"cd`, "ab&quot;cd", "ab&#34;cd",
+	} {
+		if strings.Contains(out, form) {
+			t.Fatalf("escaped known value %q survived: %s", form, out)
+		}
+	}
+	if !strings.Contains(out, RedactedValue) {
+		t.Fatalf("no redaction marker in output: %s", out)
+	}
+	// An entity spelling outside the replacement set must fail closed rather
+	// than return the decoded secret.
+	if _, err := RedactWithValues(nil, "a&#x00026;b=c", []string{"a&b=c"}); err == nil {
+		t.Fatalf("an unhandled HTML entity spelling was accepted")
+	}
+}
+
 func TestCredentialKeyClassification(t *testing.T) {
 	for _, key := range []string{
 		"password", "PASSWORD", "access_token", "refreshToken", "csrf_token",
@@ -334,6 +377,32 @@ func TestLeaseRegistrySingleActiveAndTypedLosses(t *testing.T) {
 	// The foreign release attempt did not destroy the rightful lease.
 	if _, typed := registry.Lookup(inv, aw, pw, third.ID()); typed != nil {
 		t.Fatalf("a foreign release destroyed the lease: %v", typed)
+	}
+}
+
+func TestLeaseRegistryOneProfileOneLeaseAcrossPlugins(t *testing.T) {
+	clock := NewClock(time.Date(2026, 11, 29, 10, 0, 0, 0, time.UTC))
+	registry := NewLeaseRegistry(clock.Now, NewSequentialMinter(), time.Minute, 10*time.Minute)
+	inv := Invocation{
+		TenantID: "t", BotID: "b", AccountID: "a", SessionID: "s",
+		ToolCallID: "c", PluginID: "plugin-a",
+	}
+	aw := AccountRef("acct")
+	pw := ProfileRef("profile")
+	lease, typed := registry.Acquire(inv, aw, pw)
+	if typed != nil {
+		t.Fatalf("Acquire: %v", typed)
+	}
+	// PluginID is caller metadata, not part of the profile identity. A second
+	// plugin must not be able to open a second context for the same profile.
+	other := inv
+	other.PluginID = "plugin-b"
+	if _, typed := registry.Acquire(other, aw, pw); typed == nil || typed.Code != CodeProfileBusy {
+		t.Fatalf("cross-plugin acquire = %+v, want profile_busy", typed)
+	}
+	// The other plugin still cannot use the first plugin's lease.
+	if _, typed := registry.Lookup(other, aw, pw, lease.ID()); typed == nil || typed.Code != CodePolicyDenied {
+		t.Fatalf("cross-plugin lookup = %+v, want policy_denied", typed)
 	}
 }
 

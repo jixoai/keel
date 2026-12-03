@@ -3,6 +3,7 @@ package browserport
 import (
 	"errors"
 	"fmt"
+	"html"
 	"net/url"
 	"regexp"
 	"sort"
@@ -166,9 +167,78 @@ func verifyNoSecrets(input string) error {
 	return nil
 }
 
+// secretEncodings returns the common literal forms a known value can take in
+// HTML or a URL. It is used both to replace and to verify: a form that survives
+// replacement is a redaction failure, never a silent leak. The set is not
+// claimed exhaustive; redactKnownValues also decodes HTML entities as a
+// fail-closed backstop for an unfamiliar spelling.
+func secretEncodings(secret string) []string {
+	base := html.EscapeString(secret)
+	namedQuote := strings.ReplaceAll(base, "&#34;", "&quot;")
+	hexApostrophe := strings.ReplaceAll(base, "&#39;", "&#x27;")
+	forms := []string{
+		secret,
+		url.QueryEscape(secret),
+		url.PathEscape(secret),
+		base,
+		namedQuote,
+		hexApostrophe,
+		strings.ReplaceAll(namedQuote, "&#39;", "&#x27;"),
+		strings.ReplaceAll(base, "&amp;", "&#38;"),
+		strings.ReplaceAll(base, "&amp;", "&#x26;"),
+	}
+	seen := make(map[string]bool, len(forms))
+	unique := make([]string, 0, len(forms))
+	for _, form := range forms {
+		if form == "" || seen[form] {
+			continue
+		}
+		seen[form] = true
+		unique = append(unique, form)
+	}
+	// Replace the longest form first so a short form cannot consume part of a
+	// longer encoding and leave the remainder behind.
+	sort.Slice(unique, func(i, j int) bool { return len(unique[i]) > len(unique[j]) })
+	return unique
+}
+
+// redactKnownValues replaces caller-known secrets in every common literal form
+// and verifies none survives. It deliberately does not run the credential-shape
+// verifier: a URL carries a sanitized `password=redacted` pair that is safe but
+// not shape-free.
+func redactKnownValues(input string, secrets []string) (string, error) {
+	sorted := append([]string(nil), secrets...)
+	sort.Slice(sorted, func(i, j int) bool { return len(sorted[i]) > len(sorted[j]) })
+	out := input
+	for _, secret := range sorted {
+		if len(secret) < 4 {
+			// A one-to-three byte value is not distinguishable from ordinary
+			// page text; an adapter must not report a fill it cannot redact.
+			return "", fmt.Errorf("%w: a known fill value is too short to redact", ErrRedaction)
+		}
+		for _, form := range secretEncodings(secret) {
+			out = strings.ReplaceAll(out, form, RedactedValue)
+		}
+	}
+	// A known value that survives in any recognized form means the redactor
+	// could not prove the result secret-free. Unescape as a backstop for HTML
+	// entity spellings that were not in the replacement set.
+	for _, secret := range sorted {
+		for _, form := range secretEncodings(secret) {
+			if strings.Contains(out, form) {
+				return "", fmt.Errorf("%w: a known value survived redaction", ErrRedaction)
+			}
+		}
+		if strings.Contains(html.UnescapeString(out), secret) {
+			return "", fmt.Errorf("%w: an HTML-escaped known value survived redaction", ErrRedaction)
+		}
+	}
+	return out, nil
+}
+
 // RedactWithValues applies the redactor and then removes caller-known secrets
-// (fill values and upload names). Known values are removed verbatim and in
-// their URL-encoded form; the redactor runs first so its fail-closed check does
+// (fill values and upload names). Known values are removed in their raw, URL
+// and HTML-escaped forms; the redactor runs first so its fail-closed check does
 // not see an unknown secret as a benign value.
 func RedactWithValues(redactor Redactor, input string, secrets []string) (string, error) {
 	if redactor == nil {
@@ -178,26 +248,9 @@ func RedactWithValues(redactor Redactor, input string, secrets []string) (string
 	if err != nil {
 		return "", fmt.Errorf("%w: %v", ErrRedaction, err)
 	}
-	sorted := append([]string(nil), secrets...)
-	sort.Slice(sorted, func(i, j int) bool { return len(sorted[i]) > len(sorted[j]) })
-	for _, secret := range sorted {
-		if len(secret) < 4 {
-			// A one-to-three byte value is not distinguishable from ordinary
-			// page text; an adapter must not report a fill it cannot redact.
-			return "", fmt.Errorf("%w: a known fill value is too short to redact", ErrRedaction)
-		}
-		out = strings.ReplaceAll(out, secret, RedactedValue)
-		out = strings.ReplaceAll(out, url.QueryEscape(secret), RedactedValue)
-		out = strings.ReplaceAll(out, url.PathEscape(secret), RedactedValue)
-	}
-	// A known value that survives anywhere (plain or encoded) means the
-	// redactor could not prove the result secret-free.
-	for _, secret := range sorted {
-		if strings.Contains(out, secret) ||
-			strings.Contains(out, url.QueryEscape(secret)) ||
-			strings.Contains(out, url.PathEscape(secret)) {
-			return "", fmt.Errorf("%w: a known value survived redaction", ErrRedaction)
-		}
+	out, err = redactKnownValues(out, secrets)
+	if err != nil {
+		return "", err
 	}
 	if err := verifyNoSecrets(out); err != nil {
 		return "", err
