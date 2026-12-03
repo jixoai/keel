@@ -221,7 +221,7 @@ Stop-Process -Name keel -ErrorAction SilentlyContinue
 ```bash
 export KEEL_DSN='postgres://…'
 export KEEL_SERVE_TENANT='<tenant-uuid>'            # 仅下面的 keel admin 使用
-export KEEL_SECRET_KEY='<32-byte base64/hex>'       # cookie/CSRF 签名
+export KEEL_SECRET_KEY='<32-byte base64/hex>'       # 会话 token/租户密钥签名
 keel admin bootstrap --tenant "$KEEL_SERVE_TENANT"  # 空库首次；一次性 setup token
 cat > keel.toml <<'TOML'
 version = 1
@@ -245,7 +245,7 @@ keel serve --project .
 
 - 浏览器用 setup token 完成首个超管设置，设置即完成并直接进入；之后用户名/密码登录。CLI/管理员重置出的临时密码仍需先改密。
 - CLI/TUI：`KEEL_ACCOUNT_USERNAME` + `KEEL_ACCOUNT_PASSWORD`（或 `--password-file`）；
-  写请求由客户端带 `X-Keel-CSRF`。
+  登录后每个请求带 `Authorization: Bearer keel_sess_...`，没有 CSRF 头。
 - 机器客户端：`KEEL_AGENT_TOKEN=keel_bot_...`（绑定 `account_id + bot_id`，不能登录浏览器）。
 - **Owner Bot 预置**：首次启动或首个超管 bootstrap 后，若存在完整默认模型，会自动创建
   `owner`（显示名 `Owner Bot`）及其独立 bot 账号、`Owner` 人设、Profile 与
@@ -445,7 +445,7 @@ schema = "board"                  # postgres 必填；不能是 public/pg_catalo
 
 **API / SSE**
 
-- Base `/v1/board`；沿用 keel 登录与 Bot key，写请求仍要 `X-Keel-CSRF`（人类会话）。
+- Base `/v1/board`；沿用 keel 登录 bearer 与 Bot key；没有 CSRF 头。
 - `GET /v1/board/events`：SSE；`Last-Event-ID` 优先于 `after`；adapter 每 15s 发 `: ping`，
   55s 主动断开由客户端带游标重连；无权事件不下发内容。
 - 同步：`GET /v1/board/sync/entries|entries/{key}/status|status|inbox|outbox/failures|threads`

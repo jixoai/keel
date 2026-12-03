@@ -1,15 +1,15 @@
-// Account authentication at the serving edge (change keel-bot-identity-access,
-// A2).
+// Account authentication at the serving edge.
 //
-// The old model was one deployment passphrase (`KEEL_SERVE_PASSWORD`) exchanged
-// for a self-contained HMAC cookie. This file replaces it, with no compatibility
-// path:
+// The edge is header-authenticated, with no ambient API cookie:
 //
-//   - humans log in with username+password; the cookie names a row in
-//     auth_sessions and every request re-checks that row;
+//   - humans log in with username+password and receive a `keel_sess_` bearer;
+//     the token names a row in auth_sessions and every request re-checks it;
 //   - bots present a key bound to (account, bot); they never get a session;
-//   - every non-GET /v1 write must present X-Keel-CSRF matching the signed
-//     keel_csrf cookie;
+//   - API writes need no CSRF token: a cross-site page cannot set the
+//     Authorization header;
+//   - `/plugins/<id>/` static assets keep the signed `keel_session` cookie
+//     because a WebView module graph cannot attach a header; that cookie is not
+//     accepted on `/v1`;
 //   - auth=required|local-only|off. local-only and off answer loopback only and
 //     map anonymous requests to the built-in local-admin super admin; off
 //     additionally needs an explicit --insecure at boot.
@@ -133,7 +133,7 @@ type authController struct {
 	logger  *slog.Logger
 	service *auth.Service
 	cookie  *auth.SessionCookie
-	csrf    *auth.CSRF
+	token   *auth.SessionToken
 }
 
 func newAuthController(cfg authConfig, log *slog.Logger) (*authController, error) {
@@ -162,11 +162,11 @@ func newAuthController(cfg authConfig, log *slog.Logger) (*authController, error
 	if err != nil {
 		return nil, err
 	}
-	csrf, err := auth.NewCSRF(cfg.SecretKey)
+	token, err := auth.NewSessionToken(cfg.SecretKey)
 	if err != nil {
 		return nil, err
 	}
-	return &authController{cfg: cfg, logger: log, service: service, cookie: cookie, csrf: csrf}, nil
+	return &authController{cfg: cfg, logger: log, service: service, cookie: cookie, token: token}, nil
 }
 
 // register mounts the auth surface on the API mux.
@@ -243,7 +243,6 @@ func (a *authController) serve(w http.ResponseWriter, r *http.Request, next http
 
 	principal, ok, err := a.sessionPrincipal(r)
 	if err != nil {
-		clearSessionCookies(w, r)
 		writeAuthError(w, http.StatusUnauthorized, "invalid_session", "authentication required")
 		return
 	}
@@ -258,7 +257,7 @@ func (a *authController) serve(w http.ResponseWriter, r *http.Request, next http
 			// still needs bootstrap: answer 401, never a bootstrap page that cannot
 			// authenticate a module import.
 			if protectedPluginUI {
-				w.Header().Set("WWW-Authenticate", `Cookie realm="keel"`)
+				w.Header().Set("WWW-Authenticate", `Bearer realm="keel"`)
 				writeAuthError(w, http.StatusUnauthorized, "authentication_required", "authentication required")
 				return
 			}
@@ -272,11 +271,8 @@ func (a *authController) serve(w http.ResponseWriter, r *http.Request, next http
 					"no super admin exists: run `keel admin bootstrap` and complete setup")
 				return
 			}
-			w.Header().Set("WWW-Authenticate", `Cookie realm="keel"`)
+			w.Header().Set("WWW-Authenticate", `Bearer realm="keel"`)
 			writeAuthError(w, http.StatusUnauthorized, "authentication_required", "authentication required")
-			return
-		}
-		if !a.checkCSRF(w, r, auth.AnonymousCSRFSubject) {
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -314,13 +310,6 @@ func (a *authController) servePrincipal(w http.ResponseWriter, r *http.Request, 
 			return
 		}
 	} else {
-		subject := auth.AnonymousCSRFSubject
-		if principal.SessionID != uuid.Nil {
-			subject = principal.SessionID.String()
-		}
-		if !a.checkCSRF(w, r, subject) {
-			return
-		}
 		if principal.MustChangePassword && !passwordChangeAllowed(r) {
 			writeAuthError(w, http.StatusForbidden, "password_change_required",
 				"change the password before using the API")
@@ -358,6 +347,11 @@ func (a *authController) machinePrincipal(w http.ResponseWriter, r *http.Request
 		return nil, true
 	}
 	token = strings.TrimSpace(token)
+	if auth.LooksLikeSessionToken(token) {
+		// A human session bearer is resolved by sessionPrincipal; it is not a
+		// machine key, and the machine path must not reject it as unknown.
+		return nil, false
+	}
 	switch {
 	case auth.LooksLikeBotKey(token) || strings.HasPrefix(token, auth.BotKeyScheme):
 		principal, err := a.service.AuthenticateBotKey(r.Context(), token)
@@ -393,7 +387,7 @@ func (a *authController) machinePrincipal(w http.ResponseWriter, r *http.Request
 		setIdentityHeaders(r, principal)
 		// Keep the Authorization header: the provisioning handler is the one
 		// that re-checks the operator key. This path is a deployment credential,
-		// not a human/bot login, so CSRF (an ambient-cookie defence) does not
+		// not a human/bot login, so no CSRF is involved
 		// apply.
 		next.ServeHTTP(w, r)
 		return nil, true
@@ -437,6 +431,34 @@ func adminKeyMatches(token string) bool {
 }
 
 func (a *authController) sessionPrincipal(r *http.Request) (auth.Principal, bool, error) {
+	header := strings.TrimSpace(r.Header.Get("Authorization"))
+	if header != "" {
+		scheme, value, ok := strings.Cut(header, " ")
+		if !ok || !strings.EqualFold(scheme, "bearer") {
+			return auth.Principal{}, false, nil
+		}
+		value = strings.TrimSpace(value)
+		if !auth.LooksLikeSessionToken(value) {
+			// A machine key was already resolved (or rejected) by
+			// machinePrincipal; this path owns only human session bearers.
+			return auth.Principal{}, false, nil
+		}
+		sessionID, err := a.token.Verify(value)
+		if err != nil {
+			return auth.Principal{}, false, err
+		}
+		principal, err := a.service.AuthenticateSession(r.Context(), sessionID)
+		if err != nil {
+			return auth.Principal{}, false, err
+		}
+		return principal, true, nil
+	}
+	// Plugin WebView assets cannot attach an Authorization header to their
+	// module graph. The signed cookie is accepted only on /plugins/, never on
+	// /v1; API requests must use the bearer.
+	if !strings.HasPrefix(r.URL.Path, pluginUIPrefix) {
+		return auth.Principal{}, false, nil
+	}
 	cookie, err := r.Cookie(auth.SessionCookieName)
 	if err != nil {
 		return auth.Principal{}, false, nil
@@ -450,20 +472,6 @@ func (a *authController) sessionPrincipal(r *http.Request) (auth.Principal, bool
 		return auth.Principal{}, false, err
 	}
 	return principal, true, nil
-}
-
-func (a *authController) checkCSRF(w http.ResponseWriter, r *http.Request, subject string) bool {
-	switch r.Method {
-	case http.MethodGet, http.MethodHead, http.MethodOptions:
-		return true
-	}
-	header := strings.TrimSpace(r.Header.Get(auth.CSRFHeaderName))
-	cookie, err := r.Cookie(auth.CSRFCookieName)
-	if err != nil || header == "" || !auth.Equal(header, cookie.Value) || !a.csrf.Verify(subject, header) {
-		writeAuthError(w, http.StatusForbidden, "csrf_failed", "a valid X-Keel-CSRF header is required for writes")
-		return false
-	}
-	return true
 }
 
 // --- handlers ---------------------------------------------------------------
@@ -533,7 +541,7 @@ func (a *authController) logout(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	clearSessionCookies(w, r)
+	clearPluginSessionCookie(w, r)
 	writeAuthJSON(w, http.StatusOK, map[string]any{"authenticated": false})
 }
 
@@ -549,30 +557,20 @@ func (a *authController) session(w http.ResponseWriter, r *http.Request) {
 	}
 	principal, ok, err := a.sessionPrincipal(r)
 	if err != nil {
-		clearSessionCookies(w, r)
 		writeAuthError(w, http.StatusUnauthorized, "invalid_session", "authentication required")
 		return
 	}
 	if !ok && a.cfg.Mode.usesLocalAdmin() {
 		principal, ok = a.cfg.LocalAdmin, true
 	}
-	subject := auth.AnonymousCSRFSubject
-	if ok && principal.SessionID != uuid.Nil {
-		subject = principal.SessionID.String()
-	}
-	token, err := a.issueCSRF(w, r, subject)
-	if err != nil {
-		writeAuthError(w, http.StatusInternalServerError, "internal_error", "could not issue a csrf token")
-		return
-	}
 	if !ok {
 		writeAuthJSON(w, http.StatusOK, map[string]any{
 			"authenticated": false, "mode": string(a.cfg.Mode),
-			"bootstrapRequired": required, "csrfToken": token,
+			"bootstrapRequired": required,
 		})
 		return
 	}
-	writeAuthJSON(w, http.StatusOK, a.sessionBody(principal, token, principal.MustChangePassword))
+	writeAuthJSON(w, http.StatusOK, a.sessionBody(principal, "", principal.MustChangePassword))
 }
 
 type passwordRequest struct {
@@ -611,7 +609,6 @@ func (a *authController) changePassword(w http.ResponseWriter, r *http.Request) 
 	case errors.Is(err, auth.ErrInvalidCredentials):
 		writeAuthError(w, http.StatusUnauthorized, "invalid_credentials", "the current password is not valid")
 	case errors.Is(err, auth.ErrSessionInvalid):
-		clearSessionCookies(w, r)
 		writeAuthError(w, http.StatusUnauthorized, "invalid_session", "authentication required")
 	default:
 		a.logger.Error("change password", "err", err)
@@ -683,32 +680,29 @@ func cookieSecure(r *http.Request) bool {
 
 func (a *authController) writeSessionResult(w http.ResponseWriter, r *http.Request, result auth.SessionResult, status int) {
 	principal := result.Principal
-	subject := auth.AnonymousCSRFSubject
-	if principal.SessionID != uuid.Nil {
-		subject = principal.SessionID.String()
+	token := ""
+	if result.Session.SessionID != uuid.Nil {
+		token = a.token.Sign(result.Session.SessionID)
 	}
-	token, err := a.issueCSRF(w, r, subject)
-	if err != nil {
-		writeAuthError(w, http.StatusInternalServerError, "internal_error", "could not issue a csrf token")
-		return
-	}
-	a.setSessionCookie(w, r, result.Session)
+	a.setPluginSessionCookie(w, r, result.Session)
 	body := a.sessionBody(principal, token, principal.MustChangePassword)
 	body["expiresAt"] = result.Session.ExpiresAt.UTC()
 	writeAuthJSON(w, status, body)
 }
 
-func (a *authController) sessionBody(principal auth.Principal, csrfToken string, mustChange bool) map[string]any {
+func (a *authController) sessionBody(principal auth.Principal, token string, mustChange bool) map[string]any {
 	body := map[string]any{
 		"authenticated": true,
 		"mode":          string(a.cfg.Mode),
-		"csrfToken":     csrfToken,
 		"tenantId":      principal.TenantID.String(),
 		"account": map[string]any{
 			"id": principal.AccountID.String(), "username": principal.Username,
 			"displayName": principal.DisplayName, "isSuperAdmin": principal.IsSuperAdmin,
 		},
 		"mustChangePassword": mustChange,
+	}
+	if token != "" {
+		body["token"] = token
 	}
 	if principal.IsBot() {
 		body["botId"] = principal.BotID
@@ -727,39 +721,27 @@ func (a *authController) sessionBody(principal auth.Principal, csrfToken string,
 	return body
 }
 
-func (a *authController) setSessionCookie(w http.ResponseWriter, r *http.Request, session store.AuthSession) {
+// setPluginSessionCookie is only for /plugins/<id>/ WebView assets. API
+// authentication is the `token` in the response body; this cookie is never
+// accepted on /v1.
+func (a *authController) setPluginSessionCookie(w http.ResponseWriter, r *http.Request, session store.AuthSession) {
 	maxAge := int(session.ExpiresAt.Sub(a.cfg.Now()).Seconds())
 	if maxAge < 1 {
 		maxAge = int(a.cfg.SessionTTL.Seconds())
 	}
 	http.SetCookie(w, &http.Cookie{
 		Name: auth.SessionCookieName, Value: a.cookie.Sign(session.SessionID),
-		Path: "/", MaxAge: maxAge, HttpOnly: true, Secure: cookieSecure(r),
+		Path: "/plugins/", MaxAge: maxAge, HttpOnly: true, Secure: cookieSecure(r),
 		SameSite: http.SameSiteLaxMode,
 	})
 }
 
-func (a *authController) issueCSRF(w http.ResponseWriter, r *http.Request, subject string) (string, error) {
-	token, err := a.csrf.Issue(subject)
-	if err != nil {
-		return "", err
-	}
+func clearPluginSessionCookie(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{
-		Name: auth.CSRFCookieName, Value: token, Path: "/",
-		MaxAge: int(a.cfg.SessionTTL.Seconds()), HttpOnly: false, Secure: cookieSecure(r),
-		SameSite: http.SameSiteLaxMode,
+		Name: auth.SessionCookieName, Value: "", Path: "/plugins/", MaxAge: -1,
+		Expires: time.Unix(0, 0), HttpOnly: true,
+		Secure: cookieSecure(r), SameSite: http.SameSiteLaxMode,
 	})
-	return token, nil
-}
-
-func clearSessionCookies(w http.ResponseWriter, r *http.Request) {
-	for _, name := range []string{auth.SessionCookieName, auth.CSRFCookieName} {
-		http.SetCookie(w, &http.Cookie{
-			Name: name, Value: "", Path: "/", MaxAge: -1,
-			Expires: time.Unix(0, 0), HttpOnly: name == auth.SessionCookieName,
-			Secure: cookieSecure(r), SameSite: http.SameSiteLaxMode,
-		})
-	}
 }
 
 // --- request helpers ---------------------------------------------------------
@@ -959,7 +941,7 @@ func ensureAuthSecret(mode authMode, log *slog.Logger) ([]byte, error) {
 	if _, err := rand.Read(key); err != nil {
 		return nil, fmt.Errorf("generate ephemeral auth key: %w", err)
 	}
-	log.Warn("KEEL_SECRET_KEY is unset: using an ephemeral key (sessions and CSRF tokens expire on restart)")
+	log.Warn("KEEL_SECRET_KEY is unset: using an ephemeral key (session tokens expire on restart)")
 	return key, nil
 }
 

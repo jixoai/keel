@@ -79,7 +79,11 @@ export function Toast(props: {
     const text = [props.title, props.description].filter((part): part is string => !!part).join("\n");
     if (!text) return;
     void Clipboard.writeText(text).then(
-      () => copied.set(true),
+      // `writeText` resolves to "failed" when the platform refused the clipboard;
+      // "requested" (a terminal, Linux, iOS/Android) means the write was handed
+      // over without a verifiable answer. Neither failure nor a silent refusal
+      // may be reported as "已复制错误".
+      (result) => copied.set(result !== "failed"),
       () => copied.set(false),
     );
   };

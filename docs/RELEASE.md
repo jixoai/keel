@@ -109,9 +109,11 @@ The Go outer app waits for `/v1/ready`, then launches
 `Resources/client/Keel.app/Contents/MacOS/Keel` with
 `KEEL_AGENT_URL=http://127.0.0.1:<port>` (granted by `nsh.json`
 `capabilities.process.env`) and `--api-base`. The native client never opens a
-browser. Loopback HTTP auth cookies omit `Secure` because NSURLSession follows
-RFC 6265 and would discard them over cleartext; remote HTTP and HTTPS keep
-`Secure`.
+browser. API authentication is a `keel_sess_...` bearer in
+`Authorization`; there is no API cookie and no CSRF header. The signed
+`keel_session` cookie is scoped to `/plugins/` WebView assets only, where a
+module graph cannot attach a header. Loopback HTTP omits `Secure` on that
+cookie because NSURLSession follows RFC 6265; remote HTTP and HTTPS keep it.
 
 ## Build flags
 

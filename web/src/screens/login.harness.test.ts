@@ -74,13 +74,6 @@ test("强制改密门：当前密码错了仍停在门内，改对才进入", as
   await app.waitFor("text:已进入应用");
 });
 
-test("CSRF：匿名会话没有令牌时登录写请求被拒，页面给出可行动原因", async () => {
-  const app = await openGate("csrf");
-  await signIn(app);
-  await app.waitFor("text:/安全令牌已失效/");
-  expect(app.shows("id:login-username")).toBe(true);
-});
-
 test("权限不足：403 显示权限面，而不是通用失败", async () => {
   const app = await openGate("denied");
   await signIn(app);

@@ -67,11 +67,15 @@ prop/事件翻译留给未来的 IUI 渲染器。视觉与五态证据见 change
 
 ## 6. Native 会话凭据
 
-原生壳的文档 origin 不是 loopback API origin，因此 `KeelHttp` 在绝对 base 下必须用
-`credentials: "include"` 发送 session/CSRF cookie；浏览器页面（相对 base）保持
-`same-origin`。`requestCredentials(base)`（`web/src/data/native-origin.ts`）是唯一判定，
-API、事件流、媒体、附件和身份流都走它。缺这个属性时，首个写请求（例如新建会话）会被
-服务端以 `403 csrf_failed` 拒绝。
+人类登录返回 `keel_sess_...` bearer（响应体 `token`），Web 与原生壳统一在
+`Authorization: Bearer` 里发送；服务端每次按 token 指向的会话行校验。没有 API
+cookie，也没有 `X-Keel-CSRF`：跨站页面无法设置 Authorization 头，不需要双提交。
+`KeelHttp` 在登录/改密时捕获 token，所有 `/v1`、媒体、附件和 SSE 都带同一头；
+非终端宿主用 NSH `Storage` 跨启动保存，登出/401 清除。CLI 同样登录后使用 bearer。
+
+`keel_session` cookie 只保留给 `/plugins/<id>/` 的 WebView 静态资源（模块图无法加
+header），Path 限定 `/plugins/`，在 `/v1` 上不被接受。`requestCredentials` 仍服务于
+这类资源请求，不是 API 认证。
 
 ## 7. 视觉证据
 

@@ -3,7 +3,7 @@
 // `keel start` is the zero-config path: it must not require an operator to
 // export KEEL_SECRET_KEY before the credential field works. A 32-byte key is
 // generated once and stored at $KEEL_HOME/secret.key (0600); the same key then
-// signs auth cookies/CSRF tokens and seals tenant secrets, so both survive a
+// signs human session tokens, the plugin asset cookie and seals tenant secrets, so both survive a
 // restart. `keel serve` keeps its explicit-key contract — this helper is only
 // called from runStartCmd.
 //

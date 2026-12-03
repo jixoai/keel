@@ -308,7 +308,8 @@ export interface AuthSessionView {
   authenticated: boolean;
   mode: string;
   bootstrapRequired: boolean;
-  csrfToken?: string;
+  /** The human session bearer returned by login/password. */
+  token?: string;
   mustChangePassword: boolean;
   tenantId?: string;
   accountId?: string;
@@ -706,7 +707,7 @@ export function parseAuthSession(value: unknown): AuthSessionView {
     authenticated: bool(row.authenticated),
     mode: text(row.mode),
     bootstrapRequired: bool(row.bootstrapRequired),
-    csrfToken: textOrUndefined(row.csrfToken),
+    token: textOrUndefined(row.token),
     mustChangePassword: bool(row.mustChangePassword),
     tenantId: textOrUndefined(row.tenantId),
     accountId: textOrUndefined(account.id),

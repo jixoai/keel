@@ -33,8 +33,8 @@ TeamBot 不参与权限判定。权限 key、scope、ReBAC 关系元组的完整
 | `keel team` | `keel team-bot` | 旧子命令未知，明确失败 |
 | `agents` / `agent_teams` 表 | `bots` / `team_bots` | 旧表删除；旧 schema 启动即拒绝 |
 | `api_keys`（tenant/admin 角色） | `accounts` 密码 + `bot_api_keys` | 旧 key 401；Bot key 绑定 `(account_id, bot_id)` |
-| `KEEL_SERVE_PASSWORD` / 单口令 cookie | 账号密码登录 + `KEEL_SECRET_KEY` 签名 cookie | 旧口令/旧 cookie 全部失效 |
-| `Authorization: Bearer <passphrase>` | 人类 cookie + CSRF；机器 `Bearer keel_bot_...` | 旧口令 Bearer 401 |
+| `KEEL_SERVE_PASSWORD` / 单口令 cookie | 账号密码登录 + `KEEL_SECRET_KEY` 签名 bearer | 旧口令/旧 cookie 全部失效 |
+| `Authorization: Bearer <passphrase>` | 人类 `Bearer keel_sess_...`；机器 `Bearer keel_bot_...` | 旧口令 Bearer 401 |
 | `X-Tenant-ID` 手工注入（`keel serve`） | 登录身份派生租户 | 中间件剥离客户端头；`cmd/runtime` 仍以 `X-Tenant-ID` 为运行时接口 |
 
 ## 3. PI 技术包例外（保留原名）
@@ -55,6 +55,6 @@ TeamBot 不参与权限判定。权限 key、scope、ReBAC 关系元组的完整
 - 人类：网页/CLI/TUI 用 `KEEL_ACCOUNT_USERNAME` + `KEEL_ACCOUNT_PASSWORD`（或
   `--password-file`）；密码不接受命令行 flag。
 - 机器：`KEEL_AGENT_TOKEN=keel_bot_...`；key 只显示一次，可轮换/吊销，不能登录浏览器。
-- CLI：`keel bot|team-bot|model|skills` 共用一套登录；写请求自动带 `X-Keel-CSRF`。
+- CLI：`keel bot|team-bot|model|skills` 共用一套登录；每个请求带 `Authorization: Bearer`。
 - 零兼容：旧 `agents`/`agent_teams`/`api_keys` 数据清空重建；旧 schema 启动即拒绝；
   不写迁移垫片。部署方需要留档时自行备份（`docs/RUNBOOK.md`「Harness 产品进程」）。

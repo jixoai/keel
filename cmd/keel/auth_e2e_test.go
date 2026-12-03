@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
-	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -30,6 +29,7 @@ type authTestEnv struct {
 	handler  http.Handler
 	server   *httptest.Server
 	client   *http.Client
+	tokens   map[*http.Client]string
 	tenantID uuid.UUID
 	secret   []byte
 	mode     authMode
@@ -80,7 +80,7 @@ func newAuthTestEnvWithMux(t *testing.T, mode authMode, tenantID uuid.UUID, moun
 		t.Fatal(err)
 	}
 	cleanupAuthTenant(t, st, tenantID)
-	env := &authTestEnv{t: t, st: st, tenantID: tenantID, secret: testSecretKey(), mode: mode}
+	env := &authTestEnv{t: t, st: st, tenantID: tenantID, secret: testSecretKey(), mode: mode, tokens: map[*http.Client]string{}}
 	var localAdmin auth.Principal
 	if mode.usesLocalAdmin() {
 		localAdmin, err = ensureLocalIdentity(ctx, st, tenantID, discardLogger())
@@ -166,6 +166,11 @@ func (e *authTestEnv) doAt(client *http.Client, base, method, path string, body 
 	for key, value := range headers {
 		req.Header.Set(key, value)
 	}
+	// A logged-in client carries its bearer on every API call; tests that need
+	// an anonymous or invalid credential can override the header explicitly.
+	if req.Header.Get("Authorization") == "" && e.tokens[client] != "" {
+		req.Header.Set("Authorization", "Bearer "+e.tokens[client])
+	}
 	res, err := client.Do(req)
 	if err != nil {
 		e.t.Fatal(err)
@@ -181,20 +186,16 @@ func (e *authTestEnv) doAt(client *http.Client, base, method, path string, body 
 	return res.StatusCode, decoded, res.Header
 }
 
+// csrf and csrfAt are kept as test-helper names for the old call sites; they
+// now return the human session bearer, not a CSRF cookie.
 func (e *authTestEnv) csrf(client *http.Client) string {
 	e.t.Helper()
-	return e.csrfAt(client, e.server.URL)
+	return e.tokens[client]
 }
 
-func (e *authTestEnv) csrfAt(client *http.Client, base string) string {
+func (e *authTestEnv) csrfAt(client *http.Client, _ string) string {
 	e.t.Helper()
-	parsed, _ := url.Parse(base)
-	for _, cookie := range client.Jar.Cookies(parsed) {
-		if cookie.Name == auth.CSRFCookieName {
-			return cookie.Value
-		}
-	}
-	return ""
+	return e.tokens[client]
 }
 
 func (e *authTestEnv) csrfHeader(client *http.Client) map[string]string {
@@ -202,13 +203,12 @@ func (e *authTestEnv) csrfHeader(client *http.Client) map[string]string {
 	return e.csrfHeaderAt(client, e.server.URL)
 }
 
-func (e *authTestEnv) csrfHeaderAt(client *http.Client, base string) map[string]string {
+func (e *authTestEnv) csrfHeaderAt(client *http.Client, _ string) map[string]string {
 	e.t.Helper()
-	token := e.csrfAt(client, base)
-	if token == "" {
-		e.t.Fatal("no csrf cookie in the jar")
+	if token := e.tokens[client]; token != "" {
+		return map[string]string{"Authorization": "Bearer " + token}
 	}
-	return map[string]string{auth.CSRFHeaderName: token}
+	return map[string]string{}
 }
 
 func (e *authTestEnv) getSession(client *http.Client) (int, map[string]any) {
@@ -225,17 +225,29 @@ func (e *authTestEnv) login(client *http.Client, username, password string) (int
 
 func (e *authTestEnv) loginWithHeaders(client *http.Client, username, password string) (int, map[string]any, http.Header) {
 	e.t.Helper()
+	// A login starts a fresh credential; a stale bearer must not shadow it.
+	delete(e.tokens, client)
 	if status, body := e.getSession(client); status != http.StatusOK {
 		e.t.Fatalf("session probe: %d %v", status, body)
 	}
-	return e.do(client, http.MethodPost, "/v1/auth/login",
+	status, body, headers := e.do(client, http.MethodPost, "/v1/auth/login",
 		map[string]any{"username": username, "password": password}, e.csrfHeader(client))
+	e.rememberToken(client, body)
+	return status, body, headers
+}
+
+func (e *authTestEnv) rememberToken(client *http.Client, body map[string]any) {
+	e.t.Helper()
+	if token, ok := body["token"].(string); ok && token != "" {
+		e.tokens[client] = token
+	}
 }
 
 func (e *authTestEnv) changePassword(client *http.Client, current, next string) (int, map[string]any) {
 	e.t.Helper()
 	status, body, _ := e.do(client, http.MethodPost, "/v1/auth/password",
 		map[string]any{"currentPassword": current, "newPassword": next}, e.csrfHeader(client))
+	e.rememberToken(client, body)
 	return status, body
 }
 
@@ -252,8 +264,8 @@ func (e *authTestEnv) accountID(body map[string]any) uuid.UUID {
 
 // bootstrapAdmin runs the first-admin journey: token, setup and login. The
 // setup password is final, so the first login must be fully usable with no
-// forced change. It returns the admin account id and the client's session-bound
-// CSRF header.
+// forced change. It returns the admin account id and the client's bearer
+// header.
 func (e *authTestEnv) bootstrapAdmin(password string) (uuid.UUID, map[string]string) {
 	e.t.Helper()
 	token := auth.SetupTokenScheme + uuid.NewString()
@@ -357,24 +369,15 @@ func TestAuthRequiredLifecycleE2E(t *testing.T) {
 		t.Fatalf("anonymous session: %d %v", status, sessionBody)
 	}
 
-	// CSRF negative control on the setup write.
+	// Bootstrap is anonymous and header-authenticated by the one-time setup
+	// token in the body; no CSRF exchange exists before it.
 	token := auth.SetupTokenScheme + uuid.NewString()
 	if _, err := env.st.CreateBootstrapToken(context.Background(), env.tenantID,
 		auth.HashToken(token), time.Now().UTC().Add(10*time.Minute), "e2e"); err != nil {
 		t.Fatal(err)
 	}
-	if status, body, _ := env.do(env.client, http.MethodPost, "/v1/auth/bootstrap",
-		map[string]any{"token": token, "username": "root", "password": "admin-password-123"}, nil); status != http.StatusForbidden {
-		t.Fatalf("bootstrap without csrf: %d %v", status, body)
-	}
-	if status, body, _ := env.do(env.client, http.MethodPost, "/v1/auth/bootstrap",
-		map[string]any{"token": token, "username": "root", "password": "admin-password-123"},
-		map[string]string{auth.CSRFHeaderName: "wrong." + strings.Repeat("A", 43)}); status != http.StatusForbidden {
-		t.Fatalf("bootstrap with forged csrf: %d %v", status, body)
-	}
 	status, body, _ = env.do(env.client, http.MethodPost, "/v1/auth/bootstrap",
-		map[string]any{"token": token, "username": "root", "password": "admin-password-123", "displayName": "Root"},
-		env.csrfHeader(env.client))
+		map[string]any{"token": token, "username": "root", "password": "admin-password-123", "displayName": "Root"}, nil)
 	if status != http.StatusOK || body["mustChangePassword"] != false {
 		t.Fatalf("bootstrap: %d %v", status, body)
 	}
@@ -400,9 +403,9 @@ func TestAuthRequiredLifecycleE2E(t *testing.T) {
 		t.Fatalf("first login: %d %v", status, loginBody)
 	}
 	adminID := env.accountID(loginBody)
-	bootstrapCookie := sessionCookieValue(t, env.client, env.server.URL)
-	if bootstrapCookie == "" {
-		t.Fatal("login did not set a session cookie")
+	bootstrapToken := env.tokens[env.client]
+	if bootstrapToken == "" {
+		t.Fatal("bootstrap login returned no session bearer")
 	}
 	// The bootstrap password is final: the first login is already a full
 	// session and /v1 is usable without a second password screen.
@@ -423,14 +426,14 @@ func TestAuthRequiredLifecycleE2E(t *testing.T) {
 	}
 	// The bootstrap session dies with the reset.
 	req, _ := http.NewRequest(http.MethodGet, env.server.URL+"/v1/sessions", nil)
-	req.Header.Set("Cookie", auth.SessionCookieName+"="+bootstrapCookie)
+	req.Header.Set("Authorization", "Bearer "+bootstrapToken)
 	res, err := env.server.Client().Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}
 	res.Body.Close()
 	if res.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("bootstrap cookie after reset: %d", res.StatusCode)
+		t.Fatalf("bootstrap bearer after reset: %d", res.StatusCode)
 	}
 	resetClient := env.newClient()
 	status, loginBody = env.login(resetClient, "root", "admin-temp-123")
@@ -438,9 +441,9 @@ func TestAuthRequiredLifecycleE2E(t *testing.T) {
 		t.Fatalf("login after reset: %d %v", status, loginBody)
 	}
 	env.client = resetClient
-	oldCookie := sessionCookieValue(t, env.client, env.server.URL)
-	if oldCookie == "" {
-		t.Fatal("reset login did not set a session cookie")
+	oldToken := env.tokens[env.client]
+	if oldToken == "" {
+		t.Fatal("reset login returned no session bearer")
 	}
 	// Freeze the change-password limiter's clock: Argon2 verification can take
 	// longer than the first 1s lock, so a wall-clock test would be flaky.
@@ -473,29 +476,30 @@ func TestAuthRequiredLifecycleE2E(t *testing.T) {
 	if status, body := env.changePassword(env.client, "admin-temp-123", "admin-password-456"); status != http.StatusOK || body["mustChangePassword"] != false {
 		t.Fatalf("password change: %d %v", status, body)
 	}
-	// The pre-change cookie is dead.
+	// The pre-change bearer is dead.
 	req, _ = http.NewRequest(http.MethodGet, env.server.URL+"/v1/sessions", nil)
-	req.Header.Set("Cookie", auth.SessionCookieName+"="+oldCookie)
+	req.Header.Set("Authorization", "Bearer "+oldToken)
 	res, err = env.server.Client().Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}
 	res.Body.Close()
 	if res.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("old cookie after password change: %d", res.StatusCode)
+		t.Fatalf("old bearer after password change: %d", res.StatusCode)
 	}
-	// The new cookie works and the kernel header is the server tenant.
+	// The new bearer works and the kernel header is the server tenant.
 	if status, body, _ := env.do(env.client, http.MethodGet, "/v1/sessions", nil, nil); status != http.StatusOK ||
 		body["tenantId"] != env.tenantID.String() || body["accountId"] != adminID.String() {
 		t.Fatalf("post-change session: %d %v", status, body)
 	}
 
-	// Logout needs CSRF; without it the session survives.
-	if status, body, _ := env.do(env.client, http.MethodPost, "/v1/auth/logout", nil, nil); status != http.StatusForbidden {
-		t.Fatalf("logout without csrf: %d %v", status, body)
+	// Logout without a credential cannot revoke anything; the bearer still works.
+	anon := env.newClient()
+	if status, body, _ := env.do(anon, http.MethodPost, "/v1/auth/logout", nil, nil); status != http.StatusOK {
+		t.Fatalf("anonymous logout: %d %v", status, body)
 	}
 	if status, _, _ := env.do(env.client, http.MethodGet, "/v1/sessions", nil, nil); status != http.StatusOK {
-		t.Fatalf("session did not survive the refused logout: %d", status)
+		t.Fatalf("session did not survive anonymous logout: %d", status)
 	}
 	// A second controller over the same store accepts the persisted session.
 	ctl2, err := newAuthController(authConfig{
@@ -509,9 +513,8 @@ func TestAuthRequiredLifecycleE2E(t *testing.T) {
 		writeAuthJSON(w, http.StatusOK, map[string]any{"tenantId": r.Header.Get("X-Tenant-ID")})
 	})))
 	defer server2.Close()
-	newCookie := sessionCookieValue(t, env.client, env.server.URL)
 	req, _ = http.NewRequest(http.MethodGet, server2.URL+"/v1/sessions", nil)
-	req.Header.Set("Cookie", auth.SessionCookieName+"="+newCookie)
+	req.Header.Set("Authorization", "Bearer "+env.tokens[env.client])
 	res, err = env.server.Client().Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -603,55 +606,32 @@ func TestAuthRequiredLifecycleE2E(t *testing.T) {
 	}
 }
 
-func sessionCookieValue(t *testing.T, client *http.Client, base string) string {
-	t.Helper()
-	parsed, _ := url.Parse(base)
-	for _, cookie := range client.Jar.Cookies(parsed) {
-		if cookie.Name == auth.SessionCookieName {
-			return cookie.Value
-		}
-	}
-	return ""
-}
-
-// assertSessionCookieAttributes pins the cookie flags: HttpOnly, SameSite=Lax
-// and the Secure expectation for the request transport. The TLS fixture passes
-// secure=true; the loopback plain-HTTP case passes false because NSURLSession
-// in the native shell discards Secure cookies over cleartext.
+// assertSessionCookieAttributes pins the plugin-asset cookie flags. Login also
+// returns the API bearer in the body; the cookie is only for /plugins/ WebView
+// imports. The TLS fixture passes secure=true; loopback plain HTTP passes false
+// because NSURLSession discards Secure cookies over cleartext.
 func assertSessionCookieAttributes(t *testing.T, headers http.Header, secure bool) {
 	t.Helper()
-	var session, csrf string
+	var session string
 	for _, value := range headers.Values("Set-Cookie") {
 		if strings.HasPrefix(value, auth.SessionCookieName+"=") {
 			session = value
 		}
-		if strings.HasPrefix(value, auth.CSRFCookieName+"=") {
-			csrf = value
-		}
 	}
-	if session == "" || csrf == "" {
-		t.Fatalf("login did not set both cookies: %v", headers.Values("Set-Cookie"))
+	if session == "" {
+		t.Fatalf("login did not set the plugin cookie: %v", headers.Values("Set-Cookie"))
 	}
-	flags := []string{"HttpOnly", "SameSite=Lax"}
+	flags := []string{"HttpOnly", "SameSite=Lax", "Path=/plugins/"}
 	if secure {
 		flags = append(flags, "Secure")
 	}
 	for _, flag := range flags {
 		if !strings.Contains(session, flag) {
-			t.Fatalf("session cookie lacks %s: %s", flag, session)
+			t.Fatalf("plugin cookie lacks %s: %s", flag, session)
 		}
 	}
-	if !strings.Contains(csrf, "SameSite=Lax") {
-		t.Fatalf("csrf cookie lacks SameSite: %s", csrf)
-	}
-	if secure != strings.Contains(csrf, "Secure") {
-		t.Fatalf("csrf cookie Secure = %v; want %v: %s", strings.Contains(csrf, "Secure"), secure, csrf)
-	}
 	if !secure && strings.Contains(session, "Secure") {
-		t.Fatalf("session cookie must omit Secure over loopback HTTP: %s", session)
-	}
-	if strings.Contains(csrf, "HttpOnly") {
-		t.Fatalf("csrf cookie must be readable by the app: %s", csrf)
+		t.Fatalf("plugin cookie must omit Secure over loopback HTTP: %s", session)
 	}
 }
 
@@ -673,32 +653,26 @@ func TestLoopbackRequestRequiresBothHostAndPeer(t *testing.T) {
 	}
 }
 
-// TestAuthCookiesOverLoopbackHTTPE2E is the packaged-native-shell path: the app
-// fetches http://127.0.0.1 and NSURLSession follows RFC 6265 strictly, so a
-// Secure cookie received over cleartext is discarded. Login over plain loopback
-// HTTP must set non-Secure cookies and leave a session that a strict cookie jar
-// still sends back.
-func TestAuthCookiesOverLoopbackHTTPE2E(t *testing.T) {
+// TestAuthHeaderOverLoopbackHTTPE2E is the packaged-native-shell path: the app
+// fetches http://127.0.0.1 and uses the bearer header. Login over plain loopback
+// HTTP returns the token; the plugin asset cookie is non-Secure for NSURLSession.
+func TestAuthHeaderOverLoopbackHTTPE2E(t *testing.T) {
 	env := newAuthTestEnv(t, authModeRequired, uuid.Nil)
 	env.bootstrapAdmin("admin-password-123")
 	plain := httptest.NewServer(env.handler)
 	t.Cleanup(plain.Close)
-	jar, _ := cookiejar.New(nil)
-	client := &http.Client{Jar: jar}
+	client := &http.Client{}
 
 	if status, body, _ := env.doAt(client, plain.URL, http.MethodGet, "/v1/auth/session", nil, nil); status != http.StatusOK {
 		t.Fatalf("anonymous session over loopback HTTP: %d %v", status, body)
 	}
-	headers := env.csrfHeaderAt(client, plain.URL)
 	status, body, loginHeaders := env.doAt(client, plain.URL, http.MethodPost, "/v1/auth/login",
-		map[string]any{"username": "root", "password": "admin-password-123"}, headers)
+		map[string]any{"username": "root", "password": "admin-password-123"}, nil)
 	if status != http.StatusOK || body["authenticated"] != true {
 		t.Fatalf("login over loopback HTTP: %d %v", status, body)
 	}
 	assertSessionCookieAttributes(t, loginHeaders, false)
-	if sessionCookieValue(t, client, plain.URL) == "" {
-		t.Fatal("strict cookie jar discarded the session cookie over loopback HTTP")
-	}
+	env.tokens[client] = body["token"].(string)
 	status, body, _ = env.doAt(client, plain.URL, http.MethodGet, "/v1/auth/session", nil, nil)
 	if status != http.StatusOK || body["authenticated"] != true {
 		t.Fatalf("session over loopback HTTP: %d %v", status, body)
@@ -879,12 +853,12 @@ func TestAuthLocalOnlyE2E(t *testing.T) {
 		sessionBody["localAdmin"] != true || sessionBody["mode"] != "local-only" {
 		t.Fatalf("local-only session: %d %v", status, sessionBody)
 	}
-	// Writes still need the double-submit token.
-	if status, _, _ := env.do(env.client, http.MethodPost, "/v1/auth/logout", nil, nil); status != http.StatusForbidden {
-		t.Fatalf("local-only logout without csrf: %d", status)
-	}
-	if status, _, _ := env.do(env.client, http.MethodPost, "/v1/auth/logout", nil, env.csrfHeader(env.client)); status != http.StatusOK {
+	// Logout is idempotent in local-only mode: there is no session to revoke.
+	if status, _, _ := env.do(env.client, http.MethodPost, "/v1/auth/logout", nil, nil); status != http.StatusOK {
 		t.Fatalf("local-only logout: %d", status)
+	}
+	if status, _, _ := env.do(env.client, http.MethodPost, "/v1/auth/logout", nil, nil); status != http.StatusOK {
+		t.Fatalf("local-only repeated logout: %d", status)
 	}
 	// With no session the next request is the local admin again.
 	if status, body, _ := env.do(env.client, http.MethodGet, "/v1/sessions", nil, nil); status != http.StatusOK || body["accountId"] == "" {

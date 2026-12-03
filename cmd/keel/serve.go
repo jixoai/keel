@@ -165,7 +165,7 @@ type serveOptions struct {
 	AuthMode      authMode
 	Insecure      bool
 	// SecretKey is the 32-byte deployment secret (or an ephemeral key in
-	// local-only/off when it is unset). It signs the session cookie and CSRF.
+	// local-only/off when it is unset). It signs human session tokens and the plugin asset cookie.
 	// `keel start` passes it explicitly so it is not exported process-wide.
 	SecretKey []byte
 	// SecretKeyPersistent distinguishes a durable key (explicit env or the

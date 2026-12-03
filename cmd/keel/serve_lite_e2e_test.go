@@ -249,19 +249,12 @@ func waitSSEEvent(t *testing.T, lines <-chan string, kind, payload string) {
 	}
 }
 
+// liteCSRF is a compatibility name for the old fixture helper. Lite serve tests
+// run local-only/off, where anonymous loopback requests are the local admin;
+// there is no CSRF token or session cookie in the header-auth model.
 func liteCSRF(t *testing.T, client *http.Client, base string) string {
 	t.Helper()
-	status, body := liteDo(t, client, http.MethodGet, base+"/v1/auth/session", nil, "")
-	if status != http.StatusOK {
-		t.Fatalf("auth session = %d %s", status, body)
-	}
-	var session struct {
-		CSRFToken string `json:"csrfToken"`
-	}
-	if err := json.Unmarshal(body, &session); err != nil || session.CSRFToken == "" {
-		t.Fatalf("auth session body: %v: %s", err, body)
-	}
-	return session.CSRFToken
+	return ""
 }
 
 func liteCapabilities(t *testing.T, client *http.Client, base string) map[string]bool {
