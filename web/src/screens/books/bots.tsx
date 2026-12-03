@@ -25,6 +25,10 @@ import {
   DropdownMenuSeparator,
   Field,
   Input,
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
   ScrollArea,
   Select,
   Sheet,
@@ -153,6 +157,17 @@ const botRebindOpen = signal(false);
 const botRebindAccount = signal("");
 const botRebindProfile = signal("");
 const botCreateOpen = signal(false);
+/** An overlay that reports the shared action/save error in its own body. The
+ * page note stays silent while one is open, so a failure never renders twice
+ * (behind the modal and inside it). */
+const botActionSurfaceOpen = () =>
+  botTryOpen() ||
+  botLedgerOpen() ||
+  botArchiveOpen() ||
+  botIssueOpen() ||
+  botRevoke() !== null ||
+  botRebindOpen() ||
+  botCreateOpen();
 const botCreateName = signal("");
 const botCreateUsername = signal("");
 const botCreatePersona = signal("");
@@ -693,10 +708,10 @@ export function BotPage(props: { botId: string }) {
               <If when={botAccess.botNotice() !== null}>
                 <StateNote tone="success" icon="check" text={botAccess.botNotice() ?? ""} testID="bot-notice" />
               </If>
-              <If when={botAccess.botActionError() !== null}>
+              <If when={botAccess.botActionError() !== null && !botActionSurfaceOpen()}>
                 <StateNote tone="danger" icon="alert" text={botAccess.botActionError() ?? ""} testID="bot-action-error" />
               </If>
-              <If when={botAccess.botSaveError() !== null}>
+              <If when={botAccess.botSaveError() !== null && !botActionSurfaceOpen()}>
                 <StateNote tone="danger" icon="alert" text={botAccess.botSaveError() ?? ""} testID="bot-save-error" />
               </If>
               <If when={bot()?.archived === true}>
@@ -1834,35 +1849,29 @@ function IssuedKeyDialog() {
             prefix: issued()?.key.prefix ?? "",
           })}
         </Text>
-        <View
-          style={{
-            padding: space.md,
-            borderRadius: radius.sm,
-            borderWidth: 1,
-            borderColor: color.fieldEdge,
-            backgroundColor: color.field,
-          }}
-        >
-          <Text testID="bot-issued-plaintext" style={{ fontFamily: font.mono, fontSize: typeScale.key, color: color.foreground }}>
-            {issued()?.plaintext ?? ""}
-          </Text>
-        </View>
-        <View style={{ flexDirection: "row", gap: space.sm, alignItems: "center" }}>
-          <Button
-            testID="bot-issued-copy"
-            variant="outline"
-            size="sm"
-            icon="copy"
-            label={t("identity.bots.keys.copy")}
-            accessibilityLabel={t("identity.bots.keys.copy")}
-            onPress={() => {
-              void copyText(issued()?.plaintext ?? "").then((ok) => botKeyCopied.set(ok));
-            }}
+        <InputGroup size="field">
+          <InputGroupInput
+            testID="bot-issued-plaintext"
+            value={issued()?.plaintext ?? ""}
+            readonly
+            accessibilityLabel={t("identity.bots.keys.issuedTitle")}
+            style={{ fontFamily: font.mono, fontSize: typeScale.key }}
           />
-          <If when={copied()}>
-            <Text style={{ fontSize: typeScale.sm, color: color.success }}>{t("identity.bots.keys.copied")}</Text>
-          </If>
-        </View>
+          <InputGroupAddon align="inline-end">
+            <InputGroupButton
+              testID="bot-issued-copy"
+              icon="copy"
+              label={t("identity.bots.keys.copy")}
+              accessibilityLabel={t("identity.bots.keys.copy")}
+              onPress={() => {
+                void copyText(issued()?.plaintext ?? "").then((ok) => botKeyCopied.set(ok));
+              }}
+            />
+          </InputGroupAddon>
+        </InputGroup>
+        <If when={copied()}>
+          <Text style={{ fontSize: typeScale.sm, color: color.success }}>{t("identity.bots.keys.copied")}</Text>
+        </If>
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{issued()?.notice}</Text>
       </View>
     </Dialog>
@@ -2153,6 +2162,7 @@ function BotCreateDialog() {
       title={t("identity.bot.create.title")}
       description={t("identity.bot.create.description")}
       size="lg"
+      maxHeight={isMobile() ? 560 : 640}
       onOpenChange={(event) => {
         if (!event.open) close();
       }}
@@ -2177,75 +2187,73 @@ function BotCreateDialog() {
         </>
       }
     >
-      <ScrollArea maxHeight={isMobile() ? 420 : 520} style={{ flexDirection: "column" }}>
-        <View style={{ flexDirection: "column", gap: space.md }}>
-          <Field label={t("identity.bot.create.name")}>
-            <Input
-              testID="bot-create-name"
-              value={botCreateName()}
-              onChange={botCreateName.set}
-              placeholder={t("identity.bot.create.namePlaceholder")}
-              accessibilityLabel={t("identity.bot.create.name")}
-              disabled={botCreateBusy()}
-              size="field"
-              height={fieldHeightProp()}
-            />
-          </Field>
-          <Field label={t("identity.bot.create.username")} hint={t("identity.bot.create.usernameHint")}>
-            <Input
-              testID="bot-create-username"
-              value={botCreateUsername()}
-              onChange={botCreateUsername.set}
-              placeholder={effectiveUsername()}
-              accessibilityLabel={t("identity.bot.create.username")}
-              disabled={botCreateBusy()}
-              size="field"
-              height={fieldHeightProp()}
-            />
-          </Field>
-          <Field label={t("identity.bot.create.persona")} hint={t("identity.bot.create.personaHint")}>
-            <PersonaEditor
-              value={botCreatePersona}
-              onChange={botCreatePersona.set}
-              placeholder={t("identity.bot.create.personaPlaceholder")}
-              testID="bot-create-persona"
-              disabled={botCreateBusy()}
-            />
-          </Field>
-          <Field label={t("identity.bot.create.modelKind")}>
-            <Select
-              testID="bot-create-kind"
-              size="field"
-              items={modelKindItems()}
-              value={botCreateKind()}
-              disabled={botCreateBusy()}
-              onChange={(value) => botCreateKind.set(value ?? "text")}
-              accessibilityLabel={t("identity.bot.create.modelKind")}
-              height={fieldHeightProp()}
-            />
-          </Field>
-          <Field
-            label={t("identity.bot.create.defaultModel")}
-            hint={modelItems().length === 0 ? t("identity.bot.create.defaultModelHint") : undefined}
-          >
-            <Select
-              testID="bot-create-model"
-              size="field"
-              items={modelItems()}
-              value={botCreateModel()}
-              searchable
-              disabled={modelItems().length === 0 || botCreateBusy()}
-              onChange={(value) => botCreateModel.set(value ?? "")}
-              accessibilityLabel={t("identity.bot.create.defaultModel")}
-              height={fieldHeightProp()}
-            />
-          </Field>
-          <StateNote tone="info" icon="info" text={t("identity.bot.create.emptyListNote")} />
-          <If when={botCreateFormError() !== null}>
-            <StateNote tone="danger" icon="alert" text={botCreateFormError() ?? ""} />
-          </If>
-        </View>
-      </ScrollArea>
+      <View style={{ flexDirection: "column", gap: space.md }}>
+        <Field label={t("identity.bot.create.name")}>
+          <Input
+            testID="bot-create-name"
+            value={botCreateName()}
+            onChange={botCreateName.set}
+            placeholder={t("identity.bot.create.namePlaceholder")}
+            accessibilityLabel={t("identity.bot.create.name")}
+            disabled={botCreateBusy()}
+            size="field"
+            height={fieldHeightProp()}
+          />
+        </Field>
+        <Field label={t("identity.bot.create.username")} hint={t("identity.bot.create.usernameHint")}>
+          <Input
+            testID="bot-create-username"
+            value={botCreateUsername()}
+            onChange={botCreateUsername.set}
+            placeholder={effectiveUsername()}
+            accessibilityLabel={t("identity.bot.create.username")}
+            disabled={botCreateBusy()}
+            size="field"
+            height={fieldHeightProp()}
+          />
+        </Field>
+        <Field label={t("identity.bot.create.persona")} hint={t("identity.bot.create.personaHint")}>
+          <PersonaEditor
+            value={botCreatePersona}
+            onChange={botCreatePersona.set}
+            placeholder={t("identity.bot.create.personaPlaceholder")}
+            testID="bot-create-persona"
+            disabled={botCreateBusy()}
+          />
+        </Field>
+        <Field label={t("identity.bot.create.modelKind")}>
+          <Select
+            testID="bot-create-kind"
+            size="field"
+            items={modelKindItems()}
+            value={botCreateKind()}
+            disabled={botCreateBusy()}
+            onChange={(value) => botCreateKind.set(value ?? "text")}
+            accessibilityLabel={t("identity.bot.create.modelKind")}
+            height={fieldHeightProp()}
+          />
+        </Field>
+        <Field
+          label={t("identity.bot.create.defaultModel")}
+          hint={modelItems().length === 0 ? t("identity.bot.create.defaultModelHint") : undefined}
+        >
+          <Select
+            testID="bot-create-model"
+            size="field"
+            items={modelItems()}
+            value={botCreateModel()}
+            searchable
+            disabled={modelItems().length === 0 || botCreateBusy()}
+            onChange={(value) => botCreateModel.set(value ?? "")}
+            accessibilityLabel={t("identity.bot.create.defaultModel")}
+            height={fieldHeightProp()}
+          />
+        </Field>
+        <StateNote tone="info" icon="info" text={t("identity.bot.create.emptyListNote")} />
+        <If when={botCreateFormError() !== null}>
+          <StateNote tone="danger" icon="alert" text={botCreateFormError() ?? ""} />
+        </If>
+      </View>
     </Dialog>
   );
 }

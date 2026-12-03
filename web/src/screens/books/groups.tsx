@@ -1362,6 +1362,7 @@ function AddMemberDialog(props: { groupId: string }) {
       }}
       title={t("identity.group.members.addDialogTitle")}
       description={t("identity.group.members.addDialogDescription")}
+      maxHeight={isMobile() ? 520 : 600}
       footer={<Button variant="ghost" label={t("common.close")} accessibilityLabel={t("common.close")} onPress={close} style={touchStyle()} />}
     >
       <Input
@@ -1376,7 +1377,7 @@ function AddMemberDialog(props: { groupId: string }) {
       <If when={rows().length === 0}>
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.group.members.none")}</Text>
       </If>
-      <ScrollArea maxHeight={320} style={{ flexDirection: "column" }}>
+      <View style={{ flexDirection: "column" }}>
         <Each of={rows()} key={(account) => account.accountId}>
           {(account) => (
             <PressRow
@@ -1402,7 +1403,7 @@ function AddMemberDialog(props: { groupId: string }) {
             </PressRow>
           )}
         </Each>
-      </ScrollArea>
+      </View>
       <If when={error() !== null}>
         <StateNote tone="danger" icon="alert" text={error() ?? ""} />
       </If>
@@ -1461,6 +1462,7 @@ function CreateGroupDialog() {
       }}
       title={t("identity.group.create.title")}
       description={t("identity.group.create.description")}
+      maxHeight={isMobile() ? 520 : 600}
       footer={
         <>
           <Button variant="ghost" label={t("common.cancel")} accessibilityLabel={t("common.cancel")} onPress={close} style={touchStyle()} />
@@ -1488,7 +1490,7 @@ function CreateGroupDialog() {
         />
       </Field>
       <Field label={t("identity.group.presets.title")} hint={t("identity.group.presets.copyNote")}>
-        <ScrollArea maxHeight={260} style={{ flexDirection: "column" }}>
+        <View style={{ flexDirection: "column" }}>
           <View style={{ flexDirection: "column", gap: space.xs }}>
             <PressRow
               testID="group-create-preset-blank"
@@ -1527,7 +1529,7 @@ function CreateGroupDialog() {
               )}
             </Each>
           </View>
-        </ScrollArea>
+        </View>
       </Field>
       <If when={error() !== null}>
         <StateNote tone="danger" icon="alert" text={error() ?? ""} />
