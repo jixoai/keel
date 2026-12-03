@@ -60,10 +60,10 @@
       outcome handling and the SQLite/PG capability matrix.
 - [x] 4.2 Update `docs/RUNBOOK.md` for plugin start/drain/restart and
       `docs/SQLITE.md` for the new table.
-- [ ] 4.3 Gates: `go build ./...`, `go build -tags sqlite ./...`, full test
+- [x] 4.3 Gates: `go build ./...`, `go build -tags sqlite ./...`, full test
       suites on both backends, race on new packages, Windows compile,
       `openspec validate --all --strict`, independent subagent review.
-- [ ] 4.4 Archive this change and sync the new main specs.
+- [x] 4.4 Archive this change and sync the new main specs.
 
 ## Verification (2026-12-03)
 
