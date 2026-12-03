@@ -39,6 +39,7 @@ func TestBuiltinManifestsDescribeTheirPlugins(t *testing.T) {
 		{TeamBotPluginID, NewTeamBotPlugin()},
 		{SpillPluginID, NewSpillPlugin()},
 		{TelemetryPluginID, NewTelemetryPlugin(TelemetryPluginOptions{})},
+		{SkillsPluginID, NewSkillsPlugin(SkillsOptions{})},
 	}
 	if len(manifests) != len(pairs) {
 		t.Fatalf("embedded manifests = %d, registered builtins = %d", len(manifests), len(pairs))

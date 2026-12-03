@@ -2737,6 +2737,18 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 		harnessext.TasksPluginID: func() *harnessext.Plugin {
 			return harnessext.NewTasksPlugin(harnessext.TasksOptions{Service: tasks})
 		},
+		// keel.skills is constructed from the deployment's managed library, the
+		// same instance `skills manage/sources` and the settings page drive —
+		// never a second registry. A deployment without a library (tests, an
+		// unwired product) leaves the backend nil and every internal tool
+		// answers typed not_wired.
+		harnessext.SkillsPluginID: func() *harnessext.Plugin {
+			var library harnessext.SkillsBackend
+			if opts.Skills != nil {
+				library = opts.Skills
+			}
+			return harnessext.NewSkillsPlugin(harnessext.SkillsOptions{Library: library})
+		},
 		harnessext.ShellPluginID: func() *harnessext.Plugin {
 			return harnessext.NewShellPlugin(harnessext.ShellOptions{
 				Service:  func() *jobqueue.Manager { return opts.Bash },

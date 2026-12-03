@@ -3,8 +3,10 @@ package toolsurface
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sort"
+	"strings"
 
 	"github.com/jixoai/keel/internal/agentcore"
 	"github.com/jixoai/keel/internal/skills"
@@ -21,7 +23,8 @@ var skillsManageOps = []string{"create", "patch", "put", "delete", "write_file",
 var skillsSourcesOps = []string{"list", "subscribe", "unsubscribe", "pin"}
 
 const skillsToolDescription = "Skill knowledge base and library. Actions: " +
-	"ls (visible skills: name/description/path); view {name} (full SKILL.md body). " +
+	"ls (visible skills: name/description/path); view {name, file?} (full SKILL.md body plus linkedFiles, " +
+	"or one linked file under references/templates/scripts/assets when file is set). " +
 	"manage {op}: create|patch|put|delete|write_file|remove_file — create {name, description, body} " +
 	"turns an experience into a versioned skill, patch/put/write_file/remove_file produce a new immutable " +
 	"version, delete removes the skill. sources {op}: list|subscribe|unsubscribe|pin — subscriptions carry " +
@@ -49,6 +52,7 @@ type SkillsBackend interface {
 
 func skillsSchema() json.RawMessage {
 	return schema(`, "op":{"type":"string"}, "name":{"type":"string"}, "path":{"type":"string"}, ` +
+		`"file":{"type":"string"}, "filePath":{"type":"string"}, ` +
 		`"source":{"type":"string"}, "description":{"type":"string"}, "body":{"type":"string"}, ` +
 		`"content":{"type":"string"}, "files":{"type":"array"}, "id":{"type":"string"}, ` +
 		`"kind":{"type":"string"}, "url":{"type":"string"}, "hash":{"type":"string"}, ` +
@@ -142,15 +146,33 @@ func skillsList(ctx context.Context, discovered []skills.Skill, backend SkillsBa
 	}, nil
 }
 
+// Typed result codes for linked-file viewing. They extend the shared
+// vocabulary in surface.go without changing it.
+const (
+	// CodeFileTooLarge: the requested linked file exceeds the text limit.
+	CodeFileTooLarge = "file_too_large"
+	// CodeFileNotText: the requested linked file is binary (invalid UTF-8 or NUL).
+	CodeFileNotText = "file_not_text"
+)
+
 func skillsView(ctx context.Context, discovered []skills.Skill, backend SkillsBackend, raw json.RawMessage) (agentcore.AgentToolResult, error) {
 	var input struct {
-		Name string `json:"name"`
+		Name     string `json:"name"`
+		File     string `json:"file"`
+		FilePath string `json:"filePath"`
 	}
 	if err := json.Unmarshal(raw, &input); err != nil {
 		return invalidArguments(Skills, err.Error())
 	}
 	if input.Name == "" {
 		return invalidArguments(Skills, "view requires name")
+	}
+	// `file` is the documented spelling; `filePath` is the HarnessAgent
+	// skill_view(name, file_path) alias. An empty value in either spelling is
+	// "no file requested", so a plain view keeps working.
+	file := strings.TrimSpace(input.File)
+	if file == "" {
+		file = strings.TrimSpace(input.FilePath)
 	}
 	all := discovered
 	if backend != nil {
@@ -164,11 +186,15 @@ func skillsView(ctx context.Context, discovered []skills.Skill, backend SkillsBa
 		if skill.Name != input.Name {
 			continue
 		}
+		if file != "" {
+			return skillsLinkedFile(skill, file)
+		}
 		document := map[string]any{
 			"name":        skill.Name,
 			"description": skill.Description,
 			"path":        skill.Path,
 			"body":        skill.Body,
+			"linkedFiles": skills.ListSupportFiles(skill.Dir()),
 		}
 		return agentcore.AgentToolResult{
 			Content: agentcore.ContentList{agentcore.NewTextContent(
@@ -178,6 +204,38 @@ func skillsView(ctx context.Context, discovered []skills.Skill, backend SkillsBa
 		}, nil
 	}
 	return notFound(Skills, fmt.Sprintf("unknown skill %q", input.Name))
+}
+
+// skillsLinkedFile answers `view` with one support file. The resolver owns the
+// path grammar, containment and text bounds (internal/skills); this layer maps
+// its typed errors onto the tool-result codes so the model can react.
+func skillsLinkedFile(skill skills.Skill, file string) (agentcore.AgentToolResult, error) {
+	resolved, err := skills.ResolveSupportFile(skill.Dir(), file)
+	if err != nil {
+		switch {
+		case errors.Is(err, skills.ErrSupportPathInvalid):
+			return invalidArguments(Skills, err.Error())
+		case errors.Is(err, skills.ErrSupportFileTooLarge):
+			return ErrorResult(CodeFileTooLarge, Skills, err.Error(), map[string]any{"file": file})
+		case errors.Is(err, skills.ErrSupportFileNotText):
+			return ErrorResult(CodeFileNotText, Skills, err.Error(), map[string]any{"file": file})
+		case errors.Is(err, skills.ErrSupportFileNotFound):
+			return notFound(Skills, err.Error())
+		default:
+			return ErrorResult(CodeBackendFailed, Skills, err.Error(), map[string]any{"file": file})
+		}
+	}
+	document := map[string]any{
+		"name":         skill.Name,
+		"path":         resolved.Path,
+		"absolutePath": resolved.AbsolutePath,
+		"bytes":        resolved.Bytes,
+		"content":      resolved.Content,
+	}
+	return agentcore.AgentToolResult{
+		Content:           agentcore.ContentList{agentcore.NewTextContent(resolved.Content)},
+		StructuredContent: document,
+	}, nil
 }
 
 func skillsManage(ctx context.Context, backend SkillsBackend, raw json.RawMessage) (agentcore.AgentToolResult, error) {

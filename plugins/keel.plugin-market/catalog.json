@@ -95,6 +95,37 @@
       ]
     },
     {
+      "id": "keel.memory",
+      "name": "记忆（keel.memory）",
+      "summary": "官方记忆插件（sidecar）：HarnessAgent 式 memory/recall，两份有额度的 NDJSON 事实库（agent 笔记 + 用户画像），批量原子、按最终结果校验额度。",
+      "capabilities": [
+        "memory",
+        "local-storage",
+        "retrieval",
+        "budgeted-write"
+      ],
+      "source": {
+        "kind": "keel-official",
+        "url": "https://github.com/jixoai/keel/tree/main/plugins/keel.memory",
+        "path": "plugins/keel.memory"
+      },
+      "dshPackages": [],
+      "coverage": {
+        "covered": true,
+        "status": "delivered",
+        "keelPluginId": "keel.memory",
+        "tools": [
+          "keel_memory_memory",
+          "keel_memory_recall"
+        ],
+        "note": "HarnessAgent 语义的 memory/recall：add/patch/remove 与批量原子、old_text 精确定位、按最终结果校验字符额度；无向量检索"
+      },
+      "wave": "W1",
+      "dshGroups": [
+        "dsh.context"
+      ]
+    },
+    {
       "id": "keel.oar",
       "name": "外部运行时（keel.oar）",
       "summary": "OAR 外部运行时适配器（sidecar，目标清单）：把 Codex/Claude 作为带外 record 流接入，不进任务图；专用渲染器与宿主任务图闭环仍待 W12。",
@@ -1914,11 +1945,16 @@
         "tool-workspace-dependencies"
       ],
       "coverage": {
-        "covered": false,
-        "status": "planned",
+        "covered": true,
+        "status": "delivered",
         "keelPluginId": "keel.skills",
-        "tools": [],
-        "note": "由 keel.skill 改名（复数统一），能力面不变"
+        "tools": [
+          "keel.skills.ls",
+          "keel.skills.view",
+          "keel.skills.manage",
+          "keel.skills.sources"
+        ],
+        "note": "由 keel.skill 改名（复数统一）；内建插件 keel.skills 交付，含 linked-file 读取（references/templates/scripts/assets）"
       },
       "wave": "W1",
       "dshGroups": [
@@ -2995,7 +3031,9 @@
         "skill-tools"
       ],
       "source": {
-        "kind": "keel-official"
+        "kind": "keel-official",
+        "url": "https://github.com/jixoai/keel/tree/main/internal/pluginpkg/builtin",
+        "path": "internal/pluginpkg/builtin/keel.skills.yaml"
       },
       "dshPackages": [],
       "wave": "W1",
@@ -3003,10 +3041,16 @@
         "dsh.skill"
       ],
       "coverage": {
-        "covered": false,
-        "status": "planned",
+        "covered": true,
+        "status": "delivered",
         "keelPluginId": "keel.skills",
-        "tools": []
+        "tools": [
+          "keel.skills.ls",
+          "keel.skills.view",
+          "keel.skills.manage",
+          "keel.skills.sources"
+        ],
+        "note": "内建插件（internal/pluginpkg/builtin/keel.skills.yaml）；工具是 Internal，模型面仍是 harness 所有的 skills 聚合工具"
       }
     },
     {

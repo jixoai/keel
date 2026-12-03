@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"reflect"
 	"sort"
 	"strings"
@@ -521,6 +523,190 @@ func TestSkillsBackendErrorCarriesTheLibraryCode(t *testing.T) {
 	problem := errorDocument(t, result)
 	if problem["code"] != skilllib.CodePinned {
 		t.Fatalf("backend error code = %v, want %s", problem["code"], skilllib.CodePinned)
+	}
+}
+
+// skillOnDisk writes a real skill directory (SKILL.md + support files) so the
+// view action's linked-file path runs against the filesystem, not a fake.
+func skillOnDisk(t *testing.T, name string, files map[string][]byte) skills.Skill {
+	t.Helper()
+	dir := t.TempDir()
+	skillDir := filepath.Join(dir, name)
+	for rel, content := range files {
+		path := filepath.Join(skillDir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, content, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Parse the real SKILL.md so the returned skill carries the body discovery
+	// would produce.
+	raw, err := os.ReadFile(filepath.Join(skillDir, skills.SkillFileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	parsed, warnings, err := skills.ParseSKILLMD(raw, filepath.Join(skillDir, skills.SkillFileName))
+	if err != nil {
+		t.Fatalf("parse SKILL.md: %v", err)
+	}
+	if parsed == nil {
+		t.Fatalf("SKILL.md did not parse: %v", warnings)
+	}
+	return *parsed
+}
+
+func TestSkillsViewPlainReturnsLinkedFiles(t *testing.T) {
+	skill := skillOnDisk(t, "pdf", map[string][]byte{
+		"SKILL.md":                  []byte("---\nname: pdf\ndescription: A test skill.\n---\n\nUse the reference.\n"),
+		"references/api.md":         []byte("# API\n"),
+		"templates/report.md":       []byte("# Report\n"),
+		"scripts/convert.sh":        []byte("#!/bin/sh\n"),
+		"references/guides/deep.md": []byte("deep\n"),
+	})
+	registry := builtinRegistry(t, toolsurface.Backends{}, skill)
+	tool := registry[toolsurface.Skills]
+	result := runAction(t, tool, `{"action":"view","name":"pdf"}`)
+	document, ok := result.StructuredContent.(map[string]any)
+	if !ok {
+		t.Fatalf("structured content = %#v", result.StructuredContent)
+	}
+	if document["body"] != "Use the reference." {
+		t.Fatalf("view body = %v", document["body"])
+	}
+	linked, ok := document["linkedFiles"].(map[string][]string)
+	if !ok {
+		t.Fatalf("linkedFiles = %#v", document["linkedFiles"])
+	}
+	if got := strings.Join(linked["references"], ","); got != "api.md,guides/deep.md" {
+		t.Fatalf("linkedFiles.references = %q", got)
+	}
+	if got := strings.Join(linked["templates"], ","); got != "report.md" {
+		t.Fatalf("linkedFiles.templates = %q", got)
+	}
+	if got := strings.Join(linked["scripts"], ","); got != "convert.sh" {
+		t.Fatalf("linkedFiles.scripts = %q", got)
+	}
+	if _, ok := linked["assets"]; ok {
+		t.Fatalf("empty root listed: %v", linked)
+	}
+	// The text block stays the SKILL.md body: linkedFiles is structured-only.
+	if text := agentcore.ContentToText(result.Content); !strings.Contains(text, "Use the reference.") {
+		t.Fatalf("view text = %q", text)
+	}
+}
+
+func TestSkillsViewReadsLinkedFile(t *testing.T) {
+	skill := skillOnDisk(t, "pdf", map[string][]byte{
+		"SKILL.md":          []byte("---\nname: pdf\ndescription: A test skill.\n---\n\nUse the reference.\n"),
+		"references/api.md": []byte("# API\n\nCall it.\n"),
+	})
+	registry := builtinRegistry(t, toolsurface.Backends{}, skill)
+	tool := registry[toolsurface.Skills]
+
+	for _, args := range []string{
+		`{"action":"view","name":"pdf","file":"references/api.md"}`,
+		`{"action":"view","name":"pdf","filePath":"references/api.md"}`,
+	} {
+		result := runAction(t, tool, args)
+		if result.IsError != nil && *result.IsError {
+			t.Fatalf("%s = %s", args, agentcore.ContentToText(result.Content))
+		}
+		document := result.StructuredContent.(map[string]any)
+		if document["path"] != "references/api.md" {
+			t.Fatalf("path = %v", document["path"])
+		}
+		if document["content"] != "# API\n\nCall it.\n" {
+			t.Fatalf("content = %q", document["content"])
+		}
+		if document["bytes"] != int64(len("# API\n\nCall it.\n")) {
+			t.Fatalf("bytes = %v", document["bytes"])
+		}
+		if document["name"] != "pdf" {
+			t.Fatalf("name = %v", document["name"])
+		}
+		if text := agentcore.ContentToText(result.Content); text != "# API\n\nCall it.\n" {
+			t.Fatalf("text block = %q", text)
+		}
+	}
+}
+
+func TestSkillsViewLinkedFileErrorsAreTyped(t *testing.T) {
+	skill := skillOnDisk(t, "pdf", map[string][]byte{
+		"SKILL.md":              []byte("---\nname: pdf\ndescription: A test skill.\n---\n\nbody\n"),
+		"references/ok.md":      []byte("ok"),
+		"references/big.md":     []byte(strings.Repeat("a", skills.MaxSupportFileBytes+1)),
+		"assets/image.png":      []byte{0x89, 'P', 'N', 'G', 0x00, 0x01},
+		"references/.hidden.md": []byte("hidden"),
+	})
+	registry := builtinRegistry(t, toolsurface.Backends{}, skill)
+	tool := registry[toolsurface.Skills]
+
+	cases := map[string]struct {
+		args string
+		code string
+	}{
+		"traversal":        {`{"action":"view","name":"pdf","file":"../secret"}`, toolsurface.CodeInvalidArguments},
+		"absolute":         {`{"action":"view","name":"pdf","file":"/etc/passwd"}`, toolsurface.CodeInvalidArguments},
+		"unsupported root": {`{"action":"view","name":"pdf","file":"docs/api.md"}`, toolsurface.CodeInvalidArguments},
+		"NUL byte":         {`{"action":"view","name":"pdf","file":"references/api\u0000.md"}`, toolsurface.CodeInvalidArguments},
+		"hidden segment":   {`{"action":"view","name":"pdf","file":"references/.hidden.md"}`, toolsurface.CodeInvalidArguments},
+		"missing":          {`{"action":"view","name":"pdf","file":"references/nope.md"}`, toolsurface.CodeNotFound},
+		"oversized":        {`{"action":"view","name":"pdf","file":"references/big.md"}`, toolsurface.CodeFileTooLarge},
+		"binary":           {`{"action":"view","name":"pdf","file":"assets/image.png"}`, toolsurface.CodeFileNotText},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			result := runAction(t, tool, tc.args)
+			if result.IsError == nil || !*result.IsError {
+				t.Fatalf("%s is not an error result: %#v", name, result.StructuredContent)
+			}
+			if problem := errorDocument(t, result); problem["code"] != tc.code {
+				t.Fatalf("%s code = %v, want %s", name, problem["code"], tc.code)
+			}
+		})
+	}
+
+	// A symlink pointing outside the skill directory is not readable either.
+	outside := t.TempDir()
+	if err := os.WriteFile(filepath.Join(outside, "secret.md"), []byte("secret"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(outside, "secret.md"), filepath.Join(skill.Dir(), "references", "link.md")); err != nil {
+		t.Fatal(err)
+	}
+	result := runAction(t, tool, `{"action":"view","name":"pdf","file":"references/link.md"}`)
+	if problem := errorDocument(t, result); problem["code"] != toolsurface.CodeNotFound {
+		t.Fatalf("symlink escape code = %v, want %s", problem["code"], toolsurface.CodeNotFound)
+	}
+}
+
+func TestSkillsLsAndManageUnchangedByLinkedFiles(t *testing.T) {
+	discovered := skillOnDisk(t, "pdf", map[string][]byte{
+		"SKILL.md":          []byte("---\nname: pdf\ndescription: A test skill.\n---\n\nbody\n"),
+		"references/api.md": []byte("api"),
+	})
+	registry := builtinRegistry(t, toolsurface.Backends{}, discovered)
+	tool := registry[toolsurface.Skills]
+
+	// ls still answers name/description/path only (no linkedFiles, no body).
+	list := runAction(t, tool, `{"action":"ls"}`)
+	listText := agentcore.ContentToText(list.Content)
+	if !strings.Contains(listText, `"name":"pdf"`) || strings.Contains(listText, "linkedFiles") || strings.Contains(listText, "references/api.md") {
+		t.Fatalf("skills ls = %s", listText)
+	}
+	// manage/sources still answer not_wired without a library.
+	for action, op := range map[string]string{"manage": "create", "sources": "list"} {
+		result := runAction(t, tool, `{"action":"`+action+`","op":"`+op+`"}`)
+		if problem := errorDocument(t, result); problem["code"] != toolsurface.CodeNotWired {
+			t.Fatalf("skills.%s = %v, want not_wired", action, problem)
+		}
+	}
+	// An unknown skill still answers not_found with the same shape.
+	result := runAction(t, tool, `{"action":"view","name":"nope"}`)
+	if problem := errorDocument(t, result); problem["code"] != toolsurface.CodeNotFound {
+		t.Fatalf("unknown skill = %v", problem)
 	}
 }
 

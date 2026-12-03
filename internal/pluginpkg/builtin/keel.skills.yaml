@@ -1,0 +1,15 @@
+id: keel.skills
+version: 1.0.0
+kind: in-process
+description: "Skill library: discovery, listing, viewing (SKILL.md plus linked files under references/templates/scripts/assets), management and subscription sources. The harness-owned `skills` aggregate tool owns the model-facing name; this plugin supplies the tenant-scoped library backend. Script execution stays with the bash tool so its sandbox and job bounds apply."
+engines:
+  keel: ">=0.1.0 <1.0.0"
+provides: {}
+permissions:
+  tools:
+    - keel.skills.ls
+    - keel.skills.view
+    - keel.skills.manage
+    - keel.skills.sources
+source:
+  type: builtin

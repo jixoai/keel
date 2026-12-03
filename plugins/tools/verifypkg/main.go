@@ -206,8 +206,18 @@ func verifySidecar(ctx context.Context, pkg pluginpkg.Package, keelVersion strin
 	if state := transport.ExitState(); state != nil && !state.Success() {
 		return offered, fmt.Errorf("the sidecar exited abnormally: %s", state.String())
 	}
-	if handshake.ProtocolVersion != gateway.ProtocolVersion {
-		return offered, fmt.Errorf("negotiated protocol %q, want %q", handshake.ProtocolVersion, gateway.ProtocolVersion)
+	// Accept every revision the gateway itself can settle on. Requiring only the
+	// latest one made the gate red for the official plugins still negotiating
+	// the legacy tools revision, which the gateway deliberately supports.
+	supported := false
+	for _, version := range gateway.SupportedProtocolVersions {
+		if handshake.ProtocolVersion == version {
+			supported = true
+			break
+		}
+	}
+	if !supported {
+		return offered, fmt.Errorf("negotiated protocol %q, want one of %v", handshake.ProtocolVersion, gateway.SupportedProtocolVersions)
 	}
 	return offered, nil
 }
