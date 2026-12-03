@@ -139,10 +139,9 @@ never inlined. A refused result before any browser action MAY carry zero-value e
 capture. Oversized content MUST be represented by a truncated inline prefix plus a
 reference; truncation without a reference MUST fail the command. Evidence MUST be redacted
 of credential-shaped values. Evidence bytes are adapter-local and lease-scoped; they are
-never persisted host-side. A ref is retrievable only through the lease-scoped
-`GET /v1/browser-port/v1/leases/{leaseId}/evidence/{ref}` route, valid only while its lease
-is live; after release or restart it resolves as `not_found`. Inline bounded evidence plus
-hashes are the v1 durable artifact.
+never persisted host-side and are not served over the wire in v1. A ref is valid only
+while its lease is live; after release or restart the adapter resolves it as `not_found`.
+Inline bounded evidence plus hashes are the v1 durable artifact.
 
 #### Scenario: screenshot and download evidence
 - **WHEN** a command captures a screenshot or downloads a file
