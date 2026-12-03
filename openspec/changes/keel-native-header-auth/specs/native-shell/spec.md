@@ -42,7 +42,7 @@ The ticket MUST name the session, one audience and an expiry, and the edge MUST
 derive the same audience from the request. The closed audience list is
 `plugin:<id>` (`/v1/plugins/<id>/bridge/...`), `mcpapp:<id>`
 (`GET /v1/mcp/apps/<id>/view`), `file:<uuid>`
-(`GET/HEAD /v1/files/<uuid>[/thumbnail|/meta]` and
+(`GET /v1/files/<uuid>[/thumbnail|/meta]` and
 `GET /v1/sessions/<sid>/attachments/<fileId>/part`) and `realtime:<uuid>`
 (`GET /v1/realtime?session_id=<uuid>`). A ticket MUST NOT authenticate any
 other route, MUST fail after expiry, and MUST resolve through the same session

@@ -233,3 +233,9 @@ export function resetAttachmentParts(): void {
   states.set({});
   inFlight.clear();
 }
+
+/** Logout/401: drop the per-file ticket cache so a later login cannot reuse a
+ * revoked session's ticket. */
+export function resetFileTickets(): void {
+  fileTickets.clear();
+}

@@ -5,7 +5,7 @@
 // revocation and expiry, but no CSRF double-submit is needed because a
 // cross-site page cannot set an Authorization header.
 //
-// The `keel_session` cookie remains only for `/plugins/<id>/` static assets:
+// The `keel_plugin_session` cookie remains only for `/plugins/<id>/` static assets:
 // a WebView import cannot attach a header to its module graph. It is not an
 // API credential and every `/v1` request must use the bearer token.
 package auth

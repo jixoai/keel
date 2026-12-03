@@ -463,7 +463,9 @@ export function McpAppView(props: McpAppViewProps) {
   // (local-only) refuses, and the frame then loads anonymously — that mode maps
   // loopback requests to the local admin.
   effect(() => {
-    const key = documentKey();
+    // A reload/retry loads the document again, so it needs a fresh ticket: the
+    // previous one may be past its short TTL.
+    const key = `${documentKey()}:${session.signals.reload()}`;
     if (session.ticketKey === key) return;
     session.ticketKey = key;
     session.signals.setTicket(null);
@@ -474,10 +476,16 @@ export function McpAppView(props: McpAppViewProps) {
     void store
       .webTicket(`mcpapp:${props.app.appId}`)
       .then((value) => {
-        if (live) session.signals.setTicket(value);
+        if (!live) return;
+        // A refusal is the local-only/no-session mode, not a permanent answer
+        // for this document: a later retry may mint again.
+        if (!value) session.ticketKey = "";
+        session.signals.setTicket(value);
       })
       .catch(() => {
-        if (live) session.signals.setTicket("");
+        if (!live) return;
+        session.ticketKey = "";
+        session.signals.setTicket("");
       });
   });
 

@@ -24,7 +24,7 @@ matching family and derives the audience from the request:
 |---|---|
 | `plugin:<id>` | `/v1/plugins/<id>/bridge/...` |
 | `mcpapp:<id>` | `GET /v1/mcp/apps/<id>/view` |
-| `file:<id>` | `GET/HEAD /v1/files/<id>[/thumbnail\|/meta]`, `GET /v1/sessions/<sid>/attachments/<id>/part` |
+| `file:<id>` | `GET /v1/files/<id>[/thumbnail\|/meta]`, `GET /v1/sessions/<sid>/attachments/<id>/part` |
 | `realtime:<sid>` | `GET /v1/realtime?session_id=<sid>` |
 
 TTL: 5 min (mcpapp/realtime), 15 min (file), 60 min (plugin bridge). The ticket

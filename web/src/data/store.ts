@@ -4,6 +4,7 @@
 // only (`?fixture=1` on the page, `host.params.fixture` elsewhere): a failed
 // connection is an offline face with a retry, never a demo standing in for it.
 import { host, platform, signal } from "nsh";
+import { resetFileTickets } from "./attachments";
 import { createCoreEngine, type CoreEngine } from "./core";
 import { FixtureClient } from "./fixture";
 import { KeelApiError, KeelHttp, errorMessageOf, hydrateSessionToken, type FetchLike } from "./http";
@@ -998,6 +999,7 @@ class KeelStore {
     this.clearPendingCommands();
     this.identityStreamCloser?.();
     this.closeStream();
+    resetFileTickets();
     this.sessions.set([]);
     this.activeId.set(null);
     this.conversation.set(null);
@@ -3010,7 +3012,14 @@ class KeelStore {
   async webTicket(audience: string): Promise<string> {
     const client = this.client;
     if (!client?.webTicket) return "";
-    return client.webTicket(audience);
+    try {
+      return await client.webTicket(audience);
+    } catch {
+      // local-only/off maps the anonymous request to the built-in local admin,
+      // who has no session row to bind; that is "no ticket", not a dead
+      // session. Callers fall back to the unauthenticated URL for that mode.
+      return "";
+    }
   }
 
   /** Best effort: a deployment without `/v1/mcp/apps/audit` (P3.7) answers a

@@ -42,7 +42,7 @@ without any cookie jar.
 ## Notes
 
 - API cookies and `X-Keel-CSRF` are gone from `/v1`. The only remaining cookie
-  is `keel_session`, scoped to `/plugins/` WebView assets and rejected on
+  is `keel_plugin_session`, scoped to `/plugins/` WebView assets and rejected on
   `/v1`.
 - Native packaging/Windows verification is still pending; this evidence covers
   the server + client transport.

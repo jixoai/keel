@@ -223,7 +223,7 @@ class Api {
   async request(method, endpoint, options = {}) {
     const headers = { ...(options.headers || {}) };
     if (this.cookies.size > 0) headers.Cookie = this.cookieHeader();
-    if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS' && this.csrf) {
+    if (this.csrf) {
       headers['Authorization'] = 'Bearer ' + this.csrf;
     }
     let body;
@@ -483,8 +483,8 @@ async function step1(step, ctx) {
   await shot(page, step, 'signed-in');
 
   const cookies = await context.cookies();
-  const sessionCookie = cookies.find((cookie) => cookie.name === 'keel_session');
-  check(step, '浏览器持有 keel_session 会话 cookie', Boolean(sessionCookie), 'keel_session', sessionCookie ? 'present' : 'absent');
+  const sessionCookie = cookies.find((cookie) => cookie.name === 'keel_plugin_session');
+  check(step, '浏览器持有 keel_plugin_session 会话 cookie', Boolean(sessionCookie), 'keel_plugin_session', sessionCookie ? 'present' : 'absent');
   const session = await ctx.admin.get('/v1/auth/session');
   check(step, '会话由真实登录建立', session.status === 200 && session.body?.authenticated === true, '200 authenticated=true', `${session.status} ${session.body?.authenticated}`);
   const who = await ctx.admin.whoami();
@@ -723,7 +723,7 @@ async function step4(step, ctx) {
   // The chunk's HTTP contract and its same-origin session gate.
   const chunkUrl = `/plugins/${PLUGIN_ID}/ui/settings.js`;
   // Fetch from inside the page, not page.request: the chunk's session gate is
-  // the browser's own keel_session cookie, and an APIRequestContext does not
+  // the browser's own keel_plugin_session cookie, and an APIRequestContext does not
   // carry it here (the anonymous fetch below is the negative control).
   const chunk = await ctx.adminPage.page.evaluate(async (url) => {
     const response = await fetch(url, { credentials: 'same-origin' });
@@ -904,7 +904,7 @@ async function main() {
   const login = await ctx.admin.login(ADMIN_USER, ADMIN_PASSWORD);
   if (login.status !== 200) throw new Error(`API admin login failed: ${login.status}`);
 
-  await runStep(1, '真实登录与会话 cookie', '打开登录页，用账号密码登录；检查浏览器 keel_session 与 /v1/auth/session', '真实会话建立，后续 /plugins/ 走同一身份', (step) => step1(step, ctx));
+  await runStep(1, '真实登录与会话 cookie', '打开登录页，用账号密码登录；检查浏览器 keel_plugin_session 与 /v1/auth/session', '真实会话建立，后续 /plugins/ 走同一身份', (step) => step1(step, ctx));
   await runStep(2, '/plugins/ 与 /plugins 路由', '先请求 /plugins/（无 id），再打开 /plugins 管理页与创造模式入口', '/plugins/ 404 是命名空间契约；/plugins 是管理页；创造模式只预填', (step) => step2(step, ctx));
   await runStep(3, '修复前 chunk 对照（200 但加载失败）', '安装一个保留裸 nsh 导入的旧 chunk 包，在设置页观察 ERR_CHUNK_LOAD 后清理', '旧形态必须暴露 ERR_CHUNK_LOAD，作为 before 证据', (step) => step3(step, ctx));
   await runStep(4, '创建 → 校验 → 审批 → 安装 → 页面托管', 'Bot 会话驱动 creation 工具；在 UI 批准；再次 install 完成 enable；检查 chunk 200 与插件页', '真实 creation 闭环，install 审批由人类点击', (step) => step4(step, ctx));

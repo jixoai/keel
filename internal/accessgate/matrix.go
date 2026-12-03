@@ -450,6 +450,7 @@ func AuthRoutes() []string {
 		"GET /v1/auth/session",
 		"POST /v1/auth/password",
 		"POST /v1/auth/bootstrap",
+		"POST /v1/auth/webticket",
 	}
 }
 
