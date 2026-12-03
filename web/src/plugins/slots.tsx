@@ -13,6 +13,7 @@ import { Alert, Button, Spinner, alpha, color, font, iconSize, radius, space, ty
 import { currentPluginTarget } from "./forms";
 import type { SlotRegistry } from "./registry";
 import { slots as globalRegistry } from "./registry";
+import { selectInAppRoute } from "./routes";
 import type { AttachmentPreviewProps, MountedContribution, PluginChunkContext, SlotTarget } from "./types";
 
 const registryOf = (registry?: SlotRegistry): SlotRegistry => registry ?? globalRegistry;
@@ -873,22 +874,33 @@ export function PluginSurfaceSlot(props: { pluginId?: string; registry?: SlotReg
   );
 }
 
-/** The route slot for one plugin: the first route contribution it made. */
+/** The route slot for one plugin: the first runnable chunk/iframe route it
+ * contributed on this target. The same selector backs the Plugins entry, so a
+ * `data` route or a failed contribution can never be selected as the page. */
 export function PluginRouteSurface(props: { pluginId: string; registry?: SlotRegistry }) {
   const registry = registryOf(props.registry);
   const target = currentPluginTarget();
   const view = () => registry.resolve("keel.ui.route", target);
-  const entry = () =>
-    view()?.contributions.find((candidate) => candidate.declaration.pluginId === props.pluginId) ??
-    view()?.unavailable.find((candidate) => candidate.declaration.pluginId === props.pluginId);
+  const entry = () => selectInAppRoute(view(), props.pluginId);
   return (
     <View style={{ flex: 1, minHeight: 0 }}>
       <If when={!entry()}>
-        <PluginUnavailable code="ERR_NOT_FOUND" reason="这个插件没有声明可渲染的路由贡献。" />
+        <PluginUnavailable code="ERR_NOT_FOUND" reason="这个插件没有可渲染的 chunk/iframe 路由贡献。" />
       </If>
       <If when={entry()}>
         {(candidate) =>
-          candidate().status === "failed" ? (
+          candidate().status === "loading" || candidate().status === "declared" ? (
+            <View
+              testID={`plugin-route-loading-${candidate().declaration.id}`}
+              accessibilityLabel="正在装载插件路由"
+              style={{ flexDirection: "row", alignItems: "center", gap: space.sm, padding: space.lg }}
+            >
+              <Spinner size={iconSize.xs} tint={color.mutedForeground} />
+              <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+                {`正在装载 ${candidate().declaration.title ?? candidate().declaration.id}…`}
+              </Text>
+            </View>
+          ) : candidate().status === "failed" ? (
             <PluginFailure entry={candidate()} registry={registry} />
           ) : candidate().status === "unavailable" ? (
             <PluginUnavailable code={candidate().code} reason={candidate().reason} />

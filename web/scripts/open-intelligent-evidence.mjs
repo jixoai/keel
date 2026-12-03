@@ -39,11 +39,10 @@ page.on("console", (message) => {
 page.on("requestfailed", (request) => {
   const error = request.failure()?.errorText ?? "";
   const line = `${request.method()} ${request.url()} ${error}`;
-  // A navigation cancels in-flight wasm/js fetches (ERR_ABORTED) and the
-  // single-process harness can reset one (ERR_CONNECTION_RESET). Those are
-  // recorded separately; only a real 4xx/5xx or a stable resource failure
-  // fails the run.
-  if (error.includes("ERR_ABORTED") || error.includes("ERR_CONNECTION_RESET")) {
+  // A navigation cancels in-flight wasm/js fetches (ERR_ABORTED); that is the
+  // only failure this harness excuses. A connection reset or a real 4xx/5xx
+  // stays in `failedRequests` so a broken server cannot hide behind the filter.
+  if (error.includes("ERR_ABORTED")) {
     report.ignoredFailedRequests.push(line);
     return;
   }

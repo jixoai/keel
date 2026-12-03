@@ -80,10 +80,11 @@ import { currentPluginTarget } from "../plugins/forms";
 import { pluginSlots } from "../plugins";
 import {
   OPEN_INTELLIGENT_PLUGIN_ID,
+  openIntelligentRegistration,
   registerOpenIntelligentPlugin,
 } from "../plugins/open-intelligent";
 import { PluginRouteSurface, PluginSurfaceSlot } from "../plugins/slots";
-import type { SlotView } from "../plugins/types";
+import { routeCanOpenInApp } from "../plugins/routes";
 import { UPSTREAM } from "../open-intelligent/catalog/inventory";
 
 // ---- where a plugin's page lives -----------------------------------------
@@ -147,41 +148,41 @@ const pluginTitle = (id: string): string =>
 /** Only a runnable chunk/iframe route is a native in-app route. A `data` route
  * is a navigation payload (not a page), and an unavailable/failed contribution
  * belongs to the host's fallback (browser) or the plugin's own page, never to
- * an in-app surface that cannot draw it. */
-export function routeCanOpenInApp(view: SlotView | null | undefined, pluginId: string): boolean {
-  return (view?.contributions ?? []).some(
-    (entry) =>
-      entry.declaration.pluginId === pluginId &&
-      (entry.declaration.form === "chunk" || entry.declaration.form === "iframe") &&
-      entry.status !== "failed" &&
-      entry.status !== "unavailable",
-  );
-}
-
-/** The registry's answer for a plugin on this target, through the one
- * route-aware helper. */
+ * an in-app surface that cannot draw it. The route host uses the same selector,
+ * so the entry decision and the rendered contribution cannot disagree. */
 const pluginHasRoute = (pluginId: string): boolean =>
   routeCanOpenInApp(pluginSlots.resolve("keel.ui.route", currentPluginTarget()), pluginId);
 
 type BuiltinRouteState = {
-  state: "ready" | "failed" | "unavailable" | "missing";
+  state: "ready" | "registration-failed" | "route-failed" | "unavailable" | "missing";
   code?: string;
   reason?: string;
 };
 
 /** The builtin card must not claim "enabled" when the registry never accepted
- * the route contribution (or the current target cannot run it). */
+ * the route contribution (or the current target cannot run it). A rejected
+ * registration and a chunk that failed after a successful declaration are
+ * different states and different badges. */
 const builtinRouteState = (): BuiltinRouteState => {
   const view = pluginSlots.resolve("keel.ui.route", currentPluginTarget());
   const entries = [...(view?.contributions ?? []), ...(view?.unavailable ?? [])].filter(
     (entry) => entry.declaration.pluginId === OPEN_INTELLIGENT_PLUGIN_ID,
   );
   if (entries.length === 0) {
+    const registration = openIntelligentRegistration();
+    if (registration && !registration.ok) {
+      const issue = registration.issues[0];
+      return {
+        state: "registration-failed",
+        code: issue?.code,
+        reason: issue?.message ?? "内置路由注册被拒绝。",
+      };
+    }
     return { state: "missing", reason: "内置路由贡献未注册。" };
   }
   const failed = entries.find((entry) => entry.status === "failed");
   if (failed) {
-    return { state: "failed", code: failed.code, reason: failed.reason ?? "内置路由装载失败。" };
+    return { state: "route-failed", code: failed.code, reason: failed.reason ?? "内置路由装载失败。" };
   }
   const unavailable = entries.find((entry) => entry.status === "unavailable");
   if (unavailable) {
@@ -769,13 +770,23 @@ function Inventory() {
     switch (builtin().state) {
       case "ready":
         return "内置 · 默认启用";
-      case "failed":
+      case "registration-failed":
         return "内置 · 注册失败";
+      case "route-failed":
+        return "内置 · 路由装载失败";
       case "unavailable":
         return "内置 · 当前目标不可用";
       default:
         return "内置 · 未注册";
     }
+  };
+  const retryBuiltin = () => {
+    if (builtin().state === "route-failed") {
+      void pluginSlots.reloadPlugin(OPEN_INTELLIGENT_PLUGIN_ID);
+    } else {
+      registerOpenIntelligentPlugin(pluginSlots);
+    }
+    refreshBuiltin();
   };
   return (
     <ScrollArea
@@ -819,7 +830,7 @@ function Inventory() {
                 variant={
                   builtin().state === "ready"
                     ? "success"
-                    : builtin().state === "failed"
+                    : builtin().state === "registration-failed" || builtin().state === "route-failed"
                       ? "destructive"
                       : "warning"
                 }
@@ -842,11 +853,8 @@ function Inventory() {
                   variant="outline"
                   size="sm"
                   icon="refresh"
-                  label="重试注册"
-                  onPress={() => {
-                    registerOpenIntelligentPlugin(pluginSlots);
-                    refreshBuiltin();
-                  }}
+                  label={builtin().state === "route-failed" ? "重试装载" : "重试注册"}
+                  onPress={retryBuiltin}
                 />
               </View>
             </If>

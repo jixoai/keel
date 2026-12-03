@@ -50,6 +50,31 @@ loading, error or permission state.
 - **THEN** the built-in entry stays visible
 - **AND** the server inventory keeps its own error/permission face
 
+### Requirement: The route entry and host share one selection rule
+
+The client MUST use one shared selector for the Plugins entry decision and
+`PluginRouteSurface`. It MUST choose the first contribution in registry order
+that is a `chunk` or `iframe` on the current target, skipping `data` and every
+`failed`/`unavailable` contribution. A `declared`/`loading` chunk MAY count as
+in-app only if the route host draws an explicit loading face; a `ready` chunk
+renders its component. A data-only or failed-only plugin MUST keep the browser
+or PluginPage fallback.
+
+#### Scenario: data-first declaration
+- **WHEN** a plugin contributes `[data, chunk]` in that order
+- **THEN** the entry says in-app and the route host renders the chunk
+- **AND** the data contribution is never selected as the page
+
+#### Scenario: loading route
+- **WHEN** the selected chunk is still `declared`/`loading`
+- **THEN** the route host shows its loading face
+- **AND** it does not show a plugin failure face
+
+#### Scenario: data-only plugin
+- **WHEN** a plugin declares only a `data` route
+- **THEN** the terminal keeps the browser hand-off
+- **AND** no in-app route or failure face is opened
+
 ### Requirement: Every ported component is browsable and blocked entries are honest
 
 The catalog MUST list and demonstrate every ported component, every layout

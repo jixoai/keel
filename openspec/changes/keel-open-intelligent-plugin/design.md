@@ -52,12 +52,22 @@ target-unavailable and failed contributions keep the existing browser or
 PluginPage fallback, so a server plugin is never turned into a broken in-app
 surface. This is the spec's "chunk works in TUI" rule.
 
+The entry decision and the route host share one selector
+(`web/src/plugins/routes.ts`): it walks the registry's runnable contributions,
+skips `data`, and returns the first `chunk`/`iframe`. A `[data, chunk]`
+declaration therefore selects the chunk in both places instead of saying
+"in-app" and then drawing a data failure. Loading policy: `declared`/`loading`
+is in-app, and `PluginRouteSurface` draws an explicit loading face until the
+chunk is `ready`; opening the browser mid-import would be a worse regression
+than a spinner. `failed`/`unavailable` never enter the selector.
+
 The Plugins page gets one built-in card **outside** the server inventory's
 `plugin.read` gate. The card is a local fact ("ships with this build"), not a
 server row; it must remain visible while the inventory loads, errors or is
-forbidden. Its badge reads the registry's actual route state; if registration
-or the chunk fails it shows the code and a retry instead of claiming "enabled".
-The server inventory above/below it keeps its existing five states.
+forbidden. Its badge reads the registry's actual route state; a rejected
+registration, a chunk load failure and a target-unavailable route have separate
+labels, a code and a retry instead of claiming "enabled". The server inventory
+above/below it keeps its existing five states.
 
 ## 3. Token strategy
 
@@ -139,3 +149,8 @@ without instantiating the catalog.
 - **Not in scope**: replacing the kit, an IUI parser/runtime, a server plugin
   manifest, appearance switching beyond Keel's own, or publishing the library
   as npm.
+- **Accepted follow-ups**: the five-state matrix is an inspectable state card,
+  not a router that forces real page-level failures; no startup prefetch is
+  added (the in-app loading face covers chunk import); the components map is a
+  name/identity projection until an IUI renderer owns prop translation; AppKit
+  screenshots are a native release gate, not a web/TUI merge blocker.

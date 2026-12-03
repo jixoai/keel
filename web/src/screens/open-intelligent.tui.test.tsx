@@ -101,3 +101,38 @@ test("TUI: 服务端 data / unavailable / failed 路由仍走原兜底", async (
   }
   await app.waitFor("text:/已在浏览器中打开|没有应用能打开|无法打开/");
 });
+
+test("TUI: loading 路由显示装载面，不显示失败面", async () => {
+  const app = await openAppWithPluginFixtures();
+  await app.waitFor("id:session-list");
+  await app.press("label:打开设置");
+  await app.press("id:settings-section-plugins");
+  await app.press("label:打开插件页");
+  await app.waitFor("text:已装插件");
+
+  // Loading counts as in-app by policy, so the route host must draw its
+  // loading face — never the plugin failure face.
+  await app.press("id:plugin-open-test-route-loading");
+  await app.waitFor("text:正在装载 Test loading route…");
+  expect(app.shows("id:plugins-back")).toBe(true);
+  expect(app.texts().join("\n")).not.toContain("插件贡献失败");
+});
+
+test("TUI: [data, chunk] 多路由选择 chunk，而不是 data 失败面", async () => {
+  const app = await openAppWithPluginFixtures();
+  await app.waitFor("id:session-list");
+  await app.press("label:打开设置");
+  await app.press("id:settings-section-plugins");
+  await app.press("label:打开插件页");
+  await app.waitFor("text:已装插件");
+
+  // The entry and the route host share selectInAppRoute: data is skipped and
+  // the chunk is the page, so the route opens the chunk card instead of a
+  // failure face. The fixture chunk names itself from the contribution title.
+  await app.press("id:plugin-open-test-route-data-then-chunk");
+  await app.waitFor("text:Test chunk route");
+  expect(app.shows("id:plugins-back")).toBe(true);
+  expect(app.texts().join("\n")).toContain("form=chunk");
+  expect(app.texts().join("\n")).not.toContain("插件贡献失败");
+  expect(app.texts().join("\n")).not.toContain("ERR_NOT_FOUND");
+});

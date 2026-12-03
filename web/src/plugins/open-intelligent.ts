@@ -7,6 +7,7 @@
 // tool for no product gain. The plugin contributes one route on every target;
 // the terminal renders the catalog's explicit TUI view.
 import type { RegisterResult, SlotRegistry } from "./registry";
+import type { SlotIssue } from "./types";
 
 /** The plugin id the catalog declares itself under. */
 export const OPEN_INTELLIGENT_PLUGIN_ID = "keel.open-intelligent";
@@ -14,10 +15,24 @@ export const OPEN_INTELLIGENT_PLUGIN_ID = "keel.open-intelligent";
 /** The bundled chunk key (`BUNDLED_CHUNKS`), resolved without a fetch. */
 export const OPEN_INTELLIGENT_ROUTE_ENTRY = "keel.open-intelligent:route";
 
+export interface OpenIntelligentRegistration {
+  ok: boolean;
+  issues: SlotIssue[];
+}
+
+let lastRegistration: OpenIntelligentRegistration | null = null;
+
+/** The latest registration result, so the Plugins card can distinguish a
+ * registration rejection from a chunk that failed to load after a successful
+ * declaration. */
+export function openIntelligentRegistration(): OpenIntelligentRegistration | null {
+  return lastRegistration;
+}
+
 /** Declare the builtin route. Idempotent by replacement, like every plugin
  * registration: registering the same id again swaps this contribution. */
 export function registerOpenIntelligentPlugin(registry: SlotRegistry): RegisterResult {
-  return registry.registerPlugin({
+  const result = registry.registerPlugin({
     pluginId: OPEN_INTELLIGENT_PLUGIN_ID,
     contributes: [
       {
@@ -35,4 +50,6 @@ export function registerOpenIntelligentPlugin(registry: SlotRegistry): RegisterR
       },
     ],
   });
+  lastRegistration = { ok: result.ok, issues: result.issues };
+  return result;
 }

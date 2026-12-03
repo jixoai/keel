@@ -1779,11 +1779,44 @@ export class FixtureClient implements SettingsApi, BoardApi {
           startedAt: started,
           contributes: [
             {
-              id: "route",
+              id: "test-route-data-nav",
               slot: "keel.ui.route",
               form: "data",
               title: "Test data route",
               payload: { path: "/plugins/test-route-data", label: "Test data route" },
+            },
+          ],
+        },
+        {
+          // [data, chunk] is the ordering that used to make the entry say
+          // in-app while PluginRouteSurface picked the data entry and showed a
+          // failure face. The shared selector must skip data and choose this
+          // chunk.
+          id: "test-route-data-then-chunk",
+          version: "1.0.0",
+          state: "enabled",
+          layer: "ui",
+          provides: {},
+          requires: [],
+          tools: [],
+          hooks: [],
+          triggers: [],
+          diagnostics: [],
+          startedAt: started,
+          contributes: [
+            {
+              id: "data-then-chunk-nav",
+              slot: "keel.ui.route",
+              form: "data",
+              title: "Test data-first navigation",
+              payload: { path: "/plugins/test-route-data-then-chunk", label: "Test nav route" },
+            },
+            {
+              id: "data-then-chunk-page",
+              slot: "keel.ui.route",
+              form: "chunk",
+              entry: "fixture:w12-hello",
+              title: "Test chunk route",
             },
           ],
         },
@@ -1801,7 +1834,7 @@ export class FixtureClient implements SettingsApi, BoardApi {
           startedAt: started,
           contributes: [
             {
-              id: "route",
+              id: "test-route-web-only-page",
               slot: "keel.ui.route",
               form: "chunk",
               entry: "fixture:w12-hello",
@@ -1824,11 +1857,33 @@ export class FixtureClient implements SettingsApi, BoardApi {
           startedAt: started,
           contributes: [
             {
-              id: "route",
+              id: "test-route-failed-page",
               slot: "keel.ui.route",
               form: "chunk",
               entry: "fixture:w12-broken-load",
               title: "Test failed route",
+            },
+          ],
+        },
+        {
+          id: "test-route-loading",
+          version: "1.0.0",
+          state: "enabled",
+          layer: "ui",
+          provides: {},
+          requires: [],
+          tools: [],
+          hooks: [],
+          triggers: [],
+          diagnostics: [],
+          startedAt: started,
+          contributes: [
+            {
+              id: "test-route-loading-page",
+              slot: "keel.ui.route",
+              form: "chunk",
+              entry: "fixture:w12-loading",
+              title: "Test loading route",
             },
           ],
         },

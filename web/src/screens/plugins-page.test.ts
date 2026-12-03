@@ -10,7 +10,8 @@ import type {
   SlotForm,
   SlotView,
 } from "../plugins/types";
-import { pluginPageServedBy, routeCanOpenInApp } from "./plugins";
+import { pluginPageServedBy } from "./plugins";
+import { routeCanOpenInApp, selectInAppRoute } from "../plugins/routes";
 
 test("plugin page probe is web-only", () => {
   expect(pluginPageServedBy("web")).toBe(true);
@@ -35,10 +36,11 @@ const mounted = (
   form: SlotForm,
   status: MountedContribution["status"] = "ready",
   pluginId = "test.plugin",
+  id = "route",
 ): MountedContribution => ({
   status,
   declaration: {
-    id: "route",
+    id,
     pluginId,
     slot: "keel.ui.route",
     form,
@@ -67,4 +69,17 @@ test("native route: unavailable and failed contributions keep the fallback", () 
 test("native route: only the named plugin counts", () => {
   expect(routeCanOpenInApp(view([mounted("chunk", "ready", "other.plugin")]), "test.plugin")).toBe(false);
   expect(routeCanOpenInApp(view([mounted("chunk", "ready", "other.plugin")]), "other.plugin")).toBe(true);
+});
+
+test("native route: a data-first declaration still selects the chunk", () => {
+  // [data, chunk] is the exact server shape that made the entry say in-app
+  // while the route host selected the data entry and showed a failure face.
+  const data = mounted("data", "ready", "test.plugin", "data-route");
+  const chunk = mounted("chunk", "loading", "test.plugin", "chunk-route");
+  const selected = selectInAppRoute(view([data, chunk]), "test.plugin");
+  expect(selected?.declaration.id).toBe("chunk-route");
+  expect(routeCanOpenInApp(view([data, chunk]), "test.plugin")).toBe(true);
+  // A data-only plugin stays on the fallback.
+  expect(selectInAppRoute(view([data]), "test.plugin")).toBeUndefined();
+  expect(routeCanOpenInApp(view([data]), "test.plugin")).toBe(false);
 });

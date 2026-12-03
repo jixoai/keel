@@ -1,5 +1,5 @@
 // The layout-primitive and state-vocabulary section. Upstream's demo sections
-// cover the controls; this one covers the 15 layout helpers and makes the
+// cover the controls; this one covers the 14 layout helpers and makes the
 // catalog's five faces (loading / empty / error / permission / success)
 // inspectable in one place.
 import { signal, Text, View } from "nsh";

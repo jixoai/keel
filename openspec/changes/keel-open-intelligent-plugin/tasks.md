@@ -5,7 +5,7 @@
 
 ## 1. Vendored library and provenance
 
-- [x] 1.1 Copy upstream `src/ui/` (12 files) to `web/src/open-intelligent/ui/`
+- [x] 1.1 Copy upstream `src/ui/` (13 files) to `web/src/open-intelligent/ui/`
       at commit `bd86b38`; keep file comments and exports byte-compatible
       except the token adaptations in 1.3.
 - [x] 1.2 Add `web/src/open-intelligent/LICENSE`, `NOTICE` and `UPSTREAM.md`
@@ -101,5 +101,22 @@
       `report.json`.
 - [x] 6.6 P2: TUI blocked list carries one reason and alternative; the
       components-map test asserts every value is a real library export.
-- [x] 6.7 Re-run `nsh check`, the targeted tests, the packaged web build and the
+- [x] 6.7 Share one selector (`plugins/routes.ts`) between the Plugins entry and
+      `PluginRouteSurface`; `[data, chunk]` selects the chunk, and a
+      `declared`/`loading` route shows the route host's loading face. Cover
+      both the pure decision and the TUI fixture.
+- [x] 6.8 Re-run `nsh check`, the targeted tests, the packaged web build and the
       screenshots; commit with the `🤖` marker.
+
+## 7. Accepted follow-ups (non-blocking)
+
+- [x] 7.1 The five-state matrix stays an inspectable state card, not a router
+      that can force real page-level failures; the catalog's real faces are the
+      registry loading face, search empty and chunk failure.
+- [x] 7.2 No startup prefetch is added for the bundled route chunk; a
+      `declared`/`loading` route opens in-app and the route host draws its
+      loading face.
+- [x] 7.3 The components-map test asserts identity with real library exports;
+      prop/event translation remains the future IUI renderer's job.
+- [x] 7.4 AppKit screenshots are a native release gate, not a web/TUI merge
+      blocker for this change.

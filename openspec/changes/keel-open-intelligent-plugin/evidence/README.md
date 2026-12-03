@@ -9,13 +9,13 @@ with vision; the defects found were fixed and the images regenerated.
 ```bash
 cd web
 nsh check
-nsh test --target tui src/screens/open-intelligent.tui.test.tsx   # 4/4
+nsh test --target tui src/screens/open-intelligent.tui.test.tsx   # 6/6
 nsh test src/open-intelligent/components.test.ts                  # 2/2
 nsh test src/open-intelligent/catalog/inventory.test.ts           # 2/2
 nsh test src/plugins/registry.test.ts                             # 24/24
 nsh test src/plugins/bridge.test.ts                               # 4/4
 nsh test src/plugins/mime.test.ts                                 # 4/4
-nsh test src/screens/plugins-page.test.ts                         # 4/4
+nsh test src/screens/plugins-page.test.ts                         # 5/5
 nsh test --target tui src/plugins/slots.tui.test.tsx              # 3/3
 nsh test --target tui App.tui.test.tsx --filter "模型分区两层结构"  # 1/1 (existing plugin page flow)
 nsh package --target web -o dist/web
@@ -25,10 +25,10 @@ PLAYWRIGHT_CORE=<playwright-core/index.mjs> node scripts/open-intelligent-eviden
 ```
 
 `report.json` (next to this file) records 0 console errors, 0 page errors,
-0 unignored failed requests and no horizontal overflow at 390 px on the Plugins
-page and the catalog's data/media/layout sections. Navigation-time wasm/js
-aborts/resets are kept under `ignoredFailedRequests`, not hidden in the main
-failure list.
+0 failed requests and no horizontal overflow at 390 px on the Plugins page and
+the catalog's data/media/layout sections. Only navigation-time `ERR_ABORTED`
+is kept under `ignoredFailedRequests`; a real connection reset or 4xx/5xx stays
+in the failing list.
 
 ## Screens and what they prove
 
@@ -76,10 +76,13 @@ failure list.
 
 ## Review fixes reflected here
 
-- **P1-1** `routeCanOpenInApp` only counts a runnable `chunk`/`iframe` route on
-  the current target. Server `data`, target-unavailable and failed routes keep
-  the original browser hand-off; `plugins-page.test.ts` covers the pure decision
-  and the TUI test covers the three fixture plugins.
+- **P1-1** one shared selector (`web/src/plugins/routes.ts`) drives both the
+  Plugins entry and `PluginRouteSurface`: `data` is skipped, and the first
+  chunk/iframe is selected. `declared`/`loading` counts in-app with an explicit
+  route loading face; `data`, target-unavailable and failed routes keep the
+  browser/PluginPage fallback. `plugins-page.test.ts` covers the pure decision
+  (including `[data, chunk]`), and the TUI tests cover the three fallback
+  fixtures plus the `[data, chunk]` plugin.
 - **P1-2** CardFooter, FieldSet, FieldGroup and MediaImage now have visible
   examples (foundations, forms and media screenshots).
 - **P1-3** section counts are derived, not hardcoded; the inventory test locks
