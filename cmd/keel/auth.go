@@ -7,7 +7,7 @@
 //   - bots present a key bound to (account, bot); they never get a session;
 //   - API writes need no CSRF token: a cross-site page cannot set the
 //     Authorization header;
-//   - `/plugins/<id>/` static assets keep the signed `keel_session` cookie
+//   - `/plugins/<id>/` static assets keep the signed `keel_plugin_session` cookie
 //     because a WebView module graph cannot attach a header; that cookie is not
 //     accepted on `/v1`;
 //   - auth=required|local-only|off. local-only and off answer loopback only and
@@ -522,14 +522,14 @@ type webTicketResponse struct {
 
 // webTicketTTL is per audience family: a document load or WebSocket handshake
 // happens immediately after minting, a file URL may sit in an attachment row
-// for a while, and a plugin page keeps its bridge ticket for one editing
-// session. All are far shorter than the session itself.
+// for a while, and a plugin page's ticket stays short because it also
+// authorizes bridge writes. All are far shorter than the session itself.
 func webTicketTTL(audience string) time.Duration {
 	switch {
 	case strings.HasPrefix(audience, webTicketFilePrefix):
 		return 15 * time.Minute
 	case strings.HasPrefix(audience, webTicketPluginPrefix):
-		return time.Hour
+		return 15 * time.Minute
 	default:
 		return 5 * time.Minute
 	}
@@ -652,7 +652,7 @@ func webTicketAudienceFor(r *http.Request) (string, bool) {
 		return webTicketPluginPrefix + id, true
 	}
 	if rest, ok := strings.CutPrefix(path, "/v1/mcp/apps/"); ok {
-		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		if r.Method != http.MethodGet {
 			return "", false
 		}
 		id, tail, ok := strings.Cut(rest, "/")
@@ -662,7 +662,7 @@ func webTicketAudienceFor(r *http.Request) (string, bool) {
 		return "", false
 	}
 	if rest, ok := strings.CutPrefix(path, "/v1/files/"); ok {
-		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		if r.Method != http.MethodGet {
 			return "", false
 		}
 		id, tail, _ := strings.Cut(rest, "/")
@@ -678,7 +678,7 @@ func webTicketAudienceFor(r *http.Request) (string, bool) {
 		return webTicketFilePrefix + id, true
 	}
 	if rest, ok := strings.CutPrefix(path, "/v1/sessions/"); ok {
-		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		if r.Method != http.MethodGet {
 			return "", false
 		}
 		parts := strings.Split(rest, "/")

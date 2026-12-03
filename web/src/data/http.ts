@@ -1006,12 +1006,15 @@ export class KeelHttp implements SettingsApi, BoardApi {
       const error = new KeelApiError(response.status, message, issues, revision, code, detail, requestId ?? undefined, eventSeq);
       // A 401 from a real endpoint is the session ending. Login/bootstrap 401s
       // are credential answers for the form, and a password change's 401 is the
-      // current password being wrong: neither may throw the reader out.
+      // current password being wrong: neither may throw the reader out. A
+      // webticket 401 is a local-only/off answer (the built-in local admin has
+      // no session row to bind), and callers already treat it as "no ticket".
       if (
         response.status === 401 &&
         this.unauthorizedHandler &&
         path !== "/v1/auth/login" &&
         path !== "/v1/auth/bootstrap" &&
+        path !== "/v1/auth/webticket" &&
         !(path === "/v1/auth/password" && code === "invalid_credentials")
       ) {
         this.unauthorizedHandler(error, path);

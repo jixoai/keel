@@ -204,7 +204,7 @@ class Api {
   async request(method, endpoint, options = {}) {
     const headers = { ...(options.headers || {}) };
     if (this.cookies.size > 0) headers.Cookie = this.cookieHeader();
-    if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS' && this.csrf) {
+    if (this.csrf) {
       headers['Authorization'] = 'Bearer ' + this.csrf;
     }
     let body;

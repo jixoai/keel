@@ -5,14 +5,18 @@
 import { expect, test } from "nsh/test";
 import type { AttachmentPart } from "./contract";
 import {
+  appendWebTicket,
   attachmentKind,
   attachmentPartKey,
   attachmentPartState,
   attachmentProbeUrl,
+  fileIdFromUrl,
+  fileWebTicket,
   formatAttachmentSize,
   loadAttachmentPart,
   localAttachmentPart,
   resetAttachmentParts,
+  resetFileTickets,
   refreshAttachmentPart,
   retryAttachmentPart,
 } from "./attachments";
@@ -148,4 +152,39 @@ test("access probe URL: same-origin on web, absolute on the native shell", () =>
   // A fixture asset / optimistic blob is local and never probed.
   expect(attachmentProbeUrl("asset:/fig.png", "http://127.0.0.1:13750")).toBe("");
   expect(attachmentProbeUrl("blob:http://x/y", "http://127.0.0.1:13750")).toBe("");
+});
+
+test("web ticket: query form keeps existing params and file ids resolve", async () => {
+  expect(appendWebTicket("/v1/files/f/thumbnail", "")).toBe("/v1/files/f/thumbnail");
+  expect(appendWebTicket("/v1/files/f/thumbnail", "keel_wvt_x")).toBe(
+    "/v1/files/f/thumbnail?ticket=keel_wvt_x",
+  );
+  expect(appendWebTicket("/v1/files/f/thumbnail?v=1", "keel_wvt_x")).toBe(
+    "/v1/files/f/thumbnail?v=1&ticket=keel_wvt_x",
+  );
+  expect(fileIdFromUrl("/v1/files/11111111-1111-4111-8111-111111111111/thumbnail")).toBe(
+    "11111111-1111-4111-8111-111111111111",
+  );
+  expect(fileIdFromUrl("http://127.0.0.1:13750/v1/files/11111111-1111-4111-8111-111111111111")).toBe(
+    "11111111-1111-4111-8111-111111111111",
+  );
+  expect(fileIdFromUrl("asset:/fig.png")).toBe("");
+});
+
+test("file ticket: cached per file, refreshed after a reset (logout/401)", async () => {
+  resetFileTickets();
+  let mints = 0;
+  const mint = async (audience: string) => {
+    mints += 1;
+    return `ticket-${audience}-${mints}`;
+  };
+  const fileId = "11111111-1111-4111-8111-111111111111";
+  const first = await fileWebTicket(fileId, mint);
+  const second = await fileWebTicket(fileId, mint);
+  expect(first).toBe(second);
+  expect(mints).toBe(1);
+  resetFileTickets();
+  const third = await fileWebTicket(fileId, mint);
+  expect(third).not.toBe(first);
+  expect(mints).toBe(2);
 });

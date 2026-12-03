@@ -160,3 +160,55 @@ func repeat64(value string) string {
 	}
 	return out[:64]
 }
+
+// TestPluginAssetCookieEdgeScope proves the retained cookie is a hosting
+// credential, not API auth: it authenticates the /plugins/ asset path through
+// the real edge and is rejected on /v1 even when the browser sends it there.
+func TestPluginAssetCookieEdgeScope(t *testing.T) {
+	env := newAuthTestEnvWithMux(t, authModeRequired, uuid.Nil, func(mux *http.ServeMux, _ *store.Store) {
+		mux.HandleFunc("GET /plugins/{id}/page.js", func(w http.ResponseWriter, r *http.Request) {
+			writeAuthJSON(w, http.StatusOK, map[string]string{
+				"path":    r.URL.Path,
+				"tenant":  r.Header.Get("X-Tenant-ID"),
+				"account": r.Header.Get("X-Account-ID"),
+			})
+		})
+	})
+	accountID, _ := env.bootstrapAdmin("admin-password-123")
+
+	client := env.newClient()
+	if status, body := env.login(client, "root", "admin-password-123"); status != http.StatusOK {
+		t.Fatalf("login: %d %v", status, body)
+	}
+	// Keep the cookie jar, drop the bearer map entry: the asset request must
+	// authenticate through the cookie alone, exactly like a WebView module
+	// import. A /v1 request with the same jar must stay anonymous.
+	delete(env.tokens, client)
+
+	status, body, _ := env.do(client, http.MethodGet, "/plugins/vendor.panel/page.js", nil, nil)
+	if status != http.StatusOK {
+		t.Fatalf("plugin asset with cookie: %d %v", status, body)
+	}
+	if body["tenant"] != env.tenantID.String() || body["account"] != accountID.String() {
+		t.Fatalf("plugin asset identity = %v/%v", body["tenant"], body["account"])
+	}
+	if status, _, _ := env.do(client, http.MethodGet, "/v1/sessions", nil, nil); status != http.StatusUnauthorized {
+		t.Fatalf("/v1 with only the plugin cookie = %d, want 401", status)
+	}
+
+	// The retired cookie name is never accepted, even at the plugin path.
+	legacy := env.newClient()
+	req, err := http.NewRequest(http.MethodGet, env.server.URL+"/plugins/vendor.panel/page.js", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.AddCookie(&http.Cookie{Name: "keel_session", Value: "v1.legacy"})
+	res, err := legacy.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("legacy keel_session on /plugins/ = %d, want 401", res.StatusCode)
+	}
+}
