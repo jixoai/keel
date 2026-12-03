@@ -107,8 +107,8 @@ its cursor; an in-flight fire MAY finish under its existing idempotency key.
 
 Every fire MUST consume the existing run admission quota and respect the definition's
 `maxConcurrent`; excess fires MUST receive the existing bounded busy refusal. Per-trigger
-status MUST expose fires, failures, dedupes, throttled/skipped counts and the last status
-and error. Cost MUST be visible through the existing usage ledger and provider telemetry,
+status MUST expose fires, failures, dedupes, throttled/skipped counts, the last status and
+error, and `catchup` (`ok|unsupported`). Cost MUST be visible through the existing usage ledger and provider telemetry,
 without inventing a price.
 
 #### Scenario: concurrency cap

@@ -84,7 +84,8 @@ list/get; `webhookSecretEnv` is public, the value is not.
   is no separately registered in-process definition for product use.
 - Exactly one scheduler per tenant is active: a process acquires the `trigger_engine_leases`
   row with a short TTL (heartbeat well inside the TTL) and renews it. A lost lease stops
-  scheduling immediately; a new holder takes over and continues from `trigger_state`.
+  scheduling immediately; on a backend with a durable catch-up cursor (PostgreSQL) a new
+  holder continues from `trigger_state`, while SQLite resumes at the current window.
   Fires are already idempotent per window/key, so a brief overlap cannot commit twice.
 - Catch-up uses the existing bounded `catch_up`/window policy; older missed windows are
   coalesced and audited as skipped. Manual and webhook fires never catch up.
@@ -104,8 +105,8 @@ list/get; `webhookSecretEnv` is public, the value is not.
 - Every fire consumes the existing run admission quota and `maxConcurrent` is the per-trigger
   bound. Usage/cost is visible through the existing usage ledger and provider telemetry,
   keyed by tenant/Bot/session/run. The trigger status exposes
-  fires/failures/dedupes/throttled/skipped/lastStatus/lastError and the definition
-  revision.
+  fires/failures/dedupes/throttled/skipped/lastStatus/lastError, `catchup`
+  (`ok|unsupported`), and the definition revision.
 - Lens replaces its temporary scheduler with these definitions; it does not import
   scheduler state, and both schedulers must not run in the same deployment. Definitions
   are recreated from Lens configuration through the API.

@@ -13,8 +13,9 @@ that cursor (v1: SQLite) MUST report `triggers.catchup=false` through `/v1/capab
 mark definition status `catchup=unsupported`, MUST NOT fabricate catch-up or skipped audit,
 and MUST resume from the current window with unchanged CRUD/fire semantics.定义 MUST 以数据库为唯一来源；引擎在启动时装载并在 create/update/
 delete/enable-disable 时增量生效，MUST NOT 依赖进程内插件注册。每租户至多一个 scheduler
-MUST 持有带心跳的 durable lease；lease 丢失 MUST 立即停止调度，新持有者 MUST 从同一
-`trigger_state` 继续，短暂重叠仍由幂等键保证至多一次提交。
+MUST 持有带心跳的 durable lease；lease 丢失 MUST 立即停止调度。在有 durable catch-up
+cursor 的后端（v1: PostgreSQL）新持有者 MUST 从同一 `trigger_state` 继续；无 cursor 的
+SQLite 从当前窗口继续。短暂重叠仍由幂等键保证至多一次提交。
 
 #### Scenario: 重启后按 last-run 追赶但有界
 - **WHEN** 进程停机跨越 K 个 interval/cron 窗口后重启
@@ -36,7 +37,8 @@ MUST 持有带心跳的 durable lease；lease 丢失 MUST 立即停止调度，�
 
 #### Scenario: lease 接管不重放
 - **WHEN** 原 scheduler 停止后另一进程取得租户 lease
-- **THEN** 新持有者从 `trigger_state` 继续，已处理窗口不产生第二条 `user.message`
+- **THEN** 在有 durable cursor 的后端（v1: PostgreSQL）新持有者从 `trigger_state` 继续，
+  已处理窗口不产生第二条 `user.message`；SQLite 从当前窗口继续
 
 ### Requirement: 触发器并发与归属
 

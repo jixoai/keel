@@ -27,17 +27,18 @@ edge-bypass route evaluated before `machinePrincipal`, in the same shape as
 `/v1/board/sync/bridge`; the handler compares the per-process secret in constant time, then
 verifies the envelope signature, expiry and nonce, and binds tenant/Bot/account/session/
 tool-call id from the verified envelope. There is no anonymous access, no human session, no
-bot-key substitute and no CSRF on this route. A lease-scoped evidence read route is
-`GET /v1/browser-port/v1/leases/{leaseId}/evidence/{ref}`; it uses the same edge-bypass
-secret and envelope binding and returns `not_found` after release or restart. The caller
-journal read route is `GET /v1/browser-port/v1/journal/{journalId}` with the same
+bot-key substitute and no CSRF on this route. Evidence bytes stay adapter-local in v1 and
+have no wire read route; the result carries inline bounded evidence plus refs/hashes, and a
+ref resolves as `not_found` after its lease ends. The caller journal read route is `GET /v1/browser-port/v1/journal/{journalId}` with the same
 edge-bypass secret and trusted caller binding. Operators read the journal through the host
 admin surface (`GET /v1/admin/browser-port/journal/{journalId}`), not through the sidecar
 secret.
 
 The wire JSON and the in-process `Args` carry the same flat fields: `selector`/`url`/`text`
-for `waitFor`, `timeoutMs` for the deadline, and `authMethod` for the login flow. v1 has no
-`viewport` or `visible` field. The wire handler validates the JSON and maps it directly to
+for `waitFor`, `timeoutMs` for the optional per-command observation bound, and `authMethod`
+(`password|ca_certificate|usb_key`; CA/USB return `unsupported` in v1) for the login flow.
+`args.timeoutMs` is bounded by the host `deadlineMs`; the effective bound is the smaller of
+the two. v1 has no `viewport` or `visible` field. The wire handler validates the JSON and maps it directly to
 `Args`; there is no second shape.
 
 The calling plugin resolves opaque refs from the trusted principal and its own domain
@@ -112,6 +113,7 @@ Result:
     "ttlMs": 120000,
     "expiresAt": "2026-11-29T10:02:00Z"
   },
+  "snapshotRefs": ["blob:<blobId>"],
   "evidence": {
     "url": "https://example.test/",
     "title": "Example",
@@ -120,6 +122,8 @@ Result:
     "text": "bounded inline text (<=64 KiB)",
     "htmlRef": "blob:<blobId>",
     "textRef": "blob:<blobId>",
+    "snapshot": "bounded accessibility/DOM summary",
+    "snapshotRef": "blob:<blobId>",
     "screenshotSha256": "...", "screenshotRef": "blob:<blobId>",
     "screenshotWidth": 1280, "screenshotHeight": 800,
     "downloadSha256": "...", "downloadRef": "blob:<blobId>",
@@ -134,14 +138,14 @@ Command argument shapes (closed; unknown arguments are `invalid_request`):
 |---|---|---|
 | `open` | `url`, optional `authMethod` | `lease`, page `url`/`title` in evidence |
 | `read` | optional `selector`, `format: text\|html` | bounded inline body + `htmlRef`/`textRef` |
-| `snapshot` | none | accessibility/DOM summary in `text` + `textRef` |
-| `click` | `selector` or `ref` | evidence |
+| `snapshot` | none | summary in `evidence.snapshot` + `snapshotRef`; refs in `snapshotRefs` |
+| `click` | `selector` or `ref` (a ref from the last snapshot) | evidence |
 | `fill` | `selector`, `value` | evidence; `value` is redacted |
 | `press` | `key`, optional `selector` | evidence |
 | `scroll` | `dx`/`dy` or `selector` | evidence |
-| `waitFor` | `selector`/`url`/`text`, optional `timeoutMs` | evidence or `timeout` (phase `observe`) |
+| `waitFor` | `selector`/`url`/`text`, optional `timeoutMs` (≤ `deadlineMs`) | evidence or `timeout` (phase `observe`) |
 | `upload` | Keel file ref (`blob:` or project file ref), `selector` | evidence; no arbitrary host path |
-| `download` | `selector` or `ref`, optional `timeoutMs` | flat download fields |
+| `download` | `selector` or `ref`, optional `timeoutMs` (≤ `deadlineMs`) | flat download fields |
 | `screenshot` | optional `fullPage` | flat screenshot fields |
 | `getState` | none; `leaseId` required | URL/title/lease state/`human` |
 | `resume` | `leaseId` | re-observes the page; `needs_human` or continuation |
