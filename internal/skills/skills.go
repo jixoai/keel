@@ -58,8 +58,13 @@ type Skill struct {
 }
 
 // Dir returns the skill directory (the parent of SKILL.md). Relative paths in
-// the body resolve against this directory.
+// the body resolve against this directory. A skill record without a path (a
+// backend that failed to materialise one) has no directory: callers must treat
+// the empty result as "nothing is readable here".
 func (s Skill) Dir() string {
+	if strings.TrimSpace(s.Path) == "" {
+		return ""
+	}
 	return filepath.Dir(s.Path)
 }
 

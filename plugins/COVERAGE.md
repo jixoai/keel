@@ -46,7 +46,7 @@
 | bundle | 6 个 profile bundle | `keel.bundles`（serve/runtime/headless/tui 四种装配面） | in-process | W2 | planned |
 | preset | 按 revision 换工具/提示词/技能 | `keel.presets` | in-process | W2 | planned（由 `keel.preset` 改名） |
 | mcp | MCP server 连接（工具+资源） | `keel.mcp` | in-process | W1 | planned |
-| skill | 技能发现/装载/工具 | `keel.skills` | in-process | W1 | planned（由 `keel.skill` 改名） |
+| skill | 技能发现/装载/工具 | `keel.skills` | in-process | W1 | delivered（内建插件 `keel.skills`；linked-file 读取与 linkedFiles 清单） |
 | subagent | 委派 + 进程内外后端 + 工具 | `keel.subagent`（+`.claude-code`/`.codex` 适配器） | in-process/sidecar | W1 / W2 | planned |
 | team | 子代理树任务协调 | — | — | W2 | absent（不设团队协调插件；协调由 `keel.tasks` 父子卡 + `keel.subagent` 承担） |
 | workflow | 模型自写编排脚本扇出 | `keel.workflow` | in-process | W2 | planned |
@@ -56,7 +56,7 @@
 | todo | `todo_write` 工具 | `keel.tasks` | in-process | W1 | merged（待办是 `keel.tasks` 的动作） |
 | plan | 计划模式 | `keel.tasks` | in-process | W1 | merged（计划模式是任务卡视图） |
 | compaction | 自动压缩 / `/compact` / 结果修剪 | `keel.compaction` | in-process | W1 | delivered（压缩核心 + W12 tool-result-pruner/image-offload 已交付；capability，无独立插件实体） |
-| context | 指令/时间/文件引用/harness 上下文 | `keel.context` + **`keel.context-memory`** | in-process / sidecar | W1 | `keel.context-memory` **delivered**；`keel.context` planned |
+| context | 指令/时间/文件引用/harness 上下文 | `keel.context` + **`keel.context-memory`** + **`keel.memory`** | in-process / sidecar | W1 | `keel.context-memory` / `keel.memory` **delivered**；`keel.context` planned |
 | deliverables | 交付物登记（文件/工作区变更） | `keel.deliverables` | in-process | W2 | planned |
 | feedback | 会话/消息反馈采集 | `keel.feedback` | in-process | W2 | planned |
 | settings | schema 派生配置表单 | `keel.settings` | in-process | W1 | planned |
@@ -174,7 +174,7 @@
 
 ## E. 已交付的官方插件（可安装）
 
-三个插件都是 `kind: sidecar`，零依赖 Node（≥20）脚本，随仓库 `plugins/` 分发；包结构校验用
+四个插件都是 `kind: sidecar`，零依赖 Node（≥20）脚本，随仓库 `plugins/` 分发；包结构校验用
 `go run ./plugins/tools/verifypkg`（内核真校验器 + 真握手 + 真 `tools/list`）。
 
 ### `keel.web-search` — 联网搜索
@@ -201,6 +201,23 @@
 - 安装：`POST /v1/plugins/install {"path":"<repo>/plugins/keel.context-memory"}`（同上审批路径）
 - 验证：README 的 2 写 + 2 读手测；并发 20 写全部成功、`count: 20`；重启后
   `22 entries / 1 corrupt line` 仍可读（坏行隔离）。
+
+### `keel.memory` — 记忆（HarnessAgent 语义）
+
+- 工具：`keel_memory_memory` / `keel_memory_recall`（侧车本地名 `memory` / `recall`）
+- 依赖：`node`（≥20）；本地磁盘（插件自己的数据目录，两份 NDJSON）
+- 权限：`permissions.fs: ["plugin-data"]`；无 net / secrets
+- 存储：`<datadir>/memory.ndjson`（agent 笔记，默认 2200 字符）与 `<datadir>/user.ndjson`
+  （用户画像，默认 1375 字符）；数据目录 = `KEEL_MEMORY_DIR` ＞
+  `<plugins root>/.data/keel.memory` ＞ `<cwd>/.data`
+- 语义：一次 `memory` 调用 = add/patch/remove 或 ≤32 个操作的原子批量；`patch`/`remove`
+  用 `old_text` 锁定唯一 span（0 次/多次 → 结构化错误 + `current_entries`，不写）；
+  额度按**最终结果**校验，超额返回 `projected_usage` 与现库内容
+- 安装：`POST /v1/plugins/install {"path":"<repo>/plugins/keel.memory"}`（与其它官方插件同一审批路径）
+- 验证：README 的 initialize/list/add/patch/batch/recall 手测；`node --test
+  plugins/keel.memory/test/*.test.mjs` 62 例（含歧义、超额、坏行、20 并发写、双进程写、
+  重启延续、`SIGKILL` 后事实不丢）；`go run ./plugins/tools/verifypkg` 对该包 `OK`
+
 
 ### `keel.plugin-market` — 官方插件市场索引
 
@@ -353,7 +370,7 @@
 | `dsh.session-query` | `keel.session-query` | planned | W2 | `dsh.session-query` |
 | `dsh.settings` | `keel.settings` | planned | W1 | `dsh.settings` |
 | `dsh.shell` | `keel.shell` | planned | W1 | `dsh.shell` |
-| `dsh.skill` | `keel.skills` | planned | W1 | `dsh.skill` |
+| `dsh.skill` | `keel.skills` | delivered | W1 | `dsh.skill` |
 | `dsh.spill` | `keel.spill` | planned | W1 | `dsh.spill` |
 | `dsh.ssh` | `keel.ssh` | planned | W3 | `dsh.ssh` |
 | `dsh.storage` | `keel.storage` | planned | W1 | `dsh.storage` |
@@ -373,12 +390,13 @@
 | `keel.cli` | `keel.cli` | planned | W1 | — |
 | `keel.context` | `keel.context` | planned | W1 | `dsh.context` |
 | `keel.context-memory` | `keel.context-memory` | delivered | W1 | `dsh.context` |
+| `keel.memory` | `keel.memory` | delivered | W1 | `dsh.context` |
 | `keel.oar` | `keel.oar` | partial | W3 | — |
 | `keel.plugin-manager` | `keel.plugin-manager` | planned | W1 | `dsh.boot` |
 | `keel.plugin-market` | `keel.plugin-market` | delivered | W1 | `dsh.boot`, `dsh.util` |
 | `keel.presets` | `keel.presets` | planned | W2 | `dsh.preset` |
 | `keel.shell.pwsh` | `keel.shell.pwsh` | planned | W2 | `dsh.shell` |
-| `keel.skills` | `keel.skills` | planned | W1 | `dsh.skill` |
+| `keel.skills` | `keel.skills` | delivered | W1 | `dsh.skill` |
 | `keel.subagent.claude-code` | `keel.subagent.claude-code` | planned | W2 | `dsh.subagent` |
 | `keel.supervisor` | `keel.supervisor` | planned | W1 | `dsh.guard`, `dsh.goal` |
 | `keel.tasks` | `keel.tasks` | planned | W1 | `dsh.goal`, `dsh.todo`, `dsh.plan` |
