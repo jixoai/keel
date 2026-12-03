@@ -6,6 +6,7 @@
   "appearance": "dark",
   "theme": "theme.json",
   "capabilities": {
+    "application": true,
     "network": {
       "hosts": [
         "*"

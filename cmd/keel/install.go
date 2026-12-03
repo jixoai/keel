@@ -353,8 +353,19 @@ func createWindowsShortcut(target string, stderr io.Writer) {
 	if shortcut == "" {
 		return
 	}
-	script := fmt.Sprintf(`$s=(New-Object -ComObject WScript.Shell).CreateShortcut('%s'); $s.TargetPath='%s'; $s.Arguments='start'; $s.Save()`, strings.ReplaceAll(shortcut, "'", "''"), strings.ReplaceAll(target, "'", "''"))
-	_ = exec.Command("powershell", "-NoProfile", "-NonInteractive", "-Command", script).Run()
+	_ = exec.Command("powershell", "-NoProfile", "-NonInteractive", "-Command", windowsShortcutScript(shortcut, target)).Run()
+}
+
+// windowsShortcutScript pins both the launch target and the icon: the .lnk
+// shows icon resource 0 of the same keel.exe the user runs, instead of the
+// shell's generic console icon. The outer Go executable carries that resource
+// even though the window is drawn by the nested NSH client.
+func windowsShortcutScript(shortcut, target string) string {
+	quote := func(s string) string { return strings.ReplaceAll(s, "'", "''") }
+	return fmt.Sprintf(
+		`$s=(New-Object -ComObject WScript.Shell).CreateShortcut('%s'); $s.TargetPath='%s'; $s.Arguments='start'; $s.IconLocation='%s,0'; $s.Save()`,
+		quote(shortcut), quote(target), quote(target),
+	)
 }
 
 func uninstallWindows(purge bool, stdout, stderr io.Writer) int {

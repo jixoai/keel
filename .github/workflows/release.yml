@@ -91,6 +91,15 @@ jobs:
             exit 1
           }
           ls -lh "$RUNNER_TEMP/client-arm64.tar.gz"
+          test -n "$(find "$RUNNER_TEMP/native-arm64/Keel.app" -name 'tray-star*.svg' -print -quit)" || {
+            echo "::error::tray icon asset is not inside the arm64 app bundle"
+            exit 1
+          }
+          grep -Eq '"application"[[:space:]]*:[[:space:]]*true' \
+            "$RUNNER_TEMP/native-arm64/Keel.app/Contents/Resources/nsh/capabilities.json" || {
+            echo "::error::the arm64 bundle does not grant the application capability; the tray would be a no-op"
+            exit 1
+          }
 
       - name: package the native client (x86_64)
         env:
@@ -113,6 +122,15 @@ jobs:
             exit 1
           }
           ls -lh "$RUNNER_TEMP/client-x86_64.tar.gz"
+          test -n "$(find "$RUNNER_TEMP/native-x86_64/Keel.app" -name 'tray-star*.svg' -print -quit)" || {
+            echo "::error::tray icon asset is not inside the x86_64 app bundle"
+            exit 1
+          }
+          grep -Eq '"application"[[:space:]]*:[[:space:]]*true' \
+            "$RUNNER_TEMP/native-x86_64/Keel.app/Contents/Resources/nsh/capabilities.json" || {
+            echo "::error::the x86_64 bundle does not grant the application capability; the tray would be a no-op"
+            exit 1
+          }
 
       - name: install cargo-xwin for the Windows cross-build
         run: |
@@ -140,6 +158,15 @@ jobs:
             exit 1
           }
           ls -lh "$RUNNER_TEMP/client-windows-amd64.zip"
+          test -n "$(unzip -Z1 "$RUNNER_TEMP/client-windows-amd64.zip" | grep 'tray-star.*\.svg$')" || {
+            echo "::error::tray icon asset is not inside the Windows client archive"
+            exit 1
+          }
+          caps="$(unzip -p "$RUNNER_TEMP/client-windows-amd64.zip" nsh/capabilities.json)"
+          grep -Eq '"application"[[:space:]]*:[[:space:]]*true' <<<"$caps" || {
+            echo "::error::the Windows bundle does not grant the application capability; the tray would be a no-op"
+            exit 1
+          }
 
       - uses: actions/upload-artifact@v4
         with:
@@ -390,6 +417,16 @@ jobs:
           rm -f cmd/keel/assets/pg.txz cmd/keel/assets/client.zip
           git checkout -- cmd/keel/assets/client.tar.gz 2>/dev/null || true
           ls -la dist
+
+      - name: verify Windows icon resources
+        # Explorer and the Start Menu read the icon from the PE resource
+        # section of the outer Go executable; a PNG in the repo proves nothing.
+        # This fails the release if any variant lost its RT_ICON group.
+        run: |
+          set -euo pipefail
+          for exe in build/windows-amd64/keel.exe build/windows-amd64/keel-full.exe build/windows-amd64/keel-lite.exe; do
+            go run ./scripts/verify-pe-icon "$exe"
+          done
 
       - name: size report and guardrails
         env:

@@ -113,6 +113,55 @@ browser. Loopback HTTP auth cookies omit `Secure` because NSURLSession follows
 RFC 6265 and would discard them over cleartext; remote HTTP and HTTPS keep
 `Secure`.
 
+The tray icon is a dedicated `web/assets/tray-star.svg` imported by
+`web/src/desktop/shell.ts`, so the NSH packager bundles it into the `.app` (and
+the web/Windows bundles). NSH treats an SVG tray icon as a template on macOS
+(alpha only, menu-bar text color) and keeps its fill on Windows.
+
+## Windows application icon
+
+The Windows product is a zip containing the outer Go executable
+(`keel.exe`, `keel-full.exe` or `keel-lite.exe`) plus `README.md`; `keel.exe
+install` copies that executable to `%LOCALAPPDATA%\Keel\keel.exe` and creates
+the Start Menu shortcut. Explorer, the taskbar and the shortcut read the icon
+from the outer executable's PE resource section. The nested NSH client
+(`client/Keel.exe`) has its own window icon from `nsh.json`, which is a
+different binary and does not satisfy this path.
+
+`cmd/keel/rsrc_windows_amd64.syso` is committed and linked automatically by Go
+for `windows/amd64`. It holds `RT_ICON` images at 16, 24, 32, 48, 64, 128 and
+256 px plus one `RT_GROUP_ICON`. Regenerate it from the product PNG with the
+pure-Go generator (no ImageMagick, windres, Windows SDK or Wine):
+
+```bash
+cd <repo root>
+go run ./scripts/gen-win-icon          # writes cmd/keel/rsrc_windows_amd64.syso
+```
+
+The generator is deterministic (zero COFF timestamp, fixed PNG encoder) and
+reads `web/icon.png`; rerun and commit the `.syso` whenever that PNG changes.
+`-source` and `-out` override the paths; `-ico path` also writes the same icon
+set as a standalone `.ico`.
+
+Verify a built executable by walking `IMAGE_DIRECTORY_ENTRY_RESOURCE`, not by
+looking for the PNG in the repository:
+
+```bash
+GOOS=windows GOARCH=amd64 go build -o /tmp/keel.exe ./cmd/keel
+go run ./scripts/verify-pe-icon /tmp/keel.exe
+```
+
+The verifier cross-checks each group entry's dimensions and byte count against
+its `RT_ICON` payload and prints the resource RVA plus every size. The release
+workflow runs it on all three `windows/amd64` variants, so a variant that lost
+its icon fails before publication. `cmd/keel/windows_icon_test.go` additionally
+parses the committed `.syso` on any host, and
+`cmd/keel/install_test.go` pins the shortcut's `IconLocation=<exe>,0`.
+
+There is no MSI/Inno installer in this product, so the Start Menu shortcut is
+the only shell entry; it and the executable therefore share one icon resource.
+
+
 ## Build flags
 
 All release builds use:

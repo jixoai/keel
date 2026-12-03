@@ -74,7 +74,12 @@ web/
 - `nsh.json`：`singleInstance: true`、`schemes: ["keel"]`。
 - 深链：`keel://session/<uuid>`、`keel://session/<uuid>/decision/<id>`、`keel://settings`；
   非法链接只提示，不导航（`src/desktop/links.ts` 纯函数，单测覆盖）。
-- 托盘：显示/设置/退出；全局快捷键 `mod+shift+k` 唤回；关闭最后窗口不退出（tray 退出）。
+- 托盘：显示/设置/退出；图标来自显式导入的 `assets/tray-star.svg`（NSH 打包器随
+  bundle 带上，macOS 按 template 只取 alpha 并跟随菜单栏文字色，Windows 保留填充色），
+  不依赖 NSH「有就用 app icon」的缺省。`nsh.json` 必须声明
+  `capabilities.application: true`：NSH 0.8 未授予时 window/menu/tray/global shortcut
+  只发警告、全部 no-op。关闭按钮隐藏主窗口而不是销毁，托盘「显示 Keel」/第二实例/
+  `mod+shift+k` 唤回同一窗口；关闭最后窗口不退出（tray 退出）。
 - 仅桌面 host 生效（`nsh/desktop` 的 `isAvailable`）；web/TUI 是 no-op。
 
 ## 更新（设置 → 关于）

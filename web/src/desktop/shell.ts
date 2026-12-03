@@ -7,6 +7,7 @@
 
 import { UrlScheme } from "nsh";
 import { Application, GlobalShortcut, isAvailable, Tray, windows } from "nsh/desktop";
+import trayStar from "../../assets/tray-star.svg";
 import { type KeelLink, parseKeelLink } from "./links";
 
 export interface DesktopShellHandlers {
@@ -47,6 +48,11 @@ export function installDesktopShell(handlers: DesktopShellHandlers): () => void 
   });
 
   Tray.set({
+    // Explicit and bundled by the NSH packager: the app icon default is not
+    // available to the Go-hosted runner, and a dedicated square SVG is both
+    // template-safe on macOS and legible at 16-24 px in the Windows
+    // notification area.
+    icon: trayStar,
     tooltip: "Keel",
     menu: [
       { label: "显示 Keel", onSelect: focusMain },
@@ -56,6 +62,16 @@ export function installDesktopShell(handlers: DesktopShellHandlers): () => void 
     ],
     onClick: focusMain,
   });
+
+  // A tray app's close button hides the main window; destroying it would
+  // leave the tray and the single-instance wake-up with nothing to show.
+  let offClosePress = () => {};
+  const mainWindow = windows()[0];
+  if (mainWindow) {
+    mainWindow.set({ closeOnPress: false });
+    offClosePress = mainWindow.on("closePress", () => mainWindow.hide());
+  }
+
   void GlobalShortcut.register(WAKE_SHORTCUT, focusMain).catch(() => {
     /* another app may hold it; the tray and the window still work */
   });
@@ -64,6 +80,7 @@ export function installDesktopShell(handlers: DesktopShellHandlers): () => void 
     offReopen();
     offSecond();
     offLink();
+    offClosePress();
     GlobalShortcut.unregisterAll();
     Tray.set(null);
   };
