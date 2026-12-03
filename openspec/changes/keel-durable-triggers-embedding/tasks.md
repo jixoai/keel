@@ -32,7 +32,8 @@
 
 - [ ] A3.1 Tests: CRUD/revision conflict, owner forging, live enable/disable, lease
       takeover, overlap idempotency, missing/archived Bot, delete during a fire; assert a
-      plugin manifest `provides.triggers` entry creates no definition on enable/disable.
+      plugin manifest `provides.triggers` entry creates no definition on enable/disable and
+      built-in triggers are seeded once with `owner=builtin`.
 - [ ] A3.2 Tests: pack-declared schedules, user pause visibility, concurrency refusal,
       sidecar `provides.triggers` ids not auto-declaring.
 - [ ] A3.3 Document the definition schema, API, single-scheduler lease, the

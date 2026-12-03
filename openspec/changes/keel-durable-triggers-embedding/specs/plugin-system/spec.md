@@ -17,7 +17,8 @@
 全部撤销（无残留工具、无残留订阅、无残留 UI 贡献）。触发器 MUST NOT 是注册副作用：definition
 唯一来源是数据库（`trigger-definitions`）；enable/disable MUST NOT 创建、改写、启停或删除任何
 definition；manifest `provides.triggers` 仅静态清单，v1 MUST NOT 投影为 definition，
-`plugin:<id>` owner MUST NOT 写入。
+`plugin:<id>` owner MUST NOT 写入。内置触发器 MUST 在启动时以 `owner=builtin` 播种为 DB
+definition；其旧的在进程内注册路径 MUST 退役。
 
 #### Scenario: 停用即撤销
 - **GIVEN** 一个提供工具 `x` 且清单列 `provides.triggers:[t]` 的插件已启用
