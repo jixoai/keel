@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Keel 的 embedding 能力端口：以批量的 `embedding.create` 契约为插件与工具提供本地/云端向量生成，返回模型/维度/版本元数据并计量用量，同时不把向量或输入正文持久化进 Keel。
+Keel 的 embedding 能力端口：以批量的 `embedding.create` 契约为插件与工具提供本地/云端向量生成，返回模型/维度/版本元数据并以专用表计量用量，同时不把向量或输入正文持久化进 Keel。
 
 ## ADDED Requirements
 
@@ -10,10 +10,11 @@ Keel 的 embedding 能力端口：以批量的 `embedding.create` 契约为插�
 
 Keel MUST expose an `embedding.create` port that accepts a provider/model identity, an
 ordered batch of input strings, an optional requested dimension, an optional expected model
-version and a correlation id. The result MUST return vectors in the same order, the actual
-model id/dimension/version and usage counts. The port MUST enforce bounded batch size and
-total input bytes and MUST fail the whole request on a partial batch rather than returning
-a shorter list.
+version and a required `requestId` (the tool supplies a host-generated one). The result MUST
+return vectors in the same order, the actual serving provider/model id/dimension/version and
+usage counts. The port MUST enforce bounded batch size and total input bytes and MUST fail
+the whole request on a partial batch rather than returning a shorter list. A replay with
+the same `requestId` MUST record at most one usage row.
 
 #### Scenario: ordered batch
 - **WHEN** a caller sends three inputs
@@ -23,18 +24,23 @@ a shorter list.
 - **WHEN** a request exceeds the input count or byte bound
 - **THEN** it is refused with a typed `batch_too_large` error before any provider call
 
+#### Scenario: replay does not double-meter
+- **WHEN** the same `requestId` is submitted twice
+- **THEN** the usage ledger still has one entry for that request
+
 ### Requirement: Providers are local or cloud adapters with explicit runtime
 
 The port MUST be served by a provider plugin that declares the `embedding` provider type and
 the `embedding.create` feature port. The local adapter MUST run as a supervised loopback
-process with an explicitly configured model; Keel MUST NOT bundle weights or auto-download
-a model, and an absent model MUST fail closed. The v1 local runtime choice is recorded in
-design (llama.cpp). The cloud adapter MUST use an OpenAI-compatible `/v1/embeddings`
-endpoint with a credential reference, never a credential value in configuration. ONNX
-Runtime is not the v1 runtime.
+process with explicitly configured `binaryPath` and `modelPath`; Keel core MUST NOT bundle
+or auto-download the `llama-server` binary or the model weights, and an absent path MUST
+fail closed. A distribution MAY ship both, but Keel core never fetches them. The v1 local
+runtime choice is recorded in design (llama.cpp). The cloud adapter MUST use an
+OpenAI-compatible `/v1/embeddings` endpoint with a credential reference, never a credential
+value in configuration. ONNX Runtime is not the v1 runtime.
 
 #### Scenario: local model missing
-- **WHEN** the local adapter is configured without a model file
+- **WHEN** the local adapter is configured without a model file or binary
 - **THEN** the call fails with `embedding_unavailable`/`model_not_found` and does not download anything
 
 #### Scenario: cloud credential
@@ -60,15 +66,17 @@ dimension.
 ### Requirement: No silent local-to-cloud fallback
 
 A failed local embedding call MUST NOT be retried on a cloud provider unless the provider
-instance explicitly enables that fallback. A fallback MUST be visible in the result/audit,
-and input text MUST NOT leave the host on an implicit retry.
+instance explicitly configures a fallback provider and the request allows it. A fallback
+MUST set the result's serving provider and record `fallback.fromProviderId`; usage MUST be
+attributed to the serving provider and the fallback MUST be audited. Input text MUST NOT
+leave the host on an implicit retry.
 
 #### Scenario: local failure
 - **WHEN** the local provider is down and no fallback is configured
 - **THEN** the call fails with `embedding_unavailable` and no cloud request is made
 
 #### Scenario: explicit fallback
-- **WHEN** the provider configuration explicitly allows cloud fallback
+- **WHEN** the provider instance explicitly allows cloud fallback and the request opts in
 - **THEN** the result identifies the provider that served the vectors and the fallback is audited
 
 ### Requirement: Exposure is a product surface, not a builtin tool
@@ -87,18 +95,19 @@ An unconfigured provider MUST return a typed refusal, not a fabricated vector.
 - **WHEN** a caller asks for an embedding with no provider configured
 - **THEN** the call fails with a typed `embedding_unavailable`/`policy_denied` error and no vector is returned
 
-### Requirement: Usage and cost are metered without storing content
+### Requirement: Usage is metered in a dedicated table without storing content
 
-Every call MUST record a usage entry with provider, model, dimension, version, input count,
-input tokens, tenant, Bot, session and tool-call/request correlation, and MUST emit a
-provider telemetry span. Keel MUST NOT persist the input text or the vectors. Existing model
-quota MUST apply; when no quota is configured, the batch/byte bounds are the hard limit.
-Cost MUST be visible through the ledger/telemetry without inventing a price.
+Every call MUST record one row in `embedding_usage` with provider, model, model version,
+dimension, input count, input tokens, tenant, Bot, session, tool-call/request correlation,
+and MUST emit a provider telemetry span. Keel MUST NOT persist the input text or the
+vectors. There is no existing model quota dimension to apply; v1 MUST enforce the batch/byte
+bounds as the hard limit and MUST record usage for future quota work. Cost MUST be visible
+through the ledger/telemetry without inventing a price.
 
 #### Scenario: usage row
 - **WHEN** a batch of inputs is embedded
-- **THEN** the ledger has one usage entry for the call and no input text or vector is stored
+- **THEN** `embedding_usage` has one row with provider/model/version/dimension/input count/tokens and no input text or vector is stored
 
-#### Scenario: quota refusal
-- **WHEN** the tenant's model quota is exhausted
-- **THEN** the call is refused before the provider is invoked and the refusal is visible to the caller
+#### Scenario: hard bound is the only refusal
+- **WHEN** a request is within the batch/byte bounds and a provider is configured
+- **THEN** it is not refused for lack of a model quota because no such quota exists in v1
