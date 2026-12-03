@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -19,7 +20,7 @@ func testRegistry(t *testing.T) *pluginregistry.Registry {
 	t.Helper()
 	registry, err := pluginregistry.New(pluginregistry.Manifest{
 		ID: "test.echo", Version: "1.2.3", Runtime: pluginregistry.RuntimeProcess,
-		Capabilities: []string{"echo", "tasks"}, Executable: "/opt/keel/test-echo",
+		Capabilities: []string{"echo", "tasks"}, Executable: filepath.Join(t.TempDir(), "test-echo"),
 	})
 	if err != nil {
 		t.Fatalf("registry: %v", err)
