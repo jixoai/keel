@@ -795,9 +795,15 @@ export function PluginIframeEntry(props: { entry: MountedContribution; compact?:
       });
   });
   const url = () => appendWebTicket(props.src ?? entryUrl(), ticket());
+  // The frame loads the ticketed URL; the visible caption stays the ticket-free
+  // address, so a screenshot or shared screen does not leak the credential.
+  const displayUrl = () => props.src ?? entryUrl();
   const open = async () => {
     try {
-      const absolute = await absoluteAttachmentUrl(url());
+      // An external browser has no bearer; the page's asset cookie is the host
+      // browser's, so a ticket would only end up in history. Open the plain
+      // address and let that browser's own session decide.
+      const absolute = await absoluteAttachmentUrl(displayUrl());
       await chatViewOpenExternal(absolute);
     } catch {
       /* the address stays on screen; the host refuses cross-origin or unknown */
@@ -822,7 +828,7 @@ export function PluginIframeEntry(props: { entry: MountedContribution; compact?:
             numberOfLines: 1,
           }}
         >
-          {url()}
+          {displayUrl()}
         </Text>
         <Button
           variant="ghost"
