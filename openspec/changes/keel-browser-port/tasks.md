@@ -29,7 +29,8 @@
 - [ ] 2.1 Bind tenant/Bot/account/session/tool-call id from the envelope or authenticated
       principal; reject model-supplied identity/ref overrides with `policy_denied`.
 - [ ] 2.2 Implement opaque `accountRef`/`profileRef` handling and the lease registry keyed
-      by tenant/caller/account/profile; refuse a ref under another tenant/account.
+      by tenant/account/profile; caller identity is checked on lookup but is not part of
+      the key; refuse a ref under another tenant/account.
 - [ ] 2.3 Enforce one active lease per profile, bounded TTL/heartbeat, `profile_busy` with
       `retryAfterMs`, `lease_lost` on expiry/restart and idempotent release/close.
 - [ ] 2.4 Ensure leases are ephemeral and no in-flight side effect is replayed after an
