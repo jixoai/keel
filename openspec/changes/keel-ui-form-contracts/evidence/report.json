@@ -1,0 +1,639 @@
+{
+  "schemaVersion": 1,
+  "change": "keel-ui-form-contracts",
+  "generatedAt": "2026-12-03T22:48:39.696Z",
+  "base": "http://127.0.0.1:13692",
+  "steps": [
+    {
+      "id": "desktop-1440",
+      "title": "1440：Provider 凭据两模式与长表单",
+      "description": "打开设置 → 模型接入 → 配置 S2API，检查凭据模式切换与固定头/脚的长表单滚动。",
+      "screens": [
+        {
+          "name": "uf-1440-01-provider-reference.png",
+          "label": "配置 S2API：凭据引用模式",
+          "step": "desktop-1440"
+        },
+        {
+          "name": "uf-1440-02-provider-service-key.png",
+          "label": "配置 S2API：服务密钥模式",
+          "step": "desktop-1440"
+        },
+        {
+          "name": "uf-1440-03-provider-long-scrolled.png",
+          "label": "长表单：正文滚到中部，标题与底部操作保持不动",
+          "step": "desktop-1440"
+        }
+      ],
+      "checks": [
+        {
+          "label": "Provider 对话框打开在凭据引用模式",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "label": "切到服务密钥模式后出现一次性密钥输入",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "label": "长表单只有正文滚动，标题与底部操作固定",
+          "ok": true,
+          "detail": {
+            "before": {
+              "header": {
+                "top": 69,
+                "bottom": 106,
+                "height": 37
+              },
+              "footer": {
+                "top": 697,
+                "bottom": 731,
+                "height": 34
+              },
+              "scrollTop": 0,
+              "scrollHeight": 661,
+              "clientHeight": 559
+            },
+            "after": {
+              "header": {
+                "top": 69,
+                "bottom": 106,
+                "height": 37
+              },
+              "footer": {
+                "top": 697,
+                "bottom": 731,
+                "height": 34
+              },
+              "scrollTop": 102,
+              "scrollHeight": 661,
+              "clientHeight": 559
+            }
+          }
+        },
+        {
+          "label": "对话框卡片没有横向溢出",
+          "ok": true,
+          "detail": {
+            "pageOffenders": [],
+            "card": {
+              "left": 500,
+              "right": 940,
+              "width": 440
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "desktop-390",
+      "title": "390：Provider 凭据两模式与长表单",
+      "description": "打开设置 → 模型接入 → 配置 S2API，检查凭据模式切换与固定头/脚的长表单滚动。",
+      "screens": [
+        {
+          "name": "uf-390-01-provider-reference.png",
+          "label": "配置 S2API：凭据引用模式",
+          "step": "desktop-390"
+        },
+        {
+          "name": "uf-390-02-provider-service-key.png",
+          "label": "配置 S2API：服务密钥模式",
+          "step": "desktop-390"
+        },
+        {
+          "name": "uf-390-03-provider-long-scrolled.png",
+          "label": "长表单：正文滚到中部，标题与底部操作保持不动",
+          "step": "desktop-390"
+        }
+      ],
+      "checks": [
+        {
+          "label": "Provider 对话框打开在凭据引用模式",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "label": "切到服务密钥模式后出现一次性密钥输入",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "label": "长表单只有正文滚动，标题与底部操作固定",
+          "ok": true,
+          "detail": {
+            "before": {
+              "header": {
+                "top": 79,
+                "bottom": 131,
+                "height": 52
+              },
+              "footer": {
+                "top": 721,
+                "bottom": 765,
+                "height": 44
+              },
+              "scrollTop": 0,
+              "scrollHeight": 737,
+              "clientHeight": 558
+            },
+            "after": {
+              "header": {
+                "top": 79,
+                "bottom": 131,
+                "height": 52
+              },
+              "footer": {
+                "top": 721,
+                "bottom": 765,
+                "height": 44
+              },
+              "scrollTop": 179,
+              "scrollHeight": 737,
+              "clientHeight": 558
+            }
+          }
+        },
+        {
+          "label": "对话框卡片没有横向溢出",
+          "ok": true,
+          "detail": {
+            "pageOffenders": [],
+            "card": {
+              "left": 12,
+              "right": 378,
+              "width": 366
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "kit-dialog-frame",
+      "title": "Kit 对话框：长表单与左侧导航",
+      "description": "直接打开 kit 的 overlay harness，验证固定头/脚、正文单滚动与左侧导航分栏。",
+      "screens": [
+        {
+          "name": "uf-1440-04-dialog-long-fixed.png",
+          "label": "长对话框：正文滚动后标题与底部操作不动",
+          "step": "kit-dialog-frame"
+        },
+        {
+          "name": "uf-1440-05-dialog-nav-fixed.png",
+          "label": "导航对话框：右侧正文滚动，左栏不动",
+          "step": "kit-dialog-frame"
+        },
+        {
+          "name": "uf-390-04-dialog-long-fixed.png",
+          "label": "长对话框：正文滚动后标题与底部操作不动",
+          "step": "kit-dialog-frame"
+        },
+        {
+          "name": "uf-390-05-dialog-nav-fixed.png",
+          "label": "导航对话框：右侧正文滚动，左栏不动",
+          "step": "kit-dialog-frame"
+        }
+      ],
+      "checks": [
+        {
+          "label": "长对话框只有正文滚动，标题与底部操作固定",
+          "ok": true,
+          "detail": {
+            "before": {
+              "header": {
+                "top": 207,
+                "bottom": 244,
+                "height": 37
+              },
+              "footer": {
+                "top": 565,
+                "bottom": 593,
+                "height": 28
+              },
+              "scrollTop": 0,
+              "scrollHeight": 912,
+              "clientHeight": 289
+            },
+            "after": {
+              "header": {
+                "top": 207,
+                "bottom": 244,
+                "height": 37
+              },
+              "footer": {
+                "top": 565,
+                "bottom": 593,
+                "height": 28
+              },
+              "scrollTop": 240,
+              "scrollHeight": 912,
+              "clientHeight": 289
+            }
+          }
+        },
+        {
+          "label": "左侧导航固定，只有右侧正文滚动",
+          "ok": true,
+          "detail": {
+            "before": {
+              "nav": {
+                "top": 260,
+                "left": 517,
+                "width": 180
+              },
+              "scrollTop": 0
+            },
+            "after": {
+              "nav": {
+                "top": 260,
+                "left": 517,
+                "width": 180
+              },
+              "scrollTop": 240
+            }
+          }
+        },
+        {
+          "label": "长对话框只有正文滚动，标题与底部操作固定",
+          "ok": true,
+          "detail": {
+            "before": {
+              "header": {
+                "top": 229,
+                "bottom": 266,
+                "height": 37
+              },
+              "footer": {
+                "top": 587,
+                "bottom": 615,
+                "height": 28
+              },
+              "scrollTop": 0,
+              "scrollHeight": 912,
+              "clientHeight": 289
+            },
+            "after": {
+              "header": {
+                "top": 229,
+                "bottom": 266,
+                "height": 37
+              },
+              "footer": {
+                "top": 587,
+                "bottom": 615,
+                "height": 28
+              },
+              "scrollTop": 240,
+              "scrollHeight": 912,
+              "clientHeight": 289
+            }
+          }
+        },
+        {
+          "label": "左侧导航固定，只有右侧正文滚动",
+          "ok": true,
+          "detail": {
+            "before": {
+              "nav": {
+                "top": 282,
+                "left": 29,
+                "width": 180
+              },
+              "scrollTop": 0
+            },
+            "after": {
+              "nav": {
+                "top": 282,
+                "left": 29,
+                "width": 180
+              },
+              "scrollTop": 240
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "screenshots": [
+    {
+      "name": "uf-1440-01-provider-reference.png",
+      "label": "配置 S2API：凭据引用模式",
+      "step": "desktop-1440"
+    },
+    {
+      "name": "uf-1440-02-provider-service-key.png",
+      "label": "配置 S2API：服务密钥模式",
+      "step": "desktop-1440"
+    },
+    {
+      "name": "uf-1440-03-provider-long-scrolled.png",
+      "label": "长表单：正文滚到中部，标题与底部操作保持不动",
+      "step": "desktop-1440"
+    },
+    {
+      "name": "uf-390-01-provider-reference.png",
+      "label": "配置 S2API：凭据引用模式",
+      "step": "desktop-390"
+    },
+    {
+      "name": "uf-390-02-provider-service-key.png",
+      "label": "配置 S2API：服务密钥模式",
+      "step": "desktop-390"
+    },
+    {
+      "name": "uf-390-03-provider-long-scrolled.png",
+      "label": "长表单：正文滚到中部，标题与底部操作保持不动",
+      "step": "desktop-390"
+    },
+    {
+      "name": "uf-1440-04-dialog-long-fixed.png",
+      "label": "长对话框：正文滚动后标题与底部操作不动",
+      "step": "kit-dialog-frame"
+    },
+    {
+      "name": "uf-1440-05-dialog-nav-fixed.png",
+      "label": "导航对话框：右侧正文滚动，左栏不动",
+      "step": "kit-dialog-frame"
+    },
+    {
+      "name": "uf-390-04-dialog-long-fixed.png",
+      "label": "长对话框：正文滚动后标题与底部操作不动",
+      "step": "kit-dialog-frame"
+    },
+    {
+      "name": "uf-390-05-dialog-nav-fixed.png",
+      "label": "导航对话框：右侧正文滚动，左栏不动",
+      "step": "kit-dialog-frame"
+    }
+  ],
+  "checks": [
+    {
+      "label": "Provider 对话框打开在凭据引用模式",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "label": "切到服务密钥模式后出现一次性密钥输入",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "label": "长表单只有正文滚动，标题与底部操作固定",
+      "ok": true,
+      "detail": {
+        "before": {
+          "header": {
+            "top": 69,
+            "bottom": 106,
+            "height": 37
+          },
+          "footer": {
+            "top": 697,
+            "bottom": 731,
+            "height": 34
+          },
+          "scrollTop": 0,
+          "scrollHeight": 661,
+          "clientHeight": 559
+        },
+        "after": {
+          "header": {
+            "top": 69,
+            "bottom": 106,
+            "height": 37
+          },
+          "footer": {
+            "top": 697,
+            "bottom": 731,
+            "height": 34
+          },
+          "scrollTop": 102,
+          "scrollHeight": 661,
+          "clientHeight": 559
+        }
+      }
+    },
+    {
+      "label": "对话框卡片没有横向溢出",
+      "ok": true,
+      "detail": {
+        "pageOffenders": [],
+        "card": {
+          "left": 500,
+          "right": 940,
+          "width": 440
+        }
+      }
+    },
+    {
+      "label": "Provider 对话框打开在凭据引用模式",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "label": "切到服务密钥模式后出现一次性密钥输入",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "label": "长表单只有正文滚动，标题与底部操作固定",
+      "ok": true,
+      "detail": {
+        "before": {
+          "header": {
+            "top": 79,
+            "bottom": 131,
+            "height": 52
+          },
+          "footer": {
+            "top": 721,
+            "bottom": 765,
+            "height": 44
+          },
+          "scrollTop": 0,
+          "scrollHeight": 737,
+          "clientHeight": 558
+        },
+        "after": {
+          "header": {
+            "top": 79,
+            "bottom": 131,
+            "height": 52
+          },
+          "footer": {
+            "top": 721,
+            "bottom": 765,
+            "height": 44
+          },
+          "scrollTop": 179,
+          "scrollHeight": 737,
+          "clientHeight": 558
+        }
+      }
+    },
+    {
+      "label": "对话框卡片没有横向溢出",
+      "ok": true,
+      "detail": {
+        "pageOffenders": [],
+        "card": {
+          "left": 12,
+          "right": 378,
+          "width": 366
+        }
+      }
+    },
+    {
+      "label": "长对话框只有正文滚动，标题与底部操作固定",
+      "ok": true,
+      "detail": {
+        "before": {
+          "header": {
+            "top": 207,
+            "bottom": 244,
+            "height": 37
+          },
+          "footer": {
+            "top": 565,
+            "bottom": 593,
+            "height": 28
+          },
+          "scrollTop": 0,
+          "scrollHeight": 912,
+          "clientHeight": 289
+        },
+        "after": {
+          "header": {
+            "top": 207,
+            "bottom": 244,
+            "height": 37
+          },
+          "footer": {
+            "top": 565,
+            "bottom": 593,
+            "height": 28
+          },
+          "scrollTop": 240,
+          "scrollHeight": 912,
+          "clientHeight": 289
+        }
+      }
+    },
+    {
+      "label": "左侧导航固定，只有右侧正文滚动",
+      "ok": true,
+      "detail": {
+        "before": {
+          "nav": {
+            "top": 260,
+            "left": 517,
+            "width": 180
+          },
+          "scrollTop": 0
+        },
+        "after": {
+          "nav": {
+            "top": 260,
+            "left": 517,
+            "width": 180
+          },
+          "scrollTop": 240
+        }
+      }
+    },
+    {
+      "label": "长对话框只有正文滚动，标题与底部操作固定",
+      "ok": true,
+      "detail": {
+        "before": {
+          "header": {
+            "top": 229,
+            "bottom": 266,
+            "height": 37
+          },
+          "footer": {
+            "top": 587,
+            "bottom": 615,
+            "height": 28
+          },
+          "scrollTop": 0,
+          "scrollHeight": 912,
+          "clientHeight": 289
+        },
+        "after": {
+          "header": {
+            "top": 229,
+            "bottom": 266,
+            "height": 37
+          },
+          "footer": {
+            "top": 587,
+            "bottom": 615,
+            "height": 28
+          },
+          "scrollTop": 240,
+          "scrollHeight": 912,
+          "clientHeight": 289
+        }
+      }
+    },
+    {
+      "label": "左侧导航固定，只有右侧正文滚动",
+      "ok": true,
+      "detail": {
+        "before": {
+          "nav": {
+            "top": 282,
+            "left": 29,
+            "width": 180
+          },
+          "scrollTop": 0
+        },
+        "after": {
+          "nav": {
+            "top": 282,
+            "left": 29,
+            "width": 180
+          },
+          "scrollTop": 240
+        }
+      }
+    }
+  ],
+  "findings": [
+    {
+      "severity": "P2",
+      "title": "390 下设置页的模型摘要行超出视口",
+      "detail": "模态背后的模型卡片里，`128K 上下文 · 8,192 输出 · …` 摘要不换行，右缘到 427px（视口 390px）。对话框本身没有溢出；这是背景页面的响应式缺陷，留作后续补丁。",
+      "evidence": [
+        "uf-390-03-provider-long-scrolled.png"
+      ],
+      "offenders": [
+        {
+          "tag": "DIV",
+          "testid": null,
+          "right": 427,
+          "text": "128K 上下文 · 8,192 输出 · 输入 USD 0.27 · 输出 USD 1.10 / 1M tokens",
+          "cls": "nsh-v nsh-autoselect",
+          "width": 325
+        },
+        {
+          "tag": "SPAN",
+          "testid": null,
+          "right": 427,
+          "text": "128K 上下文 · 8,192 输出 · 输入 USD 0.27 · 输出 USD 1.10 / 1M tokens",
+          "cls": "nsh-run nsh-d4899edf",
+          "width": 325
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "totals": {
+    "screenshots": 10,
+    "steps": 3,
+    "failedChecks": 0,
+    "findings": 1,
+    "errors": 0
+  }
+}
