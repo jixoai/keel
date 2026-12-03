@@ -53,6 +53,9 @@ func Run(t *testing.T, factory Factory) {
 		t.Run(c.Name, func(t *testing.T) {
 			t.Helper()
 			port, fixture := factory.New(t)
+			if fixture.ResolveRef == nil {
+				t.Fatalf("ConformanceFixture.ResolveRef is required to scan referenced evidence")
+			}
 			h := &harness{t: t, port: port, fixture: fixture}
 			c.run(h)
 		})
@@ -202,6 +205,32 @@ func (h *harness) requireNoSecret(result browserport.Result, secrets ...string) 
 	for _, secret := range secrets {
 		if strings.Contains(text, secret) {
 			h.t.Fatalf("result leaked %q: %s", secret, text)
+		}
+	}
+}
+
+// requireNoSecretRefs checks both inline evidence and every referenced blob.
+// A redacted inline field is not enough if the content-addressed reference
+// still resolves to the unredacted page.
+func (h *harness) requireNoSecretRefs(result browserport.Result, secrets ...string) {
+	h.t.Helper()
+	h.requireNoSecret(result, secrets...)
+	for _, ref := range []string{
+		result.Evidence.HTMLRef, result.Evidence.TextRef,
+		result.Evidence.SnapshotRef, result.Evidence.ScreenshotRef,
+		result.Evidence.DownloadRef,
+	} {
+		if ref == "" {
+			continue
+		}
+		data, err := h.fixture.ResolveRef(ref)
+		if err != nil {
+			h.t.Fatalf("resolve evidence ref %s: %v", ref, err)
+		}
+		for _, secret := range secrets {
+			if strings.Contains(string(data), secret) {
+				h.t.Fatalf("referenced evidence %s leaked %q", ref, secret)
+			}
 		}
 	}
 }
@@ -392,11 +421,11 @@ func caseFillReadback(h *harness) {
 		Selector: browserport.SelectorSearch, Value: "lens-query-7",
 	}), opened))
 	h.requireOutcome(fill, browserport.OutcomeOK)
-	h.requireNoSecret(fill, "lens-query-7")
+	h.requireNoSecretRefs(fill, "lens-query-7")
 	// A subsequent read of the page cannot recover the fill value either.
 	read := h.execute(h.withLease(h.request(0, browserport.CommandRead, browserport.Args{}), opened))
 	h.requireOutcome(read, browserport.OutcomeOK)
-	h.requireNoSecret(read, "lens-query-7")
+	h.requireNoSecretRefs(read, "lens-query-7")
 }
 
 func casePressScrollUploadWait(h *harness) {
@@ -552,6 +581,12 @@ func caseLeaseRestart(h *harness) {
 }
 
 func caseNeedsHumanResume(h *harness) {
+	if h.fixture.TTL <= 0 || h.fixture.HumanTTL <= 0 || h.fixture.HumanTTL >= h.fixture.TTL {
+		h.t.Fatalf("fixture human TTL %s must be positive and shorter than lease TTL %s", h.fixture.HumanTTL, h.fixture.TTL)
+	}
+	if h.fixture.AdvanceClock == nil {
+		h.t.Fatalf("fixture does not expose a clock")
+	}
 	opened := h.execute(h.request(0, browserport.CommandOpen, browserport.Args{URL: h.url(browserport.FixtureHuman)}))
 	h.requireOutcome(opened, browserport.OutcomeNeedsHuman)
 	if opened.Human == nil {
@@ -564,7 +599,7 @@ func caseNeedsHumanResume(h *harness) {
 	if opened.LeaseID == "" {
 		h.t.Fatalf("needs_human returned no lease id")
 	}
-	h.requireNoSecret(opened, "hunter2", "session-abc123", "tok-live-abc123")
+	h.requireNoSecretRefs(opened, "hunter2", "session-abc123", "tok-live-abc123")
 
 	// Resume before the human acts keeps reporting needs_human.
 	resume := h.execute(h.withLease(h.request(0, browserport.CommandResume, browserport.Args{}), opened))
@@ -590,15 +625,15 @@ func caseNeedsHumanResume(h *harness) {
 	// fabricated.
 	// Past the first lease's idle TTL it is gone; a fresh open raises a fresh
 	// challenge that outlives the new lease's remaining lifetime.
-	h.fixture.AdvanceClock(10 * time.Minute)
+	h.fixture.AdvanceClock(h.fixture.TTL + time.Second)
 	opened = h.execute(h.request(0, browserport.CommandOpen, browserport.Args{URL: h.url(browserport.FixtureHuman)}))
 	h.requireOutcome(opened, browserport.OutcomeNeedsHuman)
-	h.fixture.AdvanceClock(3 * time.Minute)
+	h.fixture.AdvanceClock(h.fixture.HumanTTL + time.Second)
 	resume = h.execute(h.withLease(h.request(0, browserport.CommandResume, browserport.Args{}), opened))
 	if resume.Outcome != browserport.OutcomeTimeout {
 		h.t.Fatalf("resume past the human expiry = %s, want timeout", resume.Outcome)
 	}
-	if resume.Timeout == nil || resume.Timeout.Phase != "human" {
+	if resume.Timeout == nil || resume.Timeout.Phase != browserport.TimeoutHuman {
 		h.t.Fatalf("human timeout detail = %+v, want phase human", resume.Timeout)
 	}
 }
@@ -609,7 +644,7 @@ func caseTimeoutAndCancel(h *harness) {
 		Wait: browserport.WaitCondition{Text: "this text never appears"},
 	}), opened))
 	h.requireOutcome(wait, browserport.OutcomeTimeout)
-	if wait.Timeout == nil || wait.Timeout.Phase != "waitFor" || wait.Timeout.Attempted {
+	if wait.Timeout == nil || wait.Timeout.Phase != browserport.TimeoutObserve || wait.Timeout.Attempted {
 		h.t.Fatalf("waitFor timeout detail = %+v, want phase waitFor attempted=false", wait.Timeout)
 	}
 	h.requireCode(wait, browserport.CodeTimeout)
@@ -655,7 +690,7 @@ func caseEvidenceHashRedaction(h *harness) {
 		h.t.Fatalf("evidence URL leaked a query credential: %s", opened.Evidence.URL)
 	}
 	// The page's cookie, bearer token and CSRF input value never appear.
-	h.requireNoSecret(opened, "session-abc123", "tok-live-abc123", "csrf-abc123")
+	h.requireNoSecretRefs(opened, "session-abc123", "tok-live-abc123", "csrf-abc123")
 	if !strings.Contains(opened.Evidence.HTML, browserport.RedactedValue) {
 		h.t.Fatalf("credential-shaped HTML was not redacted: %s", opened.Evidence.HTML)
 	}
@@ -677,22 +712,20 @@ func caseEvidenceHashRedaction(h *harness) {
 		h.t.Fatalf("oversized evidence has no content-addressed reference: %+v", large.Evidence)
 	}
 	// The reference resolves to the full redacted value.
-	if h.fixture.ResolveRef != nil {
-		data, err := h.fixture.ResolveRef(large.Evidence.HTMLRef)
-		if err != nil {
-			h.t.Fatalf("resolve HTML ref: %v", err)
-		}
-		if !strings.HasPrefix(string(data), large.Evidence.HTML) {
-			h.t.Fatalf("HTML ref does not address the full capture")
-		}
-		if sum := browserport.SHA256Hex(data); sum != large.Evidence.HTMLSha256 {
-			h.t.Fatalf("HTML digest = %s, referenced bytes hash %s", large.Evidence.HTMLSha256, sum)
-		}
+	data, err := h.fixture.ResolveRef(large.Evidence.HTMLRef)
+	if err != nil {
+		h.t.Fatalf("resolve HTML ref: %v", err)
+	}
+	if !strings.HasPrefix(string(data), large.Evidence.HTML) {
+		h.t.Fatalf("HTML ref does not address the full capture")
+	}
+	if sum := browserport.SHA256Hex(data); sum != large.Evidence.HTMLSha256 {
+		h.t.Fatalf("HTML digest = %s, referenced bytes hash %s", large.Evidence.HTMLSha256, sum)
 	}
 	// The hidden password input of the form page is redacted.
 	h.closeLease(h.withLease(h.request(0, browserport.CommandClose, browserport.Args{}), large))
 	form := h.open(0, browserport.FixtureForm)
-	h.requireNoSecret(form, "hunter2", "csrf-abc123")
+	h.requireNoSecretRefs(form, "hunter2", "csrf-abc123")
 	if strings.Contains(form.Evidence.HTML, `value="hunter2"`) {
 		h.t.Fatalf("password input value survived redaction: %s", form.Evidence.HTML)
 	}
@@ -711,14 +744,12 @@ func caseScreenshotDownload(h *harness) {
 	if shot.Evidence.ScreenshotWidth <= 0 || shot.Evidence.ScreenshotHeight <= 0 {
 		h.t.Fatalf("screenshot evidence has no dimensions")
 	}
-	if h.fixture.ResolveRef != nil {
-		data, err := h.fixture.ResolveRef(shot.Evidence.ScreenshotRef)
-		if err != nil {
-			h.t.Fatalf("resolve screenshot ref: %v", err)
-		}
-		if sum := browserport.SHA256Hex(data); sum != shot.Evidence.ScreenshotSha256 {
-			h.t.Fatalf("screenshot digest = %s, bytes hash %s", shot.Evidence.ScreenshotSha256, sum)
-		}
+	data, err := h.fixture.ResolveRef(shot.Evidence.ScreenshotRef)
+	if err != nil {
+		h.t.Fatalf("resolve screenshot ref: %v", err)
+	}
+	if sum := browserport.SHA256Hex(data); sum != shot.Evidence.ScreenshotSha256 {
+		h.t.Fatalf("screenshot digest = %s, bytes hash %s", shot.Evidence.ScreenshotSha256, sum)
 	}
 
 	download := h.execute(h.withLease(h.request(0, browserport.CommandDownload, browserport.Args{Selector: browserport.SelectorExport}), opened))
@@ -727,14 +758,12 @@ func caseScreenshotDownload(h *harness) {
 		download.Evidence.DownloadFilename == "" || download.Evidence.DownloadBytes <= 0 {
 		h.t.Fatalf("download evidence is incomplete: %+v", download.Evidence)
 	}
-	if h.fixture.ResolveRef != nil {
-		data, err := h.fixture.ResolveRef(download.Evidence.DownloadRef)
-		if err != nil {
-			h.t.Fatalf("resolve download ref: %v", err)
-		}
-		if sum := browserport.SHA256Hex(data); sum != download.Evidence.DownloadSha256 {
-			h.t.Fatalf("download digest = %s, bytes hash %s", download.Evidence.DownloadSha256, sum)
-		}
+	data, err = h.fixture.ResolveRef(download.Evidence.DownloadRef)
+	if err != nil {
+		h.t.Fatalf("resolve download ref: %v", err)
+	}
+	if sum := browserport.SHA256Hex(data); sum != download.Evidence.DownloadSha256 {
+		h.t.Fatalf("download digest = %s, bytes hash %s", download.Evidence.DownloadSha256, sum)
 	}
 }
 
@@ -764,9 +793,9 @@ func caseRedactionFailure(h *harness) {
 func caseNoCredentials(h *harness) {
 	opened := h.open(0, browserport.FixtureCredential)
 	read := h.execute(h.withLease(h.request(0, browserport.CommandRead, browserport.Args{}), opened))
-	h.requireNoSecret(read, "session-abc123", "tok-live-abc123", "csrf-abc123", "supers3cret")
+	h.requireNoSecretRefs(read, "session-abc123", "tok-live-abc123", "csrf-abc123", "supers3cret")
 	closeResult := h.execute(h.withLease(h.request(0, browserport.CommandClose, browserport.Args{}), opened))
-	h.requireNoSecret(closeResult, "session-abc123", "tok-live-abc123", "csrf-abc123", "supers3cret")
+	h.requireNoSecretRefs(closeResult, "session-abc123", "tok-live-abc123", "csrf-abc123", "supers3cret")
 	// A credential header line is present only in its redacted form; the raw
 	// values are already covered by requireNoSecret above.
 	text := resultText(read)

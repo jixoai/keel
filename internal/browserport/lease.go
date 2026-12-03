@@ -27,20 +27,18 @@ const (
 	maxLeaseIDBytes = 128
 )
 
-// leaseKey is the single-active namespace: one tenant, account and profile.
-// The plugin that acquired the lease is recorded on the Lease and checked on
-// every lookup/release, but it is not part of the key: one profile must not be
-// opened twice just because two callers' plugin ids differ.
+// leaseKey is the single-active namespace: one tenant and profile identity.
+// AccountID, BotID, session and plugin are recorded on the Lease and checked on
+// lookup/release, but they are not part of the key: one profile must not be
+// opened twice just because the caller's account id or plugin id differs.
 type leaseKey struct {
 	TenantID   string
-	AccountID  string
 	AccountRef AccountRef
 	ProfileRef ProfileRef
 }
 
 func (k leaseKey) String() string {
-	return k.TenantID + "|" + k.AccountID + "|" +
-		string(k.AccountRef) + "|" + string(k.ProfileRef)
+	return k.TenantID + "|" + string(k.AccountRef) + "|" + string(k.ProfileRef)
 }
 
 // Lease is one active profile lease.
@@ -49,6 +47,7 @@ type Lease struct {
 	key       leaseKey
 	pluginID  string
 	botID     string
+	accountID string
 	sessionID string
 	toolCall  string
 	createdAt time.Time
@@ -129,8 +128,7 @@ func (r *LeaseRegistry) Acquire(inv Invocation, accountRef AccountRef, profileRe
 		return nil, err
 	}
 	key := leaseKey{
-		TenantID: inv.TenantID, AccountID: inv.AccountID,
-		AccountRef: accountRef, ProfileRef: profileRef,
+		TenantID: inv.TenantID, AccountRef: accountRef, ProfileRef: profileRef,
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -160,6 +158,7 @@ func (r *LeaseRegistry) Acquire(inv Invocation, accountRef AccountRef, profileRe
 		key:       key,
 		pluginID:  inv.PluginID,
 		botID:     inv.BotID,
+		accountID: inv.AccountID,
 		sessionID: inv.SessionID,
 		toolCall:  inv.ToolCallID,
 		createdAt: at,
@@ -216,9 +215,10 @@ func (r *LeaseRegistry) lookupLocked(inv Invocation, accountRef AccountRef, prof
 	if lease.state != LeaseActive {
 		return LeaseInfo{}, &Error{Code: CodeLeaseLost, Message: "the lease is no longer active"}
 	}
-	if lease.key.TenantID != inv.TenantID || lease.key.AccountID != inv.AccountID ||
-		lease.pluginID != inv.PluginID || lease.sessionID != inv.SessionID {
-		return LeaseInfo{}, &Error{Code: CodePolicyDenied, Message: "the lease belongs to another tenant, account, plugin or session"}
+	if lease.key.TenantID != inv.TenantID || lease.accountID != inv.AccountID ||
+		lease.botID != inv.BotID || lease.pluginID != inv.PluginID ||
+		lease.sessionID != inv.SessionID {
+		return LeaseInfo{}, &Error{Code: CodePolicyDenied, Message: "the lease belongs to another tenant, Bot, account, plugin or session"}
 	}
 	if lease.key.AccountRef != accountRef || lease.key.ProfileRef != profileRef {
 		return LeaseInfo{}, &Error{Code: CodePolicyDenied, Message: "the lease belongs to another profile binding"}
@@ -266,6 +266,9 @@ func (r *LeaseRegistry) Release(inv Invocation, accountRef AccountRef, profileRe
 	if err := profileRef.Validate(); err != nil {
 		return LeaseInfo{}, err
 	}
+	if leaseID == "" || len(leaseID) > maxLeaseIDBytes {
+		return LeaseInfo{}, &Error{Code: CodeLeaseLost, Message: "the lease id is missing or malformed"}
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	lease, ok := r.active[leaseID]
@@ -280,8 +283,9 @@ func (r *LeaseRegistry) Release(inv Invocation, accountRef AccountRef, profileRe
 			State: LeaseReleased,
 		}, nil
 	}
-	if lease.key.TenantID != inv.TenantID || lease.key.AccountID != inv.AccountID ||
-		lease.pluginID != inv.PluginID || lease.sessionID != inv.SessionID ||
+	if lease.key.TenantID != inv.TenantID || lease.accountID != inv.AccountID ||
+		lease.botID != inv.BotID || lease.pluginID != inv.PluginID ||
+		lease.sessionID != inv.SessionID ||
 		lease.key.AccountRef != accountRef || lease.key.ProfileRef != profileRef {
 		return LeaseInfo{}, &Error{Code: CodePolicyDenied, Message: "the lease belongs to another binding"}
 	}
@@ -338,7 +342,7 @@ func (r *LeaseRegistry) releaseLocked(lease *Lease, state LeaseState) {
 func (l *Lease) info() LeaseInfo {
 	return LeaseInfo{
 		LeaseID: l.leaseID, TenantID: l.key.TenantID, PluginID: l.pluginID, BotID: l.botID,
-		AccountID: l.key.AccountID, SessionID: l.sessionID,
+		AccountID: l.accountID, SessionID: l.sessionID,
 		AccountRef: l.key.AccountRef, ProfileRef: l.key.ProfileRef,
 		CreatedAt: l.createdAt, ExpiresAt: l.expiresAt, State: l.state,
 	}

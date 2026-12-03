@@ -194,6 +194,9 @@ func (b EvidenceBuilder) AddSnapshot(evidence Evidence, snapshot string, secrets
 
 // AddScreenshot hashes and stores screenshot bytes, never inlining them.
 func (b EvidenceBuilder) AddScreenshot(evidence Evidence, data []byte, width, height int) (Evidence, error) {
+	if b.Store == nil {
+		return Evidence{}, fmt.Errorf("browserport: evidence capture requires a blob store")
+	}
 	ref, digest, err := b.Store.Put(data)
 	if err != nil {
 		return Evidence{}, err
@@ -207,6 +210,9 @@ func (b EvidenceBuilder) AddScreenshot(evidence Evidence, data []byte, width, he
 
 // AddDownload hashes and stores download bytes, never inlining them.
 func (b EvidenceBuilder) AddDownload(evidence Evidence, data []byte, filename string) (Evidence, error) {
+	if b.Store == nil {
+		return Evidence{}, fmt.Errorf("browserport: evidence capture requires a blob store")
+	}
 	ref, digest, err := b.Store.Put(data)
 	if err != nil {
 		return Evidence{}, err
