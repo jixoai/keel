@@ -1,0 +1,637 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>keel-identity-ux · 浏览器证据</title>
+<style>
+:root { color-scheme: light; --bg:#f6f7f9; --paper:#fff; --ink:#17181c; --muted:#6b7280; --line:#e5e7eb; --ok:#0f7b4f; --bad:#b42318; --warn:#9a6700; --accent:#1f5eff; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",sans-serif; }
+main { max-width: 1180px; margin: 0 auto; padding: 32px 24px 80px; }
+h1 { font-size: 28px; margin: 0 0 4px; letter-spacing: -.02em; }
+h2 { font-size: 20px; margin: 40px 0 12px; }
+h3 { font-size: 15px; margin: 0; }
+p { margin: 0; }
+.sub { color: var(--muted); }
+.summary { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; margin:18px 0 8px; }
+.card { background:var(--paper); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+.card b { display:block; font-size:22px; font-variant-numeric:tabular-nums; }
+.card span { color:var(--muted); font-size:12px; }
+.chip { display:inline-flex; align-items:center; border-radius:999px; padding:1px 8px; font-size:11px; font-weight:600; white-space:nowrap; }
+.chip.ok { color:var(--ok); background:#e8f5ee; }
+.chip.bad { color:var(--bad); background:#feeceb; }
+.step { background:var(--paper); border:1px solid var(--line); border-radius:14px; padding:18px; margin:14px 0; }
+.step > header { display:flex; gap:12px; align-items:flex-start; }
+.step .num { font:600 12px/26px ui-monospace,SFMono-Regular,Menlo,monospace; color:var(--accent); background:#eef2ff; border-radius:8px; width:28px; height:26px; text-align:center; flex:none; }
+.step header p { color:var(--muted); margin-top:3px; }
+.shots { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:12px; margin-top:14px; }
+figure { margin:0; border:1px solid var(--line); border-radius:10px; overflow:hidden; background:#fafafa; }
+figure img { display:block; width:100%; height:auto; }
+figcaption { display:flex; justify-content:space-between; gap:8px; padding:8px 10px; font-size:12px; }
+figcaption span { color:var(--muted); white-space:nowrap; }
+.checks { list-style:none; margin:12px 0 0; padding:0; display:flex; flex-direction:column; gap:6px; }
+.checks li { display:flex; gap:8px; align-items:baseline; }
+.checks code { font-size:11px; color:var(--muted); overflow-wrap:anywhere; }
+table { width:100%; border-collapse:collapse; background:var(--paper); border:1px solid var(--line); border-radius:12px; overflow:hidden; font-size:12px; }
+th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+th { background:#fafafa; color:var(--muted); font-weight:600; }
+td small { display:block; color:var(--muted); }
+.finding { background:var(--paper); border:1px solid var(--line); border-left:4px solid var(--warn); border-radius:10px; padding:14px 16px; margin:10px 0; }
+.finding.P1 { border-left-color:var(--bad); }
+.finding.P2 { border-left-color:var(--warn); }
+.finding-head { display:flex; gap:10px; align-items:baseline; }
+.finding-head span { font:700 11px/18px ui-monospace,monospace; color:var(--bad); background:#feeceb; border-radius:6px; padding:0 6px; }
+.finding .files { margin-top:8px; color:var(--muted); }
+.finding code { font-size:11px; overflow-wrap:anywhere; }
+.finding .evidence { margin-top:6px; font-size:12px; }
+details { background:var(--paper); border:1px solid var(--line); border-radius:10px; padding:10px 14px; margin:8px 0; }
+summary { cursor:pointer; font-weight:600; }
+pre { white-space:pre-wrap; overflow-wrap:anywhere; font-size:11px; color:var(--muted); }
+.empty { color:var(--muted); font-style:italic; }
+@media (max-width:720px){ main{padding:20px 12px 60px;} .shots{grid-template-columns:1fr;} }
+</style>
+</head>
+<body><main>
+<h1>keel-identity-ux · 浏览器逐步截图</h1>
+<p class="sub">真实 web 打包产物 + 开发 fixture（?fixture=1）；生成于 2026/12/04 05:53:05。截图与检查由 <code>web/scripts/identity-evidence.mjs</code> 生成，未手写图片或报告正文。</p>
+<div class="summary">
+  <div class="card"><b>41</b><span>截图</span></div>
+  <div class="card"><b>17</b><span>步骤</span></div>
+  <div class="card"><b class="ok">0</b><span>console/page/failed/HTTP 错误</span></div>
+  <div class="card"><b class="ok">0</b><span>未通过检查</span></div>
+  <div class="card"><b class="ok">0</b><span>横向溢出截图</span></div>
+  <div class="card"><b>3</b><span>ignored 导航请求</span></div>
+</div>
+<p class="sub">Base：<code>http://127.0.0.1:13691</code> · 浏览器：158.0.8127.91 · 视口：1440×1000 / 390×844</p>
+
+<h2>发现</h2>
+<p class="empty">没有自动发现的问题。</p>
+
+<h2>服务密钥五态</h2>
+<p class="empty">本报告不包含服务密钥面板。</p>
+
+<h2>步骤</h2>
+<section class="step" id="step-bot-index">
+  <header><span class="num">01</span><div><h3>Bot 索引：创建入口</h3><p>从员工 / Bot 索引进入新建流程；索引显示现有 7 个 Bot（含 1 个已归档）。</p></div></header>
+  <div class="shots"><figure><img src="screens/id-01-bots-index-1440.png" alt="Bot 索引（创建前）" loading="lazy"><figcaption>Bot 索引（创建前）<span>1440×1000 · 106 KB · 视觉待复检</span></figcaption></figure></div>
+  
+</section>
+<section class="step" id="step-bot-create-form">
+  <header><span class="num">02</span><div><h3>新建 Bot：人设编辑器</h3><p>Bot 创建对话框用 Markdown 人设编辑器替代旧的 Profile 选择；填写名称、账号用户名、人设与默认模型。</p></div></header>
+  <div class="shots"><figure><img src="screens/id-02-bot-create-empty-1440.png" alt="新建 Bot（空表单）" loading="lazy"><figcaption>新建 Bot（空表单）<span>1440×1000 · 101 KB · 视觉待复检</span></figcaption></figure><figure><img src="screens/id-03-bot-create-filled-1440.png" alt="新建 Bot（已填写人设与模型）" loading="lazy"><figcaption>新建 Bot（已填写人设与模型）<span>1440×1000 · 111 KB · 视觉待复检</span></figcaption></figure></div>
+  <ul class="checks"><li><span class="chip ok">通过</span> <span>人设编辑器已接收 Markdown 文本</span></li><li><span class="chip ok">通过</span> <span>Bot 身份页读出人设文本</span></li><li><span class="chip ok">通过</span> <span>Bot 身份页没有“人设未读取”</span></li></ul>
+</section>
+<section class="step" id="step-bot-create-submit">
+  <header><span class="num">03</span><div><h3>提交创建：自动打开新 Bot</h3><p>提交后对话框关闭并自动进入新 Bot；“身份”页核对人设已读取。</p></div></header>
+  <div class="shots"><figure><img src="screens/id-04-bot-detail-after-create-1440.png" alt="创建后：自动打开新 Bot" loading="lazy"><figcaption>创建后：自动打开新 Bot<span>1440×1000 · 150 KB · 视觉待复检</span></figcaption></figure><figure><img src="screens/id-05-bot-identity-persona-1440.png" alt="新 Bot 身份：人设已读取" loading="lazy"><figcaption>新 Bot 身份：人设已读取<span>1440×1000 · 82 KB · 视觉待复检</span></figcaption></figure></div>
+  <ul class="checks"><li><span class="chip ok">通过</span> <span>创建后自动打开新 Bot（规格要求）</span></li></ul>
+</section>
+<section class="step" id="step-account-tabs">
+  <header><span class="num">04</span><div><h3>新建账号：用户 / 精灵 / 服务三个 tab</h3><p>同一个新建账号对话框承载三种类型：用户要密码；精灵要人设与默认模型；服务只要用户名，创建时签发账号级密钥。</p></div></header>
+  <div class="shots"><figure><img src="screens/id-06-account-create-human-1440.png" alt="新建账号：用户 tab" loading="lazy"><figcaption>新建账号：用户 tab<span>1440×1000 · 101 KB · 视觉待复检</span></figcaption></figure><figure><img src="screens/id-07-account-create-sprite-1440.png" alt="新建账号：精灵 tab（人设 + 模型）" loading="lazy"><figcaption>新建账号：精灵 tab（人设 + 模型）<span>1440×1000 · 103 KB · 视觉待复检</span></figcaption></figure><figure><img src="screens/id-08-account-create-service-1440.png" alt="新建账号：服务 tab" loading="lazy"><figcaption>新建账号：服务 tab<span>1440×1000 · 95 KB · 视觉待复检</span></figcaption></figure><figure><img src="screens/id-09-account-human-form-1440.png" alt="用户 tab：用户名与临时密码" loading="lazy"><figcaption>用户 tab：用户名与临时密码<span>1440×1000 · 102 KB · 视觉待复检</span></figcaption></figure></div>
+  <ul class="checks"><li><span class="chip ok">通过</span> <span>服务 tab 不显示密码与人设</span></li></ul>
+</section>
+<section class="step" id="step-account-human-success">
+  <header><span class="num">05</span><div><h3>用户成功面：一次性临时密码</h3><p>提交用户账号后，成功面只显示一次生成的临时密码，并说明关闭后如何重置。</p></div></header>
+  <div class="shots"><figure><img src="screens/id-10-account-human-success-1440.png" alt="用户创建成功：一次性临时密码" loading="lazy"><figcaption>用户创建成功：一次性临时密码<span>1440×1000 · 100 KB · 视觉待复检</span></figcaption></figure></div>
+  <ul class="checks"><li><span class="chip ok">通过</span> <span>用户成功面显示一次性临时密码</span></li></ul>
+</section>
+<section class="step" id="step-sprite-fixed-dialog">
+  <header><span class="num">06</span><div><h3>Bot 章固定精灵模式：真实 Bot + 一次性 bot key</h3><p>从 Bot 章打开的账号对话框固定为精灵，类型 tab 隐藏；成功后展示通过 Bot 路由签发的一次性密钥。</p></div></header>
+  <div class="shots"><figure><img src="screens/id-11-account-sprite-fixed-1440.png" alt="固定精灵模式：用户名、人设与模型" loading="lazy"><figcaption>固定精灵模式：用户名、人设与模型<span>1440×1000 · 114 KB · 视觉待复检</span></figcaption></figure><figure><img src="screens/id-12-account-sprite-success-1440.png" alt="精灵成功：一次性 bot key" loading="lazy"><figcaption>精灵成功：一次性 bot key<span>1440×1000 · 101 KB · 视觉待复检</span></figcaption></figure><figure><img src="screens/id-13-sprite-account-bots-1440.png" alt="精灵创建后：账号的 Bot 区证明真实 Bot 存在" loading="lazy"><figcaption>精灵创建后：账号的 Bot 区证明真实 Bot 存在<span>1440×1000 · 97 KB · 视觉待复检</span></figcaption></figure></div>
+  <ul class="checks"><li><span class="chip ok">通过</span> <span>固定精灵模式隐藏类型 tab</span></li><li><span class="chip ok">通过</span> <span>精灵成功面展示一次性 Bot key</span></li><li><span class="chip ok">通过</span> <span>精灵账号的 Bot 区列出刚创建的真实 Bot</span></li></ul>
+</section>
+<section class="step" id="step-group-super-admin">
+  <header><span class="num">07</span><div><h3>超级管理员：成员入口因 grant 子集不足禁用</h3><p>内置组的授权只读；当前租户管理员的授予范围覆盖不了“全部”，所以超级管理员组不显示添加成员按钮，并给出原因。</p></div></header>
+  <div class="shots"><figure><img src="screens/id-14-group-super-admin-members-1440.png" alt="超级管理员：成员区不可添加及原因" loading="lazy"><figcaption>超级管理员：成员区不可添加及原因<span>1440×1000 · 114 KB · 视觉待复检</span></figcaption></figure></div>
+  <ul class="checks"><li><span class="chip ok">通过</span> <span>超级管理员组无添加成员入口</span></li><li><span class="chip ok">通过</span> <span>显示了不能添加成员的原因</span></li></ul>
+</section>
+<section class="step" id="step-group-grants-readonly">
+  <header><span class="num">08</span><div><h3>内置组授权只读</h3><p>超级管理员的权限矩阵保留只读：没有可编辑的授权控件，另存为副本仍是定制路径。</p></div></header>
+  <div class="shots"><figure><img src="screens/id-15-group-super-admin-grants-1440.png" alt="超级管理员：授权矩阵只读" loading="lazy"><figcaption>超级管理员：授权矩阵只读<span>1440×1000 · 110 KB · 视觉待复检</span></figcaption></figure></div>
+  <ul class="checks"><li><span class="chip ok">通过</span> <span>权限矩阵显示只读</span></li></ul>
+</section>
+<section class="step" id="step-group-tenant-members">
+  <header><span class="num">09</span><div><h3>租户管理员：添加 / 移除成员</h3><p>内置组的成员仍可调整：添加陈墨后成员数刷新，再通过确认框移除；授权区保持只读。</p></div></header>
+  <div class="shots"><figure><img src="screens/id-16-group-tenant-admin-members-1440.png" alt="租户管理员：成员可编辑" loading="lazy"><figcaption>租户管理员：成员可编辑<span>1440×1000 · 93 KB · 视觉待复检</span></figcaption></figure><figure><img src="screens/id-17-group-add-member-dialog-1440.png" alt="添加成员：候选账号" loading="lazy"><figcaption>添加成员：候选账号<span>1440×1000 · 89 KB · 视觉待复检</span></figcaption></figure><figure><img src="screens/id-18-group-tenant-admin-member-added-1440.png" alt="租户管理员：陈墨已加入" loading="lazy"><figcaption>租户管理员：陈墨已加入<span>1440×1000 · 92 KB · 视觉待复检</span></figcaption></figure><figure><img src="screens/id-19-group-remove-member-dialog-1440.png" alt="移除成员：确认框" loading="lazy"><figcaption>移除成员：确认框<span>1440×1000 · 75 KB · 视觉待复检</span></figcaption></figure><figure><img src="screens/id-20-group-tenant-admin-member-removed-1440.png" alt="租户管理员：陈墨已移除" loading="lazy"><figcaption>租户管理员：陈墨已移除<span>1440×1000 · 93 KB · 视觉待复检</span></figcaption></figure></div>
+  <ul class="checks"><li><span class="chip ok">通过</span> <span>陈墨已加入租户管理员</span></li><li><span class="chip ok">通过</span> <span>陈墨已从租户管理员移除</span></li></ul>
+</section>
+<section class="step" id="step-group-preset-copy">
+  <header><span class="num">10</span><div><h3>新建权限组：预设显示名称 / 描述 / 授权数并复制授权</h3><p>预设选择器逐项显示名称、描述与授权数；选择租户管理员后创建副本，新组带 9 项授权、0 位成员。</p></div></header>
+  <div class="shots"><figure><img src="screens/id-21-group-create-presets-1440.png" alt="新建权限组：带描述与授权数的预设" loading="lazy"><figcaption>新建权限组：带描述与授权数的预设<span>1440×1000 · 102 KB · 视觉待复检</span></figcaption></figure><figure><img src="screens/id-22-group-copy-created-1440.png" alt="预设副本：0 位成员、9 项授权" loading="lazy"><figcaption>预设副本：0 位成员、9 项授权<span>1440×1000 · 94 KB · 视觉待复检</span></figcaption></figure></div>
+  <ul class="checks"><li><span class="chip ok">通过</span> <span>预设显示描述</span></li><li><span class="chip ok">通过</span> <span>预设显示授权数</span></li><li><span class="chip ok">通过</span> <span>副本带 0 位成员与 9 项授权</span></li></ul>
+</section>
+<section class="step" id="step-language-switch">
+  <header><span class="num">11</span><div><h3>设置 → 外观：语言切换</h3><p>语言偏好支持跟随系统 / 中文 / English，切换立即生效并以 keel:locale 持久化；随后回到身份与权限组页面。</p></div></header>
+  <div class="shots"><figure><img src="screens/id-23-settings-appearance-zh-1440.png" alt="设置 → 外观：中文" loading="lazy"><figcaption>设置 → 外观：中文<span>1440×1000 · 51 KB · 视觉待复检</span></figcaption></figure><figure><img src="screens/id-24-settings-appearance-en-1440.png" alt="设置 → 外观：English" loading="lazy"><figcaption>设置 → 外观：English<span>1440×1000 · 54 KB · 视觉待复检</span></figcaption></figure></div>
+  <ul class="checks"><li><span class="chip ok">通过</span> <span>切换到 English 立即生效</span></li><li><span class="chip ok">通过</span> <span>语言偏好写入 Storage</span></li></ul>
+</section>
+<section class="step" id="step-language-identity">
+  <header><span class="num">12</span><div><h3>English 下的身份 / 账号 / 权限组页面</h3><p>切换后重新打开页面，检查身份、账号与权限组页面的实际文案。</p></div></header>
+  <div class="shots"><figure><img src="screens/id-25-identity-accounts-en-1440.png" alt="English：身份 / 账号" loading="lazy"><figcaption>English：身份 / 账号<span>1440×1000 · 124 KB · 视觉待复检</span></figcaption></figure><figure><img src="screens/id-26-identity-groups-en-1440.png" alt="English：身份 / 权限组" loading="lazy"><figcaption>English：身份 / 权限组<span>1440×1000 · 143 KB · 视觉待复检</span></figcaption></figure></div>
+  <ul class="checks"><li><span class="chip ok">通过</span> <span>English 账号页 UI 文案无中文</span></li><li><span class="chip ok">通过</span> <span>English 权限组页 UI 文案无中文</span></li></ul>
+</section>
+<section class="step" id="step-language-restore">
+  <header><span class="num">13</span><div><h3>切回中文</h3><p>设置 → 外观选择中文，确认界面恢复。</p></div></header>
+  <div class="shots"><figure><img src="screens/id-27-settings-appearance-zh-restored-1440.png" alt="设置 → 外观：切回中文" loading="lazy"><figcaption>设置 → 外观：切回中文<span>1440×1000 · 51 KB · 视觉待复检</span></figcaption></figure></div>
+  <ul class="checks"><li><span class="chip ok">通过</span> <span>切回中文生效</span></li></ul>
+</section>
+<section class="step" id="step-service-create">
+  <header><span class="num">14</span><div><h3>服务账号创建：一次性 keel_svc_ 密钥</h3><p>服务 tab 提交后，账号与第一把账号级密钥在同一事务创建；成功面显示一次 keel_svc_… 明文与保管提示。</p></div></header>
+  <div class="shots"><figure><img src="screens/shared-service-form-1440.png" alt="服务账号：用户名" loading="lazy"><figcaption>服务账号：用户名<span>1440×1000 · 97 KB · 视觉待复检</span></figcaption></figure><figure><img src="screens/shared-service-success-1440.png" alt="服务账号创建成功：一次性 keel_svc_ 密钥" loading="lazy"><figcaption>服务账号创建成功：一次性 keel_svc_ 密钥<span>1440×1000 · 102 KB · 视觉待复检</span></figcaption></figure></div>
+  <ul class="checks"><li><span class="chip ok">通过</span> <span>服务成功面显示 keel_svc_ 明文</span></li></ul>
+</section>
+<section class="step" id="step-narrow-account">
+  <header><span class="num">15</span><div><h3>390px：账号列表与新建账号 Dialog</h3><p>窄屏账号列表可读；新建账号对话框三种类型在 390px 下不横向溢出。</p></div></header>
+  <div class="shots"><figure><img src="screens/id-28-accounts-list-390.png" alt="390：账号列表" loading="lazy"><figcaption>390：账号列表<span>390×844 · 60 KB · 视觉待复检</span></figcaption></figure><figure><img src="screens/id-29-account-dialog-390.png" alt="390：新建账号（用户 tab）" loading="lazy"><figcaption>390：新建账号（用户 tab）<span>390×844 · 50 KB · 视觉待复检</span></figcaption></figure><figure><img src="screens/shared-service-form-390.png" alt="390：服务 tab" loading="lazy"><figcaption>390：服务 tab<span>390×844 · 49 KB · 视觉待复检</span></figcaption></figure><figure><img src="screens/shared-service-success-390.png" alt="390：服务创建成功（一次性密钥）" loading="lazy"><figcaption>390：服务创建成功（一次性密钥）<span>390×844 · 57 KB · 视觉待复检</span></figcaption></figure></div>
+  <ul class="checks"><li><span class="chip ok">通过</span> <span>390 服务成功面显示 keel_svc_ 明文</span></li></ul>
+</section>
+<section class="step" id="step-narrow-bot">
+  <header><span class="num">16</span><div><h3>390px：Bot 创建与身份页</h3><p>窄屏 Bot 创建对话框使用同一 Markdown 人设编辑器；创建成功后在列表与身份页可读，不横向溢出。</p></div></header>
+  <div class="shots"><figure><img src="screens/id-30-bots-list-390.png" alt="390：Bot 列表" loading="lazy"><figcaption>390：Bot 列表<span>390×844 · 72 KB · 视觉待复检</span></figcaption></figure><figure><img src="screens/id-31-bot-create-dialog-390.png" alt="390：新建 Bot 对话框" loading="lazy"><figcaption>390：新建 Bot 对话框<span>390×844 · 50 KB · 视觉待复检</span></figcaption></figure><figure><img src="screens/id-32-bot-create-filled-390.png" alt="390：已填写人设与模型" loading="lazy"><figcaption>390：已填写人设与模型<span>390×844 · 59 KB · 视觉待复检</span></figcaption></figure><figure><img src="screens/id-33-bot-detail-after-create-390.png" alt="390：创建后自动打开 Bot" loading="lazy"><figcaption>390：创建后自动打开 Bot<span>390×844 · 60 KB · 视觉待复检</span></figcaption></figure><figure><img src="screens/id-34-bot-identity-390.png" alt="390：Bot 身份页（人设已读取）" loading="lazy"><figcaption>390：Bot 身份页（人设已读取）<span>390×844 · 54 KB · 视觉待复检</span></figcaption></figure></div>
+  <ul class="checks"><li><span class="chip ok">通过</span> <span>390 Bot 身份页读出人设</span></li></ul>
+</section>
+<section class="step" id="step-narrow-groups">
+  <header><span class="num">17</span><div><h3>390px：权限组页与成员原因</h3><p>窄屏权限组索引与详情不横向溢出；超级管理员组的添加成员原因与只读授权在 390px 下可读。</p></div></header>
+  <div class="shots"><figure><img src="screens/id-35-groups-list-390.png" alt="390：权限组列表" loading="lazy"><figcaption>390：权限组列表<span>390×844 · 44 KB · 视觉待复检</span></figcaption></figure><figure><img src="screens/id-36-group-super-admin-members-390.png" alt="390：超级管理员成员区与原因" loading="lazy"><figcaption>390：超级管理员成员区与原因<span>390×844 · 45 KB · 视觉待复检</span></figcaption></figure><figure><img src="screens/id-37-group-super-admin-grants-390.png" alt="390：只读授权矩阵（长文本可读）" loading="lazy"><figcaption>390：只读授权矩阵（长文本可读）<span>390×844 · 42 KB · 视觉待复检</span></figcaption></figure></div>
+  <ul class="checks"><li><span class="chip ok">通过</span> <span>390 超级管理员组显示不可添加原因</span></li><li><span class="chip ok">通过</span> <span>390 授权矩阵仍只读</span></li></ul>
+</section>
+
+<h2>逐张截图检查</h2>
+<table><thead><tr><th>文件</th><th>尺寸</th><th>大小</th><th>亮度均值</th><th>标准差</th><th>取样颜色</th><th>非空</th><th>横向溢出</th><th>视觉</th></tr></thead><tbody><tr>
+  <td><a href="screens/id-01-bots-index-1440.png">id-01-bots-index-1440.png</a></td>
+  <td>1440×1000</td>
+  <td>106 KB</td>
+  <td>26.4</td>
+  <td>20.3</td>
+  <td>44</td>
+  <td><span class="chip ok">非空</span></td>
+  <td><span class="chip ok">无溢出</span></td>
+  <td>pending</td>
+</tr>
+<tr>
+  <td><a href="screens/id-02-bot-create-empty-1440.png">id-02-bot-create-empty-1440.png</a></td>
+  <td>1440×1000</td>
+  <td>101 KB</td>
+  <td>21.1</td>
+  <td>21.1</td>
+  <td>59</td>
+  <td><span class="chip ok">非空</span></td>
+  <td><span class="chip ok">无溢出</span></td>
+  <td>pending</td>
+</tr>
+<tr>
+  <td><a href="screens/id-03-bot-create-filled-1440.png">id-03-bot-create-filled-1440.png</a></td>
+  <td>1440×1000</td>
+  <td>111 KB</td>
+  <td>21.5</td>
+  <td>23.2</td>
+  <td>62</td>
+  <td><span class="chip ok">非空</span></td>
+  <td><span class="chip ok">无溢出</span></td>
+  <td>pending</td>
+</tr>
+<tr>
+  <td><a href="screens/id-04-bot-detail-after-create-1440.png">id-04-bot-detail-after-create-1440.png</a></td>
+  <td>1440×1000</td>
+  <td>150 KB</td>
+  <td>27.8</td>
+  <td>23.2</td>
+  <td>47</td>
+  <td><span class="chip ok">非空</span></td>
+  <td><span class="chip ok">无溢出</span></td>
+  <td>pending</td>
+</tr>
+<tr>
+  <td><a href="screens/id-05-bot-identity-persona-1440.png">id-05-bot-identity-persona-1440.png</a></td>
+  <td>1440×1000</td>
+  <td>82 KB</td>
+  <td>25.6</td>
+  <td>20.1</td>
+  <td>66</td>
+  <td><span class="chip ok">非空</span></td>
+  <td><span class="chip ok">无溢出</span></td>
+  <td>pending</td>
+</tr>
+<tr>
+  <td><a href="screens/id-06-account-create-human-1440.png">id-06-account-create-human-1440.png</a></td>
+  <td>1440×1000</td>
+  <td>101 KB</td>
+  <td>16.8</td>
+  <td>16.8</td>
+  <td>49</td>
+  <td><span class="chip ok">非空</span></td>
+  <td><span class="chip ok">无溢出</span></td>
+  <td>pending</td>
+</tr>
+<tr>
+  <td><a href="screens/id-07-account-create-sprite-1440.png">id-07-account-create-sprite-1440.png</a></td>
+  <td>1440×1000</td>
+  <td>103 KB</td>
+  <td>21.1</td>
+  <td>20.4</td>
+  <td>49</td>
+  <td><span class="chip ok">非空</span></td>
+  <td><span class="chip ok">无溢出</span></td>
+  <td>pending</td>
+</tr>
+<tr>
+  <td><a href="screens/id-08-account-create-service-1440.png">id-08-account-create-service-1440.png</a></td>
+  <td>1440×1000</td>
+  <td>95 KB</td>
+  <td>15.8</td>
+  <td>15.7</td>
+  <td>51</td>
+  <td><span class="chip ok">非空</span></td>
+  <td><span class="chip ok">无溢出</span></td>
+  <td>pending</td>
+</tr>
+<tr>
+  <td><a href="screens/id-09-account-human-form-1440.png">id-09-account-human-form-1440.png</a></td>
+  <td>1440×1000</td>
+  <td>102 KB</td>
+  <td>17.3</td>
+  <td>19.6</td>
+  <td>49</td>
+  <td><span class="chip ok">非空</span></td>
+  <td><span class="chip ok">无溢出</span></td>
+  <td>pending</td>
+</tr>
+<tr>
+  <td><a href="screens/id-10-account-human-success-1440.png">id-10-account-human-success-1440.png</a></td>
+  <td>1440×1000</td>
+  <td>100 KB</td>
+  <td>14.5</td>
+  <td>15.3</td>
+  <td>44</td>
+  <td><span class="chip ok">非空</span></td>
+  <td><span class="chip ok">无溢出</span></td>
+  <td>pending</td>
+</tr>
+<tr>
+  <td><a href="screens/id-11-account-sprite-fixed-1440.png">id-11-account-sprite-fixed-1440.png</a></td>
+  <td>1440×1000</td>
+  <td>114 KB</td>
+  <td>20.9</td>
+  <td>22.7</td>
+  <td>57</td>
+  <td><span class="chip ok">非空</span></td>
+  <td><span class="chip ok">无溢出</span></td>
+  <td>pending</td>
+</tr>
+<tr>
+  <td><a href="screens/id-12-account-sprite-success-1440.png">id-12-account-sprite-success-1440.png</a></td>
+  <td>1440×1000</td>
+  <td>101 KB</td>
+  <td>14.3</td>
+  <td>16.3</td>
+  <td>40</td>
+  <td><span class="chip ok">非空</span></td>
+  <td><span class="chip ok">无溢出</span></td>
+  <td>pending</td>
+</tr>
+<tr>
+  <td><a href="screens/id-13-sprite-account-bots-1440.png">id-13-sprite-account-bots-1440.png</a></td>
+  <td>1440×1000</td>
+  <td>97 KB</td>
+  <td>27.7</td>
+  <td>19.7</td>
+  <td>64</td>
+  <td><span class="chip ok">非空</span></td>
+  <td><span class="chip ok">无溢出</span></td>
+  <td>pending</td>
+</tr>
+<tr>
+  <td><a href="screens/id-14-group-super-admin-members-1440.png">id-14-group-super-admin-members-1440.png</a></td>
+  <td>1440×1000</td>
+  <td>114 KB</td>
+  <td>27.6</td>
+  <td>16.9</td>
+  <td>40</td>
+  <td><span class="chip ok">非空</span></td>
+  <td><span class="chip ok">无溢出</span></td>
+  <td>pending</td>
+</tr>
+<tr>
+  <td><a href="screens/id-15-group-super-admin-grants-1440.png">id-15-group-super-admin-grants-1440.png</a></td>
+  <td>1440×1000</td>
+  <td>110 KB</td>
+  <td>27.8</td>
+  <td>16.5</td>
+  <td>43</td>
+  <td><span class="chip ok">非空</span></td>
+  <td><span class="chip ok">无溢出</span></td>
+  <td>pending</td>
+</tr>
+<tr>
+  <td><a href="screens/id-16-group-tenant-admin-members-1440.png">id-16-group-tenant-admin-members-1440.png</a></td>
+  <td>1440×1000</td>
+  <td>93 KB</td>
+  <td>26.9</td>
+  <td>15.1</td>
+  <td>40</td>
+  <td><span class="chip ok">非空</span></td>
+  <td><span class="chip ok">无溢出</span></td>
+  <td>pending</td>
+</tr>
+<tr>
+  <td><a href="screens/id-17-group-add-member-dialog-1440.png">id-17-group-add-member-dialog-1440.png</a></td>
+  <td>1440×1000</td>
+  <td>89 KB</td>
+  <td>16.4</td>
+  <td>15.3</td>
+  <td>36</td>
+  <td><span class="chip ok">非空</span></td>
+  <td><span class="chip ok">无溢出</span></td>
+  <td>pending</td>
+</tr>
+<tr>
+  <td><a href="screens/id-18-group-tenant-admin-member-added-1440.png">id-18-group-tenant-admin-member-added-1440.png</a></td>
+  <td>1440×1000</td>
+  <td>92 KB</td>
+  <td>27.4</td>
+  <td>15.5</td>
+  <td>40</td>
+  <td><span class="chip ok">非空</span></td>
+  <td><span class="chip ok">无溢出</span></td>
+  <td>pending</td>
+</tr>
+<tr>
+  <td><a href="screens/id-19-group-remove-member-dialog-1440.png">id-19-group-remove-member-dialog-1440.png</a></td>
+  <td>1440×1000</td>
+  <td>75 KB</td>
+  <td>12.3</td>
+  <td>9.8</td>
+  <td>44</td>
+  <td><span class="chip ok">非空</span></td>
+  <td><span class="chip ok">无溢出</span></td>
+  <td>pending</td>
+</tr>
+<tr>
+  <td><a href="screens/id-20-group-tenant-admin-member-removed-1440.png">id-20-group-tenant-admin-member-removed-1440.png</a></td>
+  <td>1440×1000</td>
+  <td>93 KB</td>
+  <td>27.1</td>
+  <td>15.4</td>
+  <td>40</td>
+  <td><span class="chip ok">非空</span></td>
+  <td><span class="chip ok">无溢出</span></td>
+  <td>pending</td>
+</tr>
+<tr>
+  <td><a href="screens/id-21-group-create-presets-1440.png">id-21-group-create-presets-1440.png</a></td>
+  <td>1440×1000</td>
+  <td>102 KB</td>
+  <td>16.7</td>
+  <td>17.9</td>
+  <td>42</td>
+  <td><span class="chip ok">非空</span></td>
+  <td><span class="chip ok">无溢出</span></td>
+  <td>pending</td>
+</tr>
+<tr>
+  <td><a href="screens/id-22-group-copy-created-1440.png">id-22-group-copy-created-1440.png</a></td>
+  <td>1440×1000</td>
+  <td>94 KB</td>
+  <td>26.7</td>
+  <td>16.5</td>
+  <td>29</td>
+  <td><span class="chip ok">非空</span></td>
+  <td><span class="chip ok">无溢出</span></td>
+  <td>pending</td>
+</tr>
+<tr>
+  <td><a href="screens/id-23-settings-appearance-zh-1440.png">id-23-settings-appearance-zh-1440.png</a></td>
+  <td>1440×1000</td>
+  <td>51 KB</td>
+  <td>44.7</td>
+  <td>16.4</td>
+  <td>27</td>
+  <td><span class="chip ok">非空</span></td>
+  <td><span class="chip ok">无溢出</span></td>
+  <td>pending</td>
+</tr>
+<tr>
+  <td><a href="screens/id-24-settings-appearance-en-1440.png">id-24-settings-appearance-en-1440.png</a></td>
+  <td>1440×1000</td>
+  <td>54 KB</td>
+  <td>44.8</td>
+  <td>17.3</td>
+  <td>29</td>
+  <td><span class="chip ok">非空</span></td>
+  <td><span class="chip ok">无溢出</span></td>
+  <td>pending</td>
+</tr>
+<tr>
+  <td><a href="screens/id-25-identity-accounts-en-1440.png">id-25-identity-accounts-en-1440.png</a></td>
+  <td>1440×1000</td>
+  <td>124 KB</td>
+  <td>28.7</td>
+  <td>22.8</td>
+  <td>62</td>
+  <td><span class="chip ok">非空</span></td>
+  <td><span class="chip ok">无溢出</span></td>
+  <td>pending</td>
+</tr>
+<tr>
+  <td><a href="screens/id-26-identity-groups-en-1440.png">id-26-identity-groups-en-1440.png</a></td>
+  <td>1440×1000</td>
+  <td>143 KB</td>
+  <td>28.9</td>
+  <td>21.6</td>
+  <td>38</td>
+  <td><span class="chip ok">非空</span></td>
+  <td><span class="chip ok">无溢出</span></td>
+  <td>pending</td>
+</tr>
+<tr>
+  <td><a href="screens/id-27-settings-appearance-zh-restored-1440.png">id-27-settings-appearance-zh-restored-1440.png</a></td>
+  <td>1440×1000</td>
+  <td>51 KB</td>
+  <td>44.7</td>
+  <td>16.4</td>
+  <td>28</td>
+  <td><span class="chip ok">非空</span></td>
+  <td><span class="chip ok">无溢出</span></td>
+  <td>pending</td>
+</tr>
+<tr>
+  <td><a href="screens/shared-service-form-1440.png">shared-service-form-1440.png</a></td>
+  <td>1440×1000</td>
+  <td>97 KB</td>
+  <td>16</td>
+  <td>17.3</td>
+  <td>54</td>
+  <td><span class="chip ok">非空</span></td>
+  <td><span class="chip ok">无溢出</span></td>
+  <td>pending</td>
+</tr>
+<tr>
+  <td><a href="screens/shared-service-success-1440.png">shared-service-success-1440.png</a></td>
+  <td>1440×1000</td>
+  <td>102 KB</td>
+  <td>15</td>
+  <td>16.5</td>
+  <td>48</td>
+  <td><span class="chip ok">非空</span></td>
+  <td><span class="chip ok">无溢出</span></td>
+  <td>pending</td>
+</tr>
+<tr>
+  <td><a href="screens/id-28-accounts-list-390.png">id-28-accounts-list-390.png</a></td>
+  <td>390×844</td>
+  <td>60 KB</td>
+  <td>33.9</td>
+  <td>33.9</td>
+  <td>88</td>
+  <td><span class="chip ok">非空</span></td>
+  <td><span class="chip ok">无溢出</span></td>
+  <td>pending</td>
+</tr>
+<tr>
+  <td><a href="screens/id-29-account-dialog-390.png">id-29-account-dialog-390.png</a></td>
+  <td>390×844</td>
+  <td>50 KB</td>
+  <td>35.9</td>
+  <td>28.4</td>
+  <td>45</td>
+  <td><span class="chip ok">非空</span></td>
+  <td><span class="chip ok">无溢出</span></td>
+  <td>pending</td>
+</tr>
+<tr>
+  <td><a href="screens/shared-service-form-390.png">shared-service-form-390.png</a></td>
+  <td>390×844</td>
+  <td>49 KB</td>
+  <td>33.2</td>
+  <td>33.9</td>
+  <td>51</td>
+  <td><span class="chip ok">非空</span></td>
+  <td><span class="chip ok">无溢出</span></td>
+  <td>pending</td>
+</tr>
+<tr>
+  <td><a href="screens/shared-service-success-390.png">shared-service-success-390.png</a></td>
+  <td>390×844</td>
+  <td>57 KB</td>
+  <td>29</td>
+  <td>32</td>
+  <td>52</td>
+  <td><span class="chip ok">非空</span></td>
+  <td><span class="chip ok">无溢出</span></td>
+  <td>pending</td>
+</tr>
+<tr>
+  <td><a href="screens/id-30-bots-list-390.png">id-30-bots-list-390.png</a></td>
+  <td>390×844</td>
+  <td>72 KB</td>
+  <td>34.9</td>
+  <td>36.4</td>
+  <td>66</td>
+  <td><span class="chip ok">非空</span></td>
+  <td><span class="chip ok">无溢出</span></td>
+  <td>pending</td>
+</tr>
+<tr>
+  <td><a href="screens/id-31-bot-create-dialog-390.png">id-31-bot-create-dialog-390.png</a></td>
+  <td>390×844</td>
+  <td>50 KB</td>
+  <td>39.1</td>
+  <td>26.8</td>
+  <td>40</td>
+  <td><span class="chip ok">非空</span></td>
+  <td><span class="chip ok">无溢出</span></td>
+  <td>pending</td>
+</tr>
+<tr>
+  <td><a href="screens/id-32-bot-create-filled-390.png">id-32-bot-create-filled-390.png</a></td>
+  <td>390×844</td>
+  <td>59 KB</td>
+  <td>42</td>
+  <td>34.1</td>
+  <td>100</td>
+  <td><span class="chip ok">非空</span></td>
+  <td><span class="chip ok">无溢出</span></td>
+  <td>pending</td>
+</tr>
+<tr>
+  <td><a href="screens/id-33-bot-detail-after-create-390.png">id-33-bot-detail-after-create-390.png</a></td>
+  <td>390×844</td>
+  <td>60 KB</td>
+  <td>41.9</td>
+  <td>50.2</td>
+  <td>58</td>
+  <td><span class="chip ok">非空</span></td>
+  <td><span class="chip ok">无溢出</span></td>
+  <td>pending</td>
+</tr>
+<tr>
+  <td><a href="screens/id-34-bot-identity-390.png">id-34-bot-identity-390.png</a></td>
+  <td>390×844</td>
+  <td>54 KB</td>
+  <td>41.4</td>
+  <td>50.9</td>
+  <td>97</td>
+  <td><span class="chip ok">非空</span></td>
+  <td><span class="chip ok">无溢出</span></td>
+  <td>pending</td>
+</tr>
+<tr>
+  <td><a href="screens/id-35-groups-list-390.png">id-35-groups-list-390.png</a></td>
+  <td>390×844</td>
+  <td>44 KB</td>
+  <td>31.7</td>
+  <td>33.7</td>
+  <td>35</td>
+  <td><span class="chip ok">非空</span></td>
+  <td><span class="chip ok">无溢出</span></td>
+  <td>pending</td>
+</tr>
+<tr>
+  <td><a href="screens/id-36-group-super-admin-members-390.png">id-36-group-super-admin-members-390.png</a></td>
+  <td>390×844</td>
+  <td>45 KB</td>
+  <td>31.6</td>
+  <td>23</td>
+  <td>64</td>
+  <td><span class="chip ok">非空</span></td>
+  <td><span class="chip ok">无溢出</span></td>
+  <td>pending</td>
+</tr>
+<tr>
+  <td><a href="screens/id-37-group-super-admin-grants-390.png">id-37-group-super-admin-grants-390.png</a></td>
+  <td>390×844</td>
+  <td>42 KB</td>
+  <td>32.1</td>
+  <td>22</td>
+  <td>69</td>
+  <td><span class="chip ok">非空</span></td>
+  <td><span class="chip ok">无溢出</span></td>
+  <td>pending</td>
+</tr></tbody></table>
+
+<h2>错误与忽略项</h2>
+<details ><summary>console error · 0</summary><pre>[]</pre></details><details ><summary>page error · 0</summary><pre>[]</pre></details><details ><summary>failed request · 0</summary><pre>[]</pre></details><details ><summary>HTTP 4xx/5xx · 0</summary><pre>[]</pre></details><details open><summary>ignored（导航 abort / connection reset） · 3</summary><pre>[
+  {
+    &quot;flow&quot;: &quot;language-1440&quot;,
+    &quot;method&quot;: &quot;GET&quot;,
+    &quot;url&quot;: &quot;http://127.0.0.1:13691/app.8d7a24ac78.js&quot;,
+    &quot;error&quot;: &quot;net::ERR_ABORTED&quot;
+  },
+  {
+    &quot;flow&quot;: &quot;language-1440&quot;,
+    &quot;method&quot;: &quot;GET&quot;,
+    &quot;url&quot;: &quot;http://127.0.0.1:13691/app.8d7a24ac78.js&quot;,
+    &quot;error&quot;: &quot;net::ERR_ABORTED&quot;
+  },
+  {
+    &quot;flow&quot;: &quot;language-1440&quot;,
+    &quot;method&quot;: &quot;GET&quot;,
+    &quot;url&quot;: &quot;http://127.0.0.1:13691/app.8d7a24ac78.js&quot;,
+    &quot;error&quot;: &quot;net::ERR_ABORTED&quot;
+  }
+]</pre></details>
+
+<footer class="sub" style="margin-top:40px">报告只采集证据，不修改产品代码。视觉列默认待人工复检；像素统计已作为初筛。</footer>
+</main></body></html>
