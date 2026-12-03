@@ -2,17 +2,19 @@
 
 ## Purpose
 
-Keel 的提供方无关浏览器契约：用可信调用上下文与不透明账号/profile 引用，通过版本化 loopback wire 与模型侧产品工具两条可调用面，以单 profile lease、人机协同、类型化结果、证据/审计和 unknown_outcome journal 支撑 Lens 的 VIP 账号自动化，同时让 BU 只是可替换的 adapter。
+Keel 的提供方无关浏览器契约：用可信调用上下文与不透明账号/profile 引用，通过单一版本化 loopback wire，以单 profile lease、人机协同、类型化结果、证据/审计和 unknown_outcome journal 支撑 Lens 的 VIP 账号自动化，同时让 BU 只是可替换的 adapter。
 
 ## ADDED Requirements
 
 ### Requirement: Provider-neutral contract with a closed command set
 
-Keel MUST define a provider-neutral browser contract whose command set is exactly `open`,
-`read`, `snapshot`, `click`, `fill`, `press`, `scroll`, `waitFor`, `upload`, `download`,
-`screenshot` and `getState`, plus the control operations `resume`, `release`, `close` and
-`heartbeat`. The contract MUST NOT expose any adapter's vendor command names, profile ids
-or error strings. A request outside the closed set MUST fail with a typed `unsupported`
+Keel MUST define a provider-neutral browser contract whose page-command set is exactly
+`open`, `read`, `snapshot`, `click`, `fill`, `press`, `scroll`, `waitFor`, `upload`,
+`download`, `screenshot` and `getState`, plus the control operations `resume`, `release`
+and `close`. `heartbeat` is a wire-level control operation mapped to the separate
+`Port.Heartbeat` method; it is not a page command and is not in the closed page-command
+set. The contract MUST NOT expose any adapter's vendor command names, profile ids or error
+strings. A request outside the closed set MUST fail with a typed `unsupported`
 error.
 
 #### Scenario: unknown command
@@ -28,31 +30,31 @@ error.
 Keel MUST serve the contract at a versioned loopback HTTP route
 (`POST /v1/browser-port/v1/commands`) with a JSON request/result schema carrying `v`,
 `requestId`, `command`, `leaseId`, `accountRef`, `profileRef`, `deadlineMs`, `args`,
-`outcome`, `error`, `timeout`, `human`, `lease`, `evidence` and `journalId`. A sidecar
-caller MUST authenticate with the host-injected per-process browser-port service secret
-and the host-signed `keel.invocation` envelope from the archived `plugin-trusted-context`
-contract. A trusted service caller MUST authenticate with a human session or bot/service
-key. The schema MUST be language-neutral and versioned; unknown versions and unknown
-arguments MUST be refused without a browser action. The model-facing `browser` tool is a
-separate, narrower surface without `accountRef`/`profileRef`/`leaseId` parameters.
+`outcome`, `error`, `timeout`, `human`, `lease`, `evidence` and an optional `journalId`.
+The only v1 caller is a sidecar presenting the host-injected per-process browser-port
+service secret and the host-signed `keel.invocation` envelope from the archived
+`plugin-trusted-context` contract. The wire route is an explicit edge-bypass route
+evaluated before machine-principal authentication, in the same shape as the board bridge:
+the handler compares the secret in constant time, then verifies the envelope signature,
+expiry and nonce. There is no anonymous access, no human-session caller, no bot-key
+substitute and no CSRF on this route. The schema MUST be language-neutral and versioned;
+unknown versions and unknown arguments MUST be refused without a browser action.
 
 #### Scenario: Lens calls the port from a sidecar
 - **WHEN** a trusted sidecar presents the browser-port service secret and a valid `keel.invocation` envelope
 - **THEN** the port binds tenant/Bot/account/session/tool-call id from the envelope and executes the command
 
-#### Scenario: model tool cannot choose a profile
-- **WHEN** the `browser` product tool is called with an `accountRef` or `profileRef` argument
-- **THEN** the argument is stripped/refused and the bound default profile is used, never the model-supplied ref
+#### Scenario: no anonymous wire access
+- **WHEN** a request arrives without the browser-port service secret and a valid envelope
+- **THEN** it is refused before any lease or browser action, and never falls back to a session or bot key
 
 ### Requirement: Identity and profile references come from trusted context
 
-Every trusted browser call MUST bind tenant, Bot and account from the verified invocation
-envelope or the authenticated service principal. A sidecar envelope MUST also bind session
-and tool-call id; a service principal has no session, so the request's optional
-`sessionId`/`requestId` are correlation only and MUST NOT be treated as authority.
-`accountRef` and `profileRef` MUST be opaque references derived by the calling plugin from
-that trusted principal; they MUST NOT be accepted as model-supplied identity or as an
-override of the trusted account. A call with no verified identity MUST fail closed with a typed error and
+Every trusted browser call MUST bind tenant, Bot, account, session and tool-call id from
+the verified invocation envelope. All five are mandatory; no request field may supply or
+override them. `accountRef` and `profileRef` MUST be opaque references derived by the
+calling plugin from that trusted principal; they MUST NOT be accepted as model-supplied
+identity or as an override of the trusted account. A call with no verified identity MUST fail closed with a typed error and
 no args-only fallback. The host MUST NOT impose a global one-account-one-profile rule; the
 number of profiles per account is owned by the caller's domain, while the host enforces one
 active lease per `profileRef`.
@@ -87,16 +89,17 @@ be idempotent.
 ### Requirement: Human-in-the-loop is explicit and credential-free
 
 A command MAY return `needs_human` with a closed reason (`login`, `2fa`, `captcha`,
-`consent`, `other`), human instructions, `window.visible`, `window.focused` and an expiry.
-The adapter MUST attempt to focus the window when it reports `needs_human`; a headless
-adapter that cannot show a window MUST return `unsupported` instead. `resume` MUST re-observe
+`consent`, `other`), human instructions, `windowVisible` and an expiry. The adapter SHOULD
+attempt to focus the window when it reports `needs_human`; focusing is a non-contract
+behavior, not a result field. A headless adapter that cannot show a window MUST return
+`unsupported` instead. `resume` MUST re-observe
 the page and continue only when the human state is resolved; it MUST NOT assume the human
 succeeded. The host and adapter MUST NOT capture or return passwords, cookies, one-time
 codes or other credentials entered by the human.
 
 #### Scenario: login requires a human
 - **WHEN** a page shows a login or 2FA challenge
-- **THEN** the command returns `needs_human` with a reason, visible/focused window state and an expiry, and no credential is returned
+- **THEN** the command returns `needs_human` with a reason, `windowVisible` and an expiry, and no credential is returned
 
 #### Scenario: resume before the human finishes
 - **WHEN** `resume` is called while the human challenge is still pending
@@ -106,12 +109,15 @@ codes or other credentials entered by the human.
 
 The port MUST distinguish `timeout`, `cancelled` and `unknown_outcome` from success and from
 an ordinary failure. A timeout MUST identify the phase (`connect`, `dispatch`, `observe`,
-`human`, `download`) and whether the side effect was attempted. Cancellation MUST be
-idempotent. A side-effecting command whose effect cannot be proven MUST return
-`unknown_outcome`; the host MUST NOT automatically retry it and MUST write a durable
-journal row with a `journalId`, request identity, command, phase, lease and evidence
-hashes. The journal MUST be readable by the same trusted caller and by operators, and MUST
-NOT contain page bodies, form values or credentials. `profile_busy` and
+`human`, `download`) and whether the side effect was attempted. `waitFor` and any unmet
+wait condition report `observe`. Cancellation MUST be idempotent. A side-effecting command
+whose effect cannot be proven MUST return `unknown_outcome`; the host MUST NOT
+automatically retry it and MUST write a durable journal row with a `journalId`, request
+identity, command, phase, lease and evidence hashes. Only `unknown_outcome` and its later
+reconciliation carry a `journalId`; no other result does. A journal row stores hashes,
+never bytes or blob refs, and is purged after 30 days by default (configurable 7–90). The
+journal MUST be readable by the same trusted caller and by operators, and MUST NOT contain
+page bodies, form values or credentials. `profile_busy` and
 `adapter_unavailable` MAY carry `retryAfterMs`; no other error may.
 
 #### Scenario: timed-out submit
@@ -125,11 +131,17 @@ NOT contain page bodies, form values or credentials. `profile_busy` and
 ### Requirement: Evidence is bounded, hashed and reusable
 
 Every command result MUST carry evidence with URL, title, observation timestamp, bounded
-HTML/text, content-addressed references for the full HTML/text, and SHA-256 hashes plus
-content-addressed references for screenshots and downloads. Evidence MUST be immutable per
-capture; an updated page MUST produce a new capture. Oversized content MUST be represented
-by a truncated inline prefix plus a reference; truncation without a reference MUST fail the
-command. Evidence MUST be redacted of credential-shaped values.
+HTML/text and SHA-256 hashes, with flat screenshot fields
+(`screenshotSha256`/`screenshotRef`/`screenshotWidth`/`screenshotHeight`) and flat download
+fields (`downloadSha256`/`downloadRef`/`downloadFilename`/`downloadBytes`). Each result
+carries at most one screenshot and one download; both are flat fields, and their bytes are
+never inlined. Evidence MUST be immutable per capture; an updated page MUST produce a new
+capture. Oversized content MUST be represented by a truncated inline prefix plus a
+reference; truncation without a reference MUST fail the command. Evidence MUST be redacted
+of credential-shaped values. Evidence bytes are adapter-local and lease-scoped; they are
+never persisted host-side and are not retrievable over the wire. A ref is valid only while
+its lease is live; after release or restart it resolves as `not_found`. Inline bounded
+evidence plus hashes are the v1 durable artifact.
 
 #### Scenario: screenshot and download evidence
 - **WHEN** a command captures a screenshot or downloads a file
@@ -168,18 +180,18 @@ Bot/account/session used which profile.
 - **WHEN** an operator asks which account used a profile
 - **THEN** the audit answers with tenant/Bot/account/session/profile refs and command outcomes, without page content
 
-### Requirement: Mock adapter and mock HTTP server are the conformance reference
+### Requirement: Mock adapter is the conformance reference
 
-Keel MUST ship an in-process mock adapter that implements every command, control
+Keel MUST ship an in-process mock adapter that implements every page command, control
 operation, typed outcome (including `needs_human`, `timeout`, `cancelled` and
-`unknown_outcome`), the journal and the evidence shape without a browser binary. Keel MUST
-also ship a development-only mock HTTP server serving the same v1 wire contract on
-loopback. The conformance suite MUST run against both and MUST be reusable by a real
-adapter; any real adapter MUST pass the same suite before it is bound.
+`unknown_outcome`) and the evidence shape without a browser binary. The conformance suite
+MUST run against the in-process mock and MUST be reusable by a real adapter; any real
+adapter MUST pass the same suite before it is bound. Journal persistence and the wire
+edge-bypass are host-side and are tested separately; the mock is not a wire server.
 
 #### Scenario: Lens develops against the mock
 - **WHEN** Lens runs its browser flow without the BU adapter
-- **THEN** the in-process mock and the mock HTTP server produce deterministic pages, human states, journal rows and typed failures that satisfy the same contract
+- **THEN** the in-process mock produces deterministic pages, human states, typed failures and evidence that satisfy the same contract; the journal is host-side, not an adapter responsibility
 
 ### Requirement: CA certificate and USB key support is a non-goal
 

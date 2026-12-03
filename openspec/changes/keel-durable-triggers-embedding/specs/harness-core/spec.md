@@ -5,9 +5,13 @@
 ### Requirement: 触发器去重与漏跑补偿
 
 同一幂等键 MUST 只提交一条 `user.message`；进程内重复投递返回 `deduped`，跨重启由 kernel
-requestId 去重。interval/cron MUST 持久化最后处理的计划窗口；重启后 MUST 按该 last-run 追赶
-错过的窗口，且 MUST 同时有数量上限与回看窗口上限；超出部分 MUST 合并跳过并审计，
-MUST NOT 形成重启风暴。定义 MUST 以数据库为唯一来源；引擎在启动时装载并在 create/update/
+requestId 去重。interval/cron MUST persist the last processed scheduled window on backends
+that provide a durable catch-up cursor (v1: PostgreSQL only). On those backends a restart
+MUST catch up from last-run, bounded by both a count limit and a lookback limit; overflow
+MUST be merged/skipped with an audit and MUST NOT create a restart storm. A backend without
+that cursor (v1: SQLite) MUST report `triggers.catchup=false` through `/v1/capabilities`,
+mark definition status `catchup=unsupported`, MUST NOT fabricate catch-up or skipped audit,
+and MUST resume from the current window with unchanged CRUD/fire semantics.定义 MUST 以数据库为唯一来源；引擎在启动时装载并在 create/update/
 delete/enable-disable 时增量生效，MUST NOT 依赖进程内插件注册。每租户至多一个 scheduler
 MUST 持有带心跳的 durable lease；lease 丢失 MUST 立即停止调度，新持有者 MUST 从同一
 `trigger_state` 继续，短暂重叠仍由幂等键保证至多一次提交。
@@ -16,6 +20,11 @@ MUST 持有带心跳的 durable lease；lease 丢失 MUST 立即停止调度，�
 - **WHEN** 进程停机跨越 K 个 interval/cron 窗口后重启
 - **THEN** 至多补跑配置上限内的最近窗口，其余以 skipped 审计合并；同窗口不会产生第二条
   `user.message`
+
+#### Scenario: SQLite restart has typed limitation
+- **WHEN** a SQLite-backed process restarts across K scheduled windows
+- **THEN** `triggers.catchup=false` is reported, scheduling resumes at the current window,
+  and no catch-up or skipped audit is fabricated
 
 #### Scenario: 重复投递不产生第二回合
 - **WHEN** 同一个已成功的 webhook 幂等键在进程内被再次投递

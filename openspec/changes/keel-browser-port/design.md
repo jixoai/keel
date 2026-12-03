@@ -10,40 +10,26 @@ Lens domain (accounts, SourceAccount ACL)      <- Lens owns this
         │  opaque refs derived from trusted context
         ▼
 BrowserPort v1 wire (host, loopback)  ──►  mock adapter (in-process, development)
-        │                    └──►  mock HTTP server (development/conformance)
         │                    └──►  BU adapter (follow-up, reuses trusted context)
         ▼
-model-facing product tool `browser` (actions = port commands)
-```
+Lens / trusted sidecar
 
-There are two callable surfaces with one contract:
+There is one callable surface with one contract: the BrowserPort v1 wire
+(`POST /v1/browser-port/v1/commands`, loopback only). v1 has no model-facing `browser`
+tool; a future model surface MUST be a separate change with a closed schema and a default
+profile binding, not an argument sanitizer.
 
-1. **Model-facing `browser` tool.** Registered only when an adapter is configured. It has
-   no `accountRef`/`profileRef`/`leaseId` parameters; the host derives them from the
-   trusted principal and uses the caller's bound default profile. Model-supplied identity
-   arguments are stripped by the existing `plugincontext.SanitizeArguments` boundary.
-2. **BrowserPort v1 wire (`POST /v1/browser-port/v1/commands`, loopback only).** The path
-   for Lens and other non-model callers. Two authentication forms:
-   - **Sidecar trusted caller:** a sidecar whose manifest lists both
-     `KEEL_BROWSER_PORT_URL` and `KEEL_BROWSER_PORT_SECRET` in `entry.env` receives the
-     host-generated values; listing only one is an activation error. The request carries
-     the host-signed `keel.invocation`
-     envelope it received in the tool call `_meta` plus
-     `Authorization: Bearer <KEEL_BROWSER_PORT_SECRET>`. The handler verifies the service
-     secret, the envelope signature, expiry and nonce, and binds tenant/Bot/account/
-     session/tool-call id from the verified envelope.
-   - **Trusted service caller:** a human session cookie + CSRF, or a bot/service key, on
-     the same loopback route. The host binds tenant/account/Bot from the authenticated
-     principal; `sessionId`/`toolCallId` are taken from the request's optional
-     `sessionId`/`requestId` and are correlation only. This is the Lens Core companion
-     path; it is not a new identity or service token.
-
-The wire route is registered as public at the session edge because it accepts three
-credential forms; its handler performs the service-secret check, envelope verification, or
-session/bot-key authentication itself, and applies the double-submit CSRF rule when the
-caller is a human session. A service caller authenticating with a bot key still goes through
-the same grant check as any other `model.invoke` route. The journal read route is
-`GET /v1/browser-port/v1/journal/{journalId}` and uses the same authentication forms.
+The only caller is a sidecar whose manifest lists both `KEEL_BROWSER_PORT_URL` and
+`KEEL_BROWSER_PORT_SECRET` in `entry.env`; listing only one is an activation error. The
+request carries the host-signed `keel.invocation` envelope it received in the tool call
+`_meta` plus `Authorization: Bearer <KEEL_BROWSER_PORT_SECRET>`. The route is an explicit
+edge-bypass route evaluated before `machinePrincipal`, in the same shape as
+`/v1/board/sync/bridge`; the handler compares the per-process secret in constant time, then
+verifies the envelope signature, expiry and nonce, and binds tenant/Bot/account/session/
+tool-call id from the verified envelope. There is no anonymous access, no human session, no
+bot-key substitute and no CSRF on this route. The journal read route is
+`GET /v1/browser-port/v1/journal/{journalId}` and uses the same edge-bypass secret plus the
+same trusted caller binding.
 
 The calling plugin resolves opaque refs from the trusted principal and its own domain
 store, then calls the port. A host-side lease registry keys every lease by `(tenant,
@@ -64,7 +50,6 @@ MUST NOT read identity from model arguments.
   "leaseId": "",
   "accountRef": "lens-acct:...",
   "profileRef": "lens-profile:...",
-  "sessionId": "optional correlation for a service caller",
   "deadlineMs": 30000,
   "invocation": { "keel.invocation": { "…": "the envelope received in tool-call _meta" } },
   "args": { "url": "https://example.test/", "viewport": {"width":1280,"height":800} }
@@ -72,11 +57,11 @@ MUST NOT read identity from model arguments.
 ```
 
 - `command` is one of `open`, `read`, `snapshot`, `click`, `fill`, `press`, `scroll`,
-  `waitFor`, `upload`, `download`, `screenshot`, `getState`, `resume`, `release`, `close`,
-  `heartbeat`. Anything else is `unsupported`.
-- `leaseId` is required for every command except `open` and the service-caller `getState`
-  (which may query by `profileRef`). `accountRef`/`profileRef` are required on the wire
-  surface. They are opaque strings of at most 256 bytes, namespaced by the caller; the host
+  `waitFor`, `upload`, `download`, `screenshot`, `getState`, `resume`, `release`, `close`.
+  `heartbeat` is a separate wire control operation mapped to `Port.Heartbeat`, not a page
+  command. Anything else is `unsupported`.
+- `leaseId` is required for every command except `open`. `accountRef`/`profileRef` are
+  required on the wire surface. They are opaque strings of at most 256 bytes, namespaced by the caller; the host
   never parses them, only binds and compares them.
 - `requestId` is the correlation key and a best-effort idempotency key. While the lease is
   live, a repeated `requestId` with the same command and args returns the cached result (or
@@ -97,7 +82,7 @@ Result:
   "accountRef": "lens-acct:...",
   "profileRef": "lens-profile:...",
   "leaseId": "lease_...",
-  "journalId": "bpj_...",
+  "journalId": "bpj_... (only unknown_outcome/reconciliation)",
   "error": {
     "code": "profile_busy|lease_lost|needs_human|timeout|cancelled|unknown_outcome|unsupported|adapter_unavailable|invalid_request|not_found|policy_denied",
     "message": "bounded, non-secret",
@@ -108,7 +93,7 @@ Result:
   "human": {
     "reason": "login|2fa|captcha|consent|other",
     "instructions": "bounded text",
-    "window": { "visible": true, "focused": true },
+    "windowVisible": true,
     "expiresAt": "2026-11-29T10:00:00Z"
   },
   "lease": {
@@ -126,8 +111,10 @@ Result:
     "text": "bounded inline text (<=64 KiB)",
     "htmlRef": "blob:<blobId>",
     "textRef": "blob:<blobId>",
-    "screenshot": { "sha256": "...", "ref": "blob:<blobId>", "bytes": 1234, "width": 1280, "height": 800 },
-    "downloads": [ { "sha256": "...", "ref": "blob:<blobId>", "bytes": 5678, "filename": "report.pdf" } ]
+    "screenshotSha256": "...", "screenshotRef": "blob:<blobId>",
+    "screenshotWidth": 1280, "screenshotHeight": 800,
+    "downloadSha256": "...", "downloadRef": "blob:<blobId>",
+    "downloadFilename": "report.pdf", "downloadBytes": 5678
   }
 }
 ```
@@ -143,11 +130,11 @@ Command argument shapes (closed; unknown arguments are `invalid_request`):
 | `fill` | `selector`, `value` | evidence; `value` is redacted |
 | `press` | `key`, optional `selector` | evidence |
 | `scroll` | `dx`/`dy` or `selector` | evidence |
-| `waitFor` | `selector`/`url`/`text`, optional `timeoutMs` | evidence or `timeout` |
+| `waitFor` | `selector`/`url`/`text`, optional `timeoutMs` | evidence or `timeout` (phase `observe`) |
 | `upload` | Keel file ref (`blob:` or project file ref), `selector` | evidence; no arbitrary host path |
-| `download` | `selector` or `ref`, optional `timeoutMs` | `downloads[]` |
-| `screenshot` | optional `fullPage` | `screenshot` |
-| `getState` | none (or `profileRef` for service callers) | URL/title/lease state/`human` |
+| `download` | `selector` or `ref`, optional `timeoutMs` | flat download fields |
+| `screenshot` | optional `fullPage` | flat screenshot fields |
+| `getState` | none; `leaseId` required | URL/title/lease state/`human` |
 | `resume` | `leaseId` | re-observes the page; `needs_human` or continuation |
 | `release`/`close` | `leaseId` | `ok`, lease removed idempotently |
 | `heartbeat` | `leaseId` | `lease.expiresAt` renewed within the bound |
@@ -189,13 +176,13 @@ A command that needs a human returns `needs_human` with:
 { "outcome": "needs_human",
   "human": { "reason": "login|2fa|captcha|consent|other",
              "instructions": "…",
-             "window": { "visible": true, "focused": true },
+             "windowVisible": true,
              "expiresAt": "…" } }
 ```
 
-`window.visible` means the human can see the browser window; `window.focused` means the
-adapter brought it to the foreground. The adapter MUST attempt focus when it reports
-`needs_human`. A headless adapter that cannot show a window MUST NOT return `needs_human`;
+`windowVisible` means the human can see the browser window. The adapter SHOULD attempt to
+focus the window when it reports `needs_human`; focusing is a non-contract behavior, not a
+result field. A headless adapter that cannot show a window MUST NOT return `needs_human`;
 it returns `unsupported` (human steps are not satisfiable). The human types credentials
 directly into the visible window. Keel never receives them. `resume` re-observes the page
 and continues only when the human state is resolved; if it is still pending it returns
@@ -218,8 +205,9 @@ enforced by this contract.
 - `unknown_outcome`: the adapter cannot prove whether a side-effecting action happened
   (navigation, submit, upload). It is terminal for automation: the host MUST NOT auto-retry
   a non-idempotent command. The host writes a durable journal row (`journalId`) with the
-  request identity, command, phase, lease and evidence hashes; the caller reconciles via
-  `getState`, `GET /v1/browser-port/v1/journal/{journalId}`, or a human.
+  request identity, command, phase, lease and evidence hashes; no other result carries a
+  `journalId`. The caller reconciles via `getState`,
+  `GET /v1/browser-port/v1/journal/{journalId}`, or a human.
 - `profile_busy` and `adapter_unavailable` MAY carry `retryAfterMs` (bounded 0–60000). No
   other error carries a retry hint.
 - Read-only commands (`read`, `snapshot`, `getState`, `screenshot`) are safe to retry
@@ -228,8 +216,11 @@ enforced by this contract.
 
 ## 6. Evidence and audit
 
-- SHA-256 is computed by the adapter; the blob store keeps the bytes content-addressed.
-  Evidence references are immutable; an overwritten page produces a new capture.
+- SHA-256 is computed by the adapter; evidence bytes are adapter-local and lease-scoped,
+  never persisted host-side and not retrievable over the wire. A ref is valid only while
+  its lease is live; after release or restart it resolves as `not_found`. Inline bounded
+  evidence plus hashes are the v1 durable artifact; the mock's `MemoryBlobs` is dev-only
+  and non-durable.
 - Redaction: password input values, cookie/`Set-Cookie` values, `Authorization` headers,
   CSRF tokens and other credential-shaped fields are removed from HTML/text evidence and
   from logs. A redaction failure fails the command rather than returning the secret.
@@ -237,7 +228,8 @@ enforced by this contract.
   tenant, `journalId`, `requestId`, caller kind/id, Bot/account/session/tool-call id,
   `accountRef`, `profileRef`, `leaseId`, command, outcome, timeout phase, evidence hashes,
   created/reconciled timestamps and the reconciliation result. It stores no page body,
-  form value or credential.
+  form value, blob ref or credential. Only `unknown_outcome` rows and their reconciliation
+  are written; rows are purged after 30 days by default (configurable 7–90).
 - Host audit records one row per command/control operation with tenant, Bot, account,
   session, tool-call id, plugin/adapter, `accountRef`, `profileRef`, command, outcome,
   duration, `journalId` and evidence hashes. It never stores the page body, form values,

@@ -38,8 +38,9 @@ never silently smaller.
 Before opening an approval, Keel MUST preflight the pack hash and every entry hash; plugin
 inventory, version and engine gate; plugin/skill/schedule/account ownership overlap with
 another applied pack; template cross-references and account username collisions; the Bot
-`defaultModel` against the configured model catalog; harness tools against the tool surface;
-harness and permission-group permission keys against the closed registry; the permission
+`defaultModel` against the configured model catalog; harness tools against the union of the
+current runtime tool surface and the tools declared by the pack's own prebuilt plugin
+manifests; harness and permission-group permission keys against the closed registry; the permission
 group member accounts; the skill bundle name/hash; the companion executable hash, data
 directory, port inside the registered loopback service range and free port; and the
 caller's effective grants for every effect (`pack.manage` plus the per-effect keys). A
@@ -115,15 +116,45 @@ reported as a conflict, never adopted.
 
 ### Requirement: Uninstall preserves data unless purge is explicit
 
-Uninstall MUST remove unmodified pack-owned templates, retain user-edited templates and
-report them, and MUST preserve companion data by default. Companion data MAY be deleted
-only when the operator explicitly approved `purgeData` and `data_ownership` permits it;
-`data_ownership: none` MUST never be deleted by Keel. Uninstall MUST stop the companion and
-leave no enabled or orphaned pack process.
+Uninstall MUST remove pack-owned templates through each owning API's real verb; no
+account-delete API exists, so account removal is a state transition, never a row delete.
+Removal order MUST be the reverse of creation:
+
+| kind | remove operation |
+|---|---|
+| accounts | `POST /v1/accounts/{id}/disable {disabled:true}` — row, username, group membership and audit retained; no new credential can be issued |
+| bots | `POST /v1/bots/{id}/archive` |
+| team_bots | `POST /v1/team-bots/{id}/archive` |
+| profiles, roles, permission_groups | `DELETE` (profile.manage, role.manage, permission.manage) |
+| skills | `DELETE /v1/settings/skills/{name}` |
+| schedules | delete the trigger definition with `owner=pack:<id>` |
+
+Before each delete/archive the uninstall MUST run a reference check and MUST skip, never
+force, a template referenced by a live non-pack-owned resource: a Bot row still holds
+`profile_id` after archive (archiving does not release the FK), a retained Profile still
+references its Account and Role, and a pack Role referenced by a retained Profile MUST be
+retained. A skipped template is reported `retained` with `{kind, id,
+reason: referenced_by:<kind>:<id>}`, the pack becomes `degraded` and remaining templates
+proceed; uninstall MUST NOT delete a referencer to make a delete succeed.
+
+Removal MUST be idempotent: an already-disabled (`disabled_at` set), archived
+(`archived:true`) or absent (`ErrNotFound`) template counts as removed; re-running the same
+pack hash performs no write and opens no new approval. `pack_resources` rows are marked
+removed with the revision rather than dropped, so re-apply can recreate them. Template
+state transitions MUST NOT purge account rows, usernames, skill files or audit history;
+only the companion `dataDir` follows `purgeData`/`data_ownership`.
+
+Companion data MAY be deleted only when the operator explicitly approved `purgeData` and
+`data_ownership` permits it; `data_ownership: none` MUST never be deleted by Keel.
+Uninstall MUST stop the companion and leave no enabled or orphaned pack process.
 
 #### Scenario: default uninstall keeps Lens data
 - **WHEN** a pack is uninstalled without `purgeData`
 - **THEN** the companion is stopped, pack plugins are disabled/removed, the companion data directory is retained and the result says so
+
+#### Scenario: pack account is removed
+- **WHEN** a pack-owned Account is removed during uninstall
+- **THEN** it is disabled, its row and audit remain, and a second uninstall reports it already removed with no write
 
 #### Scenario: explicit purge
 - **WHEN** the approved uninstall names `purgeData: true` and the companion declares `data_ownership: pack`

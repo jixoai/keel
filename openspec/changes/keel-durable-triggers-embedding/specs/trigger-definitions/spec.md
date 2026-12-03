@@ -29,7 +29,8 @@ support optimistic concurrency so a stale editor cannot overwrite a newer defini
 
 The engine MUST load enabled definitions from the database at boot and apply create,
 update, delete and enable/disable changes without a restart. Product triggers MUST NOT
-depend on in-process plugin registration. A definition whose Bot is missing, archived or
+depend on in-process plugin registration. The canonical `plugin-system` trigger-registration
+clause is replaced by the `specs/plugin-system/spec.md` delta in this change. A definition whose Bot is missing, archived or
 in another tenant MUST fail closed at fire time and remain visible with a failure status.
 
 #### Scenario: definition change takes effect live

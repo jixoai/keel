@@ -11,12 +11,14 @@
 - [ ] A1.3 Enforce server-set immutable owners (`builtin`/`pack`/`user`); reject
       `plugin:<id>` in v1; hide the webhook secret value on every read.
 - [ ] A1.4 Add PostgreSQL and SQLite migrations, tenant scoping and schema/conformance
-      tests (SQLite has no RLS; the store must scope every query).
+      tests (SQLite has no RLS; the store must scope every query); catch-up is PG-only and
+      the SQLite capability matrix/docs report `triggers.catchup=false`.
 
 ## A2. Engine
 
 - [ ] A2.1 Load enabled definitions at boot and apply live create/update/delete changes;
-      remove product reliance on in-process registration.
+      remove product reliance on in-process registration; delete the `Plugin.Triggers`
+      activation loop (no compatibility shim); `provides.triggers` is inventory-only.
 - [ ] A2.2 Implement the tenant scheduler lease with heartbeat, expiry and takeover; stop
       scheduling immediately on lease loss.
 - [ ] A2.3 Keep fire on the existing idempotent/durable/audit/task-card/ownership path;
@@ -29,7 +31,8 @@
 ## A3. Trigger tests and docs
 
 - [ ] A3.1 Tests: CRUD/revision conflict, owner forging, live enable/disable, lease
-      takeover, overlap idempotency, missing/archived Bot, delete during a fire.
+      takeover, overlap idempotency, missing/archived Bot, delete during a fire; assert a
+      plugin manifest `provides.triggers` entry creates no definition on enable/disable.
 - [ ] A3.2 Tests: pack-declared schedules, user pause visibility, concurrency refusal,
       sidecar `provides.triggers` ids not auto-declaring.
 - [ ] A3.3 Document the definition schema, API, single-scheduler lease, the
@@ -41,8 +44,9 @@
 
 - [ ] B1.1 Add the `embedding.create` request/result types, `requestId`, batch/byte/
       dimension bounds, ordered results, fallback metadata and typed errors.
-- [ ] B1.2 Add the `embedding` provider type wiring and the feature-port resolution from a
-      configured provider instance.
+- [ ] B1.2 Select a host embedding adapter from the configured provider instance; do not
+      expose a feature-port RPC; a sidecar-only declaration returns
+      `feature_port_not_served`.
 - [ ] B1.3 Add the local adapter: supervised `llama-server` on loopback with explicit
       `binaryPath` and `modelPath`, no auto-download and typed unavailability.
 - [ ] B1.4 Add the cloud adapter: OpenAI-compatible `/v1/embeddings`, `CredentialRef`
