@@ -27,5 +27,5 @@
 
 - [x] 3.1 Commit with `🤖`, push the branch, open a PR referencing #24, and
       comment on the issue with behavior and test evidence.
-- [ ] 3.2 Independent review of the PR with P0/P1 = 0 (kept open by design;
+- [x] 3.2 Independent review of the PR with P0/P1 = 0 (kept open by design;
       no Codex).

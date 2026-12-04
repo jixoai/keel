@@ -19,5 +19,5 @@
       keeps the configured blur. It runs under any `nsh test` target.
 - [x] 2.2 Capture before/after screenshots of the packaged macOS app and
       measure the card/text contrast; record both in the change evidence.
-- [ ] 2.3 Run `nsh check` (passed), the login TUI tests and the web target;
+- [x] 2.3 Run `nsh check` (passed), the login TUI tests and the web target;
       independent review P0/P1 = 0.
