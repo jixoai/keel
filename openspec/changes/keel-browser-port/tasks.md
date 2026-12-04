@@ -12,14 +12,20 @@
 - [x] 1.1 Add `internal/browserport` with the closed command set, control operations,
       request/result types, `accountRef`/`profileRef`/`leaseId`, `journalId`, evidence
       shape and the typed outcome/error vocabulary.
-- [ ] 1.2 Add the versioned loopback wire handler `POST /v1/browser-port/v1/commands` with
+- [x] 1.2 Add the versioned loopback wire handler `POST /v1/browser-port/v1/commands` with
       the JSON schema, version/argument validation, request-size/deadline bounds and
       language-neutral error mapping.
+      Evidence: `internal/browserport/wire.go` (`NewWire`, strict v1 JSON, 1 MiB body cap,
+      1–300 s deadline bounds, closed command/args validation, `heartbeat` mapped to
+      `Port.Heartbeat`, HTTP status per typed code) and `wire_test.go`.
 - [ ] 1.3 Authenticate the wire surface as an explicit edge-bypass route evaluated before
       `machinePrincipal`, in the same shape as the board bridge: constant-time per-process
       service secret plus a verified `keel.invocation` envelope (archived
       `plugin-trusted-context`). Never accept identity from arguments, a human session, a
       bot key or CSRF; fail closed without both factors.
+      Handler-side secret + envelope verification (signature/expiry/replay/identity) is in
+      `wire.go` and tested; route registration before `machinePrincipal` and the
+      per-process secret wiring are still open.
 - [x] 1.4 Define bounded HTML/text limits, SHA-256 evidence hashing and flat
       screenshot/download fields with `htmlRef`/`textRef` truncation; evidence bytes are
       adapter-local and lease-scoped, never host-persisted or retrievable over the wire.
@@ -66,8 +72,11 @@
 
 - [x] 4.1 Implement the in-process mock adapter with scripted pages, human states, every
       command and every typed outcome.
-- [ ] 4.2 Add the host-side wire handler tests for the edge-bypass secret and envelope; the
+- [x] 4.2 Add the host-side wire handler tests for the edge-bypass secret and envelope; the
       in-process mock is not a wire server.
+      Evidence: `wire_test.go` covers missing/wrong secret, missing/tampered envelope,
+      replay consumption, open/read/heartbeat against the mock, version/command/lease/
+      args/deadline validation, identity-in-args rejection and the body cap.
 - [x] 4.3 Add a conformance suite reusable by a real adapter and the in-process mock;
       include cross-account, lease, human, timeout/cancel/unknown, evidence and redaction
       cases. Journal persistence is host-side, not an adapter responsibility.
