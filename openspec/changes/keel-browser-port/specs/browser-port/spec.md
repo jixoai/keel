@@ -38,11 +38,26 @@ evaluated before machine-principal authentication, in the same shape as the boar
 the handler compares the secret in constant time, then verifies the envelope signature,
 expiry and nonce. There is no anonymous access, no human-session caller, no bot-key
 substitute and no CSRF on this route. The schema MUST be language-neutral and versioned;
-unknown versions and unknown arguments MUST be refused without a browser action.
+unknown versions and unknown arguments MUST be refused without a browser action. The host
+MUST derive the envelope audience from the one sidecar manifest that declares both
+`KEEL_BROWSER_PORT_URL` and `KEEL_BROWSER_PORT_SECRET` and exactly one `trusted_context`
+tool; no matching declaration leaves the route unarmed, and an ambiguous declaration MUST
+fail startup rather than produce a silent 401. The in-process mock MUST NOT be the
+production default: without a real adapter the route MUST fail closed with
+`adapter_unavailable`; an explicit development/test switch MAY bind the mock.
 
 #### Scenario: Lens calls the port from a sidecar
 - **WHEN** a trusted sidecar presents the browser-port service secret and a valid `keel.invocation` envelope
 - **THEN** the port binds tenant/Bot/account/session/tool-call id from the envelope and executes the command
+
+#### Scenario: audience comes from the declaring manifest
+- **WHEN** the host boots with one sidecar declaring both browser-port env names and one trusted-context tool
+- **THEN** the wire audience is that manifest's id and local tool, matching what the sidecar loader signs
+- **AND** two declaring sidecars or an undeclared trusted tool fail startup
+
+#### Scenario: no mock in production
+- **WHEN** no real adapter is configured and the development mock switch is off
+- **THEN** every authenticated command fails with `adapter_unavailable`, never a mock success
 
 #### Scenario: no anonymous wire access
 - **WHEN** a request arrives without the browser-port service secret and a valid envelope

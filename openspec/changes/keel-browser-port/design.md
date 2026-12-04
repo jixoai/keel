@@ -35,16 +35,24 @@ admin surface (`GET /v1/admin/browser-port/journal/{journalId}`), not through th
 secret.
 
 The host mounts the handler beside the board bridge, not inside the httpapi accessgate
-matrix, because there is no keel principal to scope. The bypass is armed only when trusted
-context is armed: the handler is built with the sidecar verifier (same signing key and nonce
-registry, so an envelope is single-use across the callback and the wire) and a per-process
-secret generated from the host RNG at boot. The secret is held in memory, never persisted or
-logged, and task 1.6 hands it to the one sidecar whose manifest lists both env names. The
-edge additionally requires a loopback `Host` and peer before forwarding, so a DNS-rebinding
-page or a proxied connection is refused before the secret is read; the handler keeps its own
-peer check. The envelope audience is fixed at the one v1 caller (`lens`/`browser`); a token
-signed for another plugin or tool is a foreign token and is refused. An unarmed host leaves
-the path on `machinePrincipal`/session (fail closed), never an anonymous route.
+matrix, because there is no keel principal to scope. The bypass is armed only for the one
+sidecar whose manifest lists both `KEEL_BROWSER_PORT_URL` and `KEEL_BROWSER_PORT_SECRET`
+and declares exactly one `trusted_context` tool: the boot derives the envelope audience as
+`{manifest.ID, local tool}` from that declaration, so the signer and the wire cannot drift
+into a silent 401. No matching sidecar leaves the route unarmed; two matching sidecars or a
+matching sidecar without exactly one trusted tool is a startup error. The handler is built
+with the sidecar verifier (same signing key and nonce registry, so an envelope is
+single-use across the callback and the wire) and a per-process secret generated from the
+host RNG at boot. The secret is held in memory, never persisted or logged, and task 1.6
+hands it to that sidecar. The edge and the handler both require a loopback `Host` and peer,
+so a DNS-rebinding page or a proxied connection is refused before the secret is read. A
+token signed for another plugin or tool is a foreign token and is refused. An unarmed host
+leaves the path on `machinePrincipal`/session (fail closed), never an anonymous route.
+
+The in-process mock is development/conformance-only: an explicit
+`KEEL_BROWSER_PORT_MOCK` switch selects it. Production binds a fail-closed port that answers
+`adapter_unavailable` for every command until a real adapter replaces it at assembly time,
+so a valid secret and envelope can never produce mock success in a real deployment.
 
 The wire JSON and the in-process `Args` carry the same flat fields: `selector`/`url`/`text`
 for `waitFor`, `timeoutMs` for the optional per-command observation bound, and `authMethod`

@@ -28,13 +28,20 @@
       bot key or CSRF; fail closed without both factors.
       Evidence: `cmd/keel/browser_port.go` builds the v1 handler with
       `plugincontext.NewServiceSecret` (generated at boot, held in memory, never logged)
-      and the sidecar verifier; `cmd/keel/serve.go` shares the signer's nonce registry,
-      mounts the handler on the API mux beside the board routes, and enables the bypass
-      only when the wiring exists; `cmd/keel/auth.go` forwards exactly
-      `POST /v1/browser-port/v1/commands` before `machinePrincipal` and refuses a
-      non-loopback Host/peer. `cmd/keel/browser_port_auth_test.go` covers the mock round
-      trip, wrong secret/missing or foreign envelope, non-loopback, non-edge path/method,
-      unarmed host and per-process secret uniqueness. The sidecar env injection is 1.6.
+      and the sidecar verifier; the audience is derived at boot from the one sidecar
+      manifest declaring both env names and exactly one trusted tool (no match leaves the
+      route unarmed; ambiguity is a startup error), and production binds the fail-closed
+      `adapter_unavailable` port while the in-process mock is an explicit
+      `KEEL_BROWSER_PORT_MOCK` dev/test opt-in. `cmd/keel/serve.go` shares the signer's
+      nonce registry, mounts the handler on the API mux beside the board routes, and
+      owns the callback listener before any later constructor can fail.
+      `cmd/keel/auth.go` forwards exactly `POST /v1/browser-port/v1/commands` before
+      `machinePrincipal`; both the edge and `internal/browserport/wire.go` require a
+      loopback Host and peer. `cmd/keel/browser_port_auth_test.go` covers the mock and
+      fail-closed adapters, manifest audience derivation, wrong secret/missing or foreign
+      plugin/tool envelope, session/bot-key refusal, non-loopback Host/peer, non-edge
+      path/method, unarmed host, per-process secret uniqueness and cross callback/wire
+      envelope single use. The sidecar env injection is 1.6.
 - [x] 1.4 Define bounded HTML/text limits, SHA-256 evidence hashing and flat
       screenshot/download fields with `htmlRef`/`textRef` truncation; evidence bytes are
       adapter-local and lease-scoped, never host-persisted or retrievable over the wire.

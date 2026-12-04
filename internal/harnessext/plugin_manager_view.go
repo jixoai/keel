@@ -135,6 +135,27 @@ type PluginInventory struct {
 	Hooks StatsSummary `json:"hooks"`
 }
 
+// Manifests returns a snapshot of the manifests the manager knows, including
+// disabled entries: host wiring that must validate a manifest declaration before
+// activation (for example the BrowserPort sidecar audience) needs the raw
+// declaration, not the derived PluginView. The returned slice is sorted by id;
+// callers must treat the manifests as read-only.
+func (m *Manager) Manifests() []*pluginpkg.Manifest {
+	if m == nil {
+		return nil
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	manifests := make([]*pluginpkg.Manifest, 0, len(m.entries))
+	for _, entry := range m.entries {
+		if entry.manifest != nil {
+			manifests = append(manifests, entry.manifest)
+		}
+	}
+	sort.Slice(manifests, func(i, j int) bool { return manifests[i].ID < manifests[j].ID })
+	return manifests
+}
+
 // Snapshot renders the inventory. It is safe to call at any time and never
 // blocks on the runtime: the runtime's own snapshot is read once.
 func (m *Manager) Snapshot() PluginInventory {

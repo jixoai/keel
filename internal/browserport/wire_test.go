@@ -115,7 +115,8 @@ func (f wireFixture) call(t *testing.T, call wireCall, auth string) *httptest.Re
 	if err != nil {
 		t.Fatalf("marshal call: %v", err)
 	}
-	req := httptest.NewRequest(http.MethodPost, "/v1/browser-port/v1/commands", bytes.NewReader(raw))
+	req := httptest.NewRequest(http.MethodPost, WirePath, bytes.NewReader(raw))
+	req.Host = "127.0.0.1:54321"
 	req.RemoteAddr = "127.0.0.1:54321"
 	if auth != "" {
 		req.Header.Set("Authorization", "Bearer "+auth)
@@ -337,5 +338,32 @@ func TestWireConsumesEnvelopeNonce(t *testing.T) {
 	recorder := fixture.call(t, call, fixture.secret)
 	if recorder.Code != http.StatusUnauthorized {
 		t.Fatalf("replayed envelope: status %d", recorder.Code)
+	}
+}
+
+func TestWireRequiresLoopbackHostAndPeer(t *testing.T) {
+	fixture := newWireFixture(t, 0)
+	call := fixture.baseCall(t, CommandOpen)
+	call.Args["url"] = "https://mock.example/dashboard"
+	raw, err := json.Marshal(call)
+	if err != nil {
+		t.Fatalf("marshal call: %v", err)
+	}
+	send := func(host, remote string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, WirePath, bytes.NewReader(raw))
+		req.Host = host
+		req.RemoteAddr = remote
+		req.Header.Set("Authorization", "Bearer "+fixture.secret)
+		recorder := httptest.NewRecorder()
+		fixture.wire.ServeHTTP(recorder, req)
+		return recorder
+	}
+	// A DNS-rebinding Host is refused even when the peer is loopback.
+	if recorder := send("evil.example", "127.0.0.1:54321"); recorder.Code != http.StatusForbidden {
+		t.Fatalf("non-loopback Host: status %d: %s", recorder.Code, recorder.Body.String())
+	}
+	// A non-loopback transport peer is refused even with a loopback Host.
+	if recorder := send("127.0.0.1:54321", "198.51.100.7:4444"); recorder.Code != http.StatusForbidden {
+		t.Fatalf("non-loopback peer: status %d: %s", recorder.Code, recorder.Body.String())
 	}
 }

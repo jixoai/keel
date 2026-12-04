@@ -14,29 +14,55 @@ import (
 	"github.com/jixoai/keel/internal/auth"
 	"github.com/jixoai/keel/internal/browserport"
 	"github.com/jixoai/keel/internal/plugincontext"
+	"github.com/jixoai/keel/internal/pluginpkg"
 )
 
 // Host-side integration tests for keel-browser-port 1.3: the wire route is an
 // explicit edge bypass evaluated before machinePrincipal, mounted beside the
 // board bridge, and authenticated by the per-process secret plus the signed
 // invocation envelope. The tests drive the real auth controller, the real wire
-// handler and the in-process mock; no database is needed because a successful
-// bypass never resolves a keel principal, and every refused non-edge request is
-// rejected before a store lookup.
+// handler and an explicit test adapter; no database is needed because a
+// successful bypass never resolves a keel principal, and every refused non-edge
+// request is rejected before a store lookup.
 
 const browserPortTestEnvelopeSecret = "browser-port-test-envelope-secret-0123456789"
 
+func browserPortTestManifest() *pluginpkg.Manifest {
+	return &pluginpkg.Manifest{
+		ID:   "lens.sidecar",
+		Kind: pluginpkg.KindSidecar,
+		Provides: pluginpkg.Provides{
+			Tools: []string{"browser"},
+		},
+		TrustedContext: pluginpkg.TrustedContext{
+			Tools: []string{"browser"},
+		},
+		Entry: pluginpkg.Entry{
+			Env: []string{browserPortEnvURL, browserPortEnvSecret},
+		},
+	}
+}
+
+func browserPortTestAudience(t *testing.T) plugincontext.Audience {
+	t.Helper()
+	audience, configured, err := browserPortAudienceFromManifests([]*pluginpkg.Manifest{browserPortTestManifest()})
+	if err != nil || !configured {
+		t.Fatalf("test manifest audience: configured=%v err=%v", configured, err)
+	}
+	return audience
+}
+
 type browserPortHost struct {
-	t       *testing.T
-	handler http.Handler
-	wiring  *browserPortWiring
-	signer  *plugincontext.Signer
+	handler  http.Handler
+	wiring   *browserPortWiring
+	signer   *plugincontext.Signer
+	audience plugincontext.Audience
 	// reached records whether the request reached the mux at all. The wire path
 	// is the only route allowed to reach it without a keel principal.
 	reached *bool
 }
 
-func newBrowserPortHost(t *testing.T, enabled bool) *browserPortHost {
+func newBrowserPortHost(t *testing.T, enabled, mock bool) *browserPortHost {
 	t.Helper()
 	registry := plugincontext.NewKeyRegistry([]string{"browser.use"})
 	signer, err := plugincontext.NewSigner(plugincontext.SignerOptions{
@@ -55,8 +81,8 @@ func newBrowserPortHost(t *testing.T, enabled bool) *browserPortHost {
 	if err != nil {
 		t.Fatalf("verifier: %v", err)
 	}
-	mock := browserport.NewMock(browserport.DefaultMockConfig())
-	wiring, err := newBrowserPortWiring(verifier, mock)
+	audience := browserPortTestAudience(t)
+	wiring, err := newBrowserPortWiringForServe(mock, verifier, audience)
 	if err != nil {
 		t.Fatalf("browser port wiring: %v", err)
 	}
@@ -81,11 +107,11 @@ func newBrowserPortHost(t *testing.T, enabled bool) *browserPortHost {
 		service: auth.NewService(nil, tenantID),
 	}
 	return &browserPortHost{
-		t:       t,
-		handler: controller.wrap(next),
-		wiring:  wiring,
-		signer:  signer,
-		reached: &reached,
+		handler:  controller.wrap(next),
+		wiring:   wiring,
+		signer:   signer,
+		audience: audience,
+		reached:  &reached,
 	}
 }
 
@@ -114,6 +140,11 @@ func (h *browserPortHost) envelope(t *testing.T, audience plugincontext.Audience
 	if err != nil {
 		t.Fatalf("sign envelope: %v", err)
 	}
+	return invocationForEnvelope(t, envelope)
+}
+
+func invocationForEnvelope(t *testing.T, envelope plugincontext.Envelope) json.RawMessage {
+	t.Helper()
 	raw, err := json.Marshal(map[string]json.RawMessage{plugincontext.EnvelopeKey: mustJSONBytes(t, envelope)})
 	if err != nil {
 		t.Fatalf("marshal invocation: %v", err)
@@ -139,7 +170,7 @@ func (h *browserPortHost) openCall(t *testing.T) browserPortWireCall {
 		AccountRef: "acct-alpha",
 		ProfileRef: "profile-alpha",
 		DeadlineMs: 30000,
-		Invocation: h.envelope(t, browserPortAudience),
+		Invocation: h.envelope(t, h.audience),
 		Args:       map[string]any{"url": "https://mock.example/dashboard"},
 	}
 }
@@ -178,9 +209,9 @@ func TestBrowserPortRouteIsOnePostPath(t *testing.T) {
 		method, path string
 		want         bool
 	}{
-		{http.MethodPost, "/v1/browser-port/v1/commands", true},
-		{http.MethodGet, "/v1/browser-port/v1/commands", false},
-		{http.MethodPost, "/v1/browser-port/v1/commands/", false},
+		{http.MethodPost, browserPortPath, true},
+		{http.MethodGet, browserPortPath, false},
+		{http.MethodPost, browserPortPath + "/", false},
 		{http.MethodPost, "/v1/browser-port/v1/journal/journal-1", false},
 		{http.MethodPost, "/v1/board/sync/bridge/telegram/events", false},
 	}
@@ -191,8 +222,85 @@ func TestBrowserPortRouteIsOnePostPath(t *testing.T) {
 	}
 }
 
+func TestBrowserPortAudienceFromManifests(t *testing.T) {
+	matching := func() *pluginpkg.Manifest { return browserPortTestManifest() }
+
+	cases := []struct {
+		name      string
+		manifests func() []*pluginpkg.Manifest
+		wantOK    bool
+		want      plugincontext.Audience
+		wantErr   bool
+	}{
+		{name: "none"},
+		{name: "non-sidecar", manifests: func() []*pluginpkg.Manifest {
+			m := matching()
+			m.Kind = pluginpkg.KindInProcess
+			return []*pluginpkg.Manifest{m}
+		}},
+		{name: "only one env name", manifests: func() []*pluginpkg.Manifest {
+			m := matching()
+			m.Entry.Env = []string{browserPortEnvURL}
+			return []*pluginpkg.Manifest{m}
+		}},
+		{name: "derived local tool", manifests: func() []*pluginpkg.Manifest {
+			return []*pluginpkg.Manifest{matching()}
+		}, wantOK: true, want: browserPortAudienceForTest()},
+		{name: "qualified trusted tool", manifests: func() []*pluginpkg.Manifest {
+			m := matching()
+			m.TrustedContext.Tools = []string{m.ID + ".browser"}
+			return []*pluginpkg.Manifest{m}
+		}, wantOK: true, want: browserPortAudienceForTest()},
+		{name: "no trusted tool", manifests: func() []*pluginpkg.Manifest {
+			m := matching()
+			m.TrustedContext.Tools = nil
+			return []*pluginpkg.Manifest{m}
+		}, wantErr: true},
+		{name: "ambiguous trusted tool", manifests: func() []*pluginpkg.Manifest {
+			m := matching()
+			m.TrustedContext.Tools = []string{"browser", "download"}
+			return []*pluginpkg.Manifest{m}
+		}, wantErr: true},
+		{name: "trusted tool not provided", manifests: func() []*pluginpkg.Manifest {
+			m := matching()
+			m.Provides.Tools = nil
+			return []*pluginpkg.Manifest{m}
+		}, wantErr: true},
+		{name: "two sidecars", manifests: func() []*pluginpkg.Manifest {
+			second := matching()
+			second.ID = "other.sidecar"
+			return []*pluginpkg.Manifest{matching(), second}
+		}, wantErr: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var manifests []*pluginpkg.Manifest
+			if tc.manifests != nil {
+				manifests = tc.manifests()
+			}
+			audience, ok, err := browserPortAudienceFromManifests(manifests)
+			if tc.wantErr {
+				if err == nil {
+					t.Fatalf("want an error, got ok=%v audience=%+v", ok, audience)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if ok != tc.wantOK || audience != tc.want {
+				t.Fatalf("ok=%v audience=%+v, want ok=%v audience=%+v", ok, audience, tc.wantOK, tc.want)
+			}
+		})
+	}
+}
+
+func browserPortAudienceForTest() plugincontext.Audience {
+	return plugincontext.Audience{PluginID: "lens.sidecar", Tool: "browser"}
+}
+
 func TestBrowserPortEdgeBypassReachesTheMock(t *testing.T) {
-	host := newBrowserPortHost(t, true)
+	host := newBrowserPortHost(t, true, true)
 	recorder := host.do(t, http.MethodPost, browserPortPath, host.openCall(t),
 		host.wiring.secret, "127.0.0.1:54321", "127.0.0.1:13750")
 	if recorder.Code != http.StatusOK {
@@ -207,8 +315,30 @@ func TestBrowserPortEdgeBypassReachesTheMock(t *testing.T) {
 	}
 }
 
+func TestBrowserPortProductionWiringFailsClosed(t *testing.T) {
+	host := newBrowserPortHost(t, true, false)
+	recorder := host.do(t, http.MethodPost, browserPortPath, host.openCall(t),
+		host.wiring.secret, "127.0.0.1:54321", "127.0.0.1:13750")
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", recorder.Code, recorder.Body.String())
+	}
+	var result struct {
+		Outcome string `json:"outcome"`
+		Error   *struct {
+			Code string `json:"code"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal(recorder.Body.Bytes(), &result); err != nil {
+		t.Fatalf("decode result: %v (%s)", err, recorder.Body.String())
+	}
+	if result.Outcome != string(browserport.OutcomeFailed) || result.Error == nil ||
+		result.Error.Code != string(browserport.CodeAdapterUnavailable) {
+		t.Fatalf("production wiring must fail closed: %+v", result)
+	}
+}
+
 func TestBrowserPortEdgeBypassRefusesWrongFactors(t *testing.T) {
-	host := newBrowserPortHost(t, true)
+	host := newBrowserPortHost(t, true, true)
 	valid := host.openCall(t)
 
 	if recorder := host.do(t, http.MethodPost, browserPortPath, valid,
@@ -229,16 +359,46 @@ func TestBrowserPortEdgeBypassRefusesWrongFactors(t *testing.T) {
 		t.Fatalf("missing envelope: status %d: %s", recorder.Code, recorder.Body.String())
 	}
 
-	foreignAudience := host.openCall(t)
-	foreignAudience.Invocation = host.envelope(t, plugincontext.Audience{PluginID: "lens", Tool: "other-tool"})
-	if recorder := host.do(t, http.MethodPost, browserPortPath, foreignAudience,
+	foreignTool := host.openCall(t)
+	foreignTool.Invocation = host.envelope(t, plugincontext.Audience{PluginID: host.audience.PluginID, Tool: "other-tool"})
+	if recorder := host.do(t, http.MethodPost, browserPortPath, foreignTool,
 		host.wiring.secret, "127.0.0.1:54321", "127.0.0.1:13750"); recorder.Code != http.StatusUnauthorized {
-		t.Fatalf("foreign audience: status %d: %s", recorder.Code, recorder.Body.String())
+		t.Fatalf("foreign tool: status %d: %s", recorder.Code, recorder.Body.String())
+	}
+
+	foreignPlugin := host.openCall(t)
+	foreignPlugin.Invocation = host.envelope(t, plugincontext.Audience{PluginID: "other.sidecar", Tool: host.audience.Tool})
+	if recorder := host.do(t, http.MethodPost, browserPortPath, foreignPlugin,
+		host.wiring.secret, "127.0.0.1:54321", "127.0.0.1:13750"); recorder.Code != http.StatusUnauthorized {
+		t.Fatalf("foreign plugin: status %d: %s", recorder.Code, recorder.Body.String())
+	}
+}
+
+func TestBrowserPortEdgeBypassRefusesSessionAndBotKeys(t *testing.T) {
+	host := newBrowserPortHost(t, true, true)
+	for _, bearer := range []string{"keel_bot_abcdef", "keel_sess_abcdef"} {
+		recorder := host.do(t, http.MethodPost, browserPortPath, host.openCall(t),
+			bearer, "127.0.0.1:54321", "127.0.0.1:13750")
+		if recorder.Code != http.StatusUnauthorized {
+			t.Fatalf("%s: status %d: %s", bearer, recorder.Code, recorder.Body.String())
+		}
+		var failure struct {
+			V     int `json:"v"`
+			Error struct {
+				Code string `json:"code"`
+			} `json:"error"`
+		}
+		if err := json.Unmarshal(recorder.Body.Bytes(), &failure); err != nil {
+			t.Fatalf("%s: decode wire failure: %v", bearer, err)
+		}
+		if failure.V != browserport.WireVersion || failure.Error.Code != string(browserport.CodePolicyDenied) {
+			t.Fatalf("%s: reached the wrong auth path: %+v", bearer, failure)
+		}
 	}
 }
 
 func TestBrowserPortEdgeBypassRefusesNonLoopback(t *testing.T) {
-	host := newBrowserPortHost(t, true)
+	host := newBrowserPortHost(t, true, true)
 	call := host.openCall(t)
 
 	// A non-loopback transport peer is refused before the secret is read.
@@ -254,7 +414,7 @@ func TestBrowserPortEdgeBypassRefusesNonLoopback(t *testing.T) {
 }
 
 func TestBrowserPortEdgeBypassDoesNotCoverOtherRoutes(t *testing.T) {
-	host := newBrowserPortHost(t, true)
+	host := newBrowserPortHost(t, true, true)
 	call := host.openCall(t)
 
 	// machinePrincipal answers an unknown bearer before the mock can see it.
@@ -278,7 +438,7 @@ func TestBrowserPortEdgeBypassDoesNotCoverOtherRoutes(t *testing.T) {
 }
 
 func TestBrowserPortEdgeBypassDisabledWithoutWiring(t *testing.T) {
-	host := newBrowserPortHost(t, false)
+	host := newBrowserPortHost(t, false, true)
 	recorder := host.do(t, http.MethodPost, browserPortPath, host.openCall(t),
 		host.wiring.secret, "127.0.0.1:54321", "127.0.0.1:13750")
 	if recorder.Code != http.StatusUnauthorized {
@@ -290,30 +450,122 @@ func TestBrowserPortEdgeBypassDisabledWithoutWiring(t *testing.T) {
 }
 
 func TestBrowserPortWireHandlerOwnsItsContract(t *testing.T) {
-	host := newBrowserPortHost(t, true)
+	host := newBrowserPortHost(t, true, true)
 	call := host.openCall(t)
 	raw, err := json.Marshal(call)
 	if err != nil {
 		t.Fatalf("marshal call: %v", err)
 	}
-	send := func(method, path, remoteAddr string) *httptest.ResponseRecorder {
+	send := func(method, path, requestHost, remoteAddr string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(method, path, bytes.NewReader(raw))
-		req.Host = "127.0.0.1:13750"
+		req.Host = requestHost
 		req.RemoteAddr = remoteAddr
 		req.Header.Set("Authorization", "Bearer "+host.wiring.secret)
 		recorder := httptest.NewRecorder()
 		host.wiring.handler.ServeHTTP(recorder, req)
 		return recorder
 	}
-	// The handler keeps its own peer check even when mounted without the edge.
-	if recorder := send(http.MethodPost, browserPortPath, "198.51.100.7:4444"); recorder.Code != http.StatusForbidden {
+	// The handler keeps its own Host and peer checks even when mounted without
+	// the edge.
+	if recorder := send(http.MethodPost, browserPortPath, "127.0.0.1:13750", "198.51.100.7:4444"); recorder.Code != http.StatusForbidden {
 		t.Fatalf("handler non-loopback peer: status %d: %s", recorder.Code, recorder.Body.String())
 	}
-	if recorder := send(http.MethodGet, browserPortPath, "127.0.0.1:54321"); recorder.Code != http.StatusMethodNotAllowed {
+	if recorder := send(http.MethodPost, browserPortPath, "evil.example", "127.0.0.1:54321"); recorder.Code != http.StatusForbidden {
+		t.Fatalf("handler non-loopback Host: status %d: %s", recorder.Code, recorder.Body.String())
+	}
+	if recorder := send(http.MethodGet, browserPortPath, "127.0.0.1:13750", "127.0.0.1:54321"); recorder.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("handler non-POST: status %d: %s", recorder.Code, recorder.Body.String())
 	}
-	if recorder := send(http.MethodPost, "/v1/browser-port/v1/other", "127.0.0.1:54321"); recorder.Code != http.StatusNotFound {
+	if recorder := send(http.MethodPost, "/v1/browser-port/v1/other", "127.0.0.1:13750", "127.0.0.1:54321"); recorder.Code != http.StatusNotFound {
 		t.Fatalf("handler foreign path: status %d: %s", recorder.Code, recorder.Body.String())
+	}
+}
+
+func TestBrowserPortEnvelopeIsSingleUseAcrossCallbackAndWire(t *testing.T) {
+	registry := plugincontext.NewKeyRegistry([]string{"browser.use"})
+	signer, err := plugincontext.NewSigner(plugincontext.SignerOptions{
+		Secret:   []byte(browserPortTestEnvelopeSecret),
+		Registry: registry,
+		TTL:      time.Minute,
+	})
+	if err != nil {
+		t.Fatalf("signer: %v", err)
+	}
+	verifier, err := plugincontext.NewVerifier(plugincontext.VerifierOptions{
+		Secret:   []byte(browserPortTestEnvelopeSecret),
+		Registry: registry,
+		Replay:   signer.Replay(),
+	})
+	if err != nil {
+		t.Fatalf("verifier: %v", err)
+	}
+	audience := browserPortTestAudience(t)
+	wiring, err := newBrowserPortWiring(verifier, browserport.NewMock(browserport.DefaultMockConfig()), audience)
+	if err != nil {
+		t.Fatalf("browser port wiring: %v", err)
+	}
+	callback, err := startPluginContextCallback(signer, []byte(browserPortTestEnvelopeSecret), registry, uuid.New(), &callbackAuditLog{}, discardLogger())
+	if err != nil {
+		t.Fatalf("callback: %v", err)
+	}
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		callback.Close(ctx)
+	})
+	host := &browserPortHost{handler: wiring.handler, wiring: wiring, signer: signer, audience: audience}
+	sign := func() plugincontext.Envelope {
+		envelope, err := signer.Sign(context.Background(), plugincontext.Principal{
+			TenantID: "tenant-a", BotID: "bot-1", AccountID: "account-1",
+			SessionID: "session-1", ToolCallID: "tool-call-1",
+			Permissions: []string{"browser.use"},
+		}, audience)
+		if err != nil {
+			t.Fatalf("sign: %v", err)
+		}
+		return envelope
+	}
+	callbackVerify := func(envelope plugincontext.Envelope) *httptest.ResponseRecorder {
+		token, err := plugincontext.Token(envelope)
+		if err != nil {
+			t.Fatalf("token: %v", err)
+		}
+		body, err := json.Marshal(map[string]any{
+			"token": token, "pluginId": audience.PluginID, "tool": audience.Tool,
+		})
+		if err != nil {
+			t.Fatalf("marshal callback body: %v", err)
+		}
+		req := httptest.NewRequest(http.MethodPost, callback.URL(), bytes.NewReader(body))
+		req.RemoteAddr = "127.0.0.1:54321"
+		req.Header.Set("Authorization", "Bearer "+callback.Secret())
+		recorder := httptest.NewRecorder()
+		callback.server.Handler.ServeHTTP(recorder, req)
+		return recorder
+	}
+
+	// callback consumes first: the wire must reject the same envelope.
+	first := sign()
+	if recorder := callbackVerify(first); recorder.Code != http.StatusOK {
+		t.Fatalf("callback first: status %d: %s", recorder.Code, recorder.Body.String())
+	}
+	firstCall := host.openCall(t)
+	firstCall.Invocation = invocationForEnvelope(t, first)
+	if recorder := host.do(t, http.MethodPost, browserPortPath, firstCall,
+		host.wiring.secret, "127.0.0.1:54321", "127.0.0.1:13750"); recorder.Code != http.StatusUnauthorized {
+		t.Fatalf("wire after callback: status %d: %s", recorder.Code, recorder.Body.String())
+	}
+
+	// wire consumes first: the callback must reject the same envelope.
+	second := sign()
+	secondCall := host.openCall(t)
+	secondCall.Invocation = invocationForEnvelope(t, second)
+	if recorder := host.do(t, http.MethodPost, browserPortPath, secondCall,
+		host.wiring.secret, "127.0.0.1:54321", "127.0.0.1:13750"); recorder.Code != http.StatusOK {
+		t.Fatalf("wire first: status %d: %s", recorder.Code, recorder.Body.String())
+	}
+	if recorder := callbackVerify(second); recorder.Code != http.StatusConflict {
+		t.Fatalf("callback after wire: status %d: %s", recorder.Code, recorder.Body.String())
 	}
 }
 
@@ -326,15 +578,16 @@ func TestBrowserPortSecretIsPerProcess(t *testing.T) {
 	if err != nil {
 		t.Fatalf("verifier: %v", err)
 	}
-	first, err := newMockBrowserPortWiring(verifier)
+	first, err := newBrowserPortWiringForServe(true, verifier, browserPortTestAudience(t))
 	if err != nil {
 		t.Fatalf("first wiring: %v", err)
 	}
-	second, err := newMockBrowserPortWiring(verifier)
+	second, err := newBrowserPortWiringForServe(true, verifier, browserPortTestAudience(t))
 	if err != nil {
 		t.Fatalf("second wiring: %v", err)
 	}
 	if first.secret == "" || first.secret == second.secret {
-		t.Fatalf("per-process secrets must be non-empty and distinct (first=%q second=%q)", first.secret, second.secret)
+		t.Fatalf("per-process secrets must be non-empty and distinct (firstLen=%d secondLen=%d equal=%v)",
+			len(first.secret), len(second.secret), first.secret == second.secret)
 	}
 }

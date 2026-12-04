@@ -246,8 +246,8 @@ func (a *authController) serve(w http.ResponseWriter, r *http.Request, next http
 		next.ServeHTTP(w, r)
 		return
 	}
-	// The BrowserPort wire is the second pre-session exception, in the same
-	// shape as the board bridge: the handler owns the per-process secret and the
+	// The BrowserPort wire is another pre-session exception, in the same shape
+	// as the board bridge: the handler owns the per-process secret and the
 	// signed invocation envelope. The edge adds a Host+peer loopback check so a
 	// DNS-rebinding or proxied request never reaches that handler; it never
 	// resolves a session, bot key or CSRF token for this route.
