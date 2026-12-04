@@ -887,8 +887,10 @@ func TestSQLiteUnsupportedFailsClosed(t *testing.T) {
 	if found, err := st.ArchiveSession(ctx, tenant, session); err != nil || !found {
 		t.Fatalf("ArchiveSession = %v err=%v, want true", found, err)
 	}
-	if _, err := st.ListTenants(ctx); !errors.Is(err, ErrUnsupported) {
-		t.Fatalf("ListTenants = %v, want ErrUnsupported", err)
+	// Tenant listing is implemented on the control file now.
+	if tenants, err := st.ListTenants(ctx); err != nil || len(tenants) != 1 ||
+		tenants[0].TenantID != tenant || tenants[0].Name != "sqlite-test" {
+		t.Fatalf("ListTenants = %+v err=%v, want the provisioned tenant", tenants, err)
 	}
 	if _, err := st.PruneCheckpoints(ctx, tenant, session, 1, time.Hour); !errors.Is(err, ErrUnsupported) {
 		t.Fatalf("PruneCheckpoints = %v, want ErrUnsupported", err)

@@ -60,9 +60,9 @@ the legacy topology flags and env (`--dsn`, `--tenant`, `--auth`, `--addr`,
 | `KEEL_RUNTIME_ID` | runtime identity written into claims/audit (handoff) | hostname-pid |
 
 (Operational flags and env are in `cmd/keel/main.go`; the layered document is
-loaded and validated by `internal/deploymentconfig`. `keel admin` still reads
-`KEEL_DSN`/`KEEL_SERVE_TENANT` because it is an operator command, not a serve
-topology source.)
+loaded and validated by `internal/deploymentconfig`. `keel admin` reads
+`KEEL_DSN`/`KEEL_SERVE_TENANT` by default, or `--project <dir>` to reuse the
+layered document and its `[storage]` backend — SQLite or PostgreSQL.)
 
 `keel` (thin) and `keel-full` are the PostgreSQL variants: thin downloads the
 runtime on first use, full embeds it. `keel-lite` selects SQLite with

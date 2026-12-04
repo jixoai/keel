@@ -322,6 +322,49 @@ func (b *sqliteBackend) getTenant(ctx context.Context, tenantID uuid.UUID) (Tena
 	}, true, nil
 }
 
+func (b *sqliteBackend) listTenants(ctx context.Context) ([]TenantRecord, error) {
+	rows, err := b.control.Query(ctx,
+		`SELECT tenant_id, name, quota_streams, quota_bytes_per_sec, quota_storage_bytes, created_at
+		 FROM tenants ORDER BY created_at, tenant_id`)
+	if err != nil {
+		return nil, fmt.Errorf("store: list tenants: %w", err)
+	}
+	defer rows.Close()
+	out := make([]TenantRecord, 0, 16)
+	for rows.Next() {
+		var (
+			rawID     string
+			name      string
+			streams   int64
+			bytesPerS int64
+			storageB  int64
+			createdAt int64
+		)
+		if err := rows.Scan(&rawID, &name, &streams, &bytesPerS, &storageB, &createdAt); err != nil {
+			return nil, fmt.Errorf("store: scan tenant: %w", err)
+		}
+		parsed, err := uuid.Parse(rawID)
+		if err != nil {
+			return nil, fmt.Errorf("store: scan tenant: %w", err)
+		}
+		out = append(out, TenantRecord{
+			TenantID: parsed,
+			Name:     name,
+			Quota: TenantQuota{
+				TenantID:     parsed,
+				Streams:      int(streams),
+				BytesPerSec:  bytesPerS,
+				StorageBytes: storageB,
+			},
+			CreatedAt: microTime(createdAt),
+		})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("store: list tenants: %w", err)
+	}
+	return out, nil
+}
+
 func (b *sqliteBackend) tenantExists(ctx context.Context, tenantID uuid.UUID) (bool, error) {
 	var exists int64
 	if err := b.control.QueryRow(ctx,

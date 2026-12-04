@@ -32,6 +32,7 @@ type sqliteSubset interface {
 
 	createTenantReport(context.Context, uuid.UUID, string) (bool, error)
 	getTenant(context.Context, uuid.UUID) (TenantRecord, bool, error)
+	listTenants(context.Context) ([]TenantRecord, error)
 	tenantExists(context.Context, uuid.UUID) (bool, error)
 	upsertPlugin(context.Context, PluginRecord) error
 	getPlugin(context.Context, uuid.UUID, string) (PluginRecord, bool, error)

@@ -118,8 +118,9 @@ Usage:
   keel doctor [flags]    Diagnose configuration and build artifacts
   keel version           Print version and build information
 
-Deployment config (serve, daemon):
-  --project <root>         project directory containing keel.toml (serve; default .)
+Deployment config (serve, daemon, admin):
+  --project <root>         project directory containing keel.toml (serve: default .;
+                           admin: empty uses KEEL_DSN)
   --config <path>          global config (default $KEEL_HOME/config.toml or ~/.keel/config.toml)
   The effective document is global < <root>/keel.toml < <root>/keel.local.toml.
   Listener, auth, tenant, storage, assembly, MCP and module topology come only

@@ -344,8 +344,9 @@ migration if another change claims the same version.
 - The default PostgreSQL artifact does not link modernc.org/sqlite; this keeps the
   existing 4 MiB binary-size gate green. The lite artifact is built with
   `-tags 'sqlite keel_board_sqlite'` (see the release workflow).
-- `cmd/runtime` and `keel admin` remain PostgreSQL-only; `keel serve --project`
-  serves the lite graph on SQLite.
+- `cmd/runtime` remains PostgreSQL-only. `keel serve --project` serves the lite
+  graph on SQLite, and `keel admin ... --project <dir>` opens the same project's
+  SQLite control/tenant files (bootstrap, reset, tenant and quota commands).
 
 ## Runs, queue and leases
 
@@ -738,8 +739,9 @@ Unsupported, typed `storage.ErrUnsupported`: checkpoint and checkpoint-request
 pruning, every compaction-task method, and placement admission/promotion (the
 placement package owns groups, slots and promotion; the kernel wake only honors
 an existing `group_id`). This is a kernel-seam boundary, not a lite-serve claim:
-`keel serve --project` supports SQLite, while `cmd/runtime` and `keel admin`
-remain PostgreSQL-only.
+`keel serve --project` supports SQLite, and `keel admin --project` reuses the
+same storage selection for operator commands; `cmd/runtime` remains
+PostgreSQL-only.
 
 Tests in `internal/kernel/sqlite_test.go`, `sqlite_leases_test.go`,
 `sqlite_edge_wake_test.go`, `sqlite_pins_test.go` and
@@ -898,9 +900,11 @@ return `ErrUnsupported`; none runs PostgreSQL SQL against SQLite. The trigger
 catch-up cursor is an `accepted-capability`, not a request-time 501: triggers
 still fire, the API reports `triggers.catchup=false`, and startup logs the
 missing cursor. The lite product graph (`keel serve --project`, SQLite storage)
-is supported. `cmd/runtime` and `keel admin` remain PostgreSQL-only: they call
-`Store.RequirePostgres` after open and refuse SQLite with a typed
-`store.ErrUnsupported` at startup (not a request-time 500).
+is supported, and `keel admin ... --project` opens the same SQLite files for
+bootstrap/reset/tenant/quota. `cmd/runtime` remains PostgreSQL-only: it calls
+`Store.RequirePostgres` after open and refuses SQLite with a typed
+`store.ErrUnsupported` at startup (not a request-time 500). The legacy
+`keel admin` path without `--project` also keeps that PostgreSQL-only stance.
 
 The decision table above is authoritative: a surface not listed there is
 `ErrUnsupported` by default, and the conformance test fails if a listed status
