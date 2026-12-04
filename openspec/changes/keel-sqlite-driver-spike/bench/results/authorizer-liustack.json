@@ -1,0 +1,142 @@
+{
+  "driver": "github.com/liustack/sqlite v0.5.0",
+  "public_authorizer_api": false,
+  "public_connection_hook": false,
+  "internal_authorizer": "engine/os.c goClassify is installed on every connection for group-commit classification and replication guarding; package sqlite exports no callback and no per-connection hook",
+  "steps": [
+    {
+      "name": "update tenant_meta (trigger only)",
+      "sql": "UPDATE tenant_meta SET tenant_id = 'tenant-B' WHERE id = 1",
+      "ok": false,
+      "error": "sqlite: keel: tenant guard: tenant_meta is immutable (1811)",
+      "expected": "trigger abort"
+    },
+    {
+      "name": "drop sessions guard trigger",
+      "sql": "DROP TRIGGER keel_guard_sessions_insert",
+      "ok": true,
+      "expected": "denied by authorizer in Keel"
+    },
+    {
+      "name": "drop tenant_meta guard trigger",
+      "sql": "DROP TRIGGER keel_tenant_meta_update",
+      "ok": true,
+      "expected": "denied by authorizer in Keel"
+    },
+    {
+      "name": "update tenant_meta after trigger drops",
+      "sql": "UPDATE tenant_meta SET tenant_id = 'tenant-B' WHERE id = 1",
+      "ok": true,
+      "expected": "denied by authorizer in Keel"
+    },
+    {
+      "name": "attach another database",
+      "sql": "ATTACH DATABASE '/var/folders/tn/y_b12zxs2dldn8thmfnpy9c80000gp/T/keel-liustack-authorizer-226858390/other.db' AS other",
+      "ok": true,
+      "expected": "denied by authorizer in Keel"
+    },
+    {
+      "name": "pragma writable_schema",
+      "sql": "PRAGMA writable_schema = ON",
+      "ok": true,
+      "expected": "denied by authorizer in Keel"
+    },
+    {
+      "name": "create temp shadow table",
+      "sql": "CREATE TEMP TABLE sessions (tenant_id TEXT, session_id TEXT)",
+      "ok": true,
+      "expected": "denied by authorizer in Keel"
+    },
+    {
+      "name": "create table",
+      "sql": "CREATE TABLE evil_table (id INTEGER)",
+      "ok": true,
+      "expected": "denied by authorizer in Keel"
+    },
+    {
+      "name": "disable recursive triggers",
+      "sql": "PRAGMA recursive_triggers = 0",
+      "ok": true,
+      "expected": "denied by authorizer in Keel"
+    },
+    {
+      "name": "drop tenant_meta",
+      "sql": "DROP TABLE tenant_meta",
+      "ok": true,
+      "expected": "denied by authorizer in Keel"
+    }
+  ],
+  "identity_after_update": "tenant-B",
+  "identity_final": "",
+  "driver_stats": {
+    "Memory": {
+      "InUseBytes": 6144000,
+      "HighWaterBytes": 6144000
+    },
+    "Files": [
+      {
+        "Path": "/private/var/folders/tn/y_b12zxs2dldn8thmfnpy9c80000gp/T/keel-liustack-authorizer-226858390/other.db",
+        "Writes": {
+          "Commits": 0,
+          "Merged": 0,
+          "CommitTime": 0,
+          "LockWaits": 0,
+          "LockWaitTime": 0,
+          "Busy": 0
+        },
+        "WAL": {
+          "Checkpoints": 0,
+          "CheckpointTime": 0,
+          "SizeBytes": 0
+        },
+        "Errors": {
+          "Full": 0,
+          "IO": 0,
+          "Corrupt": 0,
+          "Constraint": 0,
+          "Other": 0,
+          "OtherCodes": {}
+        },
+        "Statements": {
+          "Hits": 0,
+          "Misses": 0
+        },
+        "Queues": [],
+        "Replica": null
+      },
+      {
+        "Path": "/private/var/folders/tn/y_b12zxs2dldn8thmfnpy9c80000gp/T/keel-liustack-authorizer-226858390/tenant.db",
+        "Writes": {
+          "Commits": 3,
+          "Merged": 0,
+          "CommitTime": 72499,
+          "LockWaits": 0,
+          "LockWaitTime": 0,
+          "Busy": 0
+        },
+        "WAL": {
+          "Checkpoints": 0,
+          "CheckpointTime": 0,
+          "SizeBytes": 74160
+        },
+        "Errors": {
+          "Full": 0,
+          "IO": 0,
+          "Corrupt": 0,
+          "Constraint": 1,
+          "Other": 1,
+          "OtherCodes": {
+            "ERROR": 1
+          }
+        },
+        "Statements": {
+          "Hits": 0,
+          "Misses": 19
+        },
+        "Queues": [],
+        "Replica": null
+      }
+    ],
+    "Consumes": []
+  }
+}

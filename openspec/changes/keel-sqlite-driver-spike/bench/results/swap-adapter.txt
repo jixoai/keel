@@ -1,0 +1,11 @@
+# adapter tests against liustack shim
+# 2026-12-04T12:12:32Z go version go1.27.4 darwin/arm64
+--- FAIL: TestTenantSchemaUpgradesFromV9ToV10 (0.26s)
+    schema_v10_test.go:286: run placement after reopen = { false}/0/{0 false}, want 00000000-0000-0000-0000-0000000000a1/4096/2
+--- FAIL: TestClassify (0.01s)
+    sqliteadapter_test.go:389: duplicate primary key = sqlite: UNIQUE constraint failed: tenants.tenant_id (1555), want ErrConflict
+--- FAIL: TestTenantGuardTenantMetaIsImmutable (0.10s)
+    tenant_guard_test.go:284: update tenant_meta = sqlite: keel: tenant guard: tenant_meta is immutable (1811), want a SQLite authorizer denial
+FAIL
+FAIL	github.com/jixoai/keel/internal/store/sqliteadapter	8.634s
+FAIL

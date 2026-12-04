@@ -1,0 +1,40 @@
+{
+  "driver": "modernc.org/sqlite v1.63.0",
+  "mode": "autocommit",
+  "workers": 64,
+  "inserts_per_worker": 2000,
+  "batch": 1,
+  "total_insert_attempts": 128000,
+  "duration_ms": 10107.368,
+  "throughput_inserts_per_sec": 12664.028647000014,
+  "throughput_transactions_per_sec": 12664.028647000014,
+  "successes": 128000,
+  "failures": 0,
+  "busy_errors": 0,
+  "locked_errors": 0,
+  "latency": {
+    "count": 128000,
+    "mean_us": 3971.2591640625,
+    "p50_us": 49,
+    "p95_us": 193,
+    "p99_us": 33578,
+    "max_us": 4373403
+  },
+  "memory": {
+    "rss_before_bytes": 39993344,
+    "rss_after_bytes": 45907968,
+    "rss_peak_bytes": 45907968,
+    "go_heap_before_bytes": 1828976,
+    "go_heap_after_bytes": 723224,
+    "go_sys_after_bytes": 27019528
+  },
+  "db_path": "/var/folders/tn/y_b12zxs2dldn8thmfnpy9c80000gp/T/keel-sqlite-bench-449048754/bench.db",
+  "db_bytes": 45281280,
+  "wal_bytes": 5207712,
+  "driver_stats": {
+    "note": "modernc exposes no exported SQLite heap gauge; process RSS and Go heap cover it"
+  },
+  "started_at": "2026-12-04T12:18:23Z",
+  "go_version": "go1.27.4",
+  "platform": "darwin/arm64"
+}
