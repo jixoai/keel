@@ -53,11 +53,11 @@
 - [x] 5.1 `cd web && nsh check`; run `nsh test --target tui` for the new
       fixtures and the existing conversation/realtime tests.
 - [x] 5.2 `openspec validate keel-chat-markdown-streaming --strict`.
-- [ ] 5.3 Commit with 🤖, push `feat/chat-markdown-streaming`, open a PR
+- [x] 5.3 Commit with 🤖, push `feat/chat-markdown-streaming`, open a PR
       referencing issue #26, and comment the issue with what landed, evidence,
       remaining components and any Owner decision. Keep the PR open for
       independent review (no Codex).
-- [ ] 5.4 Owner request: upgrade nsh 0.8.0 → 0.8.1 (`nsh update`), bump
+- [x] 5.4 Owner request: upgrade nsh 0.8.0 → 0.8.1 (`nsh update`), bump
       `nsh-extra` in `web/nsh.lock`, update `web/README.md`, and re-run
       `nsh check`, the new fixtures, the conversation/realtime/App TUI tests
       and the web target on 0.8.1.
