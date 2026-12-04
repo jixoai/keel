@@ -44,6 +44,7 @@ import (
 	"path"
 	"strings"
 	"sync"
+	"time"
 
 	"golang.org/x/time/rate"
 
@@ -194,6 +195,10 @@ type Registry struct {
 type limiterEntry struct {
 	bucket   *rate.Limiter
 	inflight chan struct{}
+	// upgrades is the WebSocket sub-gate: an upgraded connection lives until the
+	// peer closes it, so it must not be able to occupy the whole in-flight budget
+	// and starve ordinary API calls (review P1-4).
+	upgrades chan struct{}
 	// deploymentSecrets are the platform's own credentials (KEEL_ADMIN_KEY,
 	// KEEL_BOOTSTRAP_TOKEN): forwarded requests never carry them.
 	deploymentSecrets []string
@@ -248,6 +253,7 @@ func (r *Registry) Allocate(pluginID string, decl *pluginpkg.NetworkBridgeDecl, 
 	r.limiters[pluginID] = &limiterEntry{
 		bucket:            rate.NewLimiter(rate.Limit(DefaultRPS), DefaultBurst),
 		inflight:          make(chan struct{}, DefaultConcurrent),
+		upgrades:          make(chan struct{}, DefaultConcurrent/4),
 		deploymentSecrets: r.secrets,
 	}
 	r.mu.Unlock()
@@ -363,11 +369,25 @@ func (r *Registry) RegistryHandler() http.Handler {
 		}
 		surface, ok := r.Lookup(id)
 		if !ok {
-			writeGatewayError(w, http.StatusNotFound, "E_NO_BRIDGE", "the plugin has no network bridge (unknown, not enabled or disabled)", nil)
+			// Same wording as an out-of-prefix refusal: a probing client must not
+			// learn whether a plugin exists but declared another surface (P2-1).
+			writeGatewayError(w, http.StatusNotFound, "E_NO_BRIDGE", pathRefusalMessage(), nil)
 			return
 		}
 		r.limiterFor(id).serve(w, req, surface, "/"+sub)
 	})
+}
+
+// newLimiter builds one plugin's budget. Callers pass the deployment secrets so a
+// limiter created lazily (ProxyFor, a surface registered before the registry knew
+// the plugin) strips the same values as every other surface.
+func newLimiter(deploymentSecrets []string) *limiterEntry {
+	return &limiterEntry{
+		bucket:            rate.NewLimiter(rate.Limit(DefaultRPS), DefaultBurst),
+		inflight:          make(chan struct{}, DefaultConcurrent),
+		upgrades:          make(chan struct{}, DefaultConcurrent/4),
+		deploymentSecrets: deploymentSecrets,
+	}
 }
 
 // limiterFor returns the current per-plugin budget, creating a default one for a
@@ -380,6 +400,7 @@ func (r *Registry) limiterFor(pluginID string) *limiterEntry {
 		entry = &limiterEntry{
 			bucket:            rate.NewLimiter(rate.Limit(DefaultRPS), DefaultBurst),
 			inflight:          make(chan struct{}, DefaultConcurrent),
+			upgrades:          make(chan struct{}, DefaultConcurrent/4),
 			deploymentSecrets: r.secrets,
 		}
 		r.limiters[pluginID] = entry
@@ -393,12 +414,22 @@ func (l *limiterEntry) serve(w http.ResponseWriter, req *http.Request, surface S
 	decl := surface.Decl
 	if !pathAllowed(decl.Prefixes, subPath) {
 		writeGatewayError(w, http.StatusNotFound, "E_NO_BRIDGE",
-			fmt.Sprintf("path %q is outside the plugin's declared bridge prefixes", subPath), nil)
+			pathRefusalMessage(), nil)
 		return
 	}
 	cleanSub, err := CleanPath(subPath)
 	if err != nil {
 		writeGatewayError(w, http.StatusBadRequest, "E_BAD_PATH", err.Error(), nil)
+		return
+	}
+	upgradeType := requestUpgradeType(req)
+	// An Upgrade is an HTTP GET (RFC 9110 §13.1.3): a POST/PUT/DELETE carrying
+	// Upgrade/Connection must not become a second, unaudited transport. This also
+	// closes the "any Upgrade token" tunnel: the stdlib ReverseProxy bridges 101
+	// for every token (h2c, ...), so only the declared websocket token passes.
+	if upgradeType != "" && (upgradeType != "websocket" || !decl.WebSocket || req.Method != http.MethodGet) {
+		writeGatewayError(w, http.StatusForbidden, "E_NO_BRIDGE",
+			upgradeRefusalMessage(upgradeType, decl.WebSocket), nil)
 		return
 	}
 	if !decl.Methods[req.Method] {
@@ -408,13 +439,11 @@ func (l *limiterEntry) serve(w http.ResponseWriter, req *http.Request, surface S
 			fmt.Sprintf("method %s is not declared by the plugin", req.Method), map[string]any{"allow": allow})
 		return
 	}
-	isUpgrade := isWebSocketUpgrade(req)
-	if isUpgrade && !decl.WebSocket {
-		writeGatewayError(w, http.StatusForbidden, "E_NO_BRIDGE",
-			"the plugin did not declare WebSocket upgrades", nil)
-		return
-	}
-	if !isUpgrade && !l.bucket.Allow() {
+	// Every request pays the same budget, upgrades included: a handshake is one
+	// token and one in-flight slot, not a bypass. Upgrades additionally take the
+	// smaller sub-gate, because an upgraded connection stays open and must not be
+	// able to occupy the whole ordinary budget (review P0-1/P1-4).
+	if !l.bucket.Allow() {
 		w.Header().Set("Retry-After", "1")
 		writeGatewayError(w, http.StatusTooManyRequests, "E_RATE_LIMITED",
 			"the plugin's bridge budget is exhausted; retry shortly", nil)
@@ -428,19 +457,53 @@ func (l *limiterEntry) serve(w http.ResponseWriter, req *http.Request, surface S
 			"the plugin bridge has too many in-flight requests", nil)
 		return
 	}
-	if req.Body != nil && !isUpgrade {
+	if upgradeType != "" {
+		select {
+		case l.upgrades <- struct{}{}:
+			defer func() { <-l.upgrades }()
+		default:
+			writeGatewayError(w, http.StatusServiceUnavailable, "E_BUSY",
+				"the plugin bridge has too many open upgrades", nil)
+			return
+		}
+	}
+	if req.Body != nil {
+		// The body ceiling applies to every method, upgrade or not.
 		req.Body = http.MaxBytesReader(w, req.Body, decl.MaxBodyBytes)
 	}
 	proxy := newProxy(surface, cleanSub, decl.MaxBodyBytes, l.deploymentSecrets)
 	proxy.ServeHTTP(w, req)
 }
 
-// isWebSocketUpgrade reports whether the request asks for a WebSocket upgrade.
-func isWebSocketUpgrade(req *http.Request) bool {
-	if !strings.EqualFold(req.Header.Get("Upgrade"), "websocket") {
-		return false
+// requestUpgradeType returns the Upgrade token a request asks for ("" when it
+// asks for none). The token must also be named by Connection: upgrade, which is
+// what the stdlib ReverseProxy requires before it bridges a 101.
+func requestUpgradeType(req *http.Request) string {
+	token := strings.TrimSpace(req.Header.Get("Upgrade"))
+	if token == "" || !headerContainsToken(req.Header.Get("Connection"), "upgrade") {
+		return ""
 	}
-	return headerContainsToken(req.Header.Get("Connection"), "upgrade")
+	return token
+}
+
+// pathRefusalMessage keeps one constant wording for "outside the declared
+// surface" and "no bridge at all": a probing client must not learn whether a
+// plugin exists but declared another prefix (review P2-1). The path is deliberately
+// not echoed — the client already knows what it asked for.
+func pathRefusalMessage() string {
+	return "no plugin bridge answers this path (unknown plugin, not enabled, or outside its declared prefixes)"
+}
+
+// upgradeRefusalMessage words an upgrade refusal without echoing a token the
+// platform does not accept.
+func upgradeRefusalMessage(upgradeType string, declared bool) string {
+	if upgradeType != "websocket" {
+		return fmt.Sprintf("upgrade token %q is not a declared WebSocket upgrade", upgradeType)
+	}
+	if !declared {
+		return "the plugin did not declare WebSocket upgrades"
+	}
+	return "a WebSocket upgrade must be a GET"
 }
 
 // headerContainsToken reports whether a comma-separated header contains token
@@ -493,16 +556,32 @@ var droppedHeaders = []string{
 	"X-Account-ID",
 	"X-API-Key",
 	"X-Keel-CSRF",
+	// The browser-subresource ticket, header and query forms (review P1-1).
+	"X-Keel-Ticket",
 }
 
-// keelCredentialPrefixes mark Authorization values that are Keel's own
-// credentials; a plugin must never receive one. Any other Authorization value
-// (the plugin's capability token) is forwarded verbatim.
-var keelCredentialPrefixes = []string{
-	"Bearer keel_bot_", "Bearer keel_svc_", "Bearer keel_tenant_", "Bearer keel_admin_",
-	"Bearer keel_setup_",
-	"keel_bot_", "keel_svc_", "keel_tenant_", "keel_admin_", "keel_setup_",
+// keelCredentialPrefix is the one prefix every Keel credential carries
+// (keel_bot_/keel_svc_/keel_sess_/keel_wvt_/keel_setup_/...). Authorization is
+// forwarded only when it is a Bearer token that does not carry it: a deny-by-
+// default allowlist means a new Keel credential scheme can never leak by
+// omission (review P1-1).
+const keelCredentialPrefix = "keel_"
+
+// droppedResponseHeaders are response headers a plugin may not set on the
+// platform origin: they change what the browser will let that origin do, and the
+// origin belongs to the platform (review P1-2).
+var droppedResponseHeaders = []string{
+	"Service-Worker-Allowed",
+	"Clear-Site-Data",
+	"Content-Security-Policy",
+	"Content-Security-Policy-Report-Only",
+	"Strict-Transport-Security",
 }
+
+// droppedQueryParams are query parameters removed before forwarding: the
+// browser-subresource ticket is a Keel credential shape and must not reach a
+// plugin process (review P1-1).
+var droppedQueryParams = []string{"ticket"}
 
 // deploymentCredentialValues are the deployment's own secrets that carry no
 // recognisable prefix: the operator key (KEEL_ADMIN_KEY) and the one-time
@@ -520,28 +599,79 @@ func deploymentCredentialValues() []string {
 	return values
 }
 
-// isKeelCredential reports whether an Authorization value is one of Keel's own
-// credentials rather than a plugin capability token.
-func isKeelCredential(value string, extra []string) bool {
+// forwardableAuthorization returns the Authorization value to forward ("" means
+// drop it). Only "Bearer <token>" where the token is not a Keel credential and
+// not a deployment secret travels; anything else (Basic, a bare keel_ token, a
+// session/ticket bearer, the operator key) is platform material the plugin has
+// no business holding.
+func forwardableAuthorization(value string, deploymentSecrets []string) string {
 	trimmed := strings.TrimSpace(value)
-	for _, prefix := range keelCredentialPrefixes {
-		if strings.HasPrefix(trimmed, prefix) {
-			return true
+	if trimmed == "" {
+		return ""
+	}
+	scheme, token, ok := strings.Cut(trimmed, " ")
+	if !ok || !strings.EqualFold(scheme, "bearer") {
+		return ""
+	}
+	token = strings.TrimSpace(token)
+	if token == "" || strings.HasPrefix(token, keelCredentialPrefix) {
+		return ""
+	}
+	for _, secret := range deploymentSecrets {
+		if token == secret {
+			return ""
 		}
 	}
-	bearer := strings.TrimSpace(strings.TrimPrefix(trimmed, "Bearer "))
-	for _, secret := range extra {
-		if bearer == secret || trimmed == secret {
-			return true
-		}
-	}
-	return false
+	return "Bearer " + token
 }
+
+// stripQueryParams removes the platform's own query parameters from a raw query
+// (review P1-1). Everything else, including its encoding, is preserved verbatim.
+func stripQueryParams(rawQuery string) string {
+	if rawQuery == "" {
+		return ""
+	}
+	parts := strings.Split(rawQuery, "&")
+	kept := parts[:0]
+	for _, part := range parts {
+		name, _, _ := strings.Cut(part, "=")
+		// Compare the decoded name but keep the original segment text: a client
+		// could percent-encode the parameter name, and the plugin would decode it
+		// on arrival (review P1-1).
+		if decoded, err := url.QueryUnescape(name); err == nil {
+			name = decoded
+		}
+		drop := false
+		for _, dropped := range droppedQueryParams {
+			if name == dropped {
+				drop = true
+				break
+			}
+		}
+		if !drop {
+			kept = append(kept, part)
+		}
+	}
+	return strings.Join(kept, "&")
+}
+
+// upstreamTransport is the bridge's own transport: no environment proxy can
+// re-route a loopback target (the target is a literal 127.0.0.1), and a slow
+// plugin cannot hold a forwarded request forever before it answers (review P2-5).
+// A WebSocket upgrade is exempt after the 101: the streaming phase is unbounded
+// by design.
+var upstreamTransport = func() *http.Transport {
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.Proxy = nil
+	transport.ResponseHeaderTimeout = 30 * time.Second
+	return transport
+}()
 
 // newProxy builds the reverse proxy for one surface and one cleaned sub path.
 func newProxy(surface Surface, cleanSub string, maxBody int64, deploymentSecrets []string) *httputil.ReverseProxy {
 	target := &url.URL{Scheme: "http", Host: loopbackHostPort(surface.Port)}
 	proxy := &httputil.ReverseProxy{
+		Transport: upstreamTransport,
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			// The upstream target is always loopback and the Host header names it:
 			// a plugin's own DNS-rebinding guard (the BU bridge's 421 path) accepts
@@ -552,13 +682,18 @@ func newProxy(surface Surface, cleanSub string, maxBody int64, deploymentSecrets
 			pr.Out.Host = target.Host
 			pr.Out.URL.Path = "/" + cleanSub
 			pr.Out.URL.RawPath = ""
-			pr.Out.URL.RawQuery = pr.In.URL.RawQuery
+			pr.Out.URL.RawQuery = stripQueryParams(pr.In.URL.RawQuery)
 			originalHost := pr.In.Host
 			for _, name := range droppedHeaders {
 				pr.Out.Header.Del(name)
 			}
-			if authorization := pr.Out.Header.Get("Authorization"); authorization != "" && isKeelCredential(authorization, deploymentSecrets) {
-				pr.Out.Header.Del("Authorization")
+			// Deny-by-default: only a plugin's own Bearer token travels (review P1-1).
+			if authorization, present := pr.Out.Header["Authorization"]; present {
+				if forwarded := forwardableAuthorization(strings.Join(authorization, ","), deploymentSecrets); forwarded != "" {
+					pr.Out.Header.Set("Authorization", forwarded)
+				} else {
+					pr.Out.Header.Del("Authorization")
+				}
 			}
 			// X-Forwarded-* are set from facts, never copied from the client.
 			pr.Out.Header.Set("X-Forwarded-Host", originalHost)
@@ -577,6 +712,14 @@ func newProxy(surface Surface, cleanSub string, maxBody int64, deploymentSecrets
 			// could shadow the session cookie), and every forwarded body is
 			// opaque to the browser's sniffing heuristics.
 			response.Header.Del("Set-Cookie")
+			// A plugin must not be able to widen its own browser privileges on the
+			// platform origin: Service-Worker-Allowed would let a /plugin/ script
+			// register a whole-origin service worker (which could then see /v1
+			// traffic), and the state/CSP headers are the platform's to set on this
+			// origin, not the plugin's (review P1-2).
+			for _, name := range droppedResponseHeaders {
+				response.Header.Del(name)
+			}
 			if response.Header.Get("X-Content-Type-Options") == "" {
 				response.Header.Set("X-Content-Type-Options", "nosniff")
 			}
@@ -647,11 +790,7 @@ func writeGatewayError(w http.ResponseWriter, status int, code, message string, 
 // as RegistryHandler.
 func ProxyFor(surface Surface) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		limiter := &limiterEntry{
-			bucket:            rate.NewLimiter(rate.Limit(DefaultRPS), DefaultBurst),
-			inflight:          make(chan struct{}, DefaultConcurrent),
-			deploymentSecrets: deploymentCredentialValues(),
-		}
+		limiter := newLimiter(deploymentCredentialValues())
 		limiter.serve(w, req, surface, req.URL.Path)
 	})
 }

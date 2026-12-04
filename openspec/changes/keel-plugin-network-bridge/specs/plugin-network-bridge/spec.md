@@ -56,7 +56,8 @@ MUST NOT 提供这些变量的值。登记 MUST 带自增序号，释放按序�
 ### Requirement: 转发只覆盖声明面
 
 `/plugin/<plugin-id>/<path>` MUST 只在以下条件同时满足时转发：插件已登记且 enabled、路径命中
-声明前缀（段感知匹配）、方法已声明（`GET` 自动含 `HEAD`，`OPTIONS` 恒放行）。
+声明前缀（段感知匹配）、方法已声明（`GET` 自动含 `HEAD`，`OPTIONS` 恒放行）。拒绝文案 MUST
+对「插件不存在/未启用」与「路径在前缀之外」保持一致，不得成为探测插件存在性的 oracle。
 
 #### Scenario: 未声明路径
 - **WHEN** 请求 `/plugin/<id>/admin/secret` 而清单只声明了 `/link`
@@ -77,14 +78,41 @@ MUST NOT 提供这些变量的值。登记 MUST 带自增序号，释放按序�
 - **WHEN** 客户端把 `KEEL_ADMIN_KEY`（或 `KEEL_BOOTSTRAP_TOKEN`）的值作为 Bearer 访问 `/plugin/<id>/…`
 - **THEN** 该值不出现在上游请求里（它没有可识别前缀，靠部署值比对剥离）
 
+#### Scenario: 拒绝文案不可区分
+- **WHEN** 分别请求「不存在插件」与「存在插件但路径未声明」
+- **THEN** 两者的状态码与 `error` 文案一致（仅 `gateway` 标记相同）
+
 #### Scenario: 路径穿越
 - **WHEN** 请求 `/plugin/<id>/link/../../etc/passwd`
 - **THEN** 平台拒绝（400/404），上游收不到该请求
+
+### Requirement: 升级请求是一等受限请求
+
+Upgrade MUST 只允许 `GET` 且 MUST 只允许清单声明 `websocket` 时的 `websocket` token；任何其它
+Upgrade token（`h2c` 等）与任何非 GET 的升级请求 MUST 被拒绝（403）。升级请求 MUST 与普通请求
+一样计入令牌桶、请求体上限与并发上限，并额外占用一个更小的升级子闸，使已建立的连接不能占满
+普通请求的并发预算。
+
+#### Scenario: 升级头不绕过体上限
+- **WHEN** 对一个声明了 websocket 的插件发 `POST` 且带 `Upgrade: websocket`/`Connection: upgrade`
+- **THEN** 平台回答 403，请求不进入上游
+
+#### Scenario: 非 websocket token
+- **WHEN** 请求带 `Upgrade: h2c`
+- **THEN** 平台回答 403，不建立任何隧道
+
+#### Scenario: 升级子闸满
+- **WHEN** 打开的升级已达子闸上限而普通请求仍在预算内
+- **THEN** 升级得到 503 `E_BUSY`，普通请求正常转发
 
 ### Requirement: 浏览器不能借平台 origin 写状态
 
 平台 MUST NOT 让 `/plugin/` 响应写入平台 origin 的 cookie，也 MUST NOT 覆盖插件自己给出的
 `Access-Control-*` 头（CORS 由插件按自己的来源白名单回显）。
+
+#### Scenario: 插件试图注册整 origin 的 Service Worker
+- **WHEN** 上游响应含 `Service-Worker-Allowed: /`、`Clear-Site-Data` 或 CSP 系列头
+- **THEN** 客户端收到的响应不含这些头（`nosniff` 保留）
 
 #### Scenario: 插件试图种 cookie
 - **WHEN** 上游响应含 `Set-Cookie`

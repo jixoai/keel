@@ -9,7 +9,9 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
+	"github.com/jixoai/keel/internal/gateway"
 	"github.com/jixoai/keel/internal/netbridge"
 	"github.com/jixoai/keel/internal/pluginpkg"
 )
@@ -69,7 +71,10 @@ func parseBridgeManifest(t *testing.T, text string) string {
 	if !strings.Contains(text, anchor) {
 		t.Fatalf("fixture manifest lacks %q", anchor)
 	}
-	return strings.Replace(text, anchor, block+anchor, 1)
+	// A declared surface must name the host-injected port in entry.env, or the
+	// manifest is invalid (review P2-6) — the fixture has to be a legal package.
+	text = strings.Replace(text, anchor, block+anchor, 1)
+	return strings.Replace(text, "  env:\n", "  env:\n    - KEEL_NETWORK_BRIDGE_PORT\n", 1)
 }
 
 func TestSidecarLoaderAllocatesBridgeBeforeSpawnAndReleasesOnStop(t *testing.T) {
@@ -150,5 +155,43 @@ func TestSidecarLoaderReleasesBridgeWhenSpawnFails(t *testing.T) {
 	}
 	if registry.releaseCount() != 1 {
 		t.Fatalf("releases = %d, want 1 (a spawn failure must not leak the registration)", registry.releaseCount())
+	}
+}
+
+func TestSidecarLoaderReleasesBridgeWhenTheProcessDiesUnexpectedly(t *testing.T) {
+	// Review P2-8: a killed sidecar must not keep its public surface registered
+	// until some later teardown; the watch goroutine releases it by sequence.
+	t.Setenv("KEEL_TEST_SIDECAR_TOOLS", "greet")
+	registry := &fakeBridgeRegistry{}
+	loader := newTestSidecarLoader(t, SidecarOptions{NetworkBridge: registry})
+	dir := t.TempDir()
+	manifestText := parseBridgeManifest(t, sidecarManifest(t, "demo.bridge", "1.0.0", []string{"greet"}, []string{"greet"}))
+	pkg := sidecarPackage(t, filepath.Join(dir, "demo.bridge"), manifestText)
+	plugin, err := loader.Load(context.Background(), pkg, pkg.Manifest)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if registry.releaseCount() != 0 {
+		t.Fatalf("released before the process died: %d", registry.releaseCount())
+	}
+	// Kill the child the way an OOM/crash would: no stop(), no close frame.
+	instance := loader.instances[plugin.ID]
+	if instance == nil {
+		t.Fatal("no instance registered")
+	}
+	// SIGKILL the process group: the watch goroutine sees conn.Done() with no
+	// polite close notification, exactly like an OOM kill.
+	if err := gateway.KillTree(instance.pid); err != nil {
+		t.Fatalf("kill: %v", err)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for registry.releaseCount() == 0 {
+		if time.Now().After(deadline) {
+			t.Fatal("an unexpected exit did not release the bridge registration")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if registry.releaseCount() != 1 {
+		t.Fatalf("releases = %d, want 1", registry.releaseCount())
 	}
 }

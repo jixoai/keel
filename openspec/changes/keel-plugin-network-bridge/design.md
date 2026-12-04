@@ -94,8 +94,10 @@ Keel 守的是**能力边界**（不是身份）：
    剥掉 `KEEL_ADMIN_KEY`/`KEEL_BOOTSTRAP_TOKEN`（这两个没有可识别前缀，形状判断覆盖不到），
    `Bearer <插件 token>` 原样转发——否则把平台的 bot key 或运维凭据泄给插件；
 7. **响应净化**：删 `Set-Cookie`（插件绝不能往平台 origin 写 cookie，否则可覆盖 Keel 会话
-   语义）、加 `X-Content-Type-Options: nosniff`；不改插件的 `Access-Control-*`（CORS 由
-   插件按自己的扩展源白名单回显，平台不叠加 `*`）；
+   语义）、`Service-Worker-Allowed`（否则 `/plugin/` 的脚本可注册整 origin 的 Service Worker，
+   反过来代收 `/v1` 流量）、`Clear-Site-Data`、CSP 系列与 `Strict-Transport-Security`
+   （原点级策略归平台），加 `X-Content-Type-Options: nosniff`；不改插件的 `Access-Control-*`
+   （CORS 由插件按自己的扩展源白名单回显，平台不叠加 `*`）；
 8. **上游目标恒为回环**：登记的 `127.0.0.1:<port>`；`Host` 改写为 `127.0.0.1:<port>`
    （插件自己的 DNS-rebinding 守卫只认回环 Host，这正是旧 nginx vhost 手工做的事，现在由
    平台做）；原始 Host 放 `X-Forwarded-Host`；
@@ -111,8 +113,15 @@ Keel 守的是**能力边界**（不是身份）：
   hijack 拼字节）；`FlushInterval: -1` 让 SSE/流式立即刷出。
 - `Rewrite`（非 deprecated 的 `Director`）：`r.Out.URL` 指向回环、`r.Out.Host` 回环、
   剥身份头、`X-Forwarded-For`/`-Host`/`-Proto` 由我们显式设置（不盲目信任客户端传入）。
-- `ErrorHandler` 写 502 JSON；`ModifyResponse` 删 `Set-Cookie`、加 `nosniff`。
+- `ErrorHandler` 写 502 JSON；`ModifyResponse` 删 `Set-Cookie`/`Service-Worker-Allowed` 等
+  原点级头、加 `nosniff`。
+- 专用 Transport（`Proxy: nil` + `ResponseHeaderTimeout: 30s`）：目标恒为字面 `127.0.0.1`，系统
+  代理环境变量 MUST NOT 参与；慢插件导致的无响应窗口有界（101 之后的流式阶段不受此限）。
 - 前缀/方法/限流/上限在 Handler 层先判，**不合格的请求根本不会到达 ReverseProxy**。
+- **升级是一等受限请求**：只允许 `GET` + 清单声明 `websocket` 时的 `websocket` token；stdlib
+  对任意 Upgrade token 都做 101 桥接，所以平台必须显式拒绝其余 token（`h2c` 等）。升级同样
+  计入令牌桶、体上限与并发，并另占一个 `DefaultConcurrent/4` 的子闸——否则一条免配额的隧道
+  就能占满 in-flight 预算，使正常调用全部 503。
 
 ## D5 · 生命周期与释放
 
