@@ -82,23 +82,28 @@
 
 - [x] 7.1 `cd web && nsh check`.
       Evidence: exit 0 (2026-12-04, this worktree).
-- [x] 7.2 `nsh test --target tui` for the provider add flow, model settings and
-      pure catalog tests.
-      Evidence: `settings-provider-add.test.tsx` 10/10; `settings-models.test.tsx`
-      18/18; `provider-presets.test.ts` 8/8. Full suite: 646/655; the 9
-      failures are in untouched i18n/share/open-intelligent/plugin-slot tests
-      (not provider-add or model settings).
+- [x] 7.2 `nsh test --target tui` for the provider add flow, model settings,
+      credential reference helpers and pure catalog tests.
+      Evidence (head with the independent-review fixes):
+      `settings-provider-add.test.tsx` 19/19; `settings-credential.test.ts`
+      2/2; `settings-models.test.tsx` 18/18; `provider-presets.test.ts` 9/9.
+      Full suite: 646/655 before the review fixes; the 9 failures are in
+      untouched i18n/share/open-intelligent/plugin-slot tests (not provider-add
+      or model settings).
 - [x] 7.3 `openspec validate keel-provider-add-ux --strict`.
-      Evidence: `Change 'keel-provider-add-ux' is valid`.
-- [x] 7.4 Web screenshots before/after at 1440 and 390: provider list, add
+      Evidence: `Change 'keel-provider-add-ux' is valid` (re-run on the
+      independent-review head).
+- [ ] 7.4 Web screenshots before/after at 1440 and 390: provider list, add
       sheet, search, region switch, credential, probe success, selected models,
       success. Scripted report under
       `openspec/changes/keel-provider-add-ux/evidence/`.
-      Evidence: `web/scripts/provider-add-evidence.mjs` → 20 screenshots,
-      2 steps, 0 failed checks, 0 page/console errors. Probe failure,
-      duplicate id/address, no-secret and denied faces are covered by the TUI
-      gate (the fixture probe cannot be made to fail per provider without a
-      second fake transport).
+      Status: the script produced 20 files on the fixture transport, but that
+      is not acceptance evidence yet: the "before" list shot was captured from
+      the changed code (it already shows the new 复制 action), the 390 browse
+      pair contains one duplicate state, and no real provider was used. These
+      are evidence-scope items for the Owner; they are not claimed complete
+      here. Probe failure, duplicate id/address, no-secret and denied faces are
+      covered by the TUI gate.
 - [ ] 7.5 Native: package the macOS app if the toolchain is available and
       capture the same flow; otherwise record the blocker and keep the web
       evidence.
@@ -117,3 +122,33 @@
       one request) to remove the temporary draft save.
 - [ ] 8.4 Provider icon assets/brand marks, if the Owner wants more than the
       monochrome icon vocabulary.
+
+## 9. Independent review fixes (head `b2df4c6f`)
+
+- [x] 9.1 Cleanup ordering: the draft row is deleted and saved first; only then
+      are this flow's secrets deleted. A failed draft delete (409/transport/
+      unreadable document) keeps every secret and exposes a list-level
+      「重试清理」 entry instead of leaving "card in, key gone".
+- [x] 9.2 Created-secret tracking: an array tracks every secret this flow
+      created (not one slot), final save compares exact `secret:<name>`
+      references from the saved document, and a key write first awaits a
+      secrets-list read that completed before it (created vs overwritten is
+      reliable, not the fire-and-forget list).
+- [x] 9.3 In-flight key write: cancel/close/backdrop/Escape are disabled while
+      the write is in flight; a write that still settles after its flow closed
+      is treated as stale and its newly created secret is removed.
+- [x] 9.4 The flow's own probe draft is excluded from the preset grid's
+      「已添加」 marker and from the open-existing-configuration branch; picking
+      the same preset starts a new flow and the old draft is cleaned on cancel.
+- [x] 9.5 `access.type: "none"` reaches `providerStatusOf`/the card footer and
+      the provider editor (no-key checkbox, save path), so local Ollama/
+      LM Studio providers show 已配置/无需密钥 and can be re-saved.
+- [x] 9.6 P2: reference fields accept only document-legal env/secret names
+      (pasted values are rejected and masked in summaries/cards), pasted-import
+      duplicate checks exclude this flow's draft, base URLs require http(s) and
+      are trimmed into the saved row, and probe/save/import reserve their busy
+      state synchronously (no double-click window).
+- [x] 9.7 Tests: cleanup success/failure/retry with secret-list assertions,
+      changed-id multi-secret cancellation, overwrite protection, in-flight
+      cancel, same-preset draft click, no-key status + editor save, reference
+      grammar/masking, draft-excluded import, and import base-URL/trim rules.

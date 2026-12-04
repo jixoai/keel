@@ -7,7 +7,7 @@
 // and the fixture's model document — not a second fake client.
 import { Scroll, cleanup, effect, host, mount, View } from "nsh";
 import { store } from "../data/store";
-import { ModelsSection } from "./settings";
+import { ModelsSection, SecretsSection } from "./settings";
 
 function Harness() {
   // The transport is chosen by the store's boot probe; wait for it to settle,
@@ -47,6 +47,9 @@ function Harness() {
       store.secretsReason.set("tenant secret storage is not enabled: KEEL_SECRET_KEY is not configured");
     }
   });
+  // A test that asserts the tenant secret rows mounts the 密钥 section too; the
+  // provider add flow's cleanup tests need to see the list, not only the card.
+  const showSecrets = host.params?.secretsHarness === true;
   // The section is taller than the test viewport (each provider card carries
   // its resolved facts); the real page scrolls, so the harness does too — a
   // bottom action is reached the way a reader reaches it.
@@ -54,6 +57,9 @@ function Harness() {
     <Scroll testID="settings-models-scroll" style={{ flex: 1 }}>
       <View style={{ flexDirection: "column", padding: 8 }}>
         <ModelsSection />
+        <If when={showSecrets}>
+          <SecretsSection />
+        </If>
       </View>
     </Scroll>
   );

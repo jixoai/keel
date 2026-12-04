@@ -455,6 +455,16 @@ const demoTeamCli = (): CliCapabilityView[] => [
   },
 ];
 
+export interface FixtureOptions {
+  /** Delay a direct-credential write, so a test can observe the in-flight
+   * (cancel-disabled) state of the add flow. */
+  credentialDelayMs?: number;
+  /** Fail the Nth settings save (1-based) with a 409; later saves succeed.
+   * The add flow's draft is save #1 and the cancel cleanup is #2: a test can
+   * pin the cleanup failure path and then let the retry (#3) succeed. */
+  settingsFailAt?: number;
+}
+
 export class FixtureClient implements SettingsApi, BoardApi {
   private sessions = new Map<string, Peer>();
   private sequence = 0;
@@ -467,6 +477,8 @@ export class FixtureClient implements SettingsApi, BoardApi {
   } = { revision: 3, source: "deployment", document: demoDeploymentDocument() };
   /** The demo session checkpoint overrides, keyed by session id. */
   private checkpointPolicies = new Map<string, CheckpointPolicyUpdate>();
+  /** How many settings saves this client attempted (`settingsFailAt`). */
+  private settingsSaveCount = 0;
   /** Secret names, masked previews and times only — the demo never keeps a
    * value either. The third row predates the preview column (empty preview),
    * which is the legacy state the settings list renders as 「已保存」. */
@@ -546,6 +558,10 @@ export class FixtureClient implements SettingsApi, BoardApi {
     /** `?fixture=1&stress=1000`: a 1000-message conversation for the long-list
      * check. Development transport only; the default fixture is unchanged. */
     private readonly stressMessages = 0,
+    /** Test/evidence knobs for the add flow: a delayed credential write and
+     * one chosen settings save that answers 409. They change timing/failure
+     * only, never the shapes the UI reads. */
+    private readonly options: FixtureOptions = {},
   ) {
     this.seed();
     if (this.stressMessages > 0) this.seedStress(this.stressMessages);
@@ -1136,6 +1152,18 @@ export class FixtureClient implements SettingsApi, BoardApi {
     expectedRevision?: number,
   ): Promise<ModelsSettingsSaved> {
     this.guardRevision(expectedRevision);
+    this.settingsSaveCount += 1;
+    if (
+      this.options.settingsFailAt !== undefined &&
+      this.settingsSaveCount === this.options.settingsFailAt
+    ) {
+      throw new KeelApiError(
+        409,
+        "model settings revision conflict: this fixture launch fails one chosen save",
+        [],
+        this.settingsState.revision,
+      );
+    }
     const issues = this.validateDocument(document);
     if (issues.length) {
       throw new KeelApiError(400, `invalid models document: ${issues[0]?.message ?? ""}`, issues);
@@ -1224,6 +1252,8 @@ export class FixtureClient implements SettingsApi, BoardApi {
     const id = providerId.trim();
     if (!id) throw new KeelApiError(400, "provider id is required");
     if (!value.trim()) throw new KeelApiError(400, "value is required: a blank field never erases a stored credential");
+    const delay = this.options.credentialDelayMs ?? 0;
+    if (delay > 0) await new Promise<void>((resolve) => setTimeout(resolve, delay));
     const secretName = providerCredentialSecretName(id);
     const at = nowISO();
     const preview = demoSecretPreview(value);

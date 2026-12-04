@@ -576,6 +576,11 @@ const API_TYPES = new Set<string>([
   "anthropic-messages",
 ]);
 
+/** The shape the document validator accepts for `api.baseUrl`: an absolute
+ * http(s) URL without whitespace. Surrounding whitespace is trimmed by the
+ * parser, so an id/URL with it cannot slip into preview and fail on save. */
+export const PROVIDER_BASE_URL_PATTERN = /^https?:\/\/[^\s]+$/i;
+
 /** Parse pasted provider JSON: one provider object, an array, or a document
  * with `providers`. Only the provider array is read; selection/rules in a
  * pasted document are ignored (this flow appends providers). Validation here
@@ -640,6 +645,10 @@ export function parseProviderImport(text: string): ProviderImportResult {
       errors.push(`${label}（${id}）缺少 api.baseUrl`);
       return;
     }
+    if (!PROVIDER_BASE_URL_PATTERN.test(baseUrl)) {
+      errors.push(`${label}（${id}）的 api.baseUrl 必须是 http:// 或 https:// 开头且不含空白`);
+      return;
+    }
     const access = asRecord(provider.access);
     const accessType = typeof access.type === "string" ? access.type.trim() : "";
     const env = typeof access.env === "string" ? access.env.trim() : "";
@@ -651,6 +660,11 @@ export function parseProviderImport(text: string): ProviderImportResult {
     const modelIds = Array.isArray(provider.modelIds)
       ? provider.modelIds.map((model) => String(model).trim()).filter(Boolean)
       : [];
+    // The preview's id is the trimmed one, so the saved row must carry the same
+    // value: the server rejects surrounding whitespace on identifiers.
+    provider.id = id;
+    provider.api = { ...api, baseUrl };
+    if (Array.isArray(provider.modelIds)) provider.modelIds = modelIds;
     seen.add(id);
     const credential = ref
       ? ref.startsWith("secret:") || ref.startsWith("env:")

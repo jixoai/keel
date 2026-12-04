@@ -316,3 +316,313 @@ test("TUI: 添加 Provider——配置读取被拒时显示无权限状态与重
   expect(app.shows("id:provider-add-preset-openai")).toBe(false);
 });
 
+// ---- independent review fixes (head b2df4c6f) -----------------------------
+
+const openModelsWithSecrets = (extra: Record<string, unknown> = {}) =>
+  open(HARNESS, { host: { params: { fixture: true, secretsHarness: true, ...extra } } });
+
+const saveAddServiceKey = async (app: Awaited<ReturnType<typeof openModels>>, key: string) => {
+  await app.type("id:provider-add-credential-service-key", key);
+  await app.press("id:provider-add-credential-save");
+  await app.waitFor("id:provider-add-credential-preview");
+};
+
+const scrollToSecrets = async (app: Awaited<ReturnType<typeof openModels>>) => {
+  await app.scroll("id:settings-models-scroll", 8000);
+};
+
+test("TUI: 添加 Provider——取消成功时草稿与本次新建的密钥一起清理", async () => {
+  const app = await openModelsWithSecrets();
+  await openAddSheet(app);
+
+  await app.press("id:provider-add-preset-openai");
+  await app.waitFor("id:provider-add-endpoint");
+  await app.press("id:provider-add-next");
+  await app.waitFor("id:provider-add-id");
+  await saveAddServiceKey(app, "sk-first-0123456789-aaaaaa");
+  await app.press("id:provider-add-continue");
+  await app.waitFor("id:provider-add-seed-model");
+  await app.press("id:provider-add-probe");
+  await app.waitFor("id:provider-add-model-deepseek-v4.1-pro");
+
+  // Cancel after the draft exists: the provider row AND the secret this flow
+  // wrote must both be gone (the old bug left a card pointing at no key).
+  await app.press("label:取消添加");
+  await app.waitFor("id:provider-add-dialog", { state: "gone" });
+  await app.scroll("id:settings-models-scroll", 0);
+  await app.waitFor("id:provider-card-openai", { state: "gone", timeout: 10_000 });
+  await scrollToSecrets(app);
+  await app.waitFor("id:secret-preview-provider_openai", { state: "gone", timeout: 10_000 });
+  expect(app.shows("id:secret-preview-provider_openai")).toBe(false);
+  expect(app.texts()).not.toContain("provider_openai");
+});
+
+test("TUI: 添加 Provider——草稿删除失败时保留密钥并可从列表重试", async () => {
+  // The probe's draft save is settings save #1; the cancel cleanup is #2 and
+  // is rejected with a 409, so the draft row stays. The retry is save #3.
+  const app = await openModelsWithSecrets({ fixtureFailSettingsSaveNumber: 2 });
+  await openAddSheet(app);
+
+  await app.press("id:provider-add-preset-openai");
+  await app.waitFor("id:provider-add-endpoint");
+  await app.press("id:provider-add-next");
+  await app.waitFor("id:provider-add-id");
+  await saveAddServiceKey(app, "sk-first-0123456789-aaaaaa");
+  await app.press("id:provider-add-continue");
+  await app.waitFor("id:provider-add-seed-model");
+  await app.press("id:provider-add-probe");
+  await app.waitFor("id:provider-add-model-deepseek-v4.1-pro");
+
+  await app.press("label:取消添加");
+  await app.waitFor("id:provider-add-dialog", { state: "gone" });
+  await app.waitFor("id:provider-add-cleanup-notice");
+  // The failed cleanup kept BOTH halves: the draft card remains and the secret
+  // is not deleted (no "card in, key gone" state).
+  await app.scroll("id:settings-models-scroll", 0);
+  await app.waitFor("id:provider-card-openai");
+  await scrollToSecrets(app);
+  await app.waitFor("id:secret-preview-provider_openai");
+  expect(app.texts()).toContain("provider_openai");
+
+  // Retry: delete the draft first, then its secret, and clear the notice.
+  await app.scroll("id:settings-models-scroll", -8000);
+  await app.press("id:provider-add-cleanup-retry");
+  await app.waitFor("id:provider-add-cleanup-notice", { state: "gone", timeout: 10_000 });
+  await app.waitFor("id:provider-card-openai", { state: "gone", timeout: 10_000 });
+  await scrollToSecrets(app);
+  await app.waitFor("id:secret-preview-provider_openai", { state: "gone", timeout: 10_000 });
+});
+
+test("TUI: 添加 Provider——改 ID 后重新保存密钥，取消不会留下旧密钥", async () => {
+  const app = await openModelsWithSecrets();
+  await openAddSheet(app);
+
+  await app.press("id:provider-add-preset-openai");
+  await app.waitFor("id:provider-add-endpoint");
+  await app.press("id:provider-add-next");
+  await app.waitFor("id:provider-add-id");
+  await saveAddServiceKey(app, "sk-first-0123456789-aaaaaa");
+
+  // Change the candidate id, then save a second key: both writes were made by
+  // this flow and both must be tracked.
+  await app.clear("id:provider-add-id");
+  await app.type("id:provider-add-id", "openai-two");
+  await saveAddServiceKey(app, "sk-second-0123456789-bbbbbb");
+  await app.waitFor("text:/sk-sec…bbbbbb/");
+
+  await app.press("label:取消添加");
+  await app.waitFor("id:provider-add-dialog", { state: "gone" });
+  await scrollToSecrets(app);
+  await app.waitFor("id:secret-preview-provider_openai", { state: "gone", timeout: 10_000 });
+  await app.waitFor("id:secret-preview-provider_openai_two", { state: "gone", timeout: 10_000 });
+});
+
+test("TUI: 添加 Provider——覆盖已有同名密钥后取消不会删掉原密钥", async () => {
+  const app = await openModelsWithSecrets();
+  // Pre-create the exact secret name the direct-credential route derives.
+  await scrollToSecrets(app);
+  await app.type("id:secret-name", "provider_openai");
+  await app.type("id:secret-value", "preexisting-tenant-key");
+  await app.press("id:settings-secret-save");
+  await app.waitFor("id:secret-preview-provider_openai");
+  await app.scroll("id:settings-models-scroll", -8000);
+
+  await openAddSheet(app);
+  await app.press("id:provider-add-preset-openai");
+  await app.waitFor("id:provider-add-endpoint");
+  await app.press("id:provider-add-next");
+  await app.waitFor("id:provider-add-id");
+  await saveAddServiceKey(app, "sk-first-0123456789-aaaaaa");
+
+  // The write overwrote a pre-existing tenant row, so cancel must NOT delete
+  // it: only secrets this flow created are its to remove.
+  await app.press("label:取消添加");
+  await app.waitFor("id:provider-add-dialog", { state: "gone" });
+  await scrollToSecrets(app);
+  await app.waitFor("id:secret-preview-provider_openai");
+  expect(app.texts()).toContain("provider_openai");
+}, 60_000);
+
+test("TUI: 添加 Provider——保存密钥在途时取消被禁用，完成后取消无孤儿", async () => {
+  const app = await openModelsWithSecrets({ fixtureCredentialDelayMs: 1200 });
+  await openAddSheet(app);
+  await app.press("id:provider-add-preset-openai");
+  await app.waitFor("id:provider-add-endpoint");
+  await app.press("id:provider-add-next");
+  await app.waitFor("id:provider-add-id");
+  await app.type("id:provider-add-credential-service-key", "sk-first-0123456789-aaaaaa");
+  await app.press("id:provider-add-credential-save");
+
+  // While the write is in flight every exit is refused: a close now would
+  // reset the flow and the settling write would attach its secret to nobody.
+  expect(app.enabled("label:取消添加")).toBe(false);
+  expect(app.enabled("id:provider-add-credential-save")).toBe(false);
+
+  await app.waitFor("id:provider-add-credential-preview", { timeout: 20_000 });
+  expect(app.enabled("label:取消添加")).toBe(true);
+  await app.press("label:取消添加");
+  await app.waitFor("id:provider-add-dialog", { state: "gone" });
+  await scrollToSecrets(app);
+  await app.waitFor("id:secret-preview-provider_openai", { state: "gone", timeout: 10_000 });
+}, 40_000);
+
+test("TUI: 添加 Provider——探测草稿不算已添加，点同一预设继续新流程", async () => {
+  const app = await openModels();
+  await openAddSheet(app);
+
+  // Probe openai so the flow writes its temporary draft.
+  await app.press("id:provider-add-preset-openai");
+  await app.waitFor("id:provider-add-endpoint");
+  await app.press("id:provider-add-next");
+  await app.waitFor("id:provider-add-id");
+  await app.press("label:凭据引用");
+  await app.waitFor("id:provider-add-credential-reference");
+  await app.type("id:provider-add-credential-reference", "A6API_KEY");
+  await app.press("label:A6API_KEY");
+  await app.press("id:provider-add-continue");
+  await app.waitFor("id:provider-add-seed-model");
+  await app.press("id:provider-add-probe");
+  await app.waitFor("id:provider-add-model-deepseek-v4.1-pro");
+
+  // Back to browse. The openai tile is the flow's own draft, not an added
+  // provider: it must not offer "open the existing configuration".
+  await app.press("label:返回连接测试");
+  await app.waitFor("id:provider-add-seed-model");
+  await app.press("label:返回凭据");
+  await app.waitFor("id:provider-add-id");
+  await app.press("label:返回区域与地址");
+  await app.waitFor("id:provider-add-endpoint");
+  await app.press("label:返回预设列表");
+  await app.waitFor("id:provider-add-search");
+  expect(app.accessibility("id:provider-add-preset-openai")?.label).toBe("添加 OpenAI");
+  expect(app.texts().filter((text) => text === "已添加").length).toBe(1);
+
+  // Selecting the same preset starts a NEW flow; it must not close the sheet
+  // and asynchronously delete the draft while opening the editor.
+  await app.press("id:provider-add-preset-openai");
+  await app.waitFor("id:provider-add-endpoint");
+  expect(app.shows("id:provider-config-dialog")).toBe(false);
+  expect(app.shows("id:provider-add-dialog")).toBe(true);
+  expect(app.value("id:provider-add-endpoint")).toBe("https://api.openai.com/v1");
+
+  // Cancel from the new flow removes the draft written by the first one.
+  await app.press("label:取消添加");
+  await app.waitFor("id:provider-add-dialog", { state: "gone" });
+  await app.waitFor("id:provider-card-openai", { state: "gone", timeout: 10_000 });
+});
+
+test("TUI: 添加 Provider——本机 no-key 预设卡片已配置，配置对话框可保存", async () => {
+  const app = await openModels();
+  await openAddSheet(app);
+  await app.press("id:provider-add-preset-ollama");
+  await app.waitFor("id:provider-add-endpoint");
+  expect(app.value("id:provider-add-endpoint")).toBe("http://localhost:11434/v1");
+  await app.press("id:provider-add-next");
+  await app.waitFor("id:provider-add-id");
+  expect(app.accessibility("id:provider-add-no-key")?.checked).toBeTruthy();
+  expect(app.shows("id:provider-add-credential")).toBe(false);
+  await app.press("id:provider-add-continue");
+  await app.waitFor("id:provider-add-seed-model");
+  await app.press("id:provider-add-probe");
+  await app.waitFor("id:provider-add-model-deepseek-v4.1-pro");
+  await app.press("id:provider-add-model-deepseek-v4.1-pro");
+  await app.press("id:provider-add-finish");
+  await app.waitFor("id:provider-add-success-title");
+  await app.press("label:完成添加");
+  await app.waitFor("id:provider-add-dialog", { state: "gone" });
+
+  // The server treats access.type:none as credential-free; the card says so
+  // instead of 「凭据未设置」/「未配置」.
+  await app.scroll("id:settings-models-scroll", 8000);
+  await app.waitFor("id:provider-card-ollama");
+  expect(app.texts().filter((text) => text === "已配置").length).toBe(4);
+  expect(app.texts()).toContain("无需密钥");
+  expect(app.texts()).not.toContain("凭据未设置");
+
+  // The editor must be able to save this provider without inventing a key.
+  await app.press("label:配置 Ollama");
+  await app.waitFor("id:provider-config-dialog");
+  expect(app.accessibility("id:provider-config-no-key")?.checked).toBeTruthy();
+  expect(app.shows("id:provider-config-credential")).toBe(false);
+  await app.press("label:保存并生效");
+  await app.waitFor("id:provider-config-dialog", { state: "gone" });
+  expect(app.texts().join("\n")).not.toContain("请粘贴服务密钥");
+});
+
+test("TUI: 添加 Provider——凭据引用只收名字，粘入密钥值会被拒绝且不回显", async () => {
+  const app = await openModels();
+  await startCustom(app);
+  await continueToCredential(app, "https://ref-check.example.com/v1");
+  await app.type("id:provider-add-id", "ref-check");
+  await app.press("label:凭据引用");
+  await app.waitFor("id:provider-add-credential-reference");
+  await app.type("id:provider-add-credential-reference", "sk-live-0123456789-abcdefghijklmnop");
+  // The inline check names the mistake the moment the value is typed; the
+  // pasted value itself is never echoed (summary, title or derived line).
+  await app.waitFor("id:provider-add-credential-query-error");
+  expect(app.texts().join("\n")).toContain("不要把密钥值粘贴到这里");
+  const whileTyping = app.texts().join("\n");
+  expect(whileTyping).not.toContain("sk-live-0123456789-abcdefghijklmnop");
+  expect(app.shows("id:provider-add-seed-model")).toBe(false);
+
+  // A real name still works.
+  await app.clear("id:provider-add-credential-reference");
+  await app.type("id:provider-add-credential-reference", "REF_CHECK_KEY");
+  await app.waitFor("text:/使用环境变量/");
+  await app.press("text:/使用环境变量/");
+  await app.press("id:provider-add-continue");
+  await app.waitFor("id:provider-add-seed-model");
+});
+
+test("TUI: 添加 Provider——导入时本流程草稿不算已存在，导入替换草稿", async () => {
+  const app = await openModels();
+  await openAddSheet(app);
+
+  // Write the draft first.
+  await app.press("id:provider-add-preset-openai");
+  await app.waitFor("id:provider-add-endpoint");
+  await app.press("id:provider-add-next");
+  await app.waitFor("id:provider-add-id");
+  await app.press("label:凭据引用");
+  await app.waitFor("id:provider-add-credential-reference");
+  await app.type("id:provider-add-credential-reference", "A6API_KEY");
+  await app.press("label:A6API_KEY");
+  await app.press("id:provider-add-continue");
+  await app.waitFor("id:provider-add-seed-model");
+  await app.press("id:provider-add-probe");
+  await app.waitFor("id:provider-add-model-deepseek-v4.1-pro");
+
+  // Browse → import with the draft's own id: it is replaced, not a duplicate.
+  await app.press("label:返回连接测试");
+  await app.waitFor("id:provider-add-seed-model");
+  await app.press("label:返回凭据");
+  await app.waitFor("id:provider-add-id");
+  await app.press("label:返回区域与地址");
+  await app.waitFor("id:provider-add-endpoint");
+  await app.press("label:返回预设列表");
+  await app.waitFor("id:provider-add-search");
+  await app.press("id:provider-add-import");
+  await app.waitFor("id:provider-add-import-text");
+  await app.type(
+    "id:provider-add-import-text",
+    JSON.stringify({
+      id: "openai",
+      name: "Imported OpenAI",
+      api: { type: "openai-responses", baseUrl: "https://api.openai.com/v1" },
+      access: { type: "none" },
+      modelIds: ["gpt-5.4"],
+    }),
+  );
+  await app.press("id:provider-add-import-parse");
+  await app.waitFor("id:provider-add-import-preview");
+  expect(app.texts().join("\n")).toContain("1 个可导入");
+  expect(app.texts().join("\n")).not.toContain("已经存在");
+  await app.press("id:provider-add-import-save");
+  await app.waitFor("id:provider-add-success-title");
+  expect(app.texts()).toContain("已导入 1 个 Provider");
+  await app.press("label:完成添加");
+  await app.waitFor("id:provider-add-dialog", { state: "gone" });
+  await app.waitFor("id:provider-card-openai");
+  expect(app.count("id:provider-card-openai")).toBe(1);
+});
+

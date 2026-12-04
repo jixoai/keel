@@ -152,3 +152,42 @@ test("粘贴导入：坏 JSON、缺字段、重复 id、无凭据都给出字段
   expect(bad.errors.join("\n")).toContain("重复");
   expect(bad.errors.join("\n")).toContain("env 或 ref");
 });
+
+test("粘贴导入：baseUrl 必须 http(s)，id/模型 id 以去空白后的值进入文档", () => {
+  const invalid = parseProviderImport(
+    JSON.stringify([
+      {
+        id: "bad-scheme",
+        api: { type: "openai-chat-completions", baseUrl: "ftp://bad.example/v1" },
+        access: { type: "none" },
+      },
+      {
+        id: "with-space",
+        api: { type: "openai-chat-completions", baseUrl: "https://bad.example /v1" },
+        access: { type: "none" },
+      },
+    ]),
+  );
+  expect(invalid.rows).toEqual([]);
+  expect(invalid.errors.length).toBe(2);
+  expect(invalid.errors.join("\n")).toContain("api.baseUrl");
+
+  const normalized = parseProviderImport(
+    JSON.stringify({
+      id: "  trimmed-id  ",
+      api: { type: "openai-chat-completions", baseUrl: "  https://trim.example/v1  " },
+      access: { type: "none" },
+      modelIds: ["  m1  ", "m2"],
+    }),
+  );
+  expect(normalized.errors).toEqual([]);
+  expect(normalized.rows[0].id).toBe("trimmed-id");
+  expect(normalized.rows[0].modelIds).toEqual(["m1", "m2"]);
+  // The preview's trimmed facts are exactly what the save writes: the server
+  // rejects identifiers with surrounding whitespace.
+  expect(normalized.rows[0].provider.id).toBe("trimmed-id");
+  expect(normalized.rows[0].provider.modelIds).toEqual(["m1", "m2"]);
+  expect((normalized.rows[0].provider.api as Record<string, unknown>).baseUrl).toBe(
+    "https://trim.example/v1",
+  );
+});
