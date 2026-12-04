@@ -24,3 +24,18 @@ func TestWindowsShortcutScriptPinsExeIcon(t *testing.T) {
 		}
 	}
 }
+
+func TestNeedsMacInstall(t *testing.T) {
+	app := "/Users/ann/Applications/Keel.app"
+	installed := app + "/Contents/MacOS/keel"
+	downloaded := "/Users/ann/Downloads/keel"
+	if needsMacInstall(installed, app) {
+		t.Fatalf("the installed app launcher must not reinstall")
+	}
+	if !needsMacInstall(downloaded, app) {
+		t.Fatalf("a downloaded binary must install")
+	}
+	if needsMacInstall("/USERS/ANN/APPLICATIONS/KEEL.APP/CONTENTS/MACOS/KEEL", app) {
+		t.Fatalf("the installed path comparison must be case-insensitive")
+	}
+}

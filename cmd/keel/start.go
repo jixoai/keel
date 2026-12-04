@@ -44,6 +44,21 @@ func runDefaultCmd(stdout, stderr io.Writer) int {
 			}
 		}
 	}
+	if runtime.GOOS == "darwin" && hasInstallableAssets() {
+		// A downloaded binary registers the app and the CLI shim on its first
+		// bare run, matching Windows. An existing app is never replaced here:
+		// `keel install --force` stays the explicit upgrade path.
+		if dir, err := defaultApplicationsDir(); err == nil {
+			app := filepath.Join(dir, "Keel.app")
+			if exe, err := os.Executable(); err == nil && needsMacInstall(exe, app) {
+				if _, err := os.Stat(app); err != nil {
+					if code := installMacApp("", true, false, stdout, stderr); code != 0 {
+						return code
+					}
+				}
+			}
+		}
+	}
 	return runStartCmd(nil, stdout, stderr)
 }
 

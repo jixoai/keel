@@ -112,6 +112,14 @@ func removeCLIShim(stdout io.Writer) {
 	}
 }
 
+// needsMacInstall reports whether exe is a downloaded binary rather than the
+// launcher inside the installed app. The comparison is case-insensitive
+// because macOS filesystems usually are.
+func needsMacInstall(exe, app string) bool {
+	target := filepath.Join(app, "Contents", "MacOS", "keel")
+	return !strings.EqualFold(filepath.Clean(exe), filepath.Clean(target))
+}
+
 func defaultApplicationsDir() (string, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
