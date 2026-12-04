@@ -48,6 +48,18 @@ unknown versions and unknown arguments MUST be refused without a browser action.
 - **WHEN** a request arrives without the browser-port service secret and a valid envelope
 - **THEN** it is refused before any lease or browser action, and never falls back to a session or bot key
 
+#### Scenario: non-loopback caller
+- **WHEN** the request's Host header or transport peer is not loopback
+- **THEN** it is refused before the service secret or envelope is read
+
+#### Scenario: the bypass is exactly one route
+- **WHEN** the same service secret is presented on another `/v1` path or with a non-POST method
+- **THEN** the normal machine-principal/session edge owns the request and the browser-port handler is not reached
+
+#### Scenario: foreign audience
+- **WHEN** the envelope is signed for another plugin or tool than the one v1 caller
+- **THEN** the request is refused with `policy_denied` before any adapter action
+
 ### Requirement: Identity and profile references come from trusted context
 
 Every trusted browser call MUST bind tenant, Bot, account, session and tool-call id from

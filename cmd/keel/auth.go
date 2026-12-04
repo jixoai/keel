@@ -120,6 +120,10 @@ type authConfig struct {
 	// LocalAdmin is the principal a local-only/off request receives when it has
 	// no session. ensureLocalIdentity builds it at boot.
 	LocalAdmin auth.Principal
+	// BrowserPortEnabled mounts the BrowserPort edge-bypass route. It is true
+	// only when the wire handler was built with a verifier; an unarmed host
+	// leaves the path on the normal machinePrincipal/session path.
+	BrowserPortEnabled bool
 	// OnBootstrap runs after the first super admin is committed. It is the
 	// host's chance to seed the owner identity; it must not change the bootstrap
 	// result.
@@ -239,6 +243,19 @@ func (a *authController) serve(w http.ResponseWriter, r *http.Request, next http
 	// letting the session middleware answer first would make the route
 	// unreachable from a sidecar.
 	if boardBridgeRoute(r.Method, path) {
+		next.ServeHTTP(w, r)
+		return
+	}
+	// The BrowserPort wire is the second pre-session exception, in the same
+	// shape as the board bridge: the handler owns the per-process secret and the
+	// signed invocation envelope. The edge adds a Host+peer loopback check so a
+	// DNS-rebinding or proxied request never reaches that handler; it never
+	// resolves a session, bot key or CSRF token for this route.
+	if a.cfg.BrowserPortEnabled && browserPortRoute(r.Method, path) {
+		if !loopbackRequest(r) {
+			writeAuthError(w, http.StatusForbidden, "loopback_only", "the browser port is loopback-only")
+			return
+		}
 		next.ServeHTTP(w, r)
 		return
 	}

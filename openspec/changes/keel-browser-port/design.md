@@ -34,6 +34,18 @@ edge-bypass secret and trusted caller binding. Operators read the journal throug
 admin surface (`GET /v1/admin/browser-port/journal/{journalId}`), not through the sidecar
 secret.
 
+The host mounts the handler beside the board bridge, not inside the httpapi accessgate
+matrix, because there is no keel principal to scope. The bypass is armed only when trusted
+context is armed: the handler is built with the sidecar verifier (same signing key and nonce
+registry, so an envelope is single-use across the callback and the wire) and a per-process
+secret generated from the host RNG at boot. The secret is held in memory, never persisted or
+logged, and task 1.6 hands it to the one sidecar whose manifest lists both env names. The
+edge additionally requires a loopback `Host` and peer before forwarding, so a DNS-rebinding
+page or a proxied connection is refused before the secret is read; the handler keeps its own
+peer check. The envelope audience is fixed at the one v1 caller (`lens`/`browser`); a token
+signed for another plugin or tool is a foreign token and is refused. An unarmed host leaves
+the path on `machinePrincipal`/session (fail closed), never an anonymous route.
+
 The wire JSON and the in-process `Args` carry the same flat fields: `selector`/`url`/`text`
 for `waitFor`, `timeoutMs` for the optional per-command observation bound, and `authMethod`
 (`password|ca_certificate|usb_key`; CA/USB return `unsupported` in v1) for the login flow.

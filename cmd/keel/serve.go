@@ -1572,6 +1572,15 @@ func runServe(parent context.Context, opts serveOptions) error {
 	apiMux.Handle("/v1/board", boardHandler)
 	apiMux.Handle("/v1/board/", boardHandler)
 
+	// BrowserPort is a separate auth surface beside httpapi: the wire handler
+	// owns the per-process secret and the signed invocation envelope, and the
+	// auth edge bypasses machinePrincipal only for this exact POST path. It is
+	// not part of the accessgate route matrix for the same reason as the board
+	// bridge: there is no keel principal to scope.
+	if product.browserPort != nil {
+		apiMux.Handle(browserPortPath, product.browserPort.handler)
+	}
+
 	// Plugin UIs are hosted on the same origin (the bridge and the static app
 	// share it), and they are not part of the /v1 API surface: the dispatcher
 	// routes /plugins/<id>/ to the plugin UI handler before the static app, which
@@ -1697,6 +1706,9 @@ type productLayer struct {
 	taskLog       *tasklog.Service
 	api           *harnessapi.Server
 	auth          *authController
+	// browserPort is the v1 BrowserPort wire handler; nil when trusted context
+	// is unarmed and the route stays on the normal auth edge.
+	browserPort *browserPortWiring
 	// superagent is the assembled queue, nil when the deployment does not run
 	// one. serve attaches the board mirror/command bridge through it.
 	superagent harnessapi.SuperagentService
@@ -2447,11 +2459,12 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 		seedOwnerBotForBoot(seedCtx, st, opts.TenantID, actorAccountID, rt, accessBridge, log, opts.AuthMode.usesLocalAdmin())
 	}
 	auth, err := newAuthController(authConfig{
-		Mode:       opts.AuthMode,
-		Store:      st,
-		TenantID:   opts.TenantID,
-		SecretKey:  opts.SecretKey,
-		LocalAdmin: opts.LocalAdmin,
+		Mode:               opts.AuthMode,
+		Store:              st,
+		TenantID:           opts.TenantID,
+		SecretKey:          opts.SecretKey,
+		LocalAdmin:         opts.LocalAdmin,
+		BrowserPortEnabled: surface.browserPort != nil,
 		OnBootstrap: func(bootstrapCtx context.Context, account store.AccountRecord) {
 			seedOwner(bootstrapCtx, account.ID)
 		},
@@ -2483,6 +2496,7 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 		taskLog:            taskLog,
 		api:                api,
 		auth:               auth,
+		browserPort:        surface.browserPort,
 		access:             accessBridge,
 		servicePlugins:     servicePlugins,
 		superagent:         superagentService,
@@ -2574,6 +2588,9 @@ type pluginSurface struct {
 	// projectRoot is the project file-root host and its sidecar guard; nil when
 	// the project configures no [project] product.
 	projectRoot *projectRootWiring
+	// browserPort is the v1 wire surface. It shares the sidecar verifier and its
+	// nonce registry; nil when trusted context is unarmed.
+	browserPort *browserPortWiring
 }
 
 // trustedOptions unwraps the loader options from the wiring (nil when unarmed).
@@ -2607,13 +2624,15 @@ type trustedAccessBridge interface {
 
 // trustedContextWiring is the host side of the sidecar invocation envelope
 // (change plugin-trusted-context). Options arm the sidecar loader; Signer,
-// Secret and Registry arm the verification callback, which must share the
-// signer's nonce registry and key material.
+// Secret, Registry and Verifier arm the verification callback and the
+// BrowserPort wire, which must share the signer's nonce registry and key
+// material so one envelope can never be consumed twice.
 type trustedContextWiring struct {
 	Options  *harnessext.TrustedContextOptions
 	Signer   *plugincontext.Signer
 	Secret   []byte
 	Registry *plugincontext.KeyRegistry
+	Verifier *plugincontext.Verifier
 }
 
 // newTrustedContextWiring derives the signing key (HKDF) from the deployment
@@ -2634,6 +2653,15 @@ func newTrustedContextWiring(opts serveOptions, bridge trustedAccessBridge, log 
 	})
 	if err != nil {
 		log.Error("plugin trusted context is unarmed: derive the invocation key", "err", err)
+		return nil
+	}
+	verifier, err := plugincontext.NewVerifier(plugincontext.VerifierOptions{
+		Secret:   opts.SecretKey,
+		Registry: registry,
+		Replay:   signer.Replay(),
+	})
+	if err != nil {
+		log.Error("plugin trusted context is unarmed: derive the verification key", "err", err)
 		return nil
 	}
 	options := &harnessext.TrustedContextOptions{
@@ -2667,6 +2695,7 @@ func newTrustedContextWiring(opts serveOptions, bridge trustedAccessBridge, log 
 		Signer:   signer,
 		Secret:   opts.SecretKey,
 		Registry: registry,
+		Verifier: verifier,
 	}
 }
 
@@ -2716,6 +2745,18 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 		}
 		hostEnv[plugincontext.EnvCallbackURL] = callback.URL()
 		hostEnv[plugincontext.EnvServiceSecret] = callback.Secret()
+	}
+	// BrowserPort is armed only with the same envelope key and nonce registry as
+	// the sidecar verifier. The per-process secret is generated here (never
+	// hardcoded or logged); task 1.6 hands it to the sidecar whose manifest
+	// declares both env names. Unarmed trusted context leaves the route off and
+	// the path fail-closed on the normal auth edge.
+	var browserPort *browserPortWiring
+	if trusted != nil {
+		browserPort, err = newMockBrowserPortWiring(trusted.Verifier)
+		if err != nil {
+			return nil, fmt.Errorf("browser port wire: %w", err)
+		}
 	}
 	callbackOwned := callback
 	defer func() {
@@ -2921,7 +2962,7 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 	if err != nil {
 		return nil, fmt.Errorf("assemble plugins: %w", err)
 	}
-	surface := &pluginSurface{manager: manager, toolIndex: toolIndex, runtime: plugins, callback: callback, projectRoot: projectRoots}
+	surface := &pluginSurface{manager: manager, toolIndex: toolIndex, runtime: plugins, callback: callback, projectRoot: projectRoots, browserPort: browserPort}
 	// The product layer owns the listeners from here; the deferred cleanup is
 	// for the error paths above.
 	callbackOwned = nil
