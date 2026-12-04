@@ -53,22 +53,29 @@ MUST NOT 提供这些变量的值。登记 MUST 带自增序号，释放按序�
 - **WHEN** 插件 disable 后再次 enable
 - **THEN** 旧实例的停止流程不会移除新实例的端口登记，`/plugin/<id>/…` 继续可达
 
-### Requirement: 转发只覆盖声明面并剥离身份与凭据
+### Requirement: 转发只覆盖声明面
 
 `/plugin/<plugin-id>/<path>` MUST 只在以下条件同时满足时转发：插件已登记且 enabled、路径命中
-声明前缀（段感知匹配）、方法已声明（`GET` 自动含 `HEAD`，`OPTIONS` 恒放行）。平台 MUST 剥离
-`Cookie`、`X-Tenant-ID`、`X-Bot-ID`、`X-Account-ID`、`X-API-Key` 与形如 Keel 凭据的
-`Authorization`；插件自己的 `Bearer <capability token>` MUST 原样转发。上游 `Host` MUST 改写为
-`127.0.0.1:<port>`，原始 Host MUST 放进 `X-Forwarded-Host`。响应 MUST 删除 `Set-Cookie` 并加
-`X-Content-Type-Options: nosniff`。
+声明前缀（段感知匹配）、方法已声明（`GET` 自动含 `HEAD`，`OPTIONS` 恒放行）。
+
+#### Scenario: 未声明路径
+- **WHEN** 请求 `/plugin/<id>/admin/secret` 而清单只声明了 `/link`
+- **THEN** 平台回答 404，不对上游发起请求
+
+### Requirement: 剥离身份与凭据
+
+平台 MUST 剥离 `Cookie`、`X-Tenant-ID`、`X-Bot-ID`、`X-Account-ID`、`X-API-Key`、形如 Keel
+凭据的 `Authorization`（`keel_bot_`/`keel_svc_`/`keel_tenant_`/`keel_admin_`/`keel_setup_`）以及
+部署自身的凭据值（`KEEL_ADMIN_KEY`/`KEEL_BOOTSTRAP_TOKEN`）。插件自己的
+`Bearer <capability token>` MUST 原样转发。
 
 #### Scenario: 平台凭据不外泄
 - **WHEN** 客户端带 `Authorization: Bearer keel_bot_…` 访问 `/plugin/<id>/…`
 - **THEN** 该头不出现在上游请求里，请求仍按插件自己的 token 语义被处理
 
-#### Scenario: 未声明路径
-- **WHEN** 请求 `/plugin/<id>/admin/secret` 而清单只声明了 `/link`
-- **THEN** 平台回答 404，不对上游发起请求
+#### Scenario: 部署凭据不外泄
+- **WHEN** 客户端把 `KEEL_ADMIN_KEY`（或 `KEEL_BOOTSTRAP_TOKEN`）的值作为 Bearer 访问 `/plugin/<id>/…`
+- **THEN** 该值不出现在上游请求里（它没有可识别前缀，靠部署值比对剥离）
 
 #### Scenario: 路径穿越
 - **WHEN** 请求 `/plugin/<id>/link/../../etc/passwd`
@@ -97,6 +104,10 @@ MUST NOT 提供这些变量的值。登记 MUST 带自增序号，释放按序�
 #### Scenario: 上游未监听
 - **WHEN** 插件登记了端口但进程尚未 bind
 - **THEN** 平台回答 502 `E_BRIDGE_UPSTREAM`，响应体不含内部地址
+
+#### Scenario: 请求体超限
+- **WHEN** 请求体超过清单声明的 `max_body_bytes`
+- **THEN** 平台回答 413 `E_BODY_TOO_LARGE`（不是 502）
 
 ### Requirement: 部署开关与释放语义
 

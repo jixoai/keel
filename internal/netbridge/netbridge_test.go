@@ -225,6 +225,45 @@ func TestRegistryHandlerForwardsWithCleanHeaders(t *testing.T) {
 	}
 }
 
+func TestRegistryHandlerStripsDeploymentSecrets(t *testing.T) {
+	// The operator key and the bootstrap token carry no recognisable prefix, so
+	// the shape check alone would forward them to a plugin. A deployment secret
+	// must never reach the loopback process.
+	t.Setenv("KEEL_ADMIN_KEY", "operator-secret-value")
+	t.Setenv("KEEL_BOOTSTRAP_TOKEN", "bootstrap-secret-value")
+	upstream := newEchoUpstream(t)
+	registry := NewRegistry(nil)
+	if _, err := registry.Allocate("demo.plugin", testDecl([]string{"/link"}, []string{"GET"}), ""); err != nil {
+		t.Fatalf("Allocate: %v", err)
+	}
+	registry.mu.Lock()
+	surface := registry.entries["demo.plugin"]
+	surface.Port = upstream.port(t)
+	registry.entries["demo.plugin"] = surface
+	registry.mu.Unlock()
+	handler := registry.RegistryHandler()
+
+	for _, value := range []string{"Bearer operator-secret-value", "operator-secret-value", "Bearer bootstrap-secret-value"} {
+		req := httptest.NewRequest(http.MethodGet, "/plugin/demo.plugin/link/x", nil)
+		req.Header.Set("Authorization", value)
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%q: status = %d", value, rec.Code)
+		}
+		if got := upstream.lastHeaders.Get("Authorization"); got != "" {
+			t.Fatalf("deployment secret %q leaked upstream: %q", value, got)
+		}
+	}
+	// A plugin's own token in the same deployment still travels.
+	req := httptest.NewRequest(http.MethodGet, "/plugin/demo.plugin/link/x", nil)
+	req.Header.Set("Authorization", "Bearer plugin-capability-token")
+	handler.ServeHTTP(httptest.NewRecorder(), req)
+	if got := upstream.lastHeaders.Get("Authorization"); got != "Bearer plugin-capability-token" {
+		t.Fatalf("plugin token was stripped: %q", got)
+	}
+}
+
 func TestRegistryHandlerPassesPluginBearerToken(t *testing.T) {
 	upstream := newEchoUpstream(t)
 	registry := NewRegistry(nil)
