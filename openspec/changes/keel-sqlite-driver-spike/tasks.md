@@ -40,7 +40,7 @@
   guarding; package `sqlite` exports no `Authorizer`, `RegisterConnectionHook`
   or raw connection hook.
 - [x] 4.2 A/B negative controls: `bench/authorizer/modernc` (real adapter
-  guarded pool) denies all eight attacks with `SQLITE_AUTH`; 
+  guarded pool) denies all eight attacks with `SQLITE_AUTH`;
   `bench/authorizer/liustack` allows drop-trigger, identity rewrite, ATTACH,
   `writable_schema`, temp shadow and DDL, and rewrites the identity to
   tenant-B.
