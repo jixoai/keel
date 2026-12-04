@@ -24,7 +24,7 @@ import { effect, safeAreaInsets, Text, View, windowSize } from "nsh";
 import { t, type TranslationKey } from "nsh/i18n";
 import {
   Button,
-  GLASS_BLUR,
+  glassBlur,
   IconButton,
   color,
   font,
@@ -162,7 +162,7 @@ function ChapterRail() {
         minHeight: 0,
         flexDirection: "column",
         backgroundColor: color.sidebar,
-        backdropFilter: GLASS_BLUR,
+        backdropFilter: glassBlur(),
         borderRightWidth: 1,
         borderColor: color.sidebarBorder,
         boxShadow: `inset -1px 0 0 ${color.glassEdge}, inset 0 1px 0 ${color.glassInner}`,

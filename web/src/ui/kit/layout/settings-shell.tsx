@@ -28,7 +28,7 @@ import type { JSX, StyleProp, ViewStyle } from "nsh";
 import { effect, platform, Scroll, Storage, signal, Text, View, windowSize } from "nsh";
 import { Icon, type IconName } from "../../icons";
 import { color, motion, radius as kitRadius, typeScale } from "../tokens";
-import { focusRing, GLASS_BLUR, glassState } from "../components/styles";
+import { focusRing, glassBlur, glassState } from "../components/styles";
 
 /** The rail's two widths (zcode's `grid-cols-[68px…] lg:grid-cols-[268px…]`). */
 export const SETTINGS_RAIL_WIDTH_PX = 68;
@@ -110,7 +110,7 @@ export function SettingsShell(props: SettingsShellProps) {
           flexShrink: 0,
           flexDirection: "column",
           backgroundColor: color.sidebar,
-          backdropFilter: GLASS_BLUR,
+          backdropFilter: glassBlur(),
           borderRightWidth: 1,
           borderColor: color.sidebarBorder,
           boxShadow: `inset -1px 0 0 ${color.glassEdge}, inset 0 1px 0 ${color.glassInner}`,
@@ -157,7 +157,7 @@ export function SettingsShell(props: SettingsShellProps) {
             // panel-radius branch).
             borderRadius: kitRadius.lg,
             backgroundColor: color.card,
-            backdropFilter: GLASS_BLUR,
+            backdropFilter: glassBlur(),
             boxShadow: `inset 0 1px 0 ${color.glassRim}, inset 0 0 0 1px ${color.glassInner}`,
             overflow: "hidden",
           }}

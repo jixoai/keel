@@ -5,6 +5,7 @@
 // Every value here is read *inside* a function: kit style fragments never
 // snapshot a token at module load, so an appearance switch re-renders them.
 import type { StyleProp, ViewStyle } from "nsh";
+import { platform } from "nsh";
 import { alpha, color, radius, space } from "../tokens";
 
 /** The dense control ladder the kit uses for sm/default/lg sizes, plus the
@@ -109,12 +110,20 @@ export const disabledOpacity = 0.5;
 export const GLASS_BLUR = "blur(26px) saturate(180%)";
 export const GLASS_BLUR_CONTROL = "blur(14px)";
 
+/** Backdrop blur is a web-only finish: the native renderer samples the window
+ * material instead of the app background, which washes every glass surface
+ * toward light grey and destroys the dark theme's contrast. Native keeps the
+ * translucent fill, rim and shadow, so the surface composites over the app
+ * background; the web keeps the configured blur unchanged. */
+export const glassBlur = (value: string = GLASS_BLUR): string | undefined =>
+  platform.os === "web" ? value : undefined;
+
 /** The thinnest pane: the panels a page is laid out in (`--panel`). */
 export const glassPanel = (): StyleProp<ViewStyle> => ({
   backgroundColor: color.panel,
   borderWidth: 1,
   borderColor: color.glassEdge,
-  backdropFilter: GLASS_BLUR,
+  backdropFilter: glassBlur(),
   boxShadow: `inset 0 1px 0 ${color.glassRim}, inset 0 0 0 1px ${color.glassInner}`,
 });
 
@@ -123,7 +132,7 @@ export const glassCard = (): StyleProp<ViewStyle> => ({
   backgroundColor: color.card,
   borderWidth: 1,
   borderColor: color.glassEdge,
-  backdropFilter: GLASS_BLUR,
+  backdropFilter: glassBlur(),
   boxShadow: `inset 0 1px 0 ${color.glassRim}, inset 0 0 0 1px ${color.glassInner}, 0 1px 2px ${color.glassContact}`,
 });
 
@@ -132,7 +141,7 @@ export const glassPopover = (): StyleProp<ViewStyle> => ({
   backgroundColor: color.popover,
   borderWidth: 1,
   borderColor: color.popoverEdge,
-  backdropFilter: GLASS_BLUR,
+  backdropFilter: glassBlur(),
   boxShadow: `inset 0 1px 0 ${color.glassRim}, inset 0 -1px 0 ${color.popoverUnder}, 0 24px 60px -18px ${color.glassShade}, 0 6px 16px -6px ${color.glassLift}`,
 });
 
@@ -141,7 +150,7 @@ export const glassControl = (): StyleProp<ViewStyle> => ({
   backgroundColor: color.glassControl,
   borderWidth: 1,
   borderColor: color.glassControlRim,
-  backdropFilter: GLASS_BLUR_CONTROL,
+  backdropFilter: glassBlur(GLASS_BLUR_CONTROL),
   boxShadow: `inset 0 1px 0 ${color.glassRim}, 0 1px 2px ${color.glassContact}`,
 });
 
@@ -172,7 +181,7 @@ export const glassPrimary = (): StyleProp<ViewStyle> => ({
   backgroundColor: color.primary,
   borderWidth: 1,
   borderColor: color.primaryEdge,
-  backdropFilter: GLASS_BLUR_CONTROL,
+  backdropFilter: glassBlur(GLASS_BLUR_CONTROL),
   boxShadow: `inset 0 1px 0 ${color.primaryRim}, inset 0 -1px 0 ${color.primaryUnder}, inset 0 0 0 1px ${color.primaryInner}, 0 1px 2px ${color.glassContact}`,
 });
 

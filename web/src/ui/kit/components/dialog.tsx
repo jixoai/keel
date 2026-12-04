@@ -44,7 +44,7 @@ import { Scroll, safeAreaInsets, Text, View, windowSize } from "nsh";
 import { Dialog as NativeDialog, Button as NativeButton } from "nsh/base";
 import { Icon } from "../../icons";
 import { color, radius, space, typeScale, weight } from "../tokens";
-import { disabledOpacity, focusRing, glassPopover } from "./styles";
+import { disabledOpacity, focusRing, glassBlur, glassPopover } from "./styles";
 
 export type DialogSize = "sm" | "default" | "lg";
 
@@ -107,7 +107,7 @@ export function Dialog(props: {
       // The scrim: the theme's own shade at full strength (60% black in the
       // dark appearance), plus the reference's `backdrop-blur-xs` so what is
       // behind the modal visibly recedes instead of merely dimming.
-      backdropStyle={{ backgroundColor: color.glassShade, backdropFilter: "blur(4px)" }}
+      backdropStyle={{ backgroundColor: color.glassShade, backdropFilter: glassBlur("blur(4px)") }}
       backdropTestID={part("backdrop")}
       style={{
         position: "absolute",
