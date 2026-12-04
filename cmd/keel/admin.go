@@ -90,7 +90,8 @@ Storage:
                            $KEEL_HOME/config.toml or ~/.keel/config.toml)
   Without --project these commands use KEEL_DSN (PostgreSQL) exactly as before.
   [server] tenant is the default tenant for bootstrap/reset when --project is
-  set; an explicit --tenant or KEEL_SERVE_TENANT still wins.
+  set; an explicit --tenant or KEEL_SERVE_TENANT still wins. "usage show"
+  remains PostgreSQL-only: SQLite projects have no usage_ledger table.
 
 The plaintext tenant API key is printed exactly once, by "tenant create" /
 "key create". It is stored only as a SHA-256 hash; there is no command that shows
@@ -757,6 +758,10 @@ func runAdminUsageShow(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	defer st.Close()
+	if st.Backend() == store.BackendSQLite {
+		fmt.Fprintln(stderr, "keel admin usage show: the usage ledger is PostgreSQL-only; SQLite projects do not expose it through this command")
+		return 1
+	}
 	if exists, err := st.TenantExists(ctx, tenantID); err != nil {
 		fmt.Fprintf(stderr, "keel admin: %v\n", err)
 		return 1

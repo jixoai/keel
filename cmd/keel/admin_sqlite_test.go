@@ -187,6 +187,38 @@ func TestAdminProjectBootstrapAndResetSQLite(t *testing.T) {
 		!strings.Contains(stdout.String(), extraTenant.String()) || !strings.Contains(stdout.String(), "extra") {
 		t.Fatalf("tenant list did not report the project tenants:\n%s", stdout.String())
 	}
+
+	// Quotas are part of the same local operator surface on SQLite.
+	stdout.Reset()
+	stderr.Reset()
+	if code := runAdminCmd([]string{
+		"quota", "set", "--project", root, "--config", globalPath,
+		"--tenant", tenantID.String(), "--streams", "7",
+	}, &stdout, &stderr); code != 0 {
+		t.Fatalf("quota set exit %d\nstdout=%s\nstderr=%s", code, stdout.String(), stderr.String())
+	}
+	stdout.Reset()
+	stderr.Reset()
+	if code := runAdminCmd([]string{
+		"quota", "show", "--project", root, "--config", globalPath,
+		"--tenant", tenantID.String(),
+	}, &stdout, &stderr); code != 0 {
+		t.Fatalf("quota show exit %d\nstdout=%s\nstderr=%s", code, stdout.String(), stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "streams:    7") {
+		t.Fatalf("quota show did not report the SQLite quota:\n%s", stdout.String())
+	}
+
+	// The usage ledger is a PostgreSQL table; the command refuses explicitly
+	// instead of leaking the store's fail-closed internal error.
+	stdout.Reset()
+	stderr.Reset()
+	if code := runAdminCmd([]string{
+		"usage", "show", "--project", root, "--config", globalPath,
+		"--tenant", tenantID.String(),
+	}, &stdout, &stderr); code != 1 || !strings.Contains(stderr.String(), "PostgreSQL-only") {
+		t.Fatalf("usage show on SQLite: exit=%d stderr=%s", code, stderr.String())
+	}
 }
 
 // TestAdminProjectRequiresStorage pins the fail-closed rule: --project never
