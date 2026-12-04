@@ -59,7 +59,7 @@ Interpretation:
 - Performance is a real liustack win, including Keel's shape. In `tx batch=1`
   liustack is ~1.57× faster (11.1k vs 7.1k inserts/s). Modernc has the lower
   median and p99 (48µs / 269µs vs 4.8ms / 14.5ms), but every modernc `tx` run
-  contains a 4.4-5.1s stall (a 5s busy wait that usually succeeds; the r3 run
+  contains a 3.7-5.1s stall (a 5s busy wait that usually succeeds; the r3 run
   produced 2 `SQLITE_BUSY`). Liustack makes every writer wait ~5ms but bounds
   the maximum at 14-22ms, so its distribution is flatter with no 5s cliff.
 - The batched shape is the largest gap: 53.7k vs 6.3k inserts/s (~8.6×), with
@@ -256,7 +256,7 @@ Why:
    be dismantled with DDL.
 3. **Performance is a real liustack win:** ~1.57× in Keel's `tx batch=1`
    shape, ~8.6× for batched transactions and ~1.42× for autocommit, with no
-   busy-timeout cliff (modernc had 4.4-5.1s stalls in every `tx` run). That is
+   busy-timeout cliff (modernc had 3.7-5.1s stalls in every `tx` run). That is
    not enough to offset a parameter-binding correctness bug and a missing
    security boundary, but it makes liustack a credible future candidate once
    the two blockers are fixed. Modernc's tail could also be improved inside
