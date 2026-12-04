@@ -354,21 +354,21 @@ func argsAllowedFields(command Command) map[string]bool {
 	case CommandOpen:
 		return allow("url", "authMethod", "timeoutMs")
 	case CommandRead:
-		return allow("selector", "ref", "format", "timeoutMs")
+		return allow("selector", "format", "timeoutMs")
 	case CommandSnapshot:
 		return allow("timeoutMs")
 	case CommandClick:
 		return allow("selector", "ref", "timeoutMs")
 	case CommandFill:
-		return allow("selector", "ref", "value", "timeoutMs")
+		return allow("selector", "value", "timeoutMs")
 	case CommandPress:
-		return allow("selector", "ref", "key", "timeoutMs")
+		return allow("selector", "key", "timeoutMs")
 	case CommandScroll:
 		return allow("dx", "dy", "timeoutMs")
 	case CommandWaitFor:
 		return allow("selector", "text", "url", "timeoutMs")
 	case CommandUpload:
-		return allow("selector", "ref", "fileRef", "timeoutMs")
+		return allow("selector", "fileRef", "timeoutMs")
 	case CommandDownload:
 		return allow("selector", "ref", "timeoutMs")
 	case CommandScreenshot:
