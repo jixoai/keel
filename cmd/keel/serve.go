@@ -53,6 +53,7 @@ import (
 	"github.com/jixoai/keel/internal/mediawiring"
 	keelmetrics "github.com/jixoai/keel/internal/metrics"
 	"github.com/jixoai/keel/internal/modelcfg"
+	"github.com/jixoai/keel/internal/netbridge"
 	"github.com/jixoai/keel/internal/notify"
 	"github.com/jixoai/keel/internal/placement"
 	placementwiring "github.com/jixoai/keel/internal/placement/wiring"
@@ -1592,10 +1593,19 @@ func runServe(parent context.Context, opts serveOptions) error {
 	// serves the same path from the web build only if no plugin claims it.
 	pluginUI := newPluginUIHandler(product.pluginManager, log)
 
+	// The plugin network bridge (change keel-plugin-network-bridge): the platform
+	// forwards `/plugin/<id>/…` to a registered sidecar's loopback port. The
+	// namespace is deliberately distinct from `/plugins/<id>/` (the hosted UI
+	// assets): one is a session-authenticated web surface, the other is a
+	// capability surface whose authority is the plugin's own token.
+	pluginBridge := product.pluginSurface.networkBridgeHandler()
+
 	dispatch := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.URL.Path == "/v1" || strings.HasPrefix(r.URL.Path, "/v1/") || r.URL.Path == "/metrics":
 			apiMux.ServeHTTP(w, r)
+		case strings.HasPrefix(r.URL.Path, "/plugin/"):
+			pluginBridge.ServeHTTP(w, r)
 		case strings.HasPrefix(r.URL.Path, "/plugins/"):
 			// Only the namespace with an id is a plugin UI. The bare /plugins is
 			// the web client's own route: a reload there must serve the SPA, not
@@ -1704,6 +1714,10 @@ type productLayer struct {
 	// pluginManager is the lifecycle authority over plugins; api serves it and
 	// the runtime is only ever told what to load through it.
 	pluginManager *harnessext.Manager
+	// pluginSurface carries the plugin layer's non-manager seams: the trusted
+	// context callback, the project file roots and the network bridge registry
+	// (nil when the deployment switch is off).
+	pluginSurface *pluginSurface
 	// notifications and taskLog are the recovery supervisor's owner/parent
 	// rungs. They stay product-layer services; the supervisor receives narrow
 	// adapters.
@@ -2497,6 +2511,7 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 		triggers:           triggers,
 		plugins:            plugins,
 		pluginManager:      manager,
+		pluginSurface:      surface,
 		notifications:      notifications,
 		taskLog:            taskLog,
 		api:                api,
@@ -2596,6 +2611,9 @@ type pluginSurface struct {
 	// browserPort is the v1 wire surface. It shares the sidecar verifier and its
 	// nonce registry; nil when trusted context is unarmed.
 	browserPort *browserPortWiring
+	// networkBridge is the platform's plugin HTTP surface registry (change
+	// keel-plugin-network-bridge); nil when the deployment switch is off.
+	networkBridge *netbridge.Registry
 }
 
 // trustedOptions unwraps the loader options from the wiring (nil when unarmed).
@@ -2763,6 +2781,18 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 			callbackOwned.Close(closeCtx)
 		}
 	}()
+	// The plugin network bridge is a deployment switch: when on, a sidecar that
+	// declares provides.network_bridge gets a loopback port and this origin as
+	// its public base. The switch chooses whether the platform offers the IO
+	// capability at all; the plugin decides whether it uses it.
+	publicBaseURL := strings.TrimSpace(os.Getenv("KEEL_PUBLIC_BASE_URL"))
+	var networkBridgeRegistry *netbridge.Registry
+	if pluginNetworkBridgeEnabled(os.Getenv("KEEL_PLUGIN_NETWORK_BRIDGE")) {
+		networkBridgeRegistry = netbridge.NewRegistry(log)
+		log.Info("plugin network bridge enabled", "public_base", publicBaseURL != "")
+	} else {
+		log.Info("plugin network bridge disabled", "switch", "KEEL_PLUGIN_NETWORK_BRIDGE=off")
+	}
 	// Project file roots are opt-in per project: a project without a product
 	// namespace exposes no data root, and a plugin's DataRoot stays nil.
 	projectRoots, err := newProjectRootWiring(opts, log)
@@ -2911,6 +2941,12 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 				TrustedContext: trustedOptions(trusted),
 				HostEnv:        hostEnv,
 				DataRoots:      sidecarRoots,
+				// The platform-owned HTTP surface: a sidecar that declares
+				// provides.network_bridge gets a loopback port and the public
+				// base of this deployment, injected in its environment. Empty
+				// when the deployment switch is off (KEEL_PLUGIN_NETWORK_BRIDGE=off).
+				NetworkBridge: networkBridgeRegistry,
+				PublicBaseURL: publicBaseURL,
 			}),
 		},
 		KeelVersion: version,
@@ -2991,7 +3027,8 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 			return nil, fmt.Errorf("browser port wire: %w", err)
 		}
 	}
-	surface := &pluginSurface{manager: manager, toolIndex: toolIndex, runtime: plugins, callback: callback, projectRoot: projectRoots, browserPort: browserPort}
+	surface := &pluginSurface{manager: manager, toolIndex: toolIndex, runtime: plugins, callback: callback,
+		projectRoot: projectRoots, browserPort: browserPort, networkBridge: networkBridgeRegistry}
 	// The product layer owns the listeners and the live plugin runtime from here;
 	// the deferred cleanup is for the error paths above.
 	pluginsBooted = false
@@ -3406,4 +3443,36 @@ func joinDetail(existing, added string) string {
 	default:
 		return existing + "; " + added
 	}
+}
+
+// pluginNetworkBridgeEnabled reads the deployment switch. Empty means on (the
+// capability ships enabled); the closed set of values is "", "on", "1",
+// "true", "enabled" for on and "off", "0", "false", "disabled" for off. An
+// unrecognized value fails closed (off) and is logged by the caller: an
+// operator typo must not silently open a public surface.
+func pluginNetworkBridgeEnabled(value string) bool {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "", "on", "1", "true", "enabled", "yes":
+		return true
+	case "off", "0", "false", "disabled", "no":
+		return false
+	default:
+		return false
+	}
+}
+
+// networkBridgeHandler is the dispatcher entry for `/plugin/<id>/…`. A
+// deployment with the switch off answers 404 for the whole namespace (the
+// capability is honestly absent rather than silently open), and an enabled
+// deployment without a registry is a wiring bug worth surfacing the same way.
+func (s *pluginSurface) networkBridgeHandler() http.Handler {
+	if s == nil || s.networkBridge == nil {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json; charset=utf-8")
+			w.Header().Set("X-Content-Type-Options", "nosniff")
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"code":"E_NO_BRIDGE","error":"the plugin network bridge is not enabled in this deployment","gateway":"` + netbridge.KeyPrefix + `"}`))
+		})
+	}
+	return s.networkBridge.RegistryHandler()
 }

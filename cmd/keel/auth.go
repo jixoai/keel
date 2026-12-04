@@ -208,6 +208,17 @@ func boardBridgeRoute(method, path string) bool {
 		strings.HasSuffix(path, "/events")
 }
 
+// pluginBridgeRoute is the platform's plugin HTTP surface namespace
+// (change keel-plugin-network-bridge). It is a capability surface, not a
+// session surface: the plugin's own token authorizes the request, and Keel
+// holds no copy of it. The middleware therefore forwards without a session but
+// removes every identity and credential header it would otherwise have trusted,
+// so a caller cannot smuggle a platform credential (or a forged tenant) into a
+// plugin process.
+func pluginBridgeRoute(path string) bool {
+	return strings.HasPrefix(path, "/plugin/")
+}
+
 // mode is the boot log and doctor label.
 func (a *authController) mode() string { return string(a.cfg.Mode) }
 
@@ -222,6 +233,16 @@ func (a *authController) serve(w http.ResponseWriter, r *http.Request, next http
 	// middleware (not a client header) decides the tenant. A browser's module
 	// import sends cookies automatically; it cannot send X-Tenant-ID.
 	protectedPluginUI := strings.HasPrefix(path, "/plugins/")
+	// The plugin network bridge (`/plugin/<id>/...`, change
+	// keel-plugin-network-bridge) is not a session surface: the plugin's own
+	// token authorizes the request, Keel holds no copy of it, and the netbridge
+	// forwarder strips every identity header Keel would have injected. It is its
+	// own branch (rather than left to the non-/v1 catch-all below) so that a
+	// future narrowing of the static pass-through cannot lock the capability out.
+	if pluginBridgeRoute(path) {
+		next.ServeHTTP(w, r)
+		return
+	}
 	// Probes and the public static app do not require a session: the login form
 	// must be able to load. /metrics follows the pre-existing operator contract.
 	if !protectedPluginUI &&

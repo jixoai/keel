@@ -138,7 +138,7 @@ func TestSidecarEnvironmentCarriesOnlyItsOwnDataRoot(t *testing.T) {
 		DataRoots: host,
 	})
 	manifest := &pluginpkg.Manifest{ID: "vendor.one", Version: "1.0.0", Kind: pluginpkg.KindSidecar}
-	env := loader.environment(pluginpkg.Package{Dir: t.TempDir(), Manifest: manifest}, manifest, &dataRoot)
+	env := loader.environment(pluginpkg.Package{Dir: t.TempDir(), Manifest: manifest}, manifest, &dataRoot, nil)
 	values := map[string]string{}
 	for _, entry := range env {
 		name, value, ok := strings.Cut(entry, "=")
