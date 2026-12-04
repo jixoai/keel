@@ -238,6 +238,22 @@ func TestWireValidatesRequest(t *testing.T) {
 		{"empty waitFor", func(call *wireCall) { call.Command = string(CommandWaitFor) }, http.StatusBadRequest, CodeInvalidRequest},
 		{"heartbeat without lease", func(call *wireCall) { call.Command = string(wireHeartbeat) }, http.StatusBadRequest, CodeInvalidRequest},
 		{"open with lease", func(call *wireCall) { call.LeaseID = "lease-1" }, http.StatusBadRequest, CodeInvalidRequest},
+		{"read rejects ref", func(call *wireCall) {
+			call.Command, call.LeaseID = string(CommandRead), "lease-1"
+			call.Args = map[string]any{"ref": "#home"}
+		}, http.StatusBadRequest, CodeInvalidRequest},
+		{"fill rejects ref", func(call *wireCall) {
+			call.Command, call.LeaseID = string(CommandFill), "lease-1"
+			call.Args = map[string]any{"ref": "#email", "value": "x@example.test"}
+		}, http.StatusBadRequest, CodeInvalidRequest},
+		{"press rejects ref", func(call *wireCall) {
+			call.Command, call.LeaseID = string(CommandPress), "lease-1"
+			call.Args = map[string]any{"ref": "#submit", "key": "Enter"}
+		}, http.StatusBadRequest, CodeInvalidRequest},
+		{"upload rejects ref", func(call *wireCall) {
+			call.Command, call.LeaseID = string(CommandUpload), "lease-1"
+			call.Args = map[string]any{"ref": "#export", "fileRef": "file-1"}
+		}, http.StatusBadRequest, CodeInvalidRequest},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
