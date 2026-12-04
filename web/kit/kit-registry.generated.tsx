@@ -8,7 +8,7 @@
 // a module no manifest entry needs cannot break the gallery's build.
 // kit:      web/src/ui/kit
 // barrel:   ../src/ui/kit/index (public exit)
-// exported: 192 (imported 78, unlisted 114)
+// exported: 201 (imported 78, unlisted 123)
 // composite sub-components: 36
 // defined in more than one module (the shortest path wins, others listed):
 //   Accordion: also in ../src/ui/kit/components/accordion
@@ -439,6 +439,8 @@ export const kitDetected: string[] = [
   "font",
   "GLASS_BLUR",
   "GLASS_BLUR_CONTROL",
+  "glassBlur",
+  "glassBlurFor",
   "glassCard",
   "glassControl",
   "glassField",
@@ -456,6 +458,12 @@ export const kitDetected: string[] = [
   "iconSize",
   "initialsOf",
   "Input",
+  "InputGroup",
+  "InputGroupAddon",
+  "InputGroupButton",
+  "InputGroupInput",
+  "InputGroupText",
+  "InputGroupTextarea",
   "invalidRing",
   "Kbd",
   "KbdCap",
@@ -530,6 +538,7 @@ export const kitDetected: string[] = [
   "TooltipText",
   "typeScale",
   "weight",
+  "withoutUndefined",
   "WORKSPACE_SHELL_DRAWER_MAX_WIDTH_PX",
   "WORKSPACE_SHELL_HEADER_HEIGHT_PX",
   "WORKSPACE_SHELL_MAIN_MIN_WIDTH_PX",
@@ -595,6 +604,8 @@ export const kitUnlisted: string[] = [
   "font",
   "GLASS_BLUR",
   "GLASS_BLUR_CONTROL",
+  "glassBlur",
+  "glassBlurFor",
   "glassCard",
   "glassControl",
   "glassField",
@@ -611,6 +622,12 @@ export const kitUnlisted: string[] = [
   "IconButton",
   "iconSize",
   "initialsOf",
+  "InputGroup",
+  "InputGroupAddon",
+  "InputGroupButton",
+  "InputGroupInput",
+  "InputGroupText",
+  "InputGroupTextarea",
   "invalidRing",
   "KbdCap",
   "LEGACY_WORKSPACE_SHELL_LAYOUT_STORAGE_KEY",
@@ -649,6 +666,7 @@ export const kitUnlisted: string[] = [
   "TooltipText",
   "typeScale",
   "weight",
+  "withoutUndefined",
   "WORKSPACE_SHELL_DRAWER_MAX_WIDTH_PX",
   "WORKSPACE_SHELL_HEADER_HEIGHT_PX",
   "WORKSPACE_SHELL_MAIN_MIN_WIDTH_PX",

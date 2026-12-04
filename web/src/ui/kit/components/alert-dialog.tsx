@@ -31,7 +31,7 @@ import { Dialog as NativeDialog } from "nsh/base";
 import { Icon } from "../../icons";
 import { alpha, color, radius, space, typeScale, weight } from "../tokens";
 import { Button } from "./button";
-import { glassPopover } from "./styles";
+import { glassBlur, glassPopover } from "./styles";
 
 /** Where the footer stops being one row and stacks, shadcn's `sm` (`flex-col-reverse
  * gap-2 sm:flex-row sm:justify-end`): below it the two buttons would push each
@@ -74,7 +74,7 @@ export function AlertDialog(props: {
       onOpenChange={() => props.onCancel?.()}
       // One scrim for every modal: the theme's shade at full strength (60%
       // black in the dark appearance) and the reference's `backdrop-blur-xs`.
-      backdropStyle={{ backgroundColor: color.glassShade, backdropFilter: "blur(4px)" }}
+      backdropStyle={{ backgroundColor: color.glassShade, backdropFilter: glassBlur("blur(4px)") }}
       // The native layer has no placement and no flex parent: the popup is a
       // transparent full-window wrapper that centers its card. `box-none`
       // leaves the margin's presses to the backdrop.

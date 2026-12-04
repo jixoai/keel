@@ -43,7 +43,7 @@ import {
 import {
   Button,
   Dialog,
-  GLASS_BLUR,
+  glassBlur,
   IconButton,
   Switch,
   color,
@@ -91,7 +91,7 @@ export function SystemBar() {
         paddingLeft: barPaddingLeft(),
         paddingRight: isMobile() ? space.sm : space.lg,
         backgroundColor: color.panel,
-        backdropFilter: GLASS_BLUR,
+        backdropFilter: glassBlur(),
         borderBottomWidth: 1,
         borderBottomColor: color.border,
         boxShadow: `inset 0 1px 0 ${color.glassInner}`,
