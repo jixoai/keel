@@ -22,6 +22,12 @@ observable contract reference vercel/board @ 26428ed4e0661ff362c59abdf1215997c59
 attribution is recorded in keel-board's NOTICE and LICENSE. Keel imports it as a
 normal Go module dependency (pinned in go.mod); it is not vendored or modified.
 
+This product includes a streaming-safe adaptation of the chat Markdown
+normalization in huacnlee/noop (`app/markdown.ts` at commit b0b46c7),
+Copyright 2026 Jason Lee, licensed under the MIT License. The license text is
+in third_party/noop-LICENSE; the adapted file
+(web/src/screens/chat-markdown.ts) carries the upstream attribution.
+
 This product includes modernc.org/sqlite v1.63.0 (https://modernc.org/sqlite), a pure-Go
 translation of SQLite, licensed under the BSD 3-Clause License — Copyright (c) 2017 The
 Sqlite Authors. The license text is in third_party/modernc-sqlite-LICENSE. The embedded

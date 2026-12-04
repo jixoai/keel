@@ -65,6 +65,7 @@ import { McpAppSlot } from "../surfaces/mcp-app";
 import { currentPluginTarget } from "../plugins/forms";
 import { PluginMessagePartSlot, PluginToolRendererEntry, PluginToolRendererSlot } from "../plugins/slots";
 import { AttachmentRow, uniqueAttachments } from "./attachment-row";
+import { MessageResponse } from "./message-markdown";
 import { oarAccess } from "../data/oar";
 import { taskPanelAccess } from "../data/tasks";
 import {
@@ -241,8 +242,17 @@ const thinkingSeconds = (durationMs: number | undefined): number | undefined =>
 /** Thinking is folded by default — streaming shows one live summary line,
  * once settled the fold is titled with how long it took (C11). The fold is the
  * kit's Collapsible, so the chevron is the component's own. */
-function ThinkingBlock(props: { turnId: string; text: string; running: boolean; durationMs?: number }) {
-  const key = `${props.turnId}-thinking`;
+export function ReasoningBlock(props: {
+  turnId: string;
+  segmentId: string;
+  text: string;
+  running: boolean;
+  durationMs?: number;
+}) {
+  // One turn may hold several work segments (a guide starts a new one), each
+  // with its own reasoning: the fold key must include the segment or opening
+  // one expands all of them.
+  const key = `${props.turnId}-thinking-${props.segmentId}`;
   const open = () => isOpen(expandedThinking(), key, false);
   const label = () => {
     // The reference's own words (`chat.reasoning.thinking` / `.thought` /
@@ -259,20 +269,27 @@ function ThinkingBlock(props: { turnId: string; text: string; running: boolean; 
     <Collapsible
       open={open()}
       accessibilityLabel="思考过程"
+      testID={`reasoning-${props.turnId}-${props.segmentId}`}
       content={
         <View style={{ flexDirection: "row", gap: space.sm, paddingLeft: space.xs }}>
           <View style={{ width: space.xxs, backgroundColor: color.border, borderRadius: radius.pill }} />
-          <Text
-            style={{
-              flex: 1,
-              userSelect: "text",
-              fontSize: typeScale.sm,
-              lineHeight: Math.round(typeScale.sm * lineHeight.relaxed),
-              color: color.mutedForeground,
-            }}
-          >
-            {props.text}
-          </Text>
+          <View style={{ flex: 1 }}>
+            <If
+              when={platform.idiom === "terminal"}
+              else={<MessageResponse text={props.text} compact />}
+            >
+              <Text
+                style={{
+                  userSelect: "text",
+                  fontSize: typeScale.sm,
+                  lineHeight: Math.round(typeScale.sm * lineHeight.relaxed),
+                  color: color.mutedForeground,
+                }}
+              >
+                {props.text}
+              </Text>
+            </If>
+          </View>
         </View>
       }
     >
@@ -302,43 +319,17 @@ function ThinkingBlock(props: { turnId: string; text: string; running: boolean; 
   );
 }
 
-/** The streaming caret the kit has no piece for (its one gap in this file): a
- * 2px token bar that pulses where the text is arriving. `TextView` takes it as
- * an element, so it stays a decoration, not a component of its own. */
-function StreamCaret() {
-  return (
-    <View
-      style={{
-        width: space.xxs,
-        height: typeScale.lg,
-        marginLeft: space.xxs,
-        borderRadius: radius.pill,
-        backgroundColor: color.brand,
-        animationName: "pulse",
-        animationDuration: 900,
-        animationIterationCount: "infinite",
-      }}
-    />
-  );
-}
-
 /** The one assistant-text renderer: a committed segment's text and the live
  * streaming preview are the same component on the same path, so the moment the
  * preview is committed nothing re-flows, re-wraps or re-styles (C7). The only
- * difference is the streaming caret. */
+ * difference is the streaming flag (parser mode + caret). The terminal keeps
+ * its plain-text row: it is a text host, not the graphical Markdown surface. */
 function AssistantText(props: { text: string; streaming: boolean }) {
   const termWidth = Math.max(20, Math.floor(windowSize().width / 8) - 6);
   return (
     <If
       when={platform.idiom === "terminal"}
-      else={
-        <TextView
-          markdown={props.text}
-          selectable
-          options={{ streaming: props.streaming }}
-          streamingCaret={props.streaming ? <StreamCaret /> : undefined}
-        />
-      }
+      else={<MessageResponse text={props.text} streaming={props.streaming} />}
     >
       <Text
         style={{
@@ -1281,8 +1272,9 @@ export function TurnRow(props: {
                     content={
                       <View style={{ gap: space.md }}>
                         <If when={!!segment.assistantThinking}>
-                          <ThinkingBlock
+                          <ReasoningBlock
                             turnId={props.turn().turnId}
+                            segmentId={segment.segmentId}
                             text={segment.assistantThinking ?? ""}
                             durationMs={thinkingDurationMs(props.turn(), segment)}
                             running={
