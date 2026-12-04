@@ -22,9 +22,9 @@ contract bug, not a palette preference.
 - Route every direct `GLASS_BLUR` / `GLASS_BLUR_CONTROL` / dialog backdrop use
   through the gate; no component keeps its own blur.
 - Keep the web appearance unchanged; light appearance remains locked.
-- Add a native regression test: the login gate's card/header must not carry a
-  `backdropFilter` on a native target, and the captured window must be readable
-  (before/after screenshots in the evidence).
+- Add a target-agnostic regression test for the `glassBlurFor(os)` gate, and
+  capture before/after screenshots of the packaged macOS app as the readability
+  evidence.
 
 ## Impact
 

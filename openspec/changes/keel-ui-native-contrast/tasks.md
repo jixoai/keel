@@ -6,7 +6,7 @@
       returns the requested blur; on native it returns `undefined`. Export it
       as the only way components ask for a backdrop blur.
 - [x] 1.2 Switch every glass helper (`glassPanel`, `glassCard`, `glassPopover`,
-      `glassControl`, `glassField`, `glassPrimary`) and direct call site
+      `glassControl`, `glassPrimary`) and direct call site
       (`system-bar`, `settings-shell`, `sidebar`, `workspace-shell`,
       `books/shell`, dialog/alert-dialog backdrops) to `glassBlur()`.
 - [x] 1.3 Keep the web visual result byte-for-byte equivalent: `glassBlur()`

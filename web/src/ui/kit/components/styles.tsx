@@ -4,7 +4,7 @@
 //
 // Every value here is read *inside* a function: kit style fragments never
 // snapshot a token at module load, so an appearance switch re-renders them.
-import type { StyleProp, ViewStyle } from "nsh";
+import type { OS, StyleProp, ViewStyle } from "nsh";
 import { platform } from "nsh";
 import { alpha, color, radius, space } from "../tokens";
 
@@ -115,7 +115,7 @@ export const GLASS_BLUR_CONTROL = "blur(14px)";
  * toward light grey and destroys the dark theme's contrast. Native keeps the
  * translucent fill, rim and shadow, so the surface composites over the app
  * background; the web keeps the configured blur unchanged. */
-export const glassBlurFor = (os: string, value: string = GLASS_BLUR): string | undefined =>
+export const glassBlurFor = (os: OS, value: string = GLASS_BLUR): string | undefined =>
   os === "web" ? value : undefined;
 
 /** The platform the app is running on, through the same gate. */
