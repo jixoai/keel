@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -21,27 +22,34 @@ import (
 // echoUpstream is a loopback HTTP server that echoes what the bridge forwarded:
 // the Host it received, the path, selected headers, and the body. It is the
 // plugin's stand-in: a listener the platform talks to over loopback.
+//
+// The facts are written from the server's handler goroutine and read from the
+// test goroutine, so every record/read goes through the mutex: a refusal path
+// (413/502) can return to the test while the upstream handler is still draining
+// a truncated body (that is exactly the -race finding CI reported).
 type echoUpstream struct {
 	server *httptest.Server
-	// seen records one request's facts for assertions.
-	lastHost     string
-	lastPath     string
-	lastHeaders  http.Header
-	lastBody     string
-	lastMethod   string
-	cookieHeader string
+
+	mu          sync.Mutex
+	lastHost    string
+	lastPath    string
+	lastHeaders http.Header
+	lastBody    string
+	lastMethod  string
 }
 
 func newEchoUpstream(t *testing.T) *echoUpstream {
 	t.Helper()
 	up := &echoUpstream{}
 	up.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		up.mu.Lock()
 		up.lastHost = r.Host
 		up.lastPath = r.URL.Path
 		up.lastHeaders = r.Header.Clone()
 		up.lastMethod = r.Method
-		body, _ := io.ReadAll(r.Body)
 		up.lastBody = string(body)
+		up.mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Set-Cookie", "plugin=evil; Path=/")
 		w.Header().Set("Access-Control-Allow-Origin", "chrome-extension://abc")
@@ -50,6 +58,27 @@ func newEchoUpstream(t *testing.T) *echoUpstream {
 	}))
 	t.Cleanup(up.server.Close)
 	return up
+}
+
+// record returns one consistent snapshot of the last forwarded request.
+func (u *echoUpstream) record() (host, path, method, body string, headers http.Header) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	return u.lastHost, u.lastPath, u.lastMethod, u.lastBody, u.lastHeaders.Clone()
+}
+
+// lastRequest is a convenience for the common "read everything" assertions.
+func (u *echoUpstream) lastRequest() echoRecord {
+	host, path, method, body, headers := u.record()
+	return echoRecord{host: host, path: path, method: method, body: body, headers: headers}
+}
+
+type echoRecord struct {
+	host    string
+	path    string
+	method  string
+	body    string
+	headers http.Header
 }
 
 func (u *echoUpstream) port(t *testing.T) int {
@@ -196,21 +225,22 @@ func TestRegistryHandlerForwardsWithCleanHeaders(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
 	}
-	if upstream.lastPath != "/link/abc" {
-		t.Fatalf("upstream path = %q", upstream.lastPath)
+	seen := upstream.lastRequest()
+	if seen.path != "/link/abc" {
+		t.Fatalf("upstream path = %q", seen.path)
 	}
-	if upstream.lastHost != fmt.Sprintf("127.0.0.1:%d", upstream.port(t)) {
-		t.Fatalf("upstream Host = %q, want loopback", upstream.lastHost)
+	if seen.host != fmt.Sprintf("127.0.0.1:%d", upstream.port(t)) {
+		t.Fatalf("upstream Host = %q, want loopback", seen.host)
 	}
 	for _, name := range []string{"Cookie", "X-Tenant-ID", "X-Bot-ID", "X-API-Key", "Authorization"} {
-		if value := upstream.lastHeaders.Get(name); value != "" {
+		if value := seen.headers.Get(name); value != "" {
 			t.Fatalf("header %s leaked upstream: %q", name, value)
 		}
 	}
-	if got := upstream.lastHeaders.Get("X-Forwarded-Host"); got != "omni2.fde2e.com" {
+	if got := seen.headers.Get("X-Forwarded-Host"); got != "omni2.fde2e.com" {
 		t.Fatalf("X-Forwarded-Host = %q", got)
 	}
-	if got := upstream.lastHeaders.Get("X-Forwarded-For"); got != "203.0.113.9" {
+	if got := seen.headers.Get("X-Forwarded-For"); got != "203.0.113.9" {
 		t.Fatalf("X-Forwarded-For = %q", got)
 	}
 	// Response hygiene: Set-Cookie removed, plugin CORS preserved.
@@ -251,7 +281,7 @@ func TestRegistryHandlerStripsDeploymentSecrets(t *testing.T) {
 		if rec.Code != http.StatusOK {
 			t.Fatalf("%q: status = %d", value, rec.Code)
 		}
-		if got := upstream.lastHeaders.Get("Authorization"); got != "" {
+		if got := upstream.lastRequest().headers.Get("Authorization"); got != "" {
 			t.Fatalf("deployment secret %q leaked upstream: %q", value, got)
 		}
 	}
@@ -259,7 +289,7 @@ func TestRegistryHandlerStripsDeploymentSecrets(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/plugin/demo.plugin/link/x", nil)
 	req.Header.Set("Authorization", "Bearer plugin-capability-token")
 	handler.ServeHTTP(httptest.NewRecorder(), req)
-	if got := upstream.lastHeaders.Get("Authorization"); got != "Bearer plugin-capability-token" {
+	if got := upstream.lastRequest().headers.Get("Authorization"); got != "Bearer plugin-capability-token" {
 		t.Fatalf("plugin token was stripped: %q", got)
 	}
 }
@@ -284,7 +314,7 @@ func TestRegistryHandlerPassesPluginBearerToken(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d", rec.Code)
 	}
-	if got := upstream.lastHeaders.Get("Authorization"); got != "Bearer plugin-capability-token" {
+	if got := upstream.lastRequest().headers.Get("Authorization"); got != "Bearer plugin-capability-token" {
 		t.Fatalf("plugin token was stripped: %q", got)
 	}
 }
@@ -334,7 +364,7 @@ func TestRegistryHandlerRefusals(t *testing.T) {
 		}
 	}
 	// A refused path never reaches the upstream.
-	if upstream.lastPath == "/admin/secret" {
+	if upstream.lastRequest().path == "/admin/secret" {
 		t.Fatal("refused path reached the upstream")
 	}
 	// 405 carries Allow.
@@ -379,8 +409,8 @@ func TestRegistryHandlerBodyCeiling(t *testing.T) {
 		t.Fatalf("body = %v", body)
 	}
 	// The ceiling still holds upstream: no more than the declared bytes arrive.
-	if len(upstream.lastBody) > 1024 {
-		t.Fatalf("upstream received %d body bytes past the %d ceiling", len(upstream.lastBody), 1024)
+	if body := upstream.lastRequest().body; len(body) > 1024 {
+		t.Fatalf("upstream received %d body bytes past the %d ceiling", len(body), 1024)
 	}
 }
 
