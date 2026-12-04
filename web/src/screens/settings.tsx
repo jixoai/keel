@@ -366,9 +366,21 @@ const providerAddBusy = signal(false);
 /** A direct key write is in flight: closing the flow is refused until it
  * settles, so its result cannot land on a reset flow. */
 const providerAddKeySaving = signal(false);
+/** A failed cleanup's target. A retry may only delete the row while the
+ * document is unchanged and the row is still the exact draft recorded here;
+ * a row the reader has since saved/edited is never deleted. */
+interface ProviderAddCleanupPending {
+  draftId: string;
+  secrets: string[];
+  reason: string;
+  /** The settings revision when the flow closed (null: unreadable settings). */
+  revision: number | null;
+  /** Canonical JSON of the draft row at close (empty: no row to delete). */
+  fingerprint: string;
+}
 /** A cleanup that failed (draft row kept): the reader can retry it from the
  * list instead of the flow silently leaving a half-written card. */
-const providerAddCleanup = signal<{ draftId: string; secrets: string[]; reason: string } | null>(null);
+const providerAddCleanup = signal<ProviderAddCleanupPending | null>(null);
 /** A retry of a failed cleanup is in flight. */
 const providerAddCleanupBusy = signal(false);
 /** A flow generation, bumped on open/close: a write that settles after its
@@ -1958,7 +1970,7 @@ function ProvidersSection() {
             上次添加留下了临时草稿
           </Text>
           <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>
-            {`${providerAddCleanup()?.reason ?? ""}。未删除的部分仍保留；重试会先确认草稿 Provider 已删除，再处理本次写入的临时密钥。`}
+            {`${providerAddCleanup()?.reason ?? ""}。重试只会清理仍未保存的草稿：若该草稿已被保存或修改为正式 Provider，清理会停止且不删除任何内容。`}
           </Text>
           <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
             {`草稿 ${providerAddCleanup()?.draftId || "（无）"} · 临时密钥 ${providerAddCleanup()?.secrets.join("、") || "（无）"}`}
@@ -2422,6 +2434,52 @@ const documentUsesSecret = (document: Record<string, unknown> | null | undefined
     return false;
   };
   return walk(document);
+};
+
+/** Canonical JSON (object keys sorted, arrays kept in order) so two reads of
+ * the same provider row compare equal regardless of serializer key order. */
+const canonicalJSONValue = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map((item) => canonicalJSONValue(item));
+  if (value && typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    return Object.fromEntries(
+      Object.keys(record)
+        .sort()
+        .map((key) => [key, canonicalJSONValue(record[key])]),
+    );
+  }
+  return value;
+};
+
+/** A provider row's exact content fingerprint; empty when the row is absent. */
+const providerRowFingerprint = (row: Record<string, unknown> | null): string =>
+  row ? JSON.stringify(canonicalJSONValue(row)) : "";
+
+/** One provider row from a document, or null when the id is not declared. */
+const documentProviderRow = (
+  document: Record<string, unknown> | null | undefined,
+  providerId: string,
+): Record<string, unknown> | null => {
+  const rows = document && Array.isArray(document.providers) ? document.providers : [];
+  const found = rows.find((raw) => asRecord(raw).id === providerId);
+  return found && typeof found === "object" && !Array.isArray(found)
+    ? (found as Record<string, unknown>)
+    : null;
+};
+
+/** The pending cleanup's target is still exactly the draft it recorded: the
+ * document revision has not moved and the row's content is unchanged. */
+const providerAddCleanupTargetUnchanged = (
+  pending: ProviderAddCleanupPending,
+  document: Record<string, unknown>,
+): boolean => {
+  const revision = store.settings()?.revision ?? null;
+  if (pending.revision !== null && revision !== pending.revision) return false;
+  if (pending.fingerprint !== "") {
+    const row = pending.draftId ? documentProviderRow(document, pending.draftId) : null;
+    if (providerRowFingerprint(row) !== pending.fingerprint) return false;
+  }
+  return true;
 };
 
 const trackProviderAddSecret = (name: string) => {
@@ -3034,13 +3092,14 @@ const finishProviderAdd = async () => {
 const cleanupProviderAddDraft = async (
   draftId: string,
   secretNames: string[],
-): Promise<{ ok: boolean; reason: string }> => {
+): Promise<{ ok: boolean; reason: string; draftRemoved: boolean }> => {
   let savedDocument: Record<string, unknown> | null = null;
+  let draftRemoved = !draftId;
   if (draftId) {
     const candidate = currentDocument();
     if (!candidate.document) {
       // Keep the secret: the draft row is still there and may reference it.
-      return { ok: false, reason: candidate.error ?? "配置不可读，草稿 Provider 未删除" };
+      return { ok: false, reason: candidate.error ?? "配置不可读，草稿 Provider 未删除", draftRemoved: false };
     }
     const document = candidate.document;
     const rows = Array.isArray(document.providers) ? document.providers : [];
@@ -3054,16 +3113,19 @@ const cleanupProviderAddDraft = async (
         // secret:provider_<draftId>: deleting the secret now would leave
         // exactly the "card remains, key gone" half-state this flow exists to
         // avoid. Keep it and let the reader retry.
-        return { ok: false, reason: "删除草稿 Provider 失败（服务端未确认）" };
+        return { ok: false, reason: "删除草稿 Provider 失败（服务端未确认）", draftRemoved: false };
       }
     }
+    // The row was removed by this save, or was already absent: either way the
+    // target row no longer exists, so secret cleanup may proceed.
+    draftRemoved = true;
     savedDocument = store.settings()?.document ?? document;
   } else {
     savedDocument = currentDocument().document ?? store.settings()?.document ?? null;
   }
-  if (secretNames.length === 0) return { ok: true, reason: "" };
+  if (secretNames.length === 0) return { ok: true, reason: "", draftRemoved };
   if (!savedDocument) {
-    return { ok: false, reason: "配置不可读，无法确认临时密钥的引用；密钥已保留" };
+    return { ok: false, reason: "配置不可读，无法确认临时密钥的引用；密钥已保留", draftRemoved };
   }
   let ok = true;
   let reason = "";
@@ -3082,7 +3144,7 @@ const cleanupProviderAddDraft = async (
       }
     }
   }
-  return { ok, reason };
+  return { ok, reason, draftRemoved };
 };
 
 const closeProviderAdd = (skipCleanup = false) => {
@@ -3090,16 +3152,46 @@ const closeProviderAdd = (skipCleanup = false) => {
   providerAddFlowToken += 1;
   const draftId = providerAddDraftId();
   const secrets = [...providerAddCreatedSecrets()];
+  // Capture the target as it is before cleanup: a retry may only delete this
+  // exact row while the document has not changed. Without this, a draft the
+  // reader saved as a formal Provider would be deleted by the retry.
+  const before = currentDocument();
+  const draftRow = draftId && before.document ? documentProviderRow(before.document, draftId) : null;
+  const revision = store.settings()?.revision ?? null;
+  const fingerprint = providerRowFingerprint(draftRow);
   providerAddOpen.set(false);
   if (!skipCleanup && (draftId || secrets.length > 0)) {
     void cleanupProviderAddDraft(draftId, secrets).then((result) => {
-      if (!result.ok) {
-        providerAddCleanup.set({ draftId, secrets, reason: result.reason });
+      if (result.ok) return;
+      const current = currentDocument().document ?? store.settings()?.document ?? null;
+      const currentFingerprint =
+        draftId && current
+          ? providerRowFingerprint(documentProviderRow(current, draftId))
+          : "";
+      if (!result.draftRemoved && fingerprint !== "" && currentFingerprint !== fingerprint) {
+        // The target was saved or edited while the cleanup was in flight: it
+        // is not an abandoned draft anymore. Stop without deleting anything.
+        providerAddCleanup.set(null);
         store.flash({
           tone: "warn",
-          text: `草稿没有完全清理：${result.reason}。临时密钥已保留；可在 Provider 列表点「重试清理」。`,
+          text: "临时草稿已被修改或保存为正式 Provider，已停止清理，未删除任何内容。",
         });
+        return;
       }
+      providerAddCleanup.set({
+        draftId,
+        secrets,
+        reason: result.reason,
+        // A failed draft delete is verified against the pre-cleanup state; a
+        // successful row removal already advanced the revision, so the retry
+        // starts from the current one (and only has secrets left to clean).
+        revision: result.draftRemoved ? (store.settings()?.revision ?? null) : revision,
+        fingerprint: result.draftRemoved ? "" : fingerprint,
+      });
+      store.flash({
+        tone: "warn",
+        text: `草稿没有完全清理：${result.reason}。临时密钥已保留；可在 Provider 列表点「重试清理」。`,
+      });
     });
   }
   resetProviderAdd();
@@ -3107,15 +3199,36 @@ const closeProviderAdd = (skipCleanup = false) => {
 
 const retryProviderAddCleanup = async () => {
   const pending = providerAddCleanup();
-  if (!pending || providerAddCleanupBusy()) return;
+  if (!pending || providerAddCleanupBusy() || providerAddFlowBusy() || store.settingsSaving()) return;
   providerAddCleanupBusy.set(true);
   try {
+    const candidate = currentDocument();
+    if (!candidate.document) {
+      providerAddCleanup.set({ ...pending, reason: candidate.error ?? "配置不可读" });
+      store.flash({ tone: "warn", text: `仍无法读取配置：${candidate.error ?? "未知原因"}。` });
+      return;
+    }
+    // The row may have become a formal Provider (or been edited) since the
+    // cleanup failed. Only an unchanged, exact draft is safe to delete.
+    if (pending.draftId && !providerAddCleanupTargetUnchanged(pending, candidate.document)) {
+      providerAddCleanup.set(null);
+      store.flash({
+        tone: "warn",
+        text: "临时草稿已被修改或保存为正式 Provider，已停止清理，未删除任何内容；如仍需要，请到 Provider 列表手动处理。",
+      });
+      return;
+    }
     const result = await cleanupProviderAddDraft(pending.draftId, pending.secrets);
     if (result.ok) {
       providerAddCleanup.set(null);
       store.flash({ tone: "success", text: "遗留的草稿 Provider 与临时密钥已清理。" });
     } else {
-      providerAddCleanup.set({ ...pending, reason: result.reason });
+      providerAddCleanup.set({
+        ...pending,
+        reason: result.reason,
+        revision: result.draftRemoved ? (store.settings()?.revision ?? null) : pending.revision,
+        fingerprint: result.draftRemoved ? "" : pending.fingerprint,
+      });
       store.flash({ tone: "warn", text: `清理仍未完成：${result.reason}。` });
     }
   } finally {

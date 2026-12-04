@@ -85,7 +85,7 @@
 - [x] 7.2 `nsh test --target tui` for the provider add flow, model settings,
       credential reference helpers and pure catalog tests.
       Evidence (head with the independent-review fixes):
-      `settings-provider-add.test.tsx` 19/19; `settings-credential.test.ts`
+      `settings-provider-add.test.tsx` 20/20; `settings-credential.test.ts`
       2/2; `settings-models.test.tsx` 18/18; `provider-presets.test.ts` 9/9.
       Full suite: 646/655 before the review fixes; the 9 failures are in
       untouched i18n/share/open-intelligent/plugin-slot tests (not provider-add
@@ -152,3 +152,10 @@
       changed-id multi-secret cancellation, overwrite protection, in-flight
       cancel, same-preset draft click, no-key status + editor save, reference
       grammar/masking, draft-excluded import, and import base-URL/trim rules.
+- [x] 9.8 Stale-cleanup guard: a pending cleanup records the draft row's
+      canonical fingerprint and the document revision at close. Retry deletes
+      only an unchanged draft; a draft the reader saved or edited into a formal
+      Provider cancels the cleanup without deleting the row or its secret.
+      Test: cleanup failure → configure/save the leftover card → retry →
+      provider and `secret:provider_openai` both still exist; the normal retry
+      still removes an untouched draft and its secret.

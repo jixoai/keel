@@ -393,6 +393,49 @@ test("TUI: 添加 Provider——草稿删除失败时保留密钥并可从列表
   await app.waitFor("id:secret-preview-provider_openai", { state: "gone", timeout: 10_000 });
 });
 
+test("TUI: 添加 Provider——遗留草稿保存为正式 Provider 后重试清理不会删除", async () => {
+  // Save #1 is the probe draft, #2 is the rejected cleanup, #3 is the reader
+  // saving the leftover card as a formal provider.
+  const app = await openModelsWithSecrets({ fixtureFailSettingsSaveNumber: 2 });
+  await openAddSheet(app);
+  await app.press("id:provider-add-preset-openai");
+  await app.waitFor("id:provider-add-endpoint");
+  await app.press("id:provider-add-next");
+  await app.waitFor("id:provider-add-id");
+  await saveAddServiceKey(app, "sk-first-0123456789-aaaaaa");
+  await app.press("id:provider-add-continue");
+  await app.waitFor("id:provider-add-seed-model");
+  await app.press("id:provider-add-probe");
+  await app.waitFor("id:provider-add-model-deepseek-v4.1-pro");
+
+  await app.press("label:取消添加");
+  await app.waitFor("id:provider-add-dialog", { state: "gone" });
+  await app.waitFor("id:provider-add-cleanup-notice");
+
+  // The leftover card is a normal provider: open it, rename it and save. It is
+  // now a formal Provider, not an abandoned draft.
+  await app.scroll("id:settings-models-scroll", 8000);
+  await app.press("label:配置 OpenAI");
+  await app.waitFor("id:provider-config-dialog");
+  await app.clear("id:provider-config-name");
+  await app.type("id:provider-config-name", "Formal OpenAI");
+  await app.press("label:保存并生效");
+  await app.waitFor("id:provider-config-dialog", { state: "gone" });
+  await app.waitFor("text:/Formal OpenAI/");
+
+  // Retry must detect the changed row, stop, and delete neither the provider
+  // nor its secret.
+  await app.scroll("id:settings-models-scroll", -8000);
+  await app.press("id:provider-add-cleanup-retry");
+  await app.waitFor("id:provider-add-cleanup-notice", { state: "gone", timeout: 10_000 });
+  await app.scroll("id:settings-models-scroll", 8000);
+  await app.waitFor("id:provider-card-openai");
+  expect(app.texts()).toContain("Formal OpenAI");
+  await scrollToSecrets(app);
+  await app.waitFor("id:secret-preview-provider_openai");
+  expect(app.texts()).toContain("provider_openai");
+}, 60_000);
+
 test("TUI: 添加 Provider——改 ID 后重新保存密钥，取消不会留下旧密钥", async () => {
   const app = await openModelsWithSecrets();
   await openAddSheet(app);
