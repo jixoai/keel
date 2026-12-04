@@ -90,8 +90,9 @@ Keel 守的是**能力边界**（不是身份）：
 5. 每插件令牌桶（默认 10 rps / burst 20）+ 并发上限（默认 64），超限 429/503；
 6. **剥离客户端身份与凭据**：`Cookie`、`X-Tenant-ID`、`X-Bot-ID`、`X-Account-ID`、
    `X-API-Key` 一律删除；`Authorization` 只在形如 Keel 凭据时删除
-   （`keel_bot_`/`keel_svc_`/`keel_tenant_`/`keel_admin_`），`Bearer <插件 token>` 原样
-   转发——否则把平台的 bot key 泄给插件；
+   （`keel_bot_`/`keel_svc_`/`keel_tenant_`/`keel_admin_`/`keel_setup_`），另外按**部署值比对**
+   剥掉 `KEEL_ADMIN_KEY`/`KEEL_BOOTSTRAP_TOKEN`（这两个没有可识别前缀，形状判断覆盖不到），
+   `Bearer <插件 token>` 原样转发——否则把平台的 bot key 或运维凭据泄给插件；
 7. **响应净化**：删 `Set-Cookie`（插件绝不能往平台 origin 写 cookie，否则可覆盖 Keel 会话
    语义）、加 `X-Content-Type-Options: nosniff`；不改插件的 `Access-Control-*`（CORS 由
    插件按自己的扩展源白名单回显，平台不叠加 `*`）；

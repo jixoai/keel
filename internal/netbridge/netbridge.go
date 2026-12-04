@@ -40,6 +40,7 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"os"
 	"path"
 	"strings"
 	"sync"
@@ -177,7 +178,10 @@ func PickFreePort() (int, error) {
 // (enabled or not), so a process restart starts empty and the assembly
 // re-registers.
 type Registry struct {
-	log      *slog.Logger
+	log *slog.Logger
+	// secrets are the deployment's own credentials (see deploymentCredentialValues);
+	// captured once so every surface strips the same set.
+	secrets  []string
 	mu       sync.RWMutex
 	seq      uint64
 	entries  map[string]Surface
@@ -190,6 +194,9 @@ type Registry struct {
 type limiterEntry struct {
 	bucket   *rate.Limiter
 	inflight chan struct{}
+	// deploymentSecrets are the platform's own credentials (KEEL_ADMIN_KEY,
+	// KEEL_BOOTSTRAP_TOKEN): forwarded requests never carry them.
+	deploymentSecrets []string
 }
 
 // NewRegistry builds an empty registry.
@@ -197,7 +204,8 @@ func NewRegistry(log *slog.Logger) *Registry {
 	if log == nil {
 		log = slog.Default()
 	}
-	return &Registry{log: log, entries: make(map[string]Surface), limiters: make(map[string]*limiterEntry)}
+	return &Registry{log: log, secrets: deploymentCredentialValues(),
+		entries: make(map[string]Surface), limiters: make(map[string]*limiterEntry)}
 }
 
 // randomRunID returns 16 hex characters from crypto/rand.
@@ -238,8 +246,9 @@ func (r *Registry) Allocate(pluginID string, decl *pluginpkg.NetworkBridgeDecl, 
 	}
 	r.entries[pluginID] = surface
 	r.limiters[pluginID] = &limiterEntry{
-		bucket:   rate.NewLimiter(rate.Limit(DefaultRPS), DefaultBurst),
-		inflight: make(chan struct{}, DefaultConcurrent),
+		bucket:            rate.NewLimiter(rate.Limit(DefaultRPS), DefaultBurst),
+		inflight:          make(chan struct{}, DefaultConcurrent),
+		deploymentSecrets: r.secrets,
 	}
 	r.mu.Unlock()
 	r.log.Info("plugin network bridge registered", "plugin", pluginID, "port", port,
@@ -369,8 +378,9 @@ func (r *Registry) limiterFor(pluginID string) *limiterEntry {
 	entry, ok := r.limiters[pluginID]
 	if !ok || entry == nil {
 		entry = &limiterEntry{
-			bucket:   rate.NewLimiter(rate.Limit(DefaultRPS), DefaultBurst),
-			inflight: make(chan struct{}, DefaultConcurrent),
+			bucket:            rate.NewLimiter(rate.Limit(DefaultRPS), DefaultBurst),
+			inflight:          make(chan struct{}, DefaultConcurrent),
+			deploymentSecrets: r.secrets,
 		}
 		r.limiters[pluginID] = entry
 	}
@@ -421,7 +431,7 @@ func (l *limiterEntry) serve(w http.ResponseWriter, req *http.Request, surface S
 	if req.Body != nil && !isUpgrade {
 		req.Body = http.MaxBytesReader(w, req.Body, decl.MaxBodyBytes)
 	}
-	proxy := newProxy(surface, cleanSub, decl.MaxBodyBytes)
+	proxy := newProxy(surface, cleanSub, decl.MaxBodyBytes, l.deploymentSecrets)
 	proxy.ServeHTTP(w, req)
 }
 
@@ -490,15 +500,38 @@ var droppedHeaders = []string{
 // (the plugin's capability token) is forwarded verbatim.
 var keelCredentialPrefixes = []string{
 	"Bearer keel_bot_", "Bearer keel_svc_", "Bearer keel_tenant_", "Bearer keel_admin_",
-	"keel_bot_", "keel_svc_", "keel_tenant_", "keel_admin_",
+	"Bearer keel_setup_",
+	"keel_bot_", "keel_svc_", "keel_tenant_", "keel_admin_", "keel_setup_",
+}
+
+// deploymentCredentialValues are the deployment's own secrets that carry no
+// recognisable prefix: the operator key (KEEL_ADMIN_KEY) and the one-time
+// bootstrap token (KEEL_BOOTSTRAP_TOKEN). An Authorization header equal to one
+// of them is the platform's credential, not a plugin capability token, so it is
+// never forwarded. Read once at registry construction (a plugin must not be
+// handed a credential that could reach the operator surface).
+func deploymentCredentialValues() []string {
+	values := make([]string, 0, 2)
+	for _, name := range []string{"KEEL_ADMIN_KEY", "KEEL_BOOTSTRAP_TOKEN"} {
+		if value := strings.TrimSpace(os.Getenv(name)); value != "" {
+			values = append(values, value)
+		}
+	}
+	return values
 }
 
 // isKeelCredential reports whether an Authorization value is one of Keel's own
 // credentials rather than a plugin capability token.
-func isKeelCredential(value string) bool {
+func isKeelCredential(value string, extra []string) bool {
 	trimmed := strings.TrimSpace(value)
 	for _, prefix := range keelCredentialPrefixes {
 		if strings.HasPrefix(trimmed, prefix) {
+			return true
+		}
+	}
+	bearer := strings.TrimSpace(strings.TrimPrefix(trimmed, "Bearer "))
+	for _, secret := range extra {
+		if bearer == secret || trimmed == secret {
 			return true
 		}
 	}
@@ -506,7 +539,7 @@ func isKeelCredential(value string) bool {
 }
 
 // newProxy builds the reverse proxy for one surface and one cleaned sub path.
-func newProxy(surface Surface, cleanSub string, maxBody int64) *httputil.ReverseProxy {
+func newProxy(surface Surface, cleanSub string, maxBody int64, deploymentSecrets []string) *httputil.ReverseProxy {
 	target := &url.URL{Scheme: "http", Host: loopbackHostPort(surface.Port)}
 	proxy := &httputil.ReverseProxy{
 		Rewrite: func(pr *httputil.ProxyRequest) {
@@ -524,7 +557,7 @@ func newProxy(surface Surface, cleanSub string, maxBody int64) *httputil.Reverse
 			for _, name := range droppedHeaders {
 				pr.Out.Header.Del(name)
 			}
-			if authorization := pr.Out.Header.Get("Authorization"); authorization != "" && isKeelCredential(authorization) {
+			if authorization := pr.Out.Header.Get("Authorization"); authorization != "" && isKeelCredential(authorization, deploymentSecrets) {
 				pr.Out.Header.Del("Authorization")
 			}
 			// X-Forwarded-* are set from facts, never copied from the client.
@@ -615,8 +648,9 @@ func writeGatewayError(w http.ResponseWriter, status int, code, message string, 
 func ProxyFor(surface Surface) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		limiter := &limiterEntry{
-			bucket:   rate.NewLimiter(rate.Limit(DefaultRPS), DefaultBurst),
-			inflight: make(chan struct{}, DefaultConcurrent),
+			bucket:            rate.NewLimiter(rate.Limit(DefaultRPS), DefaultBurst),
+			inflight:          make(chan struct{}, DefaultConcurrent),
+			deploymentSecrets: deploymentCredentialValues(),
 		}
 		limiter.serve(w, req, surface, req.URL.Path)
 	})
