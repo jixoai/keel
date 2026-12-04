@@ -71,7 +71,9 @@
 
 ## 7. Delivery
 
-- [ ] 7.1 Commit the change + benchmark/report with the `🤖` marker; push
-  `feat/sqlite-driver-spike`.
-- [ ] 7.2 Open a PR referencing #22 and comment the results/recommendation on
-  the issue; keep the PR open for independent review.
+- [x] 7.1 Commit the change + benchmark/report with the `🤖` marker; push
+  `feat/sqlite-driver-spike` (commit `e753fde4`).
+- [x] 7.2 Open PR #30 referencing #22 and comment the
+  results/recommendation on the issue
+  ([comment](https://github.com/jixoai/keel/issues/22#issuecomment-7411554043));
+  keep the PR open for independent review.
