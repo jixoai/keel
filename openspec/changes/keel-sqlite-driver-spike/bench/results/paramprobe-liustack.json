@@ -13,5 +13,13 @@
   "select_$2_$1_expected_sqlite": [
     "two",
     "one"
+  ],
+  "select_?2_?1_args_one_two": [
+    "two",
+    "one"
+  ],
+  "select_?2_?1_expected_sqlite": [
+    "two",
+    "one"
   ]
 }

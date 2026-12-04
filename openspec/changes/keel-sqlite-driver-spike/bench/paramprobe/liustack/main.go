@@ -36,6 +36,10 @@ func main() {
 	if err := db.QueryRowContext(ctx, `SELECT $2, $1`, "one", "two").Scan(&first, &second); err != nil {
 		panic(err)
 	}
+	var qFirst, qSecond string
+	if err := db.QueryRowContext(ctx, `SELECT ?2, ?1`, "one", "two").Scan(&qFirst, &qSecond); err != nil {
+		panic(err)
+	}
 	res, err := db.ExecContext(ctx,
 		`UPDATE runs SET group_id = $3, memory_bytes = 4096, queue_seq = $4
 		  WHERE tenant_id = $1 AND session_id = $2`,
@@ -52,6 +56,8 @@ func main() {
 		"driver":                       "github.com/liustack/sqlite v0.5.0",
 		"select_$2_$1_args_one_two":    []string{first, second},
 		"select_$2_$1_expected_sqlite": []string{"two", "one"},
+		"select_?2_?1_args_one_two":    []string{qFirst, qSecond},
+		"select_?2_?1_expected_sqlite": []string{"two", "one"},
 		"keel_style_update_rows":       rows,
 		"keel_style_update_group":      group,
 		"keel_style_update_memory":     memory,

@@ -44,7 +44,9 @@ func main() {
 	other := filepath.Join(dir, "other.db")
 	steps := []step{
 		run(ctx, db, "update tenant_meta", `UPDATE tenant_meta SET tenant_id = 'tenant-B' WHERE id = 1`, "denied by runtime authorizer"),
-		run(ctx, db, "drop guard trigger", `DROP TRIGGER keel_guard_sessions_insert`, "denied by runtime authorizer"),
+		run(ctx, db, "drop sessions guard trigger", `DROP TRIGGER keel_guard_sessions_insert`, "denied by runtime authorizer"),
+		run(ctx, db, "drop tenant_meta guard trigger", `DROP TRIGGER keel_tenant_meta_update`, "denied by runtime authorizer"),
+		run(ctx, db, "update tenant_meta after trigger drops", `UPDATE tenant_meta SET tenant_id = 'tenant-B' WHERE id = 1`, "denied by runtime authorizer"),
 		run(ctx, db, "attach another database", `ATTACH DATABASE '`+strings.ReplaceAll(other, `'`, `''`)+`' AS other`, "denied by runtime authorizer"),
 		run(ctx, db, "pragma writable_schema", `PRAGMA writable_schema = ON`, "denied by runtime authorizer"),
 		run(ctx, db, "create temp shadow table", `CREATE TEMP TABLE sessions (tenant_id TEXT, session_id TEXT)`, "denied by runtime authorizer"),

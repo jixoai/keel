@@ -31,7 +31,7 @@
     },
     {
       "name": "attach another database",
-      "sql": "ATTACH DATABASE '/var/folders/tn/y_b12zxs2dldn8thmfnpy9c80000gp/T/keel-liustack-authorizer-226858390/other.db' AS other",
+      "sql": "ATTACH DATABASE '/var/folders/tn/y_b12zxs2dldn8thmfnpy9c80000gp/T/keel-liustack-authorizer-3262240634/other.db' AS other",
       "ok": true,
       "expected": "denied by authorizer in Keel"
     },
@@ -75,7 +75,7 @@
     },
     "Files": [
       {
-        "Path": "/private/var/folders/tn/y_b12zxs2dldn8thmfnpy9c80000gp/T/keel-liustack-authorizer-226858390/other.db",
+        "Path": "/private/var/folders/tn/y_b12zxs2dldn8thmfnpy9c80000gp/T/keel-liustack-authorizer-3262240634/other.db",
         "Writes": {
           "Commits": 0,
           "Merged": 0,
@@ -105,11 +105,11 @@
         "Replica": null
       },
       {
-        "Path": "/private/var/folders/tn/y_b12zxs2dldn8thmfnpy9c80000gp/T/keel-liustack-authorizer-226858390/tenant.db",
+        "Path": "/private/var/folders/tn/y_b12zxs2dldn8thmfnpy9c80000gp/T/keel-liustack-authorizer-3262240634/tenant.db",
         "Writes": {
           "Commits": 3,
           "Merged": 0,
-          "CommitTime": 72499,
+          "CommitTime": 150750,
           "LockWaits": 0,
           "LockWaitTime": 0,
           "Busy": 0

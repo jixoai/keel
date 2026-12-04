@@ -10,15 +10,29 @@
       "expected": "denied by runtime authorizer"
     },
     {
-      "name": "drop guard trigger",
+      "name": "drop sessions guard trigger",
       "sql": "DROP TRIGGER keel_guard_sessions_insert",
       "ok": false,
       "error": "authorization denied: not authorized (23)",
       "expected": "denied by runtime authorizer"
     },
     {
+      "name": "drop tenant_meta guard trigger",
+      "sql": "DROP TRIGGER keel_tenant_meta_update",
+      "ok": false,
+      "error": "authorization denied: not authorized (23)",
+      "expected": "denied by runtime authorizer"
+    },
+    {
+      "name": "update tenant_meta after trigger drops",
+      "sql": "UPDATE tenant_meta SET tenant_id = 'tenant-B' WHERE id = 1",
+      "ok": false,
+      "error": "authorization denied: not authorized (23)",
+      "expected": "denied by runtime authorizer"
+    },
+    {
       "name": "attach another database",
-      "sql": "ATTACH DATABASE '/var/folders/tn/y_b12zxs2dldn8thmfnpy9c80000gp/T/keel-modernc-authorizer-2834871219/other.db' AS other",
+      "sql": "ATTACH DATABASE '/var/folders/tn/y_b12zxs2dldn8thmfnpy9c80000gp/T/keel-modernc-authorizer-529639663/other.db' AS other",
       "ok": false,
       "error": "authorization denied: not authorized (23)",
       "expected": "denied by runtime authorizer"

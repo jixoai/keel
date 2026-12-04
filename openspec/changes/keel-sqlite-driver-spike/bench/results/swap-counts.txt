@@ -1,0 +1,15 @@
+| package | top pass | top fail | top skip | sub pass | sub fail | sub skip | package |
+|---|---:|---:|---:|---:|---:|---:|---|
+| github.com/jixoai/keel/internal/store/sqliteadapter | 64 | 3 | 0 | 2 | 0 | 0 | fail |
+| github.com/jixoai/keel/internal/store | 80 | 61 | 122 | 64 | 4 | 0 | fail |
+| github.com/jixoai/keel/internal/store/pgadapter | 3 | 0 | 3 | 9 | 0 | 0 | pass |
+| github.com/jixoai/keel/internal/store/sqliteadapter | 64 | 3 | 0 | 2 | 0 | 0 | fail |
+| github.com/jixoai/keel/internal/store/storage | 3 | 0 | 0 | 0 | 0 | 0 | pass |
+| github.com/jixoai/keel/internal/pluginstorage | 9 | 0 | 5 | 6 | 0 | 0 | pass |
+| **sum across files (not unique)** | **223** | **67** | **130** | **83** | **4** | **0** | |
+
+Do not use the sum row as a unique total: the store glob includes
+sqliteadapter, so its 64 top-level failures already contain the adapter's
+3. The store-glob row is the unique store total; the adapter row is the
+same package run separately. pluginstorage is a separate production
+consumer.

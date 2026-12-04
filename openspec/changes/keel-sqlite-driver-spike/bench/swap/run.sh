@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
-# Run the unmodified SQLite adapter/store tests against liustack through the
-# modernc API shim. The production module is not edited: a git archive of HEAD
-# is tested in a temporary directory with a go.work replace.
+# Run the unmodified SQLite adapter/store/pluginstorage tests against liustack
+# through the modernc API shim. The production module is not edited: a git
+# archive of HEAD is tested in a temporary directory with a go.work replace.
+#
+# Outputs are go test -json so pass/fail/skip counts are reproducible with
+# count.py. The shim is deliberately weakened (no authorizer, primary Code);
+# see modernc-shim/README.md.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -9,6 +13,7 @@ repo="$(git -C "$here" rev-parse --show-toplevel)"
 shim="$here/modernc-shim"
 results="$here/../results"
 mkdir -p "$results"
+rm -f "$results"/swap-*.json "$results"/swap-*.txt
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
@@ -21,15 +26,20 @@ use .
 replace modernc.org/sqlite => $shim
 EOF
 
-cd "$tmp"
 {
-  echo "# adapter tests against liustack shim"
-  echo "# $(date -u +%Y-%m-%dT%H:%M:%SZ) $(go version)"
-  go test -count=1 ./internal/store/sqliteadapter/ 2>&1 || true
-} | tee "$results/swap-adapter.txt"
+  echo "date: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  echo "git: $(git -C "$repo" rev-parse HEAD)"
+  echo "go: $(go version)"
+  echo "shim: $shim"
+} > "$results/swap-meta.txt"
 
-{
-  echo "# store tests against liustack shim"
-  echo "# $(date -u +%Y-%m-%dT%H:%M:%SZ) $(go version)"
-  go test -count=1 -tags sqlite ./internal/store/... 2>&1 || true
-} | tee "$results/swap-store.txt"
+cd "$tmp"
+go test -json -count=1 ./internal/store/sqliteadapter/ > "$results/swap-adapter.json" 2>&1 || true
+go test -json -count=1 -tags sqlite ./internal/store/... > "$results/swap-store.json" 2>&1 || true
+go test -json -count=1 -tags sqlite ./internal/pluginstorage/ > "$results/swap-pluginstorage.json" 2>&1 || true
+
+python3 "$here/count.py" \
+  "$results/swap-adapter.json" \
+  "$results/swap-store.json" \
+  "$results/swap-pluginstorage.json" > "$results/swap-counts.txt"
+echo "wrote $results/swap-counts.txt"

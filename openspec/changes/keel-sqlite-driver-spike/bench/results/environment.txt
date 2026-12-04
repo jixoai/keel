@@ -1,6 +1,10 @@
-date: 2026-12-04T12:16:33Z
+date: 2026-12-04T12:16:33Z (64-conn runs); 2-conn runs added 2026-12-04T20:54Z
+git: a285ebcd (driver/harness code)
+modernc: modernc.org/sqlite v1.63.0
+liustack: github.com/liustack/sqlite v0.5.0
 go: go version go1.27.4 darwin/arm64
 platform: Darwin 27.2.0 arm64
 cpu: Apple M1
 memory_bytes: 17179869184
-loadavg_at_start: 7.26 (1-minute; earlier load >200 run discarded)
+loadavg_at_start: 7.26 (64-conn runs); 6.53 (2-conn runs)
+note: an earlier run under load >200 was discarded
