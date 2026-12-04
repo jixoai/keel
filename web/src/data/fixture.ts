@@ -2370,15 +2370,21 @@ export class FixtureClient implements SettingsApi, BoardApi {
       const providerId = String(provider.id ?? "");
       if (!providerId) continue;
       const access = asRecord(provider.access);
+      const accessType = typeof access.type === "string" ? access.type : "";
       const env = typeof access.env === "string" ? access.env : "";
       const ref = typeof access.ref === "string" ? access.ref : "";
       const refName = ref.startsWith("secret:") ? ref.slice("secret:".length) : "";
       const credential = env || ref;
-      const resolvable = env
-        ? DEMO_CREDENTIALS.includes(env)
-        : refName
-          ? this.secretState.some((item) => item.name === refName)
-          : false;
+      // `type: "none"` is the credential-free declaration the server's
+      // modelcfg accepts for a local server (a key is not needed to resolve).
+      const resolvable =
+        accessType === "none"
+          ? true
+          : env
+            ? DEMO_CREDENTIALS.includes(env)
+            : refName
+              ? this.secretState.some((item) => item.name === refName)
+              : false;
       const modelIds = Array.isArray(provider.modelIds) ? provider.modelIds.map(String) : [];
       const providerIssues: SettingsIssue[] = [];
       if (!resolvable) {
@@ -2490,7 +2496,7 @@ export class FixtureClient implements SettingsApi, BoardApi {
         name: typeof provider.name === "string" ? provider.name : undefined,
         visibility: "visible",
         api: asRecord(provider.api) as ProviderView["api"],
-        access: { type: "api-key", env: env || undefined, ref: ref || undefined },
+        access: { type: accessType || "api-key", env: env || undefined, ref: ref || undefined },
         models: providerModels,
         issues: providerIssues.length ? providerIssues : undefined,
         executable: resolvable,
@@ -2525,7 +2531,9 @@ export class FixtureClient implements SettingsApi, BoardApi {
           });
         }
         const access = asRecord(provider.access);
-        if (!access.env && !access.ref) {
+        // `type: "none"` is the credential-free declaration the server's
+        // modelcfg accepts for a local server; it needs no env/ref.
+        if (access.type !== "none" && !access.env && !access.ref) {
           issues.push({ field: `providers[${index}].access`, message: "access needs env or ref" });
         }
       });

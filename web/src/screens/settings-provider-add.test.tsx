@@ -1,0 +1,318 @@
+// TUI gate for the Add Provider sheet (change keel-provider-add-ux): the
+// searchable preset grid, region/endpoint choice, credential step, draft
+// probe, model selection, duplicate validation, copy and pasted import.
+//
+// These run the real ModelsSection and the fixture transport. The probe is the
+// fixture's measured answer; the flow's draft save is visible in the document,
+// so a cancel test would see the draft removed (covered by the pure writer
+// rules in the screen code, not a second fake client).
+import { expect, open, test } from "nsh/test";
+
+const HARNESS = "./settings-models.harness.tsx";
+
+const openModels = () => open(HARNESS, { host: { params: { fixture: true } } });
+const openModelsWithoutSecrets = () =>
+  open(HARNESS, { host: { params: { fixture: true, secretsUnavailable: true } } });
+
+const openAddSheet = async (app: Awaited<ReturnType<typeof openModels>>) => {
+  await app.waitFor("id:provider-add");
+  await app.press("label:添加 Provider");
+  await app.waitFor("id:provider-add-dialog");
+};
+
+const startCustom = async (app: Awaited<ReturnType<typeof openModels>>) => {
+  await openAddSheet(app);
+  await app.press("id:provider-add-custom");
+  await app.waitFor("id:provider-add-endpoint");
+};
+
+const continueToCredential = async (
+  app: Awaited<ReturnType<typeof openModels>>,
+  endpoint: string,
+) => {
+  await app.type("id:provider-add-endpoint", endpoint);
+  await app.press("id:provider-add-next");
+  await app.waitFor("id:provider-add-id");
+};
+
+test("TUI: 添加 Provider——首屏是可搜索的预设网格，含自定义/导入入口", async () => {
+  const app = await openModels();
+  await openAddSheet(app);
+
+  // The first screen is browse: search + grouped presets + the two tools.
+  expect(app.shows("id:provider-add-search")).toBe(true);
+  expect(app.shows("id:provider-add-preset-openai")).toBe(true);
+  expect(app.shows("id:provider-add-preset-ollama")).toBe(true);
+  expect(app.shows("id:provider-add-custom")).toBe(true);
+  expect(app.shows("id:provider-add-import")).toBe(true);
+  expect(app.texts()).toContain("服务商");
+  expect(app.texts()).toContain("第三方中转");
+  expect(app.texts()).toContain("本机");
+
+  // Search narrows the grid by name/host/model; a no-match query offers the
+  // custom path instead of a fabricated tile.
+  await app.type("id:provider-add-search", "kimi");
+  await app.waitFor("id:provider-add-preset-moonshot");
+  expect(app.shows("id:provider-add-preset-openai")).toBe(false);
+  await app.clear("id:provider-add-search");
+  await app.type("id:provider-add-search", "no-such-vendor");
+  await app.waitFor("text:/没有找到/");
+  expect(app.shows("id:provider-add-preset-openai")).toBe(false);
+
+  // The custom tool opens the endpoint step with a protocol choice.
+  await app.press("id:provider-add-custom");
+  await app.waitFor("id:provider-add-endpoint");
+  expect(app.shows("id:provider-add-protocol")).toBe(true);
+  expect(app.value("id:provider-add-endpoint")).toBe("");
+});
+
+test("TUI: 添加 Provider——预设区域切换后地址跟随，自定义无密钥路径可完成", async () => {
+  const app = await openModels();
+  await openAddSheet(app);
+
+  // A preset with two regions: the first is the default; picking Global swaps
+  // the endpoint and the keys link target.
+  await app.press("id:provider-add-preset-moonshot");
+  await app.waitFor("id:provider-add-endpoint");
+  expect(app.value("id:provider-add-endpoint")).toBe("https://api.moonshot.cn/v1");
+  await app.press("id:provider-add-region-global");
+  expect(app.value("id:provider-add-endpoint")).toBe("https://api.moonshot.ai/v1");
+
+  // Back to browse, then the custom path: protocol, endpoint, id, no-key.
+  await app.press("label:返回预设列表");
+  await app.waitFor("id:provider-add-search");
+  await app.press("id:provider-add-custom");
+  await app.waitFor("id:provider-add-endpoint");
+  await app.type("id:provider-add-endpoint", "http://localhost:9999/v1");
+  await app.press("id:provider-add-next");
+  await app.waitFor("id:provider-add-id");
+  await app.type("id:provider-add-id", "local-test");
+  await app.type("id:provider-add-name", "Local Test");
+  await app.press("label:本机服务无需密钥");
+  await app.press("id:provider-add-continue");
+  await app.waitFor("id:provider-add-seed-model");
+  await app.type("id:provider-add-seed-model", "local-model");
+  await app.press("id:provider-add-probe");
+
+  // The fixture probe answers the live line-up; the models step selects one.
+  await app.waitFor("id:provider-add-model-deepseek-v4.1-pro");
+  await app.press("id:provider-add-model-deepseek-v4.1-pro");
+  expect(app.texts().join("\n")).toContain("已选 1 / 4");
+  await app.press("id:provider-add-finish");
+  await app.waitFor("id:provider-add-success-title");
+  expect(app.texts()).toContain("已添加 Local Test");
+  await app.press("label:完成添加");
+  await app.waitFor("id:provider-add-dialog", { state: "gone" });
+  await app.scroll("id:settings-models-scroll", 4000);
+  await app.waitFor("id:provider-card-local-test");
+  expect(app.texts()).toContain("Local Test");
+});
+
+test("TUI: 添加 Provider——重复 id 与重复地址就地报错，不进入下一步", async () => {
+  const app = await openModels();
+  await openAddSheet(app);
+
+  // Duplicate id: an existing provider's id is refused at the credential step.
+  await app.press("id:provider-add-preset-openai");
+  await app.waitFor("id:provider-add-endpoint");
+  await app.press("id:provider-add-next");
+  await app.waitFor("id:provider-add-id");
+  await app.clear("id:provider-add-id");
+  await app.type("id:provider-add-id", "s2api");
+  await app.press("id:provider-add-continue");
+  await app.waitFor("text:/已被 S2API 使用/");
+  expect(app.shows("id:provider-add-id")).toBe(true);
+  expect(app.shows("id:provider-add-seed-model")).toBe(false);
+
+  // Duplicate endpoint: back to the endpoint step, point it at S2API's address.
+  await app.press("label:返回区域与地址");
+  await app.waitFor("id:provider-add-endpoint");
+  await app.clear("id:provider-add-endpoint");
+  await app.type("id:provider-add-endpoint", "https://s2api.top/v1");
+  await app.press("id:provider-add-next");
+  await app.waitFor("id:provider-add-endpoint-conflict");
+  expect(app.texts().join("\n")).toContain("这个地址已被 S2API 使用");
+  expect(app.shows("id:provider-add-endpoint-ack")).toBe(true);
+
+  // Acknowledging the collision lets the flow continue (the same-service,
+  // different-key case).
+  await app.press("id:provider-add-endpoint-ack");
+  await app.press("id:provider-add-next");
+  await app.waitFor("id:provider-add-id");
+});
+
+test("TUI: 添加 Provider——复制保留地址/协议/引用，id 不冲突且完成新卡片", async () => {
+  const app = await openModels();
+  await app.waitFor("id:provider-copy-s2api");
+  await app.press("label:复制 S2API");
+  await app.waitFor("id:provider-add-dialog");
+
+  // Copy mode opens on the endpoint step with a fresh id and the copy note.
+  expect(app.value("id:provider-add-endpoint")).toBe("https://s2api.top/v1");
+  expect(app.texts().join("\n")).toContain("复制自 S2API");
+  expect(app.texts().join("\n")).toContain("共用这个地址");
+  await app.press("id:provider-add-next");
+  await app.waitFor("id:provider-add-id");
+  expect(app.value("id:provider-add-id")).toBe("s2api-copy");
+  expect(app.texts().join("\n")).toContain("env:S2API_KEY");
+  await app.press("id:provider-add-continue");
+  await app.waitFor("id:provider-add-seed-model");
+  await app.press("id:provider-add-probe");
+  await app.waitFor("id:provider-add-model-deepseek-v4.1-flash");
+  // The copied model is still selected (the probe answered it).
+  expect(app.texts().join("\n")).toContain("已选 1 / 4");
+  await app.press("id:provider-add-finish");
+  await app.waitFor("id:provider-add-success-title");
+  await app.press("label:完成添加");
+  await app.scroll("id:settings-models-scroll", 4000);
+  await app.waitFor("id:provider-card-s2api-copy");
+});
+
+test("TUI: 添加 Provider——探测失败给出可读原因，可转手动模型并保存", async () => {
+  const app = await openModels();
+  await startCustom(app);
+  await continueToCredential(app, "https://missing.example.com/v1");
+  await app.type("id:provider-add-id", "missing-gw");
+  await app.press("label:凭据引用");
+  await app.waitFor("id:provider-add-credential-reference");
+  await app.type("id:provider-add-credential-reference", "MISSING_KEY");
+  await app.press("text:/使用环境变量/");
+  await app.press("id:provider-add-continue");
+  await app.waitFor("id:provider-add-seed-model");
+  await app.type("id:provider-add-seed-model", "manual-model");
+  await app.press("id:provider-add-probe");
+  await app.waitFor("id:provider-add-error");
+  expect(app.texts().join("\n")).toContain("凭据不可用");
+
+  // The manual path keeps the seed selected and allows finishing.
+  await app.press("id:provider-add-manual-models");
+  await app.waitFor("id:provider-add-manual-note");
+  expect(app.texts().join("\n")).toContain("已选 1 / 1");
+  await app.press("id:provider-add-finish");
+  await app.waitFor("id:provider-add-success-title");
+  await app.press("label:完成添加");
+  await app.scroll("id:settings-models-scroll", 4000);
+  await app.waitFor("id:provider-card-missing-gw");
+  expect(app.texts()).toContain("不可用");
+});
+
+test("TUI: 添加 Provider——探测后切到自定义再取消，草稿被移除不留半成品", async () => {
+  const app = await openModels();
+  await openAddSheet(app);
+
+  // Probe a preset so the flow writes its temporary draft.
+  await app.press("id:provider-add-preset-openai");
+  await app.waitFor("id:provider-add-endpoint");
+  await app.press("id:provider-add-next");
+  await app.waitFor("id:provider-add-id");
+  await app.press("label:凭据引用");
+  await app.waitFor("id:provider-add-credential-reference");
+  await app.type("id:provider-add-credential-reference", "A6API_KEY");
+  await app.press("label:A6API_KEY");
+  await app.press("id:provider-add-continue");
+  await app.waitFor("id:provider-add-seed-model");
+  await app.press("id:provider-add-probe");
+  await app.waitFor("id:provider-add-model-gemini-flash-3");
+
+  // Walk back to browse and start a custom provider; the draft's id/secret
+  // tracking must survive the mode switch.
+  await app.press("label:返回连接测试");
+  await app.waitFor("id:provider-add-seed-model");
+  await app.press("label:返回凭据");
+  await app.waitFor("id:provider-add-id");
+  await app.press("label:返回区域与地址");
+  await app.waitFor("id:provider-add-endpoint");
+  await app.press("label:返回预设列表");
+  await app.waitFor("id:provider-add-search");
+  await app.press("id:provider-add-custom");
+  await app.waitFor("id:provider-add-endpoint");
+
+  // Cancel: the draft provider written for openai is removed again.
+  await app.press("label:取消添加");
+  await app.waitFor("id:provider-add-dialog", { state: "gone" });
+  await app.waitFor("id:provider-card-openai", { state: "gone", timeout: 10_000 });
+  await app.scroll("id:settings-models-scroll", 4000);
+  expect(app.shows("id:provider-card-openai")).toBe(false);
+});
+
+test("TUI: 添加 Provider——粘贴导入两个 Provider，一次保存并显示成功摘要", async () => {
+  const app = await openModels();
+  await openAddSheet(app);
+  await app.press("id:provider-add-import");
+  await app.waitFor("id:provider-add-import-text");
+  const payload = JSON.stringify([
+    {
+      id: "import-one",
+      name: "Import One",
+      api: { type: "openai-chat-completions", baseUrl: "https://import-one.example/v1" },
+      access: { type: "none" },
+      modelIds: ["deepseek-v4.1-flash"],
+    },
+    {
+      id: "import-two",
+      api: { type: "openai-chat-completions", baseUrl: "https://import-two.example/v1" },
+      access: { type: "none" },
+      modelIds: [],
+    },
+  ]);
+  await app.type("id:provider-add-import-text", payload);
+  await app.press("id:provider-add-import-parse");
+  await app.waitFor("id:provider-add-import-preview");
+  expect(app.texts().join("\n")).toContain("2 个可导入");
+  await app.press("id:provider-add-import-save");
+  await app.waitFor("id:provider-add-success-title");
+  expect(app.texts()).toContain("已导入 2 个 Provider");
+  await app.press("label:完成添加");
+  await app.scroll("id:settings-models-scroll", 4000);
+  await app.waitFor("id:provider-card-import-one");
+  expect(app.shows("id:provider-card-import-two")).toBe(true);
+});
+
+test("TUI: 添加 Provider——密钥库禁用时凭据默认引用模式，不展示内部配置键", async () => {
+  const app = await openModelsWithoutSecrets();
+  await startCustom(app);
+  await continueToCredential(app, "https://local.example.com/v1");
+  await app.type("id:provider-add-id", "local-ref");
+  await app.waitFor("id:provider-add-credential-reference");
+
+  // With no secret box the service-key mode cannot save; the reference mode is
+  // usable and the internal configuration key is never echoed.
+  expect(app.shows("id:provider-add-credential-service-key")).toBe(false);
+  expect(app.texts().join("\n")).toContain("服务端尚未启用密钥存储");
+  expect(app.texts().join("\n")).not.toContain("KEEL_SECRET_KEY");
+});
+
+test("TUI: 添加 Provider——服务密钥模式不会保存隐藏的引用草稿", async () => {
+  const app = await openModels();
+  await startCustom(app);
+  await continueToCredential(app, "https://stale.example.com/v1");
+  await app.type("id:provider-add-id", "stale-ref");
+  await app.press("label:凭据引用");
+  await app.waitFor("id:provider-add-credential-reference");
+  await app.type("id:provider-add-credential-reference", "A6API_KEY");
+  await app.press("label:A6API_KEY");
+  await app.press("label:服务密钥");
+  await app.press("id:provider-add-continue");
+  await app.waitFor("text:/请粘贴服务密钥/");
+  expect(app.shows("id:provider-add-id")).toBe(true);
+  expect(app.shows("id:provider-add-seed-model")).toBe(false);
+});
+
+test("TUI: 添加 Provider——配置读取被拒时显示无权限状态与重试", async () => {
+  const app = await open(HARNESS, {
+    host: {
+      params: {
+        fixture: true,
+        settingsError: "403 forbidden: model settings are not readable for this account",
+      },
+    },
+  });
+  await app.waitFor("id:provider-add");
+  await app.press("label:添加 Provider");
+  await app.waitFor("id:provider-add-settings-error");
+  const text = app.texts().join("\n");
+  expect(text).toContain("没有权限读取模型配置");
+  expect(text).toContain("403 forbidden");
+  expect(app.shows("id:provider-add-preset-openai")).toBe(false);
+});
+

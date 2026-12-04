@@ -16,6 +16,14 @@ function Harness() {
   // secret list). The load leaves the effect's own turn so a mount-time signal
   // write never lands inside the tree's first render.
   const secretsUnavailable = host.params?.secretsUnavailable === true;
+  const forcedSettingsError =
+    typeof host.params?.settingsError === "string" ? host.params.settingsError : null;
+  // The denied/error face of the add sheet: force the same message the store
+  // records for a 403/transport failure, and keep it there across a reload.
+  effect(() => {
+    if (!forcedSettingsError) return;
+    if (store.settingsError() !== forcedSettingsError) store.settingsError.set(forcedSettingsError);
+  });
   effect(() => {
     if (store.mode() === "checking") return;
     const timer = setTimeout(() => {
@@ -27,6 +35,17 @@ function Harness() {
       });
     }, 0);
     cleanup(() => clearTimeout(timer));
+  });
+  // A dialog may refresh the secret list after the harness's first load (the
+  // add sheet does). The harness's "no secret box" deployment must stay that
+  // way, so the forced answer wins over every later fixture refresh — just as
+  // the real server's `available:false` would.
+  effect(() => {
+    if (!secretsUnavailable) return;
+    if (store.secretsAvailable()) store.secretsAvailable.set(false);
+    if (store.secretsReason() !== "tenant secret storage is not enabled: KEEL_SECRET_KEY is not configured") {
+      store.secretsReason.set("tenant secret storage is not enabled: KEEL_SECRET_KEY is not configured");
+    }
   });
   // The section is taller than the test viewport (each provider card carries
   // its resolved facts); the real page scrolls, so the harness does too — a
