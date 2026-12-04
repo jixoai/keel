@@ -25,6 +25,9 @@ type TenantRecord struct {
 // surface lists tenants; tenancy is small (100-200 tenants by architecture
 // design), so this is deliberately unpaginated.
 func (s *Store) ListTenants(ctx context.Context) ([]TenantRecord, error) {
+	if s.sqlite != nil {
+		return s.sqlite.listTenants(ctx)
+	}
 	rows, err := s.pool.Query(ctx,
 		`SELECT tenant_id, name, quota_streams, quota_bytes_per_sec, quota_storage_bytes, created_at
 		 FROM tenants ORDER BY created_at, tenant_id`)

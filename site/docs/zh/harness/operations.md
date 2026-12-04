@@ -57,7 +57,8 @@ assembly、MCP 与模块拓扑只来自这份文档；`keel serve`/`keel daemon`
 | `KEEL_RUNTIME_ID` | 写入 claim/审计的运行时身份（handoff） | hostname-pid |
 
 （运维 flag/环境变量见 `cmd/keel/main.go`；分层文档由 `internal/deploymentconfig` 加载并校验。
-`keel admin` 仍读 `KEEL_DSN`/`KEEL_SERVE_TENANT`，因为它是运维命令，不是 serve 的拓扑来源。）
+`keel admin` 默认读 `KEEL_DSN`/`KEEL_SERVE_TENANT`，也可用 `--project <dir>` 复用分层文档，
+按 `[storage]` 选择 SQLite 或 PostgreSQL。）
 
 `keel`（精简）与 `keel-full` 是 PostgreSQL 变体：精简版首次使用下载运行时，full
 内嵌它。`keel-lite` 用 `[storage].backend = "sqlite"`、`sqlite_control` 与

@@ -2,9 +2,9 @@
 
 package main
 
-// The serve graph now assembles the SQLite core profile (see
-// serve_lite_e2e_test.go). The admin/operator commands remain PostgreSQL-only:
-// a SQLite selection must fail typed instead of reaching pgx-only SQL.
+// The serve graph assembles the SQLite core profile (see
+// serve_lite_e2e_test.go). The operator commands open SQLite through
+// --project; the legacy KEEL_DSN path stays PostgreSQL-only.
 
 import (
 	"context"
@@ -20,12 +20,12 @@ import (
 	"github.com/jixoai/keel/internal/store"
 )
 
-func TestAdminRejectsSQLiteDSN(t *testing.T) {
+func TestAdminLegacyDSNRejectsSQLite(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "control.db")
 	t.Setenv("KEEL_DSN", "sqlite:"+path)
 	_, err := adminStore(context.Background(), io.Discard)
 	if !errors.Is(err, store.ErrBackendUnsupported) {
-		t.Fatalf("adminStore(SQLite) = %v, want ErrBackendUnsupported", err)
+		t.Fatalf("adminStore(SQLite DSN) = %v, want ErrBackendUnsupported (use --project)", err)
 	}
 }
 

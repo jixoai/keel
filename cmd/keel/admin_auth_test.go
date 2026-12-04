@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -114,6 +115,107 @@ func TestAdminBootstrapAndResetCLI(t *testing.T) {
 	// Unknown users are an error, not a silent success.
 	if code := runAdminCmd([]string{"reset", "--username", "nobody"}, &stdout, &stderr); code != 1 {
 		t.Fatalf("reset unknown user exit = %d", code)
+	}
+}
+
+// TestAdminProjectResetPostgres proves the project storage path does not
+// regress PostgreSQL: --project resolves dsn_env, and reset keeps the temporary
+// password, session revocation and forced-change semantics.
+func TestAdminProjectResetPostgres(t *testing.T) {
+	dsn := strings.TrimSpace(os.Getenv("KEEL_TEST_DSN"))
+	if dsn == "" {
+		t.Skip("KEEL_TEST_DSN not set")
+	}
+	// The project must be the only storage source: no KEEL_DSN fallback and no
+	// local development cluster.
+	t.Setenv("KEEL_DSN", "")
+	t.Setenv("KEEL_SERVE_TENANT", "")
+	t.Setenv("KEEL_NO_AUTO_DB", "1")
+
+	tenantID := uuid.New()
+	root := filepath.Join(t.TempDir(), "project")
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	document := fmt.Sprintf(`version = 1
+
+[project]
+name = "admin-postgres"
+
+[server]
+tenant = %q
+
+[storage]
+backend = "postgres"
+dsn_env = "KEEL_TEST_DSN"
+`, tenantID.String())
+	if err := os.WriteFile(filepath.Join(root, "keel.toml"), []byte(document), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	globalPath := filepath.Join(t.TempDir(), "no-global.toml")
+
+	ctx := context.Background()
+	st, err := store.Open(ctx, store.Config{DSN: dsn})
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	t.Cleanup(st.Close)
+	cleanupAuthTenant(t, st, tenantID)
+	if _, err := st.CreateTenantReport(ctx, tenantID, "admin-project-pg"); err != nil {
+		t.Fatal(err)
+	}
+	oldHash, err := auth.HashPassword("old-password-123")
+	if err != nil {
+		t.Fatal(err)
+	}
+	account, err := st.CreateAccount(ctx, store.AccountRecord{
+		TenantID: tenantID, ID: uuid.New(), Username: "root-" + tenantID.String()[:8],
+		DisplayName: "Root", Kind: "human", PasswordHash: oldHash, IsSuperAdmin: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sessions := make([]store.AuthSession, 0, 2)
+	for i := 0; i < 2; i++ {
+		session, err := st.CreateAuthSession(ctx, store.AuthSession{
+			TenantID: tenantID, SessionID: uuid.New(), AccountID: account.ID,
+			IssuedAt: time.Now().UTC(), ExpiresAt: time.Now().UTC().Add(time.Hour),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		sessions = append(sessions, session)
+	}
+
+	var stdout, stderr bytes.Buffer
+	code := runAdminCmd([]string{
+		"reset", "--project", root, "--config", globalPath, "--username", account.Username,
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("reset exit %d\nstdout=%s\nstderr=%s", code, stdout.String(), stderr.String())
+	}
+	temp := lineAfter(stdout.String(), "TEMPORARY PASSWORD")
+	if temp == "" {
+		t.Fatalf("reset output has no temporary password:\n%s", stdout.String())
+	}
+	updated, err := st.GetAccount(ctx, tenantID, account.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := auth.VerifyPassword(updated.PasswordHash, "old-password-123"); err == nil {
+		t.Fatal("old password still verifies after reset")
+	}
+	if err := auth.VerifyPassword(updated.PasswordHash, temp); err != nil {
+		t.Fatalf("temporary password does not verify: %v", err)
+	}
+	for _, session := range sessions {
+		revoked, err := st.GetAuthSessionByID(ctx, session.SessionID)
+		if err != nil || revoked.RevokedAt == nil {
+			t.Fatalf("reset did not revoke session %s: %+v err=%v", session.SessionID, revoked, err)
+		}
+	}
+	if must, err := st.AccountMustChangePassword(ctx, tenantID, account.ID); err != nil || !must {
+		t.Fatalf("reset must-change = %v err=%v", must, err)
 	}
 }
 

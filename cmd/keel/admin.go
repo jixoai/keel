@@ -1,10 +1,12 @@
 // `keel admin ...`: operator provisioning of tenants and API keys.
 //
 // This is the CLI half of the tenancy surface (change keel-ga §2). It talks to
-// PostgreSQL directly rather than to a running `keel serve`, for one reason: the
-// bootstrap case. Minting the first key for a deployment that has no key cannot
-// require a key — the operator already holds the DSN (KEEL_DSN), which is a
-// stronger credential than any key this command prints.
+// the deployment's storage directly rather than to a running `keel serve`, for
+// one reason: the bootstrap case. Minting the first key for a deployment that
+// has no key cannot require a key — the operator already holds the storage
+// credential (KEEL_DSN, or the project directory whose keel.toml selects SQLite
+// or PostgreSQL). With --project the [storage] selection comes from the same
+// layered document `keel serve` uses.
 //
 // # The plaintext key appears exactly once
 //
@@ -34,6 +36,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jixoai/keel/internal/accesswire"
 	"github.com/jixoai/keel/internal/auth"
+	"github.com/jixoai/keel/internal/deploymentconfig"
 	"github.com/jixoai/keel/internal/store"
 )
 
@@ -67,17 +70,28 @@ func adminUsage(w io.Writer) {
 	fmt.Fprint(w, `keel admin — operator provisioning of tenants, keys and quotas
 
 Usage:
-  keel admin bootstrap [--tenant <uuid>] [--name <text>] [--ttl 30m] [--token-file <path>]
-  keel admin reset --username <name> [--tenant <uuid>]
-  keel admin tenant create --name <name> [--tenant <uuid>]
-  keel admin tenant list
-  keel admin tenant show <uuid>
-  keel admin quota set --tenant <uuid> [--streams n] [--bytes-per-sec n] [--storage-bytes n]
-  keel admin quota show --tenant <uuid>
+  keel admin bootstrap [--project <dir>] [--tenant <uuid>] [--name <text>] [--ttl 30m] [--token-file <path>]
+  keel admin reset --username <name> [--project <dir>] [--tenant <uuid>]
+  keel admin tenant create --name <name> [--project <dir>] [--tenant <uuid>]
+  keel admin tenant list [--project <dir>]
+  keel admin tenant show [--project <dir>] <uuid>
+  keel admin quota set --tenant <uuid> [--project <dir>] [--streams n] [--bytes-per-sec n] [--storage-bytes n]
+  keel admin quota show --tenant <uuid> [--project <dir>]
+  keel admin usage show --tenant <uuid> [--project <dir>]
 
 "bootstrap" mints a one-time setup token (printed to stderr once, or written to a
 0600 file) for the first super admin. "reset" sets a temporary password, revokes
 every session and forces a change at next login; both are local CLI operations.
+
+Storage:
+  --project <dir>          use the project's [storage] selection (SQLite or
+                           PostgreSQL) from <dir>/keel.toml and keel.local.toml;
+  --config <path>          global config layer for --project (default
+                           $KEEL_HOME/config.toml or ~/.keel/config.toml)
+  Without --project these commands use KEEL_DSN (PostgreSQL) exactly as before.
+  [server] tenant is the default tenant for bootstrap/reset when --project is
+  set; an explicit --tenant or KEEL_SERVE_TENANT still wins. "usage show"
+  remains PostgreSQL-only: SQLite projects have no usage_ledger table.
 
 The plaintext tenant API key is printed exactly once, by "tenant create" /
 "key create". It is stored only as a SHA-256 hash; there is no command that shows
@@ -90,9 +104,92 @@ Environment:
 `)
 }
 
-// adminStore opens the store for one command. It is closed before the process
-// exits; schema migration runs (idempotent) so the first command on a fresh
-// database works.
+// adminProjectFlags registers the storage-selection flags every admin
+// subcommand shares. --project is empty on the legacy KEEL_DSN path.
+func adminProjectFlags(fs *flag.FlagSet) (project, global *string) {
+	project = fs.String("project", "", "project directory containing keel.toml (uses its [storage] backend)")
+	global = fs.String("config", "", "global deployment config for --project (default $KEEL_HOME/config.toml or ~/.keel/config.toml)")
+	return project, global
+}
+
+// adminTarget resolves where one admin command reads and writes: either the
+// project document named by --project/--config, or the legacy KEEL_DSN path.
+type adminTarget struct {
+	project *deploymentconfig.Project
+}
+
+// parseAdminTarget loads the effective project document when projectRoot is
+// set. It uses the same layered loader as keel serve, including the env
+// callback that resolves dsn_env secrets.
+func parseAdminTarget(projectRoot, globalPath string) (*adminTarget, error) {
+	root := strings.TrimSpace(projectRoot)
+	if root == "" {
+		return &adminTarget{}, nil
+	}
+	project, err := deploymentconfig.LoadProject(root,
+		deploymentconfig.WithGlobalPath(strings.TrimSpace(globalPath)),
+		deploymentconfig.WithEnv(os.LookupEnv),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("--project %s: %w", root, err)
+	}
+	return &adminTarget{project: project}, nil
+}
+
+// tenantDefault is the project's [server] tenant, or uuid.Nil when the project
+// does not pin one. It is only a fallback: explicit flags and environment
+// values win.
+func (t *adminTarget) tenantDefault() (uuid.UUID, error) {
+	if t == nil || t.project == nil {
+		return uuid.Nil, nil
+	}
+	raw := strings.TrimSpace(t.project.Config.Server.Tenant)
+	if raw == "" {
+		return uuid.Nil, nil
+	}
+	tenantID, err := uuid.Parse(raw)
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("server.tenant %q is not a UUID", raw)
+	}
+	return tenantID, nil
+}
+
+// open opens the storage selected by the project, or falls back to the legacy
+// KEEL_DSN path when no project was given. A project without [storage] fails
+// instead of silently connecting to an unrelated database.
+func (t *adminTarget) open(ctx context.Context, stderr io.Writer) (*store.Store, error) {
+	if t == nil || t.project == nil {
+		return adminStore(ctx, stderr)
+	}
+	storage := t.project.Config.Storage
+	cfg := store.Config{
+		DSN:                         storage.SQLiteControl,
+		SQLiteTenantDir:             storage.SQLiteTenants,
+		DisableRLS:                  storage.DisableRLS,
+		SQLiteBusyTimeout:           storage.SQLiteBusyTimeout,
+		SQLiteWALLimit:              storage.SQLiteWALLimit,
+		SQLiteFailClosedOnSyncError: storage.SQLiteFailClosedOnSyncError,
+	}
+	switch storage.Backend {
+	case deploymentconfig.StoragePostgres:
+		cfg.Backend = store.BackendPostgres
+		cfg.DSN = t.project.Secrets.DSN
+	case deploymentconfig.StorageSQLite:
+		cfg.Backend = store.BackendSQLite
+	default:
+		return nil, fmt.Errorf("project %s has no [storage] selection; set [storage] backend = \"sqlite\" or \"postgres\"", t.project.Root)
+	}
+	st, err := store.Open(ctx, cfg)
+	if err != nil {
+		return nil, fmt.Errorf("project %s storage (%s): %w", t.project.Root, storage.Backend, err)
+	}
+	return st, nil
+}
+
+// adminStore opens the legacy KEEL_DSN store for one command. It is closed
+// before the process exits; schema migration runs (idempotent) so the first
+// command on a fresh database works. The legacy path stays PostgreSQL-only:
+// SQLite deployments pass --project so the tenant directory matches serve.
 func adminStore(ctx context.Context, stderr io.Writer) (*store.Store, error) {
 	dsn := strings.TrimSpace(os.Getenv("KEEL_DSN"))
 	if dsn == "" {
@@ -129,10 +226,11 @@ func runAdminBootstrap(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("keel admin bootstrap", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	var (
-		tenant    = fs.String("tenant", "", "tenant UUID (default KEEL_SERVE_TENANT)")
-		name      = fs.String("name", "keel", "tenant name when the tenant row does not exist")
-		ttl       = fs.Duration("ttl", store.BootstrapTokenTTL, "setup token lifetime")
-		tokenFile = fs.String("token-file", "", "write the token to this file with mode 0600")
+		project, global = adminProjectFlags(fs)
+		tenant          = fs.String("tenant", "", "tenant UUID (default KEEL_SERVE_TENANT or [server] tenant)")
+		name            = fs.String("name", "keel", "tenant name when the tenant row does not exist")
+		ttl             = fs.Duration("ttl", store.BootstrapTokenTTL, "setup token lifetime")
+		tokenFile       = fs.String("token-file", "", "write the token to this file with mode 0600")
 	)
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -141,13 +239,18 @@ func runAdminBootstrap(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "keel admin bootstrap: --ttl must be between 1s and 24h")
 		return 2
 	}
-	tenantID, ok := resolveAdminTenant(*tenant, "keel admin bootstrap", stderr)
+	target, err := parseAdminTarget(*project, *global)
+	if err != nil {
+		fmt.Fprintf(stderr, "keel admin: %v\n", err)
+		return 1
+	}
+	tenantID, ok := resolveAdminTenant(*tenant, target, "keel admin bootstrap", stderr)
 	if !ok {
 		return 2
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	st, err := adminStore(ctx, stderr)
+	st, err := target.open(ctx, stderr)
 	if err != nil {
 		fmt.Fprintf(stderr, "keel admin: %v\n", err)
 		return 1
@@ -207,8 +310,9 @@ func runAdminReset(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("keel admin reset", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	var (
-		tenant   = fs.String("tenant", "", "tenant UUID (default KEEL_SERVE_TENANT)")
-		username = fs.String("username", "", "account username (required)")
+		project, global = adminProjectFlags(fs)
+		tenant          = fs.String("tenant", "", "tenant UUID (default KEEL_SERVE_TENANT or [server] tenant)")
+		username        = fs.String("username", "", "account username (required)")
 	)
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -217,7 +321,12 @@ func runAdminReset(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "keel admin reset: --username is required")
 		return 2
 	}
-	tenantID, ok := resolveAdminTenant(*tenant, "keel admin reset", stderr)
+	target, err := parseAdminTarget(*project, *global)
+	if err != nil {
+		fmt.Fprintf(stderr, "keel admin: %v\n", err)
+		return 1
+	}
+	tenantID, ok := resolveAdminTenant(*tenant, target, "keel admin reset", stderr)
 	if !ok {
 		return 2
 	}
@@ -233,7 +342,7 @@ func runAdminReset(args []string, stdout, stderr io.Writer) int {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	st, err := adminStore(ctx, stderr)
+	st, err := target.open(ctx, stderr)
 	if err != nil {
 		fmt.Fprintf(stderr, "keel admin: %v\n", err)
 		return 1
@@ -264,13 +373,23 @@ func runAdminReset(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-func resolveAdminTenant(raw, command string, stderr io.Writer) (uuid.UUID, bool) {
+func resolveAdminTenant(raw string, target *adminTarget, command string, stderr io.Writer) (uuid.UUID, bool) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		raw = strings.TrimSpace(os.Getenv("KEEL_SERVE_TENANT"))
 	}
+	if raw == "" && target != nil {
+		tenantID, err := target.tenantDefault()
+		if err != nil {
+			fmt.Fprintf(stderr, "%s: %v\n", command, err)
+			return uuid.Nil, false
+		}
+		if tenantID != uuid.Nil {
+			return tenantID, true
+		}
+	}
 	if raw == "" {
-		fmt.Fprintf(stderr, "%s: --tenant (or KEEL_SERVE_TENANT) is required\n", command)
+		fmt.Fprintf(stderr, "%s: --tenant (or KEEL_SERVE_TENANT, or [server] tenant with --project) is required\n", command)
 		return uuid.Nil, false
 	}
 	tenantID, err := uuid.Parse(raw)
@@ -303,8 +422,9 @@ func runAdminTenantCreate(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("keel admin tenant create", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	var (
-		name   = fs.String("name", "", "tenant display name (required)")
-		tenant = fs.String("tenant", "", "tenant UUID (minted when omitted)")
+		project, global = adminProjectFlags(fs)
+		name            = fs.String("name", "", "tenant display name (required)")
+		tenant          = fs.String("tenant", "", "tenant UUID (minted when omitted)")
 	)
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -323,9 +443,14 @@ func runAdminTenantCreate(args []string, stdout, stderr io.Writer) int {
 		}
 		tenantID = parsed
 	}
+	target, err := parseAdminTarget(*project, *global)
+	if err != nil {
+		fmt.Fprintf(stderr, "keel admin: %v\n", err)
+		return 1
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	st, err := adminStore(ctx, stderr)
+	st, err := target.open(ctx, stderr)
 	if err != nil {
 		fmt.Fprintf(stderr, "keel admin: %v\n", err)
 		return 1
@@ -354,12 +479,18 @@ func runAdminTenantCreate(args []string, stdout, stderr io.Writer) int {
 func runAdminTenantList(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("keel admin tenant list", flag.ContinueOnError)
 	fs.SetOutput(stderr)
+	project, global := adminProjectFlags(fs)
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
+	target, err := parseAdminTarget(*project, *global)
+	if err != nil {
+		fmt.Fprintf(stderr, "keel admin: %v\n", err)
+		return 1
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	st, err := adminStore(ctx, stderr)
+	st, err := target.open(ctx, stderr)
 	if err != nil {
 		fmt.Fprintf(stderr, "keel admin: %v\n", err)
 		return 1
@@ -386,18 +517,29 @@ func runAdminTenantList(args []string, stdout, stderr io.Writer) int {
 }
 
 func runAdminTenantShow(args []string, stdout, stderr io.Writer) int {
-	if len(args) != 1 {
-		fmt.Fprintln(stderr, "keel admin tenant show: exactly one tenant UUID is required")
+	fs := flag.NewFlagSet("keel admin tenant show", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	project, global := adminProjectFlags(fs)
+	if err := fs.Parse(args); err != nil {
 		return 2
 	}
-	tenantID, err := uuid.Parse(strings.TrimSpace(args[0]))
+	if fs.NArg() != 1 {
+		fmt.Fprintln(stderr, "keel admin tenant show: exactly one tenant UUID is required (flags before the UUID)")
+		return 2
+	}
+	tenantID, err := uuid.Parse(strings.TrimSpace(fs.Arg(0)))
 	if err != nil {
 		fmt.Fprintln(stderr, "keel admin tenant show: tenant id must be a UUID")
 		return 2
 	}
+	target, err := parseAdminTarget(*project, *global)
+	if err != nil {
+		fmt.Fprintf(stderr, "keel admin: %v\n", err)
+		return 1
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	st, err := adminStore(ctx, stderr)
+	st, err := target.open(ctx, stderr)
 	if err != nil {
 		fmt.Fprintf(stderr, "keel admin: %v\n", err)
 		return 1
@@ -466,10 +608,11 @@ func runAdminQuotaSet(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("keel admin quota set", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	var (
-		tenant    = fs.String("tenant", "", "tenant UUID (required)")
-		streams   = fs.String("streams", "", "max concurrent streams (0 = unlimited)")
-		bytesRate = fs.String("bytes-per-sec", "", "outbound bytes per second (0 = unlimited)")
-		storage   = fs.String("storage-bytes", "", "stored-byte ceiling (0 = unlimited)")
+		project, global = adminProjectFlags(fs)
+		tenant          = fs.String("tenant", "", "tenant UUID (required)")
+		streams         = fs.String("streams", "", "max concurrent streams (0 = unlimited)")
+		bytesRate       = fs.String("bytes-per-sec", "", "outbound bytes per second (0 = unlimited)")
+		storage         = fs.String("storage-bytes", "", "stored-byte ceiling (0 = unlimited)")
 	)
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -478,9 +621,14 @@ func runAdminQuotaSet(args []string, stdout, stderr io.Writer) int {
 	if !ok {
 		return 2
 	}
+	target, err := parseAdminTarget(*project, *global)
+	if err != nil {
+		fmt.Fprintf(stderr, "keel admin: %v\n", err)
+		return 1
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	st, err := adminStore(ctx, stderr)
+	st, err := target.open(ctx, stderr)
 	if err != nil {
 		fmt.Fprintf(stderr, "keel admin: %v\n", err)
 		return 1
@@ -524,6 +672,7 @@ func runAdminQuotaSet(args []string, stdout, stderr io.Writer) int {
 func runAdminQuotaShow(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("keel admin quota show", flag.ContinueOnError)
 	fs.SetOutput(stderr)
+	project, global := adminProjectFlags(fs)
 	tenant := fs.String("tenant", "", "tenant UUID (required)")
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -532,9 +681,14 @@ func runAdminQuotaShow(args []string, stdout, stderr io.Writer) int {
 	if !ok {
 		return 2
 	}
+	target, err := parseAdminTarget(*project, *global)
+	if err != nil {
+		fmt.Fprintf(stderr, "keel admin: %v\n", err)
+		return 1
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	st, err := adminStore(ctx, stderr)
+	st, err := target.open(ctx, stderr)
 	if err != nil {
 		fmt.Fprintf(stderr, "keel admin: %v\n", err)
 		return 1
@@ -582,6 +736,7 @@ func runAdminUsage(args []string, stdout, stderr io.Writer) int {
 func runAdminUsageShow(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("keel admin usage show", flag.ContinueOnError)
 	fs.SetOutput(stderr)
+	project, global := adminProjectFlags(fs)
 	tenant := fs.String("tenant", "", "tenant UUID (required)")
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -590,14 +745,23 @@ func runAdminUsageShow(args []string, stdout, stderr io.Writer) int {
 	if !ok {
 		return 2
 	}
+	target, err := parseAdminTarget(*project, *global)
+	if err != nil {
+		fmt.Fprintf(stderr, "keel admin: %v\n", err)
+		return 1
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	st, err := adminStore(ctx, stderr)
+	st, err := target.open(ctx, stderr)
 	if err != nil {
 		fmt.Fprintf(stderr, "keel admin: %v\n", err)
 		return 1
 	}
 	defer st.Close()
+	if st.Backend() == store.BackendSQLite {
+		fmt.Fprintln(stderr, "keel admin usage show: the usage ledger is PostgreSQL-only; SQLite projects do not expose it through this command")
+		return 1
+	}
 	if exists, err := st.TenantExists(ctx, tenantID); err != nil {
 		fmt.Fprintf(stderr, "keel admin: %v\n", err)
 		return 1

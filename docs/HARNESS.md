@@ -42,8 +42,9 @@ keel version
 
 - 拓扑只来自分层配置（全局 `~/.keel/config.toml` < `keel.toml` < `keel.local.toml`）；
   `keel serve`/`keel daemon` 不再接受 `--dsn/--tenant/--auth/--addr` 或 `KEEL_DSN`/
-  `KEEL_SERVE_TENANT`/`KEEL_CONFIG_FILE` 等旧拓扑输入。`keel admin` 仍读
-  `KEEL_DSN`/`KEEL_SERVE_TENANT`（运维命令，不是 serve 拓扑）。
+  `KEEL_SERVE_TENANT`/`KEEL_CONFIG_FILE` 等旧拓扑输入。`keel admin` 默认仍读
+  `KEEL_DSN`/`KEEL_SERVE_TENANT`，也可用 `--project <dir>`（+`--config <path>`）
+  复用同一份分层配置，按 `[storage]` 选择 SQLite 或 PostgreSQL。
 - 认证是**网络中间件**（`cmd/keel/auth.go`）：人类用账号 + 密码换
   `keel_sess_...` bearer，每个 `/v1` 请求带 `Authorization: Bearer`；写请求不需要 CSRF。
   机器客户端用绑定到 Bot 的 `keel_bot_...` key（`KEEL_AGENT_TOKEN`）。服务端注入租户、剥离客户端
