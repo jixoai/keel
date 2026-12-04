@@ -19,7 +19,7 @@ so a published SHA means something.
 | HarnessAPI version | `harnessapi.APIVersion` | the `/v1` contract; a client pins the major and asks `/v1/capabilities` |
 
 The comment above the constant states the separation (`cmd/keel/main.go:27`), and `printVersion`
-renders `keel <version>` plus build facts (`cmd/keel/main.go:163`). Bumping the product version is
+renders `keel <version>` plus build facts (`cmd/keel/main.go:164`). Bumping the product version is
 a source change: it is committed, reviewed and tagged like any other.
 
 ## 2. The tag is the trigger, and the gate runs first

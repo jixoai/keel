@@ -33,7 +33,7 @@ The schema lives in two places:
 - `internal/kernel/schema/0001…0005*.sql` — kernel migrations: fencing, tool-call index,
   external/handoff, pending input, loadout revision. Migrations run at startup, inside a
   transaction with `SET LOCAL statement_timeout=0`; lock waits are bounded by `lock_timeout=30s`
-  with automatic retry on `55P03` (`docs/RUNBOOK.md:206`).
+  with automatic retry on `55P03` (`docs/RUNBOOK.md:886`).
 
 | Table | Purpose | Notable detail |
 |---|---|---|
