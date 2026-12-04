@@ -115,8 +115,11 @@ export const GLASS_BLUR_CONTROL = "blur(14px)";
  * toward light grey and destroys the dark theme's contrast. Native keeps the
  * translucent fill, rim and shadow, so the surface composites over the app
  * background; the web keeps the configured blur unchanged. */
-export const glassBlur = (value: string = GLASS_BLUR): string | undefined =>
-  platform.os === "web" ? value : undefined;
+export const glassBlurFor = (os: string, value: string = GLASS_BLUR): string | undefined =>
+  os === "web" ? value : undefined;
+
+/** The platform the app is running on, through the same gate. */
+export const glassBlur = (value: string = GLASS_BLUR): string | undefined => glassBlurFor(platform.os, value);
 
 /** The thinnest pane: the panels a page is laid out in (`--panel`). */
 export const glassPanel = (): StyleProp<ViewStyle> => ({

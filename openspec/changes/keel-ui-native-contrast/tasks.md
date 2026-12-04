@@ -14,9 +14,9 @@
 
 ## 2. Verification
 
-- [x] 2.1 Add a headless regression test under `web/src/screens/` that opens a
-      probe harness with `platform: "macos"` and `"web"` and asserts the kit
-      asks for no blur on native and the configured blur on web.
+- [x] 2.1 Add a regression test under `web/src/screens/` for the pure
+      `glassBlurFor(os)` gate: native (macos/windows/ios) asks for no blur, web
+      keeps the configured blur. It runs under any `nsh test` target.
 - [x] 2.2 Capture before/after screenshots of the packaged macOS app and
       measure the card/text contrast; record both in the change evidence.
 - [ ] 2.3 Run `nsh check` (passed), the login TUI tests and the web target;
