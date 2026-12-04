@@ -1,8 +1,15 @@
 # Tasks: keel-browser-port
 
+> Contract + mock slice delivered in PR #9/#10 (merged `1a73d1b4`): `internal/browserport`
+> defines the closed command/outcome/error/evidence vocabulary, the trusted-invocation
+> binding, the lease registry and the in-process mock, and the exported conformance suite
+> runs against it. The tasks checked below are covered by `browserport_test.go` and
+> `conformance_test.go`; the wire handler/auth, host journal/audit, BU adapter and docs
+> (1.2, 1.3, 1.6, 3.3, 3.5, 4.2, 5.x, 6.x) remain open.
+
 ## 1. Contract and wire surface
 
-- [ ] 1.1 Add `internal/browserport` with the closed command set, control operations,
+- [x] 1.1 Add `internal/browserport` with the closed command set, control operations,
       request/result types, `accountRef`/`profileRef`/`leaseId`, `journalId`, evidence
       shape and the typed outcome/error vocabulary.
 - [ ] 1.2 Add the versioned loopback wire handler `POST /v1/browser-port/v1/commands` with
@@ -13,10 +20,10 @@
       service secret plus a verified `keel.invocation` envelope (archived
       `plugin-trusted-context`). Never accept identity from arguments, a human session, a
       bot key or CSRF; fail closed without both factors.
-- [ ] 1.4 Define bounded HTML/text limits, SHA-256 evidence hashing and flat
+- [x] 1.4 Define bounded HTML/text limits, SHA-256 evidence hashing and flat
       screenshot/download fields with `htmlRef`/`textRef` truncation; evidence bytes are
       adapter-local and lease-scoped, never host-persisted or retrievable over the wire.
-- [ ] 1.5 Do not add a model-facing `browser` tool in v1. A future model surface requires a
+- [x] 1.5 Do not add a model-facing `browser` tool in v1. A future model surface requires a
       separate change with a closed schema and a default-profile binding, not an argument
       sanitizer.
 - [ ] 1.6 Inject `KEEL_BROWSER_PORT_URL`/`KEEL_BROWSER_PORT_SECRET` only into a sidecar
@@ -26,42 +33,42 @@
 
 ## 2. Identity and lease
 
-- [ ] 2.1 Bind tenant/Bot/account/session/tool-call id from the envelope; all five are
+- [x] 2.1 Bind tenant/Bot/account/session/tool-call id from the envelope; all five are
       mandatory; reject supplied identity/ref overrides with `policy_denied`.
-- [ ] 2.2 Implement opaque `accountRef`/`profileRef` handling and the lease registry keyed
+- [x] 2.2 Implement opaque `accountRef`/`profileRef` handling and the lease registry keyed
       by tenant/account/profile; caller identity is checked on lookup but is not part of
       the key; refuse a ref under another tenant/account.
-- [ ] 2.3 Enforce one active lease per profile, bounded TTL plus the separate
+- [x] 2.3 Enforce one active lease per profile, bounded TTL plus the separate
       `Port.Heartbeat` control, `profile_busy` with `retryAfterMs`, `lease_lost` on
       expiry/restart and idempotent release/close.
-- [ ] 2.4 Ensure leases are ephemeral and no in-flight side effect is replayed after an
+- [x] 2.4 Ensure leases are ephemeral and no in-flight side effect is replayed after an
       adapter restart.
 - [ ] 2.5 Do not implement or enforce a global one-account-one-profile rule; document that
       the rule belongs to Lens's domain.
 
 ## 3. Human, outcomes, journal and evidence
 
-- [ ] 3.1 Implement `needs_human` (login/2fa/captcha/consent) with `windowVisible`, expiry
+- [x] 3.1 Implement `needs_human` (login/2fa/captcha/consent) with `windowVisible`, expiry
       and `resume` re-observation; no credential capture; headless returns `unsupported`.
       Focus is a non-contract adapter behavior, not a result field.
-- [ ] 3.2 Implement `timeout` with `phase` + `attempted`, idempotent `cancelled` and
+- [x] 3.2 Implement `timeout` with `phase` + `attempted`, idempotent `cancelled` and
       terminal `unknown_outcome`; block automatic retry of side-effecting commands.
 - [ ] 3.3 Add the `browser_port_journal` table (PostgreSQL and SQLite), write only
       `unknown_outcome`/reconciliation rows with a host-assigned `journalId`, add the
       trusted caller/operator read path and a 30-day default purge (7–90 configurable);
       never store page bodies, form values, blob refs or credentials.
-- [ ] 3.4 Implement evidence capture, bounded text/HTML, redaction of password/cookie/
+- [x] 3.4 Implement evidence capture, bounded text/HTML, redaction of password/cookie/
       auth/CSRF-shaped values and fail-closed redaction.
 - [ ] 3.5 Audit every command/resume/lease/journal operation with the required fields and
       evidence hashes.
 
 ## 4. Mock and conformance
 
-- [ ] 4.1 Implement the in-process mock adapter with scripted pages, human states, every
+- [x] 4.1 Implement the in-process mock adapter with scripted pages, human states, every
       command and every typed outcome.
 - [ ] 4.2 Add the host-side wire handler tests for the edge-bypass secret and envelope; the
       in-process mock is not a wire server.
-- [ ] 4.3 Add a conformance suite reusable by a real adapter and the in-process mock;
+- [x] 4.3 Add a conformance suite reusable by a real adapter and the in-process mock;
       include cross-account, lease, human, timeout/cancel/unknown, evidence and redaction
       cases. Journal persistence is host-side, not an adapter responsibility.
 
