@@ -56,8 +56,15 @@
       error, error appears once in the credential block.
       Evidence: `nsh test --target tui src/screens/settings-models.test.tsx`
       (full file) green after the migration.
-- [ ] 2.5 Verify against the real provider dialog with no `KEEL_SECRET_KEY`
+- [x] 2.5 Verify against the real provider dialog with no `KEEL_SECRET_KEY`
       (dev server start without it) and with it set.
+      Evidence (2026-12-04, main `84ae4228`, two real `keel serve` instances on
+      SQLite with `auth = "local-only"`): without the key the dialog renders the
+      neutral unavailable explanation in reference mode and no service-key
+      field, and never mentions `KEEL_SECRET_KEY`; with a 32-byte key the
+      service-key mode switches in and the paste field renders. Both 1440 and
+      390, 0 page/console errors. Details and commands:
+      `evidence/real-server.md`; screenshots `evidence/screens/uf-real-*.png`.
 
 ## 3. Shared composite controls
 
