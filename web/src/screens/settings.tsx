@@ -2845,6 +2845,17 @@ const finishProviderAdd = async () => {
       selectModel: models,
     });
     if (!ok) return;
+    // A secret written for an earlier candidate in this flow is kept only when
+    // the saved provider actually references it; otherwise it is removed with
+    // the draft it belonged to.
+    const createdSecret = providerAddCreatedSecret();
+    const usedCredential = providerAddNoKey() ? "" : providerAddCredential();
+    if (createdSecret && !usedCredential.includes(createdSecret)) {
+      await store.deleteSecret(createdSecret);
+      if (store.secretsActionError()) {
+        store.flash({ tone: "warn", text: `Provider 已保存，但临时密钥 ${createdSecret} 没有删除；请到「密钥」清理。` });
+      }
+    }
     providerAddDraftId.set("");
     providerAddCreatedSecret.set(null);
     providerAddSaved.set({
