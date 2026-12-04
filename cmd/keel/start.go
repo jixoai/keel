@@ -154,11 +154,15 @@ func runStartCmd(args []string, stdout, stderr io.Writer) int {
 		opts.WebDir = web
 	}
 	opts.Log = slog.New(logsafe.New(slog.NewJSONHandler(stdout, &slog.HandlerOptions{Level: slog.LevelInfo})))
+	// The client waiter is off the startup path but must not outlive the server:
+	// cancel it as soon as runServe returns (e.g. an embedding caller or a test).
+	waitCtx, stopWaiting := context.WithCancel(context.Background())
+	defer stopWaiting()
 	if !*noOpen {
 		if client := desktopLaunchFor(runtimeDir, *addr); client != nil {
-			go launchNativeWhenReady(*addr, *client, stderr)
+			go launchNativeWhenReady(waitCtx, *addr, *client, stderr)
 		} else {
-			go openWhenReady(*addr, stderr)
+			go openWhenReady(waitCtx, *addr, stderr)
 		}
 	}
 	if err := runServe(context.Background(), opts); err != nil {
@@ -274,10 +278,12 @@ func launchNativeClient(client nativeClientLaunch) error {
 
 const (
 	// readyTimeout bounds how long a bare `keel start` waits for /v1/ready
-	// before the first client launch. The listener binds before the store
-	// migration and plugin assembly, so a cold first run can stay 503 well past
-	// the old 20s bound; it then became healthy with no window open (issue #24).
-	// 90s covers an observed cold start with margin while still being bounded.
+	// before the first client launch. On a cold first run runServe binds the
+	// listener before store.Open applies the schema but only serves after
+	// migrations and assembly, so the endpoint stays unreachable (connection
+	// refused before the bind, request timeout after it) well past the old 20s
+	// bound; it then became healthy with no window open (issue #24). 90s covers
+	// an observed cold start with margin while still being bounded.
 	readyTimeout = 90 * time.Second
 	// readyRetryTimeout is one more bounded window after readyTimeout. A server
 	// that is still starting keeps its pending client instead of being dropped
@@ -291,66 +297,122 @@ const (
 	readyProbeTimeout = 500 * time.Millisecond
 )
 
-func launchNativeWhenReady(addr string, client nativeClientLaunch, stderr io.Writer) {
-	if !waitForReadyForLaunch(addr, stderr, "launch "+client.Path+" manually") {
+// readyWindows is the bounded first-run budget: a primary window plus one
+// retry window after it.
+type readyWindows struct {
+	primary time.Duration
+	retry   time.Duration
+}
+
+// defaultReadyWindows is the production first-run budget.
+func defaultReadyWindows() readyWindows {
+	return readyWindows{primary: readyTimeout, retry: readyRetryTimeout}
+}
+
+// Test seams. Production uses the real budget and effects; tests scale the
+// windows and record the launched surface instead of spawning it.
+var (
+	readyWindowsForLaunch  = defaultReadyWindows
+	launchNativeClientFunc = launchNativeClient
+	openBrowserFunc        = openBrowser
+)
+
+// readyHTTPClient bounds one readiness probe.
+var readyHTTPClient = &http.Client{Timeout: readyProbeTimeout}
+
+func launchNativeWhenReady(ctx context.Context, addr string, client nativeClientLaunch, stderr io.Writer) {
+	if !waitForReadyForLaunch(ctx, addr, stderr, "launch "+client.Path+" manually") {
 		return
 	}
-	if err := launchNativeClient(client); err != nil {
+	if err := launchNativeClientFunc(client); err != nil {
 		fmt.Fprintf(stderr, "keel start: launch native client %s: %v\n", client.Path, err)
 	}
 }
 
-func openWhenReady(addr string, stderr io.Writer) {
+func openWhenReady(ctx context.Context, addr string, stderr io.Writer) {
 	url := browserURL(addr)
-	if !waitForReadyForLaunch(addr, stderr, "open "+url+" manually") {
+	if !waitForReadyForLaunch(ctx, addr, stderr, "open "+url+" manually") {
 		return
 	}
-	if err := openBrowser(url); err != nil {
+	if err := openBrowserFunc(url); err != nil {
 		fmt.Fprintf(stderr, "keel start: open %s: %v\n", url, err)
 	}
 }
 
 // waitForReadyForLaunch keeps a starting server's client pending across a
-// first-run budget plus one bounded retry. The server keeps running while the
-// probe answers 503, so dropping the client at the first deadline is what left
-// a healthy first start without a window (issue #24).
-func waitForReadyForLaunch(addr string, stderr io.Writer, manual string) bool {
-	return waitForReadyWithRetry(addr, readyTimeout, readyRetryTimeout, stderr, manual)
+// first-run budget plus one bounded retry. The readiness endpoint is not
+// reachable until runServe finishes migrating and starts serving, so dropping
+// the client at the first deadline is what left a healthy first start without
+// a window (issue #24).
+func waitForReadyForLaunch(ctx context.Context, addr string, stderr io.Writer, manual string) bool {
+	windows := readyWindowsForLaunch()
+	if ctx.Err() != nil {
+		return false
+	}
+	if probeReady(ctx, addr) {
+		return true
+	}
+	// Only announce the wait when the server was not already ready.
+	fmt.Fprintf(stderr, "keel start: waiting for the server to become ready (a first run applies the schema and assembles plugins)\n")
+	return waitForReadyWithRetry(ctx, addr, windows, stderr, manual)
 }
 
-// waitForReadyWithRetry takes the windows as arguments so tests can exercise a
-// slow start and the final failure in milliseconds instead of minutes.
-func waitForReadyWithRetry(addr string, timeout, retry time.Duration, stderr io.Writer, manual string) bool {
-	fmt.Fprintf(stderr, "keel start: waiting for the server to become ready (a first run applies the schema and assembles plugins)\n")
-	if waitForReady(addr, timeout) {
+// waitForReadyWithRetry takes the windows as an argument so tests can exercise
+// a slow start and the final failure in milliseconds instead of minutes.
+func waitForReadyWithRetry(ctx context.Context, addr string, windows readyWindows, stderr io.Writer, manual string) bool {
+	if waitForReady(ctx, addr, windows.primary) {
 		return true
 	}
-	fmt.Fprintf(stderr, "keel start: server is still starting after %s; continuing to wait up to %s\n", timeout, retry)
-	if waitForReady(addr, retry) {
+	if ctx.Err() != nil {
+		return false
+	}
+	fmt.Fprintf(stderr, "keel start: server is still starting after %s; continuing to wait up to %s\n", windows.primary, windows.retry)
+	if waitForReady(ctx, addr, windows.retry) {
 		return true
+	}
+	if ctx.Err() != nil {
+		return false
 	}
 	fmt.Fprintf(stderr, "keel start: server is still not ready after %s; it keeps running - check %s/v1/ready and the log above, then %s\n",
-		timeout+retry, browserURL(addr), manual)
+		windows.primary+windows.retry, browserURL(addr), manual)
 	return false
 }
 
 // waitForReady polls the readiness probe, not liveness: a process that is
 // listening but still assembling storage must not receive the client yet.
-func waitForReady(addr string, timeout time.Duration) bool {
-	url := browserURL(addr) + "/v1/ready"
-	client := &http.Client{Timeout: readyProbeTimeout}
+func waitForReady(ctx context.Context, addr string, timeout time.Duration) bool {
 	deadline := time.Now().Add(timeout)
-	for time.Now().Before(deadline) {
-		resp, err := client.Get(url)
-		if err == nil {
-			_ = resp.Body.Close()
-			if resp.StatusCode == http.StatusOK {
-				return true
-			}
+	for {
+		if probeReady(ctx, addr) {
+			return true
 		}
-		time.Sleep(readyPollInterval)
+		if !time.Now().Before(deadline) {
+			return false
+		}
+		timer := time.NewTimer(readyPollInterval)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return false
+		case <-timer.C:
+		}
 	}
-	return false
+}
+
+// probeReady reports whether the readiness endpoint answers 200. Transport
+// errors (refused before the listener binds, client timeout while the server
+// is not yet serving) are not-ready, never a launch.
+func probeReady(ctx context.Context, addr string) bool {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, browserURL(addr)+"/v1/ready", nil)
+	if err != nil {
+		return false
+	}
+	resp, err := readyHTTPClient.Do(req)
+	if err != nil {
+		return false
+	}
+	_ = resp.Body.Close()
+	return resp.StatusCode == http.StatusOK
 }
 
 func browserURL(addr string) string {

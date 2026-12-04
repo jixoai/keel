@@ -3,11 +3,12 @@
 ## Why
 
 A bare `keel start` waits only 20 seconds for `GET /v1/ready` before launching
-the native client. On a first run the listener binds before the store migration
-and plugin assembly finish, so `/v1/ready` can stay 503 past 20 seconds; the
-server then becomes healthy seconds later, but the window never opens and the
-reader sees "server did not become ready; launch ... manually". This was
-reproduced during the macOS self-install verification.
+the native client. On a first run `runServe` does not serve that endpoint until
+the store migration and plugin assembly finish: probes are refused before the
+listener binds and time out after it, so `/v1/ready` stays unreachable past 20
+seconds; the server then becomes healthy seconds later, but the window never
+opens and the reader sees "server did not become ready; launch ... manually".
+This was reproduced during the macOS self-install verification.
 
 Fixes: jixoai/keel#24
 
@@ -21,10 +22,12 @@ Fixes: jixoai/keel#24
   still gets its client/window.
 - Only after the total bound (120s) does it print an actionable failure: the
   probe URL, the fact that the server is still running, and the manual command.
-- A first line tells the reader that a cold start can apply schema and assemble
-  plugins while `keel start` waits.
-- Tests cover a slow 503→200 start (scaled, fast), a never-ready timeout, and
-  the bounded retry path.
+- A first line, printed only when the first probe is not already ready, tells
+  the reader that a cold start can apply schema and assemble plugins while
+  `keel start` waits; the waiter is canceled when `runServe` returns.
+- Tests model the real first-run transport state (connection refused before the
+  bind, request timeout after it), drive the production launch/browser callers
+  with scaled windows, and pin the production budget so a 20s revert fails.
 
 ## Impact
 
