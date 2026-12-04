@@ -375,3 +375,93 @@ func TestManifestProviderExtensionSurfaceRejectsBrokenDeclarations(t *testing.T)
 		})
 	}
 }
+
+// validNetworkBridge returns a declaration that passes validation for a
+// sidecar manifest: two prefixes, the methods the BU bridge uses.
+func validNetworkBridge() *NetworkBridgeDecl {
+	return &NetworkBridgeDecl{
+		Prefixes:  []string{"/link", "/api/executor"},
+		Methods:   []string{"GET", "POST", "DELETE"},
+		Auth:      NetworkBridgeAuthToken,
+		WebSocket: true,
+	}
+}
+
+func sidecarWithBridge() *Manifest {
+	manifest := validManifest()
+	manifest.Kind = KindSidecar
+	manifest.Entry = Entry{Command: []string{"node", "sidecar.mjs"}}
+	manifest.Provides.NetworkBridge = validNetworkBridge()
+	// The baseline manifest's UI block is a webview contribution; drop it so the
+	// sidecar shape is honest.
+	manifest.Provides.UI = nil
+	return manifest
+}
+
+func TestManifestNetworkBridgeAcceptsDeclaration(t *testing.T) {
+	manifest := sidecarWithBridge()
+	if err := manifest.Validate(testEnv()); err != nil {
+		t.Fatalf("validate: %v", err)
+	}
+	decl := manifest.Provides.NetworkBridge
+	if decl.Empty() {
+		t.Fatal("Empty() is true for a populated declaration")
+	}
+	if got := NetworkBridgePublicPath("com.fde2e.bu"); got != "/plugin/com.fde2e.bu" {
+		t.Fatalf("public path = %q", got)
+	}
+	if got := NetworkBridgePublicBase("https://omni2.fde2e.com/", "com.fde2e.bu"); got != "https://omni2.fde2e.com/plugin/com.fde2e.bu" {
+		t.Fatalf("public base = %q", got)
+	}
+	if got := NetworkBridgePublicBase("", "com.fde2e.bu"); got != "" {
+		t.Fatalf("empty deployment base must yield no public base, got %q", got)
+	}
+}
+
+func TestManifestNetworkBridgeRejections(t *testing.T) {
+	cases := []struct {
+		name   string
+		kind   Kind
+		mutate func(*NetworkBridgeDecl)
+		field  string
+	}{
+		{"empty block", KindSidecar, func(d *NetworkBridgeDecl) { *d = NetworkBridgeDecl{} }, "provides.network_bridge"},
+		{"in-process carrier", KindInProcess, func(d *NetworkBridgeDecl) {}, "provides.network_bridge"},
+		{"ui-only webview carrier", KindWebview, func(d *NetworkBridgeDecl) {}, "provides.network_bridge"},
+		{"no prefixes", KindSidecar, func(d *NetworkBridgeDecl) { d.Prefixes = nil }, "provides.network_bridge.prefixes"},
+		{"too many prefixes", KindSidecar, func(d *NetworkBridgeDecl) {
+			d.Prefixes = []string{"/a", "/b", "/c", "/d", "/e", "/f", "/g", "/h", "/i"}
+		}, "provides.network_bridge.prefixes"},
+		{"root prefix", KindSidecar, func(d *NetworkBridgeDecl) { d.Prefixes = []string{"/"} }, "provides.network_bridge.prefixes[0]"},
+		{"no leading slash", KindSidecar, func(d *NetworkBridgeDecl) { d.Prefixes = []string{"link"} }, "provides.network_bridge.prefixes[0]"},
+		{"traversal", KindSidecar, func(d *NetworkBridgeDecl) { d.Prefixes = []string{"/../etc"} }, "provides.network_bridge.prefixes[0]"},
+		{"query", KindSidecar, func(d *NetworkBridgeDecl) { d.Prefixes = []string{"/link?x=1"} }, "provides.network_bridge.prefixes[0]"},
+		{"duplicate prefix", KindSidecar, func(d *NetworkBridgeDecl) { d.Prefixes = []string{"/link", "/link"} }, "provides.network_bridge.prefixes[1]"},
+		{"no methods", KindSidecar, func(d *NetworkBridgeDecl) { d.Methods = nil }, "provides.network_bridge.methods"},
+		{"unknown method", KindSidecar, func(d *NetworkBridgeDecl) { d.Methods = []string{"TRACE"} }, "provides.network_bridge.methods[0]"},
+		{"duplicate method", KindSidecar, func(d *NetworkBridgeDecl) { d.Methods = []string{"GET", "GET"} }, "provides.network_bridge.methods[1]"},
+		{"missing auth", KindSidecar, func(d *NetworkBridgeDecl) { d.Auth = "" }, "provides.network_bridge.auth"},
+		{"unknown auth", KindSidecar, func(d *NetworkBridgeDecl) { d.Auth = "basic" }, "provides.network_bridge.auth"},
+		{"ws without GET", KindSidecar, func(d *NetworkBridgeDecl) {
+			d.Methods = []string{"POST"}
+			d.WebSocket = true
+		}, "provides.network_bridge.websocket"},
+		{"body below floor", KindSidecar, func(d *NetworkBridgeDecl) { d.MaxBodyBytes = 10 }, "provides.network_bridge.max_body_bytes"},
+		{"body above hard cap", KindSidecar, func(d *NetworkBridgeDecl) { d.MaxBodyBytes = 8 << 20 }, "provides.network_bridge.max_body_bytes"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			manifest := sidecarWithBridge()
+			manifest.Kind = c.kind
+			if c.kind == KindInProcess || (c.kind == KindWebview && c.name == "ui-only webview carrier") {
+				manifest.Entry = Entry{}
+			}
+			if c.kind == KindWebview && c.name != "ui-only webview carrier" {
+				manifest.Entry = Entry{Command: []string{"node", "sidecar.mjs"}}
+			}
+			c.mutate(manifest.Provides.NetworkBridge)
+			err := manifest.Validate(testEnv())
+			requireField(t, err, c.field)
+		})
+	}
+}

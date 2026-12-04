@@ -641,7 +641,7 @@ func TestSidecarLoaderInjectsHostEnvOnlyForDeclaredNames(t *testing.T) {
 		Entry:          pluginpkg.Entry{Env: []string{"KEEL_TEST_DECLARED_TOKEN"}},
 		TrustedContext: pluginpkg.TrustedContext{Tools: []string{"whoami"}},
 	}
-	env := loader.environment(pkg, trusted, nil)
+	env := loader.environment(pkg, trusted, nil, nil)
 	if !contains(env, "KEEL_TEST_DECLARED_TOKEN=host-injected-value") {
 		t.Fatalf("the host-injected value did not reach the environment: %v", env)
 	}
@@ -658,7 +658,7 @@ func TestSidecarLoaderInjectsHostEnvOnlyForDeclaredNames(t *testing.T) {
 		Version: "1.0.0",
 		Entry:   pluginpkg.Entry{Env: []string{"KEEL_TEST_DECLARED_TOKEN"}},
 	}
-	if env := loader.environment(pkg, legacy, nil); contains(env, "KEEL_TEST_DECLARED_TOKEN") {
+	if env := loader.environment(pkg, legacy, nil, nil); contains(env, "KEEL_TEST_DECLARED_TOKEN") {
 		t.Fatalf("a legacy sidecar received the trusted-context host env: %v", env)
 	}
 }

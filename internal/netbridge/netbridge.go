@@ -1,0 +1,623 @@
+// Package netbridge is the platform-provided loopback HTTP surface of a plugin
+// (change keel-plugin-network-bridge).
+//
+// The model Owner fixed on 2026-12-05: a plugin listens on a loopback port and
+// nothing else; Keel is the platform that owns the public origin, so a plugin's
+// HTTP surface is exposed at `<deployment origin>/plugin/<plugin-id>/<path>` and
+// reverse-proxied to the plugin's loopback port. A plugin never creates a public
+// domain, a vhost or a certificate, and a manifest can never ask for one.
+//
+// Three pieces:
+//
+//	Registry  assigns a loopback port before a sidecar spawns and publishes it
+//	          under the plugin id with an allocation sequence; releasing by
+//	          sequence keeps a re-activated plugin's new registration from being
+//	          deleted by its predecessor's teardown.
+//	Resolve   the one spelling of "public URL for a loopback path", shared by the
+//	          host (the injected environment) and a plugin's own helper. The
+//	          plugin's helper re-implements it in its language; the host-side
+//	          test pins the algorithm.
+//	Wrap      the forwarding handler: segment-aware prefix allowlist, method
+//	          allowlist, body ceiling, per-plugin rate/concurrency bounds, and a
+//	          httputil.ReverseProxy tuned for streaming and WebSocket upgrades.
+//
+// Security boundary: the plugin's own capability token authorizes the request
+// (Keel does not hold plugin credentials). The platform strips every identity
+// header it injected for its own API and every Keel credential shape, rewrites
+// the upstream Host to loopback (the plugin's DNS-rebinding guard rejects
+// anything else), and deletes Set-Cookie from responses so a plugin can never
+// write state on the platform's origin.
+package netbridge
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"net/http/httputil"
+	"net/url"
+	"path"
+	"strings"
+	"sync"
+
+	"golang.org/x/time/rate"
+
+	"github.com/jixoai/keel/internal/pluginpkg"
+)
+
+// Environment variable names the host injects into a sidecar whose manifest
+// declares `provides.network_bridge`. The manifest names them in `entry.env`;
+// the values are host-generated (a manifest can ask for a name, never supply a
+// value), the same discipline as plugincontext's callback URL/secret.
+const (
+	// EnvPort is the assigned integer loopback port.
+	EnvPort = "KEEL_NETWORK_BRIDGE_PORT"
+	// EnvLoopback is `http://127.0.0.1:<port>`.
+	EnvLoopback = "KEEL_NETWORK_BRIDGE_LOOPBACK"
+	// EnvPublic is `<deployment origin>/plugin/<plugin-id>`, or "" when the
+	// deployment declares no public origin.
+	EnvPublic = "KEEL_NETWORK_BRIDGE_PUBLIC"
+	// EnvRunID is the per-allocation nonce; a sidecar that caches a URL across a
+	// restart can compare it and notice the value is stale.
+	EnvRunID = "KEEL_NETWORK_BRIDGE_RUN_ID"
+)
+
+// Defaults and ceilings of the forwarding boundary.
+const (
+	// DefaultMaxBodyBytes is the body ceiling when neither the manifest nor the
+	// deployment narrows it.
+	DefaultMaxBodyBytes int64 = 1 << 20
+	// HardMaxBodyBytes is the deployment's absolute ceiling; a manifest may only
+	// tighten it.
+	HardMaxBodyBytes int64 = 4 << 20
+	// DefaultRPS and DefaultBurst are the per-plugin token bucket.
+	DefaultRPS   = 10
+	DefaultBurst = 20
+	// DefaultConcurrent bounds in-flight forwarded requests per plugin.
+	DefaultConcurrent = 64
+	// KeyPrefix marks every platform refusal so a client can tell it from the
+	// plugin's own response.
+	KeyPrefix = "keel-plugin-network-bridge"
+)
+
+// Errors callers may match.
+var (
+	// ErrNoBridge means the plugin has no registered bridge surface (unknown,
+	// not enabled, or the deployment switch is off).
+	ErrNoBridge = errors.New("netbridge: no bridge surface for this plugin")
+	// ErrNoPublicBase means the deployment declares no public origin; the bridge
+	// can still serve loopback URLs but cannot hand out a public one.
+	ErrNoPublicBase = errors.New("netbridge: the deployment declares no public base URL")
+)
+
+// Decl is the resolved declaration of one bridge surface: the manifest's
+// provides.network_bridge plus the deployment facts that shape the forwarding.
+type Decl struct {
+	Prefixes     []string
+	Methods      map[string]bool
+	WebSocket    bool
+	MaxBodyBytes int64
+	// PublicBase is `<deployment origin>/plugin/<plugin-id>`; empty when the
+	// deployment has no origin.
+	PublicBase string
+}
+
+// DeclFromManifest resolves the manifest block plus deployment facts into a
+// Decl. It returns (Decl{}, false) for a manifest without the block. The
+// manifest was already validated at install, so this only applies defaults and
+// the deployment ceiling (a manifest narrows, never widens).
+func DeclFromManifest(decl *pluginpkg.NetworkBridgeDecl, pluginID, publicBaseURL string) (Decl, bool) {
+	if decl == nil || decl.Empty() {
+		return Decl{}, false
+	}
+	limit := decl.MaxBodyBytes
+	switch {
+	case limit <= 0:
+		limit = DefaultMaxBodyBytes
+	case limit > HardMaxBodyBytes:
+		limit = HardMaxBodyBytes
+	}
+	methods := make(map[string]bool, len(decl.Methods)+2)
+	for _, method := range decl.Methods {
+		methods[method] = true
+	}
+	// A GET declaration covers HEAD (the same resource, no body expected), and
+	// OPTIONS is always answered locally for a browser's CORS preflight.
+	if methods[http.MethodGet] {
+		methods[http.MethodHead] = true
+	}
+	methods[http.MethodOptions] = true
+	return Decl{
+		Prefixes:     append([]string(nil), decl.Prefixes...),
+		Methods:      methods,
+		WebSocket:    decl.WebSocket,
+		MaxBodyBytes: limit,
+		PublicBase:   pluginpkg.NetworkBridgePublicBase(publicBaseURL, pluginID),
+	}, true
+}
+
+// Surface is one registered bridge: the plugin id, the assigned loopback port,
+// the allocation sequence and the declaration.
+type Surface struct {
+	PluginID string `json:"pluginId"`
+	Port     int    `json:"port"`
+	Seq      uint64 `json:"seq"`
+	RunID    string `json:"runId"`
+	Public   string `json:"public,omitempty"`
+	Decl     Decl   `json:"-"`
+}
+
+// LocalBase is the loopback base URL of the surface.
+func (s Surface) LocalBase() string { return "http://" + loopbackHostPort(s.Port) }
+
+// PickFreePort binds a loopback port and closes it again, returning the number.
+// Design D1-B: the sidecar protocol stays frozen (no port back-channel), so the
+// host reserves nothing and the plugin binds the handed port itself; the window
+// between close and the plugin's bind is observable as a 502 at the bridge
+// (`E_BRIDGE_UPSTREAM`), never as a silent success.
+func PickFreePort() (int, error) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return 0, fmt.Errorf("netbridge: reserve a loopback port: %w", err)
+	}
+	defer listener.Close()
+	addr, ok := listener.Addr().(*net.TCPAddr)
+	if !ok {
+		return 0, errors.New("netbridge: the reserved listener is not TCP")
+	}
+	return addr.Port, nil
+}
+
+// Registry is the process-in-memory table of bridge surfaces. It is a
+// projection, never a durable fact: the truth is the plugin's lifecycle state
+// (enabled or not), so a process restart starts empty and the assembly
+// re-registers.
+type Registry struct {
+	log      *slog.Logger
+	mu       sync.RWMutex
+	seq      uint64
+	entries  map[string]Surface
+	limiters map[string]*limiterEntry
+}
+
+// limiterEntry is the per-plugin rate bucket and concurrency semaphore. It is
+// recreated on allocation so a re-enabled plugin does not inherit the previous
+// process's exhausted budget.
+type limiterEntry struct {
+	bucket   *rate.Limiter
+	inflight chan struct{}
+}
+
+// NewRegistry builds an empty registry.
+func NewRegistry(log *slog.Logger) *Registry {
+	if log == nil {
+		log = slog.Default()
+	}
+	return &Registry{log: log, entries: make(map[string]Surface), limiters: make(map[string]*limiterEntry)}
+}
+
+// randomRunID returns 16 hex characters from crypto/rand.
+func randomRunID() (string, error) {
+	buf := make([]byte, 8)
+	if _, err := rand.Read(buf); err != nil {
+		return "", fmt.Errorf("netbridge: generate run id: %w", err)
+	}
+	return hex.EncodeToString(buf), nil
+}
+
+// Allocate registers a surface for a plugin: it picks a free loopback port, mints
+// a run id and stores the declaration. A previous registration for the same id is
+// released first (one plugin id serves one surface), and the returned sequence
+// identifies this allocation for Release.
+func (r *Registry) Allocate(pluginID string, decl *pluginpkg.NetworkBridgeDecl, publicBaseURL string) (Surface, error) {
+	declResolved, ok := DeclFromManifest(decl, pluginID, publicBaseURL)
+	if !ok {
+		return Surface{}, fmt.Errorf("netbridge: plugin %s declares no network_bridge", pluginID)
+	}
+	port, err := PickFreePort()
+	if err != nil {
+		return Surface{}, err
+	}
+	runID, err := randomRunID()
+	if err != nil {
+		return Surface{}, err
+	}
+	r.mu.Lock()
+	r.seq++
+	surface := Surface{
+		PluginID: pluginID,
+		Port:     port,
+		Seq:      r.seq,
+		RunID:    runID,
+		Public:   declResolved.PublicBase,
+		Decl:     declResolved,
+	}
+	r.entries[pluginID] = surface
+	r.limiters[pluginID] = &limiterEntry{
+		bucket:   rate.NewLimiter(rate.Limit(DefaultRPS), DefaultBurst),
+		inflight: make(chan struct{}, DefaultConcurrent),
+	}
+	r.mu.Unlock()
+	r.log.Info("plugin network bridge registered", "plugin", pluginID, "port", port,
+		"public", declResolved.PublicBase != "", "ws", declResolved.WebSocket, "seq", surface.Seq)
+	return surface, nil
+}
+
+// Release removes the registration when it still belongs to seq. A stale
+// teardown (an older instance stopping after a newer one registered) is a no-op,
+// so a re-enabled plugin keeps its new surface.
+func (r *Registry) Release(pluginID string, seq uint64) {
+	r.mu.Lock()
+	entry, present := r.entries[pluginID]
+	if !present || entry.Seq != seq {
+		r.mu.Unlock()
+		return
+	}
+	delete(r.entries, pluginID)
+	delete(r.limiters, pluginID)
+	r.mu.Unlock()
+	r.log.Info("plugin network bridge released", "plugin", pluginID, "port", entry.Port, "seq", seq)
+}
+
+// Lookup returns the current surface of a plugin.
+func (r *Registry) Lookup(pluginID string) (Surface, bool) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	surface, ok := r.entries[pluginID]
+	return surface, ok
+}
+
+// Len reports how many surfaces are registered (diagnostics).
+func (r *Registry) Len() int {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return len(r.entries)
+}
+
+// Environment renders the four host-generated variables for a surface. It
+// returns the full NAME→value map; the caller injects only the names the
+// manifest declared in entry.env (SidecarLoader.environment).
+func (s Surface) Environment() map[string]string {
+	env := map[string]string{
+		EnvPort:     fmt.Sprintf("%d", s.Port),
+		EnvLoopback: s.LocalBase(),
+		EnvPublic:   s.Public,
+		EnvRunID:    s.RunID,
+	}
+	return env
+}
+
+// loopbackHostPort renders 127.0.0.1:port (a plain IPv4 literal, so a Host
+// header is unambiguous).
+func loopbackHostPort(port int) string { return fmt.Sprintf("127.0.0.1:%d", port) }
+
+// Resolve is the single spelling of "the URL of a loopback path": the host
+// computes it for the injected environment and a plugin's helper computes the
+// same value from the same environment. An empty publicBase means "no public
+// origin": the answer is the loopback URL, never a fabricated public one.
+func Resolve(publicBase string, port int, rawPath string) (string, error) {
+	clean, err := CleanPath(rawPath)
+	if err != nil {
+		return "", err
+	}
+	if strings.TrimSpace(publicBase) == "" {
+		return "http://" + loopbackHostPort(port) + "/" + clean, nil
+	}
+	return strings.TrimRight(publicBase, "/") + "/" + clean, nil
+}
+
+// CleanPath normalizes a plugin-relative path: a leading "/" is optional, the
+// result has no leading slash, and the path is never empty (a bare origin
+// request becomes ""). A "." or ".." segment is refused outright instead of
+// being collapsed: a request that tries to climb is a mistake worth surfacing,
+// not a path worth silently rewriting.
+func CleanPath(raw string) (string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" || raw == "/" {
+		return "", nil
+	}
+	if strings.ContainsAny(raw, "?#") {
+		return "", fmt.Errorf("netbridge: path %q must not carry a query or fragment", raw)
+	}
+	for _, segment := range strings.Split(raw, "/") {
+		if segment == "." || segment == ".." {
+			return "", fmt.Errorf("netbridge: path %q carries a %q segment", raw, segment)
+		}
+	}
+	// Collapse duplicate slashes only; the segment check above already refused
+	// every climbing request.
+	clean := path.Clean("/" + strings.TrimPrefix(raw, "/"))
+	if clean == "/" {
+		return "", nil
+	}
+	return strings.TrimPrefix(clean, "/"), nil
+}
+
+// RegistryHandler serves `/plugin/<plugin-id>/<path>`. It answers 404 for an
+// unknown surface and dispatches the forwarding handler otherwise, so a plugin
+// without `network_bridge` never reaches an upstream.
+func (r *Registry) RegistryHandler() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		rest := strings.TrimPrefix(req.URL.Path, "/plugin/")
+		if rest == "" || rest == req.URL.Path {
+			writeGatewayError(w, http.StatusNotFound, "E_NO_BRIDGE", "no plugin bridge at this path", nil)
+			return
+		}
+		id, sub, _ := strings.Cut(rest, "/")
+		if !pluginpkg.ValidatePluginID(id) {
+			writeGatewayError(w, http.StatusNotFound, "E_NO_BRIDGE", "no plugin bridge at this path", nil)
+			return
+		}
+		surface, ok := r.Lookup(id)
+		if !ok {
+			writeGatewayError(w, http.StatusNotFound, "E_NO_BRIDGE", "the plugin has no network bridge (unknown, not enabled or disabled)", nil)
+			return
+		}
+		r.limiterFor(id).serve(w, req, surface, "/"+sub)
+	})
+}
+
+// limiterFor returns the current per-plugin budget, creating a default one for a
+// surface registered before the registry knew the plugin (tests).
+func (r *Registry) limiterFor(pluginID string) *limiterEntry {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	entry, ok := r.limiters[pluginID]
+	if !ok || entry == nil {
+		entry = &limiterEntry{
+			bucket:   rate.NewLimiter(rate.Limit(DefaultRPS), DefaultBurst),
+			inflight: make(chan struct{}, DefaultConcurrent),
+		}
+		r.limiters[pluginID] = entry
+	}
+	return entry
+}
+
+// serve applies the declaration's allowlist and the resource bounds, then
+// forwards. Every refusal happens before the reverse proxy runs.
+func (l *limiterEntry) serve(w http.ResponseWriter, req *http.Request, surface Surface, subPath string) {
+	decl := surface.Decl
+	if !pathAllowed(decl.Prefixes, subPath) {
+		writeGatewayError(w, http.StatusNotFound, "E_NO_BRIDGE",
+			fmt.Sprintf("path %q is outside the plugin's declared bridge prefixes", subPath), nil)
+		return
+	}
+	cleanSub, err := CleanPath(subPath)
+	if err != nil {
+		writeGatewayError(w, http.StatusBadRequest, "E_BAD_PATH", err.Error(), nil)
+		return
+	}
+	if !decl.Methods[req.Method] {
+		allow := methodAllowList(decl.Methods)
+		w.Header().Set("Allow", allow)
+		writeGatewayError(w, http.StatusMethodNotAllowed, "E_METHOD",
+			fmt.Sprintf("method %s is not declared by the plugin", req.Method), map[string]any{"allow": allow})
+		return
+	}
+	isUpgrade := isWebSocketUpgrade(req)
+	if isUpgrade && !decl.WebSocket {
+		writeGatewayError(w, http.StatusForbidden, "E_NO_BRIDGE",
+			"the plugin did not declare WebSocket upgrades", nil)
+		return
+	}
+	if !isUpgrade && !l.bucket.Allow() {
+		w.Header().Set("Retry-After", "1")
+		writeGatewayError(w, http.StatusTooManyRequests, "E_RATE_LIMITED",
+			"the plugin's bridge budget is exhausted; retry shortly", nil)
+		return
+	}
+	select {
+	case l.inflight <- struct{}{}:
+		defer func() { <-l.inflight }()
+	default:
+		writeGatewayError(w, http.StatusServiceUnavailable, "E_BUSY",
+			"the plugin bridge has too many in-flight requests", nil)
+		return
+	}
+	if req.Body != nil && !isUpgrade {
+		req.Body = http.MaxBytesReader(w, req.Body, decl.MaxBodyBytes)
+	}
+	proxy := newProxy(surface, cleanSub, decl.MaxBodyBytes)
+	proxy.ServeHTTP(w, req)
+}
+
+// isWebSocketUpgrade reports whether the request asks for a WebSocket upgrade.
+func isWebSocketUpgrade(req *http.Request) bool {
+	if !strings.EqualFold(req.Header.Get("Upgrade"), "websocket") {
+		return false
+	}
+	return headerContainsToken(req.Header.Get("Connection"), "upgrade")
+}
+
+// headerContainsToken reports whether a comma-separated header contains token
+// (case-insensitive).
+func headerContainsToken(header, token string) bool {
+	for _, part := range strings.Split(header, ",") {
+		if strings.EqualFold(strings.TrimSpace(part), token) {
+			return true
+		}
+	}
+	return false
+}
+
+// pathAllowed matches a sub path against the declared prefixes segment-aware:
+// "/link" covers "/link" and "/link/xyz" but not "/linkx". The prefixes were
+// validated at install (leading "/", no "..", no query), so this is a pure match.
+func pathAllowed(prefixes []string, subPath string) bool {
+	clean, err := CleanPath(subPath)
+	if err != nil {
+		return false
+	}
+	candidate := "/" + clean
+	for _, prefix := range prefixes {
+		if candidate == prefix || strings.HasPrefix(candidate, prefix+"/") {
+			return true
+		}
+	}
+	return false
+}
+
+// methodAllowList renders the declared methods for a 405's Allow header.
+func methodAllowList(methods map[string]bool) string {
+	ordered := []string{}
+	for _, method := range []string{http.MethodGet, http.MethodHead, http.MethodPost, http.MethodPut,
+		http.MethodPatch, http.MethodDelete, http.MethodOptions} {
+		if methods[method] {
+			ordered = append(ordered, method)
+		}
+	}
+	return strings.Join(ordered, ", ")
+}
+
+// droppedHeaders are removed from the upstream request before forwarding: the
+// identity headers Keel's own middleware injects (never meant for a plugin) and
+// any client-supplied copy that could impersonate another tenant.
+var droppedHeaders = []string{
+	"Cookie",
+	"X-Tenant-ID",
+	"X-Bot-ID",
+	"X-Account-ID",
+	"X-API-Key",
+	"X-Keel-CSRF",
+}
+
+// keelCredentialPrefixes mark Authorization values that are Keel's own
+// credentials; a plugin must never receive one. Any other Authorization value
+// (the plugin's capability token) is forwarded verbatim.
+var keelCredentialPrefixes = []string{
+	"Bearer keel_bot_", "Bearer keel_svc_", "Bearer keel_tenant_", "Bearer keel_admin_",
+	"keel_bot_", "keel_svc_", "keel_tenant_", "keel_admin_",
+}
+
+// isKeelCredential reports whether an Authorization value is one of Keel's own
+// credentials rather than a plugin capability token.
+func isKeelCredential(value string) bool {
+	trimmed := strings.TrimSpace(value)
+	for _, prefix := range keelCredentialPrefixes {
+		if strings.HasPrefix(trimmed, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
+// newProxy builds the reverse proxy for one surface and one cleaned sub path.
+func newProxy(surface Surface, cleanSub string, maxBody int64) *httputil.ReverseProxy {
+	target := &url.URL{Scheme: "http", Host: loopbackHostPort(surface.Port)}
+	proxy := &httputil.ReverseProxy{
+		Rewrite: func(pr *httputil.ProxyRequest) {
+			// The upstream target is always loopback and the Host header names it:
+			// a plugin's own DNS-rebinding guard (the BU bridge's 421 path) accepts
+			// only a loopback Host, and the deployment vhost used to rewrite this
+			// by hand — the platform now owns that.
+			pr.Out.URL.Scheme = target.Scheme
+			pr.Out.URL.Host = target.Host
+			pr.Out.Host = target.Host
+			pr.Out.URL.Path = "/" + cleanSub
+			pr.Out.URL.RawPath = ""
+			pr.Out.URL.RawQuery = pr.In.URL.RawQuery
+			originalHost := pr.In.Host
+			for _, name := range droppedHeaders {
+				pr.Out.Header.Del(name)
+			}
+			if authorization := pr.Out.Header.Get("Authorization"); authorization != "" && isKeelCredential(authorization) {
+				pr.Out.Header.Del("Authorization")
+			}
+			// X-Forwarded-* are set from facts, never copied from the client.
+			pr.Out.Header.Set("X-Forwarded-Host", originalHost)
+			pr.Out.Header.Set("X-Forwarded-Proto", forwardedProto(pr.In))
+			if remoteIP := remoteHost(pr.In.RemoteAddr); remoteIP != "" {
+				pr.Out.Header.Set("X-Forwarded-For", remoteIP)
+			}
+			// The plugin bridge is not a general proxy: it must not follow the
+			// client's Accept-Encoding into a compressed body the platform would
+			// have to decode, and it must not inherit cache directives.
+			pr.Out.Header.Del("Accept-Encoding")
+			pr.Out.Header.Del("If-None-Match")
+		},
+		ModifyResponse: func(response *http.Response) error {
+			// A plugin must never write a cookie on the platform's origin (it
+			// could shadow the session cookie), and every forwarded body is
+			// opaque to the browser's sniffing heuristics.
+			response.Header.Del("Set-Cookie")
+			if response.Header.Get("X-Content-Type-Options") == "" {
+				response.Header.Set("X-Content-Type-Options", "nosniff")
+			}
+			return nil
+		},
+		ErrorHandler: func(w http.ResponseWriter, req *http.Request, err error) {
+			// An oversized body is the client's mistake, not an unreachable plugin:
+			// MaxBytesReader surfaces as *http.MaxBytesError through the transport's
+			// url.Error wrapper, so answer the documented 413 instead of a 502.
+			var maxBytes *http.MaxBytesError
+			if errors.As(err, &maxBytes) {
+				writeGatewayError(w, http.StatusRequestEntityTooLarge, "E_BODY_TOO_LARGE",
+					fmt.Sprintf("the request body exceeds the plugin's %d byte bridge ceiling", maxBody), nil)
+				return
+			}
+			// Never leak the upstream address or the plugin's stack: the client
+			// learns that the bridge is down, nothing else.
+			writeGatewayError(w, http.StatusBadGateway, "E_BRIDGE_UPSTREAM",
+				"the plugin's bridge listener is not reachable", nil)
+		},
+		BufferPool:    nil,
+		FlushInterval: -1, // stream every write immediately (SSE/长轮询)
+	}
+	return proxy
+}
+
+// forwardedProto reports the scheme the client used (the platform terminates
+// TLS in front of Keel).
+func forwardedProto(req *http.Request) string {
+	if req.TLS != nil {
+		return "https"
+	}
+	if proto := req.Header.Get("X-Forwarded-Proto"); proto == "https" || proto == "http" {
+		return proto
+	}
+	return "http"
+}
+
+// remoteHost strips the port from RemoteAddr.
+func remoteHost(remoteAddr string) string {
+	host, _, err := net.SplitHostPort(remoteAddr)
+	if err != nil {
+		return remoteAddr
+	}
+	return host
+}
+
+// writeGatewayError writes the platform's own refusal shape. The `gateway` field
+// is how a client tells a platform 404 from the plugin's own 404 (the BU
+// extension treats an unknown link as a plain 404 JSON).
+func writeGatewayError(w http.ResponseWriter, status int, code, message string, extra map[string]any) {
+	body := map[string]any{
+		"code":    code,
+		"error":   message,
+		"gateway": KeyPrefix,
+	}
+	for key, value := range extra {
+		body[key] = value
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(body)
+}
+
+// ProxyFor builds a standalone forwarding handler for one surface (tests and
+// embedders that already resolved the plugin id). It applies the same boundary
+// as RegistryHandler.
+func ProxyFor(surface Surface) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		limiter := &limiterEntry{
+			bucket:   rate.NewLimiter(rate.Limit(DefaultRPS), DefaultBurst),
+			inflight: make(chan struct{}, DefaultConcurrent),
+		}
+		limiter.serve(w, req, surface, req.URL.Path)
+	})
+}

@@ -242,7 +242,76 @@ type Provides struct {
 	// keel-plugin-telemetry). It is a closed vocabulary: one exporter protocol
 	// and the three PI signals. A plugin without it cannot register an exporter.
 	Telemetry *TelemetryDecl `yaml:"telemetry,omitempty" json:"telemetry,omitempty"`
+	// NetworkBridge declares the loopback HTTP surface the platform forwards
+	// under `/plugin/<id>/` (change keel-plugin-network-bridge). The plugin owns
+	// the listener (loopback only) and the authorization of its own capability
+	// URLs; Keel owns the public origin, the path/method allowlist and the
+	// resource bounds. A manifest carrying it never gains a public domain of its
+	// own: the only public surface is the deployment's single origin.
+	NetworkBridge *NetworkBridgeDecl `yaml:"network_bridge,omitempty" json:"network_bridge,omitempty"`
 }
+
+// NetworkBridgeDecl is the `provides.network_bridge` block. It is the closed
+// vocabulary of a plugin's platform-forwarded HTTP surface. The set is
+// deliberately small: the port is assigned by the host, the public base URL is
+// a deployment fact, and only the path prefixes/methods travel in the manifest.
+type NetworkBridgeDecl struct {
+	// Prefixes are the path prefixes the platform may forward (1..8). Each starts
+	// with "/" and is not "/" itself, carries no "." / ".." segment, no query or
+	// fragment, and no duplicate entry. Matching is segment-aware: "/link" does
+	// not cover "/linkx".
+	Prefixes []string `yaml:"prefixes" json:"prefixes"`
+	// Methods are the HTTP methods the plugin accepts (closed set). A GET
+	// declaration implies HEAD; OPTIONS is always answered locally for CORS
+	// preflight and is not required here.
+	Methods []string `yaml:"methods" json:"methods"`
+	// Auth is the authorization model. v1 is exactly "token": the plugin's own
+	// capability token is the only authority, because Keel must not hold a copy
+	// of a plugin credential.
+	Auth string `yaml:"auth" json:"auth"`
+	// WebSocket declares whether the surface accepts an HTTP Upgrade. The
+	// platform's reverse proxy bridges 101 when it does; when false an Upgrade
+	// request is refused.
+	WebSocket bool `yaml:"websocket,omitempty" json:"websocket,omitempty"`
+	// MaxBodyBytes tightens the deployment's body ceiling for this plugin. Zero
+	// means the deployment default. It can only lower the ceiling, never raise it
+	// past the hard cap.
+	MaxBodyBytes int64 `yaml:"max_body_bytes,omitempty" json:"maxBodyBytes,omitempty"`
+}
+
+// Empty reports whether the declaration says nothing.
+func (d NetworkBridgeDecl) Empty() bool {
+	return len(d.Prefixes) == 0 && len(d.Methods) == 0 && d.Auth == "" && !d.WebSocket && d.MaxBodyBytes == 0
+}
+
+// Network bridge auth modes (closed set).
+const (
+	// NetworkBridgeAuthToken means the plugin's own capability token authorizes
+	// every forwarded request; the platform forwards auth material verbatim
+	// (after stripping Keel's own credentials).
+	NetworkBridgeAuthToken = "token"
+)
+
+// NetworkBridgeAuthModes is the closed set of auth modes.
+func NetworkBridgeAuthModes() []string { return []string{NetworkBridgeAuthToken} }
+
+// NetworkBridgeMethods is the closed set of forwardable HTTP methods.
+func NetworkBridgeMethods() []string {
+	return []string{"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"}
+}
+
+// Network bridge declaration bounds.
+const (
+	// NetworkBridgePrefixesMax bounds one declaration's path prefixes.
+	NetworkBridgePrefixesMax = 8
+	// NetworkBridgePrefixMaxBytes bounds one prefix.
+	NetworkBridgePrefixMaxBytes = 128
+	// NetworkBridgeBodyFloor is the smallest declarable body ceiling.
+	NetworkBridgeBodyFloor int64 = 1 << 10
+	// NetworkBridgeBodyHardCap is the largest declarable body ceiling (the
+	// platform's own ceiling is this value too).
+	NetworkBridgeBodyHardCap int64 = 4 << 20
+)
 
 // TelemetryDecl is the `provides.telemetry` block.
 type TelemetryDecl struct {
@@ -1083,6 +1152,7 @@ func (m *Manifest) validateProvides(errs *fieldSet, env Environment, validKind b
 	m.validateBackends(errs, env)
 	m.validateContributions(errs, env)
 	m.validateTelemetry(errs)
+	m.validateNetworkBridge(errs, validKind)
 	m.validateExtensibility(errs, env)
 	// An iframe contribution is an HTML surface: the package must declare the
 	// resource entry it is loaded from (spec: webview 的两种承载). This is
@@ -1156,6 +1226,121 @@ func manifestContains(values []string, value string) bool {
 		}
 	}
 	return false
+}
+
+// validateNetworkBridge checks `provides.network_bridge`: the closed prefix
+// grammar, the closed method/auth vocabularies, the WebSocket flag's coupling
+// to a declared method, and the body ceiling bounds. The port and the public
+// base URL never appear in a manifest: they are host facts (change
+// keel-plugin-network-bridge, design D1/D2).
+func (m *Manifest) validateNetworkBridge(errs *fieldSet, validKind bool) {
+	declaration := m.Provides.NetworkBridge
+	if declaration == nil {
+		return
+	}
+	if declaration.Empty() {
+		errs.add("provides.network_bridge", "network_bridge declares nothing (prefixes, methods and auth are required)")
+		return
+	}
+	if !validKind {
+		// A package whose kind did not parse gets its own kind error; the
+		// bridge block needs a carrier kind to mean anything.
+		return
+	}
+	// v1 forwards only a sidecar's loopback listener. An in-process plugin runs
+	// inside the host and has no port to forward to, so declaring the block is a
+	// manifest error rather than a silently ignored capability. A webview plugin
+	// is forwarded only through its sidecar backend: a UI-only webview has no
+	// listener either.
+	switch {
+	case m.Kind == KindSidecar:
+		// The sidecar itself owns the listener.
+	case m.Kind == KindWebview && len(m.Entry.Command) > 0:
+		// A webview with a sidecar backend binds the port in that backend.
+	case m.Kind == KindWebview:
+		errs.add("provides.network_bridge",
+			"network_bridge on a UI-only webview plugin has no sidecar backend to forward to (add entry.command or drop the block)")
+	default:
+		errs.add("provides.network_bridge", "network_bridge requires kind sidecar (or webview with a sidecar backend): %s has no port to forward to", m.Kind)
+	}
+	if len(declaration.Prefixes) == 0 {
+		errs.add("provides.network_bridge.prefixes", "network_bridge requires at least one path prefix")
+	}
+	if len(declaration.Prefixes) > NetworkBridgePrefixesMax {
+		errs.add("provides.network_bridge.prefixes",
+			"%d prefixes declared, at most %d allowed", len(declaration.Prefixes), NetworkBridgePrefixesMax)
+	}
+	seenPrefixes := map[string]bool{}
+	for index, prefix := range declaration.Prefixes {
+		field := fmt.Sprintf("provides.network_bridge.prefixes[%d]", index)
+		switch {
+		case strings.TrimSpace(prefix) != prefix || prefix == "":
+			errs.add(field, "prefix %q must not be empty or carry surrounding space", prefix)
+		case !strings.HasPrefix(prefix, "/") || prefix == "/":
+			errs.add(field, "prefix %q must start with / and must not be / itself", prefix)
+		case len(prefix) > NetworkBridgePrefixMaxBytes:
+			errs.add(field, "prefix %q exceeds %d bytes", prefix, NetworkBridgePrefixMaxBytes)
+		case strings.Contains(prefix, ".."):
+			errs.add(field, "prefix %q must not contain %q", prefix, "..")
+		case strings.ContainsAny(prefix, "?#"):
+			errs.add(field, "prefix %q must not carry a query or fragment", prefix)
+		case seenPrefixes[prefix]:
+			errs.add(field, "prefix %q is declared twice", prefix)
+		default:
+			seenPrefixes[prefix] = true
+		}
+	}
+	if len(declaration.Methods) == 0 {
+		errs.add("provides.network_bridge.methods", "network_bridge requires at least one method")
+	}
+	seenMethods := map[string]bool{}
+	for index, method := range declaration.Methods {
+		field := fmt.Sprintf("provides.network_bridge.methods[%d]", index)
+		switch {
+		case !manifestContains(NetworkBridgeMethods(), method):
+			errs.add(field, "method %q is not one of %s", method, strings.Join(NetworkBridgeMethods(), "|"))
+		case seenMethods[method]:
+			errs.add(field, "method %q is declared twice", method)
+		default:
+			seenMethods[method] = true
+		}
+	}
+	if declaration.Auth == "" {
+		errs.add("provides.network_bridge.auth", "network_bridge requires an auth mode (%s)", strings.Join(NetworkBridgeAuthModes(), "|"))
+	} else if !manifestContains(NetworkBridgeAuthModes(), declaration.Auth) {
+		errs.add("provides.network_bridge.auth", "auth %q is not one of %s", declaration.Auth, strings.Join(NetworkBridgeAuthModes(), "|"))
+	}
+	if declaration.WebSocket && !seenMethods["GET"] {
+		// An Upgrade is an HTTP GET; a surface that allows upgrades must accept it.
+		errs.add("provides.network_bridge.websocket",
+			"websocket requires methods to include GET (the Upgrade request is a GET)")
+	}
+	switch {
+	case declaration.MaxBodyBytes < 0:
+		errs.add("provides.network_bridge.max_body_bytes", "max_body_bytes must not be negative")
+	case declaration.MaxBodyBytes > 0 && declaration.MaxBodyBytes < NetworkBridgeBodyFloor:
+		errs.add("provides.network_bridge.max_body_bytes",
+			"max_body_bytes %d is below the %d byte floor", declaration.MaxBodyBytes, NetworkBridgeBodyFloor)
+	case declaration.MaxBodyBytes > NetworkBridgeBodyHardCap:
+		errs.add("provides.network_bridge.max_body_bytes",
+			"max_body_bytes %d exceeds the %d byte hard cap", declaration.MaxBodyBytes, NetworkBridgeBodyHardCap)
+	}
+}
+
+// NetworkBridgePublicPath is the one spelling of the public bridge path used by
+// the host (routing), the environment injection and the plugin-side helper
+// contract: `/plugin/<id>`. Keeping it here means the three cannot drift.
+func NetworkBridgePublicPath(pluginID string) string { return "/plugin/" + pluginID }
+
+// NetworkBridgePublicBase returns the public base of a plugin's bridge surface:
+// the deployment origin followed by `/plugin/<id>`, or "" when the deployment
+// declares no public origin (the plugin then resolves to its loopback base).
+func NetworkBridgePublicBase(publicBaseURL, pluginID string) string {
+	base := strings.TrimRight(publicBaseURL, "/")
+	if base == "" || pluginID == "" {
+		return ""
+	}
+	return base + NetworkBridgePublicPath(pluginID)
 }
 
 // validateSlots checks `provides.slots`: namespaced ids owned by this manifest,

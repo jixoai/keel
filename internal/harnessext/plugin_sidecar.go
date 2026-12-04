@@ -16,6 +16,7 @@ import (
 
 	"github.com/jixoai/keel/internal/agentcore"
 	"github.com/jixoai/keel/internal/gateway"
+	"github.com/jixoai/keel/internal/netbridge"
 	"github.com/jixoai/keel/internal/plugincontext"
 	"github.com/jixoai/keel/internal/pluginpkg"
 	"github.com/jixoai/keel/internal/projectroot"
@@ -113,8 +114,28 @@ type SidecarOptions struct {
 	// local path fails this plugin closed (typed), because a process cannot be
 	// handed a scoped object.
 	DataRoots SidecarDataRootProvider
-	Logger    *slog.Logger
-	Now       func() time.Time
+	// NetworkBridge registers the plugin's loopback HTTP surface with the
+	// platform (change keel-plugin-network-bridge). Nil leaves the capability
+	// off: a manifest declaring provides.network_bridge then refuses to
+	// activate (the platform cannot honor the declaration). A registration
+	// happens BEFORE the process spawns and is released when the instance
+	// stops, by allocation sequence.
+	NetworkBridge NetworkBridgeRegistry
+	// PublicBaseURL is the deployment's public origin (KEEL_PUBLIC_BASE_URL).
+	// It is the only origin a plugin's bridge is ever exposed on; empty means
+	// the deployment has no public origin and the plugin resolves loopback URLs.
+	PublicBaseURL string
+	Logger        *slog.Logger
+	Now           func() time.Time
+}
+
+// NetworkBridgeRegistry is the seam the sidecar loader uses to publish a
+// plugin's loopback HTTP surface. The production implementation is
+// *netbridge.Registry; the interface keeps harnessext free of the forwarding
+// package (and tests free of a real listener).
+type NetworkBridgeRegistry interface {
+	Allocate(pluginID string, decl *pluginpkg.NetworkBridgeDecl, publicBaseURL string) (netbridge.Surface, error)
+	Release(pluginID string, seq uint64)
 }
 
 // SidecarDataRootProvider is the project-root seam the sidecar loader consults
@@ -173,6 +194,18 @@ type sidecarInstance struct {
 	reason    string
 	startedAt time.Time
 	pid       int
+	// bridgeSeq is the network-bridge allocation this instance owns (0 when the
+	// plugin declares no bridge). The release is by sequence, so a predecessor
+	// winding down never deletes its successor's registration.
+	bridgeSeq uint64
+}
+
+// bridgeSeq maps a surface to its allocation sequence (0 for none).
+func bridgeSeq(surface *netbridge.Surface) uint64 {
+	if surface == nil {
+		return 0
+	}
+	return surface.Seq
 }
 
 // NewSidecarLoader builds the loader for `kind: sidecar` packages. It touches
@@ -249,16 +282,45 @@ func (l *SidecarLoader) Load(ctx context.Context, pkg pluginpkg.Package, manifes
 		}
 		dataRoot = &resolved
 	}
+	// The network bridge is allocated BEFORE the process exists: the port and the
+	// public base travel to the sidecar in its environment, so it binds the port
+	// the platform forwards to. A manifest that declares the surface while the
+	// deployment cannot honor it refuses to activate instead of silently serving
+	// a plugin whose public links go nowhere.
+	var bridge *netbridge.Surface
+	if l.opts.NetworkBridge != nil {
+		if decl := manifest.Provides.NetworkBridge; decl != nil && !decl.Empty() {
+			allocated, err := l.opts.NetworkBridge.Allocate(manifest.ID, decl, l.opts.PublicBaseURL)
+			if err != nil {
+				return nil, NewPluginError("assemble", manifest.ID, ErrPluginKind,
+					"network bridge: %v", err)
+			}
+			bridge = &allocated
+		}
+	} else if manifest.Provides.NetworkBridge != nil && !manifest.Provides.NetworkBridge.Empty() {
+		return nil, NewPluginError("assemble", manifest.ID, ErrPluginKind,
+			"the plugin declares provides.network_bridge but this deployment runs no network bridge")
+	}
+	// releaseBridge drops the registration on every failure path below (the
+	// process, when it exists, is torn down by the transport's shutdown ladder).
+	releaseBridge := func() {
+		if bridge != nil {
+			l.opts.NetworkBridge.Release(manifest.ID, bridge.Seq)
+			bridge = nil
+		}
+	}
 
 	transport, err := gateway.SpawnStdio(gateway.SpawnOptions{
 		Command:    command,
 		Args:       args,
 		Dir:        pkg.Dir,
-		Env:        l.environment(pkg, manifest, dataRoot),
+		Env:        l.environment(pkg, manifest, dataRoot, bridge),
 		Stderr:     l.stderr(manifest.ID),
 		CloseGrace: l.opts.CloseGrace,
 	})
 	if err != nil {
+		// No process exists, so nothing else can release the allocation.
+		releaseBridge()
 		return nil, fmt.Errorf("harnessext: plugin %s: spawn sidecar: %w", manifest.ID, err)
 	}
 	// A refused plugin must not leave a process behind: every early return
@@ -278,6 +340,7 @@ func (l *SidecarLoader) Load(ctx context.Context, pkg pluginpkg.Package, manifes
 	handshake, err := conn.Connect(connectCtx, transport)
 	if err != nil {
 		_ = transport.Close()
+		releaseBridge()
 		return nil, NewPluginError("assemble", manifest.ID, ErrPluginKind,
 			"sidecar handshake failed: %v", err)
 	}
@@ -286,12 +349,14 @@ func (l *SidecarLoader) Load(ctx context.Context, pkg pluginpkg.Package, manifes
 	// there is no window in which the model could call it args-only.
 	if err := l.checkTrustedActivation(manifest, handshake); err != nil {
 		_ = conn.Close()
+		releaseBridge()
 		return nil, err
 	}
 	client := gateway.NewToolProvider(conn)
 	definitions, err := client.ListTools(connectCtx)
 	if err != nil {
 		_ = conn.Close()
+		releaseBridge()
 		return nil, NewPluginError("assemble", manifest.ID, ErrPluginKind,
 			"sidecar tools/list failed: %v", err)
 	}
@@ -304,6 +369,7 @@ func (l *SidecarLoader) Load(ctx context.Context, pkg pluginpkg.Package, manifes
 		client:    client,
 		startedAt: l.now(),
 		pid:       transport.PID(),
+		bridgeSeq: bridgeSeq(bridge),
 	}
 	l.register(instance)
 
@@ -688,6 +754,12 @@ func (l *SidecarLoader) stop(instance *sidecarInstance, why string) {
 		}
 	}
 	_ = instance.conn.Close()
+	// Drop the bridge registration only after the process is gone: a client must
+	// never be forwarded to a dying listener (the 502 path covers the race
+	// either way, but releasing first would turn a live surface into a 404).
+	if instance.bridgeSeq != 0 && l.opts.NetworkBridge != nil {
+		l.opts.NetworkBridge.Release(instance.id, instance.bridgeSeq)
+	}
 	l.log.Info("plugin sidecar stopped", "plugin", instance.id, "pid", instance.pid, "why", why)
 }
 
@@ -788,7 +860,7 @@ func (l *SidecarLoader) resolveCommand(pkg pluginpkg.Package, manifest *pluginpk
 // The data root is a different kind of host-generated value: it is the plugin's
 // own scoped directory plus a per-process marker, so it is injected for every
 // sidecar when the project exposes one (never overridable from the environment).
-func (l *SidecarLoader) environment(pkg pluginpkg.Package, manifest *pluginpkg.Manifest, dataRoot *projectroot.SidecarDataRoot) []string {
+func (l *SidecarLoader) environment(pkg pluginpkg.Package, manifest *pluginpkg.Manifest, dataRoot *projectroot.SidecarDataRoot, bridge *netbridge.Surface) []string {
 	base := l.opts.BaseEnv
 	if base == nil {
 		base = os.Environ()
@@ -806,6 +878,14 @@ func (l *SidecarLoader) environment(pkg pluginpkg.Package, manifest *pluginpkg.M
 			projectroot.EnvDataRootToken:  "",
 			projectroot.EnvDataRootURL:    "",
 		})
+	}
+	// The network-bridge variables are host-generated authority: a deployment
+	// environment must never shadow them, whether or not the manifest asks for
+	// the names.
+	var bridgeEnv map[string]string
+	if bridge != nil {
+		bridgeEnv = bridge.Environment()
+		base = withoutEnvNames(base, bridgeEnv)
 	}
 	allowed := append([]string(nil), gateway.DefaultEnvAllowlist...)
 	allowed = append(allowed, manifest.Entry.Env...)
@@ -825,6 +905,26 @@ func (l *SidecarLoader) environment(pkg pluginpkg.Package, manifest *pluginpkg.M
 		)
 		if dataRoot.URL != "" {
 			env = append(env, projectroot.EnvDataRootURL+"="+dataRoot.URL)
+		}
+	}
+	// The network bridge (change keel-plugin-network-bridge) is injected for the
+	// names the manifest declared, like the callback values: a manifest can ask
+	// for a name, never supply a value. The port is the one the platform forwards
+	// to, so a sidecar that wants public reachability must bind it.
+	if len(bridgeEnv) > 0 {
+		declaredEnv := map[string]bool{}
+		for _, name := range manifest.Entry.Env {
+			declaredEnv[name] = true
+		}
+		names := make([]string, 0, len(bridgeEnv))
+		for name := range bridgeEnv {
+			if declaredEnv[name] {
+				names = append(names, name)
+			}
+		}
+		sort.Strings(names)
+		for _, name := range names {
+			env = append(env, name+"="+bridgeEnv[name])
 		}
 	}
 	// The callback URL/service secret are host-generated authority. Inject them

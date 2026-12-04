@@ -52,6 +52,13 @@ provides:
   backends:                      # 只挂既有聚合 action，不新增 action 名
     - { tool: skills, action: view, impl: view }
 
+network_bridge:                  # 可选：平台转发的回环 HTTP 面（仅 sidecar/webview 后端）
+  prefixes: ["/link", "/api/executor"]   # 1..8 条，段感知前缀；未声明路径 404
+  methods: [GET, POST, DELETE]           # 闭集；GET 自动含 HEAD，OPTIONS 恒放行
+  auth: token                            # 闭集 v1 仅 token（插件自己的 capability token 是唯一授权）
+  websocket: true                        # 布尔；true 要求 methods 含 GET
+  max_body_bytes: 262144                 # 可选，1KiB..4MiB，只能收紧部署上限
+
 trusted_context:                 # 可选：需要宿主签名的调用上下文（仅 sidecar/webview）
   tools: [panel_refresh]         # 必须已在 provides.tools 声明
   permissions: [session.read]    # 只能来自宿主封闭权限 registry；插件只能收窄
@@ -93,7 +100,44 @@ extensibility:                   # 官方插件必填；第三方可选
   只能列宿主封闭权限 registry（`access.Keys()`）中的 key，安装期逐项校验，未知 key 字段级拒绝。
   只有 `sidecar` / `webview` 可以声明（`in-process` 拒绝）。
 
-### 2.3 layer 与承载约束
+### 2.3 网络桥（`provides.network_bridge`，change `keel-plugin-network-bridge`）
+
+平台模型（Owner 2026-12-05）：**插件只绑回环，公网面归 Keel（当 OS）**。
+
+- 插件 MUST 只监听回环（`127.0.0.1`/`::1`/`localhost`）。清单 MUST NOT 声明公网域名、证书或
+  公网监听地址；per-plugin 公网 vhost MUST NOT 被视为平台能力。
+- 声明后，Keel 在装配时从回环分配一个端口，作为宿主生成变量注入（只在 `entry.env` 点名时）：
+
+  | 变量 | 值 |
+  |---|---|
+  | `KEEL_NETWORK_BRIDGE_PORT` | 分配的整数端口（插件据此 bind） |
+  | `KEEL_NETWORK_BRIDGE_LOOPBACK` | `http://127.0.0.1:<port>` |
+  | `KEEL_NETWORK_BRIDGE_PUBLIC` | `<部署公网基址>/plugin/<插件id>`（未配置公网基址时为空串） |
+  | `KEEL_NETWORK_BRIDGE_RUN_ID` | 本次分配 run id（重启后变化，可作陈旧值检测） |
+
+- 公网入口：`<部署公网基址>/plugin/<插件id>/<path>`，路径**原样透传**（插件内部路由无需感知
+  前缀）。插件侧 helper 与宿主同算法：
+
+  ```js
+  // networkBridge({ port }).resolve({ path }) 的参考实现（Node）
+  const publicBase = process.env.KEEL_NETWORK_BRIDGE_PUBLIC ?? '';
+  const loopback  = process.env.KEEL_NETWORK_BRIDGE_LOOPBACK ?? `http://127.0.0.1:${port}`;
+  const clean = String(path).replace(/^\/+/, '');
+  const url = publicBase === '' ? `${loopback}/${clean}` : `${publicBase}/${clean}`;
+  ```
+
+- 边界（Keel 守）：路径前缀 allowlist（段感知：`/link` 不覆盖 `/linkx`）、方法 allowlist、
+  请求体上限、每插件令牌桶 + 并发上限、响应删 `Set-Cookie` + `nosniff`、剥离 `Cookie` /
+  `X-Tenant-ID` / `X-Bot-ID` / `X-Account-ID` / `X-API-Key` / Keel 凭据形状的 `Authorization`；
+  上游 `Host` 改写为 `127.0.0.1:<port>`，原始 Host 进 `X-Forwarded-Host`。
+- 授权：v1 只有 `auth: token`——**插件自己的 capability token 是唯一授权**，Keel 不持有插件凭据、
+  也不为 `/plugin/` 要求 Keel 会话。平台拒绝时回 `{code,error,gateway:"keel-plugin-network-bridge"}`，
+  与插件自身 404 可区分。
+- 部署开关 `KEEL_PLUGIN_NETWORK_BRIDGE=off`：关闭时 `/plugin/` 一律 404、不分配端口；清单声明
+  了该块却跑在关闭部署的插件**拒绝激活**（不假装成功）。
+- WebRTC/媒体中继、per-plugin 自定义域名、运行时变更路径：不在本期（proposal/design 有路线边界）。
+
+### 2.4 layer 与承载约束
 
 | layer | 允许 kind | 理由 |
 |---|---|---|
