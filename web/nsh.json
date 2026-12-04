@@ -20,7 +20,8 @@
     "openUrl": {
       "schemes": [
         "https",
-        "http"
+        "http",
+        "mailto"
       ]
     },
     "host": [
@@ -48,7 +49,7 @@
   ],
   "dependencies": {
     "nsh-extra": {
-      "version": "^0.8",
+      "version": "^0.8.1",
       "features": [
         "speech"
       ]

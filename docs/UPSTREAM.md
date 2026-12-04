@@ -34,6 +34,17 @@
 2. 搬运即改造：去掉全局单例、环境变量直读、`os.Exit`、TUI 依赖。
 3. 改造后的文件归本仓所有；上游更新不自动合并，只作参考。
 
+## 前端 Markdown 参考（已适配）
+
+- 仓库：https://github.com/huacnlee/noop
+- 许可：MIT（`third_party/noop-LICENSE`）
+- Pin commit：`b0b46c7`
+- 范围：`app/markdown.ts` 的聊天 Markdown 归一化（`hubMarkdown`：单换行 hard break、GFM
+  表格换行保护）；已按流式未闭合 fence 与空块边界改造，落在
+  `web/src/screens/chat-markdown.ts`，不是逐行搬运。
+- 组件结构参考 shadcn AI Elements（https://elements.ai-sdk.dev）的 `Response` /
+  `Reasoning` 等交互，未引入 React 或 AI SDK 代码。
+
 ## 其它参考（未搬运）
 
 - pi（https://github.com/earendil-works/pi）：契约与生态基线，见 `docs/PI-PARITY.md`。

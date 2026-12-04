@@ -48,7 +48,7 @@ scripts/package-web.sh                      # 静态站点 → web/dist/web/keel
 
 ## 4. NSH 版本策略
 
-**pin release `v0.8.0`**（`nsh 0.8.0 (9a8afff)`，2026-12-02 由 0.7.1 (f78eace) 升级；
+**pin release `v0.8.1`**（`nsh 0.8.1 (98b97b1)`，2026-12-04 由 0.8.0 (9a8afff) 升级；
 不再跟随 nightly，理由见 `web/README.md`）：`Speech` 在官方 `nsh-extra` 0.8 模块
 （`nsh add nsh-extra --features speech`，`app.fake("nsh-extra/speech", ...)`）；web 打包需要
 rustup 的 `wasm32-unknown-unknown`、`llvm-tools` 与 `wasm-bindgen-cli 0.2.129`；macOS 原生包
