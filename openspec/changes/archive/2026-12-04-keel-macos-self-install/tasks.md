@@ -2,7 +2,7 @@
 
 ## 1. First-run registration
 
-- [ ] 1.1 Add `needsMacInstall(exe, app)` and call `installMacApp("", true,
+- [x] 1.1 Add `needsMacInstall(exe, app)` and call `installMacApp("", true,
       false, ...)` from `runDefaultCmd` on darwin when the build has
       installable assets and the executable is not the installed app's
       `Contents/MacOS/keel`. Skip when the app already exists.
@@ -15,6 +15,6 @@
       path and case-insensitive comparison.
 - [x] 2.2 `go test ./cmd/keel`, `go vet ./cmd/keel`, `openspec validate
       keel-macos-self-install --strict`; independent review P0/P1 = 0.
-- [ ] 2.3 On this Mac, run the built binary bare and confirm
+- [x] 2.3 On this Mac, run the built binary bare and confirm
       `~/Applications/Keel.app` plus `~/.local/bin/keel` exist and `keel
       version` resolves to the installed app.
