@@ -24,7 +24,7 @@ import {
 } from "../ui/kit";
 import { Segmented } from "../ui/primitives";
 import { color, font, space, typeScale } from "../ui/kit";
-import { secretPreviewLabel } from "../data/model-catalog";
+import { FIXED_SECRET_MASK, secretPreviewLabel } from "../data/model-catalog";
 
 export type CredentialMode = "service-key" | "reference";
 export type CredentialKind = "env" | "secret";
@@ -59,6 +59,36 @@ export function parseCredentialReference(raw: string): CredentialParts | null {
 export function credentialReference(kind: CredentialKind, name: string): string {
   const trimmed = name.trim();
   return trimmed ? `${kind}:${trimmed}` : "";
+}
+
+/** The document's own name grammars (modelcfg envNamePattern and the host's
+ * secretNamePattern). A reference is a NAME, never a value: enforcing the
+ * grammar here is what keeps a pasted `sk-…` from reaching the document. */
+export const ENV_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;
+export const SECRET_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
+
+/** Why a reference cannot be saved, or null when it is a valid name. */
+export function credentialReferenceError(raw: string): string | null {
+  const parsed = parseCredentialReference(raw);
+  if (!parsed) return "凭据引用不能为空：选择 env 或 secret，并填写名称。";
+  if (parsed.kind === "env" && !ENV_NAME_PATTERN.test(parsed.name)) {
+    return "环境变量名只能包含字母、数字和下划线，且不能以数字开头；不要把密钥值粘贴到这里。";
+  }
+  if (parsed.kind === "secret" && !SECRET_NAME_PATTERN.test(parsed.name)) {
+    return "密钥名只能包含字母、数字和下划线（最长 64），且不能以数字开头；不要把密钥值粘贴到这里。";
+  }
+  return null;
+}
+
+/** The reference as a reader may see it. A valid name is shown as typed; a
+ * value pasted into the reference field (wrong grammar) is masked, so a
+ * summary or a saved card never echoes what may be a live key. */
+export function credentialReferenceDisplay(raw: string): string {
+  const value = raw.trim();
+  if (!value) return "";
+  if (credentialReferenceError(value) === null) return value;
+  const parsed = parseCredentialReference(value);
+  return parsed ? `${parsed.kind}:${FIXED_SECRET_MASK}` : FIXED_SECRET_MASK;
 }
 
 /** The only message a reader needs when the deployment has no secret box. */
@@ -105,6 +135,13 @@ export function CredentialField(props: {
   const parts = () => parseCredentialReference(props.reference);
   const kind = () => parts()?.kind ?? props.kind;
   const name = () => parts()?.name ?? "";
+  /** The reference field's inline check: a pasted value (not a name) is
+   * explained the moment it is typed, before it could become a saved draft. */
+  const queryError = () => {
+    const typed = query().trim();
+    if (!typed) return null;
+    return credentialReferenceError(typed);
+  };
 
   const referenceItems = (): SelectItem[] => {
     const items: SelectItem[] = [];
@@ -130,9 +167,12 @@ export function CredentialField(props: {
     }
     const typed = query().trim();
     if (kind() === "env" && typed && !envNames.includes(typed)) {
+      // A pasted value is not a name: keep it out of the visible title (the
+      // chosen value is still validated before it can be saved).
+      const typedLabel = ENV_NAME_PATTERN.test(typed) ? typed : FIXED_SECRET_MASK;
       items.push({
         value: `env:${typed}`,
-        title: `使用环境变量 “${typed}”`,
+        title: `使用环境变量 “${typedLabel}”`,
         group: "输入",
       });
     }
@@ -235,7 +275,7 @@ export function CredentialField(props: {
             testID={`${testID()}-reference`}
             accessibilityLabel="凭据引用"
             items={referenceItems()}
-            value={props.reference ? [props.reference] : []}
+            value={props.reference ? [credentialReferenceDisplay(props.reference)] : []}
             query={query()}
             onQueryChange={query.set}
             onChange={(values) => {
@@ -265,9 +305,17 @@ export function CredentialField(props: {
             }
           />
         )}
+        {!serviceKeyActive() && queryError() ? (
+          <Text
+            testID={`${testID()}-query-error`}
+            style={{ fontSize: typeScale.sm, color: color.danger }}
+          >
+            {queryError() ?? ""}
+          </Text>
+        ) : null}
         {!serviceKeyActive() && name() ? (
           <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
-            将保存为 <Text style={{ fontFamily: font.mono, color: color.foreground }}>{props.reference}</Text>
+            将保存为 <Text style={{ fontFamily: font.mono, color: color.foreground }}>{credentialReferenceDisplay(props.reference)}</Text>
           </Text>
         ) : null}
       </View>

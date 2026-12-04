@@ -509,6 +509,10 @@ class KeelStore {
    * failure. */
   readonly credentialSaving = signal<string | null>(null);
   readonly credentialError = signal<{ providerId: string; message: string } | null>(null);
+  /** The in-flight secret-list read. A caller that must decide from a fresh
+   * list (the add flow's created-vs-overwritten rule) awaits this instead of
+   * racing the fire-and-forget load a dialog starts. */
+  private secretsRequest: Promise<boolean> | null = null;
 
   // ---- skill library (change keel-harness-v2, W7 skills) ------------------
 
@@ -666,6 +670,12 @@ class KeelStore {
   private oarFixtures = false;
   /** `?fixture=1&stress=N`: the long-list sample (development transport only). */
   private stressMessages = 0;
+  /** Add-flow test/evidence knobs for the development fixture: a delayed
+   * credential write and one chosen settings save that answers 409. They do not
+   * exist in a product launch (the fixture is only constructed in a dev
+   * launch). */
+  private fixtureCredentialDelayMs = 0;
+  private fixtureSettingsFailAt: number | undefined;
   /** The web page's query as read for the dev launch (`?fixture=1`). */
   private devSearch = "";
   private devRequest: Promise<boolean> | null = null;
@@ -718,6 +728,12 @@ class KeelStore {
       this.oarFixtures = host.params?.oar === true;
       const stress = Number(host.params?.stress ?? 0);
       this.stressMessages = Number.isFinite(stress) && stress > 0 ? Math.floor(stress) : 0;
+      const credentialDelay = Number(host.params?.fixtureCredentialDelayMs ?? 0);
+      this.fixtureCredentialDelayMs =
+        Number.isFinite(credentialDelay) && credentialDelay > 0 ? Math.floor(credentialDelay) : 0;
+      const saveFailAt = Number(host.params?.fixtureFailSettingsSaveNumber ?? Number.NaN);
+      this.fixtureSettingsFailAt =
+        Number.isFinite(saveFailAt) && saveFailAt >= 1 ? Math.floor(saveFailAt) : undefined;
       return true;
     }
     const page = await this.pageRoute();
@@ -728,6 +744,12 @@ class KeelStore {
     this.oarFixtures = params.get("oar") === "1";
     const stress = Number(params.get("stress") ?? 0);
     this.stressMessages = Number.isFinite(stress) && stress > 0 ? Math.floor(stress) : 0;
+    const credentialDelay = Number(params.get("fixtureCredentialDelayMs") ?? 0);
+    this.fixtureCredentialDelayMs =
+      Number.isFinite(credentialDelay) && credentialDelay > 0 ? Math.floor(credentialDelay) : 0;
+    const saveFailAt = Number(params.get("fixtureFailSettingsSaveNumber") ?? Number.NaN);
+    this.fixtureSettingsFailAt =
+      Number.isFinite(saveFailAt) && saveFailAt >= 1 ? Math.floor(saveFailAt) : undefined;
     return this.dev;
   }
 
@@ -742,7 +764,12 @@ class KeelStore {
     // The product never reaches this branch — it is asked for at launch.
     if (await this.devLaunch()) {
       if (token !== this.detectToken) return;
-      if (!this.fixture) this.fixture = new FixtureClient(undefined, this.pluginFixtures, this.oarFixtures, this.stressMessages);
+      if (!this.fixture) {
+        this.fixture = new FixtureClient(undefined, this.pluginFixtures, this.oarFixtures, this.stressMessages, {
+          credentialDelayMs: this.fixtureCredentialDelayMs,
+          settingsFailAt: this.fixtureSettingsFailAt,
+        });
+      }
       this.http = null;
       this.client = this.fixture;
       resetPermissions();
@@ -1406,20 +1433,35 @@ class KeelStore {
 
   // ---- secrets ------------------------------------------------------------
 
-  async loadSecrets() {
-    if (this.secretsLoading()) return;
+  /** Refresh the tenant secret names. Returns whether this read succeeded;
+   * concurrent callers share the one request. `force` starts a read after any
+   * in-flight one, which is what a caller needs immediately after a write
+   * (the shared request may have been started before the write). */
+  loadSecrets(force = false): Promise<boolean> {
+    if (this.secretsRequest) {
+      if (!force) return this.secretsRequest;
+      return this.secretsRequest.then(() => this.loadSecrets());
+    }
     this.secretsLoading.set(true);
     this.secretsError.set(null);
-    try {
-      const view = await this.client.secrets();
-      this.secrets.set(view.secrets ?? []);
-      this.secretsAvailable.set(view.available !== false);
-      this.secretsReason.set(view.reason ?? null);
-    } catch (error) {
-      this.secretsError.set(messageOf(error));
-    } finally {
+    const request = Promise.resolve()
+      .then(() => this.client.secrets())
+      .then((view) => {
+        this.secrets.set(view.secrets ?? []);
+        this.secretsAvailable.set(view.available !== false);
+        this.secretsReason.set(view.reason ?? null);
+        return true;
+      })
+      .catch((error: unknown) => {
+        this.secretsError.set(messageOf(error));
+        return false;
+      });
+    this.secretsRequest = request.then((ok) => {
       this.secretsLoading.set(false);
-    }
+      this.secretsRequest = null;
+      return ok;
+    });
+    return this.secretsRequest;
   }
 
   /** Write or overwrite a secret. The value goes one way only: it is never
@@ -1430,7 +1472,7 @@ class KeelStore {
     this.secretsActionError.set(null);
     try {
       const saved = await this.client.putSecret(name.trim(), value);
-      await this.loadSecrets();
+      await this.loadSecrets(true);
       this.flash({ tone: "success", text: `密钥已保存：${saved.name}（值不回显）` });
       return true;
     } catch (error) {
@@ -1441,16 +1483,24 @@ class KeelStore {
     }
   }
 
-  async deleteSecret(name: string) {
-    if (this.secretsBusy()) return;
+  /** Delete a secret. False means nothing was deleted (another secret action
+   * is in flight, or the delete failed); the caller that must know — a draft
+   * cleanup — can retry instead of assuming success. */
+  async deleteSecret(name: string): Promise<boolean> {
+    if (this.secretsBusy()) {
+      this.secretsActionError.set("另一个密钥操作正在进行，请稍后重试");
+      return false;
+    }
     this.secretsBusy.set(true);
     this.secretsActionError.set(null);
     try {
       await this.client.deleteSecret(name);
-      await this.loadSecrets();
+      await this.loadSecrets(true);
       this.flash({ tone: "success", text: `密钥已删除：${name}` });
+      return true;
     } catch (error) {
       this.secretsActionError.set(messageOf(error));
+      return false;
     } finally {
       this.secretsBusy.set(false);
     }
@@ -1490,8 +1540,9 @@ class KeelStore {
     try {
       const saved = await this.client.saveProviderCredential(providerId, value);
       // The secrets list may now carry a new row (provider_<id>): refresh it
-      // so the 密钥 section and the editor's preview agree.
-      void this.loadSecrets();
+      // so the 密钥 section and the editor's preview agree. It starts after
+      // the write, so the in-flight dialog load cannot answer stale.
+      void this.loadSecrets(true);
       this.flash({ tone: "success", text: `凭据已保存：${saved.secretRef}（值不回显）` });
       return saved;
     } catch (error) {

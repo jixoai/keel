@@ -90,6 +90,25 @@ import { store } from "../data/store";
 import { botAccess } from "../data/bots";
 import { can, canAny, permissionHint } from "../data/permissions";
 import {
+  PRESET_GROUPS,
+  defaultRegionOf,
+  endpointConflict,
+  endpointHost,
+  isProviderIdValid,
+  parseProviderImport,
+  presetById,
+  presetKeysUrl,
+  presetModelsOf,
+  presetWebsite,
+  regionOf,
+  searchPresets,
+  uniqueProviderId,
+  type ImportedProviderRow,
+  type PresetApiType,
+  type ProviderPreset,
+  type ProviderPresetRegion,
+} from "../data/provider-presets";
+import {
   displayNameOf,
   formatTime,
   pluginStateLabel,
@@ -131,6 +150,7 @@ import {
   CardContent,
   CardFooter,
   CardHeader,
+  Checkbox,
   Collapsible,
   CollapsibleTrigger,
   Dialog,
@@ -178,7 +198,12 @@ import {
   type SettingsSectionEntry,
 } from "../ui/kit";
 import { defaultReasoningFor } from "./model-picker";
-import { CredentialField, parseCredentialReference } from "./settings-credential";
+import {
+  CredentialField,
+  credentialReferenceDisplay,
+  credentialReferenceError,
+  parseCredentialReference,
+} from "./settings-credential";
 import { CheckpointsSection } from "./settings-checkpoints";
 import { SkillsSection } from "./settings-skills";
 import { LiveBadge, PressRow, fieldHeightProp, isMobile, touchStyle } from "./books/common";
@@ -276,6 +301,8 @@ const editorName = signal("");
 const editorApiType = signal("openai-chat-completions");
 const editorBaseUrl = signal("");
 const editorCredential = signal("");
+/** `access.type: "none"` — a local server that needs no credential. */
+const editorNoKey = signal(false);
 const editorCredentialMode = signal<"service-key" | "reference">("service-key");
 const editorCredentialKind = signal<"env" | "secret">("env");
 const editorModelIds = signal<string[]>([]);
@@ -291,6 +318,91 @@ const editorDirectCredential = signal("");
 /** The preview the server answered for the last direct write (or the stored
  * row's masked form), so the editor can show "已保存：sk-liv…ot-log". */
 const editorCredentialPreview = signal<string | null>(null);
+
+// ---- the add-provider sheet (change keel-provider-add-ux) -----------------
+//
+// A separate surface from the editor above: browse/search a preset, choose a
+// region/endpoint, enter a credential, probe the upstream and pick models.
+// The document's providers array is the only store; the probe still goes
+// through POST /v1/providers/{id}/test, so the flow saves a temporary draft
+// before the first probe (see `runProviderAddProbe`) and removes it on cancel.
+
+type ProviderAddStep = "browse" | "endpoint" | "credential" | "discover" | "models" | "import" | "success";
+type ProviderAddMode = "preset" | "custom" | "copy" | "import";
+
+const providerAddOpen = signal(false);
+const providerAddStep = signal<ProviderAddStep>("browse");
+const providerAddMode = signal<ProviderAddMode>("preset");
+const providerAddQuery = signal("");
+const providerAddPresetId = signal("");
+const providerAddRegionId = signal("");
+const providerAddApiType = signal<PresetApiType>("openai-chat-completions");
+const providerAddBaseUrl = signal("");
+const providerAddId = signal("");
+const providerAddName = signal("");
+const providerAddCredentialMode = signal<"service-key" | "reference">("service-key");
+const providerAddCredentialKind = signal<"env" | "secret">("env");
+const providerAddCredential = signal("");
+const providerAddDirectCredential = signal("");
+const providerAddCredentialPreview = signal<string | null>(null);
+const providerAddNoKey = signal(false);
+const providerAddModelIds = signal<string[]>([]);
+const providerAddManualModels = signal<string[]>([]);
+const providerAddSeedModel = signal("");
+const providerAddModelInput = signal("");
+const providerAddModelQuery = signal("");
+const providerAddIdError = signal<string | null>(null);
+const providerAddBaseUrlError = signal<string | null>(null);
+const providerAddCredentialError = signal<string | null>(null);
+const providerAddError = signal<string | null>(null);
+const providerAddAllowSameEndpoint = signal(false);
+/** The provider id this flow already wrote as a draft (empty before the first
+ * probe or after success). */
+const providerAddDraftId = signal("");
+/** Every secret this flow created (not merely overwrote), by name. Cancel
+ * removes only these; a secret that existed before the flow is never deleted. */
+const providerAddCreatedSecrets = signal<string[]>([]);
+const providerAddBusy = signal(false);
+/** A direct key write is in flight: closing the flow is refused until it
+ * settles, so its result cannot land on a reset flow. */
+const providerAddKeySaving = signal(false);
+/** A failed cleanup's target. A retry may only delete the row while the
+ * document is unchanged and the row is still the exact draft recorded here;
+ * a row the reader has since saved/edited is never deleted. */
+interface ProviderAddCleanupPending {
+  draftId: string;
+  secrets: string[];
+  reason: string;
+  /** The settings revision when the flow closed (null: unreadable settings). */
+  revision: number | null;
+  /** Canonical JSON of the draft row at close (empty: no row to delete). */
+  fingerprint: string;
+}
+/** A cleanup that failed (draft row kept): the reader can retry it from the
+ * list instead of the flow silently leaving a half-written card. */
+const providerAddCleanup = signal<ProviderAddCleanupPending | null>(null);
+/** A retry of a failed cleanup is in flight. */
+const providerAddCleanupBusy = signal(false);
+/** A flow generation, bumped on open/close: a write that settles after its
+ * flow is gone must not attach its result (or its new secret) to a new one. */
+let providerAddFlowToken = 0;
+/** The probe ran and did not return a model list; the models step is the
+ * manual path. */
+const providerAddProbeFailed = signal(false);
+const providerAddImportText = signal("");
+const providerAddImportRows = signal<ImportedProviderRow[]>([]);
+const providerAddImportErrors = signal<string[]>([]);
+const providerAddSaved = signal<{
+  kind: "provider" | "import";
+  ids: string[];
+  name?: string;
+  endpoint?: string;
+  modelCount?: number;
+} | null>(null);
+/** A copied provider's raw object (unknown keys preserved); every known field
+ * is overridden when the new row is built. */
+const providerAddExtra = signal<Record<string, unknown>>({});
+const providerAddCopyName = signal<string | null>(null);
 
 /** The per-model metadata editor (change keel-model-catalog C). */
 const modelEditorOpen = signal(false);
@@ -434,6 +546,8 @@ interface DraftProvider {
   baseUrl: string;
   /** The reference as the form reads it: `env:NAME` or `secret:NAME`. */
   credential: string;
+  /** `access.type: "none"`: a local server that needs no credential. */
+  noKey: boolean;
   modelIds: string[];
 }
 
@@ -459,6 +573,7 @@ const draftProviders = (): DraftProvider[] => {
       apiType: typeof api.type === "string" ? api.type : "",
       baseUrl: typeof api.baseUrl === "string" ? api.baseUrl : "",
       credential,
+      noKey: access.type === "none",
       modelIds: Array.isArray(provider.modelIds) ? provider.modelIds.map(String) : [],
     });
   }
@@ -473,11 +588,15 @@ interface ProviderStatus {
   label: "已配置" | "未配置" | "不可用";
 }
 
-/** The badge's state. 已配置 = the process can resolve the credential and the
- * provider declares models; 未配置 = a field the reader still has to fill;
- * 不可用 = the process cannot resolve it. */
+/** The badge's state. 已配置 = the process can resolve the credential (or the
+ * provider declares `access.type: "none"`) and the provider declares models;
+ * 未配置 = a field the reader still has to fill; 不可用 = the process cannot
+ * resolve it. */
 const providerStatusOf = (provider: DraftProvider): ProviderStatus => {
-  if (!provider.credential.trim() || provider.modelIds.length === 0) {
+  if (provider.modelIds.length === 0) {
+    return { variant: "warning", label: "未配置" };
+  }
+  if (!provider.noKey && !provider.credential.trim()) {
     return { variant: "warning", label: "未配置" };
   }
   const resolved = store.providers().find((row) => row.providerId === provider.id);
@@ -1118,6 +1237,7 @@ const closeProviderEditor = () => {
   confirmDeleteProvider.set(false);
   editorDirectCredential.set("");
   editorCredentialPreview.set(null);
+  editorNoKey.set(false);
   editorCredentialMode.set("service-key");
   editorCredentialKind.set("env");
   saveFailure.set(null);
@@ -1151,6 +1271,7 @@ const seedEditor = (provider: DraftProvider) => {
   editorApiType.set(provider.apiType || "openai-chat-completions");
   editorBaseUrl.set(provider.baseUrl);
   editorCredential.set(provider.credential);
+  editorNoKey.set(provider.noKey);
   seedCredentialControl(provider.credential, provider.id);
   editorModelIds.set([...provider.modelIds]);
   editorModelInput.set("");
@@ -1190,32 +1311,24 @@ const editorSecretSuggestions = () => {
   return [...names];
 };
 
+/** The add flow's completion sources: the document's env/secret names plus the
+ * secret the server would mint for THIS provider id. */
+const providerAddEnvSuggestions = (): string[] => editorEnvSuggestions();
+const providerAddSecretSuggestions = (): string[] => {
+  const names = new Set(store.secrets().map((secret) => secret.name));
+  const id = providerAddId().trim();
+  if (id) names.add(providerCredentialSecretName(id));
+  for (const provider of draftProviders()) {
+    const parts = parseCredentialReference(provider.credential);
+    if (parts?.kind === "secret") names.add(parts.name);
+  }
+  return [...names];
+};
+
 const openProviderEditor = (providerId: string) => {
   void store.loadSecrets();
   const provider = draftProviders().find((row) => row.id === providerId);
   if (provider) seedEditor(provider);
-};
-
-const openNewProvider = () => {
-  providerEditorMode.set("new");
-  editingProviderId.set("");
-  editorId.set("");
-  editorName.set("");
-  editorApiType.set("openai-chat-completions");
-  editorBaseUrl.set("");
-  editorCredential.set("");
-  editorCredentialMode.set(store.secretsAvailable() ? "service-key" : "reference");
-  editorCredentialKind.set("env");
-  editorModelIds.set([]);
-  editorModelInput.set("");
-  editorIdError.set(null);
-  editorBaseUrlError.set(null);
-  editorCredentialError.set(null);
-  editorDocumentError.set(null);
-  editorDirectCredential.set("");
-  editorCredentialPreview.set(null);
-  saveFailure.set(null);
-  saveAttempted.set(false);
 };
 
 const addEditorModel = () => {
@@ -1457,6 +1570,7 @@ const saveProvider = async () => {
   const baseUrl = editorBaseUrl().trim();
   const credential = editorCredential().trim();
   const directCredential = editorDirectCredential();
+  const noKey = editorNoKey();
   // A disabled secret box cannot save a service key; the control falls back to
   // the explicit reference mode even if the availability view arrived late.
   const credentialMode = store.secretsAvailable() ? editorCredentialMode() : "reference";
@@ -1474,17 +1588,22 @@ const saveProvider = async () => {
   if (!baseUrl) {
     editorBaseUrlError.set("服务地址不能为空，例如 https://api.example.com/v1。");
     invalid = true;
+  } else if (!/^https?:\/\/[^\s]+$/i.test(baseUrl)) {
+    editorBaseUrlError.set("服务地址必须以 http:// 或 https:// 开头，且不含空白。");
+    invalid = true;
   }
-  // The active mode is the only credential source that may save. A stale draft
-  // in the other mode is ignored; switching modes never decides by itself.
+  // `access.type: "none"` declares a local, credential-free service; the
+  // credential controls are hidden and neither a key nor a reference is
+  // required. Every other provider still needs one.
   const derivedServiceRef = `secret:${providerCredentialSecretName(id)}`;
   const existingServiceRef = credential === derivedServiceRef;
-  if (credentialMode === "reference") {
-    if (!parseCredentialReference(credential)) {
-      editorCredentialError.set("凭据引用不能为空：选择 env 或 secret，并填写名称。");
+  if (!noKey && credentialMode === "reference") {
+    const referenceError = credentialReferenceError(credential);
+    if (referenceError) {
+      editorCredentialError.set(referenceError);
       invalid = true;
     }
-  } else if (!directCredential.trim() && !editorCredentialPreview() && !existingServiceRef) {
+  } else if (!noKey && !directCredential.trim() && !editorCredentialPreview() && !existingServiceRef) {
     editorCredentialError.set(
       store.secretsAvailable()
         ? "请粘贴服务密钥，或切换到「凭据引用」。"
@@ -1526,20 +1645,26 @@ const saveProvider = async () => {
   else delete provider.name;
   provider.api = { ...asRecord(provider.api), type: editorApiType(), baseUrl };
   const access = { ...asRecord(provider.access) };
-  access.type = typeof access.type === "string" && access.type ? access.type : "api-key";
-  if (credentialMode === "reference") {
-    applyCredential(access, credential);
-  } else if (directRef) {
-    // The just-written reference wins: a direct paste is the reader saying
-    // "use this key now". The literal is not in `directRef` — it is a
-    // `secret:NAME` reference the server minted.
-    access.ref = directRef;
+  if (noKey) {
+    access.type = "none";
     delete access.env;
-  } else if (editorCredentialPreview() || existingServiceRef) {
-    // A stored service key keeps its derived reference; a hidden reference
-    // draft from the other mode is never written here.
-    access.ref = derivedServiceRef;
-    delete access.env;
+    delete access.ref;
+  } else {
+    access.type = "api-key";
+    if (credentialMode === "reference") {
+      applyCredential(access, credential);
+    } else if (directRef) {
+      // The just-written reference wins: a direct paste is the reader saying
+      // "use this key now". The literal is not in `directRef` — it is a
+      // `secret:NAME` reference the server minted.
+      access.ref = directRef;
+      delete access.env;
+    } else if (editorCredentialPreview() || existingServiceRef) {
+      // A stored service key keeps its derived reference; a hidden reference
+      // draft from the other mode is never written here.
+      access.ref = derivedServiceRef;
+      delete access.env;
+    }
   }
   provider.access = access;
   provider.modelIds = editorModelIds().map((modelId) => modelId.trim()).filter(Boolean);
@@ -1763,7 +1888,11 @@ function ProviderCard(props: { provider: () => DraftProvider }) {
             color: color.mutedForeground,
           }}
         >
-          {props.provider().credential || "凭据未设置"}
+          {props.provider().noKey
+            ? "无需密钥"
+            : props.provider().credential
+              ? credentialReferenceDisplay(props.provider().credential)
+              : "凭据未设置"}
         </Text>
         <If when={!!store.providerCredentialPreview(props.provider().id)}>
           <Text
@@ -1778,6 +1907,16 @@ function ProviderCard(props: { provider: () => DraftProvider }) {
           </Text>
         </If>
         <View style={{ flex: 1 }} />
+        <Button
+          testID={`provider-copy-${props.provider().id}`}
+          variant="link"
+          size="sm"
+          icon="copy"
+          label="复制"
+          accessibilityLabel={`复制 ${providerNameOf(props.provider())}`}
+          onPress={() => openAddProvider("copy", props.provider().id)}
+          style={touchStyle()}
+        />
         <Button
           testID={`provider-configure-${props.provider().id}`}
           variant="link"
@@ -1821,10 +1960,36 @@ function ProvidersSection() {
           icon="plus"
           label="添加 Provider"
           accessibilityLabel="添加 Provider"
-          onPress={openNewProvider}
+          onPress={() => openAddProvider("preset")}
           style={touchStyle()}
         />
       </View>
+      <If when={!!providerAddCleanup()}>
+        <Notice tone="warning" accessibilityLabel="草稿清理未完成" testID="provider-add-cleanup-notice">
+          <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.warning }}>
+            上次添加留下了临时草稿
+          </Text>
+          <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>
+            {`${providerAddCleanup()?.reason ?? ""}。重试只会清理仍未保存的草稿：若该草稿已被保存或修改为正式 Provider，清理会停止且不删除任何内容。`}
+          </Text>
+          <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+            {`草稿 ${providerAddCleanup()?.draftId || "（无）"} · 临时密钥 ${providerAddCleanup()?.secrets.join("、") || "（无）"}`}
+          </Text>
+          <View style={{ flexDirection: "row", gap: space.sm, flexWrap: "wrap" }}>
+            <Button
+              testID="provider-add-cleanup-retry"
+              variant="outline"
+              size="sm"
+              icon="refresh"
+              label={providerAddCleanupBusy() ? "清理中…" : "重试清理"}
+              accessibilityLabel="重试清理临时草稿"
+              loading={providerAddCleanupBusy()}
+              disabled={providerAddCleanupBusy()}
+              onPress={() => void retryProviderAddCleanup()}
+            />
+          </View>
+        </Notice>
+      </If>
       <If when={loading()}>
         <Skeleton lines={3} accessibilityLabel="正在读取服务商" testID="providers-loading" />
       </If>
@@ -1839,7 +2004,7 @@ function ProvidersSection() {
                 icon="plus"
                 label="添加 Provider"
                 accessibilityLabel="添加 Provider"
-                onPress={openNewProvider}
+                onPress={() => openAddProvider("preset")}
               />
             </EmptyContent>
           </Empty>
@@ -2078,37 +2243,50 @@ function ProviderConfigDialog() {
               }}
             />
           </Field>
-          <CredentialField
-            mode={store.secretsAvailable() ? editorCredentialMode() : "reference"}
-            onModeChange={(mode) => {
-              editorCredentialMode.set(mode);
-              editorCredentialError.set(null);
-              if (mode === "reference") editorDirectCredential.set("");
-            }}
-            kind={editorCredentialKind()}
-            onKindChange={editorCredentialKind.set}
-            reference={editorCredential()}
-            onReferenceChange={(value) => {
-              editorCredential.set(value);
+          <Checkbox
+            testID="provider-config-no-key"
+            checked={editorNoKey()}
+            onChange={(checked) => {
+              editorNoKey.set(checked);
               editorCredentialError.set(null);
             }}
-            keyValue={editorDirectCredential()}
-            onKeyValueChange={(value) => {
-              editorDirectCredential.set(value);
-              editorCredentialError.set(null);
-            }}
-            preview={editorCredentialPreview()}
-            keySaving={store.credentialSaving() === editorId().trim()}
-            onSaveKey={() => void saveDirectCredential()}
-            secretStorageAvailable={store.secretsAvailable()}
-            secretStorageReason={store.secretsReason()}
-            envSuggestions={editorEnvSuggestions()}
-            secretSuggestions={editorSecretSuggestions()}
-            invalid={!!editorCredentialError()}
-            error={editorCredentialError()}
+            label="本机服务，无需密钥"
+            accessibilityLabel="本机服务无需密钥"
             disabled={store.settingsSaving()}
-            testID="provider-config-credential"
           />
+          <If when={!editorNoKey()}>
+            <CredentialField
+              mode={store.secretsAvailable() ? editorCredentialMode() : "reference"}
+              onModeChange={(mode) => {
+                editorCredentialMode.set(mode);
+                editorCredentialError.set(null);
+                if (mode === "reference") editorDirectCredential.set("");
+              }}
+              kind={editorCredentialKind()}
+              onKindChange={editorCredentialKind.set}
+              reference={editorCredential()}
+              onReferenceChange={(value) => {
+                editorCredential.set(value);
+                editorCredentialError.set(null);
+              }}
+              keyValue={editorDirectCredential()}
+              onKeyValueChange={(value) => {
+                editorDirectCredential.set(value);
+                editorCredentialError.set(null);
+              }}
+              preview={editorCredentialPreview()}
+              keySaving={store.credentialSaving() === editorId().trim()}
+              onSaveKey={() => void saveDirectCredential()}
+              secretStorageAvailable={store.secretsAvailable()}
+              secretStorageReason={store.secretsReason()}
+              envSuggestions={editorEnvSuggestions()}
+              secretSuggestions={editorSecretSuggestions()}
+              invalid={!!editorCredentialError()}
+              error={editorCredentialError()}
+              disabled={store.settingsSaving()}
+              testID="provider-config-credential"
+            />
+          </If>
           <View style={{ gap: space.sm }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" }}>
               <Label label="模型列表" />
@@ -2184,6 +2362,1950 @@ function ProviderConfigDialog() {
         onCancel={() => confirmDeleteProvider.set(false)}
       />
     </>
+  );
+}
+
+// ---- the add-provider sheet's actions -------------------------------------
+
+const uniqueModelIds = (values: readonly string[]): string[] => {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const value of values) {
+    const modelId = value.trim();
+    if (!modelId || seen.has(modelId)) continue;
+    seen.add(modelId);
+    out.push(modelId);
+  }
+  return out;
+};
+
+const providerAddPreset = (): ProviderPreset | null => presetById(providerAddPresetId()) ?? null;
+
+const providerAddRegion = (): ProviderPresetRegion | null => {
+  const preset = providerAddPreset();
+  return preset ? regionOf(preset, providerAddRegionId()) : null;
+};
+
+const providerAddPresetModelIds = (): string[] => {
+  const preset = providerAddPreset();
+  const region = providerAddRegion();
+  return preset && region ? presetModelsOf(preset, region) : [];
+};
+
+/** The model a draft may declare: the seed field, else the first picked or
+ * recommended id. The server's probe needs a complete provider (modelIds
+ * non-empty), so one is required before the first probe. */
+const providerAddSeed = (): string =>
+  providerAddSeedModel().trim() || providerAddModelIds().find((modelId) => modelId.trim() !== "") || providerAddPresetModelIds()[0] || "";
+
+const providerAddKeysUrl = (): string | undefined => {
+  const preset = providerAddPreset();
+  return preset ? presetKeysUrl(preset, providerAddRegion() ?? undefined) : undefined;
+};
+
+const providerAddWebsite = (): string | undefined => {
+  const preset = providerAddPreset();
+  return preset ? presetWebsite(preset, providerAddRegion() ?? undefined) : undefined;
+};
+
+const providerAddLoading = (): boolean => !store.settings() && !store.settingsError();
+const providerAddUnavailable = (): boolean => !store.settings() || !!store.settingsError();
+const providerAddDenied = (): boolean => {
+  const error = store.settingsError() ?? "";
+  return /403|forbidden|permission|not allowed|denied/i.test(error);
+};
+const providerAddActiveCredentialMode = () => (store.secretsAvailable() ? providerAddCredentialMode() : "reference");
+/** Everything that must settle before the flow may close: a probe/save or a
+ * direct key write. The cancel/close controls use this, not `providerAddBusy`
+ * alone (the key write is a separate request). */
+const providerAddFlowBusy = (): boolean => providerAddBusy() || providerAddKeySaving();
+
+/** Does this document name `secret:<name>` anywhere? A document is data, so
+ * every string shaped like the reference counts (the server's resolver walks
+ * it the same way). Cleanup keeps a secret another row still references. */
+const documentUsesSecret = (document: Record<string, unknown> | null | undefined, name: string): boolean => {
+  const reference = `secret:${name}`;
+  const walk = (value: unknown): boolean => {
+    if (typeof value === "string") return value === reference;
+    if (Array.isArray(value)) return value.some((item) => walk(item));
+    if (value && typeof value === "object") {
+      return Object.values(value as Record<string, unknown>).some((item) => walk(item));
+    }
+    return false;
+  };
+  return walk(document);
+};
+
+/** Canonical JSON (object keys sorted, arrays kept in order) so two reads of
+ * the same provider row compare equal regardless of serializer key order. */
+const canonicalJSONValue = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map((item) => canonicalJSONValue(item));
+  if (value && typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    return Object.fromEntries(
+      Object.keys(record)
+        .sort()
+        .map((key) => [key, canonicalJSONValue(record[key])]),
+    );
+  }
+  return value;
+};
+
+/** A provider row's exact content fingerprint; empty when the row is absent. */
+const providerRowFingerprint = (row: Record<string, unknown> | null): string =>
+  row ? JSON.stringify(canonicalJSONValue(row)) : "";
+
+/** One provider row from a document, or null when the id is not declared. */
+const documentProviderRow = (
+  document: Record<string, unknown> | null | undefined,
+  providerId: string,
+): Record<string, unknown> | null => {
+  const rows = document && Array.isArray(document.providers) ? document.providers : [];
+  const found = rows.find((raw) => asRecord(raw).id === providerId);
+  return found && typeof found === "object" && !Array.isArray(found)
+    ? (found as Record<string, unknown>)
+    : null;
+};
+
+/** The pending cleanup's target is still exactly the draft it recorded: the
+ * document revision has not moved and the row's content is unchanged. */
+const providerAddCleanupTargetUnchanged = (
+  pending: ProviderAddCleanupPending,
+  document: Record<string, unknown>,
+): boolean => {
+  const revision = store.settings()?.revision ?? null;
+  if (pending.revision !== null && revision !== pending.revision) return false;
+  if (pending.fingerprint !== "") {
+    const row = pending.draftId ? documentProviderRow(document, pending.draftId) : null;
+    if (providerRowFingerprint(row) !== pending.fingerprint) return false;
+  }
+  return true;
+};
+
+const trackProviderAddSecret = (name: string) => {
+  const current = providerAddCreatedSecrets();
+  if (!current.includes(name)) providerAddCreatedSecrets.set([...current, name]);
+};
+
+/** The provider already declaring this endpoint, excluding the current draft
+ * (the provider being edited by this flow). */
+const providerAddEndpointConflict = () =>
+  endpointConflict(draftProviders(), providerAddBaseUrl(), providerAddDraftId() || undefined);
+
+const providerAddIdConflict = (): DraftProvider | null => {
+  const id = providerAddId().trim();
+  if (!id) return null;
+  return draftProviders().find((row) => row.id === id && row.id !== providerAddDraftId()) ?? null;
+};
+
+const providerAddTitle = (): string => {
+  switch (providerAddStep()) {
+    case "browse":
+      return "添加 Provider";
+    case "endpoint":
+      return providerAddPreset() ? `添加 ${providerAddPreset()?.name ?? ""}` : "自定义 Provider";
+    case "credential":
+      return "填写凭据";
+    case "discover":
+      return "连接与模型";
+    case "models":
+      return "选择模型";
+    case "import":
+      return "导入 Provider";
+    case "success":
+      return providerAddSaved()?.kind === "import" ? "导入完成" : "已添加 Provider";
+  }
+};
+
+const providerAddDescription = (): string => {
+  switch (providerAddStep()) {
+    case "browse":
+      return "先选一个服务，或从自定义/导入开始；选中后再填凭据。";
+    case "endpoint":
+      return "确认这项服务的协议与地址；有多个区域时先选区域。";
+    case "credential":
+      return "服务密钥只写不读；也可以引用已有的环境变量或密钥。";
+    case "discover":
+      return "连接测试前会保存一份临时草稿；成功后用勾选的模型替换它。";
+    case "models":
+      return "勾选要启用的模型；至少一个。";
+    case "import":
+      return "粘贴 provider JSON；本期只导入 providers 数组。";
+    case "success":
+      return "已保存并生效；可以继续添加或打开配置。";
+  }
+};
+
+const resetProviderAdd = () => {
+  providerAddStep.set("browse");
+  providerAddMode.set("preset");
+  providerAddQuery.set("");
+  providerAddPresetId.set("");
+  providerAddRegionId.set("");
+  providerAddApiType.set("openai-chat-completions");
+  providerAddBaseUrl.set("");
+  providerAddId.set("");
+  providerAddName.set("");
+  providerAddCredentialMode.set(store.secretsAvailable() ? "service-key" : "reference");
+  providerAddCredentialKind.set("env");
+  providerAddCredential.set("");
+  providerAddDirectCredential.set("");
+  providerAddCredentialPreview.set(null);
+  providerAddNoKey.set(false);
+  providerAddModelIds.set([]);
+  providerAddManualModels.set([]);
+  providerAddSeedModel.set("");
+  providerAddModelInput.set("");
+  providerAddModelQuery.set("");
+  providerAddIdError.set(null);
+  providerAddBaseUrlError.set(null);
+  providerAddCredentialError.set(null);
+  providerAddError.set(null);
+  providerAddAllowSameEndpoint.set(false);
+  providerAddDraftId.set("");
+  providerAddCreatedSecrets.set([]);
+  providerAddBusy.set(false);
+  providerAddKeySaving.set(false);
+  providerAddProbeFailed.set(false);
+  providerAddImportText.set("");
+  providerAddImportRows.set([]);
+  providerAddImportErrors.set([]);
+  providerAddSaved.set(null);
+  providerAddExtra.set({});
+  providerAddCopyName.set(null);
+};
+
+const startProviderAddPreset = (preset: ProviderPreset) => {
+  const region = defaultRegionOf(preset);
+  const id = uniqueProviderId(preset.id, draftProviders().map((provider) => provider.id));
+  const models = presetModelsOf(preset, region);
+  providerAddMode.set("preset");
+  providerAddPresetId.set(preset.id);
+  providerAddRegionId.set(region.id);
+  providerAddApiType.set(region.apiType);
+  providerAddBaseUrl.set(region.baseUrl);
+  providerAddId.set(id);
+  providerAddName.set(preset.name);
+  providerAddNoKey.set(preset.noKey === true);
+  providerAddCredential.set("");
+  providerAddDirectCredential.set("");
+  providerAddCredentialPreview.set(null);
+  providerAddCredentialMode.set(store.secretsAvailable() ? "service-key" : "reference");
+  providerAddCredentialKind.set("env");
+  providerAddModelIds.set(models);
+  providerAddManualModels.set([]);
+  providerAddSeedModel.set(models[0] ?? "");
+  providerAddModelInput.set("");
+  providerAddModelQuery.set("");
+  providerAddIdError.set(null);
+  providerAddBaseUrlError.set(null);
+  providerAddCredentialError.set(null);
+  providerAddError.set(null);
+  providerAddAllowSameEndpoint.set(false);
+  providerAddProbeFailed.set(false);
+  providerAddSaved.set(null);
+  providerAddExtra.set({});
+  providerAddCopyName.set(null);
+  providerAddStep.set("endpoint");
+};
+
+const startProviderAddCustom = () => {
+  const draftId = providerAddDraftId();
+  const secrets = providerAddCreatedSecrets();
+  resetProviderAdd();
+  providerAddDraftId.set(draftId);
+  providerAddCreatedSecrets.set(secrets);
+  providerAddMode.set("custom");
+  providerAddStep.set("endpoint");
+};
+
+const startProviderAddImport = () => {
+  const draftId = providerAddDraftId();
+  const secrets = providerAddCreatedSecrets();
+  resetProviderAdd();
+  providerAddDraftId.set(draftId);
+  providerAddCreatedSecrets.set(secrets);
+  providerAddMode.set("import");
+  providerAddStep.set("import");
+};
+
+const rawProviderRecord = (providerId: string): Record<string, unknown> | null => {
+  const document = draftDocument();
+  const rows = document && Array.isArray(document.providers) ? document.providers : [];
+  const found = rows.find((raw) => asRecord(raw).id === providerId);
+  return found ? (JSON.parse(JSON.stringify(found)) as Record<string, unknown>) : null;
+};
+
+const startProviderAddCopy = (providerId: string) => {
+  const provider = draftProviders().find((row) => row.id === providerId);
+  if (!provider) {
+    providerAddMode.set("custom");
+    providerAddStep.set("endpoint");
+    providerAddError.set("找不到要复制的 Provider；已改为自定义添加。");
+    return;
+  }
+  const raw = rawProviderRecord(providerId);
+  const access = asRecord(raw?.access);
+  const noKey = access.type === "none";
+  providerAddMode.set("copy");
+  providerAddExtra.set(raw ?? {});
+  providerAddCopyName.set(providerNameOf(provider));
+  providerAddBaseUrl.set(provider.baseUrl);
+  providerAddApiType.set(provider.apiType as PresetApiType);
+  providerAddId.set(uniqueProviderId(provider.id, draftProviders().map((row) => row.id), "copy"));
+  providerAddName.set(`${providerNameOf(provider)} 副本`);
+  providerAddNoKey.set(noKey);
+  providerAddCredential.set(noKey ? "" : provider.credential);
+  providerAddCredentialMode.set("reference");
+  providerAddCredentialKind.set(provider.credential.startsWith("secret:") ? "secret" : "env");
+  providerAddCredentialPreview.set(store.providerCredentialPreview(provider.id) ?? null);
+  providerAddModelIds.set([...provider.modelIds]);
+  providerAddSeedModel.set(provider.modelIds[0] ?? "");
+  // A copy is intentionally the same address; acknowledge it up front.
+  providerAddAllowSameEndpoint.set(true);
+  providerAddStep.set("endpoint");
+};
+
+const openAddProvider = (mode: ProviderAddMode, providerId?: string) => {
+  providerAddFlowToken += 1;
+  resetProviderAdd();
+  providerAddOpen.set(true);
+  void store.loadSecrets();
+  if (mode === "preset") {
+    providerAddMode.set("preset");
+    providerAddStep.set("browse");
+    return;
+  }
+  if (mode === "import") {
+    providerAddMode.set("import");
+    providerAddStep.set("import");
+    return;
+  }
+  if (mode === "copy" && providerId) {
+    startProviderAddCopy(providerId);
+    return;
+  }
+  providerAddMode.set("custom");
+  providerAddStep.set("endpoint");
+};
+
+const chooseProviderAddPreset = (preset: ProviderPreset) => {
+  // The flow's own probe draft is not an "already added" provider: treating it
+  // as one would close the sheet and asynchronously delete the very row the
+  // editor is about to open.
+  const draftId = providerAddDraftId();
+  const existing = draftProviders().some((provider) => provider.id === preset.id && provider.id !== draftId);
+  if (existing) {
+    closeProviderAdd();
+    openProviderEditor(preset.id);
+    return;
+  }
+  startProviderAddPreset(preset);
+};
+
+const chooseProviderAddRegion = (region: ProviderPresetRegion) => {
+  providerAddRegionId.set(region.id);
+  providerAddApiType.set(region.apiType);
+  providerAddBaseUrl.set(region.baseUrl);
+  providerAddBaseUrlError.set(null);
+  providerAddAllowSameEndpoint.set(false);
+};
+
+const validateProviderAddId = (): boolean => {
+  const id = providerAddId().trim();
+  if (!id) {
+    providerAddIdError.set("给这个 Provider 一个 id，例如 local-gateway。");
+    return false;
+  }
+  if (!isProviderIdValid(id)) {
+    providerAddIdError.set("id 只能包含字母、数字、点、下划线和连字符，且以字母或数字开头。");
+    return false;
+  }
+  const conflict = providerAddIdConflict();
+  if (conflict) {
+    providerAddIdError.set(`这个 id 已被 ${providerNameOf(conflict)} 使用。`);
+    return false;
+  }
+  providerAddIdError.set(null);
+  return true;
+};
+
+const validateProviderAddEndpoint = (): boolean => {
+  const baseUrl = providerAddBaseUrl().trim();
+  if (!baseUrl) {
+    providerAddBaseUrlError.set("服务地址不能为空，例如 https://api.example.com/v1。");
+    return false;
+  }
+  if (!/^https?:\/\/[^\s]+$/i.test(baseUrl)) {
+    providerAddBaseUrlError.set("服务地址必须以 http:// 或 https:// 开头。");
+    return false;
+  }
+  const conflict = providerAddEndpointConflict();
+  if (conflict && !providerAddAllowSameEndpoint()) {
+    providerAddBaseUrlError.set(`这个地址已被 ${conflict.name} 使用；改地址，或确认要共用同一地址。`);
+    return false;
+  }
+  providerAddBaseUrlError.set(null);
+  return true;
+};
+
+const validateProviderAddCredential = (): boolean => {
+  if (providerAddNoKey()) {
+    providerAddCredentialError.set(null);
+    return true;
+  }
+  if (providerAddActiveCredentialMode() === "reference") {
+    const referenceError = credentialReferenceError(providerAddCredential());
+    if (referenceError) {
+      providerAddCredentialError.set(referenceError);
+      return false;
+    }
+    providerAddCredentialError.set(null);
+    return true;
+  }
+  if (!providerAddDirectCredential().trim() && !providerAddCredentialPreview() && !providerAddCredential().startsWith("secret:")) {
+    providerAddCredentialError.set("请粘贴服务密钥，或切换到「凭据引用」。");
+    return false;
+  }
+  providerAddCredentialError.set(null);
+  return true;
+};
+
+const saveProviderAddKeyNow = async () => {
+  if (providerAddKeySaving()) return;
+  const id = providerAddId().trim();
+  const value = providerAddDirectCredential();
+  if (!id) {
+    providerAddIdError.set("先填写 Provider ID。");
+    return;
+  }
+  if (!isProviderIdValid(id)) {
+    providerAddIdError.set("id 只能包含字母、数字、点、下划线和连字符，且以字母或数字开头。");
+    return;
+  }
+  if (!value.trim()) return;
+  if (!store.secretsAvailable()) {
+    providerAddCredentialError.set("服务端尚未启用密钥存储；请切换到「凭据引用」。");
+    return;
+  }
+  providerAddKeySaving.set(true);
+  const token = providerAddFlowToken;
+  try {
+    // The list `openAddProvider` starts is fire-and-forget. A write must decide
+    // created vs overwritten from a list read that completed before it, or an
+    // overwrite of an existing tenant secret would look like a creation and a
+    // cancel would delete it.
+    const listed = await store.loadSecrets();
+    if (!listed) {
+      providerAddCredentialError.set(
+        `无法读取现有密钥列表：${store.secretsError() ?? "未知原因"}；请重试。`,
+      );
+      return;
+    }
+    const existed = store.secrets().some(
+      (secret) => secret.name === providerCredentialSecretName(id),
+    );
+    const saved = await store.saveProviderCredential(id, value);
+    if (!saved) {
+      providerAddCredentialError.set(`服务密钥没有保存：${store.credentialError()?.message ?? "未知原因"}`);
+      return;
+    }
+    // A flow that closed (or whose id changed) while the write was in flight
+    // must not adopt its result: a secret this request created belongs to no
+    // saved provider and is removed again.
+    if (token !== providerAddFlowToken || !providerAddOpen() || providerAddId().trim() !== id) {
+      if (!existed) {
+        const deleted = await store.deleteSecret(saved.secretName);
+        if (!deleted) {
+          store.flash({
+            tone: "warn",
+            text: `临时密钥 ${saved.secretName} 没有删除；请到「密钥」清理。`,
+          });
+        }
+      }
+      if (token === providerAddFlowToken && providerAddOpen()) {
+        providerAddCredentialError.set("Provider ID 在保存期间改变；请重新保存密钥。");
+      }
+      return;
+    }
+    if (!existed) trackProviderAddSecret(saved.secretName);
+    providerAddCredentialMode.set("service-key");
+    providerAddCredentialPreview.set(saved.preview);
+    providerAddDirectCredential.set("");
+    providerAddCredential.set(saved.secretRef);
+    providerAddCredentialError.set(null);
+  } finally {
+    providerAddKeySaving.set(false);
+  }
+};
+
+const continueProviderAddFromEndpoint = () => {
+  providerAddError.set(null);
+  if (!validateProviderAddEndpoint()) return;
+  providerAddStep.set("credential");
+};
+
+const continueProviderAddFromCredential = () => {
+  providerAddError.set(null);
+  if (!validateProviderAddId() || !validateProviderAddEndpoint() || !validateProviderAddCredential()) return;
+  providerAddStep.set("discover");
+};
+
+/** The provider record this flow writes. Copied unknown keys are preserved;
+ * every known field is rebuilt from the form. */
+const providerAddProviderRecord = (models: string[]): Record<string, unknown> => {
+  const provider: Record<string, unknown> = { ...providerAddExtra() };
+  const id = providerAddId().trim();
+  provider.id = id;
+  if (providerAddName().trim()) provider.name = providerAddName().trim();
+  else delete provider.name;
+  const api = asRecord(provider.api);
+  provider.api = { ...api, type: providerAddApiType(), baseUrl: providerAddBaseUrl().trim() };
+  const access = { ...asRecord(provider.access) };
+  if (providerAddNoKey()) {
+    access.type = "none";
+    delete access.env;
+    delete access.ref;
+  } else {
+    access.type = "api-key";
+    if (providerAddActiveCredentialMode() === "reference") {
+      applyCredential(access, providerAddCredential());
+    } else {
+      const savedRef = providerAddCredential().trim();
+      access.ref = savedRef.startsWith("secret:") ? savedRef : `secret:${providerCredentialSecretName(id)}`;
+      delete access.env;
+    }
+  }
+  provider.access = access;
+  provider.modelIds = [...models];
+  if (provider.visibility === undefined) provider.visibility = "visible";
+  return provider;
+};
+
+/** Write one provider row into the document. `replaceDraft` removes the row
+ * this flow wrote earlier if the id changed; `selectModel` (the final save)
+ * makes the first model the tenant default only when no valid selection
+ * exists. */
+const writeProviderAddDocument = async (
+  provider: Record<string, unknown>,
+  options: { replaceDraft: boolean; selectModel: string[] },
+): Promise<boolean> => {
+  const candidate = currentDocument();
+  if (!candidate.document) {
+    providerAddError.set(candidate.error ?? "配置不是合法的 JSON，先到「高级」修复原始文档。");
+    return false;
+  }
+  const document = candidate.document;
+  const rows = Array.isArray(document.providers) ? [...document.providers] : [];
+  const id = String(provider.id);
+  const draftId = providerAddDraftId();
+  let next = rows;
+  if (options.replaceDraft && draftId && draftId !== id) {
+    next = next.filter((raw) => asRecord(raw).id !== draftId);
+  }
+  const index = next.findIndex((raw) => asRecord(raw).id === id);
+  if (index >= 0) next[index] = provider;
+  else next.push(provider);
+  document.providers = next;
+  const selection = asRecord(document.selection);
+  if (options.selectModel.length > 0) {
+    const valid =
+      typeof selection.modelId === "string" &&
+      selection.modelId.length > 0 &&
+      next.some((raw) => {
+        const row = asRecord(raw);
+        return (
+          row.id === selection.providerId &&
+          Array.isArray(row.modelIds) &&
+          row.modelIds.map(String).includes(String(selection.modelId))
+        );
+      });
+    if (!valid) document.selection = { providerId: id, modelId: options.selectModel[0] };
+  } else if (options.replaceDraft && draftId && draftId !== id && selection.providerId === draftId) {
+    delete document.selection;
+  }
+  const ok = await saveCandidate(document);
+  if (!ok) {
+    const issue = store.settingsIssues()[0];
+    providerAddError.set(
+      saveFailure() ??
+        (issue ? `${issue.field ? `${issue.field}：` : ""}${issue.message}` : "保存没有生效：服务端没有确认。"),
+    );
+  }
+  return ok;
+};
+
+const runProviderAddProbe = async () => {
+  if (providerAddFlowBusy()) return;
+  // Reserve the action synchronously: a second press in the same frame must
+  // not run a second draft write/key save before the button re-renders.
+  providerAddBusy.set(true);
+  try {
+    providerAddError.set(null);
+    providerAddProbeFailed.set(false);
+    const valid = validateProviderAddId() && validateProviderAddEndpoint() && validateProviderAddCredential();
+    if (!valid) {
+      providerAddError.set(
+        providerAddIdError() ?? providerAddBaseUrlError() ?? providerAddCredentialError() ?? "先修正表单里的错误。",
+      );
+      return;
+    }
+    const seed = providerAddSeed();
+    if (!seed) {
+      providerAddError.set("先填写一个模型 ID：连接测试前 Provider 至少要声明一个模型。");
+      return;
+    }
+    if (!providerAddNoKey() && providerAddActiveCredentialMode() === "service-key" && providerAddDirectCredential().trim()) {
+      await saveProviderAddKeyNow();
+      if (providerAddCredentialError()) return;
+    }
+    const id = providerAddId().trim();
+    const ok = await writeProviderAddDocument(providerAddProviderRecord([seed]), {
+      replaceDraft: true,
+      selectModel: [],
+    });
+    if (!ok) return;
+    providerAddDraftId.set(id);
+    const probe = await store.probeProvider(id);
+    if (!probe) {
+      providerAddProbeFailed.set(true);
+      providerAddError.set(store.probeError()?.message ?? "探测没有返回结果。");
+      return;
+    }
+    if (!probe.ok) {
+      providerAddProbeFailed.set(true);
+      providerAddError.set(
+        probe.error?.trim()
+          ? `探测未通过（${probeStatusLabel(probe.status)}）：${probe.error}`
+          : `探测未通过（${probeStatusLabel(probe.status)}）。`,
+      );
+      return;
+    }
+    const live = probe.models ?? [];
+    const liveSet = new Set(live);
+    const picked = providerAddModelIds().filter((modelId) => liveSet.has(modelId));
+    const recommended = providerAddPresetModelIds().filter((modelId) => liveSet.has(modelId));
+    providerAddModelIds.set(picked.length > 0 ? picked : recommended);
+    providerAddProbeFailed.set(false);
+    providerAddError.set(null);
+    providerAddStep.set("models");
+  } finally {
+    providerAddBusy.set(false);
+  }
+};
+
+const providerAddAvailableModels = (): string[] => {
+  const probe = store.providerProbes()[providerAddDraftId()];
+  return uniqueModelIds([
+    ...(probe?.models ?? []),
+    ...providerAddManualModels(),
+    ...(providerAddProbeFailed() ? providerAddPresetModelIds() : []),
+  ]);
+};
+
+const toggleProviderAddModel = (modelId: string, checked: boolean) => {
+  const current = providerAddModelIds();
+  providerAddModelIds.set(
+    checked ? uniqueModelIds([...current, modelId]) : current.filter((value) => value !== modelId),
+  );
+};
+
+const addProviderAddManualModel = () => {
+  const modelId = providerAddModelInput().trim();
+  if (!modelId) return;
+  if (!providerAddManualModels().includes(modelId)) {
+    providerAddManualModels.set([...providerAddManualModels(), modelId]);
+  }
+  if (!providerAddModelIds().includes(modelId)) {
+    providerAddModelIds.set([...providerAddModelIds(), modelId]);
+  }
+  providerAddModelInput.set("");
+};
+
+const enterProviderAddManualModels = () => {
+  const seed = providerAddSeed();
+  const manual = uniqueModelIds([...providerAddManualModels(), ...providerAddPresetModelIds(), seed]);
+  providerAddManualModels.set(manual);
+  if (providerAddModelIds().length === 0) {
+    providerAddModelIds.set(seed ? [seed] : []);
+  }
+  providerAddError.set(null);
+  providerAddStep.set("models");
+};
+
+const finishProviderAdd = async () => {
+  if (providerAddFlowBusy()) return;
+  providerAddBusy.set(true);
+  try {
+    providerAddError.set(null);
+    const valid = validateProviderAddId() && validateProviderAddEndpoint() && validateProviderAddCredential();
+    if (!valid) {
+      providerAddError.set(
+        providerAddIdError() ?? providerAddBaseUrlError() ?? providerAddCredentialError() ?? "先修正表单里的错误。",
+      );
+      return;
+    }
+    const models = uniqueModelIds(providerAddModelIds());
+    if (models.length === 0) {
+      providerAddError.set("至少选择一个模型；也可以手动添加一个模型 ID。");
+      return;
+    }
+    if (!providerAddNoKey() && providerAddActiveCredentialMode() === "service-key" && providerAddDirectCredential().trim()) {
+      await saveProviderAddKeyNow();
+      if (providerAddCredentialError()) return;
+    }
+    const id = providerAddId().trim();
+    const record = providerAddProviderRecord(models);
+    const ok = await writeProviderAddDocument(record, {
+      replaceDraft: true,
+      selectModel: models,
+    });
+    if (!ok) return;
+    // Every secret this flow created is kept only when the SAVED document names
+    // exactly `secret:<name>`; a secret minted for an earlier candidate id is
+    // removed with the draft it belonged to. Exact references — never a
+    // substring (`provider_foo` must not match `secret:provider_foo2`).
+    const savedDocument = store.settings()?.document ?? record;
+    for (const secretName of providerAddCreatedSecrets()) {
+      if (documentUsesSecret(savedDocument, secretName)) continue;
+      const deleted = await store.deleteSecret(secretName);
+      if (!deleted) {
+        store.flash({ tone: "warn", text: `Provider 已保存，但临时密钥 ${secretName} 没有删除；请到「密钥」清理。` });
+      }
+    }
+    providerAddDraftId.set("");
+    providerAddCreatedSecrets.set([]);
+    providerAddSaved.set({
+      kind: "provider",
+      ids: [id],
+      name: providerAddName().trim() || displayNameOf(id),
+      endpoint: providerAddBaseUrl().trim(),
+      modelCount: models.length,
+    });
+    providerAddStep.set("success");
+    store.flash({ tone: "success", text: `已添加 Provider ${providerAddName().trim() || displayNameOf(id)}` });
+  } finally {
+    providerAddBusy.set(false);
+  }
+};
+
+const cleanupProviderAddDraft = async (
+  draftId: string,
+  secretNames: string[],
+): Promise<{ ok: boolean; reason: string; draftRemoved: boolean }> => {
+  let savedDocument: Record<string, unknown> | null = null;
+  let draftRemoved = !draftId;
+  if (draftId) {
+    const candidate = currentDocument();
+    if (!candidate.document) {
+      // Keep the secret: the draft row is still there and may reference it.
+      return { ok: false, reason: candidate.error ?? "配置不可读，草稿 Provider 未删除", draftRemoved: false };
+    }
+    const document = candidate.document;
+    const rows = Array.isArray(document.providers) ? document.providers : [];
+    const next = rows.filter((raw) => asRecord(raw).id !== draftId);
+    if (next.length !== rows.length) {
+      document.providers = next;
+      const selection = asRecord(document.selection);
+      if (selection.providerId === draftId) delete document.selection;
+      if (!(await saveCandidate(document))) {
+        // The draft row is still in the document and references
+        // secret:provider_<draftId>: deleting the secret now would leave
+        // exactly the "card remains, key gone" half-state this flow exists to
+        // avoid. Keep it and let the reader retry.
+        return { ok: false, reason: "删除草稿 Provider 失败（服务端未确认）", draftRemoved: false };
+      }
+    }
+    // The row was removed by this save, or was already absent: either way the
+    // target row no longer exists, so secret cleanup may proceed.
+    draftRemoved = true;
+    savedDocument = store.settings()?.document ?? document;
+  } else {
+    savedDocument = currentDocument().document ?? store.settings()?.document ?? null;
+  }
+  if (secretNames.length === 0) return { ok: true, reason: "", draftRemoved };
+  if (!savedDocument) {
+    return { ok: false, reason: "配置不可读，无法确认临时密钥的引用；密钥已保留", draftRemoved };
+  }
+  let ok = true;
+  let reason = "";
+  for (const secretName of secretNames) {
+    // A secret another row references (including a provider saved by this
+    // flow) is not this cleanup's to delete.
+    if (documentUsesSecret(savedDocument, secretName)) continue;
+    const deleted = await store.deleteSecret(secretName);
+    if (!deleted) {
+      // A retry after a partial cleanup can find the secret already gone; the
+      // server's 404 is the desired end state, not a failure.
+      const message = store.secretsActionError() ?? "";
+      if (!/not found|404|不存在/i.test(message)) {
+        ok = false;
+        reason = `${reason ? `${reason}；` : ""}删除临时密钥 ${secretName} 失败`;
+      }
+    }
+  }
+  return { ok, reason, draftRemoved };
+};
+
+const closeProviderAdd = (skipCleanup = false) => {
+  if (providerAddFlowBusy()) return;
+  providerAddFlowToken += 1;
+  const draftId = providerAddDraftId();
+  const secrets = [...providerAddCreatedSecrets()];
+  // Capture the target as it is before cleanup: a retry may only delete this
+  // exact row while the document has not changed. Without this, a draft the
+  // reader saved as a formal Provider would be deleted by the retry.
+  const before = currentDocument();
+  const draftRow = draftId && before.document ? documentProviderRow(before.document, draftId) : null;
+  const revision = store.settings()?.revision ?? null;
+  const fingerprint = providerRowFingerprint(draftRow);
+  providerAddOpen.set(false);
+  if (!skipCleanup && (draftId || secrets.length > 0)) {
+    void cleanupProviderAddDraft(draftId, secrets).then((result) => {
+      if (result.ok) return;
+      const current = currentDocument().document ?? store.settings()?.document ?? null;
+      const currentFingerprint =
+        draftId && current
+          ? providerRowFingerprint(documentProviderRow(current, draftId))
+          : "";
+      if (!result.draftRemoved && fingerprint !== "" && currentFingerprint !== fingerprint) {
+        // The target was saved or edited while the cleanup was in flight: it
+        // is not an abandoned draft anymore. Stop without deleting anything.
+        providerAddCleanup.set(null);
+        store.flash({
+          tone: "warn",
+          text: "临时草稿已被修改或保存为正式 Provider，已停止清理，未删除任何内容。",
+        });
+        return;
+      }
+      providerAddCleanup.set({
+        draftId,
+        secrets,
+        reason: result.reason,
+        // A failed draft delete is verified against the pre-cleanup state; a
+        // successful row removal already advanced the revision, so the retry
+        // starts from the current one (and only has secrets left to clean).
+        revision: result.draftRemoved ? (store.settings()?.revision ?? null) : revision,
+        fingerprint: result.draftRemoved ? "" : fingerprint,
+      });
+      store.flash({
+        tone: "warn",
+        text: `草稿没有完全清理：${result.reason}。临时密钥已保留；可在 Provider 列表点「重试清理」。`,
+      });
+    });
+  }
+  resetProviderAdd();
+};
+
+const retryProviderAddCleanup = async () => {
+  const pending = providerAddCleanup();
+  if (!pending || providerAddCleanupBusy() || providerAddFlowBusy() || store.settingsSaving()) return;
+  providerAddCleanupBusy.set(true);
+  try {
+    const candidate = currentDocument();
+    if (!candidate.document) {
+      providerAddCleanup.set({ ...pending, reason: candidate.error ?? "配置不可读" });
+      store.flash({ tone: "warn", text: `仍无法读取配置：${candidate.error ?? "未知原因"}。` });
+      return;
+    }
+    // The row may have become a formal Provider (or been edited) since the
+    // cleanup failed. Only an unchanged, exact draft is safe to delete.
+    if (pending.draftId && !providerAddCleanupTargetUnchanged(pending, candidate.document)) {
+      providerAddCleanup.set(null);
+      store.flash({
+        tone: "warn",
+        text: "临时草稿已被修改或保存为正式 Provider，已停止清理，未删除任何内容；如仍需要，请到 Provider 列表手动处理。",
+      });
+      return;
+    }
+    const result = await cleanupProviderAddDraft(pending.draftId, pending.secrets);
+    if (result.ok) {
+      providerAddCleanup.set(null);
+      store.flash({ tone: "success", text: "遗留的草稿 Provider 与临时密钥已清理。" });
+    } else {
+      providerAddCleanup.set({
+        ...pending,
+        reason: result.reason,
+        revision: result.draftRemoved ? (store.settings()?.revision ?? null) : pending.revision,
+        fingerprint: result.draftRemoved ? "" : pending.fingerprint,
+      });
+      store.flash({ tone: "warn", text: `清理仍未完成：${result.reason}。` });
+    }
+  } finally {
+    providerAddCleanupBusy.set(false);
+  }
+};
+
+const addAnotherProvider = () => {
+  providerAddFlowToken += 1;
+  resetProviderAdd();
+  providerAddOpen.set(true);
+};
+
+const openProviderAddSavedConfig = () => {
+  const id = providerAddSaved()?.ids[0];
+  closeProviderAdd(true);
+  if (id) openProviderEditor(id);
+};
+
+const parseProviderAddImport = () => {
+  const result = parseProviderImport(providerAddImportText());
+  // This flow's own probe draft is replaced by the import, so it is not an
+  // "already exists" row; every other provider still blocks a duplicate id.
+  const draftId = providerAddDraftId();
+  const existing = new Set(
+    draftProviders()
+      .filter((provider) => provider.id !== draftId)
+      .map((provider) => provider.id),
+  );
+  const rows: ImportedProviderRow[] = [];
+  const errors = [...result.errors];
+  for (const row of result.rows) {
+    if (existing.has(row.id)) {
+      errors.push(`id「${row.id}」已经存在；导入不会覆盖已有 Provider。`);
+    } else {
+      rows.push(row);
+    }
+  }
+  providerAddImportRows.set(rows);
+  providerAddImportErrors.set(errors);
+  providerAddError.set(null);
+};
+
+const importProviderAdd = async () => {
+  if (providerAddFlowBusy()) return;
+  providerAddBusy.set(true);
+  try {
+    providerAddError.set(null);
+    const rows = providerAddImportRows();
+    const errors = providerAddImportErrors();
+    if (rows.length === 0) {
+      providerAddError.set("没有可导入的 Provider。");
+      return;
+    }
+    if (errors.length > 0) {
+      providerAddError.set("先修正导入内容里的错误。");
+      return;
+    }
+    const candidate = currentDocument();
+    if (!candidate.document) {
+      providerAddError.set(candidate.error ?? "配置不是合法的 JSON，先到「高级」修复原始文档。");
+      return;
+    }
+    const document = candidate.document;
+    const draftId = providerAddDraftId();
+    const draftSecrets = [...providerAddCreatedSecrets()];
+    const allRows = Array.isArray(document.providers) ? [...document.providers] : [];
+    // An import started after a probe replaces that temporary draft in the
+    // same write, so no half-added row survives the switch.
+    const existing = draftId ? allRows.filter((raw) => asRecord(raw).id !== draftId) : allRows;
+    const fresh = rows.filter((row) => !existing.some((raw) => asRecord(raw).id === row.id));
+    if (fresh.length !== rows.length) {
+      providerAddError.set("文档在导入期间发生了变化，请重新解析预览。");
+      return;
+    }
+    document.providers = [...existing, ...fresh.map((row) => JSON.parse(JSON.stringify(row.provider)) as Record<string, unknown>)];
+    const selection = asRecord(document.selection);
+    const valid =
+      typeof selection.modelId === "string" &&
+      selection.modelId.length > 0 &&
+      (document.providers as unknown[]).some((raw) => {
+        const row = asRecord(raw);
+        return (
+          row.id === selection.providerId &&
+          Array.isArray(row.modelIds) &&
+          row.modelIds.map(String).includes(String(selection.modelId))
+        );
+      });
+    if (!valid) {
+      const first = fresh.find((row) => row.modelIds.length > 0);
+      if (first) document.selection = { providerId: first.id, modelId: first.modelIds[0] };
+    }
+    if (!(await saveCandidate(document))) {
+      const issue = store.settingsIssues()[0];
+      providerAddError.set(
+        saveFailure() ??
+          (issue ? `${issue.field ? `${issue.field}：` : ""}${issue.message}` : "导入没有生效：服务端没有确认。"),
+      );
+      return;
+    }
+    // The draft row is gone (replaced in the same write); remove only the
+    // secrets this flow created that the SAVED document does not reference.
+    const savedDocument = store.settings()?.document ?? document;
+    for (const secretName of draftSecrets) {
+      if (documentUsesSecret(savedDocument, secretName)) continue;
+      const deleted = await store.deleteSecret(secretName);
+      if (!deleted) {
+        store.flash({ tone: "warn", text: `导入成功，但临时密钥 ${secretName} 没有删除；请到「密钥」清理。` });
+      }
+    }
+    providerAddDraftId.set("");
+    providerAddCreatedSecrets.set([]);
+    providerAddSaved.set({
+      kind: "import",
+      ids: fresh.map((row) => row.id),
+      modelCount: fresh.reduce((count, row) => count + row.modelIds.length, 0),
+    });
+    providerAddStep.set("success");
+    store.flash({ tone: "success", text: `已导入 ${fresh.length} 个 Provider` });
+  } finally {
+    providerAddBusy.set(false);
+  }
+};
+
+// ---- the add-provider sheet's UI ------------------------------------------
+
+function ProviderAddStepTrail() {
+  const index = (): number => {
+    switch (providerAddStep()) {
+      case "endpoint":
+        return 1;
+      case "credential":
+        return 2;
+      case "discover":
+        return 3;
+      case "models":
+        return 4;
+      default:
+        return 0;
+    }
+  };
+  const label = (): string => {
+    switch (providerAddStep()) {
+      case "endpoint":
+        return "区域与地址";
+      case "credential":
+        return "凭据";
+      case "discover":
+        return "连接测试";
+      case "models":
+        return "模型";
+      default:
+        return "";
+    }
+  };
+  return (
+    <If when={index() > 0}>
+      <Text testID="provider-add-step" style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+        {`第 ${index()} / 4 步 · ${label()}`}
+      </Text>
+    </If>
+  );
+}
+
+function ProviderAddPresetTile(props: { preset: () => ProviderPreset }) {
+  const added = () => {
+    const draftId = providerAddDraftId();
+    return draftProviders().some(
+      (provider) => provider.id === props.preset().id && provider.id !== draftId,
+    );
+  };
+  const region = () => props.preset().regions[0];
+  return (
+    <PressRow
+      testID={`provider-add-preset-${props.preset().id}`}
+      accessibilityLabel={
+        added() ? `打开已添加的 ${props.preset().name}` : `添加 ${props.preset().name}`
+      }
+      disabled={providerAddUnavailable()}
+      onPress={() => chooseProviderAddPreset(props.preset())}
+      style={{
+        flexGrow: 1,
+        flexBasis: 200,
+        minWidth: 0,
+        alignItems: "flex-start",
+        padding: space.md,
+        borderWidth: 1,
+        borderBottomWidth: 1,
+        borderColor: color.border,
+        borderRadius: radius.lg,
+        backgroundColor: color.card,
+        gap: space.sm,
+      }}
+    >
+      <Icon name={props.preset().icon} size={iconSize.md} tint={color.brand} />
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs, flexWrap: "wrap" }}>
+          <Text style={{ fontSize: typeScale.base, fontWeight: weight.semibold, color: color.foreground }}>
+            {props.preset().name}
+          </Text>
+          <If when={added()}>
+            <Badge variant="secondary" label="已添加" />
+          </If>
+        </View>
+        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 2 }}>
+          {props.preset().note}
+        </Text>
+        <Text style={{ fontFamily: font.mono, fontSize: typeScale["2xs"], color: color.mutedForeground }}>
+          {endpointHost(region().baseUrl)}
+        </Text>
+      </View>
+    </PressRow>
+  );
+}
+
+function ProviderAddBrowseStep() {
+  const results = () => searchPresets(providerAddQuery());
+  return (
+    <View style={{ gap: space.lg }}>
+      <InputGroup size="field">
+        <InputGroupAddon align="inline-start">
+          <Icon name="search" size={iconSize.sm} tint={color.mutedForeground} />
+        </InputGroupAddon>
+        <InputGroupInput
+          testID="provider-add-search"
+          accessibilityLabel="搜索 Provider 预设"
+          autoFocus
+          value={providerAddQuery()}
+          placeholder="搜索服务商、地址或模型…"
+          onChange={(value) => providerAddQuery.set(value)}
+        />
+      </InputGroup>
+      <View style={{ flexDirection: "row", gap: space.sm, flexWrap: "wrap" }}>
+        <Button
+          testID="provider-add-custom"
+          variant="outline"
+          size="sm"
+          icon="plus"
+          label="自定义 Provider"
+          accessibilityLabel="自定义 Provider"
+          onPress={startProviderAddCustom}
+          disabled={providerAddUnavailable()}
+          style={touchStyle()}
+        />
+        <Button
+          testID="provider-add-import"
+          variant="outline"
+          size="sm"
+          icon="download"
+          label="导入…"
+          accessibilityLabel="导入 Provider"
+          onPress={startProviderAddImport}
+          disabled={providerAddUnavailable()}
+          style={touchStyle()}
+        />
+      </View>
+      <If when={providerAddLoading()}>
+        <Skeleton lines={4} accessibilityLabel="正在读取模型配置" testID="provider-add-loading" />
+      </If>
+      <If when={!providerAddLoading() && !!store.settingsError()}>
+        <Notice tone="danger" accessibilityLabel="模型配置不可用" testID="provider-add-settings-error">
+          <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.danger }}>
+            {providerAddDenied() ? "没有权限读取模型配置" : "模型配置不可用"}
+          </Text>
+          <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>
+            {store.settingsError() ?? ""}
+          </Text>
+          <View style={{ flexDirection: "row", gap: space.sm, flexWrap: "wrap" }}>
+            <Button
+              variant="outline"
+              size="sm"
+              icon="refresh"
+              label="重试"
+              accessibilityLabel="重试读取模型配置"
+              onPress={() => void store.loadModelsPanel()}
+            />
+          </View>
+        </Notice>
+      </If>
+      <If
+        when={!providerAddLoading() && !store.settingsError() && results().length === 0}
+      >
+        <Empty accessibilityLabel="没有匹配的 Provider 预设">
+          <EmptyMedia icon="search" tone="brand" />
+          <EmptyTitle label={`没有找到「${providerAddQuery().trim()}」`} />
+          <EmptyDescription label="可以换一个词，或把它作为自定义 Provider 添加。" />
+          <EmptyContent>
+            <Button
+              variant="outline"
+              size="sm"
+              icon="plus"
+              label="自定义 Provider"
+              accessibilityLabel="自定义 Provider"
+              onPress={startProviderAddCustom}
+            />
+          </EmptyContent>
+        </Empty>
+      </If>
+      <If when={!providerAddLoading() && !store.settingsError() && results().length > 0}>
+        <Each of={PRESET_GROUPS} key={(group) => group.kind}>
+          {(group) => {
+            const rows = () => results().filter((preset) => preset.kind === group().kind);
+            return (
+              <If when={rows().length > 0}>
+                <View style={{ gap: space.sm }}>
+                  <View style={{ flexDirection: "row", alignItems: "baseline", gap: space.sm, flexWrap: "wrap" }}>
+                    <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>
+                      {group().title}
+                    </Text>
+                    <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+                      {group().hint}
+                    </Text>
+                  </View>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
+                    <Each of={rows()} key={(preset) => preset.id}>
+                      {(preset) => <ProviderAddPresetTile preset={preset} />}
+                    </Each>
+                  </View>
+                </View>
+              </If>
+            );
+          }}
+        </Each>
+      </If>
+    </View>
+  );
+}
+
+function ProviderAddEndpointStep() {
+  const preset = () => providerAddPreset();
+  const region = () => providerAddRegion();
+  const conflict = () => providerAddEndpointConflict();
+  return (
+    <View style={{ gap: space.lg }}>
+      <If when={!!preset()}>
+        <View style={{ flexDirection: "row", alignItems: "flex-start", gap: space.md }}>
+          <Icon name={preset()?.icon ?? "spark"} size={iconSize.lg} tint={color.brand} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={{ fontSize: typeScale.lg, fontWeight: weight.semibold, color: color.foreground }}>
+              {preset()?.name ?? ""}
+            </Text>
+            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{preset()?.note ?? ""}</Text>
+          </View>
+        </View>
+        <View style={{ flexDirection: "row", gap: space.sm, flexWrap: "wrap" }}>
+          <If when={!!providerAddWebsite()}>
+            <Button
+              variant="link"
+              size="sm"
+              icon="external"
+              label={`${endpointHost(providerAddWebsite() ?? "")} ↗`}
+              accessibilityLabel="打开服务商主页"
+              onPress={() => {
+                const url = providerAddWebsite();
+                if (url) void openUrl(url).catch(() => {});
+              }}
+              style={touchStyle()}
+            />
+          </If>
+          <If when={!!providerAddKeysUrl()}>
+            <Button
+              testID="provider-add-keys-url"
+              variant="link"
+              size="sm"
+              icon="key"
+              label="获取密钥 ↗"
+              accessibilityLabel="打开获取密钥页面"
+              onPress={() => {
+                const url = providerAddKeysUrl();
+                if (url) void openUrl(url).catch(() => {});
+              }}
+              style={touchStyle()}
+            />
+          </If>
+        </View>
+      </If>
+      <If when={providerAddMode() === "copy"}>
+        <Text testID="provider-add-copy-note" style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+          {`复制自 ${providerAddCopyName() ?? "已有 Provider"}；凭据只复制引用，不复制密钥值。`}
+        </Text>
+      </If>
+      <If when={(preset()?.regions.length ?? 0) > 1}>
+        <Field label="区域 / 端点" hint="同一个服务在不同区域的端点不同；密钥通常也按区域签发。">
+          <View style={{ flexDirection: "row", gap: space.sm, flexWrap: "wrap" }}>
+            <Each of={preset()?.regions ?? []} key={(item) => item.id}>
+              {(item) => (
+                <Button
+                  testID={`provider-add-region-${item().id}`}
+                  variant={item().id === region()?.id ? "default" : "outline"}
+                  size="sm"
+                  selected={item().id === region()?.id}
+                  label={item().name}
+                  accessibilityLabel={`选择区域 ${item().name}`}
+                  onPress={() => chooseProviderAddRegion(item())}
+                  style={touchStyle()}
+                />
+              )}
+            </Each>
+          </View>
+          <If when={!!region()?.note}>
+            <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{region()?.note ?? ""}</Text>
+          </If>
+        </Field>
+      </If>
+      <Field
+        label="接口协议"
+        hint={preset() ? "预设决定协议；要换协议请用「自定义 Provider」。" : "选择服务商支持的协议；不确定时用 OpenAI 兼容。"}
+      >
+        <If
+          when={!!preset()}
+          else={
+            <Select
+              testID="provider-add-protocol"
+              accessibilityLabel="接口协议"
+              size="field"
+              height={fieldHeightProp()}
+              items={API_PROTOCOLS}
+              value={providerAddApiType()}
+              placeholder="选择协议"
+              onChange={(value) => {
+                if (value) providerAddApiType.set(value as PresetApiType);
+              }}
+            />
+          }
+        >
+          <Text testID="provider-add-protocol" style={{ fontSize: typeScale.base, color: color.foreground }}>
+            {protocolLabel(providerAddApiType())}
+          </Text>
+        </If>
+      </Field>
+      <Field
+        label="服务地址"
+        required
+        error={providerAddBaseUrlError() ?? undefined}
+        hint="服务商的接口根地址，例如 https://api.example.com/v1。"
+      >
+        <Input
+          testID="provider-add-endpoint"
+          accessibilityLabel="服务地址"
+          value={providerAddBaseUrl()}
+          placeholder="https://…"
+          invalid={!!providerAddBaseUrlError()}
+          size="field"
+          height={fieldHeightProp()}
+          onChange={(value) => {
+            providerAddBaseUrl.set(value);
+            providerAddBaseUrlError.set(null);
+            providerAddAllowSameEndpoint.set(false);
+          }}
+        />
+      </Field>
+      <If when={!!conflict() && !providerAddAllowSameEndpoint()}>
+        <Notice tone="warning" accessibilityLabel="服务地址重复" testID="provider-add-endpoint-conflict">
+          <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.warning }}>
+            这个地址已被 {conflict()?.name ?? ""} 使用
+          </Text>
+          <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>
+            如果这是同一个服务的另一把密钥，可以确认共用地址；否则请改地址。
+          </Text>
+          <Checkbox
+            testID="provider-add-endpoint-ack"
+            checked={providerAddAllowSameEndpoint()}
+            onChange={(checked) => {
+              providerAddAllowSameEndpoint.set(checked);
+              providerAddBaseUrlError.set(null);
+            }}
+            label="仍然使用相同地址"
+            accessibilityLabel="确认仍然使用相同服务地址"
+          />
+        </Notice>
+      </If>
+      <If when={providerAddMode() === "copy" && !!conflict()}>
+        <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+          复制会与原 Provider 共用这个地址；id 已改为不冲突的值。
+        </Text>
+      </If>
+    </View>
+  );
+}
+
+function ProviderAddSummary() {
+  const preset = () => providerAddPreset();
+  const credential = () => {
+    if (providerAddNoKey()) return "无需密钥";
+    if (providerAddActiveCredentialMode() === "service-key") {
+      return providerAddCredentialPreview()
+        ? `服务密钥 · ${providerAddCredentialPreview() ?? ""}`
+        : "服务密钥（尚未保存）";
+    }
+    return credentialReferenceDisplay(providerAddCredential()) || "凭据引用未填写";
+  };
+  return (
+    <Card testID="provider-add-summary">
+      <CardContent>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
+          <Icon name={preset()?.icon ?? "spark"} size={iconSize.md} tint={color.brand} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={{ fontSize: typeScale.base, fontWeight: weight.semibold, color: color.foreground }}>
+              {providerAddName().trim() || displayNameOf(providerAddId())}
+            </Text>
+            <Text style={{ fontFamily: font.mono, fontSize: typeScale.xs, color: color.mutedForeground }}>
+              {providerAddId()}
+            </Text>
+          </View>
+        </View>
+        <Text style={{ fontFamily: font.mono, fontSize: typeScale.xs, color: color.mutedForeground }}>
+          {`${protocolLabel(providerAddApiType())} · ${providerAddBaseUrl()}`}
+        </Text>
+        <Text style={{ fontFamily: font.mono, fontSize: typeScale.xs, color: color.mutedForeground }}>
+          {credential()}
+        </Text>
+      </CardContent>
+    </Card>
+  );
+}
+
+function ProviderAddCredentialStep() {
+  const mode = () => (store.secretsAvailable() ? providerAddCredentialMode() : "reference");
+  return (
+    <View style={{ gap: space.lg }}>
+      <ProviderAddSummary />
+      <FieldGroup>
+        <Field
+          label="Provider ID"
+          required
+          error={providerAddIdError() ?? undefined}
+          hint="配置里唯一的标识；之后会话选择模型时会用到。"
+        >
+          <Input
+            testID="provider-add-id"
+            accessibilityLabel="Provider ID"
+            value={providerAddId()}
+            placeholder="例如 local-gateway"
+            size="field"
+            height={fieldHeightProp()}
+            invalid={!!providerAddIdError()}
+            disabled={providerAddFlowBusy() || store.settingsSaving()}
+            onChange={(value) => {
+              providerAddId.set(value);
+              providerAddIdError.set(null);
+            }}
+          />
+        </Field>
+        <Field label="显示名称" hint="给读者看的名字；留空则用 id。">
+          <Input
+            testID="provider-add-name"
+            accessibilityLabel="显示名称"
+            value={providerAddName()}
+            placeholder="例如 Local Gateway"
+            size="field"
+            height={fieldHeightProp()}
+            disabled={providerAddFlowBusy() || store.settingsSaving()}
+            onChange={(value) => providerAddName.set(value)}
+          />
+        </Field>
+      </FieldGroup>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
+        <Text style={{ fontFamily: font.mono, fontSize: typeScale.xs, color: color.mutedForeground }}>
+          {providerAddBaseUrl()}
+        </Text>
+        <View style={{ flex: 1 }} />
+        <Button
+          variant="link"
+          size="sm"
+          label="修改地址"
+          accessibilityLabel="返回修改服务地址"
+          onPress={() => providerAddStep.set("endpoint")}
+        />
+      </View>
+      <If when={!!providerAddKeysUrl()}>
+        <Button
+          testID="provider-add-credential-keys-url"
+          variant="link"
+          size="sm"
+          icon="key"
+          label="获取密钥 ↗"
+          accessibilityLabel="打开获取密钥页面"
+          onPress={() => {
+            const url = providerAddKeysUrl();
+            if (url) void openUrl(url).catch(() => {});
+          }}
+          style={[{ alignSelf: "flex-start" }, touchStyle()]}
+        />
+      </If>
+      <Checkbox
+        testID="provider-add-no-key"
+        checked={providerAddNoKey()}
+        onChange={(checked) => {
+          providerAddNoKey.set(checked);
+          providerAddCredentialError.set(null);
+        }}
+        label="本机服务，无需密钥"
+        accessibilityLabel="本机服务无需密钥"
+        disabled={providerAddFlowBusy() || store.settingsSaving()}
+      />
+      <If when={!providerAddNoKey()}>
+        <CredentialField
+          mode={mode()}
+          onModeChange={(next) => {
+            providerAddCredentialMode.set(next);
+            providerAddCredentialError.set(null);
+            if (next === "reference") providerAddDirectCredential.set("");
+          }}
+          kind={providerAddCredentialKind()}
+          onKindChange={providerAddCredentialKind.set}
+          reference={providerAddCredential()}
+          onReferenceChange={(value) => {
+            providerAddCredential.set(value);
+            providerAddCredentialError.set(null);
+          }}
+          keyValue={providerAddDirectCredential()}
+          onKeyValueChange={(value) => {
+            providerAddDirectCredential.set(value);
+            providerAddCredentialError.set(null);
+          }}
+          preview={providerAddCredentialPreview()}
+          keySaving={store.credentialSaving() === providerAddId().trim()}
+          onSaveKey={() => void saveProviderAddKeyNow()}
+          secretStorageAvailable={store.secretsAvailable()}
+          secretStorageReason={store.secretsReason()}
+          envSuggestions={providerAddEnvSuggestions()}
+          secretSuggestions={providerAddSecretSuggestions()}
+          invalid={!!providerAddCredentialError()}
+          error={providerAddCredentialError()}
+          disabled={providerAddFlowBusy() || store.settingsSaving()}
+          testID="provider-add-credential"
+        />
+      </If>
+      <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+        密钥只写不读：保存后输入框清空，界面只留下掩码预览。也可以引用已有的 env / secret 名字。
+      </Text>
+    </View>
+  );
+}
+
+function ProviderAddDiscoverStep() {
+  const probe = () => store.providerProbes()[providerAddDraftId()];
+  const running = () => providerAddBusy() || store.probingProvider() === providerAddDraftId();
+  const probeError = () => {
+    const error = store.probeError();
+    return error && error.providerId === providerAddDraftId() ? error.message : null;
+  };
+  return (
+    <View style={{ gap: space.lg }}>
+      <ProviderAddSummary />
+      <Notice tone="warning" accessibilityLabel="连接测试会保存草稿" testID="provider-add-draft-note">
+        <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>
+          连接测试通过 <Text style={{ fontFamily: font.mono }}>POST /v1/providers/{providerAddId() || "…"}/test</Text>{" "}
+          探测服务端模型清单。该接口只接受已保存且完整的 Provider，所以会先把这项配置保存为草稿；完成时用勾选的模型替换，取消时移除草稿与本次写入的临时密钥。
+        </Text>
+      </Notice>
+      <Field
+        label="探测用模型 ID"
+        required
+        hint="探测要求 Provider 至少声明一个模型；成功后会在下一步换成服务端返回的清单。"
+      >
+        <Input
+          testID="provider-add-seed-model"
+          accessibilityLabel="探测用模型 ID"
+          value={providerAddSeedModel()}
+          placeholder="例如 deepseek-v4.1-flash"
+          size="field"
+          height={fieldHeightProp()}
+          onChange={(value) => providerAddSeedModel.set(value)}
+        />
+      </Field>
+      <If when={running()}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
+          <Spinner size={iconSize.sm} tint={color.brand} />
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
+            正在保存草稿并探测模型清单…
+          </Text>
+        </View>
+      </If>
+      <If when={!!probe() && !running()}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
+          <Badge variant={probe()?.ok ? "success" : "warning"} label={probeStatusLabel(probe()?.status ?? "")} />
+          <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+            {`${probe()?.latencyMs ?? 0} ms · 服务端 ${probe()?.modelCount ?? 0} 个模型`}
+          </Text>
+        </View>
+      </If>
+      <If when={!!probeError()}>
+        <Notice tone="danger" accessibilityLabel="探测请求失败" testID="provider-add-probe-error">
+          <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>{probeError() ?? ""}</Text>
+        </Notice>
+      </If>
+      <If when={providerAddProbeFailed()}>
+        <View style={{ flexDirection: "row", gap: space.sm, flexWrap: "wrap" }}>
+          <Button
+            testID="provider-add-manual-models"
+            variant="outline"
+            size="sm"
+            icon="file"
+            label="手动填写模型"
+            accessibilityLabel="手动填写模型"
+            onPress={enterProviderAddManualModels}
+            style={touchStyle()}
+          />
+          <Button
+            variant="link"
+            size="sm"
+            label="返回修改凭据"
+            accessibilityLabel="返回修改凭据"
+            onPress={() => providerAddStep.set("credential")}
+          />
+        </View>
+      </If>
+    </View>
+  );
+}
+
+function ProviderAddModelsStep() {
+  const selected = () => providerAddModelIds();
+  const available = () => providerAddAvailableModels();
+  const filtered = () => {
+    const query = providerAddModelQuery().trim().toLowerCase();
+    if (!query) return available();
+    return available().filter((modelId) => modelId.toLowerCase().includes(query));
+  };
+  const recommended = () => providerAddPresetModelIds();
+  return (
+    <View style={{ gap: space.lg }}>
+      <ProviderAddSummary />
+      <If when={providerAddProbeFailed()}>
+        <Notice tone="warning" accessibilityLabel="探测未通过，手动填写模型" testID="provider-add-manual-note">
+          <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>
+            探测没有返回可用的模型清单；下面是手动清单。模型 ID 必须与服务商的清单一致。
+          </Text>
+        </Notice>
+      </If>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
+        <Text testID="provider-add-model-count" style={{ fontSize: typeScale.sm, color: color.foreground }}>
+          {`已选 ${selected().length} / ${available().length}`}
+        </Text>
+        <View style={{ flex: 1 }} />
+        <Button
+          variant="link"
+          size="sm"
+          label="全选"
+          accessibilityLabel="全选所有模型"
+          onPress={() => providerAddModelIds.set(available())}
+        />
+        <Button
+          variant="link"
+          size="sm"
+          label="清空"
+          accessibilityLabel="清空已选模型"
+          onPress={() => providerAddModelIds.set([])}
+        />
+        <If when={recommended().length > 0}>
+          <Button
+            variant="link"
+            size="sm"
+            label="仅推荐"
+            accessibilityLabel="只选择预设推荐模型"
+            onPress={() => {
+              const live = new Set(available());
+              providerAddModelIds.set(recommended().filter((modelId) => live.has(modelId)));
+            }}
+          />
+        </If>
+      </View>
+      <If when={available().length > 8}>
+        <Input
+          testID="provider-add-model-search"
+          accessibilityLabel="搜索模型"
+          value={providerAddModelQuery()}
+          placeholder="搜索模型 ID…"
+          size="field"
+          height={fieldHeightProp()}
+          onChange={(value) => providerAddModelQuery.set(value)}
+        />
+      </If>
+      <If when={filtered().length === 0}>
+        <Empty accessibilityLabel="没有匹配的模型">
+          <EmptyMedia icon="search" tone="brand" />
+          <EmptyTitle label={available().length === 0 ? "服务端没有返回模型" : "没有匹配的模型"} />
+          <EmptyDescription label="可以在下面手动添加一个模型 ID；服务端的清单会按实际配置生效。" />
+        </Empty>
+      </If>
+      <If when={filtered().length > 0}>
+        <View
+          testID="provider-add-model-list"
+          style={{
+            borderWidth: 1,
+            borderColor: color.border,
+            borderRadius: radius.md,
+            padding: space.sm,
+            gap: space.xxs,
+          }}
+        >
+          <Each of={filtered()} key={(modelId) => modelId}>
+            {(modelId) => (
+              <Checkbox
+                testID={`provider-add-model-${modelId()}`}
+                checked={selected().includes(modelId())}
+                label={modelId()}
+                accessibilityLabel={`选择模型 ${modelId()}`}
+                onChange={(checked) => toggleProviderAddModel(modelId(), checked)}
+              />
+            )}
+          </Each>
+        </View>
+      </If>
+      <InputGroup size="field">
+        <InputGroupInput
+          testID="provider-add-model-input"
+          accessibilityLabel="要手动添加的模型 ID"
+          value={providerAddModelInput()}
+          placeholder="模型 ID，例如 deepseek-v4.1-flash"
+          submitBehavior="submit"
+          onChange={(value) => providerAddModelInput.set(value)}
+          onSubmit={() => addProviderAddManualModel()}
+        />
+        <InputGroupAddon align="inline-end">
+          <InputGroupButton
+            variant="outline"
+            size="sm"
+            icon="plus"
+            label="添加模型"
+            accessibilityLabel="添加模型"
+            onPress={addProviderAddManualModel}
+          />
+        </InputGroupAddon>
+      </InputGroup>
+    </View>
+  );
+}
+
+function ProviderAddImportStep() {
+  return (
+    <View style={{ gap: space.lg }}>
+      <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
+        接受一个 provider 对象、一个 provider 数组，或带 providers 数组的文档；只会追加 providers，不导入 selection / rules。
+      </Text>
+      <Textarea
+        testID="provider-add-import-text"
+        accessibilityLabel="粘贴 Provider JSON"
+        rows={7}
+        value={providerAddImportText()}
+        placeholder={`{\n  "id": "local-gw",\n  "api": { "type": "openai-chat-completions", "baseUrl": "https://gw.example/v1" },\n  "access": { "type": "api-key", "env": "LOCAL_KEY" },\n  "modelIds": ["deepseek-v4.1-flash"]\n}`}
+        onChange={(value) => {
+          providerAddImportText.set(value);
+          providerAddImportRows.set([]);
+          providerAddImportErrors.set([]);
+          providerAddError.set(null);
+        }}
+      />
+      <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" }}>
+        <Button
+          testID="provider-add-import-parse"
+          variant="outline"
+          size="sm"
+          icon="search"
+          label="解析预览"
+          accessibilityLabel="解析导入内容"
+          onPress={parseProviderAddImport}
+        />
+        <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+          {providerAddImportRows().length > 0 ? `${providerAddImportRows().length} 个可导入` : "尚未解析"}
+        </Text>
+      </View>
+      <If when={providerAddImportErrors().length > 0}>
+        <Notice tone="danger" accessibilityLabel="导入内容有错误" testID="provider-add-import-errors">
+          <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>
+            {providerAddImportErrors().join("\n")}
+          </Text>
+        </Notice>
+      </If>
+      <If when={providerAddImportRows().length > 0}>
+        <Card testID="provider-add-import-preview">
+          <CardContent>
+            <Each of={providerAddImportRows()} key={(row) => row.id}>
+              {(row) => (
+                <View style={{ gap: 2, paddingVertical: space.xs }}>
+                  <Text style={{ fontSize: typeScale.base, fontWeight: weight.medium, color: color.foreground }}>
+                    {row().name ?? row().id}
+                  </Text>
+                  <Text style={{ fontFamily: font.mono, fontSize: typeScale.xs, color: color.mutedForeground }}>
+                    {`${row().id} · ${protocolLabel(row().apiType)} · ${row().baseUrl} · ${row().modelIds.length} 个模型`}
+                  </Text>
+                </View>
+              )}
+            </Each>
+          </CardContent>
+        </Card>
+      </If>
+      <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+        文件导入和其它应用配置导入将在后续版本提供；本期先支持粘贴 JSON。
+      </Text>
+    </View>
+  );
+}
+
+function ProviderAddSuccessStep() {
+  const saved = () => providerAddSaved();
+  return (
+    <View style={{ gap: space.lg, alignItems: "center" }}>
+      <View
+        style={{
+          width: 48,
+          height: 48,
+          borderRadius: radius.pill,
+          backgroundColor: color.successTint,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <Icon name="check" size={24} tint={color.success} />
+      </View>
+      <Text
+        testID="provider-add-success-title"
+        style={{ fontSize: typeScale.lg, fontWeight: weight.semibold, color: color.foreground }}
+      >
+        {saved()?.kind === "import"
+          ? `已导入 ${saved()?.ids.length ?? 0} 个 Provider`
+          : `已添加 ${saved()?.name ?? ""}`}
+      </Text>
+      <Card testID="provider-add-success-summary" style={{ alignSelf: "stretch" }}>
+        <CardContent>
+          <Text style={{ fontFamily: font.mono, fontSize: typeScale.xs, color: color.mutedForeground }}>
+            {(saved()?.ids ?? []).join("、")}
+          </Text>
+          <If when={!!saved()?.endpoint}>
+            <Text style={{ fontFamily: font.mono, fontSize: typeScale.xs, color: color.mutedForeground }}>
+              {saved()?.endpoint ?? ""}
+            </Text>
+          </If>
+          <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>
+            {saved()?.kind === "import"
+              ? `${saved()?.modelCount ?? 0} 个模型随导入写入；没有模型的 Provider 会显示「未配置」。`
+              : `${saved()?.modelCount ?? 0} 个模型已启用；密钥只写不读。`}
+          </Text>
+        </CardContent>
+      </Card>
+      <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+        卡片上的「配置」可以继续改模型、探测或删除；「复制」会新建一个不冲突的副本。
+      </Text>
+    </View>
+  );
+}
+
+function ProviderAddFooter() {
+  const step = () => providerAddStep();
+  return (
+    <>
+      <If when={step() === "browse"}>
+        <Button variant="outline" label="关闭" accessibilityLabel="关闭添加 Provider" disabled={providerAddFlowBusy()} onPress={() => closeProviderAdd()} style={touchStyle()} />
+      </If>
+      <If when={step() === "endpoint"}>
+        <Button variant="outline" size="field" icon="chevron-left" label="返回" accessibilityLabel="返回预设列表" disabled={providerAddFlowBusy()} onPress={() => providerAddStep.set("browse")} style={touchStyle()} />
+        <Button variant="outline" size="field" label="取消" accessibilityLabel="取消添加" disabled={providerAddFlowBusy()} onPress={() => closeProviderAdd()} style={touchStyle()} />
+        <Button testID="provider-add-next" size="field" icon="chevron-right" label="继续" accessibilityLabel="继续填写凭据" disabled={providerAddFlowBusy()} onPress={continueProviderAddFromEndpoint} style={touchStyle()} />
+      </If>
+      <If when={step() === "credential"}>
+        <Button variant="outline" size="field" icon="chevron-left" label="返回" accessibilityLabel="返回区域与地址" disabled={providerAddFlowBusy()} onPress={() => providerAddStep.set("endpoint")} style={touchStyle()} />
+        <Button variant="outline" size="field" label="取消" accessibilityLabel="取消添加" disabled={providerAddFlowBusy()} onPress={() => closeProviderAdd()} style={touchStyle()} />
+        <Button testID="provider-add-continue" size="field" icon="chevron-right" label="下一步" accessibilityLabel="进入连接测试" disabled={providerAddFlowBusy()} onPress={continueProviderAddFromCredential} style={touchStyle()} />
+      </If>
+      <If when={step() === "discover"}>
+        <Button variant="outline" size="field" icon="chevron-left" label="返回" accessibilityLabel="返回凭据" disabled={providerAddFlowBusy()} onPress={() => providerAddStep.set("credential")} style={touchStyle()} />
+        <Button variant="outline" size="field" label="取消" accessibilityLabel="取消添加" disabled={providerAddFlowBusy()} onPress={() => closeProviderAdd()} style={touchStyle()} />
+        <Button
+          testID="provider-add-probe"
+          size="field"
+          icon="refresh"
+          label={providerAddProbeFailed() ? "重试连接测试" : "保存草稿并连接测试"}
+          accessibilityLabel="保存草稿并连接测试"
+          loading={providerAddBusy()}
+          disabled={providerAddFlowBusy()}
+          onPress={() => void runProviderAddProbe()}
+          style={touchStyle()}
+        />
+      </If>
+      <If when={step() === "models"}>
+        <Button variant="outline" size="field" icon="chevron-left" label="返回" accessibilityLabel="返回连接测试" disabled={providerAddFlowBusy()} onPress={() => providerAddStep.set("discover")} style={touchStyle()} />
+        <Button variant="outline" size="field" label="取消" accessibilityLabel="取消添加" disabled={providerAddFlowBusy()} onPress={() => closeProviderAdd()} style={touchStyle()} />
+        <Button
+          testID="provider-add-finish"
+          size="field"
+          icon="check"
+          label="保存并完成"
+          accessibilityLabel="保存所选模型并完成"
+          loading={providerAddBusy()}
+          disabled={providerAddFlowBusy()}
+          onPress={() => void finishProviderAdd()}
+          style={touchStyle()}
+        />
+      </If>
+      <If when={step() === "import"}>
+        <Button variant="outline" size="field" icon="chevron-left" label="返回" accessibilityLabel="返回预设列表" disabled={providerAddFlowBusy()} onPress={() => providerAddStep.set("browse")} style={touchStyle()} />
+        <Button variant="outline" size="field" label="取消" accessibilityLabel="取消导入" disabled={providerAddFlowBusy()} onPress={() => closeProviderAdd()} style={touchStyle()} />
+        <Button
+          testID="provider-add-import-save"
+          size="field"
+          icon="check"
+          label="导入并保存"
+          accessibilityLabel="导入并保存"
+          loading={providerAddBusy()}
+          disabled={providerAddFlowBusy() || providerAddImportRows().length === 0 || providerAddImportErrors().length > 0}
+          onPress={() => void importProviderAdd()}
+          style={touchStyle()}
+        />
+      </If>
+      <If when={step() === "success"}>
+        <Button variant="outline" size="field" label="完成" accessibilityLabel="完成添加" onPress={() => closeProviderAdd(true)} style={touchStyle()} />
+        <Button variant="outline" size="field" icon="plus" label="再添加一个" accessibilityLabel="再添加一个 Provider" onPress={addAnotherProvider} style={touchStyle()} />
+        <Button size="field" label="查看配置" accessibilityLabel="查看刚添加的 Provider 配置" onPress={openProviderAddSavedConfig} style={touchStyle()} />
+      </If>
+    </>
+  );
+}
+
+function ProviderAddStateNotices() {
+  return (
+    <>
+      <If when={providerAddStep() !== "browse" && !!store.settingsError()}>
+        <Notice tone="danger" accessibilityLabel="模型配置不可用" testID="provider-add-settings-error">
+          <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.danger }}>
+            {providerAddDenied() ? "没有权限读取模型配置" : "模型配置不可用"}
+          </Text>
+          <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>{store.settingsError() ?? ""}</Text>
+          <View style={{ flexDirection: "row", gap: space.sm, flexWrap: "wrap" }}>
+            <Button variant="outline" size="sm" icon="refresh" label="重试" accessibilityLabel="重试读取模型配置" onPress={() => void store.loadModelsPanel()} />
+          </View>
+        </Notice>
+      </If>
+      <If when={providerAddStep() !== "browse" && !!providerAddError()}>
+        <Notice tone="danger" accessibilityLabel="添加 Provider 失败" testID="provider-add-error">
+          <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>{providerAddError() ?? ""}</Text>
+        </Notice>
+      </If>
+    </>
+  );
+}
+
+function ProviderAddDialog() {
+  return (
+    <Dialog
+      testID="provider-add-dialog"
+      open={providerAddOpen()}
+      style={{ margin: "auto", maxWidth: 640 }}
+      maxHeight={780}
+      title={providerAddTitle()}
+      description={providerAddDescription()}
+      closeOnEscape={!providerAddFlowBusy()}
+      closeOnBackdropPress={!providerAddFlowBusy()}
+      onOpenChange={(event) => {
+        if (!event.open) closeProviderAdd();
+      }}
+      footer={<ProviderAddFooter />}
+    >
+      <ProviderAddStepTrail />
+      <ProviderAddStateNotices />
+      <If when={providerAddStep() === "browse"}>
+        <ProviderAddBrowseStep />
+      </If>
+      <If when={providerAddStep() === "endpoint"}>
+        <ProviderAddEndpointStep />
+      </If>
+      <If when={providerAddStep() === "credential"}>
+        <ProviderAddCredentialStep />
+      </If>
+      <If when={providerAddStep() === "discover"}>
+        <ProviderAddDiscoverStep />
+      </If>
+      <If when={providerAddStep() === "models"}>
+        <ProviderAddModelsStep />
+      </If>
+      <If when={providerAddStep() === "import"}>
+        <ProviderAddImportStep />
+      </If>
+      <If when={providerAddStep() === "success"}>
+        <ProviderAddSuccessStep />
+      </If>
+    </Dialog>
   );
 }
 
@@ -2874,6 +4996,12 @@ export function ModelsSection() {
       confirmDeleteProvider.set(false);
       modelEditorOpen.set(false);
       editorDirectCredential.set("");
+      const draftId = providerAddDraftId();
+      const secrets = [...providerAddCreatedSecrets()];
+      if (draftId || secrets.length > 0) void cleanupProviderAddDraft(draftId, secrets);
+      providerAddFlowToken += 1;
+      resetProviderAdd();
+      providerAddOpen.set(false);
     });
   });
   return (
@@ -2882,6 +5010,7 @@ export function ModelsSection() {
       <ProvidersSection />
       <AdvancedCard />
       <ProviderConfigDialog />
+      <ProviderAddDialog />
       <ModelMetadataDialog />
       <ChangeDefaultDialog />
     </View>
