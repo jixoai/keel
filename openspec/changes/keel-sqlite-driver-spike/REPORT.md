@@ -241,7 +241,7 @@ production modernc consumer, `internal/pluginstorage/sqlite_open.go`).
 `bench/swap/count.py` produces `bench/results/swap-counts.txt`; the raw JSON is
 committed too.
 
-Counts at the benchmark commit (`a285ebcd`; the adapter/store code is unchanged
+Counts at the review-fix commit (`33ca1b8f`; the adapter/store code is unchanged
 from `main`):
 
 | command | top pass | top fail | top skip | notes |
