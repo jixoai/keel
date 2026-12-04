@@ -2,11 +2,13 @@ package browserport
 
 import (
 	"context"
+	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -38,6 +40,10 @@ type WireOptions struct {
 	Port     Port
 	Secret   []byte
 	Verifier *plugincontext.Verifier
+	// Audience is the plugin/tool the envelope must be signed for. It is
+	// required: an envelope for another tool is a foreign token, not a browser
+	// command.
+	Audience plugincontext.Audience
 	// MaxBody bounds the JSON body; <= 0 uses DefaultWireMaxBody.
 	MaxBody int64
 }
@@ -50,6 +56,7 @@ type Wire struct {
 	port     Port
 	secret   []byte
 	verifier *plugincontext.Verifier
+	audience plugincontext.Audience
 	maxBody  int64
 }
 
@@ -65,6 +72,9 @@ func NewWire(opts WireOptions) (*Wire, error) {
 	if opts.Verifier == nil {
 		return nil, errors.New("browserport: wire envelope verifier is required")
 	}
+	if err := opts.Audience.Validate(); err != nil {
+		return nil, fmt.Errorf("browserport: wire audience: %w", err)
+	}
 	maxBody := opts.MaxBody
 	if maxBody <= 0 {
 		maxBody = DefaultWireMaxBody
@@ -73,6 +83,7 @@ func NewWire(opts WireOptions) (*Wire, error) {
 		port:     opts.Port,
 		secret:   append([]byte(nil), opts.Secret...),
 		verifier: opts.Verifier,
+		audience: opts.Audience,
 		maxBody:  maxBody,
 	}, nil
 }
@@ -115,6 +126,14 @@ func (w *Wire) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		writeWireFailure(rw, http.StatusMethodNotAllowed, "", &Error{Code: CodeInvalidRequest, Message: "POST is required"})
 		return
 	}
+	if r.URL.Path != "/v1/browser-port/v1/commands" {
+		writeWireFailure(rw, http.StatusNotFound, "", &Error{Code: CodeInvalidRequest, Message: "unknown browser port route"})
+		return
+	}
+	if !loopbackRemote(r.RemoteAddr) {
+		writeWireFailure(rw, http.StatusForbidden, "", &Error{Code: CodePolicyDenied, Message: "the browser port is loopback-only"})
+		return
+	}
 	// Secret first: a wrong caller must not consume an envelope nonce or learn
 	// whether the body parses.
 	if !w.secretMatches(r) {
@@ -131,12 +150,14 @@ func (w *Wire) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		writeWireFailure(rw, http.StatusBadRequest, "", &Error{Code: CodeInvalidRequest, Message: "the request body is not the v1 shape"})
 		return
 	}
-	invocation, failure, status := w.authenticate(request)
-	if failure != nil {
+	// Validate the closed shape before consuming the one-time envelope: a
+	// malformed retry must not burn the nonce. No adapter runs in this phase.
+	if failure, status := validateWireRequest(request); failure != nil {
 		writeWireFailure(rw, status, request.RequestID, failure)
 		return
 	}
-	if failure, status := validateWireRequest(request); failure != nil {
+	invocation, failure, status := w.authenticate(request)
+	if failure != nil {
 		writeWireFailure(rw, status, request.RequestID, failure)
 		return
 	}
@@ -168,8 +189,12 @@ func (w *Wire) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		LeaseID:    request.LeaseID,
 		Args:       args,
 	})
-	if result.Error != nil && result.Outcome == "" {
+	if result.Error != nil && !result.Outcome.Valid() {
 		writeWireFailure(rw, wireStatus(result.Error.Code), request.RequestID, result.Error)
+		return
+	}
+	if !result.Outcome.Valid() {
+		writeWireFailure(rw, http.StatusBadGateway, request.RequestID, &Error{Code: CodeAdapterUnavailable, Message: "the adapter returned no typed outcome"})
 		return
 	}
 	writeWireResult(rw, request, result)
@@ -187,7 +212,7 @@ func (w *Wire) authenticate(request wireRequest) (Invocation, *Error, int) {
 	if err := strictJSON(wrapper.Envelope, &envelope); err != nil {
 		return Invocation{}, &Error{Code: CodePolicyDenied, Message: "the invocation envelope is malformed"}, http.StatusUnauthorized
 	}
-	principal, err := w.verifier.VerifyAndConsume(envelope, plugincontext.Audience{})
+	principal, err := w.verifier.VerifyAndConsume(envelope, w.audience)
 	if err != nil {
 		return Invocation{}, &Error{Code: CodePolicyDenied, Message: "the invocation envelope does not verify"}, http.StatusUnauthorized
 	}
@@ -209,13 +234,26 @@ func (w *Wire) authenticate(request wireRequest) (Invocation, *Error, int) {
 }
 
 func (w *Wire) secretMatches(r *http.Request) bool {
-	const prefix = "Bearer "
-	header := r.Header.Get("Authorization")
-	if !strings.HasPrefix(header, prefix) {
+	fields := strings.Fields(r.Header.Get("Authorization"))
+	if len(fields) != 2 || !strings.EqualFold(fields[0], "bearer") {
 		return false
 	}
-	got := []byte(strings.TrimPrefix(header, prefix))
-	return subtle.ConstantTimeCompare(got, w.secret) == 1
+	// Compare fixed-size digests so the comparison does not reveal the
+	// configured secret's length.
+	got := sha256.Sum256([]byte(fields[1]))
+	want := sha256.Sum256(w.secret)
+	return subtle.ConstantTimeCompare(got[:], want[:]) == 1
+}
+
+// loopbackRemote defends the loopback-only contract even if a future listener
+// is bound more widely. An empty address is not accepted.
+func loopbackRemote(address string) bool {
+	host, _, err := net.SplitHostPort(address)
+	if err != nil {
+		return false
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 func validateWireRequest(request wireRequest) (*Error, int) {
@@ -230,6 +268,9 @@ func validateWireRequest(request wireRequest) (*Error, int) {
 	}
 	if request.Command != wireHeartbeat && !request.Command.Valid() {
 		return &Error{Code: CodeUnsupported, Message: "unsupported command"}, http.StatusBadRequest
+	}
+	if len(request.AccountRef) > 256 || len(request.ProfileRef) > 256 {
+		return &Error{Code: CodeInvalidRequest, Message: "accountRef/profileRef must be at most 256 bytes"}, http.StatusBadRequest
 	}
 	if failure := request.AccountRef.Validate(); failure != nil {
 		return failure, http.StatusForbidden
@@ -265,6 +306,12 @@ func validateWireArgs(command Command, args Args) *Error {
 	if !args.Format.Valid() {
 		return &Error{Code: CodeInvalidRequest, Message: "unknown read format"}
 	}
+	allowed := argsAllowedFields(command)
+	for name, set := range argsSetFields(args) {
+		if set && !allowed[name] {
+			return &Error{Code: CodeInvalidRequest, Message: "args." + name + " is not valid for " + string(command)}
+		}
+	}
 	address := func() bool { return args.Selector != "" || args.Ref != "" }
 	switch command {
 	case CommandOpen:
@@ -290,6 +337,65 @@ func validateWireArgs(command Command, args Args) *Error {
 		}
 	}
 	return nil
+}
+
+// argsAllowedFields is the closed per-command argument matrix. A field outside
+// the command's row is an invalid request, not an ignored extra: the wire shape
+// stays language-neutral and reviewable.
+func argsAllowedFields(command Command) map[string]bool {
+	allow := func(names ...string) map[string]bool {
+		set := make(map[string]bool, len(names))
+		for _, name := range names {
+			set[name] = true
+		}
+		return set
+	}
+	switch command {
+	case CommandOpen:
+		return allow("url", "authMethod", "timeoutMs")
+	case CommandRead:
+		return allow("selector", "ref", "format", "timeoutMs")
+	case CommandSnapshot:
+		return allow("timeoutMs")
+	case CommandClick:
+		return allow("selector", "ref", "timeoutMs")
+	case CommandFill:
+		return allow("selector", "ref", "value", "timeoutMs")
+	case CommandPress:
+		return allow("selector", "ref", "key", "timeoutMs")
+	case CommandScroll:
+		return allow("dx", "dy", "timeoutMs")
+	case CommandWaitFor:
+		return allow("selector", "text", "url", "timeoutMs")
+	case CommandUpload:
+		return allow("selector", "ref", "fileRef", "timeoutMs")
+	case CommandDownload:
+		return allow("selector", "ref", "timeoutMs")
+	case CommandScreenshot:
+		return allow("fullPage", "timeoutMs")
+	case CommandGetState, CommandResume, CommandRelease, CommandClose:
+		return allow("timeoutMs")
+	default:
+		return map[string]bool{}
+	}
+}
+
+func argsSetFields(args Args) map[string]bool {
+	return map[string]bool{
+		"url":        args.URL != "",
+		"authMethod": args.AuthMethod != "",
+		"selector":   args.Selector != "",
+		"ref":        args.Ref != "",
+		"value":      args.Value != "",
+		"format":     args.Format != "",
+		"key":        args.Key != "",
+		"dx":         args.DX != 0,
+		"dy":         args.DY != 0,
+		"text":       args.Text != "",
+		"timeoutMs":  args.TimeoutMs != 0,
+		"fileRef":    args.FileRef != "",
+		"fullPage":   args.FullPage,
+	}
 }
 
 func wireDeadline(ms int) time.Duration {

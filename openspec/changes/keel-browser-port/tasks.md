@@ -3,9 +3,9 @@
 > Contract + mock slice delivered in PR #9/#10 (merged `1a73d1b4`): `internal/browserport`
 > defines the closed command/outcome/error/evidence vocabulary, the trusted-invocation
 > binding, the lease registry and the in-process mock, and the exported conformance suite
-> runs against it. The tasks checked below are covered by `browserport_test.go` and
-> `conformance_test.go`; the wire handler/auth, host journal/audit, BU adapter and docs
-> (1.2, 1.3, 1.6, 3.3, 3.5, 4.2, 5.x, 6.x) remain open.
+> runs against it. The wire handler (1.2) and its host-side tests (4.2) landed with
+> `wire.go`/`wire_test.go`; the edge-route registration (1.3), sidecar env (1.6), host
+> journal/audit (3.3, 3.5), BU adapter (5.x) and docs/gates (6.x) remain open.
 
 ## 1. Contract and wire surface
 
@@ -16,16 +16,18 @@
       the JSON schema, version/argument validation, request-size/deadline bounds and
       language-neutral error mapping.
       Evidence: `internal/browserport/wire.go` (`NewWire`, strict v1 JSON, 1 MiB body cap,
-      1–300 s deadline bounds, closed command/args validation, `heartbeat` mapped to
-      `Port.Heartbeat`, HTTP status per typed code) and `wire_test.go`.
+      1–300 s deadline bounds, closed per-command args matrix, 256-byte refs, loopback
+      check, required plugin/tool audience, `heartbeat` mapped to `Port.Heartbeat`, HTTP
+      status per typed code) and `wire_test.go`. The requestId idempotency cache remains
+      host work (design §2).
 - [ ] 1.3 Authenticate the wire surface as an explicit edge-bypass route evaluated before
       `machinePrincipal`, in the same shape as the board bridge: constant-time per-process
       service secret plus a verified `keel.invocation` envelope (archived
       `plugin-trusted-context`). Never accept identity from arguments, a human session, a
       bot key or CSRF; fail closed without both factors.
-      Handler-side secret + envelope verification (signature/expiry/replay/identity) is in
-      `wire.go` and tested; route registration before `machinePrincipal` and the
-      per-process secret wiring are still open.
+      Handler-side secret + envelope verification (signature/replay/audience/identity; the
+      shared verifier enforces expiry) is in `wire.go` and tested; route registration
+      before `machinePrincipal` and the per-process secret wiring are still open.
 - [x] 1.4 Define bounded HTML/text limits, SHA-256 evidence hashing and flat
       screenshot/download fields with `htmlRef`/`textRef` truncation; evidence bytes are
       adapter-local and lease-scoped, never host-persisted or retrievable over the wire.
