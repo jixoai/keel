@@ -20,6 +20,11 @@ import (
 // WireVersion is the only v1 request version the handler accepts.
 const WireVersion = 1
 
+// WirePath is the only route the v1 handler serves. The host mounts its
+// edge-bypass route on the same constant so the bypass and the handler cannot
+// drift.
+const WirePath = "/v1/browser-port/v1/commands"
+
 // Wire defaults. The body cap is deliberately small: the browser port moves
 // bounded commands and evidence, not page archives.
 const (
@@ -126,11 +131,11 @@ func (w *Wire) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		writeWireFailure(rw, http.StatusMethodNotAllowed, "", &Error{Code: CodeInvalidRequest, Message: "POST is required"})
 		return
 	}
-	if r.URL.Path != "/v1/browser-port/v1/commands" {
+	if r.URL.Path != WirePath {
 		writeWireFailure(rw, http.StatusNotFound, "", &Error{Code: CodeInvalidRequest, Message: "unknown browser port route"})
 		return
 	}
-	if !loopbackRemote(r.RemoteAddr) {
+	if !loopbackRequest(r) {
 		writeWireFailure(rw, http.StatusForbidden, "", &Error{Code: CodePolicyDenied, Message: "the browser port is loopback-only"})
 		return
 	}
@@ -245,8 +250,32 @@ func (w *Wire) secretMatches(r *http.Request) bool {
 	return subtle.ConstantTimeCompare(got[:], want[:]) == 1
 }
 
-// loopbackRemote defends the loopback-only contract even if a future listener
-// is bound more widely. An empty address is not accepted.
+// loopbackRequest defends the loopback-only contract even if a future listener
+// is bound more widely or the handler is mounted directly: both the Host header
+// and the transport peer must be loopback. An empty value is not accepted. The
+// Host check is the DNS-rebinding defense the edge also applies.
+func loopbackRequest(r *http.Request) bool {
+	return loopbackHost(r.Host) && loopbackRemote(r.RemoteAddr)
+}
+
+func loopbackHost(hostport string) bool {
+	host := strings.TrimSpace(hostport)
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	host = strings.Trim(host, "[]")
+	if host == "" {
+		return false
+	}
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+// loopbackRemote checks the transport peer only. An empty address is not
+// accepted.
 func loopbackRemote(address string) bool {
 	host, _, err := net.SplitHostPort(address)
 	if err != nil {

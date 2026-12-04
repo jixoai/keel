@@ -206,6 +206,7 @@ func defaultServeOptions() serveOptions {
 		PluginsRoot:      defaultPluginsRoot(),
 		ExampleBotID:     strings.TrimSpace(os.Getenv("KEEL_EXAMPLE_BOT_ID")),
 		ExampleInterval:  envDuration("KEEL_EXAMPLE_INTERVAL", 0),
+		BrowserPortMock:  envBool("KEEL_BROWSER_PORT_MOCK"),
 	}
 }
 

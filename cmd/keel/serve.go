@@ -107,6 +107,11 @@ type serveOptions struct {
 	// document (board DSN, superagent token). The document itself never carries
 	// a secret.
 	Secrets deploymentconfig.Secrets
+	// BrowserPortMock selects the in-process mock adapter for the BrowserPort
+	// wire. It is an explicit development/test switch (KEEL_BROWSER_PORT_MOCK);
+	// production leaves it false and binds the fail-closed adapter until a real
+	// adapter is configured.
+	BrowserPortMock bool
 	// ProjectHome is the resolved project home (the first root, or the project
 	// directory when no roots are declared). Module fallbacks resolve beside it.
 	ProjectHome string
@@ -1572,6 +1577,15 @@ func runServe(parent context.Context, opts serveOptions) error {
 	apiMux.Handle("/v1/board", boardHandler)
 	apiMux.Handle("/v1/board/", boardHandler)
 
+	// BrowserPort is a separate auth surface beside httpapi: the wire handler
+	// owns the per-process secret and the signed invocation envelope, and the
+	// auth edge bypasses machinePrincipal only for this exact POST path. It is
+	// not part of the accessgate route matrix for the same reason as the board
+	// bridge: there is no keel principal to scope.
+	if product.browserPort != nil {
+		apiMux.Handle(browserPortPath, product.browserPort.handler)
+	}
+
 	// Plugin UIs are hosted on the same origin (the bridge and the static app
 	// share it), and they are not part of the /v1 API surface: the dispatcher
 	// routes /plugins/<id>/ to the plugin UI handler before the static app, which
@@ -1697,6 +1711,9 @@ type productLayer struct {
 	taskLog       *tasklog.Service
 	api           *harnessapi.Server
 	auth          *authController
+	// browserPort is the v1 BrowserPort wire handler; nil when trusted context
+	// is unarmed and the route stays on the normal auth edge.
+	browserPort *browserPortWiring
 	// superagent is the assembled queue, nil when the deployment does not run
 	// one. serve attaches the board mirror/command bridge through it.
 	superagent harnessapi.SuperagentService
@@ -2447,11 +2464,12 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 		seedOwnerBotForBoot(seedCtx, st, opts.TenantID, actorAccountID, rt, accessBridge, log, opts.AuthMode.usesLocalAdmin())
 	}
 	auth, err := newAuthController(authConfig{
-		Mode:       opts.AuthMode,
-		Store:      st,
-		TenantID:   opts.TenantID,
-		SecretKey:  opts.SecretKey,
-		LocalAdmin: opts.LocalAdmin,
+		Mode:               opts.AuthMode,
+		Store:              st,
+		TenantID:           opts.TenantID,
+		SecretKey:          opts.SecretKey,
+		LocalAdmin:         opts.LocalAdmin,
+		BrowserPortEnabled: surface.browserPort != nil,
 		OnBootstrap: func(bootstrapCtx context.Context, account store.AccountRecord) {
 			seedOwner(bootstrapCtx, account.ID)
 		},
@@ -2483,6 +2501,7 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 		taskLog:            taskLog,
 		api:                api,
 		auth:               auth,
+		browserPort:        surface.browserPort,
 		access:             accessBridge,
 		servicePlugins:     servicePlugins,
 		superagent:         superagentService,
@@ -2574,6 +2593,9 @@ type pluginSurface struct {
 	// projectRoot is the project file-root host and its sidecar guard; nil when
 	// the project configures no [project] product.
 	projectRoot *projectRootWiring
+	// browserPort is the v1 wire surface. It shares the sidecar verifier and its
+	// nonce registry; nil when trusted context is unarmed.
+	browserPort *browserPortWiring
 }
 
 // trustedOptions unwraps the loader options from the wiring (nil when unarmed).
@@ -2606,14 +2628,17 @@ type trustedAccessBridge interface {
 }
 
 // trustedContextWiring is the host side of the sidecar invocation envelope
-// (change plugin-trusted-context). Options arm the sidecar loader; Signer,
-// Secret and Registry arm the verification callback, which must share the
-// signer's nonce registry and key material.
+// (change plugin-trusted-context). Options arm the sidecar loader. The callback
+// builds its own verifier from Signer/Secret/Registry; Verifier is a second
+// verifier over the same key, registry and signer.Replay() for the BrowserPort
+// wire, so both surfaces share one nonce registry and an envelope is single-use
+// across them.
 type trustedContextWiring struct {
 	Options  *harnessext.TrustedContextOptions
 	Signer   *plugincontext.Signer
 	Secret   []byte
 	Registry *plugincontext.KeyRegistry
+	Verifier *plugincontext.Verifier
 }
 
 // newTrustedContextWiring derives the signing key (HKDF) from the deployment
@@ -2634,6 +2659,15 @@ func newTrustedContextWiring(opts serveOptions, bridge trustedAccessBridge, log 
 	})
 	if err != nil {
 		log.Error("plugin trusted context is unarmed: derive the invocation key", "err", err)
+		return nil
+	}
+	verifier, err := plugincontext.NewVerifier(plugincontext.VerifierOptions{
+		Secret:   opts.SecretKey,
+		Registry: registry,
+		Replay:   signer.Replay(),
+	})
+	if err != nil {
+		log.Error("plugin trusted context is unarmed: derive the verification key", "err", err)
 		return nil
 	}
 	options := &harnessext.TrustedContextOptions{
@@ -2667,6 +2701,7 @@ func newTrustedContextWiring(opts serveOptions, bridge trustedAccessBridge, log 
 		Signer:   signer,
 		Secret:   opts.SecretKey,
 		Registry: registry,
+		Verifier: verifier,
 	}
 }
 
@@ -2717,6 +2752,9 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 		hostEnv[plugincontext.EnvCallbackURL] = callback.URL()
 		hostEnv[plugincontext.EnvServiceSecret] = callback.Secret()
 	}
+	// Ownership is registered before any later constructor can fail: the
+	// BrowserPort and project-root wiring below may return an error, and the
+	// loopback callback listener must not leak on those paths.
 	callbackOwned := callback
 	defer func() {
 		if callbackOwned != nil {
@@ -2915,15 +2953,48 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 		return nil, fmt.Errorf("plugin manager: %w", err)
 	}
 	pluginManager = manager
+	// Boot assembles live plugins (sidecars included). Any error below — the
+	// audience derivation or the BrowserPort wire construction — must unload
+	// them before returning; the product layer disarms this after a successful
+	// return.
+	pluginsBooted := true
+	defer func() {
+		if pluginsBooted {
+			closeCtx, cancel := context.WithTimeout(context.Background(), serveShutdownTimeout)
+			defer cancel()
+			plugins.Close(closeCtx)
+		}
+	}()
 	applyCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	err = manager.Boot(applyCtx)
 	cancel()
 	if err != nil {
 		return nil, fmt.Errorf("assemble plugins: %w", err)
 	}
-	surface := &pluginSurface{manager: manager, toolIndex: toolIndex, runtime: plugins, callback: callback, projectRoot: projectRoots}
-	// The product layer owns the listeners from here; the deferred cleanup is
-	// for the error paths above.
+	// The sidecar manifest is the signing authority for the BrowserPort
+	// envelope audience. Derive it from the one sidecar that declares both env
+	// names; no match leaves the route off. Ambiguity is a boot error instead of
+	// a silent runtime 401.
+	audience, browserPortConfigured, err := browserPortAudienceFromManifests(manager.Manifests())
+	if err != nil {
+		return nil, err
+	}
+	var browserPort *browserPortWiring
+	if browserPortConfigured {
+		if trusted == nil {
+			return nil, fmt.Errorf(
+				"browser port: a sidecar declares %s and %s but trusted context is unarmed",
+				browserPortEnvURL, browserPortEnvSecret)
+		}
+		browserPort, err = newBrowserPortWiringForServe(opts.BrowserPortMock, trusted.Verifier, audience)
+		if err != nil {
+			return nil, fmt.Errorf("browser port wire: %w", err)
+		}
+	}
+	surface := &pluginSurface{manager: manager, toolIndex: toolIndex, runtime: plugins, callback: callback, projectRoot: projectRoots, browserPort: browserPort}
+	// The product layer owns the listeners and the live plugin runtime from here;
+	// the deferred cleanup is for the error paths above.
+	pluginsBooted = false
 	callbackOwned = nil
 	projectRootOwned = nil
 	return surface, nil

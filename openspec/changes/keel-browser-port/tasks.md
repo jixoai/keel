@@ -3,9 +3,10 @@
 > Contract + mock slice delivered in PR #9/#10 (merged `1a73d1b4`): `internal/browserport`
 > defines the closed command/outcome/error/evidence vocabulary, the trusted-invocation
 > binding, the lease registry and the in-process mock, and the exported conformance suite
-> runs against it. The wire handler (1.2) and its host-side tests (4.2) landed with
-> `wire.go`/`wire_test.go`; the edge-route registration (1.3), sidecar env (1.6), host
-> journal/audit (3.3, 3.5), BU adapter (5.x) and docs/gates (6.x) remain open.
+> runs against it. The wire handler (1.2), its host-side tests (4.2) and the edge-route
+> registration (1.3) landed with `wire.go`/`wire_test.go` and
+> `cmd/keel/browser_port*.go`; sidecar env (1.6), host journal/audit (3.3, 3.5), BU adapter
+> (5.x) and docs/gates (6.x) remain open.
 
 ## 1. Contract and wire surface
 
@@ -20,14 +21,27 @@
       check, required plugin/tool audience, `heartbeat` mapped to `Port.Heartbeat`, HTTP
       status per typed code) and `wire_test.go`. The requestId idempotency cache remains
       host work (design §2).
-- [ ] 1.3 Authenticate the wire surface as an explicit edge-bypass route evaluated before
+- [x] 1.3 Authenticate the wire surface as an explicit edge-bypass route evaluated before
       `machinePrincipal`, in the same shape as the board bridge: constant-time per-process
       service secret plus a verified `keel.invocation` envelope (archived
       `plugin-trusted-context`). Never accept identity from arguments, a human session, a
       bot key or CSRF; fail closed without both factors.
-      Handler-side secret + envelope verification (signature/replay/audience/identity; the
-      shared verifier enforces expiry) is in `wire.go` and tested; route registration
-      before `machinePrincipal` and the per-process secret wiring are still open.
+      Evidence: `cmd/keel/browser_port.go` builds the v1 handler with
+      `plugincontext.NewServiceSecret` (generated at boot, held in memory, never logged)
+      and the sidecar verifier; the audience is derived at boot from the one sidecar
+      manifest declaring both env names and exactly one trusted tool (no match leaves the
+      route unarmed; ambiguity is a startup error), and production binds the fail-closed
+      `adapter_unavailable` port while the in-process mock is an explicit
+      `KEEL_BROWSER_PORT_MOCK` dev/test opt-in. `cmd/keel/serve.go` shares the signer's
+      nonce registry, mounts the handler on the API mux beside the board routes, and
+      owns the callback listener before any later constructor can fail.
+      `cmd/keel/auth.go` forwards exactly `POST /v1/browser-port/v1/commands` before
+      `machinePrincipal`; both the edge and `internal/browserport/wire.go` require a
+      loopback Host and peer. `cmd/keel/browser_port_auth_test.go` covers the mock and
+      fail-closed adapters, manifest audience derivation, wrong secret/missing or foreign
+      plugin/tool envelope, session/bot-key refusal, non-loopback Host/peer, non-edge
+      path/method, unarmed host, per-process secret uniqueness and cross callback/wire
+      envelope single use. The sidecar env injection is 1.6.
 - [x] 1.4 Define bounded HTML/text limits, SHA-256 evidence hashing and flat
       screenshot/download fields with `htmlRef`/`textRef` truncation; evidence bytes are
       adapter-local and lease-scoped, never host-persisted or retrievable over the wire.

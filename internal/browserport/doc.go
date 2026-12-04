@@ -31,7 +31,8 @@
 //
 // This package deliberately has no dependency on harnessext, the product tool
 // assembly or any external module. Wire verifies the plugincontext envelope and
-// maps its Principal onto Invocation; mounting the route in the server and
-// injecting the sidecar secret remain host wiring. The conditional `browser`
+// maps its Principal onto Invocation; the host mounts the route and generates
+// the per-process secret, while injecting it into the one sidecar whose
+// manifest declares the env names is task 1.6. The conditional `browser`
 // product tool is a separate change.
 package browserport
