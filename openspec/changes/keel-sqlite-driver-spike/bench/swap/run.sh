@@ -33,6 +33,7 @@ EOF
   echo "modernc: $(cd "$here/../modernc" && go list -m modernc.org/sqlite)"
   echo "liustack: $(cd "$here/../liustack" && go list -m github.com/liustack/sqlite)"
   echo "shim: bench/swap/modernc-shim (authorizer no-op, Error.Code primary)"
+  echo "code: adapter/store/pluginstorage unchanged from main; later spec/report commits do not affect it"
 } > "$results/swap-meta.txt"
 
 cd "$tmp"
