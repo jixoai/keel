@@ -20,7 +20,9 @@
   connections, 256-byte payload, a `UNIQUE(worker, seq)` index and a
   `(tenant_id, seq)` index. DSN mirror: `journal_mode(WAL)`,
   `synchronous(NORMAL)`, `foreign_keys(1)`, `recursive_triggers(1)`,
-  `cache_size(-2000)`, `busy_timeout(5000)`, `_txlock=immediate`.
+  `cache_size(-2000)`, `busy_timeout(5000)`, `_txlock=immediate`. The 64
+  connections are the issue's stress concurrency, not the adapter's production
+  tenant pool (1-2 connections); they make SQLite lock contention visible.
 - Shapes:
   - `tx batch=1`: one `BEGIN IMMEDIATE` transaction per insert; this is Keel's
     runtime write shape.
