@@ -220,6 +220,60 @@ func TestWireOpenReadHeartbeat(t *testing.T) {
 	}
 }
 
+func TestWireSnapshotRefCommands(t *testing.T) {
+	fixture := newWireFixture(t, 0)
+	open := fixture.baseCall(t, CommandOpen)
+	open.Args["url"] = "https://mock.example/dashboard"
+	opened := decodeWireResult(t, fixture.call(t, open, fixture.secret))
+	if opened.Outcome != OutcomeOK || opened.LeaseID == "" {
+		t.Fatalf("open result: %+v", opened.Result)
+	}
+
+	snapshot := fixture.baseCall(t, CommandSnapshot)
+	snapshot.LeaseID = opened.LeaseID
+	snapped := decodeWireResult(t, fixture.call(t, snapshot, fixture.secret))
+	if snapped.Outcome != OutcomeOK {
+		t.Fatalf("snapshot result: %+v", snapped.Result)
+	}
+	refs := make(map[string]string, len(snapped.SnapshotRefs))
+	for _, ref := range snapped.SnapshotRefs {
+		refs[ref.Selector] = ref.Ref
+	}
+	if refs[SelectorEmail] == "" {
+		t.Fatalf("snapshot did not address %s: %+v", SelectorEmail, snapped.SnapshotRefs)
+	}
+
+	read := fixture.baseCall(t, CommandRead)
+	read.LeaseID = opened.LeaseID
+	read.Args["ref"] = refs[SelectorEmail]
+	read.Args["format"] = "text"
+	if result := decodeWireResult(t, fixture.call(t, read, fixture.secret)); result.Outcome != OutcomeOK {
+		t.Fatalf("read by ref: %+v", result.Result)
+	}
+
+	fill := fixture.baseCall(t, CommandFill)
+	fill.LeaseID = opened.LeaseID
+	fill.Args["ref"] = refs[SelectorEmail]
+	fill.Args["value"] = "lens-ref-fill"
+	filled := decodeWireResult(t, fixture.call(t, fill, fixture.secret))
+	if filled.Outcome != OutcomeOK {
+		t.Fatalf("fill by ref: %+v", filled.Result)
+	}
+	if strings.Contains(filled.Evidence.Text, "lens-ref-fill") {
+		t.Fatalf("fill by ref echoed the value: %+v", filled.Evidence)
+	}
+
+	stale := fixture.baseCall(t, CommandRead)
+	stale.LeaseID = opened.LeaseID
+	stale.Args["ref"] = "snap-999"
+	stale.Args["format"] = "text"
+	// Adapter results stay HTTP 200; the typed outcome carries not_found.
+	staleResult := decodeWireResult(t, fixture.call(t, stale, fixture.secret))
+	if staleResult.Outcome != OutcomeFailed || staleResult.Error == nil || staleResult.Error.Code != CodeNotFound {
+		t.Fatalf("stale ref result: %+v", staleResult.Result)
+	}
+}
+
 func TestWireValidatesRequest(t *testing.T) {
 	fixture := newWireFixture(t, 0)
 	tests := []struct {

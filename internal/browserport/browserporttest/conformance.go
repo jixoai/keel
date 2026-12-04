@@ -89,6 +89,7 @@ var cases = []Case{
 	{Name: "OpenReadSnapshotState", Title: "open/read/snapshot/getState close the loop with evidence", run: caseOpenReadSnapshotState},
 	{Name: "FillReadback", Title: "a fill value is never echoed by fill or a later read", run: caseFillReadback},
 	{Name: "PressScrollUploadWait", Title: "press/scroll/upload/waitFor advance state and reject host paths", run: casePressScrollUploadWait},
+	{Name: "SnapshotRefElementCommands", Title: "read/fill/press/upload accept a snapshot ref and reject a stale one", run: caseSnapshotRefElementCommands},
 	{Name: "LeaseContention", Title: "second open of one profile is profile_busy with a retry hint", run: caseLeaseContention},
 	{Name: "LeaseTTLAndRelease", Title: "TTL expiry is lease_lost and release is idempotent", run: caseLeaseTTLAndRelease},
 	{Name: "LeaseRestart", Title: "a restart loses leases and never replays an action", run: caseLeaseRestart},
@@ -463,6 +464,62 @@ func casePressScrollUploadWait(h *harness) {
 	h.requireCode(zeroScroll, browserport.CodeInvalidRequest)
 	emptyWait := h.execute(h.withLease(h.request(0, browserport.CommandWaitFor, browserport.Args{}), opened))
 	h.requireCode(emptyWait, browserport.CodeInvalidRequest)
+}
+
+func caseSnapshotRefElementCommands(h *harness) {
+	refFor := func(snapshot browserport.Result, selector string) string {
+		h.t.Helper()
+		for _, ref := range snapshot.SnapshotRefs {
+			if ref.Selector == selector {
+				return ref.Ref
+			}
+		}
+		h.t.Fatalf("snapshot did not address %s: %+v", selector, snapshot.SnapshotRefs)
+		return ""
+	}
+
+	opened := h.open(0, browserport.FixtureForm)
+	snapshot := h.execute(h.withLease(h.request(0, browserport.CommandSnapshot, browserport.Args{}), opened))
+	h.requireOutcome(snapshot, browserport.OutcomeOK)
+	emailRef := refFor(snapshot, browserport.SelectorEmail)
+	submitRef := refFor(snapshot, browserport.SelectorSubmit)
+
+	// read accepts a snapshot ref as the element address.
+	read := h.execute(h.withLease(h.request(0, browserport.CommandRead, browserport.Args{
+		Ref: emailRef, Format: browserport.ReadText,
+	}), opened))
+	h.requireOutcome(read, browserport.OutcomeOK)
+
+	// fill accepts a snapshot ref and still never echoes the value.
+	fill := h.execute(h.withLease(h.request(0, browserport.CommandFill, browserport.Args{
+		Ref: emailRef, Value: "lens-ref-fill",
+	}), opened))
+	h.requireOutcome(fill, browserport.OutcomeOK)
+	h.requireNoSecretRefs(fill, "lens-ref-fill")
+
+	// press accepts a snapshot ref. Tab has no navigation side effect.
+	press := h.execute(h.withLease(h.request(0, browserport.CommandPress, browserport.Args{
+		Ref: submitRef, Key: "Tab",
+	}), opened))
+	h.requireOutcome(press, browserport.OutcomeOK)
+
+	// A ref outside the last snapshot is a typed not_found, not a silent
+	// whole-page read or an ignored element.
+	stale := h.execute(h.withLease(h.request(0, browserport.CommandRead, browserport.Args{
+		Ref: "snap-999", Format: browserport.ReadText,
+	}), opened))
+	h.requireOutcome(stale, browserport.OutcomeFailed)
+	h.requireCode(stale, browserport.CodeNotFound)
+
+	// upload accepts a snapshot ref for an input that accepts uploads.
+	h.closeLease(h.withLease(h.request(0, browserport.CommandClose, browserport.Args{}), opened))
+	download := h.open(0, browserport.FixtureDownload)
+	downloadSnapshot := h.execute(h.withLease(h.request(0, browserport.CommandSnapshot, browserport.Args{}), download))
+	h.requireOutcome(downloadSnapshot, browserport.OutcomeOK)
+	upload := h.execute(h.withLease(h.request(0, browserport.CommandUpload, browserport.Args{
+		Ref: refFor(downloadSnapshot, browserport.SelectorExport), FileRef: "file-ref-abc123",
+	}), download))
+	h.requireOutcome(upload, browserport.OutcomeOK)
 }
 
 func caseLeaseContention(h *harness) {

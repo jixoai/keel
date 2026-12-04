@@ -78,10 +78,13 @@
       in-process mock is not a wire server.
       Evidence: `wire_test.go` covers missing/wrong secret, missing/tampered envelope,
       replay consumption, open/read/heartbeat against the mock, version/command/lease/
-      args/deadline validation, identity-in-args rejection and the body cap.
+      args/deadline validation, identity-in-args rejection, snapshot-ref read/fill
+      resolution with a typed stale-ref not_found, and the body cap.
 - [x] 4.3 Add a conformance suite reusable by a real adapter and the in-process mock;
       include cross-account, lease, human, timeout/cancel/unknown, evidence and redaction
-      cases. Journal persistence is host-side, not an adapter responsibility.
+      cases. `SnapshotRefElementCommands` proves read/fill/press/upload accept a snapshot
+      ref and reject a stale one. Journal persistence is host-side, not an adapter
+      responsibility.
 
 ## 5. BU adapter boundary (follow-up)
 

@@ -729,10 +729,14 @@ func (m *Mock) read(request Request, session *mockSession) Result {
 	if !request.Args.Format.Valid() {
 		return refused(&Error{Code: CodeInvalidRequest, Message: "the read format is not in the closed set"})
 	}
-	if request.Args.Selector != "" && !containsElement(session.page, request.Args.Selector) {
+	selector, addressErr := m.resolveAddress(request, session)
+	if addressErr != nil {
+		return refused(addressErr)
+	}
+	if selector != "" && !containsElement(session.page, selector) {
 		return refused(&Error{Code: CodeNotFound, Message: "the selector is not on the page"})
 	}
-	if failure := m.scriptedFailure(request, session, request.Args.Selector); failure != nil {
+	if failure := m.scriptedFailure(request, session, selector); failure != nil {
 		return m.failureResult(request, session, failure)
 	}
 	evidence, typed := m.renderEvidence(session)
@@ -817,9 +821,12 @@ func (m *Mock) click(request Request, session *mockSession) Result {
 }
 
 func (m *Mock) fill(request Request, session *mockSession) Result {
-	selector := request.Args.Selector
+	selector, addressErr := m.resolveAddress(request, session)
+	if addressErr != nil {
+		return refused(addressErr)
+	}
 	if selector == "" {
-		return refused(&Error{Code: CodeInvalidRequest, Message: "fill requires a selector"})
+		return refused(&Error{Code: CodeInvalidRequest, Message: "fill requires a selector or snapshot ref"})
 	}
 	if request.Args.Value == "" {
 		return refused(&Error{Code: CodeInvalidRequest, Message: "fill requires a value"})
@@ -855,10 +862,14 @@ func (m *Mock) press(request Request, session *mockSession) Result {
 	if request.Args.Key == "" {
 		return refused(&Error{Code: CodeInvalidRequest, Message: "press requires a key"})
 	}
-	if request.Args.Selector != "" && !containsElement(session.page, request.Args.Selector) {
+	selector, addressErr := m.resolveAddress(request, session)
+	if addressErr != nil {
+		return refused(addressErr)
+	}
+	if selector != "" && !containsElement(session.page, selector) {
 		return refused(&Error{Code: CodeNotFound, Message: "the selector is not on the page"})
 	}
-	if failure := m.scriptedFailure(request, session, request.Args.Selector); failure != nil {
+	if failure := m.scriptedFailure(request, session, selector); failure != nil {
 		return m.failureResult(request, session, failure)
 	}
 	if session.human != nil && !session.human.resolved {
@@ -944,9 +955,12 @@ func (m *Mock) upload(request Request, session *mockSession) Result {
 	if looksLikeHostPath(request.Args.FileRef) {
 		return refused(&Error{Code: CodeInvalidRequest, Message: "upload accepts a Keel file reference, never a host path"})
 	}
-	selector := request.Args.Selector
+	selector, addressErr := m.resolveAddress(request, session)
+	if addressErr != nil {
+		return refused(addressErr)
+	}
 	if selector == "" {
-		return refused(&Error{Code: CodeInvalidRequest, Message: "upload requires a selector"})
+		return refused(&Error{Code: CodeInvalidRequest, Message: "upload requires a selector or snapshot ref"})
 	}
 	if !containsElement(session.page, selector) || !pageAcceptsUpload(session.page, selector) {
 		return refused(&Error{Code: CodeNotFound, Message: "the selector does not accept an upload"})
@@ -1295,6 +1309,24 @@ func (m *Mock) resolveSelector(request Request, session *mockSession) string {
 		}
 	}
 	return ""
+}
+
+// resolveAddress resolves the command target: an explicit selector wins, then
+// a snapshot ref from this lease's last snapshot. An unknown ref is a typed
+// not_found, never a silent whole-page read or an ignored element.
+func (m *Mock) resolveAddress(request Request, session *mockSession) (string, *Error) {
+	if request.Args.Selector != "" {
+		return request.Args.Selector, nil
+	}
+	if request.Args.Ref == "" {
+		return "", nil
+	}
+	for _, ref := range session.snapshot {
+		if ref.Ref == request.Args.Ref {
+			return ref.Selector, nil
+		}
+	}
+	return "", &Error{Code: CodeNotFound, Message: "the snapshot ref is not in the last snapshot"}
 }
 
 // leaseInfoFor returns a fresh lease snapshot for a request.
