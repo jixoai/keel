@@ -2953,6 +2953,18 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 		return nil, fmt.Errorf("plugin manager: %w", err)
 	}
 	pluginManager = manager
+	// Boot assembles live plugins (sidecars included). Any error below — the
+	// audience derivation or the BrowserPort wire construction — must unload
+	// them before returning; the product layer disarms this after a successful
+	// return.
+	pluginsBooted := true
+	defer func() {
+		if pluginsBooted {
+			closeCtx, cancel := context.WithTimeout(context.Background(), serveShutdownTimeout)
+			defer cancel()
+			plugins.Close(closeCtx)
+		}
+	}()
 	applyCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	err = manager.Boot(applyCtx)
 	cancel()
@@ -2980,8 +2992,9 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 		}
 	}
 	surface := &pluginSurface{manager: manager, toolIndex: toolIndex, runtime: plugins, callback: callback, projectRoot: projectRoots, browserPort: browserPort}
-	// The product layer owns the listeners from here; the deferred cleanup is
-	// for the error paths above.
+	// The product layer owns the listeners and the live plugin runtime from here;
+	// the deferred cleanup is for the error paths above.
+	pluginsBooted = false
 	callbackOwned = nil
 	projectRootOwned = nil
 	return surface, nil
