@@ -30,8 +30,8 @@
 // this contract or exposing Omni command names.
 //
 // This package deliberately has no dependency on harnessext, the product tool
-// assembly or any external module: the conditional `browser` product tool and
-// the trusted-context wiring are separate changes. Wiring code maps a
-// plugincontext.Principal onto Invocation; BrowserPort never accepts identity
-// from a request.
+// assembly or any external module. Wire verifies the plugincontext envelope and
+// maps its Principal onto Invocation; mounting the route in the server and
+// injecting the sidecar secret remain host wiring. The conditional `browser`
+// product tool is a separate change.
 package browserport

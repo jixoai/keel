@@ -41,7 +41,7 @@ func newWireFixture(t *testing.T, maxBody int64) wireFixture {
 		t.Fatalf("verifier: %v", err)
 	}
 	mock := NewMock(DefaultMockConfig())
-	wire, err := NewWire(WireOptions{Port: mock, Secret: []byte(wireSecret), Verifier: verifier, MaxBody: maxBody})
+	wire, err := NewWire(WireOptions{Port: mock, Secret: []byte(wireSecret), Verifier: verifier, Audience: plugincontext.Audience{PluginID: "lens", Tool: "browser"}, MaxBody: maxBody})
 	if err != nil {
 		t.Fatalf("wire: %v", err)
 	}
@@ -58,6 +58,26 @@ func (f wireFixture) envelope(t *testing.T) json.RawMessage {
 		ToolCallID:  "tool-call-1",
 		Permissions: []string{"browser.use"},
 	}, plugincontext.Audience{PluginID: "lens", Tool: "browser"})
+	if err != nil {
+		t.Fatalf("sign: %v", err)
+	}
+	raw, err := json.Marshal(map[string]json.RawMessage{plugincontext.EnvelopeKey: mustJSON(t, envelope)})
+	if err != nil {
+		t.Fatalf("marshal invocation: %v", err)
+	}
+	return raw
+}
+
+func (f wireFixture) envelopeForTool(t *testing.T, tool string, botID string) json.RawMessage {
+	t.Helper()
+	envelope, err := f.signer.Sign(context.Background(), plugincontext.Principal{
+		TenantID:    "tenant-a",
+		BotID:       botID,
+		AccountID:   "account-1",
+		SessionID:   "session-1",
+		ToolCallID:  "tool-call-1",
+		Permissions: []string{"browser.use"},
+	}, plugincontext.Audience{PluginID: "lens", Tool: tool})
 	if err != nil {
 		t.Fatalf("sign: %v", err)
 	}
@@ -96,6 +116,7 @@ func (f wireFixture) call(t *testing.T, call wireCall, auth string) *httptest.Re
 		t.Fatalf("marshal call: %v", err)
 	}
 	req := httptest.NewRequest(http.MethodPost, "/v1/browser-port/v1/commands", bytes.NewReader(raw))
+	req.RemoteAddr = "127.0.0.1:54321"
 	if auth != "" {
 		req.Header.Set("Authorization", "Bearer "+auth)
 	}
@@ -215,6 +236,8 @@ func TestWireValidatesRequest(t *testing.T) {
 		{"deadline", func(call *wireCall) { call.DeadlineMs = 10 }, http.StatusBadRequest, CodeInvalidRequest},
 		{"identity in args", func(call *wireCall) { call.Args["tenantId"] = "tenant-b" }, http.StatusBadRequest, CodeInvalidRequest},
 		{"empty waitFor", func(call *wireCall) { call.Command = string(CommandWaitFor) }, http.StatusBadRequest, CodeInvalidRequest},
+		{"heartbeat without lease", func(call *wireCall) { call.Command = string(wireHeartbeat) }, http.StatusBadRequest, CodeInvalidRequest},
+		{"open with lease", func(call *wireCall) { call.LeaseID = "lease-1" }, http.StatusBadRequest, CodeInvalidRequest},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -229,6 +252,54 @@ func TestWireValidatesRequest(t *testing.T) {
 				t.Fatalf("failure: %+v", failure)
 			}
 		})
+	}
+}
+
+func TestWireRequiresTheBrowserAudience(t *testing.T) {
+	fixture := newWireFixture(t, 0)
+	call := fixture.baseCall(t, CommandOpen)
+	call.Args["url"] = "https://mock.example/dashboard"
+	call.Invocation = fixture.envelopeForTool(t, "other-tool", "bot-1")
+	if recorder := fixture.call(t, call, fixture.secret); recorder.Code != http.StatusUnauthorized {
+		t.Fatalf("foreign audience: status %d", recorder.Code)
+	}
+}
+
+func TestWireRequiresBotIdentity(t *testing.T) {
+	fixture := newWireFixture(t, 0)
+	call := fixture.baseCall(t, CommandOpen)
+	call.Args["url"] = "https://mock.example/dashboard"
+	call.Invocation = fixture.envelopeForTool(t, "browser", "")
+	if recorder := fixture.call(t, call, fixture.secret); recorder.Code != http.StatusForbidden {
+		t.Fatalf("missing bot: status %d", recorder.Code)
+	}
+}
+
+func TestWireInvalidShapeDoesNotBurnTheEnvelope(t *testing.T) {
+	fixture := newWireFixture(t, 0)
+	call := fixture.baseCall(t, CommandOpen)
+	bad := call
+	bad.Args = map[string]any{}
+	if recorder := fixture.call(t, bad, fixture.secret); recorder.Code != http.StatusBadRequest {
+		t.Fatalf("bad open: status %d", recorder.Code)
+	}
+	call.Args["url"] = "https://mock.example/dashboard"
+	if recorder := fixture.call(t, call, fixture.secret); recorder.Code != http.StatusOK {
+		t.Fatalf("retry with same envelope: status %d: %s", recorder.Code, recorder.Body.String())
+	}
+}
+
+func TestWireRejectsArgsOutsideTheCommandRow(t *testing.T) {
+	fixture := newWireFixture(t, 0)
+	call := fixture.baseCall(t, CommandOpen)
+	call.Args["url"] = "https://mock.example/dashboard"
+	call.Args["selector"] = "#submit"
+	recorder := fixture.call(t, call, fixture.secret)
+	if recorder.Code != http.StatusBadRequest {
+		t.Fatalf("status %d", recorder.Code)
+	}
+	if failure := decodeWireFailure(t, recorder); failure.Error == nil || failure.Error.Code != CodeInvalidRequest {
+		t.Fatalf("failure: %+v", failure)
 	}
 }
 
