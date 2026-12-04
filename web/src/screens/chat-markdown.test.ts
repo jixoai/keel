@@ -1,5 +1,5 @@
 // Fixture gate for the chat Markdown pipeline (change
-// keel-chat-markdown-streaming). The parser is `TextView`'s (nsh 0.8), so the
+// keel-chat-markdown-streaming). The parser is `TextView`'s (nsh 0.8.1), so the
 // assertions are on the document it produces from each streamed prefix, not on
 // a second Markdown implementation. The reference for normalization is
 // huacnlee/noop@b0b46c7 app/markdown.test.ts (MIT).
@@ -7,10 +7,30 @@ import { expect, test } from "nsh/test";
 import { TextView, type TextViewBlock } from "nsh/base";
 import { chatMarkdown } from "./chat-markdown";
 
-const options = { math: false, html: true, streaming: true } as const;
+const options = { html: true, streaming: true } as const;
 
-const parse = (text: string) => TextView.parse(chatMarkdown(text, true), options);
+const parse = (text: string) => TextView.parse(chatMarkdown(text, { streaming: true }), options);
 const types = (text: string): string[] => parse(text).blocks.map((block) => block.type);
+
+/** Every code block, in document order, including code inside quotes/lists. */
+const codeBlocks = (blocks: TextViewBlock[]): Extract<TextViewBlock, { type: "codeBlock" }>[] => {
+  const found: Extract<TextViewBlock, { type: "codeBlock" }>[] = [];
+  const walk = (items: TextViewBlock[]) => {
+    for (const block of items) {
+      if (block.type === "codeBlock") found.push(block);
+      else if (block.type === "blockquote") walk(block.children);
+      else if (block.type === "list") for (const item of block.items) walk(item.children);
+      else if (block.type === "details") walk(block.children);
+    }
+  };
+  walk(blocks);
+  return found;
+};
+
+const codeTexts = (text: string, streaming = false): string[] =>
+  codeBlocks(TextView.parse(chatMarkdown(text, { streaming }), { html: true, streaming }).blocks).map(
+    (block) => block.code,
+  );
 
 const FENCE = "说明：\n\n```ts\nconst a = 1;\nconst b = 2;\n```\n\n完成。";
 const TABLE = "对照表：\n\n| 项目 | 状态 |\n|---|---|\n| 构建 | 通过 |\n| 签名 | 通过 |\n\n完成。";
@@ -20,6 +40,21 @@ const QUOTE = "引用：\n\n> 第一行\n> 第二行\n\n完成。";
 const LINK = "见 https://example.com/a/very/long/path?q=1&lang=zh-CN 与 [文档](https://example.com/docs)。";
 const MIXED =
   '**重点**：\n\n- 中文与 English 混排，链接 https://example.com/a/very/long/path?q=1\n- `code` 与 **粗体**\n\n```json\n{"a":1}\n```';
+
+// The code the container fixtures below hold. Every scanner assertion compares
+// the parser's own `code`, which is also what the copy action writes.
+const CODE = "const a = 1;\nconst b = 2;";
+const LIST_FENCE = "1. run:\n    ```ts\n    const a = 1;\n    const b = 2;\n    ```";
+const STAR_FENCE = "* run:\n  ```ts\n  const a = 1;\n  const b = 2;\n  ```";
+const QUOTE_FENCE = "> ```ts\n> const a = 1;\n> const b = 2;\n> ```";
+const NESTED_QUOTE_FENCE = "> > ```ts\n> > const a = 1;\n> > const b = 2;\n> > ```";
+const QUOTE_LIST_FENCE = "> - ```ts\n>   const a = 1;\n>   const b = 2;\n>   ```";
+const LIST_INDENTED = "- 步骤\n\n      const a = 1;\n      const b = 2;";
+const QUOTE_INDENTED = "> 说明\n>\n>     const a = 1;\n>     const b = 2;";
+const INDENTED = "说明\n\n    const a = 1;\n    const b = 2;";
+const INFO_FENCE = '```ts title="run"\nconst a = 1;\nconst b = 2;\n```';
+const INNER_INFO = "```md\n```ts\nconst a = 1;\n```\n```";
+const CLOSING_INFO = "```ts\nconst a = 1;\n```js\nconst b = 2;\n```";
 
 test("single newlines become hard breaks in chat", () => {
   expect(chatMarkdown("第一行\nsecond line")).toBe("第一行  \nsecond line");
@@ -34,7 +69,7 @@ test("table rows keep plain newlines, so the table still parses", () => {
   // A table interrupting a paragraph keeps the newline before its header.
   const tight = "Summary:\n| a | b |\n|---|---|\n| 1 | 2 |";
   expect(chatMarkdown(tight)).toBe(tight);
-  const doc = TextView.parse(chatMarkdown(TABLE), { math: false, html: true });
+  const doc = TextView.parse(chatMarkdown(TABLE), { html: true });
   expect(doc.blocks[1]?.type).toBe("table");
 });
 
@@ -51,25 +86,88 @@ test("lists keep their own line structure", () => {
 test("a closed fence is byte-exact, and an unclosed fence is code while it streams", () => {
   expect(chatMarkdown(FENCE)).toBe(FENCE);
   const open = "说明：\n\n```ts\nconst a = 1;\nconst b = 2;";
-  expect(chatMarkdown(open, true)).toBe(open);
+  expect(chatMarkdown(open, { streaming: true })).toBe(open);
   const doc = parse(open);
   const block = doc.blocks.find((item) => item.type === "codeBlock");
   expect(block?.type).toBe("codeBlock");
   if (block?.type === "codeBlock") {
     expect(block.language).toBe("ts");
     // no chat hard-break spaces injected into the code
-    expect(block.code).toBe("const a = 1;\nconst b = 2;");
+    expect(block.code).toBe(CODE);
   }
 });
 
-test("streaming edge frames keep a block instead of an empty document", () => {
-  expect(chatMarkdown("```ts", true)).toBe("```ts\n");
-  expect(chatMarkdown("- ", true)).toBe("- \n");
-  expect(chatMarkdown("1. ", true)).toBe("1. \n");
-  expect(chatMarkdown("> ", true)).toBe("> \n");
+test("fences in lists and blockquotes keep their code byte-exact", () => {
+  for (const fixture of [LIST_FENCE, STAR_FENCE, QUOTE_FENCE, NESTED_QUOTE_FENCE, QUOTE_LIST_FENCE]) {
+    expect(codeTexts(fixture, false)).toEqual([CODE]);
+    expect(codeTexts(fixture, true)).toEqual([CODE]);
+  }
+  // The paragraph before a list fence may gain its chat hard break; the fence
+  // and its code must not.
+  expect(chatMarkdown(LIST_FENCE)).toContain("    const a = 1;\n    const b = 2;\n    ```");
+});
+
+test("indented code blocks are not rewritten", () => {
+  for (const fixture of [INDENTED, QUOTE_INDENTED, LIST_INDENTED]) {
+    expect(codeTexts(fixture, false)).toEqual([CODE]);
+    expect(codeTexts(fixture, true)).toEqual([CODE]);
+  }
+  // Nothing inside an indented block gets the two-space chat break.
+  expect(codeTexts(INDENTED, false)[0]).toBe(CODE);
+});
+
+test("info strings open fences, and an info string never closes one", () => {
+  expect(chatMarkdown(INFO_FENCE)).toBe(INFO_FENCE);
+  expect(codeTexts(INFO_FENCE, false)).toEqual([CODE]);
+  // A ` ```js ` line inside a ```ts fence is code, not a close: the lines
+  // after it must keep their bytes too.
+  expect(chatMarkdown(CLOSING_INFO)).toBe(CLOSING_INFO);
+  expect(codeTexts(CLOSING_INFO, false)).toEqual(["const a = 1;\n```js\nconst b = 2;"]);
+  // An outer ```md fence's inner ` ```ts ` line is code (an info-string line
+  // cannot close the outer fence); the trailing ` ``` ` opens an empty fence.
+  expect(chatMarkdown(INNER_INFO)).toBe(INNER_INFO);
+  expect(codeTexts(INNER_INFO, false)).toEqual(["```ts\nconst a = 1;", ""]);
+  // While streaming, the empty trailing fence is padded so it stays visible
+  // instead of disappearing until the next token.
+  expect(codeTexts(INNER_INFO, true)).toEqual(["```ts\nconst a = 1;", ""]);
+});
+
+test("streaming edge frames in containers keep a block instead of an empty document", () => {
+  expect(chatMarkdown("```ts", { streaming: true })).toBe("```ts\n");
+  expect(chatMarkdown("- ", { streaming: true })).toBe("- \n");
+  expect(chatMarkdown("1. ", { streaming: true })).toBe("1. \n");
+  expect(chatMarkdown("> ", { streaming: true })).toBe("> \n");
+  expect(chatMarkdown("> > ", { streaming: true })).toBe("> > \n");
+  expect(chatMarkdown("> - ", { streaming: true })).toBe("> - \n");
+  expect(chatMarkdown("> ```ts", { streaming: true })).toBe("> ```ts\n");
+  expect(chatMarkdown("> > ```ts", { streaming: true })).toBe("> > ```ts\n");
+  expect(chatMarkdown("> - ```ts", { streaming: true })).toBe("> - ```ts\n");
+  expect(chatMarkdown("1. item\n    ```ts", { streaming: true })).toBe("1. item  \n    ```ts\n");
+  // Each padded frame parses to a visible block (not an empty document).
+  for (const fixture of [
+    "```ts",
+    "> ",
+    "> > ",
+    "> - ",
+    "> ```ts",
+    "> > ```ts",
+    "> - ```ts",
+    "1. item\n    ```ts",
+  ]) {
+    expect(parse(fixture).blocks.length).toBeGreaterThan(0);
+  }
   // Committed text is never padded.
-  expect(chatMarkdown("```ts", false)).toBe("```ts");
-  expect(chatMarkdown("- ", false)).toBe("- ");
+  expect(chatMarkdown("```ts", {})).toBe("```ts");
+  expect(chatMarkdown("- ", {})).toBe("- ");
+});
+
+test("math keeps TextView's default (formulas do not regress to literal text)", () => {
+  const doc = TextView.parse(chatMarkdown("质能方程 $E=mc^2$。"), { html: true });
+  const paragraph = doc.blocks[0];
+  expect(paragraph?.type).toBe("paragraph");
+  if (paragraph?.type === "paragraph") {
+    expect(paragraph.content.some((inline) => inline.type === "math")).toBe(true);
+  }
 });
 
 test("a streamed table never regresses from table to paragraph", () => {
@@ -90,6 +188,32 @@ test("a streamed fence never regresses from code to plain text", () => {
   }
 });
 
+test("container fences never regress and never receive injected spaces", () => {
+  for (const fixture of [
+    LIST_FENCE,
+    QUOTE_FENCE,
+    NESTED_QUOTE_FENCE,
+    QUOTE_LIST_FENCE,
+    INDENTED,
+    QUOTE_INDENTED,
+    LIST_INDENTED,
+  ]) {
+    let sawCode = false;
+    for (let i = 1; i <= fixture.length; i += 1) {
+      const blocks = parse(fixture.slice(0, i)).blocks;
+      const found = codeBlocks(blocks);
+      if (found.length > 0) sawCode = true;
+      if (sawCode) expect(found.length).toBeGreaterThan(0);
+      for (const block of found) {
+        for (const line of block.code.split("\n")) {
+          // A chat hard break inside code would end the line with two spaces.
+          expect(line.endsWith("  ")).toBe(false);
+        }
+      }
+    }
+  }
+});
+
 test("streamed lists and quotes never regress", () => {
   for (const [fixture, expected] of [
     [LIST, "list"],
@@ -106,7 +230,11 @@ test("streamed lists and quotes never regress", () => {
 });
 
 test("the document never collapses once the reply has content", () => {
-  for (const fixture of [FENCE, TABLE, LIST, NESTED, QUOTE, LINK, MIXED]) {
+  // `QUOTE_FENCE` alone starts on a quote marker; a lone inline marker frame
+  // (`> \``) is the parser's own streaming edge, outside this change. A real
+  // reply has prose before the quote, and then no frame may collapse.
+  const QUOTE_REPLY = `引用：\n\n${QUOTE_FENCE}`;
+  for (const fixture of [FENCE, TABLE, LIST, NESTED, QUOTE, LINK, MIXED, LIST_FENCE, QUOTE_REPLY]) {
     let sawContent = false;
     for (let i = 1; i <= fixture.length; i += 1) {
       const current = parse(fixture.slice(0, i));

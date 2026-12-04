@@ -12,6 +12,7 @@
 // tokens and the streaming caret.
 import { openUrl, View } from "nsh";
 import { TextView } from "nsh/base";
+import { store } from "../data/store";
 import { color, font, lineHeight, radius, space, typeScale } from "../ui/kit";
 import { chatMarkdown } from "./chat-markdown";
 
@@ -20,8 +21,26 @@ import { chatMarkdown } from "./chat-markdown";
 const CODE_ACTIONS = [{ id: "copy", label: "复制代码" }];
 
 /** Only real external targets leave the app; `#anchor` and any other scheme
- * stay reported, as `TextView`'s default. */
+ * stay reported, as `TextView`'s default. `mailto:` is in `nsh.json`'s
+ * `openUrl.schemes`, and a failure is surfaced rather than swallowed. */
 export const isExternalUrl = (url: string) => /^(?:https?:|mailto:)/i.test(url);
+
+/** Open a link outside the app. No app for the scheme and a denied capability
+ * are both reported to the reader instead of vanishing (the same feedback the
+ * settings surfaces give). */
+function openExternal(url: string) {
+  void openUrl(url).then(
+    (result) => {
+      if (!result.opened) store.flash({ tone: "danger", text: `没有应用能打开链接：${url}` });
+    },
+    (error: unknown) => {
+      store.flash({
+        tone: "danger",
+        text: `无法打开链接：${error instanceof Error ? error.message : String(error)}`,
+      });
+    },
+  );
+}
 
 /** The streaming caret: a 2px token bar that pulses where the text arrives.
  * `TextView` takes it as an element, so it stays a decoration, not a second
@@ -56,13 +75,15 @@ export function MessageResponse(props: {
   return (
     <TextView
       testID={props.testID}
-      markdown={chatMarkdown(props.text, streaming())}
-      options={{ streaming: streaming(), math: false, html: true }}
+      markdown={chatMarkdown(props.text, { streaming: streaming() })}
+      // `math` keeps TextView's default (true): `$…$` rendered under the old
+      // raw-TextView path and must not regress to literal text here.
+      options={{ streaming: streaming(), html: true }}
       selectable
       codeBlockActions={CODE_ACTIONS}
       streamingCaret={streaming() ? <StreamCaret /> : undefined}
       onLinkPress={({ url }) => {
-        if (isExternalUrl(url)) void openUrl(url).catch(() => undefined);
+        if (isExternalUrl(url)) openExternal(url);
       }}
       styles={{
         root: {

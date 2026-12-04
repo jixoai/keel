@@ -276,7 +276,7 @@ export function ReasoningBlock(props: {
           <View style={{ flex: 1 }}>
             <If
               when={platform.idiom === "terminal"}
-              else={<MessageResponse text={props.text} compact />}
+              else={<MessageResponse text={props.text} compact streaming={props.running} />}
             >
               <Text
                 style={{

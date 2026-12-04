@@ -48,7 +48,7 @@ jobs:
       - name: install NSH
         run: |
           set -euo pipefail
-          curl -fsSL https://nsh.dev/install.sh | NSH_VERSION=v0.8.0 sh -s --
+          curl -fsSL https://nsh.dev/install.sh | NSH_VERSION=v0.8.1 sh -s --
           echo "$HOME/.nsh/bin" >> "$GITHUB_PATH"
 
       - name: install Rust 1.100.1 and targets
@@ -68,7 +68,7 @@ jobs:
             ${{ runner.temp }}/nsh-target-arm64
             ${{ runner.temp }}/nsh-target-x86_64
             ${{ runner.temp }}/nsh-windows-target
-          key: nsh-native-${{ runner.arch }}-0.8.0-rust-1.100.1-v2
+          key: nsh-native-${{ runner.arch }}-0.8.1-rust-1.100.1-v2
 
       - name: package the native client (arm64)
         env:
@@ -198,7 +198,7 @@ jobs:
       - name: install NSH
         run: |
           set -euo pipefail
-          curl -fsSL https://nsh.dev/install.sh | NSH_VERSION=v0.8.0 sh -s --
+          curl -fsSL https://nsh.dev/install.sh | NSH_VERSION=v0.8.1 sh -s --
           echo "$HOME/.nsh/bin" >> "$GITHUB_PATH"
 
       - uses: actions/cache@v4

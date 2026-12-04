@@ -38,6 +38,18 @@ line or at a bare list/quote marker MUST keep a block in the document.
 - **THEN** the reply shows a code block containing exactly `const a = 1;`
 - **AND** no trailing chat hard-break spaces are inserted into the code
 
+#### Scenario: fenced or indented code inside a container
+- **WHEN** the stream is inside code that lives in a blockquote (`> ```ts`),
+  a list item (`1. run` followed by an indented fence, including `> - ```ts`),
+  or a four-space indented code block
+- **THEN** the code block contains exactly the source code lines, with no chat
+  hard-break space appended to any line
+- **AND** the copy action writes those same bytes
+- **AND** a fence line carrying an info string (` ```ts `) inside an outer
+  fence does not close it
+- **AND** an opening fence line at the end of such a container keeps an empty
+  code block and the caret while streaming
+
 #### Scenario: half table
 - **WHEN** the stream has produced a header row and a partial delimiter or a
   partial body row

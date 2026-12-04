@@ -49,8 +49,8 @@ the command above.
   into one paragraph. Tables, fence, nested list and quote render in both.
 - `after-04-turn-streaming.png` / `after-05-turn-settled.png`: the production
   `TurnRow` path — reasoning folded to one live summary line while streaming,
-  the answer in the same position, then the settled turn with `复制回答` and a
-  full answer.
+  the answer in the same position, then the settled turn with its action line
+  (the capture hovers the row, so `复制回答` is visible) and a full answer.
 - `after-06-reasoning-folded.png` / `after-07-reasoning-expanded.png`: two
   reasoning segments; the first expands without opening the second.
 - `after-08-code-copy.png`: hovering the fenced block shows the built-in

@@ -20,7 +20,8 @@
     "openUrl": {
       "schemes": [
         "https",
-        "http"
+        "http",
+        "mailto"
       ]
     },
     "host": [

@@ -12,13 +12,19 @@
 - [x] 1.3 Keep the committed path identical to the streaming path: the same
       function runs on the final text (no streaming-only repair), so the
       partial → committed swap cannot change the parse.
+- [x] 1.4 Scan CommonMark containers when deciding what is code: nested
+      blockquotes, list content indents (`- `/`* `/`1. ` and `> - `
+      combinations), and four-space indented code blocks. A closing fence must
+      be fence characters plus whitespace only, so an info-string line never
+      closes an outer fence.
 
 ## 2. Response renderer and code block
 
 - [x] 2.1 Add `MessageResponse` (`web/src/screens/message-markdown.tsx`):
-      `TextView` with `options={{ streaming, math: false, html: true }}`,
-      kit typography, selectable text, the streaming caret, and external link
-      opening (`openUrl` for `http(s)`/`mailto`, anchors stay reported).
+      `TextView` with `options={{ streaming, html: true }}` (math keeps the
+      `TextView` default the old renderer used), kit typography, selectable
+      text, the streaming caret, and external link opening (`openUrl` for
+      `http(s)`/`mailto` with the scheme in `nsh.json`, anchors stay reported).
 - [x] 2.2 Add the built-in code-block copy action (`codeBlockActions:
       [{ id: "copy", label: "复制代码" }]`); no clipboard code of our own.
 - [x] 2.3 Route `AssistantText`'s graphical branch in
@@ -47,6 +53,11 @@
 - [x] 4.3 Capture before/after screenshots of the same scripted streaming turn
       at the same prefixes (web target), plus TUI cells; record them in
       `openspec/changes/keel-chat-markdown-streaming/evidence/`.
+- [x] 4.4 Cover container code end to end: list-indented, blockquote and
+      nested blockquote fences, indented code blocks, opening/closing fences
+      with info strings, byte-exact `TextView.parse(...).code` at every
+      streaming prefix, the actual clipboard bytes, and a stateful harness
+      that swaps the live partial for the committed answer in the same app.
 
 ## 5. Verification and hand-off
 
@@ -61,6 +72,12 @@
       `nsh-extra` in `web/nsh.lock`, update `web/README.md`, and re-run
       `nsh check`, the new fixtures, the conversation/realtime/App TUI tests
       and the web target on 0.8.1.
+- [x] 5.5 Independent review fixes: container-aware fence scan (code bytes +
+      copy), release pipeline pinned to nsh 0.8.1 (`release.yml` installs and
+      cache key, `docs/WEBUI.md`), default headless hover gate, `mailto`
+      capability + surfaced open failures, `math` default restored, reasoning
+      body streaming flag, settled-turn evidence hover, and the
+      `chatMarkdown(text, { streaming })` signature/docs alignment.
 
 ## Follow-ups (not in this PR)
 

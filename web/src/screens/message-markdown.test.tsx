@@ -13,6 +13,19 @@ const harness = (params: Record<string, unknown>, width = 760) =>
 
 const screenOf = (app: { texts: () => string[] }) => app.texts().join("\n");
 
+/** Reveal a code block's built-in action. Touch idioms show it always; a
+ * pointer idiom needs a hover, and a terminal may have neither (then the
+ * caller skips the copy assertion). */
+const revealCodeAction = async (app: Awaited<ReturnType<typeof harness>>, snippet: string): Promise<boolean> => {
+  if (app.shows("label:复制代码")) return true;
+  try {
+    await app.hover(`text:/${snippet}/`);
+  } catch {
+    // A phone has no pointer; the action is already visible on touch.
+  }
+  return app.shows("label:复制代码");
+};
+
 test("streamed fence: the open code block keeps its code and text", async () => {
   const app = await harness({ scenario: "response", chars: FENCE_PREFIX, streaming: true });
   const screen = screenOf(app);
@@ -75,11 +88,40 @@ test("the turn row streams the same Markdown surface", async () => {
 
 test("code block copy is the renderer's built-in action", async () => {
   const app = await harness({ scenario: "response", chars: FULL_PREFIX, streaming: false });
-  await app.hover("text:/const ready/");
-  // The action row is pointer-only chrome; the terminal face has no hover.
-  if (!app.shows("label:复制代码")) return;
+  if (!(await revealCodeAction(app, "const ready"))) return;
   await app.press("label:复制代码");
   expect(app.clipboard()).toBe("const ready = true;\nconsole.log(ready);");
+});
+
+test("container code copies exactly its code, without chat hard breaks", async () => {
+  // The list item's paragraph may gain a chat hard break; the fenced or
+  // indented code must reach the clipboard byte for byte in every container.
+  const fixtures: Array<[string, string]> = [
+    ["1. run:\n    ```ts\n    const a = 1;\n    const b = 2;\n    ```", "const a = 1;\nconst b = 2;"],
+    ["> ```ts\n> const a = 1;\n> const b = 2;\n> ```", "const a = 1;\nconst b = 2;"],
+    ["说明\n\n    const a = 1;\n    const b = 2;", "const a = 1;\nconst b = 2;"],
+  ];
+  for (const [text, expected] of fixtures) {
+    const app = await harness({ scenario: "response", text });
+    await app.waitFor("text:/const a = 1/");
+    if (!(await revealCodeAction(app, "const a = 1"))) continue;
+    await app.press("label:复制代码");
+    expect(app.clipboard()).toBe(expected);
+  }
+});
+
+test("the partial is replaced by the committed answer in the same row", async () => {
+  const app = await harness({ scenario: "transition", chars: FENCE_PREFIX });
+  await app.waitFor("text:/工作中/");
+  // One live code block while streaming.
+  expect(screenOf(app).match(/const ready = true;/g)?.length).toBe(1);
+  // The harness commits in place: the partial stops, the committed answer
+  // and the settled action line appear, without a second answer row.
+  await app.press("id:commit-answer");
+  await app.waitFor("text:/复制回答/");
+  await app.waitFor("text:/嵌套列表/");
+  await app.waitFor("text:/工作中/", { state: "gone" });
+  expect(screenOf(app).match(/const ready = true;/g)?.length).toBe(1);
 });
 
 test("only external schemes leave the app", () => {

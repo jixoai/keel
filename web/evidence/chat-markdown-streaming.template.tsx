@@ -103,6 +103,10 @@ test("chat markdown streaming evidence", async () => {  for (const [variant, sce
 
   const settledTurn = await harness({ scenario: "turn", chars: FULL_PREFIX, streaming: false });
   await settledTurn.waitFor("text:/复制回答/");
+  // The turn's action line is pointer-only chrome on the web: hover the row so
+  // the settled shot actually shows `复制回答`, not just holds it at opacity 0.
+  await settledTurn.hover("text:/嵌套列表/");
+  await settledTurn.waitFor("label:复制回答");
   await shot(settledTurn, "after-05-turn-settled");
 
   const reasoning = await harness({ scenario: "reasoning", streaming: true });
