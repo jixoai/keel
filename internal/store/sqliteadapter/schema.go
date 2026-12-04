@@ -83,7 +83,7 @@ var controlSpec = schemaSpec{
 var tenantSpec = schemaSpec{
 	name:          "tenant",
 	applicationID: 0x4B454C54, // "KELT"
-	version:       15,
+	version:       16,
 	tenantGuard:   true,
 	migrations: []migration{
 		{version: 1, statements: tenantSchemaV1},
@@ -101,6 +101,7 @@ var tenantSpec = schemaSpec{
 		{version: 13, statements: tenantSchemaV13},
 		{version: 14, statements: tenantSchemaV14},
 		{version: 15, statements: tenantSchemaV15},
+		{version: 16, statements: tenantSchemaV16},
 	},
 	requiredTables: []string{
 		"schema_migrations",
@@ -123,6 +124,7 @@ var tenantSpec = schemaSpec{
 		"plugin_config",
 		"plugin_dependency",
 		"plugin_action_tasks",
+		"browser_port_journal",
 		"file_manifest",
 		"session_snapshot",
 		"approval_provenance",
@@ -1579,4 +1581,62 @@ var tenantSchemaV15 = []string{
 
 	`CREATE INDEX plugin_action_tasks_lease
 		ON plugin_action_tasks (tenant_id, state, lease_expires_at)`,
+}
+
+// tenantSchemaV16 adds the BrowserPort unknown-outcome journal (change
+// keel-browser-port, task 3.3). It mirrors PostgreSQL's
+// browser_port_journal one-for-one: TEXT UUIDs, INTEGER Unix microseconds,
+// tenant_id first in the primary key and every index.
+//
+// Only unknown_outcome rows are written; the CHECK constraint is the database
+// backstop. A reconciliation updates the same row, it never inserts a second
+// kind of row. No page body, HTML/text/snapshot bytes, form values, blob
+// references, cookies or credentials have a column here: evidence is only the
+// five SHA-256 digests. purge_at is created_at + the host's configured
+// retention; the purge index supports the tenant + time delete on both
+// dialects.
+//
+// This is an append-only migration: v1-v15 are untouched.
+var tenantSchemaV16 = []string{
+	`CREATE TABLE browser_port_journal (
+		tenant_id         TEXT NOT NULL,
+		journal_id        TEXT NOT NULL,
+		request_id        TEXT NOT NULL,
+		caller_kind       TEXT NOT NULL DEFAULT '',
+		caller_id         TEXT NOT NULL DEFAULT '',
+		bot_id            TEXT NOT NULL,
+		account_id        TEXT NOT NULL,
+		session_id        TEXT NOT NULL,
+		tool_call_id      TEXT NOT NULL,
+		account_ref       TEXT NOT NULL,
+		profile_ref       TEXT NOT NULL,
+		lease_id          TEXT NOT NULL DEFAULT '',
+		command           TEXT NOT NULL,
+		outcome           TEXT NOT NULL CHECK (outcome = 'unknown_outcome'),
+		phase             TEXT NOT NULL DEFAULT ''
+		                  CHECK (phase IN ('', 'connect', 'dispatch', 'observe', 'human', 'download')),
+		attempted         INTEGER NOT NULL DEFAULT 0 CHECK (attempted IN (0, 1)),
+		html_sha256       TEXT NOT NULL DEFAULT '',
+		text_sha256       TEXT NOT NULL DEFAULT '',
+		snapshot_sha256   TEXT NOT NULL DEFAULT '',
+		screenshot_sha256 TEXT NOT NULL DEFAULT '',
+		download_sha256   TEXT NOT NULL DEFAULT '',
+		created_at        INTEGER NOT NULL,
+		purge_at          INTEGER NOT NULL,
+		reconciled_at     INTEGER,
+		reconciliation    TEXT NOT NULL DEFAULT ''
+		                  CHECK (reconciliation IN ('', 'ok', 'failed', 'needs_human', 'abandoned')),
+		PRIMARY KEY (tenant_id, journal_id),
+		CHECK (command IN ('open', 'read', 'snapshot', 'click', 'fill', 'press',
+		                   'scroll', 'waitFor', 'upload', 'download', 'screenshot',
+		                   'getState', 'resume', 'release', 'close')),
+		CHECK ((reconciled_at IS NULL) = (reconciliation = '')),
+		CHECK (purge_at > created_at)
+	)`,
+
+	`CREATE INDEX browser_port_journal_purge
+		ON browser_port_journal (tenant_id, purge_at)`,
+
+	`CREATE INDEX browser_port_journal_created
+		ON browser_port_journal (tenant_id, created_at DESC)`,
 }

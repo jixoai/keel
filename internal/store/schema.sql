@@ -1730,3 +1730,67 @@ ALTER TABLE command_invocations ADD COLUMN IF NOT EXISTS lease_until timestamptz
 
 CREATE INDEX IF NOT EXISTS command_invocations_session
     ON command_invocations (tenant_id, session_id, created_at DESC);
+
+-- BrowserPort unknown-outcome journal (change keel-browser-port, task 3.3).
+--
+-- Only `unknown_outcome` rows are written: an ordinary ok/failed/timeout
+-- result is never journalled, and the CHECK constraint below is the database
+-- backstop for that rule. A later reconciliation updates the same row (sets
+-- reconciled_at/reconciliation); it never inserts a second row and never
+-- changes the outcome.
+--
+-- The row deliberately stores no page body, HTML/text/snapshot bytes, form
+-- values, blob references, cookies or credentials. Evidence is represented only
+-- by SHA-256 digests; the URL/title and every `*Ref` field stay out.
+--
+-- purge_at is created_at + the host's configured retention (30 days by
+-- default, bounded 7-90 in internal/browserport). Purge deletes by
+-- (tenant_id, purge_at) and is tenant-scoped on both dialects.
+CREATE TABLE IF NOT EXISTS browser_port_journal (
+    tenant_id         uuid NOT NULL,
+    journal_id        text NOT NULL,
+    request_id        text NOT NULL,
+    caller_kind       text NOT NULL DEFAULT '',
+    caller_id         text NOT NULL DEFAULT '',
+    bot_id            text NOT NULL,
+    account_id        uuid NOT NULL,
+    session_id        uuid NOT NULL,
+    tool_call_id      text NOT NULL,
+    account_ref       text NOT NULL,
+    profile_ref       text NOT NULL,
+    lease_id          text NOT NULL DEFAULT '',
+    command           text NOT NULL,
+    outcome           text NOT NULL,
+    phase             text NOT NULL DEFAULT '',
+    attempted         boolean NOT NULL DEFAULT false,
+    html_sha256       text NOT NULL DEFAULT '',
+    text_sha256       text NOT NULL DEFAULT '',
+    snapshot_sha256   text NOT NULL DEFAULT '',
+    screenshot_sha256 text NOT NULL DEFAULT '',
+    download_sha256   text NOT NULL DEFAULT '',
+    created_at        timestamptz NOT NULL DEFAULT now(),
+    purge_at          timestamptz NOT NULL,
+    reconciled_at     timestamptz,
+    reconciliation    text NOT NULL DEFAULT '',
+    PRIMARY KEY (tenant_id, journal_id),
+    CONSTRAINT browser_port_journal_unknown_only
+        CHECK (outcome = 'unknown_outcome'),
+    CONSTRAINT browser_port_journal_command
+        CHECK (command IN ('open', 'read', 'snapshot', 'click', 'fill', 'press',
+                           'scroll', 'waitFor', 'upload', 'download', 'screenshot',
+                           'getState', 'resume', 'release', 'close')),
+    CONSTRAINT browser_port_journal_phase
+        CHECK (phase IN ('', 'connect', 'dispatch', 'observe', 'human', 'download')),
+    CONSTRAINT browser_port_journal_reconciliation
+        CHECK (reconciliation IN ('', 'ok', 'failed', 'needs_human', 'abandoned')),
+    CONSTRAINT browser_port_journal_reconciled_pair
+        CHECK ((reconciled_at IS NULL) = (reconciliation = '')),
+    CONSTRAINT browser_port_journal_purge_after_created
+        CHECK (purge_at > created_at)
+);
+
+CREATE INDEX IF NOT EXISTS browser_port_journal_purge
+    ON browser_port_journal (tenant_id, purge_at);
+
+CREATE INDEX IF NOT EXISTS browser_port_journal_created
+    ON browser_port_journal (tenant_id, created_at DESC);

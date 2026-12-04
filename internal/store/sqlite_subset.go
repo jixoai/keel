@@ -106,6 +106,16 @@ type sqliteSubset interface {
 	listPluginActionsByState(context.Context, uuid.UUID, string, int) ([]PluginActionTaskRow, error)
 	listPluginActions(context.Context, uuid.UUID, int) ([]PluginActionTaskRow, error)
 
+	// BrowserPort unknown-outcome journal (sqlite_browser_port_journal.go,
+	// tenant schema v16). Only unknown_outcome rows are inserted; reconciliation
+	// updates the same row.
+	recordBrowserPortJournal(context.Context, BrowserPortJournalRow) error
+	getBrowserPortJournal(context.Context, uuid.UUID, string) (BrowserPortJournalRow, error)
+	getBrowserPortJournalForCaller(context.Context, uuid.UUID, string, string, uuid.UUID, uuid.UUID, string) (BrowserPortJournalRow, error)
+	listBrowserPortJournal(context.Context, uuid.UUID, time.Time, time.Time, int) ([]BrowserPortJournalRow, error)
+	reconcileBrowserPortJournal(context.Context, uuid.UUID, string, string, time.Time) (BrowserPortJournalRow, error)
+	purgeBrowserPortJournal(context.Context, uuid.UUID, time.Time) (int64, error)
+
 	// Blob store and byte usage (sqlite_blobs.go). addRef stays tenant-scoped;
 	// casBlobExists, pendingThumbnails and releaseExpired are operator scans
 	// over initialized tenant files because their PostgreSQL SQL is global.

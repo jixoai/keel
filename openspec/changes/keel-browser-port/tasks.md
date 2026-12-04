@@ -5,8 +5,13 @@
 > binding, the lease registry and the in-process mock, and the exported conformance suite
 > runs against it. The wire handler (1.2), its host-side tests (4.2) and the edge-route
 > registration (1.3) landed with `wire.go`/`wire_test.go` and
-> `cmd/keel/browser_port*.go`; sidecar env (1.6), host journal/audit (3.3, 3.5), BU adapter
-> (5.x) and docs/gates (6.x) remain open.
+> `cmd/keel/browser_port*.go`; the host journal (3.3) landed with the PG/SQLite
+> `browser_port_journal`, the `Journal` service and its store adapter. Sidecar env (1.6),
+> audit (3.5), BU adapter (5.x) and docs/gates (6.x) remain open. The 1.3 edge route
+> covers `POST /v1/browser-port/v1/commands`; the design §1 journal read routes
+> (`GET /v1/browser-port/v1/journal/{journalId}` and the admin route) and returning the
+> host `journalId` on command results remain to be wired. The journal itself is not
+> model-facing.
 
 ## 1. Contract and wire surface
 
@@ -75,10 +80,25 @@
       Focus is a non-contract adapter behavior, not a result field.
 - [x] 3.2 Implement `timeout` with `phase` + `attempted`, idempotent `cancelled` and
       terminal `unknown_outcome`; block automatic retry of side-effecting commands.
-- [ ] 3.3 Add the `browser_port_journal` table (PostgreSQL and SQLite), write only
+- [x] 3.3 Add the `browser_port_journal` table (PostgreSQL and SQLite), write only
       `unknown_outcome`/reconciliation rows with a host-assigned `journalId`, add the
       trusted caller/operator read path and a 30-day default purge (7–90 configurable);
       never store page bodies, form values, blob refs or credentials.
+      Evidence: `internal/store/browser_port_journal.go` (row/validation, PG SQL,
+      `RecordBrowserPortJournal`, caller/operator reads, `ReconcileBrowserPortJournal`,
+      `PurgeBrowserPortJournal`), `sqlite_browser_port_journal.go` (parity, tenant-file
+      writes), PG `schema.sql` + SQLite tenant schema v16 (`browser_port_journal`, the
+      `outcome = 'unknown_outcome'` CHECK, purge/created indexes), `rls.go` registration,
+      `internal/browserport/journal.go` (host-assigned `bpj_...`, unknown-only,
+      7–90-day retention validation, caller binding, operator reads, reconciliation) and
+      `internal/browserport/storeadapter` (the only store binding; business layer builds
+      no SQL). Tests: `browser_port_journal_test.go` (PG schema/RLS/reads/purge),
+      `browser_port_journal_sqlite_test.go` (SQLite schema/guard/reads/purge),
+      `sqliteadapter/schema_v16_test.go` (v15 → v16 upgrade), `journal_test.go` (business
+      rules, sensitive-field absence) and `storeadapter/storeadapter_test.go` (SQLite
+      round-trip). Scope boundary: the design §1 journal HTTP routes remain open (the 1.3
+      edge route currently covers the command route); 3.5 owns command audit. The journal
+      itself is not model-facing.
 - [x] 3.4 Implement evidence capture, bounded text/HTML, redaction of password/cookie/
       auth/CSRF-shaped values and fail-closed redaction.
 - [ ] 3.5 Audit every command/resume/lease/journal operation with the required fields and
