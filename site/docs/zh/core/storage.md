@@ -25,7 +25,7 @@ schema 分两处：
 - `internal/store/schema.sql` —— 基础表；
 - `internal/kernel/schema/0001…0005*.sql` —— 内核迁移：fencing、工具调用索引、外部/交接、待读输入、
   loadout revision。迁移在启动时于事务内执行（`SET LOCAL statement_timeout=0`），锁等待由
-  `lock_timeout=30s` 兜底并在 `55P03` 上自动重试（`docs/RUNBOOK.md:206`）。
+  `lock_timeout=30s` 兜底并在 `55P03` 上自动重试（`docs/RUNBOOK.md:886`）。
 
 | 表 | 用途 | 关键细节 |
 |---|---|---|
