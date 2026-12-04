@@ -38,4 +38,7 @@ func TestNeedsMacInstall(t *testing.T) {
 	if needsMacInstall("/USERS/ANN/APPLICATIONS/KEEL.APP/CONTENTS/MACOS/KEEL", app) {
 		t.Fatalf("the installed path comparison must be case-insensitive")
 	}
+	if needsMacInstall("/Applications/Keel.app/Contents/MacOS/keel", app) {
+		t.Fatalf("any .app launcher is already installed, not a downloaded binary")
+	}
 }

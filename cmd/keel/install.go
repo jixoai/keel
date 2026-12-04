@@ -112,12 +112,25 @@ func removeCLIShim(stdout io.Writer) {
 	}
 }
 
+// runningFromAppBundle reports whether exe is any macOS .app launcher, not
+// only the default ~/Applications copy.
+func runningFromAppBundle(exe string) bool {
+	lower := strings.ToLower(filepath.ToSlash(exe))
+	return strings.Contains(lower, ".app/contents/macos/keel")
+}
+
 // needsMacInstall reports whether exe is a downloaded binary rather than the
-// launcher inside the installed app. The comparison is case-insensitive
-// because macOS filesystems usually are.
+// launcher inside an installed app. Symlinks are resolved first; the path
+// comparison is case-insensitive because macOS filesystems usually are.
 func needsMacInstall(exe, app string) bool {
+	if resolved, err := filepath.EvalSymlinks(exe); err == nil {
+		exe = resolved
+	}
 	target := filepath.Join(app, "Contents", "MacOS", "keel")
-	return !strings.EqualFold(filepath.Clean(exe), filepath.Clean(target))
+	if strings.EqualFold(filepath.Clean(exe), filepath.Clean(target)) {
+		return false
+	}
+	return !runningFromAppBundle(exe)
 }
 
 func defaultApplicationsDir() (string, error) {

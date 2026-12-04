@@ -27,9 +27,9 @@ import (
 	"github.com/jixoai/keel/internal/logsafe"
 )
 
-// runDefaultCmd is what a double-click (or a bare `keel`) does: on Windows it
-// first registers the app for the current user if needed, then starts the
-// product. No arguments, no environment, no terminal input.
+// runDefaultCmd is what a double-click (or a bare `keel`) does: on Windows and
+// macOS it first registers the app for the current user if needed, then starts
+// the product. No arguments, no environment, no terminal input.
 func runDefaultCmd(stdout, stderr io.Writer) int {
 	if runtime.GOOS == "windows" && hasInstallableAssets() {
 		if dir, err := windowsInstallDir(); err == nil {
@@ -53,7 +53,11 @@ func runDefaultCmd(stdout, stderr io.Writer) int {
 			if exe, err := os.Executable(); err == nil && needsMacInstall(exe, app) {
 				if _, err := os.Stat(app); err != nil {
 					if code := installMacApp("", true, false, stdout, stderr); code != 0 {
-						return code
+						// A concurrent first run may have installed the app while
+						// this one was copying; that is success, not a failure.
+						if _, statErr := os.Stat(app); statErr != nil {
+							return code
+						}
 					}
 				}
 			}
