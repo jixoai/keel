@@ -105,3 +105,6 @@
   TABLE units and 3-run sums, clean stale results, disclose the shim's
   `Error.Code()`/no-op authorizer, add pluginstorage, fix adapter-failure
   wording, add `WithModule`, and record git/driver versions.
+- [x] 8.5 Update the PR body and issue comment, and post an itemized review
+  reply on PR #30
+  ([comment](https://github.com/jixoai/keel/pull/30#issuecomment-7412905436)).
