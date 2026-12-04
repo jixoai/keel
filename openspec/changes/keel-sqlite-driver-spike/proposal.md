@@ -56,8 +56,8 @@ The change does **not** modify `internal/store/sqliteadapter`, the root
 
 - `storage-sqlite`: the existing engine-replacement gate gains explicit,
   testable requirements for measured parity, `$N` parameter semantics and a
-  public per-connection authorizer hook. The production baseline stays
-  modernc.
+  recorded authorizer-difference requirement that is non-blocking under the
+  semantic-only storage interface. The production baseline stays modernc.
 
 ## Impact
 

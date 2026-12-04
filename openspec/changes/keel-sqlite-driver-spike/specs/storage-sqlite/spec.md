@@ -28,29 +28,38 @@ The measurement MUST cover, with WAL enabled and 64 concurrent writers:
 - **AND** the report separates explicit transactions from autocommit and states
   the measured busy/lock error rate rather than claiming none occurred
 
-### Requirement: A replacement driver preserves the runtime authorizer
+### Requirement: Authorizer differences are recorded, not a switch gate
 
-The candidate driver MUST expose a public per-connection pre-execution hook
-whose policy can deny, on every physical runtime connection: main-schema DDL,
-`tenant_meta` writes, `ATTACH`/`DETACH`, and setting
-`PRAGMA writable_schema`. The hook MUST be selectable independently of the
-privileged migration connection, as modernc's private `Driver` +
-`RegisterConnectionHook` + `Authorizer` are in
-`internal/store/sqliteadapter/authorizer.go`.
+A candidate driver that exposes no public per-connection pre-execution hook
+MUST have the difference recorded, with the A/B negative-control evidence:
+what modernc's `RegisterConnectionHook` + `Authorizer` denies on the runtime
+pool (`internal/store/sqliteadapter/authorizer.go`), and what the candidate
+allows on a bare connection (DDL, `tenant_meta` writes, `ATTACH`/`DETACH`,
+`PRAGMA writable_schema`). This is a defense-in-depth difference, not a switch
+gate: the storage layer exposes semantic interfaces and does not let callers
+concatenate raw SQL (Owner clarification on #22).
 
-If the candidate exposes only an internal authorizer used for its own
-classification, the change MUST record exactly which Keel denials are lost,
-must run the same negative-control statements against both drivers, and MUST
-NOT switch the engine until an equivalent public hook exists or an equivalent
-architectural boundary is proven by conformance tests.
+If such a candidate is adopted, the tenant authorizer-denial tests MAY be
+changed to trigger-only semantics: tenant file isolation, guard triggers and
+the semantic-layer tenant predicate/validation. The change MUST record that
+this is the Owner's semantic-interface exception, not a silent deletion of a
+security test, and MUST keep the A/B evidence. The authorizer MUST become a
+blocker only if the supported storage/plugin interface later allows raw SQL or
+a caller-held connection.
 
-#### Scenario: guard-trigger removal and identity rewrite
+The hard switch blockers for this decision are `$N` parameter-binding
+correctness and the absence of a reliable production-pool performance
+advantage. The authorizer difference is not one of them.
 
-- **WHEN** a callback on the runtime connection issues `DROP TRIGGER` and then
-  `UPDATE tenant_meta`
-- **THEN** the candidate driver denies both at the driver layer
-- **AND** the trigger-only baseline (no authorizer) is shown to allow both, so
-  the test proves the extra layer rather than the trigger
+#### Scenario: candidate without a public authorizer
+
+- **WHEN** the candidate has no public authorizer and the adapter's
+  authorizer-denial tests are changed to trigger-only semantics
+- **THEN** the change records the A/B statements and the difference
+- **AND** the trigger-only tests still prove tenant file isolation and guard
+  trigger behavior
+- **AND** the `$N` parameter and production-pool performance gates remain
+  unchanged
 
 ### Requirement: A replacement driver preserves SQLite parameter semantics
 
@@ -68,10 +77,13 @@ every affected statement is rewritten and re-tested.
 
 ### Requirement: A replacement driver passes the existing conformance suite
 
-The existing `internal/store/sqliteadapter` and `internal/store` SQLite tests
-MUST run against the candidate behind a minimal swap (build tag, shim or scratch
-adapter). If a full swap is too invasive for a spike, the change MUST list the
-exact failing tests and the adapter changes each failure requires.
+The existing `internal/store/sqliteadapter`, `internal/store` and
+`internal/pluginstorage` SQLite tests MUST run against the candidate behind a
+minimal swap (build tag, shim or scratch adapter). An authorizer-denial test
+MAY be changed to trigger-only semantics under the authorizer requirement
+above; every such change MUST be listed. If a full swap is too invasive for a
+spike, the change MUST list the exact failing tests and the adapter changes
+each failure requires.
 
 A spike MUST end with one recorded recommendation: keep the current engine,
 adopt the candidate with named upstream work, or a hybrid. The spike MUST NOT

@@ -30,7 +30,9 @@ EOF
   echo "date: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
   echo "git: $(git -C "$repo" rev-parse HEAD)"
   echo "go: $(go version)"
-  echo "shim: $shim"
+  echo "modernc: $(cd "$here/../modernc" && go list -m modernc.org/sqlite)"
+  echo "liustack: $(cd "$here/../liustack" && go list -m github.com/liustack/sqlite)"
+  echo "shim: bench/swap/modernc-shim (authorizer no-op, Error.Code primary)"
 } > "$results/swap-meta.txt"
 
 cd "$tmp"

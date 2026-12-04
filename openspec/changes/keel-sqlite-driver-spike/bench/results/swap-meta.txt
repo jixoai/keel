@@ -1,4 +1,6 @@
-date: 2026-12-04T13:34:56Z
-git: 33ca1b8fd9181d53abd2a168d0516f08e3c98e3e
+date: 2026-12-04T14:00:34Z
+git: 79d0fe1fb0e8e4357469188a9a7dbc2eefd3c232
 go: go version go1.27.4 darwin/arm64
-shim: /Users/kzf/Dev/GitHub/jixoai/keel-worktrees/sqlite-driver-spike/openspec/changes/keel-sqlite-driver-spike/bench/swap/modernc-shim
+modernc: modernc.org/sqlite v1.63.0
+liustack: github.com/liustack/sqlite v0.5.0
+shim: bench/swap/modernc-shim (authorizer no-op, Error.Code primary)

@@ -42,8 +42,8 @@
   1-minute load average below 8. The 2-connection runs were added at 1-minute
   load 6.53 on a shared host with other test agents; they are indicative, not
   clean-room numbers. The independent review's 2-connection runs (different
-  load) agree on the parity conclusion, which is why the report does not claim
-  a precise ratio. Rerun on a quiet host for a capacity decision.
+  load) agree on the no-reliable-advantage conclusion, which is why the report
+  does not claim a precise ratio. Rerun on a quiet host for a capacity decision.
 
 ## Benchmark results
 
@@ -80,11 +80,13 @@ Interpretation:
   medians are 11,125 (modernc) vs 11,823 (liustack) inserts/s with overlapping
   ranges; the 2,000-insert medians are 12,803 vs 14,534 with overlapping
   ranges (8,232-15,269 vs 11,195-14,974). Modernc has the lower p50 and p99 in
-  both shapes (57/355 vs 118/758 µs; 51/244 vs 109/424 µs). The reviewer's
-  independent 2-connection run found the same parity (9.7k/8.0k/7.2k vs
-  7.6k/6.7k/7.2k at 500 inserts, and 15.0-16.6k vs 14.9-17.4k at 2,000).
-  Because both datasets are noisy, this is a parity call, not a precise
-  percentage; it is not a performance case for a driver swap.
+  both shapes (57/355 vs 118/758 µs; 51/244 vs 109/424 µs). The point
+  estimate favors liustack by +6.3% at 500 and +13.5% at 2,000, but the ranges
+  overlap and the reviewer's independent 500-insert run reverses the direction
+  (modernc 9.7k/8.0k/7.2k vs liustack 7.6k/6.7k/7.2k; at 2,000 it is mixed,
+  modernc 15.0-16.6k vs liustack 14.9-17.4k). Because both datasets are noisy,
+  this is a "no reliable advantage" call, not a precise percentage; it is not a
+  performance case for a driver swap.
 - **64-connection stress: liustack wins, but this is not Keel's pool.** At 64
   connections liustack is ~1.57x faster in `tx batch=1` (11.1k vs 7.1k
   inserts/s), ~8.6x faster in `tx batch=10` (53.7k vs 6.3k), and ~1.42x faster
@@ -241,7 +243,7 @@ production modernc consumer, `internal/pluginstorage/sqlite_open.go`).
 `bench/swap/count.py` produces `bench/results/swap-counts.txt`; the raw JSON is
 committed too.
 
-Counts at the review-fix commit (`33ca1b8f`; the adapter/store code is unchanged
+Counts at the review-fix commit (`79d0fe1f`; the adapter/store code is unchanged
 from `main`):
 
 | command | top pass | top fail | top skip | notes |
@@ -337,18 +339,25 @@ Why:
    must go through its issue process or a fork, which is heavy for a core
    dependency.
 
-Conditions to revisit (all required):
+Hard blockers (only these):
 
 - Upstream fixes `$N` binding to honor parameter indices, with tests for
   out-of-order placeholders (`?N` works in both drivers; only `$N` is broken).
-- The unmodified `internal/store/sqliteadapter`, `internal/store` and
-  `internal/pluginstorage` SQLite suites pass behind a minimal swap
-  (error-code adapter change allowed and listed).
 - The production-pool benchmark (2 connections) shows a meaningful, repeatable
-  win, not only the 64-connection stress result.
+  advantage, not only the 64-connection stress result. The current data shows
+  no reliable advantage.
+
+Evidence to re-run when revisiting (not hard blockers):
+
+- The suites run behind a minimal swap with only allowed adapter changes
+  listed: extended/primary error-code mapping; and tenant authorizer-denial
+  tests may be changed to trigger-only semantics (file isolation + guard
+  triggers + semantic-layer tenant predicate/validation). That test change is
+  the Owner's semantic-interface exception and must be recorded, not silent.
+  The `$N` failures must be gone via upstream fix or SQL rewrite.
 - Windows and power-loss/crash behavior are measured, not assumed.
 
-The authorizer gap is **not** in the required list. If Keel's plugin/storage
+The authorizer gap is **not** a hard blocker. If Keel's plugin/storage
 interface later allows raw SQL or a caller-held connection, add it back as a
 blocker.
 

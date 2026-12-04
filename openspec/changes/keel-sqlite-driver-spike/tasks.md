@@ -108,3 +108,15 @@
 - [x] 8.5 Update the PR body and issue comment, and post an itemized review
   reply on PR #30
   ([comment](https://github.com/jixoai/keel/pull/30#issuecomment-7412905436)).
+
+## 9. Second review follow-up (head `79d0fe1f`)
+
+- [x] 9.1 Make the authorizer non-blocking in both the `storage-sqlite` spec
+  delta and the revisit conditions: authorizer-denial tests may become
+  trigger-only semantics under the Owner's semantic-interface exception; the
+  hard blockers are `$N` binding and no reliable production-pool advantage.
+- [x] 9.2 Record the conformance run at `79d0fe1f`; make `swap-meta.txt` use a
+  relative shim path plus modernc/liustack versions.
+- [x] 9.3 Replace "parity" with "no reliable advantage" and state the point
+  estimates (+6.3%/+13.5%) with overlapping ranges and the independent
+  direction reversal.
