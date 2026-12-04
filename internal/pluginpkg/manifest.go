@@ -1315,6 +1315,13 @@ func (m *Manifest) validateNetworkBridge(errs *fieldSet, validKind bool) {
 		errs.add("provides.network_bridge.websocket",
 			"websocket requires methods to include GET (the Upgrade request is a GET)")
 	}
+	// Without the port name in entry.env the host injects nothing and the plugin
+	// can never bind the port the platform forwards to: a manifest that declares
+	// the surface is a silent dead surface (review P2-6). Require the minimum that
+	// makes the declaration mean something.
+	if !manifestContains(m.Entry.Env, networkBridgePortEnv) {
+		errs.add("entry.env", "provides.network_bridge requires entry.env to declare %s", networkBridgePortEnv)
+	}
 	switch {
 	case declaration.MaxBodyBytes < 0:
 		errs.add("provides.network_bridge.max_body_bytes", "max_body_bytes must not be negative")
@@ -1326,6 +1333,11 @@ func (m *Manifest) validateNetworkBridge(errs *fieldSet, validKind bool) {
 			"max_body_bytes %d exceeds the %d byte hard cap", declaration.MaxBodyBytes, NetworkBridgeBodyHardCap)
 	}
 }
+
+// networkBridgePortEnv is the variable name the host injects (internal/netbridge
+// owns the value; the name is duplicated here only because pluginpkg must not
+// import the forwarding package).
+const networkBridgePortEnv = "KEEL_NETWORK_BRIDGE_PORT"
 
 // NetworkBridgePublicPath is the one spelling of the public bridge path used by
 // the host (routing), the environment injection and the plugin-side helper

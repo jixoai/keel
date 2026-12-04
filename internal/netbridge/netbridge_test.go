@@ -33,6 +33,7 @@ type echoUpstream struct {
 	mu          sync.Mutex
 	lastHost    string
 	lastPath    string
+	lastQuery   string
 	lastHeaders http.Header
 	lastBody    string
 	lastMethod  string
@@ -46,6 +47,7 @@ func newEchoUpstream(t *testing.T) *echoUpstream {
 		up.mu.Lock()
 		up.lastHost = r.Host
 		up.lastPath = r.URL.Path
+		up.lastQuery = r.URL.RawQuery
 		up.lastHeaders = r.Header.Clone()
 		up.lastMethod = r.Method
 		up.lastBody = string(body)
@@ -61,21 +63,22 @@ func newEchoUpstream(t *testing.T) *echoUpstream {
 }
 
 // record returns one consistent snapshot of the last forwarded request.
-func (u *echoUpstream) record() (host, path, method, body string, headers http.Header) {
+func (u *echoUpstream) record() (host, path, query, method, body string, headers http.Header) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	return u.lastHost, u.lastPath, u.lastMethod, u.lastBody, u.lastHeaders.Clone()
+	return u.lastHost, u.lastPath, u.lastQuery, u.lastMethod, u.lastBody, u.lastHeaders.Clone()
 }
 
 // lastRequest is a convenience for the common "read everything" assertions.
 func (u *echoUpstream) lastRequest() echoRecord {
-	host, path, method, body, headers := u.record()
-	return echoRecord{host: host, path: path, method: method, body: body, headers: headers}
+	host, path, query, method, body, headers := u.record()
+	return echoRecord{host: host, path: path, query: query, method: method, body: body, headers: headers}
 }
 
 type echoRecord struct {
 	host    string
 	path    string
+	query   string
 	method  string
 	body    string
 	headers http.Header
@@ -565,5 +568,285 @@ func TestWebSocketUpgradeRefusedWhenUndeclared(t *testing.T) {
 	}
 	if resp == nil || resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("status = %v, want 403", resp)
+	}
+}
+
+// --- security review regressions (PR #37 CHANGES_REQUESTED) -----------------
+
+// upgradeRequest builds a request carrying an Upgrade/Connection pair and the
+// given method/body, so the upgrade gate can be exercised without a real dial.
+func upgradeRequest(t *testing.T, method, path, upgradeToken string, body io.Reader) *http.Request {
+	t.Helper()
+	req := httptest.NewRequest(method, path, body)
+	if upgradeToken != "" {
+		req.Header.Set("Upgrade", upgradeToken)
+		req.Header.Set("Connection", "Upgrade")
+	}
+	return req
+}
+
+// registerForTest points a registered surface at a real listener.
+func registerForTest(t *testing.T, registry *Registry, decl *pluginpkg.NetworkBridgeDecl, port int) {
+	t.Helper()
+	if _, err := registry.Allocate("demo.plugin", decl, ""); err != nil {
+		t.Fatalf("Allocate: %v", err)
+	}
+	registry.mu.Lock()
+	surface := registry.entries["demo.plugin"]
+	surface.Port = port
+	registry.entries["demo.plugin"] = surface
+	registry.mu.Unlock()
+}
+
+// TestUpgradeHeadersDoNotBypassTheBodyCeiling (review P0-1): on a plugin that
+// DECLARES websocket, a POST carrying Upgrade/Connection must not become a
+// second transport; it is refused as an upgrade (403), never forwarded.
+func TestUpgradeHeadersDoNotBypassTheBodyCeiling(t *testing.T) {
+	upstream := newEchoUpstream(t)
+	registry := NewRegistry(nil)
+	decl := testDecl([]string{"/api"}, []string{"GET", "POST"})
+	decl.WebSocket = true
+	decl.MaxBodyBytes = 1024
+	registerForTest(t, registry, decl, upstream.port(t))
+	handler := registry.RegistryHandler()
+
+	payload := strings.Repeat("x", 64<<10)
+	req := upgradeRequest(t, http.MethodPost, "/plugin/demo.plugin/api/redeem", "websocket", strings.NewReader(payload))
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("upgrade-flagged POST status = %d, want 403 (body %s)", rec.Code, rec.Body.String())
+	}
+	if body := upstream.lastRequest().body; len(body) > 0 {
+		t.Fatalf("upgrade-flagged POST reached the upstream with %d bytes", len(body))
+	}
+
+	// The plain POST still gets the documented 413, so the ceiling is intact.
+	req = httptest.NewRequest(http.MethodPost, "/plugin/demo.plugin/api/redeem", strings.NewReader(payload))
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("plain POST status = %d, want 413", rec.Code)
+	}
+}
+
+// TestUpgradeHeadersPayTheRateBudget (review P0-1/P1-4): upgrade-flagged requests
+// consume the token bucket, so a flood cannot ride an unlimited path.
+func TestUpgradeHeadersPayTheRateBudget(t *testing.T) {
+	upstream := newEchoUpstream(t)
+	registry := NewRegistry(nil)
+	decl := testDecl([]string{"/executor"}, []string{"GET"})
+	decl.WebSocket = true
+	registerForTest(t, registry, decl, upstream.port(t))
+	registry.mu.Lock()
+	registry.limiters["demo.plugin"] = &limiterEntry{
+		bucket:   rate.NewLimiter(0, 0), // exhausted
+		inflight: make(chan struct{}, 4),
+		upgrades: make(chan struct{}, 1),
+	}
+	registry.mu.Unlock()
+	handler := registry.RegistryHandler()
+
+	req := upgradeRequest(t, http.MethodGet, "/plugin/demo.plugin/executor", "websocket", nil)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("upgrade with an exhausted bucket = %d, want 429", rec.Code)
+	}
+}
+
+// TestNonWebSocketUpgradeTokenIsRefused (review P1-3): the stdlib proxy bridges
+// a 101 for ANY Upgrade token, so the platform must refuse every token except a
+// declared websocket.
+func TestNonWebSocketUpgradeTokenIsRefused(t *testing.T) {
+	upstream := newEchoUpstream(t)
+	registry := NewRegistry(nil)
+	registerForTest(t, registry, testDecl([]string{"/link"}, []string{"GET"}), upstream.port(t))
+	handler := registry.RegistryHandler()
+
+	for _, token := range []string{"h2c", "HTTP/2.0", "TLS/1.3"} {
+		req := upgradeRequest(t, http.MethodGet, "/plugin/demo.plugin/link/x", token, nil)
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("Upgrade: %s → %d, want 403", token, rec.Code)
+		}
+	}
+	// websocket itself is refused when the plugin did not declare it.
+	req := upgradeRequest(t, http.MethodGet, "/plugin/demo.plugin/link/x", "websocket", nil)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("undeclared websocket → %d, want 403", rec.Code)
+	}
+	// No upgrade header: the ordinary request still forwards.
+	req = httptest.NewRequest(http.MethodGet, "/plugin/demo.plugin/link/x", nil)
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("plain GET → %d, want 200", rec.Code)
+	}
+}
+
+// TestOpenUpgradesHaveTheirOwnGate (review P1-4): upgraded connections take a
+// smaller sub-gate, so they can never occupy the whole in-flight budget.
+func TestOpenUpgradesHaveTheirOwnGate(t *testing.T) {
+	upstream := wsEchoUpstream(t)
+	port := upstream.Listener.Addr().(*net.TCPAddr).Port
+	registry := NewRegistry(nil)
+	decl := testDecl([]string{"/executor"}, []string{"GET"})
+	decl.WebSocket = true
+	registerForTest(t, registry, decl, port)
+	registry.mu.Lock()
+	registry.limiters["demo.plugin"] = &limiterEntry{
+		bucket:   rate.NewLimiter(rate.Inf, 0),
+		inflight: make(chan struct{}, 16),
+		upgrades: make(chan struct{}, 0), // every upgrade refused
+	}
+	registry.mu.Unlock()
+	handler := registry.RegistryHandler()
+
+	req := upgradeRequest(t, http.MethodGet, "/plugin/demo.plugin/executor", "websocket", nil)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("saturated upgrade gate = %d, want 503", rec.Code)
+	}
+
+	// An ordinary request still passes: the upgrade gate is separate.
+	req = httptest.NewRequest(http.MethodGet, "/plugin/demo.plugin/executor", nil)
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code == http.StatusServiceUnavailable {
+		t.Fatalf("ordinary request starved by the upgrade gate: %d", rec.Code)
+	}
+}
+
+// TestRegistryHandlerStripsSessionAndTicketCredentials (review P1-1): the
+// session bearer, the browser ticket (header and query) and any non-Bearer
+// scheme must never reach a plugin.
+func TestRegistryHandlerStripsSessionAndTicketCredentials(t *testing.T) {
+	upstream := newEchoUpstream(t)
+	registry := NewRegistry(nil)
+	registerForTest(t, registry, testDecl([]string{"/link"}, []string{"GET"}), upstream.port(t))
+	handler := registry.RegistryHandler()
+
+	cases := []struct {
+		name   string
+		header string
+	}{
+		{"session bearer", "Bearer keel_sess_v1.c2Vzc2lvbi1pZC1oZXJl.macie"},
+		{"ticket bearer", "Bearer keel_wvt_v1.cGF5bG9hZA.c2ig"},
+		{"bare keel token", "keel_sess_v1.c2Vzc2lvbi1pZC1oZXJl.macie"},
+		{"basic auth", "Basic dXNlcjpwYXNz"},
+		{"bot key", "Bearer keel_bot_deadbeef"},
+	}
+	for _, c := range cases {
+		req := httptest.NewRequest(http.MethodGet, "/plugin/demo.plugin/link/x", nil)
+		req.Header.Set("Authorization", c.header)
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if got := upstream.lastRequest().headers.Get("Authorization"); got != "" {
+			t.Fatalf("%s leaked upstream: %q", c.name, got)
+		}
+	}
+
+	// The ticket header and the ?ticket= query are stripped too.
+	req := httptest.NewRequest(http.MethodGet, "/plugin/demo.plugin/link/x?ticket=keel_wvt_v1.abc.def&keep=1", nil)
+	req.Header.Set("X-Keel-Ticket", "keel_wvt_v1.abc.def")
+	handler.ServeHTTP(httptest.NewRecorder(), req)
+	seen := upstream.lastRequest()
+	if got := seen.headers.Get("X-Keel-Ticket"); got != "" {
+		t.Fatalf("ticket header leaked upstream: %q", got)
+	}
+	if strings.Contains(seen.query, "ticket=") {
+		t.Fatalf("ticket query leaked upstream: %q", seen.query)
+	}
+	if !strings.Contains(seen.query, "keep=1") {
+		t.Fatalf("unrelated query param was dropped: %q", seen.query)
+	}
+
+	// A plugin's own token in the same deployment still travels.
+	req = httptest.NewRequest(http.MethodGet, "/plugin/demo.plugin/link/x", nil)
+	req.Header.Set("Authorization", "Bearer plugin-capability-token")
+	handler.ServeHTTP(httptest.NewRecorder(), req)
+	if got := upstream.lastRequest().headers.Get("Authorization"); got != "Bearer plugin-capability-token" {
+		t.Fatalf("plugin token was stripped: %q", got)
+	}
+}
+
+// TestRegistryHandlerStripsOriginWideningResponseHeaders (review P1-2): a plugin
+// may not register a whole-origin service worker or set origin-wide state policy.
+func TestRegistryHandlerStripsOriginWideningResponseHeaders(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		w.Header().Set("Service-Worker-Allowed", "/")
+		w.Header().Set("Clear-Site-Data", `"*"`)
+		w.Header().Set("Content-Security-Policy", "default-src *")
+		w.Header().Set("Content-Security-Policy-Report-Only", "default-src *")
+		w.Header().Set("Strict-Transport-Security", "max-age=63072000")
+		_, _ = w.Write([]byte("<html>plugin page</html>"))
+	}))
+	t.Cleanup(server.Close)
+	port := server.Listener.Addr().(*net.TCPAddr).Port
+	registry := NewRegistry(nil)
+	registerForTest(t, registry, testDecl([]string{"/ui"}, []string{"GET"}), port)
+	handler := registry.RegistryHandler()
+
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/plugin/demo.plugin/ui/", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d", rec.Code)
+	}
+	for _, name := range droppedResponseHeaders {
+		if value := rec.Result().Header.Get(name); value != "" {
+			t.Fatalf("%s survived the platform: %q", name, value)
+		}
+	}
+	// Plugin content headers the platform does not police stay intact.
+	if got := rec.Result().Header.Get("Content-Type"); !strings.HasPrefix(got, "text/html") {
+		t.Fatalf("plugin Content-Type was rewritten: %q", got)
+	}
+}
+
+// TestPathRefusalDoesNotDisclosePluginExistence (review P2-1): the two refusal
+// shapes must be indistinguishable to a probing client.
+func TestPathRefusalDoesNotDisclosePluginExistence(t *testing.T) {
+	upstream := newEchoUpstream(t)
+	registry := NewRegistry(nil)
+	registerForTest(t, registry, testDecl([]string{"/link"}, []string{"GET"}), upstream.port(t))
+	handler := registry.RegistryHandler()
+
+	unknown := httptest.NewRecorder()
+	handler.ServeHTTP(unknown, httptest.NewRequest(http.MethodGet, "/plugin/absent.plugin/link/x", nil))
+	outside := httptest.NewRecorder()
+	handler.ServeHTTP(outside, httptest.NewRequest(http.MethodGet, "/plugin/demo.plugin/admin/secret", nil))
+	if unknown.Code != outside.Code {
+		t.Fatalf("statuses differ: unknown=%d outside=%d", unknown.Code, outside.Code)
+	}
+	var a, b map[string]any
+	_ = json.Unmarshal(unknown.Body.Bytes(), &a)
+	_ = json.Unmarshal(outside.Body.Bytes(), &b)
+	if a["error"] != b["error"] {
+		t.Fatalf("messages disclose plugin existence: %q vs %q", a["error"], b["error"])
+	}
+}
+
+// TestTicketQueryIsStrippedEvenWhenPercentEncoded (review P1-1): the dropped
+// parameter is matched by its decoded name, so %74icket cannot smuggle a ticket.
+func TestTicketQueryIsStrippedEvenWhenPercentEncoded(t *testing.T) {
+	upstream := newEchoUpstream(t)
+	registry := NewRegistry(nil)
+	registerForTest(t, registry, testDecl([]string{"/link"}, []string{"GET"}), upstream.port(t))
+	handler := registry.RegistryHandler()
+
+	req := httptest.NewRequest(http.MethodGet, "/plugin/demo.plugin/link/x?%74icket=keel_wvt_v1.a.b&x=1", nil)
+	handler.ServeHTTP(httptest.NewRecorder(), req)
+	seen := upstream.lastRequest()
+	if strings.Contains(seen.query, "icket=") {
+		t.Fatalf("percent-encoded ticket param leaked upstream: %q", seen.query)
+	}
+	if !strings.Contains(seen.query, "x=1") {
+		t.Fatalf("unrelated param was dropped: %q", seen.query)
 	}
 }

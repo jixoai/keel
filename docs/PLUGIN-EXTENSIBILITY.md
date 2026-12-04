@@ -116,20 +116,19 @@ extensibility:                   # 官方插件必填；第三方可选
   | `KEEL_NETWORK_BRIDGE_RUN_ID` | 本次分配 run id（重启后变化，可作陈旧值检测） |
 
 - 公网入口：`<部署公网基址>/plugin/<插件id>/<path>`，路径**原样透传**（插件内部路由无需感知
-  前缀）。插件侧 helper 与宿主同算法：
-
-  ```js
-  // networkBridge({ port }).resolve({ path }) 的参考实现（Node）
-  const publicBase = process.env.KEEL_NETWORK_BRIDGE_PUBLIC ?? '';
-  const loopback  = process.env.KEEL_NETWORK_BRIDGE_LOOPBACK ?? `http://127.0.0.1:${port}`;
-  const clean = String(path).replace(/^\/+/, '');
-  const url = publicBase === '' ? `${loopback}/${clean}` : `${publicBase}/${clean}`;
-  ```
+  前缀）。插件侧 helper 必须与宿主同算法（无公网基址回 loopback；路径拒绝 `.`/`..` 段、
+  query 与 fragment，再做前导斜杠归一与重复斜杠折叠）。**唯一参考实现**见
+  [`docs/examples/plugin-network-bridge/network-bridge.mjs`](examples/plugin-network-bridge/network-bridge.mjs)；
+  `internal/netbridge/helper_contract_test.go` 会用 `node` 跑该文件逐例对比
+  `netbridge.Resolve`，所以不要在文档里另写一份可能漂移的内联版本。
 
 - 边界（Keel 守）：路径前缀 allowlist（段感知：`/link` 不覆盖 `/linkx`）、方法 allowlist、
-  请求体上限、每插件令牌桶 + 并发上限、响应删 `Set-Cookie` + `nosniff`、剥离 `Cookie` /
-  `X-Tenant-ID` / `X-Bot-ID` / `X-Account-ID` / `X-API-Key` / Keel 凭据形状的 `Authorization`；
-  上游 `Host` 改写为 `127.0.0.1:<port>`，原始 Host 进 `X-Forwarded-Host`。
+  请求体上限（所有方法都计，含升级请求）、每插件令牌桶 + 并发上限 + 更小的升级子闸
+  （升级只允许 `GET` 且只允许 `websocket` token，任何升级都不得绕过配额）、响应删
+  `Set-Cookie` / `Service-Worker-Allowed` / `Clear-Site-Data` / CSP 系列并补 `nosniff`、
+  剥离 `Cookie` / `X-Tenant-ID` / `X-Bot-ID` / `X-Account-ID` / `X-API-Key` / `X-Keel-Ticket`、
+  只转发**非 `keel_` 前缀的 Bearer**（deny-by-default，Keel 的任何凭据形状都不进插件）、
+  剥 `?ticket=`；上游 `Host` 改写为 `127.0.0.1:<port>`，原始 Host 进 `X-Forwarded-Host`。
 - 授权：v1 只有 `auth: token`——**插件自己的 capability token 是唯一授权**，Keel 不持有插件凭据、
   也不为 `/plugin/` 要求 Keel 会话。平台拒绝时回 `{code,error,gateway:"keel-plugin-network-bridge"}`，
   与插件自身 404 可区分。

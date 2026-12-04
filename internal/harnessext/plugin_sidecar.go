@@ -713,7 +713,16 @@ func (l *SidecarLoader) watch(instance *sidecarInstance) {
 	}
 	instance.failed = true
 	instance.reason = reason
+	// The process is gone, so its listener is gone: release the bridge
+	// registration now instead of waiting for a teardown that may never come
+	// (review P2-8). Release is idempotent (it checks the allocation sequence),
+	// so a later stop() no-ops.
+	seq := instance.bridgeSeq
+	instance.bridgeSeq = 0
 	instance.mu.Unlock()
+	if seq != 0 && l.opts.NetworkBridge != nil {
+		l.opts.NetworkBridge.Release(instance.id, seq)
+	}
 	l.log.Warn("plugin sidecar died", "plugin", instance.id, "pid", instance.pid, "reason", reason)
 	l.mu.Lock()
 	sink := l.failures

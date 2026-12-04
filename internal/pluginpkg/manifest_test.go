@@ -390,7 +390,7 @@ func validNetworkBridge() *NetworkBridgeDecl {
 func sidecarWithBridge() *Manifest {
 	manifest := validManifest()
 	manifest.Kind = KindSidecar
-	manifest.Entry = Entry{Command: []string{"node", "sidecar.mjs"}}
+	manifest.Entry = Entry{Command: []string{"node", "sidecar.mjs"}, Env: []string{"KEEL_NETWORK_BRIDGE_PORT"}}
 	manifest.Provides.NetworkBridge = validNetworkBridge()
 	// The baseline manifest's UI block is a webview contribution; drop it so the
 	// sidecar shape is honest.
@@ -449,6 +449,13 @@ func TestManifestNetworkBridgeRejections(t *testing.T) {
 		{"body below floor", KindSidecar, func(d *NetworkBridgeDecl) { d.MaxBodyBytes = 10 }, "provides.network_bridge.max_body_bytes"},
 		{"body above hard cap", KindSidecar, func(d *NetworkBridgeDecl) { d.MaxBodyBytes = 8 << 20 }, "provides.network_bridge.max_body_bytes"},
 	}
+	// The port name must be declared, or the plugin can never bind the forwarded
+	// port (review P2-6).
+	t.Run("missing entry.env port", func(t *testing.T) {
+		manifest := sidecarWithBridge()
+		manifest.Entry.Env = nil
+		requireField(t, manifest.Validate(testEnv()), "entry.env")
+	})
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			manifest := sidecarWithBridge()
