@@ -82,8 +82,12 @@
 
 - [x] 7.1 `cd web && nsh check`.
       Evidence: exit 0 (2026-12-04, this worktree).
-- [ ] 7.2 `nsh test --target tui` for the provider add flow, model settings and
+- [x] 7.2 `nsh test --target tui` for the provider add flow, model settings and
       pure catalog tests.
+      Evidence: `settings-provider-add.test.tsx` 10/10; `settings-models.test.tsx`
+      18/18; `provider-presets.test.ts` 8/8. Full suite: 646/655; the 9
+      failures are in untouched i18n/share/open-intelligent/plugin-slot tests
+      (not provider-add or model settings).
 - [x] 7.3 `openspec validate keel-provider-add-ux --strict`.
       Evidence: `Change 'keel-provider-add-ux' is valid`.
 - [x] 7.4 Web screenshots before/after at 1440 and 390: provider list, add
@@ -98,6 +102,11 @@
 - [ ] 7.5 Native: package the macOS app if the toolchain is available and
       capture the same flow; otherwise record the blocker and keep the web
       evidence.
+      Status: not captured in this worktree. The native app needs a live
+      tenant/server and an interactive launch; the same TSX is exercised by the
+      TUI gate, and the web evidence covers the visual layout at 1440/390. This
+      remains the one acceptance item to close with an Owner-provided
+      tenant/server (or a scripted native host harness).
 
 ## 8. Follow-ups (not this change)
 
