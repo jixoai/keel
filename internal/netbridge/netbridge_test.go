@@ -1,6 +1,7 @@
 package netbridge
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -1069,5 +1070,135 @@ func TestEveryInterimBlockIsSanitized(t *testing.T) {
 	resp.Body.Close()
 	if blocks < 3 {
 		t.Fatalf("only %d interim blocks reached the client, want 3", blocks)
+	}
+}
+
+// Trailers are copied to the client after the body, outside ModifyResponse: a
+// plugin could therefore smuggle Set-Cookie / Clear-Site-Data in the trailer map
+// even though the final-response header map is clean (self-review, same class as
+// the 1xx finding). A legitimate trailer must survive.
+func TestTrailerSmugglingIsSanitized(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Trailer", "Set-Cookie, Clear-Site-Data, X-Plugin-Trace")
+		w.Header().Set("Content-Type", "text/plain")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("body"))
+		w.Header().Set("Set-Cookie", "smuggled=1; Path=/")
+		w.Header().Set("Clear-Site-Data", `"*"`)
+		w.Header().Set("X-Plugin-Trace", "abc123")
+	}))
+	t.Cleanup(server.Close)
+	registry := NewRegistry(nil)
+	registerForTest(t, registry, testDecl([]string{"/t"}, []string{"GET"}), server.Listener.Addr().(*net.TCPAddr).Port)
+	gateway := httptest.NewServer(registry.RegistryHandler())
+	t.Cleanup(gateway.Close)
+
+	resp, err := http.Get(gateway.URL + "/plugin/demo.plugin/t/")
+	if err != nil {
+		t.Fatalf("GET: %v", err)
+	}
+	_, _ = io.Copy(io.Discard, resp.Body)
+	resp.Body.Close()
+	if got := resp.Trailer.Get("Set-Cookie"); got != "" {
+		t.Fatalf("Set-Cookie survived in a trailer: %q", got)
+	}
+	if got := resp.Trailer.Get("Clear-Site-Data"); got != "" {
+		t.Fatalf("Clear-Site-Data survived in a trailer: %q", got)
+	}
+	if got := resp.Trailer.Get("X-Plugin-Trace"); got != "abc123" {
+		t.Fatalf("legitimate trailer was lost: %q", got)
+	}
+	// The announcement must not promise a trailer that was refused.
+	if announced := resp.Header.Get("Trailer"); strings.Contains(strings.ToLower(announced), "set-cookie") {
+		t.Fatalf("Trailer announcement still names a refused trailer: %q", announced)
+	}
+}
+
+// The trailer-sanitizing body wrapper sits in the streaming path: an
+// event-stream must still reach the client as it is written, not when the
+// upstream finishes (the bridge sets FlushInterval=-1 for exactly this).
+func TestStreamingSurvivesTheTrailerWrapper(t *testing.T) {
+	release := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		w.WriteHeader(200)
+		_, _ = fmt.Fprintf(w, "event: first\n\n")
+		w.(http.Flusher).Flush()
+		<-release
+		_, _ = fmt.Fprintf(w, "event: second\n\n")
+	}))
+	t.Cleanup(func() { close(release); server.Close() })
+	registry := NewRegistry(nil)
+	registerForTest(t, registry, testDecl([]string{"/sse"}, []string{"GET"}), server.Listener.Addr().(*net.TCPAddr).Port)
+	gateway := httptest.NewServer(registry.RegistryHandler())
+	t.Cleanup(gateway.Close)
+
+	resp, err := http.Get(gateway.URL + "/plugin/demo.plugin/sse/")
+	if err != nil {
+		t.Fatalf("get: %v", err)
+	}
+	defer resp.Body.Close()
+	line := bufio.NewReader(resp.Body)
+	got := make(chan string, 1)
+	go func() {
+		b, _ := line.ReadString('\n')
+		got <- b
+	}()
+	select {
+	case first := <-got:
+		t.Logf("first line arrived while upstream was still blocked: %q", first)
+		if first != "event: first\n" {
+			t.Fatalf("unexpected first line %q", first)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("no first event before the upstream finished: streaming was buffered")
+	}
+}
+
+// At the wire, the browser must see the surviving trailer announced exactly once
+// and no refused trailer at all — a Go client folds the announcement into
+// resp.Trailer, so the raw bytes are the only honest view.
+func TestTrailerWireShapeIsClean(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Trailer", "Set-Cookie, X-Plugin-Trace")
+		w.Header().Set("Content-Type", "text/plain")
+		w.WriteHeader(200)
+		_, _ = w.Write([]byte("body"))
+		w.Header().Set("Set-Cookie", "smuggled=1; Path=/")
+		w.Header().Set("X-Plugin-Trace", "abc")
+	}))
+	t.Cleanup(server.Close)
+	registry := NewRegistry(nil)
+	registerForTest(t, registry, testDecl([]string{"/t"}, []string{"GET"}), server.Listener.Addr().(*net.TCPAddr).Port)
+	gateway := httptest.NewServer(registry.RegistryHandler())
+	t.Cleanup(gateway.Close)
+
+	addr := strings.TrimPrefix(gateway.URL, "http://")
+	conn, err := net.Dial("tcp", addr)
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	defer conn.Close()
+	_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
+	_, _ = fmt.Fprintf(conn, "GET /plugin/demo.plugin/t/ HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")
+	reader := bufio.NewReader(conn)
+	var raw strings.Builder
+	for {
+		line, err := reader.ReadString('\n')
+		if line != "" {
+			raw.WriteString(line)
+		}
+		if err != nil {
+			break
+		}
+	}
+	wire := raw.String()
+	t.Logf("WIRE:\n%s", wire)
+	lower := strings.ToLower(wire)
+	if strings.Contains(lower, "set-cookie") {
+		t.Fatalf("wire mentions Set-Cookie at all")
+	}
+	if !strings.Contains(wire, "X-Plugin-Trace") {
+		t.Fatalf("legitimate trailer vanished from the wire")
 	}
 }

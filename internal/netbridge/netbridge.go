@@ -35,6 +35,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -739,6 +740,73 @@ func sanitizeInterimHeader(header http.Header) {
 	}
 }
 
+// sanitizeTrailers applies the same delete set to a response's trailer names and,
+// when called after a body is drained, its trailer values.
+//
+// Two call sites, because the map fills in two stages: the NAMES are known as
+// soon as the headers arrive (ModifyResponse can prune the announcement), but the
+// VALUES only appear when the body reaches EOF — which happens inside the
+// stdlib's body copy, after ModifyResponse returned. Dropping values through a
+// body wrapper is what actually stops a trailer-borne Set-Cookie (self-review,
+// same class as the 1xx finding: the stdlib copies trailers outside
+// ModifyResponse).
+func sanitizeTrailers(response *http.Response) {
+	dropped := droppedResponseName
+	// Trailer values (populated once the body is drained).
+	for name := range response.Trailer {
+		if dropped(name) {
+			delete(response.Trailer, name)
+		}
+	}
+	// The announcement (known up front). Naming a refused trailer would still tell
+	// the browser to expect it, and the value would then simply vanish — a broken
+	// plugin rather than a refusal, and some proxies act on the name alone.
+	//
+	// The header is dropped rather than rewritten: once the values are swept, the
+	// stdlib rebuilds the announcement from the surviving keys (it only emits
+	// "Trailer" when res.Trailer is non-empty), so rewriting here would emit the
+	// same header twice.
+	if announced := response.Header.Get("Trailer"); announced != "" {
+		for _, name := range strings.Split(announced, ",") {
+			if dropped(strings.TrimSpace(name)) {
+				response.Header.Del("Trailer")
+				break
+			}
+		}
+	}
+}
+
+// droppedResponseName reports whether a response header/trailer name is one the
+// platform refuses to let a plugin set on its origin.
+func droppedResponseName(name string) bool {
+	if strings.EqualFold(name, "Set-Cookie") {
+		return true
+	}
+	for _, header := range droppedResponseHeaders {
+		if strings.EqualFold(name, header) {
+			return true
+		}
+	}
+	return false
+}
+
+// trailerSanitizingBody wraps a response body so the trailer map is swept once
+// the body hits EOF, immediately before the stdlib proxy copies it to the client.
+type trailerSanitizingBody struct {
+	io.ReadCloser
+	response *http.Response
+}
+
+func (b trailerSanitizingBody) Read(p []byte) (int, error) {
+	n, err := b.ReadCloser.Read(p)
+	if err == io.EOF {
+		// EOF is the moment the transport fills Trailer with values: sanitize
+		// before the proxy copies them into the client's header/trailer map.
+		sanitizeTrailers(b.response)
+	}
+	return n, err
+}
+
 // newProxy builds the reverse proxy for one surface and one cleaned sub path.
 func newProxy(surface Surface, cleanSub string, maxBody int64, deploymentSecrets []string) *httputil.ReverseProxy {
 	target := &url.URL{Scheme: "http", Host: loopbackHostPort(surface.Port)}
@@ -794,6 +862,18 @@ func newProxy(surface Surface, cleanSub string, maxBody int64, deploymentSecrets
 			// origin, not the plugin's (review P1-2).
 			for _, name := range droppedResponseHeaders {
 				response.Header.Del(name)
+			}
+			// Trailers are copied to the client AFTER ModifyResponse (and after the
+			// body), so their names are pruned here and their values are swept by
+			// the body wrapper below once the body reaches EOF — otherwise a plugin
+			// smuggles Set-Cookie/Clear-Site-Data as a trailer (self-review, same
+			// class as the 1xx finding).
+			sanitizeTrailers(response)
+			// A 101's body IS the upgraded connection: the stdlib hijacks it and
+			// asserts io.ReadWriteCloser, so it must not be wrapped (an upgraded
+			// stream carries no trailers anyway).
+			if response.Body != nil && response.StatusCode != http.StatusSwitchingProtocols {
+				response.Body = trailerSanitizingBody{ReadCloser: response.Body, response: response}
 			}
 			if response.Header.Get("X-Content-Type-Options") == "" {
 				response.Header.Set("X-Content-Type-Options", "nosniff")

@@ -87,3 +87,10 @@
       101（未声明 websocket 的插件因此可被建隧道）。回归：
       `TestDuplicateConnectionValuesCannotHideAnUpgrade`（未声明 → 403）、
       `TestDuplicateConnectionValuesStillCountAsAnUpgrade`（已声明 → 占用升级子闸，503）。
+- [x] 6.3 自审补漏（同一类：stdout 之外还有哪些头绕过 `ModifyResponse`）：**trailer**。
+      stdlib 在正文之后才把 `res.Trailer` 拷给客户端，`ModifyResponse` 时 trailer **值**尚未填充
+      （EOF 才填），故值清扫放在响应体包装层（`trailerSanitizingBody`，EOF 前调用），名字与
+      `Trailer` 宣告在 `ModifyResponse` 就删；101 不包装（其 body 即升级连接，stdlib 断言
+      `io.ReadWriteCloser`，包装会破坏桥接）。回归：`TestTrailerSmugglingIsSanitized`
+      （Set-Cookie/Clear-Site-Data trailer 被删、合法 trailer 保留、宣告不点名被拒头）、
+      `TestStreamingSurvivesTheTrailerWrapper`（包装层不得缓冲 SSE）。
