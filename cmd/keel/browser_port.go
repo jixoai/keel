@@ -243,7 +243,7 @@ func startBrowserPortLeaseSweep(wiring *browserPortWiring, logger *slog.Logger) 
 				sweepCtx, sweepCancel := context.WithTimeout(context.Background(), browserport.AuditWriteTimeout)
 				err := wiring.SweepLeaseAudits(sweepCtx)
 				sweepCancel()
-				if err != nil {
+				if err != nil && logger != nil {
 					logger.Error("browser port lease audit sweep failed", "err", err)
 				}
 			}
