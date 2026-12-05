@@ -8,6 +8,10 @@
 // settings page's empty title band; each screen keeps its own toolbar below it.
 //
 // Host rules this file follows:
+//   · the window's hidden title bar (`nsh.json` `window.titleBar`) puts the app
+//     bar at the window's top edge, and `TitleBar` makes that whole row the
+//     drag/double-click region. The window keeps its system frame, so
+//     eight-way resize stays the platform's — the app draws no resize handles.
 //   · window controls come from `nsh/desktop` only. `isAvailable` is false on
 //     the web and in a terminal, and a title bar that reserves native control
 //     width (`titleBar().left/right` non-zero: macOS traffic lights, the
@@ -15,6 +19,9 @@
 //     either case the app draws none, never a fake button. Where it does draw
 //     them, each view carries `desktop={{ windowControl }}` and the platform
 //     carries out its press, so no JS handler can run it twice.
+//   · both ends of the bar pad for the host's controls: the left for macOS's
+//     traffic lights, the right for Windows/Linux caption buttons, plus the
+//     kit's small gap. Without a hidden bar the kit gutter stays.
 //   · a terminal draws no icons, so each action falls back to a short text
 //     button with the same accessibility label (the kit's own `HeaderAction`
 //     pattern in App.tsx).
@@ -29,6 +36,7 @@ import {
   titleBar,
   type WindowRef,
 } from "nsh/desktop";
+import { TitleBar } from "nsh/base";
 import { store, type Notice } from "../data/store";
 import { sessionTitle } from "../ui/session-title";
 import { applyAppearance } from "../ui/appearance";
@@ -56,6 +64,12 @@ import { Icon, type IconName } from "../ui/icons";
 import { BOOK_TOUCH_PX, LiveBadge, PressRow, formatWhen, isMobile } from "./books/common";
 import { BrandMark, PluginTopPanels, topBandHasContent } from "./books/plugin-top-panels";
 import { openPalette } from "./command-palette";
+import {
+  NO_TITLE_BAR,
+  systemBarInsets,
+  windowControlsAvailableFor,
+  type SystemBarArea,
+} from "./system-bar-metrics";
 
 /** The bar's height: the kit's h-12 title band. */
 export const SYSTEM_BAR_HEIGHT_PX = 48;
@@ -67,19 +81,31 @@ export const soundSettingsOpen = signal(false);
 
 // ---- the bar --------------------------------------------------------------
 
-/** The left inset: the host may reserve the hidden title bar's left area for
- * native controls (macOS traffic lights). The app draws no duplicate controls
- * there, but the brand must not sit underneath them either. */
-function barPaddingLeft(): number {
-  const base = isMobile() ? space.sm : space.lg;
-  if (!desktopIsAvailable) return base;
-  const native = titleBar().left;
-  return native > 0 ? native + space.sm : base;
+/** The host's hidden title bar area: all zeros on the web, in a terminal and
+ * with the system title bar. */
+function titleBarArea(): SystemBarArea {
+  if (!desktopIsAvailable) return NO_TITLE_BAR;
+  try {
+    return titleBar();
+  } catch {
+    return NO_TITLE_BAR;
+  }
+}
+
+/** The bar's two insets: the host's control width plus one gap where it keeps
+ * controls, the kit's gutter elsewhere. Windows hidden reports its caption
+ * buttons on `right`, so the actions never sit underneath them. */
+function barInsets(): { left: number; right: number } {
+  return systemBarInsets(titleBarArea(), {
+    desktop: desktopIsAvailable,
+    base: isMobile() ? space.sm : space.lg,
+    gap: space.sm,
+  });
 }
 
 export function SystemBar() {
   return (
-    <View
+    <TitleBar
       testID="keel-system-bar"
       accessibilityLabel="系统栏"
       style={{
@@ -88,8 +114,12 @@ export function SystemBar() {
         flexDirection: "row",
         alignItems: "center",
         gap: isMobile() ? space.sm : space.md,
-        paddingLeft: barPaddingLeft(),
-        paddingRight: isMobile() ? space.sm : space.lg,
+        // The bar's own padding replaces `TitleBar`'s automatic insets, so the
+        // two sides use one explicit contract here (and Windows' right
+        // reservation is not at the component's discretion). Inline reads stay
+        // reactive: a component body runs once.
+        paddingLeft: barInsets().left,
+        paddingRight: barInsets().right,
         backgroundColor: color.panel,
         backdropFilter: glassBlur(),
         borderBottomWidth: 1,
@@ -97,9 +127,9 @@ export function SystemBar() {
         boxShadow: `inset 0 1px 0 ${color.glassInner}`,
       }}
     >
-      {/* The brand, the plugin slot and the window's drag region are one
-          left-hand area; the slot renders nothing when no plugin contributes,
-          and the spacer is then the whole drag area. */}
+      {/* The brand and the plugin slot: the `TitleBar` around them is the
+          window's drag region, and the slot renders nothing when no plugin
+          contributes. */}
       <View
         testID="books-top"
         accessibilityLabel="品牌、插件面板与窗口拖动区"
@@ -112,7 +142,6 @@ export function SystemBar() {
           alignItems: "center",
           gap: space.sm,
         }}
-        desktop={{ windowDrag: true }}
       >
         <View testID="system-bar-brand" style={{ flexShrink: 0 }}>
           <BrandMark />
@@ -123,7 +152,7 @@ export function SystemBar() {
         </If>
       </View>
       <SystemBarActions />
-    </View>
+    </TitleBar>
   );
 }
 
@@ -260,13 +289,7 @@ function BarAction(props: {
  * traffic lights, Windows/Linux caption buttons). A browser and a terminal
  * answer false, so the bar never grows fake buttons. */
 export function windowControlsAvailable(): boolean {
-  if (!desktopIsAvailable) return false;
-  try {
-    const area = titleBar();
-    return area.height > 0 && area.left === 0 && area.right === 0;
-  } catch {
-    return false;
-  }
+  return windowControlsAvailableFor(titleBarArea(), desktopIsAvailable);
 }
 
 function currentWindowRef(): WindowRef | null {
@@ -283,7 +306,9 @@ function WindowControls() {
   // The platform carries out each press (`windowControl`); the ref only feeds
   // the maximize/restore label and icon.
   const win = windowControlsAvailable() ? currentWindowRef() : null;
-  const maximized = () => win?.state()?.mode === "maximized";
+  // `state` is a method on the real ref; the optional call keeps the label
+  // normal for a host whose ref reports nothing yet.
+  const maximized = () => win?.state?.()?.mode === "maximized";
   return (
     <If when={win !== null}>
       <View
