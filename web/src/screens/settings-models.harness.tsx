@@ -5,7 +5,7 @@
 // store swaps in the development transport (the same switch App.tsx's tests
 // use), so the assertions exercise the real store, the real `ModelsSection`
 // and the fixture's model document — not a second fake client.
-import { Scroll, cleanup, effect, host, mount, View } from "nsh";
+import { Scroll, cleanup, effect, host, mount, platform, View } from "nsh";
 import { store } from "../data/store";
 import { ModelsSection, SecretsSection } from "./settings";
 
@@ -54,7 +54,14 @@ function Harness() {
   // its resolved facts); the real page scrolls, so the harness does too — a
   // bottom action is reached the way a reader reaches it.
   return (
-    <Scroll testID="settings-models-scroll" style={{ flex: 1 }}>
+    // The host the app runs as rides on the scroll's accessible name, so a
+    // picker test can tell a scripted headless engine from a real terminal or
+    // web host without adding a line that would shift scroll positions.
+    <Scroll
+      testID="settings-models-scroll"
+      accessibilityLabel={`target=${platform.idiom}:${platform.os}`}
+      style={{ flex: 1 }}
+    >
       <View style={{ flexDirection: "column", padding: 8 }}>
         <ModelsSection />
         <If when={showSecrets}>

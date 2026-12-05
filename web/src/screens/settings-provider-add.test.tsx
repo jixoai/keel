@@ -669,3 +669,181 @@ test("TUI: 添加 Provider——导入时本流程草稿不算已存在，导入
   expect(app.count("id:provider-card-openai")).toBe(1);
 });
 
+// ---- file import (change keel-provider-file-import, issue #39) -------------
+//
+// A file pick is scripted on the headless engine (`app.onPick`); the terminal
+// and the web target run a real host without a scripted picker, so those faces
+// assert their own intake instead: the terminal keeps the paste path and says
+// file selection is unavailable; the web build shows the same file entry.
+
+const encoder = new TextEncoder();
+
+/** The host the opened app runs as, carried on the harness scroll's
+ * accessible name (idiom:os). */
+const harnessTarget = async (app: Awaited<ReturnType<typeof openModels>>) => {
+  const label = app.accessibility("id:settings-models-scroll")?.label ?? "";
+  const line = label.startsWith("target=") ? label : "";
+  const [idiom = "", os = ""] = line.slice("target=".length).split(":");
+  return { idiom, os };
+};
+
+const pickerTestsRun = (target: { idiom: string; os: string }) =>
+  target.idiom !== "terminal" && target.os !== "web";
+
+/** The terminal face: no fake button, an explicit reason, the paste path. */
+const assertTerminalImportFace = (app: Awaited<ReturnType<typeof openModels>>) => {
+  expect(app.shows("id:provider-add-import-file")).toBe(false);
+  expect(app.shows("id:provider-add-import-file-unsupported")).toBe(true);
+  expect(app.texts().join("\n")).toContain("终端宿主不支持系统文件选择");
+  expect(app.shows("id:provider-add-import-text")).toBe(true);
+};
+
+const jsonPick = (name: string, value: unknown) => ({
+  name,
+  type: "application/json",
+  data: encoder.encode(JSON.stringify(value)),
+});
+const rawPick = (name: string, text: string) => ({
+  name,
+  type: "application/json",
+  data: encoder.encode(text),
+});
+
+const openImportStep = async (app: Awaited<ReturnType<typeof openModels>>) => {
+  await openAddSheet(app);
+  await app.press("id:provider-add-import");
+  await app.waitFor("id:provider-add-import-text");
+};
+
+const providerPayload = (id: string, host: string) => ({
+  id,
+  name: id,
+  api: { type: "openai-chat-completions", baseUrl: `https://${host}/v1` },
+  access: { type: "none" },
+  modelIds: ["deepseek-v4.1-flash"],
+});
+
+test("TUI: 添加 Provider——导入步骤选择 JSON 文件后自动解析并可保存", async () => {
+  const app = await openModels();
+  await openImportStep(app);
+  const target = await harnessTarget(app);
+  if (target.idiom === "terminal") {
+    assertTerminalImportFace(app);
+    return;
+  }
+  if (!pickerTestsRun(target)) {
+    // The web build keeps the same entry; a real browser picker is not
+    // scripted by the test runtime, so this asserts the information arch.
+    expect(app.shows("id:provider-add-import-file")).toBe(true);
+    expect(app.texts().join("\n")).toContain("选择 JSON 文件");
+    return;
+  }
+  app.onPick(() => [
+    jsonPick("providers.json", [
+      providerPayload("file-one", "file-one.example"),
+      providerPayload("file-two", "file-two.example"),
+    ]),
+  ]);
+  await app.press("id:provider-add-import-file");
+  await app.waitFor("id:provider-add-import-preview");
+  expect(app.texts().join("\n")).toContain("2 个可导入");
+  expect(app.texts().join("\n")).toContain("providers.json");
+  expect(app.value("id:provider-add-import-text")).toContain('"file-one"');
+  await app.press("id:provider-add-import-save");
+  await app.waitFor("id:provider-add-success-title");
+  expect(app.texts()).toContain("已导入 2 个 Provider");
+  await app.press("label:完成添加");
+  await app.waitFor("id:provider-add-dialog", { state: "gone" });
+  await app.scroll("id:settings-models-scroll", 4000);
+  await app.waitFor("id:provider-card-file-one");
+  expect(app.shows("id:provider-card-file-two")).toBe(true);
+});
+
+test("TUI: 添加 Provider——取消文件选择是正常态，不改内容不报错", async () => {
+  const app = await openModels();
+  await openImportStep(app);
+  const target = await harnessTarget(app);
+  if (!pickerTestsRun(target)) {
+    if (target.idiom === "terminal") assertTerminalImportFace(app);
+    return;
+  }
+  await app.type("id:provider-add-import-text", "kept text");
+  app.onPick(() => null);
+  await app.press("id:provider-add-import-file");
+  await app.waitUntil(() => app.picks().length === 1);
+  await app.wait(20);
+  expect(app.shows("id:provider-add-import-file-error")).toBe(false);
+  expect(app.value("id:provider-add-import-text")).toBe("kept text");
+  expect(app.shows("id:provider-add-import-preview")).toBe(false);
+});
+
+test("TUI: 添加 Provider——文件内容不是 JSON 时可见报错，不写文档", async () => {
+  const app = await openModels();
+  await openImportStep(app);
+  const target = await harnessTarget(app);
+  if (!pickerTestsRun(target)) {
+    if (target.idiom === "terminal") assertTerminalImportFace(app);
+    return;
+  }
+  app.onPick(() => [rawPick("broken.json", "{not json")]);
+  await app.press("id:provider-add-import-file");
+  await app.waitFor("id:provider-add-import-errors");
+  const text = app.texts().join("\n");
+  expect(text).toContain("不是合法的 JSON");
+  expect(text).toContain("broken.json");
+  expect(app.enabled("id:provider-add-import-save")).toBe(false);
+});
+
+test("TUI: 添加 Provider——文件导入复用重复 id 校验，保存被禁用", async () => {
+  const app = await openModels();
+  await openImportStep(app);
+  const target = await harnessTarget(app);
+  if (!pickerTestsRun(target)) {
+    if (target.idiom === "terminal") assertTerminalImportFace(app);
+    return;
+  }
+  app.onPick(() => [jsonPick("dupes.json", [providerPayload("s2api", "s2api.top")])]);
+  await app.press("id:provider-add-import-file");
+  await app.waitFor("id:provider-add-import-errors");
+  expect(app.texts().join("\n")).toContain("已经存在");
+  expect(app.enabled("id:provider-add-import-save")).toBe(false);
+});
+
+test("TUI: 添加 Provider——没有文件选择权限时可见报错，粘贴路径仍可用", async () => {
+  const probe = await openModels();
+  await openImportStep(probe);
+  const target = await harnessTarget(probe);
+  if (!pickerTestsRun(target)) {
+    if (target.idiom === "terminal") assertTerminalImportFace(probe);
+    return;
+  }
+  const app = await open(HARNESS, {
+    host: { params: { fixture: true } },
+    modules: {
+      nsh: {
+        "Picker.pickFiles": () => {
+          throw Object.assign(
+            new Error('the picker is not granted: add "picker": true to capabilities in nsh.json'),
+            { code: "ERR_ACCESS_DENIED" },
+          );
+        },
+      },
+    },
+  });
+  await openImportStep(app);
+  await app.press("id:provider-add-import-file");
+  await app.waitFor("id:provider-add-import-file-error");
+  const text = app.texts().join("\n");
+  expect(text).toContain("没有文件选择权限");
+  expect(text).toContain("仍可粘贴 JSON");
+
+  // The step is not dead: pasting the same payload still parses.
+  await app.type(
+    "id:provider-add-import-text",
+    JSON.stringify(providerPayload("after-denial", "after-denial.example")),
+  );
+  await app.press("id:provider-add-import-parse");
+  await app.waitFor("id:provider-add-import-preview");
+  expect(app.texts().join("\n")).toContain("1 个可导入");
+});
+
