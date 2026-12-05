@@ -5,6 +5,16 @@
   "build": 13,
   "appearance": "dark",
   "theme": "theme.json",
+  "window": {
+    "titleBar": {
+      "style": "hidden",
+      "height": 48,
+      "controlsOffset": {
+        "x": 8,
+        "y": 16
+      }
+    }
+  },
   "capabilities": {
     "application": true,
     "network": {
