@@ -38,7 +38,9 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/http/httptrace"
 	"net/http/httputil"
+	"net/textproto"
 	"net/url"
 	"os"
 	"path"
@@ -478,9 +480,15 @@ func (l *limiterEntry) serve(w http.ResponseWriter, req *http.Request, surface S
 // requestUpgradeType returns the Upgrade token a request asks for ("" when it
 // asks for none). The token must also be named by Connection: upgrade, which is
 // what the stdlib ReverseProxy requires before it bridges a 101.
+//
+// Connection is checked across ALL header values: Header.Get returns only the
+// first one, so "Connection: keep-alive" followed by "Connection: Upgrade" used
+// to read as a plain request while the stdlib's own header check
+// (HeaderValuesContainsToken over every value) still bridged a 101 — the gate
+// and the bridge disagreed, and the gate lost (review P2).
 func requestUpgradeType(req *http.Request) string {
 	token := strings.TrimSpace(req.Header.Get("Upgrade"))
-	if token == "" || !headerContainsToken(req.Header.Get("Connection"), "upgrade") {
+	if token == "" || !headerValuesContainToken(req.Header.Values("Connection"), "upgrade") {
 		return ""
 	}
 	return token
@@ -511,6 +519,17 @@ func upgradeRefusalMessage(upgradeType string, declared bool) string {
 func headerContainsToken(header, token string) bool {
 	for _, part := range strings.Split(header, ",") {
 		if strings.EqualFold(strings.TrimSpace(part), token) {
+			return true
+		}
+	}
+	return false
+}
+
+// headerValuesContainToken is the multi-value form: a header sent twice must be
+// read as the union of its values, never as just the first (review P2).
+func headerValuesContainToken(values []string, token string) bool {
+	for _, value := range values {
+		if headerContainsToken(value, token) {
 			return true
 		}
 	}
@@ -660,12 +679,65 @@ func stripQueryParams(rawQuery string) string {
 // plugin cannot hold a forwarded request forever before it answers (review P2-5).
 // A WebSocket upgrade is exempt after the 101: the streaming phase is unbounded
 // by design.
-var upstreamTransport = func() *http.Transport {
-	transport := http.DefaultTransport.(*http.Transport).Clone()
-	transport.Proxy = nil
-	transport.ResponseHeaderTimeout = 30 * time.Second
-	return transport
-}()
+var upstreamTransport = http.RoundTripper(interimSanitizingTransport{
+	inner: func() *http.Transport {
+		transport := http.DefaultTransport.(*http.Transport).Clone()
+		transport.Proxy = nil
+		transport.ResponseHeaderTimeout = 30 * time.Second
+		return transport
+	}(),
+})
+
+// interimSanitizingTransport strips the platform's forbidden response headers
+// from every non-terminal 1xx block before it leaves the bridge.
+//
+// httputil.ReverseProxy forwards 1xx itself: it installs a Got1xxResponse trace
+// that copies the interim header block into the client's ResponseWriter and
+// writes the status, and it does so BEFORE ModifyResponse (which only ever sees
+// the final response). A plugin could therefore put Set-Cookie / Clear-Site-Data
+// / Service-Worker-Allowed / CSP into a 103 and have the browser apply them on
+// the platform origin (review P1).
+//
+// The seam is RoundTrip: tracing composes new handlers in front of existing ones
+// (httptrace.ClientTrace.compose runs the newly added callback first), so the
+// sanitizer mutates the interim header map in place before the proxy's own
+// handler copies it. 101 is skipped here — it goes through ModifyResponse.
+type interimSanitizingTransport struct {
+	inner http.RoundTripper
+}
+
+func (t interimSanitizingTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	trace := &httptrace.ClientTrace{
+		Got1xxResponse: func(code int, header textproto.MIMEHeader) error {
+			if code != http.StatusSwitchingProtocols {
+				sanitizeInterimHeader(http.Header(header))
+			}
+			// Never fail the round trip: a refused hint would turn a plugin's
+			// cosmetic 103 into a 502 for the client.
+			return nil
+		},
+	}
+	return t.inner.RoundTrip(req.WithContext(httptrace.WithClientTrace(req.Context(), trace)))
+}
+
+// CloseIdleConnections keeps the wrapped transport's capability visible: a
+// wrapper that hides it would silently turn an explicit shutdown into a no-op
+// (http.Client.CloseIdleConnections probes for this method).
+func (t interimSanitizingTransport) CloseIdleConnections() {
+	if closer, ok := t.inner.(interface{ CloseIdleConnections() }); ok {
+		closer.CloseIdleConnections()
+	}
+}
+
+// sanitizeInterimHeader applies the same response policy as ModifyResponse.
+// Only the platform-owned headers are removed; a 103's Link preload hints stay,
+// because forwarding early hints is the feature, not the risk.
+func sanitizeInterimHeader(header http.Header) {
+	header.Del("Set-Cookie")
+	for _, name := range droppedResponseHeaders {
+		header.Del(name)
+	}
+}
 
 // newProxy builds the reverse proxy for one surface and one cleaned sub path.
 func newProxy(surface Surface, cleanSub string, maxBody int64, deploymentSecrets []string) *httputil.ReverseProxy {

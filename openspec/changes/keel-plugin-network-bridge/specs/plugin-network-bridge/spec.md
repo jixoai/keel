@@ -118,6 +118,17 @@ Upgrade token（`h2c` 等）与任何非 GET 的升级请求 MUST 被拒绝（40
 - **WHEN** 上游响应含 `Set-Cookie`
 - **THEN** 客户端收到的响应不含该头
 
+#### Scenario: 插件把禁用头放进非终结 1xx
+- **WHEN** 上游的 `100 Continue` 或 `103 Early Hints` 头块含 `Set-Cookie`、`Clear-Site-Data`、
+  `Service-Worker-Allowed` 或 CSP 系列头
+- **THEN** 客户端在该 1xx 块里也收不到它们（合法 `Link` 预加载提示照常透传），
+  因为浏览器会立即应用 1xx 的头块，而 `103` 先于终结响应到达
+
+#### Scenario: 同一头出现两次
+- **WHEN** 请求带 `Connection: keep-alive` 与 `Connection: Upgrade` 两值
+- **THEN** 升级判定按所有值的并集进行（与 stdlib 的 `HeaderValuesContainsToken` 同口径）：
+  未声明 websocket 仍是 403，已声明则照常占用升级子闸
+
 ### Requirement: 有界资源与可观测失败
 
 转发 MUST 有请求体上限（清单可收紧）、每插件令牌桶限流、每插件并发上限；超限分别回答 413、
