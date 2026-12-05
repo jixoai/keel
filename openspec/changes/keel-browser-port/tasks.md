@@ -126,23 +126,33 @@
       `internal/browserport/storeadapter/audit.go` is the only binding: it appends one
       `auth_events` row per event (no parallel table) with a fixed detail whitelist and the
       existing tenant-scoped audit reads. `wire.go` writes the terminal command row and
-      the acquire/release/close rows, writes heartbeat rows, drains adapter expiry/lost
-      transitions (the mock queues them so the ledger is never written under the adapter
-      lock), journals `unknown_outcome` before releasing it and returns the host
-      `journalId`; any audit write failure withholds the result as a non-retryable
-      `adapter_unavailable`. `journal.go` audits record/caller-read/operator-read/list/
-      reconcile/purge and refuses the operation when its audit row fails. The design §6
-      audit paragraph and the spec's attributable-action scenario pin the fail-closed
-      rule. Tests: `internal/browserport/wire_audit_test.go` drives every command plus
-      heartbeat/release/close/expiry, unknown-outcome journalling, tenant attribution,
-      no-page-content and audit-failure paths; `journal_audit_test.go` covers every journal
-      operation and its failure path; `lease_audit_test.go` covers registry expiry/loss and
-      mock draining; `internal/browserport/storeadapter/audit_test.go` pins the field
-      mapping and failure propagation; `storeadapter/audit_sqlite_test.go` proves SQLite
-      auth_events persistence, tenant isolation and the operator read projection;
-      `cmd/keel/browser_port_auth_test.go` covers the host wiring and its fail-closed
-      behaviour. Sensitive page bodies, form values, cookies and credentials never enter
-      the event or the detail map.
+      the acquire/release/close rows (acquire falls back to `result.Lease.LeaseID`), writes
+      heartbeat rows, and journals `unknown_outcome` before releasing it and returning the
+      host `journalId`; terminal audit/journal writes use a detached bounded context
+      (`context.WithoutCancel` + 5 s) so a canceled request/deadline cannot suppress them,
+      and any real audit write failure withholds the result as a non-retryable
+      `adapter_unavailable`. Lease expiry/lost transitions are peeked and each event is
+      acknowledged only after its audit row is durable, so a ledger failure retains the
+      failed and later events for retry and logs their identity; the host runs a 30 s idle
+      sweep and every command/heartbeat drains, so natural expiry is audited without a
+      later command. `journal.go` audits record/caller-read/operator-read/list/reconcile/
+      purge including failed attempts (not_found/policy_denied/invalid_request/
+      adapter_unavailable) and refuses the operation when its audit row fails; joined
+      errors never hide the original reason. The design §6 audit paragraph and the spec's
+      attributable-action requirement pin the detached/fail-closed/retained-event rules.
+      Tests: `internal/browserport/wire_audit_test.go` drives every command plus
+      heartbeat/release/close/expiry, needs_human/timeout/cancelled, unknown-outcome
+      journalling, tenant attribution, no-page-content, max-lifetime and expired-release
+      paths; `wire_persist_test.go` proves canceled-request journal/audit writes,
+      multi-event partial drain retention and natural-expiry sweep; `journal_audit_test.go`
+      covers every journal operation and its failure path; `lease_audit_test.go` covers
+      registry expiry/loss and mock peek/ack; `internal/browserport/storeadapter/audit_test.go`
+      pins the field mapping and failure propagation; `storeadapter/audit_sqlite_test.go`
+      proves SQLite auth_events persistence, tenant isolation and the operator read
+      projection; `cmd/keel/browser_port_auth_test.go` covers the host wiring and its
+      fail-closed behaviour; `cmd/keel/browser_port_sqlite_test.go` exercises the
+      production auditor/journal constructors over a real SQLite store. Sensitive page
+      bodies, form values, cookies and credentials never enter the event or the detail map.
 
 ## 4. Mock and conformance
 

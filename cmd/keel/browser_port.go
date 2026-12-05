@@ -144,6 +144,14 @@ func newBrowserPortWiringWithSecret(verifier *plugincontext.Verifier, port brows
 	if audit == nil {
 		return nil, errors.New("browser port: an audit writer is required")
 	}
+	// A stateful adapter owns leases and must expose their expiry/lost
+	// transitions; only the stateless fail-closed adapter may omit them. This
+	// closes the "optional drainer => expiry never audited" gap at assembly.
+	if _, stateless := port.(browserPortUnavailable); !stateless {
+		if _, ok := port.(browserport.LeaseEventDrainer); !ok {
+			return nil, fmt.Errorf("browser port: adapter %q must expose lease expiry/lost events for audit", adapter)
+		}
+	}
 	wire, err := browserport.NewWire(browserport.WireOptions{
 		Port:     port,
 		Secret:   []byte(secret),

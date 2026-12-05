@@ -653,6 +653,31 @@ func TestBrowserPortRequiresAuditWriter(t *testing.T) {
 	}
 }
 
+func TestBrowserPortRequiresLeaseEventDrainer(t *testing.T) {
+	registry := plugincontext.NewKeyRegistry([]string{"browser.use"})
+	verifier, err := plugincontext.NewVerifier(plugincontext.VerifierOptions{
+		Secret:   []byte(browserPortTestEnvelopeSecret),
+		Registry: registry,
+	})
+	if err != nil {
+		t.Fatalf("verifier: %v", err)
+	}
+	auditor, _ := browserPortTestAuditor(t)
+	if _, err := newBrowserPortWiring(verifier, statelessTestPort{}, browserPortTestAudience(t), auditor, nil, "real"); err == nil {
+		t.Fatal("a stateful adapter without lease event draining was accepted")
+	}
+}
+
+type statelessTestPort struct{}
+
+func (statelessTestPort) Execute(context.Context, browserport.Request) browserport.Result {
+	return browserport.Result{Outcome: browserport.OutcomeFailed, Error: &browserport.Error{Code: browserport.CodeAdapterUnavailable}}
+}
+
+func (statelessTestPort) Heartbeat(context.Context, browserport.Invocation, browserport.AccountRef, browserport.ProfileRef, string) (browserport.LeaseInfo, *browserport.Error) {
+	return browserport.LeaseInfo{}, &browserport.Error{Code: browserport.CodeAdapterUnavailable}
+}
+
 func TestBrowserPortSecretIsPerProcess(t *testing.T) {
 	registry := plugincontext.NewKeyRegistry([]string{"browser.use"})
 	verifier, err := plugincontext.NewVerifier(plugincontext.VerifierOptions{
