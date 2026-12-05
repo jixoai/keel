@@ -81,7 +81,8 @@ const harnessSidebarEn = [
   {
     text: 'Harness · Integrations',
     items: [
-      { text: 'MCP Apps', link: '/harness/mcp-apps' }
+      { text: 'MCP Apps', link: '/harness/mcp-apps' },
+      { text: 'BrowserPort', link: '/harness/browser-port' }
     ]
   },
   {
@@ -151,7 +152,8 @@ const harnessSidebarZh = [
   {
     text: 'Harness · 集成',
     items: [
-      { text: 'MCP Apps（交互界面）', link: '/zh/harness/mcp-apps' }
+      { text: 'MCP Apps（交互界面）', link: '/zh/harness/mcp-apps' },
+      { text: 'BrowserPort（浏览器自动化）', link: '/zh/harness/browser-port' }
     ]
   },
   {

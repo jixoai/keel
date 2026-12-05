@@ -251,6 +251,23 @@ sidecar 只收到 `arguments` 时无法区分调用者：模型可以在参数�
   `trusted_context.tools` 时注入**：legacy sidecar 不会拿到共享的 service secret。签名密钥
   `KEEL_SECRET_KEY` 及派生 key 永远不进 sidecar。
 
+### 4.2 BrowserPort sidecar（`keel-browser-port`）
+
+BrowserPort v1 复用同一份 `keel.invocation` 信封，但它是**独立的一条 loopback wire**
+（`POST /v1/browser-port/v1/commands`），不是插件工具调用路径：
+
+- 只有**一个** sidecar 能收到宿主生成的 `KEEL_BROWSER_PORT_URL` /
+  `KEEL_BROWSER_PORT_SECRET`；该清单必须在 `entry.env` 同时声明两个名字，并恰好声明一个
+  `trusted_context` 工具（wire audience 由它派生）。只声明一个名字会在激活时失败；两个清单
+  同时声明会让启动失败。
+- 生产默认绑定 fail-closed port（每个命令 `adapter_unavailable`）；in-process mock 只在
+  `KEEL_BROWSER_PORT_MOCK` 开发/测试开关下绑定。真实 adapter 是静态装配的，没有动态
+  browser-adapter 插件加载；BU adapter 是后续工作，契约不暴露 Omni 命令名。
+- 命令/结果/租约/journal/审计的完整契约见站点
+  [`site/docs/harness/browser-port.md`](../site/docs/harness/browser-port.md)；Lens 集成与
+  issue #4 处置见 [`docs/LENS-BROWSER-INTEGRATION.md`](LENS-BROWSER-INTEGRATION.md)，bid pack
+  限制见 [`docs/LENS-BID-PACK-LIMITATIONS.md`](LENS-BID-PACK-LIMITATIONS.md)。
+
 ## 5. `extensibility.json`（机读）
 
 `extensibility.json` 是创造模式的聚合输入；`EXTENSIBILITY.md` 是人读版本。

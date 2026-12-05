@@ -139,6 +139,7 @@ keel serve（单进程）
 | 审批/问句（decision 原语） | 已实现 | [审批与问句](/zh/harness/approvals-and-questions) |
 | 进程内声明式插件（`harnessext.Plugin`） | 已实现 | [插件宿主](/zh/harness/plugins/) |
 | MCP Apps 宿主（目录/沙箱/桥/events/era） | 已实现（P1–P5；P6 验收进行中） | [MCP Apps](/zh/harness/mcp-apps) |
+| BrowserPort v1（契约、loopback wire、租约、journal/审计、mock） | 已实现；BU adapter（5.1/5.2）与 journal HTTP 读路由为 Deferred | [BrowserPort](/zh/harness/browser-port) |
 | `plugin.yaml` 包、安装/生命周期 API、sidecar 与 webview kind | 已实现；`agent_backend` sidecar 为 Deferred | [清单](/zh/harness/plugins/manifest)、[三种 kind](/zh/harness/plugins/kinds)、[生命周期](/zh/harness/plugins/lifecycle) |
 | 插件权限与审计端点 | 部分实现：工具与 sidecar 环境已强制；`net`/`secrets` gate 未路由；`fs` 仅声明 | [权限](/zh/harness/plugins/permissions) |
 | 插件 UI 桥（`keel.plugin.*`）、`/plugins/<id>/` 托管 | 已实现（后端 + 客户端打开路径）；客户端安装/更新卡未接线 | [插件 UI](/zh/harness/plugins/ui) |
@@ -158,5 +159,6 @@ keel serve（单进程）
 - [恢复与压缩](/zh/harness/recovery-and-compaction)——崩溃、租约、handoff、上下文压缩。
 - [插件](/zh/harness/plugins/)——插件宿主、包标准，以及与 DSH 的对照。
 - [MCP Apps（交互界面）](/zh/harness/mcp-apps)——交互式工具结果：声明、沙箱、桥动作与降级。
+- [BrowserPort（浏览器自动化）](/zh/harness/browser-port)——提供方无关的浏览器契约：wire、身份、租约、类型化结果、journal/审计、mock 与 BU adapter 边界。
 - [创造模式](/zh/harness/creation-mode)——从自然语言到运行中的插件（动作已交付；端到端门为 Deferred）。
 - [运维](/zh/harness/operations)——serve、TUI、诊断、升级。

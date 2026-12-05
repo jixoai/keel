@@ -42,7 +42,7 @@ run 与事件预算在租户配置文档里；流、带宽与存储预算在 `te
 | `tenants` 配额列 | `quota_streams`、`quota_bytes_per_sec`、`quota_storage_bytes` | 进程边缘，在任何账本行存在之前 | `429` / `413`（`internal/quota/edge.go:9`） |
 
 run 并发由放置闸门做持久准入，内核只保留 event-rate 桶；这个分工是刻意的，一个 run 不会被计两次
-（`cmd/keel/serve.go:412`、`internal/quota/limits.go:227`）。存储的租户文档覆盖部署默认值，并以 2 秒
+（`cmd/keel/serve.go:744`、`internal/quota/limits.go:227`）。存储的租户文档覆盖部署默认值，并以 2 秒
 缓存重读（`internal/quota/limits.go:58`、`internal/quota/limits.go:244`）；读取或解析失败时拒绝准入而
 不是猜一个配额（`internal/quota/limits.go:20`）。存储配额是对 blobs 表的实时测量，所以删掉 blob 就真的
 释放配额（`internal/quota/edge.go:24`）。放置的细节见[放置与组](/zh/core/placement)。
