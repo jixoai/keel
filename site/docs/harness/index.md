@@ -161,6 +161,7 @@ This site uses three tiers, and every row below names the tier it is in:
 | Decisions (approvals/questions) | Implemented | [Approvals and questions](/harness/approvals-and-questions) |
 | In-process declarative plugins (`harnessext.Plugin`) | Implemented | [Plugin host](/harness/plugins/) |
 | MCP Apps host (catalogue, sandbox, bridge, events/era) | Implemented (P1–P5; P6 acceptance in progress) | [MCP Apps](/harness/mcp-apps) |
+| BrowserPort v1 (contract, loopback wire, lease, journal/audit, mock) | Implemented; BU adapter (5.1/5.2) and journal HTTP read routes Deferred | [BrowserPort](/harness/browser-port) |
 | `plugin.yaml` packages, install/lifecycle API, sidecar and webview kinds | Implemented; `agent_backend` sidecars Deferred | [Manifest](/harness/plugins/manifest), [Kinds](/harness/plugins/kinds), [Lifecycle](/harness/plugins/lifecycle) |
 | Plugin permissions and audit endpoint | Partly implemented: tools + sidecar env enforced; `net`/`secrets` gates not routed; `fs` declaration-only | [Permissions](/harness/plugins/permissions) |
 | Plugin UI bridge (`keel.plugin.*`), `/plugins/<id>/` hosting | Implemented (backend + client open path); client install/update cards not wired | [Plugin UI](/harness/plugins/ui) |
@@ -188,6 +189,9 @@ tenant quota or the in-memory cap (`internal/httpapi/server.go:924`).
   the DSH comparison.
 - [MCP Apps](/harness/mcp-apps) — interactive tool results: app declaration,
   sandboxing, bridge actions and degradation.
+- [BrowserPort](/harness/browser-port) — the provider-neutral browser
+  contract: wire, identity, lease, typed outcomes, journal/audit, mock and the
+  BU adapter boundary.
 - [Creation mode](/harness/creation-mode) — natural language to a running
   plugin (actions shipped; the end-to-end gate is Deferred).
 - [Operations](/harness/operations) — serve, TUI, diagnostics, upgrades.

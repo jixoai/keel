@@ -49,7 +49,7 @@ one quota vocabulary per dimension" (`internal/store/byte_usage.go:181`).
 
 Run concurrency is admitted durably by the placement gate while the kernel keeps only the
 event-rate bucket; the split is deliberate so one run is never counted twice
-(`cmd/keel/serve.go:412`, `internal/quota/limits.go:227`). The stored tenant document wins over the
+(`cmd/keel/serve.go:744`, `internal/quota/limits.go:227`). The stored tenant document wins over the
 deployment default and is re-read on a 2-second cache (`internal/quota/limits.go:58`,
 `internal/quota/limits.go:244`); a read or parse failure refuses the admission instead of guessing
 (`internal/quota/limits.go:20`). Storage is a live measurement against the blobs table, so releasing
