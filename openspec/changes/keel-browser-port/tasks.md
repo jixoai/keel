@@ -9,8 +9,11 @@
 > `browser_port_journal`, the `Journal` service and its store adapter. Sidecar env (1.6)
 > and audit (3.5) are delivered: the wire writes one terminal `auth_events` row per
 > command/lease/journal operation, journals `unknown_outcome` before releasing it and
-> returns the host `journalId`; BU adapter (5.x) and docs/gates (6.x) remain open. The 1.3
-> edge route covers `POST /v1/browser-port/v1/commands`; the design §1 journal read routes
+> returns the host `journalId`; BU adapter implementation (5.1/5.2), test-gate 6.1 and
+> review 6.3 remain open. Docs 5.3/6.2 are delivered (site contract page, Lens integration
+> note, bid-pack limitation note); they record the BU adapter as not delivered and do not
+> expose Omni names. The 1.3 edge route covers `POST /v1/browser-port/v1/commands`; the
+> design §1 journal read routes
 > (`GET /v1/browser-port/v1/journal/{journalId}` and the admin route) remain to be wired.
 > The journal itself is not model-facing.
 
@@ -173,16 +176,35 @@
       `plugin-trusted-context` envelope (already landed); no args-only fallback.
 - [ ] 5.2 Keep Omni commands/profile ids/errors internal to the adapter; pass the same
       conformance suite and wire contract.
-- [ ] 5.3 Document that CA certificates/USB keys are unsupported and record the limitation
+- [x] 5.3 Document that CA certificates/USB keys are unsupported and record the limitation
       for the Lens bid pack; the bid-pack deliverable remains Lens-owned.
+      Evidence: `docs/LENS-BID-PACK-LIMITATIONS.md` records CA/USB as explicit
+      `unsupported` with no partial flow (`internal/browserport/contract.go:169` accepts the
+      value syntactically; `internal/browserport/mock.go:695` returns the typed refusal),
+      the Lens-owned "one account, one profile" rule, and the offline
+      queue/platform-change-detection scope as Lens Core. `docs/LENS-BROWSER-INTEGRATION.md`
+      carries the same issue #4 disposition for the integration contract. Neither note
+      claims the BU adapter is delivered.
 
 ## 6. Verification and docs
 
 - [ ] 6.1 Unit/integration tests: wire schema/version, identity binding, lease contention,
       human focus/resume, timeout/cancel/unknown, journal read, evidence hashing/redaction
       and audit fields.
-- [ ] 6.2 Update the BrowserPort section of `site/docs/harness/`, the Lens browser
+- [x] 6.2 Update the BrowserPort section of `site/docs/harness/`, the Lens browser
       integration note (including the issue #4 offline-queue/platform-change disposition)
       and the bid-pack limitation note.
+      Evidence: `site/docs/harness/browser-port.md` (+ the `zh` mirror required by the
+      parity gate) documents the wire, identity/envelope, lease, typed outcomes, evidence,
+      journal/audit, mock adapter, static assembly, the absent model-facing tool and the
+      CA/USB/offline-queue limits; the harness sidebars and index link it in both
+      languages. `docs/LENS-BROWSER-INTEGRATION.md` is the integration note (calling
+      convention, identity mapping, retry matrix, issue #4 disposition, BU adapter
+      boundary); `docs/LENS-BID-PACK-LIMITATIONS.md` is the bid-pack limitation note.
+      `docs/PLUGIN-EXTENSIBILITY.md` §4.2 cross-references the same contract. All notes
+      state that 5.1/5.2 depend on the existing loopback Omni bridge outside this
+      repository, that the contract exposes no Omni names, and that the BU adapter is not
+      delivered. Verified with `pnpm --dir site build` (Vitepress + parity + link + citation
+      + EN-CJK gates) in this change; tasks 6.1/6.3 remain open.
 - [ ] 6.3 Run `go test` affected packages, `go vet`, `openspec validate keel-browser-port
       --strict`; independent review P0/P1=0.
