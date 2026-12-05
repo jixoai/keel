@@ -127,6 +127,9 @@ func TestWireAuditsEveryCommand(t *testing.T) {
 			if !result.Outcome.Valid() {
 				t.Fatalf("outcome = %q", result.Outcome)
 			}
+			if result.Outcome != OutcomeOK {
+				t.Fatalf("command %q did not succeed: %+v", testCase.command, result.Result)
+			}
 			event := commandAudit(t, fixture, testCase.command)
 			assertAuditIdentity(t, event, "tenant-a", "bot-1", "account-1", "session-1",
 				"tool-call-1", "acct-alpha", "profile-alpha")
