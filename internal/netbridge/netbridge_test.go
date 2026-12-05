@@ -850,3 +850,21 @@ func TestTicketQueryIsStrippedEvenWhenPercentEncoded(t *testing.T) {
 		t.Fatalf("unrelated param was dropped: %q", seen.query)
 	}
 }
+
+// TestMultipleAuthorizationHeadersNeverCarryKeelCredentials (review P1-1):
+// two Authorization headers must not smuggle a Keel credential into the value
+// that is forwarded; a duplicated plugin token is dropped too (one value only).
+func TestMultipleAuthorizationHeadersNeverCarryKeelCredentials(t *testing.T) {
+	upstream := newEchoUpstream(t)
+	registry := NewRegistry(nil)
+	registerForTest(t, registry, testDecl([]string{"/link"}, []string{"GET"}), upstream.port(t))
+	handler := registry.RegistryHandler()
+
+	req := httptest.NewRequest(http.MethodGet, "/plugin/demo.plugin/link/x", nil)
+	req.Header.Add("Authorization", "Bearer plugin-capability-token")
+	req.Header.Add("Authorization", "Bearer keel_sess_v1.abc.def")
+	handler.ServeHTTP(httptest.NewRecorder(), req)
+	if got := upstream.lastRequest().headers.Get("Authorization"); got != "" {
+		t.Fatalf("multi-value Authorization leaked upstream: %q", got)
+	}
+}

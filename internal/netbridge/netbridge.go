@@ -688,11 +688,14 @@ func newProxy(surface Surface, cleanSub string, maxBody int64, deploymentSecrets
 				pr.Out.Header.Del(name)
 			}
 			// Deny-by-default: only a plugin's own Bearer token travels (review P1-1).
-			if authorization, present := pr.Out.Header["Authorization"]; present {
-				if forwarded := forwardableAuthorization(strings.Join(authorization, ","), deploymentSecrets); forwarded != "" {
-					pr.Out.Header.Set("Authorization", forwarded)
-				} else {
-					pr.Out.Header.Del("Authorization")
+			// Header values are handled one by one: joining them would let a second
+			// header smuggle a Keel credential inside the forwarded value.
+			if values := pr.Out.Header.Values("Authorization"); len(values) > 0 {
+				pr.Out.Header.Del("Authorization")
+				if len(values) == 1 {
+					if forwarded := forwardableAuthorization(values[0], deploymentSecrets); forwarded != "" {
+						pr.Out.Header.Set("Authorization", forwarded)
+					}
 				}
 			}
 			// X-Forwarded-* are set from facts, never copied from the client.
