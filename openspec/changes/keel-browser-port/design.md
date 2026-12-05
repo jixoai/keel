@@ -49,7 +49,14 @@ manifests, and the handler is then built with that same secret. This is why task
 no sidecar restart. The secret is held in memory, never persisted or logged, and is
 injected only into a manifest that declares both names; a manifest that declares only one
 fails activation with the missing name in its diagnostics, and a manifest that declares
-neither receives neither value. The edge and the handler both require a loopback `Host` and
+neither receives neither value. Only `kind: sidecar` manifests are audience candidates:
+a webview package with a sidecar backend is loaded by the same loader but its full
+declaration is refused at activation, so a second process cannot hold the live secret. A
+fully declaring manifest also requires the host to carry a non-empty value for both names;
+without them (for example a non-loopback bind) activation fails before spawn, and a
+configured port then fails startup. The URL is derived from the bound listener address,
+and duplicate `entry.env` names are rejected by manifest validation. The edge and the
+handler both require a loopback `Host` and
 peer, so a DNS-rebinding page or a proxied connection is refused before the secret is read.
 A token signed for another plugin or tool is a foreign token and is refused. An unarmed
 host leaves the path on `machinePrincipal`/session (fail closed), never an anonymous route.
