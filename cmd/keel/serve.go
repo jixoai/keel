@@ -563,8 +563,10 @@ func runServe(parent context.Context, opts serveOptions) error {
 
 	// Bind the listener before opening the store. A bind conflict must fail
 	// promptly without leaving stores, workers or loops that only stop on the
-	// cancelled context. A pre-bound listener (test/embedding seam) keeps the
-	// caller-provided port; its address is the one every log and probe uses.
+	// cancelled context. Every later consumer uses the bound address, not the
+	// configured one: a pre-bound listener (test/embedding seam) keeps the
+	// caller-provided port, while a wildcard or port-0 configuration must not
+	// leak into logs, probes or the BrowserPort URL handed to a sidecar.
 	ln := opts.Listener
 	if ln == nil {
 		listener, err := net.Listen("tcp", opts.Addr)
@@ -572,9 +574,8 @@ func runServe(parent context.Context, opts serveOptions) error {
 			return fmt.Errorf("listen %s: %w", opts.Addr, err)
 		}
 		ln = listener
-	} else {
-		opts.Addr = ln.Addr().String()
 	}
+	opts.Addr = ln.Addr().String()
 	closers = append(closers, func() { _ = ln.Close() })
 	if err := validateListener(opts.AuthMode, ln); err != nil {
 		return err
@@ -2820,10 +2821,10 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 	}
 	if browserPortURLErr != nil {
 		// A listener bound to a non-loopback address cannot serve the
-		// loopback-only wire. Do not hand a sidecar a URL that always fails; the
-		// error becomes fatal below only when a manifest actually configures the
-		// port, so an unrelated deployment is unaffected.
-		log.Warn("browser port wire URL unavailable; its environment is not injected", "err", browserPortURLErr)
+		// loopback-only wire. Do not hand a sidecar a URL that always fails. The
+		// warning waits for the post-Boot audience derivation: an unrelated
+		// deployment that never configures the port must stay quiet, and the
+		// configured case fails startup there.
 	} else {
 		hostEnv[browserPortEnvURL] = browserPortURLValue
 		hostEnv[browserPortEnvSecret] = browserPortSecret
@@ -3099,6 +3100,9 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 	var browserPort *browserPortWiring
 	if browserPortConfigured {
 		if browserPortURLErr != nil {
+			// Now that a manifest actually configures the port, the unavailable
+			// loopback URL is a startup error, not background noise.
+			log.Warn("browser port is configured but its wire URL is unavailable", "err", browserPortURLErr)
 			return nil, browserPortURLErr
 		}
 		if trusted == nil {

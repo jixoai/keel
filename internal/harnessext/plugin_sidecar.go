@@ -112,8 +112,10 @@ type SidecarOptions struct {
 	// HostEnvGroups names host-generated values that are only meaningful
 	// together. A manifest that declares some, but not all, names of a group
 	// fails activation: half a configuration would otherwise start with a
-	// missing value and fail later, opaquely. Declaring none or all names is
-	// accepted. Names are matched against HostEnv.
+	// missing value and fail later, opaquely. Declaring none is accepted;
+	// declaring all requires HostEnv to actually carry a non-empty value for
+	// every name, so a fully declaring sidecar never spawns with zero or half
+	// of the pair.
 	HostEnvGroups []HostEnvGroup
 	// HostEnvGroupConsumer, when set, decides whether a manifest that declares
 	// a host-env group in full may receive it. A refusal fails activation
@@ -882,8 +884,11 @@ func (l *SidecarLoader) resolveCommand(pkg pluginpkg.Package, manifest *pluginpk
 }
 
 // checkHostEnvGroups refuses a manifest that lists only part of a declared
-// host-generated pair. A group is all-or-nothing per manifest: none means the
-// sidecar does not use the capability, all means every value is injected.
+// host-generated pair, or lists all of it while the host carries no value for
+// one of the names. A group is all-or-nothing per manifest and per host: none
+// means the sidecar does not use the capability, all means every value is
+// injected. The check runs before resolveCommand/spawn, so a refused activation
+// never leaves a process behind.
 func (l *SidecarLoader) checkHostEnvGroups(manifest *pluginpkg.Manifest) error {
 	if manifest == nil || len(l.opts.HostEnvGroups) == 0 {
 		return nil
@@ -914,6 +919,21 @@ func (l *SidecarLoader) checkHostEnvGroups(manifest *pluginpkg.Manifest) error {
 			return NewPluginError("assemble", manifest.ID, ErrPluginInvalid,
 				"entry.env declares %s without %s; host-generated values in this group are injected together",
 				strings.Join(present, ", "), strings.Join(missing, ", "))
+		}
+		// Declaring every name is not enough: the host must actually carry the
+		// values. Otherwise a boot where the host-generated pair is unavailable
+		// would spawn the sidecar with zero or half a configuration, and the
+		// failure would surface later as an opaque authentication error.
+		absent := make([]string, 0, len(present))
+		for _, name := range present {
+			if strings.TrimSpace(l.opts.HostEnv[name]) == "" {
+				absent = append(absent, name)
+			}
+		}
+		if len(absent) > 0 {
+			return NewPluginError("assemble", manifest.ID, ErrPluginInvalid,
+				"entry.env declares the host-generated group %s, but the host provides no value for %s",
+				strings.Join(present, ", "), strings.Join(absent, ", "))
 		}
 		if l.opts.HostEnvGroupConsumer != nil && !l.opts.HostEnvGroupConsumer(manifest) {
 			return NewPluginError("assemble", manifest.ID, ErrPluginInvalid,

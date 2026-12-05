@@ -56,11 +56,16 @@ type browserPortWiring struct {
 
 // browserPortEnvConsumer fixes the one sidecar that may receive the BrowserPort
 // URL/secret once the boot has derived the audience. Before the decision (while
-// Boot activates sidecars) every declaring manifest is allowed; a successful
-// boot then has at most one such manifest because two declaring sidecars abort
-// startup. Afterwards only the audience plugin is allowed (none when the route
-// is unarmed), so a plugin installed later cannot acquire the secret without a
-// restart that re-derives the route.
+// Boot activates sidecars) every declaring sidecar manifest is allowed; a
+// successful boot then has at most one such manifest because two declaring
+// sidecars abort startup. Afterwards only the audience plugin is allowed (none
+// when the route is unarmed), so a plugin installed later cannot acquire the
+// secret without a restart that re-derives the route.
+//
+// Only kind sidecar manifests are ever consumers. A webview package with an
+// optional sidecar backend loads through the same loader, but it is not the
+// audience: refusing it here fails its activation instead of letting a second
+// process hold the live wire secret.
 type browserPortEnvConsumer struct {
 	mu       sync.Mutex
 	decided  bool
@@ -69,12 +74,15 @@ type browserPortEnvConsumer struct {
 
 // Allows implements harnessext's host-env group consumer predicate.
 func (c *browserPortEnvConsumer) Allows(manifest *pluginpkg.Manifest) bool {
+	if manifest == nil || manifest.Kind != pluginpkg.KindSidecar {
+		return false
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if !c.decided {
 		return true
 	}
-	return manifest != nil && manifest.ID == c.pluginID
+	return manifest.ID == c.pluginID
 }
 
 // decide freezes the consumer to pluginID ("" denies every later declaration).

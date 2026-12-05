@@ -729,6 +729,43 @@ func TestSidecarLoaderHostEnvGroupIsAllOrNothing(t *testing.T) {
 		})
 	}
 
+	// Declaring both names is not enough when the host carries no value: a
+	// boot where the generated pair is unavailable must fail before the spawn
+	// instead of starting a sidecar with zero or half a configuration. The
+	// manifest has no entry.command, so an ErrPluginInvalid here also proves the
+	// group check runs before command resolution.
+	for _, tc := range []struct {
+		name    string
+		hostEnv map[string]string
+		absent  []string
+	}{
+		{name: "missing secret", hostEnv: map[string]string{groupURL: "http://127.0.0.1:1/wire"}, absent: []string{groupSecret}},
+		{name: "missing both", hostEnv: map[string]string{}, absent: []string{groupURL, groupSecret}},
+		{name: "empty secret", hostEnv: map[string]string{groupURL: "http://127.0.0.1:1/wire", groupSecret: "   "}, absent: []string{groupSecret}},
+	} {
+		t.Run("host value "+tc.name, func(t *testing.T) {
+			partial := NewSidecarLoader(SidecarOptions{
+				HostEnv:       tc.hostEnv,
+				HostEnvGroups: []HostEnvGroup{{Names: []string{groupURL, groupSecret}}},
+			})
+			_, err := partial.Load(context.Background(), pkg, manifest(groupURL, groupSecret))
+			if err == nil {
+				t.Fatal("a fully declaring manifest activated without its host values")
+			}
+			if !errors.Is(err, ErrPluginInvalid) {
+				t.Fatalf("error = %v, want ErrPluginInvalid", err)
+			}
+			for _, name := range tc.absent {
+				if !strings.Contains(err.Error(), name) {
+					t.Fatalf("error does not name the absent host value %q: %v", name, err)
+				}
+			}
+			if strings.Contains(err.Error(), "http://127.0.0.1:1/wire") || strings.Contains(err.Error(), "secret-value-must-not-leak") {
+				t.Fatal("the activation error leaked a host value")
+			}
+		})
+	}
+
 	// A fully declaring manifest that is not the group's consumer is refused,
 	// while a non-group host value (the shared callback pair) still reaches a
 	// trusted sidecar. This is what keeps a later-installed duplicate from
