@@ -281,15 +281,33 @@ enforced by this contract.
   every stored identity field; an operator reads by tenant + `journalId` or a tenant time
   range. The journal HTTP routes remain open (the 1.3 edge route currently covers
   `POST /v1/browser-port/v1/commands`); task 3.3 delivers the store and service those
-  routes will call, and task 3.5 owns command audit.
-- Host audit records one row per command/control operation with tenant, Bot, account,
-  session, tool-call id, plugin/adapter, `accountRef`, `profileRef`, command, outcome,
-  duration, `journalId` and evidence hashes. It never stores the page body, form values,
-  cookies or credentials. The journal is the durable record of `unknown_outcome` rows and
-  their later reconciliation; `GET /v1/browser-port/v1/journal/{journalId}` is available to
-  the same trusted caller only; operators use the admin route. It returns no page content.
-- Cross-account audit is a query: "which Bot/account/session used which profile" is
-  answerable from the same row.
+  routes will call. Every journal operation (record, caller/operator read, list,
+  reconcile, purge) is itself audited by task 3.5 and refuses to complete when its audit
+  row cannot be written.
+- Host audit reuses the existing `auth_events` ledger; there is no parallel browser-port
+  log table. It records one terminal row per wire command/control operation
+  (`browser_port.command`, including `resume`, `release` and `close`), one row per lease
+  transition (`browser_port.lease`: acquire, heartbeat, release, close and expiry/lost),
+  and one row per journal operation (`browser_port.journal`: record, read, list,
+  reconcile, purge). Each row carries tenant, Bot, account, session, tool-call id,
+  plugin/adapter, `accountRef`, `profileRef`, command/operation, outcome, error code,
+  timeout phase/attempted flag, duration, `leaseId`, `journalId`, `requestId`, the five
+  evidence SHA-256 digests and the ledger's observation time. It stores no page body, HTML
+  or text evidence, form value, blob ref, cookie or credential. Lease expiry has no wire
+  caller; an adapter that owns leases queues the transition and the wire audits it after
+  the adapter lock is released.
+- Audit is fail-closed at the result boundary: the terminal row is written before a
+  command/control result is released, and an audit write failure withholds the result as a
+  non-retryable `adapter_unavailable` (no success and no evidence is returned). An
+  `unknown_outcome` is journalled before the result is released and before its command
+  row; if the journal or its audit row cannot be written, the result is refused the same
+  way. Journal reads/reconciliation/purge return an error instead of data when their audit
+  row fails. The failure is never silently swallowed.
+- Cross-account audit is a query on the same ledger: "which Bot/account/session used which
+  profile" is answered by the tenant-scoped, keyset-paginated audit read
+  (`QueryAuditEvents`/`ListAuthEvents`), which returns identity, refs, outcome and hashes
+  without page content. Operators use the existing audit surface; there is no new
+  model-facing tool.
 
 ## 7. Adapters and conformance
 

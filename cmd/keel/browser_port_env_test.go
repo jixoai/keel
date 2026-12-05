@@ -27,6 +27,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/jixoai/keel/internal/browserport"
 	"github.com/jixoai/keel/internal/harnessext"
 	"github.com/jixoai/keel/internal/pluginpkg"
 	"github.com/jixoai/keel/internal/store"
@@ -78,11 +79,16 @@ func newBrowserPortSurfaceFixtureAt(t *testing.T, tenantID uuid.UUID, root strin
 	})
 	logs := &syncBuffer{}
 	logger := slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	auditor, err := browserport.NewAuditor(browserport.NewMemoryAudit())
+	if err != nil {
+		t.Fatalf("auditor: %v", err)
+	}
 	surface, err := newPluginSurface(context.Background(), rt, persistence, serveOptions{
-		TenantID:    tenantID,
-		PluginsRoot: root,
-		SecretKey:   []byte("0123456789abcdef0123456789abcdef"),
-		Addr:        listenAddr,
+		TenantID:         tenantID,
+		PluginsRoot:      root,
+		SecretKey:        []byte("0123456789abcdef0123456789abcdef"),
+		Addr:             listenAddr,
+		BrowserPortAudit: auditor,
 	}, callbackAccessBridge{}, hooks, triggers, decisions, nil, nil, subagents, partials, nil, nil, logger)
 	if err != nil {
 		t.Fatalf("newPluginSurface: %v", err)

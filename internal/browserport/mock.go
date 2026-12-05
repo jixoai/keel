@@ -328,6 +328,10 @@ type Mock struct {
 	// brokenRedactor, when true, makes every evidence capture fail closed (the
 	// conformance fault injection for redaction).
 	brokenRedactor bool
+	// pendingLeaseEvents collects expiry/lost transitions for the host wire to
+	// audit. It is appended under the mock lock and drained after Execute, so
+	// the audit ledger is never written while the adapter holds its lock.
+	pendingLeaseEvents []LeaseEvent
 }
 
 // mockSession is one lease's browser context.
@@ -395,6 +399,7 @@ func NewMock(cfg MockConfig) *Mock {
 		sessions: make(map[string]*mockSession),
 	}
 	m.leases = NewLeaseRegistry(cfg.Clock.Now, cfg.Mint, cfg.TTL, cfg.MaxLifetime)
+	m.leases.SetEventSink(m.collectLeaseEvent)
 	for index := range pages {
 		page := &pages[index]
 		if page.URL == "" {
@@ -512,6 +517,31 @@ func (m *Mock) Restart() {
 	m.leases.Restart()
 	m.sessions = make(map[string]*mockSession)
 }
+
+// SetLeaseEventSink installs a synchronous lease-transition observer on the
+// mock's registry. The wire uses DrainLeaseEvents instead; the sink seam exists
+// for callers that drive the registry-owning adapter directly.
+func (m *Mock) SetLeaseEventSink(sink LeaseEventSink) {
+	m.leases.SetEventSink(sink)
+}
+
+// collectLeaseEvent is invoked by the registry while the mock lock is held by
+// Execute, Heartbeat, Restart or resolveRef; appending is the only work here.
+func (m *Mock) collectLeaseEvent(event LeaseEvent) {
+	m.pendingLeaseEvents = append(m.pendingLeaseEvents, event)
+}
+
+// DrainLeaseEvents returns and clears the expiry/lost transitions observed
+// since the last drain. The host wire audits them outside the adapter lock.
+func (m *Mock) DrainLeaseEvents() []LeaseEvent {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	events := m.pendingLeaseEvents
+	m.pendingLeaseEvents = nil
+	return events
+}
+
+var _ LeaseEventDrainer = (*Mock)(nil)
 
 // Execute implements Port.
 func (m *Mock) Execute(ctx context.Context, request Request) Result {

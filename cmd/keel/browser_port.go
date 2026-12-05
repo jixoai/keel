@@ -11,8 +11,10 @@ import (
 	"sync"
 
 	"github.com/jixoai/keel/internal/browserport"
+	browserportstoreadapter "github.com/jixoai/keel/internal/browserport/storeadapter"
 	"github.com/jixoai/keel/internal/plugincontext"
 	"github.com/jixoai/keel/internal/pluginpkg"
+	"github.com/jixoai/keel/internal/store"
 )
 
 // BrowserPort v1 edge wiring (change keel-browser-port, task 1.3).
@@ -111,21 +113,22 @@ func browserPortURL(listenAddr string) (string, error) {
 }
 
 // newBrowserPortWiring builds the v1 handler over port for the one trusted
-// sidecar audience derived from its manifest. A nil verifier or port fails here
-// instead of degrading to an anonymous, unsalted or foreign-audience surface.
-func newBrowserPortWiring(verifier *plugincontext.Verifier, port browserport.Port, audience plugincontext.Audience) (*browserPortWiring, error) {
+// sidecar audience derived from its manifest. A nil verifier, port or audit
+// writer fails here instead of degrading to an anonymous, un-auditable or
+// foreign-audience surface.
+func newBrowserPortWiring(verifier *plugincontext.Verifier, port browserport.Port, audience plugincontext.Audience, audit *browserport.Auditor, journal *browserport.Journal, adapter string) (*browserPortWiring, error) {
 	secret, err := plugincontext.NewServiceSecret()
 	if err != nil {
 		return nil, err
 	}
-	return newBrowserPortWiringWithSecret(verifier, port, audience, secret)
+	return newBrowserPortWiringWithSecret(verifier, port, audience, secret, audit, journal, adapter)
 }
 
 // newBrowserPortWiringWithSecret builds the handler over a secret the caller
 // already injected into the declaring sidecar's environment. The handler and
 // the environment must carry the same value; generating another one here would
 // leave the sidecar with a stale secret and turn every call into a 401.
-func newBrowserPortWiringWithSecret(verifier *plugincontext.Verifier, port browserport.Port, audience plugincontext.Audience, secret string) (*browserPortWiring, error) {
+func newBrowserPortWiringWithSecret(verifier *plugincontext.Verifier, port browserport.Port, audience plugincontext.Audience, secret string, audit *browserport.Auditor, journal *browserport.Journal, adapter string) (*browserPortWiring, error) {
 	if verifier == nil {
 		return nil, errors.New("browser port: an envelope verifier is required")
 	}
@@ -135,11 +138,17 @@ func newBrowserPortWiringWithSecret(verifier *plugincontext.Verifier, port brows
 	if strings.TrimSpace(secret) == "" {
 		return nil, errors.New("browser port: a service secret is required")
 	}
+	if audit == nil {
+		return nil, errors.New("browser port: an audit writer is required")
+	}
 	wire, err := browserport.NewWire(browserport.WireOptions{
 		Port:     port,
 		Secret:   []byte(secret),
 		Verifier: verifier,
 		Audience: audience,
+		Audit:    audit,
+		Journal:  journal,
+		Adapter:  adapter,
 	})
 	if err != nil {
 		return nil, err
@@ -158,12 +167,42 @@ func browserPortAdapter(mock bool) browserport.Port {
 	return browserPortUnavailable{}
 }
 
+// browserPortAdapterName is the audit metadata name of the selected adapter.
+func browserPortAdapterName(mock bool) string {
+	if mock {
+		return "mock"
+	}
+	return "unavailable"
+}
+
+// newBrowserPortAuditor builds the auth_events-backed audit writer. The wire
+// requires it: a serving graph without an audit ledger must not arm the route.
+func newBrowserPortAuditor(core *store.Store) (*browserport.Auditor, error) {
+	if core == nil {
+		return nil, errors.New("browser port: an audit store is required")
+	}
+	adapter := browserportstoreadapter.NewAuditor(core)
+	if adapter == nil {
+		return nil, errors.New("browser port: an audit store is required")
+	}
+	return browserport.NewAuditor(adapter)
+}
+
+// newBrowserPortJournal builds the durable unknown_outcome journal over the
+// same core store. The wire refuses an unknown outcome it cannot journal.
+func newBrowserPortJournal(core *store.Store) (*browserport.Journal, error) {
+	if core == nil {
+		return nil, errors.New("browser port: a journal store is required")
+	}
+	return browserport.NewJournal(browserportstoreadapter.New(core), 0)
+}
+
 // newBrowserPortWiringForServe selects the adapter for one configured sidecar
 // audience and generates a fresh secret (tests and standalone callers). The
 // serving path uses newBrowserPortWiringWithSecret so the injected environment
 // and the handler share one value.
-func newBrowserPortWiringForServe(mock bool, verifier *plugincontext.Verifier, audience plugincontext.Audience) (*browserPortWiring, error) {
-	return newBrowserPortWiring(verifier, browserPortAdapter(mock), audience)
+func newBrowserPortWiringForServe(mock bool, verifier *plugincontext.Verifier, audience plugincontext.Audience, audit *browserport.Auditor, journal *browserport.Journal) (*browserPortWiring, error) {
+	return newBrowserPortWiring(verifier, browserPortAdapter(mock), audience, audit, journal, browserPortAdapterName(mock))
 }
 
 // browserPortUnavailable is the production default until a real adapter is

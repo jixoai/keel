@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -57,9 +58,22 @@ type browserPortHost struct {
 	wiring   *browserPortWiring
 	signer   *plugincontext.Signer
 	audience plugincontext.Audience
+	audit    *browserport.MemoryAudit
 	// reached records whether the request reached the mux at all. The wire path
 	// is the only route allowed to reach it without a keel principal.
 	reached *bool
+}
+
+// browserPortTestAuditor builds the in-memory audit seam the host-side tests
+// pass to the win; production uses the auth_events adapter.
+func browserPortTestAuditor(t *testing.T) (*browserport.Auditor, *browserport.MemoryAudit) {
+	t.Helper()
+	store := browserport.NewMemoryAudit()
+	auditor, err := browserport.NewAuditor(store)
+	if err != nil {
+		t.Fatalf("auditor: %v", err)
+	}
+	return auditor, store
 }
 
 func newBrowserPortHost(t *testing.T, enabled, mock bool) *browserPortHost {
@@ -82,7 +96,8 @@ func newBrowserPortHost(t *testing.T, enabled, mock bool) *browserPortHost {
 		t.Fatalf("verifier: %v", err)
 	}
 	audience := browserPortTestAudience(t)
-	wiring, err := newBrowserPortWiringForServe(mock, verifier, audience)
+	auditor, auditStore := browserPortTestAuditor(t)
+	wiring, err := newBrowserPortWiringForServe(mock, verifier, audience, auditor, nil)
 	if err != nil {
 		t.Fatalf("browser port wiring: %v", err)
 	}
@@ -111,6 +126,7 @@ func newBrowserPortHost(t *testing.T, enabled, mock bool) *browserPortHost {
 		wiring:   wiring,
 		signer:   signer,
 		audience: audience,
+		audit:    auditStore,
 		reached:  &reached,
 	}
 }
@@ -297,6 +313,59 @@ func TestBrowserPortAudienceFromManifests(t *testing.T) {
 
 func browserPortAudienceForTest() plugincontext.Audience {
 	return plugincontext.Audience{PluginID: "lens.sidecar", Tool: "browser"}
+}
+
+func TestBrowserPortHostAuditsCommands(t *testing.T) {
+	host := newBrowserPortHost(t, true, true)
+	recorder := host.do(t, http.MethodPost, browserPortPath, host.openCall(t),
+		host.wiring.secret, "127.0.0.1:54321", "127.0.0.1:13750")
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("open status %d: %s", recorder.Code, recorder.Body.String())
+	}
+	var opened struct {
+		LeaseID string `json:"leaseId"`
+	}
+	if err := json.Unmarshal(recorder.Body.Bytes(), &opened); err != nil || opened.LeaseID == "" {
+		t.Fatalf("open body: %s err=%v", recorder.Body.String(), err)
+	}
+
+	var command, acquire *browserport.AuditEvent
+	events := host.audit.Events()
+	for index := range events {
+		event := &events[index]
+		if event.Kind == browserport.AuditKindCommand && event.Command == browserport.CommandOpen {
+			command = event
+		}
+		if event.Kind == browserport.AuditKindLease && event.Operation == browserport.AuditOperationAcquire {
+			acquire = event
+		}
+	}
+	if command == nil || command.TenantID != "tenant-a" || command.BotID != "bot-1" ||
+		command.RequestID != "req-open" || command.Outcome != browserport.OutcomeOK {
+		t.Fatalf("host command audit = %+v", command)
+	}
+	if acquire == nil || acquire.LeaseID != opened.LeaseID {
+		t.Fatalf("host acquire audit = %+v", acquire)
+	}
+
+	// The host wiring is fail-closed: a ledger failure withholds the result.
+	host.audit.SetFailure(errors.New("audit ledger down"))
+	heartbeat := browserPortWireCall{
+		V: 1, RequestID: "req-heartbeat", Command: "heartbeat", LeaseID: opened.LeaseID,
+		AccountRef: "acct-alpha", ProfileRef: "profile-alpha", DeadlineMs: 30000,
+		Invocation: host.envelope(t, host.audience), Args: map[string]any{},
+	}
+	recorder = host.do(t, http.MethodPost, browserPortPath, heartbeat,
+		host.wiring.secret, "127.0.0.1:54321", "127.0.0.1:13750")
+	if recorder.Code != http.StatusServiceUnavailable {
+		t.Fatalf("audit failure status %d: %s", recorder.Code, recorder.Body.String())
+	}
+	host.audit.SetFailure(nil)
+	heartbeat.Invocation = host.envelope(t, host.audience)
+	if recorder := host.do(t, http.MethodPost, browserPortPath, heartbeat,
+		host.wiring.secret, "127.0.0.1:54321", "127.0.0.1:13750"); recorder.Code != http.StatusOK {
+		t.Fatalf("heartbeat after recovery status %d: %s", recorder.Code, recorder.Body.String())
+	}
 }
 
 func TestBrowserPortEdgeBypassReachesTheMock(t *testing.T) {
@@ -500,7 +569,8 @@ func TestBrowserPortEnvelopeIsSingleUseAcrossCallbackAndWire(t *testing.T) {
 		t.Fatalf("verifier: %v", err)
 	}
 	audience := browserPortTestAudience(t)
-	wiring, err := newBrowserPortWiring(verifier, browserport.NewMock(browserport.DefaultMockConfig()), audience)
+	auditor, auditStore := browserPortTestAuditor(t)
+	wiring, err := newBrowserPortWiring(verifier, browserport.NewMock(browserport.DefaultMockConfig()), audience, auditor, nil, "mock")
 	if err != nil {
 		t.Fatalf("browser port wiring: %v", err)
 	}
@@ -513,7 +583,7 @@ func TestBrowserPortEnvelopeIsSingleUseAcrossCallbackAndWire(t *testing.T) {
 		defer cancel()
 		callback.Close(ctx)
 	})
-	host := &browserPortHost{handler: wiring.handler, wiring: wiring, signer: signer, audience: audience}
+	host := &browserPortHost{handler: wiring.handler, wiring: wiring, signer: signer, audience: audience, audit: auditStore}
 	sign := func() plugincontext.Envelope {
 		envelope, err := signer.Sign(context.Background(), plugincontext.Principal{
 			TenantID: "tenant-a", BotID: "bot-1", AccountID: "account-1",
@@ -578,11 +648,12 @@ func TestBrowserPortSecretIsPerProcess(t *testing.T) {
 	if err != nil {
 		t.Fatalf("verifier: %v", err)
 	}
-	first, err := newBrowserPortWiringForServe(true, verifier, browserPortTestAudience(t))
+	auditor, _ := browserPortTestAuditor(t)
+	first, err := newBrowserPortWiringForServe(true, verifier, browserPortTestAudience(t), auditor, nil)
 	if err != nil {
 		t.Fatalf("first wiring: %v", err)
 	}
-	second, err := newBrowserPortWiringForServe(true, verifier, browserPortTestAudience(t))
+	second, err := newBrowserPortWiringForServe(true, verifier, browserPortTestAudience(t), auditor, nil)
 	if err != nil {
 		t.Fatalf("second wiring: %v", err)
 	}

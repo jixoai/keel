@@ -14,10 +14,12 @@ import (
 )
 
 type wireFixture struct {
-	wire   *Wire
-	mock   *Mock
-	signer *plugincontext.Signer
-	secret string
+	wire    *Wire
+	mock    *Mock
+	signer  *plugincontext.Signer
+	secret  string
+	audit   *MemoryAudit
+	journal *Journal
 }
 
 func newWireFixture(t *testing.T, maxBody int64) wireFixture {
@@ -41,11 +43,21 @@ func newWireFixture(t *testing.T, maxBody int64) wireFixture {
 		t.Fatalf("verifier: %v", err)
 	}
 	mock := NewMock(DefaultMockConfig())
-	wire, err := NewWire(WireOptions{Port: mock, Secret: []byte(wireSecret), Verifier: verifier, Audience: plugincontext.Audience{PluginID: "lens", Tool: "browser"}, MaxBody: maxBody})
+	auditStore := NewMemoryAudit()
+	auditor, err := NewAuditor(auditStore)
+	if err != nil {
+		t.Fatalf("auditor: %v", err)
+	}
+	journal, err := NewJournal(newFakeJournalStore(), 0)
+	if err != nil {
+		t.Fatalf("journal: %v", err)
+	}
+	journal.SetAuditor(auditor)
+	wire, err := NewWire(WireOptions{Port: mock, Secret: []byte(wireSecret), Verifier: verifier, Audience: plugincontext.Audience{PluginID: "lens", Tool: "browser"}, Audit: auditor, Journal: journal, Adapter: "mock", MaxBody: maxBody})
 	if err != nil {
 		t.Fatalf("wire: %v", err)
 	}
-	return wireFixture{wire: wire, mock: mock, signer: signer, secret: wireSecret}
+	return wireFixture{wire: wire, mock: mock, signer: signer, secret: wireSecret, audit: auditStore, journal: journal}
 }
 
 func (f wireFixture) envelope(t *testing.T) json.RawMessage {

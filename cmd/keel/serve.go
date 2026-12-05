@@ -32,6 +32,7 @@ import (
 	"github.com/jixoai/keel/internal/blob"
 	"github.com/jixoai/keel/internal/boardintegration"
 	"github.com/jixoai/keel/internal/boardplugin"
+	"github.com/jixoai/keel/internal/browserport"
 	"github.com/jixoai/keel/internal/capturepolicy"
 	"github.com/jixoai/keel/internal/collab"
 	"github.com/jixoai/keel/internal/compaction"
@@ -113,6 +114,12 @@ type serveOptions struct {
 	// production leaves it false and binds the fail-closed adapter until a real
 	// adapter is configured.
 	BrowserPortMock bool
+	// BrowserPortAudit and BrowserPortJournal are the runtime audit/journal
+	// seams. newProductLayer fills them from the core store; tests may
+	// substitute in-memory implementations. A configured BrowserPort route
+	// refuses to arm when the audit writer is nil.
+	BrowserPortAudit   *browserport.Auditor
+	BrowserPortJournal *browserport.Journal
 	// ProjectHome is the resolved project home (the first root, or the project
 	// directory when no roots are declared). Module fallbacks resolve beside it.
 	ProjectHome string
@@ -2129,6 +2136,24 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 	// never opens a tenant file and an installed/disabled state survives a
 	// restart. The plugin state/config/dependency rows remain on the tenant file.
 	pluginPersistence := harnessext.PluginPersistence(st)
+	// BrowserPort reads reuse the existing auth_events audit ledger (no
+	// parallel table) and its journal table. Both are runtime stores: tests may
+	// inject in-memory seams through serveOptions, production builds them here.
+	if opts.BrowserPortAudit == nil {
+		audit, auditErr := newBrowserPortAuditor(st)
+		if auditErr != nil {
+			return nil, auditErr
+		}
+		opts.BrowserPortAudit = audit
+	}
+	if opts.BrowserPortJournal == nil {
+		journal, journalErr := newBrowserPortJournal(st)
+		if journalErr != nil {
+			return nil, journalErr
+		}
+		opts.BrowserPortJournal = journal
+	}
+	opts.BrowserPortJournal.SetAuditor(opts.BrowserPortAudit)
 	surface, err := newPluginSurface(ctx, rt, pluginPersistence, opts, accessBridge, hooks, triggers, decisions, approvals, notifications, subagents, partials, taskLog, tenantSecretLookup(st, secretBox, opts.TenantID, log), log)
 	if err != nil {
 		return nil, err
@@ -3077,7 +3102,15 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 				"browser port: a sidecar declares %s and %s but trusted context is unarmed",
 				browserPortEnvURL, browserPortEnvSecret)
 		}
-		browserPort, err = newBrowserPortWiringWithSecret(trusted.Verifier, browserPortAdapter(opts.BrowserPortMock), audience, browserPortSecret)
+		if opts.BrowserPortAudit == nil {
+			return nil, fmt.Errorf(
+				"browser port: a sidecar declares %s and %s but the audit ledger is unarmed",
+				browserPortEnvURL, browserPortEnvSecret)
+		}
+		if opts.BrowserPortJournal != nil {
+			opts.BrowserPortJournal.SetAuditor(opts.BrowserPortAudit)
+		}
+		browserPort, err = newBrowserPortWiringWithSecret(trusted.Verifier, browserPortAdapter(opts.BrowserPortMock), audience, browserPortSecret, opts.BrowserPortAudit, opts.BrowserPortJournal, browserPortAdapterName(opts.BrowserPortMock))
 		if err != nil {
 			return nil, fmt.Errorf("browser port wire: %w", err)
 		}
