@@ -8,10 +8,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jixoai/keel/internal/plugincontext"
@@ -38,9 +40,9 @@ const (
 // It is not a page Command, so it stays outside CommandNames.
 const wireHeartbeat Command = "heartbeat"
 
-// WireOptions wires the loopback BrowserPort surface. The secret and the
-// envelope verifier are both mandatory: either factor alone is an anonymous
-// caller and never reaches the adapter.
+// WireOptions wires the loopback BrowserPort surface. The secret, the envelope
+// verifier and the audit writer are all mandatory: an authenticated command is
+// never executed or released without a durable audit row.
 type WireOptions struct {
 	Port     Port
 	Secret   []byte
@@ -49,24 +51,50 @@ type WireOptions struct {
 	// required: an envelope for another tool is a foreign token, not a browser
 	// command.
 	Audience plugincontext.Audience
+	// Audit writes one terminal row per command/control operation and one row
+	// per lease transition. Required: no un-audited command is served.
+	Audit *Auditor
+	// Journal durably records unknown_outcome before its result is released.
+	// Nil refuses unknown_outcome (fail closed); the production host sets it.
+	Journal *Journal
+	// Adapter names the bound adapter in audit rows ("mock", "unavailable", a
+	// real adapter). Empty keeps the field absent.
+	Adapter string
+	// Logger receives structured failures that have no caller to refuse, such
+	// as a lease-expiry audit write that must stay queued. Nil discards them;
+	// the host wiring passes the deployment logger.
+	Logger *slog.Logger
 	// MaxBody bounds the JSON body; <= 0 uses DefaultWireMaxBody.
 	MaxBody int64
+	// Now is the clock used for duration and audit timestamps. Nil uses
+	// time.Now. Tests may inject a deterministic clock.
+	Now func() time.Time
 }
 
 // Wire is the v1 loopback HTTP surface. It authenticates the per-process
 // service secret plus the host-signed keel.invocation envelope, validates the
-// closed wire request, and dispatches to a Port. It never reads identity from
-// command arguments.
+// closed wire request, dispatches to a Port, journals unknown outcomes and
+// writes the terminal audit row before releasing a result. It never reads
+// identity from command arguments.
 type Wire struct {
 	port     Port
 	secret   []byte
 	verifier *plugincontext.Verifier
 	audience plugincontext.Audience
+	audit    *Auditor
+	journal  *Journal
+	adapter  string
+	log      *slog.Logger
 	maxBody  int64
+	now      func() time.Time
+	// leaseAuditMu serializes peek/ack drain across concurrent requests so two
+	// results cannot acknowledge each other's queued expiry events.
+	leaseAuditMu sync.Mutex
 }
 
-// NewWire validates the wiring and returns the handler. A missing port, secret
-// or verifier fails at construction instead of degrading to an anonymous port.
+// NewWire validates the wiring and returns the handler. A missing port, secret,
+// verifier or audit writer fails at construction instead of degrading to an
+// anonymous or un-auditable port.
 func NewWire(opts WireOptions) (*Wire, error) {
 	if opts.Port == nil {
 		return nil, errors.New("browserport: wire port is required")
@@ -77,6 +105,9 @@ func NewWire(opts WireOptions) (*Wire, error) {
 	if opts.Verifier == nil {
 		return nil, errors.New("browserport: wire envelope verifier is required")
 	}
+	if opts.Audit == nil {
+		return nil, errors.New("browserport: wire audit writer is required")
+	}
 	if err := opts.Audience.Validate(); err != nil {
 		return nil, fmt.Errorf("browserport: wire audience: %w", err)
 	}
@@ -84,12 +115,25 @@ func NewWire(opts WireOptions) (*Wire, error) {
 	if maxBody <= 0 {
 		maxBody = DefaultWireMaxBody
 	}
+	now := opts.Now
+	if now == nil {
+		now = func() time.Time { return time.Now().UTC() }
+	}
+	log := opts.Logger
+	if log == nil {
+		log = slog.New(slog.DiscardHandler)
+	}
 	return &Wire{
 		port:     opts.Port,
 		secret:   append([]byte(nil), opts.Secret...),
 		verifier: opts.Verifier,
 		audience: opts.Audience,
+		audit:    opts.Audit,
+		journal:  opts.Journal,
+		adapter:  opts.Adapter,
+		log:      log,
 		maxBody:  maxBody,
+		now:      now,
 	}, nil
 }
 
@@ -171,7 +215,24 @@ func (w *Wire) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 	defer cancel()
 
 	if request.Command == wireHeartbeat {
+		started := w.now()
 		lease, failure := w.port.Heartbeat(ctx, invocation, request.AccountRef, request.ProfileRef, request.LeaseID)
+		duration := w.now().Sub(started)
+		// The terminal row is detached from the request: a disconnected
+		// sidecar or expired deadline must not suppress the audit of a
+		// heartbeat that may already have renewed a lease.
+		persistCtx, persistCancel := auditWriteContext(ctx)
+		defer persistCancel()
+		if err := w.audit.Record(persistCtx, AuditEventOfHeartbeat(invocation, request.AccountRef,
+			request.ProfileRef, request.LeaseID, request.RequestID, w.adapter, lease,
+			failure, duration, started)); err != nil {
+			writeWireAuditFailure(rw, request.RequestID)
+			return
+		}
+		if err := w.drainLeaseAudits(persistCtx); err != nil {
+			writeWireAuditFailure(rw, request.RequestID)
+			return
+		}
 		if failure != nil {
 			writeWireFailure(rw, wireStatus(failure.Code), request.RequestID, failure)
 			return
@@ -186,23 +247,178 @@ func (w *Wire) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 	if args.TimeoutMs > 0 && args.TimeoutMs > deadlineMs {
 		args.TimeoutMs = deadlineMs
 	}
-	result := w.port.Execute(ctx, Request{
+	browserRequest := Request{
 		Invocation: invocation,
 		AccountRef: request.AccountRef,
 		ProfileRef: request.ProfileRef,
 		Command:    request.Command,
 		LeaseID:    request.LeaseID,
 		Args:       args,
-	})
-	if result.Error != nil && !result.Outcome.Valid() {
+	}
+	started := w.now()
+	result := w.port.Execute(ctx, browserRequest)
+	duration := w.now().Sub(started)
+	// A side effect may already have happened. Journal and terminal audit run
+	// on a detached bounded context so request cancellation/deadline cannot be
+	// used to suppress them; only a real store failure fails closed.
+	persistCtx, persistCancel := auditWriteContext(ctx)
+	defer persistCancel()
+	result, invalidOutcome := normalizeWireResult(result)
+	if result.Outcome == OutcomeUnknownOutcome {
+		if w.journal == nil {
+			// The host cannot durably record an unknown outcome without its
+			// journal: refuse the result rather than release an unreconcilable
+			// terminal outcome.
+			if err := w.audit.Record(persistCtx, AuditEventOfResult(browserRequest, request.RequestID, w.adapter, result, duration, started)); err != nil {
+				writeWireAuditFailure(rw, request.RequestID)
+				return
+			}
+			writeWireFailure(rw, wireStatus(CodeAdapterUnavailable), request.RequestID, &Error{
+				Code:      CodeAdapterUnavailable,
+				Message:   "the unknown outcome cannot be journalled by this host",
+				Retryable: false,
+			})
+			return
+		}
+		entry, journalErr := w.journal.RecordUnknown(persistCtx, invocation, request.RequestID, browserRequest, result)
+		if journalErr != nil {
+			// The durable journal write (or its own audit row) failed. The
+			// command must not look like a reconciled success. Keep the id in
+			// the command row when the durable row exists so an operator can
+			// link the two even though the caller got a refusal.
+			if entry.JournalID != "" {
+				result.JournalID = entry.JournalID
+			}
+			if err := w.audit.Record(persistCtx, AuditEventOfResult(browserRequest, request.RequestID, w.adapter, result, duration, started)); err != nil {
+				writeWireAuditFailure(rw, request.RequestID)
+				return
+			}
+			writeWireFailure(rw, wireStatus(CodeAdapterUnavailable), request.RequestID, &Error{
+				Code:      CodeAdapterUnavailable,
+				Message:   "the unknown outcome could not be journalled",
+				Retryable: false,
+			})
+			return
+		}
+		result.JournalID = entry.JournalID
+	}
+	if err := w.audit.Record(persistCtx, AuditEventOfResult(browserRequest, request.RequestID,
+		w.adapter, result, duration, started)); err != nil {
+		writeWireAuditFailure(rw, request.RequestID)
+		return
+	}
+	if err := w.auditLeaseLifecycle(persistCtx, browserRequest, request.RequestID, result, started); err != nil {
+		writeWireAuditFailure(rw, request.RequestID)
+		return
+	}
+	if err := w.drainLeaseAudits(persistCtx); err != nil {
+		writeWireAuditFailure(rw, request.RequestID)
+		return
+	}
+	if invalidOutcome {
 		writeWireFailure(rw, wireStatus(result.Error.Code), request.RequestID, result.Error)
 		return
 	}
-	if !result.Outcome.Valid() {
-		writeWireFailure(rw, http.StatusBadGateway, request.RequestID, &Error{Code: CodeAdapterUnavailable, Message: "the adapter returned no typed outcome"})
-		return
-	}
 	writeWireResult(rw, request, result)
+}
+
+// auditLeaseLifecycle records the acquire/release/close transitions that have a
+// wire call of their own. Expiry/lost transitions are drained from the adapter
+// because no caller observes them.
+func (w *Wire) auditLeaseLifecycle(ctx context.Context, request Request, requestID string, result Result, at time.Time) error {
+	leaseID := result.LeaseID
+	if leaseID == "" && result.Lease != nil {
+		leaseID = result.Lease.LeaseID
+	}
+	if leaseID == "" {
+		leaseID = request.LeaseID
+	}
+	var operation AuditOperation
+	switch request.Command {
+	case CommandOpen:
+		// A lease id means the adapter acquired the profile even when the
+		// command later failed (for example a redaction failure); the acquire
+		// transition is still attributable.
+		if leaseID == "" {
+			return nil
+		}
+		operation = AuditOperationAcquire
+	case CommandRelease:
+		if result.Outcome != OutcomeOK {
+			return nil
+		}
+		operation = AuditOperationRelease
+	case CommandClose:
+		if result.Outcome != OutcomeOK {
+			return nil
+		}
+		operation = AuditOperationClose
+	default:
+		return nil
+	}
+	return w.audit.Record(ctx, AuditEvent{
+		At:         at,
+		Kind:       AuditKindLease,
+		Operation:  operation,
+		Scope:      AuditScopeCaller,
+		Adapter:    w.adapter,
+		TenantID:   request.Invocation.TenantID,
+		BotID:      request.Invocation.BotID,
+		AccountID:  request.Invocation.AccountID,
+		SessionID:  request.Invocation.SessionID,
+		ToolCallID: request.Invocation.ToolCallID,
+		PluginID:   request.Invocation.PluginID,
+		AccountRef: request.AccountRef,
+		ProfileRef: request.ProfileRef,
+		LeaseID:    leaseID,
+		RequestID:  requestID,
+		Outcome:    OutcomeOK,
+	})
+}
+
+// drainLeaseAudits writes the expiry/lost transitions an adapter collected.
+// It peeks first and acknowledges one event only after its audit row is
+// durable, so a ledger failure cannot discard the failed or remaining events.
+// The queue is adapter-owned; the wire serializes concurrent drains so two
+// requests cannot acknowledge each other's events.
+func (w *Wire) drainLeaseAudits(ctx context.Context) error {
+	drainer, ok := w.port.(LeaseEventDrainer)
+	if !ok {
+		return nil
+	}
+	w.leaseAuditMu.Lock()
+	defer w.leaseAuditMu.Unlock()
+	events := drainer.PeekLeaseEvents()
+	for _, event := range events {
+		if err := w.audit.Record(ctx, AuditEventOfLeaseEvent(event, w.adapter)); err != nil {
+			if w.log != nil {
+				w.log.Error("browser port lease audit write failed; event retained",
+					"tenant", event.TenantID, "lease_id", event.LeaseID,
+					"reason", string(event.Reason), "err", err)
+			}
+			return err
+		}
+		drainer.AckLeaseEvents(1)
+	}
+	return nil
+}
+
+// SweepLeaseAudits flushes expiry/lost transitions the adapter has observed,
+// including natural expiries: the mock sweeps its registry clock when peeked.
+// The host schedules it; the wire also drains after every command/control call.
+func (w *Wire) SweepLeaseAudits(ctx context.Context) error {
+	return w.drainLeaseAudits(ctx)
+}
+
+// writeWireAuditFailure refuses a result whose audit row could not be written.
+// It is deliberately non-retryable: a side effect may already have happened and
+// the caller must treat the outcome as unknown, not as a success.
+func writeWireAuditFailure(rw http.ResponseWriter, requestID string) {
+	writeWireFailure(rw, wireStatus(CodeAdapterUnavailable), requestID, &Error{
+		Code:      CodeAdapterUnavailable,
+		Message:   "the browser port audit trail is unavailable; the command result was not released",
+		Retryable: false,
+	})
 }
 
 // authenticate verifies the envelope signature, expiry, permissions and nonce,
@@ -451,6 +667,51 @@ func strictJSON(data []byte, target any) error {
 	return nil
 }
 
+// normalizeWireResult keeps the audit ledger truthful when an adapter returns a
+// contract-violating result. It never turns a non-success into success: an
+// invalid or missing outcome becomes failed/adapter_unavailable, and a typed
+// non-ok outcome without an error code receives the matching closed code.
+func normalizeWireResult(result Result) (Result, bool) {
+	if !result.Outcome.Valid() {
+		result.Outcome = OutcomeFailed
+		if result.Error == nil || !result.Error.Code.Valid() {
+			result.Error = &Error{Code: CodeAdapterUnavailable, Message: "the adapter returned no typed outcome"}
+		}
+		return result, true
+	}
+	if result.Outcome == OutcomeOK {
+		if result.Error != nil {
+			if result.Error.Code.Valid() {
+				result.Outcome = OutcomeFailed
+			} else {
+				result.Error = nil
+			}
+		}
+		return result, false
+	}
+	if result.Error == nil || !result.Error.Code.Valid() {
+		code := CodeAdapterUnavailable
+		switch result.Outcome {
+		case OutcomeNeedsHuman:
+			code = CodeNeedsHuman
+		case OutcomeTimeout:
+			code = CodeTimeout
+		case OutcomeCancelled:
+			code = CodeCancelled
+		case OutcomeUnknownOutcome:
+			code = CodeUnknownOutcome
+		}
+		result.Error = &Error{
+			Code:      code,
+			Message:   "the adapter returned a typed outcome without an error code",
+			Retryable: false,
+		}
+	}
+	return result, false
+}
+
+// writeWireResult writes the successful HTTP envelope: the typed Outcome still
+// carries the semantic status.
 func writeWireResult(rw http.ResponseWriter, request wireRequest, result Result) {
 	rw.Header().Set("Content-Type", "application/json; charset=utf-8")
 	rw.WriteHeader(http.StatusOK)

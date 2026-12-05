@@ -228,15 +228,27 @@ persist browser secrets.
 
 ### Requirement: Every browser action is attributable
 
-The host MUST record an audit row for every command, resume, journal read and lease
-operation with tenant, Bot, account, session, tool-call id, adapter, `accountRef`,
-`profileRef`, command, outcome, duration, `journalId` and evidence hashes. Audit MUST NOT
-contain page bodies, form values, cookies or credentials, and MUST answer which
-Bot/account/session used which profile.
+The host MUST record an audit row for every command, resume, lease operation (acquire,
+heartbeat, release, close and expiry) and journal operation (record, read, list,
+reconcile and purge), including failed attempts. A caller-scoped row MUST carry tenant,
+Bot, account, session, tool-call id, plugin/adapter, `accountRef`, `profileRef`,
+command/operation, outcome, error code, duration, `leaseId`, `journalId` and evidence
+hashes where the operation has them. An operator/system journal row MUST carry the
+tenant, scope, `journalId`, reconciliation/purge fields and its typed outcome/error
+instead of a trusted caller identity. Audit MUST NOT contain page bodies, form values,
+cookies or credentials, and MUST answer which Bot/account/session used which profile. A
+terminal audit/journal write MUST NOT be suppressible by request cancellation or the wire
+deadline, and an audit write failure MUST withhold the affected result/data (a typed,
+non-retryable failure) rather than release it un-audited. An expiry/lost audit event that
+cannot be written MUST remain queued for retry and its identity MUST be logged.
 
 #### Scenario: audit query
 - **WHEN** an operator asks which account used a profile
 - **THEN** the audit answers with tenant/Bot/account/session/profile refs and command outcomes, without page content
+
+#### Scenario: audit write failure
+- **WHEN** the host cannot persist the terminal audit row for a command or control operation
+- **THEN** it returns a typed non-retryable refusal and releases neither a success result nor its evidence
 
 ### Requirement: Mock adapter is the conformance reference
 

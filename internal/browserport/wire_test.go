@@ -14,13 +14,25 @@ import (
 )
 
 type wireFixture struct {
-	wire   *Wire
-	mock   *Mock
-	signer *plugincontext.Signer
-	secret string
+	wire    *Wire
+	mock    *Mock
+	signer  *plugincontext.Signer
+	secret  string
+	audit   *MemoryAudit
+	journal *Journal
 }
 
 func newWireFixture(t *testing.T, maxBody int64) wireFixture {
+	t.Helper()
+	return newWireFixtureWithPort(t, maxBody, NewMock(DefaultMockConfig()))
+}
+
+func newWireFixtureWithPort(t *testing.T, maxBody int64, port Port) wireFixture {
+	t.Helper()
+	return newWireFixtureWithStores(t, maxBody, port, newFakeJournalStore(), NewMemoryAudit())
+}
+
+func newWireFixtureWithStores(t *testing.T, maxBody int64, port Port, journalStore JournalStore, auditStore AuditStore) wireFixture {
 	t.Helper()
 	const wireSecret = "wire-secret-0123456789abcdef"
 	registry := plugincontext.NewKeyRegistry([]string{"browser.use"})
@@ -40,12 +52,27 @@ func newWireFixture(t *testing.T, maxBody int64) wireFixture {
 	if err != nil {
 		t.Fatalf("verifier: %v", err)
 	}
-	mock := NewMock(DefaultMockConfig())
-	wire, err := NewWire(WireOptions{Port: mock, Secret: []byte(wireSecret), Verifier: verifier, Audience: plugincontext.Audience{PluginID: "lens", Tool: "browser"}, MaxBody: maxBody})
+	auditor, err := NewAuditor(auditStore)
+	if err != nil {
+		t.Fatalf("auditor: %v", err)
+	}
+	journal, err := NewJournal(journalStore, 0)
+	if err != nil {
+		t.Fatalf("journal: %v", err)
+	}
+	journal.SetAuditor(auditor)
+	wire, err := NewWire(WireOptions{Port: port, Secret: []byte(wireSecret), Verifier: verifier, Audience: plugincontext.Audience{PluginID: "lens", Tool: "browser"}, Audit: auditor, Journal: journal, Adapter: "test", MaxBody: maxBody})
 	if err != nil {
 		t.Fatalf("wire: %v", err)
 	}
-	return wireFixture{wire: wire, mock: mock, signer: signer, secret: wireSecret}
+	fixture := wireFixture{wire: wire, signer: signer, secret: wireSecret, journal: journal}
+	if memory, ok := auditStore.(*MemoryAudit); ok {
+		fixture.audit = memory
+	}
+	if mock, ok := port.(*Mock); ok {
+		fixture.mock = mock
+	}
+	return fixture
 }
 
 func (f wireFixture) envelope(t *testing.T) json.RawMessage {
@@ -111,11 +138,16 @@ type wireCall struct {
 
 func (f wireFixture) call(t *testing.T, call wireCall, auth string) *httptest.ResponseRecorder {
 	t.Helper()
+	return f.callWithContext(t, call, auth, context.Background())
+}
+
+func (f wireFixture) callWithContext(t *testing.T, call wireCall, auth string, ctx context.Context) *httptest.ResponseRecorder {
+	t.Helper()
 	raw, err := json.Marshal(call)
 	if err != nil {
 		t.Fatalf("marshal call: %v", err)
 	}
-	req := httptest.NewRequest(http.MethodPost, WirePath, bytes.NewReader(raw))
+	req := httptest.NewRequest(http.MethodPost, WirePath, bytes.NewReader(raw)).WithContext(ctx)
 	req.Host = "127.0.0.1:54321"
 	req.RemoteAddr = "127.0.0.1:54321"
 	if auth != "" {

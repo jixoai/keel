@@ -281,15 +281,45 @@ enforced by this contract.
   every stored identity field; an operator reads by tenant + `journalId` or a tenant time
   range. The journal HTTP routes remain open (the 1.3 edge route currently covers
   `POST /v1/browser-port/v1/commands`); task 3.3 delivers the store and service those
-  routes will call, and task 3.5 owns command audit.
-- Host audit records one row per command/control operation with tenant, Bot, account,
-  session, tool-call id, plugin/adapter, `accountRef`, `profileRef`, command, outcome,
-  duration, `journalId` and evidence hashes. It never stores the page body, form values,
-  cookies or credentials. The journal is the durable record of `unknown_outcome` rows and
-  their later reconciliation; `GET /v1/browser-port/v1/journal/{journalId}` is available to
-  the same trusted caller only; operators use the admin route. It returns no page content.
-- Cross-account audit is a query: "which Bot/account/session used which profile" is
-  answerable from the same row.
+  routes will call. Every journal operation (record, caller/operator read, list,
+  reconcile, purge) is itself audited by task 3.5 and refuses to complete when its audit
+  row cannot be written.
+- Host audit reuses the existing `auth_events` ledger; there is no parallel browser-port
+  log table. It records one terminal row per wire command/control operation
+  (`browser_port.command`, including `resume`, `release` and `close`), one row per lease
+  transition (`browser_port.lease`: acquire, heartbeat, release, close and expiry/lost),
+  and one row per journal operation (`browser_port.journal`: record, read, list,
+  reconcile, purge), including failed attempts. A caller-scoped row carries tenant, Bot,
+  account, session, tool-call id, plugin/adapter, `accountRef`, `profileRef`,
+  command/operation, outcome, error code, timeout phase/attempted flag, duration,
+  `leaseId`, `journalId`, `requestId`, the five evidence SHA-256 digests and the ledger's
+  observation time where that operation has them. An operator/system journal row has no
+  trusted Bot/session caller; it carries the tenant, `scope`, `journalId`,
+  reconciliation/purge fields and its typed outcome/error instead. No row stores a page
+  body, HTML or text evidence, form value, blob ref, cookie or credential.
+- Lease expiry has no wire caller. An adapter that owns leases MUST implement the
+  host audit drainer: it queues expiry/lost transitions and the wire drains them after the
+  adapter lock is released. The drain peeks first and acknowledges an event only after its
+  audit row is durable, so a ledger failure retains the failed and later events (they are
+  retried after recovery); the structured failure goes to the host logger. The host also
+  runs a bounded 30-second sweep and every command/heartbeat drains, so a naturally
+  expired lease is audited without waiting for a later command.
+- Audit and the terminal `unknown_outcome` journal write run on a detached bounded
+  context (`context.WithoutCancel` + 5 s). A sidecar disconnecting or the wire deadline
+  expiring cannot suppress the row; only a real store failure fails closed. The terminal
+  row is written before a command/control result is released, and an audit write failure
+  withholds the result as a non-retryable `adapter_unavailable` (no success and no evidence
+  is returned). An `unknown_outcome` is journalled before the result is released and
+  before its command row; if the journal or its audit row cannot be written, the result is
+  refused the same way. Journal reads/reconciliation/purge return an error instead of data
+  when their audit row fails, and a failed journal attempt is audited with
+  `not_found`/`policy_denied`/`invalid_request`/`adapter_unavailable`; the failure is never
+  silently swallowed.
+- Cross-account audit is a query on the same ledger: "which Bot/account/session used which
+  profile" is answered by the tenant-scoped, keyset-paginated audit read
+  (`QueryAuditEvents`/`ListAuthEvents`), which returns identity, refs, outcome and hashes
+  without page content. Operators use the existing audit surface; there is no new
+  model-facing tool.
 
 ## 7. Adapters and conformance
 

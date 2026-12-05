@@ -6,12 +6,13 @@
 > runs against it. The wire handler (1.2), its host-side tests (4.2) and the edge-route
 > registration (1.3) landed with `wire.go`/`wire_test.go` and
 > `cmd/keel/browser_port*.go`; the host journal (3.3) landed with the PG/SQLite
-> `browser_port_journal`, the `Journal` service and its store adapter. Sidecar env (1.6),
-> audit (3.5), BU adapter (5.x) and docs/gates (6.x) remain open. The 1.3 edge route
-> covers `POST /v1/browser-port/v1/commands`; the design §1 journal read routes
-> (`GET /v1/browser-port/v1/journal/{journalId}` and the admin route) and returning the
-> host `journalId` on command results remain to be wired. The journal itself is not
-> model-facing.
+> `browser_port_journal`, the `Journal` service and its store adapter. Sidecar env (1.6)
+> and audit (3.5) are delivered: the wire writes one terminal `auth_events` row per
+> command/lease/journal operation, journals `unknown_outcome` before releasing it and
+> returns the host `journalId`; BU adapter (5.x) and docs/gates (6.x) remain open. The 1.3
+> edge route covers `POST /v1/browser-port/v1/commands`; the design §1 journal read routes
+> (`GET /v1/browser-port/v1/journal/{journalId}` and the admin route) remain to be wired.
+> The journal itself is not model-facing.
 
 ## 1. Contract and wire surface
 
@@ -114,8 +115,44 @@
       itself is not model-facing.
 - [x] 3.4 Implement evidence capture, bounded text/HTML, redaction of password/cookie/
       auth/CSRF-shaped values and fail-closed redaction.
-- [ ] 3.5 Audit every command/resume/lease/journal operation with the required fields and
+- [x] 3.5 Audit every command/resume/lease/journal operation with the required fields and
       evidence hashes.
+      Evidence: `internal/browserport/audit.go` defines the closed `browser_port.command`,
+      `browser_port.lease` and `browser_port.journal` kinds, the identifier-only
+      `AuditEvent` (tenant/Bot/account/session/tool-call, plugin/adapter,
+      accountRef/profileRef, command/outcome/error code/phase/attempted, duration,
+      leaseId/journalId/requestId, reconciliation/purge counters and the five evidence
+      SHA-256 digests), validation and the fail-closed `Auditor`.
+      `internal/browserport/storeadapter/audit.go` is the only binding: it appends one
+      `auth_events` row per event (no parallel table) with a fixed detail whitelist and the
+      existing tenant-scoped audit reads. `wire.go` writes the terminal command row and
+      the acquire/release/close rows (acquire falls back to `result.Lease.LeaseID`), writes
+      heartbeat rows, and journals `unknown_outcome` before releasing it and returning the
+      host `journalId`; terminal audit/journal writes use a detached bounded context
+      (`context.WithoutCancel` + 5 s) so a canceled request/deadline cannot suppress them,
+      and any real audit write failure withholds the result as a non-retryable
+      `adapter_unavailable`. Lease expiry/lost transitions are peeked and each event is
+      acknowledged only after its audit row is durable, so a ledger failure retains the
+      failed and later events for retry and logs their identity; the host runs a 30 s idle
+      sweep and every command/heartbeat drains, so natural expiry is audited without a
+      later command. `journal.go` audits record/caller-read/operator-read/list/reconcile/
+      purge including failed attempts (not_found/policy_denied/invalid_request/
+      adapter_unavailable) and refuses the operation when its audit row fails; joined
+      errors never hide the original reason. The design §6 audit paragraph and the spec's
+      attributable-action requirement pin the detached/fail-closed/retained-event rules.
+      Tests: `internal/browserport/wire_audit_test.go` drives every command plus
+      heartbeat/release/close/expiry, needs_human/timeout/cancelled, unknown-outcome
+      journalling, tenant attribution, no-page-content, max-lifetime and expired-release
+      paths; `wire_persist_test.go` proves canceled-request journal/audit writes,
+      multi-event partial drain retention and natural-expiry sweep; `journal_audit_test.go`
+      covers every journal operation and its failure path; `lease_audit_test.go` covers
+      registry expiry/loss and mock peek/ack; `internal/browserport/storeadapter/audit_test.go`
+      pins the field mapping and failure propagation; `storeadapter/audit_sqlite_test.go`
+      proves SQLite auth_events persistence, tenant isolation and the operator read
+      projection; `cmd/keel/browser_port_auth_test.go` covers the host wiring and its
+      fail-closed behaviour; `cmd/keel/browser_port_sqlite_test.go` exercises the
+      production auditor/journal constructors over a real SQLite store. Sensitive page
+      bodies, form values, cookies and credentials never enter the event or the detail map.
 
 ## 4. Mock and conformance
 

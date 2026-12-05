@@ -25,7 +25,11 @@
 //     the secret;
 //   - a host-side unknown-outcome journal (journal.go) that stores only
 //     unknown_outcome/reconciliation rows with evidence hashes and trusted
-//     caller/operator reads. It is not a model-facing tool.
+//     caller/operator reads. It is not a model-facing tool;
+//   - identifier-only audit rows (audit.go) for every command, lease transition
+//     and journal operation, written through the host's existing auth_events
+//     ledger rather than a parallel table; the wire withholds a result when its
+//     terminal row cannot be written.
 //
 // Keel ships the in-process mock adapter (Mock) as the conformance reference.
 // The BU adapter is a follow-up: it must implement the same Port and pass the

@@ -328,6 +328,10 @@ type Mock struct {
 	// brokenRedactor, when true, makes every evidence capture fail closed (the
 	// conformance fault injection for redaction).
 	brokenRedactor bool
+	// pendingLeaseEvents collects expiry/lost transitions for the host wire to
+	// audit. It is appended under the mock lock and drained after Execute, so
+	// the audit ledger is never written while the adapter holds its lock.
+	pendingLeaseEvents []LeaseEvent
 }
 
 // mockSession is one lease's browser context.
@@ -395,6 +399,7 @@ func NewMock(cfg MockConfig) *Mock {
 		sessions: make(map[string]*mockSession),
 	}
 	m.leases = NewLeaseRegistry(cfg.Clock.Now, cfg.Mint, cfg.TTL, cfg.MaxLifetime)
+	m.leases.SetEventSink(m.collectLeaseEvent)
 	for index := range pages {
 		page := &pages[index]
 		if page.URL == "" {
@@ -512,6 +517,48 @@ func (m *Mock) Restart() {
 	m.leases.Restart()
 	m.sessions = make(map[string]*mockSession)
 }
+
+// SetLeaseEventSink installs a synchronous lease-transition observer on the
+// mock's registry. The wire uses PeekLeaseEvents/AckLeaseEvents instead; the
+// sink seam exists for callers that drive the registry-owning adapter directly.
+func (m *Mock) SetLeaseEventSink(sink LeaseEventSink) {
+	m.leases.SetEventSink(sink)
+}
+
+// collectLeaseEvent is invoked by the registry while the mock lock is held by
+// Execute, Heartbeat, Restart or resolveRef; appending is the only work here.
+func (m *Mock) collectLeaseEvent(event LeaseEvent) {
+	m.pendingLeaseEvents = append(m.pendingLeaseEvents, event)
+}
+
+// PeekLeaseEvents returns the queued expiry/lost transitions without removing
+// them. It first sweeps the registry clock, so a natural expiry becomes
+// observable even when no command calls Lookup/Touch.
+func (m *Mock) PeekLeaseEvents() []LeaseEvent {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.pendingLeaseEvents = append(m.pendingLeaseEvents, m.leases.Sweep(m.clock.Now())...)
+	events := make([]LeaseEvent, len(m.pendingLeaseEvents))
+	copy(events, m.pendingLeaseEvents)
+	return events
+}
+
+// AckLeaseEvents removes the first count events after their audit rows were
+// written. A failure keeps the failed event and every later event queued.
+func (m *Mock) AckLeaseEvents(count int) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if count <= 0 {
+		return
+	}
+	if count >= len(m.pendingLeaseEvents) {
+		m.pendingLeaseEvents = nil
+		return
+	}
+	m.pendingLeaseEvents = append([]LeaseEvent(nil), m.pendingLeaseEvents[count:]...)
+}
+
+var _ LeaseEventDrainer = (*Mock)(nil)
 
 // Execute implements Port.
 func (m *Mock) Execute(ctx context.Context, request Request) Result {

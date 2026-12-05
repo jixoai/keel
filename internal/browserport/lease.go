@@ -70,6 +70,45 @@ func NewLeaseID() (string, error) {
 	return "lease-" + hex.EncodeToString(buf), nil
 }
 
+// LeaseEvent is one host-observable lease state transition that has no wire
+// call of its own: idle/absolute expiry and adapter restart. Acquire, release,
+// close and heartbeat are audited by the wire from their command results; the
+// registry publishes only the transitions a caller cannot report.
+type LeaseEvent struct {
+	// At is the observation time that first noticed the transition.
+	At     time.Time
+	Reason LeaseState
+	// Identity is the lease's recorded trusted invocation.
+	LeaseID    string
+	TenantID   string
+	BotID      string
+	AccountID  string
+	SessionID  string
+	ToolCallID string
+	PluginID   string
+	AccountRef AccountRef
+	ProfileRef ProfileRef
+}
+
+// LeaseEventSink receives lease transitions. A sink is invoked after the
+// registry lock is released; it must not call back into the registry.
+type LeaseEventSink func(LeaseEvent)
+
+// LeaseEventDrainer is the adapter capability the host wire uses to collect
+// lease transitions for audit without writing the audit ledger while the
+// adapter holds its own lock. An adapter that owns leases MUST implement it;
+// Peek must not remove events, and Ack removes only events whose audit row was
+// already written. The mock also sweeps its clock on peek so natural expiry is
+// observable without a command.
+type LeaseEventDrainer interface {
+	// PeekLeaseEvents returns a snapshot of the queued transition events in
+	// order. It may also advance the adapter's clock-based expiry check.
+	PeekLeaseEvents() []LeaseEvent
+	// AckLeaseEvents removes the first count events after their audit rows
+	// were written. A count <= 0 is a no-op; a count beyond the queue clears it.
+	AckLeaseEvents(count int)
+}
+
 // LeaseRegistry owns the single-active lease invariant. It is safe for
 // concurrent use.
 type LeaseRegistry struct {
@@ -80,6 +119,17 @@ type LeaseRegistry struct {
 	maxAge time.Duration
 	active map[string]*Lease   // by lease id
 	byKey  map[leaseKey]*Lease // by profile identity; no string concatenation
+	sink   LeaseEventSink
+}
+
+// SetEventSink installs the expiry/lost observer. Nil removes it.
+func (r *LeaseRegistry) SetEventSink(sink LeaseEventSink) {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.sink = sink
 }
 
 // NewLeaseRegistry builds a registry. ttl <= 0 uses DefaultLeaseTTL; maxAge <= 0
@@ -131,9 +181,8 @@ func (r *LeaseRegistry) Acquire(inv Invocation, accountRef AccountRef, profileRe
 		TenantID: inv.TenantID, AccountRef: accountRef, ProfileRef: profileRef,
 	}
 	r.mu.Lock()
-	defer r.mu.Unlock()
 	at := r.now()
-	r.expireLocked(at)
+	expired := r.expireLocked(at)
 	if existing, ok := r.byKey[key]; ok {
 		remaining := existing.expiresAt.Sub(at)
 		if remaining > maxBusyRetryAfter {
@@ -142,6 +191,9 @@ func (r *LeaseRegistry) Acquire(inv Invocation, accountRef AccountRef, profileRe
 		if remaining < time.Millisecond {
 			remaining = time.Millisecond
 		}
+		sink := r.sink
+		r.mu.Unlock()
+		emitLeaseEvents(sink, expired)
 		return nil, &Error{
 			Code:         CodeProfileBusy,
 			Message:      "the profile already has an active lease",
@@ -151,6 +203,9 @@ func (r *LeaseRegistry) Acquire(inv Invocation, accountRef AccountRef, profileRe
 	}
 	leaseID, err := r.mint()
 	if err != nil {
+		sink := r.sink
+		r.mu.Unlock()
+		emitLeaseEvents(sink, expired)
 		return nil, &Error{Code: CodeAdapterUnavailable, Message: "the lease id could not be generated"}
 	}
 	lease := &Lease{
@@ -169,6 +224,9 @@ func (r *LeaseRegistry) Acquire(inv Invocation, accountRef AccountRef, profileRe
 	}
 	r.active[leaseID] = lease
 	r.byKey[key] = lease
+	sink := r.sink
+	r.mu.Unlock()
+	emitLeaseEvents(sink, expired)
 	return lease, nil
 }
 
@@ -199,15 +257,19 @@ func (r *LeaseRegistry) Lookup(inv Invocation, accountRef AccountRef, profileRef
 		return LeaseInfo{}, typed
 	}
 	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.lookupLocked(inv, accountRef, profileRef, leaseID, r.now())
+	at := r.now()
+	expired := r.expireLocked(at)
+	sink := r.sink
+	info, typed := r.lookupLocked(inv, accountRef, profileRef, leaseID)
+	r.mu.Unlock()
+	emitLeaseEvents(sink, expired)
+	return info, typed
 }
 
-// lookupLocked implements Lookup with the registry lock already held. Using a
-// single critical section is what keeps an expiry check and a later renewal
-// from racing with the clock.
-func (r *LeaseRegistry) lookupLocked(inv Invocation, accountRef AccountRef, profileRef ProfileRef, leaseID string, at time.Time) (LeaseInfo, *Error) {
-	r.expireLocked(at)
+// lookupLocked implements Lookup with the registry lock already held. The
+// caller expires stale leases and emits their events after unlocking; keeping
+// the lookup lock-free of the clock makes that ordering explicit.
+func (r *LeaseRegistry) lookupLocked(inv Invocation, accountRef AccountRef, profileRef ProfileRef, leaseID string) (LeaseInfo, *Error) {
 	lease, ok := r.active[leaseID]
 	if !ok {
 		return LeaseInfo{}, &Error{Code: CodeLeaseLost, Message: "the lease is not active"}
@@ -233,9 +295,12 @@ func (r *LeaseRegistry) Touch(inv Invocation, accountRef AccountRef, profileRef 
 		return LeaseInfo{}, typed
 	}
 	r.mu.Lock()
-	defer r.mu.Unlock()
 	at := r.now()
-	if _, typed := r.lookupLocked(inv, accountRef, profileRef, leaseID, at); typed != nil {
+	expired := r.expireLocked(at)
+	if _, typed := r.lookupLocked(inv, accountRef, profileRef, leaseID); typed != nil {
+		sink := r.sink
+		r.mu.Unlock()
+		emitLeaseEvents(sink, expired)
 		return LeaseInfo{}, typed
 	}
 	lease := r.active[leaseID]
@@ -245,11 +310,18 @@ func (r *LeaseRegistry) Touch(inv Invocation, accountRef AccountRef, profileRef 
 		expires = lease.deadline
 	}
 	if !expires.After(at) {
-		r.releaseLocked(lease, LeaseExpired)
+		expired = append(expired, leaseEventOf(lease, LeaseLost, at))
+		r.releaseLocked(lease, LeaseLost)
+		sink := r.sink
+		r.mu.Unlock()
+		emitLeaseEvents(sink, expired)
 		return LeaseInfo{}, &Error{Code: CodeLeaseLost, Message: "the lease has reached its maximum lifetime"}
 	}
 	lease.at = at
 	lease.expiresAt = expires
+	sink := r.sink
+	r.mu.Unlock()
+	emitLeaseEvents(sink, expired)
 	return lease.info(), nil
 }
 
@@ -261,9 +333,11 @@ func (r *LeaseRegistry) Live(leaseID string) bool {
 		return false
 	}
 	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.expireLocked(r.now())
+	expired := r.expireLocked(r.now())
+	sink := r.sink
 	_, ok := r.active[leaseID]
+	r.mu.Unlock()
+	emitLeaseEvents(sink, expired)
 	return ok
 }
 
@@ -284,9 +358,20 @@ func (r *LeaseRegistry) Release(inv Invocation, accountRef AccountRef, profileRe
 		return LeaseInfo{}, &Error{Code: CodeLeaseLost, Message: "the lease id is missing or malformed"}
 	}
 	r.mu.Lock()
-	defer r.mu.Unlock()
+	at := r.now()
+	existing, existed := r.active[leaseID]
+	expired := r.expireLocked(at)
 	lease, ok := r.active[leaseID]
 	if !ok {
+		sink := r.sink
+		r.mu.Unlock()
+		emitLeaseEvents(sink, expired)
+		// An id that was live and just expired/lost is not an idempotent
+		// release: reporting "released" here would fabricate a transition that
+		// never happened.
+		if existed && (existing.state == LeaseExpired || existing.state == LeaseLost) {
+			return LeaseInfo{}, &Error{Code: CodeLeaseLost, Message: "the lease is no longer active"}
+		}
 		// Idempotent: the binding is identical by construction, and a second
 		// release of this id cannot distinguish "already released" from
 		// "never issued". Neither is a security question.
@@ -301,10 +386,16 @@ func (r *LeaseRegistry) Release(inv Invocation, accountRef AccountRef, profileRe
 		lease.botID != inv.BotID || lease.pluginID != inv.PluginID ||
 		lease.sessionID != inv.SessionID ||
 		lease.key.AccountRef != accountRef || lease.key.ProfileRef != profileRef {
+		sink := r.sink
+		r.mu.Unlock()
+		emitLeaseEvents(sink, expired)
 		return LeaseInfo{}, &Error{Code: CodePolicyDenied, Message: "the lease belongs to another binding"}
 	}
 	r.releaseLocked(lease, LeaseReleased)
 	info := lease.info()
+	sink := r.sink
+	r.mu.Unlock()
+	emitLeaseEvents(sink, expired)
 	return info, nil
 }
 
@@ -313,22 +404,43 @@ func (r *LeaseRegistry) Release(inv Invocation, accountRef AccountRef, profileRe
 // side effect.
 func (r *LeaseRegistry) Restart() int {
 	r.mu.Lock()
-	defer r.mu.Unlock()
+	at := r.now()
 	count := 0
+	var events []LeaseEvent
 	for _, lease := range r.active {
 		if lease.state == LeaseActive {
 			lease.state = LeaseLost
+			events = append(events, leaseEventOf(lease, LeaseLost, at))
 			count++
 		}
 	}
 	r.active = make(map[string]*Lease)
 	r.byKey = make(map[leaseKey]*Lease)
+	sink := r.sink
+	r.mu.Unlock()
+	emitLeaseEvents(sink, events)
 	return count
 }
 
+// Sweep expires idle and absolute deadlines at at and returns the observed
+// transitions. It lets a host scheduler audit natural expiry even when no
+// command arrives; the returned events must be emitted outside the lock (the
+// wire's adapter drainer owns that path). A second sweep after a transition is
+// a no-op because the lease was removed.
+func (r *LeaseRegistry) Sweep(at time.Time) []LeaseEvent {
+	if r == nil {
+		return nil
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.expireLocked(at)
+}
+
 // expireLocked marks expired leases lost and frees their keys. It runs on every
-// lookup/acquisition so no background goroutine is needed.
-func (r *LeaseRegistry) expireLocked(at time.Time) {
+// lookup/acquisition so no background goroutine is needed. It returns the
+// transitions for the caller to publish after releasing the lock.
+func (r *LeaseRegistry) expireLocked(at time.Time) []LeaseEvent {
+	var events []LeaseEvent
 	for _, lease := range r.active {
 		if lease.state != LeaseActive {
 			continue
@@ -338,8 +450,37 @@ func (r *LeaseRegistry) expireLocked(at time.Time) {
 			if at.After(lease.deadline) {
 				state = LeaseLost
 			}
+			events = append(events, leaseEventOf(lease, state, at))
 			r.releaseLocked(lease, state)
 		}
+	}
+	return events
+}
+
+// leaseEventOf snapshots a lease's identity before releaseLocked deletes it.
+func leaseEventOf(lease *Lease, state LeaseState, at time.Time) LeaseEvent {
+	return LeaseEvent{
+		At:         at,
+		Reason:     state,
+		LeaseID:    lease.leaseID,
+		TenantID:   lease.key.TenantID,
+		BotID:      lease.botID,
+		AccountID:  lease.accountID,
+		SessionID:  lease.sessionID,
+		ToolCallID: lease.toolCall,
+		PluginID:   lease.pluginID,
+		AccountRef: lease.key.AccountRef,
+		ProfileRef: lease.key.ProfileRef,
+	}
+}
+
+// emitLeaseEvents invokes a captured sink outside the registry lock.
+func emitLeaseEvents(sink LeaseEventSink, events []LeaseEvent) {
+	if sink == nil {
+		return
+	}
+	for _, event := range events {
+		sink(event)
 	}
 }
 
