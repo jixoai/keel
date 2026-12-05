@@ -128,7 +128,8 @@ extensibility:                   # 官方插件必填；第三方可选
   按**所有头值**判定，重复同名头不会把升级读成普通请求）、响应删
   `Set-Cookie` / `Service-Worker-Allowed` / `Clear-Site-Data` / CSP 系列并补 `nosniff`
   ——**非终结 1xx（`100`/`103`）的动态头块同样净化**（stdlib 在 `ModifyResponse` 之前就直接转发它），
-  合法 `Link` 预加载提示保留、
+  合法 `Link` 预加载提示保留；**trailer 同策**（正文之后的 trailer 值由响应体包装层在 EOF 前清扫，
+  `Trailer` 宣告一并去掉被拒名字）、
   剥离 `Cookie` / `X-Tenant-ID` / `X-Bot-ID` / `X-Account-ID` / `X-API-Key` / `X-Keel-Ticket`、
   只转发**非 `keel_` 前缀的 Bearer**（deny-by-default，Keel 的任何凭据形状都不进插件）、
   剥 `?ticket=`；上游 `Host` 改写为 `127.0.0.1:<port>`，原始 Host 进 `X-Forwarded-Host`。

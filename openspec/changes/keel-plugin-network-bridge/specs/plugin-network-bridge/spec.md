@@ -129,6 +129,10 @@ Upgrade token（`h2c` 等）与任何非 GET 的升级请求 MUST 被拒绝（40
 - **THEN** 升级判定按所有值的并集进行（与 stdlib 的 `HeaderValuesContainsToken` 同口径）：
   未声明 websocket 仍是 403，已声明则照常占用升级子闸
 
+#### Scenario: 插件把禁用头放进 trailer
+- **WHEN** 上游把 `Set-Cookie` / `Clear-Site-Data` 等作为 trailer（正文之后）发送
+- **THEN** 客户端在 trailer 里也收不到它们，`Trailer` 宣告也不再点名这些头；合法 trailer 保留
+
 ### Requirement: 有界资源与可观测失败
 
 转发 MUST 有请求体上限（清单可收紧）、每插件令牌桶限流、每插件并发上限；超限分别回答 413、
