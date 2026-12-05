@@ -519,8 +519,8 @@ func (m *Mock) Restart() {
 }
 
 // SetLeaseEventSink installs a synchronous lease-transition observer on the
-// mock's registry. The wire uses DrainLeaseEvents instead; the sink seam exists
-// for callers that drive the registry-owning adapter directly.
+// mock's registry. The wire uses PeekLeaseEvents/AckLeaseEvents instead; the
+// sink seam exists for callers that drive the registry-owning adapter directly.
 func (m *Mock) SetLeaseEventSink(sink LeaseEventSink) {
 	m.leases.SetEventSink(sink)
 }
@@ -531,14 +531,31 @@ func (m *Mock) collectLeaseEvent(event LeaseEvent) {
 	m.pendingLeaseEvents = append(m.pendingLeaseEvents, event)
 }
 
-// DrainLeaseEvents returns and clears the expiry/lost transitions observed
-// since the last drain. The host wire audits them outside the adapter lock.
-func (m *Mock) DrainLeaseEvents() []LeaseEvent {
+// PeekLeaseEvents returns the queued expiry/lost transitions without removing
+// them. It first sweeps the registry clock, so a natural expiry becomes
+// observable even when no command calls Lookup/Touch.
+func (m *Mock) PeekLeaseEvents() []LeaseEvent {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	events := m.pendingLeaseEvents
-	m.pendingLeaseEvents = nil
+	m.pendingLeaseEvents = append(m.pendingLeaseEvents, m.leases.Sweep(m.clock.Now())...)
+	events := make([]LeaseEvent, len(m.pendingLeaseEvents))
+	copy(events, m.pendingLeaseEvents)
 	return events
+}
+
+// AckLeaseEvents removes the first count events after their audit rows were
+// written. A failure keeps the failed event and every later event queued.
+func (m *Mock) AckLeaseEvents(count int) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if count <= 0 {
+		return
+	}
+	if count >= len(m.pendingLeaseEvents) {
+		m.pendingLeaseEvents = nil
+		return
+	}
+	m.pendingLeaseEvents = append([]LeaseEvent(nil), m.pendingLeaseEvents[count:]...)
 }
 
 var _ LeaseEventDrainer = (*Mock)(nil)

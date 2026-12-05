@@ -2558,6 +2558,7 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 		func(context.Context) { triggers.Close() },
 		func(context.Context) { decisions.Close() },
 		func(context.Context) { hooks.Close() },
+		func(context.Context) { surface.stopBrowserPortSweep() },
 	}
 	// productLayer.close owns the reverse unload and the namespace handle from
 	// here on.
@@ -2636,6 +2637,9 @@ type pluginSurface struct {
 	// browserPort is the v1 wire surface. It shares the sidecar verifier and its
 	// nonce registry; nil when trusted context is unarmed.
 	browserPort *browserPortWiring
+	// stopBrowserPortSweep stops the idle lease-expiry audit ticker; nil when
+	// no BrowserPort route is armed.
+	stopBrowserPortSweep func()
 	// networkBridge is the platform's plugin HTTP surface registry (change
 	// keel-plugin-network-bridge); nil when the deployment switch is off.
 	networkBridge *netbridge.Registry
@@ -3110,7 +3114,7 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 		if opts.BrowserPortJournal != nil {
 			opts.BrowserPortJournal.SetAuditor(opts.BrowserPortAudit)
 		}
-		browserPort, err = newBrowserPortWiringWithSecret(trusted.Verifier, browserPortAdapter(opts.BrowserPortMock), audience, browserPortSecret, opts.BrowserPortAudit, opts.BrowserPortJournal, browserPortAdapterName(opts.BrowserPortMock))
+		browserPort, err = newBrowserPortWiringWithSecret(trusted.Verifier, browserPortAdapter(opts.BrowserPortMock), audience, browserPortSecret, opts.BrowserPortAudit, opts.BrowserPortJournal, browserPortAdapterName(opts.BrowserPortMock), log)
 		if err != nil {
 			return nil, fmt.Errorf("browser port wire: %w", err)
 		}
@@ -3120,8 +3124,10 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 			"tool", audience.Tool,
 			"mock", opts.BrowserPortMock)
 	}
+	stopBrowserPortSweep := startBrowserPortLeaseSweep(browserPort, log)
 	surface := &pluginSurface{manager: manager, toolIndex: toolIndex, runtime: plugins, callback: callback,
-		projectRoot: projectRoots, browserPort: browserPort, networkBridge: networkBridgeRegistry}
+		projectRoot: projectRoots, browserPort: browserPort, networkBridge: networkBridgeRegistry,
+		stopBrowserPortSweep: stopBrowserPortSweep}
 	// The product layer owns the listeners and the live plugin runtime from here;
 	// the deferred cleanup is for the error paths above.
 	pluginsBooted = false

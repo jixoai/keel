@@ -136,7 +136,7 @@ func TestWireAuditsEveryCommand(t *testing.T) {
 			if event.Outcome != result.Outcome {
 				t.Fatalf("audit outcome = %q, result = %q", event.Outcome, result.Outcome)
 			}
-			if event.Adapter != "mock" || event.At.IsZero() {
+			if event.Adapter != "test" || event.At.IsZero() {
 				t.Fatalf("adapter/time = %q/%v", event.Adapter, event.At)
 			}
 			switch testCase.command {
@@ -187,6 +187,20 @@ func TestWireAuditsLeaseLifecycleAndExpiry(t *testing.T) {
 	})
 	if released == nil || released.LeaseID != leaseID {
 		t.Fatalf("release audit = %+v", released)
+	}
+
+	closing := newWireFixture(t, 0)
+	closeLease := openLease(t, closing, "https://mock.example/dashboard")
+	closeCall := closing.baseCall(t, CommandClose)
+	closeCall.LeaseID = closeLease
+	if result := decodeWireResult(t, closing.call(t, closeCall, closing.secret)); result.Outcome != OutcomeOK {
+		t.Fatalf("close = %+v", result.Result)
+	}
+	closed := findAuditEvent(closing.audit.Events(), func(event AuditEvent) bool {
+		return event.Kind == AuditKindLease && event.Operation == AuditOperationClose
+	})
+	if closed == nil || closed.LeaseID != closeLease {
+		t.Fatalf("close audit = %+v", closed)
 	}
 
 	// The next command on the expired lease reports lease_lost and emits the
@@ -417,6 +431,149 @@ func TestWireAuditContainsNoPageContentOrCredentials(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestWireAuditsNeedsHumanTimeoutAndCancelled(t *testing.T) {
+	human := newWireFixture(t, 0)
+	humanCall := human.baseCall(t, CommandOpen)
+	humanCall.Args["url"] = "https://mock.example/login"
+	humanResult := decodeWireResult(t, human.call(t, humanCall, human.secret))
+	if humanResult.Outcome != OutcomeNeedsHuman || humanResult.LeaseID == "" {
+		t.Fatalf("human open = %+v", humanResult.Result)
+	}
+	humanAudit := commandAudit(t, human, CommandOpen)
+	if humanAudit.Outcome != OutcomeNeedsHuman || humanAudit.ErrorCode != CodeNeedsHuman {
+		t.Fatalf("needs_human audit = %+v", humanAudit)
+	}
+	if acquire := findAuditEvent(human.audit.Events(), func(event AuditEvent) bool {
+		return event.Kind == AuditKindLease && event.Operation == AuditOperationAcquire
+	}); acquire == nil || acquire.LeaseID != humanResult.LeaseID {
+		t.Fatalf("needs_human acquire audit = %+v", acquire)
+	}
+
+	timeout := newWireFixture(t, 0)
+	timeoutLease := openLease(t, timeout, "https://mock.example/slow")
+	wait := timeout.baseCall(t, CommandWaitFor)
+	wait.LeaseID = timeoutLease
+	wait.Args["selector"] = "#never"
+	timeoutResult := decodeWireResult(t, timeout.call(t, wait, timeout.secret))
+	if timeoutResult.Outcome != OutcomeTimeout || timeoutResult.Timeout == nil ||
+		timeoutResult.Timeout.Phase != TimeoutObserve {
+		t.Fatalf("waitFor = %+v", timeoutResult.Result)
+	}
+	timeoutAudit := commandAudit(t, timeout, CommandWaitFor)
+	if timeoutAudit.Outcome != OutcomeTimeout || timeoutAudit.ErrorCode != CodeTimeout ||
+		timeoutAudit.Phase != TimeoutObserve {
+		t.Fatalf("timeout audit = %+v", timeoutAudit)
+	}
+}
+
+func TestWireHeartbeatAtMaxLifetimeAuditsLost(t *testing.T) {
+	clock := NewClock(DefaultMockTime)
+	mock := NewMock(MockConfig{Clock: clock, TTL: 10 * time.Minute, MaxLifetime: 20 * time.Minute})
+	fixture := newWireFixtureWithPort(t, 0, mock)
+	leaseID := openLease(t, fixture, "https://mock.example/dashboard")
+
+	// Renew exactly at the idle deadline so the lease's idle deadline equals
+	// its absolute lifetime, then touch exactly at that absolute deadline. The
+	// registry must classify the transition as lost, not idle-expired.
+	clock.Advance(10 * time.Minute)
+	first := fixture.baseCall(t, wireHeartbeat)
+	first.Command = string(wireHeartbeat)
+	first.LeaseID = leaseID
+	if result := decodeWireResult(t, fixture.call(t, first, fixture.secret)); result.Outcome != OutcomeOK {
+		t.Fatalf("first heartbeat = %+v", result.Result)
+	}
+	clock.Advance(10 * time.Minute)
+
+	heartbeat := fixture.baseCall(t, wireHeartbeat)
+	heartbeat.Command = string(wireHeartbeat)
+	heartbeat.LeaseID = leaseID
+	recorder := fixture.call(t, heartbeat, fixture.secret)
+	if recorder.Code != http.StatusConflict {
+		t.Fatalf("max-lifetime heartbeat status %d: %s", recorder.Code, recorder.Body.String())
+	}
+	if failure := decodeWireFailure(t, recorder); failure.Error == nil || failure.Error.Code != CodeLeaseLost {
+		t.Fatalf("max-lifetime heartbeat = %+v", failure)
+	}
+	beat := findAuditEvent(fixture.audit.Events(), func(event AuditEvent) bool {
+		return event.Kind == AuditKindLease && event.Operation == AuditOperationHeartbeat &&
+			event.Outcome == OutcomeFailed
+	})
+	if beat == nil || beat.ErrorCode != CodeLeaseLost {
+		t.Fatalf("max-lifetime heartbeat audit = %+v", beat)
+	}
+	expiry := findAuditEvent(fixture.audit.Events(), func(event AuditEvent) bool {
+		return event.Kind == AuditKindLease && event.Operation == AuditOperationExpiry
+	})
+	if expiry == nil || expiry.LeaseReason != LeaseLost || expiry.ErrorCode != CodeLeaseLost {
+		t.Fatalf("max-lifetime expiry audit = %+v", expiry)
+	}
+}
+
+func TestWireExpiredReleaseIsNotAFakeRelease(t *testing.T) {
+	fixture := newWireFixture(t, 0)
+	leaseID := openLease(t, fixture, "https://mock.example/dashboard")
+	fixture.mock.clock.Advance(DefaultLeaseTTL + time.Second)
+
+	release := fixture.baseCall(t, CommandRelease)
+	release.LeaseID = leaseID
+	recorder := fixture.call(t, release, fixture.secret)
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("expired release status %d: %s", recorder.Code, recorder.Body.String())
+	}
+	result := decodeWireResult(t, recorder)
+	if result.Outcome != OutcomeFailed || result.Error == nil || result.Error.Code != CodeLeaseLost {
+		t.Fatalf("expired release = %+v", result.Result)
+	}
+	if fake := findAuditEvent(fixture.audit.Events(), func(event AuditEvent) bool {
+		return event.Kind == AuditKindLease && event.Operation == AuditOperationRelease
+	}); fake != nil {
+		t.Fatalf("expired release wrote a release transition: %+v", fake)
+	}
+	if expiry := findAuditEvent(fixture.audit.Events(), func(event AuditEvent) bool {
+		return event.Kind == AuditKindLease && event.Operation == AuditOperationExpiry &&
+			event.LeaseID == leaseID
+	}); expiry == nil || expiry.LeaseReason != LeaseExpired {
+		t.Fatalf("expired release expiry audit = %+v", expiry)
+	}
+}
+
+func TestWireAcquireFallsBackToResultLease(t *testing.T) {
+	// A port that reports the lease only in Result.Lease (not Result.LeaseID)
+	// must still produce an acquire row and a command leaseId.
+	port := &leaseOnlyPort{}
+	fixture := newWireFixtureWithPort(t, 0, port)
+	call := fixture.baseCall(t, CommandOpen)
+	call.Args["url"] = "https://mock.example/dashboard"
+	if result := decodeWireResult(t, fixture.call(t, call, fixture.secret)); result.Outcome != OutcomeOK {
+		t.Fatalf("open = %+v", result.Result)
+	}
+	acquire := findAuditEvent(fixture.audit.Events(), func(event AuditEvent) bool {
+		return event.Kind == AuditKindLease && event.Operation == AuditOperationAcquire
+	})
+	if acquire == nil || acquire.LeaseID != "lease-from-info" {
+		t.Fatalf("acquire fallback = %+v", acquire)
+	}
+	command := commandAudit(t, fixture, CommandOpen)
+	if command.LeaseID != "lease-from-info" {
+		t.Fatalf("command leaseId = %q", command.LeaseID)
+	}
+}
+
+type leaseOnlyPort struct{}
+
+func (leaseOnlyPort) Execute(context.Context, Request) Result {
+	info := LeaseInfo{LeaseID: "lease-from-info", State: LeaseActive}
+	return Result{
+		Outcome:  OutcomeOK,
+		Lease:    &info,
+		Evidence: Evidence{HTMLSha256: strings.Repeat("a", 64)},
+	}
+}
+
+func (leaseOnlyPort) Heartbeat(context.Context, Invocation, AccountRef, ProfileRef, string) (LeaseInfo, *Error) {
+	return LeaseInfo{LeaseID: "lease-from-info"}, nil
 }
 
 func TestWireAuditRecordsEveryOperationForAnOperatorQuery(t *testing.T) {

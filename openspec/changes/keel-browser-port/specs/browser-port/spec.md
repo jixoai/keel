@@ -230,12 +230,17 @@ persist browser secrets.
 
 The host MUST record an audit row for every command, resume, lease operation (acquire,
 heartbeat, release, close and expiry) and journal operation (record, read, list,
-reconcile and purge) with tenant, Bot, account, session, tool-call id, adapter,
-`accountRef`, `profileRef`, command/operation, outcome, error code, duration, `leaseId`,
-`journalId` and evidence hashes. Audit MUST NOT contain page bodies, form values, cookies
-or credentials, and MUST answer which Bot/account/session used which profile. An audit
-write failure MUST withhold the affected result/data (a typed, non-retryable failure)
-rather than release it un-audited.
+reconcile and purge), including failed attempts. A caller-scoped row MUST carry tenant,
+Bot, account, session, tool-call id, plugin/adapter, `accountRef`, `profileRef`,
+command/operation, outcome, error code, duration, `leaseId`, `journalId` and evidence
+hashes where the operation has them. An operator/system journal row MUST carry the
+tenant, scope, `journalId`, reconciliation/purge fields and its typed outcome/error
+instead of a trusted caller identity. Audit MUST NOT contain page bodies, form values,
+cookies or credentials, and MUST answer which Bot/account/session used which profile. A
+terminal audit/journal write MUST NOT be suppressible by request cancellation or the wire
+deadline, and an audit write failure MUST withhold the affected result/data (a typed,
+non-retryable failure) rather than release it un-audited. An expiry/lost audit event that
+cannot be written MUST remain queued for retry and its identity MUST be logged.
 
 #### Scenario: audit query
 - **WHEN** an operator asks which account used a profile

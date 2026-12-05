@@ -159,6 +159,109 @@ func TestJournalAuditFailsClosed(t *testing.T) {
 	}
 }
 
+func TestJournalAuditsFailurePaths(t *testing.T) {
+	journal, store, auditStore := newAuditedJournal(t)
+	ctx := context.Background()
+	invocation := testInvocation()
+	request := Request{
+		Invocation: invocation, AccountRef: "acct-alpha", ProfileRef: "profile-alpha",
+		Command: CommandClick, LeaseID: "lease-1",
+	}
+	result := Result{Outcome: OutcomeUnknownOutcome, Attempted: true}
+
+	// A failed record attempt is audited before the error is returned.
+	store.failRecord = errors.New("journal store down")
+	if _, err := journal.RecordUnknown(ctx, invocation, "req-fail", request, result); err == nil {
+		t.Fatal("record succeeded with a failing store")
+	}
+	store.failRecord = nil
+
+	entry, err := journal.RecordUnknown(ctx, invocation, "req-ok", request, result)
+	if err != nil {
+		t.Fatalf("record: %v", err)
+	}
+	foreign := invocation
+	foreign.BotID = "bot-foreign"
+	if _, err := journal.ForCaller(ctx, foreign, entry.JournalID); !errors.Is(err, ErrJournalNotFound) {
+		t.Fatalf("foreign read = %v", err)
+	}
+	if _, err := journal.ForOperator(ctx, invocation.TenantID, "bpj_missing"); !errors.Is(err, ErrJournalNotFound) {
+		t.Fatalf("operator missing read = %v", err)
+	}
+	store.failList = errors.New("list down")
+	if _, err := journal.ListForOperator(ctx, invocation.TenantID, time.Time{}, time.Time{}, 10); err == nil {
+		t.Fatal("list succeeded with a failing store")
+	}
+	store.failList = nil
+	store.failReconcile = errors.New("reconcile down")
+	if _, err := journal.Reconcile(ctx, invocation.TenantID, entry.JournalID, ReconciliationOK); err == nil {
+		t.Fatal("reconcile succeeded with a failing store")
+	}
+	store.failReconcile = nil
+	store.failPurge = errors.New("purge down")
+	if _, err := journal.PurgeExpired(ctx, invocation.TenantID); err == nil {
+		t.Fatal("purge succeeded with a failing store")
+	}
+	store.failPurge = nil
+
+	events := auditStore.Events()
+	find := func(match func(AuditEvent) bool) *AuditEvent {
+		return findAuditEvent(events, match)
+	}
+	recordFail := find(func(event AuditEvent) bool {
+		return event.Kind == AuditKindJournal && event.Operation == AuditOperationRecord &&
+			event.Outcome == OutcomeFailed
+	})
+	if recordFail == nil || recordFail.RequestID != "req-fail" ||
+		recordFail.ErrorCode != CodeAdapterUnavailable || recordFail.JournalID == "" {
+		t.Fatalf("record failure audit = %+v", recordFail)
+	}
+	foreignRead := find(func(event AuditEvent) bool {
+		return event.Kind == AuditKindJournal && event.Operation == AuditOperationRead &&
+			event.Scope == AuditScopeCaller && event.Outcome == OutcomeFailed
+	})
+	if foreignRead == nil || foreignRead.ErrorCode != CodeNotFound ||
+		foreignRead.BotID != "bot-foreign" || foreignRead.JournalID != entry.JournalID {
+		t.Fatalf("foreign read audit = %+v", foreignRead)
+	}
+	operatorRead := find(func(event AuditEvent) bool {
+		return event.Kind == AuditKindJournal && event.Operation == AuditOperationRead &&
+			event.Scope == AuditScopeOperator && !event.List && event.Outcome == OutcomeFailed
+	})
+	if operatorRead == nil || operatorRead.ErrorCode != CodeNotFound {
+		t.Fatalf("operator read audit = %+v", operatorRead)
+	}
+	listFail := find(func(event AuditEvent) bool {
+		return event.Kind == AuditKindJournal && event.Operation == AuditOperationRead &&
+			event.List && event.Outcome == OutcomeFailed
+	})
+	if listFail == nil || listFail.ErrorCode != CodeAdapterUnavailable || listFail.Limit != 10 {
+		t.Fatalf("list failure audit = %+v", listFail)
+	}
+	reconcileFail := find(func(event AuditEvent) bool {
+		return event.Kind == AuditKindJournal && event.Operation == AuditOperationReconcile &&
+			event.Outcome == OutcomeFailed
+	})
+	if reconcileFail == nil || reconcileFail.ErrorCode != CodeAdapterUnavailable ||
+		reconcileFail.JournalID != entry.JournalID {
+		t.Fatalf("reconcile failure audit = %+v", reconcileFail)
+	}
+	purgeFail := find(func(event AuditEvent) bool {
+		return event.Kind == AuditKindJournal && event.Operation == AuditOperationPurge &&
+			event.Outcome == OutcomeFailed
+	})
+	if purgeFail == nil || purgeFail.ErrorCode != CodeAdapterUnavailable {
+		t.Fatalf("purge failure audit = %+v", purgeFail)
+	}
+
+	// A failure-path audit write failure must not hide the original error.
+	auditStore.SetFailure(errors.New("audit down"))
+	if _, err := journal.ForOperator(ctx, invocation.TenantID, "bpj_missing"); !errors.Is(err, ErrJournalNotFound) ||
+		!strings.Contains(err.Error(), "audit down") {
+		t.Fatalf("joined failure = %v", err)
+	}
+}
+
 func TestJournalAuditCarriesNoPageContent(t *testing.T) {
 	journal, _, auditStore := newAuditedJournal(t)
 	ctx := context.Background()

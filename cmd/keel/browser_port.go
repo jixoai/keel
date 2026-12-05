@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/http"
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/jixoai/keel/internal/browserport"
 	browserportstoreadapter "github.com/jixoai/keel/internal/browserport/storeadapter"
@@ -48,6 +50,7 @@ func browserPortRoute(method, path string) bool {
 // never persisted or logged.
 type browserPortWiring struct {
 	handler http.Handler
+	wire    *browserport.Wire
 	secret  string
 }
 
@@ -121,14 +124,14 @@ func newBrowserPortWiring(verifier *plugincontext.Verifier, port browserport.Por
 	if err != nil {
 		return nil, err
 	}
-	return newBrowserPortWiringWithSecret(verifier, port, audience, secret, audit, journal, adapter)
+	return newBrowserPortWiringWithSecret(verifier, port, audience, secret, audit, journal, adapter, nil)
 }
 
 // newBrowserPortWiringWithSecret builds the handler over a secret the caller
 // already injected into the declaring sidecar's environment. The handler and
 // the environment must carry the same value; generating another one here would
 // leave the sidecar with a stale secret and turn every call into a 401.
-func newBrowserPortWiringWithSecret(verifier *plugincontext.Verifier, port browserport.Port, audience plugincontext.Audience, secret string, audit *browserport.Auditor, journal *browserport.Journal, adapter string) (*browserPortWiring, error) {
+func newBrowserPortWiringWithSecret(verifier *plugincontext.Verifier, port browserport.Port, audience plugincontext.Audience, secret string, audit *browserport.Auditor, journal *browserport.Journal, adapter string, logger *slog.Logger) (*browserPortWiring, error) {
 	if verifier == nil {
 		return nil, errors.New("browser port: an envelope verifier is required")
 	}
@@ -149,11 +152,12 @@ func newBrowserPortWiringWithSecret(verifier *plugincontext.Verifier, port brows
 		Audit:    audit,
 		Journal:  journal,
 		Adapter:  adapter,
+		Logger:   logger,
 	})
 	if err != nil {
 		return nil, err
 	}
-	return &browserPortWiring{handler: wire, secret: secret}, nil
+	return &browserPortWiring{handler: wire, wire: wire, secret: secret}, nil
 }
 
 // browserPortAdapter selects the v1 adapter. Production binds the fail-closed
@@ -195,6 +199,52 @@ func newBrowserPortJournal(core *store.Store) (*browserport.Journal, error) {
 		return nil, errors.New("browser port: a journal store is required")
 	}
 	return browserport.NewJournal(browserportstoreadapter.New(core), 0)
+}
+
+// browserPortLeaseSweepInterval bounds how long a naturally expired lease can
+// stay unaudited when no command arrives. The wire also drains after every
+// command/control call, so this is the idle-path upper bound, not the only path.
+const browserPortLeaseSweepInterval = 30 * time.Second
+
+// SweepLeaseAudits flushes adapter-observed expiry/lost transitions. The host
+// scheduler calls it; tests and the sweeper use the same path as the wire.
+func (w *browserPortWiring) SweepLeaseAudits(ctx context.Context) error {
+	if w == nil || w.wire == nil {
+		return nil
+	}
+	return w.wire.SweepLeaseAudits(ctx)
+}
+
+// startBrowserPortLeaseSweep runs the idle-path lease audit sweep until the
+// returned stop function is called. A nil wiring is a no-op.
+func startBrowserPortLeaseSweep(wiring *browserPortWiring, logger *slog.Logger) func() {
+	if wiring == nil || wiring.wire == nil {
+		return func() {}
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		ticker := time.NewTicker(browserPortLeaseSweepInterval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				sweepCtx, sweepCancel := context.WithTimeout(context.Background(), browserport.AuditWriteTimeout)
+				err := wiring.SweepLeaseAudits(sweepCtx)
+				sweepCancel()
+				if err != nil {
+					logger.Error("browser port lease audit sweep failed", "err", err)
+				}
+			}
+		}
+	}()
+	return func() {
+		cancel()
+		<-done
+	}
 }
 
 // newBrowserPortWiringForServe selects the adapter for one configured sidecar

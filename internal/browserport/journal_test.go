@@ -18,6 +18,13 @@ type fakeJournalStore struct {
 	entries     map[string]JournalEntry
 	recordCalls int
 	lastLimit   int
+	// Failure injection for the audit failure-path tests.
+	failRecord       error
+	failGet          error
+	failGetForCaller error
+	failList         error
+	failReconcile    error
+	failPurge        error
 }
 
 func newFakeJournalStore() *fakeJournalStore {
@@ -27,6 +34,9 @@ func newFakeJournalStore() *fakeJournalStore {
 func journalKey(tenantID, journalID string) string { return tenantID + "\x00" + journalID }
 
 func (f *fakeJournalStore) Record(_ context.Context, entry JournalEntry) error {
+	if f.failRecord != nil {
+		return f.failRecord
+	}
 	f.recordCalls++
 	if entry.Outcome != OutcomeUnknownOutcome {
 		return ErrJournalOutcome
@@ -40,6 +50,9 @@ func (f *fakeJournalStore) Record(_ context.Context, entry JournalEntry) error {
 }
 
 func (f *fakeJournalStore) Get(_ context.Context, tenantID, journalID string) (JournalEntry, error) {
+	if f.failGet != nil {
+		return JournalEntry{}, f.failGet
+	}
 	entry, ok := f.entries[journalKey(tenantID, journalID)]
 	if !ok {
 		return JournalEntry{}, ErrJournalNotFound
@@ -48,6 +61,9 @@ func (f *fakeJournalStore) Get(_ context.Context, tenantID, journalID string) (J
 }
 
 func (f *fakeJournalStore) GetForCaller(_ context.Context, tenantID, journalID, botID, accountID, sessionID, toolCallID string) (JournalEntry, error) {
+	if f.failGetForCaller != nil {
+		return JournalEntry{}, f.failGetForCaller
+	}
 	entry, ok := f.entries[journalKey(tenantID, journalID)]
 	if !ok {
 		return JournalEntry{}, ErrJournalNotFound
@@ -60,6 +76,9 @@ func (f *fakeJournalStore) GetForCaller(_ context.Context, tenantID, journalID, 
 }
 
 func (f *fakeJournalStore) List(_ context.Context, tenantID string, from, to time.Time, limit int) ([]JournalEntry, error) {
+	if f.failList != nil {
+		return nil, f.failList
+	}
 	f.lastLimit = limit
 	var out []JournalEntry
 	for _, entry := range f.entries {
@@ -87,6 +106,9 @@ func (f *fakeJournalStore) List(_ context.Context, tenantID string, from, to tim
 }
 
 func (f *fakeJournalStore) Reconcile(_ context.Context, tenantID, journalID string, reconciliation Reconciliation, reconciledAt time.Time) (JournalEntry, error) {
+	if f.failReconcile != nil {
+		return JournalEntry{}, f.failReconcile
+	}
 	key := journalKey(tenantID, journalID)
 	entry, ok := f.entries[key]
 	if !ok {
@@ -103,6 +125,9 @@ func (f *fakeJournalStore) Reconcile(_ context.Context, tenantID, journalID stri
 }
 
 func (f *fakeJournalStore) PurgeExpired(_ context.Context, tenantID string, now time.Time) (int64, error) {
+	if f.failPurge != nil {
+		return 0, f.failPurge
+	}
 	var deleted int64
 	for key, entry := range f.entries {
 		if entry.TenantID == tenantID && !entry.PurgeAt.After(now) {

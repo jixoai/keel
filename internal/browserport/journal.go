@@ -173,6 +173,67 @@ func (j *Journal) recordAudit(ctx context.Context, event AuditEvent) error {
 	return j.audit.Record(ctx, event)
 }
 
+// journalAuditErrorCode maps a journal storage error onto the closed audit
+// error vocabulary. A foreign/missing row is not_found; a duplicate
+// reconciliation is a policy refusal; malformed input is invalid_request;
+// anything else means the durable journal is unavailable.
+func journalAuditErrorCode(err error) ErrorCode {
+	switch {
+	case errors.Is(err, ErrJournalNotFound):
+		return CodeNotFound
+	case errors.Is(err, ErrJournalRequest):
+		return CodeInvalidRequest
+	case errors.Is(err, ErrJournalReconciled):
+		return CodePolicyDenied
+	case errors.Is(err, ErrJournalUnavailable):
+		return CodeAdapterUnavailable
+	default:
+		return CodeAdapterUnavailable
+	}
+}
+
+// journalWithAuditError joins the operation error with its audit-write error.
+// Both remain inspectable through errors.Is; a failure-path audit is not
+// allowed to silently replace the original reason.
+func journalWithAuditError(operationErr, auditErr error) error {
+	if auditErr == nil {
+		return operationErr
+	}
+	return errors.Join(operationErr, auditErr)
+}
+
+// journalEntryAuditEvent projects a journal record attempt (durable row or
+// refusal) onto the browser_port.journal row shape.
+func journalEntryAuditEvent(entry JournalEntry, outcome Outcome, code ErrorCode, at time.Time) AuditEvent {
+	return AuditEvent{
+		At:               at,
+		Kind:             AuditKindJournal,
+		Operation:        AuditOperationRecord,
+		Scope:            AuditScopeCaller,
+		TenantID:         entry.TenantID,
+		BotID:            entry.BotID,
+		AccountID:        entry.AccountID,
+		SessionID:        entry.SessionID,
+		ToolCallID:       entry.ToolCallID,
+		PluginID:         entry.CallerID,
+		AccountRef:       entry.AccountRef,
+		ProfileRef:       entry.ProfileRef,
+		LeaseID:          entry.LeaseID,
+		JournalID:        entry.JournalID,
+		RequestID:        entry.RequestID,
+		Command:          entry.Command,
+		Outcome:          outcome,
+		ErrorCode:        code,
+		Phase:            entry.Phase,
+		Attempted:        entry.Attempted,
+		HTMLSHA256:       entry.HTMLSHA256,
+		TextSHA256:       entry.TextSHA256,
+		SnapshotSHA256:   entry.SnapshotSHA256,
+		ScreenshotSHA256: entry.ScreenshotSHA256,
+		DownloadSHA256:   entry.DownloadSHA256,
+	}
+}
+
 // NewJournal validates the wiring and retention. A zero retention selects the
 // 30-day default; a configured value must be within 7-90 days.
 func NewJournal(store JournalStore, retention time.Duration) (*Journal, error) {
@@ -231,6 +292,10 @@ func (j *Journal) RecordUnknown(ctx context.Context, invocation Invocation, requ
 	if j == nil || j.store == nil {
 		return JournalEntry{}, ErrJournalUnavailable
 	}
+	// A journal row is the durable record of a terminal outcome whose side
+	// effect may already have happened; a canceled request must not suppress it.
+	writeCtx, cancel := auditWriteContext(ctx)
+	defer cancel()
 	if failure := invocation.Validate(); failure != nil {
 		return JournalEntry{}, fmt.Errorf("%w: %s", ErrJournalRequest, failure.Message)
 	}
@@ -298,47 +363,23 @@ func (j *Journal) RecordUnknown(ctx context.Context, invocation Invocation, requ
 		if !validJournalToken(entry.JournalID, 256) {
 			return JournalEntry{}, fmt.Errorf("%w: generated journalId is invalid", ErrJournalRequest)
 		}
-		err := j.store.Record(ctx, entry)
+		err := j.store.Record(writeCtx, entry)
 		if errors.Is(err, ErrJournalExists) {
 			continue
 		}
 		if err != nil {
-			return JournalEntry{}, err
+			auditErr := j.recordAudit(writeCtx, journalEntryAuditEvent(entry, OutcomeFailed, journalAuditErrorCode(err), now))
+			return JournalEntry{}, journalWithAuditError(err, auditErr)
 		}
-		if err := j.recordAudit(ctx, AuditEvent{
-			At:               entry.CreatedAt,
-			Kind:             AuditKindJournal,
-			Operation:        AuditOperationRecord,
-			Scope:            AuditScopeCaller,
-			TenantID:         entry.TenantID,
-			BotID:            entry.BotID,
-			AccountID:        entry.AccountID,
-			SessionID:        entry.SessionID,
-			ToolCallID:       entry.ToolCallID,
-			PluginID:         entry.CallerID,
-			AccountRef:       entry.AccountRef,
-			ProfileRef:       entry.ProfileRef,
-			LeaseID:          entry.LeaseID,
-			JournalID:        entry.JournalID,
-			RequestID:        entry.RequestID,
-			Command:          entry.Command,
-			Outcome:          OutcomeUnknownOutcome,
-			ErrorCode:        CodeUnknownOutcome,
-			Phase:            entry.Phase,
-			Attempted:        entry.Attempted,
-			HTMLSHA256:       entry.HTMLSHA256,
-			TextSHA256:       entry.TextSHA256,
-			SnapshotSHA256:   entry.SnapshotSHA256,
-			ScreenshotSHA256: entry.ScreenshotSHA256,
-			DownloadSHA256:   entry.DownloadSHA256,
-		}); err != nil {
+		if err := j.recordAudit(writeCtx, journalEntryAuditEvent(entry, OutcomeUnknownOutcome, CodeUnknownOutcome, entry.CreatedAt)); err != nil {
 			// The durable row exists; the caller must still see the failure so
 			// it does not treat the outcome as reconciled or audited.
 			return entry, err
 		}
 		return entry, nil
 	}
-	return JournalEntry{}, ErrJournalExists
+	auditErr := j.recordAudit(writeCtx, journalEntryAuditEvent(entry, OutcomeFailed, CodeAdapterUnavailable, now))
+	return JournalEntry{}, journalWithAuditError(ErrJournalExists, auditErr)
 }
 
 // ForCaller reads one entry for the verified caller. The tenant and all four
@@ -357,7 +398,22 @@ func (j *Journal) ForCaller(ctx context.Context, invocation Invocation, journalI
 	entry, err := j.store.GetForCaller(ctx, invocation.TenantID, journalID, invocation.BotID,
 		invocation.AccountID, invocation.SessionID, invocation.ToolCallID)
 	if err != nil {
-		return JournalEntry{}, err
+		auditErr := j.recordAudit(ctx, AuditEvent{
+			At:         j.now().UTC().Truncate(time.Microsecond),
+			Kind:       AuditKindJournal,
+			Operation:  AuditOperationRead,
+			Scope:      AuditScopeCaller,
+			TenantID:   invocation.TenantID,
+			BotID:      invocation.BotID,
+			AccountID:  invocation.AccountID,
+			SessionID:  invocation.SessionID,
+			ToolCallID: invocation.ToolCallID,
+			PluginID:   invocation.PluginID,
+			JournalID:  journalID,
+			Outcome:    OutcomeFailed,
+			ErrorCode:  journalAuditErrorCode(err),
+		})
+		return JournalEntry{}, journalWithAuditError(err, auditErr)
 	}
 	if err := j.recordAudit(ctx, AuditEvent{
 		At:         j.now().UTC().Truncate(time.Microsecond),
@@ -375,6 +431,7 @@ func (j *Journal) ForCaller(ctx context.Context, invocation Invocation, journalI
 		LeaseID:    entry.LeaseID,
 		JournalID:  journalID,
 		Command:    entry.Command,
+		Outcome:    OutcomeOK,
 	}); err != nil {
 		return JournalEntry{}, err
 	}
@@ -392,7 +449,17 @@ func (j *Journal) ForOperator(ctx context.Context, tenantID, journalID string) (
 	}
 	entry, err := j.store.Get(ctx, tenantID, journalID)
 	if err != nil {
-		return JournalEntry{}, err
+		auditErr := j.recordAudit(ctx, AuditEvent{
+			At:        j.now().UTC().Truncate(time.Microsecond),
+			Kind:      AuditKindJournal,
+			Operation: AuditOperationRead,
+			Scope:     AuditScopeOperator,
+			TenantID:  tenantID,
+			JournalID: journalID,
+			Outcome:   OutcomeFailed,
+			ErrorCode: journalAuditErrorCode(err),
+		})
+		return JournalEntry{}, journalWithAuditError(err, auditErr)
 	}
 	if err := j.recordAudit(ctx, AuditEvent{
 		At:         j.now().UTC().Truncate(time.Microsecond),
@@ -405,6 +472,7 @@ func (j *Journal) ForOperator(ctx context.Context, tenantID, journalID string) (
 		ProfileRef: entry.ProfileRef,
 		LeaseID:    entry.LeaseID,
 		Command:    entry.Command,
+		Outcome:    OutcomeOK,
 	}); err != nil {
 		return JournalEntry{}, err
 	}
@@ -429,7 +497,18 @@ func (j *Journal) ListForOperator(ctx context.Context, tenantID string, from, to
 	}
 	entries, err := j.store.List(ctx, tenantID, from, to, limit)
 	if err != nil {
-		return nil, err
+		auditErr := j.recordAudit(ctx, AuditEvent{
+			At:        j.now().UTC().Truncate(time.Microsecond),
+			Kind:      AuditKindJournal,
+			Operation: AuditOperationRead,
+			Scope:     AuditScopeOperator,
+			TenantID:  tenantID,
+			List:      true,
+			Limit:     limit,
+			Outcome:   OutcomeFailed,
+			ErrorCode: journalAuditErrorCode(err),
+		})
+		return nil, journalWithAuditError(err, auditErr)
 	}
 	if err := j.recordAudit(ctx, AuditEvent{
 		At:        j.now().UTC().Truncate(time.Microsecond),
@@ -439,6 +518,7 @@ func (j *Journal) ListForOperator(ctx context.Context, tenantID string, from, to
 		TenantID:  tenantID,
 		List:      true,
 		Limit:     limit,
+		Outcome:   OutcomeOK,
 	}); err != nil {
 		return nil, err
 	}
@@ -461,7 +541,18 @@ func (j *Journal) Reconcile(ctx context.Context, tenantID, journalID string, rec
 	reconciledAt := j.now().UTC().Truncate(time.Microsecond)
 	entry, err := j.store.Reconcile(ctx, tenantID, journalID, reconciliation, reconciledAt)
 	if err != nil {
-		return JournalEntry{}, err
+		auditErr := j.recordAudit(ctx, AuditEvent{
+			At:             reconciledAt,
+			Kind:           AuditKindJournal,
+			Operation:      AuditOperationReconcile,
+			Scope:          AuditScopeOperator,
+			TenantID:       tenantID,
+			JournalID:      journalID,
+			Reconciliation: reconciliation,
+			Outcome:        OutcomeFailed,
+			ErrorCode:      journalAuditErrorCode(err),
+		})
+		return JournalEntry{}, journalWithAuditError(err, auditErr)
 	}
 	if err := j.recordAudit(ctx, AuditEvent{
 		At:             reconciledAt,
@@ -474,6 +565,7 @@ func (j *Journal) Reconcile(ctx context.Context, tenantID, journalID string, rec
 		ProfileRef:     entry.ProfileRef,
 		LeaseID:        entry.LeaseID,
 		Reconciliation: reconciliation,
+		Outcome:        OutcomeOK,
 	}); err != nil {
 		return JournalEntry{}, err
 	}
@@ -492,7 +584,16 @@ func (j *Journal) PurgeExpired(ctx context.Context, tenantID string) (int64, err
 	now := j.now().UTC().Truncate(time.Microsecond)
 	deleted, err := j.store.PurgeExpired(ctx, tenantID, now)
 	if err != nil {
-		return 0, err
+		auditErr := j.recordAudit(ctx, AuditEvent{
+			At:        now,
+			Kind:      AuditKindJournal,
+			Operation: AuditOperationPurge,
+			Scope:     AuditScopeSystem,
+			TenantID:  tenantID,
+			Outcome:   OutcomeFailed,
+			ErrorCode: journalAuditErrorCode(err),
+		})
+		return 0, journalWithAuditError(err, auditErr)
 	}
 	if err := j.recordAudit(ctx, AuditEvent{
 		At:        now,
@@ -501,6 +602,7 @@ func (j *Journal) PurgeExpired(ctx context.Context, tenantID string) (int64, err
 		Scope:     AuditScopeSystem,
 		TenantID:  tenantID,
 		Purged:    deleted,
+		Outcome:   OutcomeOK,
 	}); err != nil {
 		return deleted, err
 	}

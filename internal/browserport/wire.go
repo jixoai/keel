@@ -8,10 +8,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jixoai/keel/internal/plugincontext"
@@ -58,6 +60,10 @@ type WireOptions struct {
 	// Adapter names the bound adapter in audit rows ("mock", "unavailable", a
 	// real adapter). Empty keeps the field absent.
 	Adapter string
+	// Logger receives structured failures that have no caller to refuse, such
+	// as a lease-expiry audit write that must stay queued. Nil discards them;
+	// the host wiring passes the deployment logger.
+	Logger *slog.Logger
 	// MaxBody bounds the JSON body; <= 0 uses DefaultWireMaxBody.
 	MaxBody int64
 	// Now is the clock used for duration and audit timestamps. Nil uses
@@ -78,8 +84,12 @@ type Wire struct {
 	audit    *Auditor
 	journal  *Journal
 	adapter  string
+	log      *slog.Logger
 	maxBody  int64
 	now      func() time.Time
+	// leaseAuditMu serializes peek/ack drain across concurrent requests so two
+	// results cannot acknowledge each other's queued expiry events.
+	leaseAuditMu sync.Mutex
 }
 
 // NewWire validates the wiring and returns the handler. A missing port, secret,
@@ -109,6 +119,10 @@ func NewWire(opts WireOptions) (*Wire, error) {
 	if now == nil {
 		now = func() time.Time { return time.Now().UTC() }
 	}
+	log := opts.Logger
+	if log == nil {
+		log = slog.New(slog.DiscardHandler)
+	}
 	return &Wire{
 		port:     opts.Port,
 		secret:   append([]byte(nil), opts.Secret...),
@@ -117,6 +131,7 @@ func NewWire(opts WireOptions) (*Wire, error) {
 		audit:    opts.Audit,
 		journal:  opts.Journal,
 		adapter:  opts.Adapter,
+		log:      log,
 		maxBody:  maxBody,
 		now:      now,
 	}, nil
@@ -203,13 +218,18 @@ func (w *Wire) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		started := w.now()
 		lease, failure := w.port.Heartbeat(ctx, invocation, request.AccountRef, request.ProfileRef, request.LeaseID)
 		duration := w.now().Sub(started)
-		if err := w.audit.Record(ctx, AuditEventOfHeartbeat(invocation, request.AccountRef,
+		// The terminal row is detached from the request: a disconnected
+		// sidecar or expired deadline must not suppress the audit of a
+		// heartbeat that may already have renewed a lease.
+		persistCtx, persistCancel := auditWriteContext(ctx)
+		defer persistCancel()
+		if err := w.audit.Record(persistCtx, AuditEventOfHeartbeat(invocation, request.AccountRef,
 			request.ProfileRef, request.LeaseID, request.RequestID, w.adapter, lease,
 			failure, duration, started)); err != nil {
 			writeWireAuditFailure(rw, request.RequestID)
 			return
 		}
-		if err := w.drainLeaseAudits(ctx); err != nil {
+		if err := w.drainLeaseAudits(persistCtx); err != nil {
 			writeWireAuditFailure(rw, request.RequestID)
 			return
 		}
@@ -238,13 +258,18 @@ func (w *Wire) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 	started := w.now()
 	result := w.port.Execute(ctx, browserRequest)
 	duration := w.now().Sub(started)
+	// A side effect may already have happened. Journal and terminal audit run
+	// on a detached bounded context so request cancellation/deadline cannot be
+	// used to suppress them; only a real store failure fails closed.
+	persistCtx, persistCancel := auditWriteContext(ctx)
+	defer persistCancel()
 	result, invalidOutcome := normalizeWireResult(result)
 	if result.Outcome == OutcomeUnknownOutcome {
 		if w.journal == nil {
 			// The host cannot durably record an unknown outcome without its
 			// journal: refuse the result rather than release an unreconcilable
 			// terminal outcome.
-			if err := w.audit.Record(ctx, AuditEventOfResult(browserRequest, request.RequestID, w.adapter, result, duration, started)); err != nil {
+			if err := w.audit.Record(persistCtx, AuditEventOfResult(browserRequest, request.RequestID, w.adapter, result, duration, started)); err != nil {
 				writeWireAuditFailure(rw, request.RequestID)
 				return
 			}
@@ -255,7 +280,7 @@ func (w *Wire) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 			})
 			return
 		}
-		entry, journalErr := w.journal.RecordUnknown(ctx, invocation, request.RequestID, browserRequest, result)
+		entry, journalErr := w.journal.RecordUnknown(persistCtx, invocation, request.RequestID, browserRequest, result)
 		if journalErr != nil {
 			// The durable journal write (or its own audit row) failed. The
 			// command must not look like a reconciled success. Keep the id in
@@ -264,7 +289,7 @@ func (w *Wire) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 			if entry.JournalID != "" {
 				result.JournalID = entry.JournalID
 			}
-			if err := w.audit.Record(ctx, AuditEventOfResult(browserRequest, request.RequestID, w.adapter, result, duration, started)); err != nil {
+			if err := w.audit.Record(persistCtx, AuditEventOfResult(browserRequest, request.RequestID, w.adapter, result, duration, started)); err != nil {
 				writeWireAuditFailure(rw, request.RequestID)
 				return
 			}
@@ -277,16 +302,16 @@ func (w *Wire) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		}
 		result.JournalID = entry.JournalID
 	}
-	if err := w.audit.Record(ctx, AuditEventOfResult(browserRequest, request.RequestID,
+	if err := w.audit.Record(persistCtx, AuditEventOfResult(browserRequest, request.RequestID,
 		w.adapter, result, duration, started)); err != nil {
 		writeWireAuditFailure(rw, request.RequestID)
 		return
 	}
-	if err := w.auditLeaseLifecycle(ctx, browserRequest, request.RequestID, result, started); err != nil {
+	if err := w.auditLeaseLifecycle(persistCtx, browserRequest, request.RequestID, result, started); err != nil {
 		writeWireAuditFailure(rw, request.RequestID)
 		return
 	}
-	if err := w.drainLeaseAudits(ctx); err != nil {
+	if err := w.drainLeaseAudits(persistCtx); err != nil {
 		writeWireAuditFailure(rw, request.RequestID)
 		return
 	}
@@ -301,13 +326,20 @@ func (w *Wire) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 // wire call of their own. Expiry/lost transitions are drained from the adapter
 // because no caller observes them.
 func (w *Wire) auditLeaseLifecycle(ctx context.Context, request Request, requestID string, result Result, at time.Time) error {
+	leaseID := result.LeaseID
+	if leaseID == "" && result.Lease != nil {
+		leaseID = result.Lease.LeaseID
+	}
+	if leaseID == "" {
+		leaseID = request.LeaseID
+	}
 	var operation AuditOperation
 	switch request.Command {
 	case CommandOpen:
 		// A lease id means the adapter acquired the profile even when the
 		// command later failed (for example a redaction failure); the acquire
 		// transition is still attributable.
-		if result.LeaseID == "" {
+		if leaseID == "" {
 			return nil
 		}
 		operation = AuditOperationAcquire
@@ -323,10 +355,6 @@ func (w *Wire) auditLeaseLifecycle(ctx context.Context, request Request, request
 		operation = AuditOperationClose
 	default:
 		return nil
-	}
-	leaseID := result.LeaseID
-	if leaseID == "" {
-		leaseID = request.LeaseID
 	}
 	return w.audit.Record(ctx, AuditEvent{
 		At:         at,
@@ -348,19 +376,38 @@ func (w *Wire) auditLeaseLifecycle(ctx context.Context, request Request, request
 	})
 }
 
-// drainLeaseAudits writes the expiry/lost transitions an adapter collected
-// during Execute/Heartbeat. The ledger is written outside the adapter lock.
+// drainLeaseAudits writes the expiry/lost transitions an adapter collected.
+// It peeks first and acknowledges one event only after its audit row is
+// durable, so a ledger failure cannot discard the failed or remaining events.
+// The queue is adapter-owned; the wire serializes concurrent drains so two
+// requests cannot acknowledge each other's events.
 func (w *Wire) drainLeaseAudits(ctx context.Context) error {
 	drainer, ok := w.port.(LeaseEventDrainer)
 	if !ok {
 		return nil
 	}
-	for _, leaseEvent := range drainer.DrainLeaseEvents() {
-		if err := w.audit.Record(ctx, AuditEventOfLeaseEvent(leaseEvent, w.adapter)); err != nil {
+	w.leaseAuditMu.Lock()
+	defer w.leaseAuditMu.Unlock()
+	events := drainer.PeekLeaseEvents()
+	for _, event := range events {
+		if err := w.audit.Record(ctx, AuditEventOfLeaseEvent(event, w.adapter)); err != nil {
+			if w.log != nil {
+				w.log.Error("browser port lease audit write failed; event retained",
+					"tenant", event.TenantID, "lease_id", event.LeaseID,
+					"reason", string(event.Reason), "err", err)
+			}
 			return err
 		}
+		drainer.AckLeaseEvents(1)
 	}
 	return nil
+}
+
+// SweepLeaseAudits flushes expiry/lost transitions the adapter has observed,
+// including natural expiries: the mock sweeps its registry clock when peeked.
+// The host schedules it; the wire also drains after every command/control call.
+func (w *Wire) SweepLeaseAudits(ctx context.Context) error {
+	return w.drainLeaseAudits(ctx)
 }
 
 // writeWireAuditFailure refuses a result whose audit row could not be written.

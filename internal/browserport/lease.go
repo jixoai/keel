@@ -94,11 +94,19 @@ type LeaseEvent struct {
 // registry lock is released; it must not call back into the registry.
 type LeaseEventSink func(LeaseEvent)
 
-// LeaseEventDrainer is the optional adapter capability the host wire uses to
-// collect lease transitions for audit without writing the audit ledger while
-// the adapter holds its own lock. An adapter that owns leases MAY implement it.
+// LeaseEventDrainer is the adapter capability the host wire uses to collect
+// lease transitions for audit without writing the audit ledger while the
+// adapter holds its own lock. An adapter that owns leases MUST implement it;
+// Peek must not remove events, and Ack removes only events whose audit row was
+// already written. The mock also sweeps its clock on peek so natural expiry is
+// observable without a command.
 type LeaseEventDrainer interface {
-	DrainLeaseEvents() []LeaseEvent
+	// PeekLeaseEvents returns a snapshot of the queued transition events in
+	// order. It may also advance the adapter's clock-based expiry check.
+	PeekLeaseEvents() []LeaseEvent
+	// AckLeaseEvents removes the first count events after their audit rows
+	// were written. A count <= 0 is a no-op; a count beyond the queue clears it.
+	AckLeaseEvents(count int)
 }
 
 // LeaseRegistry owns the single-active lease invariant. It is safe for
@@ -302,8 +310,8 @@ func (r *LeaseRegistry) Touch(inv Invocation, accountRef AccountRef, profileRef 
 		expires = lease.deadline
 	}
 	if !expires.After(at) {
-		expired = append(expired, leaseEventOf(lease, LeaseExpired, at))
-		r.releaseLocked(lease, LeaseExpired)
+		expired = append(expired, leaseEventOf(lease, LeaseLost, at))
+		r.releaseLocked(lease, LeaseLost)
 		sink := r.sink
 		r.mu.Unlock()
 		emitLeaseEvents(sink, expired)
@@ -351,15 +359,22 @@ func (r *LeaseRegistry) Release(inv Invocation, accountRef AccountRef, profileRe
 	}
 	r.mu.Lock()
 	at := r.now()
+	existing, existed := r.active[leaseID]
 	expired := r.expireLocked(at)
 	lease, ok := r.active[leaseID]
 	if !ok {
-		// Idempotent: the binding is identical by construction, and a second
-		// release of this id cannot distinguish "already released" from
-		// "never issued". Neither is a security question.
 		sink := r.sink
 		r.mu.Unlock()
 		emitLeaseEvents(sink, expired)
+		// An id that was live and just expired/lost is not an idempotent
+		// release: reporting "released" here would fabricate a transition that
+		// never happened.
+		if existed && (existing.state == LeaseExpired || existing.state == LeaseLost) {
+			return LeaseInfo{}, &Error{Code: CodeLeaseLost, Message: "the lease is no longer active"}
+		}
+		// Idempotent: the binding is identical by construction, and a second
+		// release of this id cannot distinguish "already released" from
+		// "never issued". Neither is a security question.
 		return LeaseInfo{
 			LeaseID: leaseID, TenantID: inv.TenantID, BotID: inv.BotID,
 			AccountID: inv.AccountID, SessionID: inv.SessionID,
@@ -405,6 +420,20 @@ func (r *LeaseRegistry) Restart() int {
 	r.mu.Unlock()
 	emitLeaseEvents(sink, events)
 	return count
+}
+
+// Sweep expires idle and absolute deadlines at at and returns the observed
+// transitions. It lets a host scheduler audit natural expiry even when no
+// command arrives; the returned events must be emitted outside the lock (the
+// wire's adapter drainer owns that path). A second sweep after a transition is
+// a no-op because the lease was removed.
+func (r *LeaseRegistry) Sweep(at time.Time) []LeaseEvent {
+	if r == nil {
+		return nil
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.expireLocked(at)
 }
 
 // expireLocked marks expired leases lost and frees their keys. It runs on every

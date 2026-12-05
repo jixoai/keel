@@ -102,6 +102,9 @@ func newBrowserPortSurfaceFixtureAt(t *testing.T, tenantID uuid.UUID, root strin
 		if surface.callback != nil {
 			surface.callback.Close(closeCtx)
 		}
+		if surface.stopBrowserPortSweep != nil {
+			surface.stopBrowserPortSweep()
+		}
 	})
 	return &browserPortSurfaceFixture{surface: surface, logs: logs}
 }

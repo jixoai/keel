@@ -89,6 +89,22 @@ var (
 	ErrAuditInvalid = errors.New("browserport: invalid audit event")
 )
 
+// AuditWriteTimeout bounds a terminal audit/journal write. Such a write is a
+// durable effect of an operation that may already have happened, so it runs on
+// a context detached from the caller's request: a sidecar disconnecting or the
+// wire deadline expiring must not suppress the row.
+const AuditWriteTimeout = 5 * time.Second
+
+// auditWriteContext detaches a terminal audit/journal write from request
+// cancellation while keeping a hard upper bound. Values (not cancellation) are
+// preserved.
+func auditWriteContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return context.WithTimeout(context.WithoutCancel(ctx), AuditWriteTimeout)
+}
+
 // AuditEvent is one durable, non-secret BrowserPort audit row. It is the
 // complete input to the audit adapter: adding a page body or form value would
 // require a new field here and is therefore an explicit, reviewable change.
@@ -169,8 +185,10 @@ func NewAuditor(store AuditStore) (*Auditor, error) {
 	return &Auditor{store: store, now: func() time.Time { return time.Now().UTC() }}, nil
 }
 
-// Record validates one event and appends it to the ledger. Any error is
-// returned to the caller so the wire can withhold the command result.
+// Record validates one event and appends it to the ledger. The write runs on a
+// detached bounded context: a canceled request or expired deadline must not
+// drop a terminal audit row. Any real store error is returned to the caller so
+// the wire can withhold the command result.
 func (a *Auditor) Record(ctx context.Context, event AuditEvent) error {
 	if a == nil || a.store == nil {
 		return ErrAuditUnavailable
@@ -182,7 +200,9 @@ func (a *Auditor) Record(ctx context.Context, event AuditEvent) error {
 	if err := event.validate(); err != nil {
 		return err
 	}
-	return a.store.RecordAudit(ctx, event)
+	writeCtx, cancel := auditWriteContext(ctx)
+	defer cancel()
+	return a.store.RecordAudit(writeCtx, event)
 }
 
 // AuditEventOfResult projects one command execution into the terminal command
@@ -474,8 +494,8 @@ func (e AuditEvent) validateJournal() error {
 		if err := validAuditToken(e.RequestID, 128); err != nil {
 			return auditInvalid("requestId", err)
 		}
-		if e.Outcome != OutcomeUnknownOutcome {
-			return auditInvalid("outcome", errors.New("a journal record must be unknown_outcome"))
+		if e.Outcome != OutcomeUnknownOutcome && e.Outcome != OutcomeFailed {
+			return auditInvalid("outcome", errors.New("a journal record must be unknown_outcome or a failed attempt"))
 		}
 		return e.validateOutcomeError()
 	case AuditOperationRead:
@@ -496,10 +516,7 @@ func (e AuditEvent) validateJournal() error {
 		default:
 			return auditInvalid("scope", fmt.Errorf("journal read scope %q", e.Scope))
 		}
-		if e.Outcome != "" && !e.Outcome.Valid() {
-			return auditInvalid("outcome", fmt.Errorf("unknown %q", e.Outcome))
-		}
-		return nil
+		return e.validateJournalOutcome()
 	case AuditOperationReconcile:
 		if e.Scope != AuditScopeOperator && e.Scope != AuditScopeSystem {
 			return auditInvalid("scope", fmt.Errorf("reconcile scope %q", e.Scope))
@@ -510,7 +527,7 @@ func (e AuditEvent) validateJournal() error {
 		if !e.Reconciliation.Valid() {
 			return auditInvalid("reconciliation", fmt.Errorf("unknown %q", e.Reconciliation))
 		}
-		return nil
+		return e.validateJournalOutcome()
 	case AuditOperationPurge:
 		if e.Scope != AuditScopeSystem && e.Scope != AuditScopeOperator {
 			return auditInvalid("scope", fmt.Errorf("purge scope %q", e.Scope))
@@ -518,9 +535,22 @@ func (e AuditEvent) validateJournal() error {
 		if e.Purged < 0 {
 			return auditInvalid("purged", errors.New("must be non-negative"))
 		}
-		return nil
+		return e.validateJournalOutcome()
 	}
 	return nil
+}
+
+// validateJournalOutcome makes an optional journal outcome use the same typed
+// vocabulary as a command: a failed journal operation must name its closed
+// error code.
+func (e AuditEvent) validateJournalOutcome() error {
+	if e.Outcome == "" {
+		return nil
+	}
+	if !e.Outcome.Valid() {
+		return auditInvalid("outcome", fmt.Errorf("unknown %q", e.Outcome))
+	}
+	return e.validateOutcomeError()
 }
 
 func (e AuditEvent) validateRefs() error {

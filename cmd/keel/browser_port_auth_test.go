@@ -639,6 +639,20 @@ func TestBrowserPortEnvelopeIsSingleUseAcrossCallbackAndWire(t *testing.T) {
 	}
 }
 
+func TestBrowserPortRequiresAuditWriter(t *testing.T) {
+	registry := plugincontext.NewKeyRegistry([]string{"browser.use"})
+	verifier, err := plugincontext.NewVerifier(plugincontext.VerifierOptions{
+		Secret:   []byte(browserPortTestEnvelopeSecret),
+		Registry: registry,
+	})
+	if err != nil {
+		t.Fatalf("verifier: %v", err)
+	}
+	if _, err := newBrowserPortWiringForServe(false, verifier, browserPortTestAudience(t), nil, nil); err == nil {
+		t.Fatal("a browser port wiring without an audit writer was accepted")
+	}
+}
+
 func TestBrowserPortSecretIsPerProcess(t *testing.T) {
 	registry := plugincontext.NewKeyRegistry([]string{"browser.use"})
 	verifier, err := plugincontext.NewVerifier(plugincontext.VerifierOptions{

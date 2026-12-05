@@ -289,20 +289,32 @@ enforced by this contract.
   (`browser_port.command`, including `resume`, `release` and `close`), one row per lease
   transition (`browser_port.lease`: acquire, heartbeat, release, close and expiry/lost),
   and one row per journal operation (`browser_port.journal`: record, read, list,
-  reconcile, purge). Each row carries tenant, Bot, account, session, tool-call id,
-  plugin/adapter, `accountRef`, `profileRef`, command/operation, outcome, error code,
-  timeout phase/attempted flag, duration, `leaseId`, `journalId`, `requestId`, the five
-  evidence SHA-256 digests and the ledger's observation time. It stores no page body, HTML
-  or text evidence, form value, blob ref, cookie or credential. Lease expiry has no wire
-  caller; an adapter that owns leases queues the transition and the wire audits it after
-  the adapter lock is released.
-- Audit is fail-closed at the result boundary: the terminal row is written before a
-  command/control result is released, and an audit write failure withholds the result as a
-  non-retryable `adapter_unavailable` (no success and no evidence is returned). An
-  `unknown_outcome` is journalled before the result is released and before its command
-  row; if the journal or its audit row cannot be written, the result is refused the same
-  way. Journal reads/reconciliation/purge return an error instead of data when their audit
-  row fails. The failure is never silently swallowed.
+  reconcile, purge), including failed attempts. A caller-scoped row carries tenant, Bot,
+  account, session, tool-call id, plugin/adapter, `accountRef`, `profileRef`,
+  command/operation, outcome, error code, timeout phase/attempted flag, duration,
+  `leaseId`, `journalId`, `requestId`, the five evidence SHA-256 digests and the ledger's
+  observation time where that operation has them. An operator/system journal row has no
+  trusted Bot/session caller; it carries the tenant, `scope`, `journalId`,
+  reconciliation/purge fields and its typed outcome/error instead. No row stores a page
+  body, HTML or text evidence, form value, blob ref, cookie or credential.
+- Lease expiry has no wire caller. An adapter that owns leases MUST implement the
+  host audit drainer: it queues expiry/lost transitions and the wire drains them after the
+  adapter lock is released. The drain peeks first and acknowledges an event only after its
+  audit row is durable, so a ledger failure retains the failed and later events (they are
+  retried after recovery); the structured failure goes to the host logger. The host also
+  runs a bounded 30-second sweep and every command/heartbeat drains, so a naturally
+  expired lease is audited without waiting for a later command.
+- Audit and the terminal `unknown_outcome` journal write run on a detached bounded
+  context (`context.WithoutCancel` + 5 s). A sidecar disconnecting or the wire deadline
+  expiring cannot suppress the row; only a real store failure fails closed. The terminal
+  row is written before a command/control result is released, and an audit write failure
+  withholds the result as a non-retryable `adapter_unavailable` (no success and no evidence
+  is returned). An `unknown_outcome` is journalled before the result is released and
+  before its command row; if the journal or its audit row cannot be written, the result is
+  refused the same way. Journal reads/reconciliation/purge return an error instead of data
+  when their audit row fails, and a failed journal attempt is audited with
+  `not_found`/`policy_denied`/`invalid_request`/`adapter_unavailable`; the failure is never
+  silently swallowed.
 - Cross-account audit is a query on the same ledger: "which Bot/account/session used which
   profile" is answered by the tenant-scoped, keyset-paginated audit read
   (`QueryAuditEvents`/`ListAuthEvents`), which returns identity, refs, outcome and hashes

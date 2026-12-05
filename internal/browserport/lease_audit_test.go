@@ -78,7 +78,7 @@ func TestMockDrainsLeaseEvents(t *testing.T) {
 	if opened.Outcome != OutcomeOK {
 		t.Fatalf("open = %+v", opened)
 	}
-	if events := mock.DrainLeaseEvents(); len(events) != 0 {
+	if events := mock.PeekLeaseEvents(); len(events) != 0 {
 		t.Fatalf("open published unexpected lease events: %+v", events)
 	}
 	clock.Advance(time.Minute + time.Second)
@@ -88,11 +88,12 @@ func TestMockDrainsLeaseEvents(t *testing.T) {
 	if result := mock.Execute(t.Context(), state); result.Error == nil || result.Error.Code != CodeLeaseLost {
 		t.Fatalf("expired getState = %+v", result)
 	}
-	events := mock.DrainLeaseEvents()
+	events := mock.PeekLeaseEvents()
 	if len(events) != 1 || events[0].Reason != LeaseExpired || events[0].LeaseID != opened.LeaseID {
-		t.Fatalf("drained events = %+v", events)
+		t.Fatalf("peeked events = %+v", events)
 	}
-	if again := mock.DrainLeaseEvents(); len(again) != 0 {
-		t.Fatalf("second drain = %+v", again)
+	mock.AckLeaseEvents(1)
+	if again := mock.PeekLeaseEvents(); len(again) != 0 {
+		t.Fatalf("second peek = %+v", again)
 	}
 }
