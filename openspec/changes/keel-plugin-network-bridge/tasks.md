@@ -69,5 +69,21 @@
       另有真机端到端：`keel serve`(sqlite)+真 BU sidecar 安装/启用 → `/plugin/<id>/…` 转发、WS 101、
       disable 即 404（证据见 omni-v2 change 的 7.6）。
 - [x] 5.3 `openspec validate keel-plugin-network-bridge --strict`
-- [ ] 5.4 独立子代理复核（安全边界：路径穿越/头注入/凭据泄漏/SSRF 回环限制）；P0/P1 清零后
-      合并，再开 PR（本任务范围内先开 PR 供外部复核）。
+- [x] 5.4 安全评审复核（路径穿越/头注入/凭据泄漏/SSRF 回环限制/升级隧道/1xx 绕过）。
+      Evidence: 三轮评审的 P0/P1/P2 全部修复并留回归；本轮（1xx + 多值 Connection）见 6.1/6.2。
+
+## 6. 安全复审修复（2026-12-05，PR #37）
+
+- [x] 6.1 `internal/netbridge`：非终结 1xx（`100`/`103`）头块净化。stdlib `ReverseProxy` 自带的
+      `Got1xxResponse` 在 `ModifyResponse` **之前**就把 1xx 头块写给客户端，插件可借
+      `103` 携带 `Set-Cookie`/`Clear-Site-Data` 绕过最终响应净化。修法：`upstreamTransport`
+      包一层 `interimSanitizingTransport`，在 `RoundTrip` 里挂 `Got1xxResponse`（trace 组合把新
+      handler 排在最前），对非 101 的 1xx 就地套用与 `ModifyResponse` 相同的删除集（合法 `Link`
+      提示保留）；101 仍走 `ModifyResponse`。回归：`TestInterimResponsesAreSanitizedToo`
+      （100 与 103 两子例，断言客户端在线上收不到禁用头、`Link` 仍在）。
+- [x] 6.2 `internal/netbridge`：升级判定按**所有** `Connection` 值取并集
+      （`headerValuesContainToken`），与 stdlib `HeaderValuesContainsToken` 同口径。此前
+      `Header.Get` 只看首值，`keep-alive` + `Upgrade` 两值可让门读成普通请求而 stdlib 仍桥接
+      101（未声明 websocket 的插件因此可被建隧道）。回归：
+      `TestDuplicateConnectionValuesCannotHideAnUpgrade`（未声明 → 403）、
+      `TestDuplicateConnectionValuesStillCountAsAnUpgrade`（已声明 → 占用升级子闸，503）。

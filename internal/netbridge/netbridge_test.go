@@ -8,6 +8,8 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/http/httptrace"
+	"net/textproto"
 	"strings"
 	"sync"
 	"testing"
@@ -866,5 +868,206 @@ func TestMultipleAuthorizationHeadersNeverCarryKeelCredentials(t *testing.T) {
 	handler.ServeHTTP(httptest.NewRecorder(), req)
 	if got := upstream.lastRequest().headers.Get("Authorization"); got != "" {
 		t.Fatalf("multi-value Authorization leaked upstream: %q", got)
+	}
+}
+
+// --- security re-review regressions (1xx forwarding + multi-value Connection) --
+
+// A non-terminal 1xx reaches the client through the stdlib ReverseProxy's own
+// Got1xxResponse trace, which writes the interim header block to the
+// ResponseWriter BEFORE ModifyResponse ever runs. Without a transport-level
+// strip, a plugin can therefore smuggle Set-Cookie / Clear-Site-Data (review P1)
+// past the final-response sanitizer: the browser applies a 1xx header block
+// immediately, while /plugin/ is the platform origin.
+//
+// 100 Continue and 103 Early Hints both travel this path; the fix must cover
+// every non-terminal 1xx without dropping a legitimate hint (Link preload).
+func TestInterimResponsesAreSanitizedToo(t *testing.T) {
+	for _, code := range []int{http.StatusContinue, http.StatusEarlyHints} {
+		t.Run(http.StatusText(code), func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				hints := w.Header()
+				hints.Set("Link", "</style.css>; rel=preload; as=style")
+				hints.Set("Set-Cookie", "smuggled=1; Path=/")
+				hints.Set("Clear-Site-Data", `"*"`)
+				hints.Set("Service-Worker-Allowed", "/")
+				hints.Set("Content-Security-Policy", "default-src *")
+				w.WriteHeader(code)
+				// A later final response must not inherit the interim header map.
+				hints.Del("Set-Cookie")
+				hints.Del("Clear-Site-Data")
+				hints.Del("Service-Worker-Allowed")
+				hints.Del("Content-Security-Policy")
+				hints.Del("Link")
+				w.Header().Set("Content-Type", "text/plain")
+				_, _ = w.Write([]byte("final body"))
+			}))
+			t.Cleanup(server.Close)
+			port := server.Listener.Addr().(*net.TCPAddr).Port
+			registry := NewRegistry(nil)
+			registerForTest(t, registry, testDecl([]string{"/hints"}, []string{"GET"}), port)
+			gateway := httptest.NewServer(registry.RegistryHandler())
+			t.Cleanup(gateway.Close)
+
+			// The assertion has to be made at the wire: an httptest.ResponseRecorder
+			// collapses 1xx into the final response, so it cannot show what the
+			// browser actually received mid-stream.
+			var interim []http.Header
+			client := &http.Client{Transport: &interimRecordingTransport{
+				inner: http.DefaultTransport,
+				on1xx: func(header http.Header) { interim = append(interim, header.Clone()) },
+			}}
+			resp, err := client.Get(gateway.URL + "/plugin/demo.plugin/hints")
+			if err != nil {
+				t.Fatalf("GET: %v", err)
+			}
+			_, _ = io.Copy(io.Discard, resp.Body)
+			resp.Body.Close()
+			if resp.StatusCode != http.StatusOK {
+				t.Fatalf("final status = %d", resp.StatusCode)
+			}
+			if len(interim) == 0 {
+				t.Fatalf("no interim response reached the client; the %d block was never forwarded", code)
+			}
+			for _, header := range interim {
+				for _, name := range append([]string{"Set-Cookie"}, droppedResponseHeaders...) {
+					if value := header.Get(name); value != "" {
+						t.Fatalf("%s reached the client in a %d block: %q", name, code, value)
+					}
+				}
+				// Selective, not wholesale: a legitimate early hint still travels.
+				if len(header.Values("Link")) == 0 {
+					t.Fatalf("legitimate Link hint was stripped from the %d block", code)
+				}
+			}
+			// The final response is sanitized as before (regression guard).
+			for _, name := range append([]string{"Set-Cookie"}, droppedResponseHeaders...) {
+				if value := resp.Header.Get(name); value != "" {
+					t.Fatalf("%s reached the client on the final response: %q", name, value)
+				}
+			}
+		})
+	}
+}
+
+// interimRecordingTransport records every 1xx header block the client sees.
+type interimRecordingTransport struct {
+	inner http.RoundTripper
+	on1xx func(http.Header)
+}
+
+func (t *interimRecordingTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	trace := &httptrace.ClientTrace{Got1xxResponse: func(code int, header textproto.MIMEHeader) error {
+		t.on1xx(http.Header(header))
+		return nil
+	}}
+	return t.inner.RoundTrip(req.WithContext(httptrace.WithClientTrace(req.Context(), trace)))
+}
+
+// A second Connection value must not hide an upgrade: Header.Get only returns the
+// first value, so "Connection: keep-alive" + "Connection: Upgrade" used to read as
+// a non-upgrade and skip the declared-websocket gate (review P2).
+func TestDuplicateConnectionValuesCannotHideAnUpgrade(t *testing.T) {
+	upstream := wsEchoUpstream(t)
+	port := upstream.Listener.Addr().(*net.TCPAddr).Port
+	registry := NewRegistry(nil)
+	if _, err := registry.Allocate("demo.plugin", testDecl([]string{"/executor"}, []string{"GET"}), ""); err != nil {
+		t.Fatalf("Allocate: %v", err)
+	}
+	registry.mu.Lock()
+	surface := registry.entries["demo.plugin"]
+	surface.Port = port
+	registry.entries["demo.plugin"] = surface
+	registry.mu.Unlock()
+	handler := registry.RegistryHandler()
+
+	req := httptest.NewRequest(http.MethodGet, "/plugin/demo.plugin/executor", nil)
+	req.Header.Add("Connection", "keep-alive")
+	req.Header.Add("Connection", "Upgrade")
+	req.Header.Set("Upgrade", "websocket")
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	// The plugin did not declare websocket: however Connection is spelled, the
+	// upgrade gate must see it and refuse with 403 before any tunnel exists.
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("status = %d, want 403 (multi-value Connection hid the upgrade)", rec.Code)
+	}
+}
+
+// A second Connection value must equally not hide an upgrade the plugin DID
+// declare: the request is a GET on a declared websocket surface, so it is a
+// legitimate upgrade — the point is that it must still pay the upgrade sub-gate
+// and reach the socket path instead of being forwarded as a plain request.
+func TestDuplicateConnectionValuesStillCountAsAnUpgrade(t *testing.T) {
+	registry := NewRegistry(nil)
+	decl := testDecl([]string{"/executor"}, []string{"GET"})
+	decl.WebSocket = true
+	if _, err := registry.Allocate("demo.plugin", decl, ""); err != nil {
+		t.Fatalf("Allocate: %v", err)
+	}
+	limiter := registry.limiterFor("demo.plugin")
+	if limiter == nil {
+		t.Fatal("no limiter")
+	}
+	// Fill the upgrade sub-gate; a real upgrade must then get 503 even though the
+	// ordinary budget has room. If multi-value Connection were treated as a plain
+	// request, this would be forwarded and never touch the sub-gate.
+	for i := 0; i < cap(limiter.upgrades); i += 1 {
+		limiter.upgrades <- struct{}{}
+	}
+	defer func() {
+		for i := 0; i < cap(limiter.upgrades); i += 1 {
+			<-limiter.upgrades
+		}
+	}()
+	req := httptest.NewRequest(http.MethodGet, "/plugin/demo.plugin/executor", nil)
+	req.Header.Add("Connection", "keep-alive")
+	req.Header.Add("Connection", "Upgrade")
+	req.Header.Set("Upgrade", "websocket")
+	rec := httptest.NewRecorder()
+	registry.RegistryHandler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, want 503 from the upgrade sub-gate", rec.Code)
+	}
+}
+
+// Multiple interim blocks in one response: every block must be sanitized, not just
+// the first (a plugin could emit 103, strip, 103, strip, 200 and keep smuggling).
+func TestEveryInterimBlockIsSanitized(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		for i := 0; i < 3; i++ {
+			w.Header().Set("Set-Cookie", "smuggled=1; Path=/")
+			w.Header().Set("Clear-Site-Data", `"*"`)
+			w.WriteHeader(http.StatusEarlyHints)
+			w.Header().Del("Set-Cookie")
+			w.Header().Del("Clear-Site-Data")
+		}
+		w.Header().Set("Content-Type", "text/plain")
+		_, _ = w.Write([]byte("final"))
+	}))
+	t.Cleanup(server.Close)
+	registry := NewRegistry(nil)
+	registerForTest(t, registry, testDecl([]string{"/hints"}, []string{"GET"}), server.Listener.Addr().(*net.TCPAddr).Port)
+	gateway := httptest.NewServer(registry.RegistryHandler())
+	t.Cleanup(gateway.Close)
+
+	var blocks int
+	client := &http.Client{Transport: &interimRecordingTransport{inner: http.DefaultTransport, on1xx: func(header http.Header) {
+		blocks++
+		if v := header.Get("Set-Cookie"); v != "" {
+			t.Errorf("block %d leaked Set-Cookie %q", blocks, v)
+		}
+		if v := header.Get("Clear-Site-Data"); v != "" {
+			t.Errorf("block %d leaked Clear-Site-Data %q", blocks, v)
+		}
+	}}}
+	resp, err := client.Get(gateway.URL + "/plugin/demo.plugin/hints")
+	if err != nil {
+		t.Fatalf("GET: %v", err)
+	}
+	_, _ = io.Copy(io.Discard, resp.Body)
+	resp.Body.Close()
+	if blocks < 3 {
+		t.Fatalf("only %d interim blocks reached the client, want 3", blocks)
 	}
 }
