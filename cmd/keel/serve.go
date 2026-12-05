@@ -2770,6 +2770,40 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 		hostEnv[plugincontext.EnvCallbackURL] = callback.URL()
 		hostEnv[plugincontext.EnvServiceSecret] = callback.Secret()
 	}
+	// BrowserPort's two host-generated values must exist before manager.Boot:
+	// Boot activates sidecars, and the loader reads HostEnv at activation. Only
+	// the envelope audience waits for the manifests Boot discovers; the secret
+	// does not depend on the audience, so generating it here closes the 1.3
+	// ordering gap without restarting an already-running sidecar. The values are
+	// injected only into a manifest that declares both names (the loader also
+	// fails a partial declaration), and the secret is never logged or persisted.
+	//
+	// A caller without a bound listener (tests) keeps the default address; the
+	// serving path always passes the listener it bound before this constructor.
+	browserPortListenAddr := opts.Addr
+	if strings.TrimSpace(browserPortListenAddr) == "" {
+		browserPortListenAddr = defaultServeAddr
+	}
+	browserPortURLValue, browserPortURLErr := browserPortURL(browserPortListenAddr)
+	browserPortSecret, err := plugincontext.NewServiceSecret()
+	if err != nil {
+		return nil, err
+	}
+	if browserPortURLErr != nil {
+		// A listener bound to a non-loopback address cannot serve the
+		// loopback-only wire. Do not hand a sidecar a URL that always fails; the
+		// error becomes fatal below only when a manifest actually configures the
+		// port, so an unrelated deployment is unaffected.
+		log.Warn("browser port wire URL unavailable; its environment is not injected", "err", browserPortURLErr)
+	} else {
+		hostEnv[browserPortEnvURL] = browserPortURLValue
+		hostEnv[browserPortEnvSecret] = browserPortSecret
+	}
+	// The audience is derived after Boot from the discovered manifests, but the
+	// values above are already in HostEnv. The consumer starts permissive for
+	// Boot (two declaring sidecars make startup fail) and is frozen to the one
+	// audience plugin afterwards, so a later install cannot acquire the secret.
+	browserPortConsumer := &browserPortEnvConsumer{}
 	// Ownership is registered before any later constructor can fail: the
 	// BrowserPort and project-root wiring below may return an error, and the
 	// loopback callback listener must not leak on those paths.
@@ -2940,7 +2974,16 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 				Logger:         log,
 				TrustedContext: trustedOptions(trusted),
 				HostEnv:        hostEnv,
-				DataRoots:      sidecarRoots,
+				// The BrowserPort URL and per-process secret are a pair: a
+				// manifest listing one without the other fails activation
+				// instead of starting with half a configuration.
+				HostEnvGroups: []harnessext.HostEnvGroup{{
+					Names: []string{browserPortEnvURL, browserPortEnvSecret},
+				}},
+				// Only the boot-derived audience plugin may hold the secret
+				// after Boot; during Boot the unique-match check is the gate.
+				HostEnvGroupConsumer: browserPortConsumer.Allows,
+				DataRoots:            sidecarRoots,
 				// The platform-owned HTTP surface: a sidecar that declares
 				// provides.network_bridge gets a loopback port and the public
 				// base of this deployment, injected in its environment. Empty
@@ -3010,22 +3053,39 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 	// The sidecar manifest is the signing authority for the BrowserPort
 	// envelope audience. Derive it from the one sidecar that declares both env
 	// names; no match leaves the route off. Ambiguity is a boot error instead of
-	// a silent runtime 401.
+	// a silent runtime 401. The secret was generated before Boot and already
+	// injected into that manifest's environment, so the handler must use the
+	// same value: a fresh secret here would be a guaranteed 401.
 	audience, browserPortConfigured, err := browserPortAudienceFromManifests(manager.Manifests())
 	if err != nil {
 		return nil, err
 	}
+	if browserPortConfigured {
+		browserPortConsumer.decide(audience.PluginID)
+	} else {
+		// The route is unarmed; a manifest installed later must not receive the
+		// secret without a restart that re-derives the audience.
+		browserPortConsumer.decide("")
+	}
 	var browserPort *browserPortWiring
 	if browserPortConfigured {
+		if browserPortURLErr != nil {
+			return nil, browserPortURLErr
+		}
 		if trusted == nil {
 			return nil, fmt.Errorf(
 				"browser port: a sidecar declares %s and %s but trusted context is unarmed",
 				browserPortEnvURL, browserPortEnvSecret)
 		}
-		browserPort, err = newBrowserPortWiringForServe(opts.BrowserPortMock, trusted.Verifier, audience)
+		browserPort, err = newBrowserPortWiringWithSecret(trusted.Verifier, browserPortAdapter(opts.BrowserPortMock), audience, browserPortSecret)
 		if err != nil {
 			return nil, fmt.Errorf("browser port wire: %w", err)
 		}
+		log.Info("browser port armed",
+			"url", browserPortURLValue,
+			"plugin", audience.PluginID,
+			"tool", audience.Tool,
+			"mock", opts.BrowserPortMock)
 	}
 	surface := &pluginSurface{manager: manager, toolIndex: toolIndex, runtime: plugins, callback: callback,
 		projectRoot: projectRoots, browserPort: browserPort, networkBridge: networkBridgeRegistry}

@@ -109,6 +109,18 @@ type SidecarOptions struct {
 	// declares the same *name* in entry.env. Values always come from the host;
 	// a manifest can ask for a name but never supply a value.
 	HostEnv map[string]string
+	// HostEnvGroups names host-generated values that are only meaningful
+	// together. A manifest that declares some, but not all, names of a group
+	// fails activation: half a configuration would otherwise start with a
+	// missing value and fail later, opaquely. Declaring none or all names is
+	// accepted. Names are matched against HostEnv.
+	HostEnvGroups []HostEnvGroup
+	// HostEnvGroupConsumer, when set, decides whether a manifest that declares
+	// a host-env group in full may receive it. A refusal fails activation
+	// instead of starting a process without the values it asked for. It lets a
+	// host restrict a process-lifetime credential to the one component it was
+	// derived for; nil accepts every fully declaring manifest.
+	HostEnvGroupConsumer func(*pluginpkg.Manifest) bool
 	// DataRoots resolves the one data-root path/marker a sidecar may receive.
 	// Nil means the project exposes no product file root. A backend without a
 	// local path fails this plugin closed (typed), because a process cannot be
@@ -136,6 +148,14 @@ type SidecarOptions struct {
 type NetworkBridgeRegistry interface {
 	Allocate(pluginID string, decl *pluginpkg.NetworkBridgeDecl, publicBaseURL string) (netbridge.Surface, error)
 	Release(pluginID string, seq uint64)
+}
+
+// HostEnvGroup is a set of host-generated environment names that a manifest
+// must request together. The loader treats a partial declaration as an
+// activation error, so a sidecar never starts with half of a credential pair.
+type HostEnvGroup struct {
+	// Names are the environment variable names in the group.
+	Names []string
 }
 
 // SidecarDataRootProvider is the project-root seam the sidecar loader consults
@@ -262,6 +282,13 @@ func (l *SidecarLoader) Load(ctx context.Context, pkg pluginpkg.Package, manifes
 	}
 	if manifest.Kind != pluginpkg.KindSidecar && manifest.Kind != pluginpkg.KindWebview {
 		return nil, fmt.Errorf("harnessext: sidecar loader does not load kind %s", manifest.Kind)
+	}
+	// A manifest that asks for half of a host-generated pair is refused before a
+	// process exists. The error names the missing variable, so the failed
+	// activation explains the configuration mistake instead of leaving a
+	// sidecar to discover it at runtime.
+	if err := l.checkHostEnvGroups(manifest); err != nil {
+		return nil, err
 	}
 	command, args, err := l.resolveCommand(pkg, manifest)
 	if err != nil {
@@ -854,6 +881,49 @@ func (l *SidecarLoader) resolveCommand(pkg pluginpkg.Package, manifest *pluginpk
 	return head, argv[1:], nil
 }
 
+// checkHostEnvGroups refuses a manifest that lists only part of a declared
+// host-generated pair. A group is all-or-nothing per manifest: none means the
+// sidecar does not use the capability, all means every value is injected.
+func (l *SidecarLoader) checkHostEnvGroups(manifest *pluginpkg.Manifest) error {
+	if manifest == nil || len(l.opts.HostEnvGroups) == 0 {
+		return nil
+	}
+	declared := make(map[string]bool, len(manifest.Entry.Env))
+	for _, name := range manifest.Entry.Env {
+		declared[name] = true
+	}
+	for _, group := range l.opts.HostEnvGroups {
+		present := make([]string, 0, len(group.Names))
+		missing := make([]string, 0, len(group.Names))
+		seen := make(map[string]bool, len(group.Names))
+		for _, name := range group.Names {
+			if name == "" || seen[name] {
+				continue
+			}
+			seen[name] = true
+			if declared[name] {
+				present = append(present, name)
+			} else {
+				missing = append(missing, name)
+			}
+		}
+		if len(present) == 0 {
+			continue
+		}
+		if len(missing) > 0 {
+			return NewPluginError("assemble", manifest.ID, ErrPluginInvalid,
+				"entry.env declares %s without %s; host-generated values in this group are injected together",
+				strings.Join(present, ", "), strings.Join(missing, ", "))
+		}
+		if l.opts.HostEnvGroupConsumer != nil && !l.opts.HostEnvGroupConsumer(manifest) {
+			return NewPluginError("assemble", manifest.ID, ErrPluginInvalid,
+				"entry.env declares the host-generated group %s, but this process is not its consumer",
+				strings.Join(present, ", "))
+		}
+	}
+	return nil
+}
+
 // environment is the sidecar's complete environment: the host's safe defaults
 // plus exactly the variable *names* the manifest declared (values always come
 // from the host, never from the manifest), plus the host's own identity
@@ -954,9 +1024,34 @@ func (l *SidecarLoader) environment(pkg pluginpkg.Package, manifest *pluginpkg.M
 	}
 	sort.Strings(names)
 	for _, name := range names {
+		// A group name belongs to the one component its values were derived for.
+		// Load already refuses a non-consumer that declares the group in full;
+		// this keeps a direct environment() call from injecting it.
+		if !l.hostEnvGroupAllows(name, manifest) {
+			continue
+		}
 		env = append(env, name+"="+hostEnv[name])
 	}
 	return env
+}
+
+// hostEnvGroupAllows reports whether hostEnv name may reach manifest. Names
+// outside every declared group are always allowed (the callback URL/secret are
+// per-deployment, not per-consumer); a group name requires the configured
+// consumer predicate to accept the manifest.
+func (l *SidecarLoader) hostEnvGroupAllows(name string, manifest *pluginpkg.Manifest) bool {
+	if l.opts.HostEnvGroupConsumer == nil {
+		return true
+	}
+	for _, group := range l.opts.HostEnvGroups {
+		for _, groupName := range group.Names {
+			if groupName != name {
+				continue
+			}
+			return l.opts.HostEnvGroupConsumer(manifest)
+		}
+	}
+	return true
 }
 
 // withoutEnvNames drops NAME=value entries for the given names from an
