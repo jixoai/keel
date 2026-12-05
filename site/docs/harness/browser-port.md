@@ -101,7 +101,7 @@ Command arguments are a closed matrix; a field outside the command's row is
 | `press` | `key`, optional `selector`, `timeoutMs` |
 | `scroll` | `dx`/`dy`, `timeoutMs` |
 | `waitFor` | at least one of `selector`/`text`/`url`, `timeoutMs` |
-| `upload` | `selector` (or `ref`) and a Keel file ref `fileRef`; no arbitrary host path |
+| `upload` | `selector` and a Keel file ref `fileRef`; no arbitrary host path |
 | `download` | `selector` or `ref`, `timeoutMs` |
 | `screenshot` | optional `fullPage`, `timeoutMs` |
 | `getState`, `resume`, `release`, `close` | `timeoutMs` |
@@ -208,8 +208,9 @@ Every result carries exactly one outcome from a closed set
 | `unknown_outcome` | The adapter cannot prove whether a side effect happened. Terminal for automation. | **Never** automatically; reconcile via `getState`, the journal or a human. |
 | `failed` | An ordinary typed failure. | Per `error.code`; side-effecting commands are never auto-retried. |
 
-`profile_busy` and `adapter_unavailable` may carry `retryAfterMs` (0–60000 ms); no other
-error carries a retry hint. Read-only commands (`read`, `snapshot`, `getState`,
+`profile_busy` and `adapter_unavailable` may carry `retryAfterMs`; the host lease
+registry returns the busy holder's remaining TTL clamped to 1–30000 ms. No other error
+carries a retry hint. Read-only commands (`read`, `snapshot`, `getState`,
 `screenshot`) are safe to retry within the deadline. `click`, `fill`, `press`, `upload`,
 `download`, a navigating `open` and a side-effecting `waitFor` are not.
 
@@ -288,7 +289,7 @@ There is no parallel browser-port log table: every operation writes to the exist
 
 | Kind | Rows |
 | --- | --- |
-| `browser_port.command` | One terminal row per command/control call, including `resume`, `release`, `close` and `heartbeat`. |
+| `browser_port.command` | One terminal row per command/control call, including `resume`, `release` and `close`. |
 | `browser_port.lease` | Acquire, heartbeat, release, close, expiry and lost transitions. |
 | `browser_port.journal` | Record, caller/operator read, list, reconcile and purge, including failed attempts. |
 

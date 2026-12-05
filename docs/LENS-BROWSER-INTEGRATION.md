@@ -53,6 +53,7 @@ BrowserPort 只把两个宿主生成变量注入**一个** sidecar：该清单�
 ```yaml
 id: lens.browser
 version: 0.1.0
+description: Lens browser sidecar over BrowserPort.
 kind: sidecar
 provides:
   tools: [browser_call]
@@ -98,7 +99,8 @@ Content-Type: application/json
 - 路由只接受 loopback（`Host` 头与传输对端都是）；请求体 ≤1 MiB；`deadlineMs` 1–300 秒，
   默认 30 秒。`args.timeoutMs > 0` 且大于 `deadlineMs` 时会被夹到 `deadlineMs`。
 - `requestId` 最长 128 字节，是审计/journal 关联键；`accountRef`/`profileRef` 最长 256
-  字节；`leaseId` 最长 256 字节。除 `open` 外必须带 `leaseId`；`open` 不得带。
+  字节；`leaseId` 在 wire 结构上最长 256 字节，但租约注册表只接受 ≤128 字节的 id，更长或为
+  空时返回 `lease_lost`。除 `open` 外必须带 `leaseId`；`open` 不得带。
 - 命令参数是封闭矩阵，命令不允许的字段会得到 `invalid_request`，不是被忽略。
 - `requestId` 的随租约幂等缓存尚未实现；有副作用的重复请求仍是一条新命令，不要依赖它去重。
 
@@ -174,8 +176,9 @@ adapter 本地，按租约存活；v1 没有 wire 读路由，租约结束后 re
 | `unknown_outcome` | 记录 `journalId`（若有）；`getState`/journal/人工对账。 | **绝不** |
 | `failed` | 按 `error.code` 分支；`unsupported` 表示契约不支持（如 CA/USB）。 | 按码 |
 
-`profile_busy`/`adapter_unavailable` 可能带 `retryAfterMs`（0–60000 ms）；其他错误没有
-重试提示。只读命令是 `read`、`snapshot`、`getState`、`screenshot`。
+`profile_busy`/`adapter_unavailable` 可能带 `retryAfterMs`；宿主租约注册表返回持有者剩余
+TTL，并夹在 1–30000 毫秒之间；其他错误没有重试提示。只读命令是
+`read`、`snapshot`、`getState`、`screenshot`。
 
 ## 7. Issue #4 处置
 

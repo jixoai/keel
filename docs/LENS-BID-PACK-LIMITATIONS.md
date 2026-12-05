@@ -61,8 +61,8 @@ adapter 为后续工作，当前生产 fail-closed」。
   `failed`。调用方必须处理全部类型，不能把非 `ok` 一律当普通失败。
 - `timeout` 带 `phase`（`connect`/`dispatch`/`observe`/`human`/`download`）与 `attempted`；
   `attempted=true` 不得自动重试。
-- `profile_busy`/`adapter_unavailable` 可能带 `retryAfterMs`（0–60000 ms）；其他错误没有
-  重试提示。
+- `profile_busy`/`adapter_unavailable` 可能带 `retryAfterMs`；宿主租约注册表返回持有者剩余
+  TTL，并夹在 1–30000 毫秒之间；其他错误没有重试提示。
 - 只读命令（`read`、`snapshot`、`getState`、`screenshot`）可在 deadline 内重试；其他命令
   不保证幂等。
 

@@ -80,7 +80,7 @@ Content-Type: application/json
 | `press` | `key`、可选 `selector`、`timeoutMs` |
 | `scroll` | `dx`/`dy`、`timeoutMs` |
 | `waitFor` | `selector`/`text`/`url` 至少一个、`timeoutMs` |
-| `upload` | `selector`（或 `ref`）与 Keel 文件引用 `fileRef`；不接受任意宿主路径 |
+| `upload` | `selector` 与 Keel 文件引用 `fileRef`；不接受任意宿主路径 |
 | `download` | `selector` 或 `ref`、`timeoutMs` |
 | `screenshot` | 可选 `fullPage`、`timeoutMs` |
 | `getState`、`resume`、`release`、`close` | `timeoutMs` |
@@ -152,7 +152,8 @@ audience 在启动时从**唯一**一个在 `entry.env` 中同时声明 `KEEL_BR
 | `unknown_outcome` | adapter 无法证明副作用是否发生。对自动化是终态。 | **绝不**自动重试；用 `getState`、journal 或人类对账。 |
 | `failed` | 普通类型化失败。 | 按 `error.code`；有副作用的命令绝不自动重试。 |
 
-`profile_busy` 与 `adapter_unavailable` 可以携带 `retryAfterMs`（0–60000 ms）；其他错误不带重试提示。只读命令（`read`、`snapshot`、`getState`、`screenshot`）可在 deadline 内安全重试。`click`、`fill`、`press`、`upload`、`download`、导航型 `open` 与有副作用的 `waitFor` 不行。
+`profile_busy` 与 `adapter_unavailable` 可以携带 `retryAfterMs`；宿主租约注册表返回持有者
+剩余 TTL，并夹在 1–30000 毫秒之间。其他错误不带重试提示。只读命令（`read`、`snapshot`、`getState`、`screenshot`）可在 deadline 内安全重试。`click`、`fill`、`press`、`upload`、`download`、导航型 `open` 与有副作用的 `waitFor` 不行。
 
 人机协同从不捕获凭据：人类在可见浏览器窗口里输入，Keel 不接收。无法显示窗口的 headless adapter 必须返回 `unsupported`，而不是 `needs_human`。CAPTCHA 求解是人的动作，不是 adapter 功能。
 
@@ -202,7 +203,7 @@ audience 在启动时从**唯一**一个在 `entry.env` 中同时声明 `KEEL_BR
 
 | Kind | 行 |
 | --- | --- |
-| `browser_port.command` | 每个命令/控制调用一行终态行，包括 `resume`、`release`、`close` 与 `heartbeat`。 |
+| `browser_port.command` | 每个命令/控制调用一行终态行，包括 `resume`、`release` 与 `close`。 |
 | `browser_port.lease` | acquire、heartbeat、release、close、expiry 与 lost 状态迁移。 |
 | `browser_port.journal` | record、caller/operator read、list、reconcile、purge，包括失败尝试。 |
 
