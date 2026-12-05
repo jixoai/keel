@@ -259,11 +259,24 @@ enforced by this contract.
   CSRF tokens and other credential-shaped fields are removed from HTML/text evidence and
   from logs. A redaction failure fails the command rather than returning the secret.
 - The durable journal is the `browser_port_journal` table (PostgreSQL and SQLite):
-  tenant, `journalId`, `requestId`, caller kind/id, Bot/account/session/tool-call id,
-  `accountRef`, `profileRef`, `leaseId`, command, outcome, timeout phase, evidence hashes,
-  created/reconciled timestamps and the reconciliation result. It stores no page body,
-  form value, blob ref or credential. Only `unknown_outcome` rows and their reconciliation
-  are written; rows are purged after 30 days by default (configurable 7–90).
+  tenant, host-assigned `journalId` (`bpj_...`), `requestId`, caller kind/id,
+  Bot/account/session/tool-call id, `accountRef`, `profileRef`, `leaseId`, command,
+  outcome, timeout phase, attempted flag, the five evidence SHA-256 digests,
+  created/purge/reconciled timestamps and the reconciliation result. It stores no page
+  body, form value, blob ref, cookie or credential; there is no column for them. Only
+  `unknown_outcome` rows are inserted (a database CHECK repeats the rule), and a later
+  reconciliation updates the same row; it never inserts a second command row. The host
+  stamps `purge_at = created_at + retention` (30 days by default, bounded 7–90 in
+  `internal/browserport`); purge deletes by `(tenant_id, purge_at)` with identical SQL on
+  both dialects. The business layer talks to a `JournalStore`; `internal/browserport`
+  owns the rules, `internal/browserport/storeadapter` is the only binding to
+  `internal/store`, and no SQL is built outside the store adapter.
+- Journal reads are host surfaces, not a model tool. A trusted caller reads by
+  `journalId` only when its verified tenant/Bot/account/session/tool-call binding matches
+  every stored identity field; an operator reads by tenant + `journalId` or a tenant time
+  range. The journal HTTP routes remain open (the 1.3 edge route currently covers
+  `POST /v1/browser-port/v1/commands`); task 3.3 delivers the store and service those
+  routes will call, and task 3.5 owns command audit.
 - Host audit records one row per command/control operation with tenant, Bot, account,
   session, tool-call id, plugin/adapter, `accountRef`, `profileRef`, command, outcome,
   duration, `journalId` and evidence hashes. It never stores the page body, form values,

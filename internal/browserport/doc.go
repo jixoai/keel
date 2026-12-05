@@ -22,7 +22,10 @@
 //   - evidence with URL, title, capture time, bounded HTML/text, flat screenshot
 //     and download fields, and SHA-256 hashes; credential-shaped values are
 //     redacted, and a redaction failure fails the command instead of returning
-//     the secret.
+//     the secret;
+//   - a host-side unknown-outcome journal (journal.go) that stores only
+//     unknown_outcome/reconciliation rows with evidence hashes and trusted
+//     caller/operator reads. It is not a model-facing tool.
 //
 // Keel ships the in-process mock adapter (Mock) as the conformance reference.
 // The BU adapter is a follow-up: it must implement the same Port and pass the

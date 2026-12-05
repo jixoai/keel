@@ -123,6 +123,9 @@ var rlsTenantTables = []string{
 	"plugin_action_tasks",
 	// Commands (keel-plugin-commands): the requestId ledger is tenant-scoped.
 	"command_invocations",
+	// BrowserPort unknown-outcome journal (keel-browser-port). A journal row is
+	// tenant data; the caller/operator read paths still filter tenant_id.
+	"browser_port_journal",
 }
 
 // ApplyRLS applies the RLS migration. It is safe to run on every boot, on a

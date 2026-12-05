@@ -139,17 +139,36 @@ an ordinary failure. A timeout MUST identify the phase (`connect`, `dispatch`, `
 `human`, `download`) and whether the side effect was attempted. `waitFor` and any unmet
 wait condition report `observe`. Cancellation MUST be idempotent. A side-effecting command
 whose effect cannot be proven MUST return `unknown_outcome`; the host MUST NOT
-automatically retry it and MUST write a durable journal row with a `journalId`, request
-identity, command, phase, lease and evidence hashes. Only `unknown_outcome` and its later
-reconciliation carry a `journalId`; no other result does. A journal row stores hashes,
-never bytes or blob refs, and is purged after 30 days by default (configurable 7–90). The
-journal MUST be readable by the same trusted caller and by operators, and MUST NOT contain
-page bodies, form values or credentials. `profile_busy` and
-`adapter_unavailable` MAY carry `retryAfterMs`; no other error may.
+automatically retry it and MUST write a durable journal row with a host-assigned
+`journalId`, request identity, tenant/Bot/account/session/tool-call binding, command,
+outcome, timeout phase, attempted flag, lease, evidence SHA-256 hashes and
+created/purge/reconciled timestamps. Only `unknown_outcome` and its later reconciliation
+carry a `journalId`; no other result does. An ordinary `ok`, `failed`, `timeout` or
+`cancelled` result MUST NOT create a journal row. A reconciliation updates the same
+unknown-outcome row; it never inserts a second command row. A journal row stores hashes,
+never bytes, blob refs, page bodies, form values, cookies or credentials. It is purged
+after 30 days by default (configurable 7–90); purge is tenant- and time-scoped and the
+same on PostgreSQL and SQLite. The journal MUST be readable by the same trusted caller
+only when the verified tenant/Bot/account/session/tool-call binding matches, and by
+operators within the tenant (by `journalId` or a time range); it MUST NOT be a
+model-facing tool. `profile_busy` and `adapter_unavailable` MAY carry `retryAfterMs`; no
+other error may.
 
 #### Scenario: timed-out submit
 - **WHEN** a click/submit times out after the action may have been dispatched
 - **THEN** the result is `unknown_outcome` (or `timeout` with `attempted: true`), the outcome is journalled, and the host does not retry
+
+#### Scenario: ordinary result is not journalled
+- **WHEN** a command returns `ok`, `failed`, `timeout` or `cancelled`
+- **THEN** no journal row is written and the result carries no `journalId`
+
+#### Scenario: caller reads only its own journal entry
+- **WHEN** a trusted caller reads a `journalId` whose stored Bot/account/session/tool-call binding differs from its verified invocation
+- **THEN** the read reports not found and returns no journal content
+
+#### Scenario: journal retention
+- **WHEN** a journal entry's purge time is reached
+- **THEN** a tenant-scoped purge deletes that entry and leaves entries whose purge time has not been reached
 
 #### Scenario: cancel twice
 - **WHEN** a caller cancels the same command twice
