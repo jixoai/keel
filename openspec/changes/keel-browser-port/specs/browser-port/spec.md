@@ -42,7 +42,11 @@ unknown versions and unknown arguments MUST be refused without a browser action.
 MUST derive the envelope audience from the one sidecar manifest that declares both
 `KEEL_BROWSER_PORT_URL` and `KEEL_BROWSER_PORT_SECRET` and exactly one `trusted_context`
 tool; no matching declaration leaves the route unarmed, and an ambiguous declaration MUST
-fail startup rather than produce a silent 401. The in-process mock MUST NOT be the
+fail startup rather than produce a silent 401. Both values MUST be available when the
+declaring sidecar is activated, so its first process starts with the same secret the wire
+uses; a manifest that declares only one name MUST fail activation with the missing name
+visible, and a manifest that declares neither MUST receive neither value and leave the
+route unarmed. The in-process mock MUST NOT be the
 production default: without a real adapter the route MUST fail closed with
 `adapter_unavailable`; an explicit development/test switch MAY bind the mock.
 
@@ -54,6 +58,14 @@ production default: without a real adapter the route MUST fail closed with
 - **WHEN** the host boots with one sidecar declaring both browser-port env names and one trusted-context tool
 - **THEN** the wire audience is that manifest's id and local tool, matching what the sidecar loader signs
 - **AND** two declaring sidecars or an undeclared trusted tool fail startup
+
+#### Scenario: the declaring sidecar receives the wire address and secret
+- **WHEN** the one sidecar declares both browser-port env names and is activated
+- **THEN** it receives the loopback wire URL and the per-process secret the handler verifies, and no other sidecar receives either value
+
+#### Scenario: partial browser-port declaration
+- **WHEN** a sidecar manifest declares only one of `KEEL_BROWSER_PORT_URL` or `KEEL_BROWSER_PORT_SECRET`
+- **THEN** its activation fails visibly with the missing name, it receives neither value, and the route stays unarmed
 
 #### Scenario: no mock in production
 - **WHEN** no real adapter is configured and the development mock switch is off

@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/jixoai/keel/internal/browserport"
 	"github.com/jixoai/keel/internal/plugincontext"
@@ -47,19 +49,91 @@ type browserPortWiring struct {
 	secret  string
 }
 
+// browserPortEnvConsumer fixes the one sidecar that may receive the BrowserPort
+// URL/secret once the boot has derived the audience. Before the decision (while
+// Boot activates sidecars) every declaring manifest is allowed; a successful
+// boot then has at most one such manifest because two declaring sidecars abort
+// startup. Afterwards only the audience plugin is allowed (none when the route
+// is unarmed), so a plugin installed later cannot acquire the secret without a
+// restart that re-derives the route.
+type browserPortEnvConsumer struct {
+	mu       sync.Mutex
+	decided  bool
+	pluginID string
+}
+
+// Allows implements harnessext's host-env group consumer predicate.
+func (c *browserPortEnvConsumer) Allows(manifest *pluginpkg.Manifest) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.decided {
+		return true
+	}
+	return manifest != nil && manifest.ID == c.pluginID
+}
+
+// decide freezes the consumer to pluginID ("" denies every later declaration).
+func (c *browserPortEnvConsumer) decide(pluginID string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.decided = true
+	c.pluginID = pluginID
+}
+
+// browserPortURL turns the bound API listener address into the loopback wire
+// URL handed to the sidecar. The wire refuses non-loopback Host headers and
+// peers, so a listener that is not reachable over loopback cannot serve the
+// port; that is a boot error when the port is configured rather than an
+// environment value that always fails.
+func browserPortURL(listenAddr string) (string, error) {
+	addr := strings.TrimSpace(listenAddr)
+	if addr == "" {
+		return "", errors.New("browser port: the API listener address is not available")
+	}
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return "", fmt.Errorf("browser port: listener address %q: %w", addr, err)
+	}
+	ip := net.ParseIP(strings.Trim(host, "[]"))
+	switch {
+	case strings.TrimSpace(host) == "" || (ip != nil && ip.IsUnspecified()):
+		// A wildcard bind still accepts loopback; hand the sidecar the
+		// loopback spelling the wire requires.
+		host = "127.0.0.1"
+	case ip != nil && ip.IsLoopback():
+		// Keep the bound loopback address (127.0.0.1 or ::1).
+	case ip == nil && strings.EqualFold(host, "localhost"):
+		host = "127.0.0.1"
+	default:
+		return "", fmt.Errorf("browser port: the API listener %s is not reachable over loopback", addr)
+	}
+	return "http://" + net.JoinHostPort(host, port) + browserPortPath, nil
+}
+
 // newBrowserPortWiring builds the v1 handler over port for the one trusted
 // sidecar audience derived from its manifest. A nil verifier or port fails here
 // instead of degrading to an anonymous, unsalted or foreign-audience surface.
 func newBrowserPortWiring(verifier *plugincontext.Verifier, port browserport.Port, audience plugincontext.Audience) (*browserPortWiring, error) {
+	secret, err := plugincontext.NewServiceSecret()
+	if err != nil {
+		return nil, err
+	}
+	return newBrowserPortWiringWithSecret(verifier, port, audience, secret)
+}
+
+// newBrowserPortWiringWithSecret builds the handler over a secret the caller
+// already injected into the declaring sidecar's environment. The handler and
+// the environment must carry the same value; generating another one here would
+// leave the sidecar with a stale secret and turn every call into a 401.
+func newBrowserPortWiringWithSecret(verifier *plugincontext.Verifier, port browserport.Port, audience plugincontext.Audience, secret string) (*browserPortWiring, error) {
 	if verifier == nil {
 		return nil, errors.New("browser port: an envelope verifier is required")
 	}
 	if err := audience.Validate(); err != nil {
 		return nil, fmt.Errorf("browser port: audience: %w", err)
 	}
-	secret, err := plugincontext.NewServiceSecret()
-	if err != nil {
-		return nil, err
+	if strings.TrimSpace(secret) == "" {
+		return nil, errors.New("browser port: a service secret is required")
 	}
 	wire, err := browserport.NewWire(browserport.WireOptions{
 		Port:     port,
@@ -73,16 +147,23 @@ func newBrowserPortWiring(verifier *plugincontext.Verifier, port browserport.Por
 	return &browserPortWiring{handler: wire, secret: secret}, nil
 }
 
-// newBrowserPortWiringForServe selects the adapter for one configured sidecar
-// audience. Production binds the fail-closed port: no command can produce a
-// fake success until a real adapter replaces it at assembly time. The
-// in-process mock is an explicit development/test opt-in
+// browserPortAdapter selects the v1 adapter. Production binds the fail-closed
+// port: no command can produce a fake success until a real adapter replaces it
+// at assembly time. The in-process mock is an explicit development/test opt-in
 // (KEEL_BROWSER_PORT_MOCK), never the production default.
-func newBrowserPortWiringForServe(mock bool, verifier *plugincontext.Verifier, audience plugincontext.Audience) (*browserPortWiring, error) {
+func browserPortAdapter(mock bool) browserport.Port {
 	if mock {
-		return newBrowserPortWiring(verifier, browserport.NewMock(browserport.DefaultMockConfig()), audience)
+		return browserport.NewMock(browserport.DefaultMockConfig())
 	}
-	return newBrowserPortWiring(verifier, browserPortUnavailable{}, audience)
+	return browserPortUnavailable{}
+}
+
+// newBrowserPortWiringForServe selects the adapter for one configured sidecar
+// audience and generates a fresh secret (tests and standalone callers). The
+// serving path uses newBrowserPortWiringWithSecret so the injected environment
+// and the handler share one value.
+func newBrowserPortWiringForServe(mock bool, verifier *plugincontext.Verifier, audience plugincontext.Audience) (*browserPortWiring, error) {
+	return newBrowserPortWiring(verifier, browserPortAdapter(mock), audience)
 }
 
 // browserPortUnavailable is the production default until a real adapter is

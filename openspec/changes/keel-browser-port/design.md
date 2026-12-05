@@ -43,11 +43,16 @@ into a silent 401. No matching sidecar leaves the route unarmed; two matching si
 matching sidecar without exactly one trusted tool is a startup error. The handler is built
 with the sidecar verifier (same signing key and nonce registry, so an envelope is
 single-use across the callback and the wire) and a per-process secret generated from the
-host RNG at boot. The secret is held in memory, never persisted or logged, and task 1.6
-hands it to that sidecar. The edge and the handler both require a loopback `Host` and peer,
-so a DNS-rebinding page or a proxied connection is refused before the secret is read. A
-token signed for another plugin or tool is a foreign token and is refused. An unarmed host
-leaves the path on `machinePrincipal`/session (fail closed), never an anonymous route.
+host RNG. Because the sidecar loader reads `HostEnv` at activation, the loopback wire URL
+and secret are generated before `manager.Boot`; only the audience waits for the discovered
+manifests, and the handler is then built with that same secret. This is why task 1.6 needs
+no sidecar restart. The secret is held in memory, never persisted or logged, and is
+injected only into a manifest that declares both names; a manifest that declares only one
+fails activation with the missing name in its diagnostics, and a manifest that declares
+neither receives neither value. The edge and the handler both require a loopback `Host` and
+peer, so a DNS-rebinding page or a proxied connection is refused before the secret is read.
+A token signed for another plugin or tool is a foreign token and is refused. An unarmed
+host leaves the path on `machinePrincipal`/session (fail closed), never an anonymous route.
 
 The in-process mock is development/conformance-only: an explicit
 `KEEL_BROWSER_PORT_MOCK` switch selects it. Production binds a fail-closed port that answers

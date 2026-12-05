@@ -53,10 +53,23 @@
 - [x] 1.5 Do not add a model-facing `browser` tool in v1. A future model surface requires a
       separate change with a closed schema and a default-profile binding, not an argument
       sanitizer.
-- [ ] 1.6 Inject `KEEL_BROWSER_PORT_URL`/`KEEL_BROWSER_PORT_SECRET` only into a sidecar
+- [x] 1.6 Inject `KEEL_BROWSER_PORT_URL`/`KEEL_BROWSER_PORT_SECRET` only into a sidecar
       whose manifest lists both names in `entry.env`; fail activation when only one is
       listed. No args-only identity and no anonymous profile; fail closed when the port is
       not configured.
+      Evidence: `cmd/keel/browser_port.go` derives the loopback wire URL from the bound API
+      listener and generates the per-process secret before `manager.Boot`;
+      `cmd/keel/serve.go` puts both values in the sidecar `HostEnv` and configures a
+      host-env group, so only a manifest declaring both receives them and a partial
+      declaration fails activation (the manager records `failed` + diagnostics + audit).
+      The audience is still derived from the one declaring manifest after Boot and the
+      handler is built with the same secret, closing the 1.3 review P2 ordering gap
+      without a sidecar restart. Tests: `cmd/keel/browser_port_env_test.go` (boot-time
+      injection, later activation/restart path with the same secret, partial-declaration
+      failure, undeclared values stripped and route unarmed, secret absent from logs) and
+      `internal/harnessext/plugin_sidecar_test.go` (all-or-nothing host-env group, error
+      names the missing name and never carries a value). The wire protocol and 3.5/5.x
+      are unchanged.
 
 ## 2. Identity and lease
 

@@ -663,6 +663,102 @@ func TestSidecarLoaderInjectsHostEnvOnlyForDeclaredNames(t *testing.T) {
 	}
 }
 
+// TestSidecarLoaderHostEnvGroupIsAllOrNothing pins task keel-browser-port 1.6:
+// a host-generated pair such as the BrowserPort URL/secret is injected only
+// when the manifest declares both names, and a partial declaration fails
+// activation before any process exists. The activation error names the missing
+// variable and never carries a host value.
+func TestSidecarLoaderHostEnvGroupIsAllOrNothing(t *testing.T) {
+	const (
+		groupURL    = "KEEL_TEST_GROUP_URL"
+		groupSecret = "KEEL_TEST_GROUP_SECRET"
+	)
+	loader := NewSidecarLoader(SidecarOptions{
+		HostEnv: map[string]string{
+			groupURL:    "http://127.0.0.1:1/wire",
+			groupSecret: "secret-value-must-not-leak",
+		},
+		HostEnvGroups: []HostEnvGroup{{Names: []string{groupURL, groupSecret}}},
+	})
+	pkg := pluginpkg.Package{Dir: t.TempDir()}
+	manifest := func(env ...string) *pluginpkg.Manifest {
+		return &pluginpkg.Manifest{
+			ID:             "demo.sidecar",
+			Version:        "1.0.0",
+			Kind:           pluginpkg.KindSidecar,
+			Entry:          pluginpkg.Entry{Env: env},
+			TrustedContext: pluginpkg.TrustedContext{Tools: []string{"whoami"}},
+		}
+	}
+
+	// Both names declared: both host values reach the environment.
+	both := loader.environment(pkg, manifest(groupURL, groupSecret), nil, nil)
+	if !contains(both, groupURL+"=http://127.0.0.1:1/wire") ||
+		!contains(both, groupSecret+"=secret-value-must-not-leak") {
+		t.Fatalf("both declared group names did not reach the environment: %v", both)
+	}
+	// Neither declared: the group stays out (and a same-named process value is
+	// stripped first).
+	none := loader.environment(pkg, manifest("KEEL_TEST_UNRELATED"), nil, nil)
+	if contains(none, groupURL+"=") || contains(none, groupSecret+"=") {
+		t.Fatalf("an undeclared group leaked into the environment: %v", none)
+	}
+
+	for _, tc := range []struct {
+		name        string
+		env         []string
+		wantMissing string
+	}{
+		{name: "url only", env: []string{groupURL}, wantMissing: groupSecret},
+		{name: "secret only", env: []string{groupSecret}, wantMissing: groupURL},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := loader.Load(context.Background(), pkg, manifest(tc.env...))
+			if err == nil {
+				t.Fatal("a partial host-env declaration activated")
+			}
+			if !errors.Is(err, ErrPluginInvalid) {
+				t.Fatalf("error = %v, want ErrPluginInvalid", err)
+			}
+			if !strings.Contains(err.Error(), tc.wantMissing) {
+				t.Fatalf("error does not name the missing value %q: %v", tc.wantMissing, err)
+			}
+			if strings.Contains(err.Error(), "secret-value-must-not-leak") {
+				t.Fatal("the activation error leaked a host value")
+			}
+		})
+	}
+
+	// A fully declaring manifest that is not the group's consumer is refused,
+	// while a non-group host value (the shared callback pair) still reaches a
+	// trusted sidecar. This is what keeps a later-installed duplicate from
+	// acquiring the BrowserPort secret without a restart.
+	const callbackValue = "KEEL_TEST_CALLBACK_TOKEN"
+	scoped := NewSidecarLoader(SidecarOptions{
+		HostEnv: map[string]string{
+			groupURL:      "http://127.0.0.1:1/wire",
+			groupSecret:   "secret-value-must-not-leak",
+			callbackValue: "callback-value",
+		},
+		HostEnvGroups: []HostEnvGroup{{Names: []string{groupURL, groupSecret}}},
+		HostEnvGroupConsumer: func(*pluginpkg.Manifest) bool {
+			return false
+		},
+	})
+	_, err := scoped.Load(context.Background(), pkg, manifest(groupURL, groupSecret))
+	if err == nil || !errors.Is(err, ErrPluginInvalid) ||
+		!strings.Contains(err.Error(), "not its consumer") {
+		t.Fatalf("a non-consumer declaring the group: err = %v, want ErrPluginInvalid/consumer", err)
+	}
+	env := scoped.environment(pkg, manifest(callbackValue), nil, nil)
+	if !contains(env, callbackValue+"=callback-value") {
+		t.Fatalf("the consumer gate suppressed a non-group host value: %v", env)
+	}
+	if contains(env, groupURL+"=") || contains(env, groupSecret+"=") {
+		t.Fatalf("a non-consumer received the group values: %v", env)
+	}
+}
+
 // --- S2: crash isolation, reconnect, teardown ------------------------------
 
 func TestSidecarCrashIsolatesAndReconnects(t *testing.T) {
