@@ -35,12 +35,12 @@ core_mount = "core-local"
 [[storage.mounts]]
 name = "core-local"
 engine = "sqlite"
-path = "` + filepath.Join(root, "core", "keel.db") + `"
+path = ` + tomlPath(filepath.Join(root, "core", "keel.db")) + `
 
 [[storage.mounts]]
 name = "team-local"
 engine = "sqlite"
-path = "` + filepath.Join(root, "team", "team.db") + `"
+path = ` + tomlPath(filepath.Join(root, "team", "team.db")) + `
 `
 	if err := os.WriteFile(filepath.Join(root, "keel.toml"), []byte(document), 0o644); err != nil {
 		t.Fatal(err)

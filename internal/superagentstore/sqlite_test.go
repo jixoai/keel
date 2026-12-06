@@ -49,6 +49,16 @@ func openSQLiteProvider(t *testing.T, dir string) *pluginstorage.SQLiteProvider 
 	if err != nil {
 		t.Fatalf("new sqlite namespace provider: %v", err)
 	}
+	// The provider owns every namespace connection. Register its close here so
+	// no test can leak a handle: on Windows SQLite keeps the file locked until
+	// the last connection closes, which turns a leaked provider into a
+	// t.TempDir cleanup failure. Close is idempotent, so tests that close the
+	// provider explicitly to prove a reopen still work.
+	t.Cleanup(func() {
+		if err := provider.Close(); err != nil {
+			t.Errorf("close sqlite namespace provider: %v", err)
+		}
+	})
 	return provider
 }
 

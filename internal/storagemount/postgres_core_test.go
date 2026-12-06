@@ -7,8 +7,10 @@ package storagemount
 import (
 	"context"
 	"errors"
+	"net"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -257,12 +259,32 @@ func TestManagerOpenCreatesTheCoreSchema(t *testing.T) {
 			location = status.Location
 		}
 	}
-	if !strings.Contains(location, "db keel_storage_test") || !strings.Contains(location, "schema "+schema) {
-		t.Fatalf("location = %q, want host/db and schema %q", location, schema)
+	wantHost, wantDatabase := testDSNHostAndDatabase(t, dsn)
+	if !strings.Contains(location, "host "+wantHost) ||
+		!strings.Contains(location, "db "+wantDatabase) ||
+		!strings.Contains(location, "schema "+schema) {
+		t.Fatalf("location = %q, want host %q, db %q and schema %q", location, wantHost, wantDatabase, schema)
 	}
 	if strings.Contains(location, dsn) {
 		t.Fatalf("location leaked the DSN: %q", location)
 	}
+}
+
+// testDSNHostAndDatabase derives the redacted host/database projection the
+// tests expect from the SAME DSN they hand the manager. A CI database is not
+// localhost/keel_storage_test (the runner's is 127.0.0.1/runtime), so hardcoded
+// host or database names assert the developer's machine, not the contract.
+func testDSNHostAndDatabase(t *testing.T, dsn string) (host, database string) {
+	t.Helper()
+	cfg, err := pgx.ParseConfig(dsn)
+	if err != nil {
+		t.Fatalf("parse test DSN: %v", err)
+	}
+	host = cfg.Host
+	if cfg.Port != 0 {
+		host = net.JoinHostPort(host, strconv.Itoa(int(cfg.Port)))
+	}
+	return host, cfg.Database
 }
 
 // managerStatusesAfterReopen reopens the manager (the cleanup drops the schema,
@@ -408,7 +430,8 @@ func TestProbeReportsTheHostProjectionAndCreatesNoSchema(t *testing.T) {
 	if status.Health != HealthHealthy {
 		t.Fatalf("probe health = %q detail %q", status.Health, status.Detail)
 	}
-	for _, want := range []string{"host localhost:5432", "db keel_storage_test", "schema " + schema} {
+	wantHost, wantDatabase := testDSNHostAndDatabase(t, dsn)
+	for _, want := range []string{"host " + wantHost, "db " + wantDatabase, "schema " + schema} {
 		if !strings.Contains(status.Location, want) {
 			t.Fatalf("probe location %q is missing %q", status.Location, want)
 		}

@@ -61,6 +61,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -75,6 +76,32 @@ import (
 // obtained.
 type SQLiteStore struct {
 	st *store.Store
+}
+
+// sqliteTaskStamp supplies the compaction ledger's write ordering.
+//
+// The ledger stores microseconds (unixepoch('subsec')); on a fast write loop
+// two saves land in the same microsecond, and ordering only by updated_at would
+// then fall back to the request id, which is not write order. A strictly
+// increasing per-process stamp keeps "newest write first" true even when the
+// wall clock is coarse or repeated: the value is max(now, last+1). It is shared
+// by every handle in the process, so two stores over the same file cannot mint
+// the same stamp either.
+var sqliteTaskStamp atomic.Int64
+
+// sqliteNextTaskStamp returns the next strictly increasing write stamp.
+func sqliteNextTaskStamp() int64 {
+	now := time.Now().UTC().UnixMicro()
+	for {
+		last := sqliteTaskStamp.Load()
+		next := now
+		if next <= last {
+			next = last + 1
+		}
+		if sqliteTaskStamp.CompareAndSwap(last, next) {
+			return next
+		}
+	}
 }
 
 var _ LogStore = (*SQLiteStore)(nil)
@@ -940,7 +967,10 @@ func (s *SQLiteStore) SaveCompactionTask(ctx context.Context, tenantID, sessionI
 		if !exists {
 			return nil
 		}
-		now := time.Now().UTC().UnixMicro()
+		// A strictly increasing stamp, not the raw clock: two saves in the same
+		// microsecond still order by write order, so the list (and the prune
+		// that keeps the newest rows) is deterministic.
+		now := sqliteNextTaskStamp()
 		if _, err := tx.Exec(ctx,
 			`INSERT INTO compaction_tasks (
 			     tenant_id, session_id, request_id, phase, first_kept_seq, tail_seq,
@@ -1027,7 +1057,7 @@ func (s *SQLiteStore) ListCompactionTasks(ctx context.Context, tenantID, session
 			        policy_version, attempt, retry_until
 			   FROM compaction_tasks
 			  WHERE tenant_id = $1 AND session_id = $2
-			  ORDER BY updated_at DESC, request_id`,
+			  ORDER BY updated_at DESC, rowid DESC`,
 			tenantID.String(), sessionID.String())
 		if err != nil {
 			return err
@@ -1123,7 +1153,7 @@ func (s *SQLiteStore) PruneCompactionTasks(ctx context.Context, tenantID, sessio
 			    AND request_id NOT IN (
 			        SELECT request_id FROM compaction_tasks
 			         WHERE tenant_id = $1 AND session_id = $2
-			         ORDER BY updated_at DESC, request_id DESC
+			         ORDER BY updated_at DESC, rowid DESC
 			         LIMIT $3
 			    )`,
 			tenantID.String(), sessionID.String(), req.MaxTasks)

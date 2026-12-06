@@ -28,6 +28,13 @@ func tomlQuote(value string) string {
 	return strconv.Quote(value)
 }
 
+// tomlPath is the mount-path form of tomlQuote: slash-separated first, so a
+// Windows path carries no backslash TOML could read as an escape, then quoted.
+// The loader cleans the slash form back to the platform separator.
+func tomlPath(value string) string {
+	return tomlQuote(filepath.ToSlash(value))
+}
+
 type runnerFunc func(context.Context, daemonProject) error
 
 func (f runnerFunc) Run(ctx context.Context, project daemonProject) error {

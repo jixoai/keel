@@ -11,7 +11,79 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/jixoai/keel/internal/store"
 )
+
+// TestSQLiteCompactionTasksOrderNewestWriteFirst is the regression for the
+// Windows tie: two saves inside one microsecond previously shared updated_at,
+// and the list's request_id tiebreak then returned the OLDER write first.
+// Ordering must be write order, not coincidence of the clock or the id.
+func TestSQLiteCompactionTasksOrderNewestWriteFirst(t *testing.T) {
+	f := newSQLiteLogFixture(t)
+	ctx := f.ctx
+
+	// Two immediate saves: the per-process stamp must separate them even if the
+	// wall clock reports the same microsecond for both.
+	if err := f.log.SaveCompactionTask(ctx, f.tenant, f.session, CompactionTaskCheckpoint{
+		RequestID: "manual-1", Phase: CompactionPhaseSelect,
+	}); err != nil {
+		t.Fatalf("save first: %v", err)
+	}
+	if err := f.log.SaveCompactionTask(ctx, f.tenant, f.session, CompactionTaskCheckpoint{
+		RequestID: "manual-2", Phase: CompactionPhaseSelect,
+	}); err != nil {
+		t.Fatalf("save second: %v", err)
+	}
+	var firstStamp, secondStamp int64
+	if err := f.st.TenantRead(ctx, f.tenant, func(q store.TenantQuerier) error {
+		return q.QueryRow(ctx,
+			`SELECT
+			   (SELECT updated_at FROM compaction_tasks WHERE tenant_id = $1 AND session_id = $2 AND request_id = $3),
+			   (SELECT updated_at FROM compaction_tasks WHERE tenant_id = $1 AND session_id = $2 AND request_id = $4)`,
+			f.tenant.String(), f.session.String(), "manual-1", "manual-2").Scan(&firstStamp, &secondStamp)
+	}); err != nil {
+		t.Fatalf("read stamps: %v", err)
+	}
+	if secondStamp <= firstStamp {
+		t.Fatalf("updated_at did not advance with the write: manual-1=%d manual-2=%d", firstStamp, secondStamp)
+	}
+	if tasks, err := f.log.ListCompactionTasks(ctx, f.tenant, f.session); err != nil || len(tasks) != 2 || tasks[0].RequestID != "manual-2" {
+		t.Fatalf("list = %+v err=%v, want manual-2 first", tasks, err)
+	}
+
+	// The ordering contract for a genuine timestamp tie: rows written directly
+	// with the same updated_at must still return the later write first. The ids
+	// are chosen so a request_id tiebreak would produce the opposite order.
+	if err := f.st.TenantScoped(ctx, f.tenant, func(tx store.TenantTx) error {
+		for _, requestID := range []string{"tie-a", "tie-b"} {
+			if _, err := tx.Exec(ctx,
+				`INSERT INTO compaction_tasks
+				     (tenant_id, session_id, request_id, phase, created_at, updated_at)
+				 VALUES ($1, $2, $3, 'select', 1, 1)`,
+				f.tenant.String(), f.session.String(), requestID); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatalf("insert same-microsecond rows: %v", err)
+	}
+	tasks, err := f.log.ListCompactionTasks(ctx, f.tenant, f.session)
+	if err != nil {
+		t.Fatalf("list after tie: %v", err)
+	}
+	if len(tasks) != 4 {
+		t.Fatalf("list after tie = %+v, want 4 rows", tasks)
+	}
+	byRequest := map[string]int{}
+	for index, task := range tasks {
+		byRequest[task.RequestID] = index
+	}
+	if byRequest["tie-b"] > byRequest["tie-a"] {
+		t.Fatalf("same-timestamp tie ordered the older write first: %+v", tasks)
+	}
+}
 
 func TestSQLiteCompactionTaskLedger(t *testing.T) {
 	f := newSQLiteLogFixture(t)

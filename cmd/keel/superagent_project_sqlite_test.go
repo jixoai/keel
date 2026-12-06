@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -40,6 +41,16 @@ func TestSuperagentSQLiteNamespaceLeaseAndRestart(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open super-agent storage: %v", err)
 	}
+	// Hold the provider until the test ends even if an assertion fails earlier:
+	// on Windows SQLite locks the file until every connection closes, so a
+	// leaked handle turns the t.TempDir cleanup into a second, misleading
+	// failure. Close is idempotent, so the explicit restart close below still
+	// proves the lease-clearing behavior.
+	t.Cleanup(func() {
+		if err := storage.Close(); err != nil {
+			t.Errorf("close super-agent storage: %v", err)
+		}
+	})
 	if storage.Domain == nil || storage.Namespace == nil || storage.Provider == nil {
 		t.Fatal("storage is missing the domain, namespace or provider")
 	}
@@ -47,8 +58,10 @@ func TestSuperagentSQLiteNamespaceLeaseAndRestart(t *testing.T) {
 	if err != nil {
 		t.Fatalf("stat namespace file: %v", err)
 	}
-	if perm := info.Mode().Perm(); perm != 0o600 {
-		t.Fatalf("namespace file mode = %o, want 600", perm)
+	if runtime.GOOS != "windows" {
+		if perm := info.Mode().Perm(); perm != 0o600 {
+			t.Fatalf("namespace file mode = %o, want 600", perm)
+		}
 	}
 
 	tenant := uuid.New()
