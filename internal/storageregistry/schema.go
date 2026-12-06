@@ -74,8 +74,10 @@ func ddl(dialect Dialect) ([]string, error) {
 // fixed, package-scoped constant (the same discipline internal/store and
 // internal/handoff use): concurrent boots serialize instead of racing two
 // CREATE TABLE IF NOT EXISTS statements, which PostgreSQL rejects with
-// duplicate_table rather than ignoring.
-const migrateLockKey = 714323
+// duplicate_table rather than ignoring. It deliberately does not reuse the
+// core schema's 714322/714323 locks: the registry has its own lifecycle and
+// must not serialize behind an unrelated RLS pass.
+const migrateLockKey = 714324
 
 // Migrate creates the three registry tables if absent. It is idempotent and
 // safe to run on every boot. The DDL is additive only: an existing table keeps
