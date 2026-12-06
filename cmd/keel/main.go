@@ -83,6 +83,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runUpdateCmd(args[1:], stdout, stderr)
 	case "doctor":
 		return runDoctorCmd(args[1:], stdout, stderr)
+	case "storage":
+		return runStorageCmd(args[1:], stdout, stderr)
 	case "version", "--version", "-v":
 		printVersion(stdout)
 		return 0
@@ -113,6 +115,7 @@ Usage:
   keel admin <cmd>       Provision tenants, API keys and quotas (operator)
   keel update [flags]    Self-update from GitHub releases (--check|--force|--manifest|--mirror)
   keel doctor [flags]    Diagnose configuration and build artifacts
+  keel storage <cmd>     Inspect/change storage engines, mounts and bindings
   keel version           Print version and build information
 
 Deployment config (serve, daemon, admin):

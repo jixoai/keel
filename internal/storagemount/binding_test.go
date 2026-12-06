@@ -267,3 +267,111 @@ func TestBindingForPostgresCarriesDSN(t *testing.T) {
 		t.Fatalf("board schema = %q, want keel_team_board", layout.Board())
 	}
 }
+
+// TestPutBindingsThroughManager proves the manager is the write authority: it
+// validates the target against the configured mounts, bumps the global revision
+// and refreshes the cache so BindingFor reflects the write immediately.
+func TestPutBindingsThroughManager(t *testing.T) {
+	dir := t.TempDir()
+	core := sqliteCore("core-local", filepath.Join(dir, "core", "keel.db"))
+	second := sqliteCore("team-local", filepath.Join(dir, "team", "team.db"))
+	cfg, deps := testConfig(t, core, second)
+	manager := openManager(t, cfg, deps)
+
+	start := manager.Bindings()
+	revision, err := manager.PutBindings(context.Background(),
+		map[string]string{storageregistry.ScopeBoard: "team-local"}, start.Revision, "cli-user")
+	if err != nil {
+		t.Fatalf("PutBindings: %v", err)
+	}
+	if revision != start.Revision+1 {
+		t.Fatalf("revision = %d, want %d", revision, start.Revision+1)
+	}
+	// The cache was refreshed: BindingFor answers the new mount without a
+	// separate RefreshBindings call.
+	mount, layout, _, err := manager.BindingFor(storageregistry.ScopeBoard)
+	if err != nil {
+		t.Fatalf("BindingFor(board) after write: %v", err)
+	}
+	if mount.Name != "team-local" {
+		t.Fatalf("board mount = %q, want team-local", mount.Name)
+	}
+	if layout.Board() != filepath.Join(dir, "team", "team.board.db") {
+		t.Fatalf("board file = %q", layout.Board())
+	}
+	// Core and superagent keep their mount.
+	for _, scope := range []string{storageregistry.ScopeCore, storageregistry.ScopeSuperagent} {
+		mount, _, _, err := manager.BindingFor(scope)
+		if err != nil {
+			t.Fatalf("BindingFor(%q): %v", scope, err)
+		}
+		if mount.Name != "core-local" {
+			t.Fatalf("scope %q moved to %q", scope, mount.Name)
+		}
+	}
+}
+
+// TestManagerPutBindingsRefusals walks the three write refusals a caller must
+// never see as a generic error.
+func TestManagerPutBindingsRefusals(t *testing.T) {
+	dir := t.TempDir()
+	cfg, deps := testConfig(t, sqliteCore("local", filepath.Join(dir, "keel.db")))
+	manager := openManager(t, cfg, deps)
+	set := manager.Bindings()
+
+	cases := []struct {
+		name    string
+		updates map[string]string
+		want    error
+	}{
+		{
+			name:    "core is immutable",
+			updates: map[string]string{storageregistry.ScopeCore: "local"},
+			want:    storageregistry.ErrCoreImmutable,
+		},
+		{
+			name:    "undeclared mount",
+			updates: map[string]string{storageregistry.ScopeBoard: "gone"},
+			want:    ErrMountUnconfigured,
+		},
+		{
+			name:    "plugins is not a scope",
+			updates: map[string]string{"plugins": "local"},
+			want:    storageregistry.ErrInvalidScope,
+		},
+		{
+			name:    "empty update set",
+			updates: map[string]string{},
+			want:    storageregistry.ErrNoBindings,
+		},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := manager.PutBindings(context.Background(), test.updates, set.Revision, "cli-user")
+			if !errors.Is(err, test.want) {
+				t.Fatalf("err = %v, want %v", err, test.want)
+			}
+			// A refusal must not move the revision or the rows.
+			if got := manager.Bindings().Revision; got != set.Revision {
+				t.Fatalf("revision moved on a refusal: %d -> %d", set.Revision, got)
+			}
+		})
+	}
+	// A stale expected revision is a conflict from the registry.
+	if _, err := manager.PutBindings(context.Background(),
+		map[string]string{storageregistry.ScopeBoard: "local"}, set.Revision-1, "cli-user"); !errors.Is(err, storageregistry.ErrRevisionConflict) {
+		t.Fatalf("stale write err = %v, want ErrRevisionConflict", err)
+	}
+}
+
+// TestManagerEnginesNeedsNoDatabase pins that engine listing is static data.
+func TestManagerEnginesNeedsNoDatabase(t *testing.T) {
+	var nilManager *Manager
+	engines := nilManager.Engines()
+	if len(engines) != 2 {
+		t.Fatalf("Engines() = %d descriptors, want sqlite+postgres", len(engines))
+	}
+	if engines[0].Kind != storageengine.KindPostgres || engines[1].Kind != storageengine.KindSQLite {
+		t.Fatalf("engine order = %q, %q", engines[0].Kind, engines[1].Kind)
+	}
+}

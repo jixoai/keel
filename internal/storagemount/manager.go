@@ -383,6 +383,63 @@ func (m *Manager) RefreshBindings(ctx context.Context) (storageregistry.BindingS
 	return set, nil
 }
 
+// PutBindings applies a rebind through the manager: it validates that every
+// target names a DECLARED mount, refuses core (fixed by storage.core_mount),
+// delegates the compare-and-swap to the registry inside one transaction and
+// refreshes the cached snapshot so BindingFor/List see the new values.
+//
+// The returned revision is the registry's new global revision. A failed write
+// leaves both the registry rows and the cache untouched; a successful one is
+// restart-required by design (the running process keeps the namespaces it
+// already opened).
+func (m *Manager) PutBindings(ctx context.Context, updates map[string]string, expectedRevision int64, actor string) (int64, error) {
+	if m == nil {
+		return 0, ErrClosed
+	}
+	if m.isClosed() {
+		return 0, ErrClosed
+	}
+	if len(updates) == 0 {
+		return 0, storageregistry.ErrNoBindings
+	}
+	// Validate scope and target before touching the registry. The registry
+	// deliberately does not know the configured mounts, so this is the layer
+	// that can say "mount X is not declared".
+	for scope, target := range updates {
+		if err := storageregistry.ValidateScope(scope); err != nil {
+			return 0, err
+		}
+		if scope == storageregistry.ScopeCore {
+			return 0, fmt.Errorf("%w: scope %q is fixed to storage.core_mount", storageregistry.ErrCoreImmutable, scope)
+		}
+		target = strings.TrimSpace(target)
+		if target == "" {
+			return 0, fmt.Errorf("%w: scope %q needs a mount name", storageregistry.ErrInvalidMountName, scope)
+		}
+		if _, ok := m.spec(target); !ok {
+			return 0, fmt.Errorf("%w: scope %q targets mount %q, which the config does not declare",
+				ErrMountUnconfigured, scope, target)
+		}
+	}
+	revision, err := storageregistry.PutBindings(ctx, m.core.ControlDB(), m.dialect, updates, expectedRevision, actor)
+	if err != nil {
+		return 0, err
+	}
+	if _, err := m.RefreshBindings(ctx); err != nil {
+		// The write committed; the cache refresh failed. Report the new
+		// revision but surface the read failure so a caller does not assume the
+		// in-memory view matches.
+		return revision, fmt.Errorf("storagemount: bindings committed at revision %d but the cache refresh failed: %w",
+			revision, err)
+	}
+	return revision, nil
+}
+
+// Engines returns the compiled-in engine descriptors. It reads no database.
+func (m *Manager) Engines() []storageengine.Descriptor {
+	return storageengine.Builtins().List()
+}
+
 // BindingFor resolves one scope to its bound mount, layout and PostgreSQL DSN.
 //
 // It reads the cached binding set (RefreshBindings updates it after a write
