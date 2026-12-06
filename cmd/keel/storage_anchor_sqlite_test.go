@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package main
 
 // The integration half of the identity-anchor fix: `keel start`'s local mount and

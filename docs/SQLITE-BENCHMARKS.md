@@ -159,7 +159,7 @@ continuously ~5-loaded host. Only that pair is used for the deltas below.
 
 ```sh
 # Tuned tree and stashed baseline alternated, 2 pairs × 3 runs each:
-go test -tags sqlite -run '^$' \
+go test -run '^$' \
   -bench 'BenchmarkSQLiteAppendEvent/(single-tenant|eight-tenants)/(batch-100|parallel)$' \
   -benchmem -count=3 ./internal/store/
 ```

@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package storagemount
 
 // Event stream tests: a probe publishes a mount fact and a committed rebind a

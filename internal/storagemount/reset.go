@@ -54,15 +54,10 @@ import (
 	"github.com/jixoai/keel/internal/store"
 )
 
-// resetSnapshotAvailable reports whether this binary can snapshot SQLite files
-// (the -tags sqlite build registers the driver; see reset_sqlite.go). The
-// default PostgreSQL artifact omits the driver on purpose (binary-size gate),
-// so reset-core refuses with a typed error there instead of a "unknown driver".
-var resetSnapshotAvailable bool
-
-// resetSnapshot takes one consistent copy of a SQLite database. reset_sqlite.go
-// installs it; a build without the driver keeps it nil.
-var resetSnapshot func(ctx context.Context, src, dest string) error
+// resetSnapshot takes one consistent copy of a SQLite database (VACUUM INTO;
+// see reset_sqlite.go). SQLite is compiled into every binary, so this seam is
+// always wired and never nil.
+var resetSnapshot = vacuumInto
 
 // Reset errors. Each is an actionable refusal.
 var (
@@ -542,9 +537,6 @@ func backupOneFile(ctx context.Context, src, dest string) (ResetBackupRecord, er
 	_ = os.Remove(dest)
 
 	if looksLikeSQLite(src) {
-		if !resetSnapshotAvailable || resetSnapshot == nil {
-			return record, fmt.Errorf("snapshot %s: this binary has no SQLite driver (build with -tags sqlite); it cannot take a consistent backup", src)
-		}
 		if err := resetSnapshot(ctx, src, dest); err != nil {
 			// Never fall back to a byte copy of a live SQLite database: its WAL
 			// may hold the only copy of a recent commit.

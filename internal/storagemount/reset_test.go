@@ -1,10 +1,8 @@
-//go:build sqlite
-
 package storagemount
 
 // Reset-core tests: the backed-up identity reset. They need real SQLite files
-// (a snapshot must be a consistent database, not a copy of a fixture), so they
-// carry the sqlite tag like the rest of the suite.
+// (a snapshot must be a consistent database, not a copy of a fixture), which
+// every build now links.
 
 import (
 	"context"

@@ -1,11 +1,8 @@
-//go:build sqlite
-
 package storagemount
 
-// The SQLite snapshot half of reset-core. It is behind the same build tag as the
-// store's SQLite backend: the default PostgreSQL artifact drops the 4.6 MiB
-// driver on purpose, so the reset can only promise "consistent SQLite backup"
-// where that driver is compiled in.
+// The SQLite snapshot half of reset-core. SQLite is the always-compiled
+// standard storage, so the consistent-backup path is present in every binary;
+// there is no build variant without the driver.
 //
 // VACUUM INTO reaches the destination file through an ATTACH, and the store's
 // sqliteadapter installs a PROCESS-WIDE hook that denies ATTACH on the package
@@ -25,11 +22,6 @@ import (
 
 	"modernc.org/sqlite"
 )
-
-func init() {
-	resetSnapshotAvailable = true
-	resetSnapshot = vacuumInto
-}
 
 // vacuumInto snapshots one SQLite database through a read-only connection, so a
 // writer in another process cannot be corrupted and its WAL is included.
@@ -85,6 +77,6 @@ func resetReadOnlyDSN(path string) string {
 	return u.String()
 }
 
-// resetSnapshotReadOnlyDSN is exported for tests that need to read a snapshot
-// back without the store's driver policy.
+// resetSnapshotReadOnlyDSN lets tests read a snapshot back without the store's
+// driver policy.
 func resetSnapshotReadOnlyDSN(path string) string { return resetReadOnlyDSN(path) }
