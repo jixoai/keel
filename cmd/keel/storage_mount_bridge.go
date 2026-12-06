@@ -11,6 +11,7 @@ package main
 
 import (
 	"fmt"
+	"os"
 	"strings"
 
 	"time"
@@ -46,18 +47,48 @@ type coreMountSelection struct {
 	Synchronous     string
 }
 
-// storageIdentityFile resolves the library-external anchor path for a project:
-// <project home>/.keel/storage-identity.json. It lives outside the database on
-// purpose, so pointing core at a fresh empty file is detectable.
+// storageIdentityFile resolves the library-external anchor path for a project.
+//
+// There is exactly one anchor per deployment, because a second one beside the
+// same database would be adopted independently and the two would drift:
+//
+//   - a global config that IS the deployment document ($KEEL_HOME/config.toml,
+//     no project/local overlay) is the local install `keel start` writes, so it
+//     uses $KEEL_HOME/storage-identity.json — localConfigAnchorPath();
+//   - a real project document keeps its anchor under <project home>/.keel/;
+//   - an existing anchor at the project home root (a home that was previously a
+//     local install) wins over a not-yet-written .keel one, so pointing a
+//     project config at the same home never mint a second identity.
+//
+// The anchor lives outside the database on purpose, so pointing core at a fresh
+// empty file is detectable.
 func storageIdentityFile(project *deploymentconfig.Project) string {
+	root := strings.TrimSpace(project.Root)
 	home := strings.TrimSpace(project.Home)
 	if home == "" {
-		home = strings.TrimSpace(project.Root)
+		home = root
 	}
 	if home == "" {
 		return ""
 	}
-	return filepath.Join(home, ".keel", storagemount.AnchorFileName)
+	// The deployment document is the local install: the anchor sits directly in
+	// the loader root ($KEEL_HOME), which is what localConfigAnchorPath names.
+	// Project.roots cannot move it, because the deployment's own file is its
+	// only declaring layer.
+	if project.GlobalOnly && root != "" {
+		return filepath.Join(root, storagemount.AnchorFileName)
+	}
+	rootAnchor := filepath.Join(home, storagemount.AnchorFileName)
+	projectAnchor := filepath.Join(home, ".keel", storagemount.AnchorFileName)
+	// An established root anchor is the local install's identity. Prefer it so
+	// the same database never gains a second anchor; a project that already has
+	// its .keel anchor keeps using it.
+	if _, err := os.Stat(rootAnchor); err == nil {
+		if _, projectErr := os.Stat(projectAnchor); projectErr != nil {
+			return rootAnchor
+		}
+	}
+	return projectAnchor
 }
 
 // resolveCoreMount maps the document's storage section to the core mount. It

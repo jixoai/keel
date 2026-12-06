@@ -165,11 +165,11 @@ func LoadProject(root string, opts ...Option) (*Project, error) {
 		return nil, &Error{Msg: "WithGlobal requires a Global loaded by LoadGlobal"}
 	}
 
-	projectLayer, _, err := readLayer(LayerProject, filepath.Join(absRoot, ProjectFileName))
+	projectLayer, projectExists, err := readLayer(LayerProject, filepath.Join(absRoot, ProjectFileName))
 	if err != nil {
 		return nil, err
 	}
-	localLayer, _, err := readLayer(LayerLocal, filepath.Join(absRoot, LocalFileName))
+	localLayer, localExists, err := readLayer(LayerLocal, filepath.Join(absRoot, LocalFileName))
 	if err != nil {
 		return nil, err
 	}
@@ -198,12 +198,20 @@ func LoadProject(root string, opts ...Option) (*Project, error) {
 	if len(config.Project.Roots) > 0 {
 		home = config.Project.Roots[0]
 	}
+	// GlobalOnly marks the deployment-document case: no project or local
+	// overlay, and the global layer lives in the root itself. That is
+	// $KEEL_HOME/config.toml — the file `keel start` writes and serve/admin read
+	// as a deployment document — so a consumer that places durable state beside
+	// the database must not mistake it for a project overlay and add a second
+	// location.
+	globalOnly := !projectExists && !localExists && globalLayer.dir == absRoot
 	return &Project{
-		Root:     absRoot,
-		Home:     home,
-		Config:   config,
-		Evidence: evidence,
-		Secrets:  secrets,
+		Root:       absRoot,
+		Home:       home,
+		GlobalOnly: globalOnly,
+		Config:     config,
+		Evidence:   evidence,
+		Secrets:    secrets,
 	}, nil
 }
 
