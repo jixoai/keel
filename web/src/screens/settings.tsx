@@ -213,6 +213,7 @@ import {
 } from "./settings-credential";
 import { CheckpointsSection } from "./settings-checkpoints";
 import { SkillsSection } from "./settings-skills";
+import { StorageSection, loadStorageSection } from "./settings-storage";
 import { LiveBadge, PressRow, fieldHeightProp, isMobile, touchStyle } from "./books/common";
 import { managementDoors } from "./books/management";
 import { pluginSlots, runDataAction, type PluginActionHandlers } from "../plugins";
@@ -226,6 +227,7 @@ export type SettingsSection =
   | "general"
   | "appearance"
   | "models"
+  | "storage"
   | "checkpoints"
   | "capabilities"
   | "secrets"
@@ -244,6 +246,7 @@ const SECTIONS: Array<SettingsSectionEntry & { labelKey: string; groupKey?: stri
   { id: "general", label: "", labelKey: "settings.section.general", icon: "settings", groupKey: "settings.group.routine" },
   { id: "appearance", label: "", labelKey: "settings.section.appearance", icon: "sun" },
   { id: "models", label: "", labelKey: "settings.section.models", icon: "brain", groupKey: "settings.group.config" },
+  { id: "storage", label: "", labelKey: "settings.section.storage", icon: "database" },
   { id: "checkpoints", label: "", labelKey: "settings.section.checkpoints", icon: "clock" },
   { id: "capabilities", label: "", labelKey: "settings.section.capabilities", icon: "spark" },
   { id: "secrets", label: "", labelKey: "settings.section.secrets", icon: "key" },
@@ -6655,8 +6658,16 @@ function SectionBodyNext() {
 
 function SectionBodyNextNext() {
   return (
-    <If when={settingsSection() === "models"} else={<SectionBodyCheckpoints />}>
+    <If when={settingsSection() === "models"} else={<SectionBodyStorage />}>
       <ModelsSection />
+    </If>
+  );
+}
+
+function SectionBodyStorage() {
+  return (
+    <If when={settingsSection() === "storage"} else={<SectionBodyCheckpoints />}>
+      <StorageSection />
     </If>
   );
 }
@@ -6742,6 +6753,7 @@ export function SettingsScreen() {
     const section = settingsSection();
     const timer = setTimeout(() => {
       if (section === "models") void store.loadModelsPanel();
+      else if (section === "storage") loadStorageSection();
       else if (section === "checkpoints") {
         // The policy is per session: an empty list is an empty face, so read
         // the list first and only then pick a session to project.

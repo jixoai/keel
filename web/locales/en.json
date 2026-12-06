@@ -181,6 +181,7 @@
   "settings.section.general": "General",
   "settings.section.appearance": "Appearance",
   "settings.section.models": "Model access",
+  "settings.section.storage": "Storage",
   "settings.section.checkpoints": "Checkpoints",
   "settings.section.capabilities": "Capabilities",
   "settings.section.secrets": "Keys",

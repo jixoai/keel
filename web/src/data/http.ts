@@ -74,6 +74,21 @@ import type {
 import { parseQueueFacts } from "./queue";
 import { parseUpdateStatus, type UpdateStatus } from "./update";
 import { parseCommandCatalog } from "./commands";
+import {
+  parseStorageBindings,
+  parseStorageBindingsWrite,
+  parseStorageEngines,
+  parseStorageMount,
+  parseStorageMounts,
+  parseStorageProbe,
+  type StorageBindingsView,
+  type StorageBindingsWriteRequest,
+  type StorageBindingsWriteView,
+  type StorageEnginesView,
+  type StorageMountView,
+  type StorageMountsView,
+  type StorageProbeView,
+} from "./storage-admin";
 import type {
   BoardActorsPage,
   BoardApi,
@@ -1643,6 +1658,62 @@ export class KeelHttp implements SettingsApi, BoardApi {
   /** `DELETE /v1/settings/secrets/{name}`. */
   async deleteSecret(name: string): Promise<void> {
     await this.request(`/v1/settings/secrets/${encodeURIComponent(name)}`, { method: "DELETE" });
+  }
+
+  // ---- storage topology (change keel-storage-mounts, Slice 7 UI) -----------
+
+  /** `GET /v1/storage/engines` — the compiled-in engine descriptors. */
+  async storageEngines(): Promise<StorageEnginesView> {
+    const response = await this.request("/v1/storage/engines");
+    return parseStorageEngines(await response.json());
+  }
+
+  /** `GET /v1/storage/mounts` — the redacted mount list, the core mount name
+   * and the global binding revision. */
+  async storageMounts(): Promise<StorageMountsView> {
+    const response = await this.request("/v1/storage/mounts");
+    return parseStorageMounts(await response.json());
+  }
+
+  /** `GET /v1/storage/mounts/{name}` — last known state; a fresh check is the
+   * probe route. */
+  async storageMount(name: string): Promise<StorageMountView> {
+    const response = await this.request(`/v1/storage/mounts/${encodeURIComponent(name)}`);
+    return parseStorageMount(await response.json());
+  }
+
+  /** `POST /v1/storage/mounts/{name}/probe` — a read-only check. A failed probe
+   * is a 503 whose body still describes the mount, so the answer is re-read
+   * through GET (the projection the process recorded) and returned with the
+   * failure text instead of throwing the mount away. */
+  async storageProbeMount(name: string): Promise<StorageProbeView> {
+    try {
+      const response = await this.request(`/v1/storage/mounts/${encodeURIComponent(name)}/probe`, {
+        method: "POST",
+      });
+      return parseStorageProbe(await response.json());
+    } catch (error) {
+      if (!(error instanceof KeelApiError) || error.code !== "storage_probe_failed") throw error;
+      const mount = await this.storageMount(name);
+      return { mount, error: error.message, code: error.code };
+    }
+  }
+
+  /** `GET /v1/storage/bindings` — the persisted matrix and its global revision. */
+  async storageBindings(): Promise<StorageBindingsView> {
+    const response = await this.request("/v1/storage/bindings");
+    return parseStorageBindings(await response.json());
+  }
+
+  /** `PUT /v1/storage/bindings` — compare-and-swap on the global revision.
+   * `restartRequired` is always true in a committed answer. */
+  async saveStorageBindings(request: StorageBindingsWriteRequest): Promise<StorageBindingsWriteView> {
+    const response = await this.request("/v1/storage/bindings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(request),
+    });
+    return parseStorageBindingsWrite(await response.json());
   }
 
   // ---- skill library (change keel-harness-v2, W7 skills) ------------------

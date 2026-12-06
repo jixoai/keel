@@ -79,6 +79,18 @@ import type { UpdateApi } from "./update";
 import { asString, payloadOf, textOf, contentOf } from "./wire";
 import { providerCredentialSecretName } from "./model-catalog";
 import { refreshDeploymentCapabilities, setDeploymentCapabilities } from "./capabilities";
+import type {
+  StorageApi,
+  StorageBindingsView,
+  StorageBindingsWriteRequest,
+  StorageBindingsWriteView,
+  StorageEnginesView,
+  StorageFailure,
+  StorageMountsView,
+  StorageMountView,
+  StorageProbeView,
+} from "./storage-admin";
+import { storageFailureOf } from "./storage-admin";
 import {
   mcpAppContextBody,
   mcpAppMessageBody,
@@ -473,6 +485,44 @@ class KeelStore {
   readonly checkpointPolicySaving = signal(false);
   readonly checkpointPolicyError = signal<string | null>(null);
   readonly checkpointPolicyErrorStatus = signal<number | null>(null);
+
+  // ---- storage topology (change keel-storage-mounts, Slice 7 UI) ---------
+
+  /** The three reads the Settings › Storage section draws. `null` before the
+   * first answer; a failed read clears them so the error face is the whole
+   * answer. The data layer is `storage-admin.ts`: this store owns the signals,
+   * the one coalesced refresh and the write. */
+  readonly storageMounts = signal<StorageMountsView | null>(null);
+  readonly storageEngines = signal<StorageEnginesView | null>(null);
+  readonly storageBindings = signal<StorageBindingsView | null>(null);
+  readonly storageLoading = signal(false);
+  /** True once a topology read has been attempted: before it, the section is
+   * still waiting for its entry load (a skeleton), not "not wired". */
+  readonly storageStarted = signal(false);
+  /** The read's designed failure (permission / not-wired / network / error). */
+  readonly storageFailure = signal<StorageFailure | null>(null);
+  /** The write's failure, kept apart from the read's so a refused save leaves
+   * the matrix on screen (and a 409 can re-read it). */
+  readonly storageWriteFailure = signal<StorageFailure | null>(null);
+  readonly storageSaving = signal(false);
+  /** Mounts whose probe is in flight (the row's button state). */
+  readonly storageProbing = signal<string[]>([]);
+  /** Per-mount probe failure text: a failed check is a property of the row,
+   * never the page's error face. */
+  readonly storageProbeErrors = signal<Record<string, string>>({});
+  /** A committed binding write always needs a restart; the banner stays until
+   * the reader dismisses it or the session ends. */
+  readonly storageRestartRequired = signal(false);
+  /** Test/host seam (the harness answers the routes in memory through a real
+   * `KeelHttp`, like `setSkillsTransport`). `null` uses the app's transport. */
+  private storageClient: StorageApi | null = null;
+  /** One topology read at a time: the section's entry load, the poll and a
+   * 409's re-read all share it, so they cannot race each other's signals. */
+  private storageRefresh: Promise<boolean> | null = null;
+  /** Bumped by every read and every reset; a late answer for a previous
+   * session is dropped instead of drawing into the current one. */
+  private storageToken = 0;
+
   /** The revision a 409 conflict reported (the one that won). */
   readonly settingsConflict = signal<number | null>(null);
   /** How many selectable models the last save reported. */
@@ -1287,6 +1337,207 @@ class KeelStore {
   /** The settings page's 模型 section: one refresh of all three resources. */
   async loadModelsPanel() {
     await Promise.all([this.loadModelsSettings(), this.loadRegistry()]);
+  }
+
+  // ---- storage topology (change keel-storage-mounts, Slice 7 UI) ---------
+
+  /** The transport the storage routes call: the test seam or the live client.
+   * A transport predating this surface answers none of the methods (the page
+   * says "not wired" rather than inventing a topology). */
+  private storageApi(): StorageApi | null {
+    const client = (this.storageClient ?? this.client) as Partial<StorageApi>;
+    if (
+      typeof client.storageEngines !== "function" ||
+      typeof client.storageMounts !== "function" ||
+      typeof client.storageBindings !== "function" ||
+      typeof client.saveStorageBindings !== "function"
+    ) {
+      return null;
+    }
+    return client as StorageApi;
+  }
+
+  /** Test/host seam: answer the storage topology without a network. `null`
+   * restores the app's own transport. */
+  setStorageTransport(client: StorageApi | null): void {
+    this.storageClient = client;
+  }
+
+  /** Read the whole topology: mounts, engines and bindings in one pass. This is
+   * the one function the section's entry load, its refresh (poll/focus) and a
+   * 409's re-read call, so swapping the poll for an SSE push later touches the
+   * caller, not the data layer.
+   *
+   * A 403 is the permission face and any other failure is the read's designed
+   * error; either way the draws clear so a stale matrix cannot stand beside a
+   * failure. Coalesced: a second call while one is in flight joins it. */
+  async refreshStorage(): Promise<boolean> {
+    if (this.storageRefresh) return this.storageRefresh;
+    const token = ++this.storageToken;
+    this.storageStarted.set(true);
+    this.storageRefresh = this.runStorageRefresh(token);
+    try {
+      return await this.storageRefresh;
+    } finally {
+      if (token === this.storageToken) this.storageRefresh = null;
+    }
+  }
+
+  private async runStorageRefresh(token: number): Promise<boolean> {
+    const api = this.storageApi();
+    if (!api) {
+      this.storageFailure.set({
+        kind: "not-wired",
+        status: null,
+        message: "这个部署没有接入存储管理接口。",
+      });
+      this.storageLoading.set(false);
+      return false;
+    }
+    this.storageLoading.set(true);
+    this.storageFailure.set(null);
+    try {
+      const [mounts, engines, bindings] = await Promise.all([
+        api.storageMounts(),
+        api.storageEngines(),
+        api.storageBindings(),
+      ]);
+      if (token !== this.storageToken) return false;
+      this.storageMounts.set(mounts);
+      this.storageEngines.set(engines);
+      this.storageBindings.set(bindings);
+      // The mounts list starts `unchecked` for a mount this process has not
+      // probed: a fresh check is the topology's first honest health. Each is
+      // independent and a failure is the row's own note, never the page's.
+      for (const mount of mounts.mounts) {
+        if (mount.health === "unchecked") void this.probeStorageMount(mount.name);
+      }
+      return true;
+    } catch (error) {
+      if (token !== this.storageToken) return false;
+      this.storageMounts.set(null);
+      this.storageEngines.set(null);
+      this.storageBindings.set(null);
+      this.storageFailure.set(storageFailureOf(error));
+      return false;
+    } finally {
+      if (token === this.storageToken) this.storageLoading.set(false);
+    }
+  }
+
+  /** `POST /v1/storage/mounts/{name}/probe` — a read-only check. The answer's
+   * mount replaces the row's projection; a failed check keeps the mount (the
+   * body still carries it) and records the readable reason on that row only. */
+  async probeStorageMount(name: string): Promise<StorageMountView | null> {
+    const api = this.storageApi();
+    if (!api || !name) return null;
+    if (this.storageProbing().includes(name)) return null;
+    this.storageProbing.update((names) => [...names, name]);
+    this.storageProbeErrors.update((map) => {
+      if (!(name in map)) return map;
+      const next = { ...map };
+      delete next[name];
+      return next;
+    });
+    try {
+      const probe: StorageProbeView = await api.storageProbeMount(name);
+      const reported = probe.error ?? (probe.mount.health === "unavailable" ? "连接测试失败" : null);
+      const mount: StorageMountView = reported
+        ? { ...probe.mount, health: "unavailable", detail: probe.mount.detail ?? reported }
+        : probe.mount;
+      this.applyStorageMount(mount);
+      if (reported) {
+        this.storageProbeErrors.update((map) => ({ ...map, [name]: reported }));
+      }
+      return mount;
+    } catch (error) {
+      const failure = storageFailureOf(error);
+      if (failure.kind === "permission") {
+        this.storageFailure.set(failure);
+        return null;
+      }
+      this.storageProbeErrors.update((map) => ({ ...map, [name]: failure.message }));
+      return null;
+    } finally {
+      this.storageProbing.update((names) => names.filter((entry) => entry !== name));
+    }
+  }
+
+  /** Replace one mount's row (from a probe) without re-reading the list. The
+   * core flag and bound scopes are the list's facts: the probe does not repeat
+   * them, so the current row's values win when the answer omits them. */
+  private applyStorageMount(mount: StorageMountView) {
+    const current = this.storageMounts();
+    if (!current) return;
+    const previous = current.mounts.find((row) => row.name === mount.name);
+    const merged: StorageMountView = {
+      ...mount,
+      core: mount.core || previous?.core === true,
+      boundScopes: mount.boundScopes.length > 0 ? mount.boundScopes : previous?.boundScopes ?? [],
+    };
+    this.storageMounts.set({
+      ...current,
+      mounts: current.mounts.map((row) => (row.name === merged.name ? merged : row)),
+    });
+  }
+
+  /** `PUT /v1/storage/bindings` — compare-and-swap under `expectedRevision`.
+   * The answer's matrix and revision replace the read's; `restartRequired`
+   * raises the banner. A 409 reports the conflict and re-reads the matrix so
+   * the reader sees the winner; a 400 names the refusal (core, unknown mount). */
+  async saveStorageBindings(request: StorageBindingsWriteRequest): Promise<boolean> {
+    const api = this.storageApi();
+    if (!api || this.storageSaving()) return false;
+    this.storageSaving.set(true);
+    this.storageWriteFailure.set(null);
+    try {
+      const saved: StorageBindingsWriteView = await api.saveStorageBindings(request);
+      this.storageBindings.set({ revision: saved.revision, bindings: saved.bindings });
+      if (saved.restartRequired) this.storageRestartRequired.set(true);
+      const mounts = this.storageMounts();
+      if (mounts) this.storageMounts.set({ ...mounts, bindingsRevision: saved.revision });
+      this.flash({ tone: "success", text: "存储绑定已保存；重启后生效。" });
+      // The committed matrix moves `boundScopes` on the mounts; re-read them
+      // from a fresh answer (never the read that was in flight before the write).
+      this.storageRefresh = null;
+      void this.refreshStorage();
+      return true;
+    } catch (error) {
+      const failure = storageFailureOf(error);
+      this.storageWriteFailure.set(failure);
+      if (failure.kind === "conflict") {
+        // The write changed nothing; re-read so the reader edits the winner.
+        this.storageRefresh = null;
+        void this.refreshStorage();
+      }
+      if (failure.kind === "permission") this.storageFailure.set(failure);
+      return false;
+    } finally {
+      this.storageSaving.set(false);
+    }
+  }
+
+  /** Dismiss the restart banner (the process has since restarted). */
+  dismissStorageRestart(): void {
+    this.storageRestartRequired.set(false);
+  }
+
+  /** Reset the section's state on logout/session change, like every other
+   * settings surface. The in-flight read's token makes its own answer stale. */
+  private resetStorageState() {
+    this.storageToken += 1;
+    this.storageRefresh = null;
+    this.storageMounts.set(null);
+    this.storageEngines.set(null);
+    this.storageBindings.set(null);
+    this.storageLoading.set(false);
+    this.storageStarted.set(false);
+    this.storageFailure.set(null);
+    this.storageWriteFailure.set(null);
+    this.storageSaving.set(false);
+    this.storageProbing.set([]);
+    this.storageProbeErrors.set({});
+    this.storageRestartRequired.set(false);
   }
 
   /** The settings page's 检查点 section. With no explicit id it uses the open
@@ -2698,6 +2949,7 @@ class KeelStore {
     this.pluginsErrorStatus.set(null);
     this.triggers.set([]);
     this.fireOutcome.set(null);
+    this.resetStorageState();
   }
 
   async refreshSessions() {
