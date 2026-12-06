@@ -1439,14 +1439,18 @@ func runServe(parent context.Context, opts serveOptions) error {
 	// route shape (404 board_disabled); an enabled module resolves its mount
 	// first, then opens the adapter and configuration namespace or fails startup
 	// with a typed error naming the scope, the mount and the config.
-	boardCfg, err := boardConfigFromBinding(opts.Modules.Board, boardBindingFor(opts, storageregistry.ScopeBoard))
+	boardScope := boardBindingFor(opts, storageregistry.ScopeBoard)
+	boardCfg, err := boardConfigFromBinding(opts.Modules.Board, boardScope)
 	if err != nil {
 		return err
 	}
-	// The board configuration namespace follows the core RLS policy: a managed
-	// cluster that forbids CREATE ROLE sets storage.disable_rls for the core and
-	// the board namespace must not claim a guard it cannot apply.
-	boardCfg.DisableBoardConfigRLS = opts.DisableRLS
+	// The board configuration namespace follows the RLS policy of the mount the
+	// board is BOUND to, not the core mount's: storage.disable_rls is per mount,
+	// so a SQLite core deployment serving the board from a PostgreSQL mount that
+	// forbids CREATE ROLE must release the guard for the board too. The mapping
+	// above already carries that mount policy; the deployment-wide switch ORs on
+	// top of it.
+	boardCfg.DisableBoardConfigRLS = boardCfg.DisableBoardConfigRLS || opts.DisableRLS
 	boardWiring := disabledBoardWiring()
 	if boardCfg.Enabled {
 		surface, openErr := openBoardProjectModule(ctx, boardCfg, boardModuleDeps{

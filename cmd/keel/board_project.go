@@ -45,9 +45,10 @@ var ErrModuleStorage = errors.New("keel: module storage")
 type boardProjectConfig struct {
 	Enabled bool
 	Options boardintegration.Options
-	// DisableBoardConfigRLS mirrors the core storage.disable_rls policy for the
-	// board configuration namespace. It is a deployment policy, not a
-	// [modules.board] key, so the caller sets it after mapping.
+	// DisableBoardConfigRLS releases the board configuration namespace from RLS.
+	// The mapping fills it from the BOUND mount's policy (storage.disable_rls is
+	// per mount); the serve graph ORs the deployment-wide switch onto it. It is a
+	// storage policy, not a [modules.board] key.
 	DisableBoardConfigRLS bool
 }
 
@@ -92,7 +93,16 @@ func boardConfigFromProject(cfg deploymentconfig.BoardModuleConfig, storage boar
 	options.MaxWebhookBody = cfg.MaxWebhookBytes
 	options.FileFetchTimeout = cfg.FileTimeout
 	options.ChannelScanInterval = cfg.ChannelScan
-	return boardProjectConfig{Enabled: true, Options: options}, nil
+	// The board configuration namespace follows the policy of the mount the
+	// board is BOUND to: storage.disable_rls is per mount, so a SQLite core
+	// deployment serving the board from a PostgreSQL mount that forbids CREATE
+	// ROLE must release the guard for the board too. The serve graph ORs the
+	// deployment-wide switch onto this value.
+	return boardProjectConfig{
+		Enabled:               true,
+		Options:               options,
+		DisableBoardConfigRLS: boardConfigDisablesRLS(storage),
+	}, nil
 }
 
 // boardBindingFor resolves a scope through the open manager. When the legacy
@@ -126,6 +136,21 @@ func boardConfigFromBinding(cfg deploymentconfig.BoardModuleConfig, binding boar
 			ErrBoardModuleConfig)
 	}
 	return boardConfigFromProject(cfg, binding)
+}
+
+// boardConfigDisablesRLS answers whether the board configuration namespace may
+// skip RLS installation because of the mount it is BOUND to. It is the
+// per-mount policy only; the deployment-wide switch is ORed on by the caller,
+// which owns that option. A SQLite core deployment whose board lives on a
+// PostgreSQL mount that sets disable_rls must release the guard for the board:
+// the flag is per mount and the core mount's RLS policy says nothing about the
+// board's cluster. The mount settings are nil-safe: a binding that never
+// resolved a PostgreSQL spec contributes nothing.
+func boardConfigDisablesRLS(binding boardBinding) bool {
+	if binding.Mount.Engine != storageengine.KindPostgres || binding.Mount.Postgres == nil {
+		return false
+	}
+	return binding.Mount.Postgres.DisableRLS
 }
 
 // boardBinding is the resolved board binding: the mount the scope points at, its
