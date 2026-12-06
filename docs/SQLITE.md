@@ -292,6 +292,10 @@ The SQLite adapter reports fixed-cardinality metrics through the existing regist
 lives in the external `keel-board` module, so it does not emit these series in this
 change; the core control/tenant files do.
 
+## Benchmarks
+
+Hot-path baselines (events, loads, checkpoints, tasks, blobs, WAL pressure) and the measurement environment live in [SQLITE-BENCHMARKS.md](SQLITE-BENCHMARKS.md).
+
 ## Backup and restore
 
 Stop the writer (the `keel` process) before a filesystem-level backup, or use SQLite's
