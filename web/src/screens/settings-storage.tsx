@@ -171,6 +171,8 @@ function CoreMountCard() {
       <CardHeader
         title="核心挂载"
         description="core 命名空间固定由 storage.core_mount 决定，不能在这里改绑；租户目录与租户文件只属于它。"
+        headingTestID="settings-storage-core-heading"
+        titleTestID="settings-storage-core-title"
         action={
           <If when={core() !== undefined} else={<View />}>
             <Badge
@@ -182,7 +184,7 @@ function CoreMountCard() {
           </If>
         }
       />
-      <CardContent>
+      <CardContent testID="settings-storage-core-content">
         <View style={{ gap: space.sm }}>
           <StatusRow label="名称" value={mounts()?.coreMount || "—"} testID="settings-storage-core-name" />
           <StatusRow label="引擎" value={core()?.engine || "—"} testID="settings-storage-core-engine" />
@@ -274,8 +276,10 @@ function EnginesCard() {
       <CardHeader
         title="存储引擎"
         description="能力位来自服务端的引擎描述：只列出这个二进制实际编译进来、且确实提供的引擎。"
+        headingTestID="settings-storage-engines-heading"
+        titleTestID="settings-storage-engines-title"
       />
-      <CardContent>
+      <CardContent testID="settings-storage-engines-content">
         <If
           when={engines().length > 0}
           else={
@@ -410,6 +414,8 @@ function MountsCard() {
       <CardHeader
         title="挂载"
         description="mount 是部署配置里的一个命名实例；名字唯一、引擎唯一，位置只显示脱敏投影（永远不返回 DSN 或密码）。"
+        headingTestID="settings-storage-mounts-heading"
+        titleTestID="settings-storage-mounts-title"
         action={
           <Button
             testID="settings-storage-refresh"
@@ -424,7 +430,7 @@ function MountsCard() {
           />
         }
       />
-      <CardContent>
+      <CardContent testID="settings-storage-mounts-content">
         <View style={{ gap: space.md }}>
           <If when={unchecked() > 0} else={<View />}>
             <Text testID="settings-storage-unchecked" style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
