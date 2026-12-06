@@ -117,7 +117,9 @@
 
 - [ ] 8.1 Partner/sponsor catalog sync with an owned data source and the paid
       listing boundary.
-- [ ] 8.2 File import and importing providers from other applications' configs.
+- [x] 8.2 File import: delivered by the `keel-provider-file-import` change
+      (picked provider JSON file; web drop; terminal keeps the paste path).
+- [ ] 8.2a Importing providers from other applications' config files.
 - [ ] 8.3 Optional zero-write inline probe endpoint (endpoint + credential in
       one request) to remove the temporary draft save.
 - [ ] 8.4 Provider icon assets/brand marks, if the Owner wants more than the

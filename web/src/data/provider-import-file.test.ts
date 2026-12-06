@@ -51,16 +51,43 @@ test("provider file: a UTF-16 file is decoded by its BOM", async () => {
   expect(read.text).toBe(payload);
 });
 
-test("provider file: empty and unreadable files give a visible reason", async () => {
+test("provider file: empty and post-pick read failures give a visible reason", async () => {
   const empty = await readProviderImportFile(picked(utf8("  \n")));
   expect(empty.text).toBe("");
   expect(empty.error).toContain("空文件");
 
+  // A native picker omits a file it cannot read (NSH logs it and answers
+  // without it), so this arrives as a cancel, not here. A host that hands a
+  // File over and fails to read it (the web) still gets a stated reason.
   const unreadable = await readProviderImportFile(
     picked({ name: "broken.json", size: 3, arrayBuffer: async () => Promise.reject(new Error("disk gone")) } as unknown as File),
   );
   expect(unreadable.text).toBe("");
   expect(unreadable.error).toContain("disk gone");
+});
+
+test("provider file: the size cap also guards a read-status file (drop intake)", async () => {
+  let read = false;
+  const readStatusOverLimit = await readProviderImportFile(
+    picked(
+      {
+        name: "huge.json",
+        size: PROVIDER_IMPORT_MAX_BYTES + 1,
+        arrayBuffer: async () => {
+          read = true;
+          return new ArrayBuffer(0);
+        },
+      } as unknown as File,
+      PROVIDER_IMPORT_MAX_BYTES + 1,
+      "read",
+    ),
+  );
+  expect(read).toBe(false);
+  expect(readStatusOverLimit.text).toBe("");
+  expect(readStatusOverLimit.error).toContain("超过单次读取上限");
+
+  const noBytes = await readProviderImportFile(picked(null, 12, "read"));
+  expect(noBytes.error).toContain("没有可读取的内容");
 });
 
 test("provider file: a file over the read limit is reported, not silently empty", async () => {

@@ -3341,10 +3341,20 @@ const pickProviderAddImportFile = async () => {
   }
 };
 
-const dropProviderAddImportFile = (event: { files: ProviderImportPickedFile[] }) => {
+const dropProviderAddImportFile = (event: { files: ProviderImportPickedFile[]; uris: string[] }) => {
   if (providerAddFlowBusy() || providerAddImportFileBusy() || providerAddStep() !== "import") return;
   const first = event.files[0];
-  if (!first) return;
+  if (!first) {
+    // NSH hands file bytes only where the platform can (the web, and promised
+    // macOS drags); native desktop drops carry paths only. Never drop that on
+    // the floor: name the action that does work.
+    if (event.uris.length > 0) {
+      providerAddImportFileError.set(
+        "这台宿主的拖放只提供文件路径，不能直接读取；请用「选择 JSON 文件…」读取。",
+      );
+    }
+    return;
+  }
   providerAddImportFileError.set(null);
   providerAddImportFileBusy.set(true);
   void applyProviderImportFile(first).finally(() => providerAddImportFileBusy.set(false));
@@ -4157,9 +4167,9 @@ function ProviderAddImportStep() {
             onPress={() => void pickProviderAddImportFile()}
           />
           <Text testID="provider-add-import-file-hint" style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
-            {platform.desktop
+            {platform.os === "web" && platform.desktop
               ? "读取后自动解析预览；也可以直接粘贴 JSON，或把文件拖到这里。"
-              : "读取后自动解析预览；也可以直接粘贴 JSON。"}
+              : "读取后自动解析预览；也可以直接粘贴 JSON。文件请用「选择 JSON 文件…」读取。"}
           </Text>
         </View>
       </If>

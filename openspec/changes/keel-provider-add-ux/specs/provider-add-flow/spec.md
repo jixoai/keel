@@ -163,8 +163,9 @@ success step MUST offer 完成, 再添加一个 and 查看配置.
 The 导入… entry MUST open an import step that accepts one provider object, an
 array of provider objects, or a document with a `providers` array. It MUST
 validate each row's id/format/access and duplicates, show a preview, and append
-the rows in one document save. File import and importing another application's
-configuration MUST be presented as follow-up, not as a working action.
+the rows in one document save. File import is delivered by the
+`keel-provider-file-import` change; importing another application's
+configuration MUST remain follow-up, not a working action.
 
 #### Scenario: paste two providers
 - **WHEN** the reader pastes an array of two valid provider objects

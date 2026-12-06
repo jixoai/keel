@@ -847,3 +847,29 @@ test("TUI: 添加 Provider——没有文件选择权限时可见报错，粘贴
   expect(app.texts().join("\n")).toContain("1 个可导入");
 });
 
+test("TUI: 添加 Provider——原生拖放只有路径时给出可见指引，不静默", async () => {
+  const probe = await openModels();
+  await openImportStep(probe);
+  const target = await harnessTarget(probe);
+  if (!pickerTestsRun(target)) {
+    if (target.idiom === "terminal") assertTerminalImportFace(probe);
+    return;
+  }
+  // NSH's native desktops report a drop as `file:` URIs with no bytes; a
+  // headless macOS app is the platform that behaves that way. The step must
+  // name the action that does work, never do nothing.
+  const app = await open(HARNESS, {
+    host: { params: { fixture: true } },
+    platform: "macos",
+  });
+  await openImportStep(app);
+  await app.dropFiles("id:provider-add-import-text", ["file:///tmp/keel-provider-drag.json"]);
+  await app.waitFor("id:provider-add-import-file-error");
+  const text = app.texts().join("\n");
+  expect(text).toContain("拖放只提供文件路径");
+  expect(text).toContain("选择 JSON 文件");
+  expect(app.value("id:provider-add-import-text")).toBe("");
+  // The native hint never promises a drop it cannot read.
+  expect(text).not.toContain("把文件拖到这里");
+});
+

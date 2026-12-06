@@ -68,15 +68,20 @@ function decodeProviderImportBytes(bytes: Uint8Array): string {
   return text.replace(/^\uFEFF/, "");
 }
 
-/** Turn one picked (or dropped) file into import text. `status: "tooLarge"`
- * means the platform did not read its bytes, so the reader gets the reason
- * instead of an empty parse. */
+/** Turn one picked (or dropped) file into import text. The size check is here
+ * as well as at the picker: a `read`-status file (a web drop, say) has not
+ * passed `maxSize`, so this intake owns the same bound for every source. */
 export async function readProviderImportFile(
   picked: ProviderImportPickedFile,
 ): Promise<ProviderImportFileRead> {
-  if (picked.status === "tooLarge" || !picked.file) {
+  if (picked.status === "tooLarge" || picked.size > PROVIDER_IMPORT_MAX_BYTES) {
     return readError(
       `「${picked.name}」有 ${byteSizeLabel(picked.size)}，超过单次读取上限 ${byteSizeLabel(PROVIDER_IMPORT_MAX_BYTES)}；请换一个更小的 JSON 文件，或直接粘贴内容。`,
+    );
+  }
+  if (!picked.file) {
+    return readError(
+      `「${picked.name}」没有可读取的内容；请重新选择文件，或直接粘贴内容。`,
     );
   }
   let bytes: Uint8Array;

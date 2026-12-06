@@ -4,9 +4,9 @@
 The parent capability (provider-add-flow) still lives in the active
 keel-provider-add-ux change, so it is not in openspec/specs yet: a MODIFIED
 requirement cannot resolve against a base spec and archive would refuse it.
-This delta therefore adds the file-import requirements. They supersede the
-parent's "file import is follow-up" sentence; when the parent archives, that
-sentence must not be carried forward as a working constraint.
+This delta therefore adds the file-import requirements. The parent's 8.2 task
+is split and its "file import is follow-up" wording is updated in the same
+commit, so the two changes no longer contradict each other when they archive.
 -->
 
 ## ADDED Requirements
@@ -18,9 +18,12 @@ platform's picker (NSH `Picker.pickFiles`: one file, a JSON filter, a bounded re
 MUST NOT implement its own file input and MUST NOT read an arbitrary path. The file MUST
 accept the same shapes as a paste: one provider object, an array of provider objects, or a
 document with a `providers` array. A successful read MUST replace only the textarea's text
-and MUST run the existing parse/preview/duplicate/save pipeline unchanged. The import step
-MUST accept a desktop file drop through the same intake. Importing another application's
-configuration and a partner directory remain follow-up, not a working action.
+and MUST run the existing parse/preview/duplicate/save pipeline unchanged. A web file drop
+(a host that hands over the file bytes) MUST enter the same intake. A native desktop drop
+carries only file URIs in NSH 0.8.1: the step MUST NOT offer a drag promise there, and if
+such a drop arrives it MUST show a visible reason naming the file action instead of
+ignoring it. Importing another application's configuration and a partner directory remain
+follow-up, not a working action.
 
 #### Scenario: pick a provider file
 
@@ -36,13 +39,23 @@ configuration and a partner directory remain follow-up, not a working action.
 - **THEN** the step lists the duplicate error
 - **AND** the save action stays disabled
 
+#### Scenario: native drop with paths only
+
+- **WHEN** a native desktop drop arrives with file URIs but no file bytes
+- **THEN** the step shows a visible reason naming the file action
+- **AND** the current text is unchanged
+
 ### Requirement: File intake failures and cancels are visible and non-destructive
 
 A cancelled pick MUST be a normal state: no error is shown and the current text is kept.
-A file that is too large, empty or unreadable, a picked file whose text is not provider
-JSON, and a picker denied by the build's capabilities MUST each produce a visible error
-while leaving the paste path usable. The terminal host MUST NOT render the file action and
-MUST state that system file selection is unavailable, while keeping the paste path.
+A file that is too large (including one the host marked `read`), an empty file, a picked
+file whose text is not provider JSON, and a picker denied by the build's capabilities MUST
+each produce a visible error while leaving the paste path usable. A file the host hands
+over but whose bytes cannot then be read MUST also produce a visible error. A native picker
+that cannot read the chosen file reports no file at all (NSH omits it), so that case is
+indistinguishable from a cancel at this layer: the step MUST keep its content and show no
+error. The terminal host MUST NOT render the file action and MUST state that system file
+selection is unavailable, while keeping the paste path.
 
 #### Scenario: cancelled pick
 
@@ -56,11 +69,17 @@ MUST state that system file selection is unavailable, while keeping the paste pa
 - **THEN** the step shows that file selection has no permission
 - **AND** the reader can still paste provider JSON and continue
 
-#### Scenario: unreadable file
+#### Scenario: too large or empty file
 
-- **WHEN** the chosen file is too large, empty or cannot be read
+- **WHEN** the chosen file is over the read cap or empty
 - **THEN** the step names the file and the reason
 - **AND** no parse result or document write is produced
+
+#### Scenario: native picker cannot read the chosen file
+
+- **WHEN** the native picker cannot read the file the reader chose
+- **THEN** it reports no file (as a cancel)
+- **AND** the step keeps its content and shows no error
 
 #### Scenario: terminal host
 
