@@ -24,13 +24,37 @@ func TestAdminBootstrapAndResetCLI(t *testing.T) {
 	if dsn == "" {
 		t.Skip("KEEL_TEST_DSN not set")
 	}
-	t.Setenv("KEEL_DSN", dsn)
 	tenantID := uuid.New()
-	t.Setenv("KEEL_SERVE_TENANT", tenantID.String())
+	t.Setenv("KEEL_SERVE_TENANT", "")
+	root := filepath.Join(t.TempDir(), "project")
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	document := fmt.Sprintf(`version = 1
+
+[project]
+name = "admin-cli"
+
+[server]
+tenant = %q
+
+[storage]
+core_mount = "main"
+
+[[storage.mounts]]
+name = "main"
+engine = "postgres"
+dsn_env = "KEEL_TEST_DSN"
+`, tenantID.String())
+	if err := os.WriteFile(filepath.Join(root, "keel.toml"), []byte(document), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	globalPath := filepath.Join(t.TempDir(), "no-global.toml")
+	projectArgs := []string{"--project", root, "--config", globalPath}
 
 	tokenFile := filepath.Join(t.TempDir(), "setup-token")
 	var stdout, stderr bytes.Buffer
-	if code := runAdminCmd([]string{"bootstrap", "--token-file", tokenFile}, &stdout, &stderr); code != 0 {
+	if code := runAdminCmd(append([]string{"bootstrap", "--token-file", tokenFile}, projectArgs...), &stdout, &stderr); code != 0 {
 		t.Fatalf("bootstrap exit %d\nstdout=%s\nstderr=%s", code, stdout.String(), stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "expires:") || !strings.Contains(stderr.String(), auth.SetupTokenScheme) {
@@ -66,7 +90,7 @@ func TestAdminBootstrapAndResetCLI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	root, err := st.CreateAccount(ctx, store.AccountRecord{
+	super, err := st.CreateAccount(ctx, store.AccountRecord{
 		TenantID: tenantID, ID: uuid.New(), Username: "root-" + tenantID.String()[:8],
 		DisplayName: "Root", Kind: "human", PasswordHash: hash, IsSuperAdmin: true,
 	})
@@ -76,14 +100,14 @@ func TestAdminBootstrapAndResetCLI(t *testing.T) {
 	// A second bootstrap must refuse once a super admin exists.
 	stdout.Reset()
 	stderr.Reset()
-	if code := runAdminCmd([]string{"bootstrap"}, &stdout, &stderr); code != 1 ||
+	if code := runAdminCmd(append([]string{"bootstrap"}, projectArgs...), &stdout, &stderr); code != 1 ||
 		!strings.Contains(stderr.String(), "already exists") {
 		t.Fatalf("bootstrap after super admin: exit=%d stderr=%s", code, stderr.String())
 	}
 
 	// The recovery reset revokes a live session and sets a temporary password.
 	session, err := st.CreateAuthSession(ctx, store.AuthSession{
-		TenantID: tenantID, SessionID: uuid.New(), AccountID: root.ID,
+		TenantID: tenantID, SessionID: uuid.New(), AccountID: super.ID,
 		IssuedAt: time.Now().UTC(), ExpiresAt: time.Now().UTC().Add(time.Hour),
 	})
 	if err != nil {
@@ -91,14 +115,14 @@ func TestAdminBootstrapAndResetCLI(t *testing.T) {
 	}
 	stdout.Reset()
 	stderr.Reset()
-	if code := runAdminCmd([]string{"reset", "--username", root.Username}, &stdout, &stderr); code != 0 {
+	if code := runAdminCmd(append([]string{"reset", "--username", super.Username}, projectArgs...), &stdout, &stderr); code != 0 {
 		t.Fatalf("reset exit %d\nstdout=%s\nstderr=%s", code, stdout.String(), stderr.String())
 	}
 	temp := lineAfter(stdout.String(), "TEMPORARY PASSWORD")
 	if temp == "" {
 		t.Fatalf("reset output has no temporary password:\n%s", stdout.String())
 	}
-	updated, err := st.GetAccount(ctx, tenantID, root.ID)
+	updated, err := st.GetAccount(ctx, tenantID, super.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,11 +133,11 @@ func TestAdminBootstrapAndResetCLI(t *testing.T) {
 	if err != nil || revoked.RevokedAt == nil {
 		t.Fatalf("reset did not revoke the session: %+v err=%v", revoked, err)
 	}
-	if must, err := st.AccountMustChangePassword(ctx, tenantID, root.ID); err != nil || !must {
+	if must, err := st.AccountMustChangePassword(ctx, tenantID, super.ID); err != nil || !must {
 		t.Fatalf("reset must-change = %v err=%v", must, err)
 	}
 	// Unknown users are an error, not a silent success.
-	if code := runAdminCmd([]string{"reset", "--username", "nobody"}, &stdout, &stderr); code != 1 {
+	if code := runAdminCmd(append([]string{"reset", "--username", "nobody"}, projectArgs...), &stdout, &stderr); code != 1 {
 		t.Fatalf("reset unknown user exit = %d", code)
 	}
 }
@@ -126,11 +150,10 @@ func TestAdminProjectResetPostgres(t *testing.T) {
 	if dsn == "" {
 		t.Skip("KEEL_TEST_DSN not set")
 	}
-	// The project must be the only storage source: no KEEL_DSN fallback and no
-	// local development cluster.
+	// The project must be the only storage source: no environment DSN and no
+	// global-config fallback.
 	t.Setenv("KEEL_DSN", "")
 	t.Setenv("KEEL_SERVE_TENANT", "")
-	t.Setenv("KEEL_NO_AUTO_DB", "1")
 
 	tenantID := uuid.New()
 	root := filepath.Join(t.TempDir(), "project")

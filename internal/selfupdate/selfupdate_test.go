@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -81,59 +82,53 @@ func TestUpdateAssetName(t *testing.T) {
 	}
 }
 
-func TestUpdateAssetNameForStem(t *testing.T) {
-	for _, tc := range []struct {
-		stem   string
-		wanted string
-	}{
-		{"keel", "keel"},
-		{"thin", "keel"},
-		{"keel-full", "keel-full"},
-		{"full", "keel-full"},
-		{"keel-lite", "keel-lite"},
-		{"lite", "keel-lite"},
-	} {
-		u := New(Options{GOOS: "darwin", GOARCH: "arm64", AssetStem: tc.stem, Home: t.TempDir()})
+func TestUpdateAssetNameSingleStem(t *testing.T) {
+	for _, stem := range []string{"", "keel", "thin"} {
+		u := New(Options{GOOS: "darwin", GOARCH: "arm64", AssetStem: stem, Home: t.TempDir(),
+			Executable: func() (string, error) { return filepath.Join(t.TempDir(), "keel"), nil }})
 		name, kind := u.assetName("1.2.3")
-		want := tc.wanted + "-1.2.3-darwin-arm64.tar.gz"
-		if name != want || kind != "tar.gz" || u.binaryName() != tc.wanted {
-			t.Errorf("stem %q asset=%q kind=%q binary=%q want %q", tc.stem, name, kind, u.binaryName(), want)
+		want := "keel-1.2.3-darwin-arm64.tar.gz"
+		if name != want || kind != "tar.gz" || u.binaryName() != "keel" {
+			t.Errorf("stem %q asset=%q kind=%q binary=%q want %q", stem, name, kind, u.binaryName(), want)
 		}
 	}
-	win := New(Options{GOOS: "windows", GOARCH: "amd64", AssetStem: "keel-lite", Home: t.TempDir()})
-	if name, kind := win.assetName("1.2.3"); name != "keel-lite-1.2.3-windows-amd64.zip" || kind != "zip" {
-		t.Errorf("windows lite asset=%q kind=%q", name, kind)
+	win := New(Options{GOOS: "windows", GOARCH: "amd64", Home: t.TempDir(),
+		Executable: func() (string, error) { return filepath.Join(t.TempDir(), "keel.exe"), nil }})
+	if name, kind := win.assetName("1.2.3"); name != "keel-1.2.3-windows-amd64.zip" || kind != "zip" {
+		t.Errorf("windows asset=%q kind=%q", name, kind)
 	}
-	if win.binaryName() != "keel-lite.exe" {
-		t.Errorf("windows lite binary=%q", win.binaryName())
+	if win.binaryName() != "keel.exe" {
+		t.Errorf("windows binary=%q", win.binaryName())
 	}
 }
 
-func TestAssetStemFromExecutable(t *testing.T) {
-	dir := t.TempDir()
-	for _, tc := range []struct {
-		base string
-		want string
-	}{
-		{"keel", "keel"},
-		{"keel-full", "keel-full"},
-		{"keel-lite", "keel-lite"},
-		{"keel-bin", "keel"},
-	} {
-		path := filepath.Join(dir, tc.base)
-		u := New(Options{Executable: func() (string, error) { return path, nil }, Home: t.TempDir()})
-		name, _ := u.assetName("1.2.3")
-		if !strings.HasPrefix(name, tc.want+"-1.2.3-") {
-			t.Errorf("executable %q asset=%q want prefix %q", tc.base, name, tc.want+"-1.2.3-")
+// TestLegacyVariantIsRejected pins the no-compatibility rule: a keel-full or
+// keel-lite installation is told to reinstall, never mapped onto the new asset.
+func TestLegacyVariantIsRejected(t *testing.T) {
+	for _, stem := range []string{"keel-full", "full", "keel-lite", "lite"} {
+		u := New(Options{GOOS: "darwin", GOARCH: "arm64", AssetStem: stem, Home: t.TempDir(),
+			Executable: func() (string, error) { return filepath.Join(t.TempDir(), "keel"), nil }})
+		if _, err := u.Check(context.Background()); !errors.Is(err, ErrLegacyVariant) {
+			t.Errorf("stem %q Check error = %v, want ErrLegacyVariant", stem, err)
 		}
 	}
 }
 
-func TestExtractUpdateBinaryUsesVariantName(t *testing.T) {
+func TestLegacyVariantFromExecutable(t *testing.T) {
+	u := New(Options{Executable: func() (string, error) { return "/tmp/keel-full", nil }, Home: t.TempDir()})
+	if u.legacyVariant != "keel-full" {
+		t.Fatalf("legacy variant = %q, want keel-full", u.legacyVariant)
+	}
+	if u.assetStem != "keel" {
+		t.Fatalf("asset stem = %q, want the single keel asset", u.assetStem)
+	}
+}
+
+func TestExtractUpdateBinaryUsesRequestedName(t *testing.T) {
 	body := []byte("#!/bin/sh\necho 'keel 9.9.9'\n")
-	archive := tarGzWithKeelNamed(t, "keel-full", body)
-	dst := filepath.Join(t.TempDir(), "keel-full")
-	if err := extractUpdateBinaryBytes(archive, "tar.gz", dst, "keel-full"); err != nil {
+	archive := tarGzWithKeelNamed(t, "keel", body)
+	dst := filepath.Join(t.TempDir(), "keel")
+	if err := extractUpdateBinaryBytes(archive, "tar.gz", dst, "keel"); err != nil {
 		t.Fatal(err)
 	}
 	got, err := os.ReadFile(dst)
@@ -143,8 +138,8 @@ func TestExtractUpdateBinaryUsesVariantName(t *testing.T) {
 	if string(got) != string(body) {
 		t.Fatalf("binary=%q", got)
 	}
-	if err := extractUpdateBinaryBytes(archive, "tar.gz", filepath.Join(t.TempDir(), "keel"), "keel"); err == nil {
-		t.Fatal("accepted an archive without the requested variant binary")
+	if err := extractUpdateBinaryBytes(archive, "tar.gz", filepath.Join(t.TempDir(), "other"), "other"); err == nil {
+		t.Fatal("accepted an archive without the requested binary")
 	}
 }
 

@@ -62,18 +62,6 @@ func TestLocalTenantPersists(t *testing.T) {
 	}
 }
 
-func TestFindPGToolResolvesExe(t *testing.T) {
-	dir := t.TempDir()
-	path := filepath.Join(dir, "initdb.exe")
-	if err := os.WriteFile(path, []byte("x"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	got := findPGTool(dir, "initdb")
-	if got != path {
-		t.Fatalf("findPGTool = %q; want %q", got, path)
-	}
-}
-
 func TestExtractTarRejectsUnsafeLinkTargets(t *testing.T) {
 	for name, header := range map[string]tar.Header{
 		"absolute symlink":  {Name: "web/link", Linkname: "/etc/passwd", Typeflag: tar.TypeSymlink},
@@ -93,5 +81,31 @@ func TestExtractTarRejectsUnsafeLinkTargets(t *testing.T) {
 				t.Fatal("unsafe link target was accepted")
 			}
 		})
+	}
+}
+
+// TestSingleAssetNaming pins the single-binary release surface: one `keel`
+// asset name and one executable name inside the archive.
+func TestSingleAssetNaming(t *testing.T) {
+	if assetStem != "keel" {
+		t.Fatalf("assetStem = %q; want keel", assetStem)
+	}
+	if got := binaryName(); got != "keel" && got != "keel.exe" {
+		t.Fatalf("binaryName() = %q", got)
+	}
+}
+
+// TestHasInstallableAssetsRequiresEmbeddedWeb pins the installer gate: the
+// embedded web client is the only requirement, not a PostgreSQL runtime.
+func TestHasInstallableAssetsRequiresEmbeddedWeb(t *testing.T) {
+	swapBundledAssets(t, map[string][]byte{embeddedReadme: []byte("source build\n")})
+	if hasInstallableAssets() {
+		t.Fatal("a source build was reported installable")
+	}
+	swapBundledAssets(t, map[string][]byte{
+		embeddedWebArchive: tarGzFixture(t, map[string]string{"index.html": "<html>keel</html>"}),
+	})
+	if !hasInstallableAssets() {
+		t.Fatal("an embedded web client was not installable without PostgreSQL")
 	}
 }

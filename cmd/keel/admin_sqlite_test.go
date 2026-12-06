@@ -62,7 +62,6 @@ func TestAdminProjectBootstrapAndResetSQLite(t *testing.T) {
 	root, globalPath, controlPath, tenantDir := writeAdminSQLiteProject(t, tenantID)
 	t.Setenv("KEEL_DSN", "")
 	t.Setenv("KEEL_SERVE_TENANT", "")
-	t.Setenv("KEEL_NO_AUTO_DB", "1")
 
 	// Bootstrap on a fresh SQLite project mints the one-time setup token and
 	// creates the tenant row in the control database.
@@ -225,7 +224,8 @@ func TestAdminProjectBootstrapAndResetSQLite(t *testing.T) {
 }
 
 // TestAdminProjectRequiresStorage pins the fail-closed rule: --project never
-// falls back to KEEL_DSN when the document has no mounts.
+// falls back to a global config or an environment DSN when the document has no
+// mounts.
 func TestAdminProjectRequiresStorage(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "project")
 	if err := os.MkdirAll(root, 0o755); err != nil {
@@ -235,14 +235,52 @@ func TestAdminProjectRequiresStorage(t *testing.T) {
 		[]byte("version = 1\n[project]\nname = \"no-storage\"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("KEEL_DSN", "")
-	t.Setenv("KEEL_NO_AUTO_DB", "1")
 	var stdout, stderr bytes.Buffer
 	code := runAdminCmd([]string{"tenant", "list", "--project", root,
 		"--config", filepath.Join(t.TempDir(), "no-global.toml")}, &stdout, &stderr)
 	// Without a mount list the command must refuse, naming the missing
-	// [[storage.mounts]] entry rather than falling back to KEEL_DSN.
+	// [[storage.mounts]] entry instead of falling back to another database.
 	if code != 1 || !strings.Contains(stderr.String(), "[[storage.mounts]]") {
 		t.Fatalf("tenant list without storage: exit=%d stderr=%s", code, stderr.String())
+	}
+}
+
+// TestAdminGlobalConfigStorage pins the no---project path: operator commands
+// read the deployment-wide $KEEL_HOME/config.toml and its named mounts instead
+// of the removed KEEL_DSN/dev-cluster fallback.
+func TestAdminGlobalConfigStorage(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("KEEL_HOME", home)
+	t.Setenv("KEEL_SERVE_TENANT", "")
+	t.Setenv("KEEL_DSN", "postgres://should-not-be-used")
+	document := fmt.Sprintf(`version = 1
+
+[project]
+name = "global-admin"
+
+[storage]
+core_mount = "local"
+
+[[storage.mounts]]
+name = "local"
+engine = "sqlite"
+path = "./data/control.db"
+tenants = "./data/tenants"
+
+[server]
+tenant = %q
+`, uuid.NewString())
+	if err := os.WriteFile(filepath.Join(home, "config.toml"), []byte(document), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	if code := runAdminCmd([]string{"tenant", "create", "--name", "global"}, &stdout, &stderr); code != 0 {
+		t.Fatalf("tenant create from global config: exit=%d\nstdout=%s\nstderr=%s", code, stdout.String(), stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "created: yes") {
+		t.Fatalf("tenant create did not use the global config storage:\n%s", stdout.String())
+	}
+	if _, err := os.Stat(filepath.Join(home, "data", "control.db")); err != nil {
+		t.Fatalf("global config storage file was not created under KEEL_HOME: %v", err)
 	}
 }

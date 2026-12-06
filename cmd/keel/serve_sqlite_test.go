@@ -3,14 +3,13 @@
 package main
 
 // The serve graph assembles the SQLite core profile (see
-// serve_lite_e2e_test.go). The operator commands open SQLite through
-// --project; the legacy KEEL_DSN path stays PostgreSQL-only.
+// serve_lite_e2e_test.go). The operator commands open SQLite through the
+// layered config (--project, or the global config when --project is absent).
 
 import (
 	"context"
-	"errors"
-	"io"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -20,12 +19,12 @@ import (
 	"github.com/jixoai/keel/internal/store"
 )
 
-func TestAdminLegacyDSNRejectsSQLite(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "control.db")
-	t.Setenv("KEEL_DSN", "sqlite:"+path)
-	_, err := adminStore(context.Background(), io.Discard)
-	if !errors.Is(err, store.ErrBackendUnsupported) {
-		t.Fatalf("adminStore(SQLite DSN) = %v, want ErrBackendUnsupported (use --project)", err)
+func TestAdminWithoutProjectRejectsLegacyDSN(t *testing.T) {
+	t.Setenv("KEEL_HOME", t.TempDir())
+	t.Setenv("KEEL_DSN", "sqlite:"+filepath.Join(t.TempDir(), "control.db"))
+	_, err := parseAdminTarget("", "")
+	if err == nil || !strings.Contains(err.Error(), "no --project and global config") {
+		t.Fatalf("parseAdminTarget without a config = %v, want a readable config error", err)
 	}
 }
 

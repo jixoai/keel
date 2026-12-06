@@ -1,7 +1,7 @@
 // Command gen-win-icon turns the product PNG into the Windows icon resource
 // the Go linker embeds in every windows/amd64 Keel executable.
 //
-// The outer `keel.exe` / `keel-full.exe` / `keel-lite.exe` is a Go console PE;
+// The outer `keel.exe` is a Go console PE;
 // the NSH window client's `Keel.exe` is a different binary and its icon never
 // reaches Explorer, the taskbar or a Start Menu shortcut. This generator writes
 // cmd/keel/rsrc_windows_amd64.syso, which the Go toolchain links into the

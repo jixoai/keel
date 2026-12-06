@@ -79,8 +79,6 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runSkillsCmd(args[1:], stdout, stderr)
 	case "admin":
 		return runAdminCmd(args[1:], stdout, stderr)
-	case "db":
-		return runDBCmd(args[1:], stdout, stderr)
 	case "update":
 		return runUpdateCmd(args[1:], stdout, stderr)
 	case "doctor":
@@ -102,7 +100,7 @@ func usage(w io.Writer) {
 	fmt.Fprint(w, `keel — the Bot product shell over the Keel runtime
 
 Usage:
-  keel start [flags]     One-command local product: bundled/downloaded PostgreSQL + web, opens the browser
+  keel start [flags]     One-command local product: local SQLite mount + embedded web, opens the browser
   keel install [flags]   Register this binary as the platform app (macOS .app; no notarization)
   keel uninstall         Remove the installed app (keeps data unless --purge)
   keel serve [flags]     Host one project (Harness API /v1, web UI and SSE on one origin)
@@ -113,15 +111,13 @@ Usage:
   keel model <cmd>       Read/manage the model registry (providers|list|show|catalog|provider ...)
   keel skills <cmd>      Manage the tenant skill library (list|show|install|update|pin|unpin|remove|sources)
   keel admin <cmd>       Provision tenants, API keys and quotas (operator)
-  keel db <cmd>          Manage the local development PostgreSQL 18 cluster
-                         (start|stop|status|dsn|env|reset)
   keel update [flags]    Self-update from GitHub releases (--check|--force|--manifest|--mirror)
   keel doctor [flags]    Diagnose configuration and build artifacts
   keel version           Print version and build information
 
 Deployment config (serve, daemon, admin):
   --project <root>         project directory containing keel.toml (serve: default .;
-                           admin: empty uses KEEL_DSN)
+                           admin: optional; without it the global config is used)
   --config <path>          global config (default $KEEL_HOME/config.toml or ~/.keel/config.toml)
   The effective document is global < <root>/keel.toml < <root>/keel.local.toml.
   Listener, auth, tenant, storage, assembly, MCP and module topology come only
@@ -146,7 +142,7 @@ Environment (serve, daemon; operational only):
 Environment (update):
   KEEL_UPDATE_MANIFEST     release page / custom manifest (persisted update.json wins)
   KEEL_UPDATE_MIRROR       gh-proxy prefix or {url} template for GitHub URLs
-  KEEL_DOWNLOAD_MIRROR     alias for the thin runtime downloader and updater
+  KEEL_DOWNLOAD_MIRROR     alias for the updater download mirror
   KEEL_GH_PROXY            alias for KEEL_DOWNLOAD_MIRROR
   KEEL_HOME                install state dir (update.json, runtime, data)
 

@@ -4,20 +4,12 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
-	"fmt"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"testing/fstest"
-
-	"github.com/ulikunitz/xz"
 )
 
 func tarGzFixture(t *testing.T, files map[string]string) []byte {
@@ -37,31 +29,6 @@ func tarGzFixture(t *testing.T, files map[string]string) []byte {
 		t.Fatal(err)
 	}
 	if err := gz.Close(); err != nil {
-		t.Fatal(err)
-	}
-	return buf.Bytes()
-}
-
-func xzTarFixture(t *testing.T, files map[string]string) []byte {
-	t.Helper()
-	var buf bytes.Buffer
-	xw, err := xz.NewWriter(&buf)
-	if err != nil {
-		t.Fatal(err)
-	}
-	tw := tar.NewWriter(xw)
-	for name, body := range files {
-		if err := tw.WriteHeader(&tar.Header{Name: name, Mode: 0o755, Size: int64(len(body))}); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := tw.Write([]byte(body)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := tw.Close(); err != nil {
-		t.Fatal(err)
-	}
-	if err := xw.Close(); err != nil {
 		t.Fatal(err)
 	}
 	return buf.Bytes()
@@ -146,71 +113,48 @@ func TestEnsureRuntimeExtractsEmbeddedWeb(t *testing.T) {
 	}
 }
 
-func TestDownloadPGRuntimeFromVerifiesAndExtracts(t *testing.T) {
-	payload := xzTarFixture(t, map[string]string{
-		"bin/initdb":         "#!/bin/sh\necho PostgreSQL 18\n",
-		"lib/libpq.so":       "library",
-		"share/postgres.bki": "catalog",
+// TestEnsureRuntimeSourceCheckoutIsNoop pins the source-checkout path: no
+// embedded assets means no runtime directory and no error, so `keel start` can
+// fall back to web/dist and the local SQLite mount.
+func TestEnsureRuntimeSourceCheckoutIsNoop(t *testing.T) {
+	swapBundledAssets(t, map[string][]byte{
+		embeddedReadme: []byte("source build\n"),
 	})
-	sum := sha256.Sum256(payload)
-	asset := "keel-pg-18.7.0-test.txz"
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/" + asset:
-			_, _ = w.Write(payload)
-		case "/SHA256SUMS.txt":
-			fmt.Fprintf(w, "%s  %s\n", hex.EncodeToString(sum[:]), asset)
-		default:
-			http.NotFound(w, r)
-		}
-	}))
-	defer srv.Close()
-
-	root := t.TempDir()
-	if err := downloadPGRuntimeFrom(root, asset, srv.URL+"/"+asset, srv.URL+"/SHA256SUMS.txt"); err != nil {
-		t.Fatal(err)
-	}
-	data, err := os.ReadFile(filepath.Join(root, "pg", "bin", "initdb"))
+	home := t.TempDir()
+	t.Setenv("KEEL_HOME", home)
+	root, err := ensureRuntime(nil)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("ensureRuntime on a source checkout: %v", err)
 	}
-	if !strings.Contains(string(data), "PostgreSQL 18") {
-		t.Fatalf("initdb=%q", data)
+	if root != "" {
+		t.Fatalf("root = %q; want no bundled runtime", root)
+	}
+	if _, err := os.Stat(filepath.Join(home, "runtime")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("source checkout created a runtime directory: %v", err)
 	}
 }
 
-func TestDownloadPGRuntimeFromRejectsChecksum(t *testing.T) {
-	payload := xzTarFixture(t, map[string]string{"bin/initdb": "x"})
-	asset := "keel-pg-18.7.0-test.txz"
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/" + asset:
-			_, _ = w.Write(payload)
-		case "/SHA256SUMS.txt":
-			fmt.Fprintf(w, "%s  %s\n", strings.Repeat("0", 64), asset)
-		default:
-			http.NotFound(w, r)
-		}
-	}))
-	defer srv.Close()
-
-	root := t.TempDir()
-	err := downloadPGRuntimeFrom(root, asset, srv.URL+"/"+asset, srv.URL+"/SHA256SUMS.txt")
-	if err == nil || !strings.Contains(err.Error(), "checksum mismatch") {
-		t.Fatalf("error = %v; want a checksum mismatch", err)
-	}
-	if _, statErr := os.Stat(filepath.Join(root, "pg")); !errors.Is(statErr, os.ErrNotExist) {
-		t.Fatalf("checksum failure installed a PostgreSQL tree: %v", statErr)
-	}
-}
-
-func TestPGRuntimeAssetName(t *testing.T) {
-	name, err := pgRuntimeAssetName()
+// TestEnsureRuntimeWebOnlyExtractsWebAndMarker pins the single-binary runtime:
+// the embedded web client is the only required asset, and no PostgreSQL marker
+// or pg/ tree is created.
+func TestEnsureRuntimeWebOnlyExtractsWebAndMarker(t *testing.T) {
+	payload := tarGzFixture(t, map[string]string{"index.html": "<html>keel</html>"})
+	swapBundledAssets(t, map[string][]byte{embeddedWebArchive: payload})
+	home := t.TempDir()
+	t.Setenv("KEEL_HOME", home)
+	root, err := ensureRuntime(nil)
 	if err != nil {
-		t.Skipf("unsupported platform: %v", err)
+		t.Fatal(err)
 	}
-	want := "keel-pg-" + pgRuntimeVersion + "-" + runtime.GOOS + "-" + runtime.GOARCH + ".txz"
-	if name != want {
-		t.Fatalf("asset=%q want %q", name, want)
+	if want := filepath.Join(home, "runtime", version); root != want {
+		t.Fatalf("root=%q want %q", root, want)
+	}
+	if _, err := os.Stat(filepath.Join(root, "web", "index.html")); err != nil {
+		t.Fatalf("web client missing: %v", err)
+	}
+	for _, name := range []string{".pg-ready", "pg"} {
+		if _, err := os.Stat(filepath.Join(root, name)); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("runtime created PostgreSQL artifact %q: %v", name, err)
+		}
 	}
 }

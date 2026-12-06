@@ -1,8 +1,8 @@
 // `keel start`: the one command a downloaded binary needs. It extracts the
-// embedded runtime (PostgreSQL + web + native client), lets the existing auto-DB
-// path initialize the local cluster, starts the product server on loopback, and
-// opens the native window (or the browser when this build has no native client).
-// No KEEL_DSN, no Docker, no manual initdb.
+// embedded web client (and native client where the platform has one), creates
+// the local SQLite mount under KEEL_HOME, starts the product server on loopback,
+// and opens the native window (or the browser when this build has no native
+// client). No KEEL_DSN, no Docker, no manual database setup.
 package main
 
 import (
@@ -87,22 +87,15 @@ func runStartCmd(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
-	runtimeDir := ""
-	if usesBundledRuntime() {
-		dir, err := ensureRuntime(stderr)
-		if err != nil {
-			fmt.Fprintf(stderr, "keel start: %v\n", err)
-			return 1
-		}
-		runtimeDir = dir
-	}
-	if !supportsLocalPostgres() {
-		fmt.Fprintln(stderr, "keel start: this build has no PostgreSQL runtime (lite/source); using the local PostgreSQL on PATH")
+	runtimeDir, err := ensureRuntime(stderr)
+	if err != nil {
+		fmt.Fprintf(stderr, "keel start: %v\n", err)
+		return 1
 	}
 	// The local desktop must have a durable secret box without manual setup:
 	// persist one key under KEEL_HOME and pass it to serveOptions. Never
-	// export it process-wide: child processes (browser, PostgreSQL, MCP
-	// servers, hooks, updater) must not inherit the deployment secret.
+	// export it process-wide: child processes (browser, MCP servers, hooks,
+	// updater) must not inherit the deployment secret.
 	localSecret, err := ensureLocalSecretKey()
 	if err != nil {
 		fmt.Fprintf(stderr, "keel start: %v\n", err)

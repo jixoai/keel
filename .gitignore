@@ -13,17 +13,15 @@ __pycache__/
 /keel.exe
 /board-sync-e2e
 
-# self-contained release assets (scripts/package-self-contained.sh)
+# release assets staged by .github/workflows/release.yml
 /cmd/keel/assets/web/
 /cmd/keel/assets/web.tar.gz
 /cmd/keel/assets/client.tar.gz
 /cmd/keel/assets/client.zip
 /cmd/keel/assets/icon.png
 /cmd/keel/assets/README.md
-# legacy path from before pgassets/ split; remove stale copies
+# legacy PostgreSQL asset from the retired embedded runtime
 /cmd/keel/assets/pg.txz
-/cmd/keel/pgassets/*
-!/cmd/keel/pgassets/README.txt
 
 # release staging
 /dist/

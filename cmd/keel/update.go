@@ -16,11 +16,10 @@ import (
 	"github.com/jixoai/keel/internal/selfupdate"
 )
 
-// updateAssetStem is the release variant stem for this build ("keel",
-// "keel-full" or "keel-lite"). The release-slim runtime variant files define
-// it at build time; the source build is "keel". Keeping the hook here lets the
-// updater stay in internal/selfupdate while a variant build names itself.
-var updateAssetStem = currentRuntimeVariant().assetStem()
+// updateAssetStem is the single product asset stem. There are no keel-full or
+// keel-lite variants any more; an old variant installation is told to reinstall
+// (see internal/selfupdate.ErrLegacyVariant).
+var updateAssetStem = assetStem
 
 func runUpdateCmd(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("keel update", flag.ContinueOnError)
