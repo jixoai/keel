@@ -88,19 +88,19 @@
 
 ## 5. 移除内嵌 PG 与发布变体
 
-- [ ] 5.1 删除 `cmd/keel/pgassets/**`、`pg_embedded.go`/stub、`runtime_variant_full.go`、
+- [x] 5.1 删除 `cmd/keel/pgassets/**`、`pg_embedded.go`/stub、`runtime_variant_full.go`、
   `pgRuntimeVersion`、`ensurePGRuntime`/`pgSignature`/`downloadPGRuntime*`、
   `cmd/keel/db.go` 及测试、`scripts/package-self-contained.sh`。
-- [ ] 5.2 删除 `keel_thin`/`keel_pg_embedded`/`keel_lite` 标签与 `runtime_variant_*` 分支；
+- [x] 5.2 删除 `keel_thin`/`keel_pg_embedded`/`keel_lite` 标签与 `runtime_variant_*` 分支；
   `assetStem()` 恒为 `keel`；`hasInstallableAssets()` 只要求内嵌 web；`ensureRuntime` 只处理
   web/native client/icon。
-- [ ] 5.3 release.yml 单 `keel` 构建；删除 PG Maven 下载、full/lite、PG 体积门与版本 sed；
+- [x] 5.3 release.yml 单 `keel` 构建；删除 PG Maven 下载、full/lite、PG 体积门与版本 sed；
   单一体积门按实测；Windows PE icon 只处理 `keel.exe`。
-- [ ] 5.4 `keel update` 只查 `keel` 资产；新 installer 检测 `keel-full`/`keel-lite`/旧
+- [x] 5.4 `keel update` 只查 `keel` 资产；新 installer 检测 `keel-full`/`keel-lite`/旧
   `$KEEL_HOME/dev-pg`/`$KEEL_HOME/runtime/*/pg` 并提示重装/接管；不声称旧 updater 能显示新错误。
-- [ ] 5.5 Docker/`cmd/runtime` 文档边界：PostgreSQL-only 容器运行时，不纳入 mount 模型；
+- [x] 5.5 Docker/`cmd/runtime` 文档边界：PostgreSQL-only 容器运行时，不纳入 mount 模型；
   compose 仍可用 external PG；`docs/STORAGE-MOUNTS.md` 写清。
-- [ ] 5.6 全平台构建：darwin/linux/windows amd64/arm64；`rg` 无旧变体/pgassets 引用。
+- [x] 5.6 全平台构建：darwin/linux/windows amd64/arm64；`rg` 无旧变体/pgassets 引用。
 
 ## 6. 数据域绑定
 
