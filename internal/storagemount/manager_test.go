@@ -423,6 +423,32 @@ func (h *captureHandler) WithGroup(string) slog.Handler      { return h }
 
 func (h *captureHandler) captured() []string { return h.messages }
 
+// TestManagerCoreDSNIsAccepted proves the "sqlite:<absolute path>" DSN the
+// manager builds is the form store.Open resolves: the core store reports the
+// SQLite backend after a successful open.
+func TestManagerCoreDSNIsAccepted(t *testing.T) {
+	core := sqliteCore("local", filepath.Join(t.TempDir(), "keel.db"))
+	layout, err := NewLayout(core)
+	if err != nil {
+		t.Fatalf("NewLayout: %v", err)
+	}
+	cfg, err := StoreConfig(core, layout, nil)
+	if err != nil {
+		t.Fatalf("StoreConfig: %v", err)
+	}
+	if cfg.DSN != "sqlite:"+layout.Core() {
+		t.Fatalf("DSN = %q, want sqlite:%s", cfg.DSN, layout.Core())
+	}
+	st, err := store.Open(context.Background(), cfg)
+	if err != nil {
+		t.Fatalf("store.Open(%q): %v", cfg.DSN, err)
+	}
+	defer st.Close()
+	if st.Backend() != store.BackendSQLite {
+		t.Fatalf("backend = %q, want sqlite", st.Backend())
+	}
+}
+
 // TestAnchorJSONShape pins the anchor's on-disk contract: the manager slice and
 // an external tool both read it.
 func TestAnchorJSONShape(t *testing.T) {

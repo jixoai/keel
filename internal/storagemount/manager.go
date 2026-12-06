@@ -768,11 +768,33 @@ func postgresDSNWithSchema(dsn, schema string) string {
 	if schema == "" || schema == "public" {
 		return dsn
 	}
-	separator := "?"
-	if strings.Contains(dsn, "?") {
-		separator = "&"
+	// pgx accepts both forms. A URL DSN gets the parameter through the query
+	// string; a keyword DSN appends it as a keyword. Concatenating "?search_path"
+	// onto "host=… dbname=…" would produce an invalid DSN, which is why the two
+	// forms are handled separately.
+	if isPostgresURL(dsn) {
+		parsed, err := url.Parse(dsn)
+		if err != nil {
+			// A malformed URL is a caller error the open path will surface;
+			// returning the input unchanged keeps this helper a pure transform.
+			return dsn
+		}
+		query := parsed.Query()
+		query.Set("search_path", schema)
+		parsed.RawQuery = query.Encode()
+		return parsed.String()
 	}
-	return dsn + separator + "search_path=" + url.QueryEscape(schema)
+	// Keyword form. schema already matches [a-z_][a-z0-9_]*, so it needs no
+	// quoting. pgx carries an unknown keyword into RuntimeParams, which the
+	// server applies as search_path.
+	return strings.TrimSpace(dsn) + " search_path=" + schema
+}
+
+// isPostgresURL reports whether dsn uses the URL form pgx parses with
+// net/url, rather than the keyword form.
+func isPostgresURL(dsn string) bool {
+	trimmed := strings.TrimSpace(dsn)
+	return strings.HasPrefix(trimmed, "postgres://") || strings.HasPrefix(trimmed, "postgresql://")
 }
 
 // mountByName finds a declared mount.

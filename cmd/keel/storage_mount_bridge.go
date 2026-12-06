@@ -17,6 +17,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"path/filepath"
+
 	"github.com/jixoai/keel/internal/deploymentconfig"
 	"github.com/jixoai/keel/internal/storageengine"
 	"github.com/jixoai/keel/internal/storagemount"
@@ -42,6 +44,20 @@ type coreMountSelection struct {
 	WALLimit        *int64
 	FailClosed      *bool
 	Synchronous     string
+}
+
+// storageIdentityFile resolves the library-external anchor path for a project:
+// <project home>/.keel/storage-identity.json. It lives outside the database on
+// purpose, so pointing core at a fresh empty file is detectable.
+func storageIdentityFile(project *deploymentconfig.Project) string {
+	home := strings.TrimSpace(project.Home)
+	if home == "" {
+		home = strings.TrimSpace(project.Root)
+	}
+	if home == "" {
+		return ""
+	}
+	return filepath.Join(home, ".keel", storagemount.AnchorFileName)
 }
 
 // resolveCoreMount maps the document's storage section to the core mount. It

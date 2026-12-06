@@ -28,7 +28,8 @@ func runDoctorCmd(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("keel doctor", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	var (
-		dsn      = fs.String("dsn", os.Getenv("KEEL_DSN"), "PostgreSQL DSN to test (default KEEL_DSN; keel serve reads storage.dsn_env)")
+		project  = fs.String("project", "", "project root: report its core mount, engine, bindings and identity anchor")
+		dsn      = fs.String("dsn", os.Getenv("KEEL_DSN"), "PostgreSQL DSN to test (legacy single-store path; keel serve reads storage mounts)")
 		checkDB  = fs.Bool("db", false, "connect to the database and check the schema (read-only)")
 		webDir   = fs.String("web-dir", envOr("KEEL_SERVE_WEB_DIR", defaultServeWebDir), "web build directory")
 		tuiBin   = fs.String("tui-bin", os.Getenv("KEEL_TUI_BIN"), "NSH TUI binary")
@@ -100,9 +101,21 @@ func runDoctorCmd(args []string, stdout, stderr io.Writer) int {
 	}
 	checks = append(checks, doctorCheck{"listen", "info", *addr})
 
+	// A project declares its storage as named mounts; the doctor reports that
+	// view when --project is given, and only falls back to the legacy DSN check
+	// otherwise. PostgreSQL is not assumed to be the only path.
+	var projectErr error
+	if strings.TrimSpace(*project) != "" {
+		checks, projectErr = appendProjectStorageChecks(checks, *project, *checkDB)
+	}
 	switch {
+	case projectErr != nil:
+		checks = append(checks, doctorCheck{"storage", "fail", projectErr.Error()})
+	case strings.TrimSpace(*project) != "":
+		// The project check already reported the database; nothing to add.
 	case *dsn == "":
-		checks = append(checks, doctorCheck{"database", "fail", "KEEL_DSN is unset"})
+		checks = append(checks, doctorCheck{"database", "info",
+			"no --project and KEEL_DSN is unset; storage topology lives in [[storage.mounts]]"})
 	case !*checkDB:
 		checks = append(checks, doctorCheck{"database", "info", "DSN configured; pass --db to test connectivity and schema"})
 	default:

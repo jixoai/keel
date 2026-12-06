@@ -21,6 +21,8 @@ import (
 	"github.com/jixoai/keel/internal/harnessapi"
 	"github.com/jixoai/keel/internal/hotrestart"
 	"github.com/jixoai/keel/internal/logsafe"
+	"github.com/jixoai/keel/internal/storageengine"
+	"github.com/jixoai/keel/internal/storagemount"
 )
 
 // version is the keel product version. It is deliberately separate from the
@@ -450,6 +452,15 @@ func applyProjectConfig(opts serveOptions, project *deploymentconfig.Project) (s
 		if err != nil {
 			return opts, err
 		}
+		// The mount model is the runtime source of truth for serve.
+		opts.Storage = storagemount.Config{
+			CoreMount:    config.Storage.CoreMount,
+			Mounts:       append([]storageengine.MountSpec(nil), config.Storage.Mounts...),
+			DSNs:         project.Secrets.MountDSNs,
+			IdentityFile: storageIdentityFile(project),
+		}
+		// The legacy single-store fields stay populated so admin, daemon and the
+		// not-yet-migrated board/superagent wiring keep working in this slice.
 		opts.Backend = selection.Backend
 		opts.DSN = selection.DSN
 		opts.SQLiteTenantDir = selection.SQLiteTenantDir

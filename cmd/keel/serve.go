@@ -73,6 +73,7 @@ import (
 	"github.com/jixoai/keel/internal/sessionpolicy"
 	"github.com/jixoai/keel/internal/skilllib"
 	"github.com/jixoai/keel/internal/spillblob"
+	"github.com/jixoai/keel/internal/storagemount"
 	"github.com/jixoai/keel/internal/store"
 	"github.com/jixoai/keel/internal/stream"
 	"github.com/jixoai/keel/internal/superagent"
@@ -90,6 +91,14 @@ import (
 // config plus operational flags).
 type serveOptions struct {
 	Addr string
+	// Storage is the mount-based deployment: core_mount plus the declared
+	// mounts. A non-empty CoreMount makes runServe open the core through a
+	// storagemount.Manager; a zero value keeps the legacy Backend/DSN path for
+	// tests and embedders until slice 5 removes it.
+	Storage storagemount.Config
+	// StorageManager is the opened manager (set by runServe when Storage is
+	// configured). Nil on the legacy path.
+	StorageManager *storagemount.Manager
 	// Backend selects the storage dialect. Empty infers it from the DSN scheme;
 	// the serve graph branches on the opened store's resolved backend
 	// (postgres or sqlite). An unknown backend fails typed.
@@ -494,8 +503,8 @@ func runServe(parent context.Context, opts serveOptions) error {
 	if log == nil {
 		log = slog.Default()
 	}
-	if opts.DSN == "" {
-		return errors.New("storage is not configured: set storage.dsn_env (PostgreSQL) or storage.sqlite_control (SQLite) in the project config")
+	if opts.DSN == "" && opts.Storage.CoreMount == "" {
+		return errors.New("storage is not configured: declare [[storage.mounts]] entries and set storage.core_mount in the project config")
 	}
 	if opts.Addr == "" {
 		opts.Addr = defaultServeAddr
@@ -588,26 +597,62 @@ func runServe(parent context.Context, opts serveOptions) error {
 	keelmetrics.BindGoRuntime(metricsReg)
 	sqliteMetrics := keelmetrics.NewSQLiteSet(metricsReg)
 
-	st, err := store.Open(ctx, store.Config{
-		DSN:             opts.DSN,
-		Backend:         opts.Backend,
-		SQLiteTenantDir: opts.SQLiteTenantDir,
-		// A cluster that forbids CREATE ROLE (a managed service) has to provision
-		// the tenant role out of band; storage.disable_rls=true is the explicit
-		// switch for that deployment. The default is on, because RLS is the schema
-		// contract.
-		DisableRLS: opts.DisableRLS,
-		// An upgrade from the deployment-level plugin inventory adopts those rows
-		// into the serving tenant (one process = one tenant).
-		PluginTenant: opts.TenantID,
-		// SQLite engine governance: bounded WAL growth, fail-closed sync errors
-		// and fixed-cardinality metrics. Ignored by PostgreSQL.
-		SQLiteWALLimit:              opts.SQLiteWALLimit,
-		SQLiteFailClosedOnSyncError: opts.SQLiteFailClosedOnSyncError,
-		SQLiteObserver:              sqliteMetrics,
-	})
-	if err != nil {
-		return fmt.Errorf("open store: %w", err)
+	// Two paths share one variable: the mount Manager owns the core store when
+	// the deployment declares mounts, and the legacy single-store path (a Config
+	// built by a test or an embedder) stays until slice 5 removes it. Everything
+	// below uses the same *store.Store either way, so kernel, placement, board
+	// and the HTTP host never learn about mounts.
+	var st *store.Store
+	if opts.Storage.CoreMount != "" {
+		manager, err := storagemount.Open(ctx, opts.Storage, storagemount.Deps{
+			TenantID:       opts.TenantID,
+			DisableRLS:     opts.DisableRLS,
+			SQLiteObserver: sqliteMetrics,
+			Logger:         log,
+		})
+		if err != nil {
+			return err
+		}
+		managerCloser := manager
+		closers = append(closers, func() {
+			if err := managerCloser.Close(); err != nil {
+				log.Error("close storage manager", "err", err)
+			}
+		})
+		opened, ok := manager.Core().(*store.Store)
+		if !ok {
+			manager.Close()
+			return errors.New("serve storage: manager core is not a store handle")
+		}
+		opts.StorageManager = manager
+		st = opened
+		log.Info("core storage opened from a mount",
+			"mount", manager.CoreMount(),
+			"engine", string(manager.CoreLayout().Engine),
+			"bound_scopes", len(manager.Bindings().Bindings))
+	} else {
+		opened, err := store.Open(ctx, store.Config{
+			DSN:             opts.DSN,
+			Backend:         opts.Backend,
+			SQLiteTenantDir: opts.SQLiteTenantDir,
+			// A cluster that forbids CREATE ROLE (a managed service) has to
+			// provision the tenant role out of band; disable_rls is the explicit
+			// switch for that deployment. The default is on, because RLS is the
+			// schema contract.
+			DisableRLS: opts.DisableRLS,
+			// An upgrade from the deployment-level plugin inventory adopts those
+			// rows into the serving tenant (one process = one tenant).
+			PluginTenant: opts.TenantID,
+			// SQLite engine governance: bounded WAL growth, fail-closed sync
+			// errors and fixed-cardinality metrics. Ignored by PostgreSQL.
+			SQLiteWALLimit:              opts.SQLiteWALLimit,
+			SQLiteFailClosedOnSyncError: opts.SQLiteFailClosedOnSyncError,
+			SQLiteObserver:              sqliteMetrics,
+		})
+		if err != nil {
+			return fmt.Errorf("open store: %w", err)
+		}
+		st = opened
 	}
 	closers = append(closers, func() { closeStoreAndLog(st, log) })
 	// The graph is assembled per dialect below: PostgreSQL keeps its pgx-backed

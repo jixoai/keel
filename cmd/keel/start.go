@@ -25,6 +25,7 @@ import (
 
 	"github.com/jixoai/keel/internal/deploymentconfig"
 	"github.com/jixoai/keel/internal/logsafe"
+	"github.com/jixoai/keel/internal/store"
 )
 
 // runDefaultCmd is what a double-click (or a bare `keel`) does: on Windows and
@@ -67,13 +68,20 @@ func runDefaultCmd(stdout, stderr io.Writer) int {
 }
 
 func runStartCmd(args []string, stdout, stderr io.Writer) int {
+	// --dsn and --no-auto-db are gone with the single-backend model: the local
+	// product always starts on an embedded SQLite mount under KEEL_HOME. The
+	// removal is detected from the raw args before flag.Parse, because flag
+	// would otherwise report a generic "flag provided but not defined" that
+	// does not tell an operator what replaced them.
+	if legacy := removedStartFlag(args); legacy != "" {
+		fmt.Fprintf(stderr, "keel start: %s was removed; keel start always uses the local SQLite mount at $KEEL_HOME/data/keel.db and takes no DSN\n", legacy)
+		return 2
+	}
 	fs := flag.NewFlagSet("keel start", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	var (
-		addr     = fs.String("addr", envOr("KEEL_SERVE_ADDR", "127.0.0.1:13750"), "listen address")
-		dsn      = fs.String("dsn", os.Getenv("KEEL_DSN"), "PostgreSQL DSN (default: the bundled local cluster)")
-		noOpen   = fs.Bool("no-open", false, "do not open the browser")
-		noAutoDB = fs.Bool("no-auto-db", envBool("KEEL_NO_AUTO_DB"), "do not auto-initialize a local PostgreSQL cluster when no DSN is set")
+		addr   = fs.String("addr", envOr("KEEL_SERVE_ADDR", "127.0.0.1:13750"), "listen address")
+		noOpen = fs.Bool("no-open", false, "do not open the browser")
 	)
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -101,19 +109,12 @@ func runStartCmd(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 
-	dsnValue := strings.TrimSpace(*dsn)
-	if dsnValue == "" {
-		if *noAutoDB {
-			fmt.Fprintln(stderr, "keel start: no DSN is set and --no-auto-db/KEEL_NO_AUTO_DB disables the local development cluster")
-			return 2
-		}
-		autoDSN, dir, err := ensureAutoDevDB(stderr)
-		if err != nil {
-			fmt.Fprintf(stderr, "keel start: %v\n", err)
-			return 1
-		}
-		fmt.Fprintf(stderr, "keel start: no DSN, using the local development database at %s\n", dir)
-		dsnValue = autoDSN
+	// The local product's storage is one embedded SQLite mount under KEEL_HOME.
+	// No PostgreSQL, no DSN, no auto-initialized cluster.
+	localMount, err := localSQLiteMount()
+	if err != nil {
+		fmt.Fprintf(stderr, "keel start: %v\n", err)
+		return 1
 	}
 
 	tenant, err := localTenant()
@@ -139,7 +140,12 @@ func runStartCmd(args []string, stdout, stderr io.Writer) int {
 	opts.SubagentMaxDepth = depth
 	opts.SubagentMaxChildren = children
 	opts.Addr = *addr
-	opts.DSN = dsnValue
+	opts.Storage = localMount.storageConfig()
+	// The legacy single-store fields mirror the local mount for the parts of the
+	// serve graph that still read them in this slice.
+	opts.Backend = store.BackendSQLite
+	opts.DSN = "sqlite:" + localMount.layout.Core()
+	opts.SQLiteTenantDir = localMount.layout.Tenants()
 	opts.TenantID = tenantID
 	opts.AuthMode = authModeLocalOnly
 	opts.Modules = localProductModules()
@@ -170,6 +176,26 @@ func runStartCmd(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	return 0
+}
+
+// removedStartFlag names the deleted flag present in args, if any. It matches
+// "--dsn", "-dsn", "--dsn=value" and the same forms for --no-auto-db.
+func removedStartFlag(args []string) string {
+	for _, arg := range args {
+		name := arg
+		if !strings.HasPrefix(name, "-") {
+			continue
+		}
+		name = strings.TrimLeft(name, "-")
+		if index := strings.IndexByte(name, '='); index >= 0 {
+			name = name[:index]
+		}
+		switch name {
+		case "dsn", "no-auto-db":
+			return "--" + name
+		}
+	}
+	return ""
 }
 
 // localProductModules is the bundled product's module graph: identity and
