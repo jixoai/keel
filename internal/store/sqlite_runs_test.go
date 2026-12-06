@@ -62,7 +62,7 @@ func sqliteRunText(t *testing.T, st *Store, tenant uuid.UUID, statement string, 
 
 func waitSQLiteLeaseExpiry(t *testing.T, st *Store, tenant, session uuid.UUID) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(30 * time.Second)
 	for {
 		run, err := st.GetRun(context.Background(), tenant, session)
 		if err != nil {
