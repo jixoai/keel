@@ -74,6 +74,7 @@ import (
 	"github.com/jixoai/keel/internal/skilllib"
 	"github.com/jixoai/keel/internal/spillblob"
 	"github.com/jixoai/keel/internal/storagemount"
+	"github.com/jixoai/keel/internal/storageregistry"
 	"github.com/jixoai/keel/internal/store"
 	"github.com/jixoai/keel/internal/stream"
 	"github.com/jixoai/keel/internal/superagent"
@@ -626,6 +627,13 @@ func runServe(parent context.Context, opts serveOptions) error {
 		}
 		opts.StorageManager = manager
 		st = opened
+		// Only the modules this process actually opens are required to resolve:
+		// an enabled board/superagent with a broken binding fails startup, a
+		// disabled one's stale binding is a warning.
+		if err := manager.RequireEnabledBindings(storagemount.EnabledBindingsScopes(
+			opts.Modules.Board.Enabled, opts.Modules.Superagent.Enabled)); err != nil {
+			return err
+		}
 		log.Info("core storage opened from a mount",
 			"mount", manager.CoreMount(),
 			"engine", string(manager.CoreLayout().Engine),
@@ -1426,11 +1434,12 @@ func runServe(parent context.Context, opts serveOptions) error {
 
 	// --- board (keel-plugin-split) ---
 	// The board is an independent plugin and storage surface selected by
-	// [modules.board]. A disabled module opens no storage and keeps the route
-	// shape (404 board_disabled); an enabled module either opens its adapter and
-	// configuration namespace or fails startup with a typed error naming the
-	// project configuration. No KEEL_BOARD_* variable is consulted.
-	boardCfg, err := boardConfigFromProject(opts.Modules.Board, opts.Secrets)
+	// [modules.board]. Whether it is ON is module config; WHERE its data lives
+	// is the board binding. A disabled module opens no storage and keeps the
+	// route shape (404 board_disabled); an enabled module resolves its mount
+	// first, then opens the adapter and configuration namespace or fails startup
+	// with a typed error naming the scope, the mount and the config.
+	boardCfg, err := boardConfigFromBinding(opts.Modules.Board, boardBindingFor(opts, storageregistry.ScopeBoard))
 	if err != nil {
 		return err
 	}
@@ -2078,7 +2087,7 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 	// service). It is closed by productLayer.close, after the plugin graph is
 	// unloaded. It must not be closed while newProductLayer is still returning.
 	superagentChanges := newSuperagentChangeSink()
-	superagentCfg, err := superagentConfigFromProject(opts.Modules.Superagent, opts.Secrets)
+	superagentCfg, err := superagentConfigFromBinding(opts.Modules.Superagent, opts.Secrets, superagentBindingFor(opts))
 	if err != nil {
 		return nil, err
 	}
@@ -2093,7 +2102,7 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 		}
 	}()
 	if superagentCfg.Enabled {
-		storage, storageErr := openSuperagentProjectStorage(ctx, superagentCfg, superagentStorageConfigForServe(opts, st.Backend()))
+		storage, storageErr := openSuperagentProjectStorage(ctx, superagentCfg, superagentStorageConfigForServe(superagentBindingFor(opts), opts))
 		if storageErr != nil {
 			return nil, storageErr
 		}

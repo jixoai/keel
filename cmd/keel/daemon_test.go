@@ -406,9 +406,6 @@ dsn_env = "KEEL_TEST_CORE_DSN"
 
 [modules.board]
 enabled = true
-backend = "postgres"
-dsn_env = "KEEL_TEST_BOARD_DSN"
-schema = "board"
 
 [modules.superagent]
 enabled = true
@@ -418,7 +415,6 @@ token_env = "KEEL_TEST_SUPERAGENT_TOKEN"
 orchestrator_bot = "o"
 worker_bot = "w"
 interval = "1s"
-sqlite_path = "./data/superagent.db"
 `)
 	project, err := deploymentconfig.LoadProject(root,
 		deploymentconfig.WithGlobalPath(filepath.Join(dir, "missing.toml")),
@@ -426,8 +422,6 @@ sqlite_path = "./data/superagent.db"
 			switch name {
 			case "KEEL_TEST_CORE_DSN":
 				return "postgres://core", true
-			case "KEEL_TEST_BOARD_DSN":
-				return "postgres://board", true
 			case "KEEL_TEST_SUPERAGENT_TOKEN":
 				return "token-value", true
 			default:
@@ -442,14 +436,20 @@ sqlite_path = "./data/superagent.db"
 	if err != nil {
 		t.Fatalf("applyProjectConfig: %v", err)
 	}
-	if opts.Secrets.BoardDSN != "postgres://board" || opts.Secrets.SuperagentToken != "token-value" {
+	// Board storage is a binding now, so only the super-agent token is a
+	// module-level secret.
+	if opts.Secrets.SuperagentToken != "token-value" {
 		t.Fatalf("module secrets = %+v", opts.Secrets)
+	}
+	if dsn, ok := opts.Secrets.DSNFor("core-pg"); !ok || dsn != "postgres://core" {
+		t.Fatalf("core mount secret = %+v", opts.Secrets.MountDSNs)
 	}
 	if opts.ProjectHome != root {
 		t.Fatalf("project home = %q, want %q", opts.ProjectHome, root)
 	}
-	if want := filepath.Join(root, "data", "superagent.db"); opts.Modules.Superagent.SQLitePath != want {
-		t.Fatalf("superagent sqlite_path = %q, want %q", opts.Modules.Superagent.SQLitePath, want)
+	// The mount list reaches serve as a Manager config.
+	if opts.Storage.CoreMount != "core-pg" || len(opts.Storage.Mounts) != 1 {
+		t.Fatalf("storage config = %+v", opts.Storage)
 	}
 }
 

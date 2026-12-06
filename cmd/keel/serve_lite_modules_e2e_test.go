@@ -25,13 +25,11 @@ import (
 	"github.com/jixoai/keel/internal/store"
 )
 
+// The modules document is behaviour only; storage follows the bindings, which
+// default to the local SQLite mount the helper declares.
 const liteModulesDocument = `
 [modules.board]
 enabled = true
-backend = "sqlite"
-profile = "single"
-sqlite_path = "./data/board.db"
-sqlite_busy_timeout = "250ms"
 
 [modules.superagent]
 enabled = true
@@ -49,9 +47,10 @@ human_slots = 1
 func seedLiteModules(t *testing.T, project liteProject) {
 	t.Helper()
 	ctx := context.Background()
+	// opts.DSN already carries the "sqlite:" scheme the mount bridge builds.
 	st, err := store.Open(ctx, store.Config{
 		Backend:         store.BackendSQLite,
-		DSN:             "sqlite:" + project.opts.DSN,
+		DSN:             project.opts.DSN,
 		SQLiteTenantDir: project.opts.SQLiteTenantDir,
 	})
 	if err != nil {
@@ -201,8 +200,10 @@ func TestLiteServeFullGraphSQLite(t *testing.T) {
 		t.Fatalf("board task = %d %s", status, body)
 	}
 
-	// The super-agent namespace is its own file; the board has its own file.
-	for _, name := range []string{"superagent.db", "board.db"} {
+	// The module namespaces are derived from the core SQLite mount
+	// (control.db): <stem>.superagent.db and <stem>.board.db. They are distinct
+	// files from the core control database.
+	for _, name := range []string{"control.superagent.db", "control.board.db"} {
 		if _, err := os.Stat(filepath.Join(project.root, "data", name)); err != nil {
 			t.Fatalf("module namespace %s: %v", name, err)
 		}
@@ -230,7 +231,7 @@ func TestLiteServeFullGraphSQLite(t *testing.T) {
 	// The input's selection was projected onto the session's ownership columns.
 	st, err := store.Open(context.Background(), store.Config{
 		Backend:         store.BackendSQLite,
-		DSN:             "sqlite:" + project.opts.DSN,
+		DSN:             project.opts.DSN,
 		SQLiteTenantDir: project.opts.SQLiteTenantDir,
 	})
 	if err != nil {

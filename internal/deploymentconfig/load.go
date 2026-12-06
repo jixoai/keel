@@ -319,21 +319,25 @@ type modulesLayer struct {
 }
 
 type boardLayer struct {
-	Enabled           *bool     `toml:"enabled"`
-	Backend           *string   `toml:"backend"`
-	Profile           *string   `toml:"profile"`
-	DSNEnv            *string   `toml:"dsn_env"`
-	SQLitePath        *string   `toml:"sqlite_path"`
-	SQLiteBusyTimeout *string   `toml:"sqlite_busy_timeout"`
-	Schema            *string   `toml:"schema"`
-	FileHosts         *[]string `toml:"file_hosts"`
-	ProviderHosts     *[]string `toml:"provider_hosts"`
-	MaxFileBytes      *int64    `toml:"max_file_bytes"`
-	MaxFiles          *int      `toml:"max_files"`
-	MaxLinks          *int      `toml:"max_links"`
-	MaxWebhookBytes   *int64    `toml:"max_webhook_bytes"`
-	FileTimeout       *string   `toml:"file_timeout"`
-	ChannelScan       *string   `toml:"channel_scan"`
+	Enabled         *bool     `toml:"enabled"`
+	FileHosts       *[]string `toml:"file_hosts"`
+	ProviderHosts   *[]string `toml:"provider_hosts"`
+	MaxFileBytes    *int64    `toml:"max_file_bytes"`
+	MaxFiles        *int      `toml:"max_files"`
+	MaxLinks        *int      `toml:"max_links"`
+	MaxWebhookBytes *int64    `toml:"max_webhook_bytes"`
+	FileTimeout     *string   `toml:"file_timeout"`
+	ChannelScan     *string   `toml:"channel_scan"`
+
+	// Deprecated storage keys. They are decoded so the loader can name them and
+	// point at `keel storage bind`; they are never translated. Slice 5 removes
+	// the fields with the rest of the legacy storage model.
+	Backend           *string `toml:"backend"`
+	Profile           *string `toml:"profile"`
+	DSNEnv            *string `toml:"dsn_env"`
+	SQLitePath        *string `toml:"sqlite_path"`
+	SQLiteBusyTimeout *string `toml:"sqlite_busy_timeout"`
+	Schema            *string `toml:"schema"`
 }
 
 type superagentLayer struct {
@@ -349,8 +353,11 @@ type superagentLayer struct {
 	Slots               *int      `toml:"slots"`
 	HumanSlots          *int      `toml:"human_slots"`
 	OrchestratorSession *string   `toml:"orchestrator_session"`
-	SQLitePath          *string   `toml:"sqlite_path"`
-	Schema              *string   `toml:"schema"`
+
+	// Deprecated storage keys, decoded only so the loader can refuse them by
+	// name and point at `keel storage bind`.
+	SQLitePath *string `toml:"sqlite_path"`
+	Schema     *string `toml:"schema"`
 }
 
 type mcpLayer struct {
@@ -493,10 +500,7 @@ func validateLayer(layer Layer, path string, cfg *fileConfig) error {
 	}
 	if cfg.Modules != nil && cfg.Modules.Board != nil {
 		board := cfg.Modules.Board
-		if err := validateBackendAndProfile(fail, "modules.board", board.Backend, board.Profile); err != nil {
-			return err
-		}
-		if err := validateDurationString(fail, "modules.board.sqlite_busy_timeout", board.SQLiteBusyTimeout); err != nil {
+		if err := rejectLegacyModuleStorageKeys(fail, "modules.board", boardStorageKeys(board)); err != nil {
 			return err
 		}
 		if err := validateDurationString(fail, "modules.board.file_timeout", board.FileTimeout); err != nil {
@@ -524,6 +528,9 @@ func validateLayer(layer Layer, path string, cfg *fileConfig) error {
 	}
 	if cfg.Modules != nil && cfg.Modules.Superagent != nil {
 		agent := cfg.Modules.Superagent
+		if err := rejectLegacyModuleStorageKeys(fail, "modules.superagent", superagentStorageKeys(agent)); err != nil {
+			return err
+		}
 		if agent.Source != nil && !validSuperagentSource(strings.ToLower(strings.TrimSpace(*agent.Source))) {
 			return fail("modules.superagent.source", "source %q is not one of %q, %q", *agent.Source, "github", "fixture")
 		}
@@ -621,6 +628,61 @@ func rejectLegacyStorageKeys(fail func(string, string, ...any) error, storage *s
 	return nil
 }
 
+// boardStorageKeys lists the removed [modules.board] storage keys, if declared.
+// They are refused by exact key so the message can name the replacement command
+// instead of repeating a generic unknown-field error.
+func boardStorageKeys(board *boardLayer) []string {
+	if board == nil {
+		return nil
+	}
+	var keys []string
+	for _, key := range []struct {
+		name string
+		set  *string
+	}{
+		{"modules.board.backend", board.Backend},
+		{"modules.board.profile", board.Profile},
+		{"modules.board.dsn_env", board.DSNEnv},
+		{"modules.board.sqlite_path", board.SQLitePath},
+		{"modules.board.sqlite_busy_timeout", board.SQLiteBusyTimeout},
+		{"modules.board.schema", board.Schema},
+	} {
+		if key.set != nil {
+			keys = append(keys, key.name)
+		}
+	}
+	return keys
+}
+
+// superagentStorageKeys lists the removed [modules.superagent] storage keys.
+func superagentStorageKeys(agent *superagentLayer) []string {
+	if agent == nil {
+		return nil
+	}
+	var keys []string
+	if agent.SQLitePath != nil {
+		keys = append(keys, "modules.superagent.sqlite_path")
+	}
+	if agent.Schema != nil {
+		keys = append(keys, "modules.superagent.schema")
+	}
+	return keys
+}
+
+// rejectLegacyModuleStorageKeys fails on the first removed module storage key and
+// tells the operator to rebind. The keys are never translated into a mount:
+// the module namespace follows the scope's binding, and that binding is product
+// state written by `keel storage bind`, not a config translation.
+func rejectLegacyModuleStorageKeys(fail func(string, string, ...any) error, module string, keys []string) error {
+	if len(keys) == 0 {
+		return nil
+	}
+	scope := strings.TrimPrefix(module, "modules.")
+	return fail(keys[0],
+		"%s storage is managed by the %s mount binding; remove %s and run `keel storage bind %s <mount>`",
+		module, scope, strings.Join(keys, ", "), scope)
+}
+
 // validateMountLayer checks the shape of one mount entry before any effective
 // document is built: the name and engine are required strings, durations and
 // byte sizes parse, and numeric settings are non-negative. Engine-specific
@@ -642,25 +704,6 @@ func validateMountLayer(fail func(string, string, ...any) error, key string, mou
 	}
 	if mount.MaxConns != nil && *mount.MaxConns < 0 {
 		return fail(key+".max_conns", "max_conns must not be negative")
-	}
-	return nil
-}
-
-// validateBackendAndProfile validates the legacy board backend/profile fields.
-// The board still owns its own single-backend storage in this slice; only the
-// core [storage] table moved to mounts.
-func validateBackendAndProfile(fail func(string, string, ...any) error, prefix string, backend, profile *string) error {
-	if backend != nil {
-		if !validStorageBackend(StorageBackend(*backend)) {
-			return fail(prefix+".backend", "backend %q is not one of %s", *backend,
-				quotedSet(StoragePostgres, StorageSQLite))
-		}
-	}
-	if profile != nil {
-		if !validStorageProfile(StorageProfile(*profile)) {
-			return fail(prefix+".profile", "profile %q is not one of %s", *profile,
-				quotedSet(ProfileSingle, ProfileCluster))
-		}
 	}
 	return nil
 }
@@ -1224,21 +1267,6 @@ func effectiveConfig(file fileConfig, evidence Evidence) (Config, error) {
 			if board.Enabled != nil {
 				config.Modules.Board.Enabled = *board.Enabled
 			}
-			if board.Backend != nil {
-				config.Modules.Board.Backend = StorageBackend(*board.Backend)
-			}
-			if board.Profile != nil {
-				config.Modules.Board.Profile = StorageProfile(*board.Profile)
-			}
-			if board.DSNEnv != nil {
-				config.Modules.Board.DSNEnv = *board.DSNEnv
-			}
-			if board.SQLitePath != nil {
-				config.Modules.Board.SQLitePath = *board.SQLitePath
-			}
-			if board.Schema != nil {
-				config.Modules.Board.Schema = *board.Schema
-			}
 			if board.FileHosts != nil {
 				config.Modules.Board.FileHosts = append([]string(nil), (*board.FileHosts)...)
 			}
@@ -1258,11 +1286,6 @@ func effectiveConfig(file fileConfig, evidence Evidence) (Config, error) {
 				config.Modules.Board.MaxWebhookBytes = *board.MaxWebhookBytes
 			}
 			var err error
-			config.Modules.Board.SQLiteBusyTimeout, err = durationFromEvidence(evidence,
-				"modules.board.sqlite_busy_timeout", board.SQLiteBusyTimeout)
-			if err != nil {
-				return Config{}, err
-			}
 			config.Modules.Board.FileTimeout, err = durationFromEvidence(evidence,
 				"modules.board.file_timeout", board.FileTimeout)
 			if err != nil {
@@ -1303,12 +1326,6 @@ func effectiveConfig(file fileConfig, evidence Evidence) (Config, error) {
 			}
 			if agent.OrchestratorSession != nil {
 				config.Modules.Superagent.OrchestratorSession = *agent.OrchestratorSession
-			}
-			if agent.SQLitePath != nil {
-				config.Modules.Superagent.SQLitePath = *agent.SQLitePath
-			}
-			if agent.Schema != nil {
-				config.Modules.Superagent.Schema = *agent.Schema
 			}
 			var err error
 			config.Modules.Superagent.Interval, err = durationFromEvidence(evidence,
@@ -1393,9 +1410,6 @@ func effectiveConfig(file fileConfig, evidence Evidence) (Config, error) {
 	}
 	for index := range config.Plugins {
 		config.Plugins[index].ID = strings.TrimSpace(config.Plugins[index].ID)
-	}
-	if config.Modules.Board.Backend == StorageSQLite && config.Modules.Board.Profile == "" {
-		config.Modules.Board.Profile = ProfileSingle
 	}
 	return config, nil
 }
@@ -1485,12 +1499,6 @@ func resolveConfigPaths(config *Config, evidence Evidence) error {
 		return err
 	}
 	if err := resolveMountPaths(config, evidence); err != nil {
-		return err
-	}
-	if config.Modules.Board.SQLitePath, err = resolveEvidencePath(evidence, "modules.board.sqlite_path", config.Modules.Board.SQLitePath); err != nil {
-		return err
-	}
-	if config.Modules.Superagent.SQLitePath, err = resolveEvidencePath(evidence, "modules.superagent.sqlite_path", config.Modules.Superagent.SQLitePath); err != nil {
 		return err
 	}
 	if config.MCP.Config, err = resolveEvidencePath(evidence, "mcp.config", config.MCP.Config); err != nil {
@@ -1706,13 +1714,6 @@ func validateConfig(config Config, evidence Evidence) error {
 	if err := validateSuperagentConfig(config.Modules.Board, config.Modules.Superagent, fail); err != nil {
 		return err
 	}
-	// The superagent schema override is a PostgreSQL namespace setting. It is
-	// allowed only when the core mount is postgres: a SQLite core has no
-	// schemas, so the key would name nothing.
-	if strings.TrimSpace(config.Modules.Superagent.Schema) != "" && !coreMountIsPostgres(config) {
-		return fail("modules.superagent.schema", "schema is postgres-only and requires a postgres core mount")
-	}
-
 	seenPlugins := map[string]bool{}
 	for index, plugin := range config.Plugins {
 		key := fmt.Sprintf("plugins[%d]", index)
@@ -1779,44 +1780,12 @@ func validateConfig(config Config, evidence Evidence) error {
 	return nil
 }
 
+// validateBoardConfig validates the board's behaviour fields. Storage is not
+// its business: WHERE the board stores data is the `board` binding, so there is
+// no backend/DSN/path/schema to check here.
 func validateBoardConfig(board BoardModuleConfig, fail func(string, string, ...any) error) error {
 	if !board.Enabled {
 		return nil
-	}
-	if board.DSNEnv != "" && board.SQLitePath != "" {
-		return fail("modules.board.dsn_env", "the board cannot combine dsn_env with sqlite_path")
-	}
-	switch board.Backend {
-	case "":
-		return fail("modules.board.backend",
-			"backend is required when the board is enabled; the board owns its storage and never inherits the core source")
-	case StoragePostgres:
-		if strings.TrimSpace(board.DSNEnv) == "" {
-			return fail("modules.board.dsn_env", "dsn_env is required for the postgres board backend")
-		}
-		if strings.TrimSpace(board.Schema) == "" {
-			return fail("modules.board.schema",
-				"schema is required for the postgres board backend: board_tenant_* rows must live in the board's own schema, not the host catalog")
-		}
-		if err := ValidateSchemaName(board.Schema); err != nil {
-			return fail("modules.board.schema", "%v", err)
-		}
-		if board.SQLitePath != "" || board.SQLiteBusyTimeout != 0 {
-			return fail("modules.board.sqlite_path", "postgres board cannot be combined with sqlite_path or sqlite_busy_timeout")
-		}
-	case StorageSQLite:
-		if board.Profile != ProfileSingle {
-			return fail("modules.board.profile", "sqlite board requires profile %q (got %q)", ProfileSingle, board.Profile)
-		}
-		if strings.TrimSpace(board.SQLitePath) == "" {
-			return fail("modules.board.sqlite_path", "sqlite_path is required for the sqlite board backend")
-		}
-		if strings.TrimSpace(board.Schema) != "" {
-			return fail("modules.board.schema", "schema is postgres-only and is refused for the sqlite backend")
-		}
-	default:
-		return fail("modules.board.backend", "backend %q is not one of %s", board.Backend,
-			quotedSet(StoragePostgres, StorageSQLite))
 	}
 	for index, host := range board.FileHosts {
 		if !validModuleHost(host) {
@@ -1868,11 +1837,6 @@ func validateSuperagentConfig(board BoardModuleConfig, agent SuperagentModuleCon
 			return fail("modules.superagent.token_env", "token_env is required for the github source")
 		}
 	}
-	if strings.TrimSpace(agent.Schema) != "" {
-		if err := ValidateSchemaName(agent.Schema); err != nil {
-			return fail("modules.superagent.schema", "%v", err)
-		}
-	}
 	if strings.TrimSpace(agent.OrchestratorBot) == "" || strings.TrimSpace(agent.WorkerBot) == "" {
 		return fail("modules.superagent.orchestrator_bot",
 			"orchestrator_bot and worker_bot are required when the super-agent is enabled")
@@ -1910,13 +1874,15 @@ var envNamePattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 // dot would escape the identifier and reach another schema.
 var schemaIdentifierPattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
-// reservedSchemaNames are PostgreSQL's built-in schemas. A board namespace in
-// one of them would put board_* tables in a shared catalog namespace and let
-// the adapter's DDL run before pluginstorage refuses the name.
+// reservedSchemaNames are PostgreSQL's built-in schemas a module namespace must
+// not claim: keel's rows there would share a catalog namespace with another
+// project. public is intentionally excluded — it is the documented default
+// PostgreSQL core schema, and an explicit board/superagent override to public
+// is refused by the in-mount collision check instead.
 var productPathPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,127}$`)
 
 var reservedSchemaNames = map[string]struct{}{
-	"public": {}, "pg_catalog": {}, "information_schema": {}, "pg_toast": {},
+	"pg_catalog": {}, "information_schema": {}, "pg_toast": {},
 }
 
 // ValidateSchemaName applies the identifier grammar, PostgreSQL's 63-byte
@@ -1954,9 +1920,6 @@ func resolveSecrets(config Config, evidence Evidence, lookup func(string) (strin
 		references = append(references, secretRef{
 			key: "project.data_remote_token_env", env: config.Project.DataRemoteTokenEnv, value: &secrets.DataRemoteToken,
 		})
-	}
-	if config.Modules.Board.Enabled {
-		references = append(references, secretRef{key: "modules.board.dsn_env", env: config.Modules.Board.DSNEnv, value: &secrets.BoardDSN})
 	}
 	if config.Modules.Superagent.Enabled {
 		references = append(references, secretRef{key: "modules.superagent.token_env", env: config.Modules.Superagent.TokenEnv, value: &secrets.SuperagentToken})

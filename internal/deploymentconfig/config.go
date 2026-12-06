@@ -43,22 +43,6 @@ const (
 // String implements fmt.Stringer.
 func (l Layer) String() string { return string(l) }
 
-// StorageBackend is the closed set of storage dialects a project may select.
-type StorageBackend string
-
-const (
-	StoragePostgres StorageBackend = "postgres"
-	StorageSQLite   StorageBackend = "sqlite"
-)
-
-// StorageProfile is the closed set of storage deployment profiles.
-type StorageProfile string
-
-const (
-	ProfileSingle  StorageProfile = "single"
-	ProfileCluster StorageProfile = "cluster"
-)
-
 // AuthMode is the closed set of serving authentication policies.
 type AuthMode string
 
@@ -205,23 +189,18 @@ type ModulesConfig struct {
 	Superagent SuperagentModuleConfig
 }
 
-// BoardModuleConfig is the [modules.board] table. Board owns its storage
-// namespace: it never inherits the core storage source.
+// BoardModuleConfig is the [modules.board] table. It is module behaviour only:
+// WHERE the board stores its data is the `board` storage binding (a mount), not
+// this table, so no backend/DSN/path/schema key exists here.
 type BoardModuleConfig struct {
-	Enabled           bool
-	Backend           StorageBackend
-	Profile           StorageProfile
-	DSNEnv            string
-	SQLitePath        string
-	SQLiteBusyTimeout time.Duration
-	Schema            string
-	FileHosts         []string
-	ProviderHosts     []string
-	MaxFileBytes      int64
-	MaxFiles          int
-	MaxLinks          int
-	MaxWebhookBytes   int64
-	FileTimeout       time.Duration
+	Enabled         bool
+	FileHosts       []string
+	ProviderHosts   []string
+	MaxFileBytes    int64
+	MaxFiles        int
+	MaxLinks        int
+	MaxWebhookBytes int64
+	FileTimeout     time.Duration
 	// ChannelScan bounds how often the channel-owner reconciler repairs a
 	// missing relation. Zero uses the board default (5m); negative disables the
 	// periodic scan (the startup scan still runs).
@@ -242,15 +221,6 @@ type SuperagentModuleConfig struct {
 	Slots               int
 	HumanSlots          int
 	OrchestratorSession string
-	// SQLitePath is the plugin namespace file for a SQLite core. Empty derives
-	// the namespace beside the core SQLite control database
-	// (<control dir>/superagent.db). The path is resolved against the file that
-	// declared it.
-	SQLitePath string
-	// Schema overrides the plugin namespace's PostgreSQL schema for a
-	// PostgreSQL core. Empty uses the plugin definition default
-	// (keel_superagent). It is refused for a SQLite core.
-	Schema string
 }
 
 // MCPConfig is the [mcp] table.
@@ -322,8 +292,6 @@ type Secrets struct {
 	// that has not moved to mounts yet still reads it; new core wiring uses
 	// MountDSNs[core mount] instead.
 	DSN string
-	// BoardDSN is the PostgreSQL DSN referenced by modules.board.dsn_env.
-	BoardDSN string
 	// SuperagentToken is the token referenced by modules.superagent.token_env.
 	SuperagentToken string
 	// DataRemoteToken is the bearer token referenced by
@@ -391,22 +359,6 @@ func validAuthMode(mode AuthMode) bool {
 func validRestartPolicy(policy RestartPolicy) bool {
 	switch policy {
 	case RestartNever, RestartOnFailure, RestartAlways:
-		return true
-	}
-	return false
-}
-
-func validStorageBackend(backend StorageBackend) bool {
-	switch backend {
-	case StoragePostgres, StorageSQLite:
-		return true
-	}
-	return false
-}
-
-func validStorageProfile(profile StorageProfile) bool {
-	switch profile {
-	case ProfileSingle, ProfileCluster:
 		return true
 	}
 	return false

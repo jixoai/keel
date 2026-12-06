@@ -21,12 +21,11 @@ import (
 
 func TestLiteServeBoardWithoutAdapterFailsTyped(t *testing.T) {
 	dir := t.TempDir()
+	// The board is enabled and its binding defaults to the local SQLite mount;
+	// this build simply does not link the board adapter.
 	project := newLiteProjectWithModules(t, dir, `
 [modules.board]
 enabled = true
-backend = "sqlite"
-profile = "single"
-sqlite_path = "./data/board.db"
 `)
 	opts := project.opts
 	opts.Log = slog.New(slog.NewTextHandler(io.Discard, nil))

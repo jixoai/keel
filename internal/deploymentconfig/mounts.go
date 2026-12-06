@@ -130,6 +130,28 @@ func resolveMountPaths(config *Config, evidence Evidence) error {
 				}
 			}
 		}
+		// A PostgreSQL mount's namespace overrides are schema names, so they get
+		// the reserved-name check too: a board row set in public would land in the
+		// host catalog. The layout already refuses non-identifiers.
+		if mount.Engine == storageengine.KindPostgres {
+			keys := make([]string, 0, len(mount.Namespaces))
+			for key := range mount.Namespaces {
+				keys = append(keys, key)
+			}
+			sort.Strings(keys)
+			for _, key := range keys {
+				// ValidateSchemaName covers the grammar, the 63-byte PostgreSQL
+				// identifier bound and the reserved set; a namespace override is a
+				// schema name and deserves all three.
+				if err := ValidateSchemaName(mount.Namespaces[key]); err != nil {
+					return &Error{
+						File: source.File,
+						Key:  fmt.Sprintf("storage.mounts[%d].namespaces.%s", index, key),
+						Msg:  err.Error(),
+					}
+				}
+			}
+		}
 		if mount.Engine != storageengine.KindSQLite || len(mount.Namespaces) == 0 {
 			continue
 		}
@@ -313,17 +335,6 @@ func resolveMountSecrets(config Config, evidence Evidence, lookup func(string) (
 		secrets.DSN = coreDSN
 	}
 	return nil
-}
-
-// coreMountIsPostgres reports whether the configured core mount is a postgres
-// mount. A document with no mounts has no postgres core.
-func coreMountIsPostgres(config Config) bool {
-	for _, mount := range config.Storage.Mounts {
-		if mount.Name == config.Storage.CoreMount {
-			return mount.Engine == storageengine.KindPostgres
-		}
-	}
-	return false
 }
 
 // resolveOptionalDeclaredPath resolves a maybe-empty path against the declaring

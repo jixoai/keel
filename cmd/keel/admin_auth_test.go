@@ -146,7 +146,11 @@ name = "admin-postgres"
 tenant = %q
 
 [storage]
-backend = "postgres"
+core_mount = "core-pg"
+
+[[storage.mounts]]
+name = "core-pg"
+engine = "postgres"
 dsn_env = "KEEL_TEST_DSN"
 `, tenantID.String())
 	if err := os.WriteFile(filepath.Join(root, "keel.toml"), []byte(document), 0o644); err != nil {
