@@ -42,13 +42,13 @@ go run ./cmd/keel version          # 输出：keel 0.9.2
 
 | 产物 | 构建 | 内容 | PostgreSQL |
 |---|---|---|---|
-| `keel-<ver>-<os>-<arch>`（`.tar.gz`；Windows 为 `.zip`） | `-tags "sqlite keel_board_sqlite"` | `keel` + `README.md`；网页客户端、平台原生客户端（有则）与 SQLite 内嵌 | 无：只能外部 mount |
+| `keel-<ver>-<os>-<arch>`（`.tar.gz`；Windows 为 `.zip`） | `go build ./cmd/keel`（无 tag） | `keel` + `README.md`；网页客户端、平台原生客户端（有则）、SQLite 与 board SQLite 内嵌 | 无：只能外部 mount |
 | `keel-web-<ver>.zip` | — | 打包的网页客户端（可选，供 `serve --web-dir`） | — |
 | `SHA256SUMS.txt` | — | 排序后每个产物一行 | — |
 
-两个 build tag 只是存储引擎选择（`sqlite` 选 store，`keel_board_sqlite` 选 board
-适配器），不是发布变体；4.1 会在 SQLite 成为无条件默认后去掉它们。没有 `keel-full`、
-`keel-lite` 或 `keel-pg-*` 资产，也没有首次运行时下载。每个归档只含 `keel` 与
+没有存储 build tag：SQLite 与 board SQLite 适配器无条件编入每个构建，所以发布构建就是
+普通的 `go build ./cmd/keel`。没有 `keel-full`、`keel-lite` 或 `keel-pg-*` 资产，也没有
+首次运行时下载。每个归档只含 `keel` 与
 `README.md`。网页负载是一个约 15.8 MB 的 `web.tar.gz`，启动时解到
 `$KEEL_HOME/runtime/<version>/web`。
 
@@ -76,8 +76,8 @@ TUI 不是打包产物：`nsh package` 没有 `tui` target，所以 `keel tui` �
 2. **网页客户端**——安装固定版本的 NSH 并打包站点（`scripts/package-web.sh`）；NSH 固定到
    release，不用滚动 nightly——nightly 漂移已经弄坏过这个构建一次。打包结果发布为
    `keel-web-<ver>.zip`，并重新打包成单个 `web.tar.gz` 供内嵌。
-3. **发布二进制**——对每个 `GOOS/GOARCH` 用 `-tags "sqlite keel_board_sqlite"` 构建单一
-   `keel`，每个平台只发布一个归档。没有 PostgreSQL 运行时 job，也没有变体矩阵。全部使用
+3. **发布二进制**——对每个 `GOOS/GOARCH` 构建无 tag 的单一 `keel`，每个平台只发布一个
+   归档。没有 PostgreSQL 运行时 job，也没有变体矩阵。全部使用
    `CGO_ENABLED=0`、`-trimpath`、`-buildvcs=false`、`-s -w`；每个归档只含 `keel` 与
    `README.md`。
 4. **体积门禁**——打印每个产物大小，并按 §3 的每类上限失败

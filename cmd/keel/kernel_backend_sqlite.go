@@ -1,10 +1,7 @@
-//go:build sqlite
-
 package main
 
-// The lite build links the SQLite kernel log store. The default build keeps
-// the PostgreSQL artifact free of the SQLite driver and fails closed through
-// kernel_backend_nosqlite.go.
+// SQLite is the standard storage, so the SQLite kernel log store is linked
+// into every build.
 
 import (
 	"github.com/jixoai/keel/internal/kernel"

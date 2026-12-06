@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package store
 
 // AddRefTx inside a caller's tenant transaction: the SAVEPOINT form must record

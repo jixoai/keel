@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package storagemount
 
 // Binding resolution tests. A manager must resolve a scope to the right mount,

@@ -12,7 +12,7 @@ import (
 //
 // Three implementations exist: MemStore (in-memory fake used by tests and by
 // nothing else), PGStore (PostgreSQL, built on the same pool as internal/store)
-// and SQLiteStore (`-tags sqlite`; one file per tenant, whose cross-file claim
+// and SQLiteStore (one file per tenant, whose cross-file claim
 // is an explicit catalog fan-out). The seam deliberately exposes no raw table
 // handle: the only way to append an event is Append on a SessionTxn, and the
 // only way to obtain one is BeginSession, which takes the session's

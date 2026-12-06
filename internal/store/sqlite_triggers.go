@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package store
 
 // Trigger catch-up cursor on the tenant file (tenant schema v10).

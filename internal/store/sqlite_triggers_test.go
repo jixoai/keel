@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package store
 
 // The scheduled-trigger catch-up cursor on the tenant file: one row per

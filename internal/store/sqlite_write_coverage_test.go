@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package store
 
 // Coverage tests for the embedded write front end: every Store write path,

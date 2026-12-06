@@ -58,7 +58,7 @@ Core 之上的产品层叫 **Harness**，它有独立的主线，从 [Harness �
 # 1. 克隆并构建 CLI
 git clone https://github.com/jixoai/keel.git
 cd keel
-go build -tags "sqlite keel_board_sqlite" -o keel ./cmd/keel
+go build -o keel ./cmd/keel
 
 # 2. 启动 Harness（本地产品；创建本地 SQLite mount）
 ./keel start

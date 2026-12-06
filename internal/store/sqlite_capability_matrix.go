@@ -138,7 +138,7 @@ var SQLiteSurfaceDecisions = []SQLiteSurfaceDecision{
 	{
 		Surface:    "LISTEN/NOTIFY",
 		Status:     SQLiteSurfaceNotApplicable,
-		Reason:     "SQLite has no database-level pub/sub; the lite profile uses the in-process commit bus plus SSE resume",
+		Reason:     "SQLite has no database-level pub/sub; SQLite uses the in-process commit bus plus SSE resume",
 		ReviewDate: SQLiteCapabilityReviewDate,
 		Probe:      SQLiteProbeListenNotifications,
 	},

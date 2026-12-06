@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package harnessapi
 
 // The session list, search and export projections on SQLite. The list lives in

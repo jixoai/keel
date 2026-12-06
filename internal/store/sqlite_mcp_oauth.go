@@ -1,5 +1,3 @@
-//go:build sqlite
-
 // MCP OAuth persistence on SQLite (tenant schema v13).
 //
 // The state document is AES-256-GCM ciphertext keyed by (tenant, server) and

@@ -392,16 +392,15 @@ func TestRequireCapabilitiesProfile(t *testing.T) {
 
 // TestNewRefusesSQLiteClusterBeforeFile is the fail-closed assembly: the
 // refusal happens before Access validation, before the adapter is opened and
-// before any SQLite file is created. The specific refusal differs by build
-// (cross-process leases when the adapter is compiled in; the build-tag refusal
-// otherwise), so either typed error is accepted here.
+// before any SQLite file is created. SQLite has no cross-process lease, so the
+// typed refusal is ErrUnsupported.
 func TestNewRefusesSQLiteClusterBeforeFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "cluster-refused.db")
 	_, err := New(context.Background(), Options{
 		Backend: BackendSQLite, Profile: ProfileCluster, SQLitePath: path,
 	})
-	if !errors.Is(err, ErrUnsupported) && !errors.Is(err, ErrSQLiteNotCompiled) {
-		t.Fatalf("cluster/SQLite New error = %v, want ErrUnsupported or ErrSQLiteNotCompiled", err)
+	if !errors.Is(err, ErrUnsupported) {
+		t.Fatalf("cluster/SQLite New error = %v, want ErrUnsupported", err)
 	}
 	if _, statErr := os.Stat(path); !errors.Is(statErr, os.ErrNotExist) {
 		t.Fatalf("cluster/SQLite created the database file: stat err = %v", statErr)

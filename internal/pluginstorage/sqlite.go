@@ -1,8 +1,8 @@
 package pluginstorage
 
 // SQLite namespace provider configuration. The implementation that links the
-// pure-Go SQLite driver lives in sqlite_open.go (build tags sqlite or
-// keel_board_sqlite); a default build gets the typed refusal in sqlite_stub.go.
+// pure-Go SQLite driver lives in sqlite_open.go and is compiled into every
+// build; there is no optional SQLite variant.
 
 import (
 	"sync"

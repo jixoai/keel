@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package store
 
 // Per-tenant write coordinator tests. The contract pinned here:

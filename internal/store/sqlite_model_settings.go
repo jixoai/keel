@@ -1,5 +1,3 @@
-//go:build sqlite
-
 // Stored tenant model settings on SQLite (tenant schema v13).
 //
 // The semantics are PostgreSQL's (internal/store/model_settings.go): one row per

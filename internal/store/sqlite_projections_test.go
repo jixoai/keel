@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package store
 
 // Sub-agent spawn-link and external-session projections on the tenant file:

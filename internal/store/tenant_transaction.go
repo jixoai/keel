@@ -213,9 +213,9 @@ func (r closedTenantRow) Scan(...any) error { return r.err }
 // must Commit or Rollback; Close is the deferred safety net.
 //
 // A nil tenant is ErrNoTenantScope. An unknown or uncatalogued tenant fails
-// closed with ErrNoTenant before a file is created. PostgreSQL (and a default
-// build without the sqlite tag) fails with ErrUnsupported: PG callers use
-// PGStore over the control-database handle instead.
+// closed with ErrNoTenant before a file is created. PostgreSQL fails with
+// ErrUnsupported: PG callers use PGStore over the control-database handle
+// instead.
 func (s *Store) BeginTenantTransaction(ctx context.Context, tenantID uuid.UUID) (*TenantTransaction, error) {
 	if tenantID == uuid.Nil {
 		return nil, ErrNoTenantScope

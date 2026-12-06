@@ -102,9 +102,9 @@ func (s *Store) TenantScoped(ctx context.Context, tenantID uuid.UUID, fn func(Te
 		return s.sqlite.tenantScoped(ctx, tenantID, fn)
 	}
 	if s.backend == BackendSQLite {
-		// A SQLite-selected Store without a backend cannot scope anything:
-		// fail closed instead of running transactions on no database.
-		return fmt.Errorf("%w: SQLite support is not compiled into this binary (build with -tags sqlite)", ErrUnsupported)
+		// A SQLite-selected Store whose adapter was never opened cannot scope
+		// anything: fail closed instead of running transactions on no database.
+		return fmt.Errorf("%w: the SQLite backend is selected but its store was not opened", ErrUnsupported)
 	}
 	if s.tenantPool == nil {
 		return ErrRLSUnavailable

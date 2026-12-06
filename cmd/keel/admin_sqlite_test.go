@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package main
 
 // The SQLite half of issue #22: `keel admin` resolves storage from

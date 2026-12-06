@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package store
 
 // BrowserPort unknown-outcome journal on SQLite (tenant schema v16).

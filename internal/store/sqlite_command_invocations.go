@@ -1,5 +1,3 @@
-//go:build sqlite
-
 // Command invocation state machine on the tenant file (tenant schema v17).
 //
 // One chat command call is one row keyed by (tenant, session, requestId); the

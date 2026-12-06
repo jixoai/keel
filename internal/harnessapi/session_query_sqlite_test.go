@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package harnessapi
 
 // SQLite transcript search/export: the same page semantics as the PostgreSQL

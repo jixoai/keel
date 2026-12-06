@@ -5,13 +5,13 @@
 // against PostgreSQL SQL in their own files. A SQLite deployment cannot run
 // that SQL, so each of those Store methods starts with a nil check on this
 // interface and delegates to the sqlite-backed implementation
-// (sqlite_identity.go, built with -tags sqlite). When the field is nil the
+// (sqlite_identity.go). When the field is nil the
 // existing PostgreSQL path runs unchanged.
 //
 // The interface lives in an untagged file (the default PostgreSQL build must
 // compile it) but contains no driver types: it is only the method set. The
 // concrete implementation and the per-tenant file routing live behind the
-// sqlite build tag, exactly like sqliteSubset.
+// SQLite dispatch, exactly like sqliteSubset.
 package store
 
 import (

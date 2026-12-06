@@ -25,9 +25,9 @@ The current release is on [GitHub Releases](https://github.com/jixoai/keel/relea
 | `keel-web-<version>.zip` | the packaged web client (optional, for `serve --web-dir`) | — |
 | `SHA256SUMS.txt` | one SHA-256 line per artifact | — |
 
-The build uses `-tags "sqlite keel_board_sqlite"`; those tags select the storage
-engine and board adapter and are expected to disappear in release 4.1 once
-SQLite is unconditional. The release workflow enforces a 60 MB ceiling on the
+The build is tag-free: SQLite, the board SQLite adapter and the SQLite
+kernel/placement graph are compiled into every binary. The release workflow
+enforces a 60 MB ceiling on the
 `keel-*` archives. The single archive is larger than the old thin asset because
 it links SQLite; the retired `keel-lite` archive (51.4 MB on macOS arm64) is the
 closest historical reference.

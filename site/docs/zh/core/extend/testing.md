@@ -9,9 +9,9 @@ Keel 对「完成」的定义基于证据：一个门要么留下原始输出，
 gofmt -l .                 # 必须零输出
 go vet ./...
 go build ./...
-go build -tags "sqlite keel_board_sqlite" ./...
 KEEL_TEST_DSN="$KEEL_TEST_DSN" go test -race ./...
-go test -race -tags sqlite ./internal/store/... ./internal/kernel
+go test -race ./internal/store/... ./internal/kernel
+go test -tags pgtest ./internal/store
 ```
 
 这正是 CI 所跑（`.github/workflows/ci.yml`：gofmt 零输出、vet、带 `postgres:18` service 的 race 测试、
@@ -22,7 +22,9 @@ build；另有 `docker build -t keel:ci .` 与定时触发的 chaos 任务）。
 这套测试**不需要 Docker**：把 `KEEL_TEST_DSN` 指向任意本机 PostgreSQL 18 即可。上面的
 `postgres:18` service 与 `docker build` 是 CI 自己的管线；本地唯一确实需要 Docker/Linux 的是
 2GB cgroup 电池（`scripts/acceptance-perf.sh`），这也是 E0 容器电池标「平台受限」的原因。
-SQLite 测试完全不需要数据库服务（`-tags sqlite`）。
+SQLite 测试完全不需要数据库服务；SQLite 无条件编入每个构建，默认套件就会跑。唯一的 tag 是
+`pgtest`，它把需要 `CREATE SCHEMA`/`ALTER TABLE` 权限的 PostgreSQL readiness schema 探针移出
+默认套件，但绝不会跳过 SQLite。
 
 PostgreSQL 相关测试需要显式的外部服务；Keel 不再自动启动本地集群。任意实例或容器均可：
 

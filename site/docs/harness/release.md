@@ -45,14 +45,14 @@ checksum file:
 
 | Asset | Build | Contents | PostgreSQL |
 |---|---|---|---|
-| `keel-<ver>-<os>-<arch>` (`.tar.gz`; `.zip` on Windows) | `-tags "sqlite keel_board_sqlite"` | `keel` + `README.md`; web client, native client where supported and SQLite embedded | none: external mount only |
+| `keel-<ver>-<os>-<arch>` (`.tar.gz`; `.zip` on Windows) | `go build ./cmd/keel` (tag-free) | `keel` + `README.md`; web client, native client where supported, SQLite and board SQLite embedded | none: external mount only |
 | `keel-web-<ver>.zip` | — | the packaged web client (optional, for `serve --web-dir`) | — |
 | `SHA256SUMS.txt` | — | sorted, one line per artifact | — |
 
-The two build tags are storage-engine selections (`sqlite` for the store,
-`keel_board_sqlite` for the board adapter), not release variants; release 4.1
-will drop them once SQLite is unconditional. There is no `keel-full`,
-`keel-lite` or `keel-pg-*` asset and no first-run runtime download. Each archive
+There are no storage build tags: SQLite and the board SQLite adapter are
+compiled into every build unconditionally, so the release build is a plain
+`go build ./cmd/keel`. There is no `keel-full`, `keel-lite` or `keel-pg-*` asset
+and no first-run runtime download. Each archive
 contains only `keel` and `README.md`. The web payload is one `web.tar.gz`
 (about 15.8 MB compressed) extracted at startup under
 `$KEEL_HOME/runtime/<version>/web`.
@@ -87,8 +87,8 @@ development host (`nsh run --target tui`) or an embedded `nsh-platform-tui`
    The NSH version is pinned to a release, not the rolling nightly, because a nightly drift already
    broke this build once. The packaged client is published as `keel-web-<ver>.zip` and repacked as
    one `web.tar.gz` for embedding.
-3. **Release binaries** — for each `GOOS/GOARCH`, build the single `keel` binary with
-   `-tags "sqlite keel_board_sqlite"` and publish one archive per platform. There is no
+3. **Release binaries** — for each `GOOS/GOARCH`, build the single tag-free `keel` binary
+   and publish one archive per platform. There is no
    PostgreSQL runtime job and no variant matrix. All builds use `CGO_ENABLED=0`, `-trimpath`,
    `-buildvcs=false`, `-s -w`; each archive contains only `keel` and `README.md`.
 4. **Size guardrails** — print every artifact size and fail over the per-class limits listed in

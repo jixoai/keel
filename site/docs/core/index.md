@@ -71,7 +71,7 @@ build carries SQLite.
 # 1. clone and build the CLI
 git clone https://github.com/jixoai/keel.git
 cd keel
-go build -tags "sqlite keel_board_sqlite" -o keel ./cmd/keel
+go build -o keel ./cmd/keel
 
 # 2. start the Harness (local product; creates a local SQLite mount)
 ./keel start

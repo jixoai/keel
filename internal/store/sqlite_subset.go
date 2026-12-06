@@ -1,11 +1,10 @@
 package store
 
 // sqliteSubset is the Store surface the SQLite implementation provides. It is
-// an interface rather than the concrete backend so the default PostgreSQL
-// binary does not link modernc.org/sqlite: sqlite_backend.go and sqlite_open.go
-// carry a `sqlite` build tag, and a build without it keeps the PostgreSQL
-// artifact at its existing size. A `-tags sqlite` build (the future lite
-// artifact) supplies the implementation and the adapter-backed Open.
+// an interface rather than the concrete backend so the PostgreSQL path never
+// links the SQLite adapter's methods; sqlite_backend.go supplies the
+// implementation and sqlite_open.go the adapter-backed Open, both compiled
+// unconditionally.
 //
 // The method set is exactly the supported subset documented in
 // sqlite_backend.go. Store methods dispatch to it only when sqlite is non-nil;

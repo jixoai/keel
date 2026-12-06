@@ -8,7 +8,7 @@ PostgreSQL，也不需要 `KEEL_DSN`；`keel db`、`keel start --dsn`、`keel st
 与 `KEEL_NO_AUTO_DB` 均已删除。
 
 ```bash
-go build -tags "sqlite keel_board_sqlite" -o keel ./cmd/keel
+go build -o keel ./cmd/keel
 ./keel start             # 本地 SQLite，local-only，127.0.0.1:13750
 ```
 
@@ -97,7 +97,7 @@ GOMEMLIMIT=1610612736 /tmp/keel-runtime \
 
 | 产物 | 构建 | 内容 |
 |---|---|---|
-| `keel-<ver>-<os>-<arch>` | `-tags "sqlite keel_board_sqlite"` | keel + README；web/native/client 由构建资产决定 |
+| `keel-<ver>-<os>-<arch>` | `go build ./cmd/keel`（无 tag） | keel + README；web/native/client 由构建资产决定 |
 | `keel-web-<ver>.zip` | web client | 独立网页客户端产物 |
 | `SHA256SUMS.txt` | — | 所有资产的校验和 |
 
@@ -450,8 +450,8 @@ keel storage bind board board-pg
 - **SQLite（单进程）**：SQLite mount 内 board 使用 `<control>.board.db`，文件 0600、
   WAL/`synchronous=FULL`、`BEGIN IMMEDIATE`，每条语句显式带 `tenant_id`（SQLite 无 RLS）。
   单进程模型的跨进程 lease 由 mount profile 约束；多副本/跨进程租约使用 `postgres` mount。
-  单一 `keel` 二进制同时链接 SQLite store 与 board adapter（构建 tag
-  `sqlite keel_board_sqlite`），不存在单独的 board/lite 分发。
+  单一 `keel` 二进制无条件链接 SQLite store 与 board adapter，没有存储构建 tag，也不存在
+  单独的 board/lite 分发。
 - **SQLite 数据边界**：SQLite 承载 board 域数据（event log、sync 队列、audit、
   automation）与 board storage namespace 的配置表（`board_tenant_sync_entries` /
   `board_tenant_blob_keys`）。附件字节仍走 keel blob store；凭据仍在 keel 的

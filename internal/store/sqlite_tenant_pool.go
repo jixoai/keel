@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package store
 
 // Tenant database routing for the multi-file SQLite layout.

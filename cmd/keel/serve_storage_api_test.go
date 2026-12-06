@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package main
 
 // Serve integration for the storage surface: a real SQLite manager, the real

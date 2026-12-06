@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package store
 
 // Coordinated write entry points for the SQLite backend.

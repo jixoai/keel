@@ -1,13 +1,7 @@
-//go:build sqlite
-
 package store
 
-// This file is compiled only with -tags sqlite. The tag exists because
-// modernc.org/sqlite adds roughly 4.6 MiB to a binary, which would exceed the
-// repository's 4 MiB binary-size gate on the PostgreSQL artifact. The default
-// build keeps that artifact unchanged and returns ErrBackendUnsupported when
-// SQLite is selected (sqlite_disabled.go); the lite artifact (Phase 2) is built
-// with -tags sqlite.
+// SQLite is the always-compiled standard storage: modernc.org/sqlite is linked
+// into every build, so no tag selects this file.
 
 import (
 	"context"

@@ -1125,7 +1125,7 @@ func Classify(err error) error {
 // ConstraintInvalid reports a SQLITE_CONSTRAINT_CHECK or
 // SQLITE_CONSTRAINT_NOTNULL failure. Those are caller input the store's
 // validation did not catch, so the identity layer maps them to store.ErrInvalid.
-// It is exported for the sqlite-tagged store hook; the default PostgreSQL build
+// It is exported for the store's SQLite hook; the PostgreSQL build
 // never links this package through the store.
 func ConstraintInvalid(err error) bool {
 	var sqliteErr *sqlite.Error

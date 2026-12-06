@@ -1,11 +1,9 @@
-//go:build sqlite && keel_board_sqlite
-
 package main
 
 // The full lite acceptance: one project with SQLite core + identity + placement
 // + board + superagent (fixture), driven through the real serve assembly. The
-// board mount links the keel_board_sqlite adapter; the superagent namespace is
-// its own SQLite file beside the core control database.
+// board mount links the board SQLite adapter; the superagent namespace is its
+// own SQLite file beside the core control database.
 
 import (
 	"bufio"

@@ -1,5 +1,3 @@
-//go:build sqlite
-
 // SQLite implementation of the Store subset this slice genuinely supports.
 //
 // Layout: one control database (tenant registry + tenant-database catalog) and
@@ -97,8 +95,8 @@
 // Placement admission/promotion lives in internal/placement and has its own
 // tenant-file store over this backend (placement.NewSQLiteStore), so it never
 // reaches this fail-closed pool. The kernel's fenced leases, run loadout pin,
-// edge run wake and in-append blob references live in internal/kernel
-// (`-tags sqlite`); its session transaction records refs directly, while
+// edge run wake and in-append blob references live in internal/kernel;
+// its session transaction records refs directly, while
 // Store.AddRefTx serves the PostgreSQL-shaped kernel path.
 package store
 

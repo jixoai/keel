@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package store
 
 import (
@@ -402,7 +400,12 @@ func TestSQLiteSurfaceConformance(t *testing.T) {
 					}
 					return
 				}
-				window := time.Now().UTC().Add(-time.Minute)
+				// SQLite stores timestamps at microsecond precision, so the
+				// fixture is truncated before the round trip. Comparing the
+				// nanosecond wall clock would fail on a host whose clock has
+				// sub-microsecond bits set, which is a fixture bug, not a
+				// store regression.
+				window := time.Now().UTC().Add(-time.Minute).Truncate(time.Microsecond)
 				if err := st.SaveTriggerState(ctx, TriggerState{
 					TenantID: tenant, TriggerID: "cap.trigger",
 					LastScheduledAt: window, LastFiredAt: window, LastStatus: "fired",
@@ -411,7 +414,7 @@ func TestSQLiteSurfaceConformance(t *testing.T) {
 				}
 				loaded, found, err := st.LoadTriggerState(ctx, tenant, "cap.trigger")
 				if err != nil || !found || !loaded.LastScheduledAt.Equal(window) {
-					t.Fatalf("LoadTriggerState = %+v found=%v err=%v", loaded, found, err)
+					t.Fatalf("LoadTriggerState = %+v found=%v err=%v (want LastScheduledAt=%s)", loaded, found, err, window)
 				}
 			case SQLiteProbeOperatorScoped:
 				err := st.OperatorScoped(ctx, func(TenantTx) error { return nil })

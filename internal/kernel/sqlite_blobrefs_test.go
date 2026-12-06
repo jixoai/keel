@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package kernel
 
 // In-append blob references on the SQLite kernel store. The reference row is

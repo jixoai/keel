@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package store
 
 // Hot-path benchmarks for the SQLite backend. They are the baseline for
@@ -8,7 +6,7 @@ package store
 // the batch benchmarks report ns/event in addition to ns/op because one
 // iteration appends benchBatchEvents events. Run with:
 //
-//	go test -tags sqlite -run '^$' -bench 'BenchmarkSQLite' -benchmem -count=3 ./internal/store/
+//	go test -run '^$' -bench 'BenchmarkSQLite' -benchmem -count=3 ./internal/store/
 //
 // Results are recorded in docs/SQLITE-BENCHMARKS.md.
 

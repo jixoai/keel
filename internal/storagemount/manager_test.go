@@ -1,10 +1,7 @@
-//go:build sqlite
-
 package storagemount
 
-// Manager integration tests. They need a real SQLite core store, so they carry
-// the sqlite tag like the rest of the SQLite conformance suite. A fake store
-// would test the double, not the wiring.
+// Manager integration tests. They need a real SQLite core store, which every
+// build now links. A fake store would test the double, not the wiring.
 
 import (
 	"context"

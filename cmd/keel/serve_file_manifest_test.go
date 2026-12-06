@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package main
 
 // The file manifest used to be constructed from a PostgreSQL pool handle, which is nil on the

@@ -1,10 +1,8 @@
-//go:build sqlite
-
 package main
 
 // `keel storage` CLI tests. They need a real SQLite core to open the manager,
-// so they carry the sqlite tag like the rest of the SQLite suite. `engines` is
-// the exception: it is static data and is also covered in the untagged test file.
+// which every build now links. `engines` is also covered in the untagged test
+// file because it is static data.
 
 import (
 	"bytes"

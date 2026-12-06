@@ -1,7 +1,7 @@
 # SQLite hot-path benchmarks
 
 Baseline for `openspec/changes/keel-storage-mounts` task 4.6. The code lives in
-`internal/store/sqlite_bench_test.go` (build tag `sqlite`); tuning is task 4.7 and
+`internal/store/sqlite_bench_test.go` (default suite); tuning is task 4.7 and
 is deliberately not applied here. Results are a single-host baseline, not a
 release gate.
 
@@ -27,10 +27,10 @@ treating a number as a capacity limit.
 ## Command
 
 ```sh
-go test -tags sqlite -run '^$' -bench 'BenchmarkSQLite' -benchmem -count=3 ./internal/store/
+go test -run '^$' -bench 'BenchmarkSQLite' -benchmem -count=3 ./internal/store/
 ```
 
-`-run '^$'` skips tests but still compiles the package with `-tags sqlite`.
+`-run '^$'` skips tests but still compiles the whole package.
 `-count=3` was used; the table reports the median of the three runs and the
 min–max range in brackets. `ops/s` is `1e9 / ns` for the normalized operation
 (`ns/event` for the batch append rows, `ns/op` otherwise).

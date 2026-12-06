@@ -353,14 +353,13 @@ jobs:
               printf 'native client is macOS/Windows-only; this build uses the web/TUI host\n' > cmd/keel/assets/client.tar.gz
             fi
 
-            # One product build: SQLite is linked into the only release binary,
-            # so `keel start` never needs PostgreSQL or a DSN. The two tags are
-            # storage-engine selections, not release variants: `sqlite` links
-            # the store backend and `keel_board_sqlite` the board adapter.
-            # Variant tags (keel_thin/keel_pg_embedded/keel_lite) are gone.
+            # One product build, tag-free: SQLite, the board SQLite adapter and
+            # the kernel/placement SQLite graph are linked into every binary, so
+            # `keel start` never needs PostgreSQL or a DSN. There are no storage
+            # build variants and no variant tags (keel_thin/keel_pg_embedded/
+            # keel_lite are gone).
             echo "→ $GOOS/$GOARCH keel"
             CGO_ENABLED=0 GOOS="$GOOS" GOARCH="$GOARCH" go build \
-              -tags "sqlite keel_board_sqlite" \
               -buildvcs=false -trimpath -ldflags "-s -w -X main.version=$VERSION" \
               -o "$DIR/$OUT" ./cmd/keel
 

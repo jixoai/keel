@@ -1,5 +1,3 @@
-//go:build sqlite
-
 // Plugin inventory and lifecycle audit on SQLite (control schema v4).
 //
 // PostgreSQL keeps both tables in the catalog schema. The SQLite control file

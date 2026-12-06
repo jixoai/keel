@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package harnessapi
 
 // The SQLite session list projection: title from the first user message, owner

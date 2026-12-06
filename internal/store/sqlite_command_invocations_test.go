@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package store
 
 // The command-invocation state machine against a real SQLite tenant file:

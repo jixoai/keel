@@ -73,12 +73,12 @@ func (s *Store) TenantQuery(ctx context.Context, tenantID uuid.UUID, fn func(sto
 }
 
 // RequireSQLiteTenantAccess reports a typed error when this store cannot serve
-// tenant-file placement access (a PostgreSQL store, or a SQLite-selected
-// binary without -tags sqlite). Placement wiring uses it to fail at boot with
-// a clear message instead of on the first admission.
+// tenant-file placement access (a PostgreSQL store, or a SQLite-selected store
+// that was not opened). Placement wiring uses it to fail at boot with a clear
+// message instead of on the first admission.
 func (s *Store) RequireSQLiteTenantAccess() error {
 	if s != nil && s.Backend() == BackendSQLite && s.sqlite != nil {
 		return nil
 	}
-	return fmt.Errorf("%w: tenant-file placement access requires the SQLite backend built with -tags sqlite", ErrUnsupported)
+	return fmt.Errorf("%w: tenant-file placement access requires an opened SQLite backend", ErrUnsupported)
 }

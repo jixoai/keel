@@ -9,9 +9,9 @@ made. This page lists the gates, what each one proves, and the commands that rep
 gofmt -l .                 # must print nothing
 go vet ./...
 go build ./...
-go build -tags "sqlite keel_board_sqlite" ./...
 KEEL_TEST_DSN="$KEEL_TEST_DSN" go test -race ./...
-go test -race -tags sqlite ./internal/store/... ./internal/kernel
+go test -race ./internal/store/... ./internal/kernel
+go test -tags pgtest ./internal/store
 ```
 
 These are exactly what CI runs (`.github/workflows/ci.yml`: gofmt zero-output, vet, race tests with a
@@ -23,7 +23,9 @@ Docker is **not** required for this suite: point `KEEL_TEST_DSN` at any local Po
 `postgres:18` service and `docker build` above are CI's own plumbing; the only local path that
 requires Docker/Linux is the 2GB cgroup battery (`scripts/acceptance-perf.sh`), which is why the E0
 container battery is recorded as platform-limited. SQLite tests need no database service at all —
-they use `-tags sqlite`.
+SQLite is compiled into every build and runs in the default suite. The only tag is `pgtest`, which
+moves the PostgreSQL readiness schema probe (it needs `CREATE SCHEMA`/`ALTER TABLE` rights) out of
+the default run; it never skips SQLite.
 
 The PostgreSQL-backed tests need an explicit external server; Keel no longer starts one. Any
 instance or container works:

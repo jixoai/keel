@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package kernel
 
 // Checkpoint pruning parity on the SQLite log store: the retention contract

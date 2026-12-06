@@ -1,11 +1,9 @@
-//go:build sqlite && keel_board_sqlite
-
 package main
 
 // Dual-mount acceptance tests: board data lives on a mount that is NOT the core
 // mount. This is the slice's headline behavior — "local SQLite for core, another
-// SQLite mount for board" — so it needs the real board adapter (keel_board_sqlite)
-// and the real SQLite core.
+// SQLite mount for board" — so it needs the real board adapter and the real
+// SQLite core, both compiled unconditionally.
 
 import (
 	"context"

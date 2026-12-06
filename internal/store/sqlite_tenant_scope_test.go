@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package store
 
 // TenantScoped on SQLite: one BEGIN IMMEDIATE transaction on exactly one

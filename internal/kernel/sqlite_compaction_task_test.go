@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package kernel
 
 // The in-flight compaction-task ledger on the tenant file (tenant schema v18):

@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package main
 
 // The lite core acceptance: `keel serve --project` over SQLite with the

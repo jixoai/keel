@@ -1,5 +1,3 @@
-//go:build sqlite
-
 // Blob store, byte-usage ledger and blob lifecycle on SQLite.
 //
 // The three blob tables live in the owning tenant's file, so a reference and

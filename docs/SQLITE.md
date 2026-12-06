@@ -10,11 +10,11 @@ and migration matrix.
 
 The release binary is one `keel` per platform (see
 `site/docs/harness/release.md`). It embeds the web client, the platform native
-client where supported, and the SQLite store; the board adapter is linked with
-the same build. Current release builds pass `-tags "sqlite keel_board_sqlite"`
-because those tags still select the engines; release 4.1 is expected to make
-SQLite unconditional and drop them. There is no `keel-lite` variant and no
-`keel-pg-*` runtime asset. `keel start` creates the local SQLite mount under
+client where supported, the SQLite store, the board SQLite adapter and the
+SQLite kernel/placement graph. The build is tag-free: SQLite and board SQLite
+are compiled into the single binary unconditionally, so `go build ./cmd/keel`
+is the release build. There is no `keel-lite` variant, no storage build tag and
+no `keel-pg-*` runtime asset. `keel start` creates the local SQLite mount under
 `$KEEL_HOME/data/keel.db`; `keel serve --project` serves one project and
 `keel daemon` supervises isolated projects with the same daemon-owned listener
 handoff (Unix descriptor passing, Windows bounded rebind).
@@ -367,13 +367,18 @@ migration if another change claims the same version.
 
 ## CI
 
-- SQLite unit/kernel suites run with `-tags sqlite`:
-  `go test -tags sqlite ./internal/store/... ./internal/kernel`,
-  `go build -tags sqlite ./...`.
-- Release builds pass `-tags "sqlite keel_board_sqlite"` and ship the single
-  `keel` archive; there is no PostgreSQL-only release artifact to keep under a
-  separate size gate. `scripts/binary-size.sh` gates growth of `cmd/keel` and
-  `cmd/runtime` per dependency change.
+- SQLite is always compiled, so the default suite covers it:
+  `go test ./internal/store/... ./internal/kernel ./cmd/keel`,
+  `go build ./...`.
+- The PostgreSQL-only store tests are tagged `pgtest`: the readiness schema
+  probe needs `CREATE SCHEMA`/`ALTER TABLE` rights, and the run/queue regression
+  shares that migrated helper. CI runs `go test -tags pgtest ./internal/store`
+  against `KEEL_TEST_DSN`. That tag splits the PG helper/test path only; it
+  never skips SQLite.
+- Release builds are tag-free and ship the single `keel` archive; there is no
+  PostgreSQL-only release artifact to keep under a separate size gate.
+  `scripts/binary-size.sh` gates growth of `cmd/keel` and `cmd/runtime` per
+  dependency change.
 - `cmd/runtime` remains PostgreSQL-only. `keel serve --project` serves the
   SQLite-mounted product graph, and `keel admin ... --project <dir>` opens the
   same project's SQLite control/tenant files (bootstrap, reset, tenant and quota
@@ -659,8 +664,8 @@ round trips, first-writer-wins Create, Save/unknown sentinels, tenant isolation,
 order/session filters/limits, status transitions (approval service) and due
 selection/claim/reconciliation (notifications). The SQLite tests add two-tenant file
 isolation, close/reopen durability and malformed-JSON reads; the adapter tests cover the
-v5 → v6 upgrade and an ad-hoc v6 table refusal; `cmd/keel` adds a `-tags sqlite` wiring
-test that both services work with a nil PostgreSQL pool (the SQLite backend).
+v5 → v6 upgrade and an ad-hoc v6 table refusal; `cmd/keel` adds a wiring test that
+both services work with a nil PostgreSQL pool (the SQLite backend).
 
 ## Kernel core session log and fenced leases
 
@@ -683,7 +688,7 @@ and read as an unpinned run. The run fields the lease authority needs (`status`,
 slice (tenant schema v2). The columns are now read *and written* by the lease
 verbs under the same tenant-file writer lock.
 
-`-tags sqlite` exposes `kernel.NewSQLite(*store.Store) (*SQLiteStore, error)`.
+Every build exposes `kernel.NewSQLite(*store.Store) (*SQLiteStore, error)`.
 It implements the core `LogStore` seam: `BeginSession` (one live tenant-file
 transaction; `Lease` and `ExternalState` answer from the session row that
 transaction already read), `SessionTxn` `Append`/`AddBlobRefs`/`Dedupe`/
@@ -777,7 +782,7 @@ PostgreSQL-only.
 
 Tests in `internal/kernel/sqlite_test.go`, `sqlite_leases_test.go`,
 `sqlite_edge_wake_test.go`, `sqlite_pins_test.go` and
-`sqlite_blobrefs_test.go` (`-tags sqlite`) cover begin/append/commit/load,
+`sqlite_blobrefs_test.go` (default suite) cover begin/append/commit/load,
 rollback without a sequence gap, dedupe replay through `Kernel.Commit`/
 `Lookup`, newest-match tool-call lookup (JSON-escaped ids and a malformed row),
 checkpoint upsert and request-ledger semantics, tenant isolation and unknown

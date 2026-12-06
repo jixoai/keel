@@ -8,17 +8,16 @@ only trigger; nothing is built from a laptop.
 
 | Asset | Build | Embedded | PostgreSQL |
 |---|---|---|---|
-| `keel-<version>-<os>-<arch>` (`.tar.gz`; `.zip` on Windows) | `-tags "sqlite keel_board_sqlite"` | web.tar.gz, native client where supported, icon, README, SQLite engine | none: external mount only |
+| `keel-<version>-<os>-<arch>` (`.tar.gz`; `.zip` on Windows) | `go build ./cmd/keel` (tag-free) | web.tar.gz, native client where supported, icon, README, SQLite engine, board SQLite adapter | none: external mount only |
 | `keel-web-<version>.zip` | web client | the packaged NSH web build | none |
 | `SHA256SUMS.txt` | — | checksums for every asset | — |
 
 There is no `keel-full`, `keel-lite`, or `keel-pg-*` asset, and no embedded or
-downloaded PostgreSQL runtime. The build tags are storage-engine selections, not
-release variants: `sqlite` links the store backend and `keel_board_sqlite` the
-board adapter. Release 4.1 is expected to make SQLite unconditional and drop
-both tags; until then every release build passes them. A plain
-`go build ./cmd/keel` is the source build: it embeds no web/native assets and
-still needs the same tags to open a SQLite mount.
+downloaded PostgreSQL runtime. There are no storage build tags: SQLite and the
+board SQLite adapter are compiled into every build unconditionally, so
+`go build ./cmd/keel` is the release build. A plain `go build ./cmd/keel` is
+also the source build; it embeds no web/native assets but opens a SQLite mount
+without any tag.
 
 ## No runtime download
 
@@ -168,14 +167,12 @@ All release builds use:
 
 ```
 CGO_ENABLED=0 GOOS=<os> GOARCH=<arch> go build \
-  -tags "sqlite keel_board_sqlite" \
   -buildvcs=false -trimpath -ldflags "-s -w -X main.version=<version>"
 ```
 
-No UPX or unsafe binary packer. The tags are storage-engine selections
-(`sqlite` for the store, `keel_board_sqlite` for the board adapter), not release
-variants; release 4.1 will drop them once SQLite is unconditional. The web
-payload is always the same compressed archive.
+No UPX or unsafe binary packer and no storage build tags: SQLite and board
+SQLite are linked unconditionally. The web payload is always the same
+compressed archive.
 
 ## Size baseline and guardrail
 

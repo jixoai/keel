@@ -1,9 +1,7 @@
-//go:build sqlite
-
 package kernel
 
-// Fenced lease tests for the SQLite kernel store. They run only in the lite
-// build (`go test -tags sqlite ./internal/kernel`). The PostgreSQL suite in
+// Fenced lease tests for the SQLite kernel store. They run in the default
+// suite (`go test ./internal/kernel`). The PostgreSQL suite in
 // kernel_test.go stays the full-contract reference; this file pins the same
 // state machine over tenant files: claim scope/global fan-out, renew, expiry
 // and steal, stale tokens, finish outcomes, release, find, concurrency,

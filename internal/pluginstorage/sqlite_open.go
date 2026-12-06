@@ -1,11 +1,7 @@
-//go:build sqlite || keel_board_sqlite
-
 package pluginstorage
 
-// SQLite namespace adapter. It links the pure-Go driver only in builds that
-// already opt into SQLite (the core store's `sqlite` tag or the board's
-// `keel_board_sqlite` tag), so the default PostgreSQL artifact does not grow by
-// the driver's binary size.
+// SQLite namespace adapter. The pure-Go driver is linked into every build:
+// SQLite is the standard storage, so there is no optional variant.
 //
 // Each namespace owns one file and one ledger (namespace_migrations, keyed by
 // namespace). The board namespace is the documented exception: its file is

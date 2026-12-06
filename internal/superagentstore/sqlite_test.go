@@ -1,5 +1,3 @@
-//go:build sqlite || keel_board_sqlite
-
 package superagentstore_test
 
 import (

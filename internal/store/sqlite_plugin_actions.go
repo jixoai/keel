@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package store
 
 // Durable plugin action tasks on SQLite (tenant schema v15).

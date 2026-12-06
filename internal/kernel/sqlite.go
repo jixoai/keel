@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package kernel
 
 // SQLiteStore is the SQLite implementation of the kernel's LogStore seam. It
@@ -82,7 +80,7 @@ type SQLiteStore struct {
 var _ LogStore = (*SQLiteStore)(nil)
 
 // NewSQLite builds the SQLite log store over a store opened with
-// store.BackendSQLite (the `-tags sqlite` lite build). It fails closed for a
+// store.BackendSQLite. It fails closed for a
 // nil store or a PostgreSQL-backed store: the PostgreSQL kernel keeps PGStore,
 // and running SQLite SQL against PostgreSQL (or the control file against a
 // tenant query) is never an option.

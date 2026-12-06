@@ -23,8 +23,8 @@ Docker。PostgreSQL 是可选的**外部** `[[storage.mounts]] engine = "postgre
 | `keel-web-<version>.zip` | 打包的网页客户端（可选，供 `serve --web-dir`） | — |
 | `SHA256SUMS.txt` | 每个产物一行 SHA-256 | — |
 
-构建使用 `-tags "sqlite keel_board_sqlite"`；这两个 tag 只是存储引擎与 board 适配器的
-选择，4.1 会在 SQLite 成为无条件默认后去掉。发布工作流对 `keel-*` 归档设 60 MB 上限。
+构建无 tag：SQLite、board SQLite 适配器与 SQLite kernel/placement 图无条件编入每个二进制。
+发布工作流对 `keel-*` 归档设 60 MB 上限。
 单一归档比旧精简版大，因为它链接了 SQLite；已退役的 `keel-lite` 归档
 （macOS arm64 51.4 MB）是最接近的历史参照。
 

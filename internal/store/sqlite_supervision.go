@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package store
 
 // Supervisor event-JSON counters on the tenant file.

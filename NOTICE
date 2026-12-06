@@ -32,10 +32,10 @@ This product includes modernc.org/sqlite v1.63.0 (https://modernc.org/sqlite), a
 translation of SQLite, licensed under the BSD 3-Clause License — Copyright (c) 2017 The
 Sqlite Authors. The license text is in third_party/modernc-sqlite-LICENSE. The embedded
 SQLite engine is public domain; the notice is in third_party/sqlite-PUBLIC-DOMAIN.
-modernc.org/sqlite is a normal Go module dependency, linked only into the build-tagged
-SQLite lite artifact, not the default PostgreSQL binaries.
+modernc.org/sqlite is a normal Go module dependency, linked into every keel build:
+SQLite is the always-compiled standard storage, with no build-tagged variant.
 
-The board module's optional SQLite adapter uses modernc.org/sqlite (BSD-3-Clause)
-and SQLite (public domain). Keel links that adapter only in builds compiled with
-`-tags keel_board_sqlite`; the default PostgreSQL binary does not include it.
-keel-board's NOTICE records the upstream attribution.
+The board module's SQLite adapter uses modernc.org/sqlite (BSD-3-Clause) and
+SQLite (public domain). Board SQLite is compiled unconditionally into every
+keel binary; there is no build tag that excludes it. keel-board's NOTICE records
+the upstream attribution.

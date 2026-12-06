@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package main
 
 // The serve graph assembles the SQLite core profile (see

@@ -36,7 +36,7 @@ var ErrBoardModuleConfig = errors.New("keel: invalid board module configuration"
 // ErrModuleStorage marks a module namespace that could not be opened. The
 // underlying board/plugin error is wrapped alongside it, so errors.Is also
 // answers for the concrete cause (for example
-// boardintegration.ErrSQLiteNotCompiled or pluginstorage.ErrSharedSQLiteOwnerMissing).
+// pluginstorage.ErrSharedSQLiteOwnerMissing).
 var ErrModuleStorage = errors.New("keel: module storage")
 
 // boardProjectConfig is the mapped board module for one project. Options is

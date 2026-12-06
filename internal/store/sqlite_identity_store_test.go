@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package store
 
 // SQLite identity parity tests: the same behaviours identity_store_test.go and

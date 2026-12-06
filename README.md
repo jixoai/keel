@@ -223,7 +223,7 @@ Windows 安装版未进 PATH 时用 `%LOCALAPPDATA%\Keel\keel.exe update`。
 git clone https://github.com/jixoai/keel.git && cd keel
 
 # 1. 构建 CLI（单一二进制；当前 release 显式带两个存储 tag）
-go build -tags "sqlite keel_board_sqlite" -o keel ./cmd/keel
+go build -o keel ./cmd/keel
 
 # 2. 一键本地产品：本地 SQLite mount，无 PostgreSQL、无 Docker、无 DSN
 ./keel start

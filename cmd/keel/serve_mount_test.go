@@ -1,9 +1,7 @@
-//go:build sqlite
-
 package main
 
-// Slice 1b's serve/start acceptance tests. They need a real SQLite core, so they
-// carry the sqlite tag like the rest of the lite graph.
+// Slice 1b's serve/start acceptance tests. They need a real SQLite core, which
+// every build now links.
 
 import (
 	"context"

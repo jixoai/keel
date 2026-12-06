@@ -1,5 +1,3 @@
-//go:build sqlite
-
 // MCP app model contexts on SQLite (tenant schema v13).
 //
 // One overwrite-only row per (tenant, session, app): ui/update-model-context

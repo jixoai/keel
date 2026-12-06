@@ -1,5 +1,3 @@
-//go:build keel_board_sqlite
-
 package boardintegration
 
 import (

@@ -1,8 +1,8 @@
 package storagemount
 
 // The DSN transform is pure string work, so these tests carry no build tag: a
-// regression in it must fail in the default build (which CI runs first), not
-// only under -tags sqlite.
+// regression in it must fail in the default suite, not only in a special
+// configuration.
 
 import (
 	"net/url"
