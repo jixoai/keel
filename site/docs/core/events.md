@@ -226,9 +226,9 @@ in the log is permanent (`internal/kernel/validate.go:260`):
 ## 9. Ask the server, do not guess
 
 The wire contract for clients is versioned: Harness API is prefixed `/v1` and only grows
-(`internal/harnessapi/api.go:53`). A client must not infer features from a binary version; it asks
+(`internal/harnessapi/api.go:59`). A client must not infer features from a binary version; it asks
 `GET /v1/capabilities` and downgrades on `false` flags. The document is the feature map built in
-`internal/harnessapi/api.go:556`; abridged — deployment-wired blocks (`plugins`, `pluginRevision`,
+`internal/harnessapi/api.go:705`; abridged — deployment-wired blocks (`plugins`, `pluginRevision`,
 `mcpApps`, `configFile`) appear only when that seam is wired, and every feature flag follows the
 seam it actually needs:
 
