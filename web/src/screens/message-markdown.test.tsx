@@ -102,6 +102,9 @@ test("container code copies exactly its code, without chat hard breaks", async (
     ["> ```ts\n> const a = 1;\n> const b = 2;\n> ```", "const a = 1;\nconst b = 2;"],
     ["说明\n\n    const a = 1;\n    const b = 2;", "const a = 1;\nconst b = 2;"],
     ["<pre>\nconst a = 1;\nconst b = 2;\n</pre>", "const a = 1;\nconst b = 2;"],
+    ["<pre/>\nconst a = 1;\nconst b = 2;", "const a = 1;\nconst b = 2;"],
+    ["<div><pre>\nconst a = 1;\nconst b = 2;\n</pre>\n</div>", "const a = 1;\nconst b = 2;"],
+    ["<pre>\nconst a = 1;\n</pre/>\nb\nc", "const a = 1;"],
     ["```ts\r\nconst a = 1;\r\nconst b = 2;\r\n```", "const a = 1;\nconst b = 2;"],
   ];
   for (const [text, expected] of fixtures) {

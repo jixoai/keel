@@ -63,6 +63,18 @@ const HTML_PRE_INLINE_START = "<pre>const a = 1;\nconst b = 2;</pre>";
 const HTML_PRE_BLANK = "<pre>\nkept\n\n  as written\n</pre>";
 const HTML_PRE_QUOTE = "> <pre>\n> first\n> second\n> </pre>";
 const HTML_PRE_LIST = "- <pre>\n  first\n  second\n  </pre>";
+// `TextView` also parses a `<pre>` element that does not start its line: a
+// self-closing tag (a type-7 block) and a `<pre>` inside a div/details block.
+const HTML_PRE_SELF_CLOSING = "<pre/>\nconst a = 1;\nconst b = 2;";
+const HTML_PRE_DIV = "<div><pre>\nconst a = 1;\nconst b = 2;\n</pre>\n</div>";
+const HTML_PRE_DETAILS = "<details><summary>more</summary><pre>\nconst a = 1;\nconst b = 2;\n</pre></details>";
+// The closing tag forms HTML5 reads as `</pre>`: slash, space-slash, case,
+// whitespace, and a line that ends right after the name.
+const HTML_PRE_CLOSE_SLASH = "<pre>\na\n</pre/>\nb\nc";
+const HTML_PRE_CLOSE_SPACE_SLASH = "<pre>\na\n</pre />\nb\nc";
+const HTML_PRE_CLOSE_CASE = "<pre>\na\n</PRE/>\nb\nc";
+const HTML_PRE_CLOSE_TAB = "<pre>\na\n</pre\t>\nb\nc";
+const HTML_PRE_CLOSE_EOL = "<pre>\na\n</pre\nb\nc";
 const HTML_DIV = "<div>\n第一行\nsecond line\n</div>";
 const HTML_PRE_TEXT = "text <pre>a\nb</pre> end";
 
@@ -77,6 +89,37 @@ const LONG_OUTER_CODE = "```\nconst a = 1;\n```";
 /** Code blocks of `text` parsed as written (no chat normalization). */
 const rawCodeTexts = (text: string, streaming = false): string[] =>
   codeBlocks(TextView.parse(text, { html: true, streaming }).blocks).map((block) => block.code);
+
+/** Every prefix of `fixture`: whenever the raw parser already has a code
+ * block, the normalized streaming parse MUST have exactly the same complete
+ * `code` values, in order. Every normalized code value MUST be an exact
+ * prefix of `finalCode` (no injected spaces, no dropped bytes), and once a
+ * prefix has a code block every later prefix MUST keep one. */
+const expectCodePrefixes = (fixture: string, finalCode: string) => {
+  let sawCode = false;
+  let sawRaw = false;
+  for (let i = 1; i <= fixture.length; i += 1) {
+    const prefix = fixture.slice(0, i);
+    const raw = rawCodeTexts(prefix, true);
+    const found = codeBlocks(parse(prefix).blocks).map((block) => block.code);
+    if (raw.length > 0) {
+      sawRaw = true;
+      expect(found).toEqual(raw);
+    }
+    if (found.length > 0) {
+      sawCode = true;
+      for (const code of found) {
+        // No injected byte: the streamed code is an exact prefix of the
+        // fixture's final code. (The raw/normalized equality above is the
+        // stronger check; a code line may legitimately end in two spaces.)
+        expect(finalCode.startsWith(code)).toBe(true);
+      }
+    }
+    if (sawCode) expect(found.length).toBeGreaterThan(0);
+  }
+  expect(sawCode).toBe(true);
+  expect(sawRaw).toBe(true);
+};
 
 test("single newlines become hard breaks in chat", () => {
   expect(chatMarkdown("第一行\nsecond line")).toBe("第一行  \nsecond line");
@@ -158,6 +201,9 @@ test("HTML <pre> blocks keep their code bytes, in any container", () => {
   for (const [fixture, expected] of [
     [HTML_PRE, CODE],
     [HTML_PRE_INLINE_START, CODE],
+    [HTML_PRE_SELF_CLOSING, CODE],
+    [HTML_PRE_DIV, CODE],
+    [HTML_PRE_DETAILS, CODE],
     [HTML_PRE_BLANK, "kept\n\n  as written"],
     [HTML_PRE_QUOTE, "first\nsecond"],
     [HTML_PRE_LIST, "first\nsecond"],
@@ -171,6 +217,36 @@ test("HTML <pre> blocks keep their code bytes, in any container", () => {
   }
 });
 
+test("HTML </pre> closing forms end the block and let prose keep chat breaks", () => {
+  for (const fixture of [
+    HTML_PRE_CLOSE_SLASH,
+    HTML_PRE_CLOSE_SPACE_SLASH,
+    HTML_PRE_CLOSE_CASE,
+    HTML_PRE_CLOSE_TAB,
+    HTML_PRE_CLOSE_EOL,
+  ]) {
+    // The paragraph after the closing tag is prose: its newline is a chat
+    // break, while the code keeps exactly `a`.
+    expect(chatMarkdown(fixture)).toContain("b  \nc");
+    expect(chatMarkdown(fixture, { streaming: true })).toContain("b  \nc");
+    expect(codeTexts(fixture, false)).toEqual(["a"]);
+    expect(codeTexts(fixture, true)).toEqual(["a"]);
+  }
+  // `</pre` at the end of its line is a close too (HTML5 ends the tag there).
+  const eol = "<pre>\na\n</pre";
+  expect(chatMarkdown(eol)).toBe(eol);
+  expect(codeTexts(eol, false)).toEqual(["a"]);
+});
+
+test("a blank line ends an embedded <pre> where TextView ends the HTML block", () => {
+  // `<div><pre>` is HTML block type 6, which stops at the blank line: only
+  // `kept` is code, and the lines after the blank line are Markdown again.
+  const fixture = "<div><pre>\nkept\n\n  as written\n</pre>";
+  expect(codeTexts(fixture, false)).toEqual(["kept"]);
+  expect(codeTexts(fixture, true)).toEqual(["kept"]);
+  expect(chatMarkdown(fixture)).toContain("as written  \n</pre>");
+});
+
 test("ordinary HTML and inline <pre> content still get chat line breaks", () => {
   // A non-`pre` HTML container is prose to chat normalization: its single
   // newlines still read as chat line breaks.
@@ -179,6 +255,21 @@ test("ordinary HTML and inline <pre> content still get chat line breaks", () => 
   // An inline `<pre>` does not start a block, so it is not marked as code.
   expect(chatMarkdown(HTML_PRE_TEXT)).toBe("text <pre>a  \nb</pre> end");
   expect(rawCodeTexts(HTML_PRE_TEXT)).toEqual([]);
+  // A `<pre>` in an attribute, a comment or a raw-text element is text, not
+  // an element: its lines keep chat breaks and produce no code block.
+  for (const fixture of [
+    '<div title="<pre>">\ntext\nsecond line',
+    "<!--\n<pre>\na\n</pre>\n-->",
+    "<script>\n<pre>\na\n</pre>\n</script>",
+  ]) {
+    expect(rawCodeTexts(fixture)).toEqual([]);
+    expect(codeTexts(fixture)).toEqual([]);
+    expect(chatMarkdown(fixture)).toContain("  \n");
+  }
+  // A `<pre/>` after a paragraph cannot start a type-7 block: TextView keeps
+  // the whole reply a paragraph, and no code bytes exist to protect.
+  expect(rawCodeTexts("text\n<pre/>\na\nb")).toEqual([]);
+  expect(codeTexts("text\n<pre/>\na\nb")).toEqual([]);
 });
 
 test("CRLF is normalized to the lines TextView parses", () => {
@@ -201,24 +292,62 @@ test("a shorter fence inside a long outer fence keeps a block while streaming", 
   expect(chatMarkdown(LONG_OUTER)).toBe(LONG_OUTER);
   expect(chatMarkdown(LONG_OUTER, { streaming: true })).toBe(LONG_OUTER);
   expect(codeTexts(LONG_OUTER, false)).toEqual([LONG_OUTER_CODE]);
-  // The frame that ends on the inner fence: TextView's repair would drop the
-  // document; the synthetic newline keeps the outer block and the caret.
+  // The frame that ends on the inner fence with no code content yet:
+  // TextView's repair would drop the document; the synthetic newline keeps
+  // the outer block and the caret. Once the fence has content, the frame is
+  // not padded and parses exactly as written.
   expect(chatMarkdown("````md\n```", { streaming: true })).toBe("````md\n```\n");
   expect(chatMarkdown("````md\n```", {})).toBe("````md\n```");
   const frame = parse("````md\n```");
   expect(frame.blocks.length).toBeGreaterThan(0);
   expect(codeBlocks(frame.blocks)[0]?.code).toBe("```");
-  // Every prefix keeps a code block once it appears, without injected bytes.
-  let sawCode = false;
-  for (let i = 1; i <= LONG_OUTER.length; i += 1) {
-    const found = codeBlocks(parse(LONG_OUTER.slice(0, i)).blocks);
-    if (found.length > 0) sawCode = true;
-    if (sawCode) expect(found.length).toBeGreaterThan(0);
-    for (const block of found) {
-      for (const line of block.code.split("\n")) expect(line.endsWith("  ")).toBe(false);
-    }
+  expect(chatMarkdown("````md\n```\nc", { streaming: true })).toBe("````md\n```\nc");
+  expect(chatMarkdown("````md\n```\nconst a = 1;\n```\n`", { streaming: true })).toBe(
+    "````md\n```\nconst a = 1;\n```\n`",
+  );
+  // Every prefix: the raw and normalized complete code arrays are equal
+  // whenever the raw parse has a code block, and no byte is injected.
+  expectCodePrefixes(LONG_OUTER, LONG_OUTER_CODE);
+});
+
+test("a short fence run at a frame's end keeps a block for standard fences too", () => {
+  const cases: Array<[string, string]> = [
+    ["```\n``", "``"],
+    ["```\n`", "`"],
+    ["```\n`` ", "`` "],
+    ["~~~\n~~", "~~"],
+    ["````\n``", "``"],
+    ["````md\n```", "```"],
+    ["```\n    ``", "    ``"],
+    ["```\n- ``", "- ``"],
+    ["```\n> ``", "> ``"],
+    ["- ```\n  ``", "``"],
+    ["> ```\n> ``", "``"],
+    ["```\n\n``", "\n``"],
+  ];
+  for (const [text, expected] of cases) {
+    // The raw parse drops the whole document, and committed text is unchanged.
+    expect(rawCodeTexts(text, true)).toEqual([]);
+    expect(chatMarkdown(text, {})).toBe(text);
+    const padded = chatMarkdown(text, { streaming: true });
+    expect(padded).toBe(`${text}\n`);
+    // The padded frame shows the code block, byte for byte (its marker/indent
+    // included), not an empty document.
+    expect(parse(text).blocks.length).toBeGreaterThan(0);
+    expect(codeTexts(text, true)).toEqual([expected]);
   }
-  expect(sawCode).toBe(true);
+});
+
+test("every prefix of a short fence run keeps the document once it has content", () => {
+  for (const fixture of ["```\n``", "~~~\n~~", "````\n```", "```\n- ``", "```\n    ``"]) {
+    let sawContent = false;
+    for (let i = 1; i <= fixture.length; i += 1) {
+      const current = parse(fixture.slice(0, i));
+      if (current.blocks.length > 0) sawContent = true;
+      if (sawContent) expect(current.blocks.length).toBeGreaterThan(0);
+    }
+    expect(sawContent).toBe(true);
+  }
 });
 
 test("streaming edge frames in containers keep a block instead of an empty document", () => {
@@ -277,46 +406,29 @@ test("a streamed fence never regresses from code to plain text", () => {
   }
 });
 
-test("container prefixes keep the parser's complete code, byte for byte", () => {
-  for (const fixture of [
-    LIST_FENCE,
-    STAR_FENCE,
-    QUOTE_FENCE,
-    NESTED_QUOTE_FENCE,
-    QUOTE_LIST_FENCE,
-    INDENTED,
-    QUOTE_INDENTED,
-    LIST_INDENTED,
-  ]) {
-    let sawCode = false;
-    let sawRaw = false;
-    for (let i = 1; i <= fixture.length; i += 1) {
-      const prefix = fixture.slice(0, i);
-      const raw = rawCodeTexts(prefix, true);
-      const found = codeBlocks(parse(prefix).blocks).map((block) => block.code);
-      // Whenever the raw prefix already parses a code block, the normalized
-      // one must produce exactly the same complete code values.
-      if (raw.length > 0) {
-        sawRaw = true;
-        expect(found).toEqual(raw);
-      }
-      if (found.length > 0) {
-        sawCode = true;
-        for (const code of found) {
-          // No injected byte: the streamed code is an exact prefix of the
-          // fixture's final code.
-          expect(CODE.startsWith(code)).toBe(true);
-          for (const line of code.split("\n")) {
-            // A chat hard break inside code would end the line with two spaces.
-            expect(line.endsWith("  ")).toBe(false);
-          }
-        }
-      }
-      if (sawCode) expect(found.length).toBeGreaterThan(0);
-    }
-    expect(sawCode).toBe(true);
-    expect(sawRaw).toBe(true);
-  }
+test("container, HTML and CRLF prefixes keep the parser's complete code", () => {
+  const fixtures: Array<[string, string]> = [
+    [LIST_FENCE, CODE],
+    [STAR_FENCE, CODE],
+    [QUOTE_FENCE, CODE],
+    [NESTED_QUOTE_FENCE, CODE],
+    [QUOTE_LIST_FENCE, CODE],
+    [INDENTED, CODE],
+    [QUOTE_INDENTED, CODE],
+    [LIST_INDENTED, CODE],
+    [HTML_PRE, CODE],
+    [HTML_PRE_INLINE_START, CODE],
+    [HTML_PRE_SELF_CLOSING, CODE],
+    [HTML_PRE_DIV, CODE],
+    [HTML_PRE_DETAILS, CODE],
+    [HTML_PRE_BLANK, "kept\n\n  as written"],
+    [HTML_PRE_QUOTE, "first\nsecond"],
+    [HTML_PRE_LIST, "first\nsecond"],
+    [HTML_PRE_CLOSE_SLASH, "a"],
+    [CRLF_FENCE, CODE],
+    [LONG_OUTER, LONG_OUTER_CODE],
+  ];
+  for (const [fixture, finalCode] of fixtures) expectCodePrefixes(fixture, finalCode);
 });
 
 test("streamed lists and quotes never regress", () => {
