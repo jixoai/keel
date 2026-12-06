@@ -236,23 +236,34 @@ slot is released (`store.Config.SQLiteWALLimit` → `sqliteadapter.Config.WALLim
   checkpointing**. `0` disables the size-triggered checkpoint; close still truncates.
   Accepted values: plain bytes, `KiB`, `MiB`, `GiB` (binary) and `KB`, `MB`, `GB`
   (decimal).
-- The governor measures with `PRAGMA wal_checkpoint(PASSIVE)` (`log_frames * page_size`).
-  Above the limit it attempts `PRAGMA wal_checkpoint(RESTART)` with a 100ms reader
-  budget. RESTART resets the log so later writes reuse the file; it does not shrink the
-  file's high-water mark (TRUNCATE does that at close).
+- The governor costs one `stat` of `<path>-wal` per write release and runs a PASSIVE
+  measurement (`log_frames * page_size`) only when that file size is at or above the
+  limit. Above the limit it attempts `PRAGMA wal_checkpoint(RESTART)` with a 100ms
+  reader budget. RESTART resets the log so later writes reuse the file; it does not
+  shrink the file's high-water mark (TRUNCATE does that at close). The stat is a sound
+  upper bound: a WAL file with n frames is `32 + n*(page_size+24)` bytes while PASSIVE
+  reports at most `n*page_size` active bytes, and neither a RESTART nor a later write
+  leaves the file below its live log. A stat error or a missing `-wal` file falls back
+  to the PASSIVE path, so an unreadable size is never read as "under limit".
 - A reader holding an old WAL snapshot prevents RESTART from resetting the log. In that
   case the WAL can exceed the limit for the reader's lifetime: the governor backs off
   by a quarter of the limit and reports `busy`/`timeout`; the adapter does not claim an
   absolute bound independent of readers.
 - The check runs outside the write slot and on a dedicated one-connection pool, so a
   slow reader cannot stall writers or consume a tenant's 1–2 main connections. At most
-  one check is in flight per file.
+  one check is in flight per file. Checks that end with the WAL still above the limit
+  (busy RESTART, an unreached retry threshold) are throttled to one per 250ms per file,
+  so a held reader cannot turn every write release into a query plus a 100ms reader
+  wait; a first crossing of the limit is not delayed.
 - A busy/timed-out checkpoint backs off until the WAL has grown by another quarter of
   the limit (`limit/4`); it never retries in a tight loop. A failed measurement has no
   byte count to compare, so it uses a short bounded time backoff and the next write
   release does not issue another PASSIVE measurement until it expires. A checkpoint-path
   I/O error also feeds the file's sync-failure latch (see below) and always sets a
   backoff, so a persistent error cannot turn every write release into a retry.
+- `sqlite_wal_bytes` is the last PASSIVE measurement, not a file-size estimate: a file
+  that never crosses the limit reports no sample, because the fast path does not
+  measure it.
 - Commits are never reordered or lost: the governor only checkpoints frames that are
   already durable.
 

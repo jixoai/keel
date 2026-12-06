@@ -79,10 +79,14 @@
   `ListenNotifications()` 保留，因无产品路由）；保留 not-applicable
   （OperatorScoped/LISTEN/NOTIFY/cross-process lease）并给理由；conformance 测试逐行断言
   真实行为，`TestSQLiteSurfaceDecisionTableIsWellFormed` 还断言不存在其它 accepted-501。
-- [ ] 4.6 基准：事件 append（单条/批量、1/8 租户）、1k 事件会话加载、checkpoint、任务列表、
-  blob chunk、WAL 压力；基线写 `docs/SQLITE.md`；记录 macOS/Windows 环境。
-- [ ] 4.7 调优：每租户 1 writer + N reader、writer 预编译缓存、cache/mmap/temp_store/
-  autocheckpoint、批量提交；对比基线；内存预算。
+- [x] 4.6 基准：事件 append（单条/批量、1/8 租户）、1k 事件会话加载、checkpoint、任务列表、
+  blob chunk、WAL 压力；基线写 `docs/SQLITE-BENCHMARKS.md`；记录 macOS 环境（Windows 未测）。
+- [x] 4.7 调优：先做 WAL governor（4.6 观测到的最大写侧杠杆）：写释放只为 `-wal` 文件 size
+  做一次 `stat`，低于上限直接返回；超限才进入 PASSIVE 测量/RESTART，并对“检查后仍超限”
+  的路径按文件 250ms 节流。对比基线（交错 A/B，8 租户并发 116.8→73.2 µs/op），语义
+  （上限/RESTART 100ms/quarter-limit 退避/fail-closed/close TRUNCATE）不变；证据
+  `docs/SQLITE-BENCHMARKS.md` 的 Tuning 小节。每租户 1 writer + N reader、预编译缓存、
+  cache/mmap/temp_store 等其余项未在本切片内做，留待后续；内存预算不变（无新缓冲）。
 - [ ] 4.8 驱动闸门：`ncruces/go-sqlite3` 独立分支同适配器基准；完整 conformance + p95
   ≥25% 才切换；`liustack` 拒绝并记录 `$N` 证据。
 
