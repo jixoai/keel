@@ -116,8 +116,8 @@ type coreStore interface {
 }
 
 // MountStatus is the non-secret health projection of one mount. Location is the
-// redacted description (a SQLite path or a postgres schema + dsn env name); it
-// never carries a DSN value.
+// redacted description (a SQLite path, or a postgres host/database + schema +
+// dsn env name); it never carries a DSN value, a user or a password.
 type MountStatus struct {
 	Name      string             `json:"name"`
 	Engine    storageengine.Kind `json:"engine"`
@@ -235,6 +235,14 @@ func Open(ctx context.Context, cfg Config, deps Deps) (*Manager, error) {
 		if err := preflightAnchorAgainstLocation(preflightAnchor, cfg.CoreMount, coreMount, layout); err != nil {
 			return nil, err
 		}
+	}
+
+	// A named PostgreSQL schema must exist before the core store's unqualified
+	// migration resolves there, and PostgreSQL does not create it for us. This
+	// runs only on the open path and only after the on-disk pre-flight, so a
+	// refused boot leaves no schema behind; Probe never runs DDL at all.
+	if err := ensureCoreSchema(ctx, coreMount, cfg.DSNs); err != nil {
+		return nil, err
 	}
 
 	openStore := deps.OpenStore
@@ -649,7 +657,7 @@ func (m *Manager) Probe(ctx context.Context, name string) (MountStatus, error) {
 			status.Detail = detail
 		}
 	case storageengine.KindPostgres:
-		status.Location = "schema " + strings.TrimSpace(mount.Postgres.Schema) + " (dsn_env " + mount.Postgres.DSNEnv + ")"
+		status.Location = postgresLocation(mount, m.cfg.DSNs)
 		detail, err := probePostgres(ctx, mount, m.cfg.DSNs)
 		if err != nil {
 			status.Health = HealthUnavailable
@@ -712,10 +720,9 @@ func (m *Manager) spec(name string) (storageengine.MountSpec, bool) {
 // initialHealth records the health of every mount without probing: the core is
 // healthy because it opened, everything else is unchecked until someone probes.
 func (m *Manager) initialHealth() {
-	layout, _ := NewLayout(m.coreMount)
 	status := MountStatus{
 		Name: m.coreMount.Name, Engine: m.coreMount.Engine, Core: true,
-		Health: HealthHealthy, Location: layout.Core(), CheckedAt: m.now().UTC(),
+		Health: HealthHealthy, Location: redactedLocationOf(m.coreMount, m.cfg.DSNs), CheckedAt: m.now().UTC(),
 	}
 	m.health[m.coreMount.Name] = status
 	for _, mount := range m.cfg.Mounts {
@@ -724,7 +731,7 @@ func (m *Manager) initialHealth() {
 		}
 		m.health[mount.Name] = MountStatus{
 			Name: mount.Name, Engine: mount.Engine, Health: HealthUnchecked,
-			Location: redactedLocation(mount),
+			Location: redactedLocationOf(mount, m.cfg.DSNs),
 		}
 	}
 }
@@ -1056,9 +1063,10 @@ func sortedKeys(updates map[string]string) []string {
 	return keys
 }
 
-// redactedLocation describes a mount without a secret. Postgres shows the schema
-// and the variable NAME, never the value.
-func redactedLocation(mount storageengine.MountSpec) string {
+// redactedLocationOf describes a mount without a secret. A SQLite mount shows its
+// path; a PostgreSQL mount shows host/database and the schema plus the variable
+// NAME, never the value or a credential.
+func redactedLocationOf(mount storageengine.MountSpec, dsn map[string]string) string {
 	switch mount.Engine {
 	case storageengine.KindSQLite:
 		if mount.SQLite != nil {
@@ -1066,7 +1074,7 @@ func redactedLocation(mount storageengine.MountSpec) string {
 		}
 	case storageengine.KindPostgres:
 		if mount.Postgres != nil {
-			return "schema " + strings.TrimSpace(mount.Postgres.Schema) + " (dsn_env " + mount.Postgres.DSNEnv + ")"
+			return postgresLocation(mount, dsn)
 		}
 	}
 	return ""
