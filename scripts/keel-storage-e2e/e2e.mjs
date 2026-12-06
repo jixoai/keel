@@ -147,19 +147,34 @@ async function ensureSectionLayout(step) {
   // width while the *text column inside it* collapses to one character per
   // line (a host text-measure race also seen on non-storage sections), so a
   // card-width check alone can ship a squeezed screenshot.
+  // The heading rail is the collapse's real target: a one-glyph-per-line title
+  // makes the heading column ~15px wide while the card keeps its width. Measure
+  // the heading width and the title's line count per card when the UI exposes
+  // them (it does since the layout guard landed), and fall back to the widest
+  // text span otherwise.
   const measure = () =>
     browser.evalJson(`(()=>{
       const card=document.querySelector('[data-testid="settings-storage-core"]');
+      const headingIds=['settings-storage-core-heading','settings-storage-engines-heading','settings-storage-mounts-heading'];
+      const titleIds=['settings-storage-core-title','settings-storage-engines-title','settings-storage-mounts-title'];
+      const headings=headingIds.map(id=>{const e=document.querySelector('[data-testid="'+id+'"]');return e?Math.round(e.getBoundingClientRect().width):null;}).filter(v=>v!==null);
+      const titles=titleIds.map(id=>{const e=document.querySelector('[data-testid="'+id+'"]');if(!e)return null;const h=Math.round(e.getBoundingClientRect().height);const lh=parseFloat(getComputedStyle(e).lineHeight)||h;return {h, lines: Math.round(h/lh)};}).filter(Boolean);
       const engines=document.querySelector('[data-testid="settings-storage-engines"]');
-      const spans=engines?[...engines.querySelectorAll('span')].map(s=>Math.round(s.getBoundingClientRect().width)):[];
+      const spans=engines?[...engines.querySelectorAll('span')].map(x=>Math.round(x.getBoundingClientRect().width)):[];
       return {
         card: card?Math.round(card.getBoundingClientRect().width):0,
+        headings: headings.length?Math.min(...headings):null,
+        titles,
         text: spans.length?Math.max(...spans):0,
       };
     })()`);
   for (let attempt = 1; attempt <= 5; attempt += 1) {
-    const { card, text } = measure();
-    if (card >= 600 && text >= 200) return { width: card, textWidth: text, attempts: attempt };
+    const m = measure();
+    const headingsOk = m.headings === null || m.headings >= 120;
+    const titlesOk = m.titles.every((t) => t.lines <= 1);
+    if (m.card >= 600 && m.text >= 200 && headingsOk && titlesOk) {
+      return { width: m.card, textWidth: m.text, headings: m.headings, titles: m.titles, attempts: attempt };
+    }
     browser.evalJson(
       `(()=>{const m=document.querySelector('[data-testid="settings-section-models"]'); if(m){m.click();return true;} return false;})()`,
     );
@@ -170,7 +185,7 @@ async function ensureSectionLayout(step) {
     await sleep(900);
   }
   const last = measure();
-  throw new Error(`storage section stayed collapsed: card=${last.card}px text=${last.text}px`);
+  throw new Error(`storage section stayed collapsed: card=${last.card}px text=${last.text}px headings=${JSON.stringify(last.headings)} titles=${JSON.stringify(last.titles)}`);
 }
 
 async function openStorageSection({ reload = false, verifyOpen = true } = {}) {
@@ -275,6 +290,15 @@ try {
     const layout = await ensureSectionLayout(steps);
     steps.check('core card occupies the section width', layout.width >= 600, layout.width, '>= 600px');
     steps.check('the card text column is not collapsed', layout.textWidth >= 200, layout.textWidth, '>= 200px');
+    if (layout.headings !== null) {
+      steps.check('every card heading rail stays readable', layout.headings >= 120, layout.headings, '>= 120px');
+      steps.check(
+        'every card title stays on one line',
+        layout.titles.every((title) => title.lines <= 1),
+        brief(layout.titles),
+        'all titles <= 1 line',
+      );
+    }
     steps.detail('layoutRecoveryAttempts', layout.attempts);
     const core = browser.textOf('settings-storage-core');
     steps.check('core card names the mount', core.includes('local'), brief(core));
