@@ -105,13 +105,24 @@ jobs:
           esac
           # Phase 1 imports keel-board v0.1.1 plus the tenant sync/secrets
           # wiring: together they add ~3.0 MiB to cmd/keel, a deliberate core
-          # capability rather than dependency drift. The Phase 1 hardening
-          # review measured only 132 KiB of headroom under the old 3 MiB
-          # ceiling, so keel's budget is 4 MiB: still a gate against unbounded
-          # growth (board is ~3.0 MiB), with room for the Phase 2 UI contract
-          # work. cmd/runtime adds no dependency and is unchanged; the script
-          # applies the same ceiling to both shipping commands.
-          ./scripts/binary-size.sh --base "$base" --budget-kb 4096
+          # capability rather than dependency drift.
+          #
+          # The storage-mounts refactor compiles SQLite (modernc.org/sqlite,
+          # pure Go) unconditionally into BOTH commands instead of behind a
+          # build tag. Measured against a8731a3e at 8 MiB:
+          #   keel    linux/amd64 +5912 KiB  linux/arm64 +5440 KiB
+          #   runtime linux/amd64 +4284 KiB  linux/arm64 +4096 KiB
+          # (CI measured +5916/+5440 and +4280/+4096; the small difference is
+          # the host toolchain/ld versions, not a second dependency). Raising
+          # the increment to 8 MiB keeps 2280-4096 KiB of headroom per target
+          # while staying a real gate: any other new parser or engine still
+          # lands here before it ships. The release.yml MAX_KEEL_MB=60 absolute
+          # artifact ceiling remains the outer bound (the stripped linux/amd64
+          # binary measured 46.5 MB here; the packaged archive is larger than
+          # the binary, and release.yml is where that is checked). Do not
+          # special-case SQLite out of this measurement: an exclusion would let
+          # the next dependency hide in the same slot.
+          ./scripts/binary-size.sh --base "$base" --budget-kb 8192
       # The catalog is the only machine-readable coverage truth; COVERAGE.md
       # §A/§B/§C are mapped onto it and §H is generated. A stale catalog or an
       # ungenerated §H fails here (docs/PLUGIN-CATALOG.md).
