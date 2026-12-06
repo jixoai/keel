@@ -94,12 +94,15 @@ test("code block copy is the renderer's built-in action", async () => {
 });
 
 test("container code copies exactly its code, without chat hard breaks", async () => {
-  // The list item's paragraph may gain a chat hard break; the fenced or
-  // indented code must reach the clipboard byte for byte in every container.
+  // The list item's paragraph may gain a chat hard break; the fenced,
+  // indented or HTML `<pre>` code must reach the clipboard byte for byte in
+  // every container, including CRLF input.
   const fixtures: Array<[string, string]> = [
     ["1. run:\n    ```ts\n    const a = 1;\n    const b = 2;\n    ```", "const a = 1;\nconst b = 2;"],
     ["> ```ts\n> const a = 1;\n> const b = 2;\n> ```", "const a = 1;\nconst b = 2;"],
     ["说明\n\n    const a = 1;\n    const b = 2;", "const a = 1;\nconst b = 2;"],
+    ["<pre>\nconst a = 1;\nconst b = 2;\n</pre>", "const a = 1;\nconst b = 2;"],
+    ["```ts\r\nconst a = 1;\r\nconst b = 2;\r\n```", "const a = 1;\nconst b = 2;"],
   ];
   for (const [text, expected] of fixtures) {
     const app = await harness({ scenario: "response", text });
