@@ -316,7 +316,10 @@ function MountHealthBadge(props: { mount: StorageMountView }) {
   );
 }
 
-function MountRow(props: { mount: StorageMountView; writable: boolean }) {
+/** One mount row. The probe is a *read* (stat / DSN parse / ping), so it is
+ * offered in every access state; the page's write controls live in the
+ * bindings matrix. */
+function MountRow(props: { mount: StorageMountView }) {
   const probing = () => store.storageProbing().includes(props.mount.name);
   const probeError = () => store.storageProbeErrors()[props.mount.name];
   return (
@@ -399,7 +402,7 @@ function MountRow(props: { mount: StorageMountView; writable: boolean }) {
   );
 }
 
-function MountsCard(props: { writable: boolean }) {
+function MountsCard() {
   const mounts = () => store.storageMounts()?.mounts ?? [];
   const unchecked = () => mountsNeedingProbe(mounts()).length;
   return (
@@ -451,7 +454,7 @@ function MountsCard(props: { writable: boolean }) {
             }
           >
             {mounts().map((mount) => (
-              <MountRow mount={mount} writable={props.writable} />
+              <MountRow mount={mount} />
             ))}
           </If>
         </View>
@@ -1006,7 +1009,7 @@ export function StorageSection() {
           </If>
 
           <EnginesCard />
-          <MountsCard writable={writable()} />
+          <MountsCard />
 
           <If when={writable()} else={<ReadOnlyBindingsCard />}>
             <BindingsCard writable={writable()} mounts={mounts()} />
