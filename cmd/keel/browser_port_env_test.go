@@ -66,6 +66,19 @@ func newBrowserPortSurfaceFixture(t *testing.T, tenantID uuid.UUID, root string,
 
 func newBrowserPortSurfaceFixtureAt(t *testing.T, tenantID uuid.UUID, root string, persistence harnessext.PluginPersistence, listenAddr string) *browserPortSurfaceFixture {
 	t.Helper()
+	fixture, err := buildBrowserPortSurface(t, tenantID, root, persistence, listenAddr)
+	if err != nil {
+		t.Fatalf("newPluginSurface: %v", err)
+	}
+	return fixture
+}
+
+// buildBrowserPortSurface runs the production constructor and returns its error
+// instead of failing the test, so a boot-time refusal (a non-loopback listener
+// with a declaring manifest) can be asserted. On failure the constructor closes
+// the callback/sidecar resources itself; the runtime is cleaned up by the test.
+func buildBrowserPortSurface(t *testing.T, tenantID uuid.UUID, root string, persistence harnessext.PluginPersistence, listenAddr string) (*browserPortSurfaceFixture, error) {
+	t.Helper()
 	rt := pluginPromptTestRuntime(t)
 	hooks := harnessext.NewHookBus(harnessext.HookBusOptions{Logger: discardLogger()})
 	decisions := harnessext.NewDecisionBroker(harnessext.DecisionBrokerOptions{Logger: discardLogger()})
@@ -91,7 +104,7 @@ func newBrowserPortSurfaceFixtureAt(t *testing.T, tenantID uuid.UUID, root strin
 		BrowserPortAudit: auditor,
 	}, callbackAccessBridge{}, hooks, triggers, decisions, nil, nil, subagents, partials, nil, nil, logger)
 	if err != nil {
-		t.Fatalf("newPluginSurface: %v", err)
+		return &browserPortSurfaceFixture{logs: logs}, err
 	}
 	t.Cleanup(func() {
 		closeCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -106,7 +119,7 @@ func newBrowserPortSurfaceFixtureAt(t *testing.T, tenantID uuid.UUID, root strin
 			surface.stopBrowserPortSweep()
 		}
 	})
-	return &browserPortSurfaceFixture{surface: surface, logs: logs}
+	return &browserPortSurfaceFixture{surface: surface, logs: logs}, nil
 }
 
 // writeBrowserPortSidecarPackage writes a sidecar package that re-executes the
@@ -114,6 +127,19 @@ func newBrowserPortSurfaceFixtureAt(t *testing.T, tenantID uuid.UUID, root strin
 // assert exactly what the process received. declared names are appended to the
 // helper's own environment names.
 func writeBrowserPortSidecarPackage(t *testing.T, root, id string, declared ...string) string {
+	t.Helper()
+	return writeBrowserPortPackage(t, root, id, pluginpkg.KindSidecar, declared...)
+}
+
+// writeBrowserPortWebviewBackendPackage writes a webview package whose optional
+// backend is loaded by the same sidecar loader. It declares provides.ui so the
+// manifest is valid webview, not a sidecar in disguise.
+func writeBrowserPortWebviewBackendPackage(t *testing.T, root, id string, declared ...string) string {
+	t.Helper()
+	return writeBrowserPortPackage(t, root, id, pluginpkg.KindWebview, declared...)
+}
+
+func writeBrowserPortPackage(t *testing.T, root, id string, kind pluginpkg.Kind, declared ...string) string {
 	t.Helper()
 	dir := filepath.Join(root, id)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -124,24 +150,33 @@ func writeBrowserPortSidecarPackage(t *testing.T, root, id string, declared ...s
 	for _, name := range names {
 		env.WriteString("    - " + name + "\n")
 	}
+	ui := ""
+	if kind == pluginpkg.KindWebview {
+		ui = "  ui:\n    entry: index.html\n"
+	}
 	manifest := fmt.Sprintf(`id: %s
 version: 1.0.0
-kind: sidecar
+kind: %s
 description: "browser port env fixture"
 engines:
   keel: ">=0.1.0 <1.0.0"
 provides:
   tools: [whoami, env]
-permissions:
+%spermissions:
   tools: [whoami, env]
 trusted_context:
   tools: [whoami]
 entry:
   command: [%s, -test.run=^TestPluginContextCallbackSidecarHelper$]
   env:
-%s`, id, callbackTestBinary(t), env.String())
+%s`, id, kind, ui, callbackTestBinary(t), env.String())
 	if err := os.WriteFile(filepath.Join(dir, "plugin.yaml"), []byte(manifest), 0o644); err != nil {
 		t.Fatal(err)
+	}
+	if kind == pluginpkg.KindWebview {
+		if err := os.WriteFile(filepath.Join(dir, "index.html"), []byte("<!doctype html><title>fixture</title>"), 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
 	return dir
 }
@@ -333,6 +368,26 @@ func TestBrowserPortPartialEnvFailsActivation(t *testing.T) {
 			if strings.Contains(diagnostics, browserPortEnvSecret+"=") || strings.Contains(diagnostics, browserPortEnvURL+"=http") {
 				t.Fatal("the failed activation diagnostics leaked a host-generated value")
 			}
+			// The failed activation must land in the durable plugin audit trail,
+			// naming the missing declaration and never the host value.
+			var failedAudit *store.PluginAuditEntry
+			rows := persistence.auditSnapshot()
+			for i := range rows {
+				if rows[i].PluginID == id && rows[i].Action == store.PluginActionEnable && rows[i].Result == store.PluginResultFailed {
+					failedAudit = &rows[i]
+					break
+				}
+			}
+			if failedAudit == nil {
+				t.Fatalf("the failed activation has no enable/failed audit row: %+v", rows)
+			}
+			detail := string(failedAudit.Detail)
+			if !strings.Contains(detail, tc.wantMissing) {
+				t.Fatalf("the audit detail does not name the missing %s: %s", tc.wantMissing, detail)
+			}
+			if strings.Contains(detail, browserPortEnvSecret+"=") || strings.Contains(detail, browserPortEnvURL+"=http") {
+				t.Fatalf("the audit detail leaked a host-generated value: %s", detail)
+			}
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
 			if _, err := surface.manager.InvokePluginTool(ctx, id, "env", json.RawMessage(`{}`)); err == nil {
@@ -431,5 +486,155 @@ func TestBrowserPortEnvNotInjectedWhenUndeclared(t *testing.T) {
 		if strings.Contains(text, forbidden) {
 			t.Fatalf("an undeclared BrowserPort value reached the sidecar (%q):\n%s", forbidden, text)
 		}
+	}
+}
+
+// TestBrowserPortWebviewBackendNeverReceivesSecret closes the review P2: a
+// webview package may carry a sidecar backend (the same loader spawns it), but
+// it is never the audience. Its full BrowserPort declaration is refused at
+// activation, so no second process holds the live wire secret. With an audience
+// sidecar present the route still arms for that sidecar only; without one the
+// route stays unarmed.
+func TestBrowserPortWebviewBackendNeverReceivesSecret(t *testing.T) {
+	t.Setenv("KEEL_TEST_CONTEXT_SIDECAR", "1")
+	t.Setenv("KEEL_TEST_CONTEXT_MODE", "ok")
+	for _, tc := range []struct {
+		name         string
+		withAudience bool
+	}{
+		{name: "with audience", withAudience: true},
+		{name: "without audience", withAudience: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			const audienceID = "demo.browserport.audience"
+			const webviewID = "demo.browserport.webview"
+			tenantID := uuid.MustParse(callbackTestTenant)
+			root := t.TempDir()
+			persistence := newCallbackPersistence()
+			if tc.withAudience {
+				audienceDir := writeBrowserPortSidecarPackage(t, root, audienceID, browserPortEnvURL, browserPortEnvSecret)
+				seedBrowserPortPlugin(t, persistence, tenantID, audienceID, audienceDir, store.PluginStateEnabled)
+			}
+			webviewDir := writeBrowserPortWebviewBackendPackage(t, root, webviewID, browserPortEnvURL, browserPortEnvSecret)
+			seedBrowserPortPlugin(t, persistence, tenantID, webviewID, webviewDir, store.PluginStateEnabled)
+
+			fixture := newBrowserPortSurfaceFixture(t, tenantID, root, persistence)
+			surface := fixture.surface
+			if tc.withAudience {
+				if surface.browserPort == nil {
+					t.Fatal("the audience sidecar did not arm the route")
+				}
+			} else if surface.browserPort != nil {
+				t.Fatal("a webview backend alone armed the BrowserPort route")
+			}
+			view := browserPortPluginView(t, surface, webviewID)
+			if string(view.State) != store.PluginStateFailed {
+				t.Fatalf("webview backend state = %q, want failed (diagnostics: %v)", view.State, view.Diagnostics)
+			}
+			if diagnostics := strings.Join(view.Diagnostics, "\n"); !strings.Contains(diagnostics, "not its consumer") {
+				t.Fatalf("the webview refusal does not explain the audience: %v", view.Diagnostics)
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			if _, err := surface.manager.InvokePluginTool(ctx, webviewID, "env", json.RawMessage(`{}`)); err == nil {
+				t.Fatal("a webview backend with a refused declaration was reachable")
+			}
+			if tc.withAudience {
+				secret := surface.browserPort.secret
+				text := invokeBrowserPortEnvTool(t, surface, audienceID)
+				if !strings.Contains(text, browserPortEnvSecret+"="+secret) {
+					t.Fatal("the audience sidecar lost its secret")
+				}
+			}
+		})
+	}
+}
+
+// TestBrowserPortNonLoopbackListenerWithDeclarationFailsStartup covers the
+// configured fatal path: a declaring manifest on a non-loopback listener fails
+// the server with the URL error. The sidecar itself is refused before spawn
+// because the host carries no generated values, and both the persisted state
+// and the audit row say so.
+func TestBrowserPortNonLoopbackListenerWithDeclarationFailsStartup(t *testing.T) {
+	const id = "demo.browserport.nonloopback"
+	t.Setenv("KEEL_TEST_CONTEXT_SIDECAR", "1")
+	t.Setenv("KEEL_TEST_CONTEXT_MODE", "ok")
+	tenantID := uuid.MustParse(callbackTestTenant)
+	root := t.TempDir()
+	dir := writeBrowserPortSidecarPackage(t, root, id, browserPortEnvURL, browserPortEnvSecret)
+	persistence := newCallbackPersistence()
+	seedBrowserPortPlugin(t, persistence, tenantID, id, dir, store.PluginStateEnabled)
+
+	fixture, err := buildBrowserPortSurface(t, tenantID, root, persistence, "192.0.2.10:13750")
+	if err == nil {
+		t.Fatal("a non-loopback listener with a declaring manifest started")
+	}
+	if fixture.surface != nil {
+		t.Fatal("a failed construction returned a surface")
+	}
+	if !strings.Contains(err.Error(), "not reachable over loopback") {
+		t.Fatalf("startup error = %v, want the listener refusal", err)
+	}
+	record, ok, getErr := persistence.GetPlugin(context.Background(), tenantID, id)
+	if getErr != nil || !ok {
+		t.Fatalf("plugin record missing after the failed boot: ok=%v err=%v", ok, getErr)
+	}
+	if record.State != store.PluginStateFailed {
+		t.Fatalf("declaring sidecar state = %q, want failed", record.State)
+	}
+	diagnostics := strings.Join(record.Diagnostics, "\n")
+	if !strings.Contains(diagnostics, browserPortEnvURL) || !strings.Contains(diagnostics, "host provides no value") {
+		t.Fatalf("failed activation diagnostics do not explain the absent host values:\n%s", diagnostics)
+	}
+	var failedAudit *store.PluginAuditEntry
+	rows := persistence.auditSnapshot()
+	for i := range rows {
+		if rows[i].PluginID == id && rows[i].Action == store.PluginActionEnable && rows[i].Result == store.PluginResultFailed {
+			failedAudit = &rows[i]
+			break
+		}
+	}
+	if failedAudit == nil {
+		t.Fatalf("the refused activation has no enable/failed audit row: %+v", rows)
+	}
+	if detail := string(failedAudit.Detail); !strings.Contains(detail, "host provides no value") {
+		t.Fatalf("audit detail does not record the absent host values: %s", detail)
+	}
+}
+
+// TestBrowserPortEnvConsumerRejectsLateDeclarerWhenUnarmed covers the frozen
+// empty audience: a boot with no declaring sidecar decides "" and a sidecar
+// installed later cannot acquire the process secret. The host carries both
+// values, so the refusal is the consumer gate, not a missing value.
+func TestBrowserPortEnvConsumerRejectsLateDeclarerWhenUnarmed(t *testing.T) {
+	const id = "demo.browserport.late.unarmed"
+	t.Setenv("KEEL_TEST_CONTEXT_SIDECAR", "1")
+	t.Setenv("KEEL_TEST_CONTEXT_MODE", "ok")
+	tenantID := uuid.MustParse(callbackTestTenant)
+	root := t.TempDir()
+	persistence := newCallbackPersistence()
+	fixture := newBrowserPortSurfaceFixture(t, tenantID, root, persistence)
+	surface := fixture.surface
+	if surface.browserPort != nil {
+		t.Fatal("the route was armed without a declaring sidecar")
+	}
+	writeBrowserPortSidecarPackage(t, root, id, browserPortEnvURL, browserPortEnvSecret)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	if err := surface.manager.Refresh(ctx); err != nil {
+		t.Fatalf("refresh after the late install: %v", err)
+	}
+	if _, err := surface.manager.Enable(ctx, id, harnessext.AuditContext{Actor: "test"}); err == nil {
+		t.Fatal("a late declaring sidecar activated on an unarmed route")
+	}
+	view := browserPortPluginView(t, surface, id)
+	if string(view.State) != store.PluginStateFailed {
+		t.Fatalf("late sidecar state = %q, want failed", view.State)
+	}
+	if !strings.Contains(strings.Join(view.Diagnostics, "\n"), "not its consumer") {
+		t.Fatalf("the failure does not explain the frozen audience: %v", view.Diagnostics)
+	}
+	if _, err := surface.manager.InvokePluginTool(ctx, id, "env", json.RawMessage(`{}`)); err == nil {
+		t.Fatal("the refused late sidecar was reachable")
 	}
 }

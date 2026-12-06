@@ -145,6 +145,7 @@ func TestManifestValidateFieldErrors(t *testing.T) {
 		{"in-process command", func(m *Manifest) { m.Entry.Command = []string{"node"} }, "entry.command"},
 		{"sidecar without command", func(m *Manifest) { m.Kind = KindSidecar }, "entry.command"},
 		{"entry env bad", func(m *Manifest) { m.Entry.Env = []string{"1BAD"} }, "entry.env[0]"},
+		{"entry env duplicated", func(m *Manifest) { m.Entry.Env = []string{"KEEL_TEST_VALUE", "KEEL_TEST_VALUE"} }, "entry.env[1]"},
 		{"source type unknown", func(m *Manifest) { m.Source = Source{Type: "ftp"} }, "source.type"},
 		{"source git without url", func(m *Manifest) { m.Source = Source{Type: SourceGit} }, "source.url"},
 		{"source npm without package", func(m *Manifest) { m.Source = Source{Type: SourceNPM} }, "source.package"},

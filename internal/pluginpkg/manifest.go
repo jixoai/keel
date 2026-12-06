@@ -1928,10 +1928,19 @@ func (m *Manifest) validateEntry(errs *fieldSet, validKind bool) {
 			errs.add(fmt.Sprintf("entry.command[%d]", i), "command element must not be empty")
 		}
 	}
+	seenEnv := make(map[string]bool, len(entry.Env))
 	for i, name := range entry.Env {
 		if !envPattern.MatchString(name) {
 			errs.add(fmt.Sprintf("entry.env[%d]", i), "environment variable %q must match %s", name, envPattern.String())
+			continue
 		}
+		if seenEnv[name] {
+			// A repeated name has no extra meaning (the loader injects it once);
+			// refusing it at validation keeps a hand-written manifest honest.
+			errs.add(fmt.Sprintf("entry.env[%d]", i), "environment variable %q is declared more than once", name)
+			continue
+		}
+		seenEnv[name] = true
 	}
 	if !validKind {
 		return

@@ -74,6 +74,13 @@
       `internal/harnessext/plugin_sidecar_test.go` (all-or-nothing host-env group, error
       names the missing name and never carries a value). The wire protocol and 3.5/5.x
       are unchanged.
+      Post-review hardening (PR #41 P2): only `kind: sidecar` manifests may consume the
+      group (a webview backend is refused at activation), the loader verifies the actual
+      `HostEnv` values exist before spawn (a fully declaring manifest fails when a boot
+      has no generated value), the URL derives from the bound listener address, and
+      duplicate `entry.env` names are a manifest error. Residual:
+      `HostEnvGroupConsumer` is still one global predicate; multiple value groups with
+      different consumers would need an API extension (this change has one group).
 
 ## 2. Identity and lease
 
