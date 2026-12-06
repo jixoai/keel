@@ -459,6 +459,10 @@ func withinDir(path, dir string) bool {
 // manifest record per file (directories expand to their files).
 func backupResetSources(ctx context.Context, plan ResetCorePlan, backupRoot string) ([]ResetBackupRecord, error) {
 	var records []ResetBackupRecord
+	// Manifest names are reserved before any source is copied: a source whose
+	// basename is manifest.json (or repeats another source's basename) must not
+	// silently overwrite an earlier backup.
+	used := map[string]bool{filepath.Join(backupRoot, "manifest.json"): true}
 	for _, source := range plan.Sources {
 		if !source.Exists {
 			records = append(records, ResetBackupRecord{Source: source.Path, Method: ResetBackupAbsent})
@@ -485,7 +489,7 @@ func backupResetSources(ctx context.Context, plan ResetCorePlan, backupRoot stri
 				return records, err
 			}
 			for _, name := range names {
-				record, err := backupOneFile(ctx, filepath.Join(source.Path, name), filepath.Join(destDir, name))
+				record, err := backupOneFile(ctx, filepath.Join(source.Path, name), uniqueBackupDest(destDir, name, used))
 				if err != nil {
 					return records, err
 				}
@@ -493,13 +497,34 @@ func backupResetSources(ctx context.Context, plan ResetCorePlan, backupRoot stri
 			}
 			continue
 		}
-		record, err := backupOneFile(ctx, source.Path, filepath.Join(backupRoot, filepath.Base(source.Path)))
+		record, err := backupOneFile(ctx, source.Path, uniqueBackupDest(backupRoot, filepath.Base(source.Path), used))
 		if err != nil {
 			return records, err
 		}
 		records = append(records, record)
 	}
 	return records, nil
+}
+
+// uniqueBackupDest returns a destination under destDir that no earlier record
+// has claimed. A namespaces override can point two mounts at files with the same
+// basename, and a tenant file can be named anything; a second write to the same
+// path would destroy the first backup.
+func uniqueBackupDest(destDir, name string, used map[string]bool) string {
+	candidate := filepath.Join(destDir, name)
+	if !used[candidate] {
+		used[candidate] = true
+		return candidate
+	}
+	stem := strings.TrimSuffix(name, filepath.Ext(name))
+	extension := filepath.Ext(name)
+	for index := 2; ; index++ {
+		candidate = filepath.Join(destDir, fmt.Sprintf("%s-%d%s", stem, index, extension))
+		if !used[candidate] {
+			used[candidate] = true
+			return candidate
+		}
+	}
 }
 
 // backupOneFile backs one file up consistently. A SQLite database is

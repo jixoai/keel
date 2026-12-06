@@ -504,3 +504,30 @@ func TestResetCoreRefusesTheCoreDataDirectoryAsBackupRoot(t *testing.T) {
 		t.Fatalf("core data dir as backup root = %v, want ErrResetBackupDir", err)
 	}
 }
+
+// TestResetCoreKeepsDuplicateBasenamesDistinct proves two sources with the same
+// file name (a namespaces override pointing board at another mount's file) are
+// both backed up, not overwritten by each other.
+func TestResetCoreKeepsDuplicateBasenamesDistinct(t *testing.T) {
+	unit := backupResetSourcesNameCheck(t)
+	used := map[string]bool{}
+	first := uniqueBackupDest(unit, "keel.db", used)
+	second := uniqueBackupDest(unit, "keel.db", used)
+	if first == second {
+		t.Fatalf("duplicate basenames resolved to one destination: %q", first)
+	}
+	if first != filepath.Join(unit, "keel.db") || second != filepath.Join(unit, "keel-2.db") {
+		t.Fatalf("destinations = %q, %q", first, second)
+	}
+}
+
+// backupResetSourcesNameCheck returns a scratch directory for the naming unit
+// test.
+func backupResetSourcesNameCheck(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
