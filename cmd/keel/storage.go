@@ -73,7 +73,8 @@ Flags:
                       <project>/.keel/storage-backups or $KEEL_HOME/storage-backups)
   --yes               confirm "reset-core" (required; without it nothing is written)
 
-Exit codes: 0 ok, 1 error, 2 usage, 3 probe/health failure.
+Exit codes: 0 ok, 1 error, 2 usage (also: reset-core without --yes), 3 probe/
+health failure, 4 reset-core refused (PostgreSQL core / needs an external pg_dump).
 `
 
 // runStorageCmd dispatches `keel storage <sub> ...`.
