@@ -17,7 +17,9 @@
 - [x] 1.5 probe 只读语义：SQLite stat/目录可写检查，PG DSN parse + ping；测试证明 probe
   不会创建/迁移未绑定 namespace。
 - [x] 1.6 core identity：库外 anchor 文件（`storage-identity.json`）与库内随机
-  `deployment_id` 的矩阵测试（空库+有 anchor 拒绝、identity 不一致拒绝、双无首启、双有匹配）。
+  `deployment_id` 的矩阵测试（空库+有 anchor 拒绝、零字节文件拒绝、identity 不一致拒绝、
+  双无首启、**无 anchor + 有数据 = 接管并回写 anchor**、双有匹配）；见
+  `internal/storagemount/manager_test.go` 的 `TestManagerAnchorMatrix`。
 
 ## 2. 配置与内部适配（保持 CI 绿）
 
@@ -44,18 +46,22 @@
   Migrate/anchor/默认绑定；健康/Close 已完成；board/superagent namespace 在 6.x 由
   serve 图按 binding 打开（`Manager.BindingFor`），Manager 本身不替模块打开。
 - [x] 3.3 `runServe` 用 Manager.Core() 替换单次 `store.Open`；core backend 仍驱动
-  kernel/placement；错误带 mount/namespace；metrics 带 mount 标签。
+  kernel/placement；错误带 mount/namespace。指标不按 mount 打标签（SQLite 的
+  `db_kind` 是 control/tenant/board/plugin 的闭集；`store.Config.MountName` 只是元数据），
+  这一点按实际实现收敛。
 - [x] 3.4 `applyProjectConfig` 设置 `Storage` 并映射 core 到旧字段；`admin`/`doctor` 走
   bridge；`admin` 无 `--project` 的 `KEEL_DSN`/自动 dev PG 回退已删除，`cmd/keel/admin.go`
   改为读 `$KEEL_HOME/config.toml`。
 - [x] 3.5 `keel start` 使用 `$KEEL_HOME/data/keel.db` 本地 SQLite mount，删除
   `--dsn`/`--no-auto-db`，`keel install` 仍可用；`cmd/keel/start_local_config.go` 生成/
   加载 `$KEEL_HOME/config.toml`。
-- [x] 3.6 `storage_bindings` 全局 revision + ETag/`expected_revision`；core 写入拒绝；
+- [x] 3.6 `storage_bindings` 全局 revision + `expected_revision` 的 CAS（`PUT
+  /v1/storage/bindings`，冲突返回 409；没有 ETag 头）；core 写入拒绝；
   audit；rebind 不复制数据；disabled 模块 stale binding 只警告
-  （`internal/storagemount/binding_test.go`）。
+  （`internal/storagemount/binding_test.go`、`internal/harnessapi/storage.go`）。
 - [x] 3.7 `keel storage reset-core`：备份 control/tenants/board/superagent 后重建 anchor +
-  deployment_id；交互确认/`--yes`；测试覆盖拒绝非空无确认。
+  deployment_id；无 `--yes` 只打印计划并以退出码 2 结束（没有交互 prompt）；
+  测试覆盖无确认拒绝、`--yes` 成功与 PG core 拒绝。
 - [x] 3.8 验证：`go build ./...`、`go test ./cmd/keel/... ./internal/deploymentconfig/...
   ./internal/storagemount/... ./internal/storageregistry/...`；临时 SQLite core 起
   `/v1/ready`。
