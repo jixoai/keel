@@ -406,6 +406,34 @@ func TestStorageEventsCapability(t *testing.T) {
 	}
 }
 
+// TestStorageEventsHeaders pin the SSE transport headers a fetch-stream client
+// relies on, including the spec's Cache-Control/Connection pair.
+func TestStorageEventsHeaders(t *testing.T) {
+	harness := newStorageEventAPI(t, newFakeStorage(), newFakeStorageEvents(), superAdminPrincipal(), 0)
+	request, err := http.NewRequest(http.MethodGet, harness.server.URL+"/v1/storage/events", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := harness.server.Client().Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	wants := map[string]string{
+		"Content-Type":  "text/event-stream",
+		"Cache-Control": "no-cache",
+		"Connection":    "keep-alive",
+	}
+	for name, prefix := range wants {
+		if got := response.Header.Get(name); !strings.HasPrefix(got, prefix) {
+			t.Fatalf("%s = %q, want prefix %q", name, got, prefix)
+		}
+	}
+	if got := response.Header.Get("X-Accel-Buffering"); got != "no" {
+		t.Fatalf("X-Accel-Buffering = %q, want no", got)
+	}
+}
+
 // TestStorageEventsHeartbeat proves an idle stream emits the keepalive comment,
 // so a proxy does not drop it.
 func TestStorageEventsHeartbeat(t *testing.T) {
