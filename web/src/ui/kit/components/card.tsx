@@ -18,6 +18,8 @@
 // | description | string? | – | muted line under the title |
 // | action | JSX.Element? | – | trailing control (a menu, a button) |
 // | children | JSX.Element? | – | richer content |
+// | headingTestID | string? | – | `id:` selector for the title/column (layout tests) |
+// | titleTestID | string? | – | `id:` selector for the title line (layout tests) |
 //
 // Props — CardContent / CardFooter: `children` + `style`. `CardFooter` is a row.
 //
@@ -65,6 +67,10 @@ export function CardHeader(props: {
   action?: JSX.Element;
   children?: JSX.Element;
   testID?: string;
+  /** `id:` selector for the title/description column (layout tests). */
+  headingTestID?: string;
+  /** `id:` selector for the title line (layout tests). */
+  titleTestID?: string;
   style?: StyleProp<ViewStyle>;
 }) {
   return (
@@ -75,9 +81,12 @@ export function CardHeader(props: {
         props.style ?? null,
       ]}
     >
-      <View style={{ flexDirection: "column", gap: space.xxs, flex: 1 }}>
+      <View testID={props.headingTestID} style={{ flexDirection: "column", gap: space.xxs, flex: 1 }}>
         {props.title !== undefined ? (
-          <Text style={{ fontSize: typeScale.base, fontWeight: weight.medium, color: color.cardForeground }}>
+          <Text
+            testID={props.titleTestID}
+            style={{ fontSize: typeScale.base, fontWeight: weight.medium, color: color.cardForeground }}
+          >
             {props.title}
           </Text>
         ) : null}

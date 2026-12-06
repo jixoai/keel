@@ -12,11 +12,39 @@
 // the five states (loading, empty, error, permission, success) plus the write
 // paths: confirm → restart banner, 409 → reload with the winner, 400 → refusal,
 // a failed probe on one row only.
-import { expect, open, test } from "nsh/test";
+import { expect, open, test, type App } from "nsh/test";
 
 const HARNESS = "./settings-storage.harness.tsx";
 
 const openSection = (scenario: string) => open(HARNESS, { host: { params: { scenario } } });
+
+/** Open at a desktop drawing width so the card geometry is the product's. */
+const openAt = (scenario: string, width: number, height: number) =>
+  open(HARNESS, { width, height, host: { params: { scenario } } });
+
+/** One card's header rail must keep a real text column at `width`: the title on
+ * one line (not one CJK glyph per line), inside the card, ending before the
+ * trailing control, and clear of the content below. The core card is the
+ * reference; the engines and mounts cards are the ones the full-page capture
+ * path squeezed (the live layout is what this asserts). */
+function expectHeaderRail(app: App, prefix: string, actionTestID?: string): void {
+  const card = app.layout(`id:${prefix}`)!;
+  const heading = app.layout(`id:${prefix}-heading`)!;
+  const title = app.layout(`id:${prefix}-title`)!;
+  const content = app.layout(`id:${prefix}-content`)!;
+  // The designed rail, not a min-content column (~one glyph ≈ 15).
+  expect(heading.width).toBeGreaterThanOrEqual(120);
+  // 16pt title: a one-character-per-line wrap would be four line boxes tall.
+  expect(title.height).toBeLessThanOrEqual(32);
+  // Inside the card and never over the content below it.
+  expect(heading.x).toBeGreaterThanOrEqual(card.x);
+  expect(heading.x + heading.width).toBeLessThanOrEqual(card.x + card.width);
+  expect(heading.y + heading.height).toBeLessThanOrEqual(content.y + 1);
+  if (actionTestID !== undefined) {
+    const action = app.layout(`id:${actionTestID}`)!;
+    expect(heading.x + heading.width).toBeLessThanOrEqual(action.x);
+  }
+}
 
 const joined = (app: { texts(): string[] }): string => app.texts().join("\n");
 
@@ -41,6 +69,27 @@ test("TUI: 存储——核心挂载卡显示名称/引擎/位置/版本，引擎
   // copy about "which engine is better".
   expect(joined(app)).toContain("多进程");
   expect(app.shows("id:settings-storage-engines")).toBe(true);
+});
+
+test("TUI: 存储——1440 与 900 宽度下核心/引擎/挂载卡标题栏保持设计宽度，不逐字换行也不压住内容", async () => {
+  const app = await openAt("list", 1440, 900);
+  await app.waitFor("id:settings-storage-mounts-heading");
+  await app.waitFor("id:settings-storage-mount-team-pg");
+
+  // The desktop capture's width: every card's left rail is a real column, the
+  // mounts rail ends before its 刷新 control.
+  expectHeaderRail(app, "settings-storage-core", "settings-storage-core-health");
+  expectHeaderRail(app, "settings-storage-engines");
+  expectHeaderRail(app, "settings-storage-mounts", "settings-storage-refresh");
+
+  // A narrower window keeps the same rail: the design is not a desktop-only
+  // width. The TUI target fixes its viewport at open, so this is a second app.
+  const narrow = await openAt("list", 900, 900);
+  await narrow.waitFor("id:settings-storage-mounts-heading");
+  await narrow.waitFor("id:settings-storage-mount-team-pg");
+  expectHeaderRail(narrow, "settings-storage-core", "settings-storage-core-health");
+  expectHeaderRail(narrow, "settings-storage-engines");
+  expectHeaderRail(narrow, "settings-storage-mounts", "settings-storage-refresh");
 });
 
 test("TUI: 存储——mount 行给出脱敏位置、使用方与健康；未检查的 mount 自动测试一次", async () => {
