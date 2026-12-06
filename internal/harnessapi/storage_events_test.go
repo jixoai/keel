@@ -379,20 +379,25 @@ func TestStorageEventsUnwired(t *testing.T) {
 	}
 }
 
-// TestStorageEventsCapability proves the flag follows both halves of the seam.
+// TestStorageEventsCapability proves the flag follows both halves of the seam
+// and the super-admin gate the SSE route applies: a non-super-admin is not told
+// it may open the stream.
 func TestStorageEventsCapability(t *testing.T) {
 	for _, tc := range []struct {
-		name   string
-		seam   StorageService
-		events StorageEventSource
-		want   bool
+		name      string
+		seam      StorageService
+		events    StorageEventSource
+		principal *auth.Principal
+		want      bool
 	}{
-		{"unwired", nil, nil, false},
-		{"seam only", newFakeStorage(), nil, false},
-		{"both", newFakeStorage(), newFakeStorageEvents(), true},
+		{"unwired", nil, nil, superAdminPrincipal(), false},
+		{"seam only", newFakeStorage(), nil, superAdminPrincipal(), false},
+		{"both", newFakeStorage(), newFakeStorageEvents(), superAdminPrincipal(), true},
+		{"both, tenant admin", newFakeStorage(), newFakeStorageEvents(), tenantAdminPrincipal(), false},
+		{"both, unauthenticated", newFakeStorage(), newFakeStorageEvents(), nil, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			harness := newStorageEventAPI(t, tc.seam, tc.events, superAdminPrincipal(), 0)
+			harness := newStorageEventAPI(t, tc.seam, tc.events, tc.principal, 0)
 			code, raw := harness.storageCall(t, http.MethodGet, "/v1/capabilities", nil, nil)
 			if code != http.StatusOK {
 				t.Fatalf("capabilities = %d body=%s", code, raw)

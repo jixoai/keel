@@ -39,6 +39,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jixoai/keel/internal/approval"
+	"github.com/jixoai/keel/internal/auth"
 	"github.com/jixoai/keel/internal/collab"
 	"github.com/jixoai/keel/internal/harnessext"
 	"github.com/jixoai/keel/internal/logsafe"
@@ -689,24 +690,36 @@ type MCPAppsCapabilities struct {
 	Apps          int    `json:"apps"`
 }
 
-func (s *Server) capabilities(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) capabilities(w http.ResponseWriter, r *http.Request) {
+	// storage.manage is a write capability, so it follows the same authorization
+	// the write routes apply: wired AND the authenticated caller is the
+	// deployment super admin. The read bits stay wire-level on purpose: a
+	// signed-in non-super-admin must still discover the surface so the GET
+	// routes can answer their designed 403 (the permission face), instead of the
+	// client silently hiding the page and the operator never learning why.
+	//
+	// An unauthenticated request has no principal; it gets false without a
+	// super-admin check, which fails closed.
+	principal, authenticated := auth.PrincipalFromContext(r.Context())
+	superAdmin := authenticated && principal.IsSuperAdmin
 	features := map[string]bool{
 		"sessions.list":   s.cfg.Sessions != nil && s.cfg.Access != nil,
 		"sessions.cancel": s.cfg.Cancel != nil,
 		"decisions":       s.cfg.Decisions != nil,
 		"partials":        s.cfg.Partials != nil,
 		"plugins":         s.cfg.Plugins != nil,
-		// Storage topology. storage.manage gates the write controls (super admin
-		// is the same check the routes apply); mounts/engines/bindings say what
-		// the client may read. All are false when the host wired no seam.
-		"storage.manage":   s.cfg.Storage != nil,
+		// Storage topology. mounts/engines/bindings say what the client may read
+		// and follow the seam alone; storage.manage and storage.events gate the
+		// super-admin controls (write and SSE tail respectively) and are false
+		// for anyone else. All are false when the host wired no seam.
+		"storage.manage":   s.cfg.Storage != nil && superAdmin,
 		"storage.mounts":   s.cfg.Storage != nil,
 		"storage.engines":  s.cfg.Storage != nil,
 		"storage.bindings": s.cfg.Storage != nil,
-		// storage.events gates the live storage page (SSE tail). It needs both
-		// halves of the seam: the projections for the snapshot and the source for
-		// the facts.
-		"storage.events": s.storageEventsReady(),
+		// storage.events needs both halves of the seam (the projections for the
+		// snapshot and the source for the facts) AND the super-admin gate the SSE
+		// route applies.
+		"storage.events": s.storageEventsReady() && superAdmin,
 		"plugins.manage": s.cfg.PluginManager != nil,
 		"plugins.audit":  s.cfg.PluginManager != nil && s.cfg.PluginAuditWriter != nil,
 		// plugins.approvals gates a capability this deployment may not serve: the
