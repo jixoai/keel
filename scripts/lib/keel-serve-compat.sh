@@ -126,7 +126,7 @@ while [[ $# -gt 0 ]]; do
           shift
           ;;
         store|store-backend|sqlite|sqlite-control|sqlite-tenants|auto-db)
-          echo "keel-serve-compat: --$name is not a legacy serve flag; use [storage] in <project>/keel.toml" >&2
+          echo "keel-serve-compat: --$name is not a legacy serve flag; use [[storage.mounts]] in <project>/keel.toml" >&2
           exit 2
           ;;
         project|config)
@@ -154,7 +154,7 @@ case "$auth" in
   *) echo "keel-serve-compat: --auth must be required|local-only|off (got $auth)" >&2; exit 2 ;;
 esac
 if [[ -z "$dsn" ]]; then
-  echo "keel-serve-compat: no PostgreSQL DSN; pass --dsn or set KEEL_DSN (the wrapper writes storage.dsn_env, so the value still comes from the environment)" >&2
+  echo "keel-serve-compat: no PostgreSQL DSN; pass --dsn or set KEEL_DSN (the wrapper writes a postgres mount's dsn_env, so the value still comes from the environment)" >&2
   exit 2
 fi
 insecure=0
@@ -203,8 +203,8 @@ trap 'exit 143' INT TERM HUP
 project="$tmp/project"
 mkdir -p "$project"
 
-# The DSN is never written into the document: storage.dsn_env names the
-# variable, and the process environment carries the value.
+# The DSN is never written into the document: the postgres mount's dsn_env
+# names the variable, and the process environment carries the value.
 dsn_env="KEEL_SERVE_COMPAT_DSN"
 export "$dsn_env=$dsn"
 
@@ -218,7 +218,10 @@ export "$dsn_env=$dsn"
     printf 'insecure = true\n'
   fi
   printf '\n[storage]\n'
-  printf 'backend = "postgres"\n'
+  printf 'core_mount = "local"\n'
+  printf '\n[[storage.mounts]]\n'
+  printf 'name = "local"\n'
+  printf 'engine = "postgres"\n'
   printf 'dsn_env = "%s"\n' "$dsn_env"
   if [[ "$disable_rls" == "1" ]]; then
     printf 'disable_rls = true\n'
