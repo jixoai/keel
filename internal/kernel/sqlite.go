@@ -6,12 +6,12 @@ package kernel
 // covers the session log (events, session row, checkpoint projection), the
 // fenced session-lease authority (ClaimLease/ClaimScope/RenewLease/
 // FinishLease/ReleaseLease/FindLease), the run-loadout pin
-// (PinRunLoadout/ReadRunPin/RecordRead), the edge user.message run wake and the
-// in-append blob-reference projection. It deliberately does NOT implement
-// placement admission/promotion, compaction tasks or pruning; those methods
-// return storage.ErrUnsupported instead of a weaker success. The wake still
-// honors an existing placement row (a terminal grouped run becomes queued with
-// a fresh placement_sequence key).
+// (PinRunLoadout/ReadRunPin/RecordRead), the edge user.message run wake, the
+// in-append blob-reference projection and checkpoint/checkpoint-request
+// pruning. It deliberately does NOT implement placement admission/promotion or
+// compaction tasks; those methods return storage.ErrUnsupported instead of a
+// weaker success. The wake still honors an existing placement row (a terminal
+// grouped run becomes queued with a fresh placement_sequence key).
 //
 // Layout: the store is multi-file. The control database holds the tenant
 // catalog; a tenant's sessions/events/runs/checkpoints live in that tenant's
@@ -35,13 +35,14 @@ package kernel
 // SessionTxn Append (including PostgreSQL's edge user.message run wake)/
 // AddBlobRefs/Dedupe/FindToolCall/Commit/Rollback, LoadEvents,
 // SaveCheckpoint/LoadCheckpoint/CheckpointByRequest, FindDedupe,
-// SessionExists, the six fenced lease verbs and the three RunPinStore verbs.
+// SessionExists, PruneCheckpoints/PruneCheckpointRequests (projections only;
+// the event ledger is never deleted), the six fenced lease verbs and the three
+// RunPinStore verbs.
 //
-// Unsupported (typed storage.ErrUnsupported): checkpoint and
-// checkpoint-request pruning, every compaction-task method, and placement
-// admission/promotion (the placement package owns groups, slots, promotion and
-// the queue sweeper). A user.message wake participates in the placement queue
-// without implementing it: the tenant file carries runs.group_id/queue_seq
+// Unsupported (typed storage.ErrUnsupported): every compaction-task method and
+// placement admission/promotion (the placement package owns groups, slots,
+// promotion and the queue sweeper). A user.message wake participates in the
+// placement queue without implementing it: the tenant file carries runs.group_id/queue_seq
 // (v10), so a settled (`done`/`failed`) run inside a group wakes to `queued`
 // with a fresh placement_sequence key exactly like PostgreSQL, while an
 // executing or already-queued run keeps its state and an ungrouped run wakes to
@@ -55,6 +56,7 @@ package kernel
 // primary key makes a replay a no-op. The counter moves only when the INSERT
 // created the row, so the blob TTL sweeper can never collect a blob a
 // committed event references.
+
 import (
 	"context"
 	"database/sql"
@@ -801,37 +803,367 @@ func (s *SQLiteStore) SessionExists(ctx context.Context, tenantID, sessionID uui
 	return exists, nil
 }
 
-// PruneCheckpoints is not part of the core log slice.
-func (s *SQLiteStore) PruneCheckpoints(context.Context, uuid.UUID, uuid.UUID, PruneRequest) (int64, error) {
-	return 0, sqliteUnsupported("PruneCheckpoints")
+// PruneCheckpoints deletes old checkpoint projections on the tenant file. The
+// newest anchored projection always survives (it is the session's only recovery
+// anchor) and events are never touched. A missing session answers ErrNotFound.
+func (s *SQLiteStore) PruneCheckpoints(ctx context.Context, tenantID, sessionID uuid.UUID, req PruneRequest) (int64, error) {
+	if req.MaxCheckpoints == 0 && req.TTL == 0 {
+		return 0, nil
+	}
+	var ttlSeconds int64
+	if req.TTL > 0 {
+		ttlSeconds = int64(req.TTL / time.Second)
+		if ttlSeconds == 0 {
+			ttlSeconds = 1
+		}
+	}
+	now := time.Now().UTC().UnixMicro()
+	var pruned int64
+	err := s.st.TenantScoped(ctx, tenantID, func(tx store.TenantTx) error {
+		tag, err := tx.Exec(ctx,
+			`DELETE FROM checkpoints
+			  WHERE tenant_id = $1 AND session_id = $2
+			    AND (
+			        kept_from_seq IS NULL
+			        OR (
+			            upto_seq <> (
+			                SELECT COALESCE(max(upto_seq), -1) FROM checkpoints
+			                 WHERE tenant_id = $1 AND session_id = $2 AND kept_from_seq IS NOT NULL
+			            )
+			            AND (
+			                ($3 > 0 AND upto_seq IN (
+			                    SELECT upto_seq FROM (
+			                        SELECT upto_seq, row_number() OVER (ORDER BY upto_seq DESC) AS rn
+			                          FROM checkpoints
+			                         WHERE tenant_id = $1 AND session_id = $2 AND kept_from_seq IS NOT NULL
+			                    ) ranked WHERE rn > $3
+			                ))
+			                OR
+			                ($4 > 0 AND created_at < $5)
+			            )
+			        )
+			    )`,
+			tenantID.String(), sessionID.String(), req.MaxCheckpoints, ttlSeconds, now-ttlSeconds*1_000_000)
+		if err != nil {
+			return sqliteFail(err)
+		}
+		pruned = tag.RowsAffected()
+		return nil
+	})
+	if err != nil {
+		if sqliteTenantAbsent(err) {
+			return 0, sqliteSessionNotFound(tenantID, sessionID)
+		}
+		return 0, fmt.Errorf("kernel: prune checkpoints: %w", sqliteFail(err))
+	}
+	if pruned == 0 {
+		exists, existsErr := s.SessionExists(ctx, tenantID, sessionID)
+		if existsErr != nil {
+			return 0, existsErr
+		}
+		if !exists {
+			return 0, sqliteSessionNotFound(tenantID, sessionID)
+		}
+	}
+	return pruned, nil
 }
 
-// PruneCheckpointRequests is not part of the core log slice.
-func (s *SQLiteStore) PruneCheckpointRequests(context.Context, uuid.UUID, uuid.UUID, CheckpointRequestPruneRequest) (int64, error) {
-	return 0, sqliteUnsupported("PruneCheckpointRequests")
+// PruneCheckpointRequests bounds the manual-compaction idempotency ledger
+// independently of the projection, exactly like PostgreSQL. Events and
+// checkpoints are never touched.
+func (s *SQLiteStore) PruneCheckpointRequests(ctx context.Context, tenantID, sessionID uuid.UUID, req CheckpointRequestPruneRequest) (int64, error) {
+	if req.MaxRequests == 0 && req.TTL == 0 {
+		return 0, nil
+	}
+	var ttlSeconds int64
+	if req.TTL > 0 {
+		ttlSeconds = int64(req.TTL / time.Second)
+		if ttlSeconds == 0 {
+			ttlSeconds = 1
+		}
+	}
+	now := time.Now().UTC().UnixMicro()
+	var pruned int64
+	err := s.st.TenantScoped(ctx, tenantID, func(tx store.TenantTx) error {
+		tag, err := tx.Exec(ctx,
+			`DELETE FROM checkpoint_requests
+			  WHERE tenant_id = $1 AND session_id = $2
+			    AND (
+			        ($3 > 0 AND request_id IN (
+			            SELECT request_id FROM (
+			                SELECT request_id, row_number() OVER (ORDER BY created_at DESC, request_id DESC) AS rn
+			                  FROM checkpoint_requests
+			                 WHERE tenant_id = $1 AND session_id = $2
+			            ) ranked WHERE rn > $3
+			        ))
+			        OR
+			        ($4 > 0 AND created_at < $5)
+			    )`,
+			tenantID.String(), sessionID.String(), req.MaxRequests, ttlSeconds, now-ttlSeconds*1_000_000)
+		if err != nil {
+			return sqliteFail(err)
+		}
+		pruned = tag.RowsAffected()
+		return nil
+	})
+	if err != nil {
+		if sqliteTenantAbsent(err) {
+			return 0, sqliteSessionNotFound(tenantID, sessionID)
+		}
+		return 0, fmt.Errorf("kernel: prune checkpoint requests: %w", sqliteFail(err))
+	}
+	if pruned == 0 {
+		exists, existsErr := s.SessionExists(ctx, tenantID, sessionID)
+		if existsErr != nil {
+			return 0, existsErr
+		}
+		if !exists {
+			return 0, sqliteSessionNotFound(tenantID, sessionID)
+		}
+	}
+	return pruned, nil
 }
 
-// SaveCompactionTask is not part of the core log slice.
-func (s *SQLiteStore) SaveCompactionTask(context.Context, uuid.UUID, uuid.UUID, CompactionTaskCheckpoint) error {
-	return sqliteUnsupported("SaveCompactionTask")
+// SaveCompactionTask upserts one in-flight task row on the tenant file
+// (tenant schema v18). The write is gated on the session row existing, exactly
+// like PostgreSQL's INSERT ... WHERE EXISTS, so a foreign or missing session
+// answers ErrNotFound instead of writing an orphan task.
+func (s *SQLiteStore) SaveCompactionTask(ctx context.Context, tenantID, sessionID uuid.UUID, checkpoint CompactionTaskCheckpoint) error {
+	var retryUntil any
+	if !checkpoint.RetryUntil.IsZero() {
+		retryUntil = checkpoint.RetryUntil.UTC().UnixMicro()
+	}
+	var written bool
+	err := s.st.TenantScoped(ctx, tenantID, func(tx store.TenantTx) error {
+		exists, err := sqliteSessionExistsTx(ctx, tx, tenantID, sessionID)
+		if err != nil {
+			return err
+		}
+		if !exists {
+			return nil
+		}
+		now := time.Now().UTC().UnixMicro()
+		if _, err := tx.Exec(ctx,
+			`INSERT INTO compaction_tasks (
+			     tenant_id, session_id, request_id, phase, first_kept_seq, tail_seq,
+			     tokens_before, policy_version, attempt, retry_until, created_at, updated_at)
+			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11)
+			 ON CONFLICT (tenant_id, session_id, request_id) DO UPDATE
+			 SET phase = $4, first_kept_seq = $5, tail_seq = $6, tokens_before = $7,
+			     policy_version = $8, attempt = $9, retry_until = $10, updated_at = $11`,
+			tenantID.String(), sessionID.String(), checkpoint.RequestID, checkpoint.Phase,
+			checkpoint.FirstKeptSeq, checkpoint.TailSeq, checkpoint.TokensBefore,
+			checkpoint.PolicyVersion, checkpoint.Attempt, retryUntil, now); err != nil {
+			return sqliteFail(err)
+		}
+		written = true
+		return nil
+	})
+	if err != nil {
+		if sqliteTenantAbsent(err) {
+			return sqliteSessionNotFound(tenantID, sessionID)
+		}
+		return fmt.Errorf("kernel: save compaction task: %w", sqliteFail(err))
+	}
+	if !written {
+		return sqliteSessionNotFound(tenantID, sessionID)
+	}
+	return nil
 }
 
-// LoadCompactionTask is not part of the core log slice.
-func (s *SQLiteStore) LoadCompactionTask(context.Context, uuid.UUID, uuid.UUID, string) (CompactionTaskCheckpoint, bool, error) {
-	return CompactionTaskCheckpoint{}, false, sqliteUnsupported("LoadCompactionTask")
+// LoadCompactionTask returns one in-flight task checkpoint.
+func (s *SQLiteStore) LoadCompactionTask(ctx context.Context, tenantID, sessionID uuid.UUID, requestID string) (CompactionTaskCheckpoint, bool, error) {
+	var (
+		checkpoint CompactionTaskCheckpoint
+		retryUntil sql.NullInt64
+		found      bool
+	)
+	err := s.st.TenantRead(ctx, tenantID, func(q store.TenantQuerier) error {
+		rowErr := q.QueryRow(ctx,
+			`SELECT request_id, phase, first_kept_seq, tail_seq, tokens_before,
+			        policy_version, attempt, retry_until
+			   FROM compaction_tasks
+			  WHERE tenant_id = $1 AND session_id = $2 AND request_id = $3`,
+			tenantID.String(), sessionID.String(), requestID).
+			Scan(&checkpoint.RequestID, &checkpoint.Phase, &checkpoint.FirstKeptSeq,
+				&checkpoint.TailSeq, &checkpoint.TokensBefore, &checkpoint.PolicyVersion,
+				&checkpoint.Attempt, &retryUntil)
+		if errors.Is(rowErr, storage.ErrNotFound) {
+			rowErr = nil
+			return nil
+		}
+		if rowErr != nil {
+			return rowErr
+		}
+		if retryUntil.Valid {
+			checkpoint.RetryUntil = time.UnixMicro(retryUntil.Int64).UTC()
+		}
+		found = true
+		return nil
+	})
+	if err != nil {
+		if sqliteTenantAbsent(err) {
+			return CompactionTaskCheckpoint{}, false, sqliteSessionNotFound(tenantID, sessionID)
+		}
+		return CompactionTaskCheckpoint{}, false, fmt.Errorf("kernel: load compaction task: %w", sqliteFail(err))
+	}
+	if !found {
+		exists, existsErr := s.SessionExists(ctx, tenantID, sessionID)
+		if existsErr != nil {
+			return CompactionTaskCheckpoint{}, false, existsErr
+		}
+		if !exists {
+			return CompactionTaskCheckpoint{}, false, sqliteSessionNotFound(tenantID, sessionID)
+		}
+	}
+	return checkpoint, found, nil
 }
 
-// ListCompactionTasks is not part of the core log slice.
-func (s *SQLiteStore) ListCompactionTasks(context.Context, uuid.UUID, uuid.UUID) ([]CompactionTaskCheckpoint, error) {
-	return nil, sqliteUnsupported("ListCompactionTasks")
+// ListCompactionTasks returns every in-flight task of one session, newest
+// first.
+func (s *SQLiteStore) ListCompactionTasks(ctx context.Context, tenantID, sessionID uuid.UUID) ([]CompactionTaskCheckpoint, error) {
+	out := make([]CompactionTaskCheckpoint, 0)
+	err := s.st.TenantRead(ctx, tenantID, func(q store.TenantQuerier) error {
+		rows, err := q.Query(ctx,
+			`SELECT request_id, phase, first_kept_seq, tail_seq, tokens_before,
+			        policy_version, attempt, retry_until
+			   FROM compaction_tasks
+			  WHERE tenant_id = $1 AND session_id = $2
+			  ORDER BY updated_at DESC, request_id`,
+			tenantID.String(), sessionID.String())
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var (
+				checkpoint CompactionTaskCheckpoint
+				retryUntil sql.NullInt64
+			)
+			if err := rows.Scan(&checkpoint.RequestID, &checkpoint.Phase, &checkpoint.FirstKeptSeq,
+				&checkpoint.TailSeq, &checkpoint.TokensBefore, &checkpoint.PolicyVersion,
+				&checkpoint.Attempt, &retryUntil); err != nil {
+				return err
+			}
+			if retryUntil.Valid {
+				checkpoint.RetryUntil = time.UnixMicro(retryUntil.Int64).UTC()
+			}
+			out = append(out, checkpoint)
+		}
+		return rows.Err()
+	})
+	if err != nil {
+		if sqliteTenantAbsent(err) {
+			return nil, sqliteSessionNotFound(tenantID, sessionID)
+		}
+		return nil, fmt.Errorf("kernel: list compaction tasks: %w", sqliteFail(err))
+	}
+	if len(out) == 0 {
+		exists, existsErr := s.SessionExists(ctx, tenantID, sessionID)
+		if existsErr != nil {
+			return nil, existsErr
+		}
+		if !exists {
+			return nil, sqliteSessionNotFound(tenantID, sessionID)
+		}
+	}
+	return out, nil
 }
 
-// DeleteCompactionTask is not part of the core log slice.
-func (s *SQLiteStore) DeleteCompactionTask(context.Context, uuid.UUID, uuid.UUID, string) error {
-	return sqliteUnsupported("DeleteCompactionTask")
+// DeleteCompactionTask removes a finished or abandoned task. A missing row is a
+// no-op; a missing session answers ErrNotFound.
+func (s *SQLiteStore) DeleteCompactionTask(ctx context.Context, tenantID, sessionID uuid.UUID, requestID string) error {
+	var (
+		pruned    bool
+		absentChk bool
+	)
+	err := s.st.TenantScoped(ctx, tenantID, func(tx store.TenantTx) error {
+		tag, err := tx.Exec(ctx,
+			`DELETE FROM compaction_tasks
+			  WHERE tenant_id = $1 AND session_id = $2 AND request_id = $3`,
+			tenantID.String(), sessionID.String(), requestID)
+		if err != nil {
+			return sqliteFail(err)
+		}
+		if tag.RowsAffected() > 0 {
+			pruned = true
+			return nil
+		}
+		exists, err := sqliteSessionExistsTx(ctx, tx, tenantID, sessionID)
+		if err != nil {
+			return err
+		}
+		absentChk = !exists
+		return nil
+	})
+	if err != nil {
+		if sqliteTenantAbsent(err) {
+			return sqliteSessionNotFound(tenantID, sessionID)
+		}
+		return fmt.Errorf("kernel: delete compaction task: %w", sqliteFail(err))
+	}
+	if !pruned && absentChk {
+		return sqliteSessionNotFound(tenantID, sessionID)
+	}
+	return nil
 }
 
-// PruneCompactionTasks is not part of this kernel slice.
-func (s *SQLiteStore) PruneCompactionTasks(context.Context, uuid.UUID, uuid.UUID, CompactionTaskPruneRequest) (int64, error) {
-	return 0, sqliteUnsupported("PruneCompactionTasks")
+// PruneCompactionTasks keeps the newest MaxTasks task rows of one session. A
+// missing session answers ErrNotFound; an empty set answers 0.
+func (s *SQLiteStore) PruneCompactionTasks(ctx context.Context, tenantID, sessionID uuid.UUID, req CompactionTaskPruneRequest) (int64, error) {
+	if req.MaxTasks == 0 {
+		return 0, nil
+	}
+	var (
+		pruned    int64
+		absentChk bool
+	)
+	err := s.st.TenantScoped(ctx, tenantID, func(tx store.TenantTx) error {
+		tag, err := tx.Exec(ctx,
+			`DELETE FROM compaction_tasks
+			  WHERE tenant_id = $1 AND session_id = $2
+			    AND request_id NOT IN (
+			        SELECT request_id FROM compaction_tasks
+			         WHERE tenant_id = $1 AND session_id = $2
+			         ORDER BY updated_at DESC, request_id DESC
+			         LIMIT $3
+			    )`,
+			tenantID.String(), sessionID.String(), req.MaxTasks)
+		if err != nil {
+			return sqliteFail(err)
+		}
+		pruned = tag.RowsAffected()
+		if pruned > 0 {
+			return nil
+		}
+		exists, err := sqliteSessionExistsTx(ctx, tx, tenantID, sessionID)
+		if err != nil {
+			return err
+		}
+		absentChk = !exists
+		return nil
+	})
+	if err != nil {
+		if sqliteTenantAbsent(err) {
+			return 0, sqliteSessionNotFound(tenantID, sessionID)
+		}
+		return 0, fmt.Errorf("kernel: prune compaction tasks: %w", sqliteFail(err))
+	}
+	if pruned == 0 && absentChk {
+		return 0, sqliteSessionNotFound(tenantID, sessionID)
+	}
+	return pruned, nil
+}
+
+// sqliteSessionExistsTx probes the session row inside the caller's tenant
+// transaction; the package already has sqliteTenantAbsent and
+// sqliteSessionNotFound for the surrounding error mapping.
+func sqliteSessionExistsTx(ctx context.Context, tx store.TenantTx, tenantID, sessionID uuid.UUID) (bool, error) {
+	var exists int64
+	if err := tx.QueryRow(ctx,
+		`SELECT EXISTS (SELECT 1 FROM sessions WHERE tenant_id = $1 AND session_id = $2)`,
+		tenantID.String(), sessionID.String()).Scan(&exists); err != nil {
+		return false, fmt.Errorf("kernel: session probe: %w", sqliteFail(err))
+	}
+	return exists != 0, nil
 }

@@ -29,6 +29,9 @@ func (s *Store) LoadTriggerState(ctx context.Context, tenantID uuid.UUID, trigge
 	if tenantID == uuid.Nil || triggerID == "" {
 		return TriggerState{}, false, fmt.Errorf("store: load trigger state: tenant and trigger id are required")
 	}
+	if s.sqlite != nil {
+		return s.sqlite.loadTriggerState(ctx, tenantID, triggerID)
+	}
 	var state TriggerState
 	err := s.pool.QueryRow(ctx,
 		`SELECT tenant_id, trigger_id, last_scheduled_at, last_fired_at, last_status
@@ -56,6 +59,9 @@ func (s *Store) SaveTriggerState(ctx context.Context, state TriggerState) error 
 	lastFiredAt := state.LastFiredAt
 	if lastFiredAt.IsZero() {
 		lastFiredAt = time.Now().UTC()
+	}
+	if s.sqlite != nil {
+		return s.sqlite.saveTriggerState(ctx, state, lastFiredAt)
 	}
 	_, err := s.pool.Exec(ctx,
 		`INSERT INTO trigger_state

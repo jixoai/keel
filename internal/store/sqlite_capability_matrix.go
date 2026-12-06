@@ -30,12 +30,14 @@ type SQLiteSurfaceProbe string
 
 const (
 	SQLiteProbeServeSeam           SQLiteSurfaceProbe = "serve-seam"
+	SQLiteProbeTranscriptReads     SQLiteSurfaceProbe = "transcript-reads"
 	SQLiteProbeClaimCommand        SQLiteSurfaceProbe = "claim-command-invocation"
 	SQLiteProbeRecordSubagentLink  SQLiteSurfaceProbe = "record-subagent-link"
 	SQLiteProbeGetSessionInfo      SQLiteSurfaceProbe = "get-session-info"
 	SQLiteProbeResumeAttemptCount  SQLiteSurfaceProbe = "resume-attempt-count"
 	SQLiteProbePruneCheckpoints    SQLiteSurfaceProbe = "prune-checkpoints"
 	SQLiteProbeAddRefTx            SQLiteSurfaceProbe = "add-ref-tx"
+	SQLiteProbeTriggerCursor       SQLiteSurfaceProbe = "trigger-cursor"
 	SQLiteProbeOperatorScoped      SQLiteSurfaceProbe = "operator-scoped"
 	SQLiteProbeListenNotifications SQLiteSurfaceProbe = "listen-notifications"
 	SQLiteProbeCapabilities        SQLiteSurfaceProbe = "capabilities"
@@ -45,7 +47,7 @@ const (
 )
 
 // SQLiteCapabilityReviewDate is the date the decisions below were reviewed.
-const SQLiteCapabilityReviewDate = "2026-12-03"
+const SQLiteCapabilityReviewDate = "2026-12-06"
 
 // SQLiteSurfaceDecision is one row of the decision table.
 type SQLiteSurfaceDecision struct {
@@ -56,69 +58,73 @@ type SQLiteSurfaceDecision struct {
 	Probe      SQLiteSurfaceProbe
 }
 
-// SQLiteSurfaceDecisions is the authoritative SQLite capability table.
+// SQLiteSurfaceDecisions is the authoritative SQLite capability table. After
+// the parity slice (change keel-storage-mounts tasks 4.2-4.5) the default
+// desktop flow has no accepted-501 row: every PostgreSQL product surface named
+// here is a tenant-file implementation. The remaining rows are the engine
+// facts SQLite genuinely lacks (RLS bypass, database-level pub/sub,
+// cross-process leases) plus the in-process notification fan-out.
 var SQLiteSurfaceDecisions = []SQLiteSurfaceDecision{
 	{
-		Surface: "transcript search/export",
-		Status:  SQLiteSurfaceAccepted501,
-		Reason: "the serve graph leaves SessionSearch/SessionExport nil on SQLite; " +
-			"/v1/sessions/search and export answer 501 instead of sending PostgreSQL SQL to the control file",
+		Surface:    "transcript search/export",
+		Status:     SQLiteSurfaceImplemented,
+		Reason:     "the serve graph wires SessionSearch/SessionExport on both backends; the SQLite form is a bounded keyset page over the tenant file (session_query_sqlite.go), with the transcript partial index and an explicit LIMIT on every read",
 		ReviewDate: SQLiteCapabilityReviewDate,
-		Probe:      SQLiteProbeServeSeam,
+		Probe:      SQLiteProbeTranscriptReads,
 	},
 	{
 		Surface:    "command invocation state machine",
-		Status:     SQLiteSurfaceAccepted501,
-		Reason:     "no tenant-file table or lease semantics are implemented; the store method fails closed before writing",
+		Status:     SQLiteSurfaceImplemented,
+		Reason:     "tenant table command_invocations (tenant schema v17); the requestId claim is one BEGIN IMMEDIATE read-or-upsert with an expired-lease CAS, and the lease is a row deadline renewed by the live executor, not a cross-process primitive",
 		ReviewDate: SQLiteCapabilityReviewDate,
 		Probe:      SQLiteProbeClaimCommand,
 	},
 	{
 		Surface:    "command execution",
-		Status:     SQLiteSurfaceAccepted501,
-		Reason:     "the serve graph leaves CommandInvocationStore nil on SQLite; /v1/capabilities reports commands.execute=false and the route answers 501 with code=not_wired",
+		Status:     SQLiteSurfaceImplemented,
+		Reason:     "the serve graph wires CommandInvocationStore on both backends; /v1/capabilities reports commands.execute=true and the route executes compact/skill/plugin commands through the same seams",
 		ReviewDate: SQLiteCapabilityReviewDate,
 		Probe:      SQLiteProbeServeSeam,
 	},
 	{
 		Surface:    "trigger catch-up cursor",
-		Status:     SQLiteSurfaceAcceptedCapability,
-		Reason:     "the serve graph leaves TriggerState nil on SQLite; scheduled fires still work but restart catch-up is unavailable. There is no request route to refuse: /v1/capabilities reports triggers.catchup=false and startup logs the reason",
+		Status:     SQLiteSurfaceImplemented,
+		Reason:     "tenant table trigger_state (tenant schema v10) with the monotonic upsert; the serve graph wires TriggerState so /v1/capabilities reports triggers.catchup=true and a restart replays the missed window",
 		ReviewDate: SQLiteCapabilityReviewDate,
-		Probe:      SQLiteProbeServeSeam,
+		Probe:      SQLiteProbeTriggerCursor,
 	},
 	{
 		Surface:    "subagent-link projection",
-		Status:     SQLiteSurfaceAccepted501,
-		Reason:     "the projection SQL is PostgreSQL-only; no SQLite table exists in this slice",
+		Status:     SQLiteSurfaceImplemented,
+		Reason:     "the spawn-link columns live on the tenant sessions row (tenant schema v17) with the same idempotent write and re-point refusal as PostgreSQL",
 		ReviewDate: SQLiteCapabilityReviewDate,
 		Probe:      SQLiteProbeRecordSubagentLink,
 	},
 	{
 		Surface:    "external-session projection",
-		Status:     SQLiteSurfaceAccepted501,
-		Reason:     "the external-session read joins PostgreSQL-only state; SQLite keeps the typed refusal",
+		Status:     SQLiteSurfaceImplemented,
+		Reason:     "the external marks are tenant sessions columns (tenant schema v17); GetSessionInfo reads that row and the projection/enqueue rules are the same closed vocabulary as PostgreSQL",
 		ReviewDate: SQLiteCapabilityReviewDate,
 		Probe:      SQLiteProbeGetSessionInfo,
 	},
 	{
 		Surface:    "supervisor event-JSON counters",
-		Status:     SQLiteSurfaceAccepted501,
-		Reason:     "the supervisor counters are computed from PostgreSQL event JSON; no SQLite implementation",
+		Status:     SQLiteSurfaceImplemented,
+		Reason:     "the counters evaluate the same resume.attempt/supervision.escalated predicates through json_extract on the tenant event ledger; no second table is introduced",
 		ReviewDate: SQLiteCapabilityReviewDate,
 		Probe:      SQLiteProbeResumeAttemptCount,
 	},
 	{
 		Surface:    "checkpoint pruning",
-		Status:     SQLiteSurfaceAccepted501,
-		Reason:     "the PostgreSQL prune SQL has no tenant-file port; events remain the source of truth and are never deleted",
+		Status:     SQLiteSurfaceImplemented,
+		Reason:     "the tenant-file DELETE reproduces the PostgreSQL retention policy (count bound, TTL bound, newest anchor kept); events are never deleted",
 		ReviewDate: SQLiteCapabilityReviewDate,
 		Probe:      SQLiteProbePruneCheckpoints,
 	},
 	{
 		Surface:    "in-transaction blob references (AddRefTx)",
-		Status:     SQLiteSurfaceAccepted501,
-		Reason:     "AddRefTx depends on a PostgreSQL savepoint and FK/KEY SHARE race; the supported AddRef records its own tenant-file transaction",
+		Status:     SQLiteSurfaceImplemented,
+		Reason:     "AddRefTx runs in a SAVEPOINT on the caller's tenant transaction; a rejected reference rolls back to the savepoint and leaves the outer transaction healthy, exactly like the PostgreSQL form",
 		ReviewDate: SQLiteCapabilityReviewDate,
 		Probe:      SQLiteProbeAddRefTx,
 	},

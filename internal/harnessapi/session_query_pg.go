@@ -88,6 +88,9 @@ func (q *PGSessionQuery) SearchMessages(ctx context.Context, tenantID uuid.UUID,
 	if filter.Limit <= 0 || filter.Limit > maxSearchLimit {
 		filter.Limit = defaultSearchLimit
 	}
+	if q.store.Backend() == store.BackendSQLite {
+		return q.searchMessagesSQLite(ctx, tenantID, filter)
+	}
 	query := messageSearchSelect + `
  WHERE e.tenant_id = $1
    AND s.archived_at IS NULL
@@ -195,6 +198,9 @@ func (q *PGSessionQuery) SearchSessions(ctx context.Context, tenantID uuid.UUID,
 	if filter.Limit <= 0 || filter.Limit > maxSearchLimit {
 		filter.Limit = defaultSearchLimit
 	}
+	if q.store.Backend() == store.BackendSQLite {
+		return q.searchSessionsSQLite(ctx, tenantID, filter)
+	}
 	query := sessionSearchSelect + `
  WHERE s.tenant_id = $1
    AND s.archived_at IS NULL
@@ -273,6 +279,9 @@ func (q *PGSessionQuery) ExportMessages(ctx context.Context, tenantID, sessionID
 	}
 	if filter.AfterSeq < 0 {
 		filter.AfterSeq = 0
+	}
+	if q.store.Backend() == store.BackendSQLite {
+		return q.exportMessagesSQLite(ctx, tenantID, sessionID, filter)
 	}
 	page := ExportPage{SessionID: sessionID.String()}
 	err := q.withTenant(ctx, tenantID, func(db queryer) error {

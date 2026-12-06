@@ -61,14 +61,24 @@
 - [ ] 4.1 枚举并移除构建标签：`rg -l '//go:build .*sqlite'`、`keel_board_sqlite`、
   `keel_lite`、`sqlite_disabled.go`、`kernel_backend_nosqlite.go`；改 `ci.yml` tag matrix；
   `go build ./...` 与 `go test ./...` 默认覆盖 SQLite。
-- [ ] 4.2 transcript search/export（FTS5 先验证 modernc 可用；否则索引化 LIKE）；能力表
-  implemented + 测试。
-- [ ] 4.3 command invocation 状态机 + `commands.execute` 接线；测试。
-- [ ] 4.4 trigger catch-up cursor、subagent-link/external-session projection、supervisor
-  event-JSON counters、checkpoint pruning、`AddRefTx`（SAVEPOINT）逐项实现 + 测试。
-- [ ] 4.5 更新 `SQLiteSurfaceDecisions`：默认桌面流程无 `accepted-501`；保留
-  not-applicable（OperatorScoped/LISTEN/NOTIFY/cross-process lease）并给理由；conformance
-  测试。
+- [x] 4.2 transcript search/export（SQLite 实测 modernc 版本 3.54.1 自带 JSON1 + FTS5；仍选
+  索引化 `instr`/keyset 分页而非 FTS5，因为 PostgreSQL 侧就是 `strpos` 语义，FTS5 会引入
+  第二套匹配规则与索引写放大）；tenant v17 `events_transcript_created` 部分索引 + 每页
+  LIMIT；能力表 implemented；`internal/harnessapi/session_query_sqlite.go` 与
+  `session_query_sqlite_test.go`；serve 图两个后端都接线（`session.search/export=true`）。
+- [x] 4.3 command invocation 状态机 + `commands.execute` 接线；tenant v17
+  `command_invocations`；claim=单个 `BEGIN IMMEDIATE` 内 insert-or-reclaim CAS，lease 是
+  行内 deadline（进程内，不声称跨进程）；`sqlite_command_invocations_test.go`；serve 图
+  `CommandStore=st`，`commands.execute=true`。
+- [x] 4.4 trigger catch-up cursor（tenant v10 `trigger_state`，单调 upsert）、
+  subagent-link/external-session projection（tenant v17 sessions 列）、supervisor
+  event-JSON counters（`json_extract` 于事件账本）、checkpoint pruning（tenant 文件
+  DELETE，仅投影）、`AddRefTx`（SAVEPOINT + tenant 事务）；逐项测试；kernel
+  compaction-task 账本（tenant v18）一并实现，因为 `compact` 内建命令依赖它。
+- [x] 4.5 更新 `SQLiteSurfaceDecisions`：默认桌面流程无 `accepted-501`（仅
+  `ListenNotifications()` 保留，因无产品路由）；保留 not-applicable
+  （OperatorScoped/LISTEN/NOTIFY/cross-process lease）并给理由；conformance 测试逐行断言
+  真实行为，`TestSQLiteSurfaceDecisionTableIsWellFormed` 还断言不存在其它 accepted-501。
 - [ ] 4.6 基准：事件 append（单条/批量、1/8 租户）、1k 事件会话加载、checkpoint、任务列表、
   blob chunk、WAL 压力；基线写 `docs/SQLITE.md`；记录 macOS/Windows 环境。
 - [ ] 4.7 调优：每租户 1 writer + N reader、writer 预编译缓存、cache/mmap/temp_store/

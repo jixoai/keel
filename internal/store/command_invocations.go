@@ -146,6 +146,9 @@ func (s *Store) ClaimCommandInvocation(ctx context.Context, row CommandInvocatio
 	if row.Status == "" {
 		row.Status = CommandStatusRunning
 	}
+	if s.sqlite != nil {
+		return s.sqlite.claimCommandInvocation(ctx, row, lease)
+	}
 	created, err := scanCommandInvocation(s.pool.QueryRow(ctx,
 		`INSERT INTO command_invocations
 		    (tenant_id, session_id, request_id, command, source, actor, status,
@@ -205,6 +208,9 @@ func (s *Store) ClaimCommandInvocation(ctx context.Context, row CommandInvocatio
 // caller that gets owned=true may call the tool; every other replay waits for
 // the terminal row.
 func (s *Store) ClaimDecisionResult(ctx context.Context, tenantID, sessionID uuid.UUID, requestID string, lease time.Duration) (CommandInvocation, bool, error) {
+	if s.sqlite != nil {
+		return s.sqlite.claimCommandDecisionResult(ctx, tenantID, sessionID, requestID, lease)
+	}
 	claimed, err := scanCommandInvocation(s.pool.QueryRow(ctx,
 		`UPDATE command_invocations
 		    SET status = 'running',
@@ -232,6 +238,9 @@ func (s *Store) ClaimDecisionResult(ctx context.Context, tenantID, sessionID uui
 
 // RenewCommandInvocation renews a live execution's lease.
 func (s *Store) RenewCommandInvocation(ctx context.Context, tenantID, sessionID uuid.UUID, requestID string, lease time.Duration) (bool, error) {
+	if s.sqlite != nil {
+		return s.sqlite.renewCommandInvocation(ctx, tenantID, sessionID, requestID, lease)
+	}
 	tag, err := s.pool.Exec(ctx,
 		`UPDATE command_invocations
 		    SET lease_until = now() + make_interval(secs => $4),
@@ -253,6 +262,9 @@ func (s *Store) TransitionCommandInvocation(ctx context.Context, row CommandInvo
 	if row.TenantID == uuid.Nil || row.SessionID == uuid.Nil || row.RequestID == "" {
 		return false, errors.New("store: command invocation needs tenant, session and requestId")
 	}
+	if s.sqlite != nil {
+		return s.sqlite.transitionCommandInvocation(ctx, row, from)
+	}
 	tag, err := s.pool.Exec(ctx,
 		`UPDATE command_invocations
 		    SET status = $5, decision_id = NULLIF($6, '')::uuid, duration_ms = $7,
@@ -272,6 +284,9 @@ func (s *Store) TransitionCommandInvocation(ctx context.Context, row CommandInvo
 // GetCommandInvocation reads one row. A foreign tenant/session answers found
 // false, never another row.
 func (s *Store) GetCommandInvocation(ctx context.Context, tenantID, sessionID uuid.UUID, requestID string) (CommandInvocation, bool, error) {
+	if s.sqlite != nil {
+		return s.sqlite.getCommandInvocation(ctx, tenantID, sessionID, requestID)
+	}
 	row, err := scanCommandInvocation(s.pool.QueryRow(ctx,
 		`SELECT `+commandInvocationColumns+`
 		   FROM command_invocations

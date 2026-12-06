@@ -56,6 +56,34 @@ WHERE tenant_id = $1 AND blob_id IN (SELECT blob_id FROM ins)`
 // control-flow sentinel, never surfaced to callers.
 var errBlobRefGone = errors.New("store: referenced blob disappeared")
 
+// addRefSQLite is addRefSQL in two statements. SQLite has no data-modifying
+// CTE, so "insert only complete same-tenant blobs, count only inserted rows"
+// becomes an INSERT ... SELECT followed by a counter UPDATE gated on the
+// insertion. The pair runs inside one savepoint, so a rejected admission
+// records nothing and leaves the caller's transaction healthy.
+func addRefSQLite(ctx context.Context, q execer, tenantID, blobID, sessionID uuid.UUID, eventSeq int64) error {
+	tag, err := q.Exec(ctx,
+		`INSERT INTO blob_refs (tenant_id, blob_id, session_id, event_seq)
+		 SELECT $1, $2, $3, $4
+		 FROM blobs b
+		 WHERE b.tenant_id = $1 AND b.blob_id = $2 AND b.complete = 1
+		 ON CONFLICT DO NOTHING`,
+		tenantID, blobID, sessionID, eventSeq)
+	if err != nil {
+		return fmt.Errorf("store: add blob ref: %w", err)
+	}
+	if tag.RowsAffected() != 1 {
+		return nil
+	}
+	if _, err := q.Exec(ctx,
+		`UPDATE blobs SET ref_count = ref_count + 1
+		 WHERE tenant_id = $1 AND blob_id = $2`,
+		tenantID, blobID); err != nil {
+		return fmt.Errorf("store: add blob ref: %w", err)
+	}
+	return nil
+}
+
 func addRef(ctx context.Context, q execer, tenantID, blobID, sessionID uuid.UUID, eventSeq int64) error {
 	if _, err := q.Exec(ctx, addRefSQL, tenantID, blobID, sessionID, eventSeq); err != nil {
 		if pgadapter.IsForeignKeyViolation(err) {
@@ -75,19 +103,32 @@ func addRef(ctx context.Context, q execer, tenantID, blobID, sessionID uuid.UUID
 // INSERT and COMMIT, so the reference and the event are one fact. Existing,
 // complete, same-tenant blobs are counted; anything else is ignored.
 //
-// A 23503 does not merely need to be ignored: in PostgreSQL an error aborts the
-// whole transaction, so the event append would still fail at COMMIT. The work
-// therefore runs inside a savepoint; a lost race rolls back to that savepoint
-// (leaving the event transaction healthy) and reports success with zero refs.
+// The work runs inside a savepoint on both dialects. In PostgreSQL a 23503 would
+// abort the whole transaction, so a lost KEY SHARE race must roll back to the
+// savepoint (leaving the event transaction healthy) and report success with
+// zero refs. In SQLite the savepoint provides the same containment: an admission
+// miss (the blob is incomplete, foreign or already swept) selects nothing, and a
+// real error leaves the outer transaction usable until the caller decides.
+// tx is the caller's transaction on both dialects; a nil handle is a typed
+// refusal because an implicit transaction would not be atomic with the event.
 func (s *Store) AddRefTx(ctx context.Context, tx storage.Tx, tenantID, blobID, sessionID uuid.UUID, eventSeq int64) error {
-	if s.sqlite != nil || s.backend == BackendSQLite {
-		return fmt.Errorf("%w: blob references inside a caller transaction require a PostgreSQL savepoint; SQLite records them in its own tenant transaction (AddRef)", ErrUnsupported)
+	// SQLite's adapter implements Begin as a SAVEPOINT, so the same
+	// savepoint/rollback dance applies: an admission miss (the blob vanished or
+	// is incomplete) rolls back to the savepoint and reports success with zero
+	// refs, leaving the caller's tenant transaction usable. SQLite has no FK
+	// KEY SHARE race to classify; the INSERT ... SELECT simply admits nothing.
+	if tx == nil {
+		return fmt.Errorf("%w: in-transaction blob references need the caller's transaction", ErrUnsupported)
 	}
 	sp, err := tx.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("store: add blob ref savepoint: %w", err)
 	}
-	if err := addRef(ctx, sp, tenantID, blobID, sessionID, eventSeq); err != nil {
+	addOne := addRef
+	if s.sqlite != nil {
+		addOne = addRefSQLite
+	}
+	if err := addOne(ctx, sp, tenantID, blobID, sessionID, eventSeq); err != nil {
 		// Roll back to the savepoint in both cases: on a sentinel this clears the
 		// aborted subtransaction, on a real error it keeps the outer transaction
 		// usable until the caller decides to fail it.
