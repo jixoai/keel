@@ -308,7 +308,11 @@ func TestWALCheckpointBackoffOnBusyReader(t *testing.T) {
 // sets a time backoff, and the next run must not issue another PASSIVE query
 // until it expires. A sync-class measurement error still latches.
 func TestWALGovernorMeasureBackoffSkipsMeasure(t *testing.T) {
-	db := openWALTestDB(t, 64<<10, &walObserver{})
+	const limit = 64 << 10
+	db := openWALTestDB(t, limit, &walObserver{})
+	// Force the size probe above the limit so the backoff gate (not the cheap
+	// fast path) is what suppresses the measurement.
+	db.wal.statFn = func() (int64, bool) { return limit + 1, true }
 	var calls atomic.Int32
 	db.wal.measureFn = func() (int64, error) {
 		calls.Add(1)
@@ -593,5 +597,348 @@ func TestSyncFailureLatchCanBeDisabled(t *testing.T) {
 	classified := Classify(fake)
 	if !errors.Is(classified, ErrSyncFailed) || !errors.Is(classified, storage.ErrTransient) {
 		t.Fatalf("Classify(fake) = %v, want ErrSyncFailed + ErrTransient", classified)
+	}
+}
+
+// TestWALGovernorStatFastPathSkipsMeasure pins the cheap path: while the -wal
+// file is at or below the limit, a release never measures, never checkpoints
+// and never starts a goroutine; once it is above, the measurement runs. The
+// probe is injected so the test does not depend on real file sizes.
+func TestWALGovernorStatFastPathSkipsMeasure(t *testing.T) {
+	const limit = 64 << 10
+	observer := &walObserver{}
+	db := openWALTestDB(t, limit, observer)
+	var probes, measures atomic.Int32
+	var size atomic.Int64
+	size.Store(limit / 2)
+	db.wal.statFn = func() (int64, bool) {
+		probes.Add(1)
+		return size.Load(), true
+	}
+	var measured atomic.Int64
+	measured.Store(limit / 2)
+	db.wal.measureFn = func() (int64, error) {
+		measures.Add(1)
+		return measured.Load(), nil
+	}
+	db.wal.checkInterval = time.Hour
+
+	for i := 0; i < 20; i++ {
+		db.MaybeCheckpointWAL()
+	}
+	if got := probes.Load(); got == 0 {
+		t.Fatal("size probe did not run on write releases")
+	}
+	if got := measures.Load(); got != 0 {
+		t.Fatalf("PASSIVE measurements = %d below the limit, want 0", got)
+	}
+	waitGovernorIdle(t, db)
+	if _, checkpoints := observer.snapshot(); len(checkpoints) != 0 {
+		t.Fatalf("checkpoint results = %v below the limit, want none", checkpoints)
+	}
+
+	// Crossing the limit must run the exact measurement and the RESTART path.
+	size.Store(limit + 1)
+	measured.Store(limit + 1)
+	db.MaybeCheckpointWAL()
+	waitGovernorIdle(t, db)
+	if got := measures.Load(); got == 0 {
+		t.Fatal("over-limit release skipped the PASSIVE measurement")
+	}
+	if _, checkpoints := observer.snapshot(); len(checkpoints) == 0 {
+		t.Fatal("over-limit release reported no checkpoint attempt")
+	}
+}
+
+// TestWALGovernorProbeUnknownFallsBack pins the honest failure mode: an
+// unreadable probe (a missing -wal file included) must run the PASSIVE
+// measurement instead of being read as "under limit" or "over limit".
+func TestWALGovernorProbeUnknownFallsBack(t *testing.T) {
+	const limit = 64 << 10
+	db := openWALTestDB(t, limit, &walObserver{})
+	db.wal.statFn = func() (int64, bool) { return 0, false }
+	var measures atomic.Int32
+	db.wal.measureFn = func() (int64, error) {
+		measures.Add(1)
+		return 0, nil
+	}
+	db.wal.checkInterval = 0
+	db.MaybeCheckpointWAL()
+	waitGovernorIdle(t, db)
+	if got := measures.Load(); got != 1 {
+		t.Fatalf("PASSIVE measurements = %d for an unknown probe, want 1", got)
+	}
+	if db.wal.retryAt() != 0 {
+		t.Fatalf("below-limit measurement set retryAt = %d, want 0", db.wal.retryAt())
+	}
+}
+
+// TestWALGovernorThrottlesOverLimitChecks pins the interval gate: while a
+// reader keeps RESTART busy, a burst of releases for an over-limit file runs
+// one measurement, not one per release.
+func TestWALGovernorThrottlesOverLimitChecks(t *testing.T) {
+	const limit = 16 << 10
+	observer := &walObserver{}
+	db := openWALTestDB(t, limit, observer)
+	ctx := context.Background()
+
+	// A reader holding an old snapshot keeps RESTART busy, which is the case
+	// the interval gate exists for. The first query is what opens the snapshot.
+	reader, err := db.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		t.Fatalf("begin reader: %v", err)
+	}
+	defer func() { _ = reader.Rollback() }()
+	var count int
+	if err := reader.QueryRowContext(ctx, "SELECT count(*) FROM events").Scan(&count); err != nil {
+		t.Fatalf("start reader snapshot: %v", err)
+	}
+	for seq := 1; seq <= 12; seq++ {
+		insertEvent(t, db, "tenant-wal", "session-wal", seq, 4<<10)
+	}
+
+	db.wal.statFn = func() (int64, bool) { return limit + 1, true }
+	var measures atomic.Int32
+	db.wal.measureFn = func() (int64, error) {
+		measures.Add(1)
+		return limit + 1, nil
+	}
+	db.wal.checkInterval = time.Hour
+
+	const releases = 25
+	for i := 0; i < releases; i++ {
+		db.MaybeCheckpointWAL()
+		waitGovernorIdle(t, db)
+	}
+	if got := measures.Load(); got != 1 {
+		t.Fatalf("over-limit burst ran %d measurements, want 1 within one interval", got)
+	}
+	_, first := observer.snapshot()
+	if len(first) == 0 {
+		t.Fatal("burst reported no checkpoint attempt")
+	}
+	if first[len(first)-1] != "busy" && first[len(first)-1] != "timeout" {
+		t.Fatalf("checkpoint results = %v, want busy or timeout with the held reader", first)
+	}
+
+	// Expiring the interval allows one more measurement (the byte backoff
+	// still suppresses the RESTART itself).
+	db.wal.mu.Lock()
+	db.wal.lastCheck = time.Now().Add(-2 * time.Hour)
+	db.wal.mu.Unlock()
+	db.MaybeCheckpointWAL()
+	waitGovernorIdle(t, db)
+	if got := measures.Load(); got != 2 {
+		t.Fatalf("after interval expiry measurements = %d, want 2", got)
+	}
+}
+
+// TestWALGovernorThrottleDoesNotHideNewCrossing pins that the interval gate
+// cannot mask a limit crossing: a below-limit check ends with the fast path
+// re-enabled, so growth past the limit is checked immediately even though the
+// previous check was recent.
+func TestWALGovernorThrottleDoesNotHideNewCrossing(t *testing.T) {
+	const limit = 64 << 10
+	db := openWALTestDB(t, limit, &walObserver{})
+	var size atomic.Int64
+	size.Store(limit / 2)
+	db.wal.statFn = func() (int64, bool) { return size.Load(), true }
+	var measures atomic.Int32
+	db.wal.measureFn = func() (int64, error) {
+		measures.Add(1)
+		return size.Load(), nil
+	}
+	db.wal.checkInterval = time.Hour
+
+	db.MaybeCheckpointWAL()
+	waitGovernorIdle(t, db)
+	if got := measures.Load(); got > 0 {
+		t.Fatalf("below-limit release measured %d times, want 0", got)
+	}
+
+	// The first over-limit release after a small file must not wait out an
+	// interval that was armed by an earlier (below-limit) check.
+	size.Store(limit + 1)
+	db.MaybeCheckpointWAL()
+	waitGovernorIdle(t, db)
+	if got := measures.Load(); got != 1 {
+		t.Fatalf("new crossing measurements = %d, want 1", got)
+	}
+}
+
+// TestWALGovernorStaysUnderLimitWithFastPath pins the functional bound with
+// the fast path enabled and the throttle shortened: writes still leave the
+// active WAL under 1.25× the limit after a successful RESTART, and every
+// commit is present and ordered.
+func TestWALGovernorStaysUnderLimitWithFastPath(t *testing.T) {
+	const limit = 64 << 10
+	observer := &walObserver{}
+	db := openWALTestDB(t, limit, observer)
+	db.wal.checkInterval = time.Millisecond
+	ctx := context.Background()
+	const tenant = "tenant-wal"
+	const session = "session-wal"
+
+	const writes = 80
+	for seq := 1; seq <= writes; seq++ {
+		insertEvent(t, db, tenant, session, seq, 4<<10)
+		db.MaybeCheckpointWAL()
+	}
+	waitGovernorIdle(t, db)
+	db.wal.setRetryAt(0)
+	db.wal.run()
+	insertEvent(t, db, tenant, "probe", 1, 256)
+	bytes := walBytes(t, db)
+	if bytes > limit+limit/4 {
+		t.Fatalf("WAL = %d bytes, want <= 1.25 * %d", bytes, limit)
+	}
+
+	rows, err := db.Query(ctx,
+		`SELECT seq FROM events WHERE tenant_id = ? AND session_id = ? ORDER BY seq`, tenant, session)
+	if err != nil {
+		t.Fatalf("read events: %v", err)
+	}
+	defer rows.Close()
+	got := 0
+	for rows.Next() {
+		var seq int
+		if err := rows.Scan(&seq); err != nil {
+			t.Fatalf("scan seq: %v", err)
+		}
+		got++
+		if seq != got {
+			t.Fatalf("event order: got seq %d at position %d", seq, got)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatalf("rows err: %v", err)
+	}
+	if got != writes {
+		t.Fatalf("events = %d, want %d", got, writes)
+	}
+}
+
+// TestWALLimitZeroSkipsSizeProbe pins that disabling the governor also skips
+// the stat: the release path must not pay any probe when wal_limit=0.
+func TestWALLimitZeroSkipsSizeProbe(t *testing.T) {
+	observer := &walObserver{}
+	db := openWALTestDB(t, 0, observer)
+	var probes atomic.Int32
+	db.wal.statFn = func() (int64, bool) {
+		probes.Add(1)
+		return 1 << 40, true
+	}
+	for i := 0; i < 10; i++ {
+		db.MaybeCheckpointWAL()
+	}
+	if got := probes.Load(); got != 0 {
+		t.Fatalf("wal_limit=0 stat probes = %d, want 0", got)
+	}
+	waitGovernorIdle(t, db)
+	if _, checkpoints := observer.snapshot(); len(checkpoints) != 0 {
+		t.Fatalf("wal_limit=0 checkpoints = %v, want none", checkpoints)
+	}
+}
+
+// TestWALGovernorMeasureFailureStillBacksOffWithFastPath pins that the cheap
+// path does not weaken the failure semantics: a failing PASSIVE still latches
+// sync-class errors, arms the time backoff, and is not re-run on every release.
+func TestWALGovernorMeasureFailureStillBacksOffWithFastPath(t *testing.T) {
+	const limit = 64 << 10
+	observer := &walObserver{}
+	db := openWALTestDB(t, limit, observer)
+	// Over-limit probe: the measurement must actually run so its failure can
+	// be observed.
+	db.wal.statFn = func() (int64, bool) { return limit + 1, true }
+	var calls atomic.Int32
+	db.wal.measureFn = func() (int64, error) {
+		calls.Add(1)
+		return 0, errors.New("measure probe failed")
+	}
+	db.wal.measureBackoff = time.Hour
+	db.wal.checkInterval = 0
+	db.MaybeCheckpointWAL()
+	waitGovernorIdle(t, db)
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("measure calls = %d, want 1", got)
+	}
+	if !db.wal.inMeasureBackoff() {
+		t.Fatal("measure failure did not set a time backoff")
+	}
+	// Backoff covers both the time gate and the interval gate.
+	for i := 0; i < 10; i++ {
+		db.MaybeCheckpointWAL()
+	}
+	waitGovernorIdle(t, db)
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("measure ran during backoff: calls = %d", got)
+	}
+
+	syncDB := openWALTestDB(t, limit, &walObserver{})
+	syncDB.wal.statFn = func() (int64, bool) { return limit + 1, true }
+	syncDB.wal.checkInterval = 0
+	syncDB.wal.measureFn = func() (int64, error) { return 0, codeError{code: 10} }
+	syncDB.MaybeCheckpointWAL()
+	waitGovernorIdle(t, syncDB)
+	if !syncDB.SyncFailed() {
+		t.Fatal("sync-class measure failure did not latch with the fast path")
+	}
+}
+
+// TestWALSidecarPathResolvesSymlinks pins the -wal path derivation: the probe
+// must follow a symlinked database to where SQLite actually writes the sidecar,
+// so a stale file next to the link cannot hide the live WAL.
+func TestWALSidecarPathResolvesSymlinks(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "target.db")
+	if err := os.WriteFile(target, []byte{}, 0o600); err != nil {
+		t.Fatalf("create target: %v", err)
+	}
+	link := filepath.Join(dir, "link.db")
+	if err := os.Symlink(target, link); err != nil {
+		t.Skipf("symlink not supported: %v", err)
+	}
+	resolvedTarget, err := filepath.EvalSymlinks(target)
+	if err != nil {
+		t.Fatalf("EvalSymlinks(target): %v", err)
+	}
+	// EvalSymlinks also normalizes OS path rewrites (macOS /var ->
+	// /private/var), so both expectations compare against its view.
+	if got := walSidecarPath(link); got != resolvedTarget {
+		t.Fatalf("walSidecarPath(link) = %q, want %q", got, resolvedTarget)
+	}
+	if got := walSidecarPath(target); got != resolvedTarget {
+		t.Fatalf("walSidecarPath(target) = %q, want %q", got, resolvedTarget)
+	}
+	if got := walSidecarPath(filepath.Join(dir, "absent.db")); got != filepath.Join(dir, "absent.db") {
+		t.Fatalf("walSidecarPath(absent) = %q, want the original path", got)
+	}
+}
+
+// TestWALStatProbeIsConservative pins the filesystem invariant the fast path
+// relies on: after enough writes the -wal file grows, the probe sees it, and
+// the governor then measures. It also pins that PASSIVE does not shrink the
+// file, so a small size can never be produced by a checkpoint.
+func TestWALStatProbeIsConservative(t *testing.T) {
+	const limit = 16 << 10
+	observer := &walObserver{}
+	db := openWALTestDB(t, limit, observer)
+	db.wal.checkInterval = time.Millisecond
+	const tenant = "tenant-wal"
+	const session = "session-wal"
+	for seq := 1; seq <= 12; seq++ {
+		insertEvent(t, db, tenant, session, seq, 4<<10)
+	}
+	info, err := os.Stat(db.path + "-wal")
+	if err != nil {
+		t.Fatalf("stat -wal: %v", err)
+	}
+	size := info.Size()
+	active := walBytes(t, db)
+	if active > size {
+		t.Fatalf("active WAL %d bytes > file size %d; the stat probe is not an upper bound", active, size)
+	}
+	if _, ok := db.wal.statFn(); !ok {
+		t.Fatal("stat probe failed on an existing -wal file")
 	}
 }

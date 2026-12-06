@@ -347,7 +347,7 @@ func (d *DB) initialize(ctx context.Context) error {
 	// The checkpoint pool is a separate one-connection pool: a RESTART
 	// checkpoint can wait behind readers and must never consume one of the
 	// tenant's 1-2 main connections.
-	d.wal = newWALGovernor(d, openPool(d.dsn, authorizer, 1), d.dbKind(), d.walLimit, d.observer)
+	d.wal = newWALGovernor(d, openPool(d.dsn, authorizer, 1), d.path, d.dbKind(), d.walLimit, d.observer)
 	if err := d.Ping(ctx); err != nil {
 		return fmt.Errorf("ping: %w", err)
 	}
