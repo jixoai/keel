@@ -56,6 +56,28 @@ const INFO_FENCE = '```ts title="run"\nconst a = 1;\nconst b = 2;\n```';
 const INNER_INFO = "```md\n```ts\nconst a = 1;\n```\n```";
 const CLOSING_INFO = "```ts\nconst a = 1;\n```js\nconst b = 2;\n```";
 
+// HTML `<pre>` is a code block to TextView too, so it is under the same
+// byte contract as fenced/indented code.
+const HTML_PRE = "<pre>\nconst a = 1;\nconst b = 2;\n</pre>";
+const HTML_PRE_INLINE_START = "<pre>const a = 1;\nconst b = 2;</pre>";
+const HTML_PRE_BLANK = "<pre>\nkept\n\n  as written\n</pre>";
+const HTML_PRE_QUOTE = "> <pre>\n> first\n> second\n> </pre>";
+const HTML_PRE_LIST = "- <pre>\n  first\n  second\n  </pre>";
+const HTML_DIV = "<div>\n第一行\nsecond line\n</div>";
+const HTML_PRE_TEXT = "text <pre>a\nb</pre> end";
+
+// CRLF source: TextView parses it as LF, so the scanner must too.
+const CRLF_FENCE = "说明：\r\n\r\n```ts\r\nconst a = 1;\r\nconst b = 2;\r\n```\r\n\r\n完成。";
+const CRLF_FENCE_LF = "说明：\n\n```ts\nconst a = 1;\nconst b = 2;\n```\n\n完成。";
+
+// A long outer fence holding a shorter inner fence: the inner lines are code.
+const LONG_OUTER = "````md\n```\nconst a = 1;\n```\n````";
+const LONG_OUTER_CODE = "```\nconst a = 1;\n```";
+
+/** Code blocks of `text` parsed as written (no chat normalization). */
+const rawCodeTexts = (text: string, streaming = false): string[] =>
+  codeBlocks(TextView.parse(text, { html: true, streaming }).blocks).map((block) => block.code);
+
 test("single newlines become hard breaks in chat", () => {
   expect(chatMarkdown("第一行\nsecond line")).toBe("第一行  \nsecond line");
   expect(chatMarkdown("one\ntwo\n\nthree")).toBe("one  \ntwo\n\nthree");
@@ -132,6 +154,73 @@ test("info strings open fences, and an info string never closes one", () => {
   expect(codeTexts(INNER_INFO, true)).toEqual(["```ts\nconst a = 1;", ""]);
 });
 
+test("HTML <pre> blocks keep their code bytes, in any container", () => {
+  for (const [fixture, expected] of [
+    [HTML_PRE, CODE],
+    [HTML_PRE_INLINE_START, CODE],
+    [HTML_PRE_BLANK, "kept\n\n  as written"],
+    [HTML_PRE_QUOTE, "first\nsecond"],
+    [HTML_PRE_LIST, "first\nsecond"],
+  ] as const) {
+    // Neither the committed nor the streaming normalization rewrites the
+    // block (no hard-break spaces on its opening line, blank lines or end).
+    expect(chatMarkdown(fixture, {})).toBe(fixture);
+    expect(chatMarkdown(fixture, { streaming: true })).toBe(fixture);
+    expect(codeTexts(fixture, false)).toEqual([expected]);
+    expect(codeTexts(fixture, true)).toEqual([expected]);
+  }
+});
+
+test("ordinary HTML and inline <pre> content still get chat line breaks", () => {
+  // A non-`pre` HTML container is prose to chat normalization: its single
+  // newlines still read as chat line breaks.
+  expect(chatMarkdown(HTML_DIV)).toContain("第一行  \nsecond line");
+  expect(rawCodeTexts(HTML_DIV)).toEqual([]);
+  // An inline `<pre>` does not start a block, so it is not marked as code.
+  expect(chatMarkdown(HTML_PRE_TEXT)).toBe("text <pre>a  \nb</pre> end");
+  expect(rawCodeTexts(HTML_PRE_TEXT)).toEqual([]);
+});
+
+test("CRLF is normalized to the lines TextView parses", () => {
+  expect(chatMarkdown("第一行\r\nsecond line")).toBe("第一行  \nsecond line");
+  expect(chatMarkdown("第一行\rsecond line")).toBe("第一行  \nsecond line");
+  // The closing fence is recognized, prose keeps its chat breaks, and no
+  // `\r` (or `\r  `) reaches the renderer.
+  expect(chatMarkdown(CRLF_FENCE)).toBe(CRLF_FENCE_LF);
+  expect(chatMarkdown(CRLF_FENCE, { streaming: true })).toBe(CRLF_FENCE_LF);
+  expect(codeTexts(CRLF_FENCE, false)).toEqual([CODE]);
+  expect(codeTexts(CRLF_FENCE, true)).toEqual([CODE]);
+  for (const fixture of [CRLF_FENCE, "```ts\r\nconst a = 1;\r\nconst b = 2;\r\n```"]) {
+    expect(chatMarkdown(fixture)).not.toContain("\r");
+    expect(codeTexts(fixture)).toEqual([CODE]);
+  }
+});
+
+test("a shorter fence inside a long outer fence keeps a block while streaming", () => {
+  // Committed text is never padded and its code is the inner fences exactly.
+  expect(chatMarkdown(LONG_OUTER)).toBe(LONG_OUTER);
+  expect(chatMarkdown(LONG_OUTER, { streaming: true })).toBe(LONG_OUTER);
+  expect(codeTexts(LONG_OUTER, false)).toEqual([LONG_OUTER_CODE]);
+  // The frame that ends on the inner fence: TextView's repair would drop the
+  // document; the synthetic newline keeps the outer block and the caret.
+  expect(chatMarkdown("````md\n```", { streaming: true })).toBe("````md\n```\n");
+  expect(chatMarkdown("````md\n```", {})).toBe("````md\n```");
+  const frame = parse("````md\n```");
+  expect(frame.blocks.length).toBeGreaterThan(0);
+  expect(codeBlocks(frame.blocks)[0]?.code).toBe("```");
+  // Every prefix keeps a code block once it appears, without injected bytes.
+  let sawCode = false;
+  for (let i = 1; i <= LONG_OUTER.length; i += 1) {
+    const found = codeBlocks(parse(LONG_OUTER.slice(0, i)).blocks);
+    if (found.length > 0) sawCode = true;
+    if (sawCode) expect(found.length).toBeGreaterThan(0);
+    for (const block of found) {
+      for (const line of block.code.split("\n")) expect(line.endsWith("  ")).toBe(false);
+    }
+  }
+  expect(sawCode).toBe(true);
+});
+
 test("streaming edge frames in containers keep a block instead of an empty document", () => {
   expect(chatMarkdown("```ts", { streaming: true })).toBe("```ts\n");
   expect(chatMarkdown("- ", { streaming: true })).toBe("- \n");
@@ -188,9 +277,10 @@ test("a streamed fence never regresses from code to plain text", () => {
   }
 });
 
-test("container fences never regress and never receive injected spaces", () => {
+test("container prefixes keep the parser's complete code, byte for byte", () => {
   for (const fixture of [
     LIST_FENCE,
+    STAR_FENCE,
     QUOTE_FENCE,
     NESTED_QUOTE_FENCE,
     QUOTE_LIST_FENCE,
@@ -199,18 +289,33 @@ test("container fences never regress and never receive injected spaces", () => {
     LIST_INDENTED,
   ]) {
     let sawCode = false;
+    let sawRaw = false;
     for (let i = 1; i <= fixture.length; i += 1) {
-      const blocks = parse(fixture.slice(0, i)).blocks;
-      const found = codeBlocks(blocks);
-      if (found.length > 0) sawCode = true;
-      if (sawCode) expect(found.length).toBeGreaterThan(0);
-      for (const block of found) {
-        for (const line of block.code.split("\n")) {
-          // A chat hard break inside code would end the line with two spaces.
-          expect(line.endsWith("  ")).toBe(false);
+      const prefix = fixture.slice(0, i);
+      const raw = rawCodeTexts(prefix, true);
+      const found = codeBlocks(parse(prefix).blocks).map((block) => block.code);
+      // Whenever the raw prefix already parses a code block, the normalized
+      // one must produce exactly the same complete code values.
+      if (raw.length > 0) {
+        sawRaw = true;
+        expect(found).toEqual(raw);
+      }
+      if (found.length > 0) {
+        sawCode = true;
+        for (const code of found) {
+          // No injected byte: the streamed code is an exact prefix of the
+          // fixture's final code.
+          expect(CODE.startsWith(code)).toBe(true);
+          for (const line of code.split("\n")) {
+            // A chat hard break inside code would end the line with two spaces.
+            expect(line.endsWith("  ")).toBe(false);
+          }
         }
       }
+      if (sawCode) expect(found.length).toBeGreaterThan(0);
     }
+    expect(sawCode).toBe(true);
+    expect(sawRaw).toBe(true);
   }
 });
 

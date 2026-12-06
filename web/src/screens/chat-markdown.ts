@@ -9,24 +9,46 @@
 //      the top level, inside a blockquote (`> ``` `), inside a list item
 //      (`1. step` + an indented fence) or inside both (`> - ``` `), and a
 //      CommonMark indented code block (four spaces after its container) is
-//      code too. Normalizing any of those lines would add trailing double
-//      spaces to the code the model is still writing, and the code block's
-//      copy action would copy those bytes. The line scanner below mirrors the
-//      containers `TextView` parses, so every code line reaches the renderer
-//      byte-exact;
+//      code too. An HTML `<pre>` block is code as well: `TextView` parses it
+//      into a `codeBlock`, so its lines are the code the copy action copies.
+//      Normalizing any of those lines would add trailing double spaces to the
+//      code the model is still writing, and the code block's copy action
+//      would copy those bytes. The line scanner below mirrors the containers
+//      `TextView` parses, so every code line reaches the renderer byte-exact;
 //   2. a reply can end at an opening fence line, a bare list marker or a bare
 //      quote marker. `TextView`'s streaming parser hides that incomplete block
 //      and would return an empty document for a frame; a synthetic newline
-//      keeps an empty block (and the caret) in place until the next token.
+//      keeps an empty block (and the caret) in place until the next token. A
+//      longer fence (four or more characters) can hold a shorter fence as
+//      code; when a frame ends on that inner fence, `TextView`'s repair holds
+//      it back and the whole reply would disappear, so the same synthetic
+//      newline keeps the outer code block and the caret on screen.
 //
 // Everything is a pure function of the current text: the streaming and the
 // committed renders run the same normalization, and a later frame recomputes
 // it from the raw text (so a table discovered mid-stream also loses the
 // provisional hard break that preceded its header).
 
+/** Normalize the line endings the renderer itself normalizes: `TextView`
+ * reads `\r\n` and a lone `\r` as `\n` before parsing, so the scanner and the
+ * document see the same lines. This does not change code semantics (a line
+ * ending is a line ending; the copied code is `TextView`'s own) and it keeps
+ * a trailing `\r` from making a closing fence unrecognizable. */
+function normalizeNewlines(text: string): string {
+  return text.includes("\r") ? text.replace(/\r\n?/g, "\n") : text;
+}
+
 /** A GFM table's delimiter row (`|---|:--:|`, `--- | ---`): dashes with
  * optional colons, cells split by pipes. */
 const TABLE_DELIMITER = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/;
+
+/** An HTML `<pre>` block's opening tag at the start of a line, as CommonMark
+ * reads one: up to three spaces of indent, the tag name (case-insensitive),
+ * then whitespace, `>` or the end of the line. */
+const PRE_OPEN = /^[ \t]{0,3}<pre(?:[\s>]|$)/i;
+
+/** The `</pre>` that ends an HTML `<pre>` block, on any line of it. */
+const PRE_CLOSE = /<\/pre[\s>]/i;
 
 /**
  * The offsets of the newlines that must stay plain because of a GFM table:
@@ -194,6 +216,16 @@ function closesFence(rest: string, fence: { char: string; length: number }): boo
   return match !== null && match[1]![0] === fence.char && match[1]!.length >= fence.length;
 }
 
+/** Whether `rest` is a run of the open fence's character, shorter than its
+ * opening run: inside a longer fence it is code (a nested fence), while a
+ * narrower run could also be the opening run's own closer still being typed. */
+function shortFenceLine(rest: string, fence: { char: string; length: number }): boolean {
+  const lead = indentAt(rest, 0);
+  if (lead.columns > 3) return false;
+  const match = /^(`+|~+)[ \t]*$/.exec(rest.slice(lead.chars));
+  return match !== null && match[1]![0] === fence.char && match[1]!.length < fence.length;
+}
+
 const HEADING = /^[ \t]{0,3}#{1,6}(?:[ \t]|$)/;
 const RULE = /^[ \t]{0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$/;
 const SETEXT = /^[ \t]{0,3}(?:=+|-+)[ \t]*$/;
@@ -205,6 +237,9 @@ interface Scan {
   opensFenceAtEnd: boolean;
   /** The final line is a bare container marker (`> `, `- `, `1. `, `> - `). */
   bareMarkerAtEnd: boolean;
+  /** The final line is a shorter fence inside an open longer fence: code
+   * content `TextView`'s repair would hold back (and drop the document for). */
+  shortFenceAtEnd: boolean;
 }
 
 /**
@@ -216,8 +251,8 @@ interface Scan {
 function scanLines(text: string): Scan {
   const lines = text.split("\n");
   const code = new Array<boolean>(lines.length).fill(false);
-  const result: Scan = { code, opensFenceAtEnd: false, bareMarkerAtEnd: false };
-  type Leaf = "start" | "paragraph" | "blank" | "other" | "fence" | "indented";
+  const result: Scan = { code, opensFenceAtEnd: false, bareMarkerAtEnd: false, shortFenceAtEnd: false };
+  type Leaf = "start" | "paragraph" | "blank" | "other" | "fence" | "indented" | "pre";
   let leaf: Leaf = "start";
   let containers: Container[] = [];
   // Held in one object because the leaf parser assigns them from inside a
@@ -225,7 +260,8 @@ function scanLines(text: string): Scan {
   const open: {
     fence: { char: string; length: number; stack: Container[] } | null;
     indented: { stack: Container[] } | null;
-  } = { fence: null, indented: null };
+    pre: { stack: Container[] } | null;
+  } = { fence: null, indented: null, pre: null };
 
   /**
    * Consume the containers and the leaf syntax of a line whose outer
@@ -271,6 +307,17 @@ function scanLines(text: string): Scan {
         leaf = "paragraph";
         return false;
       }
+      if (PRE_OPEN.test(rest)) {
+        // An HTML `<pre>` block is code to `TextView` (its text is the copy
+        // action's bytes). It runs to the line with `</pre>` or to the end of
+        // the reply, across blank lines; every line is code.
+        code[index] = true;
+        leaf = "pre";
+        if (!PRE_CLOSE.test(rest)) {
+          open.pre = { stack: containers.slice() };
+        }
+        return false;
+      }
       const nextFence = fenceAt(rest);
       if (nextFence !== undefined) {
         code[index] = true;
@@ -310,6 +357,37 @@ function scanLines(text: string): Scan {
         leaf = "other";
       } else {
         code[index] = true;
+        // A longer fence can hold a shorter one as code. When the frame ends
+        // on that shorter run, `TextView`'s repair takes it for a closing
+        // fence still being typed and drops it; with no earlier block the
+        // whole document disappears. Mark it so streaming can pad it once.
+        if (
+          index === lines.length - 1 &&
+          open.fence.length > 3 &&
+          shortFenceLine(line.slice(match.pos), open.fence)
+        ) {
+          result.shortFenceAtEnd = true;
+        }
+      }
+      continue;
+    }
+    if (open.pre !== null) {
+      const match = matchContainers(line, open.pre.stack);
+      if (!match.ok) {
+        // The container (and with it the HTML block) ended: the rest of this
+        // line is parsed again at the outer level.
+        open.pre = null;
+        containers = match.matched;
+        leaf = "other";
+        const bare = parseAt(line, match.pos, index);
+        if (bare && index === lines.length - 1) result.bareMarkerAtEnd = true;
+        continue;
+      }
+      code[index] = true;
+      if (PRE_CLOSE.test(line.slice(match.pos))) {
+        open.pre = null;
+        containers = match.matched;
+        leaf = "other";
       }
       continue;
     }
@@ -362,18 +440,24 @@ export function splitFences(text: string): Segment[] {
 
 /**
  * Normalize a chat message for `TextView`:
+ * - line endings are `\n` (what `TextView` parses; `\r\n` and `\r` are the
+ *   same line breaks, so code keeps its meaning and its bytes);
  * - single newlines read as line breaks (chat, not CommonMark prose);
  * - complete tables and list items keep their own newlines;
- * - code — fenced (closed or still open) or indented, at the top level or in
- *   blockquotes/list items — is never rewritten;
+ * - code — fenced (closed or still open), indented, or an HTML `<pre>` block,
+ *   at the top level or in blockquotes/list items — is never rewritten;
  * - while streaming, an incomplete block (an opening fence line, a bare list
- *   or quote marker) is padded just enough to keep a visible block and caret.
+ *   or quote marker, a shorter fence inside a longer one) is padded just
+ *   enough to keep a visible block and caret.
  */
 export function chatMarkdown(text: string, options: { streaming?: boolean } = {}): string {
-  const scan = scanLines(text);
-  const normalized = splitFences(text)
+  const source = normalizeNewlines(text);
+  const scan = scanLines(source);
+  const normalized = splitFences(source)
     .map((segment) => (segment.code ? segment.text : hardBreaks(segment.text)))
     .join("");
-  if (!options.streaming || !text) return normalized;
-  return scan.opensFenceAtEnd || scan.bareMarkerAtEnd ? `${normalized}\n` : normalized;
+  if (!options.streaming || !source) return normalized;
+  return scan.opensFenceAtEnd || scan.bareMarkerAtEnd || scan.shortFenceAtEnd
+    ? `${normalized}\n`
+    : normalized;
 }
