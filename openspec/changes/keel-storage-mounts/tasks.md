@@ -117,15 +117,16 @@
 
 ## 7. CLI 与 API
 
-- [ ] 7.1 `keel storage engines|mounts|status|test|bind|bindings|reset-core`；`--project/
-  --config`；JSON；退出码；临时 SQLite 集成测试。
-- [ ] 7.2 `/v1/storage/engines|mounts|mounts/{name}|probe|bindings|events`；super-admin；
-  `storage.manage` 由 super-admin 派生；审计；SSE。
-- [ ] 7.3 脱敏测试：响应不含 DSN/密码；只含 `dsn_env` 名、SQLite 路径、PG host/database
-  投影；错误文本不泄露 secret。
-- [ ] 7.4 binding revision 冲突、core 写入拒绝、restart_required、rebind 不复制数据、
-  SSE 事件测试。
-- [ ] 7.5 `/v1/capabilities` storage 能力位；`/v1/ready` 聚合 core + enabled/bound namespaces。
+- [x] 7.1 `keel storage engines|mounts|status|test|bind|bindings`；`--project/--config`；JSON；
+  退出码；临时 SQLite 集成测试。`reset-core` 推后（见 7.6）。
+- [x] 7.2 `/v1/storage/engines|mounts|mounts/{name}|probe|bindings`；super-admin；审计。
+  `events`（SSE）归 8.4。
+- [x] 7.3 脱敏测试：响应不含 DSN/密码；只含 `dsn_env` 名、SQLite 路径、PG schema 投影；
+  错误文本不泄露 secret。
+- [x] 7.4 binding revision 冲突、core 写入拒绝、restart_required；SSE 事件测试归 8.4。
+- [x] 7.5 `/v1/capabilities` storage 能力位（未接线时 false）；`/v1/ready` 聚合归 10.3。
+- [ ] 7.6 `keel storage reset-core`：备份 control/tenants/board/superagent、重建 anchor 与
+  身份矩阵。本轮未做：需要与 anchor 重写和备份校验同切片设计，单列一项。
 
 ## 8. Settings › Storage UI
 

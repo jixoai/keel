@@ -2375,6 +2375,12 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 		Partials:      partials,
 		Plugins:       plugins,
 		PluginManager: manager,
+		// The mount/binding topology (change keel-storage-mounts). The seam is
+		// nil on the legacy single-store path (no mounts declared), and then
+		// every /v1/storage route answers 503 and the capability flags are
+		// false. The running process keeps the namespaces it already opened;
+		// a committed rebind answers restartRequired.
+		Storage: newStorageSeam(opts.StorageManager),
 		// The approval refusal of a lifecycle write never reaches the manager, so
 		// the product API writes its audit row through the store directly; the
 		// bridge's tool calls execute over the same registry the model uses, and

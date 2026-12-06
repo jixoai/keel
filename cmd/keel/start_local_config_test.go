@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"runtime"
 	"testing"
 
 	"github.com/google/uuid"
@@ -32,7 +33,9 @@ func TestEnsureLocalConfigFileWritesMount(t *testing.T) {
 	if err != nil {
 		t.Fatalf("stat config: %v", err)
 	}
-	if info.Mode().Perm() != 0o600 {
+	// Windows does not model Unix permission bits: os.Chmod(0600) reports 0666.
+	// The mode is only meaningful on the Unix platforms.
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 		t.Fatalf("config mode = %o, want 600", info.Mode().Perm())
 	}
 

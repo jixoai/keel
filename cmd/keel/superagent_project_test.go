@@ -296,8 +296,11 @@ func TestSuperagentStorageConfigFromBinding(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewLayout: %v", err)
 	}
+	// The derived namespace file is compared through filepath so the assertion
+	// holds on Windows (filepath.Clean("/data/keel.db") is "\data\keel.db").
+	wantSuperagentFile := filepath.Join(filepath.Dir(filepath.Clean("/data/keel.db")), "keel.superagent.db")
 	sqlite := superagentStorageConfigForServe(superagentBinding{Mount: localMount, Layout: localLayout}, serveOptions{})
-	if sqlite.Backend != pluginstorage.KindSQLite || sqlite.SQLitePath != "/data/keel.superagent.db" {
+	if sqlite.Backend != pluginstorage.KindSQLite || sqlite.SQLitePath != wantSuperagentFile {
 		t.Fatalf("sqlite mapping = %+v", sqlite)
 	}
 	if sqlite.BusyTimeout != 2*time.Second {

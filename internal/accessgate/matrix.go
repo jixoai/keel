@@ -161,6 +161,17 @@ var rules = []Rule{
 	// super-admin principal; the handler enforces it (A4.2b deletes the route).
 	route(http.MethodPost, "/v1/admin/tenants", ModeOperator, ""),
 
+	// --- storage topology (change keel-storage-mounts) ----------------------
+	// The mount topology is deployment infrastructure, not a tenant surface:
+	// every route delegates to the handler's super-admin check, exactly like
+	// the operator surface above (a tenant key can never reach it).
+	route(http.MethodGet, "/v1/storage/engines", ModeOperator, ""),
+	route(http.MethodGet, "/v1/storage/mounts", ModeOperator, ""),
+	route(http.MethodGet, "/v1/storage/mounts/{name}", ModeOperator, ""),
+	route(http.MethodPost, "/v1/storage/mounts/{name}/probe", ModeOperator, ""),
+	route(http.MethodGet, "/v1/storage/bindings", ModeOperator, ""),
+	route(http.MethodPut, "/v1/storage/bindings", ModeOperator, ""),
+
 	// --- sessions ----------------------------------------------------------
 	route(http.MethodGet, "/v1/sessions", ModeHeldKey, access.KeySessionRead),
 	route(http.MethodPost, "/v1/sessions", ModeHeldKey, access.KeySessionWrite),

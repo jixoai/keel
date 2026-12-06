@@ -76,8 +76,11 @@ func TestBoardConfigFromBindingMapping(t *testing.T) {
 		t.Fatalf("sqlite config carries postgres fields: dsn=%t schema=%q", sqlite.Options.DSN != "", sqlite.Options.Schema)
 	}
 	// The namespace path is the mount's derived board file, not a module key.
-	if sqlite.Options.SQLitePath != "/tmp/project/board.board.db" {
-		t.Fatalf("sqlite path = %q, want the mount's derived board file", sqlite.Options.SQLitePath)
+	// Build the expectation with filepath so the assertion holds on Windows
+	// (filepath.Clean turns "/tmp/project/board.db" into "\tmp\project\board.db").
+	wantBoardFile := filepath.Join(filepath.Dir(filepath.Clean("/tmp/project/board.db")), "board.board.db")
+	if sqlite.Options.SQLitePath != wantBoardFile {
+		t.Fatalf("sqlite path = %q, want the mount's derived board file %q", sqlite.Options.SQLitePath, wantBoardFile)
 	}
 	if sqlite.Options.ChannelScanInterval != 30*time.Second {
 		t.Fatalf("channel scan = %v", sqlite.Options.ChannelScanInterval)
@@ -297,8 +300,9 @@ func TestBoardConfigFromProjectIgnoresEnvironment(t *testing.T) {
 	if err != nil {
 		t.Fatalf("config: %v", err)
 	}
+	wantEnvBoardFile := filepath.Join(filepath.Dir(filepath.Clean("/project/board.db")), "board.board.db")
 	if cfg.Options.Backend != boardintegration.BackendSQLite ||
-		cfg.Options.SQLitePath != "/project/board.board.db" ||
+		cfg.Options.SQLitePath != wantEnvBoardFile ||
 		cfg.Options.Schema != "" || cfg.Options.DSN != "" {
 		t.Fatalf("environment leaked into the project mapping: %+v", cfg.Options)
 	}
