@@ -59,20 +59,21 @@ dsn_env = "KEEL_DSN"
 	if err := os.WriteFile(filepath.Join(projectDir, "keel.toml"), []byte(document), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	projectArgs := []string{"--project", projectDir}
+	// Flags follow the subcommand: "keel admin <group> <verb> [flags]". Putting
+	// --project before the group makes runAdminCmd read it as the command name.
 	var stdout, stderr strings.Builder
-	if code := runAdminCmd(append(projectArgs, "tenant", "create", "--name", "cli-usage"), &stdout, &stderr); code != 0 {
+	if code := runAdminCmd([]string{"tenant", "create", "--project", projectDir, "--name", "cli-usage"}, &stdout, &stderr); code != 0 {
 		t.Fatalf("create: %d %s", code, stderr.String())
 	}
 	tenantID := strings.TrimSpace(strings.SplitN(stdout.String(), "\n", 2)[0][len("tenant:  "):])
 
 	stdout.Reset()
 	stderr.Reset()
-	if code := runAdminCmd(append(projectArgs, "quota", "set", "--tenant", tenantID, "--streams", "7", "--storage-bytes", "1024"), &stdout, &stderr); code != 0 {
+	if code := runAdminCmd([]string{"quota", "set", "--project", projectDir, "--tenant", tenantID, "--streams", "7", "--storage-bytes", "1024"}, &stdout, &stderr); code != 0 {
 		t.Fatalf("quota set: %d %s", code, stderr.String())
 	}
 	stdout.Reset()
-	if code := runAdminCmd(append(projectArgs, "quota", "show", "--tenant", tenantID), &stdout, &stderr); code != 0 {
+	if code := runAdminCmd([]string{"quota", "show", "--project", projectDir, "--tenant", tenantID}, &stdout, &stderr); code != 0 {
 		t.Fatalf("quota show: %d %s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "streams:    7") {
@@ -80,7 +81,7 @@ dsn_env = "KEEL_DSN"
 	}
 
 	stdout.Reset()
-	if code := runAdminCmd(append(projectArgs, "usage", "show", "--tenant", tenantID), &stdout, &stderr); code != 0 {
+	if code := runAdminCmd([]string{"usage", "show", "--project", projectDir, "--tenant", tenantID}, &stdout, &stderr); code != 0 {
 		t.Fatalf("usage show: %d %s", code, stderr.String())
 	}
 	usageOut := stdout.String()
