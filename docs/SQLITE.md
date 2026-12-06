@@ -1,39 +1,44 @@
-# SQLite lite profile
+# SQLite storage engine (default)
 
-Status: build-tagged lite product graph (`-tags sqlite`, plus
-`keel_board_sqlite` for the board adapter). `keel serve --project` assembles the
-core session/event log, identity, placement, board and superagent from the
-layered project document with SQLite storage; no PostgreSQL DSN or process is
-required. The default binary remains PostgreSQL-only and does not link the
-SQLite driver.
+Status: SQLite is the default core engine in the single `keel` release.
+`keel serve --project` assembles the core session/event log, identity, placement,
+board and superagent from the layered project document with a SQLite mount; no
+PostgreSQL DSN or process is required. PostgreSQL is an optional **external**
+`[[storage.mounts]] engine = "postgres"` mount, never embedded or downloaded.
+See `docs/STORAGE-MOUNTS.md` for the engine → mount → binding model, namespaces
+and migration matrix.
 
-Release distribution is the `keel-lite-<version>-<os>-<arch>` archive (see
-`site/docs/harness/release.md`); v0.7.1 predates the three-variant matrix and
-shipped `keel-lite` inside the combined archive. `keel-lite` is the same CLI
-built with `-tags 'sqlite keel_board_sqlite keel_lite'`; it embeds the web client
-and board adapters, intentionally embeds no PostgreSQL runtime, and never
-downloads the `keel-pg-*` runtime asset. `keel-lite serve --project` serves one
-SQLite project; `keel-lite daemon` supervises isolated projects with the same
-daemon-owned listener handoff as the full build (Unix descriptor passing,
-Windows bounded rebind).
+The release binary is one `keel` per platform (see
+`site/docs/harness/release.md`). It embeds the web client, the platform native
+client where supported, and the SQLite store; the board adapter is linked with
+the same build. Current release builds pass `-tags "sqlite keel_board_sqlite"`
+because those tags still select the engines; release 4.1 is expected to make
+SQLite unconditional and drop them. There is no `keel-lite` variant and no
+`keel-pg-*` runtime asset. `keel start` creates the local SQLite mount under
+`$KEEL_HOME/data/keel.db`; `keel serve --project` serves one project and
+`keel daemon` supervises isolated projects with the same daemon-owned listener
+handoff (Unix descriptor passing, Windows bounded rebind).
 
-Per-module selection comes from `keel.toml`: `[modules] identity/placement`,
-`[modules.board]` (own SQLite file or PostgreSQL schema) and
-`[modules.superagent]` (own SQLite file beside the core control DB, or a
-PostgreSQL schema). A disabled module opens no storage; an enabled module whose
-namespace or adapter is unavailable fails that project's startup with a typed
-error. PostgreSQL keeps the same graph with `kernel.NewPG`, the placement
-`PGStore` and the superagent PostgreSQL namespace.
+Per-module storage comes from the same mount document: core is
+`storage.core_mount`; `board` and `superagent` are namespaces that default to the
+core mount and may be bound to another declared mount
+(`keel storage bind board <mount>` / `keel storage bind superagent <mount>`;
+the binding CLI lands with 6b). `[storage.mounts.namespaces]` overrides a
+namespace location when adopting an old SQLite file or PostgreSQL schema. A
+disabled module opens no storage; an enabled module whose namespace is
+unavailable fails that project's startup with a typed error. PostgreSQL keeps
+the same graph with `kernel.NewPG`, the placement `PGStore` and the PostgreSQL
+namespace provider.
 
 The handoff registry, notifications, approvals, durable bash jobs, submissions
 and session binding are dialect-neutral (they take `Store.ControlDB()` or the
 tenant-file boundary). The kernel log store takes `kernel.NewSQLite(*store.Store)`
-on SQLite. PostgreSQL-only product seams left unset on SQLite: transcript
-search/export, command execution, subagent-link projection, external-session
-projection and the trigger catch-up cursor. Their routes or capability bits
-report the truth (`commands.execute=false`, `triggers.catchup=false`, or a 501
-through the central `store.ErrUnsupported` mapping);
-no PostgreSQL SQL is sent to the control file. The plugin inventory/audit, stored
+on SQLite. The desktop product seams that once returned 501 are implemented on
+the tenant file in the parity slice: transcript search/export, command
+invocation/execution, subagent-link and external-session projections, the
+trigger catch-up cursor, supervisor event-JSON counters and checkpoint pruning.
+Their capability bits and the decision table below record the truth; no
+PostgreSQL SQL is sent to the control file. The plugin inventory/audit, stored
 model settings, encrypted tenant secrets, MCP OAuth credentials/pending steps and
 MCP app contexts are tenant tables on both backends (control schema v4 for the
 plugin inventory/audit; tenant schema v13 for the rest) and are mounted on
@@ -72,7 +77,7 @@ adapter pragma test.
 
 Readiness (`Store.CheckReady`) probes only the control DB and its schema version. It
 does not open tenant files or wait for MCP/skill/plugin discovery or sidecars. This is
-intentional for the lite project: every enabled module namespace is opened and
+intentional for the SQLite default: every enabled module namespace is opened and
 validated during startup before the listener binds, so a project whose board or
 superagent namespace cannot open never reaches readiness (startup fails typed). The
 readiness probe therefore stays a cheap control-schema check and does not re-open
@@ -227,7 +232,7 @@ SQLite has one writer per file; without write-side checkpoints a long-lived tena
 can let its WAL grow with no governance. The adapter runs a governor after each write
 slot is released (`store.Config.SQLiteWALLimit` → `sqliteadapter.Config.WALLimit`):
 
-- `storage.wal_limit` (default `64MiB`) bounds the WAL **while readers allow
+- `wal_limit` (default `64MiB`) bounds the WAL **while readers allow
   checkpointing**. `0` disables the size-triggered checkpoint; close still truncates.
   Accepted values: plain bytes, `KiB`, `MiB`, `GiB` (binary) and `KB`, `MB`, `GB`
   (decimal).
@@ -255,7 +260,7 @@ slot is released (`store.Config.SQLiteWALLimit` → `sqliteadapter.Config.WALLim
 
 The adapter detects SQLite's I/O error family (`SQLITE_IOERR`, primary result code 10,
 including extended codes) on WAL/main-database write or sync. With
-`storage.sqlite_fail_closed_on_sync_error = true` (default), the affected `*DB` latches:
+`fail_closed_on_sync_error = true` (default on a SQLite mount), the affected `*DB` latches:
 every later Query/QueryRow/Exec/Begin/Ping returns a typed error satisfying both
 `errors.Is(err, sqliteadapter.ErrSyncFailed)` and `errors.Is(err, storage.ErrTransient)`.
 
@@ -298,20 +303,28 @@ Stop the writer (the `keel` process) before a filesystem-level backup, or use SQ
 online backup on each file:
 
 ```sh
-# Per file, while the process is stopped or the file is not being written:
-sqlite3 control.db "PRAGMA wal_checkpoint(TRUNCATE);"
-sqlite3 control.db ".backup 'backup/control.db'"
-for f in control.db.tenants/*.db; do
+# Per file, while the process is stopped or the file is not being written.
+# Default local layout: $KEEL_HOME/data/keel.db, keel.db.tenants/, keel.board.db,
+# keel.superagent.db; a mount may override the paths.
+sqlite3 keel.db "PRAGMA wal_checkpoint(TRUNCATE);"
+sqlite3 keel.db ".backup 'backup/keel.db'"
+for f in keel.db.tenants/*.db; do
   sqlite3 "$f" "PRAGMA wal_checkpoint(TRUNCATE);"
   sqlite3 "$f" ".backup 'backup/tenants/$(basename "$f")'"
+done
+for f in keel.board.db keel.superagent.db; do
+  [ -f "$f" ] || continue
+  sqlite3 "$f" "PRAGMA wal_checkpoint(TRUNCATE);"
+  sqlite3 "$f" ".backup 'backup/$(basename "$f")'"
 done
 ```
 
 Do not copy only the main `.db` file while WAL files may contain committed frames; copy
-the control DB and all tenant files as a set. A tenant file is refused if its catalog row
+the control DB and all tenant/module files as a set. A tenant file is refused if its catalog row
 says `initialized=1` but the file is missing, empty, or its `tenant_meta` does not match
 the requested tenant. Restoring only some tenant files leaves those tenants failing
-closed rather than serving an empty ledger.
+closed rather than serving an empty ledger. Move `storage-identity.json` together with
+the core files; a database moved without its anchor is refused by the identity check.
 
 ## Migrations
 
@@ -339,14 +352,17 @@ migration if another change claims the same version.
 
 ## CI
 
-- Build the lite code with `-tags sqlite`: `go test -tags sqlite ./internal/store/... ./internal/kernel`,
+- SQLite unit/kernel suites run with `-tags sqlite`:
+  `go test -tags sqlite ./internal/store/... ./internal/kernel`,
   `go build -tags sqlite ./...`.
-- The default PostgreSQL artifact does not link modernc.org/sqlite; this keeps the
-  existing 4 MiB binary-size gate green. The lite artifact is built with
-  `-tags 'sqlite keel_board_sqlite'` (see the release workflow).
-- `cmd/runtime` remains PostgreSQL-only. `keel serve --project` serves the lite
-  graph on SQLite, and `keel admin ... --project <dir>` opens the same project's
-  SQLite control/tenant files (bootstrap, reset, tenant and quota commands).
+- Release builds pass `-tags "sqlite keel_board_sqlite"` and ship the single
+  `keel` archive; there is no PostgreSQL-only release artifact to keep under a
+  separate size gate. `scripts/binary-size.sh` gates growth of `cmd/keel` and
+  `cmd/runtime` per dependency change.
+- `cmd/runtime` remains PostgreSQL-only. `keel serve --project` serves the
+  SQLite-mounted product graph, and `keel admin ... --project <dir>` opens the
+  same project's SQLite control/tenant files (bootstrap, reset, tenant and quota
+  commands).
 
 ## Runs, queue and leases
 
@@ -372,16 +388,16 @@ initialized tenant files: each file is read on its own and a claim is still one
 single-file transaction; no transaction spans files. Global claim fairness merges each
 file's oldest candidate by `(updated_at, tenant_id, session_id)`; the supervisor list
 merges per-file pages and sorts/truncates, preserving the global top-N and keyset order.
-Cost is one file read per initialized tenant per call (a lite-profile limit). A missing
+Cost is one file read per initialized tenant per call (a SQLite multi-file limit). A missing
 initialized tenant file fails the scan rather than being treated as an empty queue.
 
 The kernel's fenced session-lease authority has an SQLite implementation
-(`kernel.NewSQLite`); the supervisor's event-JSON counters are still PostgreSQL-only and
-return `ErrUnsupported`. The control-database placement store (`PGStore`) remains
-PostgreSQL SQL, but placement itself is no longer PostgreSQL-only: the lite backend has
-its own store over the tenant files (see "Placement" below). The remaining supervisor reads stay
-PostgreSQL-only and return `ErrUnsupported` on SQLite; `keel serve` gates those
-product seams and reports the affected capabilities false.
+(`kernel.NewSQLite`); the supervisor event-JSON counters are implemented over
+`json_extract` on the tenant event ledger. The control-database placement store
+(`PGStore`) remains PostgreSQL SQL, but placement itself is no longer
+PostgreSQL-only: the SQLite backend has its own store over the tenant files (see
+"Placement" below). `keel serve` wires both implementations and reports the
+capability truthfully.
 
 ## Placement
 
@@ -734,12 +750,12 @@ external mark) under the writer lock. Each attempt tries only its globally
 oldest candidate; a candidate that lost its race makes the next attempt re-scan
 (bounded, like PGStore's `claimScanAttempts`) instead of trying a staler entry
 from an obsolete snapshot. The cost is one read per initialized tenant per
-claim, the documented lite-profile limit.
+claim, the documented SQLite multi-file limit.
 
-Unsupported, typed `storage.ErrUnsupported`: checkpoint and checkpoint-request
-pruning, every compaction-task method, and placement admission/promotion (the
-placement package owns groups, slots and promotion; the kernel wake only honors
-an existing `group_id`). This is a kernel-seam boundary, not a lite-serve claim:
+Unsupported, typed `storage.ErrUnsupported`: the engine facts SQLite does not
+have (operator-scoped/RLS-bypass transactions, `LISTEN/NOTIFY`, cross-process
+leases) plus any method not listed in the capability matrix. This is a
+kernel-seam boundary, not a SQLite-serve claim:
 `keel serve --project` supports SQLite, and `keel admin --project` reuses the
 same storage selection for operator commands; `cmd/runtime` remains
 PostgreSQL-only.
@@ -892,7 +908,7 @@ in-process bus) is the only remaining typed refusal.
 | checkpoint pruning | `implemented` | the tenant-file DELETE reproduces the PostgreSQL retention policy (count bound, TTL bound, newest anchor kept); events are never deleted | 2026-12-06 |
 | in-transaction blob references (AddRefTx) | `implemented` | AddRefTx runs in a SAVEPOINT on the caller's tenant transaction; a rejected reference rolls back to the savepoint and leaves the outer transaction healthy, exactly like the PostgreSQL form | 2026-12-06 |
 | operator-scoped (RLS bypass) transactions | `not-applicable` | SQLite has no RLS; the tenant file itself is the boundary, so there is no bypass escape hatch | 2026-12-06 |
-| LISTEN/NOTIFY | `not-applicable` | SQLite has no database-level pub/sub; the lite profile uses the in-process commit bus plus SSE resume | 2026-12-06 |
+| LISTEN/NOTIFY | `not-applicable` | SQLite has no database-level pub/sub; SQLite uses the in-process commit bus plus SSE resume | 2026-12-06 |
 | cross-process leases | `not-applicable` | the supported SQLite profile is one process; the in-process write coordinator plus SQLite's writer lock is the boundary | 2026-12-06 |
 | Store.ControlDB() (control-level handle) | `implemented` | the control file is opened at boot and its Exec/Begin writes queue on the control FIFO | 2026-12-06 |
 | Store.PoolForTest() (pgx pool, test-only) | `implemented` | it is a PostgreSQL test escape hatch and returns nil for SQLite | 2026-12-06 |
@@ -919,7 +935,8 @@ and the store's `sqlite_capability_matrix.go`). What remains is deliberate:
   Those methods return `ErrUnsupported`; none runs PostgreSQL SQL against
   SQLite.
 
-The lite product graph (`keel serve --project`, SQLite storage) is supported, and
+The SQLite product graph (`keel serve --project`, SQLite storage) is the default
+deployment, and
 `keel admin ... --project` opens the same SQLite files for
 bootstrap/reset/tenant/quota. `cmd/runtime` remains PostgreSQL-only: it calls
 `Store.RequirePostgres` after open and refuses SQLite with a typed
