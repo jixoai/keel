@@ -16,6 +16,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
+
 	"github.com/jixoai/keel/internal/storageengine"
 	"github.com/jixoai/keel/internal/storageregistry"
 )
@@ -40,12 +42,9 @@ func resetTestProject(t *testing.T) (Config, Deps, string, string) {
 		},
 		IdentityFile: filepath.Join(dir, ".keel", AnchorFileName),
 	}
-	deps := Deps{TenantID: uuidForTest(), Logger: testLogger(t)}
+	deps := Deps{TenantID: uuid.Nil, Logger: testLogger(t)}
 	return cfg, deps, corePath, teamPath
 }
-
-// uuidForTest is a fixed tenant id; the reset does not care which.
-func uuidForTest() (id [16]byte) { return }
 
 // TestResetCoreRewritesIdentityAndPreservesBindings walks the full SQLite
 // reset: a rebound matrix survives, the identity triple changes, the old data
