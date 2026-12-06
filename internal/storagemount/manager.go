@@ -383,6 +383,134 @@ func (m *Manager) RefreshBindings(ctx context.Context) (storageregistry.BindingS
 	return set, nil
 }
 
+// BindingFor resolves one scope to its bound mount, layout and PostgreSQL DSN.
+//
+// It reads the cached binding set (RefreshBindings updates it after a write
+// through another handle) and answers for core, board and superagent only: a
+// plugins query is a programming error, because plugin data follows the mount
+// of the module that owns it. A binding naming a mount the config does not
+// declare fails with ErrMountUnconfigured; the DSN is empty for a SQLite mount
+// and is the resolved secret for a PostgreSQL one, so a caller can hand it to
+// an adapter without ever reading the environment.
+func (m *Manager) BindingFor(scope string) (storageengine.MountSpec, Layout, string, error) {
+	if m == nil {
+		return storageengine.MountSpec{}, Layout{}, "", ErrClosed
+	}
+	switch scope {
+	case storageregistry.ScopeCore, storageregistry.ScopeBoard, storageregistry.ScopeSuperagent:
+	default:
+		return storageengine.MountSpec{}, Layout{}, "", fmt.Errorf("%w: %q is not a binding scope",
+			storageregistry.ErrInvalidScope, scope)
+	}
+	bindings := m.Bindings()
+	mountName := ""
+	for _, binding := range bindings.Bindings {
+		if binding.Scope == scope {
+			mountName = binding.Mount
+			break
+		}
+	}
+	if mountName == "" {
+		// A scope with no row means the registry was not seeded for it. Naming
+		// the scope is the useful part: the operator reruns the default seed.
+		return storageengine.MountSpec{}, Layout{}, "", fmt.Errorf(
+			"%w: no binding row for scope %q (the defaults seed core/board/superagent to the core mount)",
+			ErrMountUnconfigured, scope)
+	}
+	mount, ok := m.spec(mountName)
+	if !ok {
+		return storageengine.MountSpec{}, Layout{}, "", fmt.Errorf(
+			"%w: scope %q is bound to mount %q, which the config does not declare; rebind it or restore the mount",
+			ErrMountUnconfigured, scope, mountName)
+	}
+	layout, err := NewLayout(mount)
+	if err != nil {
+		return storageengine.MountSpec{}, Layout{}, "", fmt.Errorf(
+			"storagemount: scope %q mount %q: %w", scope, mountName, err)
+	}
+	dsn := ""
+	if mount.Engine == storageengine.KindPostgres {
+		dsn = strings.TrimSpace(m.cfg.DSNs[mountName])
+		if dsn == "" {
+			return storageengine.MountSpec{}, Layout{}, "", fmt.Errorf(
+				"%w: scope %q mount %q reads %s, which is not resolved",
+				ErrCoreDSNMissing, scope, mountName, mount.Postgres.DSNEnv)
+		}
+	}
+	return mount, layout, dsn, nil
+}
+
+// RequireEnabledBindings validates the bindings of the modules this process
+// actually opens enabled. Only the scopes in enabledScopes are checked, which is
+// the point: a disabled module's stale binding must not fail a boot it does not
+// affect.
+//
+//   - core is always required to resolve; without it nothing can serve.
+//   - an enabled board/superagent binding must name a declared mount and, when
+//     the mount is PostgreSQL, have a resolved DSN.
+//   - a scope not listed in enabledScopes is reported through the logger as a
+//     warning when its binding names an undeclared mount, and otherwise
+//     ignored.
+//
+// The returned error names the scope and the mount so an operator knows which
+// TOML line or binding to fix.
+func (m *Manager) RequireEnabledBindings(enabledScopes []string) error {
+	if m == nil {
+		return ErrClosed
+	}
+	enabled := make(map[string]bool, len(enabledScopes))
+	for _, scope := range enabledScopes {
+		switch scope {
+		case storageregistry.ScopeCore, storageregistry.ScopeBoard, storageregistry.ScopeSuperagent:
+			enabled[scope] = true
+		default:
+			return fmt.Errorf("%w: %q is not a binding scope", storageregistry.ErrInvalidScope, scope)
+		}
+	}
+	// Core is never optional: the process cannot run without its own store.
+	if _, _, _, err := m.BindingFor(storageregistry.ScopeCore); err != nil {
+		return fmt.Errorf("storagemount: core binding: %w", err)
+	}
+	for _, scope := range []string{storageregistry.ScopeBoard, storageregistry.ScopeSuperagent} {
+		_, _, _, err := m.BindingFor(scope)
+		switch {
+		case err == nil:
+		case enabled[scope]:
+			// An enabled module that cannot resolve its namespace fails startup.
+			return fmt.Errorf("storagemount: %s binding: %w", scope, err)
+		case errors.Is(err, ErrMountUnconfigured):
+			// A disabled module's stale binding is drift, not a startup failure:
+			// say so once and keep serving.
+			if m.logger != nil {
+				m.logger.Warn("storage binding for a disabled module is stale; it is ignored until the module is enabled",
+					"scope", scope, "err", err)
+			}
+		default:
+			// A resolved mount with a broken DSN is not a disabled-module case:
+			// it is a configuration problem worth surfacing.
+			if m.logger != nil {
+				m.logger.Warn("storage binding for a disabled module is unusable",
+					"scope", scope, "err", err)
+			}
+		}
+	}
+	return nil
+}
+
+// EnabledBindingsScopes returns the scopes a caller must require given the
+// module flags. It exists so the serve graph and a test agree on the mapping
+// (core is always included; board/superagent only when their module is on).
+func EnabledBindingsScopes(boardEnabled, superagentEnabled bool) []string {
+	scopes := []string{storageregistry.ScopeCore}
+	if boardEnabled {
+		scopes = append(scopes, storageregistry.ScopeBoard)
+	}
+	if superagentEnabled {
+		scopes = append(scopes, storageregistry.ScopeSuperagent)
+	}
+	return scopes
+}
+
 // Layout returns the derived layout of a declared mount.
 func (m *Manager) Layout(name string) (Layout, bool) {
 	mount, ok := m.spec(name)

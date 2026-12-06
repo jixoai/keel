@@ -426,20 +426,49 @@ func mustDeploymentID(t *testing.T, manager *Manager) string {
 	return id
 }
 
-// captureHandler records log messages for assertions.
+// captureHandler records log records (message and attributes) for assertions.
 type captureHandler struct {
 	messages []string
+	entries  []captureEntry
+}
+
+// captureEntry is one captured record: its level, message and attribute values.
+type captureEntry struct {
+	level   slog.Level
+	message string
+	attrs   map[string]string
 }
 
 func (h *captureHandler) Enabled(context.Context, slog.Level) bool { return true }
 func (h *captureHandler) Handle(_ context.Context, record slog.Record) error {
 	h.messages = append(h.messages, record.Message)
+	entry := captureEntry{level: record.Level, message: record.Message, attrs: map[string]string{}}
+	record.Attrs(func(attr slog.Attr) bool {
+		entry.attrs[attr.Key] = attr.Value.String()
+		return true
+	})
+	h.entries = append(h.entries, entry)
 	return nil
 }
 func (h *captureHandler) WithAttrs([]slog.Attr) slog.Handler { return h }
 func (h *captureHandler) WithGroup(string) slog.Handler      { return h }
 
 func (h *captureHandler) captured() []string { return h.messages }
+
+// sawWarning reports whether a warning whose message contains fragment was
+// recorded.
+func (h *captureHandler) sawWarning(fragment string) bool {
+	for _, entry := range h.entries {
+		if entry.level == slog.LevelWarn && strings.Contains(entry.message, fragment) {
+			return true
+		}
+	}
+	return false
+}
+
+// newSlogLogger wraps a handler in a logger so a test can substitute it for the
+// manager's default.
+func newSlogLogger(handler slog.Handler) *slog.Logger { return slog.New(handler) }
 
 // TestManagerCoreDSNIsAccepted proves the "sqlite:<absolute path>" DSN the
 // manager builds is the form store.Open resolves: the core store reports the

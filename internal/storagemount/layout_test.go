@@ -139,6 +139,38 @@ func TestNewLayoutPostgresDefault(t *testing.T) {
 	}
 }
 
+// TestPostgresPublicSchemaIsTheDefault proves public is a legal core schema. It
+// is the documented default (design D3), so the reserved-schema list must not
+// include it: refusing public would fail every default PostgreSQL mount.
+func TestPostgresPublicSchemaIsTheDefault(t *testing.T) {
+	for _, schema := range []string{"", "public"} {
+		layout, err := NewLayout(postgresSpec("team-pg", schema))
+		if err != nil {
+			t.Fatalf("schema %q: NewLayout: %v", schema, err)
+		}
+		if layout.Core() != "public" {
+			t.Fatalf("schema %q: core = %q, want public", schema, layout.Core())
+		}
+		// Derived namespaces are not public, so no in-mount collision.
+		if layout.Board() != "public_board" || layout.Superagent() != "public_superagent" {
+			t.Fatalf("schema %q: derived = %q/%q", schema, layout.Board(), layout.Superagent())
+		}
+	}
+	// An explicit override to public collides with the core schema and is
+	// refused by the collision check (not the reserved list).
+	spec := postgresSpec("team-pg", "")
+	spec.Namespaces = map[string]string{storageengine.ScopeBoard: "public"}
+	if _, err := NewLayout(spec); !errors.Is(err, ErrCollision) {
+		t.Fatalf("board override public err = %v, want ErrCollision", err)
+	}
+	// Truly reserved schemas are still refused.
+	for _, schema := range []string{"pg_catalog", "information_schema", "pg_toast"} {
+		if _, err := NewLayout(postgresSpec("team-pg", schema)); !errors.Is(err, ErrUnsafeSchema) {
+			t.Fatalf("schema %q: err = %v, want ErrUnsafeSchema", schema, err)
+		}
+	}
+}
+
 func TestNewLayoutPostgresDerivesFromSchema(t *testing.T) {
 	layout, err := NewLayout(postgresSpec("team-pg", "keel_team"))
 	if err != nil {

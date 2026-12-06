@@ -225,6 +225,14 @@ func (l *Layout) derivePostgres(spec storageengine.MountSpec) error {
 			return fmt.Errorf("%w: mount %q %s schema %q is not a plain identifier",
 				ErrUnsafeSchema, spec.Name, scope, schema)
 		}
+		if len(schema) > postgresMaxIdentifier {
+			return fmt.Errorf("%w: mount %q %s schema %q exceeds %d bytes",
+				ErrUnsafeSchema, spec.Name, scope, schema, postgresMaxIdentifier)
+		}
+		if _, reserved := reservedSchemas[schema]; reserved {
+			return fmt.Errorf("%w: mount %q %s schema %q is a reserved PostgreSQL schema",
+				ErrUnsafeSchema, spec.Name, scope, schema)
+		}
 	}
 
 	l.coreSchema = core
@@ -316,6 +324,18 @@ func foldSchema(schema string) string { return strings.ToLower(schema) }
 // postgresMaxIdentifier is PostgreSQL's NAMEDATALEN - 1 (or - 3 for a
 // multibyte encoding): 63 bytes for an ASCII identifier.
 const postgresMaxIdentifier = 63
+
+// reservedSchemas are PostgreSQL's built-in schemas a mount namespace must not
+// claim: keel's tables in one of them would share a catalog namespace.
+//
+// public is deliberately NOT here. An empty PostgreSQL schema means public — it
+// is the documented default core schema (design D3) — so refusing public would
+// break every default PostgreSQL mount. An operator who explicitly overrides
+// board or superagent to public gets the in-mount collision check instead
+// (core is already public), which is the same refusal with a truer message.
+var reservedSchemas = map[string]struct{}{
+	"pg_catalog": {}, "information_schema": {}, "pg_toast": {},
+}
 
 // schemaPattern is the PostgreSQL schema grammar restated here so the layout
 // checks every derived and overridden schema, not only the core one the engine
