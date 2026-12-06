@@ -497,6 +497,15 @@ func TestStreamableHTTPTransport(t *testing.T) {
 
 	t.Run("decodes JSON responses split inside a BOM and a multi-byte character", func(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			// Connect opens the server-to-client GET stream right after
+			// notifications/initialized. This fixture answers POST only; the
+			// GET must say so with 405 ("no GET stream") instead of falling
+			// into readMessage on an empty body, which fails the test from the
+			// handler goroutine on a slow/serialized scheduler.
+			if r.Method == http.MethodGet {
+				w.WriteHeader(http.StatusMethodNotAllowed)
+				return
+			}
 			message := readMessage(t, r)
 			response := initializeResponse(message["id"])
 			response["result"].(map[string]any)["serverInfo"] = map[string]any{"name": "héllo", "version": "1.0.0"}
@@ -574,6 +583,15 @@ func TestStreamableHTTPTransport(t *testing.T) {
 			},
 		}
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			// Connect opens the server-to-client GET stream after the
+			// initialized notification, carrying "Bearer new". The method check
+			// comes before the token check on purpose: 405 tells the transport
+			// there is no GET stream, so the empty GET body never reaches
+			// readMessage and can never add a second unauthorized event.
+			if r.Method == http.MethodGet {
+				w.WriteHeader(http.StatusMethodNotAllowed)
+				return
+			}
 			if r.Header.Get("Authorization") != "Bearer new" {
 				w.Header().Set("www-authenticate", `Bearer error="insufficient_scope"`)
 				w.WriteHeader(http.StatusForbidden)
