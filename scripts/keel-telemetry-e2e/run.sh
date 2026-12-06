@@ -360,7 +360,7 @@ wait_http "http://127.0.0.1:$MODEL_PORT/health" "$MODEL_PID" "model" "$EVIDENCE/
 # ---- 5. real keel serve ----------------------------------------------------
 
 # Layered config: listener/auth/tenant/storage live in the generated project
-# layer; the DSN stays in the environment (storage.dsn_env = "KEEL_DSN").
+# layer; the DSN stays in the environment (the postgres mount's dsn_env = "KEEL_DSN").
 PROJECT="$WORK/serve-project"
 # shellcheck source=../lib/keel-project-config.sh
 source "$ROOT/scripts/lib/keel-project-config.sh"

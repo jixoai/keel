@@ -130,7 +130,10 @@ if STUB_TOML="$WORK/keel.toml" STUB_GLOBAL="$WORK/global.toml" \
     'addr = "127.0.0.1:13600"' \
     'auth = "local-only"' \
     'tenant = "11111111-2222-3333-4444-555555555555"' \
-    'backend = "postgres"' \
+    'core_mount = "local"' \
+    '[[storage.mounts]]' \
+    'name = "local"' \
+    'engine = "postgres"' \
     'dsn_env = "KEEL_SERVE_COMPAT_DSN"' \
     'disable_rls = true' \
     "file = \"$WORK/assembly.toml\"" \
@@ -142,6 +145,12 @@ if STUB_TOML="$WORK/keel.toml" STUB_GLOBAL="$WORK/global.toml" \
       FAILURES=$((FAILURES + 1))
     fi
   done
+  if grep -E -q '^(backend|sqlite_control|sqlite_tenants|profile) *=' "$WORK/keel.toml"; then
+    say "FAIL wrapper still wrote legacy storage keys"
+    FAILURES=$((FAILURES + 1))
+  else
+    say "ok   wrapper wrote no legacy storage keys"
+  fi
   if grep -F -q 'version = 1' "$WORK/global.toml"; then
     say "ok   wrapper wrote the empty global layer"
   else
