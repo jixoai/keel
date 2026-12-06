@@ -32,6 +32,15 @@ import (
 // updater reads the tag from that redirect and downloads assets directly.
 const DefaultManifestURL = "https://github.com/jixoai/keel/releases/latest"
 
+// productAssetStem is the only release asset: the single `keel` binary per
+// platform. keel-full/keel-lite are retired.
+const productAssetStem = "keel"
+
+// ErrLegacyVariant reports a pre-mount keel-full/keel-lite installation. Those
+// binaries cannot be updated into a single-keel install because the release no
+// longer publishes a matching asset; the operator must reinstall.
+var ErrLegacyVariant = errors.New("legacy keel variant installation")
+
 const (
 	// maxManifestBytes bounds a release document. Release notes can be large,
 	// but a manifest is not an archive.
@@ -119,10 +128,10 @@ type Options struct {
 	// GOOS and GOARCH select the release asset; empty use the runtime.
 	GOOS   string
 	GOARCH string
-	// AssetStem selects the release variant: "keel" (thin, also "keel" and
-	// "thin"), "keel-full" ("full"), or "keel-lite" ("lite"). Empty detects the
-	// running executable name (keel-full/keel-lite), then defaults to "keel".
-	// The same stem names the archive and the binary inside it.
+	// AssetStem is retained for API compatibility but the product ships one
+	// asset stem, "keel". The legacy "keel-full"/"keel-lite" values (or a
+	// running executable with one of those names) make Check fail with a
+	// reinstall instruction instead of silently replacing a variant binary.
 	AssetStem string
 	// Client is the HTTP client (tests inject one); nil uses a client without
 	// an overall timeout (contexts bound metadata requests; an asset download
@@ -148,12 +157,13 @@ type Updater struct {
 	settings    Settings
 	settingsErr error
 
-	manifestURL string
-	mirrorURL   string
-	goos        string
-	goarch      string
-	assetStem   string
-	client      *http.Client
+	manifestURL   string
+	mirrorURL     string
+	goos          string
+	goarch        string
+	assetStem     string
+	legacyVariant string
+	client        *http.Client
 }
 
 type releaseAsset struct {
@@ -195,7 +205,15 @@ func New(opts Options) *Updater {
 	if u.opts.Executable == nil {
 		u.opts.Executable = os.Executable
 	}
-	u.assetStem = u.resolveAssetStem()
+	// The product publishes one `keel` asset. A legacy variant installation is
+	// detected only to refuse it with a readable reinstall instruction; it is
+	// never mapped onto the new asset.
+	u.assetStem = productAssetStem
+	if legacy := legacyVariantOf(u.opts.AssetStem); legacy != "" {
+		u.legacyVariant = legacy
+	} else if exe, err := u.opts.Executable(); err == nil {
+		u.legacyVariant = legacyVariantOf(strings.TrimSuffix(filepath.Base(exe), filepath.Ext(exe)))
+	}
 	settings, err := LoadSettings(u.opts.Home)
 	if err != nil {
 		u.settingsErr = err
@@ -247,6 +265,9 @@ func (u *Updater) EffectiveMirrorURL() string { return u.mirrorURL }
 // Check discovers the latest release and reports whether this build can
 // install it. It performs no download.
 func (u *Updater) Check(ctx context.Context) (Result, error) {
+	if u.legacyVariant != "" {
+		return Result{}, fmt.Errorf("%w: %s is not a single-binary release; reinstall from the keel archive", ErrLegacyVariant, u.legacyVariant)
+	}
 	result := Result{Current: strings.TrimPrefix(strings.TrimSpace(u.opts.CurrentVersion), "v")}
 	if err := ValidateManifestURL(u.manifestURL); err != nil {
 		return result, err
@@ -405,13 +426,10 @@ func (u *Updater) binaryName() string {
 	return name
 }
 
-// normalizeAssetStem accepts the release stems and their variant words.
-func normalizeAssetStem(value string) string {
+// legacyVariantOf names a retired variant, if value is one. It never maps a
+// legacy value onto the new stem.
+func legacyVariantOf(value string) string {
 	switch strings.ToLower(strings.TrimSpace(value)) {
-	case "":
-		return ""
-	case "keel", "thin":
-		return "keel"
 	case "keel-full", "full":
 		return "keel-full"
 	case "keel-lite", "lite":
@@ -419,22 +437,6 @@ func normalizeAssetStem(value string) string {
 	default:
 		return ""
 	}
-}
-
-func (u *Updater) resolveAssetStem() string {
-	if explicit := normalizeAssetStem(u.opts.AssetStem); explicit != "" {
-		return explicit
-	}
-	if u.opts.Executable != nil {
-		if exe, err := u.opts.Executable(); err == nil {
-			base := strings.TrimSuffix(filepath.Base(exe), filepath.Ext(exe))
-			switch base {
-			case "keel-full", "keel-lite", "keel":
-				return base
-			}
-		}
-	}
-	return "keel"
 }
 
 func (u *Updater) assetSize(doc releaseDoc, name string) int64 {

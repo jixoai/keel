@@ -10,7 +10,7 @@ func TestRewriteDownloadURL(t *testing.T) {
 	t.Setenv("KEEL_UPDATE_MIRROR", "")
 	t.Setenv("KEEL_DOWNLOAD_MIRROR", "")
 	t.Setenv("KEEL_GH_PROXY", "")
-	canonical := "https://github.com/jixoai/keel/releases/download/v0.7.1/keel-pg-18.7.0-darwin-arm64.txz"
+	canonical := "https://github.com/jixoai/keel/releases/download/v0.7.1/keel-0.7.1-darwin-arm64.tar.gz"
 	if got := rewriteDownloadURL(canonical); got != canonical {
 		t.Fatalf("no mirror changed %q to %q", canonical, got)
 	}

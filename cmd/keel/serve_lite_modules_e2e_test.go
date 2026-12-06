@@ -51,7 +51,7 @@ func seedLiteModules(t *testing.T, project liteProject) {
 	ctx := context.Background()
 	st, err := store.Open(ctx, store.Config{
 		Backend:         store.BackendSQLite,
-		DSN:             "sqlite:" + project.opts.DSN,
+		DSN:             project.opts.DSN,
 		SQLiteTenantDir: project.opts.SQLiteTenantDir,
 	})
 	if err != nil {
@@ -230,7 +230,7 @@ func TestLiteServeFullGraphSQLite(t *testing.T) {
 	// The input's selection was projected onto the session's ownership columns.
 	st, err := store.Open(context.Background(), store.Config{
 		Backend:         store.BackendSQLite,
-		DSN:             "sqlite:" + project.opts.DSN,
+		DSN:             project.opts.DSN,
 		SQLiteTenantDir: project.opts.SQLiteTenantDir,
 	})
 	if err != nil {

@@ -31,6 +31,7 @@ func runInstallCmd(args []string, stdout, stderr io.Writer) int {
 	if *uninstall {
 		return uninstallApp(*dir, *purge, stdout, stderr)
 	}
+	warnLegacyInstall(stderr)
 	switch runtime.GOOS {
 	case "darwin":
 		return installMacApp(*dir, *noOpen, *force, stdout, stderr)
@@ -43,6 +44,44 @@ func runInstallCmd(args []string, stdout, stderr io.Writer) int {
 }
 
 const cliShimMarker = "# keel app shim"
+
+// warnLegacyInstall reports leftovers from the pre-mount release layout. The
+// single keel binary never reads them; the notice tells an operator what to
+// reinstall or remove. It never deletes data (a legacy PostgreSQL cluster may
+// still belong to another client).
+func warnLegacyInstall(stderr io.Writer) {
+	for _, notice := range legacyInstallNotices(executableDir(), keelHome()) {
+		fmt.Fprintf(stderr, "keel install: %s\n", notice)
+	}
+}
+
+// legacyInstallNotices lists the old variant binaries beside this executable
+// and the old local PostgreSQL trees under KEEL_HOME. It is path-only so tests
+// can exercise it without an installation.
+func legacyInstallNotices(exeDir, home string) []string {
+	var notices []string
+	if exeDir != "" {
+		for _, name := range []string{"keel-full", "keel-full.exe", "keel-lite", "keel-lite.exe"} {
+			if isRegularFile(filepath.Join(exeDir, name)) {
+				notices = append(notices, fmt.Sprintf(
+					"found legacy %s; the single keel release replaces the keel-full/keel-lite variants — reinstall from the keel archive and remove that binary", name))
+			}
+		}
+	}
+	if home == "" {
+		return notices
+	}
+	if legacyPG := filepath.Join(home, "dev-pg"); isDir(legacyPG) {
+		notices = append(notices, fmt.Sprintf(
+			"legacy local PostgreSQL cluster at %s is no longer used by keel; keep it for another client or remove it", legacyPG))
+	}
+	matches, _ := filepath.Glob(filepath.Join(home, "runtime", "*", "pg"))
+	if len(matches) > 0 {
+		notices = append(notices, fmt.Sprintf(
+			"legacy PostgreSQL runtime at %s is no longer used by keel; remove it to reclaim the space", matches[0]))
+	}
+	return notices
+}
 
 func cliShimPath() string {
 	home, err := os.UserHomeDir()
@@ -96,6 +135,11 @@ func pathHasDir(dir string) bool {
 		}
 	}
 	return false
+}
+
+// shellQuote single-quotes a path for the generated POSIX shell shim.
+func shellQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
 func removeCLIShim(stdout io.Writer) {
@@ -156,7 +200,7 @@ func installMacApp(dir string, noOpen, force bool, stdout, stderr io.Writer) int
 		return 1
 	}
 	if !hasInstallableAssets() {
-		fmt.Fprintf(stderr, "keel install: the %s build has no installable PostgreSQL + web assets; download keel (small, fetches PostgreSQL on first run) or keel-full (self-contained); keel-lite has no PostgreSQL\n", currentRuntimeVariant())
+		fmt.Fprintln(stderr, "keel install: this build has no embedded web client; install from a release archive (a source build has no desktop assets)")
 		return 1
 	}
 	runtimeDir, err := ensureRuntime(stderr)
@@ -229,9 +273,6 @@ func stageMacApp(staging, runtimeDir, exe string) error {
 	// bundle executable therefore needs no shell launcher.
 	if err := copyExecutable(exe, filepath.Join(macOS, "keel")); err != nil {
 		return fmt.Errorf("copy kernel executable: %w", err)
-	}
-	if err := copyTree(filepath.Join(runtimeDir, "pg"), filepath.Join(resources, "pg")); err != nil {
-		return fmt.Errorf("copy PostgreSQL runtime: %w", err)
 	}
 	if err := copyTree(filepath.Join(runtimeDir, "web"), filepath.Join(resources, "web")); err != nil {
 		return fmt.Errorf("copy web client: %w", err)
@@ -324,7 +365,7 @@ func installWindows(noOpen, force bool, stdout, stderr io.Writer) int {
 	}
 	if !same {
 		if !hasInstallableAssets() {
-			fmt.Fprintf(stderr, "keel install: the %s build has no installable PostgreSQL + web assets; download keel (small, fetches PostgreSQL on first run) or keel-full (self-contained); keel-lite has no PostgreSQL\n", currentRuntimeVariant())
+			fmt.Fprintln(stderr, "keel install: this build has no embedded web client; install from a release archive (a source build has no desktop assets)")
 			return 1
 		}
 		if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -335,11 +376,10 @@ func installWindows(noOpen, force bool, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stderr, "keel install: %v\n", err)
 			return 1
 		}
-		// Do not extract PostgreSQL or the native client here: the first
-		// `start` downloads/extracts PostgreSQL (thin/full) and extracts the
-		// embedded NSH client under %USERPROFILE%\.keel. Copying those trees
-		// into the install directory would duplicate hundreds of megabytes and
-		// split the client marker from the keel.exe that owns it.
+		// The first `start` extracts the embedded web client and native client
+		// under %USERPROFILE%\.keel. Copying those trees into the install
+		// directory would duplicate them and split the client marker from the
+		// keel.exe that owns it.
 		_ = copyEmbeddedFile(embeddedReadme, filepath.Join(dir, "README.md"))
 	}
 	if err := registerWindowsScheme(target); err != nil {
