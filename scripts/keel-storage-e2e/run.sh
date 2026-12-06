@@ -76,8 +76,7 @@ fi
 # The product head is what the BINARY was built from, read from the binary
 # itself: a lane commit on top of the product branch must not be reported as the
 # product baseline.
-PRODUCT_HEAD="$("$BIN" version 2>/dev/null | sed -n 's/^  commit:   (.*$/\1/p' | sed -n 's/^  commit:   ([0-9a-f]*).*/\1/p' | head -1)"
-PRODUCT_HEAD="$(printf '%s' "$PRODUCT_HEAD" | cut -c1-12)"
+PRODUCT_HEAD="$("$BIN" version 2>&1 | awk '/commit:/ {print $2}' | head -1 | cut -c1-12)"
 [[ -n "$PRODUCT_HEAD" ]] || PRODUCT_HEAD="unknown"
 say "product head (from the binary): $PRODUCT_HEAD"
 python3 - "$EVIDENCE/build.json" "$REBUILT" "$BIN" "$WEB_ROOT" "$PRODUCT_HEAD" "$HARNESS_COMMIT" "$HARDENED_BIN" "$HARDENED_HEAD" <<'PY'
