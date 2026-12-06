@@ -354,6 +354,80 @@ func TestStorageCapabilitiesFollowTheSeam(t *testing.T) {
 	}
 }
 
+// tenantAdminPrincipal is an authenticated tenant administrator: signed in,
+// granted, but not the deployment super admin.
+func tenantAdminPrincipal() *auth.Principal {
+	return &auth.Principal{
+		Kind: auth.PrincipalHuman, TenantID: storageTestTenant,
+		AccountID: uuid.MustParse("aaaaaaaa-bbbb-cccc-dddd-000000000001"), Username: "tenant-admin",
+	}
+}
+
+// TestStorageManageCapabilityIsSuperAdminOnly is the reported bug: the write
+// capability was wire-level, so a non-super-admin client was told it could
+// manage storage and only learned otherwise from a 403 (or never did, because
+// the client hid the page).
+//
+// The read bits stay wire-level on purpose: a signed-in non-super-admin still
+// discovers the surface and gets the designed 403 from the GET routes, which is
+// the permission face the UI renders.
+func TestStorageManageCapabilityIsSuperAdminOnly(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		seam         StorageService
+		principal    *auth.Principal
+		wantManage   bool
+		wantReadBits bool
+	}{
+		{name: "super admin, wired", seam: newFakeStorage(), principal: superAdminPrincipal(),
+			wantManage: true, wantReadBits: true},
+		{name: "tenant admin, wired", seam: newFakeStorage(), principal: tenantAdminPrincipal(),
+			wantManage: false, wantReadBits: true},
+		{name: "unauthenticated, wired", seam: newFakeStorage(), principal: nil,
+			wantManage: false, wantReadBits: true},
+		{name: "super admin, unwired", seam: nil, principal: superAdminPrincipal(),
+			wantManage: false, wantReadBits: false},
+		{name: "tenant admin, unwired", seam: nil, principal: tenantAdminPrincipal(),
+			wantManage: false, wantReadBits: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			harness := newStorageAPI(t, tc.seam, tc.principal)
+			code, raw := harness.storageCall(t, http.MethodGet, "/v1/capabilities", nil, nil)
+			if code != http.StatusOK {
+				t.Fatalf("GET /v1/capabilities = %d body=%s", code, raw)
+			}
+			var body Capabilities
+			decode(t, raw, &body)
+			if got := body.Features["storage.manage"]; got != tc.wantManage {
+				t.Fatalf("storage.manage = %v, want %v (body %s)", got, tc.wantManage, raw)
+			}
+			for _, key := range []string{"storage.mounts", "storage.engines", "storage.bindings"} {
+				if got := body.Features[key]; got != tc.wantReadBits {
+					t.Fatalf("%s = %v, want %v (body %s)", key, got, tc.wantReadBits, raw)
+				}
+			}
+			// The read routes keep their own authorization: an authenticated non
+			// super admin on a wired deployment sees the designed 403, not a
+			// hidden surface.
+			if tc.seam != nil && tc.principal != nil && !tc.principal.IsSuperAdmin {
+				code, raw := harness.storageCall(t, http.MethodGet, "/v1/storage/mounts", nil, nil)
+				if code != http.StatusForbidden {
+					t.Fatalf("GET /v1/storage/mounts as a tenant admin = %d, want 403 (body %s)", code, raw)
+				}
+				if !strings.Contains(raw, storageCodeForbidden) {
+					t.Fatalf("403 does not carry %s: %s", storageCodeForbidden, raw)
+				}
+			}
+			if tc.seam != nil && tc.principal == nil {
+				code, raw := harness.storageCall(t, http.MethodGet, "/v1/storage/mounts", nil, nil)
+				if code != http.StatusUnauthorized {
+					t.Fatalf("GET /v1/storage/mounts unauthenticated = %d, want 401 (body %s)", code, raw)
+				}
+			}
+		})
+	}
+}
+
 // TestStorageRoutesRefuseAnUnwiredDeployment proves every route answers 503 with
 // a code that names the condition instead of panicking or falling through.
 func TestStorageRoutesRefuseAnUnwiredDeployment(t *testing.T) {
