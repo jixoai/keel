@@ -135,7 +135,7 @@ TUI 是同一个客户端（同一份 TSX、同一个 Harness API）在终端宿
 | `GET /v1/plugins` | 清单：root、revision、generation、逐插件 state/source/path/content hash、工具、prompt 分节、hooks 摘要、诊断 |
 | `GET /v1/plugins/audit` | 生命周期轨迹，外加被拒审批与权限拒绝 |
 | `GET /plugins/<id>/…` | 已启用插件的托管 UI（未安装 404，未启用 403） |
-| `GET /v1/triggers` | 触发器清单 + 审计窗口（`internal/harnessapi/ext.go:39`） |
+| `GET /v1/triggers` · `GET/POST/PATCH/DELETE /v1/triggers/{id}` | 触发器清单 + 审计窗口，以及 BFF 映射 schedule 文档用的动态触发器 CRUD（`internal/harnessapi/ext.go:63`）；Keel 不持久化定义 |
 | `GET /v1/sessions/{id}/run` 与 `/run/loadout` | run 行（status/attempts/cursor/lastError）与钉住的 loadout（`docs/LOADOUT.md` §5） |
 | `POST /v1/runtime/drain`、`GET /v1/runtime/status` | 排水控制与可观测性（`docs/HANDOFF.md`） |
 | `GET /v1/sessions/{id}/decisions` | 未决/已答/超时审批 |

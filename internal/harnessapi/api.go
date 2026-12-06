@@ -503,6 +503,15 @@ func (s *Server) routes() {
 	// (sign-in, callback) and forwards the rest here.
 	s.mcpAppRoutes()
 	s.mux.HandleFunc("GET /v1/triggers", s.listTriggers)
+	// Dynamic trigger CRUD (change keel-trigger-crud): a tenant's own triggers
+	// are created, patched and deleted through this surface; the
+	// `POST /v1/triggers/{id}/fire` route stays last-word on firing. The BFF maps
+	// its schedule document onto TriggerSpec and re-registers after a restart —
+	// Keel keeps no definition table.
+	s.mux.HandleFunc("POST /v1/triggers", s.createTrigger)
+	s.mux.HandleFunc("GET /v1/triggers/{id}", s.getTrigger)
+	s.mux.HandleFunc("PATCH /v1/triggers/{id}", s.patchTrigger)
+	s.mux.HandleFunc("DELETE /v1/triggers/{id}", s.deleteTrigger)
 	s.mux.HandleFunc("POST /v1/triggers/{id}/fire", s.fireTrigger)
 	s.mux.HandleFunc("GET /v1/subagents", s.listSubagents)
 	s.mux.HandleFunc("POST /v1/sessions/{id}/subagents", s.spawnSubagent)

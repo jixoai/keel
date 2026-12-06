@@ -210,6 +210,16 @@ var (
 	ErrTriggerKeyRequired = errors.New("harnessext: an idempotency key is required")
 	ErrInvalidTrigger     = errors.New("harnessext: invalid trigger")
 	ErrTriggerStartFailed = errors.New("harnessext: trigger start failed")
+	// ErrTriggerExists is a duplicate registration: the id is already owned by
+	// another registration (the CRUD API maps it to 409).
+	ErrTriggerExists = errors.New("harnessext: trigger is already registered")
+	// ErrTriggerReadOnly is a mutation of a trigger that is not API-owned
+	// (builtin or plugin registration). Such a trigger is observable but never
+	// editable through the CRUD surface.
+	ErrTriggerReadOnly = errors.New("harnessext: trigger is read-only")
+	// ErrTriggerClosed is the engine's shutdown refusal. It is a sentinel so the
+	// HTTP layer can answer 503 during drain instead of a generic 500.
+	ErrTriggerClosed = errors.New("harnessext: trigger engine is closed")
 	// ErrTriggerBusy is the explicit per-trigger concurrency refusal (HTTP
 	// 429). The engine does not queue above the cap: a bounded refusal is
 	// observable, a growing queue is not.
@@ -388,6 +398,13 @@ type triggerRuntime struct {
 	stop     chan struct{}
 	stopOnce sync.Once
 
+	// successor is set when a PATCH replaces this runtime. A fire already in
+	// flight keeps its own runtime pointer; its audit/counters are recorded on
+	// the successor so an update can never drop the evidence of a turn it did
+	// not cancel. Guarded by mu (set and read under the same lock) so there is
+	// no window where a record is applied to a discarded runtime.
+	successor *triggerRuntime
+
 	mu              sync.Mutex
 	nextFire        time.Time
 	lastFireAt      time.Time
@@ -463,6 +480,24 @@ func (e *TriggerEngine) Register(spec TriggerSpec) (func(), error) {
 // RegisterContext is Register with the caller's context: a tenant-bound
 // trigger resolves and validates its Bot before it is added.
 func (e *TriggerEngine) RegisterContext(ctx context.Context, spec TriggerSpec) (func(), error) {
+	rt, err := e.prepareRuntime(ctx, spec)
+	if err != nil {
+		return nil, err
+	}
+	if err := e.insertRuntime(rt); err != nil {
+		return nil, err
+	}
+	var once sync.Once
+	remove := func() {
+		once.Do(func() { e.removeRuntime(rt) })
+	}
+	return remove, nil
+}
+
+// prepareRuntime validates a spec and builds its runtime. It touches no shared
+// engine state, so a caller (PATCH) can validate a replacement before it
+// commits anything: a rejected update never disturbs the live registration.
+func (e *TriggerEngine) prepareRuntime(ctx context.Context, spec TriggerSpec) (*triggerRuntime, error) {
 	if spec.ID == "" {
 		return nil, fmt.Errorf("%w: id is required", ErrInvalidTrigger)
 	}
@@ -569,42 +604,277 @@ func (e *TriggerEngine) RegisterContext(ctx context.Context, spec TriggerSpec) (
 		rt.webhookTolerance = time.Duration(spec.WebhookToleranceSec) * time.Second
 	}
 	rt.catchUpLimit = spec.CatchUpLimit
+	return rt, nil
+}
 
+// insertRuntime commits one prepared runtime and starts its scheduler. The
+// scheduler is registered on the wait group while e.mu is held, so Close's
+// wg.Wait cannot miss a goroutine started concurrently (Add-after-Wait on a
+// zero counter would be a real race).
+func (e *TriggerEngine) insertRuntime(rt *triggerRuntime) error {
+	id := rt.spec.ID
+	var runnable bool
 	e.mu.Lock()
 	if e.closed {
 		e.mu.Unlock()
-		return nil, fmt.Errorf("harnessext: trigger engine is closed")
+		return fmt.Errorf("%w", ErrTriggerClosed)
 	}
-	if existing, ok := e.triggers[spec.ID]; ok {
+	if existing, ok := e.triggers[id]; ok {
 		e.mu.Unlock()
-		return nil, fmt.Errorf("%w: trigger %q already registered by %q", ErrInvalidTrigger, spec.ID, existing.spec.Owner)
+		return fmt.Errorf("%w: %w: trigger %q already registered by %q",
+			ErrInvalidTrigger, ErrTriggerExists, id, existing.spec.Owner)
 	}
-	e.triggers[spec.ID] = rt
-	e.mu.Unlock()
-
-	if spec.Enabled && rt.scheduled() {
+	e.triggers[id] = rt
+	if rt.spec.Enabled && rt.scheduled() {
+		runnable = true
 		e.wg.Add(1)
+	}
+	e.mu.Unlock()
+	if runnable {
 		go func() {
 			defer e.wg.Done()
 			e.schedule(rt)
 		}()
 	}
-	var once sync.Once
-	remove := func() {
-		once.Do(func() {
-			rt.stopOnce.Do(func() { close(rt.stop) })
-			e.mu.Lock()
-			if e.triggers[spec.ID] == rt {
-				delete(e.triggers, spec.ID)
-			}
-			e.mu.Unlock()
-		})
+	return nil
+}
+
+// removeRuntime stops a runtime's scheduler and drops it from the map. It is
+// idempotent and safe after Close: the map may already be empty and closing the
+// stop channel twice is guarded by stopOnce. It deliberately does not wait for
+// a scheduled fire that is already in flight; the fire's idempotency key makes
+// that harmless (the same window can never commit twice).
+func (e *TriggerEngine) removeRuntime(rt *triggerRuntime) {
+	rt.stopOnce.Do(func() { close(rt.stop) })
+	e.mu.Lock()
+	if e.triggers[rt.spec.ID] == rt {
+		delete(e.triggers, rt.spec.ID)
 	}
-	return remove, nil
+	e.mu.Unlock()
+}
+
+// Unregister stops and removes one trigger by id. It is safe and idempotent:
+// false means the id was not registered (already removed, never registered, or
+// the engine was closed). It never blocks on an in-flight fire.
+func (e *TriggerEngine) Unregister(id string) bool {
+	if id == "" {
+		return false
+	}
+	e.mu.Lock()
+	rt := e.triggers[id]
+	if rt != nil {
+		delete(e.triggers, id)
+	}
+	e.mu.Unlock()
+	if rt == nil {
+		return false
+	}
+	rt.stopOnce.Do(func() { close(rt.stop) })
+	return true
+}
+
+// Delete removes one trigger on behalf of the CRUD surface. It refuses a
+// trigger that is not owned by owner ("api" for the HTTP CRUD surface), so a
+// builtin or plugin registration stays read-only, and it answers the same
+// not-found for a missing trigger and for one in another tenant.
+func (e *TriggerEngine) Delete(id, owner string, tenantID uuid.UUID) error {
+	_, spec, err := e.runtimeFor(id, tenantID)
+	if err != nil {
+		return err
+	}
+	if spec.Owner != owner {
+		return fmt.Errorf("%w: trigger %q is owned by %q", ErrTriggerReadOnly, id, spec.Owner)
+	}
+	// A concurrent delete that already removed the entry leaves the same
+	// postcondition (absent), so false is success, not an error.
+	e.Unregister(id)
+	return nil
+}
+
+// UpdateContext applies mutate to the live spec of an owner-owned,
+// tenant-matching trigger and swaps in the result. Semantics:
+//
+//   - the caller's mutate runs against a copy of the current spec, so a PATCH
+//     handler only has to set the fields the request names; ID, tenant, Bot,
+//     kind and owner are preserved by construction;
+//   - the replacement is validated (schedule, Bot, bounds) BEFORE anything is
+//     committed. A rejected update leaves the old registration live and
+//     untouched, which is the rollback guarantee without a second register;
+//   - a concurrent update (or a concurrent delete) is retried a bounded number
+//     of times, then reported as ErrTriggerExists;
+//   - on success the old scheduler is stopped and the new one started, so an
+//     update takes effect for the next window, while a fire already in flight
+//     finishes under its own idempotency key.
+func (e *TriggerEngine) UpdateContext(ctx context.Context, id, owner string, tenantID uuid.UUID,
+	mutate func(TriggerSpec) (TriggerSpec, error)) (TriggerStatus, error) {
+	for attempt := 0; attempt < 3; attempt++ {
+		rt, spec, err := e.runtimeFor(id, tenantID)
+		if err != nil {
+			return TriggerStatus{}, err
+		}
+		if spec.Owner != owner {
+			return TriggerStatus{}, fmt.Errorf("%w: trigger %q is owned by %q", ErrTriggerReadOnly, id, spec.Owner)
+		}
+		next, err := mutate(spec)
+		if err != nil {
+			return TriggerStatus{}, err
+		}
+		// The update cannot re-key or re-own the trigger: those fields are the
+		// identity Delete/Update were authorized against.
+		next.ID, next.TenantID, next.Owner, next.Kind, next.BotID = spec.ID, spec.TenantID, spec.Owner, spec.Kind, spec.BotID
+		// A webhook secret is never part of the wire update; carry the resolved
+		// value forward unless the mutated spec names a new source.
+		if next.WebhookSecret == "" {
+			next.WebhookSecret = spec.WebhookSecret
+		}
+		newRT, err := e.prepareRuntime(ctx, next)
+		if err != nil {
+			return TriggerStatus{}, err
+		}
+		committed, err := e.swapRuntime(rt, newRT)
+		if err != nil {
+			return TriggerStatus{}, err
+		}
+		if !committed {
+			continue
+		}
+		return statusOf(newRT), nil
+	}
+	return TriggerStatus{}, fmt.Errorf("%w: trigger %q changed concurrently", ErrTriggerExists, id)
+}
+
+// carryOverStats copies the old runtime's counters, audit trail and catch-up
+// cursor into its replacement and links the two. It runs INSIDE the commit
+// critical section (e.mu is held by swapRuntime), so a lost race never leaves a
+// redirect into an unpublished runtime: the successor link exists only for a
+// replacement that is actually live. An audit entry recorded concurrently is
+// either in the copied slice (it happened before) or redirected here after, so
+// no evidence is dropped.
+func carryOverStats(old, next *triggerRuntime) {
+	old.mu.Lock()
+	defer old.mu.Unlock()
+	next.lastFireAt = old.lastFireAt
+	next.lastScheduledAt = old.lastScheduledAt
+	next.lastStatus = old.lastStatus
+	next.fires = old.fires
+	next.failures = old.failures
+	next.dedupes = old.dedupes
+	next.throttled = old.throttled
+	next.rejected = old.rejected
+	next.skipped = old.skipped
+	next.audit = append([]AuditEntry(nil), old.audit...)
+	old.successor = next
+}
+
+// swapRuntime replaces old with next in one critical section. It reports
+// committed=false when the entry moved (the caller re-reads and retries); a
+// false result leaves both runtimes untouched, including the successor link.
+// When committed, the old runtime's state is carried over and its stop channel
+// is closed here; a fire already in flight keeps running and records on the
+// successor.
+//
+// Lock order: e.mu then rt.mu, and only here. No other path holds rt.mu while
+// taking e.mu (record/saveCursor/schedule take rt.mu alone; List takes e.mu,
+// releases it, then rt.mu), so the nesting cannot form a cycle.
+func (e *TriggerEngine) swapRuntime(old, next *triggerRuntime) (bool, error) {
+	id := next.spec.ID
+	e.mu.Lock()
+	if e.closed {
+		e.mu.Unlock()
+		return false, fmt.Errorf("%w", ErrTriggerClosed)
+	}
+	if e.triggers[id] != old {
+		e.mu.Unlock()
+		return false, nil
+	}
+	carryOverStats(old, next)
+	e.triggers[id] = next
+	running := next.spec.Enabled && next.scheduled()
+	if running {
+		e.wg.Add(1)
+	}
+	e.mu.Unlock()
+	old.stopOnce.Do(func() { close(old.stop) })
+	if running {
+		go func() {
+			defer e.wg.Done()
+			e.schedule(next)
+		}()
+	}
+	return true, nil
+}
+
+// runtimeFor resolves one trigger for the CRUD surface: not found (or another
+// tenant's trigger) is ErrTriggerNotFound, so existence never leaks across
+// tenants.
+func (e *TriggerEngine) runtimeFor(id string, tenantID uuid.UUID) (*triggerRuntime, TriggerSpec, error) {
+	if id == "" {
+		return nil, TriggerSpec{}, fmt.Errorf("%w: id is required", ErrInvalidTrigger)
+	}
+	e.mu.Lock()
+	rt := e.triggers[id]
+	closed := e.closed
+	e.mu.Unlock()
+	if closed {
+		return nil, TriggerSpec{}, fmt.Errorf("%w", ErrTriggerClosed)
+	}
+	if rt == nil {
+		return nil, TriggerSpec{}, ErrTriggerNotFound
+	}
+	rt.mu.Lock()
+	spec := rt.spec
+	rt.mu.Unlock()
+	if tenantID == uuid.Nil || spec.TenantID != tenantID.String() {
+		return nil, TriggerSpec{}, ErrTriggerNotFound
+	}
+	return rt, spec, nil
+}
+
+// GetForTenant returns one trigger's status when it belongs to tenantID. A
+// foreign tenant's trigger is indistinguishable from a missing one.
+func (e *TriggerEngine) GetForTenant(id string, tenantID uuid.UUID) (TriggerStatus, bool) {
+	_, spec, err := e.runtimeFor(id, tenantID)
+	if err != nil {
+		return TriggerStatus{}, false
+	}
+	return e.Get(spec.ID)
 }
 
 func (rt *triggerRuntime) scheduled() bool {
 	return rt.spec.Kind == TriggerInterval || rt.spec.Kind == TriggerCron
+}
+
+// statusOf projects one runtime onto the wire status. It copies the audit slice
+// so a caller cannot mutate the engine's history.
+func statusOf(rt *triggerRuntime) TriggerStatus {
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	status := TriggerStatus{
+		TriggerSpec:       rt.spec,
+		LastStatus:        rt.lastStatus,
+		Fires:             rt.fires,
+		Failures:          rt.failures,
+		Dedupes:           rt.dedupes,
+		Throttled:         rt.throttled,
+		Rejected:          rt.rejected,
+		Skipped:           rt.skipped,
+		InFlight:          len(rt.slots),
+		WebhookConfigured: rt.spec.WebhookSecret != "",
+		Audit:             append([]AuditEntry(nil), rt.audit...),
+	}
+	if !rt.nextFire.IsZero() {
+		next := rt.nextFire
+		status.NextFireAt = &next
+	}
+	if !rt.lastFireAt.IsZero() {
+		last := rt.lastFireAt
+		status.LastFireAt = &last
+	}
+	if !rt.lastScheduledAt.IsZero() {
+		last := rt.lastScheduledAt
+		status.LastScheduledAt = &last
+	}
+	return status
 }
 
 // Fire runs one trigger. Scheduled fires use the trigger's own tenant; manual
@@ -938,34 +1208,7 @@ func (e *TriggerEngine) List() []TriggerStatus {
 	e.mu.Unlock()
 	out := make([]TriggerStatus, 0, len(runtimes))
 	for _, rt := range runtimes {
-		rt.mu.Lock()
-		status := TriggerStatus{
-			TriggerSpec:       rt.spec,
-			LastStatus:        rt.lastStatus,
-			Fires:             rt.fires,
-			Failures:          rt.failures,
-			Dedupes:           rt.dedupes,
-			Throttled:         rt.throttled,
-			Rejected:          rt.rejected,
-			Skipped:           rt.skipped,
-			InFlight:          len(rt.slots),
-			WebhookConfigured: rt.spec.WebhookSecret != "",
-			Audit:             append([]AuditEntry(nil), rt.audit...),
-		}
-		if !rt.nextFire.IsZero() {
-			next := rt.nextFire
-			status.NextFireAt = &next
-		}
-		if !rt.lastFireAt.IsZero() {
-			last := rt.lastFireAt
-			status.LastFireAt = &last
-		}
-		if !rt.lastScheduledAt.IsZero() {
-			last := rt.lastScheduledAt
-			status.LastScheduledAt = &last
-		}
-		rt.mu.Unlock()
-		out = append(out, status)
+		out = append(out, statusOf(rt))
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out
@@ -1237,12 +1480,15 @@ func (e *TriggerEngine) catchUpPlan(rt *triggerRuntime, last, now time.Time) ([]
 // warning, not a fire failure: the turn already committed and the kernel
 // requestId keeps the turn idempotent; only the catch-up optimization is lost.
 func (e *TriggerEngine) saveCursor(rt *triggerRuntime, scheduledFor time.Time, status string) {
-	rt.mu.Lock()
-	rt.lastScheduledAt = scheduledFor
-	if status != "" {
-		rt.lastStatus = status
-	}
-	rt.mu.Unlock()
+	// A scheduled window processed by the replaced runtime still belongs to the
+	// surviving definition: applying it to the (chained) successor keeps restart
+	// catch-up correct after a PATCH that raced a fire.
+	rt.applyState(func(target *triggerRuntime) {
+		target.lastScheduledAt = scheduledFor
+		if status != "" {
+			target.lastStatus = status
+		}
+	})
 	if e.state == nil || rt.spec.TenantID == "" {
 		return
 	}
@@ -1300,7 +1546,45 @@ func (e *TriggerEngine) nextFireTime(rt *triggerRuntime, now time.Time) time.Tim
 }
 
 func (e *TriggerEngine) record(rt *triggerRuntime, entry AuditEntry) {
-	rt.mu.Lock()
+	// A PATCH may have replaced this runtime while a fire it started was in
+	// flight. The successor is the surviving definition, so the evidence moves
+	// there instead of being written to an unreachable object. The redirect and
+	// the apply happen under ONE lock on the runtime being written, so an entry
+	// is either in the audit slice carryOverStats copied or lands on the
+	// successor — never dropped.
+	rt.applyState(func(target *triggerRuntime) { e.applyAudit(target, entry) })
+}
+
+// applyState runs apply against the runtime that currently owns this trigger's
+// state. A PATCH replacement sets rt.successor before the old runtime's stop
+// channel closes, so a fire that started before the swap records on the
+// surviving definition rather than on an object no reader can reach. The chain
+// is followed (bounded to a few hops) so two updates in a row still land on the
+// newest runtime, and the walk holds each hop's lock only for the redirect check
+// (never across apply, so there is no lock-order cycle with e.mu).
+func (rt *triggerRuntime) applyState(apply func(*triggerRuntime)) {
+	target := rt
+	for hop := 0; hop < 8; hop++ {
+		target.mu.Lock()
+		next := target.successor
+		if next == nil {
+			apply(target)
+			target.mu.Unlock()
+			return
+		}
+		target.mu.Unlock()
+		target = next
+	}
+	// A pathological chain (more than 8 replacements during one fire) still has
+	// a valid target; apply there rather than dropping the evidence.
+	target.mu.Lock()
+	apply(target)
+	target.mu.Unlock()
+}
+
+// applyAudit updates the counters and prepended audit trail. The caller holds
+// rt.mu.
+func (e *TriggerEngine) applyAudit(rt *triggerRuntime, entry AuditEntry) {
 	switch entry.Status {
 	case "fired":
 		rt.fires++
@@ -1323,7 +1607,6 @@ func (e *TriggerEngine) record(rt *triggerRuntime, entry AuditEntry) {
 	if len(rt.audit) > maxAuditPerTrigger {
 		rt.audit = rt.audit[:maxAuditPerTrigger]
 	}
-	rt.mu.Unlock()
 }
 
 // tryAcquire takes one in-flight slot without blocking.

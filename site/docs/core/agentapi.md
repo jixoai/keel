@@ -93,7 +93,8 @@ From `internal/harnessapi/api.go:386`:
 | `POST` | `/v1/plugins/install` · `/v1/plugins/{id}/enable\|disable\|uninstall\|update` | the lifecycle writes; a write that needs a durable approval answers **202** with a decision id and is repeated with `decisionId` |
 | `GET` | `/v1/plugins/audit` · `/v1/plugin-approvals/{decisionId}` | the plugin audit trail and the durable approval record |
 | `GET`/`POST` | `/v1/plugins/{id}/bridge/…` | the `keel.plugin.*` bridge: `state`, `call`, `approve`, `subscribe` and the per-plugin approval pair |
-| `GET` | `/v1/triggers` · `POST` `/v1/triggers/{id}/fire` | trigger audit and manual fire with an idempotency key |
+| `GET` | `/v1/triggers` · `/v1/triggers/{id}` | trigger inventory/audit and one trigger (`trigger.read`, tenant scope) |
+| `POST`/`PATCH`/`DELETE` | `/v1/triggers` · `/v1/triggers/{id}` · `/v1/triggers/{id}/fire` | dynamic-trigger CRUD (201/200/204) and manual fire, all behind `trigger.manage`; Keel keeps no definition, so the client re-registers after a restart |
 | `GET` | `/v1/subagents` · `GET` `/v1/subagents/{id}` | sub-agent list / detail |
 | `POST` | `/v1/sessions/{id}/subagents` | spawn a sub-agent (`wait:true` waits synchronously; a disconnect does not cancel it) |
 | `GET` | `/v1/quota` · `GET` `/v1/auth/whoami` · `POST` `/v1/admin/tenants` | tenant quota, caller identity/effective grants, tenant provisioning |

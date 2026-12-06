@@ -333,6 +333,10 @@ var rules = []Rule{
 	// Triggers are tenant-global runtime registrations with no relation tuples.
 	// The key must reach tenant scope and the handler filters by tenant.
 	route(http.MethodGet, "/v1/triggers", ModeTenantKey, access.KeyTriggerRead),
+	route(http.MethodPost, "/v1/triggers", ModeTenantKey, access.KeyTriggerManage),
+	route(http.MethodGet, "/v1/triggers/{id}", ModeTenantKey, access.KeyTriggerRead),
+	route(http.MethodPatch, "/v1/triggers/{id}", ModeTenantKey, access.KeyTriggerManage),
+	route(http.MethodDelete, "/v1/triggers/{id}", ModeTenantKey, access.KeyTriggerManage),
 	route(http.MethodPost, "/v1/triggers/{id}/fire", ModeTenantKey, access.KeyTriggerManage),
 
 	// --- settings: models, providers and secrets ---------------------------
