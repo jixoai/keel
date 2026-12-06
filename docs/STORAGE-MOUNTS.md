@@ -84,8 +84,9 @@ PostgreSQL mount（`schema=keel`）：
 ## 默认本地启动
 
 `keel start` 首次运行使用**内置的 local mount**，在 `$KEEL_HOME/data/keel.db` 建库
-（租户目录 `$KEEL_HOME/data/tenants`）；它不写 `config.toml`。等效声明如下，需要显式
-mount 时改用 `keel serve --project`：
+（租户目录 `$KEEL_HOME/data/tenants`）；如果 `$KEEL_HOME/config.toml` 不存在，它会写入
+一份等效配置（已存在则不覆盖），后续 `keel serve`/`keel admin` 直接复用。等效声明如下，
+需要自定义 mount 时改用 `keel serve --project`：
 
 ```toml
 version = 1
@@ -94,7 +95,7 @@ core_mount = "local"
 [[storage.mounts]]
 name = "local"
 engine = "sqlite"
-path = "/Users/you/.keel/data/keel.db"   # keel start 使用绝对路径，不写环境变量
+path = "/Users/you/.keel/data/keel.db"   # keel start 写入绝对路径，不写环境变量
 ```
 
 它不下载、不启动 PostgreSQL，也不需要 `KEEL_DSN`。需要 PostgreSQL 时，显式配置一个

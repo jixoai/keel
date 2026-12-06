@@ -120,6 +120,12 @@ func runStartCmd(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "keel start: local tenant %q is not a UUID\n", tenant)
 		return 1
 	}
+	if path, created, err := ensureLocalConfigFile(tenantID, *addr); err != nil {
+		fmt.Fprintf(stderr, "keel start: %v\n", err)
+		return 1
+	} else if created {
+		fmt.Fprintf(stderr, "keel start: wrote local config %s\n", path)
+	}
 
 	opts := defaultServeOptions()
 	opts.SecretKey = localSecret
