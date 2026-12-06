@@ -5,15 +5,22 @@
 ### Requirement: SQLite WAL growth is governed by the write side
 
 The SQLite adapter MUST bound WAL growth for every file it owns **while readers
-allow checkpointing**. After a write slot is released it MUST measure the WAL
-with `PRAGMA wal_checkpoint(PASSIVE)` and compare `log_frames * page_size` with a
-configured limit (`wal_limit`, default 64 MiB). When the limit is exceeded it
-MUST attempt `PRAGMA wal_checkpoint(RESTART)` and wait at most 100ms for
-readers. The check MUST run outside the write slot and MUST NOT block or reorder
-commits. A failed or busy checkpoint MUST back off until the WAL has grown by
-another quarter of the limit; it MUST NOT retry in a tight loop. A failed
-measurement has no byte count to compare, so it MUST use a short bounded time
-backoff and MUST NOT issue another PASSIVE measurement on every write release.
+allow checkpointing**. After a write slot is released it MUST check the WAL
+size against a configured limit (`wal_limit`, default 64 MiB), and when the
+limit is exceeded it MUST establish the active size with
+`PRAGMA wal_checkpoint(PASSIVE)` (`log_frames * page_size`) before attempting
+`PRAGMA wal_checkpoint(RESTART)` with a wait of at most 100ms for readers. It
+MAY use the `<path>-wal` file size as the cheap pre-check, because that size is
+an upper bound on the active log; a missing or unreadable `-wal` file MUST fall
+back to the PASSIVE path rather than be treated as under the limit. The check
+MUST run outside the write slot and MUST NOT block or reorder commits. A failed
+or busy checkpoint MUST back off until the WAL has grown by another quarter of
+the limit; it MUST NOT retry in a tight loop. Checks that end with the WAL
+still above the limit MUST be throttled per file (at most one per 250ms) so a
+held reader cannot turn every write release into a query and a reader wait,
+while a first crossing of the limit is not delayed. A failed measurement has no
+byte count to compare, so it MUST use a short bounded time backoff and MUST NOT
+issue another PASSIVE measurement on every write release.
 
 A reader holding an old WAL snapshot prevents RESTART from resetting the log, so
 the WAL MAY exceed the limit for as long as that reader lives. The adapter MUST

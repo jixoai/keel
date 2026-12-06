@@ -1021,7 +1021,7 @@ curl -s http://127.0.0.1:13740/metrics | head
 | `keel_draining` | gauge | SIGTERM 排水期为 1 |
 | `go_goroutines` / `go_memstats_heap_alloc_bytes` / `go_memstats_heap_sys_bytes` | gauge | Go 运行时 |
 | `pgxpool_*` | gauge/counter | 连接池占用与累计统计（可选） |
-| `sqlite_wal_bytes{db_kind}` | gauge | 最近一次测量的 SQLite WAL 字节数；`db_kind` 固定为 `control`/`tenant`/`board`/`plugin` |
+| `sqlite_wal_bytes{db_kind}` | gauge | 最近一次 PASSIVE 实测的 SQLite WAL 活跃字节数（非文件大小估算；未超过 `wal_limit` 的文件不采样）；`db_kind` 固定为 `control`/`tenant`/`board`/`plugin` |
 | `sqlite_checkpoint_total{db_kind,result}` | counter | SQLite checkpoint 尝试；`result` 固定为 `ok`/`busy`/`error`/`timeout` |
 | `sqlite_sync_failures_total` | counter | 检测到的 SQLite sync/I-O 失败次数 |
 

@@ -138,3 +138,89 @@ For the two blob rows `go test` also reported throughput from `b.SetBytes`:
    (718 µs vs 576 µs/event, with one 156 ms/batch outlier), which is more likely
    host noise than a configuration effect. A Windows baseline is not measured
    here; this slice only had a macOS arm64 host.
+
+## Tuning (task 4.7)
+
+Task 4.7 replaced the per-release PASSIVE measurement with a stat-gated check
+(see `docs/SQLITE.md` → WAL governance) and added a per-file 250 ms throttle
+for checks that stay over the limit. This section records the before/after
+comparison. The baseline table above is unchanged and still describes the
+untuned code.
+
+Within one host session the load moved from
+**151.86 / 73.95 / 59.34** (the 4.6 baseline run) to **~4.4–6.2 / 5.1–5.5 /
+14.6–17.2**. Absolute numbers between those two sessions are therefore **not
+comparable**: the first session was 10–30× more loaded. The honest comparison
+is an **interleaved A/B** where the tuned tree and the untuned tree (`git
+stash` of the 4.7 diff) alternated twice, each with `-count=3`, under a
+continuously ~5-loaded host. Only that pair is used for the deltas below.
+
+### Method
+
+```sh
+# Tuned tree and stashed baseline alternated, 2 pairs × 3 runs each:
+go test -tags sqlite -run '^$' \
+  -bench 'BenchmarkSQLiteAppendEvent/(single-tenant|eight-tenants)/(batch-100|parallel)$' \
+  -benchmem -count=3 ./internal/store/
+```
+
+Environment: same host, Go, driver, APFS temp dirs and store defaults as the
+table above. A/B load averages were **4.65–6.23 / 5.20–5.36 / 13.5–15.5**
+(tuned) and **4.43–5.01 / 5.11–5.33 / 14.6–15.5** (baseline) over the pair.
+Single-tenant and 8-tenant rows ran in every pair, so both sides saw the same
+contention pattern. Treat the deltas as a same-host comparison, not a
+capacity claim.
+
+### Results (interleaved A/B, median of 6 samples per side)
+
+| Operation | Untuned | Tuned | Change | Untuned ns/event | Tuned ns/event |
+|---|---:|---:|---:|---:|---:|
+| AppendEvent, parallel, 8 tenants | 116.8 µs/op | 73.2 µs/op | **1.60×** | — | — |
+| AppendEvent, batch 100, 8 tenants sequential | 16.35 ms/op | 13.40 ms/op | **1.22×** | 163.5 µs | 134.0 µs |
+| AppendEvent, batch 100, 1 tenant | 12.45 ms/op | 12.75 ms/op | 0.98× (noise) | 124.5 µs | 127.5 µs |
+
+Ranges, same samples: parallel untuned **113.2–118.8 µs**, tuned
+**71.5–91.9 µs**; 8-tenant sequential untuned **150.8–182.9 µs/event**,
+tuned **126.8–157.8 µs/event**; single-tenant untuned **119.8–135.4**,
+tuned **125.1–157.8 µs/event**. `ops/s` moves with the same ratios:
+8-tenant parallel **~8.6k → ~13.7k** single-event operations.
+
+The 1 MiB-limit row (`single-tenant/batch-100-wal-1MiB`) is the case the
+throttle is aimed at: with a small limit the file crosses it early, so the
+untuned code measured on nearly every release. In the same low-load session
+the tuned code ran it at **132.1–140.2 µs/event** (median 138.5 µs), equal to
+the tuned default-limit row rather than slower, i.e. the throttle removed the
+extra PASSIVE measurement cost at a small limit too. There is no untuned
+1 MiB row from the same session, so this is a same-code comparison, not an
+A/B delta; it shows the tuned path does not regress the pressure case.
+
+Allocations also drop because the release path no longer allocates a
+goroutine, a query and its rows per check: batch-100 iterations go from
+**27.0k → 25.5k allocs/op** and **714 → 686 KiB `B/op`**; the 8-tenant
+parallel case goes from **276–279 → 255–256 allocs/op**.
+
+### Reading of the result
+
+- The multi-tenant case is where the PASSIVE measurement mattered: eight
+  checkpoint loops competed for the same disk, and the governor now costs a
+  `stat` per release instead. The 1.6× parallel gain and the 1.22× sequential
+  gain are consistent with the mechanism described in Observation 2, and they
+  are measured against the untuned code in the same session, so they are not
+  affected by the load change between sessions.
+- Single-tenant appends were already commit-dominated: the untuned path was
+  124.5 µs/event and the tuned one 127.5 µs/event, i.e. inside the noise band.
+  This slice does not claim a single-tenant win; it removes a cost that only
+  showed up with several files in flight.
+- In the low-load post-change session (load 5.9 / 5.5 / 17.2) the governor-off
+  rows (`wal_limit=0`) measured **82.3–106.9 µs/op** (8-tenant parallel) and
+  **127.6–145.1 µs/event** (single-tenant batch 100). The tuned rows above
+  overlap those ranges, so the per-release governor overhead is effectively at
+  the noise floor while the size bound, RESTART, backoff and fail-closed
+  semantics remain.
+- Do not compare the tuned numbers with the governor-off rows from the
+  high-load baseline session (135 µs/op, 431 µs/event): that session was 10–30×
+  more loaded and is only a ceiling for that code on that host state.
+- Caveat: these are 6-sample medians on a shared host; the single-tenant row
+  is not statistically clean, and the parallel row still has a 91.9 µs
+  outlier in the tuned set. Re-run on an idle machine for a capacity number.
+  The functional bound is covered by tests, not by these timings.
