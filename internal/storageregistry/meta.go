@@ -98,15 +98,19 @@ func DeploymentID(ctx context.Context, db storage.DB, dialect Dialect) (string, 
 }
 
 // ResetIdentity rewrites the core identity triple — deployment_id, core_mount
-// and core_identity — in one transaction, returning the bindings revision it
-// preserved. It is the destructive, operator-confirmed half of
-// `keel storage reset-core` and never touches storage_bindings or the revision:
-// a reset changes who the core database is, not what is bound where.
+// and core_identity — and appends its audit row in ONE transaction, returning
+// the bindings revision it preserved. It is the destructive, operator-confirmed
+// half of `keel storage reset-core`; storage_bindings and the revision are never
+// touched, because a reset changes who the core database is, not what is bound
+// where.
+//
+// actor names the reset (the CLI passes "reset-core"); the audit detail carries
+// the new deployment id only, never a secret.
 //
 // An empty registry is refused (ErrRegistryEmpty): a reset must preserve an
 // existing binding matrix, so an uninitialized database is initialized first.
 func ResetIdentity(ctx context.Context, db storage.DB, dialect Dialect,
-	deploymentID, coreMount, coreIdentity string) (int64, error) {
+	deploymentID, coreMount, coreIdentity, actor string) (int64, error) {
 	if db == nil {
 		return 0, errors.New("storageregistry: database is required")
 	}
@@ -136,6 +140,15 @@ func ResetIdentity(ctx context.Context, db storage.DB, dialect Dialect,
 		if err := setMetaTx(ctx, tx, dialect, pair[0], pair[1]); err != nil {
 			return 0, err
 		}
+	}
+	// The audit row commits with the identity: a reset whose trail could not be
+	// written must not leave a rewritten database (the CLI would otherwise be
+	// unable to explain the change).
+	if err := appendAuditTx(ctx, tx, dialect, auditRow{
+		Actor: actor, Action: ActionResetIdentity, Result: ResultOK,
+		Detail: detailJSON("deployment_id", deploymentID),
+	}); err != nil {
+		return 0, err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return 0, fmt.Errorf("storageregistry: reset identity commit: %w", err)
