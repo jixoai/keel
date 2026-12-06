@@ -464,7 +464,8 @@ GET /v1/realtime
   还需 `[server].insecure = true`。空库没有超管，先运行 `keel admin bootstrap`（或设置
   `KEEL_BOOTSTRAP_TOKEN`）。
 - 认证启用但 `[server].tenant` / `KEEL_SECRET_KEY` 未配置：启动失败或 503
-  （`cmd/keel/auth.go`）。`keel admin` 仍读 `KEEL_DSN` / `KEEL_SERVE_TENANT`。
+  （`cmd/keel/auth.go`）。`keel admin` 从 `--project` 的 mount 配置读取存储，并保留
+  `KEEL_SERVE_TENANT` 作为默认租户；它不再读 `KEEL_DSN`。
 - middleware 会删除客户端自带的 `X-Tenant-ID`，注入登录身份派生/服务端配置的 tenant
   （`cmd/keel/auth.go`）。
 

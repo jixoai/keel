@@ -15,11 +15,8 @@
 
 ```bash
 # 本地（账号认证 + 同源托管 web/dist）
-export KEEL_DSN='postgres://…'
-export KEEL_SERVE_TENANT=<tenant-uuid>          # 仅 keel admin 使用
+export KEEL_SERVE_TENANT=<tenant-uuid>          # 仅 keel admin 默认值
 export KEEL_SECRET_KEY='<32-byte base64/hex>'   # 会话 token/租户密钥签名
-keel admin bootstrap --tenant "$KEEL_SERVE_TENANT"   # 空库首次：一次性 setup token
-
 cat > keel.toml <<'TOML'
 version = 1
 
@@ -29,22 +26,28 @@ auth = "required"
 tenant = "<tenant-uuid>"
 
 [storage]
-backend = "postgres"
-dsn_env = "KEEL_DSN"
+core_mount = "local"
+
+[[storage.mounts]]
+name = "local"
+engine = "sqlite"
+path = "./data/keel.db"
 TOML
+keel admin bootstrap --project . --tenant "$KEEL_SERVE_TENANT"   # 空库首次：一次性 setup token
 keel serve --project . \
   [--model … --base-url … --api-key …]
 
 keel tui                 # NSH TUI（同一份 App.tsx，见 docs/WEBUI.md）
-keel doctor              # 只读诊断：配置/DB/schema/web 构建/TUI 产物
+keel doctor --project .  # 只读诊断：配置/mount/schema/identity/web 构建/TUI 产物
 keel version
 ```
 
 - 拓扑只来自分层配置（全局 `~/.keel/config.toml` < `keel.toml` < `keel.local.toml`）；
   `keel serve`/`keel daemon` 不再接受 `--dsn/--tenant/--auth/--addr` 或 `KEEL_DSN`/
   `KEEL_SERVE_TENANT`/`KEEL_CONFIG_FILE` 等旧拓扑输入。`keel admin` 默认仍读
-  `KEEL_DSN`/`KEEL_SERVE_TENANT`，也可用 `--project <dir>`（+`--config <path>`）
-  复用同一份分层配置，按 `[storage]` 选择 SQLite 或 PostgreSQL。
+  `KEEL_SERVE_TENANT`，存储来自 `--project <dir>`（+`--config <path>`）的 mount 配置；
+  不再读 `KEEL_DSN`。需要 PostgreSQL 时配置外部 `postgres` mount，而不是切回旧的
+  `[storage] backend/dsn_env`。
 - 认证是**网络中间件**（`cmd/keel/auth.go`）：人类用账号 + 密码换
   `keel_sess_...` bearer，每个 `/v1` 请求带 `Authorization: Bearer`；写请求不需要 CSRF。
   机器客户端用绑定到 Bot 的 `keel_bot_...` key（`KEEL_AGENT_TOKEN`）。服务端注入租户、剥离客户端
@@ -330,13 +333,14 @@ interval = "30s"
 slots = 2
 human_slots = 1
 # orchestrator_session = "<uuid>" # 空=按 tenant+Bot 派生稳定 session id
-# sqlite_path = "./data/superagent.db" # SQLite core 可选；空=control DB 同目录
-# schema = "agent_superagent"  # PostgreSQL core 可选；空=定义默认 keel_superagent
 ```
 
-super-agent 自有 storage namespace：SQLite 是 control DB 同目录的 `superagent.db`（或
-`sqlite_path`），PostgreSQL 是独立 schema（`schema`，不能是 public/pg_catalog/
-information_schema/pg_toast，<=63 字节）。
+super-agent 使用 core mount 的 `superagent` 命名空间：SQLite 默认
+`<control>.superagent.db`，PostgreSQL 默认 schema `keel_superagent`。接管旧文件/旧 schema
+时在 mount 上写 `[storage.mounts.namespaces] superagent = "..."`；需要独立 mount 时用
+`keel storage bind superagent <mount>` 改绑（绑定 CLI 随 6b 落地）。
+`[modules.superagent] sqlite_path/schema` 是 6b 删除的旧键；在此之前按现状过渡，不能在
+新部署里继续使用。`namespaces.superagent` 是目标配置层的接管入口。
 
 旧 super-agent 看板已删除：`GET /v1/superagent/tickets`、`GET /v1/superagent/attention`、
 `POST …/resume|stop`、`POST /attention/{id}/answer` 及 pending retry/dismiss 均为 404；
