@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -40,5 +42,33 @@ func TestNeedsMacInstall(t *testing.T) {
 	}
 	if needsMacInstall("/Applications/Keel.app/Contents/MacOS/keel", app) {
 		t.Fatalf("any .app launcher is already installed, not a downloaded binary")
+	}
+}
+
+// TestLegacyInstallNotices pins the migration hint for a pre-mount install: the
+// old variant binaries and local PostgreSQL trees are reported (never deleted),
+// while a clean tree produces no noise.
+func TestLegacyInstallNotices(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"keel-full", "keel-lite.exe"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("old"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	home := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(home, "dev-pg"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(home, "runtime", "0.9.0", "pg"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	notices := strings.Join(legacyInstallNotices(dir, home), "\n")
+	for _, want := range []string{"keel-full", "keel-lite.exe", filepath.Join(home, "dev-pg"), filepath.Join(home, "runtime", "0.9.0", "pg")} {
+		if !strings.Contains(notices, want) {
+			t.Errorf("legacy notices do not mention %q:\n%s", want, notices)
+		}
+	}
+	if got := legacyInstallNotices(t.TempDir(), t.TempDir()); len(got) != 0 {
+		t.Fatalf("clean install produced notices: %v", got)
 	}
 }

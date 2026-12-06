@@ -7,7 +7,7 @@ hero:
   tagline: Open-source agent runtime in Go. Stateless, multi-tenant, 1000 concurrent sessions inside a 2GB budget — kill the process and sessions continue.
   actions:
     - theme: brand
-      text: Download v0.9.2
+      text: Download
       link: /downloads
     - theme: alt
       text: Core — how it works
@@ -21,7 +21,7 @@ hero:
 
 features:
   - title: The ledger is the only truth
-    details: Every state change is one append-only event row in PostgreSQL. Checkpoints and transcripts are projections; a run is a lease over a session, not an object in memory.
+    details: Every state change is one append-only event row in the core store — SQLite by default, or an external PostgreSQL mount. Checkpoints and transcripts are projections; a run is a lease over a session, not an object in memory.
     link: /core/architecture
   - title: Stateless execution
     details: Kill -9 the process at any await point. A new owner takes the lease with a higher fencing epoch, rebuilds from the log and continues — no lost events, no duplicated final reply.
@@ -51,7 +51,8 @@ The repository ships both main lines:
 
 Keel is a Go re-implementation of [PI](https://github.com/earendil-works/pi): interfaces, event
 semantics and ecosystem artifacts (`SKILL.md`, MCP, compaction, telemetry) follow PI as the single
-reference; only the runtime is replaced (PostgreSQL, SSE, multi-tenancy, a 2GB budget). The runtime
+reference; only the runtime is replaced (SQLite default plus optional external PostgreSQL mounts,
+SSE, multi-tenancy, a 2GB budget). The runtime
 loop itself is assembled from the minimal necessary code moved from
 [pigo](https://github.com/smallnest/pigo) (MIT), with the original copyright headers kept.
 
@@ -71,23 +72,22 @@ chmod +x keel
 ./keel start
 ```
 
-From v0.8.1 the default `keel` is a **thin** build: the web client is embedded
-and the PostgreSQL 18 runtime is downloaded and SHA-256 verified on the first
-`start`/`install`. `keel-full` is the self-contained offline build; `keel-lite`
-uses SQLite and never embeds or downloads PostgreSQL. There is no Docker
-requirement, no `KEEL_DSN`, no `createdb`, no setup token: `keel start` prepares
-the runtime under `$KEEL_HOME/runtime`, initializes a loopback-only cluster,
-serves the Harness with `auth=local-only`, and opens
-`http://127.0.0.1:13750` (the packaged macOS client opens a native window
-against that origin). `keel db status|stop|reset` manages the local cluster;
-`keel uninstall` removes the app but keeps data (`--purge` deletes it).
+The single `keel` archive embeds the web client, the platform native client where
+supported, and the SQLite engine. There is no PostgreSQL runtime to download and
+no `keel-full`/`keel-lite` variant. There is no Docker requirement, no
+`KEEL_DSN`, no `createdb`, no setup token: `keel start` initializes the local
+SQLite mount under `$KEEL_HOME/data/keel.db`, serves the Harness with
+`auth=local-only`, and opens `http://127.0.0.1:13750` (the packaged macOS client
+opens a native window against that origin). `keel uninstall` removes the app but
+keeps data (`--purge` deletes it). A deployment that needs PostgreSQL declares an
+external `[[storage.mounts]] engine = "postgres"` entry; see
+[Storage mounts](https://github.com/jixoai/keel/blob/main/docs/STORAGE-MOUNTS.md).
 
-See [Download](/downloads) for the v0.9.2 matrix, first-run download, mirrors
-and the update settings.
+See [Download](/downloads) for the single archive, mirrors and the update settings.
 
 Source builds (`git clone`, `go build`) still work and use the same `keel start`;
-see the repository README. A Docker compose variant keeps PostgreSQL as a
-service instead of embedding it.
+see the repository README. A Docker compose variant runs PostgreSQL as an
+external service; the binary never embeds it.
 
 Open `http://127.0.0.1:13750`, enter the setup token plus the username and password for the first
 super admin: that password is the final credential, so the browser enters the app directly. Only a

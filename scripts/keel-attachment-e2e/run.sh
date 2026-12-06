@@ -3,7 +3,7 @@
 # 5.5 and 3.6).
 #
 # What this starts:
-#   * a throwaway PostgreSQL cluster under the run directory (`keel db`);
+#   * a throwaway PostgreSQL cluster under the run directory (scripts/lib/temp-pg.sh);
 #   * one deterministic scripted model (OpenAI Chat Completions streaming) that
 #     records every request body under the run directory;
 #   * tenant A on port A and tenant B on port B, both `keel serve` with
@@ -25,10 +25,12 @@
 #   KEEL_E2E_KEEP_STACK=1 ...        # keep servers/PG/secrets for debug
 #
 # Requirements: go, node, python3, nsh (unless a build is supplied), the
-# PostgreSQL 18 server tools (initdb/pg_ctl), Google Chrome, playwright-core.
+# PostgreSQL 18 server tools (initdb/pg_ctl/createdb), Google Chrome, playwright-core.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+# shellcheck source=lib/temp-pg.sh
+source "$ROOT/scripts/lib/temp-pg.sh"
 RUN_DIR="${KEEL_E2E_RUN_DIR:-$ROOT/.agents/reports/keel/attachment-e2e-$(date +%F-%H%M%S)}"
 EVIDENCE="${KEEL_E2E_EVIDENCE:-$ROOT/openspec/changes/keel-plugin-attachment/evidence/ui}"
 SECRETS="$RUN_DIR/secrets"
@@ -71,7 +73,7 @@ cleanup() {
     lsof -nP -iTCP:"$PORT_B" -sTCP:LISTEN >/dev/null 2>&1 && port_b_free="no" || port_b_free="yes"
   fi
   if [[ "$PG_STARTED" == "1" ]]; then
-    KEEL_HOME="$RUN_DIR/home" "${BIN:-$RUN_DIR/keel}" db stop --dir "$RUN_DIR/pg" >/dev/null 2>&1 || true
+    temp_pg_stop "$RUN_DIR/pg"
     if [[ -f "$RUN_DIR/pg/postmaster.pid" ]] && kill -0 "$(head -1 "$RUN_DIR/pg/postmaster.pid" 2>/dev/null)" 2>/dev/null; then
       pg_stopped="no"
     else
@@ -234,15 +236,10 @@ PY
 
 # ---- 4. disposable PostgreSQL --------------------------------------------
 say "starting a throwaway PostgreSQL cluster on 127.0.0.1:$PG_PORT"
-KEEL_HOME="$RUN_DIR/home" "$BIN" db start \
-  --dir "$RUN_DIR/pg" --port "$PG_PORT" --database "$DB_NAME" --user keel \
-  >"$RUN_DIR/db.out" 2>"$RUN_DIR/db.err" || { cat "$RUN_DIR/db.err" >&2; fail "keel db start failed"; }
+DSN="$(temp_pg_start "$RUN_DIR/pg" "$PG_PORT" "$DB_NAME")" || { cat "$RUN_DIR/pg/initdb.log" >&2 2>/dev/null || true; fail "initdb/pg_ctl failed"; }
 PG_STARTED=1
-DSN="$(KEEL_HOME="$RUN_DIR/home" "$BIN" db dsn --dir "$RUN_DIR/pg" 2>/dev/null)" || fail "keel db dsn failed"
-[[ -n "$DSN" ]] || fail "empty DSN"
 printf '%s\n' "$DSN" > "$RUN_DIR/dsn"
 chmod 600 "$RUN_DIR/dsn"
-rm -f "$RUN_DIR/db.out" "$RUN_DIR/db.err"
 
 # ---- 5. deterministic scripted model -------------------------------------
 say "starting scripted model on 127.0.0.1:$MODEL_PORT"

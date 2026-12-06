@@ -1,11 +1,7 @@
-//go:build keel_board_sqlite
-
 package boardintegration
 
-// This build-tag variant links the board module's pure-Go SQLite adapter. The
-// default keel binary stays PostgreSQL-only so the SQLite driver does not add
-// ~5 MiB to every deployment (scripts/binary-size.sh); a SQLite-capable build
-// opts in with `-tags keel_board_sqlite`.
+// The board module's pure-Go SQLite adapter is compiled into every build; SQLite
+// is the standard storage, so there is no build-tag opt-in.
 //
 // The adapter opens its own database/sql handles with WAL, synchronous=FULL,
 // BEGIN IMMEDIATE and 0600 files. Keel's pgx pool is never passed to it.
@@ -18,15 +14,11 @@ import (
 	"github.com/jixoai/keel-board/storage"
 )
 
-// sqliteBuildTag is the build tag that links this file. The default-build stub
-// names it in its refusal so an operator has the exact fix.
-const sqliteBuildTag = "keel_board_sqlite"
-
 // sqliteDeclaredCapabilities is the board adapter's declaration, read without
 // opening or creating a file. The preflight uses it to refuse a cluster
 // assembly before the database file exists.
-func sqliteDeclaredCapabilities() (storage.Capabilities, bool) {
-	return sqliteadapter.DeclaredCapabilities(), true
+func sqliteDeclaredCapabilities() storage.Capabilities {
+	return sqliteadapter.DeclaredCapabilities()
 }
 
 // openSQLiteBoardStorage opens the board log, sync, audit (and automation)

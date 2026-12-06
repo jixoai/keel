@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package kernel
 
 // Fenced session leases on SQLite.

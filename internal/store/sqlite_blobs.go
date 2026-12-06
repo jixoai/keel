@@ -1,5 +1,3 @@
-//go:build sqlite
-
 // Blob store, byte-usage ledger and blob lifecycle on SQLite.
 //
 // The three blob tables live in the owning tenant's file, so a reference and
@@ -273,26 +271,11 @@ func (b *sqliteBackend) readChunkAt(ctx context.Context, tenantID, blobID uuid.U
 // (blob, session, event seq) conflict is a no-op, and the counter moves only
 // when the INSERT created a row.
 func (b *sqliteBackend) addRef(ctx context.Context, tenantID, blobID, sessionID uuid.UUID, eventSeq int64) error {
+	// The admission SQL is shared with Store.AddRefTx (blob_refs.go): one rule,
+	// two transaction shapes. The outer transaction here is the method's own, so
+	// it takes the tenant's write slot exactly like every other Store write.
 	return b.withTenantWriteTx(ctx, tenantID, func(tx storage.Tx) error {
-		tag, err := tx.Exec(ctx,
-			`INSERT INTO blob_refs (tenant_id, blob_id, session_id, event_seq)
-			 SELECT $1, $2, $3, $4
-			 FROM blobs b
-			 WHERE b.tenant_id = $1 AND b.blob_id = $2 AND b.complete = 1
-			 ON CONFLICT DO NOTHING`,
-			tenantID.String(), blobID.String(), sessionID.String(), eventSeq)
-		if err != nil {
-			return fmt.Errorf("store: add blob ref: %w", err)
-		}
-		if tag.RowsAffected() == 1 {
-			if _, err := tx.Exec(ctx,
-				`UPDATE blobs SET ref_count = ref_count + 1
-				 WHERE tenant_id = $1 AND blob_id = $2`,
-				tenantID.String(), blobID.String()); err != nil {
-				return fmt.Errorf("store: add blob ref: %w", err)
-			}
-		}
-		return nil
+		return addRefSQLite(ctx, tx, tenantID, blobID, sessionID, eventSeq)
 	})
 }
 

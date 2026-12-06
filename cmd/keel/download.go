@@ -1,12 +1,10 @@
-// Shared release download plumbing for `keel update` and the on-demand
-// PostgreSQL runtime. Both follow the same trust model: HTTPS plus a SHA-256
-// from the same release's SHA256SUMS.txt. The checksum detects a truncated or
-// corrupted download, not a compromised release account; signed manifests can
-// be added later without changing either caller.
+// Shared release download plumbing for the CLI. The trust model is HTTPS plus
+// a SHA-256 from the same release's SHA256SUMS.txt: the checksum detects a
+// truncated or corrupted download, not a compromised release account; signed
+// manifests can be added later without changing callers.
 //
 // Every GitHub URL goes through rewriteDownloadURL, so one setting
-// (KEEL_DOWNLOAD_MIRROR or KEEL_GH_PROXY) serves both the updater and the
-// runtime download instead of two subtly different rewrite paths.
+// (KEEL_DOWNLOAD_MIRROR or KEEL_GH_PROXY) covers release assets.
 package main
 
 import (
@@ -171,9 +169,8 @@ func fetch(url string) ([]byte, error) {
 }
 
 // downloadToFile streams a URL to dst and bounds the body. The updater keeps
-// its in-memory archive path for now; this is the helper the runtime download
-// uses and the one an updater rewrite can adopt without re-reading 100 MiB in
-// RAM.
+// its in-memory archive path; this helper exists for callers that must not
+// hold a large release asset in RAM.
 func downloadToFile(rawURL, dst string, maxBytes int64) (int64, error) {
 	target := rewriteDownloadURL(rawURL)
 	if err := selfupdate.ValidateDownloadURL(target); err != nil {

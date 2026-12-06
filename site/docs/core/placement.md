@@ -75,7 +75,7 @@ number nothing can honour, and promotion re-checks it (`internal/placement/types
 
 `keel serve` and `cmd/runtime` mount the gate as the admission gate; a misconfigured gate fails the
 boot instead of silently falling back to the process-local worker semaphore
-(`cmd/keel/serve.go:417`). Run concurrency is therefore admitted durably, and the kernel keeps only
+(`cmd/keel/serve.go:790`). Run concurrency is therefore admitted durably, and the kernel keeps only
 the event-rate dimension via `quota.Limits.EventsOnly`, so one run is never counted twice
 (`cmd/keel/serve.go:409`, `internal/quota/limits.go:227`).
 

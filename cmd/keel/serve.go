@@ -73,6 +73,8 @@ import (
 	"github.com/jixoai/keel/internal/sessionpolicy"
 	"github.com/jixoai/keel/internal/skilllib"
 	"github.com/jixoai/keel/internal/spillblob"
+	"github.com/jixoai/keel/internal/storagemount"
+	"github.com/jixoai/keel/internal/storageregistry"
 	"github.com/jixoai/keel/internal/store"
 	"github.com/jixoai/keel/internal/stream"
 	"github.com/jixoai/keel/internal/superagent"
@@ -90,6 +92,14 @@ import (
 // config plus operational flags).
 type serveOptions struct {
 	Addr string
+	// Storage is the mount-based deployment: core_mount plus the declared
+	// mounts. A non-empty CoreMount makes runServe open the core through a
+	// storagemount.Manager; a zero value keeps the legacy Backend/DSN path for
+	// tests and embedders until slice 5 removes it.
+	Storage storagemount.Config
+	// StorageManager is the opened manager (set by runServe when Storage is
+	// configured). Nil on the legacy path.
+	StorageManager *storagemount.Manager
 	// Backend selects the storage dialect. Empty infers it from the DSN scheme;
 	// the serve graph branches on the opened store's resolved backend
 	// (postgres or sqlite). An unknown backend fails typed.
@@ -494,8 +504,8 @@ func runServe(parent context.Context, opts serveOptions) error {
 	if log == nil {
 		log = slog.Default()
 	}
-	if opts.DSN == "" {
-		return errors.New("storage is not configured: set storage.dsn_env (PostgreSQL) or storage.sqlite_control (SQLite) in the project config")
+	if opts.DSN == "" && opts.Storage.CoreMount == "" {
+		return errors.New("storage is not configured: declare [[storage.mounts]] entries and set storage.core_mount in the project config")
 	}
 	if opts.Addr == "" {
 		opts.Addr = defaultServeAddr
@@ -588,26 +598,69 @@ func runServe(parent context.Context, opts serveOptions) error {
 	keelmetrics.BindGoRuntime(metricsReg)
 	sqliteMetrics := keelmetrics.NewSQLiteSet(metricsReg)
 
-	st, err := store.Open(ctx, store.Config{
-		DSN:             opts.DSN,
-		Backend:         opts.Backend,
-		SQLiteTenantDir: opts.SQLiteTenantDir,
-		// A cluster that forbids CREATE ROLE (a managed service) has to provision
-		// the tenant role out of band; storage.disable_rls=true is the explicit
-		// switch for that deployment. The default is on, because RLS is the schema
-		// contract.
-		DisableRLS: opts.DisableRLS,
-		// An upgrade from the deployment-level plugin inventory adopts those rows
-		// into the serving tenant (one process = one tenant).
-		PluginTenant: opts.TenantID,
-		// SQLite engine governance: bounded WAL growth, fail-closed sync errors
-		// and fixed-cardinality metrics. Ignored by PostgreSQL.
-		SQLiteWALLimit:              opts.SQLiteWALLimit,
-		SQLiteFailClosedOnSyncError: opts.SQLiteFailClosedOnSyncError,
-		SQLiteObserver:              sqliteMetrics,
-	})
-	if err != nil {
-		return fmt.Errorf("open store: %w", err)
+	// Two paths share one variable: the mount Manager owns the core store when
+	// the deployment declares mounts, and the legacy single-store path (a Config
+	// built by a test or an embedder) stays until slice 5 removes it. Everything
+	// below uses the same *store.Store either way, so kernel, placement, board
+	// and the HTTP host never learn about mounts.
+	var st *store.Store
+	if opts.Storage.CoreMount != "" {
+		manager, err := storagemount.Open(ctx, opts.Storage, storagemount.Deps{
+			TenantID:       opts.TenantID,
+			DisableRLS:     opts.DisableRLS,
+			SQLiteObserver: sqliteMetrics,
+			Logger:         log,
+		})
+		if err != nil {
+			return err
+		}
+		managerCloser := manager
+		closers = append(closers, func() {
+			if err := managerCloser.Close(); err != nil {
+				log.Error("close storage manager", "err", err)
+			}
+		})
+		opened, ok := manager.Core().(*store.Store)
+		if !ok {
+			manager.Close()
+			return errors.New("serve storage: manager core is not a store handle")
+		}
+		opts.StorageManager = manager
+		st = opened
+		// Only the modules this process actually opens are required to resolve:
+		// an enabled board/superagent with a broken binding fails startup, a
+		// disabled one's stale binding is a warning.
+		if err := manager.RequireEnabledBindings(storagemount.EnabledBindingsScopes(
+			opts.Modules.Board.Enabled, opts.Modules.Superagent.Enabled)); err != nil {
+			return err
+		}
+		log.Info("core storage opened from a mount",
+			"mount", manager.CoreMount(),
+			"engine", string(manager.CoreLayout().Engine),
+			"bound_scopes", len(manager.Bindings().Bindings))
+	} else {
+		opened, err := store.Open(ctx, store.Config{
+			DSN:             opts.DSN,
+			Backend:         opts.Backend,
+			SQLiteTenantDir: opts.SQLiteTenantDir,
+			// A cluster that forbids CREATE ROLE (a managed service) has to
+			// provision the tenant role out of band; disable_rls is the explicit
+			// switch for that deployment. The default is on, because RLS is the
+			// schema contract.
+			DisableRLS: opts.DisableRLS,
+			// An upgrade from the deployment-level plugin inventory adopts those
+			// rows into the serving tenant (one process = one tenant).
+			PluginTenant: opts.TenantID,
+			// SQLite engine governance: bounded WAL growth, fail-closed sync
+			// errors and fixed-cardinality metrics. Ignored by PostgreSQL.
+			SQLiteWALLimit:              opts.SQLiteWALLimit,
+			SQLiteFailClosedOnSyncError: opts.SQLiteFailClosedOnSyncError,
+			SQLiteObserver:              sqliteMetrics,
+		})
+		if err != nil {
+			return fmt.Errorf("open store: %w", err)
+		}
+		st = opened
 	}
 	closers = append(closers, func() { closeStoreAndLog(st, log) })
 	// The graph is assembled per dialect below: PostgreSQL keeps its pgx-backed
@@ -1381,18 +1434,23 @@ func runServe(parent context.Context, opts serveOptions) error {
 
 	// --- board (keel-plugin-split) ---
 	// The board is an independent plugin and storage surface selected by
-	// [modules.board]. A disabled module opens no storage and keeps the route
-	// shape (404 board_disabled); an enabled module either opens its adapter and
-	// configuration namespace or fails startup with a typed error naming the
-	// project configuration. No KEEL_BOARD_* variable is consulted.
-	boardCfg, err := boardConfigFromProject(opts.Modules.Board, opts.Secrets)
+	// [modules.board]. Whether it is ON is module config; WHERE its data lives
+	// is the board binding. A disabled module opens no storage and keeps the
+	// route shape (404 board_disabled); an enabled module resolves its mount
+	// first, then opens the adapter and configuration namespace or fails startup
+	// with a typed error naming the scope, the mount and the config.
+	boardScope := boardBindingFor(opts, storageregistry.ScopeBoard)
+	boardCfg, err := boardConfigFromBinding(opts.Modules.Board, boardScope)
 	if err != nil {
 		return err
 	}
-	// The board configuration namespace follows the core RLS policy: a managed
-	// cluster that forbids CREATE ROLE sets storage.disable_rls for the core and
-	// the board namespace must not claim a guard it cannot apply.
-	boardCfg.DisableBoardConfigRLS = opts.DisableRLS
+	// The board configuration namespace follows the RLS policy of the mount the
+	// board is BOUND to, not the core mount's: storage.disable_rls is per mount,
+	// so a SQLite core deployment serving the board from a PostgreSQL mount that
+	// forbids CREATE ROLE must release the guard for the board too. The mapping
+	// above already carries that mount policy; the deployment-wide switch ORs on
+	// top of it.
+	boardCfg.DisableBoardConfigRLS = boardCfg.DisableBoardConfigRLS || opts.DisableRLS
 	boardWiring := disabledBoardWiring()
 	if boardCfg.Enabled {
 		surface, openErr := openBoardProjectModule(ctx, boardCfg, boardModuleDeps{
@@ -2002,18 +2060,12 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 	// the ownership writer creates the session with its Bot/account/created-by
 	// tuple in one transaction. Without these seams a fire is fail closed.
 	triggerOwnership := triggerBotOwner{store: st}
-	// The durable catch-up cursor is a PostgreSQL table in this slice. Without
-	// it a scheduled trigger keeps the no-replay behavior, which is honest for
-	// SQLite: every fire still works, only restart catch-up is unavailable.
-	var triggerState harnessext.TriggerStateStore
-	if st.Backend() == store.BackendPostgres {
-		triggerState = st
-	} else {
-		// Not a silent downgrade: /v1/capabilities reports
-		// triggers.catchup=false so a client never offers replay on SQLite.
-		log.Info("trigger catch-up cursor unavailable on this backend",
-			"backend", st.Backend(), "capability", "triggers.catchup=false")
-	}
+	// The durable catch-up cursor is the tenant file's trigger_state row on
+	// SQLite (tenant schema v10) and the PostgreSQL table on the PG backend; the
+	// store method is the same on both. Wiring it is what makes
+	// triggers.catchup=true: an interval/cron trigger replays the window it
+	// missed while the process was down.
+	triggerState := harnessext.TriggerStateStore(st)
 	triggers := harnessext.NewTriggerEngine(harnessext.TriggerEngineOptions{
 		Starter: starter,
 		Hooks:   hooks,
@@ -2039,7 +2091,7 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 	// service). It is closed by productLayer.close, after the plugin graph is
 	// unloaded. It must not be closed while newProductLayer is still returning.
 	superagentChanges := newSuperagentChangeSink()
-	superagentCfg, err := superagentConfigFromProject(opts.Modules.Superagent, opts.Secrets)
+	superagentCfg, err := superagentConfigFromBinding(opts.Modules.Superagent, opts.Secrets, superagentBindingFor(opts))
 	if err != nil {
 		return nil, err
 	}
@@ -2054,7 +2106,7 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 		}
 	}()
 	if superagentCfg.Enabled {
-		storage, storageErr := openSuperagentProjectStorage(ctx, superagentCfg, superagentStorageConfigForServe(opts, st.Backend()))
+		storage, storageErr := openSuperagentProjectStorage(ctx, superagentCfg, superagentStorageConfigForServe(superagentBindingFor(opts), opts))
 		if storageErr != nil {
 			return nil, storageErr
 		}
@@ -2218,13 +2270,14 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 	if accessBridge == nil {
 		return nil, errors.New("access bridge is required")
 	}
-	// Dialect-specific product seams. The PostgreSQL-only ones (bounded
-	// transcript search/export, command invocations, subagent-link and
-	// external-session projections) stay nil on SQLite so the capability
-	// document reports the truth and the handlers answer 503/501 instead of
-	// running PostgreSQL SQL against the control file. The central harnessapi
-	// error mapping turns a stray store.ErrUnsupported into a 501.
-	pgBackend := st.Backend() == store.BackendPostgres
+	// Product seams on both backends: the bounded transcript search/export, the
+	// command invocation state machine, the subagent-link and the
+	// external-session projections all have a tenant-file form now
+	// (internal/harnessapi/session_query_sqlite.go, internal/store/sqlite_*.go),
+	// selected by the store's backend inside each seam. A future dialect that
+	// lacks one must leave the seam nil AND say so in the decision table
+	// (internal/store/sqlite_capability_matrix.go).
+	//
 	// Tenant secret storage needs the KEEL_SECRET_KEY-backed cipher, not a
 	// dialect: the same encrypted row API serves PostgreSQL and the SQLite
 	// tenant file.
@@ -2232,10 +2285,6 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 	if secretBox != nil {
 		secretStore = tenantSecretSeam{store: st, box: secretBox}
 	}
-	// The bounded transcript reads (W12 session-query) and the command
-	// invocation state machine remain PostgreSQL-only. The plugin audit, MCP app
-	// audit/contexts, subagent links and external-session projection are
-	// tenant-table surfaces now implemented on both backends.
 	var (
 		sessionSearch   harnessapi.SessionSearcher
 		sessionExport   harnessapi.SessionExporter
@@ -2246,14 +2295,20 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 		subagentLinks   harnessapi.SubagentLinkReader
 		externalSession harnessapi.SessionExternalReader
 	)
-	if pgBackend {
-		query := harnessapi.NewPGSessionQuery(st)
+	// The bounded transcript seam answers on both backends: NewPGSessionQuery
+	// keeps the PostgreSQL SQL for PG and dispatches to the tenant-file
+	// projection for SQLite (session_query_sqlite.go). A nil constructor result
+	// (no store) must stay an nil interface, not a typed nil: a typed nil would
+	// make the capability document advertise a seam that panics on use.
+	if query := harnessapi.NewPGSessionQuery(st); query != nil {
 		sessionSearch = query
 		sessionExport = query
-		commandStore = st
-		subagentLinks = collabSubagentLinks{store: st}
-		externalSession = st
 	}
+	// The command invocation state machine is a tenant table on both backends
+	// (SQLite tenant schema v17).
+	commandStore = st
+	subagentLinks = collabSubagentLinks{store: st}
+	externalSession = st
 	pluginAudit = pluginAuditStore{store: st}
 	mcpAppAudit = st
 	mcpAppContexts = st
@@ -2324,6 +2379,16 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 		Partials:      partials,
 		Plugins:       plugins,
 		PluginManager: manager,
+		// The mount/binding topology (change keel-storage-mounts). The seam is
+		// nil on the legacy single-store path (no mounts declared), and then
+		// every /v1/storage route answers 503 and the capability flags are
+		// false. The running process keeps the namespaces it already opened;
+		// a committed rebind answers restartRequired.
+		Storage: newStorageSeam(opts.StorageManager),
+		// The realtime half of the same seam (GET /v1/storage/events). Nil on the
+		// legacy path, so storage.events is false there and the route answers 503
+		// with its own code.
+		StorageEvents: newStorageEventSource(opts.StorageManager),
 		// The approval refusal of a lifecycle write never reaches the manager, so
 		// the product API writes its audit row through the store directly; the
 		// bridge's tool calls execute over the same registry the model uses, and

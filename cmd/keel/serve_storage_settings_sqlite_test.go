@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package main
 
 // Serve-level acceptance for the tenant tables added to SQLite by this slice:

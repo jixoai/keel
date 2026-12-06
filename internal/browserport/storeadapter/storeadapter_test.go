@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package storeadapter_test
 
 // The storeadapter is the only binding between the BrowserPort journal

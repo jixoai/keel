@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package placement
 
 // SQLite placement behavior. These tests exercise the same promises as the

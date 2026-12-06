@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package auth
 
 // SQLite auth-store parity: login, session authentication, setup-token

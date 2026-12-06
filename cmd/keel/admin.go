@@ -4,9 +4,9 @@
 // the deployment's storage directly rather than to a running `keel serve`, for
 // one reason: the bootstrap case. Minting the first key for a deployment that
 // has no key cannot require a key — the operator already holds the storage
-// credential (KEEL_DSN, or the project directory whose keel.toml selects SQLite
-// or PostgreSQL). With --project the [storage] selection comes from the same
-// layered document `keel serve` uses.
+// credential (the project directory, or the deployment-wide config). The
+// [storage] selection comes from the same layered document `keel serve` uses;
+// without --project the global config ($KEEL_HOME/config.toml) is the source.
 //
 // # The plaintext key appears exactly once
 //
@@ -29,6 +29,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -86,59 +87,81 @@ every session and forces a change at next login; both are local CLI operations.
 Storage:
   --project <dir>          use the project's [storage] selection (SQLite or
                            PostgreSQL) from <dir>/keel.toml and keel.local.toml;
-  --config <path>          global config layer for --project (default
-                           $KEEL_HOME/config.toml or ~/.keel/config.toml)
-  Without --project these commands use KEEL_DSN (PostgreSQL) exactly as before.
-  [server] tenant is the default tenant for bootstrap/reset when --project is
-  set; an explicit --tenant or KEEL_SERVE_TENANT still wins. "usage show"
-  remains PostgreSQL-only: SQLite projects have no usage_ledger table.
+  --config <path>          global config (default $KEEL_HOME/config.toml or
+                           ~/.keel/config.toml); without --project it is the
+                           storage source
+  Without --project the global config is the storage source; an absent file is
+  an error instead of a hidden PostgreSQL fallback. [server] tenant is the
+  default tenant for bootstrap/reset when a project/config is used; an explicit
+  --tenant or KEEL_SERVE_TENANT still wins. "usage show" remains
+  PostgreSQL-only: SQLite projects have no usage_ledger table.
 
 The plaintext tenant API key is printed exactly once, by "tenant create" /
 "key create". It is stored only as a SHA-256 hash; there is no command that shows
 it again.
 
 Environment:
-  KEEL_DSN                 PostgreSQL DSN (default: the local development cluster)
-  KEEL_NO_AUTO_DB          disable auto-init of the local cluster when KEEL_DSN is unset
   KEEL_SERVE_TENANT        default tenant UUID for bootstrap/reset
 `)
 }
 
 // adminProjectFlags registers the storage-selection flags every admin
-// subcommand shares. --project is empty on the legacy KEEL_DSN path.
+// subcommand shares. Without --project the global config is the source.
 func adminProjectFlags(fs *flag.FlagSet) (project, global *string) {
 	project = fs.String("project", "", "project directory containing keel.toml (uses its [storage] backend)")
-	global = fs.String("config", "", "global deployment config for --project (default $KEEL_HOME/config.toml or ~/.keel/config.toml)")
+	global = fs.String("config", "", "global deployment config (default $KEEL_HOME/config.toml or ~/.keel/config.toml)")
 	return project, global
 }
 
-// adminTarget resolves where one admin command reads and writes: either the
-// project document named by --project/--config, or the legacy KEEL_DSN path.
+// adminTarget resolves where one admin command reads and writes: the project
+// document named by --project, or the deployment-wide global config.
 type adminTarget struct {
 	project *deploymentconfig.Project
 }
 
-// parseAdminTarget loads the effective project document when projectRoot is
-// set. It uses the same layered loader as keel serve, including the env
-// callback that resolves dsn_env secrets.
+// parseAdminTarget loads the effective document through the same layered loader
+// as keel serve, including the env callback that resolves dsn_env secrets.
+// Without --project the global config is the root layer: this is the
+// $KEEL_HOME/config.toml path that replaced the old KEEL_DSN/dev-cluster
+// fallback.
 func parseAdminTarget(projectRoot, globalPath string) (*adminTarget, error) {
 	root := strings.TrimSpace(projectRoot)
+	global := strings.TrimSpace(globalPath)
 	if root == "" {
-		return &adminTarget{}, nil
+		if global == "" {
+			global = deploymentconfig.DefaultGlobalPath()
+		}
+		if global == "" {
+			return nil, errors.New("storage config is required: pass --project or --config (KEEL_HOME is unset)")
+		}
+		abs, err := filepath.Abs(global)
+		if err != nil {
+			return nil, fmt.Errorf("--config %s: %w", global, err)
+		}
+		if info, err := os.Stat(abs); err != nil {
+			return nil, fmt.Errorf("no --project and global config %s: %w; pass --project or --config", abs, err)
+		} else if info.IsDir() {
+			return nil, fmt.Errorf("--config %s is a directory; pass the config file", abs)
+		}
+		// The global file's directory is the layered loader's root: the global
+		// layer supplies [storage] and any [server] tenant default.
+		root, global = filepath.Dir(abs), abs
 	}
 	project, err := deploymentconfig.LoadProject(root,
-		deploymentconfig.WithGlobalPath(strings.TrimSpace(globalPath)),
+		deploymentconfig.WithGlobalPath(global),
 		deploymentconfig.WithEnv(os.LookupEnv),
 	)
 	if err != nil {
-		return nil, fmt.Errorf("--project %s: %w", root, err)
+		if strings.TrimSpace(projectRoot) != "" {
+			return nil, fmt.Errorf("--project %s: %w", root, err)
+		}
+		return nil, fmt.Errorf("--config %s: %w", global, err)
 	}
 	return &adminTarget{project: project}, nil
 }
 
-// tenantDefault is the project's [server] tenant, or uuid.Nil when the project
-// does not pin one. It is only a fallback: explicit flags and environment
-// values win.
+// tenantDefault is the document's [server] tenant, or uuid.Nil when it does not
+// pin one. It is only a fallback: explicit flags and environment values win.
 func (t *adminTarget) tenantDefault() (uuid.UUID, error) {
 	if t == nil || t.project == nil {
 		return uuid.Nil, nil
@@ -154,67 +177,22 @@ func (t *adminTarget) tenantDefault() (uuid.UUID, error) {
 	return tenantID, nil
 }
 
-// open opens the storage selected by the project, or falls back to the legacy
-// KEEL_DSN path when no project was given. A project without [storage] fails
-// instead of silently connecting to an unrelated database.
-func (t *adminTarget) open(ctx context.Context, stderr io.Writer) (*store.Store, error) {
+// open opens the storage selected by the project/global document. A document
+// without [storage] fails instead of silently connecting to an unrelated
+// database.
+func (t *adminTarget) open(ctx context.Context) (*store.Store, error) {
 	if t == nil || t.project == nil {
-		return adminStore(ctx, stderr)
+		return nil, errors.New("admin storage is not configured; pass --project or --config")
 	}
-	storage := t.project.Config.Storage
-	cfg := store.Config{
-		DSN:                         storage.SQLiteControl,
-		SQLiteTenantDir:             storage.SQLiteTenants,
-		DisableRLS:                  storage.DisableRLS,
-		SQLiteBusyTimeout:           storage.SQLiteBusyTimeout,
-		SQLiteWALLimit:              storage.SQLiteWALLimit,
-		SQLiteFailClosedOnSyncError: storage.SQLiteFailClosedOnSyncError,
+	selection, err := resolveCoreMount(t.project.Config, t.project.Secrets)
+	if err != nil {
+		return nil, fmt.Errorf("project %s: %w", t.project.Root, err)
 	}
-	switch storage.Backend {
-	case deploymentconfig.StoragePostgres:
-		cfg.Backend = store.BackendPostgres
-		cfg.DSN = t.project.Secrets.DSN
-	case deploymentconfig.StorageSQLite:
-		cfg.Backend = store.BackendSQLite
-	default:
-		return nil, fmt.Errorf("project %s has no [storage] selection; set [storage] backend = \"sqlite\" or \"postgres\"", t.project.Root)
-	}
+	cfg := selection.storeConfig(uuid.Nil, nil)
 	st, err := store.Open(ctx, cfg)
 	if err != nil {
-		return nil, fmt.Errorf("project %s storage (%s): %w", t.project.Root, storage.Backend, err)
-	}
-	return st, nil
-}
-
-// adminStore opens the legacy KEEL_DSN store for one command. It is closed
-// before the process exits; schema migration runs (idempotent) so the first
-// command on a fresh database works. The legacy path stays PostgreSQL-only:
-// SQLite deployments pass --project so the tenant directory matches serve.
-func adminStore(ctx context.Context, stderr io.Writer) (*store.Store, error) {
-	dsn := strings.TrimSpace(os.Getenv("KEEL_DSN"))
-	if dsn == "" {
-		if envBool("KEEL_NO_AUTO_DB") {
-			return nil, errors.New("KEEL_DSN is required; KEEL_NO_AUTO_DB disables the local development cluster")
-		}
-		var dir string
-		var err error
-		dsn, dir, err = ensureAutoDevDB(stderr)
-		if err != nil {
-			return nil, err
-		}
-		fmt.Fprintf(stderr, "keel admin: no KEEL_DSN, using the local development database at %s\n", dir)
-	}
-	st, err := store.Open(ctx, store.Config{
-		DSN:        dsn,
-		Backend:    store.BackendPostgres,
-		DisableRLS: strings.EqualFold(strings.TrimSpace(os.Getenv("KEEL_RLS")), "off"),
-	})
-	if err != nil {
-		return nil, err
-	}
-	if err := st.RequirePostgres(); err != nil {
-		st.Close()
-		return nil, err
+		return nil, fmt.Errorf("project %s storage (mount %s, %s): %w",
+			t.project.Root, selection.Mount.Name, selection.Backend, err)
 	}
 	return st, nil
 }
@@ -250,7 +228,7 @@ func runAdminBootstrap(args []string, stdout, stderr io.Writer) int {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	st, err := target.open(ctx, stderr)
+	st, err := target.open(ctx)
 	if err != nil {
 		fmt.Fprintf(stderr, "keel admin: %v\n", err)
 		return 1
@@ -342,7 +320,7 @@ func runAdminReset(args []string, stdout, stderr io.Writer) int {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	st, err := target.open(ctx, stderr)
+	st, err := target.open(ctx)
 	if err != nil {
 		fmt.Fprintf(stderr, "keel admin: %v\n", err)
 		return 1
@@ -450,7 +428,7 @@ func runAdminTenantCreate(args []string, stdout, stderr io.Writer) int {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	st, err := target.open(ctx, stderr)
+	st, err := target.open(ctx)
 	if err != nil {
 		fmt.Fprintf(stderr, "keel admin: %v\n", err)
 		return 1
@@ -490,7 +468,7 @@ func runAdminTenantList(args []string, stdout, stderr io.Writer) int {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	st, err := target.open(ctx, stderr)
+	st, err := target.open(ctx)
 	if err != nil {
 		fmt.Fprintf(stderr, "keel admin: %v\n", err)
 		return 1
@@ -539,7 +517,7 @@ func runAdminTenantShow(args []string, stdout, stderr io.Writer) int {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	st, err := target.open(ctx, stderr)
+	st, err := target.open(ctx)
 	if err != nil {
 		fmt.Fprintf(stderr, "keel admin: %v\n", err)
 		return 1
@@ -628,7 +606,7 @@ func runAdminQuotaSet(args []string, stdout, stderr io.Writer) int {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	st, err := target.open(ctx, stderr)
+	st, err := target.open(ctx)
 	if err != nil {
 		fmt.Fprintf(stderr, "keel admin: %v\n", err)
 		return 1
@@ -688,7 +666,7 @@ func runAdminQuotaShow(args []string, stdout, stderr io.Writer) int {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	st, err := target.open(ctx, stderr)
+	st, err := target.open(ctx)
 	if err != nil {
 		fmt.Fprintf(stderr, "keel admin: %v\n", err)
 		return 1
@@ -752,7 +730,7 @@ func runAdminUsageShow(args []string, stdout, stderr io.Writer) int {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	st, err := target.open(ctx, stderr)
+	st, err := target.open(ctx)
 	if err != nil {
 		fmt.Fprintf(stderr, "keel admin: %v\n", err)
 		return 1

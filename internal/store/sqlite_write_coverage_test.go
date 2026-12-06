@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package store
 
 // Coverage tests for the embedded write front end: every Store write path,
@@ -1098,6 +1096,11 @@ func TestSQLiteControlAndOpenTenantQueuesAreIndependent(t *testing.T) {
 func TestSQLiteTenantOpenGateSerializesSlotlessReaders(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
+	// Each handshake step below asserts "eventually", not "quickly": the proof
+	// is that the second reader waits on one in-flight open. A 5s wall clock
+	// flaked once under -race on a loaded host, so the bound is 30s while the
+	// 60s ctx still fails a genuinely hung gate before the package timeout.
+	const waitBound = 30 * time.Second
 	st := openSQLiteTestStoreWithBusy(t, filepath.Join(t.TempDir(), "coverage-cold-open.db"), time.Millisecond)
 	tenant := uuid.New()
 	if created, err := st.CreateTenantReport(ctx, tenant, "cold-open"); err != nil || !created {
@@ -1119,7 +1122,7 @@ func TestSQLiteTenantOpenGateSerializesSlotlessReaders(t *testing.T) {
 	}()
 	select {
 	case <-started:
-	case <-time.After(5 * time.Second):
+	case <-time.After(waitBound):
 		t.Fatal("first reader never entered the open gate")
 	}
 
@@ -1127,7 +1130,7 @@ func TestSQLiteTenantOpenGateSerializesSlotlessReaders(t *testing.T) {
 	go func() {
 		secondDone <- st.TenantRead(ctx, tenant, func(TenantQuerier) error { return nil })
 	}()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(waitBound)
 	for backend.tenants.openGateWaitCount() == 0 {
 		if time.Now().After(deadline) {
 			close(release)
@@ -1142,7 +1145,7 @@ func TestSQLiteTenantOpenGateSerializesSlotlessReaders(t *testing.T) {
 			if err != nil {
 				t.Fatalf("%s reader: %v", name, err)
 			}
-		case <-time.After(5 * time.Second):
+		case <-time.After(waitBound):
 			t.Fatalf("%s reader did not finish after the gate opened", name)
 		}
 	}

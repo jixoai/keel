@@ -1,5 +1,3 @@
-//go:build sqlite
-
 // Encrypted tenant secrets on SQLite (tenant schema v13).
 //
 // The value is AES-256-GCM ciphertext at rest, sealed by the same SecretBox and

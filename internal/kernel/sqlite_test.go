@@ -1,10 +1,8 @@
-//go:build sqlite
-
 package kernel
 
-// SQLite core session-log tests. They run only in the lite build
-// (`go test -tags sqlite ./internal/kernel`), because the store package links
-// modernc.org/sqlite there. The PostgreSQL suite in kernel_test.go stays the
+// SQLite core session-log tests. They run in the default suite
+// (`go test ./internal/kernel`), because every build links modernc.org/sqlite.
+// The PostgreSQL suite in kernel_test.go stays the
 // reference for the full LogStore contract; this file pins the subset the
 // SQLite backend implements and the typed refusals of everything else.
 
@@ -22,7 +20,6 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/jixoai/keel/internal/store"
-	"github.com/jixoai/keel/internal/store/storage"
 )
 
 // sqliteLogSubset is the supported surface of SQLiteStore as a compile-time
@@ -711,28 +708,41 @@ func TestSQLiteLogConcurrentAppendSerialized(t *testing.T) {
 	}
 }
 
-func TestSQLiteLogUnsupportedMethodsAreTyped(t *testing.T) {
+// TestSQLiteLogProjectionMethodsAreImplemented pins the parity slice's kernel
+// seam: the checkpoint and compaction-task projection methods now run on the
+// tenant file. Their retention and recovery contracts are asserted in
+// sqlite_checkpoint_prune_test.go and sqlite_compaction_task_test.go; this test
+// is the typed-answer smoke check that no method still answers a raw refusal.
+func TestSQLiteLogProjectionMethodsAreImplemented(t *testing.T) {
 	f := newSQLiteLogFixture(t)
 	ctx := f.ctx
 
-	unsupported := func(name string, err error) {
-		t.Helper()
-		if !errors.Is(err, storage.ErrUnsupported) {
-			t.Fatalf("%s = %v, want storage.ErrUnsupported", name, err)
-		}
+	if _, err := f.log.PruneCheckpoints(ctx, f.tenant, f.session, PruneRequest{MaxCheckpoints: 1}); err != nil {
+		t.Fatalf("PruneCheckpoints = %v, want a supported prune", err)
 	}
-	_, err := f.log.PruneCheckpoints(ctx, f.tenant, f.session, PruneRequest{MaxCheckpoints: 1})
-	unsupported("PruneCheckpoints", err)
-	_, err = f.log.PruneCheckpointRequests(ctx, f.tenant, f.session, CheckpointRequestPruneRequest{MaxRequests: 1})
-	unsupported("PruneCheckpointRequests", err)
-	unsupported("SaveCompactionTask", f.log.SaveCompactionTask(ctx, f.tenant, f.session, CompactionTaskCheckpoint{RequestID: "r"}))
-	_, _, err = f.log.LoadCompactionTask(ctx, f.tenant, f.session, "r")
-	unsupported("LoadCompactionTask", err)
-	_, err = f.log.ListCompactionTasks(ctx, f.tenant, f.session)
-	unsupported("ListCompactionTasks", err)
-	unsupported("DeleteCompactionTask", f.log.DeleteCompactionTask(ctx, f.tenant, f.session, "r"))
-	_, err = f.log.PruneCompactionTasks(ctx, f.tenant, f.session, CompactionTaskPruneRequest{MaxTasks: 1})
-	unsupported("PruneCompactionTasks", err)
+	if _, err := f.log.PruneCheckpointRequests(ctx, f.tenant, f.session, CheckpointRequestPruneRequest{MaxRequests: 1}); err != nil {
+		t.Fatalf("PruneCheckpointRequests = %v, want a supported prune", err)
+	}
+	// The compaction-task ledger is implemented on the tenant file now (tenant
+	// schema v18); its recovery contract is asserted in
+	// sqlite_compaction_task_test.go.
+	if err := f.log.SaveCompactionTask(ctx, f.tenant, f.session, CompactionTaskCheckpoint{
+		RequestID: "r", Phase: CompactionPhaseSelect,
+	}); err != nil {
+		t.Fatalf("SaveCompactionTask = %v, want a supported write", err)
+	}
+	if _, found, err := f.log.LoadCompactionTask(ctx, f.tenant, f.session, "r"); err != nil || !found {
+		t.Fatalf("LoadCompactionTask = found=%v err=%v", found, err)
+	}
+	if tasks, err := f.log.ListCompactionTasks(ctx, f.tenant, f.session); err != nil || len(tasks) != 1 {
+		t.Fatalf("ListCompactionTasks = %v err=%v", tasks, err)
+	}
+	if err := f.log.DeleteCompactionTask(ctx, f.tenant, f.session, "r"); err != nil {
+		t.Fatalf("DeleteCompactionTask = %v", err)
+	}
+	if _, err := f.log.PruneCompactionTasks(ctx, f.tenant, f.session, CompactionTaskPruneRequest{MaxTasks: 1}); err != nil {
+		t.Fatalf("PruneCompactionTasks = %v, want a supported prune", err)
+	}
 
 	// AddBlobRefs is implemented in the append transaction now: an empty set is
 	// a no-op and is covered by the blob-ref tests.

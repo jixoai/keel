@@ -110,6 +110,15 @@ setClientCapabilities({
   "session.search": true,
   "session.export": true,
   "session.deliverables": true,
+  // Settings › Storage. This client renders the topology page; the deployment
+  // half (`GET /v1/capabilities`) is still a separate fact, and the page also
+  // treats the storage routes' own 403 as the per-caller read-only truth (the
+  // backend's `storage.manage` bit is wired per deployment today).
+  "storage.manage": true,
+  // The topology tail (`GET /v1/storage/events`): this client reads it through
+  // the fetch stream, so the deployment half (`storage.events`) is what
+  // decides; a deployment that reports it off keeps the page's poll.
+  "storage.events": true,
 });
 
 // The plugin UI runtime's base slots (keel.ui's declarations). Installed once,

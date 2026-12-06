@@ -66,42 +66,25 @@ jobs:
         # suites exercise schema migrations and legacy-table refusal, so package
         # binaries must not open it concurrently; `-p 1` is the supported
         # integration mode (tests within a package still run normally).
-        run: go test -race -p 1 ./...
-      # The default build deliberately excludes the SQLite board adapter to
-      # stay under the binary-size gate. This tagged suite compiles and tests
-      # the SQLite mount (factory, 0600, tenant isolation, restart) plus the
-      # PostgreSQL regression on the same binary.
-      - name: go test -race -tags keel_board_sqlite
+        # -timeout 30m: SQLite is compiled unconditionally now, so the store
+        # package runs its full SQLite suite (roughly 200 tests, several of them
+        # multi-tenant writers) under the race detector. That exceeds Go's 10m
+        # per-package default, which used to cover only the tagged subset.
+        run: go test -race -p 1 -timeout 30m ./...
+      # SQLite is the always-compiled standard storage, so the untagged
+      # `go test -race ./...` above already covers the store, kernel, placement,
+      # board, superagent, plugin-namespace and cmd/keel SQLite suites. This
+      # job runs the whole pgtest store binary: it holds the PostgreSQL tests
+      # that cannot live in the default in-package binary (the readiness schema
+      # probe needs CREATE SCHEMA rights, and the run/queue regression shares
+      # its migrated helper). The tag moves that PG-only path; it never skips
+      # SQLite.
+      - name: go test -tags pgtest (PostgreSQL store suite)
         env:
           KEEL_TEST_DSN: postgres://postgres:runtime@127.0.0.1:5432/runtime?sslmode=disable
-        run: go test -race -tags keel_board_sqlite -p 1 ./internal/boardintegration ./cmd/keel ./internal/architecture
+        run: go test -tags pgtest ./internal/store
       - name: go build
         run: go build ./...
-      # SQLite is a build-tagged lite backend. Compile and test it explicitly so
-      # a tagged-only regression cannot hide behind the default (PostgreSQL)
-      # build. The command tests pin that cmd/runtime and cmd/keel refuse a
-      # SQLite DSN typed instead of panicking on a nil pool.
-      - name: sqlite store subset
-        run: go test -tags sqlite ./internal/store/... ./internal/kernel ./internal/handoff ./internal/httpapi ./internal/placement/... ./internal/harnessapi
-      - name: sqlite store race
-        run: go test -race -tags sqlite -p 1 ./internal/store/...
-      - name: sqlite command guards
-        run: go test -tags sqlite ./cmd/runtime ./cmd/keel -run 'SQLite|RequirePostgres'
-      - name: sqlite build
-        run: go build -tags sqlite ./...
-      # The complete lite graph needs both tags: SQLite core storage plus the
-      # board's SQLite adapter. Keep this combined suite in CI so a
-      # tag-interaction regression cannot hide in either single-tag run.
-      - name: sqlite lite graph (combined tags)
-        run: go test -tags 'sqlite keel_board_sqlite' ./cmd/keel ./internal/store/... ./internal/placement/... ./internal/kernel/... ./internal/boardintegration/... ./internal/superagentstore/...
-      - name: go build -tags keel_board_sqlite
-        run: go build -tags keel_board_sqlite ./...
-      # The full lite artifact combines the SQLite core and board adapters. A
-      # combined-tag build/test prevents either half from drifting.
-      - name: lite build (sqlite + board)
-        run: go build -tags "sqlite keel_board_sqlite" ./...
-      - name: lite full graph tests
-        run: go test -tags "sqlite keel_board_sqlite" ./cmd/keel ./internal/store/... ./internal/placement/... ./internal/kernel/... ./internal/boardintegration/... ./internal/superagentstore/...
       # The VmRSS gate is shell/Python, not covered by `go test`: run its
       # parser/sum/threshold fixtures (synthetic /proc and ps tables, no
       # processes, no network). A broken gate must not reach a delivery.

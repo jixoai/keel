@@ -7,8 +7,7 @@
 ## 1. `keel serve`——Harness 宿主
 
 ```bash
-export KEEL_DSN='postgres://postgres:<password>@127.0.0.1:13741/runtime?sslmode=disable'
-export KEEL_SERVE_TENANT=<tenant-uuid>          # 仅下面的 keel admin 使用
+export KEEL_SERVE_TENANT=<tenant-uuid>          # 仅下面的 keel admin 默认值
 export KEEL_SECRET_KEY='<32-byte base64/hex>'   # 给 session/CSRF cookie 签名
 
 cat > keel.toml <<'TOML'
@@ -20,18 +19,26 @@ auth = "required"
 tenant = "<tenant-uuid>"
 
 [storage]
-backend = "postgres"
-dsn_env = "KEEL_DSN"
+core_mount = "local"
+
+[[storage.mounts]]
+name = "local"
+engine = "sqlite"
+path = "./data/keel.db"
 TOML
 
-keel admin bootstrap --tenant "$KEEL_SERVE_TENANT"   # 空库首次
+keel admin bootstrap --project . --tenant "$KEEL_SERVE_TENANT"   # 空库首次
 keel serve --project .
 ```
 
-生效文档为全局 `<project>/keel.toml` < `<project>/keel.local.toml`。监听、认证、租户、存储、
-assembly、MCP 与模块拓扑只来自这份文档；`keel serve`/`keel daemon` 拒绝旧拓扑 flag 和环境变量
-（`--dsn`、`--tenant`、`--auth`、`--addr`、`KEEL_DSN`、`KEEL_SERVE_TENANT`、`KEEL_CONFIG_FILE`、
-`KEEL_BOARD_*` 等）。
+生效文档为全局 `<project>/keel.toml` < `<project>/keel.local.toml`。监听、认证、租户、
+存储 mount、assembly、MCP 与模块拓扑只来自这份文档；`keel serve`/`keel daemon` 拒绝旧拓扑
+flag 和环境变量（`--dsn`、`--tenant`、`--auth`、`--addr`、`KEEL_DSN`、`KEEL_SERVE_TENANT`、
+`KEEL_CONFIG_FILE`、`KEEL_BOARD_*` 等）。
+
+需要外部 PostgreSQL 时声明第二个 mount 并把 `core_mount` 指过去（`dsn_env` 只写环境变量名，
+DSN 不写进文档）。见
+[存储 mount](https://github.com/jixoai/keel/blob/main/docs/STORAGE-MOUNTS.md)。
 
 | 变量 / flag | 含义 | 默认 |
 | --- | --- | --- |
@@ -41,11 +48,9 @@ assembly、MCP 与模块拓扑只来自这份文档；`keel serve`/`keel daemon`
 | `[server].auth` | `required`、`local-only` 或 `off` | `required` |
 | `[server].tenant` | 本进程代表的单一租户（开启认证时必需） | — |
 | `[server].insecure` | `auth = "off"` 的显式确认 | `false` |
-| `[storage].backend` | `postgres`（默认 `keel` 构建）或 `sqlite`（`keel-lite` 构建；`profile = "single"`） | — |
-| `[storage].dsn_env` | 存放 DSN 的环境变量名 | — |
-| `[storage].disable_rls` | 托管集群跳过 RLS 迁移 | `false` |
+| `[storage].core_mount` | 承载 core 的 `[[storage.mounts]]` 名 | — |
+| `[[storage.mounts]]` | `name`、`engine = "sqlite" \| "postgres"`、`path` 或 `dsn_env`/`schema`/`profile` | — |
 | `[assembly].file` | 租户 assembly `config.toml`（原 `--config-file` 角色） | — |
-| `KEEL_DSN` | 被 `[storage].dsn_env` 引用的 PostgreSQL DSN | — |
 | `KEEL_SECRET_KEY` | 32 字节 base64/hex，签 cookie + CSRF；同时启用 AES-256-GCM 租户密钥存储 | `auth=required` 时必需 |
 | `KEEL_BOOTSTRAP_TOKEN` | 容器式首次启动的一次性 setup token | — |
 | `KEEL_SERVE_WEB_DIR` / `--web-dir` | 静态 web 构建目录 | `web/dist` |
@@ -57,14 +62,8 @@ assembly、MCP 与模块拓扑只来自这份文档；`keel serve`/`keel daemon`
 | `KEEL_RUNTIME_ID` | 写入 claim/审计的运行时身份（handoff） | hostname-pid |
 
 （运维 flag/环境变量见 `cmd/keel/main.go`；分层文档由 `internal/deploymentconfig` 加载并校验。
-`keel admin` 默认读 `KEEL_DSN`/`KEEL_SERVE_TENANT`，也可用 `--project <dir>` 复用分层文档，
-按 `[storage]` 选择 SQLite 或 PostgreSQL。）
-
-`keel`（精简）与 `keel-full` 是 PostgreSQL 变体：精简版首次使用下载运行时，full
-内嵌它。`keel-lite` 用 `[storage].backend = "sqlite"`、`sqlite_control` 与
-`sqlite_tenants` 选择 SQLite，从不内嵌也从不下载 PostgreSQL。
-`keel daemon` 在 `isolate = true` 时把项目监听器交给 child runtime（Unix）；
-Windows 使用文档化的 bounded-rebind 降级（见[下载](/zh/downloads)）。
+`keel admin` 默认读 `KEEL_SERVE_TENANT`，存储来自 `--project <dir>`（或全局配置），不再读
+`KEEL_DSN`。）
 
 暴露端口前值得知道的运维事实：
 
@@ -77,8 +76,9 @@ Windows 使用文档化的 bounded-rebind 降级（见[下载](/zh/downloads)）
   公网绑定拒绝启动（`cmd/keel/auth.go`）。
 - `keel serve` 是**单租户**（项目配置的 `[server].tenant`）；多租户复用需要多租户前置层
   （那是产品决策，不是 flag）。
-- 进程无状态：一切事实在 PostgreSQL（大 blob 另加 CAS），因此 `kill -9` 是被支持的失败模式，
-  而不是事故（`docs/ARCHITECTURE.md` §3）。
+- 进程无状态：一切事实在 core mount（默认 SQLite 文件，或外部 PostgreSQL mount；大 blob
+  另加 CAS），因此 `kill -9` 是被支持的失败模式，而不是事故（`docs/ARCHITECTURE.md` §3）。
+  SQLite 部署是单进程：新二进制启动前先停掉旧进程。
 - 仓库约定：开发端口位于 **13610–13799**；`keel serve` 默认 13750，TUI 默认连同一 origin
   （`cmd/keel/serve.go:66`）。
 
@@ -145,11 +145,11 @@ TUI 是同一个客户端（同一份 TSX、同一个 Harness API）在终端宿
 
 ## 5. 升级与回滚
 
-升级是 **handoff**，不是重启（`docs/HANDOFF.md`；完整描述见
-[恢复与压缩](/zh/harness/recovery-and-compaction) §3）：
+使用**外部 PostgreSQL mount** 时，升级可以走 **handoff**，而不是重启（`docs/HANDOFF.md`；
+完整描述见[恢复与压缩](/zh/harness/recovery-and-compaction) §3）：
 
 ```bash
-# 1) 启动新二进制（同一 DSN，不同的 KEEL_RUNTIME_ID）
+# 1) 启动新二进制（同一存储身份/DSN，不同的 KEEL_RUNTIME_ID）
 # 2) 让旧进程排水（人类账号 cookie + CSRF，或 Bot key）：
 curl -XPOST $old/v1/runtime/drain -b "$JAR" -H "X-Keel-CSRF: $CSRF" \
   -d '{"mode":"handoff","deadlineMs":30000}'
@@ -157,6 +157,9 @@ curl -XPOST $old/v1/runtime/drain -b "$JAR" -H "X-Keel-CSRF: $CSRF" \
 curl -s -b "$JAR" $old/v1/runtime/status     # claiming=false, inFlightRuns=0
 # 4) SSE 客户端收到 `event: drain` 后重连，并从 Last-Event-ID 续传
 ```
+
+默认 **SQLite mount** 没有跨进程租约：停掉旧进程，替换二进制后再启动。绝不要让两个写者
+指向同一组 SQLite 文件。
 
 强制纪律：
 

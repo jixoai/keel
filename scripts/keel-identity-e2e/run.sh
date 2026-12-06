@@ -277,7 +277,7 @@ done
 
 # ---- 5. serve -------------------------------------------------------------
 # Layered config: listener/auth/tenant/storage live in the generated project
-# layer; the DSN stays in the environment (storage.dsn_env = "KEEL_DSN").
+# layer; the DSN stays in the environment (the postgres mount's dsn_env = "KEEL_DSN").
 PROJECT="$RUN_DIR/serve-project"
 # shellcheck source=../lib/keel-project-config.sh
 source "$ROOT/scripts/lib/keel-project-config.sh"

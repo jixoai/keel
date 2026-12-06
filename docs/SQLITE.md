@@ -1,39 +1,45 @@
-# SQLite lite profile
+# SQLite storage engine (default)
 
-Status: build-tagged lite product graph (`-tags sqlite`, plus
-`keel_board_sqlite` for the board adapter). `keel serve --project` assembles the
-core session/event log, identity, placement, board and superagent from the
-layered project document with SQLite storage; no PostgreSQL DSN or process is
-required. The default binary remains PostgreSQL-only and does not link the
-SQLite driver.
+Status: SQLite is the default core engine in the single `keel` release.
+`keel serve --project` assembles the core session/event log, identity, placement,
+board and superagent from the layered project document with a SQLite mount; no
+PostgreSQL DSN or process is required. PostgreSQL is an optional **external**
+`[[storage.mounts]] engine = "postgres"` mount, never embedded or downloaded.
+See `docs/STORAGE-MOUNTS.md` for the engine → mount → binding model, namespaces
+and migration matrix.
 
-Release distribution is the `keel-lite-<version>-<os>-<arch>` archive (see
-`site/docs/harness/release.md`); v0.7.1 predates the three-variant matrix and
-shipped `keel-lite` inside the combined archive. `keel-lite` is the same CLI
-built with `-tags 'sqlite keel_board_sqlite keel_lite'`; it embeds the web client
-and board adapters, intentionally embeds no PostgreSQL runtime, and never
-downloads the `keel-pg-*` runtime asset. `keel-lite serve --project` serves one
-SQLite project; `keel-lite daemon` supervises isolated projects with the same
-daemon-owned listener handoff as the full build (Unix descriptor passing,
-Windows bounded rebind).
+The release binary is one `keel` per platform (see
+`site/docs/harness/release.md`). It embeds the web client, the platform native
+client where supported, the SQLite store, the board SQLite adapter and the
+SQLite kernel/placement graph. The build is tag-free: SQLite and board SQLite
+are compiled into the single binary unconditionally, so `go build ./cmd/keel`
+is the release build. There is no `keel-lite` variant, no storage build tag and
+no `keel-pg-*` runtime asset. `keel start` creates the local SQLite mount under
+`$KEEL_HOME/data/keel.db`; `keel serve --project` serves one project and
+`keel daemon` supervises isolated projects with the same daemon-owned listener
+handoff (Unix descriptor passing, Windows bounded rebind).
 
-Per-module selection comes from `keel.toml`: `[modules] identity/placement`,
-`[modules.board]` (own SQLite file or PostgreSQL schema) and
-`[modules.superagent]` (own SQLite file beside the core control DB, or a
-PostgreSQL schema). A disabled module opens no storage; an enabled module whose
-namespace or adapter is unavailable fails that project's startup with a typed
-error. PostgreSQL keeps the same graph with `kernel.NewPG`, the placement
-`PGStore` and the superagent PostgreSQL namespace.
+Per-module storage comes from the same mount document: core is
+`storage.core_mount`; `board` and `superagent` are namespaces that default to the
+core mount and may be bound to another declared mount
+(`keel storage bind board <mount>` / `keel storage bind superagent <mount>`;
+the binding is persisted in the core store's `storage_bindings` table and takes
+effect on the next restart). `[storage.mounts.namespaces]` overrides a
+namespace location when adopting an old SQLite file or PostgreSQL schema. A
+disabled module opens no storage; an enabled module whose namespace is
+unavailable fails that project's startup with a typed error. PostgreSQL keeps
+the same graph with `kernel.NewPG`, the placement `PGStore` and the PostgreSQL
+namespace provider.
 
 The handoff registry, notifications, approvals, durable bash jobs, submissions
 and session binding are dialect-neutral (they take `Store.ControlDB()` or the
 tenant-file boundary). The kernel log store takes `kernel.NewSQLite(*store.Store)`
-on SQLite. PostgreSQL-only product seams left unset on SQLite: transcript
-search/export, command execution, subagent-link projection, external-session
-projection and the trigger catch-up cursor. Their routes or capability bits
-report the truth (`commands.execute=false`, `triggers.catchup=false`, or a 501
-through the central `store.ErrUnsupported` mapping);
-no PostgreSQL SQL is sent to the control file. The plugin inventory/audit, stored
+on SQLite. The desktop product seams that once returned 501 are implemented on
+the tenant file in the parity slice: transcript search/export, command
+invocation/execution, subagent-link and external-session projections, the
+trigger catch-up cursor, supervisor event-JSON counters and checkpoint pruning.
+Their capability bits and the decision table below record the truth; no
+PostgreSQL SQL is sent to the control file. The plugin inventory/audit, stored
 model settings, encrypted tenant secrets, MCP OAuth credentials/pending steps and
 MCP app contexts are tenant tables on both backends (control schema v4 for the
 plugin inventory/audit; tenant schema v13 for the rest) and are mounted on
@@ -72,7 +78,7 @@ adapter pragma test.
 
 Readiness (`Store.CheckReady`) probes only the control DB and its schema version. It
 does not open tenant files or wait for MCP/skill/plugin discovery or sidecars. This is
-intentional for the lite project: every enabled module namespace is opened and
+intentional for the SQLite default: every enabled module namespace is opened and
 validated during startup before the listener binds, so a project whose board or
 superagent namespace cannot open never reaches readiness (startup fails typed). The
 readiness probe therefore stays a cheap control-schema check and does not re-open
@@ -227,27 +233,38 @@ SQLite has one writer per file; without write-side checkpoints a long-lived tena
 can let its WAL grow with no governance. The adapter runs a governor after each write
 slot is released (`store.Config.SQLiteWALLimit` → `sqliteadapter.Config.WALLimit`):
 
-- `storage.wal_limit` (default `64MiB`) bounds the WAL **while readers allow
+- `wal_limit` (default `64MiB`) bounds the WAL **while readers allow
   checkpointing**. `0` disables the size-triggered checkpoint; close still truncates.
   Accepted values: plain bytes, `KiB`, `MiB`, `GiB` (binary) and `KB`, `MB`, `GB`
   (decimal).
-- The governor measures with `PRAGMA wal_checkpoint(PASSIVE)` (`log_frames * page_size`).
-  Above the limit it attempts `PRAGMA wal_checkpoint(RESTART)` with a 100ms reader
-  budget. RESTART resets the log so later writes reuse the file; it does not shrink the
-  file's high-water mark (TRUNCATE does that at close).
+- The governor costs one `stat` of `<path>-wal` per write release and runs a PASSIVE
+  measurement (`log_frames * page_size`) only when that file size is at or above the
+  limit. Above the limit it attempts `PRAGMA wal_checkpoint(RESTART)` with a 100ms
+  reader budget. RESTART resets the log so later writes reuse the file; it does not
+  shrink the file's high-water mark (TRUNCATE does that at close). The stat is a sound
+  upper bound: a WAL file with n frames is `32 + n*(page_size+24)` bytes while PASSIVE
+  reports at most `n*page_size` active bytes, and neither a RESTART nor a later write
+  leaves the file below its live log. A stat error or a missing `-wal` file falls back
+  to the PASSIVE path, so an unreadable size is never read as "under limit".
 - A reader holding an old WAL snapshot prevents RESTART from resetting the log. In that
   case the WAL can exceed the limit for the reader's lifetime: the governor backs off
   by a quarter of the limit and reports `busy`/`timeout`; the adapter does not claim an
   absolute bound independent of readers.
 - The check runs outside the write slot and on a dedicated one-connection pool, so a
   slow reader cannot stall writers or consume a tenant's 1–2 main connections. At most
-  one check is in flight per file.
+  one check is in flight per file. Checks that end with the WAL still above the limit
+  (busy RESTART, an unreached retry threshold) are throttled to one per 250ms per file,
+  so a held reader cannot turn every write release into a query plus a 100ms reader
+  wait; a first crossing of the limit is not delayed.
 - A busy/timed-out checkpoint backs off until the WAL has grown by another quarter of
   the limit (`limit/4`); it never retries in a tight loop. A failed measurement has no
   byte count to compare, so it uses a short bounded time backoff and the next write
   release does not issue another PASSIVE measurement until it expires. A checkpoint-path
   I/O error also feeds the file's sync-failure latch (see below) and always sets a
   backoff, so a persistent error cannot turn every write release into a retry.
+- `sqlite_wal_bytes` is the last PASSIVE measurement, not a file-size estimate: a file
+  that never crosses the limit reports no sample, because the fast path does not
+  measure it.
 - Commits are never reordered or lost: the governor only checkpoints frames that are
   already durable.
 
@@ -255,7 +272,7 @@ slot is released (`store.Config.SQLiteWALLimit` → `sqliteadapter.Config.WALLim
 
 The adapter detects SQLite's I/O error family (`SQLITE_IOERR`, primary result code 10,
 including extended codes) on WAL/main-database write or sync. With
-`storage.sqlite_fail_closed_on_sync_error = true` (default), the affected `*DB` latches:
+`fail_closed_on_sync_error = true` (default on a SQLite mount), the affected `*DB` latches:
 every later Query/QueryRow/Exec/Begin/Ping returns a typed error satisfying both
 `errors.Is(err, sqliteadapter.ErrSyncFailed)` and `errors.Is(err, storage.ErrTransient)`.
 
@@ -292,26 +309,40 @@ The SQLite adapter reports fixed-cardinality metrics through the existing regist
 lives in the external `keel-board` module, so it does not emit these series in this
 change; the core control/tenant files do.
 
+## Benchmarks
+
+Hot-path baselines (events, loads, checkpoints, tasks, blobs, WAL pressure) and the measurement environment live in [SQLITE-BENCHMARKS.md](SQLITE-BENCHMARKS.md).
+
 ## Backup and restore
 
 Stop the writer (the `keel` process) before a filesystem-level backup, or use SQLite's
 online backup on each file:
 
 ```sh
-# Per file, while the process is stopped or the file is not being written:
-sqlite3 control.db "PRAGMA wal_checkpoint(TRUNCATE);"
-sqlite3 control.db ".backup 'backup/control.db'"
-for f in control.db.tenants/*.db; do
+# Per file, while the process is stopped or the file is not being written.
+# Default local layout: $KEEL_HOME/data/keel.db, keel.db.tenants/, keel.board.db,
+# keel.superagent.db; a mount may override the paths.
+sqlite3 keel.db "PRAGMA wal_checkpoint(TRUNCATE);"
+sqlite3 keel.db ".backup 'backup/keel.db'"
+for f in keel.db.tenants/*.db; do
   sqlite3 "$f" "PRAGMA wal_checkpoint(TRUNCATE);"
   sqlite3 "$f" ".backup 'backup/tenants/$(basename "$f")'"
+done
+for f in keel.board.db keel.superagent.db; do
+  [ -f "$f" ] || continue
+  sqlite3 "$f" "PRAGMA wal_checkpoint(TRUNCATE);"
+  sqlite3 "$f" ".backup 'backup/$(basename "$f")'"
 done
 ```
 
 Do not copy only the main `.db` file while WAL files may contain committed frames; copy
-the control DB and all tenant files as a set. A tenant file is refused if its catalog row
+the control DB and all tenant/module files as a set. A tenant file is refused if its catalog row
 says `initialized=1` but the file is missing, empty, or its `tenant_meta` does not match
 the requested tenant. Restoring only some tenant files leaves those tenants failing
-closed rather than serving an empty ledger.
+closed rather than serving an empty ledger. Move `storage-identity.json` together with
+the core files; a database copied to a new path while the anchor still records the old
+location hash is refused by the identity check (a fresh path with no anchor at all is
+instead adopted from the database's own `deployment_id`; see `docs/STORAGE-MOUNTS.md`).
 
 ## Migrations
 
@@ -339,14 +370,22 @@ migration if another change claims the same version.
 
 ## CI
 
-- Build the lite code with `-tags sqlite`: `go test -tags sqlite ./internal/store/... ./internal/kernel`,
-  `go build -tags sqlite ./...`.
-- The default PostgreSQL artifact does not link modernc.org/sqlite; this keeps the
-  existing 4 MiB binary-size gate green. The lite artifact is built with
-  `-tags 'sqlite keel_board_sqlite'` (see the release workflow).
-- `cmd/runtime` remains PostgreSQL-only. `keel serve --project` serves the lite
-  graph on SQLite, and `keel admin ... --project <dir>` opens the same project's
-  SQLite control/tenant files (bootstrap, reset, tenant and quota commands).
+- SQLite is always compiled, so the default suite covers it:
+  `go test ./internal/store/... ./internal/kernel ./cmd/keel`,
+  `go build ./...`.
+- The PostgreSQL-only store tests are tagged `pgtest`: the readiness schema
+  probe needs `CREATE SCHEMA`/`ALTER TABLE` rights, and the run/queue regression
+  shares that migrated helper. CI runs `go test -tags pgtest ./internal/store`
+  against `KEEL_TEST_DSN`. That tag splits the PG helper/test path only; it
+  never skips SQLite.
+- Release builds are tag-free and ship the single `keel` archive; there is no
+  PostgreSQL-only release artifact to keep under a separate size gate.
+  `scripts/binary-size.sh` gates growth of `cmd/keel` and `cmd/runtime` per
+  dependency change.
+- `cmd/runtime` remains PostgreSQL-only. `keel serve --project` serves the
+  SQLite-mounted product graph, and `keel admin ... --project <dir>` opens the
+  same project's SQLite control/tenant files (bootstrap, reset, tenant and quota
+  commands).
 
 ## Runs, queue and leases
 
@@ -372,16 +411,16 @@ initialized tenant files: each file is read on its own and a claim is still one
 single-file transaction; no transaction spans files. Global claim fairness merges each
 file's oldest candidate by `(updated_at, tenant_id, session_id)`; the supervisor list
 merges per-file pages and sorts/truncates, preserving the global top-N and keyset order.
-Cost is one file read per initialized tenant per call (a lite-profile limit). A missing
+Cost is one file read per initialized tenant per call (a SQLite multi-file limit). A missing
 initialized tenant file fails the scan rather than being treated as an empty queue.
 
 The kernel's fenced session-lease authority has an SQLite implementation
-(`kernel.NewSQLite`); the supervisor's event-JSON counters are still PostgreSQL-only and
-return `ErrUnsupported`. The control-database placement store (`PGStore`) remains
-PostgreSQL SQL, but placement itself is no longer PostgreSQL-only: the lite backend has
-its own store over the tenant files (see "Placement" below). The remaining supervisor reads stay
-PostgreSQL-only and return `ErrUnsupported` on SQLite; `keel serve` gates those
-product seams and reports the affected capabilities false.
+(`kernel.NewSQLite`); the supervisor event-JSON counters are implemented over
+`json_extract` on the tenant event ledger. The control-database placement store
+(`PGStore`) remains PostgreSQL SQL, but placement itself is no longer
+PostgreSQL-only: the SQLite backend has its own store over the tenant files (see
+"Placement" below). `keel serve` wires both implementations and reports the
+capability truthfully.
 
 ## Placement
 
@@ -435,10 +474,10 @@ an autoincrement row id instead of a tenant-led primary key, but every query sti
 Blob admission preserves PostgreSQL's rules: content dedupe is `(tenant_id, sha256)`;
 `AddRef` inserts one row per `(blob, session, event_seq)` from a same-tenant *complete*
 blob, so a replayed event cannot increment `ref_count` twice. The reference insert and the
-counter update share `AddRef`'s own tenant transaction, serialized by `BEGIN IMMEDIATE`;
-the event is a separate write because `AddRefTx` is unsupported in SQLite mode (it needs
-a PostgreSQL savepoint and the FK/KEY SHARE race, see below), so this path does not claim
-event+ref atomicity.
+counter update share `AddRef`'s own tenant transaction, serialized by `BEGIN IMMEDIATE`.
+`AddRefTx` (the caller's-transaction form) runs in a tenant `SAVEPOINT`, so the kernel's
+event append and its reference projection commit or roll back as one fact; a rejected
+admission rolls back to the savepoint and leaves the outer transaction healthy.
 The PostgreSQL FK/KEY SHARE race cannot occur, and the composite FK still cascades on
 delete. `CompleteBlob` marks the row and records `storage_bytes` (and
 `image_bytes` for `image/*`) with the blob id as the dedupe key, exactly once. Thumbnail
@@ -462,10 +501,11 @@ transaction and refuses a row tagged with another tenant/session (the file holds
 one tenant's ledger). `ListChildTaskCardRows` is the tenant-local parent/child join with
 the same `(updated_at, task_id)` keyset order.
 
-`AddRefTx` (a reference inside a caller's transaction, used by the PostgreSQL kernel) stays
-`ErrUnsupported` in SQLite mode: it depends on a PostgreSQL savepoint and the FK/KEY SHARE
-race. The supported `AddRef` records the reference in its own tenant-file transaction.
-`GetTenantQuota` / `SetTenantQuota` (control-database quota rows) are not ported yet.
+`AddRefTx` is the caller's-transaction form of `AddRef`: the adapter's `Begin` is a
+`SAVEPOINT`, and a rejected reference (an incomplete, foreign or already-swept blob)
+rolls back to that savepoint and reports success with zero refs, leaving the
+caller's tenant transaction healthy. `GetTenantQuota` / `SetTenantQuota`
+(control-database quota rows) are not ported yet.
 
 ## Plugin platform state
 
@@ -627,8 +667,8 @@ round trips, first-writer-wins Create, Save/unknown sentinels, tenant isolation,
 order/session filters/limits, status transitions (approval service) and due
 selection/claim/reconciliation (notifications). The SQLite tests add two-tenant file
 isolation, close/reopen durability and malformed-JSON reads; the adapter tests cover the
-v5 → v6 upgrade and an ad-hoc v6 table refusal; `cmd/keel` adds a `-tags sqlite` wiring
-test that both services work with a nil PostgreSQL pool (the SQLite backend).
+v5 → v6 upgrade and an ad-hoc v6 table refusal; `cmd/keel` adds a wiring test that
+both services work with a nil PostgreSQL pool (the SQLite backend).
 
 ## Kernel core session log and fenced leases
 
@@ -651,7 +691,7 @@ and read as an unpinned run. The run fields the lease authority needs (`status`,
 slice (tenant schema v2). The columns are now read *and written* by the lease
 verbs under the same tenant-file writer lock.
 
-`-tags sqlite` exposes `kernel.NewSQLite(*store.Store) (*SQLiteStore, error)`.
+Every build exposes `kernel.NewSQLite(*store.Store) (*SQLiteStore, error)`.
 It implements the core `LogStore` seam: `BeginSession` (one live tenant-file
 transaction; `Lease` and `ExternalState` answer from the session row that
 transaction already read), `SessionTxn` `Append`/`AddBlobRefs`/`Dedupe`/
@@ -733,19 +773,19 @@ external mark) under the writer lock. Each attempt tries only its globally
 oldest candidate; a candidate that lost its race makes the next attempt re-scan
 (bounded, like PGStore's `claimScanAttempts`) instead of trying a staler entry
 from an obsolete snapshot. The cost is one read per initialized tenant per
-claim, the documented lite-profile limit.
+claim, the documented SQLite multi-file limit.
 
-Unsupported, typed `storage.ErrUnsupported`: checkpoint and checkpoint-request
-pruning, every compaction-task method, and placement admission/promotion (the
-placement package owns groups, slots and promotion; the kernel wake only honors
-an existing `group_id`). This is a kernel-seam boundary, not a lite-serve claim:
+Unsupported, typed `storage.ErrUnsupported`: the engine facts SQLite does not
+have (operator-scoped/RLS-bypass transactions, `LISTEN/NOTIFY`, cross-process
+leases) plus any method not listed in the capability matrix. This is a
+kernel-seam boundary, not a SQLite-serve claim:
 `keel serve --project` supports SQLite, and `keel admin --project` reuses the
 same storage selection for operator commands; `cmd/runtime` remains
 PostgreSQL-only.
 
 Tests in `internal/kernel/sqlite_test.go`, `sqlite_leases_test.go`,
 `sqlite_edge_wake_test.go`, `sqlite_pins_test.go` and
-`sqlite_blobrefs_test.go` (`-tags sqlite`) cover begin/append/commit/load,
+`sqlite_blobrefs_test.go` (default suite) cover begin/append/commit/load,
 rollback without a sequence gap, dedupe replay through `Kernel.Commit`/
 `Lookup`, newest-match tool-call lookup (JSON-escaped ids and a malformed row),
 checkpoint upsert and request-ledger semantics, tenant isolation and unknown
@@ -847,7 +887,7 @@ the durable audit row, restart and re-read the disabled state).
 | tenants + quota rows | yes | yes (`tenants`, control v1; quota rows control v3) |
 | sessions / events / checkpoints / submissions / task cards | yes | yes (tenant file) |
 | run queue and fenced kernel leases | yes | yes (tenant file; `kernel.NewSQLite`) |
-| blobs/chunks/refs, byte usage, durable tasks | yes | yes (tenant file; `AddRefTx` remains unsupported) |
+| blobs/chunks/refs, byte usage, durable tasks | yes | yes (tenant file; `AddRefTx` uses a tenant SAVEPOINT) |
 | placement admission/promotion | yes | yes (`placement.SQLiteStore`) |
 | handoff audit, notifications, approvals | yes | yes (control/tenant files) |
 | identity/accounts/bots/roles/grants/auth sessions | yes | yes (tenant file) |
@@ -858,6 +898,13 @@ the durable audit row, restart and re-read the disabled state).
 | encrypted tenant secrets | yes | yes (tenant file v13; `KEEL_SECRET_KEY`) |
 | MCP OAuth credentials/pending + refresh lock | yes | credentials/pending yes (v13); lock in-process only, no cross-process claim |
 | MCP app contexts | yes | yes (tenant file v13) |
+| command invocations (`commands.execute`) | yes | yes (tenant file v17; requestId state machine; builtins run through the same seams) |
+| transcript search/export | yes | yes (tenant file; keyset page + `events_transcript_created`) |
+| trigger catch-up cursor | yes | yes (tenant file v10) |
+| subagent-link / external-session projections | yes | yes (tenant sessions columns, v17) |
+| supervisor event-JSON counters | yes | yes (`json_extract` over the tenant event ledger) |
+| checkpoint pruning | yes | yes (tenant file; projections only, events never deleted) |
+| in-flight compaction task ledger | yes | yes (tenant file v18; CHECKs mirror PostgreSQL) |
 
 ### PostgreSQL-only surface decisions
 
@@ -866,41 +913,54 @@ Every PostgreSQL-only surface has an explicit decision. The same table lives in
 `TestSQLiteSurfaceConformance` and `TestSQLiteSurfaceDecisionTableMatchesDocs`
 (surface set plus status/reason/review date). `accepted-capability` means there
 is no request route to refuse: the capability bit is false and startup logs the
-reason. Review date: 2026-12-03.
+reason. Review date: 2026-12-06. After the parity slice (change
+keel-storage-mounts tasks 4.2-4.5) the default desktop flow has no
+`accepted-501` product row: the four engine facts SQLite lacks stay
+`not-applicable`, and `ListenNotifications` (no product route, SSE uses the
+in-process bus) is the only remaining typed refusal.
 
 | Surface | SQLite decision | Reason | Review |
 |---|---|---|---|
-| transcript search/export | `accepted-501` | the serve graph leaves SessionSearch/SessionExport nil on SQLite; /v1/sessions/search and export answer 501 instead of sending PostgreSQL SQL to the control file | 2026-12-03 |
-| command invocation state machine | `accepted-501` | no tenant-file table or lease semantics are implemented; the store method fails closed before writing | 2026-12-03 |
-| command execution | `accepted-501` | the serve graph leaves CommandInvocationStore nil on SQLite; /v1/capabilities reports commands.execute=false and the route answers 501 with code=not_wired | 2026-12-03 |
-| trigger catch-up cursor | `accepted-capability` | the serve graph leaves TriggerState nil on SQLite; scheduled fires still work but restart catch-up is unavailable. There is no request route to refuse: /v1/capabilities reports triggers.catchup=false and startup logs the reason | 2026-12-03 |
-| subagent-link projection | `accepted-501` | the projection SQL is PostgreSQL-only; no SQLite table exists in this slice | 2026-12-03 |
-| external-session projection | `accepted-501` | the external-session read joins PostgreSQL-only state; SQLite keeps the typed refusal | 2026-12-03 |
-| supervisor event-JSON counters | `accepted-501` | the supervisor counters are computed from PostgreSQL event JSON; no SQLite implementation | 2026-12-03 |
-| checkpoint pruning | `accepted-501` | the PostgreSQL prune SQL has no tenant-file port; events remain the source of truth and are never deleted | 2026-12-03 |
-| in-transaction blob references (AddRefTx) | `accepted-501` | AddRefTx depends on a PostgreSQL savepoint and FK/KEY SHARE race; the supported AddRef records its own tenant-file transaction | 2026-12-03 |
-| operator-scoped (RLS bypass) transactions | `not-applicable` | SQLite has no RLS; the tenant file itself is the boundary, so there is no bypass escape hatch | 2026-12-03 |
-| LISTEN/NOTIFY | `not-applicable` | SQLite has no database-level pub/sub; the lite profile uses the in-process commit bus plus SSE resume | 2026-12-03 |
-| cross-process leases | `not-applicable` | the supported SQLite profile is one process; the in-process write coordinator plus SQLite's writer lock is the boundary | 2026-12-03 |
-| Store.ControlDB() (control-level handle) | `implemented` | the control file is opened at boot and its Exec/Begin writes queue on the control FIFO | 2026-12-03 |
-| Store.PoolForTest() (pgx pool, test-only) | `implemented` | it is a PostgreSQL test escape hatch and returns nil for SQLite | 2026-12-03 |
-| Store.PoolStats() | `implemented` | it returns nil for SQLite; SQLite pool counters are exposed by the adapter's Stats seam | 2026-12-03 |
-| ListenNotifications() | `accepted-501` | typed ErrUnsupported; SSE uses the in-process commit bus | 2026-12-03 |
+| transcript search/export | `implemented` | the serve graph wires SessionSearch/SessionExport on both backends; the SQLite form is a bounded keyset page over the tenant file (session_query_sqlite.go), with the transcript partial index and an explicit LIMIT on every read | 2026-12-06 |
+| command invocation state machine | `implemented` | tenant table command_invocations (tenant schema v17); the requestId claim is one BEGIN IMMEDIATE read-or-upsert with an expired-lease CAS, and the lease is a row deadline renewed by the live executor, not a cross-process primitive | 2026-12-06 |
+| command execution | `implemented` | the serve graph wires CommandInvocationStore on both backends; /v1/capabilities reports commands.execute=true and the route executes compact/skill/plugin commands through the same seams | 2026-12-06 |
+| trigger catch-up cursor | `implemented` | tenant table trigger_state (tenant schema v10) with the monotonic upsert; the serve graph wires TriggerState so /v1/capabilities reports triggers.catchup=true and a restart replays the missed window | 2026-12-06 |
+| subagent-link projection | `implemented` | the spawn-link columns live on the tenant sessions row (tenant schema v17) with the same idempotent write and re-point refusal as PostgreSQL | 2026-12-06 |
+| external-session projection | `implemented` | the external marks are tenant sessions columns (tenant schema v17); GetSessionInfo reads that row and the projection/enqueue rules are the same closed vocabulary as PostgreSQL | 2026-12-06 |
+| supervisor event-JSON counters | `implemented` | the counters evaluate the same resume.attempt/supervision.escalated predicates through json_extract on the tenant event ledger; no second table is introduced | 2026-12-06 |
+| checkpoint pruning | `implemented` | the tenant-file DELETE reproduces the PostgreSQL retention policy (count bound, TTL bound, newest anchor kept); events are never deleted | 2026-12-06 |
+| in-transaction blob references (AddRefTx) | `implemented` | AddRefTx runs in a SAVEPOINT on the caller's tenant transaction; a rejected reference rolls back to the savepoint and leaves the outer transaction healthy, exactly like the PostgreSQL form | 2026-12-06 |
+| operator-scoped (RLS bypass) transactions | `not-applicable` | SQLite has no RLS; the tenant file itself is the boundary, so there is no bypass escape hatch | 2026-12-06 |
+| LISTEN/NOTIFY | `not-applicable` | SQLite has no database-level pub/sub; SQLite uses the in-process commit bus plus SSE resume | 2026-12-06 |
+| cross-process leases | `not-applicable` | the supported SQLite profile is one process; the in-process write coordinator plus SQLite's writer lock is the boundary | 2026-12-06 |
+| Store.ControlDB() (control-level handle) | `implemented` | the control file is opened at boot and its Exec/Begin writes queue on the control FIFO | 2026-12-06 |
+| Store.PoolForTest() (pgx pool, test-only) | `implemented` | it is a PostgreSQL test escape hatch and returns nil for SQLite | 2026-12-06 |
+| Store.PoolStats() | `implemented` | it returns nil for SQLite; SQLite pool counters are exposed by the adapter's Stats seam | 2026-12-06 |
+| ListenNotifications() | `accepted-501` | typed ErrUnsupported; SSE uses the in-process commit bus | 2026-12-06 |
 
 ## Unsupported in this slice
 
-Supervisor event-JSON counters, in-transaction blob references (`AddRefTx` as a
-store method; the kernel's SQLite session transaction records refs directly),
-checkpoint pruning, transcript search/export, the command invocation state
-machine, subagent-link and external-session projections, and operator-scoped
-(RLS bypass) transactions, plus every method not listed in
-`internal/store/sqlite_backend.go`, `internal/store/sqlite_jobs.go`,
-`internal/store/sqlite_product_io.go` or `internal/kernel/sqlite.go`. They
-return `ErrUnsupported`; none runs PostgreSQL SQL against SQLite. The trigger
-catch-up cursor is an `accepted-capability`, not a request-time 501: triggers
-still fire, the API reports `triggers.catchup=false`, and startup logs the
-missing cursor. The lite product graph (`keel serve --project`, SQLite storage)
-is supported, and `keel admin ... --project` opens the same SQLite files for
+The default desktop product flow no longer has an unsupported surface: the
+transcript reads, command invocation state machine and execution, trigger
+catch-up cursor, subagent-link and external-session projections, supervisor
+event-JSON counters, checkpoint pruning, the in-flight compaction-task ledger
+and `AddRefTx` are all tenant-file implementations (tenant schemas v10/v17/v18
+and the store's `sqlite_capability_matrix.go`). What remains is deliberate:
+
+- **Engine facts SQLite does not have.** Operator-scoped (RLS bypass)
+  transactions, `LISTEN/NOTIFY` and cross-process leases stay `not-applicable`;
+  `Store.OperatorScoped` and `ListenNotifications()` keep their typed
+  `ErrUnsupported` and the SQLite profile is explicitly one process (the in-process
+  write coordinator plus SQLite's writer lock is the concurrency boundary).
+- **Everything not listed in `internal/store/sqlite_backend.go`,
+  `internal/store/sqlite_jobs.go`, `internal/store/sqlite_product_io.go`,
+  the `sqlite_*.go` tenant-file implementers or `internal/kernel/sqlite.go`.**
+  Those methods return `ErrUnsupported`; none runs PostgreSQL SQL against
+  SQLite.
+
+The SQLite product graph (`keel serve --project`, SQLite storage) is the default
+deployment, and
+`keel admin ... --project` opens the same SQLite files for
 bootstrap/reset/tenant/quota. `cmd/runtime` remains PostgreSQL-only: it calls
 `Store.RequirePostgres` after open and refuses SQLite with a typed
 `store.ErrUnsupported` at startup (not a request-time 500). The legacy

@@ -94,19 +94,23 @@ func TestStaticHandlerSPAFallbackAndCaching(t *testing.T) {
 	}
 }
 
-func TestDoctorWithoutDSNFails(t *testing.T) {
+func TestDoctorWithoutProjectReportsConfigOnlyStorage(t *testing.T) {
 	var stdout, stderr bytes.Buffer
-	code := runDoctorCmd([]string{"-dsn", "", "-web-dir", t.TempDir(), "-tenant", uuid.NewString()}, &stdout, &stderr)
-	if code != 1 {
-		t.Fatalf("exit = %d\n%s", code, stdout.String())
+	code := runDoctorCmd([]string{"-web-dir", t.TempDir(), "-tenant", uuid.NewString(), "-auth", "local-only"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit = %d\n%s\n%s", code, stdout.String(), stderr.String())
 	}
 	out := stdout.String()
-	if !strings.Contains(out, "keel doctor") || !strings.Contains(out, "[fail]") || !strings.Contains(out, "database") {
+	if !strings.Contains(out, "keel doctor") || !strings.Contains(out, "[info]") ||
+		!strings.Contains(out, "[[storage.mounts]]") {
 		t.Fatalf("doctor output:\n%s", out)
+	}
+	if strings.Contains(out, "[fail]") {
+		t.Fatalf("doctor reported a storage failure without --project:\n%s", out)
 	}
 
 	stdout.Reset()
-	code = runDoctorCmd([]string{"-dsn", "", "-tenant", "not-a-uuid"}, &stdout, &stderr)
+	code = runDoctorCmd([]string{"-tenant", "not-a-uuid", "-auth", "local-only"}, &stdout, &stderr)
 	if code != 1 || !strings.Contains(stdout.String(), "not a UUID") {
 		t.Fatalf("invalid tenant: %d\n%s", code, stdout.String())
 	}

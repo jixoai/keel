@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package storeadapter_test
 
 // SQLite end-to-end audit persistence: the BrowserPort audit rows are

@@ -7,9 +7,10 @@
 #   2. the compatibility wrapper against a stub keel binary: old flags
 #      (--addr=…, -addr …), KEEL_RLS=off, --config-file and --mcp must produce a
 #      project keel.toml with [server]/[storage]/[assembly]/[mcp];
-#   3. with KEEL_CONFIG_SMOKE_PG=1: build keel, start a throwaway `keel db`
-#      PostgreSQL cluster, start the real `keel serve --project … --config …`
-#      on a free loopback port, wait for /v1/health and stop everything.
+#   3. with KEEL_CONFIG_SMOKE_PG=1: build keel, start a throwaway PostgreSQL
+#      cluster with the system tools, start the real
+#      `keel serve --project … --config …` on a free loopback port, wait for
+#      /v1/health and stop everything.
 #
 # Usage:
 #   scripts/keel-config-smoke.sh
@@ -19,6 +20,8 @@
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=lib/temp-pg.sh
+source "$ROOT/scripts/lib/temp-pg.sh"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/keel-config-smoke.XXXXXX")"
 SERVE_PID=""
 PG_STARTED=0
@@ -36,8 +39,8 @@ cleanup() {
     for _ in $(seq 1 50); do kill -0 "$SERVE_PID" 2>/dev/null || break; sleep 0.1; done
     kill -KILL "$SERVE_PID" 2>/dev/null || true
   fi
-  if [[ "$PG_STARTED" == "1" && -x "$WORK/keel" ]]; then
-    KEEL_HOME="$WORK/home" "$WORK/keel" db stop --dir "$WORK/pg" >/dev/null 2>&1 || true
+  if [[ "$PG_STARTED" == "1" ]]; then
+    temp_pg_stop "$WORK/pg"
   fi
   rm -rf "$WORK"
   exit "$code"
@@ -127,7 +130,10 @@ if STUB_TOML="$WORK/keel.toml" STUB_GLOBAL="$WORK/global.toml" \
     'addr = "127.0.0.1:13600"' \
     'auth = "local-only"' \
     'tenant = "11111111-2222-3333-4444-555555555555"' \
-    'backend = "postgres"' \
+    'core_mount = "local"' \
+    '[[storage.mounts]]' \
+    'name = "local"' \
+    'engine = "postgres"' \
     'dsn_env = "KEEL_SERVE_COMPAT_DSN"' \
     'disable_rls = true' \
     "file = \"$WORK/assembly.toml\"" \
@@ -139,6 +145,12 @@ if STUB_TOML="$WORK/keel.toml" STUB_GLOBAL="$WORK/global.toml" \
       FAILURES=$((FAILURES + 1))
     fi
   done
+  if grep -E -q '^(backend|sqlite_control|sqlite_tenants|profile) *=' "$WORK/keel.toml"; then
+    say "FAIL wrapper still wrote legacy storage keys"
+    FAILURES=$((FAILURES + 1))
+  else
+    say "ok   wrapper wrote no legacy storage keys"
+  fi
   if grep -F -q 'version = 1' "$WORK/global.toml"; then
     say "ok   wrapper wrote the empty global layer"
   else
@@ -165,7 +177,7 @@ say "== real serve (optional)"
 if [[ "${KEEL_CONFIG_SMOKE_PG:-0}" != "1" ]]; then
   say "skip (set KEEL_CONFIG_SMOKE_PG=1 to start a throwaway PostgreSQL and serve)"
 else
-  for tool in go initdb pg_ctl psql lsof; do
+  for tool in go initdb pg_ctl createdb psql lsof; do
     command -v "$tool" >/dev/null 2>&1 || { fail "missing $tool for KEEL_CONFIG_SMOKE_PG=1"; exit 1; }
   done
   say "building keel"
@@ -178,14 +190,13 @@ else
     done
     if [[ -z "$PG_PORT" ]]; then
       fail "no free PostgreSQL port in 13770-13799"
-    elif ! KEEL_HOME="$WORK/home" "$WORK/keel" db start --dir "$WORK/pg" --port "$PG_PORT" --database keel_smoke --user keel >"$WORK/db-start.log" 2>&1; then
-      fail "keel db start; see $WORK/db-start.log"
-      cat "$WORK/db-start.log" >&2
+    elif ! DSN="$(temp_pg_start "$WORK/pg" "$PG_PORT" keel_smoke)"; then
+      fail "initdb/pg_ctl failed; see $WORK/pg/initdb.log"
+      cat "$WORK/pg/initdb.log" >&2 2>/dev/null || true
     else
       PG_STARTED=1
-      DSN="$(KEEL_HOME="$WORK/home" "$WORK/keel" db dsn --dir "$WORK/pg" 2>/dev/null)"
       if [[ -z "$DSN" ]]; then
-        fail "keel db dsn returned nothing"
+        fail "temp_pg_start returned no DSN"
       else
         for candidate in $(seq 13640 13679); do
           if ! lsof -nP -iTCP:"$candidate" -sTCP:LISTEN >/dev/null 2>&1; then PORT="$candidate"; break; fi
@@ -227,7 +238,7 @@ else
           fi
         fi
       fi
-      KEEL_HOME="$WORK/home" "$WORK/keel" db stop --dir "$WORK/pg" >/dev/null 2>&1 || true
+      temp_pg_stop "$WORK/pg"
       PG_STARTED=0
     fi
   fi

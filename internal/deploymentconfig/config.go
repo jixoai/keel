@@ -17,6 +17,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/jixoai/keel/internal/storageengine"
 )
 
 // FormatVersion is the only supported keel.toml/config.toml schema version.
@@ -40,22 +42,6 @@ const (
 
 // String implements fmt.Stringer.
 func (l Layer) String() string { return string(l) }
-
-// StorageBackend is the closed set of storage dialects a project may select.
-type StorageBackend string
-
-const (
-	StoragePostgres StorageBackend = "postgres"
-	StorageSQLite   StorageBackend = "sqlite"
-)
-
-// StorageProfile is the closed set of storage deployment profiles.
-type StorageProfile string
-
-const (
-	ProfileSingle  StorageProfile = "single"
-	ProfileCluster StorageProfile = "cluster"
-)
 
 // AuthMode is the closed set of serving authentication policies.
 type AuthMode string
@@ -181,33 +167,17 @@ type AssemblyConfig struct {
 	File string
 }
 
-// StorageConfig is the [storage] table.
+// StorageConfig is the [storage] table. Storage topology is a list of named
+// mounts plus the mount that holds the core data domain; the former single
+// backend switch is gone.
 type StorageConfig struct {
-	// Backend is postgres|sqlite. It must be set whenever any storage field
-	// is set; an empty backend never defaults to postgres.
-	Backend StorageBackend
-	// Profile is single|cluster. SQLite requires the single profile (the
-	// default when omitted); a SQLite cluster is rejected.
-	Profile StorageProfile
-	// DSNEnv names the environment variable holding the PostgreSQL DSN.
-	// Secret values never appear in a config file.
-	DSNEnv string
-	// SQLiteControl is the SQLite control database path.
-	SQLiteControl string
-	// SQLiteTenants is the directory holding one SQLite file per tenant.
-	SQLiteTenants string
-	// SQLiteBusyTimeout bounds a SQLite writer's wait for the writer lock.
-	SQLiteBusyTimeout time.Duration
-	// SQLiteWALLimit bounds the WAL size that triggers a RESTART checkpoint.
-	// Nil uses the adapter default (64 MiB); 0 disables the size-triggered
-	// path. Only meaningful for the sqlite backend.
-	SQLiteWALLimit *int64
-	// SQLiteFailClosedOnSyncError latches a SQLite file after a sync/I-O
-	// failure. Nil uses true. Only meaningful for the sqlite backend.
-	SQLiteFailClosedOnSyncError *bool
-	// DisableRLS skips the PostgreSQL row-level-security migration for
-	// deployments whose cluster forbids CREATE ROLE.
-	DisableRLS bool
+	// CoreMount names the mount that holds the core namespace (tenant registry,
+	// catalog, sessions/events/checkpoints). It must reference a declared mount
+	// and is the one binding an operator cannot change at runtime.
+	CoreMount string
+	// Mounts is the declared mount list. Array semantics are replace-wholesale:
+	// a local overlay that declares [[storage.mounts]] replaces the whole list.
+	Mounts []storageengine.MountSpec
 }
 
 // ModulesConfig is the [modules] table. Identity and placement are booleans
@@ -219,23 +189,18 @@ type ModulesConfig struct {
 	Superagent SuperagentModuleConfig
 }
 
-// BoardModuleConfig is the [modules.board] table. Board owns its storage
-// namespace: it never inherits the core storage source.
+// BoardModuleConfig is the [modules.board] table. It is module behaviour only:
+// WHERE the board stores its data is the `board` storage binding (a mount), not
+// this table, so no backend/DSN/path/schema key exists here.
 type BoardModuleConfig struct {
-	Enabled           bool
-	Backend           StorageBackend
-	Profile           StorageProfile
-	DSNEnv            string
-	SQLitePath        string
-	SQLiteBusyTimeout time.Duration
-	Schema            string
-	FileHosts         []string
-	ProviderHosts     []string
-	MaxFileBytes      int64
-	MaxFiles          int
-	MaxLinks          int
-	MaxWebhookBytes   int64
-	FileTimeout       time.Duration
+	Enabled         bool
+	FileHosts       []string
+	ProviderHosts   []string
+	MaxFileBytes    int64
+	MaxFiles        int
+	MaxLinks        int
+	MaxWebhookBytes int64
+	FileTimeout     time.Duration
 	// ChannelScan bounds how often the channel-owner reconciler repairs a
 	// missing relation. Zero uses the board default (5m); negative disables the
 	// periodic scan (the startup scan still runs).
@@ -256,15 +221,6 @@ type SuperagentModuleConfig struct {
 	Slots               int
 	HumanSlots          int
 	OrchestratorSession string
-	// SQLitePath is the plugin namespace file for a SQLite core. Empty derives
-	// the namespace beside the core SQLite control database
-	// (<control dir>/superagent.db). The path is resolved against the file that
-	// declared it.
-	SQLitePath string
-	// Schema overrides the plugin namespace's PostgreSQL schema for a
-	// PostgreSQL core. Empty uses the plugin definition default
-	// (keel_superagent). It is refused for a SQLite core.
-	Schema string
 }
 
 // MCPConfig is the [mcp] table.
@@ -329,16 +285,25 @@ func (e Evidence) Source(key string) (Source, bool) {
 // Secrets holds values resolved from environment references. The effective
 // Config never contains them.
 type Secrets struct {
-	// DSN is the PostgreSQL DSN referenced by storage.dsn_env.
+	// MountDSNs maps a postgres mount name to the DSN its dsn_env variable
+	// holds. A secret value appears only here, never in Config or in an error.
+	MountDSNs map[string]string
+	// DSN is the legacy single-backend PostgreSQL DSN. Board/superagent code
+	// that has not moved to mounts yet still reads it; new core wiring uses
+	// MountDSNs[core mount] instead.
 	DSN string
-	// BoardDSN is the PostgreSQL DSN referenced by modules.board.dsn_env.
-	BoardDSN string
 	// SuperagentToken is the token referenced by modules.superagent.token_env.
 	SuperagentToken string
 	// DataRemoteToken is the bearer token referenced by
 	// project.data_remote_token_env. It is never written to the config document
 	// or logs.
 	DataRemoteToken string
+}
+
+// DSNFor returns the resolved DSN for a postgres mount and whether it exists.
+func (s Secrets) DSNFor(mount string) (string, bool) {
+	dsn, ok := s.MountDSNs[mount]
+	return dsn, ok && strings.TrimSpace(dsn) != ""
 }
 
 // Global is the loaded global layer plus its evidence.
@@ -363,6 +328,12 @@ type Project struct {
 	// Home is the first project root (Config.Project.Roots[0]) or Root when
 	// the project declares no roots.
 	Home string
+	// GlobalOnly reports that the global layer was the only layer and it lives
+	// in the root directory: the document IS the deployment document
+	// ($KEEL_HOME/config.toml), not a project overlay. `keel start` writes that
+	// same file, so a consumer that keys durable state off the project home
+	// must treat this case as the local install, not as a project.
+	GlobalOnly bool
 	// Config is the effective validated document.
 	Config Config
 	// Evidence records the declaring layer for each key.
@@ -394,22 +365,6 @@ func validAuthMode(mode AuthMode) bool {
 func validRestartPolicy(policy RestartPolicy) bool {
 	switch policy {
 	case RestartNever, RestartOnFailure, RestartAlways:
-		return true
-	}
-	return false
-}
-
-func validStorageBackend(backend StorageBackend) bool {
-	switch backend {
-	case StoragePostgres, StorageSQLite:
-		return true
-	}
-	return false
-}
-
-func validStorageProfile(profile StorageProfile) bool {
-	switch profile {
-	case ProfileSingle, ProfileCluster:
 		return true
 	}
 	return false

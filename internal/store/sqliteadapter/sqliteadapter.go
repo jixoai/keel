@@ -347,7 +347,7 @@ func (d *DB) initialize(ctx context.Context) error {
 	// The checkpoint pool is a separate one-connection pool: a RESTART
 	// checkpoint can wait behind readers and must never consume one of the
 	// tenant's 1-2 main connections.
-	d.wal = newWALGovernor(d, openPool(d.dsn, authorizer, 1), d.dbKind(), d.walLimit, d.observer)
+	d.wal = newWALGovernor(d, openPool(d.dsn, authorizer, 1), d.path, d.dbKind(), d.walLimit, d.observer)
 	if err := d.Ping(ctx); err != nil {
 		return fmt.Errorf("ping: %w", err)
 	}
@@ -1125,7 +1125,7 @@ func Classify(err error) error {
 // ConstraintInvalid reports a SQLITE_CONSTRAINT_CHECK or
 // SQLITE_CONSTRAINT_NOTNULL failure. Those are caller input the store's
 // validation did not catch, so the identity layer maps them to store.ErrInvalid.
-// It is exported for the sqlite-tagged store hook; the default PostgreSQL build
+// It is exported for the store's SQLite hook; the PostgreSQL build
 // never links this package through the store.
 func ConstraintInvalid(err error) bool {
 	var sqliteErr *sqlite.Error

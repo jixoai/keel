@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package approval
 
 // SQLite-specific approval-provenance tests: the shared conformance over a

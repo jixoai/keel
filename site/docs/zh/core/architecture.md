@@ -22,7 +22,7 @@
 └───────────────┬──────────────────────────────────────┘
                 │ Commit / Claim / Renew / Finish
                 ▼
-        PostgreSQL 事件账本（唯一真值）
+        SQLite/PG 事件账本（唯一真值）
                 ▲
                 │ 服务只提交提案；内核决定落不落账
 ┌───────────────┴──────────────────────────────────────┐
@@ -240,7 +240,7 @@ burst 必须 ≥ 最大单次 Write（64KiB 块 → 87,384 字节，故 burst 17
 
 **流式管线**：blob 按 64KiB 分块读取，base64 整块编码（4 个 base64 字符 ≡ 3 个源字节，这正是任意
 wire offset 可续传的原因），再 `io.Copy` 写出；每流预算约 227KiB（明文）/ 245KiB（TLS），因此 1000 条
-活跃流约 390MB 用户态 + 约 128MB 内核 socket 缓冲（`docs/BACKPRESSURE.md:108`）。细节、PostgreSQL
+活跃流约 390MB 用户态 + 约 128MB 内核 socket 缓冲（`docs/BACKPRESSURE.md:108`）。细节、数据库
 查询纪律（keyset 批取、不长事务游标）与实测数字见[存储与运行](/zh/core/storage)。
 
 ## 7. 什么可替换，什么不可

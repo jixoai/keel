@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package pluginaction_test
 
 // End-to-end action path (change keel-plugin-runtime, task 3.4): static

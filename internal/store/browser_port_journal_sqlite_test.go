@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package store
 
 // BrowserPort journal behavior on the SQLite tenant file (tenant schema v16):

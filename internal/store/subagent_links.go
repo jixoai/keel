@@ -69,6 +69,9 @@ func (s *Store) RecordSubagentLink(ctx context.Context, link SubagentLinkRow) er
 			return errors.New("store: subagent link budget is not JSON")
 		}
 	}
+	if s.sqlite != nil {
+		return s.sqlite.recordSubagentLink(ctx, link)
+	}
 	tag, err := s.pool.Exec(ctx, `
 		INSERT INTO sessions (tenant_id, session_id, subagent_parent_session_id, subagent_depth,
 		                      subagent_mode, subagent_max_depth, subagent_max_children, subagent_budget)
@@ -108,6 +111,9 @@ func (s *Store) SubagentLink(ctx context.Context, tenantID, childID uuid.UUID) (
 	if tenantID == uuid.Nil || childID == uuid.Nil {
 		return SubagentLinkRow{}, false, nil
 	}
+	if s.sqlite != nil {
+		return s.sqlite.subagentLink(ctx, tenantID, childID)
+	}
 	var (
 		parent      uuid.UUID
 		depth       int
@@ -143,6 +149,9 @@ func (s *Store) SubagentLink(ctx context.Context, tenantID, childID uuid.UUID) (
 func (s *Store) SubagentChildren(ctx context.Context, tenantID, parentSessionID uuid.UUID) ([]SubagentLinkRow, error) {
 	if tenantID == uuid.Nil || parentSessionID == uuid.Nil {
 		return nil, nil
+	}
+	if s.sqlite != nil {
+		return s.sqlite.subagentChildren(ctx, tenantID, parentSessionID)
 	}
 	rows, err := s.pool.Query(ctx, `
 		SELECT session_id, subagent_depth, subagent_mode,
@@ -186,6 +195,9 @@ func (s *Store) DeleteSubagentLink(ctx context.Context, tenantID, childID uuid.U
 	if tenantID == uuid.Nil || childID == uuid.Nil {
 		return nil
 	}
+	if s.sqlite != nil {
+		return s.sqlite.deleteSubagentLink(ctx, tenantID, childID)
+	}
 	_, err := s.pool.Exec(ctx, `
 		UPDATE sessions
 		   SET subagent_parent_session_id = NULL,
@@ -208,6 +220,10 @@ func (s *Store) DeleteSubagentLink(ctx context.Context, tenantID, childID uuid.U
 // it survives a restart (a resumed child is pending again) and a finished child
 // does not occupy a width slot.
 func (s *Store) CountActiveSubagentChildren(ctx context.Context, tenantID, parentSessionID uuid.UUID) (int, error) {
+	if s.sqlite != nil {
+		return s.sqlite.countActiveSubagent(ctx, tenantID,
+			`AND s.subagent_parent_session_id = $2`, parentSessionID.String())
+	}
 	return s.countActiveSubagent(ctx, tenantID,
 		`AND s.subagent_parent_session_id = $2`, parentSessionID)
 }
@@ -215,6 +231,10 @@ func (s *Store) CountActiveSubagentChildren(ctx context.Context, tenantID, paren
 // CountActiveSubagentSessions counts the tenant's live sessions of one mode
 // (the mode concurrency guard).
 func (s *Store) CountActiveSubagentSessions(ctx context.Context, tenantID uuid.UUID, modeID string) (int, error) {
+	if s.sqlite != nil {
+		return s.sqlite.countActiveSubagent(ctx, tenantID,
+			`AND s.subagent_mode = $2`, modeID)
+	}
 	return s.countActiveSubagent(ctx, tenantID,
 		`AND s.subagent_mode = $2`, modeID)
 }
@@ -253,6 +273,9 @@ type SessionInfo struct {
 func (s *Store) GetSessionInfo(ctx context.Context, tenantID, sessionID uuid.UUID) (SessionInfo, error) {
 	if tenantID == uuid.Nil || sessionID == uuid.Nil {
 		return SessionInfo{}, ErrNoSession
+	}
+	if s.sqlite != nil {
+		return s.sqlite.getSessionInfo(ctx, tenantID, sessionID)
 	}
 	var (
 		botID    string
@@ -321,6 +344,9 @@ type SubagentTreeRow struct {
 func (s *Store) SubagentTree(ctx context.Context, tenantID, rootSessionID uuid.UUID) ([]SubagentTreeRow, error) {
 	if tenantID == uuid.Nil || rootSessionID == uuid.Nil {
 		return nil, nil
+	}
+	if s.sqlite != nil {
+		return s.sqlite.subagentTree(ctx, tenantID, rootSessionID)
 	}
 	rows, err := s.pool.Query(ctx, `
 		WITH RECURSIVE tree AS (

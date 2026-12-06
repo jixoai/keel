@@ -1,5 +1,3 @@
-//go:build sqlite || keel_board_sqlite
-
 package main
 
 import (
@@ -9,7 +7,6 @@ import (
 	"fmt"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 
@@ -46,16 +43,15 @@ func initBoardOwnerSQLiteFile(t *testing.T, path string) {
 func TestBoardSQLiteNamespaceRestart(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
-	path := filepath.Join(dir, "board.db")
+	// The board namespace lives in the mount's DERIVED board file, so that is
+	// the file the board adapter must have initialized first.
+	binding := sqliteBoardBinding(t, filepath.Join(dir, "board.db"))
+	path := binding.Layout.Board()
 	initBoardOwnerSQLiteFile(t, path)
 
 	cfg, err := boardConfigFromProject(deploymentconfig.BoardModuleConfig{
-		Enabled:           true,
-		Backend:           deploymentconfig.StorageSQLite,
-		Profile:           deploymentconfig.ProfileSingle,
-		SQLitePath:        path,
-		SQLiteBusyTimeout: 250 * time.Millisecond,
-	}, deploymentconfig.Secrets{})
+		Enabled: true,
+	}, binding)
 	if err != nil {
 		t.Fatalf("config: %v", err)
 	}
@@ -108,11 +104,8 @@ func TestBoardSQLiteNamespaceRestart(t *testing.T) {
 // ownership guard: the namespace never creates the board adapter's file.
 func TestBoardSQLiteNamespaceRefusesUninitializedFile(t *testing.T) {
 	ctx := context.Background()
-	path := filepath.Join(t.TempDir(), "board.db")
-	cfg, err := boardConfigFromProject(deploymentconfig.BoardModuleConfig{
-		Enabled: true, Backend: deploymentconfig.StorageSQLite, Profile: deploymentconfig.ProfileSingle,
-		SQLitePath: path,
-	}, deploymentconfig.Secrets{})
+	binding := sqliteBoardBinding(t, filepath.Join(t.TempDir(), "board.db"))
+	cfg, err := boardConfigFromProject(deploymentconfig.BoardModuleConfig{Enabled: true}, binding)
 	if err != nil {
 		t.Fatalf("config: %v", err)
 	}

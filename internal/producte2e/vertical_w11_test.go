@@ -182,7 +182,11 @@ addr = "127.0.0.1:%d"
 auth = "local-only"
 tenant = "%s"
 [storage]
-backend = "postgres"
+core_mount = "core-pg"
+
+[[storage.mounts]]
+name = "core-pg"
+engine = "postgres"
 dsn_env = "KEEL_PRODUCT_E2E_DSN"
 `, port, tenant.String())
 	if err := os.WriteFile(configPath, []byte(config), 0o644); err != nil {

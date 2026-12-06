@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package notify
 
 // SQLite-specific notification tests: the shared conformance over a tenant

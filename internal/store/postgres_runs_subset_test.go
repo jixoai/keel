@@ -1,3 +1,5 @@
+//go:build pgtest
+
 package store
 
 import (

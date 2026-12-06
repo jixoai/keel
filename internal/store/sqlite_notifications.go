@@ -1,5 +1,3 @@
-//go:build sqlite
-
 // Durable notifications on SQLite (tenant schema v6).
 //
 // Every row lives in the owning tenant's file. UUIDs are TEXT, consumers and

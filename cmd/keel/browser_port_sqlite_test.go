@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package main
 
 // Production assembly on SQLite: the same constructors newProductLayer uses

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines the full SQLite-backed project runtime: the same product module surface as PostgreSQL, one process, per-module namespaces, and no silent fallback or PostgreSQL requirement.
+Defines the SQLite-backed project runtime (the default product graph): the same product module surface as PostgreSQL, one process, per-module namespaces, and no silent fallback or PostgreSQL requirement.
 
 ## Requirements
 

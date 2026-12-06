@@ -1,5 +1,3 @@
-//go:build sqlite
-
 // Plugin platform state/config/dependency on SQLite (tenant schema v4).
 //
 // Every row lives in the owning tenant's file and every statement carries

@@ -54,10 +54,6 @@ var ErrInvalidStorageConfig = errors.New("boardintegration: invalid board storag
 // contradicts its DSN).
 var ErrMixedStorageSources = errors.New("boardintegration: mixed board storage sources")
 
-// ErrSQLiteNotCompiled marks a build that selected SQLite without linking the
-// adapter. It is a packaging refusal, not a capability claim.
-var ErrSQLiteNotCompiled = errors.New("boardintegration: sqlite board storage is not compiled into this build")
-
 func invalidStorageConfig(format string, args ...any) error {
 	return fmt.Errorf("%w: %s", ErrInvalidStorageConfig, fmt.Sprintf(format, args...))
 }
@@ -595,11 +591,7 @@ func preflightStorage(selection storageSelection) error {
 	case BackendPostgres:
 		declared = pgadapter.DeclaredCapabilities()
 	case BackendSQLite:
-		capabilities, compiled := sqliteDeclaredCapabilities()
-		if !compiled {
-			return fmt.Errorf("%w (build with -tags %s)", ErrSQLiteNotCompiled, sqliteBuildTag)
-		}
-		declared = capabilities
+		declared = sqliteDeclaredCapabilities()
 	default:
 		if selection.backend == "" {
 			return ErrNotConfigured

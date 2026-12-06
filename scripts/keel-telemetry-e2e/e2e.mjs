@@ -76,7 +76,7 @@ const report = {
     collector: `http://127.0.0.1:${COLLECTOR_PORT}`,
     serviceName: SERVICE_NAME,
     signals: 'traces,metrics,logs',
-    database: DSN_FILE ? 'throwaway PostgreSQL cluster (keel db start)' : 'unknown',
+    database: DSN_FILE ? 'throwaway PostgreSQL cluster (initdb/pg_ctl)' : 'unknown',
     model: 'e2e-model via scripts/keel-telemetry-e2e/fake-provider.mjs',
     lane: 'HTTP/JSON only (no browser)',
   },

@@ -92,7 +92,8 @@ web/
 - 镜像、自定义清单保存在 `$KEEL_HOME/update.json`；支持 gh-proxy 前缀与 `{url}`
   模板（`{url}` 会 URL 转义），清单和每个 GitHub 资产请求一致改写；自建主机直连。
   环境变量别名：`KEEL_UPDATE_MIRROR` / `KEEL_DOWNLOAD_MIRROR` / `KEEL_GH_PROXY`。
-- 更新包按构建变体选择 `keel` / `keel-full` / `keel-lite` 资产，并解出同名二进制。
+- 更新包只选择单一 `keel` 资产；旧 `keel-full` / `keel-lite` 安装会收到重装提示，不会被
+  静默转换。
 - `src/data/update-nsh.ts` 是 NSH 原生适配器：仅在 `nsh/desktop` 可用且该 NSH app
   声明 `updater` 时**动态**加载 `nsh/updater`；Keel 当前是 Go `.app`，所以正常情况
   走 Keel API。web/TUI 不会静态导入 NSH-only 的更新模块。

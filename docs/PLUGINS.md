@@ -157,9 +157,9 @@ the plugin itself. The dispatcher performs the call.
 
 ```bash
 go build ./...
-go build -tags sqlite ./...
+go build ./...
 go test ./internal/pluginassembly ./internal/pluginaction/... ./internal/store ./internal/store/sqliteadapter ./internal/harnessapi ./cmd/keel
-go test -tags sqlite ./internal/pluginaction/... ./internal/store
+go test ./internal/pluginaction/... ./internal/store
 go test -race ./internal/pluginassembly ./internal/pluginaction
 ```
 

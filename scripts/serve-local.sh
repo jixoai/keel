@@ -21,7 +21,7 @@
 #   KEEL_BOOTSTRAP_TOKEN  optional one-time setup token for a first boot
 #                         (the container-friendly alternative to the CLI)
 #   KEEL_AUTH             required|local-only|off (default required)
-#   KEEL_RLS              "off" maps to storage.disable_rls (managed clusters)
+#   KEEL_RLS              "off" maps to the postgres mount's disable_rls (managed clusters)
 #   KEEL_CONFIG_FILE      optional tenant assembly document ([assembly] file;
 #                         this script still honors it even though `keel serve`
 #                         itself reads [assembly].file from the project config)
@@ -35,7 +35,7 @@
 # The script writes a throw-away project layer (keel.toml) with the listener,
 # auth mode, tenant and storage source and passes it to
 # `keel serve --project … --config …/global.toml`. The DSN itself stays in the
-# environment (storage.dsn_env = "KEEL_DSN"); it is never written to disk.
+# environment (the postgres mount's dsn_env = "KEEL_DSN"); it is never written to disk.
 #
 # First start on an empty database: run `keel admin bootstrap` (or set
 # KEEL_BOOTSTRAP_TOKEN before boot) and complete setup in the browser. The

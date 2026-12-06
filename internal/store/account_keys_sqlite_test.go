@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package store
 
 // SQLite parity for account-level service keys (change

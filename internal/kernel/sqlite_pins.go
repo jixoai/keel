@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package kernel
 
 // RunPinStore on SQLite: the claim's loadout pin and the attempt's proven read

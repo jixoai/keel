@@ -1,5 +1,3 @@
-//go:build sqlite && keel_board_sqlite
-
 package main
 
 import (
@@ -8,7 +6,6 @@ import (
 	"log/slog"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 
@@ -41,10 +38,8 @@ func TestBoardSQLiteModuleMount(t *testing.T) {
 	if err != nil {
 		t.Fatalf("access bridge: %v", err)
 	}
-	cfg, err := boardConfigFromProject(deploymentconfig.BoardModuleConfig{
-		Enabled: true, Backend: deploymentconfig.StorageSQLite, Profile: deploymentconfig.ProfileSingle,
-		SQLitePath: filepath.Join(dir, "board.db"), SQLiteBusyTimeout: 250 * time.Millisecond,
-	}, deploymentconfig.Secrets{})
+	cfg, err := boardConfigFromProject(deploymentconfig.BoardModuleConfig{Enabled: true},
+		sqliteBoardBinding(t, filepath.Join(dir, "board.db")))
 	if err != nil {
 		t.Fatalf("config: %v", err)
 	}

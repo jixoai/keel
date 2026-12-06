@@ -16,7 +16,7 @@ import (
 
 // TestPostgresConformance runs the shared contract against the store adapter on
 // the real PostgreSQL schema. It is skipped when KEEL_TEST_DSN is unset; the
-// SQLite conformance test covers the embedded backend under -tags sqlite.
+// SQLite conformance test covers the embedded backend in the default build.
 func TestPostgresConformance(t *testing.T) {
 	dsn := os.Getenv("KEEL_TEST_DSN")
 	if dsn == "" {
