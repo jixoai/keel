@@ -12,9 +12,9 @@ package harnessapi
 // Scope is deliberately narrow:
 //   - reads: engines (compiled-in descriptors), mounts, one mount, bindings;
 //   - one probe: a read-only health check of a declared mount;
-//   - one write: the binding matrix under a global revision compare-and-swap.
-// There is no mount CRUD (mounts are infrastructure config) and no SSE in this
-// slice.
+//   - one write: the binding matrix under a global revision compare-and-swap;
+//   - one stream: mount/binding change facts over SSE (StorageEventSource).
+// There is no mount CRUD (mounts are infrastructure config).
 
 import (
 	"context"
@@ -42,6 +42,53 @@ type StorageService interface {
 	// PutBindings applies a rebind under a global revision compare-and-swap.
 	// It returns the new revision.
 	PutBindings(ctx context.Context, updates map[string]string, expectedRevision int64, actor string) (int64, error)
+}
+
+// StorageEventSource is the optional realtime half of the storage seam: a
+// super-admin client tails mount/binding facts instead of polling. A host that
+// does not implement it (or does not pass StorageEvents) reports
+// storage.events=false and the SSE route answers 503.
+//
+// The seam is a cursor rather than a channel of a package-owned type so the
+// host adapter converts one fact at read time: no relay goroutine is created
+// per connection.
+type StorageEventSource interface {
+	// SubscribeStorageEvents registers one reader. The deployment subscriber
+	// budget is finite; exceeding it is an error the route maps to 503.
+	SubscribeStorageEvents() (StorageEventCursor, error)
+}
+
+// StorageEventCursor is one live reader of storage change facts.
+type StorageEventCursor interface {
+	// Next blocks until one fact is available, the subscription ends, or ctx is
+	// done. ok=false means the stream is over; the caller returns.
+	Next(ctx context.Context) (event StorageEvent, ok bool)
+	// Close releases the subscription. It is idempotent and must be called by
+	// the handler (defer).
+	Close()
+}
+
+// StorageEvent is one topology change fact on the wire. It is deliberately
+// coarse: a mount name, a health value, the binding revision and the scope
+// names a write touched. A client re-reads the projections; the event never
+// carries a DSN, a row or a path beyond what StorageMount already redacts.
+type StorageEvent struct {
+	// Type is "bindings" (a committed write) or "mount" (a completed probe).
+	Type     string   `json:"type"`
+	Revision int64    `json:"revision,omitempty"`
+	Mount    string   `json:"mount,omitempty"`
+	Health   string   `json:"health,omitempty"`
+	Scopes   []string `json:"scopes,omitempty"`
+	At       string   `json:"at,omitempty"`
+}
+
+// StorageEventsSnapshot is the first SSE frame: the current projections, so a
+// reconnected client does not need a second GET round trip before rendering.
+type StorageEventsSnapshot struct {
+	CoreMount string               `json:"coreMount"`
+	Revision  int64                `json:"bindingsRevision"`
+	Mounts    []StorageMount       `json:"mounts"`
+	Bindings  []StorageBindingView `json:"bindings"`
 }
 
 // Storage write refusals the HTTP layer maps to statuses. The registry owns the

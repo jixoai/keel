@@ -8,7 +8,9 @@ package main
 // authorization path a deployment does.
 
 import (
+	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -16,6 +18,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jixoai/keel/internal/storagemount"
 	"github.com/jixoai/keel/internal/storageregistry"
@@ -230,6 +233,104 @@ func TestServeStorageAPIIntegration(t *testing.T) {
 	for _, binding := range set.Bindings {
 		if binding.Revision != 2 {
 			t.Fatalf("binding row %+v is not stamped with the global revision", binding)
+		}
+	}
+}
+
+// TestServeStorageEventsIntegration proves the served graph exposes the SSE tail
+// over HTTP: storage.events is true, the first frame is the current snapshot,
+// and a committed rebind reaches an already-open stream as a storage fact.
+func TestServeStorageEventsIntegration(t *testing.T) {
+	dir := t.TempDir()
+	project := newLiteProject(t, dir)
+	run := startLiteServe(t, project.opts)
+	waitLiteReady(t, run)
+	client := liteClient(t)
+	base := "http://" + run.addr
+
+	if features := liteCapabilities(t, client, base); !features["storage.events"] {
+		t.Fatalf("storage.events = false on a mount-based deployment (features %+v)", features)
+	}
+
+	// Open the stream with a cancellable context; the frame reader stops on
+	// cancellation. The stream's own frames are parsed by waitSSEEvent.
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/v1/storage/events", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := client.Do(request)
+	if err != nil {
+		t.Fatalf("open stream: %v", err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("stream status = %d", response.StatusCode)
+	}
+	if contentType := response.Header.Get("Content-Type"); !strings.HasPrefix(contentType, "text/event-stream") {
+		t.Fatalf("content type = %q", contentType)
+	}
+	lines := make(chan string)
+	go func() {
+		defer close(lines)
+		scanner := bufio.NewScanner(response.Body)
+		for scanner.Scan() {
+			lines <- scanner.Text()
+		}
+	}()
+
+	waitSSEEvent(t, lines, "snapshot", `"coreMount":"local"`)
+
+	// A rebind committed through the API reaches the open stream: the stream
+	// subscribes before the write, so no fact is lost. The data line is read
+	// once and asserted on both fields (the frame is a single data line).
+	status, body := storageServeJSON(t, client, http.MethodPut, base+"/v1/storage/bindings", map[string]any{
+		"bindings": map[string]string{storageregistry.ScopeBoard: "local"}, "expectedRevision": 1,
+	})
+	if status != http.StatusOK {
+		t.Fatalf("rebind = %d body=%s", status, body)
+	}
+	bindingData := waitStorageFact(t, lines)
+	for _, want := range []string{`"type":"bindings"`, `"revision":2`, `"scopes":["board"]`} {
+		if !strings.Contains(bindingData, want) {
+			t.Fatalf("binding fact %q missing %q", bindingData, want)
+		}
+	}
+
+	// The probe path publishes the mount fact too.
+	status, body = storageServeJSON(t, client, http.MethodPost, base+"/v1/storage/mounts/local/probe", nil)
+	if status != http.StatusOK {
+		t.Fatalf("probe = %d body=%s", status, body)
+	}
+	mountData := waitStorageFact(t, lines)
+	for _, want := range []string{`"type":"mount"`, `"mount":"local"`, `"health":"healthy"`} {
+		if !strings.Contains(mountData, want) {
+			t.Fatalf("mount fact %q missing %q", mountData, want)
+		}
+	}
+}
+
+// waitStorageFact waits for one storage frame and returns its data line.
+func waitStorageFact(t *testing.T, lines <-chan string) string {
+	t.Helper()
+	deadline := time.After(3 * time.Second)
+	event := ""
+	for {
+		select {
+		case line, ok := <-lines:
+			if !ok {
+				t.Fatalf("SSE closed before a storage fact")
+			}
+			if strings.HasPrefix(line, "event: ") {
+				event = strings.TrimSpace(strings.TrimPrefix(line, "event: "))
+				continue
+			}
+			if strings.HasPrefix(line, "data: ") && event == "storage" {
+				return strings.TrimSpace(strings.TrimPrefix(line, "data: "))
+			}
+		case <-deadline:
+			t.Fatalf("no storage fact arrived (last event %q)", event)
 		}
 	}
 }

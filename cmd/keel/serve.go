@@ -2381,6 +2381,10 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 		// false. The running process keeps the namespaces it already opened;
 		// a committed rebind answers restartRequired.
 		Storage: newStorageSeam(opts.StorageManager),
+		// The realtime half of the same seam (GET /v1/storage/events). Nil on the
+		// legacy path, so storage.events is false there and the route answers 503
+		// with its own code.
+		StorageEvents: newStorageEventSource(opts.StorageManager),
 		// The approval refusal of a lifecycle write never reaches the manager, so
 		// the product API writes its audit row through the store directly; the
 		// bridge's tool calls execute over the same registry the model uses, and

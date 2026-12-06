@@ -133,6 +133,14 @@ type Config struct {
 	// super-admin only: where the database lives is deployment infrastructure,
 	// not a tenant setting. Nil answers 503 and reports the capability false.
 	Storage StorageService
+	// StorageEvents is the optional realtime half of the storage seam behind
+	// GET /v1/storage/events (SSE). Nil keeps the reads working and answers 503
+	// with storage_events_unavailable; the storage.events capability bit reports
+	// the same condition.
+	StorageEvents StorageEventSource
+	// StorageEventsHeartbeat is the SSE keepalive interval for
+	// GET /v1/storage/events. Zero uses 15s.
+	StorageEventsHeartbeat time.Duration
 	// PluginAuditWriter records audit rows for lifecycle writes that never
 	// reached the plugin manager (approval refusals). Nil logs the refusal
 	// instead: the action is refused either way, but only a wired writer makes
@@ -481,6 +489,9 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /v1/storage/mounts/{name}/probe", s.storageProbeMount)
 	s.mux.HandleFunc("GET /v1/storage/bindings", s.storageBindings)
 	s.mux.HandleFunc("PUT /v1/storage/bindings", s.storagePutBindings)
+	// The SSE tail is always registered so an unwired deployment answers 503
+	// with its own code instead of 404.
+	s.mux.HandleFunc("GET /v1/storage/events", s.storageEvents)
 	s.mux.HandleFunc("GET /v1/providers", s.listProviders)
 	s.mux.HandleFunc("POST /v1/providers/{id}/test", s.testProvider)
 	s.mux.HandleFunc("GET /v1/models", s.listModels)
@@ -692,8 +703,12 @@ func (s *Server) capabilities(w http.ResponseWriter, _ *http.Request) {
 		"storage.mounts":   s.cfg.Storage != nil,
 		"storage.engines":  s.cfg.Storage != nil,
 		"storage.bindings": s.cfg.Storage != nil,
-		"plugins.manage":   s.cfg.PluginManager != nil,
-		"plugins.audit":    s.cfg.PluginManager != nil && s.cfg.PluginAuditWriter != nil,
+		// storage.events gates the live storage page (SSE tail). It needs both
+		// halves of the seam: the projections for the snapshot and the source for
+		// the facts.
+		"storage.events": s.storageEventsReady(),
+		"plugins.manage": s.cfg.PluginManager != nil,
+		"plugins.audit":  s.cfg.PluginManager != nil && s.cfg.PluginAuditWriter != nil,
 		// plugins.approvals gates a capability this deployment may not serve: the
 		// manager without the decision primitive refuses every lifecycle write
 		// (fail closed), so a client must be able to see that before offering the

@@ -171,6 +171,9 @@ var rules = []Rule{
 	route(http.MethodPost, "/v1/storage/mounts/{name}/probe", ModeOperator, ""),
 	route(http.MethodGet, "/v1/storage/bindings", ModeOperator, ""),
 	route(http.MethodPut, "/v1/storage/bindings", ModeOperator, ""),
+	// The SSE tail is the same deployment surface: the handler applies the same
+	// super-admin check as the reads above.
+	route(http.MethodGet, "/v1/storage/events", ModeOperator, ""),
 
 	// --- sessions ----------------------------------------------------------
 	route(http.MethodGet, "/v1/sessions", ModeHeldKey, access.KeySessionRead),

@@ -281,8 +281,8 @@ func newFakeStorage() *fakeStorage {
 	}
 }
 
-// TestStorageRoutesAreDeclared proves the product mux exposes all six routes and
-// the permission matrix declares each one: the same boot gate keel serve runs.
+// TestStorageRoutesAreDeclared proves the product mux exposes every storage route
+// and the permission matrix declares each one: the same boot gate keel serve runs.
 func TestStorageRoutesAreDeclared(t *testing.T) {
 	seam := newFakeStorage()
 	server := New(Config{Storage: seam, Logger: testLogger()})
@@ -299,6 +299,7 @@ func TestStorageRoutesAreDeclared(t *testing.T) {
 		"POST /v1/storage/mounts/{name}/probe",
 		"GET /v1/storage/bindings",
 		"PUT /v1/storage/bindings",
+		"GET /v1/storage/events",
 	}
 	if len(storagePatterns) != len(want) {
 		t.Fatalf("storage routes = %v, want %v", storagePatterns, want)

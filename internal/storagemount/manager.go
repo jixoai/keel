@@ -156,6 +156,10 @@ type Manager struct {
 	mu     sync.Mutex
 	health map[string]MountStatus
 	closed bool
+	// subscriptions are the live change-event readers (see events.go). They are
+	// woken by Close so an SSE handler never leaks a goroutine.
+	subscriptions  map[uint64]*EventSubscription
+	nextSubscriber uint64
 }
 
 // Anchor is the on-disk identity record. It is written once and then compared;
@@ -425,6 +429,9 @@ func (m *Manager) PutBindings(ctx context.Context, updates map[string]string, ex
 	if err != nil {
 		return 0, err
 	}
+	// The commit is durable: publish before the cache refresh so a reader never
+	// sees the new revision on the wire while the event is still missing.
+	m.publish(Event{Type: EventBindings, Revision: revision, Scopes: sortedKeys(updates)})
 	if _, err := m.RefreshBindings(ctx); err != nil {
 		// The write committed; the cache refresh failed. Report the new
 		// revision but surface the read failure so a caller does not assume the
@@ -657,6 +664,9 @@ func (m *Manager) Probe(ctx context.Context, name string) (MountStatus, error) {
 	m.mu.Lock()
 	m.health[mount.Name] = status
 	m.mu.Unlock()
+	// Probe success and failure both publish: the health value is the fact, and
+	// a degraded mount is exactly what the page must show without a refresh.
+	m.publish(Event{Type: EventMount, Mount: status.Name, Health: status.Health})
 	return status, nil
 }
 
@@ -672,6 +682,9 @@ func (m *Manager) Close() error {
 		return nil
 	}
 	m.closed = true
+	// Wake every change reader: an SSE handler blocked on Events/Done must
+	// return when the manager goes away, not when the client disconnects.
+	m.closeSubscriptions()
 	m.mu.Unlock()
 	if m.core != nil {
 		m.core.Close()
@@ -1031,6 +1044,16 @@ func boundScopes(bindings storageregistry.BindingSet, mount string) []string {
 	}
 	sort.Strings(scopes)
 	return scopes
+}
+
+// sortedKeys returns the sorted keys of an update map for an event payload.
+func sortedKeys(updates map[string]string) []string {
+	keys := make([]string, 0, len(updates))
+	for key := range updates {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	return keys
 }
 
 // redactedLocation describes a mount without a secret. Postgres shows the schema

@@ -108,6 +108,66 @@ func (s storageSeam) PutBindings(ctx context.Context, updates map[string]string,
 	return revision, err
 }
 
+// storageEventSource adapts the Manager's change broadcast onto the API seam.
+// The cursor is the Manager's own subscription, so there is no relay goroutine:
+// Next blocks on the Manager's bounded channel and Close removes the
+// subscription.
+type storageEventSource struct {
+	manager *storagemount.Manager
+}
+
+var _ harnessapi.StorageEventSource = storageEventSource{}
+
+// newStorageEventSource returns nil when no manager was opened, which keeps the
+// storage.events capability false on the legacy single-store path.
+func newStorageEventSource(manager *storagemount.Manager) harnessapi.StorageEventSource {
+	if manager == nil {
+		return nil
+	}
+	return storageEventSource{manager: manager}
+}
+
+// SubscribeStorageEvents registers one SSE reader.
+func (s storageEventSource) SubscribeStorageEvents() (harnessapi.StorageEventCursor, error) {
+	subscription, err := s.manager.Subscribe()
+	if err != nil {
+		return nil, err
+	}
+	return storageEventCursor{subscription: subscription}, nil
+}
+
+// storageEventCursor is one live subscription on the API seam's cursor shape.
+type storageEventCursor struct {
+	subscription *storagemount.EventSubscription
+}
+
+// Next blocks until the next fact, the subscription ends, or ctx is done.
+func (c storageEventCursor) Next(ctx context.Context) (harnessapi.StorageEvent, bool) {
+	select {
+	case <-ctx.Done():
+		return harnessapi.StorageEvent{}, false
+	case <-c.subscription.Done():
+		return harnessapi.StorageEvent{}, false
+	case event := <-c.subscription.Events():
+		return storageEventView(event), true
+	}
+}
+
+// Close releases the subscription.
+func (c storageEventCursor) Close() { c.subscription.Close() }
+
+// storageEventView converts one Manager event to the wire shape.
+func storageEventView(event storagemount.Event) harnessapi.StorageEvent {
+	at := ""
+	if !event.At.IsZero() {
+		at = event.At.UTC().Format(time.RFC3339)
+	}
+	return harnessapi.StorageEvent{
+		Type: string(event.Type), Revision: event.Revision, Mount: event.Mount,
+		Health: event.Health, Scopes: append([]string(nil), event.Scopes...), At: at,
+	}
+}
+
 // seamMountView converts one Manager status to the wire projection.
 func seamMountView(status storagemount.MountStatus) harnessapi.StorageMount {
 	return harnessapi.StorageMount{
