@@ -85,7 +85,8 @@ superagent = "keel_superagent"
 ```
 
 `core_mount` 固定 core 命名空间；board/superagent 默认跟随 core，需要时用
-`keel storage bind board <mount>` 改绑（CLI 随 6b 落地；当前先按配置层准备 mount）。
+`keel storage bind board <mount>` 改绑（`keel storage` 子命令与 `/v1/storage/*` API
+已实现，绑定存入 core 库并在重启后生效）。
 两个 mount 不能解析到同一个位置，改绑只改变下次启动打开的命名空间，不搬数据。完整规则、
 命名空间布局、身份防误指与迁移矩阵见 [docs/STORAGE-MOUNTS.md](docs/STORAGE-MOUNTS.md)。
 
@@ -292,8 +293,10 @@ shell 历史或 `ps` 输出里。
 ./keel serve --project .
 ```
 
-> `scripts/serve-local.sh` 仍按旧的单 DSN 包装生成 `[storage] backend/dsn_env`，
-> 尚未迁移到 mount 配置；本版本请直接用 `keel serve --project`，不要把它当作存储配置示例。
+> `scripts/serve-local.sh` 经 `scripts/lib/keel-project-config.sh` 生成 mount 配置
+> （`storage.core_mount` + `[[storage.mounts]]`，PostgreSQL 为 `dsn_env`、SQLite 为
+> `path`/`tenants` 两种形态），不再写旧的单 DSN 键；它只是本地评审的便捷包装，
+> 存储配置仍以 `keel serve --project` 读到的分层文档为准。
 
 - **人类**用账号用户名 + 密码登录（`KEEL_ACCOUNT_USERNAME` / `KEEL_ACCOUNT_PASSWORD`，或
   `--password-file`）；第一次用 CLI/TUI 前先登录，登录后每个请求带 `Authorization: Bearer`。
@@ -324,11 +327,11 @@ env 文件路径：`FDE2E_ENV_PERSONAL`，默认取主仓根目录的 `.env.pers
   既有的 `app.tenant_id` 策略互不覆盖。**board 默认 disabled：只有 `[modules.board]
   enabled = true` 才启用**。board 使用 `board` 命名空间，默认跟随 core mount；要放进独立
   SQLite 文件或 PostgreSQL schema 时，声明另一个 mount 并用
-  `keel storage bind board <mount>` 改绑（绑定 CLI 随 6b 落地；`namespaces.board` 用于
-  接管旧文件/旧 schema）。6b 之前 board 仍由 `[modules.board]` 的旧存储键过渡，不能把本段
-  当作已可用的配置示例。SQLite mount 内 board 使用 `<control>.board.db`，PostgreSQL
-  mount 内默认 `keel_board` schema；同一 mount 内 board 不能与 core/superagent 指向同一
-  文件/schema，跨进程 lease 需要 PostgreSQL mount。
+  `keel storage bind board <mount>` 改绑（`namespaces.board` 用于接管旧文件/旧 schema）。
+  `[modules.board]` 的存储键（`backend`/`profile`/`dsn_env`/`sqlite_path`/`schema`）已删除，
+  启动会按 key 报错并指向 `keel storage bind board`。SQLite mount 内 board 使用
+  `<control>.board.db`，PostgreSQL mount 内默认 `keel_board` schema；同一 mount 内 board
+  不能与 core/superagent 指向同一文件/schema，跨进程 lease 需要 PostgreSQL mount。
   SQLite 承载 board 域数据（log、sync 队列、audit、automation）与 board 自有的配置表
   （`board_tenant_sync_entries` / `board_tenant_blob_keys`，由 board storage namespace 管理）；
   **附件字节仍走 keel blob store，凭据仍在 keel 的 `tenant_secrets`**。

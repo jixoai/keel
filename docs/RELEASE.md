@@ -225,6 +225,6 @@ per dependency change; it measures the source build without release assets.
 - The macOS native client adds 18.7 MB (arm64) / 20.5 MB (x86_64).
 - The single binary is larger than the old thin artifact because it links the
   SQLite engine; the old `keel-lite` archive (51.4 MB) is the closest reference.
-  Next: drop the two storage tags in 4.1, and keep auditing the Go dependency
-  graph rather than packing.
+  The storage build tags are already gone (the release is `go build ./cmd/keel`),
+  so the remaining lever is auditing the Go dependency graph rather than packing.
 - Go code + runtime is ~39 MiB stripped before the SQLite engine.
