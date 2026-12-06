@@ -474,3 +474,33 @@ func createMarkerDatabase(t *testing.T, path string) {
 		t.Fatalf("create %s: %v", path, err)
 	}
 }
+
+// TestResetCoreRefusesAnAbsentCore proves a mis-pointed/absent core path is a
+// refusal, not a fresh empty database: opening it would create one under the
+// existing anchor, which is the boot guard's exact case.
+func TestResetCoreRefusesAnAbsentCore(t *testing.T) {
+	cfg, deps, corePath, _ := resetTestProject(t)
+	backupDir := filepath.Join(t.TempDir(), "backups")
+	if _, err := ResetCoreResult(context.Background(), cfg, deps, backupDir); !errors.Is(err, ErrResetCoreMissing) {
+		t.Fatalf("absent core reset = %v, want ErrResetCoreMissing", err)
+	}
+	if _, err := os.Stat(corePath); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("a refused reset created the core database")
+	}
+	if _, err := os.Stat(backupDir); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("a refused reset created a backup directory")
+	}
+}
+
+// TestResetCoreRefusesTheCoreDataDirectoryAsBackupRoot proves the live data
+// directory itself cannot be the backup root.
+func TestResetCoreRefusesTheCoreDataDirectoryAsBackupRoot(t *testing.T) {
+	cfg, deps, corePath, _ := resetTestProject(t)
+	manager := openManager(t, cfg, deps)
+	if err := manager.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ResetCoreResult(context.Background(), cfg, deps, filepath.Dir(corePath)); !errors.Is(err, ErrResetBackupDir) {
+		t.Fatalf("core data dir as backup root = %v, want ErrResetBackupDir", err)
+	}
+}
