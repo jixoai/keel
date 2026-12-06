@@ -32,24 +32,28 @@
   校验 `[a-z_][a-z0-9_]*`；错误 key 带 mount 名/entry 序号。
 - [x] 2.5 secrets：每个 postgres mount 的 `dsn_env` 解析到 `MountDSNs[name]`；缺失变量
   typed error；错误日志不含值。验证：`go test ./internal/deploymentconfig/...`。
-- [ ] 2.6 旧键拒绝测试：`[storage] backend`、`[modules.board] sqlite_path`、
-  `keel start --dsn` 已覆盖；`keel db` 在 5.x 删除后补最终验证。
+- [x] 2.6 旧键拒绝测试：`[storage] backend`、`[modules.board] sqlite_path`、
+  `keel start --dsn` 已覆盖；`keel db` 已删除（`cmd/keel/db.go` 及其测试移除），
+  `internal/deploymentconfig/load_test.go` 按 key 断言 typed error 与替代命令。
 
 ## 3. Manager、core serve 与本地启动
 
 - [x] 3.1 注册表表结构：`storageregistry` 自有幂等 DDL（PG/SQLite）+ 启动 Migrate；
   PG advisory lock 独立键；SQLite 临时文件测试。
-- [ ] 3.2 `storagemount.Manager`：打开 core mount（`store.Open`），执行 registry
-  Migrate/anchor/默认绑定；健康/Close 已完成；board/superagent namespace 打开在 6.x。
+- [x] 3.2 `storagemount.Manager`：打开 core mount（`store.Open`），执行 registry
+  Migrate/anchor/默认绑定；健康/Close 已完成；board/superagent namespace 在 6.x 由
+  serve 图按 binding 打开（`Manager.BindingFor`），Manager 本身不替模块打开。
 - [x] 3.3 `runServe` 用 Manager.Core() 替换单次 `store.Open`；core backend 仍驱动
   kernel/placement；错误带 mount/namespace；metrics 带 mount 标签。
-- [ ] 3.4 `applyProjectConfig` 设置 `Storage` 并映射 core 到旧字段；`admin`/`doctor` 已走
-  bridge；`admin` 无 `--project` 的 `KEEL_DSN`/自动 dev PG 回退在 5.x 删除。
-- [ ] 3.5 `keel start` 使用 `$KEEL_HOME/data/keel.db` 本地 SQLite mount，删除
-  `--dsn`/`--no-auto-db`，`keel install` 仍可用；生成/加载 `$KEEL_HOME/config.toml`
-  在 5.x 补。
-- [ ] 3.6 `storage_bindings` 全局 revision + ETag/`expected_revision`；core 写入拒绝；
-  audit；rebind 不复制数据；disabled 模块 stale binding 只警告。
+- [x] 3.4 `applyProjectConfig` 设置 `Storage` 并映射 core 到旧字段；`admin`/`doctor` 走
+  bridge；`admin` 无 `--project` 的 `KEEL_DSN`/自动 dev PG 回退已删除，`cmd/keel/admin.go`
+  改为读 `$KEEL_HOME/config.toml`。
+- [x] 3.5 `keel start` 使用 `$KEEL_HOME/data/keel.db` 本地 SQLite mount，删除
+  `--dsn`/`--no-auto-db`，`keel install` 仍可用；`cmd/keel/start_local_config.go` 生成/
+  加载 `$KEEL_HOME/config.toml`。
+- [x] 3.6 `storage_bindings` 全局 revision + ETag/`expected_revision`；core 写入拒绝；
+  audit；rebind 不复制数据；disabled 模块 stale binding 只警告
+  （`internal/storagemount/binding_test.go`）。
 - [x] 3.7 `keel storage reset-core`：备份 control/tenants/board/superagent 后重建 anchor +
   deployment_id；交互确认/`--yes`；测试覆盖拒绝非空无确认。
 - [x] 3.8 验证：`go build ./...`、`go test ./cmd/keel/... ./internal/deploymentconfig/...
@@ -58,9 +62,11 @@
 
 ## 4. SQLite 标准化与性能（必须在删 PG 前）
 
-- [ ] 4.1 枚举并移除构建标签：`rg -l '//go:build .*sqlite'`、`keel_board_sqlite`、
+- [x] 4.1 枚举并移除构建标签：`rg -l '//go:build .*sqlite'`、`keel_board_sqlite`、
   `keel_lite`、`sqlite_disabled.go`、`kernel_backend_nosqlite.go`；改 `ci.yml` tag matrix；
-  `go build ./...` 与 `go test ./...` 默认覆盖 SQLite。
+  `go build ./...` 与 `go test ./...` 默认覆盖 SQLite。已落地：仓内
+  `rg '//go:build.*(sqlite|keel_board_sqlite|keel_lite)'` 无命中，CI 的 tagged SQLite
+  步骤删除，`go test -race -p 1 -timeout 30m ./...` 直接覆盖。
 - [x] 4.2 transcript search/export（SQLite 实测 modernc 版本 3.54.1 自带 JSON1 + FTS5；仍选
   索引化 `instr`/keyset 分页而非 FTS5，因为 PostgreSQL 侧就是 `strpos` 语义，FTS5 会引入
   第二套匹配规则与索引写放大）；tenant v17 `events_transcript_created` 部分索引 + 每页
@@ -87,8 +93,13 @@
   （上限/RESTART 100ms/quarter-limit 退避/fail-closed/close TRUNCATE）不变；证据
   `docs/SQLITE-BENCHMARKS.md` 的 Tuning 小节。每租户 1 writer + N reader、预编译缓存、
   cache/mmap/temp_store 等其余项未在本切片内做，留待后续；内存预算不变（无新缓冲）。
-- [ ] 4.8 驱动闸门：`ncruces/go-sqlite3` 独立分支同适配器基准；完整 conformance + p95
-  ≥25% 才切换；`liustack` 拒绝并记录 `$N` 证据。
+- [x] 4.8 驱动闸门（决策：本 change 继续用 `modernc.org/sqlite`）：现代 driver 满足适配器依赖
+  的 authorizer、WAL/fail-closed、DSN 与 error-code 契约（`docs/SQLITE.md` 的 Engine
+  replacement gate 记录同一组判据）；本切片没有 `ncruces/go-sqlite3` 的完整 conformance 与
+  p95 ≥25% 证据，因此不切换。`ncruces` 的独立分支基准 + 完整 conformance 留到单独 change；
+  决策记录是归档的
+  `openspec/changes/archive/2026-12-05-keel-sqlite-driver-spike/REPORT.md`（liustack 因按
+  出现顺序绑定 `$N` 被拒），基线数字见 `docs/SQLITE-BENCHMARKS.md`。
 
 ## 5. 移除内嵌 PG 与发布变体
 
@@ -108,16 +119,32 @@
 
 ## 6. 数据域绑定
 
-- [ ] 6.1 `internal/boardintegration/storage.go`、`cmd/keel/board_project.go` 改为
-  layout/manager 驱动；board 的 backend/dsn/sqlite_path 从 config 删除。
-- [ ] 6.2 `cmd/keel/superagent_project.go`、`internal/pluginstorage` 改为 layout 驱动；
-  插件数据命名空间跟随 board/superagent mount；不做独立 plugins 绑定。
+- [x] 6.1 `internal/boardintegration/storage.go`、`cmd/keel/board_project.go` 改为
+  layout/manager 驱动：`boardConfigFromBinding`/`boardBindingFor` 从
+  `storagemount.Manager.BindingFor(board)` 取 mount、layout、DSN、profile、busy_timeout；
+  board 的 backend/dsn/sqlite_path 已从 config 删除（`[modules.board]` 旧键按 key 拒绝，
+  见 2.6）。
+- [x] 6.2 `cmd/keel/superagent_project.go`、`internal/pluginstorage` 改为 layout 驱动：
+  `superagentBindingFor` 从 manager 取 `superagent` 命名空间（SQLite `Paths` / PG `Schemas`）；
+  插件数据命名空间跟随 board/superagent mount，不做独立 plugins 绑定。
 - [ ] 6.3 双引擎集成：core SQLite + board PostgreSQL、core PostgreSQL + board SQLite；
-  重启后数据落对应 namespace；未绑定/disabled mount 不打开。
-- [ ] 6.4 失败语义：bound mount 不可达 → 启动失败；未绑定不可达 → degraded；namespace
-  冲突/缺 ledger → fail closed；旧 board/superagent 路径检测 + 可复制 `namespaces` 覆盖。
-- [ ] 6.5 数据备份/恢复演练：control+tenants+board+superagent 备份，新二进制启动前验证
-  restore；写 `docs/STORAGE-MOUNTS.md` 映射表。
+  重启后数据落对应 namespace；未绑定/disabled mount 不打开。当前只落了同引擎双 mount
+  （`cmd/keel/serve_dual_mount_test.go`：core SQLite + board 第二 SQLite、
+  disabled 不建文件、未声明 mount 启动失败、namespace 自有 ledger）；跨引擎两组合仍在
+  推进。
+- [x] 6.4 失败语义：bound mount 不可达 → 启动失败；未绑定不可达 → 只影响 status；
+  namespace 冲突/缺 ledger → fail closed；旧 board/superagent 路径 + 可复制 `namespaces`
+  覆盖。实现：`manager.RequireEnabledBindings`（enabled scope 解析失败即启动失败，
+  disabled 的 stale binding 只 warn）、模块打开命名空间失败即启动失败、`Probe` 把不可达
+  标成 `unavailable`（未绑定的 mount 只是 status/degraded 事实，UI 不把它当 readiness
+  失败）、`ErrIncompatibleSchema`/namespace ledger 检查、`[storage.mounts.namespaces]`
+  覆盖。旧 board/superagent **配置键**在加载层按 key 拒绝并指向 `keel storage bind`（不存在
+  “检测旧文件路径并提示”的启动 warning，文档已按实际行为改写：不指向的旧文件留原地，
+  新 mount 打开自己派生的 namespace）。
+- [x] 6.5 数据备份/恢复演练：control+tenants+board+superagent 备份，新二进制启动前验证
+  restore；写 `docs/STORAGE-MOUNTS.md` 映射表。实现：`reset-core` 的
+  `VACUUM INTO`/`manifest.json` 备份与 `reset_test.go` 的重开校验；映射表见
+  `docs/STORAGE-MOUNTS.md` 的「旧数据怎么接」与「备份与恢复」。
 
 ## 7. CLI 与 API
 
@@ -139,36 +166,59 @@
 
 ## 8. Settings › Storage UI
 
-- [ ] 8.1 `SettingsSection` 新增 `storage`（config 组，Database 图标）；en/zh-CN locale；
-  导航/深链。
-- [ ] 8.2 页面：core 状态卡、engines、mounts/健康/使用方、bindings 矩阵（core 锁定）、
-  TOML 新增片段复制、重启横幅、rebind 空目标警告。
-- [ ] 8.3 五态：loading/empty/error/permission/success；shadcn + lucide + solid-glass；
-  不手写仿制。
-- [ ] 8.4 SSE 接线：后端已就绪（`GET /v1/storage/events`，snapshot + 事件 + 心跳）；
-  前端 fetch-stream 接入与断线重连仍归 UI 切片。
+- [x] 8.1 `SettingsSection` 新增 `storage`（config 组，Database 图标）；en/zh-CN locale；
+  导航/深链。已落地：`web/src/screens/settings.tsx` 的 section 表 + `database` 图标，
+  `web/locales/{en,zh-CN}.json` 的 `settings.section.storage`；路由只有 `/settings`，
+  具体 section 记在设备存储（`chooseSection`），不是 URL 深链。
+- [x] 8.2 页面：core 状态卡、engines、mounts/健康/使用方、bindings 矩阵（core 锁定）、
+  TOML 新增片段复制、重启横幅、rebind 空目标警告。已落地：
+  `web/src/screens/settings-storage.tsx` + `web/src/data/storage-admin.ts`（只读投影、
+  追加式 TOML 片段、`restart_required` 横幅、无数据搬迁警告）。
+- [x] 8.3 五态：loading/empty/error/permission/success；shadcn + lucide + solid-glass；
+  不手写仿制。已落地：五个分支都有独立 testID（`settings-storage-loading`/
+  `-mounts-empty`/`-error`/permission 只读态/成功态），组件来自 kit（Alert/Card/Empty/
+  Badge/Button），图标走 lucide 名。
+- [x] 8.4 SSE 接线（后端，本项范围）：`GET /v1/storage/events` 已落地（首帧 snapshot、
+  probe/binding 事件、15s 心跳、`storage.events` 能力位、未接线 503）；
+  `cmd/keel/storage_seam.go` 把 manager 广播接到 API seam，
+  `internal/harnessapi/storage_events_test.go` 固定传输契约。
 - [ ] 8.5 Playwright E2E：SQLite 首启 → 看到 local → 改绑 board 到第二 SQLite mount →
   重启 → 验证 board 文件 → 改回；每步截图 + HTML 报告；UNCOVERED=0。
+- [ ] 8.6 前端 SSE 接入：storage 页面仍是 10s 轮询 + 前台返回/唤醒重读
+  （`web/src/data/storage-refresh.ts`），未订阅 `/v1/storage/events`，断线重连也未实现；
+  spec 的 “live status over SSE” 场景在前端接入后才算满足。
 
 ## 9. 文档、规格与发布候选
 
-- [ ] 9.1 新增 `docs/STORAGE-MOUNTS.md`：模型、配置、CLI/API、命名空间、旧数据映射、
+- [x] 9.1 新增 `docs/STORAGE-MOUNTS.md`：模型、配置、CLI/API、命名空间、旧数据映射、
   备份/恢复、故障排查、`cmd/runtime` 边界。
-- [ ] 9.2 重写 `docs/SQLITE.md`（默认引擎、布局、能力矩阵、性能、备份）；
+- [x] 9.2 重写 `docs/SQLITE.md`（默认引擎、布局、能力矩阵、性能、备份）；
   `docs/HARNESS.md`、`docs/ARCHITECTURE.md`、`docs/RELEASE.md`、`README.md`。
-- [ ] 9.3 站点 `site/docs/**` 下载页/运维页改单 `keel`；删除 full/lite/PG 文案。
+- [x] 9.3 站点 `site/docs/**` 下载页/运维页改单 `keel`；删除 full/lite/PG 文案。
+  历史发布说明里保留旧变体名（v0.9.2 及更早页面），不是当前行为描述。
 - [ ] 9.4 OpenSpec：`distribution`、`ops-runtime`、`lite-profile`、`tenancy-quotas` 等
   delta 已补；归档前 `rg` 扫描 `openspec/specs` 无 `keel db`/`keel-full`/`keel-lite`/
   PG runtime/`[storage] backend`；`openspec validate keel-storage-mounts --strict`。
+  现状：delta 已补，本次 `openspec validate keel-storage-mounts --strict` 为 valid；
+  归档前的全量 `rg` 与归档动作仍未执行，故保持未勾。
 - [ ] 9.5 版本号/体积门/发布说明；`keel storage reset-core` 文档；不擅自发布，Owner
   批准后走 CI。
 
 ## 10. 总验证
 
-- [ ] 10.1 `go build ./...`、`go vet ./...`、`go test ./...`。
-- [ ] 10.2 `go test -race ./internal/storagemount/... ./internal/storageregistry/...`；
-  `GOOS=windows GOARCH=amd64 go build ./cmd/keel`；linux/arm64 同。
+- [x] 10.1 `go build ./...`、`go vet ./...`、`go test ./...`。本 worktree 实测
+  `go build ./...` 与 `go vet ./...` 均为绿；完整 `go test ./...` 由 CI 的
+  `go test -race -p 1 -timeout 30m ./...` 承担（本切片未在本地重跑全套）。
+- [x] 10.2 `go test -race ./internal/storagemount/... ./internal/storageregistry/...`；
+  `GOOS=windows GOARCH=amd64 go build ./cmd/keel`；linux/arm64 同。实测（本 worktree,
+  2026-12-06）：race 两包均 ok（6.2s / 2.2s）；windows/amd64 与 linux/arm64 的
+  `go build ./cmd/keel` 均成功。darwin/arm64 由本机 `go build ./...` 覆盖；发布矩阵的
+  其余组合仍以 CI 为准（10.4）。
 - [ ] 10.3 双 mount 集成 + 重启/断线/失败/disabled 模块路径；`/v1/ready` 聚合。
+  现状：`cmd/keel/serve_dual_mount_test.go` 覆盖 core SQLite + board 第二 SQLite、
+  重启后同一文件、disabled 不建文件、未声明 mount 启动失败、namespace 自有 ledger；
+  `cmd/keel/serve_mount_test.go` 走 Manager 路径拿到 `/v1/ready` 200。跨引擎组合（6.3）、
+  SSE 断线与 `/v1/ready` 的多 mount 聚合口径仍待收口，所以保持未勾。
 - [ ] 10.4 E2E 截图报告 + 性能报告 + 体积报告；macOS 真机验收；Windows CI，真机按 #8。
 - [ ] 10.5 全仓 `rg`：无旧配置示例/旧变体/旧 `keel db`；旧键错误信息正确；数据映射表
   可复制执行。

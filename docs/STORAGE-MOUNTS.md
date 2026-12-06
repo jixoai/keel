@@ -127,19 +127,29 @@ core store 里 `storage_meta` 记录随机 `deployment_id`、`core_mount`、`cor
 
 | anchor | core 库 | 行为 |
 |---|---|---|
-| 无 | 空 | 首启：写随机 ID + anchor |
-| 有 | 空 | 拒绝：疑似把 core 指到新库 |
-| 有 | 有，ID/位置一致 | 正常启动 |
-| 有 | 有，ID/位置不一致 | 拒绝：移动 anchor 或 reset-core |
+| 无 | 空（无表） | 首启：迁移建表，登记表铸造随机 `deployment_id`，再写 anchor |
+| 无 | 有数据（如旧 SQLite 控制库，已有表但无 mount 登记） | 接管（adopt）：先幂等建登记表（旧库没有 `deployment_id` 时铸造一个，已有则沿用），再**以库内身份为权威**回写 anchor（带 core mount 与位置哈希）；数据不搬、不换 ID |
+| 无 | 半初始化的登记（有 binding 行但缺 `deployment_id`） | 拒绝（identity mismatch）：不猜测身份，先恢复库 |
+| 有 | 空库或零字节文件（SQLite core） | 打开前拒绝：不创建文件、不初始化库 |
+| 有 | SQLite 文件是外来库或更新的 schema | 拒绝：`application_id`/迁移 ledger 检查先失败，不改表 |
+| 有 | 有，ID/挂载/位置一致 | 正常启动 |
+| 有 | 有，ID/挂载/位置不一致（含库内无 `deployment_id`） | 拒绝：把 anchor 与库一起移动，或 `reset-core` |
+
+“空库 + 有 anchor”在打开数据库之前就会被拦下（零字节文件也不会被初始化）；
+“无 anchor + 已有数据”是**预期**的接管路径，alpha 阶段旧控制库第一次被 mount 模型打开时
+就走它：身份来自库本身（已有 `deployment_id` 则沿用，旧库没有则在登记表初始化时铸造），
+anchor 只是按库内身份补写，不是另一套身份。
 
 `keel storage reset-core` 是唯一的显式重置路径：先备份 control/tenants/board/superagent
 与 anchor，再生成新 `deployment_id` 并把 `core_mount`/`core_identity` 对齐到**当前**配置
 （因此能恢复 core 改名/移动），bindings 与 revision 原样保留。每个 SQLite 库用只读连接
 `VACUUM INTO` 做一致快照（备份阶段对运行中的进程也安全）；快照失败即中止，绝不复制 live
-WAL。默认备份到 `<project>/.keel/storage-backups/<timestamp>/`（或
-`$KEEL_HOME/storage-backups/`），`manifest.json` 记录每个文件的备份方式。必须 `--yes`；
-PG core 拒绝（先用外部 `pg_dump`，再指向全新 DSN）。core 库不存在时拒绝（不会新建空库）。
-写入新身份时应先停掉 serve（成功后会提示 restart_required），否则运行中的进程仍持旧身份。
+WAL；不是 SQLite 库的文件按原样复制。默认备份到
+`<project>/.keel/storage-backups/<timestamp>/`（或 `$KEEL_HOME/storage-backups/`），
+`manifest.json` 记录每个文件的备份方式。必须 `--yes`。**PostgreSQL core 直接拒绝**（退出码
+4）：Keel 不对文件备份外部数据库，运维先用外部 `pg_dump`，再把新 DSN 指向一个全新部署。
+core 库不存在时拒绝（不会新建空库）。写入新身份时应先停掉 serve（成功后会提示
+restart_required），否则运行中的进程仍持旧身份。
 
 ## CLI
 
@@ -190,8 +200,11 @@ GET  /v1/storage/events            # SSE: 首帧 event: snapshot，随后 event:
 | `keel-full`/`keel-lite` | 不再发布；重装单一 `keel` |
 
 新二进制首次启动前，先备份 control、tenant 目录、board 文件和 superagent 文件，并验证
-restore。旧 board/superagent 路径如果存在但未通过 `namespaces` 指向，启动会检测并提示，
-不会静默新建空 namespace。
+restore。旧 board/superagent 路径不会被自动搬迁：要让新进程打开旧文件/旧 schema，就把
+它们写进 `[storage.mounts.namespaces]`（或把 scope 绑到承载它们的 mount）；不指向的旧目录
+会留在原地，新 mount 打开的是它自己派生的空 namespace。旧配置键（`[modules.board]`/
+`[modules.superagent]` 的 `backend`/`dsn_env`/`sqlite_path`/`schema` 等）在加载时按 key
+报错并指向 `keel storage bind`，不会静默翻译。
 
 ## 备份与恢复
 

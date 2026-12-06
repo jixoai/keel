@@ -15,10 +15,10 @@ engine → mount → binding 模型（SQLite 默认、外部 PostgreSQL mount �
   不下载、不启动它。
 
 `board`、`superagent` 是命名空间，默认跟随 core mount，可改绑到另一个已声明的 mount
-（`keel storage bind board <mount>`；绑定 CLI 随 6b 落地）。一个部署只有一个 core
-mount，租户目录/文件只属于它。没有跨 mount 事务，也不做租户跨 mount 分片。完整布局、
-身份防误指与迁移矩阵见 `docs/STORAGE-MOUNTS.md`；SQLite 的多文件语义与能力矩阵见
-`docs/SQLITE.md`。
+（`keel storage bind board <mount>`；绑定存 core 库的 `storage_bindings` 表，重启后生效）。
+一个部署只有一个 core mount，租户目录/文件只属于它。没有跨 mount 事务，也不做租户跨
+mount 分片。完整布局、身份防误指与迁移矩阵见 `docs/STORAGE-MOUNTS.md`；SQLite 的多文件
+语义与能力矩阵见 `docs/SQLITE.md`。
 
 ### PostgreSQL 隔离
 

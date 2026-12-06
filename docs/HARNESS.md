@@ -338,9 +338,9 @@ human_slots = 1
 super-agent 使用 core mount 的 `superagent` 命名空间：SQLite 默认
 `<control>.superagent.db`，PostgreSQL 默认 schema `keel_superagent`。接管旧文件/旧 schema
 时在 mount 上写 `[storage.mounts.namespaces] superagent = "..."`；需要独立 mount 时用
-`keel storage bind superagent <mount>` 改绑（绑定 CLI 随 6b 落地）。
-`[modules.superagent] sqlite_path/schema` 是 6b 删除的旧键；在此之前按现状过渡，不能在
-新部署里继续使用。`namespaces.superagent` 是目标配置层的接管入口。
+`keel storage bind superagent <mount>` 改绑（写 core store 的 `storage_bindings`，
+重启后生效）。`[modules.superagent] sqlite_path/schema` 是已删除的旧键，启动会报错并指向
+`keel storage bind superagent`；`namespaces.superagent` 只用于接管旧文件/旧 schema。
 
 旧 super-agent 看板已删除：`GET /v1/superagent/tickets`、`GET /v1/superagent/attention`、
 `POST …/resume|stop`、`POST /attention/{id}/answer` 及 pending retry/dismiss 均为 404；

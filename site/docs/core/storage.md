@@ -17,7 +17,8 @@ two engines:
   embeds, downloads or starts it.
 
 `board` and `superagent` are namespaces that default to the core mount and may be bound to another
-declared mount (`keel storage bind board <mount>`; the binding CLI lands with 6b). A deployment has
+declared mount (`keel storage bind board <mount>`; the binding lives in the core store's
+`storage_bindings` table and takes effect on restart). A deployment has
 exactly one core mount; tenant directories/files belong to it. There is no cross-mount transaction
 and no tenant sharding across mounts. The full layout, identity anchor and migration matrix are in
 `docs/STORAGE-MOUNTS.md`; SQLite's multi-file semantics and capability matrix are in

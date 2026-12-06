@@ -68,7 +68,8 @@ export KEEL_TEAM_DSN='postgres://postgres:runtime@127.0.0.1:13741/runtime?sslmod
 `keel serve` / `keel daemon` 只从分层配置读取监听、认证与模块拓扑，不接受
 `--dsn/--tenant/--auth/--addr` 或 `KEEL_DSN` 等旧拓扑输入。旧 `[storage]
 backend/dsn_env/sqlite_control/...` 是破坏性删除，启动会给出新的 `[[storage.mounts]]`
-示例，不做翻译；board/superagent 的旧存储键随 6b 删除。完整模型、身份防误指与迁移矩阵见
+示例，不做翻译；board/superagent 的旧存储键同样已删除，错误会指向
+`keel storage bind <scope> <mount>`。完整模型、身份防误指与迁移矩阵见
 [`docs/STORAGE-MOUNTS.md`](STORAGE-MOUNTS.md)。
 
 ## 起服务（`cmd/runtime`，PostgreSQL-only 容器运行时）
@@ -158,7 +159,9 @@ synchronous = "NORMAL"           # FULL 用于掉电持久性
 - **PostgreSQL mount**：用外部 `pg_dump`/物理备份覆盖 core、board、superagent schema；
   Keel 不提供跨引擎导出。
 - **身份 anchor**：core 库与 `storage-identity.json`（项目默认 `.keel/`，`keel start`
-  默认 `$KEEL_HOME/`）必须一起移动；只移动数据库会被身份检查拒绝。唯一显式重置路径是
+  默认 `$KEEL_HOME/`）必须一起移动；只把库拷到新路径而 anchor 仍记旧位置会被身份检查
+  拒绝。没有 anchor 的旧库（如旧 SQLite 控制库）是接管路径：以库内 `deployment_id` 为准
+  补写 anchor，不换身份。唯一显式重置路径是
   `keel storage reset-core --project <dir> --yes`：先做一致性备份（`VACUUM INTO`，含
   anchor），再重建 `deployment_id` 并对齐当前 core mount/位置；bindings 与 revision 保留；
   PG core 拒绝（先外部 `pg_dump` 并换新 DSN）。
@@ -173,8 +176,9 @@ synchronous = "NORMAL"           # FULL 用于掉电持久性
 | SQLite 写忙 | 单进程模型；不要多进程共享同一 SQLite mount；检查 `busy_timeout` |
 | 旧配置启动失败 | 按错误里的 `[[storage.mounts]]` 示例改写；旧键不翻译 |
 
-`keel storage engines|mounts|status|test|bind|bindings|reset-core` 与对应 HTTP API 随 6b
-落地；当前排障先使用启动日志、`keel doctor --project <dir>` 与直接检查文件/DSN。
+`keel storage engines|mounts|status|test|bind|bindings|reset-core` 与对应 HTTP API
+（`/v1/storage/*`，SSE 在 `/v1/storage/events`）已落地；排障时先用这些命令，
+配合启动日志、`keel doctor --project <dir>` 与直接检查文件/DSN。
 
 ## `keel daemon` 与监听器交接（0.7.1 起）
 
@@ -409,7 +413,7 @@ enabled = true                    # 默认关闭：/v1/board/* 与 /webhooks/* 4
 
 board 的存储不再来自 `[modules.board]` 的 backend/dsn_env/schema/sqlite_path（这些是破坏性
 删除的旧键）。board 是 `board` 命名空间，默认跟随 core mount；需要独立文件/schema 时声明
-另一个 mount，并在绑定 CLI 落地后改绑（随 6b）：
+另一个 mount，再用 `keel storage bind board <mount>` 改绑：
 
 ```toml
 [[storage.mounts]]
@@ -427,9 +431,9 @@ keel storage bind board board-pg
 # 输出 restart_required=true；改绑只改变下次启动打开的命名空间，不搬数据
 ```
 
-`keel storage` 绑定 CLI 与 HTTP 写接口随 6b 落地；在此之前 board 仍由现有
-`[modules.board]` 存储键过渡（6b 完成删除并改走 `board` 命名空间）。`namespaces.board`
-是目标配置层的接管入口。
+绑定存 core store 的 `storage_bindings` 表（带全局 revision 的 CAS 写入），
+`keel storage bindings` 与 `PUT /v1/storage/bindings` 读/写同一矩阵；`namespaces.board`
+只用于接管旧文件/旧 schema，不是绑定。
 
 `KEEL_SECRET_KEY` 仍是进程环境 secret（sync 凭据必需；缺失时 credential=missing，sync fail closed）。
 
@@ -606,7 +610,7 @@ export KEEL_SECRET_KEY='…'     # 必填；缺失时 board 投影 fail closed�
 - superagent storage namespace：默认跟随 core mount。SQLite mount 内使用
   `<control>.superagent.db`，PostgreSQL mount 内默认 schema `keel_superagent`；接管旧
   schema/文件时用 `[storage.mounts.namespaces] superagent = "..."`，需要独立 mount 时用
-  `keel storage bind superagent <mount>` 改绑（绑定 CLI 随 6b 落地）。同一 mount 内
+  `keel storage bind superagent <mount>` 改绑。同一 mount 内
   superagent 不能与 core/board 指向同一文件/schema；PostgreSQL schema 不能是
   public/pg_catalog/information_schema/pg_toast（<=63 字节）。备份/授权同样要覆盖该
   schema；`disable_rls = true` 时跳过策略安装。`[modules.superagent] schema/sqlite_path`

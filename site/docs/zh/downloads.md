@@ -87,7 +87,9 @@ profile = "cluster"
 ```
 
 `keel storage bind board <mount>` / `keel storage bind superagent <mount>` 改变模块命名
-空间下次启动打开的 mount；绑定 CLI 随 6b 落地。完整规则、命名空间、身份防误指与迁移
+空间下次启动打开的 mount；绑定存在 core 库的 `storage_bindings` 表，不搬数据。
+`keel storage engines|mounts|status|test|bind|bindings|reset-core` 与 `/v1/storage/*`
+API 已实现于单一 `keel` 二进制。完整规则、命名空间、身份防误指与迁移
 矩阵见 [docs/STORAGE-MOUNTS.md](https://github.com/jixoai/keel/blob/main/docs/STORAGE-MOUNTS.md)。
 
 ### 镜像与更新设置

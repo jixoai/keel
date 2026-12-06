@@ -98,9 +98,12 @@ profile = "cluster"
 ```
 
 `keel storage bind board <mount>` / `keel storage bind superagent <mount>`
-change which mount a module namespace opens on the next restart; the binding CLI
-lands with 6b. Full rules, namespaces, identity checks and the migration matrix
-are in [docs/STORAGE-MOUNTS.md](https://github.com/jixoai/keel/blob/main/docs/STORAGE-MOUNTS.md).
+change which mount a module namespace opens on the next restart; the binding is
+stored in the core database's `storage_bindings` table and never moves data.
+`keel storage engines|mounts|status|test|bind|bindings|reset-core` and the
+`/v1/storage/*` API are implemented in the single `keel` binary. Full rules,
+namespaces, identity checks and the migration matrix are in
+[docs/STORAGE-MOUNTS.md](https://github.com/jixoai/keel/blob/main/docs/STORAGE-MOUNTS.md).
 
 ### Mirrors and update settings
 

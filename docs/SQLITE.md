@@ -23,7 +23,8 @@ Per-module storage comes from the same mount document: core is
 `storage.core_mount`; `board` and `superagent` are namespaces that default to the
 core mount and may be bound to another declared mount
 (`keel storage bind board <mount>` / `keel storage bind superagent <mount>`;
-the binding CLI lands with 6b). `[storage.mounts.namespaces]` overrides a
+the binding is persisted in the core store's `storage_bindings` table and takes
+effect on the next restart). `[storage.mounts.namespaces]` overrides a
 namespace location when adopting an old SQLite file or PostgreSQL schema. A
 disabled module opens no storage; an enabled module whose namespace is
 unavailable fails that project's startup with a typed error. PostgreSQL keeps
@@ -339,7 +340,9 @@ the control DB and all tenant/module files as a set. A tenant file is refused if
 says `initialized=1` but the file is missing, empty, or its `tenant_meta` does not match
 the requested tenant. Restoring only some tenant files leaves those tenants failing
 closed rather than serving an empty ledger. Move `storage-identity.json` together with
-the core files; a database moved without its anchor is refused by the identity check.
+the core files; a database copied to a new path while the anchor still records the old
+location hash is refused by the identity check (a fresh path with no anchor at all is
+instead adopted from the database's own `deployment_id`; see `docs/STORAGE-MOUNTS.md`).
 
 ## Migrations
 

@@ -146,11 +146,16 @@ The core store MUST contain `storage_meta` with a random `deployment_id`, the co
 default under the project's `.keel/` directory, or `$KEEL_HOME/` for `keel start`) MUST record
 the same `deployment_id`, core mount and location hash. On boot Keel MUST:
 
-- create the anchor and rows only when neither exists (first init);
-- refuse to start when the anchor exists but the core database is empty or its
-  `deployment_id` differs;
-- refuse to start when the anchor and the database disagree on core mount or location hash;
-- refuse a newer or foreign registry schema rather than overwrite it;
+- create the anchor and register the deployment when neither exists (first init);
+- adopt a populated core database that has no anchor: initialize the registry if needed,
+  take the database's own `deployment_id` as the authority (minting one only when the
+  database has no identity yet), and write the anchor from it. This is the intended path
+  for an old SQLite control database opened by the mount model for the first time;
+- refuse to start when the anchor exists but the core database is empty (including a
+  zero-byte file) or its `deployment_id` differs;
+- refuse to start when a registry exists without a `deployment_id`, or when the anchor and
+  the database disagree on core mount or location hash;
+- refuse a newer or foreign schema rather than overwrite it;
 - expose `keel storage reset-core` as the only explicit, backed-up reset path.
 
 #### Scenario: core path changed accidentally
@@ -159,6 +164,15 @@ the same `deployment_id`, core mount and location hash. On boot Keel MUST:
   records an existing deployment
 - **THEN** startup fails with a typed identity-mismatch error
 - **AND** the empty database is not initialized as a new deployment
+
+#### Scenario: old SQLite control database adopted
+
+- **WHEN** the configured core path points at a populated database (for example an old
+  SQLite control database) and no anchor exists
+- **THEN** startup succeeds, registers the deployment and writes
+  `storage-identity.json` with the database's `deployment_id`, core mount and location hash
+- **AND** the database's rows and the existing `deployment_id` are not replaced
+- **AND** a second boot with that anchor present takes the normal path
 
 #### Scenario: core database moved without the anchor
 
