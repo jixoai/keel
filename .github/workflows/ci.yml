@@ -66,7 +66,11 @@ jobs:
         # suites exercise schema migrations and legacy-table refusal, so package
         # binaries must not open it concurrently; `-p 1` is the supported
         # integration mode (tests within a package still run normally).
-        run: go test -race -p 1 ./...
+        # -timeout 30m: SQLite is compiled unconditionally now, so the store
+        # package runs its full SQLite suite (roughly 200 tests, several of them
+        # multi-tenant writers) under the race detector. That exceeds Go's 10m
+        # per-package default, which used to cover only the tagged subset.
+        run: go test -race -p 1 -timeout 30m ./...
       # SQLite is the always-compiled standard storage, so the untagged
       # `go test -race ./...` above already covers the store, kernel, placement,
       # board, superagent, plugin-namespace and cmd/keel SQLite suites. This
