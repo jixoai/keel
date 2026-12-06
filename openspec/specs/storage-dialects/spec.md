@@ -10,44 +10,47 @@ refusal when a required capability is absent.
 
 ### Requirement: Backend selection is explicit and fail-closed
 
-The runtime MUST select exactly one storage backend from explicit configuration
-(DSN scheme or an equivalent typed setting). An empty backend MUST NOT default
-to PostgreSQL: it MUST be inferred only from a recognized DSN scheme
-(`postgres://`/`postgresql://`/a libpq keyword DSN or `sqlite:`/`file:`/a
-path-safe file path) or return a typed not-configured error. The board mount
-MUST NOT inherit the host's core DSN: enabling it requires a board-specific
-source (`KEEL_BOARD_DSN`, `KEEL_BOARD_BACKEND` or `KEEL_BOARD_SQLITE_PATH`, or
-an explicit Options value). If an enabled host supplied no board-specific
-storage configuration, the board MUST stay disabled rather than open
-PostgreSQL. Unknown backends, unknown schemes, ambiguous plain paths and mixed
-sources MUST fail startup with a typed error before any adapter is opened. There
-MUST be no silent fallback to PostgreSQL, SQLite or an in-memory store, and an
-existing database whose schema/format does not belong to the selected dialect
-MUST be refused rather than overwritten.
+Storage MUST be selected per mount, not by one global backend switch. Each mount MUST name
+its engine explicitly (`sqlite` or `postgres`) in `[[storage.mounts]]`; an empty or unknown
+engine MUST fail startup with a typed error before any adapter is opened. Multiple mounts of
+different engines MAY be open in one process, but every data domain MUST resolve to exactly
+one mount through a persisted binding. There MUST be no silent fallback to PostgreSQL, SQLite
+or an in-memory store. A database whose schema/format does not belong to the selected engine
+MUST be refused rather than overwritten. The core mount MUST be fixed by
+`storage.core_mount`; changing its name or identity requires an explicit operator reset or
+restore. A PostgreSQL mount MAY set `profile` (`single|cluster`) and `disable_rls`; SQLite is
+always `single`. There is exactly one core store per deployment; other mounts provide board or
+superagent namespaces and do not host tenants in this release.
 
 #### Scenario: unknown backend
-- **WHEN** the configured storage backend is not `postgres` or `sqlite`
-- **THEN** startup fails before serving traffic with an error naming the
-  supported backends
+
+- **WHEN** a mount declares `engine = "mysql"` or omits `engine`
+- **THEN** startup fails before opening any store
+- **AND** the error names the mount and the supported engines
 
 #### Scenario: empty backend never defaults to PostgreSQL
-- **WHEN** an enabled board has no board-specific backend/DSN/path
-- **THEN** the mount reports a typed not-configured condition and the board stays
-  disabled
-- **AND** a non-empty host/core DSN alone does not enable it
-- **AND** no PostgreSQL connection is opened
+
+- **WHEN** a mount omits `engine` or sets it to an empty string
+- **THEN** startup fails with a typed configuration error
+- **AND** no PostgreSQL or SQLite adapter is opened by default
 
 #### Scenario: backend inferred from the DSN scheme
-- **WHEN** the backend is empty and the DSN is `postgres://…`,
-  `postgresql://…`, a libpq keyword DSN, or `sqlite:/…`/`file:/…`/a path-safe
-  path
-- **THEN** the matching backend is selected before open
-- **AND** a PostgreSQL DSN plus a SQLite path, an unknown scheme, or a plain
-  path containing `=`/whitespace/`?`/`#` is a typed error
+
+- **WHEN** a mount provides only a PostgreSQL DSN or only a SQLite path without an explicit
+  `engine`
+- **THEN** startup fails; the engine is not inferred from the DSN scheme or path
+- **AND** the error names the mount and the required `engine` key
+
+#### Scenario: multiple engines in one process
+
+- **WHEN** core is bound to a SQLite mount and board is bound to a PostgreSQL mount
+- **THEN** both mounts are opened independently
+- **AND** neither domain receives the other mount's DSN/path
+- **AND** no transaction spans the two mounts
 
 #### Scenario: no cross-dialect wonder
-- **WHEN** a SQLite file is opened as PostgreSQL or a PostgreSQL database is
-  opened as SQLite
+
+- **WHEN** a SQLite file is opened as PostgreSQL or a PostgreSQL database is opened as SQLite
 - **THEN** the open/migrate step fails with a typed incompatibility error
 - **AND** no table is created or dropped in the wrong backend
 
@@ -98,32 +101,53 @@ PostgreSQL.
 
 ### Requirement: Board and superagent compose through the contract
 
-The board plugin MUST consume the storage contract and select a supported
-adapter from configuration. The superagent plugin MUST consume the board
-plugin service and MUST NOT import a concrete board database driver or open the
-board database itself. This composition MUST work with either backend that
-declares the capabilities the board assembly requires.
+The board plugin MUST consume the storage contract and open the namespace selected by its
+domain binding. The superagent plugin MUST consume the board plugin service and MUST NOT
+import a concrete board database driver or open the board database itself. Both MUST work on
+either engine the board assembly declares capabilities for, without a board-specific DSN or
+SQLite path in config.
 
-The Keel-side mount is board-only in this change. Keel's core identity,
-sessions, plugin platform store and superagent domain store MAY remain
-PostgreSQL; this requirement does not claim a core SQLite runtime.
+Keel's core identity, sessions, plugin platform store and superagent domain store MAY run on
+SQLite as the default; this requirement claims the same composition contract for both
+engines. A mount MAY override the board/superagent schema or file through `namespaces`, but
+two scopes in one mount MUST NOT resolve to the same namespace.
 
 #### Scenario: board on SQLite
-- **WHEN** the board plugin is configured with a SQLite adapter that declares
-  its required capabilities
-- **THEN** the board service starts and serves its domain operations
+
+- **WHEN** the `board` binding resolves to a SQLite mount
+- **THEN** the board service starts on that mount's board namespace
 - **AND** superagent reaches it only through the board plugin service
 
 #### Scenario: board SQLite is single-process
-- **WHEN** the Keel board mount selects SQLite
+
+- **WHEN** the board binding selects SQLite
 - **THEN** the single-process profile is required
 - **AND** the cluster profile is refused with a typed `ErrUnsupported` naming
   `cross_process_leases` before the SQLite file is created
 
 #### Scenario: board on PostgreSQL
-- **WHEN** the board plugin is configured with PostgreSQL
+
+- **WHEN** the `board` binding selects a PostgreSQL mount
 - **THEN** the same board service contract and superagent path are used
-- **AND** the historical cluster assembly still works without a new flag
+- **AND** the board does not inherit the core mount's schema or DSN
+
+#### Scenario: core and board on different mounts
+
+- **WHEN** core and board are bound to different mounts
+- **THEN** each namespace opens under its own migration ledger
+- **AND** a board write cannot commit or roll back core rows in the same transaction
+
+#### Scenario: disabled module does not open a mount
+
+- **WHEN** `board` is disabled and its binding names another mount
+- **THEN** that mount's board namespace is not opened or migrated
+- **AND** the core mount still starts normally
+
+#### Scenario: PostgreSQL single-process mount
+
+- **WHEN** a PostgreSQL mount declares `profile = "single"`
+- **THEN** its board namespace refuses a cluster-only assembly before opening
+- **AND** `disable_rls` applies only to that mount
 
 ### Requirement: One conformance suite, two backends
 

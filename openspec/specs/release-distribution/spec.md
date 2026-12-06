@@ -12,7 +12,8 @@ Keel MUST publish only to `github.com/jixoai/keel` Releases. The release workflo
 
 #### Scenario: release without fde2e secrets
 - **WHEN** a `v*` tag is pushed and no fde2e secrets exist
-- **THEN** the release workflow builds the three variants and PostgreSQL runtime assets, publishes `SHA256SUMS.txt`, and succeeds without a mirror step
+- **THEN** the release workflow builds the single `keel` product archive per platform, publishes `SHA256SUMS.txt`, and succeeds without a mirror step
+- **AND** no PostgreSQL runtime archive is built or published
 
 ### Requirement: Release acceptance is recorded
 
@@ -24,21 +25,27 @@ A release is not complete until its assets, checksums, website download page and
 
 ### Requirement: Release variants
 
-The release MUST publish three product variants per platform: `keel` (thin
-default: compressed web client embedded, no PostgreSQL bytes), `keel-full`
-(self-contained: PostgreSQL runtime embedded), and `keel-lite` (SQLite core and
-board adapters, no PostgreSQL embedded or downloaded). The release MUST also
-publish the PostgreSQL runtime archive used by the thin variant.
+The release MUST publish exactly one product variant per platform: `keel`. The binary MUST embed the compressed web client and the native client where the platform supports it, and MUST include the SQLite engine. The release MUST NOT publish `keel-full`, `keel-lite` or `keel-pg-*` assets, and MUST NOT require a PostgreSQL server to start the product. A deployment that wants PostgreSQL MUST configure an external `postgres` mount.
 
 #### Scenario: thin first start
 - **WHEN** a user runs `keel start` from the default archive
-- **THEN** the binary downloads the matching `keel-pg-*` asset from the same
-  release, verifies it against `SHA256SUMS.txt`, extracts it under
-  `$KEEL_HOME/runtime/<version>`, and starts the local product
+- **THEN** the binary starts a local SQLite mount and the embedded web client
+- **AND** it does not download or start a PostgreSQL runtime
 
 #### Scenario: offline self-contained
-- **WHEN** a user runs `keel-full start` without network
-- **THEN** it starts from the embedded PostgreSQL runtime
+- **WHEN** a user runs `keel start` without network
+- **THEN** it starts from the embedded SQLite engine and web client
+- **AND** no PostgreSQL runtime is required
+
+#### Scenario: single desktop artifact
+- **WHEN** a user downloads the `keel` archive for their platform
+- **THEN** it contains one binary that starts with an embedded SQLite mount and no network access
+- **AND** it contains no PostgreSQL runtime bytes or download step
+
+#### Scenario: external PostgreSQL
+- **WHEN** an operator configures a `postgres` mount with a `dsn_env`
+- **THEN** the same binary connects to that external server
+- **AND** no bundled PostgreSQL process is started
 
 ### Requirement: Compressed embedded web payload
 
@@ -49,26 +56,14 @@ assets only) building and falling back to `web/dist`.
 
 #### Scenario: source checkout
 - **WHEN** a developer runs `go build ./cmd/keel` in a clean checkout
-- **THEN** the build succeeds with no release assets and `keel start` falls back
-  to an external PostgreSQL/web with a readable message
-
-### Requirement: Verified, mirror-aware runtime download
-
-The thin runtime download MUST verify SHA-256 from the same release and MUST
-honor `KEEL_DOWNLOAD_MIRROR` or `KEEL_GH_PROXY` through the same URL-rewrite
-helper used by `keel update`. A checksum mismatch MUST NOT install a runtime.
-
-#### Scenario: checksum mismatch
-- **WHEN** the downloaded PostgreSQL archive does not match the release sum
-- **THEN** the command fails, removes the temporary tree, and installs nothing
+- **THEN** the build succeeds with no release assets and `keel start` uses a
+  local SQLite mount plus `web/dist`
+- **AND** no external PostgreSQL is required
 
 ### Requirement: Release size guardrails
 
-The release workflow MUST print every artifact size and MUST fail when the
-default, lite, full or PostgreSQL archive exceeds its documented limit.
-`docs/RELEASE.md` MUST record the build flags, measured sizes and current
-hotspots.
+The release workflow MUST print the single `keel` artifact size per platform and MUST fail when it exceeds the documented limit. `docs/RELEASE.md` MUST record the build flags, measured sizes and current hotspots for the single-variant release.
 
 #### Scenario: oversized artifact
-- **WHEN** an artifact exceeds its guardrail
+- **WHEN** the `keel` artifact exceeds its guardrail
 - **THEN** the release job fails before publishing

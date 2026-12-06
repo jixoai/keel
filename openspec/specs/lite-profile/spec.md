@@ -8,12 +8,13 @@ Defines the SQLite-backed project runtime (the default product graph): the same 
 
 ### Requirement: The lite profile is a full project runtime
 
-A lite project MUST select the full product surface through the layered config:
-HTTP/SSE, core sessions/events/checkpoints/files/blobs/runs, kernel SQLite
-log/leases/run pins, placement admission/promotion, identity (accounts, bots,
-roles, profiles, grants, quota, API keys), board and superagent. Each module MUST
-open its own storage namespace. The project MUST NOT start a PostgreSQL process
-or require a PostgreSQL DSN.
+The SQLite-backed profile (formerly called lite) MUST select the full product surface through
+the layered config: HTTP/SSE, core sessions/events/checkpoints/files/blobs/runs, kernel SQLite
+log/leases/run pins, placement admission/promotion, identity (accounts, bots, roles, profiles,
+grants, quota, API keys), board and superagent. Each enabled module MUST open the namespace
+selected by its mount binding. The project MUST NOT start a PostgreSQL process or require a
+PostgreSQL DSN. This profile is the default for `keel start`; a deployment MAY instead bind the
+core mount to PostgreSQL.
 
 #### Scenario: full lite project
 - **WHEN** a project config enables core, identity, placement, board and
@@ -26,16 +27,21 @@ or require a PostgreSQL DSN.
 - **THEN** no board module is assembled and no board namespace is opened
 - **AND** readiness does not claim board availability
 
+#### Scenario: PostgreSQL core mount
+- **WHEN** the project's `core_mount` is a PostgreSQL mount
+- **THEN** the same product surface is served on PostgreSQL
+- **AND** board/superagent may still bind to SQLite mounts independently
+
 ### Requirement: Lite projects run under serve or daemon
 
-`keel serve --project` MUST run one lite project. `keel daemon` MUST host
-multiple lite projects with independent configs, stores, listeners and module
-graphs. A project with `isolate = true` MUST run in a supervised child process;
-an in-process project failure MUST NOT stop other projects.
+`keel serve --project` MUST run one project. `keel daemon` MUST host multiple
+projects with independent configs, core mounts, listeners and module graphs. A
+project with `isolate = true` MUST run in a supervised child process; an
+in-process project failure MUST NOT stop other projects.
 
 #### Scenario: two lite projects
-- **WHEN** the daemon hosts two in-process lite projects
-- **THEN** each has its own store, listener and readiness
+- **WHEN** the daemon hosts two in-process projects
+- **THEN** each has its own core mount, listener and readiness
 - **AND** a failure in one does not stop the other
 
 #### Scenario: isolated lite project
@@ -45,19 +51,25 @@ an in-process project failure MUST NOT stop other projects.
 
 ### Requirement: Lite readiness is per project and storage-aware
 
-Readiness MUST become successful only after the project's core catalog is valid,
-its required module namespaces are open, and the listener is ready. It MUST NOT
-wait for optional MCP/skill discovery. An enabled module with a missing
-namespace or capability MUST fail that project's startup.
+Readiness MUST become successful only after the project's core mount and catalog are valid,
+the namespaces required by enabled modules and their bindings are open, and the listener is
+ready. It MUST NOT wait for optional MCP/skill discovery. An enabled module with a missing
+namespace or capability MUST fail that project's startup; a disabled module's namespace MUST
+NOT be opened.
 
 #### Scenario: missing namespace
-- **WHEN** superagent is enabled but its storage namespace cannot open
-- **THEN** the project fails startup with a typed error naming superagent
+- **WHEN** superagent is enabled but its bound storage namespace cannot open
+- **THEN** the project fails startup with a typed error naming superagent and the mount
 - **AND** the daemon keeps other projects running
+
+#### Scenario: disabled namespace
+- **WHEN** superagent is disabled but its binding names a broken mount
+- **THEN** startup succeeds without opening that mount
+- **AND** a warning names the stale binding
 
 ### Requirement: Lite acceptance covers durability and isolation
 
-The lite acceptance MUST cover session creation, event append, identity login,
+The SQLite acceptance MUST cover session creation, event append, identity login,
 board task, superagent domain operation, SSE wake, kernel restart durability and
 cross-tenant isolation. It MUST run against the config-selected project artifact
 and the database-enforced tenant guard, not an internal constructor.
@@ -68,21 +80,3 @@ and the database-enforced tenant guard, not an internal constructor.
 - **THEN** every artifact is readable after restart
 - **AND** a second tenant cannot read the first tenant's rows
 - **AND** a process plugin keeps running if configured
-
-### Requirement: Lite release artifacts match the selected graph
-
-A full lite binary MUST compose the core SQLite and board SQLite
-implementations and the superagent storage plugin. The build MUST fail rather
-than silently omit an enabled module. The default PostgreSQL binary MAY omit
-SQLite and MUST NOT link it. Release notes MUST identify the lite artifact and
-MUST NOT claim lite/hot-restart support before the gates are green.
-
-#### Scenario: tagged lite build
-- **WHEN** the lite artifact is built with the required static plugins
-- **THEN** a SQLite project can enable all lite modules
-- **AND** the binary size and RSS are recorded
-
-#### Scenario: default binary
-- **WHEN** the default PostgreSQL binary is built without SQLite plugins
-- **THEN** it does not link the SQLite driver
-- **AND** selecting SQLite fails with a typed unavailable-plugin error
