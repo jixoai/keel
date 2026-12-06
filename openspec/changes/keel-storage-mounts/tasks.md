@@ -133,11 +133,16 @@
 - [x] 6.2 `cmd/keel/superagent_project.go`、`internal/pluginstorage` 改为 layout 驱动：
   `superagentBindingFor` 从 manager 取 `superagent` 命名空间（SQLite `Paths` / PG `Schemas`）；
   插件数据命名空间跟随 board/superagent mount，不做独立 plugins 绑定。
-- [ ] 6.3 双引擎集成：core SQLite + board PostgreSQL、core PostgreSQL + board SQLite；
-  重启后数据落对应 namespace；未绑定/disabled mount 不打开。当前只落了同引擎双 mount
-  （`cmd/keel/serve_dual_mount_test.go`：core SQLite + board 第二 SQLite、
-  disabled 不建文件、未声明 mount 启动失败、namespace 自有 ledger）；跨引擎两组合仍在
-  推进。
+- [x] 6.3 双引擎集成：core SQLite + board PostgreSQL、core PostgreSQL + board SQLite；
+  重启后数据落对应 namespace；未绑定/disabled mount 不打开。已落地：
+  `cmd/keel/serve_cross_engine_test.go`（`6bc099ad`，合入 feat/storage-mounts 为
+  `570ea78c`）两个真实部署各走 `deploymentconfig.LoadProject` + `applyProjectConfig` +
+  `boardBindingFor`/`boardConfigFromBinding`：SQLite core + PG board 从 bound mount 推导
+  schema/DSN、board 表落在 PG schema、core mount 不建 board 文件；PG core + SQLite board
+  建并迁移 core schema、board 落在派生文件、PG schema 无 board 表；两者都验证 binding 与
+  已写入的行在重启后仍在；未绑定的 PG mount 不被打开（无 schema、health unchecked）。
+  测试需要 `KEEL_TEST_DSN`，缺省时 skip。同引擎双 mount 另见
+  `cmd/keel/serve_dual_mount_test.go`。
 - [x] 6.4 失败语义：bound mount 不可达 → 启动失败；未绑定不可达 → 只影响 status；
   namespace 冲突/缺 ledger → fail closed；旧 board/superagent 路径 + 可复制 `namespaces`
   覆盖。实现：`manager.RequireEnabledBindings`（enabled scope 解析失败即启动失败，
@@ -184,15 +189,19 @@
   不手写仿制。已落地：五个分支都有独立 testID（`settings-storage-loading`/
   `-mounts-empty`/`-error`/permission 只读态/成功态），组件来自 kit（Alert/Card/Empty/
   Badge/Button），图标走 lucide 名。
-- [x] 8.4 SSE 接线（后端，本项范围）：`GET /v1/storage/events` 已落地（首帧 snapshot、
-  probe/binding 事件、15s 心跳、`storage.events` 能力位、未接线 503）；
-  `cmd/keel/storage_seam.go` 把 manager 广播接到 API seam，
-  `internal/harnessapi/storage_events_test.go` 固定传输契约。
+- [x] 8.4 SSE 接线（后端）：`GET /v1/storage/events` 已落地（首帧 snapshot、probe/binding
+  事件、15s 心跳、`storage.events` 能力位、未接线 503）；`cmd/keel/storage_seam.go` 把
+  manager 广播接到 API seam，`internal/harnessapi/storage_events_test.go` 固定传输契约。
+- [x] 8.6 前端 SSE 接入：`f3a212ea`（合入 feat/storage-ui 为 `15275a40`）落地
+  `KeelHttp.storageStream()`（fetch stream、只解析命名帧、跳过 `: ping`、截断帧丢弃、
+  401/403 与 503 `storage_events_unavailable` 立即停止、1s/2s/4s/8s 有界重连阶梯）、
+  snapshot 填充投影与事件失效重读、离开 section/后台即关闭订阅；`storage-refresh.ts`
+  在 `storage.events` 开启且 section 可见时优先 SSE，轮询仅作回退；`settings-storage.tsx`
+  的 实时/轮询 badge 如实标注通道。证据：`web/src/data/storage-events.test.ts` 9 条数据层
+  用例、`settings-storage-live.test.tsx` 3 条 TUI 用例 + live harness，以及对
+  `origin/feat/storage-mounts` 后端的真机验证（binding 变更约 1.2s 内到达页面）。
 - [ ] 8.5 Playwright E2E：SQLite 首启 → 看到 local → 改绑 board 到第二 SQLite mount →
   重启 → 验证 board 文件 → 改回；每步截图 + HTML 报告；UNCOVERED=0。
-- [ ] 8.6 前端 SSE 接入：storage 页面仍是 10s 轮询 + 前台返回/唤醒重读
-  （`web/src/data/storage-refresh.ts`），未订阅 `/v1/storage/events`，断线重连也未实现；
-  spec 的 “live status over SSE” 场景在前端接入后才算满足。
 
 ## 9. 文档、规格与发布候选
 
@@ -221,10 +230,11 @@
   `go build ./cmd/keel` 均成功。darwin/arm64 由本机 `go build ./...` 覆盖；发布矩阵的
   其余组合仍以 CI 为准（10.4）。
 - [ ] 10.3 双 mount 集成 + 重启/断线/失败/disabled 模块路径；`/v1/ready` 聚合。
-  现状：`cmd/keel/serve_dual_mount_test.go` 覆盖 core SQLite + board 第二 SQLite、
-  重启后同一文件、disabled 不建文件、未声明 mount 启动失败、namespace 自有 ledger；
-  `cmd/keel/serve_mount_test.go` 走 Manager 路径拿到 `/v1/ready` 200。跨引擎组合（6.3）、
-  SSE 断线与 `/v1/ready` 的多 mount 聚合口径仍待收口，所以保持未勾。
+  已具备：`cmd/keel/serve_dual_mount_test.go`（同引擎双 mount、重启同一文件、disabled
+  不建文件、未声明 mount 启动失败、namespace 自有 ledger）、
+  `cmd/keel/serve_cross_engine_test.go`（6.3 的跨引擎两组合 + 未绑定 PG 不打开）与
+  `cmd/keel/serve_mount_test.go`（Manager 路径 `/v1/ready` 200）。仍未收口的是端到端
+  断线/失败演练与 `/v1/ready` 在多 mount 部署下的聚合口径，因此保持未勾。
 - [ ] 10.4 E2E 截图报告 + 性能报告 + 体积报告；macOS 真机验收；Windows CI，真机按 #8。
 - [ ] 10.5 全仓 `rg`：无旧配置示例/旧变体/旧 `keel db`；旧键错误信息正确；数据映射表
   可复制执行。
