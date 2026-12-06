@@ -1,0 +1,343 @@
+name: Windows preview (not a release)
+
+# PREVIEW ONLY — NOT A RELEASE.
+#
+# Builds one Windows/amd64 `keel.exe` from the storage-mounts refactor and
+# uploads it as a workflow artifact (`keel-windows-preview`) for Owner testing
+# on real hardware. There is no tag, no GitHub Release, no prerelease flag and
+# no publish step: this workflow cannot write to the repository at all
+# (`contents: read`). A real release remains `.github/workflows/release.yml`
+# triggered by a `v*` tag.
+#
+# The build steps are the Windows half of release.yml, unchanged:
+#   native client  : NSH 0.8.1 + Rust 1.100.1 + cargo-xwin -> client.zip
+#                    (Keel.exe + nsh/bundle.nshc, cross-compiled on macOS)
+#   web client     : NSH 0.8.1 + wasm-bindgen 0.2.129 -> web.tar.gz
+#   single binary  : CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build of
+#                    ./cmd/keel with web.tar.gz, client.zip, icon and README
+#                    embedded. There is no PostgreSQL asset: `keel start`
+#                    initializes a local SQLite mount under $KEEL_HOME.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Also embedded in keel.exe as the product version; 0.11.0 is the next plausible release for this BREAKING storage refactor (0.10.0 already shipped as win-preview.1/.2). No tag and no release are created from it."
+        required: true
+        default: "0.11.0"
+      note:
+        description: "Optional note for the run summary (owner-facing)"
+        required: false
+
+permissions:
+  contents: read
+
+run-name: Windows preview (not a release) — ${{ github.ref_name }}
+
+concurrency:
+  group: windows-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows-preview:
+    # One macOS slot: the Windows native client is cross-compiled with
+    # cargo-xwin, and the web client plus the Go build share the same checkout.
+    runs-on: macos-15
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.ref }}
+
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: install NSH
+        run: |
+          set -euo pipefail
+          curl -fsSL https://nsh.dev/install.sh | NSH_VERSION=v0.8.1 sh -s --
+          echo "$HOME/.nsh/bin" >> "$GITHUB_PATH"
+
+      - name: install Rust 1.100.1 and targets
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.100.1 --profile minimal
+          rustup target add x86_64-pc-windows-msvc --toolchain 1.100.1
+          rustup component add llvm-tools --toolchain 1.100.1
+          rustc --version
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cargo/bin/cargo-xwin
+            ~/.cargo/bin/wasm-bindgen
+            ${{ runner.temp }}/nsh-windows-target
+          key: nsh-win-preview-0.8.1-rust-1.100.1-wasm-bindgen-0.2.129-v1
+
+      - name: resolve version (preview label vs source constant)
+        id: ver
+        run: |
+          set -euo pipefail
+          SOURCE="$(go run ./cmd/keel version | sed -n 's/^keel //p' | head -1)"
+          test -n "$SOURCE" || { echo "::error::could not read the keel version constant"; exit 1; }
+          VERSION="${{ inputs.version }}"
+          # No tag drives this build, so the version is the workflow input: this
+          # storage-mounts refactor is a documented breaking change and 0.11.0 is
+          # the next plausible minor. The source constant is recorded beside it,
+          # never silently substituted, so the two cannot drift unnoticed.
+          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::input version '$VERSION' is not a plain X.Y.Z"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "source_version=$SOURCE" >> "$GITHUB_OUTPUT"
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Windows preview — NOT A RELEASE"
+            echo ""
+            echo "| field | value |"
+            echo "|---|---|"
+            echo "| preview version (embedded in keel.exe) | \`$VERSION\` |"
+            echo "| source constant in cmd/keel/main.go | \`$SOURCE\` |"
+            echo "| commit | \`$(git rev-parse HEAD)\` |"
+            echo "| ref | \`${{ github.ref_name }}\` |"
+            echo "| note | ${{ inputs.note || '—' }} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "preview version: $VERSION (source constant $SOURCE)"
+
+      - name: baseline windows/amd64 size (assets as committed)
+        # Control build: identical code and ldflags, no packaged payload. The
+        # later delta over this size is the embedded web + native client, so a
+        # missing embed cannot pass silently as "a small binary".
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          VERSION="${{ steps.ver.outputs.version }}"
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build \
+            -buildvcs=false -trimpath -ldflags "-s -w -X main.version=$VERSION" \
+            -o build/keel-baseline.exe ./cmd/keel
+          base="$(wc -c < build/keel-baseline.exe | tr -d ' ')"
+          echo "baseline keel.exe: ${base} bytes"
+          echo "BASELINE_BYTES=$base" >> "$GITHUB_ENV"
+
+      - name: install cargo-xwin for the Windows cross-build
+        run: |
+          set -euo pipefail
+          if [ ! -x "$HOME/.cargo/bin/cargo-xwin" ]; then
+            rustup run 1.100.1 cargo install --locked cargo-xwin
+          fi
+          "$HOME/.cargo/bin/cargo-xwin" --version
+
+      - name: package the native client (Windows amd64)
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/nsh-windows-target
+          CARGO_PROFILE_RELEASE_STRIP: none
+        run: |
+          set -euo pipefail
+          ./scripts/package-native-windows.sh "$RUNNER_TEMP/native-windows" "$RUNNER_TEMP/client-windows-amd64.zip"
+          unzip -p "$RUNNER_TEMP/client-windows-amd64.zip" Keel.exe > "$RUNNER_TEMP/Keel.exe"
+          file "$RUNNER_TEMP/Keel.exe"
+          file "$RUNNER_TEMP/Keel.exe" | grep -q 'PE32+' || {
+            echo "::error::native client Windows archive is not a PE32+ binary"
+            exit 1
+          }
+          file "$RUNNER_TEMP/Keel.exe" | grep -q 'x86-64' || {
+            echo "::error::native client Windows archive is not x86-64"
+            exit 1
+          }
+          ls -lh "$RUNNER_TEMP/client-windows-amd64.zip"
+          test -n "$(unzip -Z1 "$RUNNER_TEMP/client-windows-amd64.zip" | grep 'tray-star.*\.svg$')" || {
+            echo "::error::tray icon asset is not inside the Windows client archive"
+            exit 1
+          }
+          caps="$(unzip -p "$RUNNER_TEMP/client-windows-amd64.zip" nsh/capabilities.json)"
+          grep -Eq '"application"[[:space:]]*:[[:space:]]*true' <<<"$caps" || {
+            echo "::error::the Windows bundle does not grant the application capability; the tray would be a no-op"
+            exit 1
+          }
+          unzip -Z1 "$RUNNER_TEMP/client-windows-amd64.zip" | grep -qx 'nsh/bundle.nshc' || {
+            echo "::error::the Windows client archive has no nsh/bundle.nshc"
+            exit 1
+          }
+          echo "CLIENT_BYTES=$(wc -c < "$RUNNER_TEMP/client-windows-amd64.zip" | tr -d ' ')" >> "$GITHUB_ENV"
+
+      - name: build the web client
+        run: |
+          set -euo pipefail
+          # 0.8 packages the official nsh-extra module (speech) from Rust/wasm.
+          rustup target add wasm32-unknown-unknown
+          rustup component add llvm-tools
+          if ! command -v wasm-bindgen >/dev/null 2>&1 || [ "$(wasm-bindgen --version | awk '{print $2}')" != "0.2.129" ]; then
+            cargo install wasm-bindgen-cli --version 0.2.129 --locked
+          fi
+          RUSTBIN="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin"
+          export PATH="$HOME/.nsh/bin:$HOME/.cargo/bin:$RUSTBIN:$PATH"
+          nsh --version
+          wasm-bindgen --version
+          ./scripts/package-web.sh "$RUNNER_TEMP/webdist"
+          mkdir -p "$RUNNER_TEMP/web-artifact"
+          REF="${{ github.ref_name }}"; VERSION="${{ steps.ver.outputs.version }}"
+          (cd "$RUNNER_TEMP/webdist" && zip -q -r "$RUNNER_TEMP/web-artifact/keel-web-$VERSION.zip" .)
+          # Every binary embeds this one compressed payload instead of the raw
+          # ~24 MiB tree. The raw web tree is also what the standalone zip
+          # above ships for browser-only hosting.
+          tar -C "$RUNNER_TEMP/webdist/Keel" -czf "$RUNNER_TEMP/web-artifact/web.tar.gz" .
+          ls -lh "$RUNNER_TEMP/web-artifact"
+          echo "WEB_BYTES=$(wc -c < "$RUNNER_TEMP/web-artifact/web.tar.gz" | tr -d ' ')" >> "$GITHUB_ENV"
+
+      - name: build the single keel.exe (windows/amd64)
+        env:
+          NATIVE_CLIENT_DIR: ${{ runner.temp }}
+          WEB_TAR: ${{ runner.temp }}/web-artifact/web.tar.gz
+        run: |
+          set -euo pipefail
+          VERSION="${{ steps.ver.outputs.version }}"
+          mkdir -p dist
+          DIR="build/windows-amd64"
+          mkdir -p "$DIR"
+
+          # Common embedded assets: one compressed web archive, icon and
+          # release README. There is no PostgreSQL asset directory any more.
+          rm -rf cmd/keel/assets/web
+          rm -f cmd/keel/assets/web.tar.gz cmd/keel/assets/client.zip cmd/keel/assets/pg.txz
+          cp "$WEB_TAR" cmd/keel/assets/web.tar.gz
+          cp web/icon.png cmd/keel/assets/icon.png
+          cp README.md cmd/keel/assets/README.md
+          cp "$NATIVE_CLIENT_DIR/client-windows-amd64.zip" cmd/keel/assets/client.zip
+          printf 'native client for windows is client.zip\n' > cmd/keel/assets/client.tar.gz
+
+          echo "→ windows/amd64 keel.exe"
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build \
+            -buildvcs=false -trimpath -ldflags "-s -w -X main.version=$VERSION" \
+            -o "$DIR/keel.exe" ./cmd/keel
+
+          exe="$(wc -c < "$DIR/keel.exe" | tr -d ' ')"
+          echo "keel.exe: ${exe} bytes (baseline $BASELINE_BYTES, web $WEB_BYTES, client $CLIENT_BYTES)"
+          # Structural guardrail: the packaged payload must be materially
+          # present. 90% of the two archives allows for the placeholder
+          # client.tar.gz being replaced by the real client.zip and for
+          # compression of duplicated bytes.
+          want=$(( (WEB_BYTES + CLIENT_BYTES) * 9 / 10 ))
+          delta=$(( exe - BASELINE_BYTES ))
+          if [ "$delta" -lt "$want" ]; then
+            echo "::error::keel.exe grew only ${delta} bytes over the baseline; web+client payload is ${WEB_BYTES}+${CLIENT_BYTES} bytes — the embed is missing"
+            exit 1
+          fi
+          echo "embedded payload delta: ${delta} bytes (>= ${want} required)"
+          echo "EXE_BYTES=$exe" >> "$GITHUB_ENV"
+
+      - name: verify Windows icon resources
+        # Explorer and the Start Menu read the icon from the PE resource
+        # section of the outer Go executable; a PNG in the repo proves nothing.
+        run: |
+          set -euo pipefail
+          go run ./scripts/verify-pe-icon build/windows-amd64/keel.exe
+
+      - name: stage the preview archive
+        run: |
+          set -euo pipefail
+          VERSION="${{ steps.ver.outputs.version }}"
+          DIR="build/windows-amd64"
+          mkdir -p dist
+          {
+            echo "PREVIEW BUILD — NOT A RELEASE"
+            echo ""
+            echo "version:      $VERSION"
+            echo "commit:       ${{ steps.ver.outputs.commit }}"
+            echo "ref:          ${{ github.ref_name }}"
+            echo "workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo "built:        $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo ""
+            echo "single binary: keel.exe (Go windows/amd64, CGO off, -s -w)"
+            echo "embedded:      web.tar.gz ${WEB_BYTES} bytes, client.zip ${CLIENT_BYTES} bytes, icon, README"
+            echo "no PostgreSQL asset: keel start initializes a local SQLite mount under \$KEEL_HOME"
+            echo "target:        windows/amd64 (PE32+ x86-64)"
+          } > "$DIR/PREVIEW.txt"
+          cp README.md "$DIR/README.md"
+          (cd "$DIR" && zip -q -r "../../dist/keel-$VERSION-windows-amd64.zip" keel.exe README.md PREVIEW.txt)
+          ls -lh dist
+          echo "ZIP_BYTES=$(wc -c < "dist/keel-$VERSION-windows-amd64.zip" | tr -d ' ')" >> "$GITHUB_ENV"
+
+      - name: checksums
+        run: |
+          set -euo pipefail
+          cd dist
+          rm -f SHA256SUMS.txt
+          for f in $(ls | grep -v '^SHA256SUMS.txt$' | sort); do
+            shasum -a 256 "$f" >> SHA256SUMS.txt
+          done
+          cat SHA256SUMS.txt
+
+      - name: size report and guardrails
+        env:
+          # Preview ceiling only: a runaway asset (for example the retired
+          # PostgreSQL runtime) must fail the build rather than reach Owner
+          # hardware. A real release keeps release.yml's 60 MB archive budget.
+          MAX_PREVIEW_MB: "120"
+        run: |
+          set -euo pipefail
+          printf '%-52s %14s\n' artifact bytes
+          for f in build/windows-amd64/keel.exe dist/*; do
+            printf '%-52s %14s\n' "$f" "$(wc -c < "$f" | tr -d ' ')"
+          done
+          limit=$((MAX_PREVIEW_MB * 1024 * 1024))
+          size="$(wc -c < dist/keel-*-windows-amd64.zip | tr -d ' ')"
+          if [ "$size" -gt "$limit" ]; then
+            echo "::error::the preview archive is $size bytes, over the ${limit}-byte guardrail"
+            exit 1
+          fi
+          {
+            echo ""
+            echo "| artifact | bytes |"
+            echo "|---|---|"
+            echo "| keel.exe | ${EXE_BYTES} |"
+            echo "| embedded web.tar.gz | ${WEB_BYTES} |"
+            echo "| embedded client.zip | ${CLIENT_BYTES} |"
+            echo "| baseline keel.exe (no assets) | ${BASELINE_BYTES} |"
+            echo "| keel-${{ steps.ver.outputs.version }}-windows-amd64.zip | ${size} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: keel-windows-preview
+          path: |
+            dist/keel-*-windows-amd64.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+
+      - name: upload the embedded payloads (verification evidence)
+        # Not part of the Owner download: these are the exact bytes embedded in
+        # keel.exe, so a reviewer can prove the embed byte-for-byte and inspect
+        # client.zip without carving the PE.
+        run: |
+          set -euo pipefail
+          mkdir -p payload
+          cp "$RUNNER_TEMP/web-artifact/web.tar.gz" payload/web.tar.gz
+          cp "$RUNNER_TEMP/client-windows-amd64.zip" payload/client-windows-amd64.zip
+          cp "$RUNNER_TEMP/web-artifact/keel-web-${{ steps.ver.outputs.version }}.zip" payload/
+          {
+            echo "PREVIEW BUILD — NOT A RELEASE"
+            echo "version=${{ steps.ver.outputs.version }}"
+            echo "commit=${{ steps.ver.outputs.commit }}"
+            echo "ref=${{ github.ref_name }}"
+            echo "web_tar_bytes=${WEB_BYTES}"
+            echo "client_zip_bytes=${CLIENT_BYTES}"
+            echo "exe_bytes=${EXE_BYTES}"
+            echo "baseline_exe_bytes=${BASELINE_BYTES}"
+            echo "web_tar_sha256=$(shasum -a 256 payload/web.tar.gz | awk '{print $1}')"
+            echo "client_zip_sha256=$(shasum -a 256 payload/client-windows-amd64.zip | awk '{print $1}')"
+            echo "exe_sha256=$(shasum -a 256 build/windows-amd64/keel.exe | awk '{print $1}')"
+            echo "zip_sha256=$(shasum -a 256 dist/keel-${{ steps.ver.outputs.version }}-windows-amd64.zip | awk '{print $1}')"
+          } > payload/build-info.txt
+          cat payload/build-info.txt
+          ls -lh payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: keel-windows-preview-payload
+          path: payload/*
+          if-no-files-found: error
