@@ -48,6 +48,9 @@ const COMMIT = process.env.E2E_HEAD_COMMIT || '';
 const HARDENED_BIN = process.env.E2E_HARDENED_BIN || '';
 const BASE = `http://127.0.0.1:${PORT}`;
 
+/** The engines card's widest text span: the collapse guard's real measure. */
+const TEXT_COLUMN = `(()=>{const e=document.querySelector('[data-testid="settings-storage-engines"]');if(!e)return 0;const s=[...e.querySelectorAll('span')].map(x=>Math.round(x.getBoundingClientRect().width));return s.length?Math.max(...s):0;})()`;
+
 /** The rail proves the settings document actually rendered (not a blank tab). */
 const RAIL_PRESENT = `(()=>{const r=document.querySelector('[data-testid="settings-section-storage"]');return r!==null;})()`;
 
@@ -108,6 +111,8 @@ fs.writeFileSync(path.join(projectDir, 'global.toml'), 'version = 1\n');
 const steps = new Steps(EVIDENCE);
 const browser = new Browser(BROWSER_SESSION, { viewport: [1440, 900] });
 let serve = null;
+/** The revision the step-04 write produced; later steps compare against it. */
+let revisionAfterRebind = 0;
 
 const serveEnv = () => ({
   KEEL_SECRET_KEY: secretKey,
@@ -299,7 +304,7 @@ try {
     );
     steps.check('the first entry opens the live tail (实时)', live.includes('实时'), live, '实时');
     steps.detail('streamBadge', live);
-    steps.shot(await browser.shot(SHOTS, '01-storage-section-1440'));
+    steps.shot(await browser.shot(SHOTS, '01-storage-section-1440', { textProbe: TEXT_COLUMN }));
     steps.shot(await browser.shot(SHOTS, '02-core-card', { full: false, testID: 'settings-storage-core' }));
     steps.shot(await browser.shot(SHOTS, '03-engine-cards', { full: false, testID: 'settings-storage-engines' }));
     steps.shot(await browser.shot(SHOTS, '04-mount-rows', { full: false, testID: 'settings-storage-mounts' }));
@@ -329,7 +334,7 @@ try {
       'healthy + no boundScopes',
     );
     steps.shot(await browser.shot(SHOTS, '06-probe-board2', { full: false, testID: 'settings-storage-mounts' }));
-    steps.shot(await browser.shot(SHOTS, '07-probe-board2-full'));
+    steps.shot(await browser.shot(SHOTS, '07-probe-board2-full', { textProbe: TEXT_COLUMN }));
     saveJson(EVIDENCE, '03-mounts-after-probe', after.body);
     steps.detail('probeDetail', board2After?.detail ?? '');
   });
@@ -399,6 +404,8 @@ try {
       }),
       'board2:[board], local:[core,superagent]',
     );
+    revisionAfterRebind = after.body?.revision ?? 0;
+    steps.detail('revisionAfterRebind', revisionAfterRebind);
     saveJson(EVIDENCE, '04-bindings-before', before.body);
     saveJson(EVIDENCE, '04-bindings-after', after.body);
     saveJson(EVIDENCE, '04-mounts-after-rebind', mounts.body);
@@ -415,7 +422,7 @@ try {
     const mounts = await apiGet(PORT, '/v1/storage/mounts');
     const bindings = await apiGet(PORT, '/v1/storage/bindings');
     steps.check('the binding survived the restart', bindings.body?.bindings?.find((row) => row.scope === 'board')?.mount === 'board2', brief(bindings.body?.bindings), 'board -> board2');
-    steps.check('the revision survived', bindings.body?.revision === 2, bindings.body?.revision, 2);
+    steps.check('the revision survived the restart', bindings.body?.revision === revisionAfterRebind, bindings.body?.revision, revisionAfterRebind);
     steps.check('board2 board namespace file exists', fs.existsSync(BOARD2_BOARD_NS), fs.existsSync(BOARD2_BOARD_NS), true);
     const tables = sqliteTables(BOARD2_BOARD_NS);
     steps.check('board2.board.db carries the board ledger', tables.includes('board_schema_migrations'), tables.slice(0, 4).join(','), 'includes board_schema_migrations');
@@ -573,7 +580,7 @@ try {
     steps.check('no stale error face after the restart', browser.exists('settings-storage-error') === false, browser.exists('settings-storage-error'), false);
     const mountsText = browser.textOf('settings-storage-mounts');
     steps.check('board2 now shows board as its user', mountsText.includes('board'), brief(mountsText));
-    steps.shot(await browser.shot(SHOTS, '12-after-restart-storage'));
+    steps.shot(await browser.shot(SHOTS, '12-after-restart-storage', { textProbe: TEXT_COLUMN }));
     steps.shot(await browser.shot(SHOTS, '13-after-restart-mounts', { full: false, testID: 'settings-storage-mounts' }));
     steps.shot(await browser.shot(SHOTS, '14-after-restart-bindings', { full: false, testID: 'settings-storage-bindings' }));
     steps.detail('boardSelect', boardSelect);
@@ -581,6 +588,7 @@ try {
 
   // ---- 8. rebind back to local -------------------------------------------
   await steps.run('08-rebind-back-local', 'board: board2 → local commits and asks for a restart', async () => {
+    const revisionBeforeBindings = (await apiGet(PORT, '/v1/storage/bindings')).body?.revision ?? 0;
     browser.clickTestID('settings-storage-binding-board-select');
     await browser.waitFor(`(()=>{return document.querySelectorAll('[role="option"]').length>0;})()`, { label: 'mount options' });
     browser.clickOption('local（core）');
@@ -600,7 +608,17 @@ try {
     steps.shot(await browser.shot(SHOTS, '16-rebind-back-banner'));
     const bindings = await apiGet(PORT, '/v1/storage/bindings');
     steps.check('GET bindings says board -> local again', bindings.body?.bindings?.find((row) => row.scope === 'board')?.mount === 'local', brief(bindings.body?.bindings), 'board -> local');
-    steps.check('the revision moved to 3', bindings.body?.revision === 3, bindings.body?.revision, 3);
+    // The revision is compared against the write's own answer, not a literal:
+    // the live-tail step adds two commits, so a hard-coded number would break
+    // whenever a step is added or removed.
+    const revision = bindings.body?.revision ?? 0;
+    steps.detail('revisionAfterRebindBack', revision);
+    steps.check(
+      'the rebind-back write advanced the revision',
+      revision > revisionBeforeBindings,
+      revision,
+      `> ${revisionBeforeBindings}`,
+    );
     saveJson(EVIDENCE, '08-bindings-rebind-back', bindings.body);
   });
 
@@ -646,7 +664,7 @@ try {
     await browser.openVerified(`${BASE}/settings`, RAIL_PRESENT, { label: 'settings rail' });
     await openStorageSection();
     await ensureSectionLayout(steps);
-    steps.shot(await browser.shot(SHOTS, '17-after-second-restart-storage'));
+    steps.shot(await browser.shot(SHOTS, '17-after-second-restart-storage', { textProbe: TEXT_COLUMN }));
     steps.detail('localNamespace', path.relative(EVIDENCE, CORE_BOARD_NS));
     steps.shot(await browser.shot(SHOTS, '18-after-second-restart-mounts', { full: false, testID: 'settings-storage-mounts' }));
   });
@@ -662,7 +680,7 @@ try {
     steps.check('board reads local（core） in the matrix', matrix.includes('local（core）'), brief(matrix));
     const mountsText = browser.textOf('settings-storage-mounts');
     steps.check('board2 is declared but unused', mountsText.includes('board2') && mountsText.includes('未绑定'), brief(mountsText));
-    steps.shot(await browser.shot(SHOTS, '19-final-storage-1440'));
+    steps.shot(await browser.shot(SHOTS, '19-final-storage-1440', { textProbe: TEXT_COLUMN }));
   });
 
   // ---- 11. UI tests already green on the branch ---------------------------
