@@ -15,11 +15,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/jixoai/keel/internal/storageengine"
 	"github.com/jixoai/keel/internal/storageregistry"
-	"github.com/jixoai/keel/internal/store"
 )
 
 // resetTestProject opens a manager over two SQLite mounts (core + team) and
@@ -477,8 +475,3 @@ func createMarkerDatabase(t *testing.T, path string) {
 		t.Fatalf("create %s: %v", path, err)
 	}
 }
-
-// storeOpenForTest is a compile-time assertion that the reset path opens through
-// the store package (the test file proves the behavior; this pins the import).
-var _ = store.BackendSQLite
-var _ = time.Time{}
