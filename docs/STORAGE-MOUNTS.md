@@ -164,8 +164,13 @@ GET  /v1/storage/mounts/{name}
 POST /v1/storage/mounts/{name}/probe
 GET  /v1/storage/bindings
 PUT  /v1/storage/bindings          # {bindings, expected_revision}
-GET  /v1/storage/events            # SSE
+GET  /v1/storage/events            # SSE: 首帧 event: snapshot，随后 event: storage
 ```
+
+- `/v1/storage/events` 需要 super-admin；首帧是当前 mounts+bindings 快照，之后 probe 成功
+  或 binding 提交会推送 `{type:"mount"|"bindings", ...}`（只含 mount 名/health/revision/
+  scope，不含 DSN）；15s `: ping` 心跳，浏览器走 fetch-stream（EventSource 带不了
+  Authorization）。未接线时 503 + `storage_events_unavailable`，`storage.events=false`。
 
 - 需要 super-admin；`storage.manage` 能力位控制 UI 是否可写。
 - 响应只返回 `dsn_env` 名、SQLite 路径、PG host/database 的脱敏投影；永不返回 DSN/密码。
