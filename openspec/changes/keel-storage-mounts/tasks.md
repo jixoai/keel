@@ -12,47 +12,47 @@
   派生、namespaces 覆盖、同 mount 冲突检测；单测。
 - [x] 1.3 `internal/storageregistry`：DDL、Migrate、全局 bindings_revision CAS、meta/audit；
   SQLite 临时文件测试。
-- [ ] 1.4 跨 mount `(engine, canonical location, schema)` 唯一性校验（放在 storagemount 或
+- [x] 1.4 跨 mount `(engine, canonical location, schema)` 唯一性校验（放在 storagemount 或
   config 校验），含 SQLite 文件、PG schema、daemon 多项目；单测。
-- [ ] 1.5 probe 只读语义：SQLite stat/目录可写检查，PG DSN parse + ping；测试证明 probe
+- [x] 1.5 probe 只读语义：SQLite stat/目录可写检查，PG DSN parse + ping；测试证明 probe
   不会创建/迁移未绑定 namespace。
-- [ ] 1.6 core identity：库外 anchor 文件（`storage-identity.json`）与库内随机
+- [x] 1.6 core identity：库外 anchor 文件（`storage-identity.json`）与库内随机
   `deployment_id` 的矩阵测试（空库+有 anchor 拒绝、identity 不一致拒绝、双无首启、双有匹配）。
 
 ## 2. 配置与内部适配（保持 CI 绿）
 
-- [ ] 2.1 `deploymentconfig.StorageConfig` 增加 `CoreMount`、`Mounts []MountSpec`、
+- [x] 2.1 `deploymentconfig.StorageConfig` 增加 `CoreMount`、`Mounts []MountSpec`、
   `MountDSNs map[string]string`；严格解码 `[[storage.mounts]]`/`namespaces`。
-- [ ] 2.2 旧 `[storage] backend/profile/dsn_env/sqlite_*` 与
+- [x] 2.2 旧 `[storage] backend/profile/dsn_env/sqlite_*` 与
   `[modules.board]/[modules.superagent]` 存储键给出带新示例的 typed error；旧字段不翻译。
-- [ ] 2.3 内部适配：把 core mount 映射到现有 `serveOptions.Backend/DSN/SQLiteTenantDir/
+- [x] 2.3 内部适配：把 core mount 映射到现有 `serveOptions.Backend/DSN/SQLiteTenantDir/
   DisableRLS/busy/WAL/fail-closed`，让 board/superagent 旧消费者继续编译；这是临时内部桥，
   在 6.x 删除。
-- [ ] 2.4 路径解析：mount `path`/`tenants`/SQLite `namespaces` 按声明层解析；PG schema
+- [x] 2.4 路径解析：mount `path`/`tenants`/SQLite `namespaces` 按声明层解析；PG schema
   校验 `[a-z_][a-z0-9_]*`；错误 key 带 mount 名/entry 序号。
-- [ ] 2.5 secrets：每个 postgres mount 的 `dsn_env` 解析到 `MountDSNs[name]`；缺失变量
+- [x] 2.5 secrets：每个 postgres mount 的 `dsn_env` 解析到 `MountDSNs[name]`；缺失变量
   typed error；错误日志不含值。验证：`go test ./internal/deploymentconfig/...`。
 - [ ] 2.6 旧键拒绝测试：`[storage] backend`、`[modules.board] sqlite_path`、
-  `keel start --dsn`、`keel db` 全部失败且提示可复制新配置。
+  `keel start --dsn` 已覆盖；`keel db` 在 5.x 删除后补最终验证。
 
 ## 3. Manager、core serve 与本地启动
 
-- [ ] 3.1 core schema（PG `schema.sql` + SQLite control v5）加 `storage_bindings`/
-  `storage_meta`/`storage_audit`；迁移幂等；旧/新 schema 测试。
+- [x] 3.1 注册表表结构：`storageregistry` 自有幂等 DDL（PG/SQLite）+ 启动 Migrate；
+  PG advisory lock 独立键；SQLite 临时文件测试。
 - [ ] 3.2 `storagemount.Manager`：打开 core mount（`store.Open`），执行 registry
-  Migrate/anchor/默认绑定；只打开 enabled+bound 的 board/superagent namespace；健康/Close。
-- [ ] 3.3 `runServe` 用 Manager.Core() 替换单次 `store.Open`；core backend 仍驱动
+  Migrate/anchor/默认绑定；健康/Close 已完成；board/superagent namespace 打开在 6.x。
+- [x] 3.3 `runServe` 用 Manager.Core() 替换单次 `store.Open`；core backend 仍驱动
   kernel/placement；错误带 mount/namespace；metrics 带 mount 标签。
-- [ ] 3.4 `applyProjectConfig` 设置 `Storage` 并映射 core 到旧字段；`admin`/`doctor` 读同一
-  manager/配置；`admin` 不再回退 `KEEL_DSN`/自动 dev PG。
-- [ ] 3.5 `keel start` 首次生成 `$KEEL_HOME/config.toml`（`local` SQLite mount +
-  `core_mount="local"`），加载它并强制 local-only；删除 `--dsn`/`--no-auto-db`；
-  `keel install` 仍可用。
+- [ ] 3.4 `applyProjectConfig` 设置 `Storage` 并映射 core 到旧字段；`admin`/`doctor` 已走
+  bridge；`admin` 无 `--project` 的 `KEEL_DSN`/自动 dev PG 回退在 5.x 删除。
+- [ ] 3.5 `keel start` 使用 `$KEEL_HOME/data/keel.db` 本地 SQLite mount，删除
+  `--dsn`/`--no-auto-db`，`keel install` 仍可用；生成/加载 `$KEEL_HOME/config.toml`
+  在 5.x 补。
 - [ ] 3.6 `storage_bindings` 全局 revision + ETag/`expected_revision`；core 写入拒绝；
   audit；rebind 不复制数据；disabled 模块 stale binding 只警告。
 - [ ] 3.7 `keel storage reset-core`：备份 control/tenants/board/superagent 后重建 anchor +
   deployment_id；交互确认/`--yes`；测试覆盖拒绝非空无确认。
-- [ ] 3.8 验证：`go build ./...`、`go test ./cmd/keel/... ./internal/deploymentconfig/...
+- [x] 3.8 验证：`go build ./...`、`go test ./cmd/keel/... ./internal/deploymentconfig/...
   ./internal/storagemount/... ./internal/storageregistry/...`；临时 SQLite core 起
   `/v1/ready`。
 
