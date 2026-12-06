@@ -71,6 +71,9 @@ type sqliteSubset interface {
 	saveCheckpoint(context.Context, uuid.UUID, uuid.UUID, CheckpointRecord) error
 	loadCheckpoint(context.Context, uuid.UUID, uuid.UUID) (Checkpoint, bool, error)
 	checkpointByRequest(context.Context, uuid.UUID, uuid.UUID, string) (Checkpoint, bool, error)
+	// pruneCheckpoints deletes projection rows only; events are never touched
+	// (sqlite_checkpoints.go).
+	pruneCheckpoints(context.Context, uuid.UUID, uuid.UUID, int, int64) (int64, error)
 
 	upsertTaskCardRow(context.Context, TaskCardRow) error
 	getTaskCardRow(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (TaskCardRow, error)
@@ -89,6 +92,15 @@ type sqliteSubset interface {
 	listTaskEventRows(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) ([]TaskEventRow, error)
 	replaceTaskSessionProjection(context.Context, uuid.UUID, uuid.UUID, []TaskCardRow, []TaskEventRow) error
 	countTaskEvents(context.Context, uuid.UUID, uuid.UUID) (int, error)
+
+	// Durable command invocation state machine (sqlite_command_invocations.go,
+	// tenant schema v17). The lease is a row deadline plus the tenant write
+	// slot, never a cross-process primitive.
+	claimCommandInvocation(context.Context, CommandInvocation, time.Duration) (CommandInvocation, bool, error)
+	claimCommandDecisionResult(context.Context, uuid.UUID, uuid.UUID, string, time.Duration) (CommandInvocation, bool, error)
+	renewCommandInvocation(context.Context, uuid.UUID, uuid.UUID, string, time.Duration) (bool, error)
+	transitionCommandInvocation(context.Context, CommandInvocation, string) (bool, error)
+	getCommandInvocation(context.Context, uuid.UUID, uuid.UUID, string) (CommandInvocation, bool, error)
 
 	// Durable plugin action tasks (sqlite_plugin_actions.go, tenant schema v15).
 	enqueuePluginAction(context.Context, PluginActionTaskRow) (PluginActionTaskRow, bool, error)
@@ -140,6 +152,29 @@ type sqliteSubset interface {
 	createSubmission(context.Context, SubmissionRow) (SubmissionRow, bool, error)
 	getSubmissionByRequest(context.Context, uuid.UUID, uuid.UUID, string) (SubmissionRow, error)
 	listSubmissions(context.Context, uuid.UUID, uuid.UUID) ([]SubmissionRow, error)
+
+	// Scheduled-trigger catch-up cursor (sqlite_triggers.go, tenant schema v10).
+	loadTriggerState(context.Context, uuid.UUID, string) (TriggerState, bool, error)
+	saveTriggerState(context.Context, TriggerState, time.Time) error
+
+	// Sub-agent spawn-link projection and session info (sqlite_subagent_links.go,
+	// tenant schema v17). The projection columns live on the tenant sessions row,
+	// exactly like PostgreSQL; forks never write them.
+	recordSubagentLink(context.Context, SubagentLinkRow) error
+	subagentLink(context.Context, uuid.UUID, uuid.UUID) (SubagentLinkRow, bool, error)
+	subagentChildren(context.Context, uuid.UUID, uuid.UUID) ([]SubagentLinkRow, error)
+	deleteSubagentLink(context.Context, uuid.UUID, uuid.UUID) error
+	countActiveSubagent(context.Context, uuid.UUID, string, any) (int, error)
+	subagentTree(context.Context, uuid.UUID, uuid.UUID) ([]SubagentTreeRow, error)
+	getSessionInfo(context.Context, uuid.UUID, uuid.UUID) (SessionInfo, error)
+
+	// External-session projection (sqlite_subagent_links.go, tenant schema v17):
+	// the marks that gate the native queue and the OAR projection route.
+	getExternalSession(context.Context, uuid.UUID, uuid.UUID) (ExternalSession, bool, error)
+	listExternalSessions(context.Context, uuid.UUID) ([]ExternalSession, error)
+	createExternalSession(context.Context, uuid.UUID, uuid.UUID, ExternalMarks) (ExternalSession, error)
+	setExternalStatus(context.Context, uuid.UUID, uuid.UUID, string) error
+	markBackendUnavailable(context.Context, uuid.UUID, string) (int64, error)
 
 	// Stored tenant model settings and encrypted tenant secrets, plus the MCP
 	// OAuth/app-context tables (tenant schema v13). The settings API is the same
@@ -213,6 +248,16 @@ type sqliteSubset interface {
 	parkRun(context.Context, uuid.UUID, uuid.UUID, string) (bool, error)
 	countPendingRuns(context.Context) (int64, error)
 	listSupervisorRuns(context.Context, int, *SupervisorCursor) ([]SupervisorRun, error)
+
+	// Supervisor event-JSON counters (sqlite_supervision.go). The event ledger
+	// stays the recovery truth; json_extract evaluates the same predicates the
+	// PostgreSQL jsonb operators do.
+	resumeAttemptCount(context.Context, uuid.UUID, uuid.UUID) (int, error)
+	autoResumeCount(context.Context, uuid.UUID, uuid.UUID) (int, error)
+	lastAutoResume(context.Context, uuid.UUID, uuid.UUID) (time.Time, bool, error)
+	escalationCount(context.Context, uuid.UUID, uuid.UUID) (int, error)
+	escalationsSince(context.Context, uuid.UUID, uuid.UUID, time.Time) (int, error)
+	latestSelection(context.Context, uuid.UUID, uuid.UUID) (json.RawMessage, error)
 
 	// Durable bash-job facts (sqlite_jobs.go, tenant schema v12). The tenant
 	// file owns the rows; convergeRunningBashJobs with a nil tenant is the

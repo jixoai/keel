@@ -864,21 +864,23 @@ func TestSQLiteUnsupportedFailsClosed(t *testing.T) {
 		}
 	}
 
-	// Run/queue/lease, blob and durable-task methods are supported now; the
-	// supervisor event-JSON counters, kernel fenced lease/placement paths,
-	// in-transaction blob references and the still-unported domains remain
-	// fail-closed.
+	// Run/queue/lease, blob, durable-task and the parity-slice product surfaces
+	// (supervisor counters, checkpoint pruning, session info, AddRefTx with a
+	// caller transaction) are supported now. The deliberate refusals are
+	// engine-level: RLS bypass, NOTIFY and cross-process leases.
 	if err := st.EnqueueRun(ctx, tenant, session); err != nil {
 		t.Fatalf("EnqueueRun = %v, want supported", err)
 	}
 	if pending, err := st.CountPendingRuns(ctx); err != nil || pending != 1 {
 		t.Fatalf("CountPendingRuns = %d, %v; want supported count 1", pending, err)
 	}
-	if _, err := st.ResumeAttemptCount(ctx, tenant, session); !errors.Is(err, ErrUnsupported) {
-		t.Fatalf("ResumeAttemptCount = %v, want ErrUnsupported", err)
+	if count, err := st.ResumeAttemptCount(ctx, tenant, session); err != nil || count != 0 {
+		t.Fatalf("ResumeAttemptCount = %d, %v; want the event-JSON counter", count, err)
 	}
+	// AddRefTx needs the caller's transaction; a nil handle is still a typed
+	// refusal, and the real savepoint path is covered by its own test.
 	if err := st.AddRefTx(ctx, nil, tenant, uuid.New(), session, 1); !errors.Is(err, ErrUnsupported) {
-		t.Fatalf("AddRefTx = %v, want ErrUnsupported", err)
+		t.Fatalf("AddRefTx nil tx = %v, want ErrUnsupported", err)
 	}
 	if quota, err := st.GetTenantQuota(ctx, tenant); err != nil || quota.Streams != 20 {
 		t.Fatalf("GetTenantQuota = %+v, %v; want the provisioned default quota", quota, err)
@@ -892,8 +894,8 @@ func TestSQLiteUnsupportedFailsClosed(t *testing.T) {
 		tenants[0].TenantID != tenant || tenants[0].Name != "sqlite-test" {
 		t.Fatalf("ListTenants = %+v err=%v, want the provisioned tenant", tenants, err)
 	}
-	if _, err := st.PruneCheckpoints(ctx, tenant, session, 1, time.Hour); !errors.Is(err, ErrUnsupported) {
-		t.Fatalf("PruneCheckpoints = %v, want ErrUnsupported", err)
+	if pruned, err := st.PruneCheckpoints(ctx, tenant, session, 1, time.Hour); err != nil || pruned != 0 {
+		t.Fatalf("PruneCheckpoints = %d, %v; want the tenant-file prune (no rows)", pruned, err)
 	}
 	// Identity writes are implemented on SQLite now; an unknown bot is a
 	// not-found, not the unported-domain refusal.
@@ -908,8 +910,8 @@ func TestSQLiteUnsupportedFailsClosed(t *testing.T) {
 	if record, err := st.GetTenantConfig(ctx, tenant); err != nil || string(record.Config) != "{}" {
 		t.Fatalf("GetTenantConfig = %+v, %v; want the empty tenant document", record, err)
 	}
-	if _, err := st.GetSessionInfo(ctx, tenant, session); !errors.Is(err, ErrUnsupported) {
-		t.Fatalf("GetSessionInfo = %v, want ErrUnsupported", err)
+	if info, err := st.GetSessionInfo(ctx, tenant, session); err != nil || info.SessionID != session {
+		t.Fatalf("GetSessionInfo = %+v, %v; want the tenant-file projection", info, err)
 	}
 	// The product submission ledger is implemented on the tenant file now.
 	submissionID := uuid.New()

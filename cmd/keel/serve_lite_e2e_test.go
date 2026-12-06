@@ -304,32 +304,37 @@ func TestLiteServeCoreSQLiteE2E(t *testing.T) {
 		t.Fatalf("identity surface = %d %s", status, body)
 	}
 
-	// PostgreSQL-only seams must not be advertised on the SQLite core, and the
-	// nil-seam routes answer 501. The plugin audit, MCP app contexts and stored
-	// model settings are tenant tables implemented on SQLite now (tenant schema
-	// v13); settings.secrets additionally requires KEEL_SECRET_KEY, which this
-	// test clears.
+	// The SQLite capability closure (change keel-storage-mounts, tasks 4.2-4.5):
+	// the transcript search/export, the command invocation state machine and the
+	// trigger catch-up cursor are real on the SQLite core now, so the document
+	// advertises them. settings.secrets additionally requires KEEL_SECRET_KEY,
+	// which this test clears.
 	features := liteCapabilities(t, client, base)
-	for _, name := range []string{"session.search", "session.export", "settings.secrets", "commands.execute", "triggers.catchup"} {
+	for _, name := range []string{"session.search", "session.export", "commands.execute", "triggers.catchup"} {
 		value, ok := features[name]
 		if !ok {
 			t.Fatalf("capability %q is missing from the capability document: %v", name, features)
 		}
-		if value {
-			t.Fatalf("capability %q advertised on SQLite: %v", name, features)
+		if !value {
+			t.Fatalf("capability %q not advertised on SQLite after the parity slice: %v", name, features)
 		}
 	}
+	if value, ok := features["settings.secrets"]; !ok || value {
+		t.Fatalf("settings.secrets must stay false without KEEL_SECRET_KEY: %v", features)
+	}
 	if value, ok := features["triggers"]; !ok || !value {
-		t.Fatalf("triggers must stay available on SQLite (firing works; only catch-up is absent): %v", features)
+		t.Fatalf("triggers must stay available on SQLite: %v", features)
 	}
 	for _, name := range []string{"settings.models", "plugins.audit", "mcp.apps.context"} {
 		if !features[name] {
 			t.Fatalf("capability %q missing on SQLite: %v", name, features)
 		}
 	}
+	// The search route answers a real page (empty here: no event yet) instead of
+	// the pre-parity 501.
 	status, body = liteDo(t, client, http.MethodGet, base+"/v1/sessions/search?q=lite", nil, "")
-	if status != http.StatusNotImplemented {
-		t.Fatalf("ungated session search = %d %s, want 501", status, body)
+	if status != http.StatusOK {
+		t.Fatalf("session search = %d %s, want 200 with a real page", status, body)
 	}
 
 	// Create a session and append one event through the real edge.
@@ -345,13 +350,45 @@ func TestLiteServeCoreSQLiteE2E(t *testing.T) {
 	}
 	sessionID := created.SessionID
 
-	// The command execution route is a real 501 on SQLite, matching the
-	// decision table (not merely a false capability key).
+	// The command execution route is wired on SQLite now: an unknown command
+	// reaches the resolution step and answers the typed 404 instead of the
+	// pre-parity 501 not_wired (the store check precedes resolution, so a 501
+	// here would still mean the invocation state machine was missing).
+	status, body = liteDo(t, client, http.MethodPost,
+		base+"/v1/sessions/"+sessionID+"/commands/not-a-command",
+		strings.NewReader(`{"requestId":"cap-unknown"}`), csrf)
+	if status != http.StatusNotFound {
+		t.Fatalf("command execute on SQLite = %d %s, want the typed 404 unknown_command", status, body)
+	}
+	if !strings.Contains(string(body), "unknown_command") {
+		t.Fatalf("command execute body = %s, want code=unknown_command", body)
+	}
+
+	// A real command reaches execution on SQLite: `compact` claims the durable
+	// invocation row (eventSeq proves the projection committed) and then runs
+	// the manual-compaction seam. This bare session has no Bot owner, so the
+	// seam legitimately refuses it (a product rule, not a missing wiring); the
+	// parity claim under test is that the route executes and records the
+	// durable state instead of answering 501 not_wired.
 	status, body = liteDo(t, client, http.MethodPost,
 		base+"/v1/sessions/"+sessionID+"/commands/compact",
-		strings.NewReader(`{"requestId":"cap-501"}`), csrf)
-	if status != http.StatusNotImplemented {
-		t.Fatalf("command execute on SQLite = %d %s, want 501", status, body)
+		strings.NewReader(`{"requestId":"lite-e2e-compact"}`), csrf)
+	if status == http.StatusNotImplemented || status == http.StatusServiceUnavailable {
+		t.Fatalf("compact command on SQLite = %d %s, want the wired execution state machine", status, body)
+	}
+	var compactResult map[string]any
+	if err := json.Unmarshal(body, &compactResult); err != nil {
+		t.Fatalf("compact result body: %v: %s", err, body)
+	}
+	if compactResult["eventSeq"] == nil || compactResult["code"] == "not_wired" {
+		t.Fatalf("compact result = %v, want the durable invocation state machine's projection", compactResult)
+	}
+	// The catalog lists the builtins on SQLite (commands is wired whenever the
+	// access surface exists).
+	status, body = liteDo(t, client, http.MethodGet,
+		base+"/v1/sessions/"+sessionID+"/commands", nil, "")
+	if status != http.StatusOK || !strings.Contains(string(body), `"compact"`) {
+		t.Fatalf("command catalog on SQLite = %d %s, want the builtin compact entry", status, body)
 	}
 
 	// SSE subscribes before the append: the in-process SQLite commit bus must
@@ -401,6 +438,25 @@ func TestLiteServeCoreSQLiteE2E(t *testing.T) {
 	status, body = liteDo(t, client, http.MethodGet, base+"/v1/sessions/"+sessionID+"/events", nil, "")
 	if status != http.StatusOK || !strings.Contains(string(body), "hello lite") {
 		t.Fatalf("list events = %d %s", status, body)
+	}
+
+	// The transcript search and export reads are real over HTTP now: the
+	// committed user.message is a hit, and the export page carries it.
+	status, body = liteDo(t, client, http.MethodGet,
+		base+"/v1/sessions/search?q=hello%20lite&scope=messages&sessionId="+sessionID, nil, "")
+	if status != http.StatusOK {
+		t.Fatalf("session search after input = %d %s", status, body)
+	}
+	if !strings.Contains(string(body), sessionID) || !strings.Contains(string(body), "hello lite") {
+		t.Fatalf("session search body = %s, want the committed message hit", body)
+	}
+	status, body = liteDo(t, client, http.MethodGet,
+		base+"/v1/sessions/"+sessionID+"/export?limit=10", nil, "")
+	if status != http.StatusOK {
+		t.Fatalf("session export = %d %s", status, body)
+	}
+	if !strings.Contains(string(body), "hello lite") {
+		t.Fatalf("session export body = %s, want the committed message text", body)
 	}
 
 	// Retry the committed turn (the same submission/binding path).

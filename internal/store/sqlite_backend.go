@@ -70,25 +70,36 @@
 //	  Auth-session and bot-key lookups scan the initialized tenant catalog
 //	  because the credential is presented before its tenant is known.
 //	GetTenantQuota / SetTenantQuota                                (control)
+//	Command invocation state machine (sqlite_command_invocations.go) (tenant)
+//	  claim/claim-decision/renew/transition/get; the lease is a row deadline
+//	  plus the tenant write slot, never a cross-process primitive.
+//	Trigger catch-up cursor (sqlite_triggers.go)                    (tenant)
+//	Subagent spawn-link projection and session info                  (tenant)
+//	  (sqlite_subagent_links.go; the projection columns ride the sessions
+//	  row, exactly like PostgreSQL).
+//	External-session projection (sqlite_subagent_links.go)          (tenant)
+//	Supervisor event-JSON counters (sqlite_supervision.go)          (tenant)
+//	  json_extract over the tenant event ledger; no second table.
+//	Checkpoint pruning (sqlite_checkpoints.go)                      (tenant)
+//	  projections only; the event ledger is never deleted.
+//	In-transaction blob references through the Store API (AddRefTx) (tenant)
+//	  a tenant SAVEPOINT inside the caller's transaction (blob_refs.go).
 //	Placement admission/promotion (internal/placement)              (tenant)
 //	  placement.NewSQLiteStore runs its tenant-file SQL over this router.
 //	Migrate / CheckReady                                           (control)
 //
-// Everything else (in-transaction blob references via the Store API
-// (AddRefTx), board sync, transcript search/export, command invocations,
-// subagent-link/external-session projections, checkpoint pruning, supervisor
-// event-JSON counters, operator-scoped (RLS bypass) transactions, PoolForTest)
-// is ErrUnsupported in SQLite mode. Plugin inventory/audit, model settings,
-// tenant secrets, MCP OAuth credentials/pending and MCP app contexts have
-// their own SQLite implementations (sqlite_plugin_inventory.go,
-// sqlite_model_settings.go, sqlite_secrets.go, sqlite_mcp_oauth.go,
-// sqlite_mcp_app_context.go).
+// Everything else (board sync, operator-scoped (RLS bypass) transactions,
+// PoolForTest, and every method not named above) is ErrUnsupported in SQLite
+// mode. Plugin inventory/audit, model settings, tenant secrets, MCP OAuth
+// credentials/pending and MCP app contexts have their own SQLite
+// implementations (sqlite_plugin_inventory.go, sqlite_model_settings.go,
+// sqlite_secrets.go, sqlite_mcp_oauth.go, sqlite_mcp_app_context.go).
 // Placement admission/promotion lives in internal/placement and has its own
 // tenant-file store over this backend (placement.NewSQLiteStore), so it never
 // reaches this fail-closed pool. The kernel's fenced leases, run loadout pin,
 // edge run wake and in-append blob references live in internal/kernel
-// (`-tags sqlite`); the kernel records blob refs in its own tenant transaction
-// rather than through AddRefTx.
+// (`-tags sqlite`); its session transaction records refs directly, while
+// Store.AddRefTx serves the PostgreSQL-shaped kernel path.
 package store
 
 import (

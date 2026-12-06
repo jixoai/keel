@@ -121,6 +121,9 @@ func (s *Store) ParkRun(ctx context.Context, tenantID, sessionID uuid.UUID, reas
 // It mints the supervisor's idempotency ordinal; the kernel's dedupe index
 // makes a concurrent scan with the same ordinal a no-op.
 func (s *Store) ResumeAttemptCount(ctx context.Context, tenantID, sessionID uuid.UUID) (int, error) {
+	if s.sqlite != nil {
+		return s.sqlite.resumeAttemptCount(ctx, tenantID, sessionID)
+	}
 	return s.countSessionEvents(ctx, tenantID, sessionID, `
 		kind = 'resume.attempt'`)
 }
@@ -129,6 +132,9 @@ func (s *Store) ResumeAttemptCount(ctx context.Context, tenantID, sessionID uuid
 // budget. Operator resumes are deliberately excluded: an explicit operator
 // decision restarts the budget rather than consuming it.
 func (s *Store) AutoResumeCount(ctx context.Context, tenantID, sessionID uuid.UUID) (int, error) {
+	if s.sqlite != nil {
+		return s.sqlite.autoResumeCount(ctx, tenantID, sessionID)
+	}
 	return s.countSessionEvents(ctx, tenantID, sessionID, `
 		kind = 'resume.attempt'
 		AND COALESCE(payload->>'actor', '') = 'supervisor'
@@ -137,6 +143,9 @@ func (s *Store) AutoResumeCount(ctx context.Context, tenantID, sessionID uuid.UU
 
 // LastAutoResume returns the newest counted automatic resume time.
 func (s *Store) LastAutoResume(ctx context.Context, tenantID, sessionID uuid.UUID) (time.Time, bool, error) {
+	if s.sqlite != nil {
+		return s.sqlite.lastAutoResume(ctx, tenantID, sessionID)
+	}
 	var at *time.Time
 	err := s.pool.QueryRow(ctx, `
 		SELECT max(created_at)
@@ -157,12 +166,18 @@ func (s *Store) LastAutoResume(ctx context.Context, tenantID, sessionID uuid.UUI
 
 // EscalationCount counts committed supervision.escalated facts.
 func (s *Store) EscalationCount(ctx context.Context, tenantID, sessionID uuid.UUID) (int, error) {
+	if s.sqlite != nil {
+		return s.sqlite.escalationCount(ctx, tenantID, sessionID)
+	}
 	return s.countSessionEvents(ctx, tenantID, sessionID, `
 		kind = 'supervision.escalated'`)
 }
 
 // EscalationsSince counts escalations at or after one failure epoch's start.
 func (s *Store) EscalationsSince(ctx context.Context, tenantID, sessionID uuid.UUID, since time.Time) (int, error) {
+	if s.sqlite != nil {
+		return s.sqlite.escalationsSince(ctx, tenantID, sessionID, since)
+	}
 	var count int
 	if err := s.pool.QueryRow(ctx, `
 		SELECT count(*)
@@ -180,6 +195,9 @@ func (s *Store) EscalationsSince(ctx context.Context, tenantID, sessionID uuid.U
 // resolves) or nil. It backs the providerFallback decision without replaying a
 // long log.
 func (s *Store) LatestSelection(ctx context.Context, tenantID, sessionID uuid.UUID) (json.RawMessage, error) {
+	if s.sqlite != nil {
+		return s.sqlite.latestSelection(ctx, tenantID, sessionID)
+	}
 	var raw []byte
 	err := s.pool.QueryRow(ctx, `
 		SELECT payload->'selection'

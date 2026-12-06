@@ -125,6 +125,9 @@ func (s *Store) CreateExternalSession(ctx context.Context, tenantID, sessionID u
 	if err != nil {
 		return ExternalSession{}, fmt.Errorf("store: external session: %w", err)
 	}
+	if s.sqlite != nil {
+		return s.sqlite.createExternalSession(ctx, tenantID, sessionID, normalized)
+	}
 	var out ExternalSession
 	err = retryTx(ctx, func() error {
 		var err error
@@ -243,6 +246,9 @@ func (s *Store) createExternalSessionOnce(ctx context.Context, tenantID, session
 
 // SetExternalStatus updates the external_status mark of an external session.
 func (s *Store) SetExternalStatus(ctx context.Context, tenantID, sessionID uuid.UUID, status string) error {
+	if s.sqlite != nil {
+		return s.sqlite.setExternalStatus(ctx, tenantID, sessionID, status)
+	}
 	return retryTx(ctx, func() error {
 		tag, err := s.pool.Exec(ctx,
 			`UPDATE sessions SET external_status = $3, external_updated_at = now(), updated_at = now()
@@ -277,6 +283,9 @@ func (s *Store) SetExternalStatus(ctx context.Context, tenantID, sessionID uuid.
 // MarkBackendUnavailable marks every open session of a backend unavailable and
 // reports how many rows changed.
 func (s *Store) MarkBackendUnavailable(ctx context.Context, tenantID uuid.UUID, backend string) (int64, error) {
+	if s.sqlite != nil {
+		return s.sqlite.markBackendUnavailable(ctx, tenantID, backend)
+	}
 	var n int64
 	err := retryTx(ctx, func() error {
 		tag, err := s.pool.Exec(ctx,
@@ -298,6 +307,9 @@ func (s *Store) MarkBackendUnavailable(ctx context.Context, tenantID uuid.UUID, 
 // GetExternalSession reads one session's marks. found=false means the session
 // row does not exist (including another tenant's).
 func (s *Store) GetExternalSession(ctx context.Context, tenantID, sessionID uuid.UUID) (ExternalSession, bool, error) {
+	if s.sqlite != nil {
+		return s.sqlite.getExternalSession(ctx, tenantID, sessionID)
+	}
 	out, err := scanExternalSession(s.pool.QueryRow(ctx,
 		`SELECT `+externalColumns+` FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
 		tenantID, sessionID))
@@ -334,6 +346,9 @@ func (s *Store) SessionOwner(ctx context.Context, tenantID, sessionID uuid.UUID)
 
 // ListExternalSessions lists a tenant's external sessions, newest first.
 func (s *Store) ListExternalSessions(ctx context.Context, tenantID uuid.UUID) ([]ExternalSession, error) {
+	if s.sqlite != nil {
+		return s.sqlite.listExternalSessions(ctx, tenantID)
+	}
 	rows, err := s.pool.Query(ctx,
 		`SELECT `+externalColumns+` FROM sessions
 		 WHERE tenant_id = $1 AND state_owner = 'external'

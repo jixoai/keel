@@ -2002,18 +2002,12 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 	// the ownership writer creates the session with its Bot/account/created-by
 	// tuple in one transaction. Without these seams a fire is fail closed.
 	triggerOwnership := triggerBotOwner{store: st}
-	// The durable catch-up cursor is a PostgreSQL table in this slice. Without
-	// it a scheduled trigger keeps the no-replay behavior, which is honest for
-	// SQLite: every fire still works, only restart catch-up is unavailable.
-	var triggerState harnessext.TriggerStateStore
-	if st.Backend() == store.BackendPostgres {
-		triggerState = st
-	} else {
-		// Not a silent downgrade: /v1/capabilities reports
-		// triggers.catchup=false so a client never offers replay on SQLite.
-		log.Info("trigger catch-up cursor unavailable on this backend",
-			"backend", st.Backend(), "capability", "triggers.catchup=false")
-	}
+	// The durable catch-up cursor is the tenant file's trigger_state row on
+	// SQLite (tenant schema v10) and the PostgreSQL table on the PG backend; the
+	// store method is the same on both. Wiring it is what makes
+	// triggers.catchup=true: an interval/cron trigger replays the window it
+	// missed while the process was down.
+	triggerState := harnessext.TriggerStateStore(st)
 	triggers := harnessext.NewTriggerEngine(harnessext.TriggerEngineOptions{
 		Starter: starter,
 		Hooks:   hooks,
@@ -2218,13 +2212,14 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 	if accessBridge == nil {
 		return nil, errors.New("access bridge is required")
 	}
-	// Dialect-specific product seams. The PostgreSQL-only ones (bounded
-	// transcript search/export, command invocations, subagent-link and
-	// external-session projections) stay nil on SQLite so the capability
-	// document reports the truth and the handlers answer 503/501 instead of
-	// running PostgreSQL SQL against the control file. The central harnessapi
-	// error mapping turns a stray store.ErrUnsupported into a 501.
-	pgBackend := st.Backend() == store.BackendPostgres
+	// Product seams on both backends: the bounded transcript search/export, the
+	// command invocation state machine, the subagent-link and the
+	// external-session projections all have a tenant-file form now
+	// (internal/harnessapi/session_query_sqlite.go, internal/store/sqlite_*.go),
+	// selected by the store's backend inside each seam. A future dialect that
+	// lacks one must leave the seam nil AND say so in the decision table
+	// (internal/store/sqlite_capability_matrix.go).
+	//
 	// Tenant secret storage needs the KEEL_SECRET_KEY-backed cipher, not a
 	// dialect: the same encrypted row API serves PostgreSQL and the SQLite
 	// tenant file.
@@ -2232,10 +2227,6 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 	if secretBox != nil {
 		secretStore = tenantSecretSeam{store: st, box: secretBox}
 	}
-	// The bounded transcript reads (W12 session-query) and the command
-	// invocation state machine remain PostgreSQL-only. The plugin audit, MCP app
-	// audit/contexts, subagent links and external-session projection are
-	// tenant-table surfaces now implemented on both backends.
 	var (
 		sessionSearch   harnessapi.SessionSearcher
 		sessionExport   harnessapi.SessionExporter
@@ -2246,14 +2237,20 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 		subagentLinks   harnessapi.SubagentLinkReader
 		externalSession harnessapi.SessionExternalReader
 	)
-	if pgBackend {
-		query := harnessapi.NewPGSessionQuery(st)
+	// The bounded transcript seam answers on both backends: NewPGSessionQuery
+	// keeps the PostgreSQL SQL for PG and dispatches to the tenant-file
+	// projection for SQLite (session_query_sqlite.go). A nil constructor result
+	// (no store) must stay an nil interface, not a typed nil: a typed nil would
+	// make the capability document advertise a seam that panics on use.
+	if query := harnessapi.NewPGSessionQuery(st); query != nil {
 		sessionSearch = query
 		sessionExport = query
-		commandStore = st
-		subagentLinks = collabSubagentLinks{store: st}
-		externalSession = st
 	}
+	// The command invocation state machine is a tenant table on both backends
+	// (SQLite tenant schema v17).
+	commandStore = st
+	subagentLinks = collabSubagentLinks{store: st}
+	externalSession = st
 	pluginAudit = pluginAuditStore{store: st}
 	mcpAppAudit = st
 	mcpAppContexts = st

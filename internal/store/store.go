@@ -971,6 +971,9 @@ func (s *Store) PruneCheckpoints(ctx context.Context, tenantID, sessionID uuid.U
 			ttlSeconds = 1
 		}
 	}
+	if s.sqlite != nil {
+		return s.sqlite.pruneCheckpoints(ctx, tenantID, sessionID, maxCheckpoints, ttlSeconds)
+	}
 	tag, err := s.pool.Exec(ctx,
 		`WITH ranked AS (
 		     SELECT upto_seq, created_at,
