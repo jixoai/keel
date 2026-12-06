@@ -47,7 +47,7 @@
 // function the JSX calls; nothing is copied into a local at the top of a
 // component.
 import type { JSX } from "nsh";
-import { cleanup, colorScheme, effect, host, openUrl, signal, Storage, Text, View, windowSize } from "nsh";
+import { cleanup, colorScheme, effect, host, openUrl, Picker, platform, signal, Storage, Text, View, windowSize } from "nsh";
 import { t } from "nsh/i18n";
 import { applyLocale, localePreference, type LocalePreference } from "../ui/locale";
 import type {
@@ -108,6 +108,13 @@ import {
   type ProviderPreset,
   type ProviderPresetRegion,
 } from "../data/provider-presets";
+import {
+  PROVIDER_IMPORT_FILE_FILTERS,
+  PROVIDER_IMPORT_MAX_BYTES,
+  providerImportPickFailure,
+  readProviderImportFile,
+  type ProviderImportPickedFile,
+} from "../data/provider-import-file";
 import {
   displayNameOf,
   formatTime,
@@ -392,6 +399,11 @@ const providerAddProbeFailed = signal(false);
 const providerAddImportText = signal("");
 const providerAddImportRows = signal<ImportedProviderRow[]>([]);
 const providerAddImportErrors = signal<string[]>([]);
+/** The picked file's name (empty when the reader pasted/typed) and the last
+ * file-intake failure (too large, unreadable or picker denied). */
+const providerAddImportFileName = signal("");
+const providerAddImportFileError = signal<string | null>(null);
+const providerAddImportFileBusy = signal(false);
 const providerAddSaved = signal<{
   kind: "provider" | "import";
   ids: string[];
@@ -2570,6 +2582,9 @@ const resetProviderAdd = () => {
   providerAddImportText.set("");
   providerAddImportRows.set([]);
   providerAddImportErrors.set([]);
+  providerAddImportFileName.set("");
+  providerAddImportFileError.set(null);
+  providerAddImportFileBusy.set(false);
   providerAddSaved.set(null);
   providerAddExtra.set({});
   providerAddCopyName.set(null);
@@ -3250,6 +3265,9 @@ const openProviderAddSavedConfig = () => {
 
 const parseProviderAddImport = () => {
   const result = parseProviderImport(providerAddImportText());
+  // A manual parse is a deliberate replacement: a stale file-read error no
+  // longer describes what the reader is about to import.
+  providerAddImportFileError.set(null);
   // This flow's own probe draft is replaced by the import, so it is not an
   // "already exists" row; every other provider still blocks a duplicate id.
   const draftId = providerAddDraftId();
@@ -3270,6 +3288,76 @@ const parseProviderAddImport = () => {
   providerAddImportRows.set(rows);
   providerAddImportErrors.set(errors);
   providerAddError.set(null);
+};
+
+/** The import step offers the platform's file chooser on GUI hosts. A
+ * terminal has none: it keeps the paste path and says so, rather than showing
+ * an action that cannot work. */
+const providerImportFilePickerSupported = () => platform.idiom !== "terminal";
+
+/** Apply one picked or dropped file through the SAME parse/preview pipeline as
+ * pasted text: the file only replaces the textarea's content. A result that
+ * settles after this flow closed (or left the import step) is dropped, so it
+ * cannot attach to the next flow. */
+const applyProviderImportFile = async (entry: ProviderImportPickedFile) => {
+  const token = providerAddFlowToken;
+  const result = await readProviderImportFile(entry);
+  if (token !== providerAddFlowToken || !providerAddOpen() || providerAddStep() !== "import") return;
+  if (result.error) {
+    providerAddImportFileError.set(result.error);
+    return;
+  }
+  providerAddImportFileError.set(null);
+  providerAddImportFileName.set(entry.name);
+  providerAddImportText.set(result.text);
+  parseProviderAddImport();
+};
+
+const pickProviderAddImportFile = async () => {
+  if (providerAddImportFileBusy() || providerAddFlowBusy()) return;
+  if (!providerImportFilePickerSupported()) {
+    providerAddImportFileError.set("终端宿主不支持系统文件选择；请把 JSON 粘贴到下方。");
+    return;
+  }
+  const token = providerAddFlowToken;
+  providerAddImportFileBusy.set(true);
+  providerAddImportFileError.set(null);
+  try {
+    const picked = await Picker.pickFiles({
+      multiple: false,
+      limit: 1,
+      filters: PROVIDER_IMPORT_FILE_FILTERS,
+      maxSize: PROVIDER_IMPORT_MAX_BYTES,
+    });
+    // A cancelled pick is a normal state: no file, no error, nothing changes.
+    if (picked.length === 0) return;
+    if (token !== providerAddFlowToken || !providerAddOpen() || providerAddStep() !== "import") return;
+    await applyProviderImportFile(picked[0]!);
+  } catch (cause) {
+    if (token !== providerAddFlowToken || !providerAddOpen() || providerAddStep() !== "import") return;
+    providerAddImportFileError.set(providerImportPickFailure(cause));
+  } finally {
+    providerAddImportFileBusy.set(false);
+  }
+};
+
+const dropProviderAddImportFile = (event: { files: ProviderImportPickedFile[]; uris: string[] }) => {
+  if (providerAddFlowBusy() || providerAddImportFileBusy() || providerAddStep() !== "import") return;
+  const first = event.files[0];
+  if (!first) {
+    // NSH hands file bytes only where the platform can (the web, and promised
+    // macOS drags); native desktop drops carry paths only. Never drop that on
+    // the floor: name the action that does work.
+    if (event.uris.length > 0) {
+      providerAddImportFileError.set(
+        "这台宿主的拖放只提供文件路径，不能直接读取；请用「选择 JSON 文件…」读取。",
+      );
+    }
+    return;
+  }
+  providerAddImportFileError.set(null);
+  providerAddImportFileBusy.set(true);
+  void applyProviderImportFile(first).finally(() => providerAddImportFileBusy.set(false));
 };
 
 const importProviderAdd = async () => {
@@ -4061,10 +4149,47 @@ function ProviderAddModelsStep() {
 
 function ProviderAddImportStep() {
   return (
-    <View style={{ gap: space.lg }}>
+    <View style={{ gap: space.lg }} onFileDrop={(event) => dropProviderAddImportFile(event)}>
       <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
         接受一个 provider 对象、一个 provider 数组，或带 providers 数组的文档；只会追加 providers，不导入 selection / rules。
       </Text>
+      <If when={providerImportFilePickerSupported()}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" }}>
+          <Button
+            testID="provider-add-import-file"
+            variant="outline"
+            size="sm"
+            icon="download"
+            label="选择 JSON 文件…"
+            accessibilityLabel="选择 Provider JSON 文件"
+            loading={providerAddImportFileBusy()}
+            disabled={providerAddFlowBusy() || providerAddImportFileBusy()}
+            onPress={() => void pickProviderAddImportFile()}
+          />
+          <Text testID="provider-add-import-file-hint" style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+            {platform.os === "web" && platform.desktop
+              ? "读取后自动解析预览；也可以直接粘贴 JSON，或把文件拖到这里。"
+              : "读取后自动解析预览；也可以直接粘贴 JSON。文件请用「选择 JSON 文件…」读取。"}
+          </Text>
+        </View>
+      </If>
+      <If when={!providerImportFilePickerSupported()}>
+        <Text testID="provider-add-import-file-unsupported" style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+          终端宿主不支持系统文件选择；请把 JSON 粘贴到下方。
+        </Text>
+      </If>
+      <If when={!!providerAddImportFileName()}>
+        <Text testID="provider-add-import-file-name" style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+          {`已读取文件：${providerAddImportFileName()}`}
+        </Text>
+      </If>
+      <If when={!!providerAddImportFileError()}>
+        <Notice tone="danger" accessibilityLabel="文件导入失败" testID="provider-add-import-file-error">
+          <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>
+            {providerAddImportFileError() ?? ""}
+          </Text>
+        </Notice>
+      </If>
       <Textarea
         testID="provider-add-import-text"
         accessibilityLabel="粘贴 Provider JSON"
@@ -4075,6 +4200,8 @@ function ProviderAddImportStep() {
           providerAddImportText.set(value);
           providerAddImportRows.set([]);
           providerAddImportErrors.set([]);
+          providerAddImportFileName.set("");
+          providerAddImportFileError.set(null);
           providerAddError.set(null);
         }}
       />
@@ -4118,7 +4245,7 @@ function ProviderAddImportStep() {
         </Card>
       </If>
       <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
-        文件导入和其它应用配置导入将在后续版本提供；本期先支持粘贴 JSON。
+        支持 .json 文件；其它应用的配置目录导入将在后续版本提供。
       </Text>
     </View>
   );
@@ -4229,7 +4356,7 @@ function ProviderAddFooter() {
           label="导入并保存"
           accessibilityLabel="导入并保存"
           loading={providerAddBusy()}
-          disabled={providerAddFlowBusy() || providerAddImportRows().length === 0 || providerAddImportErrors().length > 0}
+          disabled={providerAddFlowBusy() || providerAddImportFileBusy() || providerAddImportRows().length === 0 || providerAddImportErrors().length > 0}
           onPress={() => void importProviderAdd()}
           style={touchStyle()}
         />
