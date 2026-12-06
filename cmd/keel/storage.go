@@ -605,9 +605,24 @@ func runStorageBind(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
+// storageBooleanFlags are the flags of the storage command tree whose value is
+// implicit. A boolean flag never consumes the next token, so
+// `keel storage bind --json board team` keeps both positional words instead of
+// swallowing `board` as the flag's value.
+//
+// Only these flags are special-cased. Anything else is treated as a value flag
+// (`--project <dir>`, `--expected-revision 5`, ...) because a missing value must
+// reach the flag package's own "needs an argument" error rather than silently
+// become a positional.
+var storageBooleanFlags = map[string]bool{
+	"--json": true, "-json": true,
+	"--help": true, "-h": true,
+}
+
 // splitStoragePositional separates positional words from flags so a flag may
 // follow the positional arguments. It understands "--name", "--name=value" and
-// "-name" forms, and treats everything after "--" as positional.
+// "-name" forms, treats everything after "--" as positional, and consumes the
+// next token only for a flag that is not a known boolean.
 func splitStoragePositional(args []string) (positional, flags []string) {
 	terminated := false
 	for index := 0; index < len(args); index++ {
@@ -624,9 +639,11 @@ func splitStoragePositional(args []string) (positional, flags []string) {
 			flags = append(flags, arg)
 			// A "--name value" pair keeps its value: the flag package must see
 			// them adjacent, and a bare numeric value would otherwise be
-			// mistaken for a positional scope.
+			// mistaken for a positional scope. An inline value ("--name=value")
+			// and a known boolean consume nothing.
 			hasInlineValue := strings.Contains(arg, "=")
-			if !hasInlineValue && index+1 < len(args) && !strings.HasPrefix(args[index+1], "-") {
+			consumesValue := !hasInlineValue && !storageBooleanFlags[arg]
+			if consumesValue && index+1 < len(args) && !strings.HasPrefix(args[index+1], "-") {
 				index++
 				flags = append(flags, args[index])
 			}

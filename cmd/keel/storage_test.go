@@ -284,3 +284,96 @@ func TestStorageCLIUsageErrors(t *testing.T) {
 		}
 	}
 }
+
+// TestStorageBindJSONBeforePositionals is the reported invocation end to end:
+// `keel storage bind --json board team-local` lost `board` to --json and failed
+// with a usage error. It must now keep both scope words, move the binding, and
+// print JSON.
+func TestStorageBindJSONBeforePositionals(t *testing.T) {
+	root := storageCLIProject(t)
+	code, stdout, stderr := storageCLIRun("bind", "--json", "board", "team-local", "--project", root)
+	if code != 0 {
+		t.Fatalf("exit = %d, want 0; stderr=%s", code, stderr)
+	}
+	var payload struct {
+		Revision        int64 `json:"revision"`
+		RestartRequired bool  `json:"restartRequired"`
+		Bindings        []struct {
+			Scope string `json:"scope"`
+			Mount string `json:"mount"`
+		} `json:"bindings"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &payload); err != nil {
+		t.Fatalf("output is not JSON: %v\n%s", err, stdout)
+	}
+	if payload.Revision != 2 || !payload.RestartRequired {
+		t.Fatalf("payload = %+v, want revision 2 and restartRequired", payload)
+	}
+	board := ""
+	for _, binding := range payload.Bindings {
+		if binding.Scope == "board" {
+			board = binding.Mount
+		}
+	}
+	if board != "team-local" {
+		t.Fatalf("board binding = %q, want team-local (payload %+v)", board, payload)
+	}
+}
+
+// TestStorageBindFlagsKeepWorking covers the forms the splitter must preserve:
+// a boolean after the positionals, an inline project value, a value flag before
+// the positionals, and a revision pair before the positionals.
+func TestStorageBindFlagsKeepWorking(t *testing.T) {
+	t.Run("boolean after the positionals", func(t *testing.T) {
+		root := storageCLIProject(t)
+		code, stdout, stderr := storageCLIRun("bind", "board", "team-local", "--json", "--project", root)
+		if code != 0 {
+			t.Fatalf("exit = %d stderr=%s", code, stderr)
+		}
+		if !strings.Contains(stdout, `"revision"`) {
+			t.Fatalf("output is not JSON:\n%s", stdout)
+		}
+	})
+	t.Run("inline project value before the positionals", func(t *testing.T) {
+		root := storageCLIProject(t)
+		code, stdout, stderr := storageCLIRun("bind", "--project="+root, "board", "team-local")
+		if code != 0 {
+			t.Fatalf("exit = %d stderr=%s", code, stderr)
+		}
+		if !strings.Contains(stdout, "revision 2") {
+			t.Fatalf("output does not show the new revision:\n%s", stdout)
+		}
+	})
+	t.Run("existing form still accepted", func(t *testing.T) {
+		storageCLIProject(t)
+		code, _, stderr := storageCLIRun("bind", "board", "team-local", "--project", ".")
+		// "." is not this project's root, so the load fails, but the splitter
+		// must have kept the pair together and the positionals intact.
+		if code == 0 {
+			t.Fatalf("bind against a foreign root succeeded")
+		}
+		if strings.Contains(stderr, "bind: <core|board|superagent>") {
+			t.Fatalf("the splitter lost a positional word: %s", stderr)
+		}
+	})
+	t.Run("revision pair before the positionals", func(t *testing.T) {
+		root := storageCLIProject(t)
+		// Revision 1 is the seeded state, so this write succeeds.
+		code, stdout, stderr := storageCLIRun("bind", "--expected-revision", "1", "board", "team-local", "--project", root)
+		if code != 0 {
+			t.Fatalf("exit = %d stderr=%s", code, stderr)
+		}
+		if !strings.Contains(stdout, "revision 2") {
+			t.Fatalf("output does not show the new revision:\n%s", stdout)
+		}
+	})
+	t.Run("terminator keeps a flag-looking positional", func(t *testing.T) {
+		root := storageCLIProject(t)
+		code, _, stderr := storageCLIRun("bind", "board", "team-local", "--project", root, "--", "--json")
+		// After "--" the extra token is a third positional, so the command is a
+		// usage error, but it is the count that must fail, not flag parsing.
+		if code != 2 {
+			t.Fatalf("exit = %d, want 2 (usage); stderr=%s", code, stderr)
+		}
+	})
+}
