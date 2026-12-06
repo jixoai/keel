@@ -322,19 +322,13 @@ func ResetCoreResult(ctx context.Context, cfg Config, deps Deps, backupDir strin
 		return outcome, fmt.Errorf("%w: %s has no binding rows", ErrResetUninitialized, plan.AnchorPath)
 	}
 	deploymentID := uuid.NewString()
-	revision, resetErr := storageregistry.ResetIdentity(ctx, control, dialect,
-		deploymentID, plan.CoreMount, plan.Identity)
-	if resetErr == nil {
-		// A reset is itself an identity change worth an audit row (it is not a
-		// binding write): the detail carries the new id, never a secret.
-		resetErr = storageregistry.AppendAudit(ctx, control, dialect, storageregistry.AuditEntry{
-			Actor: "reset-core", Action: storageregistry.ActionResetIdentity, Result: storageregistry.ResultOK,
-			Detail: `{"deployment_id":"` + deploymentID + `"}`,
-		})
-	}
-	if resetErr != nil {
+	// The identity triple and its audit row commit in one registry transaction:
+	// either the reset is fully explained on disk, or nothing changed.
+	revision, err := storageregistry.ResetIdentity(ctx, control, dialect,
+		deploymentID, plan.CoreMount, plan.Identity, "reset-core")
+	if err != nil {
 		core.Close()
-		return outcome, fmt.Errorf("storagemount: reset identity: %w", resetErr)
+		return outcome, fmt.Errorf("storagemount: reset identity: %w", err)
 	}
 	// The store must be closed before the anchor is installed: a failure between
 	// the two leaves a database with a new id and an old anchor, and boot still

@@ -778,7 +778,7 @@ func TestResetIdentityRewritesTheTripleAndPreservesBindings(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DeploymentID: %v", err)
 	}
-	revision, err := ResetIdentity(context, first, DialectSQLite, "new-id", "new-mount", "new-identity")
+	revision, err := ResetIdentity(context, first, DialectSQLite, "new-id", "new-mount", "new-identity", "reset-core")
 	if err != nil {
 		t.Fatalf("ResetIdentity: %v", err)
 	}
@@ -802,6 +802,17 @@ func TestResetIdentityRewritesTheTripleAndPreservesBindings(t *testing.T) {
 	}
 	if after.Revision != 2 {
 		t.Fatalf("revision after reset = %d, want 2", after.Revision)
+	}
+	// The audit row committed with the identity: an operator can explain the
+	// change without a second write.
+	var auditActor, auditResult string
+	if err := first.QueryRow(context,
+		`SELECT actor, result FROM storage_audit WHERE action = ? ORDER BY id DESC LIMIT 1`,
+		ActionResetIdentity).Scan(&auditActor, &auditResult); err != nil {
+		t.Fatalf("reset audit row: %v", err)
+	}
+	if auditActor != "reset-core" || auditResult != ResultOK {
+		t.Fatalf("reset audit = %q/%q", auditActor, auditResult)
 	}
 	for _, binding := range after.Bindings {
 		if binding.Scope == ScopeBoard && binding.Mount != "team" {
@@ -828,7 +839,7 @@ func TestResetIdentityRefusesAnEmptyRegistry(t *testing.T) {
 	if err := Migrate(context, db, DialectSQLite); err != nil {
 		t.Fatalf("Migrate: %v", err)
 	}
-	if _, err := ResetIdentity(context, db, DialectSQLite, "id", "mount", "identity"); !errors.Is(err, ErrRegistryEmpty) {
+	if _, err := ResetIdentity(context, db, DialectSQLite, "id", "mount", "identity", "reset-core"); !errors.Is(err, ErrRegistryEmpty) {
 		t.Fatalf("ResetIdentity on an empty registry = %v, want ErrRegistryEmpty", err)
 	}
 }
