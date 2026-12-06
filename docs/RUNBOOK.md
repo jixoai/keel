@@ -159,7 +159,9 @@ synchronous = "NORMAL"           # FULL 用于掉电持久性
   Keel 不提供跨引擎导出。
 - **身份 anchor**：core 库与 `storage-identity.json`（项目默认 `.keel/`，`keel start`
   默认 `$KEEL_HOME/`）必须一起移动；只移动数据库会被身份检查拒绝。唯一显式重置路径是
-  `keel storage reset-core --project <dir>`（随 6b 落地；非空库需 `--yes`）。
+  `keel storage reset-core --project <dir> --yes`：先做一致性备份（`VACUUM INTO`，含
+  anchor），再重建 `deployment_id` 并对齐当前 core mount/位置；bindings 与 revision 保留；
+  PG core 拒绝（先外部 `pg_dump` 并换新 DSN）。
 - **排障**：
 
 | 现象 | 检查 |
