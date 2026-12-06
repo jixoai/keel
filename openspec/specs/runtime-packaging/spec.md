@@ -1,8 +1,8 @@
 # runtime-packaging Specification
 
 ## Purpose
-Defines the native artifact variants, embedded payload compression and thin
-PostgreSQL runtime download, with explicit size and platform evidence.
+Defines the single `keel` artifact, embedded payload compression and size
+evidence, with no bundled PostgreSQL runtime.
 
 ## Requirements
 
