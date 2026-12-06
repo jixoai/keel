@@ -333,9 +333,12 @@ func mountViewOf(status storagemount.MountStatus) storageMountView {
 	return view
 }
 
-// mountLocationOf renders a mount's location without opening it. It uses the
-// same redaction as storagemount: a SQLite file path or a PostgreSQL schema plus
-// the dsn_env NAME.
+// mountLocationOf renders a mount's location from its spec alone, without
+// opening it and without a resolved DSN. It is the weaker of the two
+// projections: a PostgreSQL mount can only show its schema and the dsn_env NAME
+// here, while the authoritative host/database projection comes from
+// storagemount.Manager (List/Probe/Status), which is what the CLI actually
+// prints.
 func mountLocationOf(mount storageengine.MountSpec) string {
 	layout, err := storagemount.NewLayout(mount)
 	if err != nil {
