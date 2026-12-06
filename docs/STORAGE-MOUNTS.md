@@ -135,10 +135,11 @@ core store 里 `storage_meta` 记录随机 `deployment_id`、`core_mount`、`cor
 `keel storage reset-core` 是唯一的显式重置路径：先备份 control/tenants/board/superagent
 与 anchor，再生成新 `deployment_id` 并把 `core_mount`/`core_identity` 对齐到**当前**配置
 （因此能恢复 core 改名/移动），bindings 与 revision 原样保留。每个 SQLite 库用只读连接
-`VACUUM INTO` 做一致快照（运行中的进程也可用）；快照失败即中止，绝不复制 live WAL。
-默认备份到 `<project>/.keel/storage-backups/<timestamp>/`（或 `$KEEL_HOME/storage-backups/`），
-`manifest.json` 记录每个文件的备份方式。必须 `--yes`；PG core 拒绝（先用外部 `pg_dump`，
-再指向全新 DSN），需要停止部署后执行。
+`VACUUM INTO` 做一致快照（备份阶段对运行中的进程也安全）；快照失败即中止，绝不复制 live
+WAL。默认备份到 `<project>/.keel/storage-backups/<timestamp>/`（或
+`$KEEL_HOME/storage-backups/`），`manifest.json` 记录每个文件的备份方式。必须 `--yes`；
+PG core 拒绝（先用外部 `pg_dump`，再指向全新 DSN）。core 库不存在时拒绝（不会新建空库）。
+写入新身份时应先停掉 serve（成功后会提示 restart_required），否则运行中的进程仍持旧身份。
 
 ## CLI
 
