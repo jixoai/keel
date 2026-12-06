@@ -607,7 +607,13 @@ func (m *Manager) List() []MountStatus {
 	for _, mount := range m.cfg.Mounts {
 		status, ok := m.health[mount.Name]
 		if !ok {
-			status = MountStatus{Name: mount.Name, Engine: mount.Engine, Health: HealthUnchecked}
+			// A mount declared after Open (or one initialHealth skipped) must
+			// still carry the redacted location: the mount list is the page's
+			// only source, and a blank location would read as "unknown engine".
+			status = MountStatus{
+				Name: mount.Name, Engine: mount.Engine, Health: HealthUnchecked,
+				Location: redactedLocationOf(mount, m.cfg.DSNs),
+			}
 		}
 		status.Core = mount.Name == m.cfg.CoreMount
 		status.Bound = boundScopes(m.bindings, mount.Name)

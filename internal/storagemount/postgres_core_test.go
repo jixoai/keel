@@ -458,3 +458,28 @@ func TestRefusedOpenCreatesNoCoreSchema(t *testing.T) {
 		t.Fatalf("a refused boot created schema %q", schema)
 	}
 }
+
+// TestListCarriesTheProjectionForAnUncheckedMount proves the mount list never
+// renders a blank location: a mount the health map does not know (declared but
+// never recorded) still projects host/database + schema + dsn_env.
+func TestListCarriesTheProjectionForAnUncheckedMount(t *testing.T) {
+	mount := postgresMount("pg-core", "KEEL_TEAM_DSN", "keel")
+	manager := &Manager{
+		cfg:       Config{CoreMount: mount.Name, Mounts: []storageengine.MountSpec{mount}, DSNs: map[string]string{"pg-core": "postgres://db.example:5432/keel_team"}},
+		coreMount: mount,
+		health:    map[string]MountStatus{}, // deliberately empty: nothing recorded
+	}
+	statuses := manager.List()
+	if len(statuses) != 1 {
+		t.Fatalf("List = %+v", statuses)
+	}
+	status := statuses[0]
+	if status.Health != HealthUnchecked || !status.Core {
+		t.Fatalf("status = %+v", status)
+	}
+	for _, want := range []string{"host db.example:5432", "db keel_team", "schema keel", "dsn_env KEEL_TEAM_DSN"} {
+		if !strings.Contains(status.Location, want) {
+			t.Fatalf("List location %q is missing %q", status.Location, want)
+		}
+	}
+}

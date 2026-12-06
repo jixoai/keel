@@ -204,7 +204,7 @@ func LoadProject(root string, opts ...Option) (*Project, error) {
 	// as a deployment document — so a consumer that places durable state beside
 	// the database must not mistake it for a project overlay and add a second
 	// location.
-	globalOnly := !projectExists && !localExists && globalLayer.dir == absRoot
+	globalOnly := !projectExists && !localExists && sameDirectory(globalLayer.dir, absRoot)
 	return &Project{
 		Root:       absRoot,
 		Home:       home,
@@ -792,6 +792,24 @@ func parseByteSize(raw string) (int64, error) {
 		return 0, fmt.Errorf("byte size %q overflows int64", raw)
 	}
 	return number * multiplier, nil
+}
+
+// sameDirectory reports whether two absolute paths name the same directory,
+// comparing the OS-resolved spelling first: $KEEL_HOME is commonly a symlink on
+// macOS (/tmp -> /private/tmp, /var -> /private/var), and a lexical comparison
+// would report the deployment document as "outside the root" and send the caller
+// back to a second anchor.
+func sameDirectory(first, second string) bool {
+	left, right := filepath.Clean(first), filepath.Clean(second)
+	if left == right {
+		return true
+	}
+	resolvedLeft, leftErr := filepath.EvalSymlinks(left)
+	resolvedRight, rightErr := filepath.EvalSymlinks(right)
+	if leftErr != nil || rightErr != nil {
+		return false
+	}
+	return resolvedLeft == resolvedRight
 }
 
 // --- merge ----------------------------------------------------------------

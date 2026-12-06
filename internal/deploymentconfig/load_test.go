@@ -1912,3 +1912,38 @@ auth = "local-only"
 		}
 	})
 }
+
+// TestProjectGlobalOnlyAcrossASymlinkedHome pins the path-comparison detail:
+// $KEEL_HOME is commonly a symlink (/tmp -> /private/tmp on macOS), and a
+// lexical comparison would call the deployment document "outside the root" and
+// send the caller back to a second anchor.
+func TestProjectGlobalOnlyAcrossASymlinkedHome(t *testing.T) {
+	real := t.TempDir()
+	linkRoot := t.TempDir()
+	link := filepath.Join(linkRoot, "home")
+	if err := os.Symlink(real, link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	document := "version = 1\n\n[server]\nauth = \"local-only\"\n"
+	writeConfig(t, filepath.Join(real, "config.toml"), document)
+
+	// Load through the symlinked root while the global path is the real one:
+	// the two spellings name the same directory.
+	project, err := LoadProject(link,
+		WithGlobalPath(filepath.Join(real, "config.toml")), WithEnv(envLookup(nil)))
+	if err != nil {
+		t.Fatalf("LoadProject: %v", err)
+	}
+	if !project.GlobalOnly {
+		t.Fatalf("GlobalOnly = false across a symlinked home (%q vs %q)", project.Root, real)
+	}
+	// And the reverse: a real root with a symlinked global path.
+	project, err = LoadProject(real,
+		WithGlobalPath(filepath.Join(link, "config.toml")), WithEnv(envLookup(nil)))
+	if err != nil {
+		t.Fatalf("LoadProject via symlinked global path: %v", err)
+	}
+	if !project.GlobalOnly {
+		t.Fatal("GlobalOnly = false for a symlinked global path")
+	}
+}
