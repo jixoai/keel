@@ -236,6 +236,17 @@ function readFailure(): Response {
 
 store.setStorageTransport(new KeelHttp("", stub));
 
+// The tail's seam: the harness supplies a stream that never connects (a
+// deployment without the event source is the common harness shape, and the
+// scheduler then keeps the poll). The dedicated SSE tests drive real frames in
+// `storage-events.test.ts`.
+store.setStorageEventsTransport({
+  storageStream: (handlers) => {
+    handlers.onState?.("offline", 0, "unsupported");
+    return () => {};
+  },
+});
+
 // This client renders the page (App.tsx registers the same bit in a product
 // launch). The deployment half is a separate fact and the store's boot probe
 // (offline in a terminal harness) clears it; the effect below re-asserts it

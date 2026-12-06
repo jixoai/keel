@@ -120,6 +120,123 @@ export interface StorageProbeView {
   code?: string;
 }
 
+// ---- the realtime tail (`GET /v1/storage/events`) --------------------------
+//
+// A super-admin client tails the topology instead of polling. The stream is
+// two named frames and a heartbeat:
+//
+//   event: snapshot   the current mounts + bindings, so a reconnect renders
+//                     immediately (no second GET round trip);
+//   event: storage    one change fact — `type` "mount" (a completed probe: the
+//                     mount name + health) or "bindings" (a committed write:
+//                     the new revision and the scopes it touched). It is an
+//                     invalidation hint, never a row: the client re-reads the
+//                     ordinary projections, so a fact and a row can never
+//                     disagree;
+//   : ping            a comment every 15s, so an idle proxy keeps the stream.
+//
+// A deployment without the event source answers 503
+// `storage_events_unavailable` and `storage.events=false`; the page then keeps
+// polling. A 403 means this caller may not tail it (super-admin only).
+
+/** One topology change fact. `type` is the closed set `mount` | `bindings`; an
+ * unknown type is still delivered (the page re-reads, which is always safe)
+ * but is not described as a specific change. */
+export interface StorageEventView {
+  type: "mount" | "bindings" | "unknown";
+  revision?: number;
+  mount?: string;
+  health?: string;
+  scopes?: string[];
+  at?: string;
+}
+
+/** `event: snapshot` — the whole topology the stream opened on. */
+export interface StorageEventSnapshotView {
+  coreMount: string;
+  bindingsRevision: number;
+  mounts: StorageMountView[];
+  bindings: StorageBindingView[];
+}
+
+/** What the stream hands its caller. `state` is the transport's own word:
+ *   connecting    the first attempt is in flight;
+ *   live          the frames are arriving;
+ *   reconnecting  a transient failure; a bounded backoff retry is scheduled;
+ *   offline       the stream will not be retried in this session (403/401, an
+ *                 unwired deployment, or the retry budget spent) — the page
+ *                 falls back to polling. */
+export type StorageStreamState = "connecting" | "live" | "reconnecting" | "offline";
+
+export interface StorageStreamHandlers {
+  onSnapshot?: (snapshot: StorageEventSnapshotView) => void;
+  onEvent?: (event: StorageEventView) => void;
+  /** `reason` is set only when `state` is `offline`: why the stream will not
+   * retry in this session (a 401/403, an unwired deployment, the retry budget
+   * spent, or the caller stopping it). */
+  onState?: (state: StorageStreamState, attempt: number, reason?: StorageStreamOfflineReason) => void;
+}
+
+/** The reason the stream stopped retrying, for the page's fallback copy. */
+export type StorageStreamOfflineReason = "permission" | "unsupported" | "failed" | "stopped";
+
+/** The transport's stream handle. `url`/`stream` live on `KeelHttp`; the store
+ * only needs the shape, so a harness can supply its own. */
+export interface StorageEventsApi {
+  storageStream(handlers: StorageStreamHandlers): () => void;
+}
+
+/** How many consecutive transient failures the stream retries before it
+ * reports `offline` and the page falls back to the poll. */
+export const STORAGE_STREAM_MAX_RETRIES = 4;
+
+/** The retry ladder: 1s, 2s, 4s, 8s, then the last rung repeats. Bounded so a
+ * dead server is not hammered, and short enough that a proxy blip recovers
+ * without the reader noticing. */
+export function storageStreamRetryDelayMs(attempt: number): number {
+  return Math.min(8_000, 1_000 * Math.pow(2, Math.min(Math.max(attempt, 0), 3)));
+}
+
+/** One `event: storage` payload. A malformed body is `unknown` (the page
+ * re-reads), never an invented mount/health pair. */
+export function parseStorageEvent(value: unknown): StorageEventView {
+  const body = asRecord(value);
+  const rawType = asText(body.type);
+  const type: StorageEventView["type"] =
+    rawType === "mount" || rawType === "bindings" ? rawType : "unknown";
+  const event: StorageEventView = { type };
+  const revision = body.revision;
+  if (typeof revision === "number" && Number.isFinite(revision)) event.revision = revision;
+  const mount = asText(body.mount);
+  if (mount) event.mount = mount;
+  const health = asText(body.health);
+  if (health) event.health = health;
+  const scopes = listOf(body.scopes)
+    .map((scope) => asText(scope))
+    .filter((scope) => scope !== "");
+  if (scopes.length > 0) event.scopes = scopes;
+  const at = asText(body.at);
+  if (at) event.at = at;
+  return event;
+}
+
+/** `event: snapshot`. A body without a core mount is malformed (the handler
+ * always sends one); the caller keeps its current projections and re-reads
+ * rather than rendering an empty topology. */
+export function parseStorageEventSnapshot(value: unknown): StorageEventSnapshotView | null {
+  const body = asRecord(value);
+  const coreMount = asText(body.coreMount);
+  if (!coreMount) return null;
+  return {
+    coreMount,
+    bindingsRevision: numberOr(body.bindingsRevision, 0),
+    mounts: listOf(body.mounts)
+      .map((entry) => parseMount(entry, asText(asRecord(entry).name) === coreMount))
+      .filter((mount): mount is StorageMountView => mount !== null),
+    bindings: parseBindingsList(body.bindings),
+  };
+}
+
 /** The normalised failure the page draws. `kind` is the designed face, not the
  * raw status:
  *   permission  403 — the caller may not read (or write) the topology;
