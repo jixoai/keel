@@ -79,6 +79,11 @@ var (
 	// ErrResetBackupFailed reports a database that could not be backed up
 	// consistently. Nothing is modified when this is returned.
 	ErrResetBackupFailed = errors.New("storagemount: consistent backup failed; nothing was reset")
+	// ErrResetCoreMissing reports a configured core database file that does not
+	// exist. A reset is not a way to create a core database: opening an absent
+	// path would create an empty one under the existing anchor, which is exactly
+	// the situation the boot guard refuses.
+	ErrResetCoreMissing = errors.New("storagemount: core database does not exist")
 )
 
 // Backup methods recorded in the manifest.
@@ -238,6 +243,14 @@ func ResetCoreResult(ctx context.Context, cfg Config, deps Deps, backupDir strin
 	if err != nil {
 		return ResetCoreOutcome{}, err
 	}
+	// The core control file must already exist. Opening an absent path would
+	// have store.Open create an empty database, which is a side effect on a
+	// mis-pointed core and the one situation the boot guard exists to refuse.
+	if !resetCoreExists(plan) {
+		return ResetCoreOutcome{}, fmt.Errorf(
+			"%w: %s; restore the database (moving the anchor with it) or run reset-core against the database that holds this deployment",
+			ErrResetCoreMissing, plan.layout.Core())
+	}
 	backupRoot, err := prepareResetBackupDir(plan, backupDir)
 	if err != nil {
 		return ResetCoreOutcome{}, err
@@ -351,6 +364,18 @@ func ResetCoreResult(ctx context.Context, cfg Config, deps Deps, backupDir strin
 	return outcome, nil
 }
 
+// resetCoreExists reports whether the configured core control file is present.
+// PlanResetCore already stat-ed it; the source order is core first, but the
+// helper does not rely on that ordering.
+func resetCoreExists(plan ResetCorePlan) bool {
+	for _, source := range plan.Sources {
+		if !source.Dir && source.Path == plan.layout.Core() {
+			return source.Exists
+		}
+	}
+	return false
+}
+
 // prepareResetBackupDir creates <backupDir>/<timestamp> (0700) and refuses a
 // directory that overlaps the live core files.
 func prepareResetBackupDir(plan ResetCorePlan, backupDir string) (string, error) {
@@ -397,6 +422,13 @@ func prepareResetBackupDir(plan ResetCorePlan, backupDir string) (string, error)
 // crawls the core directory, so a backup there cannot be mistaken for a
 // database.
 func checkBackupOverlap(backupAbs string, plan ResetCorePlan) error {
+	// The core data directory is where the live control file lives. A backup
+	// root equal to it would place the copies beside (and in a `rm -rf data`
+	// blast radius of) the live set the reset is protecting.
+	if coreDir := filepath.Dir(plan.layout.Core()); coreDir != "" && filepath.Clean(backupAbs) == filepath.Clean(coreDir) {
+		return fmt.Errorf("%w: %s is the core data directory; choose a directory outside it",
+			ErrResetBackupDir, backupAbs)
+	}
 	for _, source := range plan.Sources {
 		if filepath.Clean(backupAbs) == filepath.Clean(source.Path) {
 			return fmt.Errorf("%w: %s is a live storage %s; choose a directory outside it",
