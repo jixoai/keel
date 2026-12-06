@@ -10,6 +10,7 @@ import net from 'node:net';
 import path from 'node:path';
 
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const sleepFor = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Trim a value for step details: long bodies keep their head only. */
 export const brief = (value, max = 400) => {
@@ -338,13 +339,41 @@ export class Browser {
     this.run(['find', 'role', 'option', 'click', '--name', name]);
   }
 
-  async shot(dir, name, { full = true, testID = '' } = {}) {
+  /**
+   * Capture a screenshot.
+   *
+   * `full` is deliberately NOT Chromium's full-page capture: on a page taller
+   * than the viewport the web host re-measures text at a wrong width, so the
+   * PNG comes back with the card text squeezed to one character per line while
+   * the DOM still measures correctly. The lane instead resizes the viewport to
+   * the page height, captures, and restores — the same pixels, measured at the
+   * real width. `textProbe` re-asserts the text column after the capture so a
+   * regression in that host path fails the step instead of shipping a squeezed
+   * image.
+   */
+  async shot(dir, name, { full = true, testID = '', textProbe = null, minText = 200 } = {}) {
     fs.mkdirSync(dir, { recursive: true });
     const target = path.join(dir, `${name}.png`);
     if (testID) {
       this.run(['screenshot', `[data-testid="${testID}"]`, target]);
+      return target;
+    }
+    const width = this.viewport[0];
+    if (full) {
+      const height = Math.min(4000, Math.max(this.viewport[1], this.evalJson('Math.ceil(document.documentElement.scrollHeight)')));
+      this.run(['set', 'viewport', String(width), String(height)]);
+      await sleepFor(400);
+      this.run(['screenshot', target]);
+      this.run(['set', 'viewport', String(this.viewport[0]), String(this.viewport[1])], { timeout: 30_000 });
+      await sleepFor(400);
     } else {
-      this.run(full ? ['screenshot', '--full', target] : ['screenshot', target]);
+      this.run(['screenshot', target]);
+    }
+    if (textProbe) {
+      const measured = this.evalJson(textProbe);
+      if (measured < minText) {
+        throw new Error(`screenshot ${name}: text column collapsed to ${measured}px (< ${minText}px)`);
+      }
     }
     return target;
   }
