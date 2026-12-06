@@ -305,8 +305,8 @@ const portProof = {
 };
 
 const environmentRows = Object.entries({
-  commit: (main?.commit || local?.commit || 'unknown'),
-  buildHead: buildInfo.head ?? 'unknown',
+  productHead: buildInfo.head ?? main?.commit ?? 'unknown',
+  harnessCommit: buildInfo.harnessCommit ?? 'unknown',
   buildTags: Array.isArray(buildInfo.tags) ? (buildInfo.tags.length ? buildInfo.tags.join(' ') : '[] (no build tags)') : String(buildInfo.tags ?? 'unknown'),
   binarySize: buildInfo.binaryBytes ? `${(buildInfo.binaryBytes / 1024 / 1024).toFixed(1)} MB` : 'unknown',
   buildFlags: [buildInfo.trimpath ? '-trimpath' : '', buildInfo.ldflags ?? ''].filter(Boolean).join(' ') || 'unknown',
