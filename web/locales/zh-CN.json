@@ -181,6 +181,7 @@
   "settings.section.general": "通用",
   "settings.section.appearance": "外观",
   "settings.section.models": "模型接入",
+  "settings.section.storage": "存储",
   "settings.section.checkpoints": "检查点",
   "settings.section.capabilities": "能力",
   "settings.section.secrets": "密钥",

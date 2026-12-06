@@ -1,5 +1,3 @@
-//go:build sqlite
-
 // SQLite implementation of the identity/auth/bot/role/profile/grant/quota/
 // API-key surface (change keel-bot-identity-access; SQLite parity slice).
 //

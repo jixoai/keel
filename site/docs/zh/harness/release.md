@@ -4,9 +4,9 @@ title: 发布与升级
 
 # 发布与升级
 
-一次 keel 发布＝一个被打上 tag 的提交、每个平台三个二进制变体、每个平台一份
-PostgreSQL 运行时归档、一份网页客户端 zip、一份校验和文件，以及给运行中进程的一套
-交接口径。没有任何东西在笔记本上构建，所以公布出来的 SHA 才有意义。
+一次 keel 发布＝一个被打上 tag 的提交、每个平台一个二进制归档、一份网页客户端 zip、
+一份校验和文件，以及给运行中进程的一套交接口径。没有任何东西在笔记本上构建，所以公布出来的
+SHA 才有意义。
 
 ## 1. 一个版本常量，两个版本号
 
@@ -17,7 +17,7 @@ PostgreSQL 运行时归档、一份网页客户端 zip、一份校验和文件�
 | 产品版本 | `cmd/keel/main.go:30` | 发版号（`0.9.2`）；`keel version` 输出的就是它 |
 | HarnessAPI 版本 | `harnessapi.APIVersion` | `/v1` 契约；客户端只锁 major 并查 `/v1/capabilities` |
 
-常量上方的注释写明了这个区分（`cmd/keel/main.go:27`），`printVersion` 渲染 `keel <version>`
+常量上方的注释写明了这个区分（`cmd/keel/main.go:28`），`printVersion` 渲染 `keel <version>`
 以及构建信息（`cmd/keel/main.go:164`）。改产品版本是一次源码变更：像其他改动一样提交、评审、打 tag。
 
 ## 2. tag 是触发器，门禁先跑
@@ -38,49 +38,33 @@ go run ./cmd/keel version          # 输出：keel 0.9.2
 
 ## 3. 一个 tag 发布什么
 
-每个 tag 为每个平台发布三个归档，外加每个平台一份 PostgreSQL 运行时归档：
+每个 tag 只发布一个平台归档、一份网页客户端 zip 与一份校验和文件：
 
 | 产物 | 构建 | 内容 | PostgreSQL |
 |---|---|---|---|
-| `keel-<ver>-<os>-<arch>`（`.tar.gz`；Windows 为 `.zip`） | `-tags keel_thin` | `keel` + `README.md`；内嵌 `web.tar.gz` | 首次 `start`/`install` 下载，SHA-256 校验 |
-| `keel-full-<ver>-<os>-<arch>`（`.tar.gz`；Windows 为 `.zip`） | `-tags keel_pg_embedded` | `keel-full` + `README.md`；网页客户端与 PostgreSQL 运行时内嵌 | 内嵌，可完全离线 |
-| `keel-lite-<ver>-<os>-<arch>`（`.tar.gz`；Windows 为 `.zip`） | `-tags 'sqlite keel_board_sqlite keel_lite'` | `keel-lite` + `README.md`；SQLite 核心、board 适配器与网页客户端 | 无（从不内嵌、从不下载） |
-| `keel-pg-<pg-version>-<os>-<arch>.txz` | — | 精简版默认使用的 PostgreSQL 18 运行时 | 运行时资产 |
-| `keel-web-<ver>.zip` | — | 打包的网页客户端（可选，供 `serve -web-dir`） | — |
+| `keel-<ver>-<os>-<arch>`（`.tar.gz`；Windows 为 `.zip`） | `go build ./cmd/keel`（无 tag） | `keel` + `README.md`；网页客户端、平台原生客户端（有则）、SQLite 与 board SQLite 内嵌 | 无：只能外部 mount |
+| `keel-web-<ver>.zip` | — | 打包的网页客户端（可选，供 `serve --web-dir`） | — |
 | `SHA256SUMS.txt` | — | 排序后每个产物一行 | — |
 
-`cmd/keel/runtime_variant.go` 定义三个变体；发布构建只差 build tag。默认产物刻意做成
-**精简版**：二进制带压缩网页客户端与 README，不带 PostgreSQL 运行时。首次 `start`、`install`
-或本地库启动时，它从同一 Release 取 `SHA256SUMS.txt` 与
-`keel-pg-<pg-version>-<os>-<arch>.txz`，校验 SHA-256，把归档流式写入临时文件（绝不进内存），
-解到 `$KEEL_HOME/runtime/<version>/pg` 并写 `.pg-ready` 标记；之后的启动只读标记。
-`keel-full` 改为解内嵌副本，不需要网络。网页负载是一个约 18.6 MB 的 `web.tar.gz`（原始树
-约 28 MB），所有变体都在启动时解到 `$KEEL_HOME/runtime/<version>/web`。
+没有存储 build tag：SQLite 与 board SQLite 适配器无条件编入每个构建，所以发布构建就是
+普通的 `go build ./cmd/keel`。没有 `keel-full`、`keel-lite` 或 `keel-pg-*` 资产，也没有
+首次运行时下载。每个归档只含 `keel` 与
+`README.md`。网页负载是一个约 15.8 MB 的 `web.tar.gz`，启动时解到
+`$KEEL_HOME/runtime/<version>/web`。
 
-macOS arm64 + PostgreSQL 18.7.0 实测（方法记录在 `docs/RELEASE.md`）：
+单一二进制比旧精简版大，因为它链接了 SQLite；已退役的 `keel-lite` 归档
+（macOS arm64 51.4 MB）是最接近的历史参照。`keel-*` 归档超过 60 MB 时发布失败
+（`.github/workflows/release.yml`）。
 
-| 产物 | 二进制 | 归档 |
-|---|---:|---:|
-| `keel`（默认精简） | 57,817,490 B（55.1 MiB） | 33,266,778 B（31.7 MiB） |
-| `keel-full`（自包含） | 129,578,658 B（123.6 MiB） | 105,047,097 B（100.2 MiB） |
-| `keel-lite`（SQLite） | 62,642,514 B（59.7 MiB） | 35,287,144 B（33.6 MiB） |
-| `keel-pg-18.7.0-darwin-arm64.txz` | — | 71,220,732 B（67.9 MiB） |
-
-下载页与发布说明把这些四舍五入为 58 MB / 33.2 MB、130 MB / 105 MB、63 MB / 35.2 MB
-和 67.9 MB。精简版首次启动按发布标签约 **101 MB**（33.2 MB 归档 + 67.9 MB 运行时），
-接近旧的自包含下载。已有运行时树或使用 `keel-full` 的用户不会下载它。归档超过体积门禁
-时发布直接失败：默认 `keel` 与 `keel-lite` 60 MB，`keel-full` 140 MB，`keel-pg-*`
-100 MB（`.github/workflows/release.yml`）。
-
-**v0.8.1 是第一个带变体矩阵的版本。** v0.7.1 是历史版本：它早于拆分，每个平台归档包含
-自包含的 `keel`（角色等同今天的 `keel-full`）与 `keel-lite`，没有 `keel-full` 或
-`keel-pg-*` 资产。
+**v0.9.2 及更早是多变体发布。** 它们的 `keel-full`、`keel-lite`、`keel-pg-*` 资产仍
+留在旧 Release 页，但不再构建或更新。任何这类安装都必须从单一 `keel` 归档重装；更新器
+拒绝原地转换。
 
 macOS 的 `keel install` 用同一个二进制生成 ad-hoc 签名的 `.app`。**下载的二进制没有代码
 签名**；macOS 先清一次隔离标记：`xattr -dr com.apple.quarantine ./keel`。
 
-尺寸只在 macOS arm64 实测；其他平台为交叉构建，**Windows 对 thin/full 拆分的实机验收仍待
-完成**。v0.6.2 的 Windows 验收覆盖旧的自包含布局，不能用来认证这些新产物。不要仅凭交叉
+尺寸只在 macOS arm64 实测；其他平台为交叉构建，**Windows 实机验收仍待
+完成**。v0.6.2 的 Windows 验收覆盖旧的自包含布局，不能用来认证这个新产物。不要仅凭交叉
 编译绿灯宣称 Windows 已验证。
 
 TUI 不是打包产物：`nsh package` 没有 `tui` target，所以 `keel tui` 只能跑在开发宿主
@@ -92,11 +76,10 @@ TUI 不是打包产物：`nsh package` 没有 `tui` target，所以 `keel tui` �
 2. **网页客户端**——安装固定版本的 NSH 并打包站点（`scripts/package-web.sh`）；NSH 固定到
    release，不用滚动 nightly——nightly 漂移已经弄坏过这个构建一次。打包结果发布为
    `keel-web-<ver>.zip`，并重新打包成单个 `web.tar.gz` 供内嵌。
-3. **三个变体**——对每个 `GOOS/GOARCH`，用 `-tags keel_thin` 构建默认精简版，用
-   `-tags 'sqlite keel_board_sqlite keel_lite'` 构建 lite，并发布 PostgreSQL 运行时
-   `keel-pg-<pg-version>-<os>-<arch>.txz`；再用 `-tags keel_pg_embedded` 构建
-   `keel-full`。全部使用 `CGO_ENABLED=0`、`-trimpath`、`-buildvcs=false`、`-s -w`；
-   每个变体单独一个归档，只含自己的二进制与 `README.md`。
+3. **发布二进制**——对每个 `GOOS/GOARCH` 构建无 tag 的单一 `keel`，每个平台只发布一个
+   归档。没有 PostgreSQL 运行时 job，也没有变体矩阵。全部使用
+   `CGO_ENABLED=0`、`-trimpath`、`-buildvcs=false`、`-s -w`；每个归档只含 `keel` 与
+   `README.md`。
 4. **体积门禁**——打印每个产物大小，并按 §3 的每类上限失败
    （`.github/workflows/release.yml`）。
 5. **校验和**——对 `dist` 内全部产物 `sha256sum`，按排序输出（`SHA256SUMS.txt`）。
@@ -120,9 +103,10 @@ TUI 不是打包产物：`nsh package` 没有 `tui` target，所以 `keel tui` �
 # 1. 版本常量（一个文件一行）
 sed -n '30p' cmd/keel/main.go
 
-# 2. 站点里引用当前版本号的地方（今天是 v0.9.2）
-rg -n 'v0\.8\.0' site/docs/index.md site/docs/zh/index.md site/docs/downloads.md \
-  site/docs/zh/downloads.md site/docs/harness/release.md site/docs/zh/harness/release.md
+# 2. 站点里引用当前版本号或资产名的地方
+rg -n 'VER=|keel-full|keel-lite|keel-pg-' site/docs/index.md site/docs/zh/index.md \
+  site/docs/downloads.md site/docs/zh/downloads.md site/docs/harness/release.md \
+  site/docs/zh/harness/release.md
 
 # 3. 提交 bump，再打下一个版本的 tag 并推送
 git tag vX.Y.Z && git push origin vX.Y.Z
@@ -141,8 +125,9 @@ cd site && pnpm build
   复制，不要重敲。
 - **六个语言面一起动**：`site/docs/` 与 `site/docs/zh/` 下的 `index.md`、`downloads.md`、
   `harness/release.md`。parity 门不会发现陈旧的版本号——grep 才是检查。
-- **写清三变体布局。** 切版必须让默认精简版、`keel-full`、`keel-lite`、`keel-pg-*`、
-  `keel-web-<ver>.zip` 与 `SHA256SUMS.txt` 保持同步；只写一个归档的页面就是陈旧页面。
+- **写清单资产布局。** 切版必须让 `keel-<ver>-<os>-<arch>`、`keel-web-<ver>.zip` 与
+  `SHA256SUMS.txt` 保持同步；还写着已退役 `keel-full`/`keel-lite`/`keel-pg-*` 的页面就是
+  陈旧页面。
 - **不要为了让页面匹配而重建已发布的版本。** 如果 SHA 变了，那是一个新的补丁版本。
 
 ## 6. 镜像
@@ -150,7 +135,7 @@ cd site && pnpm build
 GitHub 是源站；慢网络下同一路径后缀由镜像提供：
 
 ```bash
-VER=0.9.2
+VER=<version>
 BASE=https://github.com/jixoai/keel/releases/download/v$VER
 MIRROR=https://gh.fde2e.tweb.xin/jixoai/keel/releases/download/v$VER
 
@@ -159,12 +144,12 @@ curl -fsSL "$BASE/SHA256SUMS.txt" -o sums.origin
 curl -fsSL "$MIRROR/SHA256SUMS.txt" -o sums.mirror
 cmp sums.origin sums.mirror
 
-# 2. 产物必须对得上这份校验和文件（v0.9.2 精简归档）
+# 2. 产物必须对得上这份校验和文件
 curl -fsSL "$MIRROR/keel-$VER-linux-amd64.tar.gz" -o "keel-$VER-linux-amd64.tar.gz"
 shasum -a 256 -c sums.mirror --ignore-missing
 ```
 
-二进制还会读取镜像设置，用于精简版运行时下载与 `keel update`。优先级从高到低：
+二进制还会读取镜像设置，用于 `keel update`。优先级从高到低：
 
 1. `keel update --mirror`
 2. `$KEEL_HOME/update.json`（由 **设置 → 关于 → 更新** 写入，0600）
@@ -175,15 +160,14 @@ shasum -a 256 -c sums.mirror --ignore-missing
 值可以是前缀或含 `{url}` 的模板；模板里的目标会做 URL 转义：
 
 ```bash
-KEEL_DOWNLOAD_MIRROR=https://ghproxy.example/ ./keel start
-KEEL_DOWNLOAD_MIRROR='https://mirror.example/fetch?url={url}' ./keel start
+KEEL_DOWNLOAD_MIRROR=https://ghproxy.example/ ./keel update
+KEEL_DOWNLOAD_MIRROR='https://mirror.example/fetch?url={url}' ./keel update
 ./keel update --mirror https://ghproxy.example/
 ```
 
 只有 GitHub host 会被改写；本地/自建 URL 原样通过。明文 HTTP 只允许回环地址
-（`localhost`、`127.0.0.1`、`::1`）；其他运行时或更新 URL 必须是 HTTPS。校验和文件与
-运行时归档都走配置的镜像，所以镜像是受信传输：请用你控制的镜像。`keel-full` 完全不需要
-下载运行时。
+（`localhost`、`127.0.0.1`、`::1`）；其他更新 URL 必须是 HTTPS。校验和文件与
+归档都走配置的镜像，所以镜像是受信传输：请用你控制的镜像。
 
 “关于”卡片调用 `/v1/settings/update/*`（`update.read` / `update.manage` 权限门），显示
 当前/最新版本、Release notes、下载进度与 staged/installing/restart-required/error 状态，
@@ -201,17 +185,16 @@ KEEL_DOWNLOAD_MIRROR='https://mirror.example/fetch?url={url}' ./keel start
 
 ## 7. 升级运行中的部署
 
-`keel update` 跟随当前运行变体：`keel` 从最新 Release 的 `keel-<ver>-<os>-<arch>` 更新，
-`keel-full` 从 `keel-full-<ver>-<os>-<arch>`，`keel-lite` 从
-`keel-lite-<ver>-<os>-<arch>`（`cmd/keel/runtime_variant.go`）。它不会把自包含或
-SQLite 安装悄悄换成精简默认版。
+`keel update` 只选择单一 `keel` 资产（`cmd/keel/update.go`）。它不会转换已退役的
+`keel-full`/`keel-lite` 安装；那些安装会收到明确错误，要求从 `keel` 归档重装。
 
-**过渡注意：** v0.7.1 二进制没有变体标记，其更新器仍按旧的
-`keel-<ver>-<os>-<arch>` 名字取资产——自 v0.8.1 起这是精简默认版。需要保持自包含的安装请
-显式下载 `keel-full`；带变体标记的二进制后续更新会保持自己的变体。
+**过渡注意：** 早于 mount 模型的二进制（v0.9.2 及更早）可能仍按旧变体资产名更新。先从
+单一 `keel` 归档重装一次；之后更新跟随 `keel-<ver>-<os>-<arch>`，保持单一二进制。
 
-服务器部署的升级原语是**换班**，不是热拔插：先把旧进程排水，再启动新二进制。新旧写者绝不能
-并存，因为旧写路径不经过 fencing 检查（`docs/HANDOFF.md:24`）。
+使用**外部 PostgreSQL mount** 的服务器部署，升级原语是**换班**，不是热拔插：先把旧进程
+排水，再启动新二进制。新旧写者绝不能并存，因为旧写路径不经过 fencing 检查
+（`docs/HANDOFF.md:24`）。默认 **SQLite mount** 没有跨进程租约：停掉旧进程，替换二进制后
+再启动；绝不要让两个写者指向同一组 SQLite 文件。
 
 ```bash
 # 1. 用同一个 DSN 启动新 runtime（KEEL_RUNTIME_ID 必填）
@@ -254,19 +237,16 @@ daemon 释放监听器，successor 在有界窗口内重试对同一地址 `net.
 
 ## 9. 校验一次下载
 
-v0.9.2 的校验：
-
 ```bash
-VER=0.9.2
+VER=<version>
 curl -LO "https://github.com/jixoai/keel/releases/download/v$VER/SHA256SUMS.txt"
 curl -LO "https://github.com/jixoai/keel/releases/download/v$VER/keel-$VER-linux-amd64.tar.gz"
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing
 tar -xzf "keel-$VER-linux-amd64.tar.gz" && ./keel version
 ```
 
-用同一份 `SHA256SUMS.txt` 校验你下载的变体（`keel`、`keel-full` 或 `keel-lite`）；精简
-默认版还会在首次启动时校验 `keel-pg-<pg-version>-<os>-<arch>.txz`。每个归档只带一个
+只需要校验 `keel` 资产；没有单独的数据库运行时归档。每个归档只带一个
 二进制，它必须打印 tag 所指的版本——这就是版本门的不变式，在用户机器上再验一次。
 
-历史说明：v0.7.1 归档是合并布局，同一归档同时带自包含 `keel` 与 `keel-lite`，所以
-`./keel-lite version` 可以从那个归档里运行。
+历史说明：v0.9.2 及更早使用多变体布局（`keel`、`keel-full`、`keel-lite`、
+`keel-pg-*`）；那些资产仍留在旧 Release 页，但不属于当前发布线。

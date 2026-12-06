@@ -8,27 +8,33 @@ made. This page lists the gates, what each one proves, and the commands that rep
 ```bash
 gofmt -l .                 # must print nothing
 go vet ./...
-KEEL_TEST_DSN="$KEEL_TEST_DSN" go test -race ./...
 go build ./...
+KEEL_TEST_DSN="$KEEL_TEST_DSN" go test -race ./...
+go test -race ./internal/store/... ./internal/kernel
+go test -tags pgtest ./internal/store
 ```
 
 These are exactly what CI runs (`.github/workflows/ci.yml`: gofmt zero-output, vet, race tests with a
 `postgres:18` service, build; plus `docker build -t keel:ci .` and a scheduled chaos job). Local
-equivalents are in `docs/RUNBOOK.md:451`. Integration tests (blob/HTTP) skip themselves when
+equivalents are in `docs/RUNBOOK.md`. Integration tests (blob/HTTP) skip themselves when
 `KEEL_TEST_DSN` is unset — but note the corollary: a green run *without* the DSN proves much less.
 
 Docker is **not** required for this suite: point `KEEL_TEST_DSN` at any local PostgreSQL 18. The
 `postgres:18` service and `docker build` above are CI's own plumbing; the only local path that
 requires Docker/Linux is the 2GB cgroup battery (`scripts/acceptance-perf.sh`), which is why the E0
-container battery is recorded as platform-limited.
+container battery is recorded as platform-limited. SQLite tests need no database service at all —
+SQLite is compiled into every build and runs in the default suite. The only tag is `pgtest`, which
+moves the PostgreSQL readiness schema probe (it needs `CREATE SCHEMA`/`ALTER TABLE` rights) out of
+the default run; it never skips SQLite.
 
-Tests need an explicit DSN, so start the local cluster and reuse it:
+The PostgreSQL-backed tests need an explicit external server; Keel no longer starts one. Any
+instance or container works:
 
 ```bash
-go build -o keel ./cmd/keel
-./keel db start
-eval "$(./keel db env)"
-KEEL_TEST_DSN="$KEEL_DSN" go test ./...
+docker run -d --name keel-test-pg -e POSTGRES_PASSWORD=runtime -e POSTGRES_DB=runtime \
+  -p 13741:5432 postgres:18
+export KEEL_TEST_DSN='postgres://postgres:runtime@127.0.0.1:13741/runtime?sslmode=disable'
+go test ./...
 ```
 
 ## 2. One command for the whole battery
@@ -63,7 +69,7 @@ Two disciplines make the evidence trustworthy:
 - **Every gate owns a dedicated database.** Tools that TRUNCATE/DROP refuse to run against a shared
   library: `cmd/e2e -reset` requires a dedicated database, `r1diff` requires the name to contain
   `r1diff`, and the load generators require `e2e/test/smoke/perf/accept` in the name
-  (`docs/RUNBOOK.md:248`). One old-schema migration against a shared database is enough to delete
+  (`docs/RUNBOOK.md:951`). One old-schema migration against a shared database is enough to delete
   rows another thread is using — that accident is recorded in the runbook.
 
 ## 3. Running the individual gates

@@ -57,9 +57,8 @@ func (s *Store) ListTenants(ctx context.Context) ([]TenantRecord, error) {
 // never opens an uninitialized tenant (opening one would create its file and
 // flip the catalog's initialized mark as a side effect of a read).
 //
-// PostgreSQL and the default build without -tags sqlite fail closed with
-// ErrUnsupported; the PostgreSQL store's global SQL already spans all tenants
-// in one database.
+// A PostgreSQL store fails closed with ErrUnsupported; its global SQL already
+// spans all tenants in one database.
 func (s *Store) ListInitializedTenantIDs(ctx context.Context) ([]uuid.UUID, error) {
 	if s == nil || s.sqlite == nil {
 		return nil, fmt.Errorf("%w: initialized tenant ids require the SQLite backend", ErrUnsupported)

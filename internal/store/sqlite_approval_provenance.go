@@ -1,5 +1,3 @@
-//go:build sqlite
-
 // Approval provenance on SQLite (tenant schema v6).
 //
 // Every row lives in the owning tenant's file and every statement carries

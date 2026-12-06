@@ -55,7 +55,8 @@ export type IconName =
   | "download"
   | "lock"
   | "inbox"
-  | "user-plus";
+  | "user-plus"
+  | "database";
 
 const paths: Record<Exclude<IconName, "stop" | "dots">, string[]> = {
   plus: ["M5 12h14", "M12 5v14"],
@@ -153,6 +154,12 @@ const paths: Record<Exclude<IconName, "stop" | "dots">, string[]> = {
     "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
     "M19 8v6",
     "M22 11h-6",
+  ],
+  // lucide's `database` (设置页的存储分区): the stacked cylinder.
+  database: [
+    "M12 3c4.4 0 8 1.1 8 2.5S16.4 8 12 8 4 6.9 4 5.5 7.6 3 12 3z",
+    "M4 5.5v6c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5v-6",
+    "M4 11.5v6c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5v-6",
   ],
 };
 

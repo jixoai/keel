@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package store
 
 import (
@@ -258,6 +256,11 @@ func TestSQLiteTenantSecretsEncryptedAtRest(t *testing.T) {
 		return st
 	}
 	st := open()
+	// The whole test uses one handle; register its close so a failed assertion
+	// cannot skip it. On Windows SQLite keeps control.db locked until every
+	// connection closes, turning a leaked handle into a t.TempDir cleanup
+	// failure that masks the real result.
+	t.Cleanup(st.Close)
 	tenant := uuid.New()
 	if created, err := st.CreateTenantReport(ctx, tenant, "secrets"); err != nil || !created {
 		t.Fatalf("create tenant: %v", err)

@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package main
 
 // The runtime is still PostgreSQL-only. These tests pin that a SQLite DSN is a

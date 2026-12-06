@@ -7,10 +7,11 @@
 // own server writes a throw-away project layer and an empty global layer, then
 // spawns `keel serve --project DIR --config DIR/global.toml`.
 //
-// The generated keel.toml never contains a DSN or a secret: storage.dsn_env
-// names the environment variable the child process must carry. `assembly` is
-// the tenant assembly document (the old --config-file role); `mcp` is the old
-// --mcp document.
+// The generated keel.toml never contains a DSN or a secret: a postgres mount's
+// dsn_env names the environment variable the child process must carry. Pass
+// sqlitePath (and optional sqliteTenants) instead of dsnEnv for a local SQLite
+// mount. `assembly` is the tenant assembly document (the old --config-file
+// role); `mcp` is the old --mcp document.
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -28,7 +29,8 @@ function tomlString(value, label) {
  * Write DIR/keel.toml + DIR/global.toml and return DIR.
  *
  * @param {string} dir
- * @param {{addr: string, auth?: string, tenant?: string, dsnEnv: string,
+ * @param {{addr: string, auth?: string, tenant?: string, dsnEnv?: string,
+ *          sqlitePath?: string, sqliteTenants?: string,
  *          assembly?: string, mcp?: string, disableRls?: boolean,
  *          insecure?: boolean}} options
  */
@@ -37,7 +39,9 @@ export function writeServeProject(dir, options) {
     addr,
     auth = 'required',
     tenant = '',
-    dsnEnv,
+    dsnEnv = '',
+    sqlitePath = '',
+    sqliteTenants = '',
     assembly = '',
     mcp = '',
     disableRls = false,
@@ -47,7 +51,16 @@ export function writeServeProject(dir, options) {
   if (!['required', 'local-only', 'off'].includes(auth)) {
     throw new Error(`writeServeProject: auth must be required|local-only|off (got ${auth})`);
   }
-  if (!dsnEnv || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(dsnEnv)) {
+  if (dsnEnv && sqlitePath) {
+    throw new Error('writeServeProject: dsnEnv and sqlitePath are mutually exclusive');
+  }
+  if (!dsnEnv && !sqlitePath) {
+    throw new Error('writeServeProject: one of dsnEnv or sqlitePath is required');
+  }
+  if (sqliteTenants && !sqlitePath) {
+    throw new Error('writeServeProject: sqliteTenants requires sqlitePath');
+  }
+  if (dsnEnv && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(dsnEnv)) {
     throw new Error(`writeServeProject: dsnEnv is not an environment variable name: ${dsnEnv}`);
   }
   if (auth === 'off' && !insecure) {
@@ -57,8 +70,14 @@ export function writeServeProject(dir, options) {
   const lines = ['version = 1', '', '[server]', `addr = ${tomlString(addr, 'addr')}`, `auth = ${tomlString(auth, 'auth')}`];
   if (tenant) lines.push(`tenant = ${tomlString(tenant, 'tenant')}`);
   if (insecure) lines.push('insecure = true');
-  lines.push('', '[storage]', 'backend = "postgres"', `dsn_env = ${tomlString(dsnEnv, 'dsnEnv')}`);
-  if (disableRls) lines.push('disable_rls = true');
+  lines.push('', '[storage]', 'core_mount = "local"', '', '[[storage.mounts]]', 'name = "local"');
+  if (sqlitePath) {
+    lines.push('engine = "sqlite"', `path = ${tomlString(path.resolve(sqlitePath), 'sqlitePath')}`);
+    if (sqliteTenants) lines.push(`tenants = ${tomlString(path.resolve(sqliteTenants), 'sqliteTenants')}`);
+  } else {
+    lines.push('engine = "postgres"', `dsn_env = ${tomlString(dsnEnv, 'dsnEnv')}`);
+    if (disableRls) lines.push('disable_rls = true');
+  }
   if (assembly) {
     lines.push('', '[assembly]', `file = ${tomlString(path.resolve(assembly), 'assembly')}`);
   }

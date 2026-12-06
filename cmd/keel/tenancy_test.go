@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -40,19 +41,39 @@ func TestAdminUsageAndQuotaCommands(t *testing.T) {
 		t.Skip("KEEL_TEST_DSN not set")
 	}
 	t.Setenv("KEEL_DSN", dsn)
+	// keel admin no longer reads KEEL_DSN: it resolves storage from the layered
+	// project document. A one-mount project whose dsn_env is KEEL_DSN keeps the
+	// test's intent (a PostgreSQL cluster from the environment) while exercising
+	// the supported path.
+	projectDir := t.TempDir()
+	document := `version = 1
+
+[storage]
+core_mount = "test"
+
+[[storage.mounts]]
+name = "test"
+engine = "postgres"
+dsn_env = "KEEL_DSN"
+`
+	if err := os.WriteFile(filepath.Join(projectDir, "keel.toml"), []byte(document), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// Flags follow the subcommand: "keel admin <group> <verb> [flags]". Putting
+	// --project before the group makes runAdminCmd read it as the command name.
 	var stdout, stderr strings.Builder
-	if code := runAdminCmd([]string{"tenant", "create", "--name", "cli-usage"}, &stdout, &stderr); code != 0 {
+	if code := runAdminCmd([]string{"tenant", "create", "--project", projectDir, "--name", "cli-usage"}, &stdout, &stderr); code != 0 {
 		t.Fatalf("create: %d %s", code, stderr.String())
 	}
 	tenantID := strings.TrimSpace(strings.SplitN(stdout.String(), "\n", 2)[0][len("tenant:  "):])
 
 	stdout.Reset()
 	stderr.Reset()
-	if code := runAdminCmd([]string{"quota", "set", "--tenant", tenantID, "--streams", "7", "--storage-bytes", "1024"}, &stdout, &stderr); code != 0 {
+	if code := runAdminCmd([]string{"quota", "set", "--project", projectDir, "--tenant", tenantID, "--streams", "7", "--storage-bytes", "1024"}, &stdout, &stderr); code != 0 {
 		t.Fatalf("quota set: %d %s", code, stderr.String())
 	}
 	stdout.Reset()
-	if code := runAdminCmd([]string{"quota", "show", "--tenant", tenantID}, &stdout, &stderr); code != 0 {
+	if code := runAdminCmd([]string{"quota", "show", "--project", projectDir, "--tenant", tenantID}, &stdout, &stderr); code != 0 {
 		t.Fatalf("quota show: %d %s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "streams:    7") {
@@ -60,7 +81,7 @@ func TestAdminUsageAndQuotaCommands(t *testing.T) {
 	}
 
 	stdout.Reset()
-	if code := runAdminCmd([]string{"usage", "show", "--tenant", tenantID}, &stdout, &stderr); code != 0 {
+	if code := runAdminCmd([]string{"usage", "show", "--project", projectDir, "--tenant", tenantID}, &stdout, &stderr); code != 0 {
 		t.Fatalf("usage show: %d %s", code, stderr.String())
 	}
 	usageOut := stdout.String()

@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package harnessapi
 
 // The inline Bot identity create on the HTTP surface: one request writes the

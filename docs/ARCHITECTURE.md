@@ -25,33 +25,24 @@
                     │  └─────────┘ └─────────┘ └────────┘  │
                     └───────┬───────────────┬──────────────┘
                             │               │
-                   PostgreSQL (single DB)    local NVMe CAS
+                   SQLite/PG mount         local NVMe CAS
                    events/checkpoints/blobs  originals/large blobs
 ```
 
 **为什么不是每用户一个进程/容器**：2GB / 200 租户 = 每租户 10MB，Go runtime 自身就要
 10–20MB，进程模型从算术上就不可能。逻辑隔离（`tenant_id` + RLS + 配额）是唯一可行解。
 
-**2026-11-29 Owner 更新（SQLite lite profile）**：SQLite 采用多文件布局，
-**control DB（tenants/auth/catalog）+ 每 tenant/cell 一个 DB**，不是全局单文件；
-同租户的 session/event/checkpoint/task/run 行在同一文件内，事务不跨文件。只有 control DB
-在启动时打开，tenant 文件按需打开并经 LRU 回收；就绪探测只看 control DB/版本。
-该 profile 仍是 build-tagged lite 子系统（`-tags sqlite`），store 层已提供
-tenant-local run/queue/lease；kernel 有 `kernel.NewSQLite`（core session log + fenced
-lease），placement 有 `placement.NewSQLiteStore`（groups/session_placement、队列
-admission/promotion/ETA，走 `Store.TenantTransaction` 的每文件 `BEGIN IMMEDIATE`），
-placement wiring 对 SQLite 后端选择该实现而不再按能力门拒绝。`cmd/runtime`/`keel
-serve` 仍因其 PG-only 组件（notify、board mount、会话列表/检索/导出的 PostgreSQL
-SQL）在启动时显式拒绝 SQLite。kernel 的 `NewPG`、placement 的 `PGStore`、
-superagent 域存储（`internal/superagentstore`）与 harnessapi 的会话列表/检索/导出
-（`NewPGSessionLister`/`NewPGSessionQuery`）都已改吃 `storage.DB`
-（`Store.ControlDB()`）契约句柄；kernel `NewPG` 与 superagent 要求
-`CrossProcessLeases`，SQLite 句柄在跑任何 SQL 前以 `ErrUnsupported` 失败关闭。
-会话列表/检索/导出的 PostgreSQL SQL 仍仅限 PostgreSQL：会话读取在 SQLite 上保持未配置
-（fail-closed），本切片不提供 SQLite 会话读取。PostgreSQL 仍是完整
-部署的默认后端；
-旧「不做每租户 SQLite」的 2026-11-05 判断针对的是无上限的全局 page cache/备份模型，
-已被本多文件 + LRU + 每租户 2 连接的约束取代。详见 `docs/SQLITE.md`。
+**2026-12-06 存储模型（keel-storage-mounts）**：存储不再是“全局选一个后端”，而是
+**引擎（Engine）→ 挂载（Mount）→ 绑定（Binding）**。v1 引擎有 `sqlite`（默认，内嵌）与
+`postgres`（外部 DSN）；一个部署只有一个 core mount（`storage.core_mount`），board、
+superagent 是命名空间，默认跟随 core，可改绑其他 mount。SQLite 采用多文件布局
+（control DB + 每 tenant/cell 一个 DB + `board`/`superagent` 命名空间文件），同租户的
+session/event/checkpoint/task/run 行在同一文件内，事务不跨文件；只有 control DB 在启动时
+打开，tenant 文件按需打开并经 LRU 回收。绑定存在 core store 的 `storage_bindings` 表，
+改绑只改变下次启动打开的命名空间，不复制/移动数据。PostgreSQL 是可选的外部 mount，
+不是默认、不内嵌、不下载。`cmd/runtime`/Docker 仍是 PostgreSQL-only 容器运行时，不使用
+mount 模型。命名空间布局、身份防误指与旧数据接管见 `docs/STORAGE-MOUNTS.md`，SQLite
+能力矩阵与多文件约束见 `docs/SQLITE.md`。
 
 ## 3. 无状态执行模型（从 TS spike 继承的已验证语义）
 
@@ -92,9 +83,25 @@ TS spike（pi-durable）已用 7 个 E2E 场景证明以下语义可行（报告
 - 原始事件永不删除、不覆盖，仍可按 seq 读回；`owedTurn`、generation 去重、未读输入等
   事实判定始终基于全量日志，checkpoint 只影响送模的上下文投影。
 
-## 4. 存储：PostgreSQL 单库 + 分块大对象
+## 4. 存储：engine → mount → binding + 分块大对象
 
-已验证（PG 18，2GB 容器，本机 NVMe）：
+存储由三部分组成：**引擎**（SQLite 内嵌默认 / PostgreSQL 外部）、**mount**（命名实例，
+持有 SQLite 路径或 PostgreSQL DSN 环境变量 + schema）、**binding**（core 固定为
+`storage.core_mount`，board/superagent 默认跟随 core，可改绑）。命名空间布局：
+
+| 命名空间 | SQLite mount（`path=/data/keel.db`） | PostgreSQL mount（`schema=keel`） |
+|---|---|---|
+| core | `/data/keel.db` | `keel` |
+| board | `/data/keel.board.db` | `keel_board` |
+| superagent | `/data/keel.superagent.db` | `keel_superagent` |
+| tenants | `/data/keel.db.tenants/` | 同 core 库 |
+
+每个命名空间有自己的 migration ledger；一个部署只有一个 core mount，租户目录/租户文件只
+属于它。不做租户跨 mount 分片，也不存在跨 mount 事务/外键。改绑不搬数据；`namespaces.*`
+只用于接管旧文件/旧 schema。详见 `docs/STORAGE-MOUNTS.md`。
+
+分块大对象方案在 PostgreSQL 18 上实测验证（2GB 容器，本机 NVMe），SQLite 使用同一套
+`blobs`/`blob_chunks` 分块语义（WAL、单写者，详见 `docs/SQLITE.md`）：
 
 | 方案 | 结果 | 结论 |
 |---|---|---|
@@ -130,9 +137,9 @@ CREATE TABLE blob_chunks (
 
 - 6 个 chunk 一个 `ReadAt` 窗口（384KB）→ base64 流式输出；**绝不**整图 `make([]byte, size)`。
 - `ref_count` 由事件引用维护；`expires_at` 供未引用 blob 的 TTL 回收。
-- 原图（>1MB 或非会话必需）写本地 CAS（sha256 两级目录），PG 只存元数据。
+- 原图（>1MB 或非会话必需）写本地 CAS（sha256 两级目录），数据库只存元数据。
 
-**PG 2GB 调参**（实测稳定）：`shared_buffers=384MB`、`max_connections=60`、
+**外部 PostgreSQL mount 2GB 调参**（实测稳定）：`shared_buffers=384MB`、`max_connections=60`、
 `work_mem=4MB`、`maintenance_work_mem=64MB`、`wal_buffers=16MB`、`max_wal_size=1GB`、
 应用侧 `pgxpool` 24–32 连接。
 
@@ -157,13 +164,13 @@ CREATE TABLE blob_chunks (
 4. **有界 worker**：每类任务固定 `GOMAXPROCS×N` worker；队列满 → 429/503 + `Retry-After`，
    不无限堆 goroutine。
 5. **慢客户端**：写超时（如 15s 无进展）+ 进度超时（如 30s 内 <1KB）→ cancel；
-   已发送 offset 落 PG，支持 Range 续传。
+   已发送 offset 落数据库，支持 Range 续传。
 6. **重试预算**：客户端 429 退避 + 抖动；服务端不自动重放大文件。
 7. `GOMEMLIMIT=1.6GiB`、`GOGC=50–100`；RSS 曲线进验收报告。
 
 ## 6. 文件协议：先传图，后对话
 
-- `POST /v1/files`（multipart 或 raw body）→ 返回 `file_id` + `url`；PG 元数据先落，chunks
+- `POST /v1/files`（multipart 或 raw body）→ 返回 `file_id` + `url`；数据库元数据先落，chunks
   流式写入。
 - 对话消息引用 `file_id`/`url`，**不重复上传**图片字节。
 - provider 适配层：支持 OpenAI `image_url` 的 base64/data URL 与 URL 两种形态；
@@ -175,7 +182,7 @@ CREATE TABLE blob_chunks (
 | 模块 | 搬什么 | 怎么改 |
 |---|---|---|
 | `provider` | OpenAI/Anthropic/OpenRouter/Ollama 协议、流式事件 | 去掉全局配置/环境变量耦合；注入 `http.Client`；预算接入反压 |
-| `runtime` | 两层循环、工具轮、停止原因 | 状态外置到 PG；每轮可重入；取消用 context |
+| `runtime` | 两层循环、工具轮、停止原因 | 状态外置到存储；每轮可重入；取消用 context |
 | `agenttool` | 并行/流式执行、结果裁剪 | 副作用幂等键；超时与重试预算 |
 | `compaction` | 上下文压缩 | 压缩事件追加（不覆盖）；token 预算 |
 | `agentcore` | text/thinking/toolCall/toolResult/image | 增加 `FileRef` 类型 |
@@ -218,7 +225,7 @@ TeamBot 不拥有 Session，也不是权限主体。数据表为 `accounts` / `r
 
 调查结论：
 - **专用文件格式/引擎不值得引入**（Haystack/SeaweedFS/LMDB/bbolt/Badger 的 RSS≈数据量或
-  每读 4MB 缓冲，1GbE 下无收益）；本地 CAS + 页缓存 + PG 元数据是上限。
+  每读 4MB 缓冲，1GbE 下无收益）；本地 CAS + 页缓存 + 数据库元数据是上限。
 - **pi/pi-durable/pigo 全是 base64-only，没有 file 协议**；平台需自建 blob 层 + 每厂商 adapter。
 - **反压**：网络是唯一显式上限；阻塞 Write + token bucket + per-write deadline 三者分工。
 

@@ -1,5 +1,3 @@
-//go:build sqlite
-
 // Durable task rows and the task-event projection on SQLite.
 //
 // The `tasks` table is the PostgreSQL projection of internal/durable's state

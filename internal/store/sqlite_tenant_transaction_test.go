@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package store
 
 // Tenant transaction handle tests: one live BEGIN IMMEDIATE transaction on

@@ -52,8 +52,7 @@ Core 之上的产品层叫 **Harness**，它有独立的主线，从 [Harness �
 
 ## 快速开始
 
-前置条件：PostgreSQL 18（`initdb`/`pg_ctl` 在 `PATH` 上，或任意 DSN）与 Go 1.27.3
-（`go.mod:3`）。不需要 Docker。
+前置条件：Go 1.27.3（`go.mod:3`）。不需要 Docker，也不需要数据库服务；默认构建带 SQLite。
 
 ```bash
 # 1. 克隆并构建 CLI
@@ -61,16 +60,14 @@ git clone https://github.com/jixoai/keel.git
 cd keel
 go build -o keel ./cmd/keel
 
-# 2. 启动 Harness（本地产品；自动管理 dev PostgreSQL 集群）
+# 2. 启动 Harness（本地产品；创建本地 SQLite mount）
 ./keel start
 ```
 
-`keel start` 在未设置 DSN 时自动初始化本机 PostgreSQL 18（`$KEEL_HOME/dev-pg` 或
-`~/.keel/dev-pg`，仅回环），并以 `auth=local-only`（内置 local-admin）在
-`127.0.0.1:13750` 提供服务，所以本快速开始不需要账号 fixture。任意 PostgreSQL 18 的 DSN
-同样可用（已有实例，或 13741 端口上的 `postgres:18` 容器）：设 `KEEL_DSN` 即使用它，设
-`KEEL_NO_AUTO_DB=1` 关闭自动初始化。`keel serve` 是显式的单项目宿主：拓扑只来自
-`keel.toml`，不再接受 `--dsn/--tenant/--auth/--addr`：
+`keel start` 在 `$KEEL_HOME/data/keel.db` 建库，并以 `auth=local-only`（内置
+local-admin）在 `127.0.0.1:13750` 提供服务，所以本快速开始不需要账号 fixture，也不需要
+`KEEL_DSN`。`keel serve` 是显式的单项目宿主：拓扑只来自 `keel.toml`，不再接受
+`--dsn/--tenant/--auth/--addr`：
 
 ```bash
 cat > keel.toml <<'TOML'
@@ -82,13 +79,19 @@ auth = "local-only"
 tenant = "11111111-2222-3333-4444-555555555555"
 
 [storage]
-backend = "postgres"
-dsn_env = "KEEL_DSN"
+core_mount = "local"
+
+[[storage.mounts]]
+name = "local"
+engine = "sqlite"
+path = "./data/keel.db"
 TOML
-KEEL_DSN='postgres://…' ./keel serve --project .
+./keel serve --project .
 ```
 
-真实部署用 `auth = "required"` + `keel admin bootstrap` + 用户名/密码（见[运维](/zh/harness/operations)）。
+外部 PostgreSQL 数据库是显式的 `[[storage.mounts]] engine = "postgres"` mount
+（`dsn_env` 只写环境变量名），不内嵌、不下载。真实部署用 `auth = "required"` +
+`keel admin bootstrap --project .` + 用户名/密码（见[运维](/zh/harness/operations)）。
 
 ```bash
 # 3. 建会话、提交输入、读已提交事件
@@ -143,7 +146,7 @@ Core 主线由原理页与扩展路径组成：
 | [架构](/zh/core/architecture) | 账本、内核、服务图、loadout、handoff、背压分别是什么，边界在哪？ |
 | [事件与协议](/zh/core/events) | 事件种类有哪些？提交如何分类、如何幂等？SSE 保证什么？ |
 | [Harness API 参考](/zh/core/agentapi) | 每个 HTTP 面有哪些端点？请求/响应形状与错误码是什么？ |
-| [存储与运行](/zh/core/storage) | 数据怎么存（PG、分块、CAS）？请求怎么分池？内存预算多少？ |
+| [存储与运行](/zh/core/storage) | 数据怎么存（SQLite 默认 / 外部 PostgreSQL mount、分块、CAS）？请求怎么分池？内存预算多少？ |
 | [Loadout 与装配](/zh/core/assembly) | base、mode、preset 与 `config.toml` 如何叠加？row id 覆盖的是什么？ |
 | [放置与队列](/zh/core/placement) | 组、租约与 queued 202 准入怎么计数？什么时候才是 429？ |
 | [租户与配额](/zh/core/tenancy) | `keel serve` 与 `cmd/runtime` 下的租户、RLS 与两套配额词汇怎么工作？ |

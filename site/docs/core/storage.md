@@ -1,14 +1,33 @@
 # Storage and runtime
 
 Storage is where Keel's memory budget is won or lost, and where "the ledger is the only truth"
-becomes concrete SQL. This page covers the PostgreSQL schema, the blob layer (chunked in-database
-plus content-addressed overflow), admission pooling, the resource budget, and the measured numbers
-that back them.
+becomes concrete SQL. This page covers the engine → mount → binding model (SQLite by default,
+external PostgreSQL mounts optional), the blob layer (chunked in-database plus content-addressed
+overflow), admission pooling, the resource budget, and the measured numbers that back them.
 
-## 1. PostgreSQL: one database, logical isolation
+## 1. Storage: engine → mount → binding
 
-Keel uses **one PostgreSQL 18 database** with `tenant_id` on every row and composite keys, not one
-database or process per tenant (`README.md:70`). Row-level security is **on by default**: every
+A deployment declares `[[storage.mounts]]` and points `storage.core_mount` at one of them. v1 has
+two engines:
+
+- **`sqlite` (default, embedded).** One control DB plus one file per tenant/cell, with `board` and
+  `superagent` namespace files. Only the control DB opens at boot; tenant files open lazily behind
+  a reference-counted LRU (default 16) with 1–2 connections each. A single process owns the files.
+- **`postgres` (external).** A normal PostgreSQL 18 database reached through `dsn_env`; Keel never
+  embeds, downloads or starts it.
+
+`board` and `superagent` are namespaces that default to the core mount and may be bound to another
+declared mount (`keel storage bind board <mount>`; the binding lives in the core store's
+`storage_bindings` table and takes effect on restart). A deployment has
+exactly one core mount; tenant directories/files belong to it. There is no cross-mount transaction
+and no tenant sharding across mounts. The full layout, identity anchor and migration matrix are in
+`docs/STORAGE-MOUNTS.md`; SQLite's multi-file semantics and capability matrix are in
+`docs/SQLITE.md`.
+
+### PostgreSQL isolation
+
+On a PostgreSQL mount, the schema uses `tenant_id` on every row and composite keys. Row-level
+security is **on by default**: every
 tenant table gets `ENABLE` + `FORCE ROW LEVEL SECURITY` and a `tenant_isolation` policy that
 compares `tenant_id` with `current_setting('app.tenant_id', true)`, and the application assumes a
 dedicated non-owner role instead of connecting as the table owner (`internal/store/rls.go:259`,
@@ -17,23 +36,24 @@ predicate returns zero rows rather than another tenant's data; operator paths (p
 pre-tenant auth lookups) opt out explicitly with `app.bypass_rls = 'on'`
 (`internal/store/rls.go:292`).
 
-`[storage].disable_rls = true` (in the project/global deployment config) is the explicit escape
-hatch for a managed cluster that forbids `CREATE ROLE`; it is never auto-disabled. `keel admin`
-still accepts the legacy `KEEL_RLS=off` for its own store. The isolation and quota layers around
-this schema are on [Tenancy](/core/tenancy).
+`disable_rls = true` on a PostgreSQL mount (in the project/global deployment config) is the explicit
+escape hatch for a managed cluster that forbids `CREATE ROLE`; it is never auto-disabled. The
+isolation and quota layers around this schema are on [Tenancy](/core/tenancy).
 
-Why not a process or a SQLite file per tenant: 2GB ÷ 200 tenants = 10MB per tenant, and the Go
-runtime alone needs 10–20MB — the arithmetic rules it out. 200 SQLite files would each carry a page
-cache (2MB default → 400MB) and cannot share one transaction/backup/quota view
-(`docs/ARCHITECTURE.md:32`).
+On SQLite there is no RLS; the tenant file is the boundary, every statement still carries
+`tenant_id`, and database-enforced guard triggers refuse a row tagged with another tenant. The
+per-file LRU and 1–2 connection cap bound page-cache memory (see `docs/SQLITE.md`).
 
-The schema lives in two places:
+The schema lives in two places for PostgreSQL:
 
 - `internal/store/schema.sql` — the base tables;
 - `internal/kernel/schema/0001…0005*.sql` — kernel migrations: fencing, tool-call index,
   external/handoff, pending input, loadout revision. Migrations run at startup, inside a
   transaction with `SET LOCAL statement_timeout=0`; lock waits are bounded by `lock_timeout=30s`
-  with automatic retry on `55P03` (`docs/RUNBOOK.md:886`).
+  with automatic retry on `55P03` (`docs/RUNBOOK.md`).
+
+SQLite carries the same logical tables in `internal/store/sqliteadapter` / `internal/kernel/sqlite.go`
+migrations with its own ledger; a foreign or newer ledger fails closed.
 
 | Table | Purpose | Notable detail |
 |---|---|---|
@@ -42,9 +62,9 @@ The schema lives in two places:
 | `events` | **the ledger**: `(tenant_id, session_id, seq)` primary key, `kind`, `payload jsonb`, `dedupe_key` | partial unique index `events_dedupe` on `(tenant_id, session_id, dedupe_key)` where not null |
 | `checkpoints` | compaction summaries up to `upto_seq` | a projection, never a source of truth |
 | `submissions` | request idempotency `(tenant_id, session_id, request_id)` | one submission per retried request |
-| `tasks` | durable task rows (submissions/generation/nested tools, structured output) | the PG projection that exists today |
-| `runs` | one run row per session: `status`, `lease_until`, `attempts`, `cursor_seq`, `last_error`, `pending_input`, `read_watermark`, `loadout_*` | claimed with `FOR UPDATE SKIP LOCKED`; a crashed process leaves the lease behind and any worker may reclaim it |
-| `blobs` / `blob_chunks` / `blob_refs` | blob metadata + 64KiB chunk rows + refcount keyed by the owning event | `UNIQUE (tenant_id, sha256)` dedupes uploads; `STORAGE EXTERNAL` keeps compressed bytes out of TOAST |
+| `tasks` | durable task rows (submissions/generation/nested tools, structured output) | the durable project state; both engines implement the same state machine |
+| `runs` | one run row per session: `status`, `lease_until`, `attempts`, `cursor_seq`, `last_error`, `pending_input`, `read_watermark`, `loadout_*` | PostgreSQL claims with `FOR UPDATE SKIP LOCKED`; SQLite uses one `BEGIN IMMEDIATE` transaction per file |
+| `blobs` / `blob_chunks` / `blob_refs` | blob metadata + 64KiB chunk rows + refcount keyed by the owning event | `UNIQUE (tenant_id, sha256)` dedupes uploads; PostgreSQL keeps compressed bytes out of TOAST, SQLite uses ordinary blob columns |
 | `usage_ledger` | one row per provider request, keyed by the runner-generated `request_id` | **no price columns** by design; `unaccounted` rows are upgraded in place when usage is recovered |
 | `mcp_oauth_pending` / `mcp_oauth_credentials` | MCP OAuth state machine and encrypted credentials | AES-256-GCM with AAD = tenant+server |
 | `model_settings` / `model_settings_history` / `tenant_secrets` | tenant model document + secret storage | secrets are encrypted; only references appear in configuration |
@@ -54,18 +74,20 @@ The schema lives in two places:
 | `plugins` / `plugin_audit` | installed plugin inventory and its append-only audit | process-level on purpose: plugin enablement is not a tenant fact, so the tenant role gets no grant (`internal/store/schema.sql:582`, `internal/store/schema.sql:603`) |
 | `notifications` | per-tenant notification rows | `push_attempted_at` is the compare-and-set that makes "push once" survive restarts (`internal/store/schema.sql:825`) |
 
-Two database-side behaviours matter for the runtime:
+Two store behaviours matter for the runtime:
 
-- **Notify on append.** An `AFTER INSERT` trigger publishes `pg_notify('keel_events', tenant:session:seq)`
-  (`internal/store/schema.sql:207`); subscribers re-read the log after their cursor, so a dropped
-  notification costs one heartbeat interval, never data.
-- **Readiness is schema-deep.** `GET /v1/ready` pings PG *and* checks the running schema (kernel
+- **Notify on append.** On PostgreSQL an `AFTER INSERT` trigger publishes
+  `pg_notify('keel_events', tenant:session:seq)` (`internal/store/schema.sql:207`); SQLite uses an
+  in-process commit bus. Subscribers re-read the log after their cursor, so a dropped notification
+  costs one heartbeat interval, never data.
+- **Readiness is schema-deep.** `GET /v1/ready` pings the core mount (SQLite control file or
+  PostgreSQL) *and* checks the running schema (kernel
   migrations 0001/0003/0004/0005 columns, external session marks, handoff tables). An old database
-  missing any of them answers 503 instead of pretending to be ready (`docs/RUNBOOK.md:767`).
+  missing any of them answers 503 instead of pretending to be ready (`docs/RUNBOOK.md`).
 
-## 2. Blobs: 64KiB chunks in PostgreSQL, overflow in a CAS
+## 2. Blobs: 64KiB chunks in the database, overflow in a CAS
 
-The storage decision was measured, not assumed (`docs/ARCHITECTURE.md:56`):
+The storage decision was measured on PostgreSQL 18, not assumed (`docs/ARCHITECTURE.md`):
 
 | Option | Result | Verdict |
 |---|---|---|
@@ -77,9 +99,9 @@ The storage decision was measured, not assumed (`docs/ARCHITECTURE.md:56`):
 The rule in the uploader (`internal/blob/upload.go:39`, `:58`):
 
 - **≤1MiB** — spooled to a temporary file (so memory stays constant), hashed with SHA-256, then
-  written as 64KiB chunk rows into PostgreSQL.
+  written as 64KiB chunk rows into the core mount (SQLite or PostgreSQL).
 - **>1MiB** — moved into the local **content-addressed store** (`CASPath`, two-level `sha256`
-  directories, `internal/blob/upload.go:24`); PostgreSQL keeps only the metadata
+  directories, `internal/blob/upload.go:24`); the database keeps only the metadata
   (`storage_kind` = `pg_chunked` | `local_cas`).
 - Uploads are deduplicated per tenant by `sha256`; `ref_count` is maintained through `blob_refs`,
   which is keyed by the owning event so a double-increment is impossible; unreferenced blobs get a
@@ -126,7 +148,7 @@ upload, download, ranges and thumbnails is on [Files](/core/files).
 
 **No dedicated storage engine.** The research conclusion is explicit: Haystack/SeaweedFS/LMDB/bbolt/
 Badger all have RSS ≈ data size or a 4MB buffer per read, with no benefit at 1GbE; local CAS + page
-cache + PostgreSQL metadata is the ceiling (`docs/ARCHITECTURE.md:153`). The full trade-off study is
+cache + database metadata is the ceiling (`docs/ARCHITECTURE.md`). The full trade-off study is
 `docs/BLOB-STORAGE-RESEARCH.md`.
 
 ## 3. Admission: pools, not queues
@@ -182,13 +204,14 @@ GOMEMLIMIT=1610612736 ./keel-runtime \
 ```
 
 - `-streams` — total concurrent stream cap (1000 SSE sessions plus image streams need 1600–2200).
-- `-chunk-batch` — chunks per PG query: `1` ≈150KB/stream, `2` is the 1Gbps mode (halves query count).
+- `-chunk-batch` — chunks per database query: `1` ≈150KB/stream, `2` is the 1Gbps mode (halves query count).
 - `-bandwidth` — global outbound bytes/s (0 = unlimited; production sets it to 85–90% of the link).
 - `-runs` — concurrent agent runs; `-no-worker` serves the API only.
 
-**PostgreSQL tuning for the 2GB profile** (measured stable): `shared_buffers=384MB`,
+**PostgreSQL tuning for the 2GB profile** (measured stable; applies to an external `postgres`
+mount, not the default SQLite deployment): `shared_buffers=384MB`,
 `max_connections=60`, `work_mem=4MB`, `maintenance_work_mem=64MB`, `wal_buffers=16MB`,
-`max_wal_size=1GB`, and `pgxpool` with 24–32 connections (`docs/ARCHITECTURE.md:90`). The pool
+`max_wal_size=1GB`, and `pgxpool` with 24–32 connections (`docs/ARCHITECTURE.md`). The pool
 settings are part of the design: `MaxConns=24` (the naive default `max(4,GOMAXPROCS)` is too small,
 while c32 measured 30% *worse*), `MinConns=8`, `MaxConnLifetime=30m`, `MaxConnIdleTime=5m`,
 `HealthCheckPeriod=30s`, plus `statement_timeout=5s` and `idle_in_transaction_session_timeout=3s`
@@ -197,7 +220,7 @@ on connect (`docs/BACKPRESSURE.md:154`). Acquiring a connection has a 300ms cont
 
 ## 5. Measured results
 
-The 2GB / 1000-session baseline, as reported in `README.md:26` and `docs/RUNBOOK.md:155`
+The 2GB / 1000-session baseline, as reported in `README.md:167` and `docs/RUNBOOK.md:856`
 (2026-11-06 and the 2026-11-08 final round; different load mixes, so both are listed):
 
 | Metric | 2026-11-06 baseline | 2026-11-08 final round |
@@ -223,13 +246,13 @@ call, `SIGKILL` during tool execution, and 100 concurrent sessions × 2000 event
 | Surface | Where |
 |---|---|
 | liveness | `GET /v1/health` (always 200; use for k8s liveness) |
-| readiness | `GET /v1/ready` (PG + schema; 503 while draining; use for k8s readiness) |
+| readiness | `GET /v1/ready` (core mount + schema; 503 while draining; use for k8s readiness) |
 | metrics | `GET /metrics` (Prometheus text 0.0.4) and `GET /v1/metrics` (JSON) |
 | drain / takeover | `POST /v1/runtime/drain`, `GET /v1/runtime/status` |
 | graceful stop | SIGTERM: stop claiming, 503 new API requests, flush SSE, send `event: drain`, close at a bounded rate; SIGINT cancels immediately |
 
 Metric families are fixed-cardinality on purpose — **never** label by tenant/session/run
-(`docs/RUNBOOK.md:251`): `keel_runs_started_total`, `keel_runs_finished_total{status}`,
+(`docs/RUNBOOK.md:1006`): `keel_runs_started_total`, `keel_runs_finished_total{status}`,
 `keel_run_attempts_total{outcome}`, `keel_run_attempt_duration_seconds`,
 `keel_runs_pending`, `keel_streams_active`, `keel_draining`, `keel_leases_expired_total`,
 `keel_compactions_total`, plus Go runtime and `pgxpool` gauges. A zombie attempt (lease taken over

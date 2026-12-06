@@ -2,7 +2,7 @@ package approval
 
 // Shared approval-provenance conformance. It runs against the memory store,
 // the store adapter on real PostgreSQL (KEEL_TEST_DSN) and the store adapter on
-// a SQLite tenant file (-tags sqlite). The durable cases pin the behavior the
+// a SQLite tenant file. The durable cases pin the behavior the
 // old PostgreSQL-only store had: first-write-wins Create, updated_at DESC
 // listing, tenant-scoped reads, Save-unknown ErrNotFound and the service's
 // idempotent/terminal status transitions.

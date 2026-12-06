@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package main
 
 // End-to-end static process plugin path through the real `keel serve` assembly

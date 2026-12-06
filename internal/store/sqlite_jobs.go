@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package store
 
 // SQLite implementation of the durable bash-job facts (keel.shell's

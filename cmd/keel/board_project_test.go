@@ -1,5 +1,9 @@
 package main
 
+// Board module mapping tests for the binding-based contract. The board's module
+// table now carries behaviour only (enable, host allowlists, limits, timeouts);
+// WHERE it stores data comes from a resolved `board` binding.
+
 import (
 	"context"
 	"errors"
@@ -12,27 +16,52 @@ import (
 
 	"github.com/jixoai/keel/internal/boardintegration"
 	"github.com/jixoai/keel/internal/deploymentconfig"
+	"github.com/jixoai/keel/internal/storageengine"
+	"github.com/jixoai/keel/internal/storagemount"
 )
 
-// TestBoardConfigFromProjectMapping pins the typed [modules.board] mapping:
-// every deployment option comes from the project document, never from the
-// environment.
-func TestBoardConfigFromProjectMapping(t *testing.T) {
+// sqliteBoardBinding builds the binding a SQLite mount resolves for board.
+func sqliteBoardBinding(t *testing.T, path string) boardBinding {
+	t.Helper()
+	mount := storageengine.MountSpec{
+		Name: "local", Engine: storageengine.KindSQLite,
+		SQLite: &storageengine.SQLiteSettings{Path: path},
+	}
+	layout, err := storagemount.NewLayout(mount)
+	if err != nil {
+		t.Fatalf("NewLayout: %v", err)
+	}
+	return boardBinding{Mount: mount, Layout: layout}
+}
+
+// postgresBoardBinding builds the binding a PostgreSQL mount resolves for board.
+func postgresBoardBinding(t *testing.T, dsn, schema string) boardBinding {
+	t.Helper()
+	mount := storageengine.MountSpec{
+		Name: "team-pg", Engine: storageengine.KindPostgres,
+		Postgres: &storageengine.PostgresSettings{DSNEnv: "TEAM_DSN", Schema: schema},
+	}
+	layout, err := storagemount.NewLayout(mount)
+	if err != nil {
+		t.Fatalf("NewLayout: %v", err)
+	}
+	return boardBinding{Mount: mount, Layout: layout, DSN: dsn}
+}
+
+// TestBoardConfigFromBindingMapping pins the two halves: behaviour comes from
+// [modules.board], storage comes from the bound mount.
+func TestBoardConfigFromBindingMapping(t *testing.T) {
 	sqlite, err := boardConfigFromProject(deploymentconfig.BoardModuleConfig{
-		Enabled:           true,
-		Backend:           deploymentconfig.StorageSQLite,
-		Profile:           deploymentconfig.ProfileSingle,
-		SQLitePath:        " /tmp/project/board.db ",
-		SQLiteBusyTimeout: 250 * time.Millisecond,
-		FileHosts:         []string{" files.example.com ", "files2.example.com"},
-		ProviderHosts:     []string{"api.example.com"},
-		MaxFileBytes:      10 << 20,
-		MaxFiles:          5,
-		MaxLinks:          6,
-		MaxWebhookBytes:   1 << 20,
-		FileTimeout:       15 * time.Second,
-		ChannelScan:       30 * time.Second,
-	}, deploymentconfig.Secrets{})
+		Enabled:         true,
+		FileHosts:       []string{" files.example.com ", "files2.example.com"},
+		ProviderHosts:   []string{"api.example.com"},
+		MaxFileBytes:    10 << 20,
+		MaxFiles:        5,
+		MaxLinks:        6,
+		MaxWebhookBytes: 1 << 20,
+		FileTimeout:     15 * time.Second,
+		ChannelScan:     30 * time.Second,
+	}, sqliteBoardBinding(t, "/tmp/project/board.db"))
 	if err != nil {
 		t.Fatalf("sqlite config: %v", err)
 	}
@@ -46,10 +75,15 @@ func TestBoardConfigFromProjectMapping(t *testing.T) {
 	if sqlite.Options.DSN != "" || sqlite.Options.Schema != "" {
 		t.Fatalf("sqlite config carries postgres fields: dsn=%t schema=%q", sqlite.Options.DSN != "", sqlite.Options.Schema)
 	}
-	if sqlite.Options.SQLitePath != "/tmp/project/board.db" ||
-		sqlite.Options.SQLiteBusyTimeout != 250*time.Millisecond ||
-		sqlite.Options.ChannelScanInterval != 30*time.Second {
-		t.Fatalf("sqlite path/busy/scan = %q/%v/%v", sqlite.Options.SQLitePath, sqlite.Options.SQLiteBusyTimeout, sqlite.Options.ChannelScanInterval)
+	// The namespace path is the mount's derived board file, not a module key.
+	// Build the expectation with filepath so the assertion holds on Windows
+	// (filepath.Clean turns "/tmp/project/board.db" into "\tmp\project\board.db").
+	wantBoardFile := filepath.Join(filepath.Dir(filepath.Clean("/tmp/project/board.db")), "board.board.db")
+	if sqlite.Options.SQLitePath != wantBoardFile {
+		t.Fatalf("sqlite path = %q, want the mount's derived board file %q", sqlite.Options.SQLitePath, wantBoardFile)
+	}
+	if sqlite.Options.ChannelScanInterval != 30*time.Second {
+		t.Fatalf("channel scan = %v", sqlite.Options.ChannelScanInterval)
 	}
 	if want := []string{"files.example.com", "files2.example.com"}; !reflect.DeepEqual(sqlite.Options.FileHosts, want) {
 		t.Fatalf("file hosts = %v, want %v", sqlite.Options.FileHosts, want)
@@ -63,21 +97,25 @@ func TestBoardConfigFromProjectMapping(t *testing.T) {
 		t.Fatalf("limits/timeout = %+v", sqlite.Options)
 	}
 
-	postgres, err := boardConfigFromProject(deploymentconfig.BoardModuleConfig{
-		Enabled: true,
-		Backend: deploymentconfig.StoragePostgres,
-		DSNEnv:  "BOARD_DSN",
-		Schema:  " keel_board ",
-	}, deploymentconfig.Secrets{BoardDSN: "postgres://board/db"})
+	postgres, err := boardConfigFromProject(deploymentconfig.BoardModuleConfig{Enabled: true},
+		postgresBoardBinding(t, "postgres://board/db", "keel_team"))
 	if err != nil {
 		t.Fatalf("postgres config: %v", err)
 	}
-	if postgres.Options.Backend != boardintegration.BackendPostgres ||
-		postgres.Options.Profile != boardintegration.ProfileCluster {
-		t.Fatalf("postgres backend/profile = %q/%q", postgres.Options.Backend, postgres.Options.Profile)
+	if postgres.Options.Backend != boardintegration.BackendPostgres {
+		t.Fatalf("postgres backend = %q", postgres.Options.Backend)
 	}
-	if postgres.Options.DSN != "postgres://board/db" || postgres.Options.Schema != "keel_board" {
-		t.Fatal("postgres dsn/schema were not mapped from the project secret and table")
+	// The profile comes from the mount; an omitted one is the cluster default.
+	if postgres.Options.Profile != boardintegration.ProfileCluster {
+		t.Fatalf("postgres profile = %q, want cluster", postgres.Options.Profile)
+	}
+	// The schema is the mount's derived board schema, and the DSN is the
+	// binding's resolved secret.
+	if postgres.Options.Schema != "keel_team_board" {
+		t.Fatalf("postgres schema = %q, want the mount's derived board schema", postgres.Options.Schema)
+	}
+	if postgres.Options.DSN != "postgres://board/db" {
+		t.Fatal("postgres DSN was not taken from the binding")
 	}
 	if postgres.Options.SQLitePath != "" || postgres.Options.SQLiteBusyTimeout != 0 {
 		t.Fatal("postgres config carries sqlite fields")
@@ -85,17 +123,14 @@ func TestBoardConfigFromProjectMapping(t *testing.T) {
 }
 
 // TestBoardConfigFromProjectDisabledSkipsValidation pins the disabled path: a
-// table that is off is not validated and maps to a disabled config, so a
-// project can keep stale board fields without opening storage.
+// module that is off is not validated and maps to a disabled config.
 func TestBoardConfigFromProjectDisabledSkipsValidation(t *testing.T) {
 	cfg, err := boardConfigFromProject(deploymentconfig.BoardModuleConfig{
 		Enabled:     false,
-		Backend:     "duckdb",
-		Profile:     "ha",
 		FileHosts:   []string{""},
 		MaxFiles:    -1,
 		FileTimeout: -time.Second,
-	}, deploymentconfig.Secrets{})
+	}, boardBinding{})
 	if err != nil {
 		t.Fatalf("disabled config: %v", err)
 	}
@@ -107,171 +142,121 @@ func TestBoardConfigFromProjectDisabledSkipsValidation(t *testing.T) {
 	}
 }
 
-// TestBoardConfigFromProjectValidation covers every typed refusal before a
-// store is opened.
+// TestBoardEnabledRequiresAResolvedBinding proves an enabled module cannot be
+// mapped without a binding: no silent fallback to the core store.
+func TestBoardEnabledRequiresAResolvedBinding(t *testing.T) {
+	_, err := boardConfigFromBinding(deploymentconfig.BoardModuleConfig{Enabled: true}, boardBinding{})
+	if !errors.Is(err, ErrBoardModuleConfig) {
+		t.Fatalf("error = %v, want ErrBoardModuleConfig", err)
+	}
+	if !strings.Contains(err.Error(), "no storage manager") {
+		t.Fatalf("error %q does not explain the missing manager", err)
+	}
+}
+
+// TestBoardEnabledUndeclaredMountFails proves a binding error is a startup
+// failure naming the scope and mount.
+func TestBoardEnabledUndeclaredMountFails(t *testing.T) {
+	stale := errors.New("storagemount: mount is bound but not configured: scope \"board\" is bound to mount \"gone\"")
+	_, err := boardConfigFromBinding(deploymentconfig.BoardModuleConfig{Enabled: true},
+		boardBinding{Err: stale})
+	if !errors.Is(err, ErrModuleStorage) || !errors.Is(err, stale) {
+		t.Fatalf("error = %v, want ErrModuleStorage wrapping the binding error", err)
+	}
+}
+
+// TestBoardConfigFromProjectValidation covers the module-behaviour refusals and
+// the binding shapes that cannot produce options.
 func TestBoardConfigFromProjectValidation(t *testing.T) {
 	cases := []struct {
 		name    string
 		cfg     deploymentconfig.BoardModuleConfig
-		secrets deploymentconfig.Secrets
+		binding func(*testing.T) boardBinding
 		want    error
 	}{
 		{
-			name: "missing backend",
+			name:    "negative limit",
+			cfg:     deploymentconfig.BoardModuleConfig{Enabled: true, MaxFiles: -1},
+			binding: func(t *testing.T) boardBinding { return sqliteBoardBinding(t, "/tmp/board.db") },
+			want:    ErrBoardModuleConfig,
+		},
+		{
+			name:    "negative timeout",
+			cfg:     deploymentconfig.BoardModuleConfig{Enabled: true, FileTimeout: -time.Second},
+			binding: func(t *testing.T) boardBinding { return sqliteBoardBinding(t, "/tmp/board.db") },
+			want:    ErrBoardModuleConfig,
+		},
+		{
+			name:    "empty file host",
+			cfg:     deploymentconfig.BoardModuleConfig{Enabled: true, FileHosts: []string{" "}},
+			binding: func(t *testing.T) boardBinding { return sqliteBoardBinding(t, "/tmp/board.db") },
+			want:    ErrBoardModuleConfig,
+		},
+		{
+			name:    "empty provider host",
+			cfg:     deploymentconfig.BoardModuleConfig{Enabled: true, ProviderHosts: []string{""}},
+			binding: func(t *testing.T) boardBinding { return sqliteBoardBinding(t, "/tmp/board.db") },
+			want:    ErrBoardModuleConfig,
+		},
+		{
+			name: "postgres mount without a resolved dsn",
 			cfg:  deploymentconfig.BoardModuleConfig{Enabled: true},
-			want: ErrBoardModuleConfig,
-		},
-		{
-			name: "unknown backend",
-			cfg:  deploymentconfig.BoardModuleConfig{Enabled: true, Backend: "duckdb"},
-			want: ErrBoardModuleConfig,
-		},
-		{
-			name: "sqlite missing path",
-			cfg: deploymentconfig.BoardModuleConfig{
-				Enabled: true, Backend: deploymentconfig.StorageSQLite, Profile: deploymentconfig.ProfileSingle,
+			binding: func(t *testing.T) boardBinding {
+				return postgresBoardBinding(t, "", "keel_team")
 			},
 			want: ErrBoardModuleConfig,
 		},
 		{
-			name: "sqlite missing profile",
-			cfg: deploymentconfig.BoardModuleConfig{
-				Enabled: true, Backend: deploymentconfig.StorageSQLite, SQLitePath: "/tmp/board.db",
-			},
-			want: ErrBoardModuleConfig,
-		},
-		{
-			name: "sqlite cluster profile",
-			cfg: deploymentconfig.BoardModuleConfig{
-				Enabled: true, Backend: deploymentconfig.StorageSQLite, Profile: deploymentconfig.ProfileCluster,
-				SQLitePath: "/tmp/board.db",
-			},
-			want: ErrBoardModuleConfig,
-		},
-		{
-			name: "sqlite with schema",
-			cfg: deploymentconfig.BoardModuleConfig{
-				Enabled: true, Backend: deploymentconfig.StorageSQLite, Profile: deploymentconfig.ProfileSingle,
-				SQLitePath: "/tmp/board.db", Schema: "board",
-			},
-			want: ErrBoardModuleConfig,
-		},
-		{
-			name: "sqlite with dsn env",
-			cfg: deploymentconfig.BoardModuleConfig{
-				Enabled: true, Backend: deploymentconfig.StorageSQLite, Profile: deploymentconfig.ProfileSingle,
-				SQLitePath: "/tmp/board.db", DSNEnv: "BOARD_DSN",
-			},
-			want: ErrBoardModuleConfig,
-		},
-		{
-			name: "postgres missing dsn env",
-			cfg: deploymentconfig.BoardModuleConfig{
-				Enabled: true, Backend: deploymentconfig.StoragePostgres, Schema: "board",
-			},
-			want: ErrBoardModuleConfig,
-		},
-		{
-			name: "postgres unresolved dsn",
-			cfg: deploymentconfig.BoardModuleConfig{
-				Enabled: true, Backend: deploymentconfig.StoragePostgres, DSNEnv: "BOARD_DSN", Schema: "board",
-			},
-			want: ErrBoardModuleConfig,
-		},
-		{
-			name: "postgres missing schema",
-			cfg: deploymentconfig.BoardModuleConfig{
-				Enabled: true, Backend: deploymentconfig.StoragePostgres, DSNEnv: "BOARD_DSN",
-			},
-			secrets: deploymentconfig.Secrets{BoardDSN: "postgres://board/db"},
-			want:    boardintegration.ErrInvalidStorageConfig,
-		},
-		{
-			name: "postgres reserved public schema",
-			cfg: deploymentconfig.BoardModuleConfig{
-				Enabled: true, Backend: deploymentconfig.StoragePostgres, DSNEnv: "BOARD_DSN", Schema: "PUBLIC",
-			},
-			secrets: deploymentconfig.Secrets{BoardDSN: "postgres://board/db"},
-			want:    boardintegration.ErrInvalidStorageConfig,
-		},
-		{
-			name: "postgres 64-byte schema",
-			cfg: deploymentconfig.BoardModuleConfig{
-				Enabled: true, Backend: deploymentconfig.StoragePostgres, DSNEnv: "BOARD_DSN",
-				Schema: strings.Repeat("a", 64),
-			},
-			secrets: deploymentconfig.Secrets{BoardDSN: "postgres://board/db"},
-			want:    boardintegration.ErrInvalidStorageConfig,
-		},
-		{
-			name: "postgres with sqlite path",
-			cfg: deploymentconfig.BoardModuleConfig{
-				Enabled: true, Backend: deploymentconfig.StoragePostgres, DSNEnv: "BOARD_DSN",
-				Schema: "board", SQLitePath: "/tmp/board.db",
-			},
-			secrets: deploymentconfig.Secrets{BoardDSN: "postgres://board/db"},
-			want:    boardintegration.ErrInvalidStorageConfig,
-		},
-		{
-			name: "negative limit",
-			cfg: deploymentconfig.BoardModuleConfig{
-				Enabled: true, Backend: deploymentconfig.StorageSQLite, Profile: deploymentconfig.ProfileSingle,
-				SQLitePath: "/tmp/board.db", MaxFiles: -1,
-			},
-			want: ErrBoardModuleConfig,
-		},
-		{
-			name: "negative timeout",
-			cfg: deploymentconfig.BoardModuleConfig{
-				Enabled: true, Backend: deploymentconfig.StorageSQLite, Profile: deploymentconfig.ProfileSingle,
-				SQLitePath: "/tmp/board.db", FileTimeout: -time.Second,
-			},
-			want: ErrBoardModuleConfig,
-		},
-		{
-			name: "empty file host",
-			cfg: deploymentconfig.BoardModuleConfig{
-				Enabled: true, Backend: deploymentconfig.StorageSQLite, Profile: deploymentconfig.ProfileSingle,
-				SQLitePath: "/tmp/board.db", FileHosts: []string{" "},
-			},
-			want: ErrBoardModuleConfig,
-		},
-		{
-			name: "empty provider host",
-			cfg: deploymentconfig.BoardModuleConfig{
-				Enabled: true, Backend: deploymentconfig.StorageSQLite, Profile: deploymentconfig.ProfileSingle,
-				SQLitePath: "/tmp/board.db", ProviderHosts: []string{""},
-			},
-			want: ErrBoardModuleConfig,
-		},
-		{
-			name: "negative busy timeout",
-			cfg: deploymentconfig.BoardModuleConfig{
-				Enabled: true, Backend: deploymentconfig.StorageSQLite, Profile: deploymentconfig.ProfileSingle,
-				SQLitePath: "/tmp/board.db", SQLiteBusyTimeout: -time.Second,
+			name: "sqlite mount with a sub-millisecond busy timeout",
+			cfg:  deploymentconfig.BoardModuleConfig{Enabled: true},
+			binding: func(t *testing.T) boardBinding {
+				mount := storageengine.MountSpec{
+					Name: "local", Engine: storageengine.KindSQLite,
+					SQLite: &storageengine.SQLiteSettings{
+						Path: "/tmp/board.db", BusyTimeout: 500 * time.Microsecond,
+					},
+				}
+				layout, err := storagemount.NewLayout(mount)
+				if err != nil {
+					t.Fatalf("NewLayout: %v", err)
+				}
+				return boardBinding{Mount: mount, Layout: layout}
 			},
 			want: boardintegration.ErrInvalidStorageConfig,
 		},
 		{
-			name: "sub-millisecond busy timeout",
-			cfg: deploymentconfig.BoardModuleConfig{
-				Enabled: true, Backend: deploymentconfig.StorageSQLite, Profile: deploymentconfig.ProfileSingle,
-				SQLitePath: "/tmp/board.db", SQLiteBusyTimeout: 500 * time.Microsecond,
+			name: "postgres mount with an unknown profile",
+			cfg:  deploymentconfig.BoardModuleConfig{Enabled: true},
+			binding: func(t *testing.T) boardBinding {
+				// Build the spec directly: the engine validator would refuse "ha",
+				// and this test pins the mapper's own defence.
+				mount := storageengine.MountSpec{
+					Name: "team-pg", Engine: storageengine.KindPostgres,
+					Postgres: &storageengine.PostgresSettings{DSNEnv: "TEAM_DSN", Schema: "keel_team", Profile: "ha"},
+				}
+				layout, err := storagemount.NewLayout(storageengine.MountSpec{
+					Name: "team-pg", Engine: storageengine.KindPostgres,
+					Postgres: &storageengine.PostgresSettings{DSNEnv: "TEAM_DSN", Schema: "keel_team"},
+				})
+				if err != nil {
+					t.Fatalf("NewLayout: %v", err)
+				}
+				return boardBinding{Mount: mount, Layout: layout, DSN: "postgres://board/db"}
 			},
-			want: boardintegration.ErrInvalidStorageConfig,
+			want: ErrBoardModuleConfig,
 		},
 		{
-			name: "fractional-millisecond busy timeout",
-			cfg: deploymentconfig.BoardModuleConfig{
-				Enabled: true, Backend: deploymentconfig.StorageSQLite, Profile: deploymentconfig.ProfileSingle,
-				SQLitePath: "/tmp/board.db", SQLiteBusyTimeout: 1500 * time.Microsecond,
+			name: "binding for an unknown engine",
+			cfg:  deploymentconfig.BoardModuleConfig{Enabled: true},
+			binding: func(t *testing.T) boardBinding {
+				return boardBinding{Mount: storageengine.MountSpec{Name: "x", Engine: "mysql"}}
 			},
-			want: boardintegration.ErrInvalidStorageConfig,
+			want: ErrBoardModuleConfig,
 		},
 	}
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {
-			cfg, err := boardConfigFromProject(test.cfg, test.secrets)
+			cfg, err := boardConfigFromProject(test.cfg, test.binding(t))
 			if err == nil {
 				t.Fatalf("config was accepted: %+v", cfg)
 			}
@@ -286,7 +271,7 @@ func TestBoardConfigFromProjectValidation(t *testing.T) {
 }
 
 // TestBoardConfigFromProjectIgnoresEnvironment poisons every legacy
-// KEEL_BOARD_* variable and proves the project document wins.
+// KEEL_BOARD_* variable and proves the binding and module table win.
 func TestBoardConfigFromProjectIgnoresEnvironment(t *testing.T) {
 	for key, value := range map[string]string{
 		"KEEL_BOARD_ENABLED":             "1",
@@ -307,21 +292,17 @@ func TestBoardConfigFromProjectIgnoresEnvironment(t *testing.T) {
 		t.Setenv(key, value)
 	}
 	cfg, err := boardConfigFromProject(deploymentconfig.BoardModuleConfig{
-		Enabled:           true,
-		Backend:           deploymentconfig.StorageSQLite,
-		Profile:           deploymentconfig.ProfileSingle,
-		SQLitePath:        "/project/board.db",
-		SQLiteBusyTimeout: 100 * time.Millisecond,
-		FileHosts:         []string{"project.example.com"},
-		ProviderHosts:     []string{"project-api.example.com"},
-		MaxFiles:          3,
-	}, deploymentconfig.Secrets{})
+		Enabled:       true,
+		FileHosts:     []string{"project.example.com"},
+		ProviderHosts: []string{"project-api.example.com"},
+		MaxFiles:      3,
+	}, sqliteBoardBinding(t, "/project/board.db"))
 	if err != nil {
 		t.Fatalf("config: %v", err)
 	}
+	wantEnvBoardFile := filepath.Join(filepath.Dir(filepath.Clean("/project/board.db")), "board.board.db")
 	if cfg.Options.Backend != boardintegration.BackendSQLite ||
-		cfg.Options.SQLitePath != "/project/board.db" ||
-		cfg.Options.SQLiteBusyTimeout != 100*time.Millisecond ||
+		cfg.Options.SQLitePath != wantEnvBoardFile ||
 		cfg.Options.Schema != "" || cfg.Options.DSN != "" {
 		t.Fatalf("environment leaked into the project mapping: %+v", cfg.Options)
 	}
@@ -332,7 +313,7 @@ func TestBoardConfigFromProjectIgnoresEnvironment(t *testing.T) {
 		t.Fatalf("limits = %d/%d, want 3/0", cfg.Options.MaxFiles, cfg.Options.MaxFileBytes)
 	}
 
-	disabled, err := boardConfigFromProject(deploymentconfig.BoardModuleConfig{Enabled: false}, deploymentconfig.Secrets{})
+	disabled, err := boardConfigFromProject(deploymentconfig.BoardModuleConfig{Enabled: false}, boardBinding{})
 	if err != nil {
 		t.Fatalf("disabled config: %v", err)
 	}
@@ -342,15 +323,12 @@ func TestBoardConfigFromProjectIgnoresEnvironment(t *testing.T) {
 }
 
 // TestBoardDisabledOpensNoStorage proves a disabled module creates no file and
-// opens no mount, even when a storage path is present in the document.
+// opens no mount, even when a mount is bound to it.
 func TestBoardDisabledOpensNoStorage(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
-	path := filepath.Join(dir, "board.db")
-	cfg, err := boardConfigFromProject(deploymentconfig.BoardModuleConfig{
-		Enabled: false, Backend: deploymentconfig.StorageSQLite, Profile: deploymentconfig.ProfileSingle,
-		SQLitePath: path,
-	}, deploymentconfig.Secrets{})
+	binding := sqliteBoardBinding(t, filepath.Join(dir, "board.db"))
+	cfg, err := boardConfigFromProject(deploymentconfig.BoardModuleConfig{Enabled: false}, binding)
 	if err != nil {
 		t.Fatalf("config: %v", err)
 	}
@@ -371,10 +349,8 @@ func TestBoardDisabledOpensNoStorage(t *testing.T) {
 	}
 }
 
-// TestBoardUnsafeSchemaFailsBeforeOpen proves the reserved/length check runs in
-// the mapper, before boardintegration can create a schema or table. A DSN that
-// would fail to dial is used deliberately: the observed error must be the
-// config refusal, not a connection failure.
+// TestBoardUnsafeSchemaFailsBeforeOpen proves an unsafe schema in the BINDING is
+// refused by the layout, before boardintegration can create a schema or table.
 func TestBoardUnsafeSchemaFailsBeforeOpen(t *testing.T) {
 	for name, schema := range map[string]string{
 		"public":      "public",
@@ -384,11 +360,15 @@ func TestBoardUnsafeSchemaFailsBeforeOpen(t *testing.T) {
 		"toast":       "pg_toast",
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, err := boardConfigFromProject(deploymentconfig.BoardModuleConfig{
-				Enabled: true, Backend: deploymentconfig.StoragePostgres, DSNEnv: "BOARD_DSN", Schema: schema,
-			}, deploymentconfig.Secrets{BoardDSN: "postgres://unreachable.invalid/db"})
-			if !errors.Is(err, ErrBoardModuleConfig) || !errors.Is(err, boardintegration.ErrInvalidStorageConfig) {
-				t.Fatalf("schema %q error = %v, want the mapped config refusal", schema, err)
+			// A namespaces override is checked by the layout; an unsafe one must
+			// never reach an adapter.
+			mount := storageengine.MountSpec{
+				Name: "team-pg", Engine: storageengine.KindPostgres,
+				Postgres:   &storageengine.PostgresSettings{DSNEnv: "TEAM_DSN"},
+				Namespaces: map[string]string{storageengine.ScopeBoard: schema},
+			}
+			if _, err := storagemount.NewLayout(mount); err == nil {
+				t.Fatalf("layout accepted unsafe board schema %q", schema)
 			}
 		})
 	}

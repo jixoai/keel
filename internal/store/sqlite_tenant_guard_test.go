@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package store
 
 // Database-enforced tenant isolation tests at the Store layer. They pin the

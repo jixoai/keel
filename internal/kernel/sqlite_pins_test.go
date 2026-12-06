@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package kernel
 
 // RunPinStore tests for the SQLite kernel store: the claim's loadout pin, the

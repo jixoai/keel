@@ -83,7 +83,7 @@ var controlSpec = schemaSpec{
 var tenantSpec = schemaSpec{
 	name:          "tenant",
 	applicationID: 0x4B454C54, // "KELT"
-	version:       16,
+	version:       18,
 	tenantGuard:   true,
 	migrations: []migration{
 		{version: 1, statements: tenantSchemaV1},
@@ -102,6 +102,8 @@ var tenantSpec = schemaSpec{
 		{version: 14, statements: tenantSchemaV14},
 		{version: 15, statements: tenantSchemaV15},
 		{version: 16, statements: tenantSchemaV16},
+		{version: 17, statements: tenantSchemaV17},
+		{version: 18, statements: tenantSchemaV18},
 	},
 	requiredTables: []string{
 		"schema_migrations",
@@ -125,6 +127,8 @@ var tenantSpec = schemaSpec{
 		"plugin_dependency",
 		"plugin_action_tasks",
 		"browser_port_journal",
+		"command_invocations",
+		"compaction_tasks",
 		"file_manifest",
 		"session_snapshot",
 		"approval_provenance",
@@ -1639,4 +1643,134 @@ var tenantSchemaV16 = []string{
 
 	`CREATE INDEX browser_port_journal_created
 		ON browser_port_journal (tenant_id, created_at DESC)`,
+}
+
+// tenantSchemaV17 closes the remaining PostgreSQL-only product surfaces on the
+// tenant file: the command-invocation state machine, the sub-agent spawn-link
+// projection, the external-session marks and the transcript search index.
+//
+// Every table mirrors its PostgreSQL counterpart in internal/store/schema.sql
+// field for field, translated to the tenant-file conventions (TEXT uuids/JSON,
+// INTEGER Unix microseconds, tenant_id first in every key/index):
+//
+//   - command_invocations: one row per (tenant, session, requestId). It is the
+//     durable idempotency/audit truth of a chat command; the state machine's
+//     lease is an INTEGER microsecond deadline renewed by the live executor.
+//     There is deliberately no status CHECK, exactly like PostgreSQL, so an
+//     unexpected status is a typed state error rather than a constraint
+//     violation.
+//   - sessions.subagent_*: the queryable spawn-link projection beside the
+//     semantic link in the child's first user.message (same columns as
+//     PostgreSQL's sessions projection). A fork never writes them.
+//   - sessions.external_*: the external-session lifecycle marks the projection
+//     route and EnqueueRun read. They default to ”/NULL so every existing
+//     native row reads unchanged.
+//   - events_transcript_created: the partial index behind the bounded
+//     transcript reads, mirroring PostgreSQL's events_transcript_created. The
+//     text predicate remains a per-row instr() (PostgreSQL uses strpos); the
+//     index keeps the ordered page scan on user/assistant rows, and the page's
+//     keyset cursor bounds the read.
+//
+// This is an append-only migration: v1-v16 are untouched, and every ALTER adds
+// a defaulted/NULL column so an existing v16 file keeps every row and value.
+var tenantSchemaV17 = []string{
+	`CREATE TABLE command_invocations (
+		tenant_id     TEXT NOT NULL,
+		session_id    TEXT NOT NULL,
+		request_id    TEXT NOT NULL,
+		command       TEXT NOT NULL,
+		source        TEXT NOT NULL,
+		actor         TEXT NOT NULL DEFAULT '',
+		status        TEXT NOT NULL,
+		decision_id   TEXT,
+		args_hash     TEXT NOT NULL DEFAULT '',
+		args_bytes    INTEGER NOT NULL DEFAULT 0,
+		duration_ms   INTEGER NOT NULL DEFAULT 0,
+		event_seq     INTEGER NOT NULL DEFAULT 0,
+		lease_until   INTEGER,
+		result        TEXT,
+		truncated     INTEGER NOT NULL DEFAULT 0 CHECK (truncated IN (0, 1)),
+		error_code    TEXT NOT NULL DEFAULT '',
+		error_message TEXT NOT NULL DEFAULT '',
+		created_at    INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		updated_at    INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		PRIMARY KEY (tenant_id, session_id, request_id)
+	)`,
+
+	`CREATE INDEX command_invocations_session
+		ON command_invocations (tenant_id, session_id, created_at DESC)`,
+
+	`ALTER TABLE sessions ADD COLUMN subagent_parent_session_id TEXT`,
+
+	`ALTER TABLE sessions ADD COLUMN subagent_depth INTEGER`,
+
+	`ALTER TABLE sessions ADD COLUMN subagent_mode TEXT`,
+
+	`ALTER TABLE sessions ADD COLUMN subagent_max_depth INTEGER`,
+
+	`ALTER TABLE sessions ADD COLUMN subagent_max_children INTEGER`,
+
+	`ALTER TABLE sessions ADD COLUMN subagent_budget TEXT`,
+
+	`CREATE INDEX sessions_subagent_parent
+		ON sessions (tenant_id, subagent_parent_session_id)
+		WHERE subagent_parent_session_id IS NOT NULL`,
+
+	`CREATE INDEX sessions_subagent_mode
+		ON sessions (tenant_id, subagent_mode)
+		WHERE subagent_mode IS NOT NULL`,
+
+	`ALTER TABLE sessions ADD COLUMN external_backend TEXT`,
+
+	`ALTER TABLE sessions ADD COLUMN external_ref TEXT`,
+
+	`ALTER TABLE sessions ADD COLUMN metering TEXT`,
+
+	`ALTER TABLE sessions ADD COLUMN external_recovery TEXT`,
+
+	`ALTER TABLE sessions ADD COLUMN external_updated_at INTEGER`,
+
+	`CREATE INDEX events_transcript_created
+		ON events (tenant_id, created_at DESC, session_id DESC, seq DESC)
+		WHERE kind IN ('user.message', 'assistant.message')`,
+}
+
+// tenantSchemaV18 adds the in-flight compaction-task recovery ledger
+// (internal/kernel's CompactionTaskStore). It mirrors PostgreSQL's
+// compaction_tasks row for row: the same three phases (select / summarize /
+// retry), the same range and retry CHECKs, no summary column (a task is
+// recovery state, never a projection of the transcript), and (tenant, session,
+// request) as the key. A finished task is deleted once the compaction event and
+// its checkpoint are durable, so this table stays small.
+//
+// This is an append-only migration: v1-v17 are untouched. The table is
+// tenant-owned (tenant_id leads the key and the session index), so the guard
+// triggers cover it automatically.
+var tenantSchemaV18 = []string{
+	`CREATE TABLE compaction_tasks (
+		tenant_id      TEXT NOT NULL,
+		session_id     TEXT NOT NULL,
+		request_id     TEXT NOT NULL,
+		phase          TEXT NOT NULL,
+		first_kept_seq INTEGER NOT NULL DEFAULT 0,
+		tail_seq       INTEGER NOT NULL DEFAULT 0,
+		tokens_before  INTEGER NOT NULL DEFAULT 0,
+		policy_version TEXT NOT NULL DEFAULT '',
+		attempt        INTEGER NOT NULL DEFAULT 0,
+		retry_until    INTEGER,
+		created_at     INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		updated_at     INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		PRIMARY KEY (tenant_id, session_id, request_id),
+		CONSTRAINT compaction_tasks_phase_check
+			CHECK (phase IN ('select', 'summarize', 'retry')),
+		CONSTRAINT compaction_tasks_range_check CHECK (
+			(phase = 'select' AND first_kept_seq = 0 AND tail_seq = 0)
+			OR (phase IN ('summarize', 'retry') AND first_kept_seq > 0 AND tail_seq >= first_kept_seq)
+		),
+		CONSTRAINT compaction_tasks_tokens_check CHECK (tokens_before >= 0 AND attempt >= 0),
+		CONSTRAINT compaction_tasks_retry_check CHECK (phase <> 'retry' OR retry_until IS NOT NULL)
+	)`,
+
+	`CREATE INDEX compaction_tasks_by_session
+		ON compaction_tasks (tenant_id, session_id, updated_at DESC)`,
 }

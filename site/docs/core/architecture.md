@@ -24,7 +24,7 @@ client / SSE
 └───────────────┬──────────────────────────────────────┘
                 │ Commit / Claim / Renew / Finish
                 ▼
-        PostgreSQL event ledger (the only truth)
+        SQLite/PG event ledger (the only truth)
                 ▲
                 │ services submit proposals; the kernel decides
 ┌───────────────┴──────────────────────────────────────┐
@@ -280,7 +280,7 @@ cap). Queue capacity 256; overflow answers **429 + `Retry-After`**.
 (4 base64 chars ≡ 3 source bytes, which is what makes any wire offset resumable), and written with
 `io.Copy`; the per-stream budget is ~227KiB plaintext / ~245KiB TLS, so 1000 live streams cost
 ~390MB of userspace plus ~128MB of kernel socket buffers (`docs/BACKPRESSURE.md:108`). The details,
-the PostgreSQL query discipline (keyset batches, no long-lived cursors) and the measured numbers are
+the database query discipline (keyset batches, no long-lived cursors) and the measured numbers are
 on [Storage and runtime](/core/storage).
 
 ## 7. What is replaceable, and what is not

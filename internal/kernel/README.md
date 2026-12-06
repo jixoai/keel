@@ -195,7 +195,7 @@ pgx pool；SQL 与租约语义仍是 PostgreSQL 专属，因此构造时要求
 
 `go test ./internal/kernel`：内存实现全量跑；设置 `KEEL_TEST_DSN` 时同一套用例也跑
 PostgreSQL 实现（沿用仓库 gated integration 模式，无 DSN 自动 skip）。
-`go test -tags sqlite ./internal/kernel` 额外跑 SQLite 子集（会话日志 + 六种 fenced
+默认套件同时跑 SQLite 子集（会话日志 + 六种 fenced
 租约 + 边缘 user.message 唤醒 + RunPinStore（loadout pin/read watermark）+ 同事务
 blob refs，见 `sqlite_test.go` / `sqlite_leases_test.go` / `sqlite_edge_wake_test.go` /
 `sqlite_pins_test.go` / `sqlite_blobrefs_test.go`）。

@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package store
 
 // In-process write coordination in front of SQLite's writer lock.

@@ -1,5 +1,3 @@
-//go:build sqlite
-
 // File manifest and session snapshots on SQLite (tenant schema v5).
 //
 // Every row lives in the owning tenant's file and every statement carries

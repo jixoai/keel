@@ -28,6 +28,13 @@ func tomlQuote(value string) string {
 	return strconv.Quote(value)
 }
 
+// tomlPath is the mount-path form of tomlQuote: slash-separated first, so a
+// Windows path carries no backslash TOML could read as an escape, then quoted.
+// The loader cleans the slash form back to the platform separator.
+func tomlPath(value string) string {
+	return tomlQuote(filepath.ToSlash(value))
+}
+
 type runnerFunc func(context.Context, daemonProject) error
 
 func (f runnerFunc) Run(ctx context.Context, project daemonProject) error {
@@ -309,7 +316,11 @@ auth = "local-only"
 tenant = "`+tenant+`"
 
 [storage]
-backend = "postgres"
+core_mount = "core-pg"
+
+[[storage.mounts]]
+name = "core-pg"
+engine = "postgres"
 dsn_env = "KEEL_TEST_APPLY_DSN"
 
 [assembly]
@@ -393,14 +404,15 @@ addr = "127.0.0.1:19002"
 auth = "local-only"
 
 [storage]
-backend = "postgres"
+core_mount = "core-pg"
+
+[[storage.mounts]]
+name = "core-pg"
+engine = "postgres"
 dsn_env = "KEEL_TEST_CORE_DSN"
 
 [modules.board]
 enabled = true
-backend = "postgres"
-dsn_env = "KEEL_TEST_BOARD_DSN"
-schema = "board"
 
 [modules.superagent]
 enabled = true
@@ -410,7 +422,6 @@ token_env = "KEEL_TEST_SUPERAGENT_TOKEN"
 orchestrator_bot = "o"
 worker_bot = "w"
 interval = "1s"
-sqlite_path = "./data/superagent.db"
 `)
 	project, err := deploymentconfig.LoadProject(root,
 		deploymentconfig.WithGlobalPath(filepath.Join(dir, "missing.toml")),
@@ -418,8 +429,6 @@ sqlite_path = "./data/superagent.db"
 			switch name {
 			case "KEEL_TEST_CORE_DSN":
 				return "postgres://core", true
-			case "KEEL_TEST_BOARD_DSN":
-				return "postgres://board", true
 			case "KEEL_TEST_SUPERAGENT_TOKEN":
 				return "token-value", true
 			default:
@@ -434,14 +443,20 @@ sqlite_path = "./data/superagent.db"
 	if err != nil {
 		t.Fatalf("applyProjectConfig: %v", err)
 	}
-	if opts.Secrets.BoardDSN != "postgres://board" || opts.Secrets.SuperagentToken != "token-value" {
+	// Board storage is a binding now, so only the super-agent token is a
+	// module-level secret.
+	if opts.Secrets.SuperagentToken != "token-value" {
 		t.Fatalf("module secrets = %+v", opts.Secrets)
+	}
+	if dsn, ok := opts.Secrets.DSNFor("core-pg"); !ok || dsn != "postgres://core" {
+		t.Fatalf("core mount secret = %+v", opts.Secrets.MountDSNs)
 	}
 	if opts.ProjectHome != root {
 		t.Fatalf("project home = %q, want %q", opts.ProjectHome, root)
 	}
-	if want := filepath.Join(root, "data", "superagent.db"); opts.Modules.Superagent.SQLitePath != want {
-		t.Fatalf("superagent sqlite_path = %q, want %q", opts.Modules.Superagent.SQLitePath, want)
+	// The mount list reaches serve as a Manager config.
+	if opts.Storage.CoreMount != "core-pg" || len(opts.Storage.Mounts) != 1 {
+		t.Fatalf("storage config = %+v", opts.Storage)
 	}
 }
 
@@ -464,7 +479,24 @@ func TestDaemonRejectsDuplicateStorageIdentity(t *testing.T) {
 	first := filepath.Join(dir, "first")
 	second := filepath.Join(dir, "second")
 	writeFile(t, filepath.Join(first, "keel.toml"), "version = 1\n[project]\nname = \"first\"\n[server]\naddr = \"127.0.0.1:19102\"\nauth = \"local-only\"\n")
-	writeFile(t, filepath.Join(second, "keel.toml"), "version = 1\n[project]\nname = \"second\"\n[server]\naddr = \"127.0.0.1:19103\"\nauth = \"local-only\"\n[storage]\nsqlite_tenants = \"./different-tenants\"\n")
+	// The second project declares its own mount list, but it points at the
+	// same shared control database: two projects must not share one core.
+	writeFile(t, filepath.Join(second, "keel.toml"), fmt.Sprintf(`version = 1
+[project]
+name = "second"
+[server]
+addr = "127.0.0.1:19103"
+auth = "local-only"
+
+[storage]
+core_mount = "second-local"
+
+[[storage.mounts]]
+name = "second-local"
+engine = "sqlite"
+path = %q
+tenants = %q
+`, filepath.Join(dir, "shared", "control.db"), filepath.Join(dir, "shared", "tenants")))
 	control := filepath.Join(dir, "shared", "control.db")
 	tenants := filepath.Join(dir, "shared", "tenants")
 	globalPath := filepath.Join(dir, "config.toml")
@@ -472,10 +504,13 @@ func TestDaemonRejectsDuplicateStorageIdentity(t *testing.T) {
 version = 1
 
 [storage]
-backend = "sqlite"
-profile = "single"
-sqlite_control = %q
-sqlite_tenants = %q
+core_mount = "shared-local"
+
+[[storage.mounts]]
+name = "shared-local"
+engine = "sqlite"
+path = %q
+tenants = %q
 
 [[projects]]
 root = %q
@@ -767,7 +802,11 @@ addr = "127.0.0.1:19110"
 auth = "local-only"
 
 [storage]
-backend = "postgres"
+core_mount = "core-pg"
+
+[[storage.mounts]]
+name = "core-pg"
+engine = "postgres"
 dsn_env = "PREFLIGHT_DSN"
 
 [assembly]
@@ -810,7 +849,11 @@ addr = "127.0.0.1:19111"
 auth = "local-only"
 
 [storage]
-backend = "postgres"
+core_mount = "core-pg"
+
+[[storage.mounts]]
+name = "core-pg"
+engine = "postgres"
 dsn_env = "PREFLIGHT_DSN"
 `)
 	globalPath := filepath.Join(dir, "config.toml")
@@ -855,7 +898,11 @@ auth = "required"
 tenant = %q
 
 [storage]
-backend = "postgres"
+core_mount = "core-pg"
+
+[[storage.mounts]]
+name = "core-pg"
+engine = "postgres"
 dsn_env = "PREFLIGHT_DSN"
 `, tenant))
 	globalPath := filepath.Join(dir, "config.toml")
@@ -1046,7 +1093,11 @@ version = 1
 addr = "127.0.0.1:19107"
 auth = "local-only"
 [storage]
-backend = "postgres"
+core_mount = "core-pg"
+
+[[storage.mounts]]
+name = "core-pg"
+engine = "postgres"
 dsn_env = "CORE_DSN"
 [modules.board]
 enabled = true

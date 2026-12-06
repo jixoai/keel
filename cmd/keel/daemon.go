@@ -288,19 +288,24 @@ func (d *daemon) preflight() error {
 
 // projectStorageIdentity is a non-secret identity for a project's core
 // storage. PostgreSQL uses a hash of the resolved DSN (two env names pointing
-// at one database collide); SQLite is identified by its control database.
+// at one database collide); SQLite is identified by its control mount. An
+// unresolvable core returns "", which the caller treats as "not comparable"
+// rather than as a collision with another project.
 func projectStorageIdentity(project *deploymentconfig.Project) string {
-	storage := project.Config.Storage
-	switch storage.Backend {
-	case deploymentconfig.StorageSQLite:
-		return "sqlite:" + storage.SQLiteControl
-	case deploymentconfig.StoragePostgres:
-		if project.Secrets.DSN != "" {
-			sum := sha256.Sum256([]byte(project.Secrets.DSN))
+	core, err := resolveCoreMount(project.Config, project.Secrets)
+	if err != nil {
+		return ""
+	}
+	switch core.Backend {
+	case store.BackendSQLite:
+		return "sqlite:" + core.Layout.Core()
+	case store.BackendPostgres:
+		if core.DSN != "" {
+			sum := sha256.Sum256([]byte(core.DSN))
 			return "postgres:" + hex.EncodeToString(sum[:8])
 		}
-		if storage.DSNEnv != "" {
-			return "postgres-env:" + storage.DSNEnv
+		if core.Mount.Postgres != nil && strings.TrimSpace(core.Mount.Postgres.DSNEnv) != "" {
+			return "postgres-env:" + core.Mount.Postgres.DSNEnv
 		}
 	}
 	return ""

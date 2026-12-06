@@ -1,14 +1,16 @@
 ---
 title: Tenancy, RLS and quotas
-description: How tenants are isolated and limited — one database with tenant_id, row-level security on by default, two quota families with one vocabulary per dimension, and the tenant management API.
+description: How tenants are isolated and limited — tenant_id plus RLS on a PostgreSQL mount or one file per tenant on SQLite, two quota families with one vocabulary per dimension, and the tenant management API.
 ---
 
 # Tenancy, RLS and quotas
 
-Keel is multi-tenant in **one PostgreSQL 18 database**: `tenant_id` on every row, composite keys,
-no database or process per tenant (`README.md:70`). Three layers keep tenants apart — predicate
-discipline in the schema, row-level security as the second line of defence, and two independent
-quota vocabularies enforced at three points.
+Keel is multi-tenant under both storage engines. On a **PostgreSQL mount** it uses one database:
+`tenant_id` on every row, composite keys, no database or process per tenant (`README.md:162`).
+On the default **SQLite mount** the per-tenant file is the physical boundary; every statement still
+carries `tenant_id` and database guard triggers refuse a foreign tenant. Three layers keep tenants
+apart — predicate discipline in the schema, the RLS policy (PostgreSQL) or tenant-file boundary
+(SQLite), and two independent quota vocabularies enforced at three points.
 
 ## 1. The tenant row
 
@@ -33,8 +35,8 @@ database converges instead of being recreated (`internal/store/schema.sql:703`).
 - The migration is idempotent, serialised by an advisory lock and retried on concurrent-catalog
   errors; a cluster that cannot create the role fails loudly instead of leaving `FORCE` RLS with no
   role to serve (`internal/store/rls.go:120`).
-- `[storage].disable_rls = true` is the explicit escape hatch for a managed cluster that forbids
-  `CREATE ROLE`; it is never inferred. (`keel admin` still accepts the legacy `KEEL_RLS=off`.)
+- `disable_rls = true` on a `postgres` mount is the explicit escape hatch for a managed cluster
+  that forbids `CREATE ROLE`; it is never inferred. The legacy `KEEL_RLS=off` input is gone.
 
 ## 3. Quotas: two vocabularies, three enforcement points
 
@@ -93,7 +95,7 @@ the access matrix, so an ordinary tenant credential cannot provision
 
 `keel serve` is **one tenant's** product process (`[server].tenant` in the project config): its extension read surface
 (plugins, triggers) reports that process's global assembly state, and multi-tenant reuse of that
-surface needs a separate change (`docs/HARNESS.md:39`). Process-level resources cannot pretend to
+surface needs a separate change (`docs/HARNESS.md:63`). Process-level resources cannot pretend to
 be tenant-scoped inside one process — the MCP catalogue is the cited example — so a multi-tenant
 deployment runs **one process per tenant** (`docs/HOST.md:262`).
 

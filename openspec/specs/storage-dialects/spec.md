@@ -1,10 +1,10 @@
 # storage-dialects Specification
 
 ## Purpose
-Define the dialect-neutral storage contract and the rules for selecting exactly
-one backend: typed capabilities, normalized errors, explicit PostgreSQL/SQLite
-selection, tenant-scoped adapters and fail-closed refusal when a required
-capability is absent.
+Define the dialect-neutral storage contract and the rules for selecting a named
+mount per data domain: typed capabilities, normalized errors, explicit
+PostgreSQL/SQLite engine selection, tenant-scoped adapters and fail-closed
+refusal when a required capability is absent.
 
 ## Requirements
 

@@ -12,7 +12,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -20,7 +19,9 @@ import (
 
 	"github.com/jixoai/keel/internal/deploymentconfig"
 	"github.com/jixoai/keel/internal/pluginstorage"
-	"github.com/jixoai/keel/internal/store"
+	"github.com/jixoai/keel/internal/storageengine"
+	"github.com/jixoai/keel/internal/storagemount"
+	"github.com/jixoai/keel/internal/storageregistry"
 	"github.com/jixoai/keel/internal/superagent"
 	"github.com/jixoai/keel/internal/superagentstore"
 )
@@ -46,11 +47,6 @@ func superagentConfigFromProject(cfg deploymentconfig.SuperagentModuleConfig, se
 	default:
 		return superagentConfig{}, fmt.Errorf("%w: modules.superagent.source %q is not %q or %q",
 			ErrSuperagentModuleConfig, cfg.Source, superagent.SourceGitHub, superagent.SourceFixture)
-	}
-	if strings.TrimSpace(cfg.Schema) != "" {
-		if err := deploymentconfig.ValidateSchemaName(cfg.Schema); err != nil {
-			return superagentConfig{}, fmt.Errorf("%w: modules.superagent.schema: %v", ErrSuperagentModuleConfig, err)
-		}
 	}
 	orchestratorBot := strings.TrimSpace(cfg.OrchestratorBot)
 	workerBot := strings.TrimSpace(cfg.WorkerBot)
@@ -176,46 +172,76 @@ func (s *superagentProjectStorage) Close() error {
 	return s.Provider.Close()
 }
 
-// superagentStorageConfigForServe maps the project's core storage selection to
-// the super-agent namespace. A PostgreSQL core keeps its namespace in the same
-// database (own schema); a SQLite core places the plugin file beside the
-// control database (for example <data>/superagent.db), so the lite project's
-// namespaces stay one directory and each file has its own ledger.
-func superagentStorageConfigForServe(opts serveOptions, backend store.Backend) superagentProjectStorageConfig {
-	if backend == store.BackendPostgres {
-		return superagentProjectStorageConfig{
-			Backend:    pluginstorage.KindPostgres,
-			DSN:        opts.DSN,
-			Schema:     strings.TrimSpace(opts.Modules.Superagent.Schema),
-			DisableRLS: opts.DisableRLS,
-		}
-	}
-	base := ""
-	if control := sqliteControlPath(opts.DSN); control != "" {
-		base = filepath.Dir(control)
-	} else if strings.TrimSpace(opts.ProjectHome) != "" {
-		base = filepath.Join(opts.ProjectHome, "data")
-	}
-	return superagentProjectStorageConfig{
-		Backend:     pluginstorage.KindSQLite,
-		SQLitePath:  strings.TrimSpace(opts.Modules.Superagent.SQLitePath),
-		BaseDir:     base,
-		BusyTimeout: opts.SQLiteBusyTimeout,
-	}
+// superagentBinding is the resolved super-agent binding: the mount the scope
+// points at, its layout and the mount's PostgreSQL DSN (empty for SQLite). Err
+// carries a resolution failure an enabled module turns into a startup error.
+type superagentBinding struct {
+	Mount  storageengine.MountSpec
+	Layout storagemount.Layout
+	DSN    string
+	Err    error
 }
 
-// sqliteControlPath normalizes a core SQLite DSN (plain path or sqlite:<path>)
-// into the filesystem path. The module namespace file is derived from that
-// path's directory, so an inferred backend and a sqlite: DSN map identically.
-func sqliteControlPath(dsn string) string {
-	dsn = strings.TrimSpace(dsn)
-	lower := strings.ToLower(dsn)
-	for _, prefix := range []string{"sqlite:", "file:"} {
-		if strings.HasPrefix(lower, prefix) {
-			return strings.TrimSpace(dsn[len(prefix):])
-		}
+// superagentBindingFor resolves the superagent scope through the open manager.
+// Without a manager (the legacy single-store path some tests build) the binding
+// is unresolved: an enabled module then fails with a clear error rather than
+// opening the core store as its own namespace.
+func superagentBindingFor(opts serveOptions) superagentBinding {
+	if opts.StorageManager == nil {
+		return superagentBinding{}
 	}
-	return dsn
+	mount, layout, dsn, err := opts.StorageManager.BindingFor(storageregistry.ScopeSuperagent)
+	if err != nil {
+		return superagentBinding{Err: err}
+	}
+	return superagentBinding{Mount: mount, Layout: layout, DSN: dsn}
+}
+
+// superagentConfigFromBinding is the serve entry point: it names the binding
+// failure with the scope and mount before mapping the module's non-storage
+// fields.
+func superagentConfigFromBinding(cfg deploymentconfig.SuperagentModuleConfig, secrets deploymentconfig.Secrets, binding superagentBinding) (superagentConfig, error) {
+	if !cfg.Enabled {
+		return superagentConfig{}, nil
+	}
+	if binding.Err != nil {
+		return superagentConfig{}, fmt.Errorf("%w: super-agent namespace: %w", ErrModuleStorage, binding.Err)
+	}
+	if binding.Mount.Name == "" {
+		return superagentConfig{}, fmt.Errorf("%w: the super-agent is enabled but no storage manager is open to resolve its binding",
+			ErrSuperagentModuleConfig)
+	}
+	return superagentConfigFromProject(cfg, secrets)
+}
+
+// superagentStorageConfigForServe maps the super-agent BINDING to the plugin
+// namespace's storage config.
+//
+// The mount decides the namespace: a PostgreSQL mount supplies its resolved DSN
+// and the superagent schema derived from the mount's core schema, and a SQLite
+// mount supplies the derived superagent file. There is no fallback to
+// [modules.superagent] storage keys and no inference from the core DSN, so
+// "superagent on another mount" needs no superagent-local storage settings.
+func superagentStorageConfigForServe(binding superagentBinding, opts serveOptions) superagentProjectStorageConfig {
+	switch binding.Mount.Engine {
+	case storageengine.KindPostgres:
+		return superagentProjectStorageConfig{
+			Backend:    pluginstorage.KindPostgres,
+			DSN:        binding.DSN,
+			Schema:     binding.Layout.Superagent(),
+			DisableRLS: opts.DisableRLS || binding.Mount.Postgres.DisableRLS,
+		}
+	case storageengine.KindSQLite:
+		return superagentProjectStorageConfig{
+			Backend:     pluginstorage.KindSQLite,
+			SQLitePath:  binding.Layout.Superagent(),
+			BusyTimeout: sqliteBusyTimeout(binding.Mount),
+		}
+	default:
+		// An unresolved binding is reported by superagentConfigFromBinding
+		// before this function is reached; returning empty keeps this total.
+		return superagentProjectStorageConfig{}
+	}
 }
 
 // openSuperagentProjectStorage opens the super-agent plugin's namespace for an

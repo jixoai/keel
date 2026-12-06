@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package store
 
 import "github.com/jixoai/keel/internal/store/sqliteadapter"

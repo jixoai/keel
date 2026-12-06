@@ -1,5 +1,3 @@
-//go:build sqlite
-
 // SQLite implementation of the bounded audit read projection (audit_reads.go,
 // change keel-bot-identity-access A4.4c).
 //

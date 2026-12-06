@@ -39,6 +39,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jixoai/keel/internal/approval"
+	"github.com/jixoai/keel/internal/auth"
 	"github.com/jixoai/keel/internal/collab"
 	"github.com/jixoai/keel/internal/harnessext"
 	"github.com/jixoai/keel/internal/logsafe"
@@ -129,6 +130,18 @@ type Config struct {
 	// the managed inventory; when nil, it answers the assembled snapshot (a host
 	// that only compiles plugins in) and the write routes answer 503.
 	PluginManager PluginManager
+	// Storage is the mount/binding topology surface behind /v1/storage/*. It is
+	// super-admin only: where the database lives is deployment infrastructure,
+	// not a tenant setting. Nil answers 503 and reports the capability false.
+	Storage StorageService
+	// StorageEvents is the optional realtime half of the storage seam behind
+	// GET /v1/storage/events (SSE). Nil keeps the reads working and answers 503
+	// with storage_events_unavailable; the storage.events capability bit reports
+	// the same condition.
+	StorageEvents StorageEventSource
+	// StorageEventsHeartbeat is the SSE keepalive interval for
+	// GET /v1/storage/events. Zero uses 15s.
+	StorageEventsHeartbeat time.Duration
 	// PluginAuditWriter records audit rows for lifecycle writes that never
 	// reached the plugin manager (approval refusals). Nil logs the refusal
 	// instead: the action is refused either way, but only a wired writer makes
@@ -469,6 +482,17 @@ func (s *Server) Routes() []string { return s.mux.Patterns() }
 
 func (s *Server) routes() {
 	s.mux.HandleFunc("GET /v1/capabilities", s.capabilities)
+	// Storage topology: super-admin only, and only when the host wired the
+	// seam. The capability flags below report the same condition.
+	s.mux.HandleFunc("GET /v1/storage/engines", s.storageEngines)
+	s.mux.HandleFunc("GET /v1/storage/mounts", s.storageMounts)
+	s.mux.HandleFunc("GET /v1/storage/mounts/{name}", s.storageMount)
+	s.mux.HandleFunc("POST /v1/storage/mounts/{name}/probe", s.storageProbeMount)
+	s.mux.HandleFunc("GET /v1/storage/bindings", s.storageBindings)
+	s.mux.HandleFunc("PUT /v1/storage/bindings", s.storagePutBindings)
+	// The SSE tail is always registered so an unwired deployment answers 503
+	// with its own code instead of 404.
+	s.mux.HandleFunc("GET /v1/storage/events", s.storageEvents)
 	s.mux.HandleFunc("GET /v1/providers", s.listProviders)
 	s.mux.HandleFunc("POST /v1/providers/{id}/test", s.testProvider)
 	s.mux.HandleFunc("GET /v1/models", s.listModels)
@@ -666,15 +690,38 @@ type MCPAppsCapabilities struct {
 	Apps          int    `json:"apps"`
 }
 
-func (s *Server) capabilities(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) capabilities(w http.ResponseWriter, r *http.Request) {
+	// storage.manage is a write capability, so it follows the same authorization
+	// the write routes apply: wired AND the authenticated caller is the
+	// deployment super admin. The read bits stay wire-level on purpose: a
+	// signed-in non-super-admin must still discover the surface so the GET
+	// routes can answer their designed 403 (the permission face), instead of the
+	// client silently hiding the page and the operator never learning why.
+	//
+	// An unauthenticated request has no principal; it gets false without a
+	// super-admin check, which fails closed.
+	principal, authenticated := auth.PrincipalFromContext(r.Context())
+	superAdmin := authenticated && principal.IsSuperAdmin
 	features := map[string]bool{
 		"sessions.list":   s.cfg.Sessions != nil && s.cfg.Access != nil,
 		"sessions.cancel": s.cfg.Cancel != nil,
 		"decisions":       s.cfg.Decisions != nil,
 		"partials":        s.cfg.Partials != nil,
 		"plugins":         s.cfg.Plugins != nil,
-		"plugins.manage":  s.cfg.PluginManager != nil,
-		"plugins.audit":   s.cfg.PluginManager != nil && s.cfg.PluginAuditWriter != nil,
+		// Storage topology. mounts/engines/bindings say what the client may read
+		// and follow the seam alone; storage.manage and storage.events gate the
+		// super-admin controls (write and SSE tail respectively) and are false
+		// for anyone else. All are false when the host wired no seam.
+		"storage.manage":   s.cfg.Storage != nil && superAdmin,
+		"storage.mounts":   s.cfg.Storage != nil,
+		"storage.engines":  s.cfg.Storage != nil,
+		"storage.bindings": s.cfg.Storage != nil,
+		// storage.events needs both halves of the seam (the projections for the
+		// snapshot and the source for the facts) AND the super-admin gate the SSE
+		// route applies.
+		"storage.events": s.storageEventsReady() && superAdmin,
+		"plugins.manage": s.cfg.PluginManager != nil,
+		"plugins.audit":  s.cfg.PluginManager != nil && s.cfg.PluginAuditWriter != nil,
 		// plugins.approvals gates a capability this deployment may not serve: the
 		// manager without the decision primitive refuses every lifecycle write
 		// (fail closed), so a client must be able to see that before offering the

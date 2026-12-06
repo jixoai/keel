@@ -4,8 +4,8 @@
 # model and an independent OTLP/HTTP JSON collector.
 #
 # Nothing is shared with a developer deployment:
-#   * PostgreSQL is a disposable cluster created by `keel db start` under a
-#     temporary directory (never the system cluster);
+#   * PostgreSQL is a disposable cluster created by scripts/lib/temp-pg.sh
+#     under a temporary directory (never the system cluster);
 #   * `keel serve` with auth=local-only in its generated project config binds
 #     one free port in 13600-13799 and the managed plugins root is temporary;
 #   * the OTLP collector and the scripted model are child processes of this
@@ -25,10 +25,12 @@
 #   KEEL_E2E_KEEP_STACK=1 ...                 # keep the stack for debugging
 #
 # Requirements: go (unless a binary is supplied), node, python3, curl, lsof,
-# pgrep, psql client and the PostgreSQL server tools (initdb/pg_ctl).
+# pgrep, psql client and the PostgreSQL server tools (initdb/pg_ctl/createdb).
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+# shellcheck source=lib/temp-pg.sh
+source "$ROOT/scripts/lib/temp-pg.sh"
 EVIDENCE="${KEEL_E2E_EVIDENCE:-$ROOT/openspec/changes/keel-plugin-telemetry/evidence/live-e2e}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/keel-telemetry-e2e.$STAMP.XXXXXX")"
@@ -179,7 +181,7 @@ teardown() {
   stop_child "$COLLECTOR_PID" collector "$residue"
 
   if [[ "$PG_STARTED" == "1" ]]; then
-    KEEL_HOME="$WORK/home" "$BIN" db stop --dir "$WORK/pg" >/dev/null 2>&1 || true
+    temp_pg_stop "$WORK/pg"
     local pg_alive="no"
     if [[ -f "$WORK/pg/postmaster.pid" ]]; then
       local pg_pid
@@ -283,12 +285,8 @@ fi
 # ---- 2. throwaway PostgreSQL ----------------------------------------------
 
 say "starting throwaway PostgreSQL on 127.0.0.1:$PG_PORT (database $DB_NAME)"
-KEEL_HOME="$WORK/home" "$BIN" db start \
-  --dir "$WORK/pg" --port "$PG_PORT" --database "$DB_NAME" --user keel \
-  >"$EVIDENCE/db-start.log" 2>&1 || { tail -40 "$EVIDENCE/db-start.log" >&2; fail "keel db start failed"; }
+DSN="$(temp_pg_start "$WORK/pg" "$PG_PORT" "$DB_NAME")" || { tail -40 "$WORK/pg/initdb.log" >&2 2>/dev/null || true; fail "initdb/pg_ctl failed"; }
 PG_STARTED=1
-DSN="$(KEEL_HOME="$WORK/home" "$BIN" db dsn --dir "$WORK/pg" 2>/dev/null)" || fail "keel db dsn failed"
-[[ -n "$DSN" ]] || fail "empty DSN"
 printf '%s\n' "$DSN" > "$WORK/dsn"
 chmod 600 "$WORK/dsn"
 say "PostgreSQL ready: $(psql "$DSN" -Atc 'select version()' | head -1)"
@@ -362,7 +360,7 @@ wait_http "http://127.0.0.1:$MODEL_PORT/health" "$MODEL_PID" "model" "$EVIDENCE/
 # ---- 5. real keel serve ----------------------------------------------------
 
 # Layered config: listener/auth/tenant/storage live in the generated project
-# layer; the DSN stays in the environment (storage.dsn_env = "KEEL_DSN").
+# layer; the DSN stays in the environment (the postgres mount's dsn_env = "KEEL_DSN").
 PROJECT="$WORK/serve-project"
 # shellcheck source=../lib/keel-project-config.sh
 source "$ROOT/scripts/lib/keel-project-config.sh"

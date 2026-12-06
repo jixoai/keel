@@ -21,7 +21,8 @@ import (
 	"github.com/jixoai/keel/internal/harnessapi"
 	"github.com/jixoai/keel/internal/hotrestart"
 	"github.com/jixoai/keel/internal/logsafe"
-	"github.com/jixoai/keel/internal/store"
+	"github.com/jixoai/keel/internal/storageengine"
+	"github.com/jixoai/keel/internal/storagemount"
 )
 
 // version is the keel product version. It is deliberately separate from the
@@ -78,12 +79,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runSkillsCmd(args[1:], stdout, stderr)
 	case "admin":
 		return runAdminCmd(args[1:], stdout, stderr)
-	case "db":
-		return runDBCmd(args[1:], stdout, stderr)
 	case "update":
 		return runUpdateCmd(args[1:], stdout, stderr)
 	case "doctor":
 		return runDoctorCmd(args[1:], stdout, stderr)
+	case "storage":
+		return runStorageCmd(args[1:], stdout, stderr)
 	case "version", "--version", "-v":
 		printVersion(stdout)
 		return 0
@@ -101,7 +102,7 @@ func usage(w io.Writer) {
 	fmt.Fprint(w, `keel — the Bot product shell over the Keel runtime
 
 Usage:
-  keel start [flags]     One-command local product: bundled/downloaded PostgreSQL + web, opens the browser
+  keel start [flags]     One-command local product: local SQLite mount + embedded web, opens the browser
   keel install [flags]   Register this binary as the platform app (macOS .app; no notarization)
   keel uninstall         Remove the installed app (keeps data unless --purge)
   keel serve [flags]     Host one project (Harness API /v1, web UI and SSE on one origin)
@@ -112,15 +113,14 @@ Usage:
   keel model <cmd>       Read/manage the model registry (providers|list|show|catalog|provider ...)
   keel skills <cmd>      Manage the tenant skill library (list|show|install|update|pin|unpin|remove|sources)
   keel admin <cmd>       Provision tenants, API keys and quotas (operator)
-  keel db <cmd>          Manage the local development PostgreSQL 18 cluster
-                         (start|stop|status|dsn|env|reset)
   keel update [flags]    Self-update from GitHub releases (--check|--force|--manifest|--mirror)
   keel doctor [flags]    Diagnose configuration and build artifacts
+  keel storage <cmd>     Inspect/change storage engines, mounts and bindings
   keel version           Print version and build information
 
 Deployment config (serve, daemon, admin):
   --project <root>         project directory containing keel.toml (serve: default .;
-                           admin: empty uses KEEL_DSN)
+                           admin: optional; without it the global config is used)
   --config <path>          global config (default $KEEL_HOME/config.toml or ~/.keel/config.toml)
   The effective document is global < <root>/keel.toml < <root>/keel.local.toml.
   Listener, auth, tenant, storage, assembly, MCP and module topology come only
@@ -145,7 +145,7 @@ Environment (serve, daemon; operational only):
 Environment (update):
   KEEL_UPDATE_MANIFEST     release page / custom manifest (persisted update.json wins)
   KEEL_UPDATE_MIRROR       gh-proxy prefix or {url} template for GitHub URLs
-  KEEL_DOWNLOAD_MIRROR     alias for the thin runtime downloader and updater
+  KEEL_DOWNLOAD_MIRROR     alias for the updater download mirror
   KEEL_GH_PROXY            alias for KEEL_DOWNLOAD_MIRROR
   KEEL_HOME                install state dir (update.json, runtime, data)
 
@@ -443,23 +443,31 @@ func applyProjectConfig(opts serveOptions, project *deploymentconfig.Project) (s
 		}
 		opts.TenantID = parsed
 	}
-	switch config.Storage.Backend {
-	case "":
-		// No storage section: runServe reports the typed configuration error.
-	case deploymentconfig.StoragePostgres:
-		opts.Backend = store.BackendPostgres
-		opts.DSN = project.Secrets.DSN
-	case deploymentconfig.StorageSQLite:
-		opts.Backend = store.BackendSQLite
-		opts.DSN = config.Storage.SQLiteControl
-		opts.SQLiteTenantDir = config.Storage.SQLiteTenants
-	default:
-		return opts, fmt.Errorf("storage.backend %q is not supported", config.Storage.Backend)
+	// The storage section is a named mount list now. This slice bridges the
+	// core mount back to the single-store fields the serve graph, admin and
+	// daemon still consume; slice 3.3 replaces those with Manager.Core().
+	if len(config.Storage.Mounts) > 0 || strings.TrimSpace(config.Storage.CoreMount) != "" {
+		selection, err := resolveCoreMount(config, project.Secrets)
+		if err != nil {
+			return opts, err
+		}
+		// The mount model is the runtime source of truth for serve.
+		opts.Storage = storagemount.Config{
+			CoreMount:    config.Storage.CoreMount,
+			Mounts:       append([]storageengine.MountSpec(nil), config.Storage.Mounts...),
+			DSNs:         project.Secrets.MountDSNs,
+			IdentityFile: storageIdentityFile(project),
+		}
+		// The legacy single-store fields stay populated so admin, daemon and the
+		// not-yet-migrated board/superagent wiring keep working in this slice.
+		opts.Backend = selection.Backend
+		opts.DSN = selection.DSN
+		opts.SQLiteTenantDir = selection.SQLiteTenantDir
+		opts.DisableRLS = selection.DisableRLS
+		opts.SQLiteBusyTimeout = selection.BusyTimeout
+		opts.SQLiteWALLimit = selection.WALLimit
+		opts.SQLiteFailClosedOnSyncError = selection.FailClosed
 	}
-	opts.DisableRLS = config.Storage.DisableRLS
-	opts.SQLiteBusyTimeout = config.Storage.SQLiteBusyTimeout
-	opts.SQLiteWALLimit = config.Storage.SQLiteWALLimit
-	opts.SQLiteFailClosedOnSyncError = config.Storage.SQLiteFailClosedOnSyncError
 	// storage.profile is carried as metadata in this build; the serve graph
 	// does not branch on it yet (single/cluster storage wiring lands with the
 	// merged config/storage branch).

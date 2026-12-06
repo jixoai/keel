@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -12,7 +13,8 @@ import (
 
 	"github.com/jixoai/keel/internal/deploymentconfig"
 	"github.com/jixoai/keel/internal/pluginstorage"
-	"github.com/jixoai/keel/internal/store"
+	"github.com/jixoai/keel/internal/storageengine"
+	"github.com/jixoai/keel/internal/storagemount"
 	"github.com/jixoai/keel/internal/superagent"
 )
 
@@ -266,29 +268,61 @@ func TestSuperagentEnabledNeedsStoragePath(t *testing.T) {
 	}
 }
 
-// TestSuperagentStorageConfigUsesResolvedBackend pins the review fix: the
-// namespace dialect follows the opened store's resolved backend, and a
-// sqlite:/plain control DSN maps to the same base directory even when
-// serveOptions.Backend is empty.
-func TestSuperagentStorageConfigUsesResolvedBackend(t *testing.T) {
-	pg := superagentStorageConfigForServe(serveOptions{
-		DSN: "postgres://core/db", DisableRLS: true,
-		Modules: deploymentconfig.ModulesConfig{Superagent: deploymentconfig.SuperagentModuleConfig{Schema: "agent_super"}},
-	}, store.BackendPostgres)
-	if pg.Backend != pluginstorage.KindPostgres || pg.DSN != "postgres://core/db" || pg.Schema != "agent_super" || !pg.DisableRLS {
+// TestSuperagentStorageConfigFromBinding pins the binding contract: the
+// namespace comes from the mount (its schema or its derived file), never from
+// the core DSN or a module key.
+func TestSuperagentStorageConfigFromBinding(t *testing.T) {
+	pgMount := storageengine.MountSpec{
+		Name: "team-pg", Engine: storageengine.KindPostgres,
+		Postgres: &storageengine.PostgresSettings{DSNEnv: "TEAM_DSN", Schema: "keel_team"},
+	}
+	pgLayout, err := storagemount.NewLayout(pgMount)
+	if err != nil {
+		t.Fatalf("NewLayout: %v", err)
+	}
+	pg := superagentStorageConfigForServe(superagentBinding{
+		Mount: pgMount, Layout: pgLayout, DSN: "postgres://team/db",
+	}, serveOptions{DisableRLS: true})
+	if pg.Backend != pluginstorage.KindPostgres || pg.DSN != "postgres://team/db" ||
+		pg.Schema != "keel_team_superagent" || !pg.DisableRLS {
 		t.Fatalf("postgres mapping = %+v", pg)
 	}
-	control := filepath.Join(t.TempDir(), "keel", "control.db")
-	wantBase := filepath.Dir(control)
-	for _, dsn := range []string{control, "sqlite:" + control} {
-		cfg := superagentStorageConfigForServe(serveOptions{DSN: dsn}, store.BackendSQLite)
-		if cfg.Backend != pluginstorage.KindSQLite || cfg.BaseDir != wantBase {
-			t.Fatalf("sqlite DSN %q mapping = %+v", dsn, cfg)
-		}
+
+	localMount := storageengine.MountSpec{
+		Name: "local", Engine: storageengine.KindSQLite,
+		SQLite: &storageengine.SQLiteSettings{Path: "/data/keel.db", BusyTimeout: 2 * time.Second},
 	}
-	projectHome := filepath.Join(t.TempDir(), "app")
-	cfg := superagentStorageConfigForServe(serveOptions{ProjectHome: projectHome}, store.BackendSQLite)
-	if cfg.BaseDir != filepath.Join(projectHome, "data") {
-		t.Fatalf("project-home base = %q", cfg.BaseDir)
+	localLayout, err := storagemount.NewLayout(localMount)
+	if err != nil {
+		t.Fatalf("NewLayout: %v", err)
+	}
+	// The derived namespace file is compared through filepath so the assertion
+	// holds on Windows (filepath.Clean("/data/keel.db") is "\data\keel.db").
+	wantSuperagentFile := filepath.Join(filepath.Dir(filepath.Clean("/data/keel.db")), "keel.superagent.db")
+	sqlite := superagentStorageConfigForServe(superagentBinding{Mount: localMount, Layout: localLayout}, serveOptions{})
+	if sqlite.Backend != pluginstorage.KindSQLite || sqlite.SQLitePath != wantSuperagentFile {
+		t.Fatalf("sqlite mapping = %+v", sqlite)
+	}
+	if sqlite.BusyTimeout != 2*time.Second {
+		t.Fatalf("busy timeout = %v, want the mount's", sqlite.BusyTimeout)
+	}
+}
+
+// TestSuperagentEnabledRequiresAResolvedBinding proves an enabled module cannot
+// map without a binding.
+func TestSuperagentEnabledRequiresAResolvedBinding(t *testing.T) {
+	_, err := superagentConfigFromBinding(
+		deploymentconfig.SuperagentModuleConfig{Enabled: true}, deploymentconfig.Secrets{}, superagentBinding{})
+	if !errors.Is(err, ErrSuperagentModuleConfig) {
+		t.Fatalf("error = %v, want ErrSuperagentModuleConfig", err)
+	}
+	if !strings.Contains(err.Error(), "no storage manager") {
+		t.Fatalf("error %q does not explain the missing manager", err)
+	}
+	stale := errors.New("storagemount: mount is bound but not configured: scope \"superagent\"")
+	_, err = superagentConfigFromBinding(
+		deploymentconfig.SuperagentModuleConfig{Enabled: true}, deploymentconfig.Secrets{}, superagentBinding{Err: stale})
+	if !errors.Is(err, ErrModuleStorage) || !errors.Is(err, stale) {
+		t.Fatalf("error = %v, want ErrModuleStorage wrapping the binding error", err)
 	}
 }

@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package kernel
 
 // Edge-wake tests for the SQLite kernel store. They pin PG pgTxn.Append's

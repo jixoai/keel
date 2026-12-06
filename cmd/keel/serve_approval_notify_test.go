@@ -1,5 +1,3 @@
-//go:build sqlite
-
 package main
 
 // Approval provenance and notifications used to be constructed from

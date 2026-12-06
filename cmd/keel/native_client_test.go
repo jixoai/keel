@@ -266,7 +266,6 @@ func TestDesktopLaunchPrefersNativeOverBrowser(t *testing.T) {
 
 func TestInstallMacAppStagesLayout(t *testing.T) {
 	runtimeDir := t.TempDir()
-	writeTreeFile(t, filepath.Join(runtimeDir, "pg", "bin", "initdb"), "pg")
 	writeTreeFile(t, filepath.Join(runtimeDir, "web", "index.html"), "<html>keel</html>")
 	writeTreeFile(t, filepath.Join(runtimeDir, "client", "Keel.app", "Contents", "MacOS", "Keel"), "runner")
 	writeTreeFile(t, filepath.Join(runtimeDir, "icon.icns"), "icns")
@@ -292,7 +291,6 @@ func TestInstallMacAppStagesLayout(t *testing.T) {
 		t.Fatalf("MacOS/keel mode = %v; want executable", info.Mode())
 	}
 	for _, rel := range []string{
-		filepath.Join("Contents", "Resources", "pg", "bin", "initdb"),
 		filepath.Join("Contents", "Resources", "web", "index.html"),
 		filepath.Join("Contents", "Resources", "client", "Keel.app", "Contents", "MacOS", "Keel"),
 		filepath.Join("Contents", "Resources", "icon.icns"),
@@ -336,7 +334,6 @@ func TestInstalledResourcesPointAtContentsResources(t *testing.T) {
 	app := filepath.Join(t.TempDir(), "Keel.app")
 	exe := filepath.Join(app, "Contents", "MacOS", "keel")
 	writeTreeFile(t, exe, "kernel")
-	writeTreeFile(t, filepath.Join(app, "Contents", "Resources", "pg", "bin", "initdb"), "pg")
 	writeTreeFile(t, filepath.Join(app, "Contents", "Resources", "web", "index.html"), "web")
 	marker := filepath.Join(app, "Contents", "Resources", ".keel-runtime")
 	if err := os.WriteFile(marker, []byte(signature+"\n"), 0o600); err != nil {

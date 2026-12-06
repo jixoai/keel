@@ -1,39 +1,35 @@
 # Release artifacts and size guardrails
 
-The release workflow (`.github/workflows/release.yml`) publishes one archive per
-variant and platform, plus the PostgreSQL runtime archives the thin variant
-downloads. A tag is the only trigger; nothing is built from a laptop.
+The release workflow (`.github/workflows/release.yml`) publishes one `keel`
+archive per platform, one web-client zip, and one checksum file. A tag is the
+only trigger; nothing is built from a laptop.
 
-## Variants
+## One artifact per platform
 
-| Asset | Build tag | Embedded | PostgreSQL |
+| Asset | Build | Embedded | PostgreSQL |
 |---|---|---|---|
-| `keel-<version>-<os>-<arch>` (default) | `keel_thin` | web.tar.gz, icon, README | downloaded on first `start`/`install`, SHA-256 verified |
-| `keel-full-<version>-<os>-<arch>` | `keel_pg_embedded` | web.tar.gz, icon, README, `pgassets/pg.txz` | embedded, fully offline |
-| `keel-lite-<version>-<os>-<arch>` | `sqlite keel_board_sqlite keel_lite` | SQLite core, board adapters, web.tar.gz | none (never embedded, never downloaded) |
-| `keel-pg-<pg-version>-<os>-<arch>.txz` | — | PostgreSQL 18 runtime | thin download source |
+| `keel-<version>-<os>-<arch>` (`.tar.gz`; `.zip` on Windows) | `go build ./cmd/keel` (tag-free) | web.tar.gz, native client where supported, icon, README, SQLite engine, board SQLite adapter | none: external mount only |
+| `keel-web-<version>.zip` | web client | the packaged NSH web build | none |
+| `SHA256SUMS.txt` | — | checksums for every asset | — |
 
-A plain `go build ./cmd/keel` is the source variant: no bundled runtime, uses
-PostgreSQL on `PATH`/`KEEL_PG_DIR` and `web/dist`. `cmd/keel/pgassets/` is a
-separate embedded tree so a stray PostgreSQL archive can never leak into a
-thin or lite build.
+There is no `keel-full`, `keel-lite`, or `keel-pg-*` asset, and no embedded or
+downloaded PostgreSQL runtime. There are no storage build tags: SQLite and the
+board SQLite adapter are compiled into every build unconditionally, so
+`go build ./cmd/keel` is the release build. A plain `go build ./cmd/keel` is
+also the source build; it embeds no web/native assets but opens a SQLite mount
+without any tag.
 
-## Runtime download (thin default)
+## No runtime download
 
-On first `start`, `install`, or local-DB start, the thin binary fetches:
-
-- `https://github.com/jixoai/keel/releases/download/v<version>/SHA256SUMS.txt`
-- `https://github.com/jixoai/keel/releases/download/v<version>/keel-pg-<pg>-<os>-<arch>.txz`
-
-It verifies the asset against the checksum, extracts it to
-`$KEEL_HOME/runtime/<version>/pg`, and writes `.pg-ready`. A matching marker
-makes later starts a no-op. The archive is streamed to a temp file (never held
-in RAM) and is limited to 256 MiB.
+`keel start` creates `$KEEL_HOME/data/keel.db`; it never fetches a database
+runtime. The single `keel` archive is the whole product download. An existing
+`$KEEL_HOME/dev-pg` or `runtime/*/pg` tree is ignored and may be removed.
+PostgreSQL is optional and external: a deployment that needs it declares a
+`[[storage.mounts]] engine = "postgres"` entry with `dsn_env`.
 
 ## Mirrors and the in-app updater
 
-The same mirror setting covers the runtime download and `keel update`. Mirror
-precedence, highest first:
+The mirror setting covers `keel update`. Mirror precedence, highest first:
 
 1. `--mirror` on `keel update`
 2. `$KEEL_HOME/update.json` (written by **Settings → About → Update**, mode 0600)
@@ -46,10 +42,10 @@ URL-escaped:
 
 ```bash
 # prefix form, e.g. a gh-proxy
-KEEL_DOWNLOAD_MIRROR=https://ghproxy.example/ ./keel start
+KEEL_DOWNLOAD_MIRROR=https://ghproxy.example/ ./keel update
 
 # template form
-KEEL_DOWNLOAD_MIRROR='https://mirror.example/fetch?url={url}' ./keel start
+KEEL_DOWNLOAD_MIRROR='https://mirror.example/fetch?url={url}' ./keel update
 
 # per-run CLI override
 ./keel update --mirror https://ghproxy.example/
@@ -57,12 +53,11 @@ KEEL_DOWNLOAD_MIRROR='https://mirror.example/fetch?url={url}' ./keel start
 
 Only GitHub hosts are rewritten; local/self-hosted URLs pass through unchanged.
 Plain HTTP is accepted only for loopback (`localhost`, `127.0.0.1`, `::1`);
-every other runtime or update URL must be HTTPS. The checksum and the archive
+every other update URL must be HTTPS. The checksum and the archive
 are both fetched through the configured mirror, so a mirror is trusted
 transport — use a mirror you control. The checksum detects truncation,
 corruption and a mixed-up asset, not a compromised mirror or release account. A
-signed manifest is future work; `keel-full` avoids the runtime download
-entirely.
+signed manifest is future work.
 
 The desktop product exposes the same updater at **Settings → About → Update**
 (`/v1/settings/update/*`, behind `update.read` / `update.manage`): current and
@@ -101,9 +96,11 @@ At build time the darwin binaries embed that archive; non-darwin binaries get a
 text placeholder. On first `start`/`install`, `ensureNativeClient` verifies the
 gzip payload, extracts it below `$KEEL_HOME/runtime/<version>/client` with a
 hash marker, and reuses it. `keel install` stages
-`Contents/{MacOS/keel,Resources/{pg,web,client,icon.png}}` and binds
-`Resources/.keel-runtime` to the embedded web/PG/client signatures; a binary
-replaced by the updater re-extracts instead of serving the old bundle.
+`Contents/{MacOS/keel,Resources/{web,client,icon.png}}` and binds
+`Resources/.keel-runtime` to the embedded web/client signatures; a binary
+replaced by the updater re-extracts instead of serving the old bundle. The
+installer warns and skips a legacy `$KEEL_HOME/dev-pg` or `runtime/*/pg` tree;
+it is no longer part of the app.
 
 The Go outer app waits for `/v1/ready`, then launches
 `Resources/client/Keel.app/Contents/MacOS/Keel` with
@@ -123,10 +120,10 @@ the web/Windows bundles). NSH treats an SVG tray icon as a template on macOS
 ## Windows application icon
 
 The Windows product is a zip containing the outer Go executable
-(`keel.exe`, `keel-full.exe` or `keel-lite.exe`) plus `README.md`; `keel.exe
-install` copies that executable to `%LOCALAPPDATA%\Keel\keel.exe` and creates
-the Start Menu shortcut. Explorer, the taskbar and the shortcut read the icon
-from the outer executable's PE resource section. The nested NSH client
+(`keel.exe`) plus `README.md`; `keel.exe install` copies that executable to
+`%LOCALAPPDATA%\Keel\keel.exe` and creates the Start Menu shortcut. Explorer,
+the taskbar and the shortcut read the icon from the outer executable's PE
+resource section. The nested NSH client
 (`client/Keel.exe`) has its own window icon from `nsh.json`, which is a
 different binary and does not satisfy this path.
 
@@ -155,7 +152,7 @@ go run ./scripts/verify-pe-icon /tmp/keel.exe
 
 The verifier cross-checks each group entry's dimensions and byte count against
 its `RT_ICON` payload and prints the resource RVA plus every size. The release
-workflow runs it on all three `windows/amd64` variants, so a variant that lost
+workflow runs it on the `windows/amd64` `keel.exe`, so a build that lost
 its icon fails before publication. `cmd/keel/windows_icon_test.go` additionally
 parses the committed `.syso` on any host, and
 `cmd/keel/install_test.go` pins the shortcut's `IconLocation=<exe>,0`.
@@ -170,39 +167,27 @@ All release builds use:
 
 ```
 CGO_ENABLED=0 GOOS=<os> GOARCH=<arch> go build \
-  -tags <variant> \
   -buildvcs=false -trimpath -ldflags "-s -w -X main.version=<version>"
 ```
 
-No UPX or unsafe binary packer. `-tags` is the only difference between the
-variants; the web payload is always the same compressed archive.
+No UPX or unsafe binary packer and no storage build tags: SQLite and board
+SQLite are linked unconditionally. The web payload is always the same
+compressed archive.
 
-## Measured sizes (macOS arm64, keel 0.9.2, PG 18.7.0)
+## Size baseline and guardrail
 
-Measured from the published v0.9.2 `darwin-arm64` assets: archives downloaded
-from the Release, binaries extracted and `stat`ed. The web and native payloads
-inside those archives are the ones CI published; a local rebuild can differ in
-the last bytes.
+v0.9.2 was the last multi-variant release. Its macOS arm64 reference numbers,
+kept only for comparison, are: thin `keel` 49.4 MB archive / 74.1 MB binary,
+`keel-lite` 51.4 MB / 78.9 MB, `keel-full` 121.2 MB / 145.8 MB, PostgreSQL
+runtime 67.9 MB, and `keel-web` 15.8 MB. The single `keel` archive combines the
+thin product with the SQLite engine, so the retired `keel-lite` archive is the
+closest reference; CI enforces a 60 MB ceiling. Record the first single-asset
+measurement here when it ships.
 
-| Artifact | Binary | Archive |
-|---|---:|---:|
-| `keel` (thin default) | 74,081,954 B (70.7 MiB) | 49,392,785 B (47.1 MiB) |
-| `keel-full` (self-contained) | 145,843,122 B (139.1 MiB) | 121,174,766 B (115.6 MiB) |
-| `keel-lite` (SQLite) | 78,890,498 B (75.2 MiB) | 51,416,149 B (49.0 MiB) |
-| `keel-pg-18.7.0-darwin-arm64.txz` | — | 71,220,732 B (67.9 MiB) |
-| `keel-web-0.9.2.zip` | — | 15,802,813 B (15.1 MiB) |
-| `client-arm64.tar.gz` (NSH `.app`, local build) | 42,303,344 B runner | 18,748,161 B (17.9 MiB) |
-
-The download page and release notes round these to 74.1 MB / 49.4 MB,
-145.8 MB / 121.2 MB, 78.9 MB / 51.4 MB and 67.9 MB. The separately published
-`keel-web-0.9.2.zip` is 15,802,813 B.
-
-The macOS thin archive grows by the embedded NSH client (18.7 MB arm64 /
-20.5 MB x86_64), which is the price of a single download that opens a native
-window. The published labels make the thin first run about 117.3 MB (49.4 MB
-archive + 67.9 MB runtime); `keel-full` remains the single-download offline
-option. Non-darwin builds embed a text placeholder instead of the client, so
-their archives stay at the previous thin scale.
+The macOS archive grows by the embedded NSH client (18.7 MB arm64 / 20.5 MB
+x86_64), which is the price of a single download that opens a native window.
+Non-darwin builds embed a text placeholder instead of the client; the Windows
+build embeds `client.zip` when the native job produced one.
 
 Archive bytes move slightly with tar timestamps; binary bytes can differ when
 a rebuild changes the embedded web/native payload or build metadata, so the
@@ -227,22 +212,19 @@ second compression of an already-compressed payload.
 
 | Asset class | Limit |
 |---|---:|
-| default `keel-*` archive | 60 MB |
-| `keel-lite-*` archive | 60 MB |
-| `keel-full-*` archive | 140 MB |
-| `keel-pg-*` runtime archive | 100 MB |
+| `keel-*` archive (`keel` and `keel-web` zip) | 60 MB |
 
 The step prints every artifact size before checking, so a regression is visible
 even below the limit. `scripts/binary-size.sh` separately gates Go binary growth
-per dependency change; it measures the source variant without release assets.
+per dependency change; it measures the source build without release assets.
 
 ## Remaining hotspots / next options
 
-- The PostgreSQL runtime is still ~68 MiB compressed (~300 MiB extracted) and
-  dominates `keel-full`. It is now optional and verified.
-- The web payload is ~15.8 MB (17.8 MiB) compressed and dominates the thin
-  binary. Next options: drop duplicate `.gz` sidecars when `.br` exists (the
-  server already prefers Brotli), or move the largest wasm chunks behind a
-  first-run cache.
-- Go code + runtime is ~39 MiB stripped; further gains need dependency audit,
-  not packing.
+- There is no PostgreSQL runtime asset or first-run database download; the
+  web payload (~15.8 MB) dominates the archive.
+- The macOS native client adds 18.7 MB (arm64) / 20.5 MB (x86_64).
+- The single binary is larger than the old thin artifact because it links the
+  SQLite engine; the old `keel-lite` archive (51.4 MB) is the closest reference.
+  The storage build tags are already gone (the release is `go build ./cmd/keel`),
+  so the remaining lever is auditing the Go dependency graph rather than packing.
+- Go code + runtime is ~39 MiB stripped before the SQLite engine.
