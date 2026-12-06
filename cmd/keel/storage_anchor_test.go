@@ -84,7 +84,7 @@ core_mount = "local"
 [[storage.mounts]]
 name = "local"
 engine = "sqlite"
-path = "` + filepath.Join(home, "data", "keel.db") + `"
+path = ` + tomlPath(filepath.Join(home, "data", "keel.db")) + `
 `
 	path := filepath.Join(home, "config.toml")
 	if err := os.WriteFile(path, []byte(document), 0o600); err != nil {
@@ -122,7 +122,7 @@ core_mount = "local"
 [[storage.mounts]]
 name = "local"
 engine = "sqlite"
-path = "` + filepath.Join(root, "data", "keel.db") + `"
+path = ` + tomlPath(filepath.Join(root, "data", "keel.db")) + `
 `
 	if err := os.WriteFile(filepath.Join(root, "keel.toml"), []byte(document), 0o600); err != nil {
 		t.Fatalf("write keel.toml: %v", err)
@@ -161,7 +161,7 @@ core_mount = "local"
 [[storage.mounts]]
 name = "local"
 engine = "sqlite"
-path = "` + filepath.Join(root, "data", "keel.db") + `"
+path = ` + tomlPath(filepath.Join(root, "data", "keel.db")) + `
 `
 	if err := os.WriteFile(filepath.Join(root, "keel.toml"), []byte(document), 0o600); err != nil {
 		t.Fatalf("write keel.toml: %v", err)

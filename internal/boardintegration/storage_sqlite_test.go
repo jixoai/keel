@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -49,8 +50,12 @@ func TestSQLiteBoardStorageMountAndRestart(t *testing.T) {
 	if err != nil {
 		t.Fatalf("stat board.db: %v", err)
 	}
-	if perm := info.Mode().Perm(); perm != 0o600 {
-		t.Fatalf("board.db mode = %#o, want 0600", perm)
+	// NTFS exposes no POSIX permission bits (it reports 0666 for every file),
+	// so the privacy assertion only holds on a POSIX filesystem.
+	if runtime.GOOS != "windows" {
+		if perm := info.Mode().Perm(); perm != 0o600 {
+			t.Fatalf("board.db mode = %#o, want 0600", perm)
+		}
 	}
 
 	const tenant = "tenant-a"
@@ -164,8 +169,10 @@ func TestSQLiteBoardStorageSchemeDSNs(t *testing.T) {
 				opened.Close()
 				if info, err := os.Stat(path); err != nil {
 					t.Fatalf("stat: %v", err)
-				} else if perm := info.Mode().Perm(); perm != 0o600 {
-					t.Fatalf("mode = %#o, want 0600", perm)
+				} else if runtime.GOOS != "windows" {
+					if perm := info.Mode().Perm(); perm != 0o600 {
+						t.Fatalf("mode = %#o, want 0600", perm)
+					}
 				}
 			})
 		}
@@ -328,7 +335,9 @@ func TestSQLiteBoardMountServesTaskAndRestarts(t *testing.T) {
 	}
 	if info, err := os.Stat(path); err != nil {
 		t.Fatalf("stat after restart: %v", err)
-	} else if perm := info.Mode().Perm(); perm != 0o600 {
-		t.Fatalf("board.db mode after restart = %#o, want 0600", perm)
+	} else if runtime.GOOS != "windows" {
+		if perm := info.Mode().Perm(); perm != 0o600 {
+			t.Fatalf("board.db mode after restart = %#o, want 0600", perm)
+		}
 	}
 }

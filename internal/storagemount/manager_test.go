@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -517,12 +518,15 @@ func TestAnchorJSONShape(t *testing.T) {
 			t.Fatalf("anchor missing %q: %s", key, data)
 		}
 	}
-	// The file is private.
+	// The file is private. NTFS reports 0666 for every file and has no POSIX
+	// bits, so the mode assertion is a POSIX-filesystem contract.
 	info, err := os.Stat(path)
 	if err != nil {
 		t.Fatalf("stat: %v", err)
 	}
-	if perm := info.Mode().Perm(); perm != 0o600 {
-		t.Fatalf("anchor mode = %#o, want 0600", perm)
+	if runtime.GOOS != "windows" {
+		if perm := info.Mode().Perm(); perm != 0o600 {
+			t.Fatalf("anchor mode = %#o, want 0600", perm)
+		}
 	}
 }
