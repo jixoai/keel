@@ -69,6 +69,19 @@ func setMetaTx(ctx context.Context, exec storage.Executor, dialect Dialect, key,
 	return nil
 }
 
+// setMetaIfAbsentTx writes a meta value only when the key is absent. It is
+// used for the deployment id: a registry that somehow lost its binding rows
+// must not mint a second identity and silently invalidate the on-disk anchor.
+func setMetaIfAbsentTx(ctx context.Context, exec storage.Executor, dialect Dialect, key, value string) error {
+	query := rebind(dialect,
+		`INSERT INTO storage_meta (key, value) VALUES ($1, $2)
+		 ON CONFLICT (key) DO NOTHING`)
+	if _, err := exec.Exec(ctx, query, key, value); err != nil {
+		return fmt.Errorf("storageregistry: write meta %q if absent: %w", key, err)
+	}
+	return nil
+}
+
 // CoreIdentity reads the stored core location hash (KeyCoreIdentity).
 func CoreIdentity(ctx context.Context, db storage.DB, dialect Dialect) (string, bool, error) {
 	return GetMeta(ctx, db, dialect, KeyCoreIdentity)

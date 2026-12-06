@@ -177,6 +177,24 @@ func TestManagerAnchorMatrix(t *testing.T) {
 		t.Fatal("a refused boot created the database file")
 	}
 
+	// 3b. Present anchor + a zero-byte control file: refuse before the adapter
+	// can initialize it. A new empty file is the common "point core elsewhere"
+	// mistake and must not be turned into a fresh deployment.
+	emptyPath := filepath.Join(t.TempDir(), "zero.db")
+	if err := os.WriteFile(emptyPath, nil, 0o600); err != nil {
+		t.Fatalf("create zero-byte control file: %v", err)
+	}
+	zeroCfg := cfg
+	zeroCfg.Mounts = []storageengine.MountSpec{sqliteCore("local", emptyPath)}
+	if _, err := Open(context.Background(), zeroCfg, deps); !errors.Is(err, ErrIdentityMismatch) {
+		t.Fatalf("anchor vs a zero-byte database: err = %v, want ErrIdentityMismatch", err)
+	}
+	if info, err := os.Stat(emptyPath); err != nil {
+		t.Fatalf("stat zero-byte control file: %v", err)
+	} else if info.Size() != 0 {
+		t.Fatalf("a refused boot initialized the zero-byte database (%d bytes)", info.Size())
+	}
+
 	// 4. Absent anchor + populated database: adopt, no refusal.
 	adoptDir := t.TempDir()
 	adoptPath := filepath.Join(adoptDir, "keel.db")

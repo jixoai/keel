@@ -267,6 +267,24 @@ func Open(ctx context.Context, cfg Config, deps Deps) (*Manager, error) {
 	if err := storageregistry.CheckSchema(ctx, control, dialect); err != nil {
 		return fail(err)
 	}
+	// When an anchor exists, the database must already carry the same random
+	// deployment id. Check before reconcileCoreMeta/EnsureDefaults: those write
+	// defaults, and a fresh database under an existing anchor must be refused
+	// without first minting a new id or seeding bindings.
+	if preflightErr == nil {
+		deploymentID, found, err := storageregistry.DeploymentID(ctx, control, dialect)
+		if err != nil {
+			return fail(err)
+		}
+		if !found {
+			return fail(fmt.Errorf("%w: anchor %s expects deployment_id %s but the core database has no deployment_id; restore the database or run the reset procedure",
+				ErrIdentityMismatch, anchorPath, preflightAnchor.DeploymentID))
+		}
+		if deploymentID != preflightAnchor.DeploymentID {
+			return fail(fmt.Errorf("%w: anchor %s has deployment_id %s but the core database has %s",
+				ErrIdentityMismatch, anchorPath, preflightAnchor.DeploymentID, deploymentID))
+		}
+	}
 	// The core identity and mount are recorded before defaults so a
 	// half-initialized database can never claim a different core later.
 	if err := reconcileCoreMeta(ctx, control, dialect, cfg.CoreMount, identity); err != nil {
@@ -530,8 +548,16 @@ func preflightAnchorAgainstLocation(anchor Anchor, configuredCore string, mount 
 		// knowable by connecting.
 		return nil
 	}
-	if _, err := os.Stat(layout.Core()); errors.Is(err, os.ErrNotExist) {
+	info, err := os.Stat(layout.Core())
+	if errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("%w: anchor records an existing deployment but the core control file %s is absent; restore the database or move the anchor with it",
+			ErrIdentityMismatch, layout.Core())
+	}
+	if err != nil {
+		return fmt.Errorf("%w: stat core control file %s: %v", ErrIdentityMismatch, layout.Core(), err)
+	}
+	if info.Size() == 0 {
+		return fmt.Errorf("%w: anchor records an existing deployment but the core control file %s is empty; restore the database or move the anchor with it",
 			ErrIdentityMismatch, layout.Core())
 	}
 	return nil

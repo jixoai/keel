@@ -89,7 +89,17 @@ func EnsureDefaults(ctx context.Context, db storage.DB, dialect Dialect, coreMou
 		{KeyCoreMount, coreMount},
 		{KeyDeploymentID, randomUUID()},
 	} {
-		if err := setMetaTx(ctx, tx, dialect, pair[0], pair[1]); err != nil {
+		// The deployment id is write-once: a registry that lost its binding
+		// rows must not mint a second identity that no longer matches the
+		// anchor. The other defaults are safe to refresh because this branch
+		// only runs on an otherwise-empty registry.
+		var err error
+		if pair[0] == KeyDeploymentID {
+			err = setMetaIfAbsentTx(ctx, tx, dialect, pair[0], pair[1])
+		} else {
+			err = setMetaTx(ctx, tx, dialect, pair[0], pair[1])
+		}
+		if err != nil {
 			return BindingSet{}, false, err
 		}
 	}

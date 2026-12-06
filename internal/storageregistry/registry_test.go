@@ -688,6 +688,33 @@ func TestRefusalAuditHasNoBindingSideEffect(t *testing.T) {
 	}
 }
 
+func TestEnsureDefaultsPreservesExistingDeploymentID(t *testing.T) {
+	// A registry that lost its binding rows (for example a half-recovered
+	// database) must not mint a second deployment id: the anchor on disk still
+	// names the first one. EnsureDefaults seeds bindings but leaves an existing
+	// id untouched.
+	db := openTestSQLite(t)
+	context := ctx(t)
+	if err := Migrate(context, db, DialectSQLite); err != nil {
+		t.Fatalf("Migrate: %v", err)
+	}
+	if err := SetMeta(context, db, DialectSQLite, KeyDeploymentID, "keep-me"); err != nil {
+		t.Fatalf("SetMeta deployment id: %v", err)
+	}
+	if _, created, err := EnsureDefaults(context, db, DialectSQLite, "local", nil); err != nil {
+		t.Fatalf("EnsureDefaults: %v", err)
+	} else if !created {
+		t.Fatal("EnsureDefaults did not seed the empty binding set")
+	}
+	id, found, err := DeploymentID(context, db, DialectSQLite)
+	if err != nil {
+		t.Fatalf("DeploymentID: %v", err)
+	}
+	if !found || id != "keep-me" {
+		t.Fatalf("deployment id = %q (found=%v), want keep-me", id, found)
+	}
+}
+
 func TestMetaReadAfterRestart(t *testing.T) {
 	// A second handle on the same file sees the rows written by the first:
 	// the registry is durable, not process-local.
