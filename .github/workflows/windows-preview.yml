@@ -19,6 +19,14 @@ name: Windows preview (not a release)
 #                    initializes a local SQLite mount under $KEEL_HOME.
 
 on:
+  # GitHub only accepts workflow_dispatch for workflows that exist on the
+  # default branch, and this preview branch is deliberately not merged into
+  # main. The push trigger scoped to this one branch is the dispatch mechanism
+  # while the preview lives here; workflow_dispatch is kept so the same file
+  # can be triggered by hand once it does reach the default branch.
+  push:
+    branches:
+      - chore/win-preview-artifact
   workflow_dispatch:
     inputs:
       version:
@@ -32,7 +40,7 @@ on:
 permissions:
   contents: read
 
-run-name: Windows preview (not a release) — ${{ github.ref_name }}
+run-name: Windows preview ${{ inputs.version || '0.11.0' }} (not a release) — ${{ github.ref_name }}
 
 concurrency:
   group: windows-preview-${{ github.ref }}
@@ -84,7 +92,9 @@ jobs:
           set -euo pipefail
           SOURCE="$(go run ./cmd/keel version | sed -n 's/^keel //p' | head -1)"
           test -n "$SOURCE" || { echo "::error::could not read the keel version constant"; exit 1; }
-          VERSION="${{ inputs.version }}"
+          # A push-triggered run has no inputs; the same default the workflow_dispatch
+          # form declares is applied here so both entry points agree.
+          VERSION="${{ inputs.version || '0.11.0' }}"
           # No tag drives this build, so the version is the workflow input: this
           # storage-mounts refactor is a documented breaking change and 0.11.0 is
           # the next plausible minor. The source constant is recorded beside it,
