@@ -91,7 +91,7 @@ import {
   type StorageMountView,
   type StorageScope,
 } from "../data/storage-admin";
-import { useStorageAutoRefresh } from "../data/storage-refresh";
+import { loadStorageSection, useStorageAutoRefresh } from "../data/storage-refresh";
 
 // ---- drafts (module-level, like every other settings section) -------------
 
@@ -945,12 +945,23 @@ export function StorageSection() {
           title="存储"
           description="引擎 → 挂载 → 绑定：core 固定，board 与 superagent 可以改绑到其他已声明的 mount。这里的改绑只改变下次启动打开哪个命名空间，不搬运任何数据。"
           action={
-            <Badge
-              testID="settings-storage-mode"
-              variant={writable() ? "success" : "secondary"}
-              label={writable() ? "可写" : "只读"}
-              icon={writable() ? "check" : "lock"}
-            />
+            <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+              {/* The tail's own word: live means the page is being pushed to;
+                  the poll is the fallback and says so (a reader must not think
+                  a silently stale page is live). */}
+              <Badge
+                testID="settings-storage-stream"
+                variant={store.storageLive() ? "success" : "secondary"}
+                label={store.storageLive() ? "实时" : "轮询"}
+                icon={store.storageLive() ? "wifi" : "refresh"}
+              />
+              <Badge
+                testID="settings-storage-mode"
+                variant={writable() ? "success" : "secondary"}
+                label={writable() ? "可写" : "只读"}
+                icon={writable() ? "check" : "lock"}
+              />
+            </View>
           }
         />
       </Card>
@@ -1022,12 +1033,10 @@ export function StorageSection() {
   );
 }
 
-/** The section's entry load (the settings page calls it when the section opens;
- * a harness may call it directly). Kept exported so the page needs no knowledge
- * of the data layer's coalescing. */
-export function loadStorageSection(): void {
-  void store.refreshStorage();
-}
+/** The section's entry load lives in `storage-refresh.ts` (one function for the
+ * page and a standalone mount), re-exported here so `settings.tsx` keeps one
+ * import site. */
+export { loadStorageSection } from "../data/storage-refresh";
 
 /** Tests/evidence: re-seed the module-level draft after a scenario reset. */
 export function resetStorageDraftsForTest(): void {

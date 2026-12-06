@@ -78,9 +78,13 @@ import {
   parseStorageBindings,
   parseStorageBindingsWrite,
   parseStorageEngines,
+  parseStorageEvent,
+  parseStorageEventSnapshot,
   parseStorageMount,
   parseStorageMounts,
   parseStorageProbe,
+  STORAGE_STREAM_MAX_RETRIES,
+  storageStreamRetryDelayMs,
   type StorageBindingsView,
   type StorageBindingsWriteRequest,
   type StorageBindingsWriteView,
@@ -88,6 +92,9 @@ import {
   type StorageMountView,
   type StorageMountsView,
   type StorageProbeView,
+  type StorageStreamHandlers,
+  type StorageStreamOfflineReason,
+  type StorageStreamState,
 } from "./storage-admin";
 import type {
   BoardActorsPage,
@@ -1714,6 +1721,176 @@ export class KeelHttp implements SettingsApi, BoardApi {
       body: JSON.stringify(request),
     });
     return parseStorageBindingsWrite(await response.json());
+  }
+
+  /** `GET /v1/storage/events` — the topology's SSE tail. A fetch stream (not
+   * `EventSource`) because the session bearer must be attached, and only the
+   * injected transport can set it; this is the same reason the session and
+   * board streams read through `transport()`.
+   *
+   * Frames: `event: snapshot` (mounts + bindings, so a reconnect renders at
+   * once), `event: storage` (one change fact — the page re-reads the
+   * projections), `: ping` (a comment the parser skips).
+   *
+   * Failure policy: 401/403 and an unwired deployment
+   * (`storage_events_unavailable`) are `offline` at once — retrying cannot
+   * help, and the page polls. Any other non-2xx, a missing body or a stream
+   * that ends is transient: a bounded backoff retries up to
+   * `STORAGE_STREAM_MAX_RETRIES`; after that the stream reports `offline`
+   * (`failed`) so the page keeps the poll. The returned function stops it. */
+  storageStream(handlers: StorageStreamHandlers): () => void {
+    let stopped = false;
+    let attempt = 0;
+    /** Set once a frame proves the stream healthy: a later close is a *fresh*
+     * stream (the backoff resets), while a 200 that never sends a frame keeps
+     * climbing the ladder (a proxy that accepts and hangs up must not become
+     * a 1s reconnect loop). */
+    let healthy = false;
+    let controller: AbortController | null = null;
+    let retryTimer: number | undefined;
+
+    const stop = (reason: StorageStreamOfflineReason, state: StorageStreamState = "offline") => {
+      stopped = true;
+      controller?.abort();
+      if (retryTimer !== undefined) clearTimeout(retryTimer);
+      handlers.onState?.(state, attempt, reason);
+      return reason;
+    };
+
+    const schedule = () => {
+      if (stopped) return;
+      if (attempt >= STORAGE_STREAM_MAX_RETRIES) {
+        stop("failed");
+        return;
+      }
+      const delay = storageStreamRetryDelayMs(attempt);
+      attempt += 1;
+      handlers.onState?.("reconnecting", attempt);
+      retryTimer = setTimeout(connect, delay) as unknown as number;
+    };
+
+    const connect = async () => {
+      if (stopped) return;
+      controller = new AbortController();
+      handlers.onState?.(attempt === 0 ? "connecting" : "reconnecting", attempt);
+      try {
+        const response = await this.transport()(this.url("/v1/storage/events"), {
+          headers: { Accept: "text/event-stream" },
+          signal: controller.signal,
+        });
+        if (!response.ok) {
+          if (response.status === 401 || response.status === 403) {
+            stop("permission");
+            return;
+          }
+          // An unwired deployment: the code, not the bare 503, is the signal.
+          if (response.status === 503) {
+            const failure = await readErrorBody(response);
+            if (failure.code === "storage_events_unavailable") {
+              stop("unsupported");
+              return;
+            }
+            schedule();
+            return;
+          }
+          schedule();
+          return;
+        }
+        if (!response.body) {
+          schedule();
+          return;
+        }
+        handlers.onState?.("live", 0);
+        await this.pumpStorage(response.body, handlers, () => {
+          // The first frame of this connection: it is a real stream.
+          if (!healthy) {
+            healthy = true;
+            attempt = 0;
+          }
+        });
+        if (stopped) return;
+        // A normal end (a proxy closing, a drain): open a new stream. The server
+        // regenerates the snapshot frame, so nothing is lost.
+        schedule();
+      } catch {
+        if (stopped) return;
+        schedule();
+      }
+    };
+
+    void connect();
+    return () => {
+      stop("stopped", "offline");
+    };
+  }
+
+  /** Reads the storage stream's frames. Frames split on blank lines; a comment
+   * line (`: ping`) is a heartbeat the caller never sees. Only the two named
+   * events are delivered, so an unknown `event:` name cannot look like a fact. */
+  private async pumpStorage(
+    body: ReadableStream<Uint8Array>,
+    handlers: StorageStreamHandlers,
+    onFrame: () => void,
+  ): Promise<void> {
+    const reader = body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        buffer = buffer.replace(/\r\n/g, "\n");
+        let boundary = buffer.indexOf("\n\n");
+        while (boundary >= 0) {
+          const frame = buffer.slice(0, boundary);
+          buffer = buffer.slice(boundary + 2);
+          onFrame();
+          this.storageFrame(frame, handlers);
+          boundary = buffer.indexOf("\n\n");
+        }
+      }
+      // A final frame without its blank line (a proxy cut the stream).
+      if (buffer.trim()) {
+        onFrame();
+        this.storageFrame(buffer, handlers);
+      }
+    } finally {
+      try {
+        reader.releaseLock();
+      } catch {
+        /* already released */
+      }
+    }
+  }
+
+  private storageFrame(text: string, handlers: StorageStreamHandlers) {
+    let name = "";
+    const data: string[] = [];
+    for (const line of text.split("\n")) {
+      if (!line || line.startsWith(":")) continue;
+      const colon = line.indexOf(":");
+      const field = colon >= 0 ? line.slice(0, colon) : line;
+      const value = colon >= 0 ? line.slice(colon + 1).replace(/^ /, "") : "";
+      if (field === "event") name = value;
+      else if (field === "data") data.push(value);
+    }
+    if (name === "" || data.length === 0) return;
+    const raw = data.join("\n");
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      // A truncated body is dropped: the next event (or the page's poll)
+      // re-reads, and a half-parsed fact must not draw a wrong row.
+      return;
+    }
+    if (name === "snapshot") {
+      const snapshot = parseStorageEventSnapshot(parsed);
+      if (snapshot) handlers.onSnapshot?.(snapshot);
+      return;
+    }
+    if (name === "storage") handlers.onEvent?.(parseStorageEvent(parsed));
   }
 
   // ---- skill library (change keel-harness-v2, W7 skills) ------------------

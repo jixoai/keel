@@ -85,10 +85,14 @@ import type {
   StorageBindingsWriteRequest,
   StorageBindingsWriteView,
   StorageEnginesView,
+  StorageEventSnapshotView,
+  StorageEventsApi,
   StorageFailure,
   StorageMountsView,
   StorageMountView,
   StorageProbeView,
+  StorageStreamOfflineReason,
+  StorageStreamState,
 } from "./storage-admin";
 import { storageFailureOf } from "./storage-admin";
 import {
@@ -513,6 +517,23 @@ class KeelStore {
   /** A committed binding write always needs a restart; the banner stays until
    * the reader dismisses it or the session ends. */
   readonly storageRestartRequired = signal(false);
+  // ---- storage realtime tail (change keel-storage-mounts, SSE) ------------
+
+  /** The last stream state the transport reported (connecting/live/
+   * reconnecting/offline). `live` is what the page's badge reads; `offline`
+   * means the scheduler falls back to the poll. */
+  readonly storageStreamState = signal<StorageStreamState>("connecting");
+  /** Why the stream stopped retrying (`stopped` leaves this null). A
+   * `permission`/`unsupported`/`failed` verdict keeps the stream closed for
+   * the rest of the section's visit; the poll is the refresher. */
+  readonly storageStreamOffline = signal<StorageStreamOfflineReason | null>(null);
+  /** The open stream's stop function and the stream generation (a stop from a
+   * previous mount must not clear the current one's signals). */
+  private storageStreamStop: (() => void) | null = null;
+  private storageStreamToken = 0;
+  /** Test/host seam for the tail (the harness supplies a fake stream). `null`
+   * uses the app's transport. */
+  private storageEventsClient: StorageEventsApi | null = null;
   /** Test/host seam (the harness answers the routes in memory through a real
    * `KeelHttp`, like `setSkillsTransport`). `null` uses the app's transport. */
   private storageClient: StorageApi | null = null;
@@ -1522,11 +1543,112 @@ class KeelStore {
     this.storageRestartRequired.set(false);
   }
 
+  /** Test/host seam: drive the topology tail without a network (the harness
+   * supplies a fake stream). `null` restores the app's transport. */
+  setStorageEventsTransport(client: StorageEventsApi | null): void {
+    this.storageEventsClient = client;
+  }
+
+  /** The transport the tail uses: the seam or the app's client. A transport
+   * without `storageStream` (an old one) reports "unsupported", so the page
+   * polls exactly like an unwired deployment. */
+  private storageEventsApi(): StorageEventsApi | null {
+    const client = (this.storageEventsClient ?? this.client) as Partial<StorageEventsApi>;
+    return typeof client.storageStream === "function" ? (client as StorageEventsApi) : null;
+  }
+
+  /** Is the tail live right now? The page's badge and the poll's skip rule. */
+  storageLive(): boolean {
+    return this.storageStreamState() === "live" && this.storageStreamOffline() === null;
+  }
+
+  /** Open the topology tail. One stream per section: a second call stops the
+   * previous one (the scheduler is idempotent, so it may call this on every
+   * render). The returned function stops it.
+   *
+   * The first frame (`snapshot`) applies straight to the projections — a
+   * reconnect then renders without a second GET, and a probe/binding fact
+   * arrives as a `storage` event that re-reads through `refreshStorage` (the
+   * facts never carry rows). A 403/unwired stream settles on `offline` and the
+   * scheduler keeps polling; a transient failure is retried by the transport
+   * with its bounded backoff. */
+  storageStream(): () => void {
+    this.storageStreamStop?.();
+    const api = this.storageEventsApi();
+    const token = ++this.storageStreamToken;
+    if (!api) {
+      this.storageStreamOffline.set("unsupported");
+      this.storageStreamState.set("offline");
+      return () => {};
+    }
+    this.storageStreamOffline.set(null);
+    this.storageStreamState.set("connecting");
+    const stop = api.storageStream({
+      onSnapshot: (snapshot) => {
+        if (token !== this.storageStreamToken) return;
+        this.applyStorageSnapshot(snapshot);
+      },
+      onEvent: () => {
+        if (token !== this.storageStreamToken) return;
+        // A fact is an invalidation hint: the row comes from the ordinary read.
+        this.storageRefresh = null;
+        void this.refreshStorage();
+      },
+      onState: (state, attempt, reason) => {
+        if (token !== this.storageStreamToken) return;
+        this.storageStreamState.set(state);
+        if (state !== "offline") {
+          void attempt;
+          return;
+        }
+        // A stop by the caller is not an offline deployment: the scheduler may
+        // open it again on re-entry.
+        if (reason === undefined || reason === "stopped") return;
+        this.storageStreamOffline.set(reason);
+      },
+    });
+    this.storageStreamStop = () => {
+      stop();
+      if (token === this.storageStreamToken) {
+        this.storageStreamStop = null;
+        this.storageStreamState.set("offline");
+      }
+    };
+    return this.storageStreamStop;
+  }
+
+  /** Apply a `snapshot` frame: the mounts, the bindings and the revision the
+   * stream opened on. A later read (or a `storage` fact) replaces them; the
+   * engine descriptors are not in the frame and are kept. */
+  private applyStorageSnapshot(snapshot: StorageEventSnapshotView): void {
+    this.storageStarted.set(true);
+    this.storageLoading.set(false);
+    this.storageFailure.set(null);
+    this.storageMounts.set({
+      coreMount: snapshot.coreMount,
+      bindingsRevision: snapshot.bindingsRevision,
+      mounts: snapshot.mounts,
+    });
+    this.storageBindings.set({ revision: snapshot.bindingsRevision, bindings: snapshot.bindings });
+    // The snapshot is the same data the entry GET returns, so the section can
+    // render without waiting for the read; probing unchecked mounts still goes
+    // through the ordinary route (the stream never probes).
+    for (const mount of snapshot.mounts) {
+      if (mount.health === "unchecked") void this.probeStorageMount(mount.name);
+    }
+  }
+
   /** Reset the section's state on logout/session change, like every other
    * settings surface. The in-flight read's token makes its own answer stale. */
   private resetStorageState() {
     this.storageToken += 1;
     this.storageRefresh = null;
+    // Stop the tail as well: its frames belong to the ended session.
+    this.storageStreamStop?.();
+    this.storageStreamStop = null;
+    this.storageStreamToken += 1;
+    this.storageStreamState.set("connecting");
+    this.storageStreamOffline.set(null);
     this.storageMounts.set(null);
     this.storageEngines.set(null);
     this.storageBindings.set(null);
