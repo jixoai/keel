@@ -56,11 +56,22 @@ Usage:
         Rebind a scope. core is refused: it is fixed by storage.core_mount.
         A successful write is restart-required.
 
+  keel storage reset-core [--project ...|--config ...] [--backup <dir>] --yes
+        The only explicit identity reset: backs up control/tenants/board/
+        superagent and the anchor, then mints a new deployment_id and reconciles
+        core_mount/core_identity to the CURRENT config. Bindings and their
+        revision are preserved; no data is deleted. SQLite core only (a
+        PostgreSQL core needs an external pg_dump and a fresh DSN). Without
+        --yes it only prints the plan. The deployment must be stopped.
+
 Flags:
   --project <root>    project directory containing keel.toml
   --config <path>     global config (default $KEEL_HOME/config.toml or ~/.keel/config.toml)
   --json              machine-readable output
   --expected-revision N  compare-and-swap revision for "bind" (default: current)
+  --backup <dir>      backup root for "reset-core" (default:
+                      <project>/.keel/storage-backups or $KEEL_HOME/storage-backups)
+  --yes               confirm "reset-core" (required; without it nothing is written)
 
 Exit codes: 0 ok, 1 error, 2 usage, 3 probe/health failure.
 `
@@ -94,6 +105,8 @@ func runStorageCmd(args []string, stdout, stderr io.Writer) int {
 		return runStorageBindings(args[1:], stdout, stderr)
 	case "bind":
 		return runStorageBind(args[1:], stdout, stderr)
+	case "reset-core":
+		return runStorageResetCore(args[1:], stdout, stderr)
 	case "help", "--help", "-h":
 		fmt.Fprint(stdout, storageUsage)
 		return 0
@@ -600,6 +613,186 @@ func runStorageBind(args []string, stdout, stderr io.Writer) int {
 	fmt.Fprintf(stdout, "bound %s -> %s at revision %d\n", scope, target, newRevision)
 	fmt.Fprintln(stdout, "restart_required=true: the running process keeps its opened namespaces")
 	return 0
+}
+
+// --- reset-core ------------------------------------------------------------
+
+// runStorageResetCore performs the one explicit identity reset. Without --yes it
+// prints the plan and exits 2; with it, it backs everything up first and only
+// then rewrites the identity.
+func runStorageResetCore(args []string, stdout, stderr io.Writer) int {
+	fs, flags := newStorageFlagSet("reset-core", stderr)
+	confirmed := fs.Bool("yes", false, "confirm the reset (required)")
+	backupDir := fs.String("backup", "", "backup root (default: <project>/.keel/storage-backups or $KEEL_HOME/storage-backups)")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	project, err := loadStorageProject(flags.project, flags.config)
+	if err != nil {
+		fmt.Fprintf(stderr, "keel storage reset-core: %v\n", err)
+		return 1
+	}
+	config := project.Config
+	if len(config.Storage.Mounts) == 0 {
+		fmt.Fprintf(stderr, "keel storage reset-core: storage is not configured: declare [[storage.mounts]] and set storage.core_mount\n")
+		return 1
+	}
+	target, err := resolveStorageResetTarget(project, config.Storage, flags.project, *backupDir)
+	if err != nil {
+		fmt.Fprintf(stderr, "keel storage reset-core: %v\n", err)
+		return 1
+	}
+	plan, err := storagemount.PlanResetCore(target.cfg)
+	if err != nil {
+		fmt.Fprintf(stderr, "keel storage reset-core: %v\n", err)
+		if errors.Is(err, storagemount.ErrResetPostgresCore) {
+			return 4
+		}
+		return 1
+	}
+	if flags.json && !*confirmed {
+		payload := map[string]any{
+			"coreMount":  plan.CoreMount,
+			"engine":     string(plan.Engine),
+			"anchor":     plan.AnchorPath,
+			"backupRoot": target.backupDir,
+			"sources":    storageResetSources(plan),
+			"confirmed":  false,
+		}
+		if err := writeStorageJSON(stdout, payload); err != nil {
+			fmt.Fprintf(stderr, "keel storage reset-core: %v\n", err)
+			return 1
+		}
+		return 2
+	}
+	if !*confirmed {
+		printStorageResetPlan(stdout, plan, target.backupDir)
+		fmt.Fprintln(stdout)
+		fmt.Fprintln(stdout, "nothing was written. Re-run with --yes to perform the reset.")
+		return 2
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	tenant := uuid.Nil
+	if raw := strings.TrimSpace(config.Server.Tenant); raw != "" {
+		parsed, parseErr := uuid.Parse(raw)
+		if parseErr != nil {
+			fmt.Fprintf(stderr, "keel storage reset-core: server.tenant %q is not a UUID\n", raw)
+			return 1
+		}
+		tenant = parsed
+	}
+	outcome, err := storagemount.ResetCoreResult(ctx, target.cfg, storagemount.Deps{TenantID: tenant}, target.backupDir)
+	if err != nil {
+		fmt.Fprintf(stderr, "keel storage reset-core: %v\n", err)
+		if outcome.BackupPath != "" {
+			fmt.Fprintf(stderr, "backup: %s (inspect before retrying)\n", outcome.BackupPath)
+		}
+		if errors.Is(err, storagemount.ErrResetPostgresCore) {
+			return 4
+		}
+		return 1
+	}
+	if flags.json {
+		payload := map[string]any{
+			"coreMount":        outcome.CoreMount,
+			"deploymentId":     outcome.DeploymentID,
+			"bindingsRevision": outcome.BindingsRevision,
+			"backup":           outcome.BackupPath,
+			"restartRequired":  true,
+		}
+		if err := writeStorageJSON(stdout, payload); err != nil {
+			fmt.Fprintf(stderr, "keel storage reset-core: %v\n", err)
+			return 1
+		}
+		return 0
+	}
+	fmt.Fprintf(stdout, "core identity reset on mount %s\n", outcome.CoreMount)
+	fmt.Fprintf(stdout, "new deployment_id: %s\n", outcome.DeploymentID)
+	fmt.Fprintf(stdout, "bindings revision preserved: %d\n", outcome.BindingsRevision)
+	fmt.Fprintf(stdout, "backup: %s\n", outcome.BackupPath)
+	fmt.Fprintln(stdout, "restart_required=true: restart keel serve to open the core with the new identity")
+	return 0
+}
+
+// storageResetTarget is the resolved reset input: the Manager config the same
+// document produces plus the backup root to write.
+type storageResetTarget struct {
+	cfg       storagemount.Config
+	backupDir string
+}
+
+// storageResetTarget resolves the Manager config and the backup root. The
+// default backup root sits outside the core database directory on purpose:
+// <project>/.keel/storage-backups, or $KEEL_HOME/storage-backups for a global
+// config.
+func resolveStorageResetTarget(project *deploymentconfig.Project, storage deploymentconfig.StorageConfig, projectRoot, explicitBackup string) (storageResetTarget, error) {
+	cfg := storagemount.Config{
+		CoreMount:    storage.CoreMount,
+		Mounts:       append([]storageengine.MountSpec(nil), storage.Mounts...),
+		DSNs:         project.Secrets.MountDSNs,
+		IdentityFile: storageIdentityFile(project),
+	}
+	root := strings.TrimSpace(explicitBackup)
+	if root == "" {
+		// A --project reset backs up beside the project's .keel/ anchor; a
+		// global-config reset backs up under $KEEL_HOME (the same home the
+		// default anchor uses). The two paths are distinct on purpose: a global
+		// config lives IN $KEEL_HOME, so <config dir>/.keel/ would nest one
+		// .keel inside another.
+		if strings.TrimSpace(projectRoot) != "" {
+			home := strings.TrimSpace(project.Home)
+			if home == "" {
+				home = strings.TrimSpace(project.Root)
+			}
+			if home != "" {
+				root = filepath.Join(home, ".keel", "storage-backups")
+			}
+		}
+		if root == "" {
+			if env := strings.TrimSpace(os.Getenv("KEEL_HOME")); env != "" {
+				root = filepath.Join(env, "storage-backups")
+			}
+		}
+	}
+	if root == "" {
+		return storageResetTarget{}, errors.New("a backup directory is required: pass --backup <dir> (KEEL_HOME is unset)")
+	}
+	return storageResetTarget{cfg: cfg, backupDir: root}, nil
+}
+
+// printStorageResetPlan explains what a confirmed run would do.
+func printStorageResetPlan(stdout io.Writer, plan storagemount.ResetCorePlan, backupRoot string) {
+	fmt.Fprintf(stdout, "core mount: %s (%s)\n", plan.CoreMount, plan.Engine)
+	fmt.Fprintf(stdout, "anchor: %s\n", plan.AnchorPath)
+	fmt.Fprintf(stdout, "backup root: %s (a <timestamp> directory is created inside)\n", backupRoot)
+	fmt.Fprintln(stdout, "sources to back up (consistent SQLite snapshot per database):")
+	for _, source := range plan.Sources {
+		state := "present"
+		if !source.Exists {
+			state = "absent (nothing to back up)"
+		}
+		kind := "file"
+		if source.Dir {
+			kind = "directory"
+		}
+		fmt.Fprintf(stdout, "  - %s (%s, %s)\n", source.Path, kind, state)
+	}
+	fmt.Fprintln(stdout, "then: mint a new deployment_id, reconcile core_mount/core_identity to the current config,")
+	fmt.Fprintln(stdout, "      rewrite the anchor. Bindings and their revision are preserved; no data is deleted.")
+}
+
+// storageResetSources renders the plan's sources for --json.
+func storageResetSources(plan storagemount.ResetCorePlan) []map[string]any {
+	out := make([]map[string]any, 0, len(plan.Sources))
+	for _, source := range plan.Sources {
+		kind := "file"
+		if source.Dir {
+			kind = "directory"
+		}
+		out = append(out, map[string]any{"path": source.Path, "kind": kind, "exists": source.Exists})
+	}
+	return out
 }
 
 // splitStoragePositional separates positional words from flags so a flag may

@@ -13,6 +13,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/jixoai/keel/internal/storagemount"
 )
 
 // storageCLIProject writes a two-mount SQLite project and returns its root.
@@ -281,6 +283,145 @@ func TestStorageCLIUsageErrors(t *testing.T) {
 		code, _, stderr := storageCLIRun(args...)
 		if code != 2 {
 			t.Fatalf("args %v exit = %d, want 2 (stderr %s)", args, code, stderr)
+		}
+	}
+}
+
+// TestStorageCLIResetCoreWithoutYesRefuses proves the confirmation gate: without
+// --yes the command prints the plan, exits 2 and writes nothing (no backup
+// directory, no anchor change).
+func TestStorageCLIResetCoreWithoutYesRefuses(t *testing.T) {
+	root := storageCLIProject(t)
+	code, stdout, stderr := storageCLIRun("reset-core", "--project", root)
+	if code != 2 {
+		t.Fatalf("exit = %d (want 2) stderr=%s", code, stderr)
+	}
+	for _, want := range []string{"core mount: core-local", "backup root:", "nothing was written"} {
+		if !strings.Contains(stdout, want) {
+			t.Fatalf("plan output missing %q:\n%s", want, stdout)
+		}
+	}
+	backupRoot := filepath.Join(root, ".keel", "storage-backups")
+	if _, err := os.Stat(backupRoot); !os.IsNotExist(err) {
+		t.Fatalf("a refused reset created %s", backupRoot)
+	}
+	if _, err := os.Stat(filepath.Join(root, ".keel", storagemount.AnchorFileName)); !os.IsNotExist(err) {
+		t.Fatalf("a refused reset wrote an anchor")
+	}
+}
+
+// TestStorageCLIResetCoreWithYes proves the confirmed path: a backup directory
+// holding the database snapshots and a manifest, a new anchor identity, and a
+// manager that opens cleanly afterwards.
+func TestStorageCLIResetCoreWithYes(t *testing.T) {
+	root := storageCLIProject(t)
+	// First open the project so the core registry and the anchor exist (a reset
+	// preserves the matrix and rewrites an existing identity).
+	if code, stdout, stderr := storageCLIRun("bind", "board", "team-local", "--project", root); code != 0 {
+		t.Fatalf("seed bind = %d stderr=%s stdout=%s", code, stderr, stdout)
+	}
+	before, err := storagemount.ReadAnchor(filepath.Join(root, ".keel", storagemount.AnchorFileName))
+	if err != nil {
+		t.Fatalf("read anchor: %v", err)
+	}
+
+	code, stdout, stderr := storageCLIRun("reset-core", "--project", root, "--yes")
+	if code != 0 {
+		t.Fatalf("reset-core = %d stderr=%s", code, stderr)
+	}
+	if !strings.Contains(stdout, "new deployment_id:") || !strings.Contains(stdout, "backup:") {
+		t.Fatalf("reset output lacks the identity/backup lines:\n%s", stdout)
+	}
+	if !strings.Contains(stdout, "restart_required=true") {
+		t.Fatalf("reset output does not say restart is required:\n%s", stdout)
+	}
+	after, err := storagemount.ReadAnchor(filepath.Join(root, ".keel", storagemount.AnchorFileName))
+	if err != nil {
+		t.Fatalf("read new anchor: %v", err)
+	}
+	if after.DeploymentID == before.DeploymentID || after.DeploymentID == "" {
+		t.Fatalf("deployment id did not change: %q -> %q", before.DeploymentID, after.DeploymentID)
+	}
+	if after.CoreMount != "core-local" {
+		t.Fatalf("anchor core mount = %q", after.CoreMount)
+	}
+
+	// The backup directory carries the control snapshot and the manifest.
+	backupRoot := filepath.Join(root, ".keel", "storage-backups")
+	entries, err := os.ReadDir(backupRoot)
+	if err != nil {
+		t.Fatalf("backup root: %v", err)
+	}
+	if len(entries) != 1 {
+		t.Fatalf("backup root entries = %v, want one timestamp dir", entries)
+	}
+	stamp := filepath.Join(backupRoot, entries[0].Name())
+	for _, want := range []string{"keel.db", "manifest.json"} {
+		if _, err := os.Stat(filepath.Join(stamp, want)); err != nil {
+			t.Fatalf("backup missing %q: %v", want, err)
+		}
+	}
+
+	// The matrix survived and a normal manager open now succeeds.
+	code, stdout, stderr = storageCLIRun("bindings", "--project", root, "--json")
+	if code != 0 {
+		t.Fatalf("bindings after reset = %d stderr=%s", code, stderr)
+	}
+	var view struct {
+		Revision int64 `json:"revision"`
+		Bindings []struct {
+			Scope string `json:"scope"`
+			Mount string `json:"mount"`
+		} `json:"bindings"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &view); err != nil {
+		t.Fatalf("bindings JSON: %v\n%s", err, stdout)
+	}
+	if view.Revision != 2 {
+		t.Fatalf("revision after reset = %d, want the preserved 2", view.Revision)
+	}
+	boardMount := ""
+	for _, binding := range view.Bindings {
+		if binding.Scope == "board" {
+			boardMount = binding.Mount
+		}
+	}
+	if boardMount != "team-local" {
+		t.Fatalf("board binding after reset = %q, want team-local", boardMount)
+	}
+}
+
+// TestStorageCLIResetCoreRefusesPostgres proves a PG core exits 4 with the
+// pg_dump guidance and writes nothing.
+func TestStorageCLIResetCoreRefusesPostgres(t *testing.T) {
+	root := t.TempDir()
+	document := `version = 1
+
+[storage]
+core_mount = "team-pg"
+
+[[storage.mounts]]
+name = "team-pg"
+engine = "postgres"
+dsn_env = "KEEL_TEAM_DSN"
+`
+	if err := os.WriteFile(filepath.Join(root, "keel.toml"), []byte(document), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// The loader validates that the DSN variable is resolved; the reset must
+	// refuse BEFORE any connection is attempted, so a placeholder value is
+	// enough (and unreachable).
+	t.Setenv("KEEL_TEAM_DSN", "postgres://keel:secret@127.0.0.1:1/keel")
+	for _, args := range [][]string{
+		{"reset-core", "--project", root},
+		{"reset-core", "--project", root, "--yes"},
+	} {
+		code, _, stderr := storageCLIRun(args...)
+		if code != 4 {
+			t.Fatalf("%v exit = %d, want 4 (stderr %s)", args, code, stderr)
+		}
+		if !strings.Contains(stderr, "pg_dump") {
+			t.Fatalf("%v does not name the pg_dump boundary: %s", args, stderr)
 		}
 	}
 }

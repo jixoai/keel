@@ -753,3 +753,82 @@ func TestMetaReadAfterRestart(t *testing.T) {
 		t.Fatalf("deployment id changed across restart: %q vs %q (%v)", again, deployment, err)
 	}
 }
+
+// TestResetIdentityRewritesTheTripleAndPreservesBindings pins the reset-core
+// contract at the registry layer: a new id/mount/identity lands in one write,
+// the binding matrix and its revision are untouched, and the new identity is
+// readable after a reopen.
+func TestResetIdentityRewritesTheTripleAndPreservesBindings(t *testing.T) {
+	dir := t.TempDir()
+	path := dir + "/control.db"
+	first := openTestSQLiteAt(t, path)
+	context := ctx(t)
+	if err := Migrate(context, first, DialectSQLite); err != nil {
+		t.Fatalf("Migrate: %v", err)
+	}
+	set, _, err := EnsureDefaults(context, first, DialectSQLite, "old-mount", nil)
+	if err != nil {
+		t.Fatalf("EnsureDefaults: %v", err)
+	}
+	if _, err := PutBindings(context, first, DialectSQLite,
+		map[string]string{ScopeBoard: "team"}, set.Revision, "test"); err != nil {
+		t.Fatalf("PutBindings: %v", err)
+	}
+	oldID, _, err := DeploymentID(context, first, DialectSQLite)
+	if err != nil {
+		t.Fatalf("DeploymentID: %v", err)
+	}
+	revision, err := ResetIdentity(context, first, DialectSQLite, "new-id", "new-mount", "new-identity")
+	if err != nil {
+		t.Fatalf("ResetIdentity: %v", err)
+	}
+	if revision != 2 {
+		t.Fatalf("preserved revision = %d, want 2", revision)
+	}
+	id, found, err := DeploymentID(context, first, DialectSQLite)
+	if err != nil || !found || id != "new-id" || id == oldID {
+		t.Fatalf("deployment id = %q (found=%v, err=%v)", id, found, err)
+	}
+	if mount, found, err := CoreMount(context, first, DialectSQLite); err != nil || !found || mount != "new-mount" {
+		t.Fatalf("core mount = %q (found=%v, err=%v)", mount, found, err)
+	}
+	if identity, found, err := CoreIdentity(context, first, DialectSQLite); err != nil || !found || identity != "new-identity" {
+		t.Fatalf("core identity = %q (found=%v, err=%v)", identity, found, err)
+	}
+	// The binding rows still name team for board at the same revision.
+	after, err := GetBindings(context, first, DialectSQLite)
+	if err != nil {
+		t.Fatalf("GetBindings: %v", err)
+	}
+	if after.Revision != 2 {
+		t.Fatalf("revision after reset = %d, want 2", after.Revision)
+	}
+	for _, binding := range after.Bindings {
+		if binding.Scope == ScopeBoard && binding.Mount != "team" {
+			t.Fatalf("board binding changed: %+v", binding)
+		}
+		if binding.Revision != 2 {
+			t.Fatalf("binding row %+v lost the global revision", binding)
+		}
+	}
+	first.Close()
+	// The triple survives a reopen.
+	second := openTestSQLiteAt(t, path)
+	if id, _, err := DeploymentID(context, second, DialectSQLite); err != nil || id != "new-id" {
+		t.Fatalf("reopened deployment id = %q (%v)", id, err)
+	}
+	second.Close()
+}
+
+// TestResetIdentityRefusesAnEmptyRegistry proves a reset never mints an
+// identity for a database with no binding rows to preserve.
+func TestResetIdentityRefusesAnEmptyRegistry(t *testing.T) {
+	db := openTestSQLite(t)
+	context := ctx(t)
+	if err := Migrate(context, db, DialectSQLite); err != nil {
+		t.Fatalf("Migrate: %v", err)
+	}
+	if _, err := ResetIdentity(context, db, DialectSQLite, "id", "mount", "identity"); !errors.Is(err, ErrRegistryEmpty) {
+		t.Fatalf("ResetIdentity on an empty registry = %v, want ErrRegistryEmpty", err)
+	}
+}

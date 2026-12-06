@@ -97,6 +97,52 @@ func DeploymentID(ctx context.Context, db storage.DB, dialect Dialect) (string, 
 	return GetMeta(ctx, db, dialect, KeyDeploymentID)
 }
 
+// ResetIdentity rewrites the core identity triple — deployment_id, core_mount
+// and core_identity — in one transaction, returning the bindings revision it
+// preserved. It is the destructive, operator-confirmed half of
+// `keel storage reset-core` and never touches storage_bindings or the revision:
+// a reset changes who the core database is, not what is bound where.
+//
+// An empty registry is refused (ErrRegistryEmpty): a reset must preserve an
+// existing binding matrix, so an uninitialized database is initialized first.
+func ResetIdentity(ctx context.Context, db storage.DB, dialect Dialect,
+	deploymentID, coreMount, coreIdentity string) (int64, error) {
+	if db == nil {
+		return 0, errors.New("storageregistry: database is required")
+	}
+	deploymentID = strings.TrimSpace(deploymentID)
+	coreMount = strings.TrimSpace(coreMount)
+	coreIdentity = strings.TrimSpace(coreIdentity)
+	if deploymentID == "" || coreMount == "" || coreIdentity == "" {
+		return 0, fmt.Errorf("%w: deployment id, core mount and core identity are required", ErrInvalidMountName)
+	}
+	tx, err := db.Begin(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("storageregistry: reset identity begin: %w", err)
+	}
+	defer tx.Rollback(ctx)
+	existing, revision, err := readBindingsTx(ctx, tx, dialect)
+	if err != nil {
+		return 0, err
+	}
+	if len(existing) == 0 {
+		return 0, fmt.Errorf("%w: call EnsureDefaults before resetting the identity", ErrRegistryEmpty)
+	}
+	for _, pair := range [][2]string{
+		{KeyDeploymentID, deploymentID},
+		{KeyCoreMount, coreMount},
+		{KeyCoreIdentity, coreIdentity},
+	} {
+		if err := setMetaTx(ctx, tx, dialect, pair[0], pair[1]); err != nil {
+			return 0, err
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return 0, fmt.Errorf("storageregistry: reset identity commit: %w", err)
+	}
+	return revision, nil
+}
+
 // AppendAudit appends one standalone audit row outside a transaction. Binding
 // writes call appendAuditTx instead, so their audit row commits with the
 // binding rows. Detail must be a JSON object; an empty value becomes "{}" and a
