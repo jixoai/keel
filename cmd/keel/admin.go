@@ -161,27 +161,15 @@ func (t *adminTarget) open(ctx context.Context, stderr io.Writer) (*store.Store,
 	if t == nil || t.project == nil {
 		return adminStore(ctx, stderr)
 	}
-	storage := t.project.Config.Storage
-	cfg := store.Config{
-		DSN:                         storage.SQLiteControl,
-		SQLiteTenantDir:             storage.SQLiteTenants,
-		DisableRLS:                  storage.DisableRLS,
-		SQLiteBusyTimeout:           storage.SQLiteBusyTimeout,
-		SQLiteWALLimit:              storage.SQLiteWALLimit,
-		SQLiteFailClosedOnSyncError: storage.SQLiteFailClosedOnSyncError,
+	selection, err := resolveCoreMount(t.project.Config, t.project.Secrets)
+	if err != nil {
+		return nil, fmt.Errorf("project %s: %w", t.project.Root, err)
 	}
-	switch storage.Backend {
-	case deploymentconfig.StoragePostgres:
-		cfg.Backend = store.BackendPostgres
-		cfg.DSN = t.project.Secrets.DSN
-	case deploymentconfig.StorageSQLite:
-		cfg.Backend = store.BackendSQLite
-	default:
-		return nil, fmt.Errorf("project %s has no [storage] selection; set [storage] backend = \"sqlite\" or \"postgres\"", t.project.Root)
-	}
+	cfg := selection.storeConfig(uuid.Nil, nil)
 	st, err := store.Open(ctx, cfg)
 	if err != nil {
-		return nil, fmt.Errorf("project %s storage (%s): %w", t.project.Root, storage.Backend, err)
+		return nil, fmt.Errorf("project %s storage (mount %s, %s): %w",
+			t.project.Root, selection.Mount.Name, selection.Backend, err)
 	}
 	return st, nil
 }

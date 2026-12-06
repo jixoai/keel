@@ -39,6 +39,13 @@ func openTestSQLite(t *testing.T) *sqliteSQLDB {
 // openTestSQLiteAt opens (or reopens) a SQLite database at an explicit path.
 // Reopening the same path is how the restart-durability test proves rows
 // survive a handle close.
+//
+// Every handle is registered for cleanup. On Windows a TempDir removal fails
+// with "file is being used by another process" when a database/sql pool is
+// still open, and a previous test's leaked handle would also fail the NEXT
+// test's cleanup, not only its own. t.Cleanup runs in LIFO order: the handle
+// registered last closes first, and t.TempDir's own removal was registered
+// before this one, so the close always precedes the removal.
 func openTestSQLiteAt(t *testing.T, path string) *sqliteSQLDB {
 	t.Helper()
 	handle, err := sql.Open("sqlite", "file:"+path+
@@ -52,7 +59,9 @@ func openTestSQLiteAt(t *testing.T, path string) *sqliteSQLDB {
 		_ = handle.Close()
 		t.Fatalf("ping sqlite %s: %v", path, err)
 	}
-	return &sqliteSQLDB{db: handle}
+	db := &sqliteSQLDB{db: handle}
+	t.Cleanup(db.closeErr)
+	return db
 }
 
 func (d *sqliteSQLDB) Query(ctx context.Context, query string, args ...any) (storage.Rows, error) {
@@ -89,7 +98,13 @@ func (d *sqliteSQLDB) Acquire(context.Context) (storage.Conn, error) {
 
 func (d *sqliteSQLDB) Ping(ctx context.Context) error { return d.db.PingContext(ctx) }
 
+// Close implements storage.DB. It reports nothing because the contract's
+// Close does not; closeErr is the error-returning form the test cleanup uses.
 func (d *sqliteSQLDB) Close() { _ = d.db.Close() }
+
+// closeErr closes the pool and reports why. It runs from t.Cleanup so a leaked
+// handle cannot make a TempDir removal fail on Windows.
+func (d *sqliteSQLDB) closeErr() { _ = d.db.Close() }
 
 func (d *sqliteSQLDB) Capabilities() storage.Capabilities {
 	return storage.Capabilities{Durable: true, Migrations: true}

@@ -17,6 +17,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/pelletier/go-toml/v2"
+
+	"github.com/jixoai/keel/internal/storageengine"
 )
 
 // Option configures LoadGlobal/LoadProject.
@@ -261,6 +263,14 @@ type assemblyLayer struct {
 }
 
 type storageLayer struct {
+	CoreMount *string `toml:"core_mount"`
+	// Mounts is the [[storage.mounts]] table array. It replaces wholesale, so a
+	// local overlay that declares it replaces every inherited mount.
+	Mounts *[]mountLayer `toml:"mounts"`
+
+	// Deprecated single-backend keys. They are decoded so the loader can name
+	// them in a typed error with a new example instead of a generic unknown
+	// field; they are never translated. Slice 5 removes the fields entirely.
 	Backend                     *string `toml:"backend"`
 	Profile                     *string `toml:"profile"`
 	DSNEnv                      *string `toml:"dsn_env"`
@@ -270,6 +280,35 @@ type storageLayer struct {
 	SQLiteWALLimit              *string `toml:"wal_limit"`
 	SQLiteFailClosedOnSyncError *bool   `toml:"sqlite_fail_closed_on_sync_error"`
 	DisableRLS                  *bool   `toml:"disable_rls"`
+}
+
+// mountLayer is one [[storage.mounts]] entry. Every engine setting lives here
+// as a pointer so an explicitly empty value is distinguishable from "not
+// declared"; the engine validator then decides which keys a mount may carry.
+type mountLayer struct {
+	Name                  *string            `toml:"name"`
+	Engine                *string            `toml:"engine"`
+	Path                  *string            `toml:"path"`
+	Tenants               *string            `toml:"tenants"`
+	DSNEnv                *string            `toml:"dsn_env"`
+	Schema                *string            `toml:"schema"`
+	Profile               *string            `toml:"profile"`
+	BusyTimeout           *string            `toml:"busy_timeout"`
+	WALLimit              *string            `toml:"wal_limit"`
+	Synchronous           *string            `toml:"synchronous"`
+	FailClosedOnSyncError *bool              `toml:"fail_closed_on_sync_error"`
+	MaxConns              *int               `toml:"max_conns"`
+	DisableRLS            *bool              `toml:"disable_rls"`
+	Namespaces            *map[string]string `toml:"namespaces"`
+}
+
+// mountSettings returns the raw mount documents of a layer. A nil pointer means
+// the layer declares no mounts at all.
+func (s *storageLayer) mountSettings() []mountLayer {
+	if s == nil || s.Mounts == nil {
+		return nil
+	}
+	return *s.Mounts
 }
 
 type modulesLayer struct {
@@ -442,15 +481,14 @@ func validateLayer(layer Layer, path string, cfg *fileConfig) error {
 		}
 	}
 	if cfg.Storage != nil {
-		if err := validateBackendAndProfile(fail, "storage",
-			cfg.Storage.Backend, cfg.Storage.Profile); err != nil {
+		if err := rejectLegacyStorageKeys(fail, cfg.Storage); err != nil {
 			return err
 		}
-		if err := validateDurationString(fail, "storage.sqlite_busy_timeout", cfg.Storage.SQLiteBusyTimeout); err != nil {
-			return err
-		}
-		if err := validateByteSizeString(fail, "storage.wal_limit", cfg.Storage.SQLiteWALLimit); err != nil {
-			return err
+		for index, mount := range cfg.Storage.mountSettings() {
+			key := fmt.Sprintf("storage.mounts[%d]", index)
+			if err := validateMountLayer(fail, key, mount); err != nil {
+				return err
+			}
 		}
 	}
 	if cfg.Modules != nil && cfg.Modules.Board != nil {
@@ -525,6 +563,92 @@ func validateLayer(layer Layer, path string, cfg *fileConfig) error {
 	return nil
 }
 
+// legacyStorageExample is the copy-paste snippet a deprecated-key error shows.
+// It is deliberately minimal: one local SQLite mount and the core_mount
+// pointer, which is everything a single-database deployment needs.
+const legacyStorageExample = `[[storage.mounts]]
+name = "local"
+engine = "sqlite"
+path = "./data/keel.db"
+
+[storage]
+core_mount = "local"`
+
+// legacyStorageKey describes one removed single-backend key.
+type legacyStorageKey struct {
+	key  string
+	set  func(*storageLayer) bool
+	note string
+}
+
+// legacyStorageKeys lists every removed [storage] key with the reason it is
+// gone. A key is rejected by name so the message names the exact file and key
+// instead of reporting an unknown-field decode error or silently translating it.
+func legacyStorageKeys() []legacyStorageKey {
+	return []legacyStorageKey{
+		{"storage.backend", func(s *storageLayer) bool { return s.Backend != nil },
+			"storage is selected per mount now; backend no longer exists"},
+		{"storage.profile", func(s *storageLayer) bool { return s.Profile != nil },
+			"profile is a per-mount setting (storage.mounts[].profile)"},
+		{"storage.dsn_env", func(s *storageLayer) bool { return s.DSNEnv != nil },
+			"dsn_env is a per-mount setting (storage.mounts[].dsn_env)"},
+		{"storage.sqlite_control", func(s *storageLayer) bool { return s.SQLiteControl != nil },
+			"the SQLite control database is a per-mount path (storage.mounts[].path)"},
+		{"storage.sqlite_tenants", func(s *storageLayer) bool { return s.SQLiteTenants != nil },
+			"the tenant directory is a per-mount setting (storage.mounts[].tenants)"},
+		{"storage.sqlite_busy_timeout", func(s *storageLayer) bool { return s.SQLiteBusyTimeout != nil },
+			"the writer wait is a per-mount setting (storage.mounts[].busy_timeout)"},
+		{"storage.wal_limit", func(s *storageLayer) bool { return s.SQLiteWALLimit != nil },
+			"the WAL limit is a per-mount setting (storage.mounts[].wal_limit)"},
+		{"storage.sqlite_fail_closed_on_sync_error", func(s *storageLayer) bool { return s.SQLiteFailClosedOnSyncError != nil },
+			"fail-closed is a per-mount setting (storage.mounts[].fail_closed_on_sync_error)"},
+		{"storage.disable_rls", func(s *storageLayer) bool { return s.DisableRLS != nil },
+			"disable_rls is a per-mount setting (storage.mounts[].disable_rls)"},
+	}
+}
+
+// rejectLegacyStorageKeys fails on any removed top-level storage key. There is
+// no translation and no fallback: the operator rewrites the document.
+func rejectLegacyStorageKeys(fail func(string, string, ...any) error, storage *storageLayer) error {
+	for _, legacy := range legacyStorageKeys() {
+		if !legacy.set(storage) {
+			continue
+		}
+		return fail(legacy.key,
+			"%s was removed; %s. Replace the [storage] table with a mount list:\n%s",
+			legacy.key, legacy.note, legacyStorageExample)
+	}
+	return nil
+}
+
+// validateMountLayer checks the shape of one mount entry before any effective
+// document is built: the name and engine are required strings, durations and
+// byte sizes parse, and numeric settings are non-negative. Engine-specific
+// cross-key rules are left to storageengine.ValidateMounts so there is exactly
+// one authority for them.
+func validateMountLayer(fail func(string, string, ...any) error, key string, mount mountLayer) error {
+	if mount.Name == nil || strings.TrimSpace(*mount.Name) == "" {
+		return fail(key+".name", "a mount entry must name a mount")
+	}
+	if mount.Engine == nil || strings.TrimSpace(*mount.Engine) == "" {
+		return fail(key+".engine", "a mount entry must name an engine (%s); the engine is never inferred from a path or DSN",
+			quotedSet(storageengine.KindSQLite, storageengine.KindPostgres))
+	}
+	if err := validateDurationString(fail, key+".busy_timeout", mount.BusyTimeout); err != nil {
+		return err
+	}
+	if err := validateByteSizeString(fail, key+".wal_limit", mount.WALLimit); err != nil {
+		return err
+	}
+	if mount.MaxConns != nil && *mount.MaxConns < 0 {
+		return fail(key+".max_conns", "max_conns must not be negative")
+	}
+	return nil
+}
+
+// validateBackendAndProfile validates the legacy board backend/profile fields.
+// The board still owns its own single-backend storage in this slice; only the
+// core [storage] table moved to mounts.
 func validateBackendAndProfile(fail func(string, string, ...any) error, prefix string, backend, profile *string) error {
 	if backend != nil {
 		if !validStorageBackend(StorageBackend(*backend)) {
@@ -659,6 +783,23 @@ func cloneFileConfig(in fileConfig) fileConfig {
 	}
 	if in.Storage != nil {
 		storage := *in.Storage
+		if in.Storage.Mounts != nil {
+			// The mount array is shared by pointer between layers and the
+			// merged document; a copy keeps an overlay from mutating an
+			// inherited layer's entries.
+			mounts := make([]mountLayer, len(*in.Storage.Mounts))
+			for i, mount := range *in.Storage.Mounts {
+				if mount.Namespaces != nil {
+					namespaces := make(map[string]string, len(*mount.Namespaces))
+					for key, value := range *mount.Namespaces {
+						namespaces[key] = value
+					}
+					mount.Namespaces = &namespaces
+				}
+				mounts[i] = mount
+			}
+			storage.Mounts = &mounts
+		}
 		out.Storage = &storage
 	}
 	if in.Modules != nil {
@@ -769,6 +910,13 @@ func mergeFileConfig(dst *fileConfig, src fileConfig) {
 	if src.Storage != nil {
 		if dst.Storage == nil {
 			dst.Storage = &storageLayer{}
+		}
+		if src.Storage.CoreMount != nil {
+			dst.Storage.CoreMount = src.Storage.CoreMount
+		}
+		// Arrays replace wholesale: no append, no keyed merge by mount name.
+		if src.Storage.Mounts != nil {
+			dst.Storage.Mounts = src.Storage.Mounts
 		}
 		if src.Storage.Backend != nil {
 			dst.Storage.Backend = src.Storage.Backend
@@ -1057,38 +1205,12 @@ func effectiveConfig(file fileConfig, evidence Evidence) (Config, error) {
 		config.Assembly.File = *file.Assembly.File
 	}
 	if file.Storage != nil {
-		if file.Storage.Backend != nil {
-			config.Storage.Backend = StorageBackend(*file.Storage.Backend)
-		}
-		if file.Storage.Profile != nil {
-			config.Storage.Profile = StorageProfile(*file.Storage.Profile)
-		}
-		if file.Storage.DSNEnv != nil {
-			config.Storage.DSNEnv = *file.Storage.DSNEnv
-		}
-		if file.Storage.SQLiteControl != nil {
-			config.Storage.SQLiteControl = *file.Storage.SQLiteControl
-		}
-		if file.Storage.SQLiteTenants != nil {
-			config.Storage.SQLiteTenants = *file.Storage.SQLiteTenants
-		}
-		if file.Storage.DisableRLS != nil {
-			config.Storage.DisableRLS = *file.Storage.DisableRLS
-		}
-		var err error
-		config.Storage.SQLiteBusyTimeout, err = durationFromEvidence(evidence,
-			"storage.sqlite_busy_timeout", file.Storage.SQLiteBusyTimeout)
+		config.Storage.CoreMount = strings.TrimSpace(stringValue(file.Storage.CoreMount))
+		mounts, err := mountsFromLayer(evidence, file.Storage.mountSettings())
 		if err != nil {
 			return Config{}, err
 		}
-		config.Storage.SQLiteWALLimit, err = byteSizeFromEvidence(evidence,
-			"storage.wal_limit", file.Storage.SQLiteWALLimit)
-		if err != nil {
-			return Config{}, err
-		}
-		if file.Storage.SQLiteFailClosedOnSyncError != nil {
-			config.Storage.SQLiteFailClosedOnSyncError = file.Storage.SQLiteFailClosedOnSyncError
-		}
+		config.Storage.Mounts = mounts
 	}
 	if file.Modules != nil {
 		if file.Modules.Identity != nil {
@@ -1272,10 +1394,6 @@ func effectiveConfig(file fileConfig, evidence Evidence) (Config, error) {
 	for index := range config.Plugins {
 		config.Plugins[index].ID = strings.TrimSpace(config.Plugins[index].ID)
 	}
-	// SQLite always runs the single profile; an omitted profile means single.
-	if config.Storage.Backend == StorageSQLite && config.Storage.Profile == "" {
-		config.Storage.Profile = ProfileSingle
-	}
 	if config.Modules.Board.Backend == StorageSQLite && config.Modules.Board.Profile == "" {
 		config.Modules.Board.Profile = ProfileSingle
 	}
@@ -1366,10 +1484,7 @@ func resolveConfigPaths(config *Config, evidence Evidence) error {
 	if config.Assembly.File, err = resolveEvidencePath(evidence, "assembly.file", config.Assembly.File); err != nil {
 		return err
 	}
-	if config.Storage.SQLiteControl, err = resolveEvidencePath(evidence, "storage.sqlite_control", config.Storage.SQLiteControl); err != nil {
-		return err
-	}
-	if config.Storage.SQLiteTenants, err = resolveEvidencePath(evidence, "storage.sqlite_tenants", config.Storage.SQLiteTenants); err != nil {
+	if err := resolveMountPaths(config, evidence); err != nil {
 		return err
 	}
 	if config.Modules.Board.SQLitePath, err = resolveEvidencePath(evidence, "modules.board.sqlite_path", config.Modules.Board.SQLitePath); err != nil {
@@ -1581,52 +1696,8 @@ func validateConfig(config Config, evidence Evidence) error {
 		}
 	}
 
-	storageConfigured := config.Storage.Backend != "" || config.Storage.Profile != "" ||
-		config.Storage.DSNEnv != "" || config.Storage.SQLiteControl != "" ||
-		config.Storage.SQLiteTenants != "" || config.Storage.SQLiteBusyTimeout != 0 ||
-		config.Storage.SQLiteWALLimit != nil || config.Storage.SQLiteFailClosedOnSyncError != nil ||
-		config.Storage.DisableRLS
-	if storageConfigured {
-		if config.Storage.DSNEnv != "" &&
-			(config.Storage.SQLiteControl != "" || config.Storage.SQLiteTenants != "") {
-			return fail("storage.dsn_env", "dsn_env cannot be combined with sqlite_control/sqlite_tenants")
-		}
-		switch config.Storage.Backend {
-		case "":
-			return fail("storage.backend", "backend is required when [storage] is configured (want %s); an empty backend never defaults to postgres",
-				quotedSet(StoragePostgres, StorageSQLite))
-		case StoragePostgres:
-			if strings.TrimSpace(config.Storage.DSNEnv) == "" {
-				return fail("storage.dsn_env", "dsn_env is required for the postgres backend")
-			}
-			if config.Storage.SQLiteControl != "" || config.Storage.SQLiteTenants != "" ||
-				config.Storage.SQLiteBusyTimeout != 0 || config.Storage.SQLiteWALLimit != nil ||
-				config.Storage.SQLiteFailClosedOnSyncError != nil {
-				return fail(firstDeclared(evidence, "storage.sqlite_control", "storage.sqlite_tenants",
-					"storage.sqlite_busy_timeout", "storage.wal_limit",
-					"storage.sqlite_fail_closed_on_sync_error", "storage.backend"),
-					"postgres cannot be combined with sqlite paths, sqlite_busy_timeout or wal_limit")
-			}
-		case StorageSQLite:
-			if config.Storage.DSNEnv != "" {
-				return fail("storage.dsn_env", "sqlite cannot be combined with a postgres dsn_env")
-			}
-			if config.Storage.DisableRLS {
-				return fail("storage.disable_rls", "disable_rls is PostgreSQL-only; sqlite has no row-level security")
-			}
-			if config.Storage.Profile != ProfileSingle {
-				return fail("storage.profile", "sqlite requires profile %q (got %q)", ProfileSingle, config.Storage.Profile)
-			}
-			if strings.TrimSpace(config.Storage.SQLiteControl) == "" {
-				return fail("storage.sqlite_control", "sqlite_control is required for the sqlite backend")
-			}
-			if strings.TrimSpace(config.Storage.SQLiteTenants) == "" {
-				return fail("storage.sqlite_tenants", "sqlite_tenants is required for the sqlite backend")
-			}
-		default:
-			return fail("storage.backend", "backend %q is not one of %s", config.Storage.Backend,
-				quotedSet(StoragePostgres, StorageSQLite))
-		}
+	if err := validateMountConfig(config); err != nil {
+		return err
 	}
 
 	if err := validateBoardConfig(config.Modules.Board, fail); err != nil {
@@ -1635,8 +1706,11 @@ func validateConfig(config Config, evidence Evidence) error {
 	if err := validateSuperagentConfig(config.Modules.Board, config.Modules.Superagent, fail); err != nil {
 		return err
 	}
-	if strings.TrimSpace(config.Modules.Superagent.Schema) != "" && config.Storage.Backend != StoragePostgres {
-		return fail("modules.superagent.schema", "schema is postgres-only and requires storage.backend %q", StoragePostgres)
+	// The superagent schema override is a PostgreSQL namespace setting. It is
+	// allowed only when the core mount is postgres: a SQLite core has no
+	// schemas, so the key would name nothing.
+	if strings.TrimSpace(config.Modules.Superagent.Schema) != "" && !coreMountIsPostgres(config) {
+		return fail("modules.superagent.schema", "schema is postgres-only and requires a postgres core mount")
 	}
 
 	seenPlugins := map[string]bool{}
@@ -1872,9 +1946,10 @@ func resolveSecrets(config Config, evidence Evidence, lookup func(string) (strin
 		value *string
 	}
 	secrets := Secrets{}
-	references := []secretRef{
-		{key: "storage.dsn_env", env: config.Storage.DSNEnv, value: &secrets.DSN},
+	if err := resolveMountSecrets(config, evidence, lookup, &secrets); err != nil {
+		return Secrets{}, err
 	}
+	var references []secretRef
 	if strings.TrimSpace(config.Project.DataBackend) == DataBackendRemote {
 		references = append(references, secretRef{
 			key: "project.data_remote_token_env", env: config.Project.DataRemoteTokenEnv, value: &secrets.DataRemoteToken,

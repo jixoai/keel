@@ -21,7 +21,6 @@ import (
 	"github.com/jixoai/keel/internal/harnessapi"
 	"github.com/jixoai/keel/internal/hotrestart"
 	"github.com/jixoai/keel/internal/logsafe"
-	"github.com/jixoai/keel/internal/store"
 )
 
 // version is the keel product version. It is deliberately separate from the
@@ -443,23 +442,22 @@ func applyProjectConfig(opts serveOptions, project *deploymentconfig.Project) (s
 		}
 		opts.TenantID = parsed
 	}
-	switch config.Storage.Backend {
-	case "":
-		// No storage section: runServe reports the typed configuration error.
-	case deploymentconfig.StoragePostgres:
-		opts.Backend = store.BackendPostgres
-		opts.DSN = project.Secrets.DSN
-	case deploymentconfig.StorageSQLite:
-		opts.Backend = store.BackendSQLite
-		opts.DSN = config.Storage.SQLiteControl
-		opts.SQLiteTenantDir = config.Storage.SQLiteTenants
-	default:
-		return opts, fmt.Errorf("storage.backend %q is not supported", config.Storage.Backend)
+	// The storage section is a named mount list now. This slice bridges the
+	// core mount back to the single-store fields the serve graph, admin and
+	// daemon still consume; slice 3.3 replaces those with Manager.Core().
+	if len(config.Storage.Mounts) > 0 || strings.TrimSpace(config.Storage.CoreMount) != "" {
+		selection, err := resolveCoreMount(config, project.Secrets)
+		if err != nil {
+			return opts, err
+		}
+		opts.Backend = selection.Backend
+		opts.DSN = selection.DSN
+		opts.SQLiteTenantDir = selection.SQLiteTenantDir
+		opts.DisableRLS = selection.DisableRLS
+		opts.SQLiteBusyTimeout = selection.BusyTimeout
+		opts.SQLiteWALLimit = selection.WALLimit
+		opts.SQLiteFailClosedOnSyncError = selection.FailClosed
 	}
-	opts.DisableRLS = config.Storage.DisableRLS
-	opts.SQLiteBusyTimeout = config.Storage.SQLiteBusyTimeout
-	opts.SQLiteWALLimit = config.Storage.SQLiteWALLimit
-	opts.SQLiteFailClosedOnSyncError = config.Storage.SQLiteFailClosedOnSyncError
 	// storage.profile is carried as metadata in this build; the serve graph
 	// does not branch on it yet (single/cluster storage wiring lands with the
 	// merged config/storage branch).

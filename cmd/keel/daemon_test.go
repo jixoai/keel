@@ -309,7 +309,11 @@ auth = "local-only"
 tenant = "`+tenant+`"
 
 [storage]
-backend = "postgres"
+core_mount = "core-pg"
+
+[[storage.mounts]]
+name = "core-pg"
+engine = "postgres"
 dsn_env = "KEEL_TEST_APPLY_DSN"
 
 [assembly]
@@ -393,7 +397,11 @@ addr = "127.0.0.1:19002"
 auth = "local-only"
 
 [storage]
-backend = "postgres"
+core_mount = "core-pg"
+
+[[storage.mounts]]
+name = "core-pg"
+engine = "postgres"
 dsn_env = "KEEL_TEST_CORE_DSN"
 
 [modules.board]
@@ -464,7 +472,24 @@ func TestDaemonRejectsDuplicateStorageIdentity(t *testing.T) {
 	first := filepath.Join(dir, "first")
 	second := filepath.Join(dir, "second")
 	writeFile(t, filepath.Join(first, "keel.toml"), "version = 1\n[project]\nname = \"first\"\n[server]\naddr = \"127.0.0.1:19102\"\nauth = \"local-only\"\n")
-	writeFile(t, filepath.Join(second, "keel.toml"), "version = 1\n[project]\nname = \"second\"\n[server]\naddr = \"127.0.0.1:19103\"\nauth = \"local-only\"\n[storage]\nsqlite_tenants = \"./different-tenants\"\n")
+	// The second project declares its own mount list, but it points at the
+	// same shared control database: two projects must not share one core.
+	writeFile(t, filepath.Join(second, "keel.toml"), fmt.Sprintf(`version = 1
+[project]
+name = "second"
+[server]
+addr = "127.0.0.1:19103"
+auth = "local-only"
+
+[storage]
+core_mount = "second-local"
+
+[[storage.mounts]]
+name = "second-local"
+engine = "sqlite"
+path = %q
+tenants = %q
+`, filepath.Join(dir, "shared", "control.db"), filepath.Join(dir, "shared", "tenants")))
 	control := filepath.Join(dir, "shared", "control.db")
 	tenants := filepath.Join(dir, "shared", "tenants")
 	globalPath := filepath.Join(dir, "config.toml")
@@ -472,10 +497,13 @@ func TestDaemonRejectsDuplicateStorageIdentity(t *testing.T) {
 version = 1
 
 [storage]
-backend = "sqlite"
-profile = "single"
-sqlite_control = %q
-sqlite_tenants = %q
+core_mount = "shared-local"
+
+[[storage.mounts]]
+name = "shared-local"
+engine = "sqlite"
+path = %q
+tenants = %q
 
 [[projects]]
 root = %q
@@ -767,7 +795,11 @@ addr = "127.0.0.1:19110"
 auth = "local-only"
 
 [storage]
-backend = "postgres"
+core_mount = "core-pg"
+
+[[storage.mounts]]
+name = "core-pg"
+engine = "postgres"
 dsn_env = "PREFLIGHT_DSN"
 
 [assembly]
@@ -810,7 +842,11 @@ addr = "127.0.0.1:19111"
 auth = "local-only"
 
 [storage]
-backend = "postgres"
+core_mount = "core-pg"
+
+[[storage.mounts]]
+name = "core-pg"
+engine = "postgres"
 dsn_env = "PREFLIGHT_DSN"
 `)
 	globalPath := filepath.Join(dir, "config.toml")
@@ -855,7 +891,11 @@ auth = "required"
 tenant = %q
 
 [storage]
-backend = "postgres"
+core_mount = "core-pg"
+
+[[storage.mounts]]
+name = "core-pg"
+engine = "postgres"
 dsn_env = "PREFLIGHT_DSN"
 `, tenant))
 	globalPath := filepath.Join(dir, "config.toml")
@@ -1046,7 +1086,11 @@ version = 1
 addr = "127.0.0.1:19107"
 auth = "local-only"
 [storage]
-backend = "postgres"
+core_mount = "core-pg"
+
+[[storage.mounts]]
+name = "core-pg"
+engine = "postgres"
 dsn_env = "CORE_DSN"
 [modules.board]
 enabled = true

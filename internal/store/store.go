@@ -108,6 +108,11 @@ type Config struct {
 	// upgrade moves the old inventory into the tenant view instead of failing.
 	// A store without a tenant leaves old NULL rows inert and never assigns them.
 	PluginTenant uuid.UUID
+	// MountName names the storage mount this Store is the core handle of. It is
+	// metadata: errors and logs can name the mount and a caller holding several
+	// handles can tell them apart. Empty means the caller opened a store without
+	// the mount model (the legacy KEEL_DSN path and most tests).
+	MountName string
 }
 
 func (c *Config) applyDefaults() {

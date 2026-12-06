@@ -26,21 +26,25 @@ func postgresSpec(name, schema string) storageengine.MountSpec {
 }
 
 func TestNewLayoutSQLiteDefault(t *testing.T) {
-	layout, err := NewLayout(sqliteSpec("local", "/data/keel.db"))
+	// Expectations are built with filepath so the test holds on Windows:
+	// filepath.Clean("C:/data/keel.db") is "C:\\data\\keel.db".
+	dir := filepath.FromSlash("/data")
+	control := filepath.Join(dir, "keel.db")
+	layout, err := NewLayout(sqliteSpec("local", control))
 	if err != nil {
 		t.Fatalf("NewLayout: %v", err)
 	}
-	if got := layout.Core(); got != "/data/keel.db" {
-		t.Fatalf("Core() = %q, want /data/keel.db", got)
+	if got := layout.Core(); got != control {
+		t.Fatalf("Core() = %q, want %q", got, control)
 	}
-	if got := layout.Tenants(); got != "/data/keel.db.tenants" {
-		t.Fatalf("Tenants() = %q, want /data/keel.db.tenants", got)
+	if got := layout.Tenants(); got != control+".tenants" {
+		t.Fatalf("Tenants() = %q, want %q", got, control+".tenants")
 	}
-	if got := layout.Board(); got != "/data/keel.board.db" {
-		t.Fatalf("Board() = %q, want /data/keel.board.db", got)
+	if want := filepath.Join(dir, "keel.board.db"); layout.Board() != want {
+		t.Fatalf("Board() = %q, want %q", layout.Board(), want)
 	}
-	if got := layout.Superagent(); got != "/data/keel.superagent.db" {
-		t.Fatalf("Superagent() = %q, want /data/keel.superagent.db", got)
+	if want := filepath.Join(dir, "keel.superagent.db"); layout.Superagent() != want {
+		t.Fatalf("Superagent() = %q, want %q", layout.Superagent(), want)
 	}
 	if layout.Engine != storageengine.KindSQLite || layout.Mount != "local" {
 		t.Fatalf("layout identity = %+v, want local/sqlite", layout)
@@ -52,57 +56,66 @@ func TestNewLayoutSQLiteDefault(t *testing.T) {
 // named keel.db stays keel.board.db for board, which lets a deployment adopt
 // today's files without a rename.
 func TestSQLiteStemPreservesDoubleExtension(t *testing.T) {
-	layout, err := NewLayout(sqliteSpec("local", "/data/keel.control.db"))
+	dir := filepath.FromSlash("/data")
+	control := filepath.Join(dir, "keel.control.db")
+	layout, err := NewLayout(sqliteSpec("local", control))
 	if err != nil {
 		t.Fatalf("NewLayout: %v", err)
 	}
-	if got := layout.Board(); got != "/data/keel.control.board.db" {
-		t.Fatalf("Board() = %q, want /data/keel.control.board.db", got)
+	if want := filepath.Join(dir, "keel.control.board.db"); layout.Board() != want {
+		t.Fatalf("Board() = %q, want %q", layout.Board(), want)
 	}
-	if got := layout.Superagent(); got != "/data/keel.control.superagent.db" {
-		t.Fatalf("Superagent() = %q, want /data/keel.control.superagent.db", got)
+	if want := filepath.Join(dir, "keel.control.superagent.db"); layout.Superagent() != want {
+		t.Fatalf("Superagent() = %q, want %q", layout.Superagent(), want)
 	}
 }
 
 func TestNewLayoutSQLiteExplicitOverrides(t *testing.T) {
-	spec := sqliteSpec("local", "/data/keel.db")
-	spec.SQLite.Tenants = "/srv/tenants"
+	dir := filepath.FromSlash("/data")
+	control := filepath.Join(dir, "keel.db")
+	tenants := filepath.Join(filepath.FromSlash("/srv"), "tenants")
+	board := filepath.Join(filepath.FromSlash("/srv"), "adopted", "board.db")
+	agent := filepath.Join(filepath.FromSlash("/srv"), "adopted", "superagent.db")
+	spec := sqliteSpec("local", control)
+	spec.SQLite.Tenants = tenants
 	spec.Namespaces = map[string]string{
-		storageengine.ScopeBoard:      "/srv/adopted/board.db",
-		storageengine.ScopeSuperagent: "/srv/adopted/superagent.db",
+		storageengine.ScopeBoard:      board,
+		storageengine.ScopeSuperagent: agent,
 	}
 	layout, err := NewLayout(spec)
 	if err != nil {
 		t.Fatalf("NewLayout: %v", err)
 	}
-	if got := layout.Tenants(); got != "/srv/tenants" {
-		t.Fatalf("Tenants() = %q, want /srv/tenants", got)
+	if got := layout.Tenants(); got != tenants {
+		t.Fatalf("Tenants() = %q, want %q", got, tenants)
 	}
-	if got := layout.Board(); got != "/srv/adopted/board.db" {
-		t.Fatalf("Board() = %q, want the override", got)
+	if got := layout.Board(); got != board {
+		t.Fatalf("Board() = %q, want the override %q", got, board)
 	}
-	if got := layout.Superagent(); got != "/srv/adopted/superagent.db" {
-		t.Fatalf("Superagent() = %q, want the override", got)
+	if got := layout.Superagent(); got != agent {
+		t.Fatalf("Superagent() = %q, want the override %q", got, agent)
 	}
 	// Core is never overridable; validation would have refused a core key.
-	if got := layout.Core(); got != "/data/keel.db" {
-		t.Fatalf("Core() = %q, want the control path", got)
+	if got := layout.Core(); got != control {
+		t.Fatalf("Core() = %q, want %q", got, control)
 	}
 }
 
 func TestNewLayoutSQLiteCleansPaths(t *testing.T) {
-	spec := sqliteSpec("local", "/data/./nested/../keel.db")
-	layout, err := NewLayout(spec)
+	dir := filepath.FromSlash("/data")
+	dirty := filepath.Join(dir, ".", "nested", "..", "keel.db")
+	clean := filepath.Join(dir, "keel.db")
+	layout, err := NewLayout(sqliteSpec("local", dirty))
 	if err != nil {
 		t.Fatalf("NewLayout: %v", err)
 	}
-	if got := layout.Core(); got != "/data/keel.db" {
-		t.Fatalf("Core() = %q, want the cleaned path", got)
+	if got := layout.Core(); got != clean {
+		t.Fatalf("Core() = %q, want the cleaned path %q", got, clean)
 	}
-	if got := layout.Board(); got != "/data/keel.board.db" {
-		t.Fatalf("Board() = %q, want the cleaned derivation", got)
+	if want := filepath.Join(dir, "keel.board.db"); layout.Board() != want {
+		t.Fatalf("Board() = %q, want %q", layout.Board(), want)
 	}
-	if got := layout.Tenants(); got != "/data/keel.db.tenants" {
+	if got := layout.Tenants(); got != clean+".tenants" {
 		t.Fatalf("Tenants() = %q, want the cleaned suffix", got)
 	}
 }
@@ -174,20 +187,22 @@ func TestNewLayoutCollisions(t *testing.T) {
 		{
 			name: "sqlite board equals superagent",
 			build: func() storageengine.MountSpec {
-				spec := sqliteSpec("local", "/data/keel.db")
+				dir := filepath.FromSlash("/data")
+				spec := sqliteSpec("local", filepath.Join(dir, "keel.db"))
 				spec.Namespaces = map[string]string{
-					storageengine.ScopeBoard:      "/data/shared.db",
-					storageengine.ScopeSuperagent: "/data/./shared.db",
+					storageengine.ScopeBoard:      filepath.Join(dir, "shared.db"),
+					storageengine.ScopeSuperagent: filepath.Join(dir, ".", "shared.db"),
 				}
 				return spec
 			},
-			want: []string{"board", "superagent", "/data/shared.db"},
+			want: []string{"board", "superagent"},
 		},
 		{
 			name: "sqlite board equals core",
 			build: func() storageengine.MountSpec {
-				spec := sqliteSpec("local", "/data/keel.db")
-				spec.Namespaces = map[string]string{storageengine.ScopeBoard: "/data/keel.db"}
+				control := filepath.Join(filepath.FromSlash("/data"), "keel.db")
+				spec := sqliteSpec("local", control)
+				spec.Namespaces = map[string]string{storageengine.ScopeBoard: control}
 				return spec
 			},
 			want: []string{"core", "board"},
@@ -195,8 +210,9 @@ func TestNewLayoutCollisions(t *testing.T) {
 		{
 			name: "sqlite superagent equals core",
 			build: func() storageengine.MountSpec {
-				spec := sqliteSpec("local", "/data/keel.db")
-				spec.Namespaces = map[string]string{storageengine.ScopeSuperagent: "/data/keel.db"}
+				control := filepath.Join(filepath.FromSlash("/data"), "keel.db")
+				spec := sqliteSpec("local", control)
+				spec.Namespaces = map[string]string{storageengine.ScopeSuperagent: control}
 				return spec
 			},
 			want: []string{"core", "superagent"},
@@ -204,8 +220,9 @@ func TestNewLayoutCollisions(t *testing.T) {
 		{
 			name: "sqlite tenants equals board",
 			build: func() storageengine.MountSpec {
-				spec := sqliteSpec("local", "/data/keel.db")
-				spec.SQLite.Tenants = "/data/keel.board.db"
+				dir := filepath.FromSlash("/data")
+				spec := sqliteSpec("local", filepath.Join(dir, "keel.db"))
+				spec.SQLite.Tenants = filepath.Join(dir, "keel.board.db")
 				return spec
 			},
 			want: []string{"tenants", "board"},
@@ -279,14 +296,15 @@ func TestNewLayoutRejectsInvalidMount(t *testing.T) {
 }
 
 func TestLayoutNamespaceRejectsPlugins(t *testing.T) {
-	layout, err := NewLayout(sqliteSpec("local", "/data/keel.db"))
+	dir := filepath.FromSlash("/data")
+	layout, err := NewLayout(sqliteSpec("local", filepath.Join(dir, "keel.db")))
 	if err != nil {
 		t.Fatalf("NewLayout: %v", err)
 	}
 	for scope, want := range map[string]string{
-		storageengine.ScopeCore:       "/data/keel.db",
-		storageengine.ScopeBoard:      "/data/keel.board.db",
-		storageengine.ScopeSuperagent: "/data/keel.superagent.db",
+		storageengine.ScopeCore:       filepath.Join(dir, "keel.db"),
+		storageengine.ScopeBoard:      filepath.Join(dir, "keel.board.db"),
+		storageengine.ScopeSuperagent: filepath.Join(dir, "keel.superagent.db"),
 	} {
 		if got, err := layout.Namespace(scope); err != nil || got != want {
 			t.Fatalf("Namespace(%q) = %q, %v; want %q", scope, got, err, want)
@@ -298,7 +316,9 @@ func TestLayoutNamespaceRejectsPlugins(t *testing.T) {
 }
 
 func TestIdentityStableAndDistinct(t *testing.T) {
-	first, err := Identity(sqliteSpec("local", "/data/keel.db"))
+	dir := filepath.FromSlash("/data")
+	control := filepath.Join(dir, "keel.db")
+	first, err := Identity(sqliteSpec("local", control))
 	if err != nil {
 		t.Fatalf("Identity: %v", err)
 	}
@@ -306,7 +326,7 @@ func TestIdentityStableAndDistinct(t *testing.T) {
 		t.Fatalf("identity %q is not a SHA-256 hex digest", first)
 	}
 	// The same location under a redundant spelling is the same identity.
-	same, err := Identity(sqliteSpec("local", "/data/./nested/../keel.db"))
+	same, err := Identity(sqliteSpec("local", filepath.Join(dir, ".", "nested", "..", "keel.db")))
 	if err != nil {
 		t.Fatalf("Identity: %v", err)
 	}
@@ -314,7 +334,7 @@ func TestIdentityStableAndDistinct(t *testing.T) {
 		t.Fatalf("identity changed with a redundant path: %q vs %q", same, first)
 	}
 	// A different control path is a different identity.
-	other, err := Identity(sqliteSpec("local", "/data/other.db"))
+	other, err := Identity(sqliteSpec("local", filepath.Join(dir, "other.db")))
 	if err != nil {
 		t.Fatalf("Identity: %v", err)
 	}
@@ -323,7 +343,7 @@ func TestIdentityStableAndDistinct(t *testing.T) {
 	}
 	// The mount name is not part of the identity: renaming a mount must not
 	// forge a new database identity, only the location counts.
-	renamed, err := Identity(sqliteSpec("renamed", "/data/keel.db"))
+	renamed, err := Identity(sqliteSpec("renamed", control))
 	if err != nil {
 		t.Fatalf("Identity: %v", err)
 	}

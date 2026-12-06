@@ -70,10 +70,13 @@ auth = "off"
 insecure = true
 
 [storage]
-backend = "sqlite"
-profile = "single"
-sqlite_control = "./data/control.db"
-sqlite_tenants = "./data/tenants"
+core_mount = "local"
+
+[[storage.mounts]]
+name = "local"
+engine = "sqlite"
+path = "./data/control.db"
+tenants = "./data/tenants"
 
 [modules]
 identity = true

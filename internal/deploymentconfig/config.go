@@ -17,6 +17,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/jixoai/keel/internal/storageengine"
 )
 
 // FormatVersion is the only supported keel.toml/config.toml schema version.
@@ -181,33 +183,17 @@ type AssemblyConfig struct {
 	File string
 }
 
-// StorageConfig is the [storage] table.
+// StorageConfig is the [storage] table. Storage topology is a list of named
+// mounts plus the mount that holds the core data domain; the former single
+// backend switch is gone.
 type StorageConfig struct {
-	// Backend is postgres|sqlite. It must be set whenever any storage field
-	// is set; an empty backend never defaults to postgres.
-	Backend StorageBackend
-	// Profile is single|cluster. SQLite requires the single profile (the
-	// default when omitted); a SQLite cluster is rejected.
-	Profile StorageProfile
-	// DSNEnv names the environment variable holding the PostgreSQL DSN.
-	// Secret values never appear in a config file.
-	DSNEnv string
-	// SQLiteControl is the SQLite control database path.
-	SQLiteControl string
-	// SQLiteTenants is the directory holding one SQLite file per tenant.
-	SQLiteTenants string
-	// SQLiteBusyTimeout bounds a SQLite writer's wait for the writer lock.
-	SQLiteBusyTimeout time.Duration
-	// SQLiteWALLimit bounds the WAL size that triggers a RESTART checkpoint.
-	// Nil uses the adapter default (64 MiB); 0 disables the size-triggered
-	// path. Only meaningful for the sqlite backend.
-	SQLiteWALLimit *int64
-	// SQLiteFailClosedOnSyncError latches a SQLite file after a sync/I-O
-	// failure. Nil uses true. Only meaningful for the sqlite backend.
-	SQLiteFailClosedOnSyncError *bool
-	// DisableRLS skips the PostgreSQL row-level-security migration for
-	// deployments whose cluster forbids CREATE ROLE.
-	DisableRLS bool
+	// CoreMount names the mount that holds the core namespace (tenant registry,
+	// catalog, sessions/events/checkpoints). It must reference a declared mount
+	// and is the one binding an operator cannot change at runtime.
+	CoreMount string
+	// Mounts is the declared mount list. Array semantics are replace-wholesale:
+	// a local overlay that declares [[storage.mounts]] replaces the whole list.
+	Mounts []storageengine.MountSpec
 }
 
 // ModulesConfig is the [modules] table. Identity and placement are booleans
@@ -329,7 +315,12 @@ func (e Evidence) Source(key string) (Source, bool) {
 // Secrets holds values resolved from environment references. The effective
 // Config never contains them.
 type Secrets struct {
-	// DSN is the PostgreSQL DSN referenced by storage.dsn_env.
+	// MountDSNs maps a postgres mount name to the DSN its dsn_env variable
+	// holds. A secret value appears only here, never in Config or in an error.
+	MountDSNs map[string]string
+	// DSN is the legacy single-backend PostgreSQL DSN. Board/superagent code
+	// that has not moved to mounts yet still reads it; new core wiring uses
+	// MountDSNs[core mount] instead.
 	DSN string
 	// BoardDSN is the PostgreSQL DSN referenced by modules.board.dsn_env.
 	BoardDSN string
@@ -339,6 +330,12 @@ type Secrets struct {
 	// project.data_remote_token_env. It is never written to the config document
 	// or logs.
 	DataRemoteToken string
+}
+
+// DSNFor returns the resolved DSN for a postgres mount and whether it exists.
+func (s Secrets) DSNFor(mount string) (string, bool) {
+	dsn, ok := s.MountDSNs[mount]
+	return dsn, ok && strings.TrimSpace(dsn) != ""
 }
 
 // Global is the loaded global layer plus its evidence.

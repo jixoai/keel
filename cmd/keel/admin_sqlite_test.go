@@ -42,10 +42,13 @@ name = "admin-sqlite"
 tenant = %q
 
 [storage]
-backend = "sqlite"
-profile = "single"
-sqlite_control = "./data/control.db"
-sqlite_tenants = "./data/tenants"
+core_mount = "local"
+
+[[storage.mounts]]
+name = "local"
+engine = "sqlite"
+path = "./data/control.db"
+tenants = "./data/tenants"
 `, tenantID.String())
 	if err := os.WriteFile(filepath.Join(root, "keel.toml"), []byte(document), 0o644); err != nil {
 		t.Fatal(err)
@@ -222,7 +225,7 @@ func TestAdminProjectBootstrapAndResetSQLite(t *testing.T) {
 }
 
 // TestAdminProjectRequiresStorage pins the fail-closed rule: --project never
-// falls back to KEEL_DSN when the document has no [storage].
+// falls back to KEEL_DSN when the document has no mounts.
 func TestAdminProjectRequiresStorage(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "project")
 	if err := os.MkdirAll(root, 0o755); err != nil {
@@ -237,7 +240,9 @@ func TestAdminProjectRequiresStorage(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := runAdminCmd([]string{"tenant", "list", "--project", root,
 		"--config", filepath.Join(t.TempDir(), "no-global.toml")}, &stdout, &stderr)
-	if code != 1 || !strings.Contains(stderr.String(), "no [storage] selection") {
+	// Without a mount list the command must refuse, naming the missing
+	// [[storage.mounts]] entry rather than falling back to KEEL_DSN.
+	if code != 1 || !strings.Contains(stderr.String(), "[[storage.mounts]]") {
 		t.Fatalf("tenant list without storage: exit=%d stderr=%s", code, stderr.String())
 	}
 }

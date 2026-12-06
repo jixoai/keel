@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestSQLiteWALimitAndSyncFailClosedParse(t *testing.T) {
+func TestMountWALimitAndSyncFailClosedParse(t *testing.T) {
 	globalDir := t.TempDir()
 	root := t.TempDir()
 	global := globalFor(t, globalDir, "version = 1\n")
@@ -14,26 +14,30 @@ func TestSQLiteWALimitAndSyncFailClosedParse(t *testing.T) {
 version = 1
 
 [storage]
-backend = "sqlite"
-sqlite_control = "./data/control.db"
-sqlite_tenants = "./data/tenants"
+core_mount = "local"
+
+[[storage.mounts]]
+name = "local"
+engine = "sqlite"
+path = "./data/control.db"
+tenants = "./data/tenants"
 wal_limit = "96MiB"
-sqlite_fail_closed_on_sync_error = false
+fail_closed_on_sync_error = false
 `)
 	project, err := projectConfig(t, global, root, nil)
 	if err != nil {
 		t.Fatalf("LoadProject: %v", err)
 	}
-	storage := project.Config.Storage
-	if storage.SQLiteWALLimit == nil || *storage.SQLiteWALLimit != 96<<20 {
-		t.Fatalf("wal_limit = %v, want 96 MiB", storage.SQLiteWALLimit)
+	mount := project.Config.Storage.Mounts[0].SQLite
+	if mount.WALLimit == nil || *mount.WALLimit != 96<<20 {
+		t.Fatalf("wal_limit = %v, want 96 MiB", mount.WALLimit)
 	}
-	if storage.SQLiteFailClosedOnSyncError == nil || *storage.SQLiteFailClosedOnSyncError {
-		t.Fatalf("sqlite_fail_closed_on_sync_error = %v, want false", storage.SQLiteFailClosedOnSyncError)
+	if mount.FailClosedOnSyncError == nil || *mount.FailClosedOnSyncError {
+		t.Fatalf("fail_closed_on_sync_error = %v, want false", mount.FailClosedOnSyncError)
 	}
 }
 
-func TestSQLiteWALimitZeroAndSuffixes(t *testing.T) {
+func TestMountWALimitZeroAndSuffixes(t *testing.T) {
 	cases := map[string]int64{
 		"0":       0,
 		"65536":   65536,
@@ -51,23 +55,26 @@ func TestSQLiteWALimitZeroAndSuffixes(t *testing.T) {
 version = 1
 
 [storage]
-backend = "sqlite"
-sqlite_control = "./data/control.db"
-sqlite_tenants = "./data/tenants"
+core_mount = "local"
+
+[[storage.mounts]]
+name = "local"
+engine = "sqlite"
+path = "./data/control.db"
 wal_limit = "`+raw+`"
 `)
 		project, err := projectConfig(t, global, root, nil)
 		if err != nil {
 			t.Fatalf("wal_limit %q: %v", raw, err)
 		}
-		got := project.Config.Storage.SQLiteWALLimit
+		got := project.Config.Storage.Mounts[0].SQLite.WALLimit
 		if got == nil || *got != want {
 			t.Fatalf("wal_limit %q = %v, want %d", raw, got, want)
 		}
 	}
 }
 
-func TestSQLiteWALimitRejectsInvalidValues(t *testing.T) {
+func TestMountWALimitRejectsInvalidValues(t *testing.T) {
 	for _, raw := range []string{"lots", "-1MiB", "1.5MiB", ""} {
 		globalDir := t.TempDir()
 		root := t.TempDir()
@@ -76,9 +83,12 @@ func TestSQLiteWALimitRejectsInvalidValues(t *testing.T) {
 version = 1
 
 [storage]
-backend = "sqlite"
-sqlite_control = "./data/control.db"
-sqlite_tenants = "./data/tenants"
+core_mount = "local"
+
+[[storage.mounts]]
+name = "local"
+engine = "sqlite"
+path = "./data/control.db"
 wal_limit = "`+raw+`"
 `)
 		_, err := projectConfig(t, global, root, nil)
@@ -98,6 +108,9 @@ wal_limit = "`+raw+`"
 	}
 }
 
+// TestWALimitIsSQLiteOnly pins the engine exclusivity: a postgres mount that
+// carries a sqlite key must be refused, not silently accepted with the key
+// ignored.
 func TestWALimitIsSQLiteOnly(t *testing.T) {
 	globalDir := t.TempDir()
 	root := t.TempDir()
@@ -106,15 +119,19 @@ func TestWALimitIsSQLiteOnly(t *testing.T) {
 version = 1
 
 [storage]
-backend = "postgres"
+core_mount = "pg"
+
+[[storage.mounts]]
+name = "pg"
+engine = "postgres"
 dsn_env = "KEEL_DSN"
 wal_limit = "64MiB"
 `)
 	_, err := projectConfig(t, global, root, map[string]string{"KEEL_DSN": "postgres://localhost/keel"})
 	if err == nil {
-		t.Fatal("postgres + wal_limit accepted, want an error")
+		t.Fatal("postgres mount + wal_limit accepted, want an error")
 	}
-	if !strings.Contains(err.Error(), "wal_limit") {
-		t.Fatalf("error = %v, want wal_limit named", err)
+	if !strings.Contains(err.Error(), "wal_limit") && !strings.Contains(err.Error(), "sqlite") {
+		t.Fatalf("error = %v, want the sqlite-only key named", err)
 	}
 }

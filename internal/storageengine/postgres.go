@@ -94,8 +94,11 @@ func (PostgresEngine) Validate(spec MountSpec) error {
 			ErrMissingSetting, displayName(spec), "dsn_env")
 	}
 	if !envNamePattern.MatchString(dsnEnv) {
-		return fmt.Errorf("%w: mount %q field %q = %q is not an environment variable name",
-			ErrInvalidSetting, displayName(spec), "dsn_env", settings.DSNEnv)
+		// The rejected value is deliberately not echoed: dsn_env is the key a
+		// operator is most likely to fill with an actual DSN, and an error
+		// travels to logs and HTTP responses.
+		return fmt.Errorf("%w: mount %q field %q is not an environment variable name (want [A-Za-z_][A-Za-z0-9_]*)",
+			ErrInvalidSetting, displayName(spec), "dsn_env")
 	}
 
 	if schema := strings.TrimSpace(settings.Schema); schema != "" {
