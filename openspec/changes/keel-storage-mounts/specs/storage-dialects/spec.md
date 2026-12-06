@@ -12,7 +12,9 @@ one mount through a persisted binding. There MUST be no silent fallback to Postg
 or an in-memory store. A database whose schema/format does not belong to the selected engine
 MUST be refused rather than overwritten. The core mount MUST be fixed by
 `storage.core_mount`; changing its name or identity requires an explicit operator reset or
-restore.
+restore. A PostgreSQL mount MAY set `profile` (`single|cluster`) and `disable_rls`; SQLite is
+always `single`. There is exactly one core store per deployment; other mounts provide board or
+superagent namespaces and do not host tenants in this release.
 
 #### Scenario: unknown backend
 
@@ -83,3 +85,15 @@ two scopes in one mount MUST NOT resolve to the same namespace.
 - **WHEN** core and board are bound to different mounts
 - **THEN** each namespace opens under its own migration ledger
 - **AND** a board write cannot commit or roll back core rows in the same transaction
+
+#### Scenario: disabled module does not open a mount
+
+- **WHEN** `board` is disabled and its binding names another mount
+- **THEN** that mount's board namespace is not opened or migrated
+- **AND** the core mount still starts normally
+
+#### Scenario: PostgreSQL single-process mount
+
+- **WHEN** a PostgreSQL mount declares `profile = "single"`
+- **THEN** its board namespace refuses a cluster-only assembly before opening
+- **AND** `disable_rls` applies only to that mount

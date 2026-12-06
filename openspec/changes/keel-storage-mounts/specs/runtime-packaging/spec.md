@@ -13,12 +13,6 @@ server runtime. The binary MAY embed the compressed web client and the platform 
 - **THEN** it contains only the single `keel` binary
 - **AND** it contains no PostgreSQL runtime bytes
 
-#### Scenario: desktop download
-
-- **WHEN** a user downloads the platform archive
-- **THEN** it contains only the `keel` binary and README
-- **AND** it contains no PostgreSQL runtime bytes
-
 #### Scenario: source checkout
 
 - **WHEN** a developer runs `go build ./cmd/keel` in a clean checkout
@@ -27,7 +21,9 @@ server runtime. The binary MAY embed the compressed web client and the platform 
 
 ### Requirement: Embedded web payload is compressed
 
-The raw web tree MUST NOT be embedded directly. It MUST be packaged as one compressed archive and extracted once under the runtime directory with the same path-safety and idempotence as before.
+The raw web tree MUST NOT be embedded directly. It MUST be packaged as one compressed archive
+and extracted once under the runtime directory with path-safe, idempotent extraction keyed to
+the binary payload signature.
 
 #### Scenario: first start
 - **WHEN** a binary with a compressed web payload starts for the first time

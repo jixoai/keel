@@ -31,9 +31,22 @@ The release MUST publish exactly one product variant per platform: `keel`. The b
 - **AND** it contains no PostgreSQL runtime bytes or download step
 
 #### Scenario: external PostgreSQL
-- **WHEN** an operator configures a `postgres` mount with a DSN
+- **WHEN** an operator configures a `postgres` mount with a `dsn_env`
 - **THEN** the same binary connects to that external server
 - **AND** no bundled PostgreSQL process is started
+
+### Requirement: Compressed embedded web payload
+
+Release binaries MUST embed the packaged web client as one compressed archive
+(`assets/web.tar.gz`), not as a raw file tree. Extraction MUST be path-safe,
+idempotent per binary signature, and MUST keep a source checkout (placeholder
+assets only) building and falling back to `web/dist`.
+
+#### Scenario: source checkout
+- **WHEN** a developer runs `go build ./cmd/keel` in a clean checkout
+- **THEN** the build succeeds with no release assets and `keel start` uses a
+  local SQLite mount plus `web/dist`
+- **AND** no external PostgreSQL is required
 
 ### Requirement: Release size guardrails
 
