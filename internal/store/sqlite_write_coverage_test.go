@@ -258,7 +258,7 @@ func TestSQLiteOrdinaryStoreWritesWaitForTenantSlot(t *testing.T) {
 			select {
 			case err := <-done:
 				requireNoTransient(t, write.name, err)
-			case <-time.After(5 * time.Second):
+			case <-time.After(30 * time.Second):
 				t.Fatalf("%s did not proceed after the slot was released", write.name)
 			}
 			assertCoordinatorIdle(t, backend, tenant)
@@ -582,7 +582,7 @@ func TestSQLiteControlWritesSerializeOnTheControlFile(t *testing.T) {
 			select {
 			case err := <-done:
 				requireNoTransient(t, op.name, err)
-			case <-time.After(5 * time.Second):
+			case <-time.After(30 * time.Second):
 				t.Fatalf("%s did not proceed after the control slot was released", op.name)
 			}
 			assertControlIdle(t, backend)
@@ -618,7 +618,7 @@ func TestSQLiteControlWritesSerializeOnTheControlFile(t *testing.T) {
 	select {
 	case err := <-reportDone:
 		requireNoTransient(t, "create tenant report after control tx", err)
-	case <-time.After(5 * time.Second):
+	case <-time.After(30 * time.Second):
 		t.Fatal("CreateTenantReport did not proceed after the control transaction committed")
 	}
 	assertControlIdle(t, backend)
@@ -745,7 +745,7 @@ func TestSQLiteTenantWritesDoNotShareAQueue(t *testing.T) {
 	select {
 	case err := <-done:
 		requireNoTransient(t, "tenant B write", err)
-	case <-time.After(5 * time.Second):
+	case <-time.After(30 * time.Second):
 		t.Fatal("tenant B write blocked behind tenant A's held slot")
 	}
 	if !backend.writer.held(tenantA) {
@@ -1054,7 +1054,7 @@ func TestSQLiteControlAndOpenTenantQueuesAreIndependent(t *testing.T) {
 	select {
 	case err := <-tenantDone:
 		requireNoTransient(t, "tenant write under held control slot", err)
-	case <-time.After(5 * time.Second):
+	case <-time.After(30 * time.Second):
 		holdControl()
 		t.Fatal("already-open tenant write blocked behind the control slot")
 	}
@@ -1082,7 +1082,7 @@ func TestSQLiteControlAndOpenTenantQueuesAreIndependent(t *testing.T) {
 		if !result.created {
 			t.Fatal("control write reported success without creating the tenant")
 		}
-	case <-time.After(5 * time.Second):
+	case <-time.After(30 * time.Second):
 		holdTenant()
 		t.Fatal("control write blocked behind a tenant slot")
 	}

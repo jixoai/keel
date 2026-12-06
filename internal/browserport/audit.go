@@ -92,8 +92,12 @@ var (
 // AuditWriteTimeout bounds a terminal audit/journal write. Such a write is a
 // durable effect of an operation that may already have happened, so it runs on
 // a context detached from the caller's request: a sidecar disconnecting or the
-// wire deadline expiring must not suppress the row.
-const AuditWriteTimeout = 5 * time.Second
+// wire deadline expiring must not suppress the row. The bound stays generous
+// because the row lands on the host's shared ledger after a cold tenant open
+// (catalog read, handle open, tenant-guard install, ping), which can take
+// seconds on a loaded disk. 30s is the outer bound that still fails a genuinely
+// hung store instead of detaching the write forever.
+const AuditWriteTimeout = 30 * time.Second
 
 // auditWriteContext detaches a terminal audit/journal write from request
 // cancellation while keeping a hard upper bound. Values (not cancellation) are
