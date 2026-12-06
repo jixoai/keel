@@ -87,7 +87,8 @@
 | `POST` | `/v1/plugins/install` · `/v1/plugins/{id}/enable\|disable\|uninstall\|update` | 生命周期写操作；需要 durable 审批时返回 **202** 与 decision id，带 `decisionId` 重投即执行 |
 | `GET` | `/v1/plugins/audit` · `/v1/plugin-approvals/{decisionId}` | 插件审计轨迹与 durable 审批记录 |
 | `GET`/`POST` | `/v1/plugins/{id}/bridge/…` | `keel.plugin.*` 桥：`state`、`call`、`approve`、`subscribe` 以及每插件的审批对 |
-| `GET` | `/v1/triggers` · `POST` `/v1/triggers/{id}/fire` | 触发器审计与手动触发（带幂等键） |
+| `GET` | `/v1/triggers` · `/v1/triggers/{id}` | 触发器清单/审计与单个触发器（`trigger.read`，需 tenant 作用域） |
+| `POST`/`PATCH`/`DELETE` | `/v1/triggers` · `/v1/triggers/{id}` · `/v1/triggers/{id}/fire` | 动态触发器 CRUD（201/200/204）与手动触发，均需 `trigger.manage`；Keel 不存定义，客户端重启后重注册 |
 | `GET` | `/v1/subagents` · `GET` `/v1/subagents/{id}` | 子代理列表 / 详情 |
 | `POST` | `/v1/sessions/{id}/subagents` | 派生子代理（`wait:true` 同步等待；断线不取消子代理） |
 | `GET` | `/v1/quota` · `GET` `/v1/auth/whoami` · `POST` `/v1/admin/tenants` | 租户配额、调用者身份与有效授权、租户开通 |

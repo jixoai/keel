@@ -63,14 +63,15 @@ keel serve（单进程）
 │   ├─ 插件             GET /v1/plugins, POST …/install|{id}/enable|disable|uninstall|update,
 │   │                   GET …/audit, POST /v1/plugin-approvals/{id} internal/harnessapi/plugins.go:56
 │   ├─ 插件 UI          GET /plugins/{id}/*, /v1/plugins/{id}/bridge/* cmd/keel/plugins_ui.go:17
-│   ├─ 触发器           GET /v1/triggers, POST …/{id}/fire          internal/harnessapi/ext.go:39
-│   └─ 子代理           GET /v1/subagents, POST …/{id}/subagents    internal/harnessapi/ext.go:128
+│   ├─ 触发器           GET/POST/PATCH/DELETE /v1/triggers[/{id}]、
+│   │                   POST …/{id}/fire                            internal/harnessapi/ext.go:63
+│   └─ 子代理           GET /v1/subagents, POST …/{id}/subagents    internal/harnessapi/ext.go:485
 ├─ 扩展面（harnessext）
 │   ├─ 插件运行时       声明式插件、generation、反序卸载            internal/harnessext/plugin.go:163
 │   ├─ 插件管理器       清单包、生命周期、权限、审计                internal/harnessext/plugin_manager_ops.go:504
 │   ├─ hook 总线        闭集事件、异步、有界队列                    internal/harnessext/hooks.go:298
 │   ├─ 审批             开/答/等/超时/取消 + durable 行             internal/harnessext/decisions.go:233
-│   ├─ 触发器           interval/cron/webhook + 幂等 + 审计         internal/harnessext/triggers.go:305
+│   ├─ 触发器           interval/cron/webhook + 幂等 + 审计         internal/harnessext/triggers.go:356
 │   ├─ 子代理           带预算与结构化结果的子会话                  internal/harnessext/subagent.go:175
 │   ├─ run 控制         为正在执行的 attempt 注册取消               internal/harnessext/turns.go:223
 │   └─ partials         进程本地 token 增量（永不进日志）           internal/harnessext/turns.go:360

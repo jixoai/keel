@@ -91,6 +91,7 @@ keel version
 | GET/POST | `/v1/sessions/{id}/decisions` | 审批开/列；`POST .../{decisionId}` 作答（幂等，409 冲突） |
 | GET | `/v1/plugins` | 插件/generation/hooks/工具 |
 | GET | `/v1/triggers`、POST `/v1/triggers/{id}/fire` | 触发器审计与手动/签名触发（幂等键；签名头见 §3.3）；fire 以 trigger 的 `botId` 创建 Bot-owned Session，`created_by` = 调用者 |
+| GET/POST/PATCH/DELETE | `/v1/triggers`、`/v1/triggers/{id}` | 动态触发器 CRUD（keel-trigger-crud，§3.1.1）：创建 201、更新 200、删除 204；读 `trigger.read`、写 `trigger.manage`（矩阵 tenant-key）；`tenantId`/`owner` 由服务端决定，owner 恒为 `api` |
 | GET | `/v1/subagents`、`/v1/subagents/{id}` | 子代理列表/详情 |
 | POST | `/v1/sessions/{id}/subagents` | 派生子代理（`wait:true` 同步等待；断线不再取消子代理） |
 | POST | `/v1/superagent/tickets/{id}/report`、`…/ask` | worker report/ask（需 sessionId；report 可带幂等 `requestId`；需 `task.write`）；worker 模型侧另有 `report`/`ask` 工具（§3.5）。旧看板的 `GET /tickets`、`GET /attention` 与 operator answer/resume/stop/pending 路由已删除（404）；board 队列/线程是唯一任务面 |
@@ -181,6 +182,7 @@ keel version
 | --- | --- |
 | 插件 | **进程内声明式契约**（`harnessext.Plugin`，`internal/harnessext/plugin.go:89`）：`ID/Version/Provides/Requires/Tools/Hooks/Triggers/Effects/Start/Stop`；依赖拓扑激活（缺依赖 `PENDING` 可见）、反序卸载（hook 订阅/触发器/effects 精确撤销，无残留）、`generation+1`、工具重名 fail-closed（第二个插件 `FAILED`）；装配结果经唯一 sink 发布给模型工具集（`cmd/keel/serve.go` 用 `rt.RefreshProductTools`）。web 设置 › 插件（`web/src/screens/settings.tsx:1148`）渲染该装配面。**已实现**：`plugin.yaml` 包格式与加载（`internal/pluginpkg/manifest.go:142-170`、`internal/pluginpkg/package.go:74`）；生命周期 `Install/Enable/Disable/Uninstall/Update`（`internal/harnessext/plugin_manager_ops.go:504`、`:656`、`:778`、`:817`、`:987`；卸载需先 disable）；API `GET /v1/plugins`、`POST /v1/plugins/install`、`GET /v1/plugins/audit`、`POST /v1/plugins/{id}/{enable,disable,uninstall,update}`（`internal/harnessapi/plugins.go:56-62`；审批 202 → 带 decisionId 重试 201）；sidecar 装载（`internal/harnessext/plugin_sidecar.go:22-53`）；权限边界（`permissions.tools` 经 `Manager.InvokePluginTool` 强制、sidecar env 白名单强制、审计写 `plugin_audit`；**net/secrets 的 gate 已就绪但生产未接线**——`NewPermissionedBroker` 仅测试调用，勿当作已强制）与 webview UI 托管 `/plugins/<id>/*`（`cmd/keel/plugins_ui.go:17-40`，仅 enabled；`/plugins/` 走真实 cookie 会话鉴权，tenant 来自 principal 而非请求头，未登录 401；纯 chunk 包按 `contributes[].entry` 托管声明的入口）+ `keel.plugin.*` 桥（`internal/harnessapi/plugin_bridge.go:1-13`）；创造模式 `keel.creation` 默认启用（`internal/pluginpkg/builtin/keel.creation.yaml:1-17`）。**租户与创造闭环（keel-creation）**：install/state/audit 全部按 tenant 过滤（manager 绑定一个 tenant，跨租户 404）；`plugins(tenant_id,id)` 与 `plugin_audit.tenant_id NOT NULL` 无部署级写入路径；catalog → scaffold（含 extensibility.json/EXTENSIBILITY.md/Native chunk）→ validate（字段级 fail closed）→ 审批（绑定 id/来源/hash/version/permissions/slots，bot 不能自答，install/remove 需 lifecycle key）→ install（同包幂等，ExpectedHash 校验）→ list/render metadata → remove（零残留）已闭环；旧部署级插件行/审计在 serve 启动时 adopt 到 `KEEL_SERVE_TENANT`。**部分**：`permissions.fs` 只声明、不中介（`internal/harnessext/plugin_permissions.go:19-56`）；sidecar 只接受 `tool_provider` 连接、`health` 不在 tool surface；web 客户端安装/更新卡未接线（`web/src/screens/plugins.tsx:3-12`），插件页只落了五态/无权限/TUI 显式降级。**Deferred**：`agent_backend`（OAR）sidecar（`plugins/keel.oar/plugin.yaml:1-10`）；创造模式真实浏览器 E2E 与逐步截图（G8 视觉验收）。 |
 | GET | `/v1/triggers`、POST `/v1/triggers/{id}/fire` | 触发器审计与手动/签名触发（幂等键；签名头见 §3.3）；fire 以 trigger 的 `botId` 创建 Bot-owned Session，`created_by` = 调用者 |
+| GET/POST/PATCH/DELETE | `/v1/triggers`、`/v1/triggers/{id}` | 动态触发器 CRUD（keel-trigger-crud，§3.1.1）：创建 201、更新 200、删除 204；读 `trigger.read`、写 `trigger.manage`（矩阵 tenant-key）；`tenantId`/`owner` 由服务端决定，owner 恒为 `api` |
 | Sub-agent | `agent` 聚合工具的 `spawn` action：独立子会话 + 结构化结果 `{status,summary,artifacts,usage}` + 预算（turns/tokens/timeout）；父会话经 `parentSessionId` 可查 |
 | Hooks | 闭集：`subagent.started\|finished`、`trigger.before\|after`、`turn.started\|finished`、`decision.opened\|answered`；有界异步队列，不阻塞账本，失败可见 |
 | 审批 | decision 原语：open/wait/timeout/cancel + 答案 journal；durable 在 tasks 行 |
@@ -224,6 +226,36 @@ keel version
 - **观测**。`GET /v1/triggers` 的每个条目带 `fires/failures/dedupes/throttled/rejected/skipped`、
   `inFlight`、`webhookConfigured`、`lastScheduledAt` 与最近 20 条审计（fired/failed/deduped/
   throttled/rejected/skipped）。
+
+### 3.1.1 动态触发器 CRUD（keel-trigger-crud）
+
+产品（如 omni-v2 BFF）持有自己的 schedule 文档，通过本面把文档投影成 `TriggerSpec`。
+
+| 方法 | 路径 | 成功 | 失败 |
+| --- | --- | --- | --- |
+| GET | `/v1/triggers` | 200 `{"triggers":[…]}`（调用者租户切片） | 503 未接线 |
+| GET | `/v1/triggers/{id}` | 200 `{"trigger":…}` | 404 缺失/跨租户 |
+| POST | `/v1/triggers` | 201 `{"trigger":…}` | 400 形状/校验，409 重复 id |
+| PATCH | `/v1/triggers/{id}` | 200 `{"trigger":…}` | 400 未知字段/非法值，403 非 `api` owner，404 缺失/跨租户 |
+| DELETE | `/v1/triggers/{id}` | 204 | 403 非 `api` owner，404 缺失/跨租户 |
+| POST | `/v1/triggers/{id}/fire` | 200 `{"result":…}` | 见 §3.1（404/409/403/400/401/429/502） |
+
+- **权限**：读 `trigger.read`，写（create/patch/delete/fire）`trigger.manage`；触发器是租户全局资源
+  （无 relation tuple），矩阵模式为 tenant-key，授权必须到 tenant/all 作用域。
+- **创建体**：`TriggerSpec`，未知字段 400；`id`/`kind`/`prompt`/`botId` 必填；`id` ≤128 字节且只含
+  字母数字与 `._-:`（路径段与幂等键都安全）；`schedule` 由 kind 决定（interval = Go duration ≥1s，
+  cron = 5 段，webhook 可空且 PATCH 不许写）。`tenantId` 被覆盖为 `X-Tenant-ID`，`owner` 固定 `api`。
+  校验只走引擎 `RegisterContext`，与启动/插件路径同一实现。
+- **更新**：闭集 `enabled/schedule/prompt/catchUpLimit/maxAttempts/maxConcurrent`，空体 400，
+  非正上限 400。先按当前 spec 副本应用字段、**提交前**完整校验（含 Bot 解析）；失败则旧注册原地
+  不动（无需先删后建），成功则一个临界区内换 runtime、停旧调度器、起新调度器。`id`/tenant/`botId`/
+  `kind`/`owner` 不可改；观测历史（fires/failures/审计/cursor/lastStatus）随定义迁移，在飞 fire 的
+  审计落回存活定义（`successor` 链）。
+- **owner**：只有 `owner=api` 可 PATCH/DELETE；插件/builtin 注册可读不可写（403 `trigger_read_only`）。
+- **无持久化**：Keel 不存定义。BFF 拥有文档并在重启后重注册；`trigger_state` 仍只是 catch-up 游标，
+  不会复活已删除的定义。
+- **密钥**：`WebhookSecret` 保持 `json:"-"`；创建体给不出值（服务端清空），只认 `webhookSecretEnv`；
+  所有 CRUD 响应只报告 `webhookConfigured` 布尔。
 
 ### 3.2 工具面授权（A4.2b1）
 

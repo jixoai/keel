@@ -77,14 +77,15 @@ keel serve (one process)
 │   ├─ plugins          GET /v1/plugins, POST …/install|{id}/enable|disable|uninstall|update,
 │   │                   GET …/audit, POST /v1/plugin-approvals/{id} internal/harnessapi/plugins.go:56
 │   ├─ plugin UI        GET /plugins/{id}/*, /v1/plugins/{id}/bridge/* cmd/keel/plugins_ui.go:17
-│   ├─ triggers         GET /v1/triggers, POST …/{id}/fire          internal/harnessapi/ext.go:39
-│   └─ sub-agents       GET /v1/subagents, POST …/{id}/subagents    internal/harnessapi/ext.go:128
+│   ├─ triggers         GET/POST/PATCH/DELETE /v1/triggers[/{id}],
+│   │                   POST …/{id}/fire                            internal/harnessapi/ext.go:63
+│   └─ sub-agents       GET /v1/subagents, POST …/{id}/subagents    internal/harnessapi/ext.go:485
 ├─ Extension surface (harnessext)
 │   ├─ plugin runtime   declarative plugins, generation, reverse unload   internal/harnessext/plugin.go:163
 │   ├─ plugin manager   manifest packages, lifecycle, permissions, audit  internal/harnessext/plugin_manager_ops.go:504
 │   ├─ hook bus         closed event set, async, bounded queue            internal/harnessext/hooks.go:298
 │   ├─ decisions        approval/clarify primitive with durable rows      internal/harnessext/decisions.go:233
-│   ├─ triggers         interval/cron/webhook + idempotency + audit       internal/harnessext/triggers.go:305
+│   ├─ triggers         interval/cron/webhook + idempotency + audit       internal/harnessext/triggers.go:356
 │   ├─ sub-agents       child sessions with budgets and structured result internal/harnessext/subagent.go:175
 │   ├─ run control      cancel registration for the executing attempt     internal/harnessext/turns.go:223
 │   └─ partials         process-local token deltas (never in the log)     internal/harnessext/turns.go:360

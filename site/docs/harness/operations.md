@@ -156,7 +156,7 @@ assembled surface.
 | `GET /v1/plugins` | inventory: root, revision, generation, per-plugin state/source/path/content hash, tools, prompt sections, hooks summary, diagnostics |
 | `GET /v1/plugins/audit` | lifecycle trail plus refused approvals and permission denials |
 | `GET /plugins/<id>/…` | the enabled plugin's hosted UI (404 when not installed, 403 when not enabled) |
-| `GET /v1/triggers` | trigger inventory + audit windows (`internal/harnessapi/ext.go:39`) |
+| `GET /v1/triggers` · `GET/POST/PATCH/DELETE /v1/triggers/{id}` | trigger inventory + audit windows, and the dynamic-trigger CRUD the BFF maps its schedule document onto (`internal/harnessapi/ext.go:63`); Keel persists no definition |
 | `GET /v1/sessions/{id}/run` and `/run/loadout` | run row (status/attempts/cursor/lastError) and the pinned loadout (`docs/LOADOUT.md` §5) |
 | `POST /v1/runtime/drain`, `GET /v1/runtime/status` | drain control and observability (`docs/HANDOFF.md`) |
 | `GET /v1/sessions/{id}/decisions` | open/answered/timed-out approvals |

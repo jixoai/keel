@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strconv"
@@ -199,6 +200,243 @@ func (s *Server) fireTrigger(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"result": result})
+}
+
+// TriggerCRUDOwner is the owner every trigger created through the HTTP CRUD
+// surface carries. It is a stable, non-plugin token: a plugin or builtin
+// registration is observable but never mutable here (read-only), and Delete/
+// PATCH authorize on this exact value.
+const TriggerCRUDOwner = "api"
+
+// maxTriggerIDBytes bounds a trigger id. The id is both a path segment and the
+// seed of the scheduled idempotency key, so an unbounded value would grow every
+// audit row and request id that mentions it.
+const maxTriggerIDBytes = 128
+
+// validTriggerID accepts an id that is safe as a URL path segment and as an
+// idempotency-key component: ASCII letters/digits and . _ - : only. Anything
+// else (spaces, slashes, percent-encoding, control bytes) is refused instead of
+// being silently normalized into a different id.
+func validTriggerID(id string) error {
+	if id == "" {
+		return errors.New("trigger id is required")
+	}
+	if len(id) > maxTriggerIDBytes {
+		return fmt.Errorf("trigger id must be at most %d bytes", maxTriggerIDBytes)
+	}
+	for _, r := range id {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9':
+		case r == '.', r == '_', r == '-', r == ':':
+		default:
+			return fmt.Errorf("trigger id %q must contain only letters, digits, '.', '_', '-' or ':'", id)
+		}
+	}
+	return nil
+}
+
+// getTrigger is GET /v1/triggers/{id}: one trigger's status inside the caller's
+// tenant. A foreign tenant's trigger answers the same 404 as a missing one.
+func (s *Server) getTrigger(w http.ResponseWriter, r *http.Request) {
+	tenantID, ok := tenantFrom(w, r)
+	if !ok {
+		return
+	}
+	if s.cfg.Triggers == nil {
+		writeErr(w, http.StatusServiceUnavailable, errors.New("triggers are not wired"))
+		return
+	}
+	id := r.PathValue("id")
+	status, found := s.cfg.Triggers.GetForTenant(id, tenantID)
+	if !found {
+		writeErr(w, http.StatusNotFound, harnessext.ErrTriggerNotFound)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"trigger": status})
+}
+
+// createTrigger is POST /v1/triggers. The body is a TriggerSpec; TenantID and
+// Owner are server-owned and never taken from the body (a caller cannot create
+// a trigger in another tenant, and cannot claim to be a plugin). The engine's
+// RegisterContext is the only validator: id/kind/prompt/botId, the schedule,
+// the bounds and the Bot's existence are one implementation, so the wire path
+// and the plugin/boot path can never disagree.
+func (s *Server) createTrigger(w http.ResponseWriter, r *http.Request) {
+	tenantID, ok := tenantFrom(w, r)
+	if !ok {
+		return
+	}
+	if s.cfg.Triggers == nil {
+		writeErr(w, http.StatusServiceUnavailable, errors.New("triggers are not wired"))
+		return
+	}
+	var spec harnessext.TriggerSpec
+	if err := decodeBody(w, r, s.cfg.MaxBody, &spec); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	spec.ID = strings.TrimSpace(spec.ID)
+	if err := validTriggerID(spec.ID); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	// Server-owned facts. TenantID is the caller's edge tenant; Owner is the
+	// CRUD token. WebhookSecret is json:"-" so a body can never supply it, and
+	// the environment-resolved value is the only source (fail closed otherwise).
+	spec.TenantID = tenantID.String()
+	spec.Owner = TriggerCRUDOwner
+	spec.WebhookSecret = ""
+	if _, err := s.cfg.Triggers.RegisterContext(r.Context(), spec); err != nil {
+		writeTriggerWriteError(w, err)
+		return
+	}
+	status, found := s.cfg.Triggers.GetForTenant(spec.ID, tenantID)
+	if !found {
+		// Registration succeeded, so this is a bug, not a client error.
+		writeErr(w, http.StatusInternalServerError, errors.New("trigger registered but not readable"))
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{"trigger": status})
+}
+
+// patchTriggerRequest is the closed PATCH body: exactly the mutable fields, as
+// pointers so "absent" and "explicit zero" are distinguishable.
+type patchTriggerRequest struct {
+	Enabled       *bool   `json:"enabled"`
+	Schedule      *string `json:"schedule"`
+	Prompt        *string `json:"prompt"`
+	CatchUpLimit  *int    `json:"catchUpLimit"`
+	MaxAttempts   *int    `json:"maxAttempts"`
+	MaxConcurrent *int    `json:"maxConcurrent"`
+}
+
+func (p patchTriggerRequest) empty() bool {
+	return p.Enabled == nil && p.Schedule == nil && p.Prompt == nil &&
+		p.CatchUpLimit == nil && p.MaxAttempts == nil && p.MaxConcurrent == nil
+}
+
+// patchTrigger is PATCH /v1/triggers/{id}. It only changes the fields the body
+// names; the identity (ID, tenant, Bot, kind, owner) is preserved by the engine.
+// The engine validates the replacement BEFORE it swaps, so a rejected update
+// leaves the old registration live ("unregister old, register new, restore on
+// failure" without the unsafe absent window).
+func (s *Server) patchTrigger(w http.ResponseWriter, r *http.Request) {
+	tenantID, ok := tenantFrom(w, r)
+	if !ok {
+		return
+	}
+	if s.cfg.Triggers == nil {
+		writeErr(w, http.StatusServiceUnavailable, errors.New("triggers are not wired"))
+		return
+	}
+	id := r.PathValue("id")
+	if err := validTriggerID(id); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	var body patchTriggerRequest
+	if err := decodeBody(w, r, s.cfg.MaxBody, &body); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if body.empty() {
+		writeErr(w, http.StatusBadRequest, errors.New(
+			"at least one of enabled, schedule, prompt, catchUpLimit, maxAttempts or maxConcurrent is required"))
+		return
+	}
+	// The wire cannot express "reset to the engine default" (that value is
+	// already materialized on create), so a non-positive bound is a client error
+	// instead of a silent re-default. Each upper bound is the engine's own.
+	if body.MaxAttempts != nil && *body.MaxAttempts < 1 {
+		writeErr(w, http.StatusBadRequest, fmt.Errorf("%w: maxAttempts must be at least 1", harnessext.ErrInvalidTrigger))
+		return
+	}
+	if body.MaxConcurrent != nil && *body.MaxConcurrent < 1 {
+		writeErr(w, http.StatusBadRequest, fmt.Errorf("%w: maxConcurrent must be at least 1", harnessext.ErrInvalidTrigger))
+		return
+	}
+	if body.CatchUpLimit != nil && *body.CatchUpLimit < 0 {
+		writeErr(w, http.StatusBadRequest, fmt.Errorf("%w: catchUpLimit must not be negative", harnessext.ErrInvalidTrigger))
+		return
+	}
+	status, err := s.cfg.Triggers.UpdateContext(r.Context(), id, TriggerCRUDOwner, tenantID,
+		func(spec harnessext.TriggerSpec) (harnessext.TriggerSpec, error) {
+			// Only the named fields move. Everything else (id, tenant, bot,
+			// kind, owner, sessionId, webhook secret source) stays as registered.
+			if body.Enabled != nil {
+				spec.Enabled = *body.Enabled
+			}
+			if body.Schedule != nil {
+				// A webhook has no schedule: accepting the field would store a
+				// value that can never run, so it is a client error instead.
+				if spec.Kind == harnessext.TriggerWebhook {
+					return spec, fmt.Errorf("%w: a webhook trigger has no schedule", harnessext.ErrInvalidTrigger)
+				}
+				spec.Schedule = *body.Schedule
+			}
+			if body.Prompt != nil {
+				spec.Prompt = *body.Prompt
+			}
+			if body.CatchUpLimit != nil {
+				spec.CatchUpLimit = *body.CatchUpLimit
+			}
+			if body.MaxAttempts != nil {
+				spec.MaxAttempts = *body.MaxAttempts
+			}
+			if body.MaxConcurrent != nil {
+				spec.MaxConcurrent = *body.MaxConcurrent
+			}
+			return spec, nil
+		})
+	if err != nil {
+		writeTriggerWriteError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"trigger": status})
+}
+
+// deleteTrigger is DELETE /v1/triggers/{id}: 204 on success, 404 for a missing
+// or foreign-tenant id, 403 for a registration this API does not own.
+func (s *Server) deleteTrigger(w http.ResponseWriter, r *http.Request) {
+	tenantID, ok := tenantFrom(w, r)
+	if !ok {
+		return
+	}
+	if s.cfg.Triggers == nil {
+		writeErr(w, http.StatusServiceUnavailable, errors.New("triggers are not wired"))
+		return
+	}
+	id := r.PathValue("id")
+	if err := validTriggerID(id); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if err := s.cfg.Triggers.Delete(id, TriggerCRUDOwner, tenantID); err != nil {
+		writeTriggerWriteError(w, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// writeTriggerWriteError maps the engine's typed refusals onto the CRUD edge.
+// ErrTriggerExists is checked before ErrInvalidTrigger because a duplicate
+// registration wraps both (the conflict is the more precise answer).
+func writeTriggerWriteError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, harnessext.ErrTriggerExists):
+		writeErr(w, http.StatusConflict, err)
+	case errors.Is(err, harnessext.ErrTriggerReadOnly):
+		writeRefusal(w, http.StatusForbidden, "trigger_read_only", err)
+	case errors.Is(err, harnessext.ErrTriggerClosed):
+		writeErr(w, http.StatusServiceUnavailable, err)
+	case errors.Is(err, harnessext.ErrInvalidTrigger):
+		writeErr(w, http.StatusBadRequest, err)
+	case errors.Is(err, harnessext.ErrTriggerNotFound):
+		writeErr(w, http.StatusNotFound, err)
+	default:
+		writeErr(w, http.StatusInternalServerError, err)
+	}
 }
 
 // SubagentLinkReader is the durable spawn-link projection the sub-agent reads
