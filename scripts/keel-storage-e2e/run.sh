@@ -32,7 +32,7 @@ PORT="${E2E_PORT:-13699}"
 LOCAL_PORT="${E2E_LOCAL_PORT:-13698}"
 TENANT_UUID="$(python3 -c 'import uuid;print(uuid.uuid4())')"
 SKIP_BUILD="${E2E_SKIP_BUILD:-0}"
-HEAD_COMMIT="$(cd "$ROOT" && git rev-parse --short=12 HEAD 2>/dev/null || echo unknown)"
+HARNESS_COMMIT="$(cd "$ROOT" && git rev-parse --short=12 HEAD 2>/dev/null || echo unknown)"
 HARDENED_TREE="${E2E_HARDENED_TREE:-$(cd "$ROOT/../storage-hardening" 2>/dev/null && pwd || true)}"
 HARDENED_HEAD="$(cd "$HARDENED_TREE" 2>/dev/null && git rev-parse --short=12 HEAD 2>/dev/null || true)"
 
@@ -73,11 +73,19 @@ if [[ "$SKIP_BUILD" != "1" ]]; then
 fi
 [[ -x "$BIN" ]] || fail "missing keel binary: $BIN"
 [[ -f "$WEB_ROOT/index.html" ]] || fail "missing web build: $WEB_ROOT"
-python3 - "$EVIDENCE/build.json" "$REBUILT" "$BIN" "$WEB_ROOT" "$HEAD_COMMIT" "$HARDENED_BIN" "$HARDENED_HEAD" <<'PY'
+# The product head is what the BINARY was built from, read from the binary
+# itself: a lane commit on top of the product branch must not be reported as the
+# product baseline.
+PRODUCT_HEAD="$("$BIN" version 2>/dev/null | sed -n 's/^  commit:   (.*$/\1/p' | sed -n 's/^  commit:   ([0-9a-f]*).*/\1/p' | head -1)"
+PRODUCT_HEAD="$(printf '%s' "$PRODUCT_HEAD" | cut -c1-12)"
+[[ -n "$PRODUCT_HEAD" ]] || PRODUCT_HEAD="unknown"
+say "product head (from the binary): $PRODUCT_HEAD"
+python3 - "$EVIDENCE/build.json" "$REBUILT" "$BIN" "$WEB_ROOT" "$PRODUCT_HEAD" "$HARNESS_COMMIT" "$HARDENED_BIN" "$HARDENED_HEAD" <<'PY'
 import json, os, sys, time
-path, rebuilt, binary, web, head, hardened, hardened_head = sys.argv[1:]
+path, rebuilt, binary, web, head, harness, hardened, hardened_head = sys.argv[1:]
 payload = {
     "head": head,
+    "harnessCommit": harness,
     "rebuilt": rebuilt == "true",
     "binary": binary,
     "binaryBytes": os.path.getsize(binary) if os.path.exists(binary) else 0,
@@ -117,7 +125,7 @@ E2E_EVIDENCE="$EVIDENCE" \
 E2E_KEEL_BIN="$BIN" \
 E2E_WEB_DIR="$WEB_ROOT" \
 E2E_PORT="$PORT" \
-E2E_HEAD_COMMIT="$HEAD_COMMIT" \
+E2E_HEAD_COMMIT="$PRODUCT_HEAD" \
 E2E_TENANT="$TENANT_UUID" \
 E2E_BROWSER_SESSION="keel-storage-e2e-$STAMP" \
 E2E_HARDENED_BIN="$HARDENED_BIN" \
