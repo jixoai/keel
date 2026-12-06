@@ -165,11 +165,11 @@ func LoadProject(root string, opts ...Option) (*Project, error) {
 		return nil, &Error{Msg: "WithGlobal requires a Global loaded by LoadGlobal"}
 	}
 
-	projectLayer, _, err := readLayer(LayerProject, filepath.Join(absRoot, ProjectFileName))
+	projectLayer, projectExists, err := readLayer(LayerProject, filepath.Join(absRoot, ProjectFileName))
 	if err != nil {
 		return nil, err
 	}
-	localLayer, _, err := readLayer(LayerLocal, filepath.Join(absRoot, LocalFileName))
+	localLayer, localExists, err := readLayer(LayerLocal, filepath.Join(absRoot, LocalFileName))
 	if err != nil {
 		return nil, err
 	}
@@ -198,12 +198,20 @@ func LoadProject(root string, opts ...Option) (*Project, error) {
 	if len(config.Project.Roots) > 0 {
 		home = config.Project.Roots[0]
 	}
+	// GlobalOnly marks the deployment-document case: no project or local
+	// overlay, and the global layer lives in the root itself. That is
+	// $KEEL_HOME/config.toml — the file `keel start` writes and serve/admin read
+	// as a deployment document — so a consumer that places durable state beside
+	// the database must not mistake it for a project overlay and add a second
+	// location.
+	globalOnly := !projectExists && !localExists && sameDirectory(globalLayer.dir, absRoot)
 	return &Project{
-		Root:     absRoot,
-		Home:     home,
-		Config:   config,
-		Evidence: evidence,
-		Secrets:  secrets,
+		Root:       absRoot,
+		Home:       home,
+		GlobalOnly: globalOnly,
+		Config:     config,
+		Evidence:   evidence,
+		Secrets:    secrets,
 	}, nil
 }
 
@@ -784,6 +792,24 @@ func parseByteSize(raw string) (int64, error) {
 		return 0, fmt.Errorf("byte size %q overflows int64", raw)
 	}
 	return number * multiplier, nil
+}
+
+// sameDirectory reports whether two absolute paths name the same directory,
+// comparing the OS-resolved spelling first: $KEEL_HOME is commonly a symlink on
+// macOS (/tmp -> /private/tmp, /var -> /private/var), and a lexical comparison
+// would report the deployment document as "outside the root" and send the caller
+// back to a second anchor.
+func sameDirectory(first, second string) bool {
+	left, right := filepath.Clean(first), filepath.Clean(second)
+	if left == right {
+		return true
+	}
+	resolvedLeft, leftErr := filepath.EvalSymlinks(left)
+	resolvedRight, rightErr := filepath.EvalSymlinks(right)
+	if leftErr != nil || rightErr != nil {
+		return false
+	}
+	return resolvedLeft == resolvedRight
 }
 
 // --- merge ----------------------------------------------------------------

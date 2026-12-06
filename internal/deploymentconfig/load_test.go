@@ -1833,3 +1833,117 @@ func TestProcessPluginConfigRefusals(t *testing.T) {
 		})
 	}
 }
+
+// TestProjectGlobalOnlyMarksTheDeploymentDocument covers the flag the storage
+// anchor keys off: a global layer that is also the loader root and has no
+// project/local overlay is the deployment document ($KEEL_HOME/config.toml); a
+// keel.toml or keel.local.toml in the root, or a global file elsewhere, is a
+// project.
+func TestProjectGlobalOnlyMarksTheDeploymentDocument(t *testing.T) {
+	document := `
+version = 1
+
+[storage]
+core_mount = "local"
+
+[[storage.mounts]]
+name = "local"
+engine = "sqlite"
+path = "./data/control.db"
+
+[server]
+auth = "local-only"
+`
+	t.Run("global config in the root, nothing else", func(t *testing.T) {
+		home := t.TempDir()
+		writeConfig(t, filepath.Join(home, "config.toml"), document)
+		project, err := LoadProject(home,
+			WithGlobalPath(filepath.Join(home, "config.toml")), WithEnv(envLookup(nil)))
+		if err != nil {
+			t.Fatalf("LoadProject: %v", err)
+		}
+		if !project.GlobalOnly {
+			t.Fatalf("GlobalOnly = false for the deployment document (%+v)", project)
+		}
+		if project.Root != home || project.Home != home {
+			t.Fatalf("root/home = %q/%q, want %q", project.Root, project.Home, home)
+		}
+	})
+
+	t.Run("keel.toml makes it a project", func(t *testing.T) {
+		home := t.TempDir()
+		writeConfig(t, filepath.Join(home, "config.toml"), document)
+		writeConfig(t, filepath.Join(home, ProjectFileName), "version = 1\n")
+		project, err := LoadProject(home,
+			WithGlobalPath(filepath.Join(home, "config.toml")), WithEnv(envLookup(nil)))
+		if err != nil {
+			t.Fatalf("LoadProject: %v", err)
+		}
+		if project.GlobalOnly {
+			t.Fatal("GlobalOnly = true with a keel.toml overlay")
+		}
+	})
+
+	t.Run("keel.local.toml makes it a project", func(t *testing.T) {
+		home := t.TempDir()
+		writeConfig(t, filepath.Join(home, "config.toml"), document)
+		writeConfig(t, filepath.Join(home, LocalFileName), "version = 1\n")
+		project, err := LoadProject(home,
+			WithGlobalPath(filepath.Join(home, "config.toml")), WithEnv(envLookup(nil)))
+		if err != nil {
+			t.Fatalf("LoadProject: %v", err)
+		}
+		if project.GlobalOnly {
+			t.Fatal("GlobalOnly = true with a keel.local.toml overlay")
+		}
+	})
+
+	t.Run("global file outside the root", func(t *testing.T) {
+		home := t.TempDir()
+		parent := t.TempDir()
+		writeConfig(t, filepath.Join(parent, "config.toml"), document)
+		project, err := LoadProject(home,
+			WithGlobalPath(filepath.Join(parent, "config.toml")), WithEnv(envLookup(nil)))
+		if err != nil {
+			t.Fatalf("LoadProject: %v", err)
+		}
+		if project.GlobalOnly {
+			t.Fatal("GlobalOnly = true for a global file that is not in the root")
+		}
+	})
+}
+
+// TestProjectGlobalOnlyAcrossASymlinkedHome pins the path-comparison detail:
+// $KEEL_HOME is commonly a symlink (/tmp -> /private/tmp on macOS), and a
+// lexical comparison would call the deployment document "outside the root" and
+// send the caller back to a second anchor.
+func TestProjectGlobalOnlyAcrossASymlinkedHome(t *testing.T) {
+	real := t.TempDir()
+	linkRoot := t.TempDir()
+	link := filepath.Join(linkRoot, "home")
+	if err := os.Symlink(real, link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	document := "version = 1\n\n[server]\nauth = \"local-only\"\n"
+	writeConfig(t, filepath.Join(real, "config.toml"), document)
+
+	// Load through the symlinked root while the global path is the real one:
+	// the two spellings name the same directory.
+	project, err := LoadProject(link,
+		WithGlobalPath(filepath.Join(real, "config.toml")), WithEnv(envLookup(nil)))
+	if err != nil {
+		t.Fatalf("LoadProject: %v", err)
+	}
+	if !project.GlobalOnly {
+		t.Fatalf("GlobalOnly = false across a symlinked home (%q vs %q)", project.Root, real)
+	}
+	// And the reverse: a real root with a symlinked global path.
+	project, err = LoadProject(real,
+		WithGlobalPath(filepath.Join(link, "config.toml")), WithEnv(envLookup(nil)))
+	if err != nil {
+		t.Fatalf("LoadProject via symlinked global path: %v", err)
+	}
+	if !project.GlobalOnly {
+		t.Fatal("GlobalOnly = false for a symlinked global path")
+	}
+}

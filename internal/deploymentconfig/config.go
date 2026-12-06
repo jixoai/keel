@@ -328,6 +328,12 @@ type Project struct {
 	// Home is the first project root (Config.Project.Roots[0]) or Root when
 	// the project declares no roots.
 	Home string
+	// GlobalOnly reports that the global layer was the only layer and it lives
+	// in the root directory: the document IS the deployment document
+	// ($KEEL_HOME/config.toml), not a project overlay. `keel start` writes that
+	// same file, so a consumer that keys durable state off the project home
+	// must treat this case as the local install, not as a project.
+	GlobalOnly bool
 	// Config is the effective validated document.
 	Config Config
 	// Evidence records the declaring layer for each key.
