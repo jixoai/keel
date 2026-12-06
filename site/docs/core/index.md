@@ -64,25 +64,22 @@ graph — see [Extension map](/core/extend/) for how to add them.
 
 ## Quickstart
 
-Prerequisites: PostgreSQL 18 (`initdb`/`pg_ctl` on `PATH`, or any DSN) and Go 1.27.3
-(`go.mod:3`). No Docker is needed.
+Prerequisites: Go 1.27.3 (`go.mod:3`). No Docker and no database service are needed; the default
+build carries SQLite.
 
 ```bash
 # 1. clone and build the CLI
 git clone https://github.com/jixoai/keel.git
 cd keel
-go build -o keel ./cmd/keel
+go build -tags "sqlite keel_board_sqlite" -o keel ./cmd/keel
 
-# 2. start the Harness (local product; manages the dev PostgreSQL cluster)
+# 2. start the Harness (local product; creates a local SQLite mount)
 ./keel start
 ```
 
-`keel start` initializes a local PostgreSQL 18 cluster (`$KEEL_HOME/dev-pg` or
-`~/.keel/dev-pg`; loopback only) when no DSN is set, and serves on
+`keel start` creates `$KEEL_HOME/data/keel.db` and serves on
 `127.0.0.1:13750` with `auth=local-only` (the built-in local admin), so this
-quickstart needs no account fixture. Any PostgreSQL 18 DSN works as well (an
-existing server, or a `postgres:18` container on port 13741); set `KEEL_DSN`
-and `KEEL_NO_AUTO_DB=1` to disable auto-init. `keel serve` itself is the
+quickstart needs no account fixture and no `KEEL_DSN`. `keel serve` is the
 explicit single-project host: it reads its topology from `keel.toml`, never
 from `--dsn/--tenant/--auth/--addr`:
 
@@ -96,13 +93,19 @@ auth = "local-only"
 tenant = "11111111-2222-3333-4444-555555555555"
 
 [storage]
-backend = "postgres"
-dsn_env = "KEEL_DSN"
+core_mount = "local"
+
+[[storage.mounts]]
+name = "local"
+engine = "sqlite"
+path = "./data/keel.db"
 TOML
-KEEL_DSN='postgres://…' ./keel serve --project .
+./keel serve --project .
 ```
 
-A real deployment uses `auth = "required"` + `keel admin bootstrap` +
+An external PostgreSQL database is an explicit `[[storage.mounts]] engine = "postgres"` mount
+(`dsn_env` names the environment variable); it is never embedded or downloaded. A real
+deployment uses `auth = "required"` + `keel admin bootstrap --project .` +
 username/password (see [Operations](/harness/operations)).
 
 ```bash
@@ -159,7 +162,7 @@ The Core main line starts with the theory pages and the extension paths:
 | [Architecture](/core/architecture) | What are the ledger, the kernel, the service graph, loadout, handoff and backpressure, and where is the line between them? |
 | [Events and protocol](/core/events) | What are the event kinds, how is a commit classified, how is idempotency enforced, what does SSE guarantee? |
 | [Harness API reference](/core/agentapi) | Which HTTP endpoints exist on each face, with what request/response shapes and error codes? |
-| [Storage and runtime](/core/storage) | How is data stored (PostgreSQL, chunks, CAS), how are requests pooled, and what is the memory budget? |
+| [Storage and runtime](/core/storage) | How is data stored (SQLite default / external PostgreSQL mounts, chunks, CAS), how are requests pooled, and what is the memory budget? |
 | [Loadout and assembly](/core/assembly) | How do base, mode, preset and `config.toml` combine, and what does a row id override? |
 | [Placement and queues](/core/placement) | How are groups, leases and the queued 202 admission counted, and when is it a 429? |
 | [Tenancy and quotas](/core/tenancy) | How do tenants, RLS and the two quota vocabularies work in `keel serve` vs `cmd/runtime`? |

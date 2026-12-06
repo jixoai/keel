@@ -1,13 +1,14 @@
 ---
 title: 多租户、RLS 与配额
-description: 租户如何隔离与限额——单库 tenant_id、默认开启的行级安全、按维度各有一套词汇的两类配额，以及租户管理 API。
+description: 租户如何隔离与限额——PostgreSQL mount 上的 tenant_id + RLS，或 SQLite 的每租户文件、按维度各有一套词汇的两类配额，以及租户管理 API。
 ---
 
 # 多租户、RLS 与配额
 
-Keel 的多租户落在**一个 PostgreSQL 18 库**里：每行带 `tenant_id`、复合键，没有每租户一个库或进程
-（`README.md:70`）。三层机制把租户分开——schema 的谓词纪律、作为第二道防线的行级安全，以及两套配额词汇在
-三个执行点上生效。
+Keel 在两种存储引擎下都是多租户。**PostgreSQL mount** 使用一个库：每行带 `tenant_id`、复合键，
+没有每租户一个库或进程（`README.md:162`）。默认 **SQLite mount** 以每租户一个文件作为物理边界，
+每条语句仍带 `tenant_id`，数据库 guard trigger 拒绝其他租户。三层机制把租户分开——schema 的
+谓词纪律、RLS 策略（PostgreSQL）或租户文件边界（SQLite），以及两套配额词汇在三个执行点上生效。
 
 ## 1. 租户行
 
@@ -28,8 +29,8 @@ revision（`internal/store/schema.sql:16`）。`quota_storage_bytes` 通过 `ALT
   不是租户事实，租户角色在它上面没有任何授权（`internal/store/rls.go:54`）。
 - 迁移幂等、用 advisory lock 串行化、对并发目录写错误重试；无法创建角色的集群会**明确失败**，而不是
   留着 `FORCE` RLS 却没有可用的角色（`internal/store/rls.go:120`）。
-- `[storage].disable_rls = true` 是托管集群禁止 `CREATE ROLE` 时的显式逃生门，不会被推断出来。
-  （`keel admin` 仍接受旧的 `KEEL_RLS=off`。）
+- `postgres` mount 上的 `disable_rls = true` 是托管集群禁止 `CREATE ROLE` 时的显式逃生门，
+  不会被推断出来。旧的 `KEEL_RLS=off` 输入已删除。
 
 ## 3. 配额：两套词汇，三个执行点
 
@@ -81,7 +82,7 @@ provisioning（`internal/accessgate/matrix.go:154`、`internal/accessgate/matrix
 ## 5. 单租户 `keel serve` 与多租户 `cmd/runtime`
 
 `keel serve` 是**单个租户**的产品进程（项目配置的 `[server].tenant`）：它的扩展读接口（plugins/triggers）返回
-该进程的全局装配状态，要做多租户复用需要另立 change（`docs/HARNESS.md:39`）。进程级资源无法在一个
+该进程的全局装配状态，要做多租户复用需要另立 change（`docs/HARNESS.md:63`）。进程级资源无法在一个
 进程里假装按租户隔离——MCP 目录就是文档举的例子——因此多租户部署是**每租户一个进程**
 （`docs/HOST.md:262`）。
 

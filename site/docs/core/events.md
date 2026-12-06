@@ -105,7 +105,7 @@ The uniqueness scope is `(tenant_id, session_id, dedupe_key)` — a partial uniq
 - **Tool side effects are at-least-once, the log is exactly-once.** The execution layer may run a
   tool twice (crash recovery, handoff), but a dedupe key can only be inserted once per session, so
   the final log holds exactly one result per `toolCallId`. Replay-safe ≠ exactly-once, and the
-  framework does not pretend otherwise (`docs/ARCHITECTURE.md:46`).
+  framework does not pretend otherwise (`docs/ARCHITECTURE.md:55`).
 - Comparing payloads ignores formatting: the same request with re-ordered keys or different
   whitespace is still the same request (`samePayload`/`canonicalJSON`, `internal/kernel/validate.go:637`).
 

@@ -9,8 +9,7 @@ not mediated), the page says so.
 ## 1. `keel serve` — the Harness host
 
 ```bash
-export KEEL_DSN='postgres://postgres:<password>@127.0.0.1:13741/runtime?sslmode=disable'
-export KEEL_SERVE_TENANT=<tenant-uuid>          # used by keel admin below
+export KEEL_SERVE_TENANT=<tenant-uuid>          # default tenant for keel admin below
 export KEEL_SECRET_KEY='<32-byte base64/hex>'   # signs the session + CSRF cookies
 
 cat > keel.toml <<'TOML'
@@ -22,19 +21,28 @@ auth = "required"
 tenant = "<tenant-uuid>"
 
 [storage]
-backend = "postgres"
-dsn_env = "KEEL_DSN"
+core_mount = "local"
+
+[[storage.mounts]]
+name = "local"
+engine = "sqlite"
+path = "./data/keel.db"
 TOML
 
-keel admin bootstrap --tenant "$KEEL_SERVE_TENANT"   # empty database, once
+keel admin bootstrap --project . --tenant "$KEEL_SERVE_TENANT"   # empty database, once
 keel serve --project .
 ```
 
 The effective deployment document is global `<project>/keel.toml` <
-`<project>/keel.local.toml`. Listener, auth, tenant, storage, assembly, MCP and
-module topology come only from that document; `keel serve`/`keel daemon` reject
-the legacy topology flags and env (`--dsn`, `--tenant`, `--auth`, `--addr`,
+`<project>/keel.local.toml`. Listener, auth, tenant, storage mounts, assembly, MCP
+and module topology come only from that document; `keel serve`/`keel daemon`
+reject the legacy topology flags and env (`--dsn`, `--tenant`, `--auth`, `--addr`,
 `KEEL_DSN`, `KEEL_SERVE_TENANT`, `KEEL_CONFIG_FILE`, `KEEL_BOARD_*`, ...).
+
+For an external PostgreSQL database, declare a second mount and point
+`core_mount` at it (`dsn_env` names the environment variable; the DSN itself is
+never written to the document). See
+[Storage mounts](https://github.com/jixoai/keel/blob/main/docs/STORAGE-MOUNTS.md).
 
 | Variable / flag | Meaning | Default |
 | --- | --- | --- |
@@ -44,11 +52,9 @@ the legacy topology flags and env (`--dsn`, `--tenant`, `--auth`, `--addr`,
 | `[server].auth` | `required`, `local-only` or `off` | `required` |
 | `[server].tenant` | the single tenant this process acts as (required when auth is on) | — |
 | `[server].insecure` | explicit acknowledgement for `auth = "off"` | `false` |
-| `[storage].backend` | `postgres` (the default `keel` build) or `sqlite` (the `keel-lite` build; `profile = "single"`) | — |
-| `[storage].dsn_env` | name of the environment variable holding the DSN | — |
-| `[storage].disable_rls` | skip the RLS migration on a managed cluster | `false` |
+| `[storage].core_mount` | name of the `[[storage.mounts]]` entry that holds core | — |
+| `[[storage.mounts]]` | `name`, `engine = "sqlite" \| "postgres"`, `path` or `dsn_env`/`schema`/`profile` | — |
 | `[assembly].file` | tenant assembly `config.toml` (the old `--config-file` role) | — |
-| `KEEL_DSN` | PostgreSQL DSN referenced by `[storage].dsn_env` | — |
 | `KEEL_SECRET_KEY` | 32-byte base64/hex key for cookie + CSRF signing; also enables AES-256-GCM tenant secret storage | required (`auth=required`) |
 | `KEEL_BOOTSTRAP_TOKEN` | one-time setup token for a container-like first boot | — |
 | `KEEL_SERVE_WEB_DIR` / `--web-dir` | static web build directory | `web/dist` |
@@ -61,15 +67,8 @@ the legacy topology flags and env (`--dsn`, `--tenant`, `--auth`, `--addr`,
 
 (Operational flags and env are in `cmd/keel/main.go`; the layered document is
 loaded and validated by `internal/deploymentconfig`. `keel admin` reads
-`KEEL_DSN`/`KEEL_SERVE_TENANT` by default, or `--project <dir>` to reuse the
-layered document and its `[storage]` backend — SQLite or PostgreSQL.)
-
-`keel` (thin) and `keel-full` are the PostgreSQL variants: thin downloads the
-runtime on first use, full embeds it. `keel-lite` selects SQLite with
-`[storage].backend = "sqlite"`, `sqlite_control` and `sqlite_tenants`, and never
-embeds or downloads PostgreSQL. `keel daemon` with `isolate = true` hands the
-project listener to child runtimes on Unix; Windows uses the documented
-bounded-rebind fallback (see [Download](/downloads)).
+`KEEL_SERVE_TENANT` by default and gets storage from `--project <dir>` (or the
+global config) — it no longer reads `KEEL_DSN`.)
 
 Operational facts worth knowing before you expose the port:
 
@@ -88,9 +87,11 @@ Operational facts worth knowing before you expose the port:
 - `keel serve` is **single-tenant** (`[server].tenant` in the project config);
   multi-tenant reuse needs the multi-tenant front (that is a product decision,
   not a flag).
-- The process is stateless: every fact is in PostgreSQL (plus the CAS for
-  large blobs), so `kill -9` is a supported failure mode, not an incident
-  (`docs/ARCHITECTURE.md` §3).
+- The process is stateless: every fact is in the core mount (SQLite files by
+  default, or an external PostgreSQL mount) plus the CAS for large blobs, so
+  `kill -9` is a supported failure mode, not an incident
+  (`docs/ARCHITECTURE.md` §3). A SQLite deployment is single-process: stop the
+  old process before the new binary starts.
 - Repository convention: development ports live in **13610–13799**; `keel
   serve` uses 13750 by default and the TUI assumes the same origin
   (`cmd/keel/serve.go:66`).
@@ -147,7 +148,7 @@ assembled surface.
 
 | Surface | What it answers |
 | --- | --- |
-| `keel doctor` | build identity, config pairing (secret/tenant/auth mode), web artifact, TUI artifact; with `--db`: database reachability and schema presence. Read-only — never migrates, never writes, never starts the worker (`cmd/keel/doctor.go`) |
+| `keel doctor` | build identity, config pairing (secret/tenant/auth mode), storage mount/engine/schema, web artifact, TUI artifact; with `--db`: core reachability and schema presence. Read-only — never migrates, never writes, never starts the worker (`cmd/keel/doctor.go`) |
 | `keel version` | module version, VCS revision (+dirty), Go toolchain (`cmd/keel/main.go:80`) |
 | `GET /v1/health` | process liveness |
 | `GET /v1/ready` | store readiness (migrations applied) |
@@ -167,11 +168,12 @@ log query, not a debugging session (`internal/servicehost/audit.go`,
 
 ## 5. Upgrade and rollback
 
-Upgrades are **handoff**, not restart (`docs/HANDOFF.md`; full description in
+With an **external PostgreSQL mount**, upgrades can be **handoff**, not restart
+(`docs/HANDOFF.md`; full description in
 [Recovery and compaction](/harness/recovery-and-compaction) §3):
 
 ```bash
-# 1) start the new binary (same DSN, distinct KEEL_RUNTIME_ID)
+# 1) start the new binary (same storage identity/DSN, distinct KEEL_RUNTIME_ID)
 # 2) drain the old process (human session cookie + CSRF, or a Bot key)
 curl -XPOST $old/v1/runtime/drain -b "$JAR" -H "X-Keel-CSRF: $CSRF" \
   -d '{"mode":"handoff","deadlineMs":30000}'
@@ -179,6 +181,10 @@ curl -XPOST $old/v1/runtime/drain -b "$JAR" -H "X-Keel-CSRF: $CSRF" \
 curl -s -b "$JAR" $old/v1/runtime/status     # claiming=false, inFlightRuns=0
 # 4) SSE clients reconnect on `event: drain` and resume from Last-Event-ID
 ```
+
+With the default **SQLite mount**, there is no cross-process lease: stop the old
+process, replace the binary and start it again. Never point two writers at the
+same SQLite files.
 
 Mandatory discipline:
 
