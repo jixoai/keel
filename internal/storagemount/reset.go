@@ -315,7 +315,7 @@ func ResetCoreResult(ctx context.Context, cfg Config, deps Deps, backupDir strin
 		// A reset is itself an identity change worth an audit row (it is not a
 		// binding write): the detail carries the new id, never a secret.
 		resetErr = storageregistry.AppendAudit(ctx, control, dialect, storageregistry.AuditEntry{
-			Actor: "reset-core", Action: "reset_identity", Result: storageregistry.ResultOK,
+			Actor: "reset-core", Action: storageregistry.ActionResetIdentity, Result: storageregistry.ResultOK,
 			Detail: `{"deployment_id":"` + deploymentID + `"}`,
 		})
 	}

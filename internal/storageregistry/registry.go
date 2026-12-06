@@ -88,6 +88,9 @@ const (
 const (
 	// ActionPutBindings is one batch binding write.
 	ActionPutBindings = "put_bindings"
+	// ActionResetIdentity is one explicit core identity reset
+	// (`keel storage reset-core`).
+	ActionResetIdentity = "reset_identity"
 	// ResultOK marks a committed write.
 	ResultOK = "ok"
 	// ResultDenied marks a refused write.

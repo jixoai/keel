@@ -15,11 +15,11 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
+
+	"github.com/google/uuid"
 
 	"github.com/jixoai/keel/internal/storageengine"
 	"github.com/jixoai/keel/internal/storageregistry"
-	"github.com/jixoai/keel/internal/store"
 )
 
 // resetTestProject opens a manager over two SQLite mounts (core + team) and
@@ -42,12 +42,9 @@ func resetTestProject(t *testing.T) (Config, Deps, string, string) {
 		},
 		IdentityFile: filepath.Join(dir, ".keel", AnchorFileName),
 	}
-	deps := Deps{TenantID: uuidForTest(), Logger: testLogger(t)}
+	deps := Deps{TenantID: uuid.Nil, Logger: testLogger(t)}
 	return cfg, deps, corePath, teamPath
 }
-
-// uuidForTest is a fixed tenant id; the reset does not care which.
-func uuidForTest() (id [16]byte) { return }
 
 // TestResetCoreRewritesIdentityAndPreservesBindings walks the full SQLite
 // reset: a rebound matrix survives, the identity triple changes, the old data
@@ -477,8 +474,3 @@ func createMarkerDatabase(t *testing.T, path string) {
 		t.Fatalf("create %s: %v", path, err)
 	}
 }
-
-// storeOpenForTest is a compile-time assertion that the reset path opens through
-// the store package (the test file proves the behavior; this pins the import).
-var _ = store.BackendSQLite
-var _ = time.Time{}

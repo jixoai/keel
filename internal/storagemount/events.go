@@ -18,7 +18,7 @@ package storagemount
 import (
 	"errors"
 	"fmt"
-	syncpkg "sync"
+	"sync"
 	"time"
 )
 
@@ -72,7 +72,7 @@ type EventSubscription struct {
 	id      uint64
 	events  chan Event
 	done    chan struct{}
-	once    syncpkg.Once
+	once    sync.Once
 }
 
 // Events is the bounded change queue. It is never closed: a reader stops on
