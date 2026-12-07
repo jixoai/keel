@@ -489,13 +489,14 @@ func TestDecisionStringAndDenied(t *testing.T) {
 }
 
 // TestReportKeysFollowTheGrantModel is the authorization contract for the
-// report keys (changes keel-report-signoff-publish-permissions and
-// keel-report-read-key): a deployment super admin holds them without a grant,
-// an ordinary account is refused until it is granted, the grant is the only
-// thing that opens the door, and a grant of one key never implies another. None
-// of the keys needs a resource relation, so the check is tenant-level.
+// report keys (changes keel-report-signoff-publish-permissions,
+// keel-report-read-key and keel-lens-domain-keys): a deployment super admin
+// holds them without a grant, an ordinary account is refused until it is
+// granted, the grant is the only thing that opens the door, and a grant of one
+// key never implies another. None of the keys needs a resource relation, so the
+// check is tenant-level.
 func TestReportKeysFollowTheGrantModel(t *testing.T) {
-	reportKeys := []string{KeyReportRead, KeyReportSignoff, KeyReportPublish}
+	reportKeys := []string{KeyReportRead, KeyReportSignoff, KeyReportPublish, KeyReportHandoff}
 
 	t.Run("super admin owns every report key", func(t *testing.T) {
 		grants := &fakeGrantSource{}
@@ -535,8 +536,8 @@ func TestReportKeysFollowTheGrantModel(t *testing.T) {
 	})
 
 	t.Run("an explicit grant authorizes one key only", func(t *testing.T) {
-		// A reviewer granted report.signoff must not also read, publish, or
-		// otherwise reach the other report keys.
+		// A reviewer granted report.signoff must not also read, publish, hand off
+		// or otherwise reach the other report keys.
 		grants := &fakeGrantSource{direct: map[uuid.UUID][]Grant{
 			accountBob: {grantOf(KeyReportSignoff, ScopeTenant)},
 		}}
@@ -551,7 +552,7 @@ func TestReportKeysFollowTheGrantModel(t *testing.T) {
 			t.Fatalf("granted signoff decision = %s, want allow at tenant scope", decision)
 		}
 
-		for _, other := range []string{KeyReportRead, KeyReportPublish} {
+		for _, other := range []string{KeyReportRead, KeyReportPublish, KeyReportHandoff} {
 			decision, err = authorizer.Authorize(context.Background(), reviewer, other, Resource{})
 			if err != nil {
 				t.Fatalf("Authorize(%q): %v", other, err)
@@ -562,9 +563,9 @@ func TestReportKeysFollowTheGrantModel(t *testing.T) {
 		}
 	})
 
-	t.Run("read does not imply sign-off or publish", func(t *testing.T) {
-		// The new key (change keel-report-read-key) is visibility only: a reader
-		// must not thereby be able to approve or publish a report.
+	t.Run("read does not imply sign-off, publish or handoff", func(t *testing.T) {
+		// The read key (change keel-report-read-key) is visibility only: a reader
+		// must not thereby be able to approve, publish or hand off a report.
 		grants := &fakeGrantSource{direct: map[uuid.UUID][]Grant{
 			accountBob: {grantOf(KeyReportRead, ScopeTenant)},
 		}}
@@ -579,7 +580,7 @@ func TestReportKeysFollowTheGrantModel(t *testing.T) {
 			t.Fatalf("granted read decision = %s, want allow at tenant scope", decision)
 		}
 
-		for _, other := range []string{KeyReportSignoff, KeyReportPublish} {
+		for _, other := range []string{KeyReportSignoff, KeyReportPublish, KeyReportHandoff} {
 			decision, err = authorizer.Authorize(context.Background(), reader, other, Resource{})
 			if err != nil {
 				t.Fatalf("Authorize(%q): %v", other, err)
@@ -587,6 +588,32 @@ func TestReportKeysFollowTheGrantModel(t *testing.T) {
 			if decision.Allow || decision.Reason != ReasonMissingGrant {
 				t.Fatalf("%q implied by read decision = %s, want missing_grant", other, decision)
 			}
+		}
+	})
+
+	t.Run("publish does not imply handoff", func(t *testing.T) {
+		// Change keel-lens-domain-keys: handoff is the second outward act, so
+		// publishing must not silently grant it (and vice versa is covered below).
+		grants := &fakeGrantSource{direct: map[uuid.UUID][]Grant{
+			accountBob: {grantOf(KeyReportPublish, ScopeTenant)},
+		}}
+		authorizer := newTestAuthorizer(t, grants, newFakeRelationSource())
+		publisher := Principal{TenantID: tenantOne, AccountID: accountBob}
+
+		decision, err := authorizer.Authorize(context.Background(), publisher, KeyReportPublish, Resource{})
+		if err != nil {
+			t.Fatalf("Authorize(report.publish): %v", err)
+		}
+		if !decision.Allow || decision.Scope != ScopeTenant {
+			t.Fatalf("granted publish decision = %s, want allow at tenant scope", decision)
+		}
+
+		decision, err = authorizer.Authorize(context.Background(), publisher, KeyReportHandoff, Resource{})
+		if err != nil {
+			t.Fatalf("Authorize(report.handoff): %v", err)
+		}
+		if decision.Allow || decision.Reason != ReasonMissingGrant {
+			t.Fatalf("report.handoff implied by publish decision = %s, want missing_grant", decision)
 		}
 	})
 
@@ -623,6 +650,130 @@ func TestReportKeysFollowTheGrantModel(t *testing.T) {
 		}
 		if !decision.Allow || decision.Scope != ScopeTenant {
 			t.Fatalf("harness-allowed bot publish decision = %s, want allow", decision)
+		}
+	})
+}
+
+// TestLensDomainKeysFollowTheGrantModel is the authorization contract for the
+// five Lens domain keys (change keel-lens-domain-keys): a deployment super admin
+// holds them without a grant, an ordinary account is refused until it is
+// granted, and one granted key never opens another domain (nor any report key).
+// None needs a resource relation, so the check is tenant-level.
+func TestLensDomainKeysFollowTheGrantModel(t *testing.T) {
+	lensKeys := []string{KeySourceRead, KeySourceManage, KeyBidRead, KeyBidManage, KeyReportHandoff}
+
+	t.Run("super admin owns every Lens domain key", func(t *testing.T) {
+		grants := &fakeGrantSource{}
+		relations := newFakeRelationSource()
+		authorizer := newTestAuthorizer(t, grants, relations)
+		superAdmin := Principal{TenantID: tenantOne, AccountID: accountAlice, IsSuperAdmin: true}
+		for _, key := range lensKeys {
+			decision, err := authorizer.Authorize(context.Background(), superAdmin, key, Resource{})
+			if err != nil {
+				t.Fatalf("Authorize(%q): %v", key, err)
+			}
+			if !decision.Allow || decision.Scope != ScopeAll {
+				t.Fatalf("super admin %q decision = %s, want allow at scope all", key, decision)
+			}
+		}
+		if grants.directCalls != 0 || relations.relationsCalls != 0 {
+			t.Fatal("a super admin Lens decision consulted a source")
+		}
+	})
+
+	t.Run("ordinary account is refused until granted", func(t *testing.T) {
+		grants := &fakeGrantSource{}
+		authorizer := newTestAuthorizer(t, grants, newFakeRelationSource())
+		ordinary := Principal{TenantID: tenantOne, AccountID: accountBob}
+		for _, key := range lensKeys {
+			decision, err := authorizer.Authorize(context.Background(), ordinary, key, Resource{})
+			if err != nil {
+				t.Fatalf("Authorize(%q): %v", key, err)
+			}
+			if decision.Allow || decision.Reason != ReasonMissingGrant {
+				t.Fatalf("ungranted %q decision = %s, want missing_grant", key, decision)
+			}
+		}
+		if grants.directCalls != len(lensKeys) {
+			t.Fatalf("direct grant reads = %d, want %d", grants.directCalls, len(lensKeys))
+		}
+	})
+
+	t.Run("a grant opens its own key only", func(t *testing.T) {
+		// Grant each Lens key in turn and assert every other Lens key — including
+		// report.handoff — and the three earlier report keys stay missing_grant:
+		// the domains are disjoint, and source.read must not stand in for
+		// source.manage, bid.read for bid.manage, or any read for handoff.
+		strangers := []string{KeyReportRead, KeyReportSignoff, KeyReportPublish}
+		for _, granted := range lensKeys {
+			granted := granted
+			t.Run(granted, func(t *testing.T) {
+				grants := &fakeGrantSource{direct: map[uuid.UUID][]Grant{
+					accountBob: {grantOf(granted, ScopeTenant)},
+				}}
+				authorizer := newTestAuthorizer(t, grants, newFakeRelationSource())
+				principal := Principal{TenantID: tenantOne, AccountID: accountBob}
+
+				decision, err := authorizer.Authorize(context.Background(), principal, granted, Resource{})
+				if err != nil {
+					t.Fatalf("Authorize(%q): %v", granted, err)
+				}
+				if !decision.Allow || decision.Scope != ScopeTenant {
+					t.Fatalf("granted %q decision = %s, want allow at tenant scope", granted, decision)
+				}
+
+				others := append([]string(nil), strangers...)
+				for _, other := range lensKeys {
+					if other != granted {
+						others = append(others, other)
+					}
+				}
+				for _, other := range others {
+					decision, err = authorizer.Authorize(context.Background(), principal, other, Resource{})
+					if err != nil {
+						t.Fatalf("Authorize(%q): %v", other, err)
+					}
+					if decision.Allow || decision.Reason != ReasonMissingGrant {
+						t.Fatalf("%q implied by %q decision = %s, want missing_grant", other, granted, decision)
+					}
+				}
+			})
+		}
+	})
+
+	t.Run("a group grant works and a bot harness narrows it", func(t *testing.T) {
+		grants := &fakeGrantSource{group: map[uuid.UUID][]Grant{
+			accountBob: {grantOf(KeySourceManage, ScopeTenant)},
+		}}
+		authorizer := newTestAuthorizer(t, grants, newFakeRelationSource())
+		human := Principal{TenantID: tenantOne, AccountID: accountBob}
+		decision, err := authorizer.Authorize(context.Background(), human, KeySourceManage, Resource{})
+		if err != nil {
+			t.Fatalf("Authorize(group source.manage): %v", err)
+		}
+		if !decision.Allow {
+			t.Fatalf("group-granted source.manage decision = %s, want allow", decision)
+		}
+
+		bot := Principal{
+			TenantID: tenantOne, AccountID: accountBob, BotID: botX,
+			HarnessPermissions: []string{KeySourceRead},
+		}
+		decision, err = authorizer.Authorize(context.Background(), bot, KeySourceManage, Resource{})
+		if err != nil {
+			t.Fatalf("Authorize(bot source.manage): %v", err)
+		}
+		if decision.Allow || decision.Reason != ReasonMissingKey {
+			t.Fatalf("narrowed bot source.manage decision = %s, want missing_key", decision)
+		}
+
+		bot.HarnessPermissions = []string{KeySourceManage}
+		decision, err = authorizer.Authorize(context.Background(), bot, KeySourceManage, Resource{})
+		if err != nil {
+			t.Fatalf("Authorize(bot source.manage with harness): %v", err)
+		}
+		if !decision.Allow || decision.Scope != ScopeTenant {
+			t.Fatalf("harness-allowed bot source.manage decision = %s, want allow", decision)
 		}
 	})
 }

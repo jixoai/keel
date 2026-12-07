@@ -116,13 +116,25 @@ export const CAPABILITIES: CapabilitySpec[] = [
   spec("board.read", "查看任务面", "normal"),
   spec("board.write", "写任务面", "normal"),
   spec("board.manage", "管理任务面", "high", TENANT_SCOPES),
-  // Reports (changes keel-report-signoff-publish-permissions and
-  // keel-report-read-key): product actions on a report owned by the consuming
-  // product, not a Keel resource. Read is the visibility action; sign-off is
-  // the internal approval; publish is the outward act and the higher risk.
+  // Lens data domains (change keel-lens-domain-keys): a data source and a bid
+  // project are data owned by the consuming product, not a Keel resource, so
+  // both pairs are tenant-level actions. The read half covers lists, probe
+  // history and analysis; the manage half covers creation plus the mutating
+  // verbs.
+  spec("source.read", "查看数据源", "normal", TENANT_SCOPES),
+  spec("source.manage", "管理数据源", "high", TENANT_SCOPES),
+  spec("bid.read", "查看标书", "normal", TENANT_SCOPES),
+  spec("bid.manage", "管理标书", "normal", TENANT_SCOPES),
+  // Reports (changes keel-report-signoff-publish-permissions,
+  // keel-report-read-key and keel-lens-domain-keys): product actions on a
+  // report owned by the consuming product, not a Keel resource. Read is the
+  // visibility action; sign-off is the internal approval; publish is the outward
+  // act and the higher risk; handoff passes the report to an external system
+  // and is a second high-risk key that nothing else implies.
   spec("report.read", "查看报告", "normal", TENANT_SCOPES),
   spec("report.signoff", "签核报告", "high", TENANT_SCOPES),
   spec("report.publish", "发布报告", "critical", TENANT_SCOPES),
+  spec("report.handoff", "交接报告", "high", TENANT_SCOPES),
   spec("approval.read", "查看审批", "normal"),
   spec("approval.write", "发起审批", "high"),
   spec("decision.ask", "请求决策", "high"),
@@ -190,6 +202,8 @@ const DOMAIN_ORDER: Array<{ id: string; label: string; icon: string }> = [
   { id: "shell", label: "终端", icon: "terminal" },
   { id: "task", label: "任务", icon: "check" },
   { id: "board", label: "任务面", icon: "inbox" },
+  { id: "source", label: "数据源", icon: "database" },
+  { id: "bid", label: "标书", icon: "file" },
   { id: "report", label: "报告", icon: "file" },
   { id: "approval", label: "审批", icon: "check" },
   { id: "decision", label: "决策", icon: "brain" },

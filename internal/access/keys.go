@@ -137,6 +137,18 @@ const (
 	KeyBoardWrite  = "board.write"
 	KeyBoardManage = "board.manage"
 
+	// Lens domain actions (change keel-lens-domain-keys). These name what an
+	// account may do in Lens's own data domains; Keel stores no source account,
+	// bid project or report, and declares no relation tuples for them, so every
+	// key here is a tenant-level action. Each key is independent: a read grant
+	// never authorizes a manage/collect/probe action in another domain, and
+	// report.handoff never follows from report.read/signoff/publish.
+	KeySourceRead    = "source.read"
+	KeySourceManage  = "source.manage"
+	KeyBidRead       = "bid.read"
+	KeyBidManage     = "bid.manage"
+	KeyReportHandoff = "report.handoff"
+
 	// Reports (change keel-report-signoff-publish-permissions). Internal
 	// sign-off and external publication are deliberately two keys: granting the
 	// internal act must never hand over the outward one. Neither has a Keel
@@ -352,16 +364,31 @@ var keyCatalog = []KeySpec{
 	key(KeyBoardWrite, "Write boards", RiskNormal, RelationForAction(ActionWrite), resourceScopes...),
 	key(KeyBoardManage, "Manage board settings and sync", RiskHigh, RelationNone, tenantScopes...),
 
+	// Lens data domains (change keel-lens-domain-keys). A source account, a bid
+	// project and its analyses live in the consuming product (Lens), so Keel
+	// holds no relation tuples for them and these are tenant-level actions. The
+	// read halves cover the lists/probes/history/analysis views; the manage
+	// halves cover creation plus the mutating verbs (probe, verify, revoke,
+	// collect, use, health for sources; analyze, review, response draft for
+	// bids). Each key is independent of every other key in the registry.
+	key(KeySourceRead, "Read data sources", RiskNormal, RelationNone, tenantScopes...),
+	key(KeySourceManage, "Manage data sources", RiskHigh, RelationNone, tenantScopes...),
+	key(KeyBidRead, "Read bid projects", RiskNormal, RelationNone, tenantScopes...),
+	key(KeyBidManage, "Manage bid projects", RiskNormal, RelationNone, tenantScopes...),
+
 	// Reports. These are product actions on a report owned by the consuming
 	// product (Lens); Keel stores no report and has no relation tuples for it.
 	// Read is the visibility of a report; sign-off is the internal approval
 	// (`awaiting_signoff → signed`); publish is the outward act
 	// (`signed → published`) and is the higher-risk half, because it exposes the
-	// result outside the organization. The three are independent: holding read
-	// does not allow approving or publishing.
+	// result outside the organization. Handoff passes the report to an external
+	// system after publication, so it is a second separate high-risk key: no
+	// report key implies another. The four are independent: holding read does
+	// not allow approving, publishing or handing off.
 	key(KeyReportRead, "Read reports", RiskNormal, RelationNone, tenantScopes...),
 	key(KeyReportSignoff, "Sign off reports", RiskHigh, RelationNone, tenantScopes...),
 	key(KeyReportPublish, "Publish reports", RiskCritical, RelationNone, tenantScopes...),
+	key(KeyReportHandoff, "Hand off reports", RiskHigh, RelationNone, tenantScopes...),
 }
 
 // registry is the key lookup index. It is built once from keyCatalog.

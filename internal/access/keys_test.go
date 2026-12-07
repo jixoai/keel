@@ -76,7 +76,8 @@ func TestRegistryCoversAcceptanceSurface(t *testing.T) {
 		KeyNotificationRead, KeyNotificationWrite,
 		KeyShellExec, KeyTaskRead, KeyTaskWrite, KeyApprovalRead, KeyApprovalWrite, KeyDecisionAsk,
 		KeyUpdateRead, KeyUpdateManage,
-		KeyReportRead, KeyReportSignoff, KeyReportPublish,
+		KeySourceRead, KeySourceManage, KeyBidRead, KeyBidManage,
+		KeyReportRead, KeyReportSignoff, KeyReportPublish, KeyReportHandoff,
 	}
 	for _, key := range required {
 		if err := ValidateKey(key); err != nil {
@@ -95,6 +96,18 @@ func TestRegistryCoversAcceptanceSurface(t *testing.T) {
 		if !requiredSet[key] {
 			t.Fatalf("registry key %q is not in the acceptance surface list", key)
 		}
+	}
+}
+
+// TestRegistryCatalogSize pins the reviewed size of the catalogue. It is the
+// number the web display catalogue and the TUI "全部能力（N 项）" assertion carry
+// (61 before change keel-lens-domain-keys, 66 after it): a key added or removed
+// without the display catalogue moving is caught here with the exact number,
+// not only by the two-list comparison above.
+func TestRegistryCatalogSize(t *testing.T) {
+	const wantCatalogSize = 66
+	if got := len(Keys()); got != wantCatalogSize {
+		t.Fatalf("registry has %d keys, want %d; update internal/access/keys.go, web/src/data/permission-catalog.ts and the TUI catalogue assertion together", got, wantCatalogSize)
 	}
 }
 
@@ -198,8 +211,9 @@ func TestSelfCheckRejectsBadCatalogs(t *testing.T) {
 	}
 }
 
+// TestCatalogStartsWithReviewedRiskLevels is a small pin against accidental
+// downgrades of the most sensitive keys.
 func TestCatalogStartsWithReviewedRiskLevels(t *testing.T) {
-	// A small pin against accidental downgrades of the most sensitive keys.
 	critical := []string{
 		KeyBotInvoke,
 		KeyPluginLifecycleInstall,
@@ -220,14 +234,29 @@ func TestCatalogStartsWithReviewedRiskLevels(t *testing.T) {
 			t.Fatalf("key %q risk = %q, want critical", key, spec.Risk)
 		}
 	}
+	// Change keel-lens-domain-keys: the source and report handoff writes expose
+	// or destroy access to a consuming product's data, so they stay high risk;
+	// bid.manage is a normal-risk product write (the Owner chose a single manage
+	// key for bid and reserved friction for source/handoff).
+	high := []string{KeySourceManage, KeyReportHandoff}
+	for _, key := range high {
+		spec, ok := Lookup(key)
+		if !ok {
+			t.Fatalf("high-risk key %q missing", key)
+		}
+		if spec.Risk != RiskHigh {
+			t.Fatalf("key %q risk = %q, want high", key, spec.Risk)
+		}
+	}
 }
 
 // TestReportKeysAreTenantLevelProductActions pins the report keys (changes
-// keel-report-signoff-publish-permissions and keel-report-read-key): read,
-// sign-off and publication are actions on a report owned by the consuming
-// product, so Keel declares no resource relation for them. They must be a
-// closed tenant-scope grant set; read is the normal-risk visibility action and
-// the outward act stays the more dangerous half.
+// keel-report-signoff-publish-permissions, keel-report-read-key and
+// keel-lens-domain-keys): read, sign-off, publication and handoff are actions
+// on a report owned by the consuming product, so Keel declares no resource
+// relation for them. They must be a closed tenant-scope grant set; read is the
+// normal-risk visibility action, handoff is the second high-risk act next to
+// sign-off, and the outward act stays the most dangerous half.
 func TestReportKeysAreTenantLevelProductActions(t *testing.T) {
 	cases := []struct {
 		key         string
@@ -237,6 +266,7 @@ func TestReportKeysAreTenantLevelProductActions(t *testing.T) {
 		{KeyReportRead, "Read reports", RiskNormal},
 		{KeyReportSignoff, "Sign off reports", RiskHigh},
 		{KeyReportPublish, "Publish reports", RiskCritical},
+		{KeyReportHandoff, "Hand off reports", RiskHigh},
 	}
 	for _, testCase := range cases {
 		spec, ok := Lookup(testCase.key)
@@ -245,6 +275,53 @@ func TestReportKeysAreTenantLevelProductActions(t *testing.T) {
 		}
 		if spec.Domain != "report" {
 			t.Fatalf("key %q domain = %q, want report", spec.Key, spec.Domain)
+		}
+		if spec.DisplayName != testCase.displayName {
+			t.Fatalf("key %q display name = %q, want %q", spec.Key, spec.DisplayName, testCase.displayName)
+		}
+		if spec.Risk != testCase.risk {
+			t.Fatalf("key %q risk = %q, want %q", spec.Key, spec.Risk, testCase.risk)
+		}
+		if spec.RequiresRelation() {
+			t.Fatalf("key %q declares relation %q; it is a product action, not a Keel resource", spec.Key, spec.Relation)
+		}
+		if !spec.AllowsScope(ScopeTenant) || !spec.AllowsScope(ScopeAll) {
+			t.Fatalf("key %q scopes = %v, want tenant and all", spec.Key, spec.AllowedScopes)
+		}
+		for _, scope := range []Scope{ScopeOwn, ScopeTeam} {
+			if spec.AllowsScope(scope) {
+				t.Fatalf("key %q allows scope %q; a tenant-level key cannot be granted per resource", spec.Key, scope)
+			}
+		}
+	}
+}
+
+// TestLensDomainKeysAreTenantLevelProductActions pins the five Lens domain keys
+// (change keel-lens-domain-keys): a data source, a bid project and a report
+// handoff are actions on data owned by the consuming product, so Keel declares
+// no resource relation for them. Each must be a closed tenant-scope grant set
+// with the risk level the Owner reviewed; source.manage and report.handoff stay
+// high because they hand over or revoke access to another product's data.
+func TestLensDomainKeysAreTenantLevelProductActions(t *testing.T) {
+	cases := []struct {
+		key         string
+		displayName string
+		risk        Risk
+	}{
+		{KeySourceRead, "Read data sources", RiskNormal},
+		{KeySourceManage, "Manage data sources", RiskHigh},
+		{KeyBidRead, "Read bid projects", RiskNormal},
+		{KeyBidManage, "Manage bid projects", RiskNormal},
+		{KeyReportHandoff, "Hand off reports", RiskHigh},
+	}
+	for _, testCase := range cases {
+		spec, ok := Lookup(testCase.key)
+		if !ok {
+			t.Fatalf("Lens domain key %q is missing from the registry", testCase.key)
+		}
+		wantDomain, _, _ := strings.Cut(testCase.key, ".")
+		if spec.Domain != wantDomain {
+			t.Fatalf("key %q domain = %q, want %q", spec.Key, spec.Domain, wantDomain)
 		}
 		if spec.DisplayName != testCase.displayName {
 			t.Fatalf("key %q display name = %q, want %q", spec.Key, spec.DisplayName, testCase.displayName)
