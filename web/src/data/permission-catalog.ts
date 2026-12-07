@@ -116,9 +116,11 @@ export const CAPABILITIES: CapabilitySpec[] = [
   spec("board.read", "查看任务面", "normal"),
   spec("board.write", "写任务面", "normal"),
   spec("board.manage", "管理任务面", "high", TENANT_SCOPES),
-  // Reports (change keel-report-signoff-publish-permissions): product actions
-  // on a report owned by the consuming product, not a Keel resource. Sign-off
-  // is the internal approval; publish is the outward act and the higher risk.
+  // Reports (changes keel-report-signoff-publish-permissions and
+  // keel-report-read-key): product actions on a report owned by the consuming
+  // product, not a Keel resource. Read is the visibility action; sign-off is
+  // the internal approval; publish is the outward act and the higher risk.
+  spec("report.read", "查看报告", "normal", TENANT_SCOPES),
   spec("report.signoff", "签核报告", "high", TENANT_SCOPES),
   spec("report.publish", "发布报告", "critical", TENANT_SCOPES),
   spec("approval.read", "查看审批", "normal"),
