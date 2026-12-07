@@ -30,6 +30,7 @@ import {
   InputGroupButton,
   InputGroupInput,
   ScrollArea,
+  Segmented,
   Select,
   Sheet,
   Table,
@@ -77,11 +78,11 @@ import {
   PaperBody,
   PressRow,
   RiskBadge,
-  Segmented,
   SheetHead,
   StateNote,
   accountKindLabel,
   copyText,
+  fieldHeight,
   fieldHeightProp,
   formatWhen,
   isMobile,
@@ -798,6 +799,9 @@ function BotSummary(props: { botId: string }) {
       <Segmented
         testID="bot-segment"
         accessibilityLabel={t("identity.bots.sectionLabel")}
+        size="field"
+        height={fieldHeight()}
+        fullWidth
         items={BOT_SECTIONS.map((item) => ({
           id: item.id,
           label: t(item.labelKey as Parameters<typeof t>[0]),

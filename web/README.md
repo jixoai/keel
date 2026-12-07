@@ -119,6 +119,20 @@ web/
   种子覆盖聊天、3 并行工具、审批、引导等待、压缩、失败、空会话；启动时探测
   `/v1/capabilities`，失败即回退 fixture，侧栏可手动切换「演示/实时」。
 
+## 字段控件对齐（docs/UI-ALIGNMENT.md）
+
+字段控件只有一个高度来源 `controlHeight(size)`（表单 `field` = 34px，dense 才用
+`sm/default/lg`），触屏 44px 只经 `fieldHeight()` / `fieldHeightProp()` / `touchStyle()`。
+复合控件（InputGroup、Combobox）只画一个外壳；内部 Input 透明、prefix Select 用
+`variant="ghost"`，焦点环由外壳的 `focusWithinStyle` 承担。完整阶梯、Field/FieldGroup/
+InputGroup/Combobox 的边界、lint 规则与豁免写法见 [`../docs/UI-ALIGNMENT.md`](../docs/UI-ALIGNMENT.md)。
+门禁：
+
+```bash
+node scripts/ui-alignment.mjs --self-test
+node scripts/ui-alignment.mjs --web web
+```
+
 ## 主题（solid-glass）
 
 `theme.json` 是 shadcn `cssVars` 形状的 solid-glass 令牌，取值来源为 fde2e 既有

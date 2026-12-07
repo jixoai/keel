@@ -39,6 +39,7 @@ import {
   SheetHead,
   StateNote,
   copyText,
+  fieldHeightProp,
   isMobile,
   touchStyle,
 } from "../books/common";
@@ -383,7 +384,7 @@ function NewTaskSheet(props: { onCreated: (id: string) => void }) {
               items={channels().map((channel) => ({ value: channel.path, title: channel.path }))}
               value={newTaskChannel()}
               placeholder="选择频道"
-              height={isMobile() ? 44 : undefined}
+              height={fieldHeightProp()}
               accessibilityLabel="任务频道"
               onChange={(value) => newTaskChannel.set(value ?? "")}
             />
@@ -434,7 +435,7 @@ function NewTaskSheet(props: { onCreated: (id: string) => void }) {
               ]}
               value={newTaskFor() ?? ""}
               placeholder="池中"
-              height={isMobile() ? 44 : undefined}
+              height={fieldHeightProp()}
               accessibilityLabel="指派给"
               onChange={(value) => newTaskFor.set(value ? value : null)}
             />
@@ -495,7 +496,7 @@ function NewTaskSheet(props: { onCreated: (id: string) => void }) {
                   { value: "3600", title: "60 分钟" },
                 ]}
                 value={String(newTaskLease())}
-                height={isMobile() ? 44 : undefined}
+                height={fieldHeightProp()}
                 accessibilityLabel="认领租约"
                 onChange={(value) => newTaskLease.set(Number(value ?? "900"))}
               />

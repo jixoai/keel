@@ -19,12 +19,13 @@ import {
   InputGroupAddon,
   InputGroupButton,
   InputGroupInput,
+  Segmented,
   Select,
   type SelectItem,
 } from "../ui/kit";
-import { Segmented } from "../ui/primitives";
 import { color, font, space, typeScale } from "../ui/kit";
 import { FIXED_SECRET_MASK, secretPreviewLabel } from "../data/model-catalog";
+import { fieldHeight, fieldHeightProp } from "./books/common";
 
 export type CredentialMode = "service-key" | "reference";
 export type CredentialKind = "env" | "secret";
@@ -208,12 +209,17 @@ export function CredentialField(props: {
     >
       <View style={{ flexDirection: "column", gap: space.md }}>
         <Segmented<CredentialMode>
-          options={[
-            { value: "service-key", label: "服务密钥", disabled: unavailable() || props.disabled },
-            { value: "reference", label: "凭据引用", disabled: props.disabled },
+          testID={`${testID()}-mode`}
+          accessibilityLabel="凭据模式"
+          size="field"
+          height={fieldHeight()}
+          fullWidth
+          items={[
+            { id: "service-key", label: "服务密钥", disabled: unavailable() || props.disabled },
+            { id: "reference", label: "凭据引用", disabled: props.disabled },
           ]}
           value={props.mode}
-          onChange={props.onModeChange}
+          onSelect={(mode) => props.onModeChange(mode)}
         />
         {unavailable() ? (
           <View
@@ -274,6 +280,8 @@ export function CredentialField(props: {
           <Combobox
             testID={`${testID()}-reference`}
             accessibilityLabel="凭据引用"
+            size="field"
+            height={fieldHeightProp()}
             items={referenceItems()}
             value={props.reference ? [credentialReferenceDisplay(props.reference)] : []}
             query={query()}
@@ -299,7 +307,8 @@ export function CredentialField(props: {
                 ]}
                 value={kind()}
                 disabled={props.disabled}
-                size="sm"
+                size="field"
+                variant="ghost"
                 onChange={(value) => setKind(value === "secret" ? "secret" : "env")}
               />
             }

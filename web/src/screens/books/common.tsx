@@ -25,6 +25,7 @@ import {
   EmptyTitle,
   Skeleton,
   ScrollArea,
+  Segmented,
   alpha,
   color,
   controlHeight,
@@ -348,6 +349,9 @@ export function IdentitySegmented(props: { section: "accounts" | "groups"; group
     <Segmented
       testID="identity-segment"
       accessibilityLabel={t("identity.segment.label")}
+      size="field"
+      height={fieldHeight()}
+      fullWidth
       items={[
         { id: "accounts", label: t("identity.segment.accounts") },
         { id: "groups", label: t("identity.segment.groups"), count: props.groupCount !== undefined ? String(props.groupCount) : undefined },
@@ -395,94 +399,6 @@ export function PressRow(props: {
       ]}
     >
       {props.children}
-    </View>
-  );
-}
-
-/** A pressable segmented control for a small closed set (chapters, sections,
- * modes). The tray is exactly one field tall (34 desktop / 44 touch) and the
- * options fill it, so a segment sits on the same baseline as the search box
- * beside it. The 1px tray edge is an inset shadow, not layout: it takes no
- * height away from the options' touch target. */
-export function Segmented(props: {
-  testID?: string;
-  accessibilityLabel?: string;
-  /** Prefixes each option's accessibility label (`时间范围 今天`). */
-  itemAccessibilityPrefix?: string;
-  items: Array<{ id: string; label: string; count?: string }>;
-  value: string;
-  disabled?: boolean;
-  onSelect: (id: string) => void;
-  style?: StyleProp<ViewStyle>;
-}) {
-  return (
-    <View
-      testID={props.testID}
-      accessibilityLabel={props.accessibilityLabel}
-      style={[
-        {
-          flexDirection: "row",
-          gap: 2,
-          height: fieldHeight(),
-          borderRadius: radius.sm,
-          backgroundColor: color.muted,
-          boxShadow: `inset 0 0 0 1px ${color.border}`,
-        },
-        props.style ?? null,
-      ]}
-    >
-      <Each of={props.items} key={(item) => item.id}>
-        {(item) => {
-          const active = () => props.value === item().id;
-          return (
-            <View
-              testID={props.testID ? `${props.testID}-${item().id}` : undefined}
-              role="button"
-              focusable={props.disabled !== true}
-              onPress={() => {
-                if (props.disabled !== true) props.onSelect(item().id);
-              }}
-              accessibilityLabel={
-                props.itemAccessibilityPrefix
-                  ? `${props.itemAccessibilityPrefix} ${item().label}`
-                  : item().label
-              }
-              accessibilityState={{ selected: active(), disabled: props.disabled === true }}
-              hoverStyle={active() || props.disabled ? undefined : { backgroundColor: color.hover }}
-              focusStyle={booksFocusStyle()}
-              style={{
-                flexGrow: 1,
-                flexShrink: 1,
-                // `flex: 1` would make the tray's max-content the sum of the
-                // items' zero bases, so a content-sized row clipped the last
-                // label. A content basis keeps every label whole; the options
-                // still grow to fill a fixed-width column (the identity index).
-                flexBasis: "auto",
-                minWidth: 0,
-                minHeight: 0,
-                alignSelf: "stretch",
-                alignItems: "center",
-                justifyContent: "center",
-                paddingHorizontal: space.sm,
-                borderRadius: radius.xs,
-                backgroundColor: active() ? color.selected : "transparent",
-              }}
-            >
-              <Text
-                style={{
-                  fontSize: typeScale.sm,
-                  color: active() ? color.foreground : color.mutedForeground,
-                  numberOfLines: 1,
-                  textOverflow: "ellipsis",
-                }}
-              >
-                {item().label}
-                {item().count ? ` ${item().count}` : ""}
-              </Text>
-            </View>
-          );
-        }}
-      </Each>
     </View>
   );
 }

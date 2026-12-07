@@ -21,6 +21,11 @@ export type ControlSize = "sm" | "default" | "lg" | "field";
 export const controlHeight = (size: ControlSize): number =>
   size === "sm" ? 24 : size === "lg" ? 32 : size === "field" ? 34 : 28;
 
+/** The resolved height of a control: a call site's explicit height (the touch
+ * floor) wins, otherwise the size ladder decides. Every field control reads
+ * this instead of writing its own height literal. */
+export const controlFieldHeight = (size: ControlSize, height?: number): number => height ?? controlHeight(size);
+
 /** Icon box of a control at each size. */
 export const controlIconSize = (size: ControlSize): number => (size === "sm" ? 12 : size === "lg" ? 16 : 14);
 

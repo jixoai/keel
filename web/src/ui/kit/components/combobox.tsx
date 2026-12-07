@@ -13,6 +13,8 @@
 // | query | string? | – | controlled filter text |
 // | onQueryChange | (query: string) => void? | – | every keystroke in the filter field |
 // | placeholder | string? | "搜索…" | the field's placeholder |
+// | size | "sm" \| "default" \| "lg" \| "field" | "default" | the one field shell: 24 / 28 / 32 / 34 px |
+// | height | number? | – | explicit shell height (the 44px touch floor); wins over size |
 // | disabled | boolean? | false | dimmed, does not open |
 // | invalid | boolean? | false | destructive shell border + ring |
 // | cleanable | boolean? | true | a × clears the value |
@@ -27,8 +29,8 @@ import type { JSX, StyleProp, ViewStyle } from "nsh";
 import { Text, View } from "nsh";
 import { Combobox as NativeCombobox, type SelectEntry, type SelectItem } from "nsh/base";
 import { Icon } from "../../icons";
-import { color, radius, space, typeScale } from "../tokens";
-import { controlHeight, controlPadding, controlRadius, focusRing, glassField, invalidRing, menuRow, popupSurface } from "./styles";
+import { color, space, typeScale } from "../tokens";
+import { controlFieldHeight, controlIconSize, controlPadding, controlRadius, focusRing, glassField, invalidRing, menuRow, popupSurface, type ControlSize } from "./styles";
 
 export function Combobox(props: {
   items?: SelectItem[];
@@ -38,6 +40,10 @@ export function Combobox(props: {
   query?: string;
   onQueryChange?: (query: string) => void;
   placeholder?: string;
+  size?: ControlSize;
+  /** The shell's height, for a platform whose touch floor is taller than the
+   * size ladder (the books shell's 44px phone controls). */
+  height?: number;
   disabled?: boolean;
   invalid?: boolean;
   cleanable?: boolean;
@@ -48,13 +54,18 @@ export function Combobox(props: {
   suffix?: JSX.Element;
   accessibilityLabel?: string;
   testID?: string;
+  /** The id UI tests find the native input by. */
+  inputTestID?: string;
   empty?: JSX.Element;
   style?: StyleProp<ViewStyle>;
 }) {
+  const size = () => props.size ?? "default";
+  const fieldHeight = () => controlFieldHeight(size(), props.height);
   const has = (value: string) => (props.value ?? []).includes(value);
   return (
     <NativeCombobox
       testID={props.testID}
+      inputTestID={props.inputTestID}
       items={props.items}
       multiple={props.multiple}
       value={props.value ?? null}
@@ -67,8 +78,8 @@ export function Combobox(props: {
       onChange={(event) => props.onChange?.(event.value)}
       clearButton={<Icon name="x" size={12} tint={color.mutedForeground} />}
       clearButtonAccessibilityLabel="清除选择"
-      triggerButton={<Icon name="chevron-down" size={14} tint={color.mutedForeground} />}
-      prefix={props.prefix ?? <Icon name="search" size={14} tint={color.mutedForeground} />}
+      triggerButton={<Icon name="chevron-down" size={controlIconSize(size())} tint={color.mutedForeground} />}
+      prefix={props.prefix ?? <Icon name="search" size={controlIconSize(size())} tint={color.mutedForeground} />}
       suffix={props.suffix}
       popupStyle={popupSurface()}
       listStyle={{ maxHeight: 260 }}
@@ -77,10 +88,15 @@ export function Combobox(props: {
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, padding: space.xs }}>{group.title}</Text>
       )}
       inputStyle={{
-        ...glassField(),
-        height: controlHeight("default"),
-        borderRadius: controlRadius("default"),
-        paddingHorizontal: space.sm,
+        // The outer view is the one field shell (fill, edge, focus ring). The
+        // native input paints none of it: a second shell here is what produced
+        // the 30+28px double border and the chevron floating between them.
+        height: fieldHeight() - 2,
+        borderRadius: 0,
+        borderWidth: 0,
+        paddingHorizontal: 0,
+        backgroundColor: "transparent",
+        outlineStyle: "none",
         fontSize: typeScale.base,
         color: color.foreground,
         placeholderColor: color.mutedForeground,
@@ -104,7 +120,10 @@ export function Combobox(props: {
         </View>
       )}
       hoverStyle={{ borderColor: color.ring }}
+      // The one ring: the shell owns it whether the host itself or the native
+      // input/prefix Select inside it holds the keyboard focus.
       focusStyle={props.invalid ? invalidRing() : focusRing()}
+      focusWithinStyle={props.invalid ? invalidRing() : focusRing()}
       disabledStyle={{ opacity: 0.5 }}
       style={[
         {
@@ -112,9 +131,9 @@ export function Combobox(props: {
           alignItems: "center",
           gap: space.sm,
           alignSelf: "stretch",
-          height: controlHeight("default") + 2,
-          paddingHorizontal: controlPadding("default") - 2,
-          borderRadius: controlRadius("default"),
+          height: fieldHeight(),
+          paddingHorizontal: controlPadding(size()),
+          borderRadius: controlRadius(size()),
           ...glassField(),
           borderColor: props.invalid ? color.destructive : color.fieldEdge,
         },

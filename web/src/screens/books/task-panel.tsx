@@ -16,6 +16,7 @@ import {
   Button,
   IconButton,
   ScrollArea,
+  Segmented,
   Sheet,
   color,
   font,
@@ -49,7 +50,7 @@ import {
   type TaskTreeRow,
 } from "../../data/tasks";
 import { capabilityOf } from "../../data/permission-catalog";
-import { formatWhen, Hairline, PageEmpty, PageError, PageLoading, PagePermission, StateNote, isMobile, touchStyle } from "./common";
+import { formatWhen, fieldHeight, Hairline, PageEmpty, PageError, PageLoading, PagePermission, StateNote, isMobile, touchStyle } from "./common";
 
 const STATUS_VARIANT: Record<ReturnType<typeof cardTone>, BadgeVariant> = {
   info: "info",
@@ -68,11 +69,6 @@ const SHORT_ID = (id: string | undefined): string => (id ? id.slice(0, 8) : "—
 /** The section switch: 图 / 事件 / 资源 — the same Segmented grammar the run
  * page uses for its own views. */
 function PanelSegmented() {
-  const items: Array<{ id: "graph" | "events" | "resources"; label: string }> = [
-    { id: "graph", label: "任务图" },
-    { id: "events", label: "事件流" },
-    { id: "resources", label: "资源预览" },
-  ];
   const counts = () => {
     const panel = taskPanelAccess.panel();
     return panel ? panelCounts(panel) : { cards: 0, members: 0, attachments: 0, events: 0 };
@@ -83,56 +79,25 @@ function PanelSegmented() {
     const panel = taskPanelAccess.panel();
     return panel ? resourceCount(panel, taskPanelAccess.files()) : 0;
   };
+  const items = () => {
+    const current = counts();
+    return [
+      { id: "graph" as const, label: "任务图", count: String(current.cards + current.members) },
+      { id: "events" as const, label: "事件流", count: String(current.events) },
+      { id: "resources" as const, label: "资源预览", count: String(resources()) },
+    ];
+  };
   return (
-    <View
+    <Segmented
       testID="task-panel-section"
       accessibilityLabel="任务面板视图"
-      style={{
-        flexDirection: "row",
-        gap: 2,
-        padding: 2,
-        borderRadius: radius.sm,
-        backgroundColor: color.muted,
-        borderWidth: 1,
-        borderColor: color.border,
-      }}
-    >
-      <Each of={items} key={(item) => item.id}>
-        {(item) => {
-          const active = () => taskPanelAccess.section() === item().id;
-          const count = () =>
-            item().id === "events"
-              ? counts().events
-              : item().id === "resources"
-                ? resources()
-                : counts().cards + counts().members;
-          return (
-            <View
-              testID={`task-panel-section-${item().id}`}
-              role="button"
-              focusable
-              onPress={() => taskPanelAccess.setSection(item().id)}
-              accessibilityLabel={`${item().label}，${count()} 条`}
-              accessibilityState={{ selected: active() }}
-              hoverStyle={active() ? undefined : { backgroundColor: color.hover }}
-              style={{
-                flex: 1,
-                minWidth: 0,
-                minHeight: isMobile() ? 44 : 28,
-                alignItems: "center",
-                justifyContent: "center",
-                borderRadius: radius.xs,
-                backgroundColor: active() ? color.selected : "transparent",
-              }}
-            >
-              <Text style={{ fontSize: typeScale.sm, color: active() ? color.foreground : color.mutedForeground, numberOfLines: 1 }}>
-                {item().label}
-              </Text>
-            </View>
-          );
-        }}
-      </Each>
-    </View>
+      size="field"
+      height={fieldHeight()}
+      fullWidth
+      items={items()}
+      value={taskPanelAccess.section()}
+      onSelect={(next) => taskPanelAccess.setSection(next as "graph" | "events" | "resources")}
+    />
   );
 }
 

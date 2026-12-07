@@ -53,7 +53,7 @@ import {
   type BoardTone,
 } from "../../data/board";
 import { store } from "../../data/store";
-import { copyText, isMobile, PageEmpty, PressRow, touchStyle } from "../books/common";
+import { copyText, fieldHeightProp, isMobile, PageEmpty, PressRow, touchStyle } from "../books/common";
 import { boardDialog, filterSheetOpen, newTaskOpen, queueCursor } from "./state";
 
 const toneVariant = (tone: BoardTone): BadgeVariant =>
@@ -190,7 +190,7 @@ function FilterBar(props: { query: BoardQuery; disabled?: boolean }) {
           value={props.query.channel}
           placeholder="全部频道"
           disabled={props.disabled}
-          height={isMobile() ? 44 : undefined}
+          height={fieldHeightProp()}
           accessibilityLabel="按频道筛选"
           onChange={(value) => applyBoardQuery({ channel: value ?? "" })}
         />
@@ -202,7 +202,7 @@ function FilterBar(props: { query: BoardQuery; disabled?: boolean }) {
           value={labelValue()}
           placeholder="全部标签"
           disabled={props.disabled}
-          height={isMobile() ? 44 : undefined}
+          height={fieldHeightProp()}
           accessibilityLabel="按标签筛选"
           onChange={(value) => {
             const raw = value ?? "";
@@ -222,7 +222,7 @@ function FilterBar(props: { query: BoardQuery; disabled?: boolean }) {
           value={props.query.owner}
           placeholder="全部创建者"
           disabled={props.disabled}
-          height={isMobile() ? 44 : undefined}
+          height={fieldHeightProp()}
           accessibilityLabel="按创建者筛选"
           onChange={(value) => applyBoardQuery({ owner: value ?? "" })}
         />
@@ -234,7 +234,7 @@ function FilterBar(props: { query: BoardQuery; disabled?: boolean }) {
           value={props.query.for}
           placeholder="全部指派对象"
           disabled={props.disabled}
-          height={isMobile() ? 44 : undefined}
+          height={fieldHeightProp()}
           accessibilityLabel="按指派筛选"
           onChange={(value) => applyBoardQuery({ for: value ?? "all" })}
         />
