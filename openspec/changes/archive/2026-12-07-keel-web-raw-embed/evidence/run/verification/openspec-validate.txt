@@ -1,0 +1,2 @@
+$ openspec validate keel-web-raw-embed --strict
+Change 'keel-web-raw-embed' is valid

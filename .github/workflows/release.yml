@@ -228,10 +228,27 @@ jobs:
           mkdir -p "$RUNNER_TEMP/web-artifact"
           REF="${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}"; VERSION="${REF#v}"
           (cd "$RUNNER_TEMP/webdist" && zip -q -r "$RUNNER_TEMP/web-artifact/keel-web-$VERSION.zip" .)
-          # Every binary embeds this one compressed payload instead of the raw
-          # ~24 MiB tree. The raw web tree is also what the standalone zip
-          # above ships for browser-only hosting.
-          tar -C "$RUNNER_TEMP/webdist/Keel" -czf "$RUNNER_TEMP/web-artifact/web.tar.gz" .
+          # The standalone zip above keeps NSH's full static-hosting tree
+          # (raw + .gz + .br sidecars) for browsers/CDNs. The embedded payload
+          # is raw-only: one gzip tar is already the transport, and the runtime
+          # static handler serves the raw file (original MIME, no
+          # Content-Encoding) without a sidecar. Embedding all three copies
+          # would add ~10.2 MiB to every binary for no runtime benefit.
+          tar -C "$RUNNER_TEMP/webdist/Keel" \
+            --exclude='*.gz' --exclude='*.br' \
+            -czf "$RUNNER_TEMP/web-artifact/web.tar.gz" .
+          # Raw-only is a release contract, not a preference: fail loudly
+          # instead of shipping the oversized three-copy archive.
+          tar -tzf "$RUNNER_TEMP/web-artifact/web.tar.gz" > "$RUNNER_TEMP/web.entries"
+          if grep -Eq '\.(gz|br)$' "$RUNNER_TEMP/web.entries"; then
+            echo "::error::embedded web.tar.gz contains .gz/.br sidecars; the embedded web payload must be raw-only"
+            grep -E '\.(gz|br)$' "$RUNNER_TEMP/web.entries" | sed -n '1,10p'
+            exit 1
+          fi
+          if ! grep -Eq '(^|/)index\.html$' "$RUNNER_TEMP/web.entries"; then
+            echo "::error::embedded web.tar.gz has no index.html"
+            exit 1
+          fi
           ls -lh "$RUNNER_TEMP/web-artifact"
 
       - uses: actions/upload-artifact@v4

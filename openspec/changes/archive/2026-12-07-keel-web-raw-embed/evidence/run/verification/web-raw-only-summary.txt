@@ -1,0 +1,10 @@
+entries=65
+files=60
+sidecars=0
+index=1
+archive_sha256=a47cb6df3543ccf6d267556f1df861f41999ac56576d06a31af2c368a58baca0
+archive_bytes=6423231
+full_archive_sha256=b0132dc984e405d3c49349600971defdcacb2d127581600d6b4bc64282631fb6
+full_archive_bytes=17089846
+standalone_zip_bytes=17090916
+standalone_zip_sha256=8872719ca049d6f2b606d9004a4fd36b4a4a2167ced62fdf2de50dd3d17aae5a

@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -83,5 +84,63 @@ func TestStaticKeepsIndexAndRangeUncompressed(t *testing.T) {
 	ranged := get(t, h, "/app.abc123def.js", map[string]string{"Accept-Encoding": "br", "Range": "bytes=0-3"})
 	if ranged.Header().Get("Content-Encoding") != "" {
 		t.Fatalf("range request must not be re-encoded, got %q", ranged.Header().Get("Content-Encoding"))
+	}
+}
+
+// A release binary embeds the raw web tree only. Raw is a first-class
+// response, not an accident: a client that accepts br and gzip must still get
+// the original bytes, the original MIME type and no Content-Encoding when no
+// sidecar exists.
+func TestStaticRawOnlyServesOriginalBytes(t *testing.T) {
+	dir := t.TempDir()
+	for name, body := range map[string]string{
+		"index.html":         "<!doctype html><title>Keel</title>",
+		"app.abc123def.js":   "console.log('raw')",
+		"nsh.abc123def.wasm": "WASM-RAW",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+			t.Fatalf("write %s: %v", name, err)
+		}
+	}
+	h := newStaticHandler(dir, slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	for _, tc := range []struct {
+		path       string
+		wantType   string
+		wantBody   string
+		wantCached bool
+	}{
+		{"/app.abc123def.js", "text/javascript", "console.log('raw')", true},
+		{"/nsh.abc123def.wasm", "application/wasm", "WASM-RAW", false},
+	} {
+		rec := get(t, h, tc.path, map[string]string{"Accept-Encoding": "br, gzip"})
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s status = %d", tc.path, rec.Code)
+		}
+		if got := rec.Header().Get("Content-Encoding"); got != "" {
+			t.Fatalf("%s content-encoding = %q, want none for a raw-only build", tc.path, got)
+		}
+		if got := rec.Header().Get("Content-Type"); !strings.HasPrefix(got, tc.wantType) {
+			t.Fatalf("%s content-type = %q, want %s", tc.path, got, tc.wantType)
+		}
+		if tc.wantCached {
+			if got := rec.Header().Get("Cache-Control"); got != "public, max-age=31536000, immutable" {
+				t.Fatalf("%s cache-control = %q", tc.path, got)
+			}
+		}
+		if got := rec.Body.String(); got != tc.wantBody {
+			t.Fatalf("%s body = %q, want raw %q", tc.path, got, tc.wantBody)
+		}
+	}
+
+	index := get(t, h, "/", map[string]string{"Accept-Encoding": "br, gzip"})
+	if index.Code != http.StatusOK || index.Header().Get("Content-Encoding") != "" {
+		t.Fatalf("index: status=%d encoding=%q", index.Code, index.Header().Get("Content-Encoding"))
+	}
+	if got := index.Header().Get("Content-Type"); !strings.HasPrefix(got, "text/html") {
+		t.Fatalf("index content-type = %q", got)
+	}
+	if !strings.Contains(index.Body.String(), "Keel") {
+		t.Fatalf("index body = %q", index.Body.String())
 	}
 }

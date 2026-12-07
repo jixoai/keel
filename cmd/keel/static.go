@@ -121,12 +121,15 @@ func (h *staticHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.file.ServeHTTP(w, r)
 }
 
-// servePrecompressed answers from the build's `<asset>.br` / `<asset>.gz`
-// sidecars when the client accepts that encoding. NSH packages both sidecars
-// next to every asset; without this a 7.2 MB wasm body crosses the network
-// uncompressed (a 30 s cold start behind the dev tunnel) even though a 1-2 MB
-// sidecar sits beside it. index.html is excluded: it is small and must stay
-// byte-identical to the build for cache debugging.
+// servePrecompressed answers from `<asset>.br` / `<asset>.gz` sidecars when
+// they exist and the client accepts that encoding. The released binary embeds
+// a raw-only web payload (release.yml excludes sidecars), so a release install
+// always falls through to the raw file with the original MIME type and no
+// Content-Encoding. Sidecar-first stays for external builds (web/dist or a
+// standalone hosting tree) where a 7.2 MB wasm body would otherwise cross a
+// tunnel uncompressed even though a 1-2 MB sidecar sits beside it. index.html
+// is excluded: it is small and must stay byte-identical to the build for cache
+// debugging.
 func (h *staticHandler) servePrecompressed(w http.ResponseWriter, r *http.Request, target string) bool {
 	base := filepath.Base(target)
 	if base == "index.html" || r.Method != http.MethodGet && r.Method != http.MethodHead {

@@ -1,0 +1,2 @@
+$ ruby -e YAML.load_file(...)
+YAML OK

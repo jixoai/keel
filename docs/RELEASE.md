@@ -19,6 +19,44 @@ board SQLite adapter are compiled into every build unconditionally, so
 also the source build; it embeds no web/native assets but opens a SQLite mount
 without any tag.
 
+## Raw-only embedded web payload
+
+Owner decision (jixoai/keel#59): the single `keel` binary embeds the web client
+**raw-only**. NSH still produces `.gz` and `.br` sidecars for static hosting; the
+release workflow filters them out of the embedded archive:
+
+- embedded `web.tar.gz`: raw files and `index.html` only, with no `.gz`/`.br`
+  member; still one gzip tar, the same extraction path and the same
+  `$KEEL_HOME/runtime/<version>` layout;
+- `keel-web-<version>.zip`: unchanged, raw + `.gz` + `.br` for CDN/browser
+  hosting;
+- runtime: when no sidecar exists, the static handler serves the raw asset with
+  its original MIME type and no `Content-Encoding`. Sidecar-first remains for
+  external builds that still contain sidecars.
+
+The `web-client` job lists the archive and fails with an explicit `::error::`
+when a `.gz`/`.br` entry appears or `index.html` is missing, so a packaging
+regression cannot silently ship the oversized three-copy payload.
+
+Measured at `751176ef` with the `9e4796fb` release web/client payload and the
+release flags below:
+
+| Variant | `web.tar.gz` | `keel.exe` | `keel-0.11.0-windows-amd64.zip` |
+|---|---:|---:|---:|
+| raw + gz + br embedded | 17,089,846 B (16.30 MiB) | 87,729,152 B (83.67 MiB) | 56,742,559 B (54.11 MiB) |
+| raw-only embedded | 6,423,231 B (6.13 MiB) | 77,062,144 B (73.49 MiB) | 46,074,293 B (43.94 MiB) |
+| saving | 10,666,615 B (10.17 MiB) | 10,667,008 B (10.17 MiB) | 10,668,266 B (10.18 MiB) |
+
+The standalone `keel-web-0.11.0.zip` built from the same web tree is
+17,090,916 B and still carries all three encodings. The raw-only payload hash
+is `a47cb6df…baca0`; the original three-copy payload is `b0132dc9…31fb6`. On
+the published head `9e4796fb` the same change measured 83.64→73.46 MiB for
+`keel.exe` and 54.11→43.93 MiB for the zip.
+
+Explicitly out of scope for this change: P1 native-client `tar.xz`, P2
+on-demand client download, installers, multi-module packaging, and any web/NSH
+build, `client.zip` or runtime extraction-format change.
+
 ## No runtime download
 
 `keel start` creates `$KEEL_HOME/data/keel.db`; it never fetches a database
@@ -171,8 +209,8 @@ CGO_ENABLED=0 GOOS=<os> GOARCH=<arch> go build \
 ```
 
 No UPX or unsafe binary packer and no storage build tags: SQLite and board
-SQLite are linked unconditionally. The web payload is always the same
-compressed archive.
+SQLite are linked unconditionally. The embedded web payload is always one gzip
+tar whose members are raw files only; the standalone web zip keeps the sidecars.
 
 ## Size baseline and guardrail
 
@@ -221,8 +259,9 @@ per dependency change; it measures the source build without release assets.
 ## Remaining hotspots / next options
 
 - There is no PostgreSQL runtime asset or first-run database download; the
-  web payload (~15.8 MB) dominates the archive.
-- The macOS native client adds 18.7 MB (arm64) / 20.5 MB (x86_64).
+  embedded web payload is now ~6.1 MiB and is no longer the largest asset.
+- The macOS native client adds 18.7 MB (arm64) / 20.5 MB (x86_64) and the
+  Windows client is 20.2 MiB; the native client is now the dominant payload.
 - The single binary is larger than the old thin artifact because it links the
   SQLite engine; the old `keel-lite` archive (51.4 MB) is the closest reference.
   The storage build tags are already gone (the release is `go build ./cmd/keel`),

@@ -1,0 +1,2 @@
+$ go test ./cmd/keel -count=1
+ok  	github.com/jixoai/keel/cmd/keel	12.386s

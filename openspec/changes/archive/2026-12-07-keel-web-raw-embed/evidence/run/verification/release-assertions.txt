@@ -1,0 +1,18 @@
+--- positive: raw-only web.tar.gz
+exit=0
+--- negative: full raw+gz+br web.tar.gz
+::error::embedded web.tar.gz contains .gz/.br sidecars; the embedded web payload must be raw-only
+./nsh-start.c9af035717.js.br
+./nsh-color-picker.85effd4c0c.wasm.br
+./nsh-syntaxes.ea0da56d04.bin.gz
+./chunk.4ef2ab690f.js.br
+./nsh-start.c9af035717.js.gz
+./nsh-carousel.60d1dc330f.wasm.gz
+./nsh-bindgen.b23667d2d8.js.gz
+./index.html.gz
+./hello-chunk.3ea55a4da3.js.br
+./nsh-fields.ad9c253566.wasm.br
+exit=1
+--- negative: archive without index.html
+::error::embedded web.tar.gz has no index.html
+exit=1
