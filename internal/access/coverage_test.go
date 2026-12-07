@@ -121,6 +121,29 @@ func TestCheckCoverageUnusedKeysAreWarnings(t *testing.T) {
 	}
 }
 
+// TestReportKeysAreUnusedWarningsNotFailures pins the gate's design for a key
+// Keel itself has no route for (change keel-report-signoff-publish-permissions):
+// report.signoff / report.publish are enforced by the consuming product, so
+// they appear as unused-key warnings and must not fail the coverage gate or
+// tempt anyone to invent a fake Keel route.
+func TestReportKeysAreUnusedWarningsNotFailures(t *testing.T) {
+	report := CheckCoverage([]Endpoint{
+		{Kind: EndpointHTTP, Name: "GET /v1/sessions", RequiredKey: KeySessionRead},
+	})
+	if !report.OK() {
+		t.Fatalf("unused report keys failed the gate: %v", report.Err())
+	}
+	unused := make(map[string]bool, len(report.UnusedKeys))
+	for _, key := range report.UnusedKeys {
+		unused[key] = true
+	}
+	for _, key := range []string{KeyReportSignoff, KeyReportPublish} {
+		if !unused[key] {
+			t.Fatalf("report key %q should be reported unused by Keel's route catalog", key)
+		}
+	}
+}
+
 func TestCheckCoverageEmptyInput(t *testing.T) {
 	report := CheckCoverage(nil)
 	if !report.OK() || report.Checked != 0 {

@@ -176,6 +176,30 @@ keel version
 
 取消的语义：kernel 的 run 行按失败终态结算（attempt 不自动重跑），产品的 `runStatus` overlay 记 `cancelled`；重复 cancel 在同一进程生命周期内幂等（重启后按 durable 终态回答）。
 
+#### 报告签核/发布权限键（change `keel-report-signoff-publish-permissions`）
+
+Keel 不存报告，也不定义报告状态机；它只为消费方产品（首个调用方是 Lens）提供两个可授权的
+permission-key，让「内部签核」与「对外发布」能分别授予。
+
+| key | display name | risk | relation | scopes |
+| --- | --- | --- | --- | --- |
+| `report.signoff` | Sign off reports | high | 无（`RelationNone`） | tenant / all |
+| `report.publish` | Publish reports | critical | 无（`RelationNone`） | tenant / all |
+
+- **为什么两个键**：签核是内部审批（`awaiting_signoff → signed`），发布把结论送出组织
+  （`signed → published`）。只授予签核的 reviewer 不得因此获得发布；拆键让「能审不能发」
+  成为可表达的状态。
+- **授权模型不变**：部署超级管理员由 `Authorize` 短路持有全部 key（含这两个），不需要任何
+  grant；普通账号（含 reviewer）默认没有，必须由持有 `account.permission.grant` 且自身满足
+  `grant ⊆ own` 的管理员逐项授予；没有新的身份类型，也没有预设的 reviewer 默认权限。
+- **无资源关系**：报告属于消费方产品，Keel 没有它的 relation tuple，所以两键都是租户级动作
+  （`RelationNone`，scope 闭集 `tenant | all`）。它们不能表达「只签某个人的报告」；
+  单报告粒度（如有）由该产品自己的 ACL 判定，Keel 只回答「这个账号是否被授予这类动作」。
+- **审计与覆盖率门**：授予/撤销走既有 `permission.grant` 审计。Keel 路由目录没有这两个 key
+  的真实入口，因此权限覆盖率门把二者列为 unused-key **警告**（设计如此，警告不失败），
+  不得为过关伪造 Keel 路由或删除该门。
+- **Alpha 零兼容**：这是纯增量；既有 key、内置组、grant 表与审计语义均不改。
+
 ## 3. 扩展面（`internal/harnessext`）
 
 | 能力 | 契约 |

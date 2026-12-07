@@ -116,6 +116,11 @@ export const CAPABILITIES: CapabilitySpec[] = [
   spec("board.read", "查看任务面", "normal"),
   spec("board.write", "写任务面", "normal"),
   spec("board.manage", "管理任务面", "high", TENANT_SCOPES),
+  // Reports (change keel-report-signoff-publish-permissions): product actions
+  // on a report owned by the consuming product, not a Keel resource. Sign-off
+  // is the internal approval; publish is the outward act and the higher risk.
+  spec("report.signoff", "签核报告", "high", TENANT_SCOPES),
+  spec("report.publish", "发布报告", "critical", TENANT_SCOPES),
   spec("approval.read", "查看审批", "normal"),
   spec("approval.write", "发起审批", "high"),
   spec("decision.ask", "请求决策", "high"),
@@ -183,6 +188,7 @@ const DOMAIN_ORDER: Array<{ id: string; label: string; icon: string }> = [
   { id: "shell", label: "终端", icon: "terminal" },
   { id: "task", label: "任务", icon: "check" },
   { id: "board", label: "任务面", icon: "inbox" },
+  { id: "report", label: "报告", icon: "file" },
   { id: "approval", label: "审批", icon: "check" },
   { id: "decision", label: "决策", icon: "brain" },
 ];

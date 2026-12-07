@@ -76,6 +76,7 @@ func TestRegistryCoversAcceptanceSurface(t *testing.T) {
 		KeyNotificationRead, KeyNotificationWrite,
 		KeyShellExec, KeyTaskRead, KeyTaskWrite, KeyApprovalRead, KeyApprovalWrite, KeyDecisionAsk,
 		KeyUpdateRead, KeyUpdateManage,
+		KeyReportSignoff, KeyReportPublish,
 	}
 	for _, key := range required {
 		if err := ValidateKey(key); err != nil {
@@ -208,6 +209,7 @@ func TestCatalogStartsWithReviewedRiskLevels(t *testing.T) {
 		KeySecretReadValue,
 		KeyAccountCredentialReset,
 		KeyAccountPermissionGrant,
+		KeyReportPublish,
 	}
 	for _, key := range critical {
 		spec, ok := Lookup(key)
@@ -216,6 +218,48 @@ func TestCatalogStartsWithReviewedRiskLevels(t *testing.T) {
 		}
 		if spec.Risk != RiskCritical {
 			t.Fatalf("key %q risk = %q, want critical", key, spec.Risk)
+		}
+	}
+}
+
+// TestReportKeysAreTenantLevelProductActions pins the two report keys
+// (change keel-report-signoff-publish-permissions): sign-off and publication
+// are actions on a report owned by the consuming product, so Keel declares no
+// resource relation for them. They must be a closed tenant-scope grant set,
+// and the outward act must stay the more dangerous half.
+func TestReportKeysAreTenantLevelProductActions(t *testing.T) {
+	cases := []struct {
+		key         string
+		displayName string
+		risk        Risk
+	}{
+		{KeyReportSignoff, "Sign off reports", RiskHigh},
+		{KeyReportPublish, "Publish reports", RiskCritical},
+	}
+	for _, testCase := range cases {
+		spec, ok := Lookup(testCase.key)
+		if !ok {
+			t.Fatalf("report key %q is missing from the registry", testCase.key)
+		}
+		if spec.Domain != "report" {
+			t.Fatalf("key %q domain = %q, want report", spec.Key, spec.Domain)
+		}
+		if spec.DisplayName != testCase.displayName {
+			t.Fatalf("key %q display name = %q, want %q", spec.Key, spec.DisplayName, testCase.displayName)
+		}
+		if spec.Risk != testCase.risk {
+			t.Fatalf("key %q risk = %q, want %q", spec.Key, spec.Risk, testCase.risk)
+		}
+		if spec.RequiresRelation() {
+			t.Fatalf("key %q declares relation %q; it is a product action, not a Keel resource", spec.Key, spec.Relation)
+		}
+		if !spec.AllowsScope(ScopeTenant) || !spec.AllowsScope(ScopeAll) {
+			t.Fatalf("key %q scopes = %v, want tenant and all", spec.Key, spec.AllowedScopes)
+		}
+		for _, scope := range []Scope{ScopeOwn, ScopeTeam} {
+			if spec.AllowsScope(scope) {
+				t.Fatalf("key %q allows scope %q; a tenant-level key cannot be granted per resource", spec.Key, scope)
+			}
 		}
 	}
 }

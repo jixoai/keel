@@ -487,3 +487,110 @@ func TestDecisionStringAndDenied(t *testing.T) {
 		t.Fatalf("deny decision = %s", deny)
 	}
 }
+
+// TestReportKeysFollowTheGrantModel is the authorization contract for the two
+// report keys (change keel-report-signoff-publish-permissions): a deployment
+// super admin holds them without a grant, an ordinary account is refused until
+// it is granted, and the grant is the only thing that opens the door. Neither
+// key needs a resource relation, so the check is tenant-level.
+func TestReportKeysFollowTheGrantModel(t *testing.T) {
+	reportKeys := []string{KeyReportSignoff, KeyReportPublish}
+
+	t.Run("super admin owns every report key", func(t *testing.T) {
+		grants := &fakeGrantSource{}
+		relations := newFakeRelationSource()
+		authorizer := newTestAuthorizer(t, grants, relations)
+		superAdmin := Principal{TenantID: tenantOne, AccountID: accountAlice, IsSuperAdmin: true}
+		for _, key := range reportKeys {
+			decision, err := authorizer.Authorize(context.Background(), superAdmin, key, Resource{})
+			if err != nil {
+				t.Fatalf("Authorize(%q): %v", key, err)
+			}
+			if !decision.Allow || decision.Scope != ScopeAll {
+				t.Fatalf("super admin %q decision = %s, want allow at scope all", key, decision)
+			}
+		}
+		if grants.directCalls != 0 || relations.relationsCalls != 0 {
+			t.Fatal("a super admin report decision consulted a source")
+		}
+	})
+
+	t.Run("ordinary account is refused until granted", func(t *testing.T) {
+		grants := &fakeGrantSource{}
+		authorizer := newTestAuthorizer(t, grants, newFakeRelationSource())
+		ordinary := Principal{TenantID: tenantOne, AccountID: accountBob}
+		for _, key := range reportKeys {
+			decision, err := authorizer.Authorize(context.Background(), ordinary, key, Resource{})
+			if err != nil {
+				t.Fatalf("Authorize(%q): %v", key, err)
+			}
+			if decision.Allow || decision.Reason != ReasonMissingGrant {
+				t.Fatalf("ungranted %q decision = %s, want missing_grant", key, decision)
+			}
+		}
+		if grants.directCalls != len(reportKeys) {
+			t.Fatalf("direct grant reads = %d, want %d", grants.directCalls, len(reportKeys))
+		}
+	})
+
+	t.Run("an explicit grant authorizes one key only", func(t *testing.T) {
+		// A reviewer granted report.signoff must not also be able to publish.
+		grants := &fakeGrantSource{direct: map[uuid.UUID][]Grant{
+			accountBob: {grantOf(KeyReportSignoff, ScopeTenant)},
+		}}
+		authorizer := newTestAuthorizer(t, grants, newFakeRelationSource())
+		reviewer := Principal{TenantID: tenantOne, AccountID: accountBob}
+
+		decision, err := authorizer.Authorize(context.Background(), reviewer, KeyReportSignoff, Resource{})
+		if err != nil {
+			t.Fatalf("Authorize(report.signoff): %v", err)
+		}
+		if !decision.Allow || decision.Scope != ScopeTenant {
+			t.Fatalf("granted signoff decision = %s, want allow at tenant scope", decision)
+		}
+
+		decision, err = authorizer.Authorize(context.Background(), reviewer, KeyReportPublish, Resource{})
+		if err != nil {
+			t.Fatalf("Authorize(report.publish): %v", err)
+		}
+		if decision.Allow || decision.Reason != ReasonMissingGrant {
+			t.Fatalf("publish without its grant decision = %s, want missing_grant", decision)
+		}
+	})
+
+	t.Run("a group grant also works and a bot harness narrows it", func(t *testing.T) {
+		grants := &fakeGrantSource{group: map[uuid.UUID][]Grant{
+			accountBob: {grantOf(KeyReportPublish, ScopeTenant)},
+		}}
+		authorizer := newTestAuthorizer(t, grants, newFakeRelationSource())
+		human := Principal{TenantID: tenantOne, AccountID: accountBob}
+		decision, err := authorizer.Authorize(context.Background(), human, KeyReportPublish, Resource{})
+		if err != nil {
+			t.Fatalf("Authorize(group publish): %v", err)
+		}
+		if !decision.Allow {
+			t.Fatalf("group-granted publish decision = %s, want allow", decision)
+		}
+
+		bot := Principal{
+			TenantID: tenantOne, AccountID: accountBob, BotID: botX,
+			HarnessPermissions: []string{KeyReportSignoff},
+		}
+		decision, err = authorizer.Authorize(context.Background(), bot, KeyReportPublish, Resource{})
+		if err != nil {
+			t.Fatalf("Authorize(bot publish): %v", err)
+		}
+		if decision.Allow || decision.Reason != ReasonMissingKey {
+			t.Fatalf("narrowed bot publish decision = %s, want missing_key", decision)
+		}
+
+		bot.HarnessPermissions = []string{KeyReportPublish}
+		decision, err = authorizer.Authorize(context.Background(), bot, KeyReportPublish, Resource{})
+		if err != nil {
+			t.Fatalf("Authorize(bot publish with harness): %v", err)
+		}
+		if !decision.Allow || decision.Scope != ScopeTenant {
+			t.Fatalf("harness-allowed bot publish decision = %s, want allow", decision)
+		}
+	})
+}

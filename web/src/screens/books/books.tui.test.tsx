@@ -183,7 +183,10 @@ test("TUI: 超管——统一叫超级管理员，概览显示全部能力", asy
   const screen = view.texts().join("\n");
   expect(screen).toContain("超级管理员");
   expect(screen).not.toContain("部署管理员");
-  expect(screen).toContain("全部能力（58 项）");
+  // The count is the registry catalogue's own size (58 keys before
+  // keel-report-signoff-publish-permissions, 60 after): the display list must
+  // track `internal/access/keys.go` or the matrix hides a grantable key.
+  expect(screen).toContain("全部能力（60 项）");
   expect(screen).toContain("身份由部署决定");
   expect(view.shows("id:account-add-group-head")).toBe(false);
 });
