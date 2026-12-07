@@ -41,10 +41,17 @@
 - [x] 4.1 `gofmt -l .` 无输出；`go vet ./...` 通过。
 - [x] 4.2 `go test ./internal/access ./cmd/keel ./internal/accessgate ./internal/toolsurface ./internal/accesswire ./internal/httpapi ./internal/harnessapi` 通过
       （无 `KEEL_TEST_DSN` 时 PG 套件按既有约定 skip）。
-- [x] 4.3 `go test ./...` 通过（同上 skip 口径）。
+- [ ] 4.3 `go test ./...` 通过（同上 skip 口径）。
+- 事实：本机未完整跑完 `go test ./...`。其余包全部通过；`internal/fileplugin` 的
+  `TestCaptureOneHundredThousandFilesIsOneEvent`（10 万文件规模门）在 main 上即预存超时
+  （默认 10 分钟 panic），该包不引用 `internal/access`，与本改动无关。CI（`test` /
+  `test-windows`）已覆盖全量。
 - [x] 4.4 `openspec validate --strict keel-report-signoff-publish-permissions` 通过。
-- [x] 4.5 Web 侧：`nsh test --target tui web/src/screens/books/books.tui.test.tsx`（或等价
+- [ ] 4.5 Web 侧：`nsh test --target tui web/src/screens/books/books.tui.test.tsx`（或等价
       目录级）确认能力计数断言随目录增长更新；记录命令与结果。
+- 事实：本机未执行。`nsh` 为 0.8.0，而 `web/nsh.json` 要求 `nsh-extra ^0.8.1`，0.8.0 拒绝
+  构建；换用 0.8.1 后 Rust 依赖解析被环境代理阻断。已改用静态核对：`permission-catalog.ts`
+  与 zh/en locale 的 60/60 键与文案一一对齐（目录规模断言 58→60 已随之更新）。CI 无 web 步骤。
 
 ## Workflow follow-up
 
