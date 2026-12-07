@@ -153,6 +153,31 @@ export const KIT_MANIFEST: KitEntry[] = [
     states: TRIO,
   },
   {
+    name: "Segmented",
+    group: "form",
+    base: {
+      items: [
+        { id: "one", label: "选项一" },
+        { id: "two", label: "选项二" },
+      ],
+      value: "one",
+      onSelect: () => {},
+      size: "field",
+      fullWidth: true,
+    },
+    states: [
+      { id: "default" },
+      { id: "disabled", props: { disabled: true } },
+      {
+        id: "empty",
+        props: {
+          items: [{ id: "one", label: "仅一项", count: "3" }],
+          value: "one",
+        },
+      },
+    ],
+  },
+  {
     name: "Label",
     group: "form",
     base: { label: "示例标签", required: true },

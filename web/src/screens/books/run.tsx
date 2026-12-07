@@ -17,6 +17,7 @@ import {
   Button,
   IconButton,
   ScrollArea,
+  Segmented,
   Sheet,
   Skeleton,
   alpha,
@@ -46,10 +47,10 @@ import {
   StateNote,
   Hairline,
   Kicker,
-  Segmented,
   isMobile,
   isNarrow,
   isWide,
+  fieldHeight,
   touchStyle,
   ObjectSpine,
 } from "./common";
@@ -435,6 +436,9 @@ export function RunBody(props: { run: RunProjection; isRunning: boolean }) {
           <Segmented
             testID="run-mode"
             accessibilityLabel="运行视图"
+            size="field"
+            height={fieldHeight()}
+            fullWidth
             style={{ width: isMobile() ? 180 : 160 }}
             items={[
               { id: "lanes", label: "泳道" },
@@ -1128,6 +1132,9 @@ function InspectorTabs() {
       <Segmented
         testID="run-inspector-tab"
         accessibilityLabel="检查器内容"
+        size="field"
+        height={fieldHeight()}
+        fullWidth
         items={[
           { id: "summary", label: "摘要" },
           { id: "tools", label: "工具" },

@@ -1,0 +1,66 @@
+// TUI harness · field alignment — the three controls a form row combines:
+// the mode Segmented, the Combobox's single shell, and its ghost prefix Select.
+// Not a product screen: it gives the alignment test stable testIDs and a
+// realistic width so the geometry assertion is meaningful.
+import { mount, signal, Text, View } from "nsh";
+import { Combobox, Field, Segmented, Select } from "../index";
+
+const mode = signal<"service-key" | "reference">("reference");
+const reference = signal<string[]>([]);
+const kind = signal<string | null>("secret");
+const query = signal("");
+
+function Harness() {
+  return (
+    <View style={{ flex: 1, flexDirection: "column", padding: 16 }}>
+      <Field label="凭据" hint="模式、复合引用控件与输入在同一字段高度上">
+        <View style={{ flexDirection: "column", gap: 8 }}>
+          <Segmented<"service-key" | "reference">
+            testID="align-segmented"
+            accessibilityLabel="凭据模式"
+            size="field"
+            fullWidth
+            items={[
+              { id: "service-key", label: "服务密钥", accessibilityLabel: "服务密钥，2 条" },
+              { id: "reference", label: "凭据引用" },
+            ]}
+            value={mode()}
+            onSelect={(next) => mode.set(next)}
+          />
+          <Combobox
+            testID="align-combobox"
+            inputTestID="align-combobox-input"
+            accessibilityLabel="凭据引用"
+            size="field"
+            items={[
+              { value: "secret:provider_magpie", title: "provider_magpie" },
+              { value: "env:A6API_KEY", title: "A6API_KEY" },
+            ]}
+            value={reference()}
+            query={query()}
+            onQueryChange={(next) => query.set(next)}
+            onChange={(values) => reference.set(values)}
+            placeholder="选择或输入名称"
+            prefix={
+              <Select
+                testID="align-kind"
+                accessibilityLabel="凭据类型"
+                items={[
+                  { value: "env", title: "env" },
+                  { value: "secret", title: "secret" },
+                ]}
+                value={kind()}
+                size="field"
+                variant="ghost"
+                onChange={(value) => kind.set(value)}
+              />
+            }
+          />
+        </View>
+      </Field>
+      <Text testID="align-mode-readout">{`模式=${mode()}`}</Text>
+    </View>
+  );
+}
+
+mount(Harness);

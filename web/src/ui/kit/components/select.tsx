@@ -12,7 +12,8 @@
 // | onChange | (value: string \| null) => void? | – | a choice (null: cleared) |
 // | placeholder | string? | "请选择" | shown while nothing is chosen |
 // | size | "sm" \| "default" \| "lg" \| "field" | "default" | trigger height |
-// | height | number? | – | explicit trigger height; wins over size (phone 44) |
+// | variant | "default" \| "ghost" | "default" | `ghost` draws no fill, edge, radius or shadow — for a composite shell's inline slot |
+// | height | number? | – | explicit trigger height; wins over size (phone 44). A ghost trigger ignores it: the composite shell owns the height. |
 // | searchable | boolean? | false | a filter field above the rows |
 // | disabled | boolean? | false | does not open; dimmed |
 // | invalid | boolean? | false | destructive trigger border + ring |
@@ -27,7 +28,7 @@ import { Text, View } from "nsh";
 import { Select as NativeSelect, type SelectEntry, type SelectItem } from "nsh/base";
 import { Icon } from "../../icons";
 import { color, radius, space, typeScale } from "../tokens";
-import { controlHeight, controlPadding, controlRadius, focusRing, glassField, invalidRing, menuRow, popupSurface, withoutUndefined, type ControlSize } from "./styles";
+import { controlHeight, controlIconSize, controlPadding, controlRadius, focusRing, glassField, invalidRing, menuRow, popupSurface, withoutUndefined, type ControlSize } from "./styles";
 
 export type { SelectItem };
 
@@ -38,6 +39,9 @@ export function Select(props: {
   onChange?: (value: string | null) => void;
   placeholder?: string;
   size?: ControlSize;
+  /** `ghost` removes the trigger's own fill, edge, radius and shadow so it can
+   * sit inside a composite field's single shell (a Combobox prefix, a group). */
+  variant?: "default" | "ghost";
   /** The trigger's height, for a platform whose touch floor is taller than the
    * size ladder (the books shell's 44px phone controls). */
   height?: number;
@@ -52,6 +56,7 @@ export function Select(props: {
   style?: StyleProp<ViewStyle>;
 }) {
   const size = () => props.size ?? "default";
+  const ghost = () => (props.variant ?? "default") === "ghost";
   const title = () => props.items?.find((item) => item.value === props.value)?.title;
   return (
     <NativeSelect
@@ -107,15 +112,28 @@ export function Select(props: {
       trigger={
         <View
           style={{
-            ...glassField(),
+            ...(ghost() ? null : glassField()),
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "space-between",
             gap: space.sm,
-            height: props.height ?? controlHeight(size()),
-            paddingHorizontal: controlPadding(size()),
-            borderRadius: controlRadius(size()),
-            borderColor: props.invalid ? color.destructive : color.fieldEdge,
+            ...(ghost()
+              ? {
+                  // No second shell: the composite field owns the fill, edge
+                  // and focus ring; this trigger only lays out its text/mark.
+                  alignSelf: "stretch",
+                  backgroundColor: "transparent",
+                  borderWidth: 0,
+                  borderRadius: 0,
+                  boxShadow: "none",
+                  paddingHorizontal: space.xs,
+                }
+              : {
+                  height: props.height ?? controlHeight(size()),
+                  paddingHorizontal: controlPadding(size()),
+                  borderRadius: controlRadius(size()),
+                  borderColor: props.invalid ? color.destructive : color.fieldEdge,
+                }),
           }}
         >
           <Text
@@ -123,6 +141,7 @@ export function Select(props: {
               flexShrink: 1,
               minWidth: 0,
               fontSize: typeScale.base,
+              lineHeight: typeScale.base,
               numberOfLines: 1,
               textOverflow: "ellipsis",
               color: props.disabled
@@ -134,13 +153,16 @@ export function Select(props: {
           >
             {title() ?? props.placeholder ?? "请选择"}
           </Text>
-          <Icon name="chevron-down" size={14} tint={color.mutedForeground} />
+          <Icon name="chevron-down" size={controlIconSize(size())} tint={color.mutedForeground} />
         </View>
       }
-      hoverStyle={{ borderColor: color.ring }}
-      focusStyle={props.invalid ? invalidRing() : focusRing()}
+      hoverStyle={ghost() ? undefined : { borderColor: color.ring }}
+      // A ghost trigger is a part of a composite shell: the shell owns the one
+      // focus ring (Combobox's focusWithinStyle / InputGroup's focusWithinStyle).
+      // Drawing one here would be the second ring the composite contract bans.
+      focusStyle={ghost() ? undefined : props.invalid ? invalidRing() : focusRing()}
       disabledStyle={{ opacity: 0.5 }}
-      style={[{ alignSelf: "stretch", borderRadius: controlRadius(size()) }, withoutUndefined(props.style)]}
+      style={[{ alignSelf: "stretch", borderRadius: ghost() ? 0 : controlRadius(size()) }, withoutUndefined(props.style)]}
     />
   );
 }

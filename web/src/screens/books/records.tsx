@@ -16,6 +16,7 @@ import {
   EmptyContent,
   Input,
   ScrollArea,
+  Segmented,
   Select,
   Sheet,
   Table,
@@ -47,10 +48,10 @@ import {
   PagePermission,
   PageUnavailable,
   PressRow,
-  Segmented,
   SheetHead,
   StateNote,
   copyText,
+  fieldHeight,
   fieldHeightProp,
   formatWhen,
   isMobile,
@@ -389,6 +390,8 @@ function RecordsFilters() {
           testID="records-range"
           accessibilityLabel="时间范围"
           itemAccessibilityPrefix="时间范围"
+          size="field"
+          height={fieldHeight()}
           items={rangeItems.map((item) => ({ id: item.value, label: item.title }))}
           value={identityAccess.recordsRange()}
           onSelect={(id) => identityAccess.setRecordsRange(id as "today" | "7d" | "30d")}

@@ -38,6 +38,13 @@ jobs:
         with:
           go-version: "1.27.3"
           cache: true
+      # The field-control geometry gate is Node-only (no NSH install): the
+      # self-test fixture must fail every rule, then the screens and app root
+      # must be clean. It keeps one height source and one shell per composite.
+      - name: ui-alignment lint
+        run: |
+          node scripts/ui-alignment.mjs --self-test
+          node scripts/ui-alignment.mjs --web web
       - name: gofmt
         run: |
           unformatted=$(gofmt -l .)

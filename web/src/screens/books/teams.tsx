@@ -22,6 +22,7 @@ import {
   Field,
   Input,
   ScrollArea,
+  Segmented,
   Select,
   Sheet,
   Table,
@@ -59,10 +60,10 @@ import {
   PageUnavailable,
   PaperBody,
   PressRow,
-  Segmented,
   SheetHead,
   StateNote,
   copyText,
+  fieldHeight,
   fieldHeightProp,
   formatWhen,
   isMobile,
@@ -672,6 +673,9 @@ function TeamSummary() {
       <Segmented
         testID="team-segment"
         accessibilityLabel="团队章节"
+        size="field"
+        height={fieldHeight()}
+        fullWidth
         items={TEAM_SECTIONS.map((item) => ({
           id: item.id,
           label: item.label,

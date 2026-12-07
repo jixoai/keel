@@ -116,24 +116,42 @@ say "kit-gate: root=$ROOT shots=$SHOTS"
 #    kit exports right now (see web/kit/gen-registry.mjs).
 say "-- registry: node web/kit/gen-registry.mjs"
 if node "$KIT/gen-registry.mjs" >"$SHOTS/registry.log" 2>&1; then
-  VERDICTS+=("registry=PASS")
-  sed 's/^/   /' "$SHOTS/registry.log"
+  # Field-boundary match: `missing=0` must not be satisfied by `sub-missing=0`.
+  # Negative control (must exit 1):
+  #   printf 'manifest=45 missing=1 sub-missing=0\n' | grep -Eq '(^|[[:space:]])missing=0([[:space:]]|$)'
+  if ! grep -Eq '(^|[[:space:]])missing=0([[:space:]]|$)' "$SHOTS/registry.log"; then
+    VERDICTS+=("registry=FAIL")
+    say "   FAIL — the manifest has entries with no kit export:"
+    grep "missing=" "$SHOTS/registry.log" | sed 's/^/   /'
+  elif ! git -C "$ROOT" diff --exit-code -- web/kit/kit-registry.generated.tsx >"$SHOTS/registry-diff.log" 2>&1; then
+    VERDICTS+=("registry=FAIL")
+    say "   FAIL — web/kit/kit-registry.generated.tsx is stale; commit the regenerated file:"
+    sed 's/^/   /' "$SHOTS/registry-diff.log"
+  else
+    VERDICTS+=("registry=PASS")
+    sed 's/^/   /' "$SHOTS/registry.log"
+  fi
 else
   VERDICTS+=("registry=FAIL")
   tail -n 15 "$SHOTS/registry.log" | sed 's/^/   /'
 fi
 
-# 2. Both apps type-check. `nsh check` in web/ also covers web/kit's sources
+# 2. The field-control geometry gate: the same rules CI runs. The self-test's
+#    fixture must fail, then the product screens must be clean.
+step ui-alignment-self-test node "$ROOT/scripts/ui-alignment.mjs" --self-test || true
+step ui-alignment-web node "$ROOT/scripts/ui-alignment.mjs" --web "$WEB" || true
+
+# 3. Both apps type-check. `nsh check` in web/ also covers web/kit's sources
 #    (its tsconfig includes **/*.tsx); the kit app is checked on its own too,
 #    because it has its own entry, theme resolution and .nsh/types.
 step check-web in_dir "$WEB" nsh check || true
 step check-kit in_dir "$KIT" nsh check || true
 
-# 3. The TUI suite: the existing App.tui.test.tsx cases plus the gallery's own
+# 4. The TUI suite: the existing App.tui.test.tsx cases plus the gallery's own
 #    case (nsh test finds *.test.tsx under web/, web/kit/ included).
 step tui-web in_dir "$WEB" nsh test --target tui || true
 
-# 4. The gallery builds for the web.
+# 5. The gallery builds for the web.
 if ! step package-kit in_dir "$KIT" nsh package --target web -o dist; then
   say ""
   say "kit-gate: the gallery did not build; skipping the browser half."
