@@ -90,7 +90,9 @@ func TestStaticKeepsIndexAndRangeUncompressed(t *testing.T) {
 // A release binary embeds the raw web tree only. Raw is a first-class
 // response, not an accident: a client that accepts br and gzip must still get
 // the original bytes, the original MIME type and no Content-Encoding when no
-// sidecar exists.
+// sidecar exists. Windows resolves `.js` through its registry to
+// application/javascript; both JS types are valid, while `.wasm` must stay
+// application/wasm.
 func TestStaticRawOnlyServesOriginalBytes(t *testing.T) {
 	dir := t.TempDir()
 	for name, body := range map[string]string{
@@ -106,12 +108,12 @@ func TestStaticRawOnlyServesOriginalBytes(t *testing.T) {
 
 	for _, tc := range []struct {
 		path       string
-		wantType   string
+		wantTypes  []string
 		wantBody   string
 		wantCached bool
 	}{
-		{"/app.abc123def.js", "text/javascript", "console.log('raw')", true},
-		{"/nsh.abc123def.wasm", "application/wasm", "WASM-RAW", false},
+		{"/app.abc123def.js", []string{"text/javascript", "application/javascript"}, "console.log('raw')", true},
+		{"/nsh.abc123def.wasm", []string{"application/wasm"}, "WASM-RAW", false},
 	} {
 		rec := get(t, h, tc.path, map[string]string{"Accept-Encoding": "br, gzip"})
 		if rec.Code != http.StatusOK {
@@ -120,8 +122,16 @@ func TestStaticRawOnlyServesOriginalBytes(t *testing.T) {
 		if got := rec.Header().Get("Content-Encoding"); got != "" {
 			t.Fatalf("%s content-encoding = %q, want none for a raw-only build", tc.path, got)
 		}
-		if got := rec.Header().Get("Content-Type"); !strings.HasPrefix(got, tc.wantType) {
-			t.Fatalf("%s content-type = %q, want %s", tc.path, got, tc.wantType)
+		contentType := rec.Header().Get("Content-Type")
+		matched := false
+		for _, want := range tc.wantTypes {
+			if strings.HasPrefix(contentType, want) {
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			t.Fatalf("%s content-type = %q, want one of %v", tc.path, contentType, tc.wantTypes)
 		}
 		if tc.wantCached {
 			if got := rec.Header().Get("Cache-Control"); got != "public, max-age=31536000, immutable" {
