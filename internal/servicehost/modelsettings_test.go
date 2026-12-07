@@ -187,7 +187,7 @@ func TestModelsDocumentValidationRejections(t *testing.T) {
 			wantField: "selection.providerId",
 		},
 		{
-			name:      "no default selection",
+			name:      "clears the serving default selection",
 			document:  `{"providers":[{"id":"tenant-gw","modelIds":["deepseek-v4.1-flash"]}]}`,
 			wantField: "selection.modelId",
 		},
@@ -476,5 +476,127 @@ func TestBootKeepsFailingWhenTheDeploymentDocumentItselfIsBroken(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "api.type") {
 		t.Fatalf("boot error must carry the resolver's diagnostic: %v", err)
+	}
+}
+
+// modelsDocumentNoDefault is the fresh-deployment shape issue #55 starts from:
+// the tenant document names providers but no default selection.
+const modelsDocumentNoDefault = `{
+  "providers": [
+    {"id": "tenant-gw", "name": "tenant-gw",
+     "api": {"type": "openai-chat-completions", "baseUrl": "https://gw.example.invalid/v1"},
+     "access": {"type": "api-key", "env": "TENANT_GW_KEY"},
+     "modelIds": ["deepseek-v4.1-flash"]}
+  ]
+}`
+
+// bootstrapDraftDocument is what the add-provider flow writes before its first
+// probe: the serving providers plus the new one, no selection.
+const bootstrapDraftDocument = `{
+  "providers": [
+    {"id": "tenant-gw", "name": "tenant-gw",
+     "api": {"type": "openai-chat-completions", "baseUrl": "https://gw.example.invalid/v1"},
+     "access": {"type": "api-key", "env": "TENANT_GW_KEY"},
+     "modelIds": ["deepseek-v4.1-flash"]},
+    {"id": "magpie-bootstrap", "name": "Magpie",
+     "api": {"type": "openai-chat-completions", "baseUrl": "https://magpie.example.invalid/v1"},
+     "access": {"type": "none"},
+     "modelIds": ["deepseek-v4.1-flash"]}
+  ]
+}`
+
+// TestModelsDocumentValidationAllowsBootstrapWithoutDefaultSelection pins the
+// issue #55 contract: before any default exists, the write path accepts a
+// provider-only candidate, returns the zero selection instead of inventing one,
+// and the applied generation serves runs that carry their own selection.
+func TestModelsDocumentValidationAllowsBootstrapWithoutDefaultSelection(t *testing.T) {
+	ctx := context.Background()
+	rt := bootWithLLM(t,
+		host.TenantConfig{Models: json.RawMessage(modelsDocumentNoDefault)},
+		testLLM(map[string]string{"TENANT_GW_KEY": "gw-key"}, "flat-key"))
+	t.Cleanup(func() { rt.Close(context.Background()) })
+
+	service := rt.Models()
+	if service == nil {
+		t.Fatal("a document with providers and no selection must still boot")
+	}
+	if got := service.DefaultSelection(); got.ModelID != "" || got.ProviderID != "" {
+		t.Fatalf("fresh deployment default = %+v, want none", got)
+	}
+	if _, err := service.Resolve(ctx, kernel.Scope{}, nil); err == nil {
+		t.Fatal("a run without its own selection must fail while the document names no default")
+	}
+	revision := rt.Snapshot().Revision
+
+	candidate, issues, err := rt.ValidateModelsDocument(json.RawMessage(bootstrapDraftDocument))
+	if err != nil {
+		t.Fatalf("validate bootstrap draft: %v", err)
+	}
+	if len(issues) != 0 {
+		t.Fatalf("a provider-only draft on a default-less deployment must be accepted: %+v", issues)
+	}
+	if candidate.Selection.ProviderID != "" || candidate.Selection.ModelID != "" {
+		t.Fatalf("bootstrap candidate invented a selection: %+v", candidate.Selection)
+	}
+	if candidate.ProvidersExecutable < 2 || candidate.ModelsSelectable < 2 {
+		t.Fatalf("bootstrap summary = %d providers / %d models, want the two credentialed providers",
+			candidate.ProvidersExecutable, candidate.ModelsSelectable)
+	}
+
+	snap, err := rt.ApplyModels(ctx, json.RawMessage(bootstrapDraftDocument))
+	if err != nil {
+		t.Fatalf("apply bootstrap draft: %v", err)
+	}
+	if snap.Revision != revision+1 {
+		t.Fatalf("apply revision = %d, want %d", snap.Revision, revision+1)
+	}
+	applied := rt.Models()
+	if applied == nil {
+		t.Fatal("the applied bootstrap document must serve")
+	}
+	if got := applied.DefaultSelection(); got.ModelID != "" {
+		t.Fatalf("applying the draft invented a default: %+v", got)
+	}
+	// A run that carries its own selection resolves against the applied
+	// document; a run with no selection still has nowhere to resolve.
+	active, err := applied.Resolve(ctx, kernel.Scope{}, json.RawMessage(
+		`{"providerId":"magpie-bootstrap","modelId":"deepseek-v4.1-flash"}`))
+	if err != nil {
+		t.Fatalf("explicit selection after bootstrap: %v", err)
+	}
+	if active.ProviderID != "magpie-bootstrap" || active.Model != "deepseek-v4.1-flash" {
+		t.Fatalf("explicit selection resolved to %s/%s", active.ProviderID, active.Model)
+	}
+	if _, err := applied.Resolve(ctx, kernel.Scope{}, nil); err == nil {
+		t.Fatal("a run without a selection must still fail after the bootstrap draft")
+	}
+}
+
+// TestModelsDocumentValidationStillRefusesClearingTheServingDefault pins the
+// other half: once a default exists, a candidate that drops it is refused with
+// the same field path, and the serving generation is untouched.
+func TestModelsDocumentValidationStillRefusesClearingTheServingDefault(t *testing.T) {
+	rt := bootWithLLM(t,
+		host.TenantConfig{Models: json.RawMessage(modelsDocument)},
+		testLLM(map[string]string{"TENANT_GW_KEY": "gw-key"}, "flat-key"))
+	t.Cleanup(func() { rt.Close(context.Background()) })
+	before := rt.Snapshot()
+
+	_, issues, err := rt.ValidateModelsDocument(json.RawMessage(bootstrapDraftDocument))
+	if err != nil {
+		t.Fatalf("validate: %v", err)
+	}
+	if len(issues) != 1 || issues[0].Field != "selection.modelId" {
+		t.Fatalf("clearing the serving default issues = %+v, want selection.modelId", issues)
+	}
+	if !strings.Contains(issues[0].Message, "a default selection is required") {
+		t.Fatalf("refusal message = %q, want the existing default-selection contract", issues[0].Message)
+	}
+	if after := rt.Snapshot(); after.Revision != before.Revision || after.Generation != before.Generation {
+		t.Fatalf("a refused clear changed the generation: %d/%d -> %d/%d",
+			before.Revision, before.Generation, after.Revision, after.Generation)
+	}
+	if got := rt.Models().DefaultSelection(); got.ProviderID != "tenant-gw" || got.ModelID != "deepseek-v4.1-flash" {
+		t.Fatalf("the serving default changed after a refused clear: %+v", got)
 	}
 }
