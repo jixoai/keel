@@ -1,0 +1,7 @@
+$ docker run ... golang:1.27-bookworm bash -lc "tar --exclude=*.gz --exclude=*.br -czf out.tar.gz . && tar -tzf out.tar.gz"   # GNU tar
+./
+./index.html
+./sub/
+./sub/deep/
+./sub/deep/x.wasm
+./app.js

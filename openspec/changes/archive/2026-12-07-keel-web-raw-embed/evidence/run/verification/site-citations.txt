@@ -1,0 +1,10 @@
+$ pnpm --dir site citations
+$ node scripts/check-citations.mjs
+citations checked: 1487
+STALE internal/servicehost/host.go:691 — target line changed since the lock ("// Its issues (a decision binding that fails Preflight, a media provider"); move the source fact or refresh the citation
+STALE web/README.md:243 — target line changed since the lock ("`qa/tui-render.mjs` 渲染的 6 个终端状态（列表/审批/已作答/对话/引导等待/已停止）。"); move the source fact or refresh the citation
+CITATIONS FAILED
+[ELIFECYCLE] Command failed with exit code 1.
+exit=1
+
+note: the same two stale entries (internal/servicehost/host.go:691 and web/README.md:243) exist on HEAD without this change; no new stale citation comes from it. The RUNBOOK replacement preserves its original two-line footprint so later citation anchors do not shift.

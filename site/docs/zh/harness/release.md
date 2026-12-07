@@ -49,7 +49,8 @@ go run ./cmd/keel version          # 输出：keel 0.9.2
 没有存储 build tag：SQLite 与 board SQLite 适配器无条件编入每个构建，所以发布构建就是
 普通的 `go build ./cmd/keel`。没有 `keel-full`、`keel-lite` 或 `keel-pg-*` 资产，也没有
 首次运行时下载。每个归档只含 `keel` 与
-`README.md`。网页负载是一个约 15.8 MB 的 `web.tar.gz`，启动时解到
+`README.md`。内嵌网页负载是 raw-only 的 `web.tar.gz`（约 6.1 MiB 压缩后）；
+独立 `keel-web-<ver>.zip` 仍带 raw + `.gz` + `.br`。启动时解到
 `$KEEL_HOME/runtime/<version>/web`。
 
 单一二进制比旧精简版大，因为它链接了 SQLite；已退役的 `keel-lite` 归档
@@ -75,7 +76,8 @@ TUI 不是打包产物：`nsh package` 没有 `tui` target，所以 `keel tui` �
 1. **版本门**——tag ↔ 二进制（`go run ./cmd/keel version`）。
 2. **网页客户端**——安装固定版本的 NSH 并打包站点（`scripts/package-web.sh`）；NSH 固定到
    release，不用滚动 nightly——nightly 漂移已经弄坏过这个构建一次。打包结果发布为
-   `keel-web-<ver>.zip`，并重新打包成单个 `web.tar.gz` 供内嵌。
+   `keel-web-<ver>.zip`（raw + `.gz` + `.br`），并重新打包成 raw-only 的单个
+   `web.tar.gz` 供内嵌。
 3. **发布二进制**——对每个 `GOOS/GOARCH` 构建无 tag 的单一 `keel`，每个平台只发布一个
    归档。没有 PostgreSQL 运行时 job，也没有变体矩阵。全部使用
    `CGO_ENABLED=0`、`-trimpath`、`-buildvcs=false`、`-s -w`；每个归档只含 `keel` 与

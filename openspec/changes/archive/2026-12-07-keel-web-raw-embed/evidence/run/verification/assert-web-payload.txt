@@ -1,0 +1,27 @@
+$ bash -n scripts/assert-web-payload.sh && echo OK
+OK
+$ bash scripts/assert-web-payload.sh <raw-only.tar.gz> <source-web-root>
+✓ raw-only web payload: 60 files, 0 sidecars, index.html present, source raw count 60
+exit=0
+$ bash scripts/assert-web-payload.sh <raw-only.tar.gz>   # release job / reuse path: no source root
+✓ raw-only web payload: 60 files, 0 sidecars, index.html present
+exit=0
+--- negative: full raw+gz+br archive
+::error::/Users/kzf/Dev/GitHub/jixoai/keel-worktrees/web-raw-embed/.agents/reports/keel/web-raw-embed/assets/web.tar.gz contains .gz/.br sidecars; the embedded web payload must be raw-only
+./nsh-start.c9af035717.js.br
+./nsh-color-picker.85effd4c0c.wasm.br
+./nsh-syntaxes.ea0da56d04.bin.gz
+./chunk.4ef2ab690f.js.br
+./nsh-start.c9af035717.js.gz
+./nsh-carousel.60d1dc330f.wasm.gz
+./nsh-bindgen.b23667d2d8.js.gz
+./index.html.gz
+./hello-chunk.3ea55a4da3.js.br
+./nsh-fields.ad9c253566.wasm.br
+exit=1
+--- negative: one raw file missing from the source tree
+::error::/Users/kzf/Dev/GitHub/jixoai/keel-worktrees/web-raw-embed/.agents/reports/keel/web-raw-embed/assets/web-raw-only.tar.gz has 60 files but /var/folders/tn/y_b12zxs2dldn8thmfnpy9c80000gp/T/tmp.wBeYoz6LOu has 59 raw files (excluding .gz/.br)
+exit=1
+--- negative: archive without index.html
+::error::/Users/kzf/Dev/GitHub/jixoai/keel-worktrees/web-raw-embed/.agents/reports/keel/web-raw-embed/no-index.tar.gz has no index.html
+exit=1

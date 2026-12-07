@@ -228,10 +228,22 @@ jobs:
           mkdir -p "$RUNNER_TEMP/web-artifact"
           REF="${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}"; VERSION="${REF#v}"
           (cd "$RUNNER_TEMP/webdist" && zip -q -r "$RUNNER_TEMP/web-artifact/keel-web-$VERSION.zip" .)
-          # Every binary embeds this one compressed payload instead of the raw
-          # ~24 MiB tree. The raw web tree is also what the standalone zip
-          # above ships for browser-only hosting.
-          tar -C "$RUNNER_TEMP/webdist/Keel" -czf "$RUNNER_TEMP/web-artifact/web.tar.gz" .
+          # The standalone zip above keeps NSH's full static-hosting tree
+          # (raw + .gz + .br sidecars) for browsers/CDNs. The embedded payload
+          # is raw-only by Owner decision (#59): this trades a larger first
+          # load over a remote/tunnel (wasm 9.7 MB raw vs 2.7 MB br; app JS
+          # 1.9 MB vs 0.3 MB br) for ~10.2 MiB less in every binary and the
+          # freedom to compress server-side later. Local loopback UI is
+          # unaffected; the static handler serves the raw file with its
+          # original MIME type and no Content-Encoding.
+          tar -C "$RUNNER_TEMP/webdist/Keel" \
+            --exclude='*.gz' --exclude='*.br' \
+            -czf "$RUNNER_TEMP/web-artifact/web.tar.gz" .
+          # Raw-only is a release contract, not a preference: fail loudly
+          # instead of shipping the oversized three-copy archive. The source
+          # count also catches an accidentally dropped raw file.
+          bash scripts/assert-web-payload.sh \
+            "$RUNNER_TEMP/web-artifact/web.tar.gz" "$RUNNER_TEMP/webdist/Keel"
           ls -lh "$RUNNER_TEMP/web-artifact"
 
       - uses: actions/upload-artifact@v4
@@ -308,6 +320,13 @@ jobs:
           cp "$RUNNER_TEMP/web-client"/keel-web-*.zip "dist/keel-web-$VERSION.zip"
           test -f "$RUNNER_TEMP/web-client/web.tar.gz"
           ls -lh dist "$RUNNER_TEMP/web-client"
+
+      - name: assert embedded web payload is raw-only
+        # This job also serves `reuse_run_id`, which skips the web-client job
+        # (and its packaging assertion). Validate whatever artifact was
+        # downloaded or reused before it is embedded into any binary.
+        run: |
+          bash scripts/assert-web-payload.sh "$RUNNER_TEMP/web-client/web.tar.gz"
 
       - name: build the single keel binary
         env:

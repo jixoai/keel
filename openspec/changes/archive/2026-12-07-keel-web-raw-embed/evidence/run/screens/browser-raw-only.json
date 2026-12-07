@@ -1,0 +1,153 @@
+{
+  "variant": "raw-only",
+  "base": "http://127.0.0.1:13792",
+  "startedAt": "2026-12-07T13:13:55.991Z",
+  "screenshots": [
+    {
+      "viewport": "1440x900",
+      "file": "raw-only-1440.png"
+    },
+    {
+      "viewport": "390x844",
+      "file": "raw-only-390.png"
+    }
+  ],
+  "checks": [
+    {
+      "label": "raw-only 1440: app shell mounted",
+      "ok": true,
+      "detail": {
+        "title": "Keel",
+        "systemBar": true,
+        "text": "K\nKEEL\n章节\n01\n工作区\n02\n任务\n03\n员工\n04\n团队\n设置\n会话\nAI 员工会话\n全部\n我的\n共享给我\n还没有会话\n新建一个会话，Keel 会从第一条消息\n开始。\n新建会话\nKeel\n晚上好，我是 Keel\n发送一条消息，Keel 会在这里开始工作。\n运行中可以补充引导，需要时再处理审批。\n帮我总结一下这周的发布准备情况\n检查三个服务的健康状态\n把行动项按负责人分组\n​\n给 Keel 发消息，空闲时直接开始…\n队列\n引导\n空闲发送直接开始",
+        "buttons": 24
+      }
+    },
+    {
+      "label": "raw-only 1440: no console errors",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "label": "raw-only 1440: no page errors",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "label": "raw-only 1440: no failed requests",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "label": "raw-only: js status 200",
+      "ok": true,
+      "detail": {
+        "url": "/app.1e3b15fd93.js",
+        "status": 200,
+        "contentType": "text/javascript; charset=utf-8",
+        "contentEncoding": null,
+        "contentLength": 1851391
+      }
+    },
+    {
+      "label": "raw-only: js has a real MIME type",
+      "ok": true,
+      "detail": {
+        "url": "/app.1e3b15fd93.js",
+        "status": 200,
+        "contentType": "text/javascript; charset=utf-8",
+        "contentEncoding": null,
+        "contentLength": 1851391
+      }
+    },
+    {
+      "label": "raw-only: js has no Content-Encoding",
+      "ok": true,
+      "detail": {
+        "url": "/app.1e3b15fd93.js",
+        "status": 200,
+        "contentType": "text/javascript; charset=utf-8",
+        "contentEncoding": null,
+        "contentLength": 1851391
+      }
+    },
+    {
+      "label": "raw-only: wasm status 200",
+      "ok": true,
+      "detail": {
+        "url": "/nsh.1d9dbf9c23.wasm",
+        "status": 200,
+        "contentType": "application/wasm",
+        "contentEncoding": null,
+        "contentLength": 9704022
+      }
+    },
+    {
+      "label": "raw-only: wasm has a real MIME type",
+      "ok": true,
+      "detail": {
+        "url": "/nsh.1d9dbf9c23.wasm",
+        "status": 200,
+        "contentType": "application/wasm",
+        "contentEncoding": null,
+        "contentLength": 9704022
+      }
+    },
+    {
+      "label": "raw-only: wasm has no Content-Encoding",
+      "ok": true,
+      "detail": {
+        "url": "/nsh.1d9dbf9c23.wasm",
+        "status": 200,
+        "contentType": "application/wasm",
+        "contentEncoding": null,
+        "contentLength": 9704022
+      }
+    },
+    {
+      "label": "raw-only 390: app shell mounted",
+      "ok": true,
+      "detail": {
+        "title": "Keel",
+        "systemBar": true,
+        "text": "K\n会话\nAI 员工会话\n全部\n我的\n共享给我\n还没有会话\n新建一个会话，Keel 会从第一条消息开始。\n新建会话\n工作区\n任务\n员工\n团队",
+        "buttons": 17
+      }
+    },
+    {
+      "label": "raw-only 390: no console errors",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "label": "raw-only 390: no page errors",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "label": "raw-only 390: no failed requests",
+      "ok": true,
+      "detail": []
+    }
+  ],
+  "consoleErrors": [],
+  "pageErrors": [],
+  "failedRequests": [],
+  "assets": {
+    "js": {
+      "url": "/app.1e3b15fd93.js",
+      "status": 200,
+      "contentType": "text/javascript; charset=utf-8",
+      "contentEncoding": null,
+      "contentLength": 1851391
+    },
+    "wasm": {
+      "url": "/nsh.1d9dbf9c23.wasm",
+      "status": 200,
+      "contentType": "application/wasm",
+      "contentEncoding": null,
+      "contentLength": 9704022
+    }
+  },
+  "pass": true
+}
