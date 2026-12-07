@@ -141,7 +141,10 @@ const (
 	// sign-off and external publication are deliberately two keys: granting the
 	// internal act must never hand over the outward one. Neither has a Keel
 	// resource relation (the report belongs to the consuming product, Lens), so
-	// both are tenant-level actions.
+	// both are tenant-level actions. ReportRead (change keel-report-read-key) is
+	// a third, separate key: seeing a report must not imply approving or
+	// publishing it.
+	KeyReportRead    = "report.read"
 	KeyReportSignoff = "report.signoff"
 	KeyReportPublish = "report.publish"
 )
@@ -351,9 +354,12 @@ var keyCatalog = []KeySpec{
 
 	// Reports. These are product actions on a report owned by the consuming
 	// product (Lens); Keel stores no report and has no relation tuples for it.
-	// Sign-off is the internal approval (`awaiting_signoff → signed`); publish
-	// is the outward act (`signed → published`) and is the higher-risk half,
-	// because it exposes the result outside the organization.
+	// Read is the visibility of a report; sign-off is the internal approval
+	// (`awaiting_signoff → signed`); publish is the outward act
+	// (`signed → published`) and is the higher-risk half, because it exposes the
+	// result outside the organization. The three are independent: holding read
+	// does not allow approving or publishing.
+	key(KeyReportRead, "Read reports", RiskNormal, RelationNone, tenantScopes...),
 	key(KeyReportSignoff, "Sign off reports", RiskHigh, RelationNone, tenantScopes...),
 	key(KeyReportPublish, "Publish reports", RiskCritical, RelationNone, tenantScopes...),
 }

@@ -488,13 +488,14 @@ func TestDecisionStringAndDenied(t *testing.T) {
 	}
 }
 
-// TestReportKeysFollowTheGrantModel is the authorization contract for the two
-// report keys (change keel-report-signoff-publish-permissions): a deployment
-// super admin holds them without a grant, an ordinary account is refused until
-// it is granted, and the grant is the only thing that opens the door. Neither
-// key needs a resource relation, so the check is tenant-level.
+// TestReportKeysFollowTheGrantModel is the authorization contract for the
+// report keys (changes keel-report-signoff-publish-permissions and
+// keel-report-read-key): a deployment super admin holds them without a grant,
+// an ordinary account is refused until it is granted, the grant is the only
+// thing that opens the door, and a grant of one key never implies another. None
+// of the keys needs a resource relation, so the check is tenant-level.
 func TestReportKeysFollowTheGrantModel(t *testing.T) {
-	reportKeys := []string{KeyReportSignoff, KeyReportPublish}
+	reportKeys := []string{KeyReportRead, KeyReportSignoff, KeyReportPublish}
 
 	t.Run("super admin owns every report key", func(t *testing.T) {
 		grants := &fakeGrantSource{}
@@ -534,7 +535,8 @@ func TestReportKeysFollowTheGrantModel(t *testing.T) {
 	})
 
 	t.Run("an explicit grant authorizes one key only", func(t *testing.T) {
-		// A reviewer granted report.signoff must not also be able to publish.
+		// A reviewer granted report.signoff must not also read, publish, or
+		// otherwise reach the other report keys.
 		grants := &fakeGrantSource{direct: map[uuid.UUID][]Grant{
 			accountBob: {grantOf(KeyReportSignoff, ScopeTenant)},
 		}}
@@ -549,12 +551,42 @@ func TestReportKeysFollowTheGrantModel(t *testing.T) {
 			t.Fatalf("granted signoff decision = %s, want allow at tenant scope", decision)
 		}
 
-		decision, err = authorizer.Authorize(context.Background(), reviewer, KeyReportPublish, Resource{})
-		if err != nil {
-			t.Fatalf("Authorize(report.publish): %v", err)
+		for _, other := range []string{KeyReportRead, KeyReportPublish} {
+			decision, err = authorizer.Authorize(context.Background(), reviewer, other, Resource{})
+			if err != nil {
+				t.Fatalf("Authorize(%q): %v", other, err)
+			}
+			if decision.Allow || decision.Reason != ReasonMissingGrant {
+				t.Fatalf("%q without its grant decision = %s, want missing_grant", other, decision)
+			}
 		}
-		if decision.Allow || decision.Reason != ReasonMissingGrant {
-			t.Fatalf("publish without its grant decision = %s, want missing_grant", decision)
+	})
+
+	t.Run("read does not imply sign-off or publish", func(t *testing.T) {
+		// The new key (change keel-report-read-key) is visibility only: a reader
+		// must not thereby be able to approve or publish a report.
+		grants := &fakeGrantSource{direct: map[uuid.UUID][]Grant{
+			accountBob: {grantOf(KeyReportRead, ScopeTenant)},
+		}}
+		authorizer := newTestAuthorizer(t, grants, newFakeRelationSource())
+		reader := Principal{TenantID: tenantOne, AccountID: accountBob}
+
+		decision, err := authorizer.Authorize(context.Background(), reader, KeyReportRead, Resource{})
+		if err != nil {
+			t.Fatalf("Authorize(report.read): %v", err)
+		}
+		if !decision.Allow || decision.Scope != ScopeTenant {
+			t.Fatalf("granted read decision = %s, want allow at tenant scope", decision)
+		}
+
+		for _, other := range []string{KeyReportSignoff, KeyReportPublish} {
+			decision, err = authorizer.Authorize(context.Background(), reader, other, Resource{})
+			if err != nil {
+				t.Fatalf("Authorize(%q): %v", other, err)
+			}
+			if decision.Allow || decision.Reason != ReasonMissingGrant {
+				t.Fatalf("%q implied by read decision = %s, want missing_grant", other, decision)
+			}
 		}
 	})
 

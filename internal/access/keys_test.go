@@ -76,7 +76,7 @@ func TestRegistryCoversAcceptanceSurface(t *testing.T) {
 		KeyNotificationRead, KeyNotificationWrite,
 		KeyShellExec, KeyTaskRead, KeyTaskWrite, KeyApprovalRead, KeyApprovalWrite, KeyDecisionAsk,
 		KeyUpdateRead, KeyUpdateManage,
-		KeyReportSignoff, KeyReportPublish,
+		KeyReportRead, KeyReportSignoff, KeyReportPublish,
 	}
 	for _, key := range required {
 		if err := ValidateKey(key); err != nil {
@@ -222,17 +222,19 @@ func TestCatalogStartsWithReviewedRiskLevels(t *testing.T) {
 	}
 }
 
-// TestReportKeysAreTenantLevelProductActions pins the two report keys
-// (change keel-report-signoff-publish-permissions): sign-off and publication
-// are actions on a report owned by the consuming product, so Keel declares no
-// resource relation for them. They must be a closed tenant-scope grant set,
-// and the outward act must stay the more dangerous half.
+// TestReportKeysAreTenantLevelProductActions pins the report keys (changes
+// keel-report-signoff-publish-permissions and keel-report-read-key): read,
+// sign-off and publication are actions on a report owned by the consuming
+// product, so Keel declares no resource relation for them. They must be a
+// closed tenant-scope grant set; read is the normal-risk visibility action and
+// the outward act stays the more dangerous half.
 func TestReportKeysAreTenantLevelProductActions(t *testing.T) {
 	cases := []struct {
 		key         string
 		displayName string
 		risk        Risk
 	}{
+		{KeyReportRead, "Read reports", RiskNormal},
 		{KeyReportSignoff, "Sign off reports", RiskHigh},
 		{KeyReportPublish, "Publish reports", RiskCritical},
 	}
