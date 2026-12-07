@@ -13,6 +13,9 @@ const HARNESS = "./settings-models.harness.tsx";
 const openModels = () => open(HARNESS, { host: { params: { fixture: true } } });
 const openModelsWithoutSecrets = () =>
   open(HARNESS, { host: { params: { fixture: true, secretsUnavailable: true } } });
+/** The fresh-deployment shape of issue #55: providers but no default selection. */
+const openModelsNoSelection = () =>
+  open(HARNESS, { host: { params: { fixture: true, fixtureNoSelection: true } } });
 
 const openAddSheet = async (app: Awaited<ReturnType<typeof openModels>>) => {
   await app.waitFor("id:provider-add");
@@ -873,3 +876,68 @@ test("TUI: 添加 Provider——原生拖放只有路径时给出可见指引，
   expect(text).not.toContain("把文件拖到这里");
 });
 
+
+// ---- fresh deployment: no default selection (issue #55) -------------------
+
+test("TUI: 添加 Provider——无默认选择的新部署可保存草稿探测并完成首个默认模型", async () => {
+  const app = await openModelsNoSelection();
+  await app.waitFor("id:settings-current");
+  await app.waitFor("text:/还没有默认模型/");
+
+  await openAddSheet(app);
+  await app.press("id:provider-add-preset-openai");
+  await app.waitFor("id:provider-add-endpoint");
+  await app.press("id:provider-add-next");
+  await app.waitFor("id:provider-add-id");
+  await app.press("label:凭据引用");
+  await app.waitFor("id:provider-add-credential-reference");
+  await app.type("id:provider-add-credential-reference", "A6API_KEY");
+  await app.press("label:A6API_KEY");
+  await app.press("id:provider-add-continue");
+  await app.waitFor("id:provider-add-seed-model");
+  await app.press("id:provider-add-probe");
+
+  // The draft save is accepted (the flow reaches the models step). Before the
+  // fix this stopped at the server's selection.modelId rejection.
+  await app.waitFor("id:provider-add-model-deepseek-v4.1-pro");
+  expect(app.texts().join("\n")).not.toContain("a default selection is required");
+
+  // Pick the first model and finish: the final save writes the default.
+  await app.press("id:provider-add-model-deepseek-v4.1-pro");
+  await app.press("id:provider-add-finish");
+  await app.waitFor("id:provider-add-success-title");
+  await app.press("label:完成添加");
+  await app.waitFor("id:provider-add-dialog", { state: "gone" });
+  await app.waitFor("id:settings-default-model");
+  const settled = app.texts().join("\n");
+  expect(settled).toContain("openai/deepseek-v4.1-pro");
+  expect(settled).not.toContain("还没有默认模型");
+});
+
+test("TUI: 添加 Provider——无默认选择时取消草稿回到无 selection 原状", async () => {
+  const app = await openModelsNoSelection();
+  await app.waitFor("id:settings-current");
+  await app.waitFor("text:/还没有默认模型/");
+
+  await openAddSheet(app);
+  await app.press("id:provider-add-preset-openai");
+  await app.waitFor("id:provider-add-endpoint");
+  await app.press("id:provider-add-next");
+  await app.waitFor("id:provider-add-id");
+  await app.press("label:凭据引用");
+  await app.waitFor("id:provider-add-credential-reference");
+  await app.type("id:provider-add-credential-reference", "A6API_KEY");
+  await app.press("label:A6API_KEY");
+  await app.press("id:provider-add-continue");
+  await app.waitFor("id:provider-add-seed-model");
+  await app.press("id:provider-add-probe");
+  await app.waitFor("id:provider-add-model-deepseek-v4.1-pro");
+
+  // Cancel removes the draft row and leaves the document without a selection.
+  await app.press("label:取消添加");
+  await app.waitFor("id:provider-add-dialog", { state: "gone" });
+  await app.waitFor("id:provider-card-openai", { state: "gone", timeout: 10_000 });
+  await app.scroll("id:settings-models-scroll", 0);
+  await app.waitFor("text:/还没有默认模型/");
+  expect(app.texts().join("\n")).not.toContain("openai/");
+});

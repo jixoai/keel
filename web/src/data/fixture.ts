@@ -463,6 +463,10 @@ export interface FixtureOptions {
    * The add flow's draft is save #1 and the cancel cleanup is #2: a test can
    * pin the cleanup failure path and then let the retry (#3) succeed. */
   settingsFailAt?: number;
+  /** Start the demo tenant on a document with no default selection (a fresh
+   * deployment). The bootstrap path is otherwise unreachable in the fixture;
+   * the default launch keeps its selection. */
+  noDefaultSelection?: boolean;
 }
 
 export class FixtureClient implements SettingsApi, BoardApi {
@@ -563,6 +567,7 @@ export class FixtureClient implements SettingsApi, BoardApi {
      * only, never the shapes the UI reads. */
     private readonly options: FixtureOptions = {},
   ) {
+    if (this.options.noDefaultSelection) delete this.settingsState.document.selection;
     this.seed();
     if (this.stressMessages > 0) this.seedStress(this.stressMessages);
   }
@@ -1194,10 +1199,12 @@ export class FixtureClient implements SettingsApi, BoardApi {
 
   async resetModelsSettings(expectedRevision?: number): Promise<ModelsSettingsReset> {
     this.guardRevision(expectedRevision);
+    const deployment = demoDeploymentDocument();
+    if (this.options.noDefaultSelection) delete deployment.selection;
     this.settingsState = {
       revision: this.settingsState.revision + 1,
       source: "deployment",
-      document: demoDeploymentDocument(),
+      document: deployment,
     };
     return { revision: this.settingsState.revision, source: "deployment" };
   }
@@ -2570,8 +2577,20 @@ export class FixtureClient implements SettingsApi, BoardApi {
     }
     const selection = asRecord(document.selection);
     const modelId = typeof selection.modelId === "string" ? selection.modelId : "";
+    // The write path refuses a candidate that clears a default the serving
+    // document already has; before any default exists (fresh deployment) a
+    // provider-only candidate is legal, exactly like the server's runtime
+    // (issue #55). The stored document is the "serving" one here.
+    const serving = asRecord(this.settingsState.document.selection);
+    const servingModelId = typeof serving.modelId === "string" ? serving.modelId : "";
     if (!modelId) {
-      issues.push({ field: "selection.modelId", message: "a default selection is required" });
+      if (servingModelId) {
+        issues.push({
+          field: "selection.modelId",
+          message:
+            "a default selection is required: every run that carries no selection of its own resolves it",
+        });
+      }
     } else {
       const resolution = this.resolveSelection(document);
       const providerId = typeof selection.providerId === "string" ? selection.providerId : "";

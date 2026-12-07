@@ -747,6 +747,9 @@ class KeelStore {
    * launch). */
   private fixtureCredentialDelayMs = 0;
   private fixtureSettingsFailAt: number | undefined;
+  /** Start the fixture tenant on a document with no default selection
+   * (`fixtureNoSelection`): the fresh-deployment bootstrap path (issue #55). */
+  private fixtureNoSelection = false;
   /** The web page's query as read for the dev launch (`?fixture=1`). */
   private devSearch = "";
   private devRequest: Promise<boolean> | null = null;
@@ -805,6 +808,7 @@ class KeelStore {
       const saveFailAt = Number(host.params?.fixtureFailSettingsSaveNumber ?? Number.NaN);
       this.fixtureSettingsFailAt =
         Number.isFinite(saveFailAt) && saveFailAt >= 1 ? Math.floor(saveFailAt) : undefined;
+      this.fixtureNoSelection = host.params?.fixtureNoSelection === true;
       return true;
     }
     const page = await this.pageRoute();
@@ -821,6 +825,7 @@ class KeelStore {
     const saveFailAt = Number(params.get("fixtureFailSettingsSaveNumber") ?? Number.NaN);
     this.fixtureSettingsFailAt =
       Number.isFinite(saveFailAt) && saveFailAt >= 1 ? Math.floor(saveFailAt) : undefined;
+    this.fixtureNoSelection = params.get("fixtureNoSelection") === "1";
     return this.dev;
   }
 
@@ -839,6 +844,7 @@ class KeelStore {
         this.fixture = new FixtureClient(undefined, this.pluginFixtures, this.oarFixtures, this.stressMessages, {
           credentialDelayMs: this.fixtureCredentialDelayMs,
           settingsFailAt: this.fixtureSettingsFailAt,
+          noDefaultSelection: this.fixtureNoSelection,
         });
       }
       this.http = null;

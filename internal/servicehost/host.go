@@ -662,18 +662,30 @@ func (r *Runtime) ValidateModelsDocument(document json.RawMessage) (ModelsCandid
 	if issues := service.defaultSelectionIssues(); len(issues) > 0 {
 		return ModelsCandidate{}, issues, nil
 	}
-	// A document that stores no default selection is legal for a generation but
-	// not for the write path: this surface exists to set the default runs
-	// resolve, so a client must not silently clear it.
+	selection := modelcfg.Selection{}
+	// A document that stores no default selection is legal for a generation
+	// (defaultSelectionIssues above returns nil for it), and it is the state a
+	// fresh deployment starts in. The write path only refuses a candidate that
+	// drops a default the serving generation already has: this surface must not
+	// let a client silently clear it, but must not require one before it exists
+	// either (the add-provider flow's probe draft is provider-only).
 	if strings.TrimSpace(service.DefaultSelection().ModelID) == "" {
-		return ModelsCandidate{}, []modelcfg.Issue{{
-			Field:   "selection.modelId",
-			Message: "a default selection is required: every run that carries no selection of its own resolves it",
-		}}, nil
-	}
-	active, err := service.resolveActive(nil)
-	if err != nil {
-		return ModelsCandidate{}, selectionIssues(err), nil
+		if serving := r.Models(); serving != nil && strings.TrimSpace(serving.DefaultSelection().ModelID) != "" {
+			return ModelsCandidate{}, []modelcfg.Issue{{
+				Field:   "selection.modelId",
+				Message: "a default selection is required: every run that carries no selection of its own resolves it",
+			}}, nil
+		}
+	} else {
+		active, err := service.resolveActive(nil)
+		if err != nil {
+			return ModelsCandidate{}, selectionIssues(err), nil
+		}
+		selection = modelcfg.Selection{
+			ProviderID:     active.ProviderID,
+			ModelID:        active.ModelID,
+			ReasoningLevel: active.ReasoningLevel,
+		}
 	}
 	// The product layer owns the media/decision slice of the same document.
 	// Its issues (a decision binding that fails Preflight, a media provider
@@ -685,11 +697,7 @@ func (r *Runtime) ValidateModelsDocument(document json.RawMessage) (ModelsCandid
 		}
 	}
 	return ModelsCandidate{
-		Selection: modelcfg.Selection{
-			ProviderID:     active.ProviderID,
-			ModelID:        active.ModelID,
-			ReasoningLevel: active.ReasoningLevel,
-		},
+		Selection:           selection,
 		ProvidersExecutable: service.ProvidersExecutable(),
 		ModelsSelectable:    service.ModelsSelectable(),
 		ProviderIDs:         service.providerIDs(),
