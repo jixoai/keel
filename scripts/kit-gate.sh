@@ -116,8 +116,18 @@ say "kit-gate: root=$ROOT shots=$SHOTS"
 #    kit exports right now (see web/kit/gen-registry.mjs).
 say "-- registry: node web/kit/gen-registry.mjs"
 if node "$KIT/gen-registry.mjs" >"$SHOTS/registry.log" 2>&1; then
-  VERDICTS+=("registry=PASS")
-  sed 's/^/   /' "$SHOTS/registry.log"
+  if ! grep -q "missing=0" "$SHOTS/registry.log"; then
+    VERDICTS+=("registry=FAIL")
+    say "   FAIL — the manifest has entries with no kit export:"
+    grep "missing=" "$SHOTS/registry.log" | sed 's/^/   /'
+  elif ! git -C "$ROOT" diff --exit-code -- web/kit/kit-registry.generated.tsx >"$SHOTS/registry-diff.log" 2>&1; then
+    VERDICTS+=("registry=FAIL")
+    say "   FAIL — web/kit/kit-registry.generated.tsx is stale; commit the regenerated file:"
+    sed 's/^/   /' "$SHOTS/registry-diff.log"
+  else
+    VERDICTS+=("registry=PASS")
+    sed 's/^/   /' "$SHOTS/registry.log"
+  fi
 else
   VERDICTS+=("registry=FAIL")
   tail -n 15 "$SHOTS/registry.log" | sed 's/^/   /'

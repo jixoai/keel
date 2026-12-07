@@ -21,7 +21,7 @@ function Harness() {
             size="field"
             fullWidth
             items={[
-              { id: "service-key", label: "服务密钥" },
+              { id: "service-key", label: "服务密钥", accessibilityLabel: "服务密钥，2 条" },
               { id: "reference", label: "凭据引用" },
             ]}
             value={mode()}

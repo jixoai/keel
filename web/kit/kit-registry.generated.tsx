@@ -8,7 +8,7 @@
 // a module no manifest entry needs cannot break the gallery's build.
 // kit:      web/src/ui/kit
 // barrel:   ../src/ui/kit/index (public exit)
-// exported: 201 (imported 78, unlisted 123)
+// exported: 203 (imported 79, unlisted 124)
 // composite sub-components: 36
 // defined in more than one module (the shortest path wins, others listed):
 //   Accordion: also in ../src/ui/kit/components/accordion
@@ -23,7 +23,7 @@
 //   BreadcrumbItem: also in ../src/ui/kit/components/breadcrumb
 //   BreadcrumbLink: also in ../src/ui/kit/components/breadcrumb
 //   BreadcrumbList: also in ../src/ui/kit/components/breadcrumb
-//   … and 54 more
+//   … and 55 more
 
 import { Accordion as kit0 } from "../src/ui/kit/index";
 import { AccordionItem as kit1 } from "../src/ui/kit/index";
@@ -81,28 +81,29 @@ import { RadioGroup as kit52 } from "../src/ui/kit/index";
 import { ResizablePanel as kit53 } from "../src/ui/kit/layout/resizable"; // direct (not re-exported by the barrel)
 import { ResizablePanelGroup as kit54 } from "../src/ui/kit/layout/resizable"; // direct (not re-exported by the barrel)
 import { ScrollArea as kit55 } from "../src/ui/kit/index";
-import { Select as kit56 } from "../src/ui/kit/index";
-import { Separator as kit57 } from "../src/ui/kit/index";
-import { SettingsShell as kit58 } from "../src/ui/kit/layout/settings-shell"; // direct (not re-exported by the barrel)
-import { Sheet as kit59 } from "../src/ui/kit/index";
-import { Sidebar as kit60 } from "../src/ui/kit/layout/sidebar"; // direct (not re-exported by the barrel)
-import { SidePane as kit61 } from "../src/ui/kit/layout/workspace-shell"; // direct (not re-exported by the barrel)
-import { Skeleton as kit62 } from "../src/ui/kit/index";
-import { Spinner as kit63 } from "../src/ui/kit/index";
-import { Switch as kit64 } from "../src/ui/kit/index";
-import { Tab as kit65 } from "../src/ui/kit/index";
-import { Table as kit66 } from "../src/ui/kit/index";
-import { TableBody as kit67 } from "../src/ui/kit/components/table"; // direct (not re-exported by the barrel)
-import { TableBodyRow as kit68 } from "../src/ui/kit/index";
-import { TableHeaderRow as kit69 } from "../src/ui/kit/index";
-import { Tabs as kit70 } from "../src/ui/kit/index";
-import { TabsContent as kit71 } from "../src/ui/kit/index";
-import { Td as kit72 } from "../src/ui/kit/index";
-import { Textarea as kit73 } from "../src/ui/kit/index";
-import { Th as kit74 } from "../src/ui/kit/index";
-import { Toast as kit75 } from "../src/ui/kit/index";
-import { Tooltip as kit76 } from "../src/ui/kit/index";
-import { WorkspaceShell as kit77 } from "../src/ui/kit/layout/workspace-shell"; // direct (not re-exported by the barrel)
+import { Segmented as kit56 } from "../src/ui/kit/index";
+import { Select as kit57 } from "../src/ui/kit/index";
+import { Separator as kit58 } from "../src/ui/kit/index";
+import { SettingsShell as kit59 } from "../src/ui/kit/layout/settings-shell"; // direct (not re-exported by the barrel)
+import { Sheet as kit60 } from "../src/ui/kit/index";
+import { Sidebar as kit61 } from "../src/ui/kit/layout/sidebar"; // direct (not re-exported by the barrel)
+import { SidePane as kit62 } from "../src/ui/kit/layout/workspace-shell"; // direct (not re-exported by the barrel)
+import { Skeleton as kit63 } from "../src/ui/kit/index";
+import { Spinner as kit64 } from "../src/ui/kit/index";
+import { Switch as kit65 } from "../src/ui/kit/index";
+import { Tab as kit66 } from "../src/ui/kit/index";
+import { Table as kit67 } from "../src/ui/kit/index";
+import { TableBody as kit68 } from "../src/ui/kit/components/table"; // direct (not re-exported by the barrel)
+import { TableBodyRow as kit69 } from "../src/ui/kit/index";
+import { TableHeaderRow as kit70 } from "../src/ui/kit/index";
+import { Tabs as kit71 } from "../src/ui/kit/index";
+import { TabsContent as kit72 } from "../src/ui/kit/index";
+import { Td as kit73 } from "../src/ui/kit/index";
+import { Textarea as kit74 } from "../src/ui/kit/index";
+import { Th as kit75 } from "../src/ui/kit/index";
+import { Toast as kit76 } from "../src/ui/kit/index";
+import { Tooltip as kit77 } from "../src/ui/kit/index";
+import { WorkspaceShell as kit78 } from "../src/ui/kit/layout/workspace-shell"; // direct (not re-exported by the barrel)
 
 /** name -> the export, for the gallery's dynamic render. */
 export const kitComponents: Record<string, unknown> = {
@@ -162,28 +163,29 @@ export const kitComponents: Record<string, unknown> = {
   "ResizablePanel": kit53,
   "ResizablePanelGroup": kit54,
   "ScrollArea": kit55,
-  "Select": kit56,
-  "Separator": kit57,
-  "SettingsShell": kit58,
-  "Sheet": kit59,
-  "Sidebar": kit60,
-  "SidePane": kit61,
-  "Skeleton": kit62,
-  "Spinner": kit63,
-  "Switch": kit64,
-  "Tab": kit65,
-  "Table": kit66,
-  "TableBody": kit67,
-  "TableBodyRow": kit68,
-  "TableHeaderRow": kit69,
-  "Tabs": kit70,
-  "TabsContent": kit71,
-  "Td": kit72,
-  "Textarea": kit73,
-  "Th": kit74,
-  "Toast": kit75,
-  "Tooltip": kit76,
-  "WorkspaceShell": kit77,
+  "Segmented": kit56,
+  "Select": kit57,
+  "Separator": kit58,
+  "SettingsShell": kit59,
+  "Sheet": kit60,
+  "Sidebar": kit61,
+  "SidePane": kit62,
+  "Skeleton": kit63,
+  "Spinner": kit64,
+  "Switch": kit65,
+  "Tab": kit66,
+  "Table": kit67,
+  "TableBody": kit68,
+  "TableBodyRow": kit69,
+  "TableHeaderRow": kit70,
+  "Tabs": kit71,
+  "TabsContent": kit72,
+  "Td": kit73,
+  "Textarea": kit74,
+  "Th": kit75,
+  "Toast": kit76,
+  "Tooltip": kit77,
+  "WorkspaceShell": kit78,
 };
 
 /** name -> the module it came from (shown in the gallery's source line). */
@@ -244,6 +246,7 @@ export const kitComponentSources: Record<string, string> = {
   "ResizablePanel": "../src/ui/kit/layout/resizable",
   "ResizablePanelGroup": "../src/ui/kit/layout/resizable",
   "ScrollArea": "../src/ui/kit/index",
+  "Segmented": "../src/ui/kit/index",
   "Select": "../src/ui/kit/index",
   "Separator": "../src/ui/kit/index",
   "SettingsShell": "../src/ui/kit/layout/settings-shell",
@@ -326,6 +329,7 @@ export const kitComponentVia: Record<string, string> = {
   "ResizablePanel": "direct",
   "ResizablePanelGroup": "direct",
   "ScrollArea": "barrel",
+  "Segmented": "barrel",
   "Select": "barrel",
   "Separator": "barrel",
   "SettingsShell": "direct",
@@ -400,6 +404,7 @@ export const kitDetected: string[] = [
   "ContextMenu",
   "ContextMenuItem",
   "ContextMenuSeparator",
+  "controlFieldHeight",
   "controlHeight",
   "controlIconSize",
   "controlPadding",
@@ -495,6 +500,7 @@ export const kitDetected: string[] = [
   "ResizeHandleKeyBindings",
   "row",
   "ScrollArea",
+  "Segmented",
   "Select",
   "Separator",
   "SETTINGS_BREADCRUMB_HEIGHT_PX",
@@ -578,6 +584,7 @@ export const kitUnlisted: string[] = [
   "ComposerBackToBottomButton",
   "ComposerSurface",
   "ContextMenuSeparator",
+  "controlFieldHeight",
   "controlHeight",
   "controlIconSize",
   "controlPadding",

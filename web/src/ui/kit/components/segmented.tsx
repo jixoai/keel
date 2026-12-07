@@ -12,14 +12,14 @@
 // Props
 // | prop | type | default | notes |
 // |---|---|---|---|
-// | items | { id, label, count?, icon?, disabled? }[] | – | the options, in order |
+// | items | { id, label, count?, icon?, disabled?, accessibilityLabel? }[] | – | the options, in order |
 // | value | T | – | the chosen id (app-owned) |
 // | onSelect | (id: T) => void | – | a press chooses the option |
 // | size | "sm" \| "default" \| "lg" \| "field" | "default" | tray height 24 / 28 / 32 / 34 |
 // | height | number? | – | explicit tray height (the 44px touch floor); wins over size |
 // | fullWidth | boolean? | false | stretch the tray and split it equally; default is content width |
 // | disabled | boolean? | false | every option is disabled |
-// | itemAccessibilityPrefix | string? | – | read before each option's label |
+// | itemAccessibilityPrefix | string? | – | read before each option's label (unless the item has its own accessibilityLabel) |
 // | accessibilityLabel | string? | – | what screen readers call the tray |
 // | testID | string? | – | `id:` selector; an option is `${testID}-${id}` |
 //
@@ -36,7 +36,16 @@ export function Segmented<T extends string>(props: {
   accessibilityLabel?: string;
   /** Prefixes each option's accessibility label (`时间范围 今天`). */
   itemAccessibilityPrefix?: string;
-  items: ReadonlyArray<{ id: T; label: string; count?: string; icon?: IconName; disabled?: boolean }>;
+  items: ReadonlyArray<{
+    id: T;
+    label: string;
+    count?: string;
+    icon?: IconName;
+    disabled?: boolean;
+    /** What screen readers call the option. Defaults to the visible label;
+     * use it when the visual `count` carries meaning (「任务图，3 条」). */
+    accessibilityLabel?: string;
+  }>;
   value: T;
   disabled?: boolean;
   onSelect: (id: T) => void;
@@ -84,7 +93,8 @@ export function Segmented<T extends string>(props: {
                 if (!disabled()) props.onSelect(item().id);
               }}
               accessibilityLabel={
-                props.itemAccessibilityPrefix ? `${props.itemAccessibilityPrefix} ${item().label}` : item().label
+                item().accessibilityLabel ??
+                (props.itemAccessibilityPrefix ? `${props.itemAccessibilityPrefix} ${item().label}` : item().label)
               }
               accessibilityState={{ selected: active(), disabled: disabled() }}
               hoverStyle={active() || disabled() ? undefined : { backgroundColor: color.hover }}

@@ -501,7 +501,9 @@ function walk(dir, files = []) {
       /\.tsx$/.test(entry.name) &&
       !/\.(test|spec)\.tsx$/.test(entry.name) &&
       !/\.harness\.tsx$/.test(entry.name) &&
-      !/\.fixture\.tsx$/.test(entry.name)
+      !/\.fixture\.tsx$/.test(entry.name) &&
+      entry.name !== "harness.tsx" &&
+      !entry.name.startsWith("harness-")
     ) {
       files.push(full);
     }

@@ -67,8 +67,8 @@ vertical alignment; alignment uses the control's fixed height plus
 #### Scenario: credential row
 - **WHEN** the credential Segmented and the reference Combobox are stacked in
   one Field
-- **THEN** both controls have the same height and their top edges differ by
-  less than 1px
+- **THEN** both controls resolve to the same `field` height
+- **AND** their vertical gap is the Field's token gap (8px), not a manual offset
 - **AND** the prefix text, input text and chevron share one vertical center
 
 ### Requirement: The alignment lint gates deviations

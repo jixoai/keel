@@ -239,7 +239,12 @@ export function CredentialField(props: {
         ) : null}
         {serviceKeyActive() ? (
           <View style={{ flexDirection: "column", gap: space.sm }}>
-            <InputGroup size="field" invalid={props.invalid} disabled={props.disabled || unavailable() || props.keySaving}>
+            <InputGroup
+              size="field"
+              height={fieldHeightProp()}
+              invalid={props.invalid}
+              disabled={props.disabled || unavailable() || props.keySaving}
+            >
               <InputGroupInput
                 testID={`${testID()}-service-key`}
                 accessibilityLabel="服务密钥"

@@ -22,6 +22,7 @@
 // | suffix | JSX.Element? | – | the inline-end slot after the trigger button |
 // | accessibilityLabel | string? | – | what screen readers call the choice |
 // | testID | string? | – | `id:` selector for tests |
+// | inputTestID | string? | – | `id:` of the native input (the test hook for typing) |
 //
 // States: empty (placeholder + hint) · chosen (check at the row's end) · open ·
 // disabled · invalid. TUI: the field is one row; rows are titles with `✓`.

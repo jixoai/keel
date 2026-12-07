@@ -2,7 +2,7 @@
 
 > 本文件是 keel 字段控件的高度、外壳与对齐唯一标准。改 `web/src/ui/kit/components/**`
 > 或写表单前先读；`scripts/ui-alignment.mjs` 把偏离做成门禁（CI 与 `scripts/kit-gate.sh`）。
-> 变更来源：`openspec/changes/keel-ui-alignment`。
+> 变更来源：`openspec/changes/archive/2026-12-07-keel-ui-alignment`。
 
 ## 1. 单位高度阶梯
 
@@ -80,6 +80,7 @@ import { fieldHeight, fieldHeightProp, touchStyle } from "./books/common";
 
 <Input size="field" height={fieldHeightProp()} />
 <Select size="field" height={fieldHeightProp()} />
+<InputGroup size="field" height={fieldHeightProp()} />
 <Segmented size="field" height={fieldHeight()} />
 <Button style={touchStyle()} />
 ```
@@ -112,7 +113,8 @@ node scripts/ui-alignment.mjs --web web
 
 - 扫描面：`web/src/screens/**`、`web/App.tsx`、`web/src/ui/kit/components/**`。
   kit 只跑 `no-raw-field-height` 与 `no-nested-field-chrome`；`styles.tsx` 是唯一令牌源，
-  不扫；测试与 harness 不扫。
+  不扫；测试（`*.test.*`/`*.spec.*`）、harness（`*.harness.tsx`、`harness.tsx`、
+  `harness-*.tsx`）与 fixture（`*.fixture.tsx`）不扫。
 - 历史合法用法用**行内豁免**，必须写理由：
 
 ```tsx

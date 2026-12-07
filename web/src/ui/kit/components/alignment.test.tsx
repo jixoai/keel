@@ -23,7 +23,7 @@ const inside = (outer: Box, inner: Box): boolean =>
 const center = (box: Box): number => box.y + box.height / 2;
 
 test("TUI: field 控件同一外壳与同一垂直中心", async () => {
-  const app = await open("./harness-alignment.tsx", { width: 1280, height: 800 });
+  const app = await open("./alignment.harness.tsx", { width: 1280, height: 800 });
 
   const segmented = layout(app, "align-segmented");
   const combobox = layout(app, "align-combobox");
@@ -54,4 +54,8 @@ test("TUI: field 控件同一外壳与同一垂直中心", async () => {
   // The kit Segmented keeps its behaviour through the moved implementation.
   await app.press("id:align-segmented-service-key");
   await app.waitFor("text:/模式=service-key/");
+
+  // An item's explicit accessibilityLabel wins over its visible label, so a
+  // visual count is not lost to screen readers.
+  expect(app.accessibility("id:align-segmented-service-key")?.label).toBe("服务密钥，2 条");
 });

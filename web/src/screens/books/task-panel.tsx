@@ -81,10 +81,26 @@ function PanelSegmented() {
   };
   const items = () => {
     const current = counts();
+    const graph = current.cards + current.members;
     return [
-      { id: "graph" as const, label: "任务图", count: String(current.cards + current.members) },
-      { id: "events" as const, label: "事件流", count: String(current.events) },
-      { id: "resources" as const, label: "资源预览", count: String(resources()) },
+      {
+        id: "graph" as const,
+        label: "任务图",
+        count: String(graph),
+        accessibilityLabel: `任务图，${graph} 条`,
+      },
+      {
+        id: "events" as const,
+        label: "事件流",
+        count: String(current.events),
+        accessibilityLabel: `事件流，${current.events} 条`,
+      },
+      {
+        id: "resources" as const,
+        label: "资源预览",
+        count: String(resources()),
+        accessibilityLabel: `资源预览，${resources()} 条`,
+      },
     ];
   };
   return (

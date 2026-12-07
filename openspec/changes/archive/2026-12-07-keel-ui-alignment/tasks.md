@@ -25,7 +25,13 @@
       focus draws the 2px ring on the Combobox shell, not on the prefix.
 - [x] 1.5 Update the kit barrel, the gallery manifest and the public props
       tables. Evidence: `index.ts` exports `./segmented`; `KIT_MANIFEST` has a
-      Segmented entry; props tables updated.
+      Segmented entry; `kit-registry.generated.tsx` regenerated (missing=0);
+      props tables updated.
+- [x] 1.6 `InputGroup` accepts `height?: number` (resolved through
+      `controlFieldHeight`; the inner control is the frame minus 2); the
+      service-key branch passes `height={fieldHeightProp()}`. Evidence: 390
+      service-key frame 44 / input 42 with the same center Y; screenshot
+      `after-credential-service-key-390.png`.
 
 ## 2. Credential field and call sites
 
@@ -87,9 +93,13 @@
 - [x] 4.3 Before/after screenshots of the same credential control at 1280 into
       `.agents/reports/keel/ui-alignment/`; browser geometry measured.
       Evidence: before 34/30/28/26 with double shell; after 34/34 shell,
-      32/32 inner, centers 643, gap 8 unchanged; 390: 44/44/42/42.
+      32/32 inner, centers 643, gap 8 unchanged; 390 reference branch
+      44/44/42/42 and 390 service-key InputGroup 44/42
+      (`after-credential-service-key-390.png`).
 - [x] 4.4 Explicitly stop the dev server and browser session; record pid/port.
       Evidence: before server pid 59588/13690 and after server pid 8838/13691
       killed; `lsof` empty and `ps -p 59588,8838` empty; agent-browser sessions
       `ui-align-before` / `ui-align-after` closed (`✓ Browser closed`).
-- [x] 4.5 `openspec validate keel-ui-alignment` passes; archive the change.
+- [x] 4.5 `openspec validate keel-ui-alignment` passes before archiving;
+      `openspec validate --archived` passes after. Completed; the change is
+      archived.

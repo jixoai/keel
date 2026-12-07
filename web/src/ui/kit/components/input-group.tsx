@@ -6,6 +6,7 @@
 // | prop | type | default | notes |
 // |---|---|---|---|
 // | size | "sm" \| "default" \| "lg" \| "field" | "default" | frame height and radius |
+// | height | number? | – | explicit frame height (the 44px touch floor); wins over size |
 // | invalid | boolean? | false | error state: destructive edge + ring |
 // | disabled | boolean? | false | no presses; the control and buttons disabled; dimmed |
 // | children | JSX.Element? | – | the control and its InputGroupAddons |
@@ -67,6 +68,7 @@ import { Input as NativeInput } from "nsh/base";
 import type { IconName } from "../../icons";
 import { alpha, color, lineHeight, space, typeScale } from "../tokens";
 import {
+  controlFieldHeight,
   controlHeight,
   controlPadding,
   controlRadius,
@@ -95,6 +97,9 @@ export type InputGroupButtonSize = "xs" | "sm" | "icon-xs" | "icon-sm";
 type InputGroupContextValue = {
   input: Signal<InputRef | undefined>;
   size: () => ControlSize;
+  /** The frame's resolved height: the size ladder, or the call site's touch
+   * floor. The inner control is this minus its 1px edges. */
+  height: () => number;
   disabled: () => boolean;
 };
 
@@ -111,6 +116,9 @@ function useInputGroup(): InputGroupContextValue {
  * `invalid` edges the frame in the danger tone, its focus edge too. */
 export function InputGroup(props: {
   size?: ControlSize;
+  /** The frame's height, for a platform whose touch floor is taller than the
+   * size ladder (the books shell's 44px phone controls). */
+  height?: number;
   invalid?: boolean;
   disabled?: boolean;
   children?: JSX.Element;
@@ -119,10 +127,11 @@ export function InputGroup(props: {
   style?: StyleProp<ViewStyle>;
 }) {
   const size = () => props.size ?? "default";
+  const height = () => controlFieldHeight(size(), props.height);
   const input = signal<InputRef | undefined>(undefined);
   const disabled = () => props.disabled === true;
   return (
-    <inputGroup.Provider value={{ input, size, disabled }}>
+    <inputGroup.Provider value={{ input, size, height, disabled }}>
       <View
         testID={props.testID}
         role="group"
@@ -137,7 +146,7 @@ export function InputGroup(props: {
             flexWrap: "wrap",
             alignItems: "center",
             alignSelf: "stretch",
-            minHeight: controlHeight(size()),
+            minHeight: height(),
             borderRadius: controlRadius(size()),
             ...glassField(),
             borderColor: props.invalid ? color.destructive : color.fieldEdge,
@@ -204,7 +213,7 @@ export function InputGroupInput(props: {
         {
           flex: 1,
           minWidth: 0,
-          height: controlHeight(group.size()) - 2,
+          height: group.height() - 2,
           paddingHorizontal: controlPadding(group.size()),
           borderRadius: 0,
           fontSize: typeScale.base,
