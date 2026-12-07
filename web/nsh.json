@@ -1,8 +1,8 @@
 {
   "name": "Keel",
   "id": "com.fde2e.keel",
-  "version": "0.10.0",
-  "build": 13,
+  "version": "0.11.0",
+  "build": 14,
   "appearance": "dark",
   "theme": "theme.json",
   "window": {
