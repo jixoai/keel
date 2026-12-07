@@ -12,6 +12,10 @@
 # files except .gz/.br) must equal the number of file entries in the archive.
 # The web-client job passes the packaged site; the release job has only the
 # downloaded archive and relies on the structural checks.
+#
+# Follow-up hardening (not this change): the comparison is a count, not a
+# filename diff; sidecar matching is lowercase-only; and find does not follow
+# symlinks, so a symlinked raw source file would not be counted.
 set -euo pipefail
 
 archive="${1:-}"

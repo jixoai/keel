@@ -89,3 +89,11 @@
       entries; a dropped raw file fails the release.
       Evidence: `assert-web-payload.txt` positive run and count-mismatch
       negative run.
+- [x] 5.5 Evidence/copy corrections from the incremental review:
+      `RELEASE.md` distinguishes the structural checks (both jobs) from the
+      source-count check (`web-client` only); `yaml-parse.txt` uses a valid
+      Ruby command; `assert-web-payload.txt` adds the release-job no-source
+      positive. The script comment records the follow-up limits (count only,
+      lowercase sidecar match, no symlink traversal).
+      Evidence: `docs/RELEASE.md`, `yaml-parse.txt`, `assert-web-payload.txt`,
+      `scripts/assert-web-payload.sh` comments.

@@ -43,9 +43,10 @@ compression later. Local loopback serving is unchanged.
 
 Both `web-client` and `release` run `scripts/assert-web-payload.sh` on the
 archive that will be embedded (the `release` job also covers `reuse_run_id`,
-which skips `web-client`). The script fails with an explicit `::error::` when a
-`.gz`/`.br` entry appears, `index.html` is missing, or the raw file count
-differs from the packaged source tree.
+which skips `web-client`). Both jobs check the structural contract: no
+`.gz`/`.br` entry and `index.html` present. Only `web-client` has the packaged
+source tree, so only it also compares the raw file count with the archive;
+`release` validates the downloaded/reused archive structurally.
 
 Measured at `751176ef` with the `9e4796fb` preview-artifact web/client payload
 (not a tag) and the release flags below:
