@@ -183,7 +183,7 @@ export function LayoutSection() {
             <Button size="sm" label="Deploy" icon="upload" />
             <Button size="sm" variant="outline" label="Dry run" />
             <Badge variant="success" icon="check" label="Healthy" />
-            <Badge variant="secondary" label="v0.10.0" />
+            <Badge variant="secondary" label="v0.11.0" />
           </Row>
           <Divider />
           <Grid>
@@ -210,7 +210,7 @@ export function LayoutSection() {
           </Grid>
           <Inset>
             <List>
-              <ListItem icon="git-branch">release/0.10.0</ListItem>
+              <ListItem icon="git-branch">release/0.11.0</ListItem>
               <ListItem icon="clock">Deployed 12 minutes ago</ListItem>
               <ListItem icon="shield">Owner-approved rollout</ListItem>
             </List>
