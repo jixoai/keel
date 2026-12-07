@@ -7,7 +7,8 @@
 permission-key registry MUST 包含 `source.read`（normal）、`source.manage`（high）、
 `bid.read`（normal）、`bid.manage`（normal）与 `report.handoff`（high）。五键的 relation
 MUST 为无资源关系，allowed scope MUST 为 `tenant | all` 的闭集。它们描述消费方产品对数据源、
-标书与报告交接的动作；Keel MUST NOT 因此存储这些对象或定义其状态机。
+标书与报告交接的动作；Keel MUST NOT 因此存储这些对象或定义其状态机。`bid.read` MUST 只覆盖
+读路径（项目、分析、评审、响应与导出），MUST NOT 覆盖任何写入分析或持久化的路径。
 
 #### Scenario: 五键在目录中
 - **WHEN** 调用方读取 registry 元数据
@@ -41,6 +42,13 @@ MUST NOT 授权 `bid.manage`；持有任一报告键 MUST NOT 授权 `report.han
 - **GIVEN** 普通账号只被授予 `bid.read` + tenant
 - **WHEN** 它请求创建或分析标书项目
 - **THEN** 判定为 missing_grant
+
+#### Scenario: 只读标书不含分析写入副作用（Lens 侧义务）
+- **GIVEN** 普通账号只被授予 `bid.read` + tenant
+- **WHEN** 它请求导出（`export`）或读取分析（analysis）而该项目尚无分析
+- **THEN** 该请求 MUST 只读：MUST NOT 触发 `analyzeBid` / 分析持久化，MUST NOT 产生任何
+  持久化副作用
+- **AND** 消费方 MUST 返回不可用（404/409），分析写入只能经 `bid.manage` 的 `POST /analyze`
 
 #### Scenario: 发布不蕴含交接
 - **GIVEN** 普通账号只被授予 `report.publish` + tenant

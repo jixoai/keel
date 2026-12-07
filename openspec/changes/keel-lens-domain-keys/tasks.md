@@ -26,10 +26,12 @@
 - [x] 2.2 `internal/access/authorize_test.go`：报告键集合扩为四个；新增
       `read does not imply sign-off, publish or handoff`、`publish does not imply handoff`；
       新增 `TestLensDomainKeysFollowTheGrantModel`（超管、未授予、逐键授予不连带其它键、
-      组授权与 Bot Harness 收窄）。
+      反向（`session.read` / `report.read` / `report.signoff` / `report.publish` 授予后五键仍
+      `missing_grant`）、组授权与 Bot Harness 收窄）。
       验证：同包测试通过。
 - [x] 2.3 `internal/access/coverage_test.go`：`TestReportKeysAreUnusedWarningsNotFailures` 纳入
-      `report.handoff`，证明 Keel 路由目录没有这些键时 gate 仍 `OK()`，只出现在 `UnusedKeys`
+      `report.handoff` 与四个 source/bid 键（`source.read` / `source.manage` / `bid.read` /
+      `bid.manage`），证明 Keel 路由目录没有这些键时 gate 仍 `OK()`，只出现在 `UnusedKeys`
       （警告）。未删除或放宽既有 unused-key 测试。
       验证：该测试通过。
 
@@ -41,7 +43,11 @@
       `identity.domain.{source,bid}`；zh/en 66/66 键与文案一一对齐。
 - [x] 3.3 `web/src/screens/books/books.tui.test.tsx`：超管「全部能力」规模断言 61 → 66。
 - [x] 3.4 `docs/HARNESS.md`：新增「Lens 域权限键」小节，记录五键表、风险/scope 理由、五键与
-      既有报告键互不蕴含；报告键小节注明第四个键 `report.handoff` 的位置。
+      既有报告键互不蕴含、以及 `bid.read` 的导出纯读契约（export/analysis GET 不得落库，
+      未分析项目的导出由 Lens 返回 404/409）；报告键小节注明第四个键 `report.handoff` 的位置。
+- [x] 3.5 复核 P1 修复（契约文档）：proposal / design / spec delta 同步 `bid.read` 纯读口径，
+      spec delta 增 `只读标书不含分析写入副作用（Lens 侧义务）` scenario；未改键名/风险、
+      未加 Keel 路由。
 
 ## 4. Verification gates
 

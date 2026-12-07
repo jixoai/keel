@@ -37,6 +37,10 @@ Owner 的裁决（Lens 侧 D1/D2/D3）：
 - 五键互不蕴含，也不由 `session.read` / `report.read` / `report.signoff` / `report.publish`
   推导：`source.read` 不等于 `source.manage`，`bid.read` 不等于 `bid.manage`，`report.handoff`
   不从任何报告键推导，反之亦然。
+- **`bid.read` 是纯读键**：它覆盖项目、分析、评审、响应与导出的读，MUST NOT 触发写入。Lens 现行
+  `GET /api/lens/bid/projects/:id/export` 在分析缺失时会 `analyzeBid` + `putAnalysis`，这是写
+  副作用，与本键冲突；消费方 MUST 把该路由改成纯读（未分析项目的导出返回不可用，分析只经
+  `bid.manage` 的 `POST /analyze` 产生）。本 change 只在 Keel 侧固化契约，不改 Lens 代码。
 - 不新增身份类型、不新增 `is_super_admin` 式键、不改 grant 表与内置组语义：超级管理员继续由
   `Authorize` 短路持有全部键（含新键）；普通账号默认无权限，只能经 `account.permission.grant`
   在 `grant ⊆ own` 内逐项授予。内置 `tenant-admin` 与 Owner Bot Harness 枚举

@@ -50,24 +50,36 @@ See `proposal.md` — Why. Current state (unchanged by this change):
    class as sign-off — because it moves a finished conclusion out of the product's own
    surface, but it is not `critical`: it neither publishes nor destroys data.
 
-4. **`RelationNone` + `tenant | all` scopes for all five.** Keel has no `source`, `bid` or
+4. **`bid.read` must be side-effect free; export does not analyze.** Lens's current
+   `GET /api/lens/bid/projects/:id/export` computes `analyzeBid(project)` and `putAnalysis` when
+   no analysis exists, then renders the document — a write behind a GET. That makes a
+   read-only grant able to create analysis rows, which contradicts the read/manage split
+   (D2=2a). The contract is therefore: export and analysis GETs are pure reads; an
+   unanalyzed project's export is unavailable (404/409) and analysis is created only through
+   `bid.manage`'s `POST /analyze`. The consumer (Lens) owns the route change; Keel pins the
+   key's meaning and the spec delta states it, so the two halves cannot drift silently.
+
+5. **`RelationNone` + `tenant | all` scopes for all five.** Keel has no `source`, `bid` or
    `report` resource type and no relation tuples for them; declaring `viewer`/`editor` would
    force a relation evaluation that can only fail closed. Per-object ACL stays in Lens.
 
-5. **Super-admin coverage is automatic.** The short-circuit precedes grant reads, and both
+6. **Super-admin coverage is automatic.** The short-circuit precedes grant reads, and both
    `accesswire.Bridge.Effective` and `cmd/keel/owner_bot.go` enumerate `access.Keys()/All()`,
    so the seeded `super-admin` preset, the built-in `tenant-admin` (`allKeysAt(ScopeTenant)`)
    and the Owner Bot harness pick the five keys up with no edit.
 
-6. **Independence is asserted, not assumed.** A dedicated subtest grants each of the five keys
-   in turn and asserts the other four — and the four report keys — stay `missing_grant`.
-   Handoff is also pinned against `report.publish` in both directions to keep D3=3a honest.
+7. **Independence is asserted in both directions.** A dedicated subtest grants each of the five
+   keys in turn and asserts the other four — and the three earlier report keys — stay
+   `missing_grant`; a second table grants `session.read` / `report.read` / `report.signoff` /
+   `report.publish` in turn and asserts all five Lens keys stay `missing_grant`. Handoff is
+   also pinned against `report.publish` in both directions to keep D3=3a honest.
 
-7. **Coverage gate stays honest.** No Keel route exists for any of the five keys, so they
+8. **Coverage gate stays honest.** No Keel route exists for any of the five keys, so they
    appear in `UnusedKeys`; the gate already defines those as warnings, and the existing test
-   that pins that behavior is extended to `report.handoff`. No fake route, no suppression.
+   that pins that behavior names all five (plus the four report keys). No fake route, no
+   suppression.
 
-8. **Web display catalog updated in the same change.** Otherwise the permission matrix cannot
+9. **Web display catalog updated in the same change.** Otherwise the permission matrix cannot
    render or grant the keys. Labels `查看数据源` / `View data sources`, `管理数据源` /
    `Manage data sources`, `查看标书` / `View bid projects`, `管理标书` / `Manage bid projects`,
    `交接报告` / `Hand off reports`; two new domain headings (`数据源`, `标书`) so the matrix

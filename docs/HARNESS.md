@@ -192,8 +192,13 @@ D1=1a（source 拆 read/manage）、D2=2a（bid 拆 read/manage）、D3=3a（han
 
 - **语义**：`source.read` 覆盖数据源列表、探测策略与探测历史的读；`source.manage` 覆盖创建与
   probe/verify/revoke/collect/use/health 这些改动作。`bid.read` 覆盖标书项目、分析、评审、响应
-  与导出的读；`bid.manage` 覆盖创建、分析、评审与响应草稿。`report.handoff` 是把报告交接给
-  外部/其它系统的动作，与读取、签核、发布并列。
+  与导出的**读**；`bid.manage` 覆盖创建、分析、评审与响应草稿这些写动作。`report.handoff`
+  是把报告交接给外部/其它系统的动作，与读取、签核、发布并列。
+- **`bid.read` 的导出必须是纯读（Lens 侧义务）**：`export` / analysis 的 GET 不得触发分析计算
+  落库或任何持久化副作用。Lens 现行 `GET /api/lens/bid/projects/:id/export` 在分析缺失时会
+  `analyzeBid` 并 `putAnalysis`，这是写行为，与本键的只读语义冲突；消费方 MUST 改为纯读，
+  未分析项目的导出返回 404/409（不可用），分析写入只能经 `bid.manage` 的 `POST /analyze`。
+  Keel 只提供键与契约，不在本仓实现该路由。
 - **风险理由**：`source.manage` 与 `report.handoff` 为 high——前者能撤销或更换消费方数据源的
   凭据路由，后者把结论交给组织外系统；`bid.manage` 为 normal——它是产品内的项目写动作，与
   既有 `board.write` 同级；两个 read 与既有 `report.read` / `account.read` 同级的 normal。

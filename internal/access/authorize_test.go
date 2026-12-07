@@ -741,6 +741,51 @@ func TestLensDomainKeysFollowTheGrantModel(t *testing.T) {
 		}
 	})
 
+	t.Run("foreign keys do not imply any Lens key", func(t *testing.T) {
+		// The reverse direction of the contract: a grant of a session or report
+		// key must not open any of the five Lens keys. The earlier report tests
+		// cover report-to-report non-implication; this table covers
+		// session/report keys as grantors for the Lens vocabulary.
+		grantors := []string{KeySessionRead, KeyReportRead, KeyReportSignoff, KeyReportPublish}
+		for _, grantor := range grantors {
+			grantor := grantor
+			t.Run(grantor, func(t *testing.T) {
+				grants := &fakeGrantSource{direct: map[uuid.UUID][]Grant{
+					accountBob: {grantOf(grantor, ScopeTenant)},
+				}}
+				relations := newFakeRelationSource()
+				authorizer := newTestAuthorizer(t, grants, relations)
+				principal := Principal{TenantID: tenantOne, AccountID: accountBob}
+
+				// Prove the grant is held: a resource-scoped grantor (session.read)
+				// needs a viewer relation on its own resource type, a tenant-level
+				// one (the report keys) needs no resource at all.
+				resource := Resource{}
+				if spec, ok := Lookup(grantor); ok && spec.RequiresRelation() {
+					resource = resourceOf(tenantOne, spec.Domain, "foreign-1")
+					relations.put(resource, RelationViewer, SubjectTypeAccount, accountBob.String())
+				}
+				decision, err := authorizer.Authorize(context.Background(), principal, grantor, resource)
+				if err != nil {
+					t.Fatalf("Authorize(%q): %v", grantor, err)
+				}
+				if !decision.Allow {
+					t.Fatalf("granted %q decision = %s, want allow", grantor, decision)
+				}
+
+				for _, key := range lensKeys {
+					decision, err = authorizer.Authorize(context.Background(), principal, key, Resource{})
+					if err != nil {
+						t.Fatalf("Authorize(%q): %v", key, err)
+					}
+					if decision.Allow || decision.Reason != ReasonMissingGrant {
+						t.Fatalf("%q implied by %q decision = %s, want missing_grant", key, grantor, decision)
+					}
+				}
+			})
+		}
+	})
+
 	t.Run("a group grant works and a bot harness narrows it", func(t *testing.T) {
 		grants := &fakeGrantSource{group: map[uuid.UUID][]Grant{
 			accountBob: {grantOf(KeySourceManage, ScopeTenant)},
