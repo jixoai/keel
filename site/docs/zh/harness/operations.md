@@ -100,7 +100,7 @@ keel tui --print
 
 TUI 是同一个客户端（同一份 TSX、同一个 Harness API）在终端宿主中的渲染；它不是第二套实现
 （`docs/WEBUI.md`）。本次构建**没有可分发的 TUI 产物**：`nsh package` 没有 `tui` target
-（`web/README.md:243`），因此 TUI 只能走开发宿主（`nsh run --target tui`）或嵌入
+（`web/README.md:257`），因此 TUI 只能走开发宿主（`nsh run --target tui`）或嵌入
 `nsh-platform-tui`。`KEEL_TUI_BIN` 指向用户自备的 TUI 二进制，`KEEL_AGENT_URL` 指向运行中
 的宿主（`cmd/keel/tui.go:22`）。它刻意不渲染插件 UI——插件行改为打开 web URL
 （[插件 UI](/zh/harness/plugins/ui)）。

@@ -180,7 +180,7 @@ id 命中、last write wins，命中即**整行**替换（`impl` + `params`，pa
 **Reload**。`Runtime.Reload` 应用新文档：新 run 用新 generation；在途 run 继续用旧实例；旧代进入
 `RETIRING`（不接新 run），引用归零或 drain 截止后按反序卸载。截止后 `CollectExpired` 强制卸载，并把
 仍持有旧代的 lease 标为 broken——持有者必须让 run 以 `drain-expired` 诊断失败
-（`internal/servicehost/host.go:691`、`docs/LOADOUT.md:109`）。宿主 ticker 周期调用
+（`internal/servicehost/host.go:1171`、`docs/LOADOUT.md:109`）。宿主 ticker 周期调用
 `CollectExpired`，空闲进程也不会永远留着一代旧 effects（`docs/LOADOUT.md:115`）。
 
 **Conformance 门（fail-closed）**。任何提供 `ctx.loop` 的服务都必须给出 PI conformance manifest，

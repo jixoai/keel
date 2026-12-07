@@ -79,7 +79,7 @@ Windows asset verified from a green cross-build alone.
 
 The TUI is not a packaged artifact: `nsh package` has no `tui` target, so `keel tui` runs from a
 development host (`nsh run --target tui`) or an embedded `nsh-platform-tui`
-(`web/README.md:243`).
+(`web/README.md:257`).
 
 ## 4. The pipeline, in order
 
