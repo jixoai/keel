@@ -128,7 +128,7 @@ TUI 是同一个客户端（同一份 TSX、同一个 Harness API）在终端宿
 | 面 | 回答什么 |
 | --- | --- |
 | `keel doctor` | 构建身份、配置配对（secret/tenant/auth mode）、web 产物、TUI 产物；加 `--db` 则测数据库可达与 schema 存在。只读——不迁移、不写入、不启动 worker（`cmd/keel/doctor.go`） |
-| `keel version` | 模块版本、VCS revision（含 dirty）、Go 工具链（`cmd/keel/main.go:81`） |
+| `keel version` | 模块版本、VCS revision（含 dirty）、Go 工具链（`cmd/keel/main.go:164`） |
 | `GET /v1/health` | 进程存活 |
 | `GET /v1/ready` | store 就绪（迁移已应用） |
 | `GET /v1/metrics`（JSON）与 `GET /metrics`（Prometheus） | 流/调度/准入计数、run 指标 |

@@ -64,6 +64,22 @@ every list is sorted, so a clean change produces a small diff.
 - Do not hand-edit the lock. Regenerate it with `pnpm --dir site citations:update`
   after the page anchors are correct.
 
+## Known limits of the lock
+
+The lock proves that the target line's **text is unchanged**, not that the line is
+semantically related to the claim. Be explicit about these gaps when reviewing:
+
+- A line that moves together with its page anchor (same text at a new line) cannot
+  be detected by the hash alone; the source move only fails if the page still cites
+  the old number.
+- Duplicate or identical lines can be swapped without a hash change.
+- `--update` cannot judge semantics. It only refuses missing, out-of-range and blank
+  anchors; a non-blank but wrong line will be locked if a human asks it to.
+- A review audit identified 23 anchors in the current lock that point at
+  punctuation- or comment-level targets. They are intentionally left in place (not
+  failed) as a known boundary for a future semantic pass; treat them as review
+  candidates, not as passing proof of meaning.
+
 ## Commands
 
 ```bash

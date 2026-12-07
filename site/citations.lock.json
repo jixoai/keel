@@ -17,7 +17,6 @@
     "cmd/keel/main.go": {
       "29": "5af5075fa08856f2679ba53d47ca99fd68e44026806c35f3e81f1265857711bd",
       "31": "c43182075b33d287f66f2f516919f0fa91122ed250e61c234b602f5eb6f4e3f7",
-      "81": "ec98ca293aa60ad5fe464df4d8550cf35fac3cbe1aa7e85824e32382004825ae",
       "164": "a6851fecbaade009cecec21bd9e18edf8249578e2960a63b4085b08e8192b18c",
       "175": "5a2caeae82b9d6ec4d5569c6ea6f2adaaaa57b44b5a6188030daa3a813d8bed3",
       "262": "708fcbe9a25a9314a9205c241f0a5be4b7da8340a30b84cbc48fc8838413341e"
@@ -61,7 +60,7 @@
     "docs/ARCHITECTURE.md": {
       "6": "e8ce4a0c9d5335f8c7684718269213e6c12ede412fea628d56b02b2197e5ac37",
       "55": "ee54c10b9db909bedaeae461be1275b323287db1522108eadfe60b29909f1983",
-      "142": "b63c6d15481637a570aadf2f1c3d3c5941d54d6ad1d64d487029bae140a416b2",
+      "144": "dfb1a3b02c935f62dfe4b82b27a0ba4ce2223b491397bdc2c001de88948188e6",
       "228": "52cf872b6ef27fbea1b51b3591d6cc1b23232e6897c677dd409b33eec822f8aa"
     },
     "docs/ASSEMBLY.md": {
@@ -138,7 +137,7 @@
       "150": "c969c6e8a6725bb18e38542f6621fabaeb89170d984a5336692c2cb56ab9f915"
     },
     "docs/HARNESS.md": {
-      "66": "07abc2636094fdb0c283e7acc536089dee857594c5959fe6df9ae1d6f3787bde"
+      "63": "ed01b4e6d84689de84169a4aabb783d69dffd352913aa2caaf50d4110e7c165d"
     },
     "docs/HOST.md": {
       "61": "87548b03c2b04cc0dba68d0e91ed0d63ed0d4f868a4e51f6e42648d1ebc19db6",
@@ -1221,7 +1220,7 @@
     ],
     "docs/core/tenancy.md": [
       "cmd/keel/serve.go:798",
-      "docs/HARNESS.md:66",
+      "docs/HARNESS.md:63",
       "docs/HOST.md:172",
       "docs/HOST.md:177",
       "docs/HOST.md:178",
@@ -1427,7 +1426,7 @@
       "internal/loadout/loadout.go:63"
     ],
     "docs/harness/operations.md": [
-      "cmd/keel/main.go:81",
+      "cmd/keel/main.go:164",
       "cmd/keel/serve.go:66",
       "cmd/keel/static.go:13",
       "cmd/keel/static.go:16",
@@ -1995,7 +1994,7 @@
     "docs/zh/core/storage.md": [
       "cmd/e2e/main.go:86",
       "cmd/runtime/main.go:43",
-      "docs/ARCHITECTURE.md:142",
+      "docs/ARCHITECTURE.md:144",
       "docs/ARCHITECTURE.md:228",
       "docs/BACKPRESSURE.md:57",
       "docs/BACKPRESSURE.md:76",
@@ -2038,7 +2037,7 @@
     ],
     "docs/zh/core/tenancy.md": [
       "cmd/keel/serve.go:798",
-      "docs/HARNESS.md:66",
+      "docs/HARNESS.md:63",
       "docs/HOST.md:172",
       "docs/HOST.md:177",
       "docs/HOST.md:178",
@@ -2243,7 +2242,7 @@
       "internal/loadout/loadout.go:63"
     ],
     "docs/zh/harness/operations.md": [
-      "cmd/keel/main.go:81",
+      "cmd/keel/main.go:164",
       "cmd/keel/serve.go:66",
       "cmd/keel/static.go:13",
       "cmd/keel/static.go:16",

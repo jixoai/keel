@@ -95,7 +95,7 @@ the access matrix, so an ordinary tenant credential cannot provision
 
 `keel serve` is **one tenant's** product process (`[server].tenant` in the project config): its extension read surface
 (plugins, triggers) reports that process's global assembly state, and multi-tenant reuse of that
-surface needs a separate change (`docs/HARNESS.md:66`). Process-level resources cannot pretend to
+surface needs a separate change (`docs/HARNESS.md:63`). Process-level resources cannot pretend to
 be tenant-scoped inside one process — the MCP catalogue is the cited example — so a multi-tenant
 deployment runs **one process per tenant** (`docs/HOST.md:262`).
 

@@ -75,6 +75,15 @@ function compareCitations(a, b) {
   return a.line - b.line
 }
 
+function compareCitationKeys(a, b) {
+  const ai = a.lastIndexOf(':')
+  const bi = b.lastIndexOf(':')
+  const ap = a.slice(0, ai)
+  const bp = b.slice(0, bi)
+  if (ap !== bp) return ap < bp ? -1 : 1
+  return Number(a.slice(ai + 1)) - Number(b.slice(bi + 1))
+}
+
 function groupByDoc(citations) {
   const grouped = new Map()
   for (const citation of citations) {
@@ -174,53 +183,111 @@ export function validateCitations({ siteRoot = defaultSiteRoot, lockPath = join(
     problems.push(`citation lock version ${JSON.stringify(lock.version)} is not ${LOCK_VERSION}`)
   }
 
-  const actualByDoc = groupByDoc(citations)
-  const expectedDocs = new Set(Object.keys(lock.documents ?? {}))
-  const actualDocs = new Set(actualByDoc.keys())
-  for (const doc of [...actualDocs].sort()) {
-    const expected = lock.documents?.[doc]
-    if (!Array.isArray(expected)) {
-      problems.push(`${doc}: ${actualByDoc.get(doc).length} citation(s) are not in the lock; run --update after verifying them`)
-      continue
-    }
-    const actualKeys = actualByDoc.get(doc).map(keyOf)
-    const expectedKeys = [...expected].sort((a, b) => {
-      const [ap, al] = a.split(':')
-      const [bp, bl] = b.split(':')
-      if (ap !== bp) return ap < bp ? -1 : 1
-      return Number(al) - Number(bl)
-    })
-    const missing = expectedKeys.filter((key) => !actualKeys.includes(key))
-    const added = actualKeys.filter((key) => !expectedKeys.includes(key))
-    if (missing.length || added.length || expectedKeys.length !== actualKeys.length) {
-      const detail = [
-        added.length ? `added: ${added.join(', ')}` : '',
-        missing.length ? `removed: ${missing.join(', ')}` : '',
-        !added.length && !missing.length ? `count ${actualKeys.length} != ${expectedKeys.length}` : ''
-      ].filter(Boolean).join('; ')
-      problems.push(`${doc}: citation set differs from the lock (${detail}); run --update after verifying the anchors`)
+  const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
+  const targets = isPlainObject(lock.targets) ? lock.targets : null
+  const documents = isPlainObject(lock.documents) ? lock.documents : null
+  if (!targets) problems.push('citation lock has no targets map')
+  if (!documents) problems.push('citation lock has no documents map')
+
+  // Integrity: every citation key in documents must resolve to a 64-hex target,
+  // and every target must be referenced by at least one document. This catches
+  // a lock that was hand-trimmed until the page comparison trivially passes.
+  const SHA256 = /^[0-9a-f]{64}$/
+  const referenced = new Set()
+  if (documents) {
+    for (const [doc, keys] of Object.entries(documents)) {
+      if (!Array.isArray(keys)) {
+        problems.push(`${doc}: lock document entry is not an array`)
+        continue
+      }
+      for (const key of keys) {
+        const match = typeof key === 'string' ? /^(.+):(\d+)$/.exec(key) : null
+        const line = match ? String(Number(match[2])) : ''
+        if (!match || match[2] !== line || Number(line) < 1) {
+          problems.push(`citation lock documents entry ${JSON.stringify(key)} is not a path:line key`)
+          continue
+        }
+        const path = match[1]
+        referenced.add(`${path}:${line}`)
+        if (targets && (typeof targets[path] !== 'object' || typeof targets[path]?.[line] !== 'string')) {
+          problems.push(`${doc}: citation '${key}' has no target entry (targets has no such entry)`)
+        }
+      }
     }
   }
-  for (const doc of [...expectedDocs].sort()) {
-    if (!actualDocs.has(doc)) {
-      problems.push(`${doc}: locked citations no longer appear in the page (run --update after verifying the removal)`)
+  if (targets) {
+    for (const [path, lines] of Object.entries(targets)) {
+      if (!isPlainObject(lines)) {
+        problems.push(`lock target '${path}' is not a line map`)
+        continue
+      }
+      for (const [lineRaw, hash] of Object.entries(lines)) {
+        if (!/^\d+$/.test(lineRaw) || Number(lineRaw) < 1) {
+          problems.push(`lock target '${path}:${lineRaw}' is not a positive line number`)
+          continue
+        }
+        if (typeof hash !== 'string' || !SHA256.test(hash)) {
+          problems.push(`lock target '${path}:${lineRaw}' hash is not 64 lowercase hex`)
+        }
+        if (documents && !referenced.has(`${path}:${lineRaw}`)) {
+          problems.push(`lock target '${path}:${lineRaw}' is not referenced by any document`)
+        }
+      }
     }
   }
 
-  for (const [path, lines] of Object.entries(lock.targets ?? {})) {
-    for (const [lineRaw, expectedHash] of Object.entries(lines)) {
-      const citation = { path, line: Number(lineRaw) }
-      const target = readTarget(repoRoot, citation)
-      if (target.problem) {
-        problems.push(`${target.problem}`)
+  const actualByDoc = groupByDoc(citations)
+  const expectedDocs = new Set(Object.keys(documents ?? {}))
+  const actualDocs = new Set(actualByDoc.keys())
+  if (documents) {
+    for (const doc of [...actualDocs].sort()) {
+      const expected = documents[doc]
+      if (!Array.isArray(expected)) {
+        problems.push(`${doc}: ${actualByDoc.get(doc).length} citation(s) are not in the lock; run --update after verifying them`)
         continue
       }
-      if (target.sha256 !== expectedHash) {
-        const lineText = readFileSync(join(repoRoot, path), 'utf8').split('\n')[citation.line - 1].trim()
-        problems.push(
-          `${path}:${lineRaw} — target line changed since the lock ` +
-            `(${JSON.stringify(lineText.slice(0, 100))}); move the source fact or refresh the citation`
-        )
+      // A citation list is a multiset: sort both sides and compare element by
+      // element. `includes` plus a length check would accept [A,A,B] vs [A,B,B].
+      const actualKeys = actualByDoc.get(doc).map(keyOf).sort(compareCitationKeys)
+      const expectedKeys = [...expected].sort(compareCitationKeys)
+      const same =
+        actualKeys.length === expectedKeys.length && actualKeys.every((key, index) => key === expectedKeys[index])
+      if (!same) {
+        const counts = new Map()
+        for (const key of expectedKeys) counts.set(key, (counts.get(key) ?? 0) + 1)
+        for (const key of actualKeys) counts.set(key, (counts.get(key) ?? 0) - 1)
+        const added = [...counts].filter(([, n]) => n < 0).map(([key, n]) => `${key} x${-n}`)
+        const removed = [...counts].filter(([, n]) => n > 0).map(([key, n]) => `${key} x${n}`)
+        const detail = [
+          added.length ? `added: ${added.join(', ')}` : '',
+          removed.length ? `removed: ${removed.join(', ')}` : ''
+        ].filter(Boolean).join('; ')
+        problems.push(`${doc}: citation set differs from the lock (${detail}); run --update after verifying the anchors`)
+      }
+    }
+    for (const doc of [...expectedDocs].sort()) {
+      if (!actualDocs.has(doc)) {
+        problems.push(`${doc}: locked citations no longer appear in the page (run --update after verifying the removal)`)
+      }
+    }
+  }
+
+  if (targets) {
+    for (const [path, lines] of Object.entries(targets)) {
+      for (const [lineRaw, expectedHash] of Object.entries(lines)) {
+        const citation = { path, line: Number(lineRaw) }
+        const target = readTarget(repoRoot, citation)
+        if (target.problem) {
+          problems.push(`${target.problem}`)
+          continue
+        }
+        if (target.sha256 !== expectedHash) {
+          const lineText = readFileSync(join(repoRoot, path), 'utf8').split('\n')[citation.line - 1].trim()
+          problems.push(
+            `${path}:${lineRaw} — target line changed since the lock ` +
+              `(${JSON.stringify(lineText.slice(0, 100))}); move the source fact or refresh the citation`
+          )
+        }
       }
     }
   }

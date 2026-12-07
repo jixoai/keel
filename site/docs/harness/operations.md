@@ -149,7 +149,7 @@ assembled surface.
 | Surface | What it answers |
 | --- | --- |
 | `keel doctor` | build identity, config pairing (secret/tenant/auth mode), storage mount/engine/schema, web artifact, TUI artifact; with `--db`: core reachability and schema presence. Read-only — never migrates, never writes, never starts the worker (`cmd/keel/doctor.go`) |
-| `keel version` | module version, VCS revision (+dirty), Go toolchain (`cmd/keel/main.go:81`) |
+| `keel version` | module version, VCS revision (+dirty), Go toolchain (`cmd/keel/main.go:164`) |
 | `GET /v1/health` | process liveness |
 | `GET /v1/ready` | store readiness (migrations applied) |
 | `GET /v1/metrics` (JSON) and `GET /metrics` (Prometheus) | stream/scheduler/admission counters, run metrics |

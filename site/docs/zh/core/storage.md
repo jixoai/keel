@@ -187,7 +187,7 @@ GOMEMLIMIT=1610612736 ./keel-runtime \
 **外部 PostgreSQL mount 的 2GB 档调参**（实测稳定；不适用于默认 SQLite）：
 `shared_buffers=384MB`、`max_connections=60`、
 `work_mem=4MB`、`maintenance_work_mem=64MB`、`wal_buffers=16MB`、`max_wal_size=1GB`，应用侧
-`pgxpool` 24–32 连接（`docs/ARCHITECTURE.md:142`）。连接池设置是设计的一部分：`MaxConns=24`
+`pgxpool` 24–32 连接（`docs/ARCHITECTURE.md:144`）。连接池设置是设计的一部分：`MaxConns=24`
 （朴素的 `max(4,GOMAXPROCS)` 太小，而 c32 实测反而掉 30%）、`MinConns=8`、
 `MaxConnLifetime=30m`、`MaxConnIdleTime=5m`、`HealthCheckPeriod=30s`，并在连接上设
 `statement_timeout=5s` 与 `idle_in_transaction_session_timeout=3s`（`docs/BACKPRESSURE.md:154`）。
