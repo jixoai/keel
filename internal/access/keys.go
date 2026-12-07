@@ -136,6 +136,14 @@ const (
 	KeyBoardRead   = "board.read"
 	KeyBoardWrite  = "board.write"
 	KeyBoardManage = "board.manage"
+
+	// Reports (change keel-report-signoff-publish-permissions). Internal
+	// sign-off and external publication are deliberately two keys: granting the
+	// internal act must never hand over the outward one. Neither has a Keel
+	// resource relation (the report belongs to the consuming product, Lens), so
+	// both are tenant-level actions.
+	KeyReportSignoff = "report.signoff"
+	KeyReportPublish = "report.publish"
 )
 
 // Risk classifies how dangerous a key is. The UI uses it to add friction to a
@@ -340,6 +348,14 @@ var keyCatalog = []KeySpec{
 	key(KeyBoardRead, "Read boards", RiskNormal, RelationForAction(ActionRead), resourceScopes...),
 	key(KeyBoardWrite, "Write boards", RiskNormal, RelationForAction(ActionWrite), resourceScopes...),
 	key(KeyBoardManage, "Manage board settings and sync", RiskHigh, RelationNone, tenantScopes...),
+
+	// Reports. These are product actions on a report owned by the consuming
+	// product (Lens); Keel stores no report and has no relation tuples for it.
+	// Sign-off is the internal approval (`awaiting_signoff → signed`); publish
+	// is the outward act (`signed → published`) and is the higher-risk half,
+	// because it exposes the result outside the organization.
+	key(KeyReportSignoff, "Sign off reports", RiskHigh, RelationNone, tenantScopes...),
+	key(KeyReportPublish, "Publish reports", RiskCritical, RelationNone, tenantScopes...),
 }
 
 // registry is the key lookup index. It is built once from keyCatalog.
