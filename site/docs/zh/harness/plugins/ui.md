@@ -109,7 +109,7 @@ TUI 是一等客户端，且有一个刻意限制：
 
 这与 TUI 对待 web 的既有方式一致：同一份数据，不同渲染面（`docs/WEBUI.md`）。注意打包限制：
 `nsh package` 没有 `tui` target，因此 TUI 只能走开发宿主（`nsh run --target tui`）或嵌入
-`nsh-platform-tui`，`KEEL_TUI_BIN` 指向用户自备的二进制（`web/README.md:167`）。
+`nsh-platform-tui`，`KEEL_TUI_BIN` 指向用户自备的二进制（`web/README.md:243`）。
 
 ## 5. 插件 UI 作者不该做的事
 

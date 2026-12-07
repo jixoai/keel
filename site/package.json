@@ -8,7 +8,9 @@
     "build": "node scripts/build.mjs",
     "preview": "vitepress preview --port 13751",
     "parity": "node scripts/parity.mjs",
-    "citations": "node scripts/check-citations.mjs"
+    "citations": "node scripts/check-citations.mjs",
+    "citations:update": "node scripts/check-citations.mjs --update",
+    "test": "node --test scripts/check-citations.test.mjs"
   },
   "devDependencies": {
     "vitepress": "^1.6.4"

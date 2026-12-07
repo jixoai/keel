@@ -43,7 +43,7 @@ run 与事件预算在租户配置文档里；流、带宽与存储预算在 `te
 | `tenants` 配额列 | `quota_streams`、`quota_bytes_per_sec`、`quota_storage_bytes` | 进程边缘，在任何账本行存在之前 | `429` / `413`（`internal/quota/edge.go:9`） |
 
 run 并发由放置闸门做持久准入，内核只保留 event-rate 桶；这个分工是刻意的，一个 run 不会被计两次
-（`cmd/keel/serve.go:744`、`internal/quota/limits.go:227`）。存储的租户文档覆盖部署默认值，并以 2 秒
+（`cmd/keel/serve.go:798`、`internal/quota/limits.go:227`）。存储的租户文档覆盖部署默认值，并以 2 秒
 缓存重读（`internal/quota/limits.go:58`、`internal/quota/limits.go:244`）；读取或解析失败时拒绝准入而
 不是猜一个配额（`internal/quota/limits.go:20`）。存储配额是对 blobs 表的实时测量，所以删掉 blob 就真的
 释放配额（`internal/quota/edge.go:24`）。放置的细节见[放置与组](/zh/core/placement)。
@@ -77,12 +77,12 @@ curl -s http://127.0.0.1:13750/v1/quota \
 ```
 
 `/v1/quota` 需要带 app-read 权限的 key；运维路由在访问矩阵里标记为 `ModeOperator`，普通租户凭据无法做
-provisioning（`internal/accessgate/matrix.go:154`、`internal/accessgate/matrix.go:383`）。
+provisioning（`internal/accessgate/matrix.go:162`、`internal/accessgate/matrix.go:461`）。
 
 ## 5. 单租户 `keel serve` 与多租户 `cmd/runtime`
 
 `keel serve` 是**单个租户**的产品进程（项目配置的 `[server].tenant`）：它的扩展读接口（plugins/triggers）返回
-该进程的全局装配状态，要做多租户复用需要另立 change（`docs/HARNESS.md:63`）。进程级资源无法在一个
+该进程的全局装配状态，要做多租户复用需要另立 change（`docs/HARNESS.md:66`）。进程级资源无法在一个
 进程里假装按租户隔离——MCP 目录就是文档举的例子——因此多租户部署是**每租户一个进程**
 （`docs/HOST.md:262`）。
 

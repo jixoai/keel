@@ -1,0 +1,83 @@
+# Site contributor guide
+
+## Citation gate
+
+Every technical claim in `site/docs/**/*.md` that names a code location carries a
+`path:line` anchor (for example `internal/harnessapi/api.go:483`). The site build
+checks two layers:
+
+1. the target file exists, the line is in range, and the line is not blank;
+2. `site/citations.lock.json` pins the SHA-256 of that line's trimmed text and the
+   multiset of citations per page.
+
+The second layer exists because a source refactor usually moves a cited line to a
+different number that is still non-blank. A number-only check cannot see that;
+the lock can. If a source line moves or its text changes, the build fails until
+the page anchor and the lock are refreshed together.
+
+## When you change source code
+
+If your change moves or edits a line that a page cites:
+
+1. Read the claim in **both** the English page and its `zh/` counterpart. They are
+   a pair; update both or neither.
+2. Find the line in the current source that actually supports the claim. Prefer
+   the symbol, route, field or constant the sentence names; do not pick a nearby
+   non-blank line just because it is close to the old number. `rg` for the
+   identifier, and use `git log -S` / `git blame` when the old text moved.
+3. Update the `path:line` anchors in both pages.
+4. Refresh the lock only after step 2 is done:
+   `pnpm --dir site citations:update`
+5. Review the lock diff (below), then run `pnpm --dir site build`.
+
+If the supporting fact moved to another file, the page anchor must change to the
+new file; the lock will follow automatically in step 4.
+
+## When the gate fails
+
+The failing line says what happened:
+
+- `target line changed since the lock` — the cited source line was edited or
+  moved. Decide whether the page should point at the new location or whether the
+  new line is no longer the supporting fact. Fix the page first; do not run
+  `--update` to silence this.
+- `citation set differs from the lock` — a page added, removed or repointed a
+  citation. The message lists the added and removed anchors.
+- `cites a blank line` / `file has only N lines` / `file does not exist` — the
+  anchor drifted or the target was deleted. Find the current location of the fact.
+- `citation lock is missing` — run the refresh command after verifying the anchors.
+
+`--update` refuses to write a lock when any anchor is missing, out of range or
+blank, so it cannot enshrine an obviously broken anchor. It cannot tell whether a
+non-blank line is semantically right; that judgment is the reviewer's.
+
+## Reviewing the lock diff
+
+`site/citations.lock.json` is deterministic: no timestamps, no absolute paths, and
+every list is sorted, so a clean change produces a small diff.
+
+- `targets` maps each source file to `line → sha256`. A hash-only change means the
+  cited line's text changed; a line-number change means the source moved. Check
+  that the new line still supports the claim.
+- `documents` maps each page to its sorted citation multiset. A change here must be
+  mirrored by a page edit in the same PR.
+- Do not hand-edit the lock. Regenerate it with `pnpm --dir site citations:update`
+  after the page anchors are correct.
+
+## Commands
+
+```bash
+pnpm --dir site build               # full build: vitepress + parity + links + citations + EN CJK
+pnpm --dir site citations           # citation gate only
+pnpm --dir site citations:update    # regenerate site/citations.lock.json
+pnpm --dir site test                # citation gate unit tests
+```
+
+The EN/ZH page sets are checked by the parity gate; the citation gate checks every
+page independently, so a missing refresh in either language fails the build.
+
+## Scope
+
+Citations are extracted only from `site/docs/**/*.md` and only for paths under
+`internal/`, `cmd/`, `docs/`, `scripts/`, `openspec/`, `web/` and `packages/` with
+a known extension. Prose references without a line number are ignored on purpose.

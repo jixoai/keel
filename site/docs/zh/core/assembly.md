@@ -92,7 +92,7 @@ absent = true
 解析 → 写 `.new` → `fsync(file)` → `rename` → `fsync(dir)`（`docs/ASSEMBLY.md:203`）。`Rotate` 与
 `Reload` 目前是库 API——没有生产调用者，也没有 HTTP 入口（`docs/ASSEMBLY.md:228`）。当前生效版本在
 `GET /v1/capabilities` 的 `configFile` 块可见（hash、revision、anchor、capture mode；从不含本机路径）
-（`internal/harnessapi/api.go:525`）。
+（`internal/harnessapi/api.go:671`）。
 
 ## 6. 能力 seam
 

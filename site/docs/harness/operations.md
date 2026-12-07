@@ -117,7 +117,7 @@ keel tui --print
 The TUI is the same client (same TSX, same Harness API) rendered in a terminal
 host; it is not a second implementation (`docs/WEBUI.md`). There is **no
 packaged TUI artifact** in this build: `nsh package` has no `tui` target
-(`web/README.md:167`), so the TUI runs from a development host
+(`web/README.md:243`), so the TUI runs from a development host
 (`nsh run --target tui`) or an embedded `nsh-platform-tui`. `KEEL_TUI_BIN`
 points at a user-supplied TUI binary and `KEEL_AGENT_URL` at the running host
 (`cmd/keel/tui.go:22`). It deliberately does not render plugin UIs — plugin
@@ -149,7 +149,7 @@ assembled surface.
 | Surface | What it answers |
 | --- | --- |
 | `keel doctor` | build identity, config pairing (secret/tenant/auth mode), storage mount/engine/schema, web artifact, TUI artifact; with `--db`: core reachability and schema presence. Read-only — never migrates, never writes, never starts the worker (`cmd/keel/doctor.go`) |
-| `keel version` | module version, VCS revision (+dirty), Go toolchain (`cmd/keel/main.go:80`) |
+| `keel version` | module version, VCS revision (+dirty), Go toolchain (`cmd/keel/main.go:81`) |
 | `GET /v1/health` | process liveness |
 | `GET /v1/ready` | store readiness (migrations applied) |
 | `GET /v1/metrics` (JSON) and `GET /metrics` (Prometheus) | stream/scheduler/admission counters, run metrics |
