@@ -116,7 +116,10 @@ say "kit-gate: root=$ROOT shots=$SHOTS"
 #    kit exports right now (see web/kit/gen-registry.mjs).
 say "-- registry: node web/kit/gen-registry.mjs"
 if node "$KIT/gen-registry.mjs" >"$SHOTS/registry.log" 2>&1; then
-  if ! grep -q "missing=0" "$SHOTS/registry.log"; then
+  # Field-boundary match: `missing=0` must not be satisfied by `sub-missing=0`.
+  # Negative control (must exit 1):
+  #   printf 'manifest=45 missing=1 sub-missing=0\n' | grep -Eq '(^|[[:space:]])missing=0([[:space:]]|$)'
+  if ! grep -Eq '(^|[[:space:]])missing=0([[:space:]]|$)' "$SHOTS/registry.log"; then
     VERDICTS+=("registry=FAIL")
     say "   FAIL — the manifest has entries with no kit export:"
     grep "missing=" "$SHOTS/registry.log" | sed 's/^/   /'
