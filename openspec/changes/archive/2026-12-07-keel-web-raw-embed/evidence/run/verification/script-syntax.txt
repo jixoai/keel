@@ -1,0 +1,2 @@
+$ bash -n scripts/assert-web-payload.sh
+OK

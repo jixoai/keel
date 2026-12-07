@@ -53,9 +53,10 @@ There are no storage build tags: SQLite and the board SQLite adapter are
 compiled into every build unconditionally, so the release build is a plain
 `go build ./cmd/keel`. There is no `keel-full`, `keel-lite` or `keel-pg-*` asset
 and no first-run runtime download. Each archive
-contains only `keel` and `README.md`. The web payload is one `web.tar.gz`
-(about 15.8 MB compressed) extracted at startup under
-`$KEEL_HOME/runtime/<version>/web`.
+contains only `keel` and `README.md`. The embedded web payload is one raw-only
+`web.tar.gz` (about 6.1 MiB compressed); the standalone `keel-web-<ver>.zip`
+still carries raw + `.gz` + `.br`. The embedded archive is extracted at startup
+under `$KEEL_HOME/runtime/<version>/web`.
 
 The single binary is larger than the old thin artifact because it links SQLite;
 the retired `keel-lite` archive (51.4 MB on macOS arm64) is the closest
@@ -85,8 +86,8 @@ development host (`nsh run --target tui`) or an embedded `nsh-platform-tui`
 1. **Version gate** — tag ↔ binary (`go run ./cmd/keel version`).
 2. **Web client** — install the pinned NSH release and package the site (`scripts/package-web.sh`).
    The NSH version is pinned to a release, not the rolling nightly, because a nightly drift already
-   broke this build once. The packaged client is published as `keel-web-<ver>.zip` and repacked as
-   one `web.tar.gz` for embedding.
+   broke this build once. The packaged client is published as `keel-web-<ver>.zip`
+   (raw + `.gz` + `.br`) and repacked raw-only as one `web.tar.gz` for embedding.
 3. **Release binaries** — for each `GOOS/GOARCH`, build the single tag-free `keel` binary
    and publish one archive per platform. There is no
    PostgreSQL runtime job and no variant matrix. All builds use `CGO_ENABLED=0`, `-trimpath`,

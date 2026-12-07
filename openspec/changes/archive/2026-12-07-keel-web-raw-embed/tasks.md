@@ -12,9 +12,9 @@
 - [x] 1.2 Add release assertions: `tar -tzf web.tar.gz` must contain
       `index.html` and must not contain any `.gz`/`.br` entry; each failure
       prints a specific `::error::` and the offending entries.
-      Evidence: `evidence/run/verification/release-assertions.txt` (positive
-      exit 0; full archive exit 1 with sidecar list; missing-index exit 1);
-      `actionlint.txt` and `yaml-parse.txt`.
+      Evidence: `evidence/run/verification/assert-web-payload.txt` (positive
+      exit 0; full archive exit 1 with sidecar list; missing-index exit 1;
+      source-count mismatch exit 1); `actionlint.txt` and `yaml-parse.txt`.
 - [x] 1.3 Verify GNU tar and bsdtar exclusion semantics on a fixture with
       nested sidecars (`app.js.gz`, `sub/deep/x.wasm.br`).
       Evidence: `evidence/run/verification/tar-exclude-bsdtar.txt` and
@@ -67,3 +67,25 @@
       `main` with decision, implementation, tests, sizes and public evidence
       links. Do not merge, tag or release.
       Evidence: PR URL in the final report.
+
+## 5. Review follow-up (P2)
+
+- [x] 5.1 `release` job (`reuse_run_id` path) runs the shared
+      `scripts/assert-web-payload.sh` after staging and before building, so a
+      reused artifact cannot bypass the raw-only contract.
+      Evidence: `release.yml` step `assert embedded web payload is raw-only`;
+      `evidence/run/verification/assert-web-payload.txt`.
+- [x] 5.2 Raw-only is documented as an Owner-accepted trade-off (remote first
+      load grows: wasm 9,704,022 B raw vs 2,733,975 B br; app JS 1,851,391 B
+      raw vs 328,031 B br) instead of "no runtime benefit".
+      Evidence: `release.yml` comment; `docs/RELEASE.md` trade-off paragraph.
+- [x] 5.3 Stale payload sizes updated: `docs/RUNBOOK.md` ~6.1 MiB raw-only;
+      site en/zh ~6.1 MiB raw-only with standalone raw+gz+br; `static.go`
+      9.7 MB wasm / 2.7 MB sidecar; `RELEASE.md` saving 10.17 MiB and
+      `9e4796fb` marked as a preview-artifact head, not a tag.
+      Evidence: doc diffs; site citations/build check.
+- [x] 5.4 Raw completeness: `web-client` passes the packaged source tree to
+      the script, which compares its raw file count (60) with the tar file
+      entries; a dropped raw file fails the release.
+      Evidence: `assert-web-payload.txt` positive run and count-mismatch
+      negative run.

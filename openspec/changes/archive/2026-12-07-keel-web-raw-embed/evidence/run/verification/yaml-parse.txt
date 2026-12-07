@@ -1,2 +1,2 @@
-$ ruby -e YAML.load_file(...)
+$ ruby -e "YAML.load_file(.github/workflows/release.yml)"
 YAML OK

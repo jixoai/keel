@@ -34,24 +34,33 @@ release workflow filters them out of the embedded archive:
   its original MIME type and no `Content-Encoding`. Sidecar-first remains for
   external builds that still contain sidecars.
 
-The `web-client` job lists the archive and fails with an explicit `::error::`
-when a `.gz`/`.br` entry appears or `index.html` is missing, so a packaging
-regression cannot silently ship the oversized three-copy payload.
+Raw-only is an Owner-accepted trade-off, not a claim that the payload is
+smaller on the wire. A remote/tunnel first load grows because the browser no
+longer receives precompressed sidecars: the main wasm is 9,704,022 B raw vs
+2,733,975 B brotli, and the app JS is 1,851,391 B raw vs 328,031 B brotli. In
+exchange every binary and download drops ~10.2 MiB, and the server can add
+compression later. Local loopback serving is unchanged.
 
-Measured at `751176ef` with the `9e4796fb` release web/client payload and the
-release flags below:
+Both `web-client` and `release` run `scripts/assert-web-payload.sh` on the
+archive that will be embedded (the `release` job also covers `reuse_run_id`,
+which skips `web-client`). The script fails with an explicit `::error::` when a
+`.gz`/`.br` entry appears, `index.html` is missing, or the raw file count
+differs from the packaged source tree.
+
+Measured at `751176ef` with the `9e4796fb` preview-artifact web/client payload
+(not a tag) and the release flags below:
 
 | Variant | `web.tar.gz` | `keel.exe` | `keel-0.11.0-windows-amd64.zip` |
 |---|---:|---:|---:|
 | raw + gz + br embedded | 17,089,846 B (16.30 MiB) | 87,729,152 B (83.67 MiB) | 56,742,559 B (54.11 MiB) |
 | raw-only embedded | 6,423,231 B (6.13 MiB) | 77,062,144 B (73.49 MiB) | 46,074,293 B (43.94 MiB) |
-| saving | 10,666,615 B (10.17 MiB) | 10,667,008 B (10.17 MiB) | 10,668,266 B (10.18 MiB) |
+| saving | 10,666,615 B (10.17 MiB) | 10,667,008 B (10.17 MiB) | 10,668,266 B (10.17 MiB) |
 
 The standalone `keel-web-0.11.0.zip` built from the same web tree is
 17,090,916 B and still carries all three encodings. The raw-only payload hash
 is `a47cb6df…baca0`; the original three-copy payload is `b0132dc9…31fb6`. On
-the published head `9e4796fb` the same change measured 83.64→73.46 MiB for
-`keel.exe` and 54.11→43.93 MiB for the zip.
+the preview-artifact head `9e4796fb` (not a tag) the same change measured
+83.64→73.46 MiB for `keel.exe` and 54.11→43.93 MiB for the zip.
 
 Explicitly out of scope for this change: P1 native-client `tar.xz`, P2
 on-demand client download, installers, multi-module packaging, and any web/NSH

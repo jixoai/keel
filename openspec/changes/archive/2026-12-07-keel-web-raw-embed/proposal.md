@@ -22,9 +22,12 @@ archive changes.
    and still writes the payload as `web.tar.gz` (gzip tar, same extraction
    format). The standalone zip is built before the filter and remains
    unchanged.
-2. **Release assertion.** The same job lists the archive and fails with an
-   explicit `::error::` when any `.gz`/`.br` entry is present or `index.html`
-   is missing, so a packaging regression cannot silently ship the 10 MiB.
+2. **Release assertion.** Both the `web-client` job and the `release` job
+   (including `reuse_run_id`, which skips `web-client`) run
+   `scripts/assert-web-payload.sh` on the archive that will be embedded. It
+   fails with an explicit `::error::` on any `.gz`/`.br` entry, a missing
+   `index.html`, or a raw file count that differs from the packaged source
+   tree, so a regression cannot silently ship the 10 MiB or drop a raw file.
 3. **Runtime contract.** `cmd/keel/static.go` already falls back to raw when no
    sidecar exists; its documentation is corrected and a unit test pins
    `Accept-Encoding: br, gzip` on a raw-only tree (200, raw body, original
@@ -50,9 +53,10 @@ None.
 
 ## Impact
 
-- `.github/workflows/release.yml` (`web-client` job)
+- `.github/workflows/release.yml` (`web-client` and `release` jobs)
+- `scripts/assert-web-payload.sh` (new)
 - `cmd/keel/static.go` (comments only), `cmd/keel/static_test.go`
-- `docs/RELEASE.md`
+- `docs/RELEASE.md`, `docs/RUNBOOK.md`, `site/docs/{,zh/}harness/release.md`
 - `openspec/specs/{release-distribution,runtime-packaging}/spec.md`
 - no web/NSH build change, no `client.zip`/native client change, no runtime
   extraction format change, no installer or module change

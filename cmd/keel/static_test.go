@@ -12,7 +12,7 @@ import (
 )
 
 // A build ships `<asset>.br` / `<asset>.gz` beside every asset. Serving the
-// sidecar is what keeps the 7.2 MB wasm from crossing the network uncompressed;
+// sidecar is what keeps the 9.7 MB wasm from crossing the network uncompressed;
 // these tests pin the negotiation and the two exceptions (index.html, Range).
 func newStaticFixture(t *testing.T) *staticHandler {
 	t.Helper()

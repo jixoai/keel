@@ -104,8 +104,8 @@ GOMEMLIMIT=1610612736 /tmp/keel-runtime \
 
 - **首次运行**：`keel start` 在 `$KEEL_HOME/data/keel.db` 建本地 SQLite mount；不下载
   PostgreSQL、不读 `KEEL_DSN`、不需要 `createdb` 或 setup token。
-- **网页负载**：归档内嵌约 15.8 MB 的 `web.tar.gz`，启动时解到
-  `$KEEL_HOME/runtime/<version>/web`；不再内嵌未压缩网页树。
+- **网页负载**：归档内嵌约 6.1 MiB 的 raw-only `web.tar.gz`（独立 `keel-web-<ver>.zip` 仍带
+  raw + `.gz` + `.br`），启动时解到 `$KEEL_HOME/runtime/<version>/web`；不再内嵌未压缩网页树。
 - **镜像**：`KEEL_UPDATE_MIRROR` / `KEEL_DOWNLOAD_MIRROR`（别名 `KEEL_GH_PROXY`）与
   `$KEEL_HOME/update.json`、`--mirror` 共用一套优先级，作用于 `keel update`；只有
   GitHub host 会被改写，校验和与归档都走镜像。明文 HTTP 仅限回环。
