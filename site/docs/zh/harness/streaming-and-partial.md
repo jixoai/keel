@@ -91,7 +91,7 @@ SSE ?partials=1               event: partial, data: {...}，无 id 行
   `assistant.message` 是权威副本，并清除客户端上的 partial
   （`packages/chat-surface/src/engine.ts`）。
 - **显式选择**——只有请求带 `?partials=1` 时才咨询生产者；`GET /v1/capabilities` 报告该部署
-  是否有 partial 源（`internal/harnessapi/api.go:262`）。
+  是否有 partial 源（`internal/harnessapi/api.go:718`）。
 
 进程若需要知道 partial 是否在流动，hub 通过其 `Stats` 暴露计数器（published、dropped、
 subscribers）（`internal/harnessext/turns.go:430`）。

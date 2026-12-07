@@ -71,16 +71,16 @@ curl -sS -G "$API/v1/sessions/<id>/export" -H "Authorization: Bearer $KEY" \
 
 导出是**有界的文本记录读取**，不是会话全量转储。只导出 `user.message` 与 `assistant.message`，
 没有文本的事件被丢弃；工具 payload、selection、附件以及账本其余内容都不会出现
-（`internal/harnessapi/session_query_pg.go:293`、`:306`、`:310`）。
+（`internal/harnessapi/session_query_pg.go:311`、`:306`、`:310`）。
 
 助手文本由 content 块派生：所有 `type:"text"` 块以换行连接，旧的顶层 `text` 作为兜底
-（`internal/harnessapi/session_query_pg.go:293`）。只有工具调用块、没有文本的助手消息被排除。
+（`internal/harnessapi/session_query_pg.go:311`）。只有工具调用块、没有文本的助手消息被排除。
 这正是早期版本「导出只有用户消息」的修复点。
 
 | 边界 | 值 | 执行位置 |
 |---|---|---|
 | 每页消息数 | 默认 200，最大 500 | `internal/harnessapi/session_query.go:54` |
-| 每条字符数 | 32,768（被截断时带 `textTruncated`） | `internal/harnessapi/session_query_pg.go:345` |
+| 每条字符数 | 32,768（被截断时带 `textTruncated`） | `internal/harnessapi/session_query_pg.go:363` |
 | 每页字节数 | 512KiB；页在最后一条放得下的消息处停止 | `internal/harnessapi/session_query.go:446` |
 
 每页返回 `nextAfterSeq`、`hasMore`、`truncated`；行数上限或字节上限任一触发，`hasMore` 都为 true。

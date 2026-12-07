@@ -15,10 +15,10 @@ so a published SHA means something.
 
 | Number | Where | Meaning |
 |---|---|---|
-| product version | `cmd/keel/main.go:30` | the release (`0.9.2`); what `keel version` prints |
+| product version | `cmd/keel/main.go:31` | the release (`0.9.2`); what `keel version` prints |
 | HarnessAPI version | `harnessapi.APIVersion` | the `/v1` contract; a client pins the major and asks `/v1/capabilities` |
 
-The comment above the constant states the separation (`cmd/keel/main.go:28`), and `printVersion`
+The comment above the constant states the separation (`cmd/keel/main.go:29`), and `printVersion`
 renders `keel <version>` plus build facts (`cmd/keel/main.go:164`). Bumping the product version is
 a source change: it is committed, reviewed and tagged like any other.
 
@@ -78,7 +78,7 @@ Windows asset verified from a green cross-build alone.
 
 The TUI is not a packaged artifact: `nsh package` has no `tui` target, so `keel tui` runs from a
 development host (`nsh run --target tui`) or an embedded `nsh-platform-tui`
-(`web/README.md:167`).
+(`web/README.md:243`).
 
 ## 4. The pipeline, in order
 
