@@ -128,7 +128,12 @@ test("fixture models: 空 providers + 空 selection 是合法文档", async () =
   expect((await client.models()).models).toEqual([]);
 });
 
-test("fixture models: 已有默认时删除唯一 Provider 必须显式清 selection 且被拒绝", async () => {
+test("fixture models: 已有默认时「空 providers + 已清 selection」候选被拒绝", async () => {
+  // This test pins the two candidate shapes the server/fixture must refuse; it
+  // does not drive the deleteProvider UI. The real「配置 → 删除该 Provider →
+  // 确认删除」flow (which clears the selection explicitly) is pinned by the TUI
+  // case in settings-models.test.tsx — that one fails if the else-clear is
+  // removed.
   const client = new FixtureClient();
   const document = (await client.modelsSettings()).document as Record<string, unknown>;
   await client.saveModelsSettings({
