@@ -1,0 +1,130 @@
+{
+  "change": "keel-credential-prefix-align",
+  "issue": 77,
+  "phase": "before",
+  "generatedAt": "2026-12-08T15:34:11.827Z",
+  "distIndex": "2026-12-08T13:55:05.633Z",
+  "contract": {
+    "maxCenterDelta": 0,
+    "maxHeightDelta": 1
+  },
+  "viewports": [
+    {
+      "viewport": "1280x900",
+      "geometry": {
+        "shell": {
+          "top": 626,
+          "height": 34,
+          "left": 437,
+          "width": 406,
+          "centerY": 643,
+          "bottom": 660
+        },
+        "prefix": {
+          "top": 627,
+          "height": 32,
+          "left": 446,
+          "width": 69,
+          "centerY": 643,
+          "bottom": 659
+        },
+        "prefixRow": {
+          "top": 627,
+          "height": 14,
+          "left": 446,
+          "width": 69,
+          "centerY": 634,
+          "bottom": 641
+        },
+        "prefixText": {
+          "top": 627.5,
+          "height": 14,
+          "left": 450,
+          "width": 40.47,
+          "centerY": 634.5,
+          "bottom": 641.5
+        },
+        "input": {
+          "top": 627,
+          "height": 32,
+          "left": 521,
+          "width": 174,
+          "centerY": 643,
+          "bottom": 659
+        },
+        "shellStyle": {
+          "display": "block",
+          "height": "34px"
+        }
+      },
+      "verdict": {
+        "prefixRowCenterY": 634,
+        "inputCenterY": 643,
+        "centerDelta": 9,
+        "prefixRowHeight": 14,
+        "inputHeight": 32,
+        "heightDelta": 18,
+        "ok": false
+      }
+    },
+    {
+      "viewport": "390x844",
+      "geometry": {
+        "shell": {
+          "top": 661,
+          "height": 44,
+          "left": 29,
+          "width": 332,
+          "centerY": 683,
+          "bottom": 705
+        },
+        "prefix": {
+          "top": 662,
+          "height": 42,
+          "left": 38,
+          "width": 69,
+          "centerY": 683,
+          "bottom": 704
+        },
+        "prefixRow": {
+          "top": 662,
+          "height": 14,
+          "left": 38,
+          "width": 69,
+          "centerY": 669,
+          "bottom": 676
+        },
+        "prefixText": {
+          "top": 662.5,
+          "height": 14,
+          "left": 42,
+          "width": 40.47,
+          "centerY": 669.5,
+          "bottom": 676.5
+        },
+        "input": {
+          "top": 662,
+          "height": 42,
+          "left": 113,
+          "width": 174,
+          "centerY": 683,
+          "bottom": 704
+        },
+        "shellStyle": {
+          "display": "block",
+          "height": "44px"
+        }
+      },
+      "verdict": {
+        "prefixRowCenterY": 669,
+        "inputCenterY": 683,
+        "centerDelta": 14,
+        "prefixRowHeight": 14,
+        "inputHeight": 42,
+        "heightDelta": 28,
+        "ok": false
+      }
+    }
+  ],
+  "pass": false
+}

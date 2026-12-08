@@ -2,7 +2,9 @@
 
 > 本文件是 keel 字段控件的高度、外壳与对齐唯一标准。改 `web/src/ui/kit/components/**`
 > 或写表单前先读；`scripts/ui-alignment.mjs` 把偏离做成门禁（CI 与 `scripts/kit-gate.sh`）。
-> 变更来源：`openspec/changes/archive/2026-12-07-keel-ui-alignment`。
+> 变更来源：`openspec/changes/archive/2026-12-07-keel-ui-alignment`（高度阶梯与单一外壳）、
+> `openspec/changes/archive/2026-12-08-keel-credential-prefix-align`（ghost 槽位撑满
+> 与三条组合 lint；issue #77）。
 
 ## 1. 单位高度阶梯
 
@@ -48,6 +50,12 @@
 - `prefix` / `suffix` / 原生 chevron 都在同一个外壳内；prefix 里的 `Select` 必须
   `variant="ghost"`（无填充、无边框、无 radius、无自己的 focus ring），由外壳的
   `focusWithinStyle` 承担唯一焦点环。
+- **ghost trigger 必须显式撑满外壳**：`nsh/base` 把 Select 的 trigger 放在自己的
+  band 里、对其绝对定位，因此 `alignSelf: "stretch"` **不生效**——只写它，trigger
+  会按文字行（14px）落在 band 顶部，与 32px 的输入形成两套基线（issue #77）。
+  kit 的 ghost 分支因此写 `height: "100%"`，并用
+  `minHeight: controlFieldHeight(size, height) - 2` 保证单独使用时仍有 field 级
+  按压目标。新增复合槽位时照抄这两条，不要用页面 padding 补。
 - 不要给 Combobox 内部再套一个完整 `Select`/`Input`；需要复合输入时复用
   `InputGroup` 的词汇。
 
@@ -70,6 +78,17 @@
   chevron 浮在内框外。
 - 修复方式是统一 `field` 高度、单一外壳、`alignItems: "center"` 与一条垂直中心轴；
   不是继续加偏移。
+- 判定用**像素盒子**：prefix 的按压行（`role="combobox"` 那一行，不是它的外层盒）
+  与输入的 centerY 差必须是 0、高度差 ≤1px。凭据行的浏览器证据由
+  `scripts/credential-align-evidence.mjs` 生成（截图 + `geometry.json`）：
+
+  ```bash
+  cd web && nsh package --target web -o /tmp/keel-credential-after
+  node scripts/credential-align-evidence.mjs after
+  E2E_DIST=/path/to/baseline/Keel node scripts/credential-align-evidence.mjs before
+  ```
+
+  它自己起 loopback 服务（13661–13679 的空闲端口，退出即关），不要另起常驻服务。
 
 ## 4. 触屏例外
 
@@ -110,7 +129,12 @@ node scripts/ui-alignment.mjs --web web
 | `field-manual-offset` | `<Field>` 内用数字 `marginTop`/`paddingTop`/`top` 做垂直对齐（absolute/fixed/sticky 的 `top` 除外） |
 | `no-nested-field-chrome` | InputGroup/Combobox 内再出现完整 Input/Select/Combobox/InputGroup（`Select variant="ghost"` 例外） |
 | `input-group-composition` | InputGroup 直接子节点超出 group 词汇 |
+| `combobox-prefix-ghost` | Combobox 的 `prefix` 槽里是 `Select` 但不是 `variant="ghost"`，或该 Select 自带数字 `height`/`minHeight` |
+| `field-segmented-size` | `<Field>` 内的 `<Segmented>` 用了 `sm/default/lg`（表单里的托盘必须 `size="field"`） |
+| `field-shell-consistency` | 同一个 `<Field>` 内多个外壳控件的触屏契约不一致：有人走 `fieldHeight()`/`fieldHeightProp()`/`touchStyle()`、有人不走 |
 
+- `field-shell-consistency` 只报**跳过 helper** 的那些控件（它们是 44px 行里塌回 34px
+  的一侧）；两个以上外壳控件才判，ghost 槽不算独立外壳。
 - 扫描面：`web/src/screens/**`、`web/App.tsx`、`web/src/ui/kit/components/**`。
   kit 只跑 `no-raw-field-height` 与 `no-nested-field-chrome`；`styles.tsx` 是唯一令牌源，
   不扫；测试（`*.test.*`/`*.spec.*`）、harness（`*.harness.tsx`、`harness.tsx`、
@@ -136,6 +160,11 @@ node scripts/ui-alignment.mjs --web web
 3. 触屏 44 只经 `fieldHeight()` / `fieldHeightProp()` / `touchStyle()`。
 4. 复合控件只画一个外壳；内部控件透明、无边框、无自己的 focus ring。
 5. 文本、图标、chevron 用 `alignItems: "center"` + 单行 `lineHeight` 对齐中心轴。
-6. 在 `<Field>` 内不写数字 `marginTop`/`paddingTop`/`top`。
-7. 加 TUI 结构断言（单一外壳、中心轴）与浏览器几何断言（同高、同 top/bottom）。
-8. 跑 `node scripts/ui-alignment.mjs --self-test` 与 `--web web`，并跑相关 `nsh test --target tui`。
+6. 平台把子项绝对定位时（`nsh/base` 的 Select trigger），槽位自己写
+   `height: "100%"` + ladder 派生的 `minHeight`；`alignSelf` 不解决这种情况。
+7. 在 `<Field>` 内不写数字 `marginTop`/`paddingTop`/`top`；同一 Field 的外壳控件
+   触屏契约必须一致。
+8. 加 TUI 结构断言（单一外壳、中心轴）与浏览器几何断言：prefix 与输入的
+   centerY 差 0、高度差 ≤1px，1280 与 390 各一次。
+9. 跑 `node scripts/ui-alignment.mjs --self-test` 与 `--web web`，并跑相关
+   `nsh test`（headless / `--target tui`；几何用例再跑 `--target web`）。
