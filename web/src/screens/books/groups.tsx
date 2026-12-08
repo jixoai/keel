@@ -322,11 +322,7 @@ export function GroupsPage() {
   );
 }
 
-const GROUP_TYPE_WIDTH = 90;
-const GROUP_MEMBERS_WIDTH = 90;
-const GROUP_CAPABILITIES_WIDTH = 90;
-const GROUP_MODIFIED_WIDTH = 130;
-const GROUPS_COLUMNS = `minmax(0, 1fr) ${GROUP_TYPE_WIDTH}px ${GROUP_MEMBERS_WIDTH}px ${GROUP_CAPABILITIES_WIDTH}px ${GROUP_MODIFIED_WIDTH}px`;
+const GROUPS_COLUMNS = "minmax(0, 1fr) 90px 90px 90px 130px";
 
 function GroupsTable() {
   return (
@@ -352,7 +348,7 @@ function GroupsTable() {
         {(group) => {
           const row = () => identityAccess.groups().find((entry) => entry.groupId === group().groupId);
           return (
-            <TableBodyRow testID={`group-row-${group().groupId}`}>
+            <TableBodyRow testID={`group-table-row-${group().groupId}`}>
               <Td>
                 <PressRow
                   accessibilityLabel={t("identity.groups.open", { name: groupDisplayName(group().name, group().builtin) })}

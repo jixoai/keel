@@ -419,10 +419,12 @@ export function BotsIndex() {
 
 function BotsTable(props: { rows: BotView[] }) {
   return (
+    // 136px status track: 24px cell padding + 38px「可用」+ 4px gap +
+    // 60px「已共享 1」+ 10px slack (the widest two-badge state).
     <Table
       testID="bots-table"
       bare
-      columns="minmax(0, 1fr) 150px 86px 170px 90px 110px"
+      columns="minmax(0, 1fr) 150px 86px 170px 136px 110px"
       accessibilityLabel={t("identity.bots.listLabel")}
     >
       <TableHeaderRow testID="bots-table-head">

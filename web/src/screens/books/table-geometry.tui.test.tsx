@@ -1,16 +1,20 @@
-// TUI geometry · the identity tables' columns — issue #94, P0-1.
+// TUI geometry · the identity tables' columns — issue #94, P0-1/P0-2.
 //
-// The header and the data used to be two independent flex rows: a header cell
-// without `width` took `flex: 1`, while every body cell did, so each row sized
-// its columns from its own contents. At 1280 the 所属账号 label sat 221px to
-// the right of its value. The kit now lays both rows on one `columns` template
-// (`display: grid` + `gridTemplateColumns`), and this test measures the cells
-// the reader sees: every header cell and its data cell share x and width.
+// This is a product smoke, not the regression guard: the TUI engine lays every
+// flex cell out at an equal track width, so the old flex table and the template
+// table both look aligned here. The mechanism is pinned by
+// `web/src/ui/kit/components/table-layout.test.tsx` (rows receive the template,
+// cells carry no width, a columns+width cell throws, track/cell counts must
+// agree) and by `scripts/table-columns.mjs` (the five screens still declare
+// `columns`, carry no `Th`/`Td` width, and the employee status track is wide
+// enough for two badges). The packaged web evidence script measures the real
+// absolute boxes at 1024/1280/1440.
 //
-// The fixture transport renders the product's own tables (员工 / 团队 / 账号 /
-// 权限组 / 记录). Accounts and groups render their tables below 1440; at 1440
-// the identity chapter swaps them for the 280px index + detail layout, so the
-// table columns do not exist there by design.
+// What this file still catches in the TUI engine: the five product tables
+// render their declared column count, every header cell lines up with its data
+// cell, and the employee status track is at least the two-badge width on every
+// row. Accounts and groups render their tables below 1440; at 1440 the identity
+// chapter swaps them for the index + detail layout by design.
 import { expect, open, test } from "nsh/test";
 import { setLocale } from "nsh/i18n";
 
@@ -80,6 +84,24 @@ for (const width of [1280, 1024, 1440]) {
     assertAligned(app, `${width} bots kind`, "id:bots-table-head >> role:columnheader[模型类型]", `${botRow} >> role:cell[文本]`);
     assertAligned(app, `${width} bots model`, "id:bots-table-head >> role:columnheader[默认模型]", `${botRow} >> role:cell[DeepSeek V4.1 Flash s2api]`);
     assertAligned(app, `${width} bots status`, "id:bots-table-head >> role:columnheader[状态]", `${botRow} >> role:cell[可用 已共享 1]`);
+    // P0-2: the two-badge state needs ≥126px (24 padding + 38 + 4 gap + 60).
+    // TUI cells resolve the same track; every row is measured, not just the
+    // first, because the badge set differs per row.
+    const botRows: Array<[string, string]> = [
+      ["da2c36be-1111-4111-8111-da2c36beda2c", "可用"],
+      ["ee6e29c9-1111-4111-8111-ee6e29c9ee6e", "可用 已共享 1"],
+      ["184367c8-1111-4111-8111-184367c81843", "可用"],
+      ["f4920e3e-1111-4111-8111-f4920e3ef492", "可用"],
+      ["691a7bf8-1111-4111-8111-691a7bf8691a", "可用"],
+      ["e769e876-1111-4111-8111-e769e876e769", "可用"],
+      ["2a1ff9d4-1111-4111-8111-2a1ff9d42a1f", "已归档"],
+    ];
+    for (const [botId, statusText] of botRows) {
+      const status = layout(app, `id:bot-row-${botId} >> role:cell[${statusText}]`);
+      expect(`${width} bot ${botId.slice(0, 8)} status width ${status.width}`).toBe(
+        `${width} bot ${botId.slice(0, 8)} status width ${status.width >= 126 ? status.width : "<126"}`,
+      );
+    }
 
     // 团队 — the row the audit measured (客服团队).
     await app.press("id:books-chapter-teams");
@@ -104,7 +126,7 @@ for (const width of [1280, 1024, 1440]) {
       // 权限组 — the groups table's own template (four fixed tracks).
       await app.press("id:identity-segment-groups");
       await app.waitFor("id:groups-table");
-      const groupRow = "id:group-row-4a856a81-1111-4111-8111-4a856a814a85";
+      const groupRow = "id:group-table-row-4a856a81-1111-4111-8111-4a856a814a85";
       assertAligned(app, `${width} groups name`, "id:groups-table-head >> role:columnheader[权限组]", `${groupRow} >> role:cell[客服 客服组]`);
       assertAligned(app, `${width} groups type`, "id:groups-table-head >> role:columnheader[类型]", `${groupRow} >> role:cell[自定义]`);
       assertAligned(app, `${width} groups members`, "id:groups-table-head >> role:columnheader[成员]", `${groupRow} >> role:cell[8 人]`);

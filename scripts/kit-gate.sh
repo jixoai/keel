@@ -141,6 +141,12 @@ fi
 step ui-alignment-self-test node "$ROOT/scripts/ui-alignment.mjs" --self-test || true
 step ui-alignment-web node "$ROOT/scripts/ui-alignment.mjs" --web "$WEB" || true
 
+# 2b. The table column template: a row back on flex, a cell width beside
+#     `columns`, a missing/short template, or a status track too narrow for its
+#     badges must fail the gate. The real tree must pass both runs.
+step table-columns-self-test node "$ROOT/scripts/table-columns.mjs" --self-test || true
+step table-columns-web node "$ROOT/scripts/table-columns.mjs" --web "$WEB" || true
+
 # 3. Both apps type-check. `nsh check` in web/ also covers web/kit's sources
 #    (its tsconfig includes **/*.tsx); the kit app is checked on its own too,
 #    because it has its own entry, theme resolution and .nsh/types.
