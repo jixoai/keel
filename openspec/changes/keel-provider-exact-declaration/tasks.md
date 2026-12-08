@@ -3,7 +3,8 @@
 ## 1. Implementation
 
 - [x] 1.1 Share one rule-merge pass (`mergeModelRules`) between resolution and
-  `ExactModelDeclaration`; skip glob entries in the declaration view.
+  `ExactModelDeclaration`; never credit a glob entry as a declaration in the
+  declaration view (it still contributes to the merged effective config).
 - [x] 1.2 Let a matching non-glob `siteRules` entry clear `Baseline` in the
   execution view (it names the model at that site), symmetric with
   `modelRules` / `modelApiRules`.
