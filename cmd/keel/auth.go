@@ -1102,7 +1102,9 @@ func notificationTokenRoute(path string) bool {
 // desktopExitRoute reports the tray client's product-exit request. Its
 // authority is the per-launch token the HTTP handler verifies, so the auth
 // edge forwards it without a session (the native client is a child process, not
-// a signed-in account).
+// a signed-in account). The token is that launch's product exit right and
+// nothing else: the handler still requires loopback and a wired desktop, and a
+// missing/wrong token answers 401 without starting teardown.
 func desktopExitRoute(method, path string) bool {
 	return method == http.MethodPost && path == "/v1/runtime/shutdown"
 }

@@ -3,11 +3,14 @@ package main
 import (
 	"log/slog"
 	"os/exec"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/jixoai/keel/internal/jobqueue"
 )
 
 // fakeTree records what the supervisor asked the platform tree to do. It lets
@@ -105,6 +108,8 @@ func runningNative() *desktopNative {
 func TestDesktopExitStopsServeThenLeavesNativeAlone(t *testing.T) {
 	tree := &fakeTree{}
 	exit, log, stopped := newTestExit(t, tree, exitedNative())
+	recorder := &exitRecorder{}
+	exit.opts.Exit = recorder.exit
 
 	exit.Request("native-request")
 	if got := stopped.Load(); got != 1 {
@@ -113,6 +118,11 @@ func TestDesktopExitStopsServeThenLeavesNativeAlone(t *testing.T) {
 	exit.ServeReturned(nil)
 	exit.Wait()
 
+	// The clean path returns from runServe (exit status 0); the supervisor must
+	// not take its forced host-exit branch.
+	if recorder.count() != 0 {
+		t.Fatalf("clean exit requested host exit %d times, want 0", recorder.count())
+	}
 	_, terminates, closes := tree.counts()
 	if terminates != 0 {
 		t.Fatalf("clean exit terminated the tree %d times, want 0", terminates)
@@ -164,8 +174,12 @@ func TestDesktopExitTimeoutForceTerminates(t *testing.T) {
 	if recorder.count() != 1 {
 		t.Fatalf("timeout host exits = %d, want 1", recorder.count())
 	}
+	if code := recorder.codes[0]; code != 1 {
+		t.Fatalf("forced host exit code = %d, want 1", code)
+	}
 	for _, want := range []string{
 		"desktop exit timeout", "force-terminate-process-tree", "terminate-native", "terminate-host",
+		"forced=true",
 	} {
 		if !strings.Contains(log.String(), want) {
 			t.Fatalf("log missing %q; log:\n%s", want, log.String())
@@ -335,5 +349,113 @@ func TestNativeClientCommandCarriesExitToken(t *testing.T) {
 	plain := nativeClientCommand(nativeClientLaunch{Path: "/tmp/Keel"})
 	if strings.Contains(strings.Join(plain.Env, "\n"), desktopExitTokenEnv+"=") {
 		t.Fatalf("tokenless launch exported %s", desktopExitTokenEnv)
+	}
+}
+
+// TestNativeClientCommandStripsInheritedExitToken pins the token's authority:
+// the capability is per launch, so a stale value inherited from the parent
+// environment must never reach the child (only the explicit token does), and a
+// tokenless launch must carry none at all.
+func TestNativeClientCommandStripsInheritedExitToken(t *testing.T) {
+	t.Setenv(desktopExitTokenEnv, "stale-parent-token")
+	t.Setenv("KEEL_SECRET_KEY", "parent-secret")
+
+	cmd := nativeClientCommand(nativeClientLaunch{
+		Path:  "/tmp/Keel",
+		token: "fresh-token",
+	})
+	var tokens, secrets int
+	for _, entry := range cmd.Env {
+		switch {
+		case strings.HasPrefix(entry, desktopExitTokenEnv+"="):
+			tokens++
+			if entry != desktopExitTokenEnv+"=fresh-token" {
+				t.Fatalf("inherited token reached the child: %q", entry)
+			}
+		case strings.HasPrefix(entry, "KEEL_SECRET_KEY="):
+			secrets++
+		}
+	}
+	if tokens != 1 {
+		t.Fatalf("exit token entries = %d, want exactly the fresh one", tokens)
+	}
+	if secrets != 0 {
+		t.Fatalf("KEEL_SECRET_KEY reached the client %d times", secrets)
+	}
+
+	plain := nativeClientCommand(nativeClientLaunch{Path: "/tmp/Keel"})
+	for _, entry := range plain.Env {
+		if strings.HasPrefix(entry, desktopExitTokenEnv+"=") {
+			t.Fatalf("tokenless launch inherited %q", entry)
+		}
+	}
+}
+
+// TestDesktopStopGraceOutlastsServeTeardown pins the relation issue #98 is
+// about: the supervisor's grace must be strictly larger than the serve
+// teardown's own budget, and that budget must cover every phase it bounds
+// (drain + HTTP shutdown + the context-aware closers + the store reserve).
+func TestDesktopStopGraceOutlastsServeTeardown(t *testing.T) {
+	// Concrete arithmetic, not just a relation: 3s drain + 10s HTTP shutdown +
+	// (product 10s + service loadout 10s + bash manager 15s + store reserve
+	// 10s) = 58s; the supervisor's grace is 68s.
+	if serveDrainWindow != 3*time.Second {
+		t.Fatalf("serveDrainWindow = %s, want 3s", serveDrainWindow)
+	}
+	if serveShutdownTimeout != 10*time.Second {
+		t.Fatalf("serveShutdownTimeout = %s, want 10s", serveShutdownTimeout)
+	}
+	if jobqueue.CloseWait != 15*time.Second {
+		t.Fatalf("jobqueue.CloseWait = %s, want 15s", jobqueue.CloseWait)
+	}
+	if serveStoreCloseReserve != 10*time.Second {
+		t.Fatalf("serveStoreCloseReserve = %s, want 10s", serveStoreCloseReserve)
+	}
+	if want := 2*serveShutdownTimeout + jobqueue.CloseWait + serveStoreCloseReserve; serveCloserBudget != want {
+		t.Fatalf("serveCloserBudget = %s, want %s", serveCloserBudget, want)
+	}
+	if want := serveDrainWindow + serveShutdownTimeout + serveCloserBudget; serveTeardownBudget != want {
+		t.Fatalf("serveTeardownBudget = %s, want drain+http+closers = %s", serveTeardownBudget, want)
+	}
+	if want := 58 * time.Second; serveTeardownBudget != want {
+		t.Fatalf("serveTeardownBudget = %s, want the documented 58s", serveTeardownBudget)
+	}
+	if want := 68 * time.Second; desktopStopGrace != want {
+		t.Fatalf("desktopStopGrace = %s, want the documented 68s", desktopStopGrace)
+	}
+	if desktopStopGrace <= serveTeardownBudget {
+		t.Fatalf("desktopStopGrace = %s must outlast serveTeardownBudget = %s", desktopStopGrace, serveTeardownBudget)
+	}
+	// The margin must leave the store reserve intact even if every bounded
+	// closer spends its full cap: the WAL checkpoint still runs before the
+	// supervisor's forced path can fire.
+	if desktopStopGrace < serveTeardownBudget+serveStoreCloseReserve {
+		t.Fatalf("desktopStopGrace = %s leaves less than the %s store reserve after the budget",
+			desktopStopGrace, serveStoreCloseReserve)
+	}
+}
+
+// TestStartDesktopNativeRealUnixChild exercises the real process path the
+// supervisor uses (the other tests use a zero *exec.Cmd): Start, the exit
+// observation goroutine and Wait on a real Unix `sleep` child.
+func TestStartDesktopNativeRealUnixChild(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Unix process-group path")
+	}
+	native, err := startDesktopNative(nativeClientLaunch{
+		Path: "/bin/sleep",
+		Args: []string{"0.15"},
+	})
+	if err != nil {
+		t.Fatalf("start native: %v", err)
+	}
+	t.Cleanup(func() { forceKillChild(native.cmd) }) // no-op once reaped
+	select {
+	case <-native.exited:
+	case <-time.After(5 * time.Second):
+		t.Fatal("native sleep child did not exit")
+	}
+	if native.err != nil {
+		t.Fatalf("native sleep exit = %v, want nil", native.err)
 	}
 }

@@ -10,6 +10,7 @@ import {
   EXIT_TOKEN_ENV,
   EXIT_TOKEN_HEADER,
   desktopExitPlan,
+  quitAfterHostRequest,
   requestDesktopExit,
 } from "./exit";
 
@@ -78,4 +79,28 @@ test("主机已死/不可达：请求在界内失败，不抛给退出流程", a
 test("超时预算存在且短于用户可感知的卡顿", () => {
   expect(EXIT_REQUEST_TIMEOUT_MS).toBeGreaterThan(0);
   expect(EXIT_REQUEST_TIMEOUT_MS).toBeLessThanOrEqual(3000);
+});
+
+test("fetch 永不 settle：超时 abort 后返回 false，退出流程仍然调用 Application.quit", async () => {
+  const plan = native({ KEEL_AGENT_URL: "http://127.0.0.1:13750", [EXIT_TOKEN_ENV]: TOKEN });
+  let aborted = false;
+  // The host accepted the connection but never answered: only the abort timer
+  // can settle the request.
+  const hanging = async (_url: string, init?: RequestInit) =>
+    new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => {
+        aborted = true;
+        reject(new Error("aborted"));
+      });
+    });
+  let quits = 0;
+  const answered = await quitAfterHostRequest(plan, {
+    request: (target) => requestDesktopExit(target, hanging, 25),
+    quit: () => {
+      quits++;
+    },
+  });
+  expect(answered).toBe(false);
+  expect(aborted).toBe(true);
+  expect(quits).toBe(1);
 });

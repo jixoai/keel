@@ -91,9 +91,10 @@ web/
 - 托盘「退出 Keel」= 产品完全退出（`src/desktop/exit.ts`）：客户端先
   `POST /v1/runtime/shutdown`（`X-Keel-Desktop-Token` = 启动器导出的
   `KEEL_DESKTOP_EXIT_TOKEN`，由 `nsh.json` `capabilities.process.env` 授予，1.5s 超时），
-  再 `Application.quit()`。host 顺序停 serve/worker（15s 预算），Windows 用 Job Object
-  连带 WebView2 子进程。页面/TUI/无 token 的开发启动不发请求（纯函数
-  `desktopExitPlan` 有单测）。
+  再 `Application.quit()`。host 顺序停 serve/worker，排水、HTTP shutdown 与 closers
+  共用 58s 总预算（supervisor grace 68s），正常退出必完成 `store.Close`/WAL checkpoint
+  并返回 0；Windows 用 Job Object 连带 WebView2 子进程。页面/TUI/无 token 的开发启动
+  不发请求（纯函数 `desktopExitPlan` 有单测）。
 - 仅桌面 host 生效（`nsh/desktop` 的 `isAvailable`）；web/TUI 是 no-op。
 
 ## 更新（设置 → 关于）

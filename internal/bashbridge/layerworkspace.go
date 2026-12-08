@@ -210,20 +210,20 @@ func (l *LayerWorkspaces) Mount(ctx context.Context) (Mount, error) {
 	return Mount{
 		Point: point,
 		FS:    workspace,
-		Finish: func() error {
+		Finish: func(closeCtx context.Context) error {
 			// A background job always settles at its own close, whatever the
 			// run's policy: the job may outlive the run, so suppressing its
 			// settle would leave its writes without any later trigger (the
 			// layerfs spec treats a job's close as a system fact).
 			if strings.TrimSpace(identity.JobID) != "" {
-				return l.capture(ctx, identity)
+				return l.capture(closeCtx, identity)
 			}
 			switch mode {
 			case capturepolicy.CaptureModeCheckpoint, capturepolicy.CaptureModeManual:
 				l.markPending(identity)
 				return nil
 			default:
-				return l.capture(ctx, identity)
+				return l.capture(closeCtx, identity)
 			}
 		},
 	}, nil
@@ -312,9 +312,11 @@ func (l *LayerWorkspaces) manifestEntries(ctx context.Context, tenantID, session
 }
 
 // capture settles the execution's workspace changes as exactly one fs.capture
-// (or one fs.capture_failed on the failure path, committed by the service). It
-// uses a fresh deadline because the run context may already be canceled
-// (timeout, kill) while the workspace still holds the run's writes.
+// (or one fs.capture_failed on the failure path, committed by the service).
+// The cancellation semantics belong to the caller: a run's tool call closes
+// with a context detached from the run (timeout, kill), while a harness
+// shutdown closes with its teardown deadline so a slow settle cannot outlive
+// the exit budget. Every path still gets one bounded settle.
 //
 // The settlement lane follows the identity: a run's tool call is fenced by the
 // live run lease (owner lane), while a harness background job outlives the run
@@ -372,7 +374,10 @@ func (l *LayerWorkspaces) Checkpoint(ctx context.Context, identity SessionIdenti
 		// per-tool-call settlement that happens to share the model call id.
 		callID = "checkpoint:" + callID
 	}
-	result, err := l.settle(ctx, identity, callID)
+	// A checkpoint is an explicit settle of writes that already happened; a
+	// canceled run context must not discard them. The caller's deadline is
+	// still replaced by the bounded settle timeout.
+	result, err := l.settle(context.WithoutCancel(ctx), identity, callID)
 	if err != nil {
 		// The capture did not settle (and the service committed its
 		// capture_failed fact): restore the marker so a later checkpoint can
@@ -403,7 +408,10 @@ func (l *LayerWorkspaces) settle(ctx context.Context, identity SessionIdentity, 
 		return fileplugin.CaptureResult{}, errors.New("bashbridge: the file service is not wired; the run's workspace changes were not captured")
 	}
 	jobID := strings.TrimSpace(identity.JobID)
-	captureCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), l.captureTimeout)
+	// Honor the caller's cancellation: Session.Close passes a detached context
+	// (a killed run still settles), Session.CloseContext passes the harness
+	// teardown deadline. One settle is still capped by captureTimeout.
+	captureCtx, cancel := context.WithTimeout(ctx, l.captureTimeout)
 	defer cancel()
 	scope := fileplugin.Scope{
 		TenantID:  identity.TenantID,

@@ -33,7 +33,13 @@ type Mount struct {
 	// Finish runs once after the session's last Run, before Cleanup (the
 	// production layerfs workspace uses it to settle the run's changes as one
 	// fs.capture). It is not called when no command ever executed.
-	Finish func() error
+	//
+	// The context is the settlement context chosen by the closer: Session.Close
+	// passes a context detached from the run (a canceled run still settles its
+	// writes), while Session.CloseContext passes the caller's teardown context so
+	// a harness shutdown can bound a slow capture. Implementations that perform
+	// cancellable work MUST honor it.
+	Finish func(context.Context) error
 	// Cleanup releases per-session resources (the default removes its temp dir).
 	Cleanup func() error
 }

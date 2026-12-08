@@ -34,7 +34,7 @@ func TestProductLayerClosesSuperagentProviderOnShutdown(t *testing.T) {
 	if provider.closed.Load() {
 		t.Fatal("provider closed before shutdown")
 	}
-	layer.close()
+	layer.close(context.Background())
 	if !provider.closed.Load() {
 		t.Fatal("productLayer.close did not close the superagent provider")
 	}

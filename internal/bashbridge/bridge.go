@@ -126,6 +126,10 @@ type Session struct {
 	session *gbash.Session
 	mount   Mount
 	workDir string
+	// ctx is the provisioning context. Close uses it (detached from its
+	// cancellation) as the default settlement context, so a killed run still
+	// settles the writes it produced.
+	ctx context.Context
 	// executed reports that Run was entered at least once, so Close knows the
 	// mount may hold the run's changes (a session that never ran has nothing to
 	// settle).
@@ -201,6 +205,7 @@ func (b *Bridge) NewSession(ctx context.Context) (*Session, error) {
 		session: session,
 		mount:   mount,
 		workDir: point,
+		ctx:     ctx,
 	}, nil
 }
 
@@ -286,12 +291,30 @@ func (s *Session) Run(ctx context.Context, spec RunSpec) (Result, error) {
 // Close settles the run's workspace changes (Mount.Finish) and releases the
 // mount resources. gbash sessions need no explicit close; the mounted backend
 // is the only resource with a lifetime.
+//
+// The settlement runs on a context detached from the run: a canceled or
+// timed-out run may still have written files, and those writes are part of its
+// terminal facts. Callers with a teardown deadline use CloseContext instead.
 func (s *Session) Close() error {
+	settleCtx := context.Background()
+	if s.ctx != nil {
+		settleCtx = context.WithoutCancel(s.ctx)
+	}
+	return s.CloseContext(settleCtx)
+}
+
+// CloseContext settles the run's workspace changes on ctx. A harness shutdown
+// passes its teardown deadline here so a blocked upload/capture cannot outlive
+// the exit budget and force the host's os.Exit before the store closes.
+func (s *Session) CloseContext(ctx context.Context) error {
 	s.closeOnce.Do(func() {
 		s.session = nil
+		if ctx == nil {
+			ctx = context.Background()
+		}
 		var finishErr error
 		if s.executed && s.mount.Finish != nil {
-			finishErr = s.mount.Finish()
+			finishErr = s.mount.Finish(ctx)
 		}
 		var cleanupErr error
 		if s.mount.Cleanup != nil {

@@ -26,6 +26,10 @@ type outputSink struct {
 	reader *io.PipeReader
 	writer *io.PipeWriter
 	result chan uploadResult
+	// ctx is the upload context. Close selects on it so a shutdown that
+	// cancels the uploader cannot leave the job goroutine waiting on a Put
+	// that never returns.
+	ctx    context.Context
 	broken atomic.Bool
 	wrote  atomic.Bool
 }
@@ -39,7 +43,7 @@ type uploadResult struct {
 }
 
 func newOutputSink(ctx context.Context, uploader *blob.Uploader, tenantID uuid.UUID, bound *bashbridge.Bounded) *outputSink {
-	sink := &outputSink{bound: bound}
+	sink := &outputSink{bound: bound, ctx: ctx}
 	if uploader == nil {
 		return sink
 	}
@@ -93,7 +97,19 @@ func (s *outputSink) Close() Output {
 	if s.result == nil {
 		return out
 	}
-	res := <-s.result
+	var res uploadResult
+	if s.ctx != nil {
+		select {
+		case res = <-s.result:
+		case <-s.ctx.Done():
+			// The upload owner is gone (manager shutdown or the 30-minute cap).
+			// Report the bounded window instead of blocking the job goroutine on
+			// a Put that cannot complete.
+			res = uploadResult{err: s.ctx.Err()}
+		}
+	} else {
+		res = <-s.result
+	}
 	if errors.Is(res.err, errEmptyOutput) {
 		return out
 	}

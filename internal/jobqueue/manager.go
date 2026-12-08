@@ -40,6 +40,11 @@ const (
 	ReasonSessionDeleted  = "session_deleted"
 	ReasonKilled          = "killed"
 	ReasonToolCanceled    = "tool_canceled"
+	// CloseWait bounds how long Close/CloseContext waits for live job
+	// goroutines after cancelling them. It is exported so the host's ordered
+	// teardown can size its total budget to cover this wait (cmd/keel
+	// serveCloserBudget) instead of guessing.
+	CloseWait = 15 * time.Second
 )
 
 // ErrLimit reports that the global or per-group running cap is reached. The
@@ -144,6 +149,12 @@ type liveJob struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 	done   chan struct{}
+	// flushCtx carries the job's session identity and lives as long as the
+	// manager, not the run that started the job: a timeout/kill must not abort
+	// the final settle. CloseContext cancels it once its wait is spent so a
+	// blocked upload/capture cannot outlive the host's teardown deadline.
+	flushCtx    context.Context
+	flushCancel context.CancelFunc
 	// stopProgress stops the periodic head/tail flush before the final finish.
 	stopProgress chan struct{}
 
@@ -187,6 +198,14 @@ type Manager struct {
 	stop      chan struct{}
 	wg        sync.WaitGroup
 	closeOnce sync.Once
+
+	// flushStop is the manager-owned cancellation source of every job's final
+	// settle (output upload, workspace capture, terminal write). CloseContext
+	// cancels it once its bounded wait is spent, so a job goroutine blocked on
+	// a detached context can still be joined inside the host's teardown.
+	flushStopOnce   sync.Once
+	flushStop       context.Context
+	flushStopCancel context.CancelFunc
 }
 
 // New builds a Manager. Start must be called to run restart recovery and the
@@ -252,6 +271,38 @@ func New(opts Options) (*Manager, error) {
 		live:        make(map[uuid.UUID]*liveJob),
 		stop:        make(chan struct{}),
 	}, nil
+}
+
+// flushStopContext is the manager-owned cancellation source of every job's
+// final settle. It is created lazily because a Manager literal in a test may
+// never start a job.
+func (m *Manager) flushStopContext() context.Context {
+	m.flushStopOnce.Do(func() {
+		m.flushStop, m.flushStopCancel = context.WithCancel(context.Background())
+	})
+	return m.flushStop
+}
+
+// cancelFlush aborts every final settle still in flight. CloseContext calls it
+// after the normal wait so a blocked upload/capture/terminal write cannot hold
+// the manager's goroutines past the host's teardown deadline.
+func (m *Manager) cancelFlush() {
+	m.flushStopContext()
+	m.flushStopCancel()
+}
+
+// jobFlushContext returns a context carrying ctx's values (session identity,
+// capture policy) whose cancellation is owned by the manager, not by the run
+// that started the job. The job may outlive a timeout/kill, so its final settle
+// must survive ctx's cancellation; a manager teardown must still be able to
+// stop it.
+func (m *Manager) jobFlushContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	flushCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	stop := context.AfterFunc(m.flushStopContext(), cancel)
+	return flushCtx, func() {
+		stop()
+		cancel()
+	}
 }
 
 // Start performs restart recovery once and starts the orphan sweeper. Recovery
@@ -369,10 +420,12 @@ func (m *Manager) runSync(ctx context.Context, tenantID uuid.UUID, req RunReques
 	if req.Command == "" {
 		return RunResult{}, errors.New("jobqueue: command is empty")
 	}
-	uploadCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Minute)
+	flushCtx, flushCancel := m.jobFlushContext(ctx)
+	defer flushCancel()
+	uploadCtx, cancel := context.WithTimeout(flushCtx, 30*time.Minute)
 	defer cancel()
 	started := m.now()
-	session, err := m.bridge.NewSession(ctx)
+	session, err := m.bridge.NewSession(flushCtx)
 	if err != nil {
 		return RunResult{}, err
 	}
@@ -389,7 +442,7 @@ func (m *Manager) runSync(ctx context.Context, tenantID uuid.UUID, req RunReques
 	// the ledger already records fs.capture_failed when the service could commit
 	// one, but the service-nil / double-failure path would otherwise leave only
 	// the provider's internal warn. The command's terminal fact is unchanged.
-	if closeErr := session.Close(); closeErr != nil {
+	if closeErr := session.CloseContext(flushCtx); closeErr != nil {
 		m.logger.Warn("settle bash session", "mode", "sync", "tenant_id", tenantID, "err", closeErr)
 	}
 	stdoutOut := stdout.Close()
@@ -437,7 +490,8 @@ func (m *Manager) startJob(ctx context.Context, tenantID, sessionID uuid.UUID, r
 		return nil, err
 	}
 	jobCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
-	uploadCtx, uploadCancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Minute)
+	flushCtx, flushCancel := m.jobFlushContext(ctx)
+	uploadCtx, uploadCancel := context.WithTimeout(flushCtx, 30*time.Minute)
 	living := &liveJob{
 		id:           jobID,
 		tenantID:     tenantID,
@@ -448,6 +502,8 @@ func (m *Manager) startJob(ctx context.Context, tenantID, sessionID uuid.UUID, r
 		startedAt:    m.now(),
 		ctx:          jobCtx,
 		cancel:       cancel,
+		flushCtx:     flushCtx,
+		flushCancel:  flushCancel,
 		done:         make(chan struct{}),
 		stopProgress: make(chan struct{}),
 		stdout:       newOutputSink(uploadCtx, m.upload, tenantID, m.bridge.NewBounded()),
@@ -458,6 +514,7 @@ func (m *Manager) startJob(ctx context.Context, tenantID, sessionID uuid.UUID, r
 		m.mu.Unlock()
 		cancel()
 		uploadCancel()
+		flushCancel()
 		_ = living.stdout.Close()
 		_ = living.stderr.Close()
 		_, _ = m.store.FinishBashJob(context.Background(), tenantID, jobID, store.BashJobFinish{
@@ -472,6 +529,7 @@ func (m *Manager) startJob(ctx context.Context, tenantID, sessionID uuid.UUID, r
 
 	go func() {
 		defer m.wg.Done()
+		defer flushCancel()
 		progressDone := make(chan struct{})
 		m.wg.Add(1)
 		go func() {
@@ -503,7 +561,15 @@ func (m *Manager) progressLoop(ctx context.Context, job *liveJob) {
 		case <-ticker.C:
 			stdout := job.stdout.Snapshot()
 			stderr := job.stderr.Snapshot()
-			updateCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+			// The persistence write must survive a killed/timed-out run, so it
+			// derives from the job's flush context, not from ctx. That context is
+			// cancelled by CloseContext once its wait is spent, which bounds the
+			// write during a host shutdown.
+			flushCtx := job.flushCtx
+			if flushCtx == nil {
+				flushCtx = ctx
+			}
+			updateCtx, cancel := context.WithTimeout(flushCtx, 5*time.Second)
 			_, err := m.store.UpdateBashJobProgress(updateCtx, job.tenantID, job.id,
 				stdout.Head, stdout.Tail, stderr.Head, stderr.Tail,
 				stdout.Bytes, stderr.Bytes, stdout.Truncated || stderr.Truncated)
@@ -523,11 +589,16 @@ func (m *Manager) runJob(ctx context.Context, job *liveJob, req RunRequest) {
 	// run's lease (which is gone by then). The identity itself comes from the
 	// caller (bash tool / nohup); a job started without one (direct manager use)
 	// keeps the no-capture fallback workspace.
+	flushCtx := job.flushCtx
+	if flushCtx == nil {
+		flushCtx = context.WithoutCancel(ctx)
+	}
 	if identity, ok := bashbridge.SessionIdentityFromContext(ctx); ok {
 		identity.JobID = job.id.String()
 		ctx = bashbridge.WithSessionIdentity(ctx, identity)
+		flushCtx = bashbridge.WithSessionIdentity(flushCtx, identity)
 	}
-	session, err := m.bridge.NewSession(ctx)
+	session, err := m.bridge.NewSession(flushCtx)
 	var result bashbridge.Result
 	var runErr error
 	if err != nil {
@@ -541,8 +612,9 @@ func (m *Manager) runJob(ctx context.Context, job *liveJob, req RunRequest) {
 			Stderr:  job.stderr,
 		})
 		// See runSync: a failed settlement is an operational signal, not a
-		// terminal-status change for the job.
-		if closeErr := session.Close(); closeErr != nil {
+		// terminal-status change for the job. The settle runs on the manager's
+		// flush context so a blocked capture is bounded by CloseContext.
+		if closeErr := session.CloseContext(flushCtx); closeErr != nil {
 			m.logger.Warn("settle bash session", "mode", "job",
 				"job", job.id.String(), "tenant_id", job.tenantID, "session_id", job.sessionID, "err", closeErr)
 		}
@@ -568,7 +640,9 @@ func (m *Manager) runJob(ctx context.Context, job *liveJob, req RunRequest) {
 		exit := result.ExitCode
 		finish.ExitCode = &exit
 	}
-	if _, err := m.store.FinishBashJob(context.WithoutCancel(ctx), job.tenantID, job.id, finish); err != nil {
+	// The terminal write must survive a killed run, but not the host shutdown:
+	// on the flush context it is bounded by CloseContext's deadline.
+	if _, err := m.store.FinishBashJob(flushCtx, job.tenantID, job.id, finish); err != nil {
 		m.logger.Warn("finish bash job", "job", job.id.String(), "err", err)
 	}
 	outcome := &jobOutcome{
@@ -772,9 +846,25 @@ func (m *Manager) CancelSession(ctx context.Context, tenantID, sessionID uuid.UU
 	return canceled, nil
 }
 
-// Close cancels every live job (interrupted: harness shutdown) and waits for
-// the goroutines. It never leaves a goroutine behind.
-func (m *Manager) Close() {
+// Close cancels every live job (interrupted: harness shutdown) and joins the
+// manager's goroutines. It is bounded by CloseWait; see CloseContext.
+func (m *Manager) Close() { m.CloseContext(context.Background()) }
+
+// closeJoinWait is how long Close (a caller with no deadline) waits for job
+// goroutines after their finalization contexts were cancelled. A normal job
+// exits immediately on cancellation; the window only matters for a genuinely
+// stuck one, and returning is what lets the host's exit supervisor run its own
+// forced path instead of hanging inside the manager.
+const closeJoinWait = 5 * time.Second
+
+// CloseContext is Close bounded by the caller's teardown deadline. It cancels
+// every live job, gives its final settle (output upload, workspace capture,
+// terminal write) up to min(CloseWait, remaining ctx), then cancels the settle
+// contexts so a blocked job goroutine cannot outlive the host's budget. The
+// goroutines are joined within the same deadline: the store close that follows
+// must not race a still-running job writer, and the host's desktop grace must
+// still reach store.Close and its WAL checkpoint.
+func (m *Manager) CloseContext(ctx context.Context) {
 	m.closeOnce.Do(func() {
 		m.mu.Lock()
 		m.closed = true
@@ -786,15 +876,61 @@ func (m *Manager) Close() {
 		}
 		m.mu.Unlock()
 		close(m.stop)
-		deadline := time.After(15 * time.Second)
+		wait := CloseWait
+		if deadline, ok := ctx.Deadline(); ok {
+			remaining := time.Until(deadline)
+			if remaining < 0 {
+				remaining = 0
+			}
+			if remaining < wait {
+				wait = remaining
+			}
+		}
+		// One broadcast channel: a fired timer must release every job's select,
+		// not only the first one (receiving from a timer channel consumes its
+		// single value).
+		expired := make(chan struct{})
+		timer := time.AfterFunc(wait, func() { close(expired) })
 		for _, job := range live {
 			select {
 			case <-job.done:
-			case <-deadline:
+			case <-expired:
+			case <-ctx.Done():
 			}
 		}
-		m.wg.Wait()
+		timer.Stop()
+		// The ordinary wait is spent (or the jobs are settled). Cancel whatever
+		// finalization is still detached, then join. Without this, a 30-minute
+		// output upload or a 30-second capture could hold the goroutine past the
+		// budget and force the desktop host's os.Exit before store.Close.
+		m.cancelFlush()
+		m.joinGoroutines(ctx)
 	})
+}
+
+// joinGoroutines waits for the manager's goroutines after cancelFlush. The
+// caller's deadline is the bound; Close (no deadline) gets closeJoinWait so a
+// pathological goroutine cannot hang a test cleanup forever.
+func (m *Manager) joinGoroutines(ctx context.Context) {
+	joined := make(chan struct{})
+	go func() {
+		m.wg.Wait()
+		close(joined)
+	}()
+	waitCtx := ctx
+	if _, ok := ctx.Deadline(); !ok {
+		var cancel context.CancelFunc
+		waitCtx, cancel = context.WithTimeout(context.Background(), closeJoinWait)
+		defer cancel()
+	}
+	select {
+	case <-joined:
+	case <-waitCtx.Done():
+		if m.logger != nil {
+			m.logger.Warn("bash job goroutines did not stop within the teardown budget",
+				"err", waitCtx.Err())
+		}
+	}
 }
 
 func (m *Manager) viewJob(job store.BashJob) JobView {

@@ -1196,9 +1196,25 @@ func (r *Runtime) Close(ctx context.Context) error {
 	r.mu.Unlock()
 	if r.collectCancel != nil {
 		r.collectCancel()
-		<-r.collectDone
+		if r.collectDone != nil {
+			// The collector is a ticker loop on a context that ignores the
+			// serve cancellation (WithoutCancel); Close is its only stop. It
+			// normally exits on the next select, but the teardown must not
+			// block forever here: the caller's deadline is the upper bound.
+			select {
+			case <-r.collectDone:
+			case <-ctx.Done():
+				if r.cfg.Seams.Logger != nil {
+					r.cfg.Seams.Logger.Warn("service loadout collector did not stop within the shutdown budget",
+						"err", ctx.Err())
+				}
+			}
+		}
 	}
-	return r.engine.Close(context.WithoutCancel(ctx))
+	// Honor the caller's deadline in the unload: context.WithoutCancel here
+	// dropped the teardown budget, which let a slow plugin unload outlive the
+	// exit supervisor's grace and skip the store close behind it.
+	return r.engine.Close(ctx)
 }
 
 // graphBinding implements agent.RunBinding over one engine generation.
