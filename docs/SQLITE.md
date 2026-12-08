@@ -208,6 +208,9 @@ overlapping upgrade, the CLI, an external writer) is detected through the data_v
 probe below; `storage.Capabilities.CrossProcessLeases` stays false because SQLite still
 has no lease primitive.
 
+Reads already use WAL and do not take the writer lock. Writes take the per-tenant Go
+queue described above before entering SQLite.
+
 ### Realtime across processes
 
 The in-process bus only covers commits made by this process. Every SQLite `Store`
@@ -226,9 +229,6 @@ durable state and coalesces in capacity-1 channels. The 30s SSE fallback scan st
 the safety net when a probe cannot start (for example, the tenant file cannot be opened)
 or when a notification is missed. No events-table change, trigger, outbox or shared
 consumer queue is involved: every process probes and fans out independently.
-
-Reads already use WAL and do not take the writer lock. Writes take the per-tenant Go
-queue described above before entering SQLite.
 
 ## Durability and WAL
 
