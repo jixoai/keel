@@ -941,3 +941,97 @@ test("TUI: 添加 Provider——无默认选择时取消草稿回到无 selectio
   await app.waitFor("text:/还没有默认模型/");
   expect(app.texts().join("\n")).not.toContain("openai/");
 });
+
+test("TUI: 添加 Provider——第 4 步显示每个模型探测到的参数与来源", async () => {
+  const app = await openModels();
+  await openAddSheet(app);
+  // A preset the fixture can authenticate, so the probe answers the live
+  // line-up and the models step is reachable.
+  await app.press("id:provider-add-preset-openai");
+  await app.waitFor("id:provider-add-endpoint");
+  await app.press("id:provider-add-next");
+  await app.waitFor("id:provider-add-id");
+  await app.press("label:凭据引用");
+  await app.waitFor("id:provider-add-credential-reference");
+  await app.type("id:provider-add-credential-reference", "A6API_KEY");
+  await app.press("label:A6API_KEY");
+  await app.press("id:provider-add-continue");
+  await app.waitFor("id:provider-add-seed-model");
+  await app.press("id:provider-add-probe");
+  await app.waitFor("id:provider-add-model-deepseek-v4.1-flash");
+
+  // Every discovered model carries its facts and a source badge in the
+  // reader's words: catalog facts for the built-in ids, the upstream's
+  // published facts for one, and the conservative default labeled 未识别 for
+  // the rest.
+  const text = () => app.texts().join("\n");
+  expect(text()).toContain("128K 上下文 · 8,192 输出 · 工具 · 思考 off/low/medium/high");
+  expect(app.shows("id:provider-add-model-source-deepseek-v4.1-flash")).toBe(true);
+  expect(text()).toContain("内置目录");
+  expect(text()).toContain("上游探测");
+  expect(text()).toContain("262,144 上下文 · 16,384 输出");
+  expect(text()).toContain("未识别");
+  expect(text()).toContain("上游与内置目录都没有这个模型的参数");
+
+  // The parameters are editable: the panel pre-fills from the probe row, and a
+  // change is visible in the preview before saving.
+  await app.press("id:provider-add-model-capability-deepseek-v4.1-flash");
+  await app.waitFor("id:provider-add-capability-panel");
+  expect(app.value("id:provider-add-capability-context")).toBe("128000");
+  expect(app.value("id:provider-add-capability-max-output")).toBe("8192");
+  expect(text()).toContain("预览：128K 上下文 · 8,192 输出 · 工具 · 思考 off/low/medium/high");
+  await app.clear("id:provider-add-capability-context");
+  await app.type("id:provider-add-capability-context", "200000");
+  expect(text()).toContain("预览：200K 上下文 · 8,192 输出 · 工具 · 思考 off/low/medium/high");
+  // The edit lives in the draft, so it survives reopening the panel.
+  await app.press("id:provider-add-capability-close");
+  await app.press("id:provider-add-model-capability-deepseek-v4.1-flash");
+  await app.waitFor("id:provider-add-capability-panel");
+  expect(app.value("id:provider-add-capability-context")).toBe("200000");
+
+  // Finishing writes exactly the group the reader changed as one exact
+  // providerModelRules entry; untouched groups are not restated.
+  await app.press("id:provider-add-model-deepseek-v4.1-flash");
+  await app.press("id:provider-add-finish");
+  await app.waitFor("id:provider-add-success-title");
+  await app.press("label:完成添加");
+  await app.waitFor("id:provider-add-dialog", { state: "gone" });
+  await app.scroll("id:settings-models-scroll", 4000);
+  await app.press("id:settings-advanced");
+  const document = JSON.parse(app.value("id:settings-raw-document") ?? "") as Record<string, unknown>;
+  const rules = (document.providerModelRules as Array<Record<string, unknown>>) ?? [];
+  const rule = rules.find(
+    (row) => row.providerId === "openai" && row.modelId === "deepseek-v4.1-flash",
+  ) as Record<string, unknown>;
+  expect(rule).toBeDefined();
+  const properties = (rule.config as Record<string, unknown>).properties as Record<string, unknown>;
+  expect(properties.contextWindow).toBe(200000);
+  // Only the changed group is restated: no fabricated image/tools/reasoning.
+  expect(Object.keys(properties)).toEqual(["contextWindow"]);
+});
+
+test("TUI: 添加 Provider——探测失败后手动模型没有参数时给明确空态，不伪造", async () => {
+  const app = await openModels();
+  await startCustom(app);
+  await continueToCredential(app, "https://missing.example.com/v1");
+  await app.type("id:provider-add-id", "manual-params");
+  await app.press("label:凭据引用");
+  await app.waitFor("id:provider-add-credential-reference");
+  await app.type("id:provider-add-credential-reference", "MISSING_KEY");
+  await app.press("text:/使用环境变量/");
+  await app.press("id:provider-add-continue");
+  await app.waitFor("id:provider-add-seed-model");
+  await app.type("id:provider-add-seed-model", "manual-only-model");
+  await app.press("id:provider-add-probe");
+  await app.waitFor("id:provider-add-manual-models");
+  await app.press("id:provider-add-manual-models");
+  await app.waitFor("id:provider-add-manual-note");
+
+  // The manually added id was never in a probe answer, so its parameter panel
+  // is an explicit empty state, not a fabricated capability.
+  await app.press("id:provider-add-model-capability-manual-only-model");
+  await app.waitFor("id:provider-add-capability-empty");
+  expect(app.texts().join("\n")).toContain("没有探测到这个模型的参数");
+  expect(app.value("id:provider-add-capability-context")).toBe("");
+  expect(app.value("id:provider-add-capability-max-output")).toBe("");
+});

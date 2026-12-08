@@ -51,6 +51,11 @@ type ModelService interface {
 type modelsService struct {
 	factory    *modelcfg.Factory
 	resolution modelcfg.Resolution
+	// document is the tenant models document this generation resolved (nil
+	// when the deployment serves no document). The probe reads it to tell an
+	// exact model declaration (whose facts are already in force) from a
+	// catalog/baseline contribution.
+	document json.RawMessage
 	// selection is the tenant document's default selection; an input whose fact
 	// names no model inherits it.
 	selection modelcfg.Selection
@@ -131,6 +136,7 @@ func buildModelsService(tenant host.TenantConfig, llm LLMOptions, wrap func(prov
 	return &modelsService{
 		factory:      factory,
 		resolution:   resolution,
+		document:     append(json.RawMessage(nil), tenant.Models...),
 		selection:    overlay.Selection(),
 		legacyKey:    llm.APIKey,
 		lookup:       llm.LookupEnv,

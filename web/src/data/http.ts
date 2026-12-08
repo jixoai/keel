@@ -33,6 +33,8 @@ import type {
   ModelsSettingsView,
   PluginsView,
   ProviderCredentialSaved,
+  ProbeModelSource,
+  ProbeModelView,
   ProviderProbeView,
   ProvidersResponse,
   RealtimeStatusView,
@@ -720,9 +722,46 @@ const providerProbeOf = (body: Record<string, unknown>): ProviderProbeView => ({
         .map((model) => (typeof model === "string" ? model.trim() : ""))
         .filter((model) => model !== "")
     : [],
+  modelDetails: Array.isArray(body.modelDetails) ? probeModelList(body.modelDetails) : [],
   error: textOr(body.error),
   issues: issueList(body.issues),
 });
+
+/** The probe's per-model rows. A row with no id is dropped (an id is the one
+ * fact a row cannot invent); a missing source is normalized to `heuristic`,
+ * the weakest label, so an unreadable body can never be shown as a discovery.
+ */
+const probeModelList = (value: unknown[]): ProbeModelView[] =>
+  value
+    .map((raw): ProbeModelView | null => {
+      const row = asRecord(raw);
+      const modelId = textOr(row.modelId);
+      if (!modelId) return null;
+      const levels = Array.isArray(row.reasoningLevels)
+        ? row.reasoningLevels
+            .map((level) => (typeof level === "string" ? level.trim() : ""))
+            .filter((level) => level !== "")
+        : [];
+      return {
+        modelId,
+        displayName: textOr(row.displayName),
+        contextWindow: typeof row.contextWindow === "number" ? row.contextWindow : 0,
+        maxOutputTokens: typeof row.maxOutputTokens === "number" ? row.maxOutputTokens : 0,
+        supportsReasoning: row.supportsReasoning === true,
+        reasoningLevels: levels,
+        supportsImage: row.supportsImage === true,
+        supportsTools: row.supportsTools === true,
+        source: probeSourceOf(row.source),
+      };
+    })
+    .filter((row): row is ProbeModelView => row !== null);
+
+const probeSourceOf = (value: unknown): ProbeModelSource => {
+  if (value === "user" || value === "upstream" || value === "catalog" || value === "heuristic") {
+    return value;
+  }
+  return "heuristic";
+};
 
 // ---- agent & team registry normalization ---------------------------------
 //

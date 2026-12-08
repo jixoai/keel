@@ -131,10 +131,52 @@ hash 或任何其它可猜事实。旧行（`preview IS NULL`）的列表投影�
 - 请求是各协议最便宜的 `/models`（Anthropic 为 `/v1/models`），凭据在**服务端**
   按与 attempt 相同的顺序解析，客户端从不见到 key；
 - 结果是一份测量值：`ok`、`status`（`ready|needs_auth|unreachable|invalid_config`）、
-  `latencyMs`、`modelCount`、`models[]`（上游 id，排序去重）、`error`（从不含
-  URL/凭据）；
+  `latencyMs`、`modelCount`、`models[]`（上游 id，排序去重）、`modelDetails[]`（逐模型
+  能力与来源，见 4.1）、`error`（从不含 URL/凭据）；
 - 失败的测量仍是 200 `ok:false`；只有"探测根本跑不起来"（未知 provider 404、
   未接线 501）才是错误。
+
+### 4.1 能力回填（issue #76）
+
+`modelDetails[]` 在模型清单之外回答"每个模型能做什么"，每条记录形如
+`{modelId, displayName?, contextWindow, maxOutputTokens, supportsReasoning,
+reasoningLevels[], supportsImage, supportsTools, source}`。`models` 仍是纯 id 数组，
+既有调用方不受影响；新调用方读 `modelDetails`。
+
+**解析优先级**（逐项合并，不覆盖整行）：
+
+| 层 | 来源 | `source` |
+|---|---|---|
+| 1 | 文档里对该模型已有的精确 `providerModelRules` 能力声明（只取它真正声明的组） | `user` |
+| 2 | 上游 `/models` 条目发布的字段 | `upstream` |
+| 3 | 内置目录对该模型的记录（按 provider id，其次按同协议 + 同 model id 匹配） | `catalog` |
+| 4 | 保守默认：128K 上下文 / 4K 输出 / 无思考 / 纯文本 / 无工具 | `heuristic` |
+
+`source` 是该行**最强贡献层**，不是"整行都来自它"的断言；例如一行可为
+`upstream` 而输出上限由目录补全。没有任何一层描述过的模型必须标
+`heuristic`，界面显示「未识别，可编辑」，绝不把保守默认当成探测事实。
+
+**上游字段**（不认识的键一律忽略，不报错）：
+
+- OpenAI 兼容扩展：`context_window` / `contextWindow` / `max_context_window` /
+  `max_context_tokens` / `max_input_tokens`、`max_output_tokens` /
+  `max_tokens` / `max_completion_tokens`；`capabilities{vision,tools,...}`、
+  `supports_vision` / `supports_reasoning` / `supports_tools` 及嵌套的
+  `{supported: true}` 形式；`supported_parameters[]`（OpenRouter 风格）；
+  `input_modalities[]` / `modalities[]`；`reasoning_levels[]` / `efforts[]`；
+- Anthropic `/v1/models` 官方字段：`max_input_tokens`、`max_tokens`、
+  `capabilities.image_input`、`capabilities.thinking`、`capabilities.tool_use`；
+- Ollama：`details.context_length`、`model_info.<arch>.context_length`、`data`/`models`
+  两种数组形状（`/api/tags` 风格）。
+
+**已知边界**：目录匹配只认"某个目录 provider 的 `modelIds` 或精确规则点名过这个
+id"；`model_info` 里取不到 `context_length` 时不猜。思考档位只保留运行时闭集
+（`off|minimal|low|medium|high|xhigh|max`），与请求补丁映射无关（本变更不动发送路径）。
+
+**UI**：添加 Provider 第 4 步为每个模型显示参数摘要与来源徽章；「参数…」面板可编辑
+（上下文、输出上限、工具、图片、思考与档位），空参数模型给出明确的"没有探测到
+参数"空态；保存时只写读者实际改动的组，一项不改则不新增规则（`heuristic` 行即使
+原样保留也不写）。
 
 界面流程：Provider 编辑器「从服务端拉取模型」→ 探针 → **并入**编辑器列表：
 
@@ -190,6 +232,7 @@ hash 或任何其它可猜事实。旧行（`preview IS NULL`）的列表投影�
 | 模型字段 | `id/name/api/reasoning/input/contextWindow/maxTokens/cost{input,output,cacheRead,cacheWrite}/compat/samplingParams` | 逐模型 context/output 覆盖 + 预设（128K…1M） | provider 接入（OpenAI/Anthropic），大上下文 + input/cached/output 价 | `properties.contextWindow`、`options.maxOutputTokens`、`pricing{currency,input,output,cacheRead,cacheWrite,free,notes}` |
 | 必填 | 只有 `id`；缺省 128k/16k、cost 0 | 预设一键套用 | 由 provider 声明 | `contextWindow>0` + `maxOutputTokens.max>0` 才可执行；价格全可缺省 |
 | 实时清单 | `pi.dev/models` 目录 | provider 编辑器 + 本地清单 | provider 连接后拉清单 | 复用 `POST /v1/providers/{id}/test` 探针（只并入不删除） |
+| 能力回填 | 内置 model profile 按模型补全，未知显示未识别 | 预设 128K…1M 一键套用 | provider 连接后拉清单 + 内置 profile | 逐模型 `modelDetails`：上游字段 → 内置目录 → 保守默认（128K/4K/无思考），每行标 `source`，`heuristic` 即「未识别，可编辑」 |
 | 价格单位 | 每 1M tokens（`cost`） | 分层/闲时价 | 每 1M tokens | 每 **1M tokens**；四档 + 免费标记 + 备注 |
 | 免费/零价 | cost 0 即零 | 免费/零标签 | — | `free: true` 或 `input=0且output=0`，界面徽章；未声明单独一态 |
 | 凭据 | provider `api` 配置 | provider 编辑器 | provider 连接 | 严格引用词汇；UI 直写→加密库→只回引用；写入时掩码预览 |
@@ -197,6 +240,18 @@ hash 或任何其它可猜事实。旧行（`preview IS NULL`）的列表投影�
 
 ## 8. 测试与证据
 
+- `internal/provider/modelfetch_test.go`：OpenAI 扩展字段、Anthropic 官方字段、
+  Ollama `details/model_info`、OpenRouter `supported_parameters`、未知字段忽略、
+  无模型数组的响应报错（`change keel-provider-probe-capabilities`）。
+- `internal/modelcfg/probe_test.go`：目录匹配（按 provider id / 同协议同 id）、
+  保守默认行标 `heuristic`、上游覆盖目录、目录补上游缺口、用户声明逐组优先、
+  部分声明只吃掉自己声明的组、`ExactModelDeclaration` 的组识别。
+- `internal/servicehost/probe_test.go`：三种上游形状经真实 `modelsService` 探针的
+  参数与来源、未知模型保守默认、已声明模型标 `user`、demo 不带伪造行。
+- `web/src/data/probe-capabilities.test.ts`：行查找/来源标签/摘要、只写改动组的
+  稀疏补丁、清空写 `null`、原样不新增规则。
+- `web/src/screens/settings-provider-add.test.tsx`：第 4 步参数与来源展示、
+  面板编辑与预览、保存只写改动组、手动模型的空态。
 - `internal/modelcfg/pricing_test.go`：词汇往返、逐字段合并、`null` 清除、
   未知键拒绝、`notes` 200 字符上限（按码点，200 合法/201 拒绝）、免费-only、
   深拷贝、租户规则链路，以及"价格不进请求补丁、无价仍可执行"。

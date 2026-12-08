@@ -32,6 +32,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"text/tabwriter"
 
@@ -1031,10 +1032,56 @@ func printProviderProbe(w io.Writer, probe modelcfg.ProviderProbe) {
 			fmt.Fprintln(w, "ok: the in-process demo provider answers without an upstream request")
 			return
 		}
+		if len(probe.ModelDetails) > 0 {
+			// The discovery's second answer: each model's facts and where they
+			// came from. A `heuristic` row is the conservative default, and the
+			// label says so instead of presenting a guess as a discovery.
+			fmt.Fprintln(w, "models")
+			tw := tabwriter.NewWriter(w, 2, 4, 2, ' ', 0)
+			fmt.Fprintln(tw, "  ID\tCONTEXT\tOUTPUT\tREASONING\tIMAGE\tTOOLS\tSOURCE")
+			for _, row := range probe.ModelDetails {
+				fmt.Fprintf(tw, "  %s\t%s\t%s\t%s\t%s\t%s\t%s\n",
+					row.ModelID,
+					probeLimit(row.ContextWindow),
+					probeLimit(row.MaxOutputTokens),
+					probeReasoning(row),
+					probeFlag(row.SupportsImage),
+					probeFlag(row.SupportsTools),
+					row.Source)
+			}
+			_ = tw.Flush()
+		}
 		fmt.Fprintln(w, "ok: the provider answered a model-list request")
 		return
 	}
 	fmt.Fprintln(w, "not ok: the provider did not answer a model-list request")
+}
+
+// probeLimit renders one token limit, or "—" for a zero (an unpublished fact).
+func probeLimit(value int) string {
+	if value <= 0 {
+		return "—"
+	}
+	return strconv.Itoa(value)
+}
+
+// probeReasoning renders a row's reasoning declaration: `off`, `low/high`, or
+// "—" when the row says nothing about it.
+func probeReasoning(row modelcfg.ProbeModel) string {
+	if !row.SupportsReasoning {
+		return "—"
+	}
+	if len(row.ReasoningLevels) == 0 {
+		return "yes"
+	}
+	return strings.Join(row.ReasoningLevels, "/")
+}
+
+func probeFlag(value bool) string {
+	if value {
+		return "yes"
+	}
+	return "—"
 }
 
 // --- settings document plumbing ----------------------------------------------

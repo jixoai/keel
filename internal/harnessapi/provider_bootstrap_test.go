@@ -217,6 +217,30 @@ func TestProviderBootstrapWithoutDefaultSelection(t *testing.T) {
 	if !probe.OK || probe.ProviderID != "magpie-bootstrap" || len(probe.Models) != 2 {
 		t.Fatalf("probe = %+v, want the upstream line-up", probe)
 	}
+	// The probe's capability discovery travels with the line-up (issue #76):
+	// one row per id, each labeled with where its facts came from. The fake
+	// upstream publishes no capability fields, so a catalog-named id reads as
+	// catalog facts and an id nobody knows reads as the conservative default.
+	if len(probe.ModelDetails) != 2 {
+		t.Fatalf("probe.modelDetails = %+v, want one row per model", probe.ModelDetails)
+	}
+	rows := map[string]modelcfg.ProbeModel{}
+	for _, row := range probe.ModelDetails {
+		rows[row.ModelID] = row
+	}
+	catalogRow := rows["deepseek-v4.1-flash"]
+	if catalogRow.Source != modelcfg.ProbeSourceCatalog || catalogRow.ContextWindow != 128000 {
+		t.Fatalf("catalog row = %+v, want the built-in facts", catalogRow)
+	}
+	unknownRow := rows["claude-sonnet-5"]
+	if unknownRow.Source != modelcfg.ProbeSourceHeuristic {
+		t.Fatalf("unknown row source = %q, want heuristic", unknownRow.Source)
+	}
+	if unknownRow.ContextWindow != modelcfg.HeuristicContextWindow ||
+		unknownRow.MaxOutputTokens != modelcfg.HeuristicMaxOutputTokens ||
+		unknownRow.SupportsReasoning || unknownRow.SupportsTools {
+		t.Fatalf("unknown row = %+v, want the conservative default", unknownRow)
+	}
 
 	// Applying the draft did not invent a default, and a run that carries its
 	// own selection resolves against the applied document.

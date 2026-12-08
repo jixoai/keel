@@ -52,6 +52,7 @@ import { t } from "nsh/i18n";
 import { applyLocale, localePreference, type LocalePreference } from "../ui/locale";
 import type {
   DeploymentCapabilitiesApi,
+  ProbeModelView,
   MediaCapabilitiesView,
   MediaCapabilityStatus,
   MediaCapabilityView,
@@ -86,6 +87,17 @@ import {
   windowSummary,
   type ModelMetadata,
 } from "../data/model-catalog";
+import {
+  CAPABILITY_REASONING_LEVELS,
+  applyCapabilityEdits,
+  capabilityDraftSummary,
+  draftOfProbeRow,
+  probeCapabilitySummary,
+  probeRowOf,
+  probeSourceHint,
+  probeSourceLabel,
+  type ProbeCapabilityDraft,
+} from "../data/probe-capabilities";
 import { store } from "../data/store";
 import { botAccess } from "../data/bots";
 import { can, canAny, permissionHint } from "../data/permissions";
@@ -399,6 +411,12 @@ let providerAddFlowToken = 0;
 /** The probe ran and did not return a model list; the models step is the
  * manual path. */
 const providerAddProbeFailed = signal(false);
+/** Step 4's edited capability drafts, keyed by model id. An entry exists only
+ * when the reader touched the row; the seed is always the probe's own row, so
+ * a save writes only the groups the reader actually changed. */
+const providerAddCapabilityDrafts = signal<Record<string, ProbeCapabilityDraft>>({});
+/** The model id whose capability editor is expanded ("" = none). */
+const providerAddCapabilityOpen = signal("");
 const providerAddImportText = signal("");
 const providerAddImportRows = signal<ImportedProviderRow[]>([]);
 const providerAddImportErrors = signal<string[]>([]);
@@ -2582,6 +2600,8 @@ const resetProviderAdd = () => {
   providerAddBusy.set(false);
   providerAddKeySaving.set(false);
   providerAddProbeFailed.set(false);
+  providerAddCapabilityDrafts.set({});
+  providerAddCapabilityOpen.set("");
   providerAddImportText.set("");
   providerAddImportRows.set([]);
   providerAddImportErrors.set([]);
@@ -2906,7 +2926,18 @@ const providerAddProviderRecord = (models: string[]): Record<string, unknown> =>
  * exists. */
 const writeProviderAddDocument = async (
   provider: Record<string, unknown>,
-  options: { replaceDraft: boolean; selectModel: string[] },
+  options: {
+    replaceDraft: boolean;
+    selectModel: string[];
+    /** The capability facts the reader kept/edited in the models step. They
+     * become exact `providerModelRules` entries for the new provider; an
+     * untouched row contributes nothing. */
+    capabilityEdits?: Array<{
+      modelId: string;
+      before: ProbeModelView | null;
+      after: ProbeCapabilityDraft;
+    }>;
+  },
 ): Promise<boolean> => {
   const candidate = currentDocument();
   if (!candidate.document) {
@@ -2941,6 +2972,9 @@ const writeProviderAddDocument = async (
     if (!valid) document.selection = { providerId: id, modelId: options.selectModel[0] };
   } else if (options.replaceDraft && draftId && draftId !== id && selection.providerId === draftId) {
     delete document.selection;
+  }
+  if (options.capabilityEdits && options.capabilityEdits.length > 0) {
+    applyCapabilityEdits(document, id, options.capabilityEdits);
   }
   const ok = await saveCandidate(document);
   if (!ok) {
@@ -3006,11 +3040,40 @@ const runProviderAddProbe = async () => {
     providerAddModelIds.set(picked.length > 0 ? picked : recommended);
     providerAddProbeFailed.set(false);
     providerAddError.set(null);
+    // A new probe answers a new lineup: capability drafts belong to the models
+    // the previous probe answered, so they are dropped (the rows re-seed from
+    // the new probe).
+    providerAddCapabilityDrafts.set({});
+    providerAddCapabilityOpen.set("");
     providerAddStep.set("models");
   } finally {
     providerAddBusy.set(false);
   }
 };
+
+/** The probe row the step-4 editor seeds from: the draft provider's own probe,
+ * never another provider's. */
+const providerAddProbeRow = (modelId: string) =>
+  probeRowOf(store.providerProbes()[providerAddDraftId()], modelId);
+
+/** The single source of a model's capability draft in the models step: the
+ * reader's edit when there is one, else the probe's own row. */
+const providerAddCapabilityDraft = (modelId: string): ProbeCapabilityDraft =>
+  providerAddCapabilityDrafts()[modelId] ?? draftOfProbeRow(providerAddProbeRow(modelId));
+
+const setProviderAddCapabilityDraft = (modelId: string, draft: ProbeCapabilityDraft) => {
+  providerAddCapabilityDrafts.set({ ...providerAddCapabilityDrafts(), [modelId]: draft });
+};
+
+/** The capability `providerModelRules` entries the flow writes: one edit per
+ * selected model. An untouched form produces an empty patch, which
+ * applyCapabilityEdits skips, so the final save never invents a capability. */
+const providerAddCapabilityEdits = () =>
+  providerAddModelIds().map((modelId) => ({
+    modelId,
+    before: providerAddProbeRow(modelId),
+    after: providerAddCapabilityDraft(modelId),
+  }));
 
 const providerAddAvailableModels = (): string[] => {
   const probe = store.providerProbes()[providerAddDraftId()];
@@ -3048,6 +3111,8 @@ const enterProviderAddManualModels = () => {
     providerAddModelIds.set(seed ? [seed] : []);
   }
   providerAddError.set(null);
+  providerAddCapabilityDrafts.set({});
+  providerAddCapabilityOpen.set("");
   providerAddStep.set("models");
 };
 
@@ -3077,6 +3142,7 @@ const finishProviderAdd = async () => {
     const ok = await writeProviderAddDocument(record, {
       replaceDraft: true,
       selectModel: models,
+      capabilityEdits: providerAddCapabilityEdits(),
     });
     if (!ok) return;
     // Every secret this flow created is kept only when the SAVED document names
@@ -4113,15 +4179,56 @@ function ProviderAddModelsStep() {
           }}
         >
           <Each of={filtered()} key={(modelId) => modelId}>
-            {(modelId) => (
-              <Checkbox
-                testID={`provider-add-model-${modelId()}`}
-                checked={selected().includes(modelId())}
-                label={modelId()}
-                accessibilityLabel={`选择模型 ${modelId()}`}
-                onChange={(checked) => toggleProviderAddModel(modelId(), checked)}
-              />
-            )}
+            {(modelId) => {
+              const row = () => providerAddProbeRow(modelId());
+              return (
+                <View style={{ gap: space.xxs, paddingVertical: space.xxs }}>
+                  <Checkbox
+                    testID={`provider-add-model-${modelId()}`}
+                    checked={selected().includes(modelId())}
+                    label={modelId()}
+                    accessibilityLabel={`选择模型 ${modelId()}`}
+                    onChange={(checked) => toggleProviderAddModel(modelId(), checked)}
+                  />
+                  <View
+                    testID={`provider-add-model-facts-${modelId()}`}
+                    style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap", paddingLeft: space.lg }}
+                  >
+                    <Badge
+                      testID={`provider-add-model-source-${modelId()}`}
+                      variant={row()?.source === "user" || row()?.source === "upstream" ? "success" : row()?.source === "catalog" ? "secondary" : "warning"}
+                      label={probeSourceLabel(row()?.source)}
+                      accessibilityLabel={`参数来源 ${probeSourceLabel(row()?.source)}`}
+                    />
+                    <Text
+                      testID={`provider-add-model-summary-${modelId()}`}
+                      style={{ fontSize: typeScale.xs, color: color.mutedForeground }}
+                    >
+                      {probeCapabilitySummary(row())}
+                    </Text>
+                    <Button
+                      testID={`provider-add-model-capability-${modelId()}`}
+                      variant="link"
+                      size="sm"
+                      label={row() ? "参数…" : "填写参数…"}
+                      accessibilityLabel={`编辑模型 ${modelId()} 的参数`}
+                      onPress={() => {
+                        providerAddCapabilityOpen.set(modelId());
+                        providerAddError.set(null);
+                      }}
+                    />
+                  </View>
+                  <If when={row()?.source === "heuristic"}>
+                    <Text
+                      testID={`provider-add-model-unrecognized-${modelId()}`}
+                      style={{ fontSize: typeScale.xs, color: color.warning, paddingLeft: space.lg }}
+                    >
+                      未识别：上游与内置目录都没有这个模型的参数，下面是保守默认值，可编辑。
+                    </Text>
+                  </If>
+                </View>
+              );
+            }}
           </Each>
         </View>
       </If>
@@ -4146,7 +4253,160 @@ function ProviderAddModelsStep() {
           />
         </InputGroupAddon>
       </InputGroup>
+      <ProviderAddCapabilityPanel />
     </View>
+  );
+}
+
+/** One model's capability editor inside the models step (issue #76): the six
+ * facts the probe reported, editable, with the source spelled out. The "no
+ * parameters discovered" state is an explicit empty-state notice: the form
+ * opens empty and the reader fills what they know; nothing is pre-filled as if
+ * it had been discovered. */
+function ProviderAddCapabilityPanel() {
+  const modelId = () => providerAddCapabilityOpen();
+  const row = () => providerAddProbeRow(modelId());
+  const draft = () => providerAddCapabilityDraft(modelId());
+  const update = (patch: Partial<ProbeCapabilityDraft>) =>
+    setProviderAddCapabilityDraft(modelId(), { ...draft(), ...patch });
+  return (
+    <If when={!!modelId()}>
+      <Card testID="provider-add-capability-panel">
+        <CardHeader
+          title={`模型参数 · ${modelId()}`}
+          description={probeSourceHint(row()?.source)}
+          action={
+            <Button
+              testID="provider-add-capability-close"
+              variant="outline"
+              size="sm"
+              label="收起"
+              accessibilityLabel="收起模型参数"
+              onPress={() => providerAddCapabilityOpen.set("")}
+              style={touchStyle()}
+            />
+          }
+        />
+        <CardContent>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
+            <Badge
+              testID="provider-add-capability-source"
+              variant={row()?.source === "heuristic" ? "warning" : "secondary"}
+              label={probeSourceLabel(row()?.source)}
+              accessibilityLabel={`参数来源 ${probeSourceLabel(row()?.source)}`}
+            />
+            <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+              {probeCapabilitySummary(row())}
+            </Text>
+          </View>
+          <If when={!row()}>
+            <Notice tone="warning" accessibilityLabel="没有探测到参数" testID="provider-add-capability-empty">
+              <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>
+                没有探测到这个模型的参数（它可能是手动添加的，或上游清单里没有它）。下面的字段是空的：填写你确认的能力，留空则按未声明处理。
+              </Text>
+            </Notice>
+          </If>
+          <FieldGroup>
+            <View style={{ flexDirection: "row", gap: space.md, flexWrap: "wrap" }}>
+              <View style={{ flex: 1, minWidth: 160 }}>
+                <Field label="上下文窗口（tokens）" hint="留空 = 未声明。">
+                  <Input
+                    testID="provider-add-capability-context"
+                    accessibilityLabel="模型上下文窗口 tokens"
+                    value={draft().contextWindow !== undefined ? String(draft().contextWindow) : ""}
+                    placeholder="例如 128000"
+                    size="field"
+                    height={fieldHeightProp()}
+                    onChange={(value) => {
+                      const text = value.trim();
+                      const parsed = Number(text);
+                      update({ contextWindow: text && Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : undefined });
+                    }}
+                  />
+                </Field>
+              </View>
+              <View style={{ flex: 1, minWidth: 160 }}>
+                <Field label="最大输出（tokens）" hint="留空 = 未声明。">
+                  <Input
+                    testID="provider-add-capability-max-output"
+                    accessibilityLabel="模型最大输出 tokens"
+                    value={draft().maxOutputTokens !== undefined ? String(draft().maxOutputTokens) : ""}
+                    placeholder="例如 8192"
+                    size="field"
+                    height={fieldHeightProp()}
+                    onChange={(value) => {
+                      const text = value.trim();
+                      const parsed = Number(text);
+                      update({ maxOutputTokens: text && Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : undefined });
+                    }}
+                  />
+                </Field>
+              </View>
+            </View>
+            <Field label="能力">
+              <View style={{ flexDirection: "row", gap: space.md, flexWrap: "wrap" }}>
+                <FlagRow
+                  testID="provider-add-capability-tools"
+                  label="工具调用"
+                  checked={draft().supportsTools}
+                  onChange={(checked) => update({ supportsTools: checked })}
+                />
+                <FlagRow
+                  testID="provider-add-capability-image"
+                  label="图片输入"
+                  checked={draft().supportsImage}
+                  onChange={(checked) => update({ supportsImage: checked })}
+                />
+                <FlagRow
+                  testID="provider-add-capability-reasoning"
+                  label="思考"
+                  checked={draft().supportsReasoning}
+                  onChange={(checked) =>
+                    update({
+                      supportsReasoning: checked,
+                      reasoningLevels: checked ? normalizeReasoningLevels(draft().reasoningLevels.length > 0 ? draft().reasoningLevels : ["off", "low", "medium", "high"]) : [],
+                    })
+                  }
+                />
+              </View>
+            </Field>
+            <If when={draft().supportsReasoning}>
+              <Field label="思考档" hint="该模型接受的档位（升序）；选「无」档表示不支持思考。">
+                <View style={{ flexDirection: "row", gap: space.sm, flexWrap: "wrap" }}>
+                  <Each of={CAPABILITY_REASONING_LEVELS} key={(level) => level}>
+                    {(level) => {
+                      const checked = () => draft().reasoningLevels.includes(level());
+                      return (
+                        <Badge
+                          testID={`provider-add-capability-level-${level()}`}
+                          variant={checked() ? "default" : "outline"}
+                          label={reasoningLabel(level())}
+                          accessibilityLabel={`思考档 ${reasoningLabel(level())}`}
+                          onPress={() => {
+                            const current = draft().reasoningLevels;
+                            update({
+                              reasoningLevels: checked()
+                                ? current.filter((value) => value !== level())
+                                : normalizeReasoningLevels([...current, level()]),
+                            });
+                          }}
+                        />
+                      );
+                    }}
+                  </Each>
+                </View>
+              </Field>
+            </If>
+            <Text testID="provider-add-capability-preview" style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+              {`预览：${capabilityDraftSummary(draft())}`}
+            </Text>
+            <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+              保存时只写你改动过的字段：一项都不改就不写规则。
+            </Text>
+          </FieldGroup>
+        </CardContent>
+      </Card>
+    </If>
   );
 }
 
