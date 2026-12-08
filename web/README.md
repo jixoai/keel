@@ -35,8 +35,15 @@ nsh build                                   # 打包 bundle
 nsh package --target web -o dist/web/keel   # 静态站点：dist/web/keel/Keel/
 nsh run --target web --port 13680           # 开发宿主（端口只用 13610–13799）
 nsh test --target tui                       # 同一份代码在 TUI 宿主上跑测试
+nsh test --target web src/screens/board/board.web.test.tsx  # Board 窄屏裁切门禁（真实浏览器视口）
 nsh run --target tui                        # 真实终端开发宿主
 ```
+
+> `board.web.test.tsx` 只有 `--target web` 才真正断言：默认 headless 与 `--target tui`
+> 通过 `view.forward()` 的 `ERR_NSH_TEST_UNSUPPORTED` 探测后直接返回，**4/4 绿是空断言**，
+> 不代表裁切通过（终端宿主会折行/压窄，不会像 `overflow-x: hidden` 那样裁切）。
+> CI 不跑 nsh；合并前用 `scripts/board-phase2-gates.sh` 的 `board-mobile-web` gate
+> 或 PR checklist 执行上面这条命令。
 
 静态站点用任意静态服务器托管即可（`keel serve` 会把 `dist/web/keel/Keel/` 挂在根路径）。
 nsh 0.7 的 web runtime 含 wasm；部署若设置 CSP，`script-src` 需要 `'self' 'wasm-unsafe-eval'`，

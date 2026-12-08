@@ -8,21 +8,25 @@
 //
 //   cd web && nsh test --target web src/screens/board/board.web.test.tsx
 //
-// Any other target returns at once (a terminal or a headless phone engine has
-// no browser viewport to measure, and its layout is covered by the TUI file).
+// Other targets return at once: a terminal or a headless phone engine has no
+// browser viewport to measure and `forward()` rejects with
+// ERR_NSH_TEST_UNSUPPORTED. Their 4/4 green is therefore VACUOUS (zero
+// assertions in each case); only the web run above proves the clipping.
 import { expect, open, test } from "nsh/test";
 
 const app = (width = 1440) => open("../../../App.tsx", { width, host: { params: { fixture: true } } });
 
 /** Whether these tests run on the browser target: only `--target web` has a
  * forward history (`ERR_NSH_TEST_UNSUPPORTED` elsewhere), and only it has the
- * viewport clipping these cases measure. */
+ * viewport clipping these cases measure. Any other rejection is a real error
+ * and must fail the test instead of being read as "not web". */
 async function browserTarget(view: Awaited<ReturnType<typeof open>>) {
   try {
     await view.forward();
     return true;
-  } catch {
-    return false;
+  } catch (error) {
+    if ((error as { code?: string }).code === "ERR_NSH_TEST_UNSUPPORTED") return false;
+    throw error;
   }
 }
 
@@ -59,14 +63,14 @@ test("WEB: 390 同步——出站失败说明换行，重试在视口与裁切�
   // viewport and the card, and no clipping ancestor cuts it. (Before the fix
   // the nowrap row put it at x=485..531 behind `overflow-x: hidden`.)
   expect(retry!.x).toBeGreaterThanOrEqual(scroll!.x);
-  expect(right(retry!)).toBeLessThanOrEqual(Math.min(390, right(scroll!)));
+  expect(right(retry!)).toBeLessThanOrEqual(right(scroll!));
   expect(bottom(retry!)).toBeLessThanOrEqual(bottom(scroll!));
   expect(retry!.clipped).toBe(false);
   // The explanation is inside the same width and wraps above the action.
   const error = view.layout("id:board-sync-failures >> text:平台限流，稍后重试 · 系统会按退避自动重试；无需手动操作。");
   expect(error).toBeDefined();
   expect(error!.clipped).toBe(false);
-  expect(right(error!)).toBeLessThanOrEqual(390);
+  expect(right(error!)).toBeLessThanOrEqual(right(scroll!));
   expect(retry!.y).toBeGreaterThanOrEqual(bottom(error!));
   // And it is a real target: the retry clears the failure row and says so.
   await view.press("label:重试出站失败 814");
@@ -91,8 +95,8 @@ test("WEB: 390 队列——九态页签换成两行、未被压扁，选中页�
     // No state is squeezed into a narrow, tall box (the unwrapped list
     // compressed 等待依赖 to 40×64), and none is cut by the strip.
     expect(tab!.clipped).toBe(false);
-    expect(tab!.x).toBeGreaterThanOrEqual(0);
-    expect(right(tab!)).toBeLessThanOrEqual(390);
+    expect(tab!.x).toBeGreaterThanOrEqual(tablist!.x);
+    expect(right(tab!)).toBeLessThanOrEqual(right(tablist!));
     expect(tab!.height).toBeLessThanOrEqual(45);
     expect(tab!.width).toBeGreaterThanOrEqual(44);
     rows.add(tab!.y);
@@ -113,6 +117,7 @@ test("WEB: 390 队列——九态页签换成两行、未被压扁，选中页�
   expect(selected).toBeDefined();
   expect(underline).toBeDefined();
   expect(underline!.height).toBe(2);
+  expect(underline!.width).toBeGreaterThan(0);
   expect(underline!.clipped).toBe(false);
   expect(underline!.x).toBeGreaterThanOrEqual(selected!.x);
   expect(right(underline!)).toBeLessThanOrEqual(right(selected!));
@@ -125,10 +130,13 @@ test("WEB: 390 队列——九态页签换成两行、未被压扁，选中页�
 test("WEB: 320 同步——滞后指标在卡片内换行，不越过视口", async () => {
   const view = await openSync(320);
   if (!(await browserTarget(view))) return;
+  const card = view.layout("id:board-sync-entry-slack");
   const lag = view.layout("id:board-sync-lag-slack");
+  expect(card).toBeDefined();
   expect(lag).toBeDefined();
   expect(lag!.clipped).toBe(false);
-  expect(right(lag!)).toBeLessThanOrEqual(320);
+  expect(lag!.x).toBeGreaterThanOrEqual(card!.x);
+  expect(right(lag!)).toBeLessThanOrEqual(right(card!));
   // It wraps instead of staying one 356px line (right=381 before the fix).
   expect(lag!.height).toBeGreaterThan(20);
 }, 120_000);
