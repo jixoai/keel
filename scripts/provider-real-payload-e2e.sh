@@ -64,7 +64,7 @@ for name in KEEL_AITEST_BASE_URL KEEL_AITEST_MODEL KEEL_AITEST_API_KEY; do
 done
 BASE_URL="${KEEL_AITEST_BASE_URL%/}"
 MODEL_REF="$KEEL_AITEST_MODEL"
-[ "$MODE" = "check" ] && { say "configuration resolved: $MODEL_REF via $BASE_URL (values withheld)"; exit 0; }
+[ "$MODE" = "check" ] && { say "configuration resolved: model reference and endpoint are set (values withheld)"; exit 0; }
 
 # The run touches a real endpoint, a Postgres database and the local shell
 # tooling. Name every missing tool up front, before any state is written.
