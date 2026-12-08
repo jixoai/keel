@@ -72,13 +72,16 @@
 
 ## 7. 全量 TUI 套件的既有失败（不属于本 change）
 
-- [x] 7.1 `nsh test --target tui` 全量 767 项里 15 项失败，集中在 4 个文件；同一批测试在
+- [x] 7.1 `nsh test --target tui` 全量 767 项里 15 项失败，集中在 8 个文件；同一批测试在
       基线 `9b8a3f05` 的独立 worktree 上同样失败，证明不是本 change 引入：
       `src/data/identity-access.test.ts`（范围上限文案 `Team` vs `本团队`）、
       `src/data/shares.test.ts`（`Shared 2` vs `已共享 2`）、
       `src/open-intelligent/catalog/inventory.test.ts`（计数 101 vs 104）、
       `src/plugins/slots.tui.test.tsx`（终端不可用文案）、
       `src/screens/books/i18n-english.tui.test.tsx` 3 项（既有中文字面量与英文界面断言冲突）、
-      `src/screens/open-intelligent.tui.test.tsx` 1 项（`FileInput (blocked)` 文案与当前清单不符）。
+      `src/screens/open-intelligent.tui.test.tsx` 1 项（`FileInput (blocked)` 文案与当前清单不符）、
+      `src/screens/share.tui.test.tsx` 1 项（Bot 共享徽标，基线复跑同样失败）、
+      `src/screens/system-bar.test.tsx` 6 项（全量运行时 0ms 失败，单跑在本分支与基线
+      均 7/7 通过：既有全量并发/隔离抖动，与本 change 无关）。
       证据：本 change 相关的 alignment / input-group / settings-* 测试全绿；
       基线 worktree 上逐个复跑这 5 个文件，结果与全量运行一致。
