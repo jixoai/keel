@@ -4,8 +4,10 @@ package main
 
 import (
 	"errors"
+	"net"
 	"os/exec"
 	"runtime"
+	"strconv"
 	"strings"
 	"syscall"
 )
@@ -67,4 +69,36 @@ func nativeConfirm(title, text string, alert bool) (bool, error) {
 		return false, nil
 	}
 	return strings.Contains(string(out), "button returned: "+button), nil
+}
+
+// listenerPID resolves the pid of the process listening on addr. Unix has no
+// portable in-process API for this, so it asks lsof, which ships with macOS and
+// most Linux distributions. When lsof is missing, unsupported, or does not
+// return exactly one listening pid, the answer is "not provable": the caller
+// then refuses to end a process it cannot attribute, instead of guessing.
+func listenerPID(addr string) (int, bool) {
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return 0, false
+	}
+	// lsof wants the port only; -i lists every family and the requested port.
+	out, err := exec.Command("lsof", "-nP", "-i", ":"+port, "-sTCP:LISTEN", "-t").Output()
+	if err != nil {
+		return 0, false
+	}
+	pids := make([]int, 0, 2)
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		pid, convErr := strconv.Atoi(strings.TrimSpace(line))
+		if convErr != nil || pid <= 0 {
+			continue
+		}
+		pids = append(pids, pid)
+	}
+	if len(pids) != 1 {
+		// Zero listeners or several: attribution is ambiguous (a dual-stack
+		// listener can report twice on Linux), so report "not provable".
+		return 0, false
+	}
+	_ = host
+	return pids[0], true
 }

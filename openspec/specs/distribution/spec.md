@@ -258,9 +258,16 @@ surface (a shutdown drain), wait for all of: health no longer answering, the
 reported pid dead, and the address refusing connections (bounded, with the pid
 and retry command in the timeout), then install the runtime, then continue
 into this build's start. A running instance whose control surface lacks the
-stop route MUST still be stoppable locally by the pid health reports. The stop
-MUST be refused for a different `homeId`. A `keel stop` command MUST expose the
-same stop/wait contract.
+stop route MUST still be stoppable locally, but only on a loopback address and
+only once the reported pid is PROVEN to be the process serving that address:
+either the peer reports this install's `homeId`, or the platform's listener
+table names the same pid as the address's listener (a peer released before
+`homeId` existed reports only `ok`/`pid` — all 0.11.0 and earlier — and is the
+case `#74` exists for, so it MUST be stoppable when that proof holds). When the
+proof is unavailable the upgrade MUST refuse and name the tray-exit workaround
+instead of ending an unattributed process. The stop MUST be refused for a
+different `homeId`. A `keel stop` command MUST expose the same stop/wait
+contract.
 
 #### Scenario: confirmed upgrade
 
@@ -277,8 +284,15 @@ same stop/wait contract.
 
 #### Scenario: older peer without the stop route
 
-- **WHEN** the answering instance has no `POST /v1/runtime/stop`
-- **THEN** the upgrade stops it through the pid `/v1/health` reported
+- **WHEN** the answering instance has no `POST /v1/runtime/stop`, is on
+  loopback, and its reported pid owns the listening socket
+- **THEN** the upgrade stops it through that pid
+
+#### Scenario: older peer whose pid cannot be attributed
+
+- **WHEN** an older peer's reported pid is not the address's listener (or the
+  platform cannot read the listener table)
+- **THEN** the upgrade refuses, kills nothing, and names the tray exit
 
 ### Requirement: A runtime lock is diagnosable and the old tree survives
 

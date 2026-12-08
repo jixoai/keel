@@ -599,32 +599,80 @@ func TestStopFallbackRefusesNonLoopbackAddr(t *testing.T) {
 
 // TestStopFallbackRequiresTheSameHome pins the second half: a loopback peer
 // that does not report this install's homeId (or omits it) cannot prove the
-// pid belongs here, so nothing is killed.
-func TestStopFallbackRequiresTheSameHome(t *testing.T) {
+// TestStopFallbackRefusesAForeignHome pins the homeId rule: a peer that
+// reports this install's home is ours; one that reports ANOTHER install's is
+// not, and nothing is killed.
+func TestStopFallbackRefusesAForeignHome(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("KEEL_HOME", home)
-	oldProbe, oldEnd, oldRequest := probeInstanceFunc, endProcessFunc, requestStopFunc
-	t.Cleanup(func() { probeInstanceFunc, endProcessFunc, requestStopFunc = oldProbe, oldEnd, oldRequest })
+	oldProbe, oldEnd, oldRequest, oldListener := probeInstanceFunc, endProcessFunc, requestStopFunc, listenerPIDFunc
+	t.Cleanup(func() {
+		probeInstanceFunc, endProcessFunc, requestStopFunc, listenerPIDFunc = oldProbe, oldEnd, oldRequest, oldListener
+	})
+	requestStopFunc = func(string) error { return errStopRouteUnavailable }
+	var ended atomic.Int32
+	endProcessFunc = func(int) error { ended.Add(1); return nil }
+	listenerPIDFunc = func(string) (int, bool) { return 0, false }
+
+	info := instanceInfo{PID: os.Getpid(), HomeID: "/somewhere/else", Version: "0.10.0"}
+	probeInstanceFunc = func(string) (instanceInfo, bool) { return info, true }
+	if err := stopInstance("127.0.0.1:13750", info); err == nil {
+		t.Fatal("a foreign KEEL_HOME reached the pid fallback")
+	}
+	if ended.Load() != 0 {
+		t.Fatalf("a foreign install's pid was killed (%d)", ended.Load())
+	}
+}
+
+// TestStopFallbackPreHomeIdPeerNeedsTheListenerProof is the #74 case: a peer
+// released before `homeId` existed (all 0.11.0 and earlier) reports only
+// ok/pid. It must be stoppable, but only when the reported pid is PROVEN to be
+// the process listening on the address. A pre-homeId peer whose pid cannot be
+// proven is refused rather than guessed.
+func TestStopFallbackPreHomeIdPeerNeedsTheListenerProof(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("KEEL_HOME", home)
+	oldProbe, oldEnd, oldRequest, oldListener := probeInstanceFunc, endProcessFunc, requestStopFunc, listenerPIDFunc
+	t.Cleanup(func() {
+		probeInstanceFunc, endProcessFunc, requestStopFunc, listenerPIDFunc = oldProbe, oldEnd, oldRequest, oldListener
+	})
 	requestStopFunc = func(string) error { return errStopRouteUnavailable }
 	var ended atomic.Int32
 	endProcessFunc = func(int) error { ended.Add(1); return nil }
 
-	for _, tc := range []struct {
-		name   string
-		homeID string
-	}{
-		{"omitted", ""},
-		{"foreign", "/somewhere/else"},
-	} {
-		ended.Store(0)
-		info := instanceInfo{PID: os.Getpid(), HomeID: tc.homeID, Version: "0.10.0"}
-		probeInstanceFunc = func(string) (instanceInfo, bool) { return info, true }
-		if err := stopInstance("127.0.0.1:13750", info); err == nil {
-			t.Fatalf("%s homeId: the pid fallback accepted an unproven pid", tc.name)
-		}
-		if ended.Load() != 0 {
-			t.Fatalf("%s homeId: an unproven pid was killed (%d)", tc.name, ended.Load())
-		}
+	// A pre-homeId health body: only ok/pid/version. Version is read for the
+	// message; homeId is empty by construction.
+	info := instanceInfo{PID: 9215, Version: "0.10.0"}
+	probeInstanceFunc = func(string) (instanceInfo, bool) { return info, true }
+
+	// (1) The listener is a different pid -> refuse, kill nothing.
+	listenerPIDFunc = func(string) (int, bool) { return 1234, true }
+	ended.Store(0)
+	if err := stopInstance("127.0.0.1:13794", info); err == nil {
+		t.Fatal("a pre-homeId peer was killed without the listener proof")
+	}
+	if ended.Load() != 0 {
+		t.Fatalf("an unproven pre-homeId pid was killed (%d)", ended.Load())
+	}
+
+	// (2) The platform cannot answer -> refuse, kill nothing.
+	listenerPIDFunc = func(string) (int, bool) { return 0, false }
+	ended.Store(0)
+	if err := stopInstance("127.0.0.1:13794", info); err == nil {
+		t.Fatal("a pre-homeId peer was killed when the listener could not be resolved")
+	}
+	if ended.Load() != 0 {
+		t.Fatalf("an unprovable pid was killed (%d)", ended.Load())
+	}
+
+	// (3) The reported pid IS the listener -> the upgrade's real scenario works.
+	listenerPIDFunc = func(string) (int, bool) { return info.PID, true }
+	ended.Store(0)
+	if err := stopInstance("127.0.0.1:13794", info); err != nil {
+		t.Fatalf("a proven pre-homeId peer should be stoppable: %v", err)
+	}
+	if ended.Load() != 1 {
+		t.Fatalf("proven pre-homeId pid ended %d processes; want 1", ended.Load())
 	}
 }
 
@@ -680,5 +728,32 @@ func TestStop404IsAnOlderPeer(t *testing.T) {
 	t.Cleanup(srv.Close)
 	if err := requestStop(strings.TrimPrefix(srv.URL, "http://")); !errors.Is(err, errStopRouteUnavailable) {
 		t.Fatalf("404 = %v; want errStopRouteUnavailable so the pid fallback runs", err)
+	}
+}
+
+// TestLoopbackAddrMatchesBrowserURL pins that the address guard accepts exactly
+// the addresses browserURL treats as local: a literal loopback IP, localhost,
+// and a wildcard bind (which browserURL maps to 127.0.0.1). Anything else is
+// refused, because health's pid would then be on another host.
+func TestLoopbackAddrMatchesBrowserURL(t *testing.T) {
+	for _, tc := range []struct {
+		addr string
+		want bool
+	}{
+		{"127.0.0.1:13750", true},
+		{"127.0.0.2:13750", true},
+		{"[::1]:13750", true},
+		{"localhost:13750", true},
+		{"0.0.0.0:13750", true},
+		{"[::]:13750", true},
+		{":13750", true},
+		{"10.1.2.3:13750", false},
+		{"example.com:13750", false},
+		{"192.168.1.10:13750", false},
+		{"13750", false},
+	} {
+		if got := loopbackAddr(tc.addr); got != tc.want {
+			t.Errorf("loopbackAddr(%q) = %t, want %t", tc.addr, got, tc.want)
+		}
 	}
 }

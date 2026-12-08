@@ -207,27 +207,40 @@ func stopInstance(addr string, info instanceInfo) error {
 		return fmt.Errorf("%v, and it reports no pid; close it from the tray (退出 Keel), then run `keel start` again", err)
 	}
 	// The pid fallback ends a process this command did not start, so it must
-	// prove the pid is local and belongs to this install:
+	// prove the pid is local AND is the process serving this address:
 	//   - the address must be loopback. health's pid is the peer's pid, so an
 	//     --addr pointing at another machine would otherwise SIGTERM a same-
 	//     numbered local stranger.
-	//   - the peer must report the SAME non-empty homeId as this KEEL_HOME. A
-	//     peer that omits it cannot be identified, and one that reports another
-	//     install is not ours to stop.
+	//   - when the peer reports a homeId, it must be THIS install's. A peer that
+	//     reports another install is not ours to stop.
+	//   - a peer that reports NO homeId predates the field (all releases up to
+	//     0.11.0). That is the exact upgrade #74 exists for, so it is not a
+	//     refusal by itself: it must instead be proven by the listener fact,
+	//     "the process listening on this loopback address is the pid health
+	//     reported". Without that proof nothing is killed.
 	if !loopbackAddr(addr) {
 		return fmt.Errorf("%v; %s is not a loopback address, so its reported pid is on another host and cannot be checked locally. Stop it from that host's tray (退出 Keel), or run `keel start` there", err, addr)
 	}
 	mine := homeID()
-	if info.HomeID == "" || mine == "" || normalizeHomeID(info.HomeID) != normalizeHomeID(mine) {
-		return fmt.Errorf("%v; the instance at %s did not report this install's KEEL_HOME (%s, peer reported %q), so its pid is not proven to belong to this installation. Close it from the tray (退出 Keel), then run `keel start` again",
-			err, addr, mine, info.HomeID)
+	hasHome := info.HomeID != "" && mine != ""
+	if hasHome && normalizeHomeID(info.HomeID) != normalizeHomeID(mine) {
+		return fmt.Errorf("%v; the instance at %s belongs to a different KEEL_HOME (%s), refusing to stop it. Close it from the tray (退出 Keel) there", err, addr, info.HomeID)
 	}
-	// The pid was reported by an earlier health answer; confirm the same pid still
-	// answers (and still reports this home) before ending it, so a process that
-	// exited and had its pid recycled between the probe and this kill is never hit.
+	// The pid was reported by an earlier health answer; confirm the same pid
+	// still answers before ending it, so a process that exited and had its pid
+	// recycled between the probe and this kill is never hit. For a pre-homeId
+	// peer there is no home to re-check, so the listener proof below carries it.
 	current, ok := probeInstanceFunc(addr)
-	if !ok || current.PID != info.PID || normalizeHomeID(current.HomeID) != normalizeHomeID(mine) {
+	if !ok || current.PID != info.PID {
 		return fmt.Errorf("the instance at %s changed identity before it could be stopped (health now reports pid %d); nothing was killed, run `keel start` again", addr, current.PID)
+	}
+	if !hasHome {
+		// Pre-homeId peer: the only remaining proof is that the reported pid is
+		// the process actually listening on this address.
+		owner, proved := listenerPIDFunc(addr)
+		if !proved || owner != info.PID {
+			return fmt.Errorf("%v; the running Keel reports no homeId (an older release) and its pid %d could not be proven to be the process listening on %s; nothing was killed. Close it from the tray (退出 Keel), then run `keel start` again", err, info.PID, addr)
+		}
 	}
 	if err := endProcessFunc(info.PID); err != nil {
 		return fmt.Errorf("stop pid %d: %w; close it from the tray (退出 Keel), then run `keel start` again", info.PID, err)
@@ -235,15 +248,36 @@ func stopInstance(addr string, info instanceInfo) error {
 	return nil
 }
 
-// loopbackAddr reports whether addr names only the loopback interface, which is
-// the precondition for trusting a pid a peer reported: the pid is then a
+// listenerPIDFunc resolves the pid of the process listening on addr, and
+// whether the platform can answer that question at all. It is the pre-homeId
+// peer's proof: the pid health reported must be the process serving the
+// address, so a recycled number or a stranger cannot be hit.
+var listenerPIDFunc = listenerPID
+
+// loopbackAddr reports whether addr reaches only the loopback interface, which
+// is the precondition for trusting a pid a peer reported: the pid is then a
 // process on this host.
+//
+// It accepts everything browserURL treats as local, because that is the address
+// the caller actually probes: a literal loopback IP, "localhost", and a
+// wildcard bind ("" / 0.0.0.0 / :: / [::]) which browserURL maps to 127.0.0.1.
+// Anything else (another name, a LAN or public IP) is refused.
 func loopbackAddr(addr string) bool {
-	host, _, err := net.SplitHostPort(strings.TrimSpace(addr))
+	addr = strings.TrimSpace(addr)
+	host, _, err := net.SplitHostPort(addr)
 	if err != nil {
-		host = strings.TrimSpace(addr)
+		host = addr
 	}
-	ip := net.ParseIP(strings.Trim(host, "[]"))
+	host = strings.Trim(strings.TrimSpace(host), "[]")
+	switch host {
+	case "", "0.0.0.0", "::", "localhost":
+		return true
+	}
+	ip := net.ParseIP(host)
+	// A wildcard IPv6 literal splits as "[::]" and can arrive with brackets.
+	if ip != nil && ip.IsUnspecified() {
+		return true
+	}
 	return ip != nil && ip.IsLoopback()
 }
 

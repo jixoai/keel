@@ -315,11 +315,24 @@ func TestSecondUpgradeInstallFailureRestoresTree(t *testing.T) {
 	src := root + ".client.tmp-2"
 	writeTreeFile(t, filepath.Join(src, "Keel.exe"), "third generation")
 
-	f := &fakeRename{failAll: true}
-	withFakeRename(t, f, true)
+	// The MOVE must succeed and only the INSTALL rename may fail: with failAll
+	// the test would stop at the move and never exercise the restore branch
+	// (older code passed it, so it proved nothing). A direction-keyed fake
+	// expresses exactly this.
+	f := &fakeRename{}
+	withFakeRename(t, f, false)
+	f.realCall = func(from, to string) error {
+		if from == src && to == dst {
+			return errors.New("Access is denied.")
+		}
+		return os.Rename(from, to)
+	}
 	err := replaceDir(src, dst)
 	if err == nil {
 		t.Fatal("replaceDir accepted an install that cannot rename")
+	}
+	if len(f.moves) == 0 || f.moves[0] == "" || !strings.Contains(f.moves[0], "client >") && !strings.Contains(f.moves[0], "client ->") {
+		t.Fatalf("the move did not run before the install failed: %v", f.moves)
 	}
 	// The current tree is restored where it was, and the rollback generation
 	// was never touched.
@@ -381,5 +394,45 @@ func TestMoveAsideDirSkipsAnOccupiedTargetName(t *testing.T) {
 	}
 	if data, err := os.ReadFile(filepath.Join(backup, "Keel.exe")); err != nil || string(data) != "current" {
 		t.Fatalf("moved tree = %q err=%v", data, err)
+	}
+}
+
+// TestReplaceDirPromotionFailureStillInstalls pins P2-5: a new tree that is
+// already in place must not be reported as a failed install when only the
+// rollback promotion fails. The caller keeps the marker and the next start
+// skips the extraction; the warning names the surviving backup.
+func TestReplaceDirPromotionFailureStillInstalls(t *testing.T) {
+	root := t.TempDir()
+	dst := filepath.Join(root, "client")
+	writeTreeFile(t, filepath.Join(dst, "Keel.exe"), "old runner")
+	src := root + ".client.tmp-1"
+	writeTreeFile(t, filepath.Join(src, "Keel.exe"), "new runner")
+
+	// The MOVE and the INSTALL succeed; only the promotion to .previous fails.
+	// Making .previous a non-empty directory that cannot be removed is hard to
+	// do portably, so the fake fails that rename direction instead.
+	f := &fakeRename{}
+	withFakeRename(t, f, false)
+	f.realCall = func(from, to string) error {
+		if strings.HasSuffix(to, ".previous") {
+			return errors.New("Access is denied.")
+		}
+		return os.Rename(from, to)
+	}
+	err := replaceDir(src, dst)
+	if err == nil {
+		t.Fatal("promotion failure was silent; want a reported warning")
+	}
+	// The new tree is installed and usable.
+	if data, err := os.ReadFile(filepath.Join(dst, "Keel.exe")); err != nil || string(data) != "new runner" {
+		t.Fatalf("new tree = %q err=%v; the install must stand", data, err)
+	}
+	// The backup survivable and named.
+	if !strings.Contains(err.Error(), "earlier runtime is still at") {
+		t.Fatalf("warning does not name the surviving backup: %v", err)
+	}
+	// And the caller must be able to tell it apart from a real failure.
+	if !isInstallSucceededWarning(err) {
+		t.Fatalf("a post-install warning was classified as an install failure: %v", err)
 	}
 }

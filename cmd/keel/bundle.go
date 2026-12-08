@@ -475,8 +475,14 @@ func ensureEmbeddedWeb(root string, stderr io.Writer) error {
 	}
 	webDir := filepath.Join(root, "web")
 	if err := replaceDir(tmp, webDir); err != nil {
-		_ = os.RemoveAll(tmp)
-		return err
+		// A rollback-promotion warning is not an install failure: the new tree
+		// is in place, so report it and keep going (the marker is what makes the
+		// next start skip the extraction).
+		if !isInstallSucceededWarning(err) {
+			_ = os.RemoveAll(tmp)
+			return err
+		}
+		writeInstallWarning(stderr, err)
 	}
 	if err := os.WriteFile(marker, []byte(want+"\n"), 0o600); err != nil {
 		return err
@@ -531,8 +537,11 @@ func ensureNativeClientFor(goos, root string, stderr io.Writer) error {
 	_ = os.Chmod(exe, 0o755)
 	clientDir := nativeClientPayloadDir(root)
 	if err := replaceDir(tmp, clientDir); err != nil {
-		_ = os.RemoveAll(tmp)
-		return err
+		if !isInstallSucceededWarning(err) {
+			_ = os.RemoveAll(tmp)
+			return err
+		}
+		writeInstallWarning(stderr, err)
 	}
 	if err := os.WriteFile(marker, []byte(want+"\n"), 0o600); err != nil {
 		return err
@@ -791,19 +800,41 @@ func replaceDir(src, dst string) error {
 	// The new tree is installed, so the previous generation is the rollback
 	// target: promote it to <dst>.previous, replacing the older generation
 	// only now (it was kept untouched while the install could still fail).
-	// A failure here loses nothing: the backup tree stays where it is and the
-	// return value says so, because an unusable backup is the bug we are
-	// guarding against.
+	//
+	// A failure here is NOT an install failure: the new tree is already in
+	// place and correct, and turning a rollback-bookkeeping problem into a
+	// "install failed" exit would leave the runtime marker unwritten and send
+	// the reader chasing a working install. The older generation is reported
+	// through the returned warning instead, and the backup stays where it is.
 	previous := dst + ".previous"
+	var warning error
 	if err := os.RemoveAll(previous); err != nil {
-		return fmt.Errorf("installed %s, but the previous rollback tree %s could not be replaced: %w (the earlier runtime is still at %s)",
+		warning = fmt.Errorf("installed %s, but the previous rollback tree %s could not be replaced: %w (the earlier runtime is still at %s)",
 			dst, previous, err, backup)
-	}
-	if err := renameDir(backup, previous); err != nil {
-		return fmt.Errorf("installed %s, but the rollback tree %s could not be moved to %s: %w (the earlier runtime is still at %s)",
+	} else if err := renameDir(backup, previous); err != nil {
+		warning = fmt.Errorf("installed %s, but the rollback tree %s could not be moved to %s: %w (the earlier runtime is still at %s)",
 			dst, backup, previous, err, backup)
 	}
-	return nil
+	return warning
+}
+
+// installSucceededWarning marks a replaceDir error that describes a problem
+// AFTER the new tree was installed (rollback bookkeeping). Its message always
+// begins with "installed "; the new runtime is usable and the caller must not
+// treat it as a failed install.
+const installSucceededWarning = "installed "
+
+// isInstallSucceededWarning reports whether err is a post-install warning.
+func isInstallSucceededWarning(err error) bool {
+	return err != nil && strings.HasPrefix(err.Error(), installSucceededWarning)
+}
+
+// writeInstallWarning reports a non-fatal install warning when a writer exists.
+func writeInstallWarning(stderr io.Writer, err error) {
+	if stderr == nil || err == nil {
+		return
+	}
+	fmt.Fprintf(stderr, "keel: warning: %v\n", err)
 }
 
 // moveAsideDir renames dst out of the way so the new tree can take its place.
@@ -834,11 +865,18 @@ func moveAsideDir(dst string) (string, error) {
 	base := fmt.Sprintf("%s.old-%d", dst, os.Getpid())
 	fallback := base
 	for i := 1; ; i++ {
-		if _, err := os.Lstat(fallback); errors.Is(err, os.ErrNotExist) {
+		_, err := os.Lstat(fallback)
+		if errors.Is(err, os.ErrNotExist) {
 			break
 		}
+		if err != nil {
+			// Not "absent" and not "occupied": the errno is real (permission,
+			// I/O, a path component that is not a directory) and no amount of
+			// renaming will fix it. Report it instead of spinning.
+			return "", fmt.Errorf("move old runtime aside: probe %s: %w", fallback, err)
+		}
 		if i > 1000 {
-			return "", fmt.Errorf("move old runtime aside: no free temporary name near %s", base)
+			return "", fmt.Errorf("move old runtime aside: no free temporary name near %s (1000 names are all occupied)", base)
 		}
 		fallback = fmt.Sprintf("%s-%d", base, i)
 	}

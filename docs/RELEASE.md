@@ -143,8 +143,13 @@ as the in-app update: detect → confirm → close → install → restart.
 - **Stop and wait.** The confirmation stops the instance through
   `POST /v1/runtime/stop` (a shutdown drain that keeps SSE flushed and answers
   new writes 503) and waits, bounded at 30s, until the health probe stops
-  answering, the pid is dead and the port refuses connections. An instance
-  older than this route is stopped by the pid `/v1/health` reports.
+  answering, the pid is dead and the port refuses connections. A peer released
+  before the stop route or `homeId` existed (every 0.11.0 and earlier) is
+  stopped by the pid `/v1/health` reports, but only over loopback and only when
+  that pid is proven to be the process listening on the address (the peer's
+  `homeId`, or the platform listener table). If that cannot be proven, the
+  upgrade refuses and asks for the tray exit rather than ending an unattributed
+  process.
 - **Install.** Only then does `ensureRuntime` move the old tree aside. It moves
   to `<dir>.previous` (the previous generation, kept for rollback) and the
   rename is retried while a just-exiting client still holds it. A final failure
