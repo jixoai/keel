@@ -3,7 +3,10 @@
 
 The UI's probe does one GET <base>/models. This answers the OpenAI-shaped list
 with two model ids so the add-provider flow has a live line-up to select from.
-No credential is required: the E2E provider is declared access.type=none.
+This server itself ignores credentials, but the E2E provider is declared
+`access.type=api-key` with `ref: secret:provider_magpie` — the keel process
+resolves that stored secret and sends it; anything else is refused by the
+provider credential gate before the probe gets here.
 """
 import json
 import sys

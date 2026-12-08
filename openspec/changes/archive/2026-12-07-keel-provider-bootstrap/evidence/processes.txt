@@ -1,2 +1,87 @@
+# Process evidence for the 2026-12-07 provider-bootstrap E2E (issue #55).
+#
+# Historical run (2026-12-07, this workstation):
+#   keel serve      on 127.0.0.1:13791   pid 21384
+#   fake-provider   on 127.0.0.1:13792   pid 97595
+# The run's logs are next to this file (keel-e2e.log, provider.log,
+# requests.log). Issue #62 correctly notes that these two pid lines alone are
+# not reclaim evidence; the kill-time snapshot was not archived.
+#
+# Reconstruction check (2026-12-09): neither historical pid nor either listening
+# socket exists on this machine any more, so the historical kill-time ps/lsof
+# snapshot cannot be rebuilt. The rerun below is the reproducible reclaim
+# evidence: both daemons started, snapshotted while listening, SIGTERM'd, and
+# snapshotted again (empty). No output here is reconstructed or invented.
+
+## Historical pids (as recorded during the E2E)
 keel=21384
 fake-provider=97595
+
+## Reconstruction check (2026-12-09)
+$ ps -p 21384 -o pid,etime,command
+  PID ELAPSED COMMAND
+exit=1
+$ ps -p 97595 -o pid,etime,command
+  PID ELAPSED COMMAND
+exit=1
+$ lsof -nP -iTCP:13791 -iTCP:13792 -sTCP:LISTEN
+exit=1
+# -> history snapshot unavailable; ps exit=1 means "no such process", the empty
+#    lsof means no listener. Covered by the fresh rerun.
+
+## Current rerun (2026-12-09 03:19-03:20 +08:00)
+#
+# Same two daemons, same ports, same archived E2E home and binary:
+#   $ cd /Users/kzf/Dev/GitHub/jixoai/keel-e2e-home-provider-bootstrap
+#   $ python3 -I <evidence>/fake-provider.py 13792 &
+#   $ KEEL_SECRET_KEY="$(cat secret.key)" ./keel serve \
+#       --config ./config.toml \
+#       -web-dir /Users/kzf/Dev/GitHub/jixoai/keel-worktrees/provider-bootstrap/web/dist/web/keel/Keel \
+#       -cas ./cas &
+# (The secret key value is never printed; only its file path appears above.
+#  The binary is the 2026-12-07 E2E build; this rerun exercises process
+#  lifecycle, not product code.)
+
+### Before reclaim (both listening)
+$ ps -p 22729 -o pid,etime,command
+  PID ELAPSED COMMAND
+22729   00:12 ./keel serve --config /Users/kzf/Dev/GitHub/jixoai/keel-e2e-home-provider-bootstrap/config.toml -web-dir /Users/kzf/Dev/GitHub/jixoai/keel-worktrees/provider-bootstrap/web/dist/web/keel/Keel -cas /Users/kzf/Dev/GitHub/jixoai/keel-e2e-home-provider-bootstrap/cas
+exit=0
+$ ps -p 21450 -o pid,etime,command
+  PID ELAPSED COMMAND
+21450   00:30 python3 -I /Users/kzf/Dev/GitHub/jixoai/keel-worktrees/provider-bootstrap-p2/openspec/changes/archive/2026-12-07-keel-provider-bootstrap/evidence/fake-provider.py 13792
+exit=0
+$ lsof -nP -iTCP:13791 -iTCP:13792 -sTCP:LISTEN
+COMMAND     PID USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
+python3.1 21450  kzf    3u   IPv4 0x74044ea738035104      0t0  TCP 127.0.0.1:13792 (LISTEN)
+keel      22729  kzf    6u   IPv4 0x873bee048de455fc      0t0  TCP 127.0.0.1:13791 (LISTEN)
+exit=0
+
+### Reclaim keel (SIGTERM) and snapshot
+$ kill -TERM 22729
+exit=0
+$ ps -p 22729 -o pid,etime,command
+  PID ELAPSED COMMAND
+exit=1
+$ lsof -nP -iTCP:13791 -sTCP:LISTEN
+exit=1
+
+### Reclaim fake-provider (SIGTERM) and final snapshot
+$ kill -TERM 21450
+exit=0
+$ ps -p 21450 -o pid,etime,command
+  PID ELAPSED COMMAND
+exit=1
+$ lsof -nP -iTCP:13791 -iTCP:13792 -sTCP:LISTEN
+exit=1
+$ ps -p 22729 -o pid,command
+  PID COMMAND
+exit=1
+
+### Orphan check after both kills
+$ ps aux | grep -E "keel serve|fake-provider" | grep -v grep
+(no output)
+$ lsof -nP -iTCP:13791 -iTCP:13792 -sTCP:LISTEN
+exit=1
+# -> both processes gone, both listening sockets released; nothing was left
+#    running by this evidence rerun.

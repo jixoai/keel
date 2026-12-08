@@ -125,6 +125,59 @@ test("TUI: 模型分区——保存失败时给出可读原因，Dialog 不关�
   expect(app.texts().join("\n")).toContain("env:S2API_KEY");
 });
 
+test("TUI: 模型分区——删除唯一 Provider 显式清空选择并被默认选择契约拒绝", async () => {
+  const app = await openModels();
+  await app.waitFor("id:settings-default-model");
+
+  // Converge the document to one provider and a default on it through the raw
+  // editor (the same write path the settings page uses).
+  await app.scroll("id:settings-models-scroll", 4000);
+  await app.press("id:settings-advanced");
+  const solo = {
+    schemaVersion: 1,
+    providers: [
+      {
+        id: "solo",
+        name: "Solo",
+        api: { type: "openai-chat-completions", baseUrl: "https://solo.example/v1" },
+        access: { type: "none" },
+        modelIds: ["deepseek-v4.1-flash"],
+      },
+    ],
+    selection: { providerId: "solo", modelId: "deepseek-v4.1-flash" },
+  };
+  await app.clear("id:settings-raw-document");
+  await app.type("id:settings-raw-document", JSON.stringify(solo));
+  await app.press("label:保存配置");
+  await app.scroll("id:settings-models-scroll", 0);
+  await app.waitFor("id:provider-card-solo");
+  expect(app.texts().join("\n")).toContain("solo/deepseek-v4.1-flash");
+
+  // The real delete path, not a hand-written candidate: open the card, ask to
+  // delete, confirm. `deleteProvider` clears the selection when no provider is
+  // left, so the refusal is the default-selection contract. Had it kept the
+  // old selection, the refusal would instead read "does not match any declared
+  // model" — the two messages are what distinguish an explicit clear from the
+  // silent dangling-default regression issue #62 names.
+  await app.press("label:配置 Solo");
+  await app.waitFor("id:provider-config-dialog");
+  await app.press("label:删除该 Provider");
+  await app.waitFor("id:settings-provider-delete");
+  await app.press("label:确认删除");
+  await app.waitFor("id:settings-save-issues");
+  const refusal = app.texts().join("\n");
+  expect(refusal).toContain("selection.modelId");
+  expect(refusal).toContain("a default selection is required");
+  expect(refusal).not.toContain("does not match any declared model");
+  expect(app.shows("id:provider-config-dialog")).toBe(true);
+
+  // Nothing landed: cancel and the solo default still serves.
+  await app.press("label:取消");
+  await app.waitFor("id:provider-config-dialog", { state: "gone" });
+  await app.waitFor("id:settings-default-model");
+  expect(app.texts().join("\n")).toContain("solo/deepseek-v4.1-flash");
+});
+
 test("TUI: 模型分区——添加 Provider 打开独立的 Add Provider sheet，不是一页式长表单", async () => {
   const app = await openModels();
   await app.waitFor("id:provider-add");

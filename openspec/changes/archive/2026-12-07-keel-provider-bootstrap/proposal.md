@@ -34,7 +34,9 @@ carries no selection of its own resolves it
   全流程测试。
 - **不做**：不新增/修改 Provider probe 协议；不保留旧字段/旧文档兼容层（alpha 零兼容）；
   不放宽「已有默认选择不得被静默清空」。`deleteProvider` 删除最后一个 Provider 时仍会被
-  服务端拒绝，这是同一契约的既有边界，不在本 change 扩大处理。
+  服务端拒绝（客户端显式清空 selection 后，候选文档与 serving 默认冲突），这是同一契约的
+  既有边界，不在本 change 扩大处理；测试只钉住现状（空 providers + 空 selection 在无默认
+  时合法，已有默认时拒绝），不代表本次实现了「删除最后一个 Provider 并自动回落」的产品流程。
 
 ## Capabilities
 

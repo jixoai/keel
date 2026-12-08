@@ -17,6 +17,29 @@ const openModelsWithoutSecrets = () =>
 const openModelsNoSelection = () =>
   open(HARNESS, { host: { params: { fixture: true, fixtureNoSelection: true } } });
 
+/** Write a providerId-only selection through the advanced raw editor (the one
+ * reader-facing path that can spell it) and pin the refusal. The minimal
+ * document keeps the case fast: an empty providers array is legal, so the
+ * verdict under test is the malformed selection, not a provider list error. */
+const expectProviderIdOnlyRefused = async (app: Awaited<ReturnType<typeof openModels>>) => {
+  await app.scroll("id:settings-models-scroll", 4000);
+  await app.press("id:settings-advanced");
+  await app.clear("id:settings-raw-document");
+  await app.type(
+    "id:settings-raw-document",
+    JSON.stringify({ schemaVersion: 1, providers: [], selection: { providerId: "s2api", modelId: "" } }),
+  );
+  await app.press("label:保存配置");
+  await app.waitFor("id:settings-save-issues");
+  const text = app.texts().join("\n");
+  expect(text).toContain("selection.modelId");
+  expect(text).toContain("model id is required");
+  // The failed save did not become the serving document.
+  const still = JSON.parse(app.value("id:settings-raw-document") ?? "") as Record<string, unknown>;
+  expect((still.selection as Record<string, unknown>).providerId).toBe("s2api");
+  expect((still.selection as Record<string, unknown>).modelId).toBe("");
+};
+
 const openAddSheet = async (app: Awaited<ReturnType<typeof openModels>>) => {
   await app.waitFor("id:provider-add");
   await app.press("label:添加 Provider");
@@ -940,6 +963,25 @@ test("TUI: 添加 Provider——无默认选择时取消草稿回到无 selectio
   await app.scroll("id:settings-models-scroll", 0);
   await app.waitFor("text:/还没有默认模型/");
   expect(app.texts().join("\n")).not.toContain("openai/");
+});
+
+test("TUI: 高级文档——无默认部署拒绝 providerId-only 选择", async () => {
+  // The raw editor is the one reader-facing path that can spell an arbitrary
+  // selection, so it pins the fixture/server verdict the add flow relies on:
+  // a providerId with no modelId is refused with selection.modelId even while
+  // no serving default exists — it must not fall into the "no default yet"
+  // allowance.
+  const app = await openModelsNoSelection();
+  await app.waitFor("text:/还没有默认模型/");
+  await expectProviderIdOnlyRefused(app);
+});
+
+test("TUI: 高级文档——已有默认时同样拒绝 providerId-only 选择", async () => {
+  // The same candidate on a serving-default deployment: same field path and
+  // message, not the "clearing the default" refusal.
+  const app = await openModels();
+  await app.waitFor("id:settings-default-model");
+  await expectProviderIdOnlyRefused(app);
 });
 
 test("TUI: 添加 Provider——第 4 步显示每个模型探测到的参数与来源", async () => {
