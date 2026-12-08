@@ -13,12 +13,13 @@
 
 ## 2. Store watcher
 
-- [x] 2.1 Add the per-tenant reference-counted probe (`internal/store/
-      tenant_watch.go`): the first `SubscribeSessionEvents` starts it through the
-      tenant pool (holding a handle reference), later subscribers share it, the
-      last cancel stops it, and a failed start logs once and falls back to the
-      30s scan. Verify: `go test ./internal/store/ -run
-      'TestSQLiteTenantWatch|TestSQLiteCrossStore'` passes.
+- [x] 2.1 Add the per-tenant reference-counted probe
+      (`internal/store/tenant_watch.go`): the first `SubscribeSessionEvents`
+      starts it through the tenant pool (holding a handle reference), later
+      subscribers share it, the last cancel stops it, and a failed start logs
+      once and falls back to the 30s scan. Verify:
+      `go test ./internal/store/ -run 'TestSQLiteTenantWatch|TestSQLiteCrossStore'`
+      passes.
 - [x] 2.2 Add `PublishTenantEvent(tenantID)` fanout to the session bus while
       keeping `PublishSessionEvent`; the subscription is registered before the
       probe starts and no bus lock is held while starting it. Verify: the
