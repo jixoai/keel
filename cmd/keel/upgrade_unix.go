@@ -74,10 +74,10 @@ func nativeConfirm(title, text string, alert bool) (bool, error) {
 // listenerPID resolves the pid of the process listening on addr. Unix has no
 // portable in-process API for this, so it asks lsof, which ships with macOS and
 // most Linux distributions. When lsof is missing, unsupported, or does not
-// return exactly one listening pid, the answer is "not provable": the caller
-// then refuses to end a process it cannot attribute, instead of guessing.
+// attribute the port to exactly one process, the answer is "not provable": the
+// caller then refuses to end a process it cannot attribute, instead of guessing.
 func listenerPID(addr string) (int, bool) {
-	host, port, err := net.SplitHostPort(addr)
+	_, port, err := net.SplitHostPort(addr)
 	if err != nil {
 		return 0, false
 	}
@@ -86,19 +86,24 @@ func listenerPID(addr string) (int, bool) {
 	if err != nil {
 		return 0, false
 	}
-	pids := make([]int, 0, 2)
+	// A dual-stack listener (or one socket bound on both families) reports the
+	// SAME pid more than once, so the pids are deduplicated before counting:
+	// one pid repeated is an unambiguous answer, two different pids is not.
+	seen := make(map[int]struct{}, 2)
 	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
 		pid, convErr := strconv.Atoi(strings.TrimSpace(line))
 		if convErr != nil || pid <= 0 {
 			continue
 		}
-		pids = append(pids, pid)
+		seen[pid] = struct{}{}
 	}
-	if len(pids) != 1 {
-		// Zero listeners or several: attribution is ambiguous (a dual-stack
-		// listener can report twice on Linux), so report "not provable".
+	if len(seen) != 1 {
+		// Zero listeners or two distinct owners: report "not provable" rather
+		// than guess.
 		return 0, false
 	}
-	_ = host
-	return pids[0], true
+	for pid := range seen {
+		return pid, true
+	}
+	return 0, false
 }
