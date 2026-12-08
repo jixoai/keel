@@ -1,0 +1,128 @@
+# desktop-exit Specification
+
+## ADDED Requirements
+
+### Requirement: Tray quit ends the product
+
+The packaged desktop app SHALL treat the tray's "退出 Keel", the platform quit
+key and the Dock's Quit as a product exit: the native client MUST ask its host
+to stop before quitting itself, and the host MUST stop the server, the worker
+and the recovery supervisor in that order, release the listener, and terminate
+the native client subtree. The tray's interaction design (menu items, icon,
+wake shortcut, close-to-hide) MUST NOT change.
+
+#### Scenario: tray quit on Windows
+- **WHEN** the reader chooses 退出 Keel from the tray
+- **THEN** the native client posts the host exit request, the host drains and
+  stops the server, releases the listener and terminates the native subtree
+- **AND** no `Keel.exe`, `keel.exe` or WebView2 helper remains
+- **AND** a fresh start immediately afterwards succeeds with no lock conflict
+
+#### Scenario: quit key and Dock Quit
+- **WHEN** the reader presses the platform quit key or chooses Quit from the
+  Dock or application menu
+- **THEN** the same exit request runs, not only the window's teardown
+
+### Requirement: The exit request is token-authoritative and host-scoped
+
+The host MUST accept `POST /v1/runtime/shutdown` only when three conditions
+hold: the request carries the per-launch capability the launcher exported to
+the native client, the transport peer is loopback, and this process was
+started by the desktop launcher. A missing or wrong token MUST answer 401 and
+MUST NOT start any teardown. A deployment without a desktop (a `keel serve`,
+`keel daemon` or browser-fallback launch) MUST answer 503 on the route, so a
+tenant credential can never end a process it does not own. The capability
+MUST be regenerated every launch, MUST travel in the child's environment (never
+argv, a URL or disk), and MUST NOT be logged.
+
+#### Scenario: bad token
+- **WHEN** a request presents a missing or wrong token
+- **THEN** the route answers 401 and no shutdown begins
+
+#### Scenario: non-loopback caller
+- **WHEN** a request arrives over a non-loopback peer, even with a leaked token
+- **THEN** the route answers 403 and no shutdown begins
+
+#### Scenario: server or daemon deployment
+- **WHEN** a `keel serve` or `keel daemon` process receives the route
+- **THEN** it answers 503 and keeps running
+
+### Requirement: The exit is ordered, bounded and idempotent
+
+The host MUST run one ordered teardown: cancel the serve context, drain SSE
+streams, stop the worker, shut the HTTP server down, then close stores, plugins
+and sidecars in reverse dependency order. The teardown MUST be bounded by a
+grace budget that outlasts the normal drain; when it overruns, the host MUST
+force-terminate the desktop process tree. A second trigger while the first
+teardown is running MUST be recorded and MUST NOT start a second teardown.
+
+#### Scenario: normal exit
+- **WHEN** the exit request arrives and the server stops inside the grace budget
+- **THEN** the host logs the ordered steps and returns a zero exit status
+
+#### Scenario: teardown overruns
+- **WHEN** the server does not stop inside the grace budget
+- **THEN** the host logs the timeout and force-terminates the desktop process
+  tree instead of hanging
+
+#### Scenario: request races the observed exit
+- **WHEN** the native client exits while its request is in flight, or the
+  host observes the child exit first
+- **THEN** exactly one teardown runs and the duplicate is logged with both
+  sources
+
+### Requirement: Either direction of failure still ends the product
+
+The host MUST observe the native client's exit and treat it as the same trigger:
+a tray quit that never reached the HTTP route (a crash, a kill, a racing
+request) MUST still stop the host. Conversely, when serve returns for any other
+reason (a host signal, an update relaunch, a failed start), the host MUST
+terminate the native client after a short grace instead of leaving a window with
+no server. A native client that finishes launching after the exit started MUST
+be terminated, not attached.
+
+#### Scenario: client crashes before requesting
+- **WHEN** the native client process ends without posting the request
+- **THEN** the host stops and logs the trigger as the observed child exit
+
+#### Scenario: host stops first
+- **WHEN** the host's serve loop returns without a deskop exit request
+- **THEN** the native client is asked to leave and terminated after the grace
+  instead of being orphaned in the other direction
+
+#### Scenario: late launch
+- **WHEN** the client finishes launching after the exit already started
+- **THEN** it is terminated instead of being attached to a stopping host
+
+### Requirement: Windows confines the desktop subtree to a Job Object
+
+On Windows the launcher MUST create a Job Object with
+`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`, assign the native client to it immediately
+after the client starts, and close the handle once the client exited or was
+terminated. Closing the last handle MUST terminate every process still in the
+job, including WebView2 and renderer children the host never observed. The
+force path MUST terminate the job before signalling the client's process group.
+The host itself and its detached self-update helper MUST NOT join the job: the
+update helper must outlive the host to replace its binary.
+
+#### Scenario: host killed while the client runs
+- **WHEN** the host process ends without running its exit teardown
+- **THEN** closing the job handle terminates the client and its WebView2
+  helpers
+
+#### Scenario: update relaunch
+- **WHEN** an update relaunch replaces the host binary
+- **THEN** the detached update helper survives, and only the native client
+  subtree was in the job
+
+### Requirement: Exit diagnostics are observable
+
+The host MUST log the trigger (`native-request`, `native-exit`,
+`serve-returned`), the ordered steps with elapsed time, the timeout with the
+budget it exceeded, and any duplicate trigger with the first source. The log
+MUST be emitted through the existing credential-redacting handler.
+
+#### Scenario: diagnosing a future orphan
+- **WHEN** an operator reads the host log after a quit
+- **THEN** the trigger, every ordered step and any forced termination are
+  visible with sources and durations

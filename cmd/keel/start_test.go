@@ -181,9 +181,9 @@ func withScaledWaiters(t *testing.T, primary, retry time.Duration) (*atomic.Bool
 	readyWindowsForLaunch = func() readyWindows {
 		return readyWindows{primary: primary, retry: retry}
 	}
-	launchNativeClientFunc = func(nativeClientLaunch) error {
+	launchNativeClientFunc = func(nativeClientLaunch) (*desktopNative, error) {
 		launched.Store(true)
-		return nil
+		return nil, nil
 	}
 	openBrowserFunc = func(string) error {
 		opened.Store(true)

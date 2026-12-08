@@ -156,6 +156,13 @@ var rules = []Rule{
 	route(http.MethodGet, "/v1/tenants/{id}/usage", ModeOperator, ""),
 	route(http.MethodGet, "/v1/runtime/status", ModeOperator, ""),
 	route(http.MethodPost, "/v1/runtime/drain", ModeOperator, ""),
+	// The desktop exit request is token-authoritative, not session- or
+	// operator-key-authoritative: the per-launch capability reaches only the
+	// native client (its environment) and the handler also demands a loopback
+	// peer. A deployment without a desktop answers 503 in the handler, so a
+	// tenant key can never end a serve/daemon process.
+	{Method: http.MethodPost, Pattern: "/v1/runtime/shutdown", Mode: ModePublic,
+		Note: "desktop launcher only; the per-launch X-Keel-Desktop-Token is the authority"},
 	route(http.MethodPost, "/v1/mcp/servers/{name}/signin", ModeOperator, ""),
 	// The legacy tenant provisioning API accepts KEEL_ADMIN_KEY or a
 	// super-admin principal; the handler enforces it (A4.2b deletes the route).

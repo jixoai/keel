@@ -112,6 +112,11 @@ type serveOptions struct {
 	// NoSignal leaves signal handling to the caller (an in-process daemon
 	// project runtime must not install its own handler).
 	NoSignal bool
+	// DesktopExit is the tray client's product-exit seam
+	// (POST /v1/runtime/shutdown). Only `keel start` with a native client
+	// wires it; nil (serve/daemon/browser fallback) answers 503 on the route
+	// and keeps the signal-driven lifecycle.
+	DesktopExit *httpapi.DesktopExit
 	// Modules is the project's effective module document. Board and superagent
 	// are assembled from this table; a disabled module opens no storage.
 	Modules deploymentconfig.ModulesConfig
@@ -1584,11 +1589,15 @@ func runServe(parent context.Context, opts serveOptions) error {
 		MetricsExporter: metricsExporter,
 		Ready:           st,
 		Drain:           drainer,
-		Logger:          log,
-		CASDir:          opts.CASDir,
-		Product:         product.api,
-		SessionOwner:    newSessionOwner(st, product.access),
-		SessionCreator:  newAccountSessionOwner(st, product.access),
+		// The tray client's product-exit request (issue #75). nil for serve,
+		// daemon and the browser fallback: those keep the signal-driven
+		// lifecycle and the route answers 503.
+		DesktopExit:    opts.DesktopExit,
+		Logger:         log,
+		CASDir:         opts.CASDir,
+		Product:        product.api,
+		SessionOwner:   newSessionOwner(st, product.access),
+		SessionCreator: newAccountSessionOwner(st, product.access),
 		// Plugin approvals live in a per-tenant derived session; a client must
 		// not be able to create that row and mint questions there.
 		ReservedSessionID: func(tenantID, sessionID uuid.UUID) bool {

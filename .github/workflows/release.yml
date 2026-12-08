@@ -100,6 +100,11 @@ jobs:
             echo "::error::the arm64 bundle does not grant the application capability; the tray would be a no-op"
             exit 1
           }
+          grep -Eq '"KEEL_DESKTOP_EXIT_TOKEN"' \
+            "$RUNNER_TEMP/native-arm64/Keel.app/Contents/Resources/nsh/capabilities.json" || {
+            echo "::error::the arm64 bundle does not grant KEEL_DESKTOP_EXIT_TOKEN; the tray quit could not stop the host (issue #75)"
+            exit 1
+          }
 
       - name: package the native client (x86_64)
         env:
@@ -129,6 +134,11 @@ jobs:
           grep -Eq '"application"[[:space:]]*:[[:space:]]*true' \
             "$RUNNER_TEMP/native-x86_64/Keel.app/Contents/Resources/nsh/capabilities.json" || {
             echo "::error::the x86_64 bundle does not grant the application capability; the tray would be a no-op"
+            exit 1
+          }
+          grep -Eq '"KEEL_DESKTOP_EXIT_TOKEN"' \
+            "$RUNNER_TEMP/native-x86_64/Keel.app/Contents/Resources/nsh/capabilities.json" || {
+            echo "::error::the x86_64 bundle does not grant KEEL_DESKTOP_EXIT_TOKEN; the tray quit could not stop the host (issue #75)"
             exit 1
           }
 
@@ -165,6 +175,10 @@ jobs:
           caps="$(unzip -p "$RUNNER_TEMP/client-windows-amd64.zip" nsh/capabilities.json)"
           grep -Eq '"application"[[:space:]]*:[[:space:]]*true' <<<"$caps" || {
             echo "::error::the Windows bundle does not grant the application capability; the tray would be a no-op"
+            exit 1
+          }
+          grep -Eq '"KEEL_DESKTOP_EXIT_TOKEN"' <<<"$caps" || {
+            echo "::error::the Windows bundle does not grant KEEL_DESKTOP_EXIT_TOKEN; the tray quit could not stop the host (issue #75)"
             exit 1
           }
 

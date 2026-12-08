@@ -159,16 +159,70 @@ func runStartCmd(args []string, stdout, stderr io.Writer) int {
 		opts.WebDir = web
 	}
 	opts.Log = slog.New(logsafe.New(slog.NewJSONHandler(stdout, &slog.HandlerOptions{Level: slog.LevelInfo})))
+	// A desktop host owns the product's lifetime: the tray "Quit Keel" must end
+	// the server, the worker and the native client together. The exit state
+	// machine (desktop_shutdown.go) is wired only when this launch has a
+	// native client; the browser fallback keeps the legacy "run until
+	// signalled" behavior.
+	if !*noOpen {
+		if client := desktopLaunchFor(runtimeDir, *addr); client != nil {
+			token, tree, err := prepareDesktopExit(stderr)
+			if err != nil {
+				fmt.Fprintf(stderr, "keel start: %v\n", err)
+				return 1
+			}
+			// The exit token reaches the native client through its own
+			// environment: never the URL, never disk. The client presents it on
+			// POST /v1/runtime/shutdown when the tray quit is chosen.
+			client.token = token
+			serveCtx, cancelServe := context.WithCancel(context.Background())
+			exit := newDesktopExit(desktopExitOptions{
+				Token: token,
+				Stop:  cancelServe,
+				Tree:  tree,
+				// The timeout path only: a runServe teardown that ignores its own
+				// 15s budget must not leave the host alive.
+				Exit: func(code int) { os.Exit(code) },
+				Log:  opts.Log,
+			})
+			opts.DesktopExit = exit.HTTPExit()
+			go func() {
+				defer exit.LaunchFinished()
+				native := launchNativeWhenReady(serveCtx, *addr, *client, stderr)
+				if native == nil {
+					return
+				}
+				exit.AttachNative(native)
+			}()
+			err = runServe(serveCtx, opts)
+			exit.ServeReturned(err)
+			// Serve can also return without a quit request (SIGTERM/Ctrl-C, an
+			// update relaunch, a failed start). Either way the host is going
+			// away, so the tray client must not outlive it: a window with no
+			// server behind it is the same orphan in the other direction.
+			if _, started := exit.Started(); !started {
+				exit.Request("serve-returned")
+			}
+			// Join the pending launch first: a client that finished starting
+			// after the exit began must be terminated, not returned past.
+			exit.WaitLaunch()
+			// Wait for the ordered teardown and the native tree to finish before
+			// returning: dropping the host process must never race a still-running
+			// child.
+			exit.Wait()
+			if err != nil {
+				opts.Log.Error("keel start failed", "err", err)
+				return 1
+			}
+			return 0
+		}
+	}
 	// The client waiter is off the startup path but must not outlive the server:
 	// cancel it as soon as runServe returns (e.g. an embedding caller or a test).
 	waitCtx, stopWaiting := context.WithCancel(context.Background())
 	defer stopWaiting()
 	if !*noOpen {
-		if client := desktopLaunchFor(runtimeDir, *addr); client != nil {
-			go launchNativeWhenReady(waitCtx, *addr, *client, stderr)
-		} else {
-			go openWhenReady(waitCtx, *addr, stderr)
-		}
+		go openWhenReady(waitCtx, *addr, stderr)
 	}
 	if err := runServe(context.Background(), opts); err != nil {
 		opts.Log.Error("keel start failed", "err", err)
@@ -236,6 +290,10 @@ type nativeClientLaunch struct {
 	Path string
 	Args []string
 	Env  []string
+	// token is the per-launch exit capability. It is appended to Env when the
+	// command is built (never exposed through Args, so it cannot reach logs or
+	// crash reports as part of the command line).
+	token string
 }
 
 // nativeClientLaunchFor resolves the embedded native client below root (a
@@ -294,11 +352,18 @@ func nativeClientCommand(client nativeClientLaunch) *exec.Cmd {
 	// os/exec uses the last duplicate key, so an explicit origin here overrides
 	// whatever the parent environment carried.
 	cmd.Env = append(env, client.Env...)
+	if client.token != "" {
+		cmd.Env = append(cmd.Env, desktopExitTokenEnv+"="+client.token)
+	}
 	return cmd
 }
 
-func launchNativeClient(client nativeClientLaunch) error {
-	return nativeClientCommand(client).Start()
+// launchNativeClientObserved starts the tray client and returns its exit
+// observation. The desktop host must see the child leave (a tray quit ends
+// only the window, and a host with no window is not a product), so the launch
+// and the wait live together here.
+func launchNativeClientObserved(client nativeClientLaunch) (*desktopNative, error) {
+	return startDesktopNative(client)
 }
 
 const (
@@ -337,21 +402,29 @@ func defaultReadyWindows() readyWindows {
 // Test seams. Production uses the real budget and effects; tests scale the
 // windows and record the launched surface instead of spawning it.
 var (
-	readyWindowsForLaunch  = defaultReadyWindows
-	launchNativeClientFunc = launchNativeClient
+	readyWindowsForLaunch = defaultReadyWindows
+	// launchNativeClientFunc is the launch seam. Tests record the launch
+	// instead of spawning a process and return a nil observation.
+	launchNativeClientFunc = launchNativeClientObserved
 	openBrowserFunc        = openBrowser
 )
 
 // readyHTTPClient bounds one readiness probe.
 var readyHTTPClient = &http.Client{Timeout: readyProbeTimeout}
 
-func launchNativeWhenReady(ctx context.Context, addr string, client nativeClientLaunch, stderr io.Writer) {
+// launchNativeWhenReady waits for readiness, then launches the tray client and
+// returns its exit observation (nil when the launch did not happen). The host
+// attaches the observation to its exit supervision.
+func launchNativeWhenReady(ctx context.Context, addr string, client nativeClientLaunch, stderr io.Writer) *desktopNative {
 	if !waitForReadyForLaunch(ctx, addr, stderr, "launch "+client.Path+" manually") {
-		return
+		return nil
 	}
-	if err := launchNativeClientFunc(client); err != nil {
+	launched, err := launchNativeClientFunc(client)
+	if err != nil {
 		fmt.Fprintf(stderr, "keel start: launch native client %s: %v\n", client.Path, err)
+		return nil
 	}
+	return launched
 }
 
 func openWhenReady(ctx context.Context, addr string, stderr io.Writer) {

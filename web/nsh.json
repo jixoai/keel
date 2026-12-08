@@ -39,7 +39,8 @@
     ],
     "process": {
       "env": [
-        "KEEL_AGENT_URL"
+        "KEEL_AGENT_URL",
+        "KEEL_DESKTOP_EXIT_TOKEN"
       ]
     },
     "audio": true,

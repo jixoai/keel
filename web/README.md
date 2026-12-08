@@ -81,6 +81,12 @@ web/
   `capabilities.application: true`：NSH 0.8 未授予时 window/menu/tray/global shortcut
   只发警告、全部 no-op。关闭按钮隐藏主窗口而不是销毁，托盘「显示 Keel」/第二实例/
   `mod+shift+k` 唤回同一窗口；关闭最后窗口不退出（tray 退出）。
+- 托盘「退出 Keel」= 产品完全退出（`src/desktop/exit.ts`）：客户端先
+  `POST /v1/runtime/shutdown`（`X-Keel-Desktop-Token` = 启动器导出的
+  `KEEL_DESKTOP_EXIT_TOKEN`，由 `nsh.json` `capabilities.process.env` 授予，1.5s 超时），
+  再 `Application.quit()`。host 顺序停 serve/worker（15s 预算），Windows 用 Job Object
+  连带 WebView2 子进程。页面/TUI/无 token 的开发启动不发请求（纯函数
+  `desktopExitPlan` 有单测）。
 - 仅桌面 host 生效（`nsh/desktop` 的 `isAvailable`）；web/TUI 是 no-op。
 
 ## 更新（设置 → 关于）
