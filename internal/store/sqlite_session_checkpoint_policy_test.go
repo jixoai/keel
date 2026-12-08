@@ -32,7 +32,7 @@ func TestSQLiteSessionCheckpointPolicyTwoHopRead(t *testing.T) {
 		t.Fatalf("unknown tenant get err = %v, want ErrNoSession", err)
 	}
 
-	doc := json.RawMessage(`{"maxCheckpoints":2,"ttlHours":12}`)
+	doc := json.RawMessage(`{ "maxCheckpoints" : 2, "ttlHours" : 12 }`)
 	revision, err := st.SetSessionCheckpointPolicy(ctx, tenant, session, doc)
 	if err != nil {
 		t.Fatalf("set override: %v", err)
@@ -43,6 +43,11 @@ func TestSQLiteSessionCheckpointPolicyTwoHopRead(t *testing.T) {
 	got, found, err := st.GetSessionCheckpointPolicy(ctx, tenant, session)
 	if err != nil || !found || got.Revision != 1 {
 		t.Fatalf("get override = (%+v, found=%v, err=%v)", got, found, err)
+	}
+	// PostgreSQL's jsonb discards insignificant whitespace; the SQLite row is
+	// compacted on write so both backends read back the same shape.
+	if string(got.Policy) != `{"maxCheckpoints":2,"ttlHours":12}` {
+		t.Fatalf("stored policy shape = %s, want compact JSON", got.Policy)
 	}
 	var decoded map[string]any
 	if err := json.Unmarshal(got.Policy, &decoded); err != nil {

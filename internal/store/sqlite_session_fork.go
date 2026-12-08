@@ -183,8 +183,12 @@ func (b *sqliteBackend) deleteSessionIfEmpty(ctx context.Context, tenantID, sess
 			                     WHERE r.tenant_id = $1 AND r.session_id = $2)
 			    AND NOT EXISTS (SELECT 1 FROM task_cards c
 			                     WHERE c.tenant_id = $1 AND c.session_id = $2)
-			    AND NOT EXISTS (SELECT 1 FROM session_placement p
-			                     WHERE p.tenant_id = $1 AND p.session_id = $2)`,
+			    AND NOT EXISTS (SELECT 1 FROM session_placement pl
+			                     WHERE pl.tenant_id = $1 AND pl.session_id = $2)
+			    AND NOT EXISTS (SELECT 1 FROM submissions sub
+			                     WHERE sub.tenant_id = $1 AND sub.session_id = $2)
+			    AND NOT EXISTS (SELECT 1 FROM session_checkpoint_policies pol
+			                     WHERE pol.tenant_id = $1 AND pol.session_id = $2)`,
 			tenantID.String(), sessionID.String())
 		if err != nil {
 			return fmt.Errorf("store: delete empty session: %w", err)

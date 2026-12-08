@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 	"time"
@@ -119,5 +120,26 @@ func TestSessionForkCleanupHelpers(t *testing.T) {
 	}
 	if deleted, err := st.DeleteSessionIfEmpty(ctx, tenant, withEvent); err != nil || deleted {
 		t.Fatalf("delete session with events = %v err=%v", deleted, err)
+	}
+	// A checkpoint policy override and a submission are durable references too.
+	withPolicy := uuid.New()
+	if err := st.CreateSession(ctx, tenant, withPolicy); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.SetSessionCheckpointPolicy(ctx, tenant, withPolicy, json.RawMessage(`{"maxCheckpoints":1}`)); err != nil {
+		t.Fatal(err)
+	}
+	if deleted, err := st.DeleteSessionIfEmpty(ctx, tenant, withPolicy); err != nil || deleted {
+		t.Fatalf("delete session with checkpoint policy = %v err=%v", deleted, err)
+	}
+	withSubmission := uuid.New()
+	if err := st.CreateSession(ctx, tenant, withSubmission); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := st.Submit(ctx, tenant, "cleanup-submission", withSubmission, uuid.New()); err != nil {
+		t.Fatal(err)
+	}
+	if deleted, err := st.DeleteSessionIfEmpty(ctx, tenant, withSubmission); err != nil || deleted {
+		t.Fatalf("delete session with submission = %v err=%v", deleted, err)
 	}
 }

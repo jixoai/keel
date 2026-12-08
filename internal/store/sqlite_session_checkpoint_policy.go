@@ -18,6 +18,7 @@ package store
 // server always narrows it against the tenant policy before use.
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -78,6 +79,15 @@ func (b *sqliteBackend) setSessionCheckpointPolicy(ctx context.Context, tenantID
 	if !json.Valid(document) {
 		return 0, fmt.Errorf("store: session checkpoint policy is not valid JSON")
 	}
+	// PostgreSQL stores the document as jsonb, which discards insignificant
+	// whitespace. Compact here so a SQLite row has the same stable shape; key
+	// order is preserved (jsonb may reorder, but the document is opaque to the
+	// store and narrowing never depends on order).
+	var compact bytes.Buffer
+	if err := json.Compact(&compact, document); err != nil {
+		return 0, fmt.Errorf("store: session checkpoint policy is not valid JSON")
+	}
+	document = compact.Bytes()
 	if tenantID == uuid.Nil || sessionID == uuid.Nil {
 		return 0, ErrNoSession
 	}

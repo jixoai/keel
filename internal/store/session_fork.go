@@ -148,9 +148,10 @@ func (s *Store) EnsureSessionActive(ctx context.Context, tenantID, sessionID uui
 }
 
 // DeleteSessionIfEmpty removes a session only when nothing durable refers to
-// it: no event, no run, no task card and no placement. A fork that failed
-// before any card/input leaves exactly such a row; a session with ledger facts
-// is archived instead, never deleted (the ledger is the audit truth).
+// it: no event, no run, no task card, no placement, no submission and no
+// checkpoint policy override. A fork that failed before any card/input leaves
+// exactly such a row; a session with ledger facts is archived instead, never
+// deleted (the ledger is the audit truth).
 func (s *Store) DeleteSessionIfEmpty(ctx context.Context, tenantID, sessionID uuid.UUID) (bool, error) {
 	if s.sqlite != nil {
 		return s.sqlite.deleteSessionIfEmpty(ctx, tenantID, sessionID)
@@ -167,8 +168,12 @@ func (s *Store) DeleteSessionIfEmpty(ctx context.Context, tenantID, sessionID uu
 		                    WHERE r.tenant_id = $1 AND r.session_id = $2)
 		   AND NOT EXISTS (SELECT 1 FROM task_cards c
 		                    WHERE c.tenant_id = $1 AND c.session_id = $2)
-		   AND NOT EXISTS (SELECT 1 FROM session_placement p
-		                    WHERE p.tenant_id = $1 AND p.session_id = $2)`,
+		   AND NOT EXISTS (SELECT 1 FROM session_placement pl
+		                    WHERE pl.tenant_id = $1 AND pl.session_id = $2)
+		   AND NOT EXISTS (SELECT 1 FROM submissions sub
+		                    WHERE sub.tenant_id = $1 AND sub.session_id = $2)
+		   AND NOT EXISTS (SELECT 1 FROM session_checkpoint_policies pol
+		                    WHERE pol.tenant_id = $1 AND pol.session_id = $2)`,
 		tenantID, sessionID)
 	if err != nil {
 		return false, fmt.Errorf("store: delete empty session: %w", err)

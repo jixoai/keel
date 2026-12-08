@@ -8,6 +8,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"path/filepath"
 	"testing"
@@ -141,6 +142,29 @@ func TestSQLiteSessionForkCleanupHelpers(t *testing.T) {
 	}
 	if deleted, err := st.DeleteSessionIfEmpty(ctx, tenant, withRun); err != nil || deleted {
 		t.Fatalf("delete session with runs = %v err=%v", deleted, err)
+	}
+	// A checkpoint policy override is durable session state: deleting the
+	// session would orphan the row.
+	withPolicy := uuid.New()
+	if err := st.CreateSession(ctx, tenant, withPolicy); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.SetSessionCheckpointPolicy(ctx, tenant, withPolicy, json.RawMessage(`{"maxCheckpoints":1}`)); err != nil {
+		t.Fatal(err)
+	}
+	if deleted, err := st.DeleteSessionIfEmpty(ctx, tenant, withPolicy); err != nil || deleted {
+		t.Fatalf("delete session with checkpoint policy = %v err=%v", deleted, err)
+	}
+	// A submission is durable request state too.
+	withSubmission := uuid.New()
+	if err := st.CreateSession(ctx, tenant, withSubmission); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := st.Submit(ctx, tenant, "cleanup-submission", withSubmission, uuid.New()); err != nil {
+		t.Fatal(err)
+	}
+	if deleted, err := st.DeleteSessionIfEmpty(ctx, tenant, withSubmission); err != nil || deleted {
+		t.Fatalf("delete session with submission = %v err=%v", deleted, err)
 	}
 }
 
