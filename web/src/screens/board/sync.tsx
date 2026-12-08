@@ -151,11 +151,19 @@ function credentialBadge(entry: BoardSyncEntryView, data: BoardSyncData) {
 
 function Metric(props: { label: string; value: string; tone?: string; testID?: string }) {
   return (
-    <View style={{ flexDirection: "column", gap: 2, minWidth: 96 }}>
+    <View style={{ flexDirection: "column", gap: 2, minWidth: 96, maxWidth: "100%", flexShrink: 1 }}>
       <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{props.label}</Text>
       <Text
         testID={props.testID}
-        style={{ fontFamily: font.mono, fontSize: typeScale.base, color: props.tone ?? color.foreground }}
+        style={{
+          fontFamily: font.mono,
+          fontSize: typeScale.base,
+          color: props.tone ?? color.foreground,
+          // The lag value is a sentence ("入站 2 待处理 · 最老 10 分钟 · …"):
+          // on a 320 phone it must wrap inside its card, not run past the edge.
+          minWidth: 0,
+          flexShrink: 1,
+        }}
       >
         {props.value}
       </Text>

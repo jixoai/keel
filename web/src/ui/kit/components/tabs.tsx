@@ -20,6 +20,7 @@
 // | selected | boolean? | false | the current tab (app-owned) |
 // | disabled | boolean? | false | cannot be pressed; dimmed |
 // | selectedStyle | StyleProp<ViewStyle>? | – | the face while selected (a tray fill for lists that carry no indicator, e.g. a wrapped list) |
+// | underline | boolean? | false | while selected, draws the selection underline under this tab (for a wrapped list, whose shared native indicator has no single bottom edge); it reads as `<tab testID>-underline` |
 // | onPress | () => void? | – | select this tab (also fired by arrow keys) |
 //
 // Props — TabsContent: `value` (this panel's tab), `current` (the selected
@@ -103,6 +104,7 @@ export function Tab(props: {
   testID?: string;
   style?: StyleProp<ViewStyle>;
   selectedStyle?: StyleProp<ViewStyle>;
+  underline?: boolean;
 }) {
   return (
     <NativeTab
@@ -143,6 +145,21 @@ export function Tab(props: {
         </Text>
       ) : null}
       {props.children}
+      {props.underline === true && props.selected === true ? (
+        <View
+          testID={props.testID ? `${props.testID}-underline` : undefined}
+          style={{
+            position: "absolute",
+            left: space.xs,
+            right: space.xs,
+            bottom: 0,
+            height: 2,
+            borderRadius: radius.pill,
+            backgroundColor: color.foreground,
+            pointerEvents: "none",
+          }}
+        />
+      ) : null}
     </NativeTab>
   );
 }

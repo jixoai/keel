@@ -19,7 +19,6 @@ import {
   Skeleton,
   Tab,
   Tabs,
-  alpha,
   color,
   font,
   lineHeight,
@@ -119,9 +118,11 @@ function StateTabs(props: { query: BoardQuery }) {
             testID={`board-state-tab-${state()}`}
             label={BOARD_STATE_TAB_LABEL[state()]}
             selected={selected()}
-            // A wrapped list has no indicator bar; the selected tab carries a
-            // quiet tray instead, so the current state stays findable at 390.
-            selectedStyle={isMobile() ? { backgroundColor: alpha(color.foreground, 0.06), borderRadius: radius.sm } : undefined}
+            // A wrapped list has no single shared bottom edge for the native
+            // indicator, so the selected tab carries its own 2px underline
+            // (the desktop indicator's color) plus the selected tray token.
+            selectedStyle={isMobile() ? { backgroundColor: color.selected, borderRadius: radius.sm } : undefined}
+            underline={isMobile()}
             onPress={() => {
               applyBoardQuery({ state: state() });
               reveal();
