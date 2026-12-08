@@ -258,6 +258,16 @@ func (a *authController) serve(w http.ResponseWriter, r *http.Request, next http
 		next.ServeHTTP(w, r)
 		return
 	}
+	// The tray client's product-exit request is token-authoritative (the
+	// per-launch capability in its environment) and has no session: the native
+	// client is a child process, not a signed-in account. The handler verifies
+	// the token, the loopback peer and whether this launch has a desktop at
+	// all; letting the session middleware answer first would turn "Quit Keel"
+	// into a 401 in any deployment that is not auth=local-only.
+	if desktopExitRoute(r.Method, path) {
+		next.ServeHTTP(w, r)
+		return
+	}
 	// A Chat SDK bridge sidecar is not a keel session: it authenticates with
 	// HMAC v1 on the board's bridge route (design §14.4). The board handler
 	// verifies the signature, replay nonce and the deployment tenant's switches;
@@ -1087,6 +1097,14 @@ func notificationTokenRoute(path string) bool {
 		return false
 	}
 	return parts[1] == "open" || parts[1] == "pixel"
+}
+
+// desktopExitRoute reports the tray client's product-exit request. Its
+// authority is the per-launch token the HTTP handler verifies, so the auth
+// edge forwards it without a session (the native client is a child process, not
+// a signed-in account).
+func desktopExitRoute(method, path string) bool {
+	return method == http.MethodPost && path == "/v1/runtime/shutdown"
 }
 
 func passwordChangeAllowed(r *http.Request) bool {

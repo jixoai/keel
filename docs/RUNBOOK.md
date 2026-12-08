@@ -258,7 +258,22 @@ Invoke-RestMethod -Method Put -Headers @{Authorization="Bearer $env:KEEL_ADMIN_K
 
 - Windows 无 code signing：浏览器下载的 zip 可能带 Mark-of-the-Web，SmartScreen 可能提示；
   `gh`/`curl` 下载通常不带 MOTW。记录实际提示，不要声称已签名。
-- `keel start` 是前台控制台进程；本版本没有托盘。关闭控制台会停止服务，浏览器标签失去连接。
+- `keel start` 是前台控制台进程，同时是桌面产品的 **host**：服务、worker 与托盘客户端
+  （`client\Keel.exe`）都归它管。没有原生客户端的构建才回退到浏览器。
+- **桌面退出语义**（0.11.x 起，issue #75）：托盘「退出 Keel」= 产品完全退出。客户端先
+  发 `POST /v1/runtime/shutdown`（`X-Keel-Desktop-Token` = 本次启动从环境拿到的能力值，
+  `KEEL_DESKTOP_EXIT_TOKEN`，仅 loopback），host 顺序执行
+  cancel serve → SSE 排水（3s）→ 停 worker → `http.Server.Shutdown`（10s）→ 逆向关闭
+  store/plugins（总预算 15s），随后终止 native 子树。Windows 用 Job Object
+  （`KILL_ON_JOB_CLOSE`）保证 WebView2 孙进程也一起退出；超时路径日志为
+  `desktop exit timeout action=force-terminate-process-tree`。
+- 反过来同样成立：host 自己退出（Ctrl-C/SIGTERM、自更新重启、启动失败）会终止托盘客户端，
+  不留「没有服务端的窗口」。
+- **诊断残留进程**：host 日志按顺序记录 `desktop exit requested source=…`、
+  `desktop exit step 1/3..3/3`、超时与 `desktop exit complete`；`source` 是
+  `native-request`（客户端请求）、`native-exit`（观察到客户端退出）或 `serve-returned`。
+  真机验收：托盘退出后 `tasklist | findstr /i "keel"` 为空，
+  `netstat -ano | findstr 13750` 为空；立即重启可正常进入。
 - `keel install` 只写 HKCU `Software\Classes\keel`、开始菜单快捷方式、`%LOCALAPPDATA%\Keel`，
   以及首次启动时解压的 `%USERPROFILE%\.keel\runtime\<version>`（或 `$KEEL_HOME\runtime\<version>`）；
   不触发 UAC；`keel uninstall --purge` 才删数据。

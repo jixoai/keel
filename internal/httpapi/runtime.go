@@ -141,10 +141,13 @@ func (s *Server) drainAdmits(r *http.Request) bool {
 }
 
 // runtimeControlPath reports the runtime admin routes, which stay reachable
-// while draining (they are admin-authenticated).
+// while draining (they are admin-authenticated). The desktop exit route is
+// included: it is token-authoritative and idempotent, so a quit request that
+// races the teardown is a duplicate it must still be able to answer (see
+// desktop.go).
 func runtimeControlPath(path string) bool {
 	switch path {
-	case "/v1/runtime/status", "/v1/runtime/drain":
+	case "/v1/runtime/status", "/v1/runtime/drain", "/v1/runtime/shutdown":
 		return true
 	}
 	return false

@@ -8,6 +8,7 @@
 import { UrlScheme } from "nsh";
 import { Application, GlobalShortcut, isAvailable, Tray, windows } from "nsh/desktop";
 import trayStar from "../../assets/tray-star.svg";
+import { installDesktopExit } from "./exit";
 import { type KeelLink, parseKeelLink } from "./links";
 
 export interface DesktopShellHandlers {
@@ -76,11 +77,18 @@ export function installDesktopShell(handlers: DesktopShellHandlers): () => void 
     /* another app may hold it; the tray and the window still work */
   });
 
+  // Tray "退出 Keel" (the quit role), the quit key and the Dock's Quit all
+  // reach this listener under NSH's explicit quit mode. It asks the Go host to
+  // exit first, so quitting the window cannot leave the server, supervisor and
+  // listener running with no way back (issue #75).
+  const offExit = installDesktopExit();
+
   return () => {
     offReopen();
     offSecond();
     offLink();
     offClosePress();
+    offExit();
     GlobalShortcut.unregisterAll();
     Tray.set(null);
   };

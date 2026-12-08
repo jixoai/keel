@@ -91,6 +91,10 @@ type Config struct {
 	// Control backs the runtime admin routes (GET /v1/runtime/status,
 	// POST /v1/runtime/drain). Nil answers 503 on those routes.
 	Control RuntimeControl
+	// DesktopExit backs POST /v1/runtime/shutdown, the tray client's explicit
+	// product-exit request. Nil answers 503: only the desktop launcher wires it,
+	// so serve/daemon builds cannot be ended over HTTP.
+	DesktopExit *DesktopExit
 	// MCPOAuth enables the MCP sign-in endpoints; nil answers 503.
 	MCPOAuth *MCPOAuth
 	// External is the external-gateway surface (AgentBackend sessions). Nil
@@ -235,6 +239,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /v1/tenants", s.createTenant)
 	s.registerAdminRoutes()
 	s.registerRuntimeRoutes()
+	s.registerDesktopExit()
 	s.registerExternalRoutes()
 	s.mux.HandleFunc("POST /v1/sessions", s.createSession)
 	s.mux.HandleFunc("POST /v1/sessions/{id}/input", s.input)

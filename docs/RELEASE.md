@@ -165,6 +165,39 @@ The tray icon is a dedicated `web/assets/tray-star.svg` imported by
 the web/Windows bundles). NSH treats an SVG tray icon as a template on macOS
 (alpha only, menu-bar text color) and keeps its fill on Windows.
 
+## Desktop exit semantics (issue #75)
+
+Both native clients run under `keel start`, which owns the product: the server,
+storage, worker, recovery supervisor and the tray client. Quitting the tray must
+therefore end the host too, or the window disappears while a server keeps
+listening (the orphan reported in issue #75).
+
+The client asks, the host stops: `web/src/desktop/exit.ts` posts
+`POST /v1/runtime/shutdown` with the per-launch `X-Keel-Desktop-Token` (exported
+by the launcher as `KEEL_DESKTOP_EXIT_TOKEN`, granted by `nsh.json`
+`capabilities.process.env`), then calls `Application.quit()`. The host
+(`cmd/keel/desktop_shutdown.go`, `internal/httpapi/desktop.go`) runs one ordered
+teardown — cancel serve, drain SSE, stop the worker, `http.Server.Shutdown`,
+close stores/plugins — bounded at 15s, then terminates the native subtree.
+Requirements for a release build:
+
+- the request is loopback-only and token-authoritative; `serve`/`daemon` answer
+  503, so only a desktop launch can be ended this way;
+- the host also observes the client's exit, and terminates the client when serve
+  stops first (host signal, update relaunch, failed start); either direction
+  must end the product;
+- on Windows the client is assigned to a Job Object with
+  `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` so WebView2 children die with the host;
+  the detached self-update helper stays outside the job (it must outlive the
+  host, change #74);
+- `nsh.json` must keep `capabilities.application` true and still grant both
+  environment names, or the tray quit falls back to killing only the window.
+
+**Windows real-machine verification is still pending for this semantic.** The
+release notes must not claim "Windows-verified exit" until a real run shows the
+tray quit leaving no `Keel.exe`/`keel.exe` in `tasklist`, no listener on 13750
+in `netstat -ano`, and a clean immediate restart.
+
 ## Windows application icon
 
 The Windows product is a zip containing the outer Go executable
