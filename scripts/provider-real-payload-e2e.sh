@@ -301,7 +301,10 @@ while time.monotonic() < deadline:
                             if isinstance(b, dict) and b.get('type') == 'text')
         if ev.get('kind') == 'run.finished':
             finished = payload
-    if final is not None:
+    # The assistant's end_turn commits before the run's settle (and its
+    # run.finished summary with the turn count), so wait for both rather than
+    # stopping at the first answer and recording turns:null.
+    if final is not None and finished is not None:
         break
     time.sleep(2)
 add('real completion returns content', bool(final and final.strip()), {'content': final})
