@@ -600,3 +600,142 @@ func TestModelsDocumentValidationStillRefusesClearingTheServingDefault(t *testin
 		t.Fatalf("the serving default changed after a refused clear: %+v", got)
 	}
 }
+
+// TestModelsDocumentValidationProviderIDOnlySelection pins the other half of
+// the selection vocabulary (issue #62): the server's defaultSelectionIssues
+// treats any non-zero selection as executable, so a providerId with no modelId
+// is refused with selection.modelId in BOTH serving states. Before any default
+// exists the candidate must not be mistaken for the zero-value "no default"
+// spelling, and after a default exists it must not fall through to the
+// "clearing the default" message either.
+func TestModelsDocumentValidationProviderIDOnlySelection(t *testing.T) {
+	providerIDOnly := json.RawMessage(`{
+		"providers": [
+			{"id": "tenant-gw", "api": {"type": "openai-chat-completions", "baseUrl": "https://gw.example.invalid/v1"},
+			 "access": {"type": "api-key", "env": "TENANT_GW_KEY"}, "modelIds": ["deepseek-v4.1-flash"]}
+		],
+		"selection": {"providerId": "tenant-gw", "modelId": ""}
+	}`)
+	zeroSelection := json.RawMessage(`{
+		"providers": [
+			{"id": "tenant-gw", "api": {"type": "openai-chat-completions", "baseUrl": "https://gw.example.invalid/v1"},
+			 "access": {"type": "api-key", "env": "TENANT_GW_KEY"}, "modelIds": ["deepseek-v4.1-flash"]}
+		],
+		"selection": {"providerId": "", "modelId": ""}
+	}`)
+	llm := testLLM(map[string]string{"TENANT_GW_KEY": "gw-key"}, "flat-key")
+
+	t.Run("no serving default", func(t *testing.T) {
+		rt := bootWithLLM(t, host.TenantConfig{Models: json.RawMessage(modelsDocumentNoDefault)}, llm)
+		t.Cleanup(func() { rt.Close(context.Background()) })
+
+		_, issues, err := rt.ValidateModelsDocument(providerIDOnly)
+		if err != nil {
+			t.Fatalf("validate providerId-only: %v", err)
+		}
+		if len(issues) != 1 || issues[0].Field != "selection.modelId" {
+			t.Fatalf("providerId-only issues = %+v, want selection.modelId", issues)
+		}
+		if !strings.Contains(issues[0].Message, "model id is required") {
+			t.Fatalf("providerId-only message = %q, want the factory's model-id verdict", issues[0].Message)
+		}
+		// The zero-value selection is the only legal "no default" spelling.
+		if _, issues, err := rt.ValidateModelsDocument(zeroSelection); err != nil || len(issues) > 0 {
+			t.Fatalf("zero-value selection = %+v / %v, want accepted", issues, err)
+		}
+	})
+
+	t.Run("serving default", func(t *testing.T) {
+		rt := bootWithLLM(t, host.TenantConfig{Models: json.RawMessage(modelsDocument)}, llm)
+		t.Cleanup(func() { rt.Close(context.Background()) })
+
+		_, issues, err := rt.ValidateModelsDocument(providerIDOnly)
+		if err != nil {
+			t.Fatalf("validate providerId-only: %v", err)
+		}
+		if len(issues) != 1 || issues[0].Field != "selection.modelId" {
+			t.Fatalf("providerId-only issues = %+v, want selection.modelId", issues)
+		}
+		// The verdict is the providerId-only issue, not the clearing-default
+		// message: the selection is malformed before it is a removal.
+		if strings.Contains(issues[0].Message, "a default selection is required") {
+			t.Fatalf("providerId-only was reported as a cleared default: %q", issues[0].Message)
+		}
+		if !strings.Contains(issues[0].Message, "model id is required") {
+			t.Fatalf("providerId-only message = %q, want the factory's model-id verdict", issues[0].Message)
+		}
+	})
+}
+
+// TestModelsDocumentValidationEmptyProvidersBoundary pins the delete-last-
+// provider edge of issue #62. The boundary itself is unchanged by the
+// bootstrap change: an empty providers array with the zero selection is a
+// legal document while no serving default exists (the extreme provider-only
+// draft), and the write path refuses the same document once it would drop a
+// serving default — the delete path must clear the selection explicitly, and
+// the refusal must leave the serving generation intact (no dangling default).
+func TestModelsDocumentValidationEmptyProvidersBoundary(t *testing.T) {
+	ctx := context.Background()
+	empty := json.RawMessage(`{"providers":[]}`)
+
+	t.Run("no serving default", func(t *testing.T) {
+		rt := bootWithLLM(t,
+			host.TenantConfig{Models: json.RawMessage(modelsDocumentNoDefault)},
+			testLLM(map[string]string{"TENANT_GW_KEY": "gw-key"}, "flat-key"))
+		t.Cleanup(func() { rt.Close(context.Background()) })
+
+		candidate, issues, err := rt.ValidateModelsDocument(empty)
+		if err != nil {
+			t.Fatalf("validate empty providers: %v", err)
+		}
+		if len(issues) != 0 {
+			t.Fatalf("an empty providers array with no default must be accepted: %+v", issues)
+		}
+		if candidate.Selection.ProviderID != "" || candidate.Selection.ModelID != "" {
+			t.Fatalf("empty document invented a selection: %+v", candidate.Selection)
+		}
+		// The builtin catalog still resolves when the document declares no
+		// providers; the acceptance fact is the empty issue list, not an empty
+		// catalog (the write path's removal protection compares these ids).
+		if len(candidate.ProviderIDs) == 0 {
+			t.Fatal("the builtin catalog should still resolve providers for an empty document")
+		}
+		if _, err := rt.ApplyModels(ctx, empty); err != nil {
+			t.Fatalf("apply empty providers: %v", err)
+		}
+		if rt.Models() == nil {
+			t.Fatal("the applied empty document must still carry a model service")
+		}
+		if got := rt.Models().DefaultSelection(); got.ProviderID != "" || got.ModelID != "" {
+			t.Fatalf("the empty document invented a default: %+v", got)
+		}
+	})
+
+	t.Run("serving default", func(t *testing.T) {
+		rt := bootWithLLM(t,
+			host.TenantConfig{Models: json.RawMessage(modelsDocument)},
+			testLLM(map[string]string{"TENANT_GW_KEY": "gw-key"}, "flat-key"))
+		t.Cleanup(func() { rt.Close(context.Background()) })
+		before := rt.Snapshot()
+
+		// What deleteProvider writes when the deleted row was the only
+		// provider: providers [] and the selection key gone (an explicit clear).
+		_, issues, err := rt.ValidateModelsDocument(empty)
+		if err != nil {
+			t.Fatalf("validate: %v", err)
+		}
+		if len(issues) != 1 || issues[0].Field != "selection.modelId" {
+			t.Fatalf("deleting the only provider issues = %+v, want selection.modelId", issues)
+		}
+		if !strings.Contains(issues[0].Message, "a default selection is required") {
+			t.Fatalf("refusal message = %q, want the existing default-selection contract", issues[0].Message)
+		}
+		if after := rt.Snapshot(); after.Revision != before.Revision || after.Generation != before.Generation {
+			t.Fatalf("a refused delete changed the generation: %d/%d -> %d/%d",
+				before.Revision, before.Generation, after.Revision, after.Generation)
+		}
+		if got := rt.Models().DefaultSelection(); got.ProviderID != "tenant-gw" || got.ModelID != "deepseek-v4.1-flash" {
+			t.Fatalf("the serving default changed after a refused delete: %+v", got)
+		}
+	})
+}

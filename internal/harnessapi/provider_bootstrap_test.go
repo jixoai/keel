@@ -12,6 +12,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
+	"sync"
 	"testing"
 
 	"github.com/google/uuid"
@@ -92,6 +94,32 @@ func (s runtimeSeams) ProbeProvider(ctx context.Context, providerID string) (mod
 	return service.ProbeProvider(ctx, providerID)
 }
 
+// recordingRuntime keeps the last candidate the settings write path validated
+// (issue #62). ProviderIDs is the fact the write path's removal protection
+// consumes; a test can then assert the PUT actually saw the provider instead of
+// re-deriving it from a second validation pass.
+type recordingRuntime struct {
+	runtimeSeams
+	mu   sync.Mutex
+	last ModelCandidate
+}
+
+func (r *recordingRuntime) ValidateModelsDocument(document json.RawMessage) (ModelCandidate, []modelcfg.Issue, error) {
+	candidate, issues, err := r.runtimeSeams.ValidateModelsDocument(document)
+	if err == nil && len(issues) == 0 {
+		r.mu.Lock()
+		r.last = candidate
+		r.mu.Unlock()
+	}
+	return candidate, issues, err
+}
+
+func (r *recordingRuntime) lastCandidate() ModelCandidate {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.last
+}
+
 // runMirror is the run-row mirror seam; the worker only reads it for logs.
 type runMirror struct{}
 
@@ -161,10 +189,11 @@ func TestProviderBootstrapWithoutDefaultSelection(t *testing.T) {
 	}
 	rt := bootBootstrapRuntime(t, deploymentRaw)
 	seams := runtimeSeams{rt: rt}
+	recorder := &recordingRuntime{runtimeSeams: seams}
 	settings := newFakeModelSettingsStore()
 	server := settingsServer(t, func(cfg *Config) {
 		cfg.ModelSettingsStore = settings
-		cfg.ModelSettingsRuntime = seams
+		cfg.ModelSettingsRuntime = recorder
 		cfg.ModelsLive = func() ModelCatalog { return seams }
 		cfg.ProviderProber = seams
 	})
@@ -271,9 +300,124 @@ func TestProviderBootstrapWithoutDefaultSelection(t *testing.T) {
 	if written.Selection.ProviderID != "magpie-bootstrap" || written.Selection.ModelID != "deepseek-v4.1-flash" {
 		t.Fatalf("final selection = %+v", written.Selection)
 	}
+	// The candidate the write path validated names the provider the document
+	// resolves to: the removal protection reads this list, so it must not be
+	// empty while the document declares and serves magpie-bootstrap.
+	if last := recorder.lastCandidate(); !slices.Contains(last.ProviderIDs, "magpie-bootstrap") {
+		t.Fatalf("final PUT candidate provider ids = %v, want magpie-bootstrap", last.ProviderIDs)
+	}
+	// The catalog the same runtime serves agrees with that candidate.
+	var providers providersResponse
+	if code := doSettingsJSON(t, client, http.MethodGet, server.URL+"/v1/providers", tenant, nil, &providers); code != 200 {
+		t.Fatalf("GET /v1/providers after the final PUT = %d", code)
+	}
+	ids := make([]string, 0, len(providers.Providers))
+	for _, view := range providers.Providers {
+		ids = append(ids, view.ProviderID)
+	}
+	if !slices.Contains(ids, "bootstrap-local") || !slices.Contains(ids, "magpie-bootstrap") {
+		t.Fatalf("providers after the final PUT = %v, want both declared providers", ids)
+	}
 }
 
 var _ agent.RunMirror = runMirror{}
+
+// TestProviderBootstrapActivatesTheLiveCatalog is the wiring half of the boot
+// contract (issue #62): a deployment with no models document answers 501 on the
+// registry endpoints, and the provider-only draft save makes the SAME runtime
+// serve them 200 — no restart and no re-boot. The write's own candidate names
+// the provider, so the deletion-protection fact and the live catalog agree.
+func TestProviderBootstrapActivatesTheLiveCatalog(t *testing.T) {
+	upstream := fakeUpstream(t)
+	tenant := uuid.New()
+	// A fresh deployment: no models document at all (the E2E home's shape).
+	rt := bootBootstrapRuntime(t, nil)
+	seams := runtimeSeams{rt: rt}
+	recorder := &recordingRuntime{runtimeSeams: seams}
+	server := settingsServer(t, func(cfg *Config) {
+		cfg.ModelSettingsStore = newFakeModelSettingsStore()
+		cfg.ModelSettingsRuntime = recorder
+		// The production wiring (cmd/keel): read the catalog off the current
+		// generation per request; a generation without provider configuration
+		// keeps answering 501.
+		cfg.ModelsLive = func() ModelCatalog {
+			if rt.Models() == nil {
+				return nil
+			}
+			return seams
+		}
+		cfg.ProviderProber = seams
+	})
+	client := server.Client()
+
+	// Before the write this process has no provider vocabulary.
+	for _, path := range []string{"/v1/providers", "/v1/models"} {
+		var body map[string]any
+		if code := doSettingsJSON(t, client, http.MethodGet, server.URL+path, tenant, nil, &body); code != http.StatusNotImplemented {
+			t.Fatalf("GET %s before bootstrap = %d %v, want 501", path, code, body)
+		}
+	}
+
+	draft := map[string]any{"providers": []any{map[string]any{
+		"id":       "magpie",
+		"name":     "Magpie",
+		"api":      map[string]any{"type": "openai-chat-completions", "baseUrl": upstream.URL + "/v1"},
+		"access":   map[string]any{"type": "api-key", "env": "BOOTSTRAP_KEY"},
+		"modelIds": []string{"deepseek-v4.1-flash"},
+	}}}
+	var written modelSettingsWriteResponse
+	if code := doSettingsJSON(t, client, http.MethodPut, server.URL+"/v1/settings/models", tenant, draft, &written); code != 200 {
+		t.Fatalf("PUT bootstrap draft = %d (%+v)", code, written)
+	}
+	if written.Selection.ModelID != "" {
+		t.Fatalf("bootstrap summary invented a default: %+v", written.Selection)
+	}
+	if last := recorder.lastCandidate(); !slices.Contains(last.ProviderIDs, "magpie") {
+		t.Fatalf("bootstrap candidate provider ids = %v, want magpie", last.ProviderIDs)
+	}
+	// The same runtime now carries the model service the write installed.
+	if rt.Models() == nil {
+		t.Fatal("the applied draft did not install a model service on the same runtime")
+	}
+
+	for _, path := range []string{"/v1/providers", "/v1/models"} {
+		var raw json.RawMessage
+		if code := doSettingsJSON(t, client, http.MethodGet, server.URL+path, tenant, nil, &raw); code != 200 {
+			t.Fatalf("GET %s after bootstrap = %d %s, want 200 on the same runtime", path, code, raw)
+		}
+		if !json.Valid(raw) {
+			t.Fatalf("GET %s body is not JSON: %s", path, raw)
+		}
+	}
+	var providers providersResponse
+	if code := doSettingsJSON(t, client, http.MethodGet, server.URL+"/v1/providers", tenant, nil, &providers); code != 200 {
+		t.Fatalf("GET /v1/providers after bootstrap = %d", code)
+	}
+	// The builtin catalog still ships its own providers; the write made the
+	// document's provider visible alongside them on the same generation.
+	found := false
+	for _, view := range providers.Providers {
+		if view.ProviderID == "magpie" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("providers after bootstrap = %+v, want magpie", providers.Providers)
+	}
+	var models modelsResponse
+	if code := doSettingsJSON(t, client, http.MethodGet, server.URL+"/v1/models", tenant, nil, &models); code != 200 {
+		t.Fatalf("GET /v1/models after bootstrap = %d", code)
+	}
+	found = false
+	for _, view := range models.Models {
+		if view.ProviderID == "magpie" && view.ModelID == "deepseek-v4.1-flash" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("models after bootstrap = %+v, want magpie/deepseek-v4.1-flash", models.Models)
+	}
+}
 
 // TestProviderBootstrapStillRefusesClearingTheDefault is the other side of the
 // bootstrap contract at the HTTP surface: once the serving document names a

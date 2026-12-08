@@ -2607,8 +2607,12 @@ export class FixtureClient implements SettingsApi, BoardApi {
       issues.push({ field: "schemaVersion", message: "schemaVersion must be 1" });
     }
     const rows = document.providers;
-    if (!Array.isArray(rows) || rows.length === 0) {
-      issues.push({ field: "providers", message: "providers must be a non-empty array" });
+    // An empty providers array is a legal document (the server's modelcfg
+    // accepts `{"providers":[]}`): it is the state after deleting the last
+    // provider, and `validateDocument` only refuses it when that deletion would
+    // also drop a serving default (below). Non-array is still a shape error.
+    if (!Array.isArray(rows)) {
+      issues.push({ field: "providers", message: "providers must be an array" });
     } else {
       rows.forEach((raw, index) => {
         const provider = asRecord(raw);
@@ -2631,15 +2635,20 @@ export class FixtureClient implements SettingsApi, BoardApi {
       });
     }
     const selection = asRecord(document.selection);
-    const modelId = typeof selection.modelId === "string" ? selection.modelId : "";
-    // The write path refuses a candidate that clears a default the serving
-    // document already has; before any default exists (fresh deployment) a
-    // provider-only candidate is legal, exactly like the server's runtime
-    // (issue #55). The stored document is the "serving" one here.
+    const modelId = typeof selection.modelId === "string" ? selection.modelId.trim() : "";
+    const providerId = typeof selection.providerId === "string" ? selection.providerId.trim() : "";
+    // The server's `defaultSelectionIssues` treats any non-zero selection as
+    // executable: a providerId-only candidate is resolved through the factory,
+    // which answers `selection.modelId: model id is required`. That verdict is
+    // the same before and after a default exists, so this branch must not fall
+    // through to the "no default yet" allowance. The zero-value selection (both
+    // empty) is the only "no default" spelling.
     const serving = asRecord(this.settingsState.document.selection);
-    const servingModelId = typeof serving.modelId === "string" ? serving.modelId : "";
+    const servingModelId = typeof serving.modelId === "string" ? serving.modelId.trim() : "";
     if (!modelId) {
-      if (servingModelId) {
+      if (providerId) {
+        issues.push({ field: "selection.modelId", message: "model id is required" });
+      } else if (servingModelId) {
         issues.push({
           field: "selection.modelId",
           message:
@@ -2648,7 +2657,6 @@ export class FixtureClient implements SettingsApi, BoardApi {
       }
     } else {
       const resolution = this.resolveSelection(document);
-      const providerId = typeof selection.providerId === "string" ? selection.providerId : "";
       const target = resolution.models.find(
         (model) => model.modelId === modelId && (!providerId || model.providerId === providerId),
       );

@@ -942,6 +942,35 @@ test("TUI: 添加 Provider——无默认选择时取消草稿回到无 selectio
   expect(app.texts().join("\n")).not.toContain("openai/");
 });
 
+test("TUI: 高级文档——providerId-only 在两种部署状态下都被拒绝", async () => {
+  // The raw editor is the one reader-facing path that can spell an arbitrary
+  // selection, so it pins the fixture/server verdict the add flow relies on:
+  // a providerId with no modelId is refused with selection.modelId in both the
+  // fresh (no default) and the serving-default launch. Before a default exists
+  // the candidate must not fall into the "no default yet" allowance.
+  const saveProviderIdOnly = async (app: Awaited<ReturnType<typeof openModels>>) => {
+    await app.scroll("id:settings-models-scroll", 4000);
+    await app.press("id:settings-advanced");
+    const document = JSON.parse(app.value("id:settings-raw-document") ?? "") as Record<string, unknown>;
+    await app.clear("id:settings-raw-document");
+    await app.type(
+      "id:settings-raw-document",
+      JSON.stringify({ ...document, selection: { providerId: "s2api", modelId: "" } }),
+    );
+    await app.press("label:保存配置");
+    await app.waitFor("id:settings-save-issues");
+    const text = app.texts().join("\n");
+    expect(text).toContain("selection.modelId");
+    expect(text).toContain("model id is required");
+    // The failed save did not become the serving document.
+    const still = JSON.parse(app.value("id:settings-raw-document") ?? "") as Record<string, unknown>;
+    expect((still.selection as Record<string, unknown>).providerId).toBe("s2api");
+    expect((still.selection as Record<string, unknown>).modelId).toBe("");
+  };
+  await saveProviderIdOnly(await openModels());
+  await saveProviderIdOnly(await openModelsNoSelection());
+});
+
 test("TUI: 添加 Provider——第 4 步显示每个模型探测到的参数与来源", async () => {
   const app = await openModels();
   await openAddSheet(app);
