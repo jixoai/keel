@@ -260,36 +260,6 @@ func exactDeclarationDocument(t *testing.T, rules map[string]any) []byte {
 	return raw
 }
 
-// declaredGroupsOf is the test's independent reading of the execution config:
-// which groups the merged rule map states. It deliberately does not call the
-// production helper, so a regression in the production helper cannot hide
-// behind the same logic.
-func declaredGroupsOf(config map[string]any) ModelDeclaration {
-	var groups ModelDeclaration
-	if properties, ok := config["properties"].(map[string]any); ok {
-		if value, ok := properties["contextWindow"]; ok && value != nil {
-			groups.ContextWindow = true
-		}
-		if value, ok := properties["supportsToolCall"]; ok && value != nil {
-			groups.Tools = true
-		}
-		if formats, ok := properties["inputFormat"].(map[string]any); ok {
-			if value, ok := formats["image"]; ok && value != nil {
-				groups.Image = true
-			}
-		}
-	}
-	if options, ok := config["options"].(map[string]any); ok {
-		if value, ok := options["maxOutputTokens"]; ok && value != nil {
-			groups.MaxOutputTokens = true
-		}
-		if value, ok := options["reasoningLevel"]; ok && value != nil {
-			groups.Reasoning = true
-		}
-	}
-	return groups
-}
-
 func TestExactModelDeclarationReadsGlobalModelRules(t *testing.T) {
 	document := exactDeclarationDocument(t, map[string]any{
 		"modelRules": []any{map[string]any{
@@ -461,17 +431,110 @@ func TestExactModelDeclarationNullClearIsNotADeclaration(t *testing.T) {
 	}
 }
 
-func TestExactModelDeclarationAgreesWithTheExecutedConfig(t *testing.T) {
-	// Every layer contributes to m1 with an exact rule; the declaration's group
-	// set must equal the group set of the config the resolver would decode.
-	// m2 has one global group only.
+func TestExactModelDeclarationIgnoresGlobSiteRules(t *testing.T) {
+	// A wildcard site rule names a family at a site, exactly like a wildcard
+	// modelRules entry names a family globally: it executes, but it is not an
+	// exact declaration about this model.
+	document := exactDeclarationDocument(t, map[string]any{
+		"siteRules": []any{map[string]any{
+			"match":   "m*",
+			"baseUrl": "https://gw.example/v1",
+			"config": map[string]any{"properties": map[string]any{
+				"contextWindow":    32000,
+				"supportsToolCall": false,
+			}},
+		}},
+	})
+	declaration := ExactModelDeclaration(document, "gw", APITypeOpenAIChatCompletions, "https://gw.example/v1", "m1")
+	if declaration.Capability() {
+		t.Fatalf("a glob site rule is a family rule, not an exact declaration: %+v", declaration)
+	}
+}
+
+func TestExactModelDeclarationReportsClearedGroups(t *testing.T) {
+	// The global rule states two groups; the provider rule clears one. A clear
+	// is not a declaration (the group must keep falling through), but it is an
+	// instruction the probe must carry: once the row is user-sourced by the
+	// surviving group, the cleared group executes as its zero value.
+	document := exactDeclarationDocument(t, map[string]any{
+		"modelRules": []any{map[string]any{
+			"match": "m1",
+			"config": map[string]any{"properties": map[string]any{
+				"contextWindow":    32000,
+				"supportsToolCall": false,
+			}},
+		}},
+		"providerModelRules": []any{map[string]any{
+			"providerId": "gw",
+			"modelId":    "m1",
+			"config":     map[string]any{"properties": map[string]any{"contextWindow": nil}},
+		}},
+	})
+	declaration := ExactModelDeclaration(document, "gw", APITypeOpenAIChatCompletions, "https://gw.example/v1", "m1")
+	if declaration.ContextWindow {
+		t.Fatalf("a cleared group is not declared: %+v", declaration)
+	}
+	if !declaration.Cleared.ContextWindow || declaration.Cleared.Tools || declaration.Cleared.Image ||
+		declaration.Cleared.Reasoning || declaration.Cleared.MaxOutputTokens {
+		t.Fatalf("cleared set = %+v, want only contextWindow", declaration.Cleared)
+	}
+	if !declaration.Tools || declaration.Capability() != declaration.Tools {
+		t.Fatalf("the surviving global group must still be declared: %+v", declaration)
+	}
+
+	// A later exact rule restores the group: it is declared, not cleared.
+	restored := exactDeclarationDocument(t, map[string]any{
+		"providerModelRules": []any{
+			map[string]any{"providerId": "gw", "modelId": "m1", "config": map[string]any{
+				"properties": map[string]any{"contextWindow": nil},
+			}},
+			map[string]any{"providerId": "gw", "modelId": "m1", "config": map[string]any{
+				"properties": map[string]any{"contextWindow": 64000},
+			}},
+		},
+	})
+	if got := ExactModelDeclaration(restored, "gw", APITypeOpenAIChatCompletions, "https://gw.example/v1", "m1"); !got.ContextWindow || got.Cleared.ContextWindow {
+		t.Fatalf("a restored group is declared, not cleared: %+v", got)
+	}
+
+	// A clear-only rule declares nothing but still reports the clear, which is
+	// what makes the row fall through entirely instead of claiming the group.
+	onlyClear := exactDeclarationDocument(t, map[string]any{
+		"providerModelRules": []any{map[string]any{
+			"providerId": "gw",
+			"modelId":    "m1",
+			"config":     map[string]any{"properties": map[string]any{"contextWindow": nil}},
+		}},
+	})
+	cleared := ExactModelDeclaration(onlyClear, "gw", APITypeOpenAIChatCompletions, "https://gw.example/v1", "m1")
+	if cleared.Capability() {
+		t.Fatalf("a clearing-only rule declares nothing: %+v", cleared)
+	}
+	if !cleared.Cleared.ContextWindow {
+		t.Fatalf("a clearing-only rule still reports the cleared group: %+v", cleared)
+	}
+}
+
+// TestExactModelDeclarationAgreesWithResolvedExecution checks the declaration
+// against the real resolver (catalog baseline + tenant overlay), not against a
+// second copy of the merge logic. Every group the declaration claims must equal
+// what resolution.Find says executes; every cleared group must be the zero
+// value the view resolves to.
+func TestExactModelDeclarationAgreesWithResolvedExecution(t *testing.T) {
 	document := exactDeclarationDocument(t, map[string]any{
 		"modelRules": []any{
+			// m1: declared by every non-glob layer below.
 			map[string]any{"match": "m1", "config": map[string]any{"properties": map[string]any{
 				"contextWindow": 32000,
 			}}},
-			map[string]any{"match": "m2", "config": map[string]any{"properties": map[string]any{
-				"supportsToolCall": false,
+			// m2: a family glob only; it must stay baseline-derived.
+			map[string]any{"match": "m2*", "config": map[string]any{"properties": map[string]any{
+				"contextWindow": 32000,
+			}}},
+			// m4: the later provider rule clears its context window.
+			map[string]any{"match": "m4", "config": map[string]any{"properties": map[string]any{
+				"contextWindow":    64000,
+				"supportsToolCall": true,
 			}}},
 		},
 		"modelApiRules": []any{map[string]any{
@@ -488,32 +551,127 @@ func TestExactModelDeclarationAgreesWithTheExecutedConfig(t *testing.T) {
 				"inputFormat": map[string]any{"image": true},
 			}},
 		}},
-		"providerModelRules": []any{map[string]any{
-			"providerId": "gw",
-			"modelId":    "m1",
-			"config": map[string]any{"options": map[string]any{
-				"maxOutputTokens": map[string]any{"max": 2048},
+		"providerModelRules": []any{
+			map[string]any{"providerId": "gw", "modelId": "m1", "config": map[string]any{
+				"options": map[string]any{"maxOutputTokens": map[string]any{"max": 2048}},
 			}},
-		}},
+			// m3: a clearing-only document; the model itself is introduced by
+			// the rule that names it.
+			map[string]any{"providerId": "gw", "modelId": "m3", "config": map[string]any{
+				"properties": map[string]any{"contextWindow": nil},
+			}},
+			// m4: contextWindow is cleared after the global rule states it.
+			map[string]any{"providerId": "gw", "modelId": "m4", "config": map[string]any{
+				"properties": map[string]any{"contextWindow": nil},
+			}},
+		},
 	})
-	doc, err := decodeJSONObject(document)
+	decoded, err := decodeJSONObject(document)
 	if err != nil {
 		t.Fatalf("decode document: %v", err)
 	}
-	decoded, err := decodeDocument(doc)
-	if err != nil {
-		t.Fatalf("decode rules: %v", err)
-	}
+	cat := loadTestCatalog(t, testCatalogDoc([]any{}))
+	resolution := resolveFrom(t, cat, mustOverlay(t, decoded, LegacyAgent{}))
 	provider := ProviderConfig{
 		ID:  "gw",
 		API: API{Type: APITypeOpenAIChatCompletions, BaseURL: "https://gw.example/v1"},
 	}
-	for _, modelID := range []string{"m1", "m2"} {
-		config, _ := evaluateModelConfig(provider, modelID, decoded)
-		want := declaredGroupsOf(config)
-		got := ExactModelDeclaration(document, "gw", provider.API.Type, provider.API.BaseURL, modelID)
-		if got != want {
-			t.Fatalf("%s declaration = %+v, executed config groups = %+v (config %#v)", modelID, got, want, config)
+
+	cases := []struct {
+		modelID      string
+		wantBaseline bool
+		wantUser     bool
+	}{
+		{"m1", false, true},  // every layer is exact
+		{"m2", true, false},  // family glob only
+		{"m3", false, false}, // clearing only: no declared group
+		{"m4", false, true},  // declared sibling group + cleared window
+	}
+	for _, test := range cases {
+		view := mustFindModel(t, resolution, "gw", test.modelID)
+		if view.Baseline != test.wantBaseline {
+			t.Fatalf("%s baseline = %v, want %v", test.modelID, view.Baseline, test.wantBaseline)
+		}
+		declaration := ExactModelDeclaration(document, "gw", provider.API.Type, provider.API.BaseURL, test.modelID)
+		if got := declaration.Capability(); got != test.wantUser {
+			t.Fatalf("%s declaration = %+v, capability = %v, want %v", test.modelID, declaration, got, test.wantUser)
+		}
+		facts := ProbeModelFacts{
+			ContextWindow:   view.Properties.ContextWindow,
+			MaxOutputTokens: view.Options.MaxOutputTokens.Max,
+			Reasoning: &ReasoningFacts{
+				Supported: len(view.Options.ReasoningLevel.Values) > 0,
+				Levels:    append([]string{}, view.Options.ReasoningLevel.Values...),
+			},
+			SupportsTools: &view.Properties.SupportsToolCall,
+		}
+		if view.Properties.InputFormat.Image {
+			facts.InputModalities = []string{"image"}
+		}
+		row := BuildProbeModels("gw", provider.API.Type, []ProbeModelInput{{
+			ModelID:     test.modelID,
+			Declared:    &facts,
+			Declaration: declaration,
+		}})[0]
+		if test.wantUser && row.Source != ProbeSourceUser {
+			t.Fatalf("%s source = %q, want user (the declaration is what executes)", test.modelID, row.Source)
+		}
+		if !test.wantUser && row.Source == ProbeSourceUser {
+			t.Fatalf("%s source = %q; a document without a declared group must not claim user", test.modelID, row.Source)
+		}
+		// Declared groups: the probe reports exactly the resolved value.
+		if declaration.ContextWindow && row.ContextWindow != view.Properties.ContextWindow {
+			t.Fatalf("%s contextWindow = %d, resolved = %d", test.modelID, row.ContextWindow, view.Properties.ContextWindow)
+		}
+		if declaration.MaxOutputTokens && row.MaxOutputTokens != view.Options.MaxOutputTokens.Max {
+			t.Fatalf("%s maxOutputTokens = %d, resolved = %d", test.modelID, row.MaxOutputTokens, view.Options.MaxOutputTokens.Max)
+		}
+		if declaration.Reasoning {
+			if row.SupportsReasoning != (len(view.Options.ReasoningLevel.Values) > 0) ||
+				strings.Join(row.ReasoningLevels, ",") != strings.Join(view.Options.ReasoningLevel.Values, ",") {
+				t.Fatalf("%s reasoning = %v %v, resolved = %v", test.modelID, row.SupportsReasoning, row.ReasoningLevels, view.Options.ReasoningLevel.Values)
+			}
+		}
+		if declaration.Image && row.SupportsImage != view.Properties.InputFormat.Image {
+			t.Fatalf("%s supportsImage = %v, resolved = %v", test.modelID, row.SupportsImage, view.Properties.InputFormat.Image)
+		}
+		if declaration.Tools && row.SupportsTools != view.Properties.SupportsToolCall {
+			t.Fatalf("%s supportsTools = %v, resolved = %v", test.modelID, row.SupportsTools, view.Properties.SupportsToolCall)
+		}
+		// Cleared groups: the resolved view executes the zero value. A cleared
+		// group is reported as zero on the row too once the row is user-sourced;
+		// a clear-only document declares nothing, so its row falls through
+		// entirely (the documented boundary of the fix).
+		if declaration.Cleared.ContextWindow {
+			if view.Properties.ContextWindow != 0 {
+				t.Fatalf("%s cleared contextWindow resolved to %d, want 0", test.modelID, view.Properties.ContextWindow)
+			}
+			if declaration.Capability() && row.ContextWindow != 0 {
+				t.Fatalf("%s cleared contextWindow = %d, want the executed 0", test.modelID, row.ContextWindow)
+			}
+		}
+		if declaration.Cleared.MaxOutputTokens && view.Options.MaxOutputTokens.Max != 0 {
+			t.Fatalf("%s cleared maxOutputTokens resolved to %d, want 0", test.modelID, view.Options.MaxOutputTokens.Max)
+		}
+		if declaration.Cleared.Reasoning && len(view.Options.ReasoningLevel.Values) != 0 {
+			t.Fatalf("%s cleared reasoning resolved to %v, want none", test.modelID, view.Options.ReasoningLevel.Values)
+		}
+		if declaration.Cleared.Image && view.Properties.InputFormat.Image {
+			t.Fatalf("%s cleared image resolved to true", test.modelID)
+		}
+		if declaration.Cleared.Tools && view.Properties.SupportsToolCall {
+			t.Fatalf("%s cleared tools resolved to true", test.modelID)
+		}
+		if declaration.Capability() {
+			if declaration.Cleared.Reasoning && (row.SupportsReasoning || len(row.ReasoningLevels) != 0) {
+				t.Fatalf("%s cleared reasoning row = %v %v, want none", test.modelID, row.SupportsReasoning, row.ReasoningLevels)
+			}
+			if declaration.Cleared.Image && row.SupportsImage {
+				t.Fatalf("%s cleared image reported as supported", test.modelID)
+			}
+			if declaration.Cleared.Tools && row.SupportsTools {
+				t.Fatalf("%s cleared tools reported as supported", test.modelID)
+			}
 		}
 	}
 }

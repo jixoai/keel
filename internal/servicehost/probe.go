@@ -165,9 +165,11 @@ func probeFactsOf(properties *provider.RemoteModelProperties) *modelcfg.ProbeMod
 //
 // The Declaration built beside these facts is the group gate: it names the
 // groups the document's exact rules state, so facts a baseline wildcard merely
-// filled are never credited to the user layer. Baseline itself is not that
-// gate — a matching siteRule declares a group without clearing Baseline, and
-// the declaration must still be able to supply its measured value.
+// filled are never credited to the user layer. Baseline is not that gate and
+// must not be used as one: it only says some rule named the model, while an
+// exact rule that states one group leaves the other groups to the baseline
+// (and a matching non-glob site rule now clears Baseline without stating every
+// group). The declaration alone decides which groups are user facts.
 func (m *modelsService) declaredFactsOf(providerID, modelID string) *modelcfg.ProbeModelFacts {
 	view, ok := m.resolution.Find(providerID, modelID)
 	if !ok {

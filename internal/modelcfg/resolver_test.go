@@ -564,6 +564,45 @@ func TestBaselineFlagMarksUndescribedModels(t *testing.T) {
 	}
 }
 
+// TestSiteRulesClearBaselineOnlyWithoutAGlob: a site rule that names the model
+// is an exact declaration — it clears Baseline, so the attempt may use the
+// window it states. A wildcard site rule names a family, not the model, and
+// leaves the model baseline-derived, exactly like a wildcard modelRules entry.
+func TestSiteRulesClearBaselineOnlyWithoutAGlob(t *testing.T) {
+	doc := testCatalogDoc([]any{
+		testProvider("gw", APITypeOpenAIChatCompletions, "https://gw.example/v1", "GW_KEY", "named", "family"),
+	})
+	doc["siteRules"] = []any{
+		map[string]any{
+			"match":   "family*",
+			"baseUrl": "https://gw.example/v1",
+			"config":  map[string]any{"properties": map[string]any{"contextWindow": 32000}},
+		},
+		map[string]any{
+			"match":   "named",
+			"baseUrl": "HTTPS://GW.Example/v1/",
+			"config":  map[string]any{"properties": map[string]any{"contextWindow": 64000}},
+		},
+	}
+	cat := loadTestCatalog(t, doc)
+	resolution := resolveFrom(t, cat, Overlay{})
+
+	named := mustFindModel(t, resolution, "gw", "named")
+	if named.Baseline {
+		t.Fatalf("a model named by a site rule is not baseline-derived: %#v", named)
+	}
+	if named.Properties.ContextWindow != 64000 {
+		t.Fatalf("named contextWindow = %d, want the site rule's 64000", named.Properties.ContextWindow)
+	}
+	family := mustFindModel(t, resolution, "gw", "family")
+	if !family.Baseline {
+		t.Fatalf("a model matched only by a wildcard site rule must stay baseline-derived: %#v", family)
+	}
+	if family.Properties.ContextWindow != 32000 {
+		t.Fatalf("family contextWindow = %d, want the wildcard's 32000", family.Properties.ContextWindow)
+	}
+}
+
 // TestStaticHeadersMakeAProviderUnexecutable: no runtime driver can carry
 // api.headers today, so a provider that declares them must not present itself
 // as executable (the settings view shows the issue instead).

@@ -6,15 +6,23 @@ package servicehost
 // supplies them. Before the fix the declaration scan read only
 // providerModelRules, so a provider whose model was configured by a global
 // rule was labeled catalog/heuristic with facts the executor would never use.
+//
+// The siteRules cases pin the second half of the contract: a rule without a
+// glob names the model (it must clear the resolver's Baseline so the attempt
+// uses the window), while a rule with a glob names a family and must not be
+// reported as an exact declaration. The cleared-group cases pin the executed
+// value on a user-sourced row.
 
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"github.com/jixoai/keel/internal/kernel"
 	"github.com/jixoai/keel/internal/modelcfg"
 )
 
@@ -105,6 +113,18 @@ func exactDeclAssertMatchesExecution(t *testing.T, service *modelsService, probe
 	if row.SupportsTools != view.Properties.SupportsToolCall {
 		t.Fatalf("supportsTools = %v, executed = %v", row.SupportsTools, view.Properties.SupportsToolCall)
 	}
+	// The attempt is the other half of the contract: a context window the
+	// resolver treats as baseline-derived is withheld from compaction, so a
+	// user-labeled row must match what the attempt actually uses. This is the
+	// check that catches a rule layer (siteRules) declaring facts without
+	// clearing Baseline.
+	active, err := service.Resolve(context.Background(), kernel.Scope{}, json.RawMessage(fmt.Sprintf(`{"providerId":"gw","modelId":%q}`, modelID)))
+	if err != nil {
+		t.Fatalf("Resolve %s: %v", modelID, err)
+	}
+	if row.ContextWindow != active.ContextWindow {
+		t.Fatalf("contextWindow = %d, the attempt would use %d", row.ContextWindow, active.ContextWindow)
+	}
 	return row
 }
 
@@ -167,6 +187,47 @@ func TestProviderProbeSiteRuleIsUserSource(t *testing.T) {
 	if row.ContextWindow != 52000 || row.SupportsTools {
 		t.Fatalf("declared facts not reported: %+v", row)
 	}
+	// A site rule without a glob names the model, so the resolver must not keep
+	// treating the model as baseline-derived (that is what withheld the window
+	// from the attempt before this fix).
+	if view, ok := service.resolution.Find("gw", exactDeclModelID); !ok || view.Baseline {
+		t.Fatalf("a non-glob site rule must clear Baseline: view=%+v found=%v", view, ok)
+	}
+}
+
+// TestProviderProbeGlobSiteRuleIsNotAUserDeclaration: a site rule with a model
+// glob names a family, not the model. It must not label the row user, and the
+// resolver must keep the model baseline-derived (so the attempt withholds the
+// window instead of compacting at a family guess).
+func TestProviderProbeGlobSiteRuleIsNotAUserDeclaration(t *testing.T) {
+	upstream := exactDeclUpstream(t, exactDeclModelID)
+	probe, service := exactDeclProbeAt(t, upstream.URL+"/v1", map[string]any{
+		"siteRules": []any{map[string]any{
+			"match":   "*",
+			"baseUrl": upstream.URL + "/v1",
+			"config": map[string]any{"properties": map[string]any{
+				"contextWindow": 32000,
+			}},
+		}},
+	})
+	row := probeRow(t, probe, exactDeclModelID)
+	if row.Source == modelcfg.ProbeSourceUser {
+		t.Fatalf("source = %q; a glob site rule names a family, not this model", row.Source)
+	}
+	view, ok := service.resolution.Find("gw", exactDeclModelID)
+	if !ok {
+		t.Fatalf("model %s not resolved", exactDeclModelID)
+	}
+	if !view.Baseline {
+		t.Fatalf("a glob site rule must leave the model baseline-derived: %#v", view)
+	}
+	active, err := service.Resolve(context.Background(), kernel.Scope{}, json.RawMessage(fmt.Sprintf(`{"providerId":"gw","modelId":%q}`, exactDeclModelID)))
+	if err != nil {
+		t.Fatalf("Resolve: %v", err)
+	}
+	if active.ContextWindow != 0 {
+		t.Fatalf("attempt contextWindow = %d, want the baseline window withheld", active.ContextWindow)
+	}
 }
 
 // TestProviderProbeProviderRuleOverridesGlobal: providerModelRules is the last
@@ -226,7 +287,55 @@ func TestProviderProbeNullClearDoesNotCountAsDeclaration(t *testing.T) {
 	if view.Properties.ContextWindow != 0 {
 		t.Fatalf("executed contextWindow = %d, want the null clear (0)", view.Properties.ContextWindow)
 	}
+	// The cleared group must show the executed value, not the catalog's 128K:
+	// this row is labeled user, so 128000 would contradict "保存后按它执行".
+	if row.ContextWindow != 0 {
+		t.Fatalf("contextWindow = %d; a cleared group must report the executed 0, not a lower layer's guess", row.ContextWindow)
+	}
+	if view.Baseline {
+		t.Fatal("the provider rule names the model, so it must not be baseline-derived")
+	}
+	// With the window cleared the model is not executable (the view carries the
+	// contextWindow issue); there is no attempt to compare against, and the
+	// row's 0 is the resolved view's value.
+	if view.Executable {
+		t.Fatal("a model whose context window is cleared must not be executable")
+	}
 	if row.SupportsTools != view.Properties.SupportsToolCall || row.SupportsTools {
 		t.Fatalf("cleared declaration must not fabricate tools: row=%v executed=%v", row.SupportsTools, view.Properties.SupportsToolCall)
+	}
+}
+
+// TestProviderProbeClearOnlyDocumentFallsBack: a document whose only statement
+// is a null clear declares no group, so the row is not user-sourced and falls
+// through the fallback chain (issue #100's second example). This is the
+// documented boundary of the P1-1 fix: the row says catalog, it does not claim
+// the configured model's facts.
+func TestProviderProbeClearOnlyDocumentFallsBack(t *testing.T) {
+	probe, service := exactDeclProbe(t, map[string]any{
+		"providerModelRules": []any{map[string]any{
+			"providerId": "gw",
+			"modelId":    exactDeclModelID,
+			"config": map[string]any{"properties": map[string]any{
+				"contextWindow": nil,
+			}},
+		}},
+	})
+	row := probeRow(t, probe, exactDeclModelID)
+	if row.Source != modelcfg.ProbeSourceCatalog {
+		t.Fatalf("source = %q; a clear-only document declares nothing", row.Source)
+	}
+	if row.ContextWindow != 128000 {
+		t.Fatalf("contextWindow = %d, want the catalog's 128000 fallback", row.ContextWindow)
+	}
+	view, ok := service.resolution.Find("gw", exactDeclModelID)
+	if !ok {
+		t.Fatalf("model %s not resolved", exactDeclModelID)
+	}
+	if view.Baseline {
+		t.Fatal("a providerModelRules entry names the model, so it must not be baseline-derived")
+	}
+	if view.Properties.ContextWindow != 0 {
+		t.Fatalf("executed contextWindow = %d, want the clear (0)", view.Properties.ContextWindow)
 	}
 }

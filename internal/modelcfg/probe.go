@@ -14,10 +14,11 @@ import (
 // guessing, what each model can do. This file owns the vocabulary of the second
 // answer, plus the fallback chain that produces it:
 //
-//	user declaration (the exact rules that would execute: a modelRules or
-//	  modelApiRules entry without a glob, a matching siteRules entry, or a
-//	  providerModelRules entry)                        strongest
-//	  ↓ fills only the groups the rule states
+//	user declaration (the exact rules that would execute: a modelRules,
+//	  modelApiRules or siteRules entry without a glob, or a providerModelRules
+//	  entry)                                          strongest
+//	  ↓ fills only the groups the rule states; a group a rule clears reports
+//	    the executed zero value on a user-sourced row
 //	upstream published fields (the /models entry)
 //	  ↓ fills the gaps
 //	built-in catalog facts for a model the catalog names
@@ -208,8 +209,12 @@ func BuildProbeModels(providerID, apiType string, inputs []ProbeModelInput) []Pr
 // mergeProbeModel is BuildProbeModels for one input.
 func mergeProbeModel(input ProbeModelInput, catalogFacts ProbeModelFacts, catalogNamed bool) ProbeModel {
 	id := strings.TrimSpace(input.ModelID)
+	// The user layer exists only when the document resolves the model and
+	// states at least one group. A document that only clears groups declares
+	// nothing, so the whole row falls through to the lower layers.
+	userActive := input.Declaration.Capability() && input.Declared != nil
 	declared := ProbeModelFacts{}
-	if input.Declaration.Capability() && input.Declared != nil {
+	if userActive {
 		declared = *input.Declared
 	}
 	catalog := ProbeModelFacts{}
@@ -220,7 +225,16 @@ func mergeProbeModel(input ProbeModelInput, catalogFacts ProbeModelFacts, catalo
 		{
 			facts:  declared,
 			source: ProbeSourceUser,
-			accept: func(_ ProbeModelFacts, field probeField) bool { return input.Declaration.claims(field) },
+			accept: func(_ ProbeModelFacts, field probeField) bool {
+				return userActive &&
+					(input.Declaration.claims(field) || input.Declaration.Cleared.claims(field))
+			},
+			// zero names the groups the declaration explicitly cleared: the
+			// executed value is the zero value, so a user-sourced row reports it
+			// instead of borrowing the catalog's or upstream's guess.
+			zero: func(field probeField) bool {
+				return userActive && input.Declaration.Cleared.claims(field)
+			},
 		},
 		{facts: factsOrZero(input.Upstream), source: ProbeSourceUpstream},
 		{facts: catalog, source: ProbeSourceCatalog},
@@ -233,12 +247,17 @@ func mergeProbeModel(input ProbeModelInput, catalogFacts ProbeModelFacts, catalo
 			if layer.accept != nil && !layer.accept(layer.facts, field) {
 				continue
 			}
-			if hasProbeFact(layer.facts, field) {
-				if rankOf(layer.source) < rankOf(source) {
-					source = layer.source
-				}
-				return layer.facts
+			cleared := layer.zero != nil && layer.zero(field)
+			if !cleared && !hasProbeFact(layer.facts, field) {
+				continue
 			}
+			if rankOf(layer.source) < rankOf(source) {
+				source = layer.source
+			}
+			if cleared {
+				return ProbeModelFacts{}
+			}
+			return layer.facts
 		}
 		return ProbeModelFacts{}
 	}
@@ -283,19 +302,19 @@ const (
 	probeFieldTools
 )
 
-// claims reports whether an exact document declaration states this group.
-func (d ModelDeclaration) claims(field probeField) bool {
+// claims reports whether a group set contains this group.
+func (g DeclarationGroups) claims(field probeField) bool {
 	switch field {
 	case probeFieldContext:
-		return d.ContextWindow
+		return g.ContextWindow
 	case probeFieldMaxOutput:
-		return d.MaxOutputTokens
+		return g.MaxOutputTokens
 	case probeFieldReasoning:
-		return d.Reasoning
+		return g.Reasoning
 	case probeFieldModalities:
-		return d.Image
+		return g.Image
 	case probeFieldTools:
-		return d.Tools
+		return g.Tools
 	default:
 		return false
 	}
@@ -326,6 +345,10 @@ type probeLayer struct {
 	// accept filters the groups this layer may supply. Nil accepts every group
 	// the layer publishes.
 	accept func(facts ProbeModelFacts, field probeField) bool
+	// zero names the groups this layer explicitly cleared. A cleared group is
+	// published with the zero value even though the facts carry no value for
+	// it: "cleared" is the executed fact. Nil means the layer clears nothing.
+	zero func(field probeField) bool
 }
 
 func factsOrZero(facts *ProbeModelFacts) ProbeModelFacts {
@@ -361,21 +384,58 @@ func containsModality(values []string, wanted string) bool {
 	return false
 }
 
-// ModelDeclaration records which capability groups a tenant document declares
-// exactly for one (providerId, modelId). A declaration is not the same as "the
-// document mentions the model": a pricing-only rule declares no capability,
-// so it must not be credited with the facts a lower layer supplied.
-type ModelDeclaration struct {
-	// ContextWindow reports properties.contextWindow is declared.
+// DeclarationGroups is a set of capability groups. It is the vocabulary shared
+// by the two questions a declaration answers: which groups an exact rule states
+// (ModelDeclaration's embedded set) and which ones it clears (Cleared).
+type DeclarationGroups struct {
+	// ContextWindow is properties.contextWindow.
 	ContextWindow bool
-	// MaxOutputTokens reports options.maxOutputTokens is declared.
+	// MaxOutputTokens is options.maxOutputTokens.
 	MaxOutputTokens bool
-	// Reasoning reports options.reasoningLevel is declared.
+	// Reasoning is options.reasoningLevel.
 	Reasoning bool
-	// Image reports properties.inputFormat.image is declared.
+	// Image is properties.inputFormat.image.
 	Image bool
-	// Tools reports properties.supportsToolCall is declared.
+	// Tools is properties.supportsToolCall.
 	Tools bool
+}
+
+// union returns the groups named by either set.
+func (g DeclarationGroups) union(other DeclarationGroups) DeclarationGroups {
+	return DeclarationGroups{
+		ContextWindow:   g.ContextWindow || other.ContextWindow,
+		MaxOutputTokens: g.MaxOutputTokens || other.MaxOutputTokens,
+		Reasoning:       g.Reasoning || other.Reasoning,
+		Image:           g.Image || other.Image,
+		Tools:           g.Tools || other.Tools,
+	}
+}
+
+// without drops every group the other set names. It computes the cleared set: a
+// group an exact rule addressed but the merged config does not state.
+func (g DeclarationGroups) without(other DeclarationGroups) DeclarationGroups {
+	return DeclarationGroups{
+		ContextWindow:   g.ContextWindow && !other.ContextWindow,
+		MaxOutputTokens: g.MaxOutputTokens && !other.MaxOutputTokens,
+		Reasoning:       g.Reasoning && !other.Reasoning,
+		Image:           g.Image && !other.Image,
+		Tools:           g.Tools && !other.Tools,
+	}
+}
+
+// ModelDeclaration records which capability groups a tenant document declares
+// exactly for one (providerId, modelId), and which groups it explicitly clears.
+// A declaration is not the same as "the document mentions the model": a
+// pricing-only rule declares no capability, so it must not be credited with the
+// facts a lower layer supplied.
+type ModelDeclaration struct {
+	DeclarationGroups
+	// Cleared names the groups a matching exact rule explicitly cleared (JSON
+	// Merge Patch null) without a later exact rule restoring a value. A clear is
+	// not a declaration of a fact and never makes a row user-sourced on its own;
+	// once another group declares the row, the cleared group's executed value
+	// (the zero value) is what a user-sourced row reports.
+	Cleared DeclarationGroups
 }
 
 // Capability reports whether the declaration states any capability fact.
@@ -385,12 +445,12 @@ func (d ModelDeclaration) Capability() bool {
 
 // ExactModelDeclaration reads a tenant models document (nil/empty is legal and
 // declares nothing) and reports which capability groups the exact rules for
-// (providerID, apiType, baseURL, modelID) state. It merges the layers in the
-// resolver's order through mergeModelRules — global modelRules without a glob,
-// modelApiRules matching apiType, siteRules matching baseURL, and
+// (providerID, apiType, baseURL, modelID) state, plus the groups they clear. It
+// merges the layers in the resolver's order through mergeModelRules — modelRules
+// and modelApiRules without a glob, siteRules matching baseURL, and
 // providerModelRules — so the answer is never a second, drifting scan of a
-// single rule list. A null value is a clear instruction, not a declaration of
-// a fact: the merge removes it, so a cleared group does not count.
+// single rule list. A glob names a family, not this model, and a null value is
+// a clear instruction, not a declaration of a fact: neither is a declaration.
 func ExactModelDeclaration(document []byte, providerID, apiType, baseURL, modelID string) ModelDeclaration {
 	trimmed := bytes.TrimSpace(document)
 	if len(trimmed) == 0 || string(trimmed) == "null" {
@@ -406,38 +466,82 @@ func ExactModelDeclaration(document []byte, providerID, apiType, baseURL, modelI
 	if err != nil {
 		return ModelDeclaration{}
 	}
-	config, _ := mergeModelRules(providerID, apiType, baseURL, modelID, decoded, true)
-	return declarationOfConfig(config)
+	merged := mergeModelRules(providerID, apiType, baseURL, modelID, decoded, true)
+	return ModelDeclaration{DeclarationGroups: declaredGroups(merged.config), Cleared: merged.cleared}
 }
 
-// declarationOfConfig reports the capability groups the merged rule config
-// states. JSON Merge Patch has already removed cleared (null) keys, so an
-// absent group is either never declared or explicitly cleared; neither is a
-// declaration.
-func declarationOfConfig(config map[string]any) ModelDeclaration {
-	var declaration ModelDeclaration
+// declaredGroups reports the capability groups the merged rule config states.
+// JSON Merge Patch has already removed cleared (null) keys, so an absent group
+// is either never declared or explicitly cleared; neither is a declaration.
+func declaredGroups(config map[string]any) DeclarationGroups {
+	var groups DeclarationGroups
 	if properties, ok := config["properties"].(map[string]any); ok {
 		if value, ok := properties["contextWindow"]; ok && value != nil {
-			declaration.ContextWindow = true
+			groups.ContextWindow = true
 		}
 		if value, ok := properties["supportsToolCall"]; ok && value != nil {
-			declaration.Tools = true
+			groups.Tools = true
 		}
 		if formats, ok := properties["inputFormat"].(map[string]any); ok {
 			if value, ok := formats["image"]; ok && value != nil {
-				declaration.Image = true
+				groups.Image = true
 			}
 		}
 	}
 	if options, ok := config["options"].(map[string]any); ok {
 		if value, ok := options["maxOutputTokens"]; ok && value != nil {
-			declaration.MaxOutputTokens = true
+			groups.MaxOutputTokens = true
 		}
 		if value, ok := options["reasoningLevel"]; ok && value != nil {
-			declaration.Reasoning = true
+			groups.Reasoning = true
 		}
 	}
-	return declaration
+	return groups
+}
+
+// addressedGroups reports which capability groups one rule config patch
+// addresses: a key present with a value or with null. It is the input to the
+// cleared-set computation: a group an exact rule addressed but the merged
+// config does not state was cleared. Clearing a parent object (properties or
+// options) addresses the groups it contains.
+func addressedGroups(patch map[string]any) DeclarationGroups {
+	var groups DeclarationGroups
+	switch properties := patch["properties"].(type) {
+	case map[string]any:
+		if _, ok := properties["contextWindow"]; ok {
+			groups.ContextWindow = true
+		}
+		if _, ok := properties["supportsToolCall"]; ok {
+			groups.Tools = true
+		}
+		if value, ok := properties["inputFormat"]; ok {
+			if value == nil {
+				groups.Image = true
+			} else if formats, ok := value.(map[string]any); ok {
+				if _, ok := formats["image"]; ok {
+					groups.Image = true
+				}
+			}
+		}
+	case nil:
+		if _, present := patch["properties"]; present {
+			groups.ContextWindow, groups.Tools, groups.Image = true, true, true
+		}
+	}
+	switch options := patch["options"].(type) {
+	case map[string]any:
+		if _, ok := options["maxOutputTokens"]; ok {
+			groups.MaxOutputTokens = true
+		}
+		if _, ok := options["reasoningLevel"]; ok {
+			groups.Reasoning = true
+		}
+	case nil:
+		if _, present := patch["options"]; present {
+			groups.MaxOutputTokens, groups.Reasoning = true, true
+		}
+	}
+	return groups
 }
 
 // catalogDocOnce decodes the embedded catalog document once. The embedded

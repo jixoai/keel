@@ -147,7 +147,7 @@ reasoningLevels[], supportsImage, supportsTools, source}`。`models` 仍是纯 i
 
 | 层 | 来源 | `source` |
 |---|---|---|
-| 1 | 文档里对该模型已有的精确能力声明：无 glob 的 `modelRules` / `modelApiRules`、匹配 baseUrl 的 `siteRules`、`providerModelRules`；按解析器顺序合并后只取它真正声明的组 | `user` |
+| 1 | 文档里对该模型已有的精确能力声明：无 glob 的 `modelRules` / `modelApiRules` / `siteRules`（`siteRules` 还须匹配归一化 baseUrl）、`providerModelRules`；按解析器顺序合并后只取它真正声明的组。glob 在任一层都只命名家族，不算精确声明；`null` 是 clear 而非声明 | `user` |
 | 2 | 上游 `/models` 条目发布的字段 | `upstream` |
 | 3 | 内置目录对该模型的记录（按 provider id，其次按同协议 + 同 model id 匹配） | `catalog` |
 | 4 | 保守默认：128K 上下文 / 4K 输出 / 无思考 / 纯文本 / 无工具 | `heuristic` |
@@ -155,6 +155,15 @@ reasoningLevels[], supportsImage, supportsTools, source}`。`models` 仍是纯 i
 `source` 是该行**最强贡献层**，不是"整行都来自它"的断言；例如一行可为
 `upstream` 而输出上限由目录补全。没有任何一层描述过的模型必须标
 `heuristic`，界面显示「未识别，可编辑」，绝不把保守默认当成探测事实。
+
+精确层与 baseline 是同一份判断：命中无 glob 的 `modelRules` / `modelApiRules` /
+`siteRules` 或 `providerModelRules` 的模型 `Baseline=false`，执行侧不再隐藏它的
+上下文窗口（只有 glob 命中的模型仍是 baseline，窗口被隐藏）。用户行
+（`source: user`）上被显式 clear 的组报告执行值（上下文/输出 `0`、能力 `false`），
+不能回落成目录的猜测；如果整份文档对该模型只有 clear、没有任何声明组，这一行不算
+用户行，整体走下方回落链——issue #100 的第二例（只有
+`providerModelRules.contextWindow: null`）因此仍显示 `catalog 128000`，而执行值是
+`0`，这是"clear 不是声明"的预期边界，不在 P1-1 的修复范围内。
 
 **上游字段**（不认识的键一律忽略，不报错）：
 
@@ -245,9 +254,15 @@ id"；`model_info` 里取不到 `context_length` 时不猜。思考档位只保�
   无模型数组的响应报错（`change keel-provider-probe-capabilities`）。
 - `internal/modelcfg/probe_test.go`：目录匹配（按 provider id / 同协议同 id）、
   保守默认行标 `heuristic`、上游覆盖目录、目录补上游缺口、用户声明逐组优先、
-  部分声明只吃掉自己声明的组、`ExactModelDeclaration` 的组识别。
+  部分声明只吃掉自己声明的组、`ExactModelDeclaration` 的四层组识别（含 glob
+  排除与 clear 组）、声明与真实 `Resolution.Find` 的逐组一致性。
+- `internal/modelcfg/resolver_test.go`：siteRules 无 glob 才清 `Baseline`，
+  glob siteRule 命中的模型仍是 baseline。
 - `internal/servicehost/probe_test.go`：三种上游形状经真实 `modelsService` 探针的
   参数与来源、未知模型保守默认、已声明模型标 `user`、demo 不带伪造行。
+- `internal/servicehost/probe_exact_decl_test.go`：四层规则各出一条 `user` 行并与
+  真实 `Resolve` 的 attempt 逐组对表；glob siteRule 不是 `user` 且 `Baseline`
+  保持；clear 组在用户行上报告执行值（0/false）；仅 clear 的文档整体回落。
 - `web/src/data/probe-capabilities.test.ts`：行查找/来源标签/摘要、只写改动组的
   稀疏补丁、清空写 `null`、原样不新增规则。
 - `web/src/screens/settings-provider-add.test.tsx`：第 4 步参数与来源展示、
