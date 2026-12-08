@@ -119,7 +119,7 @@ func (m *modelsService) ProbeProvider(ctx context.Context, providerID string) (m
 			DisplayName: model.DisplayName,
 			Upstream:    probeFactsOf(model.Properties),
 			Declared:    m.declaredFactsOf(view.ProviderID, model.ID),
-			Declaration: modelcfg.ExactModelDeclaration(m.document, view.ProviderID, model.ID),
+			Declaration: modelcfg.ExactModelDeclaration(m.document, view.ProviderID, view.API.Type, view.API.BaseURL, model.ID),
 		})
 	}
 	probe.ModelDetails = modelcfg.BuildProbeModels(view.ProviderID, view.API.Type, inputs)
@@ -160,10 +160,17 @@ func probeFactsOf(properties *provider.RemoteModelProperties) *modelcfg.ProbeMod
 // declaredFactsOf returns the resolved capability facts of a model the
 // document already declares exactly, so the probe reports what would execute
 // today rather than a catalog guess. A model absent from the resolution (a
-// brand-new upstream id) returns nil: there is nothing declared about it.
+// brand-new upstream id the document does not list) returns nil: there is
+// nothing declared about it.
+//
+// The Declaration built beside these facts is the group gate: it names the
+// groups the document's exact rules state, so facts a baseline wildcard merely
+// filled are never credited to the user layer. Baseline itself is not that
+// gate — a matching siteRule declares a group without clearing Baseline, and
+// the declaration must still be able to supply its measured value.
 func (m *modelsService) declaredFactsOf(providerID, modelID string) *modelcfg.ProbeModelFacts {
 	view, ok := m.resolution.Find(providerID, modelID)
-	if !ok || view.Baseline {
+	if !ok {
 		return nil
 	}
 	return &modelcfg.ProbeModelFacts{

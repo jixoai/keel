@@ -147,7 +147,7 @@ reasoningLevels[], supportsImage, supportsTools, source}`。`models` 仍是纯 i
 
 | 层 | 来源 | `source` |
 |---|---|---|
-| 1 | 文档里对该模型已有的精确 `providerModelRules` 能力声明（只取它真正声明的组） | `user` |
+| 1 | 文档里对该模型已有的精确能力声明：无 glob 的 `modelRules` / `modelApiRules`、匹配 baseUrl 的 `siteRules`、`providerModelRules`；按解析器顺序合并后只取它真正声明的组 | `user` |
 | 2 | 上游 `/models` 条目发布的字段 | `upstream` |
 | 3 | 内置目录对该模型的记录（按 provider id，其次按同协议 + 同 model id 匹配） | `catalog` |
 | 4 | 保守默认：128K 上下文 / 4K 输出 / 无思考 / 纯文本 / 无工具 | `heuristic` |

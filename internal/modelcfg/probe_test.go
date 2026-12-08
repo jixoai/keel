@@ -219,7 +219,7 @@ func TestExactModelDeclarationReadsTheDocument(t *testing.T) {
 			{"providerId":"gw","modelId":"m1","config":{"properties":{"contextWindow":65536,"inputFormat":{"image":true}},
 			 "options":{"maxOutputTokens":{"max":4096},"reasoningLevel":{"values":["off","high"],"map":{"off":{},"high":{}}}}}},
 			{"providerId":"gw","modelId":"m2","config":{"pricing":{"currency":"USD","input":0.1}}}]}`)
-	m1 := ExactModelDeclaration(document, "gw", "m1")
+	m1 := ExactModelDeclaration(document, "gw", APITypeOpenAIChatCompletions, "https://gw.example/v1", "m1")
 	if !m1.Capability() || !m1.ContextWindow || !m1.MaxOutputTokens || !m1.Reasoning || !m1.Image {
 		t.Fatalf("m1 declaration = %+v", m1)
 	}
@@ -227,15 +227,294 @@ func TestExactModelDeclarationReadsTheDocument(t *testing.T) {
 	if m1.Tools {
 		t.Fatalf("m1.tools = true; a rule without supportsToolCall must not claim it")
 	}
-	m2 := ExactModelDeclaration(document, "gw", "m2")
+	m2 := ExactModelDeclaration(document, "gw", APITypeOpenAIChatCompletions, "https://gw.example/v1", "m2")
 	if m2.Capability() {
 		t.Fatalf("a pricing-only rule declares no capability: %+v", m2)
 	}
-	if unknown := ExactModelDeclaration(document, "gw", "nope"); unknown.Capability() {
+	if unknown := ExactModelDeclaration(document, "gw", APITypeOpenAIChatCompletions, "https://gw.example/v1", "nope"); unknown.Capability() {
 		t.Fatalf("an unnamed model declares nothing: %+v", unknown)
 	}
-	if nilDoc := ExactModelDeclaration(nil, "gw", "m1"); nilDoc.Capability() {
+	if nilDoc := ExactModelDeclaration(nil, "gw", APITypeOpenAIChatCompletions, "https://gw.example/v1", "m1"); nilDoc.Capability() {
 		t.Fatalf("a nil document declares nothing: %+v", nilDoc)
+	}
+}
+
+// exactDeclarationDocument builds a tenant models document with one provider
+// and the supplied rule layers. The provider's base URL is the one the site
+// rule tests match against.
+func exactDeclarationDocument(t *testing.T, rules map[string]any) []byte {
+	t.Helper()
+	doc := map[string]any{
+		"schemaVersion": 1,
+		"providers": []any{
+			testProvider("gw", APITypeOpenAIChatCompletions, "https://gw.example/v1", "GW_KEY", "m1", "m2"),
+		},
+	}
+	for key, value := range rules {
+		doc[key] = value
+	}
+	raw, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatalf("marshal document: %v", err)
+	}
+	return raw
+}
+
+// declaredGroupsOf is the test's independent reading of the execution config:
+// which groups the merged rule map states. It deliberately does not call the
+// production helper, so a regression in the production helper cannot hide
+// behind the same logic.
+func declaredGroupsOf(config map[string]any) ModelDeclaration {
+	var groups ModelDeclaration
+	if properties, ok := config["properties"].(map[string]any); ok {
+		if value, ok := properties["contextWindow"]; ok && value != nil {
+			groups.ContextWindow = true
+		}
+		if value, ok := properties["supportsToolCall"]; ok && value != nil {
+			groups.Tools = true
+		}
+		if formats, ok := properties["inputFormat"].(map[string]any); ok {
+			if value, ok := formats["image"]; ok && value != nil {
+				groups.Image = true
+			}
+		}
+	}
+	if options, ok := config["options"].(map[string]any); ok {
+		if value, ok := options["maxOutputTokens"]; ok && value != nil {
+			groups.MaxOutputTokens = true
+		}
+		if value, ok := options["reasoningLevel"]; ok && value != nil {
+			groups.Reasoning = true
+		}
+	}
+	return groups
+}
+
+func TestExactModelDeclarationReadsGlobalModelRules(t *testing.T) {
+	document := exactDeclarationDocument(t, map[string]any{
+		"modelRules": []any{map[string]any{
+			"match": "m1",
+			"config": map[string]any{"properties": map[string]any{
+				"contextWindow":    32000,
+				"supportsToolCall": false,
+			}},
+		}},
+	})
+	declaration := ExactModelDeclaration(document, "gw", APITypeOpenAIChatCompletions, "https://gw.example/v1", "m1")
+	if !declaration.ContextWindow || !declaration.Tools {
+		t.Fatalf("global modelRules declaration = %+v, want contextWindow+tools", declaration)
+	}
+	if declaration.MaxOutputTokens || declaration.Reasoning || declaration.Image {
+		t.Fatalf("groups the rule does not state must not be declared: %+v", declaration)
+	}
+	// The rule is model-specific: the sibling model is not declared.
+	if sibling := ExactModelDeclaration(document, "gw", APITypeOpenAIChatCompletions, "https://gw.example/v1", "m2"); sibling.Capability() {
+		t.Fatalf("a rule for m1 must not declare m2: %+v", sibling)
+	}
+}
+
+func TestExactModelDeclarationIgnoresGlobModelRules(t *testing.T) {
+	// A wildcard names a family, not this model: it is a baseline, not an
+	// exact declaration, even though it would execute.
+	document := exactDeclarationDocument(t, map[string]any{
+		"modelRules": []any{map[string]any{
+			"match": "m*",
+			"config": map[string]any{"properties": map[string]any{
+				"contextWindow":    32000,
+				"supportsToolCall": false,
+			}},
+		}},
+	})
+	declaration := ExactModelDeclaration(document, "gw", APITypeOpenAIChatCompletions, "https://gw.example/v1", "m1")
+	if declaration.Capability() {
+		t.Fatalf("a glob rule is not an exact declaration: %+v", declaration)
+	}
+}
+
+func TestExactModelDeclarationMatchesModelAPIRules(t *testing.T) {
+	document := exactDeclarationDocument(t, map[string]any{
+		"modelApiRules": []any{map[string]any{
+			"match":   "m1",
+			"apiType": APITypeOpenAIChatCompletions,
+			"config": map[string]any{"options": map[string]any{
+				"maxOutputTokens": map[string]any{"max": 2048},
+			}},
+		}},
+	})
+	declaration := ExactModelDeclaration(document, "gw", APITypeOpenAIChatCompletions, "https://gw.example/v1", "m1")
+	if !declaration.MaxOutputTokens || declaration.Capability() != declaration.MaxOutputTokens {
+		t.Fatalf("matching modelApiRules declaration = %+v", declaration)
+	}
+	// The same rule must not declare the model under a different protocol.
+	if other := ExactModelDeclaration(document, "gw", APITypeAnthropicMessages, "https://gw.example/v1", "m1"); other.Capability() {
+		t.Fatalf("a modelApiRules rule does not match another apiType: %+v", other)
+	}
+}
+
+func TestExactModelDeclarationMatchesSiteRules(t *testing.T) {
+	document := exactDeclarationDocument(t, map[string]any{
+		"siteRules": []any{map[string]any{
+			"match":   "m1",
+			"baseUrl": "HTTPS://GW.Example/v1/",
+			"config": map[string]any{"properties": map[string]any{
+				"inputFormat": map[string]any{"image": true},
+			}},
+		}},
+	})
+	// The rule's base URL is normalized (scheme/host case, trailing slash).
+	declaration := ExactModelDeclaration(document, "gw", APITypeOpenAIChatCompletions, "https://gw.example/v1", "m1")
+	if !declaration.Image || declaration.Capability() != declaration.Image {
+		t.Fatalf("matching siteRules declaration = %+v", declaration)
+	}
+	// A different base URL is a different site and must not match.
+	if other := ExactModelDeclaration(document, "gw", APITypeOpenAIChatCompletions, "https://gw.example/v2", "m1"); other.Capability() {
+		t.Fatalf("a siteRules rule must not match another base URL: %+v", other)
+	}
+}
+
+func TestExactModelDeclarationProviderRuleOverridesGlobal(t *testing.T) {
+	document := exactDeclarationDocument(t, map[string]any{
+		"modelRules": []any{map[string]any{
+			"match": "m1",
+			"config": map[string]any{"properties": map[string]any{
+				"contextWindow":    32000,
+				"supportsToolCall": true,
+			}},
+		}},
+		"providerModelRules": []any{map[string]any{
+			"providerId": "gw",
+			"modelId":    "m1",
+			"config": map[string]any{"properties": map[string]any{
+				"contextWindow": 64000,
+			}},
+		}},
+	})
+	declaration := ExactModelDeclaration(document, "gw", APITypeOpenAIChatCompletions, "https://gw.example/v1", "m1")
+	if !declaration.ContextWindow || !declaration.Tools {
+		t.Fatalf("provider rule must merge over the global rule: %+v", declaration)
+	}
+
+	// The precedence is the executor's: the provider rule's value wins while
+	// the global rule's other group survives.
+	doc, err := decodeJSONObject(document)
+	if err != nil {
+		t.Fatalf("decode document: %v", err)
+	}
+	decoded, err := decodeDocument(doc)
+	if err != nil {
+		t.Fatalf("decode rules: %v", err)
+	}
+	config, _ := evaluateModelConfig(ProviderConfig{
+		ID:  "gw",
+		API: API{Type: APITypeOpenAIChatCompletions, BaseURL: "https://gw.example/v1"},
+	}, "m1", decoded)
+	executed, err := decodeModelConfig(config)
+	if err != nil {
+		t.Fatalf("decode executed config: %v", err)
+	}
+	if executed.Properties.ContextWindow != 64000 {
+		t.Fatalf("executed contextWindow = %d, want the provider rule's 64000", executed.Properties.ContextWindow)
+	}
+	if !executed.Properties.SupportsToolCall {
+		t.Fatal("executed supportsToolCall = false, want the global rule's true")
+	}
+}
+
+func TestExactModelDeclarationNullClearIsNotADeclaration(t *testing.T) {
+	// The global rule states two groups; the provider rule clears the context
+	// window. Clearing is an instruction, not a declaration: the group must not
+	// be credited to the user layer, while the surviving group still is.
+	document := exactDeclarationDocument(t, map[string]any{
+		"modelRules": []any{map[string]any{
+			"match": "m1",
+			"config": map[string]any{"properties": map[string]any{
+				"contextWindow":    32000,
+				"supportsToolCall": false,
+			}},
+		}},
+		"providerModelRules": []any{map[string]any{
+			"providerId": "gw",
+			"modelId":    "m1",
+			"config": map[string]any{"properties": map[string]any{
+				"contextWindow": nil,
+			}},
+		}},
+	})
+	declaration := ExactModelDeclaration(document, "gw", APITypeOpenAIChatCompletions, "https://gw.example/v1", "m1")
+	if declaration.ContextWindow {
+		t.Fatalf("a null clear must not be declared as a context window: %+v", declaration)
+	}
+	if !declaration.Tools || declaration.Capability() != declaration.Tools {
+		t.Fatalf("the surviving global group must still be declared: %+v", declaration)
+	}
+
+	// A document whose only rule clears a group declares no capability at all.
+	onlyClear := exactDeclarationDocument(t, map[string]any{
+		"providerModelRules": []any{map[string]any{
+			"providerId": "gw",
+			"modelId":    "m1",
+			"config":     map[string]any{"properties": map[string]any{"contextWindow": nil}},
+		}},
+	})
+	if cleared := ExactModelDeclaration(onlyClear, "gw", APITypeOpenAIChatCompletions, "https://gw.example/v1", "m1"); cleared.Capability() {
+		t.Fatalf("a clearing-only rule declares nothing: %+v", cleared)
+	}
+}
+
+func TestExactModelDeclarationAgreesWithTheExecutedConfig(t *testing.T) {
+	// Every layer contributes to m1 with an exact rule; the declaration's group
+	// set must equal the group set of the config the resolver would decode.
+	// m2 has one global group only.
+	document := exactDeclarationDocument(t, map[string]any{
+		"modelRules": []any{
+			map[string]any{"match": "m1", "config": map[string]any{"properties": map[string]any{
+				"contextWindow": 32000,
+			}}},
+			map[string]any{"match": "m2", "config": map[string]any{"properties": map[string]any{
+				"supportsToolCall": false,
+			}}},
+		},
+		"modelApiRules": []any{map[string]any{
+			"match":   "m1",
+			"apiType": APITypeOpenAIChatCompletions,
+			"config": map[string]any{"options": map[string]any{
+				"reasoningLevel": map[string]any{"values": anyStrings("off", "high")},
+			}},
+		}},
+		"siteRules": []any{map[string]any{
+			"match":   "m1",
+			"baseUrl": "https://gw.example/v1",
+			"config": map[string]any{"properties": map[string]any{
+				"inputFormat": map[string]any{"image": true},
+			}},
+		}},
+		"providerModelRules": []any{map[string]any{
+			"providerId": "gw",
+			"modelId":    "m1",
+			"config": map[string]any{"options": map[string]any{
+				"maxOutputTokens": map[string]any{"max": 2048},
+			}},
+		}},
+	})
+	doc, err := decodeJSONObject(document)
+	if err != nil {
+		t.Fatalf("decode document: %v", err)
+	}
+	decoded, err := decodeDocument(doc)
+	if err != nil {
+		t.Fatalf("decode rules: %v", err)
+	}
+	provider := ProviderConfig{
+		ID:  "gw",
+		API: API{Type: APITypeOpenAIChatCompletions, BaseURL: "https://gw.example/v1"},
+	}
+	for _, modelID := range []string{"m1", "m2"} {
+		config, _ := evaluateModelConfig(provider, modelID, decoded)
+		want := declaredGroupsOf(config)
+		got := ExactModelDeclaration(document, "gw", provider.API.Type, provider.API.BaseURL, modelID)
+		if got != want {
+			t.Fatalf("%s declaration = %+v, executed config groups = %+v (config %#v)", modelID, got, want, config)
+		}
 	}
 }
 

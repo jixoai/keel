@@ -14,7 +14,9 @@ import (
 // guessing, what each model can do. This file owns the vocabulary of the second
 // answer, plus the fallback chain that produces it:
 //
-//	user declaration (an exact providerModelRules entry)   strongest
+//	user declaration (the exact rules that would execute: a modelRules or
+//	  modelApiRules entry without a glob, a matching siteRules entry, or a
+//	  providerModelRules entry)                        strongest
 //	  ↓ fills only the groups the rule states
 //	upstream published fields (the /models entry)
 //	  ↓ fills the gaps
@@ -382,10 +384,14 @@ func (d ModelDeclaration) Capability() bool {
 }
 
 // ExactModelDeclaration reads a tenant models document (nil/empty is legal and
-// declares nothing) and reports the capability groups its exact
-// `providerModelRules` entry for (providerID, modelID) states. Null values are
-// a clear instruction, not a declaration of a fact, so they do not count.
-func ExactModelDeclaration(document []byte, providerID, modelID string) ModelDeclaration {
+// declares nothing) and reports which capability groups the exact rules for
+// (providerID, apiType, baseURL, modelID) state. It merges the layers in the
+// resolver's order through mergeModelRules — global modelRules without a glob,
+// modelApiRules matching apiType, siteRules matching baseURL, and
+// providerModelRules — so the answer is never a second, drifting scan of a
+// single rule list. A null value is a clear instruction, not a declaration of
+// a fact: the merge removes it, so a cleared group does not count.
+func ExactModelDeclaration(document []byte, providerID, apiType, baseURL, modelID string) ModelDeclaration {
 	trimmed := bytes.TrimSpace(document)
 	if len(trimmed) == 0 || string(trimmed) == "null" {
 		return ModelDeclaration{}
@@ -400,31 +406,35 @@ func ExactModelDeclaration(document []byte, providerID, modelID string) ModelDec
 	if err != nil {
 		return ModelDeclaration{}
 	}
+	config, _ := mergeModelRules(providerID, apiType, baseURL, modelID, decoded, true)
+	return declarationOfConfig(config)
+}
+
+// declarationOfConfig reports the capability groups the merged rule config
+// states. JSON Merge Patch has already removed cleared (null) keys, so an
+// absent group is either never declared or explicitly cleared; neither is a
+// declaration.
+func declarationOfConfig(config map[string]any) ModelDeclaration {
 	var declaration ModelDeclaration
-	for _, rule := range decoded.providerModelRules {
-		if rule.providerID != providerID || rule.modelID != modelID {
-			continue
+	if properties, ok := config["properties"].(map[string]any); ok {
+		if value, ok := properties["contextWindow"]; ok && value != nil {
+			declaration.ContextWindow = true
 		}
-		if properties, ok := rule.config["properties"].(map[string]any); ok {
-			if value, ok := properties["contextWindow"]; ok && value != nil {
-				declaration.ContextWindow = true
-			}
-			if value, ok := properties["supportsToolCall"]; ok && value != nil {
-				declaration.Tools = true
-			}
-			if formats, ok := properties["inputFormat"].(map[string]any); ok {
-				if value, ok := formats["image"]; ok && value != nil {
-					declaration.Image = true
-				}
+		if value, ok := properties["supportsToolCall"]; ok && value != nil {
+			declaration.Tools = true
+		}
+		if formats, ok := properties["inputFormat"].(map[string]any); ok {
+			if value, ok := formats["image"]; ok && value != nil {
+				declaration.Image = true
 			}
 		}
-		if options, ok := rule.config["options"].(map[string]any); ok {
-			if value, ok := options["maxOutputTokens"]; ok && value != nil {
-				declaration.MaxOutputTokens = true
-			}
-			if value, ok := options["reasoningLevel"]; ok && value != nil {
-				declaration.Reasoning = true
-			}
+	}
+	if options, ok := config["options"].(map[string]any); ok {
+		if value, ok := options["maxOutputTokens"]; ok && value != nil {
+			declaration.MaxOutputTokens = true
+		}
+		if value, ok := options["reasoningLevel"]; ok && value != nil {
+			declaration.Reasoning = true
 		}
 	}
 	return declaration
