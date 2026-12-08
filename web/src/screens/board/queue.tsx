@@ -95,56 +95,63 @@ function StateBadge(props: { state: string; testID?: string }) {
 }
 
 function StateTabs(props: { query: BoardQuery }) {
+  const tabList = () => (
+    <Each of={BOARD_STATE_TABS} key={(state) => state}>
+      {(state) => {
+        let node: ViewRef | null = null;
+        const selected = () => props.query.state === state();
+        const reveal = () => {
+          if (isMobile()) return;
+          node?.reveal({ horizontal: "nearest", animated: false });
+        };
+        return (
+          <Tab
+            ref={(next) => {
+              node = next;
+            }}
+            onLayout={() => {
+              if (!selected() || isMobile()) return;
+              // A deep link can select a tab outside the first screen.
+              // Reveal after this layout pass settles; calling from the
+              // ref itself is too early (the view is not laid out yet).
+              setTimeout(reveal, 0);
+            }}
+            testID={`board-state-tab-${state()}`}
+            label={BOARD_STATE_TAB_LABEL[state()]}
+            selected={selected()}
+            // A wrapped list has no indicator bar; the selected tab carries a
+            // quiet tray instead, so the current state stays findable at 390.
+            selectedStyle={isMobile() ? { backgroundColor: alpha(color.foreground, 0.06), borderRadius: radius.sm } : undefined}
+            onPress={() => {
+              applyBoardQuery({ state: state() });
+              reveal();
+            }}
+            accessibilityLabel={`${BOARD_STATE_TAB_LABEL[state()]}${selected() ? "，当前" : ""}`}
+            style={{ minHeight: isMobile() ? 44 : 36, paddingHorizontal: space.md }}
+          />
+        );
+      }}
+    </Each>
+  );
   return (
-    <View style={{ position: "relative", width: "100%" }}>
-      <ScrollArea testID="board-state-tabs" horizontal style={{ width: "100%" }}>
-        <View style={{ flexDirection: "row", paddingBottom: space.xs, paddingRight: isMobile() ? 40 : 0 }}>
-          <Tabs variant="line" accessibilityLabel="任务状态" testID="board-state-tablist">
-            <Each of={BOARD_STATE_TABS} key={(state) => state}>
-              {(state) => {
-                let node: ViewRef | null = null;
-                const selected = () => props.query.state === state();
-                const reveal = () => node?.reveal({ horizontal: "nearest", animated: false });
-                return (
-                  <Tab
-                    ref={(next) => {
-                      node = next;
-                    }}
-                    onLayout={() => {
-                      if (!selected()) return;
-                      // A deep link can select a tab outside the first screen.
-                      // Reveal after this layout pass settles; calling from the
-                      // ref itself is too early (the view is not laid out yet).
-                      setTimeout(reveal, 0);
-                    }}
-                    testID={`board-state-tab-${state()}`}
-                    label={BOARD_STATE_TAB_LABEL[state()]}
-                    selected={selected()}
-                    onPress={() => {
-                      applyBoardQuery({ state: state() });
-                      reveal();
-                    }}
-                    accessibilityLabel={`${BOARD_STATE_TAB_LABEL[state()]}${selected() ? "，当前" : ""}`}
-                    style={{ minHeight: isMobile() ? 44 : 36, paddingHorizontal: space.md }}
-                  />
-                );
-              }}
-            </Each>
-          </Tabs>
-        </View>
-      </ScrollArea>
-      <If when={isMobile()}>
-        <View
-          style={{
-            position: "absolute",
-            right: 0,
-            top: 0,
-            bottom: 0,
-            width: 32,
-            pointerEvents: "none",
-            backgroundImage: `linear-gradient(to right, ${alpha(color.background, 0)}, ${alpha(color.background, 1)})`,
-          }}
-        />
+    <View testID="board-state-tabs" style={{ width: "100%" }}>
+      <If
+        when={isMobile()}
+        else={
+          <ScrollArea horizontal style={{ width: "100%" }}>
+            <View style={{ flexDirection: "row", paddingBottom: space.xs }}>
+              <Tabs variant="line" accessibilityLabel="任务状态" testID="board-state-tablist">
+                {tabList()}
+              </Tabs>
+            </View>
+          </ScrollArea>
+        }
+      >
+        {/* ≤767: wrap every state onto a second row; "全部" is the escape hatch
+            and must not sit off the right edge with no scroll affordance. */}
+        <Tabs wrap variant="line" accessibilityLabel="任务状态" testID="board-state-tablist">
+          {tabList()}
+        </Tabs>
       </If>
     </View>
   );
