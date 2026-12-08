@@ -326,24 +326,25 @@ const GROUP_TYPE_WIDTH = 90;
 const GROUP_MEMBERS_WIDTH = 90;
 const GROUP_CAPABILITIES_WIDTH = 90;
 const GROUP_MODIFIED_WIDTH = 130;
+const GROUPS_COLUMNS = `minmax(0, 1fr) ${GROUP_TYPE_WIDTH}px ${GROUP_MEMBERS_WIDTH}px ${GROUP_CAPABILITIES_WIDTH}px ${GROUP_MODIFIED_WIDTH}px`;
 
 function GroupsTable() {
   return (
-    <Table testID="groups-table" bare accessibilityLabel={t("identity.groups.listLabel")}>
+    <Table testID="groups-table" bare columns={GROUPS_COLUMNS} accessibilityLabel={t("identity.groups.listLabel")}>
       <TableHeaderRow testID="groups-table-head">
         <Th>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.groups.column.groups")}</Text>
         </Th>
-        <Th width={GROUP_TYPE_WIDTH}>
+        <Th>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.groups.column.type")}</Text>
         </Th>
-        <Th width={GROUP_MEMBERS_WIDTH} align="end">
+        <Th align="end">
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.groups.column.members")}</Text>
         </Th>
-        <Th width={GROUP_CAPABILITIES_WIDTH} align="end">
+        <Th align="end">
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.groups.column.capabilities")}</Text>
         </Th>
-        <Th width={GROUP_MODIFIED_WIDTH}>
+        <Th>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.groups.column.updated")}</Text>
         </Th>
       </TableHeaderRow>
@@ -362,24 +363,24 @@ function GroupsTable() {
                   <Text style={{ fontSize: typeScale.base, color: color.foreground }}>{groupDisplayName(group().name, group().builtin)}</Text>
                 </PressRow>
               </Td>
-              <Td width={GROUP_TYPE_WIDTH}>
+              <Td>
                 <Badge
                   variant={group().builtin ? "outline" : "secondary"}
                   label={group().builtin ? t("identity.groups.builtinGroup") : t("identity.groups.custom")}
                   style={{ alignSelf: "flex-start" }}
                 />
               </Td>
-              <Td width={GROUP_MEMBERS_WIDTH} align="end">
+              <Td align="end">
                 <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
                   {row()?.memberCount !== undefined ? t("identity.groups.membersCount", { count: row()?.memberCount ?? 0 }) : "—"}
                 </Text>
               </Td>
-              <Td width={GROUP_CAPABILITIES_WIDTH} align="end">
+              <Td align="end">
                 <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
                   {row()?.grantCount !== undefined ? t("identity.groups.itemsCount", { count: row()?.grantCount ?? 0 }) : "—"}
                 </Text>
               </Td>
-              <Td width={GROUP_MODIFIED_WIDTH}>
+              <Td>
                 <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{formatWhen(group().updatedAt)}</Text>
               </Td>
             </TableBodyRow>

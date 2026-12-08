@@ -484,21 +484,26 @@ export function AccountsPage() {
 
 function AccountsTable() {
   return (
-    <Table testID="accounts-table" bare accessibilityLabel={t("identity.accounts.listLabel")}>
+    <Table
+      testID="accounts-table"
+      bare
+      columns="minmax(0, 1fr) 80px minmax(0, 1fr) 110px 120px"
+      accessibilityLabel={t("identity.accounts.listLabel")}
+    >
       <TableHeaderRow testID="accounts-table-head">
         <Th>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.accounts.column.account")}</Text>
         </Th>
-        <Th width={80}>
+        <Th>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.accounts.column.type")}</Text>
         </Th>
         <Th>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.accounts.column.groups")}</Text>
         </Th>
-        <Th width={110}>
+        <Th>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.accounts.column.status")}</Text>
         </Th>
-        <Th width={120}>
+        <Th>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.accounts.column.lastActivity")}</Text>
         </Th>
       </TableHeaderRow>

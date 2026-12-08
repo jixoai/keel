@@ -341,24 +341,24 @@ function latestRun(teamId: string): StartedRun | undefined {
 
 function TeamsTable(props: { rows: TeamBotView[] }) {
   return (
-    <Table testID="teams-table" bare accessibilityLabel="团队列表">
+    <Table testID="teams-table" bare columns="minmax(0, 1fr) 140px 220px 86px 110px 110px" accessibilityLabel="团队列表">
       <TableHeaderRow testID="teams-table-head">
         <Th>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>团队</Text>
         </Th>
-        <Th width={140}>
+        <Th>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>队长</Text>
         </Th>
-        <Th width={220}>
+        <Th>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>使命</Text>
         </Th>
-        <Th width={86} align="end">
+        <Th align="end">
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>成员</Text>
         </Th>
-        <Th width={110}>
+        <Th>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>状态</Text>
         </Th>
-        <Th width={110}>
+        <Th>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>最近运行</Text>
         </Th>
       </TableHeaderRow>
