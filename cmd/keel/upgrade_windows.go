@@ -242,13 +242,26 @@ func listenerPID(addr string) (int, bool) {
 // network byte order, so it is swapped before comparing.
 func tcpListenerPID(port uint16, family uint32) (int, bool) {
 	var size uint32
+	// The first call is expected to fail with ERROR_INSUFFICIENT_BUFFER and
+	// report the required size. A table with no rows at all can answer
+	// otherwise, in which case there is nothing to match.
 	code, _ := getExtendedTcpTable(nil, &size, false, family, tcpTableOwnerPIDListener)
+	if code == noError && size == 0 {
+		return 0, false
+	}
 	if code != errorInsufficientBuffer || size == 0 {
+		return 0, false
+	}
+	if size < 4 {
+		// Smaller than the row count header: a malformed table, not a match.
 		return 0, false
 	}
 	buf := make([]byte, size)
 	if code, _ := getExtendedTcpTable(unsafe.Pointer(&buf[0]), &size, false, family, tcpTableOwnerPIDListener); code != noError {
 		return 0, false
+	}
+	if uintptr(size) < uintptr(len(buf)) {
+		buf = buf[:size]
 	}
 	if len(buf) < 4 {
 		return 0, false
