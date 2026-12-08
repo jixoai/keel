@@ -189,9 +189,12 @@ test("TUI: 390 同步——出站失败说明换行，重试出站/重试死信�
   const view = await openBoard(390);
   await view.press("id:board-view-sync");
   await view.waitFor("id:board-sync", { timeout: 20_000 });
+  // TUI smoke only: the terminal host wraps and narrows instead of clipping,
+  // so this case passes with the P0-3 fix reverted. The real 390 clip (retry
+  // right=531 before the fix) is guarded by board.web.test.tsx under
+  // `nsh test --target web`.
   // The card's recovery actions are the only way out of a failed mirror; on a
-  // phone neither may sit past the right edge (the old nowrap row put them at
-  // x=494 in a 390 viewport, with no horizontal scroll path).
+  // phone neither may sit past the right edge.
   for (const id of ["board-sync-retry-slack", "board-sync-retry-outbox-slack"]) {
     const button = view.layout(`id:${id}`);
     expect(button).toBeDefined();
@@ -411,6 +414,9 @@ test("TUI: 390 手机——两行 wrap tabs（全部可见可点）、筛选收�
   expect(view.shows("id:board-filter-open")).toBe(true);
   const tabs = view.layout("id:board-state-tabs");
   expect(tabs?.width ?? 0).toBeLessThanOrEqual(390);
+  // TUI smoke only: a terminal wraps/narrows instead of clipping, so this
+  // passes with `wrap` removed. board.web.test.tsx under `--target web` is the
+  // clipping/geometry gate (missing 全部 and right=400 before the fix).
   // All nine states wrap inside the strip (more than one row); none is clipped
   // sideways and "全部" (the way out of a single state) is on screen.
   const states = ["open", "waiting", "ready", "claimed", "blocked", "completed", "failed", "canceled", "all"];

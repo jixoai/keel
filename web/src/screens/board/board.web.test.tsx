@@ -58,10 +58,10 @@ test("WEB: 390 同步——出站失败说明换行，重试在视口与裁切�
   // The only recovery action is a real 390 target: it ends inside both the
   // viewport and the card, and no clipping ancestor cuts it. (Before the fix
   // the nowrap row put it at x=485..531 behind `overflow-x: hidden`.)
-  expect(retry!.clipped).toBe(false);
   expect(retry!.x).toBeGreaterThanOrEqual(scroll!.x);
   expect(right(retry!)).toBeLessThanOrEqual(Math.min(390, right(scroll!)));
   expect(bottom(retry!)).toBeLessThanOrEqual(bottom(scroll!));
+  expect(retry!.clipped).toBe(false);
   // The explanation is inside the same width and wraps above the action.
   const error = view.layout("id:board-sync-failures >> text:平台限流，稍后重试 · 系统会按退避自动重试；无需手动操作。");
   expect(error).toBeDefined();
@@ -84,8 +84,6 @@ test("WEB: 390 队列——九态页签换成两行、未被压扁，选中页�
   expect(strip).toBeDefined();
   expect(tablist).toBeDefined();
   expect(right(strip!)).toBeLessThanOrEqual(390);
-  // Two rows of 44px tabs (plus the row gap) instead of one clipped line.
-  expect(strip!.height).toBeGreaterThanOrEqual(80);
   const rows = new Set<number>();
   for (const state of STATES) {
     const tab = view.layout(`id:board-state-tab-${state}`);
@@ -96,9 +94,11 @@ test("WEB: 390 队列——九态页签换成两行、未被压扁，选中页�
     expect(tab!.x).toBeGreaterThanOrEqual(0);
     expect(right(tab!)).toBeLessThanOrEqual(390);
     expect(tab!.height).toBeLessThanOrEqual(45);
-    expect(tab!.width).toBeGreaterThanOrEqual(40);
+    expect(tab!.width).toBeGreaterThanOrEqual(44);
     rows.add(tab!.y);
   }
+  // Two rows of 44px tabs (plus the row gap) instead of one clipped line.
+  expect(strip!.height).toBeGreaterThanOrEqual(80);
   expect(rows.size).toBeGreaterThanOrEqual(2);
   expect(Math.max(...rows) - Math.min(...rows)).toBeGreaterThanOrEqual(44);
   // 全部 is visible and pressable without a sideways drag; open stays one press away.
