@@ -110,9 +110,94 @@ func (m *modelsService) ProbeProvider(ctx context.Context, providerID string) (m
 	}
 	probe.OK = true
 	probe.Status = modelcfg.ProbeStatusReady
-	probe.Models = models
+	probe.Models = make([]string, 0, len(models))
+	inputs := make([]modelcfg.ProbeModelInput, 0, len(models))
+	for _, model := range models {
+		probe.Models = append(probe.Models, model.ID)
+		inputs = append(inputs, modelcfg.ProbeModelInput{
+			ModelID:     model.ID,
+			DisplayName: model.DisplayName,
+			Upstream:    probeFactsOf(model.Properties),
+			Declared:    m.declaredFactsOf(view.ProviderID, model.ID),
+			Declaration: modelcfg.ExactModelDeclaration(m.document, view.ProviderID, model.ID),
+		})
+	}
+	probe.ModelDetails = modelcfg.BuildProbeModels(view.ProviderID, view.API.Type, inputs)
 	probe.ModelCount = len(models)
 	return probe, true, nil
+}
+
+// probeFactsOf maps the wire discovery slice onto the modelcfg capability
+// vocabulary. A nil slice (the entry published nothing) stays nil so the
+// merge layer can tell "not published" from "published as text-only".
+func probeFactsOf(properties *provider.RemoteModelProperties) *modelcfg.ProbeModelFacts {
+	if properties == nil {
+		return nil
+	}
+	facts := modelcfg.ProbeModelFacts{
+		ContextWindow:   properties.ContextWindow,
+		MaxOutputTokens: properties.MaxOutputTokens,
+	}
+	if properties.InputModalities != nil {
+		facts.InputModalities = append([]string{}, properties.InputModalities...)
+	}
+	if properties.SupportsTools != nil {
+		value := *properties.SupportsTools
+		facts.SupportsTools = &value
+	}
+	if properties.SupportsReasoning != nil || len(properties.ReasoningLevels) > 0 {
+		reasoning := &modelcfg.ReasoningFacts{Levels: append([]string{}, properties.ReasoningLevels...)}
+		if properties.SupportsReasoning != nil {
+			reasoning.Supported = *properties.SupportsReasoning
+		} else {
+			reasoning.Supported = true
+		}
+		facts.Reasoning = reasoning
+	}
+	return &facts
+}
+
+// declaredFactsOf returns the resolved capability facts of a model the
+// document already declares exactly, so the probe reports what would execute
+// today rather than a catalog guess. A model absent from the resolution (a
+// brand-new upstream id) returns nil: there is nothing declared about it.
+func (m *modelsService) declaredFactsOf(providerID, modelID string) *modelcfg.ProbeModelFacts {
+	view, ok := m.resolution.Find(providerID, modelID)
+	if !ok || view.Baseline {
+		return nil
+	}
+	return &modelcfg.ProbeModelFacts{
+		ContextWindow:   view.Properties.ContextWindow,
+		MaxOutputTokens: view.Options.MaxOutputTokens.Max,
+		Reasoning: &modelcfg.ReasoningFacts{
+			Supported: len(view.Options.ReasoningLevel.Values) > 0,
+			Levels:    append([]string{}, view.Options.ReasoningLevel.Values...),
+		},
+		InputModalities: declaredModalities(view.Properties.InputFormat),
+		SupportsTools:   &view.Properties.SupportsToolCall,
+	}
+}
+
+// declaredModalities reads the resolved input-modality set. It is always
+// non-nil because the resolved view IS a declaration: an all-false set means
+// text-only, not "unknown".
+func declaredModalities(format modelcfg.MediaIn) []string {
+	modalities := make([]string, 0, 5)
+	for _, row := range []struct {
+		name    string
+		enabled bool
+	}{
+		{"text", format.Text},
+		{"image", format.Image},
+		{"audio", format.Audio},
+		{"video", format.Video},
+		{"pdf", format.PDF},
+	} {
+		if row.enabled {
+			modalities = append(modalities, row.name)
+		}
+	}
+	return modalities
 }
 
 // probeProtocol maps the document's canonical API type onto the wire

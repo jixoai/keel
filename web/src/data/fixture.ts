@@ -35,6 +35,7 @@ import type {
   ModelView,
   PluginsView,
   ProviderCredentialSaved,
+  ProbeModelView,
   ProviderProbeView,
   ProviderView,
   ProvidersResponse,
@@ -171,6 +172,59 @@ const DEMO_CREDENTIALS = ["S2API_KEY", "A6API_KEY", "MAGPIE_API_KEY"];
  * Two ids are deliberately not declared in the demo document, so the merge
  * action has something to add. */
 const DEMO_LIVE_MODELS = ["claude-sonnet-5", "deepseek-v4.1-flash", "deepseek-v4.1-pro", "gemini-flash-3"];
+
+/** The probe's capability rows for the demo line-up: two ids the demo catalog
+ * describes (labeled catalog), one the upstream "published" facts for
+ * (upstream), and one nobody described (heuristic), so every source badge and
+ * the empty-capability state are reachable in the development transport. */
+const demoProbeModel = (modelId: string): ProbeModelView => {
+  if (modelId === "claude-sonnet-5") {
+    return {
+      modelId,
+      contextWindow: 200000,
+      maxOutputTokens: 8192,
+      supportsReasoning: true,
+      reasoningLevels: ["off", "minimal", "low", "medium", "high", "xhigh", "max"],
+      supportsImage: true,
+      supportsTools: true,
+      source: "catalog",
+    };
+  }
+  if (modelId === "deepseek-v4.1-pro") {
+    return {
+      modelId,
+      contextWindow: 262144,
+      maxOutputTokens: 16384,
+      supportsReasoning: true,
+      reasoningLevels: ["low", "medium", "high"],
+      supportsImage: false,
+      supportsTools: true,
+      source: "upstream",
+    };
+  }
+  if (modelId === "deepseek-v4.1-flash") {
+    return {
+      modelId,
+      contextWindow: 128000,
+      maxOutputTokens: 8192,
+      supportsReasoning: true,
+      reasoningLevels: ["off", "low", "medium", "high"],
+      supportsImage: false,
+      supportsTools: true,
+      source: "catalog",
+    };
+  }
+  return {
+    modelId,
+    contextWindow: 128000,
+    maxOutputTokens: 4096,
+    supportsReasoning: false,
+    reasoningLevels: [],
+    supportsImage: false,
+    supportsTools: false,
+    source: "heuristic",
+  };
+};
 
 /** The masked preview rule (server: store.SecretPreview): >18 runes keeps the
  * first and last six code points, anything shorter is the fixed mask. */
@@ -1321,6 +1375,7 @@ export class FixtureClient implements SettingsApi, BoardApi {
       latencyMs: 12 + (Date.now() - started),
       modelCount: DEMO_LIVE_MODELS.length,
       models: [...DEMO_LIVE_MODELS],
+      modelDetails: DEMO_LIVE_MODELS.map((modelId) => demoProbeModel(modelId)),
     };
   }
 

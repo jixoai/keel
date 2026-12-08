@@ -203,3 +203,317 @@ func writeProbeJSON(w http.ResponseWriter, body any) {
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(body)
 }
+
+// ---- capability discovery through the probe seam (issue #76) ----------------
+//
+// The probe answers both "which models" and "what do they support", merging the
+// upstream's published fields with the built-in catalog and a conservative
+// default, and labeling each row with its strongest source. These tests run the
+// real modelsService against three upstream shapes plus an unknown model.
+
+// probeDocFor builds a tenant provider of the given protocol whose model list
+// names one builtin id (the catalog fallback anchor) and returns the service.
+func probeDocFor(t *testing.T, providerID, apiType, baseURL, envName string, modelIDs ...string) *modelsService {
+	t.Helper()
+	document := map[string]any{
+		"providers": []any{map[string]any{
+			"id":       providerID,
+			"name":     providerID,
+			"api":      map[string]any{"type": apiType, "baseUrl": baseURL},
+			"access":   map[string]any{"type": "api-key", "env": envName},
+			"modelIds": modelIDs,
+		}},
+	}
+	raw, err := json.Marshal(document)
+	if err != nil {
+		t.Fatalf("marshal document: %v", err)
+	}
+	return buildProbeService(t, string(raw), map[string]string{envName: "probe-key"})
+}
+
+func probeRow(t *testing.T, probe modelcfg.ProviderProbe, modelID string) modelcfg.ProbeModel {
+	t.Helper()
+	for _, row := range probe.ModelDetails {
+		if row.ModelID == modelID {
+			return row
+		}
+	}
+	t.Fatalf("probe rows = %+v, want %q", probe.ModelDetails, modelID)
+	return modelcfg.ProbeModel{}
+}
+
+// TestProviderProbeReadsOpenAIExtensions: an OpenAI-compatible gateway that
+// publishes context_window / max_output_tokens / supports_reasoning /
+// capabilities is reported with those facts, labeled upstream, while Models
+// stays the plain sorted id list existing callers read.
+func TestProviderProbeReadsOpenAIExtensions(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/models" {
+			http.NotFound(w, r)
+			return
+		}
+		writeProbeJSON(w, map[string]any{"data": []any{
+			map[string]any{
+				"id":                 "brand-new-model",
+				"display_name":       "Brand New",
+				"context_window":     262144,
+				"max_output_tokens":  32768,
+				"supports_reasoning": true,
+				"reasoning_levels":   []any{"low", "medium", "high"},
+				"capabilities":       map[string]any{"vision": true, "tools": true},
+			},
+			map[string]any{"id": "deepseek-v4.1-flash"},
+		}})
+	}))
+	defer upstream.Close()
+
+	service := probeDocFor(t, "gw", "openai-chat-completions", upstream.URL+"/v1", "GW_KEY", "deepseek-v4.1-flash")
+	probe, found, err := service.ProbeProvider(context.Background(), "gw")
+	if err != nil || !found {
+		t.Fatalf("ProbeProvider: found=%v err=%v", found, err)
+	}
+	if !probe.OK || probe.ModelCount != 2 || len(probe.Models) != 2 {
+		t.Fatalf("probe = %+v", probe)
+	}
+	if probe.Models[0] != "brand-new-model" || probe.Models[1] != "deepseek-v4.1-flash" {
+		t.Fatalf("models = %v, want sorted ids", probe.Models)
+	}
+	if len(probe.ModelDetails) != 2 {
+		t.Fatalf("modelDetails = %+v", probe.ModelDetails)
+	}
+	row := probeRow(t, probe, "brand-new-model")
+	if row.Source != modelcfg.ProbeSourceUpstream {
+		t.Fatalf("source = %q, want upstream", row.Source)
+	}
+	if row.ContextWindow != 262144 || row.MaxOutputTokens != 32768 {
+		t.Fatalf("limits = %+v", row)
+	}
+	if !row.SupportsReasoning || strings.Join(row.ReasoningLevels, ",") != "low,medium,high" {
+		t.Fatalf("reasoning = %+v", row)
+	}
+	if !row.SupportsImage || !row.SupportsTools {
+		t.Fatalf("capabilities = %+v", row)
+	}
+	// The catalog-known model carries the catalog's facts, labeled catalog.
+	catalogRow := probeRow(t, probe, "deepseek-v4.1-flash")
+	if catalogRow.Source != modelcfg.ProbeSourceCatalog {
+		t.Fatalf("catalog source = %q, want catalog", catalogRow.Source)
+	}
+	if catalogRow.ContextWindow != 128000 || catalogRow.MaxOutputTokens != 8192 {
+		t.Fatalf("catalog facts = %+v", catalogRow)
+	}
+}
+
+// TestProviderProbeReadsAnthropicOfficialFields: /v1/models official
+// max_input_tokens / max_tokens / capabilities are read for the anthropic
+// protocol, and an explicit false is a reported fact.
+func TestProviderProbeReadsAnthropicOfficialFields(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/models" {
+			http.NotFound(w, r)
+			return
+		}
+		writeProbeJSON(w, map[string]any{"data": []any{
+			map[string]any{
+				"id": "claude-official", "display_name": "Claude Official",
+				"max_input_tokens": 200000, "max_tokens": 8192,
+				"capabilities": map[string]any{
+					"image_input": map[string]any{"supported": true},
+					"thinking":    map[string]any{"supported": true},
+					"tool_use":    map[string]any{"supported": true},
+				},
+			},
+		}})
+	}))
+	defer upstream.Close()
+
+	service := probeDocFor(t, "anthropic-tenant", "anthropic-messages", upstream.URL, "ANTHROPIC_KEY", "claude-sonnet-4-5")
+	probe, found, err := service.ProbeProvider(context.Background(), "anthropic-tenant")
+	if err != nil || !found {
+		t.Fatalf("ProbeProvider: found=%v err=%v", found, err)
+	}
+	if !probe.OK || len(probe.ModelDetails) != 1 {
+		t.Fatalf("probe = %+v", probe)
+	}
+	row := probeRow(t, probe, "claude-official")
+	if row.Source != modelcfg.ProbeSourceUpstream {
+		t.Fatalf("source = %q, want upstream", row.Source)
+	}
+	if row.ContextWindow != 200000 || row.MaxOutputTokens != 8192 {
+		t.Fatalf("official fields = %+v", row)
+	}
+	if !row.SupportsImage || !row.SupportsTools || !row.SupportsReasoning {
+		t.Fatalf("official capabilities = %+v", row)
+	}
+}
+
+// TestProviderProbeReadsOllamaContextLength: Ollama's details/model_info
+// context_length is read for a local gateway that publishes no credential.
+func TestProviderProbeReadsOllamaContextLength(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/models" {
+			http.NotFound(w, r)
+			return
+		}
+		writeProbeJSON(w, map[string]any{"data": []any{
+			map[string]any{
+				"id":      "llama3.2",
+				"details": map[string]any{"family": "llama", "context_length": 131072},
+				"model_info": map[string]any{
+					"general.architecture": "llama",
+					"llama.context_length": 131072,
+				},
+			},
+		}})
+	}))
+	defer upstream.Close()
+
+	document := map[string]any{
+		"providers": []any{map[string]any{
+			"id":       "ollama-local",
+			"api":      map[string]any{"type": "openai-chat-completions", "baseUrl": upstream.URL},
+			"access":   map[string]any{"type": "none"},
+			"modelIds": []string{"llama3.2"},
+		}},
+	}
+	raw, err := json.Marshal(document)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	service := buildProbeService(t, string(raw), nil)
+	probe, found, err := service.ProbeProvider(context.Background(), "ollama-local")
+	if err != nil || !found {
+		t.Fatalf("ProbeProvider: found=%v err=%v", found, err)
+	}
+	if !probe.OK {
+		t.Fatalf("probe = %+v", probe)
+	}
+	row := probeRow(t, probe, "llama3.2")
+	if row.Source != modelcfg.ProbeSourceUpstream {
+		t.Fatalf("source = %q, want upstream", row.Source)
+	}
+	if row.ContextWindow != 131072 {
+		t.Fatalf("contextWindow = %d, want 131072", row.ContextWindow)
+	}
+	// Ollama published no reasoning/tools fact, so those gaps come from the
+	// built-in catalog's entry for llama3.2 (a provider of the same protocol
+	// serving the same id). The label stays upstream because the upstream
+	// contributed a fact; the row is not presented as fully upstream-discovered.
+	if !row.SupportsReasoning || !row.SupportsTools {
+		t.Fatalf("catalog gap filling = %+v, want the catalog's tools/reasoning", row)
+	}
+	if row.MaxOutputTokens != 8192 {
+		t.Fatalf("maxOutputTokens = %d, want the catalog gap filler", row.MaxOutputTokens)
+	}
+}
+
+// TestProviderProbeUnknownModelIsHeuristic: an upstream id nobody described —
+// no extension fields, no catalog entry — is answered with the conservative
+// default and the heuristic source, never a fabricated fact.
+func TestProviderProbeUnknownModelIsHeuristic(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		writeProbeJSON(w, map[string]any{"data": []any{
+			map[string]any{"id": "vendor-mystery-1"},
+		}})
+	}))
+	defer upstream.Close()
+
+	service := probeDocFor(t, "gw", "openai-chat-completions", upstream.URL+"/v1", "GW_KEY", "deepseek-v4.1-flash")
+	probe, found, err := service.ProbeProvider(context.Background(), "gw")
+	if err != nil || !found {
+		t.Fatalf("ProbeProvider: found=%v err=%v", found, err)
+	}
+	row := probeRow(t, probe, "vendor-mystery-1")
+	if row.Source != modelcfg.ProbeSourceHeuristic {
+		t.Fatalf("source = %q, want heuristic", row.Source)
+	}
+	if row.ContextWindow != modelcfg.HeuristicContextWindow || row.MaxOutputTokens != modelcfg.HeuristicMaxOutputTokens {
+		t.Fatalf("heuristic row = %+v, want the conservative default", row)
+	}
+	if row.SupportsReasoning || row.SupportsImage || row.SupportsTools || len(row.ReasoningLevels) != 0 {
+		t.Fatalf("a heuristic row must not promise capabilities: %+v", row)
+	}
+}
+
+// TestProviderProbeReportsUserDeclaredFacts: a document that already declares a
+// model's capability is reported as "what would execute today" and labeled
+// user, with the upstream's other facts still visible.
+func TestProviderProbeReportsUserDeclaredFacts(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		writeProbeJSON(w, map[string]any{"data": []any{
+			map[string]any{"id": "declared-model", "context_window": 400000, "supports_reasoning": true},
+		}})
+	}))
+	defer upstream.Close()
+
+	document := map[string]any{
+		"providers": []any{map[string]any{
+			"id":       "gw",
+			"api":      map[string]any{"type": "openai-chat-completions", "baseUrl": upstream.URL + "/v1"},
+			"access":   map[string]any{"type": "api-key", "env": "GW_KEY"},
+			"modelIds": []string{"declared-model"},
+		}},
+		"providerModelRules": []any{map[string]any{
+			"providerId": "gw",
+			"modelId":    "declared-model",
+			"config": map[string]any{
+				"properties": map[string]any{"contextWindow": 65536},
+				"options": map[string]any{
+					"maxOutputTokens": map[string]any{"max": 4096, "map": map[string]any{"": map[string]any{}}},
+					"reasoningLevel": map[string]any{
+						"values": []string{"off", "low"},
+						"map":    map[string]any{"off": map[string]any{}, "low": map[string]any{}},
+					},
+				},
+			},
+		}},
+	}
+	raw, err := json.Marshal(document)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	service := buildProbeService(t, string(raw), map[string]string{"GW_KEY": "k"})
+	probe, found, err := service.ProbeProvider(context.Background(), "gw")
+	if err != nil || !found {
+		t.Fatalf("ProbeProvider: found=%v err=%v", found, err)
+	}
+	if !probe.OK {
+		t.Fatalf("probe = %+v", probe)
+	}
+	row := probeRow(t, probe, "declared-model")
+	if row.Source != modelcfg.ProbeSourceUser {
+		t.Fatalf("source = %q, want user", row.Source)
+	}
+	if row.ContextWindow != 65536 {
+		t.Fatalf("contextWindow = %d, want the declared 65536", row.ContextWindow)
+	}
+	if row.MaxOutputTokens != 4096 {
+		t.Fatalf("maxOutputTokens = %d, want the declared 4096", row.MaxOutputTokens)
+	}
+	if !row.SupportsReasoning || strings.Join(row.ReasoningLevels, ",") != "off,low" {
+		t.Fatalf("declared reasoning = %+v", row)
+	}
+	// The image/tool groups were not declared, and the upstream published
+	// neither, so they stay conservative.
+	if row.SupportsImage || row.SupportsTools {
+		t.Fatalf("undeclared, unpublished groups must stay off: %+v", row)
+	}
+}
+
+// TestProviderProbeDemoCarriesNoDetails: the in-process demo provider answers
+// ready without a request and without invented model facts.
+func TestProviderProbeDemoCarriesNoDetails(t *testing.T) {
+	document := `{"providers":[{"id":"demo-hint","api":{"type":"demo"},"access":{"type":"none"},
+		"modelIds":["demo-llm"]}]}`
+	service := buildProbeService(t, document, nil)
+	probe, found, err := service.ProbeProvider(context.Background(), "demo-hint")
+	if err != nil || !found {
+		t.Fatalf("ProbeProvider: found=%v err=%v", found, err)
+	}
+	if !probe.OK || probe.Status != modelcfg.ProbeStatusReady {
+		t.Fatalf("demo probe = %+v", probe)
+	}
+	if len(probe.Models) != 0 || len(probe.ModelDetails) != 0 {
+		t.Fatalf("the demo protocol has no upstream lineup to report: %+v", probe)
+	}
+}

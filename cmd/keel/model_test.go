@@ -211,6 +211,13 @@ func fakeModelRegistry() *fakeModelAPI {
 				APIType: "openai-chat-completions", Endpoint: "https://s2api.top/v1",
 				OK: true, Status: modelcfg.ProbeStatusReady, LatencyMS: 12,
 				ModelCount: 2, Models: []string{"deepseek-v4.1-flash", "gpt-image-canvas"},
+				ModelDetails: []modelcfg.ProbeModel{
+					{ModelID: "deepseek-v4.1-flash", ContextWindow: 128000, MaxOutputTokens: 8192,
+						SupportsReasoning: true, ReasoningLevels: []string{"off", "low", "medium", "high"},
+						SupportsTools: true, Source: modelcfg.ProbeSourceCatalog},
+					{ModelID: "gpt-image-canvas", ContextWindow: 128000, MaxOutputTokens: 4096,
+						Source: modelcfg.ProbeSourceHeuristic},
+				},
 			},
 			"a6api": {
 				ProviderID: "a6api", ProviderType: "llm",
@@ -650,6 +657,16 @@ func TestModelProviderTestProbe(t *testing.T) {
 	} {
 		if !strings.Contains(stdout, want) {
 			t.Fatalf("probe output lacks %q:\n%s", want, stdout)
+		}
+	}
+	// The capability discovery is printed per model with its source, and a
+	// heuristic row is labeled as such.
+	for _, want := range []string{
+		"CONTEXT", "deepseek-v4.1-flash", "128000", "off/low/medium/high",
+		"gpt-image-canvas", "heuristic", "catalog",
+	} {
+		if !strings.Contains(stdout, want) {
+			t.Fatalf("probe model table lacks %q:\n%s", want, stdout)
 		}
 	}
 	// The probe is one POST with an empty body: the credential stays server-side.

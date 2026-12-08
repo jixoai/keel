@@ -410,7 +410,12 @@ export interface ModelsSettingsReset {
 
 /** `POST /v1/providers/{id}/test` — one measured upstream probe through the
  * server's own credential resolution. The body is the measurement; the
- * credential never leaves the server, and `models` is the live line-up. */
+ * credential never leaves the server, and `models` is the live line-up.
+ *
+ * `modelDetails` carries the per-model capability discovery that goes with the
+ * line-up: the facts the probe could establish and the source each row's facts
+ * came from (`user` | `upstream` | `catalog` | `heuristic`). It is present on
+ * success; `models` stays a plain id list for callers that only need ids. */
 export interface ProviderProbeView {
   providerId: string;
   providerType?: string;
@@ -423,8 +428,33 @@ export interface ProviderProbeView {
   modelCount?: number;
   /** The live model ids the upstream catalog answered, sorted. */
   models?: string[];
+  /** One row per discovered model id (the same set as `models`). */
+  modelDetails?: ProbeModelView[];
   error?: string;
   issues?: SettingsIssue[];
+}
+
+/** The source a probe row's facts came from, strongest first: an exact
+ * declaration in the document, the upstream's published fields, the built-in
+ * catalog, or the conservative default for a model nobody described. */
+export type ProbeModelSource = "user" | "upstream" | "catalog" | "heuristic";
+
+/** One discovered model's capability facts. A `heuristic` row IS the
+ * conservative default (128K context / 4K output / no reasoning / text only);
+ * the surface must label it as unrecognized and editable rather than present
+ * it as a discovery. */
+export interface ProbeModelView {
+  modelId: string;
+  displayName?: string;
+  contextWindow: number;
+  maxOutputTokens: number;
+  supportsReasoning: boolean;
+  /** The runtime's ascending thinking levels the model accepts; empty when the
+   * row names no level vocabulary. */
+  reasoningLevels: string[];
+  supportsImage: boolean;
+  supportsTools: boolean;
+  source: ProbeModelSource | string;
 }
 
 /** `GET /v1/settings/secrets` — names, masked previews and times, never
