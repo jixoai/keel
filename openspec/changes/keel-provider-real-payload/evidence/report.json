@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "issue": 82,
+  "generatedAt": "2026-12-08T20:28:55.312Z",
+  "base": "http://127.0.0.1:13647",
+  "providerId": "magpie-ui-mxf5j3zd",
+  "modelReference": "free",
+  "shots": [
+    {
+      "name": "issue82-01-add-browse.png",
+      "label": "添加 Provider：入口"
+    },
+    {
+      "name": "issue82-02-endpoint.png",
+      "label": "服务地址：真实上游 base URL"
+    },
+    {
+      "name": "issue82-03-credential.png",
+      "label": "凭据：服务密钥只写不读，保存后只留掩码"
+    },
+    {
+      "name": "issue82-04-discover.png",
+      "label": "连接测试：探测用模型填上游显示名（free）"
+    },
+    {
+      "name": "issue82-05-step4-models.png",
+      "label": "第 4 步 · 模型：group/free（显示名 free）· 959K 上下文 · 64K 输出 · 工具 · 图片 · 思考 high · 上游探测"
+    },
+    {
+      "name": "issue82-06-step4-search-by-label.png",
+      "label": "第 4 步 · 按上游显示名搜索：free → group/free"
+    },
+    {
+      "name": "issue82-07-step4-capability-panel.png",
+      "label": "第 4 步 · 参数面板：上下文 983040 / 输出 65536 / 工具 / 图片 / 思考 high"
+    },
+    {
+      "name": "issue82-08-success.png",
+      "label": "保存成功：Provider 与模型摘要"
+    },
+    {
+      "name": "issue82-09-saved-document.png",
+      "label": "保存后的文档：modelIds 是 group/free，access.ref 指向租户密钥"
+    }
+  ],
+  "checks": [
+    {
+      "label": "服务密钥写入后只留掩码预览",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "label": "探测真实上游：模型清单出现 group/free",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "label": "第 4 步显示 group/free 的参数",
+      "ok": true,
+      "detail": "983,040 上下文 · 65,536 输出 · 工具 · 图片 · 思考 high"
+    },
+    {
+      "label": "第 4 步显示图片能力",
+      "ok": true,
+      "detail": "983,040 上下文 · 65,536 输出 · 工具 · 图片 · 思考 high"
+    },
+    {
+      "label": "第 4 步显示工具能力",
+      "ok": true,
+      "detail": "983,040 上下文 · 65,536 输出 · 工具 · 图片 · 思考 high"
+    },
+    {
+      "label": "第 4 步显示思考档 high",
+      "ok": true,
+      "detail": "983,040 上下文 · 65,536 输出 · 工具 · 图片 · 思考 high"
+    },
+    {
+      "label": "来源是上游探测",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "label": "模型库显示上游显示名",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "label": "模型库保留 wire id",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "label": "搜索显示名 free 命中 group/free",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "label": "参数面板回填真实上游值",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "label": "参数面板回填真实输出上限",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "label": "参数面板来源是上游探测",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "label": "保存的文档用 wire id group/free",
+      "ok": true,
+      "detail": [
+        "group/free"
+      ]
+    },
+    {
+      "label": "保存的文档引用 secret，不含密钥值",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "label": "页面不出现明文密钥",
+      "ok": true,
+      "detail": null
+    }
+  ],
+  "observations": [
+    "Failed to load resource: the server responded with a status of 501 (Not Implemented)",
+    "Failed to load resource: the server responded with a status of 501 (Not Implemented)"
+  ],
+  "errors": [],
+  "totals": {
+    "shots": 9,
+    "failedChecks": 0,
+    "errors": 0
+  }
+}

@@ -58,7 +58,9 @@ test("来源标签：四档各有可读说法，未知 token 落到未识别", (
   expect(probeSourceLabel("something-new")).toBe("未识别");
   expect(probeSourceLabel(undefined)).toBe("未识别");
   expect(probeSourceHint("heuristic")).toContain("保守默认值");
-  expect(probeSourceHint("upstream")).toContain("上游");
+  // upstream names the layer, not a claim that every group came from it (a row
+  // can be upstream for one group and catalog-filled for another).
+  expect(probeSourceHint("upstream")).toContain("补全");
   expect(probeSourceHint("user")).toContain("已经");
 });
 

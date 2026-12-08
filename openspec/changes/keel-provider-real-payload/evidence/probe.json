@@ -1,0 +1,39 @@
+{
+  "probe": {
+    "modelCount": 365,
+    "latencyMs": 868,
+    "imageRows": 294,
+    "toolRows": 365,
+    "groupFree": {
+      "modelId": "group/free",
+      "displayName": "free",
+      "contextWindow": 983040,
+      "maxOutputTokens": 65536,
+      "supportsImage": true,
+      "supportsTools": true,
+      "supportsReasoning": true,
+      "reasoningLevels": [
+        "high"
+      ],
+      "source": "upstream"
+    }
+  },
+  "documentSelection": {
+    "providerId": "magpie-issue82",
+    "modelId": "group/free",
+    "reasoningLevel": "high"
+  },
+  "completion": {
+    "content": "ok",
+    "runStatus": "done",
+    "turns": 1
+  },
+  "wire": {
+    "path": "/v1/chat/completions",
+    "model": "group/free",
+    "maxTokens": 8192,
+    "stream": true,
+    "hasTools": true,
+    "authPresent": true
+  }
+}

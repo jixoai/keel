@@ -124,6 +124,45 @@ func (m *modelsService) ProbeProvider(ctx context.Context, providerID string) (m
 	}
 	probe.ModelDetails = modelcfg.BuildProbeModels(view.ProviderID, view.API.Type, inputs)
 	probe.ModelCount = len(models)
+	// A modelIds entry that names a display name rather than the wire id is a
+	// configuration mistake this probe can now see (issue #82): the upstream
+	// publishes `display_name: "free"` beside `id: "group/free"`, and a document
+	// that saved the label would probe fine and then fail at execution with
+	// `unknown model "free"`. Reporting it here — as a field-path issue on the
+	// provider's modelIds entry — is the one place that answers before the save
+	// executes nothing; resolution itself stays by id (the display name is a
+	// label, not an identity).
+	for _, modelID := range view.Models {
+		id := strings.TrimSpace(modelID.ModelID)
+		if id == "" {
+			continue
+		}
+		resolved, matchedBy, err := provider.ResolveRemoteModel(models, id)
+		if err == nil {
+			if matchedBy == "display_name" {
+				probe.Issues = append(probe.Issues, modelcfg.Issue{
+					Field: providerField(view.ProviderID, "modelIds"),
+					Message: fmt.Sprintf(
+						"modelIds entry %q is the upstream's display name; the wire id is %q — save the id, or every run on it fails with an unknown model",
+						id, resolved.ID),
+				})
+			}
+			continue
+		}
+		if errors.Is(err, provider.ErrRemoteModelNotFound) {
+			probe.Issues = append(probe.Issues, modelcfg.Issue{
+				Field: providerField(view.ProviderID, "modelIds"),
+				Message: fmt.Sprintf(
+					"modelIds entry %q is not served by this upstream (see the discovered list); a run on it fails with an unknown model",
+					id),
+			})
+			continue
+		}
+		probe.Issues = append(probe.Issues, modelcfg.Issue{
+			Field:   providerField(view.ProviderID, "modelIds"),
+			Message: err.Error() + fmt.Sprintf(": %q", id),
+		})
+	}
 	return probe, true, nil
 }
 

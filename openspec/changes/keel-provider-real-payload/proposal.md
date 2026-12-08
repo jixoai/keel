@@ -83,6 +83,21 @@ The real payload also confirmed the parser's other fields work: `context_window`
 - `docs/MODEL-CATALOG.md` §4.1 (object modalities, `tool_call`, display-name
   resolution), fixture README.
 
+## Server-side resolution contract (P2 from review)
+
+Display-name normalization is a **surface convenience**, not an identity rule:
+
+- the models document, a selection fact, the CLI and every API caller MUST
+  write the wire id;
+- the probe reads the whole answered lineup once, so it can report a `modelIds`
+  entry that names a label as a `providers[<id>].modelIds` issue naming the id
+  (and an entry the upstream does not serve at all as a "not served" issue).
+  That answer arrives before the first run, which would otherwise fail with
+  `unknown model "<label>"`;
+- resolution (`modelcfg.Factory`, `/v1/models`, the picker) stays id-only: there
+  is no second label lookup in the serving path, so a saved label can never
+  silently execute a different model than the document names.
+
 ## Non-goals
 
 - No change to the request-sending path, no new probe field (output modalities

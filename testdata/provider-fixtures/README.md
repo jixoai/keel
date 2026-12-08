@@ -14,6 +14,30 @@ Also removed/replaced:
 - provider timestamps (`created`, `created_at`, asset expiry) → `0` / `<redacted-timestamp>`
 - signed asset URLs → `https://<redacted-asset-host>/...` (query strings are dropped entirely)
 
+## `models/magpie-models.json` (issue #82)
+
+The real 365-entry `GET /v1/models` body a Magpie deployment answered, replayed
+by `internal/provider` and `internal/servicehost` tests. It is the shape that
+exposed the probe's gaps: `modalities` as an object (`{input:[…], output:[…]}`
+on 358 entries; 177 carry only `input`), the boolean `tool_call` on 365/365,
+and a `display_name` that differs from the id (`group/free` labelled `free`).
+
+Redacted before commit: `pricing` and the per-entry `created`/`created_at` were
+dropped (they are not probe facts), and nothing else changed — every entry keeps
+its `id`, `display_name`, limits (`context_window`, `max_input_tokens`,
+`max_output_tokens`), `modalities`, `reasoning`, `reasoning_levels`,
+`supported_parameters`, `supported_reasoning_levels` and `tool_call`. There is
+no API key, no Authorization header and **no base URL** in the file: the
+upstream host is not recorded (the fixture is a response body, and the probe
+tests serve it from an `httptest` server).
+
+The anchored facts the tests assert: 365 entries; 294 with image input;
+365 with `tool_call`; `group/free` → ctx 983040, output 65536,
+`modalities.input = [text,image]`, tools, reasoning `["high"]`,
+`source: upstream`. Recorded 2026-12-09 from the project's test account
+(`KEEL_AITEST_*`, values never committed); the end-to-end replay is
+`scripts/provider-real-payload-e2e.sh`.
+
 ## Replay
 
 All calls use bearer auth sourced from `KEEL_API_KEY` against `KEEL_BASE_URL`

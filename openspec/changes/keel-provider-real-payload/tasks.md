@@ -48,21 +48,32 @@
 
 ## 4. Real-upstream end-to-end
 
-- [ ] 4.1 Isolated `KEEL_HOME`: start the real `keel serve` binary with the
-      packaged web build on a free port (13610–13799), add a provider through
-      the Settings API (base URL and key from `KEEL_AITEST_*`, never logged),
-      and assert `POST /v1/providers/{id}/test` answers 365 models with
-      `modelDetails` and `group/free` ctx/output/image/tools/reasoning/source.
-      Evidence: E2E script log + probe JSON (redacted).
-- [ ] 4.2 UI evidence: a screenshot of Add Provider's fourth step showing
-      `group/free` with image/tools/levels facts and its upstream label.
-- [ ] 4.3 A real `group/free` completion (max_tokens 600) after saving the
-      provider through the Settings write path returns non-empty content.
-      Evidence: response JSON (content only; no request headers).
+- [x] 4.1 Isolated `KEEL_HOME` + the real `keel serve` binary with the packaged
+      web build: a provider added through the Settings API (`KEEL_AITEST_*`
+      values, never logged) answers `POST /v1/providers/{id}/test` with 365
+      models, 365 `modelDetails`, 294 image-capable and 365 tool-capable rows,
+      and `group/free` ctx 983040 / output 65536 / image / tools / reasoning
+      `high` / `source: upstream`. Evidence:
+      `evidence/probe.json`; script `scripts/provider-real-payload-e2e.sh`.
+- [x] 4.2 UI evidence: 9 screenshots of Add Provider's fourth step showing
+      `free` (id `group/free`) with the upstream facts, the label in the search
+      and the editable panel; `evidence/screens/`, `evidence/report.json`
+      (13 checks, 0 failures). Script
+      `scripts/provider-real-payload-e2e-ui.mjs`.
+- [x] 4.3 A real `group/free` completion after saving the wire id (selected
+      through the document, `reasoningLevel: high`, resolved `max_tokens` 8192
+      ≥ 600) returns content `ok`, run `done`, 1 turn; the recording proxy
+      proves the wire body carries `model: group/free`. Evidence:
+      `evidence/probe.json` (`completion`, `wire`), `evidence/completion.json`.
+- [x] 4.4 The probe reports a `modelIds` entry that names a display name as a
+      field-path issue naming the wire id (the P2 resolution: the label
+      normalization is a UI convenience; the server resolves by id).
+      Evidence: `TestProviderProbeReportsLabelInsteadOfID`.
 
 ## 5. Docs and archive
 
-- [ ] 5.1 `docs/MODEL-CATALOG.md` §4.1 documents the object modality form,
-      `tool_call`, and display-name resolution; fixture README records the
-      recording and redaction rules.
-- [ ] 5.2 Archive this change after 4.1–4.3 pass.
+- [x] 5.1 `docs/MODEL-CATALOG.md` §4.1 documents the object modality form,
+      `tool_call`, and display-name resolution (including the API/CLI
+      contract: write the id); the fixture README records the recording and
+      redaction rules.
+- [ ] 5.2 Archive this change after merging to `main`.

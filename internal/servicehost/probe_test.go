@@ -626,3 +626,80 @@ func countProbeRows(probe modelcfg.ProviderProbe, accept func(modelcfg.ProbeMode
 	}
 	return count
 }
+
+// TestProviderProbeReportsLabelInsteadOfID: a modelIds entry that names a
+// display name probes fine (the label resolves) but would execute nothing: the
+// resolver matches by id. The probe MUST name the wire id on a field-path issue
+// so the reader fixes the document before the first run (issue #82).
+func TestProviderProbeReportsLabelInsteadOfID(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		writeProbeJSON(w, map[string]any{"data": []any{
+			map[string]any{"id": "group/free", "display_name": "free", "context_window": 983040},
+			map[string]any{"id": "group/paid", "display_name": "paid"},
+		}})
+	}))
+	defer upstream.Close()
+
+	// The document saved the label the account's docs name ("free"), plus one id
+	// the upstream does not serve at all.
+	document := map[string]any{
+		"providers": []any{map[string]any{
+			"id":       "gw",
+			"api":      map[string]any{"type": "openai-chat-completions", "baseUrl": upstream.URL + "/v1"},
+			"access":   map[string]any{"type": "api-key", "env": "GW_KEY"},
+			"modelIds": []string{"free", "retired-model"},
+		}},
+	}
+	raw, err := json.Marshal(document)
+	if err != nil {
+		t.Fatalf("marshal document: %v", err)
+	}
+	service := buildProbeService(t, string(raw), map[string]string{"GW_KEY": "probe-key"})
+	probe, found, err := service.ProbeProvider(context.Background(), "gw")
+	if err != nil || !found {
+		t.Fatalf("ProbeProvider: found=%v err=%v", found, err)
+	}
+	if !probe.OK {
+		t.Fatalf("the mismatch is a configuration defect, not a failed probe: %+v", probe)
+	}
+	if len(probe.Issues) != 2 {
+		t.Fatalf("probe issues = %+v, want one per mismatched modelIds entry", probe.Issues)
+	}
+	byModel := map[string]string{}
+	for _, issue := range probe.Issues {
+		if issue.Field != "providers[gw].modelIds" {
+			t.Fatalf("issue field = %q, want the provider's modelIds path", issue.Field)
+		}
+		byModel[issue.Message] = issue.Field
+	}
+	var labelIssue, missingIssue bool
+	for message := range byModel {
+		if strings.Contains(message, `"free"`) && strings.Contains(message, `"group/free"`) {
+			labelIssue = true
+		}
+		if strings.Contains(message, `"retired-model"`) && strings.Contains(message, "not served") {
+			missingIssue = true
+		}
+	}
+	if !labelIssue || !missingIssue {
+		t.Fatalf("issues = %+v, want a display-name→id hint and a not-served notice", probe.Issues)
+	}
+	// A correct document answers no such issue.
+	correct := map[string]any{
+		"providers": []any{map[string]any{
+			"id":       "gw",
+			"api":      map[string]any{"type": "openai-chat-completions", "baseUrl": upstream.URL + "/v1"},
+			"access":   map[string]any{"type": "api-key", "env": "GW_KEY"},
+			"modelIds": []string{"group/free"},
+		}},
+	}
+	correctRaw, _ := json.Marshal(correct)
+	clean, _, err := buildProbeService(t, string(correctRaw), map[string]string{"GW_KEY": "probe-key"}).
+		ProbeProvider(context.Background(), "gw")
+	if err != nil {
+		t.Fatalf("ProbeProvider (correct document): %v", err)
+	}
+	if len(clean.Issues) != 0 {
+		t.Fatalf("a correct document must not carry a mismatch issue: %+v", clean.Issues)
+	}
+}

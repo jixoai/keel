@@ -57,9 +57,11 @@ export function resolveProbeReference(
 ): { matched: ResolvedProbeReference | null; ambiguous: boolean } {
   const trimmed = reference.trim();
   if (!probe || !trimmed) return { matched: null, ambiguous: false };
-  // An older server answers ids only (no `modelDetails`): those rows carry no
-  // label, so only an id reference can resolve. The id list is the same set the
-  // probe's rows describe.
+  // A server that answers only `models` (no `modelDetails`) has no label to
+  // resolve: the id list is still the exact set the probe answered, so an id
+  // reference resolves against it and a label reference does not. This is the
+  // one allowed compatibility shim — a pure id lookup over the wire's own id
+  // list, no fabricated row (never a label invented from an id).
   const rows: ProbeModelView[] =
     (probe.modelDetails ?? []).length > 0
       ? probe.modelDetails ?? []
@@ -152,7 +154,7 @@ export function probeSourceHint(source: ProbeModelSource | string | undefined): 
     case "user":
       return "配置里已经为这个模型声明过能力，保存后按它执行。";
     case "upstream":
-      return "上游的模型清单发布了这些参数；未发布的项由内置目录补全。";
+      return "这一行有上游发布的参数；上游没发布的组由内置目录或保守默认补全（来源只标最强层）。";
     case "catalog":
       return "上游没发布参数，这里用的是内置目录对同名模型的记录。";
     default:

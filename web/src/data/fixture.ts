@@ -191,8 +191,13 @@ const demoProbeModel = (modelId: string): ProbeModelView => {
     };
   }
   if (modelId === "deepseek-v4.1-pro") {
+    // The upstream-published row: the fixture gives it a label that differs from
+    // its id, the shape a real gateway serves (`group/free` labelled `free`),
+    // so the display-name edit path and the label search are reachable in the
+    // development transport (issue #82).
     return {
       modelId,
+      displayName: "DeepSeek V4.1 Pro Preview",
       contextWindow: 262144,
       maxOutputTokens: 16384,
       supportsReasoning: true,

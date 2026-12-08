@@ -1077,3 +1077,49 @@ test("TUI: 添加 Provider——探测失败后手动模型没有参数时给明
   expect(app.value("id:provider-add-capability-context")).toBe("");
   expect(app.value("id:provider-add-capability-max-output")).toBe("");
 });
+
+test("TUI: 添加 Provider——探测用模型填上游显示名时归一成 wire id，保存只写 id", async () => {
+  const app = await openModels();
+  await openAddSheet(app);
+  await app.press("id:provider-add-preset-openai");
+  await app.waitFor("id:provider-add-endpoint");
+  await app.press("id:provider-add-next");
+  await app.waitFor("id:provider-add-id");
+  await app.press("label:凭据引用");
+  await app.waitFor("id:provider-add-credential-reference");
+  await app.type("id:provider-add-credential-reference", "A6API_KEY");
+  await app.press("label:A6API_KEY");
+  await app.press("id:provider-add-continue");
+  await app.waitFor("id:provider-add-seed-model");
+
+  // The fixture's upstream-published row carries a label that differs from its
+  // id (`DeepSeek V4.1 Pro Preview` for `deepseek-v4.1-pro`). Typing the label
+  // must select the wire id the request will carry (issue #82).
+  await app.clear("id:provider-add-seed-model");
+  await app.type("id:provider-add-seed-model", "DeepSeek V4.1 Pro Preview");
+  await app.press("id:provider-add-probe");
+  await app.waitFor("id:provider-add-model-deepseek-v4.1-pro");
+  const text = () => app.texts().join("\n");
+  // The label resolved to the wire id: exactly that row is selected (the box
+  // renders beside its own label), not the id the reader never typed.
+  expect(text()).toContain("已选 1 /");
+  // The row shows the published label and keeps the wire id beside it.
+  expect(app.shows("id:provider-add-model-id-deepseek-v4.1-pro")).toBe(true);
+  expect(text()).toContain("DeepSeek V4.1 Pro Preview");
+
+  // The label search rule is pinned by the pure test
+  // (probe-capabilities.test.ts: probeModelMatchesQuery); the fixture answers
+  // four models, so this screen has no search field to type into.
+
+  // Saving the selection writes the wire id, never the label.
+  await app.press("id:provider-add-finish");
+  await app.waitFor("id:provider-add-success-title");
+  await app.press("label:完成添加");
+  await app.waitFor("id:provider-add-dialog", { state: "gone" });
+  await app.scroll("id:settings-models-scroll", 4000);
+  await app.press("id:settings-advanced");
+  const document = JSON.parse(app.value("id:settings-raw-document") ?? "") as Record<string, unknown>;
+  const providers = (document.providers as Array<Record<string, unknown>>) ?? [];
+  const openai = providers.find((row) => row.id === "openai") as Record<string, unknown>;
+  expect(openai.modelIds as string[]).toEqual(["deepseek-v4.1-pro"]);
+});
