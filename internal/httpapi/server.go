@@ -1155,9 +1155,11 @@ func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) {
 	}
 	heartbeat := time.NewTicker(15 * time.Second)
 	defer heartbeat.Stop()
-	// NOTIFY (PostgreSQL) or the in-process commit bus (embedded SQLite) is the
-	// primary wakeup. The timer is only a safety net for a missed notification:
-	// 5s on PostgreSQL, a longer 30s sweep on SQLite where no polling is needed.
+	// NOTIFY (PostgreSQL) or the SQLite wakeups (the in-process commit bus plus
+	// the per-tenant PRAGMA data_version probes) are the primary signal. The
+	// timer is only a safety net for a missed notification: 5s on PostgreSQL, a
+	// longer 30s sweep on SQLite where the probe normally delivers in ≤250ms and
+	// this timer only covers a probe that could not start.
 	fallbackInterval := 5 * time.Second
 	if s.cfg.Hub != nil && s.cfg.Hub.LocalWakeups() {
 		fallbackInterval = 30 * time.Second

@@ -20,8 +20,10 @@ import (
 // payload names the session. Subscribers then run a keyset query for the events
 // they are missing, so a dropped notification only delays delivery until the
 // next heartbeat. On embedded SQLite there is no LISTEN connection: the store's
-// commit-time in-process bus is the primary wakeup and the subscriber channel
-// is the same coalescing signal.
+// commit-time in-process bus is the primary wakeup for local appends, and the
+// store's per-tenant PRAGMA data_version probes publish the same signal for
+// another process's commits. The subscriber channel is the same coalescing
+// signal in every mode.
 type Hub struct {
 	store *store.Store
 	log   *slog.Logger
