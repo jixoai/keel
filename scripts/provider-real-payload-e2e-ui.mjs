@@ -18,16 +18,39 @@
 // The report's `observations` record the 501 `/v1/models` and `/v1/providers`
 // answers the page reads before this flow saves its first provider (the
 // documented empty-deployment state), so they are not counted as failures.
-import { mkdirSync, writeFileSync } from "node:fs";
+//
+// Tooling is resolved portably: `PLAYWRIGHT_CORE` may name a module directory
+// or an .mjs entry; otherwise `playwright-core` is resolved from the local
+// node_modules. `CHROME_PATH` overrides the browser; the macOS default is only
+// a convenience, and a missing executable is an explicit error.
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
 
 const ROOT = process.env.KEEL_UI_EVIDENCE_DIR || "/tmp/keel-issue82-ui";
 mkdirSync(ROOT, { recursive: true });
 const requireFromHere = createRequire(import.meta.url);
+const PLAYWRIGHT = process.env.PLAYWRIGHT_CORE ?? "";
+const loadPlaywright = async () => {
+  if (PLAYWRIGHT) {
+    if (PLAYWRIGHT.endsWith(".mjs") || PLAYWRIGHT.endsWith(".js")) {
+      return import(pathToFileURL(PLAYWRIGHT).href);
+    }
+    return requireFromHere(PLAYWRIGHT);
+  }
+  try {
+    return requireFromHere("playwright-core");
+  } catch {
+    // ESM-only installs answer the dynamic import, not require.
+    return import("playwright-core");
+  }
+};
+const { chromium } = await loadPlaywright();
 const CHROME = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
-const PLAYWRIGHT = process.env.PLAYWRIGHT_CORE || "/Users/kzf/.bun/install/cache/playwright-core/1.64.1@@@1";
-const { chromium } = requireFromHere(PLAYWRIGHT);
+if (!existsSync(CHROME)) {
+  throw new Error(`no Chrome/Chromium at ${CHROME}; set CHROME_PATH to the executable`);
+}
 
 const BASE = process.env.KEEL_UI_SERVER || "http://127.0.0.1:13647";
 const BASE_URL = process.env.KEEL_UI_BASE_URL || "http://127.0.0.1:13660/v1";

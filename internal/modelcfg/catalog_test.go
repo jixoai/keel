@@ -58,9 +58,23 @@ func TestEmbeddedCatalogResolves(t *testing.T) {
 		t.Fatalf("baseline model must be executable and selectable, issues: %v", issueMessages(model.Issues))
 	}
 
+	// The Magpie catalog names the gateway's wire id and nothing it does not
+	// serve: `free` is the display name of `group/free`, and the real catalog
+	// has no bare `deepseek-v4.1-flash` (issue #82).
+	free := mustFindModel(t, resolution, "magpie", "group/free")
+	if free.Pricing == nil || !free.Pricing.Free {
+		t.Fatalf("magpie group/free pricing = %#v, want the free marker", free.Pricing)
+	}
+	if _, ok := resolution.Find("magpie", "free"); ok {
+		t.Fatal("the catalog must not carry the display name `free` as a model id")
+	}
+	if _, ok := resolution.Find("magpie", "deepseek-v4.1-flash"); ok {
+		t.Fatal("the catalog must not carry an id the real Magpie gateway does not serve")
+	}
+
 	models := resolution.Models()
-	if len(models) != 11 {
-		t.Fatalf("selectable models = %d, want 11", len(models))
+	if len(models) != 10 {
+		t.Fatalf("selectable models = %d, want 10", len(models))
 	}
 	for _, listed := range models {
 		if !listed.Selectable {

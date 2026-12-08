@@ -45,7 +45,7 @@ test("TUI: 模型分区——一个 provider 一张卡片，带已配置/不可�
   const texts = app.texts();
   expect(texts.filter((text) => text === "已配置").length).toBe(3);
   expect(texts.filter((text) => text === "不可用").length).toBe(1);
-  expect(app.shows("id:provider-model-magpie-free")).toBe(true);
+  expect(app.shows("id:provider-model-magpie-group/free")).toBe(true);
 
   // Model chips live on the card, in the reader's words.
   expect(app.shows("id:provider-model-s2api-deepseek-v4.1-flash")).toBe(true);

@@ -23,15 +23,16 @@
 # fork prefix on every run), so it takes an existing PostgreSQL database whose
 # name contains `e2e`:
 #   KEEL_E2E_DSN=postgres://user:pass@127.0.0.1:5432/keel_e2e?sslmode=disable
-# The database is asserted fresh (no tables) before the server starts.
+# The caller owns that database and its freshness: the flow writes a provider, a
+# session and events into it, and it neither drops nor inspects the schema.
 #
 # Usage:
 #   scripts/provider-real-payload-e2e.sh            # API phase
 #   scripts/provider-real-payload-e2e.sh --wire     # + recording proxy
 #   scripts/provider-real-payload-e2e.sh --check    # resolve configuration only
 #
-# Exit codes: 0 pass; 1 assertion/runtime failure; 2 blocked (credentials,
-# DSN or binary missing).
+# Exit codes: 0 pass; 1 assertion/runtime failure; 2 blocked (credentials, DSN
+# or the Go toolchain missing).
 #
 # Evidence (raw, /tmp only, never committed): $KEEL_E2E_EVIDENCE_DIR/
 #   server.log, probe.json, completion.json, wire.json (with --wire),
@@ -72,12 +73,6 @@ PORT="${KEEL_E2E_PORT:-13649}"
 case "$PORT" in 1361[0-9]|1362[0-9]|1363[0-9]|1364[0-9]|1365[0-9]|1366[0-9]|1367[0-9]) ;; *) blocked "KEEL_E2E_PORT=$PORT outside the project's 13610-13799 range" ;; esac
 
 
-BIN="${KEEL_E2E_BIN:-/tmp/keel-issue82-bin}"
-if [ ! -x "$BIN" ]; then
-  info "building the binary at $BIN"
-  go build -o "$BIN" ./cmd/keel || die "go build ./cmd/keel failed"
-fi
-
 EVIDENCE_DIR="${KEEL_E2E_EVIDENCE_DIR:-$(mktemp -d /tmp/keel-issue82.XXXXXX)}"
 mkdir -p "$EVIDENCE_DIR"
 EVIDENCE_DIR="$(cd "$EVIDENCE_DIR" && pwd)"
@@ -85,6 +80,21 @@ if [ -e "$EVIDENCE_DIR/serve-project/.keel/storage-identity.json" ]; then
   blocked "the evidence directory carries a previous run's storage anchor; point KEEL_E2E_EVIDENCE_DIR at a fresh directory"
 fi
 info "evidence directory: $EVIDENCE_DIR (raw, never committed)"
+
+# The binary is rebuilt from THIS worktree on every run: a reused build could
+# serve an older parser while the evidence claims the current head. The digest
+# is recorded beside the results so the run can be matched to the source.
+command -v go >/dev/null 2>&1 || blocked "the Go toolchain is not on PATH (the run builds ./cmd/keel from the current source)"
+BIN="$EVIDENCE_DIR/keel"
+info "building ./cmd/keel from the current source"
+go build -o "$BIN" ./cmd/keel || die "go build ./cmd/keel failed"
+if command -v shasum >/dev/null 2>&1; then
+  BIN_SHA="$(shasum -a 256 "$BIN" | awk '{print $1}')"
+else
+  BIN_SHA="$(sha256sum "$BIN" | awk '{print $1}')"
+fi
+printf '%s  %s\n' "$BIN_SHA" "keel" > "$EVIDENCE_DIR/binary.sha256"
+info "binary sha256: $BIN_SHA"
 
 HOME_DIR="$EVIDENCE_DIR/keel-home"
 mkdir -p "$HOME_DIR"
@@ -159,7 +169,7 @@ else
 fi
 
 BASE="http://127.0.0.1:$PORT" EVIDENCE="$EVIDENCE_DIR" PROVIDER_BASE="$PROVIDER_BASE" \
-  MODEL_REF="$MODEL_REF" PROVIDER_KEY="$KEEL_AITEST_API_KEY" \
+  MODEL_REF="$MODEL_REF" PROVIDER_KEY="$KEEL_AITEST_API_KEY" BINARY_SHA="$BIN_SHA" \
   python3 -I - <<'PY'
 import json, os, time, urllib.error, urllib.request
 
@@ -286,6 +296,8 @@ add('the run finished done', run.get('status') == 'done',
     {'status': run.get('status'), 'lastError': run.get('lastError'), 'finished': finished})
 
 summary = {
+    'binarySha256': os.environ.get('BINARY_SHA', ''),
+    'apiChecks': len(checks),
     'providerId': provider_id, 'modelReference': model_ref, 'modelId': 'group/free',
     'modelCount': probe.get('modelCount'), 'latencyMs': probe.get('latencyMs'),
     'imageRows': sum(1 for r in rows if r['supportsImage']),
@@ -297,10 +309,13 @@ summary = {
     'checks': checks,
 }
 with open(os.path.join(out, 'probe.json'), 'w', encoding='utf-8') as fh:
-    json.dump({'probe': {k: summary[k] for k in ('modelCount', 'latencyMs', 'imageRows', 'toolRows', 'groupFree')},
+    json.dump({'binarySha256': summary['binarySha256'],
+               'apiChecks': summary['apiChecks'],
+               'probe': {k: summary[k] for k in ('modelCount', 'latencyMs', 'imageRows', 'toolRows', 'groupFree')},
                'documentSelection': saved.get('selection'),
                'completion': summary['completion']}, fh, ensure_ascii=False, indent=2)
 print(json.dumps(summary['completion'], ensure_ascii=False))
+print('%d/%d API checks passed' % (len(checks), len(checks)))
 PY
 
 if [ "$WIRE" = "1" ]; then
@@ -314,9 +329,11 @@ assert wire.get('model') == 'group/free', wire
 assert (wire.get('maxTokens') or 0) >= 600, wire
 assert wire.get('authPresent') is True, wire
 assert 'error' not in wire, wire
-json.dump({'wire': {k: wire[k] for k in ('path', 'model', 'maxTokens', 'stream', 'hasTools', 'authPresent')}},
+json.dump({'wire': {k: wire[k] for k in ('path', 'model', 'maxTokens', 'stream', 'hasTools', 'authPresent')},
+           'wireChecks': 5},
           open(sys.argv[2], 'w', encoding='utf-8'), indent=2)
 print('wire evidence:', json.dumps(wire))
+print('5/5 wire assertions passed')
 PY
   info "the recording proxy saw: $(cat "$EVIDENCE_DIR/wire.json")"
 fi

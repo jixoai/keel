@@ -45,8 +45,7 @@
         "env": "MAGPIE_API_KEY"
       },
       "modelIds": [
-        "deepseek-v4.1-flash",
-        "free"
+        "group/free"
       ],
       "visibility": "visible"
     },
@@ -271,7 +270,7 @@
   "providerModelRules": [
     {
       "providerId": "magpie",
-      "modelId": "free",
+      "modelId": "group/free",
       "config": {
         "pricing": {
           "currency": "USD",

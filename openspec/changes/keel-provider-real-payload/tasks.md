@@ -48,23 +48,25 @@
 
 ## 4. Real-upstream end-to-end
 
-- [x] 4.1 Isolated `KEEL_HOME` + the real `keel serve` binary with the packaged
-      web build: a provider added through the Settings API (`KEEL_AITEST_*`
+- [x] 4.1 Isolated `KEEL_HOME` + a binary rebuilt from the current source per
+      run (sha256 recorded) with the packaged web build: a provider added through the Settings API (`KEEL_AITEST_*`
       values, never logged) answers `POST /v1/providers/{id}/test` with 365
       models, 365 `modelDetails`, 294 image-capable and 365 tool-capable rows,
       and `group/free` ctx 983040 / output 65536 / image / tools / reasoning
       `high` / `source: upstream`. Evidence:
-      `evidence/probe.json`; script `scripts/provider-real-payload-e2e.sh`.
+      `evidence/probe.json` (19/19 API checks); script
+      `scripts/provider-real-payload-e2e.sh`.
 - [x] 4.2 UI evidence: 9 screenshots of Add Provider's fourth step showing
       `free` (id `group/free`) with the upstream facts, the label in the search
       and the editable panel; `evidence/screens/`, `evidence/report.json`
-      (13 checks, 0 failures). Script
+      (16 checks, 0 failures). Script
       `scripts/provider-real-payload-e2e-ui.mjs`.
 - [x] 4.3 A real `group/free` completion after saving the wire id (selected
       through the document, `reasoningLevel: high`, resolved `max_tokens` 8192
       ≥ 600) returns content `ok`, run `done`, 1 turn; the recording proxy
       proves the wire body carries `model: group/free`. Evidence:
-      `evidence/probe.json` (`completion`, `wire`), `evidence/completion.json`.
+      `evidence/probe.json` (`completion`, `wire`, `apiChecks`),
+      `evidence/completion.json`; `--wire` adds 5 assertions.
 - [x] 4.4 The probe reports a `modelIds` entry that names a display name as a
       field-path issue naming the wire id (the P2 resolution: the label
       normalization is a UI convenience; the server resolves by id).
@@ -90,6 +92,12 @@
       answer with the real effort levels, and the catalog badge stays on
       `deepseek-v4.1-flash`. Evidence: `web/src/data/fixture.ts`,
       `settings-provider-add.test.tsx` (31/31).
+- [x] 5.5 The built-in catalog's Magpie entry names the real wire id
+      (`group/free`), drops the id the gateway does not serve, and the free
+      pricing rule follows the id; the demo fixture document and the settings
+      test are synced. Evidence: `internal/modelcfg/catalog/builtin.json`,
+      `TestEmbeddedCatalogResolves`, `web/src/data/fixture.ts`,
+      `settings-models.test.tsx`.
 - [x] 5.4 Spec and docs state the single-page boundary (Anthropic
       `after_id`/`before_id`, Ollama `/api/show`) instead of implying full
       pagination/detail support. Evidence: `openspec/specs/model-catalog`,

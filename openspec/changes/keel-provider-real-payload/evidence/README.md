@@ -16,17 +16,19 @@ fake. `probe.json` carries no endpoint.
 
 | Phase | Command | Result |
 |---|---|---|
-| API | `KEEL_E2E_DSN=<e2e db> scripts/provider-real-payload-e2e.sh --wire` | all assertions pass (re-run on the review-round-2 head: same 18/18); `probe.json`, `completion.json` |
-| UI | `node scripts/provider-real-payload-e2e-ui.mjs` (windowed Chrome on the packaged build served by the local `keel serve`) | 9 screenshots, 13 checks, 0 errors; `report.json` |
+| API | `KEEL_E2E_DSN=<e2e db> scripts/provider-real-payload-e2e.sh --wire` | 19/19 API checks + 5/5 wire assertions; `probe.json` (`apiChecks`), `completion.json`, `wire.json` |
+| UI | `node scripts/provider-real-payload-e2e-ui.mjs` (windowed Chrome on the packaged build served by the local `keel serve`) | 9 screenshots, 16 checks, 0 errors; `report.json` |
 
 ## `probe.json` (API phase)
 
 `probe` is the `POST /v1/providers/magpie-issue82/test` answer: `modelCount`
-365, `latencyMs` ≈ 0.9 s, 294 image-capable rows, 365 tool-capable rows, and
+365, `latencyMs` ≈ 1 s, 294 image-capable rows, 365 tool-capable rows, and
 `group/free` with `contextWindow` 983040, `maxOutputTokens` 65536,
 `supportsImage`/`supportsTools`/`supportsReasoning` true,
 `reasoningLevels: ["high"]`, `source: "upstream"`, `displayName: "free"`.
 
+`binarySha256` pins the binary the run built from the current source;
+`apiChecks` is the number of `add()` assertions the phase executed (19).
 `documentSelection` is what `PUT /v1/settings/models` answered after the flow
 saved the discovered id. `completion` is the real `group/free` run: content
 `"ok"`, `runStatus` `"done"`, 1 turn. `wire` is the recording proxy's view of
@@ -59,7 +61,9 @@ set -a; source <the account's env file>; set +a   # KEEL_AITEST_*
 scripts/provider-real-payload-e2e.sh --wire
 ```
 
-The SQLite slice is not sufficient for the completion phase: the runner reads a
+The script rebuilds `./cmd/keel` from the current worktree on every run and
+records its sha256 in `probe.json`, so a reused binary cannot stand in for the
+current source. The SQLite slice is not sufficient for the completion phase: the runner reads a
 session's fork prefix on every run and the SQLite backend does not implement
 `store.SessionFork` yet (pre-existing gap, unrelated to this change). The probe
 phase itself works on either backend.

@@ -276,7 +276,9 @@ const demoDeploymentDocument = (): Record<string, unknown> => ({
       name: "Magpie",
       api: { type: "anthropic-messages", baseUrl: "https://magpie.aiweb.xin" },
       access: { type: "api-key", env: "MAGPIE_API_KEY" },
-      modelIds: ["deepseek-v4.1-flash", "free"],
+      // The real Magpie gateway serves the wire id `group/free`; `free` is only
+      // its display name and would probe as a display-name issue (issue #82).
+      modelIds: ["group/free"],
       visibility: "visible",
     },
     {
@@ -332,7 +334,7 @@ const demoPricing = (modelId: string): ModelPricingView | undefined => {
   if (modelId === "deepseek-v4.1-pro") {
     return { currency: "USD", input: 0, output: 0, free: true, notes: "free tier" };
   }
-  if (modelId === "free") {
+  if (modelId === "group/free") {
     return { currency: "USD", input: 0, output: 0, free: true, notes: "free tier" };
   }
   return undefined;

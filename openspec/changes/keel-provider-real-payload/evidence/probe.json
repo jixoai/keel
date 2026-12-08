@@ -1,7 +1,9 @@
 {
+  "binarySha256": "7c7dd6d8f5670e0639159323f9ca87831e59fdcf4b036cd75ecb2cc10063abde",
+  "apiChecks": 19,
   "probe": {
     "modelCount": 365,
-    "latencyMs": 1229,
+    "latencyMs": 1382,
     "imageRows": 294,
     "toolRows": 365,
     "groupFree": {
@@ -29,11 +31,14 @@
     "turns": 1
   },
   "wire": {
-    "path": "/v1/chat/completions",
-    "model": "group/free",
-    "maxTokens": 8192,
-    "stream": true,
-    "hasTools": true,
-    "authPresent": true
+    "wire": {
+      "path": "/v1/chat/completions",
+      "model": "group/free",
+      "maxTokens": 8192,
+      "stream": true,
+      "hasTools": true,
+      "authPresent": true
+    },
+    "wireChecks": 5
   }
 }
