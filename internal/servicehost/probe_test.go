@@ -11,6 +11,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -516,4 +518,111 @@ func TestProviderProbeDemoCarriesNoDetails(t *testing.T) {
 	if len(probe.Models) != 0 || len(probe.ModelDetails) != 0 {
 		t.Fatalf("the demo protocol has no upstream lineup to report: %+v", probe)
 	}
+}
+
+// ---- real payload through the probe seam (issue #82) ------------------------
+//
+// TestProviderProbeReadsTheRealMagpiePayload replays the recorded 365-entry
+// catalog (testdata/provider-fixtures/models/magpie-models.json) through the
+// real modelsService probe: the object-shaped modalities declaration, the
+// tool_call boolean and the display-name-vs-id split must all survive the seam
+// and appear on group/free's row with source=upstream.
+func TestProviderProbeReadsTheRealMagpiePayload(t *testing.T) {
+	body, err := os.ReadFile(filepath.Join("..", "..", "testdata", "provider-fixtures", "models", "magpie-models.json"))
+	if err != nil {
+		t.Fatalf("read fixture: %v", err)
+	}
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(body)
+	}))
+	defer upstream.Close()
+
+	// The provider's own model list names group/free: the wire id, not the
+	// gateway's label `free` (the label is a display fact).
+	document := map[string]any{
+		"providers": []any{map[string]any{
+			"id":       "magpie-real",
+			"name":     "Magpie (recorded)",
+			"api":      map[string]any{"type": "openai-chat-completions", "baseUrl": upstream.URL + "/v1"},
+			"access":   map[string]any{"type": "api-key", "env": "MAGPIE_TEST_KEY"},
+			"modelIds": []string{"group/free"},
+		}},
+		"selection": map[string]any{"providerId": "magpie-real", "modelId": "group/free"},
+	}
+	raw, err := json.Marshal(document)
+	if err != nil {
+		t.Fatalf("marshal document: %v", err)
+	}
+	service := buildProbeService(t, string(raw), map[string]string{"MAGPIE_TEST_KEY": "probe-key"})
+	probe, found, err := service.ProbeProvider(context.Background(), "magpie-real")
+	if err != nil || !found {
+		t.Fatalf("ProbeProvider: found=%v err=%v", found, err)
+	}
+	if !probe.OK || probe.Status != modelcfg.ProbeStatusReady {
+		t.Fatalf("probe = %+v, want ready", probe)
+	}
+	if probe.ModelCount != 365 || len(probe.Models) != 365 || len(probe.ModelDetails) != 365 {
+		t.Fatalf("probe counts = %d/%d/%d, want 365", probe.ModelCount, len(probe.Models), len(probe.ModelDetails))
+	}
+	// models stays a plain sorted id array (the existing contract).
+	for i := 1; i < len(probe.Models); i++ {
+		if probe.Models[i-1] > probe.Models[i] {
+			t.Fatalf("models is not sorted at %d: %q > %q", i, probe.Models[i-1], probe.Models[i])
+		}
+	}
+
+	free := probeRow(t, probe, "group/free")
+	if free.DisplayName != "free" {
+		t.Fatalf("displayName = %q, want free (the gateway's label beside id group/free)", free.DisplayName)
+	}
+	if free.ContextWindow != 983040 || free.MaxOutputTokens != 65536 {
+		t.Fatalf("limits = %d/%d, want 983040/65536", free.ContextWindow, free.MaxOutputTokens)
+	}
+	if !free.SupportsImage {
+		t.Fatalf("group/free supportsImage = false; the object modalities {input:[text,image]} must be read")
+	}
+	if !free.SupportsTools {
+		t.Fatalf("group/free supportsTools = false; tool_call:true must be read")
+	}
+	if !free.SupportsReasoning || strings.Join(free.ReasoningLevels, ",") != "high" {
+		t.Fatalf("reasoning = %v/%v, want true/[high]", free.SupportsReasoning, free.ReasoningLevels)
+	}
+	if free.Source != modelcfg.ProbeSourceUpstream {
+		t.Fatalf("source = %q, want upstream (the entry published every group)", free.Source)
+	}
+
+	// A model whose entry declares no modalities (7 in the fixture) never gains
+	// a fabricated modality from its name.
+	if row, ok := findProbeRow(probe, "moss/moss-speech"); ok && row.SupportsImage {
+		t.Fatalf("moss/moss-speech declares no modalities; image must not be invented: %+v", row)
+	}
+
+	// The 294 entries that declare image input through the object form are
+	// reported as image-capable — the regression the issue names.
+	if got := countProbeRows(probe, func(row modelcfg.ProbeModel) bool { return row.SupportsImage }); got != 294 {
+		t.Fatalf("image-capable rows = %d, want the fixture's 294", got)
+	}
+	if got := countProbeRows(probe, func(row modelcfg.ProbeModel) bool { return row.SupportsTools }); got != 365 {
+		t.Fatalf("tool-capable rows = %d, want 365 (tool_call:true on every entry)", got)
+	}
+}
+
+func findProbeRow(probe modelcfg.ProviderProbe, modelID string) (modelcfg.ProbeModel, bool) {
+	for _, row := range probe.ModelDetails {
+		if row.ModelID == modelID {
+			return row, true
+		}
+	}
+	return modelcfg.ProbeModel{}, false
+}
+
+func countProbeRows(probe modelcfg.ProviderProbe, accept func(modelcfg.ProbeModel) bool) int {
+	count := 0
+	for _, row := range probe.ModelDetails {
+		if accept(row) {
+			count++
+		}
+	}
+	return count
 }

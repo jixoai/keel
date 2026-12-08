@@ -19,7 +19,8 @@
 // "how large / what can they do":
 //
 //   - OpenAI-compatible extensions: context_window / max_output_tokens /
-//     capabilities / supports_reasoning and their common spellings;
+//     capabilities / supports_reasoning / tool_call and their common
+//     spellings;
 //   - Anthropic's official model fields: max_input_tokens / max_tokens /
 //     capabilities{image_input,thinking,tool_use,...};
 //   - Ollama's richer catalog shape: data or models entries carrying details /
@@ -39,6 +40,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -192,6 +194,87 @@ func parseRemoteModels(body []byte) ([]RemoteModel, error) {
 	return out, nil
 }
 
+// ResolveRemoteModel maps a model reference onto one discovered entry and
+// reports how it matched: "id" or "display_name".
+//
+// The wire identity is the id: a selection, a document modelIds entry and the
+// request body all carry the id /models answered. `display_name` is a human
+// label the gateway publishes beside it (a real gateway serves the id
+// `group/free` with the label `free`, issue #82), and `name` is only another
+// spelling of the id at parse time (parseRemoteModels reads it as an id
+// fallback, never as a separate label). A caller that holds only the label — an
+// operator reading the upstream's own docs, a test harness configured with
+// KEEL_AITEST_MODEL=free — resolves it here and MUST use the returned ID
+// downstream.
+//
+// The order is exact id, case-insensitive id, then exact and case-insensitive
+// display name. A reference that matches two entries of the same kind (several
+// ids can share one label: 82 label groups repeat across the real 365-model
+// catalog) is ErrRemoteModelAmbiguous rather than a guess.
+func ResolveRemoteModel(models []RemoteModel, query string) (RemoteModel, string, error) {
+	trimmed := strings.TrimSpace(query)
+	if trimmed == "" {
+		return RemoteModel{}, "", ErrRemoteModelNotFound
+	}
+	idMatchers := []func(RemoteModel) bool{
+		func(model RemoteModel) bool { return model.ID == trimmed },
+		func(model RemoteModel) bool { return strings.EqualFold(model.ID, trimmed) },
+	}
+	for _, accept := range idMatchers {
+		model, count := matchingRemoteModel(models, accept)
+		switch count {
+		case 1:
+			return model, "id", nil
+		case 0:
+		default:
+			return RemoteModel{}, "", fmt.Errorf("%w: %q names %d models by id", ErrRemoteModelAmbiguous, trimmed, count)
+		}
+	}
+	nameMatchers := []func(RemoteModel) bool{
+		func(model RemoteModel) bool { return model.DisplayName != "" && model.DisplayName == trimmed },
+		func(model RemoteModel) bool {
+			return model.DisplayName != "" && strings.EqualFold(model.DisplayName, trimmed)
+		},
+	}
+	for _, accept := range nameMatchers {
+		model, count := matchingRemoteModel(models, accept)
+		switch count {
+		case 1:
+			return model, "display_name", nil
+		case 0:
+		default:
+			return RemoteModel{}, "", fmt.Errorf("%w: %q names %d models by display name", ErrRemoteModelAmbiguous, trimmed, count)
+		}
+	}
+	return RemoteModel{}, "", ErrRemoteModelNotFound
+}
+
+// ErrRemoteModelNotFound reports a reference the upstream catalog does not
+// serve (neither by id nor by label).
+var ErrRemoteModelNotFound = errors.New("no discovered model matches")
+
+// ErrRemoteModelAmbiguous reports a reference that names more than one entry;
+// the caller must ask for the id.
+var ErrRemoteModelAmbiguous = errors.New("model reference is ambiguous")
+
+// matchingRemoteModel counts the entries a predicate accepts, stopping at two
+// (the caller only needs "zero, one, or many").
+func matchingRemoteModel(models []RemoteModel, accept func(RemoteModel) bool) (RemoteModel, int) {
+	var found RemoteModel
+	count := 0
+	for _, model := range models {
+		if !accept(model) {
+			continue
+		}
+		count++
+		if count > 1 {
+			return RemoteModel{}, count
+		}
+		found = model
+	}
+	return found, count
+}
+
 // remoteModelPropertiesOf reads the recognized capability fields out of one
 // entry. Scope objects are the common containers gateways nest facts in;
 // unknown keys and wrong value types are skipped so a vendor-specific addition
@@ -228,8 +311,13 @@ func remoteModelPropertiesOf(entry map[string]any) *RemoteModelProperties {
 			props.InputModalities = removeModality(props.InputModalities, "image")
 		}
 	}
+	// tool_call is the boolean name a real OpenAI-compatible gateway publishes
+	// on every entry (issue #82); it sits after the supports_* spellings because
+	// an explicit "supports_tool_call" is the narrower claim, and before the
+	// bare `tools` key because a list-shaped `tools` declaration is a
+	// capability object, not a boolean.
 	if v, ok := firstBool(scopes, "supports_tools", "supports_tool_calling", "supports_tool_use",
-		"tool_calling", "tool_use", "function_calling", "tools"); ok {
+		"tool_calling", "tool_use", "function_calling", "tool_call", "tools"); ok {
 		props.SupportsTools = &v
 	} else if v, nested := nestedSupported(scopes, "tools", "tool_use", "tool_calling"); nested {
 		props.SupportsTools = &v
@@ -323,28 +411,47 @@ func ollamaContextLength(entry map[string]any) int {
 	return 0
 }
 
-// modalitiesOf collects a declared input-modality list: the entry's own
-// modalities arrays and the capability object's known keys.
+// modalitiesOf collects a declared input-modality list. Two wire shapes are in
+// circulation (issue #82): a flat array (`modalities: ["text","image"]`,
+// `input_modalities: [...]`) and the gateway object
+// `modalities: {input: [...], output: [...]}`. Both are read; only the input
+// key of the object form is a fact this parser records (output modalities are
+// not a probe field today), and an unknown key inside the object is ignored.
 func modalitiesOf(scopes []map[string]any) ([]string, bool) {
 	var out []string
 	declared := false
 	for _, scope := range scopes {
 		for _, key := range []string{"input_modalities", "modalities", "supported_modalities"} {
-			list, ok := jsonList(scope[key])
+			if list, ok := jsonList(scope[key]); ok {
+				declared = true
+				out = appendModalityList(out, list)
+				continue
+			}
+			nested, ok := scope[key].(map[string]any)
 			if !ok {
 				continue
 			}
-			declared = true
-			for _, raw := range list {
-				text, ok := raw.(string)
-				if !ok {
-					continue
+			for _, nestedKey := range []string{"input", "input_modalities"} {
+				if list, ok := jsonList(nested[nestedKey]); ok {
+					declared = true
+					out = appendModalityList(out, list)
 				}
-				out = appendModality(out, normalizeModality(text))
 			}
 		}
 	}
 	return out, declared
+}
+
+// appendModalityList normalizes and merges one declared string list.
+func appendModalityList(out []string, list []any) []string {
+	for _, raw := range list {
+		text, ok := raw.(string)
+		if !ok {
+			continue
+		}
+		out = appendModality(out, normalizeModality(text))
+	}
+	return out
 }
 
 // nestedLevels reads a level list from a nested reasoning/thinking object

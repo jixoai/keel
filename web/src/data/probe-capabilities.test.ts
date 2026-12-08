@@ -12,9 +12,12 @@ import {
   draftHasFacts,
   draftOfProbeRow,
   probeCapabilitySummary,
+  probeModelLabel,
+  probeModelMatchesQuery,
   probeRowOf,
   probeSourceHint,
   probeSourceLabel,
+  resolveProbeReference,
 } from "./probe-capabilities";
 
 const row = (overrides: Partial<ProbeModelView> = {}): ProbeModelView => ({
@@ -175,4 +178,55 @@ test("草稿摘要：空草稿明确未声明参数", () => {
   expect(capabilityDraftSummary(draftOfProbeRow(row()))).toBe(
     "128K 上下文 · 8,192 输出 · 工具 · 思考 off/low/medium/high",
   );
+});
+
+// ---- issue #82: the upstream's display name is not the wire id ---------------
+
+test("显示名 → 模型 ID：按 id 命中优先，标签只在唯一时才解析", () => {
+  const answer = probe([
+    row({ modelId: "group/free", displayName: "free", supportsImage: true, source: "upstream" }),
+    row({ modelId: "group/paid", displayName: "paid", source: "upstream" }),
+    row({ modelId: "auto/glm-5.3", displayName: "GLM-5.3", source: "upstream" }),
+    row({ modelId: "comcode/glm-5.3", displayName: "GLM-5.3", source: "upstream" }),
+  ]);
+  // The label `free` resolves to the id a request must carry.
+  const free = resolveProbeReference(answer, "free");
+  expect(free.ambiguous).toBe(false);
+  expect(free.matched).toEqual({ modelId: "group/free", matchedBy: "display_name" });
+  // The id itself is an id match, never a label match.
+  expect(resolveProbeReference(answer, "group/free")).toEqual({
+    matched: { modelId: "group/free", matchedBy: "id" },
+    ambiguous: false,
+  });
+  // Two ids share the label GLM-5.3: ambiguous, and the reader is asked for an
+  // id instead of a guessed row.
+  expect(resolveProbeReference(answer, "GLM-5.3")).toEqual({ matched: null, ambiguous: true });
+  // Case-insensitive id and label both resolve.
+  expect(resolveProbeReference(answer, "GROUP/FREE").matched?.modelId).toBe("group/free");
+  expect(resolveProbeReference(answer, "Paid").matched?.modelId).toBe("group/paid");
+  // A reference nothing published stays unresolved and is not "ambiguous".
+  expect(resolveProbeReference(answer, "missing")).toEqual({ matched: null, ambiguous: false });
+  expect(resolveProbeReference(answer, "   ")).toEqual({ matched: null, ambiguous: false });
+  // An older server that sent only ids resolves ids and nothing else.
+  const idsOnly: ProviderProbeView = { providerId: "gw", ok: true, status: "ready", models: ["m"] };
+  expect(resolveProbeReference(idsOnly, "m")).toEqual({ matched: { modelId: "m", matchedBy: "id" }, ambiguous: false });
+  expect(resolveProbeReference(undefined, "m")).toEqual({ matched: null, ambiguous: false });
+});
+
+test("模型标签与搜索：显示名可读、id 仍是身份，搜索同时匹配两者", () => {
+  const free = row({ modelId: "group/free", displayName: "free", source: "upstream" });
+  expect(probeModelLabel(free, "group/free")).toBe("free");
+  // No published label: the id is the label, never an empty string.
+  expect(probeModelLabel(row({ modelId: "plane", displayName: undefined }), "plane")).toBe("plane");
+  expect(probeModelLabel(null, "manual-model")).toBe("manual-model");
+  // A blank label counts as no label.
+  expect(probeModelLabel(row({ modelId: "m", displayName: "   " }), "m")).toBe("m");
+
+  expect(probeModelMatchesQuery(free, "group/free", "")).toBe(true);
+  expect(probeModelMatchesQuery(free, "group/free", "free")).toBe(true);
+  expect(probeModelMatchesQuery(free, "group/free", "FREE")).toBe(true);
+  expect(probeModelMatchesQuery(free, "group/free", "group/")).toBe(true);
+  expect(probeModelMatchesQuery(free, "group/free", "paid")).toBe(false);
+  // A manual model nobody described still matches its own id.
+  expect(probeModelMatchesQuery(null, "manual-model", "manual")).toBe(true);
 });
