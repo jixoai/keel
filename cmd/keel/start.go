@@ -30,7 +30,12 @@ import (
 
 // runDefaultCmd is what a double-click (or a bare `keel`) does: on Windows and
 // macOS it first registers the app for the current user if needed, then starts
-// the product. No arguments, no environment, no terminal input.
+// the product. No arguments, no environment.
+//
+// A bare run is also the download-over-a-running-instance path: the preflight
+// in upgrade.go still runs, and because there are no flags an interactive
+// terminal is asked the same y/N question while a double-click (no terminal)
+// refuses with the manual sequence instead of replacing a live runtime.
 func runDefaultCmd(stdout, stderr io.Writer) int {
 	if runtime.GOOS == "windows" && hasInstallableAssets() {
 		if dir, err := windowsInstallDir(); err == nil {
@@ -38,6 +43,14 @@ func runDefaultCmd(stdout, stderr io.Writer) int {
 			exe, _ := os.Executable()
 			if !strings.EqualFold(filepath.Clean(exe), filepath.Clean(target)) {
 				if _, err := os.Stat(target); err != nil {
+					// A first run only registers the app when it will actually
+					// start; the running-instance preflight decides that first,
+					// so a refused upgrade does not register a second copy. The
+					// preflight keeps its normal window behavior: a bare run
+					// means "open Keel".
+					if code, handled := handleRunningInstance(envOr("KEEL_SERVE_ADDR", "127.0.0.1:13750"), false, false, stdout, stderr); handled {
+						return code
+					}
 					if code := installWindows(true, false, stdout, stderr); code != 0 {
 						return code
 					}
@@ -53,6 +66,11 @@ func runDefaultCmd(stdout, stderr io.Writer) int {
 			app := filepath.Join(dir, "Keel.app")
 			if exe, err := os.Executable(); err == nil && needsMacInstall(exe, app) {
 				if _, err := os.Stat(app); err != nil {
+					// Same order as Windows: a refused/unneeded running-instance
+					// check must not install into a live instance's tree.
+					if code, handled := handleRunningInstance(envOr("KEEL_SERVE_ADDR", "127.0.0.1:13750"), false, false, stdout, stderr); handled {
+						return code
+					}
 					if code := installMacApp("", true, false, stdout, stderr); code != 0 {
 						// A concurrent first run may have installed the app while
 						// this one was copying; that is success, not a failure.
@@ -81,10 +99,24 @@ func runStartCmd(args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	var (
 		addr   = fs.String("addr", envOr("KEEL_SERVE_ADDR", "127.0.0.1:13750"), "listen address")
-		noOpen = fs.Bool("no-open", false, "do not open the browser")
+		noOpen = fs.Bool("no-open", false, "do not open the browser or the native window")
+		// --yes stops a running instance of the same KEEL_HOME and installs
+		// this build's runtime without asking. It never logs this process in to
+		// any remote service; it answers the one local upgrade question.
+		assumeYes = fs.Bool("yes", false, "stop a running Keel of the same KEEL_HOME and install without asking (non-interactive upgrade)")
 	)
 	if err := fs.Parse(args); err != nil {
 		return 2
+	}
+
+	// Never extract over a running instance's runtime. The probe is the
+	// instance's own /v1/health; reuse, refusal and the confirmed
+	// stop→wait→install→continue sequence all live in upgrade.go. A bare
+	// double-click (`keel`, no args) is non-interactive when its stdin is not a
+	// terminal and refuses with the manual sequence instead of destroying a
+	// live instance.
+	if code, handled := handleRunningInstance(*addr, *assumeYes, *noOpen, stdout, stderr); handled {
+		return code
 	}
 
 	runtimeDir, err := ensureRuntime(stderr)
@@ -159,72 +191,97 @@ func runStartCmd(args []string, stdout, stderr io.Writer) int {
 		opts.WebDir = web
 	}
 	opts.Log = slog.New(logsafe.New(slog.NewJSONHandler(stdout, &slog.HandlerOptions{Level: slog.LevelInfo})))
-	// A desktop host owns the product's lifetime: the tray "Quit Keel" must end
-	// the server, the worker and the native client together. The exit state
-	// machine (desktop_shutdown.go) is wired only when this launch has a
-	// native client; the browser fallback keeps the legacy "run until
-	// signalled" behavior.
+	// The desktop product is a single-user install: it publishes its KEEL_HOME
+	// identity on /v1/health and accepts a loopback stop, so a newly downloaded
+	// binary can find it, stop it and replace its runtime (upgrade.go).
+	opts.LocalDesktop = true
+	// A desktop host owns the product's lifetime. Two routes end it and they are
+	// one teardown, not two implementations:
+	//
+	//   - POST /v1/runtime/shutdown (the tray client's token request, issue #75);
+	//   - POST /v1/runtime/stop (the operator/LocallyOwned loopback request that
+	//     `keel stop` and the in-place upgrade use, issue #74).
+	//
+	// Both converge on exit.Request (desktop_shutdown.go): cancel serve -> drain
+	// -> stop the worker -> HTTP shutdown -> release the native tree. The routes
+	// differ only in authentication; the teardown, its budget and its logs are
+	// shared.
+	serveCtx, cancelServe := context.WithCancel(context.Background())
+	exitOpts := desktopExitOptions{
+		Stop: cancelServe,
+		// The timeout path only: a runServe teardown that ignores its own budget
+		// must not leave the host alive.
+		Exit: func(code int) { os.Exit(code) },
+		Log:  opts.Log,
+	}
+	// client is the native window this launch opens, or nil for the browser
+	// fallback. The exit token and the platform tree exist only when there is
+	// a client: the browser fallback has no window to quit and no subtree to
+	// bound.
+	var client *nativeClientLaunch
 	if !*noOpen {
-		if client := desktopLaunchFor(runtimeDir, *addr); client != nil {
-			token, tree, err := prepareDesktopExit(stderr)
-			if err != nil {
-				fmt.Fprintf(stderr, "keel start: %v\n", err)
+		if c := desktopLaunchFor(runtimeDir, *addr); c != nil {
+			token, preparedTree, prepErr := prepareDesktopExit(stderr)
+			if prepErr != nil {
+				fmt.Fprintf(stderr, "keel start: %v\n", prepErr)
 				return 1
 			}
 			// The exit token reaches the native client through its own
 			// environment: never the URL, never disk. The client presents it on
 			// POST /v1/runtime/shutdown when the tray quit is chosen.
-			client.token = token
-			serveCtx, cancelServe := context.WithCancel(context.Background())
-			exit := newDesktopExit(desktopExitOptions{
-				Token: token,
-				Stop:  cancelServe,
-				Tree:  tree,
-				// The timeout path only: a runServe teardown that ignores its own
-				// 15s budget must not leave the host alive.
-				Exit: func(code int) { os.Exit(code) },
-				Log:  opts.Log,
-			})
-			opts.DesktopExit = exit.HTTPExit()
-			go func() {
-				defer exit.LaunchFinished()
-				native := launchNativeWhenReady(serveCtx, *addr, *client, stderr)
-				if native == nil {
-					return
-				}
-				exit.AttachNative(native)
-			}()
-			err = runServe(serveCtx, opts)
-			exit.ServeReturned(err)
-			// Serve can also return without a quit request (SIGTERM/Ctrl-C, an
-			// update relaunch, a failed start). Either way the host is going
-			// away, so the tray client must not outlive it: a window with no
-			// server behind it is the same orphan in the other direction.
-			if _, started := exit.Started(); !started {
-				exit.Request("serve-returned")
-			}
-			// Join the pending launch first: a client that finished starting
-			// after the exit began must be terminated, not returned past.
-			exit.WaitLaunch()
-			// Wait for the ordered teardown and the native tree to finish before
-			// returning: dropping the host process must never race a still-running
-			// child.
-			exit.Wait()
-			if err != nil {
-				opts.Log.Error("keel start failed", "err", err)
-				return 1
-			}
-			return 0
+			c.token = token
+			client = c
+			exitOpts.Token = token
+			exitOpts.Tree = preparedTree
 		}
 	}
-	// The client waiter is off the startup path but must not outlive the server:
-	// cancel it as soon as runServe returns (e.g. an embedding caller or a test).
-	waitCtx, stopWaiting := context.WithCancel(context.Background())
-	defer stopWaiting()
-	if !*noOpen {
-		go openWhenReady(waitCtx, *addr, stderr)
+	exit := newDesktopExit(exitOpts)
+	// The token route exists only when this launch has a native client: a
+	// browser-fallback start has no window to quit, so the route keeps its 503
+	// (desktop.go) while the stop route below still works.
+	if client != nil {
+		opts.DesktopExit = exit.HTTPExit()
 	}
-	if err := runServe(context.Background(), opts); err != nil {
+	// The stop route is the upgrade/CLI half of the same teardown. It is wired on
+	// every local desktop, native client or browser fallback, because `keel stop`
+	// and a downloaded newer binary must be able to end this instance; a serve or
+	// daemon process never sets it and keeps the route at 501.
+	opts.Stop = localStopFunc(true, func() { exit.Request(desktopStopSourceOperator) })
+	if client != nil {
+		go func() {
+			defer exit.LaunchFinished()
+			native := launchNativeWhenReady(serveCtx, *addr, *client, stderr)
+			if native == nil {
+				return
+			}
+			exit.AttachNative(native)
+		}()
+	} else {
+		// No client means no launch goroutine to join. Recording the launch as
+		// finished here is what keeps WaitLaunch from waiting out its grace on
+		// every browser-fallback start.
+		exit.LaunchFinished()
+		if !*noOpen {
+			go openWhenReady(serveCtx, *addr, stderr)
+		}
+	}
+	err = runServe(serveCtx, opts)
+	exit.ServeReturned(err)
+	// Serve can also return without a quit request (SIGTERM/Ctrl-C, an update
+	// relaunch, a failed start). Either way the host is going away, so the tray
+	// client must not outlive it: a window with no server behind it is the same
+	// orphan in the other direction.
+	if _, started := exit.Started(); !started {
+		exit.Request("serve-returned")
+	}
+	// Join the pending launch first: a client that finished starting after the
+	// exit began must be terminated, not returned past.
+	exit.WaitLaunch()
+	// Wait for the ordered teardown and the native tree to finish before
+	// returning: dropping the host process must never race a still-running
+	// child.
+	exit.Wait()
+	if err != nil {
 		opts.Log.Error("keel start failed", "err", err)
 		return 1
 	}
@@ -361,7 +418,9 @@ func nativeClientCommand(client nativeClientLaunch) *exec.Cmd {
 // launchNativeClientObserved starts the tray client and returns its exit
 // observation. The desktop host must see the child leave (a tray quit ends
 // only the window, and a host with no window is not a product), so the launch
-// and the wait live together here.
+// and the wait live together here. The pid the observation carries is also the
+// upgrade path's stop target (upgrade.go's processAlive/endProcess agree with
+// this child: one observer, one pid).
 func launchNativeClientObserved(client nativeClientLaunch) (*desktopNative, error) {
 	return startDesktopNative(client)
 }
@@ -409,9 +468,6 @@ var (
 	openBrowserFunc        = openBrowser
 )
 
-// readyHTTPClient bounds one readiness probe.
-var readyHTTPClient = &http.Client{Timeout: readyProbeTimeout}
-
 // launchNativeWhenReady waits for readiness, then launches the tray client and
 // returns its exit observation (nil when the launch did not happen). The host
 // attaches the observation to its exit supervision.
@@ -436,6 +492,9 @@ func openWhenReady(ctx context.Context, addr string, stderr io.Writer) {
 		fmt.Fprintf(stderr, "keel start: open %s: %v\n", url, err)
 	}
 }
+
+// readyHTTPClient bounds one readiness probe.
+var readyHTTPClient = &http.Client{Timeout: readyProbeTimeout}
 
 // waitForReadyForLaunch keeps a starting server's client pending across a
 // first-run budget plus one bounded retry. The readiness endpoint is not
@@ -522,6 +581,38 @@ func browserURL(addr string) string {
 		host = "127.0.0.1"
 	}
 	return "http://" + net.JoinHostPort(host, port)
+}
+
+// localInstanceHome is the /v1/health install identity of the desktop
+// product. Empty keeps a multi-tenant deployment from publishing it.
+func localInstanceHome(desktop bool) string {
+	if !desktop {
+		return ""
+	}
+	return homeID()
+}
+
+// localInstanceVersion is the /v1/health version of the desktop product.
+func localInstanceVersion(desktop bool) string {
+	if !desktop {
+		return ""
+	}
+	return version
+}
+
+// localStopFunc wires POST /v1/runtime/stop to the serve drain: the HTTP
+// handler begins its shutdown drain, then this asks the owner to close the
+// stop channel, which ends runServe through the same drain a SIGTERM uses. A
+// non-desktop deployment leaves the route at 501 (a daemon's projects are not
+// stopped through a project listener).
+func localStopFunc(desktop bool, request func()) func(context.Context, string) error {
+	if !desktop || request == nil {
+		return nil
+	}
+	return func(_ context.Context, _ string) error {
+		request()
+		return nil
+	}
 }
 
 func openBrowser(url string) error {

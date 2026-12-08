@@ -414,3 +414,196 @@ func TestEdgeWritePath(t *testing.T) {
 		}
 	}
 }
+
+// TestRuntimeStopBeginsShutdownDrainAndCallsHost pins the desktop stop
+// contract: the route starts a shutdown drain (so SSE clients flush and writes
+// answer 503), acknowledges before ending the process, and hands the actual
+// stop to the host.
+func TestRuntimeStopBeginsShutdownDrainAndCallsHost(t *testing.T) {
+	drain := NewModeDrainer(1500, 1000)
+	coord, err := handoff.New(handoff.Config{
+		Identity: handoff.Identity{ID: "runtime-stop", LoadoutID: "keel-default", Revision: 1},
+		Registry: handoff.NewMemRegistry(),
+		Logger:   discardLogger(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := coord.Register(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if err := coord.Ready(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	stopped := make(chan string, 1)
+	server := New(Config{
+		AdminKey: runtimeAdminKey,
+		Drain:    drain,
+		Control:  coord,
+		Logger:   discardLogger(),
+		Stop: func(_ context.Context, reason string) error {
+			stopped <- reason
+			return nil
+		},
+	})
+	hs := httptest.NewServer(server)
+	defer hs.Close()
+
+	res, err := hs.Client().Do(adminRequest(t, "POST", hs.URL+"/v1/runtime/stop", `{"reason":"upgrade"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("stop = %d (%s)", res.StatusCode, body)
+	}
+	select {
+	case reason := <-stopped:
+		if reason != "upgrade" {
+			t.Fatalf("stop reason = %q", reason)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("the host stop was never called")
+	}
+	if !drain.Draining() || drain.DrainMode() != handoff.ModeShutdown {
+		t.Fatalf("drain = %v/%q; want shutdown drain", drain.Draining(), drain.DrainMode())
+	}
+	// A later call is not an error: the instance is already stopping.
+	again, err := hs.Client().Do(adminRequest(t, "POST", hs.URL+"/v1/runtime/stop", ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	again.Body.Close()
+	if again.StatusCode != http.StatusOK {
+		t.Fatalf("second stop = %d; want 200", again.StatusCode)
+	}
+}
+
+// TestRuntimeStopWithoutHostAnswers501 pins the boundary: a deployment that
+// wires no stop path (a daemon project) does not pretend it can be stopped.
+func TestRuntimeStopWithoutHostAnswers501(t *testing.T) {
+	coord, err := handoff.New(handoff.Config{
+		Identity: handoff.Identity{ID: "runtime-no-stop"},
+		Registry: handoff.NewMemRegistry(),
+		Logger:   discardLogger(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	hs := httptest.NewServer(New(Config{AdminKey: runtimeAdminKey, Control: coord, Logger: discardLogger()}))
+	defer hs.Close()
+	res, err := hs.Client().Do(adminRequest(t, "POST", hs.URL+"/v1/runtime/stop", ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusNotImplemented {
+		t.Fatalf("stop without a host = %d; want 501", res.StatusCode)
+	}
+}
+
+// TestLocallyOwnedStopAcceptsLoopbackWithoutKey pins the desktop upgrade
+// path: a loopback caller on a LocallyOwned instance needs no operator key
+// (the desktop has none to configure), while the same request is refused when
+// the instance declares it is not locally owned.
+func TestLocallyOwnedStopAcceptsLoopbackWithoutKey(t *testing.T) {
+	coord, err := handoff.New(handoff.Config{
+		Identity: handoff.Identity{ID: "runtime-local"},
+		Registry: handoff.NewMemRegistry(),
+		Logger:   discardLogger(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stopped := make(chan struct{}, 1)
+	server := New(Config{
+		Control:      coord,
+		Drain:        NewModeDrainer(1500, 1000),
+		Logger:       discardLogger(),
+		InstanceHome: "/home/user/.keel",
+		LocallyOwned: true,
+		Stop: func(context.Context, string) error {
+			stopped <- struct{}{}
+			return nil
+		},
+	})
+	hs := httptest.NewServer(server)
+	defer hs.Close()
+	req, err := http.NewRequest("POST", hs.URL+"/v1/runtime/stop", strings.NewReader(`{"reason":"upgrade"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := hs.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("loopback stop = %d; want 200 without a key", res.StatusCode)
+	}
+	select {
+	case <-stopped:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the host stop was never called")
+	}
+
+	// The same server answering a non-loopback peer still requires the key.
+	notLocal := httptest.NewServer(New(Config{
+		Control:      coord,
+		Drain:        NewModeDrainer(1500, 1000),
+		Logger:       discardLogger(),
+		InstanceHome: "/home/user/.keel",
+		LocallyOwned: false,
+		Stop:         func(context.Context, string) error { return nil },
+	}))
+	defer notLocal.Close()
+	keyless, err := notLocal.Client().Post(notLocal.URL+"/v1/runtime/stop", "application/json", strings.NewReader(`{}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	keyless.Body.Close()
+	if keyless.StatusCode != http.StatusServiceUnavailable && keyless.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("not-locally-owned keyless stop = %d; want 401/503", keyless.StatusCode)
+	}
+}
+
+// TestHealthReportsInstanceIdentity pins the fields the upgrade preflight
+// reads: homeId and version on a desktop, and their absence on a
+// multi-tenant deployment (which must not advertise a local home).
+func TestHealthReportsInstanceIdentity(t *testing.T) {
+	server := New(Config{
+		Logger:          discardLogger(),
+		InstanceHome:    "/home/user/.keel",
+		InstanceVersion: "0.11.0",
+	})
+	hs := httptest.NewServer(server)
+	defer hs.Close()
+	var body map[string]any
+	get := func(url string, into *map[string]any) int {
+		res, err := http.Get(url)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		if into != nil {
+			_ = json.NewDecoder(res.Body).Decode(into)
+		}
+		return res.StatusCode
+	}
+	if code := get(hs.URL+"/v1/health", &body); code != http.StatusOK {
+		t.Fatalf("health = %d", code)
+	}
+	if body["homeId"] != "/home/user/.keel" || body["version"] != "0.11.0" {
+		t.Fatalf("health identity = %v", body)
+	}
+	plain := httptest.NewServer(New(Config{Logger: discardLogger()}))
+	defer plain.Close()
+	body = nil
+	if code := get(plain.URL+"/v1/health", &body); code != http.StatusOK {
+		t.Fatalf("plain health = %d", code)
+	}
+	if _, ok := body["homeId"]; ok {
+		t.Fatalf("a multi-tenant deployment advertised a local home: %v", body)
+	}
+}

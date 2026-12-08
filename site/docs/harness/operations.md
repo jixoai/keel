@@ -159,6 +159,7 @@ assembled surface.
 | `GET /v1/triggers` · `GET/POST/PATCH/DELETE /v1/triggers/{id}` | trigger inventory + audit windows, and the dynamic-trigger CRUD the BFF maps its schedule document onto (`internal/harnessapi/ext.go:63`); Keel persists no definition |
 | `GET /v1/sessions/{id}/run` and `/run/loadout` | run row (status/attempts/cursor/lastError) and the pinned loadout (`docs/LOADOUT.md` §5) |
 | `POST /v1/runtime/drain`, `GET /v1/runtime/status` | drain control and observability (`docs/HANDOFF.md`) |
+| `POST /v1/runtime/stop` | graceful desktop stop: shutdown drain, then exit (desktop loopback needs no admin key; 501 without a stop path) |
 | `GET /v1/sessions/{id}/decisions` | open/answered/timed-out approvals |
 
 Logs are structured (`log/slog`); kernel rejections are projected into

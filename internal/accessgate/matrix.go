@@ -163,6 +163,12 @@ var rules = []Rule{
 	// tenant key can never end a serve/daemon process.
 	{Method: http.MethodPost, Pattern: "/v1/runtime/shutdown", Mode: ModePublic,
 		Note: "desktop launcher only; the per-launch X-Keel-Desktop-Token is the authority"},
+	// The graceful stop the desktop upgrade path (and `keel stop`) calls. The
+	// handler owns the credential check; a LocallyOwned instance additionally
+	// accepts a loopback caller, which this row does not decide. stop and
+	// shutdown share one teardown seam (cmd/keel desktop exit), so this row
+	// is an authority variant, not a second exit implementation.
+	route(http.MethodPost, "/v1/runtime/stop", ModeOperator, ""),
 	route(http.MethodPost, "/v1/mcp/servers/{name}/signin", ModeOperator, ""),
 	// The legacy tenant provisioning API accepts KEEL_ADMIN_KEY or a
 	// super-admin principal; the handler enforces it (A4.2b deletes the route).

@@ -63,6 +63,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runDaemonCmd(args[1:], stdout, stderr)
 	case "start":
 		return runStartCmd(args[1:], stdout, stderr)
+	case "stop":
+		return runStopCmd(args[1:], stdout, stderr)
 	case "install":
 		return runInstallCmd(args[1:], stdout, stderr)
 	case "uninstall":
@@ -103,6 +105,7 @@ func usage(w io.Writer) {
 
 Usage:
   keel start [flags]     One-command local product: local SQLite mount + embedded web, opens the browser
+  keel stop [flags]      Stop a running local Keel (graceful; waits for the port to be released)
   keel install [flags]   Register this binary as the platform app (macOS .app; no notarization)
   keel uninstall         Remove the installed app (keeps data unless --purge)
   keel serve [flags]     Host one project (Harness API /v1, web UI and SSE on one origin)

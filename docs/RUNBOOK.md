@@ -982,6 +982,40 @@ bash scripts/build-r1-baseline.sh e7361f8 /tmp/keel-r1-base
   （跨版本并存写者不被 fence，见 `docs/HANDOFF.md` 的割接纪律）。
 - 迁移是增量的、幂等的；列的历史状态由迁移自身归一（DEFAULT + NOT NULL + 回填）。
 
+### 桌面就地升级（下载新二进制 → 运行）
+
+单机桌面（`keel start`、双击）的升级是**就地替换同一 `KEEL_HOME` 的运行时**，与应用内
+「下载完成 → 确认 → 关闭 → 安装 → 重启」同一条序列：
+
+1. **探测**：新二进制先读运行实例自己的 `GET /v1/health`（含 `pid`、桌面实例的 `homeId`
+   与 `version`），不先动 `$KEEL_HOME/runtime/<version>`。没有第二套事实源。
+2. **同版本复用**：本二进制运行时已安装（`.ready`/`.client-ready` 匹配）时只报告运行中并
+   打开现有界面，不安装、不改名。
+3. **确认**：终端交互是 y/N（默认 No）；`--yes` 免问；双击/无终端且无 `--yes` 时**拒绝**
+   并打印「托盘「退出 Keel」后重跑，或加 `--yes`」，原生窗口用原生对话框显示同一文案。
+4. **停止并等待**：确认后经 `POST /v1/runtime/stop`（shutdown 排水：SSE 冲刷、新写 503）
+   关闭；等待上限 30s，要求 health 不再应答、pid 已死、端口拒绝连接三者同时成立。没有该
+   路由的旧实例按 health 报告的 pid 停止。
+5. **安装**：旧树改名到 `<dir>.previous`（保留一代可回滚），改名遇到文件占用时有限次重试；
+   最终失败打印 `keel start: failed-retryable: …`，带目录、目标名与 `pid <n> (<image>)`，
+   旧树保持不动，关掉占用进程后重跑同一命令即续做。
+6. **重启**：安装后直接进入本版本启动，`/v1/health` 报告新 `version`。
+
+```bash
+# 非交互升级（脚本/CI 桌面环境）
+./keel start --yes
+# 只停止，不安装（排障）
+./keel stop --addr 127.0.0.1:13750
+# 拒绝升级（默认行为，不破坏运行中的实例）
+./keel            # 无终端 + 无 --yes → failed-retryable 与手动指引
+```
+
+回滚：升级后上一代在 `$KEEL_HOME/runtime/<version>.previous`；关闭 Keel，把当前
+`<version>` 树挪开、把 `.previous` 换回原名，再用那一版二进制启动（只保留一代）。
+
+Windows 实机口径：状态机（占位锁重试、拒绝不破坏、同版本复用、异 home 拒绝）在任意 OS 的
+测试覆盖；真实 `Keel.exe` 占用下的改名仍待 Windows 真机验证（issue #74 的 task 8）。
+
 ## 2GB 硬限复跑
 
 ```bash

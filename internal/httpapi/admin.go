@@ -39,6 +39,21 @@ func (s *Server) adminKey() string {
 	return os.Getenv("KEEL_ADMIN_KEY")
 }
 
+// adminKeyMatchesNow reports whether the request carries the configured
+// operator key. It writes nothing: requireAdmin owns the response.
+func (s *Server) adminKeyMatchesNow(r *http.Request) bool {
+	expected := s.adminKey()
+	if expected == "" {
+		return false
+	}
+	header := strings.TrimSpace(r.Header.Get("Authorization"))
+	parts := strings.SplitN(header, " ", 2)
+	if len(parts) != 2 || !strings.EqualFold(parts[0], adminBearerScheme) {
+		return false
+	}
+	return subtle.ConstantTimeCompare([]byte(strings.TrimSpace(parts[1])), []byte(expected)) == 1
+}
+
 // requireAdmin enforces the Bearer key. It writes the error response and
 // reports false when the request must stop.
 func (s *Server) requireAdmin(w http.ResponseWriter, r *http.Request) bool {

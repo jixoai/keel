@@ -31,6 +31,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 )
 
 //go:embed assets
@@ -474,8 +475,14 @@ func ensureEmbeddedWeb(root string, stderr io.Writer) error {
 	}
 	webDir := filepath.Join(root, "web")
 	if err := replaceDir(tmp, webDir); err != nil {
-		_ = os.RemoveAll(tmp)
-		return err
+		// A rollback-promotion warning is not an install failure: the new tree
+		// is in place, so report it and keep going (the marker is what makes the
+		// next start skip the extraction).
+		if !isInstallSucceededWarning(err) {
+			_ = os.RemoveAll(tmp)
+			return err
+		}
+		writeInstallWarning(stderr, err)
 	}
 	if err := os.WriteFile(marker, []byte(want+"\n"), 0o600); err != nil {
 		return err
@@ -530,8 +537,11 @@ func ensureNativeClientFor(goos, root string, stderr io.Writer) error {
 	_ = os.Chmod(exe, 0o755)
 	clientDir := nativeClientPayloadDir(root)
 	if err := replaceDir(tmp, clientDir); err != nil {
-		_ = os.RemoveAll(tmp)
-		return err
+		if !isInstallSucceededWarning(err) {
+			_ = os.RemoveAll(tmp)
+			return err
+		}
+		writeInstallWarning(stderr, err)
 	}
 	if err := os.WriteFile(marker, []byte(want+"\n"), 0o600); err != nil {
 		return err
@@ -716,31 +726,198 @@ func extractTar(r io.Reader, dst string) error {
 	}
 }
 
-// replaceDir installs src as dst without destroying the old tree before the
-// new one is known to be renameable. Windows cannot rename over an existing
-// directory, so the old tree is moved aside first; a failed install restores
-// it. A running file lock (a native client still in use) leaves the old tree in
-// place and returns the error instead of deleting it.
-func replaceDir(src, dst string) error {
-	backup := fmt.Sprintf("%s.old-%d", dst, os.Getpid())
-	_ = os.RemoveAll(backup)
-	moved := false
-	if _, err := os.Stat(dst); err == nil {
-		if err := os.Rename(dst, backup); err != nil {
-			return fmt.Errorf("move old runtime aside: %w", err)
+// Test seams for the runtime directory swap. Production uses the OS rename,
+// the platform holder scan and the retry policy below; tests inject a failing
+// rename (a fake Windows lock) without needing a real Windows machine.
+var (
+	renameDir         = os.Rename
+	renameDirAttempts = 8
+	renameDirDelay    = 250 * time.Millisecond
+	// runtimeDirHolders names the processes that hold a directory open. On
+	// Windows it is the pid + image path diagnostic; on other platforms a
+	// rename never fails because a file is open, so it reports nothing.
+	runtimeDirHolders = holdersOfRuntimeDir
+	// isRuntimeLockErr decides whether a rename failure is worth retrying.
+	isRuntimeLockErr = platformRuntimeLockErr
+)
+
+// runtimeLockedError is the diagnosable form of "the old runtime could not be
+// moved aside". It names the directory, the rename target and, where the
+// platform can tell, the process holding the file. The old tree is left in
+// place (never deleted) so the caller can retry or roll back.
+type runtimeLockedError struct {
+	Path    string
+	Target  string
+	Err     error
+	Holders []runtimeDirHolder
+}
+
+func (e *runtimeLockedError) Error() string {
+	detail := ""
+	if len(e.Holders) > 0 {
+		parts := make([]string, 0, len(e.Holders))
+		for _, holder := range e.Holders {
+			parts = append(parts, fmt.Sprintf("pid %d holds %s", holder.PID, holder.Path))
 		}
-		moved = true
-	} else if !errors.Is(err, os.ErrNotExist) {
+		detail = "; " + strings.Join(parts, ", ")
+	}
+	return fmt.Sprintf("move old runtime aside: rename %s to %s: %v%s", e.Path, e.Target, e.Err, detail)
+}
+
+func (e *runtimeLockedError) Unwrap() error { return e.Err }
+
+// runtimeDirHolder is one process keeping a file under the runtime directory
+// open. Path is the held file (an image path on Windows); PID is its process.
+type runtimeDirHolder struct {
+	PID  int
+	Path string
+}
+
+// replaceDir installs src as dst without destroying the old tree before the
+// new one is known to be renameable. The replaced tree is moved aside first
+// (Windows cannot rename over an existing directory); it stays at
+// <dst>.previous for rollback, and a failed install rename restores it. A
+// running file lock is retried briefly (a client may still be exiting); a
+// persistent one is reported with the holding pids and leaves both trees in
+// place. See moveAsideDir.
+func replaceDir(src, dst string) error {
+	backup, err := moveAsideDir(dst)
+	if err != nil {
 		return err
 	}
-	if err := os.Rename(src, dst); err != nil {
-		if moved {
-			_ = os.Rename(backup, dst)
+	if err := renameDir(src, dst); err != nil {
+		if backup != "" {
+			if restoreErr := renameDir(backup, dst); restoreErr != nil {
+				return fmt.Errorf("install runtime: %w (the previous runtime is still at %s; restoring it failed: %v; free that path and move it back, or close the process named above and run `keel start` again)",
+					err, backup, restoreErr)
+			}
 		}
 		return fmt.Errorf("install runtime: %w", err)
 	}
-	if moved {
-		_ = os.RemoveAll(backup)
+	if backup == "" {
+		return nil
+	}
+	// The new tree is installed, so the previous generation is the rollback
+	// target: promote it to <dst>.previous, replacing the older generation
+	// only now (it was kept untouched while the install could still fail).
+	//
+	// A failure here is NOT an install failure: the new tree is already in
+	// place and correct, and turning a rollback-bookkeeping problem into a
+	// "install failed" exit would leave the runtime marker unwritten and send
+	// the reader chasing a working install. The older generation is reported
+	// through the returned warning instead, and the backup stays where it is.
+	previous := dst + ".previous"
+	var warning error
+	if err := os.RemoveAll(previous); err != nil {
+		warning = fmt.Errorf("installed %s, but the previous rollback tree %s could not be replaced: %w (the earlier runtime is still at %s)",
+			dst, previous, err, backup)
+	} else if err := renameDir(backup, previous); err != nil {
+		warning = fmt.Errorf("installed %s, but the rollback tree %s could not be moved to %s: %w (the earlier runtime is still at %s)",
+			dst, backup, previous, err, backup)
+	}
+	return warning
+}
+
+// installSucceededWarning marks a replaceDir error that describes a problem
+// AFTER the new tree was installed (rollback bookkeeping). Its message always
+// begins with "installed "; the new runtime is usable and the caller must not
+// treat it as a failed install.
+const installSucceededWarning = "installed "
+
+// isInstallSucceededWarning reports whether err is a post-install warning.
+func isInstallSucceededWarning(err error) bool {
+	return err != nil && strings.HasPrefix(err.Error(), installSucceededWarning)
+}
+
+// writeInstallWarning reports a non-fatal install warning when a writer exists.
+func writeInstallWarning(stderr io.Writer, err error) {
+	if stderr == nil || err == nil {
+		return
+	}
+	fmt.Fprintf(stderr, "keel: warning: %v\n", err)
+}
+
+// moveAsideDir renames dst out of the way so the new tree can take its place.
+// It returns the path the old tree now lives at ("" when dst does not exist).
+//
+// It never deletes anything: the previous generation at <dst>.previous is a
+// separate tree that replaceDir promotes only after the new tree is installed,
+// and the moved tree itself is the backup replaceDir restores on failure. The
+// target is a unique per-process name, never <dst>.previous: renaming onto an
+// existing non-empty directory fails with ENOTEMPTY/EEXIST on every platform,
+// and that failure would masquerade as a file lock.
+//
+// The rename is retried only when the platform reports a file lock: a native
+// client that is still exiting keeps the directory open for a moment, and the
+// bounded retry rides that out. On final failure the error names the directory,
+// the rename target and the holding processes, and the old tree is untouched.
+func moveAsideDir(dst string) (string, error) {
+	if _, err := os.Stat(dst); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return "", nil
+		}
+		return "", err
+	}
+	// Pick a name that does not exist yet. The pid alone is almost always free,
+	// but a recycled pid (or a leftover from an interrupted run of the same
+	// number) must not make the move fail as if the tree were locked: an
+	// existing target is not a lock, so the name is retried with a counter.
+	base := fmt.Sprintf("%s.old-%d", dst, os.Getpid())
+	fallback := base
+	for i := 1; ; i++ {
+		_, err := os.Lstat(fallback)
+		if errors.Is(err, os.ErrNotExist) {
+			break
+		}
+		if err != nil {
+			// Not "absent" and not "occupied": the errno is real (permission,
+			// I/O, a path component that is not a directory) and no amount of
+			// renaming will fix it. Report it instead of spinning.
+			return "", fmt.Errorf("move old runtime aside: probe %s: %w", fallback, err)
+		}
+		if i > 1000 {
+			return "", fmt.Errorf("move old runtime aside: no free temporary name near %s (1000 names are all occupied)", base)
+		}
+		fallback = fmt.Sprintf("%s-%d", base, i)
+	}
+	var lastErr error
+	for attempt := 1; attempt <= renameDirAttempts; attempt++ {
+		err := renameDir(dst, fallback)
+		if err == nil {
+			// Sweep leftovers from interrupted upgrades of OTHER pids. A
+			// leftover of this pid cannot exist (the rename above just
+			// consumed its name), and the tree we just moved is excluded
+			// explicitly so a glob pattern can never re-delete it.
+			_ = sweepStaleMovedTrees(dst, fallback)
+			return fallback, nil
+		}
+		lastErr = err
+		if !isRuntimeLockErr(err) || attempt == renameDirAttempts {
+			break
+		}
+		time.Sleep(renameDirDelay)
+	}
+	return "", &runtimeLockedError{
+		Path:    dst,
+		Target:  fallback,
+		Err:     lastErr,
+		Holders: runtimeDirHolders(dst),
+	}
+}
+
+// sweepStaleMovedTrees removes per-pid backups left by an interrupted upgrade
+// that are not the tree just moved. Those have no marker and cannot be
+// promoted, so they are garbage; the live backup is never a candidate.
+func sweepStaleMovedTrees(dst, keep string) error {
+	leftovers, err := filepath.Glob(dst + ".old-*")
+	if err != nil {
+		return err
+	}
+	for _, leftover := range leftovers {
+		if leftover == keep {
+			continue
+		}
+		_ = os.RemoveAll(leftover)
 	}
 	return nil
 }

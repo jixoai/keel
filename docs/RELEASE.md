@@ -120,6 +120,61 @@ is fixed by the app package (`nsh.json`), so there is no runtime mirror field
 and the Keel mirror does not apply. Keel's desktop binary is a Go `.app` with no
 such block, so it always uses the Keel update API.
 
+## Upgrading by running a newer download
+
+A newer `keel.exe`/`keel` started while the same `KEEL_HOME` still serves its
+address is an in-place upgrade, not a second install. It is the same sequence
+as the in-app update: detect → confirm → close → install → restart.
+
+- **Detect.** `keel start` (and a bare `keel`) probes the running process's own
+  `GET /v1/health` before touching `$KEEL_HOME/runtime/<version>`. The health
+  body reports `pid` and, on a desktop, `homeId` (the absolute `KEEL_HOME`) and
+  `version`; no other running-instance fact source exists.
+- **Reuse.** If the runtime for this binary is already installed (the `.ready`
+  and `.client-ready` markers match this binary's payload, or the build is a
+  source checkout), the start reports the running instance, opens it, and
+  installs nothing.
+- **Confirmation.** An interactive terminal gets a y/N question (default No)
+  naming the running version, pid and address. `--yes` answers it ahead of
+  time. A double-click or a run without a terminal and without `--yes`
+  **refuses** and prints the manual sequence (close Keel from the tray, run
+  again, or add `--yes`); it never replaces a live runtime silently. A window
+  without a terminal raises the same question as a native dialog.
+- **Stop and wait.** The confirmation stops the instance through
+  `POST /v1/runtime/stop` (a shutdown drain that keeps SSE flushed and answers
+  new writes 503) and waits, bounded at 30s, until the health probe stops
+  answering, the pid is dead and the port refuses connections. A peer released
+  before the stop route or `homeId` existed (every 0.11.0 and earlier) is
+  stopped by the pid `/v1/health` reports, but only over loopback and only when
+  that pid is proven to be the process listening on the address (the peer's
+  `homeId`, or the platform listener table). If that cannot be proven, the
+  upgrade refuses and asks for the tray exit rather than ending an unattributed
+  process.
+- **Install.** Only then does `ensureRuntime` move the old tree aside. It moves
+  to `<dir>.previous` (the previous generation, kept for rollback) and the
+  rename is retried while a just-exiting client still holds it. A final failure
+  prints `keel start: failed-retryable: ...` naming the directory, the rename
+  target and `pid <n> (<image>)`; the old tree is untouched, so rerun
+  `keel start` (or `keel start --yes`) after the holder exits. A failed install
+  rename restores the old tree instead of leaving it aside.
+- **Restart.** The installed build continues into its own start; `/v1/health`
+  then reports the new `version`.
+
+`keel stop [--addr <addr>]` is the explicit form of the stop half (drain, wait
+for the release, no install). Closing the desktop window (tray 退出 Keel) ends
+its server too, so a headless process no longer keeps the runtime directory
+locked between downloads.
+
+Rollback: after an upgrade the previous tree is at
+`$KEEL_HOME/runtime/<version>.previous`. To go back, close Keel, move the new
+`<version>` tree aside and rename `.previous` in its place, then start that
+release's binary; the next upgrade replaces `.previous` (one generation only).
+
+Windows real-machine status: the modeled sequence (fake sharing violation,
+refusal non-destructiveness, reuse, foreign-home refusal) is covered by tests on
+every OS. The real `Keel.exe` file lock on a running app has **not** been
+verified on a Windows machine for this change; see the change's task 8.
+
 ## Native macOS client
 
 The macOS artifacts embed the NSH-compiled AppKit client. The release builds
