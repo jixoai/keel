@@ -43,13 +43,26 @@ type seamHarness struct {
 
 func newSeamHarness(t *testing.T) *seamHarness {
 	t.Helper()
-	return newSeamHarnessWithSnapshotSource(t, nil)
+	return newSeamHarnessWith(t, nil, nil)
 }
 
 // newSeamHarnessWithSnapshotSource builds the same production seam with the
 // service's capture snapshot source optionally wrapped (ordering tests gate the
 // snapshot phase; nil keeps the provider).
 func newSeamHarnessWithSnapshotSource(t *testing.T, wrap func(fileplugin.SnapshotSource) fileplugin.SnapshotSource) *seamHarness {
+	t.Helper()
+	return newSeamHarnessWith(t, wrap, nil)
+}
+
+// newSeamHarnessWithCommitter builds the same seam with the kernel committer
+// wrapped, so a close test can hold the capture inside the commit and prove the
+// session's close context is its bound.
+func newSeamHarnessWithCommitter(t *testing.T, wrap func(kernel.Committer) kernel.Committer) *seamHarness {
+	t.Helper()
+	return newSeamHarnessWith(t, nil, wrap)
+}
+
+func newSeamHarnessWith(t *testing.T, wrapSnapshot func(fileplugin.SnapshotSource) fileplugin.SnapshotSource, wrapCommitter func(kernel.Committer) kernel.Committer) *seamHarness {
 	t.Helper()
 	store, err := layerfs.Open(t.TempDir(), layerfs.Options{})
 	if err != nil {
@@ -78,13 +91,17 @@ func newSeamHarnessWithSnapshotSource(t *testing.T, wrap func(fileplugin.Snapsho
 		t.Fatal(err)
 	}
 	var snapshots fileplugin.SnapshotSource = provider
-	if wrap != nil {
-		snapshots = wrap(provider)
+	if wrapSnapshot != nil {
+		snapshots = wrapSnapshot(provider)
+	}
+	var committer kernel.Committer = kern
+	if wrapCommitter != nil {
+		committer = wrapCommitter(committer)
 	}
 	service, err = fileplugin.New(fileplugin.Options{
 		Store:          store,
 		Manifest:       manifest,
-		Committer:      kern,
+		Committer:      committer,
 		Leases:         kern,
 		SessionSurface: provider,
 		SnapshotSource: snapshots,

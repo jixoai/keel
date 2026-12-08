@@ -118,7 +118,7 @@ func (failingFinishWorkspace) Mount(ctx context.Context) (bashbridge.Mount, erro
 	if err != nil {
 		return mount, err
 	}
-	mount.Finish = func() error { return errors.New("test: workspace settle failed") }
+	mount.Finish = func(context.Context) error { return errors.New("test: workspace settle failed") }
 	return mount, nil
 }
 

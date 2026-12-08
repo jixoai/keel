@@ -108,6 +108,8 @@ func runningNative() *desktopNative {
 func TestDesktopExitStopsServeThenLeavesNativeAlone(t *testing.T) {
 	tree := &fakeTree{}
 	exit, log, stopped := newTestExit(t, tree, exitedNative())
+	recorder := &exitRecorder{}
+	exit.opts.Exit = recorder.exit
 
 	exit.Request("native-request")
 	if got := stopped.Load(); got != 1 {
@@ -116,6 +118,11 @@ func TestDesktopExitStopsServeThenLeavesNativeAlone(t *testing.T) {
 	exit.ServeReturned(nil)
 	exit.Wait()
 
+	// The clean path returns from runServe (exit status 0); the supervisor must
+	// not take its forced host-exit branch.
+	if recorder.count() != 0 {
+		t.Fatalf("clean exit requested host exit %d times, want 0", recorder.count())
+	}
 	_, terminates, closes := tree.counts()
 	if terminates != 0 {
 		t.Fatalf("clean exit terminated the tree %d times, want 0", terminates)
@@ -166,6 +173,9 @@ func TestDesktopExitTimeoutForceTerminates(t *testing.T) {
 	// listening (the orphan from issue #75).
 	if recorder.count() != 1 {
 		t.Fatalf("timeout host exits = %d, want 1", recorder.count())
+	}
+	if code := recorder.codes[0]; code != 1 {
+		t.Fatalf("forced host exit code = %d, want 1", code)
 	}
 	for _, want := range []string{
 		"desktop exit timeout", "force-terminate-process-tree", "terminate-native", "terminate-host",
@@ -384,18 +394,44 @@ func TestNativeClientCommandStripsInheritedExitToken(t *testing.T) {
 // TestDesktopStopGraceOutlastsServeTeardown pins the relation issue #98 is
 // about: the supervisor's grace must be strictly larger than the serve
 // teardown's own budget, and that budget must cover every phase it bounds
-// (drain + HTTP shutdown + the closers' actual upper bound).
+// (drain + HTTP shutdown + the context-aware closers + the store reserve).
 func TestDesktopStopGraceOutlastsServeTeardown(t *testing.T) {
+	// Concrete arithmetic, not just a relation: 3s drain + 10s HTTP shutdown +
+	// (product 10s + service loadout 10s + bash manager 15s + store reserve
+	// 10s) = 58s; the supervisor's grace is 68s.
+	if serveDrainWindow != 3*time.Second {
+		t.Fatalf("serveDrainWindow = %s, want 3s", serveDrainWindow)
+	}
+	if serveShutdownTimeout != 10*time.Second {
+		t.Fatalf("serveShutdownTimeout = %s, want 10s", serveShutdownTimeout)
+	}
+	if jobqueue.CloseWait != 15*time.Second {
+		t.Fatalf("jobqueue.CloseWait = %s, want 15s", jobqueue.CloseWait)
+	}
+	if serveStoreCloseReserve != 10*time.Second {
+		t.Fatalf("serveStoreCloseReserve = %s, want 10s", serveStoreCloseReserve)
+	}
+	if want := 2*serveShutdownTimeout + jobqueue.CloseWait + serveStoreCloseReserve; serveCloserBudget != want {
+		t.Fatalf("serveCloserBudget = %s, want %s", serveCloserBudget, want)
+	}
 	if want := serveDrainWindow + serveShutdownTimeout + serveCloserBudget; serveTeardownBudget != want {
 		t.Fatalf("serveTeardownBudget = %s, want drain+http+closers = %s", serveTeardownBudget, want)
 	}
-	// The ordered closer stage cannot be shorter than the two 10s caps plus
-	// the bash manager's wait and the reserved store/checkpoint slice.
-	if min := 2*serveShutdownTimeout + jobqueue.CloseWait + serveStoreCloseReserve; serveCloserBudget < min {
-		t.Fatalf("serveCloserBudget = %s, want at least %s", serveCloserBudget, min)
+	if want := 58 * time.Second; serveTeardownBudget != want {
+		t.Fatalf("serveTeardownBudget = %s, want the documented 58s", serveTeardownBudget)
+	}
+	if want := 68 * time.Second; desktopStopGrace != want {
+		t.Fatalf("desktopStopGrace = %s, want the documented 68s", desktopStopGrace)
 	}
 	if desktopStopGrace <= serveTeardownBudget {
 		t.Fatalf("desktopStopGrace = %s must outlast serveTeardownBudget = %s", desktopStopGrace, serveTeardownBudget)
+	}
+	// The margin must leave the store reserve intact even if every bounded
+	// closer spends its full cap: the WAL checkpoint still runs before the
+	// supervisor's forced path can fire.
+	if desktopStopGrace < serveTeardownBudget+serveStoreCloseReserve {
+		t.Fatalf("desktopStopGrace = %s leaves less than the %s store reserve after the budget",
+			desktopStopGrace, serveStoreCloseReserve)
 	}
 }
 

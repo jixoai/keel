@@ -216,6 +216,10 @@ type serveOptions struct {
 	// onBashReady receives the started bash job manager. Tests use it to create
 	// a real background job before the exit; production leaves it nil.
 	onBashReady func(*jobqueue.Manager)
+	// bashWorkspace overrides the workspace the bash bridge mounts. Tests inject
+	// a workspace whose settle blocks to prove CloseContext bounds the job
+	// finalization; production leaves it nil and uses the assembled layer space.
+	bashWorkspace bashbridge.Workspace
 	// UpdatesEnabled mounts the local self-update settings surface. It is set
 	// by `keel start` and `keel serve`, never by the daemon (a supervised child
 	// must not replace and relaunch the daemon's binary behind it).
@@ -589,6 +593,16 @@ func boundedDuration(ctx context.Context, d time.Duration) time.Duration {
 	return d
 }
 
+// bashBridgeWorkspace is the workspace the bash bridge mounts. Production uses
+// the assembled layer workspace; a test may substitute one whose settle is slow
+// enough to exercise the teardown bound.
+func bashBridgeWorkspace(opts serveOptions, sandbox *bashbridge.LayerWorkspaces) bashbridge.Workspace {
+	if opts.bashWorkspace != nil {
+		return opts.bashWorkspace
+	}
+	return sandbox
+}
+
 // runServe assembles the product server and blocks until the process is
 // signalled. It is the only place that knows about every layer; the packages it
 // wires stay unaware of each other's policy.
@@ -857,7 +871,7 @@ func runServe(parent context.Context, opts serveOptions) error {
 	}})
 	bashManager, err = jobqueue.New(jobqueue.Options{
 		Store:  st,
-		Bridge: bashbridge.New(bashbridge.Config{Workspace: sandbox, Commands: jobCommands}),
+		Bridge: bashbridge.New(bashbridge.Config{Workspace: bashBridgeWorkspace(opts, sandbox), Commands: jobCommands}),
 		Uploader: &blob.Uploader{
 			Store:       st,
 			CASDir:      opts.CASDir,
@@ -1895,6 +1909,14 @@ drainWait:
 	defer shutdownCancel()
 	if err := hs.Shutdown(shutdownCtx); err != nil {
 		log.Warn("shutdown", "err", err)
+		// Shutdown leaves active connections and their handlers running when the
+		// deadline expires. Close drops those connections so the store close
+		// behind this teardown is not racing a handler still writing, and the
+		// request contexts cancel the handlers instead of leaving them to finish
+		// after the process has moved on.
+		if closeErr := hs.Close(); closeErr != nil {
+			log.Warn("force close http server", "err", closeErr)
+		}
 	}
 	rt.StopWorker()
 	log.Info("keel serve stopped")

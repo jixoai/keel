@@ -265,12 +265,16 @@ Invoke-RestMethod -Method Put -Headers @{Authorization="Bearer $env:KEEL_ADMIN_K
   `KEEL_DESKTOP_EXIT_TOKEN`，仅 loopback；该 token 就是本次启动的**产品退出权**，不是
   租户凭据，父环境里的残留值会在启动 native 客户端时剥除），host 顺序执行
   cancel serve → SSE 排水（3s）→ 停 worker → `http.Server.Shutdown`（10s）→ 逆向关闭
-  store/plugins（closers 上限 45s：product 10s + servicehost 10s + bash 15s + 关键关闭
-  预留 10s）。三个相位共用**一个总预算 58s**，supervisor grace = 58s + 10s 余量；
-  正常退出必定执行 `store.Close`（SQLite WAL checkpoint）并以 0 退出，只有超出总预算的
-  真卡死才强制退出。Windows 用 Job Object（`KILL_ON_JOB_CLOSE`）保证 WebView2 孙进程
-  也一起退出；超时路径日志为
-  `desktop exit timeout action=force-terminate-process-tree` 与 `forced=true`。
+  store/plugins。三个相位共用**一个总预算 58s**（3s + 10s + 45s；45s = product 10s +
+  servicehost 10s + bash CloseWait 15s + 关键关闭预留 10s）。有 context 的 closers 只能
+  花剩余预算；bash job 的收尾（输出上传、workspace capture、终态写入）在 CloseWait 用尽
+  后会被取消并 join，不能把退出拖过预算。`store.Close`（SQLite WAL checkpoint）是刻意
+  例外：即使预算已耗尽它仍会执行，由预留的 10s 与 supervisor 余量兜底。supervisor grace =
+  58s + 10s = 68s，**强制退出阈值是 68s grace，不是 58s 预算**；正常退出必定执行
+  `store.Close`（SQLite WAL checkpoint）并以 0 退出，只有超出 68s grace 的真卡死才强制
+  退出。Windows 用 Job Object（`KILL_ON_JOB_CLOSE`）保证 WebView2 孙进程也一起退出；
+  超时路径日志为 `desktop exit timeout action=force-terminate-process-tree` 与
+  `forced=true`。
 - 反过来同样成立：host 自己退出（Ctrl-C/SIGTERM、自更新重启、启动失败）会终止托盘客户端，
   不留「没有服务端的窗口」。
 - **诊断残留进程**：host 日志按顺序记录 `desktop exit requested source=…`、
