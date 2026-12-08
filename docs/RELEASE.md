@@ -190,8 +190,10 @@ Requirements for a release build:
   `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` so WebView2 children die with the host;
   the detached self-update helper stays outside the job (it must outlive the
   host, change #74);
-- `nsh.json` must keep `capabilities.application` true and still grant both
-  environment names, or the tray quit falls back to killing only the window.
+- `nsh.json` must keep `capabilities.application` true and grant both
+  environment names. Without the exit token the client cannot ask the host
+  directly; the host still observes the child's exit, so the quit remains
+  bounded, but it loses the ordered-request fast path and the `202` ack.
 
 **Windows real-machine verification is still pending for this semantic.** The
 release notes must not claim "Windows-verified exit" until a real run shows the
