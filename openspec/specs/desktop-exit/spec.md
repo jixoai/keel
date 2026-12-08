@@ -78,6 +78,31 @@ teardown is running MUST be recorded and MUST NOT start a second teardown.
 - **THEN** exactly one teardown runs and the duplicate is logged with both
   sources
 
+### Requirement: One teardown, two authenticated triggers
+
+Besides the native client's token request, the desktop host MUST accept
+`POST /v1/runtime/stop` from the same teardown: the in-place upgrade
+(docs: distribution spec) and `keel stop` end the product through it. That
+route MUST be authoritative by the operator credential, and a locally owned
+desktop instance MUST additionally accept a loopback caller without
+`KEEL_ADMIN_KEY`. Both routes MUST call the same internal exit request
+(differing only in the logged source, `native-request` versus
+`operator-stop`) and MUST NOT run a second, parallel teardown. A deployment
+that wires no stop path (`keel serve`, `keel daemon`) MUST answer 501 on
+`/v1/runtime/stop` and 503 on `/v1/runtime/shutdown`.
+
+#### Scenario: upgrade stops the desktop instance
+- **WHEN** a downloaded newer binary (or `keel stop`) posts `/v1/runtime/stop`
+  to a locally owned desktop instance over loopback
+- **THEN** one shutdown drain begins and the same teardown runs as a tray quit,
+  logged with the operator trigger
+
+#### Scenario: stop and quit race
+- **WHEN** a stop request and the native client's exit request arrive during
+  one teardown
+- **THEN** exactly one teardown runs and the duplicate is logged with both
+  sources
+
 ### Requirement: Either direction of failure still ends the product
 
 The host MUST observe the native client's exit and treat it as the same trigger:

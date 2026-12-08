@@ -52,6 +52,10 @@ const (
 	// granted by web/nsh.json `capabilities.process.env` so the app can read
 	// it, and it is regenerated every launch.
 	desktopExitTokenEnv = "KEEL_DESKTOP_EXIT_TOKEN"
+	// desktopStopSourceOperator labels the POST /v1/runtime/stop trigger that
+	// `keel stop` and the in-place upgrade use. It ends the same teardown as
+	// the tray client's token request, so the log names which credential asked.
+	desktopStopSourceOperator = "operator-stop"
 )
 
 // desktopNative is one launched tray client. Its exit is observed exactly once

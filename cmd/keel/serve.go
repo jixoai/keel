@@ -170,6 +170,17 @@ type serveOptions struct {
 	// net.Listen on Addr, so a caller can learn the real port without a
 	// bind-close-rebind race. The server still owns and closes it.
 	Listener net.Listener
+	// LocalDesktop marks the single-user desktop product (`keel start`). It
+	// publishes the install identity on /v1/health and lets a loopback caller
+	// use the graceful stop route without KEEL_ADMIN_KEY, so a newly downloaded
+	// binary (and `keel stop`) can find, stop and replace this instance.
+	LocalDesktop bool
+	// Stop is the one desktop teardown seam the graceful stop route
+	// (POST /v1/runtime/stop) calls. `keel start` wires it to the same exit
+	// state machine the tray client's POST /v1/runtime/shutdown uses
+	// (desktop_shutdown.go): there is one teardown, addressed by two routes
+	// with different credentials. Nil keeps the route at 501 (serve/daemon).
+	Stop func(context.Context, string) error
 	// Plugins is the static plugin list from the layered config. Enabled
 	// process plugins (an executable + declared capabilities) are assembled at
 	// startup; an enabled entry without an executable is refused.
@@ -1592,12 +1603,19 @@ func runServe(parent context.Context, opts serveOptions) error {
 		// The tray client's product-exit request (issue #75). nil for serve,
 		// daemon and the browser fallback: those keep the signal-driven
 		// lifecycle and the route answers 503.
-		DesktopExit:    opts.DesktopExit,
-		Logger:         log,
-		CASDir:         opts.CASDir,
-		Product:        product.api,
-		SessionOwner:   newSessionOwner(st, product.access),
-		SessionCreator: newAccountSessionOwner(st, product.access),
+		DesktopExit: opts.DesktopExit,
+		// The local desktop publishes its install identity and accepts a loopback
+		// graceful stop (issue #74). Both stop routes share one teardown; see
+		// serveOptions.Stop.
+		InstanceHome:    localInstanceHome(opts.LocalDesktop),
+		InstanceVersion: localInstanceVersion(opts.LocalDesktop),
+		LocallyOwned:    opts.LocalDesktop,
+		Stop:            opts.Stop,
+		Logger:          log,
+		CASDir:          opts.CASDir,
+		Product:         product.api,
+		SessionOwner:    newSessionOwner(st, product.access),
+		SessionCreator:  newAccountSessionOwner(st, product.access),
 		// Plugin approvals live in a per-tenant derived session; a client must
 		// not be able to create that row and mint questions there.
 		ReservedSessionID: func(tenantID, sessionID uuid.UUID) bool {

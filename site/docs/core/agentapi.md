@@ -54,6 +54,7 @@ From `internal/httpapi/server.go:209`:
 | `GET` | `/v1/files/{id}` · `/v1/files/{id}/meta` | stream the bytes (Range/offset resume) / metadata |
 | `POST` | `/v1/mcp/servers/{name}/signin` · `/v1/mcp/callback` | MCP OAuth sign-in start and callback (fail-closed without `KEEL_SECRET_KEY` etc.) |
 | `POST` | `/v1/runtime/drain` · `GET` `/v1/runtime/status` | explicit drain (`{"mode":"handoff"\|"shutdown","deadlineMs":N}`) and runtime observability |
+| `POST` | `/v1/runtime/stop` | graceful desktop stop: shutdown drain, then exit (loopback desktop needs no admin key; other deployments keep the operator key; 501 without a stop path) |
 
 Verified response shapes (`created` is what separates 201 from an idempotent 200; a queued run
 answers 202 with the same body plus a `queued` block — `internal/httpapi/server.go:924`):

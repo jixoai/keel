@@ -48,6 +48,7 @@
 | `GET` | `/v1/files/{id}` · `/v1/files/{id}/meta` | 流式读字节（Range/offset 续传）/ 元数据 |
 | `POST` | `/v1/mcp/servers/{name}/signin` · `/v1/mcp/callback` | MCP OAuth 登录起点与回调（缺 `KEEL_SECRET_KEY` 等配置时 fail-closed） |
 | `POST` | `/v1/runtime/drain` · `GET` `/v1/runtime/status` | 显式排水（`{"mode":"handoff"\|"shutdown","deadlineMs":N}`）与运行时可观测 |
+| `POST` | `/v1/runtime/stop` | 桌面优雅停止：先 shutdown 排水再退出（桌面 loopback 免 admin key，其余部署仍用 operator key；无停止路径答 501） |
 
 实测响应形状（`created` 区分 201 与幂等的 200；排队的 run 以 202 返回同一 body 外加 `queued` 块——
 `internal/httpapi/server.go:924`）：

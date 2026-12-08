@@ -5,6 +5,12 @@
 > 照常落账；在途 run 受排水截止约束；新 runtime 以 epoch+1 接班并从账本重建。
 > 本 change 之前遗留的「SIGTERM 只有 shutdown」表述作废。
 >
+> **单机桌面（`keel start`）的就地升级**：`POST /v1/runtime/stop` 先开 shutdown 排水再调用
+> 宿主的停止路径（响应先回，进程后停）；桌面实例只接受 loopback 调用（无需 admin key），
+> 其他部署仍走 operator key，没有停止路径时答 501。下载的新二进制经 `GET /v1/health` 的
+> `homeId`/`version`/`pid` 识别同一 `KEEL_HOME` 的运行实例，确认后停→等释放→装新 runtime→
+> 重启；见 `docs/RELEASE.md`「Upgrading by running a newer download」与 `docs/RUNBOOK.md`。
+>
 > **怎么用（运维速查）**
 >
 > 1. 起新进程：同一个 PG DSN、**只设 `KEEL_RUNTIME_ID`（必填，若空则用 hostname-pid）**；

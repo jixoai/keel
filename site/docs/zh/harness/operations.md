@@ -138,6 +138,7 @@ TUI 是同一个客户端（同一份 TSX、同一个 Harness API）在终端宿
 | `GET /v1/triggers` · `GET/POST/PATCH/DELETE /v1/triggers/{id}` | 触发器清单 + 审计窗口，以及 BFF 映射 schedule 文档用的动态触发器 CRUD（`internal/harnessapi/ext.go:63`）；Keel 不持久化定义 |
 | `GET /v1/sessions/{id}/run` 与 `/run/loadout` | run 行（status/attempts/cursor/lastError）与钉住的 loadout（`docs/LOADOUT.md` §5） |
 | `POST /v1/runtime/drain`、`GET /v1/runtime/status` | 排水控制与可观测性（`docs/HANDOFF.md`） |
+| `POST /v1/runtime/stop` | 桌面优雅停止：先 shutdown 排水再退出（桌面 loopback 免 admin key；无停止路径答 501） |
 | `GET /v1/sessions/{id}/decisions` | 未决/已答/超时审批 |
 
 日志是结构化的（`log/slog`）；内核拒绝被投影为结构化审计字段并限频，「这次提交为什么失败」

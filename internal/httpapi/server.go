@@ -89,7 +89,8 @@ type Config struct {
 	// (see runtime.go).
 	Drain Drainer
 	// Control backs the runtime admin routes (GET /v1/runtime/status,
-	// POST /v1/runtime/drain). Nil answers 503 on those routes.
+	// POST /v1/runtime/drain, POST /v1/runtime/stop). Nil answers 503 on those
+	// routes.
 	Control RuntimeControl
 	// DesktopExit backs POST /v1/runtime/shutdown, the tray client's explicit
 	// product-exit request. Nil answers 503: only the desktop launcher wires it,
@@ -146,6 +147,23 @@ type Config struct {
 	// before accepting an attachment reference. Nil keeps the upload-time gate
 	// alone (the runtime package has no tenant rows).
 	Quota *quota.Edge
+	// InstanceHome and InstanceVersion name the install this process serves.
+	// /v1/health reports them so a newly downloaded binary can tell whether the
+	// listener it found serves its own KEEL_HOME (and which version) before it
+	// touches the runtime directory. Empty omits the field, which keeps older
+	// peers and embedding configs answering the same shape.
+	InstanceHome    string
+	InstanceVersion string
+	// LocallyOwned marks a single-user desktop instance: a loopback request may
+	// call the runtime control surface without KEEL_ADMIN_KEY, because the same
+	// user who can open the port already owns every bit of the data behind it.
+	// It is false for a multi-tenant/daemon deployment.
+	LocallyOwned bool
+	// Stop, when non-nil, is the runtime's graceful stop request. POST
+	// /v1/runtime/stop begins a shutdown drain and then calls it, which is how
+	// `keel start` hands the stop to its own drain/shutdown path. Nil keeps the
+	// route answering 501.
+	Stop func(context.Context, string) error
 }
 
 // errKernelUnwired is the explicit failure of an edge write endpoint when the
@@ -276,14 +294,26 @@ func (s *Server) routes() {
 func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 	var m runtime.MemStats
 	runtime.ReadMemStats(&m)
-	writeJSON(w, 200, map[string]any{
+	body := map[string]any{
 		"ok":        true,
 		"pid":       pid,
 		"bootId":    bootID,
 		"goroutine": runtime.NumGoroutine(),
 		"heapMB":    float64(m.HeapAlloc) / 1e6,
 		"rssMB":     float64(m.Sys) / 1e6,
-	})
+	}
+	// The install identity is how a newly downloaded binary decides whether
+	// the listener it found already serves the same KEEL_HOME (change
+	// keel-upgrade-in-place): same home + same version is a healthy instance
+	// to reuse, same home + older version is an instance to stop first. Both
+	// fields are optional so a older peer that predates them still answers.
+	if s.cfg.InstanceHome != "" {
+		body["homeId"] = s.cfg.InstanceHome
+	}
+	if s.cfg.InstanceVersion != "" {
+		body["version"] = s.cfg.InstanceVersion
+	}
+	writeJSON(w, 200, body)
 }
 
 func (s *Server) metrics(w http.ResponseWriter, r *http.Request) {

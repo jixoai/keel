@@ -31,6 +31,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 )
 
 //go:embed assets
@@ -716,33 +717,138 @@ func extractTar(r io.Reader, dst string) error {
 	}
 }
 
-// replaceDir installs src as dst without destroying the old tree before the
-// new one is known to be renameable. Windows cannot rename over an existing
-// directory, so the old tree is moved aside first; a failed install restores
-// it. A running file lock (a native client still in use) leaves the old tree in
-// place and returns the error instead of deleting it.
-func replaceDir(src, dst string) error {
-	backup := fmt.Sprintf("%s.old-%d", dst, os.Getpid())
-	_ = os.RemoveAll(backup)
-	moved := false
-	if _, err := os.Stat(dst); err == nil {
-		if err := os.Rename(dst, backup); err != nil {
-			return fmt.Errorf("move old runtime aside: %w", err)
+// Test seams for the runtime directory swap. Production uses the OS rename,
+// the platform holder scan and the retry policy below; tests inject a failing
+// rename (a fake Windows lock) without needing a real Windows machine.
+var (
+	renameDir         = os.Rename
+	renameDirAttempts = 8
+	renameDirDelay    = 250 * time.Millisecond
+	// runtimeDirHolders names the processes that hold a directory open. On
+	// Windows it is the pid + image path diagnostic; on other platforms a
+	// rename never fails because a file is open, so it reports nothing.
+	runtimeDirHolders = holdersOfRuntimeDir
+	// isRuntimeLockErr decides whether a rename failure is worth retrying.
+	isRuntimeLockErr = platformRuntimeLockErr
+)
+
+// runtimeLockedError is the diagnosable form of "the old runtime could not be
+// moved aside". It names the directory, the rename target and, where the
+// platform can tell, the process holding the file. The old tree is left in
+// place (never deleted) so the caller can retry or roll back.
+type runtimeLockedError struct {
+	Path    string
+	Target  string
+	Err     error
+	Holders []runtimeDirHolder
+}
+
+func (e *runtimeLockedError) Error() string {
+	detail := ""
+	if len(e.Holders) > 0 {
+		parts := make([]string, 0, len(e.Holders))
+		for _, holder := range e.Holders {
+			parts = append(parts, fmt.Sprintf("pid %d holds %s", holder.PID, holder.Path))
 		}
-		moved = true
-	} else if !errors.Is(err, os.ErrNotExist) {
+		detail = "; " + strings.Join(parts, ", ")
+	}
+	return fmt.Sprintf("move old runtime aside: rename %s to %s: %v%s", e.Path, e.Target, e.Err, detail)
+}
+
+func (e *runtimeLockedError) Unwrap() error { return e.Err }
+
+// runtimeDirHolder is one process keeping a file under the runtime directory
+// open. Path is the held file (an image path on Windows); PID is its process.
+type runtimeDirHolder struct {
+	PID  int
+	Path string
+}
+
+// replaceDir installs src as dst without destroying the old tree before the
+// new one is known to be renameable. The replaced tree is moved aside first
+// (Windows cannot rename over an existing directory); it stays at
+// <dst>.previous for rollback, and a failed install rename restores it. A
+// running file lock is retried briefly (a client may still be exiting); a
+// persistent one is reported with the holding pids and leaves both trees in
+// place. See moveAsideDir.
+func replaceDir(src, dst string) error {
+	backup, err := moveAsideDir(dst)
+	if err != nil {
 		return err
 	}
-	if err := os.Rename(src, dst); err != nil {
-		if moved {
-			_ = os.Rename(backup, dst)
+	if err := renameDir(src, dst); err != nil {
+		if backup != "" {
+			if restoreErr := renameDir(backup, dst); restoreErr != nil {
+				return fmt.Errorf("install runtime: %w (old runtime left at %s; restoring it failed: %v; close the process named above and run `keel start` again)",
+					err, backup, restoreErr)
+			}
 		}
 		return fmt.Errorf("install runtime: %w", err)
 	}
-	if moved {
-		_ = os.RemoveAll(backup)
+	if backup != "" {
+		// One generation stays at <dst>.previous for rollback. A fallback
+		// move (the previous name was still held) is normalized back to that
+		// name so the next upgrade cleans it the same way.
+		if backup != dst+".previous" {
+			_ = os.RemoveAll(dst + ".previous")
+			if err := renameDir(backup, dst+".previous"); err != nil {
+				_ = os.RemoveAll(backup)
+			}
+		}
 	}
 	return nil
+}
+
+// moveAsideDir renames dst out of the way so the new tree can take its place.
+// It returns the path the old tree now lives at ("" when dst does not exist).
+//
+// The rename is retried only when the platform reports a file lock: a native
+// client that is still exiting keeps the directory open for a moment, and the
+// bounded retry rides that out. A non-lock failure (permissions, a stale
+// .previous) switches to the per-process fallback name instead of spinning.
+// On final failure the error names the directory, the rename target and the
+// holding processes, and the old tree is untouched.
+func moveAsideDir(dst string) (string, error) {
+	if _, err := os.Stat(dst); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return "", nil
+		}
+		return "", err
+	}
+	previous := dst + ".previous"
+	fallback := fmt.Sprintf("%s.old-%d", dst, os.Getpid())
+	// A stale .previous belongs to the generation before this one; the
+	// current tree is the rollback target now. Leftover pid fallbacks from an
+	// interrupted upgrade are unusable (no marker) and are swept.
+	_ = os.RemoveAll(previous)
+	_ = os.RemoveAll(fallback)
+	if leftovers, err := filepath.Glob(dst + ".old-*"); err == nil {
+		for _, leftover := range leftovers {
+			_ = os.RemoveAll(leftover)
+		}
+	}
+	var lastErr error
+	lastTarget := previous
+	for _, target := range []string{previous, fallback} {
+		lastTarget = target
+		for attempt := 1; attempt <= renameDirAttempts; attempt++ {
+			err := renameDir(dst, target)
+			if err == nil {
+				return target, nil
+			}
+			lastErr = err
+			if !isRuntimeLockErr(err) || attempt == renameDirAttempts {
+				break
+			}
+			time.Sleep(renameDirDelay)
+		}
+	}
+	return "", &runtimeLockedError{
+		Path:    dst,
+		Target:  lastTarget,
+		Err:     lastErr,
+		Holders: runtimeDirHolders(dst),
+	}
 }
 
 func safeArchiveLink(dst, link string) bool {

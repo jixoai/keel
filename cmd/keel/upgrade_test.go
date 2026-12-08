@@ -1,0 +1,535 @@
+package main
+
+// The upgrade preflight state machine: running → confirm → stop → wait →
+// install → continue. Every effect is a seam, so the real decision order runs
+// in one process; the Windows-only file-lock half is modeled by a fake rename
+// that answers a sharing violation until the "old process" releases it.
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+)
+
+// freeLoopbackAddr returns an address nothing listens on, so the exit wait's
+// TCP probe fails immediately.
+func freeLoopbackAddr(t *testing.T) string {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := ln.Addr().String()
+	if err := ln.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return addr
+}
+
+// upgradeFixture replaces every effect the preflight drives and records the
+// calls in order.
+type upgradeFixture struct {
+	t      *testing.T
+	addr   string
+	states []string
+
+	probeReturns  instanceInfo
+	probeRunning  bool
+	stopCalls     int
+	stopErr       error
+	waitCalls     int
+	waitErr       error
+	confirmCalls  int
+	confirmAnswer bool
+	confirmErr    error
+	installCalls  int
+	installRoot   string
+	installErr    error
+	notifyCalls   int
+	notifyText    []string
+	terminal      bool
+}
+
+func newUpgradeFixture(t *testing.T) *upgradeFixture {
+	t.Helper()
+	f := &upgradeFixture{t: t, addr: freeLoopbackAddr(t), installRoot: "/fake/runtime"}
+	oldProbe, oldStop, oldWait := probeInstanceFunc, stopInstanceFunc, waitInstanceExitFunc
+	oldTerm, oldConfirm, oldNotify, oldInstall := terminalActiveFunc, confirmUpgradeFunc, notifyFailureFunc, installRuntimeFunc
+	oldHolders := runtimeDirHolders
+	t.Cleanup(func() {
+		probeInstanceFunc, stopInstanceFunc, waitInstanceExitFunc = oldProbe, oldStop, oldWait
+		terminalActiveFunc, confirmUpgradeFunc, notifyFailureFunc, installRuntimeFunc = oldTerm, oldConfirm, oldNotify, oldInstall
+		runtimeDirHolders = oldHolders
+	})
+	probeInstanceFunc = func(string) (instanceInfo, bool) {
+		if !f.probeRunning {
+			return instanceInfo{}, false
+		}
+		return f.probeReturns, true
+	}
+	stopInstanceFunc = func(string, instanceInfo) error {
+		f.stopCalls++
+		return f.stopErr
+	}
+	waitInstanceExitFunc = func(string, instanceInfo, time.Duration) error {
+		f.waitCalls++
+		return f.waitErr
+	}
+	terminalActiveFunc = func() bool { return f.terminal }
+	confirmUpgradeFunc = func(instanceInfo, string) (bool, error) {
+		f.confirmCalls++
+		return f.confirmAnswer, f.confirmErr
+	}
+	notifyFailureFunc = func(text string) { f.notifyCalls++; f.notifyText = append(f.notifyText, text) }
+	installRuntimeFunc = func(io.Writer) (string, error) {
+		f.installCalls++
+		return f.installRoot, f.installErr
+	}
+	runtimeDirHolders = func(string) []runtimeDirHolder { return nil }
+	return f
+}
+
+func (f *upgradeFixture) run(assumeYes, noOpen bool) (int, bool, string) {
+	f.t.Helper()
+	var stderr bytes.Buffer
+	code, handled := handleRunningInstance(f.addr, assumeYes, noOpen, &bytes.Buffer{}, &stderr)
+	f.states = strings.Split(strings.TrimSpace(stderr.String()), "\n")
+	return code, handled, stderr.String()
+}
+
+// TestNoInstanceContinuesNormally pins the normal start: no probe answer means
+// no preflight at all.
+func TestNoInstanceContinuesNormally(t *testing.T) {
+	f := newUpgradeFixture(t)
+	code, handled, log := f.run(false, false)
+	if code != 0 || handled {
+		t.Fatalf("run = (%d, %v); want (0, false)", code, handled)
+	}
+	if log != "" {
+		t.Fatalf("a normal start printed upgrade output: %q", log)
+	}
+}
+
+// TestUpgradeRefusesWithoutConfirmationInNonInteractiveRun is the issue's
+// default policy: a double-click or a scripted run without --yes must not
+// replace a live runtime. It names the manual sequence.
+func TestUpgradeRefusesWithoutConfirmationInNonInteractiveRun(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("KEEL_HOME", home)
+	// Make the build look like a release (embedded web) so the "runtime is
+	// already installed" shortcut does not apply: no marker exists in this
+	// fresh home.
+	swapBundledAssets(t, map[string][]byte{
+		embeddedWebArchive: tarGzFixture(t, map[string]string{"index.html": "<html>keel</html>"}),
+	})
+	oldTree := filepath.Join(home, "runtime", version, "web")
+	writeTreeFile(t, oldTree, "<html>filler</html>")
+	oldClient := filepath.Join(home, "runtime", version, "client")
+	if err := os.MkdirAll(oldClient, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeTreeFile(t, filepath.Join(oldClient, "Keel.exe"), "old runner")
+
+	f := newUpgradeFixture(t)
+	f.probeRunning = true
+	f.probeReturns = instanceInfo{PID: 4242, Version: "0.10.0"}
+	f.terminal = false
+
+	code, handled, log := f.run(false, false)
+	if code != 1 || !handled {
+		t.Fatalf("run = (%d, %v); want (1, true)", code, handled)
+	}
+	if !strings.Contains(log, string(stateRunning)) {
+		t.Fatalf("refusal is missing the running state:\n%s", log)
+	}
+	if !strings.Contains(log, "--yes") || !strings.Contains(log, "退出 Keel") {
+		t.Fatalf("refusal does not name the manual sequence:\n%s", log)
+	}
+	if f.stopCalls != 0 || f.waitCalls != 0 || f.installCalls != 0 {
+		t.Fatalf("refusal performed effects: stop=%d wait=%d install=%d", f.stopCalls, f.waitCalls, f.installCalls)
+	}
+	if f.notifyCalls == 0 {
+		t.Fatal("refusal did not notify a window-less reader")
+	}
+	// The existing runtime is intact.
+	if data, err := os.ReadFile(filepath.Join(oldClient, "Keel.exe")); err != nil || string(data) != "old runner" {
+		t.Fatalf("refusal disturbed the runtime: %q err=%v", data, err)
+	}
+}
+
+// TestUpgradeDeclinedByReaderKeepsRuntime is the interactive "no": nothing is
+// stopped, installed or replaced.
+func TestUpgradeDeclinedByReaderKeepsRuntime(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("KEEL_HOME", home)
+	swapBundledAssets(t, map[string][]byte{
+		embeddedWebArchive: tarGzFixture(t, map[string]string{"index.html": "<html>keel</html>"}),
+	})
+	f := newUpgradeFixture(t)
+	f.probeRunning = true
+	f.probeReturns = instanceInfo{PID: 4242, Version: "0.10.0"}
+	f.terminal = true
+	f.confirmAnswer = false
+
+	code, handled, log := f.run(false, false)
+	if code != 0 || !handled {
+		t.Fatalf("run = (%d, %v); want (0, true)", code, handled)
+	}
+	if f.confirmCalls != 1 {
+		t.Fatalf("confirm calls = %d; want 1", f.confirmCalls)
+	}
+	if f.stopCalls != 0 || f.waitCalls != 0 || f.installCalls != 0 {
+		t.Fatalf("decline performed effects: stop=%d wait=%d install=%d", f.stopCalls, f.waitCalls, f.installCalls)
+	}
+	if !strings.Contains(log, "unchanged") {
+		t.Fatalf("decline does not say the runtime is unchanged:\n%s", log)
+	}
+}
+
+// TestUpgradeStopsThenInstallsAndContinues is the issue's expected path: the
+// confirmed stop waits for the release, installs, and hands back to the caller
+// so this build starts. States appear in the documented order.
+func TestUpgradeStopsThenInstallsAndContinues(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("KEEL_HOME", home)
+	swapBundledAssets(t, map[string][]byte{
+		embeddedWebArchive: tarGzFixture(t, map[string]string{"index.html": "<html>keel</html>"}),
+	})
+	f := newUpgradeFixture(t)
+	f.probeRunning = true
+	f.probeReturns = instanceInfo{PID: 4242, Version: "0.10.0"}
+
+	code, handled, log := f.run(true, true)
+	if code != 0 || handled {
+		t.Fatalf("run = (%d, %v); want (0, false) so the start continues", code, handled)
+	}
+	if f.stopCalls != 1 || f.waitCalls != 1 || f.installCalls != 1 {
+		t.Fatalf("effects: stop=%d wait=%d install=%d; want one each", f.stopCalls, f.waitCalls, f.installCalls)
+	}
+	if f.confirmCalls != 0 {
+		t.Fatalf("--yes still asked (%d prompt(s))", f.confirmCalls)
+	}
+	order := []string{string(stateRunning), string(stateWaitingExit), string(stateInstalling), string(stateSuccess)}
+	last := -1
+	for _, want := range order {
+		index := strings.Index(log, want)
+		if index < 0 {
+			t.Fatalf("state %q missing from:\n%s", want, log)
+		}
+		if index < last {
+			t.Fatalf("state %q appears out of order:\n%s", want, log)
+		}
+		last = index
+	}
+}
+
+// TestUpgradeReusesMatchingRuntime pins the idempotent case: the same build's
+// runtime is already installed, so a second run reports the running instance
+// and installs nothing (no pointless rename, no port fight).
+func TestUpgradeReusesMatchingRuntime(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("KEEL_HOME", home)
+	// A source build has no embedded payload: runtimeReadyForPayload is true.
+	swapBundledAssets(t, map[string][]byte{embeddedReadme: []byte("source build\n")})
+	f := newUpgradeFixture(t)
+	f.probeRunning = true
+	f.probeReturns = instanceInfo{PID: 4242, Version: version}
+	f.terminal = false
+	opened := false
+	oldOpen := openBrowserFunc
+	t.Cleanup(func() { openBrowserFunc = oldOpen })
+	openBrowserFunc = func(string) error { opened = true; return nil }
+	oldLaunch := launchNativeClientFunc
+	t.Cleanup(func() { launchNativeClientFunc = oldLaunch })
+	launchNativeClientFunc = func(nativeClientLaunch) (*desktopNative, error) { opened = true; return nil, nil }
+
+	code, handled, log := f.run(false, false)
+	if code != 0 || !handled {
+		t.Fatalf("run = (%d, %v); want (0, true)", code, handled)
+	}
+	if f.stopCalls != 0 || f.installCalls != 0 {
+		t.Fatalf("reuse performed effects: stop=%d install=%d", f.stopCalls, f.installCalls)
+	}
+	if !strings.Contains(log, "nothing to install") || !strings.Contains(log, "already running") {
+		t.Fatalf("reuse message is unclear:\n%s", log)
+	}
+	if !opened {
+		t.Fatal("reuse did not open the existing instance")
+	}
+}
+
+// TestUpgradeRefusesForeignInstance pins the KEEL_HOME boundary: another
+// install's server is not ours to stop.
+func TestUpgradeRefusesForeignInstance(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("KEEL_HOME", home)
+	swapBundledAssets(t, map[string][]byte{
+		embeddedWebArchive: tarGzFixture(t, map[string]string{"index.html": "<html>keel</html>"}),
+	})
+	f := newUpgradeFixture(t)
+	f.probeRunning = true
+	f.probeReturns = instanceInfo{PID: 4242, Version: "0.10.0", HomeID: "/somewhere/else"}
+
+	code, handled, log := f.run(true, true)
+	if code != 1 || !handled {
+		t.Fatalf("run = (%d, %v); want (1, true)", code, handled)
+	}
+	if f.stopCalls != 0 || f.installCalls != 0 {
+		t.Fatalf("foreign refusal performed effects: stop=%d install=%d", f.stopCalls, f.installCalls)
+	}
+	if !strings.Contains(log, "different KEEL_HOME") {
+		t.Fatalf("foreign refusal is not diagnosable:\n%s", log)
+	}
+}
+
+// TestUpgradeStopRefusalIsNotEscalated pins the 401/403 boundary: a peer that
+// refused this caller's credential must not be killed by the pid fallback. The
+// command reports the credential and the manual path instead.
+func TestUpgradeStopRefusalIsNotEscalated(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("KEEL_HOME", home)
+	swapBundledAssets(t, map[string][]byte{
+		embeddedWebArchive: tarGzFixture(t, map[string]string{"index.html": "<html>keel</html>"}),
+	})
+	// A real stop request against a listener that answers 401 (the operator-key
+	// boundary) and a pid that would otherwise be a kill target.
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/health" {
+			_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "pid": 4242, "homeId": homeID(), "version": "0.10.0"})
+			return
+		}
+		w.Header().Set("WWW-Authenticate", "Bearer")
+		http.Error(w, `{"error":"invalid admin token"}`, http.StatusUnauthorized)
+	}))
+	t.Cleanup(srv.Close)
+	addr := strings.TrimPrefix(srv.URL, "http://")
+
+	info, ok := probeInstanceFunc(addr)
+	if !ok {
+		t.Fatal("probe did not see the fixture instance")
+	}
+	var ended atomic.Int32
+	oldEnd := endProcessFunc
+	t.Cleanup(func() { endProcessFunc = oldEnd })
+	endProcessFunc = func(int) error { ended.Add(1); return nil }
+	err := stopInstance(addr, info)
+	if err == nil {
+		t.Fatal("a refused credential was reported as a successful stop")
+	}
+	if ended.Load() != 0 {
+		t.Fatalf("a refused credential escalated to a kill (kills=%d)", ended.Load())
+	}
+	for _, want := range []string{"credential", "退出 Keel"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Fatalf("refusal is not actionable (%q missing): %v", want, err)
+		}
+	}
+}
+
+// TestUpgradeStopTimeoutIsRetryable pins the failed-retryable state: a stop
+// that never releases names the pid and the retry command, and the runtime is
+// not installed over.
+func TestUpgradeStopTimeoutIsRetryable(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("KEEL_HOME", home)
+	swapBundledAssets(t, map[string][]byte{
+		embeddedWebArchive: tarGzFixture(t, map[string]string{"index.html": "<html>keel</html>"}),
+	})
+	f := newUpgradeFixture(t)
+	f.probeRunning = true
+	f.probeReturns = instanceInfo{PID: 4242, Version: "0.10.0"}
+	f.waitErr = errors.New("the running Keel (pid 4242) did not exit within 30s")
+
+	code, handled, log := f.run(true, true)
+	if code != 1 || !handled {
+		t.Fatalf("run = (%d, %v); want (1, true)", code, handled)
+	}
+	if f.installCalls != 0 {
+		t.Fatalf("install ran after a failed stop (%d)", f.installCalls)
+	}
+	if !strings.Contains(log, string(stateFailedRetry)) || !strings.Contains(log, "4242") {
+		t.Fatalf("timeout is not diagnosable:\n%s", log)
+	}
+}
+
+// TestUpgradeInstallFailureKeepsOldTree pins the install failure state: the
+// lock report is surfaced with pid/file and the retry instruction, and the old
+// runtime is untouched (moveAsideDir never deletes it).
+func TestUpgradeInstallFailureKeepsOldTree(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("KEEL_HOME", home)
+	swapBundledAssets(t, map[string][]byte{
+		embeddedWebArchive: tarGzFixture(t, map[string]string{"index.html": "<html>keel</html>"}),
+	})
+	f := newUpgradeFixture(t)
+	f.probeRunning = true
+	f.probeReturns = instanceInfo{PID: 4242, Version: "0.10.0"}
+	f.installErr = &runtimeLockedError{
+		Path:   filepath.Join(home, "runtime", version, "client"),
+		Target: filepath.Join(home, "runtime", version, "client.previous"),
+		Err:    errors.New("Access is denied."),
+		Holders: []runtimeDirHolder{{
+			PID:  777,
+			Path: filepath.Join(home, "runtime", version, "client", "Keel.exe"),
+		}},
+	}
+
+	code, handled, log := f.run(true, true)
+	if code != 1 || !handled {
+		t.Fatalf("run = (%d, %v); want (1, true)", code, handled)
+	}
+	for _, want := range []string{"pid 777", "Keel.exe", "still in place", "`keel start` again"} {
+		if !strings.Contains(log, want) {
+			t.Fatalf("install failure is missing %q:\n%s", want, log)
+		}
+	}
+	if f.notifyCalls != 1 {
+		t.Fatalf("notify calls = %d; want 1", f.notifyCalls)
+	}
+	// The window shows the same state line the terminal printed, so one story
+	// reaches both readers.
+	if !strings.Contains(f.notifyText[0], string(stateFailedRetry)) {
+		t.Fatalf("dialog text does not carry the state line:\n%s", f.notifyText[0])
+	}
+}
+
+// TestStopCmdWithNoInstanceIsANoop pins `keel stop`'s idle answer.
+func TestStopCmdWithNoInstanceIsANoop(t *testing.T) {
+	f := newUpgradeFixture(t)
+	var stdout, stderr bytes.Buffer
+	oldProbe := probeInstanceFunc
+	t.Cleanup(func() { probeInstanceFunc = oldProbe })
+	probeInstanceFunc = func(string) (instanceInfo, bool) { return instanceInfo{}, false }
+	code := runStopCmd([]string{"--addr", f.addr}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit = %d; want 0", code)
+	}
+	if !strings.Contains(stdout.String(), "nothing to stop") {
+		t.Fatalf("stdout = %q", stdout.String())
+	}
+}
+
+// TestStopCmdStopsAndWaits pins the explicit stop command: the same contract
+// the upgrade uses, without installing anything.
+func TestStopCmdStopsAndWaits(t *testing.T) {
+	f := newUpgradeFixture(t)
+	f.probeRunning = true
+	f.probeReturns = instanceInfo{PID: 4242, Version: "0.10.0"}
+	var stdout, stderr bytes.Buffer
+	code := runStopCmd([]string{"--addr", f.addr}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit = %d; want 0", code)
+	}
+	if f.stopCalls != 1 || f.waitCalls != 1 {
+		t.Fatalf("stop=%d wait=%d; want one each", f.stopCalls, f.waitCalls)
+	}
+	if !strings.Contains(stdout.String(), "stopped Keel") {
+		t.Fatalf("stdout = %q", stdout.String())
+	}
+}
+
+// TestStopCmdRefusesForeignInstance pins the same KEEL_HOME boundary on the
+// direct command.
+func TestStopCmdRefusesForeignInstance(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("KEEL_HOME", home)
+	f := newUpgradeFixture(t)
+	f.probeRunning = true
+	f.probeReturns = instanceInfo{PID: 4242, Version: "0.10.0", HomeID: "/elsewhere"}
+	var stdout, stderr bytes.Buffer
+	if code := runStopCmd([]string{"--addr", f.addr}, &stdout, &stderr); code != 1 {
+		t.Fatalf("exit = %d; want 1", code)
+	}
+	if f.stopCalls != 0 {
+		t.Fatalf("foreign instance was stopped (%d)", f.stopCalls)
+	}
+}
+
+// TestStartAcceptsYesAndNoOpen pins the flag surface the issue asks to keep
+// clear: --yes and --no-open parse, and --yes drives the same state machine.
+func TestStartAcceptsYesAndNoOpen(t *testing.T) {
+	free := freeLoopbackAddr(t)
+	f := newUpgradeFixture(t)
+	f.probeRunning = true
+	f.probeReturns = instanceInfo{PID: 4242, Version: version}
+	swapBundledAssets(t, map[string][]byte{embeddedReadme: []byte("source build\n")})
+
+	var stdout, stderr bytes.Buffer
+	code := runStartCmd([]string{"--addr", free, "--yes", "--no-open"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("--yes --no-open exit = %d; stderr=%s", code, stderr.String())
+	}
+	if !strings.Contains(stderr.String(), "nothing to install") {
+		t.Fatalf("reuse path did not run:\n%s", stderr.String())
+	}
+	_ = f
+}
+
+// TestReleaseDirHoldersEndsOnlyOwnRuntimeHolders pins the guard on the one
+// place the upgrade ends a process it did not start: a holder whose image is
+// outside this install's runtime root, this process itself, and a holder that
+// died between the snapshot and the kill are all skipped.
+func TestReleaseDirHoldersEndsOnlyOwnRuntimeHolders(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("KEEL_HOME", home)
+	// A payload that is NOT installed, so releaseRuntimeDirHolders gets past its
+	// early return and evaluates the holders.
+	swapBundledAssets(t, map[string][]byte{
+		embeddedWebArchive: tarGzFixture(t, map[string]string{"index.html": "<html>keel</html>"}),
+	})
+	root := filepath.Join(home, "runtime", version)
+
+	oldHolders, oldEnd, oldAlive := runtimeDirHolders, endProcessFunc, processAliveFunc
+	t.Cleanup(func() { runtimeDirHolders, endProcessFunc, processAliveFunc = oldHolders, oldEnd, oldAlive })
+	runtimeDirHolders = func(string) []runtimeDirHolder {
+		return []runtimeDirHolder{
+			{PID: 111, Path: filepath.Join(root, "client", "Keel.exe")},         // ours: ended
+			{PID: 222, Path: filepath.Join(root, "..", "other", "Keel.exe")},    // another install: skipped
+			{PID: 333, Path: `/elsewhere/Keel.exe`},                             // unrelated: skipped
+			{PID: os.Getpid(), Path: filepath.Join(root, "client", "Keel.exe")}, // this process: skipped
+			{PID: 444, Path: filepath.Join(root, "client", "Keel.exe")},         // ours but already dead: skipped
+		}
+	}
+	var ended []int
+	endProcessFunc = func(pid int) error { ended = append(ended, pid); return nil }
+	processAliveFunc = func(pid int) bool { return pid != 444 }
+
+	releaseRuntimeDirHolders()
+	if len(ended) != 1 || ended[0] != 111 {
+		t.Fatalf("ended = %v; want only pid 111", ended)
+	}
+}
+
+// TestRuntimeRootContainsRejectsTraversalAndSiblings pins the path test the
+// guard relies on: a ../ traversal and a sibling with the same prefix are not
+// inside the root.
+func TestRuntimeRootContainsRejectsTraversalAndSiblings(t *testing.T) {
+	root := filepath.Join(string(filepath.Separator), "home", "u", ".keel", "runtime", "0.11.0")
+	cases := []struct {
+		path string
+		want bool
+	}{
+		{filepath.Join(root, "client", "Keel.exe"), true},
+		{root, true},
+		{filepath.Join(root, "..", "other", "Keel.exe"), false},
+		{root + "0", false},
+		{"/elsewhere/Keel.exe", false},
+		{"relative/Keel.exe", false},
+		{"", false},
+	}
+	for _, tc := range cases {
+		if got := runtimeRootContains(root, tc.path); got != tc.want {
+			t.Errorf("runtimeRootContains(%q) = %t, want %t", tc.path, got, tc.want)
+		}
+	}
+}

@@ -1,0 +1,236 @@
+package main
+
+// The runtime-directory swap: a bounded retry rides out a native client that
+// is still exiting, a real lock is diagnosable (path + pid) and the old tree
+// survives both a failed move and a failed install. The Windows sharing
+// violation is modeled by a fake rename so the state machine runs on any OS.
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+// fakeRename is the rename seam with an injectable failure. lockedUntil makes
+// the rename answer a Windows sharing violation until that moment; failAlways
+// makes it fail for every target. moves records (from, to) in order.
+type fakeRename struct {
+	calls    int
+	moves    []string
+	locked   int // number of calls that answer a sharing violation
+	failAll  bool
+	lockErr  error
+	realCall func(string, string) error
+}
+
+func (f *fakeRename) rename(from, to string) error {
+	f.calls++
+	f.moves = append(f.moves, from+" -> "+to)
+	if f.locked > 0 {
+		f.locked--
+		if f.lockErr == nil {
+			f.lockErr = errors.New("Access is denied.")
+		}
+		return f.lockErr
+	}
+	if f.failAll {
+		return errors.New("Access is denied.")
+	}
+	return f.realCall(from, to)
+}
+
+// withFakeRename installs a fake for one test and shrinks the retry policy.
+func withFakeRename(t *testing.T, f *fakeRename, lockErr bool) {
+	t.Helper()
+	oldRename, oldAttempts, oldDelay := renameDir, renameDirAttempts, renameDirDelay
+	oldLock, oldHolders := isRuntimeLockErr, runtimeDirHolders
+	t.Cleanup(func() {
+		renameDir, renameDirAttempts, renameDirDelay = oldRename, oldAttempts, oldDelay
+		isRuntimeLockErr, runtimeDirHolders = oldLock, oldHolders
+	})
+	f.realCall = os.Rename
+	renameDir = f.rename
+	renameDirAttempts = 3
+	renameDirDelay = time.Millisecond
+	if lockErr {
+		// The fake's "Access is denied." stands in for the Windows sharing
+		// violation; make the retry predicate see it as retryable on every OS.
+		isRuntimeLockErr = func(error) bool { return true }
+	} else {
+		isRuntimeLockErr = func(error) bool { return false }
+	}
+	runtimeDirHolders = func(string) []runtimeDirHolder {
+		return []runtimeDirHolder{{PID: 86976, Path: `C:\Users\gaube\.keel\runtime\0.11.0\client\Keel.exe`}}
+	}
+}
+
+// TestReplaceDirRetriesTransientLockThenSucceeds is the issue's state machine
+// in its pure file form: rename fails while the client holds the tree, the
+// bounded retry succeeds once it is released, and the new tree is installed.
+func TestReplaceDirRetriesTransientLockThenSucceeds(t *testing.T) {
+	root := t.TempDir()
+	dst := filepath.Join(root, "client")
+	writeTreeFile(t, filepath.Join(dst, "Keel.exe"), "old runner")
+	src := root + ".client.tmp-1"
+	writeTreeFile(t, filepath.Join(src, "Keel.exe"), "new runner")
+
+	f := &fakeRename{locked: 2}
+	withFakeRename(t, f, true)
+	err := replaceDir(src, dst)
+	if err != nil {
+		t.Fatalf("replaceDir = %v; want success after the retry", err)
+	}
+	if f.calls < 3 {
+		t.Fatalf("rename calls = %d; want a retry before the move", f.calls)
+	}
+	if data, err := os.ReadFile(filepath.Join(dst, "Keel.exe")); err != nil || string(data) != "new runner" {
+		t.Fatalf("installed runner = %q err=%v", data, err)
+	}
+	// The replaced tree stays for rollback at the documented name.
+	previous := dst + ".previous"
+	if data, err := os.ReadFile(filepath.Join(previous, "Keel.exe")); err != nil || string(data) != "old runner" {
+		t.Fatalf("rollback tree = %q err=%v", data, err)
+	}
+}
+
+// TestReplaceDirLockSurvivesWithDiagnostic pins the persistent lock: the error
+// names the directory, the rename target and the holding pid, and both trees
+// stay exactly where they were.
+func TestReplaceDirLockSurvivesWithDiagnostic(t *testing.T) {
+	root := t.TempDir()
+	dst := filepath.Join(root, "client")
+	writeTreeFile(t, filepath.Join(dst, "Keel.exe"), "old runner")
+	src := root + ".client.tmp-1"
+	writeTreeFile(t, filepath.Join(src, "Keel.exe"), "new runner")
+
+	f := &fakeRename{failAll: true}
+	withFakeRename(t, f, true)
+	err := replaceDir(src, dst)
+	if err == nil {
+		t.Fatal("replaceDir accepted a permanently locked tree")
+	}
+	var locked *runtimeLockedError
+	if !errors.As(err, &locked) {
+		t.Fatalf("error %T = %v; want *runtimeLockedError", err, err)
+	}
+	if locked.Path != dst {
+		t.Fatalf("locked path = %q; want %q", locked.Path, dst)
+	}
+	if locked.Target != dst+".previous" && locked.Target != fmt.Sprintf("%s.old-%d", dst, os.Getpid()) {
+		t.Fatalf("locked target = %q; want a backup name", locked.Target)
+	}
+	msg := err.Error()
+	for _, want := range []string{dst, "pid 86976", "Keel.exe"} {
+		if !strings.Contains(msg, want) {
+			t.Fatalf("lock error missing %q: %s", want, msg)
+		}
+	}
+	// The old tree is untouched and still usable; the staged new tree is not
+	// installed.
+	if data, err := os.ReadFile(filepath.Join(dst, "Keel.exe")); err != nil || string(data) != "old runner" {
+		t.Fatalf("locked replace disturbed the old tree: %q err=%v", data, err)
+	}
+}
+
+// TestReplaceDirFailureRestoresOldTree pins the second failure: the move
+// worked but the install rename failed (a transient lock on the source), so
+// the old tree is restored to its place instead of being left at .previous.
+func TestReplaceDirFailureRestoresOldTree(t *testing.T) {
+	root := t.TempDir()
+	dst := filepath.Join(root, "client")
+	writeTreeFile(t, filepath.Join(dst, "Keel.exe"), "old runner")
+	src := root + ".client.tmp-1"
+	writeTreeFile(t, filepath.Join(src, "Keel.exe"), "new runner")
+
+	// The first move succeeds; the install rename fails. A fake keyed on the
+	// destination direction expresses that.
+	f := &fakeRename{}
+	withFakeRename(t, f, false)
+	f.realCall = func(from, to string) error {
+		if from == src && to == dst {
+			return errors.New("Access is denied.")
+		}
+		return os.Rename(from, to)
+	}
+	err := replaceDir(src, dst)
+	if err == nil {
+		t.Fatal("replaceDir reported success after a failed install rename")
+	}
+	if data, err := os.ReadFile(filepath.Join(dst, "Keel.exe")); err != nil || string(data) != "old runner" {
+		t.Fatalf("failed install did not restore the old tree: %q err=%v", data, err)
+	}
+}
+
+// TestReplaceDirFirstInstallHasNoBackup pins the fresh install: no existing
+// tree means no move, no .previous and no error.
+func TestReplaceDirFirstInstallHasNoBackup(t *testing.T) {
+	root := t.TempDir()
+	dst := filepath.Join(root, "client")
+	src := root + ".client.tmp-1"
+	writeTreeFile(t, filepath.Join(src, "Keel.exe"), "new runner")
+	f := &fakeRename{}
+	withFakeRename(t, f, false)
+	if err := replaceDir(src, dst); err != nil {
+		t.Fatalf("first install = %v", err)
+	}
+	if data, err := os.ReadFile(filepath.Join(dst, "Keel.exe")); err != nil || string(data) != "new runner" {
+		t.Fatalf("installed runner = %q err=%v", data, err)
+	}
+	if _, err := os.Stat(dst + ".previous"); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("first install created a rollback tree: %v", err)
+	}
+}
+
+// TestMoveAsideDirSweepsOnlyStalePidFallbacks pins the recovery rule: a
+// leftover per-pid backup from an interrupted upgrade is swept, while the
+// current tree is never the one deleted.
+func TestMoveAsideDirSweepsOnlyStalePidFallbacks(t *testing.T) {
+	root := t.TempDir()
+	dst := filepath.Join(root, "client")
+	writeTreeFile(t, filepath.Join(dst, "Keel.exe"), "current")
+	stale := filepath.Join(root, fmt.Sprintf("client.old-%d", os.Getpid()+1))
+	writeTreeFile(t, filepath.Join(stale, "Keel.exe"), "interrupted")
+
+	f := &fakeRename{}
+	withFakeRename(t, f, false)
+	backup, err := moveAsideDir(dst)
+	if err != nil {
+		t.Fatalf("moveAsideDir = %v", err)
+	}
+	if backup != dst+".previous" {
+		t.Fatalf("backup = %q; want %q", backup, dst+".previous")
+	}
+	if _, err := os.Stat(stale); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("stale fallback survived: %v", err)
+	}
+	if data, err := os.ReadFile(filepath.Join(backup, "Keel.exe")); err != nil || string(data) != "current" {
+		t.Fatalf("backup tree = %q err=%v", data, err)
+	}
+}
+
+// TestInstallFailureMentionsRetry pins the user-facing text: the lock report
+// says the old tree is still usable and the same command resumes.
+func TestInstallFailureMentionsRetry(t *testing.T) {
+	locked := &runtimeLockedError{
+		Path:   `C:\Users\gaube\.keel\runtime\0.11.0\client`,
+		Target: `C:\Users\gaube\.keel\runtime\0.11.0\client.previous`,
+		Err:    errors.New("The process cannot access the file because it is being used by another process."),
+		Holders: []runtimeDirHolder{{
+			PID:  86976,
+			Path: `C:\Users\gaube\.keel\runtime\0.11.0\client\Keel.exe`,
+		}},
+	}
+	msg := installFailure(locked).Error()
+	for _, want := range []string{"pid 86976", "still in place", "`keel start` again", "rollback"} {
+		if !strings.Contains(msg, want) {
+			t.Fatalf("install failure missing %q:\n%s", want, msg)
+		}
+	}
+	if msg := installFailure(errors.New("plain failure")).Error(); msg != "plain failure" {
+		t.Fatalf("non-lock failure was rewritten: %q", msg)
+	}
+}

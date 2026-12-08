@@ -141,13 +141,15 @@ func (s *Server) drainAdmits(r *http.Request) bool {
 }
 
 // runtimeControlPath reports the runtime admin routes, which stay reachable
-// while draining (they are admin-authenticated). The desktop exit route is
-// included: it is token-authoritative and idempotent, so a quit request that
-// races the teardown is a duplicate it must still be able to answer (see
-// desktop.go).
+// while draining. The desktop exit route is included: it is
+// token-authoritative and idempotent, so a quit request that races the
+// teardown is a duplicate it must still be able to answer (see desktop.go).
+// The graceful stop route is included for the same reason: the in-place
+// upgrade's wait observes a drain in progress, and a second stop request is
+// the same idempotent transition.
 func runtimeControlPath(path string) bool {
 	switch path {
-	case "/v1/runtime/status", "/v1/runtime/drain", "/v1/runtime/shutdown":
+	case "/v1/runtime/status", "/v1/runtime/drain", "/v1/runtime/shutdown", "/v1/runtime/stop":
 		return true
 	}
 	return false
@@ -179,11 +181,31 @@ func edgeWritePath(method, path string) bool {
 func (s *Server) registerRuntimeRoutes() {
 	s.mux.HandleFunc("GET /v1/runtime/status", s.runtimeStatus)
 	s.mux.HandleFunc("POST /v1/runtime/drain", s.runtimeDrain)
+	s.mux.HandleFunc("POST /v1/runtime/stop", s.runtimeStop)
+}
+
+// runtimeAdminAllowed re-checks the operator credential per request. A
+// LocallyOwned (single-user desktop) instance additionally accepts a loopback
+// request without KEEL_ADMIN_KEY: the desktop has no operator key to configure,
+// and the same user already owns everything behind the port. Both checks are
+// constant time; the local path never widens a multi-tenant deployment.
+//
+// This is the *stop* route's authority only. The desktop exit route
+// (/v1/runtime/shutdown) is token-authoritative and lives in desktop.go; both
+// routes end the same teardown (see runtimeStop).
+func (s *Server) runtimeAdminAllowed(w http.ResponseWriter, r *http.Request) bool {
+	if s.adminKeyMatchesNow(r) {
+		return true
+	}
+	if s.cfg.LocallyOwned && s.cfg.InstanceHome != "" && loopbackPeer(r) {
+		return true
+	}
+	return s.requireAdmin(w, r)
 }
 
 // runtimeStatus answers the runtime's identity, loadout pin and drain state.
 func (s *Server) runtimeStatus(w http.ResponseWriter, r *http.Request) {
-	if !s.requireAdmin(w, r) {
+	if !s.runtimeAdminAllowed(w, r) {
 		return
 	}
 	ctl := s.runtimeControl()
@@ -197,7 +219,7 @@ func (s *Server) runtimeStatus(w http.ResponseWriter, r *http.Request) {
 // runtimeDrain starts a drain in an explicit mode. The body is
 // {"mode":"handoff"|"shutdown","deadlineMs":30000}.
 func (s *Server) runtimeDrain(w http.ResponseWriter, r *http.Request) {
-	if !s.requireAdmin(w, r) {
+	if !s.runtimeAdminAllowed(w, r) {
 		return
 	}
 	ctl := s.runtimeControl()
@@ -241,8 +263,60 @@ func (s *Server) runtimeDrain(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, s.runtimeStatusBody(ctl))
 }
 
-// runtimeStatusBody renders the control's snapshot. The drain source of truth
-// for the gate is the drainer; the coordinator answers the identity fields.
+// runtimeStop asks the runtime to shut down. It is the desktop upgrade/collapse
+// path (`keel stop`, and the newly downloaded binary before it replaces the
+// runtime directory): a shutdown drain begins first so the SSE streams flush and
+// new writes answer 503, then the host's Stop callback ends the process. The
+// response is written before the stop begins, so the caller always sees the
+// acknowledgement instead of a dropped connection.
+func (s *Server) runtimeStop(w http.ResponseWriter, r *http.Request) {
+	if !s.runtimeAdminAllowed(w, r) {
+		return
+	}
+	ctl := s.runtimeControl()
+	if ctl == nil {
+		writeErr(w, http.StatusServiceUnavailable, errors.New("runtime control is not configured"))
+		return
+	}
+	if s.cfg.Stop == nil {
+		writeErr(w, http.StatusNotImplemented, errors.New("this deployment does not support a remote stop"))
+		return
+	}
+	var body struct {
+		Reason     string `json:"reason"`
+		DeadlineMS int64  `json:"deadlineMs"`
+	}
+	// An empty body is valid (the caller may just POST); only a malformed one
+	// is rejected.
+	if r.ContentLength != 0 {
+		if err := decodeBody(w, r, s.cfg.MaxBody, &body); err != nil {
+			writeErr(w, http.StatusBadRequest, err)
+			return
+		}
+	}
+	deadline := time.Duration(body.DeadlineMS) * time.Millisecond
+	if deadline <= 0 {
+		deadline = 30 * time.Second
+	}
+	if _, err := ctl.BeginDrain(r.Context(), handoff.ModeShutdown, deadline); err != nil && !errors.Is(err, handoff.ErrAlreadyDraining) {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if md := s.modeDrainer(); md != nil {
+		md.BeginMode(handoff.ModeShutdown, deadline)
+	}
+	s.cfg.Logger.Info("runtime stop requested", "runtime_id", ctl.RuntimeID(),
+		"reason", strings.TrimSpace(body.Reason), "in_flight_runs", ctl.InFlight())
+	writeJSON(w, http.StatusOK, map[string]any{
+		"stopping":  true,
+		"runtimeId": ctl.RuntimeID(),
+	})
+	// The host path is detached from the request context: the caller may have
+	// already received the acknowledgment and closed the connection.
+	if err := s.cfg.Stop(context.Background(), body.Reason); err != nil {
+		s.cfg.Logger.Warn("runtime stop", "err", err)
+	}
+}
 func (s *Server) runtimeStatusBody(ctl RuntimeControl) map[string]any {
 	body := map[string]any{
 		"runtimeId":       ctl.RuntimeID(),
