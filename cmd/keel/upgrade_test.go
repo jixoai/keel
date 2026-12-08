@@ -514,7 +514,12 @@ func TestReleaseDirHoldersEndsOnlyOwnRuntimeHolders(t *testing.T) {
 // guard relies on: a ../ traversal and a sibling with the same prefix are not
 // inside the root.
 func TestRuntimeRootContainsRejectsTraversalAndSiblings(t *testing.T) {
-	root := filepath.Join(string(filepath.Separator), "home", "u", ".keel", "runtime", "0.11.0")
+	// The base must be an ABSOLUTE path for the same platform the test runs on:
+	// `filepath.Separator` alone is a root-relative path on Windows (no volume),
+	// so IsAbs rejects it and every "inside" case would read as false. t.TempDir
+	// is the portable absolute base.
+	home := t.TempDir()
+	root := filepath.Join(home, ".keel", "runtime", "0.11.0")
 	cases := []struct {
 		path string
 		want bool
@@ -523,7 +528,7 @@ func TestRuntimeRootContainsRejectsTraversalAndSiblings(t *testing.T) {
 		{root, true},
 		{filepath.Join(root, "..", "other", "Keel.exe"), false},
 		{root + "0", false},
-		{"/elsewhere/Keel.exe", false},
+		{filepath.Join(home, "elsewhere", "Keel.exe"), false},
 		{"relative/Keel.exe", false},
 		{"", false},
 	}
@@ -531,5 +536,31 @@ func TestRuntimeRootContainsRejectsTraversalAndSiblings(t *testing.T) {
 		if got := runtimeRootContains(root, tc.path); got != tc.want {
 			t.Errorf("runtimeRootContains(%q) = %t, want %t", tc.path, got, tc.want)
 		}
+	}
+}
+
+// TestRuntimeRootContainsResolvesARelativeRoot pins the reason both sides are
+// made absolute: a relative KEEL_HOME is still the same install as the fully
+// qualified image path a platform scan reports, so the holder is still ours.
+// Without the resolution the guard would silently stop ending any holder,
+// leaving the runtime locked after an upgrade.
+func TestRuntimeRootContainsResolvesARelativeRoot(t *testing.T) {
+	home := t.TempDir()
+	old, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(home); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chdir(old) })
+
+	relativeRoot := filepath.Join(".keel", "runtime", "0.11.0")
+	absoluteImage, err := filepath.Abs(filepath.Join(relativeRoot, "client", "Keel.exe"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !runtimeRootContains(relativeRoot, absoluteImage) {
+		t.Fatalf("a relative KEEL_HOME no longer claims its own image %q", absoluteImage)
 	}
 }

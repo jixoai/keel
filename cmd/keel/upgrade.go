@@ -516,18 +516,27 @@ func releaseRuntimeDirHolders() {
 // platform's path comparison (Windows compares case-insensitively) and never
 // matches on a bare string prefix, so a sibling directory with the same name
 // prefix is not treated as a holder.
+//
+// Both sides are made absolute first: KEEL_HOME may arrive relative, while the
+// image paths a platform scan reports are always fully qualified. A non-empty
+// root that cannot be resolved is a refusal, not a fallback: the guard decides
+// whether a process may be ended, so an unknown root must not match anything.
 func runtimeRootContains(root, path string) bool {
 	root, path = strings.TrimSpace(root), strings.TrimSpace(path)
 	if root == "" || path == "" {
 		return false
 	}
-	root = filepath.Clean(root)
-	path = filepath.Clean(path)
+	absRoot, err := filepath.Abs(root)
+	if err != nil {
+		return false
+	}
+	absPath, err := filepath.Abs(path)
+	if err != nil {
+		return false
+	}
+	root, path = filepath.Clean(absRoot), filepath.Clean(absPath)
 	if runtime.GOOS == "windows" {
 		root, path = strings.ToLower(root), strings.ToLower(path)
-	}
-	if !filepath.IsAbs(path) {
-		return false
 	}
 	rel, err := filepath.Rel(root, path)
 	if err != nil {
