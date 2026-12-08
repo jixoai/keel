@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"log/slog"
 	"os/exec"
 	"strings"
@@ -47,10 +46,11 @@ func (f *fakeTree) counts() (assigns, terminates, closes int) {
 }
 
 // newTestExit builds a supervisor with millisecond budgets. Nothing is
-// launched: the native child is simulated by a closed exit channel.
-func newTestExit(t *testing.T, tree desktopTree, native *desktopNative) (*desktopExit, *bytes.Buffer, *atomic.Int32) {
+// launched: the native child is simulated by a closed exit channel. The sink
+// is synchronized because the native watcher may still log after Wait returns.
+func newTestExit(t *testing.T, tree desktopTree, native *desktopNative) (*desktopExit, *syncBuffer, *atomic.Int32) {
 	t.Helper()
-	var buf bytes.Buffer
+	var buf syncBuffer
 	var stopped atomic.Int32
 	exit := newDesktopExit(desktopExitOptions{
 		Token:       "test-token",
