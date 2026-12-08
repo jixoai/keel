@@ -19,13 +19,48 @@ test("turnErrorCopy: 无 retry-after 的限流不编造秒数", () => {
   expect(copy.detail).toBe("upstream 429: rate limit exceeded");
 });
 
-test("turnErrorCopy: 鉴权/服务端/超时各有可行动的摘要", () => {
+test("turnErrorCopy: 鉴权/服务端各有可行动的摘要", () => {
   expect(turnErrorCopy("upstream 401: invalid api key").summary).toBe(
     "模型服务拒绝了这次请求（401），请检查密钥或权限。",
   );
   expect(turnErrorCopy("upstream 503: overloaded").summary).toBe("模型服务暂时不可用（503），稍后重试。");
   expect(turnErrorCopy("upstream 504: gateway timeout").summary).toBe("模型服务暂时不可用（504），稍后重试。");
-  expect(turnErrorCopy("request timed out after 60s").summary).toBe("模型服务响应超时，稍后重试。");
+});
+
+test("turnErrorCopy: 只有模型/上游上下文的超时才说模型超时", () => {
+  for (const raw of [
+    "upstream request timed out after 60s",
+    "provider timeout: no headers",
+    "model request deadline exceeded",
+  ]) {
+    const copy = turnErrorCopy(raw);
+    expect(copy.summary).toBe("模型服务响应超时，稍后重试。");
+    expect(copy.detail).toBe(raw);
+  }
+});
+
+test("turnErrorCopy: 非模型超时走通用摘要，不误报也不建议重试模型", () => {
+  for (const raw of [
+    "OAuth callback timed out",
+    "timeout waiting for board message",
+    "handoff: drain deadline exceeded",
+    'hooks: command hook "deploy" timeout',
+    "stdio write deadline",
+    "request timed out after 60s",
+  ]) {
+    const copy = turnErrorCopy(raw);
+    expect(copy.summary).toBe("这次操作超时，未完成。");
+    expect(copy.summary).not.toContain("模型");
+    expect(copy.summary).not.toContain("重试");
+    expect(copy.detail).toBe(raw);
+  }
+});
+
+test("turnErrorCopy: store 的「重试失败：」前缀不挡住人话化", () => {
+  const raw = "重试失败：upstream 429: rate limit exceeded (retry-after 30s)";
+  const copy = turnErrorCopy(raw);
+  expect(copy.summary).toBe("模型服务限流，约 30 秒后可重试。");
+  expect(copy.detail).toBe(raw);
 });
 
 test("turnErrorCopy: 未知错误原文就是摘要，不重复到详情", () => {

@@ -15,12 +15,12 @@ import { bundleVersion } from "../data/build-info";
 const VERSION = bundleVersion();
 const NSH = "0.8.1";
 
-const openAbout = async (width: number) => {
+const openAbout = async (width: number, injectNsh = true) => {
   const app = await open("../../App.tsx", {
     width,
     // The TUI host has no index.html, so the packaged page's injected
     // toolchain version rides the development launch (the fixture transport).
-    host: { params: { fixture: true, build: { nsh: NSH } } },
+    host: { params: { fixture: true, ...(injectNsh ? { build: { nsh: NSH } } : {}) } },
   });
   await app.press("id:system-bar-settings");
   await app.waitFor("id:settings-page");
@@ -40,6 +40,17 @@ test("TUI: 关于——版本是打包时的 appInfo 版本，构建徽标是实
   expect(texts).toContain(`NSH ${NSH}`);
   expect(texts.join("\n")).not.toContain("0.1.0");
   expect(texts.join("\n")).not.toContain("nightly");
+});
+
+test("TUI: 关于——未注入构建标签时明说，版本仍来自 appInfo", async () => {
+  const app = await openAbout(1280, false);
+  const texts = app.texts();
+  const versionLabel = texts.indexOf("版本");
+  expect(versionLabel).toBeGreaterThanOrEqual(0);
+  expect(texts.slice(versionLabel, versionLabel + 3)).toContain(VERSION);
+  expect(texts).toContain("构建信息未注入");
+  expect(texts.join("\n")).not.toContain("nightly");
+  expect(texts.join("\n")).not.toContain("0.1.0");
 });
 
 test("TUI: 关于——构建徽标按内容宽绘制（1280/390 都 < 200px）", async () => {

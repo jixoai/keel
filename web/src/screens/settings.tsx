@@ -64,7 +64,13 @@ import type {
   TriggerStatusView,
 } from "../data/contract";
 import { KeelApiError, KeelHttp, errorMessageOf, type FetchLike } from "../data/http";
-import { injectedNshVersion, injectedVersion, bundleVersion } from "../data/build-info";
+import {
+  buildLabel,
+  bundleVersion,
+  injectedNshVersion,
+  injectedVersion,
+  versionLabel,
+} from "../data/build-info";
 import { apiBase } from "../data/native-origin";
 import {
   INPUT_MODALITIES,
@@ -6717,7 +6723,7 @@ function UpdateCard() {
                   >
                     {updateVersionLine(
                       status(),
-                      hostInfo()?.version || bundleVersion() || injectedVersion(),
+                      versionLabel(hostInfo()?.version, bundleVersion(), injectedVersion()),
                     )}
                   </Text>
                 </View>
@@ -6850,8 +6856,7 @@ function UpdateCard() {
  * (`scripts/inject-web-version.mjs`), never a hand-written "nightly". A build
  * without the injected fact says so instead of guessing. */
 function aboutBuildLabel(): string {
-  const nshVersion = hostInfo()?.nshVersion || injectedNshVersion();
-  return nshVersion ? `NSH ${nshVersion}` : "构建信息未注入";
+  return buildLabel(hostInfo()?.nshVersion || injectedNshVersion());
 }
 
 function AboutSection() {
@@ -6888,7 +6893,7 @@ function AboutSection() {
           <View style={{ gap: space.lg }}>
             <AboutRow
               name="版本"
-              value={hostInfo()?.version || bundleVersion() || injectedVersion() || "—"}
+              value={versionLabel(hostInfo()?.version, bundleVersion(), injectedVersion())}
             />
             <AboutRow
               name="在线"

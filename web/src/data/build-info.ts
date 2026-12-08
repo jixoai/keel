@@ -54,3 +54,17 @@ export const injectedVersion = (): string => asText(globals.__KEEL_VERSION__) ||
  * parameters) carries none. */
 export const injectedNshVersion = (): string =>
   asText(globals.__KEEL_NSH_VERSION__) || fixtureBuild().nsh;
+
+/** The About version row: the host's answer, then the bundle's own version,
+ * then the injected page fact, then "—". A build without any of them must not
+ * invent a version. */
+export function versionLabel(hostVersion: unknown, bundle: string, injected: string): string {
+  return asText(hostVersion) || bundle || injected || "—";
+}
+
+/** The About build badge: the real `NSH <toolchain>` or an honest "not
+ * injected" for a build whose packaging step did not write the fact. */
+export function buildLabel(nshVersion: unknown): string {
+  const version = asText(nshVersion);
+  return version ? `NSH ${version}` : "构建信息未注入";
+}
