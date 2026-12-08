@@ -15,9 +15,10 @@
 // deployment without a desktop (serve/daemon) does not configure DesktopExit
 // and the route answers 503; bad or missing tokens get 401 and no teardown.
 //
-// The route stays reachable while draining and during local-only auth: the
-// shutdown state machine is idempotent, so a quit request that races the
-// teardown is a harmless duplicate, not a second teardown.
+// The route stays reachable while draining and is exempt from the session
+// edge in every auth mode: the shutdown state machine is idempotent, so a quit
+// request that races the teardown is a harmless duplicate, and the native
+// client is a child process rather than a signed-in account.
 package httpapi
 
 import (
