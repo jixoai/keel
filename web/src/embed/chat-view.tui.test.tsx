@@ -135,9 +135,18 @@ test("TUI: readOnly 隐藏 composer，但失败原因仍可读", async () => {
   expect(app.shows("id:composer-dock")).toBe(false);
   // The banners get their own dock instead of disappearing with the input.
   expect(app.shows("id:conversation-banners")).toBe(true);
-  const screen = screenOf(app);
-  expect(screen).toContain("upstream 429");
+  // The harness's own event log carries the raw event (`error:turn:…`); the
+  // product surface must not.
+  const productTexts = () =>
+    app.texts().filter((text) => !/^(?:route|session|error):/.test(text));
+  const screen = productTexts().join("\n");
+  expect(screen).toContain("模型服务限流，约 30 秒后可重试。");
+  expect(screen).not.toContain("upstream 429");
   expect(screen).toContain("生成发布说明");
+  // The provider's own words stay one press away, in the single 详情 fold.
+  await app.press("label:回合失败 >> id:turn-error-detail");
+  await app.waitFor("id:turn-error-detail-text");
+  expect(productTexts().filter((text) => text.includes("upstream 429")).length).toBe(1);
 });
 
 test("TUI: slots.collaboration——窄视图也渲染，且不受 visibility.team/subagents 门控", async () => {

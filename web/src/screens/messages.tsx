@@ -31,6 +31,7 @@ import { contentTextOf } from "../data/mcp-apps";
 import { displayNameOf, formatDuration, formatTime, formatTokens, preview } from "../data/wire";
 import { store } from "../data/store";
 import { Icon, type IconName } from "../ui/icons";
+import { turnErrorCopy } from "../ui/turn-error";
 import { fitCells, wrapCells } from "../ui/text";
 import {
   Avatar,
@@ -83,6 +84,10 @@ const expandedThinking = signal<Record<string, boolean>>({});
 const expandedToolsDetails = signal<Record<string, boolean>>({});
 const expandedFamilies = signal<Record<string, boolean>>({});
 const expandedSegments = signal<Record<string, boolean>>({});
+/** Which failure's 详情 fold is open (keyed by turn, `session` for a send that
+ * never reached the ledger). Closed by default: the summary is the product
+ * sentence, the provider's raw words are one press away. */
+const expandedTurnErrors = signal<Record<string, boolean>>({});
 /** The terminal approval cursor, keyed by decision id. */
 const approvalCursor = signal<Record<string, number>>({});
 /** Which copy control just copied (its short "已复制" confirmation). */
@@ -722,15 +727,20 @@ function InlineError(props: { text: string }) {
   );
 }
 
-/** The turn-level failure banner (C6). It sits above the composer, carries the
- * authority's reason, can be closed, and can be retried when the turn has a
- * committed input to re-ask. The store keys dismissals by turn, so closing it
- * only silences this failure — reopening the session shows it again. */
+/** The turn-level failure banner (C6). It sits above the composer, carries a
+ * human summary of the authority's reason, can be closed, and can be retried
+ * when the turn has a committed input to re-ask. The provider's raw error lives
+ * in the 详情 fold, never in the summary line. The store keys dismissals by
+ * turn, so closing it only silences this failure — reopening the session shows
+ * it again. */
 export function TurnErrorBanner(props: { compact?: boolean }) {
   const error = () => {
     const row = store.turnError();
     return row && row.sessionId === store.activeId() ? row : null;
   };
+  const copy = () => turnErrorCopy(error()?.text ?? "");
+  const detailKey = () => `turn-error-${error()?.turnId ?? "session"}`;
+  const detailOpen = () => isOpen(expandedTurnErrors(), detailKey(), false);
   return (
     <If when={!!error()}>
       {/* The dock already pads its children by the column's `px-4`
@@ -771,8 +781,35 @@ export function TurnErrorBanner(props: { compact?: boolean }) {
                 numberOfLines: 3,
               }}
             >
-              {error()?.text ?? ""}
+              {copy().summary}
             </Text>
+            <If when={!!copy().detail}>
+              <Collapsible
+                open={detailOpen()}
+                content={
+                  <Text
+                    testID="turn-error-detail-text"
+                    style={{
+                      userSelect: "text",
+                      fontFamily: font.mono,
+                      fontSize: typeScale.xs,
+                      lineHeight: Math.round(typeScale.xs * lineHeight.snug),
+                      color: color.mutedForeground,
+                    }}
+                  >
+                    {copy().detail}
+                  </Text>
+                }
+              >
+                <CollapsibleTrigger
+                  testID="turn-error-detail"
+                  label={detailOpen() ? "收起详情" : "详情"}
+                  expanded={detailOpen()}
+                  accessibilityLabel={detailOpen() ? "收起原始错误详情" : "查看原始错误详情"}
+                  onPress={() => toggle(expandedTurnErrors, detailKey(), false)}
+                />
+              </Collapsible>
+            </If>
           </View>
           <If when={!!error()?.turnId && !!error()?.retryable}>
             <RetryPress turnId={error()?.turnId ?? ""} compact={props.compact} />
@@ -1339,9 +1376,19 @@ export function TurnRow(props: {
               <AssistantText text={props.partialText() ?? ""} streaming />
             </If>
             {/* A failed turn keeps its reason in history: the banner above the
-                composer is the actionable one, this is the ledger's own. */}
+                composer is the actionable one, this is the ledger's own. While
+                that banner shows this turn, the bubble carries one guidance
+                sentence instead of repeating the reason; an older failure (no
+                banner) shows the human summary, never the raw provider text. */}
             <If when={props.turn().status === "failed" && !!props.turn().error}>
-              <InlineError text={props.turn().error ?? ""} />
+              <InlineError
+                text={
+                  store.turnError()?.sessionId === props.sessionId() &&
+                  store.turnError()?.turnId === props.turn().turnId
+                    ? "这次运行没有完成；原因与重试见失败横幅。"
+                    : turnErrorCopy(props.turn().error ?? "").summary
+                }
+              />
             </If>
             <If when={waitingForWords()}>
               {/* Loading is motion only (C7): no "thinking…" words. */}

@@ -17,8 +17,13 @@ scripts/package-web.sh                      # 静态站点 → web/dist/web/keel
 
 `scripts/package-web.sh [out-dir]` 包一层 `nsh package --target web`：nsh 只产出静态站点，
 而 `keel serve` 需要 `theme.json` 与 `index.html` 同目录（`loadHostTheme` 把它交给插件 UI，
-插件才能继承宿主令牌），所以脚本把 `web/theme.json` 一并放进去。发布流水线
-（`.github/workflows/release.yml`）走同一个脚本。
+插件才能继承宿主令牌），所以脚本把 `web/theme.json` 一并放进去。脚本还在打包后用
+`scripts/inject-web-version.mjs` 写 `keel-build-info.js`（并在 `index.html` 引用）：
+产品版本取 `cmd/keel/main.go`（与 `web/nsh.json` 不一致即构建失败），构建标签取实际
+`nsh --version`，关于页因此不再回退 0.1.0 /「NSH nightly」。外部脚本而不是 inline
+script，第三方部署的 CSP 只要允许同源脚本（`script-src 'self'`）即可。发布流水线
+（`.github/workflows/release.yml`）走同一个脚本；`node scripts/inject-web-version.test.mjs`
+在 CI 里覆盖注入契约。
 
 `keel serve` 同源托管该产物（`web/dist` 下的嵌套根会被自动识别）；未构建时 `/` 返回 JSON 404
 并给出构建指引。TUI 由 `keel tui` 启动（`KEEL_TUI_BIN` 或 `nsh run --target tui` 开发宿主；

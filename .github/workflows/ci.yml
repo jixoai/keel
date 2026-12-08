@@ -45,6 +45,12 @@ jobs:
         run: |
           node scripts/ui-alignment.mjs --self-test
           node scripts/ui-alignment.mjs --web web
+      # The packaging step's version injection is Node-only: a fixture tree
+      # covers version drift, idempotency, the external fact file and the
+      # index gz/br rewrite without an NSH install. The real web build stays
+      # in release.yml; this makes sure the injector is not first run at tag.
+      - name: inject-web-version test
+        run: node scripts/inject-web-version.test.mjs
       - name: gofmt
         run: |
           unformatted=$(gofmt -l .)

@@ -64,6 +64,13 @@ import type {
   TriggerStatusView,
 } from "../data/contract";
 import { KeelApiError, KeelHttp, errorMessageOf, type FetchLike } from "../data/http";
+import {
+  buildLabel,
+  bundleVersion,
+  injectedNshVersion,
+  injectedVersion,
+  versionLabel,
+} from "../data/build-info";
 import { apiBase } from "../data/native-origin";
 import {
   INPUT_MODALITIES,
@@ -752,7 +759,9 @@ function ErrorBlock(props: { text: string; onRetry?: () => void }) {
   );
 }
 
-/** One field of the「关于」readout: a name over its value. */
+/** One field of the「关于」readout: a name over its value. A `children` block
+ * that draws a pill must set `alignSelf: "flex-start"` itself: the row is a
+ * block, so an unaligned child stretches to the whole column. */
 function AboutRow(props: { name: string; value?: string; children?: JSX.Element }) {
   return (
     <View style={{ gap: space.xxs }}>
@@ -6476,6 +6485,8 @@ function ShortcutsSection() {
 
 interface HostInfo {
   version?: string;
+  /** The nsh toolchain that produced this bundle (`nsh --version`). */
+  nshVersion?: string;
   online?: boolean;
   userAgent?: string;
   origin?: string;
@@ -6710,7 +6721,10 @@ function UpdateCard() {
                     testID="settings-update-version"
                     style={{ fontSize: typeScale.sm, color: color.foreground, userSelect: "text" }}
                   >
-                    {updateVersionLine(status(), hostInfo()?.version ?? "")}
+                    {updateVersionLine(
+                      status(),
+                      versionLabel(hostInfo()?.version, bundleVersion(), injectedVersion()),
+                    )}
                   </Text>
                 </View>
                 <If when={updateNative()}>
@@ -6838,6 +6852,13 @@ function UpdateCard() {
   );
 }
 
+/** The build badge: the real nsh toolchain version injected into the page
+ * (`scripts/inject-web-version.mjs`), never a hand-written "nightly". A build
+ * without the injected fact says so instead of guessing. */
+function aboutBuildLabel(): string {
+  return buildLabel(hostInfo()?.nshVersion || injectedNshVersion());
+}
+
 function AboutSection() {
   effect(() => {
     void (async () => {
@@ -6850,6 +6871,10 @@ function AboutSection() {
         hostInfo.set(info ?? {});
       } catch (error) {
         hostInfoError.set(error instanceof Error ? error.message : String(error));
+        // The version and build label come from the packaged page (or the
+        // injected globals), not from the host call: a host that cannot answer
+        // `keel.info` (the TUI host) still shows them.
+        hostInfo.set({});
       }
     })();
   });
@@ -6862,17 +6887,26 @@ function AboutSection() {
           <Skeleton lines={3} accessibilityLabel="正在读取运行信息" />
         </If>
         <If when={!!hostInfoError()}>
-          <ErrorBlock text={hostInfoError() ?? ""} />
+          <ErrorBlock text={`运行信息读取失败：${hostInfoError() ?? ""}`} />
         </If>
         <If when={hostInfo() !== null}>
           <View style={{ gap: space.lg }}>
-            <AboutRow name="版本" value={hostInfo()?.version ?? "—"} />
+            <AboutRow
+              name="版本"
+              value={versionLabel(hostInfo()?.version, bundleVersion(), injectedVersion())}
+            />
             <AboutRow
               name="在线"
               value={hostInfo()?.online === undefined ? "—" : hostInfo()?.online ? "在线" : "离线"}
             />
             <AboutRow name="构建">
-              <Badge variant="secondary" label="NSH nightly" />
+              {/* alignSelf: the badge is a pill, not a row of the column. */}
+              <Badge
+                testID="settings-about-build"
+                variant="secondary"
+                style={{ alignSelf: "flex-start" }}
+                label={aboutBuildLabel()}
+              />
             </AboutRow>
             <AboutRow name="运行环境">
               <Text
