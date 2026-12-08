@@ -48,7 +48,7 @@ export interface ResolvedProbeReference {
  * the id `group/free` under the label `free`; a reader who types the label must
  * still save the id. The order is exact id, case-insensitive id, exact display
  * name, then case-insensitive display name. A label several entries share is
- * ambiguous (`null` ambiguous=false, matched=null): the caller must ask for the
+ * ambiguous (`matched: null, ambiguous: true`): the caller must ask for the
  * id instead of guessing. A reference that matches nothing answers null with
  * ambiguous=false. */
 export function resolveProbeReference(

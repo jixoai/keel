@@ -1123,3 +1123,42 @@ test("TUI: 添加 Provider——探测用模型填上游显示名时归一成 wi
   const openai = providers.find((row) => row.id === "openai") as Record<string, unknown>;
   expect(openai.modelIds as string[]).toEqual(["deepseek-v4.1-pro"]);
 });
+
+test("TUI: 添加 Provider——探测用模型填大小写不同的 wire id 仍归一并选中", async () => {
+  // The old code only pushed a resolved id when matchedBy was display_name, so
+  // a case-insensitive id match (GROUP/FREE for group/free) resolved to the
+  // exact wire id but was never selected. The resolved id must be pushed
+  // whenever it is in the live set.
+  const app = await openModels();
+  await openAddSheet(app);
+  await app.press("id:provider-add-preset-openai");
+  await app.waitFor("id:provider-add-endpoint");
+  await app.press("id:provider-add-next");
+  await app.waitFor("id:provider-add-id");
+  await app.press("label:凭据引用");
+  await app.waitFor("id:provider-add-credential-reference");
+  await app.type("id:provider-add-credential-reference", "A6API_KEY");
+  await app.press("label:A6API_KEY");
+  await app.press("id:provider-add-continue");
+  await app.waitFor("id:provider-add-seed-model");
+
+  await app.clear("id:provider-add-seed-model");
+  await app.type("id:provider-add-seed-model", "DEEPSEEK-V4.1-PRO");
+  await app.press("id:provider-add-probe");
+  await app.waitFor("id:provider-add-model-deepseek-v4.1-pro");
+  const text = () => app.texts().join("\n");
+  expect(text()).toContain("已选 1 /");
+  // The exact wire id is selected; the toast path is shared with the display
+  // name test above (a TUI run does not render the flash line in its text).
+
+  await app.press("id:provider-add-finish");
+  await app.waitFor("id:provider-add-success-title");
+  await app.press("label:完成添加");
+  await app.waitFor("id:provider-add-dialog", { state: "gone" });
+  await app.scroll("id:settings-models-scroll", 4000);
+  await app.press("id:settings-advanced");
+  const document = JSON.parse(app.value("id:settings-raw-document") ?? "") as Record<string, unknown>;
+  const providers = (document.providers as Array<Record<string, unknown>>) ?? [];
+  const openai = providers.find((row) => row.id === "openai") as Record<string, unknown>;
+  expect(openai.modelIds as string[]).toEqual(["deepseek-v4.1-pro"]);
+});

@@ -3049,9 +3049,12 @@ const runProviderAddProbe = async () => {
     const liveSet = new Set(live);
     const picked = providerAddModelIds().filter((modelId) => liveSet.has(modelId));
     // The typed reference may be the upstream's display name rather than the
-    // wire id (`free` labels the entry served as `group/free`, issue #82). Resolve
-    // it against the answered lineup and carry the ID into the selection: the
-    // saved document, the selection fact and the request body all use the id.
+    // wire id (`free` labels the entry served as `group/free`, issue #82), or a
+    // different case of the wire id. Resolve it against the answered lineup and
+    // carry the ID into the selection: the saved document, the selection fact
+    // and the request body all use the id. A resolved id that differs from the
+    // typed reference is pushed even when matchedBy is "id" (a case-insensitive
+    // id is still normalized to the exact wire id).
     const reference = resolveProbeReference(probe, seed);
     if (reference.ambiguous) {
       providerAddProbeFailed.set(true);
@@ -3061,16 +3064,17 @@ const runProviderAddProbe = async () => {
       providerAddStep.set("models");
       return;
     }
-    const aliased = reference.matched?.matchedBy === "display_name" ? reference.matched.modelId : "";
-    if (aliased && liveSet.has(aliased) && !picked.includes(aliased)) picked.push(aliased);
+    const resolved = reference.matched?.modelId ?? "";
+    if (resolved && liveSet.has(resolved) && !picked.includes(resolved)) picked.push(resolved);
     const recommended = providerAddPresetModelIds().filter((modelId) => liveSet.has(modelId));
     providerAddModelIds.set(picked.length > 0 ? picked : recommended);
     providerAddProbeFailed.set(false);
     providerAddError.set(null);
-    if (aliased) {
+    if (resolved && resolved !== seed) {
+      const label = reference.matched?.matchedBy === "display_name" ? "上游显示名" : "上游模型引用";
       store.flash({
         tone: "success",
-        text: `上游显示名「${seed}」对应模型 ID ${aliased}，已按 ID 选中。`,
+        text: `${label}「${seed}」对应模型 ID ${resolved}，已按 ID 选中。`,
       });
     }
     // A new probe answers a new lineup: capability drafts belong to the models

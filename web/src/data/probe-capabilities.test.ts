@@ -216,19 +216,26 @@ test("显示名 → 模型 ID：按 id 命中优先，标签只在唯一时才�
 });
 
 test("模型标签与搜索：显示名可读、id 仍是身份，搜索同时匹配两者", () => {
-  const free = row({ modelId: "group/free", displayName: "free", source: "upstream" });
-  expect(probeModelLabel(free, "group/free")).toBe("free");
+  // The label is deliberately not a substring of the id: searching it proves
+  // the label is read, not that the id happens to contain the query.
+  const pro = row({
+    modelId: "deepseek-v4.1-pro",
+    displayName: "DeepSeek V4.1 Pro Preview",
+    source: "upstream",
+  });
+  expect(probeModelLabel(pro, "deepseek-v4.1-pro")).toBe("DeepSeek V4.1 Pro Preview");
   // No published label: the id is the label, never an empty string.
   expect(probeModelLabel(row({ modelId: "plane", displayName: undefined }), "plane")).toBe("plane");
   expect(probeModelLabel(null, "manual-model")).toBe("manual-model");
   // A blank label counts as no label.
   expect(probeModelLabel(row({ modelId: "m", displayName: "   " }), "m")).toBe("m");
 
-  expect(probeModelMatchesQuery(free, "group/free", "")).toBe(true);
-  expect(probeModelMatchesQuery(free, "group/free", "free")).toBe(true);
-  expect(probeModelMatchesQuery(free, "group/free", "FREE")).toBe(true);
-  expect(probeModelMatchesQuery(free, "group/free", "group/")).toBe(true);
-  expect(probeModelMatchesQuery(free, "group/free", "paid")).toBe(false);
+  expect(probeModelMatchesQuery(pro, "deepseek-v4.1-pro", "")).toBe(true);
+  expect(probeModelMatchesQuery(pro, "deepseek-v4.1-pro", "deepseek-v4.1-pro")).toBe(true);
+  expect(probeModelMatchesQuery(pro, "deepseek-v4.1-pro", "DEEPSEEK")).toBe(true);
+  expect(probeModelMatchesQuery(pro, "deepseek-v4.1-pro", "Preview")).toBe(true);
+  expect(probeModelMatchesQuery(pro, "deepseek-v4.1-pro", "preview")).toBe(true);
+  expect(probeModelMatchesQuery(pro, "deepseek-v4.1-pro", "paid")).toBe(false);
   // A manual model nobody described still matches its own id.
   expect(probeModelMatchesQuery(null, "manual-model", "manual")).toBe(true);
 });

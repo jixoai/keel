@@ -69,6 +69,10 @@ type ProviderProbe struct {
 	// so existing callers keep working; a caller that needs parameters reads
 	// this field.
 	ModelDetails []ProbeModel `json:"modelDetails,omitempty"`
+	// HasMore reports that the upstream answered `has_more: true`: Models and
+	// ModelDetails are one discovered page, not the complete catalog. A caller
+	// MUST NOT treat an id absent from this page as "not served".
+	HasMore bool `json:"hasMore,omitempty"`
 	// Error names why OK is false, without a credential value.
 	Error string `json:"error,omitempty"`
 	// Issues are the field-path diagnostics the settings view uses.

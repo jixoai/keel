@@ -121,9 +121,10 @@ Display-name normalization is a **surface convenience**, not an identity rule:
 
 ## Non-goals
 
-- No change to the request-sending path, no new probe field (output modalities
-  are not reported).
-- No pagination (`has_more` is false on the real catalog; the endpoint needs no
-  cursor).
+- No change to the request-sending path, no new probe field for output
+  modalities (output modalities are not reported).
+- No pagination cursor: discovery still reads one page. The page's `has_more`
+  is carried out so an unseen id is reported as "not in the discovered page",
+  never as "not served".
 - No upstream-specific special-casing: the parser reads documented shapes, not
   vendor names.

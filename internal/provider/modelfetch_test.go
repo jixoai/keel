@@ -40,7 +40,7 @@ func TestFetchRemoteModelsReadsOpenAIExtensions(t *testing.T) {
 	    {"id": "odd-vendor-model", "context_window": "not-a-number", "capabilities": "no", "brand_new_field": {"x": 1}}
 	  ]
 	}`)
-	models, err := FetchRemoteModels(context.Background(), server.URL+"/v1", ProtocolOpenAI, "sk-test")
+	models, _, err := FetchRemoteModels(context.Background(), server.URL+"/v1", ProtocolOpenAI, "sk-test")
 	if err != nil {
 		t.Fatalf("FetchRemoteModels: %v", err)
 	}
@@ -120,7 +120,7 @@ func TestFetchRemoteModelsReadsAnthropicOfficialFields(t *testing.T) {
 	  ],
 	  "has_more": false, "first_id": "claude-sonnet-5", "last_id": "claude-text-only"
 	}`)
-	models, err := FetchRemoteModels(context.Background(), server.URL, ProtocolAnthropic, "anthropic-key")
+	models, _, err := FetchRemoteModels(context.Background(), server.URL, ProtocolAnthropic, "anthropic-key")
 	if err != nil {
 		t.Fatalf("FetchRemoteModels: %v", err)
 	}
@@ -180,7 +180,7 @@ func TestFetchRemoteModelsReadsToolUseAsAThirdPartyAlias(t *testing.T) {
 	    {"id": "gateway-boolean", "tool_use": true}
 	  ]
 	}`)
-	models, err := FetchRemoteModels(context.Background(), server.URL, ProtocolAnthropic, "k")
+	models, _, err := FetchRemoteModels(context.Background(), server.URL, ProtocolAnthropic, "k")
 	if err != nil {
 		t.Fatalf("FetchRemoteModels: %v", err)
 	}
@@ -209,7 +209,7 @@ func TestFetchRemoteModelsReadsOpenRouterCatalogShape(t *testing.T) {
 		t.Fatalf("read fixture: %v", err)
 	}
 	server := serveRawModels(t, body)
-	models, err := FetchRemoteModels(context.Background(), server.URL+"/api/v1", ProtocolOpenAI, "")
+	models, _, err := FetchRemoteModels(context.Background(), server.URL+"/api/v1", ProtocolOpenAI, "")
 	if err != nil {
 		t.Fatalf("FetchRemoteModels: %v", err)
 	}
@@ -270,7 +270,7 @@ func TestFetchRemoteModelsPrefersExplicitWindowOverContextLength(t *testing.T) {
 	    {"id": "top-provider-only", "top_provider": {"context_length": 65536}}
 	  ]
 	}`)
-	models, err := FetchRemoteModels(context.Background(), server.URL+"/v1", ProtocolOpenAI, "")
+	models, _, err := FetchRemoteModels(context.Background(), server.URL+"/v1", ProtocolOpenAI, "")
 	if err != nil {
 		t.Fatalf("FetchRemoteModels: %v", err)
 	}
@@ -296,7 +296,7 @@ func TestFetchRemoteModelsReadsOllamaDetails(t *testing.T) {
 	     "model_info": {"general.architecture": "llama", "llama.context_length": 131072}}
 	  ]
 	}`)
-	models, err := FetchRemoteModels(context.Background(), server.URL+"/v1", ProtocolOpenAI, "")
+	models, _, err := FetchRemoteModels(context.Background(), server.URL+"/v1", ProtocolOpenAI, "")
 	if err != nil {
 		t.Fatalf("FetchRemoteModels: %v", err)
 	}
@@ -321,7 +321,7 @@ func TestFetchRemoteModelsReadsOllamaModelsArray(t *testing.T) {
 	     "details": {"family": "qwen3"}, "model_info": {"qwen3.context_length": 32768}}
 	  ]
 	}`)
-	models, err := FetchRemoteModels(context.Background(), server.URL+"/v1", ProtocolOpenAI, "")
+	models, _, err := FetchRemoteModels(context.Background(), server.URL+"/v1", ProtocolOpenAI, "")
 	if err != nil {
 		t.Fatalf("FetchRemoteModels: %v", err)
 	}
@@ -343,7 +343,7 @@ func TestFetchRemoteModelsIgnoresUnknownEntries(t *testing.T) {
 	  ],
 	  "vendor_extension": {"format_version": 2}
 	}`)
-	models, err := FetchRemoteModels(context.Background(), server.URL+"/v1", ProtocolOpenAI, "")
+	models, _, err := FetchRemoteModels(context.Background(), server.URL+"/v1", ProtocolOpenAI, "")
 	if err != nil {
 		t.Fatalf("unrecognized fields must not fail discovery: %v", err)
 	}
@@ -354,7 +354,7 @@ func TestFetchRemoteModelsIgnoresUnknownEntries(t *testing.T) {
 
 func TestFetchRemoteModelsRejectsUnrecognizedShape(t *testing.T) {
 	server, _ := serveModels(t, `{"unexpected": true}`)
-	if _, err := FetchRemoteModels(context.Background(), server.URL+"/v1", ProtocolOpenAI, ""); err == nil {
+	if _, _, err := FetchRemoteModels(context.Background(), server.URL+"/v1", ProtocolOpenAI, ""); err == nil {
 		t.Fatal("a body with no model array must be an error, not an empty success")
 	}
 }
@@ -365,7 +365,7 @@ func TestFetchRemoteModelsReadsOpenRouterSupportedParameters(t *testing.T) {
 	    {"id": "or-model", "supported_parameters": ["tools", "tool_choice", "reasoning"]}
 	  ]
 	}`)
-	models, err := FetchRemoteModels(context.Background(), server.URL+"/v1", ProtocolOpenAI, "")
+	models, _, err := FetchRemoteModels(context.Background(), server.URL+"/v1", ProtocolOpenAI, "")
 	if err != nil {
 		t.Fatalf("FetchRemoteModels: %v", err)
 	}
@@ -424,9 +424,12 @@ func containsString(values []string, wanted string) bool {
 
 func TestParseRemoteModelsReadsMagpieFixture(t *testing.T) {
 	body := loadMagpieModels(t)
-	models, err := parseRemoteModels(body)
+	models, hasMore, err := parseRemoteModels(body)
 	if err != nil {
 		t.Fatalf("parseRemoteModels: %v", err)
+	}
+	if hasMore {
+		t.Fatal("the recorded Magpie catalog declares no further page (has_more absent/false)")
 	}
 	if len(models) != 365 {
 		t.Fatalf("models = %d, want the 365 recorded entries", len(models))
@@ -512,7 +515,7 @@ func TestFetchRemoteModelsReadsModalityObjectForm(t *testing.T) {
 	    {"id": "output-only", "modalities": {"output": ["image"]}}
 	  ]
 	}`)
-	models, err := FetchRemoteModels(context.Background(), server.URL+"/v1", ProtocolOpenAI, "")
+	models, _, err := FetchRemoteModels(context.Background(), server.URL+"/v1", ProtocolOpenAI, "")
 	if err != nil {
 		t.Fatalf("FetchRemoteModels: %v", err)
 	}
@@ -551,7 +554,7 @@ func TestFetchRemoteModelsReadsToolCallBoolean(t *testing.T) {
 	    {"id": "explicit-narrower", "tool_call": true, "supports_tool_calling": false}
 	  ]
 	}`)
-	models, err := FetchRemoteModels(context.Background(), server.URL+"/v1", ProtocolOpenAI, "")
+	models, _, err := FetchRemoteModels(context.Background(), server.URL+"/v1", ProtocolOpenAI, "")
 	if err != nil {
 		t.Fatalf("FetchRemoteModels: %v", err)
 	}
@@ -571,6 +574,59 @@ func TestFetchRemoteModelsReadsToolCallBoolean(t *testing.T) {
 	explicit := byID["explicit-narrower"].Properties
 	if explicit == nil || explicit.SupportsTools == nil || *explicit.SupportsTools {
 		t.Fatalf("supports_tool_calling:false must win over tool_call:true: %+v", explicit)
+	}
+}
+
+func TestFetchRemoteModelsToolSpellingWinsAcrossScopes(t *testing.T) {
+	// A capability container's narrow spelling beats the entry's broad one:
+	// capabilities.supports_tool_calling:false must win over tool_call:true.
+	// The old scope-by-scope scan returned the entry's tool_call first.
+	server, _ := serveModels(t, `{
+	  "data": [
+	    {"id": "container-narrow", "tool_call": true,
+	     "capabilities": {"supports_tool_calling": false}},
+	    {"id": "container-narrow-alias", "tool_call": true,
+	     "capabilities": {"tool_use": {"supported": false}}},
+	    {"id": "entry-narrow-container-broad",
+	     "supports_tool_calling": false, "capabilities": {"tool_call": true}},
+	    {"id": "only-broad", "tool_call": true}
+	  ]
+	}`)
+	models, _, err := FetchRemoteModels(context.Background(), server.URL+"/v1", ProtocolOpenAI, "")
+	if err != nil {
+		t.Fatalf("FetchRemoteModels: %v", err)
+	}
+	byID := map[string]RemoteModel{}
+	for _, model := range models {
+		byID[model.ID] = model
+	}
+	for _, id := range []string{"container-narrow", "container-narrow-alias", "entry-narrow-container-broad"} {
+		props := byID[id].Properties
+		if props == nil || props.SupportsTools == nil || *props.SupportsTools {
+			t.Fatalf("%s: a narrower false in any scope must beat a broader true: %+v", id, props)
+		}
+	}
+	if props := byID["only-broad"].Properties; props == nil || props.SupportsTools == nil || !*props.SupportsTools {
+		t.Fatalf("only-broad: tool_call:true must still declare tools: %+v", props)
+	}
+}
+
+func TestFetchRemoteModelsCarriesHasMore(t *testing.T) {
+	// A paginated answer is one page, not the whole catalog. The flag must
+	// survive the fetch so the probe does not call an unseen id "not served".
+	server, _ := serveModels(t, `{
+	  "data": [{"id": "page-one-model"}],
+	  "has_more": true, "first_id": "page-one-model", "last_id": "page-one-model"
+	}`)
+	models, hasMore, err := FetchRemoteModels(context.Background(), server.URL, ProtocolAnthropic, "k")
+	if err != nil {
+		t.Fatalf("FetchRemoteModels: %v", err)
+	}
+	if len(models) != 1 || models[0].ID != "page-one-model" {
+		t.Fatalf("models = %+v", models)
+	}
+	if !hasMore {
+		t.Fatal("has_more:true must be reported as an incomplete catalog")
 	}
 }
 
@@ -609,5 +665,22 @@ func TestResolveRemoteModelPrefersTheID(t *testing.T) {
 	}
 	if _, _, err := ResolveRemoteModel(models, "   "); !errors.Is(err, ErrRemoteModelNotFound) {
 		t.Fatalf("blank err = %v, want ErrRemoteModelNotFound", err)
+	}
+}
+
+func TestResolveRemoteModelIDBeatsALabelOnAnotherEntry(t *testing.T) {
+	// `free` is simultaneously a wire id and another entry's display_name. The
+	// id wins: a resolver that scans labels before ids (or stops at the first
+	// matching field) would return group/free here.
+	models := []RemoteModel{
+		{ID: "free", DisplayName: "x"},
+		{ID: "group/free", DisplayName: "free"},
+	}
+	model, matchedBy, err := ResolveRemoteModel(models, "free")
+	if err != nil {
+		t.Fatalf("ResolveRemoteModel: %v", err)
+	}
+	if matchedBy != "id" || model.ID != "free" {
+		t.Fatalf("free resolved to %+v via %q, want id free", model, matchedBy)
 	}
 }

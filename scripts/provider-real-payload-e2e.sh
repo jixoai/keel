@@ -35,8 +35,9 @@
 # or the Go toolchain missing).
 #
 # Evidence (raw, /tmp only, never committed): $KEEL_E2E_EVIDENCE_DIR/
-#   server.log, probe.json, completion.json, wire.json (with --wire),
-#   settings-*.json. The committed summary lives in the OpenSpec change.
+#   server.log, probe.json, completion.json, settings-final.json, wire.json
+#   (with --wire). Set KEEL_E2E_SUMMARY_DIR to also copy those four redacted
+#   summaries into the OpenSpec change's evidence directory.
 set -euo pipefail
 umask 077
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -65,13 +66,26 @@ BASE_URL="${KEEL_AITEST_BASE_URL%/}"
 MODEL_REF="$KEEL_AITEST_MODEL"
 [ "$MODE" = "check" ] && { say "configuration resolved: $MODEL_REF via $BASE_URL (values withheld)"; exit 0; }
 
+# The run touches a real endpoint, a Postgres database and the local shell
+# tooling. Name every missing tool up front, before any state is written.
+for tool in go python3 curl openssl uuidgen git; do
+  command -v "$tool" >/dev/null 2>&1 || blocked "$tool is not on PATH (required by this run)"
+done
+
 DSN="${KEEL_E2E_DSN:-}"
 [ -n "$DSN" ] || blocked "KEEL_E2E_DSN is not set: this flow needs a fresh PostgreSQL database whose name contains e2e (the runner reads a session's fork prefix, which the SQLite slice does not implement)"
 case "$DSN" in *e2e*) ;; *) blocked "KEEL_E2E_DSN must name a dedicated e2e database" ;; esac
 
 PORT="${KEEL_E2E_PORT:-13649}"
-case "$PORT" in 1361[0-9]|1362[0-9]|1363[0-9]|1364[0-9]|1365[0-9]|1366[0-9]|1367[0-9]) ;; *) blocked "KEEL_E2E_PORT=$PORT outside the project's 13610-13799 range" ;; esac
+case "$PORT" in ''|*[!0-9]*) blocked "KEEL_E2E_PORT=$PORT is not a numeric port" ;; esac
+if [ "$PORT" -lt 13610 ] || [ "$PORT" -gt 13799 ]; then
+  blocked "KEEL_E2E_PORT=$PORT outside the project's 13610-13799 range"
+fi
 
+HEAD_SHA="$(git rev-parse --verify HEAD 2>/dev/null)" || blocked "this worktree has no HEAD commit to record"
+GO_VERSION="$(go env GOVERSION 2>/dev/null || true)"
+[ -n "$GO_VERSION" ] || blocked "go env GOVERSION answered nothing"
+BUILD_FLAGS="-trimpath -buildvcs=false"
 
 EVIDENCE_DIR="${KEEL_E2E_EVIDENCE_DIR:-$(mktemp -d /tmp/keel-issue82.XXXXXX)}"
 mkdir -p "$EVIDENCE_DIR"
@@ -79,15 +93,21 @@ EVIDENCE_DIR="$(cd "$EVIDENCE_DIR" && pwd)"
 if [ -e "$EVIDENCE_DIR/serve-project/.keel/storage-identity.json" ]; then
   blocked "the evidence directory carries a previous run's storage anchor; point KEEL_E2E_EVIDENCE_DIR at a fresh directory"
 fi
+SUMMARY_DIR="${KEEL_E2E_SUMMARY_DIR:-}"
+if [ -n "$SUMMARY_DIR" ]; then
+  mkdir -p "$SUMMARY_DIR"
+  SUMMARY_DIR="$(cd "$SUMMARY_DIR" && pwd)"
+fi
 info "evidence directory: $EVIDENCE_DIR (raw, never committed)"
 
 # The binary is rebuilt from THIS worktree on every run: a reused build could
-# serve an older parser while the evidence claims the current head. The digest
-# is recorded beside the results so the run can be matched to the source.
-command -v go >/dev/null 2>&1 || blocked "the Go toolchain is not on PATH (the run builds ./cmd/keel from the current source)"
+# serve an older parser while the evidence claims the current head. The commit,
+# toolchain and exact build flags are recorded beside the results; binarySha256
+# identifies the artifact but cannot by itself pin source (Go builds are not
+# byte-reproducible), so headSha is the source authority.
 BIN="$EVIDENCE_DIR/keel"
-info "building ./cmd/keel from the current source"
-go build -o "$BIN" ./cmd/keel || die "go build ./cmd/keel failed"
+info "building ./cmd/keel from the current source ($HEAD_SHA, $GO_VERSION, $BUILD_FLAGS)"
+go build -trimpath -buildvcs=false -o "$BIN" ./cmd/keel || die "go build ./cmd/keel failed"
 if command -v shasum >/dev/null 2>&1; then
   BIN_SHA="$(shasum -a 256 "$BIN" | awk '{print $1}')"
 else
@@ -170,6 +190,7 @@ fi
 
 BASE="http://127.0.0.1:$PORT" EVIDENCE="$EVIDENCE_DIR" PROVIDER_BASE="$PROVIDER_BASE" \
   MODEL_REF="$MODEL_REF" PROVIDER_KEY="$KEEL_AITEST_API_KEY" BINARY_SHA="$BIN_SHA" \
+  HEAD_SHA="$HEAD_SHA" GO_VERSION="$GO_VERSION" BUILD_FLAGS="$BUILD_FLAGS" \
   python3 -I - <<'PY'
 import json, os, time, urllib.error, urllib.request
 
@@ -296,6 +317,9 @@ add('the run finished done', run.get('status') == 'done',
     {'status': run.get('status'), 'lastError': run.get('lastError'), 'finished': finished})
 
 summary = {
+    'headSha': os.environ.get('HEAD_SHA', ''),
+    'goVersion': os.environ.get('GO_VERSION', ''),
+    'buildFlags': os.environ.get('BUILD_FLAGS', ''),
     'binarySha256': os.environ.get('BINARY_SHA', ''),
     'apiChecks': len(checks),
     'providerId': provider_id, 'modelReference': model_ref, 'modelId': 'group/free',
@@ -305,21 +329,33 @@ summary = {
     'groupFree': {k: free[k] for k in ('modelId', 'displayName', 'contextWindow', 'maxOutputTokens',
                                        'supportsImage', 'supportsTools', 'supportsReasoning',
                                        'reasoningLevels', 'source')},
+    'documentSelection': saved.get('selection'),
     'completion': {'content': final, 'runStatus': run.get('status'), 'turns': (finished or {}).get('turns')},
     'checks': checks,
 }
+probe_evidence = {
+    'headSha': summary['headSha'],
+    'goVersion': summary['goVersion'],
+    'buildFlags': summary['buildFlags'],
+    'binarySha256': summary['binarySha256'],
+    'apiChecks': summary['apiChecks'],
+    'probe': {k: summary[k] for k in ('modelCount', 'latencyMs', 'imageRows', 'toolRows', 'groupFree')},
+    'documentSelection': summary['documentSelection'],
+    'completion': summary['completion'],
+    'checks': summary['checks'],
+}
 with open(os.path.join(out, 'probe.json'), 'w', encoding='utf-8') as fh:
-    json.dump({'binarySha256': summary['binarySha256'],
-               'apiChecks': summary['apiChecks'],
-               'probe': {k: summary[k] for k in ('modelCount', 'latencyMs', 'imageRows', 'toolRows', 'groupFree')},
-               'documentSelection': saved.get('selection'),
-               'completion': summary['completion']}, fh, ensure_ascii=False, indent=2)
+    json.dump(probe_evidence, fh, ensure_ascii=False, indent=2)
+with open(os.path.join(out, 'completion.json'), 'w', encoding='utf-8') as fh:
+    json.dump(summary['completion'], fh, ensure_ascii=False, indent=2)
+with open(os.path.join(out, 'settings-final.json'), 'w', encoding='utf-8') as fh:
+    json.dump(summary['documentSelection'], fh, ensure_ascii=False, indent=2)
 print(json.dumps(summary['completion'], ensure_ascii=False))
 print('%d/%d API checks passed' % (len(checks), len(checks)))
 PY
 
 if [ "$WIRE" = "1" ]; then
-  python3 - "$PROXY_LOG" "$EVIDENCE_DIR/wire.json" <<'PY'
+  python3 -I - "$PROXY_LOG" "$EVIDENCE_DIR/wire.json" <<'PY'
 import json, sys
 entries = [json.loads(line) for line in open(sys.argv[1], encoding='utf-8') if line.strip()]
 requests = [e for e in entries if e.get('method') == 'POST' and e.get('path', '').endswith('/chat/completions')]
@@ -335,7 +371,26 @@ json.dump({'wire': {k: wire[k] for k in ('path', 'model', 'maxTokens', 'stream',
 print('wire evidence:', json.dumps(wire))
 print('5/5 wire assertions passed')
 PY
+  # probe.json carries the same nested wire block as wire.json, so the
+  # committed summary is exactly the shape the script writes.
+  python3 -I - "$EVIDENCE_DIR/probe.json" "$EVIDENCE_DIR/wire.json" <<'PY'
+import json, sys
+probe = json.load(open(sys.argv[1], encoding='utf-8'))
+wire = json.load(open(sys.argv[2], encoding='utf-8'))
+probe['wire'] = wire
+json.dump(probe, open(sys.argv[1], 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
+PY
   info "the recording proxy saw: $(cat "$EVIDENCE_DIR/wire.json")"
+fi
+
+if [ -n "$SUMMARY_DIR" ]; then
+  for name in probe.json completion.json settings-final.json; do
+    cp "$EVIDENCE_DIR/$name" "$SUMMARY_DIR/$name"
+  done
+  if [ "$WIRE" = "1" ]; then
+    cp "$EVIDENCE_DIR/wire.json" "$SUMMARY_DIR/wire.json"
+  fi
+  info "redacted summaries copied to $SUMMARY_DIR"
 fi
 
 info "PASS: probe + completion against the real upstream (evidence: $EVIDENCE_DIR)"

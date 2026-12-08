@@ -163,7 +163,12 @@ reasoningLevels[], supportsImage, supportsTools, source}`。`models` 仍是纯 i
   `max_tokens` / `max_completion_tokens`；`capabilities{vision,tools,...}`、
   `supports_vision` / `supports_reasoning` / `supports_tools` 及嵌套的
   `{supported: true}` 形式；`tool_call`（布尔，与 `supports_tool_*` 并列，
-  优先级低于后者、高于 `supported_parameters[]` 兜底）；
+  优先级低于后者、高于 `supported_parameters[]` 兜底）。工具键的优先级按
+  **跨 scope 的拼写层级**判定，而不是按 scope 顺序：先查所有容器里的
+  `supports_tools` / `supports_tool_calling` / `supports_tool_use`，再查
+  `tool_calling` / `tool_use` / `function_calling`，最后查
+  `tool_call` / `tools`；因此 `capabilities.supports_tool_calling:false` 会压过
+  条目级 `tool_call:true`；
   `supported_parameters[]`（OpenRouter 风格）；
   `input_modalities[]` / `modalities[]` **或对象形态**
   `modalities{input:[…],output:[…]}`（只读 `input`；`output` 与未知键忽略；
@@ -199,8 +204,11 @@ id"；`model_info` 里取不到 `context_length` 时不猜。思考档位只保�
 **发现只读单页**：一次探测发一个 `/models` 请求，不跟随游标。Anthropic
 `/v1/models` 的分页（请求参数 `after_id` / `before_id`，响应
 `has_more`/`first_id`/`last_id`）与 Ollama `/api/show` 的按模型详情都**未实现**，
-列为 follow-up；真实可达的形态是本文列出的那些键，不宣称"完整分页/全量详情"。
-Anthropic 的 `structured_outputs` / `effort` / `batch` 等官方能力键目前只透传忽略
+列为 follow-up；真实可达的形态是本文列出的那些键。`has_more:true` 会原样带出
+（探测结果的 `hasMore`）：此时清单只是第一页，文档 `modelIds` 里没出现在这一页的
+条目只报「不在已发现的页面里」，**不能**报「上游不提供」；只有完整清单
+（`has_more` 缺失/false）才使用 not-served 结论。Anthropic 的
+`structured_outputs` / `effort` / `batch` 等官方能力键目前只透传忽略
 （不映射到 `supportsTools` 或思考档）。
 
 **id 与 display_name**（issue #82）：`/models` 的 `id` 是**执行身份**——文档
@@ -209,9 +217,12 @@ Anthropic 的 `structured_outputs` / `effort` / `batch` 等官方能力键目前
 `provider.ResolveRemoteModel` 按 **id（精确→大小写不敏感）→ display_name
 （精确→大小写不敏感）** 归一一个引用；同名标签被多个 id 共享时返回
 `ErrRemoteModelAmbiguous`，不猜。**归一只是界面便利**：添加 Provider 的探测步会把
-读者键入的标签换成 id（并说明），第 4 步按标签搜索、勾选框显示标签并把 id 单列一行；
-探测还会对 `modelIds` 里写成标签的条目报 `providers[<id>].modelIds` issue 并给出
-wire id。**API/CLI/文档必须写 id**——服务端解析只按 id 匹配（`unknown model "<label>"`
+读者键入的标签或大小写不同的 id（如 `GROUP/FREE`）换成精确 wire id（并说明），
+只要解析结果在探测清单里就选中它，不会因为 `matchedBy` 是 `id` 而漏选；第 4 步按
+标签搜索、勾选框显示标签并把 id 单列一行；探测还会对 `modelIds` 里写成标签或
+完整清单里不存在（`has_more:false`）的条目报 `providers[<id>].modelIds` issue，
+前者给出 wire id，后者说明运行会失败；分页清单（`has_more:true`）只报「不在已发现
+的页面里」。**API/CLI/文档必须写 id**——服务端解析只按 id 匹配（`unknown model "<label>"`
 是保存标签后的必然结果），除探测外没有第二个归一调用点。
 
 **UI**：添加 Provider 第 4 步为每个模型显示参数摘要与来源徽章；「参数…」面板可编辑

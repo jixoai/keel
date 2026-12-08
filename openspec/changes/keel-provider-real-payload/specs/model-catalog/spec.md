@@ -29,7 +29,11 @@ unpublished and be supplied by the catalog or the conservative default.
 
 Discovery reads one page per provider: it does not follow Anthropic's
 `after_id`/`before_id` cursor and does not call Ollama's `/api/show`; both are
-documented follow-ups, not supported shapes.
+documented follow-ups, not supported shapes. The response's `has_more` MUST be
+carried out of discovery. When `has_more` is true the answered list is known to
+be incomplete: an unseen `modelIds` entry MUST NOT be reported as "not served";
+the probe MUST say it is "not in the discovered page" and name the pagination
+boundary instead.
 
 The OpenAI-compatible input-modality declaration MUST be read in both shapes in
 circulation: a flat array (`modalities: ["text","image"]`, `input_modalities`,
@@ -43,7 +47,9 @@ For an OpenAI-compatible answer, tool support MUST be read from the boolean
 `tool_call` key as well as the `supports_tool_*` spellings, nested
 `{supported: …}` objects and `supported_parameters`. A `tool_call: false` and an
 explicit `supports_tool_calling: false` are published facts; the narrower
-spelling wins over `tool_call`.
+spelling wins over `tool_call` even when the narrower key lives in a different
+capability scope than the broader one (`capabilities.supports_tool_calling`
+beats an entry-level `tool_call`).
 
 `display_name` MUST be read as the entry's human label beside its id, never
 merged into the id: `models` stays the plain id array and capability rows stay
@@ -84,7 +90,7 @@ spelling).
   capability field
 - **THEN** discovery succeeds and that row reports no upstream facts
 
-#### Scenario: object modalites declare image input
+#### Scenario: object modalities declare image input
 
 - **WHEN** an entry answers `modalities: {input: ["text","image"], output: ["text"]}`
 - **THEN** the row reports the input set `text,image` (not text-only)
@@ -102,6 +108,14 @@ spelling).
 - **THEN** the row carries modelId `group/free` and displayName `free`
 - **AND** the id list still carries `group/free`
 
+#### Scenario: pagination makes an unseen id uncertain, not absent
+
+- **WHEN** an Anthropic-compatible answer carries `has_more: true` and a
+  document `modelIds` entry is absent from that page
+- **THEN** the probe reports `hasMore: true`
+- **AND** the issue says the entry is "not in the discovered page" instead of
+  claiming the upstream does not serve it
+
 ### Requirement: Add Provider's model step shows and edits the facts without inventing any
 
 The Add Provider flow's model step MUST display each discovered model's facts
@@ -118,7 +132,15 @@ id remains visible as the identity), and its search MUST match both the id and
 the label. A reference the reader typed into the seed field MUST be resolved
 against the probed lineup before it becomes a selection: a unique display name
 resolves to its wire id (and the save carries the id), while a label several
-entries share is refused with the id requested.
+entries share is refused with the id requested. A resolved id MUST be selected
+whenever it is in the live set, including an exact id, a case-insensitive id
+(`GROUP/FREE`) and a display name; the confirmation is shown when the resolved
+id differs from the typed reference or matched by display name.
+
+The probe MUST report a `providers[<id>].modelIds` issue when a saved entry is
+the upstream's display name (naming the wire id) or an id absent from a complete
+catalog. When the catalog declares `has_more: true`, an absent entry MUST NOT be
+called "not served"; the issue MUST say it is not in the discovered page.
 
 #### Scenario: source is visible
 
@@ -146,6 +168,26 @@ entries share is refused with the id requested.
 - **THEN** the model step selects `group/free`
 - **AND** the saved document, the selection fact and the request carry
   `group/free`, never `free`
+
+#### Scenario: a case-insensitive id is normalized and selected
+
+- **WHEN** the reader types `GROUP/FREE` and the probe answers the id
+  `group/free`
+- **THEN** the model step selects `group/free`
+- **AND** the saved document carries `group/free`
+
+#### Scenario: a saved label is reported before it runs
+
+- **WHEN** a document `modelIds` entry is the upstream's display name
+- **THEN** the probe reports a `providers[<id>].modelIds` issue naming the wire
+  id the entry should carry
+
+#### Scenario: a complete-catalog miss is not served
+
+- **WHEN** the probe read a complete catalog (`has_more` absent/false) and a
+  `modelIds` entry is absent
+- **THEN** the issue says the upstream does not serve it and names the run
+  failure (unknown model)
 
 #### Scenario: an ambiguous label is not guessed
 

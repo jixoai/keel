@@ -734,4 +734,52 @@ func TestProviderProbeReportsLabelInsteadOfID(t *testing.T) {
 	if len(clean.Issues) != 0 {
 		t.Fatalf("a correct document must not carry a mismatch issue: %+v", clean.Issues)
 	}
+	if clean.HasMore {
+		t.Fatal("a single-page catalog must not be reported as paginated")
+	}
+}
+
+// TestProviderProbeDoesNotCallAnUnseenIDNotServedOnAPaginatedAnswer: with
+// `has_more:true` the probe saw one page, not the whole catalog. An id absent
+// from that page may be served later, so the issue must say "not in the
+// discovered page" instead of the stronger, false "not served".
+func TestProviderProbeDoesNotCallAnUnseenIDNotServedOnAPaginatedAnswer(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		writeProbeJSON(w, map[string]any{
+			"data":     []any{map[string]any{"id": "page-one-model"}},
+			"has_more": true, "first_id": "page-one-model", "last_id": "page-one-model",
+		})
+	}))
+	defer upstream.Close()
+
+	document := map[string]any{
+		"providers": []any{map[string]any{
+			"id":       "gw",
+			"api":      map[string]any{"type": "anthropic-messages", "baseUrl": upstream.URL},
+			"access":   map[string]any{"type": "api-key", "env": "GW_KEY"},
+			"modelIds": []string{"page-one-model", "second-page-model"},
+		}},
+	}
+	raw, err := json.Marshal(document)
+	if err != nil {
+		t.Fatalf("marshal document: %v", err)
+	}
+	probe, found, err := buildProbeService(t, string(raw), map[string]string{"GW_KEY": "probe-key"}).
+		ProbeProvider(context.Background(), "gw")
+	if err != nil || !found {
+		t.Fatalf("ProbeProvider: found=%v err=%v", found, err)
+	}
+	if !probe.OK || !probe.HasMore {
+		t.Fatalf("probe = %+v, want ready with hasMore=true", probe)
+	}
+	if len(probe.Issues) != 1 {
+		t.Fatalf("probe issues = %+v, want one for the unseen id", probe.Issues)
+	}
+	message := probe.Issues[0].Message
+	if !strings.Contains(message, `"second-page-model"`) || !strings.Contains(message, "not in the discovered page") {
+		t.Fatalf("message = %q, want the partial-page wording", message)
+	}
+	if strings.Contains(message, "not served") {
+		t.Fatalf("message = %q, must not claim an unseen id is not served when has_more=true", message)
+	}
 }
