@@ -168,6 +168,11 @@ type Store struct {
 	// embedded SQLite profile. It carries no durable state.
 	eventInit sync.Once
 	events    *sessionEventBus
+	// watchMu guards watchTenants, the per-tenant cross-process probes that
+	// wake SQLite session subscribers after another process commits
+	// (tenant_watch.go). A probe exists only while the tenant has subscribers.
+	watchMu      sync.Mutex
+	watchTenants map[uuid.UUID]*tenantEventWatch
 	// lockPool is a tiny separate pool for MCP OAuth session advisory locks.
 	// Lock holders run their callback on the main pool; sharing one pool would
 	// let MaxConns lock holders deadlock every other query. The advisory-lock
@@ -316,8 +321,10 @@ func (s *Store) openTenantPool(ctx context.Context, cfg Config) error {
 }
 
 // Close releases the adapter handles. Only the handles this backend opened are
-// non-nil.
+// non-nil. Cross-process probes are stopped first: each owns a separate
+// connection pool that the backend's own close cannot reach.
 func (s *Store) Close() {
+	s.stopTenantWatches()
 	var errs []error
 	if s.sqlite != nil {
 		if err := s.sqlite.close(); err != nil {

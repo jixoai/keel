@@ -106,6 +106,7 @@ import (
 	"errors"
 	"fmt"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -128,8 +129,11 @@ type sqliteBackend struct {
 	// oauthLocks is the in-process MCP OAuth refresh lock set (one process is
 	// the supported SQLite profile; no cross-process claim).
 	oauthLocks *keyedLockSet
-	closeOnce  sync.Once
-	closeErr   error
+	// watchActive counts live cross-process session-event probes
+	// (tenant_watch.go). It is a test/evidence seam.
+	watchActive atomic.Int32
+	closeOnce   sync.Once
+	closeErr    error
 }
 
 var _ sqliteSubset = (*sqliteBackend)(nil)

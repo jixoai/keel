@@ -58,6 +58,12 @@ type sqliteSubset interface {
 	// tenantRead runs a read against one tenant file without a transaction, so
 	// a lookup does not take the writer lock.
 	tenantRead(context.Context, uuid.UUID, func(TenantQuerier) error) error
+	// watchTenantEvents starts one cross-process PRAGMA data_version probe on
+	// the tenant's file (tenant_watch.go). It holds a tenant-pool reference
+	// until the returned stop runs, so the LRU cannot evict the file while
+	// session subscribers depend on it. signal is invoked after another
+	// connection committed a change; it must not block.
+	watchTenantEvents(ctx context.Context, tenantID uuid.UUID, signal func()) (func(), error)
 
 	createSession(context.Context, uuid.UUID, uuid.UUID) error
 	getSessionOwnership(context.Context, uuid.UUID, uuid.UUID) (SessionOwnership, error)

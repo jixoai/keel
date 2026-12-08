@@ -203,9 +203,29 @@ trigger + `LISTEN keel_notify` path; `storage.Capabilities.ListenNotify` remains
 SQLite because it describes a database-level, cross-process primitive.
 
 A missed wakeup cannot lose data: the SSE handler always resumes from the last seq and
-the event log is the truth. Wake delivery is best-effort and single-process; a second
-process attached to the same SQLite files is outside the supported profile (SQLite
-declares no cross-process leases).
+the event log is the truth. Wake delivery is best-effort. A second writer process (an
+overlapping upgrade, the CLI, an external writer) is detected through the data_version
+probe below; `storage.Capabilities.CrossProcessLeases` stays false because SQLite still
+has no lease primitive.
+
+### Realtime across processes
+
+The in-process bus only covers commits made by this process. Every SQLite `Store`
+therefore keeps at most one probe per open tenant file while session SSE subscribers
+exist (`internal/store/tenant_watch.go`): the first `SubscribeSessionEvents` starts it,
+the last cancel stops it, and it holds a tenant-pool reference so the LRU cannot evict
+the file mid-subscription. The probe is `sqliteadapter.WatchDataVersion`: a dedicated
+one-connection pool (never one of the tenant's 1–2 main connections) reads
+`PRAGMA data_version` every 200ms; a changed value means another connection — in this
+process or another process — committed a change. `PublishTenantEvent` fans the signal out
+to every session subscriber of that tenant, and each SSE handler re-reads its own keyset
+from the events table.
+
+`PRAGMA data_version` is deliberately only a wakeup: it names no session, carries no
+durable state and coalesces in capacity-1 channels. The 30s SSE fallback scan stays as
+the safety net when a probe cannot start (for example, the tenant file cannot be opened)
+or when a notification is missed. No events-table change, trigger, outbox or shared
+consumer queue is involved: every process probes and fans out independently.
 
 Reads already use WAL and do not take the writer lock. Writes take the per-tenant Go
 queue described above before entering SQLite.
