@@ -317,11 +317,17 @@ test("TUI: 打磨——不落裸 id/等待确认不是思考/错误横幅与重�
   expect(app.shows("label:重试本回合")).toBe(false);
   expect(app.count("text:Keel")).toBe(0);
 
-  // C6/C3：失败回合的错误横幅（原因逐字来自账本）＋重试把同一输入再次提交。
+  // C6/C3：失败回合的横幅先说人话（原文收进详情），重试把同一输入再次提交。
   await app.press("label:返回会话列表");
   await app.press(TITLE("生成发布说明"));
   await app.waitFor("text:这次运行失败了");
-  expect(app.texts()).toContain("upstream 429: rate limit exceeded (retry-after 30s)");
+  expect(app.texts()).toContain("模型服务限流，约 30 秒后可重试。");
+  expect(app.texts()).toContain("这次运行没有完成；原因与重试见失败横幅。");
+  expect(app.texts().join("\n")).not.toContain("upstream 429: rate limit exceeded (retry-after 30s)");
+  // 原始 provider 串只在「详情」里，展开后全屏只出现一次（气泡不再复读）。
+  await app.press("label:回合失败 >> id:turn-error-detail");
+  await app.waitFor("text:/upstream 429/");
+  expect(app.texts().filter((text) => text.includes("upstream 429")).length).toBe(1);
   await app.press("label:回合失败 >> label:重试本回合");
   await app.waitFor("text:/已检查当前工作区/", { timeout: 15_000 });
   expect(app.texts()).not.toContain("这次运行失败了");

@@ -32,5 +32,9 @@ if ! command -v wasm-bindgen >/dev/null 2>&1; then
   exit 1
 fi
 (cd "$root/web" && nsh package --target web -o "$out")
+# The page cannot know the product version at runtime: write the binary's
+# version (`cmd/keel/main.go`) and the real nsh toolchain version into the
+# page so Settings → About reports facts. Fails on `web/nsh.json` drift.
+node "$root/scripts/inject-web-version.mjs" "$out"
 cp "$root/web/theme.json" "$out/Keel/theme.json"
-echo "web root: $out/Keel (theme.json included)"
+echo "web root: $out/Keel (theme.json + injected build versions included)"

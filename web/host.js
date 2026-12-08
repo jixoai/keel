@@ -97,7 +97,11 @@ export async function createHost(player) {
   };
 
   const info = () => ({
-    version: String(globalThis.__KEEL_VERSION__ ?? "0.1.0"),
+    // The packaging step writes these into index.html
+    // (scripts/inject-web-version.mjs); an uninjected dev build answers "" so
+    // the About page says "—" instead of inventing a version.
+    version: String(globalThis.__KEEL_VERSION__ ?? ""),
+    nshVersion: String(globalThis.__KEEL_NSH_VERSION__ ?? ""),
     online: navigator.onLine,
     userAgent: navigator.userAgent,
     origin: location.origin,
