@@ -334,6 +334,9 @@ func (s *Server) runtimeStop(w http.ResponseWriter, r *http.Request) {
 		s.cfg.Logger.Warn("runtime stop", "err", err)
 	}
 }
+
+// runtimeStatusBody renders the control's snapshot. The drain source of truth
+// for the gate is the drainer; the coordinator answers the identity fields.
 func (s *Server) runtimeStatusBody(ctl RuntimeControl) map[string]any {
 	body := map[string]any{
 		"runtimeId":       ctl.RuntimeID(),
