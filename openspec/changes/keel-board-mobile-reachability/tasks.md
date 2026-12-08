@@ -43,7 +43,10 @@
 
 - [x] 3.1 `scripts/board-phase2-gates.sh` 增加 `board-mobile-web` gate：
       `nsh test --target web src/screens/board/board.web.test.tsx`（在 `nsh check` 之后、
-      full TUI 之前；日志 `board-mobile-web.log`）。
+      full TUI 之前；日志 `board-mobile-web.log`）。`EXPECTED_TUI_TESTS` 与失败判定保持
+      原语义不变：full-TUI 在 base 与 head 均有 15 条同名既有失败（见 PR #97 描述与
+      `nsh test --target tui --junit`），该 gate 的 count/clean-run 断言属独立 follow-up，
+      不由本 PR 改绿。
       CI 无 nsh，不跑该 gate；PR 描述写明位置与这一事实。
 - [x] 3.2 `web/README.md` 写明：默认 headless 与 `--target tui` 下 `board.web.test.tsx`
       是空断言（4/4 绿不代表裁切通过），真实裁切门禁是 `--target web`。

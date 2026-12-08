@@ -86,6 +86,9 @@ cd "$repo_root"
 
 base_ref=${KEEL_BOARD_BASE:-4cbc3e50}
 contract_ref=${KEEL_BOARD_CONTRACT:-f00097e7}
+# 540 predates PR #97's +5 board tests; the full-TUI gate is independently red
+# on 15 pre-existing failures (the same set at base). Its count/clean-run
+# assertions are a follow-up, not changed here.
 expected_tui_tests=${EXPECTED_TUI_TESTS:-540}
 expected_ui_screenshots=${EXPECTED_UI_SCREENSHOTS:-56}
 expected_ui_matrix=${EXPECTED_UI_MATRIX_CELLS:-26}

@@ -10,6 +10,8 @@
   clipped` 单位为 CSS px。
 - 测试文件：`web/src/screens/board/board.web.test.tsx`。
 - 采集 head：`9d8a28bd`（修复后）；base：`120820ac`（PR 的父提交，未修复）。
+  产品代码在最终 head 未变：`9d8a28bd` 之后的收口提交只改测试断言顺序、TUI 注释、
+  gate 与文档；`sync.tsx`/`queue.tsx`/`tabs.tsx` 的最后改动是 `12fdade9`。
 
 ## 文件
 
