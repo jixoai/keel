@@ -20,6 +20,17 @@
 //   7. input-group-composition — an <InputGroup>'s direct component children
 //      are InputGroupAddon / InputGroupInput / InputGroupTextarea /
 //      InputGroupButton / InputGroupText.
+//   8. combobox-prefix-ghost — a `prefix` slot holding a <Select> must use
+//      `variant="ghost"` and must not carry its own height: the Combobox shell
+//      owns the fill, edge, focus ring and the band the prefix text sits on.
+//   9. field-segmented-size — a <Segmented> inside a <Field> is a form control:
+//      it passes `size="field"` (a dense `sm`/`default`/`lg` tray would sit on
+//      a different ladder step than the field beside it).
+//  10. field-shell-consistency — inside one <Field>, the composite controls
+//      (Input/Select/Combobox/InputGroup/Segmented) declare the same height
+//      contract: all take the touch helper or none does. Mixing a
+//      `fieldHeight()`/`fieldHeightProp()` control with a ladder-only one makes
+//      the shells diverge on a phone.
 //
 // The kit's own components are scanned for rules 1 and 6 (the token source
 // `styles.tsx` and the kit's test/harness fixtures are not), so re-hard-coding
@@ -45,6 +56,10 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_WEB = path.resolve(HERE, "../web");
 
 const FIELD_CONTROLS = new Set(["Input", "Select", "Combobox", "InputGroup", "Segmented"]);
+/** The controls that each paint a field shell: what field-shell-consistency
+ * compares. A nested ghost Select is a slot of another shell, not a shell —
+ * `isOwnShell` filters it out. */
+const SHELL_CONTROLS = FIELD_CONTROLS;
 const GROUP_PARTS = new Set([
   "InputGroupAddon",
   "InputGroupInput",
@@ -86,7 +101,23 @@ const RULES = [
     id: "input-group-composition",
     reason: "an InputGroup's direct child is not a group part — use InputGroupAddon/InputGroupInput/InputGroupTextarea/InputGroupButton",
   },
+  {
+    id: "combobox-prefix-ghost",
+    reason: "a Combobox prefix Select must be variant=\"ghost\" with no height of its own — the Combobox shell owns the fill, edge, ring and the band the prefix shares with the input",
+  },
+  {
+    id: "field-segmented-size",
+    reason: "inside <Field> a Segmented is a form control — pass size=\"field\" so its tray is the same field height as the control beside it",
+  },
+  {
+    id: "field-shell-consistency",
+    reason: "one Field's field controls disagree on the touch helper — every shell in the row takes fieldHeight()/fieldHeightProp()/touchStyle(), or none does, so they cannot diverge on a phone",
+  },
 ];
+
+/** The reason a rule id carries, for the diagnostics. Looked up by id so a new
+ * rule can be inserted anywhere in RULES without renumbering call sites. */
+const ruleReason = (id) => (RULES.find((rule) => rule.id === id) ?? { reason: id }).reason;
 
 // ---------------------------------------------------------------------------
 // A small JSX tokenizer. It records every capitalised tag, its parent and its
@@ -354,6 +385,47 @@ function hasAncestor(element, names) {
   return false;
 }
 
+/** The innermost <Field> around `element`, or null outside one. */
+function nearestField(element) {
+  let node = element.parent;
+  while (node) {
+    if (node.name === "Field") return node;
+    node = node.parent;
+  }
+  return null;
+}
+
+/** A Select written as a Combobox's `prefix` prop and not anywhere else inside
+ * it: the slot is an inline-start part of the one shell. (A Select the prefix
+ * renders as a child is a different composition and is left to rule 6.) */
+function isPrefixSlot(child, combobox) {
+  if (child.parent !== combobox) return false;
+  return /\bprefix\s*=\s*\{/.test(combobox.attrs);
+}
+
+/** Whether `element` is a shell of its own (not a slot inside another shell):
+ * the controls nearest its Field that actually paint the field. */
+function isOwnShell(element) {
+  let node = element.parent;
+  while (node) {
+    if (SHELL_CONTROLS.has(node.name)) return false;
+    node = node.parent;
+  }
+  return true;
+}
+
+/** The parsed attributes a shell control declares its touch height through:
+ * `height={fieldHeightProp()}` / `height={fieldHeight()}` / `style={touchStyle()}`.
+ * The bare height ladder is the other contract. */
+function usesTouchHeight(element) {
+  const height = attribute(element, "height");
+  if (height !== null && /(?:fieldHeight|fieldHeightProp|touchStyle|controlFieldHeight)\s*\(/.test(height)) {
+    return true;
+  }
+  const style = attribute(element, "style");
+  return style !== null && /(?:fieldHeight|fieldHeightProp|touchStyle|controlFieldHeight)\s*\(/.test(style);
+}
+
 function numericAttribute(element, names) {
   const findings = [];
   for (const match of element.attrs.matchAll(
@@ -436,33 +508,36 @@ function scanSource(file, display, only = null) {
 
     if (FIELD_CONTROLS.has(element.name)) {
       for (const offset of numericAttribute(element, ["height", "minHeight"])) {
-        add(lineOf(element.attrStart + offset), "no-raw-field-height", RULES[0].reason);
+        add(lineOf(element.attrStart + offset), "no-raw-field-height", ruleReason("no-raw-field-height"));
       }
       for (const offset of numericStyle(element, ["height", "minHeight"])) {
-        add(lineOf(element.attrStart + offset), "no-raw-field-height", RULES[0].reason);
+        add(lineOf(element.attrStart + offset), "no-raw-field-height", ruleReason("no-raw-field-height"));
       }
     }
 
     if (element.name === "Segmented" && attribute(element, "size") === null) {
-      add(line, "segmented-size", RULES[1].reason);
+      add(line, "segmented-size", ruleReason("segmented-size"));
     }
     if (element.name === "Combobox" && attribute(element, "size") === null) {
-      add(line, "combobox-size", RULES[2].reason);
+      add(line, "combobox-size", ruleReason("combobox-size"));
     }
 
-    if (["Input", "Select", "Combobox", "InputGroup"].includes(element.name) && hasAncestor(element, new Set(["Field"]))) {
+    if (["Input", "Select", "Combobox", "InputGroup", "Segmented"].includes(element.name) && hasAncestor(element, new Set(["Field"]))) {
       const size = attribute(element, "size");
       if (size === "sm" || size === "default" || size === "lg") {
-        add(line, "field-control-size", RULES[3].reason);
+        add(line, "field-control-size", ruleReason("field-control-size"));
+        // A Segmented in a form field is the same contract: a dense tray
+        // beside a 34px shell sits on a different ladder step.
+        if (element.name === "Segmented") add(line, "field-segmented-size", ruleReason("field-segmented-size"));
       }
     }
 
     if (hasAncestor(element, new Set(["Field"]))) {
       for (const offset of numericAttribute(element, ["marginTop", "paddingTop", "top"])) {
-        add(lineOf(element.attrStart + offset), "field-manual-offset", RULES[4].reason);
+        add(lineOf(element.attrStart + offset), "field-manual-offset", ruleReason("field-manual-offset"));
       }
       for (const offset of numericStyle(element, ["marginTop", "paddingTop", "top"], true)) {
-        add(lineOf(element.attrStart + offset), "field-manual-offset", RULES[4].reason);
+        add(lineOf(element.attrStart + offset), "field-manual-offset", ruleReason("field-manual-offset"));
       }
     }
 
@@ -471,13 +546,57 @@ function scanSource(file, display, only = null) {
       hasAncestor(element, new Set(["InputGroup", "Combobox"]))
     ) {
       const ghost = element.name === "Select" && attribute(element, "variant") === "ghost";
-      if (!ghost) add(line, "no-nested-field-chrome", RULES[5].reason);
+      // A prefix-slot Select is the composite's inline part, judged by
+      // combobox-prefix-ghost below; the second-shell rule speaks for the
+      // controls that are not that slot.
+      const prefixSlot = element.name === "Select" && element.parent?.name === "Combobox" && isPrefixSlot(element, element.parent);
+      if (!ghost && !prefixSlot) add(line, "no-nested-field-chrome", ruleReason("no-nested-field-chrome"));
     }
 
     if (element.name === "InputGroup") {
       for (const child of element.children) {
         if (!GROUP_PARTS.has(child.name)) {
-          add(child.line, "input-group-composition", RULES[6].reason);
+          add(child.line, "input-group-composition", ruleReason("input-group-composition"));
+        }
+      }
+    }
+
+    // A Combobox prefix holding a Select: that Select is the shell's inline
+    // slot, so the shell — not the Select — paints the field. Anything but
+    // `variant="ghost"` draws the second border the composite contract bans,
+    // and a height of its own fights the shell's band (issue #77: the prefix
+    // text row sat 9px above the input's center).
+    if (element.name === "Combobox") {
+      for (const child of element.children) {
+        if (child.name !== "Select") continue;
+        if (!isPrefixSlot(child, element)) continue;
+        if (attribute(child, "variant") !== "ghost") {
+          add(child.line, "combobox-prefix-ghost", ruleReason("combobox-prefix-ghost"));
+        }
+        for (const offset of numericAttribute(child, ["height", "minHeight"])) {
+          add(lineOf(child.attrStart + offset), "combobox-prefix-ghost", ruleReason("combobox-prefix-ghost"));
+        }
+        for (const offset of numericStyle(child, ["height", "minHeight"])) {
+          add(lineOf(child.attrStart + offset), "combobox-prefix-ghost", ruleReason("combobox-prefix-ghost"));
+        }
+      }
+    }
+  }
+
+  // One Field, one height contract among its composite shells. A row that
+  // mixes a touch-helper control with a ladder-only one is 44px next to 34px
+  // on a phone: the row has two baselines, which is the drift this gate exists
+  // to stop. The controls that skip the helper are the ones reported.
+  for (const field of elements.filter((element) => element.name === "Field")) {
+    const direct = elements.filter(
+      (element) => SHELL_CONTROLS.has(element.name) && nearestField(element) === field && isOwnShell(element),
+    );
+    if (direct.length < 2) continue;
+    const touch = direct.filter((element) => usesTouchHeight(element));
+    if (touch.length > 0 && touch.length !== direct.length) {
+      for (const element of direct) {
+        if (!usesTouchHeight(element)) {
+          add(element.line, "field-shell-consistency", ruleReason("field-shell-consistency"));
         }
       }
     }
@@ -564,6 +683,16 @@ export function Bad() {
         <View style={{ top: 4 }} />
       </Field>
       <Combobox size="field" prefix={<Select size="field" />} />
+      <Combobox size="field" prefix={<Select size="field" variant="ghost" height={32} />} />
+      <Combobox size="field" style={{ height: 34 }} prefix={<Select size="field" variant="ghost" />} />
+      <Field label="dense tray beside a field shell">
+        <Segmented items={[{ id: "a", label: "A" }]} value="a" onSelect={() => {}} size="sm" />
+        <Combobox size="field" height={fieldHeightProp()} />
+      </Field>
+      <Field label="mixed touch contract">
+        <Combobox size="field" height={fieldHeightProp()} />
+        <Input size="field" />
+      </Field>
       <InputGroup size="field">
         <Select size="field" />
       </InputGroup>
@@ -589,8 +718,13 @@ export function Good() {
       <Field label="field">
         <Combobox
           size="field"
+          height={fieldHeightProp()}
           prefix={<Select size="field" variant="ghost" />}
         />
+      </Field>
+      <Field label="two shells, one touch contract">
+        <Combobox size="field" height={fieldHeightProp()} prefix={<Select size="field" variant="ghost" />} />
+        <Segmented items={[{ id: "a", label: "A" }]} value="a" onSelect={() => {}} size="field" height={fieldHeight()} />
       </Field>
       <InputGroup size="field">
         <InputGroupInput />
@@ -642,6 +776,9 @@ function runSelfTest() {
     "field-manual-offset",
     "no-nested-field-chrome",
     "input-group-composition",
+    "combobox-prefix-ghost",
+    "field-segmented-size",
+    "field-shell-consistency",
   ];
   const problems = [];
   const seen = new Set(bad.map((violation) => violation.rule));
@@ -664,6 +801,29 @@ function runSelfTest() {
     )
   ) {
     problems.push("a hard-coded height in a kit component was not caught");
+  }
+
+  // The composite rules are named for their exact failure, at the line the
+  // fixture writes the offending attribute on.
+  const fixtureLine = (needle) => {
+    const index = BAD_FIXTURE.split("\n").findIndex((text) => text.includes(needle));
+    return index + 1;
+  };
+  const atLine = (rule, needle) =>
+    bad.some(
+      (violation) => violation.rule === rule && violation.file.endsWith("bad.tsx") && violation.line === fixtureLine(needle),
+    );
+  if (!atLine("combobox-prefix-ghost", 'prefix={<Select size="field" />}')) {
+    problems.push("a non-ghost prefix Select was not caught at its line");
+  }
+  if (!atLine("combobox-prefix-ghost", 'variant="ghost" height={32}')) {
+    problems.push("a numeric height on a ghost prefix Select was not caught at its line");
+  }
+  if (!atLine("field-segmented-size", 'value="a" onSelect={() => {}} size="sm"')) {
+    problems.push("a dense Segmented in a Field was not caught at its line");
+  }
+  if (!atLine("field-shell-consistency", '<Input size="field" />')) {
+    problems.push("a Field mixing the touch helper was not caught at its line");
   }
 
   fs.rmSync(badFile);

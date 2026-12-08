@@ -28,7 +28,7 @@ import { Text, View } from "nsh";
 import { Select as NativeSelect, type SelectEntry, type SelectItem } from "nsh/base";
 import { Icon } from "../../icons";
 import { color, radius, space, typeScale } from "../tokens";
-import { controlHeight, controlIconSize, controlPadding, controlRadius, focusRing, glassField, invalidRing, menuRow, popupSurface, withoutUndefined, type ControlSize } from "./styles";
+import { controlFieldHeight, controlHeight, controlIconSize, controlPadding, controlRadius, focusRing, glassField, invalidRing, menuRow, popupSurface, withoutUndefined, type ControlSize } from "./styles";
 
 export type { SelectItem };
 
@@ -121,7 +121,17 @@ export function Select(props: {
               ? {
                   // No second shell: the composite field owns the fill, edge
                   // and focus ring; this trigger only lays out its text/mark.
+                  // `height: "100%"` (not alignSelf): nsh/base places the
+                  // trigger absolutely inside its own band, so a stretch does
+                  // not reach it — the trigger would size to its text row and
+                  // sit on the shell's top edge (the issue #77 baseline).
+                  // The minHeight is the ladder's shell minus its two 1px
+                  // edges: a ghost used on its own (outside a composite) keeps
+                  // a field-sized press target instead of collapsing to the
+                  // 14px text row, and inside a 34px shell it fits exactly.
                   alignSelf: "stretch",
+                  height: "100%",
+                  minHeight: controlFieldHeight(size(), props.height) - 2,
                   backgroundColor: "transparent",
                   borderWidth: 0,
                   borderRadius: 0,
