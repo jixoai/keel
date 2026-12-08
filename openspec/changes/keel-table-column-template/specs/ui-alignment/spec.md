@@ -59,9 +59,9 @@ the employee status track is under 126px.
 ### Requirement: The employee status track fits two badges
 
 The 员工 table's status track MUST be wide enough for the widest state
-(「可用」 + 「已共享 N」) at 1024/1280/1440: at least 126px of content plus
-padding, declared as 136px. Every row's badges MUST stay inside the status
-cell and MUST NOT paint into the 最近活动 column.
+(「可用」 + 「已共享 N」) at 1024/1280/1440: at least 126px including padding,
+declared as 136px. Every row's badges MUST stay inside the status cell and
+MUST NOT paint into the 最近活动 column.
 
 #### Scenario: the shared row
 

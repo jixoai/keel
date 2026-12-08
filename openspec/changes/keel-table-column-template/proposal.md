@@ -12,10 +12,12 @@ The cause is per-row flex: `Th` without `width` took `flex: 1`, `Td` always
 took `flex: 1`, so the header row and each body row sized their columns from
 their own contents. The table needed one column template shared by every row.
 
-A second defect surfaced in the same table: the employee 「状态」 track was
-90px, but the widest state (「可用」 + 「已共享 1」) needs 126px of content plus
-cell padding; both 1024 and 1280 painted the second badge 24px into the
-「最近活动」 column.
+A second defect surfaced once the template made both rows honor the declared
+tracks: the employee 「状态」 track was 90px, but the widest state
+(「可用」 + 「已共享 1」) needs 126px including 24px cell padding. At 90px the
+second badge paints 24px past the cell edge, into 「最近活动」. The old flex
+body cells happened to grow to 152/166px, which hid the defect rather than
+fixing it.
 
 The original PR's TUI geometry test did not catch either defect: the TUI engine
 lays every flex cell out at an equal track width, and the web test engine's

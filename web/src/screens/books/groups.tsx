@@ -348,7 +348,7 @@ function GroupsTable() {
         {(group) => {
           const row = () => identityAccess.groups().find((entry) => entry.groupId === group().groupId);
           return (
-            <TableBodyRow testID={`group-table-row-${group().groupId}`}>
+            <TableBodyRow testID={`group-row-${group().groupId}`}>
               <Td>
                 <PressRow
                   accessibilityLabel={t("identity.groups.open", { name: groupDisplayName(group().name, group().builtin) })}

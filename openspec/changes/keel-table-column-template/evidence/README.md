@@ -15,12 +15,18 @@ PLAYWRIGHT_CORE=/path/to/playwright/index.mjs \
     --report openspec/changes/keel-table-column-template/evidence/geometry-after.json \
     --shots openspec/changes/keel-table-column-template/evidence/screens
 
-# Old bundle — must find the known failures and exit 0 with --expect-fail.
+# Baseline bundle (the branch base, before the fix) — must find the known
+# failures (bots@1280 maxDx ≥ 200) and exit 0 with --expect-fail.
+BASE="$(mktemp -d)/keel-table-before"
+git worktree add "$BASE" e2a0cbe4
+(cd "$BASE" && scripts/package-web.sh)
 PLAYWRIGHT_CORE=/path/to/playwright/index.mjs \
   node web/scripts/table-column-geometry.mjs \
-    --root /Users/kzf/Dev/GitHub/jixoai/keel-main/web/dist/web/keel/Keel \
+    --root "$BASE/web/dist/web/keel/Keel" \
+    --root-label "base worktree (e2a0cbe4) web/dist/web/keel/Keel" \
     --label before --report openspec/changes/keel-table-column-template/evidence/geometry-before.json \
     --shots openspec/changes/keel-table-column-template/evidence/screens --expect-fail
+git worktree remove "$BASE" --force
 ```
 
 ## Result

@@ -42,9 +42,9 @@
       Evidence: both commands exit 0; `scripts/kit-gate.sh` runs them.
 - [x] 3.2 `web/scripts/table-column-geometry.mjs` serves a packaged build and
       asserts real absolute boxes at 1024/1280/1440 plus the 390 card face.
-      Evidence: old `/Users/kzf/Dev/GitHub/jixoai/keel-main/web/dist` fails with
-      221px and badge overflow; this branch passes and writes
-      `evidence/geometry-after.json`.
+      Evidence: the pre-fix baseline fails with 221px (the old flex body cells
+      grow to 152/166px, which hid the 90px status-track defect); this branch
+      passes and writes `evidence/geometry-after.json`.
 - [x] 3.3 OpenDesign direction / IA, nine-principles self-assessment and the
       five-state matrix are in the PR body (#103; retrospective because this PR
       started before the instruction).

@@ -1,8 +1,8 @@
 {
   "label": "after",
-  "root": "/Users/kzf/Dev/GitHub/jixoai/keel-worktrees/ui-table-align/web/dist/web/keel/Keel",
-  "chrome": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-  "generatedAt": "2026-12-08T22:24:34.944Z",
+  "root": "web/dist/web/keel/Keel",
+  "chrome": "system default",
+  "generatedAt": "2026-12-08T22:54:35.203Z",
   "ok": true,
   "summary": {
     "checks": 35,
@@ -2509,19 +2509,19 @@
     }
   ],
   "screenshots": [
-    "/Users/kzf/Dev/GitHub/jixoai/keel-worktrees/ui-table-align/openspec/changes/keel-table-column-template/evidence/screens/after-bots-1024.png",
-    "/Users/kzf/Dev/GitHub/jixoai/keel-worktrees/ui-table-align/openspec/changes/keel-table-column-template/evidence/screens/after-bots-1280.png",
-    "/Users/kzf/Dev/GitHub/jixoai/keel-worktrees/ui-table-align/openspec/changes/keel-table-column-template/evidence/screens/after-bots-1440.png",
-    "/Users/kzf/Dev/GitHub/jixoai/keel-worktrees/ui-table-align/openspec/changes/keel-table-column-template/evidence/screens/after-teams-1024.png",
-    "/Users/kzf/Dev/GitHub/jixoai/keel-worktrees/ui-table-align/openspec/changes/keel-table-column-template/evidence/screens/after-teams-1280.png",
-    "/Users/kzf/Dev/GitHub/jixoai/keel-worktrees/ui-table-align/openspec/changes/keel-table-column-template/evidence/screens/after-teams-1440.png",
-    "/Users/kzf/Dev/GitHub/jixoai/keel-worktrees/ui-table-align/openspec/changes/keel-table-column-template/evidence/screens/after-accounts-1024.png",
-    "/Users/kzf/Dev/GitHub/jixoai/keel-worktrees/ui-table-align/openspec/changes/keel-table-column-template/evidence/screens/after-accounts-1280.png",
-    "/Users/kzf/Dev/GitHub/jixoai/keel-worktrees/ui-table-align/openspec/changes/keel-table-column-template/evidence/screens/after-groups-1024.png",
-    "/Users/kzf/Dev/GitHub/jixoai/keel-worktrees/ui-table-align/openspec/changes/keel-table-column-template/evidence/screens/after-groups-1280.png",
-    "/Users/kzf/Dev/GitHub/jixoai/keel-worktrees/ui-table-align/openspec/changes/keel-table-column-template/evidence/screens/after-records-1024.png",
-    "/Users/kzf/Dev/GitHub/jixoai/keel-worktrees/ui-table-align/openspec/changes/keel-table-column-template/evidence/screens/after-records-1280.png",
-    "/Users/kzf/Dev/GitHub/jixoai/keel-worktrees/ui-table-align/openspec/changes/keel-table-column-template/evidence/screens/after-records-1440.png",
-    "/Users/kzf/Dev/GitHub/jixoai/keel-worktrees/ui-table-align/openspec/changes/keel-table-column-template/evidence/screens/after-bots-390.png"
+    "openspec/changes/keel-table-column-template/evidence/screens/after-bots-1024.png",
+    "openspec/changes/keel-table-column-template/evidence/screens/after-bots-1280.png",
+    "openspec/changes/keel-table-column-template/evidence/screens/after-bots-1440.png",
+    "openspec/changes/keel-table-column-template/evidence/screens/after-teams-1024.png",
+    "openspec/changes/keel-table-column-template/evidence/screens/after-teams-1280.png",
+    "openspec/changes/keel-table-column-template/evidence/screens/after-teams-1440.png",
+    "openspec/changes/keel-table-column-template/evidence/screens/after-accounts-1024.png",
+    "openspec/changes/keel-table-column-template/evidence/screens/after-accounts-1280.png",
+    "openspec/changes/keel-table-column-template/evidence/screens/after-groups-1024.png",
+    "openspec/changes/keel-table-column-template/evidence/screens/after-groups-1280.png",
+    "openspec/changes/keel-table-column-template/evidence/screens/after-records-1024.png",
+    "openspec/changes/keel-table-column-template/evidence/screens/after-records-1280.png",
+    "openspec/changes/keel-table-column-template/evidence/screens/after-records-1440.png",
+    "openspec/changes/keel-table-column-template/evidence/screens/after-bots-390.png"
   ]
 }

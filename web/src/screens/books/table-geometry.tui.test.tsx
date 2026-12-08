@@ -126,7 +126,7 @@ for (const width of [1280, 1024, 1440]) {
       // 权限组 — the groups table's own template (four fixed tracks).
       await app.press("id:identity-segment-groups");
       await app.waitFor("id:groups-table");
-      const groupRow = "id:group-table-row-4a856a81-1111-4111-8111-4a856a814a85";
+      const groupRow = "id:group-row-4a856a81-1111-4111-8111-4a856a814a85";
       assertAligned(app, `${width} groups name`, "id:groups-table-head >> role:columnheader[权限组]", `${groupRow} >> role:cell[客服 客服组]`);
       assertAligned(app, `${width} groups type`, "id:groups-table-head >> role:columnheader[类型]", `${groupRow} >> role:cell[自定义]`);
       assertAligned(app, `${width} groups members`, "id:groups-table-head >> role:columnheader[成员]", `${groupRow} >> role:cell[8 人]`);

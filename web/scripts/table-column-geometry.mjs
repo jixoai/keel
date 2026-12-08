@@ -27,17 +27,18 @@
 import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB = resolve(HERE, "..");
 const REPO = resolve(WEB, "..");
 
-const args = { root: join(WEB, "dist/web/keel/Keel"), label: "after", report: null, shots: null, expectFail: false, port: 0 };
+const args = { root: join(WEB, "dist/web/keel/Keel"), rootLabel: null, label: "after", report: null, shots: null, expectFail: false, port: 0 };
 for (let index = 2; index < process.argv.length; index += 1) {
   const arg = process.argv[index];
   if (arg === "--root") args.root = resolve(process.argv[++index]);
+  else if (arg === "--root-label") args.rootLabel = process.argv[++index];
   else if (arg === "--label") args.label = process.argv[++index];
   else if (arg === "--report") args.report = resolve(process.argv[++index]);
   else if (arg === "--shots") args.shots = resolve(process.argv[++index]);
@@ -47,7 +48,7 @@ for (let index = 2; index < process.argv.length; index += 1) {
   else throw new Error(`unknown argument: ${arg}`);
 }
 if (args.help) {
-  console.log("usage: node scripts/table-column-geometry.mjs [--root <packaged-site>] [--label before|after] [--report <json>] [--shots <dir>] [--expect-fail]");
+  console.log("usage: node scripts/table-column-geometry.mjs [--root <packaged-site>] [--root-label <label>] [--label before|after] [--report <json>] [--shots <dir>] [--expect-fail]");
   process.exit(0);
 }
 if (!existsSync(join(args.root, "index.html"))) {
@@ -117,9 +118,9 @@ const check = (id, ok, detail) => {
 const shot = async (page, name) => {
   if (!args.shots) return;
   mkdirSync(args.shots, { recursive: true });
-  const path = join(args.shots, name);
-  await page.screenshot({ path });
-  screenshots.push(path);
+  const file = join(args.shots, name);
+  await page.screenshot({ path: file });
+  screenshots.push(relative(REPO, file));
 };
 
 const TABLES = [
@@ -293,8 +294,8 @@ try {
 const failed = checks.filter((entry) => !entry.ok);
 const report = {
   label: args.label,
-  root: args.root,
-  chrome: CHROME,
+  root: args.rootLabel ?? relative(REPO, args.root),
+  chrome: process.env.CHROME_PATH ? "CHROME_PATH" : "system default",
   generatedAt: new Date().toISOString(),
   ok: failed.length === 0,
   summary: { checks: checks.length, failed: failed.length },
@@ -310,11 +311,21 @@ if (args.report) {
 console.log(`${args.label}: ${report.summary.checks} checks, ${report.summary.failed} failed (${args.root})`);
 
 if (args.expectFail) {
-  if (failed.length === 0) {
-    console.error(`${args.label}: expected the pre-fix failures, but every check passed`);
+  // A page-load failure also produces failed checks; require the pre-fix
+  // signature this evidence is about, not merely "something failed".
+  const at = (table, width) => scenarios.find((entry) => entry.table === table && entry.width === width)?.geometry;
+  const bot1280 = at("bots", 1280);
+  const bot1024 = at("bots", 1024);
+  const signatures = [
+    ["bots@1280 maxDx >= 200", Number.isFinite(bot1280?.maxDx) && bot1280.maxDx >= 200],
+    ["bots@1024 maxDx >= 100", Number.isFinite(bot1024?.maxDx) && bot1024.maxDx >= 100],
+  ];
+  const missing = signatures.filter(([, ok]) => !ok).map(([name]) => name);
+  if (failed.length === 0 || missing.length > 0) {
+    console.error(`${args.label}: expected the pre-fix signature, but ${failed.length === 0 ? "every check passed" : `missing: ${missing.join(", ")}`}`);
     process.exit(1);
   }
-  console.log(`${args.label}: expected failures found (${failed.length}) — old build is distinguishable`);
+  console.log(`${args.label}: expected failures found (${failed.length}; ${signatures.map(([name]) => name).join(", ")}) — old build is distinguishable`);
   process.exit(0);
 }
 process.exit(failed.length === 0 ? 0 : 1);
