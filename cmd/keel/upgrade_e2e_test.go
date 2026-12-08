@@ -226,7 +226,16 @@ func TestDesktopStopWorksWithoutACoordinator(t *testing.T) {
 	done := make(chan error, 1)
 	go func() { done <- runServe(ctx, opts) }()
 	run := &liteRun{cancel: cancel, done: done, ready: ready, addr: opts.Addr}
-	t.Cleanup(func() { run.stop(t) })
+	// The success path below consumes done; a failure path still needs a stop,
+	// so cleanup cancels and only drains the channel when the test did not.
+	var drained bool
+	t.Cleanup(func() {
+		if drained {
+			cancel()
+			return
+		}
+		run.stop(t)
+	})
 	waitLiteReady(t, run)
 
 	client := &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{Proxy: nil}}
@@ -240,8 +249,18 @@ func TestDesktopStopWorksWithoutACoordinator(t *testing.T) {
 		t.Fatalf("stop without a coordinator = %d (%s); want 200: the desktop must be stoppable", res.StatusCode, payload)
 	}
 
-	// The host stop must actually end serve and release the listener.
-	run.stop(t)
+	// The host stop must actually end serve and release the listener. Waiting on
+	// run.done (not a cancel we issue ourselves) is what attributes the exit to
+	// the route under test rather than to the test's own cleanup.
+	select {
+	case serveErr := <-run.done:
+		if serveErr != nil {
+			t.Fatalf("serve returned %v after the stop request", serveErr)
+		}
+	case <-time.After(30 * time.Second):
+		t.Fatal("the stop route did not end serve; the host stop was never effective")
+	}
+	drained = true
 	rebound, err := net.Listen("tcp", opts.Addr)
 	if err != nil {
 		t.Fatalf("port %s still bound after the desktop stop: %v", opts.Addr, err)
@@ -250,11 +269,7 @@ func TestDesktopStopWorksWithoutACoordinator(t *testing.T) {
 	select {
 	case <-stopCh:
 	default:
-		select {
-		case <-run.done:
-		default:
-			t.Fatal("the host stop was never invoked by the route")
-		}
+		t.Fatal("the host stop was never invoked by the route")
 	}
 }
 
@@ -297,13 +312,17 @@ func TestDesktopStopIsReachableWhileDraining(t *testing.T) {
 			t.Fatalf("stop #%d during drain = %d (%s); want 200", i+1, res.StatusCode, payload)
 		}
 	}
-	// A new API write is refused by the shutdown drain the stop began.
+	// A new API write is refused by the shutdown drain the stop began, with the
+	// contract's shape: 503 plus a Retry-After, not just "some non-200".
 	res, err := client.Post("http://"+opts.Addr+"/v1/sessions", "application/json", strings.NewReader(`{}`))
 	if err != nil {
 		t.Fatalf("session write during the drain: %v", err)
 	}
 	res.Body.Close()
-	if res.StatusCode == http.StatusOK {
-		t.Fatalf("a shutdown drain still admitted a session write (%d)", res.StatusCode)
+	if res.StatusCode != http.StatusServiceUnavailable {
+		t.Fatalf("a shutdown drain answered a session write with %d; want 503", res.StatusCode)
+	}
+	if strings.TrimSpace(res.Header.Get("Retry-After")) == "" {
+		t.Fatal("the drain refusal carried no Retry-After hint")
 	}
 }

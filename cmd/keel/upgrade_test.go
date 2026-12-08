@@ -564,3 +564,121 @@ func TestRuntimeRootContainsResolvesARelativeRoot(t *testing.T) {
 		t.Fatalf("a relative KEEL_HOME no longer claims its own image %q", absoluteImage)
 	}
 }
+
+// TestStopFallbackRefusesNonLoopbackAddr pins the first half of the pid-kill
+// guard: health's pid is the PEER's pid, so an --addr that is not loopback
+// would SIGTERM a same-numbered local stranger. The fallback must refuse
+// before any process is ended.
+func TestStopFallbackRefusesNonLoopbackAddr(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("KEEL_HOME", home)
+	// A peer that answers 404 for stop (an older build) and reports this
+	// install's homeId, so only the loopback rule is under test.
+	info := instanceInfo{PID: os.Getpid(), HomeID: homeID(), Version: "0.10.0"}
+	oldProbe, oldEnd := probeInstanceFunc, endProcessFunc
+	t.Cleanup(func() { probeInstanceFunc, endProcessFunc = oldProbe, oldEnd })
+	probeInstanceFunc = func(string) (instanceInfo, bool) { return info, true }
+	var ended atomic.Int32
+	endProcessFunc = func(int) error { ended.Add(1); return nil }
+
+	oldRequest := requestStopFunc
+	t.Cleanup(func() { requestStopFunc = oldRequest })
+	requestStopFunc = func(string) error { return errStopRouteUnavailable }
+
+	err := stopInstance("10.1.2.3:13750", info)
+	if err == nil {
+		t.Fatal("a non-loopback address was accepted for a pid kill")
+	}
+	if ended.Load() != 0 {
+		t.Fatalf("a non-loopback address killed a local pid (%d)", ended.Load())
+	}
+	if !strings.Contains(err.Error(), "not a loopback address") {
+		t.Fatalf("refusal is not actionable: %v", err)
+	}
+}
+
+// TestStopFallbackRequiresTheSameHome pins the second half: a loopback peer
+// that does not report this install's homeId (or omits it) cannot prove the
+// pid belongs here, so nothing is killed.
+func TestStopFallbackRequiresTheSameHome(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("KEEL_HOME", home)
+	oldProbe, oldEnd, oldRequest := probeInstanceFunc, endProcessFunc, requestStopFunc
+	t.Cleanup(func() { probeInstanceFunc, endProcessFunc, requestStopFunc = oldProbe, oldEnd, oldRequest })
+	requestStopFunc = func(string) error { return errStopRouteUnavailable }
+	var ended atomic.Int32
+	endProcessFunc = func(int) error { ended.Add(1); return nil }
+
+	for _, tc := range []struct {
+		name   string
+		homeID string
+	}{
+		{"omitted", ""},
+		{"foreign", "/somewhere/else"},
+	} {
+		ended.Store(0)
+		info := instanceInfo{PID: os.Getpid(), HomeID: tc.homeID, Version: "0.10.0"}
+		probeInstanceFunc = func(string) (instanceInfo, bool) { return info, true }
+		if err := stopInstance("127.0.0.1:13750", info); err == nil {
+			t.Fatalf("%s homeId: the pid fallback accepted an unproven pid", tc.name)
+		}
+		if ended.Load() != 0 {
+			t.Fatalf("%s homeId: an unproven pid was killed (%d)", tc.name, ended.Load())
+		}
+	}
+}
+
+// TestStopFallbackAllowsALoopbackPeerOfThisHome is the positive control: only
+// loopback + this install's homeId + a 404 (an older peer without the route)
+// reaches the pid.
+func TestStopFallbackAllowsALoopbackPeerOfThisHome(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("KEEL_HOME", home)
+	info := instanceInfo{PID: os.Getpid(), HomeID: homeID(), Version: "0.10.0"}
+	oldProbe, oldEnd, oldRequest := probeInstanceFunc, endProcessFunc, requestStopFunc
+	t.Cleanup(func() { probeInstanceFunc, endProcessFunc, requestStopFunc = oldProbe, oldEnd, oldRequest })
+	probeInstanceFunc = func(string) (instanceInfo, bool) { return info, true }
+	requestStopFunc = func(string) error { return errStopRouteUnavailable }
+	var ended atomic.Int32
+	endProcessFunc = func(int) error { ended.Add(1); return nil }
+
+	if err := stopInstance("127.0.0.1:13750", info); err != nil {
+		t.Fatalf("loopback + same home + no route should fall back to the pid: %v", err)
+	}
+	if ended.Load() != 1 {
+		t.Fatalf("pid fallback ended %d processes; want 1", ended.Load())
+	}
+}
+
+// TestStop503IsNotAnOlderPeer pins the mis-mapping the review found: 503 comes
+// from requireAdmin ("KEEL_ADMIN_KEY is not set") on a serve/daemon, NOT from
+// a missing route, so it must not be treated as permission to kill a pid. An
+// old peer without the route answers 404 through the access gate.
+func TestStop503IsNotAnOlderPeer(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, `{"error":"admin api is disabled: KEEL_ADMIN_KEY is not set"}`, http.StatusServiceUnavailable)
+	}))
+	t.Cleanup(srv.Close)
+	err := requestStop(strings.TrimPrefix(srv.URL, "http://"))
+	if errors.Is(err, errStopRouteUnavailable) {
+		t.Fatal("503 was treated as a missing stop route; the pid fallback would then kill an unproven process")
+	}
+	if err == nil {
+		t.Fatal("503 was reported as a successful stop")
+	}
+	if !strings.Contains(err.Error(), "503") {
+		t.Fatalf("503 failure is not diagnosable: %v", err)
+	}
+}
+
+// TestStop404IsAnOlderPeer is the positive control for the route fact: an
+// older peer's access gate answers 404, which is what the pid fallback is for.
+func TestStop404IsAnOlderPeer(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, `{"error":"route not found"}`, http.StatusNotFound)
+	}))
+	t.Cleanup(srv.Close)
+	if err := requestStop(strings.TrimPrefix(srv.URL, "http://")); !errors.Is(err, errStopRouteUnavailable) {
+		t.Fatalf("404 = %v; want errStopRouteUnavailable so the pid fallback runs", err)
+	}
+}

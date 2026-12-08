@@ -779,22 +779,29 @@ func replaceDir(src, dst string) error {
 	if err := renameDir(src, dst); err != nil {
 		if backup != "" {
 			if restoreErr := renameDir(backup, dst); restoreErr != nil {
-				return fmt.Errorf("install runtime: %w (old runtime left at %s; restoring it failed: %v; close the process named above and run `keel start` again)",
+				return fmt.Errorf("install runtime: %w (the previous runtime is still at %s; restoring it failed: %v; free that path and move it back, or close the process named above and run `keel start` again)",
 					err, backup, restoreErr)
 			}
 		}
 		return fmt.Errorf("install runtime: %w", err)
 	}
-	if backup != "" {
-		// One generation stays at <dst>.previous for rollback. A fallback
-		// move (the previous name was still held) is normalized back to that
-		// name so the next upgrade cleans it the same way.
-		if backup != dst+".previous" {
-			_ = os.RemoveAll(dst + ".previous")
-			if err := renameDir(backup, dst+".previous"); err != nil {
-				_ = os.RemoveAll(backup)
-			}
-		}
+	if backup == "" {
+		return nil
+	}
+	// The new tree is installed, so the previous generation is the rollback
+	// target: promote it to <dst>.previous, replacing the older generation
+	// only now (it was kept untouched while the install could still fail).
+	// A failure here loses nothing: the backup tree stays where it is and the
+	// return value says so, because an unusable backup is the bug we are
+	// guarding against.
+	previous := dst + ".previous"
+	if err := os.RemoveAll(previous); err != nil {
+		return fmt.Errorf("installed %s, but the previous rollback tree %s could not be replaced: %w (the earlier runtime is still at %s)",
+			dst, previous, err, backup)
+	}
+	if err := renameDir(backup, previous); err != nil {
+		return fmt.Errorf("installed %s, but the rollback tree %s could not be moved to %s: %w (the earlier runtime is still at %s)",
+			dst, backup, previous, err, backup)
 	}
 	return nil
 }
@@ -802,12 +809,17 @@ func replaceDir(src, dst string) error {
 // moveAsideDir renames dst out of the way so the new tree can take its place.
 // It returns the path the old tree now lives at ("" when dst does not exist).
 //
+// It never deletes anything: the previous generation at <dst>.previous is a
+// separate tree that replaceDir promotes only after the new tree is installed,
+// and the moved tree itself is the backup replaceDir restores on failure. The
+// target is a unique per-process name, never <dst>.previous: renaming onto an
+// existing non-empty directory fails with ENOTEMPTY/EEXIST on every platform,
+// and that failure would masquerade as a file lock.
+//
 // The rename is retried only when the platform reports a file lock: a native
 // client that is still exiting keeps the directory open for a moment, and the
-// bounded retry rides that out. A non-lock failure (permissions, a stale
-// .previous) switches to the per-process fallback name instead of spinning.
-// On final failure the error names the directory, the rename target and the
-// holding processes, and the old tree is untouched.
+// bounded retry rides that out. On final failure the error names the directory,
+// the rename target and the holding processes, and the old tree is untouched.
 func moveAsideDir(dst string) (string, error) {
 	if _, err := os.Stat(dst); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -815,73 +827,50 @@ func moveAsideDir(dst string) (string, error) {
 		}
 		return "", err
 	}
-	previous := dst + ".previous"
+	// A per-process name is unique by construction; a leftover from an earlier
+	// interrupted run of THIS pid cannot exist, and a leftover from another pid
+	// is unrelated evidence that the sweep below removes only after a move.
 	fallback := fmt.Sprintf("%s.old-%d", dst, os.Getpid())
-	// Order matters: move the CURRENT tree aside FIRST, and only touch the
-	// previous generation after that move succeeded. The old .previous is the
-	// only rollback tree, so deleting it before the rename would leave the
-	// install with no rollback when every rename target fails.
 	var lastErr error
-	lastTarget := previous
-	moved := ""
-	{
-		target := previous
-		for attempt := 1; attempt <= renameDirAttempts; attempt++ {
-			err := renameDir(dst, target)
-			if err == nil {
-				moved = target
-				break
-			}
-			lastErr = err
-			if !isRuntimeLockErr(err) || attempt == renameDirAttempts {
-				break
-			}
-			time.Sleep(renameDirDelay)
+	for attempt := 1; attempt <= renameDirAttempts; attempt++ {
+		err := renameDir(dst, fallback)
+		if err == nil {
+			// Sweep leftovers from interrupted upgrades of OTHER pids. A
+			// leftover of this pid cannot exist (the rename above just
+			// consumed its name), and the tree we just moved is excluded
+			// explicitly so a glob pattern can never re-delete it.
+			_ = sweepStaleMovedTrees(dst, fallback)
+			return fallback, nil
 		}
-	}
-	if moved == "" {
-		// The .previous name itself is held (a stale tree another process is
-		// using). The current tree is still in place, so this is not a data
-		// loss: it may move under the per-process fallback name instead.
-		target := fallback
-		lastTarget = target
-		for attempt := 1; attempt <= renameDirAttempts; attempt++ {
-			err := renameDir(dst, target)
-			if err == nil {
-				moved = target
-				break
-			}
-			lastErr = err
-			if !isRuntimeLockErr(err) || attempt == renameDirAttempts {
-				break
-			}
-			time.Sleep(renameDirDelay)
+		lastErr = err
+		if !isRuntimeLockErr(err) || attempt == renameDirAttempts {
+			break
 		}
+		time.Sleep(renameDirDelay)
 	}
-	if moved == "" {
-		return "", &runtimeLockedError{
-			Path:    dst,
-			Target:  lastTarget,
-			Err:     lastErr,
-			Holders: runtimeDirHolders(dst),
+	return "", &runtimeLockedError{
+		Path:    dst,
+		Target:  fallback,
+		Err:     lastErr,
+		Holders: runtimeDirHolders(dst),
+	}
+}
+
+// sweepStaleMovedTrees removes per-pid backups left by an interrupted upgrade
+// that are not the tree just moved. Those have no marker and cannot be
+// promoted, so they are garbage; the live backup is never a candidate.
+func sweepStaleMovedTrees(dst, keep string) error {
+	leftovers, err := filepath.Glob(dst + ".old-*")
+	if err != nil {
+		return err
+	}
+	for _, leftover := range leftovers {
+		if leftover == keep {
+			continue
 		}
+		_ = os.RemoveAll(leftover)
 	}
-	// The current tree now lives at moved, so the generation before it (the
-	// stale .previous) is superseded and the leftover pid fallbacks from an
-	// interrupted upgrade are unusable (no marker). Sweep them only now.
-	if moved != previous {
-		_ = os.RemoveAll(previous)
-	}
-	_ = os.RemoveAll(fallback)
-	if leftovers, err := filepath.Glob(dst + ".old-*"); err == nil {
-		for _, leftover := range leftovers {
-			if leftover == moved {
-				continue
-			}
-			_ = os.RemoveAll(leftover)
-		}
-	}
-	return moved, nil
+	return nil
 }
 
 func safeArchiveLink(dst, link string) bool {

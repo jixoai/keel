@@ -201,8 +201,11 @@ func TestMoveAsideDirSweepsOnlyStalePidFallbacks(t *testing.T) {
 	if err != nil {
 		t.Fatalf("moveAsideDir = %v", err)
 	}
-	if backup != dst+".previous" {
-		t.Fatalf("backup = %q; want %q", backup, dst+".previous")
+	// The moved tree always lands at the unique per-process name; promoting it
+	// to <dst>.previous is replaceDir's job, after the new tree is in place.
+	want := fmt.Sprintf("%s.old-%d", dst, os.Getpid())
+	if backup != want {
+		t.Fatalf("backup = %q; want %q", backup, want)
 	}
 	if _, err := os.Stat(stale); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("stale fallback survived: %v", err)
@@ -263,5 +266,94 @@ func TestMoveAsideDirKeepsRollbackWhenTheMoveFails(t *testing.T) {
 	}
 	if data, err := os.ReadFile(filepath.Join(rollback, "Keel.exe")); err != nil || string(data) != "previous generation" {
 		t.Fatalf("rollback tree = %q err=%v; it must survive a failed move", data, err)
+	}
+}
+
+// TestSecondUpgradeKeepsRollback is the regression the first reorder missed:
+// the SECOND upgrade already has a non-empty .previous, so a move targeting
+// .previous fails (ENOTEMPTY) and the tree takes the per-process name. The
+// move must not then delete either tree, and after the install succeeds
+// .previous must be the previous generation and readable.
+func TestSecondUpgradeKeepsRollback(t *testing.T) {
+	root := t.TempDir()
+	dst := filepath.Join(root, "client")
+	writeTreeFile(t, filepath.Join(dst, "Keel.exe"), "second generation")
+	writeTreeFile(t, filepath.Join(dst+".previous", "Keel.exe"), "first generation")
+
+	src := root + ".client.tmp-2"
+	writeTreeFile(t, filepath.Join(src, "Keel.exe"), "third generation")
+
+	f := &fakeRename{}
+	withFakeRename(t, f, false)
+	if err := replaceDir(src, dst); err != nil {
+		t.Fatalf("second upgrade = %v", err)
+	}
+	if data, err := os.ReadFile(filepath.Join(dst, "Keel.exe")); err != nil || string(data) != "third generation" {
+		t.Fatalf("installed tree = %q err=%v", data, err)
+	}
+	// Exactly one generation stays for rollback, and it is the tree the
+	// second upgrade replaced.
+	if data, err := os.ReadFile(filepath.Join(dst+".previous", "Keel.exe")); err != nil || string(data) != "second generation" {
+		t.Fatalf("rollback tree = %q err=%v; want the replaced generation", data, err)
+	}
+	// No per-pid leftovers remain.
+	if leftovers, err := filepath.Glob(dst + ".old-*"); err == nil && len(leftovers) != 0 {
+		t.Fatalf("leftover moved trees after a successful upgrade: %v", leftovers)
+	}
+}
+
+// TestSecondUpgradeInstallFailureRestoresTree pins the catastrophic case: when
+// the install rename fails on a SECOND upgrade, the current tree must come
+// back from the backup and the older .previous must still be reachable. Before
+// the fix the just-moved tree was deleted, so the restore had no source and the
+// runtime directory was left empty.
+func TestSecondUpgradeInstallFailureRestoresTree(t *testing.T) {
+	root := t.TempDir()
+	dst := filepath.Join(root, "client")
+	writeTreeFile(t, filepath.Join(dst, "Keel.exe"), "second generation")
+	writeTreeFile(t, filepath.Join(dst+".previous", "Keel.exe"), "first generation")
+	src := root + ".client.tmp-2"
+	writeTreeFile(t, filepath.Join(src, "Keel.exe"), "third generation")
+
+	f := &fakeRename{failAll: true}
+	withFakeRename(t, f, true)
+	err := replaceDir(src, dst)
+	if err == nil {
+		t.Fatal("replaceDir accepted an install that cannot rename")
+	}
+	// The current tree is restored where it was, and the rollback generation
+	// was never touched.
+	if data, err := os.ReadFile(filepath.Join(dst, "Keel.exe")); err != nil || string(data) != "second generation" {
+		t.Fatalf("current tree after a failed second upgrade = %q err=%v; it must be restored", data, err)
+	}
+	if data, err := os.ReadFile(filepath.Join(dst+".previous", "Keel.exe")); err != nil || string(data) != "first generation" {
+		t.Fatalf("rollback tree after a failed second upgrade = %q err=%v; it must be untouched", data, err)
+	}
+}
+
+// TestMoveAsideDirNeverDeletesTheMovedTree pins the exact bug of the first
+// fix: the per-pid name must not be swept as if it were a leftover. The moved
+// tree is the restore source, so deleting it loses the runtime.
+func TestMoveAsideDirNeverDeletesTheMovedTree(t *testing.T) {
+	root := t.TempDir()
+	dst := filepath.Join(root, "client")
+	writeTreeFile(t, filepath.Join(dst, "Keel.exe"), "current")
+	writeTreeFile(t, filepath.Join(dst+".previous", "Keel.exe"), "previous generation")
+
+	f := &fakeRename{}
+	withFakeRename(t, f, false)
+	backup, err := moveAsideDir(dst)
+	if err != nil {
+		t.Fatalf("moveAsideDir = %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(backup, "Keel.exe")); err != nil {
+		t.Fatalf("the moved tree was deleted: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dst+".previous", "Keel.exe")); err != nil {
+		t.Fatalf("the older rollback tree was deleted by the move: %v", err)
+	}
+	// dst itself is empty again, because the tree moved away.
+	if _, err := os.Stat(dst); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("dst still exists after the move: %v", err)
 	}
 }

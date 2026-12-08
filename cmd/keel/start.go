@@ -256,8 +256,14 @@ func runStartCmd(args []string, stdout, stderr io.Writer) int {
 			}
 			exit.AttachNative(native)
 		}()
-	} else if !*noOpen {
-		go openWhenReady(serveCtx, *addr, stderr)
+	} else {
+		// No client means no launch goroutine to join. Recording the launch as
+		// finished here is what keeps WaitLaunch from waiting out its grace on
+		// every browser-fallback start.
+		exit.LaunchFinished()
+		if !*noOpen {
+			go openWhenReady(serveCtx, *addr, stderr)
+		}
 	}
 	err = runServe(serveCtx, opts)
 	exit.ServeReturned(err)

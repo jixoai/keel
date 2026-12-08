@@ -61,7 +61,10 @@ var (
 	processAliveFunc = processAlive
 	// endProcessFunc is the terminate seam: a test asserts a refused credential
 	// and a changed pid never reach it.
-	endProcessFunc     = endProcess
+	endProcessFunc = endProcess
+	// requestStopFunc is the stop-route seam: a test drives the status mapping
+	// and the pid-fallback guards without a listener.
+	requestStopFunc    = requestStop
 	confirmUpgradeFunc = confirmUpgrade
 	notifyFailureFunc  = notifyFailure
 	installRuntimeFunc = ensureRuntime
@@ -190,7 +193,7 @@ func normalizeHomeID(raw string) string {
 //     would hit a stranger, so the fallback re-probes first and gives up when
 //     the identity changed.
 func stopInstance(addr string, info instanceInfo) error {
-	err := requestStop(addr)
+	err := requestStopFunc(addr)
 	if err == nil {
 		return nil
 	}
@@ -203,20 +206,45 @@ func stopInstance(addr string, info instanceInfo) error {
 	if info.PID <= 0 {
 		return fmt.Errorf("%v, and it reports no pid; close it from the tray (退出 Keel), then run `keel start` again", err)
 	}
-	if mine := homeID(); info.HomeID != "" && mine != "" && info.HomeID != mine {
-		return fmt.Errorf("the instance at %s belongs to a different KEEL_HOME (%s); refusing to stop it", addr, info.HomeID)
+	// The pid fallback ends a process this command did not start, so it must
+	// prove the pid is local and belongs to this install:
+	//   - the address must be loopback. health's pid is the peer's pid, so an
+	//     --addr pointing at another machine would otherwise SIGTERM a same-
+	//     numbered local stranger.
+	//   - the peer must report the SAME non-empty homeId as this KEEL_HOME. A
+	//     peer that omits it cannot be identified, and one that reports another
+	//     install is not ours to stop.
+	if !loopbackAddr(addr) {
+		return fmt.Errorf("%v; %s is not a loopback address, so its reported pid is on another host and cannot be checked locally. Stop it from that host's tray (退出 Keel), or run `keel start` there", err, addr)
+	}
+	mine := homeID()
+	if info.HomeID == "" || mine == "" || normalizeHomeID(info.HomeID) != normalizeHomeID(mine) {
+		return fmt.Errorf("%v; the instance at %s did not report this install's KEEL_HOME (%s, peer reported %q), so its pid is not proven to belong to this installation. Close it from the tray (退出 Keel), then run `keel start` again",
+			err, addr, mine, info.HomeID)
 	}
 	// The pid was reported by an earlier health answer; confirm the same pid still
-	// answers before ending it, so a process that exited and had its pid recycled
-	// between the probe and this kill is never hit.
+	// answers (and still reports this home) before ending it, so a process that
+	// exited and had its pid recycled between the probe and this kill is never hit.
 	current, ok := probeInstanceFunc(addr)
-	if !ok || current.PID != info.PID {
+	if !ok || current.PID != info.PID || normalizeHomeID(current.HomeID) != normalizeHomeID(mine) {
 		return fmt.Errorf("the instance at %s changed identity before it could be stopped (health now reports pid %d); nothing was killed, run `keel start` again", addr, current.PID)
 	}
 	if err := endProcessFunc(info.PID); err != nil {
 		return fmt.Errorf("stop pid %d: %w; close it from the tray (退出 Keel), then run `keel start` again", info.PID, err)
 	}
 	return nil
+}
+
+// loopbackAddr reports whether addr names only the loopback interface, which is
+// the precondition for trusting a pid a peer reported: the pid is then a
+// process on this host.
+func loopbackAddr(addr string) bool {
+	host, _, err := net.SplitHostPort(strings.TrimSpace(addr))
+	if err != nil {
+		host = strings.TrimSpace(addr)
+	}
+	ip := net.ParseIP(strings.Trim(host, "[]"))
+	return ip != nil && ip.IsLoopback()
 }
 
 var (
@@ -248,14 +276,15 @@ func requestStop(addr string) error {
 		return nil
 	case http.StatusNotFound, http.StatusMethodNotAllowed, http.StatusNotImplemented:
 		// No route, or a route this older peer cannot serve: the pid health
-		// reported is the fallback.
+		// reported is the fallback (subject to stopInstance's loopback and
+		// same-home proof). A gate that never heard of the route answers 404.
 		return errStopRouteUnavailable
 	case http.StatusServiceUnavailable:
-		// An older peer that predates the stop path answers 503 ("runtime
-		// control is not configured"). That is the same fact as a missing
-		// route, not a hard protocol error: falling back to the pid keeps an
-		// upgrade working across a version boundary instead of aborting it.
-		return errStopRouteUnavailable
+		// 503 is NOT "no route": requireAdmin answers it when KEEL_ADMIN_KEY is
+		// unset, i.e. a serve/daemon deployment the spec says must refuse. It
+		// says nothing about whether a pid may be ended, so it must not reach
+		// the pid fallback.
+		return fmt.Errorf("stop request: the running Keel answered 503 (its operator API is disabled); set KEEL_ADMIN_KEY or close it from the tray (退出 Keel)")
 	case http.StatusUnauthorized, http.StatusForbidden:
 		return errStopNotPermitted
 	default:
