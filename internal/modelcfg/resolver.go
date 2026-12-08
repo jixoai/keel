@@ -267,46 +267,106 @@ func resolveModel(provider ProviderConfig, modelID string, doc document) ModelVi
 // Within one layer the array order is the priority; later matches patch over
 // earlier ones. Site rules are matched against the normalized base URL.
 func evaluateModelConfig(provider ProviderConfig, modelID string, doc document) (map[string]any, bool) {
-	config := map[string]any{}
-	exact := false
+	merged := mergeModelRules(provider.ID, provider.API.Type, provider.API.BaseURL, modelID, doc, false)
+	return merged.config, merged.exact
+}
+
+// ruleMerge is one pass over the rule layers.
+type ruleMerge struct {
+	// config is the JSON Merge Patch result in the executor's order.
+	config map[string]any
+	// exact reports that an exact rule named the model: a modelRules,
+	// modelApiRules or siteRules entry without a glob, or a providerModelRules
+	// entry. A model no exact rule names is baseline-derived, and servicehost
+	// withholds its context window from the compaction path.
+	exact bool
+	// addressed names the groups an exact rule addresses (states or clears).
+	// The declaration view intersects it with the merged config: a group it
+	// addresses and the config states is declared with the effective (executed)
+	// value; a group it addresses but the config no longer states is cleared. A
+	// group only glob rules mention is addressed by nothing here, so it is
+	// never credited to the user layer. It is populated by the declaration view
+	// only (exactOnly); the execution view leaves it zero.
+	addressed DeclarationGroups
+}
+
+// mergeModelRules is the one rule-merge implementation, shared by resolution
+// (which decides what executes) and ExactModelDeclaration (which tells the
+// probe which groups a document states exactly). The two must never scan the
+// rules independently: a layer added to one scan but not the other would make
+// the probe report a fact that does not execute, which is exactly the drift
+// issue #100 found.
+//
+// Layers, in order (later patches over earlier ones):
+//
+//	modelRules           — model glob, any API type/base URL
+//	modelApiRules        — model glob + matching apiType
+//	siteRules            — model glob + matching normalized base URL
+//	providerModelRules   — exact (providerId, modelId)
+//
+// exactOnly selects the declaration view: it records the groups the exact
+// rules address. An entry that carries a glob names a family, not this model,
+// so it cannot be an exact declaration and is never credited this way at any
+// layer (a site rule is no more specific about the model than a global rule
+// is). An entry without a glob names the model itself, so it both clears
+// Baseline (the execution view) and declares the groups it addresses (the
+// declaration view). The config merge itself is identical in both views —
+// globs included — so a declared group carries the value that actually wins,
+// even when a later family rule patches over the exact rule.
+func mergeModelRules(providerID, apiType, baseURL, modelID string, doc document, exactOnly bool) ruleMerge {
+	merged := ruleMerge{config: map[string]any{}}
+	addressed := DeclarationGroups{}
+	markAddressed := func(patch map[string]any) {
+		if exactOnly {
+			addressed = addressed.union(addressedGroups(patch))
+		}
+	}
 
 	for _, rule := range doc.modelRules {
 		if !matchModelGlob(rule.match, modelID) {
 			continue
 		}
-		config = mergeJSONObjects(config, rule.config)
+		merged.config = mergeJSONObjects(merged.config, rule.config)
 		if !hasGlobWildcard(rule.match) {
-			exact = true
+			merged.exact = true
+			markAddressed(rule.config)
 		}
 	}
 	for _, rule := range doc.modelAPIRules {
-		if !matchModelGlob(rule.match, modelID) || !strings.EqualFold(rule.apiType, provider.API.Type) {
+		if !matchModelGlob(rule.match, modelID) || !strings.EqualFold(rule.apiType, apiType) {
 			continue
 		}
-		config = mergeJSONObjects(config, rule.config)
+		merged.config = mergeJSONObjects(merged.config, rule.config)
 		if !hasGlobWildcard(rule.match) {
-			exact = true
+			merged.exact = true
+			markAddressed(rule.config)
 		}
 	}
-	if baseURL := normalizeBaseURL(provider.API.BaseURL); baseURL != "" {
+	if normalizedBaseURL := normalizeBaseURL(baseURL); normalizedBaseURL != "" {
 		for _, rule := range doc.siteRules {
 			if !matchModelGlob(rule.match, modelID) {
 				continue
 			}
-			if normalizeBaseURL(rule.baseURL) != baseURL {
+			if normalizeBaseURL(rule.baseURL) != normalizedBaseURL {
 				continue
 			}
-			config = mergeJSONObjects(config, rule.config)
+			merged.config = mergeJSONObjects(merged.config, rule.config)
+			if !hasGlobWildcard(rule.match) {
+				merged.exact = true
+				markAddressed(rule.config)
+			}
 		}
 	}
 	for _, rule := range doc.providerModelRules {
-		if rule.providerID != provider.ID || rule.modelID != modelID {
+		if rule.providerID != providerID || rule.modelID != modelID {
 			continue
 		}
-		config = mergeJSONObjects(config, rule.config)
-		exact = true
+		merged.config = mergeJSONObjects(merged.config, rule.config)
+		merged.exact = true
+		markAddressed(rule.config)
 	}
-	return config, exact
+	merged.addressed = addressed
+	return merged
 }
 
 func decodeModelConfig(config map[string]any) (ModelConfig, error) {
