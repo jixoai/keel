@@ -73,9 +73,11 @@
 ## 7. 全量 TUI 套件的既有失败（不属于本 change）
 
 - [x] 7.1 `nsh test --target tui` 全量 767 项里 15 项失败，集中在 4 个文件；同一批测试在
-      基线 `9b8a3f05` 的独立 worktree（`/tmp/keel-base-check`）上同样失败，证明不是本
-      change 引入：`src/data/identity-access.test.ts`（范围上限文案
-      `Team` vs `本团队`）、`src/data/shares.test.ts`（`Shared 2` vs `已共享 2`）、
+      基线 `9b8a3f05` 的独立 worktree 上同样失败，证明不是本 change 引入：
+      `src/data/identity-access.test.ts`（范围上限文案 `Team` vs `本团队`）、
+      `src/data/shares.test.ts`（`Shared 2` vs `已共享 2`）、
       `src/open-intelligent/catalog/inventory.test.ts`（计数 101 vs 104）、
-      `src/plugins/slots.tui.test.tsx`（终端不可用文案）。
-      证据：本 change 相关的 alignment / input-group / settings-* 测试全绿。
+      `src/plugins/slots.tui.test.tsx`（终端不可用文案）、
+      `src/screens/books/i18n-english.tui.test.tsx` 3 项（既有中文字面量与英文界面断言冲突）。
+      证据：本 change 相关的 alignment / input-group / settings-* 测试全绿；
+      基线 worktree 上逐个复跑这 5 个文件，结果与全量运行一致。
