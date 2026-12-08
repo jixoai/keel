@@ -169,8 +169,21 @@ reasoningLevels[], supportsImage, supportsTools, source}`。`models` 仍是纯 i
   `modalities{input:[…],output:[…]}`（只读 `input`；`output` 与未知键忽略；
   存在但 input 为空 = 未发布，不伪造成 text-only）；`reasoning_levels[]` /
   `efforts[]`；
-- Anthropic `/v1/models` 官方字段：`max_input_tokens`、`max_tokens`、
-  `capabilities.image_input`、`capabilities.thinking`、`capabilities.tool_use`；
+- OpenRouter 目录形状（`GET /api/v1/models`）：窗口是条目级 `context_length`，
+  并提供器级副本 `top_provider.context_length`；输出上限是
+  `top_provider.max_completion_tokens`；模态在
+  `architecture.input_modalities`（`file` 归一为 `pdf`）；工具能力仍由
+  `supported_parameters[]` 声明。`context_length` **只是兜底**：显式的
+  `context_window` / `max_input_tokens` 在任意容器里出现都优先（实测 1M 上下文
+  的条目修复前会落到 128K 保守默认）。
+- Anthropic `/v1/models` 官方字段：`max_input_tokens`、`max_tokens`，以及官方
+  `capabilities` 对象——`batch` / `citations` / `code_execution` /
+  `context_management` / `effort` / `image_input` / `pdf_input` /
+  `server_tools` / `structured_outputs` / `thinking`（本解析器读取
+  `image_input`、`pdf_input`、`thinking`；其余键保留未解析，忽略不报错）。
+  **官方集合没有 `tool_use`**：Anthropic 的 `/v1/models` 不发布客户端工具能力，
+  所以官方响应下 `supportsTools` 保持"未发布"，由内置目录或保守默认补；
+  `tool_use` 只作为第三方兼容别名继续读取，不是官方字段。
 - Ollama：`details.context_length`、`model_info.<arch>.context_length`、`data`/`models`
   两种数组形状（`/api/tags` 风格）。
 
@@ -182,6 +195,13 @@ reasoningLevels[], supportsImage, supportsTools, source}`。`models` 仍是纯 i
 **已知边界**：目录匹配只认"某个目录 provider 的 `modelIds` 或精确规则点名过这个
 id"；`model_info` 里取不到 `context_length` 时不猜。思考档位只保留运行时闭集
 （`off|minimal|low|medium|high|xhigh|max`），与请求补丁映射无关（本变更不动发送路径）。
+
+**发现只读单页**：一次探测发一个 `/models` 请求，不跟随游标。Anthropic
+`/v1/models` 的分页（请求参数 `after_id` / `before_id`，响应
+`has_more`/`first_id`/`last_id`）与 Ollama `/api/show` 的按模型详情都**未实现**，
+列为 follow-up；真实可达的形态是本文列出的那些键，不宣称"完整分页/全量详情"。
+Anthropic 的 `structured_outputs` / `effort` / `batch` 等官方能力键目前只透传忽略
+（不映射到 `supportsTools` 或思考档）。
 
 **id 与 display_name**（issue #82）：`/models` 的 `id` 是**执行身份**——文档
 `modelIds`、`selection` 与请求 body 都写它；`display_name` 只是给读者看的标签

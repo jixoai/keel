@@ -306,46 +306,78 @@ func TestProviderProbeReadsOpenAIExtensions(t *testing.T) {
 	}
 }
 
-// TestProviderProbeReadsAnthropicOfficialFields: /v1/models official
-// max_input_tokens / max_tokens / capabilities are read for the anthropic
-// protocol, and an explicit false is a reported fact.
+// TestProviderProbeReadsAnthropicOfficialFields: the real /v1/models answer
+// (max_input_tokens / max_tokens / the official ModelCapabilities object) is
+// read for the anthropic protocol, an explicit false is a published fact, and
+// client tool support — which the official endpoint does NOT publish — comes
+// from the catalog for a catalog-named model and from the conservative default
+// for an unknown one (issue #82 review, P1-2).
 func TestProviderProbeReadsAnthropicOfficialFields(t *testing.T) {
+	official := func(id string) map[string]any {
+		return map[string]any{
+			"type": "model", "id": id, "display_name": id,
+			"max_input_tokens": 200000, "max_tokens": 8192,
+			"capabilities": map[string]any{
+				"batch":              map[string]any{"supported": true},
+				"citations":          map[string]any{"supported": true},
+				"code_execution":     map[string]any{"supported": true},
+				"context_management": map[string]any{"supported": true},
+				"effort":             map[string]any{"supported": true},
+				"image_input":        map[string]any{"supported": true},
+				"pdf_input":          map[string]any{"supported": true},
+				"server_tools":       map[string]any{"supported": true},
+				"structured_outputs": map[string]any{"supported": true},
+				"thinking":           map[string]any{"supported": true},
+			},
+		}
+	}
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/v1/models" {
 			http.NotFound(w, r)
 			return
 		}
-		writeProbeJSON(w, map[string]any{"data": []any{
-			map[string]any{
-				"id": "claude-official", "display_name": "Claude Official",
-				"max_input_tokens": 200000, "max_tokens": 8192,
-				"capabilities": map[string]any{
-					"image_input": map[string]any{"supported": true},
-					"thinking":    map[string]any{"supported": true},
-					"tool_use":    map[string]any{"supported": true},
-				},
-			},
-		}})
+		writeProbeJSON(w, map[string]any{
+			"data":     []any{official("claude-sonnet-4-5"), official("vendor-unknown")},
+			"has_more": false, "first_id": "claude-sonnet-4-5", "last_id": "vendor-unknown",
+		})
 	}))
 	defer upstream.Close()
 
-	service := probeDocFor(t, "anthropic-tenant", "anthropic-messages", upstream.URL, "ANTHROPIC_KEY", "claude-sonnet-4-5")
+	service := probeDocFor(t, "anthropic-tenant", "anthropic-messages", upstream.URL, "ANTHROPIC_KEY",
+		"claude-sonnet-4-5", "vendor-unknown")
 	probe, found, err := service.ProbeProvider(context.Background(), "anthropic-tenant")
 	if err != nil || !found {
 		t.Fatalf("ProbeProvider: found=%v err=%v", found, err)
 	}
-	if !probe.OK || len(probe.ModelDetails) != 1 {
+	if !probe.OK || len(probe.ModelDetails) != 2 {
 		t.Fatalf("probe = %+v", probe)
 	}
-	row := probeRow(t, probe, "claude-official")
-	if row.Source != modelcfg.ProbeSourceUpstream {
-		t.Fatalf("source = %q, want upstream", row.Source)
+	catalogRow := probeRow(t, probe, "claude-sonnet-4-5")
+	if catalogRow.Source != modelcfg.ProbeSourceUpstream {
+		t.Fatalf("source = %q, want upstream (the entry published limits and capabilities)", catalogRow.Source)
 	}
-	if row.ContextWindow != 200000 || row.MaxOutputTokens != 8192 {
-		t.Fatalf("official fields = %+v", row)
+	if catalogRow.ContextWindow != 200000 || catalogRow.MaxOutputTokens != 8192 {
+		t.Fatalf("official fields = %+v", catalogRow)
 	}
-	if !row.SupportsImage || !row.SupportsTools || !row.SupportsReasoning {
-		t.Fatalf("official capabilities = %+v", row)
+	if !catalogRow.SupportsImage || !catalogRow.SupportsReasoning {
+		t.Fatalf("official image/thinking = %+v", catalogRow)
+	}
+	// The official set publishes no client-tool fact: the catalog's baseline
+	// supplies it for a catalog-named model.
+	if !catalogRow.SupportsTools {
+		t.Fatalf("a catalog-named anthropic model must get tools from the catalog, got %+v", catalogRow)
+	}
+	unknownRow := probeRow(t, probe, "vendor-unknown")
+	if unknownRow.Source != modelcfg.ProbeSourceUpstream {
+		t.Fatalf("unknown model source = %q, want upstream", unknownRow.Source)
+	}
+	if !unknownRow.SupportsImage || !unknownRow.SupportsReasoning {
+		t.Fatalf("unknown official capabilities = %+v", unknownRow)
+	}
+	// Nobody published tool support for it: the conservative default applies
+	// and says false rather than inventing a capability.
+	if unknownRow.SupportsTools {
+		t.Fatalf("an upstream that publishes no tool fact must not gain tools: %+v", unknownRow)
 	}
 }
 

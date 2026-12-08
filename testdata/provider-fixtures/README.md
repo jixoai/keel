@@ -38,6 +38,27 @@ The anchored facts the tests assert: 365 entries; 294 with image input;
 (`KEEL_AITEST_*`, values never committed); the end-to-end replay is
 `scripts/provider-real-payload-e2e.sh`.
 
+## `models/openrouter-models.json` (issue #82 review, P2-1)
+
+Three entries copied verbatim from a live, unauthenticated `GET
+https://openrouter.ai/api/v1/models` (476 entries at capture time): a 1M-context
+text/image/file model, a 1M-context five-modality model, and a text+image-output
+model. They pin the OpenRouter catalog shape the probe now reads —
+`context_length` (entry level), `top_provider.context_length`,
+`top_provider.max_completion_tokens`, `architecture.input_modalities` (where
+`file` normalizes to pdf) and `supported_parameters` — after the pre-fix parser
+dropped the 1M window to the 128K default. The public catalog carries no
+credential; only the outer `links`/`total_count` fields were dropped (they drift
+between calls).
+
+The Anthropic official shape has no recorded fixture: the project's test account
+is a Magpie gateway, not Anthropic. The payload in
+`internal/provider/modelfetch_test.go` and
+`internal/servicehost/probe_test.go` mirrors the official SDK types
+(`anthropic-sdk-python` `model_capabilities.py`): batch, citations,
+code_execution, context_management, effort, image_input, pdf_input,
+server_tools, structured_outputs, thinking — and no `tool_use`.
+
 ## Replay
 
 All calls use bearer auth sourced from `KEEL_API_KEY` against `KEEL_BASE_URL`

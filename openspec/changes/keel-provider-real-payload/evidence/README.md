@@ -16,7 +16,7 @@ fake. `probe.json` carries no endpoint.
 
 | Phase | Command | Result |
 |---|---|---|
-| API | `KEEL_E2E_DSN=<e2e db> scripts/provider-real-payload-e2e.sh --wire` | all assertions pass; `probe.json`, `completion.json` |
+| API | `KEEL_E2E_DSN=<e2e db> scripts/provider-real-payload-e2e.sh --wire` | all assertions pass (re-run on the review-round-2 head: same 18/18); `probe.json`, `completion.json` |
 | UI | `node scripts/provider-real-payload-e2e-ui.mjs` (windowed Chrome on the packaged build served by the local `keel serve`) | 9 screenshots, 13 checks, 0 errors; `report.json` |
 
 ## `probe.json` (API phase)

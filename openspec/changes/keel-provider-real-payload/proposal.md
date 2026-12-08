@@ -35,6 +35,27 @@ The real payload also confirmed the parser's other fields work: `context_window`
   `supported_modalities`). Only the input key is a probe fact; `output` and any
   unknown key are ignored, and a declaration present but empty stays "not
   published" rather than becoming a fabricated text-only set.
+- The OpenAI-compatible context window also reads OpenRouter's catalog spelling
+  `context_length` (entry level and `top_provider.context_length`) as a
+  fallback behind `context_window`/`max_input_tokens`; without it a 1M-context
+  entry fell back to 128K. `top_provider.max_completion_tokens` and
+  `architecture.input_modalities` were already in the key tables and are now
+  pinned by a fixture-shaped test.
+- The Anthropic claim is corrected: the official `ModelCapabilities` set is
+  batch, citations, code_execution, context_management, effort, image_input,
+  pdf_input, server_tools, structured_outputs, thinking — there is no
+  `tool_use`, and the endpoint publishes no client-tool fact at all. `pdf_input`
+  joins the modality set; `tool_use` stays only as a third-party alias; tool
+  support for an official answer is left unpublished and the catalog/heuristic
+  layers supply it. The docs and the model-catalog spec are corrected
+  accordingly (they previously called `tool_use` official).
+- Discovery states its boundary: one page per provider, no Anthropic
+  `after_id`/`before_id` cursor and no Ollama `/api/show`; both are follow-ups,
+  documented in the spec and MODEL-CATALOG rather than implied by the parser.
+- The development transport's probe fixture no longer labels
+  `claude-sonnet-5` `catalog`: the built-in catalog does not name that id (it
+  lists `claude-sonnet-4-5`), so the row is the demo upstream's answer and
+  carries the real Anthropic effort vocabulary (low/medium/high).
 - `remoteModelPropertiesOf` adds `tool_call` to the boolean key list (after the
   narrower `supports_tool_*` spellings, before the bare `tools` key), keeping
   `supported_parameters` as the last fallback. An explicit

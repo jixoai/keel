@@ -70,10 +70,35 @@
       normalization is a UI convenience; the server resolves by id).
       Evidence: `TestProviderProbeReportsLabelInsteadOfID`.
 
-## 5. Docs and archive
+## 5. Review round 2 (real upstream shapes)
 
-- [x] 5.1 `docs/MODEL-CATALOG.md` §4.1 documents the object modality form,
+- [x] 5.1 Anthropic official fields corrected: `pdf_input` is read into the
+      modality set; `tool_use` is demoted to a third-party alias (the official
+      `ModelCapabilities` set has no such key and publishes no client-tool
+      fact); an official answer leaves tool support unpublished so the
+      catalog/heuristic layers supply it. Evidence:
+      `TestFetchRemoteModelsReadsAnthropicOfficialFields`,
+      `TestFetchRemoteModelsReadsToolUseAsAThirdPartyAlias`,
+      `TestProviderProbeReadsAnthropicOfficialFields`.
+- [x] 5.2 OpenRouter's `context_length` (entry level and
+      `top_provider.context_length`) is read as a window fallback; explicit
+      `context_window`/`max_input_tokens` still win. Evidence:
+      `TestFetchRemoteModelsReadsOpenRouterCatalogShape`,
+      `TestFetchRemoteModelsPrefersExplicitWindowOverContextLength`.
+- [x] 5.3 The demo probe fixture stops claiming `catalog` for
+      `claude-sonnet-5` (not a catalog id); the row is the demo upstream's
+      answer with the real effort levels, and the catalog badge stays on
+      `deepseek-v4.1-flash`. Evidence: `web/src/data/fixture.ts`,
+      `settings-provider-add.test.tsx` (31/31).
+- [x] 5.4 Spec and docs state the single-page boundary (Anthropic
+      `after_id`/`before_id`, Ollama `/api/show`) instead of implying full
+      pagination/detail support. Evidence: `openspec/specs/model-catalog`,
+      the change delta, `docs/MODEL-CATALOG.md`.
+
+## 6. Docs and archive
+
+- [x] 6.1 `docs/MODEL-CATALOG.md` §4.1 documents the object modality form,
       `tool_call`, and display-name resolution (including the API/CLI
       contract: write the id); the fixture README records the recording and
       redaction rules.
-- [ ] 5.2 Archive this change after merging to `main`.
+- [ ] 6.2 Archive this change after merging to `main`.

@@ -19,10 +19,16 @@
 // "how large / what can they do":
 //
 //   - OpenAI-compatible extensions: context_window / max_output_tokens /
-//     capabilities / supports_reasoning / tool_call and their common
-//     spellings;
+//     context_length (OpenRouter's catalog spelling) / capabilities /
+//     supports_reasoning / tool_call and their common spellings;
 //   - Anthropic's official model fields: max_input_tokens / max_tokens /
-//     capabilities{image_input,thinking,tool_use,...};
+//     capabilities{image_input,pdf_input,thinking,structured_outputs,effort,
+//     batch,citations,code_execution,context_management,server_tools}. The
+//     official capability set carries NO client-tool key (there is no
+//     `tool_use`: client tool support is not published on /v1/models), so this
+//     parser leaves tool support unpublished for an official Anthropic answer
+//     and the merge layer fills it from the catalog or the conservative
+//     default. `tool_use` is still read as a third-party gateway alias;
 //   - Ollama's richer catalog shape: data or models entries carrying details /
 //     model_info (for example `llama.context_length`).
 //
@@ -284,6 +290,14 @@ func remoteModelPropertiesOf(entry map[string]any) *RemoteModelProperties {
 	var props RemoteModelProperties
 	props.ContextWindow = firstInt(scopes, "context_window", "contextWindow", "max_context_window",
 		"max_context_tokens", "max_input_tokens", "maxInputTokens", "input_tokens")
+	if props.ContextWindow == 0 {
+		// OpenRouter's catalog shape names the window `context_length` on the
+		// entry, with a provider-scoped twin at `top_provider.context_length`.
+		// Both scopes are scanned, but only as a fallback: an explicit window
+		// key above wins wherever it appears (a payload that publishes both must
+		// not lose the narrower declaration to the catalog-wide one).
+		props.ContextWindow = firstInt(scopes, "context_length")
+	}
 	props.MaxOutputTokens = firstInt(scopes, "max_output_tokens", "maxOutputTokens", "max_tokens",
 		"maxTokens", "max_completion_tokens", "output_tokens")
 	if ollama := ollamaContextLength(entry); ollama > props.ContextWindow {
@@ -311,11 +325,39 @@ func remoteModelPropertiesOf(entry map[string]any) *RemoteModelProperties {
 			props.InputModalities = removeModality(props.InputModalities, "image")
 		}
 	}
+	// The official Anthropic capability set names PDF input explicitly
+	// (`capabilities.pdf_input`, the same {supported: bool} object as
+	// image_input), so it joins the modality set exactly like the image
+	// boolean: a published boolean is a published modality decision.
+	pdfSupport, hasPDF := firstBool(scopes, "supports_pdf", "pdf_input", "pdfs")
+	if !hasPDF {
+		if v, nested := nestedSupported(scopes, "pdf_input", "pdfs"); nested {
+			pdfSupport, hasPDF = v, true
+		}
+	}
+	if hasPDF {
+		if props.InputModalities == nil {
+			props.InputModalities = []string{"text"}
+		}
+		if pdfSupport {
+			props.InputModalities = appendModality(props.InputModalities, "pdf")
+		} else {
+			props.InputModalities = removeModality(props.InputModalities, "pdf")
+		}
+	}
 	// tool_call is the boolean name a real OpenAI-compatible gateway publishes
 	// on every entry (issue #82); it sits after the supports_* spellings because
 	// an explicit "supports_tool_call" is the narrower claim, and before the
 	// bare `tools` key because a list-shaped `tools` declaration is a
 	// capability object, not a boolean.
+	//
+	// `tool_use` is NOT an official Anthropic capability key: the official
+	// ModelCapabilities set is batch, citations, code_execution,
+	// context_management, effort, image_input, pdf_input, server_tools,
+	// structured_outputs and thinking, and client tool support is not published
+	// on /v1/models at all. The key stays here only as a third-party gateway
+	// alias; an official Anthropic answer therefore leaves SupportsTools nil and
+	// the catalog/heuristic layers supply the fact.
 	if v, ok := firstBool(scopes, "supports_tools", "supports_tool_calling", "supports_tool_use",
 		"tool_calling", "tool_use", "function_calling", "tool_call", "tools"); ok {
 		props.SupportsTools = &v

@@ -1,7 +1,7 @@
 {
   "probe": {
     "modelCount": 365,
-    "latencyMs": 868,
+    "latencyMs": 1229,
     "imageRows": 294,
     "toolRows": 365,
     "groupFree": {

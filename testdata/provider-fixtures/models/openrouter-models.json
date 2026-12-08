@@ -1,0 +1,328 @@
+{
+ "data": [
+  {
+   "architecture": {
+    "input_modalities": [
+     "image",
+     "text"
+    ],
+    "instruct_type": null,
+    "modality": "text+image->text+image",
+    "output_modalities": [
+     "image",
+     "text"
+    ],
+    "tokenizer": "Gemini"
+   },
+   "canonical_slug": "google/gemini-nano-banana-3-20261208",
+   "context_length": 131072,
+   "created": 1796749366,
+   "default_parameters": {},
+   "description": "Nano Banana 3 (Gemini Nano Banana 3) is Google's image generation and editing model, succeeding Nano Banana 2.1. It accepts text and image inputs and returns images with optional text....",
+   "endpoints": [
+    "/api/v1/chat/completions",
+    "/api/v1/completions",
+    "/api/v1/messages",
+    "/api/v1/responses",
+    "/api/v1/images"
+   ],
+   "expiration_date": null,
+   "hugging_face_id": null,
+   "id": "google/gemini-nano-banana-3",
+   "is_open_weight": false,
+   "knowledge_cutoff": null,
+   "links": {
+    "details": "/api/v1/models/google/gemini-nano-banana-3-20261208/endpoints"
+   },
+   "name": "Google: Nano Banana 3",
+   "per_request_limits": null,
+   "pricing": {
+    "completion": "0.0000075",
+    "image_output": "0.00003",
+    "prompt": "0.0000015",
+    "web_search": "0.014"
+   },
+   "reasoning": {
+    "default_effort": "minimal",
+    "default_enabled": true,
+    "mandatory": false,
+    "supported_efforts": [
+     "high",
+     "minimal",
+     "none"
+    ]
+   },
+   "supported_parameters": [
+    "include_reasoning",
+    "max_tokens",
+    "reasoning",
+    "reasoning_effort",
+    "response_format",
+    "seed",
+    "structured_outputs",
+    "temperature",
+    "tool_choice",
+    "tools",
+    "top_p"
+   ],
+   "supported_voices": null,
+   "top_provider": {
+    "context_length": 131072,
+    "is_moderated": false,
+    "max_completion_tokens": 65536
+   }
+  },
+  {
+   "architecture": {
+    "input_modalities": [
+     "text",
+     "image",
+     "video",
+     "file",
+     "audio"
+    ],
+    "instruct_type": null,
+    "modality": "text+image+file+audio+video->text",
+    "output_modalities": [
+     "text"
+    ],
+    "tokenizer": "Other"
+   },
+   "canonical_slug": "meta/muse-ember-1.1-20261208",
+   "context_length": 1048576,
+   "created": 1796741635,
+   "default_parameters": {},
+   "description": "Muse Ember 1.1 is a lightweight execution model from Meta and the successor to [Muse Ember](/meta/muse-ember). It is suited for high-volume coding and agent work, such as coding subtasks, document...",
+   "endpoints": [
+    "/api/v1/chat/completions",
+    "/api/v1/completions",
+    "/api/v1/messages",
+    "/api/v1/responses"
+   ],
+   "expiration_date": null,
+   "hugging_face_id": null,
+   "id": "meta/muse-ember-1.1:free",
+   "is_open_weight": false,
+   "knowledge_cutoff": null,
+   "links": {
+    "details": "/api/v1/models/meta/muse-ember-1.1-20261208/endpoints"
+   },
+   "name": "Meta: Muse Ember 1.1 (free)",
+   "per_request_limits": null,
+   "pricing": {
+    "completion": "0",
+    "prompt": "0"
+   },
+   "reasoning": {
+    "default_effort": "max",
+    "mandatory": true,
+    "supported_efforts": [
+     "max",
+     "xhigh",
+     "high",
+     "medium",
+     "low",
+     "minimal"
+    ]
+   },
+   "supported_parameters": [
+    "include_reasoning",
+    "max_tokens",
+    "reasoning",
+    "reasoning_effort",
+    "repetition_penalty",
+    "response_format",
+    "seed",
+    "structured_outputs",
+    "temperature",
+    "tool_choice",
+    "tools",
+    "top_k",
+    "top_p"
+   ],
+   "supported_voices": null,
+   "top_provider": {
+    "context_length": 1048576,
+    "is_moderated": false,
+    "max_completion_tokens": 524288
+   }
+  },
+  {
+   "architecture": {
+    "input_modalities": [
+     "text",
+     "image",
+     "file"
+    ],
+    "instruct_type": null,
+    "modality": "text+image+file->text",
+    "output_modalities": [
+     "text"
+    ],
+    "tokenizer": "Claude"
+   },
+   "benchmarks": {
+    "artificial_analysis": {
+     "agentic_index": null,
+     "coding_index": null,
+     "cyber_index": null,
+     "decision_index": null,
+     "economics_index": 67,
+     "engineering_index": 73,
+     "finance_and_accounting_index": 65,
+     "healthcare_and_medical_index": 65,
+     "intelligence_index": 65,
+     "legal_index": 63,
+     "multilingual_index": null,
+     "openness_index": null,
+     "strategy_and_ops_index": 67
+    },
+    "design_arena": [
+     {
+      "arena": "agents",
+      "category": "androidnative",
+      "elo": 1355,
+      "rank": 2,
+      "win_rate": 69.6
+     },
+     {
+      "arena": "agents",
+      "category": "codetovideo",
+      "elo": 1451,
+      "rank": 1,
+      "win_rate": 83
+     },
+     {
+      "arena": "agents",
+      "category": "fullstack",
+      "elo": 1475,
+      "rank": 1,
+      "win_rate": 72.7
+     },
+     {
+      "arena": "agents",
+      "category": "mobileapps",
+      "elo": 1323,
+      "rank": 2,
+      "win_rate": 65.8
+     },
+     {
+      "arena": "agents",
+      "category": "pdf",
+      "elo": 1295,
+      "rank": 4,
+      "win_rate": 63.5
+     },
+     {
+      "arena": "agents",
+      "category": "spreadsheet",
+      "elo": 1432,
+      "rank": 1,
+      "win_rate": 73.7
+     },
+     {
+      "arena": "agents",
+      "category": "webapps",
+      "elo": 1331,
+      "rank": 1,
+      "win_rate": 64.5
+     },
+     {
+      "arena": "models",
+      "category": "3d",
+      "elo": 1496,
+      "rank": 1,
+      "win_rate": 73.8
+     },
+     {
+      "arena": "models",
+      "category": "codecategories",
+      "elo": 1458,
+      "rank": 1,
+      "win_rate": 64.5
+     },
+     {
+      "arena": "models",
+      "category": "gamedev",
+      "elo": 1520,
+      "rank": 1,
+      "win_rate": 77.2
+     },
+     {
+      "arena": "models",
+      "category": "uicomponent",
+      "elo": 1387,
+      "rank": 1,
+      "win_rate": 65.3
+     },
+     {
+      "arena": "models",
+      "category": "website",
+      "elo": 1409,
+      "rank": 2,
+      "win_rate": 60
+     }
+    ]
+   },
+   "canonical_slug": "anthropic/claude-fable-5.2-20261109",
+   "context_length": 1000000,
+   "created": 1794253781,
+   "default_parameters": {},
+   "description": "Claude Fable 5.2 is Anthropic's most capable model for the most demanding technical work, with gains over Fable 5.1 in coding, reasoning, and vision. In prerelease testing it completed otherwise-infeasible...",
+   "endpoints": [
+    "/api/v1/chat/completions",
+    "/api/v1/completions",
+    "/api/v1/messages",
+    "/api/v1/responses"
+   ],
+   "expiration_date": null,
+   "hugging_face_id": null,
+   "id": "anthropic/claude-fable-5.2",
+   "is_open_weight": false,
+   "knowledge_cutoff": null,
+   "links": {
+    "details": "/api/v1/models/anthropic/claude-fable-5.2-20261109/endpoints"
+   },
+   "name": "Anthropic: Claude Fable 5.2",
+   "per_request_limits": null,
+   "pricing": {
+    "completion": "0.00004",
+    "input_cache_read": "0.0000002",
+    "input_cache_write": "0.00001",
+    "input_cache_write_1h": "0.000016",
+    "prompt": "0.000008",
+    "web_search": "0.01"
+   },
+   "reasoning": {
+    "default_effort": "high",
+    "mandatory": true,
+    "supported_efforts": [
+     "max",
+     "xhigh",
+     "high",
+     "medium",
+     "low"
+    ]
+   },
+   "supported_parameters": [
+    "include_reasoning",
+    "max_completion_tokens",
+    "max_tokens",
+    "reasoning",
+    "reasoning_effort",
+    "response_format",
+    "stop",
+    "structured_outputs",
+    "tool_choice",
+    "tools",
+    "verbosity"
+   ],
+   "supported_voices": null,
+   "top_provider": {
+    "context_length": 1000000,
+    "is_moderated": true,
+    "max_completion_tokens": 128000
+   }
+  }
+ ]
+}

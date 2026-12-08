@@ -88,17 +88,37 @@ func TestFetchRemoteModelsReadsOpenAIExtensions(t *testing.T) {
 }
 
 func TestFetchRemoteModelsReadsAnthropicOfficialFields(t *testing.T) {
+	// The real GET /v1/models shape: a ModelInfo with a ModelCapabilities
+	// object whose keys are fixed (batch, citations, code_execution,
+	// context_management, effort, image_input, pdf_input, server_tools,
+	// structured_outputs, thinking — anthropic-sdk-python
+	// model_capabilities.py). There is NO `tool_use`: client tool support is
+	// not published on this endpoint, so SupportsTools must stay nil here and
+	// the merge layer fills it (issue #82 review, P1-2).
 	server, _ := serveModels(t, `{
 	  "data": [
-	    {"id": "claude-large", "display_name": "Claude Large", "type": "model",
-	     "max_input_tokens": 200000, "max_tokens": 8192,
-	     "capabilities": {"image_input": {"supported": true},
-	                      "thinking": {"supported": true},
-	                      "tool_use": {"supported": true}}},
-	    {"id": "claude-small", "max_input_tokens": 100000, "max_tokens": 4096,
+	    {"type": "model", "id": "claude-sonnet-5", "display_name": "Claude Sonnet 5",
+	     "created_at": "2026-01-01T00:00:00Z",
+	     "max_input_tokens": 200000, "max_tokens": 64000,
+	     "capabilities": {
+	       "batch": {"supported": true},
+	       "citations": {"supported": true},
+	       "code_execution": {"supported": true},
+	       "context_management": {"supported": true},
+	       "effort": {"supported": true},
+	       "image_input": {"supported": true},
+	       "pdf_input": {"supported": true},
+	       "server_tools": {"supported": true},
+	       "structured_outputs": {"supported": true},
+	       "thinking": {"supported": true}
+	     }},
+	    {"type": "model", "id": "claude-text-only", "display_name": "Claude Text Only",
+	     "max_input_tokens": 100000, "max_tokens": 8192,
 	     "capabilities": {"image_input": {"supported": false},
+	                      "pdf_input": {"supported": false},
 	                      "thinking": {"supported": false}}}
-	  ]
+	  ],
+	  "has_more": false, "first_id": "claude-sonnet-5", "last_id": "claude-text-only"
 	}`)
 	models, err := FetchRemoteModels(context.Background(), server.URL, ProtocolAnthropic, "anthropic-key")
 	if err != nil {
@@ -111,34 +131,161 @@ func TestFetchRemoteModelsReadsAnthropicOfficialFields(t *testing.T) {
 	for _, model := range models {
 		byID[model.ID] = model
 	}
-	large := byID["claude-large"]
+	large := byID["claude-sonnet-5"]
+	if large.DisplayName != "Claude Sonnet 5" {
+		t.Fatalf("displayName = %q", large.DisplayName)
+	}
 	if large.Properties == nil {
 		t.Fatal("anthropic official fields must be read")
 	}
-	if large.Properties.ContextWindow != 200000 || large.Properties.MaxOutputTokens != 8192 {
+	if large.Properties.ContextWindow != 200000 || large.Properties.MaxOutputTokens != 64000 {
 		t.Fatalf("limits = %+v", large.Properties)
 	}
-	if len(large.Properties.InputModalities) != 2 || large.Properties.InputModalities[1] != "image" {
-		t.Fatalf("modalities = %v", large.Properties.InputModalities)
+	if got := strings.Join(large.Properties.InputModalities, ","); got != "text,image,pdf" {
+		t.Fatalf("modalities = %q, want text,image,pdf (image_input + pdf_input)", got)
 	}
-	if large.Properties.SupportsTools == nil || !*large.Properties.SupportsTools {
-		t.Fatalf("tool_use must map onto supportsTools, got %+v", large.Properties.SupportsTools)
+	// The official capability set publishes no client-tool fact.
+	if large.Properties.SupportsTools != nil {
+		t.Fatalf("an official Anthropic payload must leave tool support unpublished, got %v", *large.Properties.SupportsTools)
 	}
 	if large.Properties.SupportsReasoning == nil || !*large.Properties.SupportsReasoning {
 		t.Fatalf("thinking must map onto supportsReasoning, got %+v", large.Properties.SupportsReasoning)
 	}
-	small := byID["claude-small"]
+	small := byID["claude-text-only"]
 	if small.Properties == nil {
-		t.Fatal("claude-small must carry limits")
+		t.Fatal("claude-text-only must carry limits")
 	}
-	if small.Properties.ContextWindow != 100000 || small.Properties.MaxOutputTokens != 4096 {
+	if small.Properties.ContextWindow != 100000 || small.Properties.MaxOutputTokens != 8192 {
 		t.Fatalf("limits = %+v", small.Properties)
 	}
-	if len(small.Properties.InputModalities) != 1 || small.Properties.InputModalities[0] != "text" {
-		t.Fatalf("an explicit image_input:false must be text-only, got %v", small.Properties.InputModalities)
+	if got := strings.Join(small.Properties.InputModalities, ","); got != "text" {
+		t.Fatalf("explicit image_input:false + pdf_input:false must be text-only, got %q", got)
 	}
 	if small.Properties.SupportsReasoning == nil || *small.Properties.SupportsReasoning {
 		t.Fatalf("thinking:false must be a published false, got %+v", small.Properties.SupportsReasoning)
+	}
+	if small.Properties.SupportsTools != nil {
+		t.Fatalf("tools stay unpublished on the second entry too, got %v", *small.Properties.SupportsTools)
+	}
+}
+
+// TestFetchRemoteModelsReadsToolUseAsATwoPartyAlias pins the compatibility
+// reading: `tool_use` is not an official Anthropic capability key, but
+// third-party gateways that mimic the Anthropic shape publish it, so a
+// payload that carries it still resolves tool support.
+func TestFetchRemoteModelsReadsToolUseAsAThirdPartyAlias(t *testing.T) {
+	server, _ := serveModels(t, `{
+	  "data": [
+	    {"id": "gateway-nested", "capabilities": {"tool_use": {"supported": true}}},
+	    {"id": "gateway-boolean", "tool_use": true}
+	  ]
+	}`)
+	models, err := FetchRemoteModels(context.Background(), server.URL, ProtocolAnthropic, "k")
+	if err != nil {
+		t.Fatalf("FetchRemoteModels: %v", err)
+	}
+	byID := map[string]RemoteModel{}
+	for _, model := range models {
+		byID[model.ID] = model
+	}
+	if props := byID["gateway-nested"].Properties; props == nil || props.SupportsTools == nil || !*props.SupportsTools {
+		t.Fatalf("nested tool_use alias = %+v", props)
+	}
+	if props := byID["gateway-boolean"].Properties; props == nil || props.SupportsTools == nil || !*props.SupportsTools {
+		t.Fatalf("boolean tool_use alias = %+v", props)
+	}
+}
+
+func TestFetchRemoteModelsReadsOpenRouterCatalogShape(t *testing.T) {
+	// The recorded shape of a real GET /api/v1/models entry (three entries,
+	// verbatim from the public catalog): the window is `context_length` (with
+	// the provider-scoped `top_provider.context_length`), output is
+	// `top_provider.max_completion_tokens`, modalities live under
+	// `architecture.input_modalities` (where `file` normalizes to pdf), and tool
+	// support is the `supported_parameters` list. Before the fix the window was
+	// dropped and a 1M model fell back to 128K.
+	body, err := os.ReadFile(filepath.Join("..", "..", "testdata", "provider-fixtures", "models", "openrouter-models.json"))
+	if err != nil {
+		t.Fatalf("read fixture: %v", err)
+	}
+	server := serveRawModels(t, body)
+	models, err := FetchRemoteModels(context.Background(), server.URL+"/api/v1", ProtocolOpenAI, "")
+	if err != nil {
+		t.Fatalf("FetchRemoteModels: %v", err)
+	}
+	if len(models) != 3 {
+		t.Fatalf("models = %+v", models)
+	}
+	byID := map[string]RemoteModel{}
+	for _, model := range models {
+		byID[model.ID] = model
+	}
+	claude := byID["anthropic/claude-fable-5.2"]
+	if claude.Properties == nil {
+		t.Fatal("an OpenRouter entry publishes capability fields")
+	}
+	if claude.Properties.ContextWindow != 1000000 {
+		t.Fatalf("contextWindow = %d, want the catalog's 1000000 (context_length)", claude.Properties.ContextWindow)
+	}
+	if claude.Properties.MaxOutputTokens != 128000 {
+		t.Fatalf("maxOutputTokens = %d, want top_provider.max_completion_tokens", claude.Properties.MaxOutputTokens)
+	}
+	if got := strings.Join(claude.Properties.InputModalities, ","); got != "text,image,pdf" {
+		t.Fatalf("modalities = %q, want text,image,pdf (architecture.input_modalities, file→pdf)", got)
+	}
+	if claude.Properties.SupportsTools == nil || !*claude.Properties.SupportsTools {
+		t.Fatalf("supported_parameters must declare tools: %+v", claude.Properties.SupportsTools)
+	}
+	if claude.Properties.SupportsReasoning == nil || !*claude.Properties.SupportsReasoning {
+		t.Fatalf("supported_parameters must declare reasoning: %+v", claude.Properties.SupportsReasoning)
+	}
+	// A 1M-context entry whose modality list carries every input, including the
+	// `file` spelling: the full set survives the object/array normalization.
+	ember := byID["meta/muse-ember-1.1:free"]
+	if ember.Properties == nil || ember.Properties.ContextWindow != 1048576 {
+		t.Fatalf("muse-ember limits = %+v", ember.Properties)
+	}
+	if got := strings.Join(ember.Properties.InputModalities, ","); got != "text,image,audio,video,pdf" {
+		t.Fatalf("muse-ember modalities = %q", got)
+	}
+	if ember.Properties.MaxOutputTokens != 524288 {
+		t.Fatalf("muse-ember maxOutputTokens = %d", ember.Properties.MaxOutputTokens)
+	}
+	// A text+image-output entry still reports its input set and output cap.
+	imageOut := byID["google/gemini-nano-banana-3"]
+	if imageOut.Properties == nil || imageOut.Properties.ContextWindow != 131072 ||
+		imageOut.Properties.MaxOutputTokens != 65536 {
+		t.Fatalf("gemini limits = %+v", imageOut.Properties)
+	}
+	if got := strings.Join(imageOut.Properties.InputModalities, ","); got != "text,image" {
+		t.Fatalf("gemini modalities = %q", got)
+	}
+}
+
+func TestFetchRemoteModelsPrefersExplicitWindowOverContextLength(t *testing.T) {
+	server, _ := serveModels(t, `{
+	  "data": [
+	    {"id": "both-entry-keys", "context_length": 1000000, "context_window": 200000},
+	    {"id": "narrow-in-container", "context_length": 1000000, "limits": {"max_input_tokens": 262144}},
+	    {"id": "top-provider-only", "top_provider": {"context_length": 65536}}
+	  ]
+	}`)
+	models, err := FetchRemoteModels(context.Background(), server.URL+"/v1", ProtocolOpenAI, "")
+	if err != nil {
+		t.Fatalf("FetchRemoteModels: %v", err)
+	}
+	byID := map[string]RemoteModel{}
+	for _, model := range models {
+		byID[model.ID] = model
+	}
+	if got := byID["both-entry-keys"].Properties.ContextWindow; got != 200000 {
+		t.Fatalf("explicit context_window must win over context_length, got %d", got)
+	}
+	if got := byID["narrow-in-container"].Properties.ContextWindow; got != 262144 {
+		t.Fatalf("an explicit max_input_tokens anywhere must win over context_length, got %d", got)
+	}
+	if got := byID["top-provider-only"].Properties.ContextWindow; got != 65536 {
+		t.Fatalf("top_provider.context_length must fill the gap, got %d", got)
 	}
 }
 

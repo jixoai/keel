@@ -15,6 +15,22 @@ Discovery MUST read recognized capability fields from OpenAI-compatible
 failing discovery. A response with no model array MUST be an error rather than
 an empty success.
 
+The OpenAI-compatible context window MUST also be read from OpenRouter's
+`context_length` spelling (the entry-level key and its provider-scoped twin
+`top_provider.context_length`), as a fallback only: an explicit
+`context_window` / `max_input_tokens` key wins wherever it appears.
+
+Anthropic's `/v1/models` publishes a fixed capability set — `batch`,
+`citations`, `code_execution`, `context_management`, `effort`, `image_input`,
+`pdf_input`, `server_tools`, `structured_outputs`, `thinking`. It carries NO
+client-tool capability key: `tool_use` is not official (a third-party alias MAY
+still be read). For an official Anthropic answer tool support MUST stay
+unpublished and be supplied by the catalog or the conservative default.
+
+Discovery reads one page per provider: it does not follow Anthropic's
+`after_id`/`before_id` cursor and does not call Ollama's `/api/show`; both are
+documented follow-ups, not supported shapes.
+
 The OpenAI-compatible input-modality declaration MUST be read in both shapes in
 circulation: a flat array (`modalities: ["text","image"]`, `input_modalities`,
 `supported_modalities`) and the gateway object
@@ -23,11 +39,11 @@ declared input set; `output` and unknown keys are ignored (output modalities are
 not a probe field). A declaration that is present but names an empty input list
 MUST NOT become a fabricated text-only set.
 
-Tool support MUST be read from the boolean `tool_call` key as well as the
-`supports_tool_*` spellings, nested `{supported: …}` objects and
-`supported_parameters`. A `tool_call: false` and an explicit
-`supports_tool_calling: false` are published facts; the narrower spelling wins
-over `tool_call`.
+For an OpenAI-compatible answer, tool support MUST be read from the boolean
+`tool_call` key as well as the `supports_tool_*` spellings, nested
+`{supported: …}` objects and `supported_parameters`. A `tool_call: false` and an
+explicit `supports_tool_calling: false` are published facts; the narrower
+spelling wins over `tool_call`.
 
 `display_name` MUST be read as the entry's human label beside its id, never
 merged into the id: `models` stays the plain id array and capability rows stay
@@ -36,10 +52,23 @@ spelling).
 
 #### Scenario: anthropic official fields
 
-- **WHEN** `/v1/models` answers `max_input_tokens`, `max_tokens` and
-  `capabilities{image_input,thinking,tool_use}`
-- **THEN** the row reports those limits with `source: upstream`
+- **WHEN** `/v1/models` answers `max_input_tokens`, `max_tokens` and the
+  official capability object (`image_input`, `pdf_input`, `thinking`,
+  `structured_outputs`, `effort`, …)
+- **THEN** the row reports those limits and input modalities with
+  `source: upstream`
 - **AND** an explicit `supported: false` is a reported fact, not an absent one
+- **AND** client tool support stays unpublished (the official set has no
+  `tool_use` key), so the catalog or the conservative default supplies it
+
+#### Scenario: openrouter catalog entry
+
+- **WHEN** an entry answers `context_length`, `top_provider.context_length`,
+  `top_provider.max_completion_tokens` and `architecture.input_modalities`
+- **THEN** the row reports that window, output cap and modality set with
+  `source: upstream`
+- **AND** an entry that also publishes `context_window` or `max_input_tokens`
+  keeps that explicit value over `context_length`
 
 #### Scenario: ollama local gateway
 
