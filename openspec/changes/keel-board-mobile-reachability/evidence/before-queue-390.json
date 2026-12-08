@@ -1,0 +1,84 @@
+{
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "strip": {
+    "x": 12,
+    "y": 233,
+    "w": 366,
+    "h": 45,
+    "right": 378,
+    "clipped": false
+  },
+  "tablist": {
+    "x": 12,
+    "y": 233,
+    "w": 366,
+    "h": 45,
+    "right": 378,
+    "clipped": false
+  },
+  "tabs": [
+    {
+      "state": "open",
+      "x": 12,
+      "y": 233,
+      "w": 44,
+      "h": 44,
+      "right": 56
+    },
+    {
+      "state": "waiting",
+      "x": 64,
+      "y": 233,
+      "w": 72,
+      "h": 44,
+      "right": 136
+    },
+    {
+      "state": "ready",
+      "x": 144,
+      "y": 233,
+      "w": 58,
+      "h": 44,
+      "right": 202
+    },
+    {
+      "state": "claimed",
+      "x": 210,
+      "y": 233,
+      "w": 58,
+      "h": 44,
+      "right": 268
+    },
+    {
+      "state": "blocked",
+      "x": 276,
+      "y": 233,
+      "w": 58,
+      "h": 44,
+      "right": 334
+    },
+    {
+      "state": "completed",
+      "x": 342,
+      "y": 233,
+      "w": 58,
+      "h": 44,
+      "right": 400
+    },
+    {
+      "state": "failed",
+      "missing": true
+    },
+    {
+      "state": "canceled",
+      "missing": true
+    },
+    {
+      "state": "all",
+      "missing": true
+    }
+  ]
+}
