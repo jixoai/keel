@@ -40,6 +40,11 @@ const (
 	ReasonSessionDeleted  = "session_deleted"
 	ReasonKilled          = "killed"
 	ReasonToolCanceled    = "tool_canceled"
+	// CloseWait bounds how long Close/CloseContext waits for live job
+	// goroutines after cancelling them. It is exported so the host's ordered
+	// teardown can size its total budget to cover this wait (cmd/keel
+	// serveCloserBudget) instead of guessing.
+	CloseWait = 15 * time.Second
 )
 
 // ErrLimit reports that the global or per-group running cap is reached. The
@@ -774,7 +779,14 @@ func (m *Manager) CancelSession(ctx context.Context, tenantID, sessionID uuid.UU
 
 // Close cancels every live job (interrupted: harness shutdown) and waits for
 // the goroutines. It never leaves a goroutine behind.
-func (m *Manager) Close() {
+func (m *Manager) Close() { m.CloseContext(context.Background()) }
+
+// CloseContext is Close bounded by the caller's teardown deadline. The wait
+// per job is shortened to the time left on ctx (never beyond CloseWait), so an
+// ordered host shutdown cannot spend its whole budget in the bash manager. The
+// manager still joins its goroutines before returning: the store close that
+// follows must never race a job goroutine's final write.
+func (m *Manager) CloseContext(ctx context.Context) {
 	m.closeOnce.Do(func() {
 		m.mu.Lock()
 		m.closed = true
@@ -786,11 +798,23 @@ func (m *Manager) Close() {
 		}
 		m.mu.Unlock()
 		close(m.stop)
-		deadline := time.After(15 * time.Second)
+		wait := CloseWait
+		if deadline, ok := ctx.Deadline(); ok {
+			remaining := time.Until(deadline)
+			if remaining < 0 {
+				remaining = 0
+			}
+			if remaining < wait {
+				wait = remaining
+			}
+		}
+		deadline := time.NewTimer(wait)
+		defer deadline.Stop()
 		for _, job := range live {
 			select {
 			case <-job.done:
-			case <-deadline:
+			case <-deadline.C:
+			case <-ctx.Done():
 			}
 		}
 		m.wg.Wait()

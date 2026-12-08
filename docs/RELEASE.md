@@ -233,7 +233,9 @@ by the launcher as `KEEL_DESKTOP_EXIT_TOKEN`, granted by `nsh.json`
 `capabilities.process.env`), then calls `Application.quit()`. The host
 (`cmd/keel/desktop_shutdown.go`, `internal/httpapi/desktop.go`) runs one ordered
 teardown — cancel serve, drain SSE, stop the worker, `http.Server.Shutdown`,
-close stores/plugins — bounded at 15s, then terminates the native subtree.
+close stores/plugins — all phases drawing from one 58s deadline (3s drain +
+10s HTTP + 45s closers, including the store's WAL checkpoint), then terminates
+the native subtree with a 68s supervisor grace.
 Requirements for a release build:
 
 - the request is loopback-only and token-authoritative; `serve`/`daemon` answer

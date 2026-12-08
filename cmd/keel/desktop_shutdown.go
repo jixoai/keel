@@ -39,10 +39,14 @@ import (
 )
 
 const (
-	// desktopStopGrace bounds the ordered teardown after a quit request. The
-	// serve path owns a 3s drain window plus a 10s HTTP shutdown, so this
-	// outlasts the normal worst case and still guarantees a bounded exit.
-	desktopStopGrace = 15 * time.Second
+	// desktopStopGrace bounds the ordered teardown after a quit request. It
+	// MUST outlast serveTeardownBudget (drain + HTTP shutdown + the closers'
+	// actual upper bound), because that budget is what the teardown itself
+	// enforces: a grace shorter than the budget would force os.Exit before
+	// store.Close ran its SQLite WAL checkpoint. The margin absorbs timer
+	// overshoot and the scheduling gap between Stop cancelling serve and
+	// runServe returning.
+	desktopStopGrace = serveTeardownBudget + 10*time.Second
 	// desktopNativeExitGrace is how long the host waits for the native client
 	// to leave on its own after serve stopped before terminating it.
 	desktopNativeExitGrace = 2 * time.Second

@@ -104,6 +104,26 @@ export async function requestDesktopExit(
   }
 }
 
+/** One quit: ask the host (bounded by requestDesktopExit), then quit whatever
+ * the answer was. A failed or unanswered request is not a reason to keep a
+ * window with no server behind it — the host's own child watch is the backstop.
+ * The seams are injectable so the quit ordering is testable without a live
+ * desktop runtime. */
+export function quitAfterHostRequest(
+  plan: DesktopExitPlan | null,
+  deps: {
+    request?: (plan: DesktopExitPlan | null) => Promise<boolean>;
+    quit?: () => void;
+  } = {},
+): Promise<boolean> {
+  const request = deps.request ?? requestDesktopExit;
+  const quit = deps.quit ?? (() => Application.quit());
+  return request(plan).then((answered) => {
+    quit();
+    return answered;
+  });
+}
+
 /** Install the tray-quit protocol: the Quit item, the quit key and the Dock's
  * Quit reach the listener (NSH's explicit quit mode), the host is asked to
  * exit, and then the app quits. The tray interaction itself is unchanged, and
@@ -118,9 +138,7 @@ export function installDesktopExit(): () => void {
       // The host was asked (or could not be reached): the window goes away
       // either way. A failed request is not a reason to keep a window with no
       // server behind it — the host's own child watch is the backstop.
-      pending = requestDesktopExit(plan).then(() => {
-        Application.quit();
-      });
+      pending = quitAfterHostRequest(plan).then(() => undefined);
     }
   });
   return offQuit;

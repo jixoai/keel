@@ -262,11 +262,15 @@ Invoke-RestMethod -Method Put -Headers @{Authorization="Bearer $env:KEEL_ADMIN_K
   （`client\Keel.exe`）都归它管。没有原生客户端的构建才回退到浏览器。
 - **桌面退出语义**（0.11.x 起，issue #75）：托盘「退出 Keel」= 产品完全退出。客户端先
   发 `POST /v1/runtime/shutdown`（`X-Keel-Desktop-Token` = 本次启动从环境拿到的能力值，
-  `KEEL_DESKTOP_EXIT_TOKEN`，仅 loopback），host 顺序执行
+  `KEEL_DESKTOP_EXIT_TOKEN`，仅 loopback；该 token 就是本次启动的**产品退出权**，不是
+  租户凭据，父环境里的残留值会在启动 native 客户端时剥除），host 顺序执行
   cancel serve → SSE 排水（3s）→ 停 worker → `http.Server.Shutdown`（10s）→ 逆向关闭
-  store/plugins（总预算 15s），随后终止 native 子树。Windows 用 Job Object
-  （`KILL_ON_JOB_CLOSE`）保证 WebView2 孙进程也一起退出；超时路径日志为
-  `desktop exit timeout action=force-terminate-process-tree`。
+  store/plugins（closers 上限 45s：product 10s + servicehost 10s + bash 15s + 关键关闭
+  预留 10s）。三个相位共用**一个总预算 58s**，supervisor grace = 58s + 10s 余量；
+  正常退出必定执行 `store.Close`（SQLite WAL checkpoint）并以 0 退出，只有超出总预算的
+  真卡死才强制退出。Windows 用 Job Object（`KILL_ON_JOB_CLOSE`）保证 WebView2 孙进程
+  也一起退出；超时路径日志为
+  `desktop exit timeout action=force-terminate-process-tree` 与 `forced=true`。
 - 反过来同样成立：host 自己退出（Ctrl-C/SIGTERM、自更新重启、启动失败）会终止托盘客户端，
   不留「没有服务端的窗口」。
 - **诊断残留进程**：host 日志按顺序记录 `desktop exit requested source=…`、

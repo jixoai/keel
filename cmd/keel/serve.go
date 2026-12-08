@@ -207,6 +207,15 @@ type serveOptions struct {
 	// OnReady is called once the project listener is bound and serving. A
 	// daemon reports the project Running only after this callback.
 	OnReady func()
+	// teardownBudget overrides serveTeardownBudget. Tests scale the ordered
+	// teardown down; production leaves it zero.
+	teardownBudget time.Duration
+	// teardownCloser is appended last (so it runs first under LIFO) by tests
+	// that need slow in-flight teardown work without a real process.
+	teardownCloser func(context.Context)
+	// onBashReady receives the started bash job manager. Tests use it to create
+	// a real background job before the exit; production leaves it nil.
+	onBashReady func(*jobqueue.Manager)
 	// UpdatesEnabled mounts the local self-update settings surface. It is set
 	// by `keel start` and `keel serve`, never by the daemon (a supervised child
 	// must not replace and relaunch the daemon's binary behind it).
@@ -315,6 +324,23 @@ const (
 	defaultSystemPrompt  = "You are an AI employee running on the Keel Harness. Use the available tools when they help."
 	defaultServeWebDir   = "web/dist"
 	serveShutdownTimeout = 10 * time.Second
+	// serveDrainWindow is how long SSE streams get to close after the drain
+	// frame before the HTTP server is shut down.
+	serveDrainWindow = 3 * time.Second
+	// serveStoreCloseReserve is the time the critical closes — the store's
+	// SQLite WAL checkpoint in particular — are guaranteed to have left after
+	// the bounded closers ran. It is part of serveCloserBudget, not extra time.
+	serveStoreCloseReserve = 10 * time.Second
+	// serveCloserBudget is the upper bound of the sequential closer stage:
+	// product.close (10s), the service loadout rt.Close (10s), the bash job
+	// manager's shutdown wait (jobqueue.CloseWait), plus the critical closes.
+	serveCloserBudget = 2*serveShutdownTimeout + jobqueue.CloseWait + serveStoreCloseReserve
+	// serveTeardownBudget covers the WHOLE ordered teardown: drain + HTTP
+	// shutdown + closers. Every phase draws from this one deadline, so no
+	// phase can outlive the budget the desktop supervisor enforces
+	// (desktopStopGrace). A normal quit with an in-flight run or a background
+	// bash job must therefore reach store.Close and its WAL checkpoint.
+	serveTeardownBudget = serveDrainWindow + serveShutdownTimeout + serveCloserBudget
 )
 
 // bashSessionBackend stamps the run identity on the bash tool's context before
@@ -516,9 +542,51 @@ func closeStoreAndLog(st storeCloser, log *slog.Logger) {
 		return
 	}
 	st.Close()
-	if err := st.CloseError(); err != nil && log != nil {
-		log.Error("close sqlite store", "err", err)
+	if err := st.CloseError(); err != nil {
+		if log != nil {
+			log.Error("close sqlite store", "err", err)
+		}
+		return
 	}
+	// The success line is the operator-visible proof that the ordered teardown
+	// reached the store (and, for SQLite, ran its WAL checkpoint) before the
+	// process exited. The desktop exit tests assert it.
+	if log != nil {
+		log.Info("store closed")
+	}
+}
+
+// teardownDeadline is the one deadline the ordered teardown draws from. It is
+// created by the shutdown path or, on an early return, by the deferred closer
+// runner.
+type teardownDeadline struct {
+	ctx    context.Context
+	cancel context.CancelFunc
+}
+
+// shutdownBudget is the one deadline the whole ordered teardown draws from.
+func (o serveOptions) shutdownBudget() time.Duration {
+	if o.teardownBudget > 0 {
+		return o.teardownBudget
+	}
+	return serveTeardownBudget
+}
+
+// boundedDuration shortens d to the time left on ctx's deadline, so a phase
+// can never outlive the teardown budget it shares with the other phases.
+func boundedDuration(ctx context.Context, d time.Duration) time.Duration {
+	deadline, ok := ctx.Deadline()
+	if !ok {
+		return d
+	}
+	remaining := time.Until(deadline)
+	if remaining < 0 {
+		return 0
+	}
+	if remaining < d {
+		return remaining
+	}
+	return d
 }
 
 // runServe assembles the product server and blocks until the process is
@@ -587,12 +655,21 @@ func runServe(parent context.Context, opts serveOptions) error {
 	}
 	// Cleanup order is explicit: cancel the local context first (background
 	// loops gate every close), then close resources in reverse dependency order.
-	var closers []func()
+	// Every closer receives ONE deadline shared with the drain and HTTP shutdown
+	// below, so the closer stage cannot outlive the budget the desktop exit
+	// supervisor enforces. The deadline is created by the teardown path; an
+	// early return (a failed start) creates one here.
+	var closers []func(context.Context)
+	var teardown teardownDeadline
 	defer func() {
 		cancel()
 		signalStop()
+		if teardown.ctx == nil {
+			teardown.ctx, teardown.cancel = context.WithTimeout(context.Background(), opts.shutdownBudget())
+		}
+		defer teardown.cancel()
 		for i := len(closers) - 1; i >= 0; i-- {
-			closers[i]()
+			closers[i](teardown.ctx)
 		}
 	}()
 
@@ -611,7 +688,7 @@ func runServe(parent context.Context, opts serveOptions) error {
 		ln = listener
 	}
 	opts.Addr = ln.Addr().String()
-	closers = append(closers, func() { _ = ln.Close() })
+	closers = append(closers, func(context.Context) { _ = ln.Close() })
 	if err := validateListener(opts.AuthMode, ln); err != nil {
 		return err
 	}
@@ -640,7 +717,7 @@ func runServe(parent context.Context, opts serveOptions) error {
 			return err
 		}
 		managerCloser := manager
-		closers = append(closers, func() {
+		closers = append(closers, func(context.Context) {
 			if err := managerCloser.Close(); err != nil {
 				log.Error("close storage manager", "err", err)
 			}
@@ -687,7 +764,11 @@ func runServe(parent context.Context, opts serveOptions) error {
 		}
 		st = opened
 	}
-	closers = append(closers, func() { closeStoreAndLog(st, log) })
+	// The store close ignores the shared deadline on purpose: the SQLite WAL
+	// checkpoint is the fact a normal exit exists to produce. The budget
+	// reserves serveStoreCloseReserve for it, and a genuinely stuck close is
+	// what the desktop supervisor's forced exit is for.
+	closers = append(closers, func(context.Context) { closeStoreAndLog(st, log) })
 	// The graph is assembled per dialect below: PostgreSQL keeps its pgx-backed
 	// components; the lite build uses the SQLite kernel log store, the
 	// tenant-file placement store and the in-process SSE bus. Board and
@@ -733,7 +814,7 @@ func runServe(parent context.Context, opts serveOptions) error {
 	opts.StaticPlugins = staticPlugins
 	opts.PluginActions = pluginActions
 	if stopStaticPlugins != nil {
-		closers = append(closers, stopStaticPlugins)
+		closers = append(closers, func(context.Context) { stopStaticPlugins() })
 	}
 
 	// The file plugin's byte layer and its per-session execution space are built
@@ -745,7 +826,7 @@ func runServe(parent context.Context, opts serveOptions) error {
 	if err != nil {
 		return err
 	}
-	closers = append(closers, func() {
+	closers = append(closers, func(context.Context) {
 		if err := fileStore.Close(); err != nil {
 			log.Warn("close file store", "err", err)
 		}
@@ -796,8 +877,11 @@ func runServe(parent context.Context, opts serveOptions) error {
 		bashManager.Close()
 		return fmt.Errorf("bash job recovery: %w", err)
 	}
-	closers = append(closers, bashManager.Close)
+	closers = append(closers, func(ctx context.Context) { bashManager.CloseContext(ctx) })
 	opts.Bash = bashManager
+	if opts.onBashReady != nil {
+		opts.onBashReady(bashManager)
+	}
 
 	var kernelLog kernel.LogStore
 	if backend == store.BackendSQLite {
@@ -1401,8 +1485,8 @@ func runServe(parent context.Context, opts serveOptions) error {
 	// instead of a snapshot keeps validation correct after plugin install or a
 	// tenant reassembly.
 	ownerToolBackend.setServedSource(func() []string { return ownerBotTools(rt) })
-	closers = append(closers, func() {
-		closeCtx, closeCancel := context.WithTimeout(context.Background(), serveShutdownTimeout)
+	closers = append(closers, func(ctx context.Context) {
+		closeCtx, closeCancel := context.WithTimeout(ctx, serveShutdownTimeout)
 		defer closeCancel()
 		if err := rt.Close(closeCtx); err != nil {
 			log.Warn("close service loadout", "err", err)
@@ -1497,7 +1581,7 @@ func runServe(parent context.Context, opts serveOptions) error {
 	if boardSurface != nil {
 		// The surface owns its adapter, configuration namespace provider and
 		// background loops. LIFO cleanup closes it before the core store.
-		closers = append(closers, boardSurface.Close)
+		closers = append(closers, func(context.Context) { boardSurface.Close() })
 		// RLS is PostgreSQL-only. A SQLite board file must never be handed to
 		// pgx for this check (or any other): the board adapter owns it.
 		if boardSurface.Backend() == boardintegration.BackendPostgres {
@@ -1541,7 +1625,10 @@ func runServe(parent context.Context, opts serveOptions) error {
 	// The decision broker and approval provenance now exist: destructive MCP
 	// calls can ask a human instead of refusing for lack of a seam.
 	mcpApproval.bind(product.decisions, product.approvals, log)
-	closers = append(closers, product.close)
+	closers = append(closers, func(ctx context.Context) { product.close(ctx) })
+	if opts.teardownCloser != nil {
+		closers = append(closers, opts.teardownCloser)
+	}
 
 	// Automatic recovery is default behavior, not a button: scan every
 	// non-terminal run before the listener opens, record the recovery facts and
@@ -1777,11 +1864,18 @@ func runServe(parent context.Context, opts serveOptions) error {
 		log.Info("update installed; restarting after drain")
 		cancel()
 	}
+	// One deadline for the whole ordered teardown: drain, HTTP shutdown and
+	// the deferred closers all draw from it. This is the budget the desktop
+	// supervisor's grace covers (desktopStopGrace), so an in-flight run or a
+	// background bash job can delay the close but never force os.Exit before
+	// store.Close runs its WAL checkpoint.
+	teardown.ctx, teardown.cancel = context.WithTimeout(context.Background(), opts.shutdownBudget())
+	log.Info("keel serve stopping", "budget_ms", opts.shutdownBudget().Milliseconds())
 	// Drain: stop claiming immediately, wake SSE streams, give them a bounded
 	// window to close before shutting the listener down.
 	drainer.Begin()
 	rt.StopWorker()
-	drainDeadline := time.NewTimer(3 * time.Second)
+	drainDeadline := time.NewTimer(boundedDuration(teardown.ctx, serveDrainWindow))
 	drainTick := time.NewTicker(50 * time.Millisecond)
 drainWait:
 	for {
@@ -1797,7 +1891,7 @@ drainWait:
 	}
 	drainDeadline.Stop()
 	drainTick.Stop()
-	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), serveShutdownTimeout)
+	shutdownCtx, shutdownCancel := context.WithTimeout(teardown.ctx, serveShutdownTimeout)
 	defer shutdownCancel()
 	if err := hs.Shutdown(shutdownCtx); err != nil {
 		log.Warn("shutdown", "err", err)
@@ -1858,8 +1952,11 @@ type productLayer struct {
 	superagentProvider pluginstorage.Provider
 }
 
-func (p *productLayer) close() {
-	ctx, cancel := context.WithTimeout(context.Background(), serveShutdownTimeout)
+func (p *productLayer) close(parent context.Context) {
+	// Cap one product close at the shared per-phase timeout but never exceed
+	// the remaining teardown budget: the store's WAL checkpoint runs after this
+	// and the budget reserves time for it.
+	ctx, cancel := context.WithTimeout(parent, serveShutdownTimeout)
 	defer cancel()
 	if p.servicePlugins != nil {
 		if err := p.servicePlugins.Unload(ctx); err != nil {

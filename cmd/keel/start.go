@@ -397,11 +397,14 @@ func nativeClientCommand(client nativeClientLaunch) *exec.Cmd {
 	// own directory; macOS is insensitive to cwd but one rule keeps one launch
 	// path.
 	cmd.Dir = filepath.Dir(client.Path)
-	// The UI process needs the kernel origin, not the deployment secret. Keep
-	// KEEL_SECRET_KEY out even if the parent environment carries it.
+	// The UI process needs the kernel origin, not the deployment secret or a
+	// stale exit capability from whatever launched this host. Both are stripped
+	// from the inherited environment: KEEL_SECRET_KEY stays in the host, and
+	// the exit token is only ever the fresh per-launch one appended below.
 	env := make([]string, 0, len(os.Environ())+len(client.Env))
 	for _, entry := range os.Environ() {
-		if strings.HasPrefix(entry, "KEEL_SECRET_KEY=") {
+		if strings.HasPrefix(entry, "KEEL_SECRET_KEY=") ||
+			strings.HasPrefix(entry, desktopExitTokenEnv+"=") {
 			continue
 		}
 		env = append(env, entry)

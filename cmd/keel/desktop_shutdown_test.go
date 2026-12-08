@@ -3,11 +3,14 @@ package main
 import (
 	"log/slog"
 	"os/exec"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/jixoai/keel/internal/jobqueue"
 )
 
 // fakeTree records what the supervisor asked the platform tree to do. It lets
@@ -166,6 +169,7 @@ func TestDesktopExitTimeoutForceTerminates(t *testing.T) {
 	}
 	for _, want := range []string{
 		"desktop exit timeout", "force-terminate-process-tree", "terminate-native", "terminate-host",
+		"forced=true",
 	} {
 		if !strings.Contains(log.String(), want) {
 			t.Fatalf("log missing %q; log:\n%s", want, log.String())
@@ -335,5 +339,87 @@ func TestNativeClientCommandCarriesExitToken(t *testing.T) {
 	plain := nativeClientCommand(nativeClientLaunch{Path: "/tmp/Keel"})
 	if strings.Contains(strings.Join(plain.Env, "\n"), desktopExitTokenEnv+"=") {
 		t.Fatalf("tokenless launch exported %s", desktopExitTokenEnv)
+	}
+}
+
+// TestNativeClientCommandStripsInheritedExitToken pins the token's authority:
+// the capability is per launch, so a stale value inherited from the parent
+// environment must never reach the child (only the explicit token does), and a
+// tokenless launch must carry none at all.
+func TestNativeClientCommandStripsInheritedExitToken(t *testing.T) {
+	t.Setenv(desktopExitTokenEnv, "stale-parent-token")
+	t.Setenv("KEEL_SECRET_KEY", "parent-secret")
+
+	cmd := nativeClientCommand(nativeClientLaunch{
+		Path:  "/tmp/Keel",
+		token: "fresh-token",
+	})
+	var tokens, secrets int
+	for _, entry := range cmd.Env {
+		switch {
+		case strings.HasPrefix(entry, desktopExitTokenEnv+"="):
+			tokens++
+			if entry != desktopExitTokenEnv+"=fresh-token" {
+				t.Fatalf("inherited token reached the child: %q", entry)
+			}
+		case strings.HasPrefix(entry, "KEEL_SECRET_KEY="):
+			secrets++
+		}
+	}
+	if tokens != 1 {
+		t.Fatalf("exit token entries = %d, want exactly the fresh one", tokens)
+	}
+	if secrets != 0 {
+		t.Fatalf("KEEL_SECRET_KEY reached the client %d times", secrets)
+	}
+
+	plain := nativeClientCommand(nativeClientLaunch{Path: "/tmp/Keel"})
+	for _, entry := range plain.Env {
+		if strings.HasPrefix(entry, desktopExitTokenEnv+"=") {
+			t.Fatalf("tokenless launch inherited %q", entry)
+		}
+	}
+}
+
+// TestDesktopStopGraceOutlastsServeTeardown pins the relation issue #98 is
+// about: the supervisor's grace must be strictly larger than the serve
+// teardown's own budget, and that budget must cover every phase it bounds
+// (drain + HTTP shutdown + the closers' actual upper bound).
+func TestDesktopStopGraceOutlastsServeTeardown(t *testing.T) {
+	if want := serveDrainWindow + serveShutdownTimeout + serveCloserBudget; serveTeardownBudget != want {
+		t.Fatalf("serveTeardownBudget = %s, want drain+http+closers = %s", serveTeardownBudget, want)
+	}
+	// The ordered closer stage cannot be shorter than the two 10s caps plus
+	// the bash manager's wait and the reserved store/checkpoint slice.
+	if min := 2*serveShutdownTimeout + jobqueue.CloseWait + serveStoreCloseReserve; serveCloserBudget < min {
+		t.Fatalf("serveCloserBudget = %s, want at least %s", serveCloserBudget, min)
+	}
+	if desktopStopGrace <= serveTeardownBudget {
+		t.Fatalf("desktopStopGrace = %s must outlast serveTeardownBudget = %s", desktopStopGrace, serveTeardownBudget)
+	}
+}
+
+// TestStartDesktopNativeRealUnixChild exercises the real process path the
+// supervisor uses (the other tests use a zero *exec.Cmd): Start, the exit
+// observation goroutine and Wait on a real Unix `sleep` child.
+func TestStartDesktopNativeRealUnixChild(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Unix process-group path")
+	}
+	native, err := startDesktopNative(nativeClientLaunch{
+		Path: "/bin/sleep",
+		Args: []string{"0.15"},
+	})
+	if err != nil {
+		t.Fatalf("start native: %v", err)
+	}
+	t.Cleanup(func() { forceKillChild(native.cmd) }) // no-op once reaped
+	select {
+	case <-native.exited:
+	case <-time.After(5 * time.Second):
+		t.Fatal("native sleep child did not exit")
+	}
+	if native.err != nil {
+		t.Fatalf("native sleep exit = %v, want nil", native.err)
 	}
 }

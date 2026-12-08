@@ -39,7 +39,9 @@ func TestCloseStoreAndLog(t *testing.T) {
 	if !clean.closed {
 		t.Fatal("clean store was not closed")
 	}
-	if buf.Len() != 0 {
-		t.Fatalf("clean close logged %q, want nothing", buf.String())
+	// The success line is the proof the desktop exit test reads: a normal stop
+	// must reach store.Close (and its WAL checkpoint), not just avoid an error.
+	if !strings.Contains(buf.String(), "store closed") {
+		t.Fatalf("clean close log = %q, want the store-closed line", buf.String())
 	}
 }

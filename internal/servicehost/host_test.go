@@ -370,6 +370,34 @@ func TestHostCollectorFinishesRetiringGenerationsWhileIdle(t *testing.T) {
 	}
 }
 
+// TestHostCloseBoundsCollectorWait pins the shutdown bound from issue #98: the
+// collector runs on a context that ignores the serve cancellation, so Close is
+// its only stop. A collector that does not leave must not block the ordered
+// teardown forever — the caller's deadline ends the wait and the unload still
+// runs.
+func TestHostCloseBoundsCollectorWait(t *testing.T) {
+	engine := servicegraph.NewEngine(servicegraph.WithLogger(discardLogger()))
+	rt := &Runtime{
+		engine:        engine,
+		cfg:           Config{Seams: Seams{Logger: discardLogger()}},
+		collectCancel: func() {},
+		collectDone:   make(chan struct{}), // never closes: a stuck collector
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+
+	done := make(chan error, 1)
+	go func() { done <- rt.Close(ctx) }()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("close with a stuck collector: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("Close blocked on the collector instead of honoring the shutdown deadline")
+	}
+}
+
 // --- audit sink -----------------------------------------------------------
 
 func TestAuditSinkRateLimitsAndHidesToken(t *testing.T) {

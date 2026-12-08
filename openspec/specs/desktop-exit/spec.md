@@ -40,7 +40,10 @@ MUST NOT start any teardown. A deployment without a desktop (a `keel serve`,
 `keel daemon` or browser-fallback launch) MUST answer 503 on the route, so a
 tenant credential can never end a process it does not own. The capability
 MUST be regenerated every launch, MUST travel in the child's environment (never
-argv, a URL or disk), and MUST NOT be logged.
+argv, a URL or disk), and MUST NOT be logged. The capability IS the product
+exit right for that launch: presenting it over the loopback transport
+authorizes ending this host with no account session, and it grants nothing
+else (no tenant read/write, no reuse across launches).
 
 #### Scenario: bad token
 - **WHEN** a request presents a missing or wrong token
@@ -58,19 +61,29 @@ argv, a URL or disk), and MUST NOT be logged.
 
 The host MUST run one ordered teardown: cancel the serve context, drain SSE
 streams, stop the worker, shut the HTTP server down, then close stores, plugins
-and sidecars in reverse dependency order. The teardown MUST be bounded by a
-grace budget that outlasts the normal drain; when it overruns, the host MUST
-force-terminate the desktop process tree. A second trigger while the first
-teardown is running MUST be recorded and MUST NOT start a second teardown.
+and sidecars in reverse dependency order. Drain, HTTP shutdown and every closer
+MUST draw from ONE total deadline whose upper bound covers all of them (the
+closer stage included); the supervisor's grace MUST outlast that deadline.
+When the teardown overruns its own bound, the host MUST force-terminate the
+desktop process tree. A normal exit MUST complete `store.Close` (the SQLite WAL
+checkpoint) and return status 0; the forced path is only for a genuinely hung
+teardown and MUST log `forced=true`. A second trigger while the first teardown
+is running MUST be recorded and MUST NOT start a second teardown.
 
 #### Scenario: normal exit
-- **WHEN** the exit request arrives and the server stops inside the grace budget
-- **THEN** the host logs the ordered steps and returns a zero exit status
+- **WHEN** the exit request arrives and the server stops inside the total budget
+- **THEN** the host logs the ordered steps, closes the store (WAL checkpoint)
+  and returns a zero exit status
+
+#### Scenario: in-flight run or background bash job
+- **WHEN** a quit arrives while a run or a background bash job is still live
+- **THEN** the closers cancel and join it inside the same deadline, the store
+  still closes, and the host does not take the forced `os.Exit` path
 
 #### Scenario: teardown overruns
-- **WHEN** the server does not stop inside the grace budget
-- **THEN** the host logs the timeout and force-terminates the desktop process
-  tree instead of hanging
+- **WHEN** the teardown does not stop inside the total budget
+- **THEN** the host logs the timeout and `forced=true`, and force-terminates the
+  desktop process tree instead of hanging
 
 #### Scenario: request races the observed exit
 - **WHEN** the native client exits while its request is in flight, or the
