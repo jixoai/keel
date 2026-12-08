@@ -43,8 +43,9 @@ nsh run --target tui                        # 真实终端开发宿主
 `cmd/keel/main.go` 的产品版本与实际的 `nsh --version` 注入站点
 （`scripts/inject-web-version.mjs` 写 `keel-build-info.js` 并在 `index.html` 引用），
 并拷入 `theme.json`。构建徽标是 **Web 打包产物**的事实：native/TUI 打包不经过该脚本，
-显示「构建信息未注入」；直接 `nsh package` 的开发产物也显示「—」/「构建信息未注入」，
-不会伪造 0.1.0 或 nightly。
+徽标显示「构建信息未注入」；直接 `nsh package` 的开发产物版本仍显示 `0.11.0`
+（来自 bundle 的 `appInfo`），只有构建徽标显示「构建信息未注入」。任何构建都不会伪造
+0.1.0 或 nightly。
 nsh 0.7 的 web runtime 含 wasm；部署若设置 CSP，`script-src` 需要 `'self' 'wasm-unsafe-eval'`，
 否则语音等 nshm 能力会被浏览器拒绝。
 注意当前 `nsh package` 会在 `-o` 目录下再建一个以 app 名命名的子目录（`Keel/`），

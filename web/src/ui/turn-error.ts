@@ -24,22 +24,56 @@ export interface TurnErrorCopy {
 }
 
 /** Store-added prefixes (`store.retryTurn` / `store.send`). */
-const PREFIX = /^(重试失败|发送失败)\s*[:：]\s*/;
-const UPSTREAM = /^upstream\s+(\d{3})\s*:\s*(.*)$/i;
+const STORE_PREFIX = /^(重试失败|发送失败)\s*[:：]\s*/;
+/** Prefixes the real backend puts in front of a provider failure:
+ * `transport: upstream 429: …` (internal/provider/transport.go), the worker's
+ * `agent: model turn failed: …`, and a stream read wrapper. They are peeled so
+ * the provider body is what classification sees; the detail keeps the original.
+ * `upstream:`/`provider:`/`model:` with a bare status are normalized back to
+ * `upstream <status>:` below. */
+const MODEL_PREFIX =
+  /^(?:(?:transport|upstream|provider|model|read error)\s*[:：]\s*|agent\s*[:：]\s*model turn failed\s*[:：]\s*)/i;
+/** `upstream 429: body`, `upstream 429` (connect retry exhausted) and the
+ * normalized `upstream 429: body` all classify. */
+const UPSTREAM = /^upstream\s+(\d{3})\b\s*[:：]?\s*(.*)$/i;
 const RETRY_AFTER = /retry-after\s+(\d+)\s*s/i;
 const RATE_LIMIT = /rate[\s_-]?limit/i;
 const TIMEOUT = /timeout|timed out|deadline/i;
-/** A timeout is the model's only when the text names the model side first:
- * `upstream …`, `provider …`, `model …`. Other subsystems' timeouts must not
- * borrow this summary. */
-const MODEL_TIMEOUT = /^(?:upstream|provider|model)(?:\s+service)?\b[^\n]*?(?:timeout|timed out|deadline exceeded)/i;
+/** The model/upstream side named without a colon: `upstream request timed out`,
+ * `provider timeout`, `model request deadline exceeded`. */
+const MODEL_WORD = /^(?:upstream|provider|model)(?:\s+service)?\b/i;
+/** The provider transport's own stream watchdogs. They are model-side even
+ * without a prefix: `idle timeout: no data received` (`transport.go:245`),
+ * `stream idle timeout`, `content stall timeout`. */
+const STREAM_IDLE_TIMEOUT = /^(?:idle timeout|stream idle timeout|content stall timeout)\b/i;
+
+/** Peel store and backend prefixes; `modelContext` records whether the text
+ * came through the model transport. */
+function stripPrefixes(text: string): { body: string; modelContext: boolean } {
+  let body = text;
+  const store = body.match(STORE_PREFIX);
+  if (store) body = body.slice(store[0].length).trim();
+
+  let modelContext = false;
+  for (let step = 0; step < 6; step += 1) {
+    const prefix = body.match(MODEL_PREFIX);
+    if (!prefix) break;
+    modelContext = true;
+    body = body.slice(prefix[0].length).trim();
+  }
+  if (modelContext) {
+    // `upstream: 429: body` / `provider: 429 body` → `upstream 429: body`.
+    const status = body.match(/^(\d{3})\b\s*[:：]?\s*(.*)$/);
+    if (status) body = `upstream ${status[1]}: ${status[2]}`.trim();
+  }
+  return { body, modelContext };
+}
 
 export function turnErrorCopy(raw: string): TurnErrorCopy {
   const text = raw.trim();
   if (text.length === 0) return { summary: "模型调用没有完成，稍后重试。", detail: "" };
 
-  const prefix = text.match(PREFIX);
-  const body = prefix ? text.slice(prefix[0].length).trim() : text;
+  const { body, modelContext } = stripPrefixes(text);
   if (body.length === 0) return { summary: "模型调用没有完成，稍后重试。", detail: "" };
 
   const upstream = body.match(UPSTREAM);
@@ -65,7 +99,7 @@ export function turnErrorCopy(raw: string): TurnErrorCopy {
     return { summary: `模型服务返回错误（${status}）。`, detail: text };
   }
 
-  if (MODEL_TIMEOUT.test(body)) {
+  if ((modelContext || MODEL_WORD.test(body) || STREAM_IDLE_TIMEOUT.test(body)) && TIMEOUT.test(body)) {
     return { summary: "模型服务响应超时，稍后重试。", detail: text };
   }
   if (TIMEOUT.test(body)) {

@@ -63,6 +63,38 @@ test("turnErrorCopy: store 的「重试失败：」前缀不挡住人话化", ()
   expect(copy.detail).toBe(raw);
 });
 
+test("turnErrorCopy: 真实后端的 transport/agent 前缀先剥离再分类", () => {
+  for (const raw of [
+    "transport: upstream 429: rate limit exceeded (retry-after 30s)",
+    "agent: model turn failed: transport: upstream 429: rate limit exceeded (retry-after 30s)",
+    "重试失败：transport: upstream 429: rate limit exceeded (retry-after 30s)",
+    "provider: 429: rate limit exceeded (retry-after 30s)",
+  ]) {
+    const copy = turnErrorCopy(raw);
+    expect(copy.summary).toBe("模型服务限流，约 30 秒后可重试。");
+    expect(copy.detail).toBe(raw);
+  }
+  // Connect retries can exhaust without a body.
+  const bare = turnErrorCopy("transport: upstream 429");
+  expect(bare.summary).toBe("模型服务限流，稍后重试。");
+  expect(bare.detail).toBe("transport: upstream 429");
+});
+
+test("turnErrorCopy: 模型侧流/传输超时归为模型服务超时", () => {
+  for (const raw of [
+    "stream idle timeout",
+    "idle timeout: no data received",
+    "content stall timeout",
+    "transport: deadline exceeded: context deadline exceeded",
+    "read error: transport: deadline exceeded: context deadline exceeded",
+    "transport: network timeout: dial tcp 10.0.0.1:443: i/o timeout",
+  ]) {
+    const copy = turnErrorCopy(raw);
+    expect(copy.summary).toBe("模型服务响应超时，稍后重试。");
+    expect(copy.detail).toBe(raw);
+  }
+});
+
 test("turnErrorCopy: 未知错误原文就是摘要，不重复到详情", () => {
   const copy = turnErrorCopy("provider returned an unexpected stop reason");
   expect(copy.summary).toBe("provider returned an unexpected stop reason");
