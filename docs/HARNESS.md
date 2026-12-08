@@ -176,10 +176,51 @@ keel version
 
 取消的语义：kernel 的 run 行按失败终态结算（attempt 不自动重跑），产品的 `runStatus` overlay 记 `cancelled`；重复 cancel 在同一进程生命周期内幂等（重启后按 durable 终态回答）。
 
+#### Lens 域权限键（change `keel-lens-domain-keys`）
+
+Keel 不存数据源、标书或报告；它只为消费方产品（首个调用方是 Lens）提供五个可分别授予的
+permission-key，让「读 Lens 域数据」与「改 Lens 域数据」能分开表达。Owner 2026-12-08 已定
+D1=1a（source 拆 read/manage）、D2=2a（bid 拆 read/manage）、D3=3a（handoff 独立成键）。
+
+| key | display name | risk | relation | scopes |
+| --- | --- | --- | --- | --- |
+| `source.read` | Read data sources | normal | 无（`RelationNone`） | tenant / all |
+| `source.manage` | Manage data sources | high | 无（`RelationNone`） | tenant / all |
+| `bid.read` | Read bid projects | normal | 无（`RelationNone`） | tenant / all |
+| `bid.manage` | Manage bid projects | normal | 无（`RelationNone`） | tenant / all |
+| `report.handoff` | Hand off reports | high | 无（`RelationNone`） | tenant / all |
+
+- **语义**：`source.read` 覆盖数据源列表、探测策略与探测历史的读；`source.manage` 覆盖创建与
+  probe/verify/revoke/collect/use/health 这些改动作。`bid.read` 覆盖标书项目、分析、评审、响应
+  与导出的**读**；`bid.manage` 覆盖创建、分析、评审与响应草稿这些写动作。`report.handoff`
+  是把报告交接给外部/其它系统的动作，与读取、签核、发布并列。
+- **`bid.read` 的导出必须是纯读（Lens 侧义务）**：`export` / analysis 的 GET 不得触发分析计算
+  落库或任何持久化副作用。Lens 现行 `GET /api/lens/bid/projects/:id/export` 在分析缺失时会
+  `analyzeBid` 并 `putAnalysis`，这是写行为，与本键的只读语义冲突；消费方 MUST 改为纯读，
+  未分析项目的导出返回 404/409（不可用），分析写入只能经 `bid.manage` 的 `POST /analyze`。
+  Keel 只提供键与契约，不在本仓实现该路由。
+- **风险理由**：`source.manage` 与 `report.handoff` 为 high——前者能撤销或更换消费方数据源的
+  凭据路由，后者把结论交给组织外系统；`bid.manage` 为 normal——它是产品内的项目写动作，与
+  既有 `board.write` 同级；两个 read 与既有 `report.read` / `account.read` 同级的 normal。
+- **五键互不蕴含**：`source.read` 不授予 `source.manage`，`bid.read` 不授予 `bid.manage`，
+  五个键之间以及它们与 `session.read` / `report.read` / `report.signoff` / `report.publish`
+  之间都不推导。测试逐键授予并断言其余键仍为 `missing_grant`。
+- **授权模型不变**：部署超级管理员由 `Authorize` 短路持有全部 key（含这五个）；普通账号默认
+  没有，必须由持有 `account.permission.grant` 且满足 `grant ⊆ own` 的管理员逐项授予；内置
+  `tenant-admin` 预设经 `allKeysAt(ScopeTenant)` 自动覆盖，种子与 Owner Bot Harness 枚举
+  `access.Keys()/All()` 同样自动跟随。
+- **无资源关系**：数据源、标书与报告都属于消费方产品，Keel 没有它们的 relation tuple，所以五键
+  都是租户级动作（`RelationNone`，scope 闭集 `tenant | all`）。单对象粒度由该产品自己的 ACL
+  判定，Keel 只回答「这个账号是否被授予这类动作」。
+- **覆盖率门**：Keel 路由目录没有这五个 key 的真实入口，因此它们以 unused-key **警告**出现
+  （警告不使 gate 失败）；不得伪造 Keel 路由或删除该门。`report.handoff` 与三个报告键一样，
+  Lens 的 handoff 路由自己判定该键。
+
 #### 报告读取/签核/发布权限键（change `keel-report-read-key` + `keel-report-signoff-publish-permissions`）
 
 Keel 不存报告，也不定义报告状态机；它只为消费方产品（首个调用方是 Lens）提供三个可授权的
-permission-key，让「查看」「内部签核」「对外发布」能分别授予。
+permission-key，让「查看」「内部签核」「对外发布」能分别授予。第四个报告键 `report.handoff`
+（交接给外部/其它系统）见上一节 `keel-lens-domain-keys`，它与这三个键同样互不蕴含。
 
 | key | display name | risk | relation | scopes |
 | --- | --- | --- | --- | --- |
