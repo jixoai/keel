@@ -411,6 +411,17 @@ func (g DeclarationGroups) union(other DeclarationGroups) DeclarationGroups {
 	}
 }
 
+// intersect keeps the groups both sets name.
+func (g DeclarationGroups) intersect(other DeclarationGroups) DeclarationGroups {
+	return DeclarationGroups{
+		ContextWindow:   g.ContextWindow && other.ContextWindow,
+		MaxOutputTokens: g.MaxOutputTokens && other.MaxOutputTokens,
+		Reasoning:       g.Reasoning && other.Reasoning,
+		Image:           g.Image && other.Image,
+		Tools:           g.Tools && other.Tools,
+	}
+}
+
 // without drops every group the other set names. It computes the cleared set: a
 // group an exact rule addressed but the merged config does not state.
 func (g DeclarationGroups) without(other DeclarationGroups) DeclarationGroups {
@@ -445,12 +456,14 @@ func (d ModelDeclaration) Capability() bool {
 
 // ExactModelDeclaration reads a tenant models document (nil/empty is legal and
 // declares nothing) and reports which capability groups the exact rules for
-// (providerID, apiType, baseURL, modelID) state, plus the groups they clear. It
-// merges the layers in the resolver's order through mergeModelRules — modelRules
-// and modelApiRules without a glob, siteRules matching baseURL, and
-// providerModelRules — so the answer is never a second, drifting scan of a
-// single rule list. A glob names a family, not this model, and a null value is
-// a clear instruction, not a declaration of a fact: neither is a declaration.
+// (providerID, apiType, baseURL, modelID) declare, plus the groups they clear.
+// It merges the layers in the resolver's order through mergeModelRules — all
+// four layers, exactly as resolution does — and then keeps only the groups an
+// exact rule addresses: a glob names a family, not this model, so it never
+// credits a group on its own, while a declared group carries the effective
+// (executed) value even when a later family rule patches over the exact rule.
+// A null value is a clear instruction, not a declaration of a fact, so an
+// addressed group the merge no longer states is reported as cleared.
 func ExactModelDeclaration(document []byte, providerID, apiType, baseURL, modelID string) ModelDeclaration {
 	trimmed := bytes.TrimSpace(document)
 	if len(trimmed) == 0 || string(trimmed) == "null" {
@@ -467,7 +480,11 @@ func ExactModelDeclaration(document []byte, providerID, apiType, baseURL, modelI
 		return ModelDeclaration{}
 	}
 	merged := mergeModelRules(providerID, apiType, baseURL, modelID, decoded, true)
-	return ModelDeclaration{DeclarationGroups: declaredGroups(merged.config), Cleared: merged.cleared}
+	stated := declaredGroups(merged.config)
+	return ModelDeclaration{
+		DeclarationGroups: stated.intersect(merged.addressed),
+		Cleared:           merged.addressed.without(stated),
+	}
 }
 
 // declaredGroups reports the capability groups the merged rule config states.

@@ -536,6 +536,14 @@ func TestExactModelDeclarationAgreesWithResolvedExecution(t *testing.T) {
 				"contextWindow":    64000,
 				"supportsToolCall": true,
 			}}},
+			// m5: an exact rule states the window and tools; a later family site
+			// rule clears the window. The declaration must classify the window
+			// as cleared (executed 0), not as declared at the exact rule's
+			// 32000, and the surviving tools keep the row user-sourced.
+			map[string]any{"match": "m5", "config": map[string]any{"properties": map[string]any{
+				"contextWindow":    32000,
+				"supportsToolCall": true,
+			}}},
 		},
 		"modelApiRules": []any{map[string]any{
 			"match":   "m1",
@@ -544,13 +552,22 @@ func TestExactModelDeclarationAgreesWithResolvedExecution(t *testing.T) {
 				"reasoningLevel": map[string]any{"values": anyStrings("off", "high")},
 			}},
 		}},
-		"siteRules": []any{map[string]any{
-			"match":   "m1",
-			"baseUrl": "https://gw.example/v1",
-			"config": map[string]any{"properties": map[string]any{
-				"inputFormat": map[string]any{"image": true},
-			}},
-		}},
+		"siteRules": []any{
+			map[string]any{
+				"match":   "m1",
+				"baseUrl": "https://gw.example/v1",
+				"config": map[string]any{"properties": map[string]any{
+					"inputFormat": map[string]any{"image": true},
+				}},
+			},
+			map[string]any{
+				"match":   "m5*",
+				"baseUrl": "https://gw.example/v1",
+				"config": map[string]any{"properties": map[string]any{
+					"contextWindow": nil,
+				}},
+			},
+		},
 		"providerModelRules": []any{
 			map[string]any{"providerId": "gw", "modelId": "m1", "config": map[string]any{
 				"options": map[string]any{"maxOutputTokens": map[string]any{"max": 2048}},
@@ -563,6 +580,11 @@ func TestExactModelDeclarationAgreesWithResolvedExecution(t *testing.T) {
 			// m4: contextWindow is cleared after the global rule states it.
 			map[string]any{"providerId": "gw", "modelId": "m4", "config": map[string]any{
 				"properties": map[string]any{"contextWindow": nil},
+			}},
+			// m5: introduced by a pricing-only exact rule; the family site rule
+			// above is the later statement about its context window.
+			map[string]any{"providerId": "gw", "modelId": "m5", "config": map[string]any{
+				"pricing": map[string]any{"currency": "USD", "input": 0.1},
 			}},
 		},
 	})
@@ -586,11 +608,15 @@ func TestExactModelDeclarationAgreesWithResolvedExecution(t *testing.T) {
 		{"m2", true, false},  // family glob only
 		{"m3", false, false}, // clearing only: no declared group
 		{"m4", false, true},  // declared sibling group + cleared window
+		{"m5", false, true},  // exact window cleared by a later family site rule
 	}
 	for _, test := range cases {
 		view := mustFindModel(t, resolution, "gw", test.modelID)
 		if view.Baseline != test.wantBaseline {
 			t.Fatalf("%s baseline = %v, want %v", test.modelID, view.Baseline, test.wantBaseline)
+		}
+		if test.modelID == "m5" && view.Properties.ContextWindow != 0 {
+			t.Fatalf("m5 contextWindow = %d, want the later family site rule's clear (0)", view.Properties.ContextWindow)
 		}
 		declaration := ExactModelDeclaration(document, "gw", provider.API.Type, provider.API.BaseURL, test.modelID)
 		if got := declaration.Capability(); got != test.wantUser {

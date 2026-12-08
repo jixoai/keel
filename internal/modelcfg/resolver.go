@@ -280,15 +280,14 @@ type ruleMerge struct {
 	// entry. A model no exact rule names is baseline-derived, and servicehost
 	// withholds its context window from the compaction path.
 	exact bool
-	// cleared names the groups a matching exact rule addressed but left
-	// without a value, so the document's effective statement about them is the
-	// zero value. A clear is an instruction, not a declared capability: it is
-	// not credited to the user layer on its own. But once a row is user-sourced
-	// because another group is declared, the cleared group executes as its zero
-	// value, and the probe must report that instead of borrowing a lower
-	// layer's guess. It is populated by the declaration view only (exactOnly);
-	// the execution view leaves it zero.
-	cleared DeclarationGroups
+	// addressed names the groups an exact rule addresses (states or clears).
+	// The declaration view intersects it with the merged config: a group it
+	// addresses and the config states is declared with the effective (executed)
+	// value; a group it addresses but the config no longer states is cleared. A
+	// group only glob rules mention is addressed by nothing here, so it is
+	// never credited to the user layer. It is populated by the declaration view
+	// only (exactOnly); the execution view leaves it zero.
+	addressed DeclarationGroups
 }
 
 // mergeModelRules is the one rule-merge implementation, shared by resolution
@@ -305,43 +304,42 @@ type ruleMerge struct {
 //	siteRules            — model glob + matching normalized base URL
 //	providerModelRules   — exact (providerId, modelId)
 //
-// exactOnly selects the declaration view. An entry that carries a glob names a
-// family, not this model, so it cannot be an exact declaration and is skipped;
-// this holds for all three glob layers (a site rule is no more specific about
-// the model than a global rule is). An entry without a glob names the model
-// itself, so it both clears Baseline (the execution view) and declares its
-// groups for the models it patches (the declaration view).
-//
-// The returned config is the JSON Merge Patch result in the executor's order,
-// so null clearing and later-layer precedence are identical in both views.
+// exactOnly selects the declaration view: it records the groups the exact
+// rules address. An entry that carries a glob names a family, not this model,
+// so it cannot be an exact declaration and is never credited this way at any
+// layer (a site rule is no more specific about the model than a global rule
+// is). An entry without a glob names the model itself, so it both clears
+// Baseline (the execution view) and declares the groups it addresses (the
+// declaration view). The config merge itself is identical in both views —
+// globs included — so a declared group carries the value that actually wins,
+// even when a later family rule patches over the exact rule.
 func mergeModelRules(providerID, apiType, baseURL, modelID string, doc document, exactOnly bool) ruleMerge {
 	merged := ruleMerge{config: map[string]any{}}
 	addressed := DeclarationGroups{}
+	markAddressed := func(patch map[string]any) {
+		if exactOnly {
+			addressed = addressed.union(addressedGroups(patch))
+		}
+	}
 
 	for _, rule := range doc.modelRules {
 		if !matchModelGlob(rule.match, modelID) {
 			continue
 		}
-		if exactOnly && hasGlobWildcard(rule.match) {
-			continue
-		}
 		merged.config = mergeJSONObjects(merged.config, rule.config)
 		if !hasGlobWildcard(rule.match) {
 			merged.exact = true
-			addressed = addressed.union(addressedGroups(rule.config))
+			markAddressed(rule.config)
 		}
 	}
 	for _, rule := range doc.modelAPIRules {
 		if !matchModelGlob(rule.match, modelID) || !strings.EqualFold(rule.apiType, apiType) {
 			continue
 		}
-		if exactOnly && hasGlobWildcard(rule.match) {
-			continue
-		}
 		merged.config = mergeJSONObjects(merged.config, rule.config)
 		if !hasGlobWildcard(rule.match) {
 			merged.exact = true
-			addressed = addressed.union(addressedGroups(rule.config))
+			markAddressed(rule.config)
 		}
 	}
 	if normalizedBaseURL := normalizeBaseURL(baseURL); normalizedBaseURL != "" {
@@ -352,13 +350,10 @@ func mergeModelRules(providerID, apiType, baseURL, modelID string, doc document,
 			if normalizeBaseURL(rule.baseURL) != normalizedBaseURL {
 				continue
 			}
-			if exactOnly && hasGlobWildcard(rule.match) {
-				continue
-			}
 			merged.config = mergeJSONObjects(merged.config, rule.config)
 			if !hasGlobWildcard(rule.match) {
 				merged.exact = true
-				addressed = addressed.union(addressedGroups(rule.config))
+				markAddressed(rule.config)
 			}
 		}
 	}
@@ -368,11 +363,9 @@ func mergeModelRules(providerID, apiType, baseURL, modelID string, doc document,
 		}
 		merged.config = mergeJSONObjects(merged.config, rule.config)
 		merged.exact = true
-		addressed = addressed.union(addressedGroups(rule.config))
+		markAddressed(rule.config)
 	}
-	if exactOnly {
-		merged.cleared = addressed.without(declaredGroups(merged.config))
-	}
+	merged.addressed = addressed
 	return merged
 }
 

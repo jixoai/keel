@@ -21,12 +21,14 @@ delta, not just an implementation fix.
 ## What Changes
 
 - **One rule-merge pass.** `mergeModelRules` is shared by resolution and the
-  declaration view. In the declaration view a glob entry (in any of the three
-  glob layers) is a family, not an exact declaration. A non-glob `siteRules`
-  entry names the model at that normalized base URL: it declares its groups and
-  also clears `Baseline` in the execution view, so the attempt may use the
-  window it states. Glob-matched models stay baseline-derived and are never
-  labeled `user` by the probe.
+  declaration view, and the merge is identical in both views (glob entries
+  included). A group is declared only when an exact rule addresses it and the
+  merged config states it, so a glob never credits a group on its own, while a
+  later family rule that clears an exact group is classified as a clear instead
+  of a stale declaration. A non-glob `siteRules` entry names the model at that
+  normalized base URL: it declares its groups and also clears `Baseline` in the
+  execution view, so the attempt may use the window it states. Glob-matched
+  models stay baseline-derived and are never labeled `user` by the probe.
 - **Cleared groups are reported.** `null` is a JSON Merge Patch clear, not a
   declaration. A clear never makes a row `user` on its own; once the row is
   `user` because another group is declared, the cleared group reports the

@@ -158,10 +158,11 @@ reasoningLevels[], supportsImage, supportsTools, source}`。`models` 仍是纯 i
 
 精确层与 baseline 是同一份判断：命中无 glob 的 `modelRules` / `modelApiRules` /
 `siteRules` 或 `providerModelRules` 的模型 `Baseline=false`，执行侧不再隐藏它的
-上下文窗口（只有 glob 命中的模型仍是 baseline，窗口被隐藏）。用户行
-（`source: user`）上被显式 clear 的组报告执行值（上下文/输出 `0`、能力 `false`），
-不能回落成目录的猜测；如果整份文档对该模型只有 clear、没有任何声明组，这一行不算
-用户行，整体走下方回落链——issue #100 的第二例（只有
+上下文窗口（只有 glob 命中的模型仍是 baseline，窗口被隐藏）。glob 本身不算声明，
+但它对已声明组的覆盖/清除按合并后的有效配置归类：已声明组被后续家族规则 clear 时
+按 clear 处理。用户行（`source: user`）上被显式 clear 的组报告执行值（上下文/输出
+`0`、能力 `false`），不能回落成目录的猜测；如果整份文档对该模型只有 clear、没有
+任何声明组，这一行不算用户行，整体走下方回落链——issue #100 的第二例（只有
 `providerModelRules.contextWindow: null`）因此仍显示 `catalog 128000`，而执行值是
 `0`，这是"clear 不是声明"的预期边界，不在 P1-1 的修复范围内。
 
