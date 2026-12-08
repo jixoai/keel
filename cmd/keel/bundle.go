@@ -827,10 +827,21 @@ func moveAsideDir(dst string) (string, error) {
 		}
 		return "", err
 	}
-	// A per-process name is unique by construction; a leftover from an earlier
-	// interrupted run of THIS pid cannot exist, and a leftover from another pid
-	// is unrelated evidence that the sweep below removes only after a move.
-	fallback := fmt.Sprintf("%s.old-%d", dst, os.Getpid())
+	// Pick a name that does not exist yet. The pid alone is almost always free,
+	// but a recycled pid (or a leftover from an interrupted run of the same
+	// number) must not make the move fail as if the tree were locked: an
+	// existing target is not a lock, so the name is retried with a counter.
+	base := fmt.Sprintf("%s.old-%d", dst, os.Getpid())
+	fallback := base
+	for i := 1; ; i++ {
+		if _, err := os.Lstat(fallback); errors.Is(err, os.ErrNotExist) {
+			break
+		}
+		if i > 1000 {
+			return "", fmt.Errorf("move old runtime aside: no free temporary name near %s", base)
+		}
+		fallback = fmt.Sprintf("%s-%d", base, i)
+	}
 	var lastErr error
 	for attempt := 1; attempt <= renameDirAttempts; attempt++ {
 		err := renameDir(dst, fallback)

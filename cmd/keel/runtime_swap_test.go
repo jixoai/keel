@@ -357,3 +357,29 @@ func TestMoveAsideDirNeverDeletesTheMovedTree(t *testing.T) {
 		t.Fatalf("dst still exists after the move: %v", err)
 	}
 }
+
+// TestMoveAsideDirSkipsAnOccupiedTargetName pins the recycled-pid edge: a name
+// left by an earlier run must not turn the move into a "locked tree" failure.
+// An existing target is not a lock, so the move picks the next free name; the
+// leftover it displaced is an interrupted upgrade's garbage and is swept, but
+// only after the moved tree is safely at its own name.
+func TestMoveAsideDirSkipsAnOccupiedTargetName(t *testing.T) {
+	root := t.TempDir()
+	dst := filepath.Join(root, "client")
+	writeTreeFile(t, filepath.Join(dst, "Keel.exe"), "current")
+	occupied := fmt.Sprintf("%s.old-%d", dst, os.Getpid())
+	writeTreeFile(t, filepath.Join(occupied, "Keel.exe"), "someone else's leftover")
+
+	f := &fakeRename{}
+	withFakeRename(t, f, false)
+	backup, err := moveAsideDir(dst)
+	if err != nil {
+		t.Fatalf("moveAsideDir = %v", err)
+	}
+	if backup == occupied {
+		t.Fatalf("backup reused the occupied name %q", occupied)
+	}
+	if data, err := os.ReadFile(filepath.Join(backup, "Keel.exe")); err != nil || string(data) != "current" {
+		t.Fatalf("moved tree = %q err=%v", data, err)
+	}
+}
