@@ -27,6 +27,9 @@ type SessionCheckpointPolicy struct {
 // error means the session exists but has no override (the tenant policy
 // applies). ErrNoSession means the tenant/session pair does not exist.
 func (s *Store) GetSessionCheckpointPolicy(ctx context.Context, tenantID, sessionID uuid.UUID) (SessionCheckpointPolicy, bool, error) {
+	if s.sqlite != nil {
+		return s.sqlite.getSessionCheckpointPolicy(ctx, tenantID, sessionID)
+	}
 	var (
 		raw []byte
 		rev int64
@@ -62,6 +65,9 @@ func (s *Store) GetSessionCheckpointPolicy(ctx context.Context, tenantID, sessio
 // missing (or foreign-tenant) session answers ErrNoSession; a session with no
 // override is a no-op.
 func (s *Store) DeleteSessionCheckpointPolicy(ctx context.Context, tenantID, sessionID uuid.UUID) error {
+	if s.sqlite != nil {
+		return s.sqlite.deleteSessionCheckpointPolicy(ctx, tenantID, sessionID)
+	}
 	tag, err := s.pool.Exec(ctx,
 		`DELETE FROM session_checkpoint_policies
 		 WHERE tenant_id = $1 AND session_id = $2`,
@@ -87,6 +93,9 @@ func (s *Store) DeleteSessionCheckpointPolicy(ctx context.Context, tenantID, ses
 // revision. A missing (or foreign-tenant) session answers ErrNoSession: the
 // guarded INSERT cannot create an override for a session that does not exist.
 func (s *Store) SetSessionCheckpointPolicy(ctx context.Context, tenantID, sessionID uuid.UUID, document json.RawMessage) (int64, error) {
+	if s.sqlite != nil {
+		return s.sqlite.setSessionCheckpointPolicy(ctx, tenantID, sessionID, document)
+	}
 	if len(document) == 0 {
 		document = json.RawMessage("{}")
 	}
