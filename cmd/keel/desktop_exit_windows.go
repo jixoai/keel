@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"sync"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -19,7 +20,12 @@ import (
 // Only the native client subtree joins; the host and its detached self-update
 // helper stay outside, because the helper must outlive the host (change #74).
 type windowsDesktopTree struct {
+	// mu orders assign against terminate/close: the launcher goroutine assigns
+	// right after Start while the supervisor goroutine may already be closing
+	// the tree (a quit that raced the launch), and both touch handle.
+	mu     sync.Mutex
 	handle windows.Handle
+	closed bool
 }
 
 func platformDesktopTree() (desktopTree, error) {
@@ -46,11 +52,18 @@ func platformDesktopTree() (desktopTree, error) {
 // creation and assignment; WebView2 helpers are created later by the client
 // itself.
 func (t *windowsDesktopTree) assign(cmd *exec.Cmd) error {
-	if t == nil || t.handle == 0 {
+	if t == nil {
 		return errors.New("desktop job is not open")
 	}
 	if cmd == nil || cmd.Process == nil {
 		return errors.New("no process to assign")
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.closed || t.handle == 0 {
+		// The exit already released the tree: assigning would let the client
+		// outlive the job. The caller terminates it instead.
+		return errors.New("desktop job is already closed")
 	}
 	handle, err := windows.OpenProcess(
 		windows.PROCESS_SET_QUOTA|windows.PROCESS_TERMINATE,
@@ -70,7 +83,12 @@ func (t *windowsDesktopTree) assign(cmd *exec.Cmd) error {
 // terminate ends every process still in the job. It is the timeout/force path,
 // not the normal one: a clean exit closes the handle instead.
 func (t *windowsDesktopTree) terminate() {
-	if t == nil || t.handle == 0 {
+	if t == nil {
+		return
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.closed || t.handle == 0 {
 		return
 	}
 	_ = windows.TerminateJobObject(t.handle, 1)
@@ -79,9 +97,15 @@ func (t *windowsDesktopTree) terminate() {
 // close releases the handle. With KILL_ON_JOB_CLOSE this also terminates every
 // remaining member.
 func (t *windowsDesktopTree) close() {
-	if t == nil || t.handle == 0 {
+	if t == nil {
 		return
 	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.closed || t.handle == 0 {
+		return
+	}
+	t.closed = true
 	_ = windows.CloseHandle(t.handle)
 	t.handle = 0
 }
