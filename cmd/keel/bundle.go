@@ -817,24 +817,20 @@ func moveAsideDir(dst string) (string, error) {
 	}
 	previous := dst + ".previous"
 	fallback := fmt.Sprintf("%s.old-%d", dst, os.Getpid())
-	// A stale .previous belongs to the generation before this one; the
-	// current tree is the rollback target now. Leftover pid fallbacks from an
-	// interrupted upgrade are unusable (no marker) and are swept.
-	_ = os.RemoveAll(previous)
-	_ = os.RemoveAll(fallback)
-	if leftovers, err := filepath.Glob(dst + ".old-*"); err == nil {
-		for _, leftover := range leftovers {
-			_ = os.RemoveAll(leftover)
-		}
-	}
+	// Order matters: move the CURRENT tree aside FIRST, and only touch the
+	// previous generation after that move succeeded. The old .previous is the
+	// only rollback tree, so deleting it before the rename would leave the
+	// install with no rollback when every rename target fails.
 	var lastErr error
 	lastTarget := previous
-	for _, target := range []string{previous, fallback} {
-		lastTarget = target
+	moved := ""
+	{
+		target := previous
 		for attempt := 1; attempt <= renameDirAttempts; attempt++ {
 			err := renameDir(dst, target)
 			if err == nil {
-				return target, nil
+				moved = target
+				break
 			}
 			lastErr = err
 			if !isRuntimeLockErr(err) || attempt == renameDirAttempts {
@@ -843,12 +839,49 @@ func moveAsideDir(dst string) (string, error) {
 			time.Sleep(renameDirDelay)
 		}
 	}
-	return "", &runtimeLockedError{
-		Path:    dst,
-		Target:  lastTarget,
-		Err:     lastErr,
-		Holders: runtimeDirHolders(dst),
+	if moved == "" {
+		// The .previous name itself is held (a stale tree another process is
+		// using). The current tree is still in place, so this is not a data
+		// loss: it may move under the per-process fallback name instead.
+		target := fallback
+		lastTarget = target
+		for attempt := 1; attempt <= renameDirAttempts; attempt++ {
+			err := renameDir(dst, target)
+			if err == nil {
+				moved = target
+				break
+			}
+			lastErr = err
+			if !isRuntimeLockErr(err) || attempt == renameDirAttempts {
+				break
+			}
+			time.Sleep(renameDirDelay)
+		}
 	}
+	if moved == "" {
+		return "", &runtimeLockedError{
+			Path:    dst,
+			Target:  lastTarget,
+			Err:     lastErr,
+			Holders: runtimeDirHolders(dst),
+		}
+	}
+	// The current tree now lives at moved, so the generation before it (the
+	// stale .previous) is superseded and the leftover pid fallbacks from an
+	// interrupted upgrade are unusable (no marker). Sweep them only now.
+	if moved != previous {
+		_ = os.RemoveAll(previous)
+	}
+	_ = os.RemoveAll(fallback)
+	if leftovers, err := filepath.Glob(dst + ".old-*"); err == nil {
+		for _, leftover := range leftovers {
+			if leftover == moved {
+				continue
+			}
+			_ = os.RemoveAll(leftover)
+		}
+	}
+	return moved, nil
 }
 
 func safeArchiveLink(dst, link string) bool {

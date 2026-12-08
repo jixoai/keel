@@ -234,3 +234,34 @@ func TestInstallFailureMentionsRetry(t *testing.T) {
 		t.Fatalf("non-lock failure was rewritten: %q", msg)
 	}
 }
+
+// TestMoveAsideDirKeepsRollbackWhenTheMoveFails pins the ordering this
+// function exists for: the CURRENT tree moves aside first, and the previous
+// generation (the only rollback tree) is swept only after that move succeeded.
+// Before the reorder, a failed move had already deleted .previous, so an
+// upgrade that could not rename anything also destroyed the way back.
+func TestMoveAsideDirKeepsRollbackWhenTheMoveFails(t *testing.T) {
+	root := t.TempDir()
+	dst := filepath.Join(root, "client")
+	writeTreeFile(t, filepath.Join(dst, "Keel.exe"), "current")
+	rollback := dst + ".previous"
+	writeTreeFile(t, filepath.Join(rollback, "Keel.exe"), "previous generation")
+
+	f := &fakeRename{failAll: true}
+	withFakeRename(t, f, true)
+	backup, err := moveAsideDir(dst)
+	if err == nil {
+		t.Fatal("moveAsideDir accepted a permanently locked tree")
+	}
+	if backup != "" {
+		t.Fatalf("backup = %q; want none on failure", backup)
+	}
+	// Both trees are exactly where they were, so the rollback generation
+	// survives a failed attempt.
+	if data, err := os.ReadFile(filepath.Join(dst, "Keel.exe")); err != nil || string(data) != "current" {
+		t.Fatalf("current tree = %q err=%v; it must be untouched", data, err)
+	}
+	if data, err := os.ReadFile(filepath.Join(rollback, "Keel.exe")); err != nil || string(data) != "previous generation" {
+		t.Fatalf("rollback tree = %q err=%v; it must survive a failed move", data, err)
+	}
+}

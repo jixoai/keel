@@ -425,9 +425,21 @@ func openExistingInstance(addr string, stderr io.Writer) {
 		if err != nil {
 			fmt.Fprintf(stderr, "keel start: launch native client %s: %v\n", client.Path, err)
 		} else if launched != nil {
-			// Nothing observes this child's exit in this process: the running
-			// instance keeps owning the product. Reap it so no zombie remains.
-			go func() { _ = launched.cmd.Wait() }()
+			// Nothing supervises this child in this process: the running
+			// instance keeps owning the product, so its exit is not a host
+			// trigger here. The launcher already runs cmd.Wait in its own
+			// goroutine (startDesktopNative), so this must NOT Wait again (a
+			// second Wait is an error and races the first); join the observation
+			// channel only, and only transiently, so the process is reaped by
+			// that same goroutine.
+			if launched.exited != nil {
+				select {
+				case <-launched.exited:
+				case <-time.After(50 * time.Millisecond):
+					// Still running: that is the normal case (a window the reader
+					// keeps open). The launcher's goroutine reaps it when it ends.
+				}
+			}
 		}
 		return
 	}
