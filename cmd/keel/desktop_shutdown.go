@@ -313,10 +313,6 @@ func (d *desktopExit) Wait() {
 // supervise bounds the ordered teardown and finishes the native tree.
 func (d *desktopExit) supervise(source string) {
 	defer close(d.superviseDone)
-	defer func() {
-		d.log.Info("desktop exit complete", "source", source,
-			"elapsed_ms", time.Since(d.at).Milliseconds())
-	}()
 	timer := time.NewTimer(d.opts.Grace)
 	defer timer.Stop()
 	select {
@@ -336,10 +332,15 @@ func (d *desktopExit) supervise(source string) {
 			"waited_ms", time.Since(d.at).Milliseconds(), "grace_ms", d.opts.Grace.Milliseconds(),
 			"action", "force-terminate-process-tree")
 		d.stopNativeClient(source)
+		// Logged here, not deferred: the host exit below does not run defers.
+		d.log.Info("desktop exit complete", "source", source,
+			"elapsed_ms", time.Since(d.at).Milliseconds(), "forced", true)
 		d.forceHostExit(source, 1)
 		return
 	}
 	d.stopNativeClient(source)
+	d.log.Info("desktop exit complete", "source", source,
+		"elapsed_ms", time.Since(d.at).Milliseconds())
 }
 
 // forceHostExit ends this host process after the tree is gone. It is the
