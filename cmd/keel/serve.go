@@ -88,6 +88,15 @@ import (
 	usagewiring "github.com/jixoai/keel/internal/usage"
 )
 
+// drainerBegin is the drainer the serve teardown itself starts: httpapi.Drainer
+// (what the server and the SSE handlers read) plus Begin, the serve-exit
+// trigger. A ModeDrainer satisfies it through its embedded GracefulDrainer, so
+// one variable serves the plain serve/daemon shape and the desktop shape.
+type drainerBegin interface {
+	httpapi.Drainer
+	Begin()
+}
+
 // serveOptions is the resolved `keel serve` configuration (layered deployment
 // config plus operational flags).
 type serveOptions struct {
@@ -1546,7 +1555,18 @@ func runServe(parent context.Context, opts serveOptions) error {
 	// Retry-After, every open SSE stream receives the drain frame and closes at
 	// the configured rate. keel serve owns the worker, so draining also stops
 	// claiming.
-	drainer := httpapi.NewDrainer(3000, 200)
+	//
+	// The desktop product additionally needs a MODE-aware drainer: its
+	// POST /v1/runtime/stop must begin an explicit shutdown drain (new writes
+	// answer 503) before the host exits, and the in-place upgrade's wait reads
+	// that state. A serve/daemon keeps the plain SIGTERM-like drainer, which
+	// has no modes to report.
+	var drainer drainerBegin
+	if opts.LocalDesktop {
+		drainer = httpapi.NewModeDrainer(3000, 200)
+	} else {
+		drainer = httpapi.NewDrainer(3000, 200)
+	}
 	streamMetrics := &stream.Metrics{}
 	keelmetrics.BindQueueDepth(metricsReg, st)
 	keelmetrics.BindStreams(metricsReg, func() int64 { return streamMetrics.StreamsActive.Load() })

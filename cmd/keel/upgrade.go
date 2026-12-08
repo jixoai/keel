@@ -247,6 +247,14 @@ func requestStop(addr string) error {
 	case http.StatusOK:
 		return nil
 	case http.StatusNotFound, http.StatusMethodNotAllowed, http.StatusNotImplemented:
+		// No route, or a route this older peer cannot serve: the pid health
+		// reported is the fallback.
+		return errStopRouteUnavailable
+	case http.StatusServiceUnavailable:
+		// An older peer that predates the stop path answers 503 ("runtime
+		// control is not configured"). That is the same fact as a missing
+		// route, not a hard protocol error: falling back to the pid keeps an
+		// upgrade working across a version boundary instead of aborting it.
 		return errStopRouteUnavailable
 	case http.StatusUnauthorized, http.StatusForbidden:
 		return errStopNotPermitted

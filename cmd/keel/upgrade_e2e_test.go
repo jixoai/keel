@@ -13,6 +13,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -184,4 +185,125 @@ func fakeOneShotLock(t *testing.T, runtimeDir string) {
 	isRuntimeLockErr = func(error) bool { return true }
 	renameDirAttempts = 3
 	renameDirDelay = time.Millisecond
+}
+
+// TestDesktopStopWorksWithoutACoordinator pins the real-assembly contract: a
+// `keel start` desktop wires Stop and a mode drainer but NOT a handoff
+// coordinator, and POST /v1/runtime/stop must still work. The earlier fixture
+// test above supplies Control, which hid exactly this gap: on a real binary the
+// route answered 503 "runtime control is not configured", so an upgrade could
+// never stop the instance it found.
+//
+// This drives the REAL runServe graph (no injected Control) and asserts the
+// route answers 200, the shutdown drain begins, and the host stop ends the
+// server.
+func TestDesktopStopWorksWithoutACoordinator(t *testing.T) {
+	project := newLiteProject(t, t.TempDir())
+	opts := project.opts
+	// The desktop shape: no Control, a mode drainer and a stop that cancels the
+	// serve context (what `keel start` wires through its desktop exit).
+	opts.LocalDesktop = true
+
+	ctx, cancel := context.WithCancel(context.Background())
+	stopCh := make(chan struct{}, 1)
+	opts.Stop = func(context.Context, string) error {
+		select {
+		case stopCh <- struct{}{}:
+		default:
+		}
+		cancel()
+		return nil
+	}
+
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts.Addr = listener.Addr().String()
+	opts.Listener = listener
+	ready := make(chan struct{})
+	opts.OnReady = func() { close(ready) }
+	done := make(chan error, 1)
+	go func() { done <- runServe(ctx, opts) }()
+	run := &liteRun{cancel: cancel, done: done, ready: ready, addr: opts.Addr}
+	t.Cleanup(func() { run.stop(t) })
+	waitLiteReady(t, run)
+
+	client := &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{Proxy: nil}}
+	res, err := client.Post("http://"+opts.Addr+"/v1/runtime/stop", "application/json", strings.NewReader(`{"reason":"upgrade"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("stop without a coordinator = %d (%s); want 200: the desktop must be stoppable", res.StatusCode, payload)
+	}
+
+	// The host stop must actually end serve and release the listener.
+	run.stop(t)
+	rebound, err := net.Listen("tcp", opts.Addr)
+	if err != nil {
+		t.Fatalf("port %s still bound after the desktop stop: %v", opts.Addr, err)
+	}
+	_ = rebound.Close()
+	select {
+	case <-stopCh:
+	default:
+		select {
+		case <-run.done:
+		default:
+			t.Fatal("the host stop was never invoked by the route")
+		}
+	}
+}
+
+// TestDesktopStopIsReachableWhileDraining pins the duplicate-stop contract at
+// the real graph: the in-place upgrade may re-ask while the drain is running,
+// and that must be a 200, not a 503.
+func TestDesktopStopIsReachableWhileDraining(t *testing.T) {
+	project := newLiteProject(t, t.TempDir())
+	opts := project.opts
+	opts.LocalDesktop = true
+
+	// This stop does NOT cancel: the drain stays observable while the second
+	// request arrives, so the assertion is about the drain gate, not the exit.
+	opts.Stop = func(context.Context, string) error { return nil }
+
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts.Addr = listener.Addr().String()
+	opts.Listener = listener
+	ctx, cancel := context.WithCancel(context.Background())
+	ready := make(chan struct{})
+	opts.OnReady = func() { close(ready) }
+	done := make(chan error, 1)
+	go func() { done <- runServe(ctx, opts) }()
+	run := &liteRun{cancel: cancel, done: done, ready: ready, addr: opts.Addr}
+	t.Cleanup(func() { run.stop(t) })
+	waitLiteReady(t, run)
+
+	client := &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{Proxy: nil}}
+	for i := 0; i < 2; i++ {
+		res, err := client.Post("http://"+opts.Addr+"/v1/runtime/stop", "application/json", strings.NewReader(`{}`))
+		if err != nil {
+			t.Fatalf("stop #%d: %v", i+1, err)
+		}
+		payload, _ := io.ReadAll(res.Body)
+		res.Body.Close()
+		if res.StatusCode != http.StatusOK {
+			t.Fatalf("stop #%d during drain = %d (%s); want 200", i+1, res.StatusCode, payload)
+		}
+	}
+	// A new API write is refused by the shutdown drain the stop began.
+	res, err := client.Post("http://"+opts.Addr+"/v1/sessions", "application/json", strings.NewReader(`{}`))
+	if err != nil {
+		t.Fatalf("session write during the drain: %v", err)
+	}
+	res.Body.Close()
+	if res.StatusCode == http.StatusOK {
+		t.Fatalf("a shutdown drain still admitted a session write (%d)", res.StatusCode)
+	}
 }

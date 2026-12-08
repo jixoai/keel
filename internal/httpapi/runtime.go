@@ -269,13 +269,13 @@ func (s *Server) runtimeDrain(w http.ResponseWriter, r *http.Request) {
 // new writes answer 503, then the host's Stop callback ends the process. The
 // response is written before the stop begins, so the caller always sees the
 // acknowledgement instead of a dropped connection.
+//
+// Control is optional here. A `keel start` desktop wires only Stop and its
+// drainer (it runs no handoff coordinator); a runtime/daemon that has a
+// coordinator wires Control too. The route must not 503 merely because the
+// coordinator is absent, or a desktop upgrade could never stop the instance.
 func (s *Server) runtimeStop(w http.ResponseWriter, r *http.Request) {
 	if !s.runtimeAdminAllowed(w, r) {
-		return
-	}
-	ctl := s.runtimeControl()
-	if ctl == nil {
-		writeErr(w, http.StatusServiceUnavailable, errors.New("runtime control is not configured"))
 		return
 	}
 	if s.cfg.Stop == nil {
@@ -298,18 +298,35 @@ func (s *Server) runtimeStop(w http.ResponseWriter, r *http.Request) {
 	if deadline <= 0 {
 		deadline = 30 * time.Second
 	}
-	if _, err := ctl.BeginDrain(r.Context(), handoff.ModeShutdown, deadline); err != nil && !errors.Is(err, handoff.ErrAlreadyDraining) {
-		writeErr(w, http.StatusBadRequest, err)
-		return
+	// The coordinator is the registry-backed drain owner. When it is present it
+	// records the drain durably and the registry peers see it; when it is not
+	// (the desktop product), the drainer below still starts the shutdown drain
+	// the gate and SSE readers observe.
+	ctl := s.runtimeControl()
+	if ctl != nil {
+		if _, err := ctl.BeginDrain(r.Context(), handoff.ModeShutdown, deadline); err != nil && !errors.Is(err, handoff.ErrAlreadyDraining) {
+			writeErr(w, http.StatusBadRequest, err)
+			return
+		}
 	}
 	if md := s.modeDrainer(); md != nil {
 		md.BeginMode(handoff.ModeShutdown, deadline)
+	} else if s.cfg.Drain != nil {
+		// A plain (non-mode) drainer still needs to start: the HTTP gate and the
+		// SSE readers read it, and the desktop stop must not skip the drain.
+		if begin, ok := s.cfg.Drain.(interface{ Begin() }); ok {
+			begin.Begin()
+		}
 	}
-	s.cfg.Logger.Info("runtime stop requested", "runtime_id", ctl.RuntimeID(),
-		"reason", strings.TrimSpace(body.Reason), "in_flight_runs", ctl.InFlight())
+	runtimeID, inFlight := "", 0
+	if ctl != nil {
+		runtimeID, inFlight = ctl.RuntimeID(), ctl.InFlight()
+	}
+	s.cfg.Logger.Info("runtime stop requested", "runtime_id", runtimeID,
+		"reason", strings.TrimSpace(body.Reason), "in_flight_runs", inFlight)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"stopping":  true,
-		"runtimeId": ctl.RuntimeID(),
+		"runtimeId": runtimeID,
 	})
 	// The host path is detached from the request context: the caller may have
 	// already received the acknowledgment and closed the connection.
