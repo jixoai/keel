@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -174,6 +175,140 @@ func TestSQLiteTenantWatchStopsOnClose(t *testing.T) {
 
 	st.Close()
 	waitForWatch(t, "probe stop on close", func() bool { return backend.activeWatches() == 0 })
+}
+
+// TestSQLiteTenantWatchColdOpenDoesNotBlockOtherTenants pins the lock boundary:
+// starting a tenant's probe can cold-open its file (migration, bounded busy
+// retries), and that must not hold watchMu. A second tenant's subscribe,
+// cancel and the lock-only helpers must stay responsive while tenant A's open
+// is blocked; after the open completes, A's subscription must work.
+func TestSQLiteTenantWatchColdOpenDoesNotBlockOtherTenants(t *testing.T) {
+	ctx := context.Background()
+	control := filepath.Join(t.TempDir(), "cold-open.db")
+	st := openSQLiteTestStore(t, control)
+	backend := sqliteBackendOf(t, st)
+	tenantA, tenantB := uuid.New(), uuid.New()
+	for _, id := range []uuid.UUID{tenantA, tenantB} {
+		if created, err := st.CreateTenantReport(ctx, id, "cold-open"); err != nil || !created {
+			t.Fatalf("create tenant %s: created=%v err=%v", id, created, err)
+		}
+	}
+	sessionA, sessionB := uuid.New(), uuid.New()
+	// Tenant B's file is opened (and migrated) before the hook is installed.
+	if err := st.CreateSession(ctx, tenantB, sessionB); err != nil {
+		t.Fatalf("create tenant B session: %v", err)
+	}
+
+	coldOpen := make(chan struct{})
+	unblock := make(chan struct{})
+	var hookOnce, unblockOnce sync.Once
+	releaseColdOpen := func() { unblockOnce.Do(func() { close(unblock) }) }
+	defer releaseColdOpen() // a failed assertion must not leave A's open blocked
+	backend.tenants.mu.Lock()
+	backend.tenants.openHook = func() {
+		select {
+		case <-unblock:
+			return // only the first cold open blocks; later opens proceed
+		default:
+		}
+		hookOnce.Do(func() { close(coldOpen) })
+		<-unblock
+	}
+	backend.tenants.mu.Unlock()
+
+	type subscription struct {
+		wake   <-chan struct{}
+		cancel func()
+	}
+	aSub := make(chan subscription, 1)
+	go func() {
+		wake, cancel := st.SubscribeSessionEvents(tenantA, sessionA)
+		aSub <- subscription{wake: wake, cancel: cancel}
+	}()
+	select {
+	case <-coldOpen:
+	case <-time.After(5 * time.Second):
+		t.Fatal("tenant A's cold open did not start")
+	}
+
+	// Tenant B is already open: its subscribe and cancel must not wait for A's
+	// cold open, which is still blocked inside the hook. Run it on its own
+	// goroutine so a regression fails the assertion instead of hanging on
+	// watchMu until the package timeout.
+	bDone := make(chan time.Duration, 1)
+	go func() {
+		start := time.Now()
+		_, cancelB := st.SubscribeSessionEvents(tenantB, sessionB)
+		cancelB()
+		bDone <- time.Since(start)
+	}()
+	select {
+	case elapsed := <-bDone:
+		if elapsed > time.Second {
+			t.Fatalf("tenant B subscribe+cancel waited %v behind tenant A's cold open", elapsed)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("tenant B's subscribe/cancel is blocked behind tenant A's cold open")
+	}
+	// The lock-only helpers must stay responsive too.
+	countDone := make(chan int, 1)
+	go func() { countDone <- st.watchTenantCount() }()
+	select {
+	case got := <-countDone:
+		if got != 1 {
+			t.Fatalf("watch entries during tenant A's cold open = %d, want 1 (A only)", got)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("watchTenantCount is blocked behind tenant A's cold open")
+	}
+
+	releaseColdOpen()
+	var sub subscription
+	select {
+	case sub = <-aSub:
+	case <-time.After(60 * time.Second):
+		// The point under test is that B did not wait; A's own cold open,
+		// migration included, is allowed to be slow under the race detector.
+		t.Fatal("tenant A's subscription did not finish after its open was unblocked")
+	}
+	defer sub.cancel()
+	waitForWatch(t, "tenant A's probe", func() bool { return backend.activeWatches() >= 1 })
+
+	// The cold-open tenant's subscription works: create its session, then let a
+	// second Store commit events; the wake must arrive through the probe.
+	if err := st.CreateSession(ctx, tenantA, sessionA); err != nil {
+		t.Fatalf("create tenant A session after cold open: %v", err)
+	}
+	stB := openSQLiteTestStore(t, control)
+	if _, err := stB.LoadEvents(ctx, tenantA, sessionA, 0, 1); err != nil {
+		t.Fatalf("warm the second store: %v", err)
+	}
+	// Drop wakes produced by the session creation and the second store's open,
+	// so the assertions below are about the appends.
+drain:
+	for {
+		select {
+		case <-sub.wake:
+		default:
+			break drain
+		}
+	}
+	waitWake := func(what string) {
+		t.Helper()
+		select {
+		case <-sub.wake:
+		case <-time.After(5 * time.Second):
+			t.Fatalf("%s did not wake tenant A's subscriber", what)
+		}
+	}
+	if _, err := stB.AppendEvent(ctx, tenantA, sessionA, "test.cold.open", map[string]string{"n": "1"}); err != nil {
+		t.Fatalf("append first event: %v", err)
+	}
+	waitWake("the first append")
+	if _, err := stB.AppendEvent(ctx, tenantA, sessionA, "test.cold.open", map[string]string{"n": "2"}); err != nil {
+		t.Fatalf("append second event: %v", err)
+	}
+	waitWake("the second append")
 }
 
 // TestSQLiteCrossProcessAppendHelper is the child half of the real two-process

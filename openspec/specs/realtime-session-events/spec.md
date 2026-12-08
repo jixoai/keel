@@ -45,6 +45,14 @@ leave the subscription working and MUST NOT retry per subscriber.
 - **WHEN** the last subscriber for that tenant cancels
 - **THEN** the probe stops and releases its tenant-handle reference
 
+#### Scenario: another tenant's subscription is not blocked by a cold open
+
+- **WHEN** tenant A's probe is starting and its tenant file has not been opened
+  yet (a cold open, including migration and bounded busy retries)
+- **THEN** subscribing or canceling a session under tenant B does not wait for
+  A's open
+- **AND** tenant A's subscription starts normally once its open completes
+
 #### Scenario: probe startup failure
 
 - **WHEN** the tenant database cannot be opened when the first subscriber

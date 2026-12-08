@@ -32,6 +32,11 @@
       then appends on command; the parent's subscriber wakes. Verify:
       `go test ./internal/store/ -run TestSQLiteCrossProcess` passes under
       `-race`.
+- [x] 2.5 Keep the probe start outside `watchMu`: the entry is published first,
+      the cold open runs unlocked, and a start that finishes after the last
+      cancel (or `Store.Close`) stops its own probe. Verify:
+      `TestSQLiteTenantWatchColdOpenDoesNotBlockOtherTenants` passes (tenant B
+      subscribe+cancel <1s while tenant A's open is blocked; A works after).
 
 ## 3. HTTP SSE integration
 

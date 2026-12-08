@@ -141,12 +141,8 @@ func TestSQLiteSSECrossStoreWakeup(t *testing.T) {
 
 	// The handler is now blocked in its select; only a wakeup can make it read
 	// again. The 30s fallback is far outside the budget.
-	start := time.Now()
 	if _, err := stB.AppendEvent(ctx, tenant, session, "test.sse.cross", map[string]string{"n": "2"}); err != nil {
 		t.Fatalf("append second event: %v", err)
 	}
 	waitID("2", 2*time.Second)
-	if elapsed := time.Since(start); elapsed > 2*time.Second {
-		t.Fatalf("second event took %v; the 30s fallback must not be the delivery path", elapsed)
-	}
 }

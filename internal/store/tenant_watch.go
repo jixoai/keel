@@ -20,19 +20,24 @@ package store
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"sync"
 
 	"github.com/google/uuid"
 )
 
-// tenantEventWatch is one running cross-process probe and the number of live
-// session subscribers depending on it. stop is nil when the probe could not be
-// started; the entry still counts subscribers so a failed start is logged once
-// per subscription generation instead of once per subscriber.
+// tenantEventWatch is one cross-process probe and the number of live session
+// subscribers depending on it. The entry is published in the map before the
+// probe starts, because starting can cold-open the tenant file (migration,
+// bounded busy retries) and that must not hold watchMu. stop is nil until the
+// start attempt finishes (or forever, when it failed); stopped marks an entry
+// that lost its last subscriber (or the Store closed) while the start was still
+// in flight, so the starter must stop the probe it just created.
 type tenantEventWatch struct {
-	refs int
-	stop func()
+	refs    int
+	stop    func()
+	stopped bool
 }
 
 // retainTenantWatch adds one subscriber reference to the tenant's probe,
@@ -45,15 +50,29 @@ func (s *Store) retainTenantWatch(tenantID uuid.UUID) {
 		return
 	}
 	s.watchMu.Lock()
-	defer s.watchMu.Unlock()
 	if s.watchTenants == nil {
 		s.watchTenants = make(map[uuid.UUID]*tenantEventWatch)
 	}
 	if w := s.watchTenants[tenantID]; w != nil {
 		w.refs++
+		s.watchMu.Unlock()
 		return
 	}
 	w := &tenantEventWatch{refs: 1}
+	s.watchTenants[tenantID] = w
+	s.watchMu.Unlock()
+	// The probe start may open the tenant file for the first time. It runs
+	// outside watchMu: another tenant's subscribe/cancel, Store.Close and
+	// release all take that lock and must not wait behind a cold open's
+	// migration and busy retries.
+	s.startTenantWatch(tenantID, w)
+}
+
+// startTenantWatch runs one probe start attempt issued by retainTenantWatch.
+// It publishes stop back to the entry under watchMu; if the entry was already
+// abandoned (last cancel, Store.Close), no one else will ever see stop, so this
+// function stops the probe itself instead of leaking it.
+func (s *Store) startTenantWatch(tenantID uuid.UUID, w *tenantEventWatch) {
 	ctx, cancel := context.WithCancel(context.Background())
 	stop, err := s.sqlite.watchTenantEvents(ctx, tenantID, func() {
 		s.PublishTenantEvent(tenantID)
@@ -61,21 +80,33 @@ func (s *Store) retainTenantWatch(tenantID uuid.UUID) {
 	if err != nil {
 		cancel()
 		// One line per failed start, not per subscriber: delivery continues
-		// through the SSE handler's 30s fallback scan.
-		slog.Default().Warn("session event cross-process watcher unavailable; SSE keeps the 30s fallback scan",
-			"tenant_id", tenantID, "err", err)
-		s.watchTenants[tenantID] = w
-		return
+		// through the SSE handler's 30s fallback scan. A store that closed
+		// under the start is expected at shutdown, not a degraded watcher.
+		if errors.Is(err, errTenantPoolClosed) {
+			slog.Default().Debug("session event watcher not started: store closed", "tenant_id", tenantID)
+		} else {
+			slog.Default().Warn("session event cross-process watcher unavailable; SSE keeps the 30s fallback scan",
+				"tenant_id", tenantID, "err", err)
+		}
 	}
-	w.stop = func() {
+	stopWatch := func() {
 		cancel()
-		stop()
+		if stop != nil {
+			stop()
+		}
 	}
-	s.watchTenants[tenantID] = w
+	s.watchMu.Lock()
+	w.stop = stopWatch
+	abandoned := w.stopped
+	s.watchMu.Unlock()
+	if abandoned {
+		stopWatch()
+	}
 }
 
 // releaseTenantWatch drops one subscriber reference. The last one stops the
-// probe and releases the tenant handle it held.
+// probe and releases the tenant handle it held. If the probe is still starting
+// (stop is nil), the starter observes stopped and stops it.
 func (s *Store) releaseTenantWatch(tenantID uuid.UUID) {
 	if s == nil || s.sqlite == nil || tenantID == uuid.Nil {
 		return
@@ -92,15 +123,18 @@ func (s *Store) releaseTenantWatch(tenantID uuid.UUID) {
 		return
 	}
 	delete(s.watchTenants, tenantID)
+	w.stopped = true
+	stop := w.stop
 	s.watchMu.Unlock()
-	if w.stop != nil {
-		w.stop()
+	if stop != nil {
+		stop()
 	}
 }
 
 // stopTenantWatches stops every probe this Store started. Close calls it before
 // the backend closes its pools; a probe's connection pool and tenant-handle
-// reference are released here, not by the backend close.
+// reference are released here (or by the starter, when its open is still in
+// flight), not by the backend close.
 func (s *Store) stopTenantWatches() {
 	if s == nil {
 		return
@@ -108,11 +142,16 @@ func (s *Store) stopTenantWatches() {
 	s.watchMu.Lock()
 	watches := s.watchTenants
 	s.watchTenants = nil
-	s.watchMu.Unlock()
+	stops := make([]func(), 0, len(watches))
 	for _, w := range watches {
+		w.stopped = true
 		if w.stop != nil {
-			w.stop()
+			stops = append(stops, w.stop)
 		}
+	}
+	s.watchMu.Unlock()
+	for _, stop := range stops {
+		stop()
 	}
 }
 
