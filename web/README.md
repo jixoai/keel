@@ -21,7 +21,13 @@
 **为什么锁 v0.9.0**：0.9 是带 breaking change 的 minor（Rust API 重命名、移除 `nsh.json`
 `window.defaultVisible`、检查更严、RichEditor `listMarker` 拆分）；本仓没有 Rust 代码，TSX 侧只改
 RichEditor 的 `bulletMarker`/`orderedMarker`，`nsh-extra` 0.9.0 的 Speech API 保持兼容。升级后
-`nsh check` 0 错、TUI 测试与 `nsh test --target web` 通过。
+`nsh check` 0 错、TUI 测试与 `nsh package --target web` 通过。
+**web target 测试被上游 0.9.0 缺陷阻塞**：`nsh test --target web` 在本仓无法运行——`nsh-testing`
+0.9.0 把 `Screen::chain` 用 `#[cfg(not(target_arch = "wasm32"))]` 关掉、却在未加 cfg 的
+`hit_pointer_for` 里调用它，wasm 编译失败：
+`error[E0599]: &screen::Screen is not an iterator`（`nsh-testing-0.9.0/src/screen.rs:2789`）。
+`nsh package --target web` 不编译 `nsh-testing`，因此 web 打包本身可通过（本仓每次发布都走它）；
+`--target web` 的测试套件要等 nsh 修复后才能恢复。`nsh test --target tui` 不受影响。
 **不跟随 nightly**：nightly 是滚动目标，不能作为可复现的发布输入（0.6.x nightly 曾移除
 `Speech` 导出导致 web 构建失败）。web 打包需要：
 `rustup target add wasm32-unknown-unknown && rustup component add llvm-tools && cargo install wasm-bindgen-cli --version 0.2.129 --locked`，
@@ -282,9 +288,10 @@ node scripts/ui-alignment.mjs --web web
 
 ## 已知限制 / 待向 NSH 作者提
 
-1. **TUI 打包**：NSH 0.9 起 `nsh package --target tui` 可产出终端宿主目录与 `.tar.gz`；keel 的
-   发布流水线目前仍不带 TUI 产物，`keel tui` 走开发宿主（`nsh run --target tui`）或按官方
-   `nsh-platform-tui` 嵌入。
+1. **keel 发布流水线不带 TUI 产物（本仓缺口，不是 NSH 限制）**：NSH 0.9 起
+   `nsh package --target tui` 已可产出终端宿主目录与 `.tar.gz`；是 keel 的发布流水线目前仍不构建
+   TUI 产物，所以 `keel tui` 走开发宿主（`nsh run --target tui`）或按官方 `nsh-platform-tui` 嵌入。
+   补齐 `tui` 打包属于 keel 自己的任务，不需要上游提供新能力。
 2. **web 产物目录多一层**：`nsh package --target web -o dist/web/keel` 实际输出
    `dist/web/keel/Keel/`；本仓按此部署，若能让 `-o` 直接作为站点根更符合直觉。
 3. **TUI 截图不是位图**：`app.screenshot` 在 `--target tui` 下返回 `nsh-tui-cells` JSON（终端 cell），

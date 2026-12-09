@@ -78,7 +78,7 @@ the older self-contained layout and does not certify this artifact. Do not call 
 Windows asset verified from a green cross-build alone.
 
 The TUI runs from a development host (`nsh run --target tui`) or an embedded
-`nsh-platform-tui` (`web/README.md:285`). NSH 0.9 added `nsh package --target tui`,
+`nsh-platform-tui` (`web/README.md:291`). NSH 0.9 added `nsh package --target tui`,
 but keel's release pipeline does not ship a TUI artifact yet.
 
 ## 4. The pipeline, in order
