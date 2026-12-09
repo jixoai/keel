@@ -20,12 +20,13 @@ render path, not a browser-only screen.
 git diff --stat v0.12.0..origin/main -- packages/chat-surface/src internal/harnessext internal/harnessapi
 
 # store.ts: the only difference is #114's two fixture hunks
-git diff v0.12.0..origin/main -- web/src/data/store.ts      # 2 hunks: devFlag, denyModelRead
+git diff v0.12.0..origin/main -- web/src/data/store.ts | grep -c '^@@'   # 2
 git diff v0.12.0..origin/main -- web/src/data/store.ts > /tmp/114.patch
-git show origin/main:web/src/data/store.ts > /tmp/s.ts
-mkdir -p /tmp/cmp/web/src/data && cp /tmp/s.ts /tmp/cmp/web/src/data/store.ts
-git -C /tmp/cmp apply -R /tmp/114.patch                     # reverse the #114 hunks
-diff /tmp/store-v0.12.0.ts /tmp/cmp/web/src/data/store.ts   # 0 lines
+git show v0.12.0:web/src/data/store.ts > /tmp/old.ts
+git show origin/main:web/src/data/store.ts > /tmp/new.ts
+mkdir -p /tmp/cmp/web/src/data && cp /tmp/new.ts /tmp/cmp/web/src/data/store.ts
+git -C /tmp/cmp apply -R /tmp/114.patch          # reverse the #114 hunks
+diff /tmp/old.ts /tmp/cmp/web/src/data/store.ts  # 0 lines ⇒ identical
 ```
 
 ## The exact event sequence
