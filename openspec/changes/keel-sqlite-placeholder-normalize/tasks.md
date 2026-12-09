@@ -5,9 +5,12 @@
 
 ## 1. 归一化
 
-- [x] 1.1 全量清点 SQLite 执行面的 `$N`：79 文件 / 754 literal / 2561 marker
-  （生产 36 / 496 / 2037；测试 43 / 258 / 524），另加 9 文件 75 处 `$%d`/
-  `$%[1]d` 格式串拼接与 2 处 `"$" + index` 拼接。逐文件计数见 PR 附件。
+- [x] 1.1 全量清点 SQLite 执行面的 `$N`：**80 文件 / 756 literal / 2563 marker**
+  （79 个 SQLite 专属文件 79/754/2561：生产 36/496/2037、测试 43/258/524；
+  另加 `internal/store/subagent_links.go` 的 2 处 SQLite 分支片段
+  1/2/2）。混合方言分支文件另有 PostgreSQL-only `$N`（见 1.5），不计入本行。
+  另加 9 文件 75 处 `$%d`/`$%[1]d` 格式串拼接与 2 处 `"$" + index` 拼接
+  （`sqlite_audit_reads.go`、`sqlite_identity.go`）。逐文件计数见 PR 附件。
 - [x] 1.2 `internal/store/sqlite_*.go`（含 fixture）`$N`→同号 `?N`；重复索引
   （如 `?9, ?9`）保持重复，不增删参数。
 - [x] 1.3 `internal/placement/sqlite.go`、`internal/kernel/sqlite*.go`、
@@ -32,14 +35,26 @@
 ## 3. 静态门禁
 
 - [x] 3.1 `internal/architecture/sql_placeholder_test.go`：
-  `TestSQLiteSQLUsesQuestionPlaceholders`（SQLite 专属文件 literal 无 `$N`）。
+  `TestSQLiteSQLUsesQuestionPlaceholders`（发现集合内 literal 无 `$N`）。
+  发现规则三条：文件名含 `sqlite`、`sqliteadapter/` 整目录、自行执行 SQLite
+  （import modernc 或开 `sql.Open("sqlite")`/`OpenDB`/`sqlite.Driver`）。
 - [x] 3.2 `TestNoDollarFragmentsReachSQLiteBackend`（STORE 里 `$N` 片段不得递给
   `s.sqlite.*`）。
 - [x] 3.3 `TestDualDialectPackagesKeepTheRewrite`（双方言文件仍有 `$N` 时必须保留
   `storage.RebindSQLite`/`SQLitePlaceholders`）。
-- [x] 3.4 `TestPlaceholderGateFailsOnDeliberateFixture`（植入 `$N` 必失败；
+- [x] 3.4 `TestSQLiteDiscoveryIsComplete`（命中任一发现规则却未扫描、也非显式
+  `mixedDialectBranchFiles` 的文件必须失败；含 `internal/storagemount`）。
+- [x] 3.5 `TestMixedDialectBranchFilesAreStillMixed`（文件级豁免必须仍含 SQLite
+  分支；文件消失或不再分支即失败）。
+- [x] 3.6 `TestGateCoversEverySQLiteDiscoveryRoot`（对每个发现根植入 `$1` 断言
+  必失败，含 storagemount 生产/测试文件与各 SQLite 命名测试包）。
+- [x] 3.7 `TestPlaceholderGateFailsOnDeliberateFixture`（植入 `$N` 必失败；
   `?N` 与带 `sqlplaceholder:allow` 标记的对照必通过）。
-- [x] 3.5 接线：guard 包 Go test，由 CI 现有 `go test -race -p 1 ./...` 执行，
+- [x] 3.8 `SQLitePlaceholders` 改成 token-aware：跳过 `'...'`/`"..."`/`` `...` ``
+  引号体、`[...]`、`--`/`/* */` 注释，`$` 只在 token 边界算占位符；
+  `TestSQLitePlaceholdersRewrite` 覆盖 `SELECT '$1' AS literal` 不被改写，
+  `TestSQLitePlaceholdersPreservesQuotedValues` 端到端断言字面量原样入库。
+- [x] 3.9 接线：guard 包 Go test，由 CI 现有 `go test -race -p 1 ./...` 执行，
   不新增 workflow step；本地 `go test ./internal/architecture`。
 
 ## 4. 等价性证明

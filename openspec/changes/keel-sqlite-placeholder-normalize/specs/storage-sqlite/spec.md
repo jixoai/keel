@@ -40,10 +40,13 @@ MUST keep `$N`; it MUST NOT be given `?N` that only SQLite could bind.
 A dual-dialect statement (one text used by both dialects) MAY keep `$N` only
 when the SQLite handle rewrites it through `storage.SQLitePlaceholders` or
 `storage.RebindSQLite` before execution. The rewrite MUST change only the
-marker spelling, MUST accept multi-digit indices, and MUST leave `$0`, `$name`,
-an existing `?N`, and a `$` that is not followed by a digit (for example the
-JSON path `'$.text'`) untouched. Values MUST travel as bind parameters, never as
-SQL text.
+marker spelling, MUST accept multi-digit indices, and MUST follow SQLite's
+tokenizer rather than matching `$` blindly: it MUST leave `$0`, `$name`, an
+existing `?N`, a `$` that is not followed by a digit (for example the JSON path
+`'$.text'`), and any `$N` inside a quoted string, quoted identifier
+(`"..."`, `` `...` ``, `[...]`) or comment (`--`, `/* */`) untouched. A `$`
+glued to an identifier character on either side (`foo$1`, `$1bar`) is part of a
+name, not a marker. Values MUST travel as bind parameters, never as SQL text.
 
 #### Scenario: out-of-order conversion
 
@@ -58,6 +61,14 @@ SQL text.
 - **WHEN** a statement contains `json_extract(payload, '$.text') = $1`
 - **THEN** only `$1` becomes `?1` and the JSON path is unchanged
 
+#### Scenario: quoted value is not a placeholder
+
+- **WHEN** a statement reads `SELECT '$1' AS literal, $1` or
+  `INSERT INTO t VALUES ($2, '$1') /* $2 */ -- $1`
+- **THEN** the quoted and commented `$1`/`$2` stay byte-identical
+- **AND** only the real bind markers become `?N`, and the statement still binds
+  the arguments in the authored order
+
 #### Scenario: parity with the old spelling
 
 - **WHEN** a converted statement is exercised with the same arguments in both
@@ -68,20 +79,39 @@ SQL text.
 
 ### Requirement: The SQLite placeholder rule is statically enforced
 
-The repository MUST ship a static gate that fails on a new `$N` bind marker in
-SQLite-executed SQL: SQLite-only files (by name and by the adapter directory)
-and `$N` string fragments passed to the SQLite backend from shared store code.
-The gate MUST also fail when a dual-dialect file still contains `$N` after its
-package lost the `storage.SQLitePlaceholders`/`storage.RebindSQLite` boundary.
-An exemption MUST be per literal and explicit (`sqlplaceholder:allow <reason>`),
-MUST NOT exempt a whole file, and MUST be covered by the gate's own negative
-control, which asserts that a planted `$N` fixture fails and that `?N` and a
-marked control pass. The gate MUST run inside the existing CI test job without a
-new workflow step.
+The repository MUST ship a static gate that discovers SQLite-executed SQL
+rather than listing directories by hand. A Go file is in scope when any of:
+
+1. its name contains `sqlite` (anywhere under `internal/`);
+2. it lives in `internal/store/sqliteadapter` (support files run SQL without a
+   sqlite prefix);
+3. it imports `modernc.org/sqlite` or opens its own SQLite handle
+   (`sql.Open("sqlite", ...)`, `sql.OpenDB`, `sqlite.Driver`).
+
+The gate MUST fail on a `$N` bind marker, a format-built `$%d` marker or a
+trailing-`$`-before-index concatenation in any of those files. It MUST also
+fail when a `$N` string fragment is passed to the SQLite backend from shared
+store code, and when a dual-dialect file still contains `$N` after its package
+lost the `storage.SQLitePlaceholders`/`storage.RebindSQLite` boundary.
+
+A file MAY be exempted only when it mixes PostgreSQL and SQLite in one file and
+its `$N` statements run only on the PostgreSQL path; the exemption MUST be an
+explicitly listed entry, MUST fail if the file stops branching on SQLite or
+disappears, and MUST NOT exempt a `$N` written in the SQLite branch itself. A
+literal-level exemption (`sqlplaceholder:allow <reason>`) is also allowed and
+applies only to the commented literal.
+
+The gate MUST carry a discovery-completeness test (a file matching any rule that
+is neither scanned nor a listed mixed-dialect branch fails), a per-root
+planted-marker test, and a negative control asserting that a planted `$N`
+fixture fails while `?N` and a marked control pass. The gate MUST run inside the
+existing CI test job without a new workflow step.
 
 #### Scenario: planted placeholder fails
 
-- **WHEN** a developer adds `SELECT $1` to an SQLite-only file
+- **WHEN** a developer adds `SELECT $1` to an SQLite-executed file, including one
+  that is not named `sqlite*` but opens its own SQLite handle (for example
+  `internal/storagemount/reset_test.go`)
 - **THEN** the gate fails and names the file, line and marker
 - **AND** the same gate passes when the statement is written `SELECT ?1`
 
@@ -90,3 +120,9 @@ new workflow step.
 - **WHEN** a dual-dialect package keeps its `$N` statements but the
   `storage.RebindSQLite` call is deleted
 - **THEN** the gate fails before the statement can silently bind by appearance
+
+#### Scenario: a new execution path cannot slip past
+
+- **WHEN** a new file under `internal/` starts opening a SQLite handle or is named
+  for SQLite but is not in the scanned set
+- **THEN** the discovery-completeness test fails instead of passing vacuously

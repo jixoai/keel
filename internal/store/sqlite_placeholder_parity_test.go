@@ -413,8 +413,8 @@ func parityText(value any) string {
 }
 
 // TestSQLitePlaceholdersRewrite pins the rewrite's edge cases: only numbered
-// bind markers move; JSON paths, named parameters and already-portable markers
-// are untouched.
+// bind markers move; literals, identifiers, comments, named parameters and
+// already-portable markers are untouched.
 func TestSQLitePlaceholdersRewrite(t *testing.T) {
 	cases := []struct{ in, want string }{
 		{"SELECT $1", "SELECT ?1"},             //sqlplaceholder:allow rewrite input: old form under test
@@ -426,6 +426,29 @@ func TestSQLitePlaceholdersRewrite(t *testing.T) {
 		{"SELECT $name", "SELECT $name"}, //sqlplaceholder:allow rewrite input: $name is a named parameter, never converted
 		{"SELECT ?1", "SELECT ?1"},
 		{"SELECT 1", "SELECT 1"},
+
+		// Quoted strings and identifiers: the `$N` inside is data, not a marker.
+		{"SELECT '$1' AS literal", "SELECT '$1' AS literal"},                         //sqlplaceholder:allow rewrite input: quoted $N must survive
+		{"SELECT '$1' AS literal, $1", "SELECT '$1' AS literal, ?1"},                 //sqlplaceholder:allow rewrite input: quoted $N survives, real marker moves
+		{"SELECT 'it''s $2' WHERE id = $2", "SELECT 'it''s $2' WHERE id = ?2"},       //sqlplaceholder:allow rewrite input: doubled quote escape
+		{"SELECT \"$1\" FROM t WHERE id = $1", "SELECT \"$1\" FROM t WHERE id = ?1"}, //sqlplaceholder:allow rewrite input: quoted identifier
+		{"SELECT \"a\"\"$1\"\"b\"", "SELECT \"a\"\"$1\"\"b\""},                       //sqlplaceholder:allow rewrite input: escaped quote in identifier
+		{"SELECT `$1`", "SELECT `$1`"},                                               //sqlplaceholder:allow rewrite input: backtick identifier
+		{"SELECT [$1]", "SELECT [$1]"},                                               //sqlplaceholder:allow rewrite input: bracket identifier
+
+		// Comments are text, not SQL tokens.
+		{"SELECT 1 -- $1\n", "SELECT 1 -- $1\n"},                               //sqlplaceholder:allow rewrite input: line comment keeps $N
+		{"SELECT /* $1 */ 1", "SELECT /* $1 */ 1"},                             //sqlplaceholder:allow rewrite input: block comment keeps $N
+		{"SELECT 1 /* $1 */ WHERE id = $1", "SELECT 1 /* $1 */ WHERE id = ?1"}, //sqlplaceholder:allow rewrite input: block comment keeps $N, marker moves
+
+		// Token boundaries: a `$` glued to an identifier character is a name.
+		{"SELECT foo$1 FROM t", "SELECT foo$1 FROM t"}, //sqlplaceholder:allow rewrite input: identifier suffix
+		{"SELECT $1bar FROM t", "SELECT $1bar FROM t"}, //sqlplaceholder:allow rewrite input: identifier prefix
+		{"SELECT a$1", "SELECT a$1"},                   //sqlplaceholder:allow rewrite input: identifier suffix, single char
+
+		// Unterminated constructs keep every byte.
+		{"SELECT 'unterminated $1", "SELECT 'unterminated $1"},     //sqlplaceholder:allow rewrite input: unterminated literal
+		{"SELECT /* unterminated $1", "SELECT /* unterminated $1"}, //sqlplaceholder:allow rewrite input: unterminated comment
 	}
 	for _, tc := range cases {
 		if got := storage.SQLitePlaceholders(tc.in); got != tc.want {
@@ -434,5 +457,34 @@ func TestSQLitePlaceholdersRewrite(t *testing.T) {
 	}
 	if got := strings.Count(storage.SQLitePlaceholders("SELECT $2, $1"), "?"); got != 2 { //sqlplaceholder:allow rewrite input: old form under test
 		t.Errorf("rewrite produced %d markers, want 2", got)
+	}
+}
+
+// TestSQLitePlaceholdersPreservesQuotedValues runs the rewrite end-to-end: a
+// statement whose argument order matters must still bind correctly when a
+// quoted literal and a comment both contain a `$N`-shaped string.
+func TestSQLitePlaceholdersPreservesQuotedValues(t *testing.T) {
+	ctx := context.Background()
+	db := openParityDB(t)
+	if _, err := db.ExecContext(ctx,
+		`CREATE TABLE notes (id INTEGER PRIMARY KEY AUTOINCREMENT, tenant TEXT NOT NULL, body TEXT NOT NULL)`); err != nil {
+		t.Fatalf("schema: %v", err)
+	}
+	// Out-of-order markers plus a literal and a comment that each spell '$1'.
+	statement := "INSERT INTO notes (tenant, body) VALUES ($2, '$1') /* $2 */ -- $1" //sqlplaceholder:allow end-to-end rewrite input
+	rewritten := storage.SQLitePlaceholders(statement)
+	want := "INSERT INTO notes (tenant, body) VALUES (?2, '$1') /* $2 */ -- $1" //sqlplaceholder:allow expected rewrite output
+	if rewritten != want {
+		t.Fatalf("rewrite = %q, want %q", rewritten, want)
+	}
+	if _, err := db.ExecContext(ctx, rewritten, "literal-not-a-marker", "tenant-A"); err != nil {
+		t.Fatalf("exec rewritten: %v", err)
+	}
+	var tenant, body string
+	if err := db.QueryRowContext(ctx, `SELECT tenant, body FROM notes`).Scan(&tenant, &body); err != nil {
+		t.Fatalf("read back: %v", err)
+	}
+	if tenant != "tenant-A" || body != "$1" { //sqlplaceholder:allow expected literal value
+		t.Fatalf("row = (%q, %q), want (tenant-A, $1)", tenant, body) //sqlplaceholder:allow expected literal value
 	}
 }
