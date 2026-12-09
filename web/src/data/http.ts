@@ -282,13 +282,19 @@ const listOf = (value: unknown): unknown[] => (Array.isArray(value) ? value : []
 const asText = (value: unknown): string => (typeof value === "string" ? value : "");
 
 /** The chat surface's decision status vocabulary; an unknown server value is
- * an open question rather than a silently hidden card. */
+ * an open question rather than a silently hidden card. The backend's durable
+ * status is `timed_out` (`internal/harnessext/decisions.go`), while the chat
+ * contract word is `timeout`: both spellings normalize to the terminal state,
+ * or a timed-out journal row would read as open forever (issue #116). */
 const asStatus = (value: unknown): DecisionView["status"] => {
   switch (value) {
     case "answered":
+      return "answered";
     case "timeout":
+    case "timed_out":
+      return "timeout";
     case "cancelled":
-      return value;
+      return "cancelled";
     default:
       return "open";
   }
