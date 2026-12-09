@@ -131,7 +131,7 @@ unlink 失败或崩溃留下的文件由 orphan 扫描重试；扫描只碰 `<2-
 | 孤儿兜底 | `expires_at = now + 24h` | `internal/blob/thumb.go:61` |
 
 `GET /v1/files/{id}/thumbnail` 返回 `200`（ready，PNG）、`202`（pending）、`404`（该 blob 无缩略图）
-或 `409`（failed，或标记 ready 却没有对象）（`internal/httpapi/server.go:1336`）。
+或 `409`（failed，或标记 ready 却没有对象）（`internal/httpapi/server.go:1455`）。
 
 ## 8. 配额
 

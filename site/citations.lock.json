@@ -533,9 +533,9 @@
       "58": "ab7bc91bff3b74bf1679a469fab94924d2c5e20f0800417285471f62c8d5ab17"
     },
     "internal/httpapi/partials.go": {
-      "5": "f0dedcc28c6f5044a7e916edbfed60e3243aee4d8eb89bedca3865da8e817803",
-      "16": "2e2e62cd9726baab4d6a1aebe3e350a31f1d720ec1e531ae3bdbf4bc2761bfde",
-      "28": "a8a8ce2a5d6eaeeed77fcddfb4ed11b9e99d8d63b65cef59519643227c13c89b"
+      "5": "fa1cb66530a88e861e58b3b22d206298e42eb76692b135a6394133e181746707",
+      "16": "bdb241d75cc35e82f59ed2c5708b0c661adfe5c3dab0e268883b709e635918df",
+      "28": "847351ea01fff8834e2751ef33875772561826ae219ee0ff9ed5d0d8b95eac6b"
     },
     "internal/httpapi/runtime.go": {
       "183": "fa8443fdab7a163fb1864949ae392d373bc2bcd19667521b886eca2567a78aac"
@@ -558,7 +558,7 @@
       "959": "8a50699741b5a75b4112bd04078157920f33231374237aa99d5084def9c70add",
       "962": "0a1af2a5a6e113ae6e4d4343ca7d8cf24a1de89c44f215c3b7a682900f74d94d",
       "987": "19921ccfad14c1deb04f7bda6247bf6ad4abe774de85b6003dea4e6b7774dd5c",
-      "1336": "e7d4cc3eef5b57d9aa100873ae1b345905aecb28e86c0c44cd1110064e41f903"
+      "1455": "d8fd2cd259180688e508b7bcc910ff8b30d4fd1428c60f208d69db24a06f9a04"
     },
     "internal/kernel/kernel.go": {
       "87": "e417de8f50b91f1feb93df5b5ad169206a70255fb8cc34c8f7eba11797b72c9d",
@@ -1086,7 +1086,7 @@
       "internal/fileplugin/types.go:34",
       "internal/harnessapi/task_panel.go:117",
       "internal/httpapi/server.go:257",
-      "internal/httpapi/server.go:1336",
+      "internal/httpapi/server.go:1455",
       "internal/layerfs/doc.go:5",
       "internal/layerfs/store.go:27",
       "internal/layerfs/store.go:27",
@@ -1902,7 +1902,7 @@
       "internal/fileplugin/types.go:34",
       "internal/harnessapi/task_panel.go:117",
       "internal/httpapi/server.go:257",
-      "internal/httpapi/server.go:1336",
+      "internal/httpapi/server.go:1455",
       "internal/layerfs/doc.go:5",
       "internal/layerfs/store.go:27",
       "internal/layerfs/store.go:27",
