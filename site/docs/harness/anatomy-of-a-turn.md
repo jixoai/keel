@@ -173,7 +173,7 @@ failed settle so the input is retried and the run row records why
 
 The client's view is built from committed events only. The SSE endpoint emits
 them with `id: <seq>`; partials travel as frames without an id
-(`internal/httpapi/server.go:663`, [Streaming and
+(`internal/httpapi/server.go:668`, [Streaming and
 partials](/harness/streaming-and-partial)). `@keel/chat-surface` parses the
 payloads, projects them into turns/work segments/queue/decisions, and keeps
 `run.started`/`run.finished` as the turn boundaries

@@ -55,7 +55,7 @@ loadout）与产品层，并拥有全部关闭顺序（`cmd/keel/serve.go:75`、
 ```
 keel serve（单进程）
 ├─ HTTP 边缘            /v1/tenants, /v1/sessions/{id}/input, /v1/sessions/{id}/events[/stream],
-│                       /v1/files, /v1/runtime/{drain,status}      internal/httpapi/server.go:169
+│                       /v1/files, /v1/runtime/{drain,status}      internal/httpapi/server.go:174
 ├─ 产品 API（Harness API）
 │   ├─ 能力发现         GET /v1/capabilities                        internal/harnessapi/api.go:702
 │   ├─ 会话             GET /v1/sessions, POST …/{id}/cancel        internal/harnessapi/api.go:506
@@ -147,9 +147,9 @@ keel serve（单进程）
 | 创造模式（`keel.creation`） | 动作/模板已实现；端到端门 G8 为 Deferred | [创造模式](/zh/harness/creation-mode) |
 | 官方插件套件覆盖矩阵 | 已实现（catalog + CI 门）；逐插件状态以矩阵自己的词表为准 | [插件总览](/zh/harness/plugins/) |
 
-输入的状态码真值在 `internal/httpapi/server.go:532`：新建为 `201`、同一 `requestId` 重放为
+输入的状态码真值在 `internal/httpapi/server.go:537`：新建为 `201`、同一 `requestId` 重放为
 `200`、输入已落账但 run 在等组槽位为 `202`，`429` 只用于租户配额或内存上限
-（`internal/httpapi/server.go:959`）。
+（`internal/httpapi/server.go:964`）。
 
 ## 6. 接下来读什么
 

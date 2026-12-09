@@ -32,10 +32,11 @@ committed frames with their seqs and stop reasons, per-frame types, delta
 lengths and the streamed-vs-committed comparison; it omits the answer's prose
 and any credential material. The account's `KEEL_AITEST_*` variables were read
 into the server process from the env file; no key value appears in the trace or
-logs. That request produced six committed frames: `user.message` #1, two
-upstream-error attempts (`assistant.message` #2/#4 + `run.finished` #3/#5, no
-text and no partials), then one successful attempt (`assistant.message` #6 with
-1,183 characters + `run.finished` #7), which is where all 118 partials belong.
+logs. That request produced six attempt events plus one user event: `user.message`
+#1, then two upstream-error attempts (`assistant.message` #2/#4 + `run.finished`
+#3/#5, no text and no partials), then one successful attempt (`assistant.message`
+# with 1,183 characters + `run.finished` #7), which is where all 118 partials
+belong.
 
 | capture | partial frames | types | empty deltas | delta length | SSE id on partials |
 |---|---|---|---|---|---|

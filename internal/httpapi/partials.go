@@ -28,4 +28,10 @@ type PartialSource interface {
 	// closed by the source when it stops; a slow consumer drops frames instead
 	// of blocking the producer (the source owns the back-pressure policy).
 	SubscribePartials(tenantID, sessionID uuid.UUID) (<-chan PartialFrame, func())
+	// SubscribePartialsIf is SubscribePartials gated on the caller's observed
+	// snapshot generation: a live-only subscription is returned when the
+	// generation has moved on.
+	SubscribePartialsIf(tenantID, sessionID uuid.UUID, epoch uint64) (<-chan PartialFrame, func())
+	// Epoch returns the source's current snapshot generation.
+	Epoch(tenantID, sessionID uuid.UUID) uint64
 }

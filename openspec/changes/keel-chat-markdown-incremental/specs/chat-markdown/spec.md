@@ -95,6 +95,21 @@ clear the displayed partial (`packages/chat-surface/src/engine.ts`), not just
   or after a restart gets no resume frame, and the preview resumes from the
   next live delta or stays empty until the committed message
 
+#### Scenario: reconnect when the watermark is unknown or the step moved
+
+- **WHEN** the watermark read fails, or the assistant text changes between the
+  watermark read and the subscription (a new step's boundary plus deltas land
+  while the backlog is written)
+- **THEN** the server sends no resume snapshot: the watermark is retried until
+  it is known, and the snapshot is served only while the hub's publish
+  generation still matches the one sampled with the watermark
+- **AND** the subscription is live-only in the meantime, so the committed
+  backlog and the queued live deltas carry the preview without seeding text
+  from a step whose boundary the client has not received
+- **AND** a transient watermark failure never degrades into a first-page
+  subscription: the backlog is still written to the fixed watermark before any
+  partial frame
+
 #### Scenario: run ends without a message
 
 - **WHEN** a run ends with `run.finished` (or `run.failed`) and no committed

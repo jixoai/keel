@@ -25,11 +25,29 @@ type partialSource struct {
 }
 
 func (p *partialSource) SubscribePartials(tenantID, sessionID uuid.UUID) (<-chan httpapi.PartialFrame, func()) {
+	return p.subscribePartials(tenantID, sessionID, false, 0)
+}
+
+func (p *partialSource) SubscribePartialsIf(tenantID, sessionID uuid.UUID, epoch uint64) (<-chan httpapi.PartialFrame, func()) {
+	return p.subscribePartials(tenantID, sessionID, true, epoch)
+}
+
+func (p *partialSource) Epoch(tenantID, sessionID uuid.UUID) uint64 {
+	return p.hub.Epoch(tenantID, sessionID)
+}
+
+func (p *partialSource) subscribePartials(tenantID, sessionID uuid.UUID, checkEpoch bool, epoch uint64) (<-chan httpapi.PartialFrame, func()) {
 	// SubscribeResume rather than Subscribe: this adapter serves the SSE
 	// stream, and its first frame carries the session's current assistant text
 	// (Replace set) so a reconnect mid-run resumes the in-flight preview
 	// instead of silently appending to a stale one (issue #117 review P2.1).
-	in, cancelHub := p.hub.SubscribeResume(tenantID, sessionID)
+	var in <-chan harnessext.Partial
+	var cancelHub func()
+	if checkEpoch {
+		in, cancelHub = p.hub.SubscribeResumeIf(tenantID, sessionID, epoch)
+	} else {
+		in, cancelHub = p.hub.SubscribeResume(tenantID, sessionID)
+	}
 	out := make(chan httpapi.PartialFrame, partialBufferFrames)
 	var once sync.Once
 	stop := make(chan struct{})

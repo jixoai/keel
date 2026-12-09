@@ -37,8 +37,8 @@ Captured from the running server: `evidence/delta-sequence.json` summarises
 the **scripted** fixture (72 partials, 4 `thinking.delta` + 68
 `assistant.delta`, deltas 1–6 characters, 203 committed characters);
 `evidence/real-magpie-sequence.json` is the one **redacted real** capture
-(Magpie `group/free`). That request produced six committed frames for one
-`user.message`: two upstream-error attempts with no text and no partials
+(Magpie `group/free`). That request produced six attempt events plus one user event: `user.message`
+#1, then two upstream-error attempts with no text and no partials
 (`assistant.message` #2/#4, `run.finished` #3/#5), then the successful attempt
 (`assistant.message` #6, 1,183 characters; `run.finished` #7), which carries
 all 118 partials (22 `thinking.delta` + 96 `assistant.delta`, deltas 1–33

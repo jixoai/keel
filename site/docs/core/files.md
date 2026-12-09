@@ -25,7 +25,7 @@ the event that named it, and bytes no committed event references are garbage.
 | Path projection | `file_manifest` (`internal/store/schema.sql:855`) | none — payloads carry `blobId` / `fileId` |
 | Snapshot | `session_snapshot` records the tree hash at a `seq` (`internal/store/schema.sql:871`) | per-blob `expires_at`, reference rows keyed by event seq |
 | Bytes | layerfs CAS, two object kinds: file bytes and canonical tree listings (`internal/layerfs/doc.go:5`) | PG 64KiB chunks or local CAS large objects |
-| Written by | the file plugin (`keel.file.read/write/edit/capture`) | `POST /v1/files` (`internal/httpapi/server.go:257`) |
+| Written by | the file plugin (`keel.file.read/write/edit/capture`) | `POST /v1/files` (`internal/httpapi/server.go:262`) |
 | Settled by | `fs.write`, `fs.capture` events | event append automatically retains a referenced blob (`docs/BLOB-LIFECYCLE.md:33`) |
 | Garbage collection | `Collect` sweeps unreferenced objects past the retention window; not scheduled by the current shell (`internal/layerfs/store.go:27`) | TTL policy + orphan CAS scan (`docs/BLOB-LIFECYCLE.md:69`) |
 
@@ -147,7 +147,7 @@ ordinary blob row (`image/png`), so it uses the same storage and tenant path as 
 | Orphan safety net | `expires_at = now + 24h` | `internal/blob/thumb.go:61` |
 
 `GET /v1/files/{id}/thumbnail` answers `200` (ready, PNG), `202` (pending), `404` (no thumbnail
-for this blob) or `409` (failed, or ready without an object) (`internal/httpapi/server.go:1491`).
+for this blob) or `409` (failed, or ready without an object) (`internal/httpapi/server.go:1548`).
 
 ## 8. Quota
 

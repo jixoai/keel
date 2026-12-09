@@ -21,6 +21,19 @@ import (
 	"github.com/jixoai/keel/internal/provider"
 )
 
+// receive waits for the next partial frame, failing instead of hanging when
+// the channel stays silent on a broken implementation.
+func receive(t *testing.T, ch <-chan Partial) Partial {
+	t.Helper()
+	select {
+	case p := <-ch:
+		return p
+	case <-time.After(5 * time.Second):
+		t.Fatal("no partial frame arrived")
+		return Partial{}
+	}
+}
+
 func TestPublishDeltaMarksRewritesAsReplace(t *testing.T) {
 	hub := NewPartialHub()
 	tenant, session := uuid.New(), uuid.New()
@@ -113,12 +126,12 @@ func TestSubscribeResumeAfterEmptyRewriteClearsTheDraft(t *testing.T) {
 	// next delta renders "draftfresh".
 	ch, cancel := hub.SubscribeResume(tenant, session)
 	defer cancel()
-	first := <-ch
+	first := receive(t, ch)
 	if !first.Replace || first.Delta != "" || first.Type != PartialAssistantDelta {
 		t.Fatalf("resume frame = %+v, want an empty Replace frame", first)
 	}
 	publishDelta(hub, scope, PartialAssistantDelta, last, "fresh")
-	next := <-ch
+	next := receive(t, ch)
 	if next.Replace || next.Delta != "fresh" {
 		t.Fatalf("frame after the empty resume = %+v, want a plain suffix", next)
 	}
@@ -137,13 +150,13 @@ func TestSubscribeResumeDeliversSnapshotThenLiveFrames(t *testing.T) {
 
 	ch, cancel := hub.SubscribeResume(tenant, session)
 	defer cancel()
-	first := <-ch
+	first := receive(t, ch)
 	if !first.Replace || first.Delta != "段落一。段落二。" {
 		t.Fatalf("resume frame = %+v, want the whole current text with Replace", first)
 	}
 	// A frame published after the subscription appends to that snapshot.
 	publishDelta(hub, scope, PartialAssistantDelta, last, "段落一。段落二。段落三。")
-	next := <-ch
+	next := receive(t, ch)
 	if next.Replace || next.Delta != "段落三。" {
 		t.Fatalf("live frame = %+v, want a plain suffix", next)
 	}
@@ -233,5 +246,50 @@ func TestStreamTeeEndsPreviewOnStreamEnd(t *testing.T) {
 	case frame := <-ch:
 		t.Fatalf("a settled run produced a resume frame: %+v", frame)
 	case <-time.After(50 * time.Millisecond):
+	}
+}
+
+// TestSubscribeResumeIfStaleEpochWithholdsSnapshot pins that the resume
+// snapshot is only served while the hub's epoch is unchanged: a publish
+// between the watermark read and the subscription must not seed the snapshot.
+func TestSubscribeResumeIfStaleEpochWithholdsSnapshot(t *testing.T) {
+	hub := NewPartialHub()
+	tenant, session := uuid.New(), uuid.New()
+	scope := RunScope{TenantID: tenant, SessionID: session}
+	last := map[string]string{}
+	publishDelta(hub, scope, PartialAssistantDelta, last, "first")
+	epoch := hub.Epoch(tenant, session)
+	// A publish lands after the epoch was read: the snapshot would carry text
+	// the caller has already committed with its own cursor.
+	publishDelta(hub, scope, PartialAssistantDelta, last, "first-second")
+	ch, cancel := hub.SubscribeResumeIf(tenant, session, epoch)
+	defer cancel()
+	select {
+	case frame := <-ch:
+		t.Fatalf("snapshot served with a stale epoch: %+v", frame)
+	case <-time.After(50 * time.Millisecond):
+	}
+	// The live path still delivers the next delta as a plain suffix.
+	publishDelta(hub, scope, PartialAssistantDelta, last, "first-second-third")
+	next := receive(t, ch)
+	if next.Replace || next.Delta != "-third" {
+		t.Fatalf("live frame = %+v, want a plain suffix", next)
+	}
+}
+
+// TestSubscribeResumeIfCurrentEpochServesSnapshot pins the converse: with the
+// epoch unchanged, the snapshot is the first frame.
+func TestSubscribeResumeIfCurrentEpochServesSnapshot(t *testing.T) {
+	hub := NewPartialHub()
+	tenant, session := uuid.New(), uuid.New()
+	scope := RunScope{TenantID: tenant, SessionID: session}
+	last := map[string]string{}
+	publishDelta(hub, scope, PartialAssistantDelta, last, "段")
+	epoch := hub.Epoch(tenant, session)
+	ch, cancel := hub.SubscribeResumeIf(tenant, session, epoch)
+	defer cancel()
+	first := receive(t, ch)
+	if !first.Replace || first.Delta != "段" {
+		t.Fatalf("resume frame = %+v, want the whole text with Replace", first)
 	}
 }

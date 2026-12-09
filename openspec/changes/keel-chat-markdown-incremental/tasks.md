@@ -46,6 +46,13 @@
       written, so the resume snapshot cannot precede a boundary (single or
       multi-page); an active-but-empty snapshot is resumed as an empty
       `replace` frame.
+- [x] 2.5 Ordering the snapshot against the committed cursor: the hub keeps a
+      per-session publish generation, sampled with the watermark; the snapshot
+      is served only while the generation is unchanged
+      (`SubscribeResumeIf`), so a boundary committed while the backlog is
+      written cannot be seeded into it. A failed watermark read retries
+      instead of falling back to an unversioned snapshot, and the generation
+      is re-fixed (bounded) so the newer boundary is written first.
 
 ## 3. Tests
 
@@ -68,7 +75,10 @@
       frame over the real SSE endpoint and that committed events still drive
       the cursor; `internal/harnessapi/partials_order_test.go` pins the
       subscribe-after-complete-backlog order over two 200-event pages with a
-      boundary as the last event (it fails on the pre-fix order).
+      boundary as the last event (it fails on the pre-fix order), a
+      watermark-read failure that must retry and still write the whole backlog
+      instead of subscribing unversioned, and a publish during the watermark
+      read that withholds the snapshot from the moved generation.
 - [x] 3.4 `nsh check` clean on the pinned nsh 0.8.1; `partial-stream.test.ts`
       green (see §5.3 for the exact count). The full-suite numbers recorded in
       the first revision (804/825) predate this round's new tests and are not

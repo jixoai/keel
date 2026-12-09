@@ -480,6 +480,13 @@ type PartialHub struct {
 	// partition the stream exactly (a frame is in one or the other, never both
 	// and never neither). A present entry with "" is an active empty text.
 	latest map[string]string
+	// epoch advances whenever the session's snapshot state changes (an
+	// assistant frame is published, or the text is cleared). A resuming
+	// subscriber passes the epoch it observed before writing its committed
+	// backlog; the snapshot is served only if the epoch is unchanged, so a
+	// step that started (or ended) during the backlog's write is never seeded
+	// from text the client has not seen the boundary for.
+	epoch map[string]uint64
 
 	published atomic.Int64
 	dropped   atomic.Int64
@@ -496,6 +503,7 @@ const partialBuffer = 16
 func NewPartialHub() *PartialHub {
 	return &PartialHub{subs: make(map[string]map[*partialSub]struct{}),
 		latest: make(map[string]string),
+		epoch:  make(map[string]uint64),
 		now:    func() time.Time { return time.Now().UTC() }}
 }
 
@@ -513,10 +521,12 @@ func (h *PartialHub) Publish(tenantID, sessionID uuid.UUID, partial Partial) boo
 	h.published.Add(1)
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	key := partialKey(tenantID, sessionID)
 	if partial.Type == PartialAssistantDelta {
-		h.trackLocked(partialKey(tenantID, sessionID), partial)
+		h.trackLocked(key, partial)
+		h.epoch[key]++
 	}
-	subs := h.subs[partialKey(tenantID, sessionID)]
+	subs := h.subs[key]
 	delivered := false
 	for sub := range subs {
 		select {
@@ -563,7 +573,9 @@ func (h *PartialHub) Snapshot(tenantID, sessionID uuid.UUID) (string, bool) {
 // must not paint the old text as one.
 func (h *PartialHub) ClearSnapshot(tenantID, sessionID uuid.UUID) {
 	h.mu.Lock()
-	delete(h.latest, partialKey(tenantID, sessionID))
+	key := partialKey(tenantID, sessionID)
+	delete(h.latest, key)
+	h.epoch[key]++
 	h.mu.Unlock()
 }
 
@@ -576,6 +588,23 @@ func (h *PartialHub) ClearSnapshot(tenantID, sessionID uuid.UUID) {
 // A session with no assistant text yet gets only the channel.
 func (h *PartialHub) SubscribeResume(tenantID, sessionID uuid.UUID) (<-chan Partial, func()) {
 	return h.subscribe(tenantID, sessionID, true)
+}
+
+// SubscribeResumeIf is SubscribeResume gated on the source generation: the
+// snapshot is served only if the session's epoch is still the one the caller
+// read together with the watermark. A publish in between means the snapshot
+// would carry text committed after the watermark, so the caller gets a
+// live-only subscription and reconstructs from the committed event stream.
+func (h *PartialHub) SubscribeResumeIf(tenantID, sessionID uuid.UUID, epoch uint64) (<-chan Partial, func()) {
+	return h.subscribeEpoch(tenantID, sessionID, epoch)
+}
+
+// Epoch returns the session's snapshot generation, incremented on every
+// assistant frame that changes the resume text.
+func (h *PartialHub) Epoch(tenantID, sessionID uuid.UUID) uint64 {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.epoch[partialKey(tenantID, sessionID)]
 }
 
 // Subscribe returns the session's partial channel and a cancel function.
@@ -616,6 +645,28 @@ func (h *PartialHub) subscribe(tenantID, sessionID uuid.UUID, resume bool) (<-ch
 			// channel's first entry.
 			sub.ch <- Partial{Type: PartialAssistantDelta, Delta: snapshot, Replace: true, At: h.now()}
 		}
+	}
+	h.mu.Unlock()
+	return sub.ch, func() { h.removeSubscriber(key, sub) }
+}
+
+// subscribeEpoch is subscribe with the snapshot gated on the generation read
+// with the watermark: the snapshot is only served while the epoch is
+// unchanged, so a frame published after the read cannot seed it.
+func (h *PartialHub) subscribeEpoch(tenantID, sessionID uuid.UUID, epoch uint64) (<-chan Partial, func()) {
+	sub := &partialSub{ch: make(chan Partial, partialBuffer)}
+	key := partialKey(tenantID, sessionID)
+	h.mu.Lock()
+	if h.subs[key] == nil {
+		h.subs[key] = make(map[*partialSub]struct{})
+	}
+	h.subs[key][sub] = struct{}{}
+	if snapshot, ok := h.latest[key]; ok && h.epoch[key] == epoch {
+		// Delivered into the subscriber's bounded channel while still
+		// holding the lock: no Publish can interleave between the
+		// registration and this frame, so the snapshot is always the
+		// channel's first entry.
+		sub.ch <- Partial{Type: PartialAssistantDelta, Delta: snapshot, Replace: true, At: h.now()}
 	}
 	h.mu.Unlock()
 	return sub.ch, func() { h.removeSubscriber(key, sub) }
