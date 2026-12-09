@@ -2929,9 +2929,11 @@ export class FixtureClient implements SettingsApi, BoardApi {
   }
 
   /** Evidence only (`?fixture=1&headings=1`): a long-enough session whose tail
-   * is a Markdown h1 (34px line box), so the top veil's height bound can be
-   * measured against the largest line the transcript renders. Repeated so the
-   * list is taller than the viewport and can scroll. */
+   * is a Markdown h1 (34px line box) plus a tall inline `<img height="120">`,
+   * so the top veil's text bound (h1, 34px) and the documented media exemption
+   * (a block image may exceed the line box; the viewport clips it, the veil
+   * does not claim it) can both be measured. Repeated so the list is taller
+   * than the viewport and can scroll. */
   private seedHeadings() {
     const base = Date.now();
     const events: Array<{ kind: string; payload: unknown }> = [];
@@ -2945,7 +2947,12 @@ export class FixtureClient implements SettingsApi, BoardApi {
         kind: "assistant.message",
         payload: {
           role: "assistant",
-          content: [{ type: "text", text: `# 一级标题 ${i + 1}\n\n正文一段，用来把一级标题推送进视口顶部。` }],
+          content: [
+            {
+              type: "text",
+              text: `# 一级标题 ${i + 1}\n\n<img src="${this.imageURL}" height="120" alt="媒体样例 ${i + 1}" />\n\n正文一段，用来把一级标题推送进视口顶部。`,
+            },
+          ],
           inputSeqs: [i * 2 + 1],
           stopReason: "end_turn",
           timestamp: at + 800,

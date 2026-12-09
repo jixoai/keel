@@ -4,15 +4,15 @@
 figure{margin:20px 0}img{max-width:100%;border:1px solid #333}
 figcaption{color:#b5b5b5;font-size:12px;margin-top:4px}</style></head>
 <body><h1>issue #124 · conversation top veil</h1>
-<p>From the clip top (y=96): (1) the first 12 rows hold no glyph ink — no pixel with luma >= 96 (background is 22); (2) the first 12 rows hold no visible remnant — every row's peak luma <= background + 8 (= 30), i.e. a cut glyph is indistinguishable from the background. Every leaf counts, including footer/sender/timestamp.</p>
+<p>From the clip top (y=96): (1) the first 34 rows (the whole 34px strong section) hold no glyph ink — no pixel with luma >= 96 (background is 22); (2) every row of the strong section holds no visible remnant — peak luma <= background + 8 (= 30), i.e. a cut glyph is indistinguishable from the background. Every text leaf counts, including footer/sender/timestamp. The heading state must exist (h1 = 34px line box); the media state must exist and prove a >34px inline image is clipped by the viewport (not painted into the header); the focus state must keep the ring stroke at >= 120 luma.</p>
 <p>after failures: 0; before reds: 6 (1280/stress-max, 1280/stress-scroll236, 1280/footer-at-edge, 390/stress-max, 390/stress-scroll236, 390/footer-at-edge)</p>
 <h2>before · 1280×900</h2>
 <figure><img src="shots/before/stress-max-1280.png" alt="stress-max" />
-<figcaption>before 1280 · stress-max · FAIL · ink rows 0 · peak 69 · residual peak 69 (contrast 1.89:1 vs background)</figcaption></figure>
+<figcaption>before 1280 · stress-max · FAIL · ink rows 14 · peak 212 · residual peak 212 (contrast 12.21:1 vs background)</figcaption></figure>
 <figure><img src="shots/before/stress-scroll236-1280.png" alt="stress-scroll236" />
-<figcaption>before 1280 · stress-scroll236 · FAIL · ink rows 3 · peak 133 · residual peak 133 (contrast 4.9:1 vs background)</figcaption></figure>
+<figcaption>before 1280 · stress-scroll236 · FAIL · ink rows 4 · peak 133 · residual peak 133 (contrast 4.9:1 vs background)</figcaption></figure>
 <figure><img src="shots/before/footer-at-edge-1280.png" alt="footer-at-edge" />
-<figcaption>before 1280 · footer-at-edge · FAIL · ink rows 8 · peak 162 · residual peak 162 (contrast 7.09:1 vs background)</figcaption></figure>
+<figcaption>before 1280 · footer-at-edge · FAIL · ink rows 10 · peak 181 · residual peak 181 (contrast 8.83:1 vs background)</figcaption></figure>
 <figure><img src="shots/before/focus-at-veil-crop-1280.png" alt="focus-at-veil" />
 <figcaption>before 1280 · focus at veil · ring top stroke 78 · veil present</figcaption></figure><figure><img src="shots/before/clip-band-1280.png" alt="1x band" /><figcaption>1x clip band</figcaption></figure>
 <h2>before · 390×844</h2>
@@ -21,12 +21,12 @@ figcaption{color:#b5b5b5;font-size:12px;margin-top:4px}</style></head>
 <figure><img src="shots/before/stress-scroll236-390.png" alt="stress-scroll236" />
 <figcaption>before 390 · stress-scroll236 · FAIL · ink rows 0 · peak 22 · residual peak 22 (contrast 1:1 vs background)</figcaption></figure>
 <figure><img src="shots/before/footer-at-edge-390.png" alt="footer-at-edge" />
-<figcaption>before 390 · footer-at-edge · FAIL · ink rows 8 · peak 162 · residual peak 162 (contrast 7.09:1 vs background)</figcaption></figure>
+<figcaption>before 390 · footer-at-edge · FAIL · ink rows 10 · peak 181 · residual peak 181 (contrast 8.83:1 vs background)</figcaption></figure>
 <figure><img src="shots/before/focus-at-veil-crop-390.png" alt="focus-at-veil" />
 <figcaption>before 390 · focus at veil · ring top stroke 78 · veil present</figcaption></figure><figure><img src="shots/before/clip-band-390.png" alt="1x band" /><figcaption>1x clip band</figcaption></figure>
 <h2>after · 1280×900</h2>
 <figure><img src="shots/after/stress-max-1280.png" alt="stress-max" />
-<figcaption>after 1280 · stress-max · PASS · ink rows 0 · peak 24 · residual peak 24 (contrast 1.02:1 vs background)</figcaption></figure>
+<figcaption>after 1280 · stress-max · PASS · ink rows 0 · peak 29 · residual peak 29 (contrast 1.07:1 vs background)</figcaption></figure>
 <figure><img src="shots/after/stress-scroll236-1280.png" alt="stress-scroll236" />
 <figcaption>after 1280 · stress-scroll236 · PASS · ink rows 0 · peak 26 · residual peak 26 (contrast 1.04:1 vs background)</figcaption></figure>
 <figure><img src="shots/after/footer-at-edge-1280.png" alt="footer-at-edge" />
@@ -34,7 +34,9 @@ figcaption{color:#b5b5b5;font-size:12px;margin-top:4px}</style></head>
 <figure><img src="shots/after/focus-at-veil-crop-1280.png" alt="focus-at-veil" />
 <figcaption>after 1280 · focus at veil · ring top stroke 146 · veil suspended</figcaption></figure>
 <figure><img src="shots/after/heading-at-edge-1280.png" alt="heading-at-edge" />
-<figcaption>after 1280 · heading-at-edge · PASS · ink rows 0 · peak 28 · residual peak 28 (contrast 1.06:1 vs background)</figcaption></figure><figure><img src="shots/after/clip-band-1280.png" alt="1x band" /><figcaption>1x clip band</figcaption></figure>
+<figcaption>after 1280 · heading-at-edge · PASS · ink rows 0 · peak 29 · residual peak 29 (contrast 1.07:1 vs background)</figcaption></figure>
+<figure><img src="shots/after/media-at-edge-1280.png" alt="media-at-edge" />
+<figcaption>after 1280 · media-at-edge · PASS · image height 120 · straddles 66 < 96 < 186 · viewport overflow clip · element above clip is image: false</figcaption></figure><figure><img src="shots/after/clip-band-1280.png" alt="1x band" /><figcaption>1x clip band</figcaption></figure>
 <h2>after · 390×844</h2>
 <figure><img src="shots/after/stress-max-390.png" alt="stress-max" />
 <figcaption>after 390 · stress-max · PASS · ink rows 0 · peak 27 · residual peak 27 (contrast 1.05:1 vs background)</figcaption></figure>
@@ -45,7 +47,9 @@ figcaption{color:#b5b5b5;font-size:12px;margin-top:4px}</style></head>
 <figure><img src="shots/after/focus-at-veil-crop-390.png" alt="focus-at-veil" />
 <figcaption>after 390 · focus at veil · ring top stroke 146 · veil suspended</figcaption></figure>
 <figure><img src="shots/after/heading-at-edge-390.png" alt="heading-at-edge" />
-<figcaption>after 390 · heading-at-edge · PASS · ink rows 0 · peak 28 · residual peak 28 (contrast 1.06:1 vs background)</figcaption></figure><figure><img src="shots/after/clip-band-390.png" alt="1x band" /><figcaption>1x clip band</figcaption></figure>
+<figcaption>after 390 · heading-at-edge · PASS · ink rows 0 · peak 29 · residual peak 29 (contrast 1.07:1 vs background)</figcaption></figure>
+<figure><img src="shots/after/media-at-edge-390.png" alt="media-at-edge" />
+<figcaption>after 390 · media-at-edge · PASS · image height 120 · straddles 66 < 96 < 186 · viewport overflow clip · element above clip is image: false</figcaption></figure><figure><img src="shots/after/clip-band-390.png" alt="1x band" /><figcaption>1x clip band</figcaption></figure>
 <pre>port 13696: no listener
 port 13697: no listener</pre>
 </body></html>

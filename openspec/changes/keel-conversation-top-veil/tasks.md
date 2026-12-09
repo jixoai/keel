@@ -28,17 +28,23 @@
       再断言 `straddling` 列表**非空**且 `alignedLeaf` 确实在交集内——空列表即失败
       （这正是旧断言「测量 0 个叶子也能过」的缺口）。
 - [x] 2.3 像素 oracle 落成可重复门禁：`scripts/conversation-top-veil-evidence.mjs`
-      （`--after-only` 模式）解码截图，从 clip 顶边起 12 行断言 (a) 无 luma ≥ 96 的墨、
-      (b) 每行残影 luma ≤ 背景 + 8（≤ 30）；超阈值即 `process.exit(1)`。已用旧 head
-      `7d1eeb13` 构建验证非零退出（负例），修复后退出 0（正例）。
+      （`--after-only` 模式）解码截图，从 clip 顶边起**整个 34px 强段（34 行）**断言
+      (a) 无 luma ≥ 96 的墨、(b) 每行残影 luma ≤ 背景 + 8（≤ 30）；超阈值即
+      `process.exit(1)`。门禁同时强制：(c) `heading-at-edge` 状态必须存在且标题 fixture
+      会话缺失即判失败（不再静默跳过）；(d) `media-at-edge` 高媒体状态必须存在并通过
+      裁切断言；(e) `focus-at-veil` 焦点状态必须存在，环顶笔画低于基线 120 luma 即失败。
+      任一日后状态失败或必需状态缺失都退出非 0。已用旧 head `7d1eeb13` 构建验证非零
+      退出（负例），修复后退出 0（正例）。
 - [x] 2.4 保留既有 `expectNoHeaderBleed`（raw rect ∩ 表头 = ∅）与 `overscanWithoutClip = 0`。
 
 ## 3. 证据
 
 - [x] 3.1 `scripts/conversation-top-veil-evidence.mjs`：stress-scroll236 与 stress-max，
       1280/390，before（`7d1eeb13` 构建）与 after，1x 截图；「半行正好落在边界」
-      （footer 行滚到 `y=96`）；新增「最大行盒在边界」（h1 行滚到与顶边相交，
-      `?fixture=1&headings=1` 证据专用 fixture，仅 after 构建有）。
+      （footer 行滚到 `y=96`）；「最大行盒在边界」（h1 行滚到与顶边相交，
+      `?fixture=1&headings=1` 证据专用 fixture，仅 after 构建有）；「高媒体跨过顶边」
+      （120px 内联 `<img>` 滚到跨过 `y=96`，断言高 > 34px、确实跨边、视口
+      `overflow-y: hidden|clip`（实测 `clip`）、顶边上方命中测试不落在媒体上）。
 - [x] 3.2 像素结果进 `evidence/geometry.json`：每状态逐行残影峰值、墨行数、
       残影预算判定、WCAG 对比度、薄纱高 vs 最大行盒。
 - [x] 3.3 `focus-ring-top-*` 1280/390 裁剪按实际按钮位置分别裁剪；`stress-max` 记录
@@ -57,4 +63,5 @@
 - [x] 4.4 `node site/scripts/check-citations.mjs` 仍 1490 OK（`CITATIONS OK (1490)`）。
 - [x] 4.5 `openspec validate keel-conversation-top-veil --strict` 通过。
 - [x] 4.6 `node scripts/conversation-top-veil-evidence.mjs --after-only --after web/dist/web/keel/Keel`
-      退出 0（正例）；对旧 head 构建退出 1（负例，6 个 after 状态失败）。
+      退出 0（正例）；对旧 head 构建退出 1（负例，多个 after 状态失败）。门禁覆盖
+      34 行强段、标题/媒体状态存在性、焦点基线，见 2.3。

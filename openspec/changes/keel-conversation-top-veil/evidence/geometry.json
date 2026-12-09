@@ -1,16 +1,17 @@
 {
   "change": "keel-conversation-top-veil",
   "issue": 124,
-  "generatedAt": "2026-12-09T16:51:51.402Z",
+  "generatedAt": "2026-12-09T17:50:02.800Z",
   "command": "node scripts/conversation-top-veil-evidence.mjs --before ../keel-7d1eeb13/web/dist/web/keel/Keel --after web/dist/web/keel/Keel",
   "builds": {
     "before": "/Users/kzf/Dev/GitHub/jixoai/fde2e/.worktrees/keel-7d1eeb13/web/dist/web/keel/Keel",
     "after": "/Users/kzf/Dev/GitHub/jixoai/fde2e/.worktrees/keel-conversation-collar/web/dist/web/keel/Keel"
   },
-  "assertion": "From the clip top (y=96): (1) the first 12 rows hold no glyph ink — no pixel with luma >= 96 (background is 22); (2) the first 12 rows hold no visible remnant — every row's peak luma <= background + 8 (= 30), i.e. a cut glyph is indistinguishable from the background. Every leaf counts, including footer/sender/timestamp.",
+  "assertion": "From the clip top (y=96): (1) the first 34 rows (the whole 34px strong section) hold no glyph ink — no pixel with luma >= 96 (background is 22); (2) every row of the strong section holds no visible remnant — peak luma <= background + 8 (= 30), i.e. a cut glyph is indistinguishable from the background. Every text leaf counts, including footer/sender/timestamp. The heading state must exist (h1 = 34px line box); the media state must exist and prove a >34px inline image is clipped by the viewport (not painted into the header); the focus state must keep the ring stroke at >= 120 luma.",
   "summary": {
     "allAfterPass": true,
     "failedAfter": [],
+    "missingAfterStates": [],
     "redOnBefore": [
       "1280 stress-max",
       "1280 stress-scroll236",
@@ -19,12 +20,12 @@
       "390 stress-scroll236",
       "390 footer-at-edge"
     ],
-    "residualBudget": "<= 30 luma in the first 12 rows",
+    "residualBudget": "<= 30 luma in the whole 34px strong section",
     "worstAfterResidual": {
       "width": 1280,
-      "name": "heading-at-edge",
-      "residualPeak": 28,
-      "contrast": 1.06
+      "name": "stress-max",
+      "residualPeak": 29,
+      "contrast": 1.07
     },
     "perRowResiduals": {
       "1280 stress-max": [
@@ -74,6 +75,94 @@
         },
         {
           "dy": 11,
+          "peak": 23
+        },
+        {
+          "dy": 12,
+          "peak": 27
+        },
+        {
+          "dy": 13,
+          "peak": 28
+        },
+        {
+          "dy": 14,
+          "peak": 28
+        },
+        {
+          "dy": 15,
+          "peak": 28
+        },
+        {
+          "dy": 16,
+          "peak": 28
+        },
+        {
+          "dy": 17,
+          "peak": 28
+        },
+        {
+          "dy": 18,
+          "peak": 28
+        },
+        {
+          "dy": 19,
+          "peak": 28
+        },
+        {
+          "dy": 20,
+          "peak": 28
+        },
+        {
+          "dy": 21,
+          "peak": 28
+        },
+        {
+          "dy": 22,
+          "peak": 28
+        },
+        {
+          "dy": 23,
+          "peak": 28
+        },
+        {
+          "dy": 24,
+          "peak": 29
+        },
+        {
+          "dy": 25,
+          "peak": 27
+        },
+        {
+          "dy": 26,
+          "peak": 24
+        },
+        {
+          "dy": 27,
+          "peak": 24
+        },
+        {
+          "dy": 28,
+          "peak": 24
+        },
+        {
+          "dy": 29,
+          "peak": 24
+        },
+        {
+          "dy": 30,
+          "peak": 24
+        },
+        {
+          "dy": 31,
+          "peak": 24
+        },
+        {
+          "dy": 32,
+          "peak": 24
+        },
+        {
+          "dy": 33,
           "peak": 23
         }
       ],
@@ -125,6 +214,94 @@
         {
           "dy": 11,
           "peak": 22
+        },
+        {
+          "dy": 12,
+          "peak": 22
+        },
+        {
+          "dy": 13,
+          "peak": 22
+        },
+        {
+          "dy": 14,
+          "peak": 22
+        },
+        {
+          "dy": 15,
+          "peak": 22
+        },
+        {
+          "dy": 16,
+          "peak": 22
+        },
+        {
+          "dy": 17,
+          "peak": 22
+        },
+        {
+          "dy": 18,
+          "peak": 22
+        },
+        {
+          "dy": 19,
+          "peak": 22
+        },
+        {
+          "dy": 20,
+          "peak": 22
+        },
+        {
+          "dy": 21,
+          "peak": 22
+        },
+        {
+          "dy": 22,
+          "peak": 22
+        },
+        {
+          "dy": 23,
+          "peak": 22
+        },
+        {
+          "dy": 24,
+          "peak": 22
+        },
+        {
+          "dy": 25,
+          "peak": 22
+        },
+        {
+          "dy": 26,
+          "peak": 22
+        },
+        {
+          "dy": 27,
+          "peak": 22
+        },
+        {
+          "dy": 28,
+          "peak": 22
+        },
+        {
+          "dy": 29,
+          "peak": 22
+        },
+        {
+          "dy": 30,
+          "peak": 22
+        },
+        {
+          "dy": 31,
+          "peak": 22
+        },
+        {
+          "dy": 32,
+          "peak": 25
+        },
+        {
+          "dy": 33,
+          "peak": 25
         }
       ],
       "1280 footer-at-edge": [
@@ -175,6 +352,94 @@
         {
           "dy": 11,
           "peak": 27
+        },
+        {
+          "dy": 12,
+          "peak": 27
+        },
+        {
+          "dy": 13,
+          "peak": 25
+        },
+        {
+          "dy": 14,
+          "peak": 22
+        },
+        {
+          "dy": 15,
+          "peak": 22
+        },
+        {
+          "dy": 16,
+          "peak": 22
+        },
+        {
+          "dy": 17,
+          "peak": 22
+        },
+        {
+          "dy": 18,
+          "peak": 22
+        },
+        {
+          "dy": 19,
+          "peak": 22
+        },
+        {
+          "dy": 20,
+          "peak": 22
+        },
+        {
+          "dy": 21,
+          "peak": 22
+        },
+        {
+          "dy": 22,
+          "peak": 22
+        },
+        {
+          "dy": 23,
+          "peak": 22
+        },
+        {
+          "dy": 24,
+          "peak": 22
+        },
+        {
+          "dy": 25,
+          "peak": 22
+        },
+        {
+          "dy": 26,
+          "peak": 22
+        },
+        {
+          "dy": 27,
+          "peak": 22
+        },
+        {
+          "dy": 28,
+          "peak": 22
+        },
+        {
+          "dy": 29,
+          "peak": 22
+        },
+        {
+          "dy": 30,
+          "peak": 22
+        },
+        {
+          "dy": 31,
+          "peak": 22
+        },
+        {
+          "dy": 32,
+          "peak": 22
+        },
+        {
+          "dy": 33,
+          "peak": 22
         }
       ],
       "1280 heading-at-edge": [
@@ -225,8 +490,97 @@
         {
           "dy": 11,
           "peak": 28
+        },
+        {
+          "dy": 12,
+          "peak": 28
+        },
+        {
+          "dy": 13,
+          "peak": 28
+        },
+        {
+          "dy": 14,
+          "peak": 28
+        },
+        {
+          "dy": 15,
+          "peak": 28
+        },
+        {
+          "dy": 16,
+          "peak": 28
+        },
+        {
+          "dy": 17,
+          "peak": 28
+        },
+        {
+          "dy": 18,
+          "peak": 28
+        },
+        {
+          "dy": 19,
+          "peak": 28
+        },
+        {
+          "dy": 20,
+          "peak": 28
+        },
+        {
+          "dy": 21,
+          "peak": 28
+        },
+        {
+          "dy": 22,
+          "peak": 28
+        },
+        {
+          "dy": 23,
+          "peak": 28
+        },
+        {
+          "dy": 24,
+          "peak": 29
+        },
+        {
+          "dy": 25,
+          "peak": 29
+        },
+        {
+          "dy": 26,
+          "peak": 29
+        },
+        {
+          "dy": 27,
+          "peak": 29
+        },
+        {
+          "dy": 28,
+          "peak": 29
+        },
+        {
+          "dy": 29,
+          "peak": 22
+        },
+        {
+          "dy": 30,
+          "peak": 22
+        },
+        {
+          "dy": 31,
+          "peak": 22
+        },
+        {
+          "dy": 32,
+          "peak": 22
+        },
+        {
+          "dy": 33,
+          "peak": 22
         }
       ],
+      "1280 media-at-edge": [],
       "390 stress-max": [
         {
           "dy": 0,
@@ -274,6 +628,94 @@
         },
         {
           "dy": 11,
+          "peak": 22
+        },
+        {
+          "dy": 12,
+          "peak": 22
+        },
+        {
+          "dy": 13,
+          "peak": 22
+        },
+        {
+          "dy": 14,
+          "peak": 22
+        },
+        {
+          "dy": 15,
+          "peak": 22
+        },
+        {
+          "dy": 16,
+          "peak": 22
+        },
+        {
+          "dy": 17,
+          "peak": 22
+        },
+        {
+          "dy": 18,
+          "peak": 22
+        },
+        {
+          "dy": 19,
+          "peak": 22
+        },
+        {
+          "dy": 20,
+          "peak": 22
+        },
+        {
+          "dy": 21,
+          "peak": 22
+        },
+        {
+          "dy": 22,
+          "peak": 22
+        },
+        {
+          "dy": 23,
+          "peak": 22
+        },
+        {
+          "dy": 24,
+          "peak": 22
+        },
+        {
+          "dy": 25,
+          "peak": 22
+        },
+        {
+          "dy": 26,
+          "peak": 22
+        },
+        {
+          "dy": 27,
+          "peak": 22
+        },
+        {
+          "dy": 28,
+          "peak": 22
+        },
+        {
+          "dy": 29,
+          "peak": 22
+        },
+        {
+          "dy": 30,
+          "peak": 22
+        },
+        {
+          "dy": 31,
+          "peak": 22
+        },
+        {
+          "dy": 32,
+          "peak": 22
+        },
+        {
+          "dy": 33,
           "peak": 22
         }
       ],
@@ -325,6 +767,94 @@
         {
           "dy": 11,
           "peak": 22
+        },
+        {
+          "dy": 12,
+          "peak": 22
+        },
+        {
+          "dy": 13,
+          "peak": 22
+        },
+        {
+          "dy": 14,
+          "peak": 22
+        },
+        {
+          "dy": 15,
+          "peak": 22
+        },
+        {
+          "dy": 16,
+          "peak": 22
+        },
+        {
+          "dy": 17,
+          "peak": 22
+        },
+        {
+          "dy": 18,
+          "peak": 22
+        },
+        {
+          "dy": 19,
+          "peak": 22
+        },
+        {
+          "dy": 20,
+          "peak": 22
+        },
+        {
+          "dy": 21,
+          "peak": 22
+        },
+        {
+          "dy": 22,
+          "peak": 22
+        },
+        {
+          "dy": 23,
+          "peak": 22
+        },
+        {
+          "dy": 24,
+          "peak": 22
+        },
+        {
+          "dy": 25,
+          "peak": 22
+        },
+        {
+          "dy": 26,
+          "peak": 22
+        },
+        {
+          "dy": 27,
+          "peak": 22
+        },
+        {
+          "dy": 28,
+          "peak": 22
+        },
+        {
+          "dy": 29,
+          "peak": 22
+        },
+        {
+          "dy": 30,
+          "peak": 22
+        },
+        {
+          "dy": 31,
+          "peak": 22
+        },
+        {
+          "dy": 32,
+          "peak": 22
+        },
+        {
+          "dy": 33,
+          "peak": 22
         }
       ],
       "390 footer-at-edge": [
@@ -375,6 +905,94 @@
         {
           "dy": 11,
           "peak": 27
+        },
+        {
+          "dy": 12,
+          "peak": 27
+        },
+        {
+          "dy": 13,
+          "peak": 25
+        },
+        {
+          "dy": 14,
+          "peak": 22
+        },
+        {
+          "dy": 15,
+          "peak": 22
+        },
+        {
+          "dy": 16,
+          "peak": 22
+        },
+        {
+          "dy": 17,
+          "peak": 22
+        },
+        {
+          "dy": 18,
+          "peak": 22
+        },
+        {
+          "dy": 19,
+          "peak": 22
+        },
+        {
+          "dy": 20,
+          "peak": 22
+        },
+        {
+          "dy": 21,
+          "peak": 22
+        },
+        {
+          "dy": 22,
+          "peak": 22
+        },
+        {
+          "dy": 23,
+          "peak": 22
+        },
+        {
+          "dy": 24,
+          "peak": 22
+        },
+        {
+          "dy": 25,
+          "peak": 22
+        },
+        {
+          "dy": 26,
+          "peak": 22
+        },
+        {
+          "dy": 27,
+          "peak": 22
+        },
+        {
+          "dy": 28,
+          "peak": 22
+        },
+        {
+          "dy": 29,
+          "peak": 22
+        },
+        {
+          "dy": 30,
+          "peak": 22
+        },
+        {
+          "dy": 31,
+          "peak": 22
+        },
+        {
+          "dy": 32,
+          "peak": 22
+        },
+        {
+          "dy": 33,
+          "peak": 22
         }
       ],
       "390 heading-at-edge": [
@@ -425,8 +1043,97 @@
         {
           "dy": 11,
           "peak": 28
+        },
+        {
+          "dy": 12,
+          "peak": 28
+        },
+        {
+          "dy": 13,
+          "peak": 28
+        },
+        {
+          "dy": 14,
+          "peak": 28
+        },
+        {
+          "dy": 15,
+          "peak": 28
+        },
+        {
+          "dy": 16,
+          "peak": 28
+        },
+        {
+          "dy": 17,
+          "peak": 28
+        },
+        {
+          "dy": 18,
+          "peak": 28
+        },
+        {
+          "dy": 19,
+          "peak": 28
+        },
+        {
+          "dy": 20,
+          "peak": 28
+        },
+        {
+          "dy": 21,
+          "peak": 28
+        },
+        {
+          "dy": 22,
+          "peak": 28
+        },
+        {
+          "dy": 23,
+          "peak": 28
+        },
+        {
+          "dy": 24,
+          "peak": 29
+        },
+        {
+          "dy": 25,
+          "peak": 29
+        },
+        {
+          "dy": 26,
+          "peak": 29
+        },
+        {
+          "dy": 27,
+          "peak": 29
+        },
+        {
+          "dy": 28,
+          "peak": 29
+        },
+        {
+          "dy": 29,
+          "peak": 22
+        },
+        {
+          "dy": 30,
+          "peak": 22
+        },
+        {
+          "dy": 31,
+          "peak": 22
+        },
+        {
+          "dy": 32,
+          "peak": 22
+        },
+        {
+          "dy": 33,
+          "peak": 22
         }
-      ]
+      ],
+      "390 media-at-edge": []
     },
     "focusOnAfter": [
       {
@@ -478,9 +1185,66 @@
             "maxLineBox": 21
           },
           "band": {
-            "inkRows": 0,
-            "rows": [],
-            "peak": 69,
+            "inkRows": 14,
+            "rows": [
+              {
+                "dy": 12,
+                "peak": 192
+              },
+              {
+                "dy": 13,
+                "peak": 212
+              },
+              {
+                "dy": 14,
+                "peak": 212
+              },
+              {
+                "dy": 15,
+                "peak": 212
+              },
+              {
+                "dy": 16,
+                "peak": 212
+              },
+              {
+                "dy": 17,
+                "peak": 212
+              },
+              {
+                "dy": 18,
+                "peak": 212
+              },
+              {
+                "dy": 19,
+                "peak": 212
+              },
+              {
+                "dy": 20,
+                "peak": 212
+              },
+              {
+                "dy": 21,
+                "peak": 212
+              },
+              {
+                "dy": 22,
+                "peak": 212
+              },
+              {
+                "dy": 23,
+                "peak": 212
+              },
+              {
+                "dy": 24,
+                "peak": 212
+              },
+              {
+                "dy": 25,
+                "peak": 152
+              }
+            ],
+            "peak": 212,
             "residualRows": [
               {
                 "dy": 0,
@@ -529,9 +1293,97 @@
               {
                 "dy": 11,
                 "peak": 61
+              },
+              {
+                "dy": 12,
+                "peak": 192
+              },
+              {
+                "dy": 13,
+                "peak": 212
+              },
+              {
+                "dy": 14,
+                "peak": 212
+              },
+              {
+                "dy": 15,
+                "peak": 212
+              },
+              {
+                "dy": 16,
+                "peak": 212
+              },
+              {
+                "dy": 17,
+                "peak": 212
+              },
+              {
+                "dy": 18,
+                "peak": 212
+              },
+              {
+                "dy": 19,
+                "peak": 212
+              },
+              {
+                "dy": 20,
+                "peak": 212
+              },
+              {
+                "dy": 21,
+                "peak": 212
+              },
+              {
+                "dy": 22,
+                "peak": 212
+              },
+              {
+                "dy": 23,
+                "peak": 212
+              },
+              {
+                "dy": 24,
+                "peak": 212
+              },
+              {
+                "dy": 25,
+                "peak": 152
+              },
+              {
+                "dy": 26,
+                "peak": 66
+              },
+              {
+                "dy": 27,
+                "peak": 66
+              },
+              {
+                "dy": 28,
+                "peak": 66
+              },
+              {
+                "dy": 29,
+                "peak": 66
+              },
+              {
+                "dy": 30,
+                "peak": 66
+              },
+              {
+                "dy": 31,
+                "peak": 66
+              },
+              {
+                "dy": 32,
+                "peak": 66
+              },
+              {
+                "dy": 33,
+                "peak": 63
               }
             ],
-            "residualPeak": 69,
+            "residualPeak": 212,
             "residualOverBudget": [
               {
                 "dy": 0,
@@ -580,9 +1432,97 @@
               {
                 "dy": 11,
                 "peak": 61
+              },
+              {
+                "dy": 12,
+                "peak": 192
+              },
+              {
+                "dy": 13,
+                "peak": 212
+              },
+              {
+                "dy": 14,
+                "peak": 212
+              },
+              {
+                "dy": 15,
+                "peak": 212
+              },
+              {
+                "dy": 16,
+                "peak": 212
+              },
+              {
+                "dy": 17,
+                "peak": 212
+              },
+              {
+                "dy": 18,
+                "peak": 212
+              },
+              {
+                "dy": 19,
+                "peak": 212
+              },
+              {
+                "dy": 20,
+                "peak": 212
+              },
+              {
+                "dy": 21,
+                "peak": 212
+              },
+              {
+                "dy": 22,
+                "peak": 212
+              },
+              {
+                "dy": 23,
+                "peak": 212
+              },
+              {
+                "dy": 24,
+                "peak": 212
+              },
+              {
+                "dy": 25,
+                "peak": 152
+              },
+              {
+                "dy": 26,
+                "peak": 66
+              },
+              {
+                "dy": 27,
+                "peak": 66
+              },
+              {
+                "dy": 28,
+                "peak": 66
+              },
+              {
+                "dy": 29,
+                "peak": 66
+              },
+              {
+                "dy": 30,
+                "peak": 66
+              },
+              {
+                "dy": 31,
+                "peak": 66
+              },
+              {
+                "dy": 32,
+                "peak": 66
+              },
+              {
+                "dy": 33,
+                "peak": 63
               }
             ],
-            "residualContrast": 1.89
+            "residualContrast": 12.21
           },
           "pass": false
         },
@@ -604,7 +1544,7 @@
             "maxLineBox": 21
           },
           "band": {
-            "inkRows": 3,
+            "inkRows": 4,
             "rows": [
               {
                 "dy": 4,
@@ -617,6 +1557,10 @@
               {
                 "dy": 6,
                 "peak": 107
+              },
+              {
+                "dy": 32,
+                "peak": 96
               }
             ],
             "peak": 133,
@@ -668,6 +1612,94 @@
               {
                 "dy": 11,
                 "peak": 22
+              },
+              {
+                "dy": 12,
+                "peak": 22
+              },
+              {
+                "dy": 13,
+                "peak": 22
+              },
+              {
+                "dy": 14,
+                "peak": 22
+              },
+              {
+                "dy": 15,
+                "peak": 22
+              },
+              {
+                "dy": 16,
+                "peak": 22
+              },
+              {
+                "dy": 17,
+                "peak": 22
+              },
+              {
+                "dy": 18,
+                "peak": 22
+              },
+              {
+                "dy": 19,
+                "peak": 22
+              },
+              {
+                "dy": 20,
+                "peak": 22
+              },
+              {
+                "dy": 21,
+                "peak": 22
+              },
+              {
+                "dy": 22,
+                "peak": 22
+              },
+              {
+                "dy": 23,
+                "peak": 22
+              },
+              {
+                "dy": 24,
+                "peak": 22
+              },
+              {
+                "dy": 25,
+                "peak": 22
+              },
+              {
+                "dy": 26,
+                "peak": 22
+              },
+              {
+                "dy": 27,
+                "peak": 22
+              },
+              {
+                "dy": 28,
+                "peak": 22
+              },
+              {
+                "dy": 29,
+                "peak": 22
+              },
+              {
+                "dy": 30,
+                "peak": 22
+              },
+              {
+                "dy": 31,
+                "peak": 22
+              },
+              {
+                "dy": 32,
+                "peak": 96
+              },
+              {
+                "dy": 33,
+                "peak": 95
               }
             ],
             "residualPeak": 133,
@@ -703,6 +1735,14 @@
               {
                 "dy": 7,
                 "peak": 31
+              },
+              {
+                "dy": 32,
+                "peak": 96
+              },
+              {
+                "dy": 33,
+                "peak": 95
               }
             ],
             "residualContrast": 4.9
@@ -727,7 +1767,7 @@
             "maxLineBox": 21
           },
           "band": {
-            "inkRows": 8,
+            "inkRows": 10,
             "rows": [
               {
                 "dy": 4,
@@ -760,9 +1800,17 @@
               {
                 "dy": 11,
                 "peak": 162
+              },
+              {
+                "dy": 12,
+                "peak": 181
+              },
+              {
+                "dy": 13,
+                "peak": 143
               }
             ],
-            "peak": 162,
+            "peak": 181,
             "residualRows": [
               {
                 "dy": 0,
@@ -811,9 +1859,97 @@
               {
                 "dy": 11,
                 "peak": 162
+              },
+              {
+                "dy": 12,
+                "peak": 181
+              },
+              {
+                "dy": 13,
+                "peak": 143
+              },
+              {
+                "dy": 14,
+                "peak": 35
+              },
+              {
+                "dy": 15,
+                "peak": 22
+              },
+              {
+                "dy": 16,
+                "peak": 22
+              },
+              {
+                "dy": 17,
+                "peak": 22
+              },
+              {
+                "dy": 18,
+                "peak": 22
+              },
+              {
+                "dy": 19,
+                "peak": 22
+              },
+              {
+                "dy": 20,
+                "peak": 22
+              },
+              {
+                "dy": 21,
+                "peak": 22
+              },
+              {
+                "dy": 22,
+                "peak": 22
+              },
+              {
+                "dy": 23,
+                "peak": 22
+              },
+              {
+                "dy": 24,
+                "peak": 22
+              },
+              {
+                "dy": 25,
+                "peak": 22
+              },
+              {
+                "dy": 26,
+                "peak": 22
+              },
+              {
+                "dy": 27,
+                "peak": 22
+              },
+              {
+                "dy": 28,
+                "peak": 22
+              },
+              {
+                "dy": 29,
+                "peak": 22
+              },
+              {
+                "dy": 30,
+                "peak": 22
+              },
+              {
+                "dy": 31,
+                "peak": 22
+              },
+              {
+                "dy": 32,
+                "peak": 22
+              },
+              {
+                "dy": 33,
+                "peak": 22
               }
             ],
-            "residualPeak": 162,
+            "residualPeak": 181,
             "residualOverBudget": [
               {
                 "dy": 2,
@@ -854,9 +1990,21 @@
               {
                 "dy": 11,
                 "peak": 162
+              },
+              {
+                "dy": 12,
+                "peak": 181
+              },
+              {
+                "dy": 13,
+                "peak": 143
+              },
+              {
+                "dy": 14,
+                "peak": 35
               }
             ],
-            "residualContrast": 7.09
+            "residualContrast": 8.83
           },
           "pass": false,
           "alignedLeaf": "完成 · 800ms · ↑120 ↓40"
@@ -980,6 +2128,94 @@
               {
                 "dy": 11,
                 "peak": 22
+              },
+              {
+                "dy": 12,
+                "peak": 22
+              },
+              {
+                "dy": 13,
+                "peak": 22
+              },
+              {
+                "dy": 14,
+                "peak": 22
+              },
+              {
+                "dy": 15,
+                "peak": 22
+              },
+              {
+                "dy": 16,
+                "peak": 22
+              },
+              {
+                "dy": 17,
+                "peak": 22
+              },
+              {
+                "dy": 18,
+                "peak": 22
+              },
+              {
+                "dy": 19,
+                "peak": 22
+              },
+              {
+                "dy": 20,
+                "peak": 22
+              },
+              {
+                "dy": 21,
+                "peak": 22
+              },
+              {
+                "dy": 22,
+                "peak": 22
+              },
+              {
+                "dy": 23,
+                "peak": 22
+              },
+              {
+                "dy": 24,
+                "peak": 22
+              },
+              {
+                "dy": 25,
+                "peak": 22
+              },
+              {
+                "dy": 26,
+                "peak": 22
+              },
+              {
+                "dy": 27,
+                "peak": 22
+              },
+              {
+                "dy": 28,
+                "peak": 22
+              },
+              {
+                "dy": 29,
+                "peak": 22
+              },
+              {
+                "dy": 30,
+                "peak": 22
+              },
+              {
+                "dy": 31,
+                "peak": 22
+              },
+              {
+                "dy": 32,
+                "peak": 22
+              },
+              {
+                "dy": 33,
+                "peak": 22
               }
             ],
             "residualPeak": 162,
@@ -1102,6 +2338,94 @@
               {
                 "dy": 11,
                 "peak": 22
+              },
+              {
+                "dy": 12,
+                "peak": 22
+              },
+              {
+                "dy": 13,
+                "peak": 22
+              },
+              {
+                "dy": 14,
+                "peak": 22
+              },
+              {
+                "dy": 15,
+                "peak": 22
+              },
+              {
+                "dy": 16,
+                "peak": 22
+              },
+              {
+                "dy": 17,
+                "peak": 22
+              },
+              {
+                "dy": 18,
+                "peak": 22
+              },
+              {
+                "dy": 19,
+                "peak": 22
+              },
+              {
+                "dy": 20,
+                "peak": 22
+              },
+              {
+                "dy": 21,
+                "peak": 22
+              },
+              {
+                "dy": 22,
+                "peak": 22
+              },
+              {
+                "dy": 23,
+                "peak": 22
+              },
+              {
+                "dy": 24,
+                "peak": 22
+              },
+              {
+                "dy": 25,
+                "peak": 22
+              },
+              {
+                "dy": 26,
+                "peak": 22
+              },
+              {
+                "dy": 27,
+                "peak": 22
+              },
+              {
+                "dy": 28,
+                "peak": 22
+              },
+              {
+                "dy": 29,
+                "peak": 22
+              },
+              {
+                "dy": 30,
+                "peak": 22
+              },
+              {
+                "dy": 31,
+                "peak": 22
+              },
+              {
+                "dy": 32,
+                "peak": 22
+              },
+              {
+                "dy": 33,
+                "peak": 22
               }
             ],
             "residualPeak": 22,
@@ -1128,7 +2452,7 @@
             "maxLineBox": 21
           },
           "band": {
-            "inkRows": 8,
+            "inkRows": 10,
             "rows": [
               {
                 "dy": 4,
@@ -1161,9 +2485,17 @@
               {
                 "dy": 11,
                 "peak": 162
+              },
+              {
+                "dy": 12,
+                "peak": 181
+              },
+              {
+                "dy": 13,
+                "peak": 143
               }
             ],
-            "peak": 162,
+            "peak": 181,
             "residualRows": [
               {
                 "dy": 0,
@@ -1212,9 +2544,97 @@
               {
                 "dy": 11,
                 "peak": 162
+              },
+              {
+                "dy": 12,
+                "peak": 181
+              },
+              {
+                "dy": 13,
+                "peak": 143
+              },
+              {
+                "dy": 14,
+                "peak": 35
+              },
+              {
+                "dy": 15,
+                "peak": 22
+              },
+              {
+                "dy": 16,
+                "peak": 22
+              },
+              {
+                "dy": 17,
+                "peak": 22
+              },
+              {
+                "dy": 18,
+                "peak": 22
+              },
+              {
+                "dy": 19,
+                "peak": 22
+              },
+              {
+                "dy": 20,
+                "peak": 22
+              },
+              {
+                "dy": 21,
+                "peak": 22
+              },
+              {
+                "dy": 22,
+                "peak": 22
+              },
+              {
+                "dy": 23,
+                "peak": 22
+              },
+              {
+                "dy": 24,
+                "peak": 22
+              },
+              {
+                "dy": 25,
+                "peak": 22
+              },
+              {
+                "dy": 26,
+                "peak": 22
+              },
+              {
+                "dy": 27,
+                "peak": 22
+              },
+              {
+                "dy": 28,
+                "peak": 22
+              },
+              {
+                "dy": 29,
+                "peak": 22
+              },
+              {
+                "dy": 30,
+                "peak": 22
+              },
+              {
+                "dy": 31,
+                "peak": 22
+              },
+              {
+                "dy": 32,
+                "peak": 22
+              },
+              {
+                "dy": 33,
+                "peak": 22
               }
             ],
-            "residualPeak": 162,
+            "residualPeak": 181,
             "residualOverBudget": [
               {
                 "dy": 2,
@@ -1255,9 +2675,21 @@
               {
                 "dy": 11,
                 "peak": 162
+              },
+              {
+                "dy": 12,
+                "peak": 181
+              },
+              {
+                "dy": 13,
+                "peak": 143
+              },
+              {
+                "dy": 14,
+                "peak": 35
               }
             ],
-            "residualContrast": 7.09
+            "residualContrast": 8.83
           },
           "pass": false,
           "alignedLeaf": "完成 · 800ms · ↑120 ↓40"
@@ -1307,7 +2739,7 @@
           "band": {
             "inkRows": 0,
             "rows": [],
-            "peak": 24,
+            "peak": 29,
             "residualRows": [
               {
                 "dy": 0,
@@ -1356,11 +2788,99 @@
               {
                 "dy": 11,
                 "peak": 23
+              },
+              {
+                "dy": 12,
+                "peak": 27
+              },
+              {
+                "dy": 13,
+                "peak": 28
+              },
+              {
+                "dy": 14,
+                "peak": 28
+              },
+              {
+                "dy": 15,
+                "peak": 28
+              },
+              {
+                "dy": 16,
+                "peak": 28
+              },
+              {
+                "dy": 17,
+                "peak": 28
+              },
+              {
+                "dy": 18,
+                "peak": 28
+              },
+              {
+                "dy": 19,
+                "peak": 28
+              },
+              {
+                "dy": 20,
+                "peak": 28
+              },
+              {
+                "dy": 21,
+                "peak": 28
+              },
+              {
+                "dy": 22,
+                "peak": 28
+              },
+              {
+                "dy": 23,
+                "peak": 28
+              },
+              {
+                "dy": 24,
+                "peak": 29
+              },
+              {
+                "dy": 25,
+                "peak": 27
+              },
+              {
+                "dy": 26,
+                "peak": 24
+              },
+              {
+                "dy": 27,
+                "peak": 24
+              },
+              {
+                "dy": 28,
+                "peak": 24
+              },
+              {
+                "dy": 29,
+                "peak": 24
+              },
+              {
+                "dy": 30,
+                "peak": 24
+              },
+              {
+                "dy": 31,
+                "peak": 24
+              },
+              {
+                "dy": 32,
+                "peak": 24
+              },
+              {
+                "dy": 33,
+                "peak": 23
               }
             ],
-            "residualPeak": 24,
+            "residualPeak": 29,
             "residualOverBudget": [],
-            "residualContrast": 1.02
+            "residualContrast": 1.07
           },
           "pass": true
         },
@@ -1433,6 +2953,94 @@
               {
                 "dy": 11,
                 "peak": 22
+              },
+              {
+                "dy": 12,
+                "peak": 22
+              },
+              {
+                "dy": 13,
+                "peak": 22
+              },
+              {
+                "dy": 14,
+                "peak": 22
+              },
+              {
+                "dy": 15,
+                "peak": 22
+              },
+              {
+                "dy": 16,
+                "peak": 22
+              },
+              {
+                "dy": 17,
+                "peak": 22
+              },
+              {
+                "dy": 18,
+                "peak": 22
+              },
+              {
+                "dy": 19,
+                "peak": 22
+              },
+              {
+                "dy": 20,
+                "peak": 22
+              },
+              {
+                "dy": 21,
+                "peak": 22
+              },
+              {
+                "dy": 22,
+                "peak": 22
+              },
+              {
+                "dy": 23,
+                "peak": 22
+              },
+              {
+                "dy": 24,
+                "peak": 22
+              },
+              {
+                "dy": 25,
+                "peak": 22
+              },
+              {
+                "dy": 26,
+                "peak": 22
+              },
+              {
+                "dy": 27,
+                "peak": 22
+              },
+              {
+                "dy": 28,
+                "peak": 22
+              },
+              {
+                "dy": 29,
+                "peak": 22
+              },
+              {
+                "dy": 30,
+                "peak": 22
+              },
+              {
+                "dy": 31,
+                "peak": 22
+              },
+              {
+                "dy": 32,
+                "peak": 25
+              },
+              {
+                "dy": 33,
+                "peak": 25
               }
             ],
             "residualPeak": 26,
@@ -1510,6 +3118,94 @@
               {
                 "dy": 11,
                 "peak": 27
+              },
+              {
+                "dy": 12,
+                "peak": 27
+              },
+              {
+                "dy": 13,
+                "peak": 25
+              },
+              {
+                "dy": 14,
+                "peak": 22
+              },
+              {
+                "dy": 15,
+                "peak": 22
+              },
+              {
+                "dy": 16,
+                "peak": 22
+              },
+              {
+                "dy": 17,
+                "peak": 22
+              },
+              {
+                "dy": 18,
+                "peak": 22
+              },
+              {
+                "dy": 19,
+                "peak": 22
+              },
+              {
+                "dy": 20,
+                "peak": 22
+              },
+              {
+                "dy": 21,
+                "peak": 22
+              },
+              {
+                "dy": 22,
+                "peak": 22
+              },
+              {
+                "dy": 23,
+                "peak": 22
+              },
+              {
+                "dy": 24,
+                "peak": 22
+              },
+              {
+                "dy": 25,
+                "peak": 22
+              },
+              {
+                "dy": 26,
+                "peak": 22
+              },
+              {
+                "dy": 27,
+                "peak": 22
+              },
+              {
+                "dy": 28,
+                "peak": 22
+              },
+              {
+                "dy": 29,
+                "peak": 22
+              },
+              {
+                "dy": 30,
+                "peak": 22
+              },
+              {
+                "dy": 31,
+                "peak": 22
+              },
+              {
+                "dy": 32,
+                "peak": 22
+              },
+              {
+                "dy": 33,
+                "peak": 22
               }
             ],
             "residualPeak": 27,
@@ -1546,8 +3242,8 @@
             "x1": 1280
           },
           "scroll": {
-            "scrollTop": 1609,
-            "scrollHeight": 2957,
+            "scrollTop": 1871,
+            "scrollHeight": 3874,
             "clientHeight": 651
           },
           "veil": {
@@ -1557,7 +3253,7 @@
           "band": {
             "inkRows": 0,
             "rows": [],
-            "peak": 28,
+            "peak": 29,
             "residualRows": [
               {
                 "dy": 0,
@@ -1606,14 +3302,126 @@
               {
                 "dy": 11,
                 "peak": 28
+              },
+              {
+                "dy": 12,
+                "peak": 28
+              },
+              {
+                "dy": 13,
+                "peak": 28
+              },
+              {
+                "dy": 14,
+                "peak": 28
+              },
+              {
+                "dy": 15,
+                "peak": 28
+              },
+              {
+                "dy": 16,
+                "peak": 28
+              },
+              {
+                "dy": 17,
+                "peak": 28
+              },
+              {
+                "dy": 18,
+                "peak": 28
+              },
+              {
+                "dy": 19,
+                "peak": 28
+              },
+              {
+                "dy": 20,
+                "peak": 28
+              },
+              {
+                "dy": 21,
+                "peak": 28
+              },
+              {
+                "dy": 22,
+                "peak": 28
+              },
+              {
+                "dy": 23,
+                "peak": 28
+              },
+              {
+                "dy": 24,
+                "peak": 29
+              },
+              {
+                "dy": 25,
+                "peak": 29
+              },
+              {
+                "dy": 26,
+                "peak": 29
+              },
+              {
+                "dy": 27,
+                "peak": 29
+              },
+              {
+                "dy": 28,
+                "peak": 29
+              },
+              {
+                "dy": 29,
+                "peak": 22
+              },
+              {
+                "dy": 30,
+                "peak": 22
+              },
+              {
+                "dy": 31,
+                "peak": 22
+              },
+              {
+                "dy": 32,
+                "peak": 22
+              },
+              {
+                "dy": 33,
+                "peak": 22
               }
             ],
-            "residualPeak": 28,
+            "residualPeak": 29,
             "residualOverBudget": [],
-            "residualContrast": 1.06
+            "residualContrast": 1.07
           },
           "alignedLeaf": "一级标题 8",
           "pass": true
+        },
+        {
+          "name": "media-at-edge",
+          "screenshot": "shots/after/media-at-edge-1280.png",
+          "width": 1280,
+          "media": {
+            "imageHeight": 120,
+            "imageTop": 66,
+            "imageBottom": 186,
+            "viewportTop": 96,
+            "overflowY": "clip",
+            "aboveIsImage": false,
+            "aboveTag": "div"
+          },
+          "pass": true,
+          "band": {
+            "inkRows": 0,
+            "rows": [],
+            "peak": 0,
+            "residualRows": [],
+            "residualPeak": 0,
+            "residualOverBudget": [],
+            "residualContrast": 1
+          }
         }
       ]
     },
@@ -1690,6 +3498,94 @@
               },
               {
                 "dy": 11,
+                "peak": 22
+              },
+              {
+                "dy": 12,
+                "peak": 22
+              },
+              {
+                "dy": 13,
+                "peak": 22
+              },
+              {
+                "dy": 14,
+                "peak": 22
+              },
+              {
+                "dy": 15,
+                "peak": 22
+              },
+              {
+                "dy": 16,
+                "peak": 22
+              },
+              {
+                "dy": 17,
+                "peak": 22
+              },
+              {
+                "dy": 18,
+                "peak": 22
+              },
+              {
+                "dy": 19,
+                "peak": 22
+              },
+              {
+                "dy": 20,
+                "peak": 22
+              },
+              {
+                "dy": 21,
+                "peak": 22
+              },
+              {
+                "dy": 22,
+                "peak": 22
+              },
+              {
+                "dy": 23,
+                "peak": 22
+              },
+              {
+                "dy": 24,
+                "peak": 22
+              },
+              {
+                "dy": 25,
+                "peak": 22
+              },
+              {
+                "dy": 26,
+                "peak": 22
+              },
+              {
+                "dy": 27,
+                "peak": 22
+              },
+              {
+                "dy": 28,
+                "peak": 22
+              },
+              {
+                "dy": 29,
+                "peak": 22
+              },
+              {
+                "dy": 30,
+                "peak": 22
+              },
+              {
+                "dy": 31,
+                "peak": 22
+              },
+              {
+                "dy": 32,
+                "peak": 22
+              },
+              {
+                "dy": 33,
                 "peak": 22
               }
             ],
@@ -1768,6 +3664,94 @@
               {
                 "dy": 11,
                 "peak": 22
+              },
+              {
+                "dy": 12,
+                "peak": 22
+              },
+              {
+                "dy": 13,
+                "peak": 22
+              },
+              {
+                "dy": 14,
+                "peak": 22
+              },
+              {
+                "dy": 15,
+                "peak": 22
+              },
+              {
+                "dy": 16,
+                "peak": 22
+              },
+              {
+                "dy": 17,
+                "peak": 22
+              },
+              {
+                "dy": 18,
+                "peak": 22
+              },
+              {
+                "dy": 19,
+                "peak": 22
+              },
+              {
+                "dy": 20,
+                "peak": 22
+              },
+              {
+                "dy": 21,
+                "peak": 22
+              },
+              {
+                "dy": 22,
+                "peak": 22
+              },
+              {
+                "dy": 23,
+                "peak": 22
+              },
+              {
+                "dy": 24,
+                "peak": 22
+              },
+              {
+                "dy": 25,
+                "peak": 22
+              },
+              {
+                "dy": 26,
+                "peak": 22
+              },
+              {
+                "dy": 27,
+                "peak": 22
+              },
+              {
+                "dy": 28,
+                "peak": 22
+              },
+              {
+                "dy": 29,
+                "peak": 22
+              },
+              {
+                "dy": 30,
+                "peak": 22
+              },
+              {
+                "dy": 31,
+                "peak": 22
+              },
+              {
+                "dy": 32,
+                "peak": 22
+              },
+              {
+                "dy": 33,
+                "peak": 22
               }
             ],
             "residualPeak": 22,
@@ -1845,6 +3829,94 @@
               {
                 "dy": 11,
                 "peak": 27
+              },
+              {
+                "dy": 12,
+                "peak": 27
+              },
+              {
+                "dy": 13,
+                "peak": 25
+              },
+              {
+                "dy": 14,
+                "peak": 22
+              },
+              {
+                "dy": 15,
+                "peak": 22
+              },
+              {
+                "dy": 16,
+                "peak": 22
+              },
+              {
+                "dy": 17,
+                "peak": 22
+              },
+              {
+                "dy": 18,
+                "peak": 22
+              },
+              {
+                "dy": 19,
+                "peak": 22
+              },
+              {
+                "dy": 20,
+                "peak": 22
+              },
+              {
+                "dy": 21,
+                "peak": 22
+              },
+              {
+                "dy": 22,
+                "peak": 22
+              },
+              {
+                "dy": 23,
+                "peak": 22
+              },
+              {
+                "dy": 24,
+                "peak": 22
+              },
+              {
+                "dy": 25,
+                "peak": 22
+              },
+              {
+                "dy": 26,
+                "peak": 22
+              },
+              {
+                "dy": 27,
+                "peak": 22
+              },
+              {
+                "dy": 28,
+                "peak": 22
+              },
+              {
+                "dy": 29,
+                "peak": 22
+              },
+              {
+                "dy": 30,
+                "peak": 22
+              },
+              {
+                "dy": 31,
+                "peak": 22
+              },
+              {
+                "dy": 32,
+                "peak": 22
+              },
+              {
+                "dy": 33,
+                "peak": 22
               }
             ],
             "residualPeak": 27,
@@ -1881,8 +3953,8 @@
             "x1": 390
           },
           "scroll": {
-            "scrollTop": 1769,
-            "scrollHeight": 2903,
+            "scrollTop": 1690,
+            "scrollHeight": 3348,
             "clientHeight": 539
           },
           "veil": {
@@ -1892,7 +3964,7 @@
           "band": {
             "inkRows": 0,
             "rows": [],
-            "peak": 28,
+            "peak": 29,
             "residualRows": [
               {
                 "dy": 0,
@@ -1941,14 +4013,126 @@
               {
                 "dy": 11,
                 "peak": 28
+              },
+              {
+                "dy": 12,
+                "peak": 28
+              },
+              {
+                "dy": 13,
+                "peak": 28
+              },
+              {
+                "dy": 14,
+                "peak": 28
+              },
+              {
+                "dy": 15,
+                "peak": 28
+              },
+              {
+                "dy": 16,
+                "peak": 28
+              },
+              {
+                "dy": 17,
+                "peak": 28
+              },
+              {
+                "dy": 18,
+                "peak": 28
+              },
+              {
+                "dy": 19,
+                "peak": 28
+              },
+              {
+                "dy": 20,
+                "peak": 28
+              },
+              {
+                "dy": 21,
+                "peak": 28
+              },
+              {
+                "dy": 22,
+                "peak": 28
+              },
+              {
+                "dy": 23,
+                "peak": 28
+              },
+              {
+                "dy": 24,
+                "peak": 29
+              },
+              {
+                "dy": 25,
+                "peak": 29
+              },
+              {
+                "dy": 26,
+                "peak": 29
+              },
+              {
+                "dy": 27,
+                "peak": 29
+              },
+              {
+                "dy": 28,
+                "peak": 29
+              },
+              {
+                "dy": 29,
+                "peak": 22
+              },
+              {
+                "dy": 30,
+                "peak": 22
+              },
+              {
+                "dy": 31,
+                "peak": 22
+              },
+              {
+                "dy": 32,
+                "peak": 22
+              },
+              {
+                "dy": 33,
+                "peak": 22
               }
             ],
-            "residualPeak": 28,
+            "residualPeak": 29,
             "residualOverBudget": [],
-            "residualContrast": 1.06
+            "residualContrast": 1.07
           },
           "alignedLeaf": "一级标题 9",
           "pass": true
+        },
+        {
+          "name": "media-at-edge",
+          "screenshot": "shots/after/media-at-edge-390.png",
+          "width": 390,
+          "media": {
+            "imageHeight": 120,
+            "imageTop": 66,
+            "imageBottom": 186,
+            "viewportTop": 96,
+            "overflowY": "clip",
+            "aboveIsImage": false,
+            "aboveTag": "div"
+          },
+          "pass": true,
+          "band": {
+            "inkRows": 0,
+            "rows": [],
+            "peak": 0,
+            "residualRows": [],
+            "residualPeak": 0,
+            "residualOverBudget": [],
+            "residualContrast": 1
+          }
         }
       ]
     }

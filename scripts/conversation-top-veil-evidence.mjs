@@ -63,16 +63,25 @@ const CLIP_TOP = 96;
 // A glyph row counts as ink when its luma is this far above the background
 // (22). 96 is ~4x the background and well above the veil's 0.96 alpha result.
 const INK_LUMA = 96;
-const BAND_ROWS = 12;
+// The strong section is the veil's near-opaque part: TRANSCRIPT_MAX_LINE_BOX in
+// conversation.tsx (34px = 17 x 2px steps at alpha >= 0.958). The residual
+// budget MUST cover the whole strong section, not just its first 12 rows: a
+// fragment below row 12 but still inside the strong section is equally "cut".
+const STRONG_SECTION_ROWS = 34;
+const BAND_ROWS = STRONG_SECTION_ROWS;
 // The acceptance line for the remnant: a cut glyph must be visually
-// indistinguishable from the background, not merely below high contrast. The
-// first RESIDUAL_ROWS rows inside the clip must stay at background + 8 luma or
+// indistinguishable from the background, not merely below high contrast. Every
+// row of the strong section inside the clip must stay at background + 8 luma or
 // less (background 22 → ≤ 30); the veil's ≥ 0.958 strong section composites a
 // 212-luma glyph to at most 30. The evidence records the measured peak per row
 // and the WCAG contrast of the worst residual against the background.
 const BACKGROUND_LUMA = 22;
 const RESIDUAL_BUDGET = 8;
-const RESIDUAL_ROWS = 12;
+const RESIDUAL_ROWS = STRONG_SECTION_ROWS;
+// Focus ring baseline: the suspended veil paints the ring's top stroke at full
+// contrast. The measured value is 146 luma at both widths; a regression below
+// 120 means the suspension stopped working or the ring got dimmed again.
+const FOCUS_BASELINE_LUMA = 120;
 
 function decodePng(buffer) {
   if (buffer.readUInt32BE(0) !== 0x89504e47) throw new Error("not a PNG");
@@ -491,7 +500,8 @@ try {
         }
         // P2 from the vision report: the veil dims the ring's top stroke. The
         // fix suspends the veil while the transcript has focus, so the stroke
-        // returns to full contrast (>= 120 luma against a 22 background).
+        // returns to full contrast (>= FOCUS_BASELINE_LUMA against a 22
+        // background); the exit gate counts this state too.
         states.push({
           name: "focus-at-veil",
           screenshot: focusBand.path.slice(outDir.length + 1),
@@ -500,7 +510,7 @@ try {
           focus: focused,
           ringTopStroke: Math.round(stroke),
           aligned: Math.abs(focused.y - focused.clipTop) <= 2,
-          pass: Math.abs(focused.y - focused.clipTop) <= 2 && Math.round(stroke) >= 120,
+          pass: Math.abs(focused.y - focused.clipTop) <= 2 && Math.round(stroke) >= FOCUS_BASELINE_LUMA,
         });
       }
 
@@ -513,23 +523,34 @@ try {
 
       // 5. The largest supported line box: a Markdown h1 (TextView's 34px line
       //    box) aligned on the clip top. The `headings` fixture is evidence-only
-      //    (`?fixture=1&headings=1`) and exists only on the fixed build, so this
-      //    state runs for `after` alone; the older head has no veil bound to
-      //    compare against anyway.
+      // 5. The text bound (34px h1 line box) and the documented media
+      //    exemption: a tall block image may exceed the line box, but the
+      //    viewport clips it at the clip top — it is never painted into the
+      //    header, and the veil makes no glyph claim about it. Both run for
+      //    `after` alone: the old head has neither the fixture nor a veil bound.
       if (variant.tag === "after") {
         await page.goto(`http://127.0.0.1:${variant.port}/?fixture=1&headings=1`, {
           waitUntil: "domcontentloaded",
         });
-        // The `headings` fixture did not exist on the old head; when this build
-        // lacks it (a negative-control run against 7d1eeb13), skip the state —
-        // the clip states above already fail there, which is the gate's point.
+        // This state is MANDATORY on the fixed build: a missing fixture is a
+        // failure, not a silent skip (the `--after-only` gate must enforce the
+        // heading claim it reports).
         const hasHeadingSession = await page
           .waitForFunction(() => document.body.innerText.includes("标题行高度（压测）"), {
             timeout: 40_000,
           })
           .then(() => true)
           .catch(() => false);
-        if (hasHeadingSession) {
+        if (!hasHeadingSession) {
+          states.push({
+            name: "heading-at-edge",
+            width,
+            screenshot: "",
+            pass: false,
+            error: "heading fixture session missing",
+            band: { inkRows: 0, rows: [], peak: 0, residualRows: [], residualPeak: 0, residualOverBudget: [], residualContrast: 1 },
+          });
+        } else {
           await page.waitForTimeout(1200);
           await openSession(page, "标题行高度（压测）");
           await setScroll(page, "max");
@@ -550,10 +571,71 @@ try {
             band: headingBand,
             alignedLeaf: headingLeaf,
             pass:
+              headingLeaf !== null &&
               headingBand.inkRows === 0 &&
               headingBand.residualOverBudget.length === 0 &&
               headingVeil.veilHeight >= headingVeil.maxLineBox &&
               headingVeil.maxLineBox >= 33,
+          });
+
+          // 5b. The media exemption: a 120px inline image is pushed to straddle
+          //     the clip top. The spec narrows the glyph budget to text line
+          //     boxes (≤34px) and states that block media is clipped by the
+          //     viewport, never painted into the header. This state proves the
+          //     claim: the image is taller than the text bound, really straddles
+          //     the edge, the viewport is the clip box, and the point just above
+          //     the clip top belongs to the header, not the image.
+          const imgInfo = await page.evaluate(({ clipTop }) => {
+            const list = document.querySelector('[data-testid="conversation-list"]');
+            const viewport = document.querySelector('[data-testid="conversation-viewport"]');
+            if (!list || !viewport) return { error: "no list or viewport" };
+            const img = list.querySelector("img");
+            if (!img) return { error: "no image in transcript" };
+            list.scrollTop += img.getBoundingClientRect().top - (clipTop - 30);
+            return null;
+          }, { clipTop: CLIP_TOP });
+          await page.waitForTimeout(600);
+          const media = await page.evaluate(({ clipTop }) => {
+            const list = document.querySelector('[data-testid="conversation-list"]');
+            const viewport = document.querySelector('[data-testid="conversation-viewport"]');
+            const img = list ? list.querySelector("img") : null;
+            if (!list || !viewport || !img) return { error: "no image" };
+            const i = img.getBoundingClientRect();
+            const v = viewport.getBoundingClientRect();
+            const cx = Math.round(i.left + i.width / 2);
+            // The point 2px above the clip top, at the image's center x: it must
+            // not be the image (the viewport clips the image to its own box).
+            const above = document.elementFromPoint(cx, clipTop - 2);
+            const style = getComputedStyle(viewport);
+            return {
+              imageHeight: Math.round(i.height),
+              imageTop: Math.round(i.top),
+              imageBottom: Math.round(i.bottom),
+              viewportTop: Math.round(v.top),
+              overflowY: style.overflowY,
+              aboveIsImage: above === img || (!!above && img.contains(above)),
+              aboveTag: above ? above.tagName.toLowerCase() : null,
+            };
+          }, { clipTop: CLIP_TOP });
+          const mediaPath = await shot("media-at-edge");
+          const mediaPass =
+            !media.error &&
+            media.imageHeight > 34 &&
+            media.imageTop < CLIP_TOP &&
+            media.imageBottom > CLIP_TOP &&
+            media.viewportTop === CLIP_TOP &&
+            // `overflow: hidden` in source; the NSH web renderer projects the
+            // computed value as `clip`. Both clip painting at the box edge and
+            // create no scroll container, which is the claim being measured.
+            (media.overflowY === "hidden" || media.overflowY === "clip") &&
+            media.aboveIsImage === false;
+          states.push({
+            name: "media-at-edge",
+            screenshot: mediaPath.slice(outDir.length + 1),
+            width,
+            media,
+            pass: mediaPass,
+            band: { inkRows: 0, rows: [], peak: 0, residualRows: [], residualPeak: 0, residualOverBudget: [], residualContrast: 1 },
           });
         }
       }
@@ -569,11 +651,18 @@ try {
 
 const beforeStates = results.filter((r) => r.variant === "before").flatMap((r) => r.states);
 const afterStates = results.filter((r) => r.variant === "after").flatMap((r) => r.states);
-// The gate is the clip-ink assertion; the focus state is reported separately
-// because the old head has no suspension to compare against.
-const isClipState = (state) => state.name !== "focus-at-veil";
-const failedAfter = afterStates.filter((s) => isClipState(s) && !s.pass);
-const redBefore = beforeStates.filter((s) => isClipState(s) && !s.pass);
+// The exit-code gate covers EVERY after state, including the focus ring: a
+// regression in the ring stroke (the veil suspension) is a failure, not a
+// footnote. The old head has no suspension, so its focus state is red by
+// construction and only reported.
+const failedAfter = afterStates.filter((s) => !s.pass);
+const redBefore = beforeStates.filter((s) => s.name !== "focus-at-veil" && !s.pass);
+// Every claim the evidence makes must be measured: the two heading-session
+// states exist on the fixed build, and a missing one is a failure.
+const requiredAfterStates = ["heading-at-edge", "media-at-edge", "focus-at-veil"];
+const missingAfterStates = requiredAfterStates.filter(
+  (name) => !afterStates.some((s) => s.name === name),
+);
 
 const evidence = {
   change: "keel-conversation-top-veil",
@@ -583,18 +672,18 @@ const evidence = {
     ? "node scripts/conversation-top-veil-evidence.mjs --after-only --after web/dist/web/keel/Keel"
     : "node scripts/conversation-top-veil-evidence.mjs --before ../keel-7d1eeb13/web/dist/web/keel/Keel --after web/dist/web/keel/Keel",
   builds: afterOnly ? { after: afterRoot } : { before: beforeRoot, after: afterRoot },
-  assertion: `From the clip top (y=${CLIP_TOP}): (1) the first ${BAND_ROWS} rows hold no glyph ink — no pixel with luma >= ${INK_LUMA} (background is ${BACKGROUND_LUMA}); (2) the first ${RESIDUAL_ROWS} rows hold no visible remnant — every row's peak luma <= background + ${RESIDUAL_BUDGET} (= ${BACKGROUND_LUMA + RESIDUAL_BUDGET}), i.e. a cut glyph is indistinguishable from the background. Every leaf counts, including footer/sender/timestamp.`,
+  assertion: `From the clip top (y=${CLIP_TOP}): (1) the first ${BAND_ROWS} rows (the whole ${STRONG_SECTION_ROWS}px strong section) hold no glyph ink — no pixel with luma >= ${INK_LUMA} (background is ${BACKGROUND_LUMA}); (2) every row of the strong section holds no visible remnant — peak luma <= background + ${RESIDUAL_BUDGET} (= ${BACKGROUND_LUMA + RESIDUAL_BUDGET}), i.e. a cut glyph is indistinguishable from the background. Every text leaf counts, including footer/sender/timestamp. The heading state must exist (h1 = 34px line box); the media state must exist and prove a >34px inline image is clipped by the viewport (not painted into the header); the focus state must keep the ring stroke at >= ${FOCUS_BASELINE_LUMA} luma.`,
   summary: {
-    allAfterPass: failedAfter.length === 0,
+    allAfterPass: failedAfter.length === 0 && missingAfterStates.length === 0,
     failedAfter: failedAfter.map((s) => `${s.width} ${s.name}`),
+    missingAfterStates,
     redOnBefore: redBefore.map((s) => `${s.width} ${s.name}`),
-    residualBudget: `<= ${BACKGROUND_LUMA + RESIDUAL_BUDGET} luma in the first ${RESIDUAL_ROWS} rows`,
+    residualBudget: `<= ${BACKGROUND_LUMA + RESIDUAL_BUDGET} luma in the whole ${RESIDUAL_ROWS}px strong section`,
     worstAfterResidual: afterStates
-      .filter(isClipState)
-      .map((s) => ({ width: s.width, name: s.name, residualPeak: s.band.residualPeak, contrast: s.band.residualContrast }))
+      .map((s) => ({ width: s.width, name: s.name, residualPeak: s.band?.residualPeak ?? 0, contrast: s.band?.residualContrast ?? 1 }))
       .reduce((worst, s) => (s.residualPeak > worst.residualPeak ? s : worst), { width: 0, name: "none", residualPeak: 0, contrast: 1 }),
     perRowResiduals: Object.fromEntries(
-      afterStates.filter(isClipState).map((s) => [`${s.width} ${s.name}`, s.band.residualRows]),
+      afterStates.filter((s) => s.band).map((s) => [`${s.width} ${s.name}`, s.band.residualRows]),
     ),
     focusOnAfter: afterStates
       .filter((s) => s.name === "focus-at-veil")
@@ -620,6 +709,13 @@ ${result.states
       return `<figure><img src="${state.crop ?? state.screenshot}" alt="${state.name}" />
 <figcaption>${result.variant} ${result.width} · focus at veil · ring top stroke ${state.ringTopStroke} · veil ${state.focus?.veilPresent ? "present" : "suspended"}</figcaption></figure>`;
     }
+    if (state.name === "media-at-edge") {
+      return `<figure>${state.screenshot ? `<img src="${state.screenshot}" alt="${state.name}" />` : ""}
+<figcaption>${result.variant} ${result.width} · ${state.name} · ${state.pass ? "PASS" : "FAIL"} · image height ${state.media?.imageHeight ?? "-"} · straddles ${state.media?.imageTop ?? "-"} < ${CLIP_TOP} < ${state.media?.imageBottom ?? "-"} · viewport overflow ${state.media?.overflowY ?? "-"} · element above clip is image: ${state.media?.aboveIsImage ?? "-"}</figcaption></figure>`;
+    }
+    if (state.error) {
+      return `<figure><figcaption>${result.variant} ${result.width} · ${state.name} · FAIL · ${state.error}</figcaption></figure>`;
+    }
     return `<figure><img src="${state.screenshot}" alt="${state.name}" />
 <figcaption>${result.variant} ${result.width} · ${state.name} · ${state.pass ? "PASS" : "FAIL"} · ink rows ${state.band.inkRows} · peak ${state.band.peak} · residual peak ${state.band.residualPeak} (contrast ${state.band.residualContrast}:1 vs background)</figcaption></figure>`;
   })
@@ -644,5 +740,5 @@ ${rows}
 
 console.log(`geometry: ${join(outDir, "geometry.json")}`);
 console.log(`report:   ${join(outDir, "index.html")}`);
-console.log(`afterFailures=${failedAfter.length} beforeReds=${redBefore.length}`);
-process.exit(failedAfter.length === 0 ? 0 : 1);
+console.log(`afterFailures=${failedAfter.length} missingAfterStates=${missingAfterStates.length} beforeReds=${redBefore.length}`);
+process.exit(failedAfter.length === 0 && missingAfterStates.length === 0 ? 0 : 1);
