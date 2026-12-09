@@ -25,7 +25,11 @@ type partialSource struct {
 }
 
 func (p *partialSource) SubscribePartials(tenantID, sessionID uuid.UUID) (<-chan httpapi.PartialFrame, func()) {
-	in, cancelHub := p.hub.Subscribe(tenantID, sessionID)
+	// SubscribeResume rather than Subscribe: this adapter serves the SSE
+	// stream, and its first frame carries the session's current assistant text
+	// (Replace set) so a reconnect mid-run resumes the in-flight preview
+	// instead of silently appending to a stale one (issue #117 review P2.1).
+	in, cancelHub := p.hub.SubscribeResume(tenantID, sessionID)
 	out := make(chan httpapi.PartialFrame, partialBufferFrames)
 	var once sync.Once
 	stop := make(chan struct{})

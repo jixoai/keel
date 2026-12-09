@@ -128,15 +128,23 @@ func TestPartialsSSEBypass(t *testing.T) {
 	}
 	cancelStream()
 
-	// Partials published while disconnected are gone for good: they are not
-	// stored anywhere the reconnect could read.
+	// Partials published while disconnected are not replayed frame by frame
+	// (they have no id and no storage), but the session's snapshot folds them
+	// into the current assistant text: a reconnect resumes the preview from the
+	// whole text so far instead of appending to a stale one (issue #117 review
+	// P2.1). These frames therefore appear once, in the snapshot, not as a
+	// replay.
 	for i := 0; i < 10; i++ {
-		partials.Publish(tenantID, sessionID, harnessext.Partial{Type: "assistant.delta", Delta: "missed"})
+		partials.Publish(tenantID, sessionID, harnessext.Partial{Type: harnessext.PartialAssistantDelta, Delta: "missed"})
 	}
 	time.Sleep(20 * time.Millisecond)
+	if got := partials.Snapshot(tenantID, sessionID); got != "hellomissedmissedmissedmissedmissedmissedmissedmissedmissedmissed" {
+		t.Fatalf("snapshot = %q", got)
+	}
 
-	// Reconnect with Last-Event-ID: the first frame must be the next committed
-	// event, never a replayed partial.
+	// Reconnect with Last-Event-ID. The first frame is the resume snapshot: a
+	// partial-shaped frame with no id (it cannot move the cursor) that carries
+	// the whole current text and is marked Replace.
 	reconnectCtx, cancelReconnect := context.WithCancel(ctx)
 	defer cancelReconnect()
 	reconnect, err := http.NewRequestWithContext(reconnectCtx, http.MethodGet,
@@ -153,20 +161,44 @@ func TestPartialsSSEBypass(t *testing.T) {
 	defer again.Body.Close()
 	againFrames := frameChannel(bufio.NewReader(again.Body))
 
+	first := readFrame(t, againFrames)
+	if first.event != "partial" || first.id != "" {
+		t.Fatalf("the reconnect's first frame must be the id-less resume snapshot: %+v", first)
+	}
+	var resume harnessext.Partial
+	if err := json.Unmarshal([]byte(first.data), &resume); err != nil {
+		t.Fatalf("resume body: %v (%s)", err, first.data)
+	}
+	if !resume.Replace || resume.Type != harnessext.PartialAssistantDelta || resume.Delta == "" {
+		t.Fatalf("resume frame = %+v, want the whole text with Replace", resume)
+	}
+	if resume.Delta != partials.Snapshot(tenantID, sessionID) {
+		t.Fatalf("resume text = %q, snapshot = %q", resume.Delta, partials.Snapshot(tenantID, sessionID))
+	}
+
+	// The committed event still arrives after it, with its id: the snapshot
+	// never moves the resume cursor.
 	thirdSeq := commitUser("third")
 	resumed, ok := nextFrame(t, againFrames, 10*time.Second)
 	if !ok {
-		t.Fatal("reconnect produced no frame")
+		t.Fatal("reconnect produced no committed frame")
 	}
 	if resumed.event != string(kernel.KindUserMessage) || resumed.id != fmt.Sprintf("%d", thirdSeq) {
-		t.Fatalf("the first frame after reconnect must be the committed event (a partial was replayed?): %+v", resumed)
+		t.Fatalf("committed frame after the snapshot = %+v (want id %d)", resumed, thirdSeq)
 	}
-	// A live partial is still delivered to the reconnected stream: the bypass is
-	// live, it just has no replay.
-	publishUntil(t, partials, tenantID, sessionID)
+	// A live partial after the snapshot is a plain suffix (no Replace), so the
+	// consumer appends it to the resumed text.
+	partials.Publish(tenantID, sessionID, harnessext.Partial{Type: harnessext.PartialAssistantDelta, Delta: "next"})
 	live := readUntilEvent(t, againFrames, "partial", 5*time.Second)
 	if live.id != "" {
 		t.Fatalf("live partial carries an id: %+v", live)
+	}
+	var liveBody harnessext.Partial
+	if err := json.Unmarshal([]byte(live.data), &liveBody); err != nil {
+		t.Fatalf("live body: %v (%s)", err, live.data)
+	}
+	if liveBody.Replace {
+		t.Fatalf("a live suffix frame is marked Replace: %+v", liveBody)
 	}
 
 	// The event table holds exactly the committed messages: partials are not

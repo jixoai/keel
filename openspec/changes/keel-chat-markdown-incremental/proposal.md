@@ -1,0 +1,105 @@
+# Proposal: keel-chat-markdown-incremental
+
+## Why
+
+Issue #117 (P1, Owner report on v0.12.0): while the model streams Markdown,
+the chat shows **only the newest fragment**, and the whole document appears
+only when the turn completes.
+
+The Markdown renderer from `keel-chat-markdown-streaming` /
+`keel-chat-markdown-hardening` is not at fault. The frames it receives are:
+
+- `keel serve` publishes token frames as
+  `event: partial` / `data: {"type":"assistant.delta","delta":"<suffix>","at":…}`
+  (`internal/harnessext/streamtee.go` `publishDelta`, forwarded by
+  `internal/harnessapi/partials.go`). `thinking.delta` and `mcp.progress`
+  share the channel; partial frames carry no SSE `id` and never move a
+  cursor.
+- The renderer's contract is the opposite:
+  `EventSource.stream({onPartial})` hands the engine a
+  `{text}` = **the whole text so far**
+  (`packages/chat-surface/src/types.ts`), and `MessageResponse` renders that
+  text as the document.
+
+The v0.12.0 transport (`web/src/data/http.ts` `frame()`) copied `delta` into
+`text` verbatim. So every partial frame *was* a one-fragment document: the
+previous paragraph, list and code block disappeared on the next token, and
+the committed `assistant.message` (which carries the full text) was the first
+frame that showed the whole answer. The same mapping also let a
+`thinking.delta` frame replace the answer text and an `mcp.progress` frame
+(no `delta`) blank it.
+
+The fixture never caught this because `web/src/data/fixture.ts` emits
+**cumulative** text (`chunks.slice(0, index + 1).join("")`); only the real
+HTTP/SSE source speaks deltas.
+
+Captured from the running server (`evidence/delta-sequence.json` for the
+scripted fixture, `evidence/real-magpie-sequence.json` for a redacted real
+capture): the real Magpie `group/free` upstream produced 22 `thinking.delta`
++ 96 `assistant.delta` frames for one answer, deltas 1–195 characters, no
+empty deltas, no SSE ids; the committed message carries the full text.
+
+## What Changes
+
+- **The transport owns the delta → whole-text reduction.** A new pure module
+  `web/src/data/partial-stream.ts` (`PartialAccumulator`) appends
+  `assistant.delta` suffixes, lets a frame that already carries `text` or is
+  marked `replace: true` replace the accumulation (a BFF, a fixture or a
+  provider rewrite stays valid), and drops frames that are not assistant text
+  (`thinking.delta` has its own committed segment; `mcp.progress` carries no
+  text and would blank the preview).
+- `HttpEventSource.stream()` keeps one accumulator **per subscription** and
+  resets it at every committed boundary — `assistant.message`, `run.finished`
+  and `run.failed` — so a multi-step tool turn starts its next text from empty.
+- **Provider rewrites are marked, not appended.** `publishDelta` sets
+  `replace: true` when a provider's partial is not an extension of the
+  previous one (`internal/harnessext/turns.go` `Partial`, forwarded by
+  `internal/harnessapi/partials.go`). Without the flag the client would render
+  `draftcorrected full`.
+- **Reconnect resumes from a snapshot.** The partial hub keeps the session's
+  current assistant text under the same lock as its subscribers; a reconnect
+  receives it as the new stream's first frame with `replace: true`, so a delta
+  published while the client was disconnected is not lost. The SSE handler
+  subscribes only after the first backlog page is written, so the snapshot can
+  never predate a boundary the backlog is about to deliver. The snapshot has
+  no SSE id, never moves the cursor, and is cleared when the model stream ends
+  so a settled turn never reappears as a live preview.
+  **Known limitation:** the snapshot is process memory only. A reconnect that
+  lands on another replica, or after a process restart, gets no resume frame:
+  the preview then starts from the next live delta (or stays empty) until the
+  committed message arrives. This is a preview-only gap; the committed stream
+  is unaffected.
+- **A run ending without a message clears the displayed partial.** The engine
+  clears `latestPartial` on every applied boundary — `assistant.message`,
+  `run.finished`, `run.failed` — including ones applied by a resync page or
+  flushed from the gap buffer (the projection reports every applied event)
+  (`packages/chat-surface/src/engine.ts`).
+- `frame()` now parses and forwards the server's frame as-is; it no longer
+  renames `delta` to `text`.
+- Regression tests: `web/src/data/partial-stream.test.ts` drives the real SSE
+  parser with real frame bytes — monotonic accumulation, rewrite, resume,
+  committed boundary, cross-read framing, every subscription cancelled;
+  `packages/chat-surface/test/resume.test.ts` covers a finish without a
+  message; Go tests cover the server wire and SSE resume. The first client
+  assertion fails on the v0.12.0 mapping (it sees only
+  `第一行说明。\nsecond line\n\n`).
+- Evidence: mid-stream and completed frames at 390/1280, a before/after pair
+  from the real v0.12.0 bundle, raw frame traces and a reproducible mock
+  upstream at `evidence/tools/mock-upstream.cjs`.
+
+## Impact
+
+- **Web transport, partial wire shape, SSE order and engine lifecycle.** SSE
+  event names and cursor semantics are unchanged: the snapshot is an id-less
+  partial frame and committed events still drive `Last-Event-ID`. A reconnect
+  may now open with that partial-shaped frame (after its first backlog page)
+  rather than with a committed event, which is the resume itself. The new
+  `replace` field is additive (alpha zero-compat). The spec
+  (`specs/chat-markdown/spec.md`) gains the partial-frame requirements.
+- The renderer keeps its one-component path: the same `MessageResponse`
+  renders the accumulated text while streaming and the committed text after,
+  so nothing re-wraps at commit.
+- Not in this change: the per-frame full-document re-parse cost. nsh 0.9's
+  `MarkdownStream` (parallel `task/nsh-0.9`) is the intended incremental
+  parser; it consumes exactly the cumulative text this change produces. The
+  nsh pin/lock is untouched here.

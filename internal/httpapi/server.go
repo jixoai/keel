@@ -1131,10 +1131,30 @@ func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) {
 	// Token-level partials are an opt-in bypass: no id line, no persistence, no
 	// effect on Last-Event-ID. A nil source (or no ?partials=1) keeps the
 	// historical behavior byte for byte.
+	//
+	// The subscription is deferred until the first backlog page is written:
+	// the resume snapshot is captured when the source is subscribed, and
+	// capturing it before the backlog could hand the client a pre-boundary
+	// draft that the backlog itself is about to reset, so later deltas would
+	// append to the previous step (issue #117 review P2.1). The wake
+	// subscription above still precedes the load, so an event committed
+	// between them is re-read by the first LoadEvents below.
+	wantPartials := r.URL.Query().Get("partials") == "1" && s.cfg.Partials != nil
 	var partialCh <-chan PartialFrame
-	if r.URL.Query().Get("partials") == "1" && s.cfg.Partials != nil {
-		ch, cancelPartials := s.cfg.Partials.SubscribePartials(tenantID, sessionID)
-		defer cancelPartials()
+	partialsSubscribed := false
+	var cancelPartials func()
+	defer func() {
+		if cancelPartials != nil {
+			cancelPartials()
+		}
+	}()
+	subscribePartials := func() {
+		if !wantPartials || partialsSubscribed {
+			return
+		}
+		partialsSubscribed = true
+		ch, cancel := s.cfg.Partials.SubscribePartials(tenantID, sessionID)
+		cancelPartials = cancel
 		partialCh = ch
 	}
 	var drainDone <-chan struct{}
@@ -1206,6 +1226,9 @@ func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) {
 			}
 			fallback.Reset(fallbackInterval)
 		}
+		// The first backlog page (written above, or empty) is on the wire:
+		// subscribe now, so the resume snapshot cannot predate it.
+		subscribePartials()
 		select {
 		case <-r.Context().Done():
 			exit("done", r.Context().Err())
@@ -1228,7 +1251,9 @@ func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			// No `id:` line: a partial must never move the client's resume
-			// cursor. A reconnect replays only committed events.
+			// cursor. A reconnect replays committed events from the cursor; a
+			// resume snapshot (also id-less) may precede them only when there
+			// is no backlog to write first.
 			frame := "event: " + partial.Event + "\ndata: " + string(partial.Data) + "\n\n"
 			if _, err := w.Write([]byte(frame)); err != nil {
 				exit("partial-write", err)

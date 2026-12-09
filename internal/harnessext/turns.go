@@ -430,8 +430,10 @@ func (c *RunControl) setOverlayLocked(scope kernel.Scope, status string) {
 // --- partials ------------------------------------------------------------
 
 // Partial is one token-level frame. It is a transport fact only: it is never
-// stored, never replayed and never carries an SSE id, so it cannot move a
-// client's Last-Event-ID cursor.
+// stored in the event log, never replayed from it and never carries an SSE id,
+// so it cannot move a client's Last-Event-ID cursor. (The hub may re-send its
+// current text as an id-less replacement frame to a new subscriber, which is a
+// preview snapshot, not an event replay.)
 //
 // MCP progress frames reuse the same channel (type "mcp.progress"): the
 // advisory fields below are only set for those frames, MessageID is the
@@ -442,6 +444,12 @@ type Partial struct {
 	Delta     string    `json:"delta,omitempty"`
 	Seq       int64     `json:"seq,omitempty"`
 	At        time.Time `json:"at"`
+	// Replace marks a Delta that is the whole current text rather than a
+	// suffix: a provider may rewrite a partial instead of extending it
+	// (publishDelta's non-prefix branch), and a resume snapshot carries the
+	// whole text too. A consumer appends every other Delta and replaces its
+	// accumulation when this flag is set.
+	Replace bool `json:"replace,omitempty"`
 	// Progress and Total are the MCP notifications/progress counters (P4.5).
 	Progress *float64 `json:"progress,omitempty"`
 	Total    *float64 `json:"total,omitempty"`
@@ -451,9 +459,21 @@ type Partial struct {
 // PartialHub is the in-process broadcast bus of partial frames. Subscribers get
 // a bounded channel; a slow subscriber drops frames instead of blocking the
 // producer (partials are advisory by contract).
+//
+// The hub also keeps the session's latest assistant text. A subscriber that
+// joins mid-run (a reconnect) receives that text as its first frame with
+// Replace set, so an in-flight preview resumes instead of silently gluing the
+// next suffix onto a stale prefix. The cache is cleared when the run's model
+// stream ends, so a later subscription never sees a finished turn as a
+// preview.
 type PartialHub struct {
 	mu   sync.Mutex
 	subs map[string]map[*partialSub]struct{}
+	// latest is the session's current assistant text, updated under the same
+	// lock a Publish delivers under: the snapshot and the channel therefore
+	// partition the stream exactly (a frame is in one or the other, never both
+	// and never neither).
+	latest map[string]string
 
 	published atomic.Int64
 	dropped   atomic.Int64
@@ -469,14 +489,17 @@ const partialBuffer = 16
 // NewPartialHub builds an empty hub.
 func NewPartialHub() *PartialHub {
 	return &PartialHub{subs: make(map[string]map[*partialSub]struct{}),
-		now: func() time.Time { return time.Now().UTC() }}
+		latest: make(map[string]string),
+		now:    func() time.Time { return time.Now().UTC() }}
 }
 
 func partialKey(tenantID, sessionID uuid.UUID) string {
 	return tenantID.String() + ":" + sessionID.String()
 }
 
-// Publish broadcasts one partial to the session's subscribers.
+// Publish broadcasts one partial to the session's subscribers and updates the
+// resume snapshot. The snapshot only follows assistant text: thinking and MCP
+// progress frames must not become a reconnecting client's preview.
 func (h *PartialHub) Publish(tenantID, sessionID uuid.UUID, partial Partial) bool {
 	if partial.At.IsZero() {
 		partial.At = h.now()
@@ -484,6 +507,9 @@ func (h *PartialHub) Publish(tenantID, sessionID uuid.UUID, partial Partial) boo
 	h.published.Add(1)
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if partial.Type == PartialAssistantDelta {
+		h.trackLocked(partialKey(tenantID, sessionID), partial)
+	}
 	subs := h.subs[partialKey(tenantID, sessionID)]
 	delivered := false
 	for sub := range subs {
@@ -497,8 +523,69 @@ func (h *PartialHub) Publish(tenantID, sessionID uuid.UUID, partial Partial) boo
 	return delivered
 }
 
+// PartialAssistantDelta is the Partial.Type of the answer-text channel. It is
+// the only kind the resume snapshot follows.
+const PartialAssistantDelta = "assistant.delta"
+
+// trackLocked applies one assistant frame to the session's snapshot.
+func (h *PartialHub) trackLocked(key string, partial Partial) {
+	switch {
+	case partial.Replace:
+		h.latest[key] = partial.Delta
+	case h.latest[key] != "":
+		h.latest[key] += partial.Delta
+	default:
+		h.latest[key] = partial.Delta
+	}
+}
+
+// Snapshot returns the session's current assistant text ("" when none) and
+// whether a run is streaming into it.
+func (h *PartialHub) Snapshot(tenantID, sessionID uuid.UUID) string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.latest[partialKey(tenantID, sessionID)]
+}
+
+// ClearSnapshot drops the session's resume snapshot. The model stream's end
+// calls it: a finished turn is not a live preview, and a reconnect after it
+// must not paint the old text as one.
+func (h *PartialHub) ClearSnapshot(tenantID, sessionID uuid.UUID) {
+	h.mu.Lock()
+	delete(h.latest, partialKey(tenantID, sessionID))
+	h.mu.Unlock()
+}
+
+// SubscribeResume is Subscribe plus the session's snapshot as the channel's
+// first frame (Replace set). Registration and snapshot happen under one lock:
+// a frame published before the subscription is in the snapshot, one published
+// after is on the channel, so a reconnecting consumer loses nothing and
+// duplicates nothing.
+//
+// A session with no assistant text yet gets only the channel.
+func (h *PartialHub) SubscribeResume(tenantID, sessionID uuid.UUID) (<-chan Partial, func()) {
+	return h.subscribe(tenantID, sessionID, true)
+}
+
 // Subscribe returns the session's partial channel and a cancel function.
 func (h *PartialHub) Subscribe(tenantID, sessionID uuid.UUID) (<-chan Partial, func()) {
+	return h.subscribe(tenantID, sessionID, false)
+}
+
+// removeSubscriber unregisters one subscriber and drops the session's map when
+// it empties.
+func (h *PartialHub) removeSubscriber(key string, sub *partialSub) {
+	h.mu.Lock()
+	if set := h.subs[key]; set != nil {
+		delete(set, sub)
+		if len(set) == 0 {
+			delete(h.subs, key)
+		}
+	}
+	h.mu.Unlock()
+}
+
+func (h *PartialHub) subscribe(tenantID, sessionID uuid.UUID, resume bool) (<-chan Partial, func()) {
 	sub := &partialSub{ch: make(chan Partial, partialBuffer)}
 	key := partialKey(tenantID, sessionID)
 	h.mu.Lock()
@@ -506,18 +593,17 @@ func (h *PartialHub) Subscribe(tenantID, sessionID uuid.UUID) (<-chan Partial, f
 		h.subs[key] = make(map[*partialSub]struct{})
 	}
 	h.subs[key][sub] = struct{}{}
-	h.mu.Unlock()
-	cancel := func() {
-		h.mu.Lock()
-		if set := h.subs[key]; set != nil {
-			delete(set, sub)
-			if len(set) == 0 {
-				delete(h.subs, key)
-			}
+	if resume {
+		if snapshot := h.latest[key]; snapshot != "" {
+			// Delivered into the subscriber's bounded channel while still
+			// holding the lock: no Publish can interleave between the
+			// registration and this frame, so the snapshot is always the
+			// channel's first entry.
+			sub.ch <- Partial{Type: PartialAssistantDelta, Delta: snapshot, Replace: true, At: h.now()}
 		}
-		h.mu.Unlock()
 	}
-	return sub.ch, cancel
+	h.mu.Unlock()
+	return sub.ch, func() { h.removeSubscriber(key, sub) }
 }
 
 // Stats reports published/dropped frame counters and the subscriber count.

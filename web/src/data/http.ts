@@ -73,6 +73,7 @@ import type {
   UiCommands,
   WireEvent,
 } from "./contract";
+import { PartialAccumulator, type PartialFramePayload } from "./partial-stream";
 import { parseQueueFacts } from "./queue";
 import { parseUpdateStatus, type UpdateStatus } from "./update";
 import { parseCommandCatalog } from "./commands";
@@ -3669,6 +3670,14 @@ export class HttpEventSource implements EventSource {
     const maxNotFoundRetries = 3;
     let controller: AbortController | null = null;
     let retryTimer: number | undefined;
+    // One accumulation per subscription, not per connection: a reconnect in
+    // the middle of a turn resumes the same text, and only a committed
+    // boundary starts a new one (see `partial-stream.ts`).
+    const partials = new PartialAccumulator();
+    const emitPartial = (frame: PartialFramePayload) => {
+      const next = partials.apply(frame);
+      if (next) opts.onPartial?.(next);
+    };
 
     const schedule = () => {
       if (stopped) return;
@@ -3719,9 +3728,19 @@ export class HttpEventSource implements EventSource {
         await this.pump(response.body, {
           onEvent: (event) => {
             if (event.seq > cursor) cursor = event.seq;
+            // A committed answer, or the run's end (finished or failed),
+            // closes the text the partials were building: the next delta
+            // starts a new message.
+            if (
+              event.kind === "assistant.message" ||
+              event.kind === "run.finished" ||
+              event.kind === "run.failed"
+            ) {
+              partials.reset();
+            }
             opts.onEvent(event);
           },
-          onPartial: opts.onPartial,
+          onPartial: emitPartial,
           onState: opts.onState,
         });
         if (stopped) return;
@@ -3753,7 +3772,7 @@ export class HttpEventSource implements EventSource {
     body: ReadableStream<Uint8Array>,
     handlers: {
       onEvent: (event: WireEvent) => void;
-      onPartial?: (p: { text: string; turnId?: string }) => void;
+      onPartial?: (p: PartialFramePayload) => void;
       onState: (s: ConnectionState["status"]) => void;
     },
   ): Promise<void> {
@@ -3789,7 +3808,7 @@ export class HttpEventSource implements EventSource {
     text: string,
     handlers: {
       onEvent: (event: WireEvent) => void;
-      onPartial?: (p: { text: string; turnId?: string }) => void;
+      onPartial?: (p: PartialFramePayload) => void;
     },
   ) {
     let id = "";
@@ -3813,14 +3832,13 @@ export class HttpEventSource implements EventSource {
       } catch {
         /* plain text */
       }
+      // The server's frames carry a token suffix (`{type, delta}`); the
+      // accumulator is what turns them into the engine's whole-text contract.
+      // `frame` only parses; `stream` owns the per-subscription accumulation.
       if (typeof parsed === "string") {
         handlers.onPartial?.({ text: parsed });
       } else if (parsed && typeof parsed === "object") {
-        const payload = parsed as { text?: string; delta?: string; turnId?: string; turn_id?: string };
-        handlers.onPartial?.({
-          text: payload.text ?? payload.delta ?? "",
-          turnId: payload.turnId ?? payload.turn_id,
-        });
+        handlers.onPartial?.(parsed as PartialFramePayload);
       }
       return;
     }

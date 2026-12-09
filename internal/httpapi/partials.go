@@ -2,12 +2,14 @@ package httpapi
 
 // Token-level partial bypass (keel-agent A5).
 //
-// A partial frame is NOT an event: it is never stored, never replayed and never
-// carries an SSE id, so it cannot move a client's Last-Event-ID cursor. The
-// runtime's SSE handler subscribes only when the client asks for
-// `?partials=1`; the producer is an in-process hub (internal/harnessext) and the
-// committed event stream stays authoritative for everything a client resumes
-// from.
+// A partial frame is NOT an event: it is never stored, never replayed from the
+// event log and never carries an SSE id, so it cannot move a client's
+// Last-Event-ID cursor. The runtime's SSE handler subscribes only when the
+// client asks for `?partials=1`; the producer is an in-process hub
+// (internal/harnessext). The first frame a reconnect receives may be the hub's
+// current-text snapshot (a partial-shaped, id-less replacement frame) so the
+// in-flight preview resumes; the committed event stream remains authoritative
+// for everything a client resumes its cursor from.
 
 import "github.com/google/uuid"
 
