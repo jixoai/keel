@@ -1241,6 +1241,11 @@ class KeelStore {
     this.sessionsToken += 1;
     this.identityReadToken += 1;
     this.pluginsToken += 1;
+    // The in-flight plugin read belongs to the ended session: its stale answer
+    // will not clear the loading face (its finally is token-guarded), so the
+    // teardown must. Otherwise the next account's loadPlugins early-returns on
+    // pluginsLoading and the plugin page stays loading forever.
+    this.pluginsLoading.set(false);
     this.resetSettingsState();
     this.http?.clearAuth();
   }
@@ -1249,8 +1254,13 @@ class KeelStore {
    * disabled). The app returns to the login gate with a reason instead of
    * leaving a blank list behind. */
   private installUnauthorized(http: KeelHttp) {
-    http.onUnauthorized((error) => {
+    http.onUnauthorized((error, _path, generation) => {
       if (error.status !== 401) return;
+      // A 401 belongs to the session the rejected request was sent under. The
+      // transport already drops one whose generation moved on (a late answer for
+      // the previous account); re-checking here keeps a handler wired before a
+      // later login from clearing the session that login just opened.
+      if (generation !== http.generation()) return;
       if (this.auth() === "unknown") return; // the boot probe owns that answer
       this.clearSessionState();
       this.auth.set("required");

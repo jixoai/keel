@@ -993,10 +993,18 @@ export class KeelHttp implements SettingsApi, BoardApi {
   /** The human session bearer returned by login. Every `/v1` request attaches
    * it; there is no cookie and no CSRF token. */
   private sessionToken: string | null = null;
+  /** Bumped whenever a new bearer is captured (login/change-password) and on
+   * clearAuth. A request remembers the generation it was sent under, and a 401
+   * only reaches the handler when it still matches: an old request for the
+   * previous account must not clear the session the next account just opened. */
+  private sessionGeneration = 0;
   /** Called on a 401 that means "the session is no longer valid" (an expired,
    * revoked or disabled session). The store turns that into the login gate; a
-   * failed login attempt is not routed here. */
-  private unauthorizedHandler: ((error: KeelApiError, path: string) => void) | null = null;
+   * failed login attempt is not routed here. `generation` is the session the
+   * rejected request was sent under. */
+  private unauthorizedHandler:
+    | ((error: KeelApiError, path: string, generation: number) => void)
+    | null = null;
 
   constructor(base = "", fetchImpl?: FetchLike) {
     this.base = base.replace(/\/$/, "");
@@ -1016,8 +1024,11 @@ export class KeelHttp implements SettingsApi, BoardApi {
       this.fetchImpl(input, { ...init, headers: this.headersFor(init) });
   }
 
-  /** Install the session-expiry callback (the store's login gate). */
-  onUnauthorized(handler: ((error: KeelApiError, path: string) => void) | null): void {
+  /** Install the session-expiry callback (the store's login gate). It receives
+   * the generation the rejected request was sent under. */
+  onUnauthorized(
+    handler: ((error: KeelApiError, path: string, generation: number) => void) | null,
+  ): void {
     this.unauthorizedHandler = handler;
   }
 
@@ -1026,9 +1037,17 @@ export class KeelHttp implements SettingsApi, BoardApi {
     return this.sessionToken;
   }
 
+  /** The session generation: bumped when a bearer is captured and on
+   * clearAuth, so a caller can tell whether a request belongs to the current
+   * session. */
+  generation(): number {
+    return this.sessionGeneration;
+  }
+
   /** Forget the session bearer (logout, or a rejected session). */
   clearAuth(): void {
     this.sessionToken = null;
+    this.sessionGeneration += 1;
     forgetSessionToken();
   }
 
@@ -1037,6 +1056,7 @@ export class KeelHttp implements SettingsApi, BoardApi {
     const session = parseAuthSession(value);
     if (session.token) {
       this.sessionToken = session.token;
+      this.sessionGeneration += 1;
       rememberSessionToken(session.token);
     }
     return session;
@@ -1064,6 +1084,10 @@ export class KeelHttp implements SettingsApi, BoardApi {
   }
 
   async request(path: string, init?: RequestInit): Promise<Response> {
+    // The session this request is sent under. A 401 that arrives after another
+    // account logged in belongs to the previous session: the handler compares
+    // this generation and leaves the new session alone.
+    const generation = this.sessionGeneration;
     const response = await this.fetchImpl(this.url(path), {
       ...init,
       headers: this.headersFor(init),
@@ -1080,12 +1104,13 @@ export class KeelHttp implements SettingsApi, BoardApi {
       if (
         response.status === 401 &&
         this.unauthorizedHandler &&
+        generation === this.sessionGeneration &&
         path !== "/v1/auth/login" &&
         path !== "/v1/auth/bootstrap" &&
         path !== "/v1/auth/webticket" &&
         !(path === "/v1/auth/password" && code === "invalid_credentials")
       ) {
-        this.unauthorizedHandler(error, path);
+        this.unauthorizedHandler(error, path, generation);
       }
       throw error;
     }

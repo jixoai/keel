@@ -319,6 +319,68 @@ test("identity stream: a 401 closes it, never reconnects, and returns to the log
   expect(identityStream.state()).toBe("closed");
 });
 
+test("identity stream: a late 401 from the previous account does not log out the new one", async () => {
+  const held = deferred();
+  let whoamiCalls = 0;
+  const fetchImpl = (async (input: unknown, init?: { method?: string }) => {
+    const path = String(input).split("?")[0];
+    if (path === "/v1/identity/events") {
+      return { ok: true, status: 200, headers: { get: () => null }, body: null };
+    }
+    if (path === "/v1/auth/login") {
+      return json(200, {
+        authenticated: true,
+        mode: "required",
+        token: "keel_sess_b",
+        tenantId: "t-1",
+        account: { id: "acc-b", username: "admin", displayName: "管理员", isSuperAdmin: false },
+      });
+    }
+    if (path === "/v1/auth/whoami") {
+      whoamiCalls += 1;
+      if (whoamiCalls === 1) {
+        // Account A's whoami is held, then answers 401: the session that sent it
+        // ended while account B was already signed in on the same transport.
+        await held.promise;
+        return json(401, { error: "invalid session", code: "invalid_session" });
+      }
+      return json(200, {
+        tenantId: "t-1",
+        account: { id: "acc-b", username: "admin", displayName: "管理员", kind: "human" },
+        permissions: { "app.read": "tenant" },
+      });
+    }
+    if (path === "/v1/capabilities") return json(200, { features: {} });
+    if (path === "/v1/sessions") return json(200, { sessions: [] });
+    if (path === "/v1/auth/logout") return json(200, { authenticated: false });
+    return json(404, { error: "not found" });
+  }) as unknown as FetchLike;
+
+  // setup installs the store's real unauthorized handler on this transport.
+  setup(fetchImpl, { "app.read": "tenant" });
+
+  // Account A starts a whoami that will answer 401 late (generation captured at
+  // send time).
+  const late = store.loadIdentity();
+  await waitFor(() => whoamiCalls === 1, "account A whoami in flight");
+
+  // Account B signs in on the same transport: http.login moves the session
+  // generation (clearAuth + captureSession), so A's late 401 is stale.
+  expect(await store.login("admin", "b-password")).toBe(true);
+  expect(store.auth()).toBe("ok");
+  expect(store.identity()?.accountId).toBe("acc-b");
+
+  // Releasing A's 401 must not reach the login gate: it belongs to the ended
+  // session, not to B.
+  held.release();
+  await late.catch(() => undefined);
+  await sleep(120);
+
+  expect(store.auth()).toBe("ok");
+  expect(store.identity()?.accountId).toBe("acc-b");
+  expect(store.authNotice()).toBe(null);
+});
+
 test("identity stream: logout closes the transport before the next account", async () => {
   const stream = liveStream();
   let streamRequests = 0;
@@ -926,6 +988,7 @@ test("identity stream: logout clears the identity/Bot chapters and drops an in-f
   const heldAccounts = deferred();
   let accountsEntered = 0;
   let botListCalls = 0;
+  let sessionCalls = 0;
   const fetchImpl = (async (input: unknown) => {
     const path = String(input).split("?")[0];
     if (path === "/v1/identity/events") {
@@ -945,7 +1008,10 @@ test("identity stream: logout clears the identity/Bot chapters and drops an in-f
       botListCalls += 1;
       return json(200, { bots: [botRow("server instruction")] });
     }
-    if (path === "/v1/sessions") return json(200, { sessions: [] });
+    if (path === "/v1/sessions") {
+      sessionCalls += 1;
+      return json(200, { sessions: [] });
+    }
     if (path === "/v1/auth/whoami") {
       // The `all` flush calls loadIdentity() first; without a whoami answer the
       // permissions would be cleared and the flush would stop before the held
@@ -953,23 +1019,28 @@ test("identity stream: logout clears the identity/Bot chapters and drops an in-f
       return json(200, {
         tenantId: "t-1",
         account: { id: "acc-1", username: "lina", displayName: "李娜", kind: "human" },
-        permissions: { "app.read": "tenant", "account.read": "tenant", "bot.read": "tenant" },
+        permissions: { "app.read": "tenant", "account.read": "tenant", "bot.read": "tenant", "session.read": "tenant" },
       });
     }
     return json(404, { error: "not found" });
   }) as unknown as FetchLike;
 
-  setup(fetchImpl, { "app.read": "tenant", "account.read": "tenant", "bot.read": "tenant" });
+  setup(fetchImpl, { "app.read": "tenant", "account.read": "tenant", "bot.read": "tenant", "session.read": "tenant" });
   await identityAccess.loadAccounts();
   await botAccess.loadBots();
+  await store.refreshSessions();
   expect(identityAccess.accounts().length).toBe(1);
   expect(botAccess.bots().length).toBe(1);
+  expect(sessionCalls).toBe(1);
 
   identityStream.sync("ok");
   await waitFor(() => identityStream.state() === "open", "stream open");
   stream.push(frame("all"));
-  // The flush's account re-read is in flight and held.
+  // The flush's account re-read is in flight and held. The flush's later steps
+  // (the loaded sessions projection) sit behind this await, so they have not
+  // started yet.
   await waitFor(() => accountsEntered === 2, "flush account read in flight");
+  expect(sessionCalls).toBe(1);
 
   // The session ends mid-flush: both chapters drop their rows here.
   await store.logout();
@@ -978,10 +1049,13 @@ test("identity stream: logout clears the identity/Bot chapters and drops an in-f
   expect(botAccess.bots().length).toBe(0);
 
   // The held read settling afterwards must not repopulate the cleared stores:
-  // the flush belongs to the ended session.
+  // the flush belongs to the ended session. The loaded sessions projection is
+  // the observable downstream step: the stream's post-await session check must
+  // stop the flush before it reaches it, so its count stays at the pre-flush 1.
   heldAccounts.release();
   await sleep(200);
   expect(identityAccess.accounts().length).toBe(0);
   expect(botAccess.bots().length).toBe(0);
+  expect(sessionCalls).toBe(1);
 });
 
