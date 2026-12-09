@@ -117,7 +117,7 @@ keel tui --print
 The TUI is the same client (same TSX, same Harness API) rendered in a terminal
 host; it is not a second implementation (`docs/WEBUI.md`). There is **no
 packaged TUI artifact** in this build: NSH 0.9 added `nsh package --target tui`
-(`web/README.md:291`), but the release does not ship one, so the TUI runs from a
+(`web/README.md:293`), but the release does not ship one, so the TUI runs from a
 development host (`nsh run --target tui`) or an embedded `nsh-platform-tui`. `KEEL_TUI_BIN`
 points at a user-supplied TUI binary and `KEEL_AGENT_URL` at the running host
 (`cmd/keel/tui.go:25`). It deliberately does not render plugin UIs — plugin

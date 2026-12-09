@@ -28,7 +28,7 @@ script，第三方部署的 CSP 只要允许同源脚本（`script-src 'self'`�
 `keel serve` 同源托管该产物（`web/dist` 下的嵌套根会被自动识别）；未构建时 `/` 返回 JSON 404
 并给出构建指引。TUI 由 `keel tui` 启动（`KEEL_TUI_BIN` 或 `nsh run --target tui` 开发宿主）。
 NSH 0.9 起 `nsh package --target tui` 已可打包终端产物，但 keel 的发布流水线仍不构建它——这是
-本仓缺口，不是 NSH 限制（见 `web/README.md:291`）。
+本仓缺口，不是 NSH 限制（见 `web/README.md:293`）。
 
 ## 2. 两种数据模式
 

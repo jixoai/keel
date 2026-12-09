@@ -45,5 +45,6 @@ MUST 在本地打包脚本与 workflow 中固定到同一版本。
 
 #### Scenario: 未在本机运行的发布目标
 - **WHEN** 只有部分平台在本机完成打包
-- **THEN** 其余平台（如 Windows 交叉构建、Linux web job）明确标记为「仅 CI / 未验证」，
-  并作为发布 tag 前的门，而不是写成已验证
+- **THEN** 其余平台明确标记为「仅 CI / 未验证」
+- **AND** 这些目标 MUST 在发布前（`workflow_dispatch` 预跑或 tag 触发的 `release.yml` 运行）
+  为绿；本分支不存在「tag 前」的运行，因此不得写成已验证，也不得由其它平台的绿灯推断

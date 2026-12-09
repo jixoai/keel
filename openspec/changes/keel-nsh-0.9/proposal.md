@@ -33,9 +33,10 @@ NSH 固定到具体 release（不用 nightly），所以升级必须同时改 CI
     `#[cfg(not(target_arch = "wasm32"))]` 关闭、却在未加 cfg 的 `hit_pointer_for` 中调用，
     wasm 编译失败（`error[E0599]: &screen::Screen is not an iterator`）。`nsh package --target web`
     不编译 `nsh-testing`，故 web 打包不受影响。
-  - 本地 0.9.0 只跑了 macOS arm64 原生包、macOS x86_64 原生包（工具链允许时）与 web 包；
-    Windows 交叉构建与 Linux web job 只在 CI 内运行。发布 tag 前必须由 CI 覆盖这些目标，
-    任一未跑目标都按未验证处理。
+  - 本地 0.9.0 只跑了 macOS arm64 原生包、macOS x86_64 原生包与 web 包；Windows 交叉构建与
+    Linux web job 只在 `release.yml` 内运行，而该 workflow 只由 `v*` tag 或手动
+    `workflow_dispatch` 触发——本分支不存在「tag 前」的 CI 运行。两个目标 MUST 在**发布前**
+    （`workflow_dispatch` 预跑或 tag 触发的发布 run）为绿，任一未绿目标都按未验证处理、不发布。
 
 ## Capabilities
 
