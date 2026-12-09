@@ -68,6 +68,9 @@ export function CollapsibleTrigger(props: {
   accessibilityLabel?: string;
   testID?: string;
   style?: StyleProp<ViewStyle>;
+  /** The press target's height (32 by default). A touch host passes 44: the
+   * outer `style` lands on the wrapper, so it cannot enlarge the hit area. */
+  height?: number;
   /** The focus ring override, merged after `focusRing()` (the transcript
    * passes `focusRingInset()` so the clip box cannot cut the top stroke). */
   focusStyle?: StyleProp<ViewStyle>;
@@ -95,7 +98,9 @@ export function CollapsibleTrigger(props: {
           alignItems: "center",
           justifyContent: "space-between",
           gap: space.md,
-          height: 32,
+          // `minHeight` too: the host's button style may carry its own height.
+          height: props.height ?? 32,
+          minHeight: props.height ?? 32,
           paddingHorizontal: space.sm,
           borderRadius: radius.md,
         }}

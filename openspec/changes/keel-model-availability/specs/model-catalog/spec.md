@@ -1,0 +1,78 @@
+# Delta: model-catalog — 凭据感知的执行状态与问题文案
+
+> Change keel-model-availability (issue #126). The server keeps a complete
+> provider `Executable: true` when its credential cannot be resolved, so the
+> settings surface MUST read the credential issue, not only the flag.
+
+## ADDED Requirements
+
+### Requirement: 模型执行状态以服务端凭据判定为准
+
+模型行的执行徽标 MUST 由服务端返回的 `enabled`、`executable`、`selectable`
+与 `issues` 共同判定，MUST NOT 只读 `executable`：
+
+- `enabled === false` 或 `executable === false` → `不可执行`；
+- Provider 或其模型带字段为 `access.env`、`access.ref` 或 `access` 的 issue
+  → `不可执行`，并向读屏与提示提供原因
+  `缺少可用凭据：{中文说明}`（即使服务端仍返回 `executable: true`）；
+- `enabled === true` 且 `executable === true` 且无凭据 issue → `可执行`；
+- 服务端未给出该模型或未给出执行事实 → `未验证`。
+
+`decision` 端点可执行但按设计不可选，因此 `selectable === false` 本身
+MUST NOT 判为 `不可执行`。Provider 徽标 MUST 同源判定：带凭据 issue 或
+`executable === false` → `不可用`，否则 `已配置`。
+
+#### Scenario: 配置完整但凭据不可解析
+
+- **WHEN** 服务端返回 `executable: true`、`selectable: false` 的模型，
+  其 Provider 在 `access.env` 上带
+  `access.env (S2API_KEY) is not set in this process …` 的 issue
+- **THEN** 模型行渲染 `不可执行`，不渲染 `可执行`
+- **AND** 原因包含环境变量名 `S2API_KEY`
+- **AND** Provider 徽标渲染 `不可用`
+
+#### Scenario: 未知与决策端点
+
+- **WHEN** 页面拿不到模型或执行事实
+- **THEN** 徽标渲染 `未验证`
+- **WHEN** 模型 `providerType` 为 `decision`、`executable: true`、
+  `selectable: false` 且无凭据 issue
+- **THEN** 徽标渲染 `可执行`
+
+#### Scenario: 识别按字段而不是英文单词
+
+- **WHEN** issue 字段为 `providers.anthropic.access` 或消息里恰好含
+  `credential` 但字段不属于 `access` 族
+- **THEN** 不按凭据问题处理
+
+### Requirement: 服务端问题的主行是中文，原文留在详情
+
+设置页的 `不可用：` 主行 MUST 使用面向读者的中文；凭据 issue MUST 按字段与
+已知消息形态给出中文说明：
+
+- `access.env` + `is set but empty` → 环境变量已设置为空值；
+- `access.env` + `is not set` → 没有找到环境变量（区分是否启用租户密钥存储）；
+- `access.ref` + 格式错误 → 凭据引用格式不对；
+- `access.ref` + 无法解析 → 密钥引用无法解析（区分是否启用租户密钥存储）；
+- `access` → Provider 没有写凭据引用，也没有配置全局 API Key。
+
+未识别的消息 MUST 原样呈现，MUST NOT 编造翻译。服务端原始消息 MUST 保留在
+次级 mono 行（`{testID}-raw`），不得丢弃。
+
+#### Scenario: 真实服务端消息
+
+- **WHEN** issue 为 `{field:"access.env", message:"access.env (ANTHROPIC_API_KEY) is not set in this process, no secret named \"ANTHROPIC_API_KEY\" is stored for this tenant, and no API key is configured"}`
+- **THEN** 主行包含 `没有找到环境变量 ANTHROPIC_API_KEY`，不含
+  `is not set in this process`
+- **AND** 原始英文仍出现在次级 mono 行
+
+### Requirement: 触摸宿主上的折叠触发器命中区不小于 44px
+
+触摸宿主（视口宽度 ≤767）上，模型参数对话框的 `高级` 与设置页的 `诊断`
+折叠触发器按钮本体 MUST 至少 44×44px；仅给外层包装加 `style` 不算满足。
+
+#### Scenario: 390 打开模型参数
+
+- **WHEN** 视口 390 打开模型参数对话框
+- **THEN** `id:model-advanced` 的布局高度 ≥44，且未被裁切
+- **AND** 按下后高级字段展开

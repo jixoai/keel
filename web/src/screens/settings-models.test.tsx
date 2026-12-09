@@ -95,7 +95,10 @@ test("TUI: 模型分区——保存后回到列表，卡片状态与徽标随之
   await app.press("label:保存并生效");
 
   await app.waitFor("id:provider-config-dialog", { state: "gone" });
-  await app.waitFor("text:/credential MISSING_KEY is not set in this process/");
+  // The server's shape: the issue field names access.env, and the primary line
+  // is Chinese (the raw sentence stays below it).
+  await app.waitFor("text:/不可用：没有找到环境变量 MISSING_KEY/");
+  expect(app.texts().join("\n")).toContain("access.env (MISSING_KEY) is not set in this process");
 
   const texts = app.texts();
   // A6API joined Anthropic in the 不可用 state; S2API and Magpie stay 已配置.
@@ -497,6 +500,39 @@ test("TUI: 模型分区——每个模型带执行状态徽标，不只靠 Provi
   const texts = app.texts();
   expect(texts.filter((text) => text === "可执行").length).toBeGreaterThanOrEqual(3);
   expect(texts).toContain("不可执行");
+});
+
+test("TUI: 模型分区——完整配置但凭据不可解析的模型不是 可执行（#126）", async () => {
+  const app = await openModels();
+  await app.waitFor("id:provider-card-a6api");
+  // A6API's config is complete; only its credential does not resolve. The
+  // server keeps it executable and forces selectable=false, so this is the
+  // shape that used to render 可执行.
+  await app.press("label:配置 A6API");
+  await app.waitFor("id:provider-config-dialog");
+  await app.clear("id:provider-config-credential-reference");
+  await app.type("id:provider-config-credential-reference", "MISSING_KEY");
+  await app.press("text:/使用环境变量/");
+  await app.press("label:保存并生效");
+  await app.waitFor("id:provider-config-dialog", { state: "gone" });
+  await app.waitFor("id:provider-model-state-a6api-deepseek-v4.1-flash");
+
+  // The row's own badge (not only the provider's) answers executability: the
+  // A6API model must no longer be 可执行, so exactly S2API and Magpie remain.
+  const badge = app.accessibility("id:provider-model-state-a6api-deepseek-v4.1-flash");
+  expect(badge?.label ?? "").toContain("缺少可用凭据");
+  const texts = app.texts();
+  expect(texts.filter((text) => text === "可执行").length).toBe(2);
+  expect(texts.filter((text) => text === "不可执行").length).toBe(2);
+  expect(texts.join("\n")).toContain("不可用：没有找到环境变量 MISSING_KEY");
+  expect(texts.join("\n")).toContain("access.env (MISSING_KEY) is not set");
+
+  // The dialog's reason is the same copy with one sentence break, not two.
+  await app.press("id:provider-model-edit-a6api-deepseek-v4.1-flash");
+  await app.waitFor("id:model-metadata-dialog");
+  const dialogText = app.texts().join("\n");
+  expect(dialogText).toContain("尚不可用（缺少凭据）：没有找到环境变量 MISSING_KEY");
+  expect(dialogText).not.toContain("。。");
 });
 
 test("TUI: 模型参数——390 首屏是摘要 + 能力 + 价格，模态/思考档在「高级」里", async () => {

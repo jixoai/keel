@@ -1263,7 +1263,9 @@ export class FixtureClient implements SettingsApi, BoardApi {
         modelId: String(selection.modelId ?? ""),
         reasoningLevel: typeof selection.reasoningLevel === "string" ? selection.reasoningLevel : undefined,
       },
-      providersExecutable: (resolution.providers ?? []).filter((row) => row.executable).length,
+      providersExecutable: (resolution.providers ?? []).filter(
+        (row) => row.executable && !(row.issues ?? []).some((issue) => /^access(\.(env|ref))?$/.test(issue.field)),
+      ).length,
       modelsSelectable: resolution.models.filter((row) => row.selectable).length,
     };
   }
@@ -1287,13 +1289,22 @@ export class FixtureClient implements SettingsApi, BoardApi {
 
   async models(): Promise<ModelsResponse> {
     const resolution = this.resolveSelection(this.settingsState.document);
+    // The executable registry: only complete, enabled models of a provider
+    // whose credential resolves here (server: ModelViews drops a provider's
+    // whole line-up when `credentialAvailable` is false). `/v1/providers` keeps
+    // the rest — the settings view is where their issues are read.
+    const credentialed = new Map(
+      resolution.providers.map((provider) => [
+        provider.providerId,
+        !(provider.issues ?? []).some((issue) => /^access(\.(env|ref))?$/.test(issue.field)),
+      ]),
+    );
     return {
-      // The executable registry: only complete, enabled models of a provider
-      // whose credential resolves here. `/v1/providers` keeps the rest — the
-      // settings view is where their issues are read (server: ModelViews vs
-      // ProviderViews).
       models: resolution.models.filter(
-        (model) => model.enabled === true && model.executable === true,
+        (model) =>
+          model.enabled === true &&
+          model.executable === true &&
+          credentialed.get(model.providerId) === true,
       ),
       issues: [],
       enforcement: { toolCall: true, media: true },
@@ -1369,7 +1380,12 @@ export class FixtureClient implements SettingsApi, BoardApi {
     );
     if (!provider) throw new KeelApiError(404, `provider ${providerId} is not served by this deployment`);
     const started = Date.now();
-    if (provider.executable !== true) {
+    // The probe gate is the server's `credentialAvailable`: a provider with a
+    // credential issue is never probed, however complete its config is.
+    if (
+      provider.executable !== true ||
+      (provider.issues ?? []).some((issue) => /^access(\.(env|ref))?$/.test(issue.field))
+    ) {
       return {
         providerId,
         providerType: provider.providerType,
@@ -2497,10 +2513,18 @@ export class FixtureClient implements SettingsApi, BoardApi {
       const modelIds = Array.isArray(provider.modelIds) ? provider.modelIds.map(String) : [];
       const providerIssues: SettingsIssue[] = [];
       if (!resolvable) {
-        providerIssues.push({
-          field: `providers.${providerId}.access`,
-          message: `credential ${credential || "(missing)"} is not set in this process`,
-        });
+        // The server's shape (`internal/servicehost/models.go` credentialIssue):
+        // the field names the declared access, the message reads as one
+        // sentence. A complete provider stays `executable: true`; the server
+        // only forces `selectable: false` on it and its models, so the settings
+        // surface must read this issue instead of the flag.
+        const field = env ? "access.env" : ref ? "access.ref" : "access";
+        const message = env
+          ? `access.env (${env}) is not set in this process, no secret named "${env}" is stored for this tenant, and no API key is configured`
+          : ref
+            ? `secret reference ${ref} names the tenant secret, but this deployment has no tenant secret storage (KEEL_SECRET_KEY is not configured)`
+            : "the provider declares no access reference and no API key is configured";
+        providerIssues.push({ field, message });
       }
       const providerModels: ModelView[] = modelIds.map((modelId) => {
         // The demo's exact per-model rule (what the model editor saves) wins
@@ -2594,7 +2618,11 @@ export class FixtureClient implements SettingsApi, BoardApi {
           pricing:
             Object.keys(mergedPricing).length > 0 ? demoPricingOf(mergedPricing) : undefined,
           enabled: modelEnabled,
-          executable: resolvable,
+          // Config completeness, exactly as the server's resolver reports it:
+          // a complete model of a credential-less provider stays Executable
+          // and is only Selectable=false (ProviderViews). The credential fact
+          // is carried by the provider's issue, never by this flag.
+          executable: true,
           selectable: resolvable && modelEnabled,
         };
         models.push(model);
@@ -2608,7 +2636,7 @@ export class FixtureClient implements SettingsApi, BoardApi {
         access: { type: accessType || "api-key", env: env || undefined, ref: ref || undefined },
         models: providerModels,
         issues: providerIssues.length ? providerIssues : undefined,
-        executable: resolvable,
+        executable: true,
         selectable: resolvable && providerModels.some((model) => model.selectable === true),
       };
       providers.push(providerView);
@@ -2682,7 +2710,14 @@ export class FixtureClient implements SettingsApi, BoardApi {
           field: "selection.modelId",
           message: `selection ${providerId ? `${providerId}/` : ""}${modelId} does not match any declared model`,
         });
-      } else if (!target.executable) {
+      } else if (
+        !target.executable ||
+        // A complete model of a credential-less provider is Executable but not
+        // selectable; the default-selection contract refuses it the same way.
+        resolution.providers
+          .find((item) => item.providerId === target.providerId)
+          ?.issues?.some((issue) => /^access(\.(env|ref))?$/.test(issue.field))
+      ) {
         const provider = resolution.providers.find((item) => item.providerId === target.providerId);
         issues.push({
           field: `providers.${target.providerId}.access`,
