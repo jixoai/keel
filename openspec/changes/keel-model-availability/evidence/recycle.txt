@@ -1,0 +1,13 @@
+keel-model-availability · 本地证据服务器与浏览器回收
+2026-12-09T22:04:56+0800
+
+evidence port: 13696 (E2E_PORT=13696)
+
+$ lsof -nP -iTCP:13696 -sTCP:LISTEN
+(no listener)
+
+$ pgrep -fl "models-390-evidence|keel-model-126"
+(no process)
+
+$ pgrep -fl "nsh-test-browser"
+(no headless test browser)

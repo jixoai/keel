@@ -1,0 +1,2636 @@
+{
+  "change": "keel-model-availability",
+  "generatedAt": "2026-12-09T14:03:54.308Z",
+  "base": "http://127.0.0.1:13696",
+  "builds": {
+    "after": "/tmp/keel-model-126-after/Keel",
+    "before": "/tmp/keel-model-126-before/Keel"
+  },
+  "screenshots": [
+    {
+      "name": "before-390-00-page-top.png",
+      "label": "before 390: 模型接入页首（标题 + 目的句）"
+    },
+    {
+      "name": "before-390-01-default-card.png",
+      "label": "before 390: 当前默认模型卡"
+    },
+    {
+      "name": "before-390-02-provider-first-model.png",
+      "label": "before 390: S2API 首个模型行与四段事实"
+    },
+    {
+      "name": "before-390-04-provider-issue.png",
+      "label": "before 390: Provider 不可用原因（IssueLine 字段与正文）"
+    },
+    {
+      "name": "before-390-08-credential-model-row.png",
+      "label": "before 390: 凭据不可解析的模型行（执行徽标 + Provider 原因）"
+    },
+    {
+      "name": "before-390-09-advanced-trigger.png",
+      "label": "before 390: 模型参数对话框的高级触发器（按钮本体命中区）"
+    },
+    {
+      "name": "before-390-05-model-metadata-dialog.png",
+      "label": "before 390: 模型参数对话框（草稿事实摘要）"
+    },
+    {
+      "name": "before-390-06-advanced-card.png",
+      "label": "before 390: 高级卡片（原始文档解析错误样式）"
+    },
+    {
+      "name": "before-390-07-models-diagnostics.png",
+      "label": "before 390: 诊断（能力执行门表）"
+    },
+    {
+      "name": "before-390-03-permission.png",
+      "label": "before 390: 没有 model.read 的权限面（真实 App shell）"
+    },
+    {
+      "name": "before-1280-00-page-top.png",
+      "label": "before 1280: 模型接入页首（标题 + 目的句）"
+    },
+    {
+      "name": "before-1280-01-default-card.png",
+      "label": "before 1280: 当前默认模型卡"
+    },
+    {
+      "name": "before-1280-02-provider-first-model.png",
+      "label": "before 1280: S2API 首个模型行与四段事实"
+    },
+    {
+      "name": "before-1280-04-provider-issue.png",
+      "label": "before 1280: Provider 不可用原因（IssueLine 字段与正文）"
+    },
+    {
+      "name": "before-1280-08-credential-model-row.png",
+      "label": "before 1280: 凭据不可解析的模型行（执行徽标 + Provider 原因）"
+    },
+    {
+      "name": "before-1280-09-advanced-trigger.png",
+      "label": "before 1280: 模型参数对话框的高级触发器（按钮本体命中区）"
+    },
+    {
+      "name": "before-1280-05-model-metadata-dialog.png",
+      "label": "before 1280: 模型参数对话框（草稿事实摘要）"
+    },
+    {
+      "name": "before-1280-06-advanced-card.png",
+      "label": "before 1280: 高级卡片（原始文档解析错误样式）"
+    },
+    {
+      "name": "before-1280-07-models-diagnostics.png",
+      "label": "before 1280: 诊断（能力执行门表）"
+    },
+    {
+      "name": "before-1280-03-permission.png",
+      "label": "before 1280: 没有 model.read 的权限面（真实 App shell）"
+    },
+    {
+      "name": "after-390-00-page-top.png",
+      "label": "after 390: 模型接入页首（标题 + 目的句）"
+    },
+    {
+      "name": "after-390-01-default-card.png",
+      "label": "after 390: 当前默认模型卡"
+    },
+    {
+      "name": "after-390-02-provider-first-model.png",
+      "label": "after 390: S2API 首个模型行与四段事实"
+    },
+    {
+      "name": "after-390-04-provider-issue.png",
+      "label": "after 390: Provider 不可用原因（IssueLine 字段与正文）"
+    },
+    {
+      "name": "after-390-08-credential-model-row.png",
+      "label": "after 390: 凭据不可解析的模型行（执行徽标 + Provider 原因）"
+    },
+    {
+      "name": "after-390-09-advanced-trigger.png",
+      "label": "after 390: 模型参数对话框的高级触发器（按钮本体命中区）"
+    },
+    {
+      "name": "after-390-05-model-metadata-dialog.png",
+      "label": "after 390: 模型参数对话框（草稿事实摘要）"
+    },
+    {
+      "name": "after-390-06-advanced-card.png",
+      "label": "after 390: 高级卡片（原始文档解析错误样式）"
+    },
+    {
+      "name": "after-390-07-models-diagnostics.png",
+      "label": "after 390: 诊断（能力执行门表）"
+    },
+    {
+      "name": "after-390-03-permission.png",
+      "label": "after 390: 没有 model.read 的权限面（真实 App shell）"
+    },
+    {
+      "name": "after-390-11-incomplete-provider.png",
+      "label": "after 390: 配置不完整的 Provider（徽标 不可用，模型行 不可执行）"
+    },
+    {
+      "name": "after-390-10-registry-missing.png",
+      "label": "after 390: 注册表读取失败时的 Provider 徽标（无解析行）"
+    },
+    {
+      "name": "after-1280-00-page-top.png",
+      "label": "after 1280: 模型接入页首（标题 + 目的句）"
+    },
+    {
+      "name": "after-1280-01-default-card.png",
+      "label": "after 1280: 当前默认模型卡"
+    },
+    {
+      "name": "after-1280-02-provider-first-model.png",
+      "label": "after 1280: S2API 首个模型行与四段事实"
+    },
+    {
+      "name": "after-1280-04-provider-issue.png",
+      "label": "after 1280: Provider 不可用原因（IssueLine 字段与正文）"
+    },
+    {
+      "name": "after-1280-08-credential-model-row.png",
+      "label": "after 1280: 凭据不可解析的模型行（执行徽标 + Provider 原因）"
+    },
+    {
+      "name": "after-1280-09-advanced-trigger.png",
+      "label": "after 1280: 模型参数对话框的高级触发器（按钮本体命中区）"
+    },
+    {
+      "name": "after-1280-05-model-metadata-dialog.png",
+      "label": "after 1280: 模型参数对话框（草稿事实摘要）"
+    },
+    {
+      "name": "after-1280-06-advanced-card.png",
+      "label": "after 1280: 高级卡片（原始文档解析错误样式）"
+    },
+    {
+      "name": "after-1280-07-models-diagnostics.png",
+      "label": "after 1280: 诊断（能力执行门表）"
+    },
+    {
+      "name": "after-1280-03-permission.png",
+      "label": "after 1280: 没有 model.read 的权限面（真实 App shell）"
+    },
+    {
+      "name": "after-1280-11-incomplete-provider.png",
+      "label": "after 1280: 配置不完整的 Provider（徽标 不可用，模型行 不可执行）"
+    },
+    {
+      "name": "after-1280-10-registry-missing.png",
+      "label": "after 1280: 注册表读取失败时的 Provider 徽标（无解析行）"
+    }
+  ],
+  "geometry": {
+    "before": {
+      "390": {
+        "content": {
+          "x": 69,
+          "y": 97,
+          "width": 320,
+          "height": 746,
+          "right": 389,
+          "clientWidth": 320,
+          "scrollWidth": 320,
+          "overflowX": "hidden"
+        },
+        "card": {
+          "x": 85,
+          "y": 187,
+          "width": 288,
+          "height": 309,
+          "right": 373,
+          "paddingRight": 17
+        },
+        "cardContentRight": 356,
+        "defaultFacts": {
+          "x": 102,
+          "y": 384,
+          "width": 254,
+          "height": 58,
+          "right": 356
+        },
+        "providerFacts": {
+          "x": 102,
+          "y": 769,
+          "width": 247,
+          "height": 58,
+          "right": 349
+        },
+        "defaultLeaves": [
+          {
+            "text": "上下文 128K · 输出上限 8,192",
+            "x": 102,
+            "y": 384.5,
+            "width": 160.4,
+            "height": 18,
+            "right": 262.4,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "输入价 USD 0.27 · 输出价 USD 1.10",
+            "x": 102,
+            "y": 404.5,
+            "width": 192.3,
+            "height": 18,
+            "right": 294.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "每 1M tokens",
+            "x": 102,
+            "y": 424.5,
+            "width": 72.5,
+            "height": 18,
+            "right": 174.5,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          }
+        ],
+        "providerLeaves": [
+          {
+            "text": "上下文 128K · 输出上限 8,192",
+            "x": 102,
+            "y": 769.5,
+            "width": 160.4,
+            "height": 18,
+            "right": 262.4,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "输入价 USD 0.27 · 输出价 USD 1.10",
+            "x": 102,
+            "y": 789.5,
+            "width": 192.3,
+            "height": 18,
+            "right": 294.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "每 1M tokens",
+            "x": 102,
+            "y": 809.5,
+            "width": 72.5,
+            "height": 18,
+            "right": 174.5,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          }
+        ],
+        "defaultLeavesAll": [
+          {
+            "text": "上下文 128K · 输出上限 8,192",
+            "x": 102,
+            "y": 384.5,
+            "width": 160.4,
+            "height": 18,
+            "right": 262.4,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "输入价 USD 0.27 · 输出价 USD 1.10",
+            "x": 102,
+            "y": 404.5,
+            "width": 192.3,
+            "height": 18,
+            "right": 294.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "每 1M tokens",
+            "x": 102,
+            "y": 424.5,
+            "width": 72.5,
+            "height": 18,
+            "right": 174.5,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          }
+        ],
+        "providerLeavesAll": [
+          {
+            "text": "上下文 128K · 输出上限 8,192",
+            "x": 102,
+            "y": 769.5,
+            "width": 160.4,
+            "height": 18,
+            "right": 262.4,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "输入价 USD 0.27 · 输出价 USD 1.10",
+            "x": 102,
+            "y": 789.5,
+            "width": 192.3,
+            "height": 18,
+            "right": 294.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "每 1M tokens",
+            "x": 102,
+            "y": 809.5,
+            "width": 72.5,
+            "height": 18,
+            "right": 174.5,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          }
+        ],
+        "params": {
+          "x": 305,
+          "y": 717,
+          "width": 44,
+          "height": 44,
+          "right": 349
+        },
+        "configure": {
+          "x": 310,
+          "y": 862,
+          "width": 46,
+          "height": 44,
+          "right": 356
+        },
+        "providerName": {
+          "x": 102,
+          "y": 731,
+          "width": 141,
+          "height": 17,
+          "right": 243
+        },
+        "texts": {
+          "oldOutput": false,
+          "oldInput": false
+        },
+        "availability": {
+          "state": {
+            "text": "可执行",
+            "x": 220,
+            "y": 505,
+            "width": 50,
+            "height": 20,
+            "right": 270
+          },
+          "providerBadge": {
+            "text": "已配置",
+            "x": 306,
+            "y": 314,
+            "width": 50,
+            "height": 20,
+            "right": 356
+          },
+          "row": {
+            "x": 102,
+            "y": 489,
+            "width": 254,
+            "height": 118,
+            "right": 356
+          },
+          "cardText": "Anthropic Anthropic Messages · https://api.anthropic.com 已配置 不可用：access.env (ANTHROPIC_API_KEY) is not set in this process, no secret named \"ANTHROPIC_API_KEY\" is stored for this tenant, and no API key is configured access.env Claude Sonnet 5 可执行 上下文 200K · 输出上限 8,192 输入价 USD 3.00 · 输出价 USD 15.00 每 1M tokens env:ANTHROPIC_API_KEY 配置",
+          "primary": {
+            "text": "不可用：access.env",
+            "x": 120,
+            "y": 381.5,
+            "width": 110.8,
+            "height": 18,
+            "right": 230.8
+          },
+          "raw": null
+        },
+        "advanced": {
+          "text": "高级",
+          "x": 29,
+          "y": 681,
+          "width": 332,
+          "height": 32
+        },
+        "diagnosticsTrigger": {
+          "text": "诊断",
+          "x": 102,
+          "y": 689,
+          "width": 254,
+          "height": 32
+        }
+      },
+      "1280": {
+        "content": {
+          "x": 269,
+          "y": 97,
+          "width": 1010,
+          "height": 802,
+          "right": 1279,
+          "clientWidth": 1010,
+          "scrollWidth": 1010,
+          "overflowX": "hidden"
+        },
+        "card": {
+          "x": 358,
+          "y": 169,
+          "width": 832,
+          "height": 195,
+          "right": 1190,
+          "paddingRight": 17
+        },
+        "cardContentRight": 1173,
+        "defaultFacts": {
+          "x": 375,
+          "y": 292,
+          "width": 798,
+          "height": 18,
+          "right": 1173
+        },
+        "providerFacts": {
+          "x": 580,
+          "y": 518,
+          "width": 525,
+          "height": 18,
+          "right": 1105
+        },
+        "defaultLeaves": [
+          {
+            "text": "上下文 128K · 输出上限 8,192 ·",
+            "x": 375,
+            "y": 292.5,
+            "width": 167.3,
+            "height": 18,
+            "right": 542.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "输入价 USD 0.27 · 输出价 USD 1.10 ·",
+            "x": 549,
+            "y": 292.5,
+            "width": 199.3,
+            "height": 18,
+            "right": 748.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "（每 1M tokens）",
+            "x": 755,
+            "y": 292.5,
+            "width": 96.5,
+            "height": 18,
+            "right": 851.5,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          }
+        ],
+        "providerLeaves": [
+          {
+            "text": "上下文 128K · 输出上限 8,192 ·",
+            "x": 580,
+            "y": 518.5,
+            "width": 167.3,
+            "height": 18,
+            "right": 747.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "输入价 USD 0.27 · 输出价 USD 1.10 ·",
+            "x": 754,
+            "y": 518.5,
+            "width": 199.3,
+            "height": 18,
+            "right": 953.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "（每 1M tokens）",
+            "x": 960,
+            "y": 518.5,
+            "width": 96.5,
+            "height": 18,
+            "right": 1056.5,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          }
+        ],
+        "defaultLeavesAll": [
+          {
+            "text": "上下文 128K · 输出上限 8,192 ·",
+            "x": 375,
+            "y": 292.5,
+            "width": 167.3,
+            "height": 18,
+            "right": 542.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "输入价 USD 0.27 · 输出价 USD 1.10 ·",
+            "x": 549,
+            "y": 292.5,
+            "width": 199.3,
+            "height": 18,
+            "right": 748.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "（每 1M tokens）",
+            "x": 755,
+            "y": 292.5,
+            "width": 96.5,
+            "height": 18,
+            "right": 851.5,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          }
+        ],
+        "providerLeavesAll": [
+          {
+            "text": "上下文 128K · 输出上限 8,192 ·",
+            "x": 580,
+            "y": 518.5,
+            "width": 167.3,
+            "height": 18,
+            "right": 747.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "输入价 USD 0.27 · 输出价 USD 1.10 ·",
+            "x": 754,
+            "y": 518.5,
+            "width": 199.3,
+            "height": 18,
+            "right": 953.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "（每 1M tokens）",
+            "x": 960,
+            "y": 518.5,
+            "width": 96.5,
+            "height": 18,
+            "right": 1056.5,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          }
+        ],
+        "params": {
+          "x": 1113,
+          "y": 515,
+          "width": 60,
+          "height": 24,
+          "right": 1173
+        },
+        "configure": {
+          "x": 1127,
+          "y": 555,
+          "width": 46,
+          "height": 24,
+          "right": 1173
+        },
+        "providerName": {
+          "x": 375,
+          "y": 519,
+          "width": 141,
+          "height": 17,
+          "right": 516
+        },
+        "texts": {
+          "oldOutput": false,
+          "oldInput": false
+        },
+        "availability": {
+          "state": {
+            "text": "可执行",
+            "x": 493,
+            "y": 676,
+            "width": 50,
+            "height": 20,
+            "right": 543
+          },
+          "providerBadge": {
+            "text": "已配置",
+            "x": 1123,
+            "y": 567,
+            "width": 50,
+            "height": 20,
+            "right": 1173
+          },
+          "row": {
+            "x": 375,
+            "y": 670,
+            "width": 798,
+            "height": 32,
+            "right": 1173
+          },
+          "cardText": "Anthropic Anthropic Messages · https://api.anthropic.com 已配置 不可用：access.env (ANTHROPIC_API_KEY) is not set in this process, no secret named \"ANTHROPIC_API_KEY\" is stored for this tenant, and no API key is configured access.env Claude Sonnet 5 可执行 上下文 200K · 输出上限 8,192 · 输入价 USD 3.00 · 输出价 USD 15.00 · （每 1M tokens） 参数 env:ANTHROPIC_API_KEY 复制 配置",
+          "primary": {
+            "text": "不可用：access.env (ANTHROPIC_API_KEY) is not set in this process, no secret named \"ANTHROPIC_API_KEY\" is stored for this tenant,",
+            "x": 393,
+            "y": 616.5,
+            "width": 768.8,
+            "height": 18,
+            "right": 1161.8
+          },
+          "raw": {
+            "text": "不可用：access.env (ANTHROPIC_API_KEY) is not set in this process, no secret named \"ANTHROPIC_API_KEY\" is stored for this tenant,",
+            "x": 393,
+            "y": 616.5,
+            "width": 768.8,
+            "height": 18,
+            "right": 1161.8
+          }
+        },
+        "advanced": {
+          "text": "高级",
+          "x": 437,
+          "y": 695,
+          "width": 406,
+          "height": 32
+        },
+        "diagnosticsTrigger": {
+          "text": "诊断",
+          "x": 375,
+          "y": 768,
+          "width": 798,
+          "height": 32
+        }
+      }
+    },
+    "after": {
+      "390": {
+        "content": {
+          "x": 69,
+          "y": 97,
+          "width": 320,
+          "height": 746,
+          "right": 389,
+          "clientWidth": 320,
+          "scrollWidth": 320,
+          "overflowX": "hidden"
+        },
+        "card": {
+          "x": 85,
+          "y": 187,
+          "width": 288,
+          "height": 309,
+          "right": 373,
+          "paddingRight": 17
+        },
+        "cardContentRight": 356,
+        "defaultFacts": {
+          "x": 102,
+          "y": 384,
+          "width": 254,
+          "height": 58,
+          "right": 356
+        },
+        "providerFacts": {
+          "x": 102,
+          "y": 769,
+          "width": 247,
+          "height": 58,
+          "right": 349
+        },
+        "defaultLeaves": [
+          {
+            "text": "上下文 128K · 输出上限 8,192",
+            "x": 102,
+            "y": 384.5,
+            "width": 160.4,
+            "height": 18,
+            "right": 262.4,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "输入价 USD 0.27 · 输出价 USD 1.10",
+            "x": 102,
+            "y": 404.5,
+            "width": 192.3,
+            "height": 18,
+            "right": 294.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "每 1M tokens",
+            "x": 102,
+            "y": 424.5,
+            "width": 72.5,
+            "height": 18,
+            "right": 174.5,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          }
+        ],
+        "providerLeaves": [
+          {
+            "text": "上下文 128K · 输出上限 8,192",
+            "x": 102,
+            "y": 769.5,
+            "width": 160.4,
+            "height": 18,
+            "right": 262.4,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "输入价 USD 0.27 · 输出价 USD 1.10",
+            "x": 102,
+            "y": 789.5,
+            "width": 192.3,
+            "height": 18,
+            "right": 294.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "每 1M tokens",
+            "x": 102,
+            "y": 809.5,
+            "width": 72.5,
+            "height": 18,
+            "right": 174.5,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          }
+        ],
+        "defaultLeavesAll": [
+          {
+            "text": "上下文 128K · 输出上限 8,192",
+            "x": 102,
+            "y": 384.5,
+            "width": 160.4,
+            "height": 18,
+            "right": 262.4,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "输入价 USD 0.27 · 输出价 USD 1.10",
+            "x": 102,
+            "y": 404.5,
+            "width": 192.3,
+            "height": 18,
+            "right": 294.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "每 1M tokens",
+            "x": 102,
+            "y": 424.5,
+            "width": 72.5,
+            "height": 18,
+            "right": 174.5,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          }
+        ],
+        "providerLeavesAll": [
+          {
+            "text": "上下文 128K · 输出上限 8,192",
+            "x": 102,
+            "y": 769.5,
+            "width": 160.4,
+            "height": 18,
+            "right": 262.4,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "输入价 USD 0.27 · 输出价 USD 1.10",
+            "x": 102,
+            "y": 789.5,
+            "width": 192.3,
+            "height": 18,
+            "right": 294.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "每 1M tokens",
+            "x": 102,
+            "y": 809.5,
+            "width": 72.5,
+            "height": 18,
+            "right": 174.5,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          }
+        ],
+        "params": {
+          "x": 305,
+          "y": 717,
+          "width": 44,
+          "height": 44,
+          "right": 349
+        },
+        "configure": {
+          "x": 310,
+          "y": 862,
+          "width": 46,
+          "height": 44,
+          "right": 356
+        },
+        "providerName": {
+          "x": 102,
+          "y": 731,
+          "width": 141,
+          "height": 17,
+          "right": 243
+        },
+        "texts": {
+          "oldOutput": false,
+          "oldInput": false
+        },
+        "availability": {
+          "state": {
+            "text": "不可执行",
+            "x": 220,
+            "y": 493,
+            "width": 62,
+            "height": 20,
+            "right": 282
+          },
+          "providerBadge": {
+            "text": "不可用",
+            "x": 306,
+            "y": 302,
+            "width": 50,
+            "height": 20,
+            "right": 356
+          },
+          "row": {
+            "x": 102,
+            "y": 477,
+            "width": 254,
+            "height": 118,
+            "right": 356
+          },
+          "cardText": "Anthropic Anthropic Messages · https://api.anthropic.com 不可用 不可用：没有找到环境变量 ANTHROPIC_API_KEY；也没有同名租户密 钥或全局 API Key。 access.env · access.env (ANTHROPIC_API_KEY) is not set in this process, no secret named \"ANTHROPIC_API_KEY\" is stored for this tenant, and no API key is configured Claude Sonnet 5 不可执行 上下文 200K · 输出上限 8,192 输入价 USD 3.00 · 输出价 USD 15.00 每 1M tokens env:ANTHROPIC_API_KEY 配置",
+          "primary": {
+            "text": "不可用：没有找到环境变量",
+            "x": 120,
+            "y": 369.5,
+            "width": 144,
+            "height": 18,
+            "right": 264
+          },
+          "raw": {
+            "text": "access.env · access.env (ANTHROPIC_API_KEY)",
+            "x": 120,
+            "y": 425,
+            "width": 233.2,
+            "height": 12,
+            "right": 353.2
+          }
+        },
+        "advanced": {
+          "text": "高级",
+          "x": 29,
+          "y": 679,
+          "width": 332,
+          "height": 44
+        },
+        "diagnosticsTrigger": {
+          "text": "诊断",
+          "x": 102,
+          "y": 677,
+          "width": 254,
+          "height": 44
+        },
+        "incompleteProvider": {
+          "providerBadge": "不可用",
+          "modelState": "不可执行",
+          "cardText": "Solo OpenAI 兼容 · 服务地址未设置 不可用 不可用：Provider 的接口地址没有通过校 验。 api.baseUrl · base URL is required DeepSeek V4.1 Flash 不可执行 上下文 128K · 输出上限 8,192 输入价 USD 0.27 · 输出价 USD 1.10 每 1M tokens env:S2API_KEY 配置"
+        },
+        "registryMissing": {
+          "labels": [
+            "不可用",
+            "不可用",
+            "不可用",
+            "不可用"
+          ],
+          "configured": 0,
+          "unavailable": 4
+        }
+      },
+      "1024": {
+        "content": {
+          "x": 269,
+          "y": 97,
+          "width": 754,
+          "height": 802,
+          "right": 1023,
+          "clientWidth": 754,
+          "scrollWidth": 754,
+          "overflowX": "hidden"
+        },
+        "card": {
+          "x": 301,
+          "y": 169,
+          "width": 690,
+          "height": 195,
+          "right": 991,
+          "paddingRight": 17
+        },
+        "cardContentRight": 974,
+        "defaultFacts": {
+          "x": 318,
+          "y": 292,
+          "width": 656,
+          "height": 18,
+          "right": 974
+        },
+        "providerFacts": {
+          "x": 523,
+          "y": 515,
+          "width": 383,
+          "height": 38,
+          "right": 906
+        },
+        "defaultLeaves": [
+          {
+            "text": "上下文 128K · 输出上限 8,192 ·",
+            "x": 318,
+            "y": 292.5,
+            "width": 167.3,
+            "height": 18,
+            "right": 485.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "输入价 USD 0.27 · 输出价 USD 1.10 ·",
+            "x": 492,
+            "y": 292.5,
+            "width": 199.3,
+            "height": 18,
+            "right": 691.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "（每 1M tokens）",
+            "x": 698,
+            "y": 292.5,
+            "width": 96.5,
+            "height": 18,
+            "right": 794.5,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          }
+        ],
+        "providerLeaves": [
+          {
+            "text": "上下文 128K · 输出上限 8,192 ·",
+            "x": 523,
+            "y": 515.5,
+            "width": 167.3,
+            "height": 18,
+            "right": 690.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "输入价 USD 0.27 · 输出价 USD 1.10 ·",
+            "x": 697,
+            "y": 515.5,
+            "width": 199.3,
+            "height": 18,
+            "right": 896.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "（每 1M tokens）",
+            "x": 523,
+            "y": 535.5,
+            "width": 96.5,
+            "height": 18,
+            "right": 619.5,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          }
+        ],
+        "defaultLeavesAll": [
+          {
+            "text": "上下文 128K · 输出上限 8,192 ·",
+            "x": 318,
+            "y": 292.5,
+            "width": 167.3,
+            "height": 18,
+            "right": 485.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "输入价 USD 0.27 · 输出价 USD 1.10 ·",
+            "x": 492,
+            "y": 292.5,
+            "width": 199.3,
+            "height": 18,
+            "right": 691.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "（每 1M tokens）",
+            "x": 698,
+            "y": 292.5,
+            "width": 96.5,
+            "height": 18,
+            "right": 794.5,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          }
+        ],
+        "providerLeavesAll": [
+          {
+            "text": "上下文 128K · 输出上限 8,192 ·",
+            "x": 523,
+            "y": 515.5,
+            "width": 167.3,
+            "height": 18,
+            "right": 690.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "输入价 USD 0.27 · 输出价 USD 1.10 ·",
+            "x": 697,
+            "y": 515.5,
+            "width": 199.3,
+            "height": 18,
+            "right": 896.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "（每 1M tokens）",
+            "x": 523,
+            "y": 535.5,
+            "width": 96.5,
+            "height": 18,
+            "right": 619.5,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          }
+        ],
+        "params": {
+          "x": 914,
+          "y": 522,
+          "width": 60,
+          "height": 24,
+          "right": 974
+        },
+        "configure": {
+          "x": 928,
+          "y": 569,
+          "width": 46,
+          "height": 24,
+          "right": 974
+        },
+        "providerName": {
+          "x": 318,
+          "y": 526,
+          "width": 141,
+          "height": 17,
+          "right": 459
+        },
+        "texts": {
+          "oldOutput": false,
+          "oldInput": false
+        }
+      },
+      "1280": {
+        "content": {
+          "x": 269,
+          "y": 97,
+          "width": 1010,
+          "height": 802,
+          "right": 1279,
+          "clientWidth": 1010,
+          "scrollWidth": 1010,
+          "overflowX": "hidden"
+        },
+        "card": {
+          "x": 358,
+          "y": 169,
+          "width": 832,
+          "height": 195,
+          "right": 1190,
+          "paddingRight": 17
+        },
+        "cardContentRight": 1173,
+        "defaultFacts": {
+          "x": 375,
+          "y": 292,
+          "width": 798,
+          "height": 18,
+          "right": 1173
+        },
+        "providerFacts": {
+          "x": 580,
+          "y": 518,
+          "width": 525,
+          "height": 18,
+          "right": 1105
+        },
+        "defaultLeaves": [
+          {
+            "text": "上下文 128K · 输出上限 8,192 ·",
+            "x": 375,
+            "y": 292.5,
+            "width": 167.3,
+            "height": 18,
+            "right": 542.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "输入价 USD 0.27 · 输出价 USD 1.10 ·",
+            "x": 549,
+            "y": 292.5,
+            "width": 199.3,
+            "height": 18,
+            "right": 748.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "（每 1M tokens）",
+            "x": 755,
+            "y": 292.5,
+            "width": 96.5,
+            "height": 18,
+            "right": 851.5,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          }
+        ],
+        "providerLeaves": [
+          {
+            "text": "上下文 128K · 输出上限 8,192 ·",
+            "x": 580,
+            "y": 518.5,
+            "width": 167.3,
+            "height": 18,
+            "right": 747.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "输入价 USD 0.27 · 输出价 USD 1.10 ·",
+            "x": 754,
+            "y": 518.5,
+            "width": 199.3,
+            "height": 18,
+            "right": 953.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "（每 1M tokens）",
+            "x": 960,
+            "y": 518.5,
+            "width": 96.5,
+            "height": 18,
+            "right": 1056.5,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          }
+        ],
+        "defaultLeavesAll": [
+          {
+            "text": "上下文 128K · 输出上限 8,192 ·",
+            "x": 375,
+            "y": 292.5,
+            "width": 167.3,
+            "height": 18,
+            "right": 542.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "输入价 USD 0.27 · 输出价 USD 1.10 ·",
+            "x": 549,
+            "y": 292.5,
+            "width": 199.3,
+            "height": 18,
+            "right": 748.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "（每 1M tokens）",
+            "x": 755,
+            "y": 292.5,
+            "width": 96.5,
+            "height": 18,
+            "right": 851.5,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          }
+        ],
+        "providerLeavesAll": [
+          {
+            "text": "上下文 128K · 输出上限 8,192 ·",
+            "x": 580,
+            "y": 518.5,
+            "width": 167.3,
+            "height": 18,
+            "right": 747.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "输入价 USD 0.27 · 输出价 USD 1.10 ·",
+            "x": 754,
+            "y": 518.5,
+            "width": 199.3,
+            "height": 18,
+            "right": 953.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "（每 1M tokens）",
+            "x": 960,
+            "y": 518.5,
+            "width": 96.5,
+            "height": 18,
+            "right": 1056.5,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          }
+        ],
+        "params": {
+          "x": 1113,
+          "y": 515,
+          "width": 60,
+          "height": 24,
+          "right": 1173
+        },
+        "configure": {
+          "x": 1127,
+          "y": 555,
+          "width": 46,
+          "height": 24,
+          "right": 1173
+        },
+        "providerName": {
+          "x": 375,
+          "y": 519,
+          "width": 141,
+          "height": 17,
+          "right": 516
+        },
+        "texts": {
+          "oldOutput": false,
+          "oldInput": false
+        },
+        "availability": {
+          "state": {
+            "text": "不可执行",
+            "x": 493,
+            "y": 676,
+            "width": 62,
+            "height": 20,
+            "right": 555
+          },
+          "providerBadge": {
+            "text": "不可用",
+            "x": 1123,
+            "y": 573,
+            "width": 50,
+            "height": 20,
+            "right": 1173
+          },
+          "row": {
+            "x": 375,
+            "y": 670,
+            "width": 798,
+            "height": 32,
+            "right": 1173
+          },
+          "cardText": "Anthropic Anthropic Messages · https://api.anthropic.com 不可用 不可用：没有找到环境变量 ANTHROPIC_API_KEY；也没有同名租户密钥或全局 API Key。 access.env · access.env (ANTHROPIC_API_KEY) is not set in this process, no secret named \"ANTHROPIC_API_KEY\" is stored for this tenant, and no API key is configured Claude Sonnet 5 不可执行 上下文 200K · 输出上限 8,192 · 输入价 USD 3.00 · 输出价 USD 15.00 · （每 1M tokens） 参数 env:ANTHROPIC_API_KEY 复制 配置",
+          "primary": {
+            "text": "不可用：没有找到环境变量 ANTHROPIC_API_KEY；也没有同名租户密钥或全局 API Key。",
+            "x": 393,
+            "y": 622.5,
+            "width": 487.1,
+            "height": 18,
+            "right": 880.1
+          },
+          "raw": {
+            "text": "access.env · access.env (ANTHROPIC_API_KEY) is not set in this process, no secret named \"ANTHROPIC_API_KEY\" is stored for this tenant, and no API key is",
+            "x": 393,
+            "y": 642,
+            "width": 762.4,
+            "height": 12,
+            "right": 1155.4
+          }
+        },
+        "advanced": {
+          "text": "高级",
+          "x": 437,
+          "y": 723,
+          "width": 406,
+          "height": 32
+        },
+        "diagnosticsTrigger": {
+          "text": "诊断",
+          "x": 375,
+          "y": 768,
+          "width": 798,
+          "height": 32
+        },
+        "incompleteProvider": {
+          "providerBadge": "不可用",
+          "modelState": "不可执行",
+          "cardText": "Solo OpenAI 兼容 · 服务地址未设置 不可用 不可用：Provider 的接口地址没有通过校验。 api.baseUrl · base URL is required DeepSeek V4.1 Flash 不可执行 上下文 128K · 输出上限 8,192 · 输入价 USD 0.27 · 输出价 USD 1.10 · （每 1M tokens） 参数 env:S2API_KEY 复制 配置"
+        },
+        "registryMissing": {
+          "labels": [
+            "不可用",
+            "不可用",
+            "不可用",
+            "不可用"
+          ],
+          "configured": 0,
+          "unavailable": 4
+        }
+      },
+      "1440": {
+        "content": {
+          "x": 269,
+          "y": 97,
+          "width": 1170,
+          "height": 802,
+          "right": 1439,
+          "clientWidth": 1170,
+          "scrollWidth": 1170,
+          "overflowX": "hidden"
+        },
+        "card": {
+          "x": 438,
+          "y": 169,
+          "width": 832,
+          "height": 195,
+          "right": 1270,
+          "paddingRight": 17
+        },
+        "cardContentRight": 1253,
+        "defaultFacts": {
+          "x": 455,
+          "y": 292,
+          "width": 798,
+          "height": 18,
+          "right": 1253
+        },
+        "providerFacts": {
+          "x": 660,
+          "y": 518,
+          "width": 525,
+          "height": 18,
+          "right": 1185
+        },
+        "defaultLeaves": [
+          {
+            "text": "上下文 128K · 输出上限 8,192 ·",
+            "x": 455,
+            "y": 292.5,
+            "width": 167.3,
+            "height": 18,
+            "right": 622.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "输入价 USD 0.27 · 输出价 USD 1.10 ·",
+            "x": 629,
+            "y": 292.5,
+            "width": 199.3,
+            "height": 18,
+            "right": 828.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "（每 1M tokens）",
+            "x": 835,
+            "y": 292.5,
+            "width": 96.5,
+            "height": 18,
+            "right": 931.5,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          }
+        ],
+        "providerLeaves": [
+          {
+            "text": "上下文 128K · 输出上限 8,192 ·",
+            "x": 660,
+            "y": 518.5,
+            "width": 167.3,
+            "height": 18,
+            "right": 827.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "输入价 USD 0.27 · 输出价 USD 1.10 ·",
+            "x": 834,
+            "y": 518.5,
+            "width": 199.3,
+            "height": 18,
+            "right": 1033.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "（每 1M tokens）",
+            "x": 1040,
+            "y": 518.5,
+            "width": 96.5,
+            "height": 18,
+            "right": 1136.5,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          }
+        ],
+        "defaultLeavesAll": [
+          {
+            "text": "上下文 128K · 输出上限 8,192 ·",
+            "x": 455,
+            "y": 292.5,
+            "width": 167.3,
+            "height": 18,
+            "right": 622.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "输入价 USD 0.27 · 输出价 USD 1.10 ·",
+            "x": 629,
+            "y": 292.5,
+            "width": 199.3,
+            "height": 18,
+            "right": 828.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "（每 1M tokens）",
+            "x": 835,
+            "y": 292.5,
+            "width": 96.5,
+            "height": 18,
+            "right": 931.5,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          }
+        ],
+        "providerLeavesAll": [
+          {
+            "text": "上下文 128K · 输出上限 8,192 ·",
+            "x": 660,
+            "y": 518.5,
+            "width": 167.3,
+            "height": 18,
+            "right": 827.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "输入价 USD 0.27 · 输出价 USD 1.10 ·",
+            "x": 834,
+            "y": 518.5,
+            "width": 199.3,
+            "height": 18,
+            "right": 1033.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "（每 1M tokens）",
+            "x": 1040,
+            "y": 518.5,
+            "width": 96.5,
+            "height": 18,
+            "right": 1136.5,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          }
+        ],
+        "params": {
+          "x": 1193,
+          "y": 515,
+          "width": 60,
+          "height": 24,
+          "right": 1253
+        },
+        "configure": {
+          "x": 1207,
+          "y": 555,
+          "width": 46,
+          "height": 24,
+          "right": 1253
+        },
+        "providerName": {
+          "x": 455,
+          "y": 519,
+          "width": 141,
+          "height": 17,
+          "right": 596
+        },
+        "texts": {
+          "oldOutput": false,
+          "oldInput": false
+        }
+      }
+    }
+  },
+  "checks": [
+    {
+      "id": "permission-before-390",
+      "label": "390 权限面点名 model.read 与租户管理员",
+      "ok": true,
+      "detail": "K\n2\n返回\n通用\n外观\n模型接入\n存储\n检查点\n能力\n密钥\n插件\n技能\n快捷键\n关于\n设置\n模型接入\n没有查看模型配置的权限\n需要 model.read 权限；请联系租\n户管理员授予，或换一个有权限的\n账号。\n重试"
+    },
+    {
+      "id": "permission-before-390-no-cards",
+      "label": "390 权限面不渲染模型卡",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "permission-before-1280",
+      "label": "1280 权限面点名 model.read 与租户管理员",
+      "ok": true,
+      "detail": "K\nKEEL\n2\n返回工作区\n常规\n通用\n外观\n配置\n模型接入\n存储\n检查点\n能力\n密钥\n插件\n技能\n参考\n快捷键\n关于\n设置\n模型接入\n没有查看模型配置的权限\n需要 model.read 权限；请联系租户管理员授予，或换一个有权限的账号。\n重试"
+    },
+    {
+      "id": "permission-before-1280-no-cards",
+      "label": "1280 权限面不渲染模型卡",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "permission-after-390",
+      "label": "390 权限面点名 model.read 与租户管理员",
+      "ok": true,
+      "detail": "K\n2\n返回\n通用\n外观\n模型接入\n存储\n检查点\n能力\n密钥\n插件\n技能\n快捷键\n关于\n设置\n模型接入\n没有查看模型配置的权限\n需要 model.read 权限；请联系租\n户管理员授予，或换一个有权限的\n账号。\n重试"
+    },
+    {
+      "id": "permission-after-390-no-cards",
+      "label": "390 权限面不渲染模型卡",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "incomplete-provider-390",
+      "label": "390 Provider 不完整时其完整模型行不是 可执行",
+      "ok": true,
+      "detail": {
+        "providerBadge": "不可用",
+        "modelState": "不可执行",
+        "cardText": "Solo OpenAI 兼容 · 服务地址未设置 不可用 不可用：Provider 的接口地址没有通过校 验。 api.baseUrl · base URL is required DeepSeek V4.1 Flash 不可执行 上下文 128K · 输出上限 8,192 输入价 USD 0.27 · 输出价 USD 1.10 每 1M tokens env:S2API_KEY 配置"
+      }
+    },
+    {
+      "id": "registry-missing-390",
+      "label": "390 注册表失败时所有 Provider 徽标是 不可用",
+      "ok": true,
+      "detail": {
+        "labels": [
+          "不可用",
+          "不可用",
+          "不可用",
+          "不可用"
+        ],
+        "configured": 0,
+        "unavailable": 4
+      }
+    },
+    {
+      "id": "permission-after-1280",
+      "label": "1280 权限面点名 model.read 与租户管理员",
+      "ok": true,
+      "detail": "K\nKEEL\n2\n返回工作区\n常规\n通用\n外观\n配置\n模型接入\n存储\n检查点\n能力\n密钥\n插件\n技能\n参考\n快捷键\n关于\n设置\n模型接入\n没有查看模型配置的权限\n需要 model.read 权限；请联系租户管理员授予，或换一个有权限的账号。\n重试"
+    },
+    {
+      "id": "permission-after-1280-no-cards",
+      "label": "1280 权限面不渲染模型卡",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "incomplete-provider-1280",
+      "label": "1280 Provider 不完整时其完整模型行不是 可执行",
+      "ok": true,
+      "detail": {
+        "providerBadge": "不可用",
+        "modelState": "不可执行",
+        "cardText": "Solo OpenAI 兼容 · 服务地址未设置 不可用 不可用：Provider 的接口地址没有通过校验。 api.baseUrl · base URL is required DeepSeek V4.1 Flash 不可执行 上下文 128K · 输出上限 8,192 · 输入价 USD 0.27 · 输出价 USD 1.10 · （每 1M tokens） 参数 env:S2API_KEY 复制 配置"
+      }
+    },
+    {
+      "id": "registry-missing-1280",
+      "label": "1280 注册表失败时所有 Provider 徽标是 不可用",
+      "ok": true,
+      "detail": {
+        "labels": [
+          "不可用",
+          "不可用",
+          "不可用",
+          "不可用"
+        ],
+        "configured": 0,
+        "unavailable": 4
+      }
+    },
+    {
+      "id": "P02-02",
+      "label": "390 settings-content 无横向滚动",
+      "ok": true,
+      "detail": {
+        "x": 69,
+        "y": 97,
+        "width": 320,
+        "height": 746,
+        "right": 389,
+        "clientWidth": 320,
+        "scrollWidth": 320,
+        "overflowX": "hidden"
+      }
+    },
+    {
+      "id": "P02-01-default",
+      "label": "390 默认卡事实容器右缘 ≤ 356",
+      "ok": true,
+      "detail": {
+        "x": 102,
+        "y": 384,
+        "width": 254,
+        "height": 58,
+        "right": 356
+      }
+    },
+    {
+      "id": "P02-01-provider",
+      "label": "390 Provider 首模型事实容器右缘 ≤ 356",
+      "ok": true,
+      "detail": {
+        "x": 102,
+        "y": 769,
+        "width": 247,
+        "height": 58,
+        "right": 349
+      }
+    },
+    {
+      "id": "P02-03-default-count",
+      "label": "390 default 四段事实齐全（含单位）",
+      "ok": true,
+      "detail": [
+        "上下文 128K · 输出上限 8,192",
+        "输入价 USD 0.27 · 输出价 USD 1.10",
+        "每 1M tokens"
+      ]
+    },
+    {
+      "id": "P02-03-default-right",
+      "label": "390 default 每条事实右缘 ≤ 356",
+      "ok": true,
+      "detail": [
+        {
+          "text": "上下文 128K · 输出上限 8,192",
+          "x": 102,
+          "y": 384.5,
+          "width": 160.4,
+          "height": 18,
+          "right": 262.4,
+          "fontSize": 12,
+          "color": "rgb(181, 181, 181)"
+        },
+        {
+          "text": "输入价 USD 0.27 · 输出价 USD 1.10",
+          "x": 102,
+          "y": 404.5,
+          "width": 192.3,
+          "height": 18,
+          "right": 294.3,
+          "fontSize": 12,
+          "color": "rgb(181, 181, 181)"
+        },
+        {
+          "text": "每 1M tokens",
+          "x": 102,
+          "y": 424.5,
+          "width": 72.5,
+          "height": 18,
+          "right": 174.5,
+          "fontSize": 12,
+          "color": "rgb(181, 181, 181)"
+        }
+      ]
+    },
+    {
+      "id": "P02-05-default-size",
+      "label": "390 default 事实字号 ≥ 12px",
+      "ok": true,
+      "detail": [
+        12,
+        12,
+        12
+      ]
+    },
+    {
+      "id": "P02-03-provider-count",
+      "label": "390 provider 四段事实齐全（含单位）",
+      "ok": true,
+      "detail": [
+        "上下文 128K · 输出上限 8,192",
+        "输入价 USD 0.27 · 输出价 USD 1.10",
+        "每 1M tokens"
+      ]
+    },
+    {
+      "id": "P02-03-provider-right",
+      "label": "390 provider 每条事实右缘 ≤ 356",
+      "ok": true,
+      "detail": [
+        {
+          "text": "上下文 128K · 输出上限 8,192",
+          "x": 102,
+          "y": 769.5,
+          "width": 160.4,
+          "height": 18,
+          "right": 262.4,
+          "fontSize": 12,
+          "color": "rgb(181, 181, 181)"
+        },
+        {
+          "text": "输入价 USD 0.27 · 输出价 USD 1.10",
+          "x": 102,
+          "y": 789.5,
+          "width": 192.3,
+          "height": 18,
+          "right": 294.3,
+          "fontSize": 12,
+          "color": "rgb(181, 181, 181)"
+        },
+        {
+          "text": "每 1M tokens",
+          "x": 102,
+          "y": 809.5,
+          "width": 72.5,
+          "height": 18,
+          "right": 174.5,
+          "fontSize": 12,
+          "color": "rgb(181, 181, 181)"
+        }
+      ]
+    },
+    {
+      "id": "P02-05-provider-size",
+      "label": "390 provider 事实字号 ≥ 12px",
+      "ok": true,
+      "detail": [
+        12,
+        12,
+        12
+      ]
+    },
+    {
+      "id": "P02-04-params",
+      "label": "390 参数命中区 ≥ 44×44",
+      "ok": true,
+      "detail": {
+        "x": 305,
+        "y": 717,
+        "width": 44,
+        "height": 44,
+        "right": 349
+      }
+    },
+    {
+      "id": "P02-04-configure",
+      "label": "390 配置高度 ≥ 44",
+      "ok": true,
+      "detail": {
+        "x": 310,
+        "y": 862,
+        "width": 46,
+        "height": 44,
+        "right": 356
+      }
+    },
+    {
+      "id": "P02-10-copy",
+      "label": "390 没有旧歧义句",
+      "ok": true,
+      "detail": {
+        "oldOutput": false,
+        "oldInput": false
+      }
+    },
+    {
+      "id": "P02-11-desktop-1024",
+      "label": "1024 内容无横向滚动",
+      "ok": true,
+      "detail": {
+        "x": 269,
+        "y": 97,
+        "width": 754,
+        "height": 802,
+        "right": 1023,
+        "clientWidth": 754,
+        "scrollWidth": 754,
+        "overflowX": "hidden"
+      }
+    },
+    {
+      "id": "P02-07-1024",
+      "label": "1024 三段事实完整可见",
+      "ok": true,
+      "detail": {
+        "leaves": [
+          {
+            "text": "上下文 128K · 输出上限 8,192 ·",
+            "x": 318,
+            "y": 292.5,
+            "width": 167.3,
+            "height": 18,
+            "right": 485.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "输入价 USD 0.27 · 输出价 USD 1.10 ·",
+            "x": 492,
+            "y": 292.5,
+            "width": 199.3,
+            "height": 18,
+            "right": 691.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "（每 1M tokens）",
+            "x": 698,
+            "y": 292.5,
+            "width": 96.5,
+            "height": 18,
+            "right": 794.5,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          }
+        ],
+        "cardContentRight": 974
+      }
+    },
+    {
+      "id": "P02-07-provider-1024",
+      "label": "1024 Provider 首模型三段事实完整可见",
+      "ok": true,
+      "detail": [
+        {
+          "text": "上下文 128K · 输出上限 8,192 ·",
+          "x": 523,
+          "y": 515.5,
+          "width": 167.3,
+          "height": 18,
+          "right": 690.3,
+          "fontSize": 12,
+          "color": "rgb(181, 181, 181)"
+        },
+        {
+          "text": "输入价 USD 0.27 · 输出价 USD 1.10 ·",
+          "x": 697,
+          "y": 515.5,
+          "width": 199.3,
+          "height": 18,
+          "right": 896.3,
+          "fontSize": 12,
+          "color": "rgb(181, 181, 181)"
+        },
+        {
+          "text": "（每 1M tokens）",
+          "x": 523,
+          "y": 535.5,
+          "width": 96.5,
+          "height": 18,
+          "right": 619.5,
+          "fontSize": 12,
+          "color": "rgb(181, 181, 181)"
+        }
+      ]
+    },
+    {
+      "id": "P02-07-unit-1024",
+      "label": "1024 每 1M tokens 不折行",
+      "ok": true,
+      "detail": {
+        "text": "（每 1M tokens）",
+        "x": 698,
+        "y": 292.5,
+        "width": 96.5,
+        "height": 18,
+        "right": 794.5,
+        "fontSize": 12,
+        "color": "rgb(181, 181, 181)"
+      }
+    },
+    {
+      "id": "P02-07-row-1024",
+      "label": "1024 名称 + 事实 + 参数同一行",
+      "ok": true,
+      "detail": {
+        "name": {
+          "x": 318,
+          "y": 526,
+          "width": 141,
+          "height": 17,
+          "right": 459
+        },
+        "facts": {
+          "x": 523,
+          "y": 515,
+          "width": 383,
+          "height": 38,
+          "right": 906
+        },
+        "params": {
+          "x": 914,
+          "y": 522,
+          "width": 60,
+          "height": 24,
+          "right": 974
+        }
+      }
+    },
+    {
+      "id": "P02-11-desktop-1280",
+      "label": "1280 内容无横向滚动",
+      "ok": true,
+      "detail": {
+        "x": 269,
+        "y": 97,
+        "width": 1010,
+        "height": 802,
+        "right": 1279,
+        "clientWidth": 1010,
+        "scrollWidth": 1010,
+        "overflowX": "hidden"
+      }
+    },
+    {
+      "id": "P02-07-1280",
+      "label": "1280 三段事实完整可见",
+      "ok": true,
+      "detail": {
+        "leaves": [
+          {
+            "text": "上下文 128K · 输出上限 8,192 ·",
+            "x": 375,
+            "y": 292.5,
+            "width": 167.3,
+            "height": 18,
+            "right": 542.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "输入价 USD 0.27 · 输出价 USD 1.10 ·",
+            "x": 549,
+            "y": 292.5,
+            "width": 199.3,
+            "height": 18,
+            "right": 748.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "（每 1M tokens）",
+            "x": 755,
+            "y": 292.5,
+            "width": 96.5,
+            "height": 18,
+            "right": 851.5,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          }
+        ],
+        "cardContentRight": 1173
+      }
+    },
+    {
+      "id": "P02-07-provider-1280",
+      "label": "1280 Provider 首模型三段事实完整可见",
+      "ok": true,
+      "detail": [
+        {
+          "text": "上下文 128K · 输出上限 8,192 ·",
+          "x": 580,
+          "y": 518.5,
+          "width": 167.3,
+          "height": 18,
+          "right": 747.3,
+          "fontSize": 12,
+          "color": "rgb(181, 181, 181)"
+        },
+        {
+          "text": "输入价 USD 0.27 · 输出价 USD 1.10 ·",
+          "x": 754,
+          "y": 518.5,
+          "width": 199.3,
+          "height": 18,
+          "right": 953.3,
+          "fontSize": 12,
+          "color": "rgb(181, 181, 181)"
+        },
+        {
+          "text": "（每 1M tokens）",
+          "x": 960,
+          "y": 518.5,
+          "width": 96.5,
+          "height": 18,
+          "right": 1056.5,
+          "fontSize": 12,
+          "color": "rgb(181, 181, 181)"
+        }
+      ]
+    },
+    {
+      "id": "P02-07-unit-1280",
+      "label": "1280 每 1M tokens 不折行",
+      "ok": true,
+      "detail": {
+        "text": "（每 1M tokens）",
+        "x": 755,
+        "y": 292.5,
+        "width": 96.5,
+        "height": 18,
+        "right": 851.5,
+        "fontSize": 12,
+        "color": "rgb(181, 181, 181)"
+      }
+    },
+    {
+      "id": "P02-07-row-1280",
+      "label": "1280 名称 + 事实 + 参数同一行",
+      "ok": true,
+      "detail": {
+        "name": {
+          "x": 375,
+          "y": 519,
+          "width": 141,
+          "height": 17,
+          "right": 516
+        },
+        "facts": {
+          "x": 580,
+          "y": 518,
+          "width": 525,
+          "height": 18,
+          "right": 1105
+        },
+        "params": {
+          "x": 1113,
+          "y": 515,
+          "width": 60,
+          "height": 24,
+          "right": 1173
+        }
+      }
+    },
+    {
+      "id": "P02-11-desktop-1440",
+      "label": "1440 内容无横向滚动",
+      "ok": true,
+      "detail": {
+        "x": 269,
+        "y": 97,
+        "width": 1170,
+        "height": 802,
+        "right": 1439,
+        "clientWidth": 1170,
+        "scrollWidth": 1170,
+        "overflowX": "hidden"
+      }
+    },
+    {
+      "id": "P02-07-1440",
+      "label": "1440 三段事实完整可见",
+      "ok": true,
+      "detail": {
+        "leaves": [
+          {
+            "text": "上下文 128K · 输出上限 8,192 ·",
+            "x": 455,
+            "y": 292.5,
+            "width": 167.3,
+            "height": 18,
+            "right": 622.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "输入价 USD 0.27 · 输出价 USD 1.10 ·",
+            "x": 629,
+            "y": 292.5,
+            "width": 199.3,
+            "height": 18,
+            "right": 828.3,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          },
+          {
+            "text": "（每 1M tokens）",
+            "x": 835,
+            "y": 292.5,
+            "width": 96.5,
+            "height": 18,
+            "right": 931.5,
+            "fontSize": 12,
+            "color": "rgb(181, 181, 181)"
+          }
+        ],
+        "cardContentRight": 1253
+      }
+    },
+    {
+      "id": "P02-07-provider-1440",
+      "label": "1440 Provider 首模型三段事实完整可见",
+      "ok": true,
+      "detail": [
+        {
+          "text": "上下文 128K · 输出上限 8,192 ·",
+          "x": 660,
+          "y": 518.5,
+          "width": 167.3,
+          "height": 18,
+          "right": 827.3,
+          "fontSize": 12,
+          "color": "rgb(181, 181, 181)"
+        },
+        {
+          "text": "输入价 USD 0.27 · 输出价 USD 1.10 ·",
+          "x": 834,
+          "y": 518.5,
+          "width": 199.3,
+          "height": 18,
+          "right": 1033.3,
+          "fontSize": 12,
+          "color": "rgb(181, 181, 181)"
+        },
+        {
+          "text": "（每 1M tokens）",
+          "x": 1040,
+          "y": 518.5,
+          "width": 96.5,
+          "height": 18,
+          "right": 1136.5,
+          "fontSize": 12,
+          "color": "rgb(181, 181, 181)"
+        }
+      ]
+    },
+    {
+      "id": "P02-07-unit-1440",
+      "label": "1440 每 1M tokens 不折行",
+      "ok": true,
+      "detail": {
+        "text": "（每 1M tokens）",
+        "x": 835,
+        "y": 292.5,
+        "width": 96.5,
+        "height": 18,
+        "right": 931.5,
+        "fontSize": 12,
+        "color": "rgb(181, 181, 181)"
+      }
+    },
+    {
+      "id": "P02-07-row-1440",
+      "label": "1440 名称 + 事实 + 参数同一行",
+      "ok": true,
+      "detail": {
+        "name": {
+          "x": 455,
+          "y": 519,
+          "width": 141,
+          "height": 17,
+          "right": 596
+        },
+        "facts": {
+          "x": 660,
+          "y": 518,
+          "width": 525,
+          "height": 18,
+          "right": 1185
+        },
+        "params": {
+          "x": 1193,
+          "y": 515,
+          "width": 60,
+          "height": 24,
+          "right": 1253
+        }
+      }
+    },
+    {
+      "id": "P126-state-390",
+      "label": "390 凭据不可解析的模型行不显示 可执行",
+      "ok": true,
+      "detail": {
+        "state": {
+          "text": "不可执行",
+          "x": 220,
+          "y": 493,
+          "width": 62,
+          "height": 20,
+          "right": 282
+        },
+        "providerBadge": {
+          "text": "不可用",
+          "x": 306,
+          "y": 302,
+          "width": 50,
+          "height": 20,
+          "right": 356
+        },
+        "row": {
+          "x": 102,
+          "y": 477,
+          "width": 254,
+          "height": 118,
+          "right": 356
+        },
+        "cardText": "Anthropic Anthropic Messages · https://api.anthropic.com 不可用 不可用：没有找到环境变量 ANTHROPIC_API_KEY；也没有同名租户密 钥或全局 API Key。 access.env · access.env (ANTHROPIC_API_KEY) is not set in this process, no secret named \"ANTHROPIC_API_KEY\" is stored for this tenant, and no API key is configured Claude Sonnet 5 不可执行 上下文 200K · 输出上限 8,192 输入价 USD 3.00 · 输出价 USD 15.00 每 1M tokens env:ANTHROPIC_API_KEY 配置",
+        "primary": {
+          "text": "不可用：没有找到环境变量",
+          "x": 120,
+          "y": 369.5,
+          "width": 144,
+          "height": 18,
+          "right": 264
+        },
+        "raw": {
+          "text": "access.env · access.env (ANTHROPIC_API_KEY)",
+          "x": 120,
+          "y": 425,
+          "width": 233.2,
+          "height": 12,
+          "right": 353.2
+        }
+      }
+    },
+    {
+      "id": "P126-issue-390",
+      "label": "390 IssueLine 主行是中文，原始 access.env 消息留在次级行",
+      "ok": true,
+      "detail": {
+        "cardText": "Anthropic Anthropic Messages · https://api.anthropic.com 不可用 不可用：没有找到环境变量 ANTHROPIC_API_KEY；也没有同名租户密 钥或全局 API Key。 access.env · access.env (ANTHROPIC_API_KEY) is not set in this process, no secret named \"ANTHROPIC_API_KEY\" is stored for this tenant, and no API key is configured Claude Sonnet 5 不可执行 上下文 200K · 输出上限 8,192 输入价 USD 3.00 · 输出价 USD 15.00 每 1M tokens env:ANTHROPIC_API_KEY 配置"
+      }
+    },
+    {
+      "id": "P126-before-390",
+      "label": "390 改动前同形数据确实显示 可执行 + 英文主行（前后对照有效）",
+      "ok": true,
+      "detail": {
+        "state": {
+          "text": "可执行",
+          "x": 220,
+          "y": 505,
+          "width": 50,
+          "height": 20,
+          "right": 270
+        },
+        "providerBadge": {
+          "text": "已配置",
+          "x": 306,
+          "y": 314,
+          "width": 50,
+          "height": 20,
+          "right": 356
+        },
+        "cardText": "Anthropic Anthropic Messages · https://api.anthropic.com 已配置 不可用：access.env (ANTHROPIC_API_KEY) is not set in this process, no secret named \"ANTHROPIC_API_KEY\" is stored for this tenant, and no API key is configured access.env Claude Sonnet 5 可执行 上下文 200K · 输出上限 8,192 输入价 USD 3.00 · 输出价 USD 15.00 每 1M tokens env:ANTHROPIC_API_KEY 配置"
+      }
+    },
+    {
+      "id": "P126-state-1280",
+      "label": "1280 凭据不可解析的模型行不显示 可执行",
+      "ok": true,
+      "detail": {
+        "state": {
+          "text": "不可执行",
+          "x": 493,
+          "y": 676,
+          "width": 62,
+          "height": 20,
+          "right": 555
+        },
+        "providerBadge": {
+          "text": "不可用",
+          "x": 1123,
+          "y": 573,
+          "width": 50,
+          "height": 20,
+          "right": 1173
+        },
+        "row": {
+          "x": 375,
+          "y": 670,
+          "width": 798,
+          "height": 32,
+          "right": 1173
+        },
+        "cardText": "Anthropic Anthropic Messages · https://api.anthropic.com 不可用 不可用：没有找到环境变量 ANTHROPIC_API_KEY；也没有同名租户密钥或全局 API Key。 access.env · access.env (ANTHROPIC_API_KEY) is not set in this process, no secret named \"ANTHROPIC_API_KEY\" is stored for this tenant, and no API key is configured Claude Sonnet 5 不可执行 上下文 200K · 输出上限 8,192 · 输入价 USD 3.00 · 输出价 USD 15.00 · （每 1M tokens） 参数 env:ANTHROPIC_API_KEY 复制 配置",
+        "primary": {
+          "text": "不可用：没有找到环境变量 ANTHROPIC_API_KEY；也没有同名租户密钥或全局 API Key。",
+          "x": 393,
+          "y": 622.5,
+          "width": 487.1,
+          "height": 18,
+          "right": 880.1
+        },
+        "raw": {
+          "text": "access.env · access.env (ANTHROPIC_API_KEY) is not set in this process, no secret named \"ANTHROPIC_API_KEY\" is stored for this tenant, and no API key is",
+          "x": 393,
+          "y": 642,
+          "width": 762.4,
+          "height": 12,
+          "right": 1155.4
+        }
+      }
+    },
+    {
+      "id": "P126-issue-1280",
+      "label": "1280 IssueLine 主行是中文，原始 access.env 消息留在次级行",
+      "ok": true,
+      "detail": {
+        "cardText": "Anthropic Anthropic Messages · https://api.anthropic.com 不可用 不可用：没有找到环境变量 ANTHROPIC_API_KEY；也没有同名租户密钥或全局 API Key。 access.env · access.env (ANTHROPIC_API_KEY) is not set in this process, no secret named \"ANTHROPIC_API_KEY\" is stored for this tenant, and no API key is configured Claude Sonnet 5 不可执行 上下文 200K · 输出上限 8,192 · 输入价 USD 3.00 · 输出价 USD 15.00 · （每 1M tokens） 参数 env:ANTHROPIC_API_KEY 复制 配置"
+      }
+    },
+    {
+      "id": "P126-before-1280",
+      "label": "1280 改动前同形数据确实显示 可执行 + 英文主行（前后对照有效）",
+      "ok": true,
+      "detail": {
+        "state": {
+          "text": "可执行",
+          "x": 493,
+          "y": 676,
+          "width": 50,
+          "height": 20,
+          "right": 543
+        },
+        "providerBadge": {
+          "text": "已配置",
+          "x": 1123,
+          "y": 567,
+          "width": 50,
+          "height": 20,
+          "right": 1173
+        },
+        "cardText": "Anthropic Anthropic Messages · https://api.anthropic.com 已配置 不可用：access.env (ANTHROPIC_API_KEY) is not set in this process, no secret named \"ANTHROPIC_API_KEY\" is stored for this tenant, and no API key is configured access.env Claude Sonnet 5 可执行 上下文 200K · 输出上限 8,192 · 输入价 USD 3.00 · 输出价 USD 15.00 · （每 1M tokens） 参数 env:ANTHROPIC_API_KEY 复制 配置"
+      }
+    },
+    {
+      "id": "P126-advanced-390",
+      "label": "390 高级触发器按钮本体 ≥44px",
+      "ok": true,
+      "detail": {
+        "text": "高级",
+        "x": 29,
+        "y": 679,
+        "width": 332,
+        "height": 44
+      }
+    },
+    {
+      "id": "P126-advanced-before-390",
+      "label": "390 改动前高级触发器确实只有 32px（前后对照有效）",
+      "ok": true,
+      "detail": {
+        "text": "高级",
+        "x": 29,
+        "y": 681,
+        "width": 332,
+        "height": 32
+      }
+    },
+    {
+      "id": "P126-diagnostics-390",
+      "label": "390 诊断触发器按钮本体 ≥44px",
+      "ok": true,
+      "detail": {
+        "text": "诊断",
+        "x": 102,
+        "y": 677,
+        "width": 254,
+        "height": 44
+      }
+    },
+    {
+      "id": "coverage",
+      "label": "每个改动视觉面都有证据或书面豁免（UNCOVERED=0）",
+      "ok": true,
+      "detail": {
+        "uncovered": 0,
+        "surfaces": 16
+      }
+    },
+    {
+      "id": "no-console-errors",
+      "label": "没有页面异常",
+      "ok": true,
+      "detail": []
+    }
+  ],
+  "errors": [],
+  "build": {
+    "commit": "cbddfd4a554dc5052d1e7cb9eab3ffa4a701f361",
+    "branch": "fix/keel-model-availability",
+    "dirtyFiles": []
+  },
+  "coverage": {
+    "surfaces": [
+      {
+        "surface": "模型接入页首：标题 + 目的句",
+        "files": [
+          "web/src/screens/settings.tsx"
+        ],
+        "evidence": [
+          "*-00-page-top.png"
+        ]
+      },
+      {
+        "surface": "当前默认模型卡：四段事实、主操作",
+        "files": [
+          "web/src/screens/settings.tsx",
+          "web/src/data/model-catalog.ts"
+        ],
+        "evidence": [
+          "*-01-default-card.png"
+        ]
+      },
+      {
+        "surface": "Provider 卡与模型行：事实/可用性徽标/参数/配置/凭据 chip",
+        "files": [
+          "web/src/screens/settings.tsx",
+          "web/src/data/model-catalog.ts"
+        ],
+        "evidence": [
+          "*-02-provider-first-model.png"
+        ]
+      },
+      {
+        "surface": "IssueLine：不可用原因的人话包装与原始信息",
+        "files": [
+          "web/src/screens/settings.tsx"
+        ],
+        "evidence": [
+          "*-04-provider-issue.png"
+        ]
+      },
+      {
+        "surface": "#126 凭据不可解析的模型行：服务端形状（executable:true + access.env issue）下不显示 可执行",
+        "files": [
+          "web/src/data/model-availability.ts",
+          "web/src/screens/settings.tsx",
+          "web/src/data/fixture.ts"
+        ],
+        "evidence": [
+          "*-08-credential-model-row.png"
+        ]
+      },
+      {
+        "surface": "#126 IssueLine 中文主行：真实 access.env 消息（不含 credential 单词）配原始 mono 行",
+        "files": [
+          "web/src/data/model-availability.ts",
+          "web/src/screens/settings.tsx"
+        ],
+        "evidence": [
+          "*-04-provider-issue.png",
+          "*-08-credential-model-row.png"
+        ]
+      },
+      {
+        "surface": "#126 高级折叠触发器：触摸宿主上按钮本体 44px",
+        "files": [
+          "web/src/ui/kit/components/collapsible.tsx",
+          "web/src/screens/settings.tsx"
+        ],
+        "evidence": [
+          "*-09-advanced-trigger.png"
+        ]
+      },
+      {
+        "surface": "#126 注册表失败时的 Provider 徽标：无解析行时 不可用（after-only；before 构建没有该开关）",
+        "files": [
+          "web/src/data/model-availability.ts",
+          "web/src/data/fixture.ts",
+          "web/src/data/store.ts"
+        ],
+        "evidence": [
+          "after-*-10-registry-missing.png"
+        ]
+      },
+      {
+        "surface": "#126 Provider 不完整时的徽标与模型行：Provider 不可用，完整模型也不可执行（after-only）",
+        "files": [
+          "web/src/data/model-availability.ts",
+          "web/src/data/fixture.ts",
+          "web/src/data/store.ts"
+        ],
+        "evidence": [
+          "after-*-11-incomplete-provider.png"
+        ]
+      },
+      {
+        "surface": "ModelMetadataDialog：摘要标签、首屏价格与高级折叠",
+        "files": [
+          "web/src/screens/settings.tsx",
+          "web/src/data/model-catalog.ts"
+        ],
+        "evidence": [
+          "*-05-model-metadata-dialog.png"
+        ]
+      },
+      {
+        "surface": "AdvancedCard：原始文档编辑与解析错误样式",
+        "files": [
+          "web/src/screens/settings.tsx"
+        ],
+        "evidence": [
+          "*-06-advanced-card.png"
+        ]
+      },
+      {
+        "surface": "ModelsDiagnostics：能力执行门表头",
+        "files": [
+          "web/src/screens/settings.tsx"
+        ],
+        "evidence": [
+          "*-07-models-diagnostics.png"
+        ]
+      },
+      {
+        "surface": "权限面：model.read 空态（真实 App shell）",
+        "files": [
+          "web/src/screens/settings.tsx",
+          "web/src/data/permissions.ts"
+        ],
+        "evidence": [
+          "*-03-permission.png"
+        ]
+      },
+      {
+        "surface": "ProbeStatusLine：探测延迟/错误文字",
+        "files": [
+          "web/src/screens/settings.tsx"
+        ],
+        "exemption": "只在一次 provider 探测请求后出现；结构与交互未改，仅字号 10→12 与 danger→foreground。截图需在夹具里伪造探测时序，收益低于成本；行为由 settings-provider-add 34 条用例覆盖。"
+      },
+      {
+        "surface": "ProviderAddDiscoverStep：添加流程的模型步骤",
+        "files": [
+          "web/src/screens/settings.tsx"
+        ],
+        "exemption": "本 change 未改该步骤布局；它共享的 ProbeStatusLine 见上一条。添加流程由 settings-provider-add 34 条用例与 keel-provider-add-ux 的既有证据覆盖。"
+      },
+      {
+        "surface": "provider-add-cleanup-notice：草稿清理未完成的提示",
+        "files": [
+          "web/src/screens/settings.tsx"
+        ],
+        "exemption": "只在一次失败的 Provider 草稿清理后出现（需要故意制造残留草稿）；本 change 只把明细行 10→12px，主提示与动作未改。由 settings-provider-add 的清理用例覆盖。"
+      }
+    ],
+    "uncovered": 0
+  },
+  "totals": {
+    "screenshots": 44,
+    "checks": 50,
+    "failedChecks": 0,
+    "errors": 0
+  }
+}
