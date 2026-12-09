@@ -51,6 +51,13 @@ jobs:
       # in release.yml; this makes sure the injector is not first run at tag.
       - name: inject-web-version test
         run: node scripts/inject-web-version.test.mjs
+      # The table-column gate is Node-only too: a row back on flex, a cell width
+      # beside `columns`, a missing/short template, or a status track too narrow
+      # for its badges must fail before the screen files are read.
+      - name: table columns gate
+        run: |
+          node scripts/table-columns.mjs --self-test
+          node scripts/table-columns.mjs --web web
       - name: gofmt
         run: |
           unformatted=$(gofmt -l .)

@@ -462,21 +462,21 @@ function RecordsGrid(props: { selectedId: () => string | null; inline: boolean }
   return (
     <View style={{ flexDirection: "row", gap: space.lg, minHeight: 0 }}>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Table testID="records-table" bare accessibilityLabel="记录列表">
+        <Table testID="records-table" bare columns="110px minmax(0, 1fr) 120px 150px 130px" accessibilityLabel="记录列表">
           <TableHeaderRow testID="records-table-head">
-            <Th width={110}>
+            <Th>
               <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>时间</Text>
             </Th>
             <Th>
               <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>事件</Text>
             </Th>
-            <Th width={120}>
+            <Th>
               <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>操作者</Text>
             </Th>
-            <Th width={150}>
+            <Th>
               <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>对象</Text>
             </Th>
-            <Th width={130}>
+            <Th>
               <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>结果</Text>
             </Th>
           </TableHeaderRow>
