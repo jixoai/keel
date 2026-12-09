@@ -998,6 +998,12 @@ export class KeelHttp implements SettingsApi, BoardApi {
    * only reaches the handler when it still matches: an old request for the
    * previous account must not clear the session the next account just opened. */
   private sessionGeneration = 0;
+  /** The owning store's session epoch (installed with the unauthorized handler).
+   * A store can replace this client with another one; the instance-local
+   * generation above would still match on the replaced instance, so the epoch is
+   * the per-session authority across every client the store ever used. A request
+   * captures it at send time; a 401 compares it with the live epoch. */
+  private sessionEpoch: (() => number) | null = null;
   /** Called on a 401 that means "the session is no longer valid" (an expired,
    * revoked or disabled session). The store turns that into the login gate; a
    * failed login attempt is not routed here. `generation` is the session the
@@ -1025,11 +1031,25 @@ export class KeelHttp implements SettingsApi, BoardApi {
   }
 
   /** Install the session-expiry callback (the store's login gate). It receives
-   * the generation the rejected request was sent under. */
+   * the session epoch the rejected request was sent under. */
   onUnauthorized(
-    handler: ((error: KeelApiError, path: string, generation: number) => void) | null,
+    handler: ((error: KeelApiError, path: string, epoch: number) => void) | null,
   ): void {
     this.unauthorizedHandler = handler;
+  }
+
+  /** Install the owning store's session epoch. The store owns the session, so
+   * the epoch survives this client being replaced: a request sent before a
+   * transport swap or a login is stale afterwards even if this instance's own
+   * generation never moved. */
+  setSessionEpoch(reader: (() => number) | null): void {
+    this.sessionEpoch = reader;
+  }
+
+  /** The session epoch in force: the store's when one is installed, else this
+   * instance's own generation. */
+  private currentEpoch(): number {
+    return this.sessionEpoch ? this.sessionEpoch() : this.sessionGeneration;
   }
 
   /** The bearer in force, if any (a test can assert the header). */
@@ -1085,9 +1105,10 @@ export class KeelHttp implements SettingsApi, BoardApi {
 
   async request(path: string, init?: RequestInit): Promise<Response> {
     // The session this request is sent under. A 401 that arrives after another
-    // account logged in belongs to the previous session: the handler compares
-    // this generation and leaves the new session alone.
-    const generation = this.sessionGeneration;
+    // account logged in (possibly through a replacement client) belongs to the
+    // previous session: the handler compares this epoch and leaves the new
+    // session alone.
+    const epoch = this.currentEpoch();
     const response = await this.fetchImpl(this.url(path), {
       ...init,
       headers: this.headersFor(init),
@@ -1104,13 +1125,13 @@ export class KeelHttp implements SettingsApi, BoardApi {
       if (
         response.status === 401 &&
         this.unauthorizedHandler &&
-        generation === this.sessionGeneration &&
+        epoch === this.currentEpoch() &&
         path !== "/v1/auth/login" &&
         path !== "/v1/auth/bootstrap" &&
         path !== "/v1/auth/webticket" &&
         !(path === "/v1/auth/password" && code === "invalid_credentials")
       ) {
-        this.unauthorizedHandler(error, path, generation);
+        this.unauthorizedHandler(error, path, epoch);
       }
       throw error;
     }

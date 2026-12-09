@@ -381,6 +381,71 @@ test("identity stream: a late 401 from the previous account does not log out the
   expect(store.authNotice()).toBe(null);
 });
 
+test("identity stream: a 401 on a replaced transport does not log out the new session", async () => {
+  const held = deferred();
+  let oldWhoamiCalls = 0;
+  let streamRequests = 0;
+  // The old client's fetch: its first whoami is held, then answers 401.
+  const oldFetch = (async (input: unknown) => {
+    const path = String(input).split("?")[0];
+    if (path === "/v1/identity/events") {
+      streamRequests += 1;
+      return { ok: true, status: 200, headers: { get: () => null }, body: null };
+    }
+    if (path === "/v1/auth/whoami") {
+      oldWhoamiCalls += 1;
+      await held.promise;
+      return json(401, { error: "invalid session", code: "invalid_session" });
+    }
+    return json(404, { error: "not found" });
+  }) as unknown as FetchLike;
+  // The replacement client's fetch: a live service where account B signs in.
+  const newFetch = (async (input: unknown) => {
+    const path = String(input).split("?")[0];
+    if (path === "/v1/auth/login") {
+      return json(200, {
+        authenticated: true,
+        mode: "required",
+        token: "keel_sess_b",
+        tenantId: "t-1",
+        account: { id: "acc-b", username: "admin", displayName: "管理员", isSuperAdmin: false },
+      });
+    }
+    if (path === "/v1/auth/whoami") {
+      return json(200, {
+        tenantId: "t-1",
+        account: { id: "acc-b", username: "admin", displayName: "管理员", kind: "human" },
+        permissions: { "app.read": "tenant" },
+      });
+    }
+    if (path === "/v1/capabilities") return json(200, { features: {} });
+    if (path === "/v1/sessions") return json(200, { sessions: [] });
+    return json(404, { error: "not found" });
+  }) as unknown as FetchLike;
+
+  // The store starts on the old client (the app's own transport).
+  setup(oldFetch, { "app.read": "tenant" });
+  const late = store.loadIdentity();
+  await waitFor(() => oldWhoamiCalls === 1, "old-client whoami in flight");
+
+  // The host replaces the transport (an embedded ChatView installing its own),
+  // then account B signs in on the replacement.
+  store.installChatTransport({ fetch: newFetch });
+  expect(await store.login("admin", "b-password")).toBe(true);
+  expect(store.auth()).toBe("ok");
+  expect(store.identity()?.accountId).toBe("acc-b");
+
+  // The old client answers 401 late. Its own generation never moved, but the
+  // store's session epoch did: the stale answer must not clear B.
+  held.release();
+  await late.catch(() => undefined);
+  await sleep(150);
+
+  expect(store.auth()).toBe("ok");
+  expect(store.identity()?.accountId).toBe("acc-b");
+  expect(store.authNotice()).toBe(null);
+});
+
 test("identity stream: logout closes the transport before the next account", async () => {
   const stream = liveStream();
   let streamRequests = 0;
@@ -1022,6 +1087,18 @@ test("identity stream: logout clears the identity/Bot chapters and drops an in-f
         permissions: { "app.read": "tenant", "account.read": "tenant", "bot.read": "tenant", "session.read": "tenant" },
       });
     }
+    if (path === "/v1/auth/login") {
+      // The second sign-in after the logout re-arms the downstream conditions:
+      // permissions and sessionsLoaded are set again, so a flush that ignored
+      // the stream session guard would reach the sessions read and be caught.
+      return json(200, {
+        authenticated: true,
+        mode: "required",
+        token: "keel_sess_b",
+        tenantId: "t-1",
+        account: { id: "acc-2", username: "wang", displayName: "王五", isSuperAdmin: false },
+      });
+    }
     return json(404, { error: "not found" });
   }) as unknown as FetchLike;
 
@@ -1048,14 +1125,24 @@ test("identity stream: logout clears the identity/Bot chapters and drops an in-f
   expect(identityAccess.accounts().length).toBe(0);
   expect(botAccess.bots().length).toBe(0);
 
+  // Sign in again: permissions and the loaded sessions flag are re-armed, so
+  // the flush's downstream sessions step would run if the stream did not stop
+  // this flush at its post-await session check. That makes the assertion below
+  // a real proof of the guard, not a consequence of logout clearing the gates.
+  expect(await store.login("wang", "b-password")).toBe(true);
+  expect(can("session.read")).toBe(true);
+  expect(store.sessionsLoaded()).toBe(true);
+  const sessionsAfterLogin = sessionCalls;
+
   // The held read settling afterwards must not repopulate the cleared stores:
   // the flush belongs to the ended session. The loaded sessions projection is
   // the observable downstream step: the stream's post-await session check must
-  // stop the flush before it reaches it, so its count stays at the pre-flush 1.
+  // stop the flush before it reaches it, so it adds no read.
   heldAccounts.release();
-  await sleep(200);
+  await sleep(250);
+  expect(sessionCalls).toBe(sessionsAfterLogin);
+  // The stale accounts answer is dropped by the accounts store's own token, so
+  // the next session's index stays empty until its own read.
   expect(identityAccess.accounts().length).toBe(0);
-  expect(botAccess.bots().length).toBe(0);
-  expect(sessionCalls).toBe(1);
 });
 

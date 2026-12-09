@@ -737,6 +737,12 @@ class KeelStore {
    * without importing the stream module (which imports us). */
   private identityStreamCloser: (() => void) | null = null;
   private identityStreamStarter: (() => void) | null = null;
+  /** The store's session epoch: bumped on every login/password answer and on
+   * every teardown. A 401 carries the epoch of the request that produced it; a
+   * stale one (from before this session, or from a transport the store has
+   * since replaced) must not clear the session now in force. The store owns the
+   * epoch, so it spans every client instance it ever installed. */
+  private sessionEpoch = 0;
   /** Per-module session teardown hooks (identity-access, bots and shares
    * register theirs at module load). clearSessionState runs them, so a
    * logout/401 drops every chapter's rows, drafts and tokens, not just the
@@ -1050,6 +1056,10 @@ class KeelStore {
    * the app (capabilities, whoami, the first session list). */
   private async finishSignIn(http: KeelHttp, session: AuthSessionView, token?: number) {
     if (token !== undefined && token !== this.detectToken) return;
+    // A new session begins here. Bumping the store epoch makes every 401 from
+    // the previous session (or from a client the store has since replaced)
+    // stale, so it cannot clear what this sign-in opens.
+    this.sessionEpoch += 1;
     this.http = http;
     this.client = http;
     this.mode.set("http");
@@ -1241,6 +1251,7 @@ class KeelStore {
     this.sessionsToken += 1;
     this.identityReadToken += 1;
     this.pluginsToken += 1;
+    this.sessionEpoch += 1;
     // The in-flight plugin read belongs to the ended session: its stale answer
     // will not clear the loading face (its finally is token-guarded), so the
     // teardown must. Otherwise the next account's loadPlugins early-returns on
@@ -1254,13 +1265,16 @@ class KeelStore {
    * disabled). The app returns to the login gate with a reason instead of
    * leaving a blank list behind. */
   private installUnauthorized(http: KeelHttp) {
-    http.onUnauthorized((error, _path, generation) => {
+    // The epoch is the store's, not this client's: a transport swap installs a
+    // new client while the old one's handler (and requests) may still be live.
+    http.setSessionEpoch(() => this.sessionEpoch);
+    http.onUnauthorized((error, _path, epoch) => {
       if (error.status !== 401) return;
       // A 401 belongs to the session the rejected request was sent under. The
-      // transport already drops one whose generation moved on (a late answer for
-      // the previous account); re-checking here keeps a handler wired before a
-      // later login from clearing the session that login just opened.
-      if (generation !== http.generation()) return;
+      // transport already drops a request whose epoch moved on; this second
+      // check covers a handler wired before the current login (a replaced
+      // client's closure) so it cannot clear the session that login opened.
+      if (epoch !== this.sessionEpoch) return;
       if (this.auth() === "unknown") return; // the boot probe owns that answer
       this.clearSessionState();
       this.auth.set("required");
