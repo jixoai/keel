@@ -715,6 +715,9 @@ class KeelStore {
    * authorized re-read follows it (the change cannot be lost in the gap). */
   private sessionsLoad: Promise<void> | null = null;
   private sessionsTrailing = false;
+  /** Bumped when a read starts and on logout: a late answer for a previous
+   * account must not merge into the current (or cleared) session list. */
+  private sessionsToken = 0;
   /** Test/host seam for the local self-update surface (Settings → About). */
   private updateClient: UpdateApi | null = null;
   /** Test/host seam for the identity/access surface (the identity harness
@@ -1204,6 +1207,7 @@ class KeelStore {
     this.sessionsLoading.set(false);
     this.sessionsLoad = null;
     this.sessionsTrailing = false;
+    this.sessionsToken += 1;
     this.resetSettingsState();
     this.http?.clearAuth();
   }
@@ -3204,24 +3208,33 @@ class KeelStore {
       this.sessionsTrailing = true;
       return this.sessionsLoad;
     }
-    this.sessionsLoad = this.doRefreshSessions().finally(() => {
+    const token = ++this.sessionsToken;
+    const read = this.doRefreshSessions(token);
+    let wrapped: Promise<void>;
+    wrapped = read.finally(() => {
+      // A later account's read (or a logout) owns the fields now; this
+      // settling promise must not clear or queue on its behalf.
+      if (this.sessionsLoad !== wrapped) return;
       this.sessionsLoad = null;
       if (this.sessionsTrailing) {
         this.sessionsTrailing = false;
         void this.refreshSessions();
       }
     });
-    return this.sessionsLoad;
+    this.sessionsLoad = wrapped;
+    return wrapped;
   }
 
-  private async doRefreshSessions(): Promise<void> {
+  private async doRefreshSessions(token: number): Promise<void> {
     try {
       const rows = await this.client.listSessions(60);
+      if (token !== this.sessionsToken) return;
       this.mergeSessions(rows);
       this.sessionsLoaded.set(true);
       this.sessionsError.set(null);
       void this.enrich(rows);
     } catch (error) {
+      if (token !== this.sessionsToken) return;
       if (error instanceof KeelApiError && error.status === 401) {
         // The session expired: back to the login gate instead of an error list.
         this.auth.set("required");
@@ -3235,7 +3248,9 @@ class KeelStore {
         this.sessionsError.set(messageOf(error));
       }
     } finally {
-      this.sessionsLoading.set(false);
+      // A stale answer belongs to a previous account and must not clear the
+      // current read's loading face.
+      if (token === this.sessionsToken) this.sessionsLoading.set(false);
     }
   }
 
