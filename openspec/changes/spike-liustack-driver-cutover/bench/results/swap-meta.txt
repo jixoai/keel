@@ -1,0 +1,7 @@
+date: 2026-12-04T14:00:34Z
+git: 79d0fe1fb0e8e4357469188a9a7dbc2eefd3c232
+go: go version go1.27.4 darwin/arm64
+modernc: modernc.org/sqlite v1.63.0
+liustack: github.com/liustack/sqlite v0.5.0
+shim: bench/swap/modernc-shim (authorizer no-op, Error.Code primary)
+code: adapter/store/pluginstorage unchanged from main; later spec/report commits do not affect it

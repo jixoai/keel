@@ -48,12 +48,14 @@ func TestSuperagentDoesNotImportBoardAdaptersOrDrivers(t *testing.T) {
 		"github.com/jixoai/keel-board/pgadapter",
 		"github.com/jixoai/keel-board/sqliteadapter",
 	}
-	// modernc.org/sqlite is allowed only through keel's own storage packages
-	// (internal/store, internal/pluginstorage): SQLite is the always-compiled
-	// standard storage, so the core store and the namespace provider link the
-	// driver unconditionally. The rule still forbids the driver whenever the
-	// chain crosses a keel-board package, which is what the board-adapter
-	// boundary actually protects.
+	// github.com/liustack/sqlite is allowed only through keel's own storage
+	// packages (internal/store, internal/pluginstorage): SQLite is the
+	// always-compiled standard storage, so the core store and the namespace
+	// provider link the driver unconditionally. The rule still forbids the
+	// driver whenever the chain crosses a keel-board package, which is what the
+	// board-adapter boundary actually protects. modernc.org/sqlite remains the
+	// board module's driver until keel-board moves; reaching it through a board
+	// adapter is the same boundary violation.
 	for pkg := range graph {
 		for _, prefix := range forbiddenAdapters {
 			if pkg != prefix && !strings.HasPrefix(pkg, prefix+"/") {
@@ -64,12 +66,16 @@ func TestSuperagentDoesNotImportBoardAdaptersOrDrivers(t *testing.T) {
 					superagentPluginImportPath, pkg, strings.Join(chain, "\n\t-> "))
 			}
 		}
-		if pkg != "modernc.org/sqlite" && !strings.HasPrefix(pkg, "modernc.org/sqlite/") {
-			continue
-		}
-		if chain := importChain(graph, superagentPluginImportPath, pkg); chain != nil && crossesBoardModule(chain) {
-			t.Errorf("boundary violated: %s must not depend on the SQL driver through a board package %s\nimport chain:\n\t%s",
-				superagentPluginImportPath, pkg, strings.Join(chain, "\n\t-> "))
+	}
+	for _, driver := range []string{"github.com/liustack/sqlite", "modernc.org/sqlite"} {
+		for pkg := range graph {
+			if pkg != driver && !strings.HasPrefix(pkg, driver+"/") {
+				continue
+			}
+			if chain := importChain(graph, superagentPluginImportPath, pkg); chain != nil && crossesBoardModule(chain) {
+				t.Errorf("boundary violated: %s must not depend on the SQL driver through a board package %s\nimport chain:\n\t%s",
+					superagentPluginImportPath, pkg, strings.Join(chain, "\n\t-> "))
+			}
 		}
 	}
 	for _, forbidden := range []string{
@@ -82,8 +88,8 @@ func TestSuperagentDoesNotImportBoardAdaptersOrDrivers(t *testing.T) {
 
 // crossesBoardModule reports whether any package in the import chain belongs to
 // the keel-board module. The driver itself is permitted only on a chain that
-// stays inside keel: reaching modernc.org/sqlite through a board adapter would
-// be the boundary violation.
+// stays inside keel: reaching a SQL driver through a board adapter would be the
+// boundary violation.
 func crossesBoardModule(chain []string) bool {
 	for _, pkg := range chain {
 		if pkg == boardModulePrefix || strings.HasPrefix(pkg, boardModulePrefix+"/") {

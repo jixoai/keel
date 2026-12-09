@@ -1,0 +1,26 @@
+{
+  "driver": "github.com/liustack/sqlite v0.6.1",
+  "keel_style_update_group": {
+    "String": "",
+    "Valid": false
+  },
+  "keel_style_update_memory": 0,
+  "keel_style_update_rows": 0,
+  "select_$2_$1_args_one_two": [
+    "one",
+    "two"
+  ],
+  "select_$2_$1_expected_sqlite": [
+    "two",
+    "one"
+  ],
+  "select_?2_?1_args_one_two": [
+    "two",
+    "one"
+  ],
+  "select_?2_?1_expected_sqlite": [
+    "two",
+    "one"
+  ]
+}
+liustack binds $N by argument appearance, not by N

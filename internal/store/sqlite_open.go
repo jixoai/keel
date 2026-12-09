@@ -1,6 +1,6 @@
 package store
 
-// SQLite is the always-compiled standard storage: modernc.org/sqlite is linked
+// SQLite is the always-compiled standard storage: github.com/liustack/sqlite is linked
 // into every build, so no tag selects this file.
 
 import (

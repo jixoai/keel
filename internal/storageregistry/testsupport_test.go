@@ -9,12 +9,12 @@ import (
 	"testing"
 	"time"
 
-	_ "modernc.org/sqlite"
+	_ "github.com/liustack/sqlite"
 
 	"github.com/jixoai/keel/internal/store/storage"
 )
 
-// sqliteSQLDB adapts a database/sql handle over modernc SQLite to storage.DB.
+// sqliteSQLDB adapts a database/sql handle over liustack SQLite to storage.DB.
 //
 // The production SQLite adapter is compiled only under the `sqlite` build tag,
 // and this slice must test the registry without depending on that tag. The

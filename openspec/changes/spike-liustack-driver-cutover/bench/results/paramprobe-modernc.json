@@ -1,0 +1,26 @@
+{
+  "driver": "modernc.org/sqlite v1.63.0",
+  "keel_style_update_group": {
+    "String": "group-A",
+    "Valid": true
+  },
+  "keel_style_update_memory": 4096,
+  "keel_style_update_rows": 1,
+  "note": "core SQLite binds $N as a named parameter in appearance order; ?N is positional index N",
+  "select_$2_$1_actual": [
+    "two",
+    "one"
+  ],
+  "select_$2_$1_core": [
+    "one",
+    "two"
+  ],
+  "select_?2_?1_actual": [
+    "two",
+    "one"
+  ],
+  "select_?2_?1_core": [
+    "two",
+    "one"
+  ]
+}

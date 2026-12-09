@@ -1,0 +1,26 @@
+{
+  "driver": "github.com/liustack/sqlite v0.6.1",
+  "keel_style_update_group": {
+    "String": "",
+    "Valid": false
+  },
+  "keel_style_update_memory": 0,
+  "keel_style_update_rows": 0,
+  "note": "core SQLite binds $N as a named parameter in appearance order; ?N is positional index N",
+  "select_$2_$1_actual": [
+    "one",
+    "two"
+  ],
+  "select_$2_$1_core": [
+    "one",
+    "two"
+  ],
+  "select_?2_?1_actual": [
+    "two",
+    "one"
+  ],
+  "select_?2_?1_core": [
+    "two",
+    "one"
+  ]
+}

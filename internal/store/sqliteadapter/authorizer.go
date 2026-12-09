@@ -4,38 +4,46 @@ package sqliteadapter
 //
 // A tenant file is opened twice:
 //
-//   - a privileged migration pool (no authorizer) that may create/drop tables
-//     and triggers, pin tenant_meta and run migrations. It exists only for the
-//     duration of one Open/Migrate and is never handed to callers.
+//   - a privileged migration pool (attach-deny only) that may create/drop
+//     tables and triggers, pin tenant_meta and run migrations. It exists only
+//     for the duration of one Open/Migrate and is never handed to callers.
 //   - a guarded runtime pool whose every physical connection carries the
 //     authorizer below. It denies main-schema DDL, writes to tenant_meta and
 //     PRAGMA writable_schema, so a Store callback can neither drop/replace the
 //     guard triggers nor rewrite the file identity.
 //
-// The mode is selected by constructing a private sqlite.Driver per pool and
-// registering the policy with Driver.RegisterConnectionHook. The process-level
-// driver is untouched, so another package's SQLite database (the board
-// adapter) keeps its own policy. The old process-wide ATTACH denial is kept for
-// the package-level driver as well.
+// liustack/sqlite v0.6.0+ exposes a per-connector authorizer
+// (WithAuthorizer) plus SQLite's own limits (WithLimit) and defensive mode
+// (WithDefensive). Each pool is its own connector, so the policy is bound to
+// exactly the pools this package opens. The process-wide connection hook of
+// modernc has no equivalent; a raw sql.Open("sqlite", ...) elsewhere in the
+// process is not covered (documented as a spike risk).
 
 import (
-	"context"
 	"database/sql"
-	"database/sql/driver"
-	"errors"
 	"strings"
 
-	"modernc.org/sqlite"
+	"github.com/liustack/sqlite"
 )
 
-// attachDenyOnly is the control-database policy: control writes need DDL, but
+// poolMode selects the connection rules for one pool. The migration, control,
+// WAL-checkpoint and watch pools all use the attach-deny policy; only the
+// tenant runtime pool installs the full tenant guard.
+type poolMode int
+
+const (
+	poolAttachDeny poolMode = iota
+	poolTenantGuard
+)
+
+// attachDenyOnly is the control/migration policy: those writes need DDL, but
 // no Keel SQLite connection may ATTACH another database file.
-func attachDenyOnly(action sqlite.AuthorizerActionCode, _, _, _, _ string) sqlite.AuthorizerReturnCode {
+func attachDenyOnly(action sqlite.AuthAction, _, _, _, _ string) (sqlite.AuthResult, error) {
 	switch action {
-	case sqlite.AuthAttach, sqlite.AuthDetach:
-		return sqlite.AuthorizerDeny
+	case sqlite.ActionAttach, sqlite.ActionDetach:
+		return sqlite.AuthDeny, nil
 	default:
-		return sqlite.AuthorizerOK
+		return sqlite.AuthAllow, nil
 	}
 }
 
@@ -52,97 +60,87 @@ func attachDenyOnly(action sqlite.AuthorizerActionCode, _, _, _, _ string) sqlit
 //     denied, so sqlite_schema and the file's durable mode cannot be edited;
 //   - ATTACH/DETACH is denied, so another file cannot be reached.
 //
-// Automatic indexes chosen by the query planner are allowed (arg1 is empty);
+// Automatic indexes chosen by the query planner are allowed (arg3 is empty);
 // denying them would break ordinary reads. Temp DDL is not needed by any Store
 // path and is denied so a temp table cannot shadow the unqualified tenant
 // tables.
-func tenantGuardAuthorizer(action sqlite.AuthorizerActionCode, arg1, arg2, _, _ string) sqlite.AuthorizerReturnCode {
+//
+// The driver's own statements (BEGIN/COMMIT/ROLLBACK and PRAGMA data_version)
+// are allowed; neededByDriver is the authoritative list for those.
+func tenantGuardAuthorizer(action sqlite.AuthAction, arg3, arg4, _, _ string) (sqlite.AuthResult, error) {
+	if sqlite.NeededByDriver(action, arg3, arg4) {
+		return sqlite.AuthAllow, nil
+	}
 	switch action {
-	case sqlite.AuthAttach, sqlite.AuthDetach:
-		return sqlite.AuthorizerDeny
-	case sqlite.AuthPragma:
-		switch strings.ToLower(arg1) {
+	case sqlite.ActionAttach, sqlite.ActionDetach:
+		return sqlite.AuthDeny, nil
+	case sqlite.ActionPragma:
+		switch strings.ToLower(arg3) {
 		case "writable_schema", "synchronous", "journal_mode", "query_only",
 			"foreign_keys", "ignore_check_constraints", "locking_mode",
 			"busy_timeout", "user_version", "application_id",
 			"schema_version", "legacy_file_format":
 			// Reads of these pragmas are used by Open/verification; only a
 			// value-setting statement changes durability or integrity.
-			if strings.TrimSpace(arg2) != "" {
-				return sqlite.AuthorizerDeny
+			if strings.TrimSpace(arg4) != "" {
+				return sqlite.AuthDeny, nil
 			}
 		case "recursive_triggers":
 			// A plain read has no value and stays allowed; disabling the
 			// setting would let INSERT OR REPLACE delete a conflicting foreign
 			// row without firing its DELETE trigger.
-			if strings.TrimSpace(arg2) != "" {
-				return sqlite.AuthorizerDeny
+			if strings.TrimSpace(arg4) != "" {
+				return sqlite.AuthDeny, nil
 			}
 		}
-	case sqlite.AuthInsert, sqlite.AuthUpdate, sqlite.AuthDelete:
-		if strings.EqualFold(arg1, tenantMetaTable) || strings.EqualFold(arg1, "schema_migrations") {
-			return sqlite.AuthorizerDeny
+	case sqlite.ActionInsert, sqlite.ActionUpdate, sqlite.ActionDelete:
+		if strings.EqualFold(arg3, tenantMetaTable) || strings.EqualFold(arg3, "schema_migrations") {
+			return sqlite.AuthDeny, nil
 		}
-	case sqlite.AuthCreateTable, sqlite.AuthCreateTempTable,
-		sqlite.AuthDropTable, sqlite.AuthDropTempTable,
-		sqlite.AuthAlterTable,
-		sqlite.AuthCreateTrigger, sqlite.AuthCreateTempTrigger,
-		sqlite.AuthDropTrigger, sqlite.AuthDropTempTrigger,
-		sqlite.AuthCreateView, sqlite.AuthCreateTempView,
-		sqlite.AuthDropView, sqlite.AuthDropTempView,
-		sqlite.AuthCreateVTable, sqlite.AuthDropVTable:
-		return sqlite.AuthorizerDeny
-	case sqlite.AuthCreateIndex, sqlite.AuthCreateTempIndex,
-		sqlite.AuthDropIndex, sqlite.AuthDropTempIndex:
-		// arg1 is the index name. An empty name is an automatic index the
+	case sqlite.ActionCreateTable, sqlite.ActionCreateTempTable,
+		sqlite.ActionDropTable, sqlite.ActionDropTempTable,
+		sqlite.ActionAlterTable,
+		sqlite.ActionCreateTrigger, sqlite.ActionCreateTempTrigger,
+		sqlite.ActionDropTrigger, sqlite.ActionDropTempTrigger,
+		sqlite.ActionCreateView, sqlite.ActionCreateTempView,
+		sqlite.ActionDropView, sqlite.ActionDropTempView,
+		sqlite.ActionCreateVtable, sqlite.ActionDropVtable:
+		return sqlite.AuthDeny, nil
+	case sqlite.ActionCreateIndex, sqlite.ActionCreateTempIndex,
+		sqlite.ActionDropIndex, sqlite.ActionDropTempIndex:
+		// arg3 is the index name. An empty name is an automatic index the
 		// planner creates for a read; any explicit index DDL is denied.
-		if arg1 != "" {
-			return sqlite.AuthorizerDeny
+		if arg3 != "" {
+			return sqlite.AuthDeny, nil
 		}
 	}
-	return sqlite.AuthorizerOK
+	return sqlite.AuthAllow, nil
 }
 
-// modeConnector binds one private driver mode to one DSN. It exists because
-// modernc's package-level Driver is process-global; a private Driver keeps the
-// policy on exactly the pools this package opens.
-type modeConnector struct {
-	driver *sqlite.Driver
-	dsn    string
+// poolOptions returns the connector options for a pool mode. SQLite's own
+// LimitAttached=0 and DBCONFIG_DEFENSIVE back up the authorizer: the limit
+// refuses a second database at the engine level, and defensive mode makes
+// PRAGMA writable_schema a no-op if a path ever bypasses the callback.
+func poolOptions(mode poolMode) []sqlite.Option {
+	opts := []sqlite.Option{sqlite.WithLimit(sqlite.LimitAttached, 0)}
+	switch mode {
+	case poolTenantGuard:
+		opts = append(opts, sqlite.WithAuthorizer(tenantGuardAuthorizer), sqlite.WithDefensive())
+	default:
+		opts = append(opts, sqlite.WithAuthorizer(attachDenyOnly))
+	}
+	return opts
 }
 
-// Connect implements driver.Connector.
-func (c *modeConnector) Connect(ctx context.Context) (driver.Conn, error) {
-	if err := ctx.Err(); err != nil {
+// openPool opens a database/sql pool over one connection policy.
+func openPool(dsn string, mode poolMode, maxOpen int) (*sql.DB, error) {
+	connector, err := sqlite.NewConnector(dsn, poolOptions(mode)...)
+	if err != nil {
 		return nil, err
 	}
-	return c.driver.Open(c.dsn)
-}
-
-// Driver implements driver.Connector.
-func (c *modeConnector) Driver() driver.Driver { return c.driver }
-
-// newModeConnector builds a private driver whose new connections install fn
-// (nil means no authorizer) and returns a connector for dsn.
-func newModeConnector(dsn string, fn sqlite.AuthorizerFn) driver.Connector {
-	drv := &sqlite.Driver{}
-	if fn != nil {
-		drv.RegisterConnectionHook(func(conn sqlite.ExecQuerierContext, _ string) error {
-			registerer, ok := conn.(sqlite.AuthorizerRegisterer)
-			if !ok {
-				return errors.New("sqliteadapter: driver connection does not support authorizers")
-			}
-			return registerer.RegisterAuthorizer(fn)
-		})
-	}
-	return &modeConnector{driver: drv, dsn: dsn}
-}
-
-// openPool opens a database/sql pool over one private driver mode.
-func openPool(dsn string, fn sqlite.AuthorizerFn, maxOpen int) *sql.DB {
-	db := sql.OpenDB(newModeConnector(dsn, fn))
+	db := sql.OpenDB(connector)
 	db.SetMaxOpenConns(maxOpen)
 	db.SetMaxIdleConns(maxOpen)
 	db.SetConnMaxLifetime(0)
-	return db
+	return db, nil
 }

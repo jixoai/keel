@@ -7,7 +7,7 @@ package store
 // recovery truth. PostgreSQL evaluates the predicates with jsonb operators
 // (payload->>'actor', payload->>'counted'); the tenant file stores payload as
 // TEXT JSON, so the same predicates run through json_extract (SQLite's JSON1,
-// built into modernc's SQLite). A malformed payload reads as no field, which is
+// built into the SQLite engine). A malformed payload reads as no field, which is
 // exactly PostgreSQL's COALESCE default.
 //
 // Reads only: these are WAL reads on the tenant's file. A tenant that has no

@@ -1,0 +1,7 @@
+host: Apple M1, 16 GiB, macOS 27.2.0 arm64
+go: go1.27.4 darwin/arm64
+drivers: modernc.org/sqlite v1.63.0; github.com/liustack/sqlite v0.6.1; github.com/ncruces/go-sqlite3 v0.38.2
+host load during benchmark: 280-370 (1-minute average), shared host with unrelated rust builds
+result sets:
+  results/     3 sequential repeats per shape (driver blocks run one after the other)
+  paired/      5 paired repeats per shape, driver order alternates; ncruces 3 repeats

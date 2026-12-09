@@ -671,7 +671,7 @@ func (b *sqliteBackend) deleteProfile(ctx context.Context, tenantID, profileID u
 func scanBotSQLiteProfile(row storage.Row) (BotRecord, error) {
 	// The profile id is scanned as text and parsed here; the generic scanner
 	// above relies on database/sql converting a uuid.UUID destination, which
-	// modernc does not do. This adapter is the one bots use.
+	// the core PostgreSQL path does not do. This adapter is the one bots use.
 	var (
 		record       BotRecord
 		rawTenant    string

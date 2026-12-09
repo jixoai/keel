@@ -1,0 +1,40 @@
+{
+  "driver": "github.com/ncruces/go-sqlite3 v0.38.2",
+  "mode": "tx",
+  "workers": 8,
+  "inserts_per_worker": 2000,
+  "batch": 1,
+  "total_insert_attempts": 0,
+  "duration_ms": 12209.658,
+  "throughput_inserts_per_sec": 1310.4379798045247,
+  "throughput_transactions_per_sec": 0,
+  "successes": 16000,
+  "failures": 0,
+  "busy_errors": 0,
+  "locked_errors": 0,
+  "latency": {
+    "count": 16000,
+    "mean_us": 5892.4140625,
+    "p50_us": 613,
+    "p95_us": 13229,
+    "p99_us": 139604,
+    "max_us": 769572
+  },
+  "memory": {
+    "rss_before_bytes": 9076736,
+    "rss_after_bytes": 19316736,
+    "rss_peak_bytes": 19316736,
+    "go_heap_before_bytes": 0,
+    "go_heap_after_bytes": 1500648,
+    "go_sys_after_bytes": 18630920
+  },
+  "db_path": "/var/folders/tn/y_b12zxs2dldn8thmfnpy9c80000gp/T/keel-sqlite-bench-3669112540",
+  "db_bytes": 5935104,
+  "wal_bytes": 17542992,
+  "workload": "event",
+  "operations": 16000,
+  "throughput_ops_per_sec": 1310.4379798045247,
+  "started_at": "2026-12-09T08:28:12Z",
+  "go_version": "go1.27.4",
+  "platform": "darwin/arm64"
+}
