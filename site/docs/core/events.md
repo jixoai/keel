@@ -146,7 +146,7 @@ it to answer a harder question: **is any input still unanswered?**
   assistant carrying `inputSeqs`, inputs are judged by the watermark; from that point on,
   `inputSeqs` decides. `runs.pending_input` and `runs.read_watermark` survive a takeover precisely
   so a drain/kill/exit does not swallow unread input
-  (`internal/kernel/schema/0004-pending-input.sql:25`, `docs/HANDOFF.md:150`).
+  (`internal/kernel/schema/0004-pending-input.sql:25`, `docs/HANDOFF.md:156`).
 
 ## 6. Settling: the status policy
 

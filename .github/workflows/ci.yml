@@ -192,6 +192,19 @@ jobs:
       - name: docker build
         run: docker build -t keel:ci .
 
+  citations:
+    # The site's path:line lock is a hard gate. It is Node-only (no pnpm
+    # install): a moved or edited source line that a site page cites must be
+    # repointed in the same change, not discovered by the main-branch deploy.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: "26"
+      - name: site citations (path:line lock)
+        run: node site/scripts/check-citations.mjs
+
   chaos-nightly:
     # The 10-minute random-SIGKILL soak: cmd/chaos restarts the runtime every
     # 30s while clients keep posting input, then asserts the ledger invariants

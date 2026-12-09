@@ -224,7 +224,7 @@ both are described on [Placement and groups](/core/placement), and the isolation
 ## 5. Handoff: how the workbench is swapped
 
 Go services are compiled into the binary — there is no in-process hot-plug. The upgrade primitive
-is the shift change, and it is defined step by step in `docs/HANDOFF.md:75`:
+is the shift change, and it is defined step by step in `docs/HANDOFF.md:81`:
 
 1. The new runtime starts with the new loadout and reaches `ready`.
 2. The old runtime enters **handoff drain**: it stops claiming new runs, but keeps accepting
@@ -234,7 +234,7 @@ is the shift change, and it is defined step by step in `docs/HANDOFF.md:75`:
 4. The new runtime claims with `epoch+1` and rebuilds from the ledger.
 5. SSE clients reconnect with `Last-Event-ID`; the first frame is `cursor+1`.
 
-The five safety points (`docs/HANDOFF.md:100`) and the invariants (`docs/HANDOFF.md:110`) are the
+The five safety points (`docs/HANDOFF.md:106`) and the invariants (`docs/HANDOFF.md:116`) are the
 acceptance criteria: user message committed → continue from that seq; assistant tool call committed
 but result missing → the tool is re-executed (at-least-once, exactly one final result); tool result
 committed → continue without re-executing; mid-model-stream → drop the partial, no half message;
@@ -245,7 +245,7 @@ cursor, and every run converges to `done` or `failed`.
 Fencing is what makes this safe: an old owner's `Commit` carries the epoch it claimed under; after
 the new owner claims, the epoch is higher and old-epoch commits are refused. An owner that gets
 refused must stop retrying and exit — it must not repackage local results as a "new commit"
-(`docs/HANDOFF.md:93`). The kernel rejects stale writers by re-reading owner+epoch under the
+(`docs/HANDOFF.md:99`). The kernel rejects stale writers by re-reading owner+epoch under the
 session row lock at the linearisation point (`docs/SERVICE-GRAPH.md:199`).
 
 **Upgrade discipline:** drain the old process first, then start the new binary. Old binaries do not
@@ -253,7 +253,7 @@ pass through the fence (`store.AppendEvent` does not look at the epoch), so a va
 add unfenced rows while a new owner holds the lease. Shutdown drain (SIGTERM) differs from handoff
 drain: shutdown keeps the existing semantics of refusing new writes and abandons in-flight runs
 (no finish, no release), so their lease expires after a bounded TTL before the new process can take
-over (`docs/HANDOFF.md:24`).
+over (`docs/HANDOFF.md:30`).
 
 ## 6. Backpressure: bandwidth is the explicit ceiling
 

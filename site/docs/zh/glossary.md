@@ -33,7 +33,7 @@ sidebar: false
 | --- | --- | --- |
 | **账本（Ledger）** | 只追加的事件日志；唯一真值。投影与 checkpoint 皆由它派生。 | `docs/KERNEL.md` |
 | **事件 kind** | durable 事实的闭集词汇——**共 25 个已注册 kind**：`user.message`、`assistant.message`、`tool.result`、`compaction`、`run.started`/`run.failed`（保留）、`run.finished`（携带 `run` 键）、`external.event`、六个 `task.*`、`fs.write`/`fs.capture`/`fs.capture_failed`，以及 system 类 `config.rotated`、`placement.joined`/`placement.left`、`supervision.escalated`、`guardrail.tripped`、`resume.attempt`、`notification.ack`/`notification.push_sent`。 | `internal/kernel/validate.go:46` |
-| **seq** | 会话内事件序号；客户端续传的游标（`id: <seq>`）。 | `internal/httpapi/server.go:628` |
+| **seq** | 会话内事件序号；客户端续传的游标（`id: <seq>`）。 | `internal/httpapi/server.go:663` |
 | **会话（Session）** | 一段对话：一份事件日志，任一时刻至多一个写者。 | `docs/KERNEL.md` |
 | **run / attempt** | 会话待办工作的一次执行。一个 run 可被多次 attempt（重试）；每次 attempt 被 claim、围栏与结算。 | `internal/kernel/lease.go`、`internal/agent/worker.go:223` |
 | **claim / lease / epoch** | 内核的所有权机制：owner 获得带 fencing 令牌 `owner@epoch` 的租约；过期 owner 被拒。 | `internal/kernel/lease.go:16` |

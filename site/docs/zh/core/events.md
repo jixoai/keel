@@ -121,7 +121,7 @@ handoff drain 期间 edge 输入照常落账（这就是「换进程时用户还
 - `read_watermark` 保留为诊断与**老日志/升级前缀**的判定：第一条带 `inputSeqs` 的 assistant 之前按
   水位判定，从此之后由 `inputSeqs` 决定。`runs.pending_input` 与 `runs.read_watermark` 能跨接管存活，
   正是为了让 drain/kill/退出不吞掉未读输入
-  （`internal/kernel/schema/0004-pending-input.sql:25`、`docs/HANDOFF.md:150`）。
+  （`internal/kernel/schema/0004-pending-input.sql:25`、`docs/HANDOFF.md:156`）。
 
 ## 6. 结算：状态策略
 

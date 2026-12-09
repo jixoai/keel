@@ -127,7 +127,7 @@ This mirrors how the TUI already treats the web: same data, different
 rendering surface (`docs/WEBUI.md`). Note the packaging limit: `nsh package`
 has no `tui` target, so the TUI runs from a development host
 (`nsh run --target tui`) or an embedded `nsh-platform-tui`, and `KEEL_TUI_BIN`
-points at a user-supplied binary (`cmd/keel/tui.go:25`; `web/README.md:257`).
+points at a user-supplied binary (`cmd/keel/tui.go:25`; `web/README.md:283`).
 
 ## 5. What a plugin UI author should not do
 

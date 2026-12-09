@@ -14,11 +14,11 @@ SHA 才有意义。
 
 | 版本号 | 位置 | 含义 |
 |---|---|---|
-| 产品版本 | `cmd/keel/main.go:31` | 发版号（`0.9.2`）；`keel version` 输出的就是它 |
+| 产品版本 | `cmd/keel/main.go:31` | 发版号（`0.12.0`）；`keel version` 输出的就是它 |
 | HarnessAPI 版本 | `harnessapi.APIVersion` | `/v1` 契约；客户端只锁 major 并查 `/v1/capabilities` |
 
 常量上方的注释写明了这个区分（`cmd/keel/main.go:29`），`printVersion` 渲染 `keel <version>`
-以及构建信息（`cmd/keel/main.go:164`）。改产品版本是一次源码变更：像其他改动一样提交、评审、打 tag。
+以及构建信息（`cmd/keel/main.go:167`）。改产品版本是一次源码变更：像其他改动一样提交、评审、打 tag。
 
 ## 2. tag 是触发器，门禁先跑
 
@@ -27,7 +27,7 @@ SHA 才有意义。
 
 ```bash
 # 门禁在本地做的事
-go run ./cmd/keel version          # 输出：keel 0.9.2
+go run ./cmd/keel version          # 输出：keel 0.12.0
 # tag 必须是 v + 这个数字，否则在发布前失败
 ```
 
@@ -69,7 +69,7 @@ macOS 的 `keel install` 用同一个二进制生成 ad-hoc 签名的 `.app`。*
 编译绿灯宣称 Windows 已验证。
 
 TUI 不是打包产物：`nsh package` 没有 `tui` target，所以 `keel tui` 只能跑在开发宿主
-（`nsh run --target tui`）或嵌入的 `nsh-platform-tui` 上（`web/README.md:257`）。
+（`nsh run --target tui`）或嵌入的 `nsh-platform-tui` 上（`web/README.md:283`）。
 
 ## 4. 流水线顺序
 
@@ -195,7 +195,7 @@ KEEL_DOWNLOAD_MIRROR='https://mirror.example/fetch?url={url}' ./keel update
 
 使用**外部 PostgreSQL mount** 的服务器部署，升级原语是**换班**，不是热拔插：先把旧进程
 排水，再启动新二进制。新旧写者绝不能并存，因为旧写路径不经过 fencing 检查
-（`docs/HANDOFF.md:24`）。默认 **SQLite mount** 没有跨进程租约：停掉旧进程，替换二进制后
+（`docs/HANDOFF.md:30`）。默认 **SQLite mount** 没有跨进程租约：停掉旧进程，替换二进制后
 再启动；绝不要让两个写者指向同一组 SQLite 文件。
 
 ```bash
@@ -210,11 +210,11 @@ curl -sS "$OLD/v1/runtime/status" -H "Authorization: Bearer $KEEL_ADMIN_KEY"
 ```
 
 handoff 期间旧进程停止领取新 run，但继续接受 edge 输入；在途 run 排水到提交边界，未提交的 partial
-（半条流式消息、执行中的工具）在截止时丢弃（`docs/HANDOFF.md:78`）。新 owner 以 `epoch+1` 接班并
+（半条流式消息、执行中的工具）在截止时丢弃（`docs/HANDOFF.md:84`）。新 owner 以 `epoch+1` 接班并
 从账本重建；SSE 客户端带 `Last-Event-ID` 重连，首帧 = 游标+1。
 
 SIGTERM 是 **shutdown** 排水，不是 handoff：它拒绝新写、放弃在途 run（不 Finish 也不 release），
-因此新进程可能等一个有界租约 TTL（`docs/HANDOFF.md:83`）。
+因此新进程可能等一个有界租约 TTL（`docs/HANDOFF.md:89`）。
 
 ### Daemon 所有的监听器
 
@@ -225,14 +225,14 @@ daemon 释放监听器，successor 在有界窗口内重试对同一地址 `net.
 
 ## 8. 回滚
 
-回滚是同一套协议的逆过程（`docs/HANDOFF.md:39`）：
+回滚是同一套协议的逆过程（`docs/HANDOFF.md:45`）：
 
 1. **先排水**——handoff 模式或 SIGTERM；确认 `claiming=false` 且 `inFlightRuns=0`，或等截止。
 2. **停新进程、起旧二进制**，同一个 DSN。旧二进制能容忍新列，因为迁移是增量的。
 3. **绝不让两个写者并存。** 回滚与升级遵守同一条铁律。
 4. **不回滚数据。** 账本只追加；旧读取器会跳过未知事件 kind，客户端可能要自行过滤。
 5. **预期一个有界窗口**：旧式 `Finish` 不清 `sessions.lease_until`，某会话可能一个 TTL 内领不到；
-   `KEEL_LEASE_MS` 可调小（`docs/HANDOFF.md:51`）。
+   `KEEL_LEASE_MS` 可调小（`docs/HANDOFF.md:57`）。
 
 至于发布本身：已公布的 tag 是不可变的。工作流的上传步骤用 `--clobber`，那是修复一次半途失败的
 重跑，不是用来改用户已经校验过的字节。修复请发新的补丁版本。

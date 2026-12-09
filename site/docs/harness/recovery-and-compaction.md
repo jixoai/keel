@@ -68,7 +68,7 @@ If an attempt failed terminally (provider error), the input stays owed and the
 next claim retries it. An operator or client can also re-ask a committed input
 explicitly: `POST /v1/sessions/{id}/retry` commits the same text under a new
 request id and records `retryOf` (the seq it re-asks) in the payload
-(`internal/httpapi/server.go:156`, `internal/httpapi/input_commit.go:42`).
+(`internal/httpapi/server.go:178`, `internal/httpapi/input_commit.go:42`).
 
 ## 3. Handoff: recovering across processes
 
@@ -94,7 +94,7 @@ old runtime                                    new runtime
 - Two drain modes: `shutdown` (SIGTERM path — in-flight runs are abandoned and
   their leases expire) and `handoff` (in-flight runs settle at their commit
   boundary and the lease is cleared) (`docs/HANDOFF.md`, `POST
-  /v1/runtime/drain` in `internal/httpapi/runtime.go:178`).
+  /v1/runtime/drain` in `internal/httpapi/runtime.go:183`).
 - Audit: `runtime_instances` and `handoffs` record old/new runtime, loadout
   revision, epoch and in-flight counts; `GET /v1/runtime/status` exposes
   `runtimeId`, drain mode, `claiming` and `inFlightRuns` (`docs/HANDOFF.md`).
