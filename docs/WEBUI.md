@@ -26,8 +26,9 @@ script，第三方部署的 CSP 只要允许同源脚本（`script-src 'self'`�
 在 CI 里覆盖注入契约。
 
 `keel serve` 同源托管该产物（`web/dist` 下的嵌套根会被自动识别）；未构建时 `/` 返回 JSON 404
-并给出构建指引。TUI 由 `keel tui` 启动（`KEEL_TUI_BIN` 或 `nsh run --target tui` 开发宿主；
-`nsh package` 没有 tui target，见 `web/README.md:167`）。
+并给出构建指引。TUI 由 `keel tui` 启动（`KEEL_TUI_BIN` 或 `nsh run --target tui` 开发宿主）。
+NSH 0.9 起 `nsh package --target tui` 已可打包终端产物，但 keel 的发布流水线仍不构建它——这是
+本仓缺口，不是 NSH 限制（见 `web/README.md:293`）。
 
 ## 2. 两种数据模式
 
@@ -53,11 +54,13 @@ script，第三方部署的 CSP 只要允许同源脚本（`script-src 'self'`�
 
 ## 4. NSH 版本策略
 
-**pin release `v0.8.1`**（`nsh 0.8.1 (98b97b1)`，2026-12-04 由 0.8.0 (9a8afff) 升级；
-不再跟随 nightly，理由见 `web/README.md`）：`Speech` 在官方 `nsh-extra` 0.8 模块
+**pin release `v0.9.0`**（`nsh 0.9.0 (24aaed6)`，2026-12-09 由 0.8.1 (98b97b1) 升级；
+不再跟随 nightly，理由见 `web/README.md`）：`Speech` 在官方 `nsh-extra` 0.9 模块
 （`nsh add nsh-extra --features speech`，`app.fake("nsh-extra/speech", ...)`）；web 打包需要
 rustup 的 `wasm32-unknown-unknown`、`llvm-tools` 与 `wasm-bindgen-cli 0.2.129`；macOS 原生包
-固定 Rust 1.100.1。需要新特性直接向作者提。
+固定 Rust 1.100.1。0.9 的 breaking change 主要是 Rust API 重命名、移除 `nsh.json`
+`window.defaultVisible`、检查更严与 RichEditor `listMarker` 拆分（本仓 composer 已改用
+`bulletMarker`/`orderedMarker`）。需要新特性直接向作者提。
 
 ## 5. 内置 Open Intelligent 组件库
 

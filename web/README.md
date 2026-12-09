@@ -8,18 +8,26 @@
 
 | 项 | 值 |
 |---|---|
-| CLI | **nsh 0.8.1 (98b97b1)**，2026-12-04 由 0.8.0 (9a8afff) `nsh update` 升级 |
-| 安装 | `curl -fsSL https://nsh.dev/install.sh \| NSH_VERSION=v0.8.1 sh -s --`（校验 `sha256` 通过） |
+| CLI | **nsh 0.9.0 (24aaed6)**，2026-12-09 由 0.8.1 (98b97b1) `nsh update` 升级 |
+| 安装 | `curl -fsSL https://nsh.dev/install.sh \| NSH_VERSION=v0.9.0 sh -s --`（校验 `sha256` 通过） |
 | 组件 | `web`、`tui`（由 `nsh package/run/test` 自动安装）；Rust 1.100.1 + `wasm32-unknown-unknown` + `llvm-tools` + `wasm-bindgen-cli 0.2.129`（web 打包的 nshm 前置） |
 | 关键特性 | `List alignment="bottom"`、`--target tui` 开发宿主、`TextView` markdown/streaming、`Picker`、`host` 通道、`nsh test --target tui`、`nshm`（`nsh add` + `nsh.lock`）、`app.fake` |
 | 本地参考检出 | `~/Development/GitHub/longbridge/nsh` |
+| 0.9.0 升级适配 | `nsh update` 把 `nsh-extra` 升到 0.9.0（checksum 见 `nsh.lock`）。breaking change 主要是 Rust API 重命名（本仓无 Rust 代码）、`nsh.json` 的 `window.defaultVisible` 移除（本仓未用）、检查更严与 RichEditor `listMarker` 拆成 `bulletMarker`/`orderedMarker`（composer 已改）。`nsh update` 现在更新 nshm，升级 NSH 本体改用 `nsh upgrade`；新增 `nsh package --target tui` 与 `MarkdownStream`。 |
 | 0.8.1 升级适配 | `nsh update` 直接从 0.8.0 升到 patch release（无公开 API/breaking change），`nsh-extra` 同步 0.8.1（checksum 见 `nsh.lock`）。本版包含 `TextView` 表格流式不变量的修复（#3952），与 `keel-chat-markdown-streaming` 的流式 Markdown 直接相关。 |
 | 0.8.0 升级适配 | `nsh-extra` 升至 `^0.8`（0.8.0，checksum 见 `nsh.lock`）；`nsh check`、TUI 测试与 `package --target macos --arch arm64` 全部在 Rust 1.100.1 下通过。macOS 原生包由 `scripts/package-native.sh` 固定该工具链（经 rustup 的 `cargo`/`rustc`，避开自定义 cargo fork）。 |
 | 0.7.0/0.7.1 升级适配 | ① `Speech` 从 `nsh` 移到 **`nsh-extra`**：`nsh add nsh-extra --features speech`，`import { Speech } from "nsh-extra"`；测试从 `app.speechRequests()/hear()/endSpeech()` 改为 `await app.fake("nsh-extra/speech", "requests"\|"hear"\|"end", ...)`；② `nsh.lock` 记录 nshm 版本与 checksum；③ web 打包现在会编译 Rust/wasm，需要 rustup 的 wasm target、`llvm-tools` 的 `llvm-ar` 与匹配版本的 `wasm-bindgen-cli` |
 
-**为什么锁 v0.8.1**：0.8.1 是 0.8 的 patch release，无公开 API/breaking change；`nsh-extra`
-0.8.1 与 0.8 的 Speech API 保持兼容。升级后 `nsh check` 0 错、TUI 测试与
-`nsh test --target web` 通过；`TextView` 等默认样式不变。
+**为什么锁 v0.9.0**：0.9 是带 breaking change 的 minor（Rust API 重命名、移除 `nsh.json`
+`window.defaultVisible`、检查更严、RichEditor `listMarker` 拆分）；本仓没有 Rust 代码，TSX 侧只改
+RichEditor 的 `bulletMarker`/`orderedMarker`，`nsh-extra` 0.9.0 的 Speech API 保持兼容。升级后
+`nsh check` 0 错、TUI 测试与 `nsh package --target web` 通过。
+**web target 测试被上游 0.9.0 缺陷阻塞**：`nsh test --target web` 在本仓无法运行——`nsh-testing`
+0.9.0 把 `Screen::chain` 用 `#[cfg(not(target_arch = "wasm32"))]` 关掉、却在未加 cfg 的
+`hit_pointer_for` 里调用它，wasm 编译失败：
+`error[E0599]: &screen::Screen is not an iterator`（`nsh-testing-0.9.0/src/screen.rs:2789`）。
+`nsh package --target web` 不编译 `nsh-testing`，因此 web 打包本身可通过（本仓每次发布都走它）；
+`--target web` 的测试套件要等 nsh 修复后才能恢复。`nsh test --target tui` 不受影响。
 **不跟随 nightly**：nightly 是滚动目标，不能作为可复现的发布输入（0.6.x nightly 曾移除
 `Speech` 导出导致 web 构建失败）。web 打包需要：
 `rustup target add wasm32-unknown-unknown && rustup component add llvm-tools && cargo install wasm-bindgen-cli --version 0.2.129 --locked`，
@@ -35,15 +43,17 @@ nsh build                                   # 打包 bundle
 nsh package --target web -o dist/web/keel   # 静态站点：dist/web/keel/Keel/
 nsh run --target web --port 13680           # 开发宿主（端口只用 13610–13799）
 nsh test --target tui                       # 同一份代码在 TUI 宿主上跑测试
-nsh test --target web src/screens/board/board.web.test.tsx  # Board 窄屏裁切门禁（真实浏览器视口）
 nsh run --target tui                        # 真实终端开发宿主
 ```
 
-> `board.web.test.tsx` 只有 `--target web` 才真正断言：默认 headless 与 `--target tui`
-> 通过 `view.forward()` 的 `ERR_NSH_TEST_UNSUPPORTED` 探测后直接返回，**4/4 绿是空断言**，
-> 不代表裁切通过（终端宿主会折行/压窄，不会像 `overflow-x: hidden` 那样裁切）。
-> CI 不跑 nsh；合并前用 `scripts/board-phase2-gates.sh` 的 `board-mobile-web` gate
-> 或 PR checklist 执行上面这条命令。
+> **Board 窄屏裁切门禁在 NSH 0.9.0 上不可用**：`board.web.test.tsx` 只有
+> `nsh test --target web` 才真正断言（默认 headless 与 `--target tui` 经
+> `view.forward()` 的 `ERR_NSH_TEST_UNSUPPORTED` 探测后直接返回，**4/4 绿是空断言**，
+> 不代表裁切通过），而该命令被上游 `nsh-testing 0.9.0` 的 wasm 编译缺陷阻塞（见上节）。
+> 在修复落地前不要把它当合并门；用 `nsh check` + `nsh package --target web` +
+> 浏览器证据（根页/会话页实际加载、`pageerror`/`console`/`requestfailed` 日志为空）
+> 代替，裁切回归在 nsh 修复后由 `scripts/board-phase2-gates.sh` 的 `board-mobile-web`
+> gate 恢复执行。
 
 静态站点用任意静态服务器托管即可（`keel serve` 会把 `dist/web/keel/Keel/` 挂在根路径）。
 发布/交付构建走仓库根的 `scripts/package-web.sh`：它在 `nsh package` 之后把
@@ -280,8 +290,10 @@ node scripts/ui-alignment.mjs --web web
 
 ## 已知限制 / 待向 NSH 作者提
 
-1. **TUI 只能跑不能打包**：`nsh package` 没有 tui target；`keel tui` 目前只能走开发宿主
-   （`nsh run --target tui`）或按官方 `nsh-platform-tui` 嵌入。建议官方提供可分发 TUI 产物的方式。
+1. **keel 发布流水线不带 TUI 产物（本仓缺口，不是 NSH 限制）**：NSH 0.9 起
+   `nsh package --target tui` 已可产出终端宿主目录与 `.tar.gz`；是 keel 的发布流水线目前仍不构建
+   TUI 产物，所以 `keel tui` 走开发宿主（`nsh run --target tui`）或按官方 `nsh-platform-tui` 嵌入。
+   补齐 `tui` 打包属于 keel 自己的任务，不需要上游提供新能力。
 2. **web 产物目录多一层**：`nsh package --target web -o dist/web/keel` 实际输出
    `dist/web/keel/Keel/`；本仓按此部署，若能让 `-o` 直接作为站点根更符合直觉。
 3. **TUI 截图不是位图**：`app.screenshot` 在 `--target tui` 下返回 `nsh-tui-cells` JSON（终端 cell），

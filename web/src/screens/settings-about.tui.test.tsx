@@ -13,7 +13,7 @@ import { expect, open, test } from "nsh/test";
 import { bundleVersion } from "../data/build-info";
 
 const VERSION = bundleVersion();
-const NSH = "0.8.1";
+const NSH = "0.9.0";
 
 const openAbout = async (width: number, injectNsh = true) => {
   const app = await open("../../App.tsx", {

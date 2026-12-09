@@ -823,7 +823,8 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
                   backgroundColor: alpha(color.muted, 0.35),
                 },
               },
-              listMarker: { color: color.foreground, fontSize: typeScale.base },
+              bulletMarker: { color: color.foreground, fontSize: typeScale.base },
+              orderedMarker: { color: color.foreground, fontSize: typeScale.base },
               marks: {
                 bold: { fontWeight: weight.bold },
                 italic: { fontStyle: "italic" },

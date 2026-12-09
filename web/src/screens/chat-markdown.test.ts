@@ -1,5 +1,5 @@
 // Fixture gate for the chat Markdown pipeline (change
-// keel-chat-markdown-streaming). The parser is `TextView`'s (nsh 0.8.1), so the
+// keel-chat-markdown-streaming). The parser is `TextView`'s (nsh 0.9.0), so the
 // assertions are on the document it produces from each streamed prefix, not on
 // a second Markdown implementation. The reference for normalization is
 // huacnlee/noop@b0b46c7 app/markdown.test.ts (MIT).

@@ -2,7 +2,7 @@
 # Package the NSH macOS native client and embed it as the Go asset.
 #
 # The native app is the same TSX/design system as the web build; NSH compiles
-# it against the AppKit host. NSH 0.8 builds its release runner with Rust, so
+# it against the AppKit host. NSH 0.9 builds its release runner with Rust, so
 # the toolchain is pinned here. The release profile's `strip=debuginfo`
 # produces a malformed proc-macro dylib on this toolchain, so `strip=none` is
 # part of the build contract, not an optimization knob.
@@ -19,14 +19,14 @@ host="$(rustup run stable rustc -vV 2>/dev/null | sed -n 's/^host: //p')"
 toolchain="${NSH_RUST_TOOLCHAIN:-1.100.1-${host:-aarch64-apple-darwin}}"
 
 if ! command -v nsh >/dev/null 2>&1; then
-  echo "package-native: nsh 0.8.x is required" >&2
+  echo "package-native: nsh 0.9.x is required" >&2
   exit 1
 fi
 nsh_version="$(nsh --version 2>/dev/null | awk '{print $2}')"
 case "$nsh_version" in
-  0.8.*) ;;
+  0.9.*) ;;
   *)
-    echo "package-native: nsh 0.8.x is required (found ${nsh_version:-unknown})" >&2
+    echo "package-native: nsh 0.9.x is required (found ${nsh_version:-unknown})" >&2
     exit 1
     ;;
 esac

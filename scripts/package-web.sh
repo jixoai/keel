@@ -17,10 +17,22 @@ case "$out" in
   *) out="$root/$out" ;;
 esac
 
-# nsh 0.7 builds the official nsh-extra module (speech) from Rust/wasm: use the
+# nsh 0.9 builds the official nsh-extra module (speech) from Rust/wasm: use the
 # rustup toolchain and its llvm-ar, and fail early with the install commands when
 # wasm-bindgen is missing.
 if [ -x "$HOME/.cargo/bin/cargo" ]; then PATH="$HOME/.cargo/bin:$PATH"; fi
+if ! command -v nsh >/dev/null 2>&1; then
+  echo "package-web: nsh 0.9.x is required" >&2
+  exit 1
+fi
+nsh_version="$(nsh --version 2>/dev/null | awk '{print $2}')"
+case "$nsh_version" in
+  0.9.*) ;;
+  *)
+    echo "package-web: nsh 0.9.x is required (found ${nsh_version:-unknown})" >&2
+    exit 1
+    ;;
+esac
 if command -v rustc >/dev/null 2>&1; then
   rustbin="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin"
   [ -d "$rustbin" ] && PATH="$rustbin:$PATH"
