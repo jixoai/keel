@@ -107,7 +107,7 @@ func TestSQLiteTenantScopedRejectsCrossTenantWrites(t *testing.T) {
 	rejected := uuid.New()
 	err := st.TenantScoped(ctx, tenantA, func(tx TenantTx) error {
 		_, err := tx.Exec(ctx,
-			`INSERT INTO task_cards (tenant_id, session_id, task_id) VALUES ($1, $2, $3)`,
+			`INSERT INTO task_cards (tenant_id, session_id, task_id) VALUES (?1, ?2, ?3)`,
 			tenantB.String(), sessionA.String(), rejected.String())
 		return err
 	})
@@ -116,7 +116,7 @@ func TestSQLiteTenantScopedRejectsCrossTenantWrites(t *testing.T) {
 	var leaked int64
 	if err := st.TenantRead(ctx, tenantA, func(q TenantQuerier) error {
 		return q.QueryRow(ctx,
-			`SELECT count(*) FROM task_cards WHERE tenant_id = $1`, tenantB.String()).Scan(&leaked)
+			`SELECT count(*) FROM task_cards WHERE tenant_id = ?1`, tenantB.String()).Scan(&leaked)
 	}); err != nil {
 		t.Fatalf("read for leaked row: %v", err)
 	}
@@ -128,7 +128,7 @@ func TestSQLiteTenantScopedRejectsCrossTenantWrites(t *testing.T) {
 	own := uuid.New()
 	if err := st.TenantScoped(ctx, tenantA, func(tx TenantTx) error {
 		_, err := tx.Exec(ctx,
-			`INSERT INTO task_cards (tenant_id, session_id, task_id) VALUES ($1, $2, $3)`,
+			`INSERT INTO task_cards (tenant_id, session_id, task_id) VALUES (?1, ?2, ?3)`,
 			tenantA.String(), sessionA.String(), own.String())
 		return err
 	}); err != nil {
@@ -148,7 +148,7 @@ func TestSQLiteTenantScopedRejectsCrossTenantWrites(t *testing.T) {
 
 	err = st.TenantScoped(ctx, tenantA, func(tx TenantTx) error {
 		_, err := tx.Exec(ctx,
-			`UPDATE task_cards SET title = 'hijacked' WHERE tenant_id = $1 AND task_id = $2`,
+			`UPDATE task_cards SET title = 'hijacked' WHERE tenant_id = ?1 AND task_id = ?2`,
 			tenantB.String(), foreign.String())
 		return err
 	})
@@ -156,7 +156,7 @@ func TestSQLiteTenantScopedRejectsCrossTenantWrites(t *testing.T) {
 
 	err = st.TenantScoped(ctx, tenantA, func(tx TenantTx) error {
 		_, err := tx.Exec(ctx,
-			`UPDATE task_cards SET tenant_id = $1 WHERE tenant_id = $2 AND task_id = $3`,
+			`UPDATE task_cards SET tenant_id = ?1 WHERE tenant_id = ?2 AND task_id = ?3`,
 			tenantA.String(), tenantB.String(), foreign.String())
 		return err
 	})
@@ -164,7 +164,7 @@ func TestSQLiteTenantScopedRejectsCrossTenantWrites(t *testing.T) {
 
 	err = st.TenantScoped(ctx, tenantA, func(tx TenantTx) error {
 		_, err := tx.Exec(ctx,
-			`DELETE FROM task_cards WHERE tenant_id = $1 AND task_id = $2`,
+			`DELETE FROM task_cards WHERE tenant_id = ?1 AND task_id = ?2`,
 			tenantB.String(), foreign.String())
 		return err
 	})
@@ -173,7 +173,7 @@ func TestSQLiteTenantScopedRejectsCrossTenantWrites(t *testing.T) {
 	var title string
 	if err := st.TenantRead(ctx, tenantA, func(q TenantQuerier) error {
 		return q.QueryRow(ctx,
-			`SELECT title FROM task_cards WHERE tenant_id = $1 AND task_id = $2`,
+			`SELECT title FROM task_cards WHERE tenant_id = ?1 AND task_id = ?2`,
 			tenantB.String(), foreign.String()).Scan(&title)
 	}); err != nil {
 		t.Fatalf("foreign row after rejected writes: %v", err)
@@ -188,7 +188,7 @@ func TestSQLiteTenantScopedRejectsCrossTenantWrites(t *testing.T) {
 		t.Fatalf("begin tenant transaction: %v", err)
 	}
 	_, err = txn.Exec(ctx,
-		`INSERT INTO task_cards (tenant_id, session_id, task_id) VALUES ($1, $2, $3)`,
+		`INSERT INTO task_cards (tenant_id, session_id, task_id) VALUES (?1, ?2, ?3)`,
 		tenantB.String(), sessionA.String(), uuid.New().String())
 	requireGuardMismatch(t, "cross-tenant insert through TenantTransaction", err)
 	if err := txn.Rollback(ctx); err != nil {
@@ -222,7 +222,7 @@ func TestSQLiteTenantScopedRejectsCrossTenantWrites(t *testing.T) {
 	requireGuardMismatch(t, "cross-tenant insert after attacks", func() error {
 		return st.TenantScoped(ctx, tenantA, func(tx TenantTx) error {
 			_, err := tx.Exec(ctx,
-				`INSERT INTO task_cards (tenant_id, session_id, task_id) VALUES ($1, $2, $3)`,
+				`INSERT INTO task_cards (tenant_id, session_id, task_id) VALUES (?1, ?2, ?3)`,
 				tenantB.String(), sessionA.String(), uuid.New().String())
 			return err
 		})
@@ -243,12 +243,12 @@ func TestSQLiteTenantFileWriteIsFileBound(t *testing.T) {
 	}
 	defer release()
 	if _, err := db.Exec(ctx,
-		`INSERT INTO task_cards (tenant_id, session_id, task_id) VALUES ($1, $2, $3)`,
+		`INSERT INTO task_cards (tenant_id, session_id, task_id) VALUES (?1, ?2, ?3)`,
 		tenant.String(), session.String(), uuid.New().String()); err != nil {
 		t.Fatalf("own-tenant bare insert: %v", err)
 	}
 	_, err = db.Exec(ctx,
-		`INSERT INTO task_cards (tenant_id, session_id, task_id) VALUES ($1, $2, $3)`,
+		`INSERT INTO task_cards (tenant_id, session_id, task_id) VALUES (?1, ?2, ?3)`,
 		uuid.New().String(), session.String(), uuid.New().String())
 	requireGuardMismatch(t, "foreign-tenant bare insert", err)
 }
@@ -265,7 +265,7 @@ func TestSQLiteTenantMetaIdentityIsImmutable(t *testing.T) {
 	tenant, session := mustCreateSQLiteScope(t, st)
 	if err := st.TenantScoped(ctx, tenant, func(tx TenantTx) error {
 		_, err := tx.Exec(ctx,
-			`INSERT INTO task_cards (tenant_id, session_id, task_id) VALUES ($1, $2, $3)`,
+			`INSERT INTO task_cards (tenant_id, session_id, task_id) VALUES (?1, ?2, ?3)`,
 			tenant.String(), session.String(), uuid.New().String())
 		return err
 	}); err != nil {
@@ -341,7 +341,7 @@ func TestSQLiteGuardCoversTableAddedAfterFirstOpen(t *testing.T) {
 	tenant, session := mustCreateSQLiteScope(t, st)
 	if err := st.TenantScoped(ctx, tenant, func(tx TenantTx) error {
 		_, err := tx.Exec(ctx,
-			`INSERT INTO task_cards (tenant_id, session_id, task_id) VALUES ($1, $2, $3)`,
+			`INSERT INTO task_cards (tenant_id, session_id, task_id) VALUES (?1, ?2, ?3)`,
 			tenant.String(), session.String(), uuid.New().String())
 		return err
 	}); err != nil {
@@ -371,7 +371,7 @@ func TestSQLiteGuardCoversTableAddedAfterFirstOpen(t *testing.T) {
 	other := uuid.New()
 	err := reopened.TenantScoped(ctx, tenant, func(tx TenantTx) error {
 		_, err := tx.Exec(ctx,
-			`INSERT INTO future_placement (tenant_id, item_id) VALUES ($1, $2)`,
+			`INSERT INTO future_placement (tenant_id, item_id) VALUES (?1, ?2)`,
 			other.String(), "item-b")
 		return err
 	})
@@ -379,7 +379,7 @@ func TestSQLiteGuardCoversTableAddedAfterFirstOpen(t *testing.T) {
 
 	if err := reopened.TenantScoped(ctx, tenant, func(tx TenantTx) error {
 		_, err := tx.Exec(ctx,
-			`INSERT INTO future_placement (tenant_id, item_id) VALUES ($1, $2)`,
+			`INSERT INTO future_placement (tenant_id, item_id) VALUES (?1, ?2)`,
 			tenant.String(), "item-a")
 		return err
 	}); err != nil {
@@ -441,7 +441,7 @@ func TestSQLiteTenantScopedPanicLeavesNoGuardState(t *testing.T) {
 		}()
 		_ = st.TenantScoped(ctx, tenant, func(tx TenantTx) error {
 			if _, err := tx.Exec(ctx,
-				`INSERT INTO task_cards (tenant_id, session_id, task_id) VALUES ($1, $2, $3)`,
+				`INSERT INTO task_cards (tenant_id, session_id, task_id) VALUES (?1, ?2, ?3)`,
 				tenant.String(), session.String(), uuid.New().String()); err != nil {
 				t.Fatalf("insert before panic: %v", err)
 			}
@@ -452,7 +452,7 @@ func TestSQLiteTenantScopedPanicLeavesNoGuardState(t *testing.T) {
 
 	var cards int64
 	if err := st.TenantRead(ctx, tenant, func(q TenantQuerier) error {
-		return q.QueryRow(ctx, `SELECT count(*) FROM task_cards WHERE tenant_id = $1`, tenant.String()).Scan(&cards)
+		return q.QueryRow(ctx, `SELECT count(*) FROM task_cards WHERE tenant_id = ?1`, tenant.String()).Scan(&cards)
 	}); err != nil {
 		t.Fatalf("read after panic: %v", err)
 	}
@@ -461,7 +461,7 @@ func TestSQLiteTenantScopedPanicLeavesNoGuardState(t *testing.T) {
 	}
 	if err := st.TenantScoped(ctx, tenant, func(tx TenantTx) error {
 		_, err := tx.Exec(ctx,
-			`INSERT INTO task_cards (tenant_id, session_id, task_id) VALUES ($1, $2, $3)`,
+			`INSERT INTO task_cards (tenant_id, session_id, task_id) VALUES (?1, ?2, ?3)`,
 			tenant.String(), session.String(), uuid.New().String())
 		return err
 	}); err != nil {

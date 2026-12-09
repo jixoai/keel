@@ -29,7 +29,7 @@ func TestTenantSchemaUpgradesFromV11ToV12(t *testing.T) {
 			}
 		}
 		if _, err := raw.ExecContext(ctx,
-			`INSERT INTO schema_migrations (version, checksum) VALUES ($1, $2)`,
+			`INSERT INTO schema_migrations (version, checksum) VALUES (?1, ?2)`,
 			m.version, migrationChecksum(m)); err != nil {
 			t.Fatalf("record v%d: %v", m.version, err)
 		}
@@ -67,7 +67,7 @@ func TestTenantSchemaUpgradesFromV11ToV12(t *testing.T) {
 	}
 	var sessions int64
 	if err := db.QueryRow(ctx,
-		`SELECT count(*) FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
+		`SELECT count(*) FROM sessions WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenant, session).Scan(&sessions); err != nil {
 		t.Fatalf("read migrated session: %v", err)
 	}

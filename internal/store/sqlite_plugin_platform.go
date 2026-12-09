@@ -33,7 +33,7 @@ func (b *sqliteBackend) getPluginState(ctx context.Context, tenantID uuid.UUID, 
 	var value string
 	err = db.QueryRow(ctx,
 		`SELECT value FROM plugin_state
-		 WHERE tenant_id = $1 AND plugin_id = $2 AND key = $3`,
+		 WHERE tenant_id = ?1 AND plugin_id = ?2 AND key = ?3`,
 		tenantID.String(), pluginID, key).Scan(&value)
 	if errors.Is(err, ErrNotFound) {
 		return "", false, nil
@@ -49,7 +49,7 @@ func (b *sqliteBackend) putPluginState(ctx context.Context, tenantID uuid.UUID, 
 	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		if _, err := db.Exec(ctx,
 			`INSERT INTO plugin_state (tenant_id, plugin_id, key, value, updated_at)
-			 VALUES ($1,$2,$3,$4,$5)
+			 VALUES (?1,?2,?3,?4,?5)
 			 ON CONFLICT (tenant_id, plugin_id, key)
 			 DO UPDATE SET value = EXCLUDED.value, updated_at = EXCLUDED.updated_at`,
 			tenantID.String(), pluginID, key, value, now); err != nil {
@@ -64,7 +64,7 @@ func (b *sqliteBackend) deletePluginState(ctx context.Context, tenantID uuid.UUI
 	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`DELETE FROM plugin_state
-			 WHERE tenant_id = $1 AND plugin_id = $2 AND key = $3`,
+			 WHERE tenant_id = ?1 AND plugin_id = ?2 AND key = ?3`,
 			tenantID.String(), pluginID, key)
 		if err != nil {
 			return fmt.Errorf("store: delete plugin state: %w", err)
@@ -86,7 +86,7 @@ func (b *sqliteBackend) listPluginState(ctx context.Context, tenantID uuid.UUID,
 	defer release()
 	rows, err := db.Query(ctx,
 		`SELECT plugin_id, key, value, updated_at FROM plugin_state
-		 WHERE tenant_id = $1 AND plugin_id = $2 ORDER BY key COLLATE BINARY`,
+		 WHERE tenant_id = ?1 AND plugin_id = ?2 ORDER BY key COLLATE BINARY`,
 		tenantID.String(), pluginID)
 	if err != nil {
 		return nil, fmt.Errorf("store: list plugin state: %w", err)
@@ -120,7 +120,7 @@ func (b *sqliteBackend) getPluginConfig(ctx context.Context, tenantID uuid.UUID,
 	)
 	err = db.QueryRow(ctx,
 		`SELECT plugin_id, document, updated_at FROM plugin_config
-		 WHERE tenant_id = $1 AND plugin_id = $2`,
+		 WHERE tenant_id = ?1 AND plugin_id = ?2`,
 		tenantID.String(), pluginID).Scan(&row.PluginID, &document, &updatedAt)
 	if errors.Is(err, ErrNotFound) {
 		return PluginConfigRow{}, false, nil
@@ -143,7 +143,7 @@ func (b *sqliteBackend) putPluginConfig(ctx context.Context, tenantID uuid.UUID,
 	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		err := db.QueryRow(ctx,
 			`INSERT INTO plugin_config (tenant_id, plugin_id, document, updated_at)
-			 VALUES ($1,$2,$3,$4)
+			 VALUES (?1,?2,?3,?4)
 			 ON CONFLICT (tenant_id, plugin_id)
 			 DO UPDATE SET document = EXCLUDED.document, updated_at = EXCLUDED.updated_at
 			 RETURNING plugin_id, document, updated_at`,
@@ -176,7 +176,7 @@ func (b *sqliteBackend) putPluginDependency(ctx context.Context, tenantID uuid.U
 	err = b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		err := db.QueryRow(ctx,
 			`INSERT INTO plugin_dependency (tenant_id, plugin_id, requires, state, reason, updated_at)
-			 VALUES ($1,$2,$3,$4,$5,$6)
+			 VALUES (?1,?2,?3,?4,?5,?6)
 			 ON CONFLICT (tenant_id, plugin_id) DO UPDATE SET
 			     requires = EXCLUDED.requires,
 			     state = EXCLUDED.state,
@@ -209,7 +209,7 @@ func (b *sqliteBackend) listPluginDependencies(ctx context.Context, tenantID uui
 	defer release()
 	rows, err := db.Query(ctx,
 		`SELECT plugin_id, requires, state, reason, updated_at FROM plugin_dependency
-		 WHERE tenant_id = $1 ORDER BY plugin_id COLLATE BINARY`, tenantID.String())
+		 WHERE tenant_id = ?1 ORDER BY plugin_id COLLATE BINARY`, tenantID.String())
 	if err != nil {
 		return nil, fmt.Errorf("store: list plugin dependencies: %w", err)
 	}

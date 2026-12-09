@@ -32,7 +32,7 @@ func TestTenantSchemaUpgradesFromV12ToV13(t *testing.T) {
 			}
 		}
 		if _, err := raw.ExecContext(ctx,
-			`INSERT INTO schema_migrations (version, checksum) VALUES ($1, $2)`,
+			`INSERT INTO schema_migrations (version, checksum) VALUES (?1, ?2)`,
 			m.version, migrationChecksum(m)); err != nil {
 			t.Fatalf("record v%d: %v", m.version, err)
 		}
@@ -79,7 +79,7 @@ func TestTenantSchemaUpgradesFromV12ToV13(t *testing.T) {
 	} {
 		var count int64
 		if err := db.QueryRow(ctx,
-			`SELECT count(*) FROM sqlite_schema WHERE type = 'table' AND name = $1`, table).Scan(&count); err != nil {
+			`SELECT count(*) FROM sqlite_schema WHERE type = 'table' AND name = ?1`, table).Scan(&count); err != nil {
 			t.Fatalf("inspect %s: %v", table, err)
 		}
 		if count != 1 {
@@ -88,7 +88,7 @@ func TestTenantSchemaUpgradesFromV12ToV13(t *testing.T) {
 	}
 	var sessions, jobs int64
 	if err := db.QueryRow(ctx,
-		`SELECT count(*) FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
+		`SELECT count(*) FROM sessions WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenantID, sessionID).Scan(&sessions); err != nil {
 		t.Fatalf("read migrated session: %v", err)
 	}
@@ -96,7 +96,7 @@ func TestTenantSchemaUpgradesFromV12ToV13(t *testing.T) {
 		t.Fatalf("session rows after upgrade = %d, want 1", sessions)
 	}
 	if err := db.QueryRow(ctx,
-		`SELECT count(*) FROM bash_jobs WHERE tenant_id = $1 AND job_id = 'job-v12'`,
+		`SELECT count(*) FROM bash_jobs WHERE tenant_id = ?1 AND job_id = 'job-v12'`,
 		tenantID).Scan(&jobs); err != nil {
 		t.Fatalf("read migrated bash job: %v", err)
 	}
@@ -108,23 +108,23 @@ func TestTenantSchemaUpgradesFromV12ToV13(t *testing.T) {
 	// pinned identity) and refuse a foreign tenant.
 	if _, err := db.Exec(ctx,
 		`INSERT INTO model_settings (tenant_id, revision, document, updated_at)
-		 VALUES ($1, 1, '{"selection":{"provider":"x"}}', 1)`, tenantID); err != nil {
+		 VALUES (?1, 1, '{"selection":{"provider":"x"}}', 1)`, tenantID); err != nil {
 		t.Fatalf("write model_settings: %v", err)
 	}
 	if _, err := db.Exec(ctx,
 		`INSERT INTO tenant_secrets (tenant_id, name, ciphertext, preview, created_at, updated_at)
-		 VALUES ($1, 'OPENAI_API_KEY', X'00', '••••', 1, 1)`, tenantID); err != nil {
+		 VALUES (?1, 'OPENAI_API_KEY', X'00', '••••', 1, 1)`, tenantID); err != nil {
 		t.Fatalf("write tenant_secrets: %v", err)
 	}
 	if _, err := db.Exec(ctx,
 		`INSERT INTO mcp_oauth_pending
 		 (tenant_id, server, state, code_verifier, redirect_uri, authorization_url, expires_at, created_at)
-		 VALUES ($1, 'srv', 'state-1', 'verifier', 'https://cb', 'https://auth', 2, 1)`, tenantID); err != nil {
+		 VALUES (?1, 'srv', 'state-1', 'verifier', 'https://cb', 'https://auth', 2, 1)`, tenantID); err != nil {
 		t.Fatalf("write mcp_oauth_pending: %v", err)
 	}
 	if _, err := db.Exec(ctx,
 		`INSERT INTO mcp_app_contexts (tenant_id, session_id, app_id, content, updated_at)
-		 VALUES ($1, $2, 'app', '{"x":1}', 1)`, tenantID, sessionID); err != nil {
+		 VALUES (?1, ?2, 'app', '{"x":1}', 1)`, tenantID, sessionID); err != nil {
 		t.Fatalf("write mcp_app_contexts: %v", err)
 	}
 	if _, err := db.Exec(ctx,
@@ -150,7 +150,7 @@ func TestTenantSchemaUpgradesFromV12ToV13(t *testing.T) {
 	defer db.Close()
 	var document string
 	if err := db.QueryRow(ctx,
-		`SELECT document FROM model_settings WHERE tenant_id = $1`, tenantID).Scan(&document); err != nil {
+		`SELECT document FROM model_settings WHERE tenant_id = ?1`, tenantID).Scan(&document); err != nil {
 		t.Fatalf("read model_settings after reopen: %v", err)
 	}
 	if document == "" {

@@ -94,7 +94,7 @@ func mustSQLiteRun(t *testing.T, st *Store, tenant, session uuid.UUID) Run {
 func forceOldestSQLiteRun(t *testing.T, st *Store, tenant, session uuid.UUID) {
 	t.Helper()
 	sqliteRunExec(t, st, tenant,
-		`UPDATE runs SET updated_at = $3 WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE runs SET updated_at = ?3 WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenant.String(), session.String(), -time.Now().UnixMicro())
 }
 
@@ -225,7 +225,7 @@ func TestSQLiteEnqueueRunRequiresNativeSession(t *testing.T) {
 
 	// An external session is refused before any run row is written.
 	sqliteRunExec(t, st, tenant,
-		`UPDATE sessions SET state_owner = 'external' WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE sessions SET state_owner = 'external' WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenant.String(), session.String())
 	if err := st.EnqueueRun(ctx, tenant, session); !errors.Is(err, ErrExternalSession) {
 		t.Fatalf("external enqueue = %v, want ErrExternalSession", err)
@@ -235,19 +235,19 @@ func TestSQLiteEnqueueRunRequiresNativeSession(t *testing.T) {
 	}
 	// A claim never returns a pending row whose session became external.
 	sqliteRunExec(t, st, tenant,
-		`UPDATE sessions SET state_owner = 'keel' WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE sessions SET state_owner = 'keel' WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenant.String(), session.String())
 	if err := st.EnqueueRun(ctx, tenant, session); err != nil {
 		t.Fatalf("native enqueue after reset: %v", err)
 	}
 	sqliteRunExec(t, st, tenant,
-		`UPDATE sessions SET state_owner = 'external' WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE sessions SET state_owner = 'external' WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenant.String(), session.String())
 	if _, err := st.ClaimRun(ctx, time.Second); !errors.Is(err, ErrNoRun) {
 		t.Fatalf("claim returned an external session: %v", err)
 	}
 	sqliteRunExec(t, st, tenant,
-		`UPDATE sessions SET state_owner = 'keel' WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE sessions SET state_owner = 'keel' WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenant.String(), session.String())
 	if _, err := st.ClaimRun(ctx, time.Second); err != nil {
 		t.Fatalf("claim after reset: %v", err)
@@ -286,13 +286,13 @@ func TestSQLiteEnqueueRunPreservesLiveState(t *testing.T) {
 		}
 	}
 	sqliteRunExec(t, st, tenant,
-		`UPDATE runs SET status = 'queued' WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE runs SET status = 'queued' WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenant.String(), queued.String())
 	sqliteRunExec(t, st, tenant,
-		`UPDATE runs SET status = 'failed' WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE runs SET status = 'failed' WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenant.String(), failed.String())
 	sqliteRunExec(t, st, tenant,
-		`UPDATE runs SET status = 'done' WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE runs SET status = 'done' WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenant.String(), done.String())
 
 	for _, session := range []uuid.UUID{queued, failed, done} {
@@ -328,10 +328,10 @@ func TestSQLiteClaimSkipsExternalSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	sqliteRunExec(t, st, tenant,
-		`UPDATE runs SET updated_at = 1 WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE runs SET updated_at = 1 WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenant.String(), external.String())
 	sqliteRunExec(t, st, tenant,
-		`UPDATE sessions SET state_owner = 'external' WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE sessions SET state_owner = 'external' WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenant.String(), external.String())
 
 	run, err := st.ClaimRun(ctx, time.Minute)
@@ -419,13 +419,13 @@ func TestSQLiteClaimGlobalOrderAcrossTenants(t *testing.T) {
 	// claim candidate read is a per-tenant oldest row, so this also proves the
 	// cross-tenant merge, not just a single file's ORDER BY.
 	sqliteRunExec(t, st, tenantA,
-		`UPDATE runs SET updated_at = $3 WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE runs SET updated_at = ?3 WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenantA.String(), sessionA1.String(), int64(300))
 	sqliteRunExec(t, st, tenantA,
-		`UPDATE runs SET updated_at = $3 WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE runs SET updated_at = ?3 WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenantA.String(), sessionA2.String(), int64(100))
 	sqliteRunExec(t, st, tenantB,
-		`UPDATE runs SET updated_at = $3 WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE runs SET updated_at = ?3 WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenantB.String(), sessionB.String(), int64(200))
 
 	want := []struct {
@@ -684,7 +684,7 @@ func TestSQLiteRequeueRun(t *testing.T) {
 	expired := newSession()
 	enqueueAndClaim(expired, time.Minute)
 	sqliteRunExec(t, st, tenant,
-		`UPDATE runs SET lease_until = 1 WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE runs SET lease_until = 1 WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenant.String(), expired.String())
 	if outcome, err := st.RequeueRun(ctx, tenant, expired); err != nil || outcome.Status != "requeued" || outcome.Attempts != 0 {
 		t.Fatalf("expired requeue = %+v, %v", outcome, err)
@@ -694,7 +694,7 @@ func TestSQLiteRequeueRun(t *testing.T) {
 		t.Fatalf("requeued row = %+v", row)
 	}
 	if pendingInput := sqliteRunInt(t, st, tenant,
-		`SELECT pending_input FROM runs WHERE tenant_id = $1 AND session_id = $2`,
+		`SELECT pending_input FROM runs WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenant.String(), expired.String()); pendingInput != 1 {
 		t.Fatalf("requeued pending_input = %d, want 1", pendingInput)
 	}
@@ -715,13 +715,13 @@ func TestSQLiteRequeueRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	sqliteRunExec(t, st, tenant,
-		`UPDATE runs SET status = 'queued' WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE runs SET status = 'queued' WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenant.String(), queued.String())
 	if outcome, err := st.RequeueRun(ctx, tenant, queued); err != nil || outcome.Status != "pending" {
 		t.Fatalf("queued requeue = %+v, %v", outcome, err)
 	}
 	if status := sqliteRunText(t, st, tenant,
-		`SELECT status FROM runs WHERE tenant_id = $1 AND session_id = $2`,
+		`SELECT status FROM runs WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenant.String(), queued.String()); status != RunQueued {
 		t.Fatalf("queued row became %q, want queued (resume must not bypass placement)", status)
 	}
@@ -735,7 +735,7 @@ func TestSQLiteRequeueRun(t *testing.T) {
 		t.Fatalf("done requeue = %+v, %v", outcome, err)
 	}
 	if status := sqliteRunText(t, st, tenant,
-		`SELECT status FROM runs WHERE tenant_id = $1 AND session_id = $2`,
+		`SELECT status FROM runs WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenant.String(), done.String()); status != RunDone {
 		t.Fatalf("done run was reopened to %q", status)
 	}
@@ -745,7 +745,7 @@ func TestSQLiteRequeueRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	sqliteRunExec(t, st, tenant,
-		`UPDATE runs SET status = 'bogus' WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE runs SET status = 'bogus' WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenant.String(), unknown.String())
 	if _, err := st.RequeueRun(ctx, tenant, unknown); err == nil ||
 		!strings.Contains(err.Error(), `unknown run status "bogus"`) {
@@ -794,13 +794,13 @@ func TestSQLiteCancelQueuedRun(t *testing.T) {
 
 	queued := newPending()
 	sqliteRunExec(t, st, tenant,
-		`UPDATE runs SET status = 'queued' WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE runs SET status = 'queued' WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenant.String(), queued.String())
 	if cancelled, status, err := st.CancelQueuedRun(ctx, tenant, queued, ""); err != nil || !cancelled || status != RunFailed {
 		t.Fatalf("queued cancel = %v, %q, %v", cancelled, status, err)
 	}
 	if lastError := sqliteRunText(t, st, tenant,
-		`SELECT COALESCE(last_error, '') FROM runs WHERE tenant_id = $1 AND session_id = $2`,
+		`SELECT COALESCE(last_error, '') FROM runs WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenant.String(), queued.String()); lastError != "cancelled" {
 		t.Fatalf("empty cancel reason = %q, want cancelled", lastError)
 	}
@@ -853,7 +853,7 @@ func TestSQLiteParkRun(t *testing.T) {
 
 	queued := newPending()
 	sqliteRunExec(t, st, tenant,
-		`UPDATE runs SET status = 'queued' WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE runs SET status = 'queued' WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenant.String(), queued.String())
 	if changed, err := st.ParkRun(ctx, tenant, queued, "x"); err != nil || changed {
 		t.Fatalf("queued park = %v, %v; placement owns queued rows", changed, err)
@@ -875,7 +875,7 @@ func TestSQLiteParkRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	sqliteRunExec(t, st, tenant,
-		`UPDATE runs SET lease_until = 1 WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE runs SET lease_until = 1 WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenant.String(), expired.String())
 	if changed, err := st.ParkRun(ctx, tenant, expired, "crashed"); err != nil || !changed {
 		t.Fatalf("expired park = %v, %v", changed, err)
@@ -973,13 +973,13 @@ func TestSQLiteListSupervisorRuns(t *testing.T) {
 
 	// Claim in deterministic order: set B/running oldest, then claim; finish A/done.
 	sqliteRunExec(t, st, tenantB,
-		`UPDATE runs SET updated_at = 10 WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE runs SET updated_at = 10 WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenantB.String(), runningB.String())
 	if run, err := st.ClaimRun(ctx, time.Minute); err != nil || run.SessionID != runningB {
 		t.Fatalf("claim running setup = %+v, %v", run, err)
 	}
 	sqliteRunExec(t, st, tenantA,
-		`UPDATE runs SET updated_at = 11 WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE runs SET updated_at = 11 WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenantA.String(), doneA.String())
 	// Claim A/done (older than the pending rows now), then finish it.
 	if run, err := st.ClaimRun(ctx, time.Minute); err != nil || run.SessionID != doneA {
@@ -995,10 +995,10 @@ func TestSQLiteListSupervisorRuns(t *testing.T) {
 		t.Fatalf("park old failed setup = %v, %v", changed, err)
 	}
 	sqliteRunExec(t, st, tenantB,
-		`UPDATE runs SET updated_at = 1 WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE runs SET updated_at = 1 WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenantB.String(), failedOldB.String())
 	sqliteRunExec(t, st, tenantA,
-		`UPDATE runs SET status = 'queued' WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE runs SET status = 'queued' WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenantA.String(), queuedA.String())
 
 	want := map[uuid.UUID]bool{
@@ -1079,7 +1079,7 @@ func TestSQLiteListSupervisorRuns(t *testing.T) {
 		{tenantA, pendingA}, {tenantB, pendingB}, {tenantB, runningB}, {tenantB, failedB},
 	} {
 		sqliteRunExec(t, st, pair.tenant,
-			`UPDATE runs SET updated_at = $3 WHERE tenant_id = $1 AND session_id = $2`,
+			`UPDATE runs SET updated_at = ?3 WHERE tenant_id = ?1 AND session_id = ?2`,
 			pair.tenant.String(), pair.session.String(), tiedAt)
 	}
 	var tied []uuid.UUID
@@ -1158,7 +1158,7 @@ func TestSQLiteRunTenantIsolation(t *testing.T) {
 	// Claim in deterministic order: B first, finish it, then A must still be
 	// pending (attempt 0).
 	sqliteRunExec(t, st, tenantB,
-		`UPDATE runs SET updated_at = 1 WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE runs SET updated_at = 1 WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenantB.String(), sessionA.String())
 	if run, err := st.ClaimRun(ctx, time.Minute); err != nil || run.TenantID != tenantB {
 		t.Fatalf("claim B = %+v, %v", run, err)
@@ -1217,7 +1217,7 @@ func TestSQLiteRunRestartDurability(t *testing.T) {
 	// An expired lease is also durable across a restart: the next process takes
 	// the row over and reports the reclaim.
 	sqliteRunExec(t, reopened, tenant,
-		`UPDATE runs SET lease_until = 1 WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE runs SET lease_until = 1 WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenant.String(), claimed.String())
 	reopened.Close()
 	third := openSQLiteTestStore(t, path)

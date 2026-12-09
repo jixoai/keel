@@ -20,6 +20,7 @@ func newDialectDB(db storage.DB, kind pluginstorage.Kind) storage.DB {
 }
 
 func sqliteRewrite(sqlText string) string {
+	sqlText = storage.SQLitePlaceholders(sqlText)
 	sqlText = strings.ReplaceAll(sqlText, "::jsonb", "")
 	sqlText = strings.ReplaceAll(sqlText, "now()", "strftime('%Y-%m-%d %H:%M:%f+00:00','now')")
 	return sqlText

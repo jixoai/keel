@@ -27,7 +27,7 @@ func sqliteRefCounts(t *testing.T, st *Store, tenant, blobID uuid.UUID) (meta Bl
 	}
 	if err := st.TenantRead(context.Background(), tenant, func(q TenantQuerier) error {
 		return q.QueryRow(context.Background(),
-			`SELECT count(*) FROM blob_refs WHERE tenant_id = $1 AND blob_id = $2`,
+			`SELECT count(*) FROM blob_refs WHERE tenant_id = ?1 AND blob_id = ?2`,
 			tenant.String(), blobID.String()).Scan(&rows)
 	}); err != nil {
 		t.Fatalf("count blob refs: %v", err)

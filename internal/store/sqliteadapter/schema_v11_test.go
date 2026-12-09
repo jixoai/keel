@@ -31,7 +31,7 @@ func TestTenantSchemaUpgradesFromV10ToV11(t *testing.T) {
 			}
 		}
 		if _, err := raw.ExecContext(ctx,
-			`INSERT INTO schema_migrations (version, checksum) VALUES ($1, $2)`,
+			`INSERT INTO schema_migrations (version, checksum) VALUES (?1, ?2)`,
 			m.version, migrationChecksum(m)); err != nil {
 			t.Fatalf("record v%d: %v", m.version, err)
 		}
@@ -69,7 +69,7 @@ func TestTenantSchemaUpgradesFromV10ToV11(t *testing.T) {
 	} {
 		var count int64
 		if err := db.QueryRow(ctx,
-			`SELECT count(*) FROM sqlite_schema WHERE type = 'table' AND name = $1`,
+			`SELECT count(*) FROM sqlite_schema WHERE type = 'table' AND name = ?1`,
 			table).Scan(&count); err != nil {
 			t.Fatalf("inspect %s: %v", table, err)
 		}
@@ -109,7 +109,7 @@ func TestTenantSchemaUpgradesFromV10ToV11(t *testing.T) {
 	)
 	if err := db.QueryRow(ctx,
 		`SELECT next_seq, bot_id, account_id, created_by_account_id
-		 FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
+		 FROM sessions WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenant, session).Scan(&next, &botID, &account, &createdBy); err != nil {
 		t.Fatalf("upgraded session: %v", err)
 	}

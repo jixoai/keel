@@ -43,7 +43,7 @@ func sqliteBlobRefRows(t *testing.T, f *sqliteLogFixture, tenant, blobID uuid.UU
 	var n int64
 	if err := f.st.TenantRead(f.ctx, tenant, func(q store.TenantQuerier) error {
 		return q.QueryRow(f.ctx,
-			`SELECT count(*) FROM blob_refs WHERE tenant_id = $1 AND blob_id = $2`,
+			`SELECT count(*) FROM blob_refs WHERE tenant_id = ?1 AND blob_id = ?2`,
 			tenant.String(), blobID.String()).Scan(&n)
 	}); err != nil {
 		t.Fatalf("count refs: %v", err)
@@ -76,7 +76,7 @@ func TestSQLiteBlobRefsFollowCommittedEvents(t *testing.T) {
 	var refSeq int64
 	if err := f.st.TenantRead(ctx, tenant, func(q store.TenantQuerier) error {
 		return q.QueryRow(ctx,
-			`SELECT event_seq FROM blob_refs WHERE tenant_id = $1 AND blob_id = $2`,
+			`SELECT event_seq FROM blob_refs WHERE tenant_id = ?1 AND blob_id = ?2`,
 			tenant.String(), userBlob.String()).Scan(&refSeq)
 	}); err != nil {
 		t.Fatalf("read ref seq: %v", err)

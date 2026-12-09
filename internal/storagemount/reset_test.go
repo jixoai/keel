@@ -450,7 +450,7 @@ func assertBackupHasBindings(t *testing.T, path string, revision int64) {
 		t.Fatalf("backup holds %d bindings, want 3", count)
 	}
 	var stored int64
-	if err := db.QueryRow(`SELECT CAST(value AS INTEGER) FROM storage_meta WHERE key = $1`,
+	if err := db.QueryRow(`SELECT CAST(value AS INTEGER) FROM storage_meta WHERE key = ?1`,
 		storageregistry.KeyBindingsRevision).Scan(&stored); err != nil {
 		t.Fatalf("backup revision: %v", err)
 	}

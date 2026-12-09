@@ -40,7 +40,7 @@ func TestSQLiteTenantTransactionCommitPersists(t *testing.T) {
 	}
 	var visible int64
 	if err := txn.QueryRow(ctx,
-		`SELECT count(*) FROM task_cards WHERE tenant_id = $1 AND task_id = $2`,
+		`SELECT count(*) FROM task_cards WHERE tenant_id = ?1 AND task_id = ?2`,
 		tenant.String(), taskID.String()).Scan(&visible); err != nil {
 		t.Fatalf("read own write: %v", err)
 	}
@@ -61,7 +61,7 @@ func TestSQLiteTenantTransactionCommitPersists(t *testing.T) {
 		t.Fatalf("close after commit = %v, want nil", err)
 	}
 	// Use after close is typed, not a silent pooled-connection write.
-	if _, err := txn.Exec(ctx, `DELETE FROM task_cards WHERE tenant_id = $1`, tenant.String()); !errors.Is(err, ErrTenantTransactionClosed) {
+	if _, err := txn.Exec(ctx, `DELETE FROM task_cards WHERE tenant_id = ?1`, tenant.String()); !errors.Is(err, ErrTenantTransactionClosed) {
 		t.Fatalf("exec after close = %v, want ErrTenantTransactionClosed", err)
 	}
 	if _, err := txn.Query(ctx, `SELECT 1`); !errors.Is(err, ErrTenantTransactionClosed) {
@@ -77,7 +77,7 @@ func TestSQLiteTenantTransactionCommitPersists(t *testing.T) {
 	var persisted int64
 	if err := reopened.TenantRead(ctx, tenant, func(q TenantQuerier) error {
 		return q.QueryRow(ctx,
-			`SELECT count(*) FROM task_cards WHERE tenant_id = $1 AND task_id = $2`,
+			`SELECT count(*) FROM task_cards WHERE tenant_id = ?1 AND task_id = ?2`,
 			tenant.String(), taskID.String()).Scan(&persisted)
 	}); err != nil {
 		t.Fatalf("read after reopen: %v", err)
@@ -125,7 +125,7 @@ func TestSQLiteTenantTransactionRollbackAndCloseDiscard(t *testing.T) {
 	var count int64
 	if err := st.TenantRead(ctx, tenant, func(q TenantQuerier) error {
 		return q.QueryRow(ctx,
-			`SELECT count(*) FROM task_cards WHERE tenant_id = $1 AND task_id IN ($2, $3)`,
+			`SELECT count(*) FROM task_cards WHERE tenant_id = ?1 AND task_id IN (?2, ?3)`,
 			tenant.String(), rolledBack.String(), closed.String()).Scan(&count)
 	}); err != nil {
 		t.Fatalf("read: %v", err)
@@ -179,7 +179,7 @@ func TestSQLiteTenantReadDoesNotTakeWriterLock(t *testing.T) {
 	if _, err := writer.Exec(ctx,
 		`INSERT INTO task_cards (tenant_id, session_id, task_id, title, status, origin,
 		                         origin_seq, created_seq, updated_seq, closed_seq, created_at, updated_at)
-		 VALUES ($1,$2,$3,'uncommitted','open','session',0,1,1,0,$4,$4)`,
+		 VALUES (?1,?2,?3,'uncommitted','open','session',0,1,1,0,?4,?4)`,
 		tenant.String(), session.String(), uuid.New().String(), time.Now().UnixMicro()); err != nil {
 		t.Fatalf("write while holding lock: %v", err)
 	}
@@ -189,7 +189,7 @@ func TestSQLiteTenantReadDoesNotTakeWriterLock(t *testing.T) {
 		done <- st.TenantRead(ctx, tenant, func(q TenantQuerier) error {
 			var count int64
 			return q.QueryRow(ctx,
-				`SELECT count(*) FROM task_cards WHERE tenant_id = $1`, tenant.String()).Scan(&count)
+				`SELECT count(*) FROM task_cards WHERE tenant_id = ?1`, tenant.String()).Scan(&count)
 		})
 	}()
 	select {

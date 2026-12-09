@@ -314,12 +314,12 @@ func TestSQLiteLogToolCallLookup(t *testing.T) {
 		now := time.Now().UnixMicro()
 		if _, err := tx.Exec(ctx,
 			`INSERT INTO events (tenant_id, session_id, seq, kind, payload, created_at)
-			 VALUES ($1,$2,4,'assistant.message',$3,$4)`,
+			 VALUES (?1,?2,4,'assistant.message',?3,?4)`,
 			f.tenant.String(), f.session.String(), `{"content":[`, now); err != nil {
 			return err
 		}
 		_, err := tx.Exec(ctx,
-			`UPDATE sessions SET next_seq = 5 WHERE tenant_id = $1 AND session_id = $2`,
+			`UPDATE sessions SET next_seq = 5 WHERE tenant_id = ?1 AND session_id = ?2`,
 			f.tenant.String(), f.session.String())
 		return err
 	}); err != nil {

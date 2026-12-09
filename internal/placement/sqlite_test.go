@@ -106,7 +106,7 @@ func sqliteRunStatus(t *testing.T, st *keelstore.Store, tenant, session uuid.UUI
 	var status string
 	sqliteTenantQuery(t, st, tenant, func(_ storage.Queryer, r storage.RowQueryer) error {
 		return r.QueryRow(context.Background(),
-			`SELECT status FROM runs WHERE tenant_id = $1 AND session_id = $2`,
+			`SELECT status FROM runs WHERE tenant_id = ?1 AND session_id = ?2`,
 			tenant.String(), session.String()).Scan(&status)
 	})
 	return status
@@ -254,7 +254,7 @@ func TestSQLiteQueuedReAdmissionCannotJumpTheQueue(t *testing.T) {
 	// The holder settles without a promotion pass; then the later queued run
 	// receives new input while a slot is free.
 	sqliteTenantExec(t, st, tenant,
-		`UPDATE runs SET status = 'done', lease_until = NULL WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE runs SET status = 'done', lease_until = NULL WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenant.String(), holder.String())
 	admission, err := svc.AdmitRun(ctx, AdmitRequest{TenantID: tenant, SessionID: second})
 	if err != nil {
@@ -289,7 +289,7 @@ func TestSQLiteTenantQuotaIsAHardRefusal(t *testing.T) {
 		t.Fatalf("spent-quota admission = %v, want the tenant refusal", err)
 	}
 	if n := sqliteCount(t, st, tenant,
-		`SELECT count(*) FROM runs WHERE tenant_id = $1 AND session_id = $2 AND status = 'queued'`,
+		`SELECT count(*) FROM runs WHERE tenant_id = ?1 AND session_id = ?2 AND status = 'queued'`,
 		tenant, second); n != 0 {
 		t.Fatalf("tenant quota refusal wrote %d queued rows, want 0", n)
 	}
@@ -320,7 +320,7 @@ func TestSQLiteGroupLimitAndMemoryCeiling(t *testing.T) {
 		t.Fatalf("memory refusal = %v, want group_memory_full", err)
 	}
 	if n := sqliteCount(t, st, tenant,
-		`SELECT count(*) FROM runs WHERE tenant_id = $1 AND session_id = $2`, tenant, b); n != 0 {
+		`SELECT count(*) FROM runs WHERE tenant_id = ?1 AND session_id = ?2`, tenant, b); n != 0 {
 		t.Fatalf("memory refusal wrote %d run rows, want 0", n)
 	}
 	// c fits (60 + 30 <= 100) and is admitted; the group is now full.
@@ -398,7 +398,7 @@ func TestSQLiteQueueETAFromObservedDurations(t *testing.T) {
 		}
 	}
 	if n := sqliteCount(t, st, tenant,
-		`SELECT count(*) FROM run_duration_samples WHERE tenant_id = $1 AND group_id = $2`,
+		`SELECT count(*) FROM run_duration_samples WHERE tenant_id = ?1 AND group_id = ?2`,
 		tenant, groupA.GroupID); n > ETASampleRetention {
 		t.Fatalf("retained samples = %d, want <= %d", n, ETASampleRetention)
 	}
@@ -587,12 +587,12 @@ func TestSQLiteConcurrentAdmissionsNoOversell(t *testing.T) {
 			admitted.Load(), queued.Load(), refused.Load(), untyped.Load())
 	}
 	if n := sqliteCount(t, st, tenant,
-		`SELECT count(*) FROM runs WHERE tenant_id = $1 AND group_id = $2
+		`SELECT count(*) FROM runs WHERE tenant_id = ?1 AND group_id = ?2
 		   AND status IN ('pending', 'running')`, tenant, group.GroupID); n != 3 {
 		t.Fatalf("active group runs = %d, want 3", n)
 	}
 	if n := sqliteCount(t, st, tenant,
-		`SELECT count(*) FROM runs WHERE tenant_id = $1 AND group_id = $2 AND status = 'queued'`,
+		`SELECT count(*) FROM runs WHERE tenant_id = ?1 AND group_id = ?2 AND status = 'queued'`,
 		tenant, group.GroupID); n != 17 {
 		t.Fatalf("queued runs = %d, want 17", n)
 	}
@@ -674,7 +674,7 @@ func TestSQLiteQueuedRunFollowsAPlacementMove(t *testing.T) {
 	var storedGroup string
 	sqliteTenantQuery(t, st, tenant, func(_ storage.Queryer, r storage.RowQueryer) error {
 		return r.QueryRow(ctx,
-			`SELECT group_id FROM runs WHERE tenant_id = $1 AND session_id = $2`,
+			`SELECT group_id FROM runs WHERE tenant_id = ?1 AND session_id = ?2`,
 			tenant.String(), moving.String()).Scan(&storedGroup)
 	})
 	if storedGroup != groupB.GroupID.String() {
@@ -711,7 +711,7 @@ func TestSQLitePlacementTablesAreTenantScoped(t *testing.T) {
 	mislabeledGroup := uuid.New()
 	err := st.TenantTransaction(ctx, tenant, func(tx storage.Tx) error {
 		_, execErr := tx.Exec(ctx,
-			`INSERT INTO groups (tenant_id, group_id, name) VALUES ($1, $2, 'mislabeled')`,
+			`INSERT INTO groups (tenant_id, group_id, name) VALUES (?1, ?2, 'mislabeled')`,
 			other.String(), mislabeledGroup.String())
 		return execErr
 	})
@@ -730,7 +730,7 @@ func TestSQLitePlacementTablesAreTenantScoped(t *testing.T) {
 		t.Fatalf("drop guard trigger: %v", err)
 	}
 	if _, err := raw.ExecContext(ctx,
-		`INSERT INTO groups (tenant_id, group_id, name) VALUES ($1, $2, 'mislabeled')`,
+		`INSERT INTO groups (tenant_id, group_id, name) VALUES (?1, ?2, 'mislabeled')`,
 		other.String(), mislabeledGroup.String()); err != nil {
 		raw.Close()
 		t.Fatalf("insert mislabeled row: %v", err)
@@ -802,7 +802,7 @@ func TestSQLiteConcurrentClaimsSingleWinner(t *testing.T) {
 		t.Fatalf("claim race wins=%d conflicts=%d, want 1/%d", wins.Load(), conflicts.Load(), claims-1)
 	}
 	if n := sqliteCount(t, st, tenant,
-		`SELECT count(*) FROM session_placement WHERE tenant_id = $1 AND session_id = $2`,
+		`SELECT count(*) FROM session_placement WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenant, session); n != 1 {
 		t.Fatalf("placement rows = %d, want 1", n)
 	}
@@ -818,7 +818,7 @@ func TestSQLiteConcurrentClaimsSingleWinner(t *testing.T) {
 		t.Fatalf("second admission = %+v err=%v, want already-active", again, err)
 	}
 	if n := sqliteCount(t, st, tenant,
-		`SELECT count(*) FROM runs WHERE tenant_id = $1 AND session_id = $2`,
+		`SELECT count(*) FROM runs WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenant, session); n != 1 {
 		t.Fatalf("run rows = %d, want 1", n)
 	}
@@ -913,7 +913,7 @@ func TestSQLiteConcurrentReleaseAndPromotionPromoteEachHeadOnce(t *testing.T) {
 		}
 	}
 	if n := sqliteCount(t, st, tenant,
-		`SELECT count(*) FROM runs WHERE tenant_id = $1 AND status IN ('pending','running')`,
+		`SELECT count(*) FROM runs WHERE tenant_id = ?1 AND status IN ('pending','running')`,
 		tenant); n != 4 {
 		t.Fatalf("active runs = %d, want 4", n)
 	}
@@ -977,12 +977,12 @@ func TestSQLiteConcurrentTwoGroupQuotaNoOversell(t *testing.T) {
 			admitted.Load(), refused.Load(), other.Load(), limit, sessions-limit)
 	}
 	if n := sqliteCount(t, st, tenant,
-		`SELECT count(*) FROM runs WHERE tenant_id = $1 AND status IN ('pending','running')`,
+		`SELECT count(*) FROM runs WHERE tenant_id = ?1 AND status IN ('pending','running')`,
 		tenant); n != limit {
 		t.Fatalf("active runs = %d, want %d", n, limit)
 	}
 	if n := sqliteCount(t, st, tenant,
-		`SELECT count(*) FROM runs WHERE tenant_id = $1 AND status = 'queued'`, tenant); n != 0 {
+		`SELECT count(*) FROM runs WHERE tenant_id = ?1 AND status = 'queued'`, tenant); n != 0 {
 		t.Fatalf("queued runs = %d, want 0 (the quota is a hard refusal)", n)
 	}
 }

@@ -25,7 +25,7 @@ func sqliteRunCount(t *testing.T, f *sqliteLogFixture, scope Scope) int {
 	var n int64
 	if err := f.st.TenantRead(f.ctx, scope.TenantID, func(q store.TenantQuerier) error {
 		return q.QueryRow(f.ctx,
-			`SELECT count(*) FROM runs WHERE tenant_id = $1 AND session_id = $2`,
+			`SELECT count(*) FROM runs WHERE tenant_id = ?1 AND session_id = ?2`,
 			scope.TenantID.String(), scope.SessionID.String()).Scan(&n)
 	}); err != nil {
 		t.Fatalf("count runs: %v", err)
@@ -121,7 +121,7 @@ func TestSQLiteEdgeWakeNeverTouchesExternalSessions(t *testing.T) {
 	if err := f.st.TenantScoped(ctx, scope.TenantID, func(tx store.TenantTx) error {
 		_, err := tx.Exec(ctx,
 			`UPDATE sessions SET state_owner = 'external'
-			 WHERE tenant_id = $1 AND session_id = $2`,
+			 WHERE tenant_id = ?1 AND session_id = ?2`,
 			scope.TenantID.String(), scope.SessionID.String())
 		return err
 	}); err != nil {
@@ -155,7 +155,7 @@ func TestSQLiteEdgeWakeKeepsAPlacementQueuedRunQueued(t *testing.T) {
 	if err := f.st.TenantScoped(ctx, scope.TenantID, func(tx store.TenantTx) error {
 		_, err := tx.Exec(ctx,
 			`INSERT INTO runs (tenant_id, session_id, status, queue_seq)
-			 VALUES ($1, $2, 'queued', 1)`,
+			 VALUES (?1, ?2, 'queued', 1)`,
 			scope.TenantID.String(), scope.SessionID.String())
 		return err
 	}); err != nil {
@@ -290,7 +290,7 @@ func sqliteWakeRunState(t *testing.T, f *sqliteLogFixture, scope Scope) (status 
 	if err := f.st.TenantRead(f.ctx, scope.TenantID, func(q store.TenantQuerier) error {
 		return q.QueryRow(f.ctx,
 			`SELECT status, queue_seq, pending_input FROM runs
-			  WHERE tenant_id = $1 AND session_id = $2`,
+			  WHERE tenant_id = ?1 AND session_id = ?2`,
 			scope.TenantID.String(), scope.SessionID.String()).
 			Scan(&status, &queueSeq, &pendingInput)
 	}); err != nil {
@@ -312,7 +312,7 @@ func sqliteSeedPlacementRun(t *testing.T, f *sqliteLogFixture, scope Scope, stat
 		}
 		_, err := tx.Exec(f.ctx,
 			`INSERT INTO runs (tenant_id, session_id, status, group_id, queue_seq, pending_input)
-			 VALUES ($1, $2, $3, $4, $5, 1)`,
+			 VALUES (?1, ?2, ?3, ?4, ?5, 1)`,
 			scope.TenantID.String(), scope.SessionID.String(), status, group, queue)
 		return err
 	}); err != nil {
@@ -325,7 +325,7 @@ func sqlitePlacementSequence(t *testing.T, f *sqliteLogFixture, tenantID uuid.UU
 	var seq int64
 	err := f.st.TenantRead(f.ctx, tenantID, func(q store.TenantQuerier) error {
 		return q.QueryRow(f.ctx,
-			`SELECT next_seq FROM placement_sequence WHERE tenant_id = $1`,
+			`SELECT next_seq FROM placement_sequence WHERE tenant_id = ?1`,
 			tenantID.String()).Scan(&seq)
 	})
 	if errors.Is(err, storage.ErrNotFound) {

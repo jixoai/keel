@@ -217,7 +217,7 @@ func TestSQLitePluginPlatformTenantFilesAndRestart(t *testing.T) {
 		if rows != 1 {
 			t.Fatalf("%s plugin_state rows = %d, want 1", path, rows)
 		}
-		if err := db.QueryRow(ctx, `SELECT value FROM plugin_state WHERE tenant_id = $1`, tenantID.String()).Scan(&value); err != nil {
+		if err := db.QueryRow(ctx, `SELECT value FROM plugin_state WHERE tenant_id = ?1`, tenantID.String()).Scan(&value); err != nil {
 			t.Fatalf("%s plugin_state value: %v", path, err)
 		}
 		if value != want {

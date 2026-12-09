@@ -141,7 +141,7 @@ func TestSQLiteProvenanceMalformedContext(t *testing.T) {
 		t.Fatalf("open tenant file: %v", err)
 	}
 	if _, err := db.Exec(ctx,
-		`UPDATE approval_provenance SET context = '{not-json' WHERE tenant_id = $1`,
+		`UPDATE approval_provenance SET context = '{not-json' WHERE tenant_id = ?1`,
 		tenant.String()); err != nil {
 		db.Close()
 		t.Fatalf("corrupt context: %v", err)

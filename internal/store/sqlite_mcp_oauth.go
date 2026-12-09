@@ -51,7 +51,7 @@ func (b *sqliteBackend) loadMCPOAuthCredentials(ctx context.Context, tenantID uu
 	err := b.tenantRead(ctx, tenantID, func(db TenantQuerier) error {
 		err := db.QueryRow(ctx,
 			`SELECT payload, scopes, expires_at, version, updated_at
-			 FROM mcp_oauth_credentials WHERE tenant_id = $1 AND server = $2`,
+			 FROM mcp_oauth_credentials WHERE tenant_id = ?1 AND server = ?2`,
 			tenantID.String(), server).Scan(&sealed, &scopes, &expiresAt, &row.Version, &updatedAt)
 		if errors.Is(err, ErrNotFound) {
 			return nil
@@ -113,7 +113,7 @@ func (b *sqliteBackend) saveMCPOAuthCredentials(ctx context.Context, credentials
 		if _, err := tx.Exec(ctx,
 			`INSERT INTO mcp_oauth_credentials
 			 (tenant_id, server, payload, scopes, expires_at, version, created_at, updated_at)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)
 			 ON CONFLICT (tenant_id, server) DO UPDATE
 			 SET payload = excluded.payload, scopes = excluded.scopes,
 			     expires_at = excluded.expires_at, version = excluded.version,
@@ -129,7 +129,7 @@ func (b *sqliteBackend) saveMCPOAuthCredentials(ctx context.Context, credentials
 func (b *sqliteBackend) deleteMCPOAuthCredentials(ctx context.Context, tenantID uuid.UUID, server string) error {
 	return b.withTenantWriteTx(ctx, tenantID, func(tx storage.Tx) error {
 		if _, err := tx.Exec(ctx,
-			`DELETE FROM mcp_oauth_credentials WHERE tenant_id = $1 AND server = $2`,
+			`DELETE FROM mcp_oauth_credentials WHERE tenant_id = ?1 AND server = ?2`,
 			tenantID.String(), server); err != nil {
 			return fmt.Errorf("store: delete MCP OAuth credentials: %w", err)
 		}
@@ -150,15 +150,15 @@ func (b *sqliteBackend) startMCPOAuthPending(ctx context.Context, pending MCPOAu
 		// Supersede the server's active step in the same transaction; the partial
 		// unique index is the backstop.
 		if _, err := tx.Exec(ctx,
-			`UPDATE mcp_oauth_pending SET consumed_at = $3
-			 WHERE tenant_id = $1 AND server = $2 AND consumed_at IS NULL`,
+			`UPDATE mcp_oauth_pending SET consumed_at = ?3
+			 WHERE tenant_id = ?1 AND server = ?2 AND consumed_at IS NULL`,
 			pending.TenantID.String(), pending.Server, now); err != nil {
 			return fmt.Errorf("store: supersede MCP OAuth pending: %w", err)
 		}
 		if _, err := tx.Exec(ctx,
 			`INSERT INTO mcp_oauth_pending
 			 (tenant_id, server, state, code_verifier, redirect_uri, authorization_url, scopes, expires_at, created_at)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)`,
 			pending.TenantID.String(), pending.Server, pending.State, pending.CodeVerifier,
 			pending.RedirectURL, pending.AuthorizationURL, scopes,
 			pending.ExpiresAt.UTC().UnixMicro(), now); err != nil {
@@ -204,7 +204,7 @@ func (b *sqliteBackend) getMCPOAuthPending(ctx context.Context, tenantID uuid.UU
 	err := b.tenantRead(ctx, tenantID, func(db TenantQuerier) error {
 		row, err := scanMCPOAuthPendingSQLite(db.QueryRow(ctx,
 			`SELECT `+mcpOAuthPendingColumns+` FROM mcp_oauth_pending
-			 WHERE tenant_id = $1 AND server = $2 AND state = $3`,
+			 WHERE tenant_id = ?1 AND server = ?2 AND state = ?3`,
 			tenantID.String(), server, state))
 		if err != nil {
 			return err
@@ -234,7 +234,7 @@ func (b *sqliteBackend) findMCPOAuthPendingByState(ctx context.Context, state st
 		found := false
 		err := b.tenantRead(ctx, tenantID, func(db TenantQuerier) error {
 			row, err := scanMCPOAuthPendingSQLite(db.QueryRow(ctx,
-				`SELECT `+mcpOAuthPendingColumns+` FROM mcp_oauth_pending WHERE state = $1 AND tenant_id = $2`, state, tenantID.String()))
+				`SELECT `+mcpOAuthPendingColumns+` FROM mcp_oauth_pending WHERE state = ?1 AND tenant_id = ?2`, state, tenantID.String()))
 			if errors.Is(err, ErrMCPOAuthNotFound) {
 				return nil
 			}
@@ -260,8 +260,8 @@ func (b *sqliteBackend) consumeMCPOAuthPending(ctx context.Context, tenantID uui
 	now := microsNow()
 	err := b.withTenantWriteTx(ctx, tenantID, func(tx storage.Tx) error {
 		row, err := scanMCPOAuthPendingSQLite(tx.QueryRow(ctx,
-			`UPDATE mcp_oauth_pending SET consumed_at = $4
-			 WHERE tenant_id = $1 AND server = $2 AND state = $3 AND consumed_at IS NULL
+			`UPDATE mcp_oauth_pending SET consumed_at = ?4
+			 WHERE tenant_id = ?1 AND server = ?2 AND state = ?3 AND consumed_at IS NULL
 			 RETURNING `+mcpOAuthPendingColumns,
 			tenantID.String(), server, state, now))
 		if err != nil {
@@ -296,8 +296,8 @@ func (b *sqliteBackend) pruneMCPOAuthPending(ctx context.Context, before time.Ti
 		err := b.withTenantWriteTx(ctx, tenantID, func(tx storage.Tx) error {
 			tag, err := tx.Exec(ctx,
 				`DELETE FROM mcp_oauth_pending
-				 WHERE tenant_id = $1
-				   AND ((consumed_at IS NOT NULL AND consumed_at <= $2) OR expires_at <= $2)`,
+				 WHERE tenant_id = ?1
+				   AND ((consumed_at IS NOT NULL AND consumed_at <= ?2) OR expires_at <= ?2)`,
 				tenantID.String(), cutoff)
 			if err != nil {
 				return fmt.Errorf("store: prune MCP OAuth pending: %w", err)

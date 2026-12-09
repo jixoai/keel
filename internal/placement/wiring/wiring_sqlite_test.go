@@ -62,7 +62,7 @@ func TestNewBuildsSQLitePlacementStore(t *testing.T) {
 	var status string
 	err = st.TenantQuery(ctx, tenant, func(_ storage.Queryer, r storage.RowQueryer) error {
 		return r.QueryRow(ctx,
-			`SELECT status FROM runs WHERE tenant_id = $1 AND session_id = $2`,
+			`SELECT status FROM runs WHERE tenant_id = ?1 AND session_id = ?2`,
 			tenant.String(), session.String()).Scan(&status)
 	})
 	if err != nil || status != placement.RunStatusPending {

@@ -39,7 +39,7 @@ func (b *sqliteBackend) getModelSettings(ctx context.Context, tenantID uuid.UUID
 	)
 	err := b.tenantRead(ctx, tenantID, func(db TenantQuerier) error {
 		err := db.QueryRow(ctx,
-			`SELECT document, revision, updated_at FROM model_settings WHERE tenant_id = $1`,
+			`SELECT document, revision, updated_at FROM model_settings WHERE tenant_id = ?1`,
 			tenantID.String()).Scan(&document, &revision, &updatedAt)
 		if err == nil {
 			found = true
@@ -53,7 +53,7 @@ func (b *sqliteBackend) getModelSettings(ctx context.Context, tenantID uuid.UUID
 		var headRevision, headAt int64
 		if err := db.QueryRow(ctx,
 			`SELECT COALESCE(MAX(revision), 0), COALESCE(MAX(created_at), 0)
-			 FROM model_settings_history WHERE tenant_id = $1`,
+			 FROM model_settings_history WHERE tenant_id = ?1`,
 			tenantID.String()).Scan(&headRevision, &headAt); err != nil {
 			return fmt.Errorf("store: get model settings history head: %w", err)
 		}
@@ -101,7 +101,7 @@ func (b *sqliteBackend) setModelSettings(ctx context.Context, tenantID uuid.UUID
 		next = current + 1
 		if _, err := tx.Exec(ctx,
 			`INSERT INTO model_settings (tenant_id, revision, document, updated_at)
-			 VALUES ($1, $2, $3, $4)
+			 VALUES (?1, ?2, ?3, ?4)
 			 ON CONFLICT (tenant_id) DO UPDATE
 			 SET revision = excluded.revision, document = excluded.document, updated_at = excluded.updated_at`,
 			tenantID.String(), next, string(document), now); err != nil {
@@ -109,7 +109,7 @@ func (b *sqliteBackend) setModelSettings(ctx context.Context, tenantID uuid.UUID
 		}
 		if _, err := tx.Exec(ctx,
 			`INSERT INTO model_settings_history (tenant_id, revision, document, source, created_at)
-			 VALUES ($1, $2, $3, $4, $5)`,
+			 VALUES (?1, ?2, ?3, ?4, ?5)`,
 			tenantID.String(), next, string(document), ModelSettingsSourceStored, now); err != nil {
 			return fmt.Errorf("store: write model settings history: %w", err)
 		}
@@ -135,7 +135,7 @@ func (b *sqliteBackend) deleteModelSettings(ctx context.Context, tenantID uuid.U
 	now := microsNow()
 	err := b.withTenantWriteTx(ctx, tenantID, func(tx storage.Tx) error {
 		err := tx.QueryRow(ctx,
-			`SELECT revision FROM model_settings WHERE tenant_id = $1`,
+			`SELECT revision FROM model_settings WHERE tenant_id = ?1`,
 			tenantID.String()).Scan(&rowRev)
 		if errors.Is(err, ErrNotFound) {
 			noRow = true
@@ -154,12 +154,12 @@ func (b *sqliteBackend) deleteModelSettings(ctx context.Context, tenantID uuid.U
 		}
 		next = current + 1
 		if _, err := tx.Exec(ctx,
-			`DELETE FROM model_settings WHERE tenant_id = $1`, tenantID.String()); err != nil {
+			`DELETE FROM model_settings WHERE tenant_id = ?1`, tenantID.String()); err != nil {
 			return fmt.Errorf("store: delete model settings: %w", err)
 		}
 		if _, err := tx.Exec(ctx,
 			`INSERT INTO model_settings_history (tenant_id, revision, document, source, created_at)
-			 VALUES ($1, $2, NULL, $3, $4)`,
+			 VALUES (?1, ?2, NULL, ?3, ?4)`,
 			tenantID.String(), next, ModelSettingsSourceDeployment, now); err != nil {
 			return fmt.Errorf("store: write model settings history: %w", err)
 		}
@@ -187,8 +187,8 @@ func sqliteModelSettingsRevision(ctx context.Context, tx storage.Tx, tenantID uu
 	var current int64
 	if err := tx.QueryRow(ctx,
 		`SELECT MAX(
-		     COALESCE((SELECT revision FROM model_settings WHERE tenant_id = $1), 0),
-		     COALESCE((SELECT MAX(revision) FROM model_settings_history WHERE tenant_id = $1), 0)
+		     COALESCE((SELECT revision FROM model_settings WHERE tenant_id = ?1), 0),
+		     COALESCE((SELECT MAX(revision) FROM model_settings_history WHERE tenant_id = ?1), 0)
 		 )`, tenantID.String()).Scan(&current); err != nil {
 		return 0, fmt.Errorf("store: read model settings revision: %w", err)
 	}

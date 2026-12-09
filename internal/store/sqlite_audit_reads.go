@@ -91,7 +91,7 @@ func (b *sqliteBackend) queryAuditEvents(ctx context.Context, tenantID uuid.UUID
 	}
 
 	args := []any{tenantID.String()}
-	where := []string{"e.tenant_id = $1"}
+	where := []string{"e.tenant_id = ?1"}
 	addArg := func(value any) int {
 		args = append(args, value)
 		return len(args)
@@ -100,15 +100,15 @@ func (b *sqliteBackend) queryAuditEvents(ctx context.Context, tenantID uuid.UUID
 		placeholders := make([]string, 0, len(values))
 		for _, value := range values {
 			args = append(args, value)
-			placeholders = append(placeholders, fmt.Sprintf("$%d", len(args)))
+			placeholders = append(placeholders, fmt.Sprintf("?%d", len(args)))
 		}
 		where = append(where, column+" IN ("+strings.Join(placeholders, ",")+")")
 	}
 	if !filter.From.IsZero() {
-		where = append(where, fmt.Sprintf("e.created_at >= $%d", addArg(filter.From.UTC().UnixMicro())))
+		where = append(where, fmt.Sprintf("e.created_at >= ?%d", addArg(filter.From.UTC().UnixMicro())))
 	}
 	if !filter.To.IsZero() {
-		where = append(where, fmt.Sprintf("e.created_at < $%d", addArg(filter.To.UTC().UnixMicro())))
+		where = append(where, fmt.Sprintf("e.created_at < ?%d", addArg(filter.To.UTC().UnixMicro())))
 	}
 	if len(filter.Kinds) > 0 {
 		addIn("e.kind", filter.Kinds)
@@ -119,39 +119,39 @@ func (b *sqliteBackend) queryAuditEvents(ctx context.Context, tenantID uuid.UUID
 	if filter.AccountID != uuid.Nil {
 		placeholder := addArg(filter.AccountID.String())
 		where = append(where, fmt.Sprintf(
-			"(e.account_id = $%d OR e.actor_account_id = $%d)", placeholder, placeholder))
+			"(e.account_id = ?%d OR e.actor_account_id = ?%d)", placeholder, placeholder))
 	}
 	if q := strings.TrimSpace(filter.Query); q != "" {
 		placeholder := addArg(strings.ToLower(q))
 		where = append(where, fmt.Sprintf(`(
-		    instr(lower(e.kind), $%[1]d) > 0
-		 OR instr(lower(COALESCE(json_extract(e.detail, '$.username'), '')), $%[1]d) > 0
-		 OR instr(lower(COALESCE(json_extract(e.detail, '$.key'), '')), $%[1]d) > 0
-		 OR instr(lower(COALESCE(json_extract(e.detail, '$.required_key'), '')), $%[1]d) > 0
-		 OR instr(lower(COALESCE(json_extract(e.detail, '$.bot_id'), '')), $%[1]d) > 0
-		 OR instr(lower(COALESCE(json_extract(e.detail, '$.team_bot_id'), '')), $%[1]d) > 0
-		 OR instr(lower(COALESCE(json_extract(e.detail, '$.group_id'), '')), $%[1]d) > 0
-		 OR instr(lower(COALESCE(json_extract(e.detail, '$.group'), '')), $%[1]d) > 0
-		 OR instr(lower(COALESCE(json_extract(e.detail, '$.resource_type'), '')), $%[1]d) > 0
-		 OR instr(lower(COALESCE(json_extract(e.detail, '$.resource_id'), '')), $%[1]d) > 0
-		 OR instr(lower(COALESCE(json_extract(e.detail, '$.action'), '')), $%[1]d) > 0
-		 OR instr(lower(COALESCE(json_extract(e.detail, '$.session_id'), '')), $%[1]d) > 0
-		 OR instr(lower(COALESCE(json_extract(e.detail, '$.request_id'), '')), $%[1]d) > 0
-		 OR instr(lower(COALESCE(json_extract(e.detail, '$.reason'), '')), $%[1]d) > 0
-		 OR instr(lower(COALESCE(actor.username, '')), $%[1]d) > 0
-		 OR instr(lower(COALESCE(actor.display_name, '')), $%[1]d) > 0
-		 OR instr(lower(COALESCE(subject.username, '')), $%[1]d) > 0
-		 OR instr(lower(COALESCE(subject.display_name, '')), $%[1]d) > 0
-		 OR instr(lower(COALESCE(bot.name, '')), $%[1]d) > 0
-		 OR instr(lower(COALESCE(tb.name, '')), $%[1]d) > 0
-		 OR instr(lower(COALESCE(pg.name, '')), $%[1]d) > 0
+		    instr(lower(e.kind), ?%[1]d) > 0
+		 OR instr(lower(COALESCE(json_extract(e.detail, '$.username'), '')), ?%[1]d) > 0
+		 OR instr(lower(COALESCE(json_extract(e.detail, '$.key'), '')), ?%[1]d) > 0
+		 OR instr(lower(COALESCE(json_extract(e.detail, '$.required_key'), '')), ?%[1]d) > 0
+		 OR instr(lower(COALESCE(json_extract(e.detail, '$.bot_id'), '')), ?%[1]d) > 0
+		 OR instr(lower(COALESCE(json_extract(e.detail, '$.team_bot_id'), '')), ?%[1]d) > 0
+		 OR instr(lower(COALESCE(json_extract(e.detail, '$.group_id'), '')), ?%[1]d) > 0
+		 OR instr(lower(COALESCE(json_extract(e.detail, '$.group'), '')), ?%[1]d) > 0
+		 OR instr(lower(COALESCE(json_extract(e.detail, '$.resource_type'), '')), ?%[1]d) > 0
+		 OR instr(lower(COALESCE(json_extract(e.detail, '$.resource_id'), '')), ?%[1]d) > 0
+		 OR instr(lower(COALESCE(json_extract(e.detail, '$.action'), '')), ?%[1]d) > 0
+		 OR instr(lower(COALESCE(json_extract(e.detail, '$.session_id'), '')), ?%[1]d) > 0
+		 OR instr(lower(COALESCE(json_extract(e.detail, '$.request_id'), '')), ?%[1]d) > 0
+		 OR instr(lower(COALESCE(json_extract(e.detail, '$.reason'), '')), ?%[1]d) > 0
+		 OR instr(lower(COALESCE(actor.username, '')), ?%[1]d) > 0
+		 OR instr(lower(COALESCE(actor.display_name, '')), ?%[1]d) > 0
+		 OR instr(lower(COALESCE(subject.username, '')), ?%[1]d) > 0
+		 OR instr(lower(COALESCE(subject.display_name, '')), ?%[1]d) > 0
+		 OR instr(lower(COALESCE(bot.name, '')), ?%[1]d) > 0
+		 OR instr(lower(COALESCE(tb.name, '')), ?%[1]d) > 0
+		 OR instr(lower(COALESCE(pg.name, '')), ?%[1]d) > 0
 		)`, placeholder))
 	}
 	if !afterTime.IsZero() {
 		timePlaceholder := addArg(afterTime.UTC().UnixMicro())
 		idPlaceholder := addArg(afterID)
 		where = append(where, fmt.Sprintf(
-			"(e.created_at < $%d OR (e.created_at = $%d AND e.event_id < $%d))",
+			"(e.created_at < ?%d OR (e.created_at = ?%d AND e.event_id < ?%d))",
 			timePlaceholder, timePlaceholder, idPlaceholder))
 	}
 	limitPlaceholder := addArg(limit + 1)
@@ -159,7 +159,7 @@ func (b *sqliteBackend) queryAuditEvents(ctx context.Context, tenantID uuid.UUID
 	query := sqliteAuditReadSelect +
 		"\n WHERE " + strings.Join(where, "\n   AND ") +
 		"\n ORDER BY e.created_at DESC, e.event_id DESC" +
-		"\n LIMIT $" + strconv.Itoa(limitPlaceholder)
+		"\n LIMIT ?" + strconv.Itoa(limitPlaceholder)
 
 	var records []AuditEventRecord
 	err = b.tenantRead(ctx, tenantID, func(q TenantQuerier) error {
@@ -205,7 +205,7 @@ func (b *sqliteBackend) getAuditEventByID(ctx context.Context, tenantID uuid.UUI
 	err := b.tenantRead(ctx, tenantID, func(q TenantQuerier) error {
 		var err error
 		record, err = scanAuditEventRecordSQLite(q.QueryRow(ctx,
-			sqliteAuditReadSelect+"\n WHERE e.tenant_id = $1 AND e.event_id = $2",
+			sqliteAuditReadSelect+"\n WHERE e.tenant_id = ?1 AND e.event_id = ?2",
 			tenantID.String(), eventID))
 		return err
 	})
@@ -232,14 +232,14 @@ func (b *sqliteBackend) auditGrantableGroups(ctx context.Context, tenantID uuid.
 		placeholders := make([]string, 0, len(keys))
 		for _, key := range keys {
 			args = append(args, key)
-			placeholders = append(placeholders, fmt.Sprintf("$%d", len(args)))
+			placeholders = append(placeholders, fmt.Sprintf("?%d", len(args)))
 		}
 		rows, err := q.Query(ctx,
 			`SELECT g.permission_key, pg.name
 			   FROM permission_group_grants g
 			   JOIN permission_groups pg
 			     ON pg.tenant_id = g.tenant_id AND pg.group_id = g.group_id
-			  WHERE g.tenant_id = $1 AND g.permission_key IN (`+strings.Join(placeholders, ",")+`)
+			  WHERE g.tenant_id = ?1 AND g.permission_key IN (`+strings.Join(placeholders, ",")+`)
 			  ORDER BY g.permission_key, pg.name`, args...)
 		if err != nil {
 			return err

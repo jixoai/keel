@@ -67,7 +67,7 @@ func scanSQLiteBrowserPortJournal(scanner browserPortJournalScanner) (BrowserPor
 func getBrowserPortJournalQuery(ctx context.Context, q storage.RowQueryer, tenantID uuid.UUID, journalID string) (BrowserPortJournalRow, error) {
 	row, err := scanSQLiteBrowserPortJournal(q.QueryRow(ctx,
 		`SELECT `+browserPortJournalColumns+` FROM browser_port_journal
-		 WHERE tenant_id=$1 AND journal_id=$2`, tenantID.String(), journalID))
+		 WHERE tenant_id=?1 AND journal_id=?2`, tenantID.String(), journalID))
 	if errors.Is(err, ErrNotFound) {
 		return BrowserPortJournalRow{}, ErrBrowserPortJournalNotFound
 	}
@@ -85,8 +85,8 @@ func (b *sqliteBackend) recordBrowserPortJournal(ctx context.Context, row Browse
 			  session_id, tool_call_id, account_ref, profile_ref, lease_id, command, outcome,
 			  phase, attempted, html_sha256, text_sha256, snapshot_sha256, screenshot_sha256,
 			  download_sha256, created_at, purge_at)
-			 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,
-			         $20,$21,$22,$23)`,
+			 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,
+			         ?20,?21,?22,?23)`,
 			row.TenantID.String(), row.JournalID, row.RequestID, row.CallerKind, row.CallerID,
 			row.BotID, row.AccountID.String(), row.SessionID.String(), row.ToolCallID,
 			row.AccountRef, row.ProfileRef, row.LeaseID, row.Command, row.Outcome, row.Phase,
@@ -130,8 +130,8 @@ func (b *sqliteBackend) getBrowserPortJournalForCaller(ctx context.Context, tena
 	defer release()
 	row, err := scanSQLiteBrowserPortJournal(db.QueryRow(ctx,
 		`SELECT `+browserPortJournalColumns+` FROM browser_port_journal
-		 WHERE tenant_id=$1 AND journal_id=$2 AND bot_id=$3 AND account_id=$4
-		   AND session_id=$5 AND tool_call_id=$6`,
+		 WHERE tenant_id=?1 AND journal_id=?2 AND bot_id=?3 AND account_id=?4
+		   AND session_id=?5 AND tool_call_id=?6`,
 		tenantID.String(), journalID, botID, accountID.String(), sessionID.String(), toolCallID))
 	if errors.Is(err, ErrNotFound) {
 		return BrowserPortJournalRow{}, ErrBrowserPortJournalNotFound
@@ -157,18 +157,18 @@ func (b *sqliteBackend) listBrowserPortJournal(ctx context.Context, tenantID uui
 		return nil, err
 	}
 	defer release()
-	query := `SELECT ` + browserPortJournalColumns + ` FROM browser_port_journal WHERE tenant_id=$1`
+	query := `SELECT ` + browserPortJournalColumns + ` FROM browser_port_journal WHERE tenant_id=?1`
 	args := []any{tenantID.String()}
 	if !from.IsZero() {
 		args = append(args, from.UnixMicro())
-		query += fmt.Sprintf(" AND created_at >= $%d", len(args))
+		query += fmt.Sprintf(" AND created_at >= ?%d", len(args))
 	}
 	if !to.IsZero() {
 		args = append(args, to.UnixMicro())
-		query += fmt.Sprintf(" AND created_at < $%d", len(args))
+		query += fmt.Sprintf(" AND created_at < ?%d", len(args))
 	}
 	args = append(args, limit)
-	query += fmt.Sprintf(" ORDER BY created_at DESC, journal_id LIMIT $%d", len(args))
+	query += fmt.Sprintf(" ORDER BY created_at DESC, journal_id LIMIT ?%d", len(args))
 	rows, err := db.Query(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("store: list browser port journal: %w", err)
@@ -198,8 +198,8 @@ func (b *sqliteBackend) reconcileBrowserPortJournal(ctx context.Context, tenantI
 	var out BrowserPortJournalRow
 	err := b.withTenantWrite(ctx, tenantID, func(tx *sqliteadapter.Tx) error {
 		tag, err := tx.Exec(ctx,
-			`UPDATE browser_port_journal SET reconciled_at=$3, reconciliation=$4
-			  WHERE tenant_id=$1 AND journal_id=$2 AND reconciled_at IS NULL`,
+			`UPDATE browser_port_journal SET reconciled_at=?3, reconciliation=?4
+			  WHERE tenant_id=?1 AND journal_id=?2 AND reconciled_at IS NULL`,
 			tenantID.String(), journalID, reconciledAt.UnixMicro(), reconciliation)
 		if err != nil {
 			return fmt.Errorf("store: reconcile browser port journal: %w", err)
@@ -227,7 +227,7 @@ func (b *sqliteBackend) purgeBrowserPortJournal(ctx context.Context, tenantID uu
 	var deleted int64
 	err := b.withTenantWrite(ctx, tenantID, func(tx *sqliteadapter.Tx) error {
 		tag, err := tx.Exec(ctx,
-			`DELETE FROM browser_port_journal WHERE tenant_id=$1 AND purge_at <= $2`,
+			`DELETE FROM browser_port_journal WHERE tenant_id=?1 AND purge_at <= ?2`,
 			tenantID.String(), now.UnixMicro())
 		if err != nil {
 			return fmt.Errorf("store: purge browser port journal: %w", err)

@@ -37,24 +37,24 @@ func (b *sqliteBackend) pruneCheckpoints(ctx context.Context, tenantID, sessionI
 	err := b.withTenantWrite(ctx, tenantID, func(tx *sqliteadapter.Tx) error {
 		tag, err := tx.Exec(ctx,
 			`DELETE FROM checkpoints
-			  WHERE tenant_id = $1 AND session_id = $2
+			  WHERE tenant_id = ?1 AND session_id = ?2
 			    AND (
 			        kept_from_seq IS NULL
 			        OR (
 			            upto_seq <> (
 			                SELECT COALESCE(max(upto_seq), -1) FROM checkpoints
-			                 WHERE tenant_id = $1 AND session_id = $2 AND kept_from_seq IS NOT NULL
+			                 WHERE tenant_id = ?1 AND session_id = ?2 AND kept_from_seq IS NOT NULL
 			            )
 			            AND (
-			                ($3 > 0 AND upto_seq IN (
+			                (?3 > 0 AND upto_seq IN (
 			                    SELECT upto_seq FROM (
 			                        SELECT upto_seq, row_number() OVER (ORDER BY upto_seq DESC) AS rn
 			                          FROM checkpoints
-			                         WHERE tenant_id = $1 AND session_id = $2 AND kept_from_seq IS NOT NULL
-			                    ) ranked WHERE rn > $3
+			                         WHERE tenant_id = ?1 AND session_id = ?2 AND kept_from_seq IS NOT NULL
+			                    ) ranked WHERE rn > ?3
 			                ))
 			                OR
-			                ($4 > 0 AND created_at < $5)
+			                (?4 > 0 AND created_at < ?5)
 			            )
 			        )
 			    )`,

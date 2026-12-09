@@ -39,7 +39,7 @@ func (b *sqliteBackend) createApprovalProvenance(ctx context.Context, row Approv
 			`INSERT INTO approval_provenance
 			   (tenant_id, session_id, decision_id, kind, mode, status, option_id, answer_text,
 			    validated, "escape", actor, channel, context, opened_at, delivered_at, answered_at, updated_at)
-			 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+			 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17)
 			 ON CONFLICT (tenant_id, session_id, decision_id) DO NOTHING`,
 			row.TenantID.String(), row.SessionID.String(), row.DecisionID.String(), row.Kind,
 			row.Mode, row.Status, row.OptionID, row.Text, boolToInt64(row.Validated),
@@ -71,7 +71,7 @@ func (b *sqliteBackend) getApprovalProvenance(ctx context.Context, tenantID, ses
 	row, err := scanSQLiteApprovalProvenance(db.QueryRow(ctx,
 		`SELECT `+sqliteApprovalProvenanceColumns+`
 		   FROM approval_provenance
-		  WHERE tenant_id = $1 AND session_id = $2 AND decision_id = $3`,
+		  WHERE tenant_id = ?1 AND session_id = ?2 AND decision_id = ?3`,
 		tenantID.String(), sessionID.String(), decisionID.String()))
 	if errors.Is(err, ErrNotFound) {
 		return ApprovalProvenanceRow{}, ErrNotFound
@@ -91,7 +91,7 @@ func (b *sqliteBackend) listApprovalProvenance(ctx context.Context, tenantID, se
 	rows, err := db.Query(ctx,
 		`SELECT `+sqliteApprovalProvenanceColumns+`
 		   FROM approval_provenance
-		  WHERE tenant_id = $1 AND session_id = $2
+		  WHERE tenant_id = ?1 AND session_id = ?2
 		  ORDER BY updated_at DESC, decision_id DESC`,
 		tenantID.String(), sessionID.String())
 	if err != nil {
@@ -116,10 +116,10 @@ func (b *sqliteBackend) saveApprovalProvenance(ctx context.Context, row Approval
 	return b.withTenantWrite(ctx, row.TenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`UPDATE approval_provenance
-			    SET kind = $4, mode = $5, status = $6, option_id = $7, answer_text = $8,
-			        validated = $9, "escape" = $10, actor = $11, channel = $12, context = $13,
-			        opened_at = $14, delivered_at = $15, answered_at = $16, updated_at = $17
-			  WHERE tenant_id = $1 AND session_id = $2 AND decision_id = $3`,
+			    SET kind = ?4, mode = ?5, status = ?6, option_id = ?7, answer_text = ?8,
+			        validated = ?9, "escape" = ?10, actor = ?11, channel = ?12, context = ?13,
+			        opened_at = ?14, delivered_at = ?15, answered_at = ?16, updated_at = ?17
+			  WHERE tenant_id = ?1 AND session_id = ?2 AND decision_id = ?3`,
 			row.TenantID.String(), row.SessionID.String(), row.DecisionID.String(), row.Kind,
 			row.Mode, row.Status, row.OptionID, row.Text, boolToInt64(row.Validated),
 			boolToInt64(row.Escape), row.Actor, row.Channel, string(approvalContextJSON(row.Context)),

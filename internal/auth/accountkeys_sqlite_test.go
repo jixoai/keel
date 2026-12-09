@@ -112,7 +112,7 @@ func TestSQLiteServiceKeyTenantAndKindBoundaries(t *testing.T) {
 	}
 	wrongKey := issueServiceKey(t, st, tenant, wrong.ID)
 	if err := st.TenantScoped(ctx, tenant, func(tx store.TenantTx) error {
-		_, err := tx.Exec(ctx, `UPDATE accounts SET kind = 'human' WHERE tenant_id = $1 AND account_id = $2`,
+		_, err := tx.Exec(ctx, `UPDATE accounts SET kind = 'human' WHERE tenant_id = ?1 AND account_id = ?2`,
 			tenant.String(), wrong.ID.String())
 		return err
 	}); err != nil {

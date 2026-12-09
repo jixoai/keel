@@ -538,13 +538,13 @@ func TestScopeRules(t *testing.T) {
 
 // TestPostgresStatementsUseDollarPlaceholders pins the dialect difference
 // without a PostgreSQL server: the same registry statement must carry $N on
-// PostgreSQL and ? on SQLite.
+// PostgreSQL and the same-numbered ?N on SQLite.
 func TestPostgresStatementsUseDollarPlaceholders(t *testing.T) {
 	query := `UPDATE storage_bindings SET mount_name = $1, updated_at = $2 WHERE scope = $3`
 	if got := rebind(DialectPostgres, query); got != query {
 		t.Fatalf("postgres rebind changed the query: %q", got)
 	}
-	if got := rebind(DialectSQLite, query); got != `UPDATE storage_bindings SET mount_name = ?, updated_at = ? WHERE scope = ?` {
+	if got := rebind(DialectSQLite, query); got != `UPDATE storage_bindings SET mount_name = ?1, updated_at = ?2 WHERE scope = ?3` {
 		t.Fatalf("sqlite rebind = %q", got)
 	}
 	// No value is ever interpolated: the query text carries no digits left over

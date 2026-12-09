@@ -135,7 +135,7 @@ func (b *sqliteBackend) createBashJob(ctx context.Context, job BashJob, maxGloba
 		if maxGlobal > 0 {
 			var running int
 			if err := tx.QueryRow(ctx,
-				`SELECT count(*) FROM bash_jobs WHERE tenant_id = $1 AND status = 'running'`,
+				`SELECT count(*) FROM bash_jobs WHERE tenant_id = ?1 AND status = 'running'`,
 				job.TenantID.String()).Scan(&running); err != nil {
 				return err
 			}
@@ -147,7 +147,7 @@ func (b *sqliteBackend) createBashJob(ctx context.Context, job BashJob, maxGloba
 			var running int
 			if err := tx.QueryRow(ctx,
 				`SELECT count(*) FROM bash_jobs
-				  WHERE tenant_id = $1 AND group_key = $2 AND status = 'running'`,
+				  WHERE tenant_id = ?1 AND group_key = ?2 AND status = 'running'`,
 				job.TenantID.String(), job.GroupKey).Scan(&running); err != nil {
 				return err
 			}
@@ -160,7 +160,7 @@ func (b *sqliteBackend) createBashJob(ctx context.Context, job BashJob, maxGloba
 			                       exit_code, stdout_blob_id, stderr_blob_id, stdout_bytes, stderr_bytes,
 			                       stdout_head, stdout_tail, stderr_head, stderr_tail, output_truncated, reason,
 			                       created_at, started_at)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)`,
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20)`,
 			job.TenantID.String(), job.JobID.String(), nullableUUIDText(job.SessionID), job.GroupKey,
 			job.Command, job.Cwd, job.Status, nullableInt(job.ExitCode),
 			nullableUUIDText(job.StdoutBlobID), nullableUUIDText(job.StderrBlobID),
@@ -184,11 +184,11 @@ func (b *sqliteBackend) finishBashJob(ctx context.Context, tenantID, jobID uuid.
 	err := b.tenantScoped(ctx, tenantID, func(tx TenantTx) error {
 		tag, err := tx.Exec(ctx,
 			`UPDATE bash_jobs
-			    SET status = $3, exit_code = $4, stdout_blob_id = $5, stderr_blob_id = $6,
-			        stdout_bytes = $7, stderr_bytes = $8, stdout_head = $9, stdout_tail = $10,
-			        stderr_head = $11, stderr_tail = $12, output_truncated = $13, reason = $14,
-			        finished_at = $15
-			  WHERE tenant_id = $1 AND job_id = $2 AND status = 'running'`,
+			    SET status = ?3, exit_code = ?4, stdout_blob_id = ?5, stderr_blob_id = ?6,
+			        stdout_bytes = ?7, stderr_bytes = ?8, stdout_head = ?9, stdout_tail = ?10,
+			        stderr_head = ?11, stderr_tail = ?12, output_truncated = ?13, reason = ?14,
+			        finished_at = ?15
+			  WHERE tenant_id = ?1 AND job_id = ?2 AND status = 'running'`,
 			tenantID.String(), jobID.String(), finish.Status, nullableInt(finish.ExitCode),
 			nullableUUIDText(finish.StdoutBlobID), nullableUUIDText(finish.StderrBlobID),
 			finish.StdoutBytes, finish.StderrBytes, finish.StdoutHead, finish.StdoutTail,
@@ -213,9 +213,9 @@ func (b *sqliteBackend) updateBashJobProgress(ctx context.Context, tenantID, job
 	err := b.tenantScoped(ctx, tenantID, func(tx TenantTx) error {
 		tag, err := tx.Exec(ctx,
 			`UPDATE bash_jobs
-			    SET stdout_head = $3, stdout_tail = $4, stderr_head = $5, stderr_tail = $6,
-			        stdout_bytes = $7, stderr_bytes = $8, output_truncated = $9
-			  WHERE tenant_id = $1 AND job_id = $2 AND status = 'running'`,
+			    SET stdout_head = ?3, stdout_tail = ?4, stderr_head = ?5, stderr_tail = ?6,
+			        stdout_bytes = ?7, stderr_bytes = ?8, output_truncated = ?9
+			  WHERE tenant_id = ?1 AND job_id = ?2 AND status = 'running'`,
 			tenantID.String(), jobID.String(), stdoutHead, stdoutTail, stderrHead, stderrTail,
 			stdoutBytes, stderrBytes, boolInt(truncated))
 		if err != nil {
@@ -240,7 +240,7 @@ func (b *sqliteBackend) getBashJob(ctx context.Context, tenantID, jobID uuid.UUI
 	)
 	err := b.tenantRead(ctx, tenantID, func(q TenantQuerier) error {
 		row, err := scanSQLiteBashJob(q.QueryRow(ctx,
-			`SELECT `+sqliteBashJobColumns+` FROM bash_jobs WHERE tenant_id = $1 AND job_id = $2`,
+			`SELECT `+sqliteBashJobColumns+` FROM bash_jobs WHERE tenant_id = ?1 AND job_id = ?2`,
 			tenantID.String(), jobID.String()))
 		if errors.Is(err, storage.ErrNotFound) {
 			return nil
@@ -268,10 +268,10 @@ func (b *sqliteBackend) listBashJobs(ctx context.Context, tenantID uuid.UUID, st
 	if limit <= 0 || limit > 200 {
 		limit = 20
 	}
-	query := `SELECT ` + sqliteBashJobColumns + ` FROM bash_jobs WHERE tenant_id = $1`
+	query := `SELECT ` + sqliteBashJobColumns + ` FROM bash_jobs WHERE tenant_id = ?1`
 	args := []any{tenantID.String()}
 	if status != "" {
-		query += ` AND status = $2`
+		query += ` AND status = ?2`
 		args = append(args, status)
 	}
 	query += fmt.Sprintf(` ORDER BY CASE WHEN status = 'running' THEN 0 ELSE 1 END, created_at DESC LIMIT %d`, limit)
@@ -306,7 +306,7 @@ func (b *sqliteBackend) runningBashJobsBySession(ctx context.Context, tenantID, 
 		rows, err := q.Query(ctx,
 			`SELECT `+sqliteBashJobColumns+`
 			   FROM bash_jobs
-			  WHERE tenant_id = $1 AND session_id = $2 AND status = 'running'
+			  WHERE tenant_id = ?1 AND session_id = ?2 AND status = 'running'
 			  ORDER BY created_at`,
 			tenantID.String(), sessionID.String())
 		if err != nil {
@@ -361,8 +361,8 @@ func (b *sqliteBackend) convergeTenantBashJobs(ctx context.Context, tenantID uui
 	err := b.tenantScoped(ctx, tenantID, func(tx TenantTx) error {
 		rows, err := tx.Query(ctx,
 			`UPDATE bash_jobs
-			    SET status = $2, reason = $3, finished_at = $4
-			  WHERE tenant_id = $1 AND status = 'running'
+			    SET status = ?2, reason = ?3, finished_at = ?4
+			  WHERE tenant_id = ?1 AND status = 'running'
 			  RETURNING `+sqliteBashJobColumns,
 			tenantID.String(), status, reason, microsNow())
 		if err != nil {
@@ -393,7 +393,7 @@ func (b *sqliteBackend) sessionActive(ctx context.Context, tenantID, sessionID u
 		var found int64
 		if err := q.QueryRow(ctx,
 			`SELECT EXISTS (SELECT 1 FROM sessions
-			                 WHERE tenant_id = $1 AND session_id = $2 AND archived_at IS NULL)`,
+			                 WHERE tenant_id = ?1 AND session_id = ?2 AND archived_at IS NULL)`,
 			tenantID.String(), sessionID.String()).Scan(&found); err != nil {
 			return err
 		}
@@ -418,7 +418,7 @@ func (b *sqliteBackend) sessionOwner(ctx context.Context, tenantID, sessionID uu
 	err := b.tenantRead(ctx, tenantID, func(q TenantQuerier) error {
 		rowErr := q.QueryRow(ctx,
 			`SELECT COALESCE(state_owner, 'keel') FROM sessions
-			  WHERE tenant_id = $1 AND session_id = $2`,
+			  WHERE tenant_id = ?1 AND session_id = ?2`,
 			tenantID.String(), sessionID.String()).Scan(&owner)
 		if errors.Is(rowErr, storage.ErrNotFound) {
 			return nil

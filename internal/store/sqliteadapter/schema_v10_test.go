@@ -33,7 +33,7 @@ func TestTenantSchemaUpgradesFromV9ToV10(t *testing.T) {
 			}
 		}
 		if _, err := raw.ExecContext(ctx,
-			`INSERT INTO schema_migrations (version, checksum) VALUES ($1, $2)`,
+			`INSERT INTO schema_migrations (version, checksum) VALUES (?1, ?2)`,
 			m.version, migrationChecksum(m)); err != nil {
 			t.Fatalf("record v%d: %v", m.version, err)
 		}
@@ -107,7 +107,7 @@ func TestTenantSchemaUpgradesFromV9ToV10(t *testing.T) {
 	)
 	if err := db.QueryRow(ctx,
 		`SELECT next_seq, COALESCE(owner, '') FROM sessions
-		  WHERE tenant_id = $1 AND session_id = $2`, tenantID, sessionID).Scan(&next, &sessionOwner); err != nil {
+		  WHERE tenant_id = ?1 AND session_id = ?2`, tenantID, sessionID).Scan(&next, &sessionOwner); err != nil {
 		t.Fatalf("upgraded session: %v", err)
 	}
 	if next != 7 || sessionOwner != "runtime-v9" {
@@ -115,7 +115,7 @@ func TestTenantSchemaUpgradesFromV9ToV10(t *testing.T) {
 	}
 	if err := db.QueryRow(ctx,
 		`SELECT status, attempts, cursor_seq, loadout_id, group_id, memory_bytes
-		   FROM runs WHERE tenant_id = $1 AND session_id = $2`,
+		   FROM runs WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenantID, sessionID).Scan(&runStatus, &attempts, &cursor, &loadoutID, &groupID, &memoryBytes); err != nil {
 		t.Fatalf("upgraded run: %v", err)
 	}
@@ -135,7 +135,7 @@ func TestTenantSchemaUpgradesFromV9ToV10(t *testing.T) {
 	} {
 		var exists bool
 		if err := db.QueryRow(ctx,
-			`SELECT EXISTS (SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = $1)`,
+			`SELECT EXISTS (SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = ?1)`,
 			table).Scan(&exists); err != nil {
 			t.Fatalf("probe table %s: %v", table, err)
 		}
@@ -151,7 +151,7 @@ func TestTenantSchemaUpgradesFromV9ToV10(t *testing.T) {
 	} {
 		var exists bool
 		if err := db.QueryRow(ctx,
-			`SELECT EXISTS (SELECT 1 FROM sqlite_schema WHERE type = 'index' AND name = $1)`,
+			`SELECT EXISTS (SELECT 1 FROM sqlite_schema WHERE type = 'index' AND name = ?1)`,
 			index).Scan(&exists); err != nil {
 			t.Fatalf("probe index %s: %v", index, err)
 		}
@@ -165,42 +165,42 @@ func TestTenantSchemaUpgradesFromV9ToV10(t *testing.T) {
 	groupB := "00000000-0000-0000-0000-0000000000b1"
 	if _, err := db.Exec(ctx,
 		`INSERT INTO groups (tenant_id, group_id, name, max_concurrent_runs, memory_limit_bytes)
-		 VALUES ($1, $2, 'pack-default', 2, 1024)`,
+		 VALUES (?1, ?2, 'pack-default', 2, 1024)`,
 		tenantID, groupA); err != nil {
 		t.Fatalf("insert groups: %v", err)
 	}
 	// The tenant guard must reject a row labelled with another tenant even in
 	// the schema-upgrade test.
 	if _, err := db.Exec(ctx,
-		`INSERT INTO groups (tenant_id, group_id, name) VALUES ($1, $2, 'pack-default')`,
+		`INSERT INTO groups (tenant_id, group_id, name) VALUES (?1, ?2, 'pack-default')`,
 		otherTenant, groupB); err == nil {
 		t.Fatal("cross-tenant group insert was accepted")
 	}
 	if _, err := db.Exec(ctx,
-		`INSERT INTO groups (tenant_id, group_id, name) VALUES ($1, $2, 'pack-default')`,
+		`INSERT INTO groups (tenant_id, group_id, name) VALUES (?1, ?2, 'pack-default')`,
 		tenantID, "00000000-0000-0000-0000-0000000000a2"); err == nil {
 		t.Fatal("duplicate (tenant, name) group was accepted")
 	}
 	if _, err := db.Exec(ctx,
-		`INSERT INTO groups (tenant_id, group_id, name, max_concurrent_runs) VALUES ($1, $2, 'negative', -1)`,
+		`INSERT INTO groups (tenant_id, group_id, name, max_concurrent_runs) VALUES (?1, ?2, 'negative', -1)`,
 		tenantID, "00000000-0000-0000-0000-0000000000a3"); err == nil {
 		t.Fatal("negative group limit was accepted")
 	}
 	if _, err := db.Exec(ctx,
-		`INSERT INTO groups (tenant_id, group_id, name, status) VALUES ($1, $2, 'unknown', 'paused')`,
+		`INSERT INTO groups (tenant_id, group_id, name, status) VALUES (?1, ?2, 'unknown', 'paused')`,
 		tenantID, "00000000-0000-0000-0000-0000000000a4"); err == nil {
 		t.Fatal("unknown group status was accepted")
 	}
 
 	if _, err := db.Exec(ctx,
 		`INSERT INTO session_placement (tenant_id, session_id, group_id, worker_id, epoch, lease_until)
-		 VALUES ($1, $2, $3, 'worker-1', 1, 999999999)`,
+		 VALUES (?1, ?2, ?3, 'worker-1', 1, 999999999)`,
 		tenantID, sessionID, groupA); err != nil {
 		t.Fatalf("insert placement: %v", err)
 	}
 	if _, err := db.Exec(ctx,
 		`INSERT INTO session_placement (tenant_id, session_id, group_id, epoch, lease_until)
-		 VALUES ($1, $2, $3, 0, 999999999)`,
+		 VALUES (?1, ?2, ?3, 0, 999999999)`,
 		tenantID, "00000000-0000-0000-0000-0000000000c1", groupA); err == nil {
 		t.Fatal("epoch 0 placement was accepted")
 	}
@@ -208,7 +208,7 @@ func TestTenantSchemaUpgradesFromV9ToV10(t *testing.T) {
 	// group, even though both ids are valid on their own.
 	if _, err := db.Exec(ctx,
 		`INSERT INTO session_placement (tenant_id, session_id, group_id, epoch, lease_until)
-		 VALUES ($1, $2, $3, 1, 999999999)`,
+		 VALUES (?1, ?2, ?3, 1, 999999999)`,
 		tenantID, "00000000-0000-0000-0000-0000000000c2", groupB); err == nil {
 		t.Fatal("a placement in another tenant's group was accepted")
 	}
@@ -216,7 +216,7 @@ func TestTenantSchemaUpgradesFromV9ToV10(t *testing.T) {
 	var seq int64
 	for want := int64(1); want <= 2; want++ {
 		if err := db.QueryRow(ctx,
-			`INSERT INTO placement_sequence (tenant_id, next_seq) VALUES ($1, 1)
+			`INSERT INTO placement_sequence (tenant_id, next_seq) VALUES (?1, 1)
 			 ON CONFLICT (tenant_id) DO UPDATE SET next_seq = placement_sequence.next_seq + 1
 			 RETURNING next_seq`, tenantID).Scan(&seq); err != nil {
 			t.Fatalf("allocate queue sequence: %v", err)
@@ -227,31 +227,31 @@ func TestTenantSchemaUpgradesFromV9ToV10(t *testing.T) {
 	}
 
 	if _, err := db.Exec(ctx,
-		`INSERT INTO run_duration_samples (tenant_id, group_id, duration_ms) VALUES ($1, $2, 1500)`,
+		`INSERT INTO run_duration_samples (tenant_id, group_id, duration_ms) VALUES (?1, ?2, 1500)`,
 		tenantID, groupA); err != nil {
 		t.Fatalf("insert duration sample: %v", err)
 	}
 	if _, err := db.Exec(ctx,
-		`INSERT INTO run_duration_samples (tenant_id, group_id, duration_ms) VALUES ($1, $2, 0)`,
+		`INSERT INTO run_duration_samples (tenant_id, group_id, duration_ms) VALUES (?1, ?2, 0)`,
 		tenantID, groupA); err == nil {
 		t.Fatal("non-positive duration sample was accepted")
 	}
 	if _, err := db.Exec(ctx,
-		`INSERT INTO run_duration_samples (tenant_id, group_id, duration_ms) VALUES ($1, $2, 10)`,
+		`INSERT INTO run_duration_samples (tenant_id, group_id, duration_ms) VALUES (?1, ?2, 10)`,
 		tenantID, groupB); err == nil {
 		t.Fatal("a duration sample in another tenant's group was accepted")
 	}
 
 	if _, err := db.Exec(ctx,
 		`INSERT INTO trigger_state (tenant_id, trigger_id, last_scheduled_at, last_status)
-		 VALUES ($1, 'daily', 1735689600000000, 'ok')`, tenantID); err != nil {
+		 VALUES (?1, 'daily', 1735689600000000, 'ok')`, tenantID); err != nil {
 		t.Fatalf("insert trigger state: %v", err)
 	}
 	var lastScheduled int64
 	var lastStatus string
 	if err := db.QueryRow(ctx,
 		`SELECT last_scheduled_at, last_status FROM trigger_state
-		  WHERE tenant_id = $1 AND trigger_id = 'daily'`, tenantID).Scan(&lastScheduled, &lastStatus); err != nil {
+		  WHERE tenant_id = ?1 AND trigger_id = 'daily'`, tenantID).Scan(&lastScheduled, &lastStatus); err != nil {
 		t.Fatalf("read trigger state: %v", err)
 	}
 	if lastScheduled != 1735689600000000 || lastStatus != "ok" {
@@ -261,8 +261,8 @@ func TestTenantSchemaUpgradesFromV9ToV10(t *testing.T) {
 	// The new runs columns are writable, carry the group and estimate, and
 	// survive a reopen.
 	if _, err := db.Exec(ctx,
-		`UPDATE runs SET group_id = $3, memory_bytes = 4096, queue_seq = $4
-		  WHERE tenant_id = $1 AND session_id = $2`, tenantID, sessionID, groupA, seq); err != nil {
+		`UPDATE runs SET group_id = ?3, memory_bytes = 4096, queue_seq = ?4
+		  WHERE tenant_id = ?1 AND session_id = ?2`, tenantID, sessionID, groupA, seq); err != nil {
 		t.Fatalf("write run placement: %v", err)
 	}
 	db.Close()
@@ -278,7 +278,7 @@ func TestTenantSchemaUpgradesFromV9ToV10(t *testing.T) {
 	)
 	if err := reopened.QueryRow(ctx,
 		`SELECT group_id, memory_bytes, queue_seq FROM runs
-		  WHERE tenant_id = $1 AND session_id = $2`, tenantID, sessionID).
+		  WHERE tenant_id = ?1 AND session_id = ?2`, tenantID, sessionID).
 		Scan(&reGroup, &reMemory, &reSeq); err != nil {
 		t.Fatalf("read run placement after reopen: %v", err)
 	}

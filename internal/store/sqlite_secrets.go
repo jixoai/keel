@@ -29,7 +29,7 @@ func (b *sqliteBackend) listTenantSecrets(ctx context.Context, tenantID uuid.UUI
 	err := b.tenantRead(ctx, tenantID, func(db TenantQuerier) error {
 		rows, err := db.Query(ctx,
 			`SELECT name, preview, created_at, updated_at FROM tenant_secrets
-			 WHERE tenant_id = $1 ORDER BY name COLLATE BINARY`,
+			 WHERE tenant_id = ?1 ORDER BY name COLLATE BINARY`,
 			tenantID.String())
 		if err != nil {
 			return fmt.Errorf("store: list tenant secrets: %w", err)
@@ -70,7 +70,7 @@ func (b *sqliteBackend) getTenantSecret(ctx context.Context, tenantID uuid.UUID,
 	found := false
 	err := b.tenantRead(ctx, tenantID, func(db TenantQuerier) error {
 		err := db.QueryRow(ctx,
-			`SELECT ciphertext FROM tenant_secrets WHERE tenant_id = $1 AND name = $2`,
+			`SELECT ciphertext FROM tenant_secrets WHERE tenant_id = ?1 AND name = ?2`,
 			tenantID.String(), name).Scan(&sealed)
 		if errors.Is(err, ErrNotFound) {
 			return nil
@@ -110,7 +110,7 @@ func (b *sqliteBackend) putTenantSecret(ctx context.Context, tenantID uuid.UUID,
 	err = b.withTenantWriteTx(ctx, tenantID, func(tx storage.Tx) error {
 		if err := tx.QueryRow(ctx,
 			`INSERT INTO tenant_secrets (tenant_id, name, ciphertext, preview, created_at, updated_at)
-			 VALUES ($1, $2, $3, $4, $5, $5)
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?5)
 			 ON CONFLICT (tenant_id, name) DO UPDATE
 			 SET ciphertext = excluded.ciphertext, preview = excluded.preview, updated_at = excluded.updated_at
 			 RETURNING updated_at`,
@@ -129,7 +129,7 @@ func (b *sqliteBackend) deleteTenantSecret(ctx context.Context, tenantID uuid.UU
 	var deleted bool
 	err := b.withTenantWriteTx(ctx, tenantID, func(tx storage.Tx) error {
 		tag, err := tx.Exec(ctx,
-			`DELETE FROM tenant_secrets WHERE tenant_id = $1 AND name = $2`,
+			`DELETE FROM tenant_secrets WHERE tenant_id = ?1 AND name = ?2`,
 			tenantID.String(), name)
 		if err != nil {
 			return fmt.Errorf("store: delete tenant secret: %w", err)

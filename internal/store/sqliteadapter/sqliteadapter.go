@@ -708,7 +708,7 @@ func (d *DB) migrate(ctx context.Context, db *sql.DB) error {
 			}
 		}
 		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO schema_migrations (version, checksum) VALUES ($1, $2)`,
+			`INSERT INTO schema_migrations (version, checksum) VALUES (?1, ?2)`,
 			m.version, migrationChecksum(m)); err != nil {
 			return fmt.Errorf("sqliteadapter: record %s migration v%d: %w", d.spec.name, m.version, classifySchema(err))
 		}
@@ -725,7 +725,7 @@ func (d *DB) migrate(ctx context.Context, db *sql.DB) error {
 	}
 	var stored string
 	if err := tx.QueryRowContext(ctx,
-		`SELECT checksum FROM schema_migrations WHERE version = $1`, d.spec.version).Scan(&stored); err != nil {
+		`SELECT checksum FROM schema_migrations WHERE version = ?1`, d.spec.version).Scan(&stored); err != nil {
 		if errors.Is(err, ErrIncompatibleSchema) {
 			return err
 		}

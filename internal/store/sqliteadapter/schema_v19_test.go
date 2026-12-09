@@ -31,7 +31,7 @@ func TestTenantSchemaUpgradesFromV18ToV19(t *testing.T) {
 			}
 		}
 		if _, err := raw.ExecContext(ctx,
-			`INSERT INTO schema_migrations (version, checksum) VALUES ($1, $2)`,
+			`INSERT INTO schema_migrations (version, checksum) VALUES (?1, ?2)`,
 			m.version, migrationChecksum(m)); err != nil {
 			t.Fatalf("record v%d: %v", m.version, err)
 		}
@@ -81,7 +81,7 @@ func TestTenantSchemaUpgradesFromV18ToV19(t *testing.T) {
 	if err := db.QueryRow(ctx,
 		`SELECT fork_parent_session_id, fork_origin_seq, fork_tree_hash,
 		        fork_anchor_seq, next_seq
-		   FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
+		   FROM sessions WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenantID, sessionID).
 		Scan(&parent, &origin, &tree, &anchor, &nextSeq); err != nil {
 		t.Fatalf("read upgraded session: %v", err)
@@ -97,10 +97,10 @@ func TestTenantSchemaUpgradesFromV18ToV19(t *testing.T) {
 	// The fork columns are writable on the upgraded row.
 	if _, err := db.Exec(ctx,
 		`UPDATE sessions
-		    SET fork_parent_session_id = $3, fork_origin_seq = 4,
+		    SET fork_parent_session_id = ?3, fork_origin_seq = 4,
 		        fork_tree_hash = 'sha256:tree', fork_config_hash = 'sha256:config',
 		        fork_tool_manifest_hash = 'sha256:manifest', fork_anchor_seq = 3
-		  WHERE tenant_id = $1 AND session_id = $2`,
+		  WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenantID, sessionID, "00000000-0000-0000-0000-000000000099"); err != nil {
 		t.Fatalf("write fork columns: %v", err)
 	}
@@ -109,12 +109,12 @@ func TestTenantSchemaUpgradesFromV18ToV19(t *testing.T) {
 	// rejects a foreign-tenant row.
 	if _, err := db.Exec(ctx,
 		`INSERT INTO session_checkpoint_policies (tenant_id, session_id, policy, revision)
-		 VALUES ($1, $2, '{"ttlHours":6}', 1)`, tenantID, sessionID); err != nil {
+		 VALUES (?1, ?2, '{"ttlHours":6}', 1)`, tenantID, sessionID); err != nil {
 		t.Fatalf("insert checkpoint policy: %v", err)
 	}
 	if _, err := db.Exec(ctx,
 		`INSERT INTO session_checkpoint_policies (tenant_id, session_id, policy, revision)
-		 VALUES ($1, $2, '{}', 1)`, foreignID, sessionID); err == nil {
+		 VALUES (?1, ?2, '{}', 1)`, foreignID, sessionID); err == nil {
 		t.Fatal("guard admitted a foreign tenant checkpoint policy")
 	}
 

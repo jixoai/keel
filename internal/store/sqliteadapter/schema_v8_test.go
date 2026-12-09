@@ -31,7 +31,7 @@ func TestTenantSchemaUpgradesFromV7ToV8(t *testing.T) {
 			}
 		}
 		if _, err := raw.ExecContext(ctx,
-			`INSERT INTO schema_migrations (version, checksum) VALUES ($1, $2)`,
+			`INSERT INTO schema_migrations (version, checksum) VALUES (?1, ?2)`,
 			m.version, migrationChecksum(m)); err != nil {
 			t.Fatalf("record v%d: %v", m.version, err)
 		}
@@ -106,7 +106,7 @@ func TestTenantSchemaUpgradesFromV7ToV8(t *testing.T) {
 	)
 	if err := db.QueryRow(ctx,
 		`SELECT next_seq, COALESCE(owner, ''), owner_epoch, lease_until
-		 FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
+		 FROM sessions WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenant, session).Scan(&next, &sessionOwner, &sessionEpoch, &sessionLease); err != nil {
 		t.Fatalf("upgraded session: %v", err)
 	}
@@ -117,7 +117,7 @@ func TestTenantSchemaUpgradesFromV7ToV8(t *testing.T) {
 	if err := db.QueryRow(ctx,
 		`SELECT status, attempts, cursor_seq, COALESCE(owner, ''), owner_epoch,
 		        COALESCE(lease_until, 0), pending_input, read_watermark
-		 FROM runs WHERE tenant_id = $1 AND session_id = $2`,
+		 FROM runs WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenant, session).Scan(&runStatus, &attempts, &cursor, &runOwner, &runEpoch,
 		&runLease, &pendingInput, &readWatermark); err != nil {
 		t.Fatalf("upgraded run: %v", err)
@@ -130,7 +130,7 @@ func TestTenantSchemaUpgradesFromV7ToV8(t *testing.T) {
 
 	// The column is writable and survives a reopen (the finish path's write).
 	execTenantScoped(t, db, tenant,
-		`UPDATE runs SET read_watermark = 7 WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE runs SET read_watermark = 7 WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenant, session)
 	db.Close()
 	reopened, err := Open(ctx, Config{Path: path})
@@ -139,7 +139,7 @@ func TestTenantSchemaUpgradesFromV7ToV8(t *testing.T) {
 	}
 	defer reopened.Close()
 	if err := reopened.QueryRow(ctx,
-		`SELECT read_watermark FROM runs WHERE tenant_id = $1 AND session_id = $2`,
+		`SELECT read_watermark FROM runs WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenant, session).Scan(&readWatermark); err != nil {
 		t.Fatalf("read watermark after reopen: %v", err)
 	}

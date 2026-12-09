@@ -150,14 +150,14 @@ func TestSQLiteNotificationMalformedJSON(t *testing.T) {
 		t.Fatalf("open tenant file: %v", err)
 	}
 	if _, err := db.Exec(ctx,
-		`UPDATE notifications SET consumers = '{not-json', push = '{not-json' WHERE tenant_id = $1`,
+		`UPDATE notifications SET consumers = '{not-json', push = '{not-json' WHERE tenant_id = ?1`,
 		tenant.String()); err != nil {
 		db.Close()
 		t.Fatalf("corrupt json: %v", err)
 	}
 	// Repair the consumers column so the second read reaches the push column.
 	if _, err := db.Exec(ctx,
-		`UPDATE notifications SET consumers = '[]' WHERE tenant_id = $1`, tenant.String()); err != nil {
+		`UPDATE notifications SET consumers = '[]' WHERE tenant_id = ?1`, tenant.String()); err != nil {
 		db.Close()
 		t.Fatalf("repair consumers: %v", err)
 	}
@@ -177,7 +177,7 @@ func TestSQLiteNotificationMalformedJSON(t *testing.T) {
 		t.Fatalf("reopen tenant file: %v", err)
 	}
 	if _, err := db.Exec(ctx,
-		`UPDATE notifications SET consumers = '{not-json' WHERE tenant_id = $1`, tenant.String()); err != nil {
+		`UPDATE notifications SET consumers = '{not-json' WHERE tenant_id = ?1`, tenant.String()); err != nil {
 		db.Close()
 		t.Fatalf("corrupt consumers: %v", err)
 	}

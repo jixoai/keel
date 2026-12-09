@@ -39,7 +39,7 @@ func insertTenantScopedTaskCard(ctx context.Context, tx TenantTx, sessionID, tas
 	_, err := tx.Exec(ctx,
 		`INSERT INTO task_cards (tenant_id, session_id, task_id, title, status,
 		                         origin, origin_seq, created_seq, updated_seq, closed_seq, created_at, updated_at)
-		 VALUES ($1,$2,$3,$4,'open','session',0,1,1,0,$5,$5)`,
+		 VALUES (?1,?2,?3,?4,'open','session',0,1,1,0,?5,?5)`,
 		tx.TenantID.String(), sessionID.String(), taskID.String(), title, now)
 	return err
 }
@@ -54,7 +54,7 @@ func countTenantFileTaskCards(t *testing.T, st *Store, tenantID uuid.UUID) int64
 	defer release()
 	var own int64
 	if err := db.QueryRow(ctx,
-		`SELECT count(*) FROM task_cards WHERE tenant_id = $1`, tenantID.String()).Scan(&own); err != nil {
+		`SELECT count(*) FROM task_cards WHERE tenant_id = ?1`, tenantID.String()).Scan(&own); err != nil {
 		t.Fatalf("count own rows in %s: %v", tenantID, err)
 	}
 	return own
@@ -80,7 +80,7 @@ func TestSQLiteTenantScopedCommitRollbackAndReopen(t *testing.T) {
 		var title string
 		if err := tx.QueryRow(ctx,
 			`SELECT count(*), COALESCE(MAX(title), '') FROM task_cards
-			  WHERE tenant_id = $1 AND task_id = $2`,
+			  WHERE tenant_id = ?1 AND task_id = ?2`,
 			tenant.String(), taskID.String()).Scan(&count, &title); err != nil {
 			return err
 		}
@@ -106,7 +106,7 @@ func TestSQLiteTenantScopedCommitRollbackAndReopen(t *testing.T) {
 		}
 		var count int64
 		if err := tx.QueryRow(ctx,
-			`SELECT count(*) FROM task_cards WHERE tenant_id = $1 AND task_id = $2`,
+			`SELECT count(*) FROM task_cards WHERE tenant_id = ?1 AND task_id = ?2`,
 			tenant.String(), rollbackID.String()).Scan(&count); err != nil {
 			return err
 		}
@@ -128,7 +128,7 @@ func TestSQLiteTenantScopedCommitRollbackAndReopen(t *testing.T) {
 		if err := insertTenantScopedTaskCard(ctx, tx, session, rollbackID, "statement error"); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `INSERT INTO no_such_table (tenant_id) VALUES ($1)`, tenant.String())
+		_, err := tx.Exec(ctx, `INSERT INTO no_such_table (tenant_id) VALUES (?1)`, tenant.String())
 		return err
 	}); err == nil {
 		t.Fatal("a statement error inside TenantScoped was swallowed")
@@ -184,12 +184,12 @@ func TestSQLiteTenantScopedIsolationAndFailClosed(t *testing.T) {
 			return err
 		}
 		if err := tx.QueryRow(ctx,
-			`SELECT count(*) FROM task_cards WHERE tenant_id = $1 AND task_id = $2`,
+			`SELECT count(*) FROM task_cards WHERE tenant_id = ?1 AND task_id = ?2`,
 			tenantA.String(), taskA.String()).Scan(&own); err != nil {
 			return err
 		}
 		if err := tx.QueryRow(ctx,
-			`SELECT count(*) FROM task_cards WHERE tenant_id = $1 AND task_id = $2`,
+			`SELECT count(*) FROM task_cards WHERE tenant_id = ?1 AND task_id = ?2`,
 			tenantB.String(), taskB.String()).Scan(&foreign); err != nil {
 			return err
 		}
@@ -216,12 +216,12 @@ func TestSQLiteTenantScopedIsolationAndFailClosed(t *testing.T) {
 		}
 		var own, foreign int64
 		if err := db.QueryRow(ctx,
-			`SELECT count(*) FROM task_cards WHERE tenant_id = $1`, tc.tenant.String()).Scan(&own); err != nil {
+			`SELECT count(*) FROM task_cards WHERE tenant_id = ?1`, tc.tenant.String()).Scan(&own); err != nil {
 			release()
 			t.Fatalf("count %s own rows: %v", tc.name, err)
 		}
 		if err := db.QueryRow(ctx,
-			`SELECT count(*) FROM task_cards WHERE task_id = $1`, tc.foreignTask.String()).Scan(&foreign); err != nil {
+			`SELECT count(*) FROM task_cards WHERE task_id = ?1`, tc.foreignTask.String()).Scan(&foreign); err != nil {
 			release()
 			t.Fatalf("count %s foreign rows: %v", tc.name, err)
 		}
@@ -235,7 +235,7 @@ func TestSQLiteTenantScopedIsolationAndFailClosed(t *testing.T) {
 	// matches zero rows in B's file and A's row is unchanged.
 	if err := st.TenantScoped(ctx, tenantB, func(tx TenantTx) error {
 		tag, err := tx.Exec(ctx,
-			`UPDATE task_cards SET title = 'hijacked' WHERE tenant_id = $1 AND task_id = $2`,
+			`UPDATE task_cards SET title = 'hijacked' WHERE tenant_id = ?1 AND task_id = ?2`,
 			tenantA.String(), taskA.String())
 		if err != nil {
 			return err
@@ -286,7 +286,7 @@ func TestSQLiteTenantScopedIsolationAndFailClosed(t *testing.T) {
 		t.Fatalf("provision unroutable tenant: created=%v err=%v", created, err)
 	}
 	if _, err := st.ControlDB().Exec(ctx,
-		`DELETE FROM tenant_databases WHERE tenant_id = $1`, unroutable.String()); err != nil {
+		`DELETE FROM tenant_databases WHERE tenant_id = ?1`, unroutable.String()); err != nil {
 		t.Fatalf("remove unroutable catalog row: %v", err)
 	}
 	ran = false
@@ -311,7 +311,7 @@ func TestSQLiteTenantScopedIsolationAndFailClosed(t *testing.T) {
 	}
 	var initialized int64
 	if err := st.ControlDB().QueryRow(ctx,
-		`SELECT initialized FROM tenant_databases WHERE tenant_id = $1`,
+		`SELECT initialized FROM tenant_databases WHERE tenant_id = ?1`,
 		freshTenant.String()).Scan(&initialized); err != nil {
 		t.Fatalf("read catalog row: %v", err)
 	}
@@ -322,14 +322,14 @@ func TestSQLiteTenantScopedIsolationAndFailClosed(t *testing.T) {
 		now := microsNow()
 		_, err := tx.Exec(ctx,
 			`INSERT INTO sessions (tenant_id, session_id, next_seq, state, created_at, updated_at)
-			 VALUES ($1,$2,1,'active',$3,$3)`,
+			 VALUES (?1,?2,1,'active',?3,?3)`,
 			freshTenant.String(), freshSession.String(), now)
 		return err
 	}); err != nil {
 		t.Fatalf("first-use tenant transaction: %v", err)
 	}
 	if err := st.ControlDB().QueryRow(ctx,
-		`SELECT initialized FROM tenant_databases WHERE tenant_id = $1`,
+		`SELECT initialized FROM tenant_databases WHERE tenant_id = ?1`,
 		freshTenant.String()).Scan(&initialized); err != nil {
 		t.Fatalf("read catalog row after first use: %v", err)
 	}
@@ -347,7 +347,7 @@ func TestSQLiteTenantScopedDeniesAttach(t *testing.T) {
 	st := openSQLiteTestStore(t, path)
 	tenant, _ := mustCreateSQLiteScope(t, st)
 	err := st.TenantScoped(ctx, tenant, func(tx TenantTx) error {
-		_, err := tx.Exec(ctx, `ATTACH DATABASE $1 AS other`, path)
+		_, err := tx.Exec(ctx, `ATTACH DATABASE ?1 AS other`, path)
 		return err
 	})
 	if err == nil {
@@ -388,7 +388,7 @@ func TestSQLiteTenantScopedPanicRollsBackAndPropagates(t *testing.T) {
 	if err := st.TenantScoped(ctx, tenant, func(tx TenantTx) error {
 		var count int64
 		return tx.QueryRow(ctx,
-			`SELECT count(*) FROM task_cards WHERE tenant_id = $1`, tenant.String()).Scan(&count)
+			`SELECT count(*) FROM task_cards WHERE tenant_id = ?1`, tenant.String()).Scan(&count)
 	}); err != nil {
 		t.Fatalf("scope after panic: %v", err)
 	}
@@ -424,7 +424,7 @@ func TestSQLiteTenantScopedConcurrentWritersSerialize(t *testing.T) {
 			errs <- st.TenantScoped(ctx, w.tenant, func(tx TenantTx) error {
 				var next int64
 				if err := tx.QueryRow(ctx,
-					`SELECT next_seq FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
+					`SELECT next_seq FROM sessions WHERE tenant_id = ?1 AND session_id = ?2`,
 					w.tenant.String(), w.session.String()).Scan(&next); err != nil {
 					return err
 				}
@@ -433,7 +433,7 @@ func TestSQLiteTenantScopedConcurrentWritersSerialize(t *testing.T) {
 				// lost.
 				time.Sleep(2 * time.Millisecond)
 				if _, err := tx.Exec(ctx,
-					`UPDATE sessions SET next_seq = $3 WHERE tenant_id = $1 AND session_id = $2`,
+					`UPDATE sessions SET next_seq = ?3 WHERE tenant_id = ?1 AND session_id = ?2`,
 					w.tenant.String(), w.session.String(), next+1); err != nil {
 					return err
 				}
@@ -463,7 +463,7 @@ func TestSQLiteTenantScopedConcurrentWritersSerialize(t *testing.T) {
 		var next int64
 		if err := st.TenantScoped(ctx, tc.tenant, func(tx TenantTx) error {
 			return tx.QueryRow(ctx,
-				`SELECT next_seq FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
+				`SELECT next_seq FROM sessions WHERE tenant_id = ?1 AND session_id = ?2`,
 				tc.tenant.String(), tc.session.String()).Scan(&next)
 		}); err != nil {
 			t.Fatalf("read tenant %s counter: %v", tc.name, err)
@@ -493,7 +493,7 @@ func TestSQLiteTenantScopedConcurrentWritersSerialize(t *testing.T) {
 		}
 		var foreign int64
 		err = db.QueryRow(ctx,
-			`SELECT count(*) FROM task_cards WHERE tenant_id = $1`, tc.other.String()).Scan(&foreign)
+			`SELECT count(*) FROM task_cards WHERE tenant_id = ?1`, tc.other.String()).Scan(&foreign)
 		release()
 		if err != nil {
 			t.Fatalf("count foreign rows in tenant %s file: %v", tc.name, err)

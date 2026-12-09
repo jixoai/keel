@@ -28,6 +28,7 @@ func newDialectDB(db storage.DB, kind pluginstorage.Kind) storage.DB {
 
 // sqliteRewrite maps PostgreSQL-shaped SQL onto the SQLite schema.
 func sqliteRewrite(sqlText string) string {
+	sqlText = storage.SQLitePlaceholders(sqlText)
 	sqlText = strings.ReplaceAll(sqlText,
 		"'00000000-0000-0000-0000-000000000000'::uuid",
 		"'00000000-0000-0000-0000-000000000000'")

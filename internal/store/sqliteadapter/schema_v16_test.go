@@ -33,7 +33,7 @@ func TestTenantSchemaUpgradesFromV15ToV16(t *testing.T) {
 			}
 		}
 		if _, err := raw.ExecContext(ctx,
-			`INSERT INTO schema_migrations (version, checksum) VALUES ($1, $2)`,
+			`INSERT INTO schema_migrations (version, checksum) VALUES (?1, ?2)`,
 			m.version, migrationChecksum(m)); err != nil {
 			t.Fatalf("record v%d: %v", m.version, err)
 		}
@@ -80,7 +80,7 @@ func TestTenantSchemaUpgradesFromV15ToV16(t *testing.T) {
 	}
 	var sessionRows int64
 	if err := db.QueryRow(ctx,
-		`SELECT count(*) FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
+		`SELECT count(*) FROM sessions WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenantID, sessionID).Scan(&sessionRows); err != nil {
 		t.Fatalf("read migrated session: %v", err)
 	}
@@ -95,7 +95,7 @@ func TestTenantSchemaUpgradesFromV15ToV16(t *testing.T) {
 		  session_id, tool_call_id, account_ref, profile_ref, lease_id, command, outcome,
 		  phase, attempted, html_sha256, text_sha256, snapshot_sha256, screenshot_sha256,
 		  download_sha256, created_at, purge_at)
-		 VALUES ($1, $2, 'req-1', 'plugin', 'lens', 'bot-a', $3, $4, 'call-1',
+		 VALUES (?1, ?2, 'req-1', 'plugin', 'lens', 'bot-a', ?3, ?4, 'call-1',
 		         'lens-acct:1', 'lens-profile:1', 'lease-1', 'click', 'unknown_outcome',
 		         'dispatch', 1, 'h1', 'h2', 'h3', 'h4', 'h5', 1700000000000000, 1702592000000000)`,
 		tenantID, journalID, accountID, sessionID); err != nil {
@@ -106,7 +106,7 @@ func TestTenantSchemaUpgradesFromV15ToV16(t *testing.T) {
 		`INSERT INTO browser_port_journal
 		 (tenant_id, journal_id, request_id, bot_id, account_id, session_id, tool_call_id,
 		  account_ref, profile_ref, command, outcome, created_at, purge_at)
-		 VALUES ($1, $2, 'req-2', 'bot-a', $3, $4, 'call-2', 'a', 'p', 'click',
+		 VALUES (?1, ?2, 'req-2', 'bot-a', ?3, ?4, 'call-2', 'a', 'p', 'click',
 		         'unknown_outcome', 1, 2)`,
 		tenantID, journalID, accountID, sessionID); err == nil {
 		t.Fatal("duplicate journalId was accepted")
@@ -116,7 +116,7 @@ func TestTenantSchemaUpgradesFromV15ToV16(t *testing.T) {
 		`INSERT INTO browser_port_journal
 		 (tenant_id, journal_id, request_id, bot_id, account_id, session_id, tool_call_id,
 		  account_ref, profile_ref, command, outcome, created_at, purge_at)
-		 VALUES ($1, 'bpj_ordinary', 'req-3', 'bot-a', $2, $3, 'call-3', 'a', 'p', 'click',
+		 VALUES (?1, 'bpj_ordinary', 'req-3', 'bot-a', ?2, ?3, 'call-3', 'a', 'p', 'click',
 		         'ok', 1, 2)`,
 		tenantID, accountID, sessionID); err == nil {
 		t.Fatal("an ordinary ok outcome was accepted")
@@ -127,7 +127,7 @@ func TestTenantSchemaUpgradesFromV15ToV16(t *testing.T) {
 		 (tenant_id, journal_id, request_id, bot_id, account_id, session_id, tool_call_id,
 		  account_ref, profile_ref, command, outcome, created_at, purge_at)
 		 VALUES ('00000000-0000-0000-0000-000000000099', 'bpj_foreign', 'req-4', 'bot-a',
-		         $1, $2, 'call-4', 'a', 'p', 'click', 'unknown_outcome', 1, 2)`,
+		         ?1, ?2, 'call-4', 'a', 'p', 'click', 'unknown_outcome', 1, 2)`,
 		accountID, sessionID); err == nil || !strings.Contains(err.Error(), "keel: tenant guard") {
 		t.Fatalf("foreign tenant insert = %v, want a tenant guard rejection", err)
 	}
@@ -148,7 +148,7 @@ func TestTenantSchemaUpgradesFromV15ToV16(t *testing.T) {
 	defer db.Close()
 	var outcome string
 	if err := db.QueryRow(ctx,
-		`SELECT outcome FROM browser_port_journal WHERE tenant_id = $1 AND journal_id = $2`,
+		`SELECT outcome FROM browser_port_journal WHERE tenant_id = ?1 AND journal_id = ?2`,
 		tenantID, journalID).Scan(&outcome); err != nil {
 		t.Fatalf("read journal after reopen: %v", err)
 	}

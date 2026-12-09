@@ -39,8 +39,8 @@ func TestSQLiteCompactionTasksOrderNewestWriteFirst(t *testing.T) {
 	if err := f.st.TenantRead(ctx, f.tenant, func(q store.TenantQuerier) error {
 		return q.QueryRow(ctx,
 			`SELECT
-			   (SELECT updated_at FROM compaction_tasks WHERE tenant_id = $1 AND session_id = $2 AND request_id = $3),
-			   (SELECT updated_at FROM compaction_tasks WHERE tenant_id = $1 AND session_id = $2 AND request_id = $4)`,
+			   (SELECT updated_at FROM compaction_tasks WHERE tenant_id = ?1 AND session_id = ?2 AND request_id = ?3),
+			   (SELECT updated_at FROM compaction_tasks WHERE tenant_id = ?1 AND session_id = ?2 AND request_id = ?4)`,
 			f.tenant.String(), f.session.String(), "manual-1", "manual-2").Scan(&firstStamp, &secondStamp)
 	}); err != nil {
 		t.Fatalf("read stamps: %v", err)
@@ -60,7 +60,7 @@ func TestSQLiteCompactionTasksOrderNewestWriteFirst(t *testing.T) {
 			if _, err := tx.Exec(ctx,
 				`INSERT INTO compaction_tasks
 				     (tenant_id, session_id, request_id, phase, created_at, updated_at)
-				 VALUES ($1, $2, $3, 'select', 1, 1)`,
+				 VALUES (?1, ?2, ?3, 'select', 1, 1)`,
 				f.tenant.String(), f.session.String(), requestID); err != nil {
 				return err
 			}

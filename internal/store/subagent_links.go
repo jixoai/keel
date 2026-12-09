@@ -221,8 +221,9 @@ func (s *Store) DeleteSubagentLink(ctx context.Context, tenantID, childID uuid.U
 // does not occupy a width slot.
 func (s *Store) CountActiveSubagentChildren(ctx context.Context, tenantID, parentSessionID uuid.UUID) (int, error) {
 	if s.sqlite != nil {
+		// SQLite-executed SQL spells its placeholders ?N; PostgreSQL keeps $N.
 		return s.sqlite.countActiveSubagent(ctx, tenantID,
-			`AND s.subagent_parent_session_id = $2`, parentSessionID.String())
+			`AND s.subagent_parent_session_id = ?2`, parentSessionID.String())
 	}
 	return s.countActiveSubagent(ctx, tenantID,
 		`AND s.subagent_parent_session_id = $2`, parentSessionID)
@@ -233,7 +234,7 @@ func (s *Store) CountActiveSubagentChildren(ctx context.Context, tenantID, paren
 func (s *Store) CountActiveSubagentSessions(ctx context.Context, tenantID uuid.UUID, modeID string) (int, error) {
 	if s.sqlite != nil {
 		return s.sqlite.countActiveSubagent(ctx, tenantID,
-			`AND s.subagent_mode = $2`, modeID)
+			`AND s.subagent_mode = ?2`, modeID)
 	}
 	return s.countActiveSubagent(ctx, tenantID,
 		`AND s.subagent_mode = $2`, modeID)

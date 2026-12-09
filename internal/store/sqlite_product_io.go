@@ -22,8 +22,8 @@ func (s *Store) archiveSessionSQLite(ctx context.Context, tenantID, sessionID uu
 	var exists bool
 	err := s.TenantTransaction(ctx, tenantID, func(tx storage.Tx) error {
 		tag, err := tx.Exec(ctx,
-			`UPDATE sessions SET archived_at = $3
-			  WHERE tenant_id = $1 AND session_id = $2 AND archived_at IS NULL`,
+			`UPDATE sessions SET archived_at = ?3
+			  WHERE tenant_id = ?1 AND session_id = ?2 AND archived_at IS NULL`,
 			tenantID.String(), sessionID.String(), sqliteNowMicros())
 		if err != nil {
 			return err
@@ -34,7 +34,7 @@ func (s *Store) archiveSessionSQLite(ctx context.Context, tenantID, sessionID uu
 		}
 		var found int64
 		if err := tx.QueryRow(ctx,
-			`SELECT EXISTS (SELECT 1 FROM sessions WHERE tenant_id = $1 AND session_id = $2)`,
+			`SELECT EXISTS (SELECT 1 FROM sessions WHERE tenant_id = ?1 AND session_id = ?2)`,
 			tenantID.String(), sessionID.String()).Scan(&found); err != nil {
 			return err
 		}
@@ -54,7 +54,7 @@ func (s *Store) setSessionBindingSQLite(ctx context.Context, tenantID, sessionID
 	)
 	err := s.TenantRead(ctx, tenantID, func(q TenantQuerier) error {
 		rowErr := q.QueryRow(ctx,
-			`SELECT bot_id, team_bot_id FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
+			`SELECT bot_id, team_bot_id FROM sessions WHERE tenant_id = ?1 AND session_id = ?2`,
 			tenantID.String(), sessionID.String()).Scan(&currentBot, &currentTeam)
 		if errors.Is(rowErr, storage.ErrNotFound) {
 			return ErrNoSession
@@ -86,7 +86,7 @@ func (s *Store) getSessionBindingSQLite(ctx context.Context, tenantID, sessionID
 	err := s.TenantRead(ctx, tenantID, func(q TenantQuerier) error {
 		var botID, teamID sql.NullString
 		rowErr := q.QueryRow(ctx,
-			`SELECT bot_id, team_bot_id FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
+			`SELECT bot_id, team_bot_id FROM sessions WHERE tenant_id = ?1 AND session_id = ?2`,
 			tenantID.String(), sessionID.String()).Scan(&botID, &teamID)
 		if errors.Is(rowErr, storage.ErrNotFound) {
 			return nil
@@ -119,7 +119,7 @@ func (s *Store) submissionOfSQLite(ctx context.Context, tenantID, sessionID uuid
 	err := s.TenantRead(ctx, tenantID, func(q TenantQuerier) error {
 		rowErr := q.QueryRow(ctx,
 			`SELECT submission_id, seq, status FROM submissions
-			  WHERE tenant_id = $1 AND session_id = $2 AND request_id = $3`,
+			  WHERE tenant_id = ?1 AND session_id = ?2 AND request_id = ?3`,
 			tenantID.String(), sessionID.String(), requestID).Scan(&id, &seq, &out.Status)
 		if errors.Is(rowErr, storage.ErrNotFound) {
 			return nil
@@ -155,7 +155,7 @@ func (s *Store) submitSQLite(ctx context.Context, tenantID uuid.UUID, requestID 
 	err := s.TenantTransaction(ctx, tenantID, func(tx storage.Tx) error {
 		tag, err := tx.Exec(ctx,
 			`INSERT INTO submissions (tenant_id, request_id, session_id, submission_id, status)
-			 VALUES ($1, $2, $3, $4, 'pending')
+			 VALUES (?1, ?2, ?3, ?4, 'pending')
 			 ON CONFLICT (tenant_id, session_id, request_id) DO NOTHING`,
 			tenantID.String(), requestID, sessionID.String(), submissionID.String())
 		if err != nil {
@@ -168,7 +168,7 @@ func (s *Store) submitSQLite(ctx context.Context, tenantID uuid.UUID, requestID 
 		)
 		if err := tx.QueryRow(ctx,
 			`SELECT submission_id, seq, status FROM submissions
-			  WHERE tenant_id = $1 AND session_id = $2 AND request_id = $3`,
+			  WHERE tenant_id = ?1 AND session_id = ?2 AND request_id = ?3`,
 			tenantID.String(), sessionID.String(), requestID).Scan(&id, &seq, &out.Status); err != nil {
 			return err
 		}
@@ -191,8 +191,8 @@ func (s *Store) submitSQLite(ctx context.Context, tenantID uuid.UUID, requestID 
 func (s *Store) setSubmissionStatusSQLite(ctx context.Context, tenantID, sessionID uuid.UUID, requestID, status string, seq int64) error {
 	err := s.TenantTransaction(ctx, tenantID, func(tx storage.Tx) error {
 		_, err := tx.Exec(ctx,
-			`UPDATE submissions SET status = $4, seq = $5, updated_at = $6
-			  WHERE tenant_id = $1 AND session_id = $2 AND request_id = $3`,
+			`UPDATE submissions SET status = ?4, seq = ?5, updated_at = ?6
+			  WHERE tenant_id = ?1 AND session_id = ?2 AND request_id = ?3`,
 			tenantID.String(), sessionID.String(), requestID, status, seq, sqliteNowMicros())
 		return err
 	})
