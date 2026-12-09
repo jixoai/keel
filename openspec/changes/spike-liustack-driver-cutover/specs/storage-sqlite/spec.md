@@ -2,7 +2,7 @@
 
 ## MODIFIED Requirements
 
-### Requirement: SQLite parameter sharing is explicit and portable
+### Requirement: A replacement driver preserves SQLite parameter semantics
 
 The adapter MUST NOT rely on a driver's private placeholder extension. SQLite
 core treats `$N` as a named parameter bound in appearance order; `?N` is the
@@ -22,6 +22,8 @@ a candidate-driver defect.
   `$2` to the fourth
 - **AND** the portable form `?3 ... ?1 ... ?2` binds the third, first and second
   arguments respectively in every driver
+
+## ADDED Requirements
 
 ### Requirement: A replacement driver preserves the error taxonomy
 
