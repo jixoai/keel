@@ -17,10 +17,13 @@ package store
 //   - closing the coordinator wakes queued callers with a typed error.
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"path/filepath"
+	"runtime"
+	"runtime/pprof"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -68,6 +71,22 @@ func assertCoordinatorIdle(t *testing.T, b *sqliteBackend, tenantID uuid.UUID) {
 	if b.writer.held(tenantID) {
 		t.Fatal("coordinator left the tenant write slot held after the work finished")
 	}
+}
+
+// coordinatorTimeoutDiagnostic explains an expired context with the live
+// goroutine count and stacks. It returns "" while the context is alive, so
+// timeout-sensitive failures can append it unconditionally; on a loaded -race
+// runner the stacks show whether the writers were queued or starved.
+func coordinatorTimeoutDiagnostic(ctx context.Context) string {
+	if ctx.Err() == nil {
+		return ""
+	}
+	var buf bytes.Buffer
+	fmt.Fprintf(&buf, " (goroutines=%d)", runtime.NumGoroutine())
+	if err := pprof.Lookup("goroutine").WriteTo(&buf, 1); err != nil {
+		fmt.Fprintf(&buf, " (stack dump failed: %v)", err)
+	}
+	return buf.String()
 }
 
 // tenantSeqWriter is the shared read-then-write surface of TenantTx and
@@ -318,7 +337,11 @@ func TestSQLiteWriteCoordinatorCancelWhileQueued(t *testing.T) {
 }
 
 func TestSQLiteWriteCoordinatorTenantsRunConcurrently(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	// 60s matches the neighbouring coordinator tests. A fixed 10s deadline
+	// flaked twice on heavily loaded Linux -race runners: independent tenants
+	// should never queue behind each other, but goroutine scheduling can still
+	// starve the cross-entered assertions long enough to trip a tight budget.
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	st := openSQLiteTestStoreWithBusy(t, filepath.Join(t.TempDir(), "coord-tenants.db"), time.Millisecond)
 	tenantA, sessionA := mustCreateSQLiteScope(t, st)
@@ -361,7 +384,7 @@ func TestSQLiteWriteCoordinatorTenantsRunConcurrently(t *testing.T) {
 	}()
 	for i := 0; i < 2; i++ {
 		if err := <-errs; err != nil {
-			t.Fatalf("independent tenant writer failed: %v", err)
+			t.Fatalf("independent tenant writer failed: %v%s", err, coordinatorTimeoutDiagnostic(ctx))
 		}
 	}
 }

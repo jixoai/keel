@@ -134,12 +134,12 @@ cd site && pnpm build
 
 ## 6. 镜像
 
-GitHub 是源站；慢网络下同一路径后缀由镜像提供：
+GitHub 是源站；自建镜像把完整 GitHub URL 放进路径，所以手动下载就是把 GitHub 地址原样接在镜像域名后面：
 
 ```bash
 VER=<version>
 BASE=https://github.com/jixoai/keel/releases/download/v$VER
-MIRROR=https://gh.fde2e.tweb.xin/jixoai/keel/releases/download/v$VER
+MIRROR=https://gh.fde2e.tweb.xin/https://github.com/jixoai/keel/releases/download/v$VER
 
 # 1. 镜像的校验和文件必须与源站逐字节一致
 curl -fsSL "$BASE/SHA256SUMS.txt" -o sums.origin
@@ -178,8 +178,13 @@ KEEL_DOWNLOAD_MIRROR='https://mirror.example/fetch?url={url}' ./keel update
 没有运行时镜像字段，Keel 的镜像设置也不适用。Keel 的 Go `.app` 没有这个块，始终走 Keel
 更新 API。
 
-- `https://gh.fde2e.tweb.xin/`——自建镜像，国内首选；把 GitHub 域名换掉，路径其余部分不变。
-- `https://ghfast.top/https://github.com/…`——公共代理兜底；规则相同。
+- `https://gh.fde2e.tweb.xin/`——自建镜像，国内首选；路径里带完整 GitHub URL
+  （`https://gh.fde2e.tweb.xin/https://github.com/jixoai/keel/...`）。目前它只是手动下载镜像：
+  校验和与产物都能正常下载，但 `keel update` 无法通过它解析最新 tag
+  （`/releases/latest` 直接返回 200，不跳转到 `/releases/tag/<tag>`）。经该镜像的应用内/CLI
+  更新支持见 #113（https://github.com/jixoai/keel/issues/113）。
+- `https://ghfast.top/https://github.com/…`——公共代理兜底，同样是完整 URL 形式；
+  仅用于手动下载，`keel update` 尚未验证可经它工作。
 
 两个镜像都是 GitHub 代理：指向同一份 `jixoai/keel` Release 路径，不是聚合仓。
 
