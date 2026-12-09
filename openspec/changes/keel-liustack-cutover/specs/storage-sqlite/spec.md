@@ -60,10 +60,14 @@ has no process-wide connection hook. The complete production inventory is:
 | `storagemount` snapshot (`VACUUM INTO`) | intentionally unguarded: the statement needs ATTACH; it opens one read-only connection, runs the snapshot and closes |
 | `keel-board v0.2.1` `sqliteadapter/db` | **unguarded** — see the residual gap below |
 
-A namespace pool MUST deny `ATTACH` with SQLite's own authorizer denial
-(`SQLITE_AUTH`), and that denial MUST be pinned by a test that proves the
-statement would otherwise succeed on a bare connector. A deliberate exception
-MUST be listed above; an unlisted unguarded opener is a spec violation.
+A namespace pool MUST deny `ATTACH` **and** `DETACH` with SQLite's own
+authorizer denial (`SQLITE_AUTH`, code 23). The denial MUST be pinned by a test
+that asserts the result code — never only that "an error occurred" — and that
+proves each statement would otherwise succeed on a bare connector. A DETACH
+case MUST be exercised: the guarded pool denies the action before SQLite checks
+the database name, so its code is `AUTH` (23), while a bare DETACH of the same
+never-attached name is `ERROR` (1). A deliberate exception MUST be listed
+above; an unlisted unguarded opener is a spec violation.
 
 **Residual gap (documented, not silently tolerated):** `keel-board v0.2.1`
 builds its own connector with `sqlite.NewConnector(dsn)` and exposes the raw
@@ -92,13 +96,20 @@ rather than claiming that every opener is guarded.
 - **AND** the snapshot opener (`internal/storagemount`) still reaches its
   destination through its own unguarded connector
 
-#### Scenario: namespace pool cannot attach
+#### Scenario: namespace pool cannot attach, detach or snapshot
 
-- **WHEN** a `pluginstorage` namespace pool runs `ATTACH DATABASE` (literal or
-  bound path) or `VACUUM INTO`
-- **THEN** each statement fails with SQLite's authorizer denial (`SQLITE_AUTH`)
-- **AND** a bare connector reads the same target, proving the statement was
-  valid and only the policy refused it
+- **WHEN** a `pluginstorage` namespace pool runs `ATTACH DATABASE` (literal path),
+  `ATTACH DATABASE` (bound path), `VACUUM INTO`, or `DETACH DATABASE`
+- **THEN** every statement fails with SQLite's `SQLITE_AUTH` result code (23):
+  `not authorized` for ATTACH/DETACH and `authorization denied` for the ATTACH
+  that `VACUUM INTO` performs
+- **AND** a bare connector attaches the same target, reads a row from it,
+  detaches it and completes `VACUUM INTO`, proving the statements are valid and
+  only the policy refused them
+- **AND** a bare `DETACH` of a never-attached name returns SQLite's `ERROR`
+  (code 1, "no such database"), while the guarded pool's `DETACH` returns
+  `SQLITE_AUTH` (23) — the denial happens before SQLite's name check, so the
+  two errors cannot be confused
 
 ### Requirement: Conflict classification prefers the extended result code
 

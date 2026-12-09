@@ -4,13 +4,22 @@ package pluginstorage_test
 // keel-liustack-cutover). The store adapter's pools always denied ATTACH; the
 // plugin namespaces opened the package driver directly, which the previous
 // process-wide hook covered. The hook is gone with the driver change, so this
-// test proves each namespace pool denies ATTACH itself: a namespace owns one
-// file and must never reach another.
+// test proves each namespace pool denies ATTACH and DETACH itself: a namespace
+// owns one file and must never reach another.
+//
+// Every guarded case asserts the authorizer's own failure (SQLITE_AUTH, code
+// 23) and each has a bare-connector control that reaches the same statement
+// without the policy. The controls are what make the assertions meaningful: a
+// bare connector attaches, snapshots and detaches successfully, and its DETACH
+// of a never-attached name fails with code 1 ("no such database"). The guarded
+// pool's DETACH therefore cannot be that error: SQLite's authorizer runs
+// before the name check.
 
 import (
 	"context"
 	"database/sql"
 	"errors"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -21,8 +30,7 @@ import (
 )
 
 // TestSQLiteNamespacePoolsDenyAttach opens a real namespace and proves the
-// connector's authorizer refuses ATTACH. A control connector reads the same
-// target, so a failure with SQLITE_AUTH is the policy and not a broken path.
+// connector's authorizer refuses ATTACH, DETACH and VACUUM INTO.
 func TestSQLiteNamespacePoolsDenyAttach(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
@@ -43,49 +51,117 @@ func TestSQLiteNamespacePoolsDenyAttach(t *testing.T) {
 	if err := createOutsideDatabase(t, outside); err != nil {
 		t.Fatalf("create outside database: %v", err)
 	}
-
-	// The statement itself is valid: a bare connector reads the target. Without
-	// this control an ATTACH failure would only prove the path was wrong.
-	control, err := sqlite.NewConnector("file:" + outside)
+	before, err := os.ReadFile(outside)
 	if err != nil {
-		t.Fatalf("control connector: %v", err)
-	}
-	controlDB := sql.OpenDB(control)
-	var table string
-	if err := controlDB.QueryRowContext(ctx,
-		`SELECT name FROM sqlite_master WHERE type = 'table' LIMIT 1`).Scan(&table); err != nil {
-		_ = controlDB.Close()
-		t.Fatalf("control cannot read the target: %v", err)
-	}
-	_ = controlDB.Close()
-	if table != "evidence" {
-		t.Fatalf("control read table %q, want evidence", table)
+		t.Fatalf("read outside database: %v", err)
 	}
 
-	// The namespace pool refuses the same statement with the authorizer's
-	// denial (SQLITE_AUTH), not "not a database" or "no such table".
-	_, err = ns.DB().Exec(ctx, `ATTACH DATABASE '`+outside+`' AS outside_bound`)
-	if err == nil {
-		t.Fatal("namespace pool allowed ATTACH DATABASE")
+	// Controls: a bare connector runs the same statements successfully. Without
+	// them, a failure under the guarded pool would prove nothing. ATTACH is a
+	// per-connection fact and database/sql pools connections, so the control
+	// pins one.
+	control := openBare(t, filepath.Join(dir, "control.db"))
+	conn, err := control.Conn(ctx)
+	if err != nil {
+		t.Fatalf("control connection: %v", err)
 	}
-	if !isAuthorizerDenial(err) {
-		t.Fatalf("ATTACH failed with %v, want an authorizer denial (SQLITE_AUTH); "+
-			"another error means the statement failed for a different reason and proves nothing", err)
+	defer conn.Close()
+	if _, err := conn.ExecContext(ctx, `ATTACH DATABASE '`+outside+`' AS c`); err != nil {
+		t.Fatalf("control ATTACH failed (the statement is not the issue): %v", err)
 	}
-	if _, err := ns.DB().Exec(ctx, `ATTACH DATABASE ? AS outside_param`, outside); err == nil {
-		t.Fatal("namespace pool allowed ATTACH DATABASE with a bound path")
+	var id int64
+	if err := conn.QueryRowContext(ctx,
+		`SELECT id FROM c.evidence LIMIT 1`).Scan(&id); err != nil {
+		t.Fatalf("control cannot read the attached database: %v", err)
+	}
+	if id != 1 {
+		t.Fatalf("control read evidence id %d, want the seeded row 1", id)
+	}
+	if _, err := conn.ExecContext(ctx, `DETACH DATABASE c`); err != nil {
+		t.Fatalf("control DETACH failed: %v", err)
+	}
+	if _, err := conn.ExecContext(ctx, `VACUUM INTO '`+filepath.Join(dir, "control-snap.db")+`'`); err != nil {
+		t.Fatalf("control VACUUM INTO failed: %v", err)
+	}
+	// A bare DETACH of a name that was never attached fails with SQLite's own
+	// "no such database" (code 1), not the authorizer's code 23.
+	_, bareDetachErr := conn.ExecContext(ctx, `DETACH DATABASE never_attached`)
+	if !hasCode(bareDetachErr, sqlite.ERROR) {
+		t.Fatalf("control DETACH of an unattached name = %v, want SQLite's ERROR (code 1); "+
+			"the guarded DETACH assertion below depends on this being a different error", bareDetachErr)
+	}
+	if !strings.Contains(strings.ToLower(bareDetachErr.Error()), "no such database") {
+		t.Fatalf("control DETACH error = %v, want \"no such database\"", bareDetachErr)
 	}
 
-	// VACUUM INTO reaches its target through an ATTACH.
-	if _, err := ns.DB().Exec(ctx, `VACUUM INTO '`+filepath.Join(dir, "snapshot.db")+`'`); err == nil {
-		t.Fatal("namespace pool allowed VACUUM INTO, which needs ATTACH")
+	// The namespace pool refuses every statement with the authorizer's denial.
+	cases := []struct {
+		name      string
+		statement string
+		args      []any
+	}{
+		{
+			name:      "literal ATTACH",
+			statement: `ATTACH DATABASE '` + outside + `' AS outside_bound`,
+		},
+		{
+			name:      "bound ATTACH",
+			statement: `ATTACH DATABASE ? AS outside_param`,
+			args:      []any{outside},
+		},
+		{
+			// VACUUM INTO reaches its destination through an ATTACH, so the
+			// authorizer denies the ATTACH action and the whole statement fails.
+			name:      "VACUUM INTO",
+			statement: `VACUUM INTO '` + filepath.Join(dir, "snapshot.db") + `'`,
+		},
+		{
+			// DETACH is denied for the action, before SQLite checks the name:
+			// the window has no attached database and a bare connector says
+			// code 1 here, while the guarded pool says code 23.
+			name:      "DETACH",
+			statement: `DETACH DATABASE outside_bound`,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := ns.DB().Exec(ctx, tc.statement, tc.args...)
+			if err == nil {
+				t.Fatalf("namespace pool allowed %q", tc.statement)
+			}
+			assertAuthorizerDenial(t, tc.statement, err)
+		})
 	}
 
+	// The outside file must be untouched by the attempts above.
+	after, err := os.ReadFile(outside)
+	if err != nil {
+		t.Fatalf("read outside database after refusals: %v", err)
+	}
+	if string(after) != string(before) {
+		t.Fatalf("outside database changed after refused ATTACH")
+	}
 	// The namespace keeps working after the refusals.
 	if _, err := ns.DB().Exec(ctx,
 		`INSERT INTO alpha_items (tenant_id, id) VALUES ('t', 'x')`); err != nil {
-		t.Fatalf("alpha insert after refused attach: %v", err)
+		t.Fatalf("alpha insert after refused statements: %v", err)
 	}
+}
+
+// openBare opens a database with no authorizer and no limit: the control that
+// proves a statement is valid SQL rather than a broken path.
+func openBare(t *testing.T, path string) *sql.DB {
+	t.Helper()
+	connector, err := sqlite.NewConnector("file:" + path)
+	if err != nil {
+		t.Fatalf("bare connector: %v", err)
+	}
+	db := sql.OpenDB(connector)
+	t.Cleanup(func() { _ = db.Close() })
+	if _, err := db.ExecContext(context.Background(), `CREATE TABLE IF NOT EXISTS t (x INTEGER)`); err != nil {
+		t.Fatalf("bare schema: %v", err)
+	}
+	return db
 }
 
 // createOutsideDatabase writes a valid SQLite file with one table, using a
@@ -106,14 +182,29 @@ func createOutsideDatabase(t *testing.T, path string) error {
 	return err
 }
 
-// isAuthorizerDenial reports whether err is SQLite's authorizer refusal
-// (SQLITE_AUTH, code 23). liustack wraps it in *sqlite.Error; the code is read
-// from that value rather than from the message text.
-func isAuthorizerDenial(err error) bool {
-	var sqliteErr *sqlite.Error
-	if errors.As(err, &sqliteErr) {
-		return sqliteErr.Code()&0xff == sqlite.AUTH
+// assertAuthorizerDenial fails unless err is the authorizer's denial: the
+// statement must carry SQLite's AUTH result code (23). The code is the
+// assertion; the message only pins which wording SQLite used ("not authorized"
+// for ATTACH/DETACH, "authorization denied" for the ATTACH VACUUM INTO
+// performs), so a different failure code cannot masquerade as the policy.
+func assertAuthorizerDenial(t *testing.T, statement string, err error) {
+	t.Helper()
+	if !hasCode(err, sqlite.AUTH) {
+		t.Fatalf("%q failed with %v, want SQLite's AUTH code (23): another error means the "+
+			"statement failed for a different reason and proves nothing", statement, err)
 	}
-	// A driver that does not expose the typed error still names the refusal.
-	return strings.Contains(strings.ToLower(err.Error()), "not authorized")
+	if msg := strings.ToLower(err.Error()); !strings.Contains(msg, "not authoriz") &&
+		!strings.Contains(msg, "authorization denied") {
+		t.Fatalf("%q = %v, want one of SQLite's authorizer refusal messages", statement, err)
+	}
+}
+
+// hasCode reports whether err is a *sqlite.Error whose primary result code is
+// want. The code is read from the typed value, never from the message text.
+func hasCode(err error, want int) bool {
+	var sqliteErr *sqlite.Error
+	if !errors.As(err, &sqliteErr) {
+		return false
+	}
+	return sqliteErr.Code()&0xff == want&0xff
 }

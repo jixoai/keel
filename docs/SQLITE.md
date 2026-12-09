@@ -340,7 +340,13 @@ policy:
 | `keel-board` `sqliteadapter/db` | unguarded; documented residual gap (below) |
 
 A new SQLite opener MUST install its own connector and policy; a bare
-`sql.Open("sqlite", ...)` is not covered by anything.
+`sql.Open("sqlite", ...)` is not covered by anything. A guarded pool refuses
+`ATTACH`, `DETACH` and `VACUUM INTO` with SQLite's `AUTH` result code (23), not
+with a generic failure: the code is what `sqlite_attach_test.go` asserts, and
+each case carries a bare-connector control that runs the same statement
+successfully. `DETACH` is denied before SQLite checks whether the name exists,
+so the guarded pool reports 23 where a bare connector reports 1 ("no such
+database").
 
 The board's adapter builds its own connector (`sqlite.NewConnector(dsn)`) and
 exposes the raw handle through `db.DB.SQL()`. Its API has no connector or

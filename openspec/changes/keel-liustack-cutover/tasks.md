@@ -40,10 +40,14 @@
   由 `sql.Open("sqlite", …)` 改为 `sqlite.NewConnector` +
   `WithAuthorizer(denyAttach)` + `WithLimit(LimitAttached,0)`（评审 P1：
   进程级 hook 撤掉后该池原本没有策略）。
-- [x] 3.1a 新增 `pluginstorage/sqlite_attach_test.go`：`ATTACH`（字面与绑定
-  路径）与 `VACUUM INTO` 必须返回 `SQLITE_AUTH`；裸 connector 读同一目标作
-  对照，证明语句有效、只是被策略拒绝。已做负控：去掉 authorizer 后该测试在
-  ATTACH 断言处失败。
+- [x] 3.1a 新增 `pluginstorage/sqlite_attach_test.go`：四个 guarded 子用例
+  （字面 ATTACH / 绑定路径 ATTACH / `VACUUM INTO` / `DETACH`）逐一断言
+  `*sqlite.Error` 的 primary code = `AUTH` (23)，不满足“只断言报错”。
+  对照面（裸 connector）实际完成 ATTACH→读行→DETACH→`VACUUM INTO`，并证明
+  裸 DETACH 未连接的库返回 `ERROR` (1)：guarded 池返回 23 说明策略在名字检查
+  之前生效。已做负控：去掉 authorizer 后四个子用例全部在“allowed ...”处失败。
+  `VACUUM INTO` 的消息是 `authorization denied`（ATTACH/DETACH 是
+  `not authorized`），断言以 code 为准、消息接受这两种措辞。
 - [x] 3.1b 生产 opener 清单与 keel-board 残余缺口写入
   proposal §1.1 与 `docs/SQLITE.md`：board v0.2.1 无 connector/authorizer
   注入点，但其非测试 Go 源码无 `ATTACH`/`DETACH`/`VACUUM INTO`，故缺口限定为
