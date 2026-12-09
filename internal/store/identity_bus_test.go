@@ -111,9 +111,10 @@ func TestSQLiteCrossStoreIdentityWakeup(t *testing.T) {
 	if err != nil {
 		t.Fatalf("begin tenant transaction: %v", err)
 	}
-	// ?1, not $1: SQLite core assigns $N by first appearance, so the index-bound
-	// spelling is the portable one (change #125's gate requires it for
-	// SQLite-executed SQL). modernc binds both forms by index.
+	// Index-bound placeholder (question-mark form), not the dollar form: SQLite
+	// core assigns a dollar-numbered marker by first appearance, so the
+	// index-bound spelling is the portable one (change #125's gate requires it
+	// for SQLite-executed SQL). modernc binds both forms by index.
 	if _, err := tx.Exec(ctx, `UPDATE team_bots SET name = 'rolled-back' WHERE tenant_id = ?1`, tenant.String()); err != nil {
 		_ = tx.Rollback(ctx)
 		t.Fatalf("update in rolled-back transaction: %v", err)
