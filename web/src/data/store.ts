@@ -182,6 +182,9 @@ const COMMAND_PENDING_STORAGE_KEY = "keel.commands.pending.v1";
 const COMMAND_PENDING_TTL_MS = 30 * 60 * 1000;
 /** The decision journal poll (another client may answer). */
 const COMMAND_DECISION_POLL_MS = 1_000;
+/** The parked turn's journal poll: the approval card must arrive while the run
+ * waits on the human, not after a reload (issue #116). */
+const DECISION_JOURNAL_POLL_MS = 1_000;
 /** A lost/5xx command answer is replayed with the same requestId. */
 const COMMAND_RESEND_MS = 1_500;
 const COMMAND_MAX_RESEND_ATTEMPTS = 3;
@@ -411,6 +414,22 @@ const pendingDecisionIn = (events: WireEvent[]): boolean | undefined => {
  * not thinking, and it is not a reason for a spinner. */
 const waitingIn = (view: ConversationView | null): boolean =>
   (view?.decisions ?? []).some((decision) => decision.status === "open");
+
+/** Is the running turn inside a tool call? The `approve` tool and the MCP
+ * approval gate both open a durable question and BLOCK the run on it, so no
+ * `run.finished` arrives while the human is being asked. That window is the
+ * one the journal poll exists for (issue #116); a decision event never reaches
+ * the stream (decisions are not kernel event kinds). */
+const toolCallInFlight = (view: ConversationView | null): boolean => {
+  const turn = view?.turns[view.turns.length - 1];
+  if (!turn || turn.status !== "running") return false;
+  for (const segment of turn.workSegments) {
+    for (const call of segment.toolCalls) {
+      if (call.finishedAt === undefined && call.result === undefined && call.error === undefined) return true;
+    }
+  }
+  return false;
+};
 
 class KeelStore {
   readonly mode = signal<Mode>("checking");
@@ -706,6 +725,15 @@ class KeelStore {
   /** The decisions read generation: a late answer for a previous session must
    * not draw a card into the current one. */
   private decisionSyncToken = 0;
+  /** The open session's parked-window journal poll. A blocking approval opens
+   * while the run is inside a tool call, so nothing else re-reads the journal
+   * until the tool settles; this timer is what draws the card in time. */
+  private decisionPollTimer: number | undefined;
+  private decisionPollSession: string | null = null;
+  /** Journal rows already applied to the engine, keyed by decision id. The
+   * value is `status:seq`, so a terminal transition still applies while a
+   * repeated open row does not re-render every poll tick. */
+  private appliedDecisions = new Map<string, string>();
   private noticeTimer: number | undefined;
   private refreshTimer: number | undefined;
   private answered = new Set<string>();
@@ -3218,6 +3246,9 @@ class KeelStore {
     if (this.turnError()?.sessionId !== sessionId) this.turnError.set(null);
     this.dismissedTurnError = null;
     this.answered = new Set();
+    // The journal projection belongs to this opening: the first read applies
+    // every row, later polls only the rows that moved.
+    this.appliedDecisions = new Map();
     const engine = createCoreEngine(sessionId);
     this.engine = engine;
     this.unsubscribeEngine = engine.subscribe(() => {
@@ -3229,6 +3260,7 @@ class KeelStore {
       this.partial.set(engine.partialText());
       this.syncTurnError(sessionId, view);
       this.patchSession(sessionId, { pendingDecision: waitingIn(view) });
+      this.syncDecisionPoll(sessionId, view);
     });
     try {
       const detach = await engine.attach(
@@ -3244,6 +3276,10 @@ class KeelStore {
       }
       this.unsubscribeStream = detach;
       this.conversation.set(engine.view());
+      // A session opened while a turn is already parked (a reload, a switch
+      // back) starts the journal poll from the first view, not from the next
+      // engine notification.
+      this.syncDecisionPoll(sessionId, engine.view());
       void this.syncDecisions(sessionId);
     } catch (error) {
       if (token !== this.openToken) return;
@@ -3342,7 +3378,16 @@ class KeelStore {
     try {
       const rows = await read(sessionId);
       if (token !== this.decisionSyncToken || this.activeId() !== sessionId || this.engine !== engine) return;
+      // The journal's `seq` counts one decision's own entries, not the session
+      // ledger's sequence: using it as the row anchor would sort a question
+      // opened late in a long session near the top (drawn off-screen). The
+      // parked activity is the conversation's tail, so anchor there.
+      const anchor = Math.max(1, this.connection().lastSeq);
       for (const row of rows) {
+        // One row per decision: the poll runs once a second while a turn is
+        // parked, so only a row that moved (status, journal seq) is applied.
+        const applied = `${row.status}:${row.seq}`;
+        if (this.appliedDecisions.get(row.decisionId) === applied) continue;
         const kind =
           row.status === "answered"
             ? "decision.answered"
@@ -3352,7 +3397,7 @@ class KeelStore {
                 ? "decision.cancelled"
                 : "decision";
         engine.applyDecision({
-          seq: row.seq || 0,
+          seq: anchor,
           kind,
           payload: {
             decisionId: row.decisionId,
@@ -3369,13 +3414,52 @@ class KeelStore {
             ...(row.recommendation ? { recommendation: row.recommendation } : {}),
           },
         });
+        this.appliedDecisions.set(row.decisionId, applied);
       }
     } catch {
       /* A decision read is an enhancement: the streamed conversation remains. */
     }
   }
 
+  /** Start or stop the parked-window journal poll from the current view. The
+   * run is parked when a tool call is still in flight (the approval question
+   * opens there and blocks the run) or when a question is already open (the
+   * answer may arrive from another client). A settled conversation stops the
+   * poll; nothing is left behind. */
+  private syncDecisionPoll(sessionId: string, view: ConversationView) {
+    const parked = view.busy && (toolCallInFlight(view) || waitingIn(view));
+    if (!parked || typeof this.client.decisions !== "function") {
+      this.stopDecisionPoll();
+      return;
+    }
+    this.startDecisionPoll(sessionId);
+  }
+
+  private startDecisionPoll(sessionId: string) {
+    if (this.decisionPollTimer !== undefined && this.decisionPollSession === sessionId) return;
+    this.stopDecisionPoll();
+    this.decisionPollSession = sessionId;
+    const tick = () => {
+      this.decisionPollTimer = undefined;
+      if (this.activeId() !== sessionId || this.decisionPollSession !== sessionId) return;
+      void this.syncDecisions(sessionId).finally(() => {
+        if (this.activeId() !== sessionId || this.decisionPollSession !== sessionId) return;
+        this.decisionPollTimer = setTimeout(tick, DECISION_JOURNAL_POLL_MS) as unknown as number;
+      });
+    };
+    // The first read is immediate: the question is opened right after the tool
+    // call is committed, so looking a full interval later is wasted time.
+    this.decisionPollTimer = setTimeout(tick, 0) as unknown as number;
+  }
+
+  private stopDecisionPoll() {
+    if (this.decisionPollTimer !== undefined) clearTimeout(this.decisionPollTimer);
+    this.decisionPollTimer = undefined;
+    this.decisionPollSession = null;
+  }
+
   closeStream() {
+    this.stopDecisionPoll();
     this.unsubscribeStream?.();
     this.unsubscribeStream = null;
     this.unsubscribeEngine?.();
@@ -3388,6 +3472,7 @@ class KeelStore {
     this.openToken += 1;
     this.closeStream();
     this.resetCommands();
+    this.appliedDecisions = new Map();
     this.activeId.set(null);
     this.conversation.set(null);
     this.partial.set(undefined);
