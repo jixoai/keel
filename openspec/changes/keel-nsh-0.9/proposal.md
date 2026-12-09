@@ -34,9 +34,11 @@ NSH 固定到具体 release（不用 nightly），所以升级必须同时改 CI
     wasm 编译失败（`error[E0599]: &screen::Screen is not an iterator`）。`nsh package --target web`
     不编译 `nsh-testing`，故 web 打包不受影响。
   - 本地 0.9.0 只跑了 macOS arm64 原生包、macOS x86_64 原生包与 web 包；Windows 交叉构建与
-    Linux web job 只在 `release.yml` 内运行，而该 workflow 只由 `v*` tag 或手动
-    `workflow_dispatch` 触发——本分支不存在「tag 前」的 CI 运行。两个目标 MUST 在**发布前**
-    （`workflow_dispatch` 预跑或 tag 触发的发布 run）为绿，任一未绿目标都按未验证处理、不发布。
+    Linux web job 只在 `release.yml` 内运行。该 workflow 只由 `v*` tag 或手动
+    `workflow_dispatch` 触发，而 dispatch 也要求 `tag` 并跑同一个 `release` job（构建成功后
+    直接 `gh release create/upload`，`release.yml:457-491`），**不是**不发布的 dry run；本分支
+    因此不存在「tag 前」的 CI 运行。「发布前」指 `release.yml` 的构建 job（不是本机打包）：
+    两个目标 MUST 在发布 run 的构建阶段为绿，任一未绿即不发布、也不按已验证处理。
 
 ## Capabilities
 

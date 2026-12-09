@@ -46,5 +46,7 @@ MUST 在本地打包脚本与 workflow 中固定到同一版本。
 #### Scenario: 未在本机运行的发布目标
 - **WHEN** 只有部分平台在本机完成打包
 - **THEN** 其余平台明确标记为「仅 CI / 未验证」
-- **AND** 这些目标 MUST 在发布前（`workflow_dispatch` 预跑或 tag 触发的 `release.yml` 运行）
-  为绿；本分支不存在「tag 前」的运行，因此不得写成已验证，也不得由其它平台的绿灯推断
+- **AND** 这些目标 MUST 在 `release.yml` 的构建 job 为绿（不是本机打包）；`release.yml` 只由
+  `v*` tag 或要求 `tag` 的 `workflow_dispatch` 触发，dispatch 也直接发布，因此没有
+  「不发布的 dry run」这种解除方式
+- **AND** 未绿即不发布，且不得写成已验证，也不得由其它平台的绿灯推断

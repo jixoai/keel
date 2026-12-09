@@ -70,17 +70,18 @@
       （`error[E0599]: &screen::Screen is not an iterator`）。`nsh package --target web`
       不编译 `nsh-testing`，web 打包与浏览器加载不受影响。解除条件：nsh 修复后重跑该套件。
 - [ ] 6.2 Windows 原生交叉构建只在 `release.yml` 的 `native-macos` job（CI）内运行；本机未跑。
-      release workflow 只由 `v*` tag 或手动 `workflow_dispatch` 触发，本分支没有「tag 前」的运行，
-      所以该目标 MUST 在**发布前**（`workflow_dispatch` 预跑或 tag 触发的发布 run）为绿；
-      未绿即不发布。
+      release workflow 只由 `v*` tag 或手动 `workflow_dispatch` 触发，而 dispatch 也要求
+      `tag` 且跑同一个 `release` job（`release.yml:269-271` 在 native/web 构建成功后进入，
+      `:457-491` 直接 `gh release create/upload` 发布）——dispatch **不是**不发布的 dry run。
+      因此「发布前」指 `release.yml` 的构建 job（不是本机打包），该目标 MUST 在发布 run 的
+      构建阶段为绿；未绿即不发布。
 - [ ] 6.3 Linux web job 只在 `release.yml` 的 `web-client` job（CI）内运行；本机未跑。
-      解除条件：发布前（`workflow_dispatch` 预跑或 tag 触发的发布 run）为绿。
+      解除条件：发布 run 的 `web-client` 构建阶段为绿（同样是 tag 或 dispatch 触发）。
 - [ ] 6.4 macOS 原生包只在本机 arm64 与 x86_64 各跑一次，未在干净 runner 上复跑；两者都是
-      开发机产物，不构成发布验收。解除条件：发布前（`workflow_dispatch` 预跑或 tag 触发的
-      发布 run）为绿。
+      开发机产物，不构成发布验收。解除条件：发布 run 的 `native-macos` 构建阶段为绿。
 
 ## Workflow follow-up
 
 - 合并后归档到 `openspec/specs/nsh-toolchain/spec.md`。
 - 6.1 待上游修复后另开 change 恢复 `--target web` 套件（含 `board.web.test.tsx` 的裁切断言）；
-  6.2/6.3 由发布 run（`workflow_dispatch` 预跑或 tag 触发）覆盖，未绿不发布。
+  6.2/6.3 由发布 run 的 `release.yml` 构建 job（tag 或要求 `tag` 的 dispatch）覆盖，未绿不发布。
