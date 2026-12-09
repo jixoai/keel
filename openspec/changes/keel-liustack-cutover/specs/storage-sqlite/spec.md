@@ -62,12 +62,26 @@ has no process-wide connection hook. The complete production inventory is:
 
 A namespace pool MUST deny `ATTACH` **and** `DETACH` with SQLite's own
 authorizer denial (`SQLITE_AUTH`, code 23). The denial MUST be pinned by a test
-that asserts the result code — never only that "an error occurred" — and that
-proves each statement would otherwise succeed on a bare connector. A DETACH
-case MUST be exercised: the guarded pool denies the action before SQLite checks
-the database name, so its code is `AUTH` (23), while a bare DETACH of the same
-never-attached name is `ERROR` (1). A deliberate exception MUST be listed
-above; an unlisted unguarded opener is a spec violation.
+that asserts the result code — never only that "an error occurred" — and it
+MUST distinguish the cases by what a bare connector does with the same
+statement:
+
+- `ATTACH DATABASE` (literal path) and `ATTACH DATABASE ?` (bound path)
+  succeed on a bare connector; the guarded pool returns `AUTH` (23).
+- `VACUUM INTO` succeeds on a bare connector; the guarded pool returns `AUTH`
+  (23) for the ATTACH it performs.
+- `DETACH DATABASE` on a name that was never attached does **not** succeed on a
+  bare connector: it is `ERROR` (1, "no such database"). The contrast is the
+  code, not success — the guarded pool returns `AUTH` (23) because the
+  authorizer runs before SQLite's name check.
+
+The suite MUST also open a connector with `LimitAttached=0` and **no**
+authorizer and assert that its `ATTACH` fails with `ERROR` (1, "too many
+attached databases"), so the proof that 23 can only come from the authorizer
+lives in the suite rather than only in a report.
+
+A deliberate exception MUST be listed above; an unlisted unguarded opener is a
+spec violation.
 
 **Residual gap (documented, not silently tolerated):** `keel-board v0.2.1`
 builds its own connector with `sqlite.NewConnector(dsn)` and exposes the raw
@@ -103,13 +117,16 @@ rather than claiming that every opener is guarded.
 - **THEN** every statement fails with SQLite's `SQLITE_AUTH` result code (23):
   `not authorized` for ATTACH/DETACH and `authorization denied` for the ATTACH
   that `VACUUM INTO` performs
-- **AND** a bare connector attaches the same target, reads a row from it,
-  detaches it and completes `VACUUM INTO`, proving the statements are valid and
-  only the policy refused them
+- **AND** a bare connector completes the literal and bound ATTACH, reads a row
+  through the attached schema, detaches it and completes `VACUUM INTO`, proving
+  those statements are valid and only the policy refused them
 - **AND** a bare `DETACH` of a never-attached name returns SQLite's `ERROR`
-  (code 1, "no such database"), while the guarded pool's `DETACH` returns
-  `SQLITE_AUTH` (23) — the denial happens before SQLite's name check, so the
-  two errors cannot be confused
+  (code 1, "no such database") — it never succeeds — while the guarded pool's
+  `DETACH` of the same name returns `SQLITE_AUTH` (23), so the authorizer is
+  shown to run before SQLite's name check
+- **AND** a connector with `LimitAttached=0` and no authorizer fails the same
+  literal ATTACH with `ERROR` (1, "too many attached databases"), so the 23
+  observed on the namespace pool can only be the authorizer's denial
 
 ### Requirement: Conflict classification prefers the extended result code
 

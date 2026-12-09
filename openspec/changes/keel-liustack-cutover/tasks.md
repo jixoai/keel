@@ -48,6 +48,12 @@
   之前生效。已做负控：去掉 authorizer 后四个子用例全部在“allowed ...”处失败。
   `VACUUM INTO` 的消息是 `authorization denied`（ATTACH/DETACH 是
   `not authorized`），断言以 code 为准、消息接受这两种措辞。
+- [x] 3.1c 对照面分语句说明（评审 P2）：字面/绑定 ATTACH 与 `VACUUM INTO`
+  在裸 connector 上**成功**；`DETACH` 未连接库在裸 connector 上是
+  `ERROR` (1, `no such database`)——不存在“成功”对照，对比的是 code。
+  另加 limit-only 对照：`LimitAttached=0` 且无 authorizer 的 connector 上
+  ATTACH 返回 `ERROR` (1, `too many attached databases`)，从而把「23 只能来自
+  authorizer」的证明放进套件本身。
 - [x] 3.1b 生产 opener 清单与 keel-board 残余缺口写入
   proposal §1.1 与 `docs/SQLITE.md`：board v0.2.1 无 connector/authorizer
   注入点，但其非测试 Go 源码无 `ATTACH`/`DETACH`/`VACUUM INTO`，故缺口限定为

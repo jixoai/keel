@@ -342,11 +342,20 @@ policy:
 A new SQLite opener MUST install its own connector and policy; a bare
 `sql.Open("sqlite", ...)` is not covered by anything. A guarded pool refuses
 `ATTACH`, `DETACH` and `VACUUM INTO` with SQLite's `AUTH` result code (23), not
-with a generic failure: the code is what `sqlite_attach_test.go` asserts, and
-each case carries a bare-connector control that runs the same statement
-successfully. `DETACH` is denied before SQLite checks whether the name exists,
-so the guarded pool reports 23 where a bare connector reports 1 ("no such
-database").
+with a generic failure: the code is what `sqlite_attach_test.go` asserts.
+
+The controls differ per statement, because `DETACH` has no "success" control:
+
+- literal and bound `ATTACH`, and `VACUUM INTO`, succeed on a bare connector —
+  the control proves those statements are valid, so the guarded pool's 23 is
+  the policy.
+- `DETACH` of a name that was never attached fails on a bare connector with
+  `ERROR` (1, "no such database") — it does not succeed. The guarded pool
+  returns 23 for the same statement, so the contrast is the code, and the
+  authorizer is shown to run before SQLite's name check.
+- a connector with `LimitAttached=0` and no authorizer fails `ATTACH` with
+  `ERROR` (1, "too many attached databases"), which is what proves the 23 can
+  only come from the authorizer rather than the limit.
 
 The board's adapter builds its own connector (`sqlite.NewConnector(dsn)`) and
 exposes the raw handle through `db.DB.SQL()`. Its API has no connector or

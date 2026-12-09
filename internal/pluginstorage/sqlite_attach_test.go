@@ -8,12 +8,15 @@ package pluginstorage_test
 // owns one file and must never reach another.
 //
 // Every guarded case asserts the authorizer's own failure (SQLITE_AUTH, code
-// 23) and each has a bare-connector control that reaches the same statement
-// without the policy. The controls are what make the assertions meaningful: a
-// bare connector attaches, snapshots and detaches successfully, and its DETACH
-// of a never-attached name fails with code 1 ("no such database"). The guarded
-// pool's DETACH therefore cannot be that error: SQLite's authorizer runs
-// before the name check.
+// 23), never only "an error occurred". The controls differ by statement,
+// because DETACH has no success control: a bare connector completes the literal
+// and bound ATTACH, reads a row through the attached schema, detaches it and
+// completes VACUUM INTO; a bare DETACH of a never-attached name fails with code
+// 1 ("no such database"), while the guarded pool reports 23 for the same
+// statement because SQLite's authorizer runs before the name check. A final
+// control opens a connector with LimitAttached=0 and no authorizer: its ATTACH
+// fails with code 1 ("too many attached databases"), which is what proves the
+// guarded pool's 23 can only come from the authorizer.
 
 import (
 	"context"
@@ -92,6 +95,26 @@ func TestSQLiteNamespacePoolsDenyAttach(t *testing.T) {
 	}
 	if !strings.Contains(strings.ToLower(bareDetachErr.Error()), "no such database") {
 		t.Fatalf("control DETACH error = %v, want \"no such database\"", bareDetachErr)
+	}
+
+	// A connector with the limit and no authorizer proves where the 23 comes
+	// from: LimitAttached=0 alone fails ATTACH with ERROR (1, "too many
+	// attached databases"), so the namespace pool's AUTH (23) can only be the
+	// authorizer's denial.
+	limitOnlyConnector, err := sqlite.NewConnector("file:"+filepath.Join(dir, "limit-only.db"),
+		sqlite.WithLimit(sqlite.LimitAttached, 0))
+	if err != nil {
+		t.Fatalf("limit-only connector: %v", err)
+	}
+	limitOnly := sql.OpenDB(limitOnlyConnector)
+	defer limitOnly.Close()
+	_, limitErr := limitOnly.ExecContext(ctx, `ATTACH DATABASE '`+outside+`' AS limited`)
+	if !hasCode(limitErr, sqlite.ERROR) {
+		t.Fatalf("limit-only ATTACH = %v, want ERROR (1); if this were AUTH the guarded pool's "+
+			"code would no longer distinguish the authorizer from the limit", limitErr)
+	}
+	if !strings.Contains(strings.ToLower(limitErr.Error()), "too many attached databases") {
+		t.Fatalf("limit-only ATTACH = %v, want \"too many attached databases\"", limitErr)
 	}
 
 	// The namespace pool refuses every statement with the authorizer's denial.

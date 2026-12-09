@@ -51,9 +51,13 @@
 - `internal/storagemount/reset_sqlite.go`：快照 `VACUUM INTO` 改用
   `sqlite.NewConnector`（无 authorizer —— 该语句本身需要 ATTACH），删除私有
   `sqlite.Driver` 包装。
-- 新增 `internal/pluginstorage/sqlite_attach_test.go`：证明 namespace 池对
-  `ATTACH`（字面路径与绑定路径）与 `VACUUM INTO` 返回 SQLITE_AUTH 拒绝，并用
-  裸 connector 作对照证明语句本身有效。
+- 新增 `internal/pluginstorage/sqlite_attach_test.go`：四个子用例（字面 ATTACH /
+  绑定 ATTACH / `VACUUM INTO` / `DETACH`）逐一断言 `*sqlite.Error` 的 primary
+  code = `AUTH` (23)。对照面分语句：前三个在裸 connector 上成功；`DETACH`
+  未连接库在裸 connector 上是 `ERROR` (1, `no such database`)，与 guarded 的 23
+  形成对比（authorizer 先于名字检查运行）。另加 limit-only 对照
+  （`LimitAttached=0` 无 authorizer → `ERROR` (1, `too many attached databases`），
+  把「23 只能来自 authorizer」的证明放进套件。
 
 ### 1.1 生产 opener 清单（guarded / 故意不 guarded）
 
