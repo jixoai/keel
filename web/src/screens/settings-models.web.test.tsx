@@ -38,9 +38,13 @@ const PHONE_FACTS = [
   "每 1M tokens",
 ];
 
-/** The desktop's one wrapping line, with all four facts and the unit. */
-const DESKTOP_FACTS =
-  "上下文 128K · 输出上限 8,192 · 输入价 USD 0.27 · 输出价 USD 1.10（每 1M tokens）";
+/** The desktop's wrapping line: three segment boxes, so the unit never breaks
+ * between 每 and 1M. */
+const DESKTOP_FACTS = [
+  "上下文 128K · 输出上限 8,192 ·",
+  "输入价 USD 0.27 · 输出价 USD 1.10 ·",
+  "（每 1M tokens）",
+];
 
 async function openModels(width: number) {
   const view = await open("../../App.tsx", { width, host: { params: { fixture: true } } });
@@ -93,6 +97,9 @@ test("WEB: 390 模型接入——四段事实在卡片内容内，参数/配置�
   }
 
   // P02-04: the model row's 参数 and the provider's 配置 are 44px targets.
+  // The provider footer is below the phone's first viewport; scroll it in so
+  // `clipped` measures the layout, not the scroll position.
+  await view.scroll("id:settings-content", 600);
   const params = view.layout("id:provider-model-edit-s2api-deepseek-v4.1-flash");
   const configure = view.layout("id:provider-configure-s2api");
   expect(params).toBeDefined();
@@ -117,6 +124,64 @@ test("WEB: 390 模型接入——四段事实在卡片内容内，参数/配置�
   // The normal path has one action; 重新读取 is failure recovery only.
   expect(view.shows("id:settings-change-default")).toBe(true);
   expect(view.shows("id:settings-refresh-models")).toBe(false);
+
+  // The purpose sentence keeps the card's full width: 更换 moved below it, so
+  // the line no longer splits 在飞 under a 44px action column.
+  const sentence = view.layout(
+    "id:settings-current >> text:配置保存后立即生效，无需重启；在飞的任务继续用旧配置跑完。",
+  );
+  expect(sentence).toBeDefined();
+  expect(sentence!.width).toBeGreaterThan(240);
+  expect(sentence!.height).toBeLessThanOrEqual(40);
+
+  // 390 stacks the facts under the name (not beside it).
+  const rowName = view.layout("id:provider-model-s2api-deepseek-v4.1-flash");
+  const rowFacts = view.layout("id:provider-model-facts-s2api-deepseek-v4.1-flash");
+  expect(rowName).toBeDefined();
+  expect(rowFacts).toBeDefined();
+  expect(rowFacts!.y).toBeGreaterThan(rowName!.y);
+}, 120_000);
+
+test("WEB: 390 Provider 页脚——凭据独占一行，复制+配置右对齐同排且 44px", async () => {
+  const view = await openModels(390);
+  if (!(await browserTarget(view))) return;
+  // Anthropic's long env name is the case that used to orphan 配置.
+  const card = view.layout("id:provider-card-anthropic");
+  const copy = view.layout("id:provider-copy-anthropic");
+  const configure = view.layout("id:provider-configure-anthropic");
+  const credential = view.layout("id:provider-card-anthropic >> text:env:ANTHROPIC_API_KEY");
+  expect(card).toBeDefined();
+  expect(copy).toBeDefined();
+  expect(configure).toBeDefined();
+  expect(credential).toBeDefined();
+  const centerY = (box: { y: number; height: number }) => box.y + box.height / 2;
+  expect(Math.abs(centerY(copy!) - centerY(configure!))).toBeLessThanOrEqual(2);
+  expect(copy!.width).toBeGreaterThanOrEqual(44);
+  expect(copy!.height).toBeGreaterThanOrEqual(44);
+  expect(configure!.height).toBeGreaterThanOrEqual(44);
+  expect(right(copy!)).toBeLessThanOrEqual(configure!.x);
+  // The cluster hugs the card's content right edge, and sits below the
+  // credential row (not squeezed beside it).
+  expect(Math.abs(right(configure!) - (right(card!) - 17))).toBeLessThanOrEqual(2);
+  expect(configure!.y).toBeGreaterThan(credential!.y);
+}, 120_000);
+
+test("WEB: 390 模型参数——摘要+能力+价格首屏可见，高级默认折叠", async () => {
+  const view = await openModels(390);
+  if (!(await browserTarget(view))) return;
+  await view.press("id:provider-model-edit-s2api-deepseek-v4.1-flash");
+  await view.waitFor("id:model-metadata-dialog");
+  await view.waitFor("id:model-pricing-input");
+  const dialog = view.layout("id:model-metadata-dialog");
+  const price = view.layout("id:model-pricing-input");
+  expect(dialog).toBeDefined();
+  expect(price).toBeDefined();
+  expect(price!.clipped).toBe(false);
+  expect(price!.y + price!.height).toBeLessThanOrEqual(844);
+  expect(view.texts()).toContain("摘要");
+  expect(view.shows("id:model-input-image")).toBe(false);
+  await view.press("id:model-advanced");
+  await view.waitFor("id:model-input-image");
 }, 120_000);
 
 for (const width of [640, 767]) {
@@ -155,18 +220,40 @@ for (const width of [1024, 1280, 1440]) {
     expect(right(defaultFacts!)).toBeLessThanOrEqual(right(defaultCard!));
     expect(right(providerFacts!)).toBeLessThanOrEqual(right(providerCard!));
 
-    const leaf = view.layout(`id:settings-default-facts >> text:${DESKTOP_FACTS}`);
-    expect(leaf).toBeDefined();
-    expect(leaf!.clipped).toBe(false);
-    expect(right(leaf!)).toBeLessThanOrEqual(right(defaultCard!));
-    expect(view.spanStyle(`id:settings-default-facts >> text:${DESKTOP_FACTS}`).fontSize).toBeGreaterThanOrEqual(12);
+    // The wide line is three segment boxes; every one is unclipped and 12px.
+    for (const text of DESKTOP_FACTS) {
+      const leaf = view.layout(`id:settings-default-facts >> text:${text}`);
+      expect(leaf).toBeDefined();
+      expect(leaf!.clipped).toBe(false);
+      expect(right(leaf!)).toBeLessThanOrEqual(right(defaultCard!));
+      expect(view.spanStyle(`id:settings-default-facts >> text:${text}`).fontSize).toBeGreaterThanOrEqual(12);
+      const providerLeaf = view.layout(
+        `id:provider-model-facts-s2api-deepseek-v4.1-flash >> text:${text}`,
+      );
+      expect(providerLeaf).toBeDefined();
+      expect(providerLeaf!.clipped).toBe(false);
+      expect(right(providerLeaf!)).toBeLessThanOrEqual(right(providerCard!));
+    }
+    // The unit box stays one line (no 每 / 1M tokens break).
+    const unit = view.layout(`id:settings-default-facts >> text:（每 1M tokens）`);
+    expect(unit).toBeDefined();
+    expect(unit!.height).toBeLessThanOrEqual(20);
 
-    const providerLeaf = view.layout(
-      `id:provider-model-facts-s2api-deepseek-v4.1-flash >> text:${DESKTOP_FACTS}`,
-    );
-    expect(providerLeaf).toBeDefined();
-    expect(providerLeaf!.clipped).toBe(false);
-    expect(right(providerLeaf!)).toBeLessThanOrEqual(right(providerCard!));
+    // §2.4 density: name + facts + 参数 share one row at 1280 (not stacked).
+    // Scroll the provider card into the viewport first: `layout` returns null
+    // for a view that is entirely off screen.
+    await view.scroll("id:settings-content", 400);
+    const name = view.layout("id:provider-model-s2api-deepseek-v4.1-flash");
+    const facts = view.layout("id:provider-model-facts-s2api-deepseek-v4.1-flash");
+    const params = view.layout("id:provider-model-edit-s2api-deepseek-v4.1-flash");
+    expect(name).toBeDefined();
+    expect(facts).toBeDefined();
+    expect(params).toBeDefined();
+    const centerY = (box: { y: number; height: number }) => box.y + box.height / 2;
+    expect(Math.abs(centerY(facts!) - centerY(params!))).toBeLessThanOrEqual(12);
+    expect(Math.abs(centerY(name!) - centerY(params!))).toBeLessThanOrEqual(12);
+    expect(name!.x).toBeLessThan(facts!.x);
+    expect(right(facts!)).toBeLessThanOrEqual(params!.x + 2);
 
     const text = view.texts().join("\n");
     expect(text).toContain("输出上限");

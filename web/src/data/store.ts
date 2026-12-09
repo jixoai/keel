@@ -829,6 +829,14 @@ class KeelStore {
     return this.dev;
   }
 
+  /** A development launch switch (`?fixture=1` and friends): a TUI host and
+   * the tests pass launch parameters; a browser page passes a query string.
+   * Evidence/QA only — no product path reads these flags. */
+  private devFlag(name: string): boolean {
+    if (host.params?.[name] === true) return true;
+    return new URLSearchParams(this.devSearch).get(name) === "1";
+  }
+
   private async detect() {
     const token = ++this.detectToken;
     this.sessionsLoading.set(true);
@@ -856,8 +864,13 @@ class KeelStore {
       // state: a product launch never reaches this branch.
       const me = await this.fixture.whoami().catch(() => null);
       if (me) {
+        // `?denyModelRead=1` (fixture only) strips the key so the permission
+        // face can be screenshotted inside the real app shell; the identity
+        // stays the tenant's own account.
+        const permissions = { ...me.permissions };
+        if (this.devFlag("denyModelRead")) delete permissions["model.read"];
         this.identity.set(me);
-        setEffectivePermissions(me.permissions, me.isSuperAdmin);
+        setEffectivePermissions(permissions, me.isSuperAdmin);
       } else {
         this.identity.set(null);
       }

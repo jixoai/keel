@@ -308,6 +308,9 @@ test("TUI: 模型参数——编辑上下文/输出/模态/能力与价格，保
   await app.clear("id:model-pricing-input");
   await app.type("id:model-pricing-input", "0.5");
   await app.clear("id:model-pricing-cache-read");
+  // 模态与思考档 live under the §2.6 高级 disclosure now.
+  await app.press("id:model-advanced");
+  await app.waitFor("id:model-input-image");
   await app.press("id:model-input-image");
   await app.press("id:model-reasoning-minimal");
   // The form is longer than the hosted viewport; the reader scrolls to the
@@ -485,6 +488,30 @@ test("TUI: 模型参数——只改一个字段时其它已解析事实原样保
 
 const openModelsAt = (width: number) => open(HARNESS, { width, host: { params: { fixture: true } } });
 
+test("TUI: 模型分区——每个模型带执行状态徽标，不只靠 Provider 配置徽标", async () => {
+  const app = await openModels();
+  await app.waitFor("id:provider-model-state-s2api-deepseek-v4.1-flash");
+  // 可执行 / 未验证 / 不可执行 is the execution fact; 已配置 stays the
+  // provider-level configuration fact.
+  expect(app.shows("id:provider-model-state-anthropic-claude-sonnet-5")).toBe(true);
+  const texts = app.texts();
+  expect(texts.filter((text) => text === "可执行").length).toBeGreaterThanOrEqual(3);
+  expect(texts).toContain("不可执行");
+});
+
+test("TUI: 模型参数——390 首屏是摘要 + 能力 + 价格，模态/思考档在「高级」里", async () => {
+  const app = await openModelsAt(390);
+  await app.waitFor("id:provider-model-edit-s2api-deepseek-v4.1-flash");
+  await app.press("id:provider-model-edit-s2api-deepseek-v4.1-flash");
+  await app.waitFor("id:model-metadata-dialog");
+  expect(app.texts()).toContain("摘要");
+  expect(app.shows("id:model-context-window")).toBe(true);
+  expect(app.shows("id:model-pricing-input")).toBe(true);
+  expect(app.shows("id:model-input-image")).toBe(false);
+  await app.press("id:model-advanced");
+  await app.waitFor("id:model-input-image");
+});
+
 test("TUI: 模型分区——390 窄屏：四段事实完整可读，「参数」入口仍在", async () => {
   const app = await openModelsAt(390);
   await app.waitFor("id:provider-card-s2api");
@@ -546,10 +573,10 @@ test("TUI: 模型分区——1440 宽屏：默认模型摘要与 provider 卡片
   await app.waitFor("id:settings-default-facts");
   const text = app.texts().join("\n");
   // The desktop keeps one wrapping line with all four labelled facts and the
-  // billing unit.
-  expect(text).toContain(
-    "上下文 128K · 输出上限 8,192 · 输入价 USD 0.27 · 输出价 USD 1.10（每 1M tokens）",
-  );
+  // billing unit; the unit is its own box so it cannot break between 每 and 1M.
+  expect(text).toContain("上下文 128K ·");
+  expect(text).toContain("输入价 USD 0.27 · 输出价 USD 1.10 ·");
+  expect(text).toContain("（每 1M tokens）");
   expect(text).not.toContain("8,192 输出");
   expect(app.shows("id:provider-card-a6api")).toBe(true);
 });

@@ -22,21 +22,32 @@
 
 - [x] 2.1 Default-model card renders the helper: capability line, price line,
       unit; 12px `typeScale.sm`; `更换` is the primary action and
-      `重新读取` only appears after a settings read failure.
+      `重新读取` only appears after a settings read failure. At 390 the action
+      moves below the heading so the purpose sentence keeps the card's full
+      width (no `在飞` split).
       Evidence: `web/src/screens/settings.tsx` (`CurrentModelCard`),
       `settings-models.test.tsx` ("常态只有一个「更换」动作",
       "读取失败后「重新读取」才出现").
-- [x] 2.2 Provider model row becomes a vertical fact block (name/badge/参数 →
-      capability → price → unit) so 390 never puts the name beside the facts;
-      `参数` is a 44×44 icon button below 640px window width and a labelled
-      ghost button above, with `touchStyle()` keeping the 44px floor through
-      767. Evidence: same file (`ProviderCard`); geometry: `params` is 44×44
-      at 390/640/767.
-- [x] 2.3 Provider footer credential chip is 12px mono; `配置` is the card's
-      outlined primary action with a 44px hit area at 390; issues move above
-      the model list. Evidence: same file; geometry (`configure.height = 44`).
-- [x] 2.4 Model-parameter dialog shows the same facts as a draft summary.
-      Evidence: same file (`ModelMetadataDialog`, `model-editor-facts`).
+- [x] 2.2 Provider model row: vertical fact block at 390; at ≥640 one row of
+      name + availability badge + facts + `参数` (§2.4 density). `参数` is a
+      44×44 icon button below 640px and a labelled ghost button above, with
+      `touchStyle()` keeping the 44px floor through 767. Each model carries
+      `可执行` / `未验证` / `不可执行`; the Provider badge stays the
+      configuration fact. Evidence: same file (`ProviderCard`,
+      `modelAvailability`); geometry `P02-07-row-*`, `params` 44×44 at
+      390/640/767.
+- [x] 2.3 Provider footer: at 390 the credential chip owns its row and
+      `复制` (44×44 icon below 560) + `配置` (44 high) form one non-wrapping
+      right-aligned cluster; wide keeps the single row. `env:` chip is 12px
+      mono; issues move above the model list. Evidence: same file; web test
+      "390 Provider 页脚——凭据独占一行，复制+配置右对齐同排且 44px".
+- [x] 2.4 Model-parameter dialog: `摘要` label + facts, capability inputs and
+      the price block are visible on open at 390; modalities, thinking levels,
+      family and capability flags are folded into a default-closed `高级`
+      disclosure. The unit is its own segment box and never breaks between
+      `每` and `1M tokens`. Evidence: same file (`ModelMetadataDialog`,
+      `modelAdvancedOpen`); web test "390 模型参数——摘要+能力+价格首屏可见，
+      高级默认折叠".
 - [x] 2.5 Permission face: when the permission set is loaded
       (`permissionsLoaded()`, set by whoami) and `can("model.read")` is false,
       the section renders `Empty` naming `model.read` and the tenant
@@ -47,22 +58,28 @@
       (`ModelsSection`); `settings-models.harness.tsx` (`denyModelRead`,
       `permissionsPending`); `settings-models.test.tsx` ("whoami 未返回时不闪
       权限面", "没有 model.read 时显示权限面").
-- [x] 2.6 After-save refetch is asserted, not changed: the save path already
+- [x] 2.6 Provider `IssueLine`: availability issues render `不可用：{人话}`
+      (credential/endpoint cases get a known sentence) with the raw server
+      message and field path as a 12px/10px secondary line; validation issues
+      keep their field+message form. Evidence: same file (`issueHumanMessage`);
+      screenshot `*-04-provider-issue.png`.
+- [x] 2.7 After-save refetch is asserted, not changed: the save path already
       awaits `loadModelsPanel`. Evidence: `web/src/data/store.ts`
       (`saveModelsSettings`), `settings-models.test.tsx`
       ("保存后卡片摘要随之更新" waits for the new facts on the card).
 
 ## 3. Gates
 
-- [x] 3.1 TUI: `settings-models.test.tsx` 22/22; `settings-provider-add`
+- [x] 3.1 TUI: `settings-models.test.tsx` 24/24; `settings-provider-add`
       34/34; `settings-about` 3/3; `model-catalog` 17/17; `permissions` 7/7.
       The full suite's 15 failures are pre-existing on origin/main (reproduced
       file by file) and unrelated to this change.
-- [x] 3.2 Browser-target geometry (`settings-models.web.test.tsx`): 7/7 at
+- [x] 3.2 Browser-target geometry (`settings-models.web.test.tsx`): 9/9 at
       390, 640, 767, 1024, 1280 and 1440 — content has no horizontal scroll,
-      default card + first Provider model facts have `right <= 356` and
-      `clipped = false`, `参数`/`配置` hit areas ≥44 on both sides of the
-      640px icon→text threshold.
+      default card + first Provider model facts have `right <= 356`/card edge
+      and `clipped = false`, `参数`/`配置` hit areas ≥44 on both sides of the
+      640px threshold, the 390 footer cluster is one right-aligned row, and
+      the 390 dialog shows the price block on open.
 - [x] 3.3 `nsh check` clean; `openspec validate keel-models-390 --strict`
       green; `scripts/ui-alignment.mjs --self-test` and `--web` clean;
       `site/scripts/check-citations.mjs` prints `CITATIONS OK (1490)`.
@@ -76,19 +93,28 @@
 
 | 视觉面 | 源文件 | 证据 / 豁免 |
 |---|---|---|
-| 当前默认模型卡：四段事实、主操作 | `settings.tsx`, `model-catalog.ts` | `*-01-default-card.png`（390/1280，before/after） |
-| Provider 卡与模型行：事实/参数/配置/凭据 chip | `settings.tsx`, `model-catalog.ts` | `*-02-provider-first-model.png` |
-| IssueLine：不可用原因字段与正文 | `settings.tsx` | `*-04-provider-issue.png`（Anthropic 凭据问题） |
-| ModelMetadataDialog：草稿事实摘要 | `settings.tsx`, `model-catalog.ts` | `*-05-model-metadata-dialog.png` |
+| 模型接入页首：标题 + 目的句 | `settings.tsx` | `*-00-page-top.png`（390/1280，before/after） |
+| 当前默认模型卡：四段事实、主操作 | `settings.tsx`, `model-catalog.ts` | `*-01-default-card.png` |
+| Provider 卡与模型行：事实/可用性徽标/参数/配置/凭据 chip | `settings.tsx`, `model-catalog.ts` | `*-02-provider-first-model.png` |
+| IssueLine：不可用原因的人话包装与原始信息 | `settings.tsx` | `*-04-provider-issue.png`（Anthropic 凭据问题） |
+| ModelMetadataDialog：摘要标签、首屏价格与高级折叠 | `settings.tsx`, `model-catalog.ts` | `*-05-model-metadata-dialog.png` |
 | AdvancedCard：原始文档编辑与解析错误样式 | `settings.tsx` | `*-06-advanced-card.png` |
 | ModelsDiagnostics：能力执行门表头 | `settings.tsx` | `*-07-models-diagnostics.png` |
-| 权限面：`model.read` 空态 | `settings.tsx`, `permissions.ts` | `*-03-permission.png` |
+| 权限面：`model.read` 空态（真实 App shell） | `settings.tsx`, `permissions.ts` | `*-03-permission.png` |
 | ProbeStatusLine：探测延迟/错误文字 | `settings.tsx` | **豁免**：只在一次 provider 探测请求后出现；结构与交互未改，仅字号 10→12 与 danger→foreground；截图需伪造探测时序，收益低于成本，行为由 `settings-provider-add` 34 条用例覆盖 |
 | ProviderAddDiscoverStep：添加流程模型步骤 | `settings.tsx` | **豁免**：本 change 未改该步骤布局；共享的 ProbeStatusLine 见上一条；由 `settings-provider-add` 34 条用例与 keel-provider-add-ux 既有证据覆盖 |
+| `provider-add-cleanup-notice`：草稿清理未完成提示 | `settings.tsx` | **豁免**：只在一次失败的草稿清理后出现（需故意制造残留草稿）；本 change 只把明细行 10→12px；由 `settings-provider-add` 的清理用例覆盖 |
 
-未覆盖 = 0（7 个面有 before/after 截图，2 个面有书面豁免与替代验证）。
+未覆盖 = 0（8 个面有 before/after 截图，3 个面有书面豁免与替代验证）。
 
-## 5. Evidence commands
+## 5. Follow-ups（非阻断，显式记录）
+
+- 对话框标题仍为 `模型参数 · {名称}`；§2.6 草图写 `编辑模型 {名称}`，属文案后续。
+- 对话框关闭/页脚按钮在触摸宿主仍用 kit 的 `size` 高度（未统一 44px）；本轮只保证设置主面的 `参数`/`配置`/`复制`。
+- 高级卡片里 JSON 解析器的原始英文错误（`Expected property name…`）仍未人话化；本轮只修正字号/颜色与 `不可用：` 包装。
+- 权限 `Empty` 在 1280 的高页面里顶部锚定（未垂直居中）；属视觉打磨。
+
+## 6. Evidence commands
 
 ```bash
 # builds (after = this branch; before = an origin/main worktree)

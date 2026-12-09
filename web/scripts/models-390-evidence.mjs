@@ -6,9 +6,7 @@
 // Build both states first (a separate worktree at origin/main is the "before"):
 //
 //   cd web && nsh package --target web -o /tmp/keel-models-after
-//   cd web && nsh package --target web -o /tmp/keel-models-after-harness evidence-models.tsx
 //   (cd <origin/main-worktree>/web && nsh package --target web -o /tmp/keel-models-before)
-//   (cd <origin/main-worktree>/web && nsh package --target web -o /tmp/keel-models-before-harness evidence-models.tsx)
 //
 // Then:
 //
@@ -46,9 +44,7 @@ const loadPlaywright = async () => {
 
 const dists = {
   after: process.env.E2E_AFTER_DIST || "/tmp/keel-models-after/Keel",
-  afterHarness: process.env.E2E_AFTER_HARNESS || "/tmp/keel-models-after-harness/Keel",
   before: process.env.E2E_BEFORE_DIST || "/tmp/keel-models-before/Keel",
-  beforeHarness: process.env.E2E_BEFORE_HARNESS || "/tmp/keel-models-before-harness/Keel",
 };
 for (const [name, path] of Object.entries(dists)) {
   if (!existsSync(join(path, "index.html"))) {
@@ -165,6 +161,7 @@ const measure = (page, labels) =>
     const providerFacts = byTestId("provider-model-facts-s2api-deepseek-v4.1-flash");
     const params = byTestId("provider-model-edit-s2api-deepseek-v4.1-flash");
     const configure = byTestId("provider-configure-s2api");
+    const providerName = byTestId("provider-model-s2api-deepseek-v4.1-flash");
     const cardStyle = card ? getComputedStyle(card) : null;
     const paddingRight = cardStyle ? parseFloat(cardStyle.paddingRight) || parseFloat(cardStyle.paddingLeft) || 0 : 0;
     // The facts container spans the card's content box, so its left inset is
@@ -190,6 +187,7 @@ const measure = (page, labels) =>
       providerLeavesAll: allLeaves(providerFacts),
       params: params ? rect(params) : null,
       configure: configure ? rect(configure) : null,
+      providerName: providerName ? rect(providerName) : null,
       texts: { oldOutput: document.body.innerText.includes("8,192 输出"), oldInput: document.body.innerText.includes("输入 USD 0.27") },
     };
   }, labels);
@@ -199,7 +197,11 @@ const PHONE_FACTS = [
   "输入价 USD 0.27 · 输出价 USD 1.10",
   "每 1M tokens",
 ];
-const DESKTOP_FACTS = "上下文 128K · 输出上限 8,192 · 输入价 USD 0.27 · 输出价 USD 1.10（每 1M tokens）";
+const DESKTOP_FACTS = [
+  "上下文 128K · 输出上限 8,192 ·",
+  "输入价 USD 0.27 · 输出价 USD 1.10 ·",
+  "（每 1M tokens）",
+];
 
 /** The build these shots came from: a commit a reviewer can check out. The
  * evidence directory is untracked while the run happens, so it is excluded
@@ -223,22 +225,27 @@ const BUILD = (() => {
  * exemption. `uncovered` must be 0; a surface with neither is a gate failure. */
 const COVERAGE = [
   {
+    surface: "模型接入页首：标题 + 目的句",
+    files: ["web/src/screens/settings.tsx"],
+    evidence: ["*-00-page-top.png"],
+  },
+  {
     surface: "当前默认模型卡：四段事实、主操作",
     files: ["web/src/screens/settings.tsx", "web/src/data/model-catalog.ts"],
     evidence: ["*-01-default-card.png"],
   },
   {
-    surface: "Provider 卡与模型行：事实/参数/配置/凭据 chip",
+    surface: "Provider 卡与模型行：事实/可用性徽标/参数/配置/凭据 chip",
     files: ["web/src/screens/settings.tsx", "web/src/data/model-catalog.ts"],
     evidence: ["*-02-provider-first-model.png"],
   },
   {
-    surface: "IssueLine：不可用原因字段与正文",
+    surface: "IssueLine：不可用原因的人话包装与原始信息",
     files: ["web/src/screens/settings.tsx"],
     evidence: ["*-04-provider-issue.png"],
   },
   {
-    surface: "ModelMetadataDialog：随草稿更新的事实摘要",
+    surface: "ModelMetadataDialog：摘要标签、首屏价格与高级折叠",
     files: ["web/src/screens/settings.tsx", "web/src/data/model-catalog.ts"],
     evidence: ["*-05-model-metadata-dialog.png"],
   },
@@ -253,7 +260,7 @@ const COVERAGE = [
     evidence: ["*-07-models-diagnostics.png"],
   },
   {
-    surface: "权限面：model.read 空态（P1-1 的加载窗口不渲染它）",
+    surface: "权限面：model.read 空态（真实 App shell）",
     files: ["web/src/screens/settings.tsx", "web/src/data/permissions.ts"],
     evidence: ["*-03-permission.png"],
   },
@@ -268,6 +275,12 @@ const COVERAGE = [
     files: ["web/src/screens/settings.tsx"],
     exemption:
       "本 change 未改该步骤布局；它共享的 ProbeStatusLine 见上一条。添加流程由 settings-provider-add 34 条用例与 keel-provider-add-ux 的既有证据覆盖。",
+  },
+  {
+    surface: "provider-add-cleanup-notice：草稿清理未完成的提示",
+    files: ["web/src/screens/settings.tsx"],
+    exemption:
+      "只在一次失败的 Provider 草稿清理后出现（需要故意制造残留草稿）；本 change 只把明细行 10→12px，主提示与动作未改。由 settings-provider-add 的清理用例覆盖。",
   },
 ];
 const UNCOVERED = COVERAGE.filter((surface) => !(surface.evidence ?? []).length && !surface.exemption).length;
@@ -296,10 +309,15 @@ try {
       page.on("pageerror", (error) => errors.push({ state, width, message: error.message }));
       try {
         await openSettings(page, width, height);
-        const labels = width === 390 ? PHONE_FACTS : [DESKTOP_FACTS];
+        const labels = width === 390 ? PHONE_FACTS : DESKTOP_FACTS;
         geometry[state][width] = await measure(page, labels);
         if (width === 390 || width === 1280) {
           const prefix = `${state}-${width}`;
+          await shot(
+            page,
+            `${prefix}-00-page-top.png`,
+            `${state} ${width}: 模型接入页首（标题 + 目的句）`,
+          );
           await shot(page, `${prefix}-01-default-card.png`, `${state} ${width}: 当前默认模型卡`, page.locator('[data-testid="settings-current"]'));
           await page.locator('[data-testid="provider-card-s2api"]').scrollIntoViewIfNeeded();
           await page.waitForTimeout(150);
@@ -364,39 +382,58 @@ try {
             `${prefix}-07-models-diagnostics.png`,
             `${state} ${width}: 诊断（能力执行门表）`,
           );
-        }
-      } finally {
-        await context.close();
-      }
-    }
-    // The permission face: the section harness (the fixture grants model.read
-    // and `denyModelRead` clears the effective set, as a 403 tenant would).
-    activeDist = dists[`${state}Harness`];
-    for (const width of [390, 1280]) {
-      const height = width === 390 ? 844 : 900;
-      const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });
-      const page = await context.newPage();
-      page.on("pageerror", (error) => errors.push({ state, width, message: error.message }));
-      try {
-        await page.goto(`${BASE}/?fixture=1&denyModelRead=1`, { waitUntil: "load" });
-        if (state === "after") {
-          await page.locator('[data-testid="settings-models-permission"]').waitFor({ state: "visible", timeout: 30_000 });
-          await shot(page, `after-${width}-03-permission.png`, `after ${width}: 没有 model.read 的权限面`);
-          const text = await textOf(page);
-          addCheck(`permission-${width}`, `${width} 权限面点名 model.read 与租户管理员`, text.includes("没有查看模型配置的权限") && text.includes("model.read") && text.includes("租户管理员"), text.slice(0, 200));
-          addCheck(`permission-${width}-no-cards`, `${width} 权限面不渲染模型卡`, (await page.locator('[data-testid="settings-current"]').count()) === 0);
-        } else {
-          // Before the change there is no permission face: the section renders
-          // its normal cards (the "before" half of the evidence).
-          await page.locator('[data-testid="settings-current"]').waitFor({ state: "visible", timeout: 30_000 });
-          await shot(page, `before-${width}-03-permission.png`, `before ${width}: 无 model.read 权限面（正常卡片照常显示）`);
-          addCheck(`permission-before-${width}`, `${width} 改动前没有权限面`, (await page.locator('[data-testid="settings-models-permission"]').count()) === 0);
+
+          // The permission surface inside the real app shell (rail, breadcrumb
+          // and card). `?denyModelRead=1` is a fixture-only launch switch that
+          // strips the key from whoami; the before build has no face and shows
+          // the normal page. Same app, same geometry as the product (288/832).
+          const permissionPage = await context.newPage();
+          permissionPage.on("pageerror", (error) => errors.push({ state, width, message: error.message }));
+          await permissionPage.goto(`${BASE}/settings?fixture=1&denyModelRead=1`, { waitUntil: "load" });
+          if (state === "after") {
+            await permissionPage.locator('[data-testid="settings-models-permission"]').waitFor({ state: "visible", timeout: 30_000 });
+          } else {
+            // Before the change there is no permission face: the page renders
+            // its normal cards (the like-for-like "before" half).
+            await permissionPage.locator('[data-testid="settings-current"]').waitFor({ state: "visible", timeout: 30_000 });
+          }
+          await shot(
+            permissionPage,
+            `${prefix}-03-permission.png`,
+            state === "after"
+              ? `after ${width}: 没有 model.read 的权限面（真实 App shell）`
+              : `before ${width}: 无 model.read 权限面（正常卡片照常显示）`,
+          );
+          const permissionText = await textOf(permissionPage);
+          if (state === "after") {
+            addCheck(
+              `permission-${width}`,
+              `${width} 权限面点名 model.read 与租户管理员`,
+              permissionText.includes("没有查看模型配置的权限") &&
+                permissionText.includes("model.read") &&
+                permissionText.includes("租户管理员"),
+              permissionText.slice(0, 240),
+            );
+            addCheck(
+              `permission-${width}-no-cards`,
+              `${width} 权限面不渲染模型卡`,
+              (await permissionPage.locator('[data-testid="settings-current"]').count()) === 0,
+            );
+          } else {
+            addCheck(
+              `permission-before-${width}`,
+              `${width} 改动前没有权限面`,
+              (await permissionPage.locator('[data-testid="settings-models-permission"]').count()) === 0,
+            );
+          }
+          await permissionPage.close();
         }
       } finally {
         await context.close();
       }
     }
   }
+
 
   // ---- the acceptance checks, on the after build -------------------------
   const after390 = geometry.after[390];
@@ -451,15 +488,37 @@ try {
     const leaves = after.defaultLeaves;
     addCheck(
       `P02-07-${width}`,
-      `${width} 事实完整可见`,
-      leaves.length === 1 && leaves[0].right <= after.cardContentRight + 0.5 && leaves[0].fontSize >= 12,
+      `${width} 三段事实完整可见`,
+      leaves.length === 3 &&
+        leaves.every((leaf) => leaf.right <= after.cardContentRight + 0.5 && leaf.fontSize >= 12),
       { leaves, cardContentRight: after.cardContentRight },
     );
     addCheck(
       `P02-07-provider-${width}`,
-      `${width} Provider 首模型事实完整可见`,
-      after.providerLeaves.length === 1 && after.providerLeaves[0].right <= after.cardContentRight + 0.5,
+      `${width} Provider 首模型三段事实完整可见`,
+      after.providerLeaves.length === 3 &&
+        after.providerLeaves.every((leaf) => leaf.right <= after.cardContentRight + 0.5),
       after.providerLeaves,
+    );
+    // The unit stays one line; §2.4's density keeps name + facts + 参数 in one
+    // row at desktop widths.
+    const unitLeaf = leaves.find((leaf) => leaf.text === "（每 1M tokens）");
+    addCheck(
+      `P02-07-unit-${width}`,
+      `${width} 每 1M tokens 不折行`,
+      unitLeaf !== undefined && unitLeaf.height <= 20,
+      unitLeaf,
+    );
+    const center = (box) => box.y + box.height / 2;
+    addCheck(
+      `P02-07-row-${width}`,
+      `${width} 名称 + 事实 + 参数同一行`,
+      after.providerName !== null &&
+        after.params !== null &&
+        after.providerFacts !== null &&
+        Math.abs(center(after.providerName) - center(after.params)) <= 12 &&
+        Math.abs(center(after.providerFacts) - center(after.params)) <= 12,
+      { name: after.providerName, facts: after.providerFacts, params: after.params },
     );
   }
 
