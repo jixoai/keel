@@ -405,13 +405,16 @@ try {
               : `before ${width}: 无 model.read 权限面（正常卡片照常显示）`,
           );
           const permissionText = await textOf(permissionPage);
+          // The Empty copy wraps at 390 (e.g. 租户/管理员 across a line);
+          // compare with whitespace removed.
+          const permissionFlat = permissionText.replace(/\s+/g, "");
           if (state === "after") {
             addCheck(
               `permission-${width}`,
               `${width} 权限面点名 model.read 与租户管理员`,
-              permissionText.includes("没有查看模型配置的权限") &&
-                permissionText.includes("model.read") &&
-                permissionText.includes("租户管理员"),
+              permissionFlat.includes("没有查看模型配置的权限") &&
+                permissionFlat.includes("model.read") &&
+                permissionFlat.includes("租户管理员"),
               permissionText.slice(0, 240),
             );
             addCheck(
