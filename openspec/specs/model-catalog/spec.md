@@ -152,11 +152,32 @@ unpublished and be supplied by the catalog or the conservative default.
 
 Discovery reads one page per provider: it does not follow Anthropic's
 `after_id`/`before_id` cursor and does not call Ollama's `/api/show`; both are
-documented follow-ups, not supported shapes.
+documented follow-ups, not supported shapes. The response's `has_more` MUST be
+carried out of discovery. When `has_more` is true the answered list is known to
+be incomplete: an unseen `modelIds` entry MUST NOT be reported as "not served";
+the probe MUST say it is "not in the discovered page" and name the pagination
+boundary instead.
 
-Enumeration MUST NOT depend on a model-name pattern to decide a capability: a
-name-derived guess is only the final conservative fallback and MUST be labeled
-`source: heuristic`.
+The OpenAI-compatible input-modality declaration MUST be read in both shapes in
+circulation: a flat array (`modalities: ["text","image"]`, `input_modalities`,
+`supported_modalities`) and the gateway object
+`modalities: {input: […], output: […]}`. The object's `input` key is the
+declared input set; `output` and unknown keys are ignored (output modalities are
+not a probe field). A declaration that is present but names an empty input list
+MUST NOT become a fabricated text-only set.
+
+For an OpenAI-compatible answer, tool support MUST be read from the boolean
+`tool_call` key as well as the `supports_tool_*` spellings, nested
+`{supported: …}` objects and `supported_parameters`. A `tool_call: false` and an
+explicit `supports_tool_calling: false` are published facts; the narrower
+spelling wins over `tool_call` even when the narrower key lives in a different
+capability scope than the broader one (`capabilities.supports_tool_calling`
+beats an entry-level `tool_call`).
+
+`display_name` MUST be read as the entry's human label beside its id, never
+merged into the id: `models` stays the plain id array and capability rows stay
+keyed by id. The parser MUST NOT treat `name` as a second label (it is an id
+spelling).
 
 #### Scenario: anthropic official fields
 
@@ -192,6 +213,32 @@ name-derived guess is only the final conservative fallback and MUST be labeled
   capability field
 - **THEN** discovery succeeds and that row reports no upstream facts
 
+#### Scenario: object modalities declare image input
+
+- **WHEN** an entry answers `modalities: {input: ["text","image"], output: ["text"]}`
+- **THEN** the row reports the input set `text,image` (not text-only)
+- **AND** the ignored `output` key does not fail or alter discovery
+
+#### Scenario: tool_call alone declares tools
+
+- **WHEN** an entry answers only `tool_call: true` (no `supported_parameters`)
+- **THEN** the row reports tool support
+- **AND** `tool_call: false` is a published false, not an absent fact
+
+#### Scenario: id and label differ
+
+- **WHEN** an entry answers `id: "group/free"` with `display_name: "free"`
+- **THEN** the row carries modelId `group/free` and displayName `free`
+- **AND** the id list still carries `group/free`
+
+#### Scenario: pagination makes an unseen id uncertain, not absent
+
+- **WHEN** an Anthropic-compatible answer carries `has_more: true` and a
+  document `modelIds` entry is absent from that page
+- **THEN** the probe reports `hasMore: true`
+- **AND** the issue says the entry is "not in the discovered page" instead of
+  claiming the upstream does not serve it
+
 ### Requirement: Fallback chain is deterministic and conservative
 
 The facts of a row MUST be merged group by group in this order: an exact
@@ -225,6 +272,21 @@ A save MUST write only the capability groups the reader changed, as one exact
 `providerModelRules` entry per changed model. An untouched form MUST write
 nothing at all.
 
+The step MUST show the upstream's published display name beside the wire id (the
+id remains visible as the identity), and its search MUST match both the id and
+the label. A reference the reader typed into the seed field MUST be resolved
+against the probed lineup before it becomes a selection: a unique display name
+resolves to its wire id (and the save carries the id), while a label several
+entries share is refused with the id requested. A resolved id MUST be selected
+whenever it is in the live set, including an exact id, a case-insensitive id
+(`GROUP/FREE`) and a display name; the confirmation is shown when the resolved
+id differs from the typed reference or matched by display name.
+
+The probe MUST report a `providers[<id>].modelIds` issue when a saved entry is
+the upstream's display name (naming the wire id) or an id absent from a complete
+catalog. When the catalog declares `has_more: true`, an absent entry MUST NOT be
+called "not served"; the issue MUST say it is not in the discovered page.
+
 #### Scenario: source is visible
 
 - **WHEN** a probe answers a catalog-derived row and a heuristic row
@@ -243,3 +305,104 @@ nothing at all.
 
 - **WHEN** the reader finishes the flow without editing any parameter
 - **THEN** the saved document gains no capability rule for the new provider
+
+#### Scenario: the label resolves to the id that will execute
+
+- **WHEN** the reader types the display name `free` and the probe answers
+  `group/free` with that label
+- **THEN** the model step selects `group/free`
+- **AND** the saved document, the selection fact and the request carry
+  `group/free`, never `free`
+
+#### Scenario: a case-insensitive id is normalized and selected
+
+- **WHEN** the reader types `GROUP/FREE` and the probe answers the id
+  `group/free`
+- **THEN** the model step selects `group/free`
+- **AND** the saved document carries `group/free`
+
+#### Scenario: a saved label is reported before it runs
+
+- **WHEN** a document `modelIds` entry is the upstream's display name
+- **THEN** the probe reports a `providers[<id>].modelIds` issue naming the wire
+  id the entry should carry
+
+#### Scenario: a complete-catalog miss is not served
+
+- **WHEN** the probe read a complete catalog (`has_more` absent/false) and a
+  `modelIds` entry is absent
+- **THEN** the issue says the upstream does not serve it and names the run
+  failure (unknown model)
+
+#### Scenario: an ambiguous label is not guessed
+
+- **WHEN** two discovered entries share the typed display name
+- **THEN** the flow asks for the wire id instead of picking one
+
+### Requirement: The probe's user layer is the rule set that would execute
+
+For a probed `(providerId, modelId)`, the probe's `user` layer MUST be exactly
+the capability groups the models document's rules state for that model, computed
+by the same merge the resolver executes: `modelRules`, `modelApiRules`,
+`siteRules`, `providerModelRules`, in that order, later matches patching over
+earlier ones. An entry whose `match` contains a glob names a family, not the
+model, and MUST NOT be treated as an exact declaration at any layer. A
+`siteRules` entry without a glob is exact only for the model it names and only
+when its `baseUrl` equals the provider's normalized base URL.
+
+The merge itself MUST include glob entries, and the declaration MUST be the
+groups an exact rule addresses intersected with the merged config: a group an
+exact rule addresses and the merge states is declared (the row reports the
+executed value); a group it addresses but the merge no longer states is cleared
+(even when a later glob rule clears it); a group only glob rules mention is
+neither.
+
+A matching exact rule MUST also clear the resolver's baseline flag, so the model
+is not baseline-derived and an attempt uses the context window the rule states.
+A model matched only by glob rules remains baseline-derived, and the probe MUST
+NOT label it `user`.
+
+A `null` value is a JSON Merge Patch clear, not a declaration of a fact. A
+cleared group MUST NOT make a row `user` on its own and MUST NOT borrow a lower
+layer's guess when the row is `user` because another group is declared: it MUST
+report the executed value (context/output `0`, capability `false`). A document
+whose only statement for the model is a clear declares no group; the whole row
+MUST fall through to the lower layers.
+
+#### Scenario: a site rule names the model
+
+- **WHEN** the document has a `siteRules` entry whose `match` is the exact model
+  id and whose `baseUrl` normalizes to the provider's base URL
+- **THEN** the probe row carries the stated groups with `source: user`
+- **AND** an attempt resolves the same context window, because the model is not
+  baseline-derived
+
+#### Scenario: a glob site rule names a family
+
+- **WHEN** the only matching `siteRules` entry has a glob `match` (for example
+  `*` or `deepseek-*`)
+- **THEN** the probe row is not labeled `user`
+- **AND** the model stays baseline-derived, so an attempt withholds the
+  family-derived context window from the compaction path
+
+#### Scenario: a cleared group on a user-sourced row
+
+- **WHEN** one exact rule states `properties.supportsToolCall` and a later exact
+  rule clears `properties.contextWindow` with `null`
+- **THEN** the row is `source: user` with the stated tool-calling fact
+- **AND** its context window is the executed `0`, never the catalog's `128000`
+
+#### Scenario: a family rule clears an exact group
+
+- **WHEN** an exact `modelRules` entry states `properties.contextWindow` and a
+  later glob-`match` `siteRules` entry clears it with `null`
+- **THEN** the declared group set does not include the context window
+- **AND** the surviving declared group keeps the row `user`, reporting the
+  executed `0` rather than the exact rule's stale value
+
+#### Scenario: a clear-only document is not a declaration
+
+- **WHEN** the document's only statement for the model is a `providerModelRules`
+  entry clearing `properties.contextWindow`
+- **THEN** the row is not `user` and falls through the normal chain (`catalog`
+  for a catalog-named model, otherwise `heuristic`)
