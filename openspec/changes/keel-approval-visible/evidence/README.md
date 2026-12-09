@@ -6,7 +6,7 @@ Date: 2026-12-09. Change: `keel-approval-visible`.
 
 | Build | Commit | Notes |
 |---|---|---|
-| `v0.12.0` (before) | `9088f4cc` (annotated tag `v0.12.0` object `370b625b` → commit `9088f4cc`) | the Owner's build; the **decision path** is unchanged from `origin/main` (`git diff --stat v0.12.0..origin/main -- web/src/data/store.ts packages/chat-surface/src internal/harnessext internal/harnessapi` is empty). #115 later changed the conversation layout (`conversation.tsx`, `messages.tsx` and the kit) with no decision hunks. |
+| `v0.12.0` (before) | `9088f4cc` (annotated tag `v0.12.0` object `370b625b` → commit `9088f4cc`) | the Owner's build; the **decision path** is unchanged from `origin/main` `0ded80e9`: the decision read/projection code in `web/src/data/store.ts`, `packages/chat-surface/src`, `internal/harnessext` and `internal/harnessapi` has no decision hunks. The whole-file diff is **not** empty — #114 added unrelated `devFlag`/`denyModelRead` test fixtures to `store.ts` — and #115 changed the conversation layout (`conversation.tsx`, `messages.tsx`, the kit) with no decision hunks. |
 | fix (after) | `task/keel-approval-visible` head | `web/src/data/store.ts` parked-window journal sync + `web/src/data/store.decisions-live.test.ts` |
 
 Both builds are `scripts/package-web.sh` (the release web bundle); the native
