@@ -51,6 +51,7 @@ import {
   alpha,
   color,
   disabledOpacity,
+  focusRingInset,
   font,
   iconSize,
   lineHeight,
@@ -301,6 +302,7 @@ export function ReasoningBlock(props: {
       <CollapsibleTrigger
         accessibilityLabel="思考过程"
         expanded={open()}
+        focusStyle={focusRingInset()}
         onPress={() => toggle(expandedThinking, key, false)}
       >
         {props.running ? (
@@ -481,6 +483,7 @@ function ToolRow(props: { call: ToolCallView; waiting?: boolean }) {
       <CollapsibleTrigger
         accessibilityLabel={`工具 ${props.call.name}`}
         expanded={open()}
+        focusStyle={focusRingInset()}
         onPress={() => toggle(expandedToolsDetails, key, false)}
       >
         <View
@@ -555,6 +558,7 @@ function ToolFamilyGroup(props: {
         expanded={open()}
         onPress={() => toggle(expandedFamilies, key, false)}
         accessibilityLabel={`工具家族 ${FAMILY_LABEL[props.family]}`}
+        focusStyle={focusRingInset()}
       >
         <Badge
           variant={failed() > 0 ? "destructive" : "ghost"}
@@ -611,6 +615,7 @@ function ToolGroup(props: { segment: WorkSegment; running: boolean; waiting?: bo
           expanded={open()}
           onPress={() => toggle(expandedTools, key, true)}
           accessibilityLabel="工具调用组"
+          focusStyle={focusRingInset()}
         >
           <If when={props.running}>
             <Spinner size={iconSize.xs} tint={color.mutedForeground} />
@@ -692,6 +697,7 @@ function RetryPress(props: { turnId: string; compact?: boolean }) {
       disabled={pending()}
       label={pending() ? "重试中" : "重试"}
       accessibilityLabel="重试本回合"
+      focusStyle={focusRingInset()}
       onPress={() => void store.retryTurn(props.turnId)}
     />
   );
@@ -997,6 +1003,7 @@ function SegmentHeader(props: {
     <CollapsibleTrigger
       accessibilityLabel={props.label()}
       expanded={props.open()}
+      focusStyle={focusRingInset()}
       onPress={props.onToggle}
     >
       {content()}
@@ -1044,6 +1051,7 @@ function CopyPress(props: { id: string; text: string; label?: string }) {
       icon={copied() ? "check" : "file"}
       label={copied() ? "已复制" : props.label ?? "复制"}
       accessibilityLabel={props.label ?? "复制"}
+      focusStyle={focusRingInset()}
       onPress={copy}
     />
   );
@@ -1825,6 +1833,7 @@ export function QueuePanel(props: { queue: QueueItemView[]; onRemove?: (requestI
                 icon="x"
                 label="移出队列"
                 size="sm"
+                focusStyle={focusRingInset()}
                 onPress={() => props.onRemove?.(item.requestId)}
               />
             </If>
@@ -1868,6 +1877,7 @@ export function EmptyConversation(props: { onSuggestion: (text: string) => void;
               variant="secondary"
               label={text}
               accessibilityLabel={`使用建议 ${text}`}
+              focusStyle={focusRingInset()}
               onPress={() => props.onSuggestion(text)}
             />
           ))}

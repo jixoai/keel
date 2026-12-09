@@ -25,6 +25,7 @@ import {
   Button,
   Card,
   color,
+  focusRingInset,
   font,
   iconSize,
   lineHeight,
@@ -167,6 +168,7 @@ export function CommandInvocationRow(props: { invocation: () => CommandInvocatio
               label={expanded() ? "收起详情" : "展开详情"}
               accessibilityLabel={expanded() ? "收起命令详情" : "展开命令详情"}
               testID={`command-invocation-toggle-${row().requestId}`}
+              focusStyle={focusRingInset()}
               onPress={() => toggleExpanded()}
             />
             <If when={platform.idiom !== "terminal"}>
@@ -176,6 +178,7 @@ export function CommandInvocationRow(props: { invocation: () => CommandInvocatio
                 label={copiedRow() === row().requestId ? "已复制" : "复制结果"}
                 accessibilityLabel={copiedRow() === row().requestId ? "已复制命令结果" : "复制命令结果"}
                 testID={`command-invocation-copy-${row().requestId}`}
+                focusStyle={focusRingInset()}
                 onPress={() => copy()}
               />
             </If>

@@ -68,6 +68,9 @@ export function CollapsibleTrigger(props: {
   accessibilityLabel?: string;
   testID?: string;
   style?: StyleProp<ViewStyle>;
+  /** The focus ring override, merged after `focusRing()` (the transcript
+   * passes `focusRingInset()` so the clip box cannot cut the top stroke). */
+  focusStyle?: StyleProp<ViewStyle>;
 }) {
   return (
     // The native Button has no expanded state of its own: the disclosure's
@@ -85,7 +88,7 @@ export function CollapsibleTrigger(props: {
         accessibilityLabel={props.accessibilityLabel ?? props.label}
         hoverStyle={{ backgroundColor: color.hover }}
         activeStyle={glassStateFill()}
-        focusStyle={focusRing()}
+        focusStyle={[focusRing(), props.focusStyle ?? null]}
         disabledStyle={{ opacity: disabledOpacity }}
         style={{
           flexDirection: "row",

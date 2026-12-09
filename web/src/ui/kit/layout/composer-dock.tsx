@@ -29,6 +29,12 @@
 // renders in flow at the end of the column, which is where it was scrolled to
 // anyway.
 //
+// The conversation panel mounts this dock as a SIBLING of the transcript
+// viewport (`conversation-viewport`), never as one of its children: the clip
+// box ends at the dock's top edge, so a banner or a taller input shrinks the
+// viewport (the list's `maintainVisibleContentPosition` compensates the
+// reader's place) instead of painting the transcript under the header.
+//
 // Platform notes:
 //   · terminal: `px-4` and the 16px radius land on cell boundaries; the focus
 //     ring is drawn as an outline, which the terminal shows as its own

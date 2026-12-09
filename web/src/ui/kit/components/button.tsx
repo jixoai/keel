@@ -194,6 +194,7 @@ export function IconButton(props: {
   size?: ControlSize;
   testID?: string;
   style?: StyleProp<ViewStyle>;
+  focusStyle?: StyleProp<ViewStyle>;
 }) {
   return (
     <Button
@@ -206,6 +207,7 @@ export function IconButton(props: {
       onPress={props.onPress}
       testID={props.testID}
       style={props.style}
+      focusStyle={props.focusStyle}
     />
   );
 }

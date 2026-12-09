@@ -342,7 +342,15 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
 /** The drawer (single column) never grows past the sidebar's default width. */
 export const WORKSPACE_SHELL_DRAWER_MAX_WIDTH_PX = WORKSPACE_SIDEBAR_DEFAULT_WIDTH_PX;
 
-/** A column with the fixed h-12 header slot on top and the content below. */
+/** A column with the fixed h-12 header slot on top and the content below.
+ *
+ * The header is a "shelf", not a lens: it carries an opaque `color.background`
+ * base and paints the `color.panel` tint as a separate, non-interactive layer
+ * above it. The glass finish (tint, top highlight, bottom hairline) stays, but
+ * it no longer depends on the transcript's pixels for legibility — a message
+ * antialiasing or rubber-banding 1px past the viewport cannot show through the
+ * title. The content layer sits above the tint so the tint can never wash over
+ * a chip or a label (`position: relative` + `zIndex.content`). */
 function ShellColumn(props: { header?: JSX.Element; children: JSX.Element }) {
   return (
     <View style={{ flex: 1, minWidth: 0, flexDirection: "column" }}>
@@ -352,18 +360,39 @@ function ShellColumn(props: { header?: JSX.Element; children: JSX.Element }) {
           style={{
             height: WORKSPACE_SHELL_HEADER_HEIGHT_PX,
             flexShrink: 0,
-            flexDirection: "row",
-            alignItems: "center",
-            paddingHorizontal: 12,
-            gap: 8,
-            backgroundColor: color.panel,
-            backdropFilter: glassBlur(),
+            position: "relative",
+            backgroundColor: color.background,
             borderBottomWidth: 1,
             borderColor: color.headerBorder,
-            boxShadow: `inset 0 1px 0 ${color.glassInner}`,
           }}
         >
-          {props.header}
+          <View
+            testID="workspace-header-glass"
+            style={{
+              position: "absolute",
+              top: 0,
+              right: 0,
+              bottom: 0,
+              left: 0,
+              pointerEvents: "none",
+              backgroundColor: color.panel,
+              boxShadow: `inset 0 1px 0 ${color.glassInner}`,
+            }}
+          />
+          <View
+            style={{
+              position: "relative",
+              zIndex: zIndex.content,
+              flex: 1,
+              minWidth: 0,
+              flexDirection: "row",
+              alignItems: "center",
+              paddingHorizontal: 12,
+              gap: 8,
+            }}
+          >
+            {props.header}
+          </View>
         </View>
       </If>
       <View style={{ flex: 1, minHeight: 0 }}>{props.children}</View>

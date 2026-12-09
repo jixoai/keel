@@ -33,7 +33,7 @@ import { cleanup, effect, type JSX, List, type ListRef, platform, signal, Text, 
 import type { CommandInvocationView, ConversationView, DecisionView, QueueItemView, ScrollState, TurnView } from "../data/contract";
 import { store } from "../data/store";
 import { localizeDecision } from "../data/commands";
-import { Badge, color, ComposerDock, ConversationColumn, row, Skeleton, space, typeScale } from "../ui/kit";
+import { alpha, Badge, color, ComposerDock, ConversationColumn, row, Skeleton, space, typeScale, zIndex } from "../ui/kit";
 import { ApprovalCard, EmptyConversation, GuideWaitingRow, OfflineBanner, TurnErrorBanner, TurnRow } from "./messages";
 import { CommandInvocationRow } from "./command-invocation";
 import { Composer, prefillComposer } from "./composer";
@@ -226,6 +226,33 @@ function LoadingRows() {
   );
 }
 
+/** The viewport's top fade: content that is still above the fold dissolves
+ * instead of being cut flat under the header. It is decorative only, so it
+ * takes no hits (`pointerEvents: "none"`); the real guarantee is the clip box
+ * (`conversation-viewport`), never this layer. Three 4px steps keep the fade
+ * identical on hosts without gradient support. */
+function ConversationTopCollar() {
+  return (
+    <View
+      testID="conversation-top-collar"
+      style={{
+        position: "absolute",
+        top: 0,
+        left: 0,
+        right: 0,
+        height: 12,
+        zIndex: zIndex.sticky,
+        flexDirection: "column",
+        pointerEvents: "none",
+      }}
+    >
+      <View style={{ height: 4, backgroundColor: alpha(color.background, 0.55) }} />
+      <View style={{ height: 4, backgroundColor: alpha(color.background, 0.3) }} />
+      <View style={{ height: 4, backgroundColor: alpha(color.background, 0.12) }} />
+    </View>
+  );
+}
+
 // The panel keeps the two callbacks the old in-panel header used (`onBack`,
 // `onOpenList`): the signature is shared with the shell, which owns those
 // affordances now, and a shell that still hands them down must keep compiling.
@@ -372,6 +399,21 @@ function LlmConversation(props: {
           </Text>
         </View>
       </If>
+      {/* Read-only is a property of the session's surface, not a mode of the
+          reader's scroll: the history and its clip box behave exactly as they
+          do when writable, and the reason the composer is absent is stated
+          here instead of silently. */}
+      <If when={chatViewReadOnly()}>
+        <View
+          testID="conversation-readonly"
+          style={[row(), { gap: space.sm, paddingHorizontal: space.xl, paddingVertical: space.xs }]}
+        >
+          <Badge variant="outline" label="只读" />
+          <Text style={{ flex: 1, numberOfLines: 1, fontSize: typeScale.sm, color: color.mutedForeground }}>
+            可以阅读与滚动，不能发送或作答。
+          </Text>
+        </View>
+      </If>
       <ConversationColumn
         draft={draft()}
         // No inline status rail in this pane: the shell's status surface is its
@@ -389,52 +431,74 @@ function LlmConversation(props: {
         // width, height or inset is written here.
         style={{ flex: 1, minHeight: 0, flexDirection: "row" }}
       >
-        {/* Three states, one surface: the answer is loading, there is nothing
-            to show yet (the greeting), or there are rows. The list keeps its
-            own `<List>` element (the rows are recycled through it), so it is a
-            plain sibling `<If>` rather than a branch of an `else` prop. */}
-        <If when={loading()}>
-          <LoadingRows />
-        </If>
-        <If when={ready() && empty()}>
-          <If when={!!props.empty} else={<EmptyConversation onSuggestion={(text) => prefillComposer(text)} suggestions={composerShown()} />}>
-            {props.empty}
+        {/* The clip box: the viewport's top edge is the header's bottom edge,
+            so no message pixel — including the absolutely positioned rows the
+            list recycles — can be painted into the shelf above. The list keeps
+            its own scroll view inside this box; the box itself never scrolls. */}
+        <View
+          testID="conversation-viewport"
+          style={{
+            flex: 1,
+            minWidth: 0,
+            minHeight: 0,
+            position: "relative",
+            overflow: "hidden",
+            flexDirection: "column",
+          }}
+        >
+          {/* Three states, one surface: the answer is loading, there is nothing
+              to show yet (the greeting), or there are rows. The list keeps its
+              own `<List>` element (the rows are recycled through it), so it is a
+              plain sibling `<If>` rather than a branch of an `else` prop. */}
+          <If when={loading()}>
+            <LoadingRows />
           </If>
-        </If>
-        <If when={ready() && !empty()}>
-          <List
-            ref={list}
-            testID="conversation-list"
-            each={rows()}
-            keyExtractor={(row) => row.id}
-            estimatedItemSize={160}
-            alignment="bottom"
-            maintainVisibleContentPosition={{ autoscrollToBottomThreshold: 48 }}
-            scrollbar={platform.idiom === "terminal" ? false : undefined}
-            style={{ flex: 1 }}
-            contentStyle={{ paddingTop: space.xl, paddingBottom: space.lg }}
-            onScroll={(event) => {
-              const id = store.activeId();
-              // A restore in flight is not a reader's intent: re-apply the
-              // remembered offset (bounded) instead of recording.
-              if (id && pendingRestore && pendingRestore.sessionId === id) {
-                if (Math.abs(event.offset.y - pendingRestore.offset) > 4 && pendingRestore.tries < 6) {
-                  pendingRestore.tries += 1;
-                  list?.scrollToOffset({ offset: pendingRestore.offset, animated: false });
-                  return;
+          <If when={ready() && empty()}>
+            <If when={!!props.empty} else={<EmptyConversation onSuggestion={(text) => prefillComposer(text)} suggestions={composerShown()} />}>
+              {props.empty}
+            </If>
+          </If>
+          <If when={ready() && !empty()}>
+            <List
+              ref={list}
+              testID="conversation-list"
+              each={rows()}
+              keyExtractor={(row) => row.id}
+              estimatedItemSize={160}
+              alignment="bottom"
+              maintainVisibleContentPosition={{ autoscrollToBottomThreshold: 48 }}
+              scrollbar={platform.idiom === "terminal" ? false : undefined}
+              style={{ flex: 1, minHeight: 0 }}
+              contentStyle={{ paddingTop: space["2xl"], paddingBottom: space.md }}
+              onScroll={(event) => {
+                const id = store.activeId();
+                // A restore in flight is not a reader's intent: re-apply the
+                // remembered offset (bounded) instead of recording.
+                if (id && pendingRestore && pendingRestore.sessionId === id) {
+                  if (Math.abs(event.offset.y - pendingRestore.offset) > 4 && pendingRestore.tries < 6) {
+                    pendingRestore.tries += 1;
+                    list?.scrollToOffset({ offset: pendingRestore.offset, animated: false });
+                    return;
+                  }
+                  pendingRestore = null;
                 }
-                pendingRestore = null;
-              }
-              const atEnd = event.offset.y + event.size.height >= event.contentSize.height - 48;
-              const next: ScrollState = { intent: atEnd ? "following" : "detached", offset: event.offset.y };
-              scroll.set(next);
-              overflowing.set(event.contentSize.height > event.size.height + 8);
-              if (id) store.saveScrollState(id, next);
-            }}
-          >
-            {(row) => <RowCell row={row} />}
-          </List>
-        </If>
+                const atEnd = event.offset.y + event.size.height >= event.contentSize.height - 48;
+                const next: ScrollState = { intent: atEnd ? "following" : "detached", offset: event.offset.y };
+                scroll.set(next);
+                overflowing.set(event.contentSize.height > event.size.height + 8);
+                if (id) store.saveScrollState(id, next);
+              }}
+            >
+              {(row) => <RowCell row={row} />}
+            </List>
+          </If>
+          {/* The hint that more content sits above: only a long session that
+              has actually left the top shows it, and it never intercepts a
+              press (the clip box does the real work). */}
+          <If when={overflowing() && scroll().offset > 0}>
+            <ConversationTopCollar />
+          </If>
+        </View>
       </ConversationColumn>
       <If when={composerShown()}>
         <ComposerDock
