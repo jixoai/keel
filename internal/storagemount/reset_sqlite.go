@@ -5,22 +5,21 @@ package storagemount
 // there is no build variant without the driver.
 //
 // VACUUM INTO reaches the destination file through an ATTACH, and the store's
-// sqliteadapter installs a PROCESS-WIDE hook that denies ATTACH on the package
-// driver (so no Keel SQL can reach another file). The reset must therefore use a
-// private driver instance: it keeps the snapshot outside that policy without
-// weakening it for the store.
+// sqliteadapter connectors deny ATTACH on every pool they own (so no Keel SQL
+// can reach another file). The reset therefore opens its own connector with no
+// authorizer: it keeps the snapshot outside that policy without weakening it
+// for the store.
 
 import (
 	"context"
 	"database/sql"
-	"database/sql/driver"
 	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 
-	"modernc.org/sqlite"
+	"github.com/liustack/sqlite"
 )
 
 // vacuumInto snapshots one SQLite database through a read-only connection, so a
@@ -30,7 +29,10 @@ func vacuumInto(ctx context.Context, src, dest string) error {
 	if err := os.Remove(dest); err != nil && !os.IsNotExist(err) {
 		return err
 	}
-	connector := &snapshotConnector{dsn: resetReadOnlyDSN(src), driver: new(sqlite.Driver)}
+	connector, err := sqlite.NewConnector(resetReadOnlyDSN(src))
+	if err != nil {
+		return err
+	}
 	db := sql.OpenDB(connector)
 	defer db.Close()
 	// One connection: the snapshot is a single statement, and a second
@@ -41,25 +43,6 @@ func vacuumInto(ctx context.Context, src, dest string) error {
 	}
 	return os.Chmod(dest, 0o600)
 }
-
-// snapshotConnector opens reset-only SQLite connections through a private
-// driver, so the store's process-wide ATTACH denial does not apply.
-type snapshotConnector struct {
-	dsn    string
-	driver *sqlite.Driver
-}
-
-// Connect implements driver.Connector. The driver is created by the caller, so
-// Connect never mutates the connector and a pool may call it concurrently.
-func (c *snapshotConnector) Connect(ctx context.Context) (driver.Conn, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	return c.driver.Open(c.dsn)
-}
-
-// Driver implements driver.Connector.
-func (c *snapshotConnector) Driver() driver.Driver { return c.driver }
 
 // resetReadOnlyDSN builds the read-only file URI the snapshot uses.
 func resetReadOnlyDSN(path string) string {

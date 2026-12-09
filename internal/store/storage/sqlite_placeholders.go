@@ -7,13 +7,12 @@ import (
 
 // SQLite numbered placeholders.
 //
-// SQLite's own grammar binds both `?N` and `$N` to parameter index N, so
-// `SELECT $2, $1` and `SELECT ?2, ?1` return the same pair in the same order.
-// modernc.org/sqlite also binds `$N` by index, but that is a private extension:
-// a driver that follows the core tokenizer's *named*-parameter rule assigns
-// indices by first appearance, which silently reorders arguments for the
-// out-of-order statements Keel uses. `?N` is the portable spelling of the same
-// number, so SQLite-executed SQL writes `?N` and never `$N`.
+// SQLite's core grammar treats `$N` as a *named* parameter: its index is
+// assigned by first appearance, so `SELECT $2, $1` returns the arguments in
+// the order they were supplied, not reordered by the written numbers. `?N` is
+// the explicit positional parameter with index N, so `SELECT ?2, ?1` returns
+// the second argument first. Only `?N` is portable across drivers, so
+// SQLite-executed SQL writes `?N` and never `$N`.
 //
 // SQLitePlaceholders rewrites a PostgreSQL-shaped statement (`$1`, `$2`, ...)
 // into that portable form without touching the index or the argument order. It

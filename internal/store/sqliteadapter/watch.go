@@ -48,13 +48,16 @@ func (d *DB) WatchDataVersion(ctx context.Context) (<-chan struct{}, func(), err
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	authorizer := attachDenyOnly
+	mode := poolAttachDeny
 	if d.spec.tenantGuard {
-		authorizer = tenantGuardAuthorizer
+		mode = poolTenantGuard
 	}
 	// The DSN carries every per-connection pragma (busy timeout, WAL, foreign
 	// keys), so the probe connection behaves like a pooled one.
-	pool := openPool(d.dsn, authorizer, 1)
+	pool, err := openPool(d.dsn, mode, 1)
+	if err != nil {
+		return nil, nil, err
+	}
 	conn, err := pool.Conn(ctx)
 	if err != nil {
 		_ = pool.Close()

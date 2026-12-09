@@ -14,8 +14,7 @@ third_party/gbash-shell-UPSTREAM_LICENSE.
 Keel does not vendor or modify gbash; it is a normal Go module dependency (see
 docs/GBASH-CONTRACT.md §2).
 
-This product includes github.com/jixoai/keel-board v0.2.0
-(commit 7813e4da67234920fb710f60fec76b5221513d7a, tag v0.2.0), licensed under the
+This product includes github.com/jixoai/keel-board v0.2.1 (tag v0.2.1), licensed under the
 Apache License 2.0. keel-board is an independent implementation: its concepts and
 observable contract reference vercel/board @ 26428ed4e0661ff362c59abdf1215997c59891b0
 (Apache-2.0), without copying its source, tests or documentation. The upstream
@@ -28,14 +27,15 @@ Copyright 2026 Jason Lee, licensed under the MIT License. The license text is
 in third_party/noop-LICENSE; the adapted file
 (web/src/screens/chat-markdown.ts) carries the upstream attribution.
 
-This product includes modernc.org/sqlite v1.63.0 (https://modernc.org/sqlite), a pure-Go
-translation of SQLite, licensed under the BSD 3-Clause License — Copyright (c) 2017 The
-Sqlite Authors. The license text is in third_party/modernc-sqlite-LICENSE. The embedded
-SQLite engine is public domain; the notice is in third_party/sqlite-PUBLIC-DOMAIN.
-modernc.org/sqlite is a normal Go module dependency, linked into every keel build:
-SQLite is the always-compiled standard storage, with no build-tagged variant.
+This product includes github.com/liustack/sqlite v0.6.1
+(https://github.com/liustack/sqlite), a pure-Go SQLite driver, licensed under the MIT
+License — Copyright (c) 2026 The liustack/sqlite Authors. The license text is in
+third_party/liustack-sqlite-LICENSE. The embedded SQLite engine is public domain; the
+notice is in third_party/sqlite-PUBLIC-DOMAIN. github.com/liustack/sqlite is a normal Go
+module dependency, linked into every keel build: SQLite is the always-compiled standard
+storage, with no build-tagged variant.
 
-The board module's SQLite adapter uses modernc.org/sqlite (BSD-3-Clause) and
-SQLite (public domain). Board SQLite is compiled unconditionally into every
-keel binary; there is no build tag that excludes it. keel-board's NOTICE records
-the upstream attribution.
+The board module's SQLite adapter uses github.com/liustack/sqlite (MIT) and SQLite
+(public domain). Board SQLite is compiled unconditionally into every keel binary;
+there is no build tag that excludes it. keel-board's NOTICE records the upstream
+attribution.

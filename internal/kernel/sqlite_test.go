@@ -1,7 +1,7 @@
 package kernel
 
 // SQLite core session-log tests. They run in the default suite
-// (`go test ./internal/kernel`), because every build links modernc.org/sqlite.
+// (`go test ./internal/kernel`), because every build links the SQLite driver.
 // The PostgreSQL suite in kernel_test.go stays the
 // reference for the full LogStore contract; this file pins the subset the
 // SQLite backend implements and the typed refusals of everything else.

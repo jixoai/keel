@@ -4,9 +4,25 @@ package store
 //
 // Shipped SQLite SQL spells numbered placeholders `?N`. This test keeps the old
 // `$N` form as the control and runs both through database/sql with
-// modernc.org/sqlite. Results, affected rows and errors must match, and both
-// must match SQLite's core rule: a numbered placeholder binds the argument at
-// that index, not the next argument in appearance order.
+// github.com/liustack/sqlite v0.6.1, the driver every build now links.
+//
+// The two spellings are not the same parameter under core SQLite, and that is
+// the property this test pins:
+//
+//   - `$N` is a *named* parameter. SQLite assigns parameter indices by first
+//     appearance, so `SELECT $2, $1` binds the first argument to `$2` and the
+//     second to `$1`; the result is ("one", "two"), not ("two", "one").
+//   - `?N` is the *positional* parameter with index N, so `SELECT ?2, ?1`
+//     returns ("two", "one").
+//
+// The shipped form is `?N`, and its expected rows (want) are exactly the rows
+// the pre-cutover modernc.org/sqlite driver produced for these statements:
+// modernc bound `$N` by index, which is what `?N` spells portably. Rewriting
+// `$N` to `?N` therefore keeps every shipped statement's result identical.
+//
+// One driver property is not a result-parity property: liustack requires the
+// argument count to equal the statement's parameter count, while modernc
+// ignored surplus arguments. TestSQLitePlaceholderArityIsExact pins that.
 //
 // The control strings are intentionally still `$N`; each one carries the
 // sqlplaceholder:allow marker the static gate honours.
@@ -21,7 +37,7 @@ import (
 	"strings"
 	"testing"
 
-	_ "modernc.org/sqlite"
+	_ "github.com/liustack/sqlite"
 
 	"github.com/jixoai/keel/internal/store/storage"
 )
@@ -67,58 +83,95 @@ var paritySchema = []string{
 }
 
 // parityCase is one statement in both placeholder spellings. oldSQL is the
-// control; newSQL is what ships. verify reads the state an exec statement left
-// behind (empty for a query statement, whose own rows are compared).
+// `$N` control (named parameters, indices by first appearance); newSQL is what
+// ships (`?N`, explicit positional indices). verify reads the state an exec
+// statement left behind (empty for a query statement, whose own rows are
+// compared).
+//
+// want is the shipped `?N` result, which is also the pre-cutover modernc `$N`
+// result. oldWant is the `$N` control's result under liustack; nil means it is
+// the same as want (statements whose parameters appear in index order).
+//
+// oldArgs overrides the control's argument list. A `$N` statement has one
+// parameter per distinct name, so its arity can be smaller than the `?N`
+// statement's highest index (and is smaller when a name repeats).
 type parityCase struct {
-	name   string
-	seed   []string
-	oldSQL string
-	newSQL string
-	args   []any
-	query  bool
-	verify string
-	want   [][]string
+	name    string
+	seed    []string
+	oldSQL  string
+	newSQL  string
+	args    []any
+	oldArgs []any
+	query   bool
+	verify  string
+	want    [][]string
+	oldWant [][]string
+}
+
+// oldExpectation is the `$N` control's expected rows.
+func (tc parityCase) oldExpectation() [][]string {
+	if tc.oldWant != nil {
+		return tc.oldWant
+	}
+	return tc.want
+}
+
+// oldArguments is the `$N` control's argument list.
+func (tc parityCase) oldArguments() []any {
+	if tc.oldArgs != nil {
+		return tc.oldArgs
+	}
+	return tc.args
 }
 
 func parityCases() []parityCase {
 	return []parityCase{
 		{
-			name:   "select reverse order",
-			oldSQL: `SELECT $2, $1`, //sqlplaceholder:allow parity control: old form under test
-			newSQL: `SELECT ?2, ?1`,
-			args:   []any{"one", "two"},
-			query:  true,
-			want:   [][]string{{"two", "one"}},
+			// The headline rule: $2/$1 are named parameters, so the first
+			// argument goes to $2; ?2/?1 are indices, so index 2 is first.
+			name:    "select reverse order",
+			oldSQL:  `SELECT $2, $1`, //sqlplaceholder:allow parity control: old form under test
+			newSQL:  `SELECT ?2, ?1`,
+			args:    []any{"one", "two"},
+			query:   true,
+			want:    [][]string{{"two", "one"}},
+			oldWant: [][]string{{"one", "two"}},
 		},
 		{
-			name:   "select non-contiguous indices",
-			oldSQL: `SELECT $1, $3`, //sqlplaceholder:allow parity control: old form under test
-			newSQL: `SELECT ?1, ?3`,
-			args:   []any{"a", "b", "c"},
-			query:  true,
-			want:   [][]string{{"a", "c"}},
+			name:    "select non-contiguous indices",
+			oldSQL:  `SELECT $1, $3`, //sqlplaceholder:allow parity control: old form under test
+			newSQL:  `SELECT ?1, ?3`,
+			args:    []any{"a", "b", "c"},
+			oldArgs: []any{"a", "b"},
+			query:   true,
+			want:    [][]string{{"a", "c"}},
+			oldWant: [][]string{{"a", "b"}},
 		},
 		{
-			name:   "select repeated index",
-			oldSQL: `SELECT $2, $2`, //sqlplaceholder:allow parity control: old form under test
-			newSQL: `SELECT ?2, ?2`,
-			args:   []any{"one", "two"},
-			query:  true,
-			want:   [][]string{{"two", "two"}},
+			name:    "select repeated index",
+			oldSQL:  `SELECT $2, $2`, //sqlplaceholder:allow parity control: old form under test
+			newSQL:  `SELECT ?2, ?2`,
+			args:    []any{"one", "two"},
+			oldArgs: []any{"one"},
+			query:   true,
+			want:    [][]string{{"two", "two"}},
+			oldWant: [][]string{{"one", "one"}},
 		},
 		{
-			name:   "select multi-digit index",
-			oldSQL: `SELECT $10, $1`, //sqlplaceholder:allow parity control: old form under test
-			newSQL: `SELECT ?10, ?1`,
-			args:   []any{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j"},
-			query:  true,
-			want:   [][]string{{"j", "a"}},
+			name:    "select multi-digit index",
+			oldSQL:  `SELECT $10, $1`, //sqlplaceholder:allow parity control: old form under test
+			newSQL:  `SELECT ?10, ?1`,
+			args:    []any{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j"},
+			oldArgs: []any{"a", "b"},
+			query:   true,
+			want:    [][]string{{"j", "a"}},
+			oldWant: [][]string{{"a", "b"}},
 		},
 		{
-			name:   "select ignores trailing arguments",
+			name:   "select single marker",
 			oldSQL: `SELECT $1`, //sqlplaceholder:allow parity control: old form under test
 			newSQL: `SELECT ?1`,
-			args:   []any{"kept", "ignored", "ignored"},
+			args:   []any{"kept"},
 			query:  true,
 			want:   [][]string{{"kept"}},
 		},
@@ -129,6 +182,8 @@ func parityCases() []parityCase {
 			args:   []any{"body-1", "tenant-A", 7},
 			verify: `SELECT tenant, body, seq FROM parity_notes ORDER BY id`,
 			want:   [][]string{{"tenant-A", "body-1", "7"}},
+			// $2 is the first name: body-1 lands in the tenant column.
+			oldWant: [][]string{{"body-1", "tenant-A", "7"}},
 		},
 		{
 			name: "update out of order",
@@ -139,6 +194,10 @@ func parityCases() []parityCase {
 			args:   []any{"tenant-A", "session-1", "group-A", 7},
 			verify: `SELECT group_id, memory_bytes, queue_seq FROM runs`,
 			want:   [][]string{{"group-A", "4096", "7"}},
+			// The first-appearing name is $3: the predicate compares
+			// tenant_id with the third argument, matches nothing, and the
+			// seeded row stays untouched.
+			oldWant: [][]string{{"NULL", "0", "NULL"}},
 		},
 		{
 			name: "select limit",
@@ -165,6 +224,8 @@ func parityCases() []parityCase {
 			args:   []any{"t1", 1, 2},
 			query:  true,
 			want:   [][]string{{"2"}, {"3"}},
+			// $3 appears second, so it receives 1 and OFFSET receives 2.
+			oldWant: [][]string{{"3"}},
 		},
 		{
 			name:   "insert reuses one argument",
@@ -185,6 +246,9 @@ func parityCases() []parityCase {
 			args:   []any{"tenant-A", "bot-1"},
 			query:  true,
 			want:   [][]string{{"p1", "bot-1"}},
+			// $2 first: the predicate reads (bot_id = tenant-A AND
+			// tenant_id = bot-1) and matches nothing.
+			oldWant: [][]string{},
 		},
 		{
 			name:   "json insert out of order",
@@ -193,6 +257,9 @@ func parityCases() []parityCase {
 			args:   []any{"bot-1", "tenant-A", `{"providerId":"p2"}`},
 			verify: `SELECT bot_id, json_extract(default_model, '$.providerId') FROM bots`,
 			want:   [][]string{{"bot-1", "p2"}},
+			oldWant: [][]string{
+				{"tenant-A", "p2"},
+			},
 		},
 		{
 			name: "upsert reuses one argument",
@@ -224,14 +291,18 @@ func parityCases() []parityCase {
 			args:   []any{2, "tenant-B"},
 			verify: `SELECT tenant, body FROM parity_notes ORDER BY id`,
 			want:   [][]string{{"tenant-A", "keep"}},
+			// $2 first: tenant compares with 2 and seq with tenant-B; no row
+			// matches and both seeded rows survive.
+			oldWant: [][]string{{"tenant-A", "keep"}, {"tenant-B", "drop"}},
 		},
 		{
-			name:   "nullif and coalesce",
-			oldSQL: `SELECT COALESCE(NULLIF($2, ''), '-'), $1`, //sqlplaceholder:allow parity control: old form under test
-			newSQL: `SELECT COALESCE(NULLIF(?2, ''), '-'), ?1`,
-			args:   []any{"kept", ""},
-			query:  true,
-			want:   [][]string{{"-", "kept"}},
+			name:    "nullif and coalesce",
+			oldSQL:  `SELECT COALESCE(NULLIF($2, ''), '-'), $1`, //sqlplaceholder:allow parity control: old form under test
+			newSQL:  `SELECT COALESCE(NULLIF(?2, ''), '-'), ?1`,
+			args:    []any{"kept", ""},
+			query:   true,
+			want:    [][]string{{"-", "kept"}},
+			oldWant: [][]string{{"kept", ""}},
 		},
 		{
 			name: "join out of order",
@@ -245,12 +316,15 @@ func parityCases() []parityCase {
 			args:   []any{"bot-1", "tenant-A"},
 			query:  true,
 			want:   [][]string{{"1", "bot-1"}, {"2", "bot-1"}},
+			// $2 first: e.tenant_id compares with bot-1; no row matches.
+			oldWant: [][]string{},
 		},
 	}
 }
 
-// TestSQLitePlaceholderParity proves `?N` is the same statement as `$N` under
-// the shipped driver: same rows, same writes, same encoded core semantics.
+// TestSQLitePlaceholderParity proves the shipped `?N` spelling produces the
+// rows the pre-cutover modernc `$N` spelling produced, while the `$N` control
+// under liustack binds by name (first appearance).
 func TestSQLitePlaceholderParity(t *testing.T) {
 	for _, tc := range parityCases() {
 		t.Run(tc.name, func(t *testing.T) {
@@ -258,55 +332,121 @@ func TestSQLitePlaceholderParity(t *testing.T) {
 				t.Fatalf("rewrite of the control differs from the shipped form:\n control: %s\n rewrite: %s\n shipped: %s",
 					tc.oldSQL, got, tc.newSQL)
 			}
-			oldRows := runParityStatement(t, tc, tc.oldSQL)
-			newRows := runParityStatement(t, tc, tc.newSQL)
-			if !reflect.DeepEqual(oldRows, newRows) {
-				t.Fatalf("$N and ?N disagree:\n  $N: %v\n  ?N: %v", oldRows, newRows)
-			}
+			newRows := runParityStatement(t, tc, tc.newSQL, tc.args)
 			if !reflect.DeepEqual(newRows, tc.want) {
-				t.Fatalf("?N result %v, want the SQLite core result %v", newRows, tc.want)
+				t.Fatalf("shipped ?N result %v, want the pre-cutover modernc result %v", newRows, tc.want)
+			}
+			oldRows := runParityStatement(t, tc, tc.oldSQL, tc.oldArguments())
+			if !reflect.DeepEqual(oldRows, tc.oldExpectation()) {
+				t.Fatalf("$N control result %v, want the named-parameter result %v", oldRows, tc.oldExpectation())
 			}
 		})
 	}
 }
 
-// TestSQLitePlaceholderErrorParity proves a malformed bind fails the same way
-// in both spellings instead of silently binding the wrong argument.
+// TestSQLitePlaceholderBindingRule pins the two binding rules directly, so a
+// future driver change cannot quietly make `$N` positional again: `$2,$1` binds
+// the first argument to `$2` (named, first appearance), and `?2,?1` binds the
+// first argument to index 2 (positional).
+func TestSQLitePlaceholderBindingRule(t *testing.T) {
+	ctx := context.Background()
+	db := openParityDB(t)
+	var first, second string
+	if err := db.QueryRowContext(ctx, `SELECT $2, $1`, "one", "two").Scan(&first, &second); err != nil { //sqlplaceholder:allow binding-rule control: old form under test
+		t.Fatalf("query $N control: %v", err)
+	}
+	if first != "one" || second != "two" {
+		t.Fatalf("the $N control bound (%q, %q), want (one, two): $N is a named parameter bound by first appearance", first, second)
+	}
+	if err := db.QueryRowContext(ctx, `SELECT ?2, ?1`, "one", "two").Scan(&first, &second); err != nil {
+		t.Fatalf("query ?N form: %v", err)
+	}
+	if first != "two" || second != "one" {
+		t.Fatalf("?2,?1 = (%q, %q), want (two, one): ?N is the positional index N", first, second)
+	}
+}
+
+// TestSQLitePlaceholderErrorParity proves a bind the statement cannot satisfy
+// fails instead of silently binding the wrong argument. The shipped `?N` form
+// fails whenever an index exceeds the argument count; the `$N` control fails
+// only when there are fewer arguments than distinct names, because its indices
+// come from appearance, not from the number written after `$`.
 func TestSQLitePlaceholderErrorParity(t *testing.T) {
 	cases := []struct {
-		name   string
-		oldSQL string
-		newSQL string
-		args   []any
+		name      string
+		oldSQL    string
+		newSQL    string
+		args      []any
+		oldWant   [][]string
+		oldErrors bool
 	}{
 		{
-			name:   "missing high index",
-			oldSQL: `SELECT $2, $1`, //sqlplaceholder:allow parity control: old form under test
-			newSQL: `SELECT ?2, ?1`,
-			args:   []any{"one"},
+			name:      "missing high index",
+			oldSQL:    `SELECT $2, $1`, //sqlplaceholder:allow parity control: old form under test
+			newSQL:    `SELECT ?2, ?1`,
+			args:      []any{"one"},
+			oldErrors: true,
 		},
 		{
-			name:   "missing middle index",
-			oldSQL: `SELECT $1, $3`, //sqlplaceholder:allow parity control: old form under test
-			newSQL: `SELECT ?1, ?3`,
-			args:   []any{"a", "b"},
+			// ?3 has no argument: the shipped form must error. The $N control
+			// has two names and two arguments, so it binds them by appearance.
+			name:    "missing middle index",
+			oldSQL:  `SELECT $1, $3`, //sqlplaceholder:allow parity control: old form under test
+			newSQL:  `SELECT ?1, ?3`,
+			args:    []any{"a", "b"},
+			oldWant: [][]string{{"a", "b"}},
 		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			_, oldErr := runParityErr(t, tc.oldSQL, tc.args)
-			_, newErr := runParityErr(t, tc.newSQL, tc.args)
-			if oldErr == nil || newErr == nil {
-				t.Fatalf("missing argument must error in both forms: $N err=%v, ?N err=%v", oldErr, newErr)
+			if _, err := runParityErr(t, tc.newSQL, tc.args); err == nil {
+				t.Fatalf("shipped form %q with %d arguments must fail: an unbound ?N index cannot be skipped", tc.newSQL, len(tc.args))
 			}
-			if oldErr.Error() != newErr.Error() {
-				t.Logf("error text differs (both non-nil): $N=%q ?N=%q", oldErr, newErr)
+			oldRows, oldErr := runParityErr(t, tc.oldSQL, tc.args)
+			if tc.oldErrors {
+				if oldErr == nil {
+					t.Fatalf("$N control %q with %d argument(s) must fail", tc.oldSQL, len(tc.args))
+				}
+				return
+			}
+			if oldErr != nil {
+				t.Fatalf("$N control %q: %v", tc.oldSQL, oldErr)
+			}
+			if !reflect.DeepEqual(oldRows, tc.oldWant) {
+				t.Fatalf("$N control result %v, want %v", oldRows, tc.oldWant)
 			}
 		})
 	}
 }
 
-func runParityStatement(t *testing.T, tc parityCase, statement string) [][]string {
+// TestSQLitePlaceholderArityIsExact pins the driver's exact-arity rule. The
+// pre-cutover driver ignored surplus arguments; liustack rejects them, in both
+// spellings. Keel always binds exactly the declared parameters, so this is a
+// guard against a future call site that appends an unused argument.
+func TestSQLitePlaceholderArityIsExact(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		sql  string
+	}{
+		{"positional", `SELECT ?1`},
+		{"named", `SELECT $1`}, //sqlplaceholder:allow arity control: old form under test
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := runParityErr(t, tc.sql, []any{"kept", "surplus"}); err == nil {
+				t.Fatalf("%q accepted 2 arguments for 1 parameter", tc.sql)
+			}
+			rows, err := runParityErr(t, tc.sql, []any{"kept"})
+			if err != nil {
+				t.Fatalf("%q with 1 argument: %v", tc.sql, err)
+			}
+			if len(rows) != 1 || len(rows[0]) != 1 || rows[0][0] != "kept" {
+				t.Fatalf("%q result %v, want [[kept]]", tc.sql, rows)
+			}
+		})
+	}
+}
+
+func runParityStatement(t *testing.T, tc parityCase, statement string, args []any) [][]string {
 	t.Helper()
 	ctx := context.Background()
 	db := openParityDB(t)
@@ -321,13 +461,13 @@ func runParityStatement(t *testing.T, tc parityCase, statement string) [][]strin
 		}
 	}
 	if tc.query {
-		rows, err := db.QueryContext(ctx, statement, tc.args...)
+		rows, err := db.QueryContext(ctx, statement, args...)
 		if err != nil {
 			t.Fatalf("query %q: %v", statement, err)
 		}
 		return collectParityRows(t, rows)
 	}
-	if _, err := db.ExecContext(ctx, statement, tc.args...); err != nil {
+	if _, err := db.ExecContext(ctx, statement, args...); err != nil {
 		t.Fatalf("exec %q: %v", statement, err)
 	}
 	if tc.verify == "" {

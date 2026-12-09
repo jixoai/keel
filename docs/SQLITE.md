@@ -309,16 +309,61 @@ every later Query/QueryRow/Exec/Begin/Ping returns a typed error satisfying both
 - Detection boundary: if a platform error is wrapped without `SQLITE_IOERR`, the adapter
   cannot classify it. That limitation is documented rather than papered over.
 
-### Engine replacement gate
+### Engine
 
-Replacing `modernc.org/sqlite` requires an explicit evaluation of: exported authorizer
+SQLite runs on `github.com/liustack/sqlite v0.6.1` (pure Go, no cgo). Rows, WAL
+behavior and error taxonomy were verified against the previous driver by
+`internal/store/sqlite_placeholder_parity_test.go` and the adapter suites before
+the cutover.
+
+Replacing the engine again requires an explicit evaluation of: exported authorizer
 support (the archived `sqlite-tenant-guard` MUSTs), DSN compatibility, error-code
-semantics (unique/foreign-key and busy/locked), driver-name coexistence (the board
-adapter also registers `sqlite`), per-connection memory and FD cost (including the
-Windows commit path), and Go version coupling. The 2026-12-03 evaluation of
-`liustack/sqlite v0.4.1` is recorded in
-`openspec/changes/keel-sqlite-parity-hardening/design.md`; it failed the authorizer,
-DSN, error-code and driver-name gates, so modernc remains the engine.
+semantics (unique/foreign-key and busy/locked), driver-name registration,
+per-connection memory and FD cost (including the Windows commit path), and Go
+version coupling. The 2026-12-03 evaluation of `liustack/sqlite v0.4.1`
+(`openspec/changes/keel-sqlite-parity-hardening/design.md`) failed the authorizer,
+DSN, error-code and driver-name gates; v0.6.1 passes them through a per-connector
+authorizer (`WithAuthorizer`, `WithLimit`, `WithDefensive`), which is why the
+cutover change (`keel-liustack-cutover`) could drop the previous driver entirely.
+
+### Connection authorization is per connector
+
+The engine has no process-wide connection hook. Every opener installs its own
+policy:
+
+| Opener | Policy |
+|---|---|
+| tenant runtime pool | tenant guard + `LimitAttached=0` + defensive |
+| migration / control / checkpoint / watch pools | attach-deny + `LimitAttached=0` |
+| `internal/pluginstorage` namespace pools | attach-deny + `LimitAttached=0` (`sqlite_attach_test.go`) |
+| `internal/storagemount` snapshot | intentionally unguarded: `VACUUM INTO` needs ATTACH |
+| `keel-board` `sqliteadapter/db` | unguarded; documented residual gap (below) |
+
+A new SQLite opener MUST install its own connector and policy; a bare
+`sql.Open("sqlite", ...)` is not covered by anything. A guarded pool refuses
+`ATTACH`, `DETACH` and `VACUUM INTO` with SQLite's `AUTH` result code (23), not
+with a generic failure: the code is what `sqlite_attach_test.go` asserts.
+
+The controls differ per statement, because `DETACH` has no "success" control:
+
+- literal and bound `ATTACH`, and `VACUUM INTO`, succeed on a bare connector —
+  the control proves those statements are valid, so the guarded pool's 23 is
+  the policy.
+- `DETACH` of a name that was never attached fails on a bare connector with
+  `ERROR` (1, "no such database") — it does not succeed. The guarded pool
+  returns 23 for the same statement, so the contrast is the code, and the
+  authorizer is shown to run before SQLite's name check.
+- a connector with `LimitAttached=0` and no authorizer fails `ATTACH` with
+  `ERROR` (1, "too many attached databases"), which is what proves the 23 can
+  only come from the authorizer rather than the limit.
+
+The board's adapter builds its own connector (`sqlite.NewConnector(dsn)`) and
+exposes the raw handle through `db.DB.SQL()`. Its API has no connector or
+authorizer injection point, and Keel never calls `SQL()`. Board SQL contains no
+`ATTACH`, `DETACH` or `VACUUM INTO`, and its file paths are operator
+configuration. The residual gap is therefore "board SQL is not attach-denied by
+an engine policy", not "Keel SQL can reach another file"; closing it needs an
+upstream keel-board option.
 
 ### Metrics
 
@@ -995,5 +1040,5 @@ and a WAL over the configured limit triggers a bounded RESTART checkpoint.
 
 ## Attribution
 
-modernc.org/sqlite is BSD-3-Clause; the SQLite engine itself is public domain. License
-texts: `third_party/modernc-sqlite-LICENSE` and `third_party/sqlite-PUBLIC-DOMAIN`.
+github.com/liustack/sqlite is MIT; the SQLite engine itself is public domain. License
+texts: `third_party/liustack-sqlite-LICENSE` and `third_party/sqlite-PUBLIC-DOMAIN`.

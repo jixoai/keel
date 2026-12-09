@@ -13,10 +13,11 @@
 //   - _txlock=immediate makes every database/sql transaction BEGIN IMMEDIATE:
 //     a write takes the SQLite writer lock before its first statement, which is
 //     the serialization point for event sequence allocation.
-//   - _time_integer_format=unix_micro makes any time.Time the caller binds land
-//     as INTEGER Unix microseconds; the subset itself binds int64 micros and
-//     converts on read, because its columns are declared INTEGER (not a date
-//     type _inttotime would recognize).
+//   - _wal_limit=0 disables the driver's WAL restart so the adapter's WAL
+//     governor (wal.go) is the only size-triggered checkpoint policy.
+//   - The subset binds int64 Unix microseconds and converts on read; its
+//     columns are declared INTEGER. liustack has no integer-time format mode,
+//     so no time.Time value is bound into these columns.
 //
 // Tenant files have two connection modes (authorizer.go): a privileged
 // migration pool that may DDL and write tenant_meta, and the guarded runtime
@@ -44,8 +45,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"modernc.org/sqlite"
-	sqlite3 "modernc.org/sqlite/lib"
+	"github.com/liustack/sqlite"
 
 	"github.com/jixoai/keel/internal/store/storage"
 )
@@ -99,11 +99,24 @@ func (e *syncFailureError) Unwrap() []error {
 // sqliteCoder is the result-code surface of a SQLite driver error. It is an
 // interface so tests can inject a code without constructing the driver's
 // unexported Error value.
+//
+// Code() is the primary result code (CONSTRAINT); ExtendedCode() carries the
+// extended one (CONSTRAINT_UNIQUE). The adapter prefers ExtendedCode so its
+// unique/primary-key/foreign-key matching does not depend on which of the two
+// a driver returns first.
 type sqliteCoder interface {
 	Code() int
 }
 
+type sqliteExtendedCoder interface {
+	ExtendedCode() int
+}
+
 func sqliteCode(err error) (int, bool) {
+	var extended sqliteExtendedCoder
+	if errors.As(err, &extended) {
+		return extended.ExtendedCode(), true
+	}
 	var coder sqliteCoder
 	if errors.As(err, &coder) {
 		return coder.Code(), true
@@ -123,7 +136,7 @@ func IsSyncFailure(err error) bool {
 		return true
 	}
 	code, ok := sqliteCode(err)
-	return ok && code&0xff == sqlite3.SQLITE_IOERR
+	return ok && code&0xff == sqlite.IOERR
 }
 
 // Config tunes one SQLite database handle.
@@ -201,25 +214,6 @@ type DB struct {
 
 var _ storage.DB = (*DB)(nil)
 
-// The store never needs ATTACH. Denying it on every physical connection keeps
-// a callback from opening a second database file. The guarded tenant pool and
-// the control pool install their own authorizers (authorizer.go); this
-// process-wide hook also covers raw connections opened through the package
-// driver, such as a board adapter sharing the process.
-var installConnectionAuthorizer sync.Once
-
-func denyAttach() {
-	installConnectionAuthorizer.Do(func() {
-		sqlite.RegisterConnectionHook(func(driverConn sqlite.ExecQuerierContext, _ string) error {
-			registerer, ok := driverConn.(sqlite.AuthorizerRegisterer)
-			if !ok {
-				return nil
-			}
-			return registerer.RegisterAuthorizer(attachDenyOnly)
-		})
-	})
-}
-
 // Open opens (creating if absent) a file-backed SQLite database, applies the
 // adapter-owned migrations and verifies the connection pragmas.
 //
@@ -228,7 +222,6 @@ func denyAttach() {
 // A control file needs DDL for catalog Migrate, so it uses an attach-deny-only
 // pool. The privileged pool is closed before Open returns.
 func Open(ctx context.Context, cfg Config) (*DB, error) {
-	denyAttach()
 	path, err := normalizePath(cfg.Path)
 	if err != nil {
 		return nil, err
@@ -341,18 +334,26 @@ func (d *DB) resetFailure() {
 // migrated on its own attach-deny pool (its catalog needs DDL). A transient
 // result is retried by Open with a fresh pool.
 func (d *DB) initialize(ctx context.Context) error {
-	authorizer := attachDenyOnly
+	mode := poolAttachDeny
 	if d.spec.tenantGuard {
 		if err := d.runPrivilegedMigration(ctx); err != nil {
 			return err
 		}
-		authorizer = tenantGuardAuthorizer
+		mode = poolTenantGuard
 	}
-	d.db = openPool(d.dsn, authorizer, d.maxOpenConns)
+	pool, err := openPool(d.dsn, mode, d.maxOpenConns)
+	if err != nil {
+		return err
+	}
+	d.db = pool
 	// The checkpoint pool is a separate one-connection pool: a RESTART
 	// checkpoint can wait behind readers and must never consume one of the
 	// tenant's 1-2 main connections.
-	d.wal = newWALGovernor(d, openPool(d.dsn, authorizer, 1), d.path, d.dbKind(), d.walLimit, d.observer)
+	walPool, err := openPool(d.dsn, mode, 1)
+	if err != nil {
+		return err
+	}
+	d.wal = newWALGovernor(d, walPool, d.path, d.dbKind(), d.walLimit, d.observer)
 	if err := d.Ping(ctx); err != nil {
 		return fmt.Errorf("ping: %w", err)
 	}
@@ -626,11 +627,14 @@ func (d *DB) Migrate(ctx context.Context) error {
 	return d.migrate(ctx, d.db)
 }
 
-// runPrivilegedMigration opens a single-connection pool with no authorizer,
-// runs the migration transaction and closes the pool. The guarded runtime pool
-// is not involved and cannot be used for DDL.
+// runPrivilegedMigration opens a single-connection pool whose only rule is
+// attach-deny, runs the migration transaction and closes the pool. The guarded
+// runtime pool is not involved and cannot be used for DDL.
 func (d *DB) runPrivilegedMigration(ctx context.Context) error {
-	priv := openPool(d.dsn, attachDenyOnly, 1)
+	priv, err := openPool(d.dsn, poolAttachDeny, 1)
+	if err != nil {
+		return err
+	}
 	defer priv.Close()
 	return d.migrate(ctx, priv)
 }
@@ -1110,18 +1114,18 @@ func Classify(err error) error {
 	}
 	if code, ok := sqliteCode(err); ok {
 		switch code & 0xff { // primary result code
-		case sqlite3.SQLITE_IOERR:
+		case sqlite.IOERR:
 			// WAL/main-database write or fsync failure. The typed error also
 			// satisfies storage.ErrTransient, so retry-aware callers stop
 			// after the handle latches.
 			return &syncFailureError{cause: err}
-		case sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED:
+		case sqlite.BUSY, sqlite.LOCKED:
 			return &classifiedError{kind: storage.ErrTransient, cause: err}
-		case sqlite3.SQLITE_CONSTRAINT:
+		case sqlite.CONSTRAINT:
 			switch code {
-			case sqlite3.SQLITE_CONSTRAINT_UNIQUE,
-				sqlite3.SQLITE_CONSTRAINT_PRIMARYKEY,
-				sqlite3.SQLITE_CONSTRAINT_FOREIGNKEY:
+			case sqlite.CONSTRAINT_UNIQUE,
+				sqlite.CONSTRAINT_PRIMARYKEY,
+				sqlite.CONSTRAINT_FOREIGNKEY:
 				return &classifiedError{kind: storage.ErrConflict, cause: err}
 			}
 		}
@@ -1139,8 +1143,8 @@ func ConstraintInvalid(err error) bool {
 	if !errors.As(err, &sqliteErr) {
 		return false
 	}
-	switch sqliteErr.Code() {
-	case sqlite3.SQLITE_CONSTRAINT_CHECK, sqlite3.SQLITE_CONSTRAINT_NOTNULL:
+	switch sqliteErr.ExtendedCode() {
+	case sqlite.CONSTRAINT_CHECK, sqlite.CONSTRAINT_NOTNULL:
 		return true
 	}
 	return false
@@ -1157,7 +1161,7 @@ func classifySchema(err error) error {
 		return classified
 	}
 	var sqliteErr *sqlite.Error
-	if errors.As(err, &sqliteErr) && sqliteErr.Code()&0xff == sqlite3.SQLITE_NOTADB {
+	if errors.As(err, &sqliteErr) && sqliteErr.ExtendedCode()&0xff == sqlite.NOTADB {
 		return fmt.Errorf("%w: file is not a SQLite database: %v", ErrIncompatibleSchema, err)
 	}
 	return err
@@ -1192,8 +1196,10 @@ func buildDSN(path string, busy time.Duration, syncPolicy string) string {
 	q.Add("_pragma", fmt.Sprintf("synchronous(%s)", syncPolicy))
 	q.Add("_pragma", "cache_size(-2000)")
 	q.Set("_txlock", "immediate")
-	q.Set("_time_integer_format", "unix_micro")
-	q.Set("_inttotime", "1")
+	// The adapter's own WAL governor owns size-triggered restarts; the
+	// driver's 64 MiB _wal_limit would be a second, unreported checkpoint
+	// policy for the same file.
+	q.Set("_wal_limit", "0")
 	u.RawQuery = q.Encode()
 	return u.String()
 }

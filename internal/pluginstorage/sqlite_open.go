@@ -7,6 +7,11 @@ package pluginstorage
 // namespace). The board namespace is the documented exception: its file is
 // already owned by github.com/jixoai/keel-board's adapter, so the namespace
 // shares it and adds only its own tables/ledger.
+//
+// Every namespace pool is its own connector with an attach-deny authorizer and
+// LimitAttached=0: a namespace never needs a second database file, and the
+// driver has no process-wide connection hook, so the policy must be installed
+// here (sqlite_attach_test.go pins it).
 
 import (
 	"context"
@@ -21,8 +26,7 @@ import (
 	"sync"
 	"time"
 
-	"modernc.org/sqlite"
-	sqlite3 "modernc.org/sqlite/lib"
+	"github.com/liustack/sqlite"
 
 	"github.com/jixoai/keel/internal/store/storage"
 )
@@ -167,10 +171,19 @@ func openSQLiteNamespace(ctx context.Context, cfg SQLiteConfig, def Definition, 
 		}
 	}
 	dsn := buildSQLiteDSN(abs, busy, syncPolicy)
-	raw, err := sql.Open("sqlite", dsn)
+	// The connector, not the package driver: a namespace file never needs a
+	// second database file, so every connection denies ATTACH/DETACH and the
+	// engine refuses a second attached database outright. The store adapter's
+	// pools carry the same rule; liustack has no process-wide hook, so each
+	// opener has to install its own policy.
+	connector, err := sqlite.NewConnector(dsn,
+		sqlite.WithAuthorizer(denyAttach),
+		sqlite.WithLimit(sqlite.LimitAttached, 0),
+	)
 	if err != nil {
-		return nil, fmt.Errorf("pluginstorage: open %s: %w", abs, err)
+		return nil, fmt.Errorf("pluginstorage: connector %s: %w", abs, err)
 	}
+	raw := sql.OpenDB(connector)
 	raw.SetMaxOpenConns(maxOpen)
 	raw.SetMaxIdleConns(maxOpen)
 	raw.SetConnMaxLifetime(0)
@@ -592,6 +605,19 @@ func (e *classifiedSQLiteError) Is(target error) bool {
 	return target == e.kind || errors.Is(e.cause, target)
 }
 
+// denyAttach is the namespace-file policy: a namespace owns exactly one file,
+// so ATTACH and DETACH are denied on every connection. LimitAttached=0 backs it
+// up at the engine level (the connector installs both). Namespace SQL never
+// needs a second database.
+func denyAttach(action sqlite.AuthAction, _, _, _, _ string) (sqlite.AuthResult, error) {
+	switch action {
+	case sqlite.ActionAttach, sqlite.ActionDetach:
+		return sqlite.AuthDeny, nil
+	default:
+		return sqlite.AuthAllow, nil
+	}
+}
+
 func classifySQLite(err error) error {
 	if err == nil {
 		return nil
@@ -605,15 +631,17 @@ func classifySQLite(err error) error {
 	}
 	var sqliteErr *sqlite.Error
 	if errors.As(err, &sqliteErr) {
-		code := sqliteErr.Code()
+		// liustack's Code() is the primary result code; ExtendedCode() carries
+		// UNIQUE/PRIMARYKEY/FOREIGNKEY, which the conflict taxonomy matches.
+		code := sqliteErr.ExtendedCode()
 		switch code & 0xff {
-		case sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED:
+		case sqlite.BUSY, sqlite.LOCKED:
 			return &classifiedSQLiteError{kind: storage.ErrTransient, cause: err}
-		case sqlite3.SQLITE_CONSTRAINT:
+		case sqlite.CONSTRAINT:
 			switch code {
-			case sqlite3.SQLITE_CONSTRAINT_UNIQUE,
-				sqlite3.SQLITE_CONSTRAINT_PRIMARYKEY,
-				sqlite3.SQLITE_CONSTRAINT_FOREIGNKEY:
+			case sqlite.CONSTRAINT_UNIQUE,
+				sqlite.CONSTRAINT_PRIMARYKEY,
+				sqlite.CONSTRAINT_FOREIGNKEY:
 				return &classifiedSQLiteError{kind: storage.ErrConflict, cause: err}
 			}
 		}
