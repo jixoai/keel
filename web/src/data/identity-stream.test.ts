@@ -356,7 +356,7 @@ test("identity stream: an all fact re-reads every loaded projection once", async
       return json(200, {
         tenantId: "t-1",
         account: { id: "acc-1", username: "lina", displayName: "李娜", kind: "human" },
-        permissions: { "app.read": "tenant", "account.read": "tenant" },
+        permissions: { "app.read": "tenant", "account.read": "tenant", "session.read": "tenant" },
       });
     }
     if (path === "/v1/accounts") {
@@ -374,7 +374,7 @@ test("identity stream: an all fact re-reads every loaded projection once", async
     return json(404, { error: "not found" });
   }) as unknown as FetchLike;
 
-  setup(fetchImpl, { "app.read": "tenant", "account.read": "tenant" });
+  setup(fetchImpl, { "app.read": "tenant", "account.read": "tenant", "session.read": "tenant" });
   await identityAccess.loadAccounts();
   await store.refreshSessions();
   expect(accountCalls).toBe(1);
@@ -398,6 +398,220 @@ test("identity stream: an all fact re-reads every loaded projection once", async
   expect(await waitFor(() => accountCalls === 3, "accounts re-read")).toBeLessThan(2000);
   await sleep(120);
   expect(sessionCalls).toBe(2);
+
+  identityStream.stop();
+});
+
+test("identity stream: an all fact never fetches an unloaded or denied sessions projection", async () => {
+  const stream = liveStream();
+  let sessionCalls = 0;
+  let accountCalls = 0;
+  // whoami is the server's truth: an `all` fact settles permissions first, so
+  // the revocation phase changes the answer this mock returns.
+  let whoamiPermissions: Record<string, string> = {
+    "app.read": "tenant",
+    "account.read": "tenant",
+    "session.read": "tenant",
+  };
+  const fetchImpl = (async (input: unknown) => {
+    const path = String(input).split("?")[0];
+    if (path === "/v1/identity/events") {
+      return { ok: true, status: 200, headers: { get: () => null }, body: stream.body };
+    }
+    if (path === "/v1/sessions") {
+      sessionCalls += 1;
+      return json(200, { sessions: [] });
+    }
+    if (path === "/v1/accounts") {
+      accountCalls += 1;
+      return json(200, {
+        accounts: [
+          { accountId: "acc-1", username: "lina", displayName: "李娜", kind: "human", isSuperAdmin: false },
+        ],
+      });
+    }
+    if (path === "/v1/auth/whoami") {
+      return json(200, {
+        tenantId: "t-1",
+        account: { id: "acc-1", username: "lina", displayName: "李娜", kind: "human" },
+        permissions: whoamiPermissions,
+      });
+    }
+    return json(404, { error: "not found" });
+  }) as unknown as FetchLike;
+
+  // Phase 1: the reader holds session.read but never opened the session list.
+  // The accounts call is the flush marker: the `all` fact did run its re-read
+  // window, so sessionCalls === 0 is an assertion about the guard, not about
+  // a fact that never flushed.
+  setup(fetchImpl, { "app.read": "tenant", "account.read": "tenant", "session.read": "tenant" });
+  await identityAccess.loadAccounts();
+  expect(accountCalls).toBe(1);
+  identityStream.sync("ok");
+  await waitFor(() => identityStream.state() === "open", "stream open");
+  stream.push(frame("all"));
+  await waitFor(() => accountCalls === 2, "all flush ran");
+  await sleep(120);
+  expect(sessionCalls).toBe(0);
+  identityStream.stop();
+
+  // Phase 2: the list was loaded, then a coarse fact carries a revocation
+  // (`all` re-reads whoami before the projection guard).
+  setup(fetchImpl, { "app.read": "tenant", "account.read": "tenant", "session.read": "tenant" });
+  await identityAccess.loadAccounts();
+  await store.refreshSessions();
+  expect(store.sessionsLoaded()).toBe(true);
+  expect(sessionCalls).toBe(1);
+  whoamiPermissions = { "app.read": "tenant", "account.read": "tenant" };
+  identityStream.sync("ok");
+  await waitFor(() => identityStream.state() === "open", "stream open");
+  stream.push(frame("all"));
+  // Account calls: 1 (phase 1 load), 2 (phase 1 flush), 3 (phase 2 load),
+  // 4 (phase 2 flush). Waiting for 4 proves the revocation settle and the
+  // projection re-read ran, so sessionCalls === 1 is the guard holding.
+  await waitFor(() => accountCalls === 4, "revoked all flush ran");
+  await sleep(120);
+  expect(sessionCalls).toBe(1);
+  identityStream.stop();
+});
+
+const botRow = (instruction: string) => ({
+  botId: "bot-1",
+  name: "Bot One",
+  profileId: "profile-1",
+  accountId: "account-1",
+  modelKind: "text",
+  defaultModel: { providerId: "fake", modelId: "fake" },
+  harness: { tools: [], context: { instruction } },
+  archived: false,
+  createdAt: "2026-01-01T00:00:00Z",
+  updatedAt: "2026-01-01T00:00:00Z",
+});
+
+const teamRow = (mission: string) => ({
+  teamBotId: "team-1",
+  name: "Team One",
+  mission,
+  roster: [{ botId: "bot-1", role: "captain" }],
+  revision: 1,
+  hash: "hash-1",
+  archived: false,
+  createdAt: "2026-01-01T00:00:00Z",
+  updatedAt: "2026-01-01T00:00:00Z",
+});
+
+test("identity stream: an all fact keeps a dirty Bot draft and updates the list", async () => {
+  const stream = liveStream();
+  let botListCalls = 0;
+  let botDetailCalls = 0;
+  const fetchImpl = (async (input: unknown) => {
+    const path = String(input).split("?")[0];
+    if (path === "/v1/identity/events") {
+      return { ok: true, status: 200, headers: { get: () => null }, body: stream.body };
+    }
+    if (path === "/v1/auth/whoami") {
+      return json(200, {
+        tenantId: "t-1",
+        account: { id: "acc-1", username: "lina", displayName: "李娜", kind: "human" },
+        permissions: { "app.read": "tenant", "bot.read": "tenant" },
+      });
+    }
+    if (path === "/v1/bots") {
+      botListCalls += 1;
+      return json(200, { bots: [botRow("server instruction")] });
+    }
+    if (path === "/v1/bots/bot-1") {
+      botDetailCalls += 1;
+      return json(200, { bot: botRow("server instruction") });
+    }
+    if (path === "/v1/sessions") return json(200, { sessions: [] });
+    if (path === "/v1/profiles") return json(200, { profiles: [] });
+    return json(404, { error: "not found" });
+  }) as unknown as FetchLike;
+
+  setup(fetchImpl, { "app.read": "tenant", "bot.read": "tenant" });
+  await botAccess.loadBots();
+  await botAccess.loadBot("bot-1");
+  expect(botListCalls).toBe(1);
+  expect(botDetailCalls).toBe(1);
+
+  botAccess.setBotField("instruction", "我的未保存修改");
+  expect(botAccess.botChanges().length).toBe(1);
+
+  identityStream.sync("ok");
+  await waitFor(() => identityStream.state() === "open", "stream open");
+
+  // A coarse fact refreshes the list but must not overwrite the open editor.
+  stream.push(frame("all"));
+  await waitFor(() => botListCalls === 2, "bot list refresh");
+  await sleep(150);
+  expect(botAccess.botDraft()?.instruction).toBe("我的未保存修改");
+  expect(botAccess.botChanges().length).toBe(1);
+  expect(botAccess.botStale()).toBe(true);
+  expect(botDetailCalls).toBe(1);
+
+  // Applying the server detail is explicit and replaces the draft.
+  await botAccess.applyStaleBot();
+  expect(botAccess.botStale()).toBe(false);
+  expect(botAccess.botDraft()?.instruction).toBe("server instruction");
+  expect(botAccess.botChanges().length).toBe(0);
+
+  identityStream.stop();
+});
+
+test("identity stream: an all fact keeps a dirty TeamBot draft and updates the list", async () => {
+  const stream = liveStream();
+  let teamListCalls = 0;
+  let teamDetailCalls = 0;
+  const fetchImpl = (async (input: unknown) => {
+    const path = String(input).split("?")[0];
+    if (path === "/v1/identity/events") {
+      return { ok: true, status: 200, headers: { get: () => null }, body: stream.body };
+    }
+    if (path === "/v1/auth/whoami") {
+      return json(200, {
+        tenantId: "t-1",
+        account: { id: "acc-1", username: "lina", displayName: "李娜", kind: "human" },
+        permissions: { "app.read": "tenant", "team_bot.read": "tenant" },
+      });
+    }
+    if (path === "/v1/team-bots") {
+      teamListCalls += 1;
+      return json(200, { teamBots: [teamRow("server mission")] });
+    }
+    if (path === "/v1/team-bots/team-1") {
+      teamDetailCalls += 1;
+      return json(200, { teamBot: teamRow("server mission") });
+    }
+    if (path === "/v1/sessions") return json(200, { sessions: [] });
+    if (path === "/v1/bots") return json(200, { bots: [] });
+    return json(404, { error: "not found" });
+  }) as unknown as FetchLike;
+
+  setup(fetchImpl, { "app.read": "tenant", "team_bot.read": "tenant" });
+  await botAccess.loadTeams();
+  await botAccess.loadTeam("team-1");
+  expect(teamListCalls).toBe(1);
+  expect(teamDetailCalls).toBe(1);
+
+  botAccess.setTeamMission("我的未保存使命");
+  expect(botAccess.teamChanges().length).toBe(1);
+
+  identityStream.sync("ok");
+  await waitFor(() => identityStream.state() === "open", "stream open");
+
+  stream.push(frame("all"));
+  await waitFor(() => teamListCalls === 2, "team list refresh");
+  await sleep(150);
+  expect(botAccess.teamDraft()?.mission).toBe("我的未保存使命");
+  expect(botAccess.teamChanges().length).toBe(1);
+  expect(botAccess.teamStale()).toBe(true);
+  expect(teamDetailCalls).toBe(1);
+
+  await botAccess.applyStaleTeam();
+  expect(botAccess.teamStale()).toBe(false);
+  expect(botAccess.teamDraft()?.mission).toBe("server mission");
+  expect(botAccess.teamChanges().length).toBe(0);
 
   identityStream.stop();
 });

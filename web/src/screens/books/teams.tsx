@@ -600,6 +600,27 @@ export function TeamPage(props: { teamId: string }) {
               <If when={botAccess.teamNotice() !== null}>
                 <StateNote tone="success" icon="check" text={botAccess.teamNotice() ?? ""} testID="team-notice" />
               </If>
+              <If when={botAccess.teamStale()}>
+                <View testID="team-stale" style={{ flexDirection: "column", gap: space.sm }}>
+                  <StateNote tone="warning" icon="alert" text="数据已更新 · 你的未保存修改仍在" />
+                  <View style={{ flexDirection: "row", gap: space.sm, flexWrap: "wrap" }}>
+                    <Button
+                      variant="outline"
+                      label="应用服务端"
+                      accessibilityLabel="应用服务端最新数据"
+                      onPress={() => void botAccess.applyStaleTeam()}
+                      style={touchStyle()}
+                    />
+                    <Button
+                      variant="ghost"
+                      label="保留我的修改"
+                      accessibilityLabel="保留我的修改"
+                      onPress={() => botAccess.keepStaleTeamDraft()}
+                      style={touchStyle()}
+                    />
+                  </View>
+                </View>
+              </If>
               <If when={botAccess.teamActionError() !== null && !teamActionErrorSurfaceOpen()}>
                 <StateNote tone="danger" icon="alert" text={botAccess.teamActionError() ?? ""} testID="team-action-error" />
               </If>

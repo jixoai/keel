@@ -460,6 +460,10 @@ class BotAccessStore {
    * form can attribute an error without matching prose. */
   readonly botActionFailure = signal<AccessFailure | null>(null);
   readonly botNotice = signal<string | null>(null);
+  /** A coarse invalidation arrived while the open editor had unsaved input.
+   * The list already updated; the detail is kept so the draft is never
+   * overwritten. The reader applies the server detail or keeps editing. */
+  readonly botStale = signal(false);
   private botToken = 0;
 
   // ---- keys ----------------------------------------------------------------
@@ -506,6 +510,9 @@ class BotAccessStore {
   readonly teamSaveError = signal<string | null>(null);
   readonly teamActionError = signal<string | null>(null);
   readonly teamNotice = signal<string | null>(null);
+  /** The TeamBot counterpart of `botStale`: a coarse refresh kept the dirty
+   * mission/roster draft instead of overwriting it. */
+  readonly teamStale = signal(false);
   readonly teamStarting = signal(false);
   private teamToken = 0;
 
@@ -629,6 +636,7 @@ class BotAccessStore {
     const api = this.api();
     const token = ++this.botToken;
     this.botDetailId.set(botId);
+    this.botStale.set(false);
     if (!api?.getBot) {
       this.botDetailError.set({ status: null, message: "这个传输不提供 Bot 详情。", unavailable: true });
       return;
@@ -870,6 +878,7 @@ class BotAccessStore {
       this.botDetail.set(updated);
       this.botDraft.set(draftOf(updated));
       this.botSaved.set(draftOf(updated));
+      this.botStale.set(false);
       this.bots.update((rows) => rows.map((row) => (row.botId === updated.botId ? { ...row, ...updated } : row)));
       this.botNotice.set(`已登记 ${changes.length} 项变更 · 已写入记录 05。`);
       return { ok: true, applied: changes.length, total: changes.length };
@@ -1202,6 +1211,7 @@ class BotAccessStore {
     const api = this.api();
     const token = ++this.teamToken;
     this.teamDetailId.set(teamId);
+    this.teamStale.set(false);
     if (!api?.getTeamBot) {
       this.teamDetailError.set({ status: null, message: "这个传输不提供团队详情。", unavailable: true });
       return;
@@ -1344,6 +1354,7 @@ class BotAccessStore {
       this.teamDetail.set(updated);
       this.teamDraft.set({ mission: updated.mission, roster: updated.roster.map((seat) => ({ ...seat })) });
       this.teamSaved.set({ mission: updated.mission, roster: updated.roster.map((seat) => ({ ...seat })) });
+      this.teamStale.set(false);
       this.teams.update((rows) => rows.map((row) => (row.teamBotId === updated.teamBotId ? { ...row, ...updated } : row)));
       this.teamNotice.set(`已登记 ${changes.length} 项变更 · 影响下一次启动，不影响正在运行的会话。`);
       return { ok: true, applied: changes.length, total: changes.length };
@@ -1916,8 +1927,15 @@ class BotAccessStore {
     if (bots && can("bot.read")) {
       const botId = this.botDetailId();
       if (botId && this.botDetail()) {
-        await this.loadBot(botId);
-        if (this.botKeysLoaded() && can("bot.manage")) await this.loadBotKeys(botId);
+        if (this.botChanges().length > 0) {
+          // Input must not be lost. The list above already carries the
+          // server's answer; keep the editor and its draft and let the reader
+          // decide when to apply the detail.
+          this.botStale.set(true);
+        } else {
+          await this.loadBot(botId);
+          if (this.botKeysLoaded() && can("bot.manage")) await this.loadBotKeys(botId);
+        }
       }
     }
     if (teams && can("team_bot.read") && (this.teamsAttempted || this.teams().length > 0)) {
@@ -1925,7 +1943,13 @@ class BotAccessStore {
     }
     if (teams && can("team_bot.read")) {
       const teamId = this.teamDetailId();
-      if (teamId && this.teamDetail()) await this.loadTeam(teamId);
+      if (teamId && this.teamDetail()) {
+        if (this.teamChanges().length > 0) {
+          this.teamStale.set(true);
+        } else {
+          await this.loadTeam(teamId);
+        }
+      }
     }
     // A role/profile change alters the persona names beside a Bot; profiles are
     // only re-read when that projection had been loaded.
@@ -1933,6 +1957,33 @@ class BotAccessStore {
       this.profilesAttempted = false;
       this.ensureProfiles();
     }
+  }
+
+  /** Apply the server detail that arrived while a dirty Bot draft was open.
+   * The list already updated; this replaces the editor and clears the stale
+   * marker. A failed read keeps the current draft and surfaces the error. */
+  async applyStaleBot(): Promise<void> {
+    const botId = this.botDetailId();
+    this.botStale.set(false);
+    if (botId) await this.loadBot(botId);
+  }
+
+  /** Keep the dirty Bot draft. The next save takes the normal save path, so
+   * the refresh itself never discards the reader's input. */
+  keepStaleBotDraft(): void {
+    this.botStale.set(false);
+  }
+
+  /** TeamBot counterpart of `applyStaleBot`. */
+  async applyStaleTeam(): Promise<void> {
+    const teamId = this.teamDetailId();
+    this.teamStale.set(false);
+    if (teamId) await this.loadTeam(teamId);
+  }
+
+  /** Keep the dirty TeamBot mission/roster draft. */
+  keepStaleTeamDraft(): void {
+    this.teamStale.set(false);
   }
 
   // ---- boot / clear --------------------------------------------------------
@@ -1965,6 +2016,7 @@ class BotAccessStore {
     this.botSaveError.set(null);
     this.botActionError.set(null);
     this.botNotice.set(null);
+    this.botStale.set(false);
     this.botKeys.set([]);
     this.botKeysError.set(null);
     this.botKeysLoading.set(false);
@@ -1988,6 +2040,7 @@ class BotAccessStore {
     this.teamSaveError.set(null);
     this.teamActionError.set(null);
     this.teamNotice.set(null);
+    this.teamStale.set(false);
     this.teamStarting.set(false);
     this.startedRuns.set({});
     this.run.set(null);

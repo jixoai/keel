@@ -34,11 +34,14 @@ import (
 // bounded busy retries) and that must not hold watchMu. stop is nil until the
 // start attempt finishes (or forever, when it failed); stopped marks an entry
 // that lost its last subscriber (or the Store closed) while the start was still
-// in flight, so the starter must stop the probe it just created.
+// in flight, so the starter must stop the probe it just created. dead marks an
+// entry whose probe exited (a failed PRAGMA read, a closed pool); it is removed
+// from the map so no later subscriber can share a watcher that will never fire.
 type tenantEventWatch struct {
 	refs    int
 	stop    func()
 	stopped bool
+	dead    bool
 }
 
 // retainTenantWatch adds one subscriber reference to the tenant's probe,
@@ -54,7 +57,7 @@ func (s *Store) retainTenantWatch(tenantID uuid.UUID) {
 	if s.watchTenants == nil {
 		s.watchTenants = make(map[uuid.UUID]*tenantEventWatch)
 	}
-	if w := s.watchTenants[tenantID]; w != nil {
+	if w := s.watchTenants[tenantID]; w != nil && !w.dead {
 		w.refs++
 		s.watchMu.Unlock()
 		return
@@ -75,7 +78,7 @@ func (s *Store) retainTenantWatch(tenantID uuid.UUID) {
 // function stops the probe itself instead of leaking it.
 func (s *Store) startTenantWatch(tenantID uuid.UUID, w *tenantEventWatch) {
 	ctx, cancel := context.WithCancel(context.Background())
-	stop, err := s.sqlite.watchTenantEvents(ctx, tenantID, func() {
+	stop, done, err := s.sqlite.watchTenantEvents(ctx, tenantID, func() {
 		// One file, one probe, two surfaces: a tenant commit may be a session
 		// event, an identity row, or both. Each bus ignores the signal when it
 		// has no subscriber for this tenant.
@@ -106,6 +109,50 @@ func (s *Store) startTenantWatch(tenantID uuid.UUID, w *tenantEventWatch) {
 	s.watchMu.Unlock()
 	if abandoned {
 		stopWatch()
+	}
+	if done == nil {
+		return
+	}
+	// A probe can die without an explicit stop (a failed PRAGMA read, a closed
+	// pool). Its entry must not stay in the map: new subscribers would share a
+	// watcher that will never fire again. watchTenantExited drops the entry and,
+	// while subscribers are still live, starts a fresh probe for them so their
+	// existing bus channels recover without a reconnect.
+	go func() {
+		<-done
+		s.watchTenantExited(tenantID, w)
+	}()
+}
+
+// watchTenantExited removes a probe entry after its fanout goroutine exited.
+// The delete and the replacement entry are published in one watchMu critical
+// section, so a concurrent release either decrements the old entry (before) or
+// the replacement (after), never a count that has already moved. When
+// subscribers are still registered, their reference count moves to a fresh
+// entry and a new probe starts; the subscribers' bus channels are unchanged.
+func (s *Store) watchTenantExited(tenantID uuid.UUID, w *tenantEventWatch) {
+	s.watchMu.Lock()
+	if s.watchTenants[tenantID] != w {
+		s.watchMu.Unlock()
+		return
+	}
+	refs := w.refs
+	w.dead = true
+	delete(s.watchTenants, tenantID)
+	var next *tenantEventWatch
+	if refs > 0 {
+		if existing := s.watchTenants[tenantID]; existing != nil {
+			// A concurrent subscriber already started a replacement; it
+			// inherits the live references.
+			existing.refs += refs
+		} else {
+			next = &tenantEventWatch{refs: refs}
+			s.watchTenants[tenantID] = next
+		}
+	}
+	s.watchMu.Unlock()
+	if next != nil {
+		s.startTenantWatch(tenantID, next)
 	}
 }
 
@@ -172,17 +219,17 @@ func (s *Store) watchTenantCount() int {
 // while subscribers depend on it) and holds it until stop runs. ctx bounds
 // startup only; the returned stop is idempotent and stops the probe and the
 // reference together.
-func (b *sqliteBackend) watchTenantEvents(ctx context.Context, tenantID uuid.UUID, signal func()) (func(), error) {
+func (b *sqliteBackend) watchTenantEvents(ctx context.Context, tenantID uuid.UUID, signal func()) (func(), <-chan struct{}, error) {
 	db, release, err := b.tenantDB(ctx, tenantID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	watchCtx, cancel := context.WithCancel(ctx)
 	wake, stopWatch, err := db.WatchDataVersion(watchCtx)
 	if err != nil {
 		cancel()
 		release()
-		return nil, err
+		return nil, nil, err
 	}
 	b.watchActive.Add(1)
 	done := make(chan struct{})
@@ -215,7 +262,7 @@ func (b *sqliteBackend) watchTenantEvents(ctx context.Context, tenantID uuid.UUI
 			<-done
 		})
 	}
-	return stop, nil
+	return stop, done, nil
 }
 
 // activeWatches is the test/evidence seam for the probe goroutines.

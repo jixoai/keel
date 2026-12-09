@@ -68,3 +68,65 @@ single-kind fact MUST keep re-reading only its own projection.
 
 - **WHEN** an `all` fact arrives and a projection was never loaded
 - **THEN** the client does not request that projection
+
+### Requirement: A coarse fact re-reads only loaded, permitted projections
+
+An `all` fact MUST expand only to projections the client already loaded and
+that the signed-in principal may read. It MUST NOT issue a request the
+capability gate (`can(key)`) would reject, including a session-list fetch by a
+principal without `session.read` or by a client that never opened the list.
+
+#### Scenario: an `all` fact with an unloaded sessions projection
+
+- **WHEN** an `all` fact arrives and the reader never loaded the session list
+- **THEN** the client issues no `/v1/sessions` request and other loaded
+  projections still refresh
+
+#### Scenario: a revocation precedes the coarse fact
+
+- **WHEN** the reader loaded the session list and then lost `session.read`
+  before an `all` fact arrives
+- **THEN** the client issues no `/v1/sessions` request that the server would
+  refuse
+
+### Requirement: A live `all` refresh never discards unsaved input
+
+When an `all` fact reaches a Bot or TeamBot detail editor whose draft differs
+from the last saved state, the client MUST update the list projections, MUST
+NOT overwrite the open detail's draft, and MUST surface a non-blocking
+affordance that lets the reader apply the server detail or keep the draft.
+An editor without a dirty draft MUST still be re-read so the open page stays
+current.
+
+#### Scenario: a coarse frame arrives while a Bot draft is dirty
+
+- **WHEN** the reader has typed an unsaved Bot instruction and an `all` frame
+  arrives
+- **THEN** the Bot list re-reads and shows the server's rows
+- **AND** the editor keeps the typed draft and shows the stale affordance
+- **WHEN** the reader chooses 应用服务端
+- **THEN** the detail re-reads and the draft becomes the server's state
+
+#### Scenario: a TeamBot mission draft survives a coarse frame
+
+- **WHEN** an unsaved TeamBot mission is open and an `all` frame arrives
+- **THEN** the TeamBot list re-reads and the mission/roster draft is kept until
+  the reader applies the server detail or keeps editing
+
+### Requirement: A dead probe is replaced, not shared
+
+A cross-process probe can exit without an explicit stop (a failed
+`data_version` read, a closed pool). The store MUST drop that tenant's probe
+entry so no later subscriber shares a watcher that will never fire again.
+While subscribers remain registered, the store MUST start a fresh probe for
+them so their existing wake channels recover without a reconnect; a later
+subscriber MUST likewise start a working probe.
+
+#### Scenario: the probe dies under a live subscriber
+
+- **WHEN** a tenant probe exits on its own while an identity subscriber is
+  still registered
+- **THEN** the store starts a replacement probe and the next commit made by
+  another process wakes that subscriber
+- **AND** a subscription created after the death starts a working probe of
+  its own

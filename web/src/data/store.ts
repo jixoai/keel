@@ -456,6 +456,11 @@ class KeelStore {
   readonly identity = signal<WhoAmI | null>(null);
   readonly sessions = signal<SessionSummary[]>([]);
   readonly sessionsLoading = signal(true);
+  /** True once this signed-in account's session list was actually read. An
+   * identity `all` fact refreshes the list only when it had been loaded; a
+   * reader without `session.read`, or a projection never opened, must not
+   * trigger a read the server would refuse. */
+  readonly sessionsLoaded = signal(false);
   readonly sessionsError = signal<string | null>(null);
   readonly activeId = signal<string | null>(null);
   readonly conversation = signal<ConversationView | null>(null);
@@ -1185,6 +1190,7 @@ class KeelStore {
     this.closeStream();
     resetFileTickets();
     this.sessions.set([]);
+    this.sessionsLoaded.set(false);
     this.activeId.set(null);
     this.conversation.set(null);
     this.identity.set(null);
@@ -3178,6 +3184,7 @@ class KeelStore {
     try {
       const rows = await this.client.listSessions(60);
       this.mergeSessions(rows);
+      this.sessionsLoaded.set(true);
       this.sessionsError.set(null);
       void this.enrich(rows);
     } catch (error) {

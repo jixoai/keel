@@ -29,6 +29,19 @@
       projections (accounts/permissions/bots/teams/sessions/plugins) through the
       existing 40ms coalescing window; single-kind facts keep their behavior.
       Verify: `cd web && nsh test --target tui src/data/identity-stream.test.ts`.
+- [x] 3.2 A live `all` refresh updates the Bot/TeamBot lists but keeps an open
+      dirty editor and shows the stale affordance (apply server / keep draft).
+      Verify: `identity stream: an all fact keeps a dirty Bot draft ...` and
+      `identity stream: an all fact keeps a dirty TeamBot draft ...` in
+      `src/data/identity-stream.test.ts`.
+- [x] 3.3 A probe that exits on its own leaves no shared dead entry: live
+      subscribers get a replacement probe and a later subscriber starts a
+      working one. Verify:
+      `go test ./internal/store/ -run TestSQLiteTenantWatchRecoversAfterProbeDeath`.
+- [x] 3.4 An `all` fact refreshes the session list only when it was loaded and
+      `session.read` is held; an unloaded or revoked projection issues no
+      request. Verify:
+      `identity stream: an all fact never fetches an unloaded or denied sessions projection`.
 
 ## 4. Regression and evidence
 
