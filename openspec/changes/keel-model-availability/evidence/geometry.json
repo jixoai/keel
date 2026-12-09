@@ -1,6 +1,6 @@
 {
   "change": "keel-model-availability",
-  "generatedAt": "2026-12-09T14:03:54.308Z",
+  "generatedAt": "2026-12-09T15:03:11.234Z",
   "base": "http://127.0.0.1:13696",
   "builds": {
     "after": "/tmp/keel-model-126-after/Keel",
@@ -132,6 +132,14 @@
       "label": "after 390: 配置不完整的 Provider（徽标 不可用，模型行 不可执行）"
     },
     {
+      "name": "after-390-12-missing-credential-source.png",
+      "label": "after 390: api-key Provider 缺凭据来源（服务器 issue + 未配置徽标）"
+    },
+    {
+      "name": "after-390-13-incomplete-probe.png",
+      "label": "after 390: 配置不完整 Provider 的探测结果（配置不完整 + 原始原因）"
+    },
+    {
       "name": "after-390-10-registry-missing.png",
       "label": "after 390: 注册表读取失败时的 Provider 徽标（无解析行）"
     },
@@ -178,6 +186,14 @@
     {
       "name": "after-1280-11-incomplete-provider.png",
       "label": "after 1280: 配置不完整的 Provider（徽标 不可用，模型行 不可执行）"
+    },
+    {
+      "name": "after-1280-12-missing-credential-source.png",
+      "label": "after 1280: api-key Provider 缺凭据来源（服务器 issue + 未配置徽标）"
+    },
+    {
+      "name": "after-1280-13-incomplete-probe.png",
+      "label": "after 1280: 配置不完整 Provider 的探测结果（配置不完整 + 原始原因）"
     },
     {
       "name": "after-1280-10-registry-missing.png",
@@ -917,6 +933,11 @@
           "modelState": "不可执行",
           "cardText": "Solo OpenAI 兼容 · 服务地址未设置 不可用 不可用：Provider 的接口地址没有通过校 验。 api.baseUrl · base URL is required DeepSeek V4.1 Flash 不可执行 上下文 128K · 输出上限 8,192 输入价 USD 0.27 · 输出价 USD 1.10 每 1M tokens env:S2API_KEY 配置"
         },
+        "missingCredentialSource": {
+          "providerBadge": "未配置",
+          "cardText": "NoSource OpenAI 兼容 · https://nosource.example/v1 未配置 不可用：Provider 没有写凭据：需要环境变 量名或密钥引用。 access · access environment variable name or secret reference is required DeepSeek V4.1 Flash 不可执行 上下文 128K · 输出上限 8,192 输入价 USD 0.27 · 输出价 USD 1.10 每 1M tokens 凭据未设置 配置"
+        },
+        "missingSourceProbe": "配置不完整 0 ms · 服务端 0 个模型 the provider configuration is incomplete; no request was sent",
         "registryMissing": {
           "labels": [
             "不可用",
@@ -1364,6 +1385,11 @@
           "modelState": "不可执行",
           "cardText": "Solo OpenAI 兼容 · 服务地址未设置 不可用 不可用：Provider 的接口地址没有通过校验。 api.baseUrl · base URL is required DeepSeek V4.1 Flash 不可执行 上下文 128K · 输出上限 8,192 · 输入价 USD 0.27 · 输出价 USD 1.10 · （每 1M tokens） 参数 env:S2API_KEY 复制 配置"
         },
+        "missingCredentialSource": {
+          "providerBadge": "未配置",
+          "cardText": "NoSource OpenAI 兼容 · https://nosource.example/v1 未配置 不可用：Provider 没有写凭据：需要环境变量名或密钥引用。 access · access environment variable name or secret reference is required DeepSeek V4.1 Flash 不可执行 上下文 128K · 输出上限 8,192 · 输入价 USD 0.27 · 输出价 USD 1.10 · （每 1M tokens） 参数 凭据未设置 复制 配置"
+        },
+        "missingSourceProbe": "配置不完整 0 ms · 服务端 0 个模型 the provider configuration is incomplete; no request was sent",
         "registryMissing": {
           "labels": [
             "不可用",
@@ -1613,6 +1639,18 @@
       }
     },
     {
+      "id": "missing-credential-source-390",
+      "label": "390 api-key 缺凭据来源：卡片 issue 与探测 invalid_config",
+      "ok": true,
+      "detail": {
+        "missingSource": {
+          "providerBadge": "未配置",
+          "cardText": "NoSource OpenAI 兼容 · https://nosource.example/v1 未配置 不可用：Provider 没有写凭据：需要环境变 量名或密钥引用。 access · access environment variable name or secret reference is required DeepSeek V4.1 Flash 不可执行 上下文 128K · 输出上限 8,192 输入价 USD 0.27 · 输出价 USD 1.10 每 1M tokens 凭据未设置 配置"
+        },
+        "probeState": "配置不完整 0 ms · 服务端 0 个模型 the provider configuration is incomplete; no request was sent"
+      }
+    },
+    {
       "id": "registry-missing-390",
       "label": "390 注册表失败时所有 Provider 徽标是 不可用",
       "ok": true,
@@ -1647,6 +1685,18 @@
         "providerBadge": "不可用",
         "modelState": "不可执行",
         "cardText": "Solo OpenAI 兼容 · 服务地址未设置 不可用 不可用：Provider 的接口地址没有通过校验。 api.baseUrl · base URL is required DeepSeek V4.1 Flash 不可执行 上下文 128K · 输出上限 8,192 · 输入价 USD 0.27 · 输出价 USD 1.10 · （每 1M tokens） 参数 env:S2API_KEY 复制 配置"
+      }
+    },
+    {
+      "id": "missing-credential-source-1280",
+      "label": "1280 api-key 缺凭据来源：卡片 issue 与探测 invalid_config",
+      "ok": true,
+      "detail": {
+        "missingSource": {
+          "providerBadge": "未配置",
+          "cardText": "NoSource OpenAI 兼容 · https://nosource.example/v1 未配置 不可用：Provider 没有写凭据：需要环境变量名或密钥引用。 access · access environment variable name or secret reference is required DeepSeek V4.1 Flash 不可执行 上下文 128K · 输出上限 8,192 · 输入价 USD 0.27 · 输出价 USD 1.10 · （每 1M tokens） 参数 凭据未设置 复制 配置"
+        },
+        "probeState": "配置不完整 0 ms · 服务端 0 个模型 the provider configuration is incomplete; no request was sent"
       }
     },
     {
@@ -2455,7 +2505,7 @@
       "ok": true,
       "detail": {
         "uncovered": 0,
-        "surfaces": 16
+        "surfaces": 17
       }
     },
     {
@@ -2467,7 +2517,7 @@
   ],
   "errors": [],
   "build": {
-    "commit": "cbddfd4a554dc5052d1e7cb9eab3ffa4a701f361",
+    "commit": "09a43b799427aa91e3af4d0abc6fe9e9e5bb069e",
     "branch": "fix/keel-model-availability",
     "dirtyFiles": []
   },
@@ -2566,6 +2616,17 @@
         ]
       },
       {
+        "surface": "#126 api-key 缺凭据来源：服务器 issue、卡片徽标与探测 invalid_config（after-only）",
+        "files": [
+          "web/src/data/fixture.ts",
+          "web/src/screens/settings.tsx"
+        ],
+        "evidence": [
+          "after-*-12-missing-credential-source.png",
+          "after-*-13-incomplete-probe.png"
+        ]
+      },
+      {
         "surface": "ModelMetadataDialog：摘要标签、首屏价格与高级折叠",
         "files": [
           "web/src/screens/settings.tsx",
@@ -2628,8 +2689,8 @@
     "uncovered": 0
   },
   "totals": {
-    "screenshots": 44,
-    "checks": 50,
+    "screenshots": 48,
+    "checks": 52,
     "failedChecks": 0,
     "errors": 0
   }

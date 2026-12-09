@@ -67,8 +67,9 @@
 - [x] 4.4 证据脚本重跑：凭据缺失模型行 before/after、IssueLine 中文主行、
       高级 44px；coverage/exemption 表、UNCOVERED=0、构建提交标注。
       Evidence: `openspec/changes/keel-model-availability/evidence/`。
-      评审追加：注册表失败态与 Provider 不完整态（after-only，各自带夹具
-      开关）、`settings-models-diagnostics` 44px 测量。
+      评审追加：注册表失败态、Provider 不完整态、api-key 缺凭据来源的卡片与
+      探测类别（after-only，各自带夹具开关）、`settings-models-diagnostics`
+      44px 测量；报告注明 44px 是按钮盒子几何，不是 hover 截图。
 
 ## 5. 收口
 
