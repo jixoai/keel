@@ -68,8 +68,9 @@ macOS 的 `keel install` 用同一个二进制生成 ad-hoc 签名的 `.app`。*
 完成**。v0.6.2 的 Windows 验收覆盖旧的自包含布局，不能用来认证这个新产物。不要仅凭交叉
 编译绿灯宣称 Windows 已验证。
 
-TUI 不是打包产物：`nsh package` 没有 `tui` target，所以 `keel tui` 只能跑在开发宿主
-（`nsh run --target tui`）或嵌入的 `nsh-platform-tui` 上（`web/README.md:283`）。
+`keel tui` 跑在开发宿主（`nsh run --target tui`）或嵌入的 `nsh-platform-tui` 上
+（`web/README.md:285`）。NSH 0.9 起 `nsh package --target tui` 可打包终端产物，但 keel 的
+发布流水线目前仍不带 TUI 产物。
 
 ## 4. 流水线顺序
 

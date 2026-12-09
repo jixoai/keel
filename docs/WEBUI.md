@@ -53,11 +53,13 @@ script，第三方部署的 CSP 只要允许同源脚本（`script-src 'self'`�
 
 ## 4. NSH 版本策略
 
-**pin release `v0.8.1`**（`nsh 0.8.1 (98b97b1)`，2026-12-04 由 0.8.0 (9a8afff) 升级；
-不再跟随 nightly，理由见 `web/README.md`）：`Speech` 在官方 `nsh-extra` 0.8 模块
+**pin release `v0.9.0`**（`nsh 0.9.0 (24aaed6)`，2026-12-09 由 0.8.1 (98b97b1) 升级；
+不再跟随 nightly，理由见 `web/README.md`）：`Speech` 在官方 `nsh-extra` 0.9 模块
 （`nsh add nsh-extra --features speech`，`app.fake("nsh-extra/speech", ...)`）；web 打包需要
 rustup 的 `wasm32-unknown-unknown`、`llvm-tools` 与 `wasm-bindgen-cli 0.2.129`；macOS 原生包
-固定 Rust 1.100.1。需要新特性直接向作者提。
+固定 Rust 1.100.1。0.9 的 breaking change 主要是 Rust API 重命名、移除 `nsh.json`
+`window.defaultVisible`、检查更严与 RichEditor `listMarker` 拆分（本仓 composer 已改用
+`bulletMarker`/`orderedMarker`）。需要新特性直接向作者提。
 
 ## 5. 内置 Open Intelligent 组件库
 

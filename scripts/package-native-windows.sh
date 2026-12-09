@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Cross-package the NSH Windows native client and embed it as the Go asset.
 #
-# NSH 0.8 builds the Windows runner with Rust/MSVC. cargo-xwin supplies the
+# NSH 0.9 builds the Windows runner with Rust/MSVC. cargo-xwin supplies the
 # Windows SDK/CRT and lld-link; the rustup shim below keeps a custom cargo fork
 # off PATH, exactly like scripts/package-native.sh does for macOS. The runner is
 # x86_64 because the Go Windows release target is windows/amd64.
@@ -17,14 +17,14 @@ host="$(rustup run stable rustc -vV 2>/dev/null | sed -n 's/^host: //p')"
 toolchain="${NSH_RUST_TOOLCHAIN:-1.100.1-${host:-aarch64-apple-darwin}}"
 
 if ! command -v nsh >/dev/null 2>&1; then
-  echo "package-native-windows: nsh 0.8.x is required" >&2
+  echo "package-native-windows: nsh 0.9.x is required" >&2
   exit 1
 fi
 nsh_version="$(nsh --version 2>/dev/null | awk '{print $2}')"
 case "$nsh_version" in
-  0.8.*) ;;
+  0.9.*) ;;
   *)
-    echo "package-native-windows: nsh 0.8.x is required (found ${nsh_version:-unknown})" >&2
+    echo "package-native-windows: nsh 0.9.x is required (found ${nsh_version:-unknown})" >&2
     exit 1
     ;;
 esac

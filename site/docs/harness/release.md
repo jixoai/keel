@@ -77,9 +77,9 @@ real-machine verification is still pending**. The v0.6.2 Windows acceptance cove
 the older self-contained layout and does not certify this artifact. Do not call a
 Windows asset verified from a green cross-build alone.
 
-The TUI is not a packaged artifact: `nsh package` has no `tui` target, so `keel tui` runs from a
-development host (`nsh run --target tui`) or an embedded `nsh-platform-tui`
-(`web/README.md:283`).
+The TUI runs from a development host (`nsh run --target tui`) or an embedded
+`nsh-platform-tui` (`web/README.md:285`). NSH 0.9 added `nsh package --target tui`,
+but keel's release pipeline does not ship a TUI artifact yet.
 
 ## 4. The pipeline, in order
 
