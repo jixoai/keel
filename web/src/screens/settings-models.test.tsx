@@ -14,7 +14,7 @@ const HARNESS = "./settings-models.harness.tsx";
 
 const openModels = () => open(HARNESS, { host: { params: { fixture: true } } });
 
-test("TUI: 模型分区——当前默认区显示 provider 与模型，只有更换/刷新两个动作", async () => {
+test("TUI: 模型分区——当前默认区显示 provider 与模型，常态只有一个「更换」动作", async () => {
   const app = await openModels();
   await app.waitFor("id:settings-default-model");
 
@@ -27,9 +27,11 @@ test("TUI: 模型分区——当前默认区显示 provider 与模型，只有�
   expect(texts).toContain("部署默认");
   expect(texts).toContain("第 3 版");
 
-  // The card's whole action set is 更换 + 刷新.
+  // The normal path is one action: 更换. `重新读取` is the failure recovery
+  // and does not appear while the read is healthy (P0-2: no manual-refresh
+  // data path).
   expect(app.shows("id:settings-change-default")).toBe(true);
-  expect(app.shows("id:settings-refresh-models")).toBe(true);
+  expect(app.shows("id:settings-refresh-models")).toBe(false);
 });
 
 test("TUI: 模型分区——一个 provider 一张卡片，带已配置/不可用徽标与模型 chips", async () => {
@@ -306,6 +308,9 @@ test("TUI: 模型参数——编辑上下文/输出/模态/能力与价格，保
   await app.clear("id:model-pricing-input");
   await app.type("id:model-pricing-input", "0.5");
   await app.clear("id:model-pricing-cache-read");
+  // 模态与思考档 live under the §2.6 高级 disclosure now.
+  await app.press("id:model-advanced");
+  await app.waitFor("id:model-input-image");
   await app.press("id:model-input-image");
   await app.press("id:model-reasoning-minimal");
   // The form is longer than the hosted viewport; the reader scrolls to the
@@ -316,7 +321,7 @@ test("TUI: 模型参数——编辑上下文/输出/模态/能力与价格，保
   await app.waitFor("id:model-metadata-dialog", { state: "gone" });
   // The card's fact line reflects the saved values (the fixture resolves the
   // exact providerModelRules entry, as the server does).
-  await app.waitFor("text:/200K 上下文 · 16,384 输出 · 输入 USD 0.50/");
+  await app.waitFor("text:/上下文 200K · 输出上限 16,384/");
   // The saved document carries ONE exact rule for this model. The advanced
   // editor shows the app's live document (the test's module store is a
   // different instance, so the UI is the honest read).
@@ -376,7 +381,7 @@ test("TUI: 模型参数——清空上下文与输出上限写成 null，卡片�
   await app.press("id:model-metadata-save");
   await app.waitFor("id:model-metadata-dialog", { state: "gone" });
   // Missing is 未声明, never the resolver's zero default.
-  await app.waitFor("text:/上下文未声明 · 输出未声明/");
+  await app.waitFor("text:/上下文未声明 · 输出上限未声明/");
 
   await app.scroll("id:settings-models-scroll", 4000);
   await app.press("id:settings-advanced");
@@ -409,7 +414,7 @@ test("TUI: 模型参数——原样保存是 no-op，不新增规则也不写 fa
   // no capability can be silently rewritten.
   expect(rules.some((row) => row.providerId === "s2api" && row.modelId === "deepseek-v4.1-flash")).toBe(false);
   // The card's facts are intact.
-  expect(app.texts().join("\n")).toContain("128K 上下文");
+  expect(app.texts().join("\n")).toContain("上下文 128K");
 });
 
 test("TUI: 模型参数——凭据不可解析的模型按解析视图回填，原样保存不写空能力", async () => {
@@ -418,7 +423,7 @@ test("TUI: 模型参数——凭据不可解析的模型按解析视图回填，
   // but the settings view resolves its facts: the card shows them instead of
   // 未声明.
   await app.waitFor("id:provider-card-anthropic");
-  await app.waitFor("text:/200K 上下文/");
+  await app.waitFor("text:/上下文 200K/");
   await app.press("id:provider-model-edit-anthropic-claude-sonnet-5");
   await app.waitFor("id:model-metadata-dialog");
 
@@ -443,7 +448,7 @@ test("TUI: 模型参数——凭据不可解析的模型按解析视图回填，
   // No rule, therefore no `text:false` flags and no `reasoningLevel:null`: the
   // model keeps every capability it had.
   expect(rules.some((row) => row.providerId === "anthropic" && row.modelId === "claude-sonnet-5")).toBe(false);
-  expect(app.texts().join("\n")).toContain("200K 上下文");
+  expect(app.texts().join("\n")).toContain("上下文 200K");
 });
 
 test("TUI: 模型参数——只改一个字段时其它已解析事实原样保留", async () => {
@@ -474,24 +479,83 @@ test("TUI: 模型参数——只改一个字段时其它已解析事实原样保
 
   // The card keeps the untouched facts.
   const text = app.texts().join("\n");
-  expect(text).toContain("210K 上下文");
-  expect(text).toContain("8,192 输出");
-  expect(text).toContain("输入 USD 3.00 · 输出 USD 15.00");
+  expect(text).toContain("上下文 210K");
+  expect(text).toContain("输出上限 8,192");
+  expect(text).toContain("输入价 USD 3.00 · 输出价 USD 15.00");
 });
 
 // ---- 390 / 1440: the two columns -------------------------------------------
 
 const openModelsAt = (width: number) => open(HARNESS, { width, host: { params: { fixture: true } } });
 
-test("TUI: 模型分区——390 窄屏：卡片事实摘要与「参数」入口仍可读", async () => {
+test("TUI: 模型分区——每个模型带执行状态徽标，不只靠 Provider 配置徽标", async () => {
+  const app = await openModels();
+  await app.waitFor("id:provider-model-state-s2api-deepseek-v4.1-flash");
+  // 可执行 / 未验证 / 不可执行 is the execution fact; 已配置 stays the
+  // provider-level configuration fact.
+  expect(app.shows("id:provider-model-state-anthropic-claude-sonnet-5")).toBe(true);
+  const texts = app.texts();
+  expect(texts.filter((text) => text === "可执行").length).toBeGreaterThanOrEqual(3);
+  expect(texts).toContain("不可执行");
+});
+
+test("TUI: 模型参数——390 首屏是摘要 + 能力 + 价格，模态/思考档在「高级」里", async () => {
+  const app = await openModelsAt(390);
+  await app.waitFor("id:provider-model-edit-s2api-deepseek-v4.1-flash");
+  await app.press("id:provider-model-edit-s2api-deepseek-v4.1-flash");
+  await app.waitFor("id:model-metadata-dialog");
+  expect(app.texts()).toContain("摘要");
+  expect(app.shows("id:model-context-window")).toBe(true);
+  expect(app.shows("id:model-pricing-input")).toBe(true);
+  expect(app.shows("id:model-input-image")).toBe(false);
+  await app.press("id:model-advanced");
+  await app.waitFor("id:model-input-image");
+});
+
+test("TUI: 模型分区——390 窄屏：四段事实完整可读，「参数」入口仍在", async () => {
   const app = await openModelsAt(390);
   await app.waitFor("id:provider-card-s2api");
   const text = app.texts().join("\n");
-  // The facts line wraps instead of truncating away the price.
-  expect(text).toContain("128K 上下文");
-  expect(text).toContain("输入 USD 0.27");
+  // The facts are the four labelled fields and their unit, never the old
+  // ambiguous long sentence.
+  expect(text).toContain("上下文 128K · 输出上限 8,192");
+  expect(text).toContain("输入价 USD 0.27 · 输出价 USD 1.10");
+  expect(text).toContain("每 1M tokens");
+  expect(text).not.toContain("8,192 输出");
+  expect(text).not.toContain("输入 USD 0.27");
   expect(app.shows("id:provider-model-edit-s2api-deepseek-v4.1-flash")).toBe(true);
   expect(app.shows("id:provider-configure-s2api")).toBe(true);
+});
+
+test("TUI: 模型分区——没有 model.read 时显示权限面，点名权限与管理路径", async () => {
+  const app = await open(HARNESS, {
+    width: 390,
+    host: { params: { fixture: true, denyModelRead: true } },
+  });
+  await app.waitFor("id:settings-models-permission");
+  const text = app.texts().join("\n");
+  expect(text).toContain("没有查看模型配置的权限");
+  expect(text).toContain("model.read");
+  expect(text).toContain("租户管理员");
+  // The normal surface (cards and their dialogs) is not behind the wall.
+  expect(app.shows("id:settings-default-model")).toBe(false);
+  expect(app.shows("id:provider-card-s2api")).toBe(false);
+});
+
+test("TUI: 模型分区——whoami 未返回时不闪权限面", async () => {
+  const app = await open(HARNESS, {
+    width: 390,
+    host: { params: { fixture: true, permissionsPending: true } },
+  });
+  await app.waitFor("id:settings-default-model");
+  // The window `finishSignIn` creates: the account is published and the
+  // effective set is empty but not read. A permitted reader must see the
+  // normal card the whole time, never the permission face.
+  for (let index = 0; index < 10; index += 1) {
+    expect(app.shows("id:settings-models-permission")).toBe(false);
+    expect(app.shows("id:settings-default-model")).toBe(true);
+    await app.wait(100);
+  }
 });
 
 test("TUI: 模型参数——390 窄屏：对话框字段与保存动作可见", async () => {
@@ -508,6 +572,21 @@ test("TUI: 模型分区——1440 宽屏：默认模型摘要与 provider 卡片
   const app = await openModelsAt(1440);
   await app.waitFor("id:settings-default-facts");
   const text = app.texts().join("\n");
-  expect(text).toContain("128K 上下文 · 8,192 输出 · 输入 USD 0.27 · 输出 USD 1.10 / 1M tokens");
+  // The desktop keeps one wrapping line with all four labelled facts and the
+  // billing unit; the unit is its own box so it cannot break between 每 and 1M.
+  expect(text).toContain("上下文 128K ·");
+  expect(text).toContain("输入价 USD 0.27 · 输出价 USD 1.10 ·");
+  expect(text).toContain("（每 1M tokens）");
+  expect(text).not.toContain("8,192 输出");
   expect(app.shows("id:provider-card-a6api")).toBe(true);
+});
+
+test("TUI: 模型分区——读取失败后「重新读取」才出现", async () => {
+  const app = await open(HARNESS, {
+    width: 1280,
+    host: { params: { fixture: true, settingsError: "模型配置读取失败：上游 502" } },
+  });
+  await app.waitFor("id:settings-refresh-models");
+  expect(app.texts().join("\n")).toContain("上游 502");
+  expect(app.shows("id:settings-change-default")).toBe(true);
 });

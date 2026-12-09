@@ -86,12 +86,15 @@ import {
   mergeLiveModels,
   metadataEditPatch,
   metadataOf,
+  modelFactsLines,
+  modelFactsOf,
   normalizeReasoningLevels,
   priceSummary,
   providerCredentialSecretName,
   resolvedModelOf,
   secretPreviewLabel,
   windowSummary,
+  type ModelFacts,
   type ModelMetadata,
 } from "../data/model-catalog";
 import {
@@ -110,7 +113,7 @@ import {
 } from "../data/probe-capabilities";
 import { store } from "../data/store";
 import { botAccess } from "../data/bots";
-import { can, canAny, permissionHint } from "../data/permissions";
+import { can, canAny, permissionHint, permissionsLoaded } from "../data/permissions";
 import {
   PRESET_GROUPS,
   defaultRegionOf,
@@ -449,6 +452,10 @@ const providerAddCopyName = signal<string | null>(null);
 
 /** The per-model metadata editor (change keel-model-catalog C). */
 const modelEditorOpen = signal(false);
+/** The editor's §2.6 disclosure: thinking levels, modalities, family and the
+ * capability flags stay collapsed so 摘要 + 能力 + 价格 fit the phone's first
+ * view. */
+const modelAdvancedOpen = signal(false);
 const modelEditorProviderId = signal("");
 const modelEditorModelId = signal("");
 const modelEditorFamily = signal("inherit");
@@ -665,31 +672,71 @@ const protocolLabel = (value: string | undefined): string =>
 
 // ---- shared pieces --------------------------------------------------------
 
-function IssueLine(props: { issue: () => SettingsIssue }) {
+/** A provider issue in the reader's words. The server's message stays as the
+ * secondary line; only the known credential/endpoint cases get a sentence of
+ * our own (we never translate an unknown message into a guess). */
+const issueHumanMessage = (message: string): string => {
+  if (/credential/i.test(message)) {
+    return "服务端没有找到这个 Provider 的凭据；检查密钥引用（env:NAME 或 secret:NAME）是否已配置。";
+  }
+  if (/base[ _-]?url|endpoint/i.test(message)) {
+    return "Provider 的接口地址没有通过校验。";
+  }
+  return message;
+};
+
+function IssueLine(props: { issue: () => SettingsIssue; availability?: boolean }) {
+  const human = () => issueHumanMessage(props.issue().message);
   return (
     <View style={{ flexDirection: "row", alignItems: "flex-start", gap: space.sm }}>
       <Icon name="alert" size={iconSize.xs} tint={color.danger} />
       <View style={{ flex: 1, gap: space.xxs }}>
-        <If when={!!props.issue().field}>
-          <Text style={{ fontFamily: font.mono, fontSize: typeScale.xs, color: color.danger }}>
-            {props.issue().field}
-          </Text>
-        </If>
-        <Text
-          style={{
-            fontSize: typeScale.sm,
-            lineHeight: Math.round(typeScale.sm * lineHeight.normal),
-            color: color.foreground,
-          }}
+        <If
+          when={props.availability === true}
+          else={
+            <View style={{ gap: space.xxs }}>
+              <If when={!!props.issue().field}>
+                {/* A field path is a machine identifier, not prose: mono, muted.
+                    The danger ink stays on the icon and the notice's border. */}
+                <Text style={{ fontFamily: font.mono, fontSize: typeScale.xs, color: color.mutedForeground }}>
+                  {props.issue().field}
+                </Text>
+              </If>
+              <Text
+                style={{
+                  fontSize: typeScale.sm,
+                  lineHeight: Math.round(typeScale.sm * lineHeight.normal),
+                  color: color.foreground,
+                }}
+              >
+                {props.issue().message}
+              </Text>
+            </View>
+          }
         >
-          {props.issue().message}
-        </Text>
+          <Text
+            style={{
+              fontSize: typeScale.sm,
+              lineHeight: Math.round(typeScale.sm * lineHeight.normal),
+              color: color.foreground,
+            }}
+          >
+            {`不可用：${human()}`}
+          </Text>
+          <If when={human() !== props.issue().message || !!props.issue().field}>
+            <Text style={{ fontFamily: font.mono, fontSize: typeScale.xs, color: color.mutedForeground }}>
+              {[props.issue().field, human() !== props.issue().message ? props.issue().message : ""]
+                .filter((part) => !!part)
+                .join(" · ")}
+            </Text>
+          </If>
+        </If>
       </View>
     </View>
   );
 }
 
-function IssueList(props: { issues: () => SettingsIssue[]; label?: string }) {
+function IssueList(props: { issues: () => SettingsIssue[]; label?: string; availability?: boolean }) {
   return (
     <If when={props.issues().length > 0}>
       <View style={{ gap: space.sm }}>
@@ -699,7 +746,7 @@ function IssueList(props: { issues: () => SettingsIssue[]; label?: string }) {
           </Text>
         </If>
         <Each of={props.issues()} key={(issue) => `${issue.field}|${issue.message}`}>
-          {(issue) => <IssueLine issue={issue} />}
+          {(issue) => <IssueLine issue={issue} availability={props.availability} />}
         </Each>
       </View>
     </If>
@@ -1085,6 +1132,80 @@ function AppearanceSection() {
 // dialogs; 模型列表 and 服务商列表 became the model chips and status badges on
 // those cards.
 
+/** Below this window width the settings card is 288px wide (390 viewport, 68px
+ * rail, 16px page + card padding): a model name and its facts cannot share a
+ * row, so the facts stack and `参数` becomes a 44×44 icon button. */
+const MODELS_COMPACT_MAX_WINDOW_PX = 640;
+
+/** The four model facts, in the design's two layouts: capability / price /
+ * unit on three lines when the card is narrow, one wrapping line otherwise.
+ * The wide line is segment texts (never one string), so the `每 1M tokens`
+ * unit is its own shrinking-free box and cannot break between `每` and `1M`.
+ * No `numberOfLines` — a fact is never clipped to make room. The text is
+ * `typeScale.sm` (12px) because it is Chinese prose; only numbers and IDs may
+ * drop to `key`/`xs`/`2xs`. */
+function ModelFactsBlock(props: { facts: ModelFacts; testID?: string; hint?: boolean; title?: string }) {
+  const compact = () => windowSize().width < MODELS_COMPACT_MAX_WINDOW_PX;
+  const factStyle = () => ({
+    fontSize: typeScale.sm,
+    lineHeight: Math.round(typeScale.sm * lineHeight.normal),
+    color: color.mutedForeground,
+  });
+  return (
+    <View
+      testID={props.testID}
+      style={{ flexDirection: "column", gap: space.xxs, minWidth: 0 }}
+    >
+      <If when={!!props.title}>
+        <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>
+          {props.title ?? ""}
+        </Text>
+      </If>
+      <If
+        when={compact()}
+        else={
+          <View
+            style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: space.sm, rowGap: space.xxs, minWidth: 0 }}
+          >
+            <Text style={{ ...factStyle(), flexShrink: 0 }}>{`${props.facts.capability} ·`}</Text>
+            <Text style={{ ...factStyle(), flexShrink: 0 }}>
+              {props.facts.unit !== "" ? `${props.facts.price} ·` : props.facts.price}
+            </Text>
+            <If when={props.facts.unit !== ""}>
+              <Text style={{ ...factStyle(), flexShrink: 0 }}>{`（${props.facts.unit}）`}</Text>
+            </If>
+          </View>
+        }
+      >
+        <View style={{ flexDirection: "column", gap: space.xxs, minWidth: 0 }}>
+          <Text style={factStyle()}>{props.facts.capability}</Text>
+          <Text style={factStyle()}>{props.facts.price}</Text>
+          <If when={props.facts.unit !== ""}>
+            <Text style={factStyle()}>{props.facts.unit}</Text>
+          </If>
+        </View>
+      </If>
+      <If when={props.hint === true && props.facts.unknown}>
+        <Text style={factStyle()}>服务端未返回能力信息，打开「参数」可补充。</Text>
+      </If>
+    </View>
+  );
+}
+
+/** The per-model execution fact. The Provider's 已配置 badge answers the
+ * configuration question; this one answers executability. We use
+ * 可执行 / 未验证 / 不可执行 (§10.4's recommended wording) rather than 可用:
+ * nothing probed the model, and 可用 would overclaim. */
+function modelAvailability(model: ModelView | undefined): {
+  label: string;
+  variant: "success" | "secondary" | "warning";
+} {
+  if (!model) return { label: "未验证", variant: "secondary" };
+  if (model.enabled === false || model.executable === false) return { label: "不可执行", variant: "warning" };
+  if (model.executable === true) return { label: "可执行", variant: "success" };
+  return { label: "未验证", variant: "secondary" };
+}
+
 /** The page's first level: what is in force right now. */
 function CurrentModelCard() {
   const selection = () => store.tenantSelection();
@@ -1105,35 +1226,45 @@ function CurrentModelCard() {
     if (resolved) return providerDisplayName(resolved);
     return current.providerId ? displayNameOf(current.providerId) : "未指定服务商";
   };
+  const actions = () => (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
+      <Button
+        testID="settings-change-default"
+        variant="default"
+        size="sm"
+        label="更换"
+        accessibilityLabel="更换默认模型"
+        onPress={openReplaceDialog}
+        style={touchStyle()}
+      />
+      {/* `重新读取` is the failure recovery, not the normal data path:
+          a save already re-reads the registry. */}
+      <If when={!!store.settingsError()}>
+        <Button
+          testID="settings-refresh-models"
+          variant="ghost"
+          size="sm"
+          icon="refresh"
+          label="重新读取"
+          accessibilityLabel="重新读取模型配置"
+          onPress={() => void store.loadModelsPanel()}
+          style={touchStyle()}
+        />
+      </If>
+    </View>
+  );
   return (
     <Card testID="settings-current">
       <CardHeader
         title="当前默认模型"
         description="配置保存后立即生效，无需重启；在飞的任务继续用旧配置跑完。"
-        action={
-          <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-            <Button
-              testID="settings-change-default"
-              variant="outline"
-              size="sm"
-              label="更换"
-              accessibilityLabel="更换默认模型"
-              onPress={openReplaceDialog}
-              style={touchStyle()}
-            />
-            <Button
-              testID="settings-refresh-models"
-              variant="ghost"
-              size="sm"
-              icon="refresh"
-              label="刷新"
-              accessibilityLabel="刷新模型配置"
-              onPress={() => void store.loadModelsPanel()}
-              style={touchStyle()}
-            />
-          </View>
-        }
+        // 390: the action moves below the heading so the purpose sentence keeps
+        // the card's full width (it used to split 在飞 across lines).
+        action={windowSize().width < MODELS_COMPACT_MAX_WINDOW_PX ? undefined : actions()}
       />
+      <If when={windowSize().width < MODELS_COMPACT_MAX_WINDOW_PX}>
+        <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>{actions()}</View>
+      </If>
       <CardContent>
         <If when={store.settingsLoading() && !store.settings()}>
           <Skeleton lines={2} accessibilityLabel="正在读取模型配置" testID="settings-models-loading" />
@@ -1183,15 +1314,13 @@ function CurrentModelCard() {
                 {selectionLabel(selection())}
               </Text>
               <If when={!!defaultModel()}>
-                <View
-                  testID="settings-default-facts"
-                  style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}
-                >
-                  <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
-                    {`${windowSummary(defaultModel())} · ${priceSummary(defaultModel()?.pricing)}`}
-                  </Text>
+                <View style={{ gap: space.xs }}>
+                  <ModelFactsBlock
+                    facts={modelFactsLines(defaultModel())}
+                    testID="settings-default-facts"
+                  />
                   <If when={isFree(defaultModel()?.pricing)}>
-                    <Badge variant="success" label="免费" />
+                    <Badge variant="success" label="免费" style={{ alignSelf: "flex-start" }} />
                   </If>
                 </View>
               </If>
@@ -1203,7 +1332,7 @@ function CurrentModelCard() {
               variant={store.settings()?.source === "stored" ? "info" : "secondary"}
               label={store.settings()?.source === "stored" ? "已保存覆盖" : "部署默认"}
             />
-            <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
               第 {store.settings()?.revision ?? 0} 版
             </Text>
           </View>
@@ -1493,11 +1622,13 @@ const openModelEditor = (providerId: string, modelId: string) => {
   modelEditorNotes.set(pricing?.notes ?? "");
   modelEditorBaseline.set(metadata);
   modelEditorError.set(null);
+  modelAdvancedOpen.set(false);
   modelEditorOpen.set(true);
 };
 
 const closeModelEditor = () => {
   modelEditorOpen.set(false);
+  modelAdvancedOpen.set(false);
   modelEditorError.set(null);
 };
 
@@ -1872,106 +2003,197 @@ function ProviderCard(props: { provider: () => DraftProvider }) {
       />
       <CardContent>
         <View style={{ gap: space.xs }}>
+          {/* The reason a provider is unusable belongs to the provider, once,
+              before the model list (a per-row repeat would drown the facts). */}
+          <IssueList issues={() => resolved()?.issues ?? []} availability />
           <If when={props.provider().modelIds.length === 0}>
             <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>还没有模型</Text>
           </If>
           <Each of={props.provider().modelIds} key={(modelId) => modelId}>
             {(modelId) => (
               <View
+                testID={`provider-model-row-${props.provider().id}-${modelId()}`}
                 style={{
-                  flexDirection: "row",
-                  alignItems: "center",
+                  // 1280 keeps name + facts + 参数 on one row (§2.4); 390
+                  // stacks the three-line facts under the name.
+                  flexDirection: windowSize().width < MODELS_COMPACT_MAX_WINDOW_PX ? "column" : "row",
+                  alignItems: windowSize().width < MODELS_COMPACT_MAX_WINDOW_PX ? "stretch" : "center",
                   gap: space.md,
                   flexWrap: "wrap",
+                  minWidth: 0,
                   paddingVertical: space.xs,
                 }}
               >
-                <Text
-                  testID={`provider-model-${props.provider().id}-${modelId()}`}
-                  style={{ fontSize: typeScale.sm, fontWeight: weight.medium, color: color.foreground }}
+                <View
+                  style={{ flexDirection: "row", alignItems: "center", gap: space.sm, minWidth: 0, flexShrink: 1 }}
                 >
-                  {displayNameOf(modelId())}
-                </Text>
-                <If when={isFree(resolvedModel(modelId())?.pricing)}>
+                  <Text
+                    testID={`provider-model-${props.provider().id}-${modelId()}`}
+                    style={{
+                      // flexGrow (not `flex`, whose 0 basis would collapse the
+                      // name at desktop widths): shrink for long names, fill
+                      // the row only on the phone.
+                      flexGrow: windowSize().width < MODELS_COMPACT_MAX_WINDOW_PX ? 1 : 0,
+                      flexShrink: 1,
+                      flexBasis: "auto",
+                      minWidth: 0,
+                      fontSize: typeScale.base,
+                      fontWeight: weight.semibold,
+                      color: color.foreground,
+                      numberOfLines: 1,
+                    }}
+                  >
+                    {displayNameOf(modelId())}
+                  </Text>
                   <Badge
-                    testID={`provider-model-free-${props.provider().id}-${modelId()}`}
-                    variant="success"
-                    label="免费"
+                    testID={`provider-model-state-${props.provider().id}-${modelId()}`}
+                    variant={modelAvailability(resolvedModel(modelId())).variant}
+                    label={modelAvailability(resolvedModel(modelId())).label}
+                    style={{ flexShrink: 0 }}
                   />
-                </If>
-                <Text
-                  testID={`provider-model-facts-${props.provider().id}-${modelId()}`}
+                  <If when={isFree(resolvedModel(modelId())?.pricing)}>
+                    <Badge
+                      testID={`provider-model-free-${props.provider().id}-${modelId()}`}
+                      variant="success"
+                      label="免费"
+                      style={{ flexShrink: 0 }}
+                    />
+                  </If>
+                  <If when={windowSize().width < MODELS_COMPACT_MAX_WINDOW_PX}>
+                    <Button
+                      testID={`provider-model-edit-${props.provider().id}-${modelId()}`}
+                      variant="ghost"
+                      size="icon"
+                      icon="tool"
+                      accessibilityLabel={`编辑模型 ${displayNameOf(modelId())} 的参数`}
+                      onPress={() => openModelEditor(props.provider().id, modelId())}
+                      style={{ width: 44, height: 44, minWidth: 44 }}
+                    />
+                  </If>
+                </View>
+                <View
                   style={{
-                    flex: 1,
-                    minWidth: 120,
-                    fontSize: typeScale.xs,
-                    color: color.mutedForeground,
+                    flex: windowSize().width < MODELS_COMPACT_MAX_WINDOW_PX ? undefined : 1,
+                    minWidth: windowSize().width < MODELS_COMPACT_MAX_WINDOW_PX ? 0 : 220,
+                    flexShrink: 1,
                   }}
                 >
-                  {`${windowSummary(resolvedModel(modelId()))} · ${priceSummary(resolvedModel(modelId())?.pricing)}`}
-                </Text>
-                <Button
-                  testID={`provider-model-edit-${props.provider().id}-${modelId()}`}
-                  variant="ghost"
-                  size="sm"
-                  icon="tool"
-                  label="参数"
-                  accessibilityLabel={`编辑模型 ${displayNameOf(modelId())} 的参数`}
-                  onPress={() => openModelEditor(props.provider().id, modelId())}
-                />
+                  <ModelFactsBlock
+                    facts={modelFactsLines(resolvedModel(modelId()))}
+                    testID={`provider-model-facts-${props.provider().id}-${modelId()}`}
+                    hint
+                  />
+                </View>
+                <If when={windowSize().width >= MODELS_COMPACT_MAX_WINDOW_PX}>
+                  <Button
+                    testID={`provider-model-edit-${props.provider().id}-${modelId()}`}
+                    variant="ghost"
+                    size="sm"
+                    icon="tool"
+                    label="参数"
+                    accessibilityLabel={`编辑模型 ${displayNameOf(modelId())} 的参数`}
+                    onPress={() => openModelEditor(props.provider().id, modelId())}
+                    style={touchStyle()}
+                  />
+                </If>
               </View>
             )}
           </Each>
         </View>
-        <IssueList issues={() => resolved()?.issues ?? []} />
       </CardContent>
-      <CardFooter>
-        <Text
-          style={{
-            fontFamily: font.mono,
-            fontSize: typeScale["2xs"],
-            color: color.mutedForeground,
-          }}
-        >
-          {props.provider().noKey
-            ? "无需密钥"
-            : props.provider().credential
-              ? credentialReferenceDisplay(props.provider().credential)
-              : "凭据未设置"}
-        </Text>
-        <If when={!!store.providerCredentialPreview(props.provider().id)}>
-          <Text
-            testID={`provider-credential-preview-${props.provider().id}`}
-            style={{
-              fontFamily: font.mono,
-              fontSize: typeScale["2xs"],
-              color: color.mutedForeground,
-            }}
-          >
-            {`· ${store.providerCredentialPreview(props.provider().id) ?? ""}`}
-          </Text>
-        </If>
-        <View style={{ flex: 1 }} />
-        <Button
-          testID={`provider-copy-${props.provider().id}`}
-          variant="link"
-          size="sm"
-          icon="copy"
-          label="复制"
-          accessibilityLabel={`复制 ${providerNameOf(props.provider())}`}
-          onPress={() => openAddProvider("copy", props.provider().id)}
-          style={touchStyle()}
-        />
-        <Button
-          testID={`provider-configure-${props.provider().id}`}
-          variant="link"
-          size="sm"
-          label="配置"
-          accessibilityLabel={`配置 ${providerNameOf(props.provider())}`}
-          onPress={() => openProviderEditor(props.provider().id)}
-          style={touchStyle()}
-        />
-      </CardFooter>
+      <If
+        when={windowSize().width < 560}
+        else={
+          <CardFooter>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs, flexWrap: "wrap", flex: 1, minWidth: 0 }}>
+              <Text
+                style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.mutedForeground }}
+              >
+                {props.provider().noKey
+                  ? "无需密钥"
+                  : props.provider().credential
+                    ? credentialReferenceDisplay(props.provider().credential)
+                    : "凭据未设置"}
+              </Text>
+              <If when={!!store.providerCredentialPreview(props.provider().id)}>
+                <Text
+                  testID={`provider-credential-preview-${props.provider().id}`}
+                  style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.mutedForeground }}
+                >
+                  {`· ${store.providerCredentialPreview(props.provider().id) ?? ""}`}
+                </Text>
+              </If>
+            </View>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexShrink: 0 }}>
+              <Button
+                testID={`provider-copy-${props.provider().id}`}
+                variant="ghost"
+                size="sm"
+                icon="copy"
+                label="复制"
+                accessibilityLabel={`复制 ${providerNameOf(props.provider())}`}
+                onPress={() => openAddProvider("copy", props.provider().id)}
+                style={touchStyle()}
+              />
+              <Button
+                testID={`provider-configure-${props.provider().id}`}
+                variant="outline"
+                size="sm"
+                label="配置"
+                accessibilityLabel={`配置 ${providerNameOf(props.provider())}`}
+                onPress={() => openProviderEditor(props.provider().id)}
+                style={touchStyle()}
+              />
+            </View>
+          </CardFooter>
+        }
+      >
+        {/* 390: the credential fact gets its own row; the actions stay one
+            non-wrapping, right-aligned cluster (配置 never orphans below a
+            left-aligned row), and 复制 is an icon button with a 44px hit
+            area (§2.5). */}
+        <CardFooter style={{ flexDirection: "column", alignItems: "stretch", gap: space.xs }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs, flexWrap: "wrap", minWidth: 0 }}>
+            <Text
+              style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.mutedForeground }}
+            >
+              {props.provider().noKey
+                ? "无需密钥"
+                : props.provider().credential
+                  ? credentialReferenceDisplay(props.provider().credential)
+                  : "凭据未设置"}
+            </Text>
+            <If when={!!store.providerCredentialPreview(props.provider().id)}>
+              <Text
+                testID={`provider-credential-preview-${props.provider().id}`}
+                style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.mutedForeground }}
+              >
+                {`· ${store.providerCredentialPreview(props.provider().id) ?? ""}`}
+              </Text>
+            </If>
+          </View>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: space.md }}>
+            <Button
+              testID={`provider-copy-${props.provider().id}`}
+              variant="ghost"
+              size="icon"
+              icon="copy"
+              accessibilityLabel={`复制 ${providerNameOf(props.provider())}`}
+              onPress={() => openAddProvider("copy", props.provider().id)}
+              style={{ width: 44, height: 44, minWidth: 44 }}
+            />
+            <Button
+              testID={`provider-configure-${props.provider().id}`}
+              variant="outline"
+              size="sm"
+              label="配置"
+              accessibilityLabel={`配置 ${providerNameOf(props.provider())}`}
+              onPress={() => openProviderEditor(props.provider().id)}
+              style={touchStyle()}
+            />
+          </View>
+        </CardFooter>
+      </If>
     </Card>
   );
 }
@@ -2017,7 +2239,7 @@ function ProvidersSection() {
           <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>
             {`${providerAddCleanup()?.reason ?? ""}。重试只会清理仍未保存的草稿：若该草稿已被保存或修改为正式 Provider，清理会停止且不删除任何内容。`}
           </Text>
-          <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
             {`草稿 ${providerAddCleanup()?.draftId || "（无）"} · 临时密钥 ${providerAddCleanup()?.secrets.join("、") || "（无）"}`}
           </Text>
           <View style={{ flexDirection: "row", gap: space.sm, flexWrap: "wrap" }}>
@@ -2079,7 +2301,7 @@ function ProbeStatusLine() {
       <If when={running()}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
           <Spinner size={iconSize.sm} tint={color.brand} />
-          <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>正在探测服务端模型清单…</Text>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>正在探测服务端模型清单…</Text>
         </View>
       </If>
       <If when={!!failed()}>
@@ -2096,11 +2318,19 @@ function ProbeStatusLine() {
             variant={probe()?.ok ? "success" : "warning"}
             label={probeStatusLabel(probe()?.status ?? "")}
           />
-          <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
             {`${probe()?.latencyMs ?? 0} ms · 服务端 ${probe()?.modelCount ?? 0} 个模型`}
           </Text>
           <If when={!probe()?.ok && !!probe()?.error}>
-            <Text style={{ fontSize: typeScale.xs, color: color.danger }}>{probe()?.error ?? ""}</Text>
+            <Text
+              style={{
+                fontSize: typeScale.sm,
+                lineHeight: Math.round(typeScale.sm * lineHeight.normal),
+                color: color.foreground,
+              }}
+            >
+              {probe()?.error ?? ""}
+            </Text>
           </If>
         </View>
       </If>
@@ -4100,7 +4330,7 @@ function ProviderAddDiscoverStep() {
       <If when={!!probe() && !running()}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
           <Badge variant={probe()?.ok ? "success" : "warning"} label={probeStatusLabel(probe()?.status ?? "")} />
-          <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
             {`${probe()?.latencyMs ?? 0} ms · 服务端 ${probe()?.modelCount ?? 0} 个模型`}
           </Text>
         </View>
@@ -4804,6 +5034,28 @@ function ModelMetadataDialog() {
     return null;
   };
   const title = () => `模型参数 · ${displayNameOf(modelEditorModelId())}`;
+  /** The summary at the dialog's top: the same four facts as the card, from
+   * the draft so an edit is reflected before it is saved. */
+  const editorFacts = (): ModelFacts => {
+    const context = Number(modelEditorContextWindow().trim());
+    const maxOutput = Number(modelEditorMaxOutput().trim());
+    return modelFactsOf({
+      contextWindow:
+        modelEditorContextWindow().trim() !== "" && Number.isFinite(context) && context > 0
+          ? context
+          : undefined,
+      maxOutputTokens:
+        modelEditorMaxOutput().trim() !== "" && Number.isFinite(maxOutput) && maxOutput > 0
+          ? maxOutput
+          : undefined,
+      pricing: {
+        currency: modelEditorCurrency().trim() || undefined,
+        input: previewPrice(modelEditorInputPrice()),
+        output: previewPrice(modelEditorOutputPrice()),
+        free: modelEditorFree() ? true : undefined,
+      },
+    });
+  };
   const familyItems = (): SelectItem[] => [
     { value: "inherit", title: "继承 Provider 的家族" },
     ...MODEL_FAMILIES.map((family) => ({ value: family.value, title: family.title })),
@@ -4861,6 +5113,7 @@ function ModelMetadataDialog() {
       >
         {`${modelEditorProviderId()}/${modelEditorModelId()}`}
       </Text>
+      <ModelFactsBlock facts={editorFacts()} testID="model-editor-facts" title="摘要" />
       <If when={availability() !== null}>
         <Notice
           tone="warning"
@@ -4873,17 +5126,6 @@ function ModelMetadataDialog() {
         </Notice>
       </If>
       <FieldGroup>
-        <Field label="模型家族">
-          <Select
-            testID="model-family"
-            accessibilityLabel="模型家族"
-            items={familyItems()}
-            value={modelEditorFamily()}
-            onChange={(value) => {
-              if (value !== null) modelEditorFamily.set(value);
-            }}
-          />
-        </Field>
         <View style={{ flexDirection: "row", gap: space.md, flexWrap: "wrap" }}>
           <View style={{ flex: 1, minWidth: 160 }}>
             <Field label="上下文窗口（tokens）">
@@ -4908,81 +5150,7 @@ function ModelMetadataDialog() {
             </Field>
           </View>
         </View>
-        <Field label="可接受的输入" hint="按此声明分发附件；未声明的模型按纯文本处理。">
-          <View style={{ flexDirection: "row", gap: space.md, flexWrap: "wrap" }}>
-            <Each of={INPUT_MODALITIES} key={(row) => row.key}>
-              {(row) => (
-                <FlagRow
-                  testID={`model-input-${row().key}`}
-                  label={row().label}
-                  checked={modelEditorInputs()[row().key] === true}
-                  onChange={(checked) => modelEditorInputs.set({ ...modelEditorInputs(), [row().key]: checked })}
-                />
-              )}
-            </Each>
-          </View>
-        </Field>
-        <Field label="输出模态" hint="模型产出的类型；文本模型只声明文本。">
-          <View style={{ flexDirection: "row", gap: space.md, flexWrap: "wrap" }}>
-            <Each of={OUTPUT_MODALITIES} key={(row) => row.key}>
-              {(row) => (
-                <FlagRow
-                  testID={`model-output-${row().key}`}
-                  label={row().label}
-                  checked={modelEditorOutputs()[row().key] === true}
-                  onChange={(checked) => modelEditorOutputs.set({ ...modelEditorOutputs(), [row().key]: checked })}
-                />
-              )}
-            </Each>
-          </View>
-        </Field>
-        <Field label="思考档" hint="该模型接受的思考档位（升序）；全不选 = 未声明。请求补丁由文档保留。">
-          <View style={{ flexDirection: "row", gap: space.sm, flexWrap: "wrap" }}>
-            <Each of={REASONING_LEVELS} key={(level) => level}>
-              {(level) => {
-                const checked = () => modelEditorReasoningLevels().includes(level());
-                return (
-                  <Badge
-                    testID={`model-reasoning-${level()}`}
-                    variant={checked() ? "default" : "outline"}
-                    label={reasoningLabel(level())}
-                    accessibilityLabel={`思考档 ${reasoningLabel(level())}`}
-                    onPress={() => {
-                      const current = modelEditorReasoningLevels();
-                      modelEditorReasoningLevels.set(
-                        checked()
-                          ? current.filter((value) => value !== level())
-                          : normalizeReasoningLevels([...current, level()]),
-                      );
-                    }}
-                  />
-                );
-              }}
-            </Each>
-          </View>
-        </Field>
-        <Field label="能力" hint="运行时按这些声明执行能力门。">
-          <View style={{ flexDirection: "row", gap: space.md, flexWrap: "wrap" }}>
-            <FlagRow
-              testID="model-capability-tool"
-              label="工具调用"
-              checked={modelEditorToolCall()}
-              onChange={(checked) => modelEditorToolCall.set(checked)}
-            />
-            <FlagRow
-              testID="model-capability-json"
-              label="JSON Schema 输出"
-              checked={modelEditorJsonSchema()}
-              onChange={(checked) => modelEditorJsonSchema.set(checked)}
-            />
-            <FlagRow
-              testID="model-capability-websearch"
-              label="原生联网搜索"
-              checked={modelEditorWebSearch()}
-              onChange={(checked) => modelEditorWebSearch.set(checked)}
-            />
-          </View>
-        </Field>
+
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" }}>
           <Label label="价格（每 1M tokens）" />
           <View style={{ flex: 1 }} />
@@ -5085,7 +5253,7 @@ function ModelMetadataDialog() {
         </View>
         <Text
           testID="model-pricing-preview"
-          style={{ fontSize: typeScale.xs, color: color.mutedForeground }}
+          style={{ fontSize: typeScale.sm, color: color.mutedForeground }}
         >
           {`预览：${priceSummary({
             currency: modelEditorCurrency().trim() || undefined,
@@ -5095,6 +5263,109 @@ function ModelMetadataDialog() {
             notes: modelEditorNotes().trim() || undefined,
           })}`}
         </Text>
+
+        <Collapsible
+          open={modelAdvancedOpen()}
+          accessibilityLabel="高级模型参数"
+          content={
+            <View style={{ gap: space.md }}>
+        <Field label="模型家族">
+          <Select
+            testID="model-family"
+            accessibilityLabel="模型家族"
+            items={familyItems()}
+            value={modelEditorFamily()}
+            onChange={(value) => {
+              if (value !== null) modelEditorFamily.set(value);
+            }}
+          />
+        </Field>
+        <Field label="可接受的输入" hint="按此声明分发附件；未声明的模型按纯文本处理。">
+          <View style={{ flexDirection: "row", gap: space.md, flexWrap: "wrap" }}>
+            <Each of={INPUT_MODALITIES} key={(row) => row.key}>
+              {(row) => (
+                <FlagRow
+                  testID={`model-input-${row().key}`}
+                  label={row().label}
+                  checked={modelEditorInputs()[row().key] === true}
+                  onChange={(checked) => modelEditorInputs.set({ ...modelEditorInputs(), [row().key]: checked })}
+                />
+              )}
+            </Each>
+          </View>
+        </Field>
+        <Field label="输出模态" hint="模型产出的类型；文本模型只声明文本。">
+          <View style={{ flexDirection: "row", gap: space.md, flexWrap: "wrap" }}>
+            <Each of={OUTPUT_MODALITIES} key={(row) => row.key}>
+              {(row) => (
+                <FlagRow
+                  testID={`model-output-${row().key}`}
+                  label={row().label}
+                  checked={modelEditorOutputs()[row().key] === true}
+                  onChange={(checked) => modelEditorOutputs.set({ ...modelEditorOutputs(), [row().key]: checked })}
+                />
+              )}
+            </Each>
+          </View>
+        </Field>
+        <Field label="思考档" hint="该模型接受的思考档位（升序）；全不选 = 未声明。请求补丁由文档保留。">
+          <View style={{ flexDirection: "row", gap: space.sm, flexWrap: "wrap" }}>
+            <Each of={REASONING_LEVELS} key={(level) => level}>
+              {(level) => {
+                const checked = () => modelEditorReasoningLevels().includes(level());
+                return (
+                  <Badge
+                    testID={`model-reasoning-${level()}`}
+                    variant={checked() ? "default" : "outline"}
+                    label={reasoningLabel(level())}
+                    accessibilityLabel={`思考档 ${reasoningLabel(level())}`}
+                    onPress={() => {
+                      const current = modelEditorReasoningLevels();
+                      modelEditorReasoningLevels.set(
+                        checked()
+                          ? current.filter((value) => value !== level())
+                          : normalizeReasoningLevels([...current, level()]),
+                      );
+                    }}
+                  />
+                );
+              }}
+            </Each>
+          </View>
+        </Field>
+        <Field label="能力" hint="运行时按这些声明执行能力门。">
+          <View style={{ flexDirection: "row", gap: space.md, flexWrap: "wrap" }}>
+            <FlagRow
+              testID="model-capability-tool"
+              label="工具调用"
+              checked={modelEditorToolCall()}
+              onChange={(checked) => modelEditorToolCall.set(checked)}
+            />
+            <FlagRow
+              testID="model-capability-json"
+              label="JSON Schema 输出"
+              checked={modelEditorJsonSchema()}
+              onChange={(checked) => modelEditorJsonSchema.set(checked)}
+            />
+            <FlagRow
+              testID="model-capability-websearch"
+              label="原生联网搜索"
+              checked={modelEditorWebSearch()}
+              onChange={(checked) => modelEditorWebSearch.set(checked)}
+            />
+          </View>
+        </Field>
+            </View>
+          }
+        >
+          <CollapsibleTrigger
+            testID="model-advanced"
+            label="高级"
+            icon="settings"
+            expanded={modelAdvancedOpen()}
+            onPress={() => modelAdvancedOpen.set(!modelAdvancedOpen())}
+          />
+        </Collapsible>
       </FieldGroup>
     </Dialog>
   );
@@ -5289,10 +5560,10 @@ function AdvancedCard() {
             <If when={!!rawParseError()}>
               <Text
                 style={{
-                  fontSize: typeScale.xs,
-                  lineHeight: Math.round(typeScale.xs * lineHeight.normal),
+                  fontSize: typeScale.sm,
+                  lineHeight: Math.round(typeScale.sm * lineHeight.normal),
                   fontFamily: font.mono,
-                  color: color.danger,
+                  color: color.foreground,
                 }}
               >
                 原始文档不是合法 JSON：{rawParseError() ?? ""}
@@ -5324,7 +5595,7 @@ function AdvancedCard() {
                 onPress={() => confirmReset.set(true)}
               />
               <View style={{ flex: 1 }} />
-              <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+              <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
                 {rawDirty() ? "有未保存的修改" : "编辑区与当前生效配置一致"}
               </Text>
             </View>
@@ -5372,10 +5643,10 @@ function ModelsDiagnostics() {
             <Table bare accessibilityLabel="能力执行门">
               <TableHeaderRow>
                 <Th>
-                  <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>能力</Text>
+                  <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>能力</Text>
                 </Th>
                 <Th>
-                  <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>执行</Text>
+                  <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>执行</Text>
                 </Th>
               </TableHeaderRow>
               <TableBody>
@@ -5441,8 +5712,56 @@ export function ModelsSection() {
       providerAddOpen.set(false);
     });
   });
+  // The permission face (`model.read` gates both /v1/settings/models and
+  // /v1/providers). A set the client has not read yet is not a denial:
+  // `finishSignIn` publishes the account before whoami, with an empty map, so
+  // gating on `identity() !== null` would flash "no permission" at a permitted
+  // reader. A deployment without the identity surface never marks the set
+  // loaded and keeps the normal content and its own error face.
+  const denied = () => permissionsLoaded() && !can("model.read");
+  return (
+    // The outer gap stays one column; the section's purpose sentence is the
+    // first thing a reader sees, then the default card and the providers.
+    <If when={denied()} else={<ModelsBody />}>
+      <Card testID="settings-models-permission">
+        <Empty accessibilityLabel="没有查看模型配置的权限">
+          <EmptyMedia icon="key" />
+          <EmptyTitle label="没有查看模型配置的权限" />
+          <EmptyDescription label="需要 model.read 权限；请联系租户管理员授予，或换一个有权限的账号。" />
+          <EmptyContent>
+            <Button
+              testID="settings-models-permission-retry"
+              variant="outline"
+              icon="refresh"
+              label="重试"
+              accessibilityLabel="重试读取模型配置"
+              onPress={() => void store.loadModelsPanel()}
+              style={touchStyle()}
+            />
+          </EmptyContent>
+        </Empty>
+      </Card>
+    </If>
+  );
+}
+
+function ModelsBody() {
   return (
     <View style={{ gap: space["3xl"] }}>
+      <View style={{ gap: space.xs }}>
+        <Text style={{ fontSize: typeScale.lg, fontWeight: weight.semibold, color: color.foreground }}>
+          模型接入
+        </Text>
+        <Text
+          style={{
+            fontSize: typeScale.sm,
+            lineHeight: Math.round(typeScale.sm * lineHeight.normal),
+            color: color.mutedForeground,
+          }}
+        >
+          这里决定每个会话能用哪个模型、按什么计费；保存后新会话立即生效，在飞的任务继续用旧配置跑完。
+        </Text>
+      </View>
       <CurrentModelCard />
       <ProvidersSection />
       <AdvancedCard />

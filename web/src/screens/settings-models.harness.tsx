@@ -5,8 +5,10 @@
 // store swaps in the development transport (the same switch App.tsx's tests
 // use), so the assertions exercise the real store, the real `ModelsSection`
 // and the fixture's model document — not a second fake client.
-import { Scroll, cleanup, effect, host, mount, platform, View } from "nsh";
+import { Scroll, cleanup, effect, host, mount, platform, signal, View } from "nsh";
 import { store } from "../data/store";
+import { can, permissionsLoaded, resetPermissions, setEffectivePermissions } from "../data/permissions";
+import { SETTINGS_CONTENT_MAX_WIDTH_PX, color } from "../ui/kit";
 import { ModelsSection, SecretsSection } from "./settings";
 
 function Harness() {
@@ -16,6 +18,39 @@ function Harness() {
   // secret list). The load leaves the effect's own turn so a mount-time signal
   // write never lands inside the tree's first render.
   const secretsUnavailable = host.params?.secretsUnavailable === true;
+  // The permission face's trigger: the fixture whoami grants `model.read`, so
+  // a caller without it clears the effective set once the grant lands (the
+  // identity itself stays known, as a real 403 tenant's would). TUI tests pass
+  // it as a launch parameter; a packaged browser page passes `?denyModelRead=1`
+  // in its query string (the same split `?fixture=1` already has).
+  const queryDeniesModelRead = signal(false);
+  effect(() => {
+    if (!host.available()) return;
+    void (async () => {
+      try {
+        const route = await host.call<{ search?: string }>("keel.route", {}, { timeout: 1200 });
+        const search = new URLSearchParams(route?.search ?? "");
+        if (search.get("denyModelRead") === "1") queryDeniesModelRead.set(true);
+      } catch {
+        /* a host without the route keeps the launch parameter */
+      }
+    })();
+  });
+  const denyModelRead = () => host.params?.denyModelRead === true || queryDeniesModelRead();
+  effect(() => {
+    if (!denyModelRead()) return;
+    if (permissionsLoaded() && can("model.read")) setEffectivePermissions({}, false);
+  });
+  // The window `finishSignIn` creates before whoami answers: the session
+  // account is published and the permission set is cleared (not yet read). A
+  // permitted reader must keep the normal page; the permission face waits for
+  // `permissionsLoaded()`.
+  const permissionsPending = host.params?.permissionsPending === true;
+  effect(() => {
+    if (!permissionsPending) return;
+    if (!store.identity()) return;
+    if (permissionsLoaded()) resetPermissions();
+  });
   const forcedSettingsError =
     typeof host.params?.settingsError === "string" ? host.params.settingsError : null;
   // The denied/error face of the add sheet: force the same message the store
@@ -60,9 +95,20 @@ function Harness() {
     <Scroll
       testID="settings-models-scroll"
       accessibilityLabel={`target=${platform.idiom}:${platform.os}`}
-      style={{ flex: 1 }}
+      style={{ flex: 1, backgroundColor: color.background }}
     >
-      <View style={{ flexDirection: "column", padding: 8 }}>
+      {/* The real page's content column: max-w-4xl, centered. The harness has
+          no settings shell, so without this a 1280 window would draw a 1250px
+          card; the evidence screenshots would not match the product. */}
+      <View
+        style={{
+          width: "100%",
+          maxWidth: SETTINGS_CONTENT_MAX_WIDTH_PX,
+          marginHorizontal: "auto",
+          flexDirection: "column",
+          padding: 8,
+        }}
+      >
         <ModelsSection />
         <If when={showSecrets}>
           <SecretsSection />
