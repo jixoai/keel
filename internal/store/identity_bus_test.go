@@ -78,6 +78,14 @@ func TestSQLiteCrossStoreIdentityWakeup(t *testing.T) {
 	wake, cancel := stA.SubscribeIdentityEvents(tenant)
 	defer cancel()
 	waitForWatch(t, "tenant probe", func() bool { return backend.activeWatches() == 1 })
+	// The probe's own start publishes one identity wake (its baseline is taken
+	// at startup, so a commit before that baseline would otherwise be silent).
+	// Consume it, so the next wake is unambiguously the write's.
+	select {
+	case <-wake:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the probe start did not publish its baseline wake")
+	}
 
 	// A TeamBot is a tenant-file identity row written by the second Store. The
 	// first Store's probe must see the commit; no in-process handler runs here.
@@ -293,12 +301,22 @@ func TestSQLiteTenantWatchRecoversAfterStartFailure(t *testing.T) {
 	st.failWatch[tenant] = errors.New("injected transient start failure")
 	st.watchMu.Unlock()
 
+	// Hold the retry before its re-attempt, so the outage write is committed
+	// while no probe can observe it. The replacement then baselines past the
+	// commit; only the start wake can announce it, which is exactly the
+	// contract under test. Without this hold the write could race the retry and
+	// the probe's own poll would satisfy the assertion vacuously.
+	retryHeld := make(chan struct{})
+	retryRelease := make(chan struct{})
+	st.watchMu.Lock()
+	st.retrySleep = func(int) {
+		close(retryHeld)
+		<-retryRelease
+	}
+	st.watchMu.Unlock()
+
 	wake, cancel := st.SubscribeIdentityEvents(tenant)
 	defer cancel()
-	// The failed start left no probe watching the file. This write commits in
-	// the retry window (100ms); if it outruns the retry, the new probe's own
-	// wake covers it instead. Either way the row must be visible once the
-	// recovery wake arrives.
 	if _, err := stB.CreateTeamBot(ctx, TeamBotRecord{
 		TenantID: tenant, ID: "team-during-start-gap", Name: "During Start Gap",
 		Mission: "written while the probe was down", Roster: json.RawMessage(`[{"botId":"owner","role":"captain"}]`),
@@ -306,8 +324,14 @@ func TestSQLiteTenantWatchRecoversAfterStartFailure(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("write during the failed start's window: %v", err)
 	}
-	// The retry chain runs 100ms after the failure; the probe then baselines at
-	// the version current at that moment.
+	select {
+	case <-retryHeld:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the retry did not reach its backoff step")
+	}
+	// Release the retry only after the outage write is committed, so the probe
+	// cannot have baselined past it unnoticed.
+	close(retryRelease)
 	waitForWatch(t, "probe recovers after a failed start", func() bool {
 		st.watchMu.Lock()
 		current := st.watchTenants[tenant]
@@ -363,6 +387,75 @@ func TestSQLiteTenantWatchRecoversAfterStartFailure(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("the recovered probe's wake did not accompany a visible row: %+v", bots)
+	}
+}
+
+// TestSQLiteTenantWatchStartBaselineWakes pins the startup window: the probe
+// reads PRAGMA data_version once when it starts and then polls for changes. A
+// commit made after the subscriber's own read but before that baseline produces
+// no later change, so the start itself must publish one wake. The test commits
+// inside that exact window (the adapter's startup seam) and requires the wake.
+func TestSQLiteTenantWatchStartBaselineWakes(t *testing.T) {
+	ctx := context.Background()
+	control := filepath.Join(t.TempDir(), "control.db")
+	st := openSQLiteTestStore(t, control)
+	tenant, _ := mustCreateSQLiteScope(t, st)
+	backend := sqliteBackendOf(t, st)
+	stB := openSQLiteTestStore(t, control)
+	if _, err := stB.ListTeamBots(ctx, tenant, true, 1); err != nil {
+		t.Fatalf("warm second store's tenant file: %v", err)
+	}
+
+	// Commit exactly between the probe connection opening and its baseline read.
+	backend.beforeBaseline = func() {
+		backend.beforeBaseline = nil
+		if _, err := stB.CreateTeamBot(ctx, TeamBotRecord{
+			TenantID: tenant, ID: "team-in-start-window", Name: "In Start Window",
+			Mission:  "written inside the probe's baseline window",
+			Roster:   json.RawMessage(`[{"botId":"owner","role":"captain"}]`),
+			Revision: 1, ContentHash: "hash-in-start-window",
+		}); err != nil {
+			t.Errorf("write inside the baseline window: %v", err)
+		}
+	}
+
+	wake, cancel := st.SubscribeIdentityEvents(tenant)
+	defer cancel()
+	// The start wake covers the window; no poll can, because the baseline was
+	// read after the commit.
+	select {
+	case <-wake:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the probe start did not publish a wake covering a commit made before its baseline")
+	}
+	// The fact is not the delivery: the row is readable through the first Store.
+	bots, err := st.ListTeamBots(ctx, tenant, true, 10)
+	if err != nil {
+		t.Fatalf("list team bots after the start wake: %v", err)
+	}
+	found := false
+	for _, bot := range bots {
+		if bot.ID == "team-in-start-window" {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("the start wake did not accompany a visible row: %+v", bots)
+	}
+	// The probe keeps working afterwards: a later commit still wakes.
+	drainWakes(wake)
+	if _, err := stB.CreateTeamBot(ctx, TeamBotRecord{
+		TenantID: tenant, ID: "team-after-start-window", Name: "After Start Window",
+		Mission: "written after the baseline", Roster: json.RawMessage(`[{"botId":"owner","role":"captain"}]`),
+		Revision: 1, ContentHash: "hash-after-start-window",
+	}); err != nil {
+		t.Fatalf("write after the start window: %v", err)
+	}
+	select {
+	case <-wake:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the probe did not wake for a commit after its baseline")
 	}
 }
 

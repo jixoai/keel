@@ -347,3 +347,7 @@ export const openTeamBotShare = (resourceId: string, name: string): void =>
 
 /** Test alias. */
 export const resetSharesForTest = (): void => shares.close();
+
+// A share dialog left open belongs to the ended session: close it with the
+// rest of the account state, so the next sign-in never inherits a target.
+store.registerSessionClearer(() => shares.close());

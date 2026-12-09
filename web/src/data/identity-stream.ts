@@ -76,6 +76,10 @@ class IdentityStream {
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
   private flushTimer: ReturnType<typeof setTimeout> | undefined;
   private pending = new Set<IdentityProjectionKind>();
+  /** Bumped on every start and stop. A flush that straddles a stop (logout,
+   * account switch, 401) captured the previous session's kinds: it must not
+   * write into the next session's stores. */
+  private session = 0;
 
   /** Start or stop to match the auth stage. The shell calls this from its
    * effect, so a login starts the stream and a logout/401 finishes it. */
@@ -94,6 +98,7 @@ class IdentityStream {
     this.running = true;
     this.attempt = 0;
     this.generation += 1;
+    this.session += 1;
     this.state.set("connecting");
     store.setIdentityStreamCloser(() => this.stop());
     void this.connect(this.generation);
@@ -103,6 +108,8 @@ class IdentityStream {
     if (!this.running && this.state() === "idle") return;
     this.running = false;
     this.generation += 1;
+    // A flush already running for the previous session is invalidated here.
+    this.session += 1;
     this.controller?.abort();
     this.controller = null;
     if (this.retryTimer !== undefined) clearTimeout(this.retryTimer);
@@ -286,11 +293,18 @@ class IdentityStream {
     const kinds = new Set(this.pending);
     this.pending.clear();
     if (!kinds.size) return;
+    // The session this flush belongs to. A stop (logout, account switch, 401)
+    // between any two awaits bumps `session`, and every later step is skipped:
+    // a previous account's projections must not be written into the stores the
+    // next account reads, and the stores are cleared by the logout itself.
+    const session = this.session;
+    const live = (): boolean => session === this.session;
     // Permissions first: a revocation changes what the other reads may even ask
     // for, so the UI's `can()` and the stream's own authority settle before the
     // projections are re-read.
     if (kinds.has("permissions")) {
       await store.loadIdentity();
+      if (!live()) return;
       if (store.auth() !== "ok") {
         this.stop();
         return;
@@ -304,11 +318,14 @@ class IdentityStream {
         // retry; the stream itself stays connected.
       }
     };
-    await Promise.all([
-      safe(() => identityAccess.refreshForEvent(kinds)),
-      safe(() => botAccess.refreshForEvent(kinds)),
-      safe(() => shares.refreshForEvent(kinds)),
-    ]);
+    const pending: Promise<void>[] = [];
+    if (live()) {
+      pending.push(safe(() => identityAccess.refreshForEvent(kinds)));
+      pending.push(safe(() => botAccess.refreshForEvent(kinds)));
+      pending.push(safe(() => shares.refreshForEvent(kinds)));
+    }
+    await Promise.all(pending);
+    if (!live()) return;
     if (kinds.has("sessions") && can("session.read") && (store.sessionsLoaded() || store.sessionsReading())) {
       // A coarse `all` fact names no projection. Re-read the session list only
       // when the signed-in reader had loaded it (or is reading it now) and
@@ -317,10 +334,12 @@ class IdentityStream {
       // in-flight case is not dropped: store.refreshSessions queues one
       // trailing read so a change made during the first read is observed.
       await safe(() => store.refreshSessions());
+      if (!live()) return;
     }
     if (kinds.has("plugins") && store.plugins() !== null) {
       await safe(() => store.loadPlugins());
     }
+    if (!live()) return;
     // Losing app.read ends this stream's contract; reconnect would only 403.
     if (!can("app.read")) this.stop();
   }

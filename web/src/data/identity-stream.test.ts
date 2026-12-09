@@ -482,7 +482,7 @@ const botRow = (instruction: string) => ({
   accountId: "account-1",
   modelKind: "text",
   defaultModel: { providerId: "fake", modelId: "fake" },
-  harness: { tools: [], context: { instruction } },
+  harness: { tools: [], context: { instruction, permissions: [] } },
   archived: false,
   createdAt: "2026-01-01T00:00:00Z",
   updatedAt: "2026-01-01T00:00:00Z",
@@ -817,5 +817,151 @@ test("identity stream: a session read that settles after a logout is dropped", a
   await read;
   expect(store.sessions().length).toBe(0);
   expect(store.sessionsLoaded()).toBe(false);
+});
+
+test("identity stream: an all fact during the initial Bot list read queues one trailing read", async () => {
+  const stream = liveStream();
+  let botListCalls = 0;
+  const heldList = deferred();
+  const fetchImpl = (async (input: unknown) => {
+    const path = String(input).split("?")[0];
+    if (path === "/v1/identity/events") {
+      return { ok: true, status: 200, headers: { get: () => null }, body: stream.body };
+    }
+    if (path === "/v1/bots") {
+      botListCalls += 1;
+      if (botListCalls === 1) {
+        // The first snapshot predates the commit the `all` fact announces.
+        await heldList.promise;
+        return json(200, { bots: [botRow("stale instruction")] });
+      }
+      return json(200, { bots: [botRow("fresh instruction")] });
+    }
+    if (path === "/v1/sessions") return json(200, { sessions: [] });
+    return json(404, { error: "not found" });
+  }) as unknown as FetchLike;
+
+  setup(fetchImpl, { "app.read": "tenant", "bot.read": "tenant" });
+  // The Bot page's own entry point: it marks the projection loaded and starts
+  // the list read (the gate refreshForEvent checks).
+  botAccess.ensureBots();
+  await waitFor(() => botListCalls === 1, "first Bot list read in flight");
+
+  identityStream.sync("ok");
+  await waitFor(() => identityStream.state() === "open", "stream open");
+  stream.push(frame("all"));
+  await sleep(80);
+
+  // The in-flight snapshot cannot carry the commit, so one trailing read runs.
+  heldList.release();
+  await waitFor(() => botListCalls === 2, "trailing Bot list read");
+  await waitFor(() => botAccess.bots()[0]?.harness.context.instruction === "fresh instruction", "fresh list applied");
+
+  identityStream.stop();
+});
+
+test("identity stream: an all fact during the initial detail read re-reads after it settles", async () => {
+  const stream = liveStream();
+  let botDetailCalls = 0;
+  const heldDetail = deferred();
+  const fetchImpl = (async (input: unknown) => {
+    const path = String(input).split("?")[0];
+    if (path === "/v1/identity/events") {
+      return { ok: true, status: 200, headers: { get: () => null }, body: stream.body };
+    }
+    if (path === "/v1/auth/whoami") {
+      return json(200, {
+        tenantId: "t-1",
+        account: { id: "acc-1", username: "lina", displayName: "李娜", kind: "human" },
+        permissions: { "app.read": "tenant", "bot.read": "tenant" },
+      });
+    }
+    if (path === "/v1/bots") return json(200, { bots: [botRow("server instruction")] });
+    if (path === "/v1/bots/bot-1") {
+      botDetailCalls += 1;
+      if (botDetailCalls === 1) {
+        await heldDetail.promise;
+        return json(200, { bot: botRow("stale instruction") });
+      }
+      return json(200, { bot: botRow("fresh instruction") });
+    }
+    if (path === "/v1/sessions") return json(200, { sessions: [] });
+    if (path === "/v1/profiles") return json(200, { profiles: [] });
+    return json(404, { error: "not found" });
+  }) as unknown as FetchLike;
+
+  setup(fetchImpl, { "app.read": "tenant", "bot.read": "tenant" });
+  await botAccess.loadBots();
+  // Open the editor: the detail read is in flight and botDetail() is still null.
+  const open = botAccess.loadBot("bot-1");
+  await waitFor(() => botDetailCalls === 1, "initial detail read in flight");
+
+  identityStream.sync("ok");
+  await waitFor(() => identityStream.state() === "open", "stream open");
+  stream.push(frame("all"));
+  await sleep(80);
+
+  heldDetail.release();
+  await open;
+  // The fact was not dropped: the settled initial answer triggers a re-read.
+  await waitFor(() => botDetailCalls === 2, "detail re-read after the initial answer");
+  await waitFor(() => botAccess.botDetail()?.harness.context.instruction === "fresh instruction", "fresh detail applied");
+  expect(botAccess.botDraft()?.instruction).toBe("fresh instruction");
+
+  identityStream.stop();
+});
+
+test("identity stream: logout clears the identity/Bot chapters and drops an in-flight flush", async () => {
+  const stream = liveStream();
+  const heldAccounts = deferred();
+  let accountsEntered = 0;
+  let botListCalls = 0;
+  const fetchImpl = (async (input: unknown) => {
+    const path = String(input).split("?")[0];
+    if (path === "/v1/identity/events") {
+      return { ok: true, status: 200, headers: { get: () => null }, body: stream.body };
+    }
+    if (path === "/v1/accounts") {
+      accountsEntered += 1;
+      // The phase-2 (flush) read is held so logout happens mid-flush.
+      if (accountsEntered > 1) await heldAccounts.promise;
+      return json(200, {
+        accounts: [
+          { accountId: "acc-1", username: "lina", displayName: "李娜", kind: "human", isSuperAdmin: false },
+        ],
+      });
+    }
+    if (path === "/v1/bots") {
+      botListCalls += 1;
+      return json(200, { bots: [botRow("server instruction")] });
+    }
+    if (path === "/v1/sessions") return json(200, { sessions: [] });
+    return json(404, { error: "not found" });
+  }) as unknown as FetchLike;
+
+  setup(fetchImpl, { "app.read": "tenant", "account.read": "tenant", "bot.read": "tenant" });
+  await identityAccess.loadAccounts();
+  await botAccess.loadBots();
+  expect(identityAccess.accounts().length).toBe(1);
+  expect(botAccess.bots().length).toBe(1);
+
+  identityStream.sync("ok");
+  await waitFor(() => identityStream.state() === "open", "stream open");
+  stream.push(frame("all"));
+  // The flush's account re-read is in flight and held.
+  await waitFor(() => accountsEntered === 2, "flush account read in flight");
+
+  // The session ends mid-flush: both chapters drop their rows here.
+  await store.logout();
+  expect(store.auth()).toBe("required");
+  expect(identityAccess.accounts().length).toBe(0);
+  expect(botAccess.bots().length).toBe(0);
+
+  // The held read settling afterwards must not repopulate the cleared stores:
+  // the flush belongs to the ended session.
+  heldAccounts.release();
+  await sleep(200);
+  expect(identityAccess.accounts().length).toBe(0);
+  expect(botAccess.bots().length).toBe(0);
 });
 

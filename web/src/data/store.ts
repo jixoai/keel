@@ -731,6 +731,12 @@ class KeelStore {
    * without importing the stream module (which imports us). */
   private identityStreamCloser: (() => void) | null = null;
   private identityStreamStarter: (() => void) | null = null;
+  /** Per-module session teardown hooks (identity-access, bots and shares
+   * register theirs at module load). clearSessionState runs them, so a
+   * logout/401 drops every chapter's rows, drafts and tokens, not just the
+   * chat's. Import direction: those modules import this one, so the store
+   * cannot call them directly without a cycle. */
+  private sessionClearers: Array<() => void> = [];
   private engine: CoreEngine | null = null;
   private unsubscribeEngine: (() => void) | null = null;
   private unsubscribeStream: (() => void) | null = null;
@@ -1196,6 +1202,16 @@ class KeelStore {
     this.clearPendingCommands();
     this.identityStreamCloser?.();
     this.closeStream();
+    // Every chapter that keeps rows, drafts or read tokens across a session
+    // drops them here. The stream closer above bumps its own session, so a
+    // flush already in flight cannot write into these cleared stores.
+    for (const clear of this.sessionClearers) {
+      try {
+        clear();
+      } catch {
+        // A chapter's teardown must not stop the rest of the logout.
+      }
+    }
     resetFileTickets();
     this.sessions.set([]);
     this.sessionsLoaded.set(false);
@@ -3078,6 +3094,13 @@ class KeelStore {
    * shell. */
   setIdentityStreamStarter(starter: (() => void) | null): void {
     this.identityStreamStarter = starter;
+  }
+
+  /** A chapter module registers its clearSession here. Registration is
+   * idempotent per function, so a module can call it at load without a
+   * duplicate teardown on the next logout. */
+  registerSessionClearer(clearer: () => void): void {
+    if (!this.sessionClearers.includes(clearer)) this.sessionClearers.push(clearer);
   }
 
   /** The invalidation stream answers a 401 outside KeelHttp's request path

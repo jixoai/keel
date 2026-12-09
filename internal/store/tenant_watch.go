@@ -41,17 +41,18 @@ import (
 // retry marks an entry whose start failed; the entry stays (so its refs are not
 // lost) and a bounded backoff re-attempts the start. If every attempt fails the
 // entry is dropped, so a later subscriber starts a fresh probe. startGen
-// identifies this attempt chain: only the owner of the current chain may
-// publish the recovery wake or start the final probe.
+// identifies this attempt chain: only the owner of the current chain may start
+// the final probe. recovered marks an entry that replaces a dead or failed
+// probe.
 type tenantEventWatch struct {
-	refs           int
-	stop           func()
-	stopped        bool
-	dead           bool
-	retry          bool
-	attempts       int
-	startGen       int
-	publishOnStart bool
+	refs      int
+	stop      func()
+	stopped   bool
+	dead      bool
+	retry     bool
+	attempts  int
+	startGen  int
+	recovered bool
 }
 
 // maxTenantWatchAttempts bounds the startup retry chain. A file that stays
@@ -66,6 +67,21 @@ const maxTenantWatchAttempts = 5
 // a permanently broken file from spinning.
 func tenantWatchRetryDelay(attempt int) time.Duration {
 	return 100 * time.Millisecond * time.Duration(1<<uint(attempt-1))
+}
+
+// watchRetrySleep is the test/evidence seam for the retry backoff: a test can
+// hold the retry before its re-attempt, commit a write in the outage window,
+// then release it, so the recovery wake (not the probe's own poll) must
+// announce that write. Production leaves retrySleep nil (the real delay).
+func (s *Store) watchRetrySleep(attempt int) {
+	s.watchMu.Lock()
+	hook := s.retrySleep
+	s.watchMu.Unlock()
+	if hook != nil {
+		hook(attempt)
+		return
+	}
+	time.Sleep(tenantWatchRetryDelay(attempt))
 }
 
 // retainTenantWatch adds one subscriber reference to the tenant's probe,
@@ -170,12 +186,10 @@ func (s *Store) startTenantWatch(tenantID uuid.UUID, w *tenantEventWatch) {
 	s.watchMu.Lock()
 	w.stop = stopWatch
 	abandoned := w.stopped
-	tookOver := w.startGen > 0 && w.retry
-	if tookOver {
+	recovered := w.attempts > 0 || w.recovered
+	if w.retry {
 		w.retry = false
 	}
-	publish := w.publishOnStart || tookOver
-	w.publishOnStart = false
 	s.watchMu.Unlock()
 	if abandoned {
 		stopWatch()
@@ -183,15 +197,17 @@ func (s *Store) startTenantWatch(tenantID uuid.UUID, w *tenantEventWatch) {
 	if done == nil {
 		return
 	}
-	if publish {
-		// This probe replaced one that had died or failed to start. It
-		// baselines at the current data_version, so a commit made while no
-		// probe ran produced no signal of its own. Publish one coarse wake
-		// now: every loaded projection on the identity surface and the session
-		// SSE fallback re-read their durable rows, closing that gap. Published
-		// once, before the fanout loop is armed for later signals.
+	// The probe baselines at the data_version it read during startup. A commit
+	// made by another process after the subscriber's own read but before that
+	// baseline produces no later signal, so the start itself publishes one
+	// identity wake: every loaded projection re-reads its durable rows, closing
+	// the window for the first subscription as well as a replacement.
+	s.PublishTenantIdentityEvent(tenantID)
+	if recovered {
+		// This probe replaced one that had died or failed to start. A commit
+		// made while no probe ran produced no signal of its own, and the session
+		// SSE fallback would otherwise wait out its 30s scan; wake it now.
 		s.PublishTenantEvent(tenantID)
-		s.PublishTenantIdentityEvent(tenantID)
 	}
 	// A probe can die without an explicit stop (a failed PRAGMA read, a closed
 	// pool). Its entry must not stay in the map: new subscribers would share a
@@ -227,7 +243,7 @@ func (s *Store) consumeWatchFailure(tenantID uuid.UUID) error {
 // after the last failure the entry is dropped so a later subscriber starts a
 // fresh probe (never a dead entry it would share).
 func (s *Store) retryTenantWatch(tenantID uuid.UUID, w *tenantEventWatch, attempt, gen int) {
-	time.Sleep(tenantWatchRetryDelay(attempt))
+	s.watchRetrySleep(attempt)
 	s.watchMu.Lock()
 	current := s.watchTenants[tenantID]
 	if current != w || w.stopped || w.startGen != gen || w.stop != nil {
@@ -271,7 +287,8 @@ func (s *Store) watchTenantExited(tenantID uuid.UUID, w *tenantEventWatch) {
 			existing.refs += refs
 			publishExisting = true
 		} else {
-			next = &tenantEventWatch{refs: refs, publishOnStart: true}
+			// A replacement after a death: the start must wake both surfaces.
+			next = &tenantEventWatch{refs: refs, recovered: true}
 			s.watchTenants[tenantID] = next
 		}
 	}
@@ -349,12 +366,20 @@ func (s *Store) watchTenantCount() int {
 // startup only; the returned stop is idempotent and stops the probe and the
 // reference together.
 func (b *sqliteBackend) watchTenantEvents(ctx context.Context, tenantID uuid.UUID, signal func()) (func(), <-chan struct{}, error) {
+	beforeBaseline := b.beforeBaseline
+	return b.watchTenantEventsWithBaselineHook(ctx, tenantID, signal, beforeBaseline)
+}
+
+// watchTenantEventsWithBaselineHook is the body of watchTenantEvents with the
+// startup seam threaded through, so a test can commit a write after the probe's
+// connection is open and before its baseline PRAGMA is read.
+func (b *sqliteBackend) watchTenantEventsWithBaselineHook(ctx context.Context, tenantID uuid.UUID, signal func(), beforeBaseline func()) (func(), <-chan struct{}, error) {
 	db, release, err := b.tenantDB(ctx, tenantID)
 	if err != nil {
 		return nil, nil, err
 	}
 	watchCtx, cancel := context.WithCancel(ctx)
-	wake, stopWatch, err := db.WatchDataVersion(watchCtx)
+	wake, stopWatch, err := db.WatchDataVersionWithSeam(watchCtx, beforeBaseline)
 	if err != nil {
 		cancel()
 		release()

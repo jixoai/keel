@@ -1158,6 +1158,11 @@ class IdentityAccessStore {
 
 export const identityAccess = new IdentityAccessStore();
 
+// The store owns the session boundary; this chapter drops its rows, drafts and
+// read tokens with it. Registering at module load keeps the dependency one-way
+// (this module already imports the store; the store imports no chapter).
+store.registerSessionClearer(() => identityAccess.clearSession());
+
 /** The scope the caller holds for a key, as the matrix's ceiling (`can()` and
  * `heldRank` are the display contract; the server still refuses anything
  * above it). */

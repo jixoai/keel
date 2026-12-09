@@ -440,6 +440,10 @@ class BotAccessStore {
   readonly botsModelKind = signal("all");
   readonly botsStatus = signal<"all" | "active" | "archived">("all");
   private botsAttempted = false;
+  /** An invalidation arrived while the Bot list read was in flight: its
+   * snapshot cannot carry a commit made after it started, so one trailing
+   * read follows the in-flight one. */
+  private botsTrailing = false;
   private botsToken = 0;
   /** The in-flight index read. Callers that must decide from the list (the
    * workspace "+") await this instead of sampling `botsLoading`, which would
@@ -464,6 +468,10 @@ class BotAccessStore {
    * The list already updated; the detail is kept so the draft is never
    * overwritten. The reader applies the server detail or keeps editing. */
   readonly botStale = signal(false);
+  /** Server detail answer taken before an invalidation arrived; the open page
+   * must re-read once the in-flight request settles. */
+  private botDetailTrailing = false;
+  private teamDetailTrailing = false;
   private botToken = 0;
 
   // ---- keys ----------------------------------------------------------------
@@ -497,6 +505,10 @@ class BotAccessStore {
   readonly teamsQuery = signal("");
   readonly teamsStatus = signal<"all" | "active" | "archived">("all");
   private teamsAttempted = false;
+  /** The TeamBot list's counterpart of `botsTrailing`: one trailing read
+   * follows an in-flight one when an invalidation arrives. */
+  private teamsTrailing = false;
+  private teamsLoad: Promise<void> | null = null;
   private teamsToken = 0;
 
   // ---- one TeamBot ---------------------------------------------------------
@@ -557,12 +569,32 @@ class BotAccessStore {
   async loadBots(): Promise<void> {
     // Concurrent callers share one read: a second list request while the first
     // is in flight would race the token guard and leave one caller with an
-    // empty list.
+    // empty list. A caller that needs the freshest answer (an invalidation)
+    // calls refreshBotsAfterEvent.
     if (this.botsLoad) return this.botsLoad;
-    this.botsLoad = this.doLoadBots().finally(() => {
+    const read = this.doLoadBots();
+    let wrapped: Promise<void>;
+    wrapped = read.finally(() => {
+      if (this.botsLoad !== wrapped) return;
       this.botsLoad = null;
+      if (this.botsTrailing) {
+        this.botsTrailing = false;
+        void this.loadBots();
+      }
     });
-    return this.botsLoad;
+    this.botsLoad = wrapped;
+    return wrapped;
+  }
+
+  /** Re-read the Bot list for an invalidation fact. When a read is already in
+   * flight, its snapshot may predate the commit: queue one trailing read so
+   * the fact is not lost. With nothing in flight this is a plain refresh. */
+  private refreshBotsList(): Promise<void> {
+    if (this.botsLoad) {
+      this.botsTrailing = true;
+      return this.botsLoad;
+    }
+    return this.loadBots();
   }
 
   private async doLoadBots(): Promise<void> {
@@ -637,6 +669,7 @@ class BotAccessStore {
     const token = ++this.botToken;
     this.botDetailId.set(botId);
     this.botStale.set(false);
+    this.botDetailTrailing = false;
     const force = options.force === true;
     if (!api?.getBot) {
       this.botDetailError.set({ status: null, message: "这个传输不提供 Bot 详情。", unavailable: true });
@@ -684,7 +717,15 @@ class BotAccessStore {
       this.botDetailError.set(failureOf(error));
       this.botDetail.set(null);
     } finally {
-      if (token === this.botToken) this.botDetailLoading.set(false);
+      if (token === this.botToken) {
+        this.botDetailLoading.set(false);
+        if (this.botDetailTrailing) {
+          // An invalidation arrived while this read was in flight: its answer
+          // may predate the commit, so re-read once now that it settled.
+          this.botDetailTrailing = false;
+          void this.loadBot(botId);
+        }
+      }
     }
   }
 
@@ -1156,6 +1197,34 @@ class BotAccessStore {
   // ---- the TeamBot index ---------------------------------------------------
 
   async loadTeams(): Promise<void> {
+    // Concurrent callers share one read (the Bot list's rule): a detail re-read
+    // after a save and an invalidation must not race each other.
+    if (this.teamsLoad) return this.teamsLoad;
+    const read = this.doLoadTeams();
+    let wrapped: Promise<void>;
+    wrapped = read.finally(() => {
+      if (this.teamsLoad !== wrapped) return;
+      this.teamsLoad = null;
+      if (this.teamsTrailing) {
+        this.teamsTrailing = false;
+        void this.loadTeams();
+      }
+    });
+    this.teamsLoad = wrapped;
+    return wrapped;
+  }
+
+  /** Re-read the TeamBot list for an invalidation fact; an in-flight read's
+   * snapshot may predate the commit, so the fact queues one trailing read. */
+  private refreshTeamsList(): Promise<void> {
+    if (this.teamsLoad) {
+      this.teamsTrailing = true;
+      return this.teamsLoad;
+    }
+    return this.loadTeams();
+  }
+
+  private async doLoadTeams(): Promise<void> {
     const api = this.api();
     const token = ++this.teamsToken;
     if (!api?.listTeamBots) {
@@ -1222,6 +1291,7 @@ class BotAccessStore {
     const token = ++this.teamToken;
     this.teamDetailId.set(teamId);
     this.teamStale.set(false);
+    this.teamDetailTrailing = false;
     const force = options.force === true;
     if (!api?.getTeamBot) {
       this.teamDetailError.set({ status: null, message: "这个传输不提供团队详情。", unavailable: true });
@@ -1258,7 +1328,14 @@ class BotAccessStore {
       this.teamDetailError.set(failureOf(error));
       this.teamDetail.set(null);
     } finally {
-      if (token === this.teamToken) this.teamDetailLoading.set(false);
+      if (token === this.teamToken) {
+        this.teamDetailLoading.set(false);
+        if (this.teamDetailTrailing) {
+          // The counterpart of loadBot's trailing re-read.
+          this.teamDetailTrailing = false;
+          void this.loadTeam(teamId);
+        }
+      }
     }
   }
 
@@ -1941,11 +2018,16 @@ class BotAccessStore {
     const bots = kinds.has("bots");
     const teams = kinds.has("teams");
     if (bots && can("bot.read") && (this.botsAttempted || this.bots().length > 0)) {
-      await this.loadBots();
+      await this.refreshBotsList();
     }
     if (bots && can("bot.read")) {
       const botId = this.botDetailId();
-      if (botId && this.botDetail()) {
+      if (botId && this.botDetailLoading()) {
+        // The initial detail read is in flight and the detail is still null, so
+        // the check below cannot see it. Its answer may predate the commit:
+        // queue one trailing re-read for when it settles.
+        this.botDetailTrailing = true;
+      } else if (botId && this.botDetail()) {
         if (this.botChanges().length > 0) {
           // Input must not be lost. The list above already carries the
           // server's answer; keep the editor and its draft and let the reader
@@ -1958,11 +2040,13 @@ class BotAccessStore {
       }
     }
     if (teams && can("team_bot.read") && (this.teamsAttempted || this.teams().length > 0)) {
-      await this.loadTeams();
+      await this.refreshTeamsList();
     }
     if (teams && can("team_bot.read")) {
       const teamId = this.teamDetailId();
-      if (teamId && this.teamDetail()) {
+      if (teamId && this.teamDetailLoading()) {
+        this.teamDetailTrailing = true;
+      } else if (teamId && this.teamDetail()) {
         if (this.teamChanges().length > 0) {
           this.teamStale.set(true);
         } else {
@@ -2021,11 +2105,16 @@ class BotAccessStore {
     this.botsLoading.set(false);
     this.botsLimit.set(100);
     this.botsAttempted = false;
+    this.botsTrailing = false;
+    // The next account must not inherit a discarded in-flight list read.
+    this.botsLoad = null;
     this.teams.set([]);
     this.teamsError.set(null);
     this.teamsLoading.set(false);
     this.teamsLimit.set(100);
     this.teamsAttempted = false;
+    this.teamsTrailing = false;
+    this.teamsLoad = null;
     this.botDetail.set(null);
     this.botDetailError.set(null);
     this.botDetailLoading.set(false);
@@ -2381,4 +2470,8 @@ const eventIso = (event: SessionEventView | undefined): string | undefined => {
 };
 
 export const botAccess = new BotAccessStore();
+
+// Session teardown: the store's logout/401 path clears the Bot/TeamBot rows,
+// drafts, stale markers and read tokens with the rest of the account state.
+store.registerSessionClearer(() => botAccess.clearSession());
 export const formatRunDuration = (ms: number | undefined): string => formatDuration(ms) || "—";
