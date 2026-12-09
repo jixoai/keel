@@ -55,7 +55,7 @@ func TestPublishDeltaMarksRewritesAsReplace(t *testing.T) {
 		t.Fatalf("rewrite frame = %+v, want replace with the whole text", frames[2])
 	}
 	// The snapshot follows the same rule: a rewrite replaces it.
-	if got := hub.Snapshot(tenant, session); got != "corrected full" {
+	if got, ok := hub.Snapshot(tenant, session); !ok || got != "corrected full" {
 		t.Fatalf("snapshot = %q, want the rewritten text", got)
 	}
 }
@@ -91,8 +91,39 @@ func TestPublishDeltaEmitsEmptyRewrite(t *testing.T) {
 	if frames[2].Replace || frames[2].Delta != "fresh" {
 		t.Fatalf("frame after the clear = %+v, want a plain suffix", frames[2])
 	}
-	if got := hub.Snapshot(tenant, session); got != "fresh" {
+	if got, ok := hub.Snapshot(tenant, session); !ok || got != "fresh" {
 		t.Fatalf("snapshot = %q, want the post-clear text", got)
+	}
+}
+
+func TestSubscribeResumeAfterEmptyRewriteClearsTheDraft(t *testing.T) {
+	hub := NewPartialHub()
+	tenant, session := uuid.New(), uuid.New()
+	scope := RunScope{TenantID: tenant, SessionID: session}
+	last := map[string]string{}
+	// A first connection saw the draft; the provider then withdraws it.
+	publishDelta(hub, scope, PartialAssistantDelta, last, "draft")
+	publishDelta(hub, scope, PartialAssistantDelta, last, "")
+	if text, ok := hub.Snapshot(tenant, session); !ok || text != "" {
+		t.Fatalf("snapshot = %q ok=%v, want an active empty text", text, ok)
+	}
+
+	// The reconnect (the client's accumulator still holds "draft") must receive
+	// the empty replacement, or it keeps painting the withdrawn draft and the
+	// next delta renders "draftfresh".
+	ch, cancel := hub.SubscribeResume(tenant, session)
+	defer cancel()
+	first := <-ch
+	if !first.Replace || first.Delta != "" || first.Type != PartialAssistantDelta {
+		t.Fatalf("resume frame = %+v, want an empty Replace frame", first)
+	}
+	publishDelta(hub, scope, PartialAssistantDelta, last, "fresh")
+	next := <-ch
+	if next.Replace || next.Delta != "fresh" {
+		t.Fatalf("frame after the empty resume = %+v, want a plain suffix", next)
+	}
+	if text, ok := hub.Snapshot(tenant, session); !ok || text != "fresh" {
+		t.Fatalf("snapshot = %q ok=%v, want the post-clear text", text, ok)
 	}
 }
 
@@ -119,7 +150,7 @@ func TestSubscribeResumeDeliversSnapshotThenLiveFrames(t *testing.T) {
 	// Thinking frames never enter the snapshot: a reconnect must not show the
 	// reasoning as answer text.
 	publishDelta(hub, scope, "thinking.delta", last, "先想一下。")
-	if got := hub.Snapshot(tenant, session); got != "段落一。段落二。段落三。" {
+	if got, ok := hub.Snapshot(tenant, session); !ok || got != "段落一。段落二。段落三。" {
 		t.Fatalf("thinking frame changed the snapshot: %q", got)
 	}
 
@@ -185,9 +216,13 @@ func TestStreamTeeEndsPreviewOnStreamEnd(t *testing.T) {
 	// returns. Wait for the snapshot to disappear rather than assuming the
 	// scheduler order.
 	deadline := time.Now().Add(2 * time.Second)
-	for hub.Snapshot(tenant, session) != "" {
+	for {
+		if text, ok := hub.Snapshot(tenant, session); !ok || text == "" {
+			break
+		}
 		if time.Now().After(deadline) {
-			t.Fatalf("the finished run left a preview snapshot: %q", hub.Snapshot(tenant, session))
+			text, _ := hub.Snapshot(tenant, session)
+			t.Fatalf("the finished run left a preview snapshot: %q", text)
 		}
 		time.Sleep(5 * time.Millisecond)
 	}

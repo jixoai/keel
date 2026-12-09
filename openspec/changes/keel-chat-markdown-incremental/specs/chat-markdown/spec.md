@@ -80,9 +80,13 @@ clear the displayed partial (`packages/chat-surface/src/engine.ts`), not just
 - **WHEN** the event stream reconnects while tokens are arriving
 - **THEN** the server's first partial frame on the new connection carries the
   whole current assistant text with `replace: true` (a resume snapshot), taken
-  only after the connection's first backlog page is written, so a delta
-  published while the client was disconnected is reflected in the preview and
-  the snapshot cannot predate a boundary the backlog delivers
+  only after the COMPLETE committed backlog through a watermark fixed before
+  the subscription is written, so a delta published while the client was
+  disconnected is reflected in the preview and the snapshot cannot precede a
+  boundary the backlog still has to deliver (any backlog size)
+- **AND** an active-but-empty text is sent as an empty `replace` frame too: a
+  provider rewrite to nothing must clear the client's earlier draft on
+  reconnect, not leave it for the next delta to append to
 - **AND** the client adopts that snapshot and appends only the following live
   deltas: no duplicated or missing block appears
 - **AND** the snapshot has no SSE id and does not move the resume cursor; the

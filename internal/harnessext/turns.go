@@ -466,13 +466,19 @@ type Partial struct {
 // next suffix onto a stale prefix. The cache is cleared when the run's model
 // stream ends, so a later subscription never sees a finished turn as a
 // preview.
+//
+// "Active with empty text" and "no active text" are different states: an empty
+// text is what a provider's rewrite-to-nothing publishes, and a reconnect must
+// receive that empty replacement too, or a client that still shows the earlier
+// draft would keep painting it. The map therefore holds the active text even
+// when it is "", and presence in the map is the signal.
 type PartialHub struct {
 	mu   sync.Mutex
 	subs map[string]map[*partialSub]struct{}
 	// latest is the session's current assistant text, updated under the same
 	// lock a Publish delivers under: the snapshot and the channel therefore
 	// partition the stream exactly (a frame is in one or the other, never both
-	// and never neither).
+	// and never neither). A present entry with "" is an active empty text.
 	latest map[string]string
 
 	published atomic.Int64
@@ -531,6 +537,9 @@ const PartialAssistantDelta = "assistant.delta"
 func (h *PartialHub) trackLocked(key string, partial Partial) {
 	switch {
 	case partial.Replace:
+		// A replace is authoritative even when it is empty: it records an
+		// active empty text (the provider withdrew its draft), which a resume
+		// must reproduce so the client's draft is cleared.
 		h.latest[key] = partial.Delta
 	case h.latest[key] != "":
 		h.latest[key] += partial.Delta
@@ -539,12 +548,14 @@ func (h *PartialHub) trackLocked(key string, partial Partial) {
 	}
 }
 
-// Snapshot returns the session's current assistant text ("" when none) and
-// whether a run is streaming into it.
-func (h *PartialHub) Snapshot(tenantID, sessionID uuid.UUID) string {
+// Snapshot returns the session's current assistant text and whether one is
+// active. An active text may be empty (a rewrite to nothing): the caller must
+// still deliver it as a replacement.
+func (h *PartialHub) Snapshot(tenantID, sessionID uuid.UUID) (string, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return h.latest[partialKey(tenantID, sessionID)]
+	text, ok := h.latest[partialKey(tenantID, sessionID)]
+	return text, ok
 }
 
 // ClearSnapshot drops the session's resume snapshot. The model stream's end
@@ -594,7 +605,11 @@ func (h *PartialHub) subscribe(tenantID, sessionID uuid.UUID, resume bool) (<-ch
 	}
 	h.subs[key][sub] = struct{}{}
 	if resume {
-		if snapshot := h.latest[key]; snapshot != "" {
+		// A present entry is an active text, even when it is "": an empty
+		// rewrite must reach the reconnecting client as an empty replacement,
+		// or its earlier draft survives the reconnect and the next suffix
+		// appends to it.
+		if snapshot, ok := h.latest[key]; ok {
 			// Delivered into the subscriber's bounded channel while still
 			// holding the lock: no Publish can interleave between the
 			// registration and this frame, so the snapshot is always the

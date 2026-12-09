@@ -1,18 +1,25 @@
-// The SSE handler must take the resume snapshot only after the first backlog
-// page is on the wire (issue #117 review P2.1).
+// The SSE handler must take the resume snapshot only after the COMPLETE
+// committed backlog through a watermark is on the wire (issue #117 reviews).
 //
-// The snapshot is captured when the partial source is subscribed. Capturing it
-// before the backlog could hand the client a pre-boundary draft that the
-// backlog itself is about to reset, so the following deltas would append to the
-// previous step until its commit arrives.
+// Two orderings are pinned here:
+//
+//   - the snapshot must not precede any backlog (a boundary inside it would
+//     reset the accumulator after the snapshot seeded text);
+//   - the backlog spans more than one 200-event page, and a boundary is
+//     committed after the first page is loaded. The handler must write through
+//     the watermark it fixed before subscribing, so the snapshot still follows
+//     that boundary.
 package harnessapi
 
 import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -23,25 +30,22 @@ import (
 	"github.com/jixoai/keel/internal/stream"
 )
 
-// orderedPartialSource is a PartialSource whose subscription blocks until the
-// test has read the backlog frame from the response, then delivers one frame.
-type orderedPartialSource struct {
-	t           *testing.T
-	backlogRead chan struct{}
+// backlogCountingSource records how many committed frames the client had read
+// when the subscription happened.
+type backlogCountingSource struct {
+	read     *atomic.Int64
+	snapshot string
+	ready    chan struct{}
 }
 
-func (p *orderedPartialSource) SubscribePartials(uuid.UUID, uuid.UUID) (<-chan httpapi.PartialFrame, func()) {
-	select {
-	case <-p.backlogRead:
-	case <-time.After(2 * time.Second):
-		p.t.Error("SubscribePartials ran before the backlog was delivered")
-	}
+func (p *backlogCountingSource) SubscribePartials(uuid.UUID, uuid.UUID) (<-chan httpapi.PartialFrame, func()) {
 	ch := make(chan httpapi.PartialFrame, 1)
-	ch <- httpapi.PartialFrame{Event: "partial", Data: []byte(`{"type":"assistant.delta","delta":"current text","replace":true}`)}
+	p.ready <- struct{}{}
+	ch <- httpapi.PartialFrame{Event: "partial", Data: []byte(fmt.Sprintf(`{"type":"assistant.delta","delta":%q,"replace":true}`, p.snapshot))}
 	return ch, func() {}
 }
 
-func TestPartialsSubscribeAfterBacklog(t *testing.T) {
+func TestPartialsSubscribeAfterCompleteBacklog(t *testing.T) {
 	st := openTestStore(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -53,11 +57,9 @@ func TestPartialsSubscribeAfterBacklog(t *testing.T) {
 	kern := kernel.New(klog, kernel.Options{})
 	hub := httpapi.NewHub(st, log)
 	go hub.Run(ctx)
-	source := &orderedPartialSource{t: t, backlogRead: make(chan struct{})}
-	product := New(Config{
-		Sessions: NewPGSessionLister(st),
-		Logger:   log,
-	})
+	var committedRead atomic.Int64
+	source := &backlogCountingSource{read: &committedRead, snapshot: "text from the last step", ready: make(chan struct{}, 1)}
+	product := New(Config{Sessions: NewPGSessionLister(st), Logger: log})
 	edge := httpapi.New(httpapi.Config{
 		Store:     st,
 		Hub:       hub,
@@ -80,15 +82,55 @@ func TestPartialsSubscribeAfterBacklog(t *testing.T) {
 	if err := st.CreateSession(ctx, tenantID, sessionID); err != nil {
 		t.Fatal(err)
 	}
-	payload, _ := json.Marshal(map[string]string{"text": "first"})
-	if _, err := kern.Commit(ctx, kernel.CommitRequest{
-		Scope:     kernel.Scope{TenantID: tenantID, SessionID: sessionID},
-		Kind:      kernel.KindUserMessage,
-		RequestID: "r1",
-		Payload:   payload,
-	}); err != nil {
+	commitUser := func(requestID string) int64 {
+		t.Helper()
+		payload, _ := json.Marshal(map[string]string{"text": requestID})
+		receipt, err := kern.Commit(ctx, kernel.CommitRequest{
+			Scope:     kernel.Scope{TenantID: tenantID, SessionID: sessionID},
+			Kind:      kernel.KindUserMessage,
+			RequestID: requestID,
+			Payload:   payload,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return receipt.Seq
+	}
+	// A committed answer is owner-scoped: the commit needs the run's fencing
+	// lease, exactly as a worker would hold it. A claim needs an enqueued run
+	// row first.
+	if err := st.EnqueueRun(ctx, tenantID, sessionID); err != nil {
 		t.Fatal(err)
 	}
+	lease, err := kern.ClaimScope(ctx, kernel.Scope{TenantID: tenantID, SessionID: sessionID}, "runtime-partials-order", time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	commitAssistant := func(generationID string) int64 {
+		t.Helper()
+		payload, _ := json.Marshal(map[string]any{
+			"content":    []map[string]string{{"type": "text", "text": generationID}},
+			"stopReason": "end_turn",
+		})
+		receipt, err := kern.Commit(ctx, kernel.CommitRequest{
+			Scope:        kernel.Scope{TenantID: tenantID, SessionID: sessionID},
+			Kind:         kernel.KindAssistantMessage,
+			Token:        lease.Token,
+			GenerationID: generationID,
+			Payload:      payload,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return receipt.Seq
+	}
+	// 250 committed events = two pages (the handler reads 200 per page). The
+	// last one is a boundary, so a snapshot taken after only the first page
+	// would precede it.
+	for i := 0; i < 249; i++ {
+		commitUser(fmt.Sprintf("filler-%d", i))
+	}
+	boundarySeq := commitAssistant("the-boundary")
 
 	streamCtx, cancelStream := context.WithCancel(ctx)
 	defer cancelStream()
@@ -105,19 +147,42 @@ func TestPartialsSubscribeAfterBacklog(t *testing.T) {
 	defer response.Body.Close()
 	frames := frameChannel(bufio.NewReader(response.Body))
 
-	// The backlog frame is readable before the source is even subscribed. The
-	// fake blocks inside SubscribePartials until this read happens: with the
-	// subscription taken before the backlog (the pre-fix order) it would time
-	// out, because the handler could not reach the load to write this frame.
-	first := readFrame(t, frames)
-	if first.event != string(kernel.KindUserMessage) || first.id == "" {
-		t.Fatalf("first frame = %+v, want the committed user message with its id", first)
+	// Read the whole backlog page by page; the last frame read is the boundary.
+	var lastFrame sseFrame
+	for i := int64(0); i < boundarySeq; i++ {
+		lastFrame = readFrame(t, frames)
+		seq, err := strconv.ParseInt(lastFrame.id, 10, 64)
+		if err != nil {
+			t.Fatalf("frame id %q: %v", lastFrame.id, err)
+		}
+		committedRead.Store(seq)
 	}
-	close(source.backlogRead)
+	if lastFrame.id != fmt.Sprintf("%d", boundarySeq) {
+		t.Fatalf("last backlog frame = %+v, want the boundary seq %d", lastFrame, boundarySeq)
+	}
 
-	// The subscription now happens, and its frame follows the backlog.
+	// The subscription happens only now, i.e. after the full backlog. The
+	// snapshot therefore follows the boundary it would otherwise precede.
+	select {
+	case <-source.ready:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the partial source was never subscribed after the backlog")
+	}
+	if got := committedRead.Load(); got != boundarySeq {
+		t.Fatalf("subscription happened after %d committed frames, want the full backlog %d", got, boundarySeq)
+	}
 	partial := readUntilEvent(t, frames, "partial", 5*time.Second)
 	if partial.id != "" {
 		t.Fatalf("resume frame carries an SSE id: %+v", partial)
+	}
+	var body struct {
+		Delta   string `json:"delta"`
+		Replace bool   `json:"replace"`
+	}
+	if err := json.Unmarshal([]byte(partial.data), &body); err != nil {
+		t.Fatalf("resume body: %v (%s)", err, partial.data)
+	}
+	if !body.Replace || body.Delta != source.snapshot {
+		t.Fatalf("resume frame = %+v, want %q with replace", body, source.snapshot)
 	}
 }

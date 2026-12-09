@@ -41,14 +41,18 @@
       its displayed partial on every applied boundary, including resync pages
       and gap-buffer flushes (`onApplied` hook in the projection).
 - [x] 2.4 Server: `publishDelta` marks rewrites (and the empty rewrite) with
-      `replace: true`; the SSE handler subscribes to partials only after the
-      first backlog page is written, so the resume snapshot cannot predate it.
+      `replace: true`; the SSE handler fixes a committed-seq watermark and
+      subscribes to partials only after the COMPLETE backlog through it is
+      written, so the resume snapshot cannot precede a boundary (single or
+      multi-page); an active-but-empty snapshot is resumed as an empty
+      `replace` frame.
 
 ## 3. Tests
 
 - [x] 3.1 `web/src/data/partial-stream.test.ts` — real SSE bytes through the
       real transport: monotonic accumulation across a multi-block fixture,
-      provider rewrite (`replace`), resume snapshot after a disconnect,
+      provider rewrite (`replace`), the empty rewrite, resume snapshot after
+      a disconnect, `run.failed` reset,
       thinking/progress isolation, reset at the committed boundary,
       frame split across network reads, and the engine-level
       `partialText()` = whole reply. Every stream/attach is cancelled in a
@@ -63,7 +67,8 @@
       `internal/harnessapi/partials_sse_test.go` asserts the id-less resume
       frame over the real SSE endpoint and that committed events still drive
       the cursor; `internal/harnessapi/partials_order_test.go` pins the
-      subscribe-after-backlog order (it fails on the pre-fix order).
+      subscribe-after-complete-backlog order over two 200-event pages with a
+      boundary as the last event (it fails on the pre-fix order).
 - [x] 3.4 `nsh check` clean on the pinned nsh 0.8.1; `partial-stream.test.ts`
       green (see §5.3 for the exact count). The full-suite numbers recorded in
       the first revision (804/825) predate this round's new tests and are not

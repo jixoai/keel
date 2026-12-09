@@ -222,6 +222,31 @@ test("断线重连：服务端 resume 快照补回断线期间的增量，再续
   expect(texts[texts.length - 1]).toBe("段落一。断线期间的增量。续接。");
 });
 
+test("断线重连遇到空改写：resume 空 replace 清掉草稿，不会拼成 draftfresh", async () => {
+  // Connection 1 saw "draft"; the provider then withdrew it (an empty rewrite
+  // arrived while the client was disconnected). The server resumes with an
+  // empty Replace frame; adopting it clears the accumulator, so the next live
+  // suffix produces "fresh", not "draftfresh".
+  const texts: string[] = [];
+  const source = sourceWith([
+    [assistantDelta("draft")],
+    [assistantReplace(""), assistantDelta("fresh")],
+  ]);
+  const cancel = source.stream({
+    after: 0,
+    partials: true,
+    onEvent: () => {},
+    onPartial: (p) => texts.push(p.text),
+    onState: () => {},
+  });
+  try {
+    await settle(() => texts.length === 3, 6000);
+  } finally {
+    cancel();
+  }
+  expect(texts).toEqual(["draft", "", "fresh"]);
+});
+
 test("引擎消费同一份累积文本：partial() 是整段而不是最后一片", async () => {
   const deltas = ["段落一。\n\n", "段落二。\n\n", "```ts\nopen fence\n"];
   const engine = createCoreEngine("s-1");

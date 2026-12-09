@@ -558,7 +558,7 @@
       "959": "8a50699741b5a75b4112bd04078157920f33231374237aa99d5084def9c70add",
       "962": "0a1af2a5a6e113ae6e4d4343ca7d8cf24a1de89c44f215c3b7a682900f74d94d",
       "987": "19921ccfad14c1deb04f7bda6247bf6ad4abe774de85b6003dea4e6b7774dd5c",
-      "1455": "d8fd2cd259180688e508b7bcc910ff8b30d4fd1428c60f208d69db24a06f9a04"
+      "1491": "d8fd2cd259180688e508b7bcc910ff8b30d4fd1428c60f208d69db24a06f9a04"
     },
     "internal/kernel/kernel.go": {
       "87": "e417de8f50b91f1feb93df5b5ad169206a70255fb8cc34c8f7eba11797b72c9d",
@@ -1086,7 +1086,7 @@
       "internal/fileplugin/types.go:34",
       "internal/harnessapi/task_panel.go:117",
       "internal/httpapi/server.go:257",
-      "internal/httpapi/server.go:1455",
+      "internal/httpapi/server.go:1491",
       "internal/layerfs/doc.go:5",
       "internal/layerfs/store.go:27",
       "internal/layerfs/store.go:27",
@@ -1902,7 +1902,7 @@
       "internal/fileplugin/types.go:34",
       "internal/harnessapi/task_panel.go:117",
       "internal/httpapi/server.go:257",
-      "internal/httpapi/server.go:1455",
+      "internal/httpapi/server.go:1491",
       "internal/layerfs/doc.go:5",
       "internal/layerfs/store.go:27",
       "internal/layerfs/store.go:27",

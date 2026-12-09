@@ -111,7 +111,7 @@ From the repository root:
 ```bash
 CHANGES=openspec/changes/keel-chat-markdown-incremental/evidence
 
-# 1. scripted upstream (fixture split into 2-char deltas, 120 ms apart)
+# 1. scripted upstream (fixture split into 3-char deltas, 120 ms apart)
 MOCK_DELAY_MS=120 MOCK_CHUNK=3 node "$CHANGES/tools/mock-upstream.cjs"   # :13731
 
 # 2. keel serve hosting the web build (auth local-only, SQLite)

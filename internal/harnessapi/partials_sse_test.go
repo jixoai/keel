@@ -138,7 +138,7 @@ func TestPartialsSSEBypass(t *testing.T) {
 		partials.Publish(tenantID, sessionID, harnessext.Partial{Type: harnessext.PartialAssistantDelta, Delta: "missed"})
 	}
 	time.Sleep(20 * time.Millisecond)
-	if got := partials.Snapshot(tenantID, sessionID); got != "hellomissedmissedmissedmissedmissedmissedmissedmissedmissedmissed" {
+	if got, ok := partials.Snapshot(tenantID, sessionID); !ok || got != "hellomissedmissedmissedmissedmissedmissedmissedmissedmissedmissed" {
 		t.Fatalf("snapshot = %q", got)
 	}
 
@@ -172,8 +172,8 @@ func TestPartialsSSEBypass(t *testing.T) {
 	if !resume.Replace || resume.Type != harnessext.PartialAssistantDelta || resume.Delta == "" {
 		t.Fatalf("resume frame = %+v, want the whole text with Replace", resume)
 	}
-	if resume.Delta != partials.Snapshot(tenantID, sessionID) {
-		t.Fatalf("resume text = %q, snapshot = %q", resume.Delta, partials.Snapshot(tenantID, sessionID))
+	if snapshot, ok := partials.Snapshot(tenantID, sessionID); !ok || resume.Delta != snapshot {
+		t.Fatalf("resume text = %q, snapshot = %q ok=%v", resume.Delta, snapshot, ok)
 	}
 
 	// The committed event still arrives after it, with its id: the snapshot
