@@ -12,6 +12,7 @@ code{color:#9ad;word-break:break-all}
 </style></head><body><main>
 <h1>keel-models-390 · Settings › 模型接入</h1>
 <p>脚本生成：<code>cd web &amp;&amp; PLAYWRIGHT_CORE=… node scripts/models-390-evidence.mjs</code>。构建：after = 本分支；before = origin/main 独立 worktree。传输：fixture（<code>?fixture=1</code>），无真实密钥、无外网。</p>
+<p>构建提交：<code>50fcbbf8847f13339c5ac44c55d1292674b4e130</code>（task/keel-models-390） · 工作区干净（生成证据时的源码与提交一致）。</p>
 <h2>验收断言</h2><table><thead><tr><th>ID</th><th>判据</th><th>结果</th><th>实测</th></tr></thead><tbody><tr class="ok"><td>permission-before-390</td><td>390 改动前没有权限面</td><td>通过</td><td><code>null</code></td></tr>
 <tr class="ok"><td>permission-before-1280</td><td>1280 改动前没有权限面</td><td>通过</td><td><code>null</code></td></tr>
 <tr class="ok"><td>permission-390</td><td>390 权限面点名 model.read 与租户管理员</td><td>通过</td><td><code>&quot;没有查看模型配置的权限\n需要 model.read 权限；请联系租户管理员授予，或\n换一个有权限的账号。\n重试&quot;</code></td></tr>
@@ -40,17 +41,43 @@ code{color:#9ad;word-break:break-all}
 <tr class="ok"><td>P02-07-1440</td><td>1440 事实完整可见</td><td>通过</td><td><code>{&quot;leaves&quot;:[{&quot;text&quot;:&quot;上下文 128K · 输出上限 8,192 · 输入价 USD 0.27 · 输出价 USD 1.10（每 1M tokens）&quot;,&quot;x&quot;:455,&quot;y&quot;:292.5,&quot;width&quot;:459.5,&quot;height&quot;:18,&quot;right&quot;:914.5,&quot;fontSize&quot;:12,&quot;color&quot;:&quot;rgb(181, 181, 181)&quot;}],&quot;cardContentRight&quot;:1253}</code></td></tr>
 <tr class="ok"><td>P02-07-provider-1440</td><td>1440 Provider 首模型事实完整可见</td><td>通过</td><td><code>[{&quot;text&quot;:&quot;上下文 128K · 输出上限 8,192 · 输入价 USD 0.27 · 输出价 USD 1.10（每 1M tokens）&quot;,&quot;x&quot;:455,&quot;y&quot;:543.5,&quot;width&quot;:459.5,&quot;height&quot;:18,&quot;right&quot;:914.5,&quot;fontSize&quot;:12,&quot;color&quot;:&quot;rgb(181, 181, 181)&quot;}]</code></td></tr>
 <tr class="ok"><td>before-defect</td><td>改动前 390 事实确实超出卡片内容（证明前后对照有效）</td><td>通过</td><td><code>{&quot;content&quot;:{&quot;x&quot;:69,&quot;y&quot;:97,&quot;width&quot;:320,&quot;height&quot;:746,&quot;right&quot;:389,&quot;clientWidth&quot;:320,&quot;scrollWidth&quot;:320,&quot;overflowX&quot;:&quot;hidden&quot;},&quot;cardContentRight&quot;:356,&quot;leaves&quot;:[{&quot;text&quot;:&quot;128K 上下文 · 8,192 输出 · 输入 USD 0.27 · 输出 USD 1.10 / 1M tokens&quot;,&quot;x&quot;:102,&quot;y&quot;:256,&quot;width&quot;:324.7,&quot;height&quot;:12,&quot;right&quot;:426.7,&quot;fontSize&quot;:10,&quot;color&quot;:&quot;rgb(181, 181, 181)&quot;}]}</code></td></tr>
+<tr class="ok"><td>coverage</td><td>每个改动视觉面都有证据或书面豁免（UNCOVERED=0）</td><td>通过</td><td><code>{&quot;uncovered&quot;:0,&quot;surfaces&quot;:9}</code></td></tr>
 <tr class="ok"><td>no-console-errors</td><td>没有页面异常</td><td>通过</td><td><code>[]</code></td></tr></tbody></table>
+<h2>表面覆盖（UNCOVERED=0）</h2><table><thead><tr><th>视觉面</th><th>源文件</th><th>证据 / 豁免</th></tr></thead><tbody><tr class="ok"><td>当前默认模型卡：四段事实、主操作</td><td>web/src/screens/settings.tsx, web/src/data/model-catalog.ts</td><td>*-01-default-card.png</td></tr>
+<tr class="ok"><td>Provider 卡与模型行：事实/参数/配置/凭据 chip</td><td>web/src/screens/settings.tsx, web/src/data/model-catalog.ts</td><td>*-02-provider-first-model.png</td></tr>
+<tr class="ok"><td>IssueLine：不可用原因字段与正文</td><td>web/src/screens/settings.tsx</td><td>*-04-provider-issue.png</td></tr>
+<tr class="ok"><td>ModelMetadataDialog：随草稿更新的事实摘要</td><td>web/src/screens/settings.tsx, web/src/data/model-catalog.ts</td><td>*-05-model-metadata-dialog.png</td></tr>
+<tr class="ok"><td>AdvancedCard：原始文档编辑与解析错误样式</td><td>web/src/screens/settings.tsx</td><td>*-06-advanced-card.png</td></tr>
+<tr class="ok"><td>ModelsDiagnostics：能力执行门表头</td><td>web/src/screens/settings.tsx</td><td>*-07-models-diagnostics.png</td></tr>
+<tr class="ok"><td>权限面：model.read 空态（P1-1 的加载窗口不渲染它）</td><td>web/src/screens/settings.tsx, web/src/data/permissions.ts</td><td>*-03-permission.png</td></tr>
+<tr class="ok"><td>ProbeStatusLine：探测延迟/错误文字</td><td>web/src/screens/settings.tsx</td><td>豁免：只在一次 provider 探测请求后出现；结构与交互未改，仅字号 10→12 与 danger→foreground。截图需在夹具里伪造探测时序，收益低于成本；行为由 settings-provider-add 34 条用例覆盖。</td></tr>
+<tr class="ok"><td>ProviderAddDiscoverStep：添加流程的模型步骤</td><td>web/src/screens/settings.tsx</td><td>豁免：本 change 未改该步骤布局；它共享的 ProbeStatusLine 见上一条。添加流程由 settings-provider-add 34 条用例与 keel-provider-add-ux 的既有证据覆盖。</td></tr></tbody></table>
 <h2>截图</h2><figure><img src="screens/before-390-01-default-card.png" alt="before 390: 当前默认模型卡"><figcaption>before 390: 当前默认模型卡 · <code>before-390-01-default-card.png</code></figcaption></figure>
 <figure><img src="screens/before-390-02-provider-first-model.png" alt="before 390: S2API 首个模型行与四段事实"><figcaption>before 390: S2API 首个模型行与四段事实 · <code>before-390-02-provider-first-model.png</code></figcaption></figure>
+<figure><img src="screens/before-390-04-provider-issue.png" alt="before 390: Provider 不可用原因（IssueLine 字段与正文）"><figcaption>before 390: Provider 不可用原因（IssueLine 字段与正文） · <code>before-390-04-provider-issue.png</code></figcaption></figure>
+<figure><img src="screens/before-390-05-model-metadata-dialog.png" alt="before 390: 模型参数对话框（草稿事实摘要）"><figcaption>before 390: 模型参数对话框（草稿事实摘要） · <code>before-390-05-model-metadata-dialog.png</code></figcaption></figure>
+<figure><img src="screens/before-390-06-advanced-card.png" alt="before 390: 高级卡片（原始文档解析错误样式）"><figcaption>before 390: 高级卡片（原始文档解析错误样式） · <code>before-390-06-advanced-card.png</code></figcaption></figure>
+<figure><img src="screens/before-390-07-models-diagnostics.png" alt="before 390: 诊断（能力执行门表）"><figcaption>before 390: 诊断（能力执行门表） · <code>before-390-07-models-diagnostics.png</code></figcaption></figure>
 <figure><img src="screens/before-1280-01-default-card.png" alt="before 1280: 当前默认模型卡"><figcaption>before 1280: 当前默认模型卡 · <code>before-1280-01-default-card.png</code></figcaption></figure>
 <figure><img src="screens/before-1280-02-provider-first-model.png" alt="before 1280: S2API 首个模型行与四段事实"><figcaption>before 1280: S2API 首个模型行与四段事实 · <code>before-1280-02-provider-first-model.png</code></figcaption></figure>
+<figure><img src="screens/before-1280-04-provider-issue.png" alt="before 1280: Provider 不可用原因（IssueLine 字段与正文）"><figcaption>before 1280: Provider 不可用原因（IssueLine 字段与正文） · <code>before-1280-04-provider-issue.png</code></figcaption></figure>
+<figure><img src="screens/before-1280-05-model-metadata-dialog.png" alt="before 1280: 模型参数对话框（草稿事实摘要）"><figcaption>before 1280: 模型参数对话框（草稿事实摘要） · <code>before-1280-05-model-metadata-dialog.png</code></figcaption></figure>
+<figure><img src="screens/before-1280-06-advanced-card.png" alt="before 1280: 高级卡片（原始文档解析错误样式）"><figcaption>before 1280: 高级卡片（原始文档解析错误样式） · <code>before-1280-06-advanced-card.png</code></figcaption></figure>
+<figure><img src="screens/before-1280-07-models-diagnostics.png" alt="before 1280: 诊断（能力执行门表）"><figcaption>before 1280: 诊断（能力执行门表） · <code>before-1280-07-models-diagnostics.png</code></figcaption></figure>
 <figure><img src="screens/before-390-03-permission.png" alt="before 390: 无 model.read 权限面（正常卡片照常显示）"><figcaption>before 390: 无 model.read 权限面（正常卡片照常显示） · <code>before-390-03-permission.png</code></figcaption></figure>
 <figure><img src="screens/before-1280-03-permission.png" alt="before 1280: 无 model.read 权限面（正常卡片照常显示）"><figcaption>before 1280: 无 model.read 权限面（正常卡片照常显示） · <code>before-1280-03-permission.png</code></figcaption></figure>
 <figure><img src="screens/after-390-01-default-card.png" alt="after 390: 当前默认模型卡"><figcaption>after 390: 当前默认模型卡 · <code>after-390-01-default-card.png</code></figcaption></figure>
 <figure><img src="screens/after-390-02-provider-first-model.png" alt="after 390: S2API 首个模型行与四段事实"><figcaption>after 390: S2API 首个模型行与四段事实 · <code>after-390-02-provider-first-model.png</code></figcaption></figure>
+<figure><img src="screens/after-390-04-provider-issue.png" alt="after 390: Provider 不可用原因（IssueLine 字段与正文）"><figcaption>after 390: Provider 不可用原因（IssueLine 字段与正文） · <code>after-390-04-provider-issue.png</code></figcaption></figure>
+<figure><img src="screens/after-390-05-model-metadata-dialog.png" alt="after 390: 模型参数对话框（草稿事实摘要）"><figcaption>after 390: 模型参数对话框（草稿事实摘要） · <code>after-390-05-model-metadata-dialog.png</code></figcaption></figure>
+<figure><img src="screens/after-390-06-advanced-card.png" alt="after 390: 高级卡片（原始文档解析错误样式）"><figcaption>after 390: 高级卡片（原始文档解析错误样式） · <code>after-390-06-advanced-card.png</code></figcaption></figure>
+<figure><img src="screens/after-390-07-models-diagnostics.png" alt="after 390: 诊断（能力执行门表）"><figcaption>after 390: 诊断（能力执行门表） · <code>after-390-07-models-diagnostics.png</code></figcaption></figure>
 <figure><img src="screens/after-1280-01-default-card.png" alt="after 1280: 当前默认模型卡"><figcaption>after 1280: 当前默认模型卡 · <code>after-1280-01-default-card.png</code></figcaption></figure>
 <figure><img src="screens/after-1280-02-provider-first-model.png" alt="after 1280: S2API 首个模型行与四段事实"><figcaption>after 1280: S2API 首个模型行与四段事实 · <code>after-1280-02-provider-first-model.png</code></figcaption></figure>
+<figure><img src="screens/after-1280-04-provider-issue.png" alt="after 1280: Provider 不可用原因（IssueLine 字段与正文）"><figcaption>after 1280: Provider 不可用原因（IssueLine 字段与正文） · <code>after-1280-04-provider-issue.png</code></figcaption></figure>
+<figure><img src="screens/after-1280-05-model-metadata-dialog.png" alt="after 1280: 模型参数对话框（草稿事实摘要）"><figcaption>after 1280: 模型参数对话框（草稿事实摘要） · <code>after-1280-05-model-metadata-dialog.png</code></figcaption></figure>
+<figure><img src="screens/after-1280-06-advanced-card.png" alt="after 1280: 高级卡片（原始文档解析错误样式）"><figcaption>after 1280: 高级卡片（原始文档解析错误样式） · <code>after-1280-06-advanced-card.png</code></figcaption></figure>
+<figure><img src="screens/after-1280-07-models-diagnostics.png" alt="after 1280: 诊断（能力执行门表）"><figcaption>after 1280: 诊断（能力执行门表） · <code>after-1280-07-models-diagnostics.png</code></figcaption></figure>
 <figure><img src="screens/after-390-03-permission.png" alt="after 390: 没有 model.read 的权限面"><figcaption>after 390: 没有 model.read 的权限面 · <code>after-390-03-permission.png</code></figcaption></figure>
 <figure><img src="screens/after-1280-03-permission.png" alt="after 1280: 没有 model.read 的权限面"><figcaption>after 1280: 没有 model.read 的权限面 · <code>after-1280-03-permission.png</code></figcaption></figure>
 </main></body></html>

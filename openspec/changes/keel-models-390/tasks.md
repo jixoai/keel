@@ -66,11 +66,11 @@
 - [x] 3.3 `nsh check` clean; `openspec validate keel-models-390 --strict`
       green; `scripts/ui-alignment.mjs --self-test` and `--web` clean;
       `site/scripts/check-citations.mjs` prints `CITATIONS OK (1490)`.
-- [x] 3.4 Evidence: `geometry.json` + `report.html` + screenshots under
-      `openspec/changes/keel-models-390/evidence/`; the report records the
-      build commit and the surface coverage table below. The UI change moved
-      the cited plugin card line, so the two plugins docs and the citation
-      lock were repointed (6125 → 6127).
+- [x] 3.4 Evidence: `geometry.json` + `report.html` + 28 screenshots under
+      `openspec/changes/keel-models-390/evidence/` (30 checks, 0 failed); the
+      report records the build commit and the surface coverage table below.
+      The UI change moved the cited plugin card line, so the two plugins docs
+      and the citation lock were repointed (6125 → 6127).
 
 ## 4. Visual-surface coverage（UNCOVERED=0）
 

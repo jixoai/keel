@@ -1,6 +1,6 @@
 {
   "change": "keel-models-390",
-  "generatedAt": "2026-12-09T04:24:15.873Z",
+  "generatedAt": "2026-12-09T05:25:06.424Z",
   "base": "http://127.0.0.1:13686",
   "builds": {
     "after": "/tmp/keel-models-after/Keel",
@@ -18,12 +18,44 @@
       "label": "before 390: S2API 首个模型行与四段事实"
     },
     {
+      "name": "before-390-04-provider-issue.png",
+      "label": "before 390: Provider 不可用原因（IssueLine 字段与正文）"
+    },
+    {
+      "name": "before-390-05-model-metadata-dialog.png",
+      "label": "before 390: 模型参数对话框（草稿事实摘要）"
+    },
+    {
+      "name": "before-390-06-advanced-card.png",
+      "label": "before 390: 高级卡片（原始文档解析错误样式）"
+    },
+    {
+      "name": "before-390-07-models-diagnostics.png",
+      "label": "before 390: 诊断（能力执行门表）"
+    },
+    {
       "name": "before-1280-01-default-card.png",
       "label": "before 1280: 当前默认模型卡"
     },
     {
       "name": "before-1280-02-provider-first-model.png",
       "label": "before 1280: S2API 首个模型行与四段事实"
+    },
+    {
+      "name": "before-1280-04-provider-issue.png",
+      "label": "before 1280: Provider 不可用原因（IssueLine 字段与正文）"
+    },
+    {
+      "name": "before-1280-05-model-metadata-dialog.png",
+      "label": "before 1280: 模型参数对话框（草稿事实摘要）"
+    },
+    {
+      "name": "before-1280-06-advanced-card.png",
+      "label": "before 1280: 高级卡片（原始文档解析错误样式）"
+    },
+    {
+      "name": "before-1280-07-models-diagnostics.png",
+      "label": "before 1280: 诊断（能力执行门表）"
     },
     {
       "name": "before-390-03-permission.png",
@@ -42,12 +74,44 @@
       "label": "after 390: S2API 首个模型行与四段事实"
     },
     {
+      "name": "after-390-04-provider-issue.png",
+      "label": "after 390: Provider 不可用原因（IssueLine 字段与正文）"
+    },
+    {
+      "name": "after-390-05-model-metadata-dialog.png",
+      "label": "after 390: 模型参数对话框（草稿事实摘要）"
+    },
+    {
+      "name": "after-390-06-advanced-card.png",
+      "label": "after 390: 高级卡片（原始文档解析错误样式）"
+    },
+    {
+      "name": "after-390-07-models-diagnostics.png",
+      "label": "after 390: 诊断（能力执行门表）"
+    },
+    {
       "name": "after-1280-01-default-card.png",
       "label": "after 1280: 当前默认模型卡"
     },
     {
       "name": "after-1280-02-provider-first-model.png",
       "label": "after 1280: S2API 首个模型行与四段事实"
+    },
+    {
+      "name": "after-1280-04-provider-issue.png",
+      "label": "after 1280: Provider 不可用原因（IssueLine 字段与正文）"
+    },
+    {
+      "name": "after-1280-05-model-metadata-dialog.png",
+      "label": "after 1280: 模型参数对话框（草稿事实摘要）"
+    },
+    {
+      "name": "after-1280-06-advanced-card.png",
+      "label": "after 1280: 高级卡片（原始文档解析错误样式）"
+    },
+    {
+      "name": "after-1280-07-models-diagnostics.png",
+      "label": "after 1280: 诊断（能力执行门表）"
     },
     {
       "name": "after-390-03-permission.png",
@@ -1136,6 +1200,15 @@
       }
     },
     {
+      "id": "coverage",
+      "label": "每个改动视觉面都有证据或书面豁免（UNCOVERED=0）",
+      "ok": true,
+      "detail": {
+        "uncovered": 0,
+        "surfaces": 9
+      }
+    },
+    {
       "id": "no-console-errors",
       "label": "没有页面异常",
       "ok": true,
@@ -1143,9 +1216,100 @@
     }
   ],
   "errors": [],
+  "build": {
+    "commit": "50fcbbf8847f13339c5ac44c55d1292674b4e130",
+    "branch": "task/keel-models-390",
+    "dirtyFiles": []
+  },
+  "coverage": {
+    "surfaces": [
+      {
+        "surface": "当前默认模型卡：四段事实、主操作",
+        "files": [
+          "web/src/screens/settings.tsx",
+          "web/src/data/model-catalog.ts"
+        ],
+        "evidence": [
+          "*-01-default-card.png"
+        ]
+      },
+      {
+        "surface": "Provider 卡与模型行：事实/参数/配置/凭据 chip",
+        "files": [
+          "web/src/screens/settings.tsx",
+          "web/src/data/model-catalog.ts"
+        ],
+        "evidence": [
+          "*-02-provider-first-model.png"
+        ]
+      },
+      {
+        "surface": "IssueLine：不可用原因字段与正文",
+        "files": [
+          "web/src/screens/settings.tsx"
+        ],
+        "evidence": [
+          "*-04-provider-issue.png"
+        ]
+      },
+      {
+        "surface": "ModelMetadataDialog：随草稿更新的事实摘要",
+        "files": [
+          "web/src/screens/settings.tsx",
+          "web/src/data/model-catalog.ts"
+        ],
+        "evidence": [
+          "*-05-model-metadata-dialog.png"
+        ]
+      },
+      {
+        "surface": "AdvancedCard：原始文档编辑与解析错误样式",
+        "files": [
+          "web/src/screens/settings.tsx"
+        ],
+        "evidence": [
+          "*-06-advanced-card.png"
+        ]
+      },
+      {
+        "surface": "ModelsDiagnostics：能力执行门表头",
+        "files": [
+          "web/src/screens/settings.tsx"
+        ],
+        "evidence": [
+          "*-07-models-diagnostics.png"
+        ]
+      },
+      {
+        "surface": "权限面：model.read 空态（P1-1 的加载窗口不渲染它）",
+        "files": [
+          "web/src/screens/settings.tsx",
+          "web/src/data/permissions.ts"
+        ],
+        "evidence": [
+          "*-03-permission.png"
+        ]
+      },
+      {
+        "surface": "ProbeStatusLine：探测延迟/错误文字",
+        "files": [
+          "web/src/screens/settings.tsx"
+        ],
+        "exemption": "只在一次 provider 探测请求后出现；结构与交互未改，仅字号 10→12 与 danger→foreground。截图需在夹具里伪造探测时序，收益低于成本；行为由 settings-provider-add 34 条用例覆盖。"
+      },
+      {
+        "surface": "ProviderAddDiscoverStep：添加流程的模型步骤",
+        "files": [
+          "web/src/screens/settings.tsx"
+        ],
+        "exemption": "本 change 未改该步骤布局；它共享的 ProbeStatusLine 见上一条。添加流程由 settings-provider-add 34 条用例与 keel-provider-add-ux 的既有证据覆盖。"
+      }
+    ],
+    "uncovered": 0
+  },
   "totals": {
-    "screenshots": 12,
-    "checks": 29,
+    "screenshots": 28,
+    "checks": 30,
     "failedChecks": 0,
     "errors": 0
   }

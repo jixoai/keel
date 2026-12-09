@@ -1,5 +1,5 @@
 keel-models-390 · 本地证据服务器与浏览器回收
-2026-12-09T12:30:56+0800
+2026-12-09T13:26:28+0800
 
 $ lsof -nP -iTCP:13686 -sTCP:LISTEN
 (no listener)
@@ -8,4 +8,5 @@ $ pgrep -fl models-390-evidence
 (no process)
 
 $ pgrep -fl 'Google Chrome.*headless'
-(no headless Chrome)
+31506 /Applications/Google Chrome.app/Contents/MacOS/Google Chrome --headless --remote-debugging-port=0 --user-data-dir=/var/folders/tn/y_b12zxs2dldn8thmfnpy9c80000gp/T/nsh-test-browser-31097-0 --no-first-run --no-default-browser-check --disable-extensions --disable-sync --mute-audio --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --blink-settings=primaryPointerType=4,availablePointerTypes=4,primaryHoverType=2,availableHoverTypes=2 --disable-component-update --disable-background-networking about:blank
+31512 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/158.0.8127.108/Helpers/Google Chrome Helper (Aperitif).app/Contents/MacOS/Google Chrome Helper (Aperitif) --type=gpu-process --gpu-recent-crash-count=0 --headless --noerrdialogs --user-data-dir=/var/folders/tn/y_b12zxs2dldn8thmfnpy9c80000gp/T/nsh-test-browser-31097-0 --gpu-preferences=WAAAAAAAAACgAACBAAAAAAAAAAAAAGAAQAAAAAAAAAADAAAAAAAAADgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKAAAAAAAAAAoAAAAAAAAAAgAAAAAAAAADAAAAAEAAAAAAAAAAAAAAAgAAAAAAAAACAAAAAAAAAA= --shared-files --field-trial-handle=1718379636,r,4788057261825345977,13407613196417620093,262144 --disable-features=PaintHolding --variations-seed-version --pseudonymization-salt-handle=1935764596,r,3150099181236199153,6765268144476456181,4 --trace-process-track-uuid=3190708988185955192 --seatbelt-client=32
