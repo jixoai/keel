@@ -1,0 +1,1380 @@
+{
+  "change": "keel-conversation-clipping",
+  "generatedAt": "2026-12-09T04:25:38.192Z",
+  "command": "node scripts/conversation-clipping-evidence.mjs --before ../keel-p11-before/web/dist/web/keel/Keel --after web/dist/web/keel/Keel",
+  "builds": {
+    "before": "/Users/kzf/Dev/GitHub/jixoai/fde2e/.worktrees/keel-p11-before/web/dist/web/keel/Keel",
+    "after": "/Users/kzf/Dev/GitHub/jixoai/fde2e/.worktrees/keel-p11-scroll/web/dist/web/keel/Keel"
+  },
+  "playwright": "/Users/kzf/.npm/_npx/9833c18b2d85bc59/node_modules/playwright/index.mjs",
+  "chromium": "/Users/kzf/Library/Caches/ms-playwright/chromium-1228/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing",
+  "assertion": "For every transcript text leaf, the rect painted inside the clip box (conversation-viewport when present, else conversation-list) must not intersect workspace-header; the clip box's top edge must be at or below the header's bottom edge; the focused message action's ring must be inset and inside the clip box.",
+  "summary": {
+    "allAfterPass": true,
+    "failed": [],
+    "viewports": [
+      {
+        "variant": "before",
+        "width": 1280,
+        "height": 900,
+        "headerSolid": "rgba(255, 255, 255, 0.043)",
+        "hasViewport": false,
+        "maxPaintedHeaderIntersections": 0,
+        "maxRawHeaderIntersections": 5,
+        "consoleErrors": []
+      },
+      {
+        "variant": "before",
+        "width": 390,
+        "height": 844,
+        "headerSolid": "rgba(255, 255, 255, 0.043)",
+        "hasViewport": false,
+        "maxPaintedHeaderIntersections": 0,
+        "maxRawHeaderIntersections": 5,
+        "consoleErrors": []
+      },
+      {
+        "variant": "after",
+        "width": 1280,
+        "height": 900,
+        "headerSolid": "rgb(22, 22, 22)",
+        "hasViewport": true,
+        "maxPaintedHeaderIntersections": 0,
+        "maxRawHeaderIntersections": 5,
+        "consoleErrors": []
+      },
+      {
+        "variant": "after",
+        "width": 390,
+        "height": 844,
+        "headerSolid": "rgb(22, 22, 22)",
+        "hasViewport": true,
+        "maxPaintedHeaderIntersections": 0,
+        "maxRawHeaderIntersections": 4,
+        "consoleErrors": []
+      }
+    ]
+  },
+  "results": [
+    {
+      "variant": "before",
+      "width": 1280,
+      "height": 900,
+      "states": [
+        {
+          "state": {
+            "name": "approval-scroll236",
+            "passWithoutViewport": true
+          },
+          "screenshot": "shots/before/approval-scroll236-1280.png",
+          "geometry": {
+            "header": {
+              "x": 472,
+              "y": 48,
+              "width": 808,
+              "height": 48,
+              "bottom": 96,
+              "right": 1280
+            },
+            "clip": {
+              "x": 472,
+              "y": 96,
+              "width": 808,
+              "height": 691,
+              "bottom": 787,
+              "right": 1280
+            },
+            "list": {
+              "x": 472,
+              "y": 96,
+              "width": 808,
+              "height": 691,
+              "bottom": 787,
+              "right": 1280,
+              "scrollTop": 236,
+              "scrollHeight": 927,
+              "clientHeight": 691
+            },
+            "viewport": null,
+            "viewportStyle": null,
+            "headerStyle": {
+              "backgroundColor": "rgba(255, 255, 255, 0.043)",
+              "backdropFilter": "blur(26px) saturate(1.8)",
+              "position": "absolute"
+            },
+            "glass": false,
+            "collar": false,
+            "leaves": 28,
+            "rawHeaderIntersections": [
+              "demo-shot.png",
+              "38 KB",
+              "image/png",
+              "下载",
+              "附件没有 fileId，只能按展示信息保留"
+            ],
+            "paintedHeaderIntersections": []
+          },
+          "pass": true
+        },
+        {
+          "state": {
+            "name": "approval-scrollmax",
+            "passWithoutViewport": true
+          },
+          "screenshot": "shots/before/approval-scrollmax-1280.png",
+          "geometry": {
+            "header": {
+              "x": 472,
+              "y": 48,
+              "width": 808,
+              "height": 48,
+              "bottom": 96,
+              "right": 1280
+            },
+            "clip": {
+              "x": 472,
+              "y": 96,
+              "width": 808,
+              "height": 691,
+              "bottom": 787,
+              "right": 1280
+            },
+            "list": {
+              "x": 472,
+              "y": 96,
+              "width": 808,
+              "height": 691,
+              "bottom": 787,
+              "right": 1280,
+              "scrollTop": 236,
+              "scrollHeight": 927,
+              "clientHeight": 691
+            },
+            "viewport": null,
+            "viewportStyle": null,
+            "headerStyle": {
+              "backgroundColor": "rgba(255, 255, 255, 0.043)",
+              "backdropFilter": "blur(26px) saturate(1.8)",
+              "position": "absolute"
+            },
+            "glass": false,
+            "collar": false,
+            "leaves": 28,
+            "rawHeaderIntersections": [
+              "demo-shot.png",
+              "38 KB",
+              "image/png",
+              "下载",
+              "附件没有 fileId，只能按展示信息保留"
+            ],
+            "paintedHeaderIntersections": []
+          },
+          "pass": true
+        },
+        {
+          "state": {
+            "name": "short-session",
+            "passWithoutViewport": true
+          },
+          "screenshot": "shots/before/short-session-1280.png",
+          "geometry": {
+            "header": {
+              "x": 472,
+              "y": 48,
+              "width": 808,
+              "height": 48,
+              "bottom": 96,
+              "right": 1280
+            },
+            "clip": {
+              "x": 472,
+              "y": 96,
+              "width": 808,
+              "height": 691,
+              "bottom": 787,
+              "right": 1280
+            },
+            "list": {
+              "x": 472,
+              "y": 96,
+              "width": 808,
+              "height": 691,
+              "bottom": 787,
+              "right": 1280,
+              "scrollTop": 0,
+              "scrollHeight": 691,
+              "clientHeight": 691
+            },
+            "viewport": null,
+            "viewportStyle": null,
+            "headerStyle": {
+              "backgroundColor": "rgba(255, 255, 255, 0.043)",
+              "backdropFilter": "blur(26px) saturate(1.8)",
+              "position": "absolute"
+            },
+            "glass": false,
+            "collar": false,
+            "leaves": 19,
+            "rawHeaderIntersections": [],
+            "paintedHeaderIntersections": []
+          },
+          "backToBottom": false,
+          "composer": {
+            "y": 787,
+            "bottom": 900
+          },
+          "pass": true
+        },
+        {
+          "state": {
+            "name": "stress-max",
+            "passWithoutViewport": true
+          },
+          "screenshot": "shots/before/stress-max-1280.png",
+          "geometry": {
+            "header": {
+              "x": 472,
+              "y": 48,
+              "width": 808,
+              "height": 48,
+              "bottom": 96,
+              "right": 1280
+            },
+            "clip": {
+              "x": 472,
+              "y": 96,
+              "width": 808,
+              "height": 691,
+              "bottom": 787,
+              "right": 1280
+            },
+            "list": {
+              "x": 472,
+              "y": 96,
+              "width": 808,
+              "height": 691,
+              "bottom": 787,
+              "right": 1280,
+              "scrollTop": 79985,
+              "scrollHeight": 80676,
+              "clientHeight": 691
+            },
+            "viewport": null,
+            "viewportStyle": null,
+            "headerStyle": {
+              "backgroundColor": "rgba(255, 255, 255, 0.043)",
+              "backdropFilter": "blur(26px) saturate(1.8)",
+              "position": "absolute"
+            },
+            "glass": false,
+            "collar": false,
+            "leaves": 91,
+            "rawHeaderIntersections": [
+              "完成 · 800ms · ↑120 ↓40",
+              "DeepSeek V4.1 Flash"
+            ],
+            "paintedHeaderIntersections": []
+          },
+          "pass": true
+        },
+        {
+          "state": {
+            "name": "stress-scroll236",
+            "passWithoutViewport": true
+          },
+          "screenshot": "shots/before/stress-scroll236-1280.png",
+          "geometry": {
+            "header": {
+              "x": 472,
+              "y": 48,
+              "width": 808,
+              "height": 48,
+              "bottom": 96,
+              "right": 1280
+            },
+            "clip": {
+              "x": 472,
+              "y": 96,
+              "width": 808,
+              "height": 651,
+              "bottom": 747,
+              "right": 1280
+            },
+            "list": {
+              "x": 472,
+              "y": 96,
+              "width": 808,
+              "height": 651,
+              "bottom": 747,
+              "right": 1280,
+              "scrollTop": 236,
+              "scrollHeight": 81324,
+              "clientHeight": 651
+            },
+            "viewport": null,
+            "viewportStyle": null,
+            "headerStyle": {
+              "backgroundColor": "rgba(255, 255, 255, 0.043)",
+              "backdropFilter": "blur(26px) saturate(1.8)",
+              "position": "absolute"
+            },
+            "glass": false,
+            "collar": false,
+            "leaves": 90,
+            "rawHeaderIntersections": [
+              "复制回答",
+              "12月9日 08:15",
+              "完成 · 800ms · ↑120 ↓40",
+              "DeepSeek V4.1 Flash"
+            ],
+            "paintedHeaderIntersections": []
+          },
+          "pass": true
+        },
+        {
+          "state": {
+            "name": "focus-ring"
+          },
+          "screenshot": "shots/before/focus-ring-1280.png",
+          "focus": {
+            "label": "复制",
+            "rect": {
+              "x": 1160,
+              "y": 170,
+              "width": 60,
+              "height": 24
+            },
+            "clip": {
+              "top": 96,
+              "bottom": 747,
+              "left": 472,
+              "right": 1280
+            },
+            "outlineWidth": "2px",
+            "outlineOffset": "-2px",
+            "scrollTop": 80373
+          },
+          "pass": true
+        }
+      ],
+      "consoleErrors": []
+    },
+    {
+      "variant": "before",
+      "width": 390,
+      "height": 844,
+      "states": [
+        {
+          "state": {
+            "name": "approval-scroll236",
+            "passWithoutViewport": true
+          },
+          "screenshot": "shots/before/approval-scroll236-390.png",
+          "geometry": {
+            "header": {
+              "x": 0,
+              "y": 48,
+              "width": 390,
+              "height": 48,
+              "bottom": 96,
+              "right": 390
+            },
+            "clip": {
+              "x": 0,
+              "y": 96,
+              "width": 390,
+              "height": 539,
+              "bottom": 635,
+              "right": 390
+            },
+            "list": {
+              "x": 0,
+              "y": 96,
+              "width": 390,
+              "height": 539,
+              "bottom": 635,
+              "right": 390,
+              "scrollTop": 236,
+              "scrollHeight": 948,
+              "clientHeight": 539
+            },
+            "viewport": null,
+            "viewportStyle": null,
+            "headerStyle": {
+              "backgroundColor": "rgba(255, 255, 255, 0.043)",
+              "backdropFilter": "blur(26px) saturate(1.8)",
+              "position": "absolute"
+            },
+            "glass": false,
+            "collar": false,
+            "leaves": 29,
+            "rawHeaderIntersections": [
+              "demo-shot.png",
+              "38 KB",
+              "image/png",
+              "下载",
+              "附件没有 fileId，只能按展示信息保留"
+            ],
+            "paintedHeaderIntersections": []
+          },
+          "pass": true
+        },
+        {
+          "state": {
+            "name": "approval-scrollmax",
+            "passWithoutViewport": true
+          },
+          "screenshot": "shots/before/approval-scrollmax-390.png",
+          "geometry": {
+            "header": {
+              "x": 0,
+              "y": 48,
+              "width": 390,
+              "height": 48,
+              "bottom": 96,
+              "right": 390
+            },
+            "clip": {
+              "x": 0,
+              "y": 96,
+              "width": 390,
+              "height": 579,
+              "bottom": 675,
+              "right": 390
+            },
+            "list": {
+              "x": 0,
+              "y": 96,
+              "width": 390,
+              "height": 579,
+              "bottom": 675,
+              "right": 390,
+              "scrollTop": 369,
+              "scrollHeight": 948,
+              "clientHeight": 579
+            },
+            "viewport": null,
+            "viewportStyle": null,
+            "headerStyle": {
+              "backgroundColor": "rgba(255, 255, 255, 0.043)",
+              "backdropFilter": "blur(26px) saturate(1.8)",
+              "position": "absolute"
+            },
+            "glass": false,
+            "collar": false,
+            "leaves": 29,
+            "rawHeaderIntersections": [
+              "复制",
+              "4 分钟前",
+              "Keel",
+              "#1"
+            ],
+            "paintedHeaderIntersections": []
+          },
+          "pass": true
+        },
+        {
+          "state": {
+            "name": "short-session",
+            "passWithoutViewport": true
+          },
+          "screenshot": "shots/before/short-session-390.png",
+          "geometry": {
+            "header": {
+              "x": 0,
+              "y": 48,
+              "width": 390,
+              "height": 48,
+              "bottom": 96,
+              "right": 390
+            },
+            "clip": {
+              "x": 0,
+              "y": 96,
+              "width": 390,
+              "height": 579,
+              "bottom": 675,
+              "right": 390
+            },
+            "list": {
+              "x": 0,
+              "y": 96,
+              "width": 390,
+              "height": 579,
+              "bottom": 675,
+              "right": 390,
+              "scrollTop": 0,
+              "scrollHeight": 579,
+              "clientHeight": 579
+            },
+            "viewport": null,
+            "viewportStyle": null,
+            "headerStyle": {
+              "backgroundColor": "rgba(255, 255, 255, 0.043)",
+              "backdropFilter": "blur(26px) saturate(1.8)",
+              "position": "absolute"
+            },
+            "glass": false,
+            "collar": false,
+            "leaves": 19,
+            "rawHeaderIntersections": [],
+            "paintedHeaderIntersections": []
+          },
+          "backToBottom": false,
+          "composer": {
+            "y": 675,
+            "bottom": 788
+          },
+          "pass": true
+        },
+        {
+          "state": {
+            "name": "stress-max",
+            "passWithoutViewport": true
+          },
+          "screenshot": "shots/before/stress-max-390.png",
+          "geometry": {
+            "header": {
+              "x": 0,
+              "y": 48,
+              "width": 390,
+              "height": 48,
+              "bottom": 96,
+              "right": 390
+            },
+            "clip": {
+              "x": 0,
+              "y": 96,
+              "width": 390,
+              "height": 579,
+              "bottom": 675,
+              "right": 390
+            },
+            "list": {
+              "x": 0,
+              "y": 96,
+              "width": 390,
+              "height": 579,
+              "bottom": 675,
+              "right": 390,
+              "scrollTop": 80247,
+              "scrollHeight": 80826,
+              "clientHeight": 579
+            },
+            "viewport": null,
+            "viewportStyle": null,
+            "headerStyle": {
+              "backgroundColor": "rgba(255, 255, 255, 0.043)",
+              "backdropFilter": "blur(26px) saturate(1.8)",
+              "position": "absolute"
+            },
+            "glass": false,
+            "collar": false,
+            "leaves": 85,
+            "rawHeaderIntersections": [
+              "复制回答",
+              "1 分钟前",
+              "完成 · 800ms · ↑120 ↓40",
+              "DeepSeek V4.1 Flash"
+            ],
+            "paintedHeaderIntersections": []
+          },
+          "pass": true
+        },
+        {
+          "state": {
+            "name": "stress-scroll236",
+            "passWithoutViewport": true
+          },
+          "screenshot": "shots/before/stress-scroll236-390.png",
+          "geometry": {
+            "header": {
+              "x": 0,
+              "y": 48,
+              "width": 390,
+              "height": 48,
+              "bottom": 96,
+              "right": 390
+            },
+            "clip": {
+              "x": 0,
+              "y": 96,
+              "width": 390,
+              "height": 539,
+              "bottom": 635,
+              "right": 390
+            },
+            "list": {
+              "x": 0,
+              "y": 96,
+              "width": 390,
+              "height": 539,
+              "bottom": 635,
+              "right": 390,
+              "scrollTop": 236,
+              "scrollHeight": 81510,
+              "clientHeight": 539
+            },
+            "viewport": null,
+            "viewportStyle": null,
+            "headerStyle": {
+              "backgroundColor": "rgba(255, 255, 255, 0.043)",
+              "backdropFilter": "blur(26px) saturate(1.8)",
+              "position": "absolute"
+            },
+            "glass": false,
+            "collar": false,
+            "leaves": 84,
+            "rawHeaderIntersections": [
+              "第 1 条回复：列表只创建视口附近的行，历史不参与布",
+              "局。",
+              "复制回答",
+              "12月9日 08:16"
+            ],
+            "paintedHeaderIntersections": []
+          },
+          "pass": true
+        },
+        {
+          "state": {
+            "name": "focus-ring"
+          },
+          "screenshot": "shots/before/focus-ring-390.png",
+          "focus": {
+            "label": "复制",
+            "rect": {
+              "x": 270,
+              "y": 185,
+              "width": 60,
+              "height": 24
+            },
+            "clip": {
+              "top": 96,
+              "bottom": 635,
+              "left": 0,
+              "right": 390
+            },
+            "outlineWidth": "2px",
+            "outlineOffset": "-2px",
+            "scrollTop": 80671
+          },
+          "pass": true
+        }
+      ],
+      "consoleErrors": []
+    },
+    {
+      "variant": "after",
+      "width": 1280,
+      "height": 900,
+      "states": [
+        {
+          "state": {
+            "name": "approval-scroll236",
+            "passWithoutViewport": true
+          },
+          "screenshot": "shots/after/approval-scroll236-1280.png",
+          "geometry": {
+            "header": {
+              "x": 472,
+              "y": 48,
+              "width": 808,
+              "height": 48,
+              "bottom": 96,
+              "right": 1280
+            },
+            "clip": {
+              "x": 472,
+              "y": 96,
+              "width": 808,
+              "height": 691,
+              "bottom": 787,
+              "right": 1280
+            },
+            "list": {
+              "x": 472,
+              "y": 96,
+              "width": 808,
+              "height": 691,
+              "bottom": 787,
+              "right": 1280,
+              "scrollTop": 236,
+              "scrollHeight": 939,
+              "clientHeight": 691
+            },
+            "viewport": {
+              "x": 472,
+              "y": 96,
+              "width": 808,
+              "height": 691,
+              "bottom": 787,
+              "right": 1280
+            },
+            "viewportStyle": {
+              "overflowX": "clip",
+              "overflowY": "clip",
+              "position": "absolute"
+            },
+            "headerStyle": {
+              "backgroundColor": "rgb(22, 22, 22)",
+              "backdropFilter": "none",
+              "position": "absolute"
+            },
+            "glass": true,
+            "collar": true,
+            "leaves": 28,
+            "rawHeaderIntersections": [
+              "demo-shot.png",
+              "38 KB",
+              "image/png",
+              "下载"
+            ],
+            "paintedHeaderIntersections": []
+          },
+          "pass": true
+        },
+        {
+          "state": {
+            "name": "approval-scrollmax",
+            "passWithoutViewport": true
+          },
+          "screenshot": "shots/after/approval-scrollmax-1280.png",
+          "geometry": {
+            "header": {
+              "x": 472,
+              "y": 48,
+              "width": 808,
+              "height": 48,
+              "bottom": 96,
+              "right": 1280
+            },
+            "clip": {
+              "x": 472,
+              "y": 96,
+              "width": 808,
+              "height": 691,
+              "bottom": 787,
+              "right": 1280
+            },
+            "list": {
+              "x": 472,
+              "y": 96,
+              "width": 808,
+              "height": 691,
+              "bottom": 787,
+              "right": 1280,
+              "scrollTop": 248,
+              "scrollHeight": 939,
+              "clientHeight": 691
+            },
+            "viewport": {
+              "x": 472,
+              "y": 96,
+              "width": 808,
+              "height": 691,
+              "bottom": 787,
+              "right": 1280
+            },
+            "viewportStyle": {
+              "overflowX": "clip",
+              "overflowY": "clip",
+              "position": "absolute"
+            },
+            "headerStyle": {
+              "backgroundColor": "rgb(22, 22, 22)",
+              "backdropFilter": "none",
+              "position": "absolute"
+            },
+            "glass": true,
+            "collar": true,
+            "leaves": 28,
+            "rawHeaderIntersections": [
+              "demo-shot.png",
+              "38 KB",
+              "image/png",
+              "下载",
+              "附件没有 fileId，只能按展示信息保留"
+            ],
+            "paintedHeaderIntersections": []
+          },
+          "pass": true
+        },
+        {
+          "state": {
+            "name": "short-session",
+            "passWithoutViewport": true
+          },
+          "screenshot": "shots/after/short-session-1280.png",
+          "geometry": {
+            "header": {
+              "x": 472,
+              "y": 48,
+              "width": 808,
+              "height": 48,
+              "bottom": 96,
+              "right": 1280
+            },
+            "clip": {
+              "x": 472,
+              "y": 96,
+              "width": 808,
+              "height": 691,
+              "bottom": 787,
+              "right": 1280
+            },
+            "list": {
+              "x": 472,
+              "y": 96,
+              "width": 808,
+              "height": 691,
+              "bottom": 787,
+              "right": 1280,
+              "scrollTop": 0,
+              "scrollHeight": 691,
+              "clientHeight": 691
+            },
+            "viewport": {
+              "x": 472,
+              "y": 96,
+              "width": 808,
+              "height": 691,
+              "bottom": 787,
+              "right": 1280
+            },
+            "viewportStyle": {
+              "overflowX": "clip",
+              "overflowY": "clip",
+              "position": "absolute"
+            },
+            "headerStyle": {
+              "backgroundColor": "rgb(22, 22, 22)",
+              "backdropFilter": "none",
+              "position": "absolute"
+            },
+            "glass": true,
+            "collar": false,
+            "leaves": 19,
+            "rawHeaderIntersections": [],
+            "paintedHeaderIntersections": []
+          },
+          "backToBottom": false,
+          "composer": {
+            "y": 787,
+            "bottom": 900
+          },
+          "pass": true
+        },
+        {
+          "state": {
+            "name": "stress-max",
+            "passWithoutViewport": true
+          },
+          "screenshot": "shots/after/stress-max-1280.png",
+          "geometry": {
+            "header": {
+              "x": 472,
+              "y": 48,
+              "width": 808,
+              "height": 48,
+              "bottom": 96,
+              "right": 1280
+            },
+            "clip": {
+              "x": 472,
+              "y": 96,
+              "width": 808,
+              "height": 691,
+              "bottom": 787,
+              "right": 1280
+            },
+            "list": {
+              "x": 472,
+              "y": 96,
+              "width": 808,
+              "height": 691,
+              "bottom": 787,
+              "right": 1280,
+              "scrollTop": 79997,
+              "scrollHeight": 80688,
+              "clientHeight": 691
+            },
+            "viewport": {
+              "x": 472,
+              "y": 96,
+              "width": 808,
+              "height": 691,
+              "bottom": 787,
+              "right": 1280
+            },
+            "viewportStyle": {
+              "overflowX": "clip",
+              "overflowY": "clip",
+              "position": "absolute"
+            },
+            "headerStyle": {
+              "backgroundColor": "rgb(22, 22, 22)",
+              "backdropFilter": "none",
+              "position": "absolute"
+            },
+            "glass": true,
+            "collar": true,
+            "leaves": 91,
+            "rawHeaderIntersections": [
+              "完成 · 800ms · ↑120 ↓40",
+              "DeepSeek V4.1 Flash"
+            ],
+            "paintedHeaderIntersections": []
+          },
+          "pass": true
+        },
+        {
+          "state": {
+            "name": "stress-scroll236",
+            "passWithoutViewport": true
+          },
+          "screenshot": "shots/after/stress-scroll236-1280.png",
+          "geometry": {
+            "header": {
+              "x": 472,
+              "y": 48,
+              "width": 808,
+              "height": 48,
+              "bottom": 96,
+              "right": 1280
+            },
+            "clip": {
+              "x": 472,
+              "y": 96,
+              "width": 808,
+              "height": 651,
+              "bottom": 747,
+              "right": 1280
+            },
+            "list": {
+              "x": 472,
+              "y": 96,
+              "width": 808,
+              "height": 651,
+              "bottom": 747,
+              "right": 1280,
+              "scrollTop": 236,
+              "scrollHeight": 81336,
+              "clientHeight": 651
+            },
+            "viewport": {
+              "x": 472,
+              "y": 96,
+              "width": 808,
+              "height": 651,
+              "bottom": 747,
+              "right": 1280
+            },
+            "viewportStyle": {
+              "overflowX": "clip",
+              "overflowY": "clip",
+              "position": "absolute"
+            },
+            "headerStyle": {
+              "backgroundColor": "rgb(22, 22, 22)",
+              "backdropFilter": "none",
+              "position": "absolute"
+            },
+            "glass": true,
+            "collar": true,
+            "leaves": 90,
+            "rawHeaderIntersections": [
+              "复制回答",
+              "12月9日 08:16",
+              "完成 · 800ms · ↑120 ↓40",
+              "DeepSeek V4.1 Flash"
+            ],
+            "paintedHeaderIntersections": []
+          },
+          "pass": true
+        },
+        {
+          "state": {
+            "name": "focus-ring"
+          },
+          "screenshot": "shots/after/focus-ring-1280.png",
+          "focus": {
+            "label": "复制",
+            "rect": {
+              "x": 1160,
+              "y": 166,
+              "width": 60,
+              "height": 24
+            },
+            "clip": {
+              "top": 96,
+              "bottom": 747,
+              "left": 472,
+              "right": 1280
+            },
+            "outlineWidth": "2px",
+            "outlineOffset": "-2px",
+            "scrollTop": 80385
+          },
+          "pass": true
+        }
+      ],
+      "consoleErrors": []
+    },
+    {
+      "variant": "after",
+      "width": 390,
+      "height": 844,
+      "states": [
+        {
+          "state": {
+            "name": "approval-scroll236",
+            "passWithoutViewport": true
+          },
+          "screenshot": "shots/after/approval-scroll236-390.png",
+          "geometry": {
+            "header": {
+              "x": 0,
+              "y": 48,
+              "width": 390,
+              "height": 48,
+              "bottom": 96,
+              "right": 390
+            },
+            "clip": {
+              "x": 0,
+              "y": 96,
+              "width": 390,
+              "height": 539,
+              "bottom": 635,
+              "right": 390
+            },
+            "list": {
+              "x": 0,
+              "y": 96,
+              "width": 390,
+              "height": 539,
+              "bottom": 635,
+              "right": 390,
+              "scrollTop": 236,
+              "scrollHeight": 960,
+              "clientHeight": 539
+            },
+            "viewport": {
+              "x": 0,
+              "y": 96,
+              "width": 390,
+              "height": 539,
+              "bottom": 635,
+              "right": 390
+            },
+            "viewportStyle": {
+              "overflowX": "clip",
+              "overflowY": "clip",
+              "position": "absolute"
+            },
+            "headerStyle": {
+              "backgroundColor": "rgb(22, 22, 22)",
+              "backdropFilter": "none",
+              "position": "absolute"
+            },
+            "glass": true,
+            "collar": true,
+            "leaves": 29,
+            "rawHeaderIntersections": [
+              "demo-shot.png",
+              "38 KB",
+              "image/png",
+              "下载"
+            ],
+            "paintedHeaderIntersections": []
+          },
+          "pass": true
+        },
+        {
+          "state": {
+            "name": "approval-scrollmax",
+            "passWithoutViewport": true
+          },
+          "screenshot": "shots/after/approval-scrollmax-390.png",
+          "geometry": {
+            "header": {
+              "x": 0,
+              "y": 48,
+              "width": 390,
+              "height": 48,
+              "bottom": 96,
+              "right": 390
+            },
+            "clip": {
+              "x": 0,
+              "y": 96,
+              "width": 390,
+              "height": 579,
+              "bottom": 675,
+              "right": 390
+            },
+            "list": {
+              "x": 0,
+              "y": 96,
+              "width": 390,
+              "height": 579,
+              "bottom": 675,
+              "right": 390,
+              "scrollTop": 381,
+              "scrollHeight": 960,
+              "clientHeight": 579
+            },
+            "viewport": {
+              "x": 0,
+              "y": 96,
+              "width": 390,
+              "height": 579,
+              "bottom": 675,
+              "right": 390
+            },
+            "viewportStyle": {
+              "overflowX": "clip",
+              "overflowY": "clip",
+              "position": "absolute"
+            },
+            "headerStyle": {
+              "backgroundColor": "rgb(22, 22, 22)",
+              "backdropFilter": "none",
+              "position": "absolute"
+            },
+            "glass": true,
+            "collar": true,
+            "leaves": 29,
+            "rawHeaderIntersections": [
+              "复制",
+              "4 分钟前",
+              "Keel",
+              "#1"
+            ],
+            "paintedHeaderIntersections": []
+          },
+          "pass": true
+        },
+        {
+          "state": {
+            "name": "short-session",
+            "passWithoutViewport": true
+          },
+          "screenshot": "shots/after/short-session-390.png",
+          "geometry": {
+            "header": {
+              "x": 0,
+              "y": 48,
+              "width": 390,
+              "height": 48,
+              "bottom": 96,
+              "right": 390
+            },
+            "clip": {
+              "x": 0,
+              "y": 96,
+              "width": 390,
+              "height": 579,
+              "bottom": 675,
+              "right": 390
+            },
+            "list": {
+              "x": 0,
+              "y": 96,
+              "width": 390,
+              "height": 579,
+              "bottom": 675,
+              "right": 390,
+              "scrollTop": 0,
+              "scrollHeight": 579,
+              "clientHeight": 579
+            },
+            "viewport": {
+              "x": 0,
+              "y": 96,
+              "width": 390,
+              "height": 579,
+              "bottom": 675,
+              "right": 390
+            },
+            "viewportStyle": {
+              "overflowX": "clip",
+              "overflowY": "clip",
+              "position": "absolute"
+            },
+            "headerStyle": {
+              "backgroundColor": "rgb(22, 22, 22)",
+              "backdropFilter": "none",
+              "position": "absolute"
+            },
+            "glass": true,
+            "collar": false,
+            "leaves": 19,
+            "rawHeaderIntersections": [],
+            "paintedHeaderIntersections": []
+          },
+          "backToBottom": false,
+          "composer": {
+            "y": 675,
+            "bottom": 788
+          },
+          "pass": true
+        },
+        {
+          "state": {
+            "name": "stress-max",
+            "passWithoutViewport": true
+          },
+          "screenshot": "shots/after/stress-max-390.png",
+          "geometry": {
+            "header": {
+              "x": 0,
+              "y": 48,
+              "width": 390,
+              "height": 48,
+              "bottom": 96,
+              "right": 390
+            },
+            "clip": {
+              "x": 0,
+              "y": 96,
+              "width": 390,
+              "height": 579,
+              "bottom": 675,
+              "right": 390
+            },
+            "list": {
+              "x": 0,
+              "y": 96,
+              "width": 390,
+              "height": 579,
+              "bottom": 675,
+              "right": 390,
+              "scrollTop": 80259,
+              "scrollHeight": 80838,
+              "clientHeight": 579
+            },
+            "viewport": {
+              "x": 0,
+              "y": 96,
+              "width": 390,
+              "height": 579,
+              "bottom": 675,
+              "right": 390
+            },
+            "viewportStyle": {
+              "overflowX": "clip",
+              "overflowY": "clip",
+              "position": "absolute"
+            },
+            "headerStyle": {
+              "backgroundColor": "rgb(22, 22, 22)",
+              "backdropFilter": "none",
+              "position": "absolute"
+            },
+            "glass": true,
+            "collar": true,
+            "leaves": 85,
+            "rawHeaderIntersections": [
+              "复制回答",
+              "1 分钟前",
+              "完成 · 800ms · ↑120 ↓40",
+              "DeepSeek V4.1 Flash"
+            ],
+            "paintedHeaderIntersections": []
+          },
+          "pass": true
+        },
+        {
+          "state": {
+            "name": "stress-scroll236",
+            "passWithoutViewport": true
+          },
+          "screenshot": "shots/after/stress-scroll236-390.png",
+          "geometry": {
+            "header": {
+              "x": 0,
+              "y": 48,
+              "width": 390,
+              "height": 48,
+              "bottom": 96,
+              "right": 390
+            },
+            "clip": {
+              "x": 0,
+              "y": 96,
+              "width": 390,
+              "height": 539,
+              "bottom": 635,
+              "right": 390
+            },
+            "list": {
+              "x": 0,
+              "y": 96,
+              "width": 390,
+              "height": 539,
+              "bottom": 635,
+              "right": 390,
+              "scrollTop": 236,
+              "scrollHeight": 81522,
+              "clientHeight": 539
+            },
+            "viewport": {
+              "x": 0,
+              "y": 96,
+              "width": 390,
+              "height": 539,
+              "bottom": 635,
+              "right": 390
+            },
+            "viewportStyle": {
+              "overflowX": "clip",
+              "overflowY": "clip",
+              "position": "absolute"
+            },
+            "headerStyle": {
+              "backgroundColor": "rgb(22, 22, 22)",
+              "backdropFilter": "none",
+              "position": "absolute"
+            },
+            "glass": true,
+            "collar": true,
+            "leaves": 84,
+            "rawHeaderIntersections": [
+              "第 1 条回复：列表只创建视口附近的行，历史不参与布",
+              "局。"
+            ],
+            "paintedHeaderIntersections": []
+          },
+          "pass": true
+        },
+        {
+          "state": {
+            "name": "focus-ring"
+          },
+          "screenshot": "shots/after/focus-ring-390.png",
+          "focus": {
+            "label": "复制",
+            "rect": {
+              "x": 270,
+              "y": 181,
+              "width": 60,
+              "height": 24
+            },
+            "clip": {
+              "top": 96,
+              "bottom": 635,
+              "left": 0,
+              "right": 390
+            },
+            "outlineWidth": "2px",
+            "outlineOffset": "-2px",
+            "scrollTop": 80683
+          },
+          "pass": true
+        }
+      ],
+      "consoleErrors": []
+    }
+  ]
+}

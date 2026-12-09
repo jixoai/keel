@@ -1,0 +1,64 @@
+# Tasks: keel-conversation-clipping
+
+> 只改呈现层。store 契约、`ToolCallView`、`TurnErrorState` 与后端一律不动。
+
+## 1. 裁剪盒与表头实底
+
+- [x] 1.1 `web/src/screens/conversation.tsx`：新增 `conversation-viewport`
+      （`flex:1; minWidth:0; minHeight:0; position:relative; overflow:hidden`），
+      `List`、`LoadingRows`、`EmptyConversation` 放入盒内；`List` 仍是唯一纵向滚动。
+- [x] 1.2 `conversation.tsx`：盒顶新增 `conversation-top-collar`（12px，3×4px 渐隐，
+      `alpha(color.background, 0.55/0.30/0.12)`，`pointerEvents:"none"`，`zIndex.sticky`），
+      仅 `overflowing() && scroll().offset > 0` 时渲染。
+- [x] 1.3 `conversation.tsx`：`List` 内容 `paddingTop: space["2xl"]`（24）、
+      `paddingBottom: space.xl`（16）；保留 `maintainVisibleContentPosition` 阈值 48。
+- [x] 1.4 `web/src/ui/kit/layout/workspace-shell.tsx`：`workspace-header` 外层
+      `backgroundColor: color.background` 实底；内层 `workspace-header-glass`
+      保留 `color.panel` 色偏、`glassBlur()`、`glassInner` 高光与 `headerBorder` 下沿，
+      `pointerEvents:"none"`；内容层 `position:"relative"` + `zIndex.content` 压在色偏层上。
+- [x] 1.5 清点 `ComposerDock`：确认其仍在视口之外、在流内，不改结构；若需要只补注释。
+
+## 2. 真实浏览器视口测试
+
+- [x] 2.1 新增 `web/src/screens/conversation.web.test.tsx`：
+      `nsh test --target web src/screens/conversation.web.test.tsx`
+      在 1280 与 390 上打开长会话（`fixture=1&stress=1000`），断言
+      `conversation-viewport.top >= workspace-header.bottom - 1`；对 `texts()` 中
+      每条可见消息文本 `layout()`：未裁切的叶子与表头矩形零交集。
+- [x] 2.2 同文件：`conversation-viewport` 是裁剪盒（`viewStyle` 的 overflow 由
+      `layout().clipped` 佐证：滚出视口的消息 `clipped === true`），`conversation-list`
+      是唯一纵向滚动。
+- [x] 2.3 同文件：390 无横向溢出；短会话（`发布准备周报`）无 `composer-back-to-bottom`
+      且内容贴底；只读会话保留滚动与只读徽标。
+- [x] 2.4 同文件：detached 位置返回会话后锚点文本 `y` 与离开前差 ≤1px；
+      失败横幅出现前后同一行 `y` 差 ≤1px（底部时 tail 仍贴底）。
+
+## 3. TUI 与键盘
+
+- [x] 3.1 新增 `web/src/screens/conversation.tui.test.tsx`：
+      长会话（`stress=1000`）视口在表头下沿、dock 在视口外、列表是唯一滚动且底部
+      不出现 `回到底部`；短会话不出现 `回到底部`。
+- [x] 3.2 TUI：`conversation-viewport` 与 `workspace-header` 的 `layout()` 不重叠，
+      `composer-dock` 在视口下方；`List` 仍是唯一滚动。
+- [x] 3.3 键盘：焦点落在视口顶部的消息操作按钮时，焦点环完整可见（`focus-ring-*` 证据 +
+      `geometry.json` 的 `focus` 段证明 computed `outline-offset: -2px` 内缩、rect 在裁剪盒内）；
+      `Home/End` 仅在宿主提供时生效，未在本改动中扩大按键契约。
+- [x] 3.4 相关 TUI 套件通过：`App.tui.test.tsx` 16/16、`src/embed/chat-view.tui.test.tsx`
+      11/11、`src/screens/conversation.tui.test.tsx` 3/3（与另一并行任务的全量 TUI 冲突，
+      未抢占式跑全量；本改动触及的三套件均绿）。
+
+## 4. 证据与门禁
+
+- [x] 4.1 证据截图：`conversation.web.test.tsx` 产出只读会话 390 截图；
+      `scripts/conversation-clipping-evidence.mjs` 产出 390/1280 的 `scrollTop=236`、
+      `max`、短会话、键盘焦点与表头带截图（before/after 两套）。
+- [x] 4.2 `scripts/conversation-clipping-evidence.mjs`：驱动 Playwright 生成
+      `openspec/changes/keel-conversation-clipping/evidence/geometry.json`，
+      逐条断言「消息文本 rect ∩ 表头 rect = ∅」，并写图文报告；脚本退出即回收
+      浏览器与 loopback 服务，`lsof` 证据进报告。
+- [x] 4.3 `openspec validate keel-conversation-clipping --strict` 通过。
+- [x] 4.4 `nsh check`（web）0 错；`node scripts/ui-alignment.mjs --self-test` 与
+      `--web web` 通过。`node scripts/kit-imports.mjs --web web` 仍有 4 条与本次无关的
+      既有违规（`attachment-row.tsx`、`books/groups.tsx`、`system-bar.harness.tsx`、
+      `kit/components/styles.tsx`；在 base `4c20f065` 上同样 4 条，本次改动文件 0 条）。
+- [x] 4.5 报告记录每条门禁的原始输出；UNCOVERED=0（每个改动文件都有对应证据）。
