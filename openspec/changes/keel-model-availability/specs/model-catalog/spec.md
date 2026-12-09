@@ -12,6 +12,10 @@
 与 `issues` 共同判定，MUST NOT 只读 `executable`：
 
 - `enabled === false` 或 `executable === false` → `不可执行`；
+- Provider 自身 `executable === false`（缺接口地址或凭据声明不可用）且其模型
+  仍 `executable === true` → `不可执行`，原因是 `Provider 的配置不完整`（服务端的
+  `resolveProvider` 与 `resolveModel` 独立判定，`ProviderViews()` 保留该模型；
+  不允许 Provider 徽标 `不可用` 而模型行 `可执行`）；
 - Provider 或其模型带字段为 `access.env`、`access.ref` 或 `access` 的 issue
   → `不可执行`，并向读屏与提示提供原因
   `缺少可用凭据：{中文说明}`（即使服务端仍返回 `executable: true`）；
@@ -20,7 +24,9 @@
 
 `decision` 端点可执行但按设计不可选，因此 `selectable === false` 本身
 MUST NOT 判为 `不可执行`。Provider 徽标 MUST 同源判定：带凭据 issue 或
-`executable === false` → `不可用`，否则 `已配置`。
+`executable === false` → `不可用`，否则 `已配置`；注册表没有返回该 Provider
+行（`/v1/providers` 失败而设置文档已载入）MUST 判为 `不可用`，MUST NOT 在
+没有解析事实时声称 `已配置`。
 
 #### Scenario: 配置完整但凭据不可解析
 
@@ -30,6 +36,21 @@ MUST NOT 判为 `不可执行`。Provider 徽标 MUST 同源判定：带凭据 i
 - **THEN** 模型行渲染 `不可执行`，不渲染 `可执行`
 - **AND** 原因包含环境变量名 `S2API_KEY`
 - **AND** Provider 徽标渲染 `不可用`
+
+#### Scenario: 注册表缺少 Provider 行
+
+- **WHEN** 设置文档载入成功、Provider 卡片渲染，但 `/v1/providers` 失败且没有
+  该 Provider 的解析行
+- **THEN** Provider 徽标渲染 `不可用`
+- **AND** 不编造凭据原因（`reason` 为空）
+
+#### Scenario: Provider 不完整而模型完整
+
+- **WHEN** Provider 缺 `api.baseUrl`（`executable: false`），其模型声明完整
+  （`executable: true`）且没有 `access.*` issue
+- **THEN** Provider 徽标渲染 `不可用`
+- **AND** 模型行渲染 `不可执行`，原因提到 `Provider 的配置不完整`
+- **AND** 模型参数对话框给出可用的原因，而不是返回 null
 
 #### Scenario: 未知与决策端点
 
@@ -53,11 +74,17 @@ MUST NOT 判为 `不可执行`。Provider 徽标 MUST 同源判定：带凭据 i
 - `access.env` + `is set but empty` → 环境变量已设置为空值；
 - `access.env` + `is not set` → 没有找到环境变量（区分是否启用租户密钥存储）；
 - `access.ref` + 格式错误 → 凭据引用格式不对；
-- `access.ref` + 无法解析 → 密钥引用无法解析（区分是否启用租户密钥存储）；
+- `access.ref` + 无法解析 → 密钥引用无法解析（区分是否启用租户密钥存储，
+  以及引用是否指向未设置的环境变量 `env:NAME` / `${NAME}`）；
 - `access` → Provider 没有写凭据引用，也没有配置全局 API Key。
 
-未识别的消息 MUST 原样呈现，MUST NOT 编造翻译。服务端原始消息 MUST 保留在
-次级 mono 行（`{testID}-raw`），不得丢弃。
+非 `access` 字段的端点问题 MUST 同样给出中文主行：字段 `api.baseUrl` /
+消息 `base URL is required` → `Provider 的接口地址没有通过校验。`，该翻译
+MUST NOT 依赖凭据分支（凭据分支只处理 `access.*` 字段）。
+
+未识别的消息 MUST 原样呈现，MUST NOT 编造翻译；`access` 字段也只翻译其唯一
+已知的服务端句子，其它消息原样透传。服务端原始消息 MUST 保留在次级 mono 行
+（`{testID}-raw`），不得丢弃。
 
 #### Scenario: 真实服务端消息
 
@@ -65,6 +92,13 @@ MUST NOT 判为 `不可执行`。Provider 徽标 MUST 同源判定：带凭据 i
 - **THEN** 主行包含 `没有找到环境变量 ANTHROPIC_API_KEY`，不含
   `is not set in this process`
 - **AND** 原始英文仍出现在次级 mono 行
+
+#### Scenario: 端点问题与未知消息
+
+- **WHEN** issue 为 `{field:"api.baseUrl", message:"base URL is required"}`
+- **THEN** `issueCopy` 返回 `Provider 的接口地址没有通过校验。`
+- **WHEN** issue 为 `{field:"access", message:"something the server invented"}`
+- **THEN** `issueCopy` 原样返回该消息
 
 ### Requirement: 触摸宿主上的折叠触发器命中区不小于 44px
 

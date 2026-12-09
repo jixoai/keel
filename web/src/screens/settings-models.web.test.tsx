@@ -200,6 +200,20 @@ test("WEB: 390 模型参数——摘要+能力+价格首屏可见，高级默认
   await view.waitFor("id:model-input-image");
 }, 120_000);
 
+test("WEB: 390 诊断触发器——按钮本体 44px", async () => {
+  const view = await openModels(390);
+  if (!(await browserTarget(view))) return;
+  // The same kit trigger on the page's 诊断 disclosure: the 44px floor applies
+  // to every touch-host CollapsibleTrigger, not only the dialog's 高级.
+  await view.scroll("id:settings-content", 4000);
+  const trigger = view.layout("id:settings-models-diagnostics");
+  expect(trigger).toBeDefined();
+  expect(trigger!.height).toBeGreaterThanOrEqual(44);
+  expect(trigger!.clipped).toBe(false);
+  await view.press("id:settings-models-diagnostics");
+  await view.waitFor("text:/能力执行门/");
+}, 120_000);
+
 for (const width of [640, 767]) {
   test(`WEB: ${width} 模型接入——文字「参数」与「配置」仍是 44px 命中区`, async () => {
     const view = await openModels(width);

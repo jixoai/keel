@@ -37,13 +37,20 @@ export function credentialIssueOf(
   return undefined;
 }
 
-/** The name a credential issue names, from either server spelling:
- * `access.env (NAME) …`, `access.ref (NAME) …`, `secret reference (NAME) …`. */
+/** The reference/name a credential issue names, from the server's spellings:
+ * `access.env (NAME) …`, `access.ref (NAME) …`, `secret reference (NAME) …`
+ * (the fixture/old shape) and the server's normalized `secret reference
+ * <ref> names the tenant secret "NAME" …` (models.go credentialIssue). */
 const credentialNameOf = (issue: SettingsIssue): string => {
-  const env = /access\.env \(([^)]+)\)/.exec(issue.message ?? "");
+  const message = issue.message ?? "";
+  const env = /access\.env \(([^)]+)\)/.exec(message);
   if (env) return env[1];
-  const ref = /(?:access\.ref|secret reference) \(([^)]+)\)/.exec(issue.message ?? "");
-  return ref ? ref[1] : "";
+  const paren = /(?:access\.ref|secret reference) \(([^)]+)\)/.exec(message);
+  if (paren) return paren[1];
+  const normalized = /secret reference ([^ ]+) names the tenant secret "([^"]+)"/.exec(message);
+  if (normalized) return normalized[1];
+  const ref = /access\.ref ([^)]+) /i.exec(message);
+  return ref ? ref[1].trim() : "";
 };
 
 /** The reader's words for a credential issue. Branches on the server's field
@@ -84,10 +91,14 @@ export function credentialIssueCopy(issue: SettingsIssue): string {
         ? `密钥引用 ${name} 指向的环境变量 ${unresolvedEnv[1]} 没有设置。`
         : `凭据引用指向的环境变量 ${unresolvedEnv[1]} 没有设置。`;
     }
-    // The reference kinds fail with "names the tenant secret …" (no storage)
-    // or a resolver reason naming the reference; anything else is passed
-    // through untouched.
-    if (!/names the tenant secret|no tenant secret storage|not found|does not exist|cannot be resolved/i.test(message)) {
+    // The reference kinds fail with "names the tenant secret …" (no storage,
+    // not stored) or a resolver reason naming the reference; anything else is
+    // passed through untouched.
+    if (
+      !/names the tenant secret|no tenant secret storage|not found|not stored|does not exist|cannot be resolved/i.test(
+        message,
+      )
+    ) {
       return message;
     }
     if (/no tenant secret storage/i.test(message)) {
@@ -95,13 +106,21 @@ export function credentialIssueCopy(issue: SettingsIssue): string {
         ? `密钥引用 ${name} 无法解析：本部署未启用租户密钥存储。`
         : "密钥引用无法解析：本部署未启用租户密钥存储。";
     }
+    if (/not stored/i.test(message)) {
+      return name
+        ? `密钥引用 ${name} 无法解析：租户没有存储这个密钥。`
+        : "密钥引用无法解析：租户没有存储这个密钥。";
+    }
     return name ? `密钥引用 ${name} 无法解析。` : "密钥引用无法解析。";
   }
   if (field === "access") {
-    // Only the one known "no declaration at all" reason is translated; an
-    // unknown `access` message keeps the server's own text.
+    // Only the two known server reasons are translated; an unknown `access`
+    // message keeps the server's own text.
     if (/the provider declares no access reference and no API key is configured/i.test(message)) {
       return "Provider 没有写凭据引用，也没有配置全局 API Key。";
+    }
+    if (/access environment variable name or secret reference is required/i.test(message)) {
+      return "Provider 没有写凭据：需要环境变量名或密钥引用。";
     }
     return message;
   }
@@ -138,13 +157,19 @@ export type ModelAvailability = {
 /** One model's execution fact, from the server's flags and issues.
  *
  * Order matters:
- *  1. disabled / incomplete config → 不可执行;
- *  2. a credential-resolution issue (provider or row) → 不可执行 — the server
+ *  1. disabled / incomplete model config → 不可执行;
+ *  2. the provider itself is incomplete (`provider.executable === false`:
+ *     a missing API base URL or an unusable access declaration) → 不可执行.
+ *     The server computes provider and model completeness independently, so a
+ *     fully-described model can carry `executable: true` under an incomplete
+ *     provider; `ProviderViews()` keeps the model, and the card must not
+ *     advertise it while the provider badge says 不可用;
+ *  3. a credential-resolution issue (provider or row) → 不可执行 — the server
  *     leaves `Executable` true here, so this branch is what keeps an
  *     unauthenticated model out of 可执行;
- *  3. complete + enabled → 可执行 (a decision endpoint is executable but not
+ *  4. complete + enabled → 可执行 (a decision endpoint is executable but not
  *     selectable by design, so `selectable` is not the test);
- *  4. no execution fact → 未验证.
+ *  5. no execution fact → 未验证.
  */
 export function modelAvailability(
   model: ModelView | undefined,
@@ -160,6 +185,17 @@ export function modelAvailability(
       label: "不可执行",
       variant: "warning",
       reason: `缺少可用凭据：${credentialIssueCopy(credential)}`,
+    };
+  }
+  // The provider and its models are resolved independently: an incomplete
+  // provider (`api.baseUrl` missing, an unusable access declaration) keeps a
+  // fully-described model `executable: true` in `ProviderViews`, so this check
+  // is what stops the row from claiming 可执行 under a 不可用 provider badge.
+  if (provider?.executable === false) {
+    return {
+      label: "不可执行",
+      variant: "warning",
+      reason: "Provider 的配置不完整（接口地址或凭据声明没有通过校验）。",
     };
   }
   if (model.enabled === true && model.executable === true) {

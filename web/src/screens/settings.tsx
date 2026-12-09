@@ -5017,6 +5017,15 @@ function ModelMetadataDialog() {
       const reason = issueCopy(credentialIssue).replace(/。$/, "");
       return `尚不可用（缺少凭据）：${reason}。未修改的字段不会被写回。`;
     }
+    // Provider completeness is its own fact on the server: a fully-described
+    // model can still be `executable: true` under a provider missing its API
+    // base URL or a usable access declaration (ProviderViews keeps it). The
+    // summary must not claim the model is unusable only for credentials.
+    if (resolved && resolved.executable === false) {
+      const issue = resolved.issues?.[0];
+      const copy = issue ? issueCopy(issue).replace(/。$/, "") : "接口地址或凭据声明没有通过校验";
+      return `尚不可用（Provider 配置不完整）：${copy}。未修改的字段不会被写回。`;
+    }
     if (!row) {
       const issue = resolved?.issues?.[0]?.message;
       return issue

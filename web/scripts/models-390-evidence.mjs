@@ -252,6 +252,21 @@ const measureAdvanced = (page) =>
     };
   });
 
+/** The page's 诊断 trigger, measured the same way (button box, not wrapper). */
+const measureDiagnosticsTrigger = (page) =>
+  page.evaluate(() => {
+    const element = document.querySelector('[data-testid="settings-models-diagnostics"]');
+    if (!element) return null;
+    const box = element.getBoundingClientRect();
+    return {
+      text: (element.textContent ?? "").trim(),
+      x: Math.round(box.x * 10) / 10,
+      y: Math.round(box.y * 10) / 10,
+      width: Math.round(box.width * 10) / 10,
+      height: Math.round(box.height * 10) / 10,
+    };
+  });
+
 const PHONE_FACTS = [
   "上下文 128K · 输出上限 8,192",
   "输入价 USD 0.27 · 输出价 USD 1.10",
@@ -318,6 +333,16 @@ const COVERAGE = [
     surface: "#126 高级折叠触发器：触摸宿主上按钮本体 44px",
     files: ["web/src/ui/kit/components/collapsible.tsx", "web/src/screens/settings.tsx"],
     evidence: ["*-09-advanced-trigger.png"],
+  },
+  {
+    surface: "#126 注册表失败时的 Provider 徽标：无解析行时 不可用（after-only；before 构建没有该开关）",
+    files: ["web/src/data/model-availability.ts", "web/src/data/fixture.ts", "web/src/data/store.ts"],
+    evidence: ["after-*-10-registry-missing.png"],
+  },
+  {
+    surface: "#126 Provider 不完整时的徽标与模型行：Provider 不可用，完整模型也不可执行（after-only）",
+    files: ["web/src/data/model-availability.ts", "web/src/data/fixture.ts", "web/src/data/store.ts"],
+    evidence: ["after-*-11-incomplete-provider.png"],
   },
   {
     surface: "ModelMetadataDialog：摘要标签、首屏价格与高级折叠",
@@ -480,6 +505,11 @@ try {
             `${prefix}-06-advanced-card.png`,
             `${state} ${width}: 高级卡片（原始文档解析错误样式）`,
           );
+          // #126 P2: the 诊断 trigger is the same kit button; measure its own
+          // box (not the wrapper) before expanding.
+          await page.locator('[data-testid="settings-models-diagnostics"]').scrollIntoViewIfNeeded();
+          await page.waitForTimeout(150);
+          geometry[state][width].diagnosticsTrigger = await measureDiagnosticsTrigger(page);
           await page.locator('[data-testid="settings-models-diagnostics"]').click();
           await page.waitForTimeout(250);
           await page.locator('[data-testid="settings-models-diagnostics"]').scrollIntoViewIfNeeded();
@@ -540,6 +570,85 @@ try {
             );
           }
           await permissionPage.close();
+
+          // #126 review: provider completeness propagation. The fixture launch
+          // adds a provider with no base URL (`fixtureIncompleteProvider=1`):
+          // complete model, incomplete provider. The badge must read 不可用 and
+          // the model row 不可执行 — the after build carries the rule, the
+          // before build has no such switch, so this surface is after-only.
+          if (state === "after") {
+            const incompletePage = await context.newPage();
+            incompletePage.on("pageerror", (error) => errors.push({ state, width, message: error.message }));
+            await incompletePage.goto(`${BASE}/settings?fixture=1&fixtureIncompleteProvider=1`, { waitUntil: "load" });
+            await incompletePage.locator('[data-testid="provider-card-solo"]').waitFor({ state: "visible", timeout: 30_000 });
+            await incompletePage.locator('[data-testid="provider-card-solo"]').scrollIntoViewIfNeeded();
+            await incompletePage.waitForTimeout(200);
+            const incomplete = await incompletePage.evaluate(() => {
+              const text = (id) => {
+                const element = document.querySelector(`[data-testid="${id}"]`);
+                return element ? (element.textContent ?? "").trim() : null;
+              };
+              const card = document.querySelector('[data-testid="provider-card-solo"]');
+              return {
+                providerBadge: text("provider-status-solo"),
+                modelState: text("provider-model-state-solo-deepseek-v4.1-flash"),
+                cardText: card ? card.innerText.replace(/\s+/g, " ").trim() : "",
+              };
+            });
+            geometry[state][width].incompleteProvider = incomplete;
+            await shot(
+              incompletePage,
+              `${prefix}-11-incomplete-provider.png`,
+              `${state} ${width}: 配置不完整的 Provider（徽标 不可用，模型行 不可执行）`,
+              incompletePage.locator('[data-testid="provider-card-solo"]'),
+            );
+            addCheck(
+              `incomplete-provider-${width}`,
+              `${width} Provider 不完整时其完整模型行不是 可执行`,
+              incomplete.providerBadge === "不可用" &&
+                incomplete.modelState === "不可执行" &&
+                /接口地址没有通过校验/.test((incomplete.cardText ?? "").replace(/\s+/g, "")),
+              incomplete,
+            );
+            await incompletePage.close();
+          }
+
+          // The registry-missing state. `fixtureRegistryUnavailable=1` fails
+          // /v1/providers + /v1/models while the settings document answers:
+          // cards render with no resolved row, and the badge must read 不可用.
+          // Only the after build carries the switch (the before build's store
+          // ignores the flag and would not be the same state), so this surface
+          // is after-only.
+          if (state === "after") {
+            const registryPage = await context.newPage();
+            registryPage.on("pageerror", (error) => errors.push({ state, width, message: error.message }));
+            await registryPage.goto(`${BASE}/settings?fixture=1&fixtureRegistryUnavailable=1`, { waitUntil: "load" });
+            await registryPage.locator('[data-testid="provider-card-s2api"]').waitFor({ state: "visible", timeout: 30_000 });
+            await registryPage.waitForTimeout(200);
+            const registryBadges = await registryPage.evaluate(() => {
+              const labels = [...document.querySelectorAll('[data-testid^="provider-status-"]')].map((element) =>
+                (element.textContent ?? "").trim(),
+              );
+              return {
+                labels,
+                configured: labels.filter((label) => label === "已配置").length,
+                unavailable: labels.filter((label) => label === "不可用").length,
+              };
+            });
+            geometry[state][width].registryMissing = registryBadges;
+            await shot(
+              registryPage,
+              `${prefix}-10-registry-missing.png`,
+              `${state} ${width}: 注册表读取失败时的 Provider 徽标（无解析行）`,
+            );
+            addCheck(
+              `registry-missing-${width}`,
+              `${width} 注册表失败时所有 Provider 徽标是 不可用`,
+              registryBadges.unavailable === 4 && registryBadges.configured === 0,
+              registryBadges,
+            );
+            await registryPage.close();
+          }
         }
       } finally {
         await context.close();
@@ -696,6 +805,12 @@ try {
     "390 改动前高级触发器确实只有 32px（前后对照有效）",
     (geometry.before[390].advanced?.height ?? 999) < 44,
     geometry.before[390].advanced,
+  );
+  addCheck(
+    "P126-diagnostics-390",
+    "390 诊断触发器按钮本体 ≥44px",
+    (geometry.after[390].diagnosticsTrigger?.height ?? 0) >= 44,
+    geometry.after[390].diagnosticsTrigger,
   );
 
   addCheck(

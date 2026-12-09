@@ -91,6 +91,38 @@ test("P1-1: 禁用或配置不完整的模型仍按 不可执行", () => {
   });
 });
 
+test("P1-1: Provider 不完整时，其完整模型也不是 可执行（回归）", () => {
+  // resolveProvider and resolveModel compute completeness independently: a
+  // model can be fully described (`executable: true`) under a provider whose
+  // `api.baseUrl` is missing or whose access declaration is unusable. The
+  // server keeps the model in ProviderViews while ModelViews drops the
+  // provider; the card must not advertise 可执行 under a 不可用 badge.
+  const completeModel = model({ executable: true, enabled: true });
+  const incompleteProvider = {
+    providerId: "s2api",
+    executable: false,
+    issues: [{ field: "api.baseUrl", message: "base URL is required" }],
+  } as ProviderView;
+  expect(incompleteProvider.issues?.[0]?.field).toBe("api.baseUrl");
+  // No credential issue in sight: the provider-completeness branch is the one
+  // that must fire.
+  expect(modelAvailability(completeModel, incompleteProvider)).toMatchObject({
+    label: "不可执行",
+    variant: "warning",
+  });
+  expect(modelAvailability(completeModel, incompleteProvider).reason).toContain("Provider 的配置不完整");
+  // The documented exception survives: a decision endpoint is still 可执行
+  // under a complete provider.
+  const decision = model({ providerType: "decision", selectable: false });
+  expect(modelAvailability(decision, { providerId: "s2api", executable: true })).toMatchObject({
+    label: "可执行",
+  });
+  // A complete provider leaves the complete model 可执行.
+  expect(modelAvailability(completeModel, { providerId: "s2api", executable: true })).toMatchObject({
+    label: "可执行",
+  });
+});
+
 test("P1-2: 服务端真实凭据消息给出中文主行，原始串留在详情", () => {
   const unset = {
     field: "access.env",
@@ -134,6 +166,13 @@ test("P1-2: 服务端真实凭据消息给出中文主行，原始串留在详�
       'secret reference (${FOO}) names the environment variable "FOO", which is not set in this process',
   };
   expect(credentialIssueCopy(refBraced)).toBe("密钥引用 ${FOO} 指向的环境变量 FOO 没有设置。");
+  // The secret kind's other real reason: the tenant never stored the secret.
+  expect(
+    credentialIssueCopy({
+      field: "access.ref",
+      message: 'secret reference secret:s2api names the tenant secret "s2api", which is not stored for this tenant',
+    }),
+  ).toBe("密钥引用 secret:s2api 无法解析：租户没有存储这个密钥。");
 
   const badRef = {
     field: "access.ref",
@@ -146,7 +185,14 @@ test("P1-2: 服务端真实凭据消息给出中文主行，原始串留在详�
     message: "the provider declares no access reference and no API key is configured",
   };
   expect(credentialIssueCopy(noAccess)).toBe("Provider 没有写凭据引用，也没有配置全局 API Key。");
-  // `access` is only translated for the one known shape; an invented message
+  // The access.type message (resolver.go:582) is the second known shape.
+  expect(
+    credentialIssueCopy({
+      field: "access",
+      message: "access environment variable name or secret reference is required",
+    }),
+  ).toBe("Provider 没有写凭据：需要环境变量名或密钥引用。");
+  // `access` is only translated for those known shapes; an invented message
   // passes through, exactly like every other unknown credential message.
   expect(credentialIssueCopy({ field: "access", message: "something the server invented" })).toBe(
     "something the server invented",

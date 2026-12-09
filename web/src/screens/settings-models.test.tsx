@@ -535,6 +535,41 @@ test("TUI: 模型分区——完整配置但凭据不可解析的模型不是 �
   expect(dialogText).not.toContain("。。");
 });
 
+test("TUI: 模型分区——注册表读取失败时 Provider 卡片是 不可用，不是 已配置（#126 回归）", async () => {
+  // The settings document answers while /v1/providers + /v1/models fail: the
+  // cards come from the draft document, but no provider has a resolved row.
+  // Before the review fix, providerAvailability(undefined) claimed 已配置.
+  const app = await open(HARNESS, {
+    host: { params: { fixture: true, fixtureRegistryUnavailable: true } },
+  });
+  await app.waitFor("id:provider-card-s2api");
+  const texts = app.texts();
+  expect(texts.filter((text) => text === "已配置").length).toBe(0);
+  expect(texts.filter((text) => text === "不可用").length).toBe(4);
+});
+
+test("TUI: 模型分区——Provider 配置不完整时其完整模型也不是 可执行（#126 回归）", async () => {
+  // The fixture launch adds a provider with no base URL: complete models,
+  // incomplete provider (the server's resolveProvider and resolveModel are
+  // independent facts). ProviderViews keeps the model, so the card must not
+  // advertise it as 可执行 under a 不可用 badge.
+  const app = await open(HARNESS, {
+    host: { params: { fixture: true, fixtureIncompleteProvider: true } },
+  });
+  await app.waitFor("id:provider-card-solo");
+
+  // The provider badge answers the configuration fact, the row the execution
+  // fact; both say unavailable for the same reason.
+  const status = app.accessibility("id:provider-status-solo");
+  expect(status?.label ?? "").toBe("不可用");
+  const state = app.accessibility("id:provider-model-state-solo-deepseek-v4.1-flash");
+  expect(state?.label ?? "").toContain("Provider 的配置不完整");
+  const texts = app.texts();
+  expect(texts).toContain("不可执行");
+  expect(texts.join("\n")).toContain("base URL is required");
+  expect(texts.join("\n")).toContain("Provider 的接口地址没有通过校验");
+});
+
 test("TUI: 模型参数——390 首屏是摘要 + 能力 + 价格，模态/思考档在「高级」里", async () => {
   const app = await openModelsAt(390);
   await app.waitFor("id:provider-model-edit-s2api-deepseek-v4.1-flash");
