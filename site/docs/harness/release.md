@@ -151,12 +151,13 @@ Rules for the edit:
 
 ## 6. Mirrors
 
-GitHub is the origin; the same path suffix is served by mirrors for slow networks:
+GitHub is the origin; the self-built mirror carries the full GitHub URL in its path, so a manual
+download is the origin URL with the mirror host prefixed:
 
 ```bash
 VER=<version>
 BASE=https://github.com/jixoai/keel/releases/download/v$VER
-MIRROR=https://gh.fde2e.tweb.xin/jixoai/keel/releases/download/v$VER
+MIRROR=https://gh.fde2e.tweb.xin/https://github.com/jixoai/keel/releases/download/v$VER
 
 # 1. the mirror's checksum file must be the origin's file, byte for byte
 curl -fsSL "$BASE/SHA256SUMS.txt" -o sums.origin
@@ -198,9 +199,14 @@ delegates to `nsh/updater`: that path verifies the signed manifest whose origin 
 app package (`nsh.json`), so there is no runtime mirror field and the Keel mirror does not apply.
 Keel's Go `.app` has no such block and always uses the Keel API.
 
-- `https://gh.fde2e.tweb.xin/` — self-built mirror, domestic first choice; prefix-swap the GitHub
-  host and keep the rest of the path.
-- `https://ghfast.top/https://github.com/…` — public proxy fallback; same rule.
+- `https://gh.fde2e.tweb.xin/` — self-built mirror, domestic first choice; it carries the full
+  GitHub URL in its path (`https://gh.fde2e.tweb.xin/https://github.com/jixoai/keel/...`). This is
+  a manual download mirror for now: checksums and artifacts fetch correctly, but `keel update`
+  cannot resolve the latest tag through it (`/releases/latest` answers 200 inline instead of
+  redirecting to `/releases/tag/<tag>`). In-app/CLI update through it is tracked in #113
+  (https://github.com/jixoai/keel/issues/113).
+- `https://ghfast.top/https://github.com/…` — public proxy fallback with the same full-URL form;
+  use it for manual downloads. `keel update` is not verified through it.
 
 Both mirrors are GitHub proxies: they point at the same `jixoai/keel` release path, not at an
 aggregate repository.

@@ -203,4 +203,7 @@ shasum -a 256 -c SHA256SUMS.txt --ignore-missing
   `KEEL_GH_PROXY`，或在 **设置 → 关于 → 更新** 保存镜像（`$KEEL_HOME/update.json`）。
   优先级与 HTTPS/回环规则见上。通用 GitHub 代理
   `https://gh.fde2e.tweb.xin/` 与 `https://ghfast.top/https://github.com/…` 遵循同一
-  路径规则。
+  路径规则。截至 0.12.0，自建镜像 `https://gh.fde2e.tweb.xin/` 仅用于手动下载：
+  `keel update` 无法通过它解析最新 tag（直接返回 200，不跳转）；支持见 #113
+  （https://github.com/jixoai/keel/issues/113）。`ghfast.top` 代理同样尚未验证可用于
+  `keel update`。

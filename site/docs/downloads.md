@@ -240,4 +240,8 @@ asset to verify.
   About → Update** (`$KEEL_HOME/update.json`). Precedence and the HTTPS/loopback
   rule are described above. The generic GitHub proxies
   `https://gh.fde2e.tweb.xin/` and `https://ghfast.top/https://github.com/…`
-  follow the same path rules.
+  follow the same path rules. As of 0.12.0 the self-built mirror
+  `https://gh.fde2e.tweb.xin/` is manual-download only: `keel update` cannot
+  resolve the latest tag through it (200 inline instead of a redirect); support
+  is tracked in #113 (https://github.com/jixoai/keel/issues/113). The
+  `ghfast.top` proxy is likewise unverified for `keel update`.
