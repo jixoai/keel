@@ -1,0 +1,107 @@
+{
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "strip": {
+    "x": 12,
+    "y": 233,
+    "w": 366,
+    "h": 91,
+    "right": 378,
+    "clipped": false
+  },
+  "tablist": {
+    "x": 12,
+    "y": 233,
+    "w": 366,
+    "h": 91,
+    "right": 378,
+    "clipped": false
+  },
+  "tabs": [
+    {
+      "state": "open",
+      "x": 12,
+      "y": 233,
+      "w": 44,
+      "h": 44,
+      "right": 56
+    },
+    {
+      "state": "waiting",
+      "x": 64,
+      "y": 233,
+      "w": 72,
+      "h": 44,
+      "right": 136
+    },
+    {
+      "state": "ready",
+      "x": 144,
+      "y": 233,
+      "w": 58,
+      "h": 44,
+      "right": 202
+    },
+    {
+      "state": "claimed",
+      "x": 210,
+      "y": 233,
+      "w": 58,
+      "h": 44,
+      "right": 268
+    },
+    {
+      "state": "blocked",
+      "x": 276,
+      "y": 233,
+      "w": 58,
+      "h": 44,
+      "right": 334
+    },
+    {
+      "state": "completed",
+      "x": 12,
+      "y": 279,
+      "w": 58,
+      "h": 44,
+      "right": 70
+    },
+    {
+      "state": "failed",
+      "x": 78,
+      "y": 279,
+      "w": 58,
+      "h": 44,
+      "right": 136
+    },
+    {
+      "state": "canceled",
+      "x": 144,
+      "y": 279,
+      "w": 58,
+      "h": 44,
+      "right": 202
+    },
+    {
+      "state": "all",
+      "x": 210,
+      "y": 279,
+      "w": 44,
+      "h": 44,
+      "right": 254
+    }
+  ],
+  "selectedStyle": {
+    "backgroundColor": "#ffffff24"
+  },
+  "underline": {
+    "x": 16,
+    "y": 275,
+    "w": 36,
+    "h": 2,
+    "right": 52,
+    "backgroundColor": "#d4d4d4ff"
+  }
+}

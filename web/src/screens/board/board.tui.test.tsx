@@ -185,6 +185,43 @@ test("TUI: 同步缺失字段——一句缺口说明，不伪造指标", async 
   expect(view.texts().join("\n")).not.toContain("滞后未知");
 }, 120_000);
 
+test("TUI: 390 同步——出站失败说明换行，重试出站/重试死信都在视口内", async () => {
+  const view = await openBoard(390);
+  await view.press("id:board-view-sync");
+  await view.waitFor("id:board-sync", { timeout: 20_000 });
+  // TUI smoke only: the terminal host wraps and narrows instead of clipping,
+  // so this case passes with the P0-3 fix reverted. The real 390 clip (retry
+  // right=531 before the fix) is guarded by board.web.test.tsx under
+  // `nsh test --target web`.
+  // The card's recovery actions are the only way out of a failed mirror; on a
+  // phone neither may sit past the right edge.
+  for (const id of ["board-sync-retry-slack", "board-sync-retry-outbox-slack"]) {
+    const button = view.layout(`id:${id}`);
+    expect(button).toBeDefined();
+    expect(button?.x ?? -1).toBeGreaterThanOrEqual(0);
+    expect((button?.x ?? 0) + (button?.width ?? 0)).toBeLessThanOrEqual(390);
+  }
+  // Scroll to the outbound failure rows: the explanation wraps inside the card
+  // and the retry button gets its own row, right-aligned, inside the viewport.
+  await view.scroll("id:board-sync-scroll", 4000);
+  await view.waitFor("id:board-sync-failure-delivery-77", { timeout: 20_000 });
+  const row = view.layout("id:board-sync-failure-delivery-77");
+  expect(row).toBeDefined();
+  expect(row?.x ?? -1).toBeGreaterThanOrEqual(0);
+  expect((row?.x ?? 0) + (row?.width ?? 0)).toBeLessThanOrEqual(390);
+  const error = view.layout("id:board-sync-failure-error-delivery-77");
+  expect(error).toBeDefined();
+  expect((error?.x ?? 0) + (error?.width ?? 0)).toBeLessThanOrEqual(390);
+  const retry = view.layout("id:board-sync-failure-retry-delivery-77");
+  expect(retry).toBeDefined();
+  expect(retry?.clipped).toBe(false);
+  expect((retry?.x ?? 0) + (retry?.width ?? 0)).toBeLessThanOrEqual(390);
+  // And it is a real target: the retry clears the failure and reports it.
+  await view.press("id:board-sync-failure-retry-delivery-77");
+  await view.waitFor("id:board-notice", { timeout: 20_000 });
+  await view.waitUntil(() => !view.shows("id:board-sync-failure-delivery-77"), { timeout: 20_000 });
+}, 120_000);
+
 test("TUI: 自动化——watcher 开关、schedule 权限被回收只能取消", async () => {
   const view = await openBoard(1440);
   await view.press("id:board-view-automation");
@@ -369,14 +406,34 @@ test("TUI: 390 筛选参数——活动条件以 chips 展示，可逐个移除"
   expect(filtered.shows("id:board-row-812")).toBe(true);
 }, 120_000);
 
-test("TUI: 390 手机——单行横向 tabs、筛选收口、44px 控件、无横向溢出", async () => {
+test("TUI: 390 手机——两行 wrap tabs（全部可见可点）、筛选收口、44px 控件、无横向溢出", async () => {
   const view = await openBoard(390);
   await view.waitFor("id:board-queue");
   // ≤767: no inline filter bar; one 44px 筛选 button opens the bottom sheet.
   expect(view.shows("id:board-filter-bar")).toBe(false);
   expect(view.shows("id:board-filter-open")).toBe(true);
   const tabs = view.layout("id:board-state-tabs");
-  expect(tabs?.height ?? 0).toBeLessThanOrEqual(56);
+  expect(tabs?.width ?? 0).toBeLessThanOrEqual(390);
+  // TUI smoke only: a terminal wraps/narrows instead of clipping, so this
+  // passes with `wrap` removed. board.web.test.tsx under `--target web` is the
+  // clipping/geometry gate (missing 全部 and right=400 before the fix).
+  // All nine states wrap inside the strip (more than one row); none is clipped
+  // sideways and "全部" (the way out of a single state) is on screen.
+  const states = ["open", "waiting", "ready", "claimed", "blocked", "completed", "failed", "canceled", "all"];
+  const rows = new Set<number>();
+  for (const state of states) {
+    const tab = view.layout(`id:board-state-tab-${state}`);
+    expect(tab).toBeDefined();
+    expect(tab?.clipped).toBe(false);
+    expect(tab?.x ?? -1).toBeGreaterThanOrEqual(0);
+    expect((tab?.x ?? 0) + (tab?.width ?? 0)).toBeLessThanOrEqual(390);
+    rows.add(tab!.y);
+  }
+  expect(rows.size).toBeGreaterThanOrEqual(2);
+  await view.press("id:board-state-tab-all");
+  await view.waitFor("id:board-row-822", { timeout: 20_000 });
+  await view.press("id:board-state-tab-open");
+  await view.waitFor("id:board-row-812", { timeout: 20_000 });
   const row = view.layout("id:board-row-812");
   expect(row?.width ?? 0).toBeLessThanOrEqual(390);
   expect(row?.x ?? 0).toBeGreaterThanOrEqual(0);

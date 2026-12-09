@@ -86,6 +86,9 @@ cd "$repo_root"
 
 base_ref=${KEEL_BOARD_BASE:-4cbc3e50}
 contract_ref=${KEEL_BOARD_CONTRACT:-f00097e7}
+# 540 predates PR #97's +5 board tests; the full-TUI gate is independently red
+# on 15 pre-existing failures (the same set at base). Its count/clean-run
+# assertions are a follow-up, not changed here.
 expected_tui_tests=${EXPECTED_TUI_TESTS:-540}
 expected_ui_screenshots=${EXPECTED_UI_SCREENSHOTS:-56}
 expected_ui_matrix=${EXPECTED_UI_MATRIX_CELLS:-26}
@@ -322,12 +325,13 @@ const rules = [
   { re: /^web\/src\/data\/superagent\.ts$/, cov: "deleted old client; route tests + board TUI gone + screenshot 36" },
   { re: /^web\/src\/data\/superagent\.test\.ts$/, cov: "deleted old suite; route tests + full TUI" },
   { re: /^web\/src\/screens\/board\/automation\.tsx$/, cov: "board TUI automation + screenshots 34-37" },
-  { re: /^web\/src\/screens\/board\/board\.tui\.test\.tsx$/, cov: "board TUI (13)" },
+  { re: /^web\/src\/screens\/board\/board\.tui\.test\.tsx$/, cov: "board TUI (14); its 390 cases are smoke (terminal wraps, not clips)" },
+  { re: /^web\/src\/screens\/board\/board\.web\.test\.tsx$/, cov: "board mobile web (4, --target web: 390 clip, wrap, underline, 320, 1280)" },
   { re: /^web\/src\/screens\/board\/harness\.tsx$/, cov: "UI screenshots (55, all scenarios)" },
   { re: /^web\/src\/screens\/board\/page\.tsx$/, cov: "board TUI + five-state screenshots" },
-  { re: /^web\/src\/screens\/board\/queue\.tsx$/, cov: "board TUI queue + screenshots 01-14" },
+  { re: /^web\/src\/screens\/board\/queue\.tsx$/, cov: "board TUI queue + board mobile web (390 wrap/underline) + screenshots 01-14" },
   { re: /^web\/src\/screens\/board\/state\.ts$/, cov: "board TUI actions/dialogs" },
-  { re: /^web\/src\/screens\/board\/sync\.tsx$/, cov: "board TUI sync + screenshots 30-33" },
+  { re: /^web\/src\/screens\/board\/sync\.tsx$/, cov: "board TUI sync + board mobile web (390/320) + screenshots 30-33" },
   { re: /^web\/src\/screens\/board\/task\.tsx$/, cov: "board TUI task/lease/actions + screenshots 20-28" },
   { re: /^web\/src\/screens\/books\/superagent/, cov: "deleted old board; route tests + screenshot 36 + full TUI" },
   { re: /^web\/src\/screens\/books\//, cov: "books TUI + board TUI + full TUI" },
@@ -719,6 +723,13 @@ run_docs_pin
 
 # 3. Type check, then the existing UI evidence suite (data/SSE/TUI/web shots).
 run_block "nsh-check" "$repo_root/web" "$raw_dir/nsh-check.log" "nsh check" nsh check
+# 3b. Board phone reachability (#94): real 390 clipping/coordinates, wrapped
+# state tabs, the selected 2px underline and the 1280 no-regression rows.
+# CI has no nsh, so this runs only where this gate runs (a developer host);
+# the PR checklist carries the same command.
+run_block "board-mobile-web" "$repo_root/web" "$raw_dir/board-mobile-web.log" \
+  "nsh test --target web src/screens/board/board.web.test.tsx" \
+  nsh test --target web src/screens/board/board.web.test.tsx
 run_block "ui-evidence" "$repo_root" "$ui_log" "node scripts/board-phase2-ui-evidence.mjs" node scripts/board-phase2-ui-evidence.mjs
 
 ui_ok=1
@@ -858,6 +869,7 @@ pin_tmp="$raw_dir/phase-2-pin.txt"
 
   printf '## Logs\n\n'
   printf -- '- [nsh-check.log](%s/nsh-check.log)\n' "$raw_name"
+  printf -- '- [board-mobile-web.log](%s/board-mobile-web.log)\n' "$raw_name"
   printf -- '- [script-syntax.log](%s/script-syntax.log)\n' "$raw_name"
   printf -- '- [retired-surface.log](%s/retired-surface.log)\n' "$raw_name"
   printf -- '- [docs-pin.log](%s/docs-pin.log)\n' "$raw_name"

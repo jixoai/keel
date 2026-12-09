@@ -1,0 +1,46 @@
+{
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "scroll": {
+    "x": 12,
+    "y": 233,
+    "w": 366,
+    "h": 515,
+    "right": 378,
+    "clipped": false
+  },
+  "retry": {
+    "x": 332,
+    "y": 681,
+    "w": 46,
+    "h": 44,
+    "right": 378,
+    "clipped": false
+  },
+  "error": {
+    "x": 12,
+    "y": 660,
+    "w": 366,
+    "h": 15,
+    "right": 378,
+    "clipped": false
+  },
+  "row": {
+    "x": 12,
+    "y": 620,
+    "w": 366,
+    "h": 112,
+    "right": 378,
+    "clipped": false
+  },
+  "lag": {
+    "x": 25,
+    "y": -681,
+    "w": 340,
+    "h": 34,
+    "right": 365,
+    "clipped": true
+  }
+}

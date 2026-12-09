@@ -7,6 +7,7 @@
 // | prop | type | default | notes |
 // |---|---|---|---|
 // | variant | "default" \| "line" | "default" | pill list on `muted`, or an underline list |
+// | wrap | boolean? | false | flows the list onto more rows instead of scrolling sideways; the indicator is omitted because a wrapped list has no single bottom edge |
 // | children | JSX.Element? | – | the Tab triggers |
 // | accessibilityLabel | string? | – | what screen readers call the list (wrapper) |
 // | testID | string? | – | `id:` selector for tests |
@@ -18,6 +19,8 @@
 // | icon | IconName? | – | leading glyph |
 // | selected | boolean? | false | the current tab (app-owned) |
 // | disabled | boolean? | false | cannot be pressed; dimmed |
+// | selectedStyle | StyleProp<ViewStyle>? | – | the face while selected (a tray fill for lists that carry no indicator, e.g. a wrapped list) |
+// | underline | boolean? | false | while selected, draws the selection underline under this tab (for a wrapped list, whose shared native indicator has no single bottom edge); it reads as `<tab testID>-underline` |
 // | onPress | () => void? | – | select this tab (also fired by arrow keys) |
 //
 // Props — TabsContent: `value` (this panel's tab), `current` (the selected
@@ -36,39 +39,45 @@ export type TabsVariant = "default" | "line";
 
 export function Tabs(props: {
   variant?: TabsVariant;
+  wrap?: boolean;
   children?: JSX.Element;
   accessibilityLabel?: string;
   testID?: string;
   style?: StyleProp<ViewStyle>;
 }) {
   const line = () => (props.variant ?? "default") === "line";
+  const wrap = () => props.wrap === true;
   return (
     <View
       testID={props.testID}
       role="tablist"
       accessibilityLabel={props.accessibilityLabel}
-      style={{ flexDirection: "column" }}
+      style={{ flexDirection: "column", width: wrap() ? "100%" : undefined }}
     >
       <NativeTabs
         indicatorStyle={
-          line()
-            ? {
-                height: 2,
-                bottom: 0,
-                borderRadius: radius.pill,
-                backgroundColor: color.foreground,
-              }
-            : {
-                ...glassTabsActive(),
-                top: 2,
-                bottom: 2,
-                borderRadius: radius.sm,
-              }
+          wrap()
+            ? undefined
+            : line()
+              ? {
+                  height: 2,
+                  bottom: 0,
+                  borderRadius: radius.pill,
+                  backgroundColor: color.foreground,
+                }
+              : {
+                  ...glassTabsActive(),
+                  top: 2,
+                  bottom: 2,
+                  borderRadius: radius.sm,
+                }
         }
         style={{
           flexDirection: "row",
+          flexWrap: wrap() ? "wrap" : "nowrap",
           alignItems: "center",
           gap: line() ? space.md : space.xxs,
+          rowGap: wrap() ? space.xxs : undefined,
           padding: line() ? 0 : 3,
           borderRadius: line() ? 0 : radius.lg,
           ...(line()
@@ -94,6 +103,8 @@ export function Tab(props: {
   accessibilityLabel?: string;
   testID?: string;
   style?: StyleProp<ViewStyle>;
+  selectedStyle?: StyleProp<ViewStyle>;
+  underline?: boolean;
 }) {
   return (
     <NativeTab
@@ -103,6 +114,7 @@ export function Tab(props: {
       selected={props.selected}
       disabled={props.disabled}
       onPress={props.onPress}
+      selectedStyle={props.selectedStyle}
       accessibilityLabel={props.accessibilityLabel ?? props.label}
       hoverStyle={{ backgroundColor: props.selected ? undefined : color.hover }}
       style={[
@@ -133,6 +145,21 @@ export function Tab(props: {
         </Text>
       ) : null}
       {props.children}
+      {props.underline === true && props.selected === true ? (
+        <View
+          testID={props.testID ? `${props.testID}-underline` : undefined}
+          style={{
+            position: "absolute",
+            left: space.xs,
+            right: space.xs,
+            bottom: 0,
+            height: 2,
+            borderRadius: radius.pill,
+            backgroundColor: color.foreground,
+            pointerEvents: "none",
+          }}
+        />
+      ) : null}
     </NativeTab>
   );
 }

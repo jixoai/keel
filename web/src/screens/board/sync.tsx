@@ -151,11 +151,19 @@ function credentialBadge(entry: BoardSyncEntryView, data: BoardSyncData) {
 
 function Metric(props: { label: string; value: string; tone?: string; testID?: string }) {
   return (
-    <View style={{ flexDirection: "column", gap: 2, minWidth: 96 }}>
+    <View style={{ flexDirection: "column", gap: 2, minWidth: 96, maxWidth: "100%", flexShrink: 1 }}>
       <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{props.label}</Text>
       <Text
         testID={props.testID}
-        style={{ fontFamily: font.mono, fontSize: typeScale.base, color: props.tone ?? color.foreground }}
+        style={{
+          fontFamily: font.mono,
+          fontSize: typeScale.base,
+          color: props.tone ?? color.foreground,
+          // The lag value is a sentence ("入站 2 待处理 · 最老 10 分钟 · …"):
+          // on a 320 phone it must wrap inside its card, not run past the edge.
+          minWidth: 0,
+          flexShrink: 1,
+        }}
       >
         {props.value}
       </Text>
@@ -205,7 +213,9 @@ function HealthSummary(props: { data: BoardSyncData }) {
       <If when={outboxFailures() > 0}>
         <Badge variant="destructive" icon="alert" label={`${outboxFailures()} 个出站失败`} />
       </If>
-      <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{summary()}</Text>
+      <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, flexShrink: 1, minWidth: 0 }}>
+        {summary()}
+      </Text>
     </View>
   );
 }
@@ -247,16 +257,18 @@ function EntryCard(props: { entry: BoardSyncEntryView; data: BoardSyncData }) {
       <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: space.sm }}>
         <Badge variant="outline" label={boardPlatformLabel(props.entry.platform)} />
         <If when={props.entry.key !== props.entry.platform}>
-          <Text style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.foreground }}>{props.entry.key}</Text>
+          <Text style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.foreground, flexShrink: 1, minWidth: 0 }}>
+            {props.entry.key}
+          </Text>
         </If>
         <Badge variant={props.entry.enabled ? "success" : "secondary"} label={props.entry.enabled ? "启用" : "已停用"} />
         {credentialBadge(props.entry, props.data)}
         <If when={props.entry.owned}>
           <Badge variant="info" label="本实例连接" />
         </If>
-        <View style={{ flex: 1 }} />
+        <View style={{ flex: 1, minWidth: 0 }} />
         <If when={!!entryLastDelivery(props.entry)}>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, flexShrink: 1, minWidth: 0 }}>
             最后投递 {boardClock(entryLastDelivery(props.entry))}
           </Text>
         </If>
@@ -301,7 +313,7 @@ function EntryCard(props: { entry: BoardSyncEntryView; data: BoardSyncData }) {
       <If when={backendGap() !== ""}>
         <Text
           testID={`board-sync-backend-gap-${props.entry.key}`}
-          style={{ fontSize: typeScale.sm, color: color.mutedForeground }}
+          style={{ fontSize: typeScale.sm, color: color.mutedForeground, flexShrink: 1, minWidth: 0 }}
         >
           {backendGap()}
         </Text>
@@ -311,7 +323,7 @@ function EntryCard(props: { entry: BoardSyncEntryView; data: BoardSyncData }) {
           <Text style={{ fontSize: typeScale.sm, fontWeight: weight.medium, color: color.foreground }}>路由</Text>
           <Each of={props.entry.routes ?? []} key={(route) => `${route.from}-${route.to}`}>
             {(route) => (
-              <Text style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.mutedForeground }}>
+              <Text style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.mutedForeground, flexShrink: 1, minWidth: 0 }}>
                 {route().from}
                 {route().to ? ` → ${route().to}` : ""}
               </Text>
@@ -320,7 +332,10 @@ function EntryCard(props: { entry: BoardSyncEntryView; data: BoardSyncData }) {
         </View>
       </If>
       <If when={targetsKnown() && targets().length === 0}>
-        <Text testID={`board-sync-targets-empty-${props.entry.key}`} style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
+        <Text
+          testID={`board-sync-targets-empty-${props.entry.key}`}
+          style={{ fontSize: typeScale.sm, color: color.mutedForeground, flexShrink: 1, minWidth: 0 }}
+        >
           还没有外部目标；发起同步后，这里会列出对应的 board 线程。
         </Text>
       </If>
@@ -336,13 +351,13 @@ function EntryCard(props: { entry: BoardSyncEntryView; data: BoardSyncData }) {
         </View>
       </If>
       <If when={(props.entry.bridgeHost ?? "") !== ""}>
-        <Text style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.mutedForeground }}>
+        <Text style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.mutedForeground, flexShrink: 1, minWidth: 0 }}>
           命令桥 {props.entry.bridgeHost}
           {props.entry.bridgeErrors ? ` · 校验失败 ${props.entry.bridgeErrors}` : ""}
         </Text>
       </If>
       <If when={props.entry.platform === "slack"}>
-        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
+        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, flexShrink: 1, minWidth: 0 }}>
           Slack 偶发重复消息：极端崩溃窗口可能重复一条，其他平台不受影响。
         </Text>
       </If>
@@ -397,11 +412,11 @@ function DeadLetters(props: { data: BoardSyncData }) {
   const retrying = (id: string) => boardStore.syncRetrying()[id] === true;
   return (
     <View testID="board-sync-dead" style={{ flexDirection: "column", gap: space.sm }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
-        <Text style={{ fontSize: typeScale.section, fontWeight: weight.semibold, color: color.foreground }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, minWidth: 0 }}>
+        <Text style={{ fontSize: typeScale.section, fontWeight: weight.semibold, color: color.foreground, flexShrink: 1, minWidth: 0 }}>
           死信 · {dead().length}
         </Text>
-        <View style={{ flex: 1 }} />
+        <View style={{ flex: 1, minWidth: 0 }} />
         <If when={dead().length > 0}>
           <Button
             testID="board-sync-retry-all"
@@ -437,7 +452,7 @@ function DeadLetters(props: { data: BoardSyncData }) {
                 borderBottomColor: color.border,
               }}
             >
-              <Text style={{ fontSize: typeScale.sm, color: color.foreground, minWidth: 140 }}>
+              <Text style={{ fontSize: typeScale.sm, color: color.foreground, minWidth: isMobile() ? 0 : 140, flexShrink: 1 }}>
                 {boardEventRefLabel(item().dedupe ?? item().id)}
               </Text>
               <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, flex: 1, minWidth: 0 }}>
@@ -469,28 +484,70 @@ function Failures(props: { failures: BoardSyncFailure[] }) {
   return (
     <If when={props.failures.length > 0}>
       <View testID="board-sync-failures" style={{ flexDirection: "column", gap: space.sm }}>
-        <Text style={{ fontSize: typeScale.section, fontWeight: weight.semibold, color: color.foreground }}>
+        <Text style={{ fontSize: typeScale.section, fontWeight: weight.semibold, color: color.foreground, flexShrink: 1, minWidth: 0 }}>
           出站失败 · {props.failures.length}
         </Text>
         <Each of={props.failures} key={(failure) => failure.delivery}>
           {(failure) => (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: color.border }}>
-              <Text style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.foreground, minWidth: 120 }}>
-                #{failure().message}
-              </Text>
-              <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.sm, color: color.mutedForeground }}>
-                {boardThreadRefLabel(failure().target)}
-              </Text>
-              <Text style={{ fontSize: typeScale.sm, color: color.destructive }}>{boardProviderErrorLine(failure().error)}</Text>
-              <Button
-                variant="outline"
-                size="sm"
-                label={retrying(failure().delivery) ? "重新排队中…" : "重试"}
-                loading={retrying(failure().delivery)}
-                accessibilityLabel={`重试出站失败 ${failure().message}`}
-                onPress={() => void boardStore.retryOutbox(failure().delivery)}
-                style={touchStyle()}
-              />
+            <View
+              testID={`board-sync-failure-${failure().delivery}`}
+              style={{
+                flexDirection: isMobile() ? "column" : "row",
+                alignItems: isMobile() ? "stretch" : "center",
+                gap: space.sm,
+                paddingVertical: space.sm,
+                borderBottomWidth: 1,
+                borderBottomColor: color.border,
+              }}
+            >
+              <View
+                style={
+                  isMobile()
+                    ? { flexDirection: "column", gap: 2, minWidth: 0 }
+                    : { flexDirection: "row", alignItems: "center", gap: space.sm, flex: 1, minWidth: 0 }
+                }
+              >
+                <Text
+                  testID={`board-sync-failure-message-${failure().delivery}`}
+                  style={{
+                    fontFamily: font.mono,
+                    fontSize: typeScale.sm,
+                    color: color.foreground,
+                    minWidth: isMobile() ? 0 : 120,
+                    flexShrink: 1,
+                  }}
+                >
+                  #{failure().message}
+                </Text>
+                <Text style={{ flex: isMobile() ? undefined : 1, minWidth: 0, flexShrink: 1, fontSize: typeScale.sm, color: color.mutedForeground }}>
+                  {boardThreadRefLabel(failure().target)}
+                </Text>
+                <Text
+                  testID={`board-sync-failure-error-${failure().delivery}`}
+                  style={{
+                    minWidth: 0,
+                    // Desktop keeps the baseline's intrinsic error width; on a
+                    // phone the explanation wraps inside the card instead.
+                    flexShrink: isMobile() ? 1 : 0,
+                    fontSize: typeScale.sm,
+                    color: color.destructive,
+                  }}
+                >
+                  {boardProviderErrorLine(failure().error)}
+                </Text>
+              </View>
+              <View style={{ flexDirection: "row", justifyContent: isMobile() ? "flex-end" : "flex-start", flexShrink: 0 }}>
+                <Button
+                  testID={`board-sync-failure-retry-${failure().delivery}`}
+                  variant="outline"
+                  size="sm"
+                  label={retrying(failure().delivery) ? "重新排队中…" : "重试"}
+                  loading={retrying(failure().delivery)}
+                  accessibilityLabel={`重试出站失败 ${failure().message}`}
+                  onPress={() => void boardStore.retryOutbox(failure().delivery)}
+                  style={touchStyle()}
+                />
+              </View>
             </View>
           )}
         </Each>
