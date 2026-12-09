@@ -14,8 +14,9 @@
       `paddingBottom: space.md`（8）；保留 `maintainVisibleContentPosition` 阈值 48。
 - [x] 1.4 `web/src/ui/kit/layout/workspace-shell.tsx`：`workspace-header` 外层
       `backgroundColor: color.background` 实底；内层 `workspace-header-glass`
-      保留 `color.panel` 色偏、`glassBlur()`、`glassInner` 高光与 `headerBorder` 下沿，
-      `pointerEvents:"none"`；内容层 `position:"relative"` + `zIndex.content` 压在色偏层上。
+      保留 `color.panel` 色偏、`glassInner` 高光与 `headerBorder` 下沿（不保留
+      `backdrop-filter`；见 5.4），`pointerEvents:"none"`；内容层 `position:"relative"`
+      + `zIndex.content` 压在色偏层上。
 - [x] 1.5 清点 `ComposerDock`：确认其仍在视口之外、在流内，不改结构；若需要只补注释。
 
 ## 2. 真实浏览器视口测试

@@ -483,6 +483,7 @@ function ToolRow(props: { call: ToolCallView; waiting?: boolean }) {
       <CollapsibleTrigger
         accessibilityLabel={`工具 ${props.call.name}`}
         expanded={open()}
+        focusStyle={focusRingInset()}
         onPress={() => toggle(expandedToolsDetails, key, false)}
       >
         <View
@@ -557,6 +558,7 @@ function ToolFamilyGroup(props: {
         expanded={open()}
         onPress={() => toggle(expandedFamilies, key, false)}
         accessibilityLabel={`工具家族 ${FAMILY_LABEL[props.family]}`}
+        focusStyle={focusRingInset()}
       >
         <Badge
           variant={failed() > 0 ? "destructive" : "ghost"}
@@ -1001,6 +1003,7 @@ function SegmentHeader(props: {
     <CollapsibleTrigger
       accessibilityLabel={props.label()}
       expanded={props.open()}
+      focusStyle={focusRingInset()}
       onPress={props.onToggle}
     >
       {content()}
