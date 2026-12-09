@@ -55,3 +55,17 @@ process's commit. The regression guard keeps it that way.
 
 The identity stream also receives `all` when a board write commits (same tenant
 file); the frame is coalesced to at most one per second per connection.
+
+## Regression test: fails before, passes after
+
+The same `cmd/keel` test (only the test file added to the pre-fix tree) run on
+`origin/main` @ 386eae2a:
+
+```
+--- FAIL: TestEntityRealtimeCrossProcessSSE/identity_team_write_wakes_all
+    no `all` identity frame within 2s after the child's TeamBot write
+--- PASS: TestEntityRealtimeCrossProcessSSE/board_task_write_wakes_the_feed
+```
+
+On the fix head both subtests pass. Raw output:
+`before/regression-test.txt`, `after/regression-test.txt`.
