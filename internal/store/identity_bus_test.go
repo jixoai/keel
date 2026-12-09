@@ -291,6 +291,17 @@ func TestSQLiteTenantWatchRecoversAfterStartFailure(t *testing.T) {
 
 	wake, cancel := st.SubscribeIdentityEvents(tenant)
 	defer cancel()
+	// The failed start left no probe watching the file. This write commits in
+	// the retry window (100ms); if it outruns the retry, the new probe's own
+	// wake covers it instead. Either way the row must be visible once the
+	// recovery wake arrives.
+	if _, err := stB.CreateTeamBot(ctx, TeamBotRecord{
+		TenantID: tenant, ID: "team-during-start-gap", Name: "During Start Gap",
+		Mission: "written while the probe was down", Roster: json.RawMessage(`[{"botId":"owner","role":"captain"}]`),
+		Revision: 1, ContentHash: "hash-during-start-gap",
+	}); err != nil {
+		t.Fatalf("write during the failed start's window: %v", err)
+	}
 	// The retry chain runs 100ms after the failure; the probe then baselines at
 	// the version current at that moment.
 	waitForWatch(t, "probe recovers after a failed start", func() bool {
@@ -300,15 +311,29 @@ func TestSQLiteTenantWatchRecoversAfterStartFailure(t *testing.T) {
 		st.watchMu.Unlock()
 		return live && backend.activeWatches() == 1
 	})
-	// The recovery wake covers writes the failed start could not observe. Drain
-	// it, then prove the post-recovery probe still fires for a later commit.
+	// The recovery wake covers writes the failed start could not observe.
 	select {
 	case <-wake:
 	case <-time.After(2 * time.Second):
 		t.Fatal("a recovered probe did not publish the outage-covering wake")
 	}
-	drainWakes(wake)
+	bots, err := st.ListTeamBots(ctx, tenant, true, 10)
+	if err != nil {
+		t.Fatalf("list team bots after the start-failure recovery: %v", err)
+	}
+	gapVisible := false
+	for _, bot := range bots {
+		if bot.ID == "team-during-start-gap" {
+			gapVisible = true
+			break
+		}
+	}
+	if !gapVisible {
+		t.Fatalf("the outage write is not visible after the recovery wake: %+v", bots)
+	}
 
+	// The recovered probe still fires for a later commit.
+	drainWakes(wake)
 	if _, err := stB.CreateTeamBot(ctx, TeamBotRecord{
 		TenantID: tenant, ID: "team-after-start-failure", Name: "After Start Failure",
 		Mission: "recovery after start failure", Roster: json.RawMessage(`[{"botId":"owner","role":"captain"}]`),
@@ -321,9 +346,9 @@ func TestSQLiteTenantWatchRecoversAfterStartFailure(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("the recovered probe did not wake the live subscriber")
 	}
-	bots, err := st.ListTeamBots(ctx, tenant, true, 10)
+	bots, err = st.ListTeamBots(ctx, tenant, true, 10)
 	if err != nil {
-		t.Fatalf("list team bots after the start-failure recovery: %v", err)
+		t.Fatalf("list team bots after the recovered write: %v", err)
 	}
 	found := false
 	for _, bot := range bots {
