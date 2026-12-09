@@ -15,9 +15,10 @@
 与焦点环留出 `padding-top: 24px`；`padding-bottom` 取 8px，使滚到底时最上方可见行
 不跨过裁剪线（16px 会把最上方行抬起 8px，在 `发布审批` 这类会话上仍会跨线）。
 
-transcript 内可聚焦控件（消息操作、附件下载/重试、命令卡展开/复制）MUST 通过
-`focusStyle` 使用 `outline-offset: -2px`，使 2px 焦点环绘制在控件边框内、不被
-盒的 `overflow: hidden` 裁掉。
+transcript 内可聚焦控件（消息操作、思考/工具组折叠触发器、附件下载/重试、
+命令卡展开/复制）MUST 通过 `focusStyle` 使用 `outline-offset: -2px`，使 2px 焦点环
+绘制在控件边框内、不被盒的 `overflow: hidden` 裁掉。`CollapsibleTrigger` MUST 接受
+`focusStyle` 并与 `focusRing()` 合并，MUST NOT 硬编码成不可覆写的单一 focus style。
 
 #### Scenario: 1280 与 390 的任意滚动位置
 - **GIVEN** 一个内容高于视口的长会话，窗口宽 1280 或 390

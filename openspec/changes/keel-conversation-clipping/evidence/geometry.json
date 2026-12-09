@@ -1,6 +1,6 @@
 {
   "change": "keel-conversation-clipping",
-  "generatedAt": "2026-12-09T06:00:49.926Z",
+  "generatedAt": "2026-12-09T06:42:26.091Z",
   "command": "node scripts/conversation-clipping-evidence.mjs --before ../keel-p11-before/web/dist/web/keel/Keel --after web/dist/web/keel/Keel",
   "builds": {
     "before": "/Users/kzf/Dev/GitHub/jixoai/fde2e/.worktrees/keel-p11-before/web/dist/web/keel/Keel",
@@ -8,7 +8,7 @@
   },
   "playwright": "/Users/kzf/.npm/_npx/9833c18b2d85bc59/node_modules/playwright/index.mjs",
   "chromium": "/Users/kzf/Library/Caches/ms-playwright/chromium-1228/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing",
-  "assertion": "Every on-screen message text leaf (stress user/assistant lines; the approval session's attachment row and input) must have zero rect intersection with workspace-header. Virtualizer overscan above the clip box is reported by raw/painted counts and must be clipped. The clip box's top edge must be at or below the header's bottom edge. A focused action flush with the clip top must paint ring pixels in the top 2px band inside the clip (outline-offset -2px).",
+  "assertion": "Every on-screen message text leaf (stress user/assistant lines; the approval session's attachment row and input) must have zero rect intersection with workspace-header. Virtualizer overscan above the clip box must be clipped (overscanWithoutClip = 0); raw/painted counts are diagnostics. The clip box's top edge must be at or below the header's bottom edge. A focused action flush with the clip top must paint its top stroke at the button's horizontal midpoint (outline-offset -2px).",
   "summary": {
     "allAfterPass": true,
     "failed": [
@@ -29,8 +29,8 @@
         "maxPaintedHeaderIntersections": 0,
         "maxRawHeaderIntersections": 5,
         "focusRing": {
-          "ringMax": 154,
-          "blurMax": 45,
+          "topStroke": 45,
+          "topStrokeBlurred": 45,
           "outlineOffset": "0px",
           "pass": false
         },
@@ -46,8 +46,8 @@
         "maxPaintedHeaderIntersections": 0,
         "maxRawHeaderIntersections": 5,
         "focusRing": {
-          "ringMax": 154,
-          "blurMax": 45,
+          "topStroke": 45,
+          "topStrokeBlurred": 45,
           "outlineOffset": "0px",
           "pass": false
         },
@@ -63,8 +63,8 @@
         "maxPaintedHeaderIntersections": 0,
         "maxRawHeaderIntersections": 4,
         "focusRing": {
-          "ringMax": 81,
-          "blurMax": 32,
+          "topStroke": 81,
+          "topStrokeBlurred": 32,
           "outlineOffset": "-2px",
           "pass": true
         },
@@ -80,8 +80,8 @@
         "maxPaintedHeaderIntersections": 0,
         "maxRawHeaderIntersections": 4,
         "focusRing": {
-          "ringMax": 81,
-          "blurMax": 32,
+          "topStroke": 81,
+          "topStrokeBlurred": 32,
           "outlineOffset": "-2px",
           "pass": true
         },
@@ -149,12 +149,7 @@
             "onScreenHeaderIntersections": [
               "附件没有 fileId，只能按展示信息保留"
             ],
-            "overscanWithoutClip": [
-              "demo-shot.png",
-              "38 KB",
-              "image/png",
-              "下载"
-            ],
+            "overscanWithoutClip": [],
             "paintedHeaderIntersections": []
           },
           "pass": false
@@ -213,12 +208,7 @@
             "onScreenHeaderIntersections": [
               "附件没有 fileId，只能按展示信息保留"
             ],
-            "overscanWithoutClip": [
-              "demo-shot.png",
-              "38 KB",
-              "image/png",
-              "下载"
-            ],
+            "overscanWithoutClip": [],
             "paintedHeaderIntersections": []
           },
           "pass": false
@@ -328,10 +318,7 @@
               "DeepSeek V4.1 Flash"
             ],
             "onScreenHeaderIntersections": [],
-            "overscanWithoutClip": [
-              "完成 · 800ms · ↑120 ↓40",
-              "DeepSeek V4.1 Flash"
-            ],
+            "overscanWithoutClip": [],
             "paintedHeaderIntersections": []
           },
           "pass": true
@@ -382,17 +369,12 @@
             "leaves": 90,
             "rawHeaderIntersections": [
               "复制回答",
-              "12月9日 09:50",
+              "12月9日 10:32",
               "完成 · 800ms · ↑120 ↓40",
               "DeepSeek V4.1 Flash"
             ],
             "onScreenHeaderIntersections": [],
-            "overscanWithoutClip": [
-              "复制回答",
-              "12月9日 09:50",
-              "完成 · 800ms · ↑120 ↓40",
-              "DeepSeek V4.1 Flash"
-            ],
+            "overscanWithoutClip": [],
             "paintedHeaderIntersections": []
           },
           "pass": true
@@ -439,8 +421,8 @@
               "width": 72,
               "height": 8
             },
-            "ringMax": 154,
-            "blurMax": 45,
+            "topStroke": 45,
+            "topStrokeBlurred": 45,
             "focusedShot": "shots/before/focus-ring-top-1280.png",
             "blurredShot": "shots/before/focus-ring-top-blurred-1280.png",
             "pass": false
@@ -509,12 +491,7 @@
             "onScreenHeaderIntersections": [
               "附件没有 fileId，只能按展示信息保留"
             ],
-            "overscanWithoutClip": [
-              "demo-shot.png",
-              "38 KB",
-              "image/png",
-              "下载"
-            ],
+            "overscanWithoutClip": [],
             "paintedHeaderIntersections": []
           },
           "pass": false
@@ -570,12 +547,7 @@
               "#1"
             ],
             "onScreenHeaderIntersections": [],
-            "overscanWithoutClip": [
-              "复制",
-              "4 分钟前",
-              "Keel",
-              "#1"
-            ],
+            "overscanWithoutClip": [],
             "paintedHeaderIntersections": []
           },
           "pass": true
@@ -687,10 +659,7 @@
               "DeepSeek V4.1 Flash"
             ],
             "onScreenHeaderIntersections": [],
-            "overscanWithoutClip": [
-              "复制回答",
-              "1 分钟前"
-            ],
+            "overscanWithoutClip": [],
             "paintedHeaderIntersections": []
           },
           "pass": true
@@ -743,13 +712,10 @@
               "第 1 条回复：列表只创建视口附近的行，历史不参与布",
               "局。",
               "复制回答",
-              "12月9日 09:51"
+              "12月9日 10:33"
             ],
             "onScreenHeaderIntersections": [],
-            "overscanWithoutClip": [
-              "第 1 条回复：列表只创建视口附近的行，历史不参与布",
-              "局。"
-            ],
+            "overscanWithoutClip": [],
             "paintedHeaderIntersections": []
           },
           "pass": true
@@ -796,8 +762,8 @@
               "width": 72,
               "height": 8
             },
-            "ringMax": 154,
-            "blurMax": 45,
+            "topStroke": 45,
+            "topStrokeBlurred": 45,
             "focusedShot": "shots/before/focus-ring-top-390.png",
             "blurredShot": "shots/before/focus-ring-top-blurred-390.png",
             "pass": false
@@ -874,12 +840,7 @@
               "下载"
             ],
             "onScreenHeaderIntersections": [],
-            "overscanWithoutClip": [
-              "demo-shot.png",
-              "38 KB",
-              "image/png",
-              "下载"
-            ],
+            "overscanWithoutClip": [],
             "paintedHeaderIntersections": []
           },
           "pass": true
@@ -946,12 +907,7 @@
               "下载"
             ],
             "onScreenHeaderIntersections": [],
-            "overscanWithoutClip": [
-              "demo-shot.png",
-              "38 KB",
-              "image/png",
-              "下载"
-            ],
+            "overscanWithoutClip": [],
             "paintedHeaderIntersections": []
           },
           "pass": true
@@ -1083,10 +1039,7 @@
               "DeepSeek V4.1 Flash"
             ],
             "onScreenHeaderIntersections": [],
-            "overscanWithoutClip": [
-              "完成 · 800ms · ↑120 ↓40",
-              "DeepSeek V4.1 Flash"
-            ],
+            "overscanWithoutClip": [],
             "paintedHeaderIntersections": []
           },
           "pass": true
@@ -1148,15 +1101,12 @@
             "leaves": 90,
             "rawHeaderIntersections": [
               "复制回答",
-              "12月9日 09:51",
+              "12月9日 10:33",
               "完成 · 800ms · ↑120 ↓40",
               "DeepSeek V4.1 Flash"
             ],
             "onScreenHeaderIntersections": [],
-            "overscanWithoutClip": [
-              "复制回答",
-              "12月9日 09:51"
-            ],
+            "overscanWithoutClip": [],
             "paintedHeaderIntersections": []
           },
           "pass": true
@@ -1203,8 +1153,8 @@
               "width": 72,
               "height": 8
             },
-            "ringMax": 81,
-            "blurMax": 32,
+            "topStroke": 81,
+            "topStrokeBlurred": 32,
             "focusedShot": "shots/after/focus-ring-top-1280.png",
             "blurredShot": "shots/after/focus-ring-top-blurred-1280.png",
             "pass": true
@@ -1281,12 +1231,7 @@
               "下载"
             ],
             "onScreenHeaderIntersections": [],
-            "overscanWithoutClip": [
-              "demo-shot.png",
-              "38 KB",
-              "image/png",
-              "下载"
-            ],
+            "overscanWithoutClip": [],
             "paintedHeaderIntersections": []
           },
           "pass": true
@@ -1353,11 +1298,7 @@
               "#1"
             ],
             "onScreenHeaderIntersections": [],
-            "overscanWithoutClip": [
-              "复制",
-              "4 分钟前",
-              "#1"
-            ],
+            "overscanWithoutClip": [],
             "paintedHeaderIntersections": []
           },
           "pass": true
@@ -1491,10 +1432,7 @@
               "DeepSeek V4.1 Flash"
             ],
             "onScreenHeaderIntersections": [],
-            "overscanWithoutClip": [
-              "复制回答",
-              "1 分钟前"
-            ],
+            "overscanWithoutClip": [],
             "paintedHeaderIntersections": []
           },
           "pass": true
@@ -1559,10 +1497,7 @@
               "局。"
             ],
             "onScreenHeaderIntersections": [],
-            "overscanWithoutClip": [
-              "第 1 条回复：列表只创建视口附近的行，历史不参与布",
-              "局。"
-            ],
+            "overscanWithoutClip": [],
             "paintedHeaderIntersections": []
           },
           "pass": true
@@ -1609,8 +1544,8 @@
               "width": 72,
               "height": 8
             },
-            "ringMax": 81,
-            "blurMax": 32,
+            "topStroke": 81,
+            "topStrokeBlurred": 32,
             "focusedShot": "shots/after/focus-ring-top-390.png",
             "blurredShot": "shots/after/focus-ring-top-blurred-390.png",
             "pass": true

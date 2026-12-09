@@ -302,6 +302,7 @@ export function ReasoningBlock(props: {
       <CollapsibleTrigger
         accessibilityLabel="思考过程"
         expanded={open()}
+        focusStyle={focusRingInset()}
         onPress={() => toggle(expandedThinking, key, false)}
       >
         {props.running ? (
@@ -612,6 +613,7 @@ function ToolGroup(props: { segment: WorkSegment; running: boolean; waiting?: bo
           expanded={open()}
           onPress={() => toggle(expandedTools, key, true)}
           accessibilityLabel="工具调用组"
+          focusStyle={focusRingInset()}
         >
           <If when={props.running}>
             <Spinner size={iconSize.xs} tint={color.mutedForeground} />

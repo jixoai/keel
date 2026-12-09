@@ -221,7 +221,12 @@ async function measure(page) {
       onScreenHeaderIntersections: leaves
         .filter((leaf) => leaf.messageLeaf && leaf.onScreenHeaderArea > 0.5)
         .map((leaf) => leaf.text),
-      overscanWithoutClip: leaves.filter((leaf) => !leaf.onScreen && leaf.rawHeaderArea > 0.5 && leaf.paintedHeaderArea <= 0.5).map((leaf) => leaf.text),
+      // Overscan that still paints into the header: exactly the clip failure
+      // this change is about. A properly clipped overscan row has a zero-height
+      // painted rect, so its paintedHeaderArea is 0.
+      overscanWithoutClip: leaves
+        .filter((leaf) => !leaf.onScreen && leaf.rawHeaderArea > 0.5 && leaf.paintedHeaderArea > 0.5)
+        .map((leaf) => leaf.text),
       paintedHeaderIntersections: leaves.filter((leaf) => leaf.paintedHeaderArea > 0.5).map((leaf) => leaf.text),
     };
   });
@@ -387,20 +392,24 @@ async function measureFocusRing(page, variant, width) {
 
   const focusedPng = decodePng(readFileSync(focusedShot));
   const blurredPng = decodePng(readFileSync(blurredShot));
-  const ringMax = maxLuma(focusedPng, 6, 0, focusedPng.width - 6, 2);
-  const blurMax = maxLuma(blurredPng, 6, 0, blurredPng.width - 6, 2);
+  // The top stroke, not the band maximum: sample the button's horizontal
+  // midpoint (where an outset ring has no top stroke at all) over the top two
+  // rows. Side strokes and the button's own highlight are outside this window.
+  const center = Math.floor(focusedPng.width / 2);
+  const topStroke = maxLuma(focusedPng, center - 6, 0, center + 6, 2);
+  const topStrokeBlurred = maxLuma(blurredPng, center - 6, 0, center + 6, 2);
   return {
     target,
     focused,
     topClip,
-    ringMax,
-    blurMax,
+    topStroke,
+    topStrokeBlurred,
     focusedShot: focusedShot.slice(outDir.length + 1),
     blurredShot: blurredShot.slice(outDir.length + 1),
     pass:
       Number.parseFloat(focused.outlineOffset) <= -2 &&
-      ringMax >= 60 &&
-      ringMax - blurMax >= 20,
+      topStroke >= 60 &&
+      topStroke - topStrokeBlurred >= 20,
   };
 }
 
@@ -530,7 +539,8 @@ try {
             ? geometry.viewport.y >= geometry.header.y + geometry.header.height - 1
             : true) &&
           geometry.onScreenHeaderIntersections.length === 0 &&
-          geometry.paintedHeaderIntersections.length === 0;
+          geometry.paintedHeaderIntersections.length === 0 &&
+          geometry.overscanWithoutClip.length === 0;
         states.push({
           state,
           screenshot: `shots/${variant.tag}/${name}-${width}.png`,
@@ -648,7 +658,7 @@ const evidence = {
   playwright: playwrightModule,
   chromium: chromiumExecutable,
   assertion:
-    "Every on-screen message text leaf (stress user/assistant lines; the approval session's attachment row and input) must have zero rect intersection with workspace-header. Virtualizer overscan above the clip box is reported by raw/painted counts and must be clipped. The clip box's top edge must be at or below the header's bottom edge. A focused action flush with the clip top must paint ring pixels in the top 2px band inside the clip (outline-offset -2px).",
+    "Every on-screen message text leaf (stress user/assistant lines; the approval session's attachment row and input) must have zero rect intersection with workspace-header. Virtualizer overscan above the clip box must be clipped (overscanWithoutClip = 0); raw/painted counts are diagnostics. The clip box's top edge must be at or below the header's bottom edge. A focused action flush with the clip top must paint its top stroke at the button's horizontal midpoint (outline-offset -2px).",
   summary: {
     allAfterPass,
     failed,
@@ -674,8 +684,8 @@ const evidence = {
         const state = result.states.find((entry) => entry.focusRing && !entry.focusRing.error);
         return state
           ? {
-              ringMax: state.focusRing.ringMax,
-              blurMax: state.focusRing.blurMax,
+              topStroke: state.focusRing.topStroke,
+              topStrokeBlurred: state.focusRing.topStrokeBlurred,
               outlineOffset: state.focusRing.focused?.outlineOffset ?? null,
               pass: state.focusRing.pass,
             }
@@ -722,7 +732,7 @@ ${result.states
   .map(
     (state) => `<figure>
   <img src="${escapeHtml(state.screenshot)}" alt="${escapeHtml(state.state.name)}" />
-  <figcaption>${escapeHtml(state.state.name)} · ${state.pass ? "PASS" : "FAIL"} · on-screen→header ${state.geometry?.onScreenHeaderIntersections?.length ?? "-"} · raw→header ${state.geometry?.rawHeaderIntersections?.length ?? "-"}${state.focusRing && !state.focusRing.error ? ` · ring top ${state.focusRing.ringMax} vs blurred ${state.focusRing.blurMax}` : ""}</figcaption>
+  <figcaption>${escapeHtml(state.state.name)} · ${state.pass ? "PASS" : "FAIL"} · on-screen→header ${state.geometry?.onScreenHeaderIntersections?.length ?? "-"} · raw→header ${state.geometry?.rawHeaderIntersections?.length ?? "-"}${state.focusRing && !state.focusRing.error ? ` · top stroke ${state.focusRing.topStroke} vs blurred ${state.focusRing.topStrokeBlurred}` : ""}</figcaption>
 </figure>`,
   )
   .join("\n")}`,

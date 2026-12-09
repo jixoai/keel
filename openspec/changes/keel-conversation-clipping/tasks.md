@@ -11,7 +11,7 @@
       `alpha(color.background, 0.55/0.30/0.12)`，`pointerEvents:"none"`，`zIndex.sticky`），
       仅 `overflowing() && scroll().offset > 0` 时渲染。
 - [x] 1.3 `conversation.tsx`：`List` 内容 `paddingTop: space["2xl"]`（24）、
-      `paddingBottom: space.xl`（16）；保留 `maintainVisibleContentPosition` 阈值 48。
+      `paddingBottom: space.md`（8）；保留 `maintainVisibleContentPosition` 阈值 48。
 - [x] 1.4 `web/src/ui/kit/layout/workspace-shell.tsx`：`workspace-header` 外层
       `backgroundColor: color.background` 实底；内层 `workspace-header-glass`
       保留 `color.panel` 色偏、`glassBlur()`、`glassInner` 高光与 `headerBorder` 下沿，
@@ -41,10 +41,11 @@
       不出现 `回到底部`；短会话不出现 `回到底部`。
 - [x] 3.2 TUI：`conversation-viewport` 与 `workspace-header` 的 `layout()` 不重叠，
       `composer-dock` 在视口下方；`List` 仍是唯一滚动。
-- [x] 3.3 键盘：`focusRingInset()` 通过 `focusStyle` 应用到消息操作、附件下载/重试、
-      命令卡展开/复制的 `Button`/`IconButton`；`geometry.json` 的 `focusRing` 段在
-      附件下载按钮上断言 computed `outline-offset: -2px`（base 0px）且顶部 2px band
-      有焦点环像素（after 81 vs blur 30；base 154 vs 45），并附 `focus-ring-top-*` 截图。
+- [x] 3.3 键盘：`focusRingInset()` 通过 `focusStyle` 应用到消息操作、思考/工具组
+      `CollapsibleTrigger`、附件下载/重试、命令卡展开/复制的 `Button`/`IconButton`/
+      `CollapsibleTrigger`；`geometry.json` 的 `focusRing` 段在附件下载按钮上断言 computed
+      `outline-offset: -2px`（base 0px），并直接量按钮水平中点顶部 2px 行的环像素
+      （after 81 vs blur 32；base 中点 45 vs 45，无顶部笔画），附 `focus-ring-top-*` 截图。
 - [x] 3.4 相关 TUI 套件通过：`App.tui.test.tsx` 16/16、`src/embed/chat-view.tui.test.tsx`
       11/11、`src/screens/conversation.tui.test.tsx` 3/3（与另一并行任务的全量 TUI 冲突，
       未抢占式跑全量；本改动触及的三套件均绿）。
@@ -71,6 +72,10 @@
       on-screen 叶子断言 raw rect 与表头零交集；overscan（完全在裁剪盒上方）叶子必须
       `clipped`。新增 `发布审批` 滚到底用例：base 量到 `附件没有 fileId…` `y=95..107`
       穿过表头下沿、head `y=103..115` 通过。
+      base 上 7 条的失败原因分开计：1 条（发布审批滚到底）是 bleed 断言；3 条
+      （1280 长会话、390 长会话、返回会话）是缺 `conversation-viewport`；2 条
+      （短会话、失败横幅）是 `viewport` layout 为 null；1 条（只读）是缺只读徽标。
+      不把 7/7 都算作 bleed。
 - [x] 5.2 `measureFocusRing` 以附件下载按钮为靶，断言 `outline-offset: -2px` 与顶部
       2px band 的环像素；base offset 0 → fail，head -2 + 环像素 → pass。
 - [x] 5.3 列表 `paddingBottom` 16 → 8：max 滚动时把最上方可见行下移 8px，`发布审批`

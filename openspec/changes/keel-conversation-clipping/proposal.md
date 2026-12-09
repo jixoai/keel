@@ -25,16 +25,18 @@
   `conversation-viewport` 裁剪盒（`flex:1; minHeight:0; position:relative; overflow:hidden`），
   `List`、加载骨架与空态都在盒内；`List` 仍是唯一纵向滚动。盒顶新增 12px
   `pointer-events:none` 的 `top-collar` 三段渐隐（仅长会话且 `scrollTop>0` 时显示）。
-  列表内容 `paddingTop` 16 → 24，`paddingBottom` 16，与 `ComposerDock` 的 `px-4 pb-4` 对齐。
+  列表内容 `paddingTop` 16 → 24；`paddingBottom` 16 → 8（16 会在 max 滚动时把最上方可见行
+  抬高 8px，`发布审批` 仍跨过 96px 裁剪线；8 让该行完整落在裁剪线以下）。
 - `web/src/ui/kit/layout/workspace-shell.tsx`：`workspace-header` 外层改为
   `color.background` 实底（100% 不透明），内层保留 `color.panel` 色偏 + 玻璃高光 +
   `header-border` 下沿（`pointer-events:none`），表头内容在色偏层之上。玻璃感来自
   色偏与高光，不再来自让正文透出。
 - `web/src/ui/kit/layout/composer-dock.tsx`：不改结构；确认 dock 仍在流内、位于
   视口之外，横幅/输入框变高只压缩视口，`maintainVisibleContentPosition` 继续补偿阅读位置。
-- 焦点环内缩：`focusRingInset()`（`outline-offset: -2px`）通过 `Button`/`IconButton`
-  的 `focusStyle` 应用到 transcript 内可聚焦控件（消息操作、附件下载/重试、命令卡
-  展开/复制），避免 2px 外扩 outline 被视口裁掉。
+- 焦点环内缩：`focusRingInset()`（`outline-offset: -2px`）通过 `Button`/`IconButton`/
+  `CollapsibleTrigger` 的 `focusStyle` 应用到 transcript 内可聚焦控件（消息操作、
+  思考/工具组折叠触发器、附件下载/重试、命令卡展开/复制），避免 2px 外扩 outline
+  被视口裁掉。
 - 表头不再保留 `backdrop-filter`：实底之上无可模糊内容，去掉 26px blur 的合成成本，
   只留 `color.panel` 色偏与高光。
 - 不改 store 契约、`ToolCallView`、`TurnErrorState`；不改后端；不引入新的滚动写者。
