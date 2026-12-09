@@ -1,0 +1,408 @@
+#!/usr/bin/env node
+// Evidence for keel-models-390 (issue #103 batch 3, P0-2): Settings › 模型接入
+// at 390 and 1280 — before/after screenshots, the permission face, and the
+// geometry JSON the acceptance reads.
+//
+// Build both states first (a separate worktree at origin/main is the "before"):
+//
+//   cd web && nsh package --target web -o /tmp/keel-models-after
+//   cd web && nsh package --target web -o /tmp/keel-models-after-harness evidence-models.tsx
+//   (cd <origin/main-worktree>/web && nsh package --target web -o /tmp/keel-models-before)
+//   (cd <origin/main-worktree>/web && nsh package --target web -o /tmp/keel-models-before-harness evidence-models.tsx)
+//
+// Then:
+//
+//   cd web && PLAYWRIGHT_CORE=/path/to/playwright-core node scripts/models-390-evidence.mjs
+//
+// The fixture transport (`?fixture=1`) is used: no real key, no network. The
+// script serves each packaged build itself on a loopback port, closes the
+// server and the browser when done, and leaves the report + geometry in the
+// change's evidence directory.
+import { createReadStream, existsSync, mkdirSync, readdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { join } from "node:path";
+import { createRequire } from "node:module";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const REPO = fileURLToPath(new URL("../../", import.meta.url));
+const ROOT = join(REPO, "openspec/changes/keel-models-390/evidence");
+const SHOTS = join(ROOT, "screens");
+mkdirSync(SHOTS, { recursive: true });
+for (const file of readdirSync(SHOTS)) if (file.endsWith(".png")) unlinkSync(join(SHOTS, file));
+
+const PORT = Number(process.env.E2E_PORT || 13696);
+const CHROME = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const PLAYWRIGHT = process.env.PLAYWRIGHT_CORE || "playwright-core";
+const requireFromHere = createRequire(import.meta.url);
+const loadPlaywright = async () => {
+  if (PLAYWRIGHT.endsWith(".mjs") || PLAYWRIGHT.endsWith(".js")) return import(pathToFileURL(PLAYWRIGHT).href);
+  try {
+    return requireFromHere(requireFromHere.resolve("playwright-core"));
+  } catch {
+    return requireFromHere(PLAYWRIGHT);
+  }
+};
+
+const dists = {
+  after: process.env.E2E_AFTER_DIST || "/tmp/keel-models-after/Keel",
+  afterHarness: process.env.E2E_AFTER_HARNESS || "/tmp/keel-models-after-harness/Keel",
+  before: process.env.E2E_BEFORE_DIST || "/tmp/keel-models-before/Keel",
+  beforeHarness: process.env.E2E_BEFORE_HARNESS || "/tmp/keel-models-before-harness/Keel",
+};
+for (const [name, path] of Object.entries(dists)) {
+  if (!existsSync(join(path, "index.html"))) {
+    throw new Error(`no packaged build for ${name} at ${path}; build it first (see the header)`);
+  }
+}
+
+const mime = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".wasm": "application/wasm",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".webmanifest": "application/manifest+json",
+  ".png": "image/png",
+  ".svg": "image/svg+xml",
+  ".ico": "image/x-icon",
+  ".woff2": "font/woff2",
+};
+let activeDist = dists.after;
+const server = createServer((request, response) => {
+  const parsed = new URL(request.url || "/", `http://127.0.0.1:${PORT}`);
+  let path = decodeURIComponent(parsed.pathname);
+  if (path === "/favicon.ico") path = "/icons/32.939f2df4dd.png";
+  let file = join(activeDist, path);
+  if (path.endsWith("/")) file = join(file, "index.html");
+  try {
+    if (!statSync(file).isFile()) throw new Error("not a file");
+  } catch {
+    if (!path.includes(".")) file = join(activeDist, "index.html");
+    else {
+      response.writeHead(404, { "Content-Type": "text/plain" });
+      response.end("not found");
+      return;
+    }
+  }
+  response.writeHead(200, {
+    "Content-Type": mime[file.slice(file.lastIndexOf("."))] || "application/octet-stream",
+    "Cache-Control": "no-store",
+  });
+  createReadStream(file).pipe(response);
+});
+await new Promise((resolve, reject) => {
+  server.once("error", reject);
+  server.listen(PORT, "127.0.0.1", resolve);
+});
+const BASE = `http://127.0.0.1:${PORT}`;
+
+const { chromium } = await loadPlaywright();
+const browser = await chromium.launch({ executablePath: CHROME, headless: true });
+
+const shots = [];
+const checks = [];
+const errors = [];
+const addCheck = (id, label, ok, detail = null) => {
+  const entry = { id, label, ok, detail };
+  checks.push(entry);
+  if (!ok) console.error(`FAIL ${id} ${label}: ${JSON.stringify(detail)}`);
+  return ok;
+};
+const shot = async (page, name, label, locator = null) => {
+  if (locator) await locator.screenshot({ path: join(SHOTS, name) });
+  else await page.screenshot({ path: join(SHOTS, name) });
+  shots.push({ name, label });
+  console.log(`shot ${name}`);
+};
+
+const textOf = (page) => page.evaluate(() => document.body.innerText);
+
+/** The in-page geometry probe: every number the acceptance names, measured on
+ * the rendered DOM (not inferred from the source). */
+const measure = (page, labels) =>
+  page.evaluate((factTexts) => {
+    const rect = (element) => {
+      const box = element.getBoundingClientRect();
+      return {
+        x: Math.round(box.x * 10) / 10,
+        y: Math.round(box.y * 10) / 10,
+        width: Math.round(box.width * 10) / 10,
+        height: Math.round(box.height * 10) / 10,
+        right: Math.round(box.right * 10) / 10,
+      };
+    };
+    const byTestId = (id) => document.querySelector(`[data-testid="${id}"]`);
+    const leavesOf = (container, text) => {
+      if (!container) return [];
+      return [...container.querySelectorAll("*")].filter(
+        (element) => element.children.length === 0 && (element.textContent ?? "").trim() === text,
+      );
+    };
+    const leafInfo = (container, text) =>
+      leavesOf(container, text).map((element) => {
+        const style = getComputedStyle(element);
+        return { text, ...rect(element), fontSize: parseFloat(style.fontSize), color: style.color };
+      });
+    const allLeaves = (container) =>
+      container
+        ? [...container.querySelectorAll("*")]
+            .filter((element) => element.children.length === 0 && (element.textContent ?? "").trim() !== "")
+            .map((element) => {
+              const style = getComputedStyle(element);
+              return {
+                text: (element.textContent ?? "").trim(),
+                ...rect(element),
+                fontSize: parseFloat(style.fontSize),
+                color: style.color,
+              };
+            })
+        : [];
+    const content = byTestId("settings-content");
+    const card = byTestId("settings-current");
+    const defaultFacts = byTestId("settings-default-facts");
+    const providerFacts = byTestId("provider-model-facts-s2api-deepseek-v4.1-flash");
+    const params = byTestId("provider-model-edit-s2api-deepseek-v4.1-flash");
+    const configure = byTestId("provider-configure-s2api");
+    const cardStyle = card ? getComputedStyle(card) : null;
+    const paddingRight = cardStyle ? parseFloat(cardStyle.paddingRight) || parseFloat(cardStyle.paddingLeft) || 0 : 0;
+    // The facts container spans the card's content box, so its left inset is
+    // the padding + border the right edge mirrors (the web build's computed
+    // padding is not reliable here).
+    const contentInset = card && defaultFacts ? Math.max(0, defaultFacts.getBoundingClientRect().x - card.getBoundingClientRect().x) : paddingRight;
+    return {
+      content: content
+        ? {
+            ...rect(content),
+            clientWidth: content.clientWidth,
+            scrollWidth: content.scrollWidth,
+            overflowX: getComputedStyle(content).overflowX,
+          }
+        : null,
+      card: card ? { ...rect(card), paddingRight: contentInset } : null,
+      cardContentRight: card ? Math.round((card.getBoundingClientRect().right - contentInset) * 10) / 10 : null,
+      defaultFacts: defaultFacts ? rect(defaultFacts) : null,
+      providerFacts: providerFacts ? rect(providerFacts) : null,
+      defaultLeaves: factTexts.flatMap((text) => leafInfo(defaultFacts, text)),
+      providerLeaves: factTexts.flatMap((text) => leafInfo(providerFacts, text)),
+      defaultLeavesAll: allLeaves(defaultFacts),
+      providerLeavesAll: allLeaves(providerFacts),
+      params: params ? rect(params) : null,
+      configure: configure ? rect(configure) : null,
+      texts: { oldOutput: document.body.innerText.includes("8,192 输出"), oldInput: document.body.innerText.includes("输入 USD 0.27") },
+    };
+  }, labels);
+
+const PHONE_FACTS = [
+  "上下文 128K · 输出上限 8,192",
+  "输入价 USD 0.27 · 输出价 USD 1.10",
+  "每 1M tokens",
+];
+const DESKTOP_FACTS = "上下文 128K · 输出上限 8,192 · 输入价 USD 0.27 · 输出价 USD 1.10（每 1M tokens）";
+
+async function openSettings(page, width, height) {
+  await page.setViewportSize({ width, height });
+  await page.goto(`${BASE}/settings?fixture=1`, { waitUntil: "load" });
+  await page.locator('[data-testid="settings-current"]').waitFor({ state: "visible", timeout: 30_000 });
+  await page.locator('[data-testid="settings-content"]').evaluate((element) => {
+    element.scrollTop = 0;
+  });
+  await page.waitForTimeout(250);
+}
+
+const geometry = { before: {}, after: {} };
+const report = { change: "keel-models-390", generatedAt: new Date().toISOString(), base: BASE, builds: dists };
+
+try {
+  for (const state of ["before", "after"]) {
+    activeDist = dists[state];
+    const widths = state === "after" ? [390, 1024, 1280, 1440] : [390, 1280];
+    for (const width of widths) {
+      const height = width === 390 ? 844 : 900;
+      const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });
+      const page = await context.newPage();
+      page.on("pageerror", (error) => errors.push({ state, width, message: error.message }));
+      try {
+        await openSettings(page, width, height);
+        const labels = width === 390 ? PHONE_FACTS : [DESKTOP_FACTS];
+        geometry[state][width] = await measure(page, labels);
+        if (width === 390 || width === 1280) {
+          const prefix = `${state}-${width}`;
+          await shot(page, `${prefix}-01-default-card.png`, `${state} ${width}: 当前默认模型卡`, page.locator('[data-testid="settings-current"]'));
+          await page.locator('[data-testid="provider-card-s2api"]').scrollIntoViewIfNeeded();
+          await page.waitForTimeout(150);
+          await shot(
+            page,
+            `${prefix}-02-provider-first-model.png`,
+            `${state} ${width}: S2API 首个模型行与四段事实`,
+            page.locator('[data-testid="provider-card-s2api"]'),
+          );
+        }
+      } finally {
+        await context.close();
+      }
+    }
+    // The permission face: the section harness (the fixture grants model.read
+    // and `denyModelRead` clears the effective set, as a 403 tenant would).
+    activeDist = dists[`${state}Harness`];
+    for (const width of [390, 1280]) {
+      const height = width === 390 ? 844 : 900;
+      const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });
+      const page = await context.newPage();
+      page.on("pageerror", (error) => errors.push({ state, width, message: error.message }));
+      try {
+        await page.goto(`${BASE}/?fixture=1&denyModelRead=1`, { waitUntil: "load" });
+        if (state === "after") {
+          await page.locator('[data-testid="settings-models-permission"]').waitFor({ state: "visible", timeout: 30_000 });
+          await shot(page, `after-${width}-03-permission.png`, `after ${width}: 没有 model.read 的权限面`);
+          const text = await textOf(page);
+          addCheck(`permission-${width}`, `${width} 权限面点名 model.read 与租户管理员`, text.includes("没有查看模型配置的权限") && text.includes("model.read") && text.includes("租户管理员"), text.slice(0, 200));
+          addCheck(`permission-${width}-no-cards`, `${width} 权限面不渲染模型卡`, (await page.locator('[data-testid="settings-current"]').count()) === 0);
+        } else {
+          // Before the change there is no permission face: the section renders
+          // its normal cards (the "before" half of the evidence).
+          await page.locator('[data-testid="settings-current"]').waitFor({ state: "visible", timeout: 30_000 });
+          await shot(page, `before-${width}-03-permission.png`, `before ${width}: 无 model.read 权限面（正常卡片照常显示）`);
+          addCheck(`permission-before-${width}`, `${width} 改动前没有权限面`, (await page.locator('[data-testid="settings-models-permission"]').count()) === 0);
+        }
+      } finally {
+        await context.close();
+      }
+    }
+  }
+
+  // ---- the acceptance checks, on the after build -------------------------
+  const after390 = geometry.after[390];
+  addCheck(
+    "P02-02",
+    "390 settings-content 无横向滚动",
+    after390.content !== null && after390.content.scrollWidth <= after390.content.clientWidth + 1,
+    after390.content,
+  );
+  addCheck(
+    "P02-01-default",
+    "390 默认卡事实容器右缘 ≤ 356",
+    after390.defaultFacts !== null && after390.defaultFacts.right <= 356.5,
+    after390.defaultFacts,
+  );
+  addCheck(
+    "P02-01-provider",
+    "390 Provider 首模型事实容器右缘 ≤ 356",
+    after390.providerFacts !== null && after390.providerFacts.right <= 356.5,
+    after390.providerFacts,
+  );
+  for (const [scope, leaves] of [
+    ["default", after390.defaultLeaves],
+    ["provider", after390.providerLeaves],
+  ]) {
+    addCheck(`P02-03-${scope}-count`, `390 ${scope} 四段事实齐全（含单位）`, leaves.length === 3, leaves.map((leaf) => leaf.text));
+    addCheck(
+      `P02-03-${scope}-right`,
+      `390 ${scope} 每条事实右缘 ≤ 356`,
+      leaves.length === 3 && leaves.every((leaf) => leaf.right <= 356.5),
+      leaves,
+    );
+    addCheck(
+      `P02-05-${scope}-size`,
+      `390 ${scope} 事实字号 ≥ 12px`,
+      leaves.length === 3 && leaves.every((leaf) => leaf.fontSize >= 12),
+      leaves.map((leaf) => leaf.fontSize),
+    );
+  }
+  addCheck("P02-04-params", "390 参数命中区 ≥ 44×44", after390.params !== null && after390.params.width >= 44 && after390.params.height >= 44, after390.params);
+  addCheck("P02-04-configure", "390 配置高度 ≥ 44", after390.configure !== null && after390.configure.height >= 44, after390.configure);
+  addCheck("P02-10-copy", "390 没有旧歧义句", !after390.texts.oldOutput && !after390.texts.oldInput, after390.texts);
+
+  for (const width of [1024, 1280, 1440]) {
+    const after = geometry.after[width];
+    addCheck(
+      `P02-11-desktop-${width}`,
+      `${width} 内容无横向滚动`,
+      after.content !== null && after.content.scrollWidth <= after.content.clientWidth + 1,
+      after.content,
+    );
+    const leaves = after.defaultLeaves;
+    addCheck(
+      `P02-07-${width}`,
+      `${width} 事实完整可见`,
+      leaves.length === 1 && leaves[0].right <= after.cardContentRight + 0.5 && leaves[0].fontSize >= 12,
+      { leaves, cardContentRight: after.cardContentRight },
+    );
+    addCheck(
+      `P02-07-provider-${width}`,
+      `${width} Provider 首模型事实完整可见`,
+      after.providerLeaves.length === 1 && after.providerLeaves[0].right <= after.cardContentRight + 0.5,
+      after.providerLeaves,
+    );
+  }
+
+  const before390 = geometry.before[390];
+  addCheck(
+    "before-defect",
+    "改动前 390 事实确实超出卡片内容（证明前后对照有效）",
+    before390 !== null &&
+      (before390.content.scrollWidth > before390.content.clientWidth + 1 ||
+        before390.defaultLeavesAll.some((leaf) => leaf.right > before390.cardContentRight + 0.5)),
+    {
+      content: before390.content,
+      cardContentRight: before390.cardContentRight,
+      leaves: before390.defaultLeavesAll,
+    },
+  );
+
+  addCheck("no-console-errors", "没有页面异常", errors.length === 0, errors);
+} finally {
+  await browser.close();
+  await new Promise((resolve) => server.close(resolve));
+}
+
+report.screenshots = shots;
+report.geometry = geometry;
+report.checks = checks;
+report.errors = errors;
+report.totals = {
+  screenshots: shots.length,
+  checks: checks.length,
+  failedChecks: checks.filter((check) => !check.ok).length,
+  errors: errors.length,
+};
+writeFileSync(join(ROOT, "geometry.json"), JSON.stringify(report, null, 2));
+
+const esc = (value) =>
+  String(value ?? "").replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[char]);
+const rows = checks
+  .map(
+    (check) =>
+      `<tr class="${check.ok ? "ok" : "bad"}"><td>${esc(check.id)}</td><td>${esc(check.label)}</td><td>${check.ok ? "通过" : "失败"}</td><td><code>${esc(JSON.stringify(check.detail))}</code></td></tr>`,
+  )
+  .join("\n");
+const figures = shots
+  .map(
+    (entry) => `<figure><img src="screens/${esc(entry.name)}" alt="${esc(entry.label)}"><figcaption>${esc(entry.label)} · <code>${esc(entry.name)}</code></figcaption></figure>`,
+  )
+  .join("\n");
+writeFileSync(
+  join(ROOT, "report.html"),
+  `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>keel-models-390 · 模型接入 390/1280 证据</title>
+<style>
+body{margin:0;background:#111;color:#eee;font:14px/1.6 -apple-system,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:32px}
+h1{font-size:24px;margin:0 0 8px}h2{font-size:18px;margin:32px 0 12px;border-top:1px solid #333;padding-top:20px}
+table{border-collapse:collapse;width:100%;font-size:12px}td,th{border:1px solid #333;padding:6px 8px;vertical-align:top}
+th{background:#1b1b1b;text-align:left}tr.ok td:nth-child(3){color:#7ddc7d}tr.bad td:nth-child(3){color:#ff6b6b}
+figure{margin:0 0 24px;border:1px solid #333;border-radius:8px;overflow:hidden;background:#181818}
+img{display:block;width:100%;height:auto}figcaption{padding:8px 12px;color:#aaa}
+code{color:#9ad;word-break:break-all}
+</style></head><body><main>
+<h1>keel-models-390 · Settings › 模型接入</h1>
+<p>脚本生成：<code>cd web &amp;&amp; PLAYWRIGHT_CORE=… node scripts/models-390-evidence.mjs</code>。构建：after = 本分支；before = origin/main 独立 worktree。传输：fixture（<code>?fixture=1</code>），无真实密钥、无外网。</p>
+<h2>验收断言</h2><table><thead><tr><th>ID</th><th>判据</th><th>结果</th><th>实测</th></tr></thead><tbody>${rows}</tbody></table>
+<h2>截图</h2>${figures}
+</main></body></html>`,
+);
+
+console.log(
+  `report: ${shots.length} screenshots, ${checks.length} checks, ${checks.filter((check) => !check.ok).length} failed`,
+);
+process.exitCode = checks.some((check) => !check.ok) || errors.length > 0 ? 1 : 0;

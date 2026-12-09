@@ -86,12 +86,15 @@ import {
   mergeLiveModels,
   metadataEditPatch,
   metadataOf,
+  modelFactsLines,
+  modelFactsOf,
   normalizeReasoningLevels,
   priceSummary,
   providerCredentialSecretName,
   resolvedModelOf,
   secretPreviewLabel,
   windowSummary,
+  type ModelFacts,
   type ModelMetadata,
 } from "../data/model-catalog";
 import {
@@ -671,7 +674,9 @@ function IssueLine(props: { issue: () => SettingsIssue }) {
       <Icon name="alert" size={iconSize.xs} tint={color.danger} />
       <View style={{ flex: 1, gap: space.xxs }}>
         <If when={!!props.issue().field}>
-          <Text style={{ fontFamily: font.mono, fontSize: typeScale.xs, color: color.danger }}>
+          {/* A field path is a machine identifier, not prose: mono, muted.
+              The danger ink stays on the icon and the notice's border. */}
+          <Text style={{ fontFamily: font.mono, fontSize: typeScale.xs, color: color.mutedForeground }}>
             {props.issue().field}
           </Text>
         </If>
@@ -1085,6 +1090,53 @@ function AppearanceSection() {
 // dialogs; 模型列表 and 服务商列表 became the model chips and status badges on
 // those cards.
 
+/** Below this window width the settings card is 288px wide (390 viewport, 68px
+ * rail, 16px page + card padding): a model name and its facts cannot share a
+ * row, so the facts stack and `参数` becomes a 44×44 icon button. */
+const MODELS_COMPACT_MAX_WINDOW_PX = 640;
+
+/** The four model facts, in the design's two layouts: capability / price /
+ * unit on three lines when the card is narrow, one wrapping line otherwise.
+ * No `numberOfLines` — a fact is never clipped to make room. The text is
+ * `typeScale.sm` (12px) because it is Chinese prose; only numbers and IDs may
+ * drop to `key`/`xs`/`2xs`. */
+function ModelFactsBlock(props: { facts: ModelFacts; testID?: string; hint?: boolean }) {
+  const compact = () => windowSize().width < MODELS_COMPACT_MAX_WINDOW_PX;
+  const factStyle = () => ({
+    fontSize: typeScale.sm,
+    lineHeight: Math.round(typeScale.sm * lineHeight.normal),
+    color: color.mutedForeground,
+  });
+  return (
+    <View
+      testID={props.testID}
+      style={{ flexDirection: "column", gap: space.xxs, minWidth: 0 }}
+    >
+      <If
+        when={compact()}
+        else={
+          <Text style={factStyle()}>
+            {`${props.facts.capability} · ${props.facts.price}${
+              props.facts.unit ? `（${props.facts.unit}）` : ""
+            }`}
+          </Text>
+        }
+      >
+        <View style={{ flexDirection: "column", gap: space.xxs, minWidth: 0 }}>
+          <Text style={factStyle()}>{props.facts.capability}</Text>
+          <Text style={factStyle()}>{props.facts.price}</Text>
+          <If when={props.facts.unit !== ""}>
+            <Text style={factStyle()}>{props.facts.unit}</Text>
+          </If>
+        </View>
+      </If>
+      <If when={props.hint === true && props.facts.unknown}>
+        <Text style={factStyle()}>服务端未返回能力信息，打开「参数」可补充。</Text>
+      </If>
+    </View>
+  );
+}
+
 /** The page's first level: what is in force right now. */
 function CurrentModelCard() {
   const selection = () => store.tenantSelection();
@@ -1111,26 +1163,30 @@ function CurrentModelCard() {
         title="当前默认模型"
         description="配置保存后立即生效，无需重启；在飞的任务继续用旧配置跑完。"
         action={
-          <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
             <Button
               testID="settings-change-default"
-              variant="outline"
+              variant="default"
               size="sm"
               label="更换"
               accessibilityLabel="更换默认模型"
               onPress={openReplaceDialog}
               style={touchStyle()}
             />
-            <Button
-              testID="settings-refresh-models"
-              variant="ghost"
-              size="sm"
-              icon="refresh"
-              label="刷新"
-              accessibilityLabel="刷新模型配置"
-              onPress={() => void store.loadModelsPanel()}
-              style={touchStyle()}
-            />
+            {/* `重新读取` is the failure recovery, not the normal data path:
+                a save already re-reads the registry. */}
+            <If when={!!store.settingsError()}>
+              <Button
+                testID="settings-refresh-models"
+                variant="ghost"
+                size="sm"
+                icon="refresh"
+                label="重新读取"
+                accessibilityLabel="重新读取模型配置"
+                onPress={() => void store.loadModelsPanel()}
+                style={touchStyle()}
+              />
+            </If>
           </View>
         }
       />
@@ -1183,15 +1239,13 @@ function CurrentModelCard() {
                 {selectionLabel(selection())}
               </Text>
               <If when={!!defaultModel()}>
-                <View
-                  testID="settings-default-facts"
-                  style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}
-                >
-                  <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
-                    {`${windowSummary(defaultModel())} · ${priceSummary(defaultModel()?.pricing)}`}
-                  </Text>
+                <View style={{ gap: space.xs }}>
+                  <ModelFactsBlock
+                    facts={modelFactsLines(defaultModel())}
+                    testID="settings-default-facts"
+                  />
                   <If when={isFree(defaultModel()?.pricing)}>
-                    <Badge variant="success" label="免费" />
+                    <Badge variant="success" label="免费" style={{ alignSelf: "flex-start" }} />
                   </If>
                 </View>
               </If>
@@ -1203,7 +1257,7 @@ function CurrentModelCard() {
               variant={store.settings()?.source === "stored" ? "info" : "secondary"}
               label={store.settings()?.source === "stored" ? "已保存覆盖" : "部署默认"}
             />
-            <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
               第 {store.settings()?.revision ?? 0} 版
             </Text>
           </View>
@@ -1872,64 +1926,86 @@ function ProviderCard(props: { provider: () => DraftProvider }) {
       />
       <CardContent>
         <View style={{ gap: space.xs }}>
+          {/* The reason a provider is unusable belongs to the provider, once,
+              before the model list (a per-row repeat would drown the facts). */}
+          <IssueList issues={() => resolved()?.issues ?? []} />
           <If when={props.provider().modelIds.length === 0}>
             <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>还没有模型</Text>
           </If>
           <Each of={props.provider().modelIds} key={(modelId) => modelId}>
             {(modelId) => (
               <View
+                testID={`provider-model-row-${props.provider().id}-${modelId()}`}
                 style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: space.md,
-                  flexWrap: "wrap",
+                  flexDirection: "column",
+                  gap: space.xs,
+                  minWidth: 0,
                   paddingVertical: space.xs,
                 }}
               >
-                <Text
-                  testID={`provider-model-${props.provider().id}-${modelId()}`}
-                  style={{ fontSize: typeScale.sm, fontWeight: weight.medium, color: color.foreground }}
+                <View
+                  style={{ flexDirection: "row", alignItems: "center", gap: space.sm, minWidth: 0 }}
                 >
-                  {displayNameOf(modelId())}
-                </Text>
-                <If when={isFree(resolvedModel(modelId())?.pricing)}>
-                  <Badge
-                    testID={`provider-model-free-${props.provider().id}-${modelId()}`}
-                    variant="success"
-                    label="免费"
-                  />
-                </If>
-                <Text
+                  <Text
+                    testID={`provider-model-${props.provider().id}-${modelId()}`}
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      fontSize: typeScale.base,
+                      fontWeight: weight.semibold,
+                      color: color.foreground,
+                      numberOfLines: 1,
+                    }}
+                  >
+                    {displayNameOf(modelId())}
+                  </Text>
+                  <If when={isFree(resolvedModel(modelId())?.pricing)}>
+                    <Badge
+                      testID={`provider-model-free-${props.provider().id}-${modelId()}`}
+                      variant="success"
+                      label="免费"
+                    />
+                  </If>
+                  <If
+                    when={windowSize().width < MODELS_COMPACT_MAX_WINDOW_PX}
+                    else={
+                      <Button
+                        testID={`provider-model-edit-${props.provider().id}-${modelId()}`}
+                        variant="ghost"
+                        size="sm"
+                        icon="tool"
+                        label="参数"
+                        accessibilityLabel={`编辑模型 ${displayNameOf(modelId())} 的参数`}
+                        onPress={() => openModelEditor(props.provider().id, modelId())}
+                      />
+                    }
+                  >
+                    <Button
+                      testID={`provider-model-edit-${props.provider().id}-${modelId()}`}
+                      variant="ghost"
+                      size="icon"
+                      icon="tool"
+                      accessibilityLabel={`编辑模型 ${displayNameOf(modelId())} 的参数`}
+                      onPress={() => openModelEditor(props.provider().id, modelId())}
+                      style={{ width: 44, height: 44, minWidth: 44 }}
+                    />
+                  </If>
+                </View>
+                <ModelFactsBlock
+                  facts={modelFactsLines(resolvedModel(modelId()))}
                   testID={`provider-model-facts-${props.provider().id}-${modelId()}`}
-                  style={{
-                    flex: 1,
-                    minWidth: 120,
-                    fontSize: typeScale.xs,
-                    color: color.mutedForeground,
-                  }}
-                >
-                  {`${windowSummary(resolvedModel(modelId()))} · ${priceSummary(resolvedModel(modelId())?.pricing)}`}
-                </Text>
-                <Button
-                  testID={`provider-model-edit-${props.provider().id}-${modelId()}`}
-                  variant="ghost"
-                  size="sm"
-                  icon="tool"
-                  label="参数"
-                  accessibilityLabel={`编辑模型 ${displayNameOf(modelId())} 的参数`}
-                  onPress={() => openModelEditor(props.provider().id, modelId())}
+                  hint
                 />
               </View>
             )}
           </Each>
         </View>
-        <IssueList issues={() => resolved()?.issues ?? []} />
       </CardContent>
-      <CardFooter>
+      <CardFooter style={{ flexWrap: "wrap" }}>
         <Text
           style={{
             fontFamily: font.mono,
-            fontSize: typeScale["2xs"],
+            fontSize: typeScale.sm,
             color: color.mutedForeground,
           }}
         >
@@ -1944,7 +2020,7 @@ function ProviderCard(props: { provider: () => DraftProvider }) {
             testID={`provider-credential-preview-${props.provider().id}`}
             style={{
               fontFamily: font.mono,
-              fontSize: typeScale["2xs"],
+              fontSize: typeScale.sm,
               color: color.mutedForeground,
             }}
           >
@@ -1954,7 +2030,7 @@ function ProviderCard(props: { provider: () => DraftProvider }) {
         <View style={{ flex: 1 }} />
         <Button
           testID={`provider-copy-${props.provider().id}`}
-          variant="link"
+          variant="ghost"
           size="sm"
           icon="copy"
           label="复制"
@@ -1964,7 +2040,7 @@ function ProviderCard(props: { provider: () => DraftProvider }) {
         />
         <Button
           testID={`provider-configure-${props.provider().id}`}
-          variant="link"
+          variant="outline"
           size="sm"
           label="配置"
           accessibilityLabel={`配置 ${providerNameOf(props.provider())}`}
@@ -2017,7 +2093,7 @@ function ProvidersSection() {
           <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>
             {`${providerAddCleanup()?.reason ?? ""}。重试只会清理仍未保存的草稿：若该草稿已被保存或修改为正式 Provider，清理会停止且不删除任何内容。`}
           </Text>
-          <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
             {`草稿 ${providerAddCleanup()?.draftId || "（无）"} · 临时密钥 ${providerAddCleanup()?.secrets.join("、") || "（无）"}`}
           </Text>
           <View style={{ flexDirection: "row", gap: space.sm, flexWrap: "wrap" }}>
@@ -2079,7 +2155,7 @@ function ProbeStatusLine() {
       <If when={running()}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
           <Spinner size={iconSize.sm} tint={color.brand} />
-          <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>正在探测服务端模型清单…</Text>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>正在探测服务端模型清单…</Text>
         </View>
       </If>
       <If when={!!failed()}>
@@ -2096,11 +2172,19 @@ function ProbeStatusLine() {
             variant={probe()?.ok ? "success" : "warning"}
             label={probeStatusLabel(probe()?.status ?? "")}
           />
-          <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
             {`${probe()?.latencyMs ?? 0} ms · 服务端 ${probe()?.modelCount ?? 0} 个模型`}
           </Text>
           <If when={!probe()?.ok && !!probe()?.error}>
-            <Text style={{ fontSize: typeScale.xs, color: color.danger }}>{probe()?.error ?? ""}</Text>
+            <Text
+              style={{
+                fontSize: typeScale.sm,
+                lineHeight: Math.round(typeScale.sm * lineHeight.normal),
+                color: color.foreground,
+              }}
+            >
+              {probe()?.error ?? ""}
+            </Text>
           </If>
         </View>
       </If>
@@ -4100,7 +4184,7 @@ function ProviderAddDiscoverStep() {
       <If when={!!probe() && !running()}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
           <Badge variant={probe()?.ok ? "success" : "warning"} label={probeStatusLabel(probe()?.status ?? "")} />
-          <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
             {`${probe()?.latencyMs ?? 0} ms · 服务端 ${probe()?.modelCount ?? 0} 个模型`}
           </Text>
         </View>
@@ -4804,6 +4888,28 @@ function ModelMetadataDialog() {
     return null;
   };
   const title = () => `模型参数 · ${displayNameOf(modelEditorModelId())}`;
+  /** The summary at the dialog's top: the same four facts as the card, from
+   * the draft so an edit is reflected before it is saved. */
+  const editorFacts = (): ModelFacts => {
+    const context = Number(modelEditorContextWindow().trim());
+    const maxOutput = Number(modelEditorMaxOutput().trim());
+    return modelFactsOf({
+      contextWindow:
+        modelEditorContextWindow().trim() !== "" && Number.isFinite(context) && context > 0
+          ? context
+          : undefined,
+      maxOutputTokens:
+        modelEditorMaxOutput().trim() !== "" && Number.isFinite(maxOutput) && maxOutput > 0
+          ? maxOutput
+          : undefined,
+      pricing: {
+        currency: modelEditorCurrency().trim() || undefined,
+        input: previewPrice(modelEditorInputPrice()),
+        output: previewPrice(modelEditorOutputPrice()),
+        free: modelEditorFree() ? true : undefined,
+      },
+    });
+  };
   const familyItems = (): SelectItem[] => [
     { value: "inherit", title: "继承 Provider 的家族" },
     ...MODEL_FAMILIES.map((family) => ({ value: family.value, title: family.title })),
@@ -4861,6 +4967,7 @@ function ModelMetadataDialog() {
       >
         {`${modelEditorProviderId()}/${modelEditorModelId()}`}
       </Text>
+      <ModelFactsBlock facts={editorFacts()} testID="model-editor-facts" />
       <If when={availability() !== null}>
         <Notice
           tone="warning"
@@ -5085,7 +5192,7 @@ function ModelMetadataDialog() {
         </View>
         <Text
           testID="model-pricing-preview"
-          style={{ fontSize: typeScale.xs, color: color.mutedForeground }}
+          style={{ fontSize: typeScale.sm, color: color.mutedForeground }}
         >
           {`预览：${priceSummary({
             currency: modelEditorCurrency().trim() || undefined,
@@ -5289,10 +5396,10 @@ function AdvancedCard() {
             <If when={!!rawParseError()}>
               <Text
                 style={{
-                  fontSize: typeScale.xs,
-                  lineHeight: Math.round(typeScale.xs * lineHeight.normal),
+                  fontSize: typeScale.sm,
+                  lineHeight: Math.round(typeScale.sm * lineHeight.normal),
                   fontFamily: font.mono,
-                  color: color.danger,
+                  color: color.foreground,
                 }}
               >
                 原始文档不是合法 JSON：{rawParseError() ?? ""}
@@ -5324,7 +5431,7 @@ function AdvancedCard() {
                 onPress={() => confirmReset.set(true)}
               />
               <View style={{ flex: 1 }} />
-              <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+              <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
                 {rawDirty() ? "有未保存的修改" : "编辑区与当前生效配置一致"}
               </Text>
             </View>
@@ -5372,10 +5479,10 @@ function ModelsDiagnostics() {
             <Table bare accessibilityLabel="能力执行门">
               <TableHeaderRow>
                 <Th>
-                  <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>能力</Text>
+                  <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>能力</Text>
                 </Th>
                 <Th>
-                  <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>执行</Text>
+                  <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>执行</Text>
                 </Th>
               </TableHeaderRow>
               <TableBody>
@@ -5441,8 +5548,55 @@ export function ModelsSection() {
       providerAddOpen.set(false);
     });
   });
+  // The permission face (`model.read` gates both /v1/settings/models and
+  // /v1/providers). An identity the client has not read yet is not a denial:
+  // a deployment without the identity surface keeps the normal content and
+  // its own error face, exactly as before.
+  const identityKnown = () => store.identity() !== null;
+  const denied = () => identityKnown() && !can("model.read");
+  return (
+    // The outer gap stays one column; the section's purpose sentence is the
+    // first thing a reader sees, then the default card and the providers.
+    <If when={denied()} else={<ModelsBody />}>
+      <Card testID="settings-models-permission">
+        <Empty accessibilityLabel="没有查看模型配置的权限">
+          <EmptyMedia icon="key" />
+          <EmptyTitle label="没有查看模型配置的权限" />
+          <EmptyDescription label="需要 model.read 权限；请联系租户管理员授予，或换一个有权限的账号。" />
+          <EmptyContent>
+            <Button
+              testID="settings-models-permission-retry"
+              variant="outline"
+              icon="refresh"
+              label="重试"
+              accessibilityLabel="重试读取模型配置"
+              onPress={() => void store.loadModelsPanel()}
+              style={touchStyle()}
+            />
+          </EmptyContent>
+        </Empty>
+      </Card>
+    </If>
+  );
+}
+
+function ModelsBody() {
   return (
     <View style={{ gap: space["3xl"] }}>
+      <View style={{ gap: space.xs }}>
+        <Text style={{ fontSize: typeScale.lg, fontWeight: weight.semibold, color: color.foreground }}>
+          模型接入
+        </Text>
+        <Text
+          style={{
+            fontSize: typeScale.sm,
+            lineHeight: Math.round(typeScale.sm * lineHeight.normal),
+            color: color.mutedForeground,
+          }}
+        >
+          这里决定每个会话能用哪个模型、按什么计费；保存后新会话立即生效，在飞的任务继续用旧配置跑完。
+        </Text>
+      </View>
       <CurrentModelCard />
       <ProvidersSection />
       <AdvancedCard />

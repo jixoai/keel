@@ -456,7 +456,8 @@ export function priceSummary(pricing: ModelPricingView | undefined): string {
 }
 
 /** A compact context/max-output line: `128K 上下文 · 8K 输出`, with 未声明 for
- * an absent value. */
+ * an absent value. The picker reads it; the settings surface uses
+ * `modelFactsLines` (label-first, price and unit split out). */
 export function windowSummary(model: ModelView | undefined): string {
   const metadata = metadataOf(model);
   const window = metadata.contextWindow;
@@ -464,6 +465,69 @@ export function windowSummary(model: ModelView | undefined): string {
   const windowText = window === undefined ? "上下文未声明" : `${formatTokens(window)} 上下文`;
   const outputText = maxOutput === undefined ? "输出未声明" : `${formatTokens(maxOutput)} 输出`;
   return `${windowText} · ${outputText}`;
+}
+
+/** The four facts a reader compares models by, in the settings surface's
+ * vocabulary: capability (`上下文 128K · 输出上限 8,192`), price
+ * (`输入价 USD 0.27 · 输出价 USD 1.10` / `免费` / `价格未声明`), and the
+ * billing unit (`每 1M tokens`, empty when the price line already answers).
+ * `unknown` is both limits undeclared — the row then offers the editor. */
+export interface ModelFacts {
+  capability: string;
+  price: string;
+  unit: string;
+  free: boolean;
+  unknown: boolean;
+}
+
+/** The facts input: the resolved model's numbers, or the editor's draft. */
+export interface ModelFactsInput {
+  contextWindow?: number;
+  maxOutputTokens?: number;
+  pricing?: ModelPricingView;
+}
+
+/** Build the four facts from raw values (the default card, Provider model
+ * rows and the editor summary all render these strings). */
+export function modelFactsOf(input: ModelFactsInput): ModelFacts {
+  const context = tokenCountOf(input.contextWindow);
+  const maxOutput = tokenCountOf(input.maxOutputTokens);
+  const capability = [
+    context === undefined ? "上下文未声明" : `上下文 ${formatTokens(context)}`,
+    maxOutput === undefined ? "输出上限未声明" : `输出上限 ${formatTokens(maxOutput)}`,
+  ].join(" · ");
+  const free = isFree(input.pricing);
+  const inputPrice = input.pricing?.input;
+  const outputPrice = input.pricing?.output;
+  const currency = input.pricing?.currency?.trim() || undefined;
+  let price = "价格未声明";
+  let unit = "";
+  if (free) {
+    price = "免费";
+  } else if (inputPrice !== undefined || outputPrice !== undefined) {
+    const parts: string[] = [];
+    if (inputPrice !== undefined) parts.push(`输入价 ${formatPrice(inputPrice, currency)}`);
+    if (outputPrice !== undefined) parts.push(`输出价 ${formatPrice(outputPrice, currency)}`);
+    price = parts.join(" · ");
+    unit = "每 1M tokens";
+  }
+  return {
+    capability,
+    price,
+    unit,
+    free,
+    unknown: context === undefined && maxOutput === undefined,
+  };
+}
+
+/** The four facts of a resolved model (every settings card's one source). */
+export function modelFactsLines(model: ModelView | undefined): ModelFacts {
+  const metadata = metadataOf(model);
+  return modelFactsOf({
+    contextWindow: metadata.contextWindow,
+    maxOutputTokens: metadata.maxOutputTokens,
+    pricing: model?.pricing,
+  });
 }
 
 /** `128K` / `1M` for an exact thousand/million multiple; the raw count (with

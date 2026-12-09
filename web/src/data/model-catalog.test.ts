@@ -18,6 +18,8 @@ import {
   mergeLiveModels,
   metadataEditPatch,
   metadataOf,
+  modelFactsLines,
+  modelFactsOf,
   normalizeReasoningLevels,
   outputPriceSummary,
   priceSummary,
@@ -93,8 +95,55 @@ test("上下文/输出：整数千位写成 K/M，其余按位保留，缺失说
   );
 });
 
-test("免费判定：显式标记或输入输出都为 0；未声明块不是免费", () => {
-  expect(isFree(undefined)).toBe(false);
+test("模型事实行：四段事实、计价单位与免费/未声明状态", () => {
+  const priced = model({
+    properties: { contextWindow: 128000 },
+    options: { maxOutputTokens: { max: 8192 } },
+    pricing: { currency: "USD", input: 0.27, output: 1.1 },
+  });
+  expect(modelFactsLines(priced)).toEqual({
+    capability: "上下文 128K · 输出上限 8,192",
+    price: "输入价 USD 0.27 · 输出价 USD 1.10",
+    unit: "每 1M tokens",
+    free: false,
+    unknown: false,
+  });
+  // Free states the fact once and omits a unit that would be meaningless.
+  const free = modelFactsLines(model({ pricing: { free: true } }));
+  expect(free.price).toBe("免费");
+  expect(free.unit).toBe("");
+  // No model at all: both limits are 未声明 (never the resolver's zero).
+  const undeclared = modelFactsLines(undefined);
+  expect(undeclared.capability).toBe("上下文未声明 · 输出上限未声明");
+  expect(undeclared.price).toBe("价格未声明");
+  expect(undeclared.unit).toBe("");
+  expect(undeclared.unknown).toBe(true);
+  // One side declared is a partial fact, not an invented zero.
+  const outputOnly = modelFactsOf({
+    maxOutputTokens: 8192,
+    pricing: { currency: "USD", output: 2 },
+  });
+  expect(outputOnly.capability).toBe("上下文未声明 · 输出上限 8,192");
+  expect(outputOnly.price).toBe("输出价 USD 2.00");
+  expect(outputOnly.unit).toBe("每 1M tokens");
+  expect(outputOnly.unknown).toBe(false);
+  // The editor's draft path uses the same vocabulary.
+  expect(
+    modelFactsOf({
+      contextWindow: 200000,
+      maxOutputTokens: 16384,
+      pricing: { currency: "USD", input: 0.5, output: 1.1 },
+    }),
+  ).toEqual({
+    capability: "上下文 200K · 输出上限 16,384",
+    price: "输入价 USD 0.50 · 输出价 USD 1.10",
+    unit: "每 1M tokens",
+    free: false,
+    unknown: false,
+  });
+});
+
+test("免费判定：显式标记或输入输出都为 0；未声明块不是免费", () => {  expect(isFree(undefined)).toBe(false);
   expect(isFree({})).toBe(false);
   expect(isFree({ input: 0 })).toBe(false);
   expect(isFree({ input: 0, output: 0 })).toBe(true);

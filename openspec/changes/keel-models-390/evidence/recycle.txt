@@ -1,0 +1,11 @@
+keel-models-390 · 本地证据服务器与浏览器回收
+2026-12-09T12:30:56+0800
+
+$ lsof -nP -iTCP:13686 -sTCP:LISTEN
+(no listener)
+
+$ pgrep -fl models-390-evidence
+(no process)
+
+$ pgrep -fl 'Google Chrome.*headless'
+(no headless Chrome)
