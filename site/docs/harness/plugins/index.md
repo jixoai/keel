@@ -142,7 +142,7 @@ packages under `plugins/` add `keel.plugin-market`, `keel.web-search` and
 sub-agent primitive is the harness-owned `agent` tool, not a plugin tool
 (`internal/toolsurface`). The settings screen renders the assembled surface —
 generation, per-plugin state, provided tools, hooks, triggers, diagnostics
-(`web/src/screens/settings.tsx:6290`).
+(`web/src/screens/settings.tsx:6301`).
 
 ### 2.3 What is deferred
 

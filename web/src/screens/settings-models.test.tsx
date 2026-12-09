@@ -95,7 +95,10 @@ test("TUI: 模型分区——保存后回到列表，卡片状态与徽标随之
   await app.press("label:保存并生效");
 
   await app.waitFor("id:provider-config-dialog", { state: "gone" });
-  await app.waitFor("text:/credential MISSING_KEY is not set in this process/");
+  // The server's shape: the issue field names access.env, and the primary line
+  // is Chinese (the raw sentence stays below it).
+  await app.waitFor("text:/不可用：没有找到环境变量 MISSING_KEY/");
+  expect(app.texts().join("\n")).toContain("access.env (MISSING_KEY) is not set in this process");
 
   const texts = app.texts();
   // A6API joined Anthropic in the 不可用 state; S2API and Magpie stay 已配置.
@@ -497,6 +500,112 @@ test("TUI: 模型分区——每个模型带执行状态徽标，不只靠 Provi
   const texts = app.texts();
   expect(texts.filter((text) => text === "可执行").length).toBeGreaterThanOrEqual(3);
   expect(texts).toContain("不可执行");
+});
+
+test("TUI: 模型分区——完整配置但凭据不可解析的模型不是 可执行（#126）", async () => {
+  const app = await openModels();
+  await app.waitFor("id:provider-card-a6api");
+  // A6API's config is complete; only its credential does not resolve. The
+  // server keeps it executable and forces selectable=false, so this is the
+  // shape that used to render 可执行.
+  await app.press("label:配置 A6API");
+  await app.waitFor("id:provider-config-dialog");
+  await app.clear("id:provider-config-credential-reference");
+  await app.type("id:provider-config-credential-reference", "MISSING_KEY");
+  await app.press("text:/使用环境变量/");
+  await app.press("label:保存并生效");
+  await app.waitFor("id:provider-config-dialog", { state: "gone" });
+  await app.waitFor("id:provider-model-state-a6api-deepseek-v4.1-flash");
+
+  // The row's own badge (not only the provider's) answers executability: the
+  // A6API model must no longer be 可执行, so exactly S2API and Magpie remain.
+  const badge = app.accessibility("id:provider-model-state-a6api-deepseek-v4.1-flash");
+  expect(badge?.label ?? "").toContain("缺少可用凭据");
+  const texts = app.texts();
+  expect(texts.filter((text) => text === "可执行").length).toBe(2);
+  expect(texts.filter((text) => text === "不可执行").length).toBe(2);
+  expect(texts.join("\n")).toContain("不可用：没有找到环境变量 MISSING_KEY");
+  expect(texts.join("\n")).toContain("access.env (MISSING_KEY) is not set");
+
+  // The dialog's reason is the same copy with one sentence break, not two.
+  await app.press("id:provider-model-edit-a6api-deepseek-v4.1-flash");
+  await app.waitFor("id:model-metadata-dialog");
+  const dialogText = app.texts().join("\n");
+  expect(dialogText).toContain("尚不可用（缺少凭据）：没有找到环境变量 MISSING_KEY");
+  expect(dialogText).not.toContain("。。");
+});
+
+test("TUI: 模型分区——注册表读取失败时 Provider 卡片是 不可用，不是 已配置（#126 回归）", async () => {
+  // The settings document answers while /v1/providers + /v1/models fail: the
+  // cards come from the draft document, but no provider has a resolved row.
+  // Before the review fix, providerAvailability(undefined) claimed 已配置.
+  const app = await open(HARNESS, {
+    host: { params: { fixture: true, fixtureRegistryUnavailable: true } },
+  });
+  await app.waitFor("id:provider-card-s2api");
+  const texts = app.texts();
+  expect(texts.filter((text) => text === "已配置").length).toBe(0);
+  expect(texts.filter((text) => text === "不可用").length).toBe(4);
+});
+
+test("TUI: 模型分区——Provider 配置不完整时其完整模型也不是 可执行（#126 回归）", async () => {
+  // The fixture launch adds a provider with no base URL: complete models,
+  // incomplete provider (the server's resolveProvider and resolveModel are
+  // independent facts). ProviderViews keeps the model, so the card must not
+  // advertise it as 可执行 under a 不可用 badge.
+  const app = await open(HARNESS, {
+    host: { params: { fixture: true, fixtureIncompleteProvider: true } },
+  });
+  await app.waitFor("id:provider-card-solo");
+
+  // The provider badge answers the configuration fact, the row the execution
+  // fact; both say unavailable for the same reason.
+  const status = app.accessibility("id:provider-status-solo");
+  expect(status?.label ?? "").toBe("不可用");
+  const state = app.accessibility("id:provider-model-state-solo-deepseek-v4.1-flash");
+  expect(state?.label ?? "").toContain("Provider 的配置不完整");
+  const texts = app.texts();
+  expect(texts).toContain("不可执行");
+  expect(texts.join("\n")).toContain("base URL is required");
+  expect(texts.join("\n")).toContain("Provider 的接口地址没有通过校验");
+
+  // The dialog summary is the branch `settings.tsx availability()` owns: it
+  // must explain the incomplete provider instead of returning null (which
+  // would leave the reader saving into a form that looks usable).
+  await app.press("id:provider-model-edit-solo-deepseek-v4.1-flash");
+  await app.waitFor("id:model-metadata-dialog");
+  const dialogText = app.texts().join("\n");
+  expect(dialogText).toContain("尚不可用（Provider 配置不完整）：Provider 的接口地址没有通过校验");
+  expect(dialogText).toContain("未修改的字段不会被写回");
+});
+
+test("TUI: 模型分区——api-key Provider 缺凭据来源时是 配置不完整，探测报 invalid_config（#126 P2）", async () => {
+  // The server's rule (`internal/modelcfg/resolver.go`): an api-key provider
+  // must declare env/ref; only `type: "none"` is credential-free. The fixture
+  // used to accept `api-key` without a source, so this shape went untested.
+  const app = await open(HARNESS, {
+    host: { params: { fixture: true, fixtureMissingCredentialSource: true } },
+  });
+  await app.waitFor("id:provider-card-nosource");
+  const texts = app.texts();
+  // The card badge stays the draft fact (未配置: the reader still has to fill
+  // the credential source); the resolved issue line carries the server's
+  // reason, translated.
+  expect(texts.filter((text) => text === "已配置").length).toBe(3);
+  expect(texts.filter((text) => text === "不可用").length).toBe(1);
+  expect(texts.filter((text) => text === "未配置").length).toBe(1);
+  expect(texts.join("\n")).toContain("access environment variable name or secret reference is required");
+  expect(texts.join("\n")).toContain("Provider 没有写凭据：需要环境变量名或密钥引用");
+
+  // The probe reports the server's category for an incomplete provider.
+  await app.press("label:配置 NoSource");
+  await app.waitFor("id:provider-config-dialog");
+  await app.press("id:provider-config-discover");
+  await app.waitFor("id:provider-probe-status");
+  const probeText = app.texts().join("\n");
+  expect(probeText).toContain("配置不完整");
+  expect(probeText).toContain("the provider configuration is incomplete; no request was sent");
+  expect(probeText).not.toContain("no credential could be resolved");
 });
 
 test("TUI: 模型参数——390 首屏是摘要 + 能力 + 价格，模态/思考档在「高级」里", async () => {

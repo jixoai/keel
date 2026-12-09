@@ -786,6 +786,15 @@ class KeelStore {
   /** Start the fixture tenant on a document with no default selection
    * (`fixtureNoSelection`): the fresh-deployment bootstrap path (issue #55). */
   private fixtureNoSelection = false;
+  /** Fail the fixture's registry reads while the settings document answers
+   * (`fixtureRegistryUnavailable`): cards render with no resolved row. */
+  private fixtureRegistryUnavailable = false;
+  /** Start the fixture document with an incomplete provider
+   * (`fixtureIncompleteProvider`): its models are complete, it is not. */
+  private fixtureIncompleteProvider = false;
+  /** Start the fixture with an api-key provider that declares no env/ref
+   * (`fixtureMissingCredentialSource`): the server's incomplete shape. */
+  private fixtureMissingCredentialSource = false;
   /** The web page's query as read for the dev launch (`?fixture=1`). */
   private devSearch = "";
   private devRequest: Promise<boolean> | null = null;
@@ -845,6 +854,9 @@ class KeelStore {
       this.fixtureSettingsFailAt =
         Number.isFinite(saveFailAt) && saveFailAt >= 1 ? Math.floor(saveFailAt) : undefined;
       this.fixtureNoSelection = host.params?.fixtureNoSelection === true;
+      this.fixtureRegistryUnavailable = host.params?.fixtureRegistryUnavailable === true;
+      this.fixtureIncompleteProvider = host.params?.fixtureIncompleteProvider === true;
+      this.fixtureMissingCredentialSource = host.params?.fixtureMissingCredentialSource === true;
       return true;
     }
     const page = await this.pageRoute();
@@ -862,6 +874,9 @@ class KeelStore {
     this.fixtureSettingsFailAt =
       Number.isFinite(saveFailAt) && saveFailAt >= 1 ? Math.floor(saveFailAt) : undefined;
     this.fixtureNoSelection = params.get("fixtureNoSelection") === "1";
+    this.fixtureRegistryUnavailable = params.get("fixtureRegistryUnavailable") === "1";
+    this.fixtureIncompleteProvider = params.get("fixtureIncompleteProvider") === "1";
+    this.fixtureMissingCredentialSource = params.get("fixtureMissingCredentialSource") === "1";
     return this.dev;
   }
 
@@ -889,6 +904,9 @@ class KeelStore {
           credentialDelayMs: this.fixtureCredentialDelayMs,
           settingsFailAt: this.fixtureSettingsFailAt,
           noDefaultSelection: this.fixtureNoSelection,
+          registryUnavailable: this.fixtureRegistryUnavailable,
+          incompleteProvider: this.fixtureIncompleteProvider,
+          missingCredentialSource: this.fixtureMissingCredentialSource,
         });
       }
       this.http = null;

@@ -140,6 +140,7 @@ import {
   readProviderImportFile,
   type ProviderImportPickedFile,
 } from "../data/provider-import-file";
+import { issueCopy, modelAvailability, providerAvailability } from "../data/model-availability";
 import {
   displayNameOf,
   formatTime,
@@ -239,7 +240,7 @@ import {
 import { CheckpointsSection } from "./settings-checkpoints";
 import { SkillsSection } from "./settings-skills";
 import { StorageSection, loadStorageSection } from "./settings-storage";
-import { LiveBadge, PressRow, fieldHeightProp, isMobile, touchStyle } from "./books/common";
+import { BOOK_TOUCH_PX, LiveBadge, PressRow, fieldHeightProp, isMobile, touchStyle } from "./books/common";
 import { managementDoors } from "./books/management";
 import { pluginSlots, runDataAction, type PluginActionHandlers } from "../plugins";
 import { PluginActionButtons, PluginSettingsSections } from "../plugins/slots";
@@ -639,9 +640,11 @@ interface ProviderStatus {
 }
 
 /** The badge's state. 已配置 = the process can resolve the credential (or the
- * provider declares `access.type: "none"`) and the provider declares models;
- * 未配置 = a field the reader still has to fill; 不可用 = the process cannot
- * resolve it. */
+ * provider declares `access.type: "none"`), the provider declares models, and
+ * no credential issue is reported; 未配置 = a field the reader still has to
+ * fill; 不可用 = the process cannot resolve the credential. A complete config
+ * with an unresolvable credential stays `executable: true` on the server, so
+ * the issue — not the flag — is what makes this 不可用. */
 const providerStatusOf = (provider: DraftProvider): ProviderStatus => {
   if (provider.modelIds.length === 0) {
     return { variant: "warning", label: "未配置" };
@@ -650,9 +653,8 @@ const providerStatusOf = (provider: DraftProvider): ProviderStatus => {
     return { variant: "warning", label: "未配置" };
   }
   const resolved = store.providers().find((row) => row.providerId === provider.id);
-  return resolved?.executable
-    ? { variant: "success", label: "已配置" }
-    : { variant: "destructive", label: "不可用" };
+  const status = providerAvailability(resolved);
+  return { variant: status.variant, label: status.label };
 };
 
 /** The protocol templates the document validator knows, each under the name a
@@ -673,20 +675,12 @@ const protocolLabel = (value: string | undefined): string =>
 // ---- shared pieces --------------------------------------------------------
 
 /** A provider issue in the reader's words. The server's message stays as the
- * secondary line; only the known credential/endpoint cases get a sentence of
- * our own (we never translate an unknown message into a guess). */
-const issueHumanMessage = (message: string): string => {
-  if (/credential/i.test(message)) {
-    return "服务端没有找到这个 Provider 的凭据；检查密钥引用（env:NAME 或 secret:NAME）是否已配置。";
-  }
-  if (/base[ _-]?url|endpoint/i.test(message)) {
-    return "Provider 的接口地址没有通过校验。";
-  }
-  return message;
-};
+ * secondary line; the known field shapes (credential reference, endpoint) get
+ * a sentence of our own. Unknown messages keep the raw text: never a guess. */
+const issueHumanMessage = (issue: SettingsIssue): string => issueCopy(issue);
 
-function IssueLine(props: { issue: () => SettingsIssue; availability?: boolean }) {
-  const human = () => issueHumanMessage(props.issue().message);
+function IssueLine(props: { issue: () => SettingsIssue; availability?: boolean; testID?: string }) {
+  const human = () => issueHumanMessage(props.issue());
   return (
     <View style={{ flexDirection: "row", alignItems: "flex-start", gap: space.sm }}>
       <Icon name="alert" size={iconSize.xs} tint={color.danger} />
@@ -724,7 +718,13 @@ function IssueLine(props: { issue: () => SettingsIssue; availability?: boolean }
             {`不可用：${human()}`}
           </Text>
           <If when={human() !== props.issue().message || !!props.issue().field}>
-            <Text style={{ fontFamily: font.mono, fontSize: typeScale.xs, color: color.mutedForeground }}>
+            {/* The raw server sentence and its field path stay readable below
+              the human line (mono, 10px): the reader never loses the
+              diagnostic, but the primary line is Chinese. */}
+            <Text
+              testID={props.testID === undefined ? undefined : `${props.testID}-raw`}
+              style={{ fontFamily: font.mono, fontSize: typeScale.xs, color: color.mutedForeground }}
+            >
               {[props.issue().field, human() !== props.issue().message ? props.issue().message : ""]
                 .filter((part) => !!part)
                 .join(" · ")}
@@ -1190,20 +1190,6 @@ function ModelFactsBlock(props: { facts: ModelFacts; testID?: string; hint?: boo
       </If>
     </View>
   );
-}
-
-/** The per-model execution fact. The Provider's 已配置 badge answers the
- * configuration question; this one answers executability. We use
- * 可执行 / 未验证 / 不可执行 (§10.4's recommended wording) rather than 可用:
- * nothing probed the model, and 可用 would overclaim. */
-function modelAvailability(model: ModelView | undefined): {
-  label: string;
-  variant: "success" | "secondary" | "warning";
-} {
-  if (!model) return { label: "未验证", variant: "secondary" };
-  if (model.enabled === false || model.executable === false) return { label: "不可执行", variant: "warning" };
-  if (model.executable === true) return { label: "可执行", variant: "success" };
-  return { label: "未验证", variant: "secondary" };
 }
 
 /** The page's first level: what is in force right now. */
@@ -2047,8 +2033,14 @@ function ProviderCard(props: { provider: () => DraftProvider }) {
                   </Text>
                   <Badge
                     testID={`provider-model-state-${props.provider().id}-${modelId()}`}
-                    variant={modelAvailability(resolvedModel(modelId())).variant}
-                    label={modelAvailability(resolvedModel(modelId())).label}
+                    variant={
+                      modelAvailability(resolvedModel(modelId()), resolved()).variant
+                    }
+                    label={modelAvailability(resolvedModel(modelId()), resolved()).label}
+                    accessibilityLabel={
+                      modelAvailability(resolvedModel(modelId()), resolved()).reason ??
+                      modelAvailability(resolvedModel(modelId()), resolved()).label
+                    }
                     style={{ flexShrink: 0 }}
                   />
                   <If when={isFree(resolvedModel(modelId())?.pricing)}>
@@ -5014,9 +5006,25 @@ function ModelMetadataDialog() {
     if (!store.registryLoaded()) return "正在读取服务端解析结果…";
     const row = model();
     const resolved = provider();
-    const credentialIssue = resolved?.issues?.find((issue) => /credential/i.test(issue.message));
+    // The server leaves a complete provider Executable when its credential
+    // cannot be resolved; the issue is the fact that says so.
+    const credentialIssue = resolved?.issues?.find((issue) =>
+      /^access(\.(env|ref))?$/.test(issue.field),
+    );
     if (credentialIssue) {
-      return `尚不可用（缺少凭据）：${credentialIssue.message}。未修改的字段不会被写回。`;
+      // The copy sentences end with 。 already; the template owns the sentence
+      // break, so strip one rather than printing 。。.
+      const reason = issueCopy(credentialIssue).replace(/。$/, "");
+      return `尚不可用（缺少凭据）：${reason}。未修改的字段不会被写回。`;
+    }
+    // Provider completeness is its own fact on the server: a fully-described
+    // model can still be `executable: true` under a provider missing its API
+    // base URL or a usable access declaration (ProviderViews keeps it). The
+    // summary must not claim the model is unusable only for credentials.
+    if (resolved && resolved.executable === false) {
+      const issue = resolved.issues?.[0];
+      const copy = issue ? issueCopy(issue).replace(/。$/, "") : "接口地址或凭据声明没有通过校验";
+      return `尚不可用（Provider 配置不完整）：${copy}。未修改的字段不会被写回。`;
     }
     if (!row) {
       const issue = resolved?.issues?.[0]?.message;
@@ -5364,6 +5372,7 @@ function ModelMetadataDialog() {
             icon="settings"
             expanded={modelAdvancedOpen()}
             onPress={() => modelAdvancedOpen.set(!modelAdvancedOpen())}
+            height={isMobile() ? BOOK_TOUCH_PX : undefined}
           />
         </Collapsible>
       </FieldGroup>
@@ -5608,6 +5617,7 @@ function AdvancedCard() {
           icon="file"
           expanded={rawOpen()}
           onPress={() => rawOpen.set(!rawOpen())}
+          height={isMobile() ? BOOK_TOUCH_PX : undefined}
         />
       </Collapsible>
       <AlertDialog
@@ -5683,6 +5693,7 @@ function ModelsDiagnostics() {
           icon="tool"
           expanded={modelsDiagnosticsOpen()}
           onPress={() => modelsDiagnosticsOpen.set(!modelsDiagnosticsOpen())}
+          height={isMobile() ? BOOK_TOUCH_PX : undefined}
         />
       </Collapsible>
     </If>

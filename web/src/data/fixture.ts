@@ -538,6 +538,19 @@ export interface FixtureOptions {
    * deployment). The bootstrap path is otherwise unreachable in the fixture;
    * the default launch keeps its selection. */
   noDefaultSelection?: boolean;
+  /** Fail every registry read (`/v1/providers` + `/v1/models`) with a 503 while
+   * `/v1/settings/models` still answers. The settings page then has cards but
+   * no resolved row for any provider — the state where the provider badge used
+   * to call an unknown row 已配置. */
+  registryUnavailable?: boolean;
+  /** Start the demo tenant on a document whose second provider has no base
+   * URL: its models are complete, its provider is not. The card must show the
+   * provider 不可用 and its model 不可执行 (server: independent facts). */
+  incompleteProvider?: boolean;
+  /** Start the demo tenant with an `api-key` provider that declares neither
+   * env nor ref: the server marks that incomplete with
+   * `access environment variable name or secret reference is required`. */
+  missingCredentialSource?: boolean;
 }
 
 export class FixtureClient implements SettingsApi, BoardApi {
@@ -639,6 +652,37 @@ export class FixtureClient implements SettingsApi, BoardApi {
     private readonly options: FixtureOptions = {},
   ) {
     if (this.options.noDefaultSelection) delete this.settingsState.document.selection;
+    if (this.options.incompleteProvider) {
+      // A second provider with no base URL: complete models, incomplete
+      // provider. The selection stays on S2API, so the document is valid.
+      const rows = this.settingsState.document.providers;
+      if (Array.isArray(rows)) {
+        rows.push({
+          id: "solo",
+          name: "Solo",
+          api: { type: "openai-chat-completions" },
+          access: { type: "api-key", env: "S2API_KEY" },
+          modelIds: ["deepseek-v4.1-flash"],
+          visibility: "visible",
+        });
+      }
+    }
+    if (this.options.missingCredentialSource) {
+      // An `api-key` provider with neither env nor ref: the server refuses it
+      // as incomplete (`access environment variable name or secret reference
+      // is required`), unlike `type: "none"` which is credential-free.
+      const rows = this.settingsState.document.providers;
+      if (Array.isArray(rows)) {
+        rows.push({
+          id: "nosource",
+          name: "NoSource",
+          api: { type: "openai-chat-completions", baseUrl: "https://nosource.example/v1" },
+          access: { type: "api-key" },
+          modelIds: ["deepseek-v4.1-flash"],
+          visibility: "visible",
+        });
+      }
+    }
     this.seed();
     if (this.stressMessages > 0) this.seedStress(this.stressMessages);
   }
@@ -1263,7 +1307,9 @@ export class FixtureClient implements SettingsApi, BoardApi {
         modelId: String(selection.modelId ?? ""),
         reasoningLevel: typeof selection.reasoningLevel === "string" ? selection.reasoningLevel : undefined,
       },
-      providersExecutable: (resolution.providers ?? []).filter((row) => row.executable).length,
+      providersExecutable: (resolution.providers ?? []).filter(
+        (row) => row.executable && !(row.issues ?? []).some((issue) => /^access(\.(env|ref))?$/.test(issue.field)),
+      ).length,
       modelsSelectable: resolution.models.filter((row) => row.selectable).length,
     };
   }
@@ -1281,19 +1327,35 @@ export class FixtureClient implements SettingsApi, BoardApi {
   }
 
   async providers(): Promise<ProvidersResponse> {
+    if (this.options.registryUnavailable) {
+      throw new KeelApiError(503, "the registry is unavailable");
+    }
     const resolution = this.resolveSelection(this.settingsState.document);
     return { providers: resolution.providers, issues: resolution.issues };
   }
 
   async models(): Promise<ModelsResponse> {
+    if (this.options.registryUnavailable) {
+      throw new KeelApiError(503, "the registry is unavailable");
+    }
     const resolution = this.resolveSelection(this.settingsState.document);
+    // The executable registry: only complete, enabled models of a provider
+    // whose credential resolves here (server: ModelViews drops a provider's
+    // whole line-up when `credentialAvailable` is false). `/v1/providers` keeps
+    // the rest — the settings view is where their issues are read.
+    const credentialed = new Map(
+      resolution.providers.map((provider) => [
+        provider.providerId,
+        provider.executable !== false &&
+          !(provider.issues ?? []).some((issue) => /^access(\.(env|ref))?$/.test(issue.field)),
+      ]),
+    );
     return {
-      // The executable registry: only complete, enabled models of a provider
-      // whose credential resolves here. `/v1/providers` keeps the rest — the
-      // settings view is where their issues are read (server: ModelViews vs
-      // ProviderViews).
       models: resolution.models.filter(
-        (model) => model.enabled === true && model.executable === true,
+        (model) =>
+          model.enabled === true &&
+          model.executable === true &&
+          credentialed.get(model.providerId) === true,
       ),
       issues: [],
       enforcement: { toolCall: true, media: true },
@@ -1369,7 +1431,26 @@ export class FixtureClient implements SettingsApi, BoardApi {
     );
     if (!provider) throw new KeelApiError(404, `provider ${providerId} is not served by this deployment`);
     const started = Date.now();
+    // The probe gate is the server's `credentialAvailable`: a provider with a
+    // credential issue is never probed, however complete its config is.
     if (provider.executable !== true) {
+      // The server's shape (`internal/servicehost/probe.go`): an incomplete
+      // provider answers `invalid_config` with its configuration issues, and
+      // only a complete one whose credential does not resolve is `needs_auth`.
+      return {
+        providerId,
+        providerType: provider.providerType,
+        apiType: provider.api?.type,
+        endpoint: provider.api?.baseUrl,
+        ok: false,
+        status: "invalid_config",
+        latencyMs: 0,
+        models: [],
+        error: "the provider configuration is incomplete; no request was sent",
+        issues: [...(provider.issues ?? [])],
+      };
+    }
+    if ((provider.issues ?? []).some((issue) => /^access(\.(env|ref))?$/.test(issue.field))) {
       return {
         providerId,
         providerType: provider.providerType,
@@ -1380,6 +1461,7 @@ export class FixtureClient implements SettingsApi, BoardApi {
         latencyMs: 0,
         models: [],
         error: "no credential could be resolved; no request was sent",
+        issues: (provider.issues ?? []).filter((issue) => /^access(\.(env|ref))?$/.test(issue.field)),
       };
     }
     return {
@@ -2495,12 +2577,61 @@ export class FixtureClient implements SettingsApi, BoardApi {
               ? this.secretState.some((item) => item.name === refName)
               : false;
       const modelIds = Array.isArray(provider.modelIds) ? provider.modelIds.map(String) : [];
+      // Provider completeness, independent of credentials, exactly as
+      // `internal/modelcfg/resolver.go` computes it: a non-demo protocol with
+      // no base URL, no access type, or an access type the runtime does not
+      // support is incomplete. `ProviderViews()` only appends the credential
+      // issue to an *executable* provider, so this branch is what gives the
+      // provider `executable: false` and a configuration issue instead.
+      const providerApi = asRecord(provider.api);
+      const apiType = typeof providerApi.type === "string" ? providerApi.type : "";
+      const baseUrl = typeof providerApi.baseUrl === "string" ? providerApi.baseUrl : "";
       const providerIssues: SettingsIssue[] = [];
-      if (!resolvable) {
+      let providerComplete = true;
+      if (!DEMO_PROTOCOLS.includes(String(apiType ?? ""))) {
         providerIssues.push({
-          field: `providers.${providerId}.access`,
-          message: `credential ${credential || "(missing)"} is not set in this process`,
+          field: "api.type",
+          message: `unsupported API type ${JSON.stringify(apiType ?? "")} (want ${DEMO_PROTOCOLS.join("|")})`,
         });
+        providerComplete = false;
+      }
+      if (String(apiType ?? "") !== "demo" && !baseUrl.trim()) {
+        providerIssues.push({ field: "api.baseUrl", message: "base URL is required" });
+        providerComplete = false;
+      }
+      if (accessType !== "none" && accessType !== "api-key") {
+        providerIssues.push({
+          field: "access.type",
+          message: accessType
+            ? `unsupported access type ${JSON.stringify(accessType)} (want api-key|none)`
+            : "access type is required (want api-key|none)",
+        });
+        providerComplete = false;
+      } else if (accessType === "api-key" && !env.trim() && !ref.trim()) {
+        // The server's rule (`internal/modelcfg/resolver.go`): an api-key
+        // provider must declare a source; `type: "none"` is the only free
+        // declaration.
+        providerIssues.push({
+          field: "access",
+          message: "access environment variable name or secret reference is required",
+        });
+        providerComplete = false;
+      }
+      // A complete provider whose credential cannot resolve stays executable;
+      // the server only marks it unselectable and appends the credential issue.
+      if (!resolvable && providerComplete) {
+        // The server's shape (`internal/servicehost/models.go` credentialIssue):
+        // the field names the declared access, the message reads as one
+        // sentence. A complete provider stays `executable: true`; the server
+        // only forces `selectable: false` on it and its models, so the settings
+        // surface must read this issue instead of the flag.
+        const field = env ? "access.env" : ref ? "access.ref" : "access";
+        const message = env
+          ? `access.env (${env}) is not set in this process, no secret named "${env}" is stored for this tenant, and no API key is configured`
+          : ref
+            ? `secret reference ${ref} names the tenant secret, but this deployment has no tenant secret storage (KEEL_SECRET_KEY is not configured)`
+            : "the provider declares no access reference and no API key is configured";
+        providerIssues.push({ field, message });
       }
       const providerModels: ModelView[] = modelIds.map((modelId) => {
         // The demo's exact per-model rule (what the model editor saves) wins
@@ -2594,7 +2725,11 @@ export class FixtureClient implements SettingsApi, BoardApi {
           pricing:
             Object.keys(mergedPricing).length > 0 ? demoPricingOf(mergedPricing) : undefined,
           enabled: modelEnabled,
-          executable: resolvable,
+          // Config completeness, exactly as the server's resolver reports it:
+          // a complete model of a credential-less provider stays Executable
+          // and is only Selectable=false (ProviderViews). The credential fact
+          // is carried by the provider's issue, never by this flag.
+          executable: true,
           selectable: resolvable && modelEnabled,
         };
         models.push(model);
@@ -2608,8 +2743,12 @@ export class FixtureClient implements SettingsApi, BoardApi {
         access: { type: accessType || "api-key", env: env || undefined, ref: ref || undefined },
         models: providerModels,
         issues: providerIssues.length ? providerIssues : undefined,
-        executable: resolvable,
-        selectable: resolvable && providerModels.some((model) => model.selectable === true),
+        // Provider and model completeness are independent on the server
+        // (resolveProvider vs resolveModel): a fully-described model keeps
+        // `executable: true` under a provider missing its base URL or a usable
+        // access declaration, and ProviderViews keeps it on the card.
+        executable: providerComplete,
+        selectable: providerComplete && resolvable && providerModels.some((model) => model.selectable === true),
       };
       providers.push(providerView);
     }
@@ -2682,7 +2821,17 @@ export class FixtureClient implements SettingsApi, BoardApi {
           field: "selection.modelId",
           message: `selection ${providerId ? `${providerId}/` : ""}${modelId} does not match any declared model`,
         });
-      } else if (!target.executable) {
+      } else if (
+        !target.executable ||
+        // A complete model of a credential-less provider is Executable but not
+        // selectable; the default-selection contract refuses it the same way.
+        // An incomplete provider is refused too: `resolveModel` alone can
+        // report the model complete, but the provider factory fails closed.
+        resolution.providers.find((item) => item.providerId === target.providerId)?.executable === false ||
+        resolution.providers
+          .find((item) => item.providerId === target.providerId)
+          ?.issues?.some((issue) => /^access(\.(env|ref))?$/.test(issue.field))
+      ) {
         const provider = resolution.providers.find((item) => item.providerId === target.providerId);
         issues.push({
           field: `providers.${target.providerId}.access`,

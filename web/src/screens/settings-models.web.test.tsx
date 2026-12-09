@@ -140,6 +140,16 @@ test("WEB: 390 模型接入——四段事实在卡片内容内，参数/配置�
   expect(rowName).toBeDefined();
   expect(rowFacts).toBeDefined();
   expect(rowFacts!.y).toBeGreaterThan(rowName!.y);
+
+  // #126: a complete config with an unresolvable credential must not read
+  // 可执行. The Anthropic row carries exactly that shape.
+  const anthropicState = view.layout("id:provider-model-state-anthropic-claude-sonnet-5");
+  expect(anthropicState).toBeDefined();
+  expect(anthropicState!.clipped).toBe(false);
+  const anthropicTexts = view.texts();
+  // The human sentence is the primary line; the server's English stays below.
+  expect(anthropicTexts.join("\n")).toContain("不可用：没有找到环境变量 ANTHROPIC_API_KEY");
+  expect(anthropicTexts.join("\n")).toContain("access.env (ANTHROPIC_API_KEY) is not set");
 }, 120_000);
 
 test("WEB: 390 Provider 页脚——凭据独占一行，复制+配置右对齐同排且 44px", async () => {
@@ -180,8 +190,28 @@ test("WEB: 390 模型参数——摘要+能力+价格首屏可见，高级默认
   expect(price!.y + price!.height).toBeLessThanOrEqual(844);
   expect(view.texts()).toContain("摘要");
   expect(view.shows("id:model-input-image")).toBe(false);
+  // P2 (#126): the 高级 trigger is a real 44px touch target at 390 (the kit's
+  // fixed 32px button used to keep the hit area at 32).
+  const trigger = view.layout("id:model-advanced");
+  expect(trigger).toBeDefined();
+  expect(trigger!.height).toBeGreaterThanOrEqual(44);
+  expect(trigger!.clipped).toBe(false);
   await view.press("id:model-advanced");
   await view.waitFor("id:model-input-image");
+}, 120_000);
+
+test("WEB: 390 诊断触发器——按钮本体 44px", async () => {
+  const view = await openModels(390);
+  if (!(await browserTarget(view))) return;
+  // The same kit trigger on the page's 诊断 disclosure: the 44px floor applies
+  // to every touch-host CollapsibleTrigger, not only the dialog's 高级.
+  await view.scroll("id:settings-content", 4000);
+  const trigger = view.layout("id:settings-models-diagnostics");
+  expect(trigger).toBeDefined();
+  expect(trigger!.height).toBeGreaterThanOrEqual(44);
+  expect(trigger!.clipped).toBe(false);
+  await view.press("id:settings-models-diagnostics");
+  await view.waitFor("text:/能力执行门/");
 }, 120_000);
 
 for (const width of [640, 767]) {
