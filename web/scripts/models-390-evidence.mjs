@@ -345,6 +345,11 @@ const COVERAGE = [
     evidence: ["after-*-11-incomplete-provider.png"],
   },
   {
+    surface: "#126 api-key 缺凭据来源：服务器 issue、卡片徽标与探测 invalid_config（after-only）",
+    files: ["web/src/data/fixture.ts", "web/src/screens/settings.tsx"],
+    evidence: ["after-*-12-missing-credential-source.png", "after-*-13-incomplete-probe.png"],
+  },
+  {
     surface: "ModelMetadataDialog：摘要标签、首屏价格与高级折叠",
     files: ["web/src/screens/settings.tsx", "web/src/data/model-catalog.ts"],
     evidence: ["*-05-model-metadata-dialog.png"],
@@ -613,6 +618,64 @@ try {
             await incompletePage.close();
           }
 
+          // #126 P2 (review follow-up): an api-key provider that declares no
+          // credential source. The server marks it incomplete with
+          // `access environment variable name or secret reference is required`;
+          // the card carries that issue and its probe answers invalid_config
+          // with the configuration issues (not needs_auth). After-only: the
+          // before build's store ignores the switch.
+          if (state === "after") {
+            const missingSourcePage = await context.newPage();
+            missingSourcePage.on("pageerror", (error) => errors.push({ state, width, message: error.message }));
+            await missingSourcePage.goto(`${BASE}/settings?fixture=1&fixtureMissingCredentialSource=1`, { waitUntil: "load" });
+            await missingSourcePage.locator('[data-testid="provider-card-nosource"]').waitFor({ state: "visible", timeout: 30_000 });
+            await missingSourcePage.locator('[data-testid="provider-card-nosource"]').scrollIntoViewIfNeeded();
+            await missingSourcePage.waitForTimeout(200);
+            const missingSource = await missingSourcePage.evaluate(() => {
+              const card = document.querySelector('[data-testid="provider-card-nosource"]');
+              const badge = document.querySelector('[data-testid="provider-status-nosource"]');
+              return {
+                providerBadge: badge ? (badge.textContent ?? "").trim() : null,
+                cardText: card ? card.innerText.replace(/\s+/g, " ").trim() : "",
+              };
+            });
+            geometry[state][width].missingCredentialSource = missingSource;
+            await shot(
+              missingSourcePage,
+              `${prefix}-12-missing-credential-source.png`,
+              `${state} ${width}: api-key Provider 缺凭据来源（服务器 issue + 未配置徽标）`,
+              missingSourcePage.locator('[data-testid="provider-card-nosource"]'),
+            );
+            // The probe's category for this provider: invalid_config with the
+            // configuration issue, not needs_auth.
+            await missingSourcePage.locator('[data-testid="provider-configure-nosource"]').scrollIntoViewIfNeeded();
+            await missingSourcePage.locator('[data-testid="provider-configure-nosource"]').click();
+            await missingSourcePage.locator('[data-testid="provider-config-dialog"]').waitFor({ state: "visible", timeout: 15_000 });
+            await missingSourcePage.locator('[data-testid="provider-config-discover"]').click();
+            await missingSourcePage.locator('[data-testid="provider-probe-status"]').waitFor({ state: "visible", timeout: 30_000 });
+            await missingSourcePage.waitForTimeout(200);
+            const probeState = await missingSourcePage.evaluate(() => {              const status = document.querySelector('[data-testid="provider-probe-status"]');
+              return status ? status.innerText.replace(/\s+/g, " ").trim() : null;
+            });
+            geometry[state][width].missingSourceProbe = probeState;
+            await shot(
+              missingSourcePage,
+              `${prefix}-13-incomplete-probe.png`,
+              `${state} ${width}: 配置不完整 Provider 的探测结果（配置不完整 + 原始原因）`,
+            );
+            addCheck(
+              `missing-credential-source-${width}`,
+              `${width} api-key 缺凭据来源：卡片 issue 与探测 invalid_config`,
+              (missingSource.cardText ?? "").includes("access environment variable name or secret reference is required") &&
+                (missingSource.cardText ?? "").includes("Provider 没有写凭据") &&
+                (probeState ?? "").includes("配置不完整") &&
+                (probeState ?? "").includes("the provider configuration is incomplete; no request was sent") &&
+                !(probeState ?? "").includes("no credential could be resolved"),
+              { missingSource, probeState },
+            );
+            await missingSourcePage.close();
+          }
+
           // The registry-missing state. `fixtureRegistryUnavailable=1` fails
           // /v1/providers + /v1/models while the settings document answers:
           // cards render with no resolved row, and the badge must read 不可用.
@@ -874,6 +937,7 @@ code{color:#9ad;word-break:break-all}
 <h1>${esc(CHANGE)} · Settings › 模型接入</h1>
 <p>脚本生成：<code>cd web &amp;&amp; PLAYWRIGHT_CORE=… EVIDENCE_CHANGE=${esc(CHANGE)} node scripts/models-390-evidence.mjs</code>。构建：after = 本分支；before = origin/main 独立 worktree（#126 的 before 另带本 change 的服务器同形夹具，否则旧夹具会继续掩盖缺陷）。传输：fixture（<code>?fixture=1</code>），无真实密钥、无外网。</p>
 <p>构建提交：<code>${esc(BUILD.commit)}</code>（${esc(BUILD.branch)}）${BUILD.dirtyFiles.length ? ` · 未提交：${esc(BUILD.dirtyFiles.join(", "))}` : " · 工作区干净（生成证据时的源码与提交一致）"}。</p>
+<p>触控命中区：44px 判据来自渲染后按钮本体的 <code>getBoundingClientRect()</code>（几何证据），不是悬停状态截图——本脚本不驱动指针，因此没有 hover 对照图；<code>P02-04</code>/<code>P126-advanced</code>/<code>P126-diagnostics</code> 断言的就是按钮自身盒子的高度。</p>
 <h2>验收断言</h2><table><thead><tr><th>ID</th><th>判据</th><th>结果</th><th>实测</th></tr></thead><tbody>${rows}</tbody></table>
 <h2>表面覆盖（UNCOVERED=${UNCOVERED}）</h2><table><thead><tr><th>视觉面</th><th>源文件</th><th>证据 / 豁免</th></tr></thead><tbody>${coverageRows}</tbody></table>
 <h2>截图</h2>${figures}

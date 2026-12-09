@@ -547,6 +547,10 @@ export interface FixtureOptions {
    * URL: its models are complete, its provider is not. The card must show the
    * provider 不可用 and its model 不可执行 (server: independent facts). */
   incompleteProvider?: boolean;
+  /** Start the demo tenant with an `api-key` provider that declares neither
+   * env nor ref: the server marks that incomplete with
+   * `access environment variable name or secret reference is required`. */
+  missingCredentialSource?: boolean;
 }
 
 export class FixtureClient implements SettingsApi, BoardApi {
@@ -658,6 +662,22 @@ export class FixtureClient implements SettingsApi, BoardApi {
           name: "Solo",
           api: { type: "openai-chat-completions" },
           access: { type: "api-key", env: "S2API_KEY" },
+          modelIds: ["deepseek-v4.1-flash"],
+          visibility: "visible",
+        });
+      }
+    }
+    if (this.options.missingCredentialSource) {
+      // An `api-key` provider with neither env nor ref: the server refuses it
+      // as incomplete (`access environment variable name or secret reference
+      // is required`), unlike `type: "none"` which is credential-free.
+      const rows = this.settingsState.document.providers;
+      if (Array.isArray(rows)) {
+        rows.push({
+          id: "nosource",
+          name: "NoSource",
+          api: { type: "openai-chat-completions", baseUrl: "https://nosource.example/v1" },
+          access: { type: "api-key" },
           modelIds: ["deepseek-v4.1-flash"],
           visibility: "visible",
         });
@@ -1413,10 +1433,24 @@ export class FixtureClient implements SettingsApi, BoardApi {
     const started = Date.now();
     // The probe gate is the server's `credentialAvailable`: a provider with a
     // credential issue is never probed, however complete its config is.
-    if (
-      provider.executable !== true ||
-      (provider.issues ?? []).some((issue) => /^access(\.(env|ref))?$/.test(issue.field))
-    ) {
+    if (provider.executable !== true) {
+      // The server's shape (`internal/servicehost/probe.go`): an incomplete
+      // provider answers `invalid_config` with its configuration issues, and
+      // only a complete one whose credential does not resolve is `needs_auth`.
+      return {
+        providerId,
+        providerType: provider.providerType,
+        apiType: provider.api?.type,
+        endpoint: provider.api?.baseUrl,
+        ok: false,
+        status: "invalid_config",
+        latencyMs: 0,
+        models: [],
+        error: "the provider configuration is incomplete; no request was sent",
+        issues: [...(provider.issues ?? [])],
+      };
+    }
+    if ((provider.issues ?? []).some((issue) => /^access(\.(env|ref))?$/.test(issue.field))) {
       return {
         providerId,
         providerType: provider.providerType,
@@ -1427,6 +1461,7 @@ export class FixtureClient implements SettingsApi, BoardApi {
         latencyMs: 0,
         models: [],
         error: "no credential could be resolved; no request was sent",
+        issues: (provider.issues ?? []).filter((issue) => /^access(\.(env|ref))?$/.test(issue.field)),
       };
     }
     return {
@@ -2569,7 +2604,16 @@ export class FixtureClient implements SettingsApi, BoardApi {
           field: "access.type",
           message: accessType
             ? `unsupported access type ${JSON.stringify(accessType)} (want api-key|none)`
-            : "access environment variable name or secret reference is required",
+            : "access type is required (want api-key|none)",
+        });
+        providerComplete = false;
+      } else if (accessType === "api-key" && !env.trim() && !ref.trim()) {
+        // The server's rule (`internal/modelcfg/resolver.go`): an api-key
+        // provider must declare a source; `type: "none"` is the only free
+        // declaration.
+        providerIssues.push({
+          field: "access",
+          message: "access environment variable name or secret reference is required",
         });
         providerComplete = false;
       }
