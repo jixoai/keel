@@ -36,9 +36,21 @@
 ## 3. 其它生产 opener
 
 - [x] 3.1 `pluginstorage/sqlite_open.go`：driver import、`ExtendedCode()`、
-  `sqlite.BUSY/LOCKED/CONSTRAINT*`；`_time_format=sqlite` 保留。
+  `sqlite.BUSY/LOCKED/CONSTRAINT*`；`_time_format=sqlite` 保留。namespace 池
+  由 `sql.Open("sqlite", …)` 改为 `sqlite.NewConnector` +
+  `WithAuthorizer(denyAttach)` + `WithLimit(LimitAttached,0)`（评审 P1：
+  进程级 hook 撤掉后该池原本没有策略）。
+- [x] 3.1a 新增 `pluginstorage/sqlite_attach_test.go`：`ATTACH`（字面与绑定
+  路径）与 `VACUUM INTO` 必须返回 `SQLITE_AUTH`；裸 connector 读同一目标作
+  对照，证明语句有效、只是被策略拒绝。已做负控：去掉 authorizer 后该测试在
+  ATTACH 断言处失败。
+- [x] 3.1b 生产 opener 清单与 keel-board 残余缺口写入
+  proposal §1.1 与 `docs/SQLITE.md`：board v0.2.1 无 connector/authorizer
+  注入点，但其非测试 Go 源码无 `ATTACH`/`DETACH`/`VACUUM INTO`，故缺口限定为
+  「board SQL 无引擎级 attach 策略」，不声称全部 guarded。
 - [x] 3.2 `storagemount/reset_sqlite.go`：快照改用 `sqlite.NewConnector`
-  （无 authorizer），删除私有 `sqlite.Driver` 与 `snapshotConnector`。
+  （故意无 authorizer：`VACUUM INTO` 需要 ATTACH），删除私有 `sqlite.Driver`
+  与 `snapshotConnector`。
 - [x] 3.3 注释/import 面：`store/identity_errors.go`、
   `store/sqlite_identity_errors.go`、`store/sqlite_identity.go`、
   `store/sqlite_open.go`、`store/sqlite_supervision.go`、`store/store.go`、

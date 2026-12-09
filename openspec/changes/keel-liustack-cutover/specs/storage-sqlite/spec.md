@@ -12,10 +12,23 @@ process-global `sqlite` driver name, so any residual dependency that imports
 modernc makes the binary panic at init (`sql: Register called twice for driver
 sqlite`); the absence must therefore be provable from the module graph.
 
-The proof is part of the change: `rg 'modernc' go.mod go.sum` MUST be empty and
-`go list -m all | grep -i modernc` MUST be empty after `go mod tidy`. A
-dependency that still imports modernc, including `github.com/jixoai/keel-board`,
-is a blocking condition, not a tolerated indirect requirement.
+The absence is scoped to the **production** surface: the module graph, the
+imports reachable from `./...`, and the built binary. The proof is
+`rg 'modernc' go.mod go.sum` printing nothing and `go list -m all | grep -i
+modernc` printing nothing after `go mod tidy`. The text `modernc` MAY remain
+outside that surface, and does, in four intentional places that record history
+or assert the removal:
+
+- `openspec/changes/archive/**` — archived spike benches and results;
+- `docs/SQLITE-BENCHMARKS.md` — the pre-cutover baseline row (dated);
+- `openspec/changes/keel-sqlite-parity-hardening/**` — the 2026-12-03 decision
+  that kept modernc, kept as the historical record;
+- negative-assertion test comments and this change's parity test, which name
+  the old driver to say what it did and that it is gone.
+
+A dependency that still imports modernc, including any future
+`github.com/jixoai/keel-board` release, is a blocking condition, not a
+tolerated indirect requirement.
 
 #### Scenario: module graph has one engine
 
@@ -24,6 +37,7 @@ is a blocking condition, not a tolerated indirect requirement.
 - **AND** `rg 'modernc' go.mod go.sum` prints nothing
 - **AND** `go list -m all | grep -i modernc` prints nothing
 - **AND** `go build ./...` and `CGO_ENABLED=0 go build ./cmd/keel` succeed
+- **AND** the built binary contains no `modernc.org/sqlite` symbol
 
 ### Requirement: Tenant authorization is a per-connector policy on the new engine
 
@@ -35,8 +49,33 @@ MUST deny `ATTACH`/`DETACH`. Statements the driver issues itself (transaction
 control and its own version probes) MUST be allowed through the engine's
 documented driver-needed list rather than by widening the policy.
 
-A Keel SQLite opener outside this package MUST open its own connector and carry
-its own rules; none of them executes tenant-store SQL.
+Every production SQLite opener MUST install its own policy, because the engine
+has no process-wide connection hook. The complete production inventory is:
+
+| Opener | Policy |
+|---|---|
+| `sqliteadapter` tenant runtime pool | tenant guard + `LimitAttached=0` + defensive |
+| `sqliteadapter` migration / control / WAL-checkpoint / watch pools | attach-deny + `LimitAttached=0` |
+| `pluginstorage` namespace pools | attach-deny + `LimitAttached=0` |
+| `storagemount` snapshot (`VACUUM INTO`) | intentionally unguarded: the statement needs ATTACH; it opens one read-only connection, runs the snapshot and closes |
+| `keel-board v0.2.1` `sqliteadapter/db` | **unguarded** — see the residual gap below |
+
+A namespace pool MUST deny `ATTACH` with SQLite's own authorizer denial
+(`SQLITE_AUTH`), and that denial MUST be pinned by a test that proves the
+statement would otherwise succeed on a bare connector. A deliberate exception
+MUST be listed above; an unlisted unguarded opener is a spec violation.
+
+**Residual gap (documented, not silently tolerated):** `keel-board v0.2.1`
+builds its own connector with `sqlite.NewConnector(dsn)` and exposes the raw
+`*sql.DB` through `db.DB.SQL()`. It offers no option to inject a connector or
+authorizer, and Keel does not call `SQL()`. Board SQL never uses `ATTACH`,
+`DETACH` or `VACUUM INTO` (verified: no such statement exists in the module's
+non-test Go files), and the board owns a fixed set of files whose paths are
+operator configuration. The gap is therefore "board SQL is not attach-denied by
+an engine-level policy", not "Keel SQL can reach another file". Closing it
+requires an upstream keel-board option (an injectable connector or
+`db.Options.Authorizer`); until that lands this change records the gap here
+rather than claiming that every opener is guarded.
 
 #### Scenario: tenant guard attack matrix
 
@@ -52,6 +91,14 @@ its own rules; none of them executes tenant-store SQL.
 - **THEN** the statement is denied
 - **AND** the snapshot opener (`internal/storagemount`) still reaches its
   destination through its own unguarded connector
+
+#### Scenario: namespace pool cannot attach
+
+- **WHEN** a `pluginstorage` namespace pool runs `ATTACH DATABASE` (literal or
+  bound path) or `VACUUM INTO`
+- **THEN** each statement fails with SQLite's authorizer denial (`SQLITE_AUTH`)
+- **AND** a bare connector reads the same target, proving the statement was
+  valid and only the policy refused it
 
 ### Requirement: Conflict classification prefers the extended result code
 

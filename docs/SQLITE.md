@@ -326,6 +326,30 @@ DSN, error-code and driver-name gates; v0.6.1 passes them through a per-connecto
 authorizer (`WithAuthorizer`, `WithLimit`, `WithDefensive`), which is why the
 cutover change (`keel-liustack-cutover`) could drop the previous driver entirely.
 
+### Connection authorization is per connector
+
+The engine has no process-wide connection hook. Every opener installs its own
+policy:
+
+| Opener | Policy |
+|---|---|
+| tenant runtime pool | tenant guard + `LimitAttached=0` + defensive |
+| migration / control / checkpoint / watch pools | attach-deny + `LimitAttached=0` |
+| `internal/pluginstorage` namespace pools | attach-deny + `LimitAttached=0` (`sqlite_attach_test.go`) |
+| `internal/storagemount` snapshot | intentionally unguarded: `VACUUM INTO` needs ATTACH |
+| `keel-board` `sqliteadapter/db` | unguarded; documented residual gap (below) |
+
+A new SQLite opener MUST install its own connector and policy; a bare
+`sql.Open("sqlite", ...)` is not covered by anything.
+
+The board's adapter builds its own connector (`sqlite.NewConnector(dsn)`) and
+exposes the raw handle through `db.DB.SQL()`. Its API has no connector or
+authorizer injection point, and Keel never calls `SQL()`. Board SQL contains no
+`ATTACH`, `DETACH` or `VACUUM INTO`, and its file paths are operator
+configuration. The residual gap is therefore "board SQL is not attach-denied by
+an engine policy", not "Keel SQL can reach another file"; closing it needs an
+upstream keel-board option.
+
 ### Metrics
 
 The SQLite adapter reports fixed-cardinality metrics through the existing registry:

@@ -44,10 +44,34 @@
   池挂 attach-deny authorizer。允许 `sqlite.NeededByDriver` 放行驱动自身语句。
 - `internal/store/sqliteadapter/watch.go`：`openPool` 改传 `poolMode`。
 - `internal/pluginstorage/sqlite_open.go`：driver import + `ExtendedCode()` +
-  `sqlite.BUSY/LOCKED/CONSTRAINT*` 常量；保留 `sql.Open("sqlite", …)` 与
-  `_time_format=sqlite`（liustack 支持的唯一时间格式）。
+  `sqlite.BUSY/LOCKED/CONSTRAINT*` 常量；namespace 池改为
+  `sqlite.NewConnector` + `WithAuthorizer(denyAttach)` + `WithLimit(LimitAttached,0)`
+  （旧实现用 `sql.Open("sqlite", …)`，进程级 hook 撤掉后必须自带策略）；
+  保留 `_time_format=sqlite`（liustack 支持的唯一时间格式）。
 - `internal/storagemount/reset_sqlite.go`：快照 `VACUUM INTO` 改用
-  `sqlite.NewConnector`（无 authorizer），删除私有 `sqlite.Driver` 包装。
+  `sqlite.NewConnector`（无 authorizer —— 该语句本身需要 ATTACH），删除私有
+  `sqlite.Driver` 包装。
+- 新增 `internal/pluginstorage/sqlite_attach_test.go`：证明 namespace 池对
+  `ATTACH`（字面路径与绑定路径）与 `VACUUM INTO` 返回 SQLITE_AUTH 拒绝，并用
+  裸 connector 作对照证明语句本身有效。
+
+### 1.1 生产 opener 清单（guarded / 故意不 guarded）
+
+| Opener | 策略 |
+|---|---|
+| `sqliteadapter` 租户运行池 | 租户守卫 + `LimitAttached=0` + defensive |
+| `sqliteadapter` 迁移/控制/checkpoint/watch 池 | attach-deny + `LimitAttached=0` |
+| `pluginstorage` namespace 池 | attach-deny + `LimitAttached=0` |
+| `storagemount` 快照 | 故意不 guarded（`VACUUM INTO` 需要 ATTACH；单连接只读、跑完即关） |
+| `keel-board v0.2.1` `sqliteadapter/db` | **不 guarded**（见下方残余缺口） |
+
+**残余缺口（显式记录）**：`keel-board v0.2.1` 自己 `sqlite.NewConnector(dsn)`，
+并通过 `db.DB.SQL()` 暴露裸 `*sql.DB`；其 API 没有注入 connector / authorizer
+的入口，Keel 也不调用 `SQL()`。board 的非测试 Go 源码里没有任何 `ATTACH` /
+`DETACH` / `VACUUM INTO` 语句，且 board 文件路径是运维配置的固定集合。因此缺口
+是「board 的 SQL 没有引擎级 attach 策略」，不是「Keel SQL 能摸到别的文件」。
+要彻底闭合需要 keel-board 上游提供可注入 connector 或 `db.Options.Authorizer`；
+在它发布前，本 change 在此记录缺口，不声称所有 opener 都已 guarded。
 - 纯注释/import 面：`internal/store/identity_errors.go`、
   `sqlite_identity_errors.go`、`sqlite_identity.go`、`sqlite_open.go`、
   `sqlite_supervision.go`、`store.go`、`internal/store/storage/sqlite_placeholders.go`；
@@ -62,6 +86,13 @@
   `v0.2.1`，删除 `modernc.org/sqlite` 直接 require；`go mod tidy` 后
   `rg 'modernc' go.mod go.sum` 为空、`go list -m all | grep -i modernc` 为空。
   不做其它依赖升级。
+  **口径**：这里的「零 modernc」指**生产面**（模块图、`./...` 可达 import、
+  构建出的二进制），不是「全仓文本零出现」。允许保留的历史文本：
+  `openspec/changes/archive/**`（归档 spike bench/results）、
+  `docs/SQLITE-BENCHMARKS.md` 的切割前基线行、
+  `openspec/changes/keel-sqlite-parity-hardening/**`（2026-12-03 保留 modernc
+  的历史决策）、以及显式否定断言的测试注释（本 change 的 parity 测试用
+  modernc 作对照说明）。
 - `NOTICE` / `third_party/`：删除 `modernc-sqlite-LICENSE`，新增
   `liustack-sqlite-LICENSE`（MIT）；`sqlite-PUBLIC-DOMAIN` 保留。
 - `docs/SQLITE.md`：引擎段落与归属改为 liustack；引擎替换闸门保留为下次换驱动的
@@ -106,8 +137,9 @@
 - Release：`CGO_ENABLED=0` 全平台可构建；发布矩阵（darwin/linux/windows，
   amd64/arm64）在 liustack 的构建约束内。
 - Risk：`_wal_limit=0` 依赖适配层 governor 是唯一的尺寸触发策略；错误码访问器
-  必须优先 `ExtendedCode()`；authorizer 不再是进程级，新增裸
-  `sql.Open("sqlite", …)` 不会自动被守卫（本 change 后 Keel 内没有这种路径）。
+  必须优先 `ExtendedCode()`；authorizer 不再是进程级，任何新 opener 必须自带
+  策略（本 change 后 Keel 内只有 `storagemount` 快照是故意的例外，keel-board
+  的缺口见 §1.1）。
 
 ## Non-goals
 
