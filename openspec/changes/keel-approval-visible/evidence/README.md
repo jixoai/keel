@@ -70,6 +70,17 @@ projection) and never again; the fixed build keeps reading while the turn is
 parked and draws the card (the header and the session row switch from 运行中 to
 等待确认).
 
+The after capture was taken **before** the P2 single-flight fix (PR #120
+review). Its raw request log shows the duplicate chain the review caught:
+`/decisions` reads in pairs ~5–60 ms apart every second (22 reads across the
+two viewports, e.g. `15.696/15.702`, `16.707/16.712`). The fix (`decisionPoll-
+InFlight` + `decisionPollGeneration`) is pinned by two cases in
+`store.decisions-live.test.ts`: one read per second (adjacent reads ≥400 ms
+apart) and no chain across stop/reopen. A fresh browser capture could not be
+produced under the local nsh 0.9.0: `nsh check` fails on the unrelated
+`composer.tsx:826 listMarker` type drift (the repo still pins 0.8.1), so the
+packaged bundle could not be rebuilt here.
+
 Raw per-run JSON (requests, page text, page errors, screenshots):
 `evidence-before.json`, `evidence-after.json`. No page errors in either run.
 
@@ -99,6 +110,31 @@ the card to the top, off-screen); the journal poll stops after `run.finished`.
   `nsh` TUI host build was saturated by concurrent agent builds (load average
   >450), so the four-case run did not complete here. The three cases above are
   the ones the issue needs (they fail on 0.12.0 and pass on the fix).
+
+## Review follow-up (PR #120, P2)
+
+Two defects the first review found, both fixed in the second commit:
+
+1. **Duplicate polling chain.** The tick nulled its timer before awaiting the
+   journal read; `applyDecision` notifies the engine, the store re-entered
+   `syncDecisionPoll`, and a second 0 ms chain started — the raw request log
+   shows paired `/decisions` reads ~5–60 ms apart every second. The fix adds
+   `decisionPollInFlight` (one chain per session) and `decisionPollGeneration`
+   (a tick from a previous opening cannot reschedule across stop/reopen). The
+   cadence stays 1 s, the session token guard is unchanged.
+2. **`timed_out` read as open.** The backend's durable status word is
+   `timed_out` (`internal/harnessext/decisions.go:34`), while `web/src/data/
+   http.ts` mapped only `timeout`, so a timed-out journal row stayed open and
+   the card never left 等待确认. Both spellings now normalize to the terminal
+   `timeout` state.
+3. **Silent journal-discovered approvals.** The synthetic row path now calls
+   the same `announceDecision` handler the live event uses (badge, notification
+   and approval cue, once per decision id), instead of restoring the card
+   silently.
+
+Covered by `store.decisions-live.test.ts`: one read per second (adjacent reads
+≥400 ms apart), no chain across stop/reopen, `status=timed_out` → terminal
+card, and one announcement per decision id.
 
 ## Windows / native path
 

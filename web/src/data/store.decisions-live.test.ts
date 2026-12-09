@@ -16,7 +16,7 @@
 // an unfinished `approve` tool call) and the decision journal.
 import { expect, test } from "nsh/test";
 import { conversationState } from "../ui/run-state";
-import type { DecisionView, WireEvent } from "./contract";
+import type { WireEvent } from "./contract";
 import { KeelHttp, type FetchLike } from "./http";
 import { store } from "./store";
 
@@ -58,20 +58,32 @@ const transcript = (start = 1): WireEvent[] => [
   },
 ];
 
-const decision = (status: DecisionView["status"], seq = 1): DecisionView => ({
+/** One raw journal row as the server writes it (`harnessext.Decision`): the
+ * stub must serve the wire shape, so the real `KeelHttp.decisions` parser
+ * (status words included) is what the store sees. */
+interface WireRow {
+  decisionId: string;
+  seq: number;
+  prompt: string;
+  options: Array<{ id: string; label: string }>;
+  /** The backend vocabulary: open | answered | timed_out | cancelled. */
+  status: string;
+}
+
+const decision = (status: WireRow["status"], seq = 1): WireRow => ({
   decisionId: "dec-approve",
   seq,
-  question: "发布到生产环境？",
+  prompt: "发布到生产环境？",
   options: [
-    { optionId: "yes", label: "Yes" },
-    { optionId: "no", label: "No" },
+    { id: "yes", label: "Yes" },
+    { id: "no", label: "No" },
   ],
   status,
 });
 
 interface Stub {
   /** The durable journal the stub serves; the test mutates it in place. */
-  journal: DecisionView[];
+  journal: WireRow[];
   /** How many times the store read the journal. */
   reads: number;
   /** When each journal read started (ms), for the cadence assertion. */
@@ -256,6 +268,52 @@ test("停驻窗口每秒只读一次：applyDecision 的通知不得再起一条
   }
 });
 
+test("日志里的 timed_out 是终态：卡片显示已超时，而不是继续等待确认", async () => {
+  store.skipBootForTest();
+  const stub = installStub();
+  try {
+    await store.openSession(SESSION);
+    // The backend's durable status word is `timed_out`
+    // (internal/harnessext/decisions.go); the chat contract word is `timeout`.
+    // Only one spelling was mapped, so a timed-out row read as open forever.
+    stub.journal = [decision("open")];
+    await waitFor(() => (store.conversation()?.decisions.length ?? 0) === 1, 4000);
+    expect(conversationState(store.conversation())).toBe("waiting");
+
+    stub.journal = [decision("timed_out", 2)];
+    await waitFor(() => store.conversation()?.decisions[0]?.status === "timeout", 4000);
+    expect(store.conversation()?.decisions[0]?.status).toBe("timeout");
+    expect(conversationState(store.conversation())).not.toBe("waiting");
+  } finally {
+    stub.close();
+    store.closeSession();
+    store.useHTTPForTest(null);
+  }
+});
+
+test("日志发现的审批与实时事件一样会通知，且每个 decisionId 只通知一次", async () => {
+  store.skipBootForTest();
+  const stub = installStub();
+  try {
+    await store.openSession(SESSION);
+    stub.journal = [decision("open")];
+    await waitFor(() => (store.conversation()?.decisions.length ?? 0) === 1, 4000);
+    // The journal projection is the only discovery path for a parked approval,
+    // so it must announce the question (once), not just draw the card.
+    const announced = store.announcedDecisionsForTest();
+    expect(announced.filter((key) => key === `${SESSION}:dec-approve`).length).toBe(1);
+
+    // The same question again (a later poll tick) must not announce twice.
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    const again = store.announcedDecisionsForTest();
+    expect(again.filter((key) => key === `${SESSION}:dec-approve`).length).toBe(1);
+  } finally {
+    stub.close();
+    store.closeSession();
+    store.useHTTPForTest(null);
+  }
+});
+
 test("关闭后重开同一会话：旧 opening 的 tick 不会把轮询带进来", async () => {
   store.skipBootForTest();
   const stub = installStub();
@@ -264,13 +322,10 @@ test("关闭后重开同一会话：旧 opening 的 tick 不会把轮询带进�
     stub.journal = [decision("open")];
     await waitFor(() => (store.conversation()?.decisions.length ?? 0) === 1, 4000);
 
+    // Close while the chain's read may still be in flight, then reopen the
+    // SAME session id at once. The old tick's `finally` must not reschedule
+    // into the new opening (it would be a second chain reading every second).
     store.closeSession();
-    const closed = stub.reads;
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-    // Closed: no chain may keep reading (an already-started read may settle).
-    expect(stub.reads - closed).toBeLessThanOrEqual(1);
-
-    // Reopen the same session id: exactly one new chain, at the 1s cadence.
     await store.openSession(SESSION);
     await waitFor(() => (store.conversation()?.decisions.length ?? 0) === 1, 4000);
     await new Promise((resolve) => setTimeout(resolve, 400));

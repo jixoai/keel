@@ -2943,6 +2943,13 @@ class KeelStore {
     this.onLiveEvent(event);
   }
 
+  /** Test only: the decision announcements already made (`<session>:<id>`).
+   * Both discovery paths (live event, journal projection) record here, so a
+   * test can prove a journal-discovered question is announced exactly once. */
+  announcedDecisionsForTest(): string[] {
+    return [...this.notifiedDecisions];
+  }
+
   /** Test only: cancel a scheduled list refresh so a case owns the merge. */
   clearRefreshTimerForTest(): void {
     if (this.refreshTimer !== undefined) {
@@ -3296,6 +3303,23 @@ class KeelStore {
     }
   }
 
+  /** Announce one open decision once (C13): the notification and the approval
+   * cue, plus the session row's pending badge. Both discovery paths call it —
+   * the live `decision` event and the journal projection — so a question the
+   * host discovers in the journal is not silently drawn (issue #116 review).
+   * `decisionId` may be empty on a legacy live event; the question is then the
+   * dedupe key, exactly as before. */
+  private announceDecision(sessionId: string, decisionId: string | undefined, question: string) {
+    this.patchSession(sessionId, { pendingDecision: true });
+    const key = `${sessionId}:${decisionId || question}`;
+    if (this.notifiedDecisions.has(key)) return;
+    this.notifiedDecisions.add(key);
+    void notify("Keel · 需要你的审批", question);
+    // The system bar's sound preference gates this cue; a silent host
+    // (terminal, refused autoplay) simply answers false.
+    void playApprovalCue();
+  }
+
   private onLiveEvent(event: WireEvent) {
     const sessionId = this.activeId();
     if (!sessionId) return;
@@ -3316,17 +3340,9 @@ class KeelStore {
         this.decisionDeadlines.update((map) => ({ ...map, [decisionId]: deadline! }));
       }
       if (status === "open" || status === undefined) {
-        this.patchSession(sessionId, { pendingDecision: true });
         // One notification per decision (C13): a reconnect replay of the same
         // question must not pop it again.
-        const key = `${sessionId}:${decisionId ?? question}`;
-        if (!this.notifiedDecisions.has(key)) {
-          this.notifiedDecisions.add(key);
-          void notify("Keel · 需要你的审批", question);
-          // The system bar's sound preference gates this cue; a silent host
-          // (terminal, refused autoplay) simply answers false.
-          void playApprovalCue();
-        }
+        this.announceDecision(sessionId, decisionId, question);
       } else {
         this.patchSession(sessionId, { pendingDecision: false });
       }
@@ -3423,6 +3439,10 @@ class KeelStore {
           },
         });
         this.appliedDecisions.set(row.decisionId, applied);
+        // A question the host discovered in the journal is announced exactly
+        // like a live one (badge, notification, cue; once per decision id).
+        // The engine's own notify already patches the row's pending badge.
+        if (row.status === "open") this.announceDecision(sessionId, row.decisionId, row.question);
       }
     } catch {
       /* A decision read is an enhancement: the streamed conversation remains. */
