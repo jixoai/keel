@@ -376,7 +376,6 @@ function ShellColumn(props: { header?: JSX.Element; children: JSX.Element }) {
               left: 0,
               pointerEvents: "none",
               backgroundColor: color.panel,
-              backdropFilter: glassBlur(),
               boxShadow: `inset 0 1px 0 ${color.glassInner}`,
             }}
           />

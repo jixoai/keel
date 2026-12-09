@@ -12,7 +12,12 @@
 
 盒顶 MAY 提供最多 12px 的渐隐提示（长会话且已离开顶部时），该层 MUST 是
 `pointer-events: none`，MUST NOT 抢走正文的命中测试。列表内容 MUST 为顶部渐隐
-与焦点环留出 `padding-top: 24px`，底部留 `padding-bottom: 16px`。
+与焦点环留出 `padding-top: 24px`；`padding-bottom` 取 8px，使滚到底时最上方可见行
+不跨过裁剪线（16px 会把最上方行抬起 8px，在 `发布审批` 这类会话上仍会跨线）。
+
+transcript 内可聚焦控件（消息操作、附件下载/重试、命令卡展开/复制）MUST 通过
+`focusStyle` 使用 `outline-offset: -2px`，使 2px 焦点环绘制在控件边框内、不被
+盒的 `overflow: hidden` 裁掉。
 
 #### Scenario: 1280 与 390 的任意滚动位置
 - **GIVEN** 一个内容高于视口的长会话，窗口宽 1280 或 390

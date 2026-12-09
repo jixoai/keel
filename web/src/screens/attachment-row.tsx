@@ -35,6 +35,7 @@ import {
   Skeleton,
   Spinner,
   color,
+  focusRingInset,
   iconSize,
   radius,
   space,
@@ -260,7 +261,15 @@ export function AttachmentRow(props: {
           title="附件读取失败"
           description={state()?.reason ?? "附件投影读取失败。"}
           action={
-            <Button variant="ghost" size="sm" icon="refresh" label="重试" accessibilityLabel="重试读取附件" onPress={reloadPart} />
+            <Button
+              variant="ghost"
+              size="sm"
+              icon="refresh"
+              label="重试"
+              accessibilityLabel="重试读取附件"
+              focusStyle={focusRingInset()}
+              onPress={reloadPart}
+            />
           }
           testID="attachment-state-error"
         />
@@ -394,6 +403,7 @@ export function AttachmentRow(props: {
             label={accessDenied() ? "无权限下载" : "下载"}
             accessibilityLabel={accessDenied() ? `无权限下载附件 ${name()}` : `下载附件 ${name()}`}
             disabled={accessDenied()}
+            focusStyle={focusRingInset()}
             onPress={() => void openDownload()}
           />
         </If>

@@ -40,9 +40,10 @@
       不出现 `回到底部`；短会话不出现 `回到底部`。
 - [x] 3.2 TUI：`conversation-viewport` 与 `workspace-header` 的 `layout()` 不重叠，
       `composer-dock` 在视口下方；`List` 仍是唯一滚动。
-- [x] 3.3 键盘：焦点落在视口顶部的消息操作按钮时，焦点环完整可见（`focus-ring-*` 证据 +
-      `geometry.json` 的 `focus` 段证明 computed `outline-offset: -2px` 内缩、rect 在裁剪盒内）；
-      `Home/End` 仅在宿主提供时生效，未在本改动中扩大按键契约。
+- [x] 3.3 键盘：`focusRingInset()` 通过 `focusStyle` 应用到消息操作、附件下载/重试、
+      命令卡展开/复制的 `Button`/`IconButton`；`geometry.json` 的 `focusRing` 段在
+      附件下载按钮上断言 computed `outline-offset: -2px`（base 0px）且顶部 2px band
+      有焦点环像素（after 81 vs blur 30；base 154 vs 45），并附 `focus-ring-top-*` 截图。
 - [x] 3.4 相关 TUI 套件通过：`App.tui.test.tsx` 16/16、`src/embed/chat-view.tui.test.tsx`
       11/11、`src/screens/conversation.tui.test.tsx` 3/3（与另一并行任务的全量 TUI 冲突，
       未抢占式跑全量；本改动触及的三套件均绿）。
@@ -53,12 +54,24 @@
       `scripts/conversation-clipping-evidence.mjs` 产出 390/1280 的 `scrollTop=236`、
       `max`、短会话、键盘焦点与表头带截图（before/after 两套）。
 - [x] 4.2 `scripts/conversation-clipping-evidence.mjs`：驱动 Playwright 生成
-      `openspec/changes/keel-conversation-clipping/evidence/geometry.json`，
-      逐条断言「消息文本 rect ∩ 表头 rect = ∅」，并写图文报告；脚本退出即回收
-      浏览器与 loopback 服务，`lsof` 证据进报告。
+      `openspec/changes/keel-conversation-clipping/evidence/geometry.json`，对
+      **on-screen 消息文本叶子**断言 raw rect ∩ 表头 rect = ∅；overscan 叶子单独报告
+      raw/painted 计数；焦点环做像素断言。脚本自起/关闭 loopback 服务，`lsof` 进报告。
 - [x] 4.3 `openspec validate keel-conversation-clipping --strict` 通过。
 - [x] 4.4 `nsh check`（web）0 错；`node scripts/ui-alignment.mjs --self-test` 与
       `--web web` 通过。`node scripts/kit-imports.mjs --web web` 仍有 4 条与本次无关的
       既有违规（`attachment-row.tsx`、`books/groups.tsx`、`system-bar.harness.tsx`、
       `kit/components/styles.tsx`；在 base `4c20f065` 上同样 4 条，本次改动文件 0 条）。
 - [x] 4.5 报告记录每条门禁的原始输出；UNCOVERED=0（每个改动文件都有对应证据）。
+
+## 5. 独立复核跟进（PR #115）
+
+- [x] 5.1 中央 web 测试不再 `if (box.clipped) continue`：`expectNoHeaderBleed` 对
+      on-screen 叶子断言 raw rect 与表头零交集；overscan（完全在裁剪盒上方）叶子必须
+      `clipped`。新增 `发布审批` 滚到底用例：base 量到 `附件没有 fileId…` `y=95..107`
+      穿过表头下沿、head `y=103..115` 通过。
+- [x] 5.2 `measureFocusRing` 以附件下载按钮为靶，断言 `outline-offset: -2px` 与顶部
+      2px band 的环像素；base offset 0 → fail，head -2 + 环像素 → pass。
+- [x] 5.3 列表 `paddingBottom` 16 → 8：max 滚动时把最上方可见行下移 8px，`发布审批`
+      底部不再有可见行跨过 96px 裁剪线；`scrollTop=236` 仍由 `paddingTop:24` 保证。
+- [x] 5.4 移除表头 `backdrop-filter`（实底之上无可模糊内容）；保留 tint/highlight。

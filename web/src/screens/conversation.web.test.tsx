@@ -38,7 +38,9 @@ const right = (box: { x: number; width: number }) => box.x + box.width;
 async function openSession(view: Awaited<ReturnType<typeof open>>, title: string) {
   await view.waitFor(`label:打开会话 ${title}`, { timeout: 30_000 });
   await view.press(`label:打开会话 ${title}`);
-  await view.waitFor("id:conversation-viewport", { timeout: 30_000 });
+  // The list exists on both sides of this change; waiting for the new
+  // viewport here would make an old build fail before the bleed assertion.
+  await view.waitFor("id:conversation-list", { timeout: 30_000 });
   await view.wait(600);
 }
 
@@ -50,32 +52,48 @@ function messageTexts(view: Awaited<ReturnType<typeof open>>): string[] {
     .filter((text) => /^压测消息 \d+：/.test(text) && !text.startsWith("压测消息 500"));
 }
 
-/** No unclipped message leaf may intersect the header's rectangle, and every
- * unclipped leaf must sit inside the viewport. */
-function expectNoHeaderBleed(view: Awaited<ReturnType<typeof open>>, label: string) {
+/** The audit's control: a message leaf that is on screen must not have its
+ * rect cross the header. A leaf entirely above the clip box is overscan (the
+ * list mounts rows above the viewport); it must report `clipped` and is not a
+ * violation. A leaf that is even partially on screen must start below the
+ * header's bottom edge — this is exactly the one-pixel attachment row the base
+ * build lets through, and the outer clip box removes. */
+function expectNoHeaderBleed(
+  view: Awaited<ReturnType<typeof open>>,
+  label: string,
+  texts = messageTexts(view),
+) {
   const header = view.layout("id:workspace-header");
-  const viewport = view.layout("id:conversation-viewport");
+  const list = view.layout("id:conversation-list");
+  const viewport = view.layout("id:conversation-viewport") ?? list;
   expect(header).toBeDefined();
+  expect(list).toBeDefined();
   expect(viewport).toBeDefined();
   // P11-02: the clip box starts at (or below) the header's bottom edge.
   expect(viewport!.y).toBeGreaterThanOrEqual(header!.y + header!.height - 1);
+  const bleeding: Array<{ text: string; y: number; bottom: number }> = [];
   let visible = 0;
-  for (const text of messageTexts(view)) {
+  for (const text of texts) {
     const box = view.layout(`text:${text}`);
-    if (!box || box.clipped) continue;
+    if (!box) continue;
+    const onScreen = box.y < bottom(viewport!) && bottom(box) > viewport!.y;
+    if (!onScreen) {
+      // Fully above the clip box: virtualizer overscan, not a visible row.
+      expect({ label, text, clipped: box.clipped }).toEqual({ label, text, clipped: true });
+      continue;
+    }
     visible += 1;
-    // P11-01: zero intersection with the header's rectangle.
-    const intersects = box.y < bottom(header!) && bottom(box) > header!.y;
-    expect({ label, text, intersects }).toEqual({ label, text, intersects: false });
-    // The clip box is the only viewport a message may paint in.
-    expect({ label, text, aboveViewport: box.clipped, y: box.y >= viewport!.y - 0.5 }).toEqual({
-      label,
-      text,
-      aboveViewport: box.clipped,
-      y: true,
-    });
+    // P11-01: an on-screen leaf may not intersect the header's rectangle.
+    if (box.y < bottom(header!) && bottom(box) > header!.y) {
+      bleeding.push({ text, y: box.y, bottom: bottom(box) });
+    }
   }
+  expect({ label, bleeding }).toEqual({ label, bleeding: [] });
   expect(visible).toBeGreaterThan(0);
+  // P11-04: the clip box is present and is the only viewport the rows may
+  // paint in. This is asserted after the bleed check so an old build fails on
+  // the missing boundary, not on the missing test id.
+  expect(view.shows("id:conversation-viewport")).toBe(true);
   return { header: header!, viewport: viewport! };
 }
 
@@ -118,6 +136,26 @@ test("WEB: 390 长会话——视口与表头同宽对齐，无横向滚动、�
   await view.scroll("id:conversation-list", -300);
   await view.wait(500);
   expectNoHeaderBleed(view, "390 scrolled up");
+}, 120_000);
+
+test("WEB: 1280 发布审批滚到底——可见的附件行不跨过表头下沿", async () => {
+  const view = await app(1280);
+  if (!(await browserTarget(view))) return;
+  await openSession(view, "发布审批");
+  // The session opens at its bottom. On the base build the content is 927px
+  // tall and its last row starts at y=95: the attachment line crosses the
+  // header's 96px bottom edge by one pixel. The new clip box starts at 96 and
+  // the row starts below it.
+  const attachmentLeaves = [
+    "demo-shot.png",
+    "38 KB",
+    "image/png",
+    "下载",
+    "附件没有 fileId，只能按展示信息保留",
+    "把 0.1.0 发布到生产环境，并附上截图。",
+  ].filter((text) => view.texts().includes(text));
+  expect(attachmentLeaves.length).toBeGreaterThanOrEqual(5);
+  expectNoHeaderBleed(view, "approval bottom", attachmentLeaves);
 }, 120_000);
 
 test("WEB: 短会话——贴底、无滚动条替代物、无回到底部，表头仍实底", async () => {

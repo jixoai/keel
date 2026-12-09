@@ -33,9 +33,9 @@
 
 #### Scenario: Tab 到视口顶部的消息操作
 - **GIVEN** 键盘用户在某条消息的操作按钮上
-- **WHEN** 该按钮位于视口顶部附近
-- **THEN** 焦点环的可见部分完整落在视口内，2px 外扩 outline 不被裁
-- **AND** `scrollTop` 自动调整到能看到完整焦点环
+- **WHEN** 该按钮与视口顶边齐平
+- **THEN** 焦点环以 `outline-offset: -2px` 内缩绘制，顶部 2px band 有环像素
+- **AND** 不出现只剩左右两笔、顶部被裁的形态
 
 #### Scenario: 切换会话再返回
 - **GIVEN** 记录一个偏移位置

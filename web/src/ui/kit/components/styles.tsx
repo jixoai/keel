@@ -76,6 +76,13 @@ export const focusRing = (): StyleProp<ViewStyle> => ({
   outlineOffset: 0,
 });
 
+/** The in-transcript focus ring: the same 2px halo as `focusRing`, with
+ * `outline-offset: -2` so the stroke is drawn INSIDE the control's border box.
+ * The transcript viewport clips at its top edge (`overflow: hidden`); an
+ * outset ring on a control flush with that edge would lose its top stroke.
+ * Screens use this on every control that can sit against the clip line. */
+export const focusRingInset = (): StyleProp<ViewStyle> => ({ outlineOffset: -2 });
+
 /** The invalid/error ring (shadcn's `aria-invalid:ring-destructive/25`). */
 export const invalidRing = (): StyleProp<ViewStyle> => ({
   borderColor: color.destructive,

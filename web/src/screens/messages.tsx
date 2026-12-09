@@ -51,6 +51,7 @@ import {
   alpha,
   color,
   disabledOpacity,
+  focusRingInset,
   font,
   iconSize,
   lineHeight,
@@ -692,6 +693,7 @@ function RetryPress(props: { turnId: string; compact?: boolean }) {
       disabled={pending()}
       label={pending() ? "重试中" : "重试"}
       accessibilityLabel="重试本回合"
+      focusStyle={focusRingInset()}
       onPress={() => void store.retryTurn(props.turnId)}
     />
   );
@@ -1044,6 +1046,7 @@ function CopyPress(props: { id: string; text: string; label?: string }) {
       icon={copied() ? "check" : "file"}
       label={copied() ? "已复制" : props.label ?? "复制"}
       accessibilityLabel={props.label ?? "复制"}
+      focusStyle={focusRingInset()}
       onPress={copy}
     />
   );
@@ -1825,6 +1828,7 @@ export function QueuePanel(props: { queue: QueueItemView[]; onRemove?: (requestI
                 icon="x"
                 label="移出队列"
                 size="sm"
+                focusStyle={focusRingInset()}
                 onPress={() => props.onRemove?.(item.requestId)}
               />
             </If>
@@ -1868,6 +1872,7 @@ export function EmptyConversation(props: { onSuggestion: (text: string) => void;
               variant="secondary"
               label={text}
               accessibilityLabel={`使用建议 ${text}`}
+              focusStyle={focusRingInset()}
               onPress={() => props.onSuggestion(text)}
             />
           ))}

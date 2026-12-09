@@ -469,7 +469,7 @@ function LlmConversation(props: {
               maintainVisibleContentPosition={{ autoscrollToBottomThreshold: 48 }}
               scrollbar={platform.idiom === "terminal" ? false : undefined}
               style={{ flex: 1, minHeight: 0 }}
-              contentStyle={{ paddingTop: space["2xl"], paddingBottom: space.xl }}
+              contentStyle={{ paddingTop: space["2xl"], paddingBottom: space.md }}
               onScroll={(event) => {
                 const id = store.activeId();
                 // A restore in flight is not a reader's intent: re-apply the

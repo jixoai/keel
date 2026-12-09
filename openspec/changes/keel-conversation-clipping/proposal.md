@@ -32,6 +32,11 @@
   色偏与高光，不再来自让正文透出。
 - `web/src/ui/kit/layout/composer-dock.tsx`：不改结构；确认 dock 仍在流内、位于
   视口之外，横幅/输入框变高只压缩视口，`maintainVisibleContentPosition` 继续补偿阅读位置。
+- 焦点环内缩：`focusRingInset()`（`outline-offset: -2px`）通过 `Button`/`IconButton`
+  的 `focusStyle` 应用到 transcript 内可聚焦控件（消息操作、附件下载/重试、命令卡
+  展开/复制），避免 2px 外扩 outline 被视口裁掉。
+- 表头不再保留 `backdrop-filter`：实底之上无可模糊内容，去掉 26px blur 的合成成本，
+  只留 `color.panel` 色偏与高光。
 - 不改 store 契约、`ToolCallView`、`TurnErrorState`；不改后端；不引入新的滚动写者。
 
 ## Capabilities
@@ -53,6 +58,9 @@
 - `web/src/ui/kit/layout/workspace-shell.tsx`
 - `web/src/screens/conversation.web.test.tsx`（新增，真实浏览器视口 + 只读截图）
 - `web/src/screens/conversation.tui.test.tsx`（TUI 结构/短会话/只读）
+- `web/src/screens/messages.tsx`、`web/src/screens/attachment-row.tsx`、
+  `web/src/screens/command-invocation.tsx`、`web/src/ui/kit/components/{button,styles}.tsx`
+  （焦点环内缩）
 - `scripts/conversation-clipping-evidence.mjs`（几何 JSON + 截图 + 报告）
 - 不改：`web/src/data/store.ts`、`web/src/screens/messages.tsx`（`ToolCallView` /
   `TurnErrorState` 的契约与实现）、Go 侧任何文件。

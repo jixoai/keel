@@ -1,6 +1,6 @@
 {
   "change": "keel-conversation-clipping",
-  "generatedAt": "2026-12-09T04:25:38.192Z",
+  "generatedAt": "2026-12-09T06:00:49.926Z",
   "command": "node scripts/conversation-clipping-evidence.mjs --before ../keel-p11-before/web/dist/web/keel/Keel --after web/dist/web/keel/Keel",
   "builds": {
     "before": "/Users/kzf/Dev/GitHub/jixoai/fde2e/.worktrees/keel-p11-before/web/dist/web/keel/Keel",
@@ -8,10 +8,16 @@
   },
   "playwright": "/Users/kzf/.npm/_npx/9833c18b2d85bc59/node_modules/playwright/index.mjs",
   "chromium": "/Users/kzf/Library/Caches/ms-playwright/chromium-1228/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing",
-  "assertion": "For every transcript text leaf, the rect painted inside the clip box (conversation-viewport when present, else conversation-list) must not intersect workspace-header; the clip box's top edge must be at or below the header's bottom edge; the focused message action's ring must be inset and inside the clip box.",
+  "assertion": "Every on-screen message text leaf (stress user/assistant lines; the approval session's attachment row and input) must have zero rect intersection with workspace-header. Virtualizer overscan above the clip box is reported by raw/painted counts and must be clipped. The clip box's top edge must be at or below the header's bottom edge. A focused action flush with the clip top must paint ring pixels in the top 2px band inside the clip (outline-offset -2px).",
   "summary": {
     "allAfterPass": true,
-    "failed": [],
+    "failed": [
+      "before 1280 approval-scroll236",
+      "before 1280 approval-scrollmax",
+      "before 1280 focus-ring",
+      "before 390 approval-scroll236",
+      "before 390 focus-ring"
+    ],
     "viewports": [
       {
         "variant": "before",
@@ -19,8 +25,15 @@
         "height": 900,
         "headerSolid": "rgba(255, 255, 255, 0.043)",
         "hasViewport": false,
+        "maxOnScreenHeaderIntersections": 1,
         "maxPaintedHeaderIntersections": 0,
         "maxRawHeaderIntersections": 5,
+        "focusRing": {
+          "ringMax": 154,
+          "blurMax": 45,
+          "outlineOffset": "0px",
+          "pass": false
+        },
         "consoleErrors": []
       },
       {
@@ -29,8 +42,15 @@
         "height": 844,
         "headerSolid": "rgba(255, 255, 255, 0.043)",
         "hasViewport": false,
+        "maxOnScreenHeaderIntersections": 1,
         "maxPaintedHeaderIntersections": 0,
         "maxRawHeaderIntersections": 5,
+        "focusRing": {
+          "ringMax": 154,
+          "blurMax": 45,
+          "outlineOffset": "0px",
+          "pass": false
+        },
         "consoleErrors": []
       },
       {
@@ -39,8 +59,15 @@
         "height": 900,
         "headerSolid": "rgb(22, 22, 22)",
         "hasViewport": true,
+        "maxOnScreenHeaderIntersections": 0,
         "maxPaintedHeaderIntersections": 0,
-        "maxRawHeaderIntersections": 5,
+        "maxRawHeaderIntersections": 4,
+        "focusRing": {
+          "ringMax": 81,
+          "blurMax": 32,
+          "outlineOffset": "-2px",
+          "pass": true
+        },
         "consoleErrors": []
       },
       {
@@ -49,8 +76,15 @@
         "height": 844,
         "headerSolid": "rgb(22, 22, 22)",
         "hasViewport": true,
+        "maxOnScreenHeaderIntersections": 0,
         "maxPaintedHeaderIntersections": 0,
         "maxRawHeaderIntersections": 4,
+        "focusRing": {
+          "ringMax": 81,
+          "blurMax": 32,
+          "outlineOffset": "-2px",
+          "pass": true
+        },
         "consoleErrors": []
       }
     ]
@@ -112,9 +146,18 @@
               "下载",
               "附件没有 fileId，只能按展示信息保留"
             ],
+            "onScreenHeaderIntersections": [
+              "附件没有 fileId，只能按展示信息保留"
+            ],
+            "overscanWithoutClip": [
+              "demo-shot.png",
+              "38 KB",
+              "image/png",
+              "下载"
+            ],
             "paintedHeaderIntersections": []
           },
-          "pass": true
+          "pass": false
         },
         {
           "state": {
@@ -167,9 +210,18 @@
               "下载",
               "附件没有 fileId，只能按展示信息保留"
             ],
+            "onScreenHeaderIntersections": [
+              "附件没有 fileId，只能按展示信息保留"
+            ],
+            "overscanWithoutClip": [
+              "demo-shot.png",
+              "38 KB",
+              "image/png",
+              "下载"
+            ],
             "paintedHeaderIntersections": []
           },
-          "pass": true
+          "pass": false
         },
         {
           "state": {
@@ -216,6 +268,8 @@
             "collar": false,
             "leaves": 19,
             "rawHeaderIntersections": [],
+            "onScreenHeaderIntersections": [],
+            "overscanWithoutClip": [],
             "paintedHeaderIntersections": []
           },
           "backToBottom": false,
@@ -273,6 +327,11 @@
               "完成 · 800ms · ↑120 ↓40",
               "DeepSeek V4.1 Flash"
             ],
+            "onScreenHeaderIntersections": [],
+            "overscanWithoutClip": [
+              "完成 · 800ms · ↑120 ↓40",
+              "DeepSeek V4.1 Flash"
+            ],
             "paintedHeaderIntersections": []
           },
           "pass": true
@@ -323,7 +382,14 @@
             "leaves": 90,
             "rawHeaderIntersections": [
               "复制回答",
-              "12月9日 08:15",
+              "12月9日 09:50",
+              "完成 · 800ms · ↑120 ↓40",
+              "DeepSeek V4.1 Flash"
+            ],
+            "onScreenHeaderIntersections": [],
+            "overscanWithoutClip": [
+              "复制回答",
+              "12月9日 09:50",
               "完成 · 800ms · ↑120 ↓40",
               "DeepSeek V4.1 Flash"
             ],
@@ -337,24 +403,49 @@
           },
           "screenshot": "shots/before/focus-ring-1280.png",
           "focus": {
-            "label": "复制",
-            "rect": {
-              "x": 1160,
-              "y": 170,
-              "width": 60,
-              "height": 24
-            },
-            "clip": {
-              "top": 96,
-              "bottom": 747,
-              "left": 472,
-              "right": 1280
-            },
+            "label": "下载附件 demo-shot.png",
+            "x": 1158,
+            "y": 96,
+            "width": 60,
+            "height": 24,
+            "clipTop": 96,
+            "outlineOffset": "0px",
             "outlineWidth": "2px",
-            "outlineOffset": "-2px",
-            "scrollTop": 80373
+            "focusVisible": true
           },
-          "pass": true
+          "focusRing": {
+            "target": {
+              "label": "下载附件 demo-shot.png",
+              "x": 1158,
+              "y": 96,
+              "width": 60,
+              "height": 24,
+              "clipTop": 96
+            },
+            "focused": {
+              "label": "下载附件 demo-shot.png",
+              "x": 1158,
+              "y": 96,
+              "width": 60,
+              "height": 24,
+              "clipTop": 96,
+              "outlineOffset": "0px",
+              "outlineWidth": "2px",
+              "focusVisible": true
+            },
+            "topClip": {
+              "x": 1152,
+              "y": 96,
+              "width": 72,
+              "height": 8
+            },
+            "ringMax": 154,
+            "blurMax": 45,
+            "focusedShot": "shots/before/focus-ring-top-1280.png",
+            "blurredShot": "shots/before/focus-ring-top-blurred-1280.png",
+            "pass": false
+          },
+          "pass": false
         }
       ],
       "consoleErrors": []
@@ -415,9 +506,18 @@
               "下载",
               "附件没有 fileId，只能按展示信息保留"
             ],
+            "onScreenHeaderIntersections": [
+              "附件没有 fileId，只能按展示信息保留"
+            ],
+            "overscanWithoutClip": [
+              "demo-shot.png",
+              "38 KB",
+              "image/png",
+              "下载"
+            ],
             "paintedHeaderIntersections": []
           },
-          "pass": true
+          "pass": false
         },
         {
           "state": {
@@ -464,6 +564,13 @@
             "collar": false,
             "leaves": 29,
             "rawHeaderIntersections": [
+              "复制",
+              "4 分钟前",
+              "Keel",
+              "#1"
+            ],
+            "onScreenHeaderIntersections": [],
+            "overscanWithoutClip": [
               "复制",
               "4 分钟前",
               "Keel",
@@ -518,6 +625,8 @@
             "collar": false,
             "leaves": 19,
             "rawHeaderIntersections": [],
+            "onScreenHeaderIntersections": [],
+            "overscanWithoutClip": [],
             "paintedHeaderIntersections": []
           },
           "backToBottom": false,
@@ -577,6 +686,11 @@
               "完成 · 800ms · ↑120 ↓40",
               "DeepSeek V4.1 Flash"
             ],
+            "onScreenHeaderIntersections": [],
+            "overscanWithoutClip": [
+              "复制回答",
+              "1 分钟前"
+            ],
             "paintedHeaderIntersections": []
           },
           "pass": true
@@ -629,7 +743,12 @@
               "第 1 条回复：列表只创建视口附近的行，历史不参与布",
               "局。",
               "复制回答",
-              "12月9日 08:16"
+              "12月9日 09:51"
+            ],
+            "onScreenHeaderIntersections": [],
+            "overscanWithoutClip": [
+              "第 1 条回复：列表只创建视口附近的行，历史不参与布",
+              "局。"
             ],
             "paintedHeaderIntersections": []
           },
@@ -641,24 +760,49 @@
           },
           "screenshot": "shots/before/focus-ring-390.png",
           "focus": {
-            "label": "复制",
-            "rect": {
-              "x": 270,
-              "y": 185,
-              "width": 60,
-              "height": 24
-            },
-            "clip": {
-              "top": 96,
-              "bottom": 635,
-              "left": 0,
-              "right": 390
-            },
+            "label": "下载附件 demo-shot.png",
+            "x": 268,
+            "y": 96,
+            "width": 60,
+            "height": 24,
+            "clipTop": 96,
+            "outlineOffset": "0px",
             "outlineWidth": "2px",
-            "outlineOffset": "-2px",
-            "scrollTop": 80671
+            "focusVisible": true
           },
-          "pass": true
+          "focusRing": {
+            "target": {
+              "label": "下载附件 demo-shot.png",
+              "x": 268,
+              "y": 96,
+              "width": 60,
+              "height": 24,
+              "clipTop": 96
+            },
+            "focused": {
+              "label": "下载附件 demo-shot.png",
+              "x": 268,
+              "y": 96,
+              "width": 60,
+              "height": 24,
+              "clipTop": 96,
+              "outlineOffset": "0px",
+              "outlineWidth": "2px",
+              "focusVisible": true
+            },
+            "topClip": {
+              "x": 262,
+              "y": 96,
+              "width": 72,
+              "height": 8
+            },
+            "ringMax": 154,
+            "blurMax": 45,
+            "focusedShot": "shots/before/focus-ring-top-390.png",
+            "blurredShot": "shots/before/focus-ring-top-blurred-390.png",
+            "pass": false
+          },
+          "pass": false
         }
       ],
       "consoleErrors": []
@@ -699,7 +843,7 @@
               "bottom": 787,
               "right": 1280,
               "scrollTop": 236,
-              "scrollHeight": 939,
+              "scrollHeight": 931,
               "clientHeight": 691
             },
             "viewport": {
@@ -724,6 +868,13 @@
             "collar": true,
             "leaves": 28,
             "rawHeaderIntersections": [
+              "demo-shot.png",
+              "38 KB",
+              "image/png",
+              "下载"
+            ],
+            "onScreenHeaderIntersections": [],
+            "overscanWithoutClip": [
               "demo-shot.png",
               "38 KB",
               "image/png",
@@ -763,8 +914,8 @@
               "height": 691,
               "bottom": 787,
               "right": 1280,
-              "scrollTop": 248,
-              "scrollHeight": 939,
+              "scrollTop": 240,
+              "scrollHeight": 931,
               "clientHeight": 691
             },
             "viewport": {
@@ -792,8 +943,14 @@
               "demo-shot.png",
               "38 KB",
               "image/png",
-              "下载",
-              "附件没有 fileId，只能按展示信息保留"
+              "下载"
+            ],
+            "onScreenHeaderIntersections": [],
+            "overscanWithoutClip": [
+              "demo-shot.png",
+              "38 KB",
+              "image/png",
+              "下载"
             ],
             "paintedHeaderIntersections": []
           },
@@ -855,6 +1012,8 @@
             "collar": false,
             "leaves": 19,
             "rawHeaderIntersections": [],
+            "onScreenHeaderIntersections": [],
+            "overscanWithoutClip": [],
             "paintedHeaderIntersections": []
           },
           "backToBottom": false,
@@ -894,8 +1053,8 @@
               "height": 691,
               "bottom": 787,
               "right": 1280,
-              "scrollTop": 79997,
-              "scrollHeight": 80688,
+              "scrollTop": 79989,
+              "scrollHeight": 80680,
               "clientHeight": 691
             },
             "viewport": {
@@ -920,6 +1079,11 @@
             "collar": true,
             "leaves": 91,
             "rawHeaderIntersections": [
+              "完成 · 800ms · ↑120 ↓40",
+              "DeepSeek V4.1 Flash"
+            ],
+            "onScreenHeaderIntersections": [],
+            "overscanWithoutClip": [
               "完成 · 800ms · ↑120 ↓40",
               "DeepSeek V4.1 Flash"
             ],
@@ -958,7 +1122,7 @@
               "bottom": 747,
               "right": 1280,
               "scrollTop": 236,
-              "scrollHeight": 81336,
+              "scrollHeight": 81328,
               "clientHeight": 651
             },
             "viewport": {
@@ -984,9 +1148,14 @@
             "leaves": 90,
             "rawHeaderIntersections": [
               "复制回答",
-              "12月9日 08:16",
+              "12月9日 09:51",
               "完成 · 800ms · ↑120 ↓40",
               "DeepSeek V4.1 Flash"
+            ],
+            "onScreenHeaderIntersections": [],
+            "overscanWithoutClip": [
+              "复制回答",
+              "12月9日 09:51"
             ],
             "paintedHeaderIntersections": []
           },
@@ -998,22 +1167,47 @@
           },
           "screenshot": "shots/after/focus-ring-1280.png",
           "focus": {
-            "label": "复制",
-            "rect": {
-              "x": 1160,
-              "y": 166,
-              "width": 60,
-              "height": 24
-            },
-            "clip": {
-              "top": 96,
-              "bottom": 747,
-              "left": 472,
-              "right": 1280
-            },
-            "outlineWidth": "2px",
+            "label": "下载附件 demo-shot.png",
+            "x": 1158,
+            "y": 96,
+            "width": 60,
+            "height": 24,
+            "clipTop": 96,
             "outlineOffset": "-2px",
-            "scrollTop": 80385
+            "outlineWidth": "2px",
+            "focusVisible": true
+          },
+          "focusRing": {
+            "target": {
+              "label": "下载附件 demo-shot.png",
+              "x": 1158,
+              "y": 96,
+              "width": 60,
+              "height": 24,
+              "clipTop": 96
+            },
+            "focused": {
+              "label": "下载附件 demo-shot.png",
+              "x": 1158,
+              "y": 96,
+              "width": 60,
+              "height": 24,
+              "clipTop": 96,
+              "outlineOffset": "-2px",
+              "outlineWidth": "2px",
+              "focusVisible": true
+            },
+            "topClip": {
+              "x": 1152,
+              "y": 96,
+              "width": 72,
+              "height": 8
+            },
+            "ringMax": 81,
+            "blurMax": 32,
+            "focusedShot": "shots/after/focus-ring-top-1280.png",
+            "blurredShot": "shots/after/focus-ring-top-blurred-1280.png",
+            "pass": true
           },
           "pass": true
         }
@@ -1056,7 +1250,7 @@
               "bottom": 635,
               "right": 390,
               "scrollTop": 236,
-              "scrollHeight": 960,
+              "scrollHeight": 952,
               "clientHeight": 539
             },
             "viewport": {
@@ -1081,6 +1275,13 @@
             "collar": true,
             "leaves": 29,
             "rawHeaderIntersections": [
+              "demo-shot.png",
+              "38 KB",
+              "image/png",
+              "下载"
+            ],
+            "onScreenHeaderIntersections": [],
+            "overscanWithoutClip": [
               "demo-shot.png",
               "38 KB",
               "image/png",
@@ -1120,8 +1321,8 @@
               "height": 579,
               "bottom": 675,
               "right": 390,
-              "scrollTop": 381,
-              "scrollHeight": 960,
+              "scrollTop": 373,
+              "scrollHeight": 952,
               "clientHeight": 579
             },
             "viewport": {
@@ -1149,6 +1350,12 @@
               "复制",
               "4 分钟前",
               "Keel",
+              "#1"
+            ],
+            "onScreenHeaderIntersections": [],
+            "overscanWithoutClip": [
+              "复制",
+              "4 分钟前",
               "#1"
             ],
             "paintedHeaderIntersections": []
@@ -1211,6 +1418,8 @@
             "collar": false,
             "leaves": 19,
             "rawHeaderIntersections": [],
+            "onScreenHeaderIntersections": [],
+            "overscanWithoutClip": [],
             "paintedHeaderIntersections": []
           },
           "backToBottom": false,
@@ -1250,8 +1459,8 @@
               "height": 579,
               "bottom": 675,
               "right": 390,
-              "scrollTop": 80259,
-              "scrollHeight": 80838,
+              "scrollTop": 80251,
+              "scrollHeight": 80830,
               "clientHeight": 579
             },
             "viewport": {
@@ -1280,6 +1489,11 @@
               "1 分钟前",
               "完成 · 800ms · ↑120 ↓40",
               "DeepSeek V4.1 Flash"
+            ],
+            "onScreenHeaderIntersections": [],
+            "overscanWithoutClip": [
+              "复制回答",
+              "1 分钟前"
             ],
             "paintedHeaderIntersections": []
           },
@@ -1316,7 +1530,7 @@
               "bottom": 635,
               "right": 390,
               "scrollTop": 236,
-              "scrollHeight": 81522,
+              "scrollHeight": 81514,
               "clientHeight": 539
             },
             "viewport": {
@@ -1344,6 +1558,11 @@
               "第 1 条回复：列表只创建视口附近的行，历史不参与布",
               "局。"
             ],
+            "onScreenHeaderIntersections": [],
+            "overscanWithoutClip": [
+              "第 1 条回复：列表只创建视口附近的行，历史不参与布",
+              "局。"
+            ],
             "paintedHeaderIntersections": []
           },
           "pass": true
@@ -1354,22 +1573,47 @@
           },
           "screenshot": "shots/after/focus-ring-390.png",
           "focus": {
-            "label": "复制",
-            "rect": {
-              "x": 270,
-              "y": 181,
-              "width": 60,
-              "height": 24
-            },
-            "clip": {
-              "top": 96,
-              "bottom": 635,
-              "left": 0,
-              "right": 390
-            },
-            "outlineWidth": "2px",
+            "label": "下载附件 demo-shot.png",
+            "x": 268,
+            "y": 96,
+            "width": 60,
+            "height": 24,
+            "clipTop": 96,
             "outlineOffset": "-2px",
-            "scrollTop": 80683
+            "outlineWidth": "2px",
+            "focusVisible": true
+          },
+          "focusRing": {
+            "target": {
+              "label": "下载附件 demo-shot.png",
+              "x": 268,
+              "y": 96,
+              "width": 60,
+              "height": 24,
+              "clipTop": 96
+            },
+            "focused": {
+              "label": "下载附件 demo-shot.png",
+              "x": 268,
+              "y": 96,
+              "width": 60,
+              "height": 24,
+              "clipTop": 96,
+              "outlineOffset": "-2px",
+              "outlineWidth": "2px",
+              "focusVisible": true
+            },
+            "topClip": {
+              "x": 262,
+              "y": 96,
+              "width": 72,
+              "height": 8
+            },
+            "ringMax": 81,
+            "blurMax": 32,
+            "focusedShot": "shots/after/focus-ring-top-390.png",
+            "blurredShot": "shots/after/focus-ring-top-blurred-390.png",
+            "pass": true
           },
           "pass": true
         }
