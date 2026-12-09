@@ -9,6 +9,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"path/filepath"
 	"testing"
 	"time"
@@ -165,29 +166,51 @@ func TestSQLiteTenantWatchRecoversAfterProbeDeath(t *testing.T) {
 	st := openSQLiteTestStore(t, control)
 	tenant, _ := mustCreateSQLiteScope(t, st)
 	backend := sqliteBackendOf(t, st)
+	// Warm the second Store's tenant file before the probe exists: its first
+	// open commits the guard-trigger refresh, which a live probe would report
+	// as a wake and a recovery assertion could misread as the writer's commit.
+	stB := openSQLiteTestStore(t, control)
+	if _, err := stB.ListTeamBots(ctx, tenant, true, 1); err != nil {
+		t.Fatalf("warm second store's tenant file: %v", err)
+	}
 
 	wake, cancel := st.SubscribeIdentityEvents(tenant)
 	defer cancel()
 	waitForWatch(t, "initial probe", func() bool { return backend.activeWatches() == 1 })
+	drainWakes(wake)
 
-	st.watchMu.Lock()
-	first := st.watchTenants[tenant]
-	st.watchMu.Unlock()
-	if first == nil || first.stop == nil {
-		t.Fatal("the first subscription did not publish a stoppable probe entry")
-	}
+	var first *tenantEventWatch
+	var stopFirst func()
+	waitForWatch(t, "first probe entry published", func() bool {
+		st.watchMu.Lock()
+		defer st.watchMu.Unlock()
+		first = st.watchTenants[tenant]
+		if first == nil || first.stop == nil {
+			return false
+		}
+		stopFirst = first.stop
+		return true
+	})
 	// Kill the probe the way a failed data_version read does: the adapter closes
 	// wake and the store's fanout goroutine exits. No subscriber canceled.
-	first.stop()
+	stopFirst()
 
 	waitForWatch(t, "replacement probe for the live subscriber", func() bool {
 		st.watchMu.Lock()
 		current := st.watchTenants[tenant]
+		live := current != nil && current != first && !current.dead
 		st.watchMu.Unlock()
-		return current != nil && current != first && !current.dead && backend.activeWatches() == 1
+		return live && backend.activeWatches() == 1
 	})
+	// A replacement baselines at the current data_version, so it publishes one
+	// coarse wake covering commits made while no probe ran. Consume it before
+	// writing, so the next wake is unambiguously the write's.
+	select {
+	case <-wake:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the replacement probe did not publish the outage-covering wake")
+	}
 
-	stB := openSQLiteTestStore(t, control)
 	if _, err := stB.CreateTeamBot(ctx, TeamBotRecord{
 		TenantID: tenant, ID: "team-after-probe-death", Name: "After Death",
 		Mission: "recovery probe", Roster: json.RawMessage(`[{"botId":"owner","role":"captain"}]`),
@@ -200,6 +223,22 @@ func TestSQLiteTenantWatchRecoversAfterProbeDeath(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("the replacement probe did not wake the live subscriber")
 	}
+	// The wake is a signal, never delivery: the row must be readable from the
+	// first Store after it.
+	bots, err := st.ListTeamBots(ctx, tenant, true, 10)
+	if err != nil {
+		t.Fatalf("list team bots after the recovery wake: %v", err)
+	}
+	found := false
+	for _, bot := range bots {
+		if bot.ID == "team-after-probe-death" {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("the recovery wake did not accompany a visible row: %+v", bots)
+	}
 
 	// A later subscriber also recovers: cancel the replacement, then subscribe
 	// again and prove a fresh probe fires.
@@ -210,6 +249,7 @@ func TestSQLiteTenantWatchRecoversAfterProbeDeath(t *testing.T) {
 	again, cancelAgain := st.SubscribeIdentityEvents(tenant)
 	defer cancelAgain()
 	waitForWatch(t, "fresh probe for a later subscriber", func() bool { return backend.activeWatches() == 1 })
+	drainWakes(again)
 	if _, err := stB.CreateTeamBot(ctx, TeamBotRecord{
 		TenantID: tenant, ID: "team-after-reconnect", Name: "After Reconnect",
 		Mission: "recovery probe 2", Roster: json.RawMessage(`[{"botId":"owner","role":"captain"}]`),
@@ -221,5 +261,90 @@ func TestSQLiteTenantWatchRecoversAfterProbeDeath(t *testing.T) {
 	case <-again:
 	case <-time.After(2 * time.Second):
 		t.Fatal("a later subscriber did not start a working probe")
+	}
+}
+
+// TestSQLiteTenantWatchRecoversAfterStartFailure pins the startup-failure
+// contract: a probe whose start fails must not leave a dead entry that later
+// subscribers share. The entry retries with bounded backoff, and when a start
+// finally succeeds it publishes one coarse wake so a write committed during the
+// outage is not silently absorbed by the new probe's baseline.
+func TestSQLiteTenantWatchRecoversAfterStartFailure(t *testing.T) {
+	ctx := context.Background()
+	control := filepath.Join(t.TempDir(), "control.db")
+	st := openSQLiteTestStore(t, control)
+	tenant, _ := mustCreateSQLiteScope(t, st)
+	backend := sqliteBackendOf(t, st)
+	stB := openSQLiteTestStore(t, control)
+	if _, err := stB.ListTeamBots(ctx, tenant, true, 1); err != nil {
+		t.Fatalf("warm second store's tenant file: %v", err)
+	}
+
+	// Queue one injected start failure: the probe that would have started is
+	// stopped and the entry retries.
+	st.watchMu.Lock()
+	if st.failWatch == nil {
+		st.failWatch = make(map[uuid.UUID]error)
+	}
+	st.failWatch[tenant] = errors.New("injected transient start failure")
+	st.watchMu.Unlock()
+
+	wake, cancel := st.SubscribeIdentityEvents(tenant)
+	defer cancel()
+	// The retry chain runs 100ms after the failure; the probe then baselines at
+	// the version current at that moment.
+	waitForWatch(t, "probe recovers after a failed start", func() bool {
+		st.watchMu.Lock()
+		current := st.watchTenants[tenant]
+		live := current != nil && current.stop != nil && !current.retry
+		st.watchMu.Unlock()
+		return live && backend.activeWatches() == 1
+	})
+	// The recovery wake covers writes the failed start could not observe. Drain
+	// it, then prove the post-recovery probe still fires for a later commit.
+	select {
+	case <-wake:
+	case <-time.After(2 * time.Second):
+		t.Fatal("a recovered probe did not publish the outage-covering wake")
+	}
+	drainWakes(wake)
+
+	if _, err := stB.CreateTeamBot(ctx, TeamBotRecord{
+		TenantID: tenant, ID: "team-after-start-failure", Name: "After Start Failure",
+		Mission: "recovery after start failure", Roster: json.RawMessage(`[{"botId":"owner","role":"captain"}]`),
+		Revision: 1, ContentHash: "hash-after-start-failure",
+	}); err != nil {
+		t.Fatalf("write after the recovered start: %v", err)
+	}
+	select {
+	case <-wake:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the recovered probe did not wake the live subscriber")
+	}
+	bots, err := st.ListTeamBots(ctx, tenant, true, 10)
+	if err != nil {
+		t.Fatalf("list team bots after the start-failure recovery: %v", err)
+	}
+	found := false
+	for _, bot := range bots {
+		if bot.ID == "team-after-start-failure" {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("the recovered probe's wake did not accompany a visible row: %+v", bots)
+	}
+}
+
+// drainWakes consumes every currently queued wake on sub, so a later assertion
+// is about the commit it makes and not about setup bookkeeping.
+func drainWakes(sub <-chan struct{}) {
+	for {
+		select {
+		case <-sub:
+		default:
+			return
+		}
 	}
 }

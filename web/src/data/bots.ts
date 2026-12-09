@@ -632,11 +632,12 @@ class BotAccessStore {
 
   // ---- one Bot -------------------------------------------------------------
 
-  async loadBot(botId: string): Promise<void> {
+  async loadBot(botId: string, options: { force?: boolean } = {}): Promise<void> {
     const api = this.api();
     const token = ++this.botToken;
     this.botDetailId.set(botId);
     this.botStale.set(false);
+    const force = options.force === true;
     if (!api?.getBot) {
       this.botDetailError.set({ status: null, message: "这个传输不提供 Bot 详情。", unavailable: true });
       return;
@@ -658,9 +659,18 @@ class BotAccessStore {
     try {
       const bot = await api.getBot(botId);
       if (token !== this.botToken) return;
+      // A refresh can be in flight when the reader types. Applying the server
+      // detail would replace the newer draft, so the draft (and the stale
+      // affordance) win instead; the list row still takes the server's answer.
+      // An explicit apply (the stale affordance's 应用服务端) sets force.
+      const edited = !force && this.botDetail()?.botId === botId && this.botChanges().length > 0;
       this.botDetail.set(bot);
-      this.botDraft.set(draftOf(bot));
-      this.botSaved.set(draftOf(bot));
+      if (edited) {
+        this.botStale.set(true);
+      } else {
+        this.botDraft.set(draftOf(bot));
+        this.botSaved.set(draftOf(bot));
+      }
       this.bots.update((rows) => rows.map((row) => (row.botId === bot.botId ? { ...row, ...bot } : row)));
       this.ensureProfiles();
       if (can("permission.read") && identityAccess.groups().length === 0 && !identityAccess.groupsLoading() && identityAccess.groupsError() === null) {
@@ -889,7 +899,7 @@ class BotAccessStore {
           ? `这个 Bot 刚被改过（版本冲突）。先刷新，再核对你的修改，避免覆盖对方的改动。`
           : failure.message,
       );
-      await this.loadBot(bot.botId);
+      await this.loadBot(bot.botId, { force: true });
       // Keep the reader's intent after the re-read so a retry sends only what is
       // left; the diff is computed against the server's fresh state.
       this.botDraft.set(draft);
@@ -1207,11 +1217,12 @@ class BotAccessStore {
 
   // ---- one TeamBot ---------------------------------------------------------
 
-  async loadTeam(teamId: string): Promise<void> {
+  async loadTeam(teamId: string, options: { force?: boolean } = {}): Promise<void> {
     const api = this.api();
     const token = ++this.teamToken;
     this.teamDetailId.set(teamId);
     this.teamStale.set(false);
+    const force = options.force === true;
     if (!api?.getTeamBot) {
       this.teamDetailError.set({ status: null, message: "这个传输不提供团队详情。", unavailable: true });
       return;
@@ -1228,10 +1239,18 @@ class BotAccessStore {
     try {
       const team = await api.getTeamBot(teamId);
       if (token !== this.teamToken) return;
+      // Same in-flight rule as loadBot: a newer mission/roster draft survives
+      // the response and the stale affordance appears; the list row still
+      // takes the server's answer.
+      const edited = !force && this.teamDetail()?.teamBotId === teamId && this.teamChanges().length > 0;
       this.teamDetail.set(team);
-      const draft = { mission: team.mission, roster: team.roster.map((seat) => ({ ...seat })) };
-      this.teamDraft.set(draft);
-      this.teamSaved.set({ mission: draft.mission, roster: draft.roster.map((seat) => ({ ...seat })) });
+      if (edited) {
+        this.teamStale.set(true);
+      } else {
+        const draft = { mission: team.mission, roster: team.roster.map((seat) => ({ ...seat })) };
+        this.teamDraft.set(draft);
+        this.teamSaved.set({ mission: draft.mission, roster: draft.roster.map((seat) => ({ ...seat })) });
+      }
       this.teams.update((rows) => rows.map((row) => (row.teamBotId === team.teamBotId ? { ...row, ...team } : row)));
       this.ensureBots();
     } catch (error) {
@@ -1365,7 +1384,7 @@ class BotAccessStore {
           ? "这个团队刚被改过（版本已更新）。先刷新，再核对你的修改，避免覆盖对方的改动。"
           : failure.message,
       );
-      await this.loadTeam(team.teamBotId);
+      await this.loadTeam(team.teamBotId, { force: true });
       this.teamDraft.set(intended);
       return { ok: false, applied: 0, total: changes.length };
     } finally {
@@ -1965,7 +1984,7 @@ class BotAccessStore {
   async applyStaleBot(): Promise<void> {
     const botId = this.botDetailId();
     this.botStale.set(false);
-    if (botId) await this.loadBot(botId);
+    if (botId) await this.loadBot(botId, { force: true });
   }
 
   /** Keep the dirty Bot draft. The next save takes the normal save path, so
@@ -1978,7 +1997,7 @@ class BotAccessStore {
   async applyStaleTeam(): Promise<void> {
     const teamId = this.teamDetailId();
     this.teamStale.set(false);
-    if (teamId) await this.loadTeam(teamId);
+    if (teamId) await this.loadTeam(teamId, { force: true });
   }
 
   /** Keep the dirty TeamBot mission/roster draft. */

@@ -40,8 +40,18 @@
       `go test ./internal/store/ -run TestSQLiteTenantWatchRecoversAfterProbeDeath`.
 - [x] 3.4 An `all` fact refreshes the session list only when it was loaded and
       `session.read` is held; an unloaded or revoked projection issues no
-      request. Verify:
-      `identity stream: an all fact never fetches an unloaded or denied sessions projection`.
+      request, and a fact that lands during the initial read queues one trailing
+      read. Verify:
+      `identity stream: an all fact never fetches an unloaded or denied sessions projection`
+      and `identity stream: an all fact during the initial session read queues one trailing read`.
+- [x] 3.5 A detail read already in flight re-checks the draft when the response
+      lands: an edit typed during the request survives with the stale affordance.
+      Verify: `identity stream: an all fact keeps a Bot draft typed while the detail read is in flight`
+      and the TeamBot counterpart.
+- [x] 3.6 A failed probe start retries with bounded backoff; the successful retry
+      publishes one coarse wake covering writes made during the outage, and an
+      exhausted chain drops the entry for a fresh later probe. Verify:
+      `go test ./internal/store/ -run TestSQLiteTenantWatchRecoversAfterStartFailure`.
 
 ## 4. Regression and evidence
 

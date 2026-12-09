@@ -309,11 +309,13 @@ class IdentityStream {
       safe(() => botAccess.refreshForEvent(kinds)),
       safe(() => shares.refreshForEvent(kinds)),
     ]);
-    if (kinds.has("sessions") && store.sessionsLoaded() && can("session.read")) {
+    if (kinds.has("sessions") && can("session.read") && (store.sessionsLoaded() || store.sessionsReading())) {
       // A coarse `all` fact names no projection. Re-read the session list only
-      // when the signed-in reader had actually loaded it and holds the key: an
-      // unopened chapter, or a principal the route would 403, stays quiet
-      // instead of issuing a read the capability gate rejects.
+      // when the signed-in reader had loaded it (or is reading it now) and
+      // holds the key: an unopened chapter, or a principal the route would 403,
+      // stays quiet instead of issuing a read the capability gate rejects. The
+      // in-flight case is not dropped: store.refreshSessions queues one
+      // trailing read so a change made during the first read is observed.
       await safe(() => store.refreshSessions());
     }
     if (kinds.has("plugins") && store.plugins() !== null) {

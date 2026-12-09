@@ -615,3 +615,180 @@ test("identity stream: an all fact keeps a dirty TeamBot draft and updates the l
 
   identityStream.stop();
 });
+
+/** A promise a test releases by hand, for a delayed server response. */
+const deferred = (): { promise: Promise<void>; release: () => void } => {
+  let release: () => void = () => {};
+  const promise = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { promise, release };
+};
+
+test("identity stream: an all fact keeps a Bot draft typed while the detail read is in flight", async () => {
+  const stream = liveStream();
+  let botListCalls = 0;
+  let botDetailCalls = 0;
+  const heldDetail = deferred();
+  const fetchImpl = (async (input: unknown) => {
+    const path = String(input).split("?")[0];
+    if (path === "/v1/identity/events") {
+      return { ok: true, status: 200, headers: { get: () => null }, body: stream.body };
+    }
+    if (path === "/v1/auth/whoami") {
+      return json(200, {
+        tenantId: "t-1",
+        account: { id: "acc-1", username: "lina", displayName: "李娜", kind: "human" },
+        permissions: { "app.read": "tenant", "bot.read": "tenant" },
+      });
+    }
+    if (path === "/v1/bots") {
+      botListCalls += 1;
+      return json(200, { bots: [botRow("server instruction")] });
+    }
+    if (path === "/v1/bots/bot-1") {
+      botDetailCalls += 1;
+      if (botDetailCalls === 1) return json(200, { bot: botRow("server instruction") });
+      // The `all` refresh's detail read is held: the reader types while it is
+      // pending, exactly the window that used to overwrite the draft.
+      await heldDetail.promise;
+      return json(200, { bot: botRow("server instruction 2") });
+    }
+    if (path === "/v1/sessions") return json(200, { sessions: [] });
+    if (path === "/v1/profiles") return json(200, { profiles: [] });
+    return json(404, { error: "not found" });
+  }) as unknown as FetchLike;
+
+  setup(fetchImpl, { "app.read": "tenant", "bot.read": "tenant" });
+  await botAccess.loadBots();
+  await botAccess.loadBot("bot-1");
+  expect(botDetailCalls).toBe(1);
+
+  identityStream.sync("ok");
+  await waitFor(() => identityStream.state() === "open", "stream open");
+
+  stream.push(frame("all"));
+  await waitFor(() => botListCalls === 2 && botDetailCalls === 2, "held detail refresh");
+
+  // The reader types while the refresh is in flight.
+  botAccess.setBotField("instruction", "请求在途时输入");
+  expect(botAccess.botChanges().length).toBe(1);
+  heldDetail.release();
+
+  await waitFor(() => botAccess.botStale(), "stale after in-flight edit");
+  expect(botAccess.botDraft()?.instruction).toBe("请求在途时输入");
+  expect(botAccess.botChanges().length).toBe(1);
+
+  // Applying the server detail is explicit and replaces the draft.
+  await botAccess.applyStaleBot();
+  expect(botAccess.botStale()).toBe(false);
+  expect(botAccess.botDraft()?.instruction).toBe("server instruction 2");
+
+  identityStream.stop();
+});
+
+test("identity stream: an all fact keeps a TeamBot draft typed while the detail read is in flight", async () => {
+  const stream = liveStream();
+  let teamListCalls = 0;
+  let teamDetailCalls = 0;
+  const heldDetail = deferred();
+  const fetchImpl = (async (input: unknown) => {
+    const path = String(input).split("?")[0];
+    if (path === "/v1/identity/events") {
+      return { ok: true, status: 200, headers: { get: () => null }, body: stream.body };
+    }
+    if (path === "/v1/auth/whoami") {
+      return json(200, {
+        tenantId: "t-1",
+        account: { id: "acc-1", username: "lina", displayName: "李娜", kind: "human" },
+        permissions: { "app.read": "tenant", "team_bot.read": "tenant" },
+      });
+    }
+    if (path === "/v1/team-bots") {
+      teamListCalls += 1;
+      return json(200, { teamBots: [teamRow("server mission")] });
+    }
+    if (path === "/v1/team-bots/team-1") {
+      teamDetailCalls += 1;
+      if (teamDetailCalls === 1) return json(200, { teamBot: teamRow("server mission") });
+      await heldDetail.promise;
+      return json(200, { teamBot: teamRow("server mission 2") });
+    }
+    if (path === "/v1/sessions") return json(200, { sessions: [] });
+    if (path === "/v1/bots") return json(200, { bots: [] });
+    return json(404, { error: "not found" });
+  }) as unknown as FetchLike;
+
+  setup(fetchImpl, { "app.read": "tenant", "team_bot.read": "tenant" });
+  await botAccess.loadTeams();
+  await botAccess.loadTeam("team-1");
+  expect(teamDetailCalls).toBe(1);
+
+  identityStream.sync("ok");
+  await waitFor(() => identityStream.state() === "open", "stream open");
+
+  stream.push(frame("all"));
+  await waitFor(() => teamListCalls === 2 && teamDetailCalls === 2, "held team detail refresh");
+
+  botAccess.setTeamMission("请求在途时输入的使命");
+  expect(botAccess.teamChanges().length).toBe(1);
+  heldDetail.release();
+
+  await waitFor(() => botAccess.teamStale(), "team stale after in-flight edit");
+  expect(botAccess.teamDraft()?.mission).toBe("请求在途时输入的使命");
+  expect(botAccess.teamChanges().length).toBe(1);
+
+  await botAccess.applyStaleTeam();
+  expect(botAccess.teamStale()).toBe(false);
+  expect(botAccess.teamDraft()?.mission).toBe("server mission 2");
+
+  identityStream.stop();
+});
+
+test("identity stream: an all fact during the initial session read queues one trailing read", async () => {
+  const stream = liveStream();
+  let sessionCalls = 0;
+  const firstSessionRead = deferred();
+  const fetchImpl = (async (input: unknown) => {
+    const path = String(input).split("?")[0];
+    if (path === "/v1/identity/events") {
+      return { ok: true, status: 200, headers: { get: () => null }, body: stream.body };
+    }
+    if (path === "/v1/auth/whoami") {
+      return json(200, {
+        tenantId: "t-1",
+        account: { id: "acc-1", username: "lina", displayName: "李娜", kind: "human" },
+        permissions: { "app.read": "tenant", "session.read": "tenant" },
+      });
+    }
+    if (path === "/v1/sessions") {
+      sessionCalls += 1;
+      if (sessionCalls === 1) {
+        await firstSessionRead.promise;
+        return json(200, { sessions: [] });
+      }
+      return json(200, { sessions: [] });
+    }
+    return json(404, { error: "not found" });
+  }) as unknown as FetchLike;
+
+  setup(fetchImpl, { "app.read": "tenant", "session.read": "tenant" });
+  // The initial list read is in flight when the coarse fact arrives.
+  const initial = store.refreshSessions();
+  await waitFor(() => sessionCalls === 1, "initial session read in flight");
+
+  identityStream.sync("ok");
+  await waitFor(() => identityStream.state() === "open", "stream open");
+  stream.push(frame("all"));
+  await sleep(80);
+
+  firstSessionRead.release();
+  await initial;
+  // The invalidation was not dropped: one trailing read follows the first.
+  await waitFor(() => sessionCalls === 2, "trailing session read after the initial one");
+  await sleep(120);
+  expect(sessionCalls).toBe(2);
+
+  identityStream.stop();
+});
+

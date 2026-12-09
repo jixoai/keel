@@ -176,8 +176,10 @@ type Store struct {
 	// watchMu guards watchTenants, the per-tenant cross-process probes that
 	// wake SQLite session subscribers after another process commits
 	// (tenant_watch.go). A probe exists only while the tenant has subscribers.
+	// failWatch is the test seam for a failed start (nil in production).
 	watchMu      sync.Mutex
 	watchTenants map[uuid.UUID]*tenantEventWatch
+	failWatch    map[uuid.UUID]error
 	// lockPool is a tiny separate pool for MCP OAuth session advisory locks.
 	// Lock holders run their callback on the main pool; sharing one pool would
 	// let MaxConns lock holders deadlock every other query. The advisory-lock

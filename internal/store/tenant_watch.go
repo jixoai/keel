@@ -24,6 +24,7 @@ import (
 	"errors"
 	"log/slog"
 	"sync"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -37,11 +38,34 @@ import (
 // in flight, so the starter must stop the probe it just created. dead marks an
 // entry whose probe exited (a failed PRAGMA read, a closed pool); it is removed
 // from the map so no later subscriber can share a watcher that will never fire.
+// retry marks an entry whose start failed; the entry stays (so its refs are not
+// lost) and a bounded backoff re-attempts the start. If every attempt fails the
+// entry is dropped, so a later subscriber starts a fresh probe. startGen
+// identifies this attempt chain: only the owner of the current chain may
+// publish the recovery wake or start the final probe.
 type tenantEventWatch struct {
-	refs    int
-	stop    func()
-	stopped bool
-	dead    bool
+	refs           int
+	stop           func()
+	stopped        bool
+	dead           bool
+	retry          bool
+	attempts       int
+	startGen       int
+	publishOnStart bool
+}
+
+// maxTenantWatchAttempts bounds the startup retry chain. A file that stays
+// unopenable must not leave a live entry that later subscribers share: after
+// the last attempt the entry is dropped (the same rule as a dead probe), so a
+// later subscriber starts a fresh probe of its own.
+const maxTenantWatchAttempts = 5
+
+// tenantWatchRetryDelay is the bounded backoff before a failed start is
+// re-attempted: 100ms, 200ms, 400ms, 800ms for the four retries after the
+// first failure. A transient busy/locked file recovers quickly; the cap keeps
+// a permanently broken file from spinning.
+func tenantWatchRetryDelay(attempt int) time.Duration {
+	return 100 * time.Millisecond * time.Duration(1<<uint(attempt-1))
 }
 
 // retainTenantWatch adds one subscriber reference to the tenant's probe,
@@ -85,17 +109,57 @@ func (s *Store) startTenantWatch(tenantID uuid.UUID, w *tenantEventWatch) {
 		s.PublishTenantEvent(tenantID)
 		s.PublishTenantIdentityEvent(tenantID)
 	})
+	if err == nil {
+		err = s.consumeWatchFailure(tenantID)
+		if err != nil {
+			// The probe started, but the test injected a failure in place of the
+			// open: stop it exactly as a real failed start would.
+			stopWatchEarly := func() {
+				cancel()
+				if stop != nil {
+					stop()
+				}
+			}
+			stopWatchEarly()
+			stop, done = nil, nil
+		}
+	}
 	if err != nil {
 		cancel()
 		// One line per failed start, not per subscriber: delivery continues
 		// through the SSE handler's 30s fallback scan. A store that closed
 		// under the start is expected at shutdown, not a degraded watcher.
-		if errors.Is(err, errTenantPoolClosed) {
+		closed := errors.Is(err, errTenantPoolClosed)
+		if closed {
 			slog.Default().Debug("session event watcher not started: store closed", "tenant_id", tenantID)
 		} else {
-			slog.Default().Warn("session event cross-process watcher unavailable; SSE keeps the 30s fallback scan",
+			slog.Default().Warn("session event cross-process watcher unavailable; retrying with backoff",
 				"tenant_id", tenantID, "err", err)
 		}
+		// A failed start (not a shutdown) must not leave an entry whose stop
+		// will never exist: that would be a probe later subscribers share and
+		// wait on forever. Keep the live refs, mark the entry failed, and retry
+		// with bounded backoff. A success publishes one wake so the outage
+		// cannot silently swallow writes (the new probe baselines at its start).
+		if !closed {
+			s.watchMu.Lock()
+			if s.watchTenants[tenantID] != w {
+				s.watchMu.Unlock()
+				return
+			}
+			w.retry = true
+			w.attempts++
+			attempt := w.attempts
+			gen := w.startGen + 1
+			w.startGen = gen
+			stopped := w.stopped
+			s.watchMu.Unlock()
+			if stopped {
+				return
+			}
+			go s.retryTenantWatch(tenantID, w, attempt, gen)
+		}
+		return
 	}
 	stopWatch := func() {
 		cancel()
@@ -106,12 +170,28 @@ func (s *Store) startTenantWatch(tenantID uuid.UUID, w *tenantEventWatch) {
 	s.watchMu.Lock()
 	w.stop = stopWatch
 	abandoned := w.stopped
+	tookOver := w.startGen > 0 && w.retry
+	if tookOver {
+		w.retry = false
+	}
+	publish := w.publishOnStart || tookOver
+	w.publishOnStart = false
 	s.watchMu.Unlock()
 	if abandoned {
 		stopWatch()
 	}
 	if done == nil {
 		return
+	}
+	if publish {
+		// This probe replaced one that had died or failed to start. It
+		// baselines at the current data_version, so a commit made while no
+		// probe ran produced no signal of its own. Publish one coarse wake
+		// now: every loaded projection on the identity surface and the session
+		// SSE fallback re-read their durable rows, closing that gap. Published
+		// once, before the fanout loop is armed for later signals.
+		s.PublishTenantEvent(tenantID)
+		s.PublishTenantIdentityEvent(tenantID)
 	}
 	// A probe can die without an explicit stop (a failed PRAGMA read, a closed
 	// pool). Its entry must not stay in the map: new subscribers would share a
@@ -122,6 +202,48 @@ func (s *Store) startTenantWatch(tenantID uuid.UUID, w *tenantEventWatch) {
 		<-done
 		s.watchTenantExited(tenantID, w)
 	}()
+}
+
+// consumeWatchFailure is the test/evidence seam for a failed probe start: a
+// queued error is returned once, so a test can prove the retry chain without
+// breaking the tenant file (production leaves failWatch nil).
+func (s *Store) consumeWatchFailure(tenantID uuid.UUID) error {
+	s.watchMu.Lock()
+	defer s.watchMu.Unlock()
+	if s.failWatch == nil {
+		return nil
+	}
+	err, ok := s.failWatch[tenantID]
+	if !ok {
+		return nil
+	}
+	delete(s.failWatch, tenantID)
+	return err
+}
+
+// retryTenantWatch re-attempts a failed probe start after the bounded backoff.
+// It runs outside watchMu and re-checks the entry: a cancel, Store.Close or a
+// concurrent replacement owns the outcome then. The attempt chain is bounded;
+// after the last failure the entry is dropped so a later subscriber starts a
+// fresh probe (never a dead entry it would share).
+func (s *Store) retryTenantWatch(tenantID uuid.UUID, w *tenantEventWatch, attempt, gen int) {
+	time.Sleep(tenantWatchRetryDelay(attempt))
+	s.watchMu.Lock()
+	current := s.watchTenants[tenantID]
+	if current != w || w.stopped || w.startGen != gen || w.stop != nil {
+		s.watchMu.Unlock()
+		return
+	}
+	if attempt >= maxTenantWatchAttempts {
+		w.dead = true
+		delete(s.watchTenants, tenantID)
+		s.watchMu.Unlock()
+		slog.Default().Warn("session event cross-process watcher gave up after bounded retries; a later subscription restarts it",
+			"tenant_id", tenantID, "attempts", attempt)
+		return
+	}
+	s.watchMu.Unlock()
+	s.startTenantWatch(tenantID, w)
 }
 
 // watchTenantExited removes a probe entry after its fanout goroutine exited.
@@ -140,17 +262,24 @@ func (s *Store) watchTenantExited(tenantID uuid.UUID, w *tenantEventWatch) {
 	w.dead = true
 	delete(s.watchTenants, tenantID)
 	var next *tenantEventWatch
+	publishExisting := false
 	if refs > 0 {
 		if existing := s.watchTenants[tenantID]; existing != nil {
 			// A concurrent subscriber already started a replacement; it
-			// inherits the live references.
+			// inherits the live references. Force one coarse re-read because a
+			// commit may have landed between this probe's exit and that start.
 			existing.refs += refs
+			publishExisting = true
 		} else {
-			next = &tenantEventWatch{refs: refs}
+			next = &tenantEventWatch{refs: refs, publishOnStart: true}
 			s.watchTenants[tenantID] = next
 		}
 	}
 	s.watchMu.Unlock()
+	if publishExisting {
+		s.PublishTenantEvent(tenantID)
+		s.PublishTenantIdentityEvent(tenantID)
+	}
 	if next != nil {
 		s.startTenantWatch(tenantID, next)
 	}

@@ -89,6 +89,13 @@ principal without `session.read` or by a client that never opened the list.
 - **THEN** the client issues no `/v1/sessions` request that the server would
   refuse
 
+#### Scenario: the fact lands during the initial session read
+
+- **WHEN** an `all` fact arrives while the first session-list read is still in
+  flight
+- **THEN** the store queues one trailing read after the in-flight one settles,
+  so the invalidation is not dropped before `sessionsLoaded`
+
 ### Requirement: A live `all` refresh never discards unsaved input
 
 When an `all` fact reaches a Bot or TeamBot detail editor whose draft differs
@@ -96,7 +103,9 @@ from the last saved state, the client MUST update the list projections, MUST
 NOT overwrite the open detail's draft, and MUST surface a non-blocking
 affordance that lets the reader apply the server detail or keep the draft.
 An editor without a dirty draft MUST still be re-read so the open page stays
-current.
+current. The same rule holds for a detail read already in flight when the
+reader starts typing: the response MUST re-check the draft before applying, so
+typing during the request is not lost.
 
 #### Scenario: a coarse frame arrives while a Bot draft is dirty
 
@@ -106,6 +115,13 @@ current.
 - **AND** the editor keeps the typed draft and shows the stale affordance
 - **WHEN** the reader chooses 应用服务端
 - **THEN** the detail re-reads and the draft becomes the server's state
+
+#### Scenario: the reader types while the detail refresh is pending
+
+- **WHEN** an `all` refresh starts a Bot/TeamBot detail read and the reader
+  types before the response lands
+- **THEN** the response updates the detail and the list but keeps the newer
+  draft and shows the stale affordance, so the input is never overwritten
 
 #### Scenario: a TeamBot mission draft survives a coarse frame
 
@@ -122,6 +138,14 @@ While subscribers remain registered, the store MUST start a fresh probe for
 them so their existing wake channels recover without a reconnect; a later
 subscriber MUST likewise start a working probe.
 
+A probe whose start fails MUST NOT leave an entry that later subscribers share
+as if it were live. The store MUST retry the start with bounded backoff while
+subscribers remain; when an attempt finally succeeds it MUST publish one coarse
+invalidation, because the new probe baselines at the current `data_version` and
+a commit made during the outage would otherwise wake no one. When the bounded
+retries are exhausted the entry MUST be dropped, so a later subscriber starts
+a fresh probe.
+
 #### Scenario: the probe dies under a live subscriber
 
 - **WHEN** a tenant probe exits on its own while an identity subscriber is
@@ -130,3 +154,12 @@ subscriber MUST likewise start a working probe.
   another process wakes that subscriber
 - **AND** a subscription created after the death starts a working probe of
   its own
+
+#### Scenario: the probe's start fails transiently
+
+- **WHEN** the first start attempt fails while a subscriber is registered
+- **THEN** the store retries with bounded backoff and the probe eventually runs
+- **AND** the successful retry publishes one coarse wake that covers writes
+  committed during the outage
+- **WHEN** every bounded attempt fails
+- **THEN** the entry is dropped and a later subscription starts a fresh probe

@@ -710,6 +710,11 @@ class KeelStore {
    * before (and without) a live service its calls fail with the network's own
    * reason — the store never swaps in a fabricated one. */
   private client: Client = new KeelHttp(apiBase());
+  /** The in-flight session list read. Concurrent refreshes share it; an
+   * invalidation that arrives during the read sets sessionsTrailing so one
+   * authorized re-read follows it (the change cannot be lost in the gap). */
+  private sessionsLoad: Promise<void> | null = null;
+  private sessionsTrailing = false;
   /** Test/host seam for the local self-update surface (Settings → About). */
   private updateClient: UpdateApi | null = null;
   /** Test/host seam for the identity/access surface (the identity harness
@@ -1197,6 +1202,8 @@ class KeelStore {
     resetPermissions();
     this.sessionsError.set(null);
     this.sessionsLoading.set(false);
+    this.sessionsLoad = null;
+    this.sessionsTrailing = false;
     this.resetSettingsState();
     this.http?.clearAuth();
   }
@@ -3173,6 +3180,13 @@ class KeelStore {
     this.resetStorageState();
   }
 
+  /** True while a session-list read is in flight. The identity stream counts
+   * this as loaded: the fact is queued as a trailing re-read instead of being
+   * dropped before the first load finishes. */
+  sessionsReading(): boolean {
+    return this.sessionsLoad !== null;
+  }
+
   async refreshSessions() {
     if (this.mode() === "checking") return;
     if (this.mode() === "offline") {
@@ -3181,6 +3195,26 @@ class KeelStore {
       await this.detect();
       return;
     }
+    // Concurrent callers share one read: a coalesced `all` fact while the
+    // initial list read is in flight must not start a second request, but it
+    // must not be dropped either. It sets a trailing flag; the in-flight read
+    // runs once more when it settles, so a change made during the first read
+    // is still observed.
+    if (this.sessionsLoad) {
+      this.sessionsTrailing = true;
+      return this.sessionsLoad;
+    }
+    this.sessionsLoad = this.doRefreshSessions().finally(() => {
+      this.sessionsLoad = null;
+      if (this.sessionsTrailing) {
+        this.sessionsTrailing = false;
+        void this.refreshSessions();
+      }
+    });
+    return this.sessionsLoad;
+  }
+
+  private async doRefreshSessions(): Promise<void> {
     try {
       const rows = await this.client.listSessions(60);
       this.mergeSessions(rows);
