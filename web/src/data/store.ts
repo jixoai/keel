@@ -730,6 +730,14 @@ class KeelStore {
    * until the tool settles; this timer is what draws the card in time. */
   private decisionPollTimer: number | undefined;
   private decisionPollSession: string | null = null;
+  /** True while the poll's journal read is awaited. `applyDecision` notifies
+   * the engine, which re-enters `syncDecisionPoll`; without this flag that
+   * re-entry starts a second chain and the session is read twice per tick. */
+  private decisionPollInFlight = false;
+  /** Bumped on every stop (settle, close, switch). A tick captured under an
+   * older generation must not reschedule, so a reopened session never inherits
+   * the previous opening's chain. */
+  private decisionPollGeneration = 0;
   /** Journal rows already applied to the engine, keyed by decision id. The
    * value is `status:seq`, so a terminal transition still applies while a
    * repeated open row does not re-render every poll tick. */
@@ -3436,26 +3444,53 @@ class KeelStore {
   }
 
   private startDecisionPoll(sessionId: string) {
-    if (this.decisionPollTimer !== undefined && this.decisionPollSession === sessionId) return;
+    // One chain per session: a scheduled tick or an awaited read IS the chain.
+    // A re-entrant notify (`applyDecision` -> engine subscribe) must not start
+    // a second one.
+    if (
+      this.decisionPollSession === sessionId &&
+      (this.decisionPollTimer !== undefined || this.decisionPollInFlight)
+    ) {
+      return;
+    }
     this.stopDecisionPoll();
     this.decisionPollSession = sessionId;
-    const tick = () => {
-      this.decisionPollTimer = undefined;
-      if (this.activeId() !== sessionId || this.decisionPollSession !== sessionId) return;
-      void this.syncDecisions(sessionId).finally(() => {
-        if (this.activeId() !== sessionId || this.decisionPollSession !== sessionId) return;
-        this.decisionPollTimer = setTimeout(tick, DECISION_JOURNAL_POLL_MS) as unknown as number;
-      });
-    };
+    const generation = this.decisionPollGeneration;
     // The first read is immediate: the question is opened right after the tool
     // call is committed, so looking a full interval later is wasted time.
-    this.decisionPollTimer = setTimeout(tick, 0) as unknown as number;
+    this.decisionPollTimer = setTimeout(
+      () => this.tickDecisionPoll(sessionId, generation),
+      0,
+    ) as unknown as number;
+  }
+
+  /** One poll step. The next tick is scheduled only after this read settles
+   * (`single-flight`), and only while the opening that scheduled it is still
+   * the current one (generation): a stale tick can neither overlap a read nor
+   * reschedule across stop/reopen. */
+  private tickDecisionPoll(sessionId: string, generation: number) {
+    if (generation !== this.decisionPollGeneration) return;
+    this.decisionPollTimer = undefined;
+    if (this.activeId() !== sessionId || this.decisionPollSession !== sessionId) return;
+    if (this.decisionPollInFlight) return;
+    this.decisionPollInFlight = true;
+    void this.syncDecisions(sessionId).finally(() => {
+      if (generation !== this.decisionPollGeneration) return;
+      this.decisionPollInFlight = false;
+      if (this.activeId() !== sessionId || this.decisionPollSession !== sessionId) return;
+      this.decisionPollTimer = setTimeout(
+        () => this.tickDecisionPoll(sessionId, generation),
+        DECISION_JOURNAL_POLL_MS,
+      ) as unknown as number;
+    });
   }
 
   private stopDecisionPoll() {
     if (this.decisionPollTimer !== undefined) clearTimeout(this.decisionPollTimer);
     this.decisionPollTimer = undefined;
     this.decisionPollSession = null;
+    this.decisionPollInFlight = false;
+    this.decisionPollGeneration += 1;
   }
 
   closeStream() {

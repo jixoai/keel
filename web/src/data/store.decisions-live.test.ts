@@ -74,6 +74,8 @@ interface Stub {
   journal: DecisionView[];
   /** How many times the store read the journal. */
   reads: number;
+  /** When each journal read started (ms), for the cadence assertion. */
+  readTimes: number[];
   /** Push one committed event through the live SSE stream. */
   push: (event: WireEvent) => void;
   /** Close the live stream (cleanup). */
@@ -86,6 +88,7 @@ function installStub(events: WireEvent[] = transcript()): Stub {
   const state: Stub = {
     journal: [],
     reads: 0,
+    readTimes: [],
     push: (event) => pushFrame?.(event),
     close: () => closeStream?.(),
   };
@@ -122,6 +125,7 @@ function installStub(events: WireEvent[] = transcript()): Stub {
     }
     if (path === `/v1/sessions/${SESSION}/decisions`) {
       state.reads += 1;
+      state.readTimes.push(Date.now());
       return json(200, { decisions: state.journal });
     }
     return json(404, { error: "not found" });
@@ -221,3 +225,64 @@ test("回合结束后停止读取审批日志（不留下轮询）", async () =>
     store.useHTTPForTest(null);
   }
 });
+
+test("停驻窗口每秒只读一次：applyDecision 的通知不得再起一条链", async () => {
+  store.skipBootForTest();
+  const stub = installStub();
+  try {
+    await store.openSession(SESSION);
+    stub.journal = [decision("open")];
+    await waitFor(() => (store.conversation()?.decisions.length ?? 0) === 1, 4000);
+
+    // The first (open-time + immediate) reads are legitimate; after them the
+    // chain must keep a 1s cadence. The regression this pins: `applyDecision`
+    // notifies the engine, the store re-enters `syncDecisionPoll`, and the
+    // second chain reads the journal again a few milliseconds later — every
+    // second.
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    const before = stub.reads;
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+    const delta = stub.reads - before;
+    expect(delta).toBeGreaterThanOrEqual(1);
+    expect(delta).toBeLessThanOrEqual(4);
+    const times = stub.readTimes.slice(2);
+    for (let index = 1; index < times.length; index += 1) {
+      expect(times[index]! - times[index - 1]!).toBeGreaterThanOrEqual(400);
+    }
+  } finally {
+    stub.close();
+    store.closeSession();
+    store.useHTTPForTest(null);
+  }
+});
+
+test("关闭后重开同一会话：旧 opening 的 tick 不会把轮询带进来", async () => {
+  store.skipBootForTest();
+  const stub = installStub();
+  try {
+    await store.openSession(SESSION);
+    stub.journal = [decision("open")];
+    await waitFor(() => (store.conversation()?.decisions.length ?? 0) === 1, 4000);
+
+    store.closeSession();
+    const closed = stub.reads;
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    // Closed: no chain may keep reading (an already-started read may settle).
+    expect(stub.reads - closed).toBeLessThanOrEqual(1);
+
+    // Reopen the same session id: exactly one new chain, at the 1s cadence.
+    await store.openSession(SESSION);
+    await waitFor(() => (store.conversation()?.decisions.length ?? 0) === 1, 4000);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    const before = stub.reads;
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+    const delta = stub.reads - before;
+    expect(delta).toBeGreaterThanOrEqual(1);
+    expect(delta).toBeLessThanOrEqual(4);
+  } finally {
+    stub.close();
+    store.closeSession();
+    store.useHTTPForTest(null);
+  }
+});
+
