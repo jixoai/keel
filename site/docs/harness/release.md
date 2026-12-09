@@ -15,11 +15,11 @@ so a published SHA means something.
 
 | Number | Where | Meaning |
 |---|---|---|
-| product version | `cmd/keel/main.go:31` | the release (`0.9.2`); what `keel version` prints |
+| product version | `cmd/keel/main.go:31` | the release (`0.12.0`); what `keel version` prints |
 | HarnessAPI version | `harnessapi.APIVersion` | the `/v1` contract; a client pins the major and asks `/v1/capabilities` |
 
 The comment above the constant states the separation (`cmd/keel/main.go:29`), and `printVersion`
-renders `keel <version>` plus build facts (`cmd/keel/main.go:164`). Bumping the product version is
+renders `keel <version>` plus build facts (`cmd/keel/main.go:167`). Bumping the product version is
 a source change: it is committed, reviewed and tagged like any other.
 
 ## 2. The tag is the trigger, and the gate runs first
@@ -29,7 +29,7 @@ is built, it compares the tag to the binary's own report:
 
 ```bash
 # what the gate does, locally
-go run ./cmd/keel version          # prints: keel 0.9.2
+go run ./cmd/keel version          # prints: keel 0.12.0
 # tag must be v + that number, or the run fails before publishing
 ```
 
@@ -79,7 +79,7 @@ Windows asset verified from a green cross-build alone.
 
 The TUI is not a packaged artifact: `nsh package` has no `tui` target, so `keel tui` runs from a
 development host (`nsh run --target tui`) or an embedded `nsh-platform-tui`
-(`web/README.md:257`).
+(`web/README.md:283`).
 
 ## 4. The pipeline, in order
 
@@ -222,7 +222,7 @@ updates follow `keel-<ver>-<os>-<arch>` and stay on the one binary.
 For a server deployment with an external PostgreSQL mount the upgrade primitive
 is a **shift change**, not a hot swap: drain the old process, then start the new
 binary. New and old writers must never coexist, because the old write path does
-not pass through the fencing check (`docs/HANDOFF.md:24`). With the default
+not pass through the fencing check (`docs/HANDOFF.md:30`). With the default
 SQLite mount there is no cross-process lease: stop the old process, replace the
 binary and start it again. Never point two writers at the same SQLite files.
 
@@ -239,12 +239,12 @@ curl -sS "$OLD/v1/runtime/status" -H "Authorization: Bearer $KEEL_ADMIN_KEY"
 
 During handoff the old process stops claiming new runs but keeps accepting edge input; in-flight runs
 drain to their commit boundary, and uncommitted partials (a half-streamed message, a running tool) are
-dropped at the deadline (`docs/HANDOFF.md:78`). The new owner claims with `epoch+1` and rebuilds from
+dropped at the deadline (`docs/HANDOFF.md:84`). The new owner claims with `epoch+1` and rebuilds from
 the ledger; SSE clients reconnect with `Last-Event-ID` and the first frame is `cursor+1`.
 
 SIGTERM is **shutdown** drain, not handoff: it refuses new writes and abandons in-flight runs without
 finishing or releasing them, so the new process may wait one bounded lease TTL
-(`docs/HANDOFF.md:83`).
+(`docs/HANDOFF.md:89`).
 
 ### Daemon-owned listeners
 
@@ -257,7 +257,7 @@ which new connections are refused.
 
 ## 8. Rolling back
 
-The rollback is the same protocol in reverse (`docs/HANDOFF.md:39`):
+The rollback is the same protocol in reverse (`docs/HANDOFF.md:45`):
 
 1. **Drain first** — handoff mode, or SIGTERM; confirm `claiming=false` and `inFlightRuns=0`, or wait
    out the deadline.
@@ -267,7 +267,7 @@ The rollback is the same protocol in reverse (`docs/HANDOFF.md:39`):
 4. **Do not roll back data.** The ledger is append-only; unknown event kinds are skipped by older
    readers, and a client may need to filter them.
 5. **Expect a bounded window**: an old-style `Finish` does not clear `sessions.lease_until`, so a
-   session can stay unclaimable for one TTL; `KEEL_LEASE_MS` shrinks it (`docs/HANDOFF.md:51`).
+   session can stay unclaimable for one TTL; `KEEL_LEASE_MS` shrinks it (`docs/HANDOFF.md:57`).
 
 For the release itself: a published tag is immutable. The workflow's upload step uses `--clobber`,
 which repairs a partial or failed run; it is not a way to change bytes users already verified. Ship

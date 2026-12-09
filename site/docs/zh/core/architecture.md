@@ -194,7 +194,7 @@ id 命中、last write wins，命中即**整行**替换（`impl` + `params`，pa
 
 ## 5. Handoff：工位怎么换
 
-Go 服务编译进二进制——没有进程内热拔插。升级原语是换班，步骤定义在 `docs/HANDOFF.md:75`：
+Go 服务编译进二进制——没有进程内热拔插。升级原语是换班，步骤定义在 `docs/HANDOFF.md:81`：
 
 1. 新 runtime 以新 loadout 启动并达到 `ready`；
 2. 旧 runtime 进入 **handoff drain**：停止 claim 新 run，但继续接收 edge 输入（`user.message`
@@ -204,7 +204,7 @@ Go 服务编译进二进制——没有进程内热拔插。升级原语是换�
 4. 新 runtime 以 `epoch+1` claim，从账本重建；
 5. SSE 客户端用 `Last-Event-ID` 重连，首帧 = 游标+1。
 
-五类安全点（`docs/HANDOFF.md:100`）与不变量（`docs/HANDOFF.md:110`）就是验收标准：用户消息已提交 →
+五类安全点（`docs/HANDOFF.md:106`）与不变量（`docs/HANDOFF.md:116`）就是验收标准：用户消息已提交 →
 从该 seq 继续；assistant tool call 已提交但结果缺失 → 重执行工具（at-least-once，最终恰好一条结果）；
 工具结果已提交 → 继续而不重执行；模型流中 → 丢弃 partial，不出现半条消息；工具执行中 → 按幂等键重试
 直至收敛。不变量：0 丢事件、0 重复最终回复（同一 `generationId` 只落一条 assistant）、0 工具双结果、
@@ -212,13 +212,13 @@ SSE 游标单调、每个 run 最终收敛到 `done` 或 `failed`。
 
 fencing 是安全的前提：旧 owner 的 `Commit` 携带它 claim 时的 epoch；新 owner claim 后 epoch 更高，
 旧 epoch 的提交一律被拒。被拒的 owner 必须停止重试并退出——不得把本地结果重新包装成「新提交」
-（`docs/HANDOFF.md:93`）。内核在会话行锁下重读 owner+epoch（线性化点）来拒绝陈旧写者
+（`docs/HANDOFF.md:99`）。内核在会话行锁下重读 owner+epoch（线性化点）来拒绝陈旧写者
 （`docs/SERVICE-GRAPH.md:199`）。
 
 **升级纪律**：先 drain 旧进程，再启动新二进制。旧二进制不走 fence（`store.AppendEvent` 不看 epoch），
 因此「新 owner 持租期间旧写者仍能补账」是真实窗口。SIGTERM 的 shutdown drain 与 handoff drain 不同：
 shutdown 保留既有语义（拒绝新写）并**放弃**在途 run（不 Finish、不 release），其租约到期后新进程才能
-接管，因此换二进制时新进程最多等一个有界 TTL（`docs/HANDOFF.md:24`）。
+接管，因此换二进制时新进程最多等一个有界 TTL（`docs/HANDOFF.md:30`）。
 
 ## 6. 背压：带宽是显式上限
 

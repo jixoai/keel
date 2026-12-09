@@ -47,17 +47,17 @@ the wait instead of pretending the run started:
 
 | Response | When |
 |---|---|
-| `201` | new submission, run admitted immediately (`internal/httpapi/server.go:497`) |
+| `201` | new submission, run admitted immediately (`internal/httpapi/server.go:532`) |
 | `200` | the same `requestId` was already committed (idempotent repeat) |
-| `202` + `queued{position, active, limit, etaKnown, etaSeconds, etaSamples, etaBasis}` | the run waits in a full group (`internal/httpapi/server.go:927`) |
-| `429` + `Retry-After` | the tenant run quota is spent, or the group's memory budget is full (`internal/httpapi/server.go:866`) |
+| `202` + `queued{position, active, limit, etaKnown, etaSeconds, etaSamples, etaBasis}` | the run waits in a full group (`internal/httpapi/server.go:962`) |
+| `429` + `Retry-After` | the tenant run quota is spent, or the group's memory budget is full (`internal/httpapi/server.go:901`) |
 | `409` + `reason` | placement conflict: `epoch_mismatch`, `lease_held`, `group_draining`, `group_unavailable`, `pin_requires_group`, `already_placed` (`internal/placement/types.go:105`) |
 | `501` | a memory-bounded group without an estimate — retrying cannot help (`internal/placement/types.go:384`) |
 
 The queue position is 1-based and the ETA is derived only from observed attempts
 (`avgDuration × ceil(position/limit)`, averaged over a 20-sample window, 50 retained per group)
 (`internal/placement/types.go:463`). With no history, `etaSeconds` is `null` and no `Retry-After` is
-sent — an unknown wait is never reported as zero (`internal/httpapi/server.go:952`).
+sent — an unknown wait is never reported as zero (`internal/httpapi/server.go:987`).
 
 Promotion is one guarded transition, `queued → pending`, running FIFO on `ReleaseRun`, on a terminal
 attempt settlement, and from a recovery sweep, so a crash converges the queue
@@ -75,9 +75,9 @@ number nothing can honour, and promotion re-checks it (`internal/placement/types
 
 `keel serve` and `cmd/runtime` mount the gate as the admission gate; a misconfigured gate fails the
 boot instead of silently falling back to the process-local worker semaphore
-(`cmd/keel/serve.go:817`). Run concurrency is therefore admitted durably, and the kernel keeps only
+(`cmd/keel/serve.go:940`). Run concurrency is therefore admitted durably, and the kernel keeps only
 the event-rate dimension via `quota.Limits.EventsOnly`, so one run is never counted twice
-(`cmd/keel/serve.go:796`, `internal/quota/limits.go:227`).
+(`cmd/keel/serve.go:919`, `internal/quota/limits.go:227`).
 
 | Environment | Default | Meaning |
 |---|---|---|

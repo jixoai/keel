@@ -54,7 +54,7 @@ at-least-once 契约与推导式 generation id，存在的意义就是让「缺�
 
 若 attempt 以终态失败（provider 错误），输入保持「欠着」，下一次 claim 会重试。运维或客户端
 也可以显式重问一条已提交输入：`POST /v1/sessions/{id}/retry` 以新的 request id 提交同一文本，
-并在载荷里记录 `retryOf`（它重问的 seq）（`internal/httpapi/server.go:156`、
+并在载荷里记录 `retryOf`（它重问的 seq）（`internal/httpapi/server.go:178`、
 `internal/httpapi/input_commit.go:42`）。
 
 ## 3. Handoff：跨进程恢复
@@ -79,7 +79,7 @@ at-least-once 契约与推导式 generation id，存在的意义就是让「缺�
 
 - 两种排水模式：`shutdown`（SIGTERM 路径——在途 run 被放弃，其租约到期）与 `handoff`
   （在途 run 跑到提交边界结算，租约被清除）（`docs/HANDOFF.md`，`POST /v1/runtime/drain` 见
-  `internal/httpapi/runtime.go:178`）。
+  `internal/httpapi/runtime.go:183`）。
 - 审计：`runtime_instances` 与 `handoffs` 记录新旧 runtime、loadout revision、epoch 与在途
   数量；`GET /v1/runtime/status` 暴露 `runtimeId`、排水模式、`claiming` 与 `inFlightRuns`
   （`docs/HANDOFF.md`）。

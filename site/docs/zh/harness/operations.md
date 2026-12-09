@@ -100,7 +100,7 @@ keel tui --print
 
 TUI 是同一个客户端（同一份 TSX、同一个 Harness API）在终端宿主中的渲染；它不是第二套实现
 （`docs/WEBUI.md`）。本次构建**没有可分发的 TUI 产物**：`nsh package` 没有 `tui` target
-（`web/README.md:257`），因此 TUI 只能走开发宿主（`nsh run --target tui`）或嵌入
+（`web/README.md:283`），因此 TUI 只能走开发宿主（`nsh run --target tui`）或嵌入
 `nsh-platform-tui`。`KEEL_TUI_BIN` 指向用户自备的 TUI 二进制，`KEEL_AGENT_URL` 指向运行中
 的宿主（`cmd/keel/tui.go:25`）。它刻意不渲染插件 UI——插件行改为打开 web URL
 （[插件 UI](/zh/harness/plugins/ui)）。
@@ -128,7 +128,7 @@ TUI 是同一个客户端（同一份 TSX、同一个 Harness API）在终端宿
 | 面 | 回答什么 |
 | --- | --- |
 | `keel doctor` | 构建身份、配置配对（secret/tenant/auth mode）、web 产物、TUI 产物；加 `--db` 则测数据库可达与 schema 存在。只读——不迁移、不写入、不启动 worker（`cmd/keel/doctor.go`） |
-| `keel version` | 模块版本、VCS revision（含 dirty）、Go 工具链（`cmd/keel/main.go:164`） |
+| `keel version` | 模块版本、VCS revision（含 dirty）、Go 工具链（`cmd/keel/main.go:167`） |
 | `GET /v1/health` | 进程存活 |
 | `GET /v1/ready` | store 就绪（迁移已应用） |
 | `GET /v1/metrics`（JSON）与 `GET /metrics`（Prometheus） | 流/调度/准入计数、run 指标 |

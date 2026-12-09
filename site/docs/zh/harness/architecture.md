@@ -50,12 +50,12 @@
 1. 打开 store，应用内核迁移；
 2. 构造接缝集合（`Committer`/`Reader`/`Leases`/`External`、只读 run 镜像、租户配额、审计
    sink）；
-3. 从 flag/环境构造默认租户文档（`cmd/keel/serve.go:940`），含存储的模型设置覆盖；
+3. 从 flag/环境构造默认租户文档（`cmd/keel/serve.go:1063`），含存储的模型设置覆盖；
 4. `servicehost.Boot` → `loadout.FromTenantConfig` → `Engine.Apply` → 断言运行路径上的服务
-   全部 `ACTIVE`（`cmd/keel/serve.go:1153`）；
-5. 运行时就绪后才启动 SSE hub——启动失败不能占住连接池（`cmd/keel/serve.go:839`）；
+   全部 `ACTIVE`（`cmd/keel/serve.go:1276`）；
+5. 运行时就绪后才启动 SSE hub——启动失败不能占住连接池（`cmd/keel/serve.go:962`）；
 6. 构建产品层（decisions、triggers、subagents、plugins），并把 Harness API 挂在 HTTP 边缘旁
-   （`cmd/keel/serve.go:1508`、`:294`）。
+   （`cmd/keel/serve.go:1631`、`:294`）。
 
 默认 loadout 是权威装配（`internal/loadout/loadout.go:63`；见 `docs/LOADOUT.md` §2）：
 
@@ -115,20 +115,20 @@ harnessext.Runtime（装配：此刻装载了什么）
 │    ├─ requires 未满足 → PENDING，附 "waiting for: …"
 │    └─ Start(ctx, env) → hooks Subscribe → triggers Register → 工具适配
 ├─ publishTools()：每个 active 插件的工具经 ToolSink 推入宿主 registry
-│    └─ keel serve 中：sink = rt.RefreshProductTools     cmd/keel/serve.go:3235
+│    └─ keel serve 中：sink = rt.RefreshProductTools     cmd/keel/serve.go:3401
 ├─ Snapshot()：generation、插件状态、hooks 统计、工具名    plugin.go:505
 └─ Close()：反序卸载全部，随后发布空工具集
 ```
 
 出处：插件契约 `internal/harnessext/plugin.go:67`；装配 `:209`；激活 `:317`；反序清理 `:387`；
 卸载 `:417`；快照 `:505`。管理器的 loaders 映射决定哪些 kind 真能被 materialize：`keel serve`
-只注册 sidecar loader（`cmd/keel/serve.go:3067`），纯 UI 的 `webview` 包会被启用但没有装配
+只注册 sidecar loader（`cmd/keel/serve.go:3233`），纯 UI 的 `webview` 包会被启用但没有装配
 条目（`internal/harnessext/plugin_manager_ops.go:447`）。
 
 `internal/pluginpkg/builtin/` 下的内置清单共十二个：`keel.file`、`keel.model`、`keel.bot`、
 `keel.team-bot`、`keel.spill`、`keel.tasks`、`keel.shell`、`keel.approval`、`keel.notify`、
 `keel.creation`、`keel.example` 与 `keel.testkit`（除 `keel.testkit` 外全部默认启用，
-`cmd/keel/serve.go:3035`）。`plugins/` 下的官方可安装包另有 `keel.plugin-market`、
+`cmd/keel/serve.go:3201`）。`plugins/` 下的官方可安装包另有 `keel.plugin-market`、
 `keel.web-search` 与 `keel.context-memory`。子代理原语是 harness 内建的 `agent` 工具，不是
 插件工具。
 
