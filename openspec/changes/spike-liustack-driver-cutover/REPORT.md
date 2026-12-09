@@ -2,10 +2,11 @@
 
 > Issues: #119 (placeholder normalization), #88 (driver/supply chain)
 > Branch: `spike/liustack-driver`, based on `origin/main` `386eae2a`
-> Verdict: **go for a straight replacement after #119 and a keel-board
-> release; no-go today because `github.com/jixoai/keel-board v0.2.0` still
-> links modernc, so the binary panics at init.** No other semantic blocker was
-> found.
+> Verdict: **technically go for a straight replacement after #119 and a
+> keel-board release; no-go today because `github.com/jixoai/keel-board v0.2.0`
+> still links modernc, so the binary panics at init.** No other semantic
+> blocker was found. #119's own ≥25% p95 improvement gate is **not met**, so a
+> cutover now would be a supply-chain decision, not a performance one.
 
 ## 1. The premise correction
 
@@ -214,6 +215,12 @@ paired repeats per shape; driver order alternates each repeat. Host load
   do not agree across workloads. Performance is **not** a cutover argument in
   either direction; under this host load the ranges overlap for the shapes
   that matter most.
+- Issue #119's gate says a driver switch is considered only with a **p95
+  improvement of at least 25%**. That gate is **not met**: the 1-tenant append
+  p95 is worse (5,330 vs 4,075 us), checkpoint p95 is worse (21,071 vs 8,850
+  us), WAL p95 is worse (5,848 vs 2,467 us), and the wins (task list, event
+  load, 8-tenant append) are workload-specific. A cutover now would be a
+  supply-chain/cgo decision, not a performance decision.
 - Peak RSS is similar (liustack 15-81 MiB, modernc 18-54 MiB depending on the
   shape); liustack's event-load run holds more page cache.
 - Zero failures/busy errors in every paired run.
@@ -349,5 +356,8 @@ openspec/changes/spike-liustack-driver-cutover/bench/run-paired.sh
   long-lived two-process writer over many checkpoints.
 - The #119 emulation rewrites `$N` at the adapter boundary, not in the static
   SQL; the real #119 patch must be reviewed for SQL literals outside the
-  adapter path (PostgreSQL `$N` must not be rewritten).
+  adapter path (PostgreSQL `$N` must not be rewritten). #119's stated scope is
+  `internal/store/**`, which includes `sqliteadapter/schema_v10_test.go` (the
+  one failing fixture); if its sweep excludes `_test.go`, the cutover PR must
+  rewrite that fixture itself.
 - ncruces was assessed with a smoke benchmark, not a port.
