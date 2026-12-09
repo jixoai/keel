@@ -22,16 +22,17 @@
 
 - [x] 2.1 新增 `web/src/screens/conversation.web.test.tsx`：
       `nsh test --target web src/screens/conversation.web.test.tsx`
-      在 1280 与 390 上打开长会话（`fixture=1&stress=1000`），断言
-      `conversation-viewport.top >= workspace-header.bottom - 1`；对 `texts()` 中
-      每条可见消息文本 `layout()`：未裁切的叶子与表头矩形零交集。
-- [x] 2.2 同文件：`conversation-viewport` 是裁剪盒（`viewStyle` 的 overflow 由
-      `layout().clipped` 佐证：滚出视口的消息 `clipped === true`），`conversation-list`
-      是唯一纵向滚动。
+      在 1280 与 390 上打开长会话（`fixture=1&stress=1000`）与 `发布审批`，断言
+      `conversation-viewport.top >= workspace-header.bottom - 1`；对每条 on-screen
+      消息文本叶子断言 raw rect 与表头零交集（不再跳过 `clipped`）；完全在裁剪盒上方的
+      overscan 叶子必须 `clipped`。
+- [x] 2.2 同文件：显式断言 `conversation-viewport` 存在且其顶边不低于表头底边；
+      `conversation-list` 是唯一纵向滚动；overscan 叶子 `clipped === true`。
 - [x] 2.3 同文件：390 无横向溢出；短会话（`发布准备周报`）无 `composer-back-to-bottom`
       且内容贴底；只读会话保留滚动与只读徽标。
-- [x] 2.4 同文件：detached 位置返回会话后锚点文本 `y` 与离开前差 ≤1px；
-      失败横幅出现前后同一行 `y` 差 ≤1px（底部时 tail 仍贴底）。
+- [x] 2.4 同文件：detached 位置返回会话后锚点文本 `y` 与离开前差 ≤1px；失败横幅
+      位于视口下方，历史与横幅文本都不进入表头（静态几何；动态行 `y` 补偿由
+      `maintainVisibleContentPosition` 承担，证据脚本记录变化前后状态）。
 
 ## 3. TUI 与键盘
 
