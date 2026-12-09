@@ -136,6 +136,28 @@ Covered by `store.decisions-live.test.ts`: one read per second (adjacent reads
 ≥400 ms apart), no chain across stop/reopen, `status=timed_out` → terminal
 card, and one announcement per decision id.
 
+### Measured results (local nsh 0.9.0, repo still pins 0.8.1)
+
+`cd web && nsh test --target tui src/data/store.decisions-live.test.ts`:
+
+- On the fixed head (`cf9dcde4`): **8 tests: 8 passed, 0 failed (14.9 s)**.
+- Negative control (the same test file against the pre-P2 code `6aeeb13b`,
+  i.e. the first fix without the two review commits): **8 tests: 4 passed,
+  4 failed** —
+  - 停驻窗口每秒只读一次: `expected 6 to be less than or equal to 4`
+  - `timed_out` 终态: `condition did not settle in time` (the row never left open)
+  - 通知同源: `not a function` (the seam the earlier head did not have)
+  - 停止后重开: `expected 18 to be less than or equal to 4`
+
+The four baseline cases (card appears, other-client answer, ledger-tail anchor,
+no poll after `run.finished`) pass on both, which is the expected split: they
+pin the original #116 fix, the four new ones pin the review findings.
+
+`nsh check` under nsh 0.9.0 reports one **unrelated** error —
+`src/screens/composer.tsx(826,15): 'listMarker' does not exist in type
+'RichEditorStyles'` — a 0.9.0 type drift being fixed in the nsh-0.9 upgrade
+branch, not in this change (`composer.tsx` is untouched by this PR).
+
 ## Windows / native path
 
 The macOS and Windows native clients are the same NSH app built from `web/`
