@@ -2518,6 +2518,13 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 	if opts.TenantID != uuid.Nil {
 		modelSettingsStore = st
 	}
+	// Identity rows live in the tenant file on SQLite, so the identity stream
+	// shares the tenant data_version probe with session SSE. PostgreSQL keeps
+	// its existing in-process hub; a LISTEN/NOTIFY identity path is separate.
+	var identityWatch func(uuid.UUID) (<-chan struct{}, func())
+	if st.Backend() == store.BackendSQLite {
+		identityWatch = st.SubscribeIdentityEvents
+	}
 	api := harnessapi.New(harnessapi.Config{
 		Sessions: harnessapi.NewPGSessionLister(st),
 		// Manual compaction and the session policy surface (change
@@ -2531,6 +2538,7 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 		// creates an owned session and commits the turn through the one starter.
 		Identity:        identitySurface,
 		Access:          accessBridge,
+		IdentityWatch:   identityWatch,
 		StartBotSession: newBotSessionStarter(st, starter),
 		// A Bot's Harness tool list is a whitelist of tools the deployment
 		// actually serves. The lookup is resolved per request, so a plugin

@@ -550,3 +550,15 @@ func TestIdentityEventStreamRequiresAuthenticationAndAppRead(t *testing.T) {
 		t.Fatalf("a denied stream subscribed %d readers", api.identityEvents.Subscribers())
 	}
 }
+
+// TestIdentityEventAllIsInTheClosedVocabulary pins the coarse cross-process
+// fact's wire name: the client's parser only accepts the closed set, so a
+// server-side rename would silently stop every identity refresh.
+func TestIdentityEventAllIsInTheClosedVocabulary(t *testing.T) {
+	if !validIdentityEventKind(IdentityEventAll) {
+		t.Fatal("the all invalidation kind must be in the closed vocabulary")
+	}
+	if validIdentityEventKind(IdentityEventKind("everything")) {
+		t.Fatal("an unknown coarse spelling must not be valid")
+	}
+}

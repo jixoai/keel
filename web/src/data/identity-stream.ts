@@ -14,7 +14,9 @@
 //   - a dropped connection reconnects with bounded exponential backoff.
 //
 // Frames for the same kind are coalesced in one short window: a burst of
-// account writes produces one re-read, not one request per frame.
+// account writes produces one re-read, not one request per frame. The `all`
+// kind is the cross-process fact: the server's tenant-file probe cannot name a
+// projection, so it expands to every projection this client already loaded.
 import { signal } from "nsh";
 import type { FetchLike } from "./http";
 import { can } from "./permissions";
@@ -23,11 +25,16 @@ import { identityAccess } from "./identity-access";
 import { botAccess } from "./bots";
 import { shares } from "./shares";
 
-export type IdentityEventKind = "accounts" | "permissions" | "bots" | "teams" | "sessions" | "plugins";
+export type IdentityProjectionKind = "accounts" | "permissions" | "bots" | "teams" | "sessions" | "plugins";
+
+/** One invalidation fact's kind. `all` is the coarse cross-process fact: the
+ * tenant database file changed but the probe cannot name a projection, so every
+ * loaded projection is re-read. */
+export type IdentityEventKind = IdentityProjectionKind | "all";
 
 export type IdentityStreamState = "idle" | "connecting" | "open" | "reconnecting" | "closed";
 
-const KINDS: ReadonlySet<string> = new Set<IdentityEventKind>([
+const KINDS: ReadonlySet<string> = new Set<IdentityProjectionKind>([
   "accounts",
   "permissions",
   "bots",
@@ -37,7 +44,7 @@ const KINDS: ReadonlySet<string> = new Set<IdentityEventKind>([
 ]);
 
 const isKind = (value: unknown): value is IdentityEventKind =>
-  typeof value === "string" && KINDS.has(value);
+  typeof value === "string" && (value === "all" || KINDS.has(value));
 
 /** One invalidation fact as the server sends it. */
 export interface IdentityInvalidation {
@@ -68,7 +75,7 @@ class IdentityStream {
   private controller: AbortController | null = null;
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
   private flushTimer: ReturnType<typeof setTimeout> | undefined;
-  private pending = new Set<IdentityEventKind>();
+  private pending = new Set<IdentityProjectionKind>();
 
   /** Start or stop to match the auth stage. The shell calls this from its
    * effect, so a login starts the stream and a logout/401 finishes it. */
@@ -249,10 +256,13 @@ class IdentityStream {
     const record = payload as { kind?: unknown; at?: unknown };
     if (!isKind(record.kind)) return;
     if (typeof record.at === "string") this.lastEventAt.set(record.at);
-    this.enqueue(record.kind);
+    // `all` is the tenant-file watcher's coarse fact: re-read every projection
+    // the reader already loaded. A single-kind fact re-reads only its own.
+    if (record.kind === "all") this.enqueueAll();
+    else this.enqueue(record.kind);
   }
 
-  private enqueue(kind: IdentityEventKind): void {
+  private enqueue(kind: IdentityProjectionKind): void {
     this.pending.add(kind);
     if (this.flushTimer !== undefined) return;
     this.flushTimer = setTimeout(() => {
@@ -263,7 +273,7 @@ class IdentityStream {
 
   private enqueueAll(): void {
     for (const kind of KINDS) {
-      this.pending.add(kind as IdentityEventKind);
+      this.pending.add(kind as IdentityProjectionKind);
     }
     if (this.flushTimer !== undefined) return;
     this.flushTimer = setTimeout(() => {
@@ -302,7 +312,7 @@ class IdentityStream {
     if (kinds.has("sessions")) {
       await safe(() => store.refreshSessions());
     }
-    if (kinds.has("plugins")) {
+    if (kinds.has("plugins") && store.plugins() !== null) {
       await safe(() => store.loadPlugins());
     }
     // Losing app.read ends this stream's contract; reconnect would only 403.

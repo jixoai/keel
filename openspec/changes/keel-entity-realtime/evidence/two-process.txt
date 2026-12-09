@@ -1,0 +1,57 @@
+# Two-process realtime evidence (#118)
+
+Topology: one SQLite home, two `keel serve` processes (A = UI/SSE reader on
+127.0.0.1:13770, B = writer on 127.0.0.1:13771). A's SSE stream is connected;
+B creates the entity through its own HTTP surface. Timestamps are Unix epoch
+seconds from `perl -MTime::HiRes=time` on the same host.
+
+## After the fix (`/tmp/keel-after`, head of `task/keel-entity-realtime`)
+
+Identity (`GET /v1/identity/events`, B creates a TeamBot):
+
+```
+team-write 1796803579.258
+1796803579.400 event: identity
+1796803579.400 data: {"kind":"all","at":"2026-12-09T08:06:19.393017Z"}
+```
+
+Latency: **0.142s** (≤1s).
+
+Board (`GET /v1/board/events`, B posts a task):
+
+```
+task-write 1796803583.426
+1796803583.481 data: {"cursor":"4","type":"task.created",...}
+```
+
+Latency: **0.055s** (≤1s).
+
+## Before the fix (`/tmp/keel-before`, `origin/main` @ 386eae2a)
+
+Identity (same B write):
+
+```
+team-write 1796803611.349
+1796803610.341 : connected
+```
+
+No identity frame for the full 3s window: **missing**. The in-process hub only
+publishes on the writer's process.
+
+Board (same B write):
+
+```
+task-write 1796803615.537
+1796803615.587 data: {"cursor":"4","type":"task.created",...}
+```
+
+Latency: **0.050s**: the board's 50ms head poll already covered another
+process's commit. The regression guard keeps it that way.
+
+## Raw traces
+
+- `after/identity.sse`, `after/board.sse`, `after/a.log`, `after/b.log`
+- `before/identity.sse`, `before/board.sse`, `before/a.log`, `before/b.log`
+
+The identity stream also receives `all` when a board write commits (same tenant
+file); the frame is coalesced to at most one per second per connection.

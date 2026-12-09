@@ -168,6 +168,11 @@ type Store struct {
 	// embedded SQLite profile. It carries no durable state.
 	eventInit sync.Once
 	events    *sessionEventBus
+	// identityEventInit/identityEvents back the in-process identity wakeup bus
+	// (identity_bus.go). It shares the tenant file's data_version probe with
+	// the session bus; it carries no durable state either.
+	identityEventInit sync.Once
+	identityEvents    *identityEventBus
 	// watchMu guards watchTenants, the per-tenant cross-process probes that
 	// wake SQLite session subscribers after another process commits
 	// (tenant_watch.go). A probe exists only while the tenant has subscribers.

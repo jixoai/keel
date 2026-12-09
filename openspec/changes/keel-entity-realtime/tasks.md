@@ -1,0 +1,45 @@
+# Tasks: keel-entity-realtime
+
+## 1. Store wakeup bus
+
+- [x] 1.1 Add `identity_bus.go`: `SubscribeIdentityEvents(tenantID)` returns a
+      capacity-1 wake channel and registers the subscriber before starting the
+      tenant probe; `PublishTenantIdentityEvent(tenantID)` fans out; cancel is
+      idempotent and releases one probe reference. Verify:
+      `go test ./internal/store/ -run TestSQLiteCrossStoreIdentityWakeup`.
+- [x] 1.2 Share the reference-counted tenant probe between session and identity
+      subscribers (`tenant_watch.go` signal wakes both buses). Verify:
+      `go test ./internal/store/ -run TestSQLiteIdentityAndSessionSubscribersShareOneProbe`
+      (one probe for both; the first cancel does not stop it, the last does).
+
+## 2. Identity SSE
+
+- [x] 2.1 Add `IdentityEventAll` to the closed vocabulary and `Config.IdentityWatch`
+      to harnessapi. Verify: `go test ./internal/harnessapi/ -run Identity`.
+- [x] 2.2 `serveIdentityEvents` subscribes the tenant probe and writes one
+      `event: identity` / `{"kind":"all"}` frame per wake, without touching the
+      in-process hub path; a closed probe disables only that select arm. Verify:
+      the cross-process e2e test below.
+- [x] 2.3 Wire `IdentityWatch: st.SubscribeIdentityEvents` for the SQLite profile
+      in `newProductLayer`. Verify: `go build ./...`.
+
+## 3. Client
+
+- [x] 3.1 `identity-stream.ts` recognizes `all` and expands it to the six loaded
+      projections (accounts/permissions/bots/teams/sessions/plugins) through the
+      existing 40ms coalescing window; single-kind facts keep their behavior.
+      Verify: `cd web && nsh test --target tui src/data/identity-stream.test.ts`.
+
+## 4. Regression and evidence
+
+- [x] 4.1 Real two-process test: serve A opens `/v1/identity/events`; child test
+      binary (separate OS process) writes a TeamBot to the shared tenant file;
+      A receives `all` within 1s, and A's own `/v1/team-bots` read shows the row.
+      Verify: `go test ./cmd/keel/ -run TestEntityRealtimeCrossProcessSSE`.
+- [x] 4.2 Board guard in the same test: child writes a board task; A's
+      `/v1/board/events` receives `task.created` within 1s.
+- [ ] 4.3 Capture before/after: identity subtest fails on the pre-fix head (no
+      `all` within 2s), passes after; board passes on both. Record the two-process
+      timing and 390/1280 screenshots in the PR.
+- [x] 4.4 `go test -race ./internal/store/ -run 'TestSQLiteCrossStoreIdentity|TestSQLiteIdentityAndSession|TestSQLiteCrossStoreSession'`,
+      `go test ./internal/harnessapi/`, `go vet ./...`, `gofmt -l .`.

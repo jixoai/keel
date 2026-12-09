@@ -1,22 +1,23 @@
 package store
 
-// Cross-process session-event wakeups for the embedded SQLite profile.
+// Cross-process tenant-file wakeups for the embedded SQLite profile.
 //
 // A commit made by another process (an overlapping upgrade, the CLI, an
-// external writer) never reaches this process's in-memory session bus, so an
-// open SSE stream would wait for its 30s fallback scan. SQLite's
-// PRAGMA data_version is the portable signal that some other connection
-// committed a change to the file; sqliteadapter.WatchDataVersion turns it into
-// a coalescing channel.
+// external writer) never reaches this process's in-memory buses, so an open SSE
+// stream would wait for its fallback scan. SQLite's PRAGMA data_version is the
+// portable signal that some other connection committed a change to the file;
+// sqliteadapter.WatchDataVersion turns it into a coalescing channel.
 //
-// The probes are reference-counted per tenant, not per session: one probe per
-// open tenant file is enough, because a data_version change names no session.
-// The first SubscribeSessionEvents starts it, later subscribers share it, and
-// the last cancel stops it and releases the tenant handle the probe held. That
-// reference keeps the file out of the tenant LRU's eviction target set for as
-// long as an SSE stream depends on it. A tenant whose probe cannot start (for
-// example, its file cannot be opened) falls back to the SSE handler's 30s
-// safety scan; the subscription itself is unaffected.
+// The probes are reference-counted per tenant, not per session or subscriber:
+// one probe per open tenant file is enough, because a data_version change names
+// no row. Session SSE (event_bus.go) and identity SSE (identity_bus.go) share
+// it: the first subscriber of either kind starts it, later subscribers share
+// it, and the last cancel stops it and releases the tenant handle the probe
+// held. That reference keeps the file out of the tenant LRU's eviction target
+// set for as long as an SSE stream depends on it. A tenant whose probe cannot
+// start (for example, its file cannot be opened) leaves its subscriptions
+// working: session SSE keeps the 30s safety scan and identity SSE keeps its
+// in-process hub.
 
 import (
 	"context"
@@ -75,7 +76,11 @@ func (s *Store) retainTenantWatch(tenantID uuid.UUID) {
 func (s *Store) startTenantWatch(tenantID uuid.UUID, w *tenantEventWatch) {
 	ctx, cancel := context.WithCancel(context.Background())
 	stop, err := s.sqlite.watchTenantEvents(ctx, tenantID, func() {
+		// One file, one probe, two surfaces: a tenant commit may be a session
+		// event, an identity row, or both. Each bus ignores the signal when it
+		// has no subscriber for this tenant.
 		s.PublishTenantEvent(tenantID)
+		s.PublishTenantIdentityEvent(tenantID)
 	})
 	if err != nil {
 		cancel()

@@ -342,3 +342,62 @@ test("identity stream: logout closes the transport before the next account", asy
   expect(store.auth()).toBe("required");
   expect(streamRequests).toBe(1);
 });
+
+test("identity stream: an all fact re-reads every loaded projection once", async () => {
+  const stream = liveStream();
+  let accountCalls = 0;
+  let sessionCalls = 0;
+  const fetchImpl = (async (input: unknown) => {
+    const path = String(input).split("?")[0];
+    if (path === "/v1/identity/events") {
+      return { ok: true, status: 200, headers: { get: () => null }, body: stream.body };
+    }
+    if (path === "/v1/auth/whoami") {
+      return json(200, {
+        tenantId: "t-1",
+        account: { id: "acc-1", username: "lina", displayName: "李娜", kind: "human" },
+        permissions: { "app.read": "tenant", "account.read": "tenant" },
+      });
+    }
+    if (path === "/v1/accounts") {
+      accountCalls += 1;
+      return json(200, {
+        accounts: [
+          { accountId: "acc-1", username: "lina", displayName: "李娜", kind: "human", isSuperAdmin: false },
+        ],
+      });
+    }
+    if (path === "/v1/sessions") {
+      sessionCalls += 1;
+      return json(200, { sessions: [] });
+    }
+    return json(404, { error: "not found" });
+  }) as unknown as FetchLike;
+
+  setup(fetchImpl, { "app.read": "tenant", "account.read": "tenant" });
+  await identityAccess.loadAccounts();
+  await store.refreshSessions();
+  expect(accountCalls).toBe(1);
+  expect(sessionCalls).toBe(1);
+
+  identityStream.sync("ok");
+  await waitFor(() => identityStream.state() === "open", "stream open");
+
+  // The control-file probe cannot name a projection: one `all` fact re-reads
+  // both loaded projections inside the same coalescing window.
+  stream.push(frame("all"));
+  expect(
+    await waitFor(() => accountCalls === 2 && sessionCalls === 2, "all re-read"),
+  ).toBeLessThan(2000);
+  await sleep(120);
+  expect(accountCalls).toBe(2);
+  expect(sessionCalls).toBe(2);
+
+  // A single-kind fact still refreshes only its own projection.
+  stream.push(frame("accounts"));
+  expect(await waitFor(() => accountCalls === 3, "accounts re-read")).toBeLessThan(2000);
+  await sleep(120);
+  expect(sessionCalls).toBe(2);
+
+  identityStream.stop();
+});
