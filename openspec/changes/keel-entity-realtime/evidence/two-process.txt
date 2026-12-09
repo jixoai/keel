@@ -69,3 +69,25 @@ The same `cmd/keel` test (only the test file added to the pre-fix tree) run on
 
 On the fix head both subtests pass. Raw output:
 `before/regression-test.txt`, `after/regression-test.txt`.
+
+## UI evidence (1280 / 390)
+
+Board (任务) is the surface whose SSE feed the client already wires; B writes
+the task and A's queue updates without a refresh:
+
+- `screens/after-1280-board-before.png` -> `after-1280-board-after.png`:
+  empty queue -> `#3 跨进程实时任务：B 写入，A 实时显示` appears; the header
+  keeps `实时` and the row says `刚刚`.
+- `screens/after-390-board-before.png` -> `after-390-board-after.png`:
+  1 -> 2 tasks; the new `#5 390 实时任务：B 写入，A 不刷新就出现` appears with
+  `已恢复实时更新`.
+
+Identity (员工/团队) surface at 1280/390: `screens/after-1280-teams-before.png`
+and `screens/after-390-teams.png` show the TeamBot index after the
+cross-process team write. The identity `all` timing is the 0.142s trace above.
+The local UI used the 0.12.0 release web asset patched with the same two-line
+`all` handling as `web/src/data/identity-stream.ts` (a source `nsh package
+--target web` build was starved by concurrent Rust builds on this host); the
+identity after-frame screenshot was not reliable in that bundle, so the
+real-time identity contract is evidenced by the SSE trace + the two-process
+regression test, not by a screenshot.

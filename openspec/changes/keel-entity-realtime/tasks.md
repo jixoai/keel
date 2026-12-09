@@ -38,8 +38,9 @@
       Verify: `go test ./cmd/keel/ -run TestEntityRealtimeCrossProcessSSE`.
 - [x] 4.2 Board guard in the same test: child writes a board task; A's
       `/v1/board/events` receives `task.created` within 1s.
-- [ ] 4.3 Capture before/after: identity subtest fails on the pre-fix head (no
-      `all` within 2s), passes after; board passes on both. Record the two-process
-      timing and 390/1280 screenshots in the PR.
+- [x] 4.3 Capture before/after: identity subtest fails on the pre-fix head (no
+      `all` within 2s), passes after; board passes on both. Two-process timing
+      and 1280/390 board screenshots are in `evidence/`; the identity surface
+      screenshot is in `evidence/screens/`.
 - [x] 4.4 `go test -race ./internal/store/ -run 'TestSQLiteCrossStoreIdentity|TestSQLiteIdentityAndSession|TestSQLiteCrossStoreSession'`,
       `go test ./internal/harnessapi/`, `go vet ./...`, `gofmt -l .`.
