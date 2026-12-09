@@ -17,6 +17,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/jixoai/keel/internal/sessionfork"
 	"github.com/jixoai/keel/internal/store/storage"
 )
 
@@ -68,6 +69,20 @@ type sqliteSubset interface {
 	createSession(context.Context, uuid.UUID, uuid.UUID) error
 	getSessionOwnership(context.Context, uuid.UUID, uuid.UUID) (SessionOwnership, error)
 	sessionOwner(context.Context, uuid.UUID, uuid.UUID) (string, bool, error)
+	// Session fork fact (sqlite_session_fork.go, tenant schema v19). The
+	// PostgreSQL semantics are preserved: found=false is a non-fork session and
+	// ErrNoSession is a missing row.
+	sessionFork(context.Context, uuid.UUID, uuid.UUID) (sessionfork.Fact, bool, error)
+	recordSessionFork(context.Context, uuid.UUID, uuid.UUID, sessionfork.Fact) error
+	clearSessionFork(context.Context, uuid.UUID, uuid.UUID) error
+	ensureSessionActive(context.Context, uuid.UUID, uuid.UUID) error
+	deleteSessionIfEmpty(context.Context, uuid.UUID, uuid.UUID) (bool, error)
+	// Per-session checkpoint policy override (sqlite_session_checkpoint_policy.go,
+	// tenant schema v19). Get keeps the two-hop semantics: override, then a
+	// session-existence probe.
+	getSessionCheckpointPolicy(context.Context, uuid.UUID, uuid.UUID) (SessionCheckpointPolicy, bool, error)
+	setSessionCheckpointPolicy(context.Context, uuid.UUID, uuid.UUID, json.RawMessage) (int64, error)
+	deleteSessionCheckpointPolicy(context.Context, uuid.UUID, uuid.UUID) error
 
 	appendEvent(context.Context, uuid.UUID, uuid.UUID, string, []byte, string) (int64, bool, error)
 	loadEvents(context.Context, uuid.UUID, uuid.UUID, int64, int) ([]Event, error)

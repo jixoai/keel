@@ -83,7 +83,7 @@ var controlSpec = schemaSpec{
 var tenantSpec = schemaSpec{
 	name:          "tenant",
 	applicationID: 0x4B454C54, // "KELT"
-	version:       18,
+	version:       19,
 	tenantGuard:   true,
 	migrations: []migration{
 		{version: 1, statements: tenantSchemaV1},
@@ -104,6 +104,7 @@ var tenantSpec = schemaSpec{
 		{version: 16, statements: tenantSchemaV16},
 		{version: 17, statements: tenantSchemaV17},
 		{version: 18, statements: tenantSchemaV18},
+		{version: 19, statements: tenantSchemaV19},
 	},
 	requiredTables: []string{
 		"schema_migrations",
@@ -112,6 +113,7 @@ var tenantSpec = schemaSpec{
 		"events",
 		"checkpoints",
 		"checkpoint_requests",
+		"session_checkpoint_policies",
 		"submissions",
 		"task_cards",
 		"runs",
@@ -1773,4 +1775,48 @@ var tenantSchemaV18 = []string{
 
 	`CREATE INDEX compaction_tasks_by_session
 		ON compaction_tasks (tenant_id, session_id, updated_at DESC)`,
+}
+
+// tenantSchemaV19 adds the SQLite half of the agent-run Store surface that the
+// desktop-local kernel previously lacked: the session fork origin and the
+// per-session checkpoint policy override.
+//
+// It mirrors PostgreSQL field for field:
+//
+//   - sessions.fork_*: the reference to the parent ledger prefix (parent id,
+//     origin seq, tree/config/tool-manifest hashes and the run-snapshot anchor).
+//     It is a reference, never a copy: the child reads the parent's committed
+//     events at run time. A session that is not a fork keeps NULL/0.
+//   - session_checkpoint_policies: the opaque JSON override and its monotonic
+//     revision. The effective policy is the tenant policy narrowed by this
+//     document; the table is a policy input, not a checkpoint, so deleting it
+//     never touches the event ledger or existing checkpoint projections.
+//
+// This is an append-only migration: v1-v18 are untouched. Every ALTER adds a
+// defaulted/NULL column, so an existing v18 file keeps every row and value.
+var tenantSchemaV19 = []string{
+	`ALTER TABLE sessions ADD COLUMN fork_parent_session_id TEXT`,
+
+	`ALTER TABLE sessions ADD COLUMN fork_origin_seq INTEGER NOT NULL DEFAULT 0`,
+
+	`ALTER TABLE sessions ADD COLUMN fork_tree_hash TEXT`,
+
+	`ALTER TABLE sessions ADD COLUMN fork_config_hash TEXT`,
+
+	`ALTER TABLE sessions ADD COLUMN fork_tool_manifest_hash TEXT`,
+
+	`ALTER TABLE sessions ADD COLUMN fork_anchor_seq INTEGER NOT NULL DEFAULT 0`,
+
+	`CREATE INDEX sessions_fork_parent
+		ON sessions (tenant_id, fork_parent_session_id)
+		WHERE fork_parent_session_id IS NOT NULL`,
+
+	`CREATE TABLE session_checkpoint_policies (
+		tenant_id  TEXT NOT NULL,
+		session_id TEXT NOT NULL,
+		policy     TEXT NOT NULL DEFAULT '{}',
+		revision   INTEGER NOT NULL DEFAULT 1,
+		updated_at INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		PRIMARY KEY (tenant_id, session_id)
+	)`,
 }

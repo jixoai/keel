@@ -18,6 +18,9 @@ import (
 // A child session that already exists for another parent is refused, so a
 // deterministic child id can never be re-pointed at a second origin.
 func (s *Store) RecordSessionFork(ctx context.Context, tenantID, sessionID uuid.UUID, fact sessionfork.Fact) error {
+	if s.sqlite != nil {
+		return s.sqlite.recordSessionFork(ctx, tenantID, sessionID, fact)
+	}
 	if tenantID == uuid.Nil || sessionID == uuid.Nil {
 		return errors.New("store: fork fact needs tenant and session")
 	}
@@ -62,6 +65,9 @@ func (s *Store) RecordSessionFork(ctx context.Context, tenantID, sessionID uuid.
 // SessionFork reads the fork origin of a session. found=false means the
 // session exists but is not a fork; ErrNoSession means it does not exist.
 func (s *Store) SessionFork(ctx context.Context, tenantID, sessionID uuid.UUID) (sessionfork.Fact, bool, error) {
+	if s.sqlite != nil {
+		return s.sqlite.sessionFork(ctx, tenantID, sessionID)
+	}
 	var (
 		parent   *uuid.UUID
 		origin   int64
@@ -105,6 +111,9 @@ func (s *Store) SessionFork(ctx context.Context, tenantID, sessionID uuid.UUID) 
 // a fork that never started: the child keeps its ledger (append-only) but no
 // longer claims a parent prefix it never ran under.
 func (s *Store) ClearSessionFork(ctx context.Context, tenantID, sessionID uuid.UUID) error {
+	if s.sqlite != nil {
+		return s.sqlite.clearSessionFork(ctx, tenantID, sessionID)
+	}
 	if tenantID == uuid.Nil || sessionID == uuid.Nil {
 		return errors.New("store: clear fork fact needs tenant and session")
 	}
@@ -124,6 +133,9 @@ func (s *Store) ClearSessionFork(ctx context.Context, tenantID, sessionID uuid.U
 // It is only called on the deterministic child id of a fork attempt; a normal
 // spawn never touches archived_at.
 func (s *Store) EnsureSessionActive(ctx context.Context, tenantID, sessionID uuid.UUID) error {
+	if s.sqlite != nil {
+		return s.sqlite.ensureSessionActive(ctx, tenantID, sessionID)
+	}
 	if tenantID == uuid.Nil || sessionID == uuid.Nil {
 		return errors.New("store: revive session needs tenant and session")
 	}
@@ -136,10 +148,14 @@ func (s *Store) EnsureSessionActive(ctx context.Context, tenantID, sessionID uui
 }
 
 // DeleteSessionIfEmpty removes a session only when nothing durable refers to
-// it: no event, no run, no task card and no placement. A fork that failed
-// before any card/input leaves exactly such a row; a session with ledger facts
-// is archived instead, never deleted (the ledger is the audit truth).
+// it: no event, no run, no task card, no placement, no submission and no
+// checkpoint policy override. A fork that failed before any card/input leaves
+// exactly such a row; a session with ledger facts is archived instead, never
+// deleted (the ledger is the audit truth).
 func (s *Store) DeleteSessionIfEmpty(ctx context.Context, tenantID, sessionID uuid.UUID) (bool, error) {
+	if s.sqlite != nil {
+		return s.sqlite.deleteSessionIfEmpty(ctx, tenantID, sessionID)
+	}
 	if tenantID == uuid.Nil || sessionID == uuid.Nil {
 		return false, errors.New("store: delete session needs tenant and session")
 	}
@@ -152,8 +168,12 @@ func (s *Store) DeleteSessionIfEmpty(ctx context.Context, tenantID, sessionID uu
 		                    WHERE r.tenant_id = $1 AND r.session_id = $2)
 		   AND NOT EXISTS (SELECT 1 FROM task_cards c
 		                    WHERE c.tenant_id = $1 AND c.session_id = $2)
-		   AND NOT EXISTS (SELECT 1 FROM session_placement p
-		                    WHERE p.tenant_id = $1 AND p.session_id = $2)`,
+		   AND NOT EXISTS (SELECT 1 FROM session_placement pl
+		                    WHERE pl.tenant_id = $1 AND pl.session_id = $2)
+		   AND NOT EXISTS (SELECT 1 FROM submissions sub
+		                    WHERE sub.tenant_id = $1 AND sub.session_id = $2)
+		   AND NOT EXISTS (SELECT 1 FROM session_checkpoint_policies pol
+		                    WHERE pol.tenant_id = $1 AND pol.session_id = $2)`,
 		tenantID, sessionID)
 	if err != nil {
 		return false, fmt.Errorf("store: delete empty session: %w", err)

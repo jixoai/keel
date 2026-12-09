@@ -29,6 +29,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/jixoai/keel/internal/sessionfork"
 	"github.com/jixoai/keel/internal/store/sqliteadapter"
 	"github.com/jixoai/keel/internal/store/storage"
 )
@@ -95,6 +96,14 @@ func TestSQLiteOrdinaryStoreWritesWaitForTenantSlot(t *testing.T) {
 		Kind: "approval", Mode: "single", Status: "open", UpdatedAt: time.Now().UTC(),
 	}); err != nil {
 		t.Fatalf("prepare approval: %v", err)
+	}
+	// Sessions the fork and checkpoint-policy writes target. The empty session
+	// is intentionally deleted by its write below.
+	forkChild, policySession, emptySession := uuid.New(), uuid.New(), uuid.New()
+	for _, id := range []uuid.UUID{forkChild, policySession, emptySession} {
+		if err := st.CreateSession(ctx, tenant, id); err != nil {
+			t.Fatalf("prepare session %s: %v", id, err)
+		}
 	}
 	eventSeq := int64(1000)
 
@@ -232,6 +241,28 @@ func TestSQLiteOrdinaryStoreWritesWaitForTenantSlot(t *testing.T) {
 		{"claim run", func(ctx context.Context) error {
 			_, err := st.ClaimRun(ctx, time.Minute)
 			return err
+		}},
+		{"record session fork", func(ctx context.Context) error {
+			return st.RecordSessionFork(ctx, tenant, forkChild, sessionfork.Fact{
+				ParentSessionID: session, OriginSeq: 1,
+			})
+		}},
+		{"clear session fork", func(ctx context.Context) error {
+			return st.ClearSessionFork(ctx, tenant, forkChild)
+		}},
+		{"ensure session active", func(ctx context.Context) error {
+			return st.EnsureSessionActive(ctx, tenant, forkChild)
+		}},
+		{"delete empty session", func(ctx context.Context) error {
+			_, err := st.DeleteSessionIfEmpty(ctx, tenant, emptySession)
+			return err
+		}},
+		{"set session checkpoint policy", func(ctx context.Context) error {
+			_, err := st.SetSessionCheckpointPolicy(ctx, tenant, policySession, json.RawMessage(`{"maxCheckpoints":1}`))
+			return err
+		}},
+		{"delete session checkpoint policy", func(ctx context.Context) error {
+			return st.DeleteSessionCheckpointPolicy(ctx, tenant, policySession)
 		}},
 	}
 

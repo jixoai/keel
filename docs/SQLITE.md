@@ -906,6 +906,7 @@ the durable audit row, restart and re-read the disabled state).
 | control DB / tenant catalog / readiness | yes | yes |
 | tenants + quota rows | yes | yes (`tenants`, control v1; quota rows control v3) |
 | sessions / events / checkpoints / submissions / task cards | yes | yes (tenant file) |
+| session fork fact + per-session checkpoint policy | yes | yes (tenant sessions columns + `session_checkpoint_policies`, v19) |
 | run queue and fenced kernel leases | yes | yes (tenant file; `kernel.NewSQLite`) |
 | blobs/chunks/refs, byte usage, durable tasks | yes | yes (tenant file; `AddRefTx` uses a tenant SAVEPOINT) |
 | placement admission/promotion | yes | yes (`placement.SQLiteStore`) |
@@ -964,7 +965,7 @@ The default desktop product flow no longer has an unsupported surface: the
 transcript reads, command invocation state machine and execution, trigger
 catch-up cursor, subagent-link and external-session projections, supervisor
 event-JSON counters, checkpoint pruning, the in-flight compaction-task ledger
-and `AddRefTx` are all tenant-file implementations (tenant schemas v10/v17/v18
+and `AddRefTx` are all tenant-file implementations (tenant schemas v10/v17/v18/v19
 and the store's `sqlite_capability_matrix.go`). What remains is deliberate:
 
 - **Engine facts SQLite does not have.** Operator-scoped (RLS bypass)

@@ -22,6 +22,10 @@
 //	CreateTenant / CreateTenantReport / GetTenant / TenantExists   (control)
 //	ListInitializedTenantIDs                                       (control)
 //	TenantScoped / CreateSession / GetSessionOwnership             (tenant)
+//	SessionFork / RecordSessionFork / ClearSessionFork /           (tenant)
+//	EnsureSessionActive / DeleteSessionIfEmpty
+//	GetSessionCheckpointPolicy / SetSessionCheckpointPolicy /      (tenant)
+//	DeleteSessionCheckpointPolicy
 //	AppendEvent / AppendEventDedup / LoadEvents / LatestEventSeq    (tenant)
 //	SaveCheckpoint / LoadCheckpoint / CheckpointByRequest           (tenant)
 //	UpsertTaskCardRow / GetTaskCardRow / GetTaskCardRowByID         (tenant)
