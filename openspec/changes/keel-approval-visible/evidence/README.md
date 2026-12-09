@@ -6,12 +6,27 @@ Date: 2026-12-09. Change: `keel-approval-visible`.
 
 | Build | Commit | Notes |
 |---|---|---|
-| `v0.12.0` (before) | `9088f4cc` (annotated tag `v0.12.0` object `370b625b` → commit `9088f4cc`) | the Owner's build; the **decision path** is unchanged from `origin/main` `0ded80e9`: the decision read/projection code in `web/src/data/store.ts`, `packages/chat-surface/src`, `internal/harnessext` and `internal/harnessapi` has no decision hunks. The whole-file diff is **not** empty — #114 added unrelated `devFlag`/`denyModelRead` test fixtures to `store.ts` — and #115 changed the conversation layout (`conversation.tsx`, `messages.tsx`, the kit) with no decision hunks. |
+| `v0.12.0` (before) | `9088f4cc` (annotated tag `v0.12.0` object `370b625b` → commit `9088f4cc`) | the Owner's build; its **decision path** is identical to `origin/main` `0ded80e9`. `web/src/data/store.ts` whole-file diff is **not** empty: #114 (`0ded80e9`) added exactly two unrelated fixture hunks (`devFlag`, `denyModelRead`). Reverse-applying those two hunks yields a byte-identical `store.ts` to `v0.12.0` (`diff` → 0 lines). `packages/chat-surface/src`, `internal/harnessext`, `internal/harnessapi` have **zero** diff lines. #115 (`bd49d9dc`) changed the conversation layout (`conversation.tsx`, `messages.tsx`, the kit) with no decision hunks. |
 | fix (after) | `task/keel-approval-visible` head | `web/src/data/store.ts` parked-window journal sync + `web/src/data/store.decisions-live.test.ts` |
 
 Both builds are `scripts/package-web.sh` (the release web bundle); the native
 macOS/Windows clients package the same `web/` bundle, so this is the shared
 render path, not a browser-only screen.
+
+### Reproducing the baseline claim
+
+```bash
+# zero-diff dependencies of the decision path
+git diff --stat v0.12.0..origin/main -- packages/chat-surface/src internal/harnessext internal/harnessapi
+
+# store.ts: the only difference is #114's two fixture hunks
+git diff v0.12.0..origin/main -- web/src/data/store.ts      # 2 hunks: devFlag, denyModelRead
+git diff v0.12.0..origin/main -- web/src/data/store.ts > /tmp/114.patch
+git show origin/main:web/src/data/store.ts > /tmp/s.ts
+mkdir -p /tmp/cmp/web/src/data && cp /tmp/s.ts /tmp/cmp/web/src/data/store.ts
+git -C /tmp/cmp apply -R /tmp/114.patch                     # reverse the #114 hunks
+diff /tmp/store-v0.12.0.ts /tmp/cmp/web/src/data/store.ts   # 0 lines
+```
 
 ## The exact event sequence
 
