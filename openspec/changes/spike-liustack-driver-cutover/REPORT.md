@@ -134,8 +134,28 @@ The first race run hit Go build-cache corruption (`could not import
 encoding/json ... no such file or directory`) for `internal/store`,
 `internal/agent` and `internal/servicehost`; `sqliteadapter`,
 `pluginstorage`, `storagemount`, `pgadapter` and `storage` passed. The rerun
-uses `GOCACHE=/tmp/keel-spike-gocache` and `-p 2`; its final result is
-recorded in §9 below.
+used `GOCACHE=/tmp/keel-spike-gocache` and `-p 2`; on a host at load 480 it
+produced:
+
+```
+ok   .../internal/store/sqliteadapter   370.024s
+ok   .../internal/store/pgadapter        1.615s
+ok   .../internal/store/storage          1.705s
+ok   .../internal/agent                  9.360s
+ok   .../internal/servicehost          161.522s
+ok   .../internal/pluginstorage          3.191s
+ok   .../internal/storagemount           9.245s
+--- FAIL: TestSQLiteAppendEventWaitsForCoordinatorSlot (16.82s)
+    sqlite_write_coordinator_append_test.go:18: acquire: context deadline exceeded
+FAIL .../internal/store  1747.023s
+```
+
+The single failure is environmental: the test opens the store and acquires a
+write slot inside a 10s context; under the race detector plus load 480 that
+open+acquire exceeded 10s. The same test passes in 19.9s when its context is
+raised to 60s (diagnostic only; the file was reverted), and the non-race
+`./internal/store` suite passes in 358s. Every other package and every other
+store test passed under race. No data race was reported.
 
 ## 5. Authorizer attack matrix
 
