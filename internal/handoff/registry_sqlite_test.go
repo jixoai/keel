@@ -120,7 +120,7 @@ func TestSQLiteRegistryRestartDurability(t *testing.T) {
 	// The column is INTEGER Unix microseconds, not a driver time string.
 	var raw int64
 	if err := st.ControlDB().QueryRow(ctx,
-		`SELECT started_at FROM handoffs WHERE handoff_id = $1`, handoffID).Scan(&raw); err != nil {
+		`SELECT started_at FROM handoffs WHERE handoff_id = ?1`, handoffID).Scan(&raw); err != nil {
 		t.Fatalf("read raw started_at: %v", err)
 	}
 	if raw != base.UnixMicro() {

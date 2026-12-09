@@ -209,11 +209,11 @@ func TestSQLiteSurfaceConformance(t *testing.T) {
 						`SELECT e.session_id, e.seq, e.kind, e.created_at,
 						        substr(CAST(json_extract(e.payload, '$.text') AS TEXT), 1, 4096)
 						   FROM events e
-						  WHERE e.tenant_id = $1 AND e.session_id = $2
+						  WHERE e.tenant_id = ?1 AND e.session_id = ?2
 						    AND e.kind IN ('user.message', 'assistant.message')
-						    AND instr(lower(CAST(json_extract(e.payload, '$.text') AS TEXT)), lower($3)) > 0
+						    AND instr(lower(CAST(json_extract(e.payload, '$.text') AS TEXT)), lower(?3)) > 0
 						  ORDER BY e.created_at DESC, e.session_id DESC, e.seq DESC
-						  LIMIT $4`,
+						  LIMIT ?4`,
 						tenant.String(), session.String(), "capability", 3)
 					if err != nil {
 						return err

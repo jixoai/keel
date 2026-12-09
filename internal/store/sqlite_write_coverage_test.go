@@ -568,7 +568,7 @@ func TestSQLiteControlWritesSerializeOnTheControlFile(t *testing.T) {
 		}},
 		{"control db exec", func(ctx context.Context) error {
 			_, err := st.ControlDB().Exec(ctx,
-				`UPDATE tenants SET name = name WHERE tenant_id = $1`, existingTenant.String())
+				`UPDATE tenants SET name = name WHERE tenant_id = ?1`, existingTenant.String())
 			return err
 		}},
 		{"control db begin", func(ctx context.Context) error {
@@ -577,7 +577,7 @@ func TestSQLiteControlWritesSerializeOnTheControlFile(t *testing.T) {
 				return err
 			}
 			if _, err := tx.Exec(ctx,
-				`UPDATE tenants SET name = name WHERE tenant_id = $1`, existingTenant.String()); err != nil {
+				`UPDATE tenants SET name = name WHERE tenant_id = ?1`, existingTenant.String()); err != nil {
 				_ = tx.Rollback(ctx)
 				return err
 			}
@@ -626,7 +626,7 @@ func TestSQLiteControlWritesSerializeOnTheControlFile(t *testing.T) {
 	if err != nil {
 		t.Fatalf("begin control tx: %v", err)
 	}
-	if _, err := tx.Exec(ctx, `UPDATE tenants SET name = name WHERE tenant_id = $1`, existingTenant.String()); err != nil {
+	if _, err := tx.Exec(ctx, `UPDATE tenants SET name = name WHERE tenant_id = ?1`, existingTenant.String()); err != nil {
 		t.Fatalf("write in control tx: %v", err)
 	}
 	reportDone := make(chan error, 1)
@@ -826,7 +826,7 @@ func TestSQLiteWriteSlotReleasedOnPanicAndRollback(t *testing.T) {
 		}()
 		_ = backend.withTenantWriteTx(ctx, tenant, func(tx storage.Tx) error {
 			if _, err := tx.Exec(ctx,
-				`INSERT INTO plugin_state (tenant_id, plugin_id, key, value) VALUES ($1, 'panic', 'key', 'value')`,
+				`INSERT INTO plugin_state (tenant_id, plugin_id, key, value) VALUES (?1, 'panic', 'key', 'value')`,
 				tenant.String()); err != nil {
 				t.Fatalf("insert before tenant panic: %v", err)
 			}
@@ -840,7 +840,7 @@ func TestSQLiteWriteSlotReleasedOnPanicAndRollback(t *testing.T) {
 
 	// A statement error inside a write transaction rolls back and releases.
 	err := backend.withTenantWriteTx(ctx, tenant, func(tx storage.Tx) error {
-		if _, err := tx.Exec(ctx, `INSERT INTO no_such_table (tenant_id) VALUES ($1)`, tenant.String()); err != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO no_such_table (tenant_id) VALUES (?1)`, tenant.String()); err != nil {
 			return err
 		}
 		return nil
@@ -894,7 +894,7 @@ func TestSQLiteWriteSlotReleasedOnPanicAndRollback(t *testing.T) {
 		}()
 		_ = backend.withControlWriteTx(ctx, func(tx storage.Tx) error {
 			if _, err := tx.Exec(ctx,
-				`INSERT INTO tenants (tenant_id, name) VALUES ($1, 'panic-control')`,
+				`INSERT INTO tenants (tenant_id, name) VALUES (?1, 'panic-control')`,
 				panicTenant.String()); err != nil {
 				t.Fatalf("insert before control panic: %v", err)
 			}
@@ -1026,7 +1026,7 @@ func TestSQLiteControlDBBeginReleasesOnRollback(t *testing.T) {
 	if err != nil {
 		t.Fatalf("begin: %v", err)
 	}
-	if _, err := tx.Exec(ctx, `UPDATE tenants SET name = name WHERE tenant_id = $1`, tenant.String()); err != nil {
+	if _, err := tx.Exec(ctx, `UPDATE tenants SET name = name WHERE tenant_id = ?1`, tenant.String()); err != nil {
 		t.Fatalf("exec: %v", err)
 	}
 	if !backend.controlWriter.held(controlWriteKey) {
@@ -1051,7 +1051,7 @@ func TestSQLiteInvalidSQLInsideTenantWriteReleases(t *testing.T) {
 	tenant, _ := mustCreateSQLiteScope(t, st)
 	backend := sqliteBackendOf(t, st)
 	err := backend.withTenantWrite(ctx, tenant, func(db *sqliteadapter.Tx) error {
-		_, err := db.Exec(ctx, `INSERT INTO no_such_table (tenant_id) VALUES ($1)`, tenant.String())
+		_, err := db.Exec(ctx, `INSERT INTO no_such_table (tenant_id) VALUES (?1)`, tenant.String())
 		return err
 	})
 	if err == nil {

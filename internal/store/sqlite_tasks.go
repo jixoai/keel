@@ -134,7 +134,7 @@ func (b *sqliteBackend) createTask(ctx context.Context, row TaskRow) (TaskRow, e
 			                    outcome, status, owner, restarts, started_at, ended_at,
 			                    abort_requested, background, abandon_on_restart, state,
 			                    created_at, updated_at)
-			 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,'{}',$17,$17)
+			 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,'{}',?17,?17)
 			 ON CONFLICT (tenant_id, session_id, task_id) DO NOTHING`,
 			row.TenantID.String(), row.SessionID.String(), row.TaskID.String(), row.Kind,
 			row.Version, string(row.Input), sqliteTaskJSON(row.Checkpoint), sqliteTaskJSON(row.Outcome),
@@ -161,7 +161,7 @@ func (b *sqliteBackend) getTask(ctx context.Context, tenantID, sessionID, taskID
 	defer release()
 	row, err := scanSQLiteTask(db.QueryRow(ctx,
 		`SELECT `+sqliteTaskColumns+` FROM tasks
-		 WHERE tenant_id=$1 AND session_id=$2 AND task_id=$3`,
+		 WHERE tenant_id=?1 AND session_id=?2 AND task_id=?3`,
 		tenantID.String(), sessionID.String(), taskID.String()))
 	if errors.Is(err, ErrNotFound) {
 		return TaskRow{}, ErrTaskNotFound
@@ -178,10 +178,10 @@ func (b *sqliteBackend) saveTask(ctx context.Context, row TaskRow) error {
 	}
 	return b.withTenantWrite(ctx, row.TenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
-			`UPDATE tasks SET kind=$4, version=$5, input=$6, checkpoint=$7, outcome=$8,
-			                 status=$9, owner=$10, restarts=$11, started_at=$12, ended_at=$13,
-			                 abort_requested=$14, background=$15, abandon_on_restart=$16, updated_at=$17
-			 WHERE tenant_id=$1 AND session_id=$2 AND task_id=$3`,
+			`UPDATE tasks SET kind=?4, version=?5, input=?6, checkpoint=?7, outcome=?8,
+			                 status=?9, owner=?10, restarts=?11, started_at=?12, ended_at=?13,
+			                 abort_requested=?14, background=?15, abandon_on_restart=?16, updated_at=?17
+			 WHERE tenant_id=?1 AND session_id=?2 AND task_id=?3`,
 			row.TenantID.String(), row.SessionID.String(), row.TaskID.String(), row.Kind,
 			row.Version, string(row.Input), sqliteTaskJSON(row.Checkpoint), sqliteTaskJSON(row.Outcome),
 			row.Status, nullableTaskUUID(row.Owner), row.Restarts,
@@ -205,7 +205,7 @@ func (b *sqliteBackend) listTasks(ctx context.Context, tenantID, sessionID uuid.
 	}
 	defer release()
 	q := `SELECT ` + sqliteTaskColumns + `
-	      FROM tasks WHERE tenant_id=$1 AND session_id=$2`
+	      FROM tasks WHERE tenant_id=?1 AND session_id=?2`
 	if liveOnly {
 		q += ` AND status IN ('pending','running','waiting','sleeping','completing')`
 	}
@@ -230,7 +230,7 @@ func (b *sqliteBackend) insertTaskEventRow(ctx context.Context, row TaskEventRow
 	return b.withTenantWrite(ctx, row.TenantID, func(db *sqliteadapter.Tx) error {
 		if _, err := db.Exec(ctx,
 			`INSERT INTO task_events (tenant_id, session_id, seq, task_id, kind, payload)
-			 VALUES ($1,$2,$3,$4,$5,$6)
+			 VALUES (?1,?2,?3,?4,?5,?6)
 			 ON CONFLICT (tenant_id, session_id, seq) DO NOTHING`,
 			row.TenantID.String(), row.SessionID.String(), row.Seq, row.TaskID.String(),
 			row.Kind, sqliteTaskJSON(row.Payload)); err != nil {
@@ -248,7 +248,7 @@ func (b *sqliteBackend) listSessionTaskEventRows(ctx context.Context, tenantID, 
 	defer release()
 	columns := `tenant_id, session_id, seq, task_id, kind, payload, created_at`
 	q := `SELECT ` + columns + ` FROM task_events
-	       WHERE tenant_id=$1 AND session_id=$2` + kindFilter
+	       WHERE tenant_id=?1 AND session_id=?2` + kindFilter
 	args := []any{tenantID.String(), sessionID.String()}
 	if limit > 0 {
 		args = append(args, limit)
@@ -256,8 +256,8 @@ func (b *sqliteBackend) listSessionTaskEventRows(ctx context.Context, tenantID, 
 		// order so a caller can fold them chronologically.
 		q = `SELECT ` + columns + ` FROM (
 		          SELECT ` + columns + ` FROM task_events
-		           WHERE tenant_id=$1 AND session_id=$2` + kindFilter + `
-		           ORDER BY seq DESC LIMIT $3
+		           WHERE tenant_id=?1 AND session_id=?2` + kindFilter + `
+		           ORDER BY seq DESC LIMIT ?3
 		     ) newest ORDER BY seq`
 	}
 	rows, err := db.Query(ctx, q, args...)
@@ -284,7 +284,7 @@ func (b *sqliteBackend) listTaskEventRows(ctx context.Context, tenantID, session
 	defer release()
 	rows, err := db.Query(ctx,
 		`SELECT tenant_id, session_id, seq, task_id, kind, payload, created_at
-		   FROM task_events WHERE tenant_id=$1 AND session_id=$2 AND task_id=$3
+		   FROM task_events WHERE tenant_id=?1 AND session_id=?2 AND task_id=?3
 		  ORDER BY seq`, tenantID.String(), sessionID.String(), taskID.String())
 	if err != nil {
 		return nil, fmt.Errorf("store: list task events: %w", err)
@@ -335,7 +335,7 @@ func (b *sqliteBackend) countTaskEvents(ctx context.Context, tenantID, sessionID
 	defer release()
 	var count int64
 	if err := db.QueryRow(ctx,
-		`SELECT count(*) FROM task_events WHERE tenant_id=$1 AND session_id=$2`,
+		`SELECT count(*) FROM task_events WHERE tenant_id=?1 AND session_id=?2`,
 		tenantID.String(), sessionID.String()).Scan(&count); err != nil {
 		return 0, fmt.Errorf("store: count task events: %w", err)
 	}
@@ -361,12 +361,12 @@ func (b *sqliteBackend) replaceTaskSessionProjection(ctx context.Context, tenant
 	}
 	return b.withTenantWriteTx(ctx, tenantID, func(tx storage.Tx) error {
 		if _, err := tx.Exec(ctx,
-			`DELETE FROM task_events WHERE tenant_id=$1 AND session_id=$2`,
+			`DELETE FROM task_events WHERE tenant_id=?1 AND session_id=?2`,
 			tenantID.String(), sessionID.String()); err != nil {
 			return fmt.Errorf("store: clear task events: %w", err)
 		}
 		if _, err := tx.Exec(ctx,
-			`DELETE FROM task_cards WHERE tenant_id=$1 AND session_id=$2`,
+			`DELETE FROM task_cards WHERE tenant_id=?1 AND session_id=?2`,
 			tenantID.String(), sessionID.String()); err != nil {
 			return fmt.Errorf("store: clear task cards: %w", err)
 		}
@@ -374,7 +374,7 @@ func (b *sqliteBackend) replaceTaskSessionProjection(ctx context.Context, tenant
 			if _, err := tx.Exec(ctx,
 				`INSERT INTO task_cards (tenant_id, session_id, task_id, parent_task_id, title, status,
 				                         origin, origin_seq, created_seq, updated_seq, closed_seq)
-				 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+				 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)`,
 				card.TenantID.String(), card.SessionID.String(), card.TaskID.String(),
 				nullableTaskUUID(card.ParentTaskID), card.Title, card.Status,
 				card.Origin, card.OriginSeq, card.CreatedSeq, card.UpdatedSeq, card.ClosedSeq); err != nil {
@@ -384,7 +384,7 @@ func (b *sqliteBackend) replaceTaskSessionProjection(ctx context.Context, tenant
 		for _, event := range events {
 			if _, err := tx.Exec(ctx,
 				`INSERT INTO task_events (tenant_id, session_id, seq, task_id, kind, payload)
-				 VALUES ($1,$2,$3,$4,$5,$6)`,
+				 VALUES (?1,?2,?3,?4,?5,?6)`,
 				event.TenantID.String(), event.SessionID.String(), event.Seq, event.TaskID.String(),
 				event.Kind, sqliteTaskJSON(event.Payload)); err != nil {
 				return fmt.Errorf("store: rewrite task projection: %w", err)
@@ -406,15 +406,15 @@ func (b *sqliteBackend) listChildTaskCardRows(ctx context.Context, tenantID, par
 	q := `SELECT ` + childTaskCardColumns + `
 	      FROM task_cards c
 	      JOIN task_cards p ON p.tenant_id = c.tenant_id AND p.task_id = c.parent_task_id
-	     WHERE c.tenant_id = $1 AND p.session_id = $2`
+	     WHERE c.tenant_id = ?1 AND p.session_id = ?2`
 	args := []any{tenantID.String(), parentSessionID.String()}
 	if afterUpdatedAt != nil && afterTaskID != nil {
 		args = append(args, afterUpdatedAt.UnixMicro(), afterTaskID.String())
-		q += fmt.Sprintf(" AND (c.updated_at < $%d OR (c.updated_at = $%d AND c.task_id < $%d))",
+		q += fmt.Sprintf(" AND (c.updated_at < ?%d OR (c.updated_at = ?%d AND c.task_id < ?%d))",
 			len(args)-1, len(args)-1, len(args))
 	}
 	args = append(args, limit)
-	q += fmt.Sprintf(" ORDER BY c.updated_at DESC, c.task_id DESC LIMIT $%d", len(args))
+	q += fmt.Sprintf(" ORDER BY c.updated_at DESC, c.task_id DESC LIMIT ?%d", len(args))
 	rows, err := db.Query(ctx, q, args...)
 	if err != nil {
 		return nil, fmt.Errorf("store: list child task cards: %w", err)

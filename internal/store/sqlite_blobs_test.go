@@ -211,7 +211,7 @@ func TestSQLiteBlobRefsAndExpirySweep(t *testing.T) {
 		t.Fatal(err)
 	}
 	if refs := sqliteBlobInt(t, st, tenant,
-		`SELECT ref_count FROM blobs WHERE tenant_id=$1 AND blob_id=$2`,
+		`SELECT ref_count FROM blobs WHERE tenant_id=?1 AND blob_id=?2`,
 		tenant.String(), blobID.String()); refs != 2 {
 		t.Fatalf("ref_count = %d, want 2", refs)
 	}
@@ -225,7 +225,7 @@ func TestSQLiteBlobRefsAndExpirySweep(t *testing.T) {
 		t.Fatalf("add ref to incomplete blob: %v", err)
 	}
 	if refs := sqliteBlobInt(t, st, tenant,
-		`SELECT ref_count FROM blobs WHERE tenant_id=$1 AND blob_id=$2`,
+		`SELECT ref_count FROM blobs WHERE tenant_id=?1 AND blob_id=?2`,
 		tenant.String(), incompleteID.String()); refs != 0 {
 		t.Fatalf("incomplete ref_count = %d, want 0", refs)
 	}
@@ -247,10 +247,10 @@ func TestSQLiteBlobRefsAndExpirySweep(t *testing.T) {
 	// Remove the two references directly (there is no public unref), then the
 	// next sweep reaps metadata, refs and chunks.
 	sqliteBlobExec(t, st, tenant,
-		`DELETE FROM blob_refs WHERE tenant_id=$1 AND blob_id=$2`,
+		`DELETE FROM blob_refs WHERE tenant_id=?1 AND blob_id=?2`,
 		tenant.String(), blobID.String())
 	sqliteBlobExec(t, st, tenant,
-		`UPDATE blobs SET ref_count = 0 WHERE tenant_id=$1 AND blob_id=$2`,
+		`UPDATE blobs SET ref_count = 0 WHERE tenant_id=?1 AND blob_id=?2`,
 		tenant.String(), blobID.String())
 	swept, err := st.ReleaseExpired(ctx, 100)
 	if err != nil || len(swept) != 1 || swept[0].BlobID != blobID {
@@ -263,7 +263,7 @@ func TestSQLiteBlobRefsAndExpirySweep(t *testing.T) {
 		t.Fatalf("blob after sweep = %v, want ErrNoBlob", err)
 	}
 	if chunks := sqliteBlobInt(t, st, tenant,
-		`SELECT count(*) FROM blob_chunks WHERE tenant_id=$1 AND blob_id=$2`,
+		`SELECT count(*) FROM blob_chunks WHERE tenant_id=?1 AND blob_id=?2`,
 		tenant.String(), blobID.String()); chunks != 0 {
 		t.Fatalf("chunks after sweep = %d", chunks)
 	}
@@ -536,7 +536,7 @@ func TestSQLiteBlobConcurrentRefsAndDedupe(t *testing.T) {
 	}
 	wg.Wait()
 	if refs := sqliteBlobInt(t, st, tenant,
-		`SELECT ref_count FROM blobs WHERE tenant_id=$1 AND blob_id=$2`,
+		`SELECT ref_count FROM blobs WHERE tenant_id=?1 AND blob_id=?2`,
 		tenant.String(), blobID.String()); refs != workers {
 		t.Fatalf("ref_count = %d, want %d", refs, workers)
 	}
@@ -553,7 +553,7 @@ func TestSQLiteBlobConcurrentRefsAndDedupe(t *testing.T) {
 	}
 	wg.Wait()
 	if refs := sqliteBlobInt(t, st, tenant,
-		`SELECT ref_count FROM blobs WHERE tenant_id=$1 AND blob_id=$2`,
+		`SELECT ref_count FROM blobs WHERE tenant_id=?1 AND blob_id=?2`,
 		tenant.String(), blobID.String()); refs != workers+1 {
 		t.Fatalf("ref_count after duplicate seq = %d, want %d", refs, workers+1)
 	}
@@ -588,7 +588,7 @@ func TestSQLiteBlobConcurrentRefsAndDedupe(t *testing.T) {
 		}
 	}
 	if rows := sqliteBlobInt(t, st, tenant,
-		`SELECT count(*) FROM blobs WHERE tenant_id=$1 AND sha256=$2`,
+		`SELECT count(*) FROM blobs WHERE tenant_id=?1 AND sha256=?2`,
 		tenant.String(), newSum[:]); rows != 1 {
 		t.Fatalf("dedupe rows = %d, want 1", rows)
 	}

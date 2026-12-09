@@ -37,7 +37,7 @@ func (b *sqliteBackend) createNotification(ctx context.Context, row Notification
 			`INSERT INTO notifications
 			   (tenant_id, notification_id, session_id, title, body, status,
 			    created_at, deadline, consumers, push_attempted_at, push, updated_at)
-			 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+			 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12)
 			 ON CONFLICT (tenant_id, notification_id) DO NOTHING`,
 			row.TenantID.String(), row.NotificationID.String(), row.SessionID.String(), row.Title,
 			row.Text, row.Status, row.CreatedAt.UnixMicro(), row.Deadline.UnixMicro(),
@@ -67,7 +67,7 @@ func (b *sqliteBackend) getNotification(ctx context.Context, tenantID, notificat
 	defer release()
 	row, err := scanSQLiteNotification(db.QueryRow(ctx,
 		`SELECT `+notificationColumns+` FROM notifications
-		 WHERE tenant_id = $1 AND notification_id = $2`,
+		 WHERE tenant_id = ?1 AND notification_id = ?2`,
 		tenantID.String(), notificationID.String()))
 	if errors.Is(err, ErrNotFound) {
 		return NotificationRow{}, ErrNotFound
@@ -102,10 +102,10 @@ func (b *sqliteBackend) listNotifications(ctx context.Context, tenantID uuid.UUI
 		return nil, fmt.Errorf("store: list notifications: %w", err)
 	}
 	defer release()
-	query := `SELECT ` + notificationColumns + ` FROM notifications WHERE tenant_id = $1`
+	query := `SELECT ` + notificationColumns + ` FROM notifications WHERE tenant_id = ?1`
 	args := []any{tenantID.String()}
 	if sessionID != nil {
-		query += ` AND session_id = $2`
+		query += ` AND session_id = ?2`
 		args = append(args, sessionID.String())
 	}
 	query += fmt.Sprintf(` ORDER BY created_at DESC, notification_id DESC LIMIT %d`, clampNotificationLimit(limit))
@@ -143,11 +143,11 @@ func (b *sqliteBackend) listDueNotifications(ctx context.Context, now time.Time,
 		}
 		rows, err := db.Query(ctx,
 			`SELECT `+notificationColumns+` FROM notifications
-			  WHERE tenant_id = $1
+			  WHERE tenant_id = ?1
 			    AND status <> 'consumed'
-			    AND ((push_attempted_at IS NULL AND deadline <= $2)
+			    AND ((push_attempted_at IS NULL AND deadline <= ?2)
 			      OR (push_attempted_at IS NOT NULL AND push IS NULL))
-			  ORDER BY deadline ASC LIMIT $3`,
+			  ORDER BY deadline ASC LIMIT ?3`,
 			tenantID.String(), nowMicros, limit)
 		if err != nil {
 			release()
@@ -186,9 +186,9 @@ func (b *sqliteBackend) saveNotification(ctx context.Context, row NotificationRo
 	return b.withTenantWrite(ctx, row.TenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`UPDATE notifications
-			    SET session_id = $3, title = $4, body = $5, status = $6, created_at = $7,
-			        deadline = $8, consumers = $9, push_attempted_at = $10, push = $11, updated_at = $12
-			  WHERE tenant_id = $1 AND notification_id = $2`,
+			    SET session_id = ?3, title = ?4, body = ?5, status = ?6, created_at = ?7,
+			        deadline = ?8, consumers = ?9, push_attempted_at = ?10, push = ?11, updated_at = ?12
+			  WHERE tenant_id = ?1 AND notification_id = ?2`,
 			row.TenantID.String(), row.NotificationID.String(), row.SessionID.String(), row.Title,
 			row.Text, row.Status, row.CreatedAt.UnixMicro(), row.Deadline.UnixMicro(),
 			string(consumers), nullableMicros(row.PushAttemptedAt), nullableText(push),
@@ -208,8 +208,8 @@ func (b *sqliteBackend) claimNotificationPush(ctx context.Context, tenantID, not
 	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`UPDATE notifications
-			    SET push_attempted_at = $3, updated_at = $3
-			  WHERE tenant_id = $1 AND notification_id = $2
+			    SET push_attempted_at = ?3, updated_at = ?3
+			  WHERE tenant_id = ?1 AND notification_id = ?2
 			    AND status <> 'consumed' AND push_attempted_at IS NULL AND push IS NULL`,
 			tenantID.String(), notificationID.String(), at.UnixMicro())
 		if err != nil {

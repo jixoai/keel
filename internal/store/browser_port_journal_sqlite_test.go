@@ -127,7 +127,7 @@ func TestSQLiteBrowserPortJournalOnlyUnknownAndIsolation(t *testing.T) {
 			`INSERT INTO browser_port_journal
 			 (tenant_id, journal_id, request_id, bot_id, account_id, session_id, tool_call_id,
 			  account_ref, profile_ref, command, outcome, created_at, purge_at)
-			 VALUES ($1, 'bpj_foreign', 'req', 'bot-a', $2, $3, 'call', 'a', 'p',
+			 VALUES (?1, 'bpj_foreign', 'req', 'bot-a', ?2, ?3, 'call', 'a', 'p',
 			         'click', 'unknown_outcome', 1, 2)`,
 			tenantB.String(), accountA.String(), sessionA.String())
 		return err

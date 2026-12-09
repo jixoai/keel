@@ -39,7 +39,7 @@ func (b *sqliteBackend) getFileManifestEntry(ctx context.Context, tenantID, sess
 	err = db.QueryRow(ctx, `
 		SELECT path, hash, mode, size, updated_seq, COALESCE(last_task_id, '')
 		FROM file_manifest
-		WHERE tenant_id = $1 AND session_id = $2 AND path = $3`,
+		WHERE tenant_id = ?1 AND session_id = ?2 AND path = ?3`,
 		tenantID.String(), sessionID.String(), path).
 		Scan(&row.Path, &row.Hash, &mode, &row.Size, &row.UpdatedSeq, &row.LastTaskID)
 	if errors.Is(err, ErrNotFound) {
@@ -61,7 +61,7 @@ func (b *sqliteBackend) listFileManifestEntries(ctx context.Context, tenantID, s
 	rows, err := db.Query(ctx, `
 		SELECT path, hash, mode, size, updated_seq, COALESCE(last_task_id, '')
 		FROM file_manifest
-		WHERE tenant_id = $1 AND session_id = $2
+		WHERE tenant_id = ?1 AND session_id = ?2
 		ORDER BY path COLLATE BINARY`, tenantID.String(), sessionID.String())
 	if err != nil {
 		return nil, fmt.Errorf("store: list file manifest: %w", err)
@@ -91,7 +91,7 @@ func (b *sqliteBackend) upsertFileManifestEntries(ctx context.Context, tenantID,
 		for _, entry := range entries {
 			if _, err := tx.Exec(ctx, `
 				INSERT INTO file_manifest (tenant_id, session_id, path, hash, mode, size, updated_seq, last_task_id, updated_at)
-				VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8, ''), $9)
+				VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, NULLIF(?8, ''), ?9)
 				ON CONFLICT (tenant_id, session_id, path) DO UPDATE
 				SET hash = excluded.hash,
 				    mode = excluded.mode,
@@ -112,7 +112,7 @@ func (b *sqliteBackend) upsertFileManifestEntries(ctx context.Context, tenantID,
 func (b *sqliteBackend) deleteFileManifestEntry(ctx context.Context, tenantID, sessionID uuid.UUID, path string) error {
 	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		if _, err := db.Exec(ctx,
-			`DELETE FROM file_manifest WHERE tenant_id = $1 AND session_id = $2 AND path = $3`,
+			`DELETE FROM file_manifest WHERE tenant_id = ?1 AND session_id = ?2 AND path = ?3`,
 			tenantID.String(), sessionID.String(), path); err != nil {
 			return fmt.Errorf("store: delete file manifest: %w", err)
 		}
@@ -135,16 +135,16 @@ func (b *sqliteBackend) deleteStaleFileManifestEntries(ctx context.Context, tena
 				query strings.Builder
 				args  = make([]any, 0, end-start+3)
 			)
-			query.WriteString(`DELETE FROM file_manifest WHERE tenant_id = $1 AND session_id = $2 AND path IN (`)
+			query.WriteString(`DELETE FROM file_manifest WHERE tenant_id = ?1 AND session_id = ?2 AND path IN (`)
 			args = append(args, tenantID.String(), sessionID.String())
 			for i, path := range paths[start:end] {
 				if i > 0 {
 					query.WriteString(", ")
 				}
-				fmt.Fprintf(&query, "$%d", len(args)+1)
+				fmt.Fprintf(&query, "?%d", len(args)+1)
 				args = append(args, path)
 			}
-			fmt.Fprintf(&query, `) AND updated_seq < $%d`, len(args)+1)
+			fmt.Fprintf(&query, `) AND updated_seq < ?%d`, len(args)+1)
 			args = append(args, maxSeq)
 			if _, err := db.Exec(ctx, query.String(), args...); err != nil {
 				return fmt.Errorf("store: delete stale file manifest rows: %w", err)
@@ -158,7 +158,7 @@ func (b *sqliteBackend) putSessionSnapshot(ctx context.Context, tenantID, sessio
 	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		if _, err := db.Exec(ctx, `
 			INSERT INTO session_snapshot (tenant_id, session_id, seq, tree_hash, created_at)
-			VALUES ($1, $2, $3, $4, $5)
+			VALUES (?1, ?2, ?3, ?4, ?5)
 			ON CONFLICT (tenant_id, session_id, seq) DO NOTHING`,
 			tenantID.String(), sessionID.String(), seq, treeHash, microsNow()); err != nil {
 			return fmt.Errorf("store: put session snapshot: %w", err)
@@ -176,7 +176,7 @@ func (b *sqliteBackend) getSessionSnapshot(ctx context.Context, tenantID, sessio
 	var raw string
 	err = db.QueryRow(ctx, `
 		SELECT tree_hash FROM session_snapshot
-		WHERE tenant_id = $1 AND session_id = $2 AND seq = $3`,
+		WHERE tenant_id = ?1 AND session_id = ?2 AND seq = ?3`,
 		tenantID.String(), sessionID.String(), seq).Scan(&raw)
 	if errors.Is(err, ErrNotFound) {
 		return "", false, nil
@@ -196,7 +196,7 @@ func (b *sqliteBackend) getSessionSnapshotAtOrBefore(ctx context.Context, tenant
 	var row SessionSnapshotRow
 	err = db.QueryRow(ctx, `
 		SELECT tree_hash, seq FROM session_snapshot
-		WHERE tenant_id = $1 AND session_id = $2 AND seq <= $3
+		WHERE tenant_id = ?1 AND session_id = ?2 AND seq <= ?3
 		ORDER BY seq DESC LIMIT 1`,
 		tenantID.String(), sessionID.String(), seq).Scan(&row.TreeHash, &row.Seq)
 	if errors.Is(err, ErrNotFound) {

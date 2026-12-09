@@ -63,7 +63,7 @@ const sqliteSessionSelect = `SELECT s.session_id, s.created_at, s.updated_at,
        ) AS shared
   FROM sessions s
   LEFT JOIN runs r ON r.tenant_id = s.tenant_id AND r.session_id = s.session_id
- WHERE s.tenant_id = $1
+ WHERE s.tenant_id = ?1
    AND s.archived_at IS NULL`
 
 func (l *PGSessionLister) listSessionSummariesSQLite(ctx context.Context, tenantID uuid.UUID, limit int, after string) (SessionPage, error) {
@@ -83,7 +83,7 @@ func (l *PGSessionLister) listSessionSummariesSQLite(ctx context.Context, tenant
 	}
 	query := sqliteSessionSelect + `
  ORDER BY s.updated_at DESC, s.session_id DESC
- LIMIT $2`
+ LIMIT ?2`
 	args := []any{tenantID.String(), limit + 1}
 	if after != "" {
 		cursor, err := decodeSessionCursor(after)
@@ -91,9 +91,9 @@ func (l *PGSessionLister) listSessionSummariesSQLite(ctx context.Context, tenant
 			return SessionPage{}, err
 		}
 		query = sqliteSessionSelect + `
-   AND (s.updated_at < $2 OR (s.updated_at = $2 AND s.session_id < $3))
+   AND (s.updated_at < ?2 OR (s.updated_at = ?2 AND s.session_id < ?3))
  ORDER BY s.updated_at DESC, s.session_id DESC
- LIMIT $4`
+ LIMIT ?4`
 		args = []any{tenantID.String(), cursor.updatedAt.UnixMicro(), cursor.sessionID.String(), limit + 1}
 	}
 	type row struct {

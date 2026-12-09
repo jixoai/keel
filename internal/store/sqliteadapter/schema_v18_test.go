@@ -32,7 +32,7 @@ func TestTenantSchemaUpgradesFromV17ToV18(t *testing.T) {
 			}
 		}
 		if _, err := raw.ExecContext(ctx,
-			`INSERT INTO schema_migrations (version, checksum) VALUES ($1, $2)`,
+			`INSERT INTO schema_migrations (version, checksum) VALUES (?1, ?2)`,
 			m.version, migrationChecksum(m)); err != nil {
 			t.Fatalf("record v%d: %v", m.version, err)
 		}
@@ -85,31 +85,31 @@ func TestTenantSchemaUpgradesFromV17ToV18(t *testing.T) {
 	// needs its deadline. Those are PostgreSQL's CHECKs, translated.
 	if _, err := db.Exec(ctx,
 		`INSERT INTO compaction_tasks (tenant_id, session_id, request_id, phase)
-		 VALUES ($1, $2, 'manual-1', 'select')`, tenantID, sessionID); err != nil {
+		 VALUES (?1, ?2, 'manual-1', 'select')`, tenantID, sessionID); err != nil {
 		t.Fatalf("insert select task: %v", err)
 	}
 	if _, err := db.Exec(ctx,
 		`INSERT INTO compaction_tasks (tenant_id, session_id, request_id, phase)
-		 VALUES ($1, $2, 'manual-bad', 'summarize')`, tenantID, sessionID); err == nil {
+		 VALUES (?1, ?2, 'manual-bad', 'summarize')`, tenantID, sessionID); err == nil {
 		t.Fatal("summarize phase admitted without a range")
 	}
 	if _, err := db.Exec(ctx,
 		`INSERT INTO compaction_tasks
 		     (tenant_id, session_id, request_id, phase, first_kept_seq, tail_seq)
-		 VALUES ($1, $2, 'manual-retry', 'retry', 1, 2)`, tenantID, sessionID); err == nil {
+		 VALUES (?1, ?2, 'manual-retry', 'retry', 1, 2)`, tenantID, sessionID); err == nil {
 		t.Fatal("retry phase admitted without a retry deadline")
 	}
 	if _, err := db.Exec(ctx,
 		`INSERT INTO compaction_tasks
 		     (tenant_id, session_id, request_id, phase, first_kept_seq, tail_seq, retry_until)
-		 VALUES ($1, $2, 'manual-retry', 'retry', 1, 2, 1)`, tenantID, sessionID); err != nil {
+		 VALUES (?1, ?2, 'manual-retry', 'retry', 1, 2, 1)`, tenantID, sessionID); err != nil {
 		t.Fatalf("insert retry task: %v", err)
 	}
 
 	// The tenant guard rejects a foreign-tenant row.
 	if _, err := db.Exec(ctx,
 		`INSERT INTO compaction_tasks (tenant_id, session_id, request_id, phase)
-		 VALUES ($1, $2, 'manual-foreign', 'select')`, foreignID, sessionID); err == nil {
+		 VALUES (?1, ?2, 'manual-foreign', 'select')`, foreignID, sessionID); err == nil {
 		t.Fatal("guard admitted a foreign tenant compaction task")
 	}
 

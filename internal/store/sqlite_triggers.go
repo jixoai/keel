@@ -33,7 +33,7 @@ func (b *sqliteBackend) loadTriggerState(ctx context.Context, tenantID uuid.UUID
 		err := q.QueryRow(ctx,
 			`SELECT last_scheduled_at, last_fired_at, last_status
 			   FROM trigger_state
-			  WHERE tenant_id = $1 AND trigger_id = $2`,
+			  WHERE tenant_id = ?1 AND trigger_id = ?2`,
 			tenantID.String(), triggerID).
 			Scan(&scheduled, &firedAt, &status)
 		if errors.Is(err, ErrNotFound) {
@@ -71,7 +71,7 @@ func (b *sqliteBackend) saveTriggerState(ctx context.Context, state TriggerState
 		_, err := tx.Exec(ctx,
 			`INSERT INTO trigger_state
 			     (tenant_id, trigger_id, last_scheduled_at, last_fired_at, last_status, updated_at)
-			 VALUES ($1, $2, $3, $4, $5, $6)
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?6)
 			 ON CONFLICT (tenant_id, trigger_id) DO UPDATE
 			    SET last_scheduled_at = CASE
 			            WHEN EXCLUDED.last_scheduled_at >= trigger_state.last_scheduled_at
@@ -88,7 +88,7 @@ func (b *sqliteBackend) saveTriggerState(ctx context.Context, state TriggerState
 			            THEN EXCLUDED.last_status
 			            ELSE trigger_state.last_status
 			        END,
-			        updated_at = $6`,
+			        updated_at = ?6`,
 			state.TenantID.String(), state.TriggerID, scheduled, firedAt, state.LastStatus, now)
 		if err != nil {
 			return fmt.Errorf("store: save trigger state: %w", err)

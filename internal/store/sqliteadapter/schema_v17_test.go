@@ -34,7 +34,7 @@ func TestTenantSchemaUpgradesFromV16ToV17(t *testing.T) {
 			}
 		}
 		if _, err := raw.ExecContext(ctx,
-			`INSERT INTO schema_migrations (version, checksum) VALUES ($1, $2)`,
+			`INSERT INTO schema_migrations (version, checksum) VALUES (?1, ?2)`,
 			m.version, migrationChecksum(m)); err != nil {
 			t.Fatalf("record v%d: %v", m.version, err)
 		}
@@ -79,7 +79,7 @@ func TestTenantSchemaUpgradesFromV16ToV17(t *testing.T) {
 	var externalUpdated sql.NullInt64
 	if err := db.QueryRow(ctx,
 		`SELECT subagent_mode, external_backend, external_updated_at FROM sessions
-		 WHERE tenant_id = $1 AND session_id = $2`,
+		 WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenantID, sessionID).Scan(&subagentMode, &externalBackend, &externalUpdated); err != nil {
 		t.Fatalf("read upgraded session: %v", err)
 	}
@@ -92,7 +92,7 @@ func TestTenantSchemaUpgradesFromV16ToV17(t *testing.T) {
 	// row is rejected by the guard trigger.
 	if _, err := db.Exec(ctx,
 		`INSERT INTO command_invocations (tenant_id, session_id, request_id, command, source, status)
-		 VALUES ($1, $2, 'req-v17', 'compact', 'builtin', 'running')`,
+		 VALUES (?1, ?2, 'req-v17', 'compact', 'builtin', 'running')`,
 		tenantID, sessionID); err != nil {
 		t.Fatalf("insert command invocation: %v", err)
 	}
@@ -110,7 +110,7 @@ func TestTenantSchemaUpgradesFromV16ToV17(t *testing.T) {
 	}
 	if _, err := db.Exec(ctx,
 		`INSERT INTO command_invocations (tenant_id, session_id, request_id, command, source, status)
-		 VALUES ($1, $2, 'req-foreign', 'compact', 'builtin', 'running')`,
+		 VALUES (?1, ?2, 'req-foreign', 'compact', 'builtin', 'running')`,
 		futureID, sessionID); err == nil {
 		t.Fatal("guard admitted a foreign tenant command invocation")
 	}
@@ -127,18 +127,18 @@ func TestTenantSchemaUpgradesFromV16ToV17(t *testing.T) {
 
 	// Reopening after the upgrade keeps the row and does not re-run DDL.
 	row := db.QueryRow(ctx,
-		`SELECT status FROM command_invocations WHERE tenant_id = $1 AND request_id = 'req-v17'`,
+		`SELECT status FROM command_invocations WHERE tenant_id = ?1 AND request_id = 'req-v17'`,
 		tenantID)
 	var status string
 	if err := row.Scan(&status); err != nil || status != "running" {
 		t.Fatalf("command invocation after reopen = %q, %v", status, err)
 	}
 	if _, err := db.Exec(ctx,
-		`UPDATE sessions SET external_status = 'active', external_updated_at = $3,
-		                    subagent_parent_session_id = $4, subagent_depth = 1,
+		`UPDATE sessions SET external_status = 'active', external_updated_at = ?3,
+		                    subagent_parent_session_id = ?4, subagent_depth = 1,
 		                    subagent_mode = 'worker', subagent_max_depth = 1,
 		                    subagent_max_children = 1, subagent_budget = '{}'
-		  WHERE tenant_id = $1 AND session_id = $2`,
+		  WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenantID, sessionID, time.Now().UnixMicro(), futureID); err != nil {
 		t.Fatalf("update projection columns: %v", err)
 	}

@@ -29,14 +29,14 @@ func TestControlSchemaUpgradesFromV2ToV3(t *testing.T) {
 			}
 		}
 		if _, err := raw.ExecContext(ctx,
-			`INSERT INTO schema_migrations (version, checksum) VALUES ($1, $2)`,
+			`INSERT INTO schema_migrations (version, checksum) VALUES (?1, ?2)`,
 			m.version, migrationChecksum(m)); err != nil {
 			t.Fatalf("record v%d: %v", m.version, err)
 		}
 	}
 	tenant := "00000000-0000-0000-0000-000000000020"
 	if _, err := raw.ExecContext(ctx,
-		`INSERT INTO tenants (tenant_id, name) VALUES ($1, 'v2')`, tenant); err != nil {
+		`INSERT INTO tenants (tenant_id, name) VALUES (?1, 'v2')`, tenant); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := raw.ExecContext(ctx, "PRAGMA user_version = 2"); err != nil {
@@ -54,7 +54,7 @@ func TestControlSchemaUpgradesFromV2ToV3(t *testing.T) {
 		revision int64
 	)
 	if err := db.QueryRow(ctx,
-		`SELECT config, config_revision FROM tenants WHERE tenant_id = $1`, tenant).
+		`SELECT config, config_revision FROM tenants WHERE tenant_id = ?1`, tenant).
 		Scan(&config, &revision); err != nil {
 		t.Fatalf("read migrated tenant: %v", err)
 	}

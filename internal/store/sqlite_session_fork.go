@@ -39,7 +39,7 @@ func (b *sqliteBackend) sessionFork(ctx context.Context, tenantID, sessionID uui
 		return q.QueryRow(ctx,
 			`SELECT fork_parent_session_id, fork_origin_seq, fork_tree_hash,
 			        fork_config_hash, fork_tool_manifest_hash, fork_anchor_seq
-			   FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
+			   FROM sessions WHERE tenant_id = ?1 AND session_id = ?2`,
 			tenantID.String(), sessionID.String()).
 			Scan(&parent, &origin, &tree, &config, &mani, &anchor)
 	})
@@ -85,15 +85,15 @@ func (b *sqliteBackend) recordSessionFork(ctx context.Context, tenantID, session
 		now := microsNow()
 		tag, err := tx.Exec(ctx,
 			`UPDATE sessions
-			    SET fork_parent_session_id = $3,
-			        fork_origin_seq = $4,
-			        fork_tree_hash = $5,
-			        fork_config_hash = $6,
-			        fork_tool_manifest_hash = $7,
-			        fork_anchor_seq = $8,
-			        updated_at = $9
-			  WHERE tenant_id = $1 AND session_id = $2
-			    AND (fork_parent_session_id IS NULL OR fork_parent_session_id = $3)`,
+			    SET fork_parent_session_id = ?3,
+			        fork_origin_seq = ?4,
+			        fork_tree_hash = ?5,
+			        fork_config_hash = ?6,
+			        fork_tool_manifest_hash = ?7,
+			        fork_anchor_seq = ?8,
+			        updated_at = ?9
+			  WHERE tenant_id = ?1 AND session_id = ?2
+			    AND (fork_parent_session_id IS NULL OR fork_parent_session_id = ?3)`,
 			tenantID.String(), sessionID.String(), fact.ParentSessionID.String(),
 			fact.OriginSeq, fact.TreeHash, fact.ConfigHash, fact.ToolManifestHash,
 			fact.AnchorSeq, now)
@@ -108,7 +108,7 @@ func (b *sqliteBackend) recordSessionFork(ctx context.Context, tenantID, session
 		var existing sql.NullString
 		err = tx.QueryRow(ctx,
 			`SELECT fork_parent_session_id FROM sessions
-			  WHERE tenant_id = $1 AND session_id = $2`,
+			  WHERE tenant_id = ?1 AND session_id = ?2`,
 			tenantID.String(), sessionID.String()).Scan(&existing)
 		if errors.Is(err, ErrNotFound) {
 			return ErrNoSession
@@ -144,8 +144,8 @@ func (b *sqliteBackend) clearSessionFork(ctx context.Context, tenantID, sessionI
 			    SET fork_parent_session_id = NULL, fork_origin_seq = 0,
 			        fork_tree_hash = NULL, fork_config_hash = NULL,
 			        fork_tool_manifest_hash = NULL, fork_anchor_seq = 0,
-			        updated_at = $3
-			  WHERE tenant_id = $1 AND session_id = $2`,
+			        updated_at = ?3
+			  WHERE tenant_id = ?1 AND session_id = ?2`,
 			tenantID.String(), sessionID.String(), microsNow()); err != nil {
 			return fmt.Errorf("store: clear session fork: %w", err)
 		}
@@ -159,8 +159,8 @@ func (b *sqliteBackend) ensureSessionActive(ctx context.Context, tenantID, sessi
 	}
 	return b.withTenantWrite(ctx, tenantID, func(tx *sqliteadapter.Tx) error {
 		if _, err := tx.Exec(ctx,
-			`UPDATE sessions SET archived_at = NULL, updated_at = $3
-			  WHERE tenant_id = $1 AND session_id = $2`,
+			`UPDATE sessions SET archived_at = NULL, updated_at = ?3
+			  WHERE tenant_id = ?1 AND session_id = ?2`,
 			tenantID.String(), sessionID.String(), microsNow()); err != nil {
 			return fmt.Errorf("store: revive session: %w", err)
 		}
@@ -176,19 +176,19 @@ func (b *sqliteBackend) deleteSessionIfEmpty(ctx context.Context, tenantID, sess
 	err := b.withTenantWrite(ctx, tenantID, func(tx *sqliteadapter.Tx) error {
 		tag, err := tx.Exec(ctx,
 			`DELETE FROM sessions
-			  WHERE tenant_id = $1 AND session_id = $2
+			  WHERE tenant_id = ?1 AND session_id = ?2
 			    AND NOT EXISTS (SELECT 1 FROM events e
-			                     WHERE e.tenant_id = $1 AND e.session_id = $2)
+			                     WHERE e.tenant_id = ?1 AND e.session_id = ?2)
 			    AND NOT EXISTS (SELECT 1 FROM runs r
-			                     WHERE r.tenant_id = $1 AND r.session_id = $2)
+			                     WHERE r.tenant_id = ?1 AND r.session_id = ?2)
 			    AND NOT EXISTS (SELECT 1 FROM task_cards c
-			                     WHERE c.tenant_id = $1 AND c.session_id = $2)
+			                     WHERE c.tenant_id = ?1 AND c.session_id = ?2)
 			    AND NOT EXISTS (SELECT 1 FROM session_placement pl
-			                     WHERE pl.tenant_id = $1 AND pl.session_id = $2)
+			                     WHERE pl.tenant_id = ?1 AND pl.session_id = ?2)
 			    AND NOT EXISTS (SELECT 1 FROM submissions sub
-			                     WHERE sub.tenant_id = $1 AND sub.session_id = $2)
+			                     WHERE sub.tenant_id = ?1 AND sub.session_id = ?2)
 			    AND NOT EXISTS (SELECT 1 FROM session_checkpoint_policies pol
-			                     WHERE pol.tenant_id = $1 AND pol.session_id = $2)`,
+			                     WHERE pol.tenant_id = ?1 AND pol.session_id = ?2)`,
 			tenantID.String(), sessionID.String())
 		if err != nil {
 			return fmt.Errorf("store: delete empty session: %w", err)

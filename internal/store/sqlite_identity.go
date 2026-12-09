@@ -235,7 +235,7 @@ func (b *sqliteBackend) createAccount(ctx context.Context, record AccountRecord)
 			`INSERT INTO accounts
 			    (tenant_id, account_id, username, display_name, kind, password_hash,
 			     is_super_admin, disabled_at, created_at, updated_at)
-			 VALUES ($1, $2, $3, $4, $5, NULLIF($6, ''), $7, $8, $9, $9)
+			 VALUES (?1, ?2, ?3, ?4, ?5, NULLIF(?6, ''), ?7, ?8, ?9, ?9)
 			 RETURNING `+accountColumns,
 			record.TenantID.String(), record.ID.String(), record.Username, record.DisplayName,
 			record.Kind, record.PasswordHash, sqliteBoolArg(record.IsSuperAdmin),
@@ -253,7 +253,7 @@ func (b *sqliteBackend) getAccount(ctx context.Context, tenantID, accountID uuid
 	err := b.tenantRead(ctx, tenantID, func(q TenantQuerier) error {
 		var err error
 		out, err = scanAccountSQLite(q.QueryRow(ctx,
-			`SELECT `+accountColumns+` FROM accounts WHERE tenant_id = $1 AND account_id = $2`,
+			`SELECT `+accountColumns+` FROM accounts WHERE tenant_id = ?1 AND account_id = ?2`,
 			tenantID.String(), accountID.String()))
 		return err
 	})
@@ -273,7 +273,7 @@ func (b *sqliteBackend) getAccountByUsername(ctx context.Context, tenantID uuid.
 		var err error
 		out, err = scanAccountSQLite(q.QueryRow(ctx,
 			`SELECT `+accountColumns+` FROM accounts
-			  WHERE tenant_id = $1 AND lower(username) = lower($2)`,
+			  WHERE tenant_id = ?1 AND lower(username) = lower(?2)`,
 			tenantID.String(), username))
 		return err
 	})
@@ -291,9 +291,9 @@ func (b *sqliteBackend) listAccounts(ctx context.Context, tenantID uuid.UUID, li
 	err := b.tenantRead(ctx, tenantID, func(q TenantQuerier) error {
 		rows, err := q.Query(ctx,
 			`SELECT `+accountColumns+` FROM accounts
-			  WHERE tenant_id = $1
+			  WHERE tenant_id = ?1
 			  ORDER BY lower(username), account_id
-			  LIMIT $2`, tenantID.String(), identityListLimit(limit))
+			  LIMIT ?2`, tenantID.String(), identityListLimit(limit))
 		if err != nil {
 			return err
 		}
@@ -320,7 +320,7 @@ func (b *sqliteBackend) firstSuperAdminAccount(ctx context.Context, tenantID uui
 		var err error
 		out, err = scanAccountSQLite(q.QueryRow(ctx,
 			`SELECT `+accountColumns+` FROM accounts
-			  WHERE tenant_id = $1 AND is_super_admin = 1 AND disabled_at IS NULL
+			  WHERE tenant_id = ?1 AND is_super_admin = 1 AND disabled_at IS NULL
 			  ORDER BY created_at, account_id
 			  LIMIT 1`, tenantID.String()))
 		return err
@@ -343,8 +343,8 @@ func (b *sqliteBackend) updateAccountDisplayName(ctx context.Context, tenantID, 
 	err := b.withTenantWriteTx(ctx, tenantID, func(tx storage.Tx) error {
 		var err error
 		out, err = scanAccountSQLite(tx.QueryRow(ctx,
-			`UPDATE accounts SET display_name = $3, updated_at = $4
-			  WHERE tenant_id = $1 AND account_id = $2
+			`UPDATE accounts SET display_name = ?3, updated_at = ?4
+			  WHERE tenant_id = ?1 AND account_id = ?2
 			  RETURNING `+accountColumns,
 			tenantID.String(), accountID.String(), displayName, microsNow()))
 		return err
@@ -361,8 +361,8 @@ func (b *sqliteBackend) setAccountPasswordHash(ctx context.Context, tenantID, ac
 	}
 	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
-			`UPDATE accounts SET password_hash = NULLIF($3, ''), updated_at = $4
-			  WHERE tenant_id = $1 AND account_id = $2`,
+			`UPDATE accounts SET password_hash = NULLIF(?3, ''), updated_at = ?4
+			  WHERE tenant_id = ?1 AND account_id = ?2`,
 			tenantID.String(), accountID.String(), passwordHash, microsNow())
 		if err != nil {
 			return identityWriteError("set account password", err)
@@ -380,10 +380,10 @@ func (b *sqliteBackend) setAccountDisabled(ctx context.Context, tenantID, accoun
 		now := microsNow()
 		tag, err := db.Exec(ctx,
 			`UPDATE accounts
-			    SET disabled_at = CASE WHEN $3 = 1 THEN COALESCE(disabled_at, $4) ELSE NULL END,
-			        updated_at = $4
-			  WHERE tenant_id = $1 AND account_id = $2
-			    AND ($3 = 0 OR is_super_admin = 0)`,
+			    SET disabled_at = CASE WHEN ?3 = 1 THEN COALESCE(disabled_at, ?4) ELSE NULL END,
+			        updated_at = ?4
+			  WHERE tenant_id = ?1 AND account_id = ?2
+			    AND (?3 = 0 OR is_super_admin = 0)`,
 			tenantID.String(), accountID.String(), sqliteBoolArg(disabled), now)
 		if err != nil {
 			return identityWriteError("set account disabled", err)
@@ -419,7 +419,7 @@ func (b *sqliteBackend) createRole(ctx context.Context, record RoleRecord) (Role
 		var err error
 		out, err = scanRoleSQLite(tx.QueryRow(ctx,
 			`INSERT INTO roles (tenant_id, role_id, name, instruction, created_at, updated_at)
-			 VALUES ($1, $2, $3, $4, $5, $5)
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?5)
 			 RETURNING `+roleColumns,
 			record.TenantID.String(), record.ID.String(), record.Name, record.Instruction, now))
 		return err
@@ -435,7 +435,7 @@ func (b *sqliteBackend) getRole(ctx context.Context, tenantID, roleID uuid.UUID)
 	err := b.tenantRead(ctx, tenantID, func(q TenantQuerier) error {
 		var err error
 		out, err = scanRoleSQLite(q.QueryRow(ctx,
-			`SELECT `+roleColumns+` FROM roles WHERE tenant_id = $1 AND role_id = $2`,
+			`SELECT `+roleColumns+` FROM roles WHERE tenant_id = ?1 AND role_id = ?2`,
 			tenantID.String(), roleID.String()))
 		return err
 	})
@@ -453,9 +453,9 @@ func (b *sqliteBackend) listRoles(ctx context.Context, tenantID uuid.UUID, limit
 	err := b.tenantRead(ctx, tenantID, func(q TenantQuerier) error {
 		rows, err := q.Query(ctx,
 			`SELECT `+roleColumns+` FROM roles
-			  WHERE tenant_id = $1
+			  WHERE tenant_id = ?1
 			  ORDER BY lower(name), role_id
-			  LIMIT $2`, tenantID.String(), identityListLimit(limit))
+			  LIMIT ?2`, tenantID.String(), identityListLimit(limit))
 		if err != nil {
 			return err
 		}
@@ -481,8 +481,8 @@ func (b *sqliteBackend) updateRole(ctx context.Context, record RoleRecord) (Role
 	err := b.withTenantWriteTx(ctx, record.TenantID, func(tx storage.Tx) error {
 		var err error
 		out, err = scanRoleSQLite(tx.QueryRow(ctx,
-			`UPDATE roles SET name = $3, instruction = $4, updated_at = $5
-			  WHERE tenant_id = $1 AND role_id = $2
+			`UPDATE roles SET name = ?3, instruction = ?4, updated_at = ?5
+			  WHERE tenant_id = ?1 AND role_id = ?2
 			  RETURNING `+roleColumns,
 			record.TenantID.String(), record.ID.String(), record.Name, record.Instruction, microsNow()))
 		return err
@@ -499,7 +499,7 @@ func (b *sqliteBackend) deleteRole(ctx context.Context, tenantID, roleID uuid.UU
 	}
 	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
-			`DELETE FROM roles WHERE tenant_id = $1 AND role_id = $2`,
+			`DELETE FROM roles WHERE tenant_id = ?1 AND role_id = ?2`,
 			tenantID.String(), roleID.String())
 		if err != nil {
 			return identityWriteError("delete role", err)
@@ -520,7 +520,7 @@ func (b *sqliteBackend) createProfile(ctx context.Context, record ProfileRecord)
 		var err error
 		out, err = scanProfileSQLite(tx.QueryRow(ctx,
 			`INSERT INTO profiles (tenant_id, profile_id, account_id, role_id, created_at, updated_at)
-			 VALUES ($1, $2, $3, $4, $5, $5)
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?5)
 			 RETURNING `+profileColumns,
 			record.TenantID.String(), record.ID.String(), record.AccountID.String(),
 			record.RoleID.String(), now))
@@ -537,7 +537,7 @@ func (b *sqliteBackend) getProfile(ctx context.Context, tenantID, profileID uuid
 	err := b.tenantRead(ctx, tenantID, func(q TenantQuerier) error {
 		var err error
 		out, err = scanProfileSQLite(q.QueryRow(ctx,
-			`SELECT `+profileColumns+` FROM profiles WHERE tenant_id = $1 AND profile_id = $2`,
+			`SELECT `+profileColumns+` FROM profiles WHERE tenant_id = ?1 AND profile_id = ?2`,
 			tenantID.String(), profileID.String()))
 		return err
 	})
@@ -553,14 +553,14 @@ func (b *sqliteBackend) listProfiles(ctx context.Context, tenantID, accountID uu
 	}
 	var out []ProfileRecord
 	err := b.tenantRead(ctx, tenantID, func(q TenantQuerier) error {
-		query := `SELECT ` + profileColumns + ` FROM profiles WHERE tenant_id = $1`
+		query := `SELECT ` + profileColumns + ` FROM profiles WHERE tenant_id = ?1`
 		args := []any{tenantID.String()}
 		if accountID != uuid.Nil {
 			args = append(args, accountID.String())
-			query += fmt.Sprintf(" AND account_id = $%d", len(args))
+			query += fmt.Sprintf(" AND account_id = ?%d", len(args))
 		}
 		args = append(args, identityListLimit(limit))
-		query += fmt.Sprintf(" ORDER BY profile_id LIMIT $%d", len(args))
+		query += fmt.Sprintf(" ORDER BY profile_id LIMIT ?%d", len(args))
 		rows, err := q.Query(ctx, query, args...)
 		if err != nil {
 			return err
@@ -587,8 +587,8 @@ func (b *sqliteBackend) updateProfile(ctx context.Context, record ProfileRecord)
 	err := b.withTenantWriteTx(ctx, record.TenantID, func(tx storage.Tx) error {
 		var err error
 		out, err = scanProfileSQLite(tx.QueryRow(ctx,
-			`UPDATE profiles SET account_id = $3, role_id = $4, updated_at = $5
-			  WHERE tenant_id = $1 AND profile_id = $2
+			`UPDATE profiles SET account_id = ?3, role_id = ?4, updated_at = ?5
+			  WHERE tenant_id = ?1 AND profile_id = ?2
 			  RETURNING `+profileColumns,
 			record.TenantID.String(), record.ID.String(), record.AccountID.String(),
 			record.RoleID.String(), microsNow()))
@@ -611,8 +611,8 @@ func (b *sqliteBackend) updateProfileWithOwner(ctx context.Context, record Profi
 	err := b.withTenantWriteTx(ctx, record.TenantID, func(tx storage.Tx) error {
 		var err error
 		out, err = scanProfileSQLite(tx.QueryRow(ctx,
-			`UPDATE profiles SET account_id = $3, role_id = $4, updated_at = $5
-			  WHERE tenant_id = $1 AND profile_id = $2
+			`UPDATE profiles SET account_id = ?3, role_id = ?4, updated_at = ?5
+			  WHERE tenant_id = ?1 AND profile_id = ?2
 			  RETURNING `+profileColumns,
 			record.TenantID.String(), record.ID.String(), record.AccountID.String(),
 			record.RoleID.String(), microsNow()))
@@ -625,9 +625,9 @@ func (b *sqliteBackend) updateProfileWithOwner(ctx context.Context, record Profi
 		if _, err := tx.Exec(ctx,
 			`INSERT INTO resource_relations
 			    (tenant_id, resource_type, resource_id, relation, subject_type, subject_id, created_by)
-			 SELECT $1, 'bot', b.bot_id, $2, $3, $4, $5
+			 SELECT ?1, 'bot', b.bot_id, ?2, ?3, ?4, ?5
 			   FROM bots b
-			  WHERE b.tenant_id = $1 AND b.profile_id = $6
+			  WHERE b.tenant_id = ?1 AND b.profile_id = ?6
 			 ON CONFLICT (tenant_id, resource_type, resource_id, relation, subject_type, subject_id)
 			 DO NOTHING`,
 			record.TenantID.String(), RelationOwner, RelationSubjectAccount,
@@ -636,10 +636,10 @@ func (b *sqliteBackend) updateProfileWithOwner(ctx context.Context, record Profi
 		}
 		if _, err := tx.Exec(ctx,
 			`DELETE FROM resource_relations
-			  WHERE tenant_id = $1 AND resource_type = 'bot'
-			    AND relation = $2 AND subject_type = $3 AND subject_id = $4
+			  WHERE tenant_id = ?1 AND resource_type = 'bot'
+			    AND relation = ?2 AND subject_type = ?3 AND subject_id = ?4
 			    AND resource_id IN (
-			        SELECT bot_id FROM bots WHERE tenant_id = $1 AND profile_id = $5)`,
+			        SELECT bot_id FROM bots WHERE tenant_id = ?1 AND profile_id = ?5)`,
 			record.TenantID.String(), RelationOwner, RelationSubjectAccount,
 			oldAccountID.String(), record.ID.String()); err != nil {
 			return fmt.Errorf("store: delete stale bot owner relation: %w", err)
@@ -658,7 +658,7 @@ func (b *sqliteBackend) deleteProfile(ctx context.Context, tenantID, profileID u
 	}
 	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
-			`DELETE FROM profiles WHERE tenant_id = $1 AND profile_id = $2`,
+			`DELETE FROM profiles WHERE tenant_id = ?1 AND profile_id = ?2`,
 			tenantID.String(), profileID.String())
 		if err != nil {
 			return identityWriteError("delete profile", err)
@@ -739,7 +739,7 @@ func (b *sqliteBackend) createBot(ctx context.Context, record BotRecord) (BotRec
 			`INSERT INTO bots
 			    (tenant_id, bot_id, name, profile_id, model_kind, default_model,
 			     harness, archived, created_at, updated_at)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9)
 			 RETURNING `+botColumns,
 			record.TenantID.String(), record.ID, record.Name, record.ProfileID.String(),
 			record.ModelKind, string(record.DefaultModel), string(record.Harness),
@@ -764,7 +764,7 @@ func (b *sqliteBackend) createBotWithOwner(ctx context.Context, record BotRecord
 	err := b.withTenantWriteTx(ctx, record.TenantID, func(tx storage.Tx) error {
 		var rawAccount string
 		if err := tx.QueryRow(ctx,
-			`SELECT account_id FROM profiles WHERE tenant_id = $1 AND profile_id = $2`,
+			`SELECT account_id FROM profiles WHERE tenant_id = ?1 AND profile_id = ?2`,
 			record.TenantID.String(), record.ProfileID.String()).Scan(&rawAccount); err != nil {
 			return identityWriteError("lock profile", err)
 		}
@@ -779,7 +779,7 @@ func (b *sqliteBackend) createBotWithOwner(ctx context.Context, record BotRecord
 			`INSERT INTO bots
 			    (tenant_id, bot_id, name, profile_id, model_kind, default_model,
 			     harness, archived, created_at, updated_at)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9)
 			 RETURNING `+botColumns,
 			record.TenantID.String(), record.ID, record.Name, record.ProfileID.String(),
 			record.ModelKind, string(record.DefaultModel), string(record.Harness),
@@ -790,7 +790,7 @@ func (b *sqliteBackend) createBotWithOwner(ctx context.Context, record BotRecord
 		if _, err := tx.Exec(ctx,
 			`INSERT INTO resource_relations
 			    (tenant_id, resource_type, resource_id, relation, subject_type, subject_id, created_by)
-			 VALUES ($1, 'bot', $2, $3, $4, $5, $6)
+			 VALUES (?1, 'bot', ?2, ?3, ?4, ?5, ?6)
 			 ON CONFLICT (tenant_id, resource_type, resource_id, relation, subject_type, subject_id)
 			 DO NOTHING`,
 			record.TenantID.String(), out.ID, RelationOwner, RelationSubjectAccount,
@@ -851,7 +851,7 @@ func (b *sqliteBackend) createBotWithAccountProfile(
 			`INSERT INTO accounts
 			    (tenant_id, account_id, username, display_name, kind, password_hash,
 			     is_super_admin, created_at, updated_at)
-			 VALUES ($1, $2, $3, $4, $5, NULL, 0, $6, $6)
+			 VALUES (?1, ?2, ?3, ?4, ?5, NULL, 0, ?6, ?6)
 			 RETURNING `+accountColumns,
 			account.TenantID.String(), account.ID.String(), account.Username, account.DisplayName,
 			account.Kind, now)); err != nil {
@@ -864,21 +864,21 @@ func (b *sqliteBackend) createBotWithAccountProfile(
 		})
 		if _, err := tx.Exec(ctx,
 			`INSERT INTO auth_events (tenant_id, account_id, actor_account_id, kind, result, detail, created_at)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`,
 			account.TenantID.String(), account.ID.String(), createdBy.String(), AuthEventAccountCreated,
 			AuthResultOK, string(detail), now); err != nil {
 			return fmt.Errorf("audit bot account create: %w", err)
 		}
 		if _, err := scanRoleSQLite(tx.QueryRow(ctx,
 			`INSERT INTO roles (tenant_id, role_id, name, instruction, created_at, updated_at)
-			 VALUES ($1, $2, $3, $4, $5, $5)
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?5)
 			 RETURNING `+roleColumns,
 			role.TenantID.String(), role.ID.String(), role.Name, role.Instruction, now)); err != nil {
 			return fmt.Errorf("create bot persona: %w", err)
 		}
 		if _, err := scanProfileSQLite(tx.QueryRow(ctx,
 			`INSERT INTO profiles (tenant_id, profile_id, account_id, role_id, created_at, updated_at)
-			 VALUES ($1, $2, $3, $4, $5, $5)
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?5)
 			 RETURNING `+profileColumns,
 			profile.TenantID.String(), profile.ID.String(), profile.AccountID.String(),
 			profile.RoleID.String(), now)); err != nil {
@@ -888,7 +888,7 @@ func (b *sqliteBackend) createBotWithAccountProfile(
 			`INSERT INTO bots
 			    (tenant_id, bot_id, name, profile_id, model_kind, default_model,
 			     harness, archived, created_at, updated_at)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, 0, $8, $8)
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 0, ?8, ?8)
 			 RETURNING `+botColumns,
 			bot.TenantID.String(), bot.ID, bot.Name, bot.ProfileID.String(),
 			bot.ModelKind, string(bot.DefaultModel), string(bot.Harness), now))
@@ -899,7 +899,7 @@ func (b *sqliteBackend) createBotWithAccountProfile(
 		if _, err := tx.Exec(ctx,
 			`INSERT INTO resource_relations
 			    (tenant_id, resource_type, resource_id, relation, subject_type, subject_id, created_by)
-			 VALUES ($1, 'bot', $2, $3, $4, $5, $6)
+			 VALUES (?1, 'bot', ?2, ?3, ?4, ?5, ?6)
 			 ON CONFLICT (tenant_id, resource_type, resource_id, relation, subject_type, subject_id)
 			 DO NOTHING`,
 			bot.TenantID.String(), out.ID, RelationOwner, RelationSubjectAccount,
@@ -913,7 +913,7 @@ func (b *sqliteBackend) createBotWithAccountProfile(
 			if _, err := tx.Exec(ctx,
 				`INSERT INTO resource_relations
 				    (tenant_id, resource_type, resource_id, relation, subject_type, subject_id, created_by)
-				 VALUES ($1, 'bot', $2, $3, $4, $5, $6)
+				 VALUES (?1, 'bot', ?2, ?3, ?4, ?5, ?6)
 				 ON CONFLICT (tenant_id, resource_type, resource_id, relation, subject_type, subject_id)
 				 DO NOTHING`,
 				bot.TenantID.String(), out.ID, RelationOwner, RelationSubjectAccount,
@@ -938,7 +938,7 @@ func (b *sqliteBackend) getBot(ctx context.Context, tenantID uuid.UUID, botID st
 	err := b.tenantRead(ctx, tenantID, func(q TenantQuerier) error {
 		var err error
 		out, err = scanBotSQLiteProfile(q.QueryRow(ctx,
-			`SELECT `+botColumns+` FROM bots WHERE tenant_id = $1 AND bot_id = $2`,
+			`SELECT `+botColumns+` FROM bots WHERE tenant_id = ?1 AND bot_id = ?2`,
 			tenantID.String(), botID))
 		return err
 	})
@@ -956,9 +956,9 @@ func (b *sqliteBackend) listBots(ctx context.Context, tenantID uuid.UUID, includ
 	err := b.tenantRead(ctx, tenantID, func(q TenantQuerier) error {
 		rows, err := q.Query(ctx,
 			`SELECT `+botColumns+` FROM bots
-			  WHERE tenant_id = $1 AND ($2 = 1 OR archived = 0)
+			  WHERE tenant_id = ?1 AND (?2 = 1 OR archived = 0)
 			  ORDER BY bot_id
-			  LIMIT $3`, tenantID.String(), sqliteBoolArg(includeArchived), identityListLimit(limit))
+			  LIMIT ?3`, tenantID.String(), sqliteBoolArg(includeArchived), identityListLimit(limit))
 		if err != nil {
 			return err
 		}
@@ -982,7 +982,7 @@ func (b *sqliteBackend) botExists(ctx context.Context, tenantID uuid.UUID, botID
 	var exists int64
 	err := b.tenantRead(ctx, tenantID, func(q TenantQuerier) error {
 		return q.QueryRow(ctx,
-			`SELECT EXISTS (SELECT 1 FROM bots WHERE tenant_id = $1 AND bot_id = $2)`,
+			`SELECT EXISTS (SELECT 1 FROM bots WHERE tenant_id = ?1 AND bot_id = ?2)`,
 			tenantID.String(), botID).Scan(&exists)
 	})
 	if err != nil {
@@ -1000,10 +1000,10 @@ func (b *sqliteBackend) updateBot(ctx context.Context, record BotRecord, expecte
 		var err error
 		updated, err = scanBotSQLiteProfile(tx.QueryRow(ctx,
 			`UPDATE bots
-			    SET name = $3, profile_id = $4, model_kind = $5,
-			        default_model = $6, harness = $7, archived = $8, updated_at = $9
-			  WHERE tenant_id = $1 AND bot_id = $2 AND archived = $10
-			    AND ($8 = 1 OR archived = 0)
+			    SET name = ?3, profile_id = ?4, model_kind = ?5,
+			        default_model = ?6, harness = ?7, archived = ?8, updated_at = ?9
+			  WHERE tenant_id = ?1 AND bot_id = ?2 AND archived = ?10
+			    AND (?8 = 1 OR archived = 0)
 			  RETURNING `+botColumns,
 			record.TenantID.String(), record.ID, record.Name, record.ProfileID.String(),
 			record.ModelKind, string(record.DefaultModel), string(record.Harness),
@@ -1035,7 +1035,7 @@ func (b *sqliteBackend) updateBotWithOwner(ctx context.Context, record BotRecord
 		if newOwner != uuid.Nil {
 			var rawAccount string
 			if err := tx.QueryRow(ctx,
-				`SELECT account_id FROM profiles WHERE tenant_id = $1 AND profile_id = $2`,
+				`SELECT account_id FROM profiles WHERE tenant_id = ?1 AND profile_id = ?2`,
 				record.TenantID.String(), record.ProfileID.String()).Scan(&rawAccount); err != nil {
 				return identityWriteError("lock profile", err)
 			}
@@ -1050,10 +1050,10 @@ func (b *sqliteBackend) updateBotWithOwner(ctx context.Context, record BotRecord
 		var err error
 		updated, err = scanBotSQLiteProfile(tx.QueryRow(ctx,
 			`UPDATE bots
-			    SET name = $3, profile_id = $4, model_kind = $5,
-			        default_model = $6, harness = $7, archived = $8, updated_at = $9
-			  WHERE tenant_id = $1 AND bot_id = $2 AND archived = $10
-			    AND ($8 = 1 OR archived = 0)
+			    SET name = ?3, profile_id = ?4, model_kind = ?5,
+			        default_model = ?6, harness = ?7, archived = ?8, updated_at = ?9
+			  WHERE tenant_id = ?1 AND bot_id = ?2 AND archived = ?10
+			    AND (?8 = 1 OR archived = 0)
 			  RETURNING `+botColumns,
 			record.TenantID.String(), record.ID, record.Name, record.ProfileID.String(),
 			record.ModelKind, string(record.DefaultModel), string(record.Harness),
@@ -1065,7 +1065,7 @@ func (b *sqliteBackend) updateBotWithOwner(ctx context.Context, record BotRecord
 			if _, err := tx.Exec(ctx,
 				`INSERT INTO resource_relations
 				    (tenant_id, resource_type, resource_id, relation, subject_type, subject_id, created_by)
-				 VALUES ($1, 'bot', $2, $3, $4, $5, $6)
+				 VALUES (?1, 'bot', ?2, ?3, ?4, ?5, ?6)
 				 ON CONFLICT (tenant_id, resource_type, resource_id, relation, subject_type, subject_id)
 				 DO NOTHING`,
 				record.TenantID.String(), updated.ID, RelationOwner, RelationSubjectAccount,
@@ -1075,8 +1075,8 @@ func (b *sqliteBackend) updateBotWithOwner(ctx context.Context, record BotRecord
 			if oldOwner != uuid.Nil {
 				if _, err := tx.Exec(ctx,
 					`DELETE FROM resource_relations
-					  WHERE tenant_id = $1 AND resource_type = 'bot' AND resource_id = $2
-					    AND relation = $3 AND subject_type = $4 AND subject_id = $5`,
+					  WHERE tenant_id = ?1 AND resource_type = 'bot' AND resource_id = ?2
+					    AND relation = ?3 AND subject_type = ?4 AND subject_id = ?5`,
 					record.TenantID.String(), updated.ID, RelationOwner,
 					RelationSubjectAccount, oldOwner.String()); err != nil {
 					return fmt.Errorf("store: delete stale bot owner relation: %w", err)
@@ -1112,8 +1112,8 @@ func (b *sqliteBackend) archiveBot(ctx context.Context, tenantID uuid.UUID, botI
 	var affected int64
 	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
-			`UPDATE bots SET archived = 1, updated_at = $3
-			  WHERE tenant_id = $1 AND bot_id = $2`,
+			`UPDATE bots SET archived = 1, updated_at = ?3
+			  WHERE tenant_id = ?1 AND bot_id = ?2`,
 			tenantID.String(), botID, microsNow())
 		if err != nil {
 			return identityWriteError("archive bot", err)
@@ -1146,7 +1146,7 @@ func (b *sqliteBackend) providersReferencingProvider(ctx context.Context, tenant
 		rows, err := q.Query(ctx,
 			`SELECT 'bot', bot_id, name, 'defaultModel'
 			   FROM bots
-			  WHERE tenant_id = $1 AND json_extract(default_model, '$.providerId') = $2
+			  WHERE tenant_id = ?1 AND json_extract(default_model, '$.providerId') = ?2
 			  ORDER BY 1, 2`, tenantID.String(), providerID)
 		if err != nil {
 			return err
@@ -1185,7 +1185,7 @@ func (b *sqliteBackend) createTeamBot(ctx context.Context, record TeamBotRecord)
 			`INSERT INTO team_bots
 			    (tenant_id, team_bot_id, name, mission, roster, revision, content_hash,
 			     archived, created_at, updated_at)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9)
 			 RETURNING `+teamBotColumns,
 			record.TenantID.String(), record.ID, record.Name, record.Mission,
 			string(record.Roster), record.Revision, record.ContentHash,
@@ -1213,7 +1213,7 @@ func (b *sqliteBackend) createTeamBotWithOwner(ctx context.Context, record TeamB
 			`INSERT INTO team_bots
 			    (tenant_id, team_bot_id, name, mission, roster, revision, content_hash,
 			     archived, created_at, updated_at)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9)
 			 RETURNING `+teamBotColumns,
 			record.TenantID.String(), record.ID, record.Name, record.Mission,
 			string(record.Roster), record.Revision, record.ContentHash,
@@ -1224,7 +1224,7 @@ func (b *sqliteBackend) createTeamBotWithOwner(ctx context.Context, record TeamB
 		if _, err := tx.Exec(ctx,
 			`INSERT INTO resource_relations
 			    (tenant_id, resource_type, resource_id, relation, subject_type, subject_id, created_by)
-			 VALUES ($1, 'team_bot', $2, $3, $4, $5, $6)
+			 VALUES (?1, 'team_bot', ?2, ?3, ?4, ?5, ?6)
 			 ON CONFLICT (tenant_id, resource_type, resource_id, relation, subject_type, subject_id)
 			 DO NOTHING`,
 			record.TenantID.String(), out.ID, RelationOwner, RelationSubjectAccount,
@@ -1248,7 +1248,7 @@ func (b *sqliteBackend) getTeamBot(ctx context.Context, tenantID uuid.UUID, team
 	err := b.tenantRead(ctx, tenantID, func(q TenantQuerier) error {
 		var err error
 		out, err = scanTeamBotSQLite(q.QueryRow(ctx,
-			`SELECT `+teamBotColumns+` FROM team_bots WHERE tenant_id = $1 AND team_bot_id = $2`,
+			`SELECT `+teamBotColumns+` FROM team_bots WHERE tenant_id = ?1 AND team_bot_id = ?2`,
 			tenantID.String(), teamBotID))
 		return err
 	})
@@ -1266,9 +1266,9 @@ func (b *sqliteBackend) listTeamBots(ctx context.Context, tenantID uuid.UUID, in
 	err := b.tenantRead(ctx, tenantID, func(q TenantQuerier) error {
 		rows, err := q.Query(ctx,
 			`SELECT `+teamBotColumns+` FROM team_bots
-			  WHERE tenant_id = $1 AND ($2 = 1 OR archived = 0)
+			  WHERE tenant_id = ?1 AND (?2 = 1 OR archived = 0)
 			  ORDER BY team_bot_id
-			  LIMIT $3`, tenantID.String(), sqliteBoolArg(includeArchived), identityListLimit(limit))
+			  LIMIT ?3`, tenantID.String(), sqliteBoolArg(includeArchived), identityListLimit(limit))
 		if err != nil {
 			return err
 		}
@@ -1290,7 +1290,7 @@ func (b *sqliteBackend) teamBotExists(ctx context.Context, tenantID uuid.UUID, t
 	var exists int64
 	err := b.tenantRead(ctx, tenantID, func(q TenantQuerier) error {
 		return q.QueryRow(ctx,
-			`SELECT EXISTS (SELECT 1 FROM team_bots WHERE tenant_id = $1 AND team_bot_id = $2)`,
+			`SELECT EXISTS (SELECT 1 FROM team_bots WHERE tenant_id = ?1 AND team_bot_id = ?2)`,
 			tenantID.String(), teamBotID).Scan(&exists)
 	})
 	return exists != 0, err
@@ -1305,10 +1305,10 @@ func (b *sqliteBackend) updateTeamBot(ctx context.Context, record TeamBotRecord,
 		var err error
 		updated, err = scanTeamBotSQLite(tx.QueryRow(ctx,
 			`UPDATE team_bots
-			    SET name = $3, mission = $4, roster = $5,
-			        revision = $6, content_hash = $7, archived = $8, updated_at = $9
-			  WHERE tenant_id = $1 AND team_bot_id = $2 AND revision = $10
-			    AND ($8 = 1 OR archived = 0)
+			    SET name = ?3, mission = ?4, roster = ?5,
+			        revision = ?6, content_hash = ?7, archived = ?8, updated_at = ?9
+			  WHERE tenant_id = ?1 AND team_bot_id = ?2 AND revision = ?10
+			    AND (?8 = 1 OR archived = 0)
 			  RETURNING `+teamBotColumns,
 			record.TenantID.String(), record.ID, record.Name, record.Mission,
 			string(record.Roster), record.Revision, record.ContentHash,
@@ -1339,8 +1339,8 @@ func (b *sqliteBackend) archiveTeamBot(ctx context.Context, tenantID uuid.UUID, 
 	var affected int64
 	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
-			`UPDATE team_bots SET archived = 1, updated_at = $3
-			  WHERE tenant_id = $1 AND team_bot_id = $2`,
+			`UPDATE team_bots SET archived = 1, updated_at = ?3
+			  WHERE tenant_id = ?1 AND team_bot_id = ?2`,
 			tenantID.String(), teamBotID, microsNow())
 		if err != nil {
 			return identityWriteError("archive team bot", err)
@@ -1424,7 +1424,7 @@ func (b *sqliteBackend) findBotAPIKeyHash(ctx context.Context, hash []byte, live
 			return BotAPIKey{}, false, err
 		}
 		query := `SELECT ` + botAPIKeyColumns + ` FROM bot_api_keys
-		           WHERE key_hash = $1 AND tenant_id = $2`
+		           WHERE key_hash = ?1 AND tenant_id = ?2`
 		if liveOnly {
 			query += ` AND revoked_at IS NULL`
 		}
@@ -1472,7 +1472,7 @@ func (b *sqliteBackend) createBotAPIKey(ctx context.Context, tenantID, keyID uui
 			      FROM bots b
 			      JOIN profiles p
 			        ON p.tenant_id = b.tenant_id AND p.profile_id = b.profile_id
-			     WHERE b.tenant_id = $1 AND b.bot_id = $2 AND p.account_id = $3
+			     WHERE b.tenant_id = ?1 AND b.bot_id = ?2 AND p.account_id = ?3
 			 )`, tenantID.String(), botID, accountID.String()).Scan(&owned); err != nil {
 			return err
 		}
@@ -1485,7 +1485,7 @@ func (b *sqliteBackend) createBotAPIKey(ctx context.Context, tenantID, keyID uui
 		out, err = scanBotAPIKeySQLite(tx.QueryRow(ctx,
 			`INSERT INTO bot_api_keys
 			    (tenant_id, key_id, key_hash, key_prefix, account_id, bot_id, label, created_at, updated_at)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8)
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)
 			 RETURNING `+botAPIKeyColumns,
 			tenantID.String(), keyID.String(), hash, prefix, accountID.String(), botID, label, now))
 		return err
@@ -1521,7 +1521,7 @@ func (b *sqliteBackend) getBotAPIKey(ctx context.Context, tenantID, keyID uuid.U
 	err := b.tenantRead(ctx, tenantID, func(q TenantQuerier) error {
 		var err error
 		out, err = scanBotAPIKeySQLite(q.QueryRow(ctx,
-			`SELECT `+botAPIKeyColumns+` FROM bot_api_keys WHERE tenant_id = $1 AND key_id = $2`,
+			`SELECT `+botAPIKeyColumns+` FROM bot_api_keys WHERE tenant_id = ?1 AND key_id = ?2`,
 			tenantID.String(), keyID.String()))
 		return err
 	})
@@ -1539,8 +1539,8 @@ func (b *sqliteBackend) revokeBotAPIKey(ctx context.Context, tenantID, keyID uui
 	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		now := microsNow()
 		tag, err := db.Exec(ctx,
-			`UPDATE bot_api_keys SET revoked_at = COALESCE(revoked_at, $3), updated_at = $3
-			  WHERE tenant_id = $1 AND key_id = $2`,
+			`UPDATE bot_api_keys SET revoked_at = COALESCE(revoked_at, ?3), updated_at = ?3
+			  WHERE tenant_id = ?1 AND key_id = ?2`,
 			tenantID.String(), keyID.String(), now)
 		if err != nil {
 			return identityWriteError("revoke bot api key", err)
@@ -1565,10 +1565,10 @@ func (b *sqliteBackend) touchBotAPIKey(ctx context.Context, tenantID, keyID uuid
 	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`UPDATE bot_api_keys
-			    SET last_used_at = CASE WHEN last_used_at IS NULL OR last_used_at < $3 THEN $3
+			    SET last_used_at = CASE WHEN last_used_at IS NULL OR last_used_at < ?3 THEN ?3
 			                            ELSE last_used_at END,
-			        updated_at = $4
-			  WHERE tenant_id = $1 AND key_id = $2`,
+			        updated_at = ?4
+			  WHERE tenant_id = ?1 AND key_id = ?2`,
 			tenantID.String(), keyID.String(), at.UTC().UnixMicro(), microsNow())
 		if err != nil {
 			return identityWriteError("touch bot api key", err)
@@ -1584,14 +1584,14 @@ func (b *sqliteBackend) listBotAPIKeys(ctx context.Context, tenantID uuid.UUID, 
 	botID = strings.TrimSpace(botID)
 	var out []BotAPIKey
 	err := b.tenantRead(ctx, tenantID, func(q TenantQuerier) error {
-		query := `SELECT ` + botAPIKeyColumns + ` FROM bot_api_keys WHERE tenant_id = $1`
+		query := `SELECT ` + botAPIKeyColumns + ` FROM bot_api_keys WHERE tenant_id = ?1`
 		args := []any{tenantID.String()}
 		if botID != "" {
 			args = append(args, botID)
-			query += fmt.Sprintf(" AND bot_id = $%d", len(args))
+			query += fmt.Sprintf(" AND bot_id = ?%d", len(args))
 		}
 		args = append(args, identityListLimit(limit))
-		query += fmt.Sprintf(" ORDER BY created_at DESC, key_id LIMIT $%d", len(args))
+		query += fmt.Sprintf(" ORDER BY created_at DESC, key_id LIMIT ?%d", len(args))
 		rows, err := q.Query(ctx, query, args...)
 		if err != nil {
 			return err
@@ -1664,7 +1664,7 @@ func (b *sqliteBackend) findAccountAPIKeyHash(ctx context.Context, hash []byte, 
 			return AccountAPIKey{}, false, err
 		}
 		query := `SELECT ` + accountAPIKeyColumns + ` FROM account_api_keys
-		           WHERE key_hash = $1 AND tenant_id = $2`
+		           WHERE key_hash = ?1 AND tenant_id = ?2`
 		if liveOnly {
 			query += ` AND revoked_at IS NULL`
 		}
@@ -1699,7 +1699,7 @@ func (b *sqliteBackend) createAccountAPIKey(ctx context.Context, tenantID, keyID
 		if err := tx.QueryRow(ctx,
 			`SELECT EXISTS (
 			    SELECT 1 FROM accounts
-			     WHERE tenant_id = $1 AND account_id = $2 AND kind = 'service'
+			     WHERE tenant_id = ?1 AND account_id = ?2 AND kind = 'service'
 			 )`, tenantID.String(), accountID.String()).Scan(&service); err != nil {
 			return err
 		}
@@ -1712,7 +1712,7 @@ func (b *sqliteBackend) createAccountAPIKey(ctx context.Context, tenantID, keyID
 		out, err = scanAccountAPIKeySQLite(tx.QueryRow(ctx,
 			`INSERT INTO account_api_keys
 			    (tenant_id, key_id, key_hash, key_prefix, account_id, label, created_at, updated_at)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)
 			 RETURNING `+accountAPIKeyColumns,
 			tenantID.String(), keyID.String(), hash, prefix, accountID.String(), label, now))
 		return err
@@ -1744,7 +1744,7 @@ func (b *sqliteBackend) createAccountAPIKeyAudited(ctx context.Context, tenantID
 		if err := tx.QueryRow(ctx,
 			`SELECT EXISTS (
 			    SELECT 1 FROM accounts
-			     WHERE tenant_id = $1 AND account_id = $2 AND kind = 'service'
+			     WHERE tenant_id = ?1 AND account_id = ?2 AND kind = 'service'
 			 )`, tenantID.String(), accountID.String()).Scan(&service); err != nil {
 			return err
 		}
@@ -1757,7 +1757,7 @@ func (b *sqliteBackend) createAccountAPIKeyAudited(ctx context.Context, tenantID
 		out, err = scanAccountAPIKeySQLite(tx.QueryRow(ctx,
 			`INSERT INTO account_api_keys
 			    (tenant_id, key_id, key_hash, key_prefix, account_id, label, created_at, updated_at)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)
 			 RETURNING `+accountAPIKeyColumns,
 			tenantID.String(), keyID.String(), hash, prefix, accountID.String(), label, now))
 		if err != nil {
@@ -1803,7 +1803,7 @@ func (b *sqliteBackend) createAccountWithAPIKeyAudited(ctx context.Context, reco
 			`INSERT INTO accounts
 			    (tenant_id, account_id, username, display_name, kind, password_hash,
 			     is_super_admin, created_at, updated_at)
-			 VALUES ($1, $2, $3, $4, $5, NULL, 0, $6, $6)
+			 VALUES (?1, ?2, ?3, ?4, ?5, NULL, 0, ?6, ?6)
 			 RETURNING `+accountColumns,
 			record.TenantID.String(), record.ID.String(), record.Username, record.DisplayName,
 			record.Kind, now))
@@ -1819,7 +1819,7 @@ func (b *sqliteBackend) createAccountWithAPIKeyAudited(ctx context.Context, reco
 		}
 		if _, err := tx.Exec(ctx,
 			`INSERT INTO auth_events (tenant_id, account_id, actor_account_id, kind, result, detail, created_at)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`,
 			created.TenantID.String(), created.ID.String(), actorID, AuthEventAccountCreated,
 			AuthResultOK, string(accountDetail), now); err != nil {
 			return err
@@ -1827,7 +1827,7 @@ func (b *sqliteBackend) createAccountWithAPIKeyAudited(ctx context.Context, reco
 		key, err = scanAccountAPIKeySQLite(tx.QueryRow(ctx,
 			`INSERT INTO account_api_keys
 			    (tenant_id, key_id, key_hash, key_prefix, account_id, label, created_at, updated_at)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)
 			 RETURNING `+accountAPIKeyColumns,
 			created.TenantID.String(), keyID.String(), hash, prefix, created.ID.String(), label, now))
 		if err != nil {
@@ -1871,7 +1871,7 @@ func (b *sqliteBackend) getAccountAPIKey(ctx context.Context, tenantID, keyID uu
 	err := b.tenantRead(ctx, tenantID, func(q TenantQuerier) error {
 		var err error
 		out, err = scanAccountAPIKeySQLite(q.QueryRow(ctx,
-			`SELECT `+accountAPIKeyColumns+` FROM account_api_keys WHERE tenant_id = $1 AND key_id = $2`,
+			`SELECT `+accountAPIKeyColumns+` FROM account_api_keys WHERE tenant_id = ?1 AND key_id = ?2`,
 			tenantID.String(), keyID.String()))
 		return err
 	})
@@ -1889,8 +1889,8 @@ func (b *sqliteBackend) revokeAccountAPIKey(ctx context.Context, tenantID, keyID
 	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		now := microsNow()
 		tag, err := db.Exec(ctx,
-			`UPDATE account_api_keys SET revoked_at = COALESCE(revoked_at, $3), updated_at = $3
-			  WHERE tenant_id = $1 AND key_id = $2`,
+			`UPDATE account_api_keys SET revoked_at = COALESCE(revoked_at, ?3), updated_at = ?3
+			  WHERE tenant_id = ?1 AND key_id = ?2`,
 			tenantID.String(), keyID.String(), now)
 		if err != nil {
 			return identityWriteError("revoke account api key", err)
@@ -1917,7 +1917,7 @@ func (b *sqliteBackend) revokeAccountAPIKeyAudited(ctx context.Context, tenantID
 		var err error
 		out, err = scanAccountAPIKeySQLite(tx.QueryRow(ctx,
 			`SELECT `+accountAPIKeyColumns+` FROM account_api_keys
-			  WHERE tenant_id = $1 AND key_id = $2`,
+			  WHERE tenant_id = ?1 AND key_id = ?2`,
 			tenantID.String(), keyID.String()))
 		if err != nil {
 			return err
@@ -1925,8 +1925,8 @@ func (b *sqliteBackend) revokeAccountAPIKeyAudited(ctx context.Context, tenantID
 		now := microsNow()
 		if out.RevokedAt == nil {
 			out, err = scanAccountAPIKeySQLite(tx.QueryRow(ctx,
-				`UPDATE account_api_keys SET revoked_at = $3, updated_at = $3
-				  WHERE tenant_id = $1 AND key_id = $2
+				`UPDATE account_api_keys SET revoked_at = ?3, updated_at = ?3
+				  WHERE tenant_id = ?1 AND key_id = ?2
 				  RETURNING `+accountAPIKeyColumns,
 				tenantID.String(), keyID.String(), now))
 			if err != nil {
@@ -1951,10 +1951,10 @@ func (b *sqliteBackend) touchAccountAPIKey(ctx context.Context, tenantID, keyID 
 	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`UPDATE account_api_keys
-			    SET last_used_at = CASE WHEN last_used_at IS NULL OR last_used_at < $3 THEN $3
+			    SET last_used_at = CASE WHEN last_used_at IS NULL OR last_used_at < ?3 THEN ?3
 			                            ELSE last_used_at END,
-			        updated_at = $4
-			  WHERE tenant_id = $1 AND key_id = $2`,
+			        updated_at = ?4
+			  WHERE tenant_id = ?1 AND key_id = ?2`,
 			tenantID.String(), keyID.String(), at.UTC().UnixMicro(), microsNow())
 		if err != nil {
 			return identityWriteError("touch account api key", err)
@@ -1971,8 +1971,8 @@ func (b *sqliteBackend) listAccountAPIKeys(ctx context.Context, tenantID, accoun
 	err := b.tenantRead(ctx, tenantID, func(q TenantQuerier) error {
 		rows, err := q.Query(ctx,
 			`SELECT `+accountAPIKeyColumns+` FROM account_api_keys
-			  WHERE tenant_id = $1 AND account_id = $2
-			  ORDER BY created_at DESC, key_id LIMIT $3`,
+			  WHERE tenant_id = ?1 AND account_id = ?2
+			  ORDER BY created_at DESC, key_id LIMIT ?3`,
 			tenantID.String(), accountID.String(), identityListLimit(limit))
 		if err != nil {
 			return err
@@ -2009,7 +2009,7 @@ func insertAccountKeyEventSQLite(ctx context.Context, tx sqliteIdentityQuerier, 
 	}
 	_, err := tx.Exec(ctx,
 		`INSERT INTO auth_events (tenant_id, account_id, actor_account_id, kind, result, detail, created_at)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+		 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`,
 		key.TenantID.String(), key.AccountID.String(), actorID, kind,
 		AuthResultOK, string(detail), now)
 	if err != nil {
@@ -2040,7 +2040,7 @@ func insertSuperAdminAccountCreateEventSQLite(ctx context.Context, tx sqliteIden
 	}
 	_, err := tx.Exec(ctx,
 		`INSERT INTO auth_events (tenant_id, account_id, actor_account_id, kind, result, detail, created_at)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+		 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`,
 		account.TenantID.String(), account.ID.String(), actorID, AuthEventSuperAdmin,
 		AuthResultOK, string(detail), now)
 	if err != nil {
@@ -2108,7 +2108,7 @@ func (b *sqliteBackend) findAuthSessionAny(ctx context.Context, sessionID uuid.U
 		}
 		record, scanErr := scanAuthSessionSQLite(db.QueryRow(ctx,
 			`SELECT `+authSessionColumns+` FROM auth_sessions
-			  WHERE session_id = $1 AND tenant_id = $2`,
+			  WHERE session_id = ?1 AND tenant_id = ?2`,
 			sessionID.String(), tenantID.String()))
 		release()
 		if errors.Is(scanErr, ErrNotFound) {
@@ -2149,7 +2149,7 @@ func (b *sqliteBackend) createAuthSession(ctx context.Context, record AuthSessio
 		out, err = scanAuthSessionSQLite(tx.QueryRow(ctx,
 			`INSERT INTO auth_sessions
 			    (tenant_id, session_id, account_id, issued_at, expires_at, user_agent_hash, ip_hash)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7)
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
 			 RETURNING `+authSessionColumns,
 			record.TenantID.String(), record.SessionID.String(), record.AccountID.String(),
 			record.IssuedAt.UTC().UnixMicro(), record.ExpiresAt.UTC().UnixMicro(),
@@ -2185,7 +2185,7 @@ func (b *sqliteBackend) getAuthSession(ctx context.Context, tenantID, sessionID 
 		var err error
 		out, err = scanAuthSessionSQLite(q.QueryRow(ctx,
 			`SELECT `+authSessionColumns+` FROM auth_sessions
-			  WHERE tenant_id = $1 AND session_id = $2`,
+			  WHERE tenant_id = ?1 AND session_id = ?2`,
 			tenantID.String(), sessionID.String()))
 		return err
 	})
@@ -2203,8 +2203,8 @@ func (b *sqliteBackend) revokeAuthSession(ctx context.Context, tenantID, session
 	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		now := microsNow()
 		tag, err := db.Exec(ctx,
-			`UPDATE auth_sessions SET revoked_at = COALESCE(revoked_at, $3)
-			  WHERE tenant_id = $1 AND session_id = $2`,
+			`UPDATE auth_sessions SET revoked_at = COALESCE(revoked_at, ?3)
+			  WHERE tenant_id = ?1 AND session_id = ?2`,
 			tenantID.String(), sessionID.String(), now)
 		if err != nil {
 			return identityWriteError("revoke auth session", err)
@@ -2224,8 +2224,8 @@ func (b *sqliteBackend) revokeAuthSession(ctx context.Context, tenantID, session
 
 func revokeAccountSessionsSQLite(ctx context.Context, q storage.Executor, tenantID, accountID uuid.UUID) (int64, error) {
 	tag, err := q.Exec(ctx,
-		`UPDATE auth_sessions SET revoked_at = $3
-		  WHERE tenant_id = $1 AND account_id = $2 AND revoked_at IS NULL`,
+		`UPDATE auth_sessions SET revoked_at = ?3
+		  WHERE tenant_id = ?1 AND account_id = ?2 AND revoked_at IS NULL`,
 		tenantID.String(), accountID.String(), microsNow())
 	if err != nil {
 		return 0, identityWriteError("revoke account sessions", err)
@@ -2254,9 +2254,9 @@ func (b *sqliteBackend) listAuthSessionsForAccount(ctx context.Context, tenantID
 	err := b.tenantRead(ctx, tenantID, func(q TenantQuerier) error {
 		rows, err := q.Query(ctx,
 			`SELECT `+authSessionColumns+` FROM auth_sessions
-			  WHERE tenant_id = $1 AND account_id = $2
+			  WHERE tenant_id = ?1 AND account_id = ?2
 			  ORDER BY issued_at DESC, session_id
-			  LIMIT $3`, tenantID.String(), accountID.String(), identityListLimit(limit))
+			  LIMIT ?3`, tenantID.String(), accountID.String(), identityListLimit(limit))
 		if err != nil {
 			return err
 		}
@@ -2313,7 +2313,7 @@ func (b *sqliteBackend) createPermissionGroup(ctx context.Context, record Permis
 		var err error
 		out, err = scanPermissionGroupSQLite(tx.QueryRow(ctx,
 			`INSERT INTO permission_groups (tenant_id, group_id, name, builtin, created_at, updated_at)
-			 VALUES ($1, $2, $3, $4, $5, $5)
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?5)
 			 RETURNING `+permissionGroupColumns,
 			record.TenantID.String(), record.ID.String(), record.Name, sqliteBoolArg(record.Builtin), now))
 		return err
@@ -2330,7 +2330,7 @@ func (b *sqliteBackend) getPermissionGroup(ctx context.Context, tenantID, groupI
 		var err error
 		out, err = scanPermissionGroupSQLite(q.QueryRow(ctx,
 			`SELECT `+permissionGroupColumns+` FROM permission_groups
-			  WHERE tenant_id = $1 AND group_id = $2`, tenantID.String(), groupID.String()))
+			  WHERE tenant_id = ?1 AND group_id = ?2`, tenantID.String(), groupID.String()))
 		return err
 	})
 	if err != nil {
@@ -2347,7 +2347,7 @@ func (b *sqliteBackend) listPermissionGroups(ctx context.Context, tenantID uuid.
 	err := b.tenantRead(ctx, tenantID, func(q TenantQuerier) error {
 		rows, err := q.Query(ctx,
 			`SELECT `+permissionGroupColumns+` FROM permission_groups
-			  WHERE tenant_id = $1 ORDER BY lower(name), group_id LIMIT $2`,
+			  WHERE tenant_id = ?1 ORDER BY lower(name), group_id LIMIT ?2`,
 			tenantID.String(), identityListLimit(limit))
 		if err != nil {
 			return err
@@ -2375,8 +2375,8 @@ func (b *sqliteBackend) renamePermissionGroup(ctx context.Context, tenantID, gro
 	err := b.withTenantWriteTx(ctx, tenantID, func(tx storage.Tx) error {
 		var err error
 		out, err = scanPermissionGroupSQLite(tx.QueryRow(ctx,
-			`UPDATE permission_groups SET name = $3, updated_at = $4
-			  WHERE tenant_id = $1 AND group_id = $2
+			`UPDATE permission_groups SET name = ?3, updated_at = ?4
+			  WHERE tenant_id = ?1 AND group_id = ?2
 			  RETURNING `+permissionGroupColumns,
 			tenantID.String(), groupID.String(), name, microsNow()))
 		return err
@@ -2393,7 +2393,7 @@ func (b *sqliteBackend) deletePermissionGroup(ctx context.Context, tenantID, gro
 	}
 	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
-			`DELETE FROM permission_groups WHERE tenant_id = $1 AND group_id = $2`,
+			`DELETE FROM permission_groups WHERE tenant_id = ?1 AND group_id = ?2`,
 			tenantID.String(), groupID.String())
 		if err != nil {
 			return identityWriteError("delete permission group", err)
@@ -2410,7 +2410,7 @@ func (b *sqliteBackend) addPermissionGroupMember(ctx context.Context, tenantID, 
 	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`INSERT INTO permission_group_members (tenant_id, group_id, account_id, added_by, created_at)
-			 VALUES ($1, $2, $3, $4, $5)
+			 VALUES (?1, ?2, ?3, ?4, ?5)
 			 ON CONFLICT (tenant_id, group_id, account_id) DO NOTHING`,
 			tenantID.String(), groupID.String(), accountID.String(), addedBy.String(), microsNow())
 		if err != nil {
@@ -2429,7 +2429,7 @@ func (b *sqliteBackend) removePermissionGroupMember(ctx context.Context, tenantI
 	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`DELETE FROM permission_group_members
-			  WHERE tenant_id = $1 AND group_id = $2 AND account_id = $3`,
+			  WHERE tenant_id = ?1 AND group_id = ?2 AND account_id = ?3`,
 			tenantID.String(), groupID.String(), accountID.String())
 		if err != nil {
 			return identityWriteError("remove permission group member", err)
@@ -2447,8 +2447,8 @@ func (b *sqliteBackend) listPermissionGroupMembers(ctx context.Context, tenantID
 		rows, err := q.Query(ctx,
 			`SELECT tenant_id, group_id, account_id, added_by, created_at
 			   FROM permission_group_members
-			  WHERE tenant_id = $1 AND group_id = $2
-			  ORDER BY account_id LIMIT $3`,
+			  WHERE tenant_id = ?1 AND group_id = ?2
+			  ORDER BY account_id LIMIT ?3`,
 			tenantID.String(), groupID.String(), identityListLimit(limit))
 		if err != nil {
 			return err
@@ -2498,7 +2498,7 @@ func (b *sqliteBackend) addPermissionGroupGrant(ctx context.Context, tenantID, g
 	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`INSERT INTO permission_group_grants (tenant_id, group_id, permission_key, scope)
-			 VALUES ($1, $2, $3, $4)
+			 VALUES (?1, ?2, ?3, ?4)
 			 ON CONFLICT (tenant_id, group_id, permission_key, scope) DO NOTHING`,
 			tenantID.String(), groupID.String(), permissionKey, scope)
 		if err != nil {
@@ -2518,7 +2518,7 @@ func (b *sqliteBackend) removePermissionGroupGrant(ctx context.Context, tenantID
 	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`DELETE FROM permission_group_grants
-			  WHERE tenant_id = $1 AND group_id = $2 AND permission_key = $3 AND scope = $4`,
+			  WHERE tenant_id = ?1 AND group_id = ?2 AND permission_key = ?3 AND scope = ?4`,
 			tenantID.String(), groupID.String(), permissionKey, scope)
 		if err != nil {
 			return identityWriteError("remove permission group grant", err)
@@ -2536,8 +2536,8 @@ func (b *sqliteBackend) listPermissionGroupGrants(ctx context.Context, tenantID,
 		rows, err := q.Query(ctx,
 			`SELECT tenant_id, group_id, permission_key, scope
 			   FROM permission_group_grants
-			  WHERE tenant_id = $1 AND group_id = $2
-			  ORDER BY permission_key, scope LIMIT $3`,
+			  WHERE tenant_id = ?1 AND group_id = ?2
+			  ORDER BY permission_key, scope LIMIT ?3`,
 			tenantID.String(), groupID.String(), identityListLimit(limit))
 		if err != nil {
 			return err
@@ -2622,7 +2622,7 @@ func (b *sqliteBackend) createPermissionGrant(ctx context.Context, record Permis
 		out, err = scanPermissionGrantSQLite(tx.QueryRow(ctx,
 			`INSERT INTO permission_grants
 			    (tenant_id, grant_id, subject_type, subject_id, permission_key, scope, granted_by, created_at)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
 			 RETURNING `+permissionGrantColumns,
 			record.TenantID.String(), record.ID.String(), record.SubjectType,
 			record.SubjectID.String(), record.PermissionKey, record.Scope,
@@ -2645,8 +2645,8 @@ func (b *sqliteBackend) listPermissionGrants(ctx context.Context, tenantID uuid.
 	err := b.tenantRead(ctx, tenantID, func(q TenantQuerier) error {
 		rows, err := q.Query(ctx,
 			`SELECT `+permissionGrantColumns+` FROM permission_grants
-			  WHERE tenant_id = $1 AND subject_type = $2 AND subject_id = $3
-			  ORDER BY permission_key, scope, grant_id LIMIT $4`,
+			  WHERE tenant_id = ?1 AND subject_type = ?2 AND subject_id = ?3
+			  ORDER BY permission_key, scope, grant_id LIMIT ?4`,
 			tenantID.String(), subjectType, subjectID.String(), bounded+1)
 		if err != nil {
 			return err
@@ -2680,7 +2680,7 @@ func (b *sqliteBackend) deletePermissionGrant(ctx context.Context, tenantID, gra
 	}
 	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
-			`DELETE FROM permission_grants WHERE tenant_id = $1 AND grant_id = $2`,
+			`DELETE FROM permission_grants WHERE tenant_id = ?1 AND grant_id = ?2`,
 			tenantID.String(), grantID.String())
 		if err != nil {
 			return identityWriteError("delete permission grant", err)
@@ -2703,9 +2703,9 @@ func (b *sqliteBackend) listPermissionGroupGrantsForAccount(ctx context.Context,
 			   FROM permission_group_members m
 			   JOIN permission_group_grants g
 			     ON g.tenant_id = m.tenant_id AND g.group_id = m.group_id
-			  WHERE m.tenant_id = $1 AND m.account_id = $2
+			  WHERE m.tenant_id = ?1 AND m.account_id = ?2
 			  ORDER BY g.permission_key, g.scope, g.group_id
-			  LIMIT $3`, tenantID.String(), accountID.String(), limit+1)
+			  LIMIT ?3`, tenantID.String(), accountID.String(), limit+1)
 		if err != nil {
 			return err
 		}
@@ -2751,8 +2751,8 @@ func (b *sqliteBackend) listPermissionGroupsForAccount(ctx context.Context, tena
 			   FROM permission_group_members m
 			   JOIN permission_groups g
 			     ON g.tenant_id = m.tenant_id AND g.group_id = m.group_id
-			  WHERE m.tenant_id = $1 AND m.account_id = $2
-			  ORDER BY lower(g.name), g.group_id LIMIT $3`,
+			  WHERE m.tenant_id = ?1 AND m.account_id = ?2
+			  ORDER BY lower(g.name), g.group_id LIMIT ?3`,
 			tenantID.String(), accountID.String(), identityListLimit(limit))
 		if err != nil {
 			return err
@@ -2780,7 +2780,7 @@ func (b *sqliteBackend) permissionGroupMembership(ctx context.Context, tenantID,
 		return q.QueryRow(ctx,
 			`SELECT EXISTS (
 			   SELECT 1 FROM permission_group_members
-			    WHERE tenant_id = $1 AND group_id = $2 AND account_id = $3)`,
+			    WHERE tenant_id = ?1 AND group_id = ?2 AND account_id = ?3)`,
 			tenantID.String(), groupID.String(), accountID.String()).Scan(&member)
 	})
 	if err != nil {
@@ -2806,7 +2806,7 @@ func (b *sqliteBackend) upsertBuiltinPermissionGroup(ctx context.Context, tenant
 		var err error
 		out, err = scanPermissionGroupSQLite(tx.QueryRow(ctx,
 			`INSERT INTO permission_groups (tenant_id, group_id, name, builtin, created_at, updated_at)
-			 VALUES ($1, $2, $3, 1, $4, $4)
+			 VALUES (?1, ?2, ?3, 1, ?4, ?4)
 			 ON CONFLICT (tenant_id, group_id)
 			 DO UPDATE SET name = excluded.name, builtin = 1, updated_at = excluded.updated_at
 			 RETURNING `+permissionGroupColumns,
@@ -2830,14 +2830,14 @@ func (b *sqliteBackend) replacePermissionGroupGrants(ctx context.Context, tenant
 	}
 	err := b.withTenantWriteTx(ctx, tenantID, func(tx storage.Tx) error {
 		if _, err := tx.Exec(ctx,
-			`DELETE FROM permission_group_grants WHERE tenant_id = $1 AND group_id = $2`,
+			`DELETE FROM permission_group_grants WHERE tenant_id = ?1 AND group_id = ?2`,
 			tenantID.String(), groupID.String()); err != nil {
 			return err
 		}
 		for _, grant := range grants {
 			if _, err := tx.Exec(ctx,
 				`INSERT INTO permission_group_grants (tenant_id, group_id, permission_key, scope)
-				 VALUES ($1, $2, $3, $4)`,
+				 VALUES (?1, ?2, ?3, ?4)`,
 				tenantID.String(), groupID.String(), strings.TrimSpace(grant.PermissionKey), grant.Scope); err != nil {
 				return err
 			}
@@ -2892,7 +2892,7 @@ func (b *sqliteBackend) putResourceRelation(ctx context.Context, relation Resour
 		tag, err := db.Exec(ctx,
 			`INSERT INTO resource_relations
 			    (tenant_id, resource_type, resource_id, relation, subject_type, subject_id, created_by, created_at)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
 			 ON CONFLICT (tenant_id, resource_type, resource_id, relation, subject_type, subject_id)
 			 DO NOTHING`,
 			relation.TenantID.String(), relation.ResourceType, relation.ResourceID,
@@ -2919,8 +2919,8 @@ func (b *sqliteBackend) deleteResourceRelation(ctx context.Context, tenantID uui
 	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`DELETE FROM resource_relations
-			  WHERE tenant_id = $1 AND resource_type = $2 AND resource_id = $3
-			    AND relation = $4 AND subject_type = $5 AND subject_id = $6`,
+			  WHERE tenant_id = ?1 AND resource_type = ?2 AND resource_id = ?3
+			    AND relation = ?4 AND subject_type = ?5 AND subject_id = ?6`,
 			candidate.TenantID.String(), candidate.ResourceType, candidate.ResourceID,
 			candidate.Relation, candidate.SubjectType, candidate.SubjectID)
 		if err != nil {
@@ -2947,14 +2947,14 @@ func (b *sqliteBackend) putResourceRelationIfOrphan(ctx context.Context, relatio
 		placeholders := make([]string, 0, len(ids))
 		for _, id := range ids {
 			args = append(args, id)
-			placeholders = append(placeholders, fmt.Sprintf("$%d", len(args)))
+			placeholders = append(placeholders, fmt.Sprintf("?%d", len(args)))
 		}
 		var exists int64
 		if err := tx.QueryRow(ctx,
 			`SELECT EXISTS (
 			   SELECT 1 FROM resource_relations
-			    WHERE tenant_id = $1 AND resource_type = $2
-			      AND (substr(resource_id, 1, length($3)) = $3
+			    WHERE tenant_id = ?1 AND resource_type = ?2
+			      AND (substr(resource_id, 1, length(?3)) = ?3
 			           OR resource_id IN (`+strings.Join(placeholders, ",")+`)))`,
 			args...).Scan(&exists); err != nil {
 			return identityWriteError("check orphan relation", err)
@@ -2965,7 +2965,7 @@ func (b *sqliteBackend) putResourceRelationIfOrphan(ctx context.Context, relatio
 		tag, err := tx.Exec(ctx,
 			`INSERT INTO resource_relations
 			    (tenant_id, resource_type, resource_id, relation, subject_type, subject_id, created_by, created_at)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
 			 ON CONFLICT (tenant_id, resource_type, resource_id, relation, subject_type, subject_id)
 			 DO NOTHING`,
 			relation.TenantID.String(), relation.ResourceType, relation.ResourceID,
@@ -2997,8 +2997,8 @@ func (b *sqliteBackend) hasResourceRelation(ctx context.Context, tenantID uuid.U
 		return q.QueryRow(ctx,
 			`SELECT EXISTS (
 			   SELECT 1 FROM resource_relations
-			    WHERE tenant_id = $1 AND resource_type = $2 AND resource_id = $3
-			      AND relation = $4 AND subject_type = $5 AND subject_id = $6)`,
+			    WHERE tenant_id = ?1 AND resource_type = ?2 AND resource_id = ?3
+			      AND relation = ?4 AND subject_type = ?5 AND subject_id = ?6)`,
 			candidate.TenantID.String(), candidate.ResourceType, candidate.ResourceID,
 			candidate.Relation, candidate.SubjectType, candidate.SubjectID).Scan(&exists)
 	})
@@ -3021,8 +3021,8 @@ func (b *sqliteBackend) listResourceRelations(ctx context.Context, tenantID uuid
 	err := b.tenantRead(ctx, tenantID, func(q TenantQuerier) error {
 		rows, err := q.Query(ctx,
 			`SELECT `+resourceRelationColumns+` FROM resource_relations
-			  WHERE tenant_id = $1 AND resource_type = $2 AND resource_id = $3
-			  ORDER BY relation, subject_type, subject_id LIMIT $4`,
+			  WHERE tenant_id = ?1 AND resource_type = ?2 AND resource_id = ?3
+			  ORDER BY relation, subject_type, subject_id LIMIT ?4`,
 			tenantID.String(), resourceType, resourceID, identityListLimit(limit))
 		if err != nil {
 			return err
@@ -3051,14 +3051,14 @@ func (b *sqliteBackend) listResourceRelationsForSubject(ctx context.Context, ten
 	var out []ResourceRelation
 	err := b.tenantRead(ctx, tenantID, func(q TenantQuerier) error {
 		query := `SELECT ` + resourceRelationColumns + ` FROM resource_relations
-		           WHERE tenant_id = $1 AND subject_type = $2 AND subject_id = $3`
+		           WHERE tenant_id = ?1 AND subject_type = ?2 AND subject_id = ?3`
 		args := []any{tenantID.String(), subjectType, subjectID}
 		if resourceType != "" {
 			args = append(args, resourceType)
-			query += fmt.Sprintf(" AND resource_type = $%d", len(args))
+			query += fmt.Sprintf(" AND resource_type = ?%d", len(args))
 		}
 		args = append(args, identityListLimit(limit))
-		query += fmt.Sprintf(" ORDER BY resource_type, resource_id, relation LIMIT $%d", len(args))
+		query += fmt.Sprintf(" ORDER BY resource_type, resource_id, relation LIMIT ?%d", len(args))
 		rows, err := q.Query(ctx, query, args...)
 		if err != nil {
 			return err
@@ -3092,13 +3092,13 @@ func (b *sqliteBackend) resourceOwnerAccounts(ctx context.Context, tenantID uuid
 		placeholders := make([]string, 0, len(ids))
 		for _, id := range ids {
 			args = append(args, id)
-			placeholders = append(placeholders, fmt.Sprintf("$%d", len(args)))
+			placeholders = append(placeholders, fmt.Sprintf("?%d", len(args)))
 		}
 		rows, err := q.Query(ctx,
 			`SELECT resource_id, subject_id
 			   FROM resource_relations
-			  WHERE tenant_id = $1 AND resource_type = $2
-			    AND relation = $3 AND subject_type = $4
+			  WHERE tenant_id = ?1 AND resource_type = ?2
+			    AND relation = ?3 AND subject_type = ?4
 			    AND resource_id IN (`+strings.Join(placeholders, ",")+`)`, args...)
 		if err != nil {
 			return err
@@ -3146,17 +3146,17 @@ func (b *sqliteBackend) resourceRelationCounts(ctx context.Context, tenantID uui
 		relationPlaceholders := make([]string, 0, len(relationSet))
 		for _, relation := range relationSet {
 			args = append(args, relation)
-			relationPlaceholders = append(relationPlaceholders, fmt.Sprintf("$%d", len(args)))
+			relationPlaceholders = append(relationPlaceholders, fmt.Sprintf("?%d", len(args)))
 		}
 		resourcePlaceholders := make([]string, 0, len(ids))
 		for _, id := range ids {
 			args = append(args, id)
-			resourcePlaceholders = append(resourcePlaceholders, fmt.Sprintf("$%d", len(args)))
+			resourcePlaceholders = append(resourcePlaceholders, fmt.Sprintf("?%d", len(args)))
 		}
 		rows, err := q.Query(ctx,
 			`SELECT resource_id, count(*)
 			   FROM resource_relations
-			  WHERE tenant_id = $1 AND resource_type = $2
+			  WHERE tenant_id = ?1 AND resource_type = ?2
 			    AND relation IN (`+strings.Join(relationPlaceholders, ",")+`)
 			    AND resource_id IN (`+strings.Join(resourcePlaceholders, ",")+`)
 			  GROUP BY resource_id`, args...)
@@ -3195,14 +3195,14 @@ func (b *sqliteBackend) listResourceRelationsForResources(ctx context.Context, t
 		placeholders := make([]string, 0, len(normalized))
 		for _, id := range normalized {
 			args = append(args, id)
-			placeholders = append(placeholders, fmt.Sprintf("$%d", len(args)))
+			placeholders = append(placeholders, fmt.Sprintf("?%d", len(args)))
 		}
 		args = append(args, limit+1)
 		rows, err := q.Query(ctx,
 			`SELECT `+resourceRelationColumns+` FROM resource_relations
-			  WHERE tenant_id = $1 AND resource_type = $2 AND resource_id IN (`+strings.Join(placeholders, ",")+`)
+			  WHERE tenant_id = ?1 AND resource_type = ?2 AND resource_id IN (`+strings.Join(placeholders, ",")+`)
 			  ORDER BY resource_id, relation, subject_type, subject_id
-			  LIMIT $`+fmt.Sprint(len(args)), args...)
+			  LIMIT ?`+fmt.Sprint(len(args)), args...)
 		if err != nil {
 			return err
 		}
@@ -3300,7 +3300,7 @@ func (b *sqliteBackend) recordAuthEvent(ctx context.Context, event AuthEvent) (i
 		return db.QueryRow(ctx,
 			`INSERT INTO auth_events
 			    (tenant_id, account_id, actor_account_id, kind, result, detail, created_at)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7)
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
 			 RETURNING event_id`,
 			event.TenantID.String(), accountID, actorID, event.Kind, event.Result,
 			string(raw), microsNow()).Scan(&id)
@@ -3318,22 +3318,22 @@ func (b *sqliteBackend) listAuthEvents(ctx context.Context, tenantID uuid.UUID, 
 	var out []AuthEvent
 	err := b.tenantRead(ctx, tenantID, func(q TenantQuerier) error {
 		query := `SELECT tenant_id, event_id, account_id, actor_account_id, kind, result, detail, created_at
-		           FROM auth_events WHERE tenant_id = $1`
+		           FROM auth_events WHERE tenant_id = ?1`
 		args := []any{tenantID.String()}
 		if filter.AccountID != uuid.Nil {
 			args = append(args, filter.AccountID.String())
-			query += fmt.Sprintf(" AND account_id = $%d", len(args))
+			query += fmt.Sprintf(" AND account_id = ?%d", len(args))
 		}
 		if kind := strings.TrimSpace(filter.Kind); kind != "" {
 			args = append(args, kind)
-			query += fmt.Sprintf(" AND kind = $%d", len(args))
+			query += fmt.Sprintf(" AND kind = ?%d", len(args))
 		}
 		if !filter.Since.IsZero() {
 			args = append(args, filter.Since.UTC().UnixMicro())
-			query += fmt.Sprintf(" AND created_at >= $%d", len(args))
+			query += fmt.Sprintf(" AND created_at >= ?%d", len(args))
 		}
 		args = append(args, identityListLimit(limit))
-		query += fmt.Sprintf(" ORDER BY event_id DESC LIMIT $%d", len(args))
+		query += fmt.Sprintf(" ORDER BY event_id DESC LIMIT ?%d", len(args))
 		rows, err := q.Query(ctx, query, args...)
 		if err != nil {
 			return err
@@ -3388,7 +3388,7 @@ func (b *sqliteBackend) tenantHasSuperAdmin(ctx context.Context, q TenantQuerier
 	var exists int64
 	err := q.QueryRow(ctx,
 		`SELECT EXISTS (SELECT 1 FROM accounts
-		                 WHERE tenant_id = $1 AND is_super_admin = 1
+		                 WHERE tenant_id = ?1 AND is_super_admin = 1
 		                   AND disabled_at IS NULL AND password_hash IS NOT NULL)`,
 		tenantID.String()).Scan(&exists)
 	if err != nil {
@@ -3406,12 +3406,12 @@ func (b *sqliteBackend) accountMustChangePassword(ctx context.Context, tenantID,
 		return q.QueryRow(ctx,
 			`SELECT EXISTS (
 			    SELECT 1 FROM auth_events b
-			     WHERE b.tenant_id = $1 AND b.account_id = $2
-			       AND b.kind = $3
+			     WHERE b.tenant_id = ?1 AND b.account_id = ?2
+			       AND b.kind = ?3
 			       AND NOT EXISTS (
 			           SELECT 1 FROM auth_events c
 			            WHERE c.tenant_id = b.tenant_id AND c.account_id = b.account_id
-			              AND c.kind = $4 AND c.result = $5 AND c.event_id > b.event_id
+			              AND c.kind = ?4 AND c.result = ?5 AND c.event_id > b.event_id
 			       )
 			 )`,
 			tenantID.String(), accountID.String(), AuthEventPasswordReset,
@@ -3449,7 +3449,7 @@ func (b *sqliteBackend) createBootstrapToken(ctx context.Context, tenantID uuid.
 	err = b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		return db.QueryRow(ctx,
 			`INSERT INTO auth_events (tenant_id, kind, result, detail, created_at)
-			 VALUES ($1, $2, $3, $4, $5) RETURNING event_id`,
+			 VALUES (?1, ?2, ?3, ?4, ?5) RETURNING event_id`,
 			tenantID.String(), AuthEventBootstrapToken, AuthResultOK,
 			string(detail), microsNow()).Scan(&id)
 	})
@@ -3469,8 +3469,8 @@ func (b *sqliteBackend) ensureBootstrapToken(ctx context.Context, tenantID uuid.
 		return q.QueryRow(ctx,
 			`SELECT EXISTS (
 			    SELECT 1 FROM auth_events
-			     WHERE tenant_id = $1 AND kind = $2
-			       AND json_extract(detail, '$.token_hash') = $3
+			     WHERE tenant_id = ?1 AND kind = ?2
+			       AND json_extract(detail, '$.token_hash') = ?3
 			 )`, tenantID.String(), AuthEventBootstrapToken,
 			hex.EncodeToString(tokenHash)).Scan(&exists)
 	})
@@ -3521,15 +3521,15 @@ func (b *sqliteBackend) bootstrapTokenRows(ctx context.Context, tenantID uuid.UU
 		query := `SELECT t.event_id, t.detail,
 			        EXISTS (
 			            SELECT 1 FROM auth_events u
-			             WHERE u.tenant_id = t.tenant_id AND u.kind = $2
+			             WHERE u.tenant_id = t.tenant_id AND u.kind = ?2
 			               AND CAST(json_extract(u.detail, '$.token_event_id') AS INTEGER) = t.event_id
 			        )
 			   FROM auth_events t
-			  WHERE t.tenant_id = $1 AND t.kind = $3`
+			  WHERE t.tenant_id = ?1 AND t.kind = ?3`
 		if unredeemedOnly {
 			query += ` AND NOT EXISTS (
 			            SELECT 1 FROM auth_events u
-			             WHERE u.tenant_id = t.tenant_id AND u.kind = $2
+			             WHERE u.tenant_id = t.tenant_id AND u.kind = ?2
 			               AND CAST(json_extract(u.detail, '$.token_event_id') AS INTEGER) = t.event_id
 			        )`
 		}
@@ -3626,7 +3626,7 @@ func (b *sqliteBackend) bootstrapTokenState(ctx context.Context, tenantID uuid.U
 func findBootstrapTokenSQLite(ctx context.Context, tx storage.Tx, tenantID uuid.UUID, hash []byte) (int64, time.Time, error) {
 	rows, err := tx.Query(ctx,
 		`SELECT event_id, detail FROM auth_events
-		  WHERE tenant_id = $1 AND kind = $2
+		  WHERE tenant_id = ?1 AND kind = ?2
 		  ORDER BY event_id DESC LIMIT 50`,
 		tenantID.String(), AuthEventBootstrapToken)
 	if err != nil {
@@ -3703,8 +3703,8 @@ func (b *sqliteBackend) bootstrapSuperAdmin(ctx context.Context, params Bootstra
 		if err := tx.QueryRow(ctx,
 			`SELECT EXISTS (
 			    SELECT 1 FROM auth_events
-			     WHERE tenant_id = $1 AND kind = $2
-			       AND CAST(json_extract(detail, '$.token_event_id') AS INTEGER) = $3
+			     WHERE tenant_id = ?1 AND kind = ?2
+			       AND CAST(json_extract(detail, '$.token_event_id') AS INTEGER) = ?3
 			 )`, params.TenantID.String(), AuthEventBootstrapUsed,
 			tokenEventID).Scan(&used); err != nil {
 			return identityWriteError("bootstrap token used check", err)
@@ -3724,7 +3724,7 @@ func (b *sqliteBackend) bootstrapSuperAdmin(ctx context.Context, params Bootstra
 			`INSERT INTO accounts
 			    (tenant_id, account_id, username, display_name, kind, password_hash,
 			     is_super_admin, created_at, updated_at)
-			 VALUES ($1, $2, $3, $4, 'human', $5, 1, $6, $6)
+			 VALUES (?1, ?2, ?3, ?4, 'human', ?5, 1, ?6, ?6)
 			 RETURNING `+accountColumns,
 			params.TenantID.String(), accountID.String(), username, displayName,
 			params.PasswordHash, now.UnixMicro()))
@@ -3737,7 +3737,7 @@ func (b *sqliteBackend) bootstrapSuperAdmin(ctx context.Context, params Bootstra
 		})
 		if _, err := tx.Exec(ctx,
 			`INSERT INTO auth_events (tenant_id, account_id, kind, result, detail, created_at)
-			 VALUES ($1, $2, $3, $4, $5, $6)`,
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?6)`,
 			params.TenantID.String(), created.ID.String(), AuthEventAccountBoot,
 			AuthResultOK, string(bootDetail), now.UnixMicro()); err != nil {
 			return identityWriteError("bootstrap audit account", err)
@@ -3749,7 +3749,7 @@ func (b *sqliteBackend) bootstrapSuperAdmin(ctx context.Context, params Bootstra
 		})
 		if _, err := tx.Exec(ctx,
 			`INSERT INTO auth_events (tenant_id, account_id, kind, result, detail, created_at)
-			 VALUES ($1, $2, $3, $4, $5, $6)`,
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?6)`,
 			params.TenantID.String(), created.ID.String(), AuthEventBootstrapUsed,
 			AuthResultOK, string(usedDetail), now.UnixMicro()); err != nil {
 			return identityWriteError("bootstrap audit token use", err)
@@ -3774,7 +3774,7 @@ func (b *sqliteBackend) createAccountAudited(ctx context.Context, record Account
 			`INSERT INTO accounts
 			    (tenant_id, account_id, username, display_name, kind, password_hash,
 			     is_super_admin, created_at, updated_at)
-			 VALUES ($1, $2, $3, $4, $5, NULLIF($6, ''), $7, $8, $8)
+			 VALUES (?1, ?2, ?3, ?4, ?5, NULLIF(?6, ''), ?7, ?8, ?8)
 			 RETURNING `+accountColumns,
 			record.TenantID.String(), record.ID.String(), record.Username, record.DisplayName,
 			record.Kind, record.PasswordHash, sqliteBoolArg(record.IsSuperAdmin), now))
@@ -3792,7 +3792,7 @@ func (b *sqliteBackend) createAccountAudited(ctx context.Context, record Account
 		}
 		if _, err := tx.Exec(ctx,
 			`INSERT INTO auth_events (tenant_id, account_id, actor_account_id, kind, result, detail, created_at)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`,
 			created.TenantID.String(), created.ID.String(), actorID, AuthEventAccountCreated,
 			AuthResultOK, string(detail), now); err != nil {
 			return err
@@ -3815,8 +3815,8 @@ func (b *sqliteBackend) changeAccountPassword(ctx context.Context, tenantID, acc
 	err := b.withTenantWriteTx(ctx, tenantID, func(tx storage.Tx) error {
 		var err error
 		record, err = scanAccountSQLite(tx.QueryRow(ctx,
-			`UPDATE accounts SET password_hash = $3, updated_at = $4
-			  WHERE tenant_id = $1 AND account_id = $2
+			`UPDATE accounts SET password_hash = ?3, updated_at = ?4
+			  WHERE tenant_id = ?1 AND account_id = ?2
 			  RETURNING `+accountColumns,
 			tenantID.String(), accountID.String(), passwordHash, now))
 		if err != nil {
@@ -3832,7 +3832,7 @@ func (b *sqliteBackend) changeAccountPassword(ctx context.Context, tenantID, acc
 		}
 		if _, err := tx.Exec(ctx,
 			`INSERT INTO auth_events (tenant_id, account_id, actor_account_id, kind, result, detail, created_at)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`,
 			tenantID.String(), accountID.String(), actorID, AuthEventPasswordChange,
 			AuthResultOK, string(detail), now); err != nil {
 			return err
@@ -3859,13 +3859,13 @@ func (b *sqliteBackend) resetAccountPassword(ctx context.Context, tenantID, acco
 	now := microsNow()
 	var record AccountRecord
 	err := b.withTenantWriteTx(ctx, tenantID, func(tx storage.Tx) error {
-		query := `UPDATE accounts SET password_hash = $3, updated_at = $4
-		           WHERE tenant_id = $1 AND account_id = $2
+		query := `UPDATE accounts SET password_hash = ?3, updated_at = ?4
+		           WHERE tenant_id = ?1 AND account_id = ?2
 		           RETURNING ` + accountColumns
 		var target any = accountID.String()
 		if username != "" {
-			query = `UPDATE accounts SET password_hash = $3, updated_at = $4
-			          WHERE tenant_id = $1 AND lower(username) = lower($2)
+			query = `UPDATE accounts SET password_hash = ?3, updated_at = ?4
+			          WHERE tenant_id = ?1 AND lower(username) = lower(?2)
 			          RETURNING ` + accountColumns
 			target = username
 		}
@@ -3888,7 +3888,7 @@ func (b *sqliteBackend) resetAccountPassword(ctx context.Context, tenantID, acco
 		}
 		if _, err := tx.Exec(ctx,
 			`INSERT INTO auth_events (tenant_id, account_id, actor_account_id, kind, result, detail, created_at)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`,
 			tenantID.String(), record.ID.String(), actorID, AuthEventPasswordReset,
 			AuthResultOK, string(raw), now); err != nil {
 			return err
@@ -3910,7 +3910,7 @@ func (b *sqliteBackend) disableAccountAudited(ctx context.Context, tenantID, acc
 	var record AccountRecord
 	err := b.withTenantWriteTx(ctx, tenantID, func(tx storage.Tx) error {
 		current, err := scanAccountSQLite(tx.QueryRow(ctx,
-			`SELECT `+accountColumns+` FROM accounts WHERE tenant_id = $1 AND account_id = $2`,
+			`SELECT `+accountColumns+` FROM accounts WHERE tenant_id = ?1 AND account_id = ?2`,
 			tenantID.String(), accountID.String()))
 		if err != nil {
 			return err
@@ -3920,9 +3920,9 @@ func (b *sqliteBackend) disableAccountAudited(ctx context.Context, tenantID, acc
 		}
 		record, err = scanAccountSQLite(tx.QueryRow(ctx,
 			`UPDATE accounts
-			    SET disabled_at = CASE WHEN $3 = 1 THEN COALESCE(disabled_at, $4) ELSE NULL END,
-			        updated_at = $4
-			  WHERE tenant_id = $1 AND account_id = $2
+			    SET disabled_at = CASE WHEN ?3 = 1 THEN COALESCE(disabled_at, ?4) ELSE NULL END,
+			        updated_at = ?4
+			  WHERE tenant_id = ?1 AND account_id = ?2
 			  RETURNING `+accountColumns,
 			tenantID.String(), accountID.String(), sqliteBoolArg(disable), now))
 		if err != nil {
@@ -3947,7 +3947,7 @@ func (b *sqliteBackend) disableAccountAudited(ctx context.Context, tenantID, acc
 		}
 		if _, err := tx.Exec(ctx,
 			`INSERT INTO auth_events (tenant_id, account_id, actor_account_id, kind, result, detail, created_at)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`,
 			tenantID.String(), accountID.String(), actorID, kind,
 			AuthResultOK, string(detail), now); err != nil {
 			return err
@@ -4008,7 +4008,7 @@ func scanSessionOwnershipSQLite(row storage.Row) (SessionOwnership, error) {
 func readSessionOwnershipSQLite(ctx context.Context, q sqliteIdentityQuerier, tenantID, sessionID uuid.UUID) (SessionOwnership, error) {
 	ownership, err := scanSessionOwnershipSQLite(q.QueryRow(ctx,
 		`SELECT tenant_id, session_id, bot_id, account_id, created_by_account_id, team_bot_id
-		   FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
+		   FROM sessions WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenantID.String(), sessionID.String()))
 	if errors.Is(err, ErrNotFound) {
 		return SessionOwnership{}, identityWriteError("get session ownership", err)
@@ -4028,7 +4028,7 @@ func verifySessionOwnerTargetsSQLite(ctx context.Context, tx storage.Tx, ownersh
 		`SELECT b.archived, p.account_id
 		   FROM bots b
 		   JOIN profiles p ON p.tenant_id = b.tenant_id AND p.profile_id = b.profile_id
-		  WHERE b.tenant_id = $1 AND b.bot_id = $2`,
+		  WHERE b.tenant_id = ?1 AND b.bot_id = ?2`,
 		ownership.TenantID.String(), ownership.BotID).Scan(&archived, &rawOwner)
 	if errors.Is(err, ErrNotFound) {
 		return identityWriteError("create owned session", err)
@@ -4050,7 +4050,7 @@ func verifySessionOwnerTargetsSQLite(ctx context.Context, tx storage.Tx, ownersh
 	if ownership.TeamBotID != "" {
 		var teamArchived int64
 		err := tx.QueryRow(ctx,
-			`SELECT archived FROM team_bots WHERE tenant_id = $1 AND team_bot_id = $2`,
+			`SELECT archived FROM team_bots WHERE tenant_id = ?1 AND team_bot_id = ?2`,
 			ownership.TenantID.String(), ownership.TeamBotID).Scan(&teamArchived)
 		if errors.Is(err, ErrNotFound) {
 			return identityWriteError("create owned session", err)
@@ -4090,7 +4090,7 @@ func (b *sqliteBackend) createOwnedSession(ctx context.Context, ownership Sessio
 		tag, err := tx.Exec(ctx,
 			`INSERT INTO sessions
 			    (tenant_id, session_id, bot_id, account_id, created_by_account_id, team_bot_id, created_at, updated_at)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)
 			 ON CONFLICT (tenant_id, session_id) DO NOTHING`,
 			ownership.TenantID.String(), ownership.SessionID.String(), ownership.BotID,
 			ownership.AccountID.String(), ownership.CreatedByAccountID.String(), team, now)
@@ -4108,9 +4108,9 @@ func (b *sqliteBackend) createOwnedSession(ctx context.Context, ownership Sessio
 			case existing.BotID == "" && existing.AccountID == uuid.Nil && existing.CreatedByAccountID == uuid.Nil:
 				claimed, err := tx.Exec(ctx,
 					`UPDATE sessions
-					    SET bot_id = $3, account_id = $4, created_by_account_id = $5,
-					        team_bot_id = $6, updated_at = $7
-					  WHERE tenant_id = $1 AND session_id = $2 AND bot_id IS NULL`,
+					    SET bot_id = ?3, account_id = ?4, created_by_account_id = ?5,
+					        team_bot_id = ?6, updated_at = ?7
+					  WHERE tenant_id = ?1 AND session_id = ?2 AND bot_id IS NULL`,
 					ownership.TenantID.String(), ownership.SessionID.String(), ownership.BotID,
 					ownership.AccountID.String(), ownership.CreatedByAccountID.String(), team, now)
 				if err != nil {
@@ -4127,7 +4127,7 @@ func (b *sqliteBackend) createOwnedSession(ctx context.Context, ownership Sessio
 		if _, err := tx.Exec(ctx,
 			`INSERT INTO resource_relations
 			    (tenant_id, resource_type, resource_id, relation, subject_type, subject_id, created_by, created_at)
-			 VALUES ($1, 'session', $2, $3, $4, $5, $6, $7)
+			 VALUES (?1, 'session', ?2, ?3, ?4, ?5, ?6, ?7)
 			 ON CONFLICT (tenant_id, resource_type, resource_id, relation, subject_type, subject_id)
 			 DO NOTHING`,
 			ownership.TenantID.String(), ownership.SessionID.String(), RelationOwner,
@@ -4151,7 +4151,7 @@ func (b *sqliteBackend) createAccountOwnedSession(ctx context.Context, tenantID,
 	err := b.withTenantWriteTx(ctx, tenantID, func(tx storage.Tx) error {
 		tag, err := tx.Exec(ctx,
 			`INSERT INTO sessions (tenant_id, session_id, created_at, updated_at)
-			 VALUES ($1, $2, $3, $3)
+			 VALUES (?1, ?2, ?3, ?3)
 			 ON CONFLICT (tenant_id, session_id) DO NOTHING`,
 			tenantID.String(), sessionID.String(), now)
 		if err != nil {
@@ -4171,8 +4171,8 @@ func (b *sqliteBackend) createAccountOwnedSession(ctx context.Context, tenantID,
 		var rawOwner string
 		err = tx.QueryRow(ctx,
 			`SELECT subject_id FROM resource_relations
-			  WHERE tenant_id = $1 AND resource_type = 'session' AND resource_id = $2
-			    AND relation = $3 AND subject_type = $4
+			  WHERE tenant_id = ?1 AND resource_type = 'session' AND resource_id = ?2
+			    AND relation = ?3 AND subject_type = ?4
 			  LIMIT 1`,
 			tenantID.String(), sessionID.String(), RelationOwner, RelationSubjectAccount).Scan(&rawOwner)
 		switch {
@@ -4189,7 +4189,7 @@ func (b *sqliteBackend) createAccountOwnedSession(ctx context.Context, tenantID,
 			if _, err := tx.Exec(ctx,
 				`INSERT INTO resource_relations
 				    (tenant_id, resource_type, resource_id, relation, subject_type, subject_id, created_by, created_at)
-				 VALUES ($1, 'session', $2, $3, $4, $5, $5, $6)
+				 VALUES (?1, 'session', ?2, ?3, ?4, ?5, ?5, ?6)
 				 ON CONFLICT (tenant_id, resource_type, resource_id, relation, subject_type, subject_id)
 				 DO NOTHING`,
 				tenantID.String(), sessionID.String(), RelationOwner,
@@ -4218,8 +4218,8 @@ func (b *sqliteBackend) sessionOwnerAccount(ctx context.Context, tenantID, sessi
 	err := b.tenantRead(ctx, tenantID, func(q TenantQuerier) error {
 		err := q.QueryRow(ctx,
 			`SELECT subject_id FROM resource_relations
-			  WHERE tenant_id = $1 AND resource_type = 'session' AND resource_id = $2
-			    AND relation = $3 AND subject_type = $4
+			  WHERE tenant_id = ?1 AND resource_type = 'session' AND resource_id = ?2
+			    AND relation = ?3 AND subject_type = ?4
 			  LIMIT 1`,
 			tenantID.String(), sessionID.String(), RelationOwner, RelationSubjectAccount).Scan(&raw)
 		if errors.Is(err, ErrNotFound) {
@@ -4258,7 +4258,7 @@ func (b *sqliteBackend) getTenantQuota(ctx context.Context, tenantID uuid.UUID) 
 	)
 	err := b.control.QueryRow(ctx,
 		`SELECT tenant_id, quota_streams, quota_bytes_per_sec, quota_storage_bytes
-		 FROM tenants WHERE tenant_id = $1`, tenantID.String()).
+		 FROM tenants WHERE tenant_id = ?1`, tenantID.String()).
 		Scan(&rawTenant, &streams, &bytesPerS, &storageB)
 	if errors.Is(err, ErrNotFound) {
 		return TenantQuota{}, ErrNoTenant
@@ -4285,8 +4285,8 @@ func (b *sqliteBackend) setTenantQuota(ctx context.Context, tenantID uuid.UUID, 
 	var affected int64
 	err := b.withControlWrite(ctx, func(db storage.DB) error {
 		tag, err := db.Exec(ctx,
-			`UPDATE tenants SET quota_streams = $2, quota_bytes_per_sec = $3, quota_storage_bytes = $4
-			 WHERE tenant_id = $1`, tenantID.String(), int64(streams), bytesPerSec, storageBytes)
+			`UPDATE tenants SET quota_streams = ?2, quota_bytes_per_sec = ?3, quota_storage_bytes = ?4
+			 WHERE tenant_id = ?1`, tenantID.String(), int64(streams), bytesPerSec, storageBytes)
 		if err != nil {
 			return fmt.Errorf("store: set tenant quota: %w", err)
 		}

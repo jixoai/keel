@@ -48,7 +48,7 @@ const sqliteRunColumns = `tenant_id, session_id, status, lease_until, attempts, 
 // predicate exactly: a pending row, or a running row whose lease is null or
 // strictly in the past. The session must not be external.
 const sqliteClaimableRunWhere = `(runs.status = 'pending'
-	OR (runs.status = 'running' AND (runs.lease_until IS NULL OR runs.lease_until < $3)))
+	OR (runs.status = 'running' AND (runs.lease_until IS NULL OR runs.lease_until < ?3)))
 	AND EXISTS (SELECT 1 FROM sessions s
 	            WHERE s.tenant_id = runs.tenant_id
 	              AND s.session_id = runs.session_id
@@ -120,7 +120,7 @@ func (b *sqliteBackend) enqueueRun(ctx context.Context, tenantID, sessionID uuid
 		var stateOwner string
 		err := tx.QueryRow(ctx,
 			`SELECT COALESCE(state_owner, 'keel') FROM sessions
-			 WHERE tenant_id = $1 AND session_id = $2`,
+			 WHERE tenant_id = ?1 AND session_id = ?2`,
 			tenantID.String(), sessionID.String()).Scan(&stateOwner)
 		if errors.Is(err, ErrNotFound) {
 			return ErrNoSession
@@ -133,12 +133,12 @@ func (b *sqliteBackend) enqueueRun(ctx context.Context, tenantID, sessionID uuid
 		}
 		if _, err := tx.Exec(ctx,
 			`INSERT INTO runs (tenant_id, session_id, status, created_at, updated_at)
-			 VALUES ($1, $2, 'pending', $3, $3)
+			 VALUES (?1, ?2, 'pending', ?3, ?3)
 			 ON CONFLICT (tenant_id, session_id) DO UPDATE
 			 SET status = CASE WHEN runs.status = 'running' THEN 'running'
 			                   WHEN runs.status = 'queued' THEN 'queued'
 			                   ELSE 'pending' END,
-			     updated_at = $3`,
+			     updated_at = ?3`,
 			tenantID.String(), sessionID.String(), microsNow()); err != nil {
 			return err
 		}
@@ -211,10 +211,10 @@ func (b *sqliteBackend) claimCandidates(ctx context.Context, now int64) ([]sqlit
 		err = db.QueryRow(ctx,
 			`SELECT runs.session_id, runs.updated_at
 			   FROM runs
-			  WHERE runs.tenant_id = $1
+			  WHERE runs.tenant_id = ?1
 			    AND (runs.status = 'pending'
 			         OR (runs.status = 'running'
-			             AND (runs.lease_until IS NULL OR runs.lease_until < $2)))
+			             AND (runs.lease_until IS NULL OR runs.lease_until < ?2)))
 			    AND EXISTS (SELECT 1 FROM sessions s
 			                WHERE s.tenant_id = runs.tenant_id
 			                  AND s.session_id = runs.session_id
@@ -267,7 +267,7 @@ func (b *sqliteBackend) claimCandidate(ctx context.Context, candidate sqliteRunC
 		var previousStatus string
 		err = tx.QueryRow(ctx,
 			`SELECT runs.status FROM runs
-			  WHERE runs.tenant_id = $1 AND runs.session_id = $2
+			  WHERE runs.tenant_id = ?1 AND runs.session_id = ?2
 			    AND `+sqliteClaimableRunWhere,
 			candidate.tenantID.String(), candidate.sessionID.String(), now).Scan(&previousStatus)
 		if errors.Is(err, ErrNotFound) {
@@ -280,8 +280,8 @@ func (b *sqliteBackend) claimCandidate(ctx context.Context, candidate sqliteRunC
 		leaseUntil := nowMicros + leaseMicros(lease)
 		tag, err := tx.Exec(ctx,
 			`UPDATE runs
-			    SET status = 'running', lease_until = $4, attempts = attempts + 1, updated_at = $3
-			  WHERE runs.tenant_id = $1 AND runs.session_id = $2
+			    SET status = 'running', lease_until = ?4, attempts = attempts + 1, updated_at = ?3
+			  WHERE runs.tenant_id = ?1 AND runs.session_id = ?2
 			    AND `+sqliteClaimableRunWhere,
 			candidate.tenantID.String(), candidate.sessionID.String(), nowMicros, leaseUntil)
 		if err != nil {
@@ -291,7 +291,7 @@ func (b *sqliteBackend) claimCandidate(ctx context.Context, candidate sqliteRunC
 			return nil
 		}
 		run, err = scanSQLiteRun(tx.QueryRow(ctx,
-			`SELECT `+sqliteRunColumns+` FROM runs WHERE tenant_id = $1 AND session_id = $2`,
+			`SELECT `+sqliteRunColumns+` FROM runs WHERE tenant_id = ?1 AND session_id = ?2`,
 			candidate.tenantID.String(), candidate.sessionID.String()))
 		if err != nil {
 			return err
@@ -318,8 +318,8 @@ func (b *sqliteBackend) renewLease(ctx context.Context, tenantID, sessionID uuid
 	now := microsNow()
 	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		if _, err := db.Exec(ctx,
-			`UPDATE runs SET lease_until = $3, updated_at = $4
-			 WHERE tenant_id = $1 AND session_id = $2 AND status = 'running'`,
+			`UPDATE runs SET lease_until = ?3, updated_at = ?4
+			 WHERE tenant_id = ?1 AND session_id = ?2 AND status = 'running'`,
 			tenantID.String(), sessionID.String(), now+leaseMicros(lease), now); err != nil {
 			return fmt.Errorf("store: renew lease: %w", err)
 		}
@@ -351,8 +351,8 @@ func (b *sqliteBackend) finishRunAfter(ctx context.Context, tenantID, sessionID 
 			var more int64
 			if err := tx.QueryRow(ctx,
 				`SELECT EXISTS (SELECT 1 FROM events
-				                WHERE tenant_id = $1 AND session_id = $2
-				                  AND seq > $3 AND kind = 'user.message')`,
+				                WHERE tenant_id = ?1 AND session_id = ?2
+				                  AND seq > ?3 AND kind = 'user.message')`,
 				tenantID.String(), sessionID.String(), readThrough).Scan(&more); err != nil {
 				return fmt.Errorf("store: check pending input: %w", err)
 			}
@@ -362,11 +362,11 @@ func (b *sqliteBackend) finishRunAfter(ctx context.Context, tenantID, sessionID 
 		}
 		tag, err := tx.Exec(ctx,
 			`UPDATE runs
-			    SET status = $3,
-			        cursor_seq = CASE WHEN cursor_seq > $4 THEN cursor_seq ELSE $4 END,
-			        last_error = NULLIF($5, ''), lease_until = NULL, updated_at = $7
-			  WHERE tenant_id = $1 AND session_id = $2
-			    AND status = 'running' AND attempts = $6`,
+			    SET status = ?3,
+			        cursor_seq = CASE WHEN cursor_seq > ?4 THEN cursor_seq ELSE ?4 END,
+			        last_error = NULLIF(?5, ''), lease_until = NULL, updated_at = ?7
+			  WHERE tenant_id = ?1 AND session_id = ?2
+			    AND status = 'running' AND attempts = ?6`,
 			tenantID.String(), sessionID.String(), status, cursor, lastError, expectedAttempts, microsNow())
 		if err != nil {
 			return fmt.Errorf("store: finish run: %w", err)
@@ -377,7 +377,7 @@ func (b *sqliteBackend) finishRunAfter(ctx context.Context, tenantID, sessionID 
 				currentAttempts int
 			)
 			err := tx.QueryRow(ctx,
-				`SELECT status, attempts FROM runs WHERE tenant_id = $1 AND session_id = $2`,
+				`SELECT status, attempts FROM runs WHERE tenant_id = ?1 AND session_id = ?2`,
 				tenantID.String(), sessionID.String()).Scan(&currentStatus, &currentAttempts)
 			if errors.Is(err, ErrNotFound) {
 				return fmt.Errorf("%w: run not found", ErrStaleRun)
@@ -405,7 +405,7 @@ func (b *sqliteBackend) getRun(ctx context.Context, tenantID, sessionID uuid.UUI
 	}
 	defer release()
 	run, err := scanSQLiteRun(db.QueryRow(ctx,
-		`SELECT `+sqliteRunColumns+` FROM runs WHERE tenant_id = $1 AND session_id = $2`,
+		`SELECT `+sqliteRunColumns+` FROM runs WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenantID.String(), sessionID.String()))
 	if errors.Is(err, ErrNotFound) {
 		return Run{}, ErrNoRun
@@ -434,7 +434,7 @@ func (b *sqliteBackend) requeueRun(ctx context.Context, tenantID, sessionID uuid
 		)
 		err = tx.QueryRow(ctx,
 			`SELECT status, attempts, lease_until FROM runs
-			 WHERE tenant_id = $1 AND session_id = $2`,
+			 WHERE tenant_id = ?1 AND session_id = ?2`,
 			tenantID.String(), sessionID.String()).Scan(&status, &attempts, &leaseUntil)
 		if errors.Is(err, ErrNotFound) {
 			outcome = RequeueOutcome{Status: "no_run"}
@@ -470,8 +470,8 @@ func (b *sqliteBackend) requeueRun(ctx context.Context, tenantID, sessionID uuid
 		if _, err := tx.Exec(ctx,
 			`UPDATE runs
 			    SET status = 'pending', attempts = 0, pending_input = 1,
-			        lease_until = NULL, last_error = NULL, updated_at = $3
-			  WHERE tenant_id = $1 AND session_id = $2`,
+			        lease_until = NULL, last_error = NULL, updated_at = ?3
+			  WHERE tenant_id = ?1 AND session_id = ?2`,
 			tenantID.String(), sessionID.String(), microsNow()); err != nil {
 			return fmt.Errorf("store: requeue update: %w", err)
 		}
@@ -494,8 +494,8 @@ func (b *sqliteBackend) cancelQueuedRun(ctx context.Context, tenantID, sessionID
 	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`UPDATE runs
-			    SET status = 'failed', last_error = $3, lease_until = NULL, updated_at = $4
-			  WHERE tenant_id = $1 AND session_id = $2 AND status IN ('queued', 'pending')`,
+			    SET status = 'failed', last_error = ?3, lease_until = NULL, updated_at = ?4
+			  WHERE tenant_id = ?1 AND session_id = ?2 AND status IN ('queued', 'pending')`,
 			tenantID.String(), sessionID.String(), reason, microsNow())
 		if err != nil {
 			return fmt.Errorf("store: cancel queued run: %w", err)
@@ -525,11 +525,11 @@ func (b *sqliteBackend) parkRun(ctx context.Context, tenantID, sessionID uuid.UU
 	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`UPDATE runs
-			    SET status = 'failed', lease_until = NULL, last_error = $3, updated_at = $4
-			  WHERE tenant_id = $1 AND session_id = $2
+			    SET status = 'failed', lease_until = NULL, last_error = ?3, updated_at = ?4
+			  WHERE tenant_id = ?1 AND session_id = ?2
 			    AND (status = 'pending'
 			         OR (status = 'running'
-			             AND (lease_until IS NULL OR lease_until < $4)))`,
+			             AND (lease_until IS NULL OR lease_until < ?4)))`,
 			tenantID.String(), sessionID.String(), reason, now)
 		if err != nil {
 			return fmt.Errorf("store: park run: %w", err)
@@ -561,7 +561,7 @@ func (b *sqliteBackend) countPendingRuns(ctx context.Context) (int64, error) {
 		}
 		var n int64
 		err = db.QueryRow(ctx,
-			`SELECT count(*) FROM runs WHERE tenant_id = $1 AND status = 'pending'`,
+			`SELECT count(*) FROM runs WHERE tenant_id = ?1 AND status = 'pending'`,
 			tenantID.String()).Scan(&n)
 		release()
 		if err != nil {
@@ -597,19 +597,19 @@ func (b *sqliteBackend) listSupervisorRuns(ctx context.Context, limit int, after
 		}
 		q := `SELECT ` + sqliteRunColumns + `, updated_at
 		       FROM runs
-		      WHERE tenant_id = $1
+		      WHERE tenant_id = ?1
 		        AND (status IN ('pending', 'running')
-		             OR (status = 'failed' AND updated_at >= $2))`
+		             OR (status = 'failed' AND updated_at >= ?2))`
 		args := []any{tenantID.String(), failedCutoff}
 		if after != nil {
-			q += ` AND (updated_at > $3
-			            OR (updated_at = $3
-			                AND (tenant_id > $4
-			                     OR (tenant_id = $4 AND session_id > $5))))`
+			q += ` AND (updated_at > ?3
+			            OR (updated_at = ?3
+			                AND (tenant_id > ?4
+			                     OR (tenant_id = ?4 AND session_id > ?5))))`
 			args = append(args, after.UpdatedAt.UnixMicro(), after.TenantID.String(), after.SessionID.String())
 		}
 		args = append(args, limit)
-		q += fmt.Sprintf(` ORDER BY updated_at ASC, tenant_id, session_id LIMIT $%d`, len(args))
+		q += fmt.Sprintf(` ORDER BY updated_at ASC, tenant_id, session_id LIMIT ?%d`, len(args))
 		rows, err := db.Query(ctx, q, args...)
 		if err != nil {
 			release()

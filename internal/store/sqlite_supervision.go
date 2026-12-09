@@ -33,7 +33,7 @@ func (b *sqliteBackend) countTenantEvents(ctx context.Context, tenantID, session
 	err := b.tenantRead(ctx, tenantID, func(q TenantQuerier) error {
 		return q.QueryRow(ctx,
 			`SELECT count(*) FROM events
-			  WHERE tenant_id = $1 AND session_id = $2 AND `+predicate,
+			  WHERE tenant_id = ?1 AND session_id = ?2 AND `+predicate,
 			append([]any{tenantID.String(), sessionID.String()}, args...)...).Scan(&count)
 	})
 	if err != nil {
@@ -73,7 +73,7 @@ func (b *sqliteBackend) lastAutoResume(ctx context.Context, tenantID, sessionID 
 		return q.QueryRow(ctx,
 			`SELECT max(created_at)
 			   FROM events
-			  WHERE tenant_id = $1 AND session_id = $2
+			  WHERE tenant_id = ?1 AND session_id = ?2
 			    AND kind = 'resume.attempt'
 			    AND COALESCE(json_extract(payload, '$.actor'), '') = 'supervisor'
 			    AND COALESCE(CASE json_type(payload, '$.counted')
@@ -104,7 +104,7 @@ func (b *sqliteBackend) escalationCount(ctx context.Context, tenantID, sessionID
 func (b *sqliteBackend) escalationsSince(ctx context.Context, tenantID, sessionID uuid.UUID, since time.Time) (int, error) {
 	return b.countTenantEvents(ctx, tenantID, sessionID, `
 		kind = 'supervision.escalated'
-		AND created_at >= $3`, since.UTC().UnixMicro())
+		AND created_at >= ?3`, since.UTC().UnixMicro())
 }
 
 // latestSelection returns the newest selection fact (the model identity a run
@@ -120,7 +120,7 @@ func (b *sqliteBackend) latestSelection(ctx context.Context, tenantID, sessionID
 		return q.QueryRow(ctx,
 			`SELECT payload -> '$.selection'
 			   FROM events
-			  WHERE tenant_id = $1 AND session_id = $2
+			  WHERE tenant_id = ?1 AND session_id = ?2
 			    AND kind IN ('user.message', 'resume.attempt')
 			    AND json_type(payload, '$.selection') IS NOT NULL
 			    AND json_type(payload, '$.selection') <> 'null'

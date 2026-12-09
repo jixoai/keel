@@ -78,7 +78,7 @@ func scanSQLitePluginAction(row pluginActionScanner) (PluginActionTaskRow, error
 func getPluginActionQuery(ctx context.Context, q storage.RowQueryer, tenantID, taskID uuid.UUID) (PluginActionTaskRow, error) {
 	row, err := scanSQLitePluginAction(q.QueryRow(ctx,
 		`SELECT `+sqlitePluginActionColumns+` FROM plugin_action_tasks
-		 WHERE tenant_id=$1 AND id=$2`, tenantID.String(), taskID.String()))
+		 WHERE tenant_id=?1 AND id=?2`, tenantID.String(), taskID.String()))
 	if errors.Is(err, ErrNotFound) {
 		return PluginActionTaskRow{}, ErrPluginActionNotFound
 	}
@@ -115,7 +115,7 @@ func (b *sqliteBackend) enqueuePluginAction(ctx context.Context, task PluginActi
 			`INSERT INTO plugin_action_tasks
 			 (id, tenant_id, plugin_id, method, capability, idempotency_key, payload, payload_sha256,
 			  retry_safe, state, attempts, created_at, updated_at)
-			 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,0,$11,$11)
+			 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,0,?11,?11)
 			 ON CONFLICT (tenant_id, plugin_id, method, idempotency_key) DO NOTHING`,
 			task.ID.String(), task.TenantID.String(), task.PluginID, task.Method, task.Capability,
 			task.IdempotencyKey, string(task.Payload), task.PayloadSHA256, sqliteBool(task.RetrySafe),
@@ -130,7 +130,7 @@ func (b *sqliteBackend) enqueuePluginAction(ctx context.Context, task PluginActi
 		}
 		stored, err = scanSQLitePluginAction(tx.QueryRow(ctx,
 			`SELECT `+sqlitePluginActionColumns+` FROM plugin_action_tasks
-			 WHERE tenant_id=$1 AND plugin_id=$2 AND method=$3 AND idempotency_key=$4`,
+			 WHERE tenant_id=?1 AND plugin_id=?2 AND method=?3 AND idempotency_key=?4`,
 			task.TenantID.String(), task.PluginID, task.Method, task.IdempotencyKey))
 		if errors.Is(err, ErrNotFound) {
 			return ErrPluginActionNotFound
@@ -169,7 +169,7 @@ func (b *sqliteBackend) claimPluginAction(ctx context.Context, tenantID uuid.UUI
 		var id string
 		err := tx.QueryRow(ctx,
 			`SELECT id FROM plugin_action_tasks
-			 WHERE tenant_id=$1 AND state='pending'
+			 WHERE tenant_id=?1 AND state='pending'
 			 ORDER BY created_at, id LIMIT 1`, tenantID.String()).Scan(&id)
 		if errors.Is(err, ErrNotFound) {
 			return nil
@@ -179,9 +179,9 @@ func (b *sqliteBackend) claimPluginAction(ctx context.Context, tenantID uuid.UUI
 		}
 		tag, err := tx.Exec(ctx,
 			`UPDATE plugin_action_tasks
-			    SET state='running', attempts=attempts+1, lease_owner=$3,
-			        lease_expires_at=$4, updated_at=$5
-			  WHERE tenant_id=$1 AND id=$2 AND state='pending'`,
+			    SET state='running', attempts=attempts+1, lease_owner=?3,
+			        lease_expires_at=?4, updated_at=?5
+			  WHERE tenant_id=?1 AND id=?2 AND state='pending'`,
 			tenantID.String(), id, owner, expires, now)
 		if err != nil {
 			return fmt.Errorf("store: claim plugin action: %w", err)
@@ -217,9 +217,9 @@ func (b *sqliteBackend) renewPluginAction(ctx context.Context, tenantID, taskID 
 	err := b.withTenantWrite(ctx, tenantID, func(tx *sqliteadapter.Tx) error {
 		tag, err := tx.Exec(ctx,
 			`UPDATE plugin_action_tasks
-			    SET lease_expires_at=$4, updated_at=$5
-			  WHERE tenant_id=$1 AND id=$2 AND state='running' AND lease_owner=$3
-			    AND lease_expires_at IS NOT NULL AND lease_expires_at > $5`,
+			    SET lease_expires_at=?4, updated_at=?5
+			  WHERE tenant_id=?1 AND id=?2 AND state='running' AND lease_owner=?3
+			    AND lease_expires_at IS NOT NULL AND lease_expires_at > ?5`,
 			tenantID.String(), taskID.String(), owner, expires, now)
 		if err != nil {
 			return fmt.Errorf("store: renew plugin action: %w", err)
@@ -239,10 +239,10 @@ func (b *sqliteBackend) settlePluginAction(ctx context.Context, tenantID, taskID
 	err := b.withTenantWrite(ctx, tenantID, func(tx *sqliteadapter.Tx) error {
 		tag, err := tx.Exec(ctx,
 			`UPDATE plugin_action_tasks
-			    SET state=$4, result=$5, error_code=$6, error_message=$7,
-			        lease_owner=NULL, lease_expires_at=NULL, settled_at=$8, updated_at=$8
-			  WHERE tenant_id=$1 AND id=$2 AND state='running' AND lease_owner=$3
-			    AND lease_expires_at IS NOT NULL AND lease_expires_at > $8`,
+			    SET state=?4, result=?5, error_code=?6, error_message=?7,
+			        lease_owner=NULL, lease_expires_at=NULL, settled_at=?8, updated_at=?8
+			  WHERE tenant_id=?1 AND id=?2 AND state='running' AND lease_owner=?3
+			    AND lease_expires_at IS NOT NULL AND lease_expires_at > ?8`,
 			tenantID.String(), taskID.String(), owner, state, sqliteJSON(result), code, message, now)
 		if err != nil {
 			return fmt.Errorf("store: settle plugin action: %w", err)
@@ -261,8 +261,8 @@ func (b *sqliteBackend) markPluginActionUnknown(ctx context.Context, tenantID, t
 			`UPDATE plugin_action_tasks
 			    SET state='unknown', previous_owner=COALESCE(lease_owner, ''),
 			        lease_owner=NULL, lease_expires_at=NULL,
-			        error_code='outcome_unknown', error_message=$4, updated_at=$5
-			  WHERE tenant_id=$1 AND id=$2 AND state='running' AND lease_owner=$3`,
+			        error_code='outcome_unknown', error_message=?4, updated_at=?5
+			  WHERE tenant_id=?1 AND id=?2 AND state='running' AND lease_owner=?3`,
 			tenantID.String(), taskID.String(), owner, messageOrReason(reason), now)
 		if err != nil {
 			return fmt.Errorf("store: mark plugin action unknown: %w", err)
@@ -279,15 +279,15 @@ func (b *sqliteBackend) retryPluginAction(ctx context.Context, tenantID, taskID 
 	err := b.withTenantWrite(ctx, tenantID, func(tx *sqliteadapter.Tx) error {
 		tag, err := tx.Exec(ctx,
 			`UPDATE plugin_action_tasks
-			    SET state = CASE WHEN attempts < $4 THEN 'pending' ELSE 'failed' END,
+			    SET state = CASE WHEN attempts < ?4 THEN 'pending' ELSE 'failed' END,
 			        lease_owner=NULL,
 			        lease_expires_at=NULL,
-			        error_code = CASE WHEN attempts < $4 THEN '' ELSE 'attempts_exhausted' END,
-			        error_message = CASE WHEN attempts < $4 THEN ''
+			        error_code = CASE WHEN attempts < ?4 THEN '' ELSE 'attempts_exhausted' END,
+			        error_message = CASE WHEN attempts < ?4 THEN ''
 			                             ELSE 'the task exceeded its retry budget without a stored outcome' END,
-			        settled_at = CASE WHEN attempts < $4 THEN NULL ELSE $5 END,
-			        updated_at=$5
-			  WHERE tenant_id=$1 AND id=$2 AND state='running' AND lease_owner=$3`,
+			        settled_at = CASE WHEN attempts < ?4 THEN NULL ELSE ?5 END,
+			        updated_at=?5
+			  WHERE tenant_id=?1 AND id=?2 AND state='running' AND lease_owner=?3`,
 			tenantID.String(), taskID.String(), owner, maxAttempts, now)
 		if err != nil {
 			return fmt.Errorf("store: retry plugin action: %w", err)
@@ -310,18 +310,18 @@ func (b *sqliteBackend) requeueUnknownPluginAction(ctx context.Context, tenantID
 	err := b.withTenantWrite(ctx, tenantID, func(tx *sqliteadapter.Tx) error {
 		tag, err := tx.Exec(ctx,
 			`UPDATE plugin_action_tasks
-			    SET state = CASE WHEN retry_safe = 1 AND attempts < $3 THEN 'pending' ELSE 'failed' END,
+			    SET state = CASE WHEN retry_safe = 1 AND attempts < ?3 THEN 'pending' ELSE 'failed' END,
 			        lease_owner=NULL,
 			        lease_expires_at=NULL,
-			        error_code = CASE WHEN retry_safe = 1 AND attempts < $3 THEN ''
+			        error_code = CASE WHEN retry_safe = 1 AND attempts < ?3 THEN ''
 			                          WHEN retry_safe = 1 THEN 'attempts_exhausted'
 			                          ELSE 'outcome_unknown' END,
-			        error_message = CASE WHEN retry_safe = 1 AND attempts < $3 THEN ''
+			        error_message = CASE WHEN retry_safe = 1 AND attempts < ?3 THEN ''
 			                             WHEN retry_safe = 1 THEN 'the task exceeded its retry budget without a stored outcome'
 			                             ELSE 'the plugin has no record of this action and it is not retry-safe' END,
-			        settled_at = CASE WHEN retry_safe = 1 AND attempts < $3 THEN NULL ELSE $4 END,
-			        updated_at=$4
-			  WHERE tenant_id=$1 AND id=$2 AND state='unknown'`,
+			        settled_at = CASE WHEN retry_safe = 1 AND attempts < ?3 THEN NULL ELSE ?4 END,
+			        updated_at=?4
+			  WHERE tenant_id=?1 AND id=?2 AND state='unknown'`,
 			tenantID.String(), taskID.String(), maxAttempts, now)
 		if err != nil {
 			return fmt.Errorf("store: requeue unknown plugin action: %w", err)
@@ -347,9 +347,9 @@ func (b *sqliteBackend) resolvePluginAction(ctx context.Context, tenantID, taskI
 	err := b.withTenantWrite(ctx, tenantID, func(tx *sqliteadapter.Tx) error {
 		tag, err := tx.Exec(ctx,
 			`UPDATE plugin_action_tasks
-			    SET state=$3, result=$4, error_code=$5, error_message=$6,
-			        lease_owner=NULL, lease_expires_at=NULL, settled_at=$7, updated_at=$7
-			  WHERE tenant_id=$1 AND id=$2 AND state='unknown'`,
+			    SET state=?3, result=?4, error_code=?5, error_message=?6,
+			        lease_owner=NULL, lease_expires_at=NULL, settled_at=?7, updated_at=?7
+			  WHERE tenant_id=?1 AND id=?2 AND state='unknown'`,
 			tenantID.String(), taskID.String(), state, sqliteJSON(result), code, message, now)
 		if err != nil {
 			return fmt.Errorf("store: resolve plugin action: %w", err)
@@ -372,9 +372,9 @@ func (b *sqliteBackend) failPluginAction(ctx context.Context, tenantID, taskID u
 	err := b.withTenantWrite(ctx, tenantID, func(tx *sqliteadapter.Tx) error {
 		tag, err := tx.Exec(ctx,
 			`UPDATE plugin_action_tasks
-			    SET state='failed', error_code=$3, error_message=$4,
-			        lease_owner=NULL, lease_expires_at=NULL, settled_at=$5, updated_at=$5
-			  WHERE tenant_id=$1 AND id=$2 AND state NOT IN ('succeeded', 'failed')`,
+			    SET state='failed', error_code=?3, error_message=?4,
+			        lease_owner=NULL, lease_expires_at=NULL, settled_at=?5, updated_at=?5
+			  WHERE tenant_id=?1 AND id=?2 AND state NOT IN ('succeeded', 'failed')`,
 			tenantID.String(), taskID.String(), code, message, now)
 		if err != nil {
 			return fmt.Errorf("store: fail plugin action: %w", err)
@@ -401,15 +401,15 @@ func (b *sqliteBackend) expirePluginActionLeases(ctx context.Context, tenantID u
 			        lease_owner=NULL, lease_expires_at=NULL,
 			        error_code='lease_expired',
 			        error_message='the dispatcher lease expired before the task settled',
-			        updated_at=$3
-			  WHERE tenant_id=$1 AND state='running'
-			    AND lease_expires_at IS NOT NULL AND lease_expires_at < $2`,
+			        updated_at=?3
+			  WHERE tenant_id=?1 AND state='running'
+			    AND lease_expires_at IS NOT NULL AND lease_expires_at < ?2`,
 			tenantID.String(), micros, micros); err != nil {
 			return fmt.Errorf("store: expire plugin action leases: %w", err)
 		}
 		rows, err := tx.Query(ctx,
 			`SELECT `+sqlitePluginActionColumns+` FROM plugin_action_tasks
-			 WHERE tenant_id=$1 AND state='unknown' AND error_code='lease_expired' AND updated_at=$2
+			 WHERE tenant_id=?1 AND state='unknown' AND error_code='lease_expired' AND updated_at=?2
 			 ORDER BY created_at, id`, tenantID.String(), micros)
 		if err != nil {
 			return fmt.Errorf("store: list expired plugin actions: %w", err)
@@ -438,14 +438,14 @@ func (b *sqliteBackend) recoverRunningPluginActions(ctx context.Context, tenantI
 			`UPDATE plugin_action_tasks
 			    SET state='unknown', previous_owner=COALESCE(lease_owner, ''),
 			        lease_owner=NULL, lease_expires_at=NULL,
-			        error_code='kernel_restart', error_message=$2, updated_at=$3
-			  WHERE tenant_id=$1 AND state='running'`,
+			        error_code='kernel_restart', error_message=?2, updated_at=?3
+			  WHERE tenant_id=?1 AND state='running'`,
 			tenantID.String(), messageOrReason(reason), now); err != nil {
 			return fmt.Errorf("store: recover running plugin actions: %w", err)
 		}
 		rows, err := tx.Query(ctx,
 			`SELECT `+sqlitePluginActionColumns+` FROM plugin_action_tasks
-			 WHERE tenant_id=$1 AND state='unknown' AND error_code='kernel_restart' AND updated_at=$2
+			 WHERE tenant_id=?1 AND state='unknown' AND error_code='kernel_restart' AND updated_at=?2
 			 ORDER BY created_at, id`, tenantID.String(), now)
 		if err != nil {
 			return fmt.Errorf("store: list recovered plugin actions: %w", err)
@@ -477,8 +477,8 @@ func (b *sqliteBackend) listPluginActionsByState(ctx context.Context, tenantID u
 	defer release()
 	rows, err := db.Query(ctx,
 		`SELECT `+sqlitePluginActionColumns+` FROM plugin_action_tasks
-		 WHERE tenant_id=$1 AND state=$2
-		 ORDER BY created_at, id LIMIT $3`, tenantID.String(), state, limit)
+		 WHERE tenant_id=?1 AND state=?2
+		 ORDER BY created_at, id LIMIT ?3`, tenantID.String(), state, limit)
 	if err != nil {
 		return nil, fmt.Errorf("store: list plugin actions: %w", err)
 	}
@@ -497,8 +497,8 @@ func (b *sqliteBackend) listPluginActions(ctx context.Context, tenantID uuid.UUI
 	defer release()
 	rows, err := db.Query(ctx,
 		`SELECT `+sqlitePluginActionColumns+` FROM plugin_action_tasks
-		 WHERE tenant_id=$1
-		 ORDER BY created_at DESC, id LIMIT $2`, tenantID.String(), limit)
+		 WHERE tenant_id=?1
+		 ORDER BY created_at DESC, id LIMIT ?2`, tenantID.String(), limit)
 	if err != nil {
 		return nil, fmt.Errorf("store: list plugin actions: %w", err)
 	}

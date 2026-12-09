@@ -263,7 +263,7 @@ func TestMigrationChecksumMismatchRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := raw.ExecContext(ctx,
-		`UPDATE schema_migrations SET checksum = 'deadbeef' WHERE version = $1`,
+		`UPDATE schema_migrations SET checksum = 'deadbeef' WHERE version = ?1`,
 		controlSpec.version); err != nil {
 		t.Fatal(err)
 	}
@@ -542,7 +542,7 @@ func TestTenantSchemaUpgradesFromV2(t *testing.T) {
 			}
 		}
 		if _, err := raw.ExecContext(ctx,
-			`INSERT INTO schema_migrations (version, checksum) VALUES ($1, $2)`,
+			`INSERT INTO schema_migrations (version, checksum) VALUES (?1, ?2)`,
 			m.version, migrationChecksum(m)); err != nil {
 			t.Fatalf("record v%d: %v", m.version, err)
 		}
@@ -610,7 +610,7 @@ func TestTenantSchemaUpgradesFromV2(t *testing.T) {
 		attempts int64
 	)
 	if err := db.QueryRow(ctx,
-		`SELECT next_seq FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
+		`SELECT next_seq FROM sessions WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenant, session).Scan(&nextSeq); err != nil {
 		t.Fatalf("session after upgrade: %v", err)
 	}
@@ -618,7 +618,7 @@ func TestTenantSchemaUpgradesFromV2(t *testing.T) {
 		t.Fatalf("session next_seq = %d, want 2", nextSeq)
 	}
 	if err := db.QueryRow(ctx,
-		`SELECT payload FROM events WHERE tenant_id = $1 AND session_id = $2 AND seq = 1`,
+		`SELECT payload FROM events WHERE tenant_id = ?1 AND session_id = ?2 AND seq = 1`,
 		tenant, session).Scan(&payload); err != nil {
 		t.Fatalf("event after upgrade: %v", err)
 	}
@@ -626,21 +626,21 @@ func TestTenantSchemaUpgradesFromV2(t *testing.T) {
 		t.Fatalf("event payload = %q", payload)
 	}
 	if err := db.QueryRow(ctx,
-		`SELECT title FROM task_cards WHERE tenant_id = $1`, tenant).Scan(&card); err != nil {
+		`SELECT title FROM task_cards WHERE tenant_id = ?1`, tenant).Scan(&card); err != nil {
 		t.Fatalf("task card after upgrade: %v", err)
 	}
 	if card != "old card" {
 		t.Fatalf("task card title = %q", card)
 	}
 	if err := db.QueryRow(ctx,
-		`SELECT request_id FROM submissions WHERE tenant_id = $1`, tenant).Scan(&request); err != nil {
+		`SELECT request_id FROM submissions WHERE tenant_id = ?1`, tenant).Scan(&request); err != nil {
 		t.Fatalf("submission after upgrade: %v", err)
 	}
 	if request != "old-req" {
 		t.Fatalf("submission request = %q", request)
 	}
 	if err := db.QueryRow(ctx,
-		`SELECT attempts FROM runs WHERE tenant_id = $1`, tenant).Scan(&attempts); err != nil {
+		`SELECT attempts FROM runs WHERE tenant_id = ?1`, tenant).Scan(&attempts); err != nil {
 		t.Fatalf("run after upgrade: %v", err)
 	}
 	if attempts != 2 {
@@ -684,17 +684,17 @@ func TestControlSchemaUpgradesFromV1(t *testing.T) {
 	}
 	const tenant = "00000000-0000-0000-0000-0000000000c1"
 	if _, err := raw.ExecContext(ctx,
-		`INSERT INTO schema_migrations (version, checksum) VALUES (1, $1)`,
+		`INSERT INTO schema_migrations (version, checksum) VALUES (1, ?1)`,
 		migrationChecksum(controlSpec.migrations[0])); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := raw.ExecContext(ctx,
-		`INSERT INTO tenants (tenant_id, name) VALUES ($1, 'before-v2')`, tenant); err != nil {
+		`INSERT INTO tenants (tenant_id, name) VALUES (?1, 'before-v2')`, tenant); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := raw.ExecContext(ctx,
 		`INSERT INTO tenant_databases (tenant_id, database_file, initialized)
-		 VALUES ($1, 'tenant.db', 1)`, tenant); err != nil {
+		 VALUES (?1, 'tenant.db', 1)`, tenant); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := raw.ExecContext(ctx, "PRAGMA user_version = 1"); err != nil {
@@ -733,7 +733,7 @@ func TestControlSchemaUpgradesFromV1(t *testing.T) {
 		t.Fatalf("schema_migrations rows = %d, want %d", ledger, want)
 	}
 	var name string
-	if err := db.QueryRow(ctx, `SELECT name FROM tenants WHERE tenant_id = $1`, tenant).Scan(&name); err != nil {
+	if err := db.QueryRow(ctx, `SELECT name FROM tenants WHERE tenant_id = ?1`, tenant).Scan(&name); err != nil {
 		t.Fatalf("tenant row after upgrade: %v", err)
 	}
 	if name != "before-v2" {
@@ -741,7 +741,7 @@ func TestControlSchemaUpgradesFromV1(t *testing.T) {
 	}
 	var initialized int64
 	if err := db.QueryRow(ctx,
-		`SELECT initialized FROM tenant_databases WHERE tenant_id = $1`, tenant).Scan(&initialized); err != nil {
+		`SELECT initialized FROM tenant_databases WHERE tenant_id = ?1`, tenant).Scan(&initialized); err != nil {
 		t.Fatalf("catalog row after upgrade: %v", err)
 	}
 	if initialized != 1 {
@@ -890,7 +890,7 @@ func TestTenantSchemaUpgradesFromV4(t *testing.T) {
 			}
 		}
 		if _, err := raw.ExecContext(ctx,
-			`INSERT INTO schema_migrations (version, checksum) VALUES ($1, $2)`,
+			`INSERT INTO schema_migrations (version, checksum) VALUES (?1, ?2)`,
 			m.version, migrationChecksum(m)); err != nil {
 			t.Fatalf("record v%d: %v", m.version, err)
 		}
@@ -944,21 +944,21 @@ func TestTenantSchemaUpgradesFromV4(t *testing.T) {
 	// The v4 plugin-platform rows survive untouched.
 	var value, document, state string
 	if err := db.QueryRow(ctx,
-		`SELECT value FROM plugin_state WHERE tenant_id = $1`, tenant).Scan(&value); err != nil {
+		`SELECT value FROM plugin_state WHERE tenant_id = ?1`, tenant).Scan(&value); err != nil {
 		t.Fatalf("plugin state after upgrade: %v", err)
 	}
 	if value != "7" {
 		t.Fatalf("plugin state value = %q, want 7", value)
 	}
 	if err := db.QueryRow(ctx,
-		`SELECT document FROM plugin_config WHERE tenant_id = $1`, tenant).Scan(&document); err != nil {
+		`SELECT document FROM plugin_config WHERE tenant_id = ?1`, tenant).Scan(&document); err != nil {
 		t.Fatalf("plugin config after upgrade: %v", err)
 	}
 	if document != `{"channel":"ops"}` {
 		t.Fatalf("plugin config document = %q", document)
 	}
 	if err := db.QueryRow(ctx,
-		`SELECT state FROM plugin_dependency WHERE tenant_id = $1`, tenant).Scan(&state); err != nil {
+		`SELECT state FROM plugin_dependency WHERE tenant_id = ?1`, tenant).Scan(&state); err != nil {
 		t.Fatalf("plugin dependency after upgrade: %v", err)
 	}
 	if state != "ready" {
@@ -967,11 +967,11 @@ func TestTenantSchemaUpgradesFromV4(t *testing.T) {
 	// The new tables exist and are writable with the PostgreSQL column shapes.
 	execTenantScoped(t, db, tenant, `
 		INSERT INTO file_manifest (tenant_id, session_id, path, hash, mode, size, updated_seq, last_task_id)
-		VALUES ($1, $2, 'a.txt', $3, 420, 3, 9, NULL)`,
+		VALUES (?1, ?2, 'a.txt', ?3, 420, 3, 9, NULL)`,
 		tenant, "00000000-0000-0000-0000-0000000000a3", strings.Repeat("a", 64))
 	execTenantScoped(t, db, tenant, `
 		INSERT INTO session_snapshot (tenant_id, session_id, seq, tree_hash)
-		VALUES ($1, $2, 9, $3)`,
+		VALUES (?1, ?2, 9, ?3)`,
 		tenant, "00000000-0000-0000-0000-0000000000a3", strings.Repeat("b", 64))
 }
 
@@ -1031,7 +1031,7 @@ func TestTenantSchemaUpgradesFromV5ToV6(t *testing.T) {
 			}
 		}
 		if _, err := raw.ExecContext(ctx,
-			`INSERT INTO schema_migrations (version, checksum) VALUES ($1, $2)`,
+			`INSERT INTO schema_migrations (version, checksum) VALUES (?1, ?2)`,
 			m.version, migrationChecksum(m)); err != nil {
 			t.Fatalf("record v%d: %v", m.version, err)
 		}
@@ -1090,14 +1090,14 @@ func TestTenantSchemaUpgradesFromV5ToV6(t *testing.T) {
 	// The v5 rows survive untouched.
 	var hash, tree string
 	if err := db.QueryRow(ctx,
-		`SELECT hash FROM file_manifest WHERE tenant_id = $1 AND path = 'kept.txt'`, tenant).Scan(&hash); err != nil {
+		`SELECT hash FROM file_manifest WHERE tenant_id = ?1 AND path = 'kept.txt'`, tenant).Scan(&hash); err != nil {
 		t.Fatalf("manifest after upgrade: %v", err)
 	}
 	if hash != "abc" {
 		t.Fatalf("manifest hash = %q, want abc", hash)
 	}
 	if err := db.QueryRow(ctx,
-		`SELECT tree_hash FROM session_snapshot WHERE tenant_id = $1 AND seq = 7`, tenant).Scan(&tree); err != nil {
+		`SELECT tree_hash FROM session_snapshot WHERE tenant_id = ?1 AND seq = 7`, tenant).Scan(&tree); err != nil {
 		t.Fatalf("snapshot after upgrade: %v", err)
 	}
 	if tree != "tree" {
@@ -1107,12 +1107,12 @@ func TestTenantSchemaUpgradesFromV5ToV6(t *testing.T) {
 	execTenantScoped(t, db, tenant, `
 		INSERT INTO approval_provenance
 		  (tenant_id, session_id, decision_id, kind, mode, status, validated, "escape", context)
-		VALUES ($1, $2, $3, 'approval.confirm', 'confirm', 'open', 0, 0, '{}')`,
+		VALUES (?1, ?2, ?3, 'approval.confirm', 'confirm', 'open', 0, 0, '{}')`,
 		tenant, session, "00000000-0000-0000-0000-0000000000c4")
 	execTenantScoped(t, db, tenant, `
 		INSERT INTO notifications
 		  (tenant_id, notification_id, session_id, body, status, created_at, deadline, consumers)
-		VALUES ($1, $2, $3, 'hello', 'created', 1, 2, '[]')`,
+		VALUES (?1, ?2, ?3, 'hello', 'created', 1, 2, '[]')`,
 		tenant, "00000000-0000-0000-0000-0000000000d4", session)
 }
 

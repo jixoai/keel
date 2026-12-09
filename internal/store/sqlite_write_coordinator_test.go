@@ -102,13 +102,13 @@ type tenantSeqWriter interface {
 func bumpSessionNextSeq(ctx context.Context, q tenantSeqWriter, tenantID, sessionID uuid.UUID) error {
 	var next int64
 	if err := q.QueryRow(ctx,
-		`SELECT next_seq FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
+		`SELECT next_seq FROM sessions WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenantID.String(), sessionID.String()).Scan(&next); err != nil {
 		return fmt.Errorf("read next_seq: %w", err)
 	}
 	time.Sleep(3 * time.Millisecond)
 	if _, err := q.Exec(ctx,
-		`UPDATE sessions SET next_seq = $3 WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE sessions SET next_seq = ?3 WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenantID.String(), sessionID.String(), next+1); err != nil {
 		return fmt.Errorf("write next_seq: %w", err)
 	}
@@ -168,7 +168,7 @@ func TestSQLiteWriteCoordinatorSerializesConcurrentTenantWriters(t *testing.T) {
 	var next int64
 	if err := st.TenantRead(ctx, tenant, func(q TenantQuerier) error {
 		return q.QueryRow(ctx,
-			`SELECT next_seq FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
+			`SELECT next_seq FROM sessions WHERE tenant_id = ?1 AND session_id = ?2`,
 			tenant.String(), session.String()).Scan(&next)
 	}); err != nil {
 		t.Fatalf("read final next_seq: %v", err)
@@ -413,7 +413,7 @@ func TestSQLiteWriteCoordinatorReleasesSlotOnEveryEnd(t *testing.T) {
 		t.Helper()
 		if err := st.TenantScoped(ctx, tenant, func(tx TenantTx) error {
 			_, err := tx.Exec(ctx,
-				`UPDATE sessions SET next_seq = next_seq WHERE tenant_id = $1 AND session_id = $2`,
+				`UPDATE sessions SET next_seq = next_seq WHERE tenant_id = ?1 AND session_id = ?2`,
 				tenant.String(), session.String())
 			return err
 		}); err != nil {
@@ -426,7 +426,7 @@ func TestSQLiteWriteCoordinatorReleasesSlotOnEveryEnd(t *testing.T) {
 			_, err := q.Exec(ctx,
 				`INSERT INTO task_cards (tenant_id, session_id, task_id, title, status,
 				                         origin, origin_seq, created_seq, updated_seq, closed_seq, created_at, updated_at)
-				 VALUES ($1,$2,$3,'release','open','session',0,1,1,0,$4,$4)`,
+				 VALUES (?1,?2,?3,'release','open','session',0,1,1,0,?4,?4)`,
 				tenant.String(), session.String(), id.String(), microsNow())
 			return err
 		}
@@ -523,7 +523,7 @@ func TestSQLiteWriteCoordinatorRestartStartsClean(t *testing.T) {
 	var next int64
 	if err := reopened.TenantRead(ctx, tenant, func(q TenantQuerier) error {
 		return q.QueryRow(ctx,
-			`SELECT next_seq FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
+			`SELECT next_seq FROM sessions WHERE tenant_id = ?1 AND session_id = ?2`,
 			tenant.String(), session.String()).Scan(&next)
 	}); err != nil {
 		t.Fatalf("read after restart: %v", err)
@@ -643,7 +643,7 @@ func TestSQLiteWriteCoordinatorVisibilityUnchanged(t *testing.T) {
 		var count int64
 		if err := st.TenantRead(ctx, tenant, func(q TenantQuerier) error {
 			return q.QueryRow(ctx,
-				`SELECT count(*) FROM task_cards WHERE tenant_id = $1`, tenant.String()).Scan(&count)
+				`SELECT count(*) FROM task_cards WHERE tenant_id = ?1`, tenant.String()).Scan(&count)
 		}); err != nil {
 			t.Fatalf("count cards: %v", err)
 		}

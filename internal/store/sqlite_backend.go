@@ -278,7 +278,7 @@ func (b *sqliteBackend) createTenantReport(ctx context.Context, tenantID uuid.UU
 	err := b.withControlWriteTx(ctx, func(tx storage.Tx) error {
 		tag, err := tx.Exec(ctx,
 			`INSERT INTO tenants (tenant_id, name, quota_streams, quota_bytes_per_sec, quota_storage_bytes, created_at)
-			 VALUES ($1, $2, 20, 0, 0, $3)
+			 VALUES (?1, ?2, 20, 0, 0, ?3)
 			 ON CONFLICT (tenant_id) DO NOTHING`,
 			tenantID.String(), name, now)
 		if err != nil {
@@ -289,7 +289,7 @@ func (b *sqliteBackend) createTenantReport(ctx context.Context, tenantID uuid.UU
 		// catalog row that names another cell/file is preserved.
 		if _, err := tx.Exec(ctx,
 			`INSERT INTO tenant_databases (tenant_id, cell, database_file, created_at)
-			 VALUES ($1, 'default', $2, $3)
+			 VALUES (?1, 'default', ?2, ?3)
 			 ON CONFLICT (tenant_id) DO NOTHING`,
 			tenantID.String(), tenantFileName(tenantID), now); err != nil {
 			return fmt.Errorf("store: create tenant catalog: %w", err)
@@ -314,7 +314,7 @@ func (b *sqliteBackend) getTenant(ctx context.Context, tenantID uuid.UUID) (Tena
 	)
 	err := b.control.QueryRow(ctx,
 		`SELECT tenant_id, name, quota_streams, quota_bytes_per_sec, quota_storage_bytes, created_at
-		 FROM tenants WHERE tenant_id = $1`, tenantID.String()).
+		 FROM tenants WHERE tenant_id = ?1`, tenantID.String()).
 		Scan(&rawID, &name, &streams, &bytesPerS, &storageB, &createdAt)
 	if errors.Is(err, ErrNotFound) {
 		return TenantRecord{}, false, nil
@@ -385,7 +385,7 @@ func (b *sqliteBackend) listTenants(ctx context.Context) ([]TenantRecord, error)
 func (b *sqliteBackend) tenantExists(ctx context.Context, tenantID uuid.UUID) (bool, error) {
 	var exists int64
 	if err := b.control.QueryRow(ctx,
-		`SELECT EXISTS (SELECT 1 FROM tenants WHERE tenant_id = $1)`, tenantID.String()).Scan(&exists); err != nil {
+		`SELECT EXISTS (SELECT 1 FROM tenants WHERE tenant_id = ?1)`, tenantID.String()).Scan(&exists); err != nil {
 		return false, fmt.Errorf("store: tenant exists: %w", err)
 	}
 	return exists != 0, nil
@@ -398,7 +398,7 @@ func (b *sqliteBackend) createSession(ctx context.Context, tenantID, sessionID u
 	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		if _, err := db.Exec(ctx,
 			`INSERT INTO sessions (tenant_id, session_id, next_seq, state, created_at, updated_at)
-			 VALUES ($1, $2, 1, 'active', $3, $3)
+			 VALUES (?1, ?2, 1, 'active', ?3, ?3)
 			 ON CONFLICT (tenant_id, session_id) DO NOTHING`,
 			tenantID.String(), sessionID.String(), now); err != nil {
 			return fmt.Errorf("store: create session: %w", err)
@@ -422,7 +422,7 @@ func (b *sqliteBackend) getSessionOwnership(ctx context.Context, tenantID, sessi
 	)
 	err = db.QueryRow(ctx,
 		`SELECT tenant_id, session_id, bot_id, account_id, created_by_account_id, team_bot_id
-		 FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
+		 FROM sessions WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenantID.String(), sessionID.String()).
 		Scan(&rawTenant, &rawSession, &botID, &account, &createdBy, &team)
 	if errors.Is(err, ErrNotFound) {
@@ -483,7 +483,7 @@ func (b *sqliteBackend) appendEvent(ctx context.Context, tenantID, sessionID uui
 
 		var next int64
 		err = tx.QueryRow(ctx,
-			`SELECT next_seq FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
+			`SELECT next_seq FROM sessions WHERE tenant_id = ?1 AND session_id = ?2`,
 			tenantID.String(), sessionID.String()).Scan(&next)
 		if errors.Is(err, ErrNotFound) {
 			return ErrNoSession
@@ -494,7 +494,7 @@ func (b *sqliteBackend) appendEvent(ctx context.Context, tenantID, sessionID uui
 		if dedupeKey != "" {
 			var existing int64
 			err := tx.QueryRow(ctx,
-				`SELECT seq FROM events WHERE tenant_id = $1 AND session_id = $2 AND dedupe_key = $3`,
+				`SELECT seq FROM events WHERE tenant_id = ?1 AND session_id = ?2 AND dedupe_key = ?3`,
 				tenantID.String(), sessionID.String(), dedupeKey).Scan(&existing)
 			if err == nil {
 				if err := tx.Commit(ctx); err != nil {
@@ -509,14 +509,14 @@ func (b *sqliteBackend) appendEvent(ctx context.Context, tenantID, sessionID uui
 		}
 		now := microsNow()
 		if _, err := tx.Exec(ctx,
-			`UPDATE sessions SET next_seq = next_seq + 1, updated_at = $3
-			 WHERE tenant_id = $1 AND session_id = $2`,
+			`UPDATE sessions SET next_seq = next_seq + 1, updated_at = ?3
+			 WHERE tenant_id = ?1 AND session_id = ?2`,
 			tenantID.String(), sessionID.String(), now); err != nil {
 			return fmt.Errorf("store: allocate seq: %w", err)
 		}
 		if _, err := tx.Exec(ctx,
 			`INSERT INTO events (tenant_id, session_id, seq, kind, payload, dedupe_key, created_at)
-			 VALUES ($1, $2, $3, $4, $5, NULLIF($6, ''), $7)`,
+			 VALUES (?1, ?2, ?3, ?4, ?5, NULLIF(?6, ''), ?7)`,
 			tenantID.String(), sessionID.String(), next, kind, string(payload), dedupeKey, now); err != nil {
 			return fmt.Errorf("store: insert event: %w", err)
 		}
@@ -540,8 +540,8 @@ func (b *sqliteBackend) loadEvents(ctx context.Context, tenantID, sessionID uuid
 	defer release()
 	rows, err := db.Query(ctx,
 		`SELECT seq, kind, payload FROM events
-		 WHERE tenant_id = $1 AND session_id = $2 AND seq > $3
-		 ORDER BY seq LIMIT $4`,
+		 WHERE tenant_id = ?1 AND session_id = ?2 AND seq > ?3
+		 ORDER BY seq LIMIT ?4`,
 		tenantID.String(), sessionID.String(), afterSeq, limit)
 	if err != nil {
 		return nil, fmt.Errorf("store: load events: %w", err)
@@ -569,7 +569,7 @@ func (b *sqliteBackend) latestEventSeq(ctx context.Context, tenantID, sessionID 
 	var seq int64
 	if err := db.QueryRow(ctx,
 		`SELECT COALESCE(MAX(seq), 0) FROM events
-		 WHERE tenant_id = $1 AND session_id = $2`,
+		 WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenantID.String(), sessionID.String()).Scan(&seq); err != nil {
 		return 0, fmt.Errorf("store: latest event seq: %w", err)
 	}
@@ -588,7 +588,7 @@ func (b *sqliteBackend) saveCheckpoint(ctx context.Context, tenantID, sessionID 
 		if _, err := tx.Exec(ctx,
 			`INSERT INTO checkpoints (tenant_id, session_id, upto_seq, kept_from_seq, summary,
 			                          tokens_before, tokens_after, policy_version, summary_hash, request_id, created_at)
-			 VALUES ($1, $2, $3, NULLIF($4, 0), $5, $6, $7, $8, $9, NULLIF($10, ''), $11)
+			 VALUES (?1, ?2, ?3, NULLIF(?4, 0), ?5, ?6, ?7, ?8, ?9, NULLIF(?10, ''), ?11)
 			 ON CONFLICT (tenant_id, session_id, upto_seq) DO UPDATE SET
 			     summary = excluded.summary,
 			     summary_hash = excluded.summary_hash,
@@ -609,11 +609,11 @@ func (b *sqliteBackend) saveCheckpoint(ctx context.Context, tenantID, sessionID 
 				`INSERT INTO checkpoint_requests
 				     (tenant_id, session_id, request_id, upto_seq, kept_from_seq, summary, summary_hash,
 				      tokens_before, tokens_after, policy_version, created_at)
-				 SELECT tenant_id, session_id, $3,
+				 SELECT tenant_id, session_id, ?3,
 				        upto_seq, COALESCE(kept_from_seq, 0), summary, summary_hash,
 				        tokens_before, tokens_after, policy_version, created_at
 				   FROM checkpoints
-				  WHERE tenant_id = $1 AND session_id = $2 AND upto_seq = $4
+				  WHERE tenant_id = ?1 AND session_id = ?2 AND upto_seq = ?4
 				 ON CONFLICT (tenant_id, session_id, request_id) DO UPDATE
 				 SET upto_seq = excluded.upto_seq,
 				     kept_from_seq = excluded.kept_from_seq,
@@ -650,7 +650,7 @@ func (b *sqliteBackend) loadCheckpoint(ctx context.Context, tenantID, sessionID 
 		`SELECT upto_seq, COALESCE(kept_from_seq, 0), summary,
 		        tokens_before, tokens_after, policy_version, summary_hash, COALESCE(request_id, ''), created_at
 		 FROM checkpoints
-		 WHERE tenant_id = $1 AND session_id = $2 AND kept_from_seq IS NOT NULL
+		 WHERE tenant_id = ?1 AND session_id = ?2 AND kept_from_seq IS NOT NULL
 		 ORDER BY upto_seq DESC LIMIT 1`,
 		tenantID.String(), sessionID.String()).
 		Scan(&cp.UptoSeq, &cp.KeptFromSeq, &cp.Summary, &tokensBefore, &tokensAfter,
@@ -682,7 +682,7 @@ func (b *sqliteBackend) checkpointByRequest(ctx context.Context, tenantID, sessi
 		`SELECT upto_seq, kept_from_seq, summary,
 		        tokens_before, tokens_after, policy_version, summary_hash, request_id, created_at
 		 FROM checkpoint_requests
-		 WHERE tenant_id = $1 AND session_id = $2 AND request_id = $3`,
+		 WHERE tenant_id = ?1 AND session_id = ?2 AND request_id = ?3`,
 		tenantID.String(), sessionID.String(), requestID).
 		Scan(&cp.UptoSeq, &cp.KeptFromSeq, &cp.Summary, &tokensBefore, &tokensAfter,
 			&cp.PolicyVersion, &cp.SummaryHash, &cp.RequestID, &createdAt)
@@ -710,7 +710,7 @@ func (b *sqliteBackend) upsertTaskCardRow(ctx context.Context, row TaskCardRow) 
 		if _, err := db.Exec(ctx,
 			`INSERT INTO task_cards (tenant_id, session_id, task_id, parent_task_id, title, status,
 			                         origin, origin_seq, created_seq, updated_seq, closed_seq, created_at, updated_at)
-			 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$12)
+			 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?12)
 			 ON CONFLICT (tenant_id, session_id, task_id) DO UPDATE SET
 			   parent_task_id = COALESCE(excluded.parent_task_id, task_cards.parent_task_id),
 			   title          = CASE WHEN excluded.updated_seq >= task_cards.updated_seq THEN excluded.title ELSE task_cards.title END,
@@ -719,7 +719,7 @@ func (b *sqliteBackend) upsertTaskCardRow(ctx context.Context, row TaskCardRow) 
 			   created_seq    = CASE WHEN excluded.created_seq > 0 AND task_cards.created_seq = 0 THEN excluded.created_seq ELSE task_cards.created_seq END,
 			   updated_seq    = MAX(task_cards.updated_seq, excluded.updated_seq),
 			   closed_seq     = MAX(task_cards.closed_seq, excluded.closed_seq),
-			   updated_at     = $12`,
+			   updated_at     = ?12`,
 			row.TenantID.String(), row.SessionID.String(), row.TaskID.String(), parent, row.Title, row.Status,
 			row.Origin, row.OriginSeq, row.CreatedSeq, row.UpdatedSeq, row.ClosedSeq, now); err != nil {
 			return fmt.Errorf("store: upsert task card: %w", err)
@@ -736,7 +736,7 @@ func (b *sqliteBackend) getTaskCardRow(ctx context.Context, tenantID, sessionID,
 	defer release()
 	row, err := scanTaskCardRowSQLite(db.QueryRow(ctx,
 		`SELECT `+taskCardColumns+` FROM task_cards
-		 WHERE tenant_id=$1 AND session_id=$2 AND task_id=$3`,
+		 WHERE tenant_id=?1 AND session_id=?2 AND task_id=?3`,
 		tenantID.String(), sessionID.String(), taskID.String()))
 	if errors.Is(err, ErrNotFound) {
 		return TaskCardRow{}, ErrTaskCardNotFound
@@ -754,7 +754,7 @@ func (b *sqliteBackend) getTaskCardRowByID(ctx context.Context, tenantID, taskID
 	}
 	defer release()
 	row, err := scanTaskCardRowSQLite(db.QueryRow(ctx,
-		`SELECT `+taskCardColumns+` FROM task_cards WHERE tenant_id=$1 AND task_id=$2`,
+		`SELECT `+taskCardColumns+` FROM task_cards WHERE tenant_id=?1 AND task_id=?2`,
 		tenantID.String(), taskID.String()))
 	if errors.Is(err, ErrNotFound) {
 		return TaskCardRow{}, ErrTaskCardNotFound
@@ -771,19 +771,19 @@ func (b *sqliteBackend) listTaskCardRows(ctx context.Context, tenantID uuid.UUID
 		return nil, err
 	}
 	defer release()
-	q := `SELECT ` + taskCardColumns + ` FROM task_cards WHERE tenant_id=$1`
+	q := `SELECT ` + taskCardColumns + ` FROM task_cards WHERE tenant_id=?1`
 	args := []any{tenantID.String()}
 	if sessionID != nil {
 		args = append(args, sessionID.String())
-		q += fmt.Sprintf(" AND session_id=$%d", len(args))
+		q += fmt.Sprintf(" AND session_id= ?%d", len(args))
 	}
 	if parentTaskID != nil {
 		args = append(args, parentTaskID.String())
-		q += fmt.Sprintf(" AND parent_task_id=$%d", len(args))
+		q += fmt.Sprintf(" AND parent_task_id= ?%d", len(args))
 	}
 	if status != "" {
 		args = append(args, status)
-		q += fmt.Sprintf(" AND status=$%d", len(args))
+		q += fmt.Sprintf(" AND status= ?%d", len(args))
 	}
 	q += ` ORDER BY updated_at DESC, task_id`
 	rows, err := db.Query(ctx, q, args...)
@@ -809,12 +809,12 @@ func (b *sqliteBackend) listTaskCardRowsInCreationOrder(ctx context.Context, ten
 	}
 	defer release()
 	q := `SELECT ` + taskCardColumns + ` FROM task_cards
-	       WHERE tenant_id=$1 AND session_id=$2
+	       WHERE tenant_id=?1 AND session_id=?2
 	       ORDER BY created_seq, created_at, task_id`
 	args := []any{tenantID.String(), sessionID.String()}
 	if limit > 0 {
 		args = append(args, limit)
-		q += fmt.Sprintf(" LIMIT $%d", len(args))
+		q += fmt.Sprintf(" LIMIT ?%d", len(args))
 	}
 	rows, err := db.Query(ctx, q, args...)
 	if err != nil {
@@ -890,7 +890,7 @@ func (b *sqliteBackend) createSubmission(ctx context.Context, row SubmissionRow)
 		tag, err := db.Exec(ctx,
 			`INSERT INTO submissions (tenant_id, request_id, session_id, submission_id, status,
 			                          type, entry_id, answer_id, reason, detail, seq, created_at, updated_at)
-			 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,NULLIF($9,''),$10,$11,$12,$12)
+			 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,NULLIF(?9,''),?10,?11,?12,?12)
 			 ON CONFLICT (tenant_id, session_id, request_id) DO NOTHING`,
 			row.TenantID.String(), requestID, row.SessionID.String(), row.SubmissionID.String(),
 			row.Status, row.Type, int64OrNil(row.EntryID), int64OrNil(row.AnswerID),
@@ -920,7 +920,7 @@ func (b *sqliteBackend) getSubmissionByRequest(ctx context.Context, tenantID, se
 func getSubmissionByRequestDB(ctx context.Context, db storage.RowQueryer, tenantID, sessionID uuid.UUID, requestID string) (SubmissionRow, error) {
 	row, err := scanSubmissionSQLite(db.QueryRow(ctx,
 		`SELECT `+submissionColumns+` FROM submissions
-		 WHERE tenant_id=$1 AND session_id=$2 AND request_id=$3`,
+		 WHERE tenant_id=?1 AND session_id=?2 AND request_id=?3`,
 		tenantID.String(), sessionID.String(), requestID))
 	if errors.Is(err, ErrNotFound) {
 		return SubmissionRow{}, ErrSubmissionNotFound
@@ -939,7 +939,7 @@ func (b *sqliteBackend) listSubmissions(ctx context.Context, tenantID, sessionID
 	defer release()
 	rows, err := db.Query(ctx,
 		`SELECT `+submissionColumns+` FROM submissions
-		 WHERE tenant_id=$1 AND session_id=$2 ORDER BY created_at, submission_id`,
+		 WHERE tenant_id=?1 AND session_id=?2 ORDER BY created_at, submission_id`,
 		tenantID.String(), sessionID.String())
 	if err != nil {
 		return nil, fmt.Errorf("store: list submissions: %w", err)

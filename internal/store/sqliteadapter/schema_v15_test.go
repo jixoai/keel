@@ -31,7 +31,7 @@ func TestTenantSchemaUpgradesFromV14ToV15(t *testing.T) {
 			}
 		}
 		if _, err := raw.ExecContext(ctx,
-			`INSERT INTO schema_migrations (version, checksum) VALUES ($1, $2)`,
+			`INSERT INTO schema_migrations (version, checksum) VALUES (?1, ?2)`,
 			m.version, migrationChecksum(m)); err != nil {
 			t.Fatalf("record v%d: %v", m.version, err)
 		}
@@ -77,7 +77,7 @@ func TestTenantSchemaUpgradesFromV14ToV15(t *testing.T) {
 	}
 	var sessionRows int64
 	if err := db.QueryRow(ctx,
-		`SELECT count(*) FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
+		`SELECT count(*) FROM sessions WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenantID, sessionID).Scan(&sessionRows); err != nil {
 		t.Fatalf("read migrated session: %v", err)
 	}
@@ -90,7 +90,7 @@ func TestTenantSchemaUpgradesFromV14ToV15(t *testing.T) {
 		`INSERT INTO plugin_action_tasks
 		 (id, tenant_id, plugin_id, method, idempotency_key, payload, payload_sha256,
 		  state, created_at, updated_at)
-		 VALUES ($1, $2, 'test.echo', 'echo', 'key-1', '{"n":1}', 'hash-1', 'pending', 1, 1)`,
+		 VALUES (?1, ?2, 'test.echo', 'echo', 'key-1', '{"n":1}', 'hash-1', 'pending', 1, 1)`,
 		taskID, tenantID); err != nil {
 		t.Fatalf("write plugin_action_tasks: %v", err)
 	}
@@ -98,7 +98,7 @@ func TestTenantSchemaUpgradesFromV14ToV15(t *testing.T) {
 		`INSERT INTO plugin_action_tasks
 		 (id, tenant_id, plugin_id, method, idempotency_key, payload, payload_sha256,
 		  state, created_at, updated_at)
-		 VALUES ($1, $2, 'test.echo', 'echo', 'key-1', '{"n":2}', 'hash-2', 'pending', 2, 2)`,
+		 VALUES (?1, ?2, 'test.echo', 'echo', 'key-1', '{"n":2}', 'hash-2', 'pending', 2, 2)`,
 		"00000000-0000-7000-8000-000000000002", tenantID); err == nil {
 		t.Fatal("duplicate idempotency key was accepted")
 	}
@@ -106,7 +106,7 @@ func TestTenantSchemaUpgradesFromV14ToV15(t *testing.T) {
 		`INSERT INTO plugin_action_tasks
 		 (id, tenant_id, plugin_id, method, idempotency_key, payload, payload_sha256,
 		  state, created_at, updated_at)
-		 VALUES ($1, '00000000-0000-0000-0000-000000000099', 'test.echo', 'echo', 'key-x', '{}', 'h', 'pending', 3, 3)`,
+		 VALUES (?1, '00000000-0000-0000-0000-000000000099', 'test.echo', 'echo', 'key-x', '{}', 'h', 'pending', 3, 3)`,
 		"00000000-0000-7000-8000-000000000003"); err == nil {
 		t.Fatal("plugin_action_tasks accepted a foreign tenant row")
 	}
@@ -127,7 +127,7 @@ func TestTenantSchemaUpgradesFromV14ToV15(t *testing.T) {
 	defer db.Close()
 	var state string
 	if err := db.QueryRow(ctx,
-		`SELECT state FROM plugin_action_tasks WHERE tenant_id = $1 AND id = $2`,
+		`SELECT state FROM plugin_action_tasks WHERE tenant_id = ?1 AND id = ?2`,
 		tenantID, taskID).Scan(&state); err != nil {
 		t.Fatalf("read plugin action after reopen: %v", err)
 	}

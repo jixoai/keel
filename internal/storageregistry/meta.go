@@ -189,23 +189,14 @@ func AppendAudit(ctx context.Context, db storage.DB, dialect Dialect, entry Audi
 
 // rebind rewrites a $N statement into the dialect's placeholder style. Every
 // value still travels as a bind parameter: only the marker changes, so no
-// value is ever concatenated into SQL. This package uses placeholders $1-$7
-// only; a wider rewrite would need to parse $10+.
+// value is ever concatenated into SQL. The rewrite is the shared
+// storage.SQLitePlaceholders implementation, so every dual-dialect package
+// normalizes `$N` to `?N` with the same rules.
 func rebind(dialect Dialect, query string) string {
 	if dialect != DialectSQLite {
 		return query
 	}
-	var b strings.Builder
-	b.Grow(len(query))
-	for i := 0; i < len(query); i++ {
-		if query[i] == '$' && i+1 < len(query) && query[i+1] >= '1' && query[i+1] <= '9' {
-			b.WriteByte('?')
-			i++
-			continue
-		}
-		b.WriteByte(query[i])
-	}
-	return b.String()
+	return storage.SQLitePlaceholders(query)
 }
 
 // timeValue binds a time for the dialect: PostgreSQL takes time.Time; SQLite

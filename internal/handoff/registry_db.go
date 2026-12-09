@@ -63,6 +63,12 @@ func NewRegistry(ctx context.Context, db storage.DB, dialect Dialect, migrate bo
 	default:
 		return nil, fmt.Errorf("handoff: unknown registry dialect %q", dialect)
 	}
+	if dialect == DialectSQLite {
+		// One SQL text serves both dialects; the SQLite handle normalizes the
+		// PostgreSQL $N markers to SQLite's portable ?N form, keeping the index
+		// and the argument order unchanged.
+		db = storage.RebindSQLite(db)
+	}
 	r := &DBRegistry{db: db, dialect: dialect}
 	if migrate {
 		if err := r.Migrate(ctx); err != nil {

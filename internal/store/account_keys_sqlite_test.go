@@ -216,7 +216,7 @@ func TestSQLiteAccountKeyDetailNeverStoresPlaintext(t *testing.T) {
 	}
 	var stored []byte
 	if err := st.TenantRead(ctx, tenant, func(q TenantQuerier) error {
-		return q.QueryRow(ctx, `SELECT key_hash FROM account_api_keys WHERE tenant_id = $1`, tenant.String()).Scan(&stored)
+		return q.QueryRow(ctx, `SELECT key_hash FROM account_api_keys WHERE tenant_id = ?1`, tenant.String()).Scan(&stored)
 	}); err != nil {
 		t.Fatal(err)
 	}

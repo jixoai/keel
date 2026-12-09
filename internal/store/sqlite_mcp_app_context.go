@@ -31,7 +31,7 @@ func (b *sqliteBackend) upsertMCPAppContext(ctx context.Context, entry MCPAppCon
 	return b.withTenantWriteTx(ctx, entry.TenantID, func(tx storage.Tx) error {
 		if _, err := tx.Exec(ctx,
 			`INSERT INTO mcp_app_contexts (tenant_id, session_id, app_id, content, structured, updated_at)
-			 VALUES ($1, $2, $3, $4, $5, $6)
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?6)
 			 ON CONFLICT (tenant_id, session_id, app_id) DO UPDATE
 			 SET content = excluded.content,
 			     structured = excluded.structured,
@@ -49,7 +49,7 @@ func (b *sqliteBackend) listMCPAppContexts(ctx context.Context, tenantID, sessio
 	err := b.tenantRead(ctx, tenantID, func(db TenantQuerier) error {
 		rows, err := db.Query(ctx,
 			`SELECT app_id, content, structured, updated_at FROM mcp_app_contexts
-			 WHERE tenant_id = $1 AND session_id = $2
+			 WHERE tenant_id = ?1 AND session_id = ?2
 			 ORDER BY updated_at, app_id`,
 			tenantID.String(), sessionID.String())
 		if err != nil {

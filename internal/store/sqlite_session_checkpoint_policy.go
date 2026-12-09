@@ -40,14 +40,14 @@ func (b *sqliteBackend) getSessionCheckpointPolicy(ctx context.Context, tenantID
 	err := b.tenantRead(ctx, tenantID, func(q TenantQuerier) error {
 		return q.QueryRow(ctx,
 			`SELECT policy, revision FROM session_checkpoint_policies
-			  WHERE tenant_id = $1 AND session_id = $2`,
+			  WHERE tenant_id = ?1 AND session_id = ?2`,
 			tenantID.String(), sessionID.String()).Scan(&raw, &rev)
 	})
 	if errors.Is(err, ErrNotFound) {
 		var exists int64
 		if probeErr := b.tenantRead(ctx, tenantID, func(q TenantQuerier) error {
 			return q.QueryRow(ctx,
-				`SELECT EXISTS (SELECT 1 FROM sessions WHERE tenant_id = $1 AND session_id = $2)`,
+				`SELECT EXISTS (SELECT 1 FROM sessions WHERE tenant_id = ?1 AND session_id = ?2)`,
 				tenantID.String(), sessionID.String()).Scan(&exists)
 		}); probeErr != nil {
 			if errors.Is(probeErr, ErrNoTenant) || errors.Is(probeErr, ErrNoTenantScope) {
@@ -96,8 +96,8 @@ func (b *sqliteBackend) setSessionCheckpointPolicy(ctx context.Context, tenantID
 		now := microsNow()
 		err := tx.QueryRow(ctx,
 			`INSERT INTO session_checkpoint_policies (tenant_id, session_id, policy, revision, updated_at)
-			 SELECT $1, $2, $3, 1, $4
-			 WHERE EXISTS (SELECT 1 FROM sessions WHERE tenant_id = $1 AND session_id = $2)
+			 SELECT ?1, ?2, ?3, 1, ?4
+			 WHERE EXISTS (SELECT 1 FROM sessions WHERE tenant_id = ?1 AND session_id = ?2)
 			 ON CONFLICT (tenant_id, session_id) DO UPDATE
 			 SET policy = excluded.policy,
 			     revision = session_checkpoint_policies.revision + 1,
@@ -128,7 +128,7 @@ func (b *sqliteBackend) deleteSessionCheckpointPolicy(ctx context.Context, tenan
 	err := b.withTenantWrite(ctx, tenantID, func(tx *sqliteadapter.Tx) error {
 		tag, err := tx.Exec(ctx,
 			`DELETE FROM session_checkpoint_policies
-			  WHERE tenant_id = $1 AND session_id = $2`,
+			  WHERE tenant_id = ?1 AND session_id = ?2`,
 			tenantID.String(), sessionID.String())
 		if err != nil {
 			return fmt.Errorf("store: delete session checkpoint policy: %w", err)
@@ -138,7 +138,7 @@ func (b *sqliteBackend) deleteSessionCheckpointPolicy(ctx context.Context, tenan
 		}
 		var exists int64
 		if err := tx.QueryRow(ctx,
-			`SELECT EXISTS (SELECT 1 FROM sessions WHERE tenant_id = $1 AND session_id = $2)`,
+			`SELECT EXISTS (SELECT 1 FROM sessions WHERE tenant_id = ?1 AND session_id = ?2)`,
 			tenantID.String(), sessionID.String()).Scan(&exists); err != nil {
 			return fmt.Errorf("store: session probe: %w", err)
 		}

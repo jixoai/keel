@@ -79,7 +79,7 @@ func sqliteGetCommandInvocation(ctx context.Context, q storage.RowQueryer, tenan
 	row, err := scanSQLiteCommandInvocation(q.QueryRow(ctx,
 		`SELECT `+sqliteCommandInvocationColumns+`
 		   FROM command_invocations
-		  WHERE tenant_id = $1 AND session_id = $2 AND request_id = $3`,
+		  WHERE tenant_id = ?1 AND session_id = ?2 AND request_id = ?3`,
 		tenantID.String(), sessionID.String(), requestID))
 	if errors.Is(err, ErrNotFound) {
 		return CommandInvocation{}, false, nil
@@ -116,7 +116,7 @@ func (b *sqliteBackend) claimCommandInvocation(ctx context.Context, row CommandI
 			out, err = scanSQLiteCommandInvocation(tx.QueryRow(ctx,
 				`SELECT `+sqliteCommandInvocationColumns+`
 				   FROM command_invocations
-				  WHERE tenant_id = $1 AND session_id = $2 AND request_id = $3`,
+				  WHERE tenant_id = ?1 AND session_id = ?2 AND request_id = ?3`,
 				row.TenantID.String(), row.SessionID.String(), row.RequestID))
 			if err != nil {
 				return fmt.Errorf("store: read claimed command invocation: %w", err)
@@ -139,10 +139,10 @@ func (b *sqliteBackend) claimCommandInvocation(ctx context.Context, row CommandI
 		// conditional UPDATE is the CAS: exactly one replay reclaims it.
 		tag, err := tx.Exec(ctx,
 			`UPDATE command_invocations
-			    SET status = 'running', lease_until = $4, updated_at = $5
-			  WHERE tenant_id = $1 AND session_id = $2 AND request_id = $3
+			    SET status = 'running', lease_until = ?4, updated_at = ?5
+			  WHERE tenant_id = ?1 AND session_id = ?2 AND request_id = ?3
 			    AND status = 'running'
-			    AND (lease_until IS NULL OR lease_until <= $5)`,
+			    AND (lease_until IS NULL OR lease_until <= ?5)`,
 			row.TenantID.String(), row.SessionID.String(), row.RequestID, leaseUntil, now)
 		if err != nil {
 			return fmt.Errorf("store: reclaim command invocation: %w", err)
@@ -151,7 +151,7 @@ func (b *sqliteBackend) claimCommandInvocation(ctx context.Context, row CommandI
 			out, err = scanSQLiteCommandInvocation(tx.QueryRow(ctx,
 				`SELECT `+sqliteCommandInvocationColumns+`
 				   FROM command_invocations
-				  WHERE tenant_id = $1 AND session_id = $2 AND request_id = $3`,
+				  WHERE tenant_id = ?1 AND session_id = ?2 AND request_id = ?3`,
 				row.TenantID.String(), row.SessionID.String(), row.RequestID))
 			if err != nil {
 				return fmt.Errorf("store: read reclaimed command invocation: %w", err)
@@ -191,7 +191,7 @@ func sqliteClaimInsert(ctx context.Context, tx storage.Executor, row CommandInvo
 		    (tenant_id, session_id, request_id, command, source, actor, status,
 		     decision_id, args_hash, args_bytes, lease_until, result, truncated,
 		     error_code, error_message, created_at, updated_at)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $16)
+		 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?16)
 		 ON CONFLICT (tenant_id, session_id, request_id) DO NOTHING`,
 		row.TenantID.String(), row.SessionID.String(), row.RequestID, row.Command,
 		row.Source, row.Actor, row.Status, decision, row.ArgsHash, row.ArgsBytes,
@@ -217,8 +217,8 @@ func (b *sqliteBackend) claimCommandDecisionResult(ctx context.Context, tenantID
 	err := b.withTenantWrite(ctx, tenantID, func(tx *sqliteadapter.Tx) error {
 		tag, err := tx.Exec(ctx,
 			`UPDATE command_invocations
-			    SET status = 'running', lease_until = $4, updated_at = $5
-			  WHERE tenant_id = $1 AND session_id = $2 AND request_id = $3
+			    SET status = 'running', lease_until = ?4, updated_at = ?5
+			  WHERE tenant_id = ?1 AND session_id = ?2 AND request_id = ?3
 			    AND status = 'pending_decision'`,
 			tenantID.String(), sessionID.String(), requestID, leaseUntil, now)
 		if err != nil {
@@ -253,8 +253,8 @@ func (b *sqliteBackend) renewCommandInvocation(ctx context.Context, tenantID, se
 	err := b.withTenantWrite(ctx, tenantID, func(tx *sqliteadapter.Tx) error {
 		tag, err := tx.Exec(ctx,
 			`UPDATE command_invocations
-			    SET lease_until = $4, updated_at = $5
-			  WHERE tenant_id = $1 AND session_id = $2 AND request_id = $3
+			    SET lease_until = ?4, updated_at = ?5
+			  WHERE tenant_id = ?1 AND session_id = ?2 AND request_id = ?3
 			    AND status = 'running'`,
 			tenantID.String(), sessionID.String(), requestID, leaseUntil, now)
 		if err != nil {
@@ -289,11 +289,11 @@ func (b *sqliteBackend) transitionCommandInvocation(ctx context.Context, row Com
 	err := b.withTenantWrite(ctx, row.TenantID, func(tx *sqliteadapter.Tx) error {
 		tag, err := tx.Exec(ctx,
 			`UPDATE command_invocations
-			    SET status = $5, decision_id = $6, duration_ms = $7, event_seq = $8,
-			        result = $9, truncated = $10, error_code = $11, error_message = $12,
-			        lease_until = CASE WHEN $5 = 'running' THEN lease_until ELSE NULL END,
-			        updated_at = $13
-			  WHERE tenant_id = $1 AND session_id = $2 AND request_id = $3 AND status = $4`,
+			    SET status = ?5, decision_id = ?6, duration_ms = ?7, event_seq = ?8,
+			        result = ?9, truncated = ?10, error_code = ?11, error_message = ?12,
+			        lease_until = CASE WHEN ?5 = 'running' THEN lease_until ELSE NULL END,
+			        updated_at = ?13
+			  WHERE tenant_id = ?1 AND session_id = ?2 AND request_id = ?3 AND status = ?4`,
 			row.TenantID.String(), row.SessionID.String(), row.RequestID, from, row.Status,
 			decision, row.DurationMs, row.EventSeq, result, int64(boolInt(row.Truncated)),
 			row.ErrorCode, row.ErrorMessage, now)

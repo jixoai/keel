@@ -78,9 +78,9 @@ func sqliteClaimablePredicate(alias, now string) string {
 var sqliteClaimCandidateSQL = `SELECT r.session_id, r.updated_at
 	FROM runs r
 	JOIN sessions s ON s.tenant_id = r.tenant_id AND s.session_id = r.session_id
-	WHERE r.tenant_id = $1
-	  AND (` + sqliteClaimablePredicate("r.", "$2") + `)
-	  AND (s.lease_until IS NULL OR s.lease_until < $2)
+	WHERE r.tenant_id = ?1
+	  AND (` + sqliteClaimablePredicate("r.", "?2") + `)
+	  AND (s.lease_until IS NULL OR s.lease_until < ?2)
 	  AND s.state_owner <> 'external'
 	ORDER BY r.updated_at, r.session_id
 	LIMIT 1`
@@ -101,9 +101,9 @@ func sqliteLeaseState(ctx context.Context, q sqliteLeaseQuerier, scope Scope, no
 	err := q.QueryRow(ctx,
 		`SELECT COALESCE(owner, ''), owner_epoch,
 		        COALESCE(owner IS NOT NULL AND lease_until IS NOT NULL, 0),
-		        COALESCE(lease_until > $3, 0),
+		        COALESCE(lease_until > ?3, 0),
 		        lease_until
-		 FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
+		 FROM sessions WHERE tenant_id = ?1 AND session_id = ?2`,
 		scope.TenantID.String(), scope.SessionID.String(), nowMicros).
 		Scan(&owner, &epoch, &found, &live, &until)
 	if errors.Is(err, storage.ErrNotFound) {
@@ -242,9 +242,9 @@ func (s *SQLiteStore) claimCandidate(ctx context.Context, candidate sqliteLeaseC
 	err = txn.QueryRow(ctx,
 		`SELECT 1 FROM runs r
 		 JOIN sessions s ON s.tenant_id = r.tenant_id AND s.session_id = r.session_id
-		 WHERE r.tenant_id = $1 AND r.session_id = $2
-		   AND (`+sqliteClaimablePredicate("r.", "$3")+`)
-		   AND (s.lease_until IS NULL OR s.lease_until < $3)
+		 WHERE r.tenant_id = ?1 AND r.session_id = ?2
+		   AND (`+sqliteClaimablePredicate("r.", "?3")+`)
+		   AND (s.lease_until IS NULL OR s.lease_until < ?3)
 		   AND s.state_owner <> 'external'`,
 		candidate.tenantID.String(), candidate.sessionID.String(), nowMicros).Scan(&one)
 	if errors.Is(err, storage.ErrNotFound) {
@@ -287,7 +287,7 @@ func (s *SQLiteStore) ClaimScope(ctx context.Context, scope Scope, owner string,
 	)
 	err = txn.QueryRow(ctx,
 		`SELECT next_seq, COALESCE(state_owner, 'keel') FROM sessions
-		 WHERE tenant_id = $1 AND session_id = $2`,
+		 WHERE tenant_id = ?1 AND session_id = ?2`,
 		scope.TenantID.String(), scope.SessionID.String()).Scan(&next, &stateOwner)
 	if errors.Is(err, storage.ErrNotFound) {
 		return Lease{}, fmt.Errorf("kernel: claim scope: %w", ErrNotFound)
@@ -315,8 +315,8 @@ func (s *SQLiteStore) ClaimScope(ctx context.Context, scope Scope, owner string,
 	// overwriting a run some writer still holds.
 	var mirrorLive int64
 	err = txn.QueryRow(ctx,
-		`SELECT COALESCE(status = 'running' AND lease_until > $3, 0)
-		 FROM runs WHERE tenant_id = $1 AND session_id = $2`,
+		`SELECT COALESCE(status = 'running' AND lease_until > ?3, 0)
+		 FROM runs WHERE tenant_id = ?1 AND session_id = ?2`,
 		scope.TenantID.String(), scope.SessionID.String(), nowMicros).Scan(&mirrorLive)
 	if errors.Is(err, storage.ErrNotFound) {
 		return Lease{}, fmt.Errorf("kernel: claim scope: %w", ErrNoRunnable)
@@ -351,7 +351,7 @@ func sqliteClaimLocked(ctx context.Context, txn *store.TenantTransaction, scope 
 	)
 	err := txn.QueryRow(ctx,
 		`SELECT pending_input, read_watermark FROM runs
-		 WHERE tenant_id = $1 AND session_id = $2`,
+		 WHERE tenant_id = ?1 AND session_id = ?2`,
 		scope.TenantID.String(), scope.SessionID.String()).Scan(&pendingInput, &readWatermark)
 	if errors.Is(err, storage.ErrNotFound) {
 		return Lease{}, errClaimCandidateLost
@@ -362,9 +362,9 @@ func sqliteClaimLocked(ctx context.Context, txn *store.TenantTransaction, scope 
 
 	leaseUntil := nowMicros + ttl.Microseconds()
 	tag, err := txn.Exec(ctx,
-		`UPDATE sessions SET owner = $3, owner_epoch = owner_epoch + 1,
-		                     lease_until = $4, updated_at = $5
-		 WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE sessions SET owner = ?3, owner_epoch = owner_epoch + 1,
+		                     lease_until = ?4, updated_at = ?5
+		 WHERE tenant_id = ?1 AND session_id = ?2`,
 		scope.TenantID.String(), scope.SessionID.String(), owner, leaseUntil, nowMicros)
 	if err != nil {
 		return Lease{}, fmt.Errorf("kernel: claim epoch: %w", sqliteFail(err))
@@ -378,7 +378,7 @@ func sqliteClaimLocked(ctx context.Context, txn *store.TenantTransaction, scope 
 	)
 	err = txn.QueryRow(ctx,
 		`SELECT owner_epoch, lease_until FROM sessions
-		 WHERE tenant_id = $1 AND session_id = $2`,
+		 WHERE tenant_id = ?1 AND session_id = ?2`,
 		scope.TenantID.String(), scope.SessionID.String()).Scan(&epoch, &until)
 	if errors.Is(err, storage.ErrNotFound) {
 		return Lease{}, errClaimCandidateLost
@@ -389,7 +389,7 @@ func sqliteClaimLocked(ctx context.Context, txn *store.TenantTransaction, scope 
 
 	var previous string
 	err = txn.QueryRow(ctx,
-		`SELECT status FROM runs WHERE tenant_id = $1 AND session_id = $2`,
+		`SELECT status FROM runs WHERE tenant_id = ?1 AND session_id = ?2`,
 		scope.TenantID.String(), scope.SessionID.String()).Scan(&previous)
 	if errors.Is(err, storage.ErrNotFound) {
 		return Lease{}, errClaimCandidateLost
@@ -399,13 +399,13 @@ func sqliteClaimLocked(ctx context.Context, txn *store.TenantTransaction, scope 
 	}
 	tag, err = txn.Exec(ctx,
 		`UPDATE runs SET status = 'running', attempts = attempts + 1,
-		                 owner = $3, owner_epoch = $4, lease_until = $5,
+		                 owner = ?3, owner_epoch = ?4, lease_until = ?5,
 		                 -- A new claim invalidates the previous owner's loadout
 		                 -- pin; the new owner writes its own (PinRunLoadout).
 		                 loadout_id = '', loadout_revision = 0,
 		                 loadout_generation = 0, loadout_owner_epoch = 0,
-		                 updated_at = $6
-		 WHERE tenant_id = $1 AND session_id = $2 AND (`+sqliteClaimablePredicate("", "$6")+`)`,
+		                 updated_at = ?6
+		 WHERE tenant_id = ?1 AND session_id = ?2 AND (`+sqliteClaimablePredicate("", "?6")+`)`,
 		scope.TenantID.String(), scope.SessionID.String(), owner, epoch, leaseUntil, nowMicros)
 	if err != nil {
 		return Lease{}, fmt.Errorf("kernel: claim run: %w", sqliteFail(err))
@@ -439,9 +439,9 @@ func (s *SQLiteStore) RenewLease(ctx context.Context, lease Lease, ttl time.Dura
 	defer func() { _ = txn.Close() }()
 
 	tag, err := txn.Exec(ctx,
-		`UPDATE sessions SET lease_until = $3, updated_at = $4
-		 WHERE tenant_id = $1 AND session_id = $2
-		   AND owner = $5 AND owner_epoch = $6 AND lease_until > $4`,
+		`UPDATE sessions SET lease_until = ?3, updated_at = ?4
+		 WHERE tenant_id = ?1 AND session_id = ?2
+		   AND owner = ?5 AND owner_epoch = ?6 AND lease_until > ?4`,
 		lease.Scope.TenantID.String(), lease.Scope.SessionID.String(), until, nowMicros,
 		lease.Token.Owner, lease.Token.Epoch)
 	if err != nil {
@@ -458,8 +458,8 @@ func (s *SQLiteStore) RenewLease(ctx context.Context, lease Lease, ttl time.Dura
 		return Lease{}, fmt.Errorf("kernel: renew: %w", checkToken(state, lease.Token))
 	}
 	if _, err := txn.Exec(ctx,
-		`UPDATE runs SET lease_until = $3, updated_at = $4
-		 WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE runs SET lease_until = ?3, updated_at = ?4
+		 WHERE tenant_id = ?1 AND session_id = ?2`,
 		lease.Scope.TenantID.String(), lease.Scope.SessionID.String(), until, nowMicros); err != nil {
 		return Lease{}, fmt.Errorf("kernel: renew run mirror: %w", sqliteFail(err))
 	}
@@ -506,7 +506,7 @@ func (s *SQLiteStore) FinishLease(ctx context.Context, req FinishRequest) error 
 	)
 	err = txn.QueryRow(ctx,
 		`SELECT attempts, pending_input, read_watermark FROM runs
-		 WHERE tenant_id = $1 AND session_id = $2`,
+		 WHERE tenant_id = ?1 AND session_id = ?2`,
 		scope.TenantID.String(), scope.SessionID.String()).
 		Scan(&attempts, &pendingInput, &oldWatermark)
 	if errors.Is(err, storage.ErrNotFound) {
@@ -547,18 +547,18 @@ func (s *SQLiteStore) FinishLease(ctx context.Context, req FinishRequest) error 
 	// settleLocked: the cursor takes MAX(cursor_seq, req.Cursor) and the
 	// watermark takes the read-through this attempt proved (never the cursor).
 	if _, err := txn.Exec(ctx,
-		`UPDATE runs SET status = $3, cursor_seq = MAX(cursor_seq, $4),
-		                 last_error = NULLIF($5, ''), lease_until = NULL,
-		                 owner = NULL, owner_epoch = 0, pending_input = $6,
-		                 read_watermark = $7, updated_at = $8
-		 WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE runs SET status = ?3, cursor_seq = MAX(cursor_seq, ?4),
+		                 last_error = NULLIF(?5, ''), lease_until = NULL,
+		                 owner = NULL, owner_epoch = 0, pending_input = ?6,
+		                 read_watermark = ?7, updated_at = ?8
+		 WHERE tenant_id = ?1 AND session_id = ?2`,
 		scope.TenantID.String(), scope.SessionID.String(), status,
 		req.Cursor, lastError, pendingFlag, readWatermark, nowMicros); err != nil {
 		return fmt.Errorf("kernel: settle run: %w", sqliteFail(err))
 	}
 	if _, err := txn.Exec(ctx,
-		`UPDATE sessions SET lease_until = NULL, updated_at = $3
-		 WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE sessions SET lease_until = NULL, updated_at = ?3
+		 WHERE tenant_id = ?1 AND session_id = ?2`,
 		scope.TenantID.String(), scope.SessionID.String(), nowMicros); err != nil {
 		return fmt.Errorf("kernel: clear lease: %w", sqliteFail(err))
 	}
@@ -566,11 +566,11 @@ func (s *SQLiteStore) FinishLease(ctx context.Context, req FinishRequest) error 
 	// settle, so it cannot describe a different attempt than the one that
 	// settled the run (PG recordRunLoadoutLocked parity).
 	if _, err := txn.Exec(ctx,
-		`UPDATE runs SET loadout_id = COALESCE(NULLIF($3, ''), loadout_id),
-		                 loadout_revision = COALESCE(NULLIF($4, 0), loadout_revision),
-		                 loadout_generation = COALESCE(NULLIF($5, 0), loadout_generation),
-		                 loadout_owner_epoch = $6
-		 WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE runs SET loadout_id = COALESCE(NULLIF(?3, ''), loadout_id),
+		                 loadout_revision = COALESCE(NULLIF(?4, 0), loadout_revision),
+		                 loadout_generation = COALESCE(NULLIF(?5, 0), loadout_generation),
+		                 loadout_owner_epoch = ?6
+		 WHERE tenant_id = ?1 AND session_id = ?2`,
 		scope.TenantID.String(), scope.SessionID.String(),
 		req.Loadout.ID, req.Loadout.Revision, req.Loadout.Generation, req.Loadout.OwnerEpoch); err != nil {
 		return fmt.Errorf("kernel: record run loadout: %w", sqliteFail(err))
@@ -596,12 +596,12 @@ func sqliteUnreadInput(ctx context.Context, q sqliteLeaseQuerier, req FinishRequ
 	err := q.QueryRow(ctx,
 		`SELECT EXISTS (
 		    SELECT 1 FROM events u
-		    WHERE u.tenant_id = $1 AND u.session_id = $2
-		      AND u.seq > $3 AND u.kind = $4
+		    WHERE u.tenant_id = ?1 AND u.session_id = ?2
+		      AND u.seq > ?3 AND u.kind = ?4
 		      AND NOT EXISTS (
 		          SELECT 1 FROM events a
 		          WHERE a.tenant_id = u.tenant_id AND a.session_id = u.session_id
-		            AND a.kind = $5 AND a.seq > u.seq
+		            AND a.kind = ?5 AND a.seq > u.seq
 		            AND CASE WHEN json_valid(a.payload)
 		                     THEN EXISTS (SELECT 1 FROM json_each(a.payload, '$.inputSeqs') AS input
 		                                  WHERE input.value = u.seq)
@@ -650,22 +650,22 @@ func (s *SQLiteStore) ReleaseLease(ctx context.Context, scope Scope, token Owner
 	)
 	if err := txn.QueryRow(ctx,
 		`SELECT pending_input, read_watermark FROM runs
-		 WHERE tenant_id = $1 AND session_id = $2`,
+		 WHERE tenant_id = ?1 AND session_id = ?2`,
 		scope.TenantID.String(), scope.SessionID.String()).Scan(&pendingInput, &readWatermark); err != nil {
 		return fmt.Errorf("kernel: release pending input: %w", sqliteFail(err))
 	}
 	if _, err := txn.Exec(ctx,
 		`UPDATE runs SET status = 'pending',
 		                 last_error = NULL, lease_until = NULL,
-		                 owner = NULL, owner_epoch = 0, pending_input = $3,
-		                 read_watermark = $4, updated_at = $5
-		 WHERE tenant_id = $1 AND session_id = $2`,
+		                 owner = NULL, owner_epoch = 0, pending_input = ?3,
+		                 read_watermark = ?4, updated_at = ?5
+		 WHERE tenant_id = ?1 AND session_id = ?2`,
 		scope.TenantID.String(), scope.SessionID.String(), pendingInput, readWatermark, nowMicros); err != nil {
 		return fmt.Errorf("kernel: settle run: %w", sqliteFail(err))
 	}
 	if _, err := txn.Exec(ctx,
-		`UPDATE sessions SET lease_until = NULL, updated_at = $3
-		 WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE sessions SET lease_until = NULL, updated_at = ?3
+		 WHERE tenant_id = ?1 AND session_id = ?2`,
 		scope.TenantID.String(), scope.SessionID.String(), nowMicros); err != nil {
 		return fmt.Errorf("kernel: clear lease: %w", sqliteFail(err))
 	}

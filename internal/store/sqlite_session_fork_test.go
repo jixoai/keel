@@ -109,7 +109,7 @@ func TestSQLiteSessionForkCleanupHelpers(t *testing.T) {
 	var archivedAt sql.NullInt64
 	if err := st.TenantRead(ctx, tenant, func(q TenantQuerier) error {
 		return q.QueryRow(ctx,
-			`SELECT archived_at FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
+			`SELECT archived_at FROM sessions WHERE tenant_id = ?1 AND session_id = ?2`,
 			tenant.String(), child.String()).Scan(&archivedAt)
 	}); err != nil {
 		t.Fatal(err)
@@ -191,7 +191,7 @@ func TestSQLiteSessionForkColumnsAreSQLTextual(t *testing.T) {
 		return q.QueryRow(ctx,
 			`SELECT fork_parent_session_id, fork_origin_seq, fork_tree_hash,
 			        fork_config_hash, fork_tool_manifest_hash, fork_anchor_seq
-			   FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
+			   FROM sessions WHERE tenant_id = ?1 AND session_id = ?2`,
 			tenant.String(), child.String()).
 			Scan(&parentRaw, &origin, &treeRaw, &configRaw, &manifestRaw, &anchor)
 	}); err != nil {
@@ -218,7 +218,7 @@ func TestSQLiteSessionForkColumnsAreSQLTextual(t *testing.T) {
 	if err := st.TenantRead(ctx, tenant, func(q TenantQuerier) error {
 		return q.QueryRow(ctx,
 			`SELECT fork_parent_session_id, fork_origin_seq, fork_anchor_seq
-			   FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
+			   FROM sessions WHERE tenant_id = ?1 AND session_id = ?2`,
 			tenant.String(), plain.String()).
 			Scan(&parentRaw, &origin, &anchor)
 	}); err != nil {

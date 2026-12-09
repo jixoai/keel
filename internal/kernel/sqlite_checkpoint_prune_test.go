@@ -45,7 +45,7 @@ func TestSQLitePruneCheckpointsKeepsNewest(t *testing.T) {
 	age := time.Now().Add(-48 * time.Hour).UTC().UnixMicro()
 	if err := f.st.TenantScoped(ctx, f.tenant, func(tx store.TenantTx) error {
 		_, err := tx.Exec(ctx,
-			`UPDATE checkpoints SET created_at = $3 WHERE tenant_id = $1 AND session_id = $2`,
+			`UPDATE checkpoints SET created_at = ?3 WHERE tenant_id = ?1 AND session_id = ?2`,
 			f.tenant.String(), f.session.String(), age)
 		return err
 	}); err != nil {

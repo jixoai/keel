@@ -1188,11 +1188,11 @@ func TestSQLiteMisCatalogedTenantFileRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := raw.ExecContext(ctx,
-		`DELETE FROM tenant_databases WHERE tenant_id = $1`, tenantA.String()); err != nil {
+		`DELETE FROM tenant_databases WHERE tenant_id = ?1`, tenantA.String()); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := raw.ExecContext(ctx,
-		`UPDATE tenant_databases SET database_file = $1 WHERE tenant_id = $2`,
+		`UPDATE tenant_databases SET database_file = ?1 WHERE tenant_id = ?2`,
 		tenantA.String()+".db", tenantB.String()); err != nil {
 		t.Fatal(err)
 	}
@@ -1415,7 +1415,7 @@ func TestSQLiteAppendRetriesTransientBusy(t *testing.T) {
 		t.Fatalf("holder begin: %v", err)
 	}
 	if _, err := tx.Exec(ctx,
-		`UPDATE sessions SET next_seq = next_seq WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE sessions SET next_seq = next_seq WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenant.String(), session.String()); err != nil {
 		t.Fatalf("holder write: %v", err)
 	}

@@ -115,7 +115,7 @@ func (b *sqliteBackend) createBlob(ctx context.Context, tenantID, blobID uuid.UU
 	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`INSERT INTO blobs (tenant_id, blob_id, sha256, size, mime, storage_kind, lane_class, created_at)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
 			 ON CONFLICT (tenant_id, sha256) DO NOTHING`,
 			tenantID.String(), blobID.String(), sum, size, mime, storageKind, lane, microsNow())
 		if err != nil {
@@ -126,7 +126,7 @@ func (b *sqliteBackend) createBlob(ctx context.Context, tenantID, blobID uuid.UU
 		}
 		var raw string
 		if err := db.QueryRow(ctx,
-			`SELECT blob_id FROM blobs WHERE tenant_id = $1 AND sha256 = $2`,
+			`SELECT blob_id FROM blobs WHERE tenant_id = ?1 AND sha256 = ?2`,
 			tenantID.String(), sum).Scan(&raw); err != nil {
 			return fmt.Errorf("store: read dedupe blob: %w", err)
 		}
@@ -151,7 +151,7 @@ func (b *sqliteBackend) appendChunk(ctx context.Context, tenantID, blobID uuid.U
 	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		if _, err := db.Exec(ctx,
 			`INSERT INTO blob_chunks (tenant_id, blob_id, seq, bytes)
-			 VALUES ($1, $2, $3, $4)
+			 VALUES (?1, ?2, ?3, ?4)
 			 ON CONFLICT (tenant_id, blob_id, seq) DO NOTHING`,
 			tenantID.String(), blobID.String(), seq, data); err != nil {
 			return fmt.Errorf("store: append chunk %d: %w", seq, err)
@@ -168,7 +168,7 @@ func (b *sqliteBackend) completeBlob(ctx context.Context, tenantID, blobID uuid.
 		)
 		err := tx.QueryRow(ctx,
 			`UPDATE blobs SET complete = 1
-			  WHERE tenant_id = $1 AND blob_id = $2
+			  WHERE tenant_id = ?1 AND blob_id = ?2
 			  RETURNING size, mime`, tenantID.String(), blobID.String()).Scan(&size, &mime)
 		if errors.Is(err, ErrNotFound) {
 			return fmt.Errorf("store: complete blob: %w", ErrNoBlob)
@@ -180,7 +180,7 @@ func (b *sqliteBackend) completeBlob(ctx context.Context, tenantID, blobID uuid.
 		// completion records nothing new and a content-deduped upload counts once.
 		if _, err := tx.Exec(ctx,
 			`INSERT INTO tenant_usage (tenant_id, kind, quantity, source, blob_id, dedupe_key, recorded_at)
-			 VALUES ($1, 'storage_bytes', $2, 'upload', $3, $4, $5)
+			 VALUES (?1, 'storage_bytes', ?2, 'upload', ?3, ?4, ?5)
 			 ON CONFLICT (tenant_id, kind, dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING`,
 			tenantID.String(), size, blobID.String(), blobID.String(), microsNow()); err != nil {
 			return fmt.Errorf("store: record storage usage: %w", err)
@@ -188,7 +188,7 @@ func (b *sqliteBackend) completeBlob(ctx context.Context, tenantID, blobID uuid.
 		if strings.HasPrefix(mime, "image/") {
 			if _, err := tx.Exec(ctx,
 				`INSERT INTO tenant_usage (tenant_id, kind, quantity, source, blob_id, dedupe_key, recorded_at)
-				 VALUES ($1, 'image_bytes', $2, 'upload', $3, $4, $5)
+				 VALUES (?1, 'image_bytes', ?2, 'upload', ?3, ?4, ?5)
 				 ON CONFLICT (tenant_id, kind, dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING`,
 				tenantID.String(), size, blobID.String(), blobID.String(), microsNow()); err != nil {
 				return fmt.Errorf("store: record image usage: %w", err)
@@ -205,7 +205,7 @@ func (b *sqliteBackend) blobMetaOf(ctx context.Context, tenantID, blobID uuid.UU
 	}
 	defer release()
 	meta, err := scanSQLiteBlobMeta(db.QueryRow(ctx,
-		`SELECT `+sqliteBlobMetaColumns+` FROM blobs b WHERE b.tenant_id = $1 AND b.blob_id = $2`,
+		`SELECT `+sqliteBlobMetaColumns+` FROM blobs b WHERE b.tenant_id = ?1 AND b.blob_id = ?2`,
 		tenantID.String(), blobID.String()))
 	if errors.Is(err, ErrNotFound) {
 		return BlobMeta{}, ErrNoBlob
@@ -227,8 +227,8 @@ func (b *sqliteBackend) readChunkBatch(ctx context.Context, tenantID, blobID uui
 	defer release()
 	rows, err := db.Query(ctx,
 		`SELECT bytes FROM blob_chunks
-		 WHERE tenant_id = $1 AND blob_id = $2 AND seq >= $3
-		 ORDER BY seq LIMIT $4`, tenantID.String(), blobID.String(), fromSeq, n)
+		 WHERE tenant_id = ?1 AND blob_id = ?2 AND seq >= ?3
+		 ORDER BY seq LIMIT ?4`, tenantID.String(), blobID.String(), fromSeq, n)
 	if err != nil {
 		return ChunkBatch{}, fmt.Errorf("store: read chunks: %w", err)
 	}
@@ -255,7 +255,7 @@ func (b *sqliteBackend) readChunkAt(ctx context.Context, tenantID, blobID uuid.U
 	defer release()
 	var chunk []byte
 	err = db.QueryRow(ctx,
-		`SELECT bytes FROM blob_chunks WHERE tenant_id = $1 AND blob_id = $2 AND seq = $3`,
+		`SELECT bytes FROM blob_chunks WHERE tenant_id = ?1 AND blob_id = ?2 AND seq = ?3`,
 		tenantID.String(), blobID.String(), seq).Scan(&chunk)
 	if errors.Is(err, ErrNotFound) {
 		return nil, ErrNoBlob
@@ -287,7 +287,7 @@ func (b *sqliteBackend) setBlobExpiry(ctx context.Context, tenantID, blobID uuid
 	var updated bool
 	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
-			`UPDATE blobs SET expires_at = $3 WHERE tenant_id = $1 AND blob_id = $2`,
+			`UPDATE blobs SET expires_at = ?3 WHERE tenant_id = ?1 AND blob_id = ?2`,
 			tenantID.String(), blobID.String(), expires)
 		if err != nil {
 			return fmt.Errorf("store: set blob expiry: %w", err)
@@ -318,7 +318,7 @@ func (b *sqliteBackend) casBlobExists(ctx context.Context, sha []byte) (bool, er
 		var exists int64
 		err = db.QueryRow(ctx,
 			`SELECT EXISTS(SELECT 1 FROM blobs
-			               WHERE tenant_id = $1 AND sha256 = $2 AND storage_kind = $3)`,
+			               WHERE tenant_id = ?1 AND sha256 = ?2 AND storage_kind = ?3)`,
 			tenantID.String(), sha, StorageLocalCAS).Scan(&exists)
 		release()
 		if err != nil {
@@ -336,8 +336,8 @@ func (b *sqliteBackend) markThumbPending(ctx context.Context, tenantID, blobID u
 	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`UPDATE blobs
-			 SET thumb_status = 'pending', thumb_updated_at = $3
-			 WHERE tenant_id = $1 AND blob_id = $2
+			 SET thumb_status = 'pending', thumb_updated_at = ?3
+			 WHERE tenant_id = ?1 AND blob_id = ?2
 			   AND complete = 1
 			   AND thumb_status = 'none'
 			   AND `+sqliteImageMimePredicate,
@@ -378,12 +378,12 @@ func (b *sqliteBackend) pendingThumbnails(ctx context.Context, limit int) ([]Thu
 		rows, err := db.Query(ctx,
 			`SELECT tenant_id, blob_id, mime, size, created_at
 			 FROM blobs
-			 WHERE tenant_id = $1
+			 WHERE tenant_id = ?1
 			   AND thumb_status = 'pending'
 			   AND complete = 1
 			   AND `+sqliteImageMimePredicate+`
 			 ORDER BY created_at, blob_id
-			 LIMIT $2`, tenantID.String(), limit)
+			 LIMIT ?2`, tenantID.String(), limit)
 		if err != nil {
 			release()
 			return nil, fmt.Errorf("store: pending thumbnails: %w", err)
@@ -446,8 +446,8 @@ func (b *sqliteBackend) setThumbReady(ctx context.Context, tenantID, blobID, thu
 	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`UPDATE blobs
-			 SET thumb_status = 'ready', thumb_blob_id = $3, thumb_updated_at = $4
-			 WHERE tenant_id = $1 AND blob_id = $2 AND thumb_status = 'pending'`,
+			 SET thumb_status = 'ready', thumb_blob_id = ?3, thumb_updated_at = ?4
+			 WHERE tenant_id = ?1 AND blob_id = ?2 AND thumb_status = 'pending'`,
 			tenantID.String(), blobID.String(), thumbBlobID.String(), microsNow())
 		if err != nil {
 			return fmt.Errorf("store: set thumb ready: %w", err)
@@ -466,8 +466,8 @@ func (b *sqliteBackend) setThumbFailed(ctx context.Context, tenantID, blobID uui
 	err := b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`UPDATE blobs
-			 SET thumb_status = 'failed', thumb_updated_at = $3
-			 WHERE tenant_id = $1 AND blob_id = $2 AND thumb_status = 'pending'`,
+			 SET thumb_status = 'failed', thumb_updated_at = ?3
+			 WHERE tenant_id = ?1 AND blob_id = ?2 AND thumb_status = 'pending'`,
 			tenantID.String(), blobID.String(), microsNow())
 		if err != nil {
 			return fmt.Errorf("store: set thumb failed: %w", err)
@@ -513,18 +513,18 @@ func (b *sqliteBackend) releaseExpired(ctx context.Context, limit int) ([]Expire
 		rows, err := db.Query(ctx,
 			`SELECT b.blob_id, b.expires_at
 			 FROM blobs b
-			 WHERE b.tenant_id = $1
+			 WHERE b.tenant_id = ?1
 			   AND b.ref_count = 0
 			   AND b.complete = 1
 			   AND b.expires_at IS NOT NULL
-			   AND b.expires_at < $2
+			   AND b.expires_at < ?2
 			   AND NOT EXISTS (
 			       SELECT 1 FROM blobs p
 			       WHERE p.tenant_id = b.tenant_id
 			         AND p.thumb_blob_id = b.blob_id
 			         AND p.blob_id <> b.blob_id)
 			 ORDER BY b.expires_at, b.blob_id
-			 LIMIT $3`, tenantID.String(), now, limit)
+			 LIMIT ?3`, tenantID.String(), now, limit)
 		if err != nil {
 			release()
 			return nil, fmt.Errorf("store: release expired: select: %w", err)
@@ -599,11 +599,11 @@ func (b *sqliteBackend) reapExpiredTenant(ctx context.Context, tenantID uuid.UUI
 			err := tx.QueryRow(ctx,
 				`SELECT b.tenant_id, b.blob_id, b.sha256, b.storage_kind, b.thumb_blob_id
 				 FROM blobs b
-				 WHERE b.tenant_id = $1 AND b.blob_id = $2
+				 WHERE b.tenant_id = ?1 AND b.blob_id = ?2
 				   AND b.ref_count = 0
 				   AND b.complete = 1
 				   AND b.expires_at IS NOT NULL
-				   AND b.expires_at < $3
+				   AND b.expires_at < ?3
 				   AND NOT EXISTS (
 				       SELECT 1 FROM blobs p
 				       WHERE p.tenant_id = b.tenant_id
@@ -662,7 +662,7 @@ func (b *sqliteBackend) reapExpiredTenant(ctx context.Context, tenantID uuid.UUI
 			)
 			err := tx.QueryRow(ctx,
 				`SELECT tenant_id, blob_id, sha256, storage_kind, ref_count
-				 FROM blobs WHERE tenant_id = $1 AND blob_id = $2`,
+				 FROM blobs WHERE tenant_id = ?1 AND blob_id = ?2`,
 				v.TenantID.String(), v.ThumbBlobID.String()).Scan(&tenant, &thumbRow, &sum, &kind, &refCount)
 			if errors.Is(err, ErrNotFound) {
 				v.ThumbBlobID = nil
@@ -676,7 +676,7 @@ func (b *sqliteBackend) reapExpiredTenant(ctx context.Context, tenantID uuid.UUI
 				continue
 			}
 			rows, err := tx.Query(ctx,
-				`SELECT blob_id FROM blobs WHERE tenant_id = $1 AND thumb_blob_id = $2`,
+				`SELECT blob_id FROM blobs WHERE tenant_id = ?1 AND thumb_blob_id = ?2`,
 				v.TenantID.String(), v.ThumbBlobID.String())
 			if err != nil {
 				return fmt.Errorf("store: release expired: thumbnail parents: %w", err)
@@ -724,9 +724,9 @@ func (b *sqliteBackend) reapExpiredTenant(ctx context.Context, tenantID uuid.UUI
 		}
 		for k := range keys {
 			for _, statement := range []string{
-				`DELETE FROM blob_refs WHERE tenant_id = $1 AND blob_id = $2`,
-				`DELETE FROM blobs WHERE tenant_id = $1 AND blob_id = $2`,
-				`DELETE FROM blob_chunks WHERE tenant_id = $1 AND blob_id = $2`,
+				`DELETE FROM blob_refs WHERE tenant_id = ?1 AND blob_id = ?2`,
+				`DELETE FROM blobs WHERE tenant_id = ?1 AND blob_id = ?2`,
+				`DELETE FROM blob_chunks WHERE tenant_id = ?1 AND blob_id = ?2`,
 			} {
 				if _, err := tx.Exec(ctx, statement, k.tenant.String(), k.blob.String()); err != nil {
 					return fmt.Errorf("store: release expired: delete: %w", err)
@@ -766,7 +766,7 @@ func (b *sqliteBackend) appendByteUsage(ctx context.Context, record ByteUsageRec
 	err := b.withTenantWrite(ctx, record.TenantID, func(db *sqliteadapter.Tx) error {
 		tag, err := db.Exec(ctx,
 			`INSERT INTO tenant_usage (tenant_id, kind, quantity, source, session_id, blob_id, dedupe_key, recorded_at)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
 			 ON CONFLICT (tenant_id, kind, dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING`,
 			record.TenantID.String(), record.Kind, record.Quantity, record.Source,
 			sessionID, blobID, dedupe, microsNow())
@@ -783,20 +783,20 @@ func (b *sqliteBackend) appendByteUsage(ctx context.Context, record ByteUsageRec
 }
 
 func (b *sqliteBackend) sumByteUsage(ctx context.Context, query ByteUsageQuery) ([]ByteUsageTotals, error) {
-	conditions := []string{"tenant_id = $1"}
+	conditions := []string{"tenant_id = ?1"}
 	args := []any{query.TenantID.String()}
 	add := func(condition string, value any) {
 		args = append(args, value)
 		conditions = append(conditions, fmt.Sprintf(condition, len(args)))
 	}
 	if query.Kind != "" {
-		add("kind = $%d", query.Kind)
+		add("kind = ?%d", query.Kind)
 	}
 	if !query.Since.IsZero() {
-		add("recorded_at >= $%d", query.Since.UnixMicro())
+		add("recorded_at >= ?%d", query.Since.UnixMicro())
 	}
 	if !query.Until.IsZero() {
-		add("recorded_at < $%d", query.Until.UnixMicro())
+		add("recorded_at < ?%d", query.Until.UnixMicro())
 	}
 	db, release, err := b.tenantDB(ctx, query.TenantID)
 	if err != nil {
@@ -841,7 +841,7 @@ func (b *sqliteBackend) tenantStoredBytes(ctx context.Context, tenantID uuid.UUI
 	defer release()
 	var total int64
 	if err := db.QueryRow(ctx,
-		`SELECT COALESCE(SUM(size), 0) FROM blobs WHERE tenant_id = $1`,
+		`SELECT COALESCE(SUM(size), 0) FROM blobs WHERE tenant_id = ?1`,
 		tenantID.String()).Scan(&total); err != nil {
 		return 0, fmt.Errorf("store: tenant stored bytes: %w", err)
 	}

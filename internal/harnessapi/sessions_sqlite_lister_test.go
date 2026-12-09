@@ -124,8 +124,8 @@ func TestSQLiteSessionListJoinAndPagination(t *testing.T) {
 	}
 	if err := st.TenantScoped(ctx, tenant, func(tx store.TenantTx) error {
 		_, err := tx.Exec(ctx,
-			`UPDATE sessions SET account_id = $3, updated_at = updated_at + 1
-			  WHERE tenant_id = $1 AND session_id = $2`,
+			`UPDATE sessions SET account_id = ?3, updated_at = updated_at + 1
+			  WHERE tenant_id = ?1 AND session_id = ?2`,
 			tenant.String(), noOwner.String(), owner.ID.String())
 		return err
 	}); err != nil {

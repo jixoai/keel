@@ -26,7 +26,7 @@ func (s *Store) getSQLiteTenantConfig(ctx context.Context, tenantID uuid.UUID) (
 		rev int64
 	)
 	err := s.ControlDB().QueryRow(ctx,
-		`SELECT config, config_revision FROM tenants WHERE tenant_id = $1`,
+		`SELECT config, config_revision FROM tenants WHERE tenant_id = ?1`,
 		tenantID.String()).Scan(&raw, &rev)
 	if errors.Is(err, storage.ErrNotFound) {
 		return TenantConfigRecord{}, ErrNoTenant
@@ -49,8 +49,8 @@ func (s *Store) setSQLiteTenantConfig(ctx context.Context, tenantID uuid.UUID, c
 	var revision int64
 	err = tx.QueryRow(ctx,
 		`UPDATE tenants
-		    SET config = $2, config_revision = config_revision + 1
-		  WHERE tenant_id = $1
+		    SET config = ?2, config_revision = config_revision + 1
+		  WHERE tenant_id = ?1
 		  RETURNING config_revision`,
 		tenantID.String(), string(config)).Scan(&revision)
 	if errors.Is(err, storage.ErrNotFound) {
@@ -68,7 +68,7 @@ func (s *Store) setSQLiteTenantConfig(ctx context.Context, tenantID uuid.UUID, c
 func (s *Store) getSQLiteTenantRevision(ctx context.Context, tenantID uuid.UUID) (int64, error) {
 	var revision int64
 	err := s.ControlDB().QueryRow(ctx,
-		`SELECT config_revision FROM tenants WHERE tenant_id = $1`,
+		`SELECT config_revision FROM tenants WHERE tenant_id = ?1`,
 		tenantID.String()).Scan(&revision)
 	if errors.Is(err, storage.ErrNotFound) {
 		return 0, ErrNoTenant

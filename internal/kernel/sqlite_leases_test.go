@@ -98,7 +98,7 @@ func (f *sqliteLeaseFixture) runReadState(t *testing.T, scope Scope) (pending bo
 	if err := f.st.TenantRead(f.ctx, scope.TenantID, func(q store.TenantQuerier) error {
 		return q.QueryRow(f.ctx,
 			`SELECT pending_input, cursor_seq, read_watermark FROM runs
-			 WHERE tenant_id = $1 AND session_id = $2`,
+			 WHERE tenant_id = ?1 AND session_id = ?2`,
 			scope.TenantID.String(), scope.SessionID.String()).Scan(&flag, &cursor, &watermark)
 	}); err != nil {
 		t.Fatalf("read run state: %v", err)
@@ -191,26 +191,26 @@ func (f *sqliteLeaseFixture) expire(t *testing.T, scope Scope, token OwnerToken)
 	t.Helper()
 	past := time.Now().Add(-time.Minute).UnixMicro()
 	f.execTenant(t, scope.TenantID,
-		`UPDATE sessions SET lease_until = $3
-		 WHERE tenant_id = $1 AND session_id = $2 AND owner = $4 AND owner_epoch = $5`,
+		`UPDATE sessions SET lease_until = ?3
+		 WHERE tenant_id = ?1 AND session_id = ?2 AND owner = ?4 AND owner_epoch = ?5`,
 		scope.TenantID.String(), scope.SessionID.String(), past, token.Owner, token.Epoch)
 	f.execTenant(t, scope.TenantID,
-		`UPDATE runs SET lease_until = $3
-		 WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE runs SET lease_until = ?3
+		 WHERE tenant_id = ?1 AND session_id = ?2`,
 		scope.TenantID.String(), scope.SessionID.String(), past)
 }
 
 func (f *sqliteLeaseFixture) setRunUpdatedAt(t *testing.T, scope Scope, micros int64) {
 	t.Helper()
 	f.execTenant(t, scope.TenantID,
-		`UPDATE runs SET updated_at = $3 WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE runs SET updated_at = ?3 WHERE tenant_id = ?1 AND session_id = ?2`,
 		scope.TenantID.String(), scope.SessionID.String(), micros)
 }
 
 func (f *sqliteLeaseFixture) markExternal(t *testing.T, scope Scope) {
 	t.Helper()
 	f.execTenant(t, scope.TenantID,
-		`UPDATE sessions SET state_owner = 'external' WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE sessions SET state_owner = 'external' WHERE tenant_id = ?1 AND session_id = ?2`,
 		scope.TenantID.String(), scope.SessionID.String())
 }
 
@@ -303,7 +303,7 @@ func TestSQLiteLeaseClaimRefusesLiveMirror(t *testing.T) {
 	// Divergent state: the authority lease already lapsed but the runs mirror
 	// still says the run is held live. The claim must fail closed.
 	f.execTenant(t, scope.TenantID,
-		`UPDATE sessions SET lease_until = $3 WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE sessions SET lease_until = ?3 WHERE tenant_id = ?1 AND session_id = ?2`,
 		scope.TenantID.String(), scope.SessionID.String(), time.Now().Add(-time.Minute).UnixMicro())
 
 	if err := f.claimErr(scope, "runtime-b", time.Minute); !errors.Is(err, ErrLeaseHeld) {
@@ -990,11 +990,11 @@ func TestSQLiteLeaseGlobalRescanAfterLostCandidate(t *testing.T) {
 	now := time.Now().UnixMicro()
 	leaseUntil := now + time.Minute.Microseconds()
 	for _, statement := range []string{
-		`UPDATE sessions SET owner = 'runtime-other', owner_epoch = 1, lease_until = $3, updated_at = $4
-		 WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE sessions SET owner = 'runtime-other', owner_epoch = 1, lease_until = ?3, updated_at = ?4
+		 WHERE tenant_id = ?1 AND session_id = ?2`,
 		`UPDATE runs SET status = 'running', attempts = attempts + 1,
-		                 owner = 'runtime-other', owner_epoch = 1, lease_until = $3, updated_at = $4
-		 WHERE tenant_id = $1 AND session_id = $2`,
+		                 owner = 'runtime-other', owner_epoch = 1, lease_until = ?3, updated_at = ?4
+		 WHERE tenant_id = ?1 AND session_id = ?2`,
 	} {
 		if _, err := txn.Exec(ctx, statement,
 			first.TenantID.String(), first.SessionID.String(), leaseUntil, now); err != nil {

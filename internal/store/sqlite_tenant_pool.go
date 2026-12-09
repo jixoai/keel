@@ -225,7 +225,7 @@ func (p *tenantDBPool) markInitialized(ctx context.Context, tenantID uuid.UUID) 
 		p.control.MaybeCheckpointWAL()
 	}()
 	_, err = p.control.Exec(ctx,
-		`UPDATE tenant_databases SET initialized = 1 WHERE tenant_id = $1`,
+		`UPDATE tenant_databases SET initialized = 1 WHERE tenant_id = ?1`,
 		tenantID.String())
 	return err
 }
@@ -266,7 +266,7 @@ func (p *tenantDBPool) catalogFile(ctx context.Context, tenantID uuid.UUID) (str
 		initialized int64
 	)
 	err := p.control.QueryRow(ctx,
-		`SELECT database_file, initialized FROM tenant_databases WHERE tenant_id = $1`,
+		`SELECT database_file, initialized FROM tenant_databases WHERE tenant_id = ?1`,
 		tenantID.String()).Scan(&file, &initialized)
 	if errors.Is(err, ErrNotFound) {
 		return "", false, fmt.Errorf("store: tenant %s has no SQLite database catalog row: %w", tenantID, ErrNoTenant)

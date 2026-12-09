@@ -55,7 +55,7 @@ func (b *sqliteBackend) upsertPlugin(ctx context.Context, record PluginRecord) e
 		_, err := db.Exec(ctx,
 			`INSERT INTO plugins (tenant_id, id, version, kind, state, bundled, source, manifest, content_hash, path, diagnostics,
 			                      installed_at, updated_at, enabled_at, disabled_at)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)
 			 ON CONFLICT (tenant_id, id) DO UPDATE SET
 			     version = EXCLUDED.version,
 			     kind = EXCLUDED.kind,
@@ -84,7 +84,7 @@ func (b *sqliteBackend) getPlugin(ctx context.Context, tenantID uuid.UUID, id st
 		return PluginRecord{}, false, errors.New("store: plugin tenant id is required")
 	}
 	row := b.control.QueryRow(ctx,
-		`SELECT `+pluginColumns+` FROM plugins WHERE tenant_id = $1 AND id = $2`, tenantID.String(), id)
+		`SELECT `+pluginColumns+` FROM plugins WHERE tenant_id = ?1 AND id = ?2`, tenantID.String(), id)
 	record, err := scanPluginSQLite(row)
 	if errors.Is(err, ErrNotFound) {
 		return PluginRecord{}, false, nil
@@ -100,7 +100,7 @@ func (b *sqliteBackend) listPlugins(ctx context.Context, tenantID uuid.UUID) ([]
 		return nil, errors.New("store: plugin tenant id is required")
 	}
 	rows, err := b.control.Query(ctx,
-		`SELECT `+pluginColumns+` FROM plugins WHERE tenant_id = $1 ORDER BY id`, tenantID.String())
+		`SELECT `+pluginColumns+` FROM plugins WHERE tenant_id = ?1 ORDER BY id`, tenantID.String())
 	if err != nil {
 		return nil, fmt.Errorf("store: list plugins: %w", err)
 	}
@@ -122,7 +122,7 @@ func (b *sqliteBackend) deletePlugin(ctx context.Context, tenantID uuid.UUID, id
 	}
 	var deleted bool
 	err := b.withControlWrite(ctx, func(db storage.DB) error {
-		result, err := db.Exec(ctx, `DELETE FROM plugins WHERE tenant_id = $1 AND id = $2`, tenantID.String(), id)
+		result, err := db.Exec(ctx, `DELETE FROM plugins WHERE tenant_id = ?1 AND id = ?2`, tenantID.String(), id)
 		if err != nil {
 			return fmt.Errorf("store: delete plugin: %w", err)
 		}
@@ -156,7 +156,7 @@ func (b *sqliteBackend) appendPluginAudit(ctx context.Context, entry PluginAudit
 		}
 		if _, err := tx.Exec(ctx,
 			`INSERT INTO plugin_audit (audit_id, ts, tenant_id, actor, plugin_id, version, action, result, detail)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)`,
 			auditID, entry.TS.UTC().UnixMicro(), entry.TenantID.String(), entry.Actor, entry.PluginID,
 			entry.Version, entry.Action, entry.Result, string(detail)); err != nil {
 			return fmt.Errorf("store: append plugin audit: %w", err)
@@ -181,11 +181,11 @@ func (b *sqliteBackend) listPluginAudit(ctx context.Context, tenantID uuid.UUID,
 	rows, err := b.control.Query(ctx,
 		`SELECT audit_id, ts, tenant_id, actor, plugin_id, version, action, result, detail
 		 FROM plugin_audit
-		 WHERE tenant_id = $1
-		   AND audit_id > $2
-		   AND ($3 = '' OR plugin_id = $3)
+		 WHERE tenant_id = ?1
+		   AND audit_id > ?2
+		   AND (?3 = '' OR plugin_id = ?3)
 		 ORDER BY audit_id
-		 LIMIT $4`,
+		 LIMIT ?4`,
 		tenantID.String(), after, pluginID, limit)
 	if err != nil {
 		return nil, fmt.Errorf("store: list plugin audit: %w", err)

@@ -194,7 +194,7 @@ func sessionState(st *store.Store) placement.SessionStateFunc {
 			err := st.TenantQuery(ctx, tenantID, func(_ storage.Queryer, r storage.RowQueryer) error {
 				return r.QueryRow(ctx,
 					`SELECT COALESCE(state_owner, 'keel') FROM sessions
-					  WHERE tenant_id = $1 AND session_id = $2`,
+					  WHERE tenant_id = ?1 AND session_id = ?2`,
 					tenantID.String(), sessionID.String()).Scan(&owner)
 			})
 			if errors.Is(err, storage.ErrNotFound) {

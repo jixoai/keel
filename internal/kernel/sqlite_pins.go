@@ -55,8 +55,8 @@ func (s *SQLiteStore) PinRunLoadout(ctx context.Context, lease Lease, loadoutID 
 		return fmt.Errorf("kernel: pin: %w", err)
 	}
 	tag, err := txn.Exec(ctx,
-		`UPDATE runs SET loadout_id = $3, loadout_revision = $4, updated_at = $5
-		 WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE runs SET loadout_id = ?3, loadout_revision = ?4, updated_at = ?5
+		 WHERE tenant_id = ?1 AND session_id = ?2`,
 		lease.Scope.TenantID.String(), lease.Scope.SessionID.String(), loadoutID, revision, nowMicros)
 	if err != nil {
 		return fmt.Errorf("kernel: pin write: %w", sqliteFail(err))
@@ -95,8 +95,8 @@ func (s *SQLiteStore) RecordRead(ctx context.Context, lease Lease, watermark int
 		return fmt.Errorf("kernel: record read: %w", err)
 	}
 	if _, err := txn.Exec(ctx,
-		`UPDATE runs SET read_watermark = MAX(read_watermark, $3), updated_at = $4
-		 WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE runs SET read_watermark = MAX(read_watermark, ?3), updated_at = ?4
+		 WHERE tenant_id = ?1 AND session_id = ?2`,
 		lease.Scope.TenantID.String(), lease.Scope.SessionID.String(), watermark, nowMicros); err != nil {
 		return fmt.Errorf("kernel: record read: %w", sqliteFail(err))
 	}
@@ -121,7 +121,7 @@ func (s *SQLiteStore) ReadRunPin(ctx context.Context, scope Scope) (RunPin, bool
 			`SELECT COALESCE(status, ''), owner, owner_epoch, attempts, cursor_seq,
 			        loadout_id, loadout_revision, loadout_generation, loadout_owner_epoch,
 			        pending_input, read_watermark
-			 FROM runs WHERE tenant_id = $1 AND session_id = $2`,
+			 FROM runs WHERE tenant_id = ?1 AND session_id = ?2`,
 			scope.TenantID.String(), scope.SessionID.String()).
 			Scan(&out.Status, &owner, &out.Epoch, &out.Attempts, &out.Cursor,
 				&out.LoadoutID, &out.LoadoutRevision, &out.LoadoutGeneration, &out.LoadoutOwnerEpoch,

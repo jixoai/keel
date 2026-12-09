@@ -304,7 +304,7 @@ func TestSQLiteListChildTaskCardRows(t *testing.T) {
 		}
 		// Pin distinct activity timestamps so the keyset order is deterministic.
 		sqliteTaskExec(t, st, tenant,
-			`UPDATE task_cards SET updated_at=$3 WHERE tenant_id=$1 AND task_id=$2`,
+			`UPDATE task_cards SET updated_at=?3 WHERE tenant_id=?1 AND task_id=?2`,
 			tenant.String(), child.id.String(), child.updatedAt)
 	}
 

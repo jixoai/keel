@@ -72,19 +72,19 @@ func (q *PGSessionQuery) searchMessagesSQLite(ctx context.Context, tenantID uuid
 		return MessageHitPage{Hits: []MessageHit{}}, nil
 	}
 	predicate := `
- WHERE e.tenant_id = $1
+ WHERE e.tenant_id = ?1
    AND s.archived_at IS NULL
    AND e.kind IN ('user.message', 'assistant.message')
    AND json_type(e.payload, '$.text') IS NOT NULL
-   AND instr(lower(CAST(json_extract(e.payload, '$.text') AS TEXT)), lower($2)) > 0`
+   AND instr(lower(CAST(json_extract(e.payload, '$.text') AS TEXT)), lower(?2)) > 0`
 	args := []any{tenantID.String(), filter.Text}
 	if filter.HasSession {
 		args = append(args, filter.SessionID.String())
-		predicate += fmt.Sprintf(" AND e.session_id = $%d", len(args))
+		predicate += fmt.Sprintf(" AND e.session_id = ?%d", len(args))
 	}
 	if filter.Kind != "" {
 		args = append(args, filter.Kind)
-		predicate += fmt.Sprintf(" AND e.kind = $%d", len(args))
+		predicate += fmt.Sprintf(" AND e.kind = ?%d", len(args))
 	}
 	if filter.After != "" {
 		cursor, err := decodeMessageCursor(filter.After)
@@ -92,14 +92,14 @@ func (q *PGSessionQuery) searchMessagesSQLite(ctx context.Context, tenantID uuid
 			return MessageHitPage{}, err
 		}
 		args = append(args, cursor.at.UnixMicro(), cursor.sessionID.String(), cursor.seq)
-		predicate += fmt.Sprintf(` AND (e.created_at < $%d
-		      OR (e.created_at = $%d AND e.session_id < $%d)
-		      OR (e.created_at = $%d AND e.session_id = $%d AND e.seq < $%d))`,
+		predicate += fmt.Sprintf(` AND (e.created_at < ?%d
+		      OR (e.created_at = ?%d AND e.session_id < ?%d)
+		      OR (e.created_at = ?%d AND e.session_id = ?%d AND e.seq < ?%d))`,
 			len(args)-2, len(args)-2, len(args)-1, len(args)-2, len(args)-1, len(args))
 	}
 	args = append(args, filter.Limit+1)
 	query := sqliteMessageSearchSelect + predicate +
-		fmt.Sprintf(` ORDER BY e.created_at DESC, e.session_id DESC, e.seq DESC LIMIT $%d`, len(args))
+		fmt.Sprintf(` ORDER BY e.created_at DESC, e.session_id DESC, e.seq DESC LIMIT ?%d`, len(args))
 
 	hits := make([]MessageHit, 0, filter.Limit+1)
 	var last messageCursor
@@ -183,12 +183,12 @@ const sqliteSessionSearchSelect = `SELECT s.session_id, s.created_at, s.updated_
 const sqliteFirstInputPredicate = `instr(lower(COALESCE((SELECT json_extract(e2.payload, '$.text') FROM events e2
                   WHERE e2.tenant_id = s.tenant_id AND e2.session_id = s.session_id
                     AND e2.kind = 'user.message'
-                  ORDER BY e2.seq LIMIT 1), '')), lower($2)) > 0
+                  ORDER BY e2.seq LIMIT 1), '')), lower(?2)) > 0
         OR instr(lower(COALESCE((SELECT json_extract(e4.payload, '$.text') FROM events e4
                   WHERE e4.tenant_id = s.tenant_id AND e4.session_id = s.session_id
                     AND e4.kind IN ('user.message', 'assistant.message')
                     AND json_type(e4.payload, '$.text') IS NOT NULL
-                  ORDER BY e4.seq DESC LIMIT 1), '')), lower($2)) > 0`
+                  ORDER BY e4.seq DESC LIMIT 1), '')), lower(?2)) > 0`
 
 // SearchSessions answers one keyset page of sessions whose derived title or
 // last transcript message contains the query on SQLite.
@@ -204,7 +204,7 @@ func (q *PGSessionQuery) searchSessionsSQLite(ctx context.Context, tenantID uuid
 		return SessionSearchPage{Hits: []SessionHit{}}, nil
 	}
 	predicate := `
- WHERE s.tenant_id = $1
+ WHERE s.tenant_id = ?1
    AND s.archived_at IS NULL
    AND (` + sqliteFirstInputPredicate + `)`
 	args := []any{tenantID.String(), filter.Text}
@@ -214,13 +214,13 @@ func (q *PGSessionQuery) searchSessionsSQLite(ctx context.Context, tenantID uuid
 			return SessionSearchPage{}, err
 		}
 		args = append(args, cursor.updatedAt.UnixMicro(), cursor.sessionID.String())
-		predicate += fmt.Sprintf(` AND (s.updated_at < $%d
-		      OR (s.updated_at = $%d AND s.session_id < $%d))`,
+		predicate += fmt.Sprintf(` AND (s.updated_at < ?%d
+		      OR (s.updated_at = ?%d AND s.session_id < ?%d))`,
 			len(args)-1, len(args)-1, len(args))
 	}
 	args = append(args, filter.Limit+1)
 	query := sqliteSessionSearchSelect + predicate +
-		fmt.Sprintf(` ORDER BY s.updated_at DESC, s.session_id DESC LIMIT $%d`, len(args))
+		fmt.Sprintf(` ORDER BY s.updated_at DESC, s.session_id DESC LIMIT ?%d`, len(args))
 
 	hits := make([]SessionHit, 0, filter.Limit+1)
 	var last sessionCursor
@@ -338,7 +338,7 @@ func (q *PGSessionQuery) exportMessagesSQLite(ctx context.Context, tenantID, ses
 		err := db.QueryRow(ctx,
 			`SELECT json_extract(payload, '$.text')
 			   FROM events
-			  WHERE tenant_id = $1 AND session_id = $2 AND kind = 'user.message'
+			  WHERE tenant_id = ?1 AND session_id = ?2 AND kind = 'user.message'
 			  ORDER BY seq
 			  LIMIT 1`,
 			tenantID.String(), sessionID.String()).Scan(&firstText)
@@ -377,11 +377,11 @@ func (q *PGSessionQuery) exportMessagesSQLite(ctx context.Context, tenantID, ses
 			            ELSE NULL
 			        END, ''), CAST(json_extract(payload, '$.text') AS TEXT), '')) AS total_chars
 			   FROM events
-			  WHERE tenant_id = $1 AND session_id = $2 AND seq > $3
+			  WHERE tenant_id = ?1 AND session_id = ?2 AND seq > ?3
 			    AND kind IN ('user.message', 'assistant.message')
 			    AND `+sqliteExportableTextWhere+`
 			  ORDER BY seq
-			  LIMIT $4`,
+			  LIMIT ?4`,
 			tenantID.String(), sessionID.String(), filter.AfterSeq, filter.Limit+1)
 		if err != nil {
 			return fmt.Errorf("harnessapi: export messages: %w", err)

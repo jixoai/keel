@@ -31,7 +31,7 @@ func TestTenantSchemaUpgradesFromV8ToV9(t *testing.T) {
 			}
 		}
 		if _, err := raw.ExecContext(ctx,
-			`INSERT INTO schema_migrations (version, checksum) VALUES ($1, $2)`,
+			`INSERT INTO schema_migrations (version, checksum) VALUES (?1, ?2)`,
 			m.version, migrationChecksum(m)); err != nil {
 			t.Fatalf("record v%d: %v", m.version, err)
 		}
@@ -111,7 +111,7 @@ func TestTenantSchemaUpgradesFromV8ToV9(t *testing.T) {
 	)
 	if err := db.QueryRow(ctx,
 		`SELECT next_seq, COALESCE(owner, ''), owner_epoch, lease_until
-		 FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
+		 FROM sessions WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenant, session).Scan(&next, &sessionOwner, &sessionEpoch, &sessionLease); err != nil {
 		t.Fatalf("upgraded session: %v", err)
 	}
@@ -123,7 +123,7 @@ func TestTenantSchemaUpgradesFromV8ToV9(t *testing.T) {
 		`SELECT status, attempts, cursor_seq, COALESCE(owner, ''), owner_epoch,
 		        COALESCE(lease_until, 0), pending_input, read_watermark,
 		        loadout_id, loadout_revision, loadout_generation, loadout_owner_epoch
-		 FROM runs WHERE tenant_id = $1 AND session_id = $2`,
+		 FROM runs WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenant, session).Scan(&runStatus, &attempts, &cursor, &runOwner, &runEpoch,
 		&runLease, &pendingInput, &readWatermark,
 		&loadoutID, &revision, &generation, &loadoutEpoch); err != nil {
@@ -143,7 +143,7 @@ func TestTenantSchemaUpgradesFromV8ToV9(t *testing.T) {
 	execTenantScoped(t, db, tenant,
 		`UPDATE runs SET loadout_id = 'default', loadout_revision = 3,
 		                 loadout_generation = 2, loadout_owner_epoch = 5
-		 WHERE tenant_id = $1 AND session_id = $2`,
+		 WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenant, session)
 	db.Close()
 	reopened, err := Open(ctx, Config{Path: path})
@@ -153,7 +153,7 @@ func TestTenantSchemaUpgradesFromV8ToV9(t *testing.T) {
 	defer reopened.Close()
 	if err := reopened.QueryRow(ctx,
 		`SELECT loadout_id, loadout_revision, loadout_generation, loadout_owner_epoch
-		 FROM runs WHERE tenant_id = $1 AND session_id = $2`,
+		 FROM runs WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenant, session).Scan(&loadoutID, &revision, &generation, &loadoutEpoch); err != nil {
 		t.Fatalf("read loadout after reopen: %v", err)
 	}

@@ -876,7 +876,7 @@ func TestSQLiteConstraintViolationsMapToInvalid(t *testing.T) {
 	checkErr := st.TenantScoped(ctx, tenant, func(tx TenantTx) error {
 		_, err := tx.Exec(ctx,
 			`INSERT INTO accounts (tenant_id, account_id, username, display_name, kind)
-			 VALUES ($1, $2, 'check-robot', 'Check', 'robot')`,
+			 VALUES (?1, ?2, 'check-robot', 'Check', 'robot')`,
 			tenant.String(), uuid.NewString())
 		return err
 	})
@@ -889,7 +889,7 @@ func TestSQLiteConstraintViolationsMapToInvalid(t *testing.T) {
 
 	notNullErr := st.TenantScoped(ctx, tenant, func(tx TenantTx) error {
 		_, err := tx.Exec(ctx,
-			`INSERT INTO auth_events (tenant_id, kind) VALUES ($1, NULL)`, tenant.String())
+			`INSERT INTO auth_events (tenant_id, kind) VALUES (?1, NULL)`, tenant.String())
 		return err
 	})
 	if notNullErr == nil {
