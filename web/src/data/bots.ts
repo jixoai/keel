@@ -2106,8 +2106,10 @@ class BotAccessStore {
     this.botsLimit.set(100);
     this.botsAttempted = false;
     this.botsTrailing = false;
-    // The next account must not inherit a discarded in-flight list read.
+    // The next account must not inherit a discarded in-flight list read, nor a
+    // pending trailing detail re-read from the previous session.
     this.botsLoad = null;
+    this.botDetailTrailing = false;
     this.teams.set([]);
     this.teamsError.set(null);
     this.teamsLoading.set(false);
@@ -2115,6 +2117,7 @@ class BotAccessStore {
     this.teamsAttempted = false;
     this.teamsTrailing = false;
     this.teamsLoad = null;
+    this.teamDetailTrailing = false;
     this.botDetail.set(null);
     this.botDetailError.set(null);
     this.botDetailLoading.set(false);

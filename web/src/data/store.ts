@@ -718,6 +718,12 @@ class KeelStore {
   /** Bumped when a read starts and on logout: a late answer for a previous
    * account must not merge into the current (or cleared) session list. */
   private sessionsToken = 0;
+  /** The whoami generation (loadIdentity) and the plugin generation
+   * (loadPlugins). clearSessionState bumps both, so a read that resolves after
+   * logout/401 drops its write instead of repopulating the previous account's
+   * identity, permissions, plugins or trigger state. */
+  private identityReadToken = 0;
+  private pluginsToken = 0;
   /** Test/host seam for the local self-update surface (Settings → About). */
   private updateClient: UpdateApi | null = null;
   /** Test/host seam for the identity/access surface (the identity harness
@@ -1083,21 +1089,30 @@ class KeelStore {
   async loadIdentity(): Promise<void> {
     const http = this.http;
     if (!http) return;
+    // This read owns a generation: logout/401 bumps it, so a whoami that
+    // resolves afterwards cannot repopulate the previous account's identity
+    // and permissions (or restart its stream).
+    const token = ++this.identityReadToken;
     try {
       const me = await http.whoami();
+      if (token !== this.identityReadToken) return;
       this.identity.set(me);
       setEffectivePermissions(me.permissions, me.isSuperAdmin);
     } catch (error) {
+      if (token !== this.identityReadToken) return;
       this.identity.set(null);
       resetPermissions();
       if (!(error instanceof KeelApiError && error.status === 401)) {
         console.warn(`[keel] whoami unavailable: ${errorMessageOf(error)}`);
       }
     } finally {
-      // whoami is the authoritative `app.read` answer: the stream starts once
-      // it is held and stops if it was revoked (the stream's own flush calls
-      // this too, through the same hook).
-      this.identityStreamStarter?.();
+      if (token === this.identityReadToken) {
+        // whoami is the authoritative `app.read` answer: the stream starts once
+        // it is held and stops if it was revoked (the stream's own flush calls
+        // this too, through the same hook). A stale answer must not restart the
+        // stream of an ended session.
+        this.identityStreamStarter?.();
+      }
     }
   }
 
@@ -1224,6 +1239,8 @@ class KeelStore {
     this.sessionsLoad = null;
     this.sessionsTrailing = false;
     this.sessionsToken += 1;
+    this.identityReadToken += 1;
+    this.pluginsToken += 1;
     this.resetSettingsState();
     this.http?.clearAuth();
   }
@@ -2896,6 +2913,10 @@ class KeelStore {
 
   async loadPlugins() {
     if (this.pluginsLoading()) return;
+    // This read owns a generation: clearSessionState bumps it, so a 200 that
+    // resolves after logout/401 cannot restore the previous account's plugin
+    // inventory or trigger status.
+    const token = ++this.pluginsToken;
     this.pluginsLoading.set(true);
     this.pluginsError.set(null);
     this.pluginsErrorStatus.set(null);
@@ -2908,19 +2929,25 @@ class KeelStore {
       // trigger section degraded, instead of claiming "no permission to read
       // plugins".
       const plugins = await client.plugins();
+      if (token !== this.pluginsToken) return;
       this.plugins.set(plugins);
       try {
         const triggers = await client.triggers();
+        if (token !== this.pluginsToken) return;
         this.triggers.set(triggers.triggers ?? []);
       } catch (error) {
+        if (token !== this.pluginsToken) return;
         this.triggers.set([]);
         this.triggersError.set(messageOf(error));
       }
     } catch (error) {
+      if (token !== this.pluginsToken) return;
       this.pluginsError.set(messageOf(error));
       this.pluginsErrorStatus.set(error instanceof KeelApiError ? error.status : null);
     } finally {
-      this.pluginsLoading.set(false);
+      // A stale answer must not clear the loading face of the current session's
+      // read (or leave it set forever after logout).
+      if (token === this.pluginsToken) this.pluginsLoading.set(false);
     }
   }
 

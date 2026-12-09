@@ -192,22 +192,31 @@ func (s *Store) startTenantWatch(tenantID uuid.UUID, w *tenantEventWatch) {
 	}
 	s.watchMu.Unlock()
 	if abandoned {
+		// Nobody is waiting on this probe: the last subscriber canceled (or the
+		// Store closed) while the start was in flight, and a newer subscription
+		// has its own entry. Publishing here would hand that newer subscriber an
+		// extra `all` beyond its own start wake.
 		stopWatch()
 	}
 	if done == nil {
 		return
 	}
-	// The probe baselines at the data_version it read during startup. A commit
-	// made by another process after the subscriber's own read but before that
-	// baseline produces no later signal, so the start itself publishes one
-	// identity wake: every loaded projection re-reads its durable rows, closing
-	// the window for the first subscription as well as a replacement.
-	s.PublishTenantIdentityEvent(tenantID)
-	if recovered {
-		// This probe replaced one that had died or failed to start. A commit
-		// made while no probe ran produced no signal of its own, and the session
-		// SSE fallback would otherwise wait out its 30s scan; wake it now.
-		s.PublishTenantEvent(tenantID)
+	if !abandoned {
+		// The probe baselines at the data_version it read during startup. A
+		// commit made by another process after the subscriber's own read but
+		// before that baseline produces no later signal, so the start itself
+		// publishes one identity wake: every loaded projection re-reads its
+		// durable rows, closing the window for the first subscription as well as
+		// a replacement. Scoped to the live attempt: an abandoned start has no
+		// subscriber to tell.
+		s.PublishTenantIdentityEvent(tenantID)
+		if recovered {
+			// This probe replaced one that had died or failed to start. A commit
+			// made while no probe ran produced no signal of its own, and the
+			// session SSE fallback would otherwise wait out its 30s scan; wake it
+			// now.
+			s.PublishTenantEvent(tenantID)
+		}
 	}
 	// A probe can die without an explicit stop (a failed PRAGMA read, a closed
 	// pool). Its entry must not stay in the map: new subscribers would share a

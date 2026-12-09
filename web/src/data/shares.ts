@@ -146,6 +146,16 @@ class ShareStore {
     this.revokeCandidate.set(null);
     this.notice.set(null);
     this.actionError.set(null);
+    // The directory belongs to the closed dialog (and, at logout, to the ended
+    // session): drop its candidates and clear the loading face an invalidated
+    // request may have skipped (its finally is token-guarded).
+    this.accounts.set([]);
+    this.groups.set([]);
+    this.directoryLoading.set(false);
+    this.directoryError.set(null);
+    this.directoryForbidden.set(false);
+    this.subjectType.set("account");
+    this.subjectId.set(null);
   }
 
   async load(): Promise<void> {
@@ -329,7 +339,10 @@ class ShareStore {
     const directory = kinds.has("accounts") || kinds.has("permissions");
     if (!kinds.has(family) && !directory) return;
     await this.load();
-    if (directory) await this.loadDirectory();
+    // The dialog can close (or the session end) while the list read is in
+    // flight; a directory read would then fire for a dialog that no longer
+    // exists. Re-check the target before it.
+    if (directory && this.target()) await this.loadDirectory();
   }
 }
 

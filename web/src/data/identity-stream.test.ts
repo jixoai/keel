@@ -228,7 +228,7 @@ test("identity stream: a sessions fact refreshes the session list; heartbeats do
     return json(404, { error: "not found" });
   }) as unknown as FetchLike;
 
-  setup(fetchImpl);
+  setup(fetchImpl, { "app.read": "tenant", "session.read": "tenant" });
   await store.refreshSessions();
   expect(sessionCalls).toBe(1);
 
@@ -268,7 +268,7 @@ test("identity stream: a reconnect re-reads loaded projections (facts are not re
       return json(200, {
         tenantId: "t-1",
         account: { id: "acc-1", username: "lina", displayName: "李娜", kind: "human" },
-        permissions: { "app.read": "tenant" },
+        permissions: { "app.read": "tenant", "session.read": "tenant" },
       });
     }
     if (path === "/v1/sessions") {
@@ -278,7 +278,7 @@ test("identity stream: a reconnect re-reads loaded projections (facts are not re
     return json(404, { error: "not found" });
   }) as unknown as FetchLike;
 
-  setup(fetchImpl);
+  setup(fetchImpl, { "app.read": "tenant", "session.read": "tenant" });
   await store.refreshSessions();
   expect(sessionCalls).toBe(1);
 
@@ -838,6 +838,16 @@ test("identity stream: an all fact during the initial Bot list read queues one t
       return json(200, { bots: [botRow("fresh instruction")] });
     }
     if (path === "/v1/sessions") return json(200, { sessions: [] });
+    if (path === "/v1/auth/whoami") {
+      // The `all` flush settles permissions through whoami before the
+      // projections; a missing mock would clear permissions and stop the flush
+      // before the held Bot-list read ever runs.
+      return json(200, {
+        tenantId: "t-1",
+        account: { id: "acc-1", username: "lina", displayName: "李娜", kind: "human" },
+        permissions: { "app.read": "tenant", "bot.read": "tenant" },
+      });
+    }
     return json(404, { error: "not found" });
   }) as unknown as FetchLike;
 
@@ -936,6 +946,16 @@ test("identity stream: logout clears the identity/Bot chapters and drops an in-f
       return json(200, { bots: [botRow("server instruction")] });
     }
     if (path === "/v1/sessions") return json(200, { sessions: [] });
+    if (path === "/v1/auth/whoami") {
+      // The `all` flush calls loadIdentity() first; without a whoami answer the
+      // permissions would be cleared and the flush would stop before the held
+      // account read is reached.
+      return json(200, {
+        tenantId: "t-1",
+        account: { id: "acc-1", username: "lina", displayName: "李娜", kind: "human" },
+        permissions: { "app.read": "tenant", "account.read": "tenant", "bot.read": "tenant" },
+      });
+    }
     return json(404, { error: "not found" });
   }) as unknown as FetchLike;
 
