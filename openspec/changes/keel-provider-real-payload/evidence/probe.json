@@ -1,0 +1,198 @@
+{
+  "headSha": "82ef0405fd5568380fc7512f99bd2d812c130284",
+  "goVersion": "go1.27.4",
+  "buildFlags": "-trimpath -buildvcs=false",
+  "binarySha256": "db06ab4aea58a1996237e3d44081656efae3d0e9dc3e9e55ecdca1c9e8782ee7",
+  "apiChecks": 19,
+  "probe": {
+    "modelCount": 365,
+    "latencyMs": 2005,
+    "imageRows": 294,
+    "toolRows": 365,
+    "groupFree": {
+      "modelId": "group/free",
+      "displayName": "free",
+      "contextWindow": 983040,
+      "maxOutputTokens": 65536,
+      "supportsImage": true,
+      "supportsTools": true,
+      "supportsReasoning": true,
+      "reasoningLevels": [
+        "high"
+      ],
+      "source": "upstream"
+    }
+  },
+  "documentSelection": {
+    "providerId": "magpie-issue82",
+    "modelId": "group/free",
+    "reasoningLevel": "high"
+  },
+  "completion": {
+    "content": "ok",
+    "runStatus": "done",
+    "turns": 1
+  },
+  "checks": [
+    {
+      "label": "PUT credential stores a reference (no value in the response)",
+      "ok": true,
+      "detail": {
+        "status": 200
+      }
+    },
+    {
+      "label": "save provider with the account's model reference",
+      "ok": true,
+      "detail": {
+        "status": 200
+      }
+    },
+    {
+      "label": "probe answers ready",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "probe": "ready",
+        "error": null
+      }
+    },
+    {
+      "label": "probe answers 365 models",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "label": "probe answers 365 modelDetails",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "label": "group/free context 983040",
+      "ok": true,
+      "detail": 983040
+    },
+    {
+      "label": "group/free output 65536",
+      "ok": true,
+      "detail": 65536
+    },
+    {
+      "label": "group/free image input (object modalities)",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "label": "group/free tools (tool_call boolean)",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "label": "group/free reasoning high",
+      "ok": true,
+      "detail": [
+        "high"
+      ]
+    },
+    {
+      "label": "group/free source upstream",
+      "ok": true,
+      "detail": "upstream"
+    },
+    {
+      "label": "294 image-capable rows",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "label": "365 tool-capable rows",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "label": "the label vs id mismatch is reported on the provider",
+      "ok": true,
+      "detail": [
+        {
+          "field": "providers[magpie-issue82].modelIds",
+          "message": "modelIds entry \"free\" is the upstream's display name; the wire id is \"group/free\" — save the id, or every run on it fails with an unknown model"
+        }
+      ]
+    },
+    {
+      "label": "save the discovered wire id",
+      "ok": true,
+      "detail": {
+        "providerId": "magpie-issue82",
+        "modelId": "group/free",
+        "reasoningLevel": "high"
+      }
+    },
+    {
+      "label": "create an owned session",
+      "ok": true,
+      "detail": {
+        "status": 201
+      }
+    },
+    {
+      "label": "commit the input",
+      "ok": true,
+      "detail": {
+        "status": 201,
+        "seq": 1
+      }
+    },
+    {
+      "label": "real completion returns content",
+      "ok": true,
+      "detail": {
+        "content": "ok"
+      }
+    },
+    {
+      "label": "the run finished done",
+      "ok": true,
+      "detail": {
+        "status": "done",
+        "lastError": "",
+        "finished": {
+          "model": "group/free",
+          "turns": 1,
+          "status": "done",
+          "tokens": {
+            "input": 162,
+            "total": 186,
+            "output": 24
+          },
+          "agentId": "owner",
+          "context": {
+            "tokens": 162,
+            "messages": 3
+          },
+          "provider": "magpie-issue82",
+          "durationMs": 1894,
+          "promptHash": "sha256:b0051a86734e8a93323954959fccea2652e4b1668ed453440cecc6773c6a2939",
+          "stopReason": "end_turn",
+          "captureMode": "per-tool-call",
+          "captureSource": "stored-document@1",
+          "anchorEventSeq": 1,
+          "configHashAfter": "sha256:b57973be656d9d6b46788a4c5cba89b2d9828cfa8b8f04b40b0f726f0cc8b95b",
+          "configHashBefore": "sha256:b57973be656d9d6b46788a4c5cba89b2d9828cfa8b8f04b40b0f726f0cc8b95b",
+          "toolManifestHash": "sha256:660b1e1bc3263a36ddb5d3600863ed0b8690521a16d64a6350050a3dd44e1ef3"
+        }
+      }
+    }
+  ],
+  "wire": {
+    "wire": {
+      "path": "/v1/chat/completions",
+      "model": "group/free",
+      "maxTokens": 8192,
+      "stream": true,
+      "hasTools": true,
+      "authPresent": true
+    },
+    "wireChecks": 5
+  }
+}

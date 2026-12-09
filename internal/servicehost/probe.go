@@ -91,7 +91,7 @@ func (m *modelsService) ProbeProvider(ctx context.Context, providerID string) (m
 	}
 
 	started := time.Now()
-	models, err := provider.FetchRemoteModels(ctx, view.API.BaseURL, protocol, decision.value)
+	models, hasMore, err := provider.FetchRemoteModels(ctx, view.API.BaseURL, protocol, decision.value)
 	probe.LatencyMS = time.Since(started).Milliseconds()
 	if err != nil {
 		probe.Error = probeFailureMessage(err)
@@ -124,6 +124,54 @@ func (m *modelsService) ProbeProvider(ctx context.Context, providerID string) (m
 	}
 	probe.ModelDetails = modelcfg.BuildProbeModels(view.ProviderID, view.API.Type, inputs)
 	probe.ModelCount = len(models)
+	probe.HasMore = hasMore
+	// A modelIds entry that names a display name rather than the wire id is a
+	// configuration mistake this probe can now see (issue #82): the upstream
+	// publishes `display_name: "free"` beside `id: "group/free"`, and a document
+	// that saved the label would probe fine and then fail at execution with
+	// `unknown model "free"`. Reporting it here — as a field-path issue on the
+	// provider's modelIds entry — is the one place that answers before the save
+	// executes nothing; resolution itself stays by id (the display name is a
+	// label, not an identity).
+	for _, modelID := range view.Models {
+		id := strings.TrimSpace(modelID.ModelID)
+		if id == "" {
+			continue
+		}
+		resolved, matchedBy, err := provider.ResolveRemoteModel(models, id)
+		if err == nil {
+			if matchedBy == "display_name" {
+				probe.Issues = append(probe.Issues, modelcfg.Issue{
+					Field: providerField(view.ProviderID, "modelIds"),
+					Message: fmt.Sprintf(
+						"modelIds entry %q is the upstream's display name; the wire id is %q — save the id, or every run on it fails with an unknown model",
+						id, resolved.ID),
+				})
+			}
+			continue
+		}
+		if errors.Is(err, provider.ErrRemoteModelNotFound) {
+			message := fmt.Sprintf(
+				"modelIds entry %q is not served by this upstream (see the discovered list); a run on it fails with an unknown model",
+				id)
+			if hasMore {
+				// The catalog is paginated and discovery reads one page: an id
+				// absent from this page may still be served on a later one.
+				message = fmt.Sprintf(
+					"modelIds entry %q is not in the discovered page; the upstream reports more results (has_more=true) and this probe reads one page — verify the id against the full catalog",
+					id)
+			}
+			probe.Issues = append(probe.Issues, modelcfg.Issue{
+				Field:   providerField(view.ProviderID, "modelIds"),
+				Message: message,
+			})
+			continue
+		}
+		probe.Issues = append(probe.Issues, modelcfg.Issue{
+			Field:   providerField(view.ProviderID, "modelIds"),
+			Message: err.Error() + fmt.Sprintf(": %q", id),
+		})
+	}
 	return probe, true, nil
 }
 

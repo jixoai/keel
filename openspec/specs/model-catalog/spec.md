@@ -138,16 +138,45 @@ Discovery MUST read recognized capability fields from OpenAI-compatible
 failing discovery. A response with no model array MUST be an error rather than
 an empty success.
 
+The OpenAI-compatible context window MUST also be read from OpenRouter's
+`context_length` spelling (the entry-level key and its provider-scoped twin
+`top_provider.context_length`), as a fallback only: an explicit
+`context_window` / `max_input_tokens` key wins wherever it appears.
+
+Anthropic's `/v1/models` publishes a fixed capability set — `batch`,
+`citations`, `code_execution`, `context_management`, `effort`, `image_input`,
+`pdf_input`, `server_tools`, `structured_outputs`, `thinking`. It carries NO
+client-tool capability key: `tool_use` is not official (a third-party alias MAY
+still be read). For an official Anthropic answer tool support MUST stay
+unpublished and be supplied by the catalog or the conservative default.
+
+Discovery reads one page per provider: it does not follow Anthropic's
+`after_id`/`before_id` cursor and does not call Ollama's `/api/show`; both are
+documented follow-ups, not supported shapes.
+
 Enumeration MUST NOT depend on a model-name pattern to decide a capability: a
 name-derived guess is only the final conservative fallback and MUST be labeled
 `source: heuristic`.
 
 #### Scenario: anthropic official fields
 
-- **WHEN** `/v1/models` answers `max_input_tokens`, `max_tokens` and
-  `capabilities{image_input,thinking,tool_use}`
-- **THEN** the row reports those limits with `source: upstream`
+- **WHEN** `/v1/models` answers `max_input_tokens`, `max_tokens` and the
+  official capability object (`image_input`, `pdf_input`, `thinking`,
+  `structured_outputs`, `effort`, …)
+- **THEN** the row reports those limits and input modalities with
+  `source: upstream`
 - **AND** an explicit `supported: false` is a reported fact, not an absent one
+- **AND** client tool support stays unpublished (the official set has no
+  `tool_use` key), so the catalog or the conservative default supplies it
+
+#### Scenario: openrouter catalog entry
+
+- **WHEN** an entry answers `context_length`, `top_provider.context_length`,
+  `top_provider.max_completion_tokens` and `architecture.input_modalities`
+- **THEN** the row reports that window, output cap and modality set with
+  `source: upstream`
+- **AND** an entry that also publishes `context_window` or `max_input_tokens`
+  keeps that explicit value over `context_length`
 
 #### Scenario: ollama local gateway
 

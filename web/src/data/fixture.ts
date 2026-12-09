@@ -173,10 +173,17 @@ const DEMO_CREDENTIALS = ["S2API_KEY", "A6API_KEY", "MAGPIE_API_KEY"];
  * action has something to add. */
 const DEMO_LIVE_MODELS = ["claude-sonnet-5", "deepseek-v4.1-flash", "deepseek-v4.1-pro", "gemini-flash-3"];
 
-/** The probe's capability rows for the demo line-up: two ids the demo catalog
- * describes (labeled catalog), one the upstream "published" facts for
- * (upstream), and one nobody described (heuristic), so every source badge and
- * the empty-capability state are reachable in the development transport. */
+/** The probe's capability rows for the demo line-up: one id the built-in
+ * catalog names (labeled catalog, and the fixture's own document configures
+ * it), two the demo upstream "published" facts for (upstream), and one nobody
+ * described (heuristic), so every source badge and the empty-capability state
+ * are reachable in the development transport.
+ *
+ * The `source` label is the layer that would have supplied the facts. The
+ * built-in catalog does NOT name `claude-sonnet-5` (its Anthropic entry lists
+ * `claude-sonnet-4-5`), so that row must not claim `catalog`: it is the demo
+ * probe's own upstream answer. `deepseek-v4.1-flash` is the catalog example
+ * because every built-in catalog provider lists it. */
 const demoProbeModel = (modelId: string): ProbeModelView => {
   if (modelId === "claude-sonnet-5") {
     return {
@@ -184,15 +191,23 @@ const demoProbeModel = (modelId: string): ProbeModelView => {
       contextWindow: 200000,
       maxOutputTokens: 8192,
       supportsReasoning: true,
-      reasoningLevels: ["off", "minimal", "low", "medium", "high", "xhigh", "max"],
+      // The real Anthropic effort vocabulary (low/medium/high), not the
+      // runtime's seven-level superset: the demo row simulates what the
+      // upstream publishes.
+      reasoningLevels: ["low", "medium", "high"],
       supportsImage: true,
       supportsTools: true,
-      source: "catalog",
+      source: "upstream",
     };
   }
   if (modelId === "deepseek-v4.1-pro") {
+    // The upstream-published row: the fixture gives it a label that differs from
+    // its id, the shape a real gateway serves (`group/free` labelled `free`),
+    // so the display-name edit path and the label search are reachable in the
+    // development transport (issue #82).
     return {
       modelId,
+      displayName: "DeepSeek V4.1 Pro Preview",
       contextWindow: 262144,
       maxOutputTokens: 16384,
       supportsReasoning: true,
@@ -261,7 +276,9 @@ const demoDeploymentDocument = (): Record<string, unknown> => ({
       name: "Magpie",
       api: { type: "anthropic-messages", baseUrl: "https://magpie.aiweb.xin" },
       access: { type: "api-key", env: "MAGPIE_API_KEY" },
-      modelIds: ["deepseek-v4.1-flash", "free"],
+      // The real Magpie gateway serves the wire id `group/free`; `free` is only
+      // its display name and would probe as a display-name issue (issue #82).
+      modelIds: ["group/free"],
       visibility: "visible",
     },
     {
@@ -317,7 +334,7 @@ const demoPricing = (modelId: string): ModelPricingView | undefined => {
   if (modelId === "deepseek-v4.1-pro") {
     return { currency: "USD", input: 0, output: 0, free: true, notes: "free tier" };
   }
-  if (modelId === "free") {
+  if (modelId === "group/free") {
     return { currency: "USD", input: 0, output: 0, free: true, notes: "free tier" };
   }
   return undefined;

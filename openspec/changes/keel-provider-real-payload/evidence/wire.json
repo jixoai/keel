@@ -1,0 +1,11 @@
+{
+  "wire": {
+    "path": "/v1/chat/completions",
+    "model": "group/free",
+    "maxTokens": 8192,
+    "stream": true,
+    "hasTools": true,
+    "authPresent": true
+  },
+  "wireChecks": 5
+}

@@ -12,9 +12,12 @@ import {
   draftHasFacts,
   draftOfProbeRow,
   probeCapabilitySummary,
+  probeModelLabel,
+  probeModelMatchesQuery,
   probeRowOf,
   probeSourceHint,
   probeSourceLabel,
+  resolveProbeReference,
 } from "./probe-capabilities";
 
 const row = (overrides: Partial<ProbeModelView> = {}): ProbeModelView => ({
@@ -55,7 +58,9 @@ test("来源标签：四档各有可读说法，未知 token 落到未识别", (
   expect(probeSourceLabel("something-new")).toBe("未识别");
   expect(probeSourceLabel(undefined)).toBe("未识别");
   expect(probeSourceHint("heuristic")).toContain("保守默认值");
-  expect(probeSourceHint("upstream")).toContain("上游");
+  // upstream names the layer, not a claim that every group came from it (a row
+  // can be upstream for one group and catalog-filled for another).
+  expect(probeSourceHint("upstream")).toContain("补全");
   expect(probeSourceHint("user")).toContain("已经");
 });
 
@@ -175,4 +180,62 @@ test("草稿摘要：空草稿明确未声明参数", () => {
   expect(capabilityDraftSummary(draftOfProbeRow(row()))).toBe(
     "128K 上下文 · 8,192 输出 · 工具 · 思考 off/low/medium/high",
   );
+});
+
+// ---- issue #82: the upstream's display name is not the wire id ---------------
+
+test("显示名 → 模型 ID：按 id 命中优先，标签只在唯一时才解析", () => {
+  const answer = probe([
+    row({ modelId: "group/free", displayName: "free", supportsImage: true, source: "upstream" }),
+    row({ modelId: "group/paid", displayName: "paid", source: "upstream" }),
+    row({ modelId: "auto/glm-5.3", displayName: "GLM-5.3", source: "upstream" }),
+    row({ modelId: "comcode/glm-5.3", displayName: "GLM-5.3", source: "upstream" }),
+  ]);
+  // The label `free` resolves to the id a request must carry.
+  const free = resolveProbeReference(answer, "free");
+  expect(free.ambiguous).toBe(false);
+  expect(free.matched).toEqual({ modelId: "group/free", matchedBy: "display_name" });
+  // The id itself is an id match, never a label match.
+  expect(resolveProbeReference(answer, "group/free")).toEqual({
+    matched: { modelId: "group/free", matchedBy: "id" },
+    ambiguous: false,
+  });
+  // Two ids share the label GLM-5.3: ambiguous, and the reader is asked for an
+  // id instead of a guessed row.
+  expect(resolveProbeReference(answer, "GLM-5.3")).toEqual({ matched: null, ambiguous: true });
+  // Case-insensitive id and label both resolve.
+  expect(resolveProbeReference(answer, "GROUP/FREE").matched?.modelId).toBe("group/free");
+  expect(resolveProbeReference(answer, "Paid").matched?.modelId).toBe("group/paid");
+  // A reference nothing published stays unresolved and is not "ambiguous".
+  expect(resolveProbeReference(answer, "missing")).toEqual({ matched: null, ambiguous: false });
+  expect(resolveProbeReference(answer, "   ")).toEqual({ matched: null, ambiguous: false });
+  // An older server that sent only ids resolves ids and nothing else.
+  const idsOnly: ProviderProbeView = { providerId: "gw", ok: true, status: "ready", models: ["m"] };
+  expect(resolveProbeReference(idsOnly, "m")).toEqual({ matched: { modelId: "m", matchedBy: "id" }, ambiguous: false });
+  expect(resolveProbeReference(undefined, "m")).toEqual({ matched: null, ambiguous: false });
+});
+
+test("模型标签与搜索：显示名可读、id 仍是身份，搜索同时匹配两者", () => {
+  // The label is deliberately not a substring of the id: searching it proves
+  // the label is read, not that the id happens to contain the query.
+  const pro = row({
+    modelId: "deepseek-v4.1-pro",
+    displayName: "DeepSeek V4.1 Pro Preview",
+    source: "upstream",
+  });
+  expect(probeModelLabel(pro, "deepseek-v4.1-pro")).toBe("DeepSeek V4.1 Pro Preview");
+  // No published label: the id is the label, never an empty string.
+  expect(probeModelLabel(row({ modelId: "plane", displayName: undefined }), "plane")).toBe("plane");
+  expect(probeModelLabel(null, "manual-model")).toBe("manual-model");
+  // A blank label counts as no label.
+  expect(probeModelLabel(row({ modelId: "m", displayName: "   " }), "m")).toBe("m");
+
+  expect(probeModelMatchesQuery(pro, "deepseek-v4.1-pro", "")).toBe(true);
+  expect(probeModelMatchesQuery(pro, "deepseek-v4.1-pro", "deepseek-v4.1-pro")).toBe(true);
+  expect(probeModelMatchesQuery(pro, "deepseek-v4.1-pro", "DEEPSEEK")).toBe(true);
+  expect(probeModelMatchesQuery(pro, "deepseek-v4.1-pro", "Preview")).toBe(true);
+  expect(probeModelMatchesQuery(pro, "deepseek-v4.1-pro", "preview")).toBe(true);
+  expect(probeModelMatchesQuery(pro, "deepseek-v4.1-pro", "paid")).toBe(false);
+  // A manual model nobody described still matches its own id.
+  expect(probeModelMatchesQuery(null, "manual-model", "manual")).toBe(true);
 });

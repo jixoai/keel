@@ -11,6 +11,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -304,46 +306,78 @@ func TestProviderProbeReadsOpenAIExtensions(t *testing.T) {
 	}
 }
 
-// TestProviderProbeReadsAnthropicOfficialFields: /v1/models official
-// max_input_tokens / max_tokens / capabilities are read for the anthropic
-// protocol, and an explicit false is a reported fact.
+// TestProviderProbeReadsAnthropicOfficialFields: the real /v1/models answer
+// (max_input_tokens / max_tokens / the official ModelCapabilities object) is
+// read for the anthropic protocol, an explicit false is a published fact, and
+// client tool support — which the official endpoint does NOT publish — comes
+// from the catalog for a catalog-named model and from the conservative default
+// for an unknown one (issue #82 review, P1-2).
 func TestProviderProbeReadsAnthropicOfficialFields(t *testing.T) {
+	official := func(id string) map[string]any {
+		return map[string]any{
+			"type": "model", "id": id, "display_name": id,
+			"max_input_tokens": 200000, "max_tokens": 8192,
+			"capabilities": map[string]any{
+				"batch":              map[string]any{"supported": true},
+				"citations":          map[string]any{"supported": true},
+				"code_execution":     map[string]any{"supported": true},
+				"context_management": map[string]any{"supported": true},
+				"effort":             map[string]any{"supported": true},
+				"image_input":        map[string]any{"supported": true},
+				"pdf_input":          map[string]any{"supported": true},
+				"server_tools":       map[string]any{"supported": true},
+				"structured_outputs": map[string]any{"supported": true},
+				"thinking":           map[string]any{"supported": true},
+			},
+		}
+	}
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/v1/models" {
 			http.NotFound(w, r)
 			return
 		}
-		writeProbeJSON(w, map[string]any{"data": []any{
-			map[string]any{
-				"id": "claude-official", "display_name": "Claude Official",
-				"max_input_tokens": 200000, "max_tokens": 8192,
-				"capabilities": map[string]any{
-					"image_input": map[string]any{"supported": true},
-					"thinking":    map[string]any{"supported": true},
-					"tool_use":    map[string]any{"supported": true},
-				},
-			},
-		}})
+		writeProbeJSON(w, map[string]any{
+			"data":     []any{official("claude-sonnet-4-5"), official("vendor-unknown")},
+			"has_more": false, "first_id": "claude-sonnet-4-5", "last_id": "vendor-unknown",
+		})
 	}))
 	defer upstream.Close()
 
-	service := probeDocFor(t, "anthropic-tenant", "anthropic-messages", upstream.URL, "ANTHROPIC_KEY", "claude-sonnet-4-5")
+	service := probeDocFor(t, "anthropic-tenant", "anthropic-messages", upstream.URL, "ANTHROPIC_KEY",
+		"claude-sonnet-4-5", "vendor-unknown")
 	probe, found, err := service.ProbeProvider(context.Background(), "anthropic-tenant")
 	if err != nil || !found {
 		t.Fatalf("ProbeProvider: found=%v err=%v", found, err)
 	}
-	if !probe.OK || len(probe.ModelDetails) != 1 {
+	if !probe.OK || len(probe.ModelDetails) != 2 {
 		t.Fatalf("probe = %+v", probe)
 	}
-	row := probeRow(t, probe, "claude-official")
-	if row.Source != modelcfg.ProbeSourceUpstream {
-		t.Fatalf("source = %q, want upstream", row.Source)
+	catalogRow := probeRow(t, probe, "claude-sonnet-4-5")
+	if catalogRow.Source != modelcfg.ProbeSourceUpstream {
+		t.Fatalf("source = %q, want upstream (the entry published limits and capabilities)", catalogRow.Source)
 	}
-	if row.ContextWindow != 200000 || row.MaxOutputTokens != 8192 {
-		t.Fatalf("official fields = %+v", row)
+	if catalogRow.ContextWindow != 200000 || catalogRow.MaxOutputTokens != 8192 {
+		t.Fatalf("official fields = %+v", catalogRow)
 	}
-	if !row.SupportsImage || !row.SupportsTools || !row.SupportsReasoning {
-		t.Fatalf("official capabilities = %+v", row)
+	if !catalogRow.SupportsImage || !catalogRow.SupportsReasoning {
+		t.Fatalf("official image/thinking = %+v", catalogRow)
+	}
+	// The official set publishes no client-tool fact: the catalog's baseline
+	// supplies it for a catalog-named model.
+	if !catalogRow.SupportsTools {
+		t.Fatalf("a catalog-named anthropic model must get tools from the catalog, got %+v", catalogRow)
+	}
+	unknownRow := probeRow(t, probe, "vendor-unknown")
+	if unknownRow.Source != modelcfg.ProbeSourceUpstream {
+		t.Fatalf("unknown model source = %q, want upstream", unknownRow.Source)
+	}
+	if !unknownRow.SupportsImage || !unknownRow.SupportsReasoning {
+		t.Fatalf("unknown official capabilities = %+v", unknownRow)
+	}
+	// Nobody published tool support for it: the conservative default applies
+	// and says false rather than inventing a capability.
+	if unknownRow.SupportsTools {
+		t.Fatalf("an upstream that publishes no tool fact must not gain tools: %+v", unknownRow)
 	}
 }
 
@@ -515,5 +549,237 @@ func TestProviderProbeDemoCarriesNoDetails(t *testing.T) {
 	}
 	if len(probe.Models) != 0 || len(probe.ModelDetails) != 0 {
 		t.Fatalf("the demo protocol has no upstream lineup to report: %+v", probe)
+	}
+}
+
+// ---- real payload through the probe seam (issue #82) ------------------------
+//
+// TestProviderProbeReadsTheRealMagpiePayload replays the recorded 365-entry
+// catalog (testdata/provider-fixtures/models/magpie-models.json) through the
+// real modelsService probe: the object-shaped modalities declaration, the
+// tool_call boolean and the display-name-vs-id split must all survive the seam
+// and appear on group/free's row with source=upstream.
+func TestProviderProbeReadsTheRealMagpiePayload(t *testing.T) {
+	body, err := os.ReadFile(filepath.Join("..", "..", "testdata", "provider-fixtures", "models", "magpie-models.json"))
+	if err != nil {
+		t.Fatalf("read fixture: %v", err)
+	}
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(body)
+	}))
+	defer upstream.Close()
+
+	// The provider's own model list names group/free: the wire id, not the
+	// gateway's label `free` (the label is a display fact).
+	document := map[string]any{
+		"providers": []any{map[string]any{
+			"id":       "magpie-real",
+			"name":     "Magpie (recorded)",
+			"api":      map[string]any{"type": "openai-chat-completions", "baseUrl": upstream.URL + "/v1"},
+			"access":   map[string]any{"type": "api-key", "env": "MAGPIE_TEST_KEY"},
+			"modelIds": []string{"group/free"},
+		}},
+		"selection": map[string]any{"providerId": "magpie-real", "modelId": "group/free"},
+	}
+	raw, err := json.Marshal(document)
+	if err != nil {
+		t.Fatalf("marshal document: %v", err)
+	}
+	service := buildProbeService(t, string(raw), map[string]string{"MAGPIE_TEST_KEY": "probe-key"})
+	probe, found, err := service.ProbeProvider(context.Background(), "magpie-real")
+	if err != nil || !found {
+		t.Fatalf("ProbeProvider: found=%v err=%v", found, err)
+	}
+	if !probe.OK || probe.Status != modelcfg.ProbeStatusReady {
+		t.Fatalf("probe = %+v, want ready", probe)
+	}
+	if probe.ModelCount != 365 || len(probe.Models) != 365 || len(probe.ModelDetails) != 365 {
+		t.Fatalf("probe counts = %d/%d/%d, want 365", probe.ModelCount, len(probe.Models), len(probe.ModelDetails))
+	}
+	// models stays a plain sorted id array (the existing contract).
+	for i := 1; i < len(probe.Models); i++ {
+		if probe.Models[i-1] > probe.Models[i] {
+			t.Fatalf("models is not sorted at %d: %q > %q", i, probe.Models[i-1], probe.Models[i])
+		}
+	}
+
+	free := probeRow(t, probe, "group/free")
+	if free.DisplayName != "free" {
+		t.Fatalf("displayName = %q, want free (the gateway's label beside id group/free)", free.DisplayName)
+	}
+	if free.ContextWindow != 983040 || free.MaxOutputTokens != 65536 {
+		t.Fatalf("limits = %d/%d, want 983040/65536", free.ContextWindow, free.MaxOutputTokens)
+	}
+	if !free.SupportsImage {
+		t.Fatalf("group/free supportsImage = false; the object modalities {input:[text,image]} must be read")
+	}
+	if !free.SupportsTools {
+		t.Fatalf("group/free supportsTools = false; tool_call:true must be read")
+	}
+	if !free.SupportsReasoning || strings.Join(free.ReasoningLevels, ",") != "high" {
+		t.Fatalf("reasoning = %v/%v, want true/[high]", free.SupportsReasoning, free.ReasoningLevels)
+	}
+	if free.Source != modelcfg.ProbeSourceUpstream {
+		t.Fatalf("source = %q, want upstream (the entry published every group)", free.Source)
+	}
+
+	// A model whose entry declares no modalities (7 in the fixture) never gains
+	// a fabricated modality from its name.
+	if row, ok := findProbeRow(probe, "moss/moss-speech"); ok && row.SupportsImage {
+		t.Fatalf("moss/moss-speech declares no modalities; image must not be invented: %+v", row)
+	}
+
+	// The 294 entries that declare image input through the object form are
+	// reported as image-capable — the regression the issue names.
+	if got := countProbeRows(probe, func(row modelcfg.ProbeModel) bool { return row.SupportsImage }); got != 294 {
+		t.Fatalf("image-capable rows = %d, want the fixture's 294", got)
+	}
+	if got := countProbeRows(probe, func(row modelcfg.ProbeModel) bool { return row.SupportsTools }); got != 365 {
+		t.Fatalf("tool-capable rows = %d, want 365 (tool_call:true on every entry)", got)
+	}
+}
+
+func findProbeRow(probe modelcfg.ProviderProbe, modelID string) (modelcfg.ProbeModel, bool) {
+	for _, row := range probe.ModelDetails {
+		if row.ModelID == modelID {
+			return row, true
+		}
+	}
+	return modelcfg.ProbeModel{}, false
+}
+
+func countProbeRows(probe modelcfg.ProviderProbe, accept func(modelcfg.ProbeModel) bool) int {
+	count := 0
+	for _, row := range probe.ModelDetails {
+		if accept(row) {
+			count++
+		}
+	}
+	return count
+}
+
+// TestProviderProbeReportsLabelInsteadOfID: a modelIds entry that names a
+// display name probes fine (the label resolves) but would execute nothing: the
+// resolver matches by id. The probe MUST name the wire id on a field-path issue
+// so the reader fixes the document before the first run (issue #82).
+func TestProviderProbeReportsLabelInsteadOfID(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		writeProbeJSON(w, map[string]any{"data": []any{
+			map[string]any{"id": "group/free", "display_name": "free", "context_window": 983040},
+			map[string]any{"id": "group/paid", "display_name": "paid"},
+		}})
+	}))
+	defer upstream.Close()
+
+	// The document saved the label the account's docs name ("free"), plus one id
+	// the upstream does not serve at all.
+	document := map[string]any{
+		"providers": []any{map[string]any{
+			"id":       "gw",
+			"api":      map[string]any{"type": "openai-chat-completions", "baseUrl": upstream.URL + "/v1"},
+			"access":   map[string]any{"type": "api-key", "env": "GW_KEY"},
+			"modelIds": []string{"free", "retired-model"},
+		}},
+	}
+	raw, err := json.Marshal(document)
+	if err != nil {
+		t.Fatalf("marshal document: %v", err)
+	}
+	service := buildProbeService(t, string(raw), map[string]string{"GW_KEY": "probe-key"})
+	probe, found, err := service.ProbeProvider(context.Background(), "gw")
+	if err != nil || !found {
+		t.Fatalf("ProbeProvider: found=%v err=%v", found, err)
+	}
+	if !probe.OK {
+		t.Fatalf("the mismatch is a configuration defect, not a failed probe: %+v", probe)
+	}
+	if len(probe.Issues) != 2 {
+		t.Fatalf("probe issues = %+v, want one per mismatched modelIds entry", probe.Issues)
+	}
+	byModel := map[string]string{}
+	for _, issue := range probe.Issues {
+		if issue.Field != "providers[gw].modelIds" {
+			t.Fatalf("issue field = %q, want the provider's modelIds path", issue.Field)
+		}
+		byModel[issue.Message] = issue.Field
+	}
+	var labelIssue, missingIssue bool
+	for message := range byModel {
+		if strings.Contains(message, `"free"`) && strings.Contains(message, `"group/free"`) {
+			labelIssue = true
+		}
+		if strings.Contains(message, `"retired-model"`) && strings.Contains(message, "not served") {
+			missingIssue = true
+		}
+	}
+	if !labelIssue || !missingIssue {
+		t.Fatalf("issues = %+v, want a display-name→id hint and a not-served notice", probe.Issues)
+	}
+	// A correct document answers no such issue.
+	correct := map[string]any{
+		"providers": []any{map[string]any{
+			"id":       "gw",
+			"api":      map[string]any{"type": "openai-chat-completions", "baseUrl": upstream.URL + "/v1"},
+			"access":   map[string]any{"type": "api-key", "env": "GW_KEY"},
+			"modelIds": []string{"group/free"},
+		}},
+	}
+	correctRaw, _ := json.Marshal(correct)
+	clean, _, err := buildProbeService(t, string(correctRaw), map[string]string{"GW_KEY": "probe-key"}).
+		ProbeProvider(context.Background(), "gw")
+	if err != nil {
+		t.Fatalf("ProbeProvider (correct document): %v", err)
+	}
+	if len(clean.Issues) != 0 {
+		t.Fatalf("a correct document must not carry a mismatch issue: %+v", clean.Issues)
+	}
+	if clean.HasMore {
+		t.Fatal("a single-page catalog must not be reported as paginated")
+	}
+}
+
+// TestProviderProbeDoesNotCallAnUnseenIDNotServedOnAPaginatedAnswer: with
+// `has_more:true` the probe saw one page, not the whole catalog. An id absent
+// from that page may be served later, so the issue must say "not in the
+// discovered page" instead of the stronger, false "not served".
+func TestProviderProbeDoesNotCallAnUnseenIDNotServedOnAPaginatedAnswer(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		writeProbeJSON(w, map[string]any{
+			"data":     []any{map[string]any{"id": "page-one-model"}},
+			"has_more": true, "first_id": "page-one-model", "last_id": "page-one-model",
+		})
+	}))
+	defer upstream.Close()
+
+	document := map[string]any{
+		"providers": []any{map[string]any{
+			"id":       "gw",
+			"api":      map[string]any{"type": "anthropic-messages", "baseUrl": upstream.URL},
+			"access":   map[string]any{"type": "api-key", "env": "GW_KEY"},
+			"modelIds": []string{"page-one-model", "second-page-model"},
+		}},
+	}
+	raw, err := json.Marshal(document)
+	if err != nil {
+		t.Fatalf("marshal document: %v", err)
+	}
+	probe, found, err := buildProbeService(t, string(raw), map[string]string{"GW_KEY": "probe-key"}).
+		ProbeProvider(context.Background(), "gw")
+	if err != nil || !found {
+		t.Fatalf("ProbeProvider: found=%v err=%v", found, err)
+	}
+	if !probe.OK || !probe.HasMore {
+		t.Fatalf("probe = %+v, want ready with hasMore=true", probe)
+	}
+	if len(probe.Issues) != 1 {
+		t.Fatalf("probe issues = %+v, want one for the unseen id", probe.Issues)
+	}
+	message := probe.Issues[0].Message
+	if !strings.Contains(message, `"second-page-model"`) || !strings.Contains(message, "not in the discovered page") {
+		t.Fatalf("message = %q, want the partial-page wording", message)
+	}
+	if strings.Contains(message, "not served") {
+		t.Fatalf("message = %q, must not claim an unseen id is not served when has_more=true", message)
 	}
 }

@@ -100,9 +100,12 @@ import {
   capabilityDraftSummary,
   draftOfProbeRow,
   probeCapabilitySummary,
+  probeModelLabel,
+  probeModelMatchesQuery,
   probeRowOf,
   probeSourceHint,
   probeSourceLabel,
+  resolveProbeReference,
   type ProbeCapabilityDraft,
 } from "../data/probe-capabilities";
 import { store } from "../data/store";
@@ -3045,10 +3048,35 @@ const runProviderAddProbe = async () => {
     const live = probe.models ?? [];
     const liveSet = new Set(live);
     const picked = providerAddModelIds().filter((modelId) => liveSet.has(modelId));
+    // The typed reference may be the upstream's display name rather than the
+    // wire id (`free` labels the entry served as `group/free`, issue #82), or a
+    // different case of the wire id. Resolve it against the answered lineup and
+    // carry the ID into the selection: the saved document, the selection fact
+    // and the request body all use the id. A resolved id that differs from the
+    // typed reference is pushed even when matchedBy is "id" (a case-insensitive
+    // id is still normalized to the exact wire id).
+    const reference = resolveProbeReference(probe, seed);
+    if (reference.ambiguous) {
+      providerAddProbeFailed.set(true);
+      providerAddError.set(
+        `「${seed}」对应多个模型，请在下一步选择，或填写模型 ID。`,
+      );
+      providerAddStep.set("models");
+      return;
+    }
+    const resolved = reference.matched?.modelId ?? "";
+    if (resolved && liveSet.has(resolved) && !picked.includes(resolved)) picked.push(resolved);
     const recommended = providerAddPresetModelIds().filter((modelId) => liveSet.has(modelId));
     providerAddModelIds.set(picked.length > 0 ? picked : recommended);
     providerAddProbeFailed.set(false);
     providerAddError.set(null);
+    if (resolved && resolved !== seed) {
+      const label = reference.matched?.matchedBy === "display_name" ? "上游显示名" : "上游模型引用";
+      store.flash({
+        tone: "success",
+        text: `${label}「${seed}」对应模型 ID ${resolved}，已按 ID 选中。`,
+      });
+    }
     // A new probe answers a new lineup: capability drafts belong to the models
     // the previous probe answered, so they are dropped (the rows re-seed from
     // the new probe).
@@ -4049,7 +4077,7 @@ function ProviderAddDiscoverStep() {
       <Field
         label="探测用模型 ID"
         required
-        hint="探测要求 Provider 至少声明一个模型；成功后会在下一步换成服务端返回的清单。"
+        hint="探测要求 Provider 至少声明一个模型；成功后会在下一步换成服务端返回的清单。可以填上游清单里的 ID，也可以填它发布的显示名（例如 free），探测后会自动换成 ID。"
       >
         <Input
           testID="provider-add-seed-model"
@@ -4110,11 +4138,13 @@ function ProviderAddDiscoverStep() {
 function ProviderAddModelsStep() {
   const selected = () => providerAddModelIds();
   const available = () => providerAddAvailableModels();
-  const filtered = () => {
-    const query = providerAddModelQuery().trim().toLowerCase();
-    if (!query) return available();
-    return available().filter((modelId) => modelId.toLowerCase().includes(query));
-  };
+  // The filter matches both the wire id and the upstream's published label: a
+  // reader who knows the model as `free` finds `group/free` without typing the
+  // id (issue #82).
+  const filtered = () =>
+    available().filter((modelId) =>
+      probeModelMatchesQuery(providerAddProbeRow(modelId), modelId, providerAddModelQuery()),
+    );
   const recommended = () => providerAddPresetModelIds();
   return (
     <View style={{ gap: space.lg }}>
@@ -4163,7 +4193,7 @@ function ProviderAddModelsStep() {
           testID="provider-add-model-search"
           accessibilityLabel="搜索模型"
           value={providerAddModelQuery()}
-          placeholder="搜索模型 ID…"
+          placeholder="搜索模型 ID 或上游显示名…"
           size="field"
           height={fieldHeightProp()}
           onChange={(value) => providerAddModelQuery.set(value)}
@@ -4195,10 +4225,18 @@ function ProviderAddModelsStep() {
                   <Checkbox
                     testID={`provider-add-model-${modelId()}`}
                     checked={selected().includes(modelId())}
-                    label={modelId()}
-                    accessibilityLabel={`选择模型 ${modelId()}`}
+                    label={probeModelLabel(row(), modelId())}
+                    accessibilityLabel={`选择模型 ${probeModelLabel(row(), modelId())}`}
                     onChange={(checked) => toggleProviderAddModel(modelId(), checked)}
                   />
+                  <If when={probeModelLabel(row(), modelId()) !== modelId()}>
+                    <Text
+                      testID={`provider-add-model-id-${modelId()}`}
+                      style={{ fontFamily: font.mono, fontSize: typeScale.xs, color: color.mutedForeground, paddingLeft: space.lg }}
+                    >
+                      {modelId()}
+                    </Text>
+                  </If>
                   <View
                     testID={`provider-add-model-facts-${modelId()}`}
                     style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap", paddingLeft: space.lg }}

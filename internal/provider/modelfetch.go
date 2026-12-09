@@ -19,9 +19,16 @@
 // "how large / what can they do":
 //
 //   - OpenAI-compatible extensions: context_window / max_output_tokens /
-//     capabilities / supports_reasoning and their common spellings;
+//     context_length (OpenRouter's catalog spelling) / capabilities /
+//     supports_reasoning / tool_call and their common spellings;
 //   - Anthropic's official model fields: max_input_tokens / max_tokens /
-//     capabilities{image_input,thinking,tool_use,...};
+//     capabilities{image_input,pdf_input,thinking,structured_outputs,effort,
+//     batch,citations,code_execution,context_management,server_tools}. The
+//     official capability set carries NO client-tool key (there is no
+//     `tool_use`: client tool support is not published on /v1/models), so this
+//     parser leaves tool support unpublished for an official Anthropic answer
+//     and the merge layer fills it from the catalog or the conservative
+//     default. `tool_use` is still read as a third-party gateway alias;
 //   - Ollama's richer catalog shape: data or models entries carrying details /
 //     model_info (for example `llama.context_length`).
 //
@@ -39,6 +46,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -91,17 +99,20 @@ type RemoteModel struct {
 
 // FetchRemoteModels queries baseURL (with protocol selecting the URL shape and
 // auth header convention) for its model catalog and returns the entries sorted
-// by id and deduplicated. protocol may be empty, a canonical value ("openai",
+// by id and deduplicated. The second result reports the upstream's `has_more`:
+// false means this is the complete catalog; true means the answer is one page
+// and a caller that needs a complete lineup MUST NOT report an unseen id as
+// "not served". protocol may be empty, a canonical value ("openai",
 // "openai/resp_api", "anthropic"), or a raw alias — it is normalized first, and
 // the Responses protocol shares the Chat Completions /models path. An empty
 // apiKey sends no auth header (local gateways like Ollama need none).
-func FetchRemoteModels(ctx context.Context, baseURL, protocol, apiKey string) ([]RemoteModel, error) {
+func FetchRemoteModels(ctx context.Context, baseURL, protocol, apiKey string) ([]RemoteModel, bool, error) {
 	if strings.TrimSpace(baseURL) == "" {
-		return nil, fmt.Errorf("no base URL configured for model discovery")
+		return nil, false, fmt.Errorf("no base URL configured for model discovery")
 	}
 	canonical, err := NormalizeProtocol(protocol)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	base := strings.TrimRight(baseURL, "/")
 	path, auth := "/models", func(req *http.Request, key string) {
@@ -120,7 +131,7 @@ func FetchRemoteModels(ctx context.Context, baseURL, protocol, apiKey string) ([
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+path, nil)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	req.Header.Set("Accept", "application/json")
 	if apiKey != "" {
@@ -129,22 +140,22 @@ func FetchRemoteModels(ctx context.Context, baseURL, protocol, apiKey string) ([
 
 	resp, err := (&http.Client{Timeout: remoteModelListTimeout}).Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("model discovery request failed: %w", err)
+		return nil, false, fmt.Errorf("model discovery request failed: %w", err)
 	}
 	defer resp.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil {
-		return nil, fmt.Errorf("model discovery read failed: %w", err)
+		return nil, false, fmt.Errorf("model discovery read failed: %w", err)
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("model discovery: %s %s returned %d", req.Method, path, resp.StatusCode)
+		return nil, false, fmt.Errorf("model discovery: %s %s returned %d", req.Method, path, resp.StatusCode)
 	}
-	models, err := parseRemoteModels(body)
+	models, hasMore, err := parseRemoteModels(body)
 	if err != nil {
-		return nil, fmt.Errorf("model discovery: %w", err)
+		return nil, false, fmt.Errorf("model discovery: %w", err)
 	}
 	sort.Slice(models, func(i, j int) bool { return models[i].ID < models[j].ID })
-	return models, nil
+	return models, hasMore, nil
 }
 
 // parseRemoteModels decodes one model-list body. The two document shapes in
@@ -152,20 +163,23 @@ func FetchRemoteModels(ctx context.Context, baseURL, protocol, apiKey string) ([
 // `{"models":[...]}` (Ollama's /api/tags). Each entry is decoded as a generic
 // object so non-standard capability keys can be read without a schema per
 // vendor; an unrecognized shape is an error (discovery must not report an empty
-// success), while unrecognized per-entry fields are ignored.
-func parseRemoteModels(body []byte) ([]RemoteModel, error) {
+// success), while unrecognized per-entry fields are ignored. The second result
+// is the envelope's `has_more`: true means the entries are one page, not the
+// whole catalog.
+func parseRemoteModels(body []byte) ([]RemoteModel, bool, error) {
 	dec := json.NewDecoder(bytes.NewReader(body))
 	dec.UseNumber()
 	var envelope map[string]any
 	if err := dec.Decode(&envelope); err != nil {
-		return nil, fmt.Errorf("unexpected response shape: %w", err)
+		return nil, false, fmt.Errorf("unexpected response shape: %w", err)
 	}
+	hasMore, _ := boolOf(envelope["has_more"])
 	entries, ok := jsonList(envelope["data"])
 	if !ok {
 		entries, ok = jsonList(envelope["models"])
 	}
 	if !ok {
-		return nil, fmt.Errorf("unexpected response shape: no data or models array")
+		return nil, false, fmt.Errorf("unexpected response shape: no data or models array")
 	}
 	seen := make(map[string]struct{}, len(entries))
 	out := make([]RemoteModel, 0, len(entries))
@@ -189,7 +203,88 @@ func parseRemoteModels(body []byte) ([]RemoteModel, error) {
 		model.Properties = remoteModelPropertiesOf(entry)
 		out = append(out, model)
 	}
-	return out, nil
+	return out, hasMore, nil
+}
+
+// ResolveRemoteModel maps a model reference onto one discovered entry and
+// reports how it matched: "id" or "display_name".
+//
+// The wire identity is the id: a selection, a document modelIds entry and the
+// request body all carry the id /models answered. `display_name` is a human
+// label the gateway publishes beside it (a real gateway serves the id
+// `group/free` with the label `free`, issue #82), and `name` is only another
+// spelling of the id at parse time (parseRemoteModels reads it as an id
+// fallback, never as a separate label). A caller that holds only the label — an
+// operator reading the upstream's own docs, a test harness configured with
+// KEEL_AITEST_MODEL=free — resolves it here and MUST use the returned ID
+// downstream.
+//
+// The order is exact id, case-insensitive id, then exact and case-insensitive
+// display name. A reference that matches two entries of the same kind (several
+// ids can share one label: 82 label groups repeat across the real 365-model
+// catalog) is ErrRemoteModelAmbiguous rather than a guess.
+func ResolveRemoteModel(models []RemoteModel, query string) (RemoteModel, string, error) {
+	trimmed := strings.TrimSpace(query)
+	if trimmed == "" {
+		return RemoteModel{}, "", ErrRemoteModelNotFound
+	}
+	idMatchers := []func(RemoteModel) bool{
+		func(model RemoteModel) bool { return model.ID == trimmed },
+		func(model RemoteModel) bool { return strings.EqualFold(model.ID, trimmed) },
+	}
+	for _, accept := range idMatchers {
+		model, count := matchingRemoteModel(models, accept)
+		switch count {
+		case 1:
+			return model, "id", nil
+		case 0:
+		default:
+			return RemoteModel{}, "", fmt.Errorf("%w: %q names %d models by id", ErrRemoteModelAmbiguous, trimmed, count)
+		}
+	}
+	nameMatchers := []func(RemoteModel) bool{
+		func(model RemoteModel) bool { return model.DisplayName != "" && model.DisplayName == trimmed },
+		func(model RemoteModel) bool {
+			return model.DisplayName != "" && strings.EqualFold(model.DisplayName, trimmed)
+		},
+	}
+	for _, accept := range nameMatchers {
+		model, count := matchingRemoteModel(models, accept)
+		switch count {
+		case 1:
+			return model, "display_name", nil
+		case 0:
+		default:
+			return RemoteModel{}, "", fmt.Errorf("%w: %q names %d models by display name", ErrRemoteModelAmbiguous, trimmed, count)
+		}
+	}
+	return RemoteModel{}, "", ErrRemoteModelNotFound
+}
+
+// ErrRemoteModelNotFound reports a reference the upstream catalog does not
+// serve (neither by id nor by label).
+var ErrRemoteModelNotFound = errors.New("no discovered model matches")
+
+// ErrRemoteModelAmbiguous reports a reference that names more than one entry;
+// the caller must ask for the id.
+var ErrRemoteModelAmbiguous = errors.New("model reference is ambiguous")
+
+// matchingRemoteModel counts the entries a predicate accepts, stopping at two
+// (the caller only needs "zero, one, or many").
+func matchingRemoteModel(models []RemoteModel, accept func(RemoteModel) bool) (RemoteModel, int) {
+	var found RemoteModel
+	count := 0
+	for _, model := range models {
+		if !accept(model) {
+			continue
+		}
+		count++
+		if count > 1 {
+			return RemoteModel{}, count
+		}
+		found = model
+	}
+	return found, count
 }
 
 // remoteModelPropertiesOf reads the recognized capability fields out of one
@@ -201,6 +296,14 @@ func remoteModelPropertiesOf(entry map[string]any) *RemoteModelProperties {
 	var props RemoteModelProperties
 	props.ContextWindow = firstInt(scopes, "context_window", "contextWindow", "max_context_window",
 		"max_context_tokens", "max_input_tokens", "maxInputTokens", "input_tokens")
+	if props.ContextWindow == 0 {
+		// OpenRouter's catalog shape names the window `context_length` on the
+		// entry, with a provider-scoped twin at `top_provider.context_length`.
+		// Both scopes are scanned, but only as a fallback: an explicit window
+		// key above wins wherever it appears (a payload that publishes both must
+		// not lose the narrower declaration to the catalog-wide one).
+		props.ContextWindow = firstInt(scopes, "context_length")
+	}
 	props.MaxOutputTokens = firstInt(scopes, "max_output_tokens", "maxOutputTokens", "max_tokens",
 		"maxTokens", "max_completion_tokens", "output_tokens")
 	if ollama := ollamaContextLength(entry); ollama > props.ContextWindow {
@@ -228,10 +331,42 @@ func remoteModelPropertiesOf(entry map[string]any) *RemoteModelProperties {
 			props.InputModalities = removeModality(props.InputModalities, "image")
 		}
 	}
-	if v, ok := firstBool(scopes, "supports_tools", "supports_tool_calling", "supports_tool_use",
-		"tool_calling", "tool_use", "function_calling", "tools"); ok {
-		props.SupportsTools = &v
-	} else if v, nested := nestedSupported(scopes, "tools", "tool_use", "tool_calling"); nested {
+	// The official Anthropic capability set names PDF input explicitly
+	// (`capabilities.pdf_input`, the same {supported: bool} object as
+	// image_input), so it joins the modality set exactly like the image
+	// boolean: a published boolean is a published modality decision.
+	pdfSupport, hasPDF := firstBool(scopes, "supports_pdf", "pdf_input", "pdfs")
+	if !hasPDF {
+		if v, nested := nestedSupported(scopes, "pdf_input", "pdfs"); nested {
+			pdfSupport, hasPDF = v, true
+		}
+	}
+	if hasPDF {
+		if props.InputModalities == nil {
+			props.InputModalities = []string{"text"}
+		}
+		if pdfSupport {
+			props.InputModalities = appendModality(props.InputModalities, "pdf")
+		} else {
+			props.InputModalities = removeModality(props.InputModalities, "pdf")
+		}
+	}
+	// Tool support is published under several spellings, from the narrow
+	// `supports_tool_calling` (a client-tool declaration) down to the broad
+	// `tool_call` / `tools` names. Precedence is by spelling across EVERY
+	// capability scope, not by scope: a container's narrower claim MUST beat
+	// the entry's broader one (issue #82 review P2-3). The tiers are:
+	// supports_* first, the common `tool_calling`/`tool_use` aliases second,
+	// and `tool_call`/`tools` last.
+	//
+	// `tool_use` is NOT an official Anthropic capability key: the official
+	// ModelCapabilities set is batch, citations, code_execution,
+	// context_management, effort, image_input, pdf_input, server_tools,
+	// structured_outputs and thinking, and client tool support is not published
+	// on /v1/models at all. The key stays here only as a third-party gateway
+	// alias; an official Anthropic answer therefore leaves SupportsTools nil and
+	// the catalog/heuristic layers supply the fact.
+	if v, ok := firstToolSupport(scopes); ok {
 		props.SupportsTools = &v
 	} else if v, ok := supportedParameter(scopes, "tools", "tool_choice", "function_calling"); ok {
 		props.SupportsTools = &v
@@ -323,28 +458,47 @@ func ollamaContextLength(entry map[string]any) int {
 	return 0
 }
 
-// modalitiesOf collects a declared input-modality list: the entry's own
-// modalities arrays and the capability object's known keys.
+// modalitiesOf collects a declared input-modality list. Two wire shapes are in
+// circulation (issue #82): a flat array (`modalities: ["text","image"]`,
+// `input_modalities: [...]`) and the gateway object
+// `modalities: {input: [...], output: [...]}`. Both are read; only the input
+// key of the object form is a fact this parser records (output modalities are
+// not a probe field today), and an unknown key inside the object is ignored.
 func modalitiesOf(scopes []map[string]any) ([]string, bool) {
 	var out []string
 	declared := false
 	for _, scope := range scopes {
 		for _, key := range []string{"input_modalities", "modalities", "supported_modalities"} {
-			list, ok := jsonList(scope[key])
+			if list, ok := jsonList(scope[key]); ok {
+				declared = true
+				out = appendModalityList(out, list)
+				continue
+			}
+			nested, ok := scope[key].(map[string]any)
 			if !ok {
 				continue
 			}
-			declared = true
-			for _, raw := range list {
-				text, ok := raw.(string)
-				if !ok {
-					continue
+			for _, nestedKey := range []string{"input", "input_modalities"} {
+				if list, ok := jsonList(nested[nestedKey]); ok {
+					declared = true
+					out = appendModalityList(out, list)
 				}
-				out = appendModality(out, normalizeModality(text))
 			}
 		}
 	}
 	return out, declared
+}
+
+// appendModalityList normalizes and merges one declared string list.
+func appendModalityList(out []string, list []any) []string {
+	for _, raw := range list {
+		text, ok := raw.(string)
+		if !ok {
+			continue
+		}
+		out = appendModality(out, normalizeModality(text))
+	}
+	return out
 }
 
 // nestedLevels reads a level list from a nested reasoning/thinking object
@@ -397,6 +551,37 @@ func firstBool(scopes []map[string]any, keys ...string) (bool, bool) {
 		for _, key := range keys {
 			if value, ok := boolOf(scope[key]); ok {
 				return value, true
+			}
+		}
+	}
+	return false, false
+}
+
+// firstToolSupport resolves tool support by spelling tier, across every
+// capability scope: supports_tools/supports_tool_calling/supports_tool_use,
+// then tool_calling/tool_use/function_calling, then tool_call/tools. Each key
+// accepts a boolean or a {supported: bool} object. Scanning a tier across all
+// scopes before the next tier is what makes a narrow container claim
+// (capabilities.supports_tool_calling:false) beat a broad entry claim
+// (tool_call:true); scanning scope by scope would let the entry's broad key win
+// first.
+func firstToolSupport(scopes []map[string]any) (bool, bool) {
+	tiers := [][]string{
+		{"supports_tools", "supports_tool_calling", "supports_tool_use"},
+		{"tool_calling", "tool_use", "function_calling"},
+		{"tool_call", "tools"},
+	}
+	for _, keys := range tiers {
+		for _, scope := range scopes {
+			for _, key := range keys {
+				if value, ok := boolOf(scope[key]); ok {
+					return value, true
+				}
+				if nested, ok := scope[key].(map[string]any); ok {
+					if value, ok := boolOf(nested["supported"]); ok {
+						return value, true
+					}
+				}
 			}
 		}
 	}

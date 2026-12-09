@@ -31,6 +31,94 @@ export interface ProbeCapabilityDraft {
   supportsTools: boolean;
 }
 
+/** A model reference resolved against a probe's discovered entries: the wire id
+ * a request must carry, and how the reference matched ("id" or
+ * "display_name"). */
+export interface ResolvedProbeReference {
+  modelId: string;
+  /** "id": the reference was already the wire id. "display_name": the reader
+   * typed the upstream's human label (`free` for the id `group/free`). */
+  matchedBy: "id" | "display_name";
+}
+
+/** Resolve a typed model reference onto one discovered entry (issue #82).
+ *
+ * The wire identity is the id: a saved `modelIds` entry, a selection fact and
+ * the request body all carry the id `/models` answered. An upstream may serve
+ * the id `group/free` under the label `free`; a reader who types the label must
+ * still save the id. The order is exact id, case-insensitive id, exact display
+ * name, then case-insensitive display name. A label several entries share is
+ * ambiguous (`matched: null, ambiguous: true`): the caller must ask for the
+ * id instead of guessing. A reference that matches nothing answers null with
+ * ambiguous=false. */
+export function resolveProbeReference(
+  probe: ProviderProbeView | undefined,
+  reference: string,
+): { matched: ResolvedProbeReference | null; ambiguous: boolean } {
+  const trimmed = reference.trim();
+  if (!probe || !trimmed) return { matched: null, ambiguous: false };
+  // A server that answers only `models` (no `modelDetails`) has no label to
+  // resolve: the id list is still the exact set the probe answered, so an id
+  // reference resolves against it and a label reference does not. This is the
+  // one allowed compatibility shim — a pure id lookup over the wire's own id
+  // list, no fabricated row (never a label invented from an id).
+  const rows: ProbeModelView[] =
+    (probe.modelDetails ?? []).length > 0
+      ? probe.modelDetails ?? []
+      : (probe.models ?? []).map((modelId) => ({
+          modelId,
+          contextWindow: 0,
+          maxOutputTokens: 0,
+          supportsReasoning: false,
+          reasoningLevels: [],
+          supportsImage: false,
+          supportsTools: false,
+          source: "heuristic" as const,
+        }));
+  const ids = [
+    (row: ProbeModelView) => row.modelId === trimmed,
+    (row: ProbeModelView) => row.modelId.toLowerCase() === trimmed.toLowerCase(),
+  ];
+  for (const accept of ids) {
+    const matches = rows.filter(accept);
+    if (matches.length === 1) return { matched: { modelId: matches[0].modelId, matchedBy: "id" }, ambiguous: false };
+    if (matches.length > 1) return { matched: null, ambiguous: true };
+  }
+  const names = [
+    (row: ProbeModelView) => row.displayName === trimmed,
+    (row: ProbeModelView) => (row.displayName ?? "").toLowerCase() === trimmed.toLowerCase(),
+  ];
+  for (const accept of names) {
+    const matches = rows.filter((row) => (row.displayName ?? "") !== "" && accept(row));
+    if (matches.length === 1) {
+      return { matched: { modelId: matches[0].modelId, matchedBy: "display_name" }, ambiguous: false };
+    }
+    if (matches.length > 1) return { matched: null, ambiguous: true };
+  }
+  return { matched: null, ambiguous: false };
+}
+
+/** The label a reader sees for a discovered model: the upstream's display name
+ * when it published one, else the id. The id stays the identity (a tooltip or
+ * mono line carries it beside the label). */
+export function probeModelLabel(row: ProbeModelView | null, modelId: string): string {
+  const name = row?.displayName?.trim();
+  return name && name.length > 0 ? name : modelId;
+}
+
+/** Whether a discovery query matches one model's id or its published label.
+ * The model step filters on both: a reader who knows the model as `free` finds
+ * `group/free` without typing the wire identity. */
+export function probeModelMatchesQuery(
+  row: ProbeModelView | null,
+  modelId: string,
+  query: string,
+): boolean {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return true;
+  return modelId.toLowerCase().includes(needle) || (row?.displayName ?? "").toLowerCase().includes(needle);
+}
+
 /** The probe row for one model id, or null when the probe answered no facts
  * for it (a manual model, or an older server that sent only `models`). */
 export function probeRowOf(
@@ -66,7 +154,7 @@ export function probeSourceHint(source: ProbeModelSource | string | undefined): 
     case "user":
       return "配置里已经为这个模型声明过能力，保存后按它执行。";
     case "upstream":
-      return "上游的模型清单发布了这些参数；未发布的项由内置目录补全。";
+      return "这一行有上游发布的参数；上游没发布的组由内置目录或保守默认补全（来源只标最强层）。";
     case "catalog":
       return "上游没发布参数，这里用的是内置目录对同名模型的记录。";
     default:
