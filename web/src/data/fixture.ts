@@ -650,6 +650,12 @@ export class FixtureClient implements SettingsApi, BoardApi {
      * one chosen settings save that answers 409. They change timing/failure
      * only, never the shapes the UI reads. */
     private readonly options: FixtureOptions = {},
+    /** `?fixture=1&headings=1`: one session whose assistant reply is Markdown
+     * with an h1, so the transcript's largest line box (TextView's h1, 34px) is
+     * exercised — the top veil's height bound (issue #124 P2). Evidence only;
+     * the default fixture is unchanged. Last so the existing call sites keep
+     * their argument order. */
+    private readonly headingFixtures = false,
   ) {
     if (this.options.noDefaultSelection) delete this.settingsState.document.selection;
     if (this.options.incompleteProvider) {
@@ -685,6 +691,7 @@ export class FixtureClient implements SettingsApi, BoardApi {
     }
     this.seed();
     if (this.stressMessages > 0) this.seedStress(this.stressMessages);
+    if (this.headingFixtures) this.seedHeadings();
   }
 
   async probe(): Promise<"ok" | "auth" | "down"> {
@@ -2919,6 +2926,44 @@ export class FixtureClient implements SettingsApi, BoardApi {
       });
     }
     this.add("stress-1000", `${turns * 2} 条消息（压测）`, events);
+  }
+
+  /** Evidence only (`?fixture=1&headings=1`): a long-enough session whose tail
+   * is a Markdown h1 (34px line box) plus a tall inline `<img height="120">`,
+   * so the top veil's text bound (h1, 34px) and the documented media exemption
+   * (a block image may exceed the line box; the viewport clips it, the veil
+   * does not claim it) can both be measured. Repeated so the list is taller
+   * than the viewport and can scroll. */
+  private seedHeadings() {
+    const base = Date.now();
+    const events: Array<{ kind: string; payload: unknown }> = [];
+    for (let i = 0; i < 12; i += 1) {
+      const at = base - (12 - i) * 30_000;
+      events.push({
+        kind: "user.message",
+        payload: { text: `标题行样例 ${i + 1}：确认顶边高度覆盖最大行盒。`, requestId: `heading-${i + 1}`, delivery: "queue", timestamp: at },
+      });
+      events.push({
+        kind: "assistant.message",
+        payload: {
+          role: "assistant",
+          content: [
+            {
+              type: "text",
+              text: `# 一级标题 ${i + 1}\n\n<img src="${this.imageURL}" height="120" alt="媒体样例 ${i + 1}" />\n\n正文一段，用来把一级标题推送进视口顶部。`,
+            },
+          ],
+          inputSeqs: [i * 2 + 1],
+          stopReason: "end_turn",
+          timestamp: at + 800,
+        },
+      });
+      events.push({
+        kind: "run.finished",
+        payload: { turns: 1, tokensIn: 60, tokensOut: 20, stopReason: "done", durationMs: 800, provider: "s2api", model: "deepseek-v4.1-flash", timestamp: at + 900 },
+      });
+    }
+    this.add("headings", "标题行高度（压测）", events);
   }
 
   private seed() {

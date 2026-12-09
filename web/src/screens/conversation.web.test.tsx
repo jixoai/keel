@@ -97,6 +97,112 @@ function expectNoHeaderBleed(
   return { header: header!, viewport: viewport! };
 }
 
+/** Scroll until a transcript text leaf's line box straddles the clip top (its
+ * top above the edge, its bottom below), so the veil test measures a real cut
+ * line instead of an empty list. Returns the leaf's text, or null when the list
+ * cannot be positioned (a short session). The scroll distance is positive
+ * forward (content moves up); `view.scroll` moves a leaf's y by `-distance`. */
+/** Scroll until a transcript text leaf's line box straddles the clip top (its
+ * top above the edge, its bottom below), so the veil test measures a real cut
+ * line instead of an empty list. Returns the leaf's text, or null when no
+ * straddle can be produced (then the caller fails — an empty list is vacuous).
+ * `view.scroll(d)` is a drag: it moves a leaf's y by `-d`, so a positive `d`
+ * raises content toward the edge. */
+async function alignStraddlingLeafToClipTop(
+  view: Awaited<ReturnType<typeof open>>,
+  top: number,
+): Promise<string | null> {
+  const leaves = () => {
+    const out: Array<{ text: string; y: number; height: number }> = [];
+    for (const text of [...new Set(view.texts())]) {
+      if (!text.trim()) continue;
+      const scoped = `id:conversation-list >> text:${text}`;
+      if (view.count(scoped) !== 1) continue;
+      const box = view.layout(scoped);
+      if (!box) continue;
+      // A straddling leaf IS clipped by definition (the clip top cuts it), so
+      // never filter on `clipped` here — that would discard the very leaf the
+      // assertion must measure.
+      out.push({ text, y: box.y, height: box.height });
+    }
+    return out;
+  };
+  const straddles = (leaf: { y: number; height: number }) => leaf.y < top && leaf.y + leaf.height > top;
+  for (let pass = 0; pass < 80; pass += 1) {
+    const all = leaves();
+    const cut = all.filter(straddles);
+    if (cut.length > 0) return cut[0].text;
+    // The nearest leaf whose top is still below the edge: nudge it up by a
+    // small step (≤ 6px, less than any line box) so it crosses the line without
+    // jumping over it. Recompute every pass as rows recycle.
+    const below = all
+      .filter((leaf) => leaf.y >= top && leaf.y < top + 400)
+      .sort((a, b) => a.y - b.y)[0];
+    if (!below) return null;
+    const step = Math.max(1, Math.min(6, Math.round(below.y - top) + 2));
+    await view.scroll("id:conversation-list", step);
+    await view.wait(150);
+  }
+  const cut = leaves().filter(straddles);
+  return cut.length > 0 ? cut[0].text : null;
+}
+
+/** Design §3.5: no half-line at the clip top. The veil must cover at least one
+ * full transcript line box (the h1 line box, 34px) and its near edge must be
+ * ≥0.9 opaque, so a cut line's visible remnant stays close to the background.
+ * This case asserts the geometry + near-edge alpha, and — crucially — that a
+ * text leaf actually straddles the clip top after alignment (an empty straddle
+ * list would make the check vacuous). The pixel-level oracle (no glyph ink,
+ * residual ≤ background + 8) is `scripts/conversation-top-veil-evidence.mjs`
+ * (`--after-only`), committed and run as a gate that exits non-zero on excess. */
+function expectNoSlicedGlyphs(
+  view: Awaited<ReturnType<typeof open>>,
+  label: string,
+  alignedLeaf: string | null,
+) {
+  const viewport = view.layout("id:conversation-viewport");
+  const veil = view.layout("id:conversation-top-collar");
+  expect(viewport).toBeDefined();
+  // The veil is mounted whenever the reader is away from the top; it is
+  // suspended only while the keyboard focus is inside the transcript.
+  expect({ label, veil: view.shows("id:conversation-top-collar") }).toEqual({ label, veil: true });
+  expect(veil).toBeDefined();
+  // At least one full transcript line box: the h1 line box is 34px, so the veil
+  // must be tall enough that a heading straddling the top is inside the strong
+  // section (conversation.tsx derives its height from the type scale).
+  expect({ label, veilHeight: veil!.height >= 34 }).toEqual({ label, veilHeight: true });
+  const top = viewport!.y;
+  // The veil's own placement: flush with the clip top (within a pixel).
+  expect({ label, veilTop: Math.abs(veil!.y - top) <= 1 }).toEqual({ label, veilTop: true });
+  // The near edge (the first 2px step) carries the alpha that hides a cut
+  // line's remnant. `viewStyle` reports the color as `#rrggbbaa`.
+  const edge = view.viewStyle("id:conversation-top-collar-edge")?.backgroundColor ?? null;
+  expect({ label, edge }).not.toEqual({ label, edge: null });
+  const edgeAlpha = edge && edge.length === 9 ? parseInt(edge.slice(7), 16) / 255 : 1;
+  expect({ label, edgeAlpha: edgeAlpha >= 0.9 }).toEqual({ label, edgeAlpha: true });
+  // Alignment must have produced a real straddling leaf: this is what makes the
+  // assertion non-vacuous.
+  expect({ label, alignedLeafDefined: alignedLeaf !== null }).toEqual({ label, alignedLeafDefined: true });
+  const straddling: string[] = [];
+  // Scoped to the transcript: the session-list row carries the same title text
+  // as the header, so an unscoped `text:` selector matches two views.
+  for (const text of [...new Set(view.texts())]) {
+    if (!text.trim()) continue;
+    const scoped = `id:conversation-list >> text:${text}`;
+    if (view.count(scoped) !== 1) continue;
+    const box = view.layout(scoped);
+    if (!box) continue;
+    if (box.y < top && bottom(box) > top) straddling.push(text);
+  }
+  // The list is non-empty, and the aligned leaf really intersects the edge.
+  expect({ label, straddling: straddling.length > 0 }).toEqual({ label, straddling: true });
+  expect({ label, alignedIntersects: straddling.includes(alignedLeaf!) }).toEqual({
+    label,
+    alignedIntersects: true,
+  });
+  return { straddling, veil: veil! };
+}
+
 test("WEB: 1280 长会话——底部与上滚后的消息文字都不进入表头", async () => {
   const view = await app(1280);
   if (!(await browserTarget(view))) return;
@@ -111,9 +217,13 @@ test("WEB: 1280 长会话——底部与上滚后的消息文字都不进入表�
   await view.scroll("id:conversation-list", -300);
   await view.wait(500);
   expectNoHeaderBleed(view, "scrolled up");
-  // The top fade is a hint for a long session away from the top; it must not
-  // become a hit target (the messages under it stay selectable/pressable).
-  expect(view.shows("id:conversation-top-collar")).toBe(true);
+  // Push a line to straddle the clip top, then assert the veil covers it
+  // (issue #124). Alignment makes the straddle list non-empty on purpose.
+  const top = view.layout("id:conversation-viewport")!.y;
+  const aligned = await alignStraddlingLeafToClipTop(view, top);
+  expectNoSlicedGlyphs(view, "scrolled up", aligned);
+  // It is a hint, never a hit target: `pointerEvents: "none"` in
+  // conversation.tsx, so the messages under it stay reachable.
 }, 120_000);
 
 test("WEB: 390 长会话——视口与表头同宽对齐，无横向滚动、无表头叠字", async () => {
@@ -136,6 +246,9 @@ test("WEB: 390 长会话——视口与表头同宽对齐，无横向滚动、�
   await view.scroll("id:conversation-list", -300);
   await view.wait(500);
   expectNoHeaderBleed(view, "390 scrolled up");
+  const top = view.layout("id:conversation-viewport")!.y;
+  const aligned = await alignStraddlingLeafToClipTop(view, top);
+  expectNoSlicedGlyphs(view, "390 scrolled up", aligned);
 }, 120_000);
 
 test("WEB: 1280 发布审批滚到底——可见的附件行不跨过表头下沿", async () => {

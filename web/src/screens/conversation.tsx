@@ -76,6 +76,9 @@ const now = signal(Date.now());
 // scroll writes it back — so the intent and the reading position can never
 // leak across sessions.
 const scroll = signal<ScrollState>({ intent: "following", offset: 0 });
+/** Whether the keyboard focus is inside the transcript: the top veil hides so
+ * the focused control's ring paints at full contrast. */
+const transcriptFocused = signal(false);
 /** Whether the content is taller than the viewport: the "回到底部" gate. */
 const overflowing = signal(false);
 /** The session whose saved position has already been handed to the list. */
@@ -226,11 +229,43 @@ function LoadingRows() {
   );
 }
 
-/** The viewport's top fade: content that is still above the fold dissolves
- * instead of being cut flat under the header. It is decorative only, so it
- * takes no hits (`pointerEvents: "none"`); the real guarantee is the clip box
- * (`conversation-viewport`), never this layer. Three 4px steps keep the fade
- * identical on hosts without gradient support. */
+/** The viewport's top veil: content that is still above the fold dissolves
+ * instead of being cut flat under the header. A cut glyph must be visually
+ * indistinguishable from the background, not merely below high contrast: the
+ * composite of the brightest glyph (luma 212) under alpha `a` over the dark
+ * background (22) is `a*22 + (1-a)*212`, so the strong section — one full
+ * tallest line box, see `TRANSCRIPT_MAX_LINE_BOX` — holds alpha ≥ 0.958, which
+ * lands every remnant row at ≤ 30 luma (background + 8). The strong section
+ * then tapers to 0 over 22px, so the veil reads as a fade, not a bar. All
+ * steps are 2px: no gradient support is assumed on any host. The veil is
+ * decorative only and takes no hits (`pointerEvents: "none"`); the clip box is
+ * the guarantee.
+ *
+ * While the keyboard focus is inside the transcript, the veil is suspended so
+ * the focus ring paints at full contrast; a 0.98 veil would otherwise reduce
+ * the ring's top stroke to ~25 luma against a 22 background. The reader is
+ * then actively navigating, and the ring's visibility is the stronger rule. */
+/** The tallest line box the transcript renders, in px. `MessageResponse`'s
+ * `TextView` gives h1 its built-in reading typography — 27px font × 1.25 line
+ * height = 33.75, i.e. a 34px line box — measured on the web target
+ * (`spanStyle("text:…").lineHeight === 34`). That heading scale is TextView's
+ * own, not a `typeScale` token (h2 is 20/27, h3 17/23, h4–6 15/20, and every
+ * plain part — paragraph 21, code 20, table cell 20, footer 20 — is shorter),
+ * so it is bounded here explicitly. The veil must cover one whole line box of
+ * whatever it cuts; a future renderer that exceeds 34px must raise this and the
+ * end-to-end bound is re-checked by the web suite (veil height ≥ 34). */
+const TRANSCRIPT_MAX_LINE_BOX = 34;
+const TOP_VEIL_STRONG_STEPS = Math.ceil(TRANSCRIPT_MAX_LINE_BOX / 2);
+/** 17 steps = 34px at 0.98 → 0.958: a 212-luma glyph composites to ≤ 30 in
+ * every strong row. Re-derive the endpoint if `TRANSCRIPT_MAX_LINE_BOX` moves:
+ * the last step must stay ≥ (glyphLuma - (background + budget)) / (glyphLuma -
+ * background) = 0.958 for budget 8. */
+const TOP_VEIL_STRONG_ALPHAS = Array.from({ length: TOP_VEIL_STRONG_STEPS }, (_, index) =>
+  Math.round((0.98 - ((0.98 - 0.958) * index) / (TOP_VEIL_STRONG_STEPS - 1)) * 1000) / 1000,
+);
+const TOP_VEIL_TAPER_ALPHAS = [0.94, 0.9, 0.84, 0.76, 0.66, 0.55, 0.44, 0.33, 0.22, 0.12, 0.04];
+const TOP_VEIL_ALPHAS = [...TOP_VEIL_STRONG_ALPHAS, ...TOP_VEIL_TAPER_ALPHAS];
+
 function ConversationTopCollar() {
   return (
     <View
@@ -240,15 +275,18 @@ function ConversationTopCollar() {
         top: 0,
         left: 0,
         right: 0,
-        height: 12,
+        height: TOP_VEIL_ALPHAS.length * 2,
         zIndex: zIndex.sticky,
         flexDirection: "column",
         pointerEvents: "none",
       }}
     >
-      <View style={{ height: 4, backgroundColor: alpha(color.background, 0.55) }} />
-      <View style={{ height: 4, backgroundColor: alpha(color.background, 0.3) }} />
-      <View style={{ height: 4, backgroundColor: alpha(color.background, 0.12) }} />
+      {TOP_VEIL_ALPHAS.map((value, index) => (
+        <View
+          testID={index === 0 ? "conversation-top-collar-edge" : undefined}
+          style={{ height: 2, backgroundColor: alpha(color.background, value) }}
+        />
+      ))}
     </View>
   );
 }
@@ -437,6 +475,8 @@ function LlmConversation(props: {
             its own scroll view inside this box; the box itself never scrolls. */}
         <View
           testID="conversation-viewport"
+          onFocusIn={() => transcriptFocused.set(true)}
+          onFocusOut={() => transcriptFocused.set(false)}
           style={{
             flex: 1,
             minWidth: 0,
@@ -495,7 +535,7 @@ function LlmConversation(props: {
           {/* The hint that more content sits above: only a long session that
               has actually left the top shows it, and it never intercepts a
               press (the clip box does the real work). */}
-          <If when={overflowing() && scroll().offset > 0}>
+          <If when={overflowing() && scroll().offset > 0 && !transcriptFocused()}>
             <ConversationTopCollar />
           </If>
         </View>

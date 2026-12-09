@@ -777,6 +777,10 @@ class KeelStore {
   private oarFixtures = false;
   /** `?fixture=1&stress=N`: the long-list sample (development transport only). */
   private stressMessages = 0;
+  /** `?fixture=1&headings=1`: one session whose tail is a Markdown h1, so the
+   * transcript's largest line box (34px) is exercised — the top veil's height
+   * bound (issue #124 P2). Development transport only. */
+  private headingFixtures = false;
   /** Add-flow test/evidence knobs for the development fixture: a delayed
    * credential write and one chosen settings save that answers 409. They do not
    * exist in a product launch (the fixture is only constructed in a dev
@@ -847,6 +851,7 @@ class KeelStore {
       this.oarFixtures = host.params?.oar === true;
       const stress = Number(host.params?.stress ?? 0);
       this.stressMessages = Number.isFinite(stress) && stress > 0 ? Math.floor(stress) : 0;
+      this.headingFixtures = host.params?.headings === true;
       const credentialDelay = Number(host.params?.fixtureCredentialDelayMs ?? 0);
       this.fixtureCredentialDelayMs =
         Number.isFinite(credentialDelay) && credentialDelay > 0 ? Math.floor(credentialDelay) : 0;
@@ -867,6 +872,7 @@ class KeelStore {
     this.oarFixtures = params.get("oar") === "1";
     const stress = Number(params.get("stress") ?? 0);
     this.stressMessages = Number.isFinite(stress) && stress > 0 ? Math.floor(stress) : 0;
+    this.headingFixtures = params.get("headings") === "1";
     const credentialDelay = Number(params.get("fixtureCredentialDelayMs") ?? 0);
     this.fixtureCredentialDelayMs =
       Number.isFinite(credentialDelay) && credentialDelay > 0 ? Math.floor(credentialDelay) : 0;
@@ -900,14 +906,21 @@ class KeelStore {
     if (await this.devLaunch()) {
       if (token !== this.detectToken) return;
       if (!this.fixture) {
-        this.fixture = new FixtureClient(undefined, this.pluginFixtures, this.oarFixtures, this.stressMessages, {
-          credentialDelayMs: this.fixtureCredentialDelayMs,
-          settingsFailAt: this.fixtureSettingsFailAt,
-          noDefaultSelection: this.fixtureNoSelection,
-          registryUnavailable: this.fixtureRegistryUnavailable,
-          incompleteProvider: this.fixtureIncompleteProvider,
-          missingCredentialSource: this.fixtureMissingCredentialSource,
-        });
+        this.fixture = new FixtureClient(
+          undefined,
+          this.pluginFixtures,
+          this.oarFixtures,
+          this.stressMessages,
+          {
+            credentialDelayMs: this.fixtureCredentialDelayMs,
+            settingsFailAt: this.fixtureSettingsFailAt,
+            noDefaultSelection: this.fixtureNoSelection,
+            registryUnavailable: this.fixtureRegistryUnavailable,
+            incompleteProvider: this.fixtureIncompleteProvider,
+            missingCredentialSource: this.fixtureMissingCredentialSource,
+          },
+          this.headingFixtures,
+        );
       }
       this.http = null;
       this.client = this.fixture;
