@@ -2,9 +2,9 @@ package architecture
 
 // Numbered SQL placeholders on SQLite (issues #119, #88).
 //
-// SQLite's core grammar binds both `?N` and `$N` to index N, but `$N` is also
-// the spelling a driver may parse as a *named* parameter (index assigned by
-// first appearance). Keel's SQLite SQL therefore uses `?N` only. This guard:
+// SQLite's core grammar treats `$N` as a *named* parameter whose index comes
+// from first appearance, while `?N` is the explicit positional parameter with
+// index N. Keel's SQLite SQL therefore uses `?N` only. This guard:
 //
 //  1. fails when a string literal in SQLite-only code builds a `$N` bind
 //     marker: a literal `$N`, a format-built `$%d`, or a SQL fragment that ends
@@ -48,8 +48,8 @@ const placeholderAllowMarker = "sqlplaceholder:allow"
 //     per-adapter test fixtures.
 //  2. ADAPTER SUPPORT: the whole internal/store/sqliteadapter directory, whose
 //     schema.go/tenant_guard.go/authorizer.go run SQL without a sqlite prefix.
-//  3. EXECUTION: any Go file that imports modernc.org/sqlite or opens a SQLite
-//     handle itself (`sql.Open("sqlite", ...)`, `sql.OpenDB`, `sqlite.Driver`).
+//  3. EXECUTION: any Go file that imports github.com/liustack/sqlite or opens a
+//     SQLite handle itself (`sql.Open("sqlite", ...)`, `sql.OpenDB`, `sqlite.Driver`).
 //     This is what caught internal/storagemount/reset_test.go, which asserts on
 //     a SQLite backup file through its own read-only handle: it is not
 //     sqlite-named and would otherwise escape both the conversion and the gate.
@@ -70,7 +70,7 @@ const (
 // sqliteExecutionNeedles mark a file that opens or links the SQLite engine
 // itself. A file containing one executes (or directly frames) SQLite SQL.
 var sqliteExecutionNeedles = []string{
-	`"modernc.org/sqlite"`,
+	`"github.com/liustack/sqlite"`,
 	`sql.Open("sqlite"`,
 	`sql.OpenDB(`,
 	`sqlite.Driver`,

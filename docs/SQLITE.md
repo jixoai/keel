@@ -309,16 +309,22 @@ every later Query/QueryRow/Exec/Begin/Ping returns a typed error satisfying both
 - Detection boundary: if a platform error is wrapped without `SQLITE_IOERR`, the adapter
   cannot classify it. That limitation is documented rather than papered over.
 
-### Engine replacement gate
+### Engine
 
-Replacing `modernc.org/sqlite` requires an explicit evaluation of: exported authorizer
+SQLite runs on `github.com/liustack/sqlite v0.6.1` (pure Go, no cgo). Rows, WAL
+behavior and error taxonomy were verified against the previous driver by
+`internal/store/sqlite_placeholder_parity_test.go` and the adapter suites before
+the cutover.
+
+Replacing the engine again requires an explicit evaluation of: exported authorizer
 support (the archived `sqlite-tenant-guard` MUSTs), DSN compatibility, error-code
-semantics (unique/foreign-key and busy/locked), driver-name coexistence (the board
-adapter also registers `sqlite`), per-connection memory and FD cost (including the
-Windows commit path), and Go version coupling. The 2026-12-03 evaluation of
-`liustack/sqlite v0.4.1` is recorded in
-`openspec/changes/keel-sqlite-parity-hardening/design.md`; it failed the authorizer,
-DSN, error-code and driver-name gates, so modernc remains the engine.
+semantics (unique/foreign-key and busy/locked), driver-name registration,
+per-connection memory and FD cost (including the Windows commit path), and Go
+version coupling. The 2026-12-03 evaluation of `liustack/sqlite v0.4.1`
+(`openspec/changes/keel-sqlite-parity-hardening/design.md`) failed the authorizer,
+DSN, error-code and driver-name gates; v0.6.1 passes them through a per-connector
+authorizer (`WithAuthorizer`, `WithLimit`, `WithDefensive`), which is why the
+cutover change (`keel-liustack-cutover`) could drop the previous driver entirely.
 
 ### Metrics
 
@@ -995,5 +1001,5 @@ and a WAL over the configured limit triggers a bounded RESTART checkpoint.
 
 ## Attribution
 
-modernc.org/sqlite is BSD-3-Clause; the SQLite engine itself is public domain. License
-texts: `third_party/modernc-sqlite-LICENSE` and `third_party/sqlite-PUBLIC-DOMAIN`.
+github.com/liustack/sqlite is MIT; the SQLite engine itself is public domain. License
+texts: `third_party/liustack-sqlite-LICENSE` and `third_party/sqlite-PUBLIC-DOMAIN`.

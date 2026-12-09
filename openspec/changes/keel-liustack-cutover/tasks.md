@@ -1,0 +1,88 @@
+# Tasks: keel-liustack-cutover
+
+> 验收命令见每项；只有实际跑过的才勾选。基线：`main` + PR #125
+> （`task/keel-liustack-cutover` @ `75fea8a4`）。驱动移植证据：
+> `spike-liustack-driver-cutover`（`origin/spike/liustack-driver` @ `ac351bd6`）。
+
+## 1. 依赖与供给链
+
+- [x] 1.1 `go.mod`：新增 `github.com/liustack/sqlite v0.6.1`，`keel-board` 升
+  `v0.2.1`，删除 `modernc.org/sqlite` 直接 require；`go mod tidy`。
+- [x] 1.2 证词：`rg 'modernc' go.mod go.sum` 为空；
+  `go list -m all | grep -i modernc` 为空。
+- [x] 1.3 `NOTICE`：keel-board 版本更新为 v0.2.1；modernc 段改为
+  `github.com/liustack/sqlite v0.6.1`（MIT）。
+- [x] 1.4 `third_party/`：删除 `modernc-sqlite-LICENSE`，新增
+  `liustack-sqlite-LICENSE`（上游 LICENSE 原文）。
+- [x] 1.5 `docs/SQLITE.md`：引擎段落与归属改为 liustack；引擎替换闸门保留。
+
+## 2. sqliteadapter 移植
+
+- [x] 2.1 `sqliteadapter.go`：import `github.com/liustack/sqlite`；删除
+  进程级 `RegisterConnectionHook`/`denyAttach`；`sqliteCode` 优先
+  `ExtendedCode()`；`IsSyncFailure`/`Classify`/`ConstraintInvalid`/
+  `classifySchema` 改用 `sqlite.IOERR/BUSY/LOCKED/CONSTRAINT*`。
+- [x] 2.2 DSN：去掉 `_time_integer_format`/`_inttotime`，新增 `_wal_limit=0`；
+  保留 WAL/NORMAL/foreign_keys/recursive_triggers/busy_timeout/cache_size、
+  `_txlock=immediate`。
+- [x] 2.3 `authorizer.go`：`poolMode`（attach-deny / tenant-guard）；
+  `sqlite.NewConnector` + `sql.OpenDB`；租户池
+  `WithAuthorizer`/`WithLimit(LimitAttached,0)`/`WithDefensive`；
+  `sqlite.NeededByDriver` 放行驱动自身语句。
+- [x] 2.4 `watch.go`：`openPool` 传 `poolMode`。
+- [x] 2.5 `initialize`/`runPrivilegedMigration`/checkpoint pool 改传 mode，
+  处理 `openPool` 新增的 error。
+
+## 3. 其它生产 opener
+
+- [x] 3.1 `pluginstorage/sqlite_open.go`：driver import、`ExtendedCode()`、
+  `sqlite.BUSY/LOCKED/CONSTRAINT*`；`_time_format=sqlite` 保留。
+- [x] 3.2 `storagemount/reset_sqlite.go`：快照改用 `sqlite.NewConnector`
+  （无 authorizer），删除私有 `sqlite.Driver` 与 `snapshotConnector`。
+- [x] 3.3 注释/import 面：`store/identity_errors.go`、
+  `store/sqlite_identity_errors.go`、`store/sqlite_identity.go`、
+  `store/sqlite_open.go`、`store/sqlite_supervision.go`、`store/store.go`、
+  `store/storage/sqlite_placeholders.go`。
+- [x] 3.4 测试支撑：`kernel/sqlite_test.go`、
+  `storageregistry/testsupport_test.go`（blank import 改 liustack）、
+  `architecture/plugin_split_boundary_test.go`（边界断言改 liustack，并断言
+  modernc 不得再出现）。
+
+## 4. 门禁与 parity 测试
+
+- [x] 4.1 `sqlite_placeholder_parity_test.go`：被测驱动改
+  `github.com/liustack/sqlite v0.6.1`；`$N` 控制按命名参数（首次出现绑定）断言，
+  `?N` 按显式位置索引断言，`?N` 结果等于切割前 modernc 结果；17 个 shape 保留。
+- [x] 4.2 错误用例保留：缺参在两种拼写下都必须报错（`?N` 精确 arity，
+  `$N` 按名字数）；新增 `TestSQLitePlaceholderBindingRule` 与
+  `TestSQLitePlaceholderArityIsExact`。
+- [x] 4.3 `sql_placeholder_test.go`：执行面探针改
+  `"github.com/liustack/sqlite"`；门禁未放宽；新增发现的文件已处理（0 findings）。
+- [x] 4.4 不移植 spike 的 `placeholder_spike.go`/`placeholder_straight.go`/
+  `spike_rewrite_dollar`、`openspec/changes/spike-*`、`bench/**`。
+
+## 5. 验证
+
+- [x] 5.1 `go build ./...`。
+- [x] 5.2 `CGO_ENABLED=0 go build ./cmd/keel`（release 形态）。
+- [x] 5.3 `go vet ./...`；`gofmt -l` 改动文件为空。
+- [x] 5.4 `go test ./internal/store/sqliteadapter ./internal/pluginstorage
+  ./internal/storagemount ./internal/architecture ./internal/storageregistry
+  -count=1`。
+- [x] 5.5 `go test -race -p 1 -timeout 30m ./...`（权威门禁）：109 包 ok，
+  0 FAIL（三次运行：基线树、提交树、rebase 到 #125 `d0643cb0` 后）。
+- [x] 5.6 `go test -tags pgtest ./internal/store -count=1`：未设 `KEEL_TEST_DSN`，
+  PostgreSQL 用例按设计 skip（125 SKIP / 169 PASS，记录在报告）。
+- [x] 5.7 构建 `CGO_ENABLED=0 go build -o /tmp/keel-cutover ./cmd/keel`，
+  隔离 `KEEL_HOME` + 13699 端口起一次（首次运行在 13681，另一次为缺
+  `web/dist` 的对照）：`/v1/health` 200、`/v1/ready` ready、`<title>Keel</title>`、
+  SQLite 文件生成、SIGTERM 干净退出、端口释放、WAL checkpoint（`-wal` 归零）、
+  进程已回收。
+
+## 6. OpenSpec 与交付
+
+- [x] 6.1 `openspec/changes/keel-liustack-cutover/`：proposal + tasks +
+  `storage-sqlite` delta（含 modernc 移除不变量、go.mod 证词、parity 重写）。
+- [x] 6.2 `openspec validate keel-liustack-cutover --strict`。
+- [ ] 6.3 提交（`🤖jixoai/keel@quarry49⌨️` 后缀），推送
+  `task/keel-liustack-cutover`，开 PR 到 `main`；不合 PR。

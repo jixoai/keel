@@ -31,10 +31,10 @@ import (
 var ErrInvalid = errors.New("store: invalid input")
 
 // sqliteConstraintInvalid reports a SQLite CHECK/NOT NULL violation, which is
-// caller input the store's validation did not catch. The untagged build cannot
-// import modernc.org/sqlite, so the SQLite build installs this hook
-// (sqlite_identity_errors.go) and the default PostgreSQL build leaves it nil.
-// Postgres still classifies through pgadapter.SQLState below.
+// caller input the store's validation did not catch. The SQLite build installs
+// this hook (sqlite_identity_errors.go); the indirection keeps the
+// driver-specific classifier out of this file. Postgres still classifies
+// through pgadapter.SQLState below.
 var sqliteConstraintInvalid func(error) bool
 
 // identityWriteError classifies one write error. No rows is "not found", unique

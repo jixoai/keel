@@ -21,8 +21,7 @@ import (
 	"sync"
 	"time"
 
-	"modernc.org/sqlite"
-	sqlite3 "modernc.org/sqlite/lib"
+	"github.com/liustack/sqlite"
 
 	"github.com/jixoai/keel/internal/store/storage"
 )
@@ -605,15 +604,17 @@ func classifySQLite(err error) error {
 	}
 	var sqliteErr *sqlite.Error
 	if errors.As(err, &sqliteErr) {
-		code := sqliteErr.Code()
+		// liustack's Code() is the primary result code; ExtendedCode() carries
+		// UNIQUE/PRIMARYKEY/FOREIGNKEY, which the conflict taxonomy matches.
+		code := sqliteErr.ExtendedCode()
 		switch code & 0xff {
-		case sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED:
+		case sqlite.BUSY, sqlite.LOCKED:
 			return &classifiedSQLiteError{kind: storage.ErrTransient, cause: err}
-		case sqlite3.SQLITE_CONSTRAINT:
+		case sqlite.CONSTRAINT:
 			switch code {
-			case sqlite3.SQLITE_CONSTRAINT_UNIQUE,
-				sqlite3.SQLITE_CONSTRAINT_PRIMARYKEY,
-				sqlite3.SQLITE_CONSTRAINT_FOREIGNKEY:
+			case sqlite.CONSTRAINT_UNIQUE,
+				sqlite.CONSTRAINT_PRIMARYKEY,
+				sqlite.CONSTRAINT_FOREIGNKEY:
 				return &classifiedSQLiteError{kind: storage.ErrConflict, cause: err}
 			}
 		}

@@ -149,7 +149,7 @@ type Store struct {
 	backend Backend
 	// sqlite, when non-nil, owns the SQLite-supported core subset. Every other
 	// method reaches pool (a failClosedDB in this mode) and returns
-	// ErrUnsupported. The interface hides the modernc-backed implementation from
+	// ErrUnsupported. The interface hides the SQLite-backed implementation from
 	// the default PostgreSQL build (see sqlite_subset.go).
 	sqlite sqliteSubset
 	// identity, when non-nil, owns the SQLite implementation of the
