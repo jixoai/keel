@@ -792,3 +792,30 @@ test("identity stream: an all fact during the initial session read queues one tr
   identityStream.stop();
 });
 
+test("identity stream: a session read that settles after a logout is dropped", async () => {
+  const held = deferred();
+  let sessionCalls = 0;
+  const fetchImpl = (async (input: unknown) => {
+    const path = String(input).split("?")[0];
+    if (path === "/v1/sessions") {
+      sessionCalls += 1;
+      await held.promise;
+      return json(200, { sessions: [{ sessionId: "s-1", title: "旧会话" }] });
+    }
+    return json(404, { error: "not found" });
+  }) as unknown as FetchLike;
+
+  setup(fetchImpl, { "app.read": "tenant", "session.read": "tenant" });
+  const read = store.refreshSessions();
+  await waitFor(() => sessionCalls === 1, "session read in flight");
+
+  // The account ends while the read is in flight. Its late answer must not
+  // merge the previous account's rows into the cleared list.
+  store.resetAuthForTest();
+  expect(store.sessions().length).toBe(0);
+  held.release();
+  await read;
+  expect(store.sessions().length).toBe(0);
+  expect(store.sessionsLoaded()).toBe(false);
+});
+
