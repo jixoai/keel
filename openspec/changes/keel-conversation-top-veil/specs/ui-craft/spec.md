@@ -1,0 +1,33 @@
+# Spec delta: ui-craft（keel-conversation-top-veil）
+
+## ADDED Requirements
+
+### Requirement: 顶边不保留可读字形墨
+
+会话详情在任意滚动位置 MUST NOT 让被切断的行在视口顶部留下**可读的字形墨**。
+像素判据（由 `scripts/conversation-top-veil-evidence.mjs` 在提交的构建上执行，
+退出码非 0 即失败）：
+
+1. **高对比判据（判旧实现的分界）**：从 clip 顶边起 12 行内，任意消息/元信息叶子
+   的可见像素 MUST NOT 出现 luma ≥ 96（背景 22）的行。
+2. **不可分辨判据（验收线）**：同一窗口内，顶边 12px 内每行残影 luma MUST ≤
+   背景 + 8（即 ≤ 30）。若测得残余非 0，证据 MUST 记录逐行实测峰值，并给出
+   残余对背景的对比度（WCAG）作为「不可见」的理由。
+
+MUST NOT 通过 `clipped`、宽窄、叶子类型（footer、发送者、时间戳）排除被测对象；
+跨顶边的叶子列表 MUST 非空（断言必须真的测到叶子）。
+
+#### Scenario: 旧实现判红
+- **GIVEN** 合并前 head `7d1eeb13` 的构建，`stress-max` 390
+- **WHEN** 运行像素断言
+- **THEN** 顶边 12 行内存在 luma ≥ 96 的字形墨，两个判据都失败
+
+#### Scenario: 修复后判绿
+- **GIVEN** 本分支构建，同样的 1280/390 状态
+- **WHEN** 运行像素断言
+- **THEN** 无 luma ≥ 96 的墨，且 12px 内逐行残影 ≤ 30（实测记入 `geometry.json`）
+
+#### Scenario: 测试必须真的测到叶子
+- **GIVEN** `expectVeilCoversStraddlingLines`（或其等价物）在 web 目标运行
+- **WHEN** 滚动使某行与 clip 顶边相交
+- **THEN** 跨顶边叶子列表非空，且至少一个叶子的矩形确实与顶边相交

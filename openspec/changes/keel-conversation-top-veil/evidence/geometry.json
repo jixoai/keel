@@ -1,0 +1,1956 @@
+{
+  "change": "keel-conversation-top-veil",
+  "issue": 124,
+  "generatedAt": "2026-12-09T16:51:51.402Z",
+  "command": "node scripts/conversation-top-veil-evidence.mjs --before ../keel-7d1eeb13/web/dist/web/keel/Keel --after web/dist/web/keel/Keel",
+  "builds": {
+    "before": "/Users/kzf/Dev/GitHub/jixoai/fde2e/.worktrees/keel-7d1eeb13/web/dist/web/keel/Keel",
+    "after": "/Users/kzf/Dev/GitHub/jixoai/fde2e/.worktrees/keel-conversation-collar/web/dist/web/keel/Keel"
+  },
+  "assertion": "From the clip top (y=96): (1) the first 12 rows hold no glyph ink — no pixel with luma >= 96 (background is 22); (2) the first 12 rows hold no visible remnant — every row's peak luma <= background + 8 (= 30), i.e. a cut glyph is indistinguishable from the background. Every leaf counts, including footer/sender/timestamp.",
+  "summary": {
+    "allAfterPass": true,
+    "failedAfter": [],
+    "redOnBefore": [
+      "1280 stress-max",
+      "1280 stress-scroll236",
+      "1280 footer-at-edge",
+      "390 stress-max",
+      "390 stress-scroll236",
+      "390 footer-at-edge"
+    ],
+    "residualBudget": "<= 30 luma in the first 12 rows",
+    "worstAfterResidual": {
+      "width": 1280,
+      "name": "heading-at-edge",
+      "residualPeak": 28,
+      "contrast": 1.06
+    },
+    "perRowResiduals": {
+      "1280 stress-max": [
+        {
+          "dy": 0,
+          "peak": 24
+        },
+        {
+          "dy": 1,
+          "peak": 24
+        },
+        {
+          "dy": 2,
+          "peak": 24
+        },
+        {
+          "dy": 3,
+          "peak": 24
+        },
+        {
+          "dy": 4,
+          "peak": 24
+        },
+        {
+          "dy": 5,
+          "peak": 23
+        },
+        {
+          "dy": 6,
+          "peak": 24
+        },
+        {
+          "dy": 7,
+          "peak": 23
+        },
+        {
+          "dy": 8,
+          "peak": 23
+        },
+        {
+          "dy": 9,
+          "peak": 23
+        },
+        {
+          "dy": 10,
+          "peak": 23
+        },
+        {
+          "dy": 11,
+          "peak": 23
+        }
+      ],
+      "1280 stress-scroll236": [
+        {
+          "dy": 0,
+          "peak": 26
+        },
+        {
+          "dy": 1,
+          "peak": 26
+        },
+        {
+          "dy": 2,
+          "peak": 26
+        },
+        {
+          "dy": 3,
+          "peak": 26
+        },
+        {
+          "dy": 4,
+          "peak": 26
+        },
+        {
+          "dy": 5,
+          "peak": 26
+        },
+        {
+          "dy": 6,
+          "peak": 25
+        },
+        {
+          "dy": 7,
+          "peak": 23
+        },
+        {
+          "dy": 8,
+          "peak": 22
+        },
+        {
+          "dy": 9,
+          "peak": 22
+        },
+        {
+          "dy": 10,
+          "peak": 22
+        },
+        {
+          "dy": 11,
+          "peak": 22
+        }
+      ],
+      "1280 footer-at-edge": [
+        {
+          "dy": 0,
+          "peak": 22
+        },
+        {
+          "dy": 1,
+          "peak": 23
+        },
+        {
+          "dy": 2,
+          "peak": 25
+        },
+        {
+          "dy": 3,
+          "peak": 26
+        },
+        {
+          "dy": 4,
+          "peak": 26
+        },
+        {
+          "dy": 5,
+          "peak": 26
+        },
+        {
+          "dy": 6,
+          "peak": 26
+        },
+        {
+          "dy": 7,
+          "peak": 26
+        },
+        {
+          "dy": 8,
+          "peak": 27
+        },
+        {
+          "dy": 9,
+          "peak": 27
+        },
+        {
+          "dy": 10,
+          "peak": 27
+        },
+        {
+          "dy": 11,
+          "peak": 27
+        }
+      ],
+      "1280 heading-at-edge": [
+        {
+          "dy": 0,
+          "peak": 22
+        },
+        {
+          "dy": 1,
+          "peak": 22
+        },
+        {
+          "dy": 2,
+          "peak": 22
+        },
+        {
+          "dy": 3,
+          "peak": 25
+        },
+        {
+          "dy": 4,
+          "peak": 26
+        },
+        {
+          "dy": 5,
+          "peak": 26
+        },
+        {
+          "dy": 6,
+          "peak": 26
+        },
+        {
+          "dy": 7,
+          "peak": 26
+        },
+        {
+          "dy": 8,
+          "peak": 28
+        },
+        {
+          "dy": 9,
+          "peak": 28
+        },
+        {
+          "dy": 10,
+          "peak": 28
+        },
+        {
+          "dy": 11,
+          "peak": 28
+        }
+      ],
+      "390 stress-max": [
+        {
+          "dy": 0,
+          "peak": 26
+        },
+        {
+          "dy": 1,
+          "peak": 26
+        },
+        {
+          "dy": 2,
+          "peak": 26
+        },
+        {
+          "dy": 3,
+          "peak": 26
+        },
+        {
+          "dy": 4,
+          "peak": 26
+        },
+        {
+          "dy": 5,
+          "peak": 26
+        },
+        {
+          "dy": 6,
+          "peak": 26
+        },
+        {
+          "dy": 7,
+          "peak": 26
+        },
+        {
+          "dy": 8,
+          "peak": 27
+        },
+        {
+          "dy": 9,
+          "peak": 25
+        },
+        {
+          "dy": 10,
+          "peak": 22
+        },
+        {
+          "dy": 11,
+          "peak": 22
+        }
+      ],
+      "390 stress-scroll236": [
+        {
+          "dy": 0,
+          "peak": 22
+        },
+        {
+          "dy": 1,
+          "peak": 22
+        },
+        {
+          "dy": 2,
+          "peak": 22
+        },
+        {
+          "dy": 3,
+          "peak": 22
+        },
+        {
+          "dy": 4,
+          "peak": 22
+        },
+        {
+          "dy": 5,
+          "peak": 22
+        },
+        {
+          "dy": 6,
+          "peak": 22
+        },
+        {
+          "dy": 7,
+          "peak": 22
+        },
+        {
+          "dy": 8,
+          "peak": 22
+        },
+        {
+          "dy": 9,
+          "peak": 22
+        },
+        {
+          "dy": 10,
+          "peak": 22
+        },
+        {
+          "dy": 11,
+          "peak": 22
+        }
+      ],
+      "390 footer-at-edge": [
+        {
+          "dy": 0,
+          "peak": 22
+        },
+        {
+          "dy": 1,
+          "peak": 23
+        },
+        {
+          "dy": 2,
+          "peak": 25
+        },
+        {
+          "dy": 3,
+          "peak": 26
+        },
+        {
+          "dy": 4,
+          "peak": 26
+        },
+        {
+          "dy": 5,
+          "peak": 26
+        },
+        {
+          "dy": 6,
+          "peak": 26
+        },
+        {
+          "dy": 7,
+          "peak": 26
+        },
+        {
+          "dy": 8,
+          "peak": 27
+        },
+        {
+          "dy": 9,
+          "peak": 27
+        },
+        {
+          "dy": 10,
+          "peak": 27
+        },
+        {
+          "dy": 11,
+          "peak": 27
+        }
+      ],
+      "390 heading-at-edge": [
+        {
+          "dy": 0,
+          "peak": 22
+        },
+        {
+          "dy": 1,
+          "peak": 22
+        },
+        {
+          "dy": 2,
+          "peak": 22
+        },
+        {
+          "dy": 3,
+          "peak": 25
+        },
+        {
+          "dy": 4,
+          "peak": 26
+        },
+        {
+          "dy": 5,
+          "peak": 26
+        },
+        {
+          "dy": 6,
+          "peak": 26
+        },
+        {
+          "dy": 7,
+          "peak": 26
+        },
+        {
+          "dy": 8,
+          "peak": 28
+        },
+        {
+          "dy": 9,
+          "peak": 28
+        },
+        {
+          "dy": 10,
+          "peak": 28
+        },
+        {
+          "dy": 11,
+          "peak": 28
+        }
+      ]
+    },
+    "focusOnAfter": [
+      {
+        "width": 1280,
+        "ringTopStroke": 146,
+        "veilPresent": false
+      },
+      {
+        "width": 390,
+        "ringTopStroke": 146,
+        "veilPresent": false
+      }
+    ],
+    "focusOnBefore": [
+      {
+        "width": 1280,
+        "ringTopStroke": 78,
+        "veilPresent": true
+      },
+      {
+        "width": 390,
+        "ringTopStroke": 78,
+        "veilPresent": true
+      }
+    ],
+    "greenOnBefore": []
+  },
+  "results": [
+    {
+      "variant": "before",
+      "width": 1280,
+      "height": 900,
+      "states": [
+        {
+          "name": "stress-max",
+          "screenshot": "shots/before/stress-max-1280.png",
+          "width": 1280,
+          "pane": {
+            "x0": 472,
+            "x1": 1280
+          },
+          "scroll": {
+            "scrollTop": 79989,
+            "scrollHeight": 80680,
+            "clientHeight": 691
+          },
+          "veil": {
+            "veilHeight": 12,
+            "maxLineBox": 21
+          },
+          "band": {
+            "inkRows": 0,
+            "rows": [],
+            "peak": 69,
+            "residualRows": [
+              {
+                "dy": 0,
+                "peak": 55
+              },
+              {
+                "dy": 1,
+                "peak": 55
+              },
+              {
+                "dy": 2,
+                "peak": 51
+              },
+              {
+                "dy": 3,
+                "peak": 48
+              },
+              {
+                "dy": 4,
+                "peak": 69
+              },
+              {
+                "dy": 5,
+                "peak": 54
+              },
+              {
+                "dy": 6,
+                "peak": 63
+              },
+              {
+                "dy": 7,
+                "peak": 48
+              },
+              {
+                "dy": 8,
+                "peak": 65
+              },
+              {
+                "dy": 9,
+                "peak": 68
+              },
+              {
+                "dy": 10,
+                "peak": 68
+              },
+              {
+                "dy": 11,
+                "peak": 61
+              }
+            ],
+            "residualPeak": 69,
+            "residualOverBudget": [
+              {
+                "dy": 0,
+                "peak": 55
+              },
+              {
+                "dy": 1,
+                "peak": 55
+              },
+              {
+                "dy": 2,
+                "peak": 51
+              },
+              {
+                "dy": 3,
+                "peak": 48
+              },
+              {
+                "dy": 4,
+                "peak": 69
+              },
+              {
+                "dy": 5,
+                "peak": 54
+              },
+              {
+                "dy": 6,
+                "peak": 63
+              },
+              {
+                "dy": 7,
+                "peak": 48
+              },
+              {
+                "dy": 8,
+                "peak": 65
+              },
+              {
+                "dy": 9,
+                "peak": 68
+              },
+              {
+                "dy": 10,
+                "peak": 68
+              },
+              {
+                "dy": 11,
+                "peak": 61
+              }
+            ],
+            "residualContrast": 1.89
+          },
+          "pass": false
+        },
+        {
+          "name": "stress-scroll236",
+          "screenshot": "shots/before/stress-scroll236-1280.png",
+          "width": 1280,
+          "pane": {
+            "x0": 472,
+            "x1": 1280
+          },
+          "scroll": {
+            "scrollTop": 236,
+            "scrollHeight": 81328,
+            "clientHeight": 651
+          },
+          "veil": {
+            "veilHeight": 12,
+            "maxLineBox": 21
+          },
+          "band": {
+            "inkRows": 3,
+            "rows": [
+              {
+                "dy": 4,
+                "peak": 133
+              },
+              {
+                "dy": 5,
+                "peak": 133
+              },
+              {
+                "dy": 6,
+                "peak": 107
+              }
+            ],
+            "peak": 133,
+            "residualRows": [
+              {
+                "dy": 0,
+                "peak": 94
+              },
+              {
+                "dy": 1,
+                "peak": 94
+              },
+              {
+                "dy": 2,
+                "peak": 94
+              },
+              {
+                "dy": 3,
+                "peak": 94
+              },
+              {
+                "dy": 4,
+                "peak": 133
+              },
+              {
+                "dy": 5,
+                "peak": 133
+              },
+              {
+                "dy": 6,
+                "peak": 107
+              },
+              {
+                "dy": 7,
+                "peak": 31
+              },
+              {
+                "dy": 8,
+                "peak": 22
+              },
+              {
+                "dy": 9,
+                "peak": 22
+              },
+              {
+                "dy": 10,
+                "peak": 22
+              },
+              {
+                "dy": 11,
+                "peak": 22
+              }
+            ],
+            "residualPeak": 133,
+            "residualOverBudget": [
+              {
+                "dy": 0,
+                "peak": 94
+              },
+              {
+                "dy": 1,
+                "peak": 94
+              },
+              {
+                "dy": 2,
+                "peak": 94
+              },
+              {
+                "dy": 3,
+                "peak": 94
+              },
+              {
+                "dy": 4,
+                "peak": 133
+              },
+              {
+                "dy": 5,
+                "peak": 133
+              },
+              {
+                "dy": 6,
+                "peak": 107
+              },
+              {
+                "dy": 7,
+                "peak": 31
+              }
+            ],
+            "residualContrast": 4.9
+          },
+          "pass": false
+        },
+        {
+          "name": "footer-at-edge",
+          "screenshot": "shots/before/footer-at-edge-1280.png",
+          "width": 1280,
+          "pane": {
+            "x0": 472,
+            "x1": 1280
+          },
+          "scroll": {
+            "scrollTop": 80365,
+            "scrollHeight": 81328,
+            "clientHeight": 651
+          },
+          "veil": {
+            "veilHeight": 12,
+            "maxLineBox": 21
+          },
+          "band": {
+            "inkRows": 8,
+            "rows": [
+              {
+                "dy": 4,
+                "peak": 133
+              },
+              {
+                "dy": 5,
+                "peak": 133
+              },
+              {
+                "dy": 6,
+                "peak": 133
+              },
+              {
+                "dy": 7,
+                "peak": 133
+              },
+              {
+                "dy": 8,
+                "peak": 162
+              },
+              {
+                "dy": 9,
+                "peak": 162
+              },
+              {
+                "dy": 10,
+                "peak": 162
+              },
+              {
+                "dy": 11,
+                "peak": 162
+              }
+            ],
+            "peak": 162,
+            "residualRows": [
+              {
+                "dy": 0,
+                "peak": 22
+              },
+              {
+                "dy": 1,
+                "peak": 29
+              },
+              {
+                "dy": 2,
+                "peak": 91
+              },
+              {
+                "dy": 3,
+                "peak": 94
+              },
+              {
+                "dy": 4,
+                "peak": 133
+              },
+              {
+                "dy": 5,
+                "peak": 133
+              },
+              {
+                "dy": 6,
+                "peak": 133
+              },
+              {
+                "dy": 7,
+                "peak": 133
+              },
+              {
+                "dy": 8,
+                "peak": 162
+              },
+              {
+                "dy": 9,
+                "peak": 162
+              },
+              {
+                "dy": 10,
+                "peak": 162
+              },
+              {
+                "dy": 11,
+                "peak": 162
+              }
+            ],
+            "residualPeak": 162,
+            "residualOverBudget": [
+              {
+                "dy": 2,
+                "peak": 91
+              },
+              {
+                "dy": 3,
+                "peak": 94
+              },
+              {
+                "dy": 4,
+                "peak": 133
+              },
+              {
+                "dy": 5,
+                "peak": 133
+              },
+              {
+                "dy": 6,
+                "peak": 133
+              },
+              {
+                "dy": 7,
+                "peak": 133
+              },
+              {
+                "dy": 8,
+                "peak": 162
+              },
+              {
+                "dy": 9,
+                "peak": 162
+              },
+              {
+                "dy": 10,
+                "peak": 162
+              },
+              {
+                "dy": 11,
+                "peak": 162
+              }
+            ],
+            "residualContrast": 7.09
+          },
+          "pass": false,
+          "alignedLeaf": "完成 · 800ms · ↑120 ↓40"
+        },
+        {
+          "name": "focus-at-veil",
+          "screenshot": "shots/before/focus-at-veil-1280.png",
+          "crop": "shots/before/focus-at-veil-crop-1280.png",
+          "width": 1280,
+          "focus": {
+            "label": "复制",
+            "x": 1160,
+            "y": 96,
+            "width": 60,
+            "clipTop": 96,
+            "outlineOffset": "-2px",
+            "veilPresent": true
+          },
+          "ringTopStroke": 78,
+          "aligned": true,
+          "pass": false
+        }
+      ]
+    },
+    {
+      "variant": "before",
+      "width": 390,
+      "height": 844,
+      "states": [
+        {
+          "name": "stress-max",
+          "screenshot": "shots/before/stress-max-390.png",
+          "width": 390,
+          "pane": {
+            "x0": 0,
+            "x1": 390
+          },
+          "scroll": {
+            "scrollTop": 80251,
+            "scrollHeight": 80830,
+            "clientHeight": 579
+          },
+          "veil": {
+            "veilHeight": 12,
+            "maxLineBox": 21
+          },
+          "band": {
+            "inkRows": 6,
+            "rows": [
+              {
+                "dy": 4,
+                "peak": 133
+              },
+              {
+                "dy": 5,
+                "peak": 133
+              },
+              {
+                "dy": 6,
+                "peak": 133
+              },
+              {
+                "dy": 7,
+                "peak": 133
+              },
+              {
+                "dy": 8,
+                "peak": 162
+              },
+              {
+                "dy": 9,
+                "peak": 129
+              }
+            ],
+            "peak": 162,
+            "residualRows": [
+              {
+                "dy": 0,
+                "peak": 94
+              },
+              {
+                "dy": 1,
+                "peak": 94
+              },
+              {
+                "dy": 2,
+                "peak": 94
+              },
+              {
+                "dy": 3,
+                "peak": 94
+              },
+              {
+                "dy": 4,
+                "peak": 133
+              },
+              {
+                "dy": 5,
+                "peak": 133
+              },
+              {
+                "dy": 6,
+                "peak": 133
+              },
+              {
+                "dy": 7,
+                "peak": 133
+              },
+              {
+                "dy": 8,
+                "peak": 162
+              },
+              {
+                "dy": 9,
+                "peak": 129
+              },
+              {
+                "dy": 10,
+                "peak": 34
+              },
+              {
+                "dy": 11,
+                "peak": 22
+              }
+            ],
+            "residualPeak": 162,
+            "residualOverBudget": [
+              {
+                "dy": 0,
+                "peak": 94
+              },
+              {
+                "dy": 1,
+                "peak": 94
+              },
+              {
+                "dy": 2,
+                "peak": 94
+              },
+              {
+                "dy": 3,
+                "peak": 94
+              },
+              {
+                "dy": 4,
+                "peak": 133
+              },
+              {
+                "dy": 5,
+                "peak": 133
+              },
+              {
+                "dy": 6,
+                "peak": 133
+              },
+              {
+                "dy": 7,
+                "peak": 133
+              },
+              {
+                "dy": 8,
+                "peak": 162
+              },
+              {
+                "dy": 9,
+                "peak": 129
+              },
+              {
+                "dy": 10,
+                "peak": 34
+              }
+            ],
+            "residualContrast": 7.09
+          },
+          "pass": false
+        },
+        {
+          "name": "stress-scroll236",
+          "screenshot": "shots/before/stress-scroll236-390.png",
+          "width": 390,
+          "pane": {
+            "x0": 0,
+            "x1": 390
+          },
+          "scroll": {
+            "scrollTop": 236,
+            "scrollHeight": 81514,
+            "clientHeight": 539
+          },
+          "veil": {
+            "veilHeight": 12,
+            "maxLineBox": 21
+          },
+          "band": {
+            "inkRows": 0,
+            "rows": [],
+            "peak": 22,
+            "residualRows": [
+              {
+                "dy": 0,
+                "peak": 22
+              },
+              {
+                "dy": 1,
+                "peak": 22
+              },
+              {
+                "dy": 2,
+                "peak": 22
+              },
+              {
+                "dy": 3,
+                "peak": 22
+              },
+              {
+                "dy": 4,
+                "peak": 22
+              },
+              {
+                "dy": 5,
+                "peak": 22
+              },
+              {
+                "dy": 6,
+                "peak": 22
+              },
+              {
+                "dy": 7,
+                "peak": 22
+              },
+              {
+                "dy": 8,
+                "peak": 22
+              },
+              {
+                "dy": 9,
+                "peak": 22
+              },
+              {
+                "dy": 10,
+                "peak": 22
+              },
+              {
+                "dy": 11,
+                "peak": 22
+              }
+            ],
+            "residualPeak": 22,
+            "residualOverBudget": [],
+            "residualContrast": 1
+          },
+          "pass": false
+        },
+        {
+          "name": "footer-at-edge",
+          "screenshot": "shots/before/footer-at-edge-390.png",
+          "width": 390,
+          "pane": {
+            "x0": 0,
+            "x1": 390
+          },
+          "scroll": {
+            "scrollTop": 80931,
+            "scrollHeight": 81514,
+            "clientHeight": 579
+          },
+          "veil": {
+            "veilHeight": 12,
+            "maxLineBox": 21
+          },
+          "band": {
+            "inkRows": 8,
+            "rows": [
+              {
+                "dy": 4,
+                "peak": 133
+              },
+              {
+                "dy": 5,
+                "peak": 133
+              },
+              {
+                "dy": 6,
+                "peak": 133
+              },
+              {
+                "dy": 7,
+                "peak": 133
+              },
+              {
+                "dy": 8,
+                "peak": 162
+              },
+              {
+                "dy": 9,
+                "peak": 162
+              },
+              {
+                "dy": 10,
+                "peak": 162
+              },
+              {
+                "dy": 11,
+                "peak": 162
+              }
+            ],
+            "peak": 162,
+            "residualRows": [
+              {
+                "dy": 0,
+                "peak": 22
+              },
+              {
+                "dy": 1,
+                "peak": 29
+              },
+              {
+                "dy": 2,
+                "peak": 91
+              },
+              {
+                "dy": 3,
+                "peak": 94
+              },
+              {
+                "dy": 4,
+                "peak": 133
+              },
+              {
+                "dy": 5,
+                "peak": 133
+              },
+              {
+                "dy": 6,
+                "peak": 133
+              },
+              {
+                "dy": 7,
+                "peak": 133
+              },
+              {
+                "dy": 8,
+                "peak": 162
+              },
+              {
+                "dy": 9,
+                "peak": 162
+              },
+              {
+                "dy": 10,
+                "peak": 162
+              },
+              {
+                "dy": 11,
+                "peak": 162
+              }
+            ],
+            "residualPeak": 162,
+            "residualOverBudget": [
+              {
+                "dy": 2,
+                "peak": 91
+              },
+              {
+                "dy": 3,
+                "peak": 94
+              },
+              {
+                "dy": 4,
+                "peak": 133
+              },
+              {
+                "dy": 5,
+                "peak": 133
+              },
+              {
+                "dy": 6,
+                "peak": 133
+              },
+              {
+                "dy": 7,
+                "peak": 133
+              },
+              {
+                "dy": 8,
+                "peak": 162
+              },
+              {
+                "dy": 9,
+                "peak": 162
+              },
+              {
+                "dy": 10,
+                "peak": 162
+              },
+              {
+                "dy": 11,
+                "peak": 162
+              }
+            ],
+            "residualContrast": 7.09
+          },
+          "pass": false,
+          "alignedLeaf": "完成 · 800ms · ↑120 ↓40"
+        },
+        {
+          "name": "focus-at-veil",
+          "screenshot": "shots/before/focus-at-veil-390.png",
+          "crop": "shots/before/focus-at-veil-crop-390.png",
+          "width": 390,
+          "focus": {
+            "label": "复制",
+            "x": 270,
+            "y": 96,
+            "width": 60,
+            "clipTop": 96,
+            "outlineOffset": "-2px",
+            "veilPresent": true
+          },
+          "ringTopStroke": 78,
+          "aligned": true,
+          "pass": false
+        }
+      ]
+    },
+    {
+      "variant": "after",
+      "width": 1280,
+      "height": 900,
+      "states": [
+        {
+          "name": "stress-max",
+          "screenshot": "shots/after/stress-max-1280.png",
+          "width": 1280,
+          "pane": {
+            "x0": 473,
+            "x1": 1280
+          },
+          "scroll": {
+            "scrollTop": 79989,
+            "scrollHeight": 80680,
+            "clientHeight": 691
+          },
+          "veil": {
+            "veilHeight": 56,
+            "maxLineBox": 21
+          },
+          "band": {
+            "inkRows": 0,
+            "rows": [],
+            "peak": 24,
+            "residualRows": [
+              {
+                "dy": 0,
+                "peak": 24
+              },
+              {
+                "dy": 1,
+                "peak": 24
+              },
+              {
+                "dy": 2,
+                "peak": 24
+              },
+              {
+                "dy": 3,
+                "peak": 24
+              },
+              {
+                "dy": 4,
+                "peak": 24
+              },
+              {
+                "dy": 5,
+                "peak": 23
+              },
+              {
+                "dy": 6,
+                "peak": 24
+              },
+              {
+                "dy": 7,
+                "peak": 23
+              },
+              {
+                "dy": 8,
+                "peak": 23
+              },
+              {
+                "dy": 9,
+                "peak": 23
+              },
+              {
+                "dy": 10,
+                "peak": 23
+              },
+              {
+                "dy": 11,
+                "peak": 23
+              }
+            ],
+            "residualPeak": 24,
+            "residualOverBudget": [],
+            "residualContrast": 1.02
+          },
+          "pass": true
+        },
+        {
+          "name": "stress-scroll236",
+          "screenshot": "shots/after/stress-scroll236-1280.png",
+          "width": 1280,
+          "pane": {
+            "x0": 473,
+            "x1": 1280
+          },
+          "scroll": {
+            "scrollTop": 236,
+            "scrollHeight": 81328,
+            "clientHeight": 651
+          },
+          "veil": {
+            "veilHeight": 56,
+            "maxLineBox": 21
+          },
+          "band": {
+            "inkRows": 0,
+            "rows": [],
+            "peak": 26,
+            "residualRows": [
+              {
+                "dy": 0,
+                "peak": 26
+              },
+              {
+                "dy": 1,
+                "peak": 26
+              },
+              {
+                "dy": 2,
+                "peak": 26
+              },
+              {
+                "dy": 3,
+                "peak": 26
+              },
+              {
+                "dy": 4,
+                "peak": 26
+              },
+              {
+                "dy": 5,
+                "peak": 26
+              },
+              {
+                "dy": 6,
+                "peak": 25
+              },
+              {
+                "dy": 7,
+                "peak": 23
+              },
+              {
+                "dy": 8,
+                "peak": 22
+              },
+              {
+                "dy": 9,
+                "peak": 22
+              },
+              {
+                "dy": 10,
+                "peak": 22
+              },
+              {
+                "dy": 11,
+                "peak": 22
+              }
+            ],
+            "residualPeak": 26,
+            "residualOverBudget": [],
+            "residualContrast": 1.04
+          },
+          "pass": true
+        },
+        {
+          "name": "footer-at-edge",
+          "screenshot": "shots/after/footer-at-edge-1280.png",
+          "width": 1280,
+          "pane": {
+            "x0": 473,
+            "x1": 1280
+          },
+          "scroll": {
+            "scrollTop": 80365,
+            "scrollHeight": 81328,
+            "clientHeight": 651
+          },
+          "veil": {
+            "veilHeight": 56,
+            "maxLineBox": 21
+          },
+          "band": {
+            "inkRows": 0,
+            "rows": [],
+            "peak": 27,
+            "residualRows": [
+              {
+                "dy": 0,
+                "peak": 22
+              },
+              {
+                "dy": 1,
+                "peak": 23
+              },
+              {
+                "dy": 2,
+                "peak": 25
+              },
+              {
+                "dy": 3,
+                "peak": 26
+              },
+              {
+                "dy": 4,
+                "peak": 26
+              },
+              {
+                "dy": 5,
+                "peak": 26
+              },
+              {
+                "dy": 6,
+                "peak": 26
+              },
+              {
+                "dy": 7,
+                "peak": 26
+              },
+              {
+                "dy": 8,
+                "peak": 27
+              },
+              {
+                "dy": 9,
+                "peak": 27
+              },
+              {
+                "dy": 10,
+                "peak": 27
+              },
+              {
+                "dy": 11,
+                "peak": 27
+              }
+            ],
+            "residualPeak": 27,
+            "residualOverBudget": [],
+            "residualContrast": 1.05
+          },
+          "pass": true,
+          "alignedLeaf": "完成 · 800ms · ↑120 ↓40"
+        },
+        {
+          "name": "focus-at-veil",
+          "screenshot": "shots/after/focus-at-veil-1280.png",
+          "crop": "shots/after/focus-at-veil-crop-1280.png",
+          "width": 1280,
+          "focus": {
+            "label": "复制",
+            "x": 1160,
+            "y": 96,
+            "width": 60,
+            "clipTop": 96,
+            "outlineOffset": "-2px",
+            "veilPresent": false
+          },
+          "ringTopStroke": 146,
+          "aligned": true,
+          "pass": true
+        },
+        {
+          "name": "heading-at-edge",
+          "screenshot": "shots/after/heading-at-edge-1280.png",
+          "width": 1280,
+          "pane": {
+            "x0": 473,
+            "x1": 1280
+          },
+          "scroll": {
+            "scrollTop": 1609,
+            "scrollHeight": 2957,
+            "clientHeight": 651
+          },
+          "veil": {
+            "veilHeight": 56,
+            "maxLineBox": 33.8
+          },
+          "band": {
+            "inkRows": 0,
+            "rows": [],
+            "peak": 28,
+            "residualRows": [
+              {
+                "dy": 0,
+                "peak": 22
+              },
+              {
+                "dy": 1,
+                "peak": 22
+              },
+              {
+                "dy": 2,
+                "peak": 22
+              },
+              {
+                "dy": 3,
+                "peak": 25
+              },
+              {
+                "dy": 4,
+                "peak": 26
+              },
+              {
+                "dy": 5,
+                "peak": 26
+              },
+              {
+                "dy": 6,
+                "peak": 26
+              },
+              {
+                "dy": 7,
+                "peak": 26
+              },
+              {
+                "dy": 8,
+                "peak": 28
+              },
+              {
+                "dy": 9,
+                "peak": 28
+              },
+              {
+                "dy": 10,
+                "peak": 28
+              },
+              {
+                "dy": 11,
+                "peak": 28
+              }
+            ],
+            "residualPeak": 28,
+            "residualOverBudget": [],
+            "residualContrast": 1.06
+          },
+          "alignedLeaf": "一级标题 8",
+          "pass": true
+        }
+      ]
+    },
+    {
+      "variant": "after",
+      "width": 390,
+      "height": 844,
+      "states": [
+        {
+          "name": "stress-max",
+          "screenshot": "shots/after/stress-max-390.png",
+          "width": 390,
+          "pane": {
+            "x0": 0,
+            "x1": 390
+          },
+          "scroll": {
+            "scrollTop": 80251,
+            "scrollHeight": 80830,
+            "clientHeight": 579
+          },
+          "veil": {
+            "veilHeight": 56,
+            "maxLineBox": 21
+          },
+          "band": {
+            "inkRows": 0,
+            "rows": [],
+            "peak": 27,
+            "residualRows": [
+              {
+                "dy": 0,
+                "peak": 26
+              },
+              {
+                "dy": 1,
+                "peak": 26
+              },
+              {
+                "dy": 2,
+                "peak": 26
+              },
+              {
+                "dy": 3,
+                "peak": 26
+              },
+              {
+                "dy": 4,
+                "peak": 26
+              },
+              {
+                "dy": 5,
+                "peak": 26
+              },
+              {
+                "dy": 6,
+                "peak": 26
+              },
+              {
+                "dy": 7,
+                "peak": 26
+              },
+              {
+                "dy": 8,
+                "peak": 27
+              },
+              {
+                "dy": 9,
+                "peak": 25
+              },
+              {
+                "dy": 10,
+                "peak": 22
+              },
+              {
+                "dy": 11,
+                "peak": 22
+              }
+            ],
+            "residualPeak": 27,
+            "residualOverBudget": [],
+            "residualContrast": 1.05
+          },
+          "pass": true
+        },
+        {
+          "name": "stress-scroll236",
+          "screenshot": "shots/after/stress-scroll236-390.png",
+          "width": 390,
+          "pane": {
+            "x0": 0,
+            "x1": 390
+          },
+          "scroll": {
+            "scrollTop": 236,
+            "scrollHeight": 81514,
+            "clientHeight": 539
+          },
+          "veil": {
+            "veilHeight": 56,
+            "maxLineBox": 21
+          },
+          "band": {
+            "inkRows": 0,
+            "rows": [],
+            "peak": 22,
+            "residualRows": [
+              {
+                "dy": 0,
+                "peak": 22
+              },
+              {
+                "dy": 1,
+                "peak": 22
+              },
+              {
+                "dy": 2,
+                "peak": 22
+              },
+              {
+                "dy": 3,
+                "peak": 22
+              },
+              {
+                "dy": 4,
+                "peak": 22
+              },
+              {
+                "dy": 5,
+                "peak": 22
+              },
+              {
+                "dy": 6,
+                "peak": 22
+              },
+              {
+                "dy": 7,
+                "peak": 22
+              },
+              {
+                "dy": 8,
+                "peak": 22
+              },
+              {
+                "dy": 9,
+                "peak": 22
+              },
+              {
+                "dy": 10,
+                "peak": 22
+              },
+              {
+                "dy": 11,
+                "peak": 22
+              }
+            ],
+            "residualPeak": 22,
+            "residualOverBudget": [],
+            "residualContrast": 1
+          },
+          "pass": true
+        },
+        {
+          "name": "footer-at-edge",
+          "screenshot": "shots/after/footer-at-edge-390.png",
+          "width": 390,
+          "pane": {
+            "x0": 0,
+            "x1": 390
+          },
+          "scroll": {
+            "scrollTop": 80931,
+            "scrollHeight": 81514,
+            "clientHeight": 579
+          },
+          "veil": {
+            "veilHeight": 56,
+            "maxLineBox": 21
+          },
+          "band": {
+            "inkRows": 0,
+            "rows": [],
+            "peak": 27,
+            "residualRows": [
+              {
+                "dy": 0,
+                "peak": 22
+              },
+              {
+                "dy": 1,
+                "peak": 23
+              },
+              {
+                "dy": 2,
+                "peak": 25
+              },
+              {
+                "dy": 3,
+                "peak": 26
+              },
+              {
+                "dy": 4,
+                "peak": 26
+              },
+              {
+                "dy": 5,
+                "peak": 26
+              },
+              {
+                "dy": 6,
+                "peak": 26
+              },
+              {
+                "dy": 7,
+                "peak": 26
+              },
+              {
+                "dy": 8,
+                "peak": 27
+              },
+              {
+                "dy": 9,
+                "peak": 27
+              },
+              {
+                "dy": 10,
+                "peak": 27
+              },
+              {
+                "dy": 11,
+                "peak": 27
+              }
+            ],
+            "residualPeak": 27,
+            "residualOverBudget": [],
+            "residualContrast": 1.05
+          },
+          "pass": true,
+          "alignedLeaf": "完成 · 800ms · ↑120 ↓40"
+        },
+        {
+          "name": "focus-at-veil",
+          "screenshot": "shots/after/focus-at-veil-390.png",
+          "crop": "shots/after/focus-at-veil-crop-390.png",
+          "width": 390,
+          "focus": {
+            "label": "复制",
+            "x": 270,
+            "y": 96,
+            "width": 60,
+            "clipTop": 96,
+            "outlineOffset": "-2px",
+            "veilPresent": false
+          },
+          "ringTopStroke": 146,
+          "aligned": true,
+          "pass": true
+        },
+        {
+          "name": "heading-at-edge",
+          "screenshot": "shots/after/heading-at-edge-390.png",
+          "width": 390,
+          "pane": {
+            "x0": 0,
+            "x1": 390
+          },
+          "scroll": {
+            "scrollTop": 1769,
+            "scrollHeight": 2903,
+            "clientHeight": 539
+          },
+          "veil": {
+            "veilHeight": 56,
+            "maxLineBox": 33.8
+          },
+          "band": {
+            "inkRows": 0,
+            "rows": [],
+            "peak": 28,
+            "residualRows": [
+              {
+                "dy": 0,
+                "peak": 22
+              },
+              {
+                "dy": 1,
+                "peak": 22
+              },
+              {
+                "dy": 2,
+                "peak": 22
+              },
+              {
+                "dy": 3,
+                "peak": 25
+              },
+              {
+                "dy": 4,
+                "peak": 26
+              },
+              {
+                "dy": 5,
+                "peak": 26
+              },
+              {
+                "dy": 6,
+                "peak": 26
+              },
+              {
+                "dy": 7,
+                "peak": 26
+              },
+              {
+                "dy": 8,
+                "peak": 28
+              },
+              {
+                "dy": 9,
+                "peak": 28
+              },
+              {
+                "dy": 10,
+                "peak": 28
+              },
+              {
+                "dy": 11,
+                "peak": 28
+              }
+            ],
+            "residualPeak": 28,
+            "residualOverBudget": [],
+            "residualContrast": 1.06
+          },
+          "alignedLeaf": "一级标题 9",
+          "pass": true
+        }
+      ]
+    }
+  ]
+}
