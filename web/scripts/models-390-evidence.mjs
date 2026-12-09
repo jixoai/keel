@@ -22,6 +22,7 @@ import { createReadStream, existsSync, mkdirSync, readdirSync, statSync, unlinkS
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { createRequire } from "node:module";
+import { execSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const REPO = fileURLToPath(new URL("../../", import.meta.url));
@@ -200,6 +201,77 @@ const PHONE_FACTS = [
 ];
 const DESKTOP_FACTS = "上下文 128K · 输出上限 8,192 · 输入价 USD 0.27 · 输出价 USD 1.10（每 1M tokens）";
 
+/** The build these shots came from: a commit a reviewer can check out. The
+ * evidence directory is untracked while the run happens, so it is excluded
+ * from the dirty list. */
+const BUILD = (() => {
+  try {
+    const commit = execSync("git rev-parse HEAD", { cwd: REPO, encoding: "utf8" }).trim();
+    const branch = execSync("git rev-parse --abbrev-ref HEAD", { cwd: REPO, encoding: "utf8" }).trim();
+    const dirtyFiles = execSync("git status --porcelain", { cwd: REPO, encoding: "utf8" })
+      .split("\n")
+      .filter((line) => line.trim() !== "")
+      .map((line) => line.slice(3))
+      .filter((file) => !file.startsWith("openspec/changes/keel-models-390/evidence/"));
+    return { commit, branch, dirtyFiles };
+  } catch {
+    return { commit: "", branch: "", dirtyFiles: [] };
+  }
+})();
+
+/** Every visual surface this change touched, with its evidence or a written
+ * exemption. `uncovered` must be 0; a surface with neither is a gate failure. */
+const COVERAGE = [
+  {
+    surface: "当前默认模型卡：四段事实、主操作",
+    files: ["web/src/screens/settings.tsx", "web/src/data/model-catalog.ts"],
+    evidence: ["*-01-default-card.png"],
+  },
+  {
+    surface: "Provider 卡与模型行：事实/参数/配置/凭据 chip",
+    files: ["web/src/screens/settings.tsx", "web/src/data/model-catalog.ts"],
+    evidence: ["*-02-provider-first-model.png"],
+  },
+  {
+    surface: "IssueLine：不可用原因字段与正文",
+    files: ["web/src/screens/settings.tsx"],
+    evidence: ["*-04-provider-issue.png"],
+  },
+  {
+    surface: "ModelMetadataDialog：随草稿更新的事实摘要",
+    files: ["web/src/screens/settings.tsx", "web/src/data/model-catalog.ts"],
+    evidence: ["*-05-model-metadata-dialog.png"],
+  },
+  {
+    surface: "AdvancedCard：原始文档编辑与解析错误样式",
+    files: ["web/src/screens/settings.tsx"],
+    evidence: ["*-06-advanced-card.png"],
+  },
+  {
+    surface: "ModelsDiagnostics：能力执行门表头",
+    files: ["web/src/screens/settings.tsx"],
+    evidence: ["*-07-models-diagnostics.png"],
+  },
+  {
+    surface: "权限面：model.read 空态（P1-1 的加载窗口不渲染它）",
+    files: ["web/src/screens/settings.tsx", "web/src/data/permissions.ts"],
+    evidence: ["*-03-permission.png"],
+  },
+  {
+    surface: "ProbeStatusLine：探测延迟/错误文字",
+    files: ["web/src/screens/settings.tsx"],
+    exemption:
+      "只在一次 provider 探测请求后出现；结构与交互未改，仅字号 10→12 与 danger→foreground。截图需在夹具里伪造探测时序，收益低于成本；行为由 settings-provider-add 34 条用例覆盖。",
+  },
+  {
+    surface: "ProviderAddDiscoverStep：添加流程的模型步骤",
+    files: ["web/src/screens/settings.tsx"],
+    exemption:
+      "本 change 未改该步骤布局；它共享的 ProbeStatusLine 见上一条。添加流程由 settings-provider-add 34 条用例与 keel-provider-add-ux 的既有证据覆盖。",
+  },
+];
+const UNCOVERED = COVERAGE.filter((surface) => !(surface.evidence ?? []).length && !surface.exemption).length;
+
 async function openSettings(page, width, height) {
   await page.setViewportSize({ width, height });
   await page.goto(`${BASE}/settings?fixture=1`, { waitUntil: "load" });
@@ -236,6 +308,61 @@ try {
             `${prefix}-02-provider-first-model.png`,
             `${state} ${width}: S2API 首个模型行与四段事实`,
             page.locator('[data-testid="provider-card-s2api"]'),
+          );
+
+          // The remaining changed surfaces: the unresolved credential's
+          // IssueLine, the model dialog's fact summary, the advanced raw
+          // document card and the diagnostics table.
+          await page.locator('[data-testid="provider-card-anthropic"]').scrollIntoViewIfNeeded();
+          await shot(
+            page,
+            `${prefix}-04-provider-issue.png`,
+            `${state} ${width}: Provider 不可用原因（IssueLine 字段与正文）`,
+            page.locator('[data-testid="provider-card-anthropic"]'),
+          );
+
+          await page.locator('[data-testid="provider-model-edit-s2api-deepseek-v4.1-flash"]').click();
+          await page.locator('[data-testid="model-metadata-dialog"]').waitFor({ state: "visible", timeout: 15_000 });
+          await page.waitForTimeout(200);
+          await shot(
+            page,
+            `${prefix}-05-model-metadata-dialog.png`,
+            `${state} ${width}: 模型参数对话框（草稿事实摘要）`,
+            page.locator('[data-testid="model-metadata-dialog"]'),
+          );
+          await page.locator('[data-testid="model-metadata-cancel"]').click();
+          await page.locator('[data-testid="model-metadata-dialog"]').waitFor({ state: "detached", timeout: 15_000 });
+
+          await page.locator('[data-testid="settings-advanced"]').click();
+          await page.locator('[data-testid="settings-raw-document"]').waitFor({ state: "visible", timeout: 15_000 });
+          // Make the changed state visible: the parse-error sentence (10px
+          // danger before, 12px foreground after). The valid-document face is
+          // pixel-identical by design. The testID sits on the kit's wrapper;
+          // the real textarea is inside it.
+          await page
+            .locator('[data-testid="settings-raw-document"]')
+            .locator("textarea,input")
+            .first()
+            .fill("{");
+          await page.waitForTimeout(200);
+          await page
+            .getByText("原始文档不是合法 JSON", { exact: false })
+            .first()
+            .scrollIntoViewIfNeeded();
+          await page.waitForTimeout(150);
+          await shot(
+            page,
+            `${prefix}-06-advanced-card.png`,
+            `${state} ${width}: 高级卡片（原始文档解析错误样式）`,
+          );
+          await page.locator('[data-testid="settings-models-diagnostics"]').click();
+          await page.waitForTimeout(250);
+          await page.locator('[data-testid="settings-models-diagnostics"]').scrollIntoViewIfNeeded();
+          await page.waitForTimeout(150);
+          await shot(
+            page,
+            `${prefix}-07-models-diagnostics.png`,
+            `${state} ${width}: 诊断（能力执行门表）`,
           );
         }
       } finally {
@@ -350,6 +477,12 @@ try {
     },
   );
 
+  addCheck(
+    "coverage",
+    "每个改动视觉面都有证据或书面豁免（UNCOVERED=0）",
+    UNCOVERED === 0,
+    { uncovered: UNCOVERED, surfaces: COVERAGE.length },
+  );
   addCheck("no-console-errors", "没有页面异常", errors.length === 0, errors);
 } finally {
   await browser.close();
@@ -360,6 +493,8 @@ report.screenshots = shots;
 report.geometry = geometry;
 report.checks = checks;
 report.errors = errors;
+report.build = BUILD;
+report.coverage = { surfaces: COVERAGE, uncovered: UNCOVERED };
 report.totals = {
   screenshots: shots.length,
   checks: checks.length,
@@ -381,6 +516,11 @@ const figures = shots
     (entry) => `<figure><img src="screens/${esc(entry.name)}" alt="${esc(entry.label)}"><figcaption>${esc(entry.label)} · <code>${esc(entry.name)}</code></figcaption></figure>`,
   )
   .join("\n");
+const coverageRows = COVERAGE.map((surface) => {
+  const hasEvidence = (surface.evidence ?? []).length > 0;
+  const status = hasEvidence ? esc(surface.evidence.join(", ")) : `豁免：${esc(surface.exemption)}`;
+  return `<tr class="${hasEvidence || surface.exemption ? "ok" : "bad"}"><td>${esc(surface.surface)}</td><td>${esc((surface.files ?? []).join(", "))}</td><td>${status}</td></tr>`;
+}).join("\n");
 writeFileSync(
   join(ROOT, "report.html"),
   `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -397,7 +537,9 @@ code{color:#9ad;word-break:break-all}
 </style></head><body><main>
 <h1>keel-models-390 · Settings › 模型接入</h1>
 <p>脚本生成：<code>cd web &amp;&amp; PLAYWRIGHT_CORE=… node scripts/models-390-evidence.mjs</code>。构建：after = 本分支；before = origin/main 独立 worktree。传输：fixture（<code>?fixture=1</code>），无真实密钥、无外网。</p>
+<p>构建提交：<code>${esc(BUILD.commit)}</code>（${esc(BUILD.branch)}）${BUILD.dirtyFiles.length ? ` · 未提交：${esc(BUILD.dirtyFiles.join(", "))}` : " · 工作区干净（生成证据时的源码与提交一致）"}。</p>
 <h2>验收断言</h2><table><thead><tr><th>ID</th><th>判据</th><th>结果</th><th>实测</th></tr></thead><tbody>${rows}</tbody></table>
+<h2>表面覆盖（UNCOVERED=${UNCOVERED}）</h2><table><thead><tr><th>视觉面</th><th>源文件</th><th>证据 / 豁免</th></tr></thead><tbody>${coverageRows}</tbody></table>
 <h2>截图</h2>${figures}
 </main></body></html>`,
 );

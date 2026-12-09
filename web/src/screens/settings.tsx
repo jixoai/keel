@@ -113,7 +113,7 @@ import {
 } from "../data/probe-capabilities";
 import { store } from "../data/store";
 import { botAccess } from "../data/bots";
-import { can, canAny, permissionHint } from "../data/permissions";
+import { can, canAny, permissionHint, permissionsLoaded } from "../data/permissions";
 import {
   PRESET_GROUPS,
   defaultRegionOf,
@@ -1977,6 +1977,7 @@ function ProviderCard(props: { provider: () => DraftProvider }) {
                         label="参数"
                         accessibilityLabel={`编辑模型 ${displayNameOf(modelId())} 的参数`}
                         onPress={() => openModelEditor(props.provider().id, modelId())}
+                        style={touchStyle()}
                       />
                     }
                   >
@@ -5549,11 +5550,12 @@ export function ModelsSection() {
     });
   });
   // The permission face (`model.read` gates both /v1/settings/models and
-  // /v1/providers). An identity the client has not read yet is not a denial:
-  // a deployment without the identity surface keeps the normal content and
-  // its own error face, exactly as before.
-  const identityKnown = () => store.identity() !== null;
-  const denied = () => identityKnown() && !can("model.read");
+  // /v1/providers). A set the client has not read yet is not a denial:
+  // `finishSignIn` publishes the account before whoami, with an empty map, so
+  // gating on `identity() !== null` would flash "no permission" at a permitted
+  // reader. A deployment without the identity surface never marks the set
+  // loaded and keeps the normal content and its own error face.
+  const denied = () => permissionsLoaded() && !can("model.read");
   return (
     // The outer gap stays one column; the section's purpose sentence is the
     // first thing a reader sees, then the default card and the providers.

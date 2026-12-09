@@ -7,7 +7,7 @@
 // and the fixture's model document — not a second fake client.
 import { Scroll, cleanup, effect, host, mount, platform, signal, View } from "nsh";
 import { store } from "../data/store";
-import { can, resetPermissions } from "../data/permissions";
+import { can, permissionsLoaded, resetPermissions, setEffectivePermissions } from "../data/permissions";
 import { SETTINGS_CONTENT_MAX_WIDTH_PX, color } from "../ui/kit";
 import { ModelsSection, SecretsSection } from "./settings";
 
@@ -39,7 +39,17 @@ function Harness() {
   const denyModelRead = () => host.params?.denyModelRead === true || queryDeniesModelRead();
   effect(() => {
     if (!denyModelRead()) return;
-    if (can("model.read")) resetPermissions();
+    if (permissionsLoaded() && can("model.read")) setEffectivePermissions({}, false);
+  });
+  // The window `finishSignIn` creates before whoami answers: the session
+  // account is published and the permission set is cleared (not yet read). A
+  // permitted reader must keep the normal page; the permission face waits for
+  // `permissionsLoaded()`.
+  const permissionsPending = host.params?.permissionsPending === true;
+  effect(() => {
+    if (!permissionsPending) return;
+    if (!store.identity()) return;
+    if (permissionsLoaded()) resetPermissions();
   });
   const forcedSettingsError =
     typeof host.params?.settingsError === "string" ? host.params.settingsError : null;

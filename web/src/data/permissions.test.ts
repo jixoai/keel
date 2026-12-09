@@ -1,12 +1,20 @@
 // `can(key, resource?)`: the display half of the permission system. The server
 // is the authority; these cases pin the fail-closed rules the UI relies on.
 import { expect, test } from "nsh/test";
-import { can, canAny, effectivePermissions, heldRank, permissionHint, resetPermissions, scopeOf, setEffectivePermissions } from "./permissions";
+import { can, canAny, effectivePermissions, heldRank, permissionHint, permissionsLoaded, resetPermissions, scopeOf, setEffectivePermissions } from "./permissions";
 
 test("can: no whoami answer means no action (fail closed)", () => {
   resetPermissions();
   expect(can("session.read")).toBe(false);
   expect(effectivePermissions()).toEqual({});
+  // Not read is not "denied": a screen that shows a permission face must wait
+  // for the whoami answer (finishSignIn publishes the account first).
+  expect(permissionsLoaded()).toBe(false);
+  setEffectivePermissions({}, false);
+  expect(permissionsLoaded()).toBe(true);
+  expect(can("session.read")).toBe(false);
+  resetPermissions();
+  expect(permissionsLoaded()).toBe(false);
 });
 
 test("can: a held key is offered; an unheld one is not", () => {

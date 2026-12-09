@@ -119,6 +119,24 @@ test("WEB: 390 模型接入——四段事实在卡片内容内，参数/配置�
   expect(view.shows("id:settings-refresh-models")).toBe(false);
 }, 120_000);
 
+for (const width of [640, 767]) {
+  test(`WEB: ${width} 模型接入——文字「参数」与「配置」仍是 44px 命中区`, async () => {
+    const view = await openModels(width);
+    if (!(await browserTarget(view))) return;
+    const params = view.layout("id:provider-model-edit-s2api-deepseek-v4.1-flash");
+    const configure = view.layout("id:provider-configure-s2api");
+    expect(params).toBeDefined();
+    expect(configure).toBeDefined();
+    // 640 is the icon→text threshold; 767 is the last touch-host width. Both
+    // sides of the threshold must keep the 44px floor.
+    expect(params!.width).toBeGreaterThanOrEqual(44);
+    expect(params!.height).toBeGreaterThanOrEqual(44);
+    expect(configure!.height).toBeGreaterThanOrEqual(44);
+    expect(params!.clipped).toBe(false);
+    expect(configure!.clipped).toBe(false);
+  }, 120_000);
+}
+
 for (const width of [1024, 1280, 1440]) {
   test(`WEB: ${width} 模型接入——事实行允许换行但不裁切`, async () => {
     const view = await openModels(width);

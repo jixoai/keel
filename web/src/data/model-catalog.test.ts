@@ -141,9 +141,21 @@ test("模型事实行：四段事实、计价单位与免费/未声明状态", (
     free: false,
     unknown: false,
   });
+  // Notes explain an absent rate; they never become a fabricated price.
+  const noted = modelFactsOf({ pricing: { notes: "按次计费" } });
+  expect(noted.price).toBe("价格未声明（按次计费）");
+  expect(noted.unit).toBe("");
+  // A declared zero side is free, not "USD 0"; the other side keeps its rate.
+  const zeroInput = modelFactsOf({ pricing: { currency: "USD", input: 0, output: 2 } });
+  expect(zeroInput.price).toBe("输入价免费 · 输出价 USD 2.00");
+  expect(zeroInput.unit).toBe("每 1M tokens");
+  const zeroOnly = modelFactsOf({ pricing: { currency: "USD", input: 0 } });
+  expect(zeroOnly.price).toBe("输入价免费");
+  expect(zeroOnly.unit).toBe("");
 });
 
-test("免费判定：显式标记或输入输出都为 0；未声明块不是免费", () => {  expect(isFree(undefined)).toBe(false);
+test("免费判定：显式标记或输入输出都为 0；未声明块不是免费", () => {
+  expect(isFree(undefined)).toBe(false);
   expect(isFree({})).toBe(false);
   expect(isFree({ input: 0 })).toBe(false);
   expect(isFree({ input: 0, output: 0 })).toBe(true);

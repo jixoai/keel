@@ -26,16 +26,30 @@ export interface PermissionResource {
 
 const effective = signal<Record<string, PermissionScope>>({});
 const superAdmin = signal(false);
+/** Whether the effective set has been read from whoami. `identity` being
+ * non-null is not enough: `finishSignIn` publishes the session account before
+ * it awaits whoami, with an empty permission map — a `!can()` answer in that
+ * window is "not read yet", never "denied". */
+const loaded = signal(false);
+
+/** Whether the permission set is known (whoami answered). Screens that show a
+ * permission face wait for this; `can()` alone cannot tell an empty set from
+ * an unread one. */
+export function permissionsLoaded(): boolean {
+  return loaded();
+}
 
 /** Record the whoami answer (or clear it on logout). */
 export function setEffectivePermissions(permissions: Record<string, PermissionScope>, isSuperAdmin: boolean): void {
   effective.set({ ...permissions });
   superAdmin.set(isSuperAdmin === true);
+  loaded.set(true);
 }
 
 export function resetPermissions(): void {
   effective.set({});
   superAdmin.set(false);
+  loaded.set(false);
 }
 
 /** The whole effective set, for diagnostics or a permission matrix. */

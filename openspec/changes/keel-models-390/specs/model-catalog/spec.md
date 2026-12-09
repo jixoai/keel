@@ -40,8 +40,11 @@ Settings › 模型接入 MUST 用同一组词汇呈现每个模型的四段事�
 
 - **WHEN** 模型声明 `pricing.free:true`
 - **THEN** 价格行渲染 `免费`，且不渲染 `USD 0` 或计价单位
-- **WHEN** 模型既无价格也无 `free`
-- **THEN** 价格行渲染 `价格未声明`，不渲染 `—`、`null` 或 `0`
+- **WHEN** 模型既无价格也无 `free`，但声明 `pricing.notes`
+- **THEN** 价格行渲染 `价格未声明（{notes}）`，不渲染 `—`、`null` 或 `0`
+- **WHEN** 只有一侧价格为 0（例如 `input:0, output:2`）
+- **THEN** 该侧渲染 `输入价免费` / `输出价免费`，不渲染 `USD 0`
+- **AND** 另一侧保留其数字，计价单位保留
 
 ### Requirement: 模型行与 Provider 操作在 390 满足 44px 触控且正文不落 danger
 
@@ -59,14 +62,21 @@ Settings › 模型接入 MUST 用同一组词汇呈现每个模型的四段事�
 
 ### Requirement: 无 model.read 权限时显示权限面
 
-当调用方身份已知且不持有 `model.read` 时，Settings › 模型接入 MUST 渲染权限空态，
-MUST 点名 `model.read` 并说明「联系租户管理员」的恢复路径，MUST NOT 把服务端的
-裸 403 原文当作页面错误。身份尚未读取（whoami 未返回）时 MUST 保持正常内容或
-加载态，MUST NOT 误判为无权限。
+当权限集**已读取**（`permissionsLoaded()` 为 true，即 whoami 已返回）且不持有
+`model.read` 时，Settings › 模型接入 MUST 渲染权限空态，MUST 点名 `model.read`
+并说明「联系租户管理员」的恢复路径，MUST NOT 把服务端的裸 403 原文当作页面错误。
+权限集尚未读取时（登录流程先发布账号、再等待 whoami；空权限 map 不等于空授权）
+MUST 保持正常内容或加载态，MUST NOT 误判为无权限，MUST NOT 闪出权限面。
 
 #### Scenario: 403 / 缺权限
 
-- **WHEN** 身份已知且 `can("model.read")` 为 false，打开模型接入
+- **WHEN** `permissionsLoaded()` 为 true 且 `can("model.read")` 为 false，打开模型接入
 - **THEN** 页面显示 `没有查看模型配置的权限`
 - **AND** 说明文本包含 `model.read` 与 `租户管理员`
 - **AND** 不显示通用错误的服务端原文
+
+#### Scenario: whoami 未返回的登录窗口
+
+- **WHEN** `finishSignIn` 已发布账号（identity 非空）但 whoami 尚未返回，权限集未读取
+- **THEN** 模型接入照常渲染默认模型卡与 Provider 卡
+- **AND** 权限面在整个窗口内一次也不出现

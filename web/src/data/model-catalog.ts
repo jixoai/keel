@@ -500,16 +500,25 @@ export function modelFactsOf(input: ModelFactsInput): ModelFacts {
   const inputPrice = input.pricing?.input;
   const outputPrice = input.pricing?.output;
   const currency = input.pricing?.currency?.trim() || undefined;
-  let price = "价格未声明";
+  const notes = input.pricing?.notes?.trim() || "";
+  // A notes-only block still explains why no number is shown (the old
+  // `priceSummary` did the same); it never becomes a fabricated rate.
+  let price = notes ? `价格未声明（${notes}）` : "价格未声明";
   let unit = "";
   if (free) {
     price = "免费";
   } else if (inputPrice !== undefined || outputPrice !== undefined) {
+    // A declared zero side is free, not "USD 0": the reader compares the
+    // sides, and a zero currency amount reads like a misconfigured price.
+    const side = (label: string, value: number) =>
+      value === 0 ? `${label}免费` : `${label} ${formatPrice(value, currency)}`;
     const parts: string[] = [];
-    if (inputPrice !== undefined) parts.push(`输入价 ${formatPrice(inputPrice, currency)}`);
-    if (outputPrice !== undefined) parts.push(`输出价 ${formatPrice(outputPrice, currency)}`);
+    if (inputPrice !== undefined) parts.push(side("输入价", inputPrice));
+    if (outputPrice !== undefined) parts.push(side("输出价", outputPrice));
     price = parts.join(" · ");
-    unit = "每 1M tokens";
+    // Only a positive side has a per-token unit; an all-zero declaration is
+    // already answered by the free wording.
+    unit = (inputPrice ?? 0) > 0 || (outputPrice ?? 0) > 0 ? "每 1M tokens" : "";
   }
   return {
     capability,

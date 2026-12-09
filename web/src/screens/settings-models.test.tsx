@@ -515,6 +515,22 @@ test("TUI: 模型分区——没有 model.read 时显示权限面，点名权限
   expect(app.shows("id:provider-card-s2api")).toBe(false);
 });
 
+test("TUI: 模型分区——whoami 未返回时不闪权限面", async () => {
+  const app = await open(HARNESS, {
+    width: 390,
+    host: { params: { fixture: true, permissionsPending: true } },
+  });
+  await app.waitFor("id:settings-default-model");
+  // The window `finishSignIn` creates: the account is published and the
+  // effective set is empty but not read. A permitted reader must see the
+  // normal card the whole time, never the permission face.
+  for (let index = 0; index < 10; index += 1) {
+    expect(app.shows("id:settings-models-permission")).toBe(false);
+    expect(app.shows("id:settings-default-model")).toBe(true);
+    await app.wait(100);
+  }
+});
+
 test("TUI: 模型参数——390 窄屏：对话框字段与保存动作可见", async () => {
   const app = await openModelsAt(390);
   await app.waitFor("id:provider-model-edit-s2api-deepseek-v4.1-flash");
