@@ -5,10 +5,12 @@
 
 ## 1. 归一化
 
-- [x] 1.1 全量清点 SQLite 执行面的 `$N`：**80 文件 / 756 literal / 2563 marker**
+- [x] 1.1 全量清点 SQLite 执行面的 `$N`：**82 文件 / 758 literal / 2570 marker**
   （79 个 SQLite 专属文件 79/754/2561：生产 36/496/2037、测试 43/258/524；
-  另加 `internal/store/subagent_links.go` 的 2 处 SQLite 分支片段
-  1/2/2）。混合方言分支文件另有 PostgreSQL-only `$N`（见 1.5），不计入本行。
+  另加 `internal/store/subagent_links.go` 的 2 处 SQLite 分支片段 1/2/2、
+  门禁补扫的 `internal/storagemount/reset_test.go` 1/1/1 与
+  `internal/store/tenant_watch_test.go` 1/1/6）。混合方言分支文件另有
+  PostgreSQL-only `$N`（见 1.5），不计入本行。
   另加 9 文件 75 处 `$%d`/`$%[1]d` 格式串拼接与 2 处 `"$" + index` 拼接
   （`sqlite_audit_reads.go`、`sqlite_identity.go`）。逐文件计数见 PR 附件。
 - [x] 1.2 `internal/store/sqlite_*.go`（含 fixture）`$N`→同号 `?N`；重复索引
@@ -37,7 +39,9 @@
 - [x] 3.1 `internal/architecture/sql_placeholder_test.go`：
   `TestSQLiteSQLUsesQuestionPlaceholders`（发现集合内 literal 无 `$N`）。
   发现规则三条：文件名含 `sqlite`、`sqliteadapter/` 整目录、自行执行 SQLite
-  （import modernc 或开 `sql.Open("sqlite")`/`OpenDB`/`sqlite.Driver`）。
+  （import modernc 或开 `sql.Open("sqlite")`/`OpenDB`/`sqlite.Driver`）；
+  另以 `sqliteExtraExecutedFiles` 显式补扫经租户边界执行 SQL 的
+  `internal/placement/wiring/wiring.go` 与 `internal/store/tenant_watch_test.go`。
 - [x] 3.2 `TestNoDollarFragmentsReachSQLiteBackend`（STORE 里 `$N` 片段不得递给
   `s.sqlite.*`）。
 - [x] 3.3 `TestDualDialectPackagesKeepTheRewrite`（双方言文件仍有 `$N` 时必须保留

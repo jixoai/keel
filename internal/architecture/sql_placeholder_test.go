@@ -54,6 +54,11 @@ const placeholderAllowMarker = "sqlplaceholder:allow"
 //     a SQLite backup file through its own read-only handle: it is not
 //     sqlite-named and would otherwise escape both the conversion and the gate.
 //
+// The rules cannot see a file that reaches SQLite through the store's tenant
+// boundary (st.TenantQuery / TenantScoped + tx.Exec) without importing the
+// engine or carrying a sqlite name; sqliteExtraExecutedFiles lists those
+// blind spots explicitly and the per-root test pins them.
+//
 // A discovery completeness test asserts that every file matching any rule is in
 // the scanned set, so a new shape cannot silently drop out.
 
@@ -142,6 +147,21 @@ var dualDialectSQLFiles = []string{
 	"internal/boardconfigstore/boardconfigstore.go",
 	"internal/storageregistry/bindings.go",
 	"internal/storageregistry/meta.go",
+}
+
+// sqliteExtraExecutedFiles execute SQLite SQL without matching any discovery
+// rule: they neither carry "sqlite" in the file name nor open a SQLite handle,
+// because they reach the engine through the store's tenant boundary.
+//
+//   - wiring.go's SQLite branch runs its session check with st.TenantQuery;
+//   - tenant_watch_test.go appends through TenantScoped and tx.Exec.
+//
+// The tenant boundary is still SQLite SQL, so both must stay scanned. A new
+// entry needs the same shape (SQLite-only SQL that no rule can see) and must
+// be added to TestGateCoversEverySQLiteDiscoveryRoot.
+var sqliteExtraExecutedFiles = []string{
+	"internal/placement/wiring/wiring.go",
+	"internal/store/tenant_watch_test.go",
 }
 
 type placeholderFinding struct {
@@ -872,6 +892,8 @@ func TestGateCoversEverySQLiteDiscoveryRoot(t *testing.T) {
 		{"named browserport test", "internal/browserport/storeadapter/audit_sqlite_test.go"},
 		{"named handoff test", "internal/handoff/registry_sqlite_test.go"},
 		{"named agent test", "internal/agent/sqlite_agent_run_test.go"},
+		{"tenant boundary (placement wiring)", "internal/placement/wiring/wiring.go"},
+		{"tenant boundary (store watch test)", "internal/store/tenant_watch_test.go"},
 	}
 	root := repoRoot(t)
 	for _, tc := range cases {
@@ -910,9 +932,11 @@ func TestGateCoversEverySQLiteDiscoveryRoot(t *testing.T) {
 }
 
 // sqliteExecutedFiles returns the absolute paths of every Go file discovered by
-// the three rules in the header comment: sqlite-named, adapter support, or
-// SQLite-executing. Files listed in mixedDialectBranchFiles are excluded from
-// the literal rule but still checked by the fragment/branch/discovery tests.
+// the three rules in the header comment (sqlite-named, adapter support, or
+// SQLite-executing) plus the explicit tenant-boundary blind spots in
+// sqliteExtraExecutedFiles. Files listed in mixedDialectBranchFiles are excluded
+// from the literal rule but still checked by the fragment/branch/discovery
+// tests.
 func sqliteExecutedFiles(t *testing.T, root string) []string {
 	t.Helper()
 	exempt := make(map[string]bool, len(mixedDialectBranchFiles))
@@ -954,8 +978,22 @@ func sqliteExecutedFiles(t *testing.T, root string) []string {
 	if walkErr != nil {
 		t.Fatalf("walk internal: %v", walkErr)
 	}
+	for _, rel := range sqliteExtraExecutedFiles {
+		path := filepath.Join(root, filepath.FromSlash(rel))
+		if _, err := os.Stat(path); err != nil {
+			t.Fatalf("sqliteExtraExecutedFiles entry %s is missing: %v", rel, err)
+		}
+		files = append(files, path)
+	}
 	sort.Strings(files)
-	return files
+	// An extra file can also match a discovery rule; keep one entry per path.
+	unique := files[:0]
+	for i, path := range files {
+		if i == 0 || path != files[i-1] {
+			unique = append(unique, path)
+		}
+	}
+	return unique
 }
 
 // fileExecutesSQLite reports whether src imports the SQLite engine or opens a

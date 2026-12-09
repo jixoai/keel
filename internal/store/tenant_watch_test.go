@@ -102,7 +102,7 @@ func TestSQLiteCrossStoreRollbackDoesNotWake(t *testing.T) {
 	err := stB.TenantScoped(ctx, tenant, func(tx TenantTx) error {
 		_, err := tx.Exec(ctx,
 			`INSERT INTO events (tenant_id, session_id, seq, kind, payload, dedupe_key, created_at)
-			 VALUES ($1, $2, $3, $4, $5, NULL, $6)`,
+			 VALUES (?1, ?2, ?3, ?4, ?5, NULL, ?6)`,
 			tenant.String(), session.String(), 99, "test.rollback", "{}", time.Now().UnixMicro())
 		if err != nil {
 			return err

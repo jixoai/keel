@@ -28,11 +28,13 @@ spike 实测 `INSERT INTO t VALUES ($2, $1)` 传入 `"A","B"` 读回 `a="A"`，�
 
 ### 1. 归一化（只改 bind marker 拼写）
 
-- SQLite 执行面的 `$N` 全部改为同号 `?N`：**80 个文件、756 个 SQL literal、
-  2563 个 marker**。其中 79 个 SQLite 专属文件 79/754/2561（生产 36 文件 /
+- SQLite 执行面的 `$N` 全部改为同号 `?N`：**82 个文件、758 个 SQL literal、
+  2570 个 marker**。其中 79 个 SQLite 专属文件 79/754/2561（生产 36 文件 /
   496 literal / 2037 marker；测试 43 文件 / 258 literal / 524 marker），另加
   `internal/store/subagent_links.go` 的 2 处 SQLite 分支片段（1 文件 / 2 literal /
-  2 marker）。混合方言分支文件里的 PostgreSQL-only `$N` 不在本行内（见下一条）。
+  2 marker）、门禁补扫的 `internal/storagemount/reset_test.go`（1/1/1）与
+  `internal/store/tenant_watch_test.go`（1/1/6）。混合方言分支文件里的
+  PostgreSQL-only `$N` 不在本行内（见下一条）。
   此外还有 **9 个文件的 75 处格式串拼接**（`$%d` / `$%[1]d`）与 **2 处
   `"$" + index` 拼接**（`sqlite_audit_reads.go`、`sqlite_identity.go`）。
 - 覆盖范围：`internal/store/sqlite_*.go`、`internal/store/sqliteadapter/**`、
@@ -67,6 +69,10 @@ spike 实测 `INSERT INTO t VALUES ($2, $1)` 传入 `"A","B"` 读回 `a="A"`，�
      （`sql.Open("sqlite", ...)`、`sql.OpenDB`、`sqlite.Driver`）。
      `internal/storagemount/reset_test.go` 就是这一类（不在白名单里、名字也不含
      sqlite，却用自己的只读句柄断言备份库）。
+  另设显式补扫清单 `sqliteExtraExecutedFiles`：文件名不含 sqlite、也不自开句柄，
+  但经 store 租户边界执行 SQLite SQL 的文件（`internal/placement/wiring/wiring.go`
+  的 `TenantQuery`、`internal/store/tenant_watch_test.go` 的 `TenantScoped` +
+  `tx.Exec`），由 `TestGateCoversEverySQLiteDiscoveryRoot` 钉住。
 - `internal/architecture/sql_placeholder_test.go`：
   1. 上述发现集合内出现 `$N` literal / `$%d` / 尾部 `$`+索引拼接即失败；
   2. `internal/store` 里把含 `$N` 的字符串传给 `s.sqlite.<method>` 即失败；
@@ -77,8 +83,8 @@ spike 实测 `INSERT INTO t VALUES ($2, $1)` 传入 `"A","B"` 读回 `a="A"`，�
   5. `TestMixedDialectBranchFilesAreStillMixed`：豁免条目必须仍含 SQLite 分支，
      文件消失或不再分支即失败；
   6. `TestGateCoversEverySQLiteDiscoveryRoot`：对每个发现根（含
-     `internal/storagemount` 生产文件与测试、各 SQLite 命名测试包）植入 `$1`
-     并断言必失败；
+     `internal/storagemount` 生产文件与测试、各 SQLite 命名测试包、租户边界
+     补扫文件）植入 `$1` 并断言必失败；
   7. 自带负向 fixture：植入 `$N` 必须被抓到，`?N` 与带豁免标记的对照必须通过。
 - 豁免分两层，都显式：literal 级 `sqlplaceholder:allow <reason>`（同一行或上一行），
   以及文件级 `mixedDialectBranchFiles`（仅限在同一文件里同时有 PostgreSQL 与

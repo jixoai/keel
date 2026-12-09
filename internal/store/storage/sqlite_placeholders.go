@@ -26,7 +26,7 @@ import (
 // `SELECT '$1' AS literal` stays literal text, while `WHERE id = $1` becomes
 // `WHERE id = ?1`. It skips:
 //
-//   - `'...'` string literals (a doubled `”` is an escaped quote),
+//   - `'...'` string literals (a doubled single quote `'` `'` is an escaped quote),
 //   - `"..."` and `...` quoted identifiers (doubled quote = escaped quote),
 //   - `[...]` bracketed identifiers,
 //   - `-- line` and `/* block */` comments;
