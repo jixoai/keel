@@ -293,3 +293,131 @@ func TestSubscribeResumeIfCurrentEpochServesSnapshot(t *testing.T) {
 		t.Fatalf("resume frame = %+v, want the whole text with Replace", first)
 	}
 }
+
+// TestSubscribeResumeAtBindsTheDraftToItsBoundary pins the resume/watermark
+// pairing rule (issue #123 review P1):
+//
+//   - a live draft is never served as text: its assistant.message boundary is
+//     not committed through the client's watermark yet, so the client gets the
+//     id-less empty replacement and the boundary event replays the body;
+//   - once the draft's message commits, the text is served only to a client
+//     whose watermark already covers that seq;
+//   - the committed body is exactly the concatenation of the published
+//     deltas, with no duplication and no missing tail.
+func TestSubscribeResumeAtBindsTheDraftToItsBoundary(t *testing.T) {
+	hub := NewPartialHub()
+	tenant, session := uuid.New(), uuid.New()
+	scope := RunScope{TenantID: tenant, SessionID: session}
+	last := map[string]string{}
+	publishDelta(hub, scope, PartialAssistantDelta, last, "Hel")
+	publishDelta(hub, scope, PartialAssistantDelta, last, "Hello")
+
+	epoch := hub.Epoch(tenant, session)
+	live, cancelLive := hub.SubscribeResumeAt(tenant, session, 0, epoch)
+	defer cancelLive()
+	if first := receive(t, live); !first.Replace || first.Delta != "" {
+		t.Fatalf("live draft resume = %+v, want an empty replacement (its boundary is uncommitted)", first)
+	}
+
+	// The message boundary commits at 12. The generation must tick exactly
+	// once: a resume that sampled the pre-commit generation is stale, so the
+	// handler re-fixes its watermark instead of pairing the new snapshot with
+	// the old one.
+	before := hub.Epoch(tenant, session)
+	hub.CommitMessage(tenant, session, 12)
+	if got := hub.Epoch(tenant, session); got != before+1 {
+		t.Fatalf("epoch after the boundary commit = %d, want exactly one advance from %d", got, before)
+	}
+	stale, cancelStale := hub.SubscribeResumeAt(tenant, session, 12, before)
+	defer cancelStale()
+	select {
+	case frame := <-stale:
+		t.Fatalf("a stale generation resumed a committed message: %+v", frame)
+	case <-time.After(50 * time.Millisecond):
+	}
+
+	// A watermark below the boundary gets no text: the boundary event that
+	// carries the same body is still in the client's future.
+	behind, cancelBehind := hub.SubscribeResumeAt(tenant, session, 11, hub.Epoch(tenant, session))
+	defer cancelBehind()
+	if frame := receive(t, behind); !frame.Replace || frame.Delta != "" {
+		t.Fatalf("resume below the boundary = %+v, want an empty replacement", frame)
+	}
+
+	// A watermark at or past the boundary may receive the committed body; the
+	// text is exactly the concatenation of the published deltas, with no
+	// duplication and no missing tail.
+	at, cancelAt := hub.SubscribeResumeAt(tenant, session, 12, hub.Epoch(tenant, session))
+	defer cancelAt()
+	frame := receive(t, at)
+	if !frame.Replace || frame.Delta != "Hello" {
+		t.Fatalf("resume at the boundary = %+v, want the whole committed text", frame)
+	}
+	if "Hel"+"lo" != frame.Delta {
+		t.Fatalf("resume text = %q, want the delta concatenation", frame.Delta)
+	}
+
+	// The next message starts from its own text: the committed body is not
+	// glued onto the next suffix, and it is withheld until its own boundary is
+	// committed (the replayed boundary carries it).
+	publishDelta(hub, scope, PartialAssistantDelta, last, "next")
+	if text, ok := hub.Snapshot(tenant, session); !ok || text != "next" {
+		t.Fatalf("snapshot after the committed message = %q ok=%v, want only the new message", text, ok)
+	}
+	next, cancelNext := hub.SubscribeResumeAt(tenant, session, 12, hub.Epoch(tenant, session))
+	defer cancelNext()
+	if frame := receive(t, next); !frame.Replace || frame.Delta != "" {
+		t.Fatalf("next draft resume = %+v, want an empty replacement", frame)
+	}
+}
+
+// TestReleaseSessionDropsTheGenerationEntry pins the lifecycle fix (issue #123
+// review P2): the per-session generation entry is not accumulated forever, and
+// a stale reader cannot resume into a re-created incarnation of the same id.
+func TestReleaseSessionDropsTheGenerationEntry(t *testing.T) {
+	hub := NewPartialHub()
+	tenant, session := uuid.New(), uuid.New()
+	scope := RunScope{TenantID: tenant, SessionID: session}
+	publishDelta(hub, scope, PartialAssistantDelta, map[string]string{}, "draft")
+	if texts, generations := hub.sessionEntries(); texts != 1 || generations != 1 {
+		t.Fatalf("entries after a publish = %d texts / %d generations, want 1/1", texts, generations)
+	}
+	staleEpoch := hub.Epoch(tenant, session)
+
+	hub.ReleaseSession(tenant, session)
+	if texts, generations := hub.sessionEntries(); texts != 0 || generations != 0 {
+		t.Fatalf("entries after the session release = %d texts / %d generations, want none", texts, generations)
+	}
+	if got := hub.Epoch(tenant, session); got != 0 {
+		t.Fatalf("epoch after the release = %d, want 0 (no entry)", got)
+	}
+
+	// A new incarnation gets a fresh value from the process-wide counter, so
+	// the stale reader can never match it. The text is withheld (empty
+	// replacement, not a draft for the stale cursor).
+	publishDelta(hub, scope, PartialAssistantDelta, map[string]string{}, "fresh")
+	if got := hub.Epoch(tenant, session); got == staleEpoch || got == 0 {
+		t.Fatalf("new incarnation epoch = %d, want a fresh non-zero value (stale %d)", got, staleEpoch)
+	}
+	stale, cancelStale := hub.SubscribeResumeAt(tenant, session, 10, staleEpoch)
+	defer cancelStale()
+	select {
+	case frame := <-stale:
+		t.Fatalf("a released generation resumed the new incarnation: %+v", frame)
+	case <-time.After(50 * time.Millisecond):
+	}
+
+	// The stream-end path drops the generation entry too: the map is bounded by
+	// live streams, not by sessions ever seen.
+	hub.ClearSnapshot(tenant, session)
+	if texts, generations := hub.sessionEntries(); texts != 0 || generations != 0 {
+		t.Fatalf("entries after ClearSnapshot = %d texts / %d generations, want none", texts, generations)
+	}
+	late, cancelLate := hub.SubscribeResumeAt(tenant, session, 10, hub.Epoch(tenant, session))
+	defer cancelLate()
+	select {
+	case frame := <-late:
+		t.Fatalf("a cleared session resumed a frame: %+v", frame)
+	case <-time.After(50 * time.Millisecond):
+	}
+}
