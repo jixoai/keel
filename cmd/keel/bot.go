@@ -413,20 +413,42 @@ func runBotUpdate(args []string, stdout, stderr io.Writer) int {
 	}
 	// A media edit replaces the whole document, so the family that was not
 	// named is carried over: only an explicit --image-model "" (both halves
-	// empty) clears one.
+	// empty) clears one. A named family is merged the same way defaultModel is:
+	// a dropped half comes from the current document, so `--image-model img-2`
+	// alone is a repoint rather than a half reference the API would refuse.
 	if media, touched := body["media"].(map[string]any); touched {
-		if _, named := media["image"]; !named {
-			if reference := current.Bot.MediaModels.Image; reference.Complete() {
-				media["image"] = map[string]string{
-					"providerId": reference.ProviderID, "modelId": reference.ModelID,
+		for _, family := range []struct {
+			name         string
+			providerFlag string
+			modelFlag    string
+			current      botteam.ModelRef
+		}{
+			{"image", "image-provider", "image-model", current.Bot.MediaModels.Image},
+			{"video", "video-provider", "video-model", current.Bot.MediaModels.Video},
+		} {
+			entry, named := media[family.name].(map[string]string)
+			if !named {
+				if family.current.Complete() {
+					media[family.name] = map[string]string{
+						"providerId": family.current.ProviderID, "modelId": family.current.ModelID,
+					}
 				}
+				continue
 			}
-		}
-		if _, named := media["video"]; !named {
-			if reference := current.Bot.MediaModels.Video; reference.Complete() {
-				media["video"] = map[string]string{
-					"providerId": reference.ProviderID, "modelId": reference.ModelID,
-				}
+			// A half touch keeps the stored half; a half the operator set to ""
+			// explicitly is the clear and must stay empty.
+			if entry["providerId"] == "" && !set[family.providerFlag] {
+				entry["providerId"] = family.current.ProviderID
+			}
+			if entry["modelId"] == "" && !set[family.modelFlag] {
+				entry["modelId"] = family.current.ModelID
+			}
+			// Half a reference is not a legal document (the API refuses it), and
+			// "keep the other half while emptying this one" is not something a
+			// single reference can express: an emptied half therefore clears the
+			// whole family rather than sending a shape the edge would reject.
+			if entry["providerId"] == "" || entry["modelId"] == "" {
+				entry["providerId"], entry["modelId"] = "", ""
 			}
 		}
 	}

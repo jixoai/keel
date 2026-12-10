@@ -301,3 +301,59 @@ func TestBotCLIMediaModels(t *testing.T) {
 		t.Fatalf("clear image = %+v", body.Media["image"])
 	}
 }
+
+// TestBotCLIMediaModelHalfRepoint pins the CLI parity with defaultModel: a
+// single-half edit (--image-model only) carries the other half over, so a
+// repoint is never sent as the half reference the API would refuse. An
+// explicitly emptied flag still clears.
+func TestBotCLIMediaModelHalfRepoint(t *testing.T) {
+	fake := newFakeProductAPI(t)
+	fake.bots["media-2"] = map[string]any{
+		"botId": "media-2", "name": "Media Two", "profileId": "p-1",
+		"modelKind": "text", "defaultModel": map[string]any{"providerId": "magpie", "modelId": "qwen"},
+		"media": map[string]any{
+			"image": map[string]any{"providerId": "imgprov", "modelId": "img-1"},
+			"video": map[string]any{"providerId": "vidprov", "modelId": "vid-1"},
+		},
+		"harness": map[string]any{"tools": []any{}, "context": map[string]any{"permissions": []any{}}},
+	}
+	setAccountEnv(t, "owner", "correct horse")
+
+	code, _, stderr := runCLI(t, "bot", "update", "media-2", "--image-model", "img-2",
+		"--server", fake.server.URL)
+	if code != 0 {
+		t.Fatalf("update exit=%d stderr=%s", code, stderr)
+	}
+	request := fake.lastRequest(t, "PATCH", "/v1/bots/media-2")
+	var body struct {
+		Media map[string]map[string]string `json:"media"`
+	}
+	if err := json.Unmarshal(request.Body, &body); err != nil {
+		t.Fatalf("body %s: %v", request.Body, err)
+	}
+	if body.Media["image"]["providerId"] != "imgprov" || body.Media["image"]["modelId"] != "img-2" {
+		t.Fatalf("half repoint image = %+v", body.Media["image"])
+	}
+	if body.Media["video"]["modelId"] != "vid-1" {
+		t.Fatalf("untouched video = %+v", body.Media["video"])
+	}
+
+	// An explicitly emptied half clears the whole family: a half reference is a
+	// shape the API refuses, so the CLI never sends one.
+	code, _, stderr = runCLI(t, "bot", "update", "media-2", "--image-provider", "",
+		"--server", fake.server.URL)
+	if code != 0 {
+		t.Fatalf("clear exit=%d stderr=%s", code, stderr)
+	}
+	request = fake.lastRequest(t, "PATCH", "/v1/bots/media-2")
+	body.Media = nil
+	if err := json.Unmarshal(request.Body, &body); err != nil {
+		t.Fatalf("body %s: %v", request.Body, err)
+	}
+	if body.Media["image"]["providerId"] != "" || body.Media["image"]["modelId"] != "" {
+		t.Fatalf("clear image = %+v, want both halves empty", body.Media["image"])
+	}
+	if body.Media["video"]["modelId"] != "vid-1" {
+		t.Fatalf("clear disturbed the other family: %+v", body.Media["video"])
+	}
+}
