@@ -78,3 +78,67 @@ func jsonDocEqual(t *testing.T, got json.RawMessage, want string) bool {
 	}
 	return reflect.DeepEqual(left, right)
 }
+
+// TestUpdateBotWithGrantReplacementKeepsIdentityFacts pins the grant-repair
+// write (the owner tool's update_bot path): it rewrites the Bot document
+// columns, so the row's default reasoning level and avatar must travel with
+// it instead of being reset by the repair.
+func TestUpdateBotWithGrantReplacementKeepsIdentityFacts(t *testing.T) {
+	st := readyTestStore(t)
+	ctx := context.Background()
+	_, _, profile, bot := identityFixture(t, st)
+	tenant := bot.TenantID
+	// The grant replacement refuses a shared Profile: a Bot-kind account with
+	// its own single Profile is the shape the owner tool repairs.
+	botAccount, err := st.CreateAccount(context.Background(), AccountRecord{
+		TenantID: tenant, ID: uuid.New(), Username: "bot-" + tenant.String()[:8],
+		DisplayName: "Bot Owner", Kind: "bot",
+	})
+	if err != nil {
+		t.Fatalf("create bot account: %v", err)
+	}
+	role, err := st.CreateRole(context.Background(), RoleRecord{
+		TenantID: tenant, ID: uuid.New(), Name: "Repair",
+	})
+	if err != nil {
+		t.Fatalf("create role: %v", err)
+	}
+	botProfile, err := st.CreateProfile(context.Background(), ProfileRecord{
+		TenantID: tenant, ID: uuid.New(), AccountID: botAccount.ID, RoleID: role.ID,
+	})
+	if err != nil {
+		t.Fatalf("create bot profile: %v", err)
+	}
+	_ = profile
+	bot.ProfileID = botProfile.ID
+
+	bot.DefaultReasoning = "high"
+	bot.Avatar = json.RawMessage(`{"kind":"text","text":"K","preset":0}`)
+	seeded, err := st.UpdateBot(ctx, bot, false)
+	if err != nil {
+		t.Fatalf("seed identity facts: %v", err)
+	}
+	if seeded.DefaultReasoning != "high" || len(seeded.Avatar) == 0 {
+		t.Fatalf("seed = (%q, %s)", seeded.DefaultReasoning, seeded.Avatar)
+	}
+
+	updated, replacement, err := st.UpdateBotWithGrantReplacement(ctx, bot, false,
+		botAccount.ID, []GrantKeyScope{{Key: "session.read", Scope: "own"}}, botAccount.ID)
+	if err != nil {
+		t.Fatalf("grant replacement: %v", err)
+	}
+	if len(replacement.Granted) == 0 {
+		t.Fatalf("replacement granted nothing: %+v", replacement)
+	}
+	if updated.DefaultReasoning != "high" || len(updated.Avatar) == 0 {
+		t.Fatalf("repair cleared identity facts: (%q, %s)",
+			updated.DefaultReasoning, updated.Avatar)
+	}
+	read, err := st.GetBot(ctx, tenant, bot.ID)
+	if err != nil {
+		t.Fatalf("get after repair: %v", err)
+	}
+	if read.DefaultReasoning != "high" || !jsonDocEqual(t, read.Avatar, `{"kind":"text","text":"K","preset":0}`) {
+		t.Fatalf("read after repair = (%q, %s)", read.DefaultReasoning, read.Avatar)
+	}
+}

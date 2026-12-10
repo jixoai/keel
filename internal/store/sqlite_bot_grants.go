@@ -144,13 +144,15 @@ func (b *sqliteBackend) updateBotWithGrantReplacement(
 		updated, err = scanBotSQLiteProfile(tx.QueryRow(ctx,
 			`UPDATE bots
 			    SET name = ?3, profile_id = ?4, model_kind = ?5,
-			        default_model = ?6, harness = ?7, archived = ?8, updated_at = ?9
-			  WHERE tenant_id = ?1 AND bot_id = ?2 AND archived = ?10
-			    AND profile_id = ?11
-			    AND (?8 = 1 OR archived = 0)
+			        default_model = ?6, default_reasoning = ?7, harness = ?8,
+			        avatar = ?9, archived = ?10, updated_at = ?11
+			  WHERE tenant_id = ?1 AND bot_id = ?2 AND archived = ?12
+			    AND profile_id = ?13
+			    AND (?10 = 1 OR archived = 0)
 			  RETURNING `+botColumns,
 			record.TenantID.String(), record.ID, record.Name, record.ProfileID.String(),
-			record.ModelKind, string(record.DefaultModel), string(record.Harness),
+			record.ModelKind, string(record.DefaultModel), record.DefaultReasoning,
+			string(record.Harness), sqliteAvatarArg(record.Avatar),
 			sqliteBoolArg(record.Archived), now, sqliteBoolArg(expectedArchived),
 			record.ProfileID.String()))
 		if err == nil {

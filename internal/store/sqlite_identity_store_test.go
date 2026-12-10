@@ -1200,3 +1200,49 @@ func TestSQLiteBotDefaultReasoningAndAvatar(t *testing.T) {
 			reloaded.DefaultReasoning, reloaded.Avatar, err)
 	}
 }
+
+func TestSQLiteUpdateBotWithGrantReplacementKeepsIdentityFacts(t *testing.T) {
+	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "identity-bot-grants.db"))
+	ctx := context.Background()
+	_, _, _, bot := sqliteIdentityFixture(t, st)
+	tenant := bot.TenantID
+	botAccount, err := st.CreateAccount(ctx, AccountRecord{
+		TenantID: tenant, ID: uuid.New(), Username: "bot-" + tenant.String()[:8],
+		DisplayName: "Bot Owner", Kind: "bot",
+	})
+	if err != nil {
+		t.Fatalf("create bot account: %v", err)
+	}
+	role, err := st.CreateRole(ctx, RoleRecord{TenantID: tenant, ID: uuid.New(), Name: "Repair"})
+	if err != nil {
+		t.Fatalf("create role: %v", err)
+	}
+	botProfile, err := st.CreateProfile(ctx, ProfileRecord{
+		TenantID: tenant, ID: uuid.New(), AccountID: botAccount.ID, RoleID: role.ID,
+	})
+	if err != nil {
+		t.Fatalf("create bot profile: %v", err)
+	}
+	bot.ProfileID = botProfile.ID
+	bot.DefaultReasoning = "high"
+	bot.Avatar = json.RawMessage(`{"kind":"mascot","nonce":2}`)
+	if _, err := st.UpdateBot(ctx, bot, false); err != nil {
+		t.Fatalf("seed identity facts: %v", err)
+	}
+
+	updated, replacement, err := st.UpdateBotWithGrantReplacement(ctx, bot, false,
+		botAccount.ID, []GrantKeyScope{{Key: "session.read", Scope: "own"}}, botAccount.ID)
+	if err != nil {
+		t.Fatalf("grant replacement: %v", err)
+	}
+	if len(replacement.Granted) == 0 {
+		t.Fatalf("replacement granted nothing: %+v", replacement)
+	}
+	if updated.DefaultReasoning != "high" || len(updated.Avatar) == 0 {
+		t.Fatalf("repair cleared identity facts: (%q, %s)", updated.DefaultReasoning, updated.Avatar)
+	}
+	read, err := st.GetBot(ctx, tenant, bot.ID)
+	if err != nil || read.DefaultReasoning != "high" || !jsonDocEqual(t, read.Avatar, `{"kind":"mascot","nonce":2}`) {
+		t.Fatalf("read after repair = (%q, %s) err=%v", read.DefaultReasoning, read.Avatar, err)
+	}
+}

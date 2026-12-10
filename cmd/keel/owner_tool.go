@@ -1277,6 +1277,11 @@ func (b *ownerToolBackend) updateBot(ctx context.Context, tenantID uuid.UUID, pr
 	record := store.BotRecord{
 		TenantID: tenantID, ID: botID, Name: normalized.Name, ProfileID: current.ProfileID,
 		ModelKind: string(normalized.ModelKind), DefaultModel: modelJSON, Harness: harnessJSON,
+		// This tool edits tools, permissions, name and model. The row's identity
+		// facts are not its business: UpdateBot overwrites every content column,
+		// so the stored level and avatar must travel with the write.
+		DefaultReasoning: current.DefaultReasoning,
+		Avatar:           current.Avatar,
 	}
 	var updated store.BotRecord
 	if input.Permissions != nil {

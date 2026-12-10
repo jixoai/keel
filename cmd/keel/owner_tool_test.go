@@ -1315,3 +1315,56 @@ func TestOwnerToolUpdateBotRevokesPermission(t *testing.T) {
 		t.Fatalf("permissions after = %v, want [file.read]", harness.Context.Permissions)
 	}
 }
+
+// TestOwnerToolUpdateBotKeepsIdentityFacts pins the owner tool's update_bot:
+// it edits tools/permissions/name/model, and the row's default reasoning level
+// and avatar must survive both the plain and the grant-replacement branches
+// (UpdateBot overwrites every content column).
+func TestOwnerToolUpdateBotKeepsIdentityFacts(t *testing.T) {
+	for _, withPermissions := range []bool{false, true} {
+		name := "tools only"
+		if withPermissions {
+			name = "grant replacement"
+		}
+		t.Run(name, func(t *testing.T) {
+			backend, ctx, tenant, _ := ownerToolTestBackend(t)
+			botID := createBotForTest(t, backend, ctx,
+				`{"name":"Identity Keeper","tools":["read"],"permissions":["file.read"]}`)
+			record, err := backend.store.GetBot(ctx, tenant, botID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			record.DefaultReasoning = "high"
+			record.Avatar = json.RawMessage(`{"kind":"mascot","nonce":1}`)
+			if _, err := backend.store.UpdateBot(ctx, record, false); err != nil {
+				t.Fatalf("seed identity facts: %v", err)
+			}
+
+			call := `{"botId":"` + botID + `","name":"Identity Renamed"}`
+			if withPermissions {
+				call = `{"botId":"` + botID + `","tools":["read","write"],"permissions":["file.read","file.write"]}`
+			}
+			result, err := backend.Invoke(ctx, toolsurface.ActionUpdateBot, json.RawMessage(call))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if result.IsError != nil && *result.IsError {
+				t.Fatalf("update_bot refused: %+v", result.StructuredContent)
+			}
+			updated, err := backend.store.GetBot(ctx, tenant, botID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if updated.DefaultReasoning != "high" {
+				t.Fatalf("%s: level cleared: %q", name, updated.DefaultReasoning)
+			}
+			var avatar botteam.Avatar
+			if err := json.Unmarshal(updated.Avatar, &avatar); err != nil {
+				t.Fatalf("%s: avatar not decodable: %v", name, err)
+			}
+			if avatar.Kind != botteam.AvatarKindMascot || avatar.Nonce == nil || *avatar.Nonce != 1 {
+				t.Fatalf("%s: avatar changed: %s", name, updated.Avatar)
+			}
+		})
+	}
+}
