@@ -64,36 +64,45 @@ ALTER TABLE bots ADD COLUMN media_models TEXT NOT NULL DEFAULT '{}'
 
 `validateBotRecord` 把 nil/空 `MediaModels` 归一为 `{}` 的 `json.RawMessage`，两套后端
 写同一字节形状（`{}` 而非 NULL），读回扫描不会因列 NULL 失败；SQLite 的
-`NOT NULL DEFAULT '{}'` 与 PG 的 `NOT NULL DEFAULT '{}'::jsonb` 对齐。
+`NOT NULL DEFAULT '{}'` 与 PG 的 `NOT NULL DEFAULT '{}'::jsonb` 对齐。它同时拒绝非对象
+文档：JSON `null` 虽是合法 JSON，却会让 `media_models->'image'` 之类的路径查询返回
+SQL NULL，从而绕过 provider 删除保护；数组/标量同理拒绝。
 
 ## 3. HTTP 写面与校验
 
 - `botWriteRequest` 增加 `Media *botteam.MediaModels`。
-- 合并规则写在 `botRecordFrom`：`Media == nil` → 保持 `existing.MediaModels`；否则整体替换
-  （`json.Marshal` 后落库）。`null` 在 Go 的指针解码里与缺省同义（`*botteam.MediaModels`
-  保持 nil），所以 `media: null` 与缺省同义——与 `defaultModel` 的当前契约一致
-  （`DefaultModel *ModelRef` 同样的指针，`null` 早就是 no-op；本次不借机发明第二种语义）。
-  「清除单家族」由空引用表达：`ModelRef` 是值类型，某家族给
-  `{providerId:"", modelId:""}` 就是 `IsZero()` 的零值 → `Normalized` 后视为未设置，
-  `omitzero` 序列化时整家族消失；给半引用则是 `incomplete_model` 400（不是清除）。
+- 合并规则写在 `botRecordFrom`，采用与 `defaultModel` 一致的对象整体替换：`Media == nil`
+  → 保持 `existing.MediaModels`；对象 → `json.Marshal` 后整体替换。`null` 在 Go 的指针
+  解码里与缺省同义（`media: null` = 保持不变，与 `defaultModel` 同一契约）。对象中未
+  出现的家族随替换被清除；`{}` = 清空整字段（两个家族都回到未设置）。某家族给
+  `{providerId:"", modelId:""}` 是显式清除；半引用 = `incomplete_model` 400。要清一个
+  家族而保留另一个，请求 MUST 在同一对象中给出另一个家族的完整引用；CLI 的
+  `bot update` 从当前文档携带该家族。
 - 目录校验新增 `s.cfg.Models`/`s.catalog()` 读取：
 
 ```go
 // validateBotMediaModels 是媒体引用的目录校验。
-// catalog == nil → 只做形状校验（与 validateHarnessTools 同一缺口策略）。
-func (s *Server) validateBotMediaModels(media botteam.MediaModels) error
+// nil = 请求未触碰 media（不校验存量引用）；catalog == nil → 只做形状校验。
+func (s *Server) validateBotMediaModels(media *botteam.MediaModels) error
 ```
 
-规则：每个完整引用 `Find(providerID, modelID)`（或按 `ProviderViews` 精确匹配）必须
-存在、`ProviderType` 等于家族、`Enabled && Executable`。错误用
+规则：引用所在 provider 必须可见且 `Executable`（凭据已解析），模型必须存在、
+`ProviderType` 等于家族、`Enabled && Executable`。错误用
 `botteam.ValidationError` + `FieldError{Field: "media.image"|"media.video"}`，HTTP 侧
 沿用 `writeValidationError`（400 + `fields`）。POST 与 PATCH 两条路径调用同一个函数，
 且都在写库之前。
+
+- 校验范围是请求实际写入的家族，而不是合并后的完整文档。PATCH 缺省 `media`（或 `null`）
+  时不重新校验已存引用：settings 变更可以让一个存量引用失效，运行期 fail-closed 是 PR2
+  的事实，但不能因此锁死改名、Harness、`defaultModel` 或归档写入。请求触碰失效家族时
+  仍然 400；`{}` 清除后再写合法引用是修复路径。`validateBot` 对合并文档的形状校验也
+  只覆盖请求触碰的文档（存量引用原样写回，不重新做形状判定）。
 - 读取：`botView` 增加 `Media botteam.MediaModels \`json:"media,omitzero"\``，`botViewOf`
   解码 `record.MediaModels`（坏 JSON 按空，与 `defaultModel` 的 best-effort 一致）。
-- CLI：`botView` 镜像字段；`keel bot update` 在只改一个家族时从 `current` 合并另一个
-  （否则整体替换会清掉未提及的家族），与现有 `defaultModel`/`harness` 的合并注释同一
-  理由。
+- CLI：`botView` 镜像字段并同样使用 `omitzero`（未设置时 `--json` 不出现 `media`，与
+  HTTP 响应一致）。`mergeMediaBody` 由 create/update 共用：update 从 `current` 携带
+  未命名家族和缺失的半引用；create 以零文档调用，无法补全的半引用在本地报 usage error
+  （exit 2），绝不把半引用发给服务端。显式清空一半仍清整个家族。
 
 ## 4. provider 删除保护
 
@@ -116,6 +125,11 @@ SQLite 用 `json_extract(media_models, '$.image.providerId')` 等价实现。同
 不新增索引：`bots` 表规模按租户有界，且 settings 写入是低频操作；增加表达式索引在 PG/SQLite
 两侧都要维护，本 PR 不做。
 
+引用保护只在 **PUT** `/v1/settings/models` 上运行。**DELETE** `/v1/settings/models` 是
+「重置为部署文档」，会清空租户覆盖；回退后的部署文档是否仍包含被引用的 provider 由部署
+侧决定，本 PR 不把保护扩展到 reset（它需要先解析回退文档；运行期仍按 PR2 的引用解析
+fail-closed）。这一缺口记录在 tasks 的残余风险里，不假装 DELETE 也被保护。
+
 ## 5. 不做的部分（PR2–PR4 的边界）
 
 - 不改 `mediawiring.chooseModel`：`media` 引用**尚未**参与运行时选择；本 PR 后写入一个
@@ -126,6 +140,10 @@ SQLite 用 `json_extract(media_models, '$.image.providerId')` 等价实现。同
 
 ## 6. 迁移版本冲突预案
 
-#66（PR #136，开放中）占用 SQLite tenant v20。两侧都 append-only：先合者占 v20，后合者
-rebase 后顺延版本号并保持自己的 DDL 原文不变——不允许以「合并后语义等价」为由改写对方
-已发布的迁移文本（checksum 会拒绝）。
+#66（PR #136，开放中）占用 SQLite tenant v20。两侧都 append-only：**约定 #136 先合**；
+本 PR 随后 rebase，把自己的迁移顺延为 v21，并同步 `schema_v21_test.go`（种子
+`tenantSpec.migrations[:20]`、`PRAGMA user_version = 20`、checksum 取
+`migrations[20]`）、文档与 citations（两个 PR 都重指过 `schema.sql:1749`，合后真实行号
+会再次变化，后合者必须重跑 `check-citations --update`）。本 PR 的 v20 测试函数名已带
+media 前缀，避免与 #136 的同名测试形成同包 duplicate declaration。不允许以「合并后
+语义等价」为由改写对方已发布的迁移文本（checksum 会拒绝）。

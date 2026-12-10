@@ -33,7 +33,7 @@ type botView struct {
 	AccountID    string              `json:"accountId"`
 	ModelKind    string              `json:"modelKind"`
 	DefaultModel botteam.ModelRef    `json:"defaultModel"`
-	MediaModels  botteam.MediaModels `json:"media"`
+	MediaModels  botteam.MediaModels `json:"media,omitzero"`
 	Harness      botteam.Harness     `json:"harness"`
 	Archived     bool                `json:"archived"`
 	CreatedAt    string              `json:"createdAt"`
@@ -281,9 +281,9 @@ func (f *botWriteFlags) body(set map[string]bool) map[string]any {
 		body["defaultModel"] = model
 	}
 	if set["image-provider"] || set["image-model"] || set["video-provider"] || set["video-model"] {
-		// Both halves of a family travel together so "clear" is expressible: an
-		// untouched family is carried over from the current document by
-		// runBotUpdate, and an explicitly emptied one is the API's clear.
+		// Both halves of a family travel together so "clear" is expressible:
+		// mergeMediaBody later carries an untouched family over from the current
+		// document (update) or refuses a half the create request cannot complete.
 		media := map[string]any{}
 		if set["image-provider"] || set["image-model"] {
 			media["image"] = map[string]string{
@@ -322,6 +322,59 @@ func (f *botWriteFlags) body(set map[string]bool) map[string]any {
 	return body
 }
 
+// mergeMediaBody folds the media flags into the request body. The API replaces
+// the whole media document, so a family the command did not name is carried
+// over from current; a half the operator did not explicitly empty is completed
+// from the stored reference. A family that still has only one half is a usage
+// error: the API refuses half references, and the CLI never sends a shape the
+// server is known to reject. create calls this with a zero current document,
+// so a lone --image-provider is refused before the request leaves the CLI.
+func mergeMediaBody(body map[string]any, set map[string]bool, current botteam.MediaModels) error {
+	media, touched := body["media"].(map[string]any)
+	if !touched {
+		return nil
+	}
+	for _, family := range []struct {
+		name         string
+		providerFlag string
+		modelFlag    string
+		current      botteam.ModelRef
+	}{
+		{"image", "image-provider", "image-model", current.Image},
+		{"video", "video-provider", "video-model", current.Video},
+	} {
+		entry, named := media[family.name].(map[string]string)
+		if !named {
+			if family.current.Complete() {
+				media[family.name] = map[string]string{
+					"providerId": family.current.ProviderID, "modelId": family.current.ModelID,
+				}
+			}
+			continue
+		}
+		// A dropped half keeps the stored half; an explicitly emptied one is
+		// the operator's clear and must stay empty.
+		if entry["providerId"] == "" && !set[family.providerFlag] {
+			entry["providerId"] = family.current.ProviderID
+		}
+		if entry["modelId"] == "" && !set[family.modelFlag] {
+			entry["modelId"] = family.current.ModelID
+		}
+		if entry["providerId"] == "" || entry["modelId"] == "" {
+			// Emptying either half explicitly clears the whole family: a
+			// single reference cannot express "keep one half in an otherwise
+			// empty family", and sending the half would be a 400.
+			if (set[family.providerFlag] && entry["providerId"] == "") ||
+				(set[family.modelFlag] && entry["modelId"] == "") {
+				entry["providerId"], entry["modelId"] = "", ""
+				continue
+			}
+			return fmt.Errorf("--%s and --%s must be set together", family.providerFlag, family.modelFlag)
+		}
+	}
+	return nil
+}
+
 func runBotCreate(args []string, stdout, stderr io.Writer) int {
 	fs := newFlagSet("keel bot create", stderr)
 	server, asJSON := commonFlags(fs)
@@ -331,6 +384,10 @@ func runBotCreate(args []string, stdout, stderr io.Writer) int {
 	}
 	set := visitSet(fs)
 	body := flags.body(set)
+	if err := mergeMediaBody(body, set, botteam.MediaModels{}); err != nil {
+		fmt.Fprintf(stderr, "keel bot create: %v\n", err)
+		return 2
+	}
 	// Create requires the four identity facts; a missing one is a usage error,
 	// not a server 400 the operator has to decode.
 	for _, required := range []string{"name", "profile", "model-kind"} {
@@ -412,45 +469,13 @@ func runBotUpdate(args []string, stdout, stderr io.Writer) int {
 		body["harness"] = merged
 	}
 	// A media edit replaces the whole document, so the family that was not
-	// named is carried over: only an explicit --image-model "" (both halves
-	// empty) clears one. A named family is merged the same way defaultModel is:
-	// a dropped half comes from the current document, so `--image-model img-2`
-	// alone is a repoint rather than a half reference the API would refuse.
-	if media, touched := body["media"].(map[string]any); touched {
-		for _, family := range []struct {
-			name         string
-			providerFlag string
-			modelFlag    string
-			current      botteam.ModelRef
-		}{
-			{"image", "image-provider", "image-model", current.Bot.MediaModels.Image},
-			{"video", "video-provider", "video-model", current.Bot.MediaModels.Video},
-		} {
-			entry, named := media[family.name].(map[string]string)
-			if !named {
-				if family.current.Complete() {
-					media[family.name] = map[string]string{
-						"providerId": family.current.ProviderID, "modelId": family.current.ModelID,
-					}
-				}
-				continue
-			}
-			// A half touch keeps the stored half; a half the operator set to ""
-			// explicitly is the clear and must stay empty.
-			if entry["providerId"] == "" && !set[family.providerFlag] {
-				entry["providerId"] = family.current.ProviderID
-			}
-			if entry["modelId"] == "" && !set[family.modelFlag] {
-				entry["modelId"] = family.current.ModelID
-			}
-			// Half a reference is not a legal document (the API refuses it), and
-			// "keep the other half while emptying this one" is not something a
-			// single reference can express: an emptied half therefore clears the
-			// whole family rather than sending a shape the edge would reject.
-			if entry["providerId"] == "" || entry["modelId"] == "" {
-				entry["providerId"], entry["modelId"] = "", ""
-			}
-		}
+	// named is carried over: only an explicitly emptied half (both halves end
+	// up empty) clears one. mergeMediaBody completes a dropped half from the
+	// current document, so `--image-model img-2` alone is a repoint rather than
+	// a half reference the API would refuse.
+	if err := mergeMediaBody(body, set, current.Bot.MediaModels); err != nil {
+		fmt.Fprintf(stderr, "keel bot update: %v\n", err)
+		return 2
 	}
 	if set["expected-archived"] {
 		body["expectedArchived"] = *expectedArchived

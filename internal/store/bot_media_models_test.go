@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"path/filepath"
 	"sort"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -251,6 +252,70 @@ func TestBotMediaModelsDefaultEmpty(t *testing.T) {
 			}
 			if got := string(read.MediaModels); got != "{}" {
 				t.Fatalf("stored default media document = %q, want {}", got)
+			}
+		})
+	}
+}
+
+// TestBotMediaModelsDocumentMustBeJSONObject refuses the shapes that are valid
+// JSON but not a media document. JSON null is the dangerous one: it hides every
+// reference from the JSON path queries (provider deletion protection included),
+// so the store refuses it instead of persisting an unreadable document.
+func TestBotMediaModelsDocumentMustBeJSONObject(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		open func(t *testing.T) *Store
+	}{
+		{"sqlite", func(t *testing.T) *Store {
+			return openSQLiteTestStore(t, filepath.Join(t.TempDir(), "bot-media-shape.db"))
+		}},
+		{"postgres", readyTestStore},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if test.name == "postgres" && testing.Short() {
+				t.Skip("short mode")
+			}
+			st := test.open(t)
+			ctx := context.Background()
+			tenant := uuid.New()
+			if test.name == "sqlite" {
+				if created, err := st.CreateTenantReport(ctx, tenant, "media-shape"); err != nil || !created {
+					t.Fatalf("create tenant: created=%v err=%v", created, err)
+				}
+			} else if err := st.CreateTenant(ctx, tenant, "media-shape"); err != nil {
+				t.Fatalf("create tenant: %v", err)
+			}
+			account, err := st.CreateAccount(ctx, AccountRecord{
+				TenantID: tenant, ID: uuid.New(), Username: "shape-" + tenant.String()[:8],
+				DisplayName: "Shape", Kind: "human",
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			role, err := st.CreateRole(ctx, RoleRecord{TenantID: tenant, ID: uuid.New(), Name: "R"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			profile, err := st.CreateProfile(ctx, ProfileRecord{
+				TenantID: tenant, ID: uuid.New(), AccountID: account.ID, RoleID: role.ID,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, document := range []string{"null", "[]", `"doc"`, "7"} {
+				_, err := st.CreateBot(ctx, BotRecord{
+					TenantID: tenant, ID: "bot-shape-" + tenant.String()[:8], Name: "Shape",
+					ProfileID: profile.ID, ModelKind: "text",
+					DefaultModel: json.RawMessage(`{"providerId":"p","modelId":"m"}`),
+					MediaModels:  json.RawMessage(document),
+					Harness:      json.RawMessage(`{}`),
+				})
+				if err == nil {
+					t.Fatalf("store accepted media document %s", document)
+				}
+				if !strings.Contains(err.Error(), "media models must be a JSON object") {
+					t.Fatalf("document %s refusal = %v", document, err)
+				}
 			}
 		})
 	}

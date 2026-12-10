@@ -320,15 +320,28 @@ var mediaModelFamilies = []struct {
 }
 
 // validateBotMediaModels refuses a media reference the current tenant catalog
-// cannot execute: the model must exist, belong to the family the field names,
-// and be enabled and executable. It is the same edge policy as
-// validateHarnessTools — a deployment without the catalog seam keeps shape-only
-// validation (the domain layer already refused a half reference), and the run
-// path fails closed if the configuration disappears later.
+// cannot execute: the provider must be a visible, executable provider (the
+// credential resolved), and the model must exist in it, belong to the family
+// the field names, and be enabled and executable.
 //
-// The check reads the same resolution GET /v1/providers serves, so the save
-// cannot accept a reference the picker could not have offered.
-func (s *Server) validateBotMediaModels(media botteam.MediaModels) error {
+// Only the families the request supplies are checked (nil means the request
+// did not name media at all). A PATCH that leaves media untouched is not
+// re-validated against a catalog that settings may have changed since the
+// write: a stored reference is an execution fact that fails closed at run
+// time, not a reason to refuse a rename or a Harness edit.
+//
+// The check applies the executable gate of the same resolution GET
+// /v1/providers serves, but not the picker's session-selectable filter: a
+// decision model is a capability endpoint that is deliberately not selectable,
+// and a media reference targets a capability, not a chat picker entry. It is
+// the same missing-seam policy as validateHarnessTools — a deployment without
+// the catalog seam keeps shape-only validation (the domain layer already
+// refused a half reference), and the run path fails closed if the
+// configuration disappears later.
+func (s *Server) validateBotMediaModels(media *botteam.MediaModels) error {
+	if media == nil {
+		return nil
+	}
 	catalog := s.catalog()
 	if catalog == nil {
 		return nil
@@ -341,7 +354,7 @@ func (s *Server) validateBotMediaModels(media botteam.MediaModels) error {
 		if !reference.Complete() {
 			continue
 		}
-		model, found := findCatalogModel(catalog.ProviderViews(), reference.ProviderID, reference.ModelID)
+		provider, model, found := findCatalogModel(catalog.ProviderViews(), reference.ProviderID, reference.ModelID)
 		switch {
 		case !found:
 			fields = append(fields, botteam.FieldError{
@@ -356,6 +369,13 @@ func (s *Server) validateBotMediaModels(media botteam.MediaModels) error {
 				Code:  botteam.CodeInvalidModelFamily,
 				Message: fmt.Sprintf("model %s/%s is of family %q; the %s model must be a %q model",
 					reference.ProviderID, reference.ModelID, model.ProviderType, entry.field, entry.family),
+			})
+		case !provider.Executable:
+			fields = append(fields, botteam.FieldError{
+				Field: entry.field,
+				Code:  botteam.CodeModelNotExecutable,
+				Message: fmt.Sprintf("provider %s is not executable; model %s/%s cannot run",
+					reference.ProviderID, reference.ProviderID, reference.ModelID),
 			})
 		case !model.Enabled || !model.Executable:
 			fields = append(fields, botteam.FieldError{
@@ -375,10 +395,11 @@ func (s *Server) validateBotMediaModels(media botteam.MediaModels) error {
 // findCatalogModel resolves one (provider, model) pair in the settings
 // projection. It walks the provider views rather than ModelViews so a model of
 // a hidden provider answers "not found" (a hidden provider is not part of the
-// API surface at all), exactly like the settings list.
-func findCatalogModel(providers []modelcfg.ProviderView, providerID, modelID string) (modelcfg.ModelView, bool) {
+// API surface at all), exactly like the settings list. The provider is returned
+// so the caller can apply the provider-level executable gate.
+func findCatalogModel(providers []modelcfg.ProviderView, providerID, modelID string) (modelcfg.ProviderView, modelcfg.ModelView, bool) {
 	if providerID == "" || modelID == "" {
-		return modelcfg.ModelView{}, false
+		return modelcfg.ProviderView{}, modelcfg.ModelView{}, false
 	}
 	for _, provider := range providers {
 		if provider.ProviderID != providerID || provider.Visibility == modelcfg.VisibilityHidden {
@@ -386,11 +407,11 @@ func findCatalogModel(providers []modelcfg.ProviderView, providerID, modelID str
 		}
 		for _, model := range provider.Models {
 			if model.ModelID == modelID {
-				return model, true
+				return provider, model, true
 			}
 		}
 	}
-	return modelcfg.ModelView{}, false
+	return modelcfg.ProviderView{}, modelcfg.ModelView{}, false
 }
 
 func (s *Server) listBots(w http.ResponseWriter, r *http.Request) {
@@ -662,9 +683,6 @@ func (s *Server) createBot(w http.ResponseWriter, r *http.Request) {
 	if inlineIdentity {
 		domain.ProfileID = validationProfileID
 	}
-	if inlineIdentity {
-		domain.ProfileID = validationProfileID
-	}
 	if err := domain.Validate(); err != nil {
 		writeValidationError(w, err)
 		return
@@ -673,7 +691,7 @@ func (s *Server) createBot(w http.ResponseWriter, r *http.Request) {
 		writeValidationError(w, err)
 		return
 	}
-	if err := s.validateBotMediaModels(domain.MediaModels); err != nil {
+	if err := s.validateBotMediaModels(body.Media); err != nil {
 		writeValidationError(w, err)
 		return
 	}
@@ -938,7 +956,7 @@ func (s *Server) updateBot(w http.ResponseWriter, r *http.Request) {
 		writeValidationError(w, err)
 		return
 	}
-	if err := s.validateBotMediaModels(domain.MediaModels); err != nil {
+	if err := s.validateBotMediaModels(body.Media); err != nil {
 		writeValidationError(w, err)
 		return
 	}

@@ -11,8 +11,9 @@ Bot 的组成事实 MUST 在 Profile、ModelKind、默认模型与 Harness 之�
 到租户默认解析，规则属运行时规格）。
 
 媒体引用 MUST 只可指向 family 与引用一致的模型（`image` 家族只接受
-`providerType: image`，`video` 家族只接受 `providerType: video`），且目标模型 MUST 存在、
-enabled 且 executable；否则写入 MUST 失败（详见 `bot-media-models`）。
+`providerType: image`，`video` 家族只接受 `providerType: video`），且目标 provider MUST
+executable、目标模型 MUST 存在、enabled 且 executable；否则写入 MUST 失败（校验只覆盖
+请求实际写入的家族，存量引用见 `bot-media-models`）。
 
 #### Scenario: 媒体引用不改变权限
 - **GIVEN** 一个 Bot 的 Harness permissions 不含 `media.invoke`

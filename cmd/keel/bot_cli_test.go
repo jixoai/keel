@@ -300,6 +300,49 @@ func TestBotCLIMediaModels(t *testing.T) {
 	if body.Media["image"]["providerId"] != "" || body.Media["image"]["modelId"] != "" {
 		t.Fatalf("clear image = %+v", body.Media["image"])
 	}
+
+	// The JSON projection mirrors the HTTP shape: media is absent when unset
+	// (the CLI view uses omitzero, like the server view).
+	fake.bots["media-none"] = map[string]any{
+		"botId": "media-none", "name": "Media None", "profileId": "p-1",
+		"modelKind": "text", "defaultModel": map[string]any{"providerId": "magpie", "modelId": "qwen"},
+		"harness": map[string]any{"tools": []any{}, "context": map[string]any{"permissions": []any{}}},
+	}
+	code, stdout, stderr = runCLI(t, "bot", "show", "media-none", "--json", "--server", fake.server.URL)
+	if code != 0 {
+		t.Fatalf("show json exit=%d stderr=%s", code, stderr)
+	}
+	var shown struct {
+		Bot map[string]json.RawMessage `json:"bot"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &shown); err != nil {
+		t.Fatalf("show json %s: %v", stdout, err)
+	}
+	if _, present := shown.Bot["media"]; present {
+		t.Fatalf("unset media leaked into the CLI JSON projection: %s", stdout)
+	}
+}
+
+// TestBotCLICreateRejectsHalfMediaReference pins that create never sends a half
+// reference: there is no stored document to carry the other half from, so the
+// CLI refuses the flag combination locally instead of letting the API 400.
+func TestBotCLICreateRejectsHalfMediaReference(t *testing.T) {
+	fake := newFakeProductAPI(t)
+	setAccountEnv(t, "owner", "correct horse")
+	code, _, stderr := runCLI(t, "bot", "create",
+		"--name", "Half", "--profile", "p-1", "--model-kind", "text",
+		"--provider", "magpie", "--model", "qwen",
+		"--image-provider", "imgprov",
+		"--server", fake.server.URL)
+	if code != 2 {
+		t.Fatalf("create half exit=%d stderr=%s", code, stderr)
+	}
+	if !strings.Contains(stderr, "--image-provider and --image-model must be set together") {
+		t.Fatalf("stderr = %s", stderr)
+	}
+	if count := fake.countRequests("POST", "/v1/bots"); count != 0 {
+		t.Fatalf("CLI sent %d create request(s) for a half reference", count)
+	}
 }
 
 // TestBotCLIMediaModelHalfRepoint pins the CLI parity with defaultModel: a

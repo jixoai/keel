@@ -25,17 +25,22 @@ enabled 模型，无法表达「这个 Bot 的图片用 A、视频用 B」。
   （`providerId + modelId`），与现有 `defaultModel` 同构。空文档 = 未设置；JSON 以
   `omitzero` 保持旧响应形状（未设置时字段不出现），向后兼容。
 - `POST /v1/bots` 与 `PATCH /v1/bots/{id}` 接受 `media`；GET 详情与列表投影回同一形状。
-- 清除语义与既有 PATCH 一致：字段缺省或 `null` = 保持不变；`media` 为对象即整体替换；
-  引用内 `""`/`null` = 清除该家族；只写一半（providerId 或 modelId 缺一）= 400。
-- 校验：完整引用必须存在于当前 tenant 的模型目录、family 正确（`image`/`video`）、
-  enabled 且 executable，否则 400 并给出字段级错误（`media.image`/`media.video`）。
-  `catalog == nil`（未接线模型目录的部署）只做形状校验，与 `validateHarnessTools` 一致。
+- 清除语义与既有 PATCH 一致：字段缺省或 `null` = 保持不变；`media` 为对象即整体替换
+  整个文档（未出现的家族被清除，`{}` = 清空整字段）；引用内 `""`/`null` = 清除该家族；
+  只写一半（providerId 或 modelId 缺一）= 400。要清一个家族而保留另一个，请求需在同一
+  对象中给出另一个家族的完整引用（CLI 会携带）。
+- 校验：请求写入的完整引用必须满足 provider 可见且 executable、模型存在于当前 tenant
+  模型目录、family 正确（`image`/`video`）、enabled 且 executable，否则 400 并给出字段级
+  错误（`media.image`/`media.video`）。校验只覆盖请求实际写入的家族，settings 变更后的
+  存量引用不阻塞无关 PATCH（运行期 fail-closed 在 PR2）。`catalog == nil`（未接线模型
+  目录的部署）只做形状校验，与 `validateHarnessTools` 一致。
 - 存储：PG `bots.media_models jsonb NOT NULL DEFAULT '{}'`（`schema.sql` 幂等 ALTER）；
   SQLite 租户 schema **append-only v20**（`ALTER TABLE bots ADD COLUMN media_models`）。
   Bot CRUD/RETURNING/scanner 双实现同步；`BotRecord` 增加 `MediaModels`，空值按 `{}` 落库。
 - `ProvidersReferencingProvider` 扩展：`media.image` / `media.video` 引用同样阻止 provider
   删除，字段报告与 `defaultModel` 同一形状（PG/SQLite 都在一条 UNION 查询内完成）。
-- CLI `keel bot show/update` 读取并合并新字段（薄客户端，与 HTTP 同一校验路径）。
+- CLI `keel bot show/update` 读取并合并新字段（薄客户端，与 HTTP 同一校验路径）；
+  create 的半引用在本地拒绝，`show --json` 未设置时不出现 `media`。
 - **不**改 `mediawiring` 选模型规则；**不**改视频 wire；**不**新增 artifact 读回路由
   （分别属于 PR2/PR3/PR4）。
 
@@ -60,5 +65,5 @@ enabled 模型，无法表达「这个 Bot 的图片用 A、视频用 B」。
 - API：`botView` 增加 `media`（未设置时不出现）；写请求 `media` 为可选对象。
 - 数据：PG 幂等 ALTER；SQLite 追加 v20 迁移（v19 文件升级保留全部行，新列默认 `{}`）。
 - 兼容：Alpha 零兼容；未设置媒体引用的既有 Bot 文档、CLI 脚本与响应形状不变。
-- 冲突提示：开放中的 #66（PR #136）也占用 SQLite tenant v20；后并入 main 者需 rebase
-  并把迁移顺延为 v21（append-only，不能改写已发布的 v20）。
+- 冲突提示：开放中的 #66（PR #136）也占用 SQLite tenant v20。约定 #136 先合；本 PR
+  rebase 后把迁移顺延为 v21（append-only，不能改写对方已发布的 v20），并重跑 citations。

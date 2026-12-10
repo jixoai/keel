@@ -7,6 +7,7 @@
 package store
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -513,12 +514,25 @@ func validateBotRecord(record BotRecord) error {
 		return invalidIdentity("bot", "default model is not valid JSON")
 	case len(record.MediaModels) == 0 || !json.Valid(record.MediaModels):
 		return invalidIdentity("bot", "media models is not valid JSON")
+	case !isJSONObject(record.MediaModels):
+		// The document is a map of media families. JSON null is valid JSON but
+		// hides every reference from the JSON path queries, including the
+		// provider-deletion protection; refuse it instead of persisting a
+		// document the rest of the system cannot read.
+		return invalidIdentity("bot", "media models must be a JSON object")
 	case len(record.Harness) == 0 || !json.Valid(record.Harness):
 		return invalidIdentity("bot", "harness is not valid JSON")
 	case len(record.Avatar) > 0 && !json.Valid(record.Avatar):
 		return invalidIdentity("bot", "avatar is not valid JSON")
 	}
 	return nil
+}
+
+// isJSONObject reports whether raw is a JSON object. json.Valid already passed;
+// this rejects the scalar/array forms, JSON null in particular.
+func isJSONObject(raw json.RawMessage) bool {
+	trimmed := bytes.TrimSpace(raw)
+	return len(trimmed) >= 2 && trimmed[0] == '{' && trimmed[len(trimmed)-1] == '}'
 }
 
 // normalizeBotRecordDefaults fills the columns a caller may omit with their

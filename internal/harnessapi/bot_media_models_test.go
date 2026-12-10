@@ -67,8 +67,16 @@ func mediaCatalog() stubCatalog {
 	video.Models = []modelcfg.ModelView{
 		model("vidprov", "vid-1", modelcfg.ProviderTypeVideo, true, true),
 	}
+	// A visible provider whose credential this process cannot resolve. Its
+	// member model still carries enabled/executable=true, so only the
+	// provider-level gate can refuse a reference to it.
+	dead := provider("deadprov")
+	dead.Executable = false
+	dead.Models = []modelcfg.ModelView{
+		model("deadprov", "dead-1", modelcfg.ProviderTypeImage, true, true),
+	}
 	return stubCatalog{
-		providers: []modelcfg.ProviderView{text, image, video},
+		providers: []modelcfg.ProviderView{text, image, video, dead},
 		models: []modelcfg.ModelView{
 			text.Models[0], image.Models[0], image.Models[1], image.Models[2], video.Models[0],
 		},
@@ -247,7 +255,45 @@ func TestBotMediaModelsHTTPWriteReadClear(t *testing.T) {
 		t.Fatalf("omitted media did not stay put: %+v", media)
 	}
 
-	// Clearing one family with an empty reference keeps the other.
+	// A media object replaces the WHOLE document: naming only image clears the
+	// video family even though image itself did not change. A client that edits
+	// one family must name the other family in the same object (the CLI does
+	// this carry-over) — this is the documented "object = whole replacement".
+	imageOnly := patchBotRaw(t, api, tenant, botID,
+		`{"media": {"image": {"providerId": "imgprov", "modelId": "img-1"}}}`)
+	if imageOnly.Code != http.StatusOK {
+		t.Fatalf("image-only status = %d body=%s", imageOnly.Code, imageOnly.Body.String())
+	}
+	media = botMediaOf(t, getBotBody(t, api, tenant, botID))
+	if media["image"]["modelId"] != "img-1" {
+		t.Fatalf("image-only write lost image: %+v", media)
+	}
+	if _, present := media["video"]; present {
+		t.Fatalf("image-only object kept the omitted video family: %+v", media)
+	}
+
+	// Restore both families for the clear-one-family scenarios below.
+	restore := patchBotRaw(t, api, tenant, botID, `{
+	  "media": {"image": {"providerId": "imgprov", "modelId": "img-1"},
+	            "video": {"providerId": "vidprov", "modelId": "vid-1"}}}`)
+	if restore.Code != http.StatusOK {
+		t.Fatalf("restore status = %d body=%s", restore.Code, restore.Body.String())
+	}
+
+	// media:null is the same no-op as an omitted field, exactly like the
+	// existing defaultModel contract (a null pointer keeps the stored document).
+	nulled := patchBotRaw(t, api, tenant, botID, `{"media": null}`)
+	if nulled.Code != http.StatusOK {
+		t.Fatalf("null media status = %d body=%s", nulled.Code, nulled.Body.String())
+	}
+	media = botMediaOf(t, getBotBody(t, api, tenant, botID))
+	if media["image"]["modelId"] != "img-1" || media["video"]["modelId"] != "vid-1" {
+		t.Fatalf("media:null unexpectedly changed the document: %+v", media)
+	}
+
+	// Clearing one family while keeping the other is expressed by naming BOTH
+	// families in the replacement object: the empty image pair clears image and
+	// the complete video pair keeps video.
 	clearedImage := patchBotRaw(t, api, tenant, botID, `{
 	  "media": {"image": {"providerId": "", "modelId": ""},
 	            "video": {"providerId": "vidprov", "modelId": "vid-1"}}}`)
@@ -262,26 +308,38 @@ func TestBotMediaModelsHTTPWriteReadClear(t *testing.T) {
 		t.Fatalf("clearing image disturbed video: %+v", media)
 	}
 
-	// media:null is the same no-op as an omitted field, exactly like the
-	// existing defaultModel contract (a null pointer keeps the stored document).
-	nulled := patchBotRaw(t, api, tenant, botID, `{"media": null}`)
-	if nulled.Code != http.StatusOK {
-		t.Fatalf("null media status = %d body=%s", nulled.Code, nulled.Body.String())
+	// Restore both again, then pin the single-family clear shape: an object that
+	// names only image with an empty pair replaces the document with an empty
+	// one, so video is cleared too (the omitted family is not carried over).
+	restore = patchBotRaw(t, api, tenant, botID, `{
+	  "media": {"image": {"providerId": "imgprov", "modelId": "img-1"},
+	            "video": {"providerId": "vidprov", "modelId": "vid-1"}}}`)
+	if restore.Code != http.StatusOK {
+		t.Fatalf("second restore status = %d body=%s", restore.Code, restore.Body.String())
 	}
-	media = botMediaOf(t, getBotBody(t, api, tenant, botID))
-	if media["video"]["modelId"] != "vid-1" {
-		t.Fatalf("media:null unexpectedly changed the document: %+v", media)
-	}
-
-	// Clearing the remaining family empties the document, and a later PATCH
-	// that omits media does not resurrect it.
-	clearedAll := patchBotRaw(t, api, tenant, botID,
-		`{"media": {"video": {"providerId": "", "modelId": ""}}}`)
-	if clearedAll.Code != http.StatusOK {
-		t.Fatalf("clear all status = %d body=%s", clearedAll.Code, clearedAll.Body.String())
+	clearedSingle := patchBotRaw(t, api, tenant, botID,
+		`{"media": {"image": {"providerId": "", "modelId": ""}}}`)
+	if clearedSingle.Code != http.StatusOK {
+		t.Fatalf("single-family clear status = %d body=%s", clearedSingle.Code, clearedSingle.Body.String())
 	}
 	if bot := getBotBody(t, api, tenant, botID); bot["media"] != nil {
-		t.Fatalf("cleared media still projected: %s", bot["media"])
+		t.Fatalf("single-family clear kept the omitted family: %s", bot["media"])
+	}
+
+	// Restore both and pin {} as the explicit whole-field clear, which is
+	// distinct from an omitted field (that one kept the document above).
+	restore = patchBotRaw(t, api, tenant, botID, `{
+	  "media": {"image": {"providerId": "imgprov", "modelId": "img-1"},
+	            "video": {"providerId": "vidprov", "modelId": "vid-1"}}}`)
+	if restore.Code != http.StatusOK {
+		t.Fatalf("third restore status = %d body=%s", restore.Code, restore.Body.String())
+	}
+	emptied := patchBotRaw(t, api, tenant, botID, `{"media": {}}`)
+	if emptied.Code != http.StatusOK {
+		t.Fatalf("empty media status = %d body=%s", emptied.Code, emptied.Body.String())
+	}
+	if bot := getBotBody(t, api, tenant, botID); bot["media"] != nil {
+		t.Fatalf("media:{} did not clear the document: %s", bot["media"])
 	}
 
 	// A PATCH that omits media after a clear does not resurrect it.
@@ -371,9 +429,111 @@ func TestBotMediaModelsCatalogValidation(t *testing.T) {
 		}
 	}
 
+	// A provider whose credential did not resolve is refused even when the
+	// member model's own flags are true: the reference could never run.
+	deadProvider := patchBotRaw(t, api, tenant, botID,
+		`{"media": {"image": {"providerId": "deadprov", "modelId": "dead-1"}}}`)
+	if deadProvider.Code != http.StatusBadRequest {
+		t.Fatalf("dead-provider status = %d body=%s", deadProvider.Code, deadProvider.Body.String())
+	}
+	if fields := refusalFields(t, deadProvider.Body.Bytes()); len(fields) != 1 ||
+		fields[0].Field != "media.image" || fields[0].Code != "model_not_executable" {
+		t.Fatalf("dead-provider fields = %+v", fields)
+	}
+
 	// Nothing persisted through the refusals.
 	if bot := getBotBody(t, api, tenant, botID); bot["media"] != nil {
 		t.Fatalf("a refused catalog write persisted: %s", bot["media"])
+	}
+}
+
+// TestBotMediaModelsStoredReferencesDoNotLockUnrelatedUpdates pins the
+// save-honesty boundary: a PATCH validates only the families it names. After a
+// settings change disables a stored model, rename/defaultModel/harness edits
+// still succeed; touching the disabled family is refused; clearing the document
+// is the repair path and a later valid write works again.
+func TestBotMediaModelsStoredReferencesDoNotLockUnrelatedUpdates(t *testing.T) {
+	api, st, tenant, fa := newMediaBotAPI(t, mediaCatalog())
+	botID := createMediaBot(t, api, tenant, "drift")
+	write := patchBotRaw(t, api, tenant, botID, `{
+	  "media": {"image": {"providerId": "imgprov", "modelId": "img-1"},
+	            "video": {"providerId": "vidprov", "modelId": "vid-1"}}}`)
+	if write.Code != http.StatusOK {
+		t.Fatalf("write status = %d body=%s", write.Code, write.Body.String())
+	}
+
+	// Settings replaced the model document: the stored image model is now
+	// disabled. The Bot document itself did not change.
+	driftedCatalog := mediaCatalog()
+	for providerIndex := range driftedCatalog.providers {
+		if driftedCatalog.providers[providerIndex].ProviderID != "imgprov" {
+			continue
+		}
+		for modelIndex := range driftedCatalog.providers[providerIndex].Models {
+			if driftedCatalog.providers[providerIndex].Models[modelIndex].ModelID == "img-1" {
+				driftedCatalog.providers[providerIndex].Models[modelIndex].Enabled = false
+			}
+		}
+	}
+	drifted := New(Config{Identity: st, Access: fa, Logger: testLogger(), Models: driftedCatalog})
+
+	// An unrelated edit does not re-validate the stored reference.
+	for _, body := range []string{
+		`{"name":"Renamed After Drift"}`,
+		`{"defaultModel":{"providerId":"textprov","modelId":"text-1"}}`,
+		`{"harness":{"tools":[],"context":{"permissions":[]}}}`,
+		`{"archived":false}`,
+	} {
+		recorder := patchBotRaw(t, drifted, tenant, botID, body)
+		if recorder.Code != http.StatusOK {
+			t.Fatalf("unrelated patch %s = %d body=%s", body, recorder.Code, recorder.Body.String())
+		}
+	}
+	media := botMediaOf(t, getBotBody(t, drifted, tenant, botID))
+	if media["image"]["modelId"] != "img-1" || media["video"]["modelId"] != "vid-1" {
+		t.Fatalf("unrelated updates disturbed stored media: %+v", media)
+	}
+
+	// Touching the now-disabled family is refused (the request named it).
+	touched := patchBotRaw(t, drifted, tenant, botID,
+		`{"media": {"image": {"providerId": "imgprov", "modelId": "img-1"}}}`)
+	if touched.Code != http.StatusBadRequest {
+		t.Fatalf("touch disabled status = %d body=%s", touched.Code, touched.Body.String())
+	}
+	if fields := refusalFields(t, touched.Body.Bytes()); len(fields) != 1 ||
+		fields[0].Field != "media.image" || fields[0].Code != "model_not_executable" {
+		t.Fatalf("touch disabled fields = %+v", fields)
+	}
+
+	// Replacing the document with the still-valid video family is allowed; the
+	// whole-replacement rule clears the stale image instead of carrying it.
+	replaced := patchBotRaw(t, drifted, tenant, botID,
+		`{"media": {"video": {"providerId": "vidprov", "modelId": "vid-1"}}}`)
+	if replaced.Code != http.StatusOK {
+		t.Fatalf("replace with video status = %d body=%s", replaced.Code, replaced.Body.String())
+	}
+	media = botMediaOf(t, getBotBody(t, drifted, tenant, botID))
+	if _, present := media["image"]; present {
+		t.Fatalf("stale image survived a whole-document replacement: %+v", media)
+	}
+
+	// {} is the explicit clear, and the still-healthy catalog can then write a
+	// new reference (the repair path after a settings change).
+	cleared := patchBotRaw(t, drifted, tenant, botID, `{"media": {}}`)
+	if cleared.Code != http.StatusOK {
+		t.Fatalf("clear status = %d body=%s", cleared.Code, cleared.Body.String())
+	}
+	if bot := getBotBody(t, drifted, tenant, botID); bot["media"] != nil {
+		t.Fatalf("clear left media behind: %s", bot["media"])
+	}
+	repair := patchBotRaw(t, api, tenant, botID,
+		`{"media": {"image": {"providerId": "imgprov", "modelId": "img-1"}}}`)
+	if repair.Code != http.StatusOK {
+		t.Fatalf("repair status = %d body=%s", repair.Code, repair.Body.String())
+	}
+	media = botMediaOf(t, getBotBody(t, api, tenant, botID))
+	if media["image"]["modelId"] != "img-1" {
+		t.Fatalf("repair did not persist: %+v", media)
 	}
 }
 

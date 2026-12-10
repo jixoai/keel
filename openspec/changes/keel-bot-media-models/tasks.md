@@ -30,21 +30,30 @@
 
 ## 3. 目录校验（HTTP 边）
 
-- [x] 3.1 `internal/harnessapi/bots.go`：`validateBotMediaModels`（存在、family、enabled、
-      executable；`catalog == nil` 只做形状），POST 与 PATCH 都在写库前调用；
+- [x] 3.1 `internal/harnessapi/bots.go`：`validateBotMediaModels`（provider 可见且
+      executable、模型存在、family、enabled、executable；`nil` = 请求未触碰 media 不校验；
+      `catalog == nil` 只做形状），POST 与 PATCH 都在写库前调用；
       错误为 `FieldError{media.image|media.video}`。
-      验证：`TestBotMediaModelsCatalogValidation`（LLM 模型当 image、未知模型、disabled 模型
-      各自 400 且 `fields` 点名；未接目录时形状合法即 201/200）。
+      验证：`TestBotMediaModelsCatalogValidation`（LLM 模型当 image、未知模型、disabled 模型、
+      provider 不可执行各 400 且 `fields` 点名；未接目录时形状合法即 201/200）。
+- [x] 3.2 校验范围只覆盖请求实际写入的家族：PATCH 缺省 media 时不重校验存量引用。
+      验证：`TestBotMediaModelsStoredReferencesDoNotLockUnrelatedUpdates`（settings 禁用已存
+      模型 → 改名/defaultModel/harness/archived 均 200、存量引用逐字节不变；触碰失效家族
+      → 400；`{}` 清除后用原目录重写成功）。
 
 ## 4. HTTP 写/读/清除
 
-- [x] 4.1 `botWriteRequest.Media`、`botRecordFrom` 合并（缺省/null 保持，对象整体替换）；
+- [x] 4.1 `botWriteRequest.Media`、`botRecordFrom` 合并（缺省/null 保持；对象 = 整体替换，
+      未出现的家族被清除；`{}` = 清空整字段；显式空引用清家族；半引用 400）；
       `botView.Media` 与 `botViewOf` 解码；列表投影同形。
       验证：`TestBotMediaModelsHTTPWriteReadClear`（SQLite + 真实 HTTP：写 → GET 读回 →
-      `""` 清除单家族 → 再清另一家族后响应不含 `media`；`media: null` 与缺省同为 no-op）。
-- [x] 4.2 CLI `cmd/keel/bot.go`：视图字段与 `bot update` 的单家族合并。
-      验证：`TestBotCLIMediaModels`（show 打印 + update 带过另一家族）、
-      `TestBotCLIMediaModelHalfRepoint`（显式清空一半即清除该家族，绝不下发半引用）。
+      只带 image 的替换清除 video → 空 image + 完整 video 清除单家族 → `{}` 清空 →
+      `media: null` 与缺省同为 no-op）。
+- [x] 4.2 CLI `cmd/keel/bot.go`：视图 `media,omitzero`；`mergeMediaBody` 供 create/update
+      共用（update 从当前文档携带未命名家族/缺失半；create 以零文档调用，无法补全的
+      半引用本地 usage error，绝不下发）。
+      验证：`TestBotCLIMediaModels`（show 打印 + update 带过另一家族 + `--json` 未设置时
+      不出现 `media`）、`TestBotCLIMediaModelHalfRepoint`、`TestBotCLICreateRejectsHalfMediaReference`。
 
 ## 5. provider 删除保护
 
@@ -54,6 +63,9 @@
       同 Bot 多字段、跨租户不可见；既有 `TestProvidersReferencingProviderScansBots` 保持通过）。
 - [x] 5.2 settings 写面回归：媒体引用使 provider 移除 409，`references[].field = media.image`。
       验证：`TestProviderRemovalRefusedByBotMediaReference`（harnessapi 层）。
+- [x] 5.3 授权替换路径不丢媒体文档：PG `TestPGUpdateBotWithGrantReplacementRevokes` 与
+      SQLite `TestSQLiteUpdateBotWithGrantReplacementIsAtomic` 的写入记录带 `MediaModels`，
+      断言 RETURNING 与落库读回都保留。
 
 ## 6. 隔离与权限
 
@@ -69,8 +81,10 @@
 - [x] 7.1 本地起 `keel serve`（临时 `KEEL_HOME`，`auth = "local-only"`，loopback 13758），
       `KEEL_MODELS_CONFIG` 提供 `textgw/text-1`、`imgprov/img-1`、`imgprov/img-off`(disabled)、
       `vidprov/vid-1`；curl 走 PATCH 写 → GET 读回 → 非法 family / 不存在 / disabled / 半引用 400 →
-      引用内 `""` 清除家族；另验证 settings 移除被引用 provider → 409。
-      验证：证据摘要写进 PR（脱敏，仅本地临时 id 与模型 id）。
+      只带 image 的对象清除 video、空 image + 完整 video 清除单家族、`{}` 清空、
+      settings 移除被引用 provider → 409。
+      验证：脱敏证据落 `openspec/changes/keel-bot-media-models/evidence/live-http.json`
+      （仅本地临时 id 与模型 id），PR 摘要引用该文件。
 - [x] 7.2 进程回收：serve 与任何辅助进程在验收后显式杀掉并核验端口释放。
 
 ## 8. 门禁
@@ -81,20 +95,46 @@
 
 ## 验收记录（2026-12-11）
 
-- 门禁（rebased 到 `origin/main` @ `c58832ec` 后重跑）：
-  `gofmt -l .` 空；`go vet ./...` 空；`KEEL_TEST_DSN=<local PG>` `go test ./...` 109 包全绿
-  （含 PG 套件；一次并发全量跑出现 40P01 死锁抖动，单测 `-count=3` 与随后两次全量均绿，非本改动引入）；
-  改动包 `go test -race ./internal/botteam ./internal/store ./internal/store/sqliteadapter
-  ./internal/harnessapi ./cmd/keel` 全绿；`openspec validate keel-bot-media-models --strict` 通过；
+- 门禁（本轮修复后、PG 18）：`gofmt -l .` 空；`go vet ./...` 空；
+  改动包 `go test -race -p 1 ./internal/botteam ./internal/store ./internal/store/sqliteadapter
+  ./internal/harnessapi ./cmd/keel` 全绿（botteam 1.8s / store 234.5s / sqliteadapter 61.3s /
+  harnessapi 148.0s / cmd-keel 316.0s）；全量串行 `go test -p 1 ./...` 109 包全绿（含 PG 套件）；
+  `openspec validate keel-bot-media-models --strict` valid；
   `node site/scripts/check-citations.mjs` 1492 citations OK。
 - Live HTTP（本地 SQLite + `auth=local-only`，loopback 13758，`KEEL_MODELS_CONFIG` 三个 provider）：
-  建 Bot 201 且响应无 `media` → PATCH 写 image+video 200 → GET 读回同值、列表同形 →
+  建 Bot 201 且响应无 `media` → PATCH 写 image+video 200 → GET/列表读回同形 →
+  只带 image 的替换清除 video → 空 image + 完整 video 清除单家族 → `{}` 清空 → `null` no-op →
   wrong family / 不存在 / disabled / 半引用 各 400 且字段路径正确、库内文档不变 →
-  `""` 对清除单家族、再清另一家族后 GET 无 `media` → settings PUT 移除被引用的 `imgprov`
-  409 `provider_in_use` + `references[0].field="media.image"`。进程已回收、端口已释放。
-- 自审：PG/SQLite 列清单由 `botRowColumns`/`botColumns` 双常量维护并有往返测试；
-  迁移为 append-only v20（v1–v19 未改，checksum 测试通过）；清除语义与既有 `defaultModel`
-  契约一致（`null` 为 no-op，空引用才是清除）。
+  settings PUT 移除被引用的 `imgprov` 409 `provider_in_use` +
+  `references[0].field="media.image"`。完整脱敏 transcript：
+  `openspec/changes/keel-bot-media-models/evidence/live-http.json`。进程已回收、端口已释放。
+- 自审：写面语义在 spec/design/实现/CLI/证据五处一致（对象整体替换、缺省/null no-op、
+  `{}` 清空、半引用 400）；PG/SQLite 列清单由 `botRowColumns`/`botColumns` 双常量维护并有
+  往返测试；迁移为 append-only v20（v1–v19 未改，checksum 测试通过）；`validateBotRecord`
+  拒绝 JSON `null`/非对象媒体文档。
+
+## 评审修复（2026-12-11，第二轮）
+
+- P1-1 写面语义统一为「对象整体替换」：spec/design 与实现同文；新增只带一个家族、
+  `{}`、显式空家族、`null` no-op 四种 HTTP 用例。
+- P1-2 目录校验只覆盖请求实际写入的家族；settings 变更后改名/harness/defaultModel/
+  归档不再被存量引用锁死，触碰失效家族仍 400，`{}` 为修复路径。
+- P1-3 与 #136 的 v20 冲突：#136 先合；本 PR 的 schema 测试已改为 media 专属文件名与
+  函数名（避免同包 duplicate declaration）；rebase 后迁移顺延 v21（种子 `[:20]`、
+  `user_version=20`、checksum `migrations[20]`）并重算 citations。
+- P2-1 provider `executable` 门槛与注释修正；P2-2 CLI create 半引用本地拒绝；
+  P2-3 CLI `--json` 使用 `omitzero`；P2-4 证据 JSON 落盘；P2-5 授权替换断言媒体不丢；
+  P2-6 `DELETE /v1/settings/models` 不跑保护写进 design；P2-7 `validateBotRecord`
+  拒绝 JSON `null`/非对象文档。
+
+## 残余风险
+
+- `DELETE /v1/settings/models`（重置为部署文档）不跑引用保护，见 design §4；运行期
+  由 PR2 的引用解析 fail-closed。
+- 本 PR 的 `media` 引用尚不参与运行时选择（PR2）。
+- SQLite v20/v21 顺序依赖 #136 先合；后合者必须 rebase 并按约定顺延。
+- 本地并发全量 PG 套件偶发 40P01（clean origin/main 对照同样复现）；CI 以
+  `go test -race -p 1` 串行运行，不受影响。
 
 ## Workflow follow-up
 
