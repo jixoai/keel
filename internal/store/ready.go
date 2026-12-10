@@ -43,18 +43,35 @@ const (
 	// ReadyPing means the connectivity probe failed.
 	ReadyPing ReadyState = "ping"
 	// ReadySchema means a required table is missing (the base schema was never
-	// applied).
+	// applied) or the schema catalog could not be read.
 	ReadySchema ReadyState = "schema"
 	// ReadyMigration means a migrated column is missing (the schema is older
-	// than this binary).
+	// than this binary) or the schema version does not match.
 	ReadyMigration ReadyState = "migration"
 	// ReadyOK means every probe passed.
 	ReadyOK ReadyState = "ok"
+	// ReadyStarting means a request could not wait for the one in-flight probe
+	// and no probe has completed yet (a cold process). It is a retryable answer,
+	// not a failed step: naming ping here would blame a step that never ran.
+	ReadyStarting ReadyState = "starting"
+	// ReadyDraining means the process is shutting down and no longer wants
+	// traffic. The store was not probed for this answer.
+	ReadyDraining ReadyState = "draining"
+	// ReadyInternal means the probe itself panicked. It is a bug in the checker,
+	// not an infrastructure failure, so it gets its own state instead of
+	// blaming ping/schema/migration.
+	ReadyInternal ReadyState = "internal"
 )
 
 // ReadyDurations is the per-probe wall-clock cost. The HTTP layer reports it
 // alongside the state; a probe that never ran (because an earlier one failed)
 // is the zero duration.
+//
+// Migration is only populated by a backend that times it as its own step
+// (SQLite reads the version ledger with a separate PRAGMA). PostgreSQL's merged
+// catalog query checks tables and migrated columns in one round trip, so it
+// reports that time as Schema and leaves Migration zero: it is never
+// synthesized from another step's duration.
 type ReadyDurations struct {
 	Ping      time.Duration
 	Schema    time.Duration
@@ -64,18 +81,59 @@ type ReadyDurations struct {
 	Total time.Duration
 }
 
+// ReadyStep names one timed readiness step.
+type ReadyStep string
+
+const (
+	ReadyStepPing      ReadyStep = "ping"
+	ReadyStepSchema    ReadyStep = "schema"
+	ReadyStepMigration ReadyStep = "migration"
+	// ReadyStepTotal is the whole-call duration. It is always measured, so it
+	// is always published; the three step series are conditional.
+	ReadyStepTotal ReadyStep = "total"
+)
+
 // ReadyReport is the outcome of one readiness probe. State is the first failed
 // step in dependency order (ping, then schema, then migration) or ReadyOK. Err
 // keeps the internal detail (host names, table names) for the log only; the
 // HTTP response never serializes it.
+//
+// Measured lists the steps this probe actually timed. A step absent from the
+// list has no duration to report and MUST NOT be published as a zero-valued
+// observation: a metric series for a step that did not run is indistinguishable
+// from a real fast probe.
 type ReadyReport struct {
 	State     ReadyState
 	Durations ReadyDurations
+	Measured  []ReadyStep
 	Err       error
 }
 
 // Ready returns nil exactly when the instance can serve.
 func (r ReadyReport) Ready() bool { return r.State == ReadyOK }
+
+// DurationOf returns the duration recorded for step and whether this probe timed
+// it. Membership in Measured, not the value, decides: a measured step can still
+// be sub-millisecond.
+func (r ReadyReport) DurationOf(step ReadyStep) (time.Duration, bool) {
+	for _, measured := range r.Measured {
+		if measured != step {
+			continue
+		}
+		switch step {
+		case ReadyStepPing:
+			return r.Durations.Ping, true
+		case ReadyStepSchema:
+			return r.Durations.Schema, true
+		case ReadyStepMigration:
+			return r.Durations.Migration, true
+		case ReadyStepTotal:
+			return r.Durations.Total, true
+		}
+		return 0, false
+	}
+	return 0, false
+}
 
 // requiredTables is the schema contract checked by ProbeReady. It covers every
 // table the HTTP/worker paths touch, including the migration-added columns and
@@ -165,8 +223,9 @@ func (s *Store) ProbeReady(ctx context.Context) ReadyReport {
 	started := time.Now()
 	if s.sqlite != nil {
 		report := s.sqlite.probeReady(ctx)
-		if report.Durations.Total == 0 {
+		if _, ok := report.DurationOf(ReadyStepTotal); !ok {
 			report.Durations.Total = time.Since(started)
+			report.Measured = append(report.Measured, ReadyStepTotal)
 		}
 		return report
 	}
@@ -204,28 +263,31 @@ func (s *Store) ProbeReady(ctx context.Context) ReadyReport {
 	}()
 	wg.Wait()
 	total := time.Since(started)
-	// The merged catalog query answers the table and migrated-column contract,
-	// so schema and migration name the same measured round trip. Reporting both
-	// keeps the two failure states distinguishable without a second query.
-	durations := ReadyDurations{Ping: pingDur, Schema: schemaDur, Migration: schemaDur, Total: total}
+	// The merged catalog query answers the table and migrated-column contract in
+	// one round trip, so there is no separate migration timing to report. The
+	// failure state still distinguishes a missing column (migration) from a
+	// missing table (schema), but the timed step is schema: Migration stays zero
+	// and unmeasured, and the metrics layer publishes only steps that ran.
+	durations := ReadyDurations{Ping: pingDur, Schema: schemaDur, Total: total}
+	measured := []ReadyStep{ReadyStepPing, ReadyStepSchema, ReadyStepTotal}
 	switch {
 	case pingErr != nil:
-		return ReadyReport{State: ReadyPing, Durations: durations,
+		return ReadyReport{State: ReadyPing, Durations: durations, Measured: measured,
 			Err: fmt.Errorf("store: ready: ping: %w", pingErr)}
 	case schemaErr != nil:
-		return ReadyReport{State: ReadySchema, Durations: durations,
+		return ReadyReport{State: ReadySchema, Durations: durations, Measured: measured,
 			Err: fmt.Errorf("store: ready: schema probe: %w", schemaErr)}
 	case len(missingTables) > 0:
 		sort.Strings(missingTables)
-		return ReadyReport{State: ReadySchema, Durations: durations,
+		return ReadyReport{State: ReadySchema, Durations: durations, Measured: measured,
 			Err: fmt.Errorf("store: ready: missing tables: %s", strings.Join(missingTables, ", "))}
 	case len(missingColumns) > 0:
 		sort.Strings(missingColumns)
-		return ReadyReport{State: ReadyMigration, Durations: durations,
+		return ReadyReport{State: ReadyMigration, Durations: durations, Measured: measured,
 			Err: fmt.Errorf("store: ready: schema is older than this binary (missing columns: %s; run migrations)",
 				strings.Join(missingColumns, ", "))}
 	default:
-		return ReadyReport{State: ReadyOK, Durations: durations}
+		return ReadyReport{State: ReadyOK, Durations: durations, Measured: measured}
 	}
 }
 

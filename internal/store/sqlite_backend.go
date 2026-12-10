@@ -88,7 +88,7 @@
 //	  a tenant SAVEPOINT inside the caller's transaction (blob_refs.go).
 //	Placement admission/promotion (internal/placement)              (tenant)
 //	  placement.NewSQLiteStore runs its tenant-file SQL over this router.
-//	Migrate / CheckReady                                           (control)
+//	Migrate / ProbeReady                                         (control)
 //
 // Everything else (board sync, operator-scoped (RLS bypass) transactions,
 // PoolForTest, and every method not named above) is ErrUnsupported in SQLite
@@ -160,14 +160,13 @@ func (b *sqliteBackend) migrate(ctx context.Context) error {
 // file; its Exec/Begin calls take the control-file slot.
 func (b *sqliteBackend) controlDB() storage.DB { return coordinatedControlDB{backend: b} }
 
-// checkReady probes only the control database. Readiness is the kernel-only
+// probeReady probes only the control database. Readiness is the kernel-only
 // target: control open + schema version + HTTP listen; it must not wait for
 // tenant files, MCP/skill/plugin discovery or sidecars.
-func (b *sqliteBackend) checkReady(ctx context.Context) error { return b.control.CheckReady(ctx) }
-
-// probeReady is checkReady with the state/duration report: the control
-// database's ping, schema version and table contract mapped onto the same
-// ReadyState vocabulary the PostgreSQL probe reports.
+//
+// It reports the state/duration report too: the control database's ping, schema
+// version and table contract mapped onto the same ReadyState vocabulary the
+// PostgreSQL probe reports.
 func (b *sqliteBackend) probeReady(ctx context.Context) ReadyReport {
 	report := b.control.ProbeReady(ctx)
 	state := ReadyOK
@@ -179,6 +178,13 @@ func (b *sqliteBackend) probeReady(ctx context.Context) ReadyReport {
 	case sqliteadapter.ReadyMigration:
 		state = ReadyMigration
 	}
+	measured := make([]ReadyStep, 0, len(report.Measured))
+	for _, step := range report.Measured {
+		switch ReadyStep(step) {
+		case ReadyStepPing, ReadyStepSchema, ReadyStepMigration, ReadyStepTotal:
+			measured = append(measured, ReadyStep(step))
+		}
+	}
 	return ReadyReport{
 		State: state,
 		Durations: ReadyDurations{
@@ -187,7 +193,8 @@ func (b *sqliteBackend) probeReady(ctx context.Context) ReadyReport {
 			Migration: report.Migration,
 			Total:     report.Total,
 		},
-		Err: report.Err,
+		Measured: measured,
+		Err:      report.Err,
 	}
 }
 

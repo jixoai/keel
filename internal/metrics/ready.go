@@ -1,7 +1,7 @@
 // Readiness probe metric set: how long each store probe takes and whether the
-// /v1/ready answer came from the short-lived success cache. Every label value is
-// from a closed vocabulary (probe=ping|schema|migration|total,
-// result=ok|error|stale), so the series set is fixed.
+// /v1/ready answer came from the short-lived cache. Every label value is from a
+// closed vocabulary (probe=ping|schema|migration|total,
+// result=hit|miss|shared|stale), so the series set is fixed.
 
 package metrics
 
@@ -28,7 +28,7 @@ func NewReadySet(reg *Registry) *ReadySet {
 			"Wall-clock duration of one readiness store probe, by probe (ping|schema|migration|total).",
 			[]string{"probe"}, readinessProbeBuckets),
 		cached: reg.NewCounterVec("keel_ready_cached_total",
-			"Readiness answers served from the short-lived success cache, by result (hit|miss|stale).",
+			"Readiness answers by cache outcome (hit|miss|shared|stale); the four sum to every answer that took the cache path.",
 			"result"),
 	}
 }
@@ -48,14 +48,18 @@ func (s *ReadySet) Probe(probe string, d time.Duration) {
 }
 
 // Cached records how a readiness request was answered: "hit" (a fresh cached
-// success), "miss" (a real probe ran), or "stale" (a cached value served past
-// its TTL while another probe was in flight).
+// result inside its TTL), "miss" (this request missed the cache and ran the
+// real probe), "shared" (this request joined a probe another request started),
+// or "stale" (a cached result served past its TTL because the caller's context
+// expired while a probe was in flight). The four sum to the number of /v1/ready
+// answers that used the cache path, so hit≈miss+shared+stale means the cache
+// was not the mechanism in the measured window.
 func (s *ReadySet) Cached(result string) {
 	if s == nil || s.cached == nil {
 		return
 	}
 	switch result {
-	case "hit", "miss", "stale":
+	case "hit", "miss", "shared", "stale":
 	default:
 		return
 	}
