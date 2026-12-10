@@ -6,9 +6,14 @@ to accept that version on its own.
 
 The release workflow publishes the GitHub Release for tag `v<version>` with the
 contents of this file as the release body. If the file is absent from the
-tagged tree, the workflow falls back to its generic built-in notes; that
-fallback exists only so an old tag can still be re-published, not as a normal
-path.
+tagged tree the workflow fails with
+
+```
+::error::missing docs/releases/v<version>.md — every release must ship its changelog
+```
+
+so a release cannot be published without its changelog. Re-publishing an old
+tag therefore requires adding that tag's notes file first.
 
 Conventions:
 
