@@ -45,6 +45,19 @@ jobs:
         run: |
           node scripts/ui-alignment.mjs --self-test
           node scripts/ui-alignment.mjs --web web
+      # A version drift must fail the PR, not the tag. release.yml rejects a
+      # `cmd/keel/main.go` / `web/nsh.json` mismatch while packaging the web
+      # client, but by then the tag is pushed and the only exits are deleting
+      # it or skipping the version. This runs the injector's own read/compare
+      # functions (no NSH, no site, two file reads) and also requires the
+      # manifest's `build` to be a positive integer. It is unconditional on
+      # purpose: a merge of two individually clean PRs can still drift, and a
+      # paths-filtered gate would skip exactly that case. It runs before the
+      # injector's contract test so a drifted tree fails on the named gate
+      # (with both files and both values), not on a generic assertion inside
+      # the test suite.
+      - name: keel version drift gate
+        run: node scripts/inject-web-version.mjs --check
       # The packaging step's version injection is Node-only: a fixture tree
       # covers version drift, idempotency, the external fact file and the
       # index gz/br rewrite without an NSH install. The real web build stays
