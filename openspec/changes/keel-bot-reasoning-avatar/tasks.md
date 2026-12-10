@@ -80,8 +80,9 @@
       - 非法档位 → 400；
       - `POST /v1/files` 上传 PNG → `PATCH avatar {kind:image,fileId}` → GET 读回同一头像；
         `avatar:null` 清除；不存在的 fileId → 400。
-- [x] 5.5 证据落盘到 `openspec/changes/keel-bot-reasoning-avatar/evidence/`（请求/响应 JSON，
-      不含凭据），并进 PR 描述。
+- [x] 5.5 证据落盘到 `openspec/changes/keel-bot-reasoning-avatar/evidence/`：复核轮的逐行矩阵
+      `live-http-2026-12-10.md` 与未裁剪的 `raw/live-http-2026-12-10/` 原始响应（`*.status` 为
+      HTTP 状态码）；不含凭据，缺失字段按 `absent` 记录。
 
 ## 6. 提交与 PR
 
