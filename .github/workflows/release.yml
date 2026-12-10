@@ -459,33 +459,15 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${{ steps.ver.outputs.tag }}"
-          NOTES="keel ${{ steps.ver.outputs.version }} — ${{ github.event.repository.name }} build ${GITHUB_SHA::7}
-
-          One binary per platform: keel embeds the compressed web client, the
-          platform native client where supported, and the SQLite storage engine.
-          There are no keel-full/keel-lite variants and no PostgreSQL runtime
-          asset; keel start initializes a local SQLite mount under \$KEEL_HOME.
-          A deployment that needs PostgreSQL configures an external postgres
-          mount with dsn_env.
-          Upgrading from keel-full/keel-lite: reinstall from this keel archive;
-          the old variant binaries are not updated in place. An existing
-          \$KEEL_HOME/dev-pg or runtime/*/pg tree is no longer used and may be
-          removed.
-          Mirror/gh-proxy: KEEL_DOWNLOAD_MIRROR or KEEL_GH_PROXY (prefix, or a
-          template containing {url}) applies to update downloads.
-          Daemon: an isolated project binds its listener once in the daemon; a
-          child kernel acquires the descriptor (Unix FD passing) and is serving
-          again in under a second after an idle restart. Windows keeps the
-          documented bounded-rebind fallback.
-          macOS:  chmod +x keel && ./keel install   (native NSH AppKit window; ad-hoc signed, no notarization)
-          Windows: keel.exe install                 (web UI in this build; native client follows when bundled)
-          Linux:  chmod +x keel && ./keel start     (web UI; no database, no KEEL_DSN, no Docker)
-          Local:  keel start persists \$KEEL_HOME/secret.key (0600), so the
-                  credential service-key mode works without exporting
-                  KEEL_SECRET_KEY; an explicit key still wins.
-          Update: chmod +x keel && ./keel update     (single keel asset; SHA-256 verified)
-
-          Nothing is code-signed as a binary; macOS may quarantine the download. The
-          installed .app is ad-hoc signed locally. SHA256SUMS.txt has every asset."
-          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "keel ${{ steps.ver.outputs.version }}" --notes "$NOTES" --verify-tag || \
+          NOTES_FILE="docs/releases/$TAG.md"
+          # Every release must ship its own changelog, so the tagged tree is the
+          # only source of the release body. There is deliberately no generic
+          # fallback: a tag without its notes file is a broken release.
+          if [ ! -f "$NOTES_FILE" ]; then
+            echo "::error::missing $NOTES_FILE — every release must ship its changelog"
+            ls -la docs/releases || true
+            exit 1
+          fi
+          echo "using release notes from $NOTES_FILE"
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "keel ${{ steps.ver.outputs.version }}" --notes-file "$NOTES_FILE" --verify-tag || \
             gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
