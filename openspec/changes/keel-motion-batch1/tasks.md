@@ -47,7 +47,8 @@
       before=`cd26376d`（批次前）、after=实际打包源码提交；两个提交必须显式传入
       并经 `git cat-file`/祖先检查可达。
 - [x] 4.2 更正 Dialog 口径：before 构建已写死 `animation="fade"`（进入透明度
-      ≈0.15），正常动态稳定帧 before/after sha256 相同；真实增量是 reduced-motion
+      约 0.05，旧证据 40ms 单帧为 0.152574），正常动态稳定帧 before/after sha256 相同；
+      真实增量是 reduced-motion
       下 `fade → none` 与统一入口。不再写「无淡入 → 淡入」。
 - [x] 4.3 `UNCOVERED=0` 由磁盘上的 before/after 帧与断言结果计算；删除手写空数组
       与 `addCheck(..., true, null)`。

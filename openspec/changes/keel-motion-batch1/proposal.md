@@ -13,7 +13,8 @@ before/after 帧、`prefers-reduced-motion` 证据与「无长任务」性能说
 
 1. 证据把 Dialog 的 before 写成「无淡入」。实际 `cd26376d` 的 `dialog.tsx`
    已写死 `animation="fade"`（`geometry.json` 的 before 进入透明度为
-   `0.152574`），before/after 稳定帧逐字节相同；真实增量只有 reduced-motion 下
+   `0.152574`，逐帧采样约 0.05），before/after 稳定帧逐字节相同；真实增量只有
+   reduced-motion 下
    `fade → none` 与统一入口。
 2. 批次没有对应的 OpenSpec change，验收无法回溯到规格。
 3. 覆盖率表把 Sheet 写成「同一 overlay-motion 入口」，但 `sheet.tsx` 既没有
@@ -58,7 +59,8 @@ reduced-motion 对话框页没有 `pageerror` 监听；after-SHA 不可达；证
 ### 4. 证据口径（脚本生成）
 
 - `design/motion-evidence/batch1/` 的 README/report/geometry 统一声明：Dialog 在
-  before 构建已淡入（进入透明度 ≈0.15），正常动态下两构建稳定帧 sha256 相同；
+  before 构建已淡入（逐帧首个已绘制帧约 0.05，旧证据 40ms 单帧为 0.152574），
+  正常动态下两构建稳定帧 sha256 相同；
   reduced-motion 下 before `fade`、after `none`。
 - 覆盖率 `UNCOVERED=0` 由磁盘上的 before/after 帧与断言结果计算，不再使用手写
   空数组。

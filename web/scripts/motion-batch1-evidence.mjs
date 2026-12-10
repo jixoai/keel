@@ -469,7 +469,9 @@ const COVERAGE = [
     // gallery cell is added by this batch), so the coverage pair is the
     // task-card crop plus the after-only `-kit-` frames.
     surface: "Card：玻璃卡只过渡 opacity（after 的 gallery 交互卡实测）；任务卡是纯容器（无 hover 抬升）",
-    frames: framesFor("task-card-hover").concat(framesFor("task-card-hover-crop")),
+    frames: framesFor("task-card-hover")
+      .concat(framesFor("task-card-hover-crop"))
+      .concat([1280, 390].map((width) => `gallery-card-press-${width}.png`)),
     checkPrefixes: ["card-", "interactive-card-"],
   },
   {
@@ -617,20 +619,25 @@ try {
           await page.locator(galleryCard).waitFor({ state: "visible", timeout: 20_000 });
           await scrollIntoView(page, galleryCard);
           const cardIdle = await probe(page, galleryCard);
-          const cardCenter = await page.evaluate((sel) => {
+          // The card's own padding, not its centre: the centre lands on the
+          // demo's nested Button, whose press would be measured instead.
+          const cardPoint = await page.evaluate((sel) => {
             const element = document.querySelector(sel);
             if (!element) return null;
             const rect = element.getBoundingClientRect();
-            return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+            return { x: rect.x + 14, y: rect.y + 14 };
           }, galleryCard);
-          if (cardCenter) await page.mouse.move(cardCenter.x, cardCenter.y);
+          if (cardPoint) await page.mouse.move(cardPoint.x, cardPoint.y);
           await page.waitForTimeout(220);
           const cardHover = await probe(page, galleryCard);
-          if (cardCenter) {
+          if (cardPoint) {
             await page.mouse.down();
-            await page.waitForTimeout(60);
+            await page.waitForTimeout(80);
           }
           const cardActive = await probe(page, galleryCard);
+          // One frame of the pressed interactive card (the gallery cell is
+          // after-only, so this is not a before/after pair).
+          await shot(page, `gallery-card-press-${width}`, `gallery 交互 Card 按压中（opacity 面）· ${width}`);
           await page.mouse.up();
           perState.surfaces[`interactive-card-${width}`] = { idle: cardIdle, hover: cardHover, active: cardActive };
           addCheck(
@@ -728,9 +735,12 @@ try {
         const enteringOpacity = samples.length
           ? Math.min(...samples.map((sample) => sample.opacity))
           : null;
+        // The first frame that has painted anything: the value the old 40 ms
+        // single-frame probe recorded (0.152574), now measured per frame.
+        const firstPainted = samples.find((sample) => sample.opacity > 0)?.opacity ?? null;
         const nativeAnimation = samples.length ? samples[samples.length - 1].animation : null;
         perState.surfaces[`provider-dialog-${width}`] = { button: buttonIdle, samples, settled, enteringCard: firstCard };
-        dialogTruth[state][width] = { enteringOpacity, nativeAnimation, settledOpacity: settled.dialogOpacity };
+        dialogTruth[state][width] = { enteringOpacity, firstPainted, nativeAnimation, settledOpacity: settled.dialogOpacity };
         await shot(page, `${state}-settings-dialog-open-${width}`, `设置 Provider 对话框（已稳定；正常动态下两构建相同）· ${width}`);
         addCheck(
           `dialog-settled-frame-${state}-${width}`,
@@ -889,14 +899,13 @@ try {
     }
 
     // ---- 5. Sheet: native slide, and its reduced-motion parity -----------
-    // The sheet is the phone filter panel (the queue's FilterBar is inline at
-    // 1280), so it is measured at 390. Its entry is nsh-base `SheetMotion`
-    // (slide + backdrop fade); the kit has no `animation` prop to forward.
     // The queue renders its Sheet unconditionally (board/queue.tsx:631). Its
     // trigger differs by width: the phone gets the 筛选 button, the desktops
     // open it with the queue's `/` keymap (`keymap.bind("/", …)`), so both
-    // widths are measured here. At 1280 the inline FilterBar sits behind the
-    // sheet — the sheet itself is the same component.
+    // widths are measured. At 1280 the inline FilterBar sits behind the sheet —
+    // the sheet itself is the same component at either width. Its entry is
+    // nsh-base `SheetMotion` (slide + backdrop fade); the kit has no
+    // `animation` prop to forward.
     for (const width of [1280, 390]) {
       const height = width === 390 ? 844 : 900;
       for (const [label, reduced] of [["normal", false], ["reduced", true]]) {
@@ -923,7 +932,7 @@ try {
           sheetTruth[state][`${width}-${label}`] = { samples, startY, endY, travel };
           await shot(page, `${state}-${name}-${width}`, reduced ? `减弱动态 · 任务筛选抽屉打开 · ${width}` : `任务筛选抽屉打开 · ${width}`);
           addCheck(
-            `sheet-open-${state}-${width}`,
+            `sheet-open-${state}-${width}${reduced ? "-reduced" : ""}`,
             `Sheet 打开并落在可读面板（${width}${reduced ? " · 减弱动态" : ""}）`,
             samples.length > 0 && endY !== null && (await page.locator('[data-testid="board-filter-sheet-body"]').isVisible()),
             { startY, endY, samples: samples.length },
@@ -949,7 +958,7 @@ try {
           await page.locator('[aria-label="关闭筛选"]').click();
           await page.locator('[data-testid="board-filter-sheet-body"]').waitFor({ state: "hidden", timeout: 20_000 });
           addCheck(
-            `sheet-closes-${state}-${width}`,
+            `sheet-closes-${state}-${width}${reduced ? "-reduced" : ""}`,
             "Sheet 通过「完成」关闭并卸载面板",
             (await page.locator('[data-testid="board-filter-sheet-body"]').count()) === 0,
             null,
@@ -1083,7 +1092,7 @@ const coverageRows = COVERAGE.map((surface) => {
 const dialogParagraph = [1280, 390].map((width) => {
   const b = dialogTruth.before[width] ?? {};
   const a = dialogTruth.after[width] ?? {};
-  return `${width}: before 进入透明度最小 ${b.enteringOpacity?.toFixed(3) ?? "—"}、原生 animation ${b.nativeAnimation ?? "—"}；after 最小 ${a.enteringOpacity?.toFixed(3) ?? "—"}、原生 animation ${a.nativeAnimation ?? "—"}。正常动态稳定帧 before/after ${hashes[`before-settings-dialog-open-${width}.png`] === hashes[`after-settings-dialog-open-${width}.png`] ? "sha256 相同" : "不同"}。`;
+  return `${width}: before 进入首个已绘制帧 ${b.firstPainted?.toFixed(3) ?? "—"}（最小 ${b.enteringOpacity?.toFixed(3) ?? "—"}）、原生 animation ${b.nativeAnimation ?? "—"}；after 首个已绘制帧 ${a.firstPainted?.toFixed(3) ?? "—"}（最小 ${a.enteringOpacity?.toFixed(3) ?? "—"}）、原生 animation ${a.nativeAnimation ?? "—"}。正常动态稳定帧 before/after ${hashes[`before-settings-dialog-open-${width}.png`] === hashes[`after-settings-dialog-open-${width}.png`] ? "sha256 相同" : "不同"}。`;
 }).join(" ");
 const sheetParagraph = ["normal", "reduced"].map((label) => {
   const b = sheetTruth.before[label] ?? {};
@@ -1129,7 +1138,8 @@ code{color:#9ad;word-break:break-all}
 <p>脚本生成：<code>cd web &amp;&amp; E2E_BEFORE_COMMIT=… E2E_AFTER_COMMIT=… PLAYWRIGHT_CORE=… node scripts/motion-batch1-evidence.mjs</code>。before = 批次前 <code>cd26376d</code>，after = 本修复分支实际打包的源码提交。传输 fixture（<code>?fixture=1</code>），无真实密钥、无外网。端口 <code>13693</code>（127.0.0.1，脚本退出即释放；13691/13692/13695/13696/13697 已被兄弟证据脚本占用）。</p>
 <p>构建：before <code>${esc(stamp.before.bundle)}</code> @ <code>${esc(stamp.before.commit)}</code>；after <code>${esc(stamp.after.bundle)}</code> @ <code>${esc(stamp.after.commit)}</code>。批次 1 的合并提交是 <code>${esc(MERGE_COMMIT)}</code>。证据提交只新增 <code>design/</code> 产物，不进入 bundle；两个提交都经 <code>git cat-file</code>/祖先检查可达。</p>
 <p><strong>对话框的真实差异：</strong>${esc(dialogParagraph)} 改造前 <code>dialog.tsx</code> 已写死 <code>animation="fade"</code>；正常动态下 before/after 的稳定帧逐字节相同（上表 <code>dialog-frames-identical</code>），所以这两张图是「未变」对照，不是「无淡入 → 淡入」。本批对 Dialog 的增量是 reduced-motion 下原生 <code>animation</code> 由 <code>fade</code> 变为 <code>none</code>，以及 Dialog/AlertDialog 统一走 <code>useMotion().overlayAnimation()</code>。</p>
-<p><strong>Sheet：</strong>开合是原生 <code>SheetMotion</code>（滑入 + 遮罩淡入）；<code>nsh/base</code> 0.9 的 <code>SheetProps</code> 没有 <code>animation</code> 字段，不能转发 <code>overlayAnimation()</code>。减弱动态由原生 <code>reduceMotion()</code> 直接收敛：下面 <code>sheet-reduced-parity</code> 断言首帧即稳定位。覆盖率表按此如实写成「Dialog/AlertDialog 统一入口；Sheet 原生 motion」，不再声称同一入口。${esc(sheetParagraph)}</p>
+<p><strong>Sheet：</strong>开合是原生 <code>SheetMotion</code>（滑入 + 遮罩淡入）；<code>nsh/base</code> 0.9 的 <code>SheetProps</code> 没有 <code>animation</code> 字段，不能转发 <code>overlayAnimation()</code>。减弱动态由原生 <code>reduceMotion()</code> 直接收敛：下面 <code>sheet-reduced-parity</code> 断言首帧即稳定位。覆盖率表按此如实写成「Dialog/AlertDialog 统一入口；Sheet 原生 motion」，不再声称同一入口。Sheet 在 1280 也存在：<code>board/queue.tsx</code> 的 <code>&lt;Sheet&gt;</code> 无条件渲染，桌面由队列的 <code>/</code> keymap 打开（390 的「筛选」按钮是手机入口），两个宽度都测。${esc(sheetParagraph)}</p>
+<p><strong>交互 Card：</strong>Card 的 hover/active/onPress API 在批次 1 没有产品调用点，活体证据是 gallery 的 <code>Card · press</code> 单元（testID <code>gallery-card-press</code>，本次新增；before 构建没有它，记为 absent）。after 构建实测 <code>transition-property: opacity</code>（不含 transform），按压面只改 opacity。帧 <code>gallery-card-press-{1280,390}.png</code> 只有按压态，不构成 before/after 对照。</p>
 <p><strong>读法：</strong>「过渡属性 / 时长」来自打包产物渲染后的 computed style；「按下/悬停 transform」是真实指针交互后的一帧。单帧证明方向与存在性，不证明曲线。crop 的 clip 由静止态 <code>offsetWidth/offsetHeight</code> 与同一 viewport 矩形推导，before/after 逐一比对相同；<code>UNCOVERED</code> 由磁盘上的帧与断言结果计算。减弱动态由浏览器 <code>prefers-reduced-motion: reduce</code> 驱动；运行时全局 <code>.nsh-reduce</code> 会把 computed duration 归零，所以这里不用时长作判据，改断言状态：无 transform、opacity-only 按压、原生 <code>animation</code> 值、Sheet 首帧几何。任务卡没有 <code>onPress</code>，#154 的 1px hover 抬升已撤回；两构建的悬停帧与 crop 使用同一 viewport 矩形，布局与 transform 都不变（文本亚像素渲染可能有 ≤7/255 的差异，肉眼不可辨）。</p>
 <h2>验收断言（${total - failed}/${total} 通过）</h2><table><thead><tr><th>ID</th><th>判据</th><th>结果</th><th>实测</th></tr></thead><tbody>${checkRows}</tbody></table>
 <h2>逐面测量</h2><table><thead><tr><th>构建</th><th>表面</th><th>过渡属性 / 时长</th><th>静止 transform</th><th>按下/打开</th></tr></thead><tbody>${measurementRows.join("\n")}</tbody></table>

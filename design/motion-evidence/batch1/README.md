@@ -18,7 +18,7 @@
 |---|---|
 | `report.html` | 断言表、逐面测量、覆盖表、全部帧与 sha256 |
 | `geometry.json` | 机器可读：computed `transition-property` / `duration` / `transform`、布局盒、焦点环、原生 `_modal.animation`、对话框/Sheet 的逐帧采样、断言、错误与覆盖 |
-| `screens/` | before / after / reduced-motion 帧，1280 与 390 |
+| `screens/` | 42 帧（before / after / reduced-motion；1280 与 390；含 1280 的 Sheet 与 gallery 交互卡按压帧） |
 
 ## 复算
 
@@ -51,8 +51,9 @@ approval-visible、conversation-clipping/top-veil）已被占用，13698/13699 �
   `scale()` 改变，不再用作裁剪尺寸。
 - **布局盒**用 `offsetWidth/offsetHeight`（未受 transform 影响）断言「动效不移动/
   不改变布局」。
-- **对话框口径（更正）**：before 构建的 `dialog.tsx` 已经写死 `animation="fade"`（逐帧采样最小
-  opacity 0；旧证据的 40ms 单帧为 0.152574）；正常动态下 before/after 的稳定帧 **sha256 相同**。因此那
+- **对话框口径（更正）**：before 构建的 `dialog.tsx` 已经写死 `animation="fade"`。逐帧采样显示
+  两构建的首个已绘制帧都在 0.05 左右（旧证据 40ms 的单帧是 0.152574——同一淡入中更晚
+  的一刻），最小值为 0（首帧布局前）；正常动态下 before/after 的稳定帧 **sha256 相同**。因此那
   两张图是「未变」对照，**不是**「无淡入 → 淡入」。本批对 Dialog 的真实增量是
   reduced-motion 下原生 `animation` 由 `fade` 变为 `none`，以及 Dialog/AlertDialog
   统一走 `overlayAnimation()`。旧报告里的「无淡入 → 淡入」对照已删除，帧改标为「未变」。
@@ -75,7 +76,7 @@ approval-visible、conversation-clipping/top-veil）已被占用，13698/13699 �
   ≤7/255 的差异，肉眼不可辨）；脚本不断言逐字节相同。
 - **焦点环**：按住已聚焦的 Button/会话行时，`activeStyle` 只覆盖 opacity/transform，
   `focusStyle` 的 `outline` 仍在（`solid 2px`），脚本逐宽度断言。
-- **重复帧**：`screens/` 的 48 张图去重后只有一部分不同 sha256（终态帧跨构建/跨模式天然相同）。减弱动态的对话框 /
+- **重复帧**：`screens/` 有 42 张图、24 个不同 sha256：终态帧跨构建/跨模式天然相同（正常态两构建相同、减弱动态与正常态稳定帧相同）。减弱动态的对话框 /
   Sheet 稳定帧与正常动态**逐字节相同**（终态本来就一样）；它们的结论来自逐帧
   轨迹采样（首帧透明度、原生 `animation`、面板 y 起点），**不是**来自「存在一张
   不同的稳定图」。`report.html` 的每个断言都带对应的采样值。
