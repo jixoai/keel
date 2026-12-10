@@ -10,6 +10,13 @@
 > provider 编辑器）、ZCode（zai-org/ZCode，OpenAI/Anthropic provider 接入、
 > 大上下文与 input/cached/output 价格）。三者只作**产品参照**，不是可从之
 > 直接抄的代码约定。
+>
+> **v2 模型类型层**（change `keel-model-taxonomy`，issue #141）另立
+> `internal/modelkind` 与 `design/model-taxonomy.md`：模型**类型**（text/image/
+> video/realtime/decision/tts/asr/embedding/rerank）成为一等数据，每类型有自己的
+> 能力面，provider 与 model 分离（wire/auth vs kind/capabilities），并带一张
+> 参考模型表与 `GET /v1/models/reference` 查询。v2 文档是破坏性的
+> （`schemaVersion: 2`），v1 文档不迁移；本文件仍描述 v1 运行时读取面。
 
 ## 1. 字段词汇
 

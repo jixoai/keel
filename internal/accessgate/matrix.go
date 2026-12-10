@@ -488,6 +488,11 @@ var rules = []Rule{
 	// capabilities. Facts are projection names and times, scoped by the hub to
 	// the caller's tenant.
 	route(http.MethodGet, "/v1/identity/events", ModeKey, access.KeyAppRead),
+	// The model reference table lookup (change keel-model-taxonomy): a read of
+	// a compiled-in, repo-maintained catalog with no tenant data, so it carries
+	// the same key as the registry it sits beside. Declared here (after the
+	// cited block) so no locked source line moves.
+	route(http.MethodGet, "/v1/models/reference", ModeKey, access.KeyModelRead),
 }
 
 // AuthRoutes returns the A2 auth patterns the host mounts outside the runtime
