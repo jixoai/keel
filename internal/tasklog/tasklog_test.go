@@ -607,6 +607,21 @@ func TestForkCardIsIdempotentAndReopens(t *testing.T) {
 	}
 }
 
+// TestIdempotentTaskIDRequiresAKey keeps the derivation from minting an
+// "empty key" card: an absent idempotency key is uuid.Nil, which Create
+// refuses, and two different keys never converge on one card id.
+func TestIdempotentTaskIDRequiresAKey(t *testing.T) {
+	tenant, session := uuid.New(), uuid.New()
+	if got := tasklog.IdempotentTaskID(tenant, session, ""); got != uuid.Nil {
+		t.Fatalf("empty key id = %s, want nil", got)
+	}
+	first := tasklog.IdempotentTaskID(tenant, session, "k1")
+	second := tasklog.IdempotentTaskID(tenant, session, "k2")
+	if first == uuid.Nil || first == second {
+		t.Fatalf("derived ids = %s / %s", first, second)
+	}
+}
+
 // TestIdempotentCreateConvergesOnOneCard pins the HTTP write surface's create
 // idempotency: a caller-derived card id + a stable call id must append one
 // task.created and return the same card on retry, and a different payload

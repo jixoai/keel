@@ -259,8 +259,13 @@ func InitialTaskID(tenantID, sessionID uuid.UUID) uuid.UUID {
 // idempotency key. The key is part of the derivation, so a retried request
 // names the same card and therefore the same task.created event key; a
 // different payload under the same key reaches the kernel's key-conflict
-// refusal instead of minting a second card. Callers MUST pass a non-empty key.
+// refusal instead of minting a second card. An empty key answers uuid.Nil, so
+// a caller cannot accidentally derive the "empty key" card; Create rejects a
+// nil id.
 func IdempotentTaskID(tenantID, sessionID uuid.UUID, idempotencyKey string) uuid.UUID {
+	if idempotencyKey == "" {
+		return uuid.Nil
+	}
 	return uuid.NewSHA1(uuid.NameSpaceOID,
 		[]byte("keel/task/idempotent/"+tenantID.String()+"/"+sessionID.String()+"/"+idempotencyKey))
 }
