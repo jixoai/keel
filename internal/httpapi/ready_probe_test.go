@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -50,12 +51,43 @@ func (c *scriptedChecker) set(report store.ReadyReport) {
 	c.mu.Unlock()
 }
 
-func okReport() store.ReadyReport {
-	return store.ReadyReport{State: store.ReadyOK}
+// panickingChecker is the defect the panic guard exists for: a checker that
+// panics instead of returning. panicGate delays the panic so waiters can join
+// the in-flight probe first.
+type panickingChecker struct {
+	calls     atomic.Int64
+	panicGate chan struct{}
 }
 
+func (c *panickingChecker) CheckReady(context.Context) error { return nil }
+
+func (c *panickingChecker) ProbeReady(context.Context) store.ReadyReport {
+	c.calls.Add(1)
+	if c.panicGate != nil {
+		<-c.panicGate
+	}
+	panic("checker exploded")
+}
+
+// measuredOK is a healthy report that names the steps it timed, so the metric
+// path is exercised rather than silently skipped.
+func measuredOK() store.ReadyReport {
+	return store.ReadyReport{
+		State: store.ReadyOK,
+		Durations: store.ReadyDurations{
+			Ping: 2 * time.Millisecond, Schema: 5 * time.Millisecond, Total: 7 * time.Millisecond,
+		},
+		Measured: []store.ReadyStep{store.ReadyStepPing, store.ReadyStepSchema, store.ReadyStepTotal},
+	}
+}
+
+func okReport() store.ReadyReport { return measuredOK() }
+
 func failedReport(state store.ReadyState, detail string) store.ReadyReport {
-	return store.ReadyReport{State: state, Err: fmt.Errorf("%s", detail)}
+	report := measuredOK()
+	report.State = state
+	report.Err = fmt.Errorf("%s", detail)
+	return report
 }
 
 // fakeClock is a manually advanced clock.
@@ -154,7 +186,8 @@ func TestLiveNeverTouchesTheStore(t *testing.T) {
 }
 
 // TestReadyWithNilChecker is the pre-existing behavior: an unwired process is
-// ready as soon as it listens, and it now reports the state.
+// ready as soon as it listens, and it reports the state. The durations shape is
+// asserted separately in TestReadyWithNilCheckerReportsDurations.
 func TestReadyWithNilChecker(t *testing.T) {
 	hs := httptest.NewServer(New(Config{Logger: discardLogger()}))
 	defer hs.Close()
@@ -171,14 +204,8 @@ func TestReadyWithNilChecker(t *testing.T) {
 // state and per-probe durations are serialized, while the internal error detail
 // (table names, hosts) stays in the log.
 func TestReadyReportsStateAndDurationsWithoutLeaking(t *testing.T) {
-	checker := &scriptedChecker{next: store.ReadyReport{
-		State: store.ReadyMigration,
-		Durations: store.ReadyDurations{
-			Ping: 2 * time.Millisecond, Schema: 5 * time.Millisecond,
-			Migration: 5 * time.Millisecond, Total: 9 * time.Millisecond,
-		},
-		Err: fmt.Errorf("store: ready: schema is older than this binary (missing columns: internal_secret_table.x)"),
-	}}
+	checker := &scriptedChecker{next: failedReport(store.ReadyMigration,
+		"store: ready: schema is older than this binary (missing columns: internal_secret_table.x)")}
 	var logs strings.Builder
 	hs := httptest.NewServer(New(Config{Ready: checker, Logger: testBufferedLogger(&logs)}))
 	defer hs.Close()
@@ -204,6 +231,100 @@ func TestReadyReportsStateAndDurationsWithoutLeaking(t *testing.T) {
 	}
 	if !strings.Contains(logs.String(), "internal_secret_table") {
 		t.Fatalf("internal detail is missing from the log: %s", logs.String())
+	}
+}
+
+// TestReadyBodyOmitsUnmeasuredSteps pins the honesty rule: PostgreSQL's merged
+// catalog probe has no separate migration timing, so the response reports null
+// for it rather than duplicating the schema duration. SQLite (which times the
+// version PRAGMA separately) reports the value.
+func TestReadyBodyOmitsUnmeasuredSteps(t *testing.T) {
+	report := store.ReadyReport{
+		State: store.ReadyOK,
+		Durations: store.ReadyDurations{
+			Ping: time.Millisecond, Schema: 6 * time.Millisecond, Total: 7 * time.Millisecond,
+		},
+		Measured: []store.ReadyStep{store.ReadyStepPing, store.ReadyStepSchema, store.ReadyStepTotal},
+	}
+	body := readyBody(report)
+	durations := body["durations_ms"].(map[string]any)
+	if durations["migration"] != nil {
+		t.Fatalf("unmeasured migration duration = %v, want null", durations["migration"])
+	}
+	if durations["total"] != int64(7) || durations["ping"] != int64(1) || durations["schema"] != int64(6) {
+		t.Fatalf("measured durations = %v", durations)
+	}
+
+	report.Measured = append(report.Measured, store.ReadyStepMigration)
+	report.Durations.Migration = 4 * time.Millisecond
+	durations = readyBody(report)["durations_ms"].(map[string]any)
+	if durations["migration"] != int64(4) {
+		t.Fatalf("measured migration duration = %v, want 4", durations["migration"])
+	}
+}
+
+// TestReadyDrainingReportsStateAndZeroDurations pins the draining response:
+// it carries the same shape as every other answer (ready_state + durations_ms)
+// and names the drain instead of blaming a store step that never ran.
+func TestReadyDrainingReportsStateAndZeroDurations(t *testing.T) {
+	drain := NewDrainer(1000, 100)
+	drain.Begin()
+	hs := httptest.NewServer(New(Config{
+		Drain:  drain,
+		Ready:  &scriptedChecker{next: okReport()},
+		Logger: discardLogger(),
+	}))
+	defer hs.Close()
+
+	status, body, raw := getReady(t, hs, "/v1/ready")
+	if status != http.StatusServiceUnavailable {
+		t.Fatalf("draining ready = %d (%s)", status, raw)
+	}
+	if body["ready"] != false || body["draining"] != true {
+		t.Fatalf("draining ready body = %v", body)
+	}
+	if body["ready_state"] != "draining" {
+		t.Fatalf("ready_state = %v, want draining", body["ready_state"])
+	}
+	durations, ok := body["durations_ms"].(map[string]any)
+	if !ok {
+		t.Fatalf("durations_ms = %v", body["durations_ms"])
+	}
+	for _, key := range []string{"ping", "schema", "migration", "total"} {
+		value, exists := durations[key]
+		if !exists {
+			t.Fatalf("draining durations_ms missing %q: %v", key, durations)
+		}
+		if value != float64(0) {
+			t.Fatalf("draining durations_ms[%q] = %v, want 0", key, value)
+		}
+	}
+}
+
+// TestReadyWithNilCheckerReportsDurations pins the unwired branch's shape: a
+// process with no store is ready, and it still serializes durations_ms.
+func TestReadyWithNilCheckerReportsDurations(t *testing.T) {
+	hs := httptest.NewServer(New(Config{Logger: discardLogger()}))
+	defer hs.Close()
+	status, body, raw := getReady(t, hs, "/v1/ready")
+	if status != http.StatusOK {
+		t.Fatalf("ready = %d (%s)", status, raw)
+	}
+	if body["ready_state"] != "ok" {
+		t.Fatalf("ready_state = %v", body["ready_state"])
+	}
+	durations, ok := body["durations_ms"].(map[string]any)
+	if !ok {
+		t.Fatalf("durations_ms = %v", body["durations_ms"])
+	}
+	for _, key := range []string{"ping", "schema", "migration", "total"} {
+		value, exists := durations[key]
+		if !exists {
+			t.Fatalf("durations_ms missing %q: %v", key, durations)
+		}
+		if value != float64(0) {
+			t.Fatalf("durations_ms[%q] = %v, want 0", key, value)
+		}
 	}
 }
 
@@ -286,6 +407,9 @@ func TestReadyFailureCacheWindow(t *testing.T) {
 	if got := checker.calls.Load(); got != 1 {
 		t.Fatalf("cached failure called the checker: %d", got)
 	}
+	if metrics.cacheCount("hit") != 1 {
+		t.Fatalf("cached-failure hits = %d, want 1", metrics.cacheCount("hit"))
+	}
 	clock.Advance(2 * time.Millisecond)
 	// The next probe must be real: a recovered store is reported ready without
 	// waiting out a success TTL.
@@ -299,6 +423,98 @@ func TestReadyFailureCacheWindow(t *testing.T) {
 	}
 	if metrics.cacheCount("miss") != 2 {
 		t.Fatalf("cache misses = %d, want 2", metrics.cacheCount("miss"))
+	}
+}
+
+// TestReadyColdStartWaiterNamesStarting pins the cold-start answer: a caller
+// whose context expires while the first-ever probe is still running gets the
+// retryable `starting` state, not `ping` (no ping ever ran).
+func TestReadyColdStartWaiterNamesStarting(t *testing.T) {
+	checker := &scriptedChecker{next: okReport(), gate: make(chan struct{})}
+	probe := newReadyProbe(checker, newCountingMetrics(), nil)
+
+	// The leader holds the only in-flight probe open; it is not under test.
+	leaderDone := make(chan struct{})
+	go func() {
+		defer close(leaderDone)
+		probe.probe(context.Background())
+	}()
+	deadline := time.Now().Add(2 * time.Second)
+	for checker.calls.Load() < 1 && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+	waitForInflight := time.Now().Add(2 * time.Second)
+	for probe.inflight == nil && time.Now().Before(waitForInflight) {
+		time.Sleep(time.Millisecond)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Millisecond)
+	defer cancel()
+	waiterDone := make(chan store.ReadyReport, 1)
+	go func() { waiterDone <- probe.probe(ctx) }()
+	var result store.ReadyReport
+	select {
+	case result = <-waiterDone:
+	case <-time.After(3 * time.Second):
+		t.Fatal("cold-start waiter blocked past its own deadline")
+	}
+	if result.State != store.ReadyStarting {
+		t.Fatalf("cold-start state = %q, want %q (err %v)", result.State, store.ReadyStarting, result.Err)
+	}
+	if result.Ready() {
+		t.Fatalf("cold-start answer reported ready: %+v", result)
+	}
+	close(checker.gate)
+	<-leaderDone
+}
+
+// TestReadyMetricsOnlyPublishMeasuredSteps pins the metric honesty rule: a
+// report that did not time migration publishes no migration observation, so
+// `probe="migration"` cannot duplicate `probe="schema"` on PostgreSQL.
+func TestReadyMetricsOnlyPublishMeasuredSteps(t *testing.T) {
+	checker := &scriptedChecker{next: measuredOK()}
+	metrics := newCountingMetrics()
+	probe := newReadyProbe(checker, metrics, nil)
+	if result := probe.probe(context.Background()); !result.Ready() {
+		t.Fatalf("probe = %+v", result)
+	}
+	if got := metrics.probeCount("migration"); got != 0 {
+		t.Fatalf("migration observations = %d, want 0 (step was not timed)", got)
+	}
+	for _, step := range []string{"ping", "schema", "total"} {
+		if got := metrics.probeCount(step); got != 1 {
+			t.Fatalf("%s observations = %d, want 1", step, got)
+		}
+	}
+}
+
+// TestReadyCacheAccountingDistinguishesShared pins the corrected cache
+// vocabulary: a burst is one miss plus N-1 shared, so hit≈0 has an honest
+// reading.
+func TestReadyCacheAccountingDistinguishesShared(t *testing.T) {
+	checker := &scriptedChecker{next: okReport(), gate: make(chan struct{})}
+	metrics := newCountingMetrics()
+	probe := newReadyProbe(checker, metrics, nil)
+	const requests = 8
+	var wg sync.WaitGroup
+	wg.Add(requests)
+	for i := 0; i < requests; i++ {
+		go func() {
+			defer wg.Done()
+			probe.probe(context.Background())
+		}()
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for checker.calls.Load() < 1 && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+	close(checker.gate)
+	wg.Wait()
+	if got := metrics.cacheCount("miss"); got != 1 {
+		t.Fatalf("misses = %d, want 1", got)
+	}
+	if got := metrics.cacheCount("shared"); got != requests-1 {
+		t.Fatalf("shared = %d, want %d", got, requests-1)
 	}
 }
 
@@ -388,4 +604,121 @@ func TestReadyProbeOutlivesTheRequest(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("second caller never received the shared probe result")
 	}
+}
+
+// TestReadyPanicReleasesTheSingleflightSlot is the P1 regression: a checker that
+// panics must not leave the in-flight slot set. Before the fix the slot stayed
+// occupied and every later request blocked on inflight.done forever.
+func TestReadyPanicReleasesTheSingleflightSlot(t *testing.T) {
+	checker := &panickingChecker{}
+	probe := newReadyProbe(checker, nil, nil)
+
+	result := probe.probe(context.Background())
+	if result.State != store.ReadyInternal {
+		t.Fatalf("panic state = %q, want internal (err %v)", result.State, result.Err)
+	}
+	if result.Err == nil || !errors.Is(result.Err, errProbePanicked) {
+		t.Fatalf("panic err = %v, want the typed panic error", result.Err)
+	}
+	if probe.inflight != nil {
+		t.Fatal("inflight slot never cleared after a panic")
+	}
+
+	// The next request must answer instead of blocking on a dead slot. Swap in a
+	// healthy checker so the answer proves recovery, not just a cached failure.
+	// (The cached internal failure is served inside the 200ms window, so wait it
+	// out first, exactly as an operator's next probe would.)
+	time.Sleep(readyFailureTTL + 50*time.Millisecond)
+	checker2 := &scriptedChecker{next: okReport()}
+	probe.checker = checker2
+	done := make(chan store.ReadyReport, 1)
+	go func() { done <- probe.probe(context.Background()) }()
+	select {
+	case next := <-done:
+		if !next.Ready() {
+			t.Fatalf("probe after a panic = %+v", next)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("probe after a panic blocked: the singleflight slot was not released")
+	}
+}
+
+// TestReadyPanicWakesWaiters is the waiter half of the P1: concurrent requests
+// that joined the dying probe must receive the internal failure, not hang.
+func TestReadyPanicWakesWaiters(t *testing.T) {
+	checker := &panickingChecker{panicGate: make(chan struct{})}
+	probe := newReadyProbe(checker, nil, nil)
+	const requests = 8
+	results := make([]store.ReadyReport, requests)
+	var wg sync.WaitGroup
+	wg.Add(requests)
+	for i := 0; i < requests; i++ {
+		go func(i int) {
+			defer wg.Done()
+			results[i] = probe.probe(context.Background())
+		}(i)
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for checker.calls.Load() < 1 && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+	close(checker.panicGate)
+	waited := make(chan struct{})
+	go func() { wg.Wait(); close(waited) }()
+	select {
+	case <-waited:
+	case <-time.After(3 * time.Second):
+		t.Fatal("waiters stayed blocked after the checker panicked")
+	}
+	for i, result := range results {
+		if result.State != store.ReadyInternal {
+			t.Fatalf("request %d state = %q, want internal", i, result.State)
+		}
+	}
+	if probe.inflight != nil {
+		t.Fatal("inflight slot never cleared after a panic")
+	}
+}
+
+// TestReadyPanicThenRecoveryThroughTheServer is the reproduction the reviewer
+// described, end to end: request 1 panics, request 2 against a healthy store
+// must still answer. Before the fix, request 2 hit a context deadline because
+// the singleflight slot never cleared.
+func TestReadyPanicThenRecoveryThroughTheServer(t *testing.T) {
+	checker := &phasedChecker{}
+	hs := httptest.NewServer(New(Config{Ready: checker, Logger: discardLogger(), ReadyMetrics: newCountingMetrics()}))
+	defer hs.Close()
+
+	status, body, raw := getReady(t, hs, "/v1/ready")
+	if status != http.StatusServiceUnavailable {
+		t.Fatalf("panicking probe = %d (%s)", status, raw)
+	}
+	if body["ready_state"] != "internal" {
+		t.Fatalf("ready_state = %v, want internal", body["ready_state"])
+	}
+
+	// Inside the failure window the same answer is cached; after it, the healthy
+	// second probe must answer 200 without blocking.
+	time.Sleep(readyFailureTTL + 50*time.Millisecond)
+	status, body, raw = getReady(t, hs, "/v1/ready")
+	if status != http.StatusOK {
+		t.Fatalf("ready after the panic = %d (%s)", status, raw)
+	}
+	if body["ready"] != true || body["ready_state"] != "ok" {
+		t.Fatalf("ready after the panic body = %v", body)
+	}
+}
+
+// phasedChecker panics once, then reports ready.
+type phasedChecker struct {
+	calls atomic.Int64
+}
+
+func (c *phasedChecker) CheckReady(context.Context) error { return nil }
+
+func (c *phasedChecker) ProbeReady(context.Context) store.ReadyReport {
+	if c.calls.Add(1) == 1 {
+		panic("sqliteBackend.probeReady: nil control handle")
+	}
+	return measuredOK()
 }

@@ -13,6 +13,8 @@ package httpapi
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"net/http"
 	"sync"
 	"time"
@@ -49,8 +51,10 @@ const (
 // ReadyMetrics is the observability seam. Nil disables reporting.
 type ReadyMetrics interface {
 	// Probe records one probe duration. probe is ping|schema|migration|total.
+	// Only steps the probe actually timed are reported (store.ReadyReport
+	// carries that list); a step that never ran is never published as a zero.
 	Probe(probe string, d time.Duration)
-	// Cached records a cache outcome: hit|miss|stale.
+	// Cached records how one /v1/ready request was answered: hit|miss|shared|stale.
 	Cached(result string)
 }
 
@@ -89,7 +93,7 @@ func newReadyProbe(checker ReadyChecker, metrics ReadyMetrics, now func() time.T
 // probe returns the readiness report, serving a cached success inside its TTL,
 // a cached failure inside its short window, or the result of the single
 // in-flight probe.
-func (p *readyProbe) probe(ctx context.Context) store.ReadyReport {
+func (p *readyProbe) probe(ctx context.Context) (result store.ReadyReport) {
 	if p == nil || p.checker == nil {
 		return store.ReadyReport{State: store.ReadyOK}
 	}
@@ -105,12 +109,15 @@ func (p *readyProbe) probe(ctx context.Context) store.ReadyReport {
 		p.mu.Unlock()
 		select {
 		case <-inflight.done:
-			p.recordCached("miss")
+			// The result came from a probe another request started: count it
+			// separately from the request that missed the cache and ran it.
+			p.recordCached("shared")
 			return inflight.result
 		case <-ctx.Done():
 			// The caller gave up waiting; answer from the last known result
 			// instead of blocking it further. A cold process (no completed
-			// probe yet) reports ping: it has not proven readiness.
+			// probe yet) reports starting: it has not proven readiness, and no
+			// step has failed.
 			p.recordCached("stale")
 			return p.lastResult()
 		}
@@ -123,9 +130,19 @@ func (p *readyProbe) probe(ctx context.Context) store.ReadyReport {
 	// The probe must outlive the initiating request: a client disconnect must
 	// not cancel the one probe every other waiter depends on.
 	probeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), readyTimeout)
-	result := p.runProbe(probeCtx)
-	cancel()
-	p.finish(inflight, result)
+	defer cancel()
+	// A panic anywhere below must still publish a result, clear the singleflight
+	// slot and wake every waiter. Without this defer a panicking checker (a
+	// public seam, and sqliteBackend.probeReady dereferences a handle) would
+	// leave the slot set forever: /v1/ready would wedge while the process kept
+	// accepting connections, and every later request would leak a waiter.
+	defer func() {
+		if r := recover(); r != nil {
+			result = panicReport(r)
+		}
+		p.finish(inflight, result)
+	}()
+	result = p.runProbe(probeCtx)
 	return result
 }
 
@@ -137,7 +154,11 @@ func (p *readyProbe) runProbe(ctx context.Context) store.ReadyReport {
 		return prober.ProbeReady(ctx)
 	}
 	err := p.checker.CheckReady(ctx)
-	report := store.ReadyReport{State: store.ReadyOK, Durations: store.ReadyDurations{Total: p.now().Sub(started)}}
+	report := store.ReadyReport{
+		State:     store.ReadyOK,
+		Durations: store.ReadyDurations{Total: p.now().Sub(started)},
+		Measured:  []store.ReadyStep{store.ReadyStepTotal},
+	}
 	if err != nil {
 		report.State = store.ReadyPing
 		report.Err = err
@@ -145,14 +166,10 @@ func (p *readyProbe) runProbe(ctx context.Context) store.ReadyReport {
 	return report
 }
 
-// finish publishes the probe result and clears the singleflight slot.
+// finish publishes the probe result and clears the singleflight slot. The cache
+// publish and the waiter wakeup happen before any metric is recorded: the
+// metric seam must never be able to keep waiters blocked.
 func (p *readyProbe) finish(inflight *readyInflight, result store.ReadyReport) {
-	if p.metrics != nil {
-		p.metrics.Probe("ping", result.Durations.Ping)
-		p.metrics.Probe("schema", result.Durations.Schema)
-		p.metrics.Probe("migration", result.Durations.Migration)
-		p.metrics.Probe("total", result.Durations.Total)
-	}
 	p.mu.Lock()
 	now := p.now()
 	p.cached = result
@@ -171,6 +188,21 @@ func (p *readyProbe) finish(inflight *readyInflight, result store.ReadyReport) {
 	p.mu.Unlock()
 	inflight.result = result
 	close(inflight.done)
+	// Metrics last, and guarded: a panicking metrics seam must not turn into a
+	// second panic that escapes the probe's deferred recover (the waiters are
+	// already released above).
+	if p.metrics != nil {
+		func() {
+			defer func() { _ = recover() }()
+			for _, step := range result.Measured {
+				duration, ok := result.DurationOf(step)
+				if !ok {
+					continue
+				}
+				p.metrics.Probe(string(step), duration)
+			}
+		}()
+	}
 }
 
 // lastResult returns the most recent completed result, or a conservative
@@ -181,7 +213,18 @@ func (p *readyProbe) lastResult() store.ReadyReport {
 	if p.valid {
 		return p.cached
 	}
-	return store.ReadyReport{State: store.ReadyPing, Err: errProbePending}
+	return store.ReadyReport{State: store.ReadyStarting, Err: errProbePending}
+}
+
+// panicReport turns a recovered panic value into the reported failure. The
+// process keeps running (an HTTP handler panic would otherwise take the
+// connection and be logged as an internal error); the state is `internal`
+// because the bug is in the checker, not in the database.
+func panicReport(value any) store.ReadyReport {
+	return store.ReadyReport{
+		State: store.ReadyInternal,
+		Err:   fmt.Errorf("%w: %v", errProbePanicked, value),
+	}
 }
 
 var errProbePending = probePendingError{}
@@ -190,27 +233,45 @@ type probePendingError struct{}
 
 func (probePendingError) Error() string { return "readiness probe is still running" }
 
+// errProbePanicked marks a recovered checker panic. It is the only error the
+// readiness path turns into a response state without a store step behind it.
+var errProbePanicked = errors.New("readiness probe panicked")
+
+// recordCached reports one cache outcome. A panicking metrics seam must not
+// take down the request (or, on the miss path, leave the singleflight slot
+// occupied), so the call is isolated.
 func (p *readyProbe) recordCached(result string) {
-	if p.metrics != nil {
-		p.metrics.Cached(result)
+	if p.metrics == nil {
+		return
 	}
+	defer func() { _ = recover() }()
+	p.metrics.Cached(result)
 }
 
-// ready serves GET /v1/ready: draining answers 503, a ready store answers 200,
-// and every completed response carries the state plus per-probe durations. The
-// internal error detail stays in the log.
+// ready serves GET /v1/ready: draining answers 503, a ready store answers 200.
+// Every response carries ready_state and durations_ms, including the draining
+// and no-store branches; the internal error detail stays in the log.
 func (s *Server) ready(w http.ResponseWriter, r *http.Request) {
-	draining := s.cfg.Drain != nil && s.cfg.Drain.Draining()
-	if draining {
+	if s.cfg.Drain != nil && s.cfg.Drain.Draining() {
+		// No probe runs while draining, so every duration is a measured zero.
+		// ready_state names the drain instead of pretending a store step
+		// failed.
 		w.Header().Set("Retry-After", "1")
 		writeJSON(w, http.StatusServiceUnavailable, map[string]any{
-			"ready":    false,
-			"draining": true,
+			"ready":        false,
+			"draining":     true,
+			"ready_state":  string(store.ReadyDraining),
+			"durations_ms": skippedDurations(),
 		})
 		return
 	}
 	if s.cfg.Ready == nil {
-		writeJSON(w, http.StatusOK, map[string]any{"ready": true, "draining": false, "ready_state": "ok"})
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ready":        true,
+			"draining":     false,
+			"ready_state":  string(store.ReadyOK),
+			"durations_ms": skippedDurations(),
+		})
 		return
 	}
 	result := s.readyProbe.probe(r.Context())
@@ -242,18 +303,40 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 
 // readyBody renders the state and durations. Durations are integer
 // milliseconds so a client never parses floats and a log line stays compact.
+//
+// A step the backend did not time separately is null, not zero: PostgreSQL's
+// merged catalog query checks tables and migrated columns in one round trip,
+// so it has no migration duration of its own; SQLite reads the version ledger
+// with a separate PRAGMA and does. `total` is always present.
 func readyBody(result store.ReadyReport) map[string]any {
 	state := result.State
 	if state == "" {
 		state = store.ReadyOK
 	}
+	durations := map[string]any{"total": result.Durations.Total.Milliseconds()}
+	recordStep := func(step store.ReadyStep) {
+		if duration, ok := result.DurationOf(step); ok {
+			durations[string(step)] = duration.Milliseconds()
+			return
+		}
+		durations[string(step)] = nil
+	}
+	recordStep(store.ReadyStepPing)
+	recordStep(store.ReadyStepSchema)
+	recordStep(store.ReadyStepMigration)
 	return map[string]any{
-		"ready_state": state,
-		"durations_ms": map[string]any{
-			"ping":      result.Durations.Ping.Milliseconds(),
-			"schema":    result.Durations.Schema.Milliseconds(),
-			"migration": result.Durations.Migration.Milliseconds(),
-			"total":     result.Durations.Total.Milliseconds(),
-		},
+		"ready_state":  string(state),
+		"durations_ms": durations,
+	}
+}
+
+// skippedDurations is the duration object for a response that did not probe
+// anything (draining, or no store wired): every step is a measured zero.
+func skippedDurations() map[string]any {
+	return map[string]any{
+		"ping":      int64(0),
+		"schema":    int64(0),
+		"migration": int64(0),
+		"total":     int64(0),
 	}
 }
