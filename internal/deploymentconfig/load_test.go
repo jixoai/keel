@@ -1021,7 +1021,7 @@ func TestMergedValidation(t *testing.T) {
 		},
 		{
 			name: "superagent requires board",
-			body: "version = 1\n[modules.superagent]\nenabled = true\nsource = \"fixture\"\norchestrator_bot = \"o\"\nworker_bot = \"w\"\n",
+			body: "version = 1\n[modules.board]\nenabled = false\n[modules.superagent]\nenabled = true\nsource = \"fixture\"\norchestrator_bot = \"o\"\nworker_bot = \"w\"\n",
 			want: "requires modules.board",
 		},
 		{
@@ -1101,6 +1101,31 @@ func TestMergedValidation(t *testing.T) {
 				t.Fatalf("error = %v, want %q", err, test.want)
 			}
 		})
+	}
+}
+
+// TestSuperagentRidesTheDefaultOnBoard pins the issue #146 upgrade path: an
+// existing superagent deployment that never declared [modules.board] keeps
+// working because the board it requires is now on by default.
+func TestSuperagentRidesTheDefaultOnBoard(t *testing.T) {
+	globalDir := t.TempDir()
+	root := t.TempDir()
+	global := globalFor(t, globalDir, "version = 1\n")
+	writeConfig(t, filepath.Join(root, ProjectFileName), `
+version = 1
+
+[modules.superagent]
+enabled = true
+source = "fixture"
+orchestrator_bot = "o"
+worker_bot = "w"
+`)
+	project, err := projectConfig(t, global, root, nil)
+	if err != nil {
+		t.Fatalf("LoadProject: %v", err)
+	}
+	if !project.Config.Modules.Board.Enabled || !project.Config.Modules.Superagent.Enabled {
+		t.Fatalf("modules = %+v, want board (default) and superagent enabled", project.Config.Modules)
 	}
 }
 

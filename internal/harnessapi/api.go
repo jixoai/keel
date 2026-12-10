@@ -97,6 +97,14 @@ type Config struct {
 	// (GET /v1/sessions/{id}/team-tasks). It is a read-only projection; nil
 	// answers 503 and the capability is reported false.
 	TeamTasks TeamTaskLister
+	// BoardAvailable reports whether this deployment serves the task board
+	// (/v1/board*). Nil reports the capability false. The host passes a closure
+	// because the tenant-level switch is read per request; an explicit
+	// [modules.board] enabled = false or a document's board.enabled = false must
+	// hide the client's board entry instead of opening a page that can only say
+	// "disabled" (issue #146). This is a deployment fact, not a grant:
+	// board.read still gates the content.
+	BoardAvailable func(context.Context) bool
 	// Cancel stops a session's active run. Nil answers 501 (the endpoint exists
 	// but the deployment has no cancel seam).
 	Cancel CancelFunc
@@ -768,7 +776,12 @@ func (s *Server) capabilities(w http.ResponseWriter, r *http.Request) {
 		// queue itself is assembled by the host process, not by this API.
 		"superagent.board": s.cfg.Superagent != nil,
 		"team.tasks":       s.cfg.TeamTasks != nil,
-		"hooks":            s.cfg.Plugins != nil,
+		// board is the task board surface (/v1/board*). Since issue #146 it is
+		// on by default, so a fresh install shows the entry with no
+		// configuration; an explicit deployment or tenant false reports false
+		// and the client hides the entry rather than opening a dead page.
+		"board": s.cfg.BoardAvailable != nil && s.cfg.BoardAvailable(r.Context()),
+		"hooks": s.cfg.Plugins != nil,
 		// Settings is its own surface: the model write path and secret storage
 		// are separately discoverable, so a client can hide a section this
 		// deployment does not serve.

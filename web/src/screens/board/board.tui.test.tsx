@@ -276,7 +276,28 @@ test("TUI: 五态——loading/empty/error/disabled/404/迁移/只读权限", as
 
   const noChannels = await harness(1440, "no-channels");
   await noChannels.waitFor("id:board-queue-empty-channels", { timeout: 20_000 });
-  expect(noChannels.texts()).toContain("你还没有可访问的频道");
+  // Issue #146: a fresh board is a normal empty state with a way forward. The
+  // writer creates the first channel, then creates a task in it.
+  expect(noChannels.texts()).toContain("还没有任务频道");
+  expect(noChannels.shows("id:board-empty-create-channel")).toBe(true);
+  await noChannels.press("id:board-empty-create-channel");
+  // The native Sheet root is an overlay node the TUI matcher does not report as
+  // "showing"; the body input is the real reachable target.
+  await noChannels.waitFor("id:board-new-channel-path", { timeout: 20_000 });
+  await noChannels.type("id:board-new-channel-path", "team/tasks");
+  await noChannels.press("id:board-new-channel-submit");
+  await noChannels.waitFor("id:board-new-task-text", { timeout: 20_000 });
+  await noChannels.type("id:board-new-task-text", "默认开启后的第一个任务");
+  await noChannels.press("id:board-new-task-submit");
+  await noChannels.waitFor("id:board-task-page", { timeout: 20_000 });
+  expect(noChannels.texts().join("\n")).toContain("默认开启后的第一个任务");
+
+  // The same zero-channel board for a reader keeps the permission face: no
+  // create entry and no blank page.
+  const noChannelsReader = await harness(1440, "no-channels-reader");
+  await noChannelsReader.waitFor("id:board-queue-empty-channels", { timeout: 20_000 });
+  expect(noChannelsReader.texts()).toContain("你还没有可访问的频道");
+  expect(noChannelsReader.shows("id:board-empty-create-channel")).toBe(false);
 
   const error = await harness(1440, "error");
   await error.waitFor("id:board-queue-error", { timeout: 20_000 });
@@ -289,6 +310,15 @@ test("TUI: 五态——loading/empty/error/disabled/404/迁移/只读权限", as
   const disabled = await harness(1440, "disabled");
   await disabled.waitFor("id:board-disabled", { timeout: 20_000 });
   expect(disabled.texts()).toContain("任务看板未启用");
+
+  // Explicit off hides the entry (issue #146), not just the page.
+  const deploymentOff = await harness(1440, "deployment-off");
+  await deploymentOff.waitFor("id:board-page", { timeout: 20_000 });
+  expect(deploymentOff.shows("id:books-chapter-board")).toBe(false);
+  expect(deploymentOff.shows("id:books-chapter-workspace")).toBe(true);
+  const deploymentOffPhone = await harness(390, "deployment-off");
+  await deploymentOffPhone.waitFor("id:books-tabbar", { timeout: 20_000 });
+  expect(deploymentOffPhone.shows("id:books-tab-board")).toBe(false);
 
   const denied = await harness(1440, "denied");
   await denied.waitFor("id:board-not-found", { timeout: 20_000 });

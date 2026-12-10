@@ -220,7 +220,7 @@ on connect (`docs/BACKPRESSURE.md:154`). Acquiring a connection has a 300ms cont
 
 ## 5. Measured results
 
-The 2GB / 1000-session baseline, as reported in `README.md:167` and `docs/RUNBOOK.md:885`
+The 2GB / 1000-session baseline, as reported in `README.md:167` and `docs/RUNBOOK.md:889`
 (2026-11-06 and the 2026-11-08 final round; different load mixes, so both are listed):
 
 | Metric | 2026-11-06 baseline | 2026-11-08 final round |
@@ -252,7 +252,7 @@ call, `SIGKILL` during tool execution, and 100 concurrent sessions × 2000 event
 | graceful stop | SIGTERM: stop claiming, 503 new API requests, flush SSE, send `event: drain`, close at a bounded rate; SIGINT cancels immediately |
 
 Metric families are fixed-cardinality on purpose — **never** label by tenant/session/run
-(`docs/RUNBOOK.md:1065`): `keel_runs_started_total`, `keel_runs_finished_total{status}`,
+(`docs/RUNBOOK.md:1069`): `keel_runs_started_total`, `keel_runs_finished_total{status}`,
 `keel_run_attempts_total{outcome}`, `keel_run_attempt_duration_seconds`,
 `keel_runs_pending`, `keel_streams_active`, `keel_draining`, `keel_leases_expired_total`,
 `keel_compactions_total`, plus Go runtime and `pgxpool` gauges. A zombie attempt (lease taken over

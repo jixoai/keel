@@ -325,6 +325,10 @@ export interface BoardScheduleView {
 export interface BoardApi {
   boardMe?(): Promise<BoardMeView>;
   boardChannels(after?: string, limit?: number): Promise<BoardChannelsPage>;
+  /** POST /v1/board/channels. Optional so a transport that predates the route
+   * still satisfies the interface; the zero-channel empty state then keeps its
+   * copy-request form instead of offering a dead button. */
+  boardCreateChannel?(path: string): Promise<BoardChannelView>;
   boardActors(limit?: number): Promise<BoardActorsPage>;
   boardTasks(query: BoardTaskQuery): Promise<BoardTasksPage>;
   boardThread(id: BoardRef, after?: string, limit?: number): Promise<BoardThreadView>;
@@ -696,29 +700,34 @@ export function parseThreadView(value: unknown): BoardThreadView | undefined {
   };
 }
 
+export function parseChannelView(value: unknown): BoardChannelView | null {
+  const channel = recordOf(value);
+  if (!channel || typeof channel.path !== "string") return null;
+  const can = recordOf(channel.can);
+  return {
+    path: channel.path,
+    lastIndex: numberOr(channel.lastIndex),
+    messages: numberOr(channel.messages),
+    threads: numberOr(channel.threads),
+    ...(can
+      ? {
+          can: {
+            read: can.read === true,
+            write: can.write === true,
+            manage: can.manage === true,
+          },
+        }
+      : {}),
+  };
+}
+
 export function parseChannelsPage(value: unknown): BoardChannelsPage {
   const row = recordOf(value) ?? {};
   const channels: BoardChannelView[] = [];
   if (Array.isArray(row.channels)) {
     for (const entry of row.channels) {
-      const channel = recordOf(entry);
-      if (!channel || typeof channel.path !== "string") continue;
-      const can = recordOf(channel.can);
-      channels.push({
-        path: channel.path,
-        lastIndex: numberOr(channel.lastIndex),
-        messages: numberOr(channel.messages),
-        threads: numberOr(channel.threads),
-        ...(can
-          ? {
-              can: {
-                read: can.read === true,
-                write: can.write === true,
-                manage: can.manage === true,
-              },
-            }
-          : {}),
-      });
+      const channel = parseChannelView(entry);
+      if (channel) channels.push(channel);
     }
   }
   return {

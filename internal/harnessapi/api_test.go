@@ -172,6 +172,40 @@ func TestCapabilitiesOmitsNilConfigFileBlock(t *testing.T) {
 	}
 }
 
+func TestCapabilitiesBoardFollowsTheSeam(t *testing.T) {
+	enabled := true
+	server := httptest.NewServer(New(Config{
+		Logger:         testLogger(),
+		BoardAvailable: func(context.Context) bool { return enabled },
+	}))
+	defer server.Close()
+	var body Capabilities
+	if code := doJSON(t, server.Client(), http.MethodGet, server.URL+"/v1/capabilities", uuid.Nil, nil, &body); code != 200 {
+		t.Fatalf("capabilities: %d", code)
+	}
+	if !body.Features["board"] {
+		t.Fatalf("board must be reported true when the surface seam says so: %+v", body.Features)
+	}
+	enabled = false
+	body = Capabilities{}
+	if code := doJSON(t, server.Client(), http.MethodGet, server.URL+"/v1/capabilities", uuid.Nil, nil, &body); code != 200 {
+		t.Fatalf("capabilities: %d", code)
+	}
+	if body.Features["board"] {
+		t.Fatalf("board must follow an explicit dispatch-time false: %+v", body.Features)
+	}
+
+	unwired := httptest.NewServer(New(Config{Logger: testLogger()}))
+	defer unwired.Close()
+	body = Capabilities{}
+	if code := doJSON(t, unwired.Client(), http.MethodGet, unwired.URL+"/v1/capabilities", uuid.Nil, nil, &body); code != 200 {
+		t.Fatalf("unwired capabilities: %d", code)
+	}
+	if body.Features["board"] {
+		t.Fatalf("board must be false without the seam: %+v", body.Features)
+	}
+}
+
 func TestSessionListPaginationAndIsolation(t *testing.T) {
 	base := time.Now().UTC().Add(-10 * time.Minute)
 	lister := &fakeLister{}

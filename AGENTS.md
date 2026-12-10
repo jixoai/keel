@@ -16,6 +16,30 @@ Keel 是 **PI 的 Go 重构**，不是另起一套标准。事件名与顺序、
 任何任务/需求，都必须以 openspec change 履行：先建 change（proposal + tasks +
 specs 增量），再实现，再按 change 验收。change 全部任务完成且验证通过后立即归档。
 
+**豁免**：纯文档/治理变更（`AGENTS.md`、`docs/**`、`chore(release)` 的版本号与 changelog）不要求 issue
+与 OpenSpec change，但发布节奏与发版门槛照常。
+
+## 原则：交付节奏是 issue → OpenSpec → PR → 复核 → 合并 → 发版（Owner 2026-12-11）
+
+每一个功能或修复都必须走完整链路，允许异步并行但**不得积压**：
+
+1. **Issue 先行**：先建 GitHub issue（现象、证据、验收口径）。待 Owner 拍板的事项在 issue 里留选项与证据；
+   聊天只用于澄清意图（全局：Chat 针对人），结论必须回写 issue。
+2. **OpenSpec change**：proposal + tasks + specs 增量。
+3. **PR**：分支开发，PR 正文写清行为变化、file:line、测试输出、证据路径。
+4. **复核结论先于合并**：CI 绿 ≠ 可合并。必须拿到独立子代理的 MERGE 结论（P0＝核心任务无法完成、数据看似成功实则丢失或跨模块断链；
+   P1＝一致性破损且用户可见）后才合并；争议项先补证据再合。
+5. **按批次发版**：一个发布批次（默认一天内已合并的一批工作，或一次 minor 主题）合并后立即发版；
+   批次之间 main 允许有未发版提交，但不得超过 1 天。minor bump，纯修复可 patch；
+   版本号与 `web/nsh.json` 的 `version`/`build` 同步。
+6. **Release 必须带 changelog**：`docs/releases/v<version>.md` 是 GitHub Release 正文初始内容的唯一来源；
+   缺文件 workflow 硬失败（`release.yml` 已强制），不允许通用模板发布。规则详见 `docs/releases/README.md`。
+7. **端到端自证**：发版前用同一 tag 的构建产物自证（构建 → SHA-256 → 启动 → `/v1/health`、`/v1/ready`、
+   关键接口冒烟）；发版后下载已发布资产，用其 `SHA256SUMS.txt` 校验（本机构建字节不承诺可复现），
+   结果追加到 release 页面正文（不改 notes 文件）或后续 issue。不得把 Owner 当作唯一测试工具。
+8. **发布只走 CI**：tag（或 manual dispatch）触发 `.github/workflows/release.yml`；已成功发布并公布 SHA 的
+   tag 不重跑构建；只有失败/部分发布的运行可用 `gh release upload` 补齐（见 `site/docs/harness/release.md`）。
+
 ## 原则：无状态是宪法（Owner 2026-11-05）
 
 - 应用进程**不持有会话状态**：事件日志是唯一真值，checkpoint 是投影，进程只是执行壳。

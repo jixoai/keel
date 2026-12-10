@@ -58,22 +58,37 @@ type TenantConfig struct {
 	// which services exist from this document and nothing else.
 	External ExternalConfig `json:"external"`
 	// Board carries the tenant's board feature switches (keel-board-v1 design
-	// §20). Both default false: the deployment must opt the board in at the
-	// deployment level ([modules.board] enabled) and the tenant must opt in here.
-	// The board mount reads this document per request; the sync connections
-	// themselves live in the board storage namespace's board_tenant_sync_entries table.
+	// §20). Since issue #146 the board is on unless this document explicitly
+	// disables it; sync stays opt-in. The deployment must also not disable the
+	// module ([modules.board] enabled, on by default). The board mount reads
+	// this document per request; the sync connections themselves live in the
+	// board storage namespace's board_tenant_sync_entries table.
 	Board BoardConfig `json:"board"`
 }
 
 // BoardConfig is the tenant's board switch document.
 type BoardConfig struct {
-	// Enabled turns /v1/board/* on for this tenant. A disabled tenant answers
-	// 404 board_disabled without revealing whether a channel exists.
-	Enabled bool `json:"enabled,omitempty"`
+	// Enabled turns /v1/board/* on for this tenant. It defaults to true since
+	// issue #146: a document without a board section serves the board, and only
+	// an explicit false answers 404 board_disabled without revealing whether a
+	// channel exists. The field is a pointer so an explicit false survives
+	// `ParseTenantConfig → json.Marshal` (the admin API stores the canonical
+	// document): a plain bool with omitempty would drop false, the runtime
+	// reader would see "absent", and the default-on rule would re-enable a
+	// board the operator just disabled.
+	Enabled *bool `json:"enabled,omitempty"`
 	// Sync turns the platform sync surface (entries, webhooks, source reads)
 	// on for this tenant. It requires Enabled; it is independent so a tenant
-	// can use the board without any platform connection.
+	// can use the board without any platform connection. It stays opt-in
+	// (default false).
 	Sync BoardSyncConfig `json:"sync"`
+}
+
+// BoardEnabled reports the tenant's effective board switch. An absent field is
+// the issue #146 default (on); ParseTenantConfig leaves it nil for "absent" and
+// sets a pointer for an explicit value.
+func (c BoardConfig) BoardEnabled() bool {
+	return c.Enabled == nil || *c.Enabled
 }
 
 // BoardSyncConfig is the tenant's sync switch document. The connections
@@ -577,9 +592,10 @@ func Merge(defaults, tenant TenantConfig) TenantConfig {
 			},
 		},
 		// Board switches are tenant decisions, never inherited deployment
-		// defaults: an unset tenant document stays off.
+		// defaults. A nil Enabled means "absent" and resolves to the issue #146
+		// default (on) at the reader; an explicit false survives as a pointer.
 		Board: BoardConfig{
-			Enabled: tenant.Board.Enabled,
+			Enabled: cloneBool(tenant.Board.Enabled),
 			Sync:    BoardSyncConfig{Enabled: tenant.Board.Sync.Enabled},
 		},
 	}

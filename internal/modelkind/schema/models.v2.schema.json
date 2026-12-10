@@ -1,0 +1,476 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://keel.dev/schema/models.v2.json",
+  "title": "Keel model document (schemaVersion 2)",
+  "description": "Provider wire/auth facts and model kind/capability facts. Version 1 documents are rejected: rebuild the configuration, there is no migration shim. DIRECTION OF TRUTH: the schema is a strict superset of the documents the Go decoder accepts — every document the server accepts, an editor also accepts (TestSchemaNeverRejectsADecoderAcceptedDocument). Seven rules cannot be expressed here because plain JSON Schema has no $data reference and cannot compare siblings; they are enforced by the Go decoder (internal/modelkind/document.go) and itemized in TestSchemaAgreementGaps: (1) every models[].providerId exists, (2) that provider's wire covers the model kind, (3) (providerId, modelId) is unique, (4) provider id is unique, (5) capabilities.decision needs a decision wire, (6) durationsSeconds.minSeconds <= maxSeconds, (7) reasoning.default is one of reasoning.levels. NAME CASING: credential names are compared case-insensitively by the decoder and by the case-flexible patterns here.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "providers", "models"],
+  "properties": {
+    "schemaVersion": {"const": 2},
+    "providers": {"type": "array", "items": {"$ref": "#/$defs/provider"}, "maxItems": 4096},
+    "models": {"type": "array", "items": {"$ref": "#/$defs/model"}, "maxItems": 8192}
+  },
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "minLength": 1,
+      "description": "No whitespace and no control characters (the Go decoder refuses any rune <= 0x20 or 0x7f).",
+      "pattern": "^[^\\x00-\\x20\\x7f]+$"
+    },
+    "token": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]*$"
+    },
+    "modality": {
+      "enum": ["text", "image", "video", "audio", "pdf"]
+    },
+    "access": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": {"enum": ["api-key", "none"]},
+        "env": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"},
+        "ref": {"type": "string", "pattern": "^(\\$\\{[A-Za-z_][A-Za-z0-9_]{0,63}\\}|(?:env|secret):[A-Za-z_][A-Za-z0-9_]{0,63})$"}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"type": {"const": "api-key"}}},
+          "then": {"anyOf": [{"required": ["env"]}, {"required": ["ref"]}]},
+          "else": {"not": {"anyOf": [{"required": ["env"]}, {"required": ["ref"]}]}}
+        }
+      ]
+    },
+    "headers": {
+      "type": "object",
+      "description": "Static, non-secret headers of one wire binding (for example anthropic-version). Any header name is legal; only the credential-bearing names are pinned to an empty value, and no value may contain a line break. The spelling patterns are case-flexible per letter, so the schema and the decoder (which lowercases the name) accept and refuse the same names.",
+      "additionalProperties": {"type": "string", "pattern": "^[^\\r\\n]*$"},
+      "propertyNames": {"pattern": "^[^ \\t\\r\\n:]+$"},
+      "patternProperties": {
+        "^[Aa][Uu][Tt][Hh][Oo][Rr][Ii][Zz][Aa][Tt][Ii][Oo][Nn]$": {"maxLength": 0},
+        "^[Pp][Rr][Oo][Xx][Yy]-[Aa][Uu][Tt][Hh][Oo][Rr][Ii][Zz][Aa][Tt][Ii][Oo][Nn]$": {"maxLength": 0},
+        "^[Xx]-[Aa][Pp][Ii]-[Kk][Ee][Yy]$": {"maxLength": 0},
+        "^[Aa][Pp][Ii]-[Kk][Ee][Yy]$": {"maxLength": 0},
+        "^[Xx]-[Gg][Oo][Oo][Gg]-[Aa][Pp][Ii]-[Kk][Ee][Yy]$": {"maxLength": 0}
+      }
+    },
+    "wire": {
+      "type": "object",
+      "description": "One protocol binding. baseUrl is required for every wire except demo (which must not carry one), job is only meaningful for openai-videos (required there), and the per-kind defs below narrow type and job accordingly.",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "enum": [
+            "openai-chat-completions",
+            "openai-responses",
+            "anthropic-messages",
+            "openai-images",
+            "openai-videos",
+            "openai-audio-speech",
+            "openai-audio-transcriptions",
+            "openai-realtime",
+            "openai-embeddings",
+            "cohere-rerank",
+            "demo"
+          ]
+        },
+        "baseUrl": {"type": "string"},
+        "headers": {"$ref": "#/$defs/headers"},
+        "job": {"type": "string"}
+      }
+    },
+    "baseUrlRule": {
+      "description": "The demo wire addresses the in-process fake and must not carry a URL; every other wire needs an absolute http(s) URL (ws/wss additionally for realtime). The scheme spellings are case-flexible per letter, matching the decoder's EqualFold comparison; the authority must exist and must not embed userinfo (credentials belong to access).",
+      "if": {"properties": {"type": {"const": "demo"}}},
+      "then": {"properties": {"baseUrl": {"maxLength": 0}}},
+      "else": {
+        "required": ["baseUrl"],
+        "properties": {
+          "baseUrl": {"pattern": "^[Hh][Tt][Tt][Pp][Ss]?://[^\\s/?#@]+(?:[/?#][^\\s]*)?$"}
+        }
+      }
+    },
+    "realtimeBaseUrlRule": {
+      "description": "A realtime channel may be addressed by a WebSocket URL; every other scheme rule is the same as baseUrlRule.",
+      "if": {"properties": {"type": {"const": "demo"}}},
+      "then": {"properties": {"baseUrl": {"maxLength": 0}}},
+      "else": {
+        "required": ["baseUrl"],
+        "properties": {
+          "baseUrl": {"pattern": "^(?:[Hh][Tt][Tt][Pp][Ss]?|[Ww][Ss][Ss]?)://[^\\s/?#@]+(?:[/?#][^\\s]*)?$"}
+        }
+      }
+    },
+    "noJobRule": {"properties": {"job": {"maxLength": 0}}},
+    "textWire": {
+      "allOf": [
+        {"$ref": "#/$defs/wire"},
+        {"properties": {"type": {"enum": ["openai-chat-completions", "openai-responses", "anthropic-messages", "demo"]}}},
+        {"$ref": "#/$defs/noJobRule"},
+        {"$ref": "#/$defs/baseUrlRule"}
+      ]
+    },
+    "imageWire": {
+      "allOf": [
+        {"$ref": "#/$defs/wire"},
+        {"properties": {"type": {"enum": ["openai-images", "demo"]}}},
+        {"$ref": "#/$defs/noJobRule"},
+        {"$ref": "#/$defs/baseUrlRule"}
+      ]
+    },
+    "videoWire": {
+      "allOf": [
+        {"$ref": "#/$defs/wire"},
+        {"properties": {"type": {"enum": ["openai-videos", "demo"]}, "job": {"enum": ["async", "sync"]}}},
+        {
+          "if": {"properties": {"type": {"const": "openai-videos"}}},
+          "then": {"required": ["job"]},
+          "else": {"properties": {"job": {"maxLength": 0}}}
+        },
+        {"$ref": "#/$defs/baseUrlRule"}
+      ]
+    },
+    "realtimeWire": {
+      "allOf": [
+        {"$ref": "#/$defs/wire"},
+        {"properties": {"type": {"enum": ["openai-realtime", "demo"]}}},
+        {"$ref": "#/$defs/noJobRule"},
+        {"$ref": "#/$defs/realtimeBaseUrlRule"}
+      ]
+    },
+    "decisionWire": {
+      "allOf": [
+        {"$ref": "#/$defs/wire"},
+        {"properties": {"type": {"enum": ["openai-chat-completions", "openai-responses", "anthropic-messages", "demo"]}}},
+        {"$ref": "#/$defs/noJobRule"},
+        {"$ref": "#/$defs/baseUrlRule"}
+      ]
+    },
+    "ttsWire": {
+      "allOf": [
+        {"$ref": "#/$defs/wire"},
+        {"properties": {"type": {"enum": ["openai-audio-speech", "demo"]}}},
+        {"$ref": "#/$defs/noJobRule"},
+        {"$ref": "#/$defs/baseUrlRule"}
+      ]
+    },
+    "asrWire": {
+      "allOf": [
+        {"$ref": "#/$defs/wire"},
+        {"properties": {"type": {"enum": ["openai-audio-transcriptions", "demo"]}}},
+        {"$ref": "#/$defs/noJobRule"},
+        {"$ref": "#/$defs/baseUrlRule"}
+      ]
+    },
+    "embeddingWire": {
+      "allOf": [
+        {"$ref": "#/$defs/wire"},
+        {"properties": {"type": {"enum": ["openai-embeddings", "demo"]}}},
+        {"$ref": "#/$defs/noJobRule"},
+        {"$ref": "#/$defs/baseUrlRule"}
+      ]
+    },
+    "rerankWire": {
+      "allOf": [
+        {"$ref": "#/$defs/wire"},
+        {"properties": {"type": {"enum": ["cohere-rerank", "demo"]}}},
+        {"$ref": "#/$defs/noJobRule"},
+        {"$ref": "#/$defs/baseUrlRule"}
+      ]
+    },
+    "decisionConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "adapter": {"$ref": "#/$defs/token"},
+        "protocolVersion": {"type": "string", "pattern": "^\\S+$"}
+      }
+    },
+    "providerCapabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "nativeWebSearch": {"type": "boolean"},
+        "decision": {"$ref": "#/$defs/decisionConfig"}
+      }
+    },
+    "provider": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "access", "wire"],
+      "properties": {
+        "id": {"$ref": "#/$defs/identifier"},
+        "name": {"type": "string", "pattern": "^[^\\r\\n]*$"},
+        "access": {"$ref": "#/$defs/access"},
+        "wire": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "text": {"$ref": "#/$defs/textWire"},
+            "image": {"$ref": "#/$defs/imageWire"},
+            "video": {"$ref": "#/$defs/videoWire"},
+            "realtime": {"$ref": "#/$defs/realtimeWire"},
+            "decision": {"$ref": "#/$defs/decisionWire"},
+            "tts": {"$ref": "#/$defs/ttsWire"},
+            "asr": {"$ref": "#/$defs/asrWire"},
+            "embedding": {"$ref": "#/$defs/embeddingWire"},
+            "rerank": {"$ref": "#/$defs/rerankWire"}
+          }
+        },
+        "capabilities": {"$ref": "#/$defs/providerCapabilities"}
+      }
+    },
+    "resolution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width", "height"],
+      "properties": {
+        "width": {"type": "integer", "minimum": 1, "maximum": 16384},
+        "height": {"type": "integer", "minimum": 1, "maximum": 16384}
+      }
+    },
+    "reasoning": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["levels"],
+      "properties": {
+        "levels": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"enum": ["off", "minimal", "low", "medium", "high", "xhigh", "max"]}
+        },
+        "default": {"enum": ["off", "minimal", "low", "medium", "high", "xhigh", "max"]}
+      }
+    },
+    "textCapabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["input"],
+      "properties": {
+        "input": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"$ref": "#/$defs/modality"},
+          "contains": {"const": "text"}
+        },
+        "contextWindow": {"type": "integer", "minimum": 0, "maximum": 100000000},
+        "maxOutputTokens": {"type": "integer", "minimum": 0, "maximum": 100000000},
+        "toolCall": {"type": "boolean"},
+        "structuredOutput": {"type": "boolean"},
+        "reasoning": {"$ref": "#/$defs/reasoning"}
+      }
+    },
+    "imageCapabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["input"],
+      "properties": {
+        "input": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"$ref": "#/$defs/modality"},
+          "contains": {"const": "text"}
+        },
+        "resolutions": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/resolution"}},
+        "aspectRatios": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^[0-9]+(?:\\.[0-9]+)?:[0-9]+(?:\\.[0-9]+)?$"}
+        },
+        "maxImages": {"type": "integer", "minimum": 0, "maximum": 256},
+        "referenceImage": {"type": "boolean"},
+        "outputFormats": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/token"}},
+        "seed": {"type": "boolean"}
+      }
+    },
+    "durationRange": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["minSeconds", "maxSeconds"],
+      "properties": {
+        "minSeconds": {"type": "number", "exclusiveMinimum": 0, "maximum": 600},
+        "maxSeconds": {"type": "number", "exclusiveMinimum": 0, "maximum": 600}
+      }
+    },
+    "videoCapabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["input"],
+      "properties": {
+        "input": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"$ref": "#/$defs/modality"},
+          "contains": {"const": "text"}
+        },
+        "resolutions": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/resolution"}},
+        "durationsSeconds": {"$ref": "#/$defs/durationRange"},
+        "fps": {"type": "array", "uniqueItems": true, "items": {"type": "integer", "minimum": 1, "maximum": 240}},
+        "referenceImage": {"type": "boolean"},
+        "firstFrame": {"type": "boolean"},
+        "lastFrame": {"type": "boolean"},
+        "audioTrack": {"type": "boolean"},
+        "outputFormats": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/token"}}
+      }
+    },
+    "realtimeCapabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["input", "output"],
+      "properties": {
+        "input": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"enum": ["text", "audio"]},
+          "contains": {"const": "audio"}
+        },
+        "output": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"enum": ["text", "audio"]},
+          "contains": {"const": "audio"}
+        },
+        "sampleRatesHz": {"type": "array", "uniqueItems": true, "items": {"type": "integer", "minimum": 8000, "maximum": 192000}},
+        "channels": {"type": "integer", "minimum": 1, "maximum": 2},
+        "encodings": {"type": "array", "uniqueItems": true, "items": {"enum": ["pcm16", "pcm24", "pcm32", "opus", "g711_ulaw", "g711_alaw"]}},
+        "vad": {"type": "boolean"},
+        "duplex": {"type": "boolean"},
+        "interruption": {"type": "boolean"},
+        "textFallback": {"type": "boolean"},
+        "toolCall": {"type": "boolean"}
+      }
+    },
+    "decisionCapabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["input"],
+      "properties": {
+        "input": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/modality"}},
+        "maxQuestions": {"type": "integer", "minimum": 0, "maximum": 4096},
+        "maxOptions": {"type": "integer", "minimum": 0, "maximum": 4096},
+        "allowScores": {"type": "boolean"},
+        "maxOutputTokens": {"type": "integer", "minimum": 0, "maximum": 100000000}
+      }
+    },
+    "nameValue": {
+      "description": "A name (voice, display name): non-empty after trimming, no surrounding whitespace of any kind (including NBSP and the Unicode space separators Go's strings.TrimSpace strips), no line breaks. This mirrors the decoder's validateNameList rule, so both halves accept and refuse the same names.",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^ \t\r\n\\x{00a0}\\x{1680}\\x{2000}-\\x{200a}\\x{2028}\\x{2029}\\x{202f}\\x{205f}\\x{3000}](?:[^\\r\\n]*[^ \t\r\n\\x{00a0}\\x{1680}\\x{2000}-\\x{200a}\\x{2028}\\x{2029}\\x{202f}\\x{205f}\\x{3000}])?$"
+    },
+    "ttsCapabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "voices": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/nameValue"}},
+        "formats": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/token"}},
+        "sampleRatesHz": {"type": "array", "uniqueItems": true, "items": {"type": "integer", "minimum": 8000, "maximum": 192000}},
+        "languages": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$"}},
+        "streaming": {"type": "boolean"}
+      }
+    },
+    "asrCapabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "formats": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/token"}},
+        "sampleRatesHz": {"type": "array", "uniqueItems": true, "items": {"type": "integer", "minimum": 8000, "maximum": 192000}},
+        "languages": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$"}},
+        "streaming": {"type": "boolean"},
+        "diarization": {"type": "boolean"},
+        "timestamps": {"type": "boolean"}
+      }
+    },
+    "embeddingCapabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["input", "dimensions"],
+      "properties": {
+        "input": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/modality"}},
+        "dimensions": {"type": "integer", "minimum": 1, "maximum": 100000},
+        "maxInputTokens": {"type": "integer", "minimum": 0, "maximum": 100000000}
+      }
+    },
+    "rerankCapabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["input"],
+      "properties": {
+        "input": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/modality"}},
+        "maxDocuments": {"type": "integer", "minimum": 0, "maximum": 1000000},
+        "maxQueryTokens": {"type": "integer", "minimum": 0, "maximum": 100000000},
+        "scores": {"type": "boolean"}
+      }
+    },
+    "parameters": {
+      "type": "object",
+      "description": "Opaque per-model request knobs. Every property name must not be a credential name; the spelling patterns are case-flexible per letter, so the schema and the decoder (which lowercases the name) accept and refuse the same names.",
+      "propertyNames": {
+        "not": {
+          "pattern": "^(?:[Aa][Pp][Ii][_-]?[Kk][Ee][Yy]|[Cc][Rr][Ee][Dd][Ee][Nn][Tt][Ii][Aa][Ll](?:[Ss])?|[Aa][Uu][Tt][Hh][Oo][Rr][Ii][Zz][Aa][Tt][Ii][Oo][Nn]|[Xx]-[Aa][Pp][Ii]-[Kk][Ee][Yy]|[Xx]-[Gg][Oo][Oo][Gg]-[Aa][Pp][Ii]-[Kk][Ee][Yy])$"
+        }
+      }
+    },
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "providerId", "kind", "capabilities"],
+      "properties": {
+        "id": {"$ref": "#/$defs/identifier"},
+        "providerId": {"$ref": "#/$defs/identifier"},
+        "name": {"type": "string", "pattern": "^[^\\r\\n]*$"},
+        "kind": {"enum": ["text", "image", "video", "realtime", "decision", "tts", "asr", "embedding", "rerank"]},
+        "enabled": {"type": "boolean"},
+        "capabilities": {},
+        "parameters": {"$ref": "#/$defs/parameters"}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"kind": {"const": "text"}}},
+          "then": {"properties": {"capabilities": {"$ref": "#/$defs/textCapabilities"}}}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "image"}}},
+          "then": {"properties": {"capabilities": {"$ref": "#/$defs/imageCapabilities"}}}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "video"}}},
+          "then": {"properties": {"capabilities": {"$ref": "#/$defs/videoCapabilities"}}}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "realtime"}}},
+          "then": {"properties": {"capabilities": {"$ref": "#/$defs/realtimeCapabilities"}}}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "decision"}}},
+          "then": {"properties": {"capabilities": {"$ref": "#/$defs/decisionCapabilities"}}}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "tts"}}},
+          "then": {"properties": {"capabilities": {"$ref": "#/$defs/ttsCapabilities"}}}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "asr"}}},
+          "then": {"properties": {"capabilities": {"$ref": "#/$defs/asrCapabilities"}}}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "embedding"}}},
+          "then": {"properties": {"capabilities": {"$ref": "#/$defs/embeddingCapabilities"}}}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "rerank"}}},
+          "then": {"properties": {"capabilities": {"$ref": "#/$defs/rerankCapabilities"}}}
+        }
+      ]
+    }
+  }
+}

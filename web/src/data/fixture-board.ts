@@ -12,6 +12,7 @@
 import type {
   BoardActorsPage,
   BoardApi,
+  BoardChannelView,
   BoardChannelsPage,
   BoardCreateTaskInput,
   BoardMeView,
@@ -118,6 +119,9 @@ const reply = (id: string, root: string, channel: string, actor: string, text: s
 export class FixtureBoard implements BoardApi {
   private readonly now = Date.now();
   private sequence = 900;
+  /** Channels created through POST /v1/board/channels (the fresh-install
+   * bootstrap); the sample paths above are the seeded tenant. */
+  private readonly createdChannels: string[] = [];
   private readonly tasks: FixtureTask[] = [
     {
       id: "798",
@@ -571,7 +575,7 @@ export class FixtureBoard implements BoardApi {
   }
 
   async boardChannels(after?: string, limit = 100): Promise<BoardChannelsPage> {
-    const paths = ["work", "work/production", "work/release", "ops"];
+    const paths = ["work", "work/production", "work/release", "ops", ...this.createdChannels];
     const filtered = after ? paths.filter((path) => path > after) : paths;
     return {
       channels: filtered.slice(0, limit).map((path) => ({
@@ -582,6 +586,19 @@ export class FixtureBoard implements BoardApi {
         can: { read: true, write: true, manage: true },
       })),
       cursor: "900",
+    };
+  }
+
+  async boardCreateChannel(path: string): Promise<BoardChannelView> {
+    const normalized = path.trim().replace(/^\/+|\/+$/g, "");
+    if (!normalized) throw new Error("channel path is empty");
+    if (!this.createdChannels.includes(normalized)) this.createdChannels.push(normalized);
+    return {
+      path: normalized,
+      lastIndex: 0,
+      messages: 0,
+      threads: 0,
+      can: { read: true, write: true, manage: true },
     };
   }
 

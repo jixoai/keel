@@ -2665,7 +2665,12 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 		// The read-only super-agent ticket board / attention inbox. Nil keeps
 		// both routes at 503 and superagent.board=false.
 		Superagent: superagentService,
-		Hooks:      hooks,
+		// board reports the task board surface. It is wired only when the
+		// module opened a surface, and the closure re-reads the deployment
+		// tenant's board.enabled switch so an explicit false hides the client's
+		// entry (issue #146). A disabled module is a nil seam: false.
+		BoardAvailable: boardAvailableFor(boardSurface),
+		Hooks:          hooks,
 		ModelsLive: func() harnessapi.ModelCatalog {
 			if rt.Models() == nil {
 				return nil
