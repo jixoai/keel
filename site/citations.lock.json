@@ -227,16 +227,16 @@
       "469": "1777f23c8f4175f7d4c9264817a5dccfd2a32ace9612de0dd8c1dbbf80830f53",
       "481": "d6ef80488ad563c99c1dc04e8b5df26ef6deb887943b1780cebf6d2ca782fa6a",
       "492": "455711af8706b258be21a53e1b42ab9c5ff7608d2ae5d1805b62e4015ef01554",
-      "503": "14d97f4c8f295e2b997ce9af82fb0ba73ab93b7de1f5256bfa3af8709ae8e90f",
-      "576": "049335ec06e560c7cd4e81baec360af5b465b012ed9c6900d6ab32e547020ad3",
-      "648": "16aa7156c2dead6684182021aa2d976abc7ada6d61ce2a61662b9134700a0bb4",
-      "697": "654f2762a93f5f243d76e00b664c578bd5dde194ebb9c6ae590f61f35fb19b61",
-      "721": "d10b36aa74a59bcf4a88185837f658afaf3646eff2bb16c3928d0e9335e945d2",
-      "843": "65a141287d8a804ae61343c98b2f350f77934508008281798c59ffa6c01704a4",
-      "925": "097c172d06b6c270aea406a86b17645344e79cc524f160b2f5ed413ec8e1fd64",
-      "957": "e52a1813c46049513e6beb0b5c9e2acaf4b3b4120089e4b3cb2df44544d5df11",
-      "967": "8d62fded958401a8ad5b44322e1462c0952f8aef47cebbd8e1ee86a18688fc87",
-      "1583": "f65c4d57546bf622b0e58e8cecfcb5d0aab78d1f0320bb44435884147497bb3f"
+      "508": "14d97f4c8f295e2b997ce9af82fb0ba73ab93b7de1f5256bfa3af8709ae8e90f",
+      "581": "049335ec06e560c7cd4e81baec360af5b465b012ed9c6900d6ab32e547020ad3",
+      "644": "16aa7156c2dead6684182021aa2d976abc7ada6d61ce2a61662b9134700a0bb4",
+      "702": "654f2762a93f5f243d76e00b664c578bd5dde194ebb9c6ae590f61f35fb19b61",
+      "726": "d10b36aa74a59bcf4a88185837f658afaf3646eff2bb16c3928d0e9335e945d2",
+      "852": "65a141287d8a804ae61343c98b2f350f77934508008281798c59ffa6c01704a4",
+      "934": "097c172d06b6c270aea406a86b17645344e79cc524f160b2f5ed413ec8e1fd64",
+      "966": "e52a1813c46049513e6beb0b5c9e2acaf4b3b4120089e4b3cb2df44544d5df11",
+      "976": "8d62fded958401a8ad5b44322e1462c0952f8aef47cebbd8e1ee86a18688fc87",
+      "1592": "f65c4d57546bf622b0e58e8cecfcb5d0aab78d1f0320bb44435884147497bb3f"
     },
     "internal/agent/worker.go": {
       "70": "a89093c2589a788dde6c76932fa5aaba714ef5327d8353851f9cd426088e2bc0",
@@ -597,8 +597,8 @@
       "314": "c5530e7bd5ec82971b48c9e46826355a67ac7a7e1bc410b2940b18eb363f7432",
       "378": "b8c7e25b49e33d6fdad21ba8c0cf120ae554860d1a77f8ea39103b9ed56bd8a8",
       "417": "db7f9d50f37bcdabe84543d4495df224320ff9845ec16ac5d4cc64063380eb9a",
-      "569": "dfa51478f260d293d2d1e463d5102a7fd2c3c6e20a053e4cbf2c82149723fee6",
-      "637": "a9f591fa1b7a94f198cacffc9ba2396e5677b7f3f1682f70121dd28f547606cb"
+      "570": "dfa51478f260d293d2d1e463d5102a7fd2c3c6e20a053e4cbf2c82149723fee6",
+      "638": "a9f591fa1b7a94f198cacffc9ba2396e5677b7f3f1682f70121dd28f547606cb"
     },
     "internal/layerfs/doc.go": {
       "5": "7158fac1ba0a47799594d8a5be703306f9fe2f206426e4b71ff1cc537c5914d3"
@@ -742,7 +742,7 @@
       "1183": "91eed2c742cf8dacade79c4fc5804e7037269f6d69a6fdafacae58d7c6680634"
     },
     "internal/servicehost/models.go": {
-      "552": "7f829e92a715bb0d8766d2ff29ebdaa6615ba0a975d1d64cc84b8813d41ae3f5"
+      "559": "7f829e92a715bb0d8766d2ff29ebdaa6615ba0a975d1d64cc84b8813d41ae3f5"
     },
     "internal/servicehost/services.go": {
       "127": "0fa7702f4461ab6b36dddddb2b947d3d386abb0a3bcb548abea654fe0881d439"
@@ -787,7 +787,7 @@
       "871": "96b3b1663edb7aedce962ea245a772b94b8f4ce5c1a45d8a268e40444f603448",
       "894": "94c39da6a6a7b18e5f7ef168d72db02ecf98f076e735646fa8557776ef4701a7",
       "935": "37ae0b05a6440f22fb29fd0aa55931c7228c7760f3c725de863e504e9c50b0a2",
-      "1749": "38e39490ee38f6e0e5ff880201cde01c2e4e4b99f4838a435a80948ff4b53a16"
+      "1757": "38e39490ee38f6e0e5ff880201cde01c2e4e4b99f4838a435a80948ff4b53a16"
     },
     "internal/store/store.go": {
       "76": "95a4c15e8c1d263fc488ab4d2381002097927aea6a069c8bfb3a5fb074d8b89a"
@@ -961,8 +961,8 @@
       "internal/kernel/validate.go:314",
       "internal/kernel/validate.go:378",
       "internal/kernel/validate.go:417",
-      "internal/kernel/validate.go:569",
-      "internal/kernel/validate.go:637",
+      "internal/kernel/validate.go:570",
+      "internal/kernel/validate.go:638",
       "internal/store/schema.sql:117",
       "internal/store/schema.sql:313"
     ],
@@ -1257,7 +1257,7 @@
       "docs/ASSEMBLY.md:53",
       "docs/ASSEMBLY.md:53",
       "internal/agent/runner.go:335",
-      "internal/agent/runner.go:721",
+      "internal/agent/runner.go:726",
       "internal/agent/worker.go:223",
       "internal/agent/worker.go:399",
       "internal/harnessapi/plugin_bridge.go:75",
@@ -1288,16 +1288,16 @@
       "internal/agent/runner.go:461",
       "internal/agent/runner.go:469",
       "internal/agent/runner.go:492",
-      "internal/agent/runner.go:503",
-      "internal/agent/runner.go:576",
-      "internal/agent/runner.go:648",
-      "internal/agent/runner.go:697",
-      "internal/agent/runner.go:721",
-      "internal/agent/runner.go:843",
-      "internal/agent/runner.go:925",
-      "internal/agent/runner.go:957",
-      "internal/agent/runner.go:967",
-      "internal/agent/runner.go:1583",
+      "internal/agent/runner.go:508",
+      "internal/agent/runner.go:581",
+      "internal/agent/runner.go:644",
+      "internal/agent/runner.go:702",
+      "internal/agent/runner.go:726",
+      "internal/agent/runner.go:852",
+      "internal/agent/runner.go:934",
+      "internal/agent/runner.go:966",
+      "internal/agent/runner.go:976",
+      "internal/agent/runner.go:1592",
       "internal/agent/worker.go:163",
       "internal/agent/worker.go:170",
       "internal/agent/worker.go:327",
@@ -1342,7 +1342,7 @@
       "cmd/keel/serve.go:3220",
       "cmd/keel/serve.go:3252",
       "cmd/keel/serve.go:3420",
-      "internal/agent/runner.go:843",
+      "internal/agent/runner.go:852",
       "internal/agent/worker.go:237",
       "internal/harnessext/decisions.go:162",
       "internal/harnessext/decisions.go:233",
@@ -1379,7 +1379,7 @@
       "internal/browserport/wire.go:33",
       "internal/browserport/wire.go:473",
       "internal/browserport/wire.go:511",
-      "internal/store/schema.sql:1749"
+      "internal/store/schema.sql:1757"
     ],
     "docs/harness/creation-mode.md": [
       "cmd/keel/serve.go:3220",
@@ -1546,7 +1546,7 @@
       "internal/harnessext/plugin_sidecar.go:25",
       "internal/harnessext/triggers.go:86",
       "internal/host/config.go:204",
-      "internal/servicehost/models.go:552",
+      "internal/servicehost/models.go:559",
       "internal/store/schema.sql:603"
     ],
     "docs/harness/plugins/slots.md": [
@@ -1610,11 +1610,11 @@
       "internal/agent/runner.go:309",
       "internal/agent/runner.go:481",
       "internal/agent/runner.go:492",
-      "internal/agent/runner.go:503",
-      "internal/agent/runner.go:648",
-      "internal/agent/runner.go:721",
-      "internal/agent/runner.go:843",
-      "internal/agent/runner.go:843",
+      "internal/agent/runner.go:508",
+      "internal/agent/runner.go:644",
+      "internal/agent/runner.go:726",
+      "internal/agent/runner.go:852",
+      "internal/agent/runner.go:852",
       "internal/agent/worker.go:151",
       "internal/agent/worker.go:170",
       "internal/agent/worker.go:200",
@@ -1777,8 +1777,8 @@
       "internal/kernel/validate.go:314",
       "internal/kernel/validate.go:378",
       "internal/kernel/validate.go:417",
-      "internal/kernel/validate.go:569",
-      "internal/kernel/validate.go:637",
+      "internal/kernel/validate.go:570",
+      "internal/kernel/validate.go:638",
       "internal/store/schema.sql:117",
       "internal/store/schema.sql:313"
     ],
@@ -2075,7 +2075,7 @@
       "docs/ASSEMBLY.md:53",
       "docs/ASSEMBLY.md:53",
       "internal/agent/runner.go:335",
-      "internal/agent/runner.go:721",
+      "internal/agent/runner.go:726",
       "internal/agent/worker.go:223",
       "internal/agent/worker.go:399",
       "internal/harnessapi/plugin_bridge.go:75",
@@ -2106,16 +2106,16 @@
       "internal/agent/runner.go:461",
       "internal/agent/runner.go:469",
       "internal/agent/runner.go:492",
-      "internal/agent/runner.go:503",
-      "internal/agent/runner.go:576",
-      "internal/agent/runner.go:648",
-      "internal/agent/runner.go:697",
-      "internal/agent/runner.go:721",
-      "internal/agent/runner.go:843",
-      "internal/agent/runner.go:925",
-      "internal/agent/runner.go:957",
-      "internal/agent/runner.go:967",
-      "internal/agent/runner.go:1583",
+      "internal/agent/runner.go:508",
+      "internal/agent/runner.go:581",
+      "internal/agent/runner.go:644",
+      "internal/agent/runner.go:702",
+      "internal/agent/runner.go:726",
+      "internal/agent/runner.go:852",
+      "internal/agent/runner.go:934",
+      "internal/agent/runner.go:966",
+      "internal/agent/runner.go:976",
+      "internal/agent/runner.go:1592",
       "internal/agent/worker.go:163",
       "internal/agent/worker.go:170",
       "internal/agent/worker.go:327",
@@ -2160,7 +2160,7 @@
       "cmd/keel/serve.go:3220",
       "cmd/keel/serve.go:3252",
       "cmd/keel/serve.go:3420",
-      "internal/agent/runner.go:843",
+      "internal/agent/runner.go:852",
       "internal/agent/worker.go:237",
       "internal/harnessext/decisions.go:162",
       "internal/harnessext/decisions.go:233",
@@ -2196,7 +2196,7 @@
       "internal/browserport/wire.go:33",
       "internal/browserport/wire.go:473",
       "internal/browserport/wire.go:511",
-      "internal/store/schema.sql:1749"
+      "internal/store/schema.sql:1757"
     ],
     "docs/zh/harness/creation-mode.md": [
       "cmd/keel/serve.go:3220",
@@ -2366,7 +2366,7 @@
       "internal/harnessext/plugin_sidecar.go:25",
       "internal/harnessext/triggers.go:86",
       "internal/host/config.go:204",
-      "internal/servicehost/models.go:552",
+      "internal/servicehost/models.go:559",
       "internal/store/schema.sql:603"
     ],
     "docs/zh/harness/plugins/slots.md": [
@@ -2430,11 +2430,11 @@
       "internal/agent/runner.go:309",
       "internal/agent/runner.go:481",
       "internal/agent/runner.go:492",
-      "internal/agent/runner.go:503",
-      "internal/agent/runner.go:648",
-      "internal/agent/runner.go:721",
-      "internal/agent/runner.go:843",
-      "internal/agent/runner.go:843",
+      "internal/agent/runner.go:508",
+      "internal/agent/runner.go:644",
+      "internal/agent/runner.go:726",
+      "internal/agent/runner.go:852",
+      "internal/agent/runner.go:852",
       "internal/agent/worker.go:151",
       "internal/agent/worker.go:170",
       "internal/agent/worker.go:200",

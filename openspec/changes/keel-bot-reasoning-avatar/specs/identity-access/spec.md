@@ -6,7 +6,8 @@
 
 Bot MUST 携带可选的 `defaultReasoning`：统一思考档词汇
 （`off|minimal|low|medium|high|xhigh|max`）之一；空值表示未设置。
-`PATCH /v1/bots/{id}` MUST 接受并持久化该字段（显式空字符串清除），
+`PATCH /v1/bots/{id}` MUST 接受并持久化该字段：字段缺席或 `null` 表示「不变」，
+显式空字符串 `""` 表示清除。
 `GET /v1/bots/{id}` 与列表 MUST 投影它。只携带 `defaultModel` 的 `PATCH` MUST NOT 清空
 已存思考档。写入 MUST 拒绝词汇外的取值；当 Bot 的默认模型在当前模型目录中可解析时，取值
 MUST 同时属于该模型声明的 `options.reasoningLevel.values`，否则 MUST 以字段级错误拒绝。

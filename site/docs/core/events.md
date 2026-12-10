@@ -20,7 +20,7 @@ edge-scoped entries.
 | `compaction` | owner-scoped | — (none) | yes (compaction service) | the fact that context was compacted |
 | `run.started` | owner-scoped | — (none) | **no — reserved vocabulary** | implemented fences, no runtime emits it (the run row already records start/attempts) |
 | `run.failed` | owner-scoped | — (none) | **no — reserved vocabulary** | same as above |
-| `run.finished` | owner-scoped | `run` (`KeyRun`) | yes (worker, once per settled attempt) | the attempt summary: status/turns/tokens/toolTimings/context/stopReason/error/durationMs |
+| `run.finished` | owner-scoped | `run` (`KeyRun`) | yes (worker, once per settled attempt) | the attempt summary: status/turns/tokens/toolTimings/context/stopReason/error/durationMs, plus the resolved execution identity (`provider`/`model`/`reasoningLevel`) |
 | `external.event` | external-scoped | `requestId` | yes (external gateway) | Keel's compatibility log of an external backend fact; only valid in a session with `state_owner=external` |
 | `task.created` · `task.updated` · `task.attached` · `task.detached` · `task.closed` · `task.note` | owner-scoped, dual-lane | `task` | yes (task-log service) | the task card's append-only history; the card and its event view are projections of these rows |
 | `fs.write` | owner-scoped | `fs` | yes (file plugin) | one successful workspace file write |

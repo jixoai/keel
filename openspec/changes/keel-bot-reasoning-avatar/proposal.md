@@ -36,7 +36,10 @@ omni-v2 的身份面在 Keel 上只能诚实降级：
 - 可审计性：`run.finished` 的 run summary 增加解析后的 `reasoningLevel`，让「这一次到底用了
   哪个档」成为事件账本事实（也是本 change 的 HTTP 证据入口）。
 - 明确不做：Profile/Role 头像（issue 的期望只点名 Bot；BFF 的 Profile 映射到 Keel Bot，
-  Bot 头像已覆盖该产品面）。Bot 删除（issue §3 是关联缺口，BFF 已用归档应对）。
+  Bot 头像已覆盖该产品面；若 Owner 要求 Keel Profile/Role 也有独立头像，需另立 change 并
+  先对表 product-universe）。Bot 删除（issue §3 是关联缺口，BFF 已用归档应对）。
+- 已知残余：Bot 头像 blob 不进入 `blob_refs/ref_count`（那套计数由事件日志派生，Bot 行不是
+  事件）。当前上传默认 `expires_at=NULL` 所以不会被回收；跟踪 issue jixoai/keel#139。
 
 ## Capabilities
 
