@@ -113,8 +113,10 @@ owner 的 `ownerRefusal` 统一调用 `ownerErrorFeedback(code, message, extra)`
    grant→update_bot/create_bot、discover keys→list_permissions、find handle→list_*）；
 3. `hint` / `next_action` / `state` 的真实示例。
 
-enum 让通用 schema validator 在第一次调用就拒绝拼错的 action；`actionTool.Execute` 的
-typed `unknown_action`（带 `availableActions` + hint）仍保留，供直连/测试路径使用。
+enum 只负责让模型在首次调用前看到闭集；registry 校验使用 `actionTool` 提供的开放
+`validationSchema`（`agenttool.ArgumentValidator`），因此拼错的 action 不会被通用 validator
+替换成无结构的 `ValidationErrorResult`，而是进入 owner backend 的 typed `unknown_action`
+（带 `availableActions` + hint + next_action）。
 
 ### D5. 为什么 feedback 在 toolsurface 而不是各工具里
 
@@ -127,8 +129,9 @@ typed `unknown_action`（带 `availableActions` + hint）仍保留，供直连/�
 - **描述变长**：模型上下文略增；换来的是首次调用即可见的能力边界，避免失败的往返。
 - **state 的额外读**：仅成功变更时重读 effective permissions；失败时降级为
   `permissionsAvailable:false`，不影响写入结果。
-- **enum 与 typed unknown_action 并存**：registry 路径先被 enum 拒绝，直连路径仍得到
-  typed 错误；两者都把闭集告诉模型。
+- **enum 与 typed unknown_action 并存**：advertised schema 的 enum 只做能力边界展示；
+  registry 以开放的 validation schema 校验，out-of-set action 得到 typed `unknown_action`
+  （含 hint/next_action），不会退化成无结构的 schema 错误。
 - **not_wired / backend_error 无 next_action**：这类故障不是换 action 能修的，给出
   `list_*` 验证或明确要求报告 operator，避免诱导无效重试。
 

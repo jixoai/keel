@@ -258,6 +258,33 @@ func TestOwnerToolCoherenceHintNamesToolAndKey(t *testing.T) {
 	}
 }
 
+// The "none of them has a derivable builtin key" branch must win over the
+// generic "permissions is empty" branch: its message also starts with
+// "permissions is empty", and the generic repair would name keys that do not
+// exist.
+func TestOwnerToolEmptyPermissionsNoDerivableToolHintIsSpecific(t *testing.T) {
+	backend, ctx, _, _ := ownerToolTestBackend(t)
+	result, err := backend.Invoke(ctx, toolsurface.ActionCreateBot, json.RawMessage(
+		`{"name":"Owner Only","permissions":[],"tools":["owner"]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.IsError == nil || !*result.IsError {
+		t.Fatal("create_bot accepted an empty permissions list with a tool that has no derivable key")
+	}
+	problem := decodeOwnerError(t, result.StructuredContent)
+	if problem["code"] != toolsurface.CodeInvalidArguments {
+		t.Fatalf("code = %v, want invalid_arguments", problem["code"])
+	}
+	hint := ownerString(t, problem, "hint")
+	if !containsAll(hint, "no derivable builtin permission keys", "Pass the exact permissions") {
+		t.Fatalf("no-derivable-key hint is not specific:\n%s", hint)
+	}
+	if strings.Contains(hint, "the tools' required keys") {
+		t.Fatalf("no-derivable-key hint fell through to the generic empty-permissions branch:\n%s", hint)
+	}
+}
+
 // A typo'd permission key must suggest catalog keys instead of only saying
 // "unknown".
 func TestOwnerToolUnknownPermissionKeyHintSuggestsValidKeys(t *testing.T) {

@@ -94,6 +94,17 @@ type gatedTool struct {
 func (g *gatedTool) Name() string            { return g.inner.Name() }
 func (g *gatedTool) Description() string     { return g.inner.Description() }
 func (g *gatedTool) Schema() json.RawMessage { return g.inner.Schema() }
+
+// ValidationSchema preserves the inner tool's harness validation contract
+// across the taskId gate. The owner tool is not wrapped today, but a future
+// aggregate tool must not lose its typed unknown_action envelope here.
+func (g *gatedTool) ValidationSchema() json.RawMessage {
+	if validator, ok := g.inner.(interface{ ValidationSchema() json.RawMessage }); ok {
+		return validator.ValidationSchema()
+	}
+	return g.inner.Schema()
+}
+
 func (g *gatedTool) ExecutionMode() agentcore.ToolExecutionMode {
 	return g.inner.ExecutionMode()
 }

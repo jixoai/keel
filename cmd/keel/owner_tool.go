@@ -1013,7 +1013,10 @@ func (b *ownerToolBackend) preflightRoster(ctx context.Context, tenantID uuid.UU
 		if decision.Denied() {
 			refusal := ownerRefusalPtr(toolsurface.CodePermissionDenied,
 				fmt.Sprintf("cannot invoke roster member %q", seat.BotID),
-				map[string]any{"botId": seat.BotID, "permission": access.KeyBotInvoke})
+				map[string]any{
+					"botId": seat.BotID, "permission": access.KeyBotInvoke,
+					"reason": string(decision.Reason),
+				})
 			return nil, refusal
 		}
 		member, err := b.store.GetBot(ctx, tenantID, seat.BotID)

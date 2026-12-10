@@ -107,15 +107,20 @@ func ownerErrorFeedback(code, message string, extra map[string]any) toolsurface.
 		case strings.Contains(message, "archived") && botID != "":
 			feedback.Hint = fmt.Sprintf(
 				"bot %q is archived, and archive is one-way: it cannot be updated or restored. Create a replacement "+
-					"with create_bot {\"action\":\"create_bot\",\"name\":\"<name>\",\"botId\":\"<new-botId>\"} and move "+
-					"work to it; list_bots {\"includeArchived\":true} shows archived rows.", botID)
-			setNext(ownerNext(toolsurface.ActionCreateBot, map[string]any{"name": "<name>", "botId": "<new-botId>"}))
+					"with create_bot {\"action\":\"create_bot\",\"name\":\"Replacement Bot\",\"botId\":\"replacement-bot\"} "+
+					"and move work to it; list_bots {\"includeArchived\":true} shows archived rows.", botID)
+			setNext(ownerNext(toolsurface.ActionCreateBot, map[string]any{
+				"name": "Replacement Bot", "botId": "replacement-bot",
+			}))
 		case strings.Contains(message, "archived") && teamBotID != "":
 			feedback.Hint = fmt.Sprintf(
 				"team bot %q is archived, and archive is one-way: it cannot be updated or restored. Create a "+
-					"replacement with create_team {\"action\":\"create_team\",\"name\":\"<name>\",\"mission\":\"<mission>\","+
-					"\"roster\":[{\"botId\":\"<botId>\",\"role\":\"captain\"}]}.", teamBotID)
-			setNext(ownerNext(toolsurface.ActionCreateTeam, map[string]any{"name": "<name>", "mission": "<mission>"}))
+					"replacement with create_team {\"action\":\"create_team\",\"name\":\"Replacement Team\","+
+					"\"mission\":\"Continue the archived team's work\"}; an omitted roster seats the calling Bot as captain.",
+				teamBotID)
+			setNext(ownerNext(toolsurface.ActionCreateTeam, map[string]any{
+				"name": "Replacement Team", "mission": "Continue the archived team's work",
+			}))
 		case strings.Contains(message, "revision moved"):
 			feedback.Hint = fmt.Sprintf(
 				"team bot %q changed since the revision this call expected (CAS conflict). Call list_teams "+
@@ -236,6 +241,18 @@ func ownerInvalidArgumentsFeedback(message string, extra map[string]any, botID, 
 			"risk, allowed scopes and which keys this caller holds."
 		return hint, ownerNext(toolsurface.ActionListPermissions, map[string]any{})
 
+	case strings.Contains(message, "none of them has a derivable builtin key"):
+		// This message also starts with "permissions is empty", so it MUST be
+		// matched first: none of the declared tools has a key to name, and the
+		// generic branch would tell the caller to pass a key that does not exist.
+		tools := stringSliceExtra(extra, "tools")
+		hint := fmt.Sprintf(
+			"Tools %s have no derivable builtin permission keys, so an empty permissions list cannot work: the "+
+				"Bot would be unable to invoke any of them. Pass the exact permissions these tools need (call "+
+				"list_permissions {\"action\":\"list_permissions\"} to find the keys) or drop the tools.",
+			joinOr(tools, "in the request"))
+		return hint, ownerNext(toolsurface.ActionListPermissions, map[string]any{})
+
 	case strings.Contains(message, "permissions is empty"):
 		tools := stringSliceExtra(extra, "tools")
 		keys := stringSliceExtra(extra, "permissions")
@@ -250,15 +267,6 @@ func ownerInvalidArgumentsFeedback(message string, extra map[string]any, botID, 
 			"Tool %q has no derivable builtin permission key, so it must be covered by an explicit permissions "+
 				"list or removed. Add the key this tool needs to permissions (list_permissions "+
 				"{\"action\":\"list_permissions\"} shows the catalog) or drop %q from tools.", toolName, toolName)
-		return hint, ownerNext(toolsurface.ActionListPermissions, map[string]any{})
-
-	case strings.Contains(message, "none of them has a derivable builtin key"):
-		tools := stringSliceExtra(extra, "tools")
-		hint := fmt.Sprintf(
-			"Tools %s have no derivable builtin permission keys, so an empty permissions list cannot work: the "+
-				"Bot would be unable to invoke any of them. Pass the exact permissions these tools need (call "+
-				"list_permissions {\"action\":\"list_permissions\"} to find the keys) or drop the tools.",
-			joinOr(tools, "in the request"))
 		return hint, ownerNext(toolsurface.ActionListPermissions, map[string]any{})
 
 	case strings.Contains(message, "incoherent bot harness"):

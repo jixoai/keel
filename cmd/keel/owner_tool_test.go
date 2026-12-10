@@ -1279,6 +1279,57 @@ func TestOwnerToolMissingRelationHintNamesRelation(t *testing.T) {
 	}
 }
 
+// P2 regression: the roster preflight authorizes each seat with bot.invoke.
+// Its denial must carry the decision reason too, otherwise a missing relation
+// still produces the generic "grant bot.invoke" hint.
+func TestOwnerToolRosterMissingRelationHintNamesRelation(t *testing.T) {
+	backend, ctx, tenant, _ := ownerToolTestBackend(t)
+	memberID := createBotForTest(t, backend, ctx,
+		`{"name":"Roster Member","botId":"roster-member","tools":["read"],"permissions":["file.read"]}`)
+	owner, err := backend.store.GetBot(ctx, tenant, ownerBotID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ownerProfile, err := backend.store.GetProfile(ctx, tenant, owner.ProfileID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := backend.store.DeleteResourceRelation(ctx, tenant, "bot", memberID,
+		store.RelationOwner, store.RelationSubjectAccount, ownerProfile.AccountID.String()); err != nil {
+		t.Fatal(err)
+	}
+
+	result, err := backend.Invoke(ctx, toolsurface.ActionCreateTeam, json.RawMessage(
+		`{"name":"Roster Team","mission":"m","roster":[{"botId":"`+memberID+`","role":"captain"}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.IsError == nil || !*result.IsError {
+		t.Fatal("create_team seated a member without the invoke relation")
+	}
+	problem := decodeOwnerError(t, result.StructuredContent)
+	if problem["code"] != toolsurface.CodePermissionDenied {
+		t.Fatalf("code = %v, want permission_denied", problem["code"])
+	}
+	if problem["reason"] != "missing_relation" {
+		t.Fatalf("reason = %v, want missing_relation", problem["reason"])
+	}
+	if problem["permission"] != access.KeyBotInvoke {
+		t.Fatalf("permission = %v, want %s", problem["permission"], access.KeyBotInvoke)
+	}
+	hint := ownerString(t, problem, "hint")
+	if !containsAll(hint, access.KeyBotInvoke, "relation", string(access.RelationViewer), memberID) {
+		t.Fatalf("roster missing_relation hint does not name the held key, the required viewer relation and the Bot:\n%s", hint)
+	}
+	if strings.Contains(hint, "lacks "+access.KeyBotInvoke) {
+		t.Fatalf("roster missing_relation hint still tells the caller to obtain a key it holds:\n%s", hint)
+	}
+	next := ownerMap(t, problem, "next_action")
+	if next["action"] != toolsurface.ActionListBots {
+		t.Fatalf("next_action = %+v, want list_bots", next)
+	}
+}
+
 // P1: a rejected update (incoherent resulting Harness) must not have written
 // any grant. The exact review reproduction: permissions ["file.read"] on a Bot
 // that still declares write.

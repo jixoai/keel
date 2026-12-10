@@ -33,28 +33,25 @@ const ownerToolDescription = "Owner administration over a closed action set: cre
 	"Bot (name, instruction, tools, permissions, model) -> update_bot, NEVER create_bot with an existing botId; rename " +
 	"or re-seal a team -> update_team; grant or revoke a permission -> update_bot/create_bot with permissions; discover " +
 	"permission keys -> list_permissions; find a Bot/Team handle -> list_bots/list_teams. " +
-	"Every error result carries hint (what went wrong and how to fix it) and, when another action can fix it, " +
-	"next_action {tool, action, example} with copy-pasteable arguments. Every successful mutation carries " +
-	"state {changed, values} with the effective tools, permissions and revision; read them to self-confirm instead of " +
-	"guessing. Example error: create_bot with an existing botId returns conflict, hint \"botId ... already exists; use " +
-	"update_bot ...\", next_action {tool:\"owner\", action:\"update_bot\", example:{action:\"update_bot\", botId:\"...\"}}. " +
-	"The example omits permissions on purpose: permissions replaces the stored set, so when you do pass it, include " +
-	"every key the Bot already holds plus the ones you add. Example success: update_bot returns state {changed:[\"permissions\"], values:{botId, " +
-	"tools, effectivePermissions, modelKind}}. " +
-	"list_permissions {held?} returns every permission key with its display name, risk, allowed scopes and whether the " +
-	"caller currently holds it (pass held:true to return only the caller's own subset). Call this first to learn which " +
-	"keys exist and which of them you may grant. " +
+	"Every refusal the tool composes carries hint and, when another action can fix it, next_action {tool, action, " +
+	"example} with a complete example object; schema-shape errors rejected before the tool runs carry only the " +
+	"field-level message. Every successful mutation carries state {changed, values}: create_bot/update_bot include " +
+	"the effective tools and permissions, team updates include revision, archive results report {id, archived} only. " +
+	"Example error: create_bot on an existing botId returns conflict, hint \"botId ... already exists; use " +
+	"update_bot ...\", next_action update_bot {action:\"update_bot\", botId:\"...\"}; the example omits permissions " +
+	"because permissions replaces the stored set, so when you pass it include every key the Bot already holds plus " +
+	"the new ones. " +
+	"Example success: update_bot returns state {changed:[\"permissions\"], values:{botId, tools, effectivePermissions}}. " +
+	"list_permissions {held?} returns the catalog with display names, risk, scopes and whether the caller holds each " +
+	"key (held:true filters to the caller's subset); call it first. " +
 	"create_bot {name, instruction?, botId?, modelKind?, providerId?, modelId?, permissions?, tools?} provisions an " +
-	"independent bot account, Role and Profile, then the Bot. The model defaults to the caller Bot's default model; " +
-	"tools default to the builtin set. A botId that already exists is a conflict: create_bot never modifies an existing " +
-	"Bot; use update_bot. Empty permissions are DENY-ALL, not inheritance: when permissions is explicitly [] while " +
-	"tools are declared the request is refused because that Bot could see but never invoke any tool. When permissions " +
-	"is omitted and tools is non-empty the tool derives the needed keys (read->file.read, write/edit->file.write, " +
-	"bash->shell.exec) and intersects them with the caller's own grants; a tool outside the builtin catalog " +
-	"(media/plugin extras) has no derivable key, so requesting one with permissions omitted is refused and the " +
-	"permissions must be listed explicitly; when permissions is explicitly [] with non-empty tools the request is " +
-	"refused with invalid_arguments naming the keys to pass. A requested permission must already be in the caller's " +
-	"effective grants; a Bot cannot grant more than it holds. " +
+	"independent bot account, Role and Profile, then the Bot. The model defaults to the caller Bot's default; tools " +
+	"default to the builtin set. Empty permissions are DENY-ALL, not inheritance: permissions [] with declared tools " +
+	"is refused (the Bot could see but never invoke). When permissions is omitted and tools is non-empty the tool " +
+	"derives the needed keys (read->file.read, write/edit->file.write, bash->shell.exec) and intersects them with the " +
+	"caller's own grants; a tool outside the builtin catalog (media/plugin extras) has no derivable key, so requesting " +
+	"one with permissions omitted is refused and the permissions must be listed explicitly. A requested permission " +
+	"must already be in the caller's effective grants; a Bot cannot grant more than it holds. " +
 	"update_bot {botId, tools?, permissions?, instruction?, name?, modelKind?, providerId?, modelId?} repairs an " +
 	"existing Bot in place (no new botId). Changing permissions additionally requires account.permission.grant, and " +
 	"each grant must be within the caller's own set; the Bot's profile/account must be exclusive, because a profile " +
@@ -65,9 +62,7 @@ const ownerToolDescription = "Owner administration over a closed action set: cre
 	"create_team returns per-member diagnostics {botId, effectiveTools, unusableTools, missingPermissions} and refuses " +
 	"if every member is unusable. update_team {teamBotId, roster?, mission?, name?, expectedRevision?} re-seals a team " +
 	"(CAS on revision). archive_team {teamBotId} retires a team one-way. list_bots {includeArchived?, limit?} returns " +
-	"each Bot with its tools and effective permissions; list_teams {includeArchived?, limit?}. " +
-	"Registration of this product extra is what gives the Owner Bot a model-callable path; every action is " +
-	"permission-gated like any other tool."
+	"each Bot with its tools and effective permissions; list_teams {includeArchived?, limit?}."
 
 const ownerSchemaExtra = `, "name":{"type":"string"}, "instruction":{"type":"string"}, "botId":{"type":"string"}, ` +
 	`"modelKind":{"type":"string"}, "providerId":{"type":"string"}, "modelId":{"type":"string"}, ` +

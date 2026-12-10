@@ -61,6 +61,9 @@ func TestOwnerValidationSchemaLeavesActionOpen(t *testing.T) {
 	if got := agenttool.ValidationSchemaOf(&actionTool{schema: ownerSchema()}); string(got) != string(ownerSchema()) {
 		t.Fatal("a tool without a validation schema must fall back to its advertised schema")
 	}
+	if got := agenttool.ValidationSchemaOf(&gatedTool{inner: NewOwnerTool(nil)}); string(got) != string(ownerValidationSchema()) {
+		t.Fatal("the taskId gate must forward the inner validation schema")
+	}
 }
 
 // The description must state the closed set and the "not supported -> use X"
