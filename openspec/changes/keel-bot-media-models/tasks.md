@@ -96,12 +96,12 @@
 
 ## 验收记录（2026-12-11）
 
-- 门禁（本轮修复后、PG 18）：`gofmt -l .` 空；`go vet ./...` 空；
+- 门禁（本轮修复后、merge 上游 `2985f440` 后重跑、PG 18）：`gofmt -l .` 空；`go vet ./...` 空；
   改动包 `go test -race -p 1 ./internal/botteam ./internal/store ./internal/store/sqliteadapter
-  ./internal/harnessapi ./cmd/keel` 全绿（botteam 1.8s / store 234.5s / sqliteadapter 61.3s /
-  harnessapi 148.0s / cmd-keel 316.0s）；全量串行 `go test -p 1 ./...` 109 包全绿（含 PG 套件）；
+  ./internal/harnessapi ./cmd/keel` 全绿（botteam 1.8s / store 318.3s / sqliteadapter 92.1s /
+  harnessapi 88.7s / cmd-keel 188.9s）；全量串行 `go test -p 1 ./...` 109 包全绿（含 PG 套件）；
   `openspec validate keel-bot-media-models --strict` valid；
-  `node site/scripts/check-citations.mjs` 1492 citations OK。
+  `node site/scripts/check-citations.mjs` 1492 citations OK（merge 后未漂移，lock 未手工改动）。
 - Live HTTP（本地 SQLite + `auth=local-only`，loopback 13758，`KEEL_MODELS_CONFIG` 三个 provider）：
   建 Bot 201 且响应无 `media` → PATCH 写 image+video 200 → GET/列表读回同形 →
   只带 image 的替换清除 video → 空 image + 完整 video 清除单家族 → `{}` 清空 → `null` no-op →
