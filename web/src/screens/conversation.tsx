@@ -276,7 +276,7 @@ function ConversationTopCollar() {
         top: 0,
         left: 0,
         right: 0,
-        height: TOP_VEIL_ALPHAS.length * 2,
+        height: TOP_VEIL_ALPHAS.length * box.bar,
         zIndex: zIndex.sticky,
         flexDirection: "column",
         pointerEvents: "none",

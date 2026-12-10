@@ -322,7 +322,7 @@ export const rowHeight = {
   compact: 32,
   /** 38px — a change row (label + key). */
   line: 38,
-  /** 40px — a header/legend band. */
+  /** 40px — a header/legend band, and the books rail's entry row. */
   head: 40,
   /** 44px — one-row list bands and the touch floor's own row. */
   base: 44,
@@ -332,6 +332,8 @@ export const rowHeight = {
   index: 52,
   /** 56px — the chapter band and a mission row. */
   band: 56,
+  /** 60px — a board queue row on a pointer layout (three lines). */
+  task: 60,
   /** 64px — a run/job row (name + three facts). */
   tall: 64,
 } as const;
@@ -443,6 +445,22 @@ export const column = {
   matrix: 820,
   /** 880px — a conversation thread's width. */
   thread: 880,
+  /** 240px — a wide search box on a pointer layout. */
+  searchWide: 240,
+  /** 260px — a table's value column on a pointer layout. */
+  valueWide: 260,
+  /** 128px — a leading label column. */
+  labelNarrow: 128,
+  /** 124px — a task row's state gutter (an abbreviation over its badge). */
+  state: 124,
+  /** 120px — a dense filter's floor. */
+  filter: 120,
+  /** 140px — a filter/field pair's floor. */
+  filterWide: 140,
+  /** 360px — a scope list's ceiling on a phone (the groups change list). */
+  ceiling: 360,
+  /** 220px — a filter/select pair's upper bound. */
+  fieldMax: 220,
 } as const;
 
 /**
@@ -489,8 +507,21 @@ export const box = {
   thumb: 158,
   /** 240px — a preview/pane's scroll ceiling (a resource view). */
   panelPreview: 240,
+  /** 32px — the books paper's outer gutter (a timeline subtracts it). */
+  gutter: 32,
+  /** 64px — a run/job row's band. */
+  run: 64,
   /** 640px — an add-flow panel's width. */
   panel: 640,
+} as const;
+
+/** Per-depth indentation: a task event's tree step (14px) and a run graph
+ * lane's rhythm. A page multiplies a depth by this, never by a literal. */
+export const step = {
+  /** 10px — the run graph's cell step. */
+  gutter: 10,
+  /** 14px — a nested row's indent under its parent. */
+  depth: 14,
 } as const;
 
 /**
@@ -577,6 +608,8 @@ export const typeScale = {
 export const lineHeight = {
   tight: 1.2,
   snug: 1.35,
+  /** 1.45 — a mono code preview's leading (denser than body, looser than snug). */
+  code: 1.45,
   normal: 1.5,
   relaxed: 1.65,
 } as const;

@@ -33,7 +33,8 @@ import {
   box,
   column,
   corners,
-  overlayHeight,} from "../../ui/kit";
+  overlayHeight,
+  step,} from "../../ui/kit";
 import { Icon } from "../../ui/icons";
 import { store } from "../../data/store";
 import { identityAccess } from "../../data/identity-access";
@@ -317,7 +318,7 @@ export function TeamRunPage(props: { teamId: string; runId: string }) {
           </View>
         </ScrollArea>
         <If when={!isNarrow() && run() !== null && !failed()}>
-          <RunInspector node={selected()} width={isWide() ? 330 : 300} onClose={() => undefined} />
+          <RunInspector node={selected()} width={isWide() ? column.aside : column.nodemax} onClose={() => undefined} />
         </If>
       </View>
       <If when={isMobile() && run() !== null && !failed()}>
@@ -445,7 +446,7 @@ export function RunBody(props: { run: RunProjection; isRunning: boolean }) {
             size="field"
             height={fieldHeight()}
             fullWidth
-            style={{ width: isMobile() ? 180 : 160 }}
+            style={{ width: isMobile() ? column.node : column.wide }}
             items={[
               { id: "lanes", label: "泳道" },
               { id: "graph", label: "图" },
@@ -841,7 +842,7 @@ function LaneRow(props: { cell: LaneCell; parentName: string }) {
         backgroundColor: node().status === "failed" ? color.dangerTint : undefined,
       }}
     >
-      <View style={{ width: column.factWide, flexShrink: 0, flexDirection: "row", alignItems: "center", gap: space.xs, paddingLeft: (node().depth - 1) * 10 }}>
+      <View style={{ width: column.factWide, flexShrink: 0, flexDirection: "row", alignItems: "center", gap: space.xs, paddingLeft: (node().depth - 1) * space.lg }}>
         <BookAvatar name={node().name} />
         <View style={{ minWidth: 0, flexDirection: "column" }}>
           <Text style={{ fontSize: typeScale.sm, fontWeight: weight.medium, color: color.foreground, numberOfLines: 1, textOverflow: "ellipsis" }}>
@@ -902,12 +903,12 @@ function LaneRow(props: { cell: LaneCell; parentName: string }) {
 function RunTimeline(props: { run: RunProjection }) {
   const rows = () => props.run.nodes;
   return (
-    <View testID="run-timeline" style={{ flexDirection: "column", gap: 0, width: windowSize().width - 32, alignSelf: "stretch" }}>
+    <View testID="run-timeline" style={{ flexDirection: "column", gap: 0, width: windowSize().width - box.gutter, alignSelf: "stretch" }}>
       <Each of={rows()} key={(node) => `timeline-${node.id}`}>
         {(node) => (
           <View style={{ flexDirection: "column", gap: 0, width: "100%", alignSelf: "stretch" }}>
             <If when={node().kind !== "captain"}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs, paddingVertical: space.xxs, paddingLeft: (node().depth - 1) * 14 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs, paddingVertical: space.xxs, paddingLeft: (node().depth - 1) * step.depth }}>
                 <Icon
                   name={node().status === "failed" ? "x" : node().edge === "create" || node().edge === "fork" ? "layers" : "arrow-down"}
                   size={11}
@@ -929,7 +930,7 @@ function RunTimeline(props: { run: RunProjection }) {
               accessibilityLabel={`查看节点 ${node().name}，${runStatusLabel(node().status)}`}
               accessibilityState={{ selected: botAccess.runSelected() === node().id }}
               style={{
-                marginLeft: (node().depth - 1) * 14,
+                marginLeft: (node().depth - 1) * step.depth,
                 alignSelf: "stretch",
                 padding: space.md,
                 borderRadius: radius.md, ...corners(),

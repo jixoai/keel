@@ -41,7 +41,9 @@ import {
   bandHeight,
   box,
   column,
-  corners,} from "../../ui/kit";
+  corners,
+  overlay,
+  touchTarget,} from "../../ui/kit";
 import { Icon, type IconName } from "../../ui/icons";
 import { store } from "../../data/store";
 import {
@@ -661,7 +663,7 @@ function GroupMatrix(props: { editable: boolean; builtin: boolean }) {
             accessibilityLabel={t("identity.groups.searchCapabilities")}
             size="field"
             height={fieldHeightProp()}
-            style={{ width: isMobile() ? 150 : 220 }}
+            style={{ width: isMobile() ? column.scopeWide : column.fieldMax }}
           />
         }
       />
@@ -737,7 +739,7 @@ function GroupMatrix(props: { editable: boolean; builtin: boolean }) {
               onPress={() => toggle(domain())}
               style={{
                 borderBottomWidth: 0,
-                minHeight: isMobile() ? 44 : 36,
+                minHeight: isMobile() ? touchTarget : box.row,
                 paddingHorizontal: 0,
                 position: "sticky",
                 top: 0,
@@ -1191,7 +1193,7 @@ function LedgerSheet() {
       <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
         {t("identity.group.registrar", { name: me()?.displayName || me()?.username || t("identity.group.yourAccount") })} · {identityAccess.currentRoleLabel()}
       </Text>
-      <ScrollArea maxHeight={isMobile() ? 260 : 360} style={{ flexDirection: "column" }}>
+      <ScrollArea maxHeight={isMobile() ? column.ceiling : overlayHeight.scope} style={{ flexDirection: "column" }}>
         <Each of={changes()} key={(change) => change.key}>
           {(change) => (
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, minHeight: box.row, borderTopWidth: 1, borderTopColor: color.border }}>
@@ -1364,7 +1366,7 @@ function AddMemberDialog(props: { groupId: string }) {
       }}
       title={t("identity.group.members.addDialogTitle")}
       description={t("identity.group.members.addDialogDescription")}
-      maxHeight={isMobile() ? 520 : 600}
+      maxHeight={isMobile() ? overlay.search : overlay.picker}
       footer={<Button variant="ghost" label={t("common.close")} accessibilityLabel={t("common.close")} onPress={close} style={touchStyle()} />}
     >
       <Input
@@ -1464,7 +1466,7 @@ function CreateGroupDialog() {
       }}
       title={t("identity.group.create.title")}
       description={t("identity.group.create.description")}
-      maxHeight={isMobile() ? 520 : 600}
+      maxHeight={isMobile() ? overlay.search : overlay.picker}
       footer={
         <>
           <Button variant="ghost" label={t("common.cancel")} accessibilityLabel={t("common.cancel")} onPress={close} style={touchStyle()} />

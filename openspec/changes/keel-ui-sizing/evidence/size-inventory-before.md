@@ -1,32 +1,32 @@
 # Size inventory — gate violations on `origin/main`
 
-Total: **390** violations in **65** files.
+Total: **456** violations in **65** files.
 
 | file | violations |
 |---|---:|
-| `web/src/screens/books/run.tsx` | 44 |
-| `web/src/screens/settings.tsx` | 40 |
-| `web/src/screens/books/bots.tsx` | 32 |
-| `web/src/screens/books/groups.tsx` | 30 |
-| `web/src/screens/books/accounts.tsx` | 27 |
-| `web/src/screens/books/teams.tsx` | 23 |
+| `web/src/screens/books/run.tsx` | 49 |
+| `web/src/screens/settings.tsx` | 41 |
+| `web/src/screens/books/groups.tsx` | 40 |
+| `web/src/screens/books/bots.tsx` | 38 |
+| `web/src/screens/books/accounts.tsx` | 29 |
+| `web/src/screens/books/teams.tsx` | 28 |
+| `web/src/screens/board/queue.tsx` | 21 |
+| `web/src/screens/books/task-panel.tsx` | 19 |
 | `web/src/screens/messages.tsx` | 14 |
-| `web/src/screens/books/task-panel.tsx` | 13 |
+| `web/src/screens/books/shell.tsx` | 13 |
+| `web/src/screens/board/task.tsx` | 12 |
 | `web/src/screens/books/records.tsx` | 12 |
 | `web/src/screens/attachment-row.tsx` | 10 |
-| `web/src/screens/board/task.tsx` | 10 |
-| `web/src/screens/books/common.tsx` | 8 |
-| `web/src/screens/books/shell.tsx` | 8 |
+| `web/src/screens/board/sync.tsx` | 9 |
+| `web/src/screens/books/common.tsx` | 9 |
+| `web/src/screens/settings-storage.tsx` | 9 |
 | `web/src/screens/settings-skills.tsx` | 8 |
-| `web/src/screens/board/queue.tsx` | 7 |
-| `web/src/screens/board/sync.tsx` | 7 |
+| `web/src/screens/books/plugin-top-panels.tsx` | 7 |
 | `web/src/screens/system-bar.tsx` | 7 |
-| `web/src/screens/settings-storage.tsx` | 6 |
 | `web/src/screens/share-dialog.tsx` | 6 |
 | `web/src/screens/board/automation.tsx` | 5 |
 | `web/src/screens/board/page.tsx` | 5 |
 | `web/src/screens/books/persona-editor.tsx` | 4 |
-| `web/src/screens/books/plugin-top-panels.tsx` | 3 |
 | `web/src/screens/login.tsx` | 3 |
 | `web/src/screens/model-picker.tsx` | 3 |
 | `web/src/screens/session-status-pane.tsx` | 3 |
@@ -72,11 +72,11 @@ Total: **390** violations in **65** files.
 
 By rule:
 
-- `one-off-dimension`: 184
+- `one-off-dimension`: 245
 - `rounded-without-curve`: 117
-- `touch-literal`: 48
+- `touch-literal`: 53
 - `off-ladder-gap`: 33
 - `raw-radius`: 9
 - `raw-font-size`: 1
 - `raw-window-width`: 1
-- `393`: 1
+- `459`: 1

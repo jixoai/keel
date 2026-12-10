@@ -35,7 +35,9 @@ import {
   weight,
   box,
   column,
-  corners,} from "../../ui/kit";
+  corners,
+  rowHeight,
+} from "../../ui/kit";
 import { Icon, type IconName } from "../../ui/icons";
 import { store } from "../../data/store";
 import { botAccess } from "../../data/bots";
@@ -48,7 +50,7 @@ import {
   Kicker,
   booksFocusStyle,
   isMobile,
-  touchStyle,
+  touchStyle, BOOK_PAPER_MAX_WIDTH_PX,
 } from "./common";
 import { MANAGEMENT_KEYS, TASK_KEYS } from "./management";
 
@@ -108,7 +110,7 @@ function RailEntry(props: { chapter: ChapterEntry }) {
           alignItems: "center",
           justifyContent: compact() ? "center" : "flex-start",
           gap: space.sm,
-          height: compact() ? BOOK_TOUCH_PX : 40,
+          height: compact() ? BOOK_TOUCH_PX : rowHeight.head,
           width: compact() ? BOOK_TOUCH_PX : undefined,
           alignSelf: compact() ? "center" : undefined,
           paddingHorizontal: compact() ? 0 : space.md,
@@ -211,7 +213,7 @@ function ChapterRail() {
             alignItems: "center",
             justifyContent: compact() ? "center" : "flex-start",
             gap: space.sm,
-            height: compact() ? BOOK_TOUCH_PX : 40,
+            height: compact() ? BOOK_TOUCH_PX : rowHeight.head,
             width: compact() ? BOOK_TOUCH_PX : undefined,
             alignSelf: compact() ? "center" : undefined,
             paddingHorizontal: compact() ? 0 : space.md,
@@ -242,7 +244,7 @@ function BottomBar() {
         backgroundColor: color.background,
         borderTopWidth: 1,
         borderTopColor: color.border,
-        minHeight: BOOK_TOUCH_PX + 12,
+        minHeight: BOOK_TOUCH_PX + space.lg,
         paddingTop: space.xxs,
         paddingBottom: space.sm + insets().bottom,
       }}
@@ -294,7 +296,7 @@ function BottomBar() {
           navigation. 身份 and 记录 are entered from settings. */}
       <View
         style={{
-          width: BOOK_TOUCH_PX + 4,
+          width: BOOK_TOUCH_PX + space.xs,
           borderLeftWidth: 1,
           borderLeftColor: color.border,
           alignItems: "center",
@@ -376,7 +378,7 @@ export function Paper(props: { children?: JSX.Element; testID?: string; maxWidth
           flex: 1,
           minHeight: 0,
           width: "100%",
-          maxWidth: props.maxWidth ?? 1040,
+          maxWidth: props.maxWidth ?? BOOK_PAPER_MAX_WIDTH_PX,
           alignSelf: "center",
           paddingHorizontal: isMobile() ? space.lg : space["2xl"],
           paddingTop: space.lg,

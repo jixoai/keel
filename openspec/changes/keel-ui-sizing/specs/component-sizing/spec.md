@@ -14,8 +14,12 @@ A screen or the app root MUST NOT write a numeric size literal. The gate
 `scripts/kit-size-lint.mjs` MUST fail every numeric value on `width`, `height`,
 `minWidth`, `maxWidth`, `minHeight`, `maxHeight`, `flexBasis`, `basis`, the
 `space` gap/padding/margin family, `fontSize`, `lineHeight` and `borderRadius`,
-whether the value is a style-object property (`width: 720`) or a JSX numeric
-prop (`maxHeight={720}`). `0`, `1` and string values are structural and pass.
+whether the value is a style-object property (`width: 720`), a JSX numeric
+prop (`maxHeight={720}`), or a number anywhere inside the value expression:
+a ternary branch (`isMobile() ? 520 : 600`), a `??` fallback
+(`props.maxWidth ?? 1040`), a call argument (`Math.max(1040, 200)`) or a
+subtraction (`windowSize().width - 32`). `0`, `1`, string values and a
+multiplication factor (whose step is named) are structural and pass.
 
 The values a page uses MUST be reads: `space.*`, `typeScale.*`, `radius.*`,
 `iconSize.*`, `rowHeight.*`, `bandHeight.*`, `column.*`, `box.*`, `overlay.*`,

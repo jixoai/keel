@@ -47,7 +47,8 @@ import {
   typeScale,
   weight,
   column,
-  corners,} from "../../ui/kit";
+  corners,
+  overlay,} from "../../ui/kit";
 import { store } from "../../data/store";
 import { can } from "../../data/permissions";
 import { botAccess } from "../../data/bots";
@@ -2098,7 +2099,7 @@ export function AddGroupDialog(props: { accountId: string }) {
       }}
       title={t("identity.accounts.addGroup")}
       description={t("identity.accounts.addGroupHint")}
-      maxHeight={isMobile() ? 520 : 600}
+      maxHeight={isMobile() ? overlay.search : overlay.picker}
       footer={<Button variant="ghost" label={t("identity.accounts.close")} accessibilityLabel={t("identity.accounts.closeAddGroup")} onPress={close} style={touchStyle()} />}
     >
       <Input

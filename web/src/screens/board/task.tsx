@@ -40,7 +40,7 @@ import {
   corners,
   rowHeight,
   box,
-} from "../../ui/kit";
+  overlay,} from "../../ui/kit";
 import {
   BOARD_MOVE_LABEL,
   BOARD_KEY_MOVES,
@@ -1194,7 +1194,7 @@ function NeedsDialog(props: { taskId: string; task: BoardTaskView | undefined })
       open={dialog()?.kind === "needs"}
       title={`前置依赖 #${props.taskId}`}
       description="最多 20 个前置；保存空数组表示无前置。"
-      maxHeight={isMobile() ? 520 : 600}
+      maxHeight={isMobile() ? overlay.search : overlay.picker}
       onOpenChange={(event) => !event.open && closeDialog()}
       footer={
         <>

@@ -2097,7 +2097,7 @@ function ProviderCard(props: { provider: () => DraftProvider }) {
                 <View
                   style={{
                     flex: windowSize().width < MODELS_COMPACT_MAX_WINDOW_PX ? undefined : 1,
-                    minWidth: windowSize().width < MODELS_COMPACT_MAX_WINDOW_PX ? 0 : 220,
+                    minWidth: windowSize().width < MODELS_COMPACT_MAX_WINDOW_PX ? 0 : column.rail,
                     flexShrink: 1,
                   }}
                 >

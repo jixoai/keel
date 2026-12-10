@@ -27,7 +27,10 @@ import {
   typeScale,
   type BadgeVariant,
   corners,
-  rowHeight,} from "../../ui/kit";
+  rowHeight,
+  column,
+  touchTarget,
+  box,} from "../../ui/kit";
 import {
   BOARD_STATE_TABS,
   BOARD_STATE_TAB_LABEL,
@@ -130,7 +133,7 @@ function StateTabs(props: { query: BoardQuery }) {
               reveal();
             }}
             accessibilityLabel={`${BOARD_STATE_TAB_LABEL[state()]}${selected() ? "，当前" : ""}`}
-            style={{ minHeight: isMobile() ? 44 : 36, paddingHorizontal: space.md }}
+            style={{ minHeight: isMobile() ? touchTarget : box.row, paddingHorizontal: space.md }}
           />
         );
       }}
@@ -193,7 +196,7 @@ function FilterBar(props: { query: BoardQuery; disabled?: boolean }) {
       testID="board-filter-bar"
       style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: space.sm }}
     >
-      <View style={{ minWidth: isMobile() ? "100%" : 140, flexGrow: 1 }}>
+      <View style={{ minWidth: isMobile() ? "100%" : column.filterWide, flexGrow: 1 }}>
         <Select
           testID="board-filter-channel"
           items={channelItems()}
@@ -205,7 +208,7 @@ function FilterBar(props: { query: BoardQuery; disabled?: boolean }) {
           onChange={(value) => applyBoardQuery({ channel: value ?? "" })}
         />
       </View>
-      <View style={{ minWidth: isMobile() ? "100%" : 120, flexGrow: 1 }}>
+      <View style={{ minWidth: isMobile() ? "100%" : column.filter, flexGrow: 1 }}>
         <Select
           testID="board-filter-label"
           items={labelItems()}
@@ -225,7 +228,7 @@ function FilterBar(props: { query: BoardQuery; disabled?: boolean }) {
           }}
         />
       </View>
-      <View style={{ minWidth: isMobile() ? "100%" : 120, flexGrow: 1 }}>
+      <View style={{ minWidth: isMobile() ? "100%" : column.filter, flexGrow: 1 }}>
         <Select
           testID="board-filter-owner"
           items={ownerItems()}
@@ -237,7 +240,7 @@ function FilterBar(props: { query: BoardQuery; disabled?: boolean }) {
           onChange={(value) => applyBoardQuery({ owner: value ?? "" })}
         />
       </View>
-      <View style={{ minWidth: isMobile() ? "100%" : 120, flexGrow: 1 }}>
+      <View style={{ minWidth: isMobile() ? "100%" : column.filter, flexGrow: 1 }}>
         <Select
           testID="board-filter-for"
           items={forItems()}
@@ -373,9 +376,9 @@ function QueueRow(props: { row: BoardQueueRow; selected: boolean; onPress: () =>
       accessibilityLabel={`打开任务 #${props.row.id} ${firstLine()}`}
       selected={props.selected}
       onPress={props.onPress}
-      style={{ minHeight: isMobile() ? 92 : 60, paddingVertical: isMobile() ? space.sm : space.xs, gap: space.md }}
+      style={{ minHeight: isMobile() ? rowHeight.base * 2 + space.xs : rowHeight.task, paddingVertical: isMobile() ? space.sm : space.xs, gap: space.md }}
     >
-      <View style={{ width: isMobile() ? 60 : 64, flexShrink: 0, flexDirection: "column", gap: space.xxs }}>
+      <View style={{ width: isMobile() ? column.id : column.idWide, flexShrink: 0, flexDirection: "column", gap: space.xxs }}>
         <Text style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.foreground }}>#{props.row.id}</Text>
         <StateBadge state={state()} testID={`board-row-state-${props.row.id}`} />
       </View>
@@ -393,7 +396,7 @@ function QueueRow(props: { row: BoardQueueRow; selected: boolean; onPress: () =>
         </Text>
         <RowMeta row={props.row} />
       </View>
-      <View style={{ width: isMobile() ? 92 : 160, flexShrink: 0, alignItems: "flex-end", gap: space.xxs }}>
+      <View style={{ width: isMobile() ? column.time : column.wide, flexShrink: 0, alignItems: "flex-end", gap: space.xxs }}>
         <Text
           style={{
             fontFamily: font.mono,
@@ -438,7 +441,7 @@ function QueueSkeleton() {
               flexDirection: isMobile() ? "column" : "row",
               alignItems: isMobile() ? "flex-start" : "center",
               gap: space.sm,
-              minHeight: isMobile() ? 92 : 60,
+              minHeight: isMobile() ? rowHeight.base * 2 + space.xs : rowHeight.task,
               paddingVertical: space.xs,
               borderBottomWidth: 1,
               borderBottomColor: color.border,

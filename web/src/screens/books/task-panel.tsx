@@ -30,7 +30,11 @@ import {
   box,
   controlHeight,
   overlayHeight,
-  corners,} from "../../ui/kit";
+  corners,
+  step,
+  touchTarget,
+  rowHeight,
+} from "../../ui/kit";
 import { Icon } from "../../ui/icons";
 import {
   cardOriginLabel,
@@ -270,9 +274,9 @@ function TreeRow(props: { row: TaskTreeRow }) {
         flexDirection: isMobile() ? "column" : "row",
         alignItems: isMobile() ? "stretch" : "center",
         gap: space.sm,
-        minHeight: isMobile() ? 52 : 44,
+        minHeight: isMobile() ? rowHeight.index : touchTarget,
         paddingVertical: space.xs,
-        paddingLeft: space.xs + props.row.depth * 14,
+        paddingLeft: space.xs + props.row.depth * step.depth,
         paddingRight: space.xs,
         borderBottomWidth: 1,
         borderBottomColor: color.border,
@@ -547,7 +551,7 @@ function SessionFileAttribution(props: { panel: NonNullable<ReturnType<typeof ta
                 flexDirection: "row",
                 alignItems: "center",
                 gap: space.sm,
-                minHeight: isMobile() ? 44 : 40,
+                minHeight: isMobile() ? touchTarget : rowHeight.head,
                 paddingHorizontal: space.xs,
                 borderBottomWidth: 1,
                 borderBottomColor: color.border,
@@ -702,7 +706,7 @@ export function TaskPanelEntry(props: { sessionId: string; open: boolean; onOpen
         flexDirection: "row",
         alignItems: "center",
         gap: space.sm,
-        minHeight: isMobile() ? 44 : 36,
+        minHeight: isMobile() ? touchTarget : box.row,
         paddingHorizontal: space.md,
         borderRadius: radius.md, ...corners(),
         borderWidth: 1,

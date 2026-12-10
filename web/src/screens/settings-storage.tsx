@@ -55,7 +55,8 @@ import {
   weight,
   type SelectItem,
   radius,
-  corners,} from "../ui/kit";
+  corners,
+  column,} from "../ui/kit";
 import { Icon } from "../ui/icons";
 // The storage gate is a *feature* bit from `GET /v1/capabilities`
 // (`storage.manage`), not an account permission key: the account half is the
@@ -146,7 +147,7 @@ function StatusRow(props: { label: string; value: string; testID?: string }) {
         gap: isMobile() ? space.xxs : space.md,
       }}
     >
-      <Text style={{ width: isMobile() ? undefined : 128, fontSize: typeScale.sm, color: color.mutedForeground }}>
+      <Text style={{ width: isMobile() ? undefined : column.labelNarrow, fontSize: typeScale.sm, color: color.mutedForeground }}>
         {props.label}
       </Text>
       <Text
@@ -231,7 +232,7 @@ function EngineCard(props: { engine: StorageEngineView; testID?: string }) {
       testID={props.testID}
       style={{
         flex: 1,
-        minWidth: isMobile() ? undefined : 260,
+        minWidth: isMobile() ? undefined : column.valueWide,
         gap: space.sm,
         padding: space.lg,
         borderRadius: radius.lg, ...corners(),
@@ -500,7 +501,7 @@ function BindingRow(props: {
     >
       <Text
         style={{
-          width: isMobile() ? undefined : 200,
+          width: isMobile() ? undefined : column.prose,
           fontSize: typeScale.sm,
           fontWeight: weight.medium,
           color: color.foreground,

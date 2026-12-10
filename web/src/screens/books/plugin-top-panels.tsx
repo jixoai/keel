@@ -19,7 +19,7 @@ import { signal, Text, View } from "nsh";
 import { color, font, radius, space, typeScale, weight,
   corners,
   rowHeight,
-} from "../../ui/kit";
+  box,} from "../../ui/kit";
 import { currentPluginTarget } from "../../plugins/forms";
 import { pluginSlots } from "../../plugins";
 import { PluginSlot, PluginTopBandEntry } from "../../plugins/slots";
@@ -134,8 +134,8 @@ export function BrandMark() {
     >
       <View
         style={{
-          width: compact() ? 20 : 22,
-          height: compact() ? 20 : 22,
+          width: compact() ? box.glyph : box.chip,
+          height: compact() ? box.glyph : box.chip,
           borderRadius: radius.sm, ...corners(),
           alignItems: "center",
           justifyContent: "center",

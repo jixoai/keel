@@ -1,28 +1,28 @@
 # Lint proof — the rule, not the debt
-#
+
 # Reproduce:
 #   node scripts/kit-size-lint.mjs --self-test && node scripts/kit-size-lint.mjs --web web
 #   node scripts/kit-imports.mjs --self-test && node scripts/kit-imports.mjs --web web
 
 ## Self-tests (negative controls)
-kit-size-lint: self-test PASS — debt-copy, JSX-prop, touch-literal, comment-curve and screen-corner fixtures fail; a token-only fixture passes
+kit-size-lint: self-test PASS — debt-copy, JSX-prop, expression-valued (ternary/??/Math.max/subtraction), touch-literal, placeholder-scope, //-comment-curve, sibling-array-curve fixtures all behave; a token-only fixture passes
 kit-imports: self-test PASS — the violating fixture exits 1 with 6 violation(s) (legacy-primitives, layout-primitive, shell-magic-width, raw-color), the clean fixture exits 0
 
 ## origin/main vs this branch
-kit-size-lint:  393 violation(s) in web/src/screens and web/App.tsx  →  kit-size-lint: clean — web/src/screens and web/App.tsx write no one-off sizes
+kit-size-lint:  459 violation(s) in web/src/screens and web/App.tsx  →  kit-size-lint: clean — web/src/screens and web/App.tsx write no one-off sizes
 kit-imports:  2 violation(s) in web/src/screens, web/App.tsx and web/src/ui/kit  →  kit-imports: clean — web/src/screens and web/App.tsx import only the kit, write no shell widths and no raw colours; the kit itself writes no raw colour either
 
 ## origin/main size violations by rule
-   184 one-off-dimension
+   245 one-off-dimension
    117 rounded-without-curve
-    48 touch-literal
+    53 touch-literal
     33 off-ladder-gap
      9 raw-radius
      1 raw-font-size
      1 raw-window-width
 
-## The review's plant: a new screen copying today's debt
-### width 820 / maxWidth 1040 / height 760 / minHeight 150 / width 280 / height 64 / maxWidth 880 / minWidth 96
+## The review's plants
+### (a) a screen copying today's debt (width 820 / maxWidth 1040 / height 760 / minHeight 150 / width 280 / height 64 / maxWidth 880 / minWidth 96)
 web/src/screens/zz-debt-copy.tsx:4 one-off-dimension width: 820 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
 web/src/screens/zz-debt-copy.tsx:4 one-off-dimension maxWidth: 1040 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
 web/src/screens/zz-debt-copy.tsx:4 one-off-dimension height: 760 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
@@ -34,14 +34,47 @@ web/src/screens/zz-debt-copy.tsx:5 one-off-dimension minWidth: 96 — writes a o
 kit-size-lint: 8 violation(s) in web/src/screens and web/App.tsx
 exit=1
 
+### (a) expression-valued sizes: ternary / ?? / Math.max / subtraction
+web/src/screens/zz-expr.tsx:2 one-off-dimension maxHeight: 520 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
+web/src/screens/zz-expr.tsx:2 one-off-dimension maxHeight: 600 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
+web/src/screens/zz-expr.tsx:3 one-off-dimension maxHeight: 820 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
+web/src/screens/zz-expr.tsx:3 one-off-dimension maxHeight: 1040 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
+web/src/screens/zz-expr.tsx:4 one-off-dimension maxWidth: 1040 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
+web/src/screens/zz-expr.tsx:4 one-off-dimension maxWidth: 200 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
+web/src/screens/zz-expr.tsx:5 one-off-dimension maxWidth: 1040 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
+web/src/screens/zz-expr.tsx:6 one-off-dimension width: 32 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
+web/src/screens/zz-expr.tsx:6 one-off-dimension height: 48 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
+kit-size-lint: 9 violation(s) in web/src/screens and web/App.tsx
+exit=1
+
+### (b) a // comment cannot satisfy the corner rule
+web/src/screens/zz-curve.tsx:1 raw-radius borderRadius: 8 — writes a raw border radius — read radius
+web/src/screens/zz-curve.tsx:1 rounded-without-curve borderRadius without borderCurve — a rounded surface has no borderCurve — spread corners() (components/styles) into its style
+kit-size-lint: 2 violation(s) in web/src/screens and web/App.tsx
+exit=1
+
+### (c) the Skeleton exception is the tag's own attributes
+web/src/screens/zz-skel.tsx:1 one-off-dimension height: 48 — writes a one-off dimension — use a component default, a named role (column/box/rowHeight/overlay/iconSize) or a named shell constant
+kit-size-lint: 1 violation(s) in web/src/screens and web/App.tsx
+exit=1
+
+### (f) a sibling array entry's corners() counts; a curve-less array fails
+web/src/screens/zz-arr.tsx:2 rounded-without-curve borderRadius without borderCurve — a rounded surface has no borderCurve — spread corners() (components/styles) into its style
+kit-size-lint: 1 violation(s) in web/src/screens and web/App.tsx
+exit=1
+
 ## After removal (exit 0)
 kit-size-lint: clean — web/src/screens and web/App.tsx write no one-off sizes  (exit 0)
 kit-imports: clean — web/src/screens and web/App.tsx import only the kit, write no shell widths and no raw colours; the kit itself writes no raw colour either  (exit 0)
 
-## The compare is proven (review's displacement test)
-# every measured box moved +40x/+25y in a copy of the after report, and one box removed:
-#   REGRESSION ... moved 102,181 → 142,206      (x and y are both checked)
-#   REGRESSION 1280x900 settings/settings-content-card: missing after the change
+## The compare is proven (the review's plant)
+# (d) a dropped surface and a truncated viewport in a copy of the after report:
+#   REGRESSION 1280x900 conversation: surface missing after the change
+#   REGRESSION 1280x900 conversation-targets: surface missing after the change
+#   REGRESSION 1280x900 conversation-overflow: surface missing after the change
+#   REGRESSION 390x844: no after capture (the change dropped a viewport the baseline measured)
+#   ui-hygiene: compare FAIL — 4 regression(s)   (exit 1)
+# every box moved +40x/+25y and one box removed:
 #   ui-hygiene: compare FAIL — 213 regression(s)   (exit 1)
 #
 # The real before/after compare:

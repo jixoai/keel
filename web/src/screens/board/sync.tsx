@@ -452,7 +452,7 @@ function DeadLetters(props: { data: BoardSyncData }) {
                 borderBottomColor: color.border,
               }}
             >
-              <Text style={{ fontSize: typeScale.sm, color: color.foreground, minWidth: isMobile() ? 0 : 140, flexShrink: 1 }}>
+              <Text style={{ fontSize: typeScale.sm, color: color.foreground, minWidth: isMobile() ? 0 : column.filterWide, flexShrink: 1 }}>
                 {boardEventRefLabel(item().dedupe ?? item().id)}
               </Text>
               <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, flex: 1, minWidth: 0 }}>
@@ -513,7 +513,7 @@ function Failures(props: { failures: BoardSyncFailure[] }) {
                     fontFamily: font.mono,
                     fontSize: typeScale.sm,
                     color: color.foreground,
-                    minWidth: isMobile() ? 0 : 120,
+                    minWidth: isMobile() ? 0 : column.filter,
                     flexShrink: 1,
                   }}
                 >

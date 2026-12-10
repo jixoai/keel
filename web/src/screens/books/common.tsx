@@ -435,7 +435,7 @@ export function ObjectSpine(props: {
     <View
       testID={props.testID ?? "object-spine"}
       style={{
-        width: isWide() ? BOOK_SPINE_WIDTH_PX : 200,
+        width: isWide() ? BOOK_SPINE_WIDTH_PX : column.prose,
         flexShrink: 0,
         minHeight: 0,
         flexDirection: "column",

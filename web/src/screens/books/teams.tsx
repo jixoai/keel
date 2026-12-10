@@ -42,7 +42,8 @@ import {
   bandHeight,
   column,
   corners,
-  overlayHeight,} from "../../ui/kit";
+  overlayHeight,
+  overlay,} from "../../ui/kit";
 import { Icon } from "../../ui/icons";
 import { store } from "../../data/store";
 import { can } from "../../data/permissions";
@@ -225,7 +226,7 @@ export function TeamsIndex() {
             accessibilityLabel="搜索团队"
             size="field"
             height={fieldHeightProp()}
-            style={{ width: isMobile() ? "100%" : 280 }}
+            style={{ width: isMobile() ? "100%" : column.index }}
           />
           <Select
             testID="teams-status-filter"
@@ -239,7 +240,7 @@ export function TeamsIndex() {
             onChange={(value) => botAccess.teamsStatus.set((value ?? "all") as "all" | "active" | "archived")}
             accessibilityLabel="按状态筛选"
             height={fieldHeightProp()}
-            style={{ width: isMobile() ? "100%" : 150 }}
+            style={{ width: isMobile() ? "100%" : column.scopeWide }}
           />
         </View>
 
@@ -895,7 +896,7 @@ function TeamRosterSection() {
         </View>
         <View
           style={{
-            width: isNarrow() ? "100%" : 320,
+            width: isNarrow() ? "100%" : column.attachment,
             flexShrink: 0,
             flexDirection: "column",
             gap: space.md,
@@ -1531,7 +1532,7 @@ function TeamCreateDialog() {
       title="新建团队"
       description="一句使命 + 一名队长；其他成员可以在创建后加入。"
       size="lg"
-      maxHeight={isMobile() ? 560 : 640}
+      maxHeight={isMobile() ? overlay.sheet : overlay.dialog}
       onOpenChange={(event) => {
         if (!event.open) teamCreateOpen.set(false);
       }}

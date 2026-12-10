@@ -153,6 +153,125 @@ function kindOf(property) {
   return "other";
 }
 
+/** A size property and the start of its value: `width: …` or `width={…}`. */
+const SIZE_PROPERTY = new RegExp(`\\b(${DIMENSION_KEYS.join("|")}|${FONT_KEYS.join("|")}|${RADIUS_KEYS.join("|")}|${SPACING_KEYS.join("|")})\\s*(?::|=)\\s*`, "g");
+
+/** The rule a (kind, property, value) belongs to: the touch floor wins for a
+ * dimension at 44 so the message names the helper. */
+function ruleFor(kind, property, value) {
+  if (kind === "dimension" && value === 44 && ["height", "minHeight", "width", "minWidth"].includes(property)) return RULES.touch;
+  return RULES[kind];
+}
+
+/** The value expression starting at `from`, to the top-level comma / closing
+ * brace / end of line. A JSX prop is wrapped in `{…}`; a style object property
+ * runs to the next `,`. Quotes and bracket depth are respected, so a ternary's
+ * object literal or a call's arguments stay inside the expression. */
+function sizeExpression(code, from) {
+  let i = from;
+  let depth = 0;
+  let quote = null;
+  let started = false;
+  // A JSX prop starts just after `={`, so the first character is inside the
+  // braces: walk out to the matching `}`.
+  if (code[i] === "{") {
+    i++;
+    depth = 1;
+    started = true;
+  }
+  let out = "";
+  for (; i < code.length; i++) {
+    const ch = code[i];
+    if (quote) {
+      out += ch;
+      if (ch === "\\") {
+        out += code[++i] ?? "";
+      } else if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") {
+      quote = ch;
+      out += ch;
+      continue;
+    }
+    if (ch === "(" || ch === "[" || ch === "{") {
+      depth++;
+      out += ch;
+      continue;
+    }
+    if (ch === ")" || ch === "]" || ch === "}") {
+      depth--;
+      if (started && depth === 0) break;
+      out += ch;
+      continue;
+    }
+    // A comma ends the value only at its own level: a call's arguments
+    // (`Math.max(1040, 200)`) stay part of the expression.
+    if (ch === "," && depth === (started ? 1 : 0)) break;
+    out += ch;
+  }
+  const expression = out.trim();
+  return expression === "" ? null : expression;
+}
+
+/** The numeric literals in an expression, with string literals removed first
+ * (a `"100%"` is structural) and `0`/`1` dropped (a grow factor or a zero).
+ * An identifier or member chain is a name and has no literal to find. */
+function numericLiterals(expression) {
+  const withoutStrings = expression.replace(/"[^"]*"|'[^']*'|`[^`]*`/g, "\u0000");
+  return [...withoutStrings.matchAll(/(^|[^\w.$+])((?:[0-9]+(?:\.?[0-9]+)?)(?![0-9.]))/g)]
+    .filter((match) => {
+      const literal = match[2];
+      if (literal === "0" || literal === "1") return false;
+      // A factor is not a dimension: `Math.round(text * 1.45)`, `depth * 14`
+      // dimension the *step*, and the step belongs to its own named constant.
+      let after = match.index + match[0].length;
+      const rest = withoutStrings.slice(after);
+      if (/^\s*\*/.test(rest) || /^\s*\//.test(rest)) return false;
+      // A step's own multiplier (`depth * 14`) is a layout rhythm; the 14 is
+      // the step, not the box.
+      const before = withoutStrings.slice(0, match.index + match[1].length);
+      if (/\*\s*$/.test(before) || /\/\s*$/.test(before)) return false;
+      return true;
+    })
+    .map((match) => match[2]);
+}
+
+/** Does `offset` sit inside a `Skeleton` tag's own attribute text? The
+ * placeholder's numbers are the shape of the text it replaces; a number
+ * elsewhere on the line (another component) is not excused. */
+function isPlaceholderExpression(code, offset, expression) {
+  const tag = new RegExp(`<${CONTENT_PLACEHOLDER_COMPONENT}\\b`).exec(code);
+  while (!tag) return false;
+  // The tag's attribute text ends at its `>` or `/>`; a number inside it is the
+  // placeholder's, one after it belongs to the next component.
+  const end = tagEnd(code, tag.index + tag[0].length);
+  return offset < end && end >= offset + (expression?.length ?? 0);
+}
+
+/** The end of an opening tag's attribute text, walking quotes and braces from
+ * `from`. Returns the index of the tag's `>` (or `/>`). */
+function tagEnd(code, from) {
+  let brace = 0;
+  let quote = null;
+  for (let i = from; i < code.length; i++) {
+    const ch = code[i];
+    if (quote) {
+      if (ch === "\\") i++;
+      else if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") {
+      quote = ch;
+      continue;
+    }
+    if (ch === "{") brace++;
+    else if (ch === "}") brace--;
+    else if (ch === ">" && brace <= 0) return i;
+  }
+  return code.length;
+}
+
 function walk(dir, files = []) {
   let entries;
   try {
@@ -198,7 +317,7 @@ function scanRounded(webDir) {
   for (const file of files) {
     if (file.endsWith("styles.tsx") || file.endsWith("tokens.ts")) continue;
     const display = path.relative(path.dirname(webDir), file);
-    const text = stripBlockComments(fs.readFileSync(file, "utf8"));
+    const text = stripComments(fs.readFileSync(file, "utf8"));
     const { spans } = braceSpans(text);
     for (const match of text.matchAll(/\b(borderRadius|borderTopLeftRadius|borderTopRightRadius|borderBottomLeftRadius|borderBottomRightRadius)\s*:\s*([^,}]+)/g)) {
       const value = match[2].trim();
@@ -209,7 +328,7 @@ function scanRounded(webDir) {
       // The surface is the style *prop*, not the style object: a composite
       // style is an array (`style={[a, {…}, x]}`) or a spread, and the curve
       // may sit beside the object that holds the radius in the same prop.
-      const prop_span = propSpan(spans, match.index);
+      const prop_span = propSpan(text, spans, match.index);
       const window_text = text.slice(prop_span ? prop_span[0] : Math.max(0, match.index - 400), prop_span ? prop_span[1] : match.index + 400);
       if (/borderCurve\s*:|corners\(\)/.test(window_text)) continue;
       violations.push({
@@ -224,10 +343,12 @@ function scanRounded(webDir) {
   return violations;
 }
 
-/** Every comment removed from the source, offsets preserved: a doc line that
- * mentions `borderCurve` must not satisfy a style object. */
-function stripBlockComments(source) {
-  return source.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, " "));
+/** Every comment removed from the source, offsets preserved: a doc line or a
+ * trailing `// borderCurve: …` must not satisfy a style object. */
+function stripComments(source) {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, " "))
+    .replace(/\/\/[^\n]*/g, (comment) => comment.replace(/[^\n]/g, " "));
 }
 
 /** The balanced `{…}` spans of a file, as character offsets. A `borderRadius`
@@ -256,22 +377,21 @@ function innermostSpan(spans, offset) {
   return best;
 }
 
-/** The `style={…}` value's span around `offset` (the whole style expression,
- * so a curve in a sibling array entry counts), else the innermost object. */
-function propSpan(spans, offset) {
-  let best;
+/** The style-expression span around `offset`: the innermost `{…}` that
+ * contains a style array (`[a, {…}, x]`) enclosing the offset — so a curve in
+ * a sibling array entry counts — otherwise the innermost object. */
+function propSpan(text, spans, offset) {
+  const inner = innermostSpan(spans, offset);
+  if (!inner) return undefined;
+  let best = inner;
   for (const span of spans) {
-    if (span[0] < offset && offset < span[1]) {
-      const inner = innermostSpan(spans, offset);
-      best = span;
-      // The style prop is a top-level span whose text starts with a style
-      // owner; walking outward, the first span that begins at a `{` used by
-      // `style` is what we want. Track the outermost span that stays inside
-      // one JSX attribute is not knowable from braces alone, so bound it:
-      // the largest span starting within 60 chars of a `style=` token.
+    if (span[0] < offset && offset < span[1] && span[0] < best[0]) {
+      const slice = text.slice(span[0], span[1]);
+      // A style array starts with `[` right after the brace: `{[…], …}`.
+      if (/^\{\s*\[/.test(slice)) best = span;
     }
   }
-  return best ? innermostSpan(spans, offset) : undefined;
+  return best;
 }
 
 function scanFile(file, display) {
@@ -297,23 +417,33 @@ function scanFile(file, display) {
       return false;
     };
     const code = codeOnly(raw);
-    // A `Skeleton` placeholder: its numbers are the shape of the text it
-    // replaces, not a box the page chose (docs/UI-ALIGNMENT.md §8).
-    const placeholder = new RegExp(`<${CONTENT_PLACEHOLDER_COMPONENT}\\b`).test(code);
-    // Both a style-object property (`maxHeight: 720`) and a JSX prop
-    // (`maxHeight={720}`) are one call-site number; a page writes neither.
-    for (const match of code.matchAll(/([A-Za-z_$][\w$]*)\s*(?::|=)\s*\{?\s*([0-9]+(?:\.[0-9]+)?)(?![0-9.])/g)) {
+    // Every numeric size is one call-site number, wherever it sits in the
+    // value expression: a plain literal (`width: 720`, `maxHeight={720}`), a
+    // ternary branch (`isMobile() ? 520 : 600`), a `??` fallback
+    // (`props.maxWidth ?? 1040`), a `Math.max(...)` argument. The scan reads
+    // the property, takes its whole value expression, and collects the numeric
+    // literals in it; `0`/`1`, identifiers/member chains and string literals
+    // (`"100%"`) are structural, not magnitudes.
+    for (const match of code.matchAll(SIZE_PROPERTY)) {
       const property = match[1];
-      const value = Number(match[2]);
-      // `flex: 1`, `minWidth: 0`: a grow/shrink factor or a structural zero is
-      // not a magnitude.
-      if (value === 0 || value === 1) continue;
       const kind = kindOf(property);
       if (kind === "other") continue;
-      if (placeholder && kind === "dimension") continue;
-      const rule = kind === "dimension" && value === 44 && ["height", "minHeight", "width", "minWidth"].includes(property) ? RULES.touch : RULES[kind];
-      if (exempt(rule.id)) continue;
-      violations.push({ file: display, line: index + 1, rule: rule.id, value: `${property}: ${match[2]}`, reason: rule.reason });
+      // `const minWidth = …` declares a variable; `props.maxWidth = …` writes
+      // a member. Neither is a style property, and a local name is exactly how
+      // a page is supposed to express a derived size.
+      const before = code.slice(Math.max(0, match.index - 24), match.index);
+      if (/\b(?:const|let|var|function)\s+$/.test(before) || /\.\s*$/.test(before)) continue;
+      // `match[0]` ends right after `=`; the value starts there (a JSX prop's
+      // first character is its opening `{`).
+      const expression = sizeExpression(code, match.index + match[0].length);
+      if (expression === null) continue;
+      if (isPlaceholderExpression(code, match.index, expression)) continue; // Skeleton's own props
+      for (const literal of numericLiterals(expression)) {
+        const value = Number(literal);
+        if (exempt(ruleFor(kind, property, value).id)) continue;
+        const rule = ruleFor(kind, property, value);
+        violations.push({ file: display, line: index + 1, rule: rule.id, value: `${property}: ${literal}`, reason: rule.reason });
+      }
     }
     // A window breakpoint written in a page: it must be a named constant
     // (a page never compares a width inline in JSX), and the named constants
@@ -388,6 +518,34 @@ function runSelfTest() {
   const jsxOk = scanFile(path.join(screens, "jsx-ok.tsx"), path.join(displayRoot, "jsx-ok.tsx"));
   if (jsxOk.length > 0) throw new Error(`a token-reading JSX prop reported ${jsxOk.length} violation(s)`);
 
+  // 2b. (a) A number anywhere in a size *expression*: a ternary branch, a
+  //     `??` fallback, a `Math.max(...)` argument — not only right after `:`.
+  write(
+    "expressions.tsx",
+    [
+      `import { Dialog, Sheet, View } from "nsh";`,
+      `export const A = <Dialog maxHeight={isMobile() ? 520 : 600} />;`,
+      `export const B = <Sheet maxHeight={cond ? 820 : 1040} />;`,
+      `export const C = <View style={{ maxWidth: Math.max(1040, 200) }} />;`,
+      `export const D = <View style={{ maxWidth: props.maxWidth ?? 1040 }} />;`,
+      `export const E = <View style={{ width: isMobile() ? "100%" : 140 }} />;`,
+      `export const F = <View style={{ paddingLeft: (depth - 1) * 14 }} />;`,
+      `export const G = <View style={{ width: windowSize().width - 32, height: 48 }} />;`,
+    ].join("\n"),
+  );
+  const expressions = scanFile(path.join(screens, "expressions.tsx"), path.join(displayRoot, "expressions.tsx"));
+  for (const value of ["520", "600", "820", "1040", "200", "140", "48", "32"]) {
+    if (!expressions.some((violation) => violation.rule === "one-off-dimension" && violation.value.includes(value))) {
+      throw new Error(`the expression-valued ${value} (ternary/??/Math.max/subtraction) did not fail`);
+    }
+  }
+  //      and a factor (`depth * 14`, `Math.round(x * 1.45)`) is a step, not a
+  //      box: the step is named, the multiplication is not a magnitude.
+  write("factor.tsx", `export const H = <View style={{ paddingLeft: depth * step.depth, lineHeight: Math.round(typeScale.sm * lineHeight.snug) }} />;`);
+  if (scanFile(path.join(screens, "factor.tsx"), path.join(displayRoot, "factor.tsx")).length > 0) {
+    throw new Error("a named step multiplication was reported as a size literal");
+  }
+
   // 3. The touch floor as a literal, in both forms.
   write("touch.tsx", `export const A = <View style={{ height: 44 }} />;\nexport const B = <View minHeight={44} />;`);
   const touch = scanFile(path.join(screens, "touch.tsx"), path.join(displayRoot, "touch.tsx"));
@@ -411,6 +569,28 @@ function runSelfTest() {
   if (kitClean.length > 0) throw new Error(`a curved kit component still reports ${kitClean.length} violation(s)`);
   fs.rmSync(rounded);
 
+  // 4c. (b) A trailing `//` comment cannot satisfy the corner rule: the curve
+  //     must be a real property of the style object.
+  fs.writeFileSync(rounded, `export function Rounded() {\n  return <View style={{ borderRadius: 8 }} />; // borderCurve: "continuous"\n}\n`);
+  const slashBad = scanRounded(web);
+  if (!slashBad.some((violation) => violation.rule === "rounded-without-curve")) {
+    throw new Error("a // comment satisfied the corner rule");
+  }
+  fs.rmSync(rounded);
+
+  // 4d. (f) A sibling array entry's `corners()` counts: the style prop is one
+  //     surface, so `style={[corners(), { borderRadius: radius.md }]}` passes.
+  write("array.tsx", `export const A = <View style={[corners(), { borderRadius: radius.md }]} />;`);
+  const arrayClean = scanRounded(web);
+  if (arrayClean.some((violation) => violation.file.includes("array.tsx"))) {
+    throw new Error("a sibling corners() in the style array was falsely flagged");
+  }
+  write("array.tsx", `export const A = <View style={[{ opacity: 0.5 }, { borderRadius: radius.md }]} />;`);
+  if (!scanRounded(web).some((violation) => violation.file.includes("array.tsx"))) {
+    throw new Error("a style array with no curve at all was not flagged");
+  }
+  fs.rmSync(path.join(screens, "array.tsx"));
+
   //    and a rounded *screen* surface without the curve fails too (the kit is
   //    not the only surface the spec names).
   write("rounded-screen.tsx", `export const R = <View style={{ borderRadius: 8 }} />;`);
@@ -419,6 +599,21 @@ function runSelfTest() {
     throw new Error("a rounded screen surface without borderCurve did not fail");
   }
   fs.rmSync(path.join(screens, "rounded-screen.tsx"));
+
+  // 4b. (c) The Skeleton exception covers the placeholder tag's own attributes
+  //     only: a number elsewhere on the same line is still a page's box.
+  write(
+    "placeholder.tsx",
+    `export const A = <View><Skeleton width={48} height={12} /><View style={{ height: 48 }} /></View>;`,
+  );
+  const placeholder = scanFile(path.join(screens, "placeholder.tsx"), path.join(displayRoot, "placeholder.tsx"));
+  if (!placeholder.some((violation) => violation.rule === "one-off-dimension" && violation.value === "height: 48")) {
+    throw new Error("a dimension beside a <Skeleton> on the same line was excused");
+  }
+  write("placeholder.tsx", `export const A = <Skeleton width={48} height={12} />;`);
+  if (scanFile(path.join(screens, "placeholder.tsx"), path.join(displayRoot, "placeholder.tsx")).length > 0) {
+    throw new Error("the Skeleton's own placeholder props were reported");
+  }
 
   // 5. The exemption: without a reason it fails as its own violation; with one
   //    it excuses exactly the named rule.
@@ -463,7 +658,7 @@ function runSelfTest() {
   }
 
   fs.rmSync(dir, { recursive: true, force: true });
-  console.log("kit-size-lint: self-test PASS — debt-copy, JSX-prop, touch-literal, comment-curve and screen-corner fixtures fail; a token-only fixture passes");
+  console.log("kit-size-lint: self-test PASS — debt-copy, JSX-prop, expression-valued (ternary/??/Math.max/subtraction), touch-literal, placeholder-scope, //-comment-curve, sibling-array-curve fixtures all behave; a token-only fixture passes");
   return 0;
 }
 

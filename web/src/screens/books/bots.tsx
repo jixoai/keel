@@ -52,7 +52,7 @@ import {
   corners,
   overlayHeight,
   box,
-} from "../../ui/kit";
+  overlay,} from "../../ui/kit";
 import { Icon } from "../../ui/icons";
 import { store } from "../../data/store";
 import { can, canAny } from "../../data/permissions";
@@ -314,9 +314,9 @@ export function BotsIndex() {
             accessibilityLabel={t("identity.bots.searchLabel")}
             size="field"
             height={fieldHeightProp()}
-            style={{ width: isMobile() ? "100%" : 260 }}
+            style={{ width: isMobile() ? "100%" : column.valueWide }}
           />
-          <View style={{ width: isMobile() ? "48%" : 140 }}>
+          <View style={{ width: isMobile() ? "48%" : column.filterWide }}>
             <Select
               testID="bots-kind-filter"
               size="field"
@@ -327,7 +327,7 @@ export function BotsIndex() {
               height={fieldHeightProp()}
             />
           </View>
-          <View style={{ width: isMobile() ? "48%" : 130 }}>
+          <View style={{ width: isMobile() ? "48%" : column.gauge }}>
             <Select
               testID="bots-status-filter"
               size="field"
@@ -1105,7 +1105,7 @@ function BotCapabilitiesSection() {
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
           {t("identity.bots.capabilities.summary", { allowed: allowed(), narrowed: narrowed(), missing: missing() })}
         </Text>
-        <View style={{ marginLeft: "auto", width: isMobile() ? "100%" : 240 }}>
+        <View style={{ marginLeft: "auto", width: isMobile() ? "100%" : column.searchWide }}>
           <Input
             testID="bot-capability-search"
             value={botCapQuery()}
@@ -2195,7 +2195,7 @@ function BotCreateDialog() {
       title={t("identity.bot.create.title")}
       description={t("identity.bot.create.description")}
       size="lg"
-      maxHeight={isMobile() ? 560 : 640}
+      maxHeight={isMobile() ? overlay.sheet : overlay.dialog}
       onOpenChange={(event) => {
         if (!event.open) close();
       }}

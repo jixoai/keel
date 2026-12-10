@@ -34,7 +34,7 @@ const REPO = fileURLToPath(new URL("../", import.meta.url));
  * clean or write a phase's directory. */
 const COMPARE = process.argv[2] === "--compare";
 const PHASE = process.argv[2] === "before" ? "before" : "after";
-const CHANGE = "keel-ui-hygiene";
+const CHANGE = "keel-ui-sizing";
 /** The change's evidence directory: the live change while it is open, its
  * archive entry once it is archived. */
 const evidenceRoot = () => {
@@ -294,11 +294,31 @@ if (process.argv[2] === "--compare") {
   const before = read(BEFORE);
   const after = read(AFTER);
   const problems = [];
-  for (const entry of after.viewports) {
-    const base = before.viewports.find((candidate) => candidate.viewport === entry.viewport);
+  // The comparison covers the union: a viewport or a surface that existed in
+  // one phase and vanished in the other is a regression, not a skip. Deleting
+  // a whole surface or truncating viewports must fail.
+  const viewports = [...new Set([...before.viewports.map((entry) => entry.viewport), ...after.viewports.map((entry) => entry.viewport)])];
+  for (const viewport of viewports) {
+    const base = before.viewports.find((candidate) => candidate.viewport === viewport);
+    const entry = after.viewports.find((candidate) => candidate.viewport === viewport);
     if (!base) {
-      problems.push(`${entry.viewport}: no baseline capture`);
+      problems.push(`${viewport}: no baseline capture (the after phase runs a viewport the baseline did not)`);
       continue;
+    }
+    if (!entry) {
+      problems.push(`${viewport}: no after capture (the change dropped a viewport the baseline measured)`);
+      continue;
+    }
+    const keys = [...new Set([...Object.keys(base.measurements), ...Object.keys(entry.measurements)])];
+    for (const key of keys) {
+      if (!(key in entry.measurements)) {
+        problems.push(`${viewport} ${key}: surface missing after the change`);
+        continue;
+      }
+      if (!(key in base.measurements)) {
+        problems.push(`${viewport} ${key}: surface new in the after phase (unmeasured in the baseline)`);
+        continue;
+      }
     }
     for (const [key, boxes] of Object.entries(entry.measurements)) {
       if (key.endsWith("-targets") || key.endsWith("-overflow") || key.endsWith("-switch") || key.endsWith("-radio")) continue;
@@ -322,7 +342,7 @@ if (process.argv[2] === "--compare") {
     // Semantic rows (switch/radio) are matched by name and must not shrink or
     // move; a row that disappears is a regression.
     for (const role of ["switch", "radio"]) {
-      const key = Object.keys(entry.measurements).find((name) => name.endsWith(`-${role}`));
+      const key = keys.find((name) => name.endsWith(`-${role}`));
       if (!key) continue;
       const was = base.measurements[key] ?? [];
       for (const row of entry.measurements[key] ?? []) {
