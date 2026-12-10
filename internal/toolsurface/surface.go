@@ -14,6 +14,7 @@ package toolsurface
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 
 	"github.com/jixoai/keel/internal/agentcore"
 )
@@ -132,10 +133,12 @@ type actionInput struct {
 	Action string `json:"action"`
 }
 
-// actionTool is one aggregate tool with a closed action set. The schema does not
-// enumerate action values: an unknown action must reach Execute so the model
-// gets a typed unknown_action result with the available list, instead of the
-// registry's generic schema error.
+// actionTool is one aggregate tool with a closed action set. Most aggregate
+// schemas leave action as a plain string so an unknown action reaches Execute
+// and gets a typed unknown_action result with the available list. Tools that
+// opt into capability self-description (owner, and later model/provider/sandbox)
+// pass their closed set to schemaWithActions, so the model sees the enum before
+// its first call.
 type actionTool struct {
 	name        string
 	description string
@@ -162,7 +165,10 @@ func (t *actionTool) Execute(ctx context.Context, callID string, args json.RawMe
 	ctx = agentcore.WithToolCallID(ctx, callID)
 	var input actionInput
 	if err := json.Unmarshal(args, &input); err != nil {
-		return ErrorResult(CodeInvalidArguments, t.name, " arguments are not valid JSON: "+err.Error(), nil)
+		return ErrorResultWithFeedback(CodeInvalidArguments, t.name,
+			" arguments are not valid JSON: "+err.Error(), nil,
+			ToolFeedback{Hint: fmt.Sprintf(
+				"%s arguments MUST be a JSON object with an action field; see the tool description for per-action examples.", t.name)})
 	}
 	if input.Action == "" {
 		return unknownAction(t.name, input.Action, t.actions)
@@ -180,4 +186,14 @@ func (t *actionTool) Execute(ctx context.Context, callID string, args json.RawMe
 // owns the closed-set error.
 func schema(extra string) json.RawMessage {
 	return json.RawMessage(`{"type":"object","properties":{"action":{"type":"string","description":"The action to run."}` + extra + `},"required":["action"],"additionalProperties":true}`)
+}
+
+// schemaWithActions is schema plus an explicit enum of the tool's closed action
+// set. The enum is the model's capability boundary: an action outside it is
+// rejected by the generic schema validator before the tool runs.
+func schemaWithActions(actions []string, extra string) json.RawMessage {
+	encoded, _ := json.Marshal(actions)
+	return json.RawMessage(`{"type":"object","properties":{"action":{"type":"string","enum":` +
+		string(encoded) + `,"description":"The action to run; this set is closed."}` + extra +
+		`},"required":["action"],"additionalProperties":true}`)
 }

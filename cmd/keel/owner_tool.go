@@ -103,31 +103,31 @@ func (b *ownerToolBackend) servedTools() ([]string, bool) {
 
 func (b *ownerToolBackend) Invoke(ctx context.Context, action string, args json.RawMessage) (agentcore.AgentToolResult, error) {
 	if b == nil || b.store == nil || b.bridge == nil {
-		return toolsurface.ErrorResult(toolsurface.CodeNotWired, toolsurface.Owner,
+		return ownerRefusal(toolsurface.CodeNotWired,
 			"the owner tool backend is not configured", nil)
 	}
 	scope, ok := agentcore.ToolRunScopeFromContext(ctx)
 	if !ok {
-		return toolsurface.ErrorResult(toolsurface.CodeRunScopeMissing, toolsurface.Owner,
+		return ownerRefusal(toolsurface.CodeRunScopeMissing,
 			"the owner tool needs the run's tenant and session scope", nil)
 	}
 	tenantID, err := uuid.Parse(strings.TrimSpace(scope.TenantID))
 	if err != nil {
-		return toolsurface.ErrorResult(toolsurface.CodeRunScopeMissing, toolsurface.Owner,
+		return ownerRefusal(toolsurface.CodeRunScopeMissing,
 			"the run scope has an invalid tenant id", nil)
 	}
 	sessionID, err := uuid.Parse(strings.TrimSpace(scope.SessionID))
 	if err != nil {
-		return toolsurface.ErrorResult(toolsurface.CodeRunScopeMissing, toolsurface.Owner,
+		return ownerRefusal(toolsurface.CodeRunScopeMissing,
 			"the run scope has an invalid session id", nil)
 	}
 	principal, err := b.bridge.SessionPrincipal(ctx, tenantID, sessionID)
 	if err != nil {
 		if errors.Is(err, accesswire.ErrNoPrincipal) {
-			return toolsurface.ErrorResult(toolsurface.CodePermissionDenied, toolsurface.Owner,
+			return ownerRefusal(toolsurface.CodePermissionDenied,
 				"the session has no live Bot principal: "+err.Error(), nil)
 		}
-		return toolsurface.ErrorResult(toolsurface.CodeBackendFailed, toolsurface.Owner,
+		return ownerRefusal(toolsurface.CodeBackendFailed,
 			"resolve the session principal: "+err.Error(), nil)
 	}
 
@@ -151,7 +151,7 @@ func (b *ownerToolBackend) Invoke(ctx context.Context, action string, args json.
 	case toolsurface.ActionListPermissions:
 		return b.listPermissions(ctx, principal, args)
 	default:
-		return toolsurface.ErrorResult(toolsurface.CodeUnknownAction, toolsurface.Owner,
+		return ownerRefusal(toolsurface.CodeUnknownAction,
 			fmt.Sprintf("unknown action %q", action), nil)
 	}
 }
@@ -159,17 +159,26 @@ func (b *ownerToolBackend) Invoke(ctx context.Context, action string, args json.
 // authorizeTenant checks one tenant-scoped key against the session principal.
 // It returns a ready model-facing refusal when denied.
 func (b *ownerToolBackend) authorizeTenant(ctx context.Context, principal access.Principal, key string) (agentcore.AgentToolResult, bool) {
+	return b.authorizeTenantWithContext(ctx, principal, key, map[string]any{"permission": key})
+}
+
+// authorizeTenantWithContext is authorizeTenant plus call-site context (for
+// example the target botId) so the refusal hint can name the exact repair.
+func (b *ownerToolBackend) authorizeTenantWithContext(ctx context.Context, principal access.Principal, key string, extra map[string]any) (agentcore.AgentToolResult, bool) {
 	decision, err := b.bridge.Authorize(ctx, principal, key, access.Resource{TenantID: principal.TenantID})
 	if err != nil {
-		result, _ := toolsurface.ErrorResult(toolsurface.CodeBackendFailed, toolsurface.Owner,
-			"authorization failed: "+err.Error(), map[string]any{"permission": key})
-		return result, false
+		return ownerRefusalResult(toolsurface.CodeBackendFailed,
+			"authorization failed: "+err.Error(), extra), false
 	}
 	if decision.Denied() {
-		result, _ := toolsurface.ErrorResult(toolsurface.CodePermissionDenied, toolsurface.Owner,
-			fmt.Sprintf("the caller lacks %s", key),
-			map[string]any{"permission": key, "reason": string(decision.Reason)})
-		return result, false
+		deniedExtra := make(map[string]any, len(extra)+1)
+		for name, value := range extra {
+			deniedExtra[name] = value
+		}
+		deniedExtra["permission"] = key
+		deniedExtra["reason"] = string(decision.Reason)
+		return ownerRefusalResult(toolsurface.CodePermissionDenied,
+			fmt.Sprintf("the caller lacks %s", key), deniedExtra), false
 	}
 	return agentcore.AgentToolResult{}, true
 }
@@ -260,7 +269,7 @@ func (b *ownerToolBackend) createBot(ctx context.Context, tenantID uuid.UUID, pr
 	// visible but never invocable.
 	if err := domain.ValidateHarnessCoherence(); err != nil {
 		return ownerRefusal(toolsurface.CodeInvalidArguments, "incoherent bot harness: "+err.Error(),
-			map[string]any{"botId": botID})
+			ownerHarnessFeedbackExtra(domain.Harness, botID))
 	}
 	normalized := domain.Normalized()
 	// Fail before the first write on the common duplicate cases; the store's
@@ -372,6 +381,25 @@ func (b *ownerToolBackend) createBot(ctx context.Context, tenantID uuid.UUID, pr
 	b.log.Info("owner tool created bot", "bot", created.ID, "account", account.ID.String(),
 		"actor_bot", principal.BotID, "permissions", len(permissions), "tools", len(tools))
 
+	// Success state: the model must be able to confirm the effective tools and
+	// permissions without another read. The re-read is feedback only; a failure
+	// to read authority never turns a successful create into an error.
+	stateRecord := created
+	stateRecord.Harness = harnessJSON
+	effective, effectiveErr := b.effectiveBotPermissions(ctx, tenantID, stateRecord)
+	stateValues := map[string]any{
+		"botId": created.ID, "name": created.Name,
+		"modelKind": string(normalized.ModelKind),
+		"tools":     tools, "permissions": permissions,
+		"permissionsAvailable": effectiveErr == nil,
+	}
+	if effectiveErr != nil {
+		b.log.Warn("owner tool: created bot effective permissions unavailable", "bot", created.ID, "err", effectiveErr)
+		stateValues["effectivePermissions"] = nil
+	} else {
+		stateValues["effectivePermissions"] = effective
+	}
+
 	return ownerJSONResult(map[string]any{
 		"bot": map[string]any{
 			"botId": created.ID, "name": created.Name,
@@ -381,7 +409,9 @@ func (b *ownerToolBackend) createBot(ctx context.Context, tenantID uuid.UUID, pr
 			"permissions":  permissions,
 			"tools":        tools,
 		},
-	})
+	}, ownerSuccessFeedback(
+		fmt.Sprintf("Created bot %q. It is ready to invoke; update_bot changes it in place and archive_bot retires it.", created.ID),
+		[]string{"bot.created"}, stateValues))
 }
 
 func (b *ownerToolBackend) resolveBotModel(ctx context.Context, tenantID uuid.UUID, principal access.Principal, input ownerCreateBotInput) (botteam.ModelRef, *agentcore.AgentToolResult) {
@@ -462,7 +492,8 @@ func (b *ownerToolBackend) resolveBotGrants(ctx context.Context, principal acces
 		spec, _ := access.Lookup(key)
 		if !spec.AllowsScope(scope) {
 			return nil, ownerRefusalPtr(toolsurface.CodePermissionDenied,
-				fmt.Sprintf("cannot grant %s at scope %s", key, scope), nil)
+				fmt.Sprintf("cannot grant %s at scope %s", key, scope),
+				map[string]any{"permission": key})
 		}
 		grants = append(grants, access.Grant{Key: key, Scope: scope})
 	}
@@ -482,15 +513,25 @@ func (b *ownerToolBackend) authorizeBotResource(ctx context.Context, principal a
 		TenantID: principal.TenantID, Type: resourceType, ID: resourceID,
 	})
 	if err != nil {
-		result, _ := toolsurface.ErrorResult(toolsurface.CodeBackendFailed, toolsurface.Owner,
-			"authorization failed: "+err.Error(), map[string]any{"permission": key})
-		return result, false
+		extra := map[string]any{"permission": key}
+		if resourceType == "bot" {
+			extra["botId"] = resourceID
+		}
+		if resourceType == "team_bot" {
+			extra["teamBotId"] = resourceID
+		}
+		return ownerRefusalResult(toolsurface.CodeBackendFailed, "authorization failed: "+err.Error(), extra), false
 	}
 	if decision.Denied() {
-		result, _ := toolsurface.ErrorResult(toolsurface.CodePermissionDenied, toolsurface.Owner,
-			fmt.Sprintf("the caller lacks %s on %s %q", key, resourceType, resourceID),
-			map[string]any{"permission": key, "reason": string(decision.Reason)})
-		return result, false
+		extra := map[string]any{"permission": key, "reason": string(decision.Reason)}
+		if resourceType == "bot" {
+			extra["botId"] = resourceID
+		}
+		if resourceType == "team_bot" {
+			extra["teamBotId"] = resourceID
+		}
+		return ownerRefusalResult(toolsurface.CodePermissionDenied,
+			fmt.Sprintf("the caller lacks %s on %s %q", key, resourceType, resourceID), extra), false
 	}
 	return agentcore.AgentToolResult{}, true
 }
@@ -551,7 +592,8 @@ func (b *ownerToolBackend) resolveHarnessGrants(ctx context.Context, principal a
 			spec, _ := access.Lookup(key)
 			if !spec.AllowsScope(scope) {
 				return nil, ownerRefusalPtr(toolsurface.CodePermissionDenied,
-					fmt.Sprintf("cannot grant %s at scope %s", key, scope), nil)
+					fmt.Sprintf("cannot grant %s at scope %s", key, scope),
+					map[string]any{"permission": key})
 			}
 			grants = append(grants, access.Grant{Key: key, Scope: scope})
 		}
@@ -574,7 +616,7 @@ func (b *ownerToolBackend) resolveHarnessGrants(ctx context.Context, principal a
 		return nil, ownerRefusalPtr(toolsurface.CodeInvalidArguments,
 			fmt.Sprintf("permissions is empty but tools %s are declared; the Bot would be unable to use any declared tool. Pass permissions including %s, or drop the tools",
 				strings.Join(tools, ", "), strings.Join(keys, ", ")),
-			map[string]any{"permissions": keys})
+			map[string]any{"permissions": keys, "tools": tools})
 	}
 	return b.resolveBotGrants(ctx, principal, requested)
 }
@@ -733,7 +775,7 @@ func (b *ownerToolBackend) createTeam(ctx context.Context, tenantID uuid.UUID, p
 		Roster: rosterJSON, Revision: int64(team.Revision()), ContentHash: team.Hash(),
 	}, principal.AccountID, principal.AccountID)
 	if err != nil {
-		return ownerStoreResult("create team bot", err)
+		return ownerStoreResultExtra("create team bot", err, map[string]any{"teamBotId": teamID})
 	}
 	if err := b.bridge.AuditRelation(ctx, tenantID, principal.AccountID, "create", "team_bot", created.ID,
 		store.RelationOwner, store.RelationSubjectAccount, principal.AccountID.String()); err != nil {
@@ -754,7 +796,14 @@ func (b *ownerToolBackend) createTeam(ctx context.Context, tenantID uuid.UUID, p
 			"roster": created.Roster, "revision": created.Revision,
 			"members": diagnostics,
 		},
-	})
+	}, ownerSuccessFeedback(
+		fmt.Sprintf("Created team %q at revision %d; update_team re-seals it and archive_team retires it.",
+			created.ID, created.Revision),
+		[]string{"team.created"},
+		map[string]any{
+			"teamBotId": created.ID, "name": created.Name, "mission": created.Mission,
+			"roster": team.Roster, "revision": created.Revision, "members": diagnostics,
+		}))
 }
 
 type ownerUpdateTeamInput struct {
@@ -788,7 +837,7 @@ func (b *ownerToolBackend) updateTeam(ctx context.Context, tenantID uuid.UUID, p
 	}
 	current, err := b.store.GetTeamBot(ctx, tenantID, teamBotID)
 	if err != nil {
-		return ownerStoreResult("read team bot", err)
+		return ownerStoreResultExtra("read team bot", err, map[string]any{"teamBotId": teamBotID})
 	}
 	if current.Archived {
 		return ownerRefusal(toolsurface.CodeConflict,
@@ -863,7 +912,7 @@ func (b *ownerToolBackend) updateTeam(ctx context.Context, tenantID uuid.UUID, p
 				fmt.Sprintf("team bot %q revision moved (expected %d); re-read and retry", teamBotID, expected),
 				map[string]any{"teamBotId": teamBotID, "expectedRevision": expected})
 		}
-		return ownerStoreResult("update team bot", err)
+		return ownerStoreResultExtra("update team bot", err, map[string]any{"teamBotId": teamBotID})
 	}
 	if principal.IsSuperAdmin {
 		if err := b.bridge.AuditSuperAdmin(ctx, principal, "team_bot.update", map[string]any{
@@ -872,13 +921,30 @@ func (b *ownerToolBackend) updateTeam(ctx context.Context, tenantID uuid.UUID, p
 			b.log.Warn("owner tool: super admin audit failed", "team_bot", updated.ID, "err", err)
 		}
 	}
+	changed := make([]string, 0, 4)
+	if name != current.Name {
+		changed = append(changed, "name")
+	}
+	if mission != current.Mission {
+		changed = append(changed, "mission")
+	}
+	if input.Roster != nil && !sameRoster(stored, roster) {
+		changed = append(changed, "roster")
+	}
+	changed = append(changed, "revision")
 	return ownerJSONResult(map[string]any{
 		"teamBot": map[string]any{
 			"teamBotId": updated.ID, "name": updated.Name, "mission": updated.Mission,
 			"roster": updated.Roster, "revision": updated.Revision,
 			"members": diagnostics,
 		},
-	})
+	}, ownerSuccessFeedback(
+		fmt.Sprintf("Re-sealed team %q at revision %d.", updated.ID, updated.Revision),
+		changed,
+		map[string]any{
+			"teamBotId": updated.ID, "name": updated.Name, "mission": updated.Mission,
+			"roster": team.Roster, "revision": updated.Revision, "members": diagnostics,
+		}))
 }
 
 func (b *ownerToolBackend) archiveTeam(ctx context.Context, tenantID uuid.UUID, principal access.Principal, raw json.RawMessage) (agentcore.AgentToolResult, error) {
@@ -896,7 +962,7 @@ func (b *ownerToolBackend) archiveTeam(ctx context.Context, tenantID uuid.UUID, 
 		return result, nil
 	}
 	if _, err := b.store.GetTeamBot(ctx, tenantID, teamBotID); err != nil {
-		return ownerStoreResult("read team bot", err)
+		return ownerStoreResultExtra("read team bot", err, map[string]any{"teamBotId": teamBotID})
 	}
 	if err := b.store.ArchiveTeamBot(ctx, tenantID, teamBotID); err != nil {
 		return ownerStoreResult("archive team bot", err)
@@ -909,15 +975,22 @@ func (b *ownerToolBackend) archiveTeam(ctx context.Context, tenantID uuid.UUID, 
 		}
 	}
 	b.log.Info("owner tool archived team bot", "team_bot", teamBotID, "actor_bot", principal.BotID)
-	return ownerJSONResult(map[string]any{"teamBotId": teamBotID, "archived": true})
+	return ownerJSONResult(map[string]any{"teamBotId": teamBotID, "archived": true},
+		ownerSuccessFeedback(
+			fmt.Sprintf("Archived team %q; archive is one-way. create_team with a new teamBotId is the replacement path.", teamBotID),
+			[]string{"archived"},
+			map[string]any{"teamBotId": teamBotID, "archived": true}))
 }
 
 // teamMemberDiagnostic is the per-member preflight answer (T5): which declared
-// tools the member can actually invoke, and which it cannot.
+// tools the member can actually invoke, and which it cannot. MissingPermissions
+// is additive feedback (issue #158): the all-unusable refusal names the keys
+// each member needs, not just the unusable tool ids.
 type teamMemberDiagnostic struct {
-	BotID          string   `json:"botId"`
-	EffectiveTools []string `json:"effectiveTools"`
-	UnusableTools  []string `json:"unusableTools"`
+	BotID              string   `json:"botId"`
+	EffectiveTools     []string `json:"effectiveTools"`
+	UnusableTools      []string `json:"unusableTools"`
+	MissingPermissions []string `json:"missingPermissions,omitempty"`
 }
 
 // preflightRoster authorizes every seat, refuses an archived member, and
@@ -932,18 +1005,19 @@ func (b *ownerToolBackend) preflightRoster(ctx context.Context, tenantID uuid.UU
 			TenantID: tenantID, Type: "bot", ID: seat.BotID,
 		})
 		if err != nil {
-			refusal := ownerRefusalPtr(toolsurface.CodeBackendFailed, "authorize roster member: "+err.Error(), nil)
+			refusal := ownerRefusalPtr(toolsurface.CodeBackendFailed,
+				"authorize roster member: "+err.Error(), map[string]any{"botId": seat.BotID})
 			return nil, refusal
 		}
 		if decision.Denied() {
 			refusal := ownerRefusalPtr(toolsurface.CodePermissionDenied,
 				fmt.Sprintf("cannot invoke roster member %q", seat.BotID),
-				map[string]any{"botId": seat.BotID})
+				map[string]any{"botId": seat.BotID, "permission": access.KeyBotInvoke})
 			return nil, refusal
 		}
 		member, err := b.store.GetBot(ctx, tenantID, seat.BotID)
 		if err != nil {
-			result, _ := ownerStoreResult("read roster member", err)
+			result, _ := ownerStoreResultExtra("read roster member", err, map[string]any{"botId": seat.BotID})
 			return nil, &result
 		}
 		if member.Archived {
@@ -963,10 +1037,11 @@ func (b *ownerToolBackend) preflightRoster(ctx context.Context, tenantID uuid.UU
 				map[string]any{"botId": seat.BotID})
 			return nil, refusal
 		}
-		unusable, _, err := botteam.CheckToolPermissionCoherence(harness.Tools, permissions)
+		unusable, missing, err := botteam.CheckToolPermissionCoherence(harness.Tools, permissions)
 		if err != nil {
 			refusal := ownerRefusalPtr(toolsurface.CodeBackendFailed,
-				fmt.Sprintf("check roster member %q coherence: %v", seat.BotID, err), nil)
+				fmt.Sprintf("check roster member %q coherence: %v", seat.BotID, err),
+				map[string]any{"botId": seat.BotID})
 			return nil, refusal
 		}
 		unusableSet := make(map[string]bool, len(unusable))
@@ -981,6 +1056,7 @@ func (b *ownerToolBackend) preflightRoster(ctx context.Context, tenantID uuid.UU
 		}
 		diagnostics = append(diagnostics, teamMemberDiagnostic{
 			BotID: seat.BotID, EffectiveTools: effective, UnusableTools: unusable,
+			MissingPermissions: missing,
 		})
 		// A member with no declared tools cannot do team work: it is unusable,
 		// not "vacuously fine".
@@ -1048,7 +1124,11 @@ func (b *ownerToolBackend) listBots(ctx context.Context, tenantID uuid.UUID, pri
 			break
 		}
 	}
-	return ownerJSONResult(map[string]any{"bots": bots})
+	return ownerJSONResult(map[string]any{"bots": bots},
+		ownerSuccessFeedback(
+			fmt.Sprintf("Listed %d visible Bot(s).", len(bots)),
+			[]string{},
+			map[string]any{"count": len(bots), "includeArchived": input.IncludeArchived}))
 }
 
 func (b *ownerToolBackend) listTeams(ctx context.Context, tenantID uuid.UUID, principal access.Principal, raw json.RawMessage) (agentcore.AgentToolResult, error) {
@@ -1082,7 +1162,11 @@ func (b *ownerToolBackend) listTeams(ctx context.Context, tenantID uuid.UUID, pr
 			break
 		}
 	}
-	return ownerJSONResult(map[string]any{"teamBots": teams})
+	return ownerJSONResult(map[string]any{"teamBots": teams},
+		ownerSuccessFeedback(
+			fmt.Sprintf("Listed %d visible team(s).", len(teams)),
+			[]string{},
+			map[string]any{"count": len(teams), "includeArchived": input.IncludeArchived}))
 }
 
 // ownerPermissionView is one catalog row plus the caller's own scope (empty
@@ -1140,7 +1224,10 @@ func (b *ownerToolBackend) listPermissions(ctx context.Context, principal access
 		"held":        heldKeys,
 		"heldCount":   len(heldKeys),
 		"catalogSize": len(access.All()),
-	})
+	}, ownerSuccessFeedback(
+		fmt.Sprintf("Returned %d permission key(s); the caller holds %d.", len(entries), len(heldKeys)),
+		[]string{},
+		map[string]any{"count": len(entries), "heldCount": len(heldKeys), "catalogSize": len(access.All())}))
 }
 
 // ownerUpdateBotInput is the repair request. Every field but botId is optional;
@@ -1173,13 +1260,14 @@ func (b *ownerToolBackend) updateBot(ctx context.Context, tenantID uuid.UUID, pr
 	}
 	if input.Permissions != nil {
 		// Changing a Bot's grants is the same privilege as creating them.
-		if result, allowed := b.authorizeTenant(ctx, principal, access.KeyAccountPermissionGrant); !allowed {
+		if result, allowed := b.authorizeTenantWithContext(ctx, principal, access.KeyAccountPermissionGrant,
+			map[string]any{"permission": access.KeyAccountPermissionGrant, "botId": botID}); !allowed {
 			return result, nil
 		}
 	}
 	current, err := b.store.GetBot(ctx, tenantID, botID)
 	if err != nil {
-		return ownerStoreResult("read bot", err)
+		return ownerStoreResultExtra("read bot", err, map[string]any{"botId": botID})
 	}
 	if current.Archived {
 		return ownerRefusal(toolsurface.CodeConflict,
@@ -1187,14 +1275,16 @@ func (b *ownerToolBackend) updateBot(ctx context.Context, tenantID uuid.UUID, pr
 	}
 	profile, err := b.store.GetProfile(ctx, tenantID, current.ProfileID)
 	if err != nil {
-		return ownerStoreResult("read bot profile", err)
+		return ownerStoreResultExtra("read bot profile", err, map[string]any{"botId": botID})
 	}
 
 	harness := botHarness(current)
+	previousHarness := harness
 	var model botteam.ModelRef
 	if len(current.DefaultModel) > 0 {
 		_ = json.Unmarshal(current.DefaultModel, &model)
 	}
+	previousModel := model
 
 	// tools: an omitted field keeps the stored set; a supplied field replaces it.
 	if input.Tools != nil {
@@ -1263,7 +1353,7 @@ func (b *ownerToolBackend) updateBot(ctx context.Context, tenantID uuid.UUID, pr
 	}
 	if err := domain.ValidateHarnessCoherence(); err != nil {
 		return ownerRefusal(toolsurface.CodeInvalidArguments, "incoherent bot harness: "+err.Error(),
-			map[string]any{"botId": botID})
+			ownerHarnessFeedbackExtra(domain.Harness, botID))
 	}
 	normalized := domain.Normalized()
 	modelJSON, err := json.Marshal(model)
@@ -1302,13 +1392,13 @@ func (b *ownerToolBackend) updateBot(ctx context.Context, tenantID uuid.UUID, pr
 			if errors.As(err, &shared) {
 				return sharedProfileRefusal(botID, shared), nil
 			}
-			return ownerStoreResult("update bot", err)
+			return ownerStoreResultExtra("update bot", err, map[string]any{"botId": botID})
 		}
 		b.auditGrantReplacement(ctx, tenantID, principal, botID, profile.AccountID, replacement)
 	} else {
 		updated, err = b.store.UpdateBot(ctx, record, current.Archived)
 		if err != nil {
-			return ownerStoreResult("update bot", err)
+			return ownerStoreResultExtra("update bot", err, map[string]any{"botId": botID})
 		}
 	}
 	if principal.IsSuperAdmin {
@@ -1320,6 +1410,46 @@ func (b *ownerToolBackend) updateBot(ctx context.Context, tenantID uuid.UUID, pr
 	}
 	b.log.Info("owner tool updated bot", "bot", updated.ID, "actor_bot", principal.BotID,
 		"permissions", len(normalized.Harness.Context.Permissions), "tools", len(normalized.Harness.Tools))
+
+	changed := make([]string, 0, 6)
+	if current.Name != normalized.Name {
+		changed = append(changed, "name")
+	}
+	if previousHarness.Context.Instruction != normalized.Harness.Context.Instruction {
+		changed = append(changed, "instruction")
+	}
+	if current.ModelKind != string(normalized.ModelKind) {
+		changed = append(changed, "modelKind")
+	}
+	if !sameStringSlice(previousHarness.Tools, normalized.Harness.Tools) {
+		changed = append(changed, "tools")
+	}
+	if !sameStringSlice(previousHarness.Context.Permissions, normalized.Harness.Context.Permissions) {
+		changed = append(changed, "permissions")
+	}
+	if previousModel != model {
+		changed = append(changed, "defaultModel")
+	}
+	changedText := "no effective field changed"
+	if len(changed) > 0 {
+		changedText = "changed: " + strings.Join(changed, ", ")
+	}
+
+	stateRecord := updated
+	stateRecord.Harness = harnessJSON
+	effective, effectiveErr := b.effectiveBotPermissions(ctx, tenantID, stateRecord)
+	stateValues := map[string]any{
+		"botId": updated.ID, "name": updated.Name, "modelKind": updated.ModelKind,
+		"tools": normalized.Harness.Tools, "permissions": normalized.Harness.Context.Permissions,
+		"archived": updated.Archived, "permissionsAvailable": effectiveErr == nil,
+	}
+	if effectiveErr != nil {
+		b.log.Warn("owner tool: updated bot effective permissions unavailable", "bot", updated.ID, "err", effectiveErr)
+		stateValues["effectivePermissions"] = nil
+	} else {
+		stateValues["effectivePermissions"] = effective
+	}
+
 	return ownerJSONResult(map[string]any{
 		"bot": map[string]any{
 			"botId": updated.ID, "name": updated.Name, "profileId": updated.ProfileID.String(),
@@ -1328,7 +1458,9 @@ func (b *ownerToolBackend) updateBot(ctx context.Context, tenantID uuid.UUID, pr
 			"tools":       normalized.Harness.Tools,
 			"archived":    updated.Archived,
 		},
-	})
+	}, ownerSuccessFeedback(
+		fmt.Sprintf("Updated bot %q (%s).", updated.ID, changedText),
+		changed, stateValues))
 }
 
 // sharedProfileRefusal renders the store's authoritative exclusivity refusal.
@@ -1458,10 +1590,10 @@ func (b *ownerToolBackend) archiveBot(ctx context.Context, tenantID uuid.UUID, p
 		return result, nil
 	}
 	if _, err := b.store.GetBot(ctx, tenantID, botID); err != nil {
-		return ownerStoreResult("read bot", err)
+		return ownerStoreResultExtra("read bot", err, map[string]any{"botId": botID})
 	}
 	if err := b.store.ArchiveBot(ctx, tenantID, botID); err != nil {
-		return ownerStoreResult("archive bot", err)
+		return ownerStoreResultExtra("archive bot", err, map[string]any{"botId": botID})
 	}
 	if principal.IsSuperAdmin {
 		if err := b.bridge.AuditSuperAdmin(ctx, principal, "bot.archive", map[string]any{
@@ -1471,7 +1603,11 @@ func (b *ownerToolBackend) archiveBot(ctx context.Context, tenantID uuid.UUID, p
 		}
 	}
 	b.log.Info("owner tool archived bot", "bot", botID, "actor_bot", principal.BotID)
-	return ownerJSONResult(map[string]any{"botId": botID, "archived": true})
+	return ownerJSONResult(map[string]any{"botId": botID, "archived": true},
+		ownerSuccessFeedback(
+			fmt.Sprintf("Archived bot %q; archive is one-way. create_bot with a new botId is the replacement path.", botID),
+			[]string{"archived"},
+			map[string]any{"botId": botID, "archived": true}))
 }
 
 func (b *ownerToolBackend) visible(ctx context.Context, principal access.Principal, key, resourceType string, ids []string) (map[string]bool, *agentcore.AgentToolResult) {
@@ -1505,25 +1641,41 @@ func (b *ownerToolBackend) auditBotCreated(ctx context.Context, principal access
 }
 
 func ownerRefusal(code, message string, extra map[string]any) (agentcore.AgentToolResult, error) {
-	return toolsurface.ErrorResult(code, toolsurface.Owner, message, extra)
+	return toolsurface.ErrorResultWithFeedback(code, toolsurface.Owner, message, extra,
+		ownerErrorFeedback(code, message, extra))
+}
+
+// ownerRefusalResult is the single-value form for authorize* helpers that
+// return (result, allowed).
+func ownerRefusalResult(code, message string, extra map[string]any) agentcore.AgentToolResult {
+	result, _ := ownerRefusal(code, message, extra)
+	return result
 }
 
 func ownerRefusalPtr(code, message string, extra map[string]any) *agentcore.AgentToolResult {
-	result, _ := toolsurface.ErrorResult(code, toolsurface.Owner, message, extra)
+	result, _ := ownerRefusal(code, message, extra)
 	return &result
 }
 
 func ownerStoreResult(operation string, err error) (agentcore.AgentToolResult, error) {
-	if errors.Is(err, store.ErrConflict) {
-		return ownerRefusal(toolsurface.CodeConflict, operation+": the handle or name already exists", nil)
-	}
-	if errors.Is(err, store.ErrNotFound) {
-		return ownerRefusal(toolsurface.CodeNotFound, operation+": not found", nil)
-	}
-	return ownerRefusal(toolsurface.CodeBackendFailed, operation+": "+err.Error(), nil)
+	return ownerStoreResultExtra(operation, err, nil)
 }
 
-func ownerJSONResult(document any) (agentcore.AgentToolResult, error) {
+// ownerStoreResultExtra maps a store error to the typed owner refusal and adds
+// the call's identity context, so the hint can name the id that did not exist
+// or conflicted.
+func ownerStoreResultExtra(operation string, err error, extra map[string]any) (agentcore.AgentToolResult, error) {
+	if errors.Is(err, store.ErrConflict) {
+		return ownerRefusal(toolsurface.CodeConflict, operation+": the handle or name already exists", extra)
+	}
+	if errors.Is(err, store.ErrNotFound) {
+		return ownerRefusal(toolsurface.CodeNotFound, operation+": not found", extra)
+	}
+	return ownerRefusal(toolsurface.CodeBackendFailed, operation+": "+err.Error(), extra)
+}
+
+func ownerJSONResult(document map[string]any, feedback toolsurface.ToolFeedback) (agentcore.AgentToolResult, error) {
+	document = toolsurface.WithFeedback(document, feedback)
 	encoded, err := json.Marshal(document)
 	if err != nil {
 		return ownerRefusal(toolsurface.CodeBackendFailed, "encode result: "+err.Error(), nil)

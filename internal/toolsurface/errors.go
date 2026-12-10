@@ -13,6 +13,13 @@ import (
 // failure is a result the model reads and can react to, never a Go error that
 // aborts the batch.
 func ErrorResult(code, tool, message string, extra map[string]any) (agentcore.AgentToolResult, error) {
+	return ErrorResultWithFeedback(code, tool, message, extra, ToolFeedback{})
+}
+
+// ErrorResultWithFeedback is ErrorResult plus the tool-feedback contract: the
+// hint, next_action and (when relevant) state merge into the same nested error
+// document. Existing fields keep their names and meaning.
+func ErrorResultWithFeedback(code, tool, message string, extra map[string]any, feedback ToolFeedback) (agentcore.AgentToolResult, error) {
 	document := map[string]any{
 		"code":    code,
 		"tool":    tool,
@@ -21,6 +28,7 @@ func ErrorResult(code, tool, message string, extra map[string]any) (agentcore.Ag
 	for key, value := range extra {
 		document[key] = value
 	}
+	WithFeedback(document, feedback)
 	encoded, _ := json.Marshal(map[string]any{"error": document})
 	isError := true
 	return agentcore.AgentToolResult{
@@ -43,9 +51,12 @@ func NotImplemented(tool, action string) (agentcore.AgentToolResult, error) {
 }
 
 func unknownAction(tool, action string, available []string) (agentcore.AgentToolResult, error) {
-	return ErrorResult(CodeUnknownAction, tool,
+	return ErrorResultWithFeedback(CodeUnknownAction, tool,
 		fmt.Sprintf("unknown action %q", action),
-		map[string]any{"availableActions": append([]string(nil), available...)})
+		map[string]any{"availableActions": append([]string(nil), available...)},
+		ToolFeedback{Hint: fmt.Sprintf(
+			"%s accepts only its closed action set: %s. Retry with one of availableActions; the tool description documents each action's arguments.",
+			tool, strings.Join(available, ", "))})
 }
 
 func invalidArguments(tool, message string) (agentcore.AgentToolResult, error) {
