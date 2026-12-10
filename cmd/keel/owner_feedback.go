@@ -161,7 +161,7 @@ func ownerErrorFeedback(code, message string, extra map[string]any) toolsurface.
 			} else {
 				feedback.Hint = fmt.Sprintf(
 					"The caller holds %s, but has no %q relation on %s, so this call is denied before any write. "+
-						"Granting %s again cannot help: a tenant owner must give the calling account a %q relation "+
+						"Granting %s again cannot help: a tenant owner must give the calling account the %q relation "+
 						"on that resource (or the call must run as an account that already owns it). list_bots/list_teams "+
 						"{\"includeArchived\":true} resolves the stored handle.",
 					permission, relation, target, permission, relation)
