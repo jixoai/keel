@@ -57,9 +57,9 @@ file_manifest upsert                 tree 对象 + session_snapshot(seq, treeHas
 
 ## 3. 写入路径：先落账本
 
-写入只有一条路径（`internal/fileplugin/service.go:353`）：内容流进 layerfs → `fs.write` 事件提交 →
+写入只有一条路径（`internal/fileplugin/service.go:377`）：内容流进 layerfs → `fs.write` 事件提交 →
 之后 `file_manifest` 才变化。若进程死在两步之间，账本仍然持有这次写入；可能缺的只是派生的 manifest
-行，接口层会如实报告这个投影缺口，而不是编造文件状态（`internal/fileplugin/service.go:1011`）。
+行，接口层会如实报告这个投影缺口，而不是编造文件状态（`internal/fileplugin/service.go:1035`）。
 账本永远不是派生物。
 
 每次写入都需要环境里的会话 scope 与 tool-call id；同一调用重放会去重到第一条事件。`expectedHash`
@@ -68,18 +68,18 @@ file_manifest upsert                 tree 对象 + session_snapshot(seq, treeHas
 ## 4. Capture：一次结算一个事件
 
 Run 结算会对执行空间做快照，并提交恰好一个 `fs.capture` 事件——失败路径则是一个
-`fs.capture_failed`（`internal/fileplugin/service.go:574`）。payload 携带 `treeHash`、`count`、
+`fs.capture_failed`（`internal/fileplugin/service.go:598`）。payload 携带 `treeHash`、`count`、
 `newObjects`、`reusedObjects`、`bytes`、`deleted`、`deletedCount` 与 `snapshotVersion`
-（`internal/fileplugin/service.go:728`）。
+（`internal/fileplugin/service.go:752`）。
 
 - **幂等。** 结算键是 `callID:baseSeq`；harness 自有的后台任务会加上 `job:` 命名空间，避免 owner
   车道与 system 车道互相去重。
 - **删除对账。** 执行空间里已不存在的 manifest 路径会记录在同一条事件的 deleted 列表里。事件文档
-  有界：最多 256 条路径 / 32KiB（`internal/fileplugin/service.go:625`）；`deletedCount` 始终报告完整数量。
+  有界：最多 256 条路径 / 32KiB（`internal/fileplugin/service.go:649`）；`deletedCount` 始终报告完整数量。
 - **顺序。** 同一会话的显式写入与 capture 是串行的，后提交的 capture 不可能携带更旧的快照。
   提交前崩溃则留下零条 `fs.capture`，重启后的 run 会重新 capture。
 - **保留。** capture 会按 `(session, eventSeq)` retain 它点名的每个文件与 tree 对象
-  （`internal/fileplugin/service.go:794`），这同时是重放身份。
+  （`internal/fileplugin/service.go:818`），这同时是重放身份。
 
 ## 5. 读取是有界分页
 

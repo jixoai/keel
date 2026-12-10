@@ -142,8 +142,8 @@ Reclamation is a database-first pipeline (`docs/BLOB-LIFECYCLE.md:73`):
 
 The file tree is a projection too: `file_manifest` maps path → hash, `session_snapshot` records the
 layerfs tree hash at an event seq, and `MaterializeSnapshot` rebuilds a directory from that tree
-(`internal/fileplugin/service.go:849`). A write commits the `fs.write` event before the manifest
-moves, so the ledger stays the truth (`internal/fileplugin/service.go:353`). The HTTP surface for
+(`internal/fileplugin/service.go:873`). A write commits the `fs.write` event before the manifest
+moves, so the ledger stays the truth (`internal/fileplugin/service.go:377`). The HTTP surface for
 upload, download, ranges and thumbnails is on [Files](/core/files).
 
 **No dedicated storage engine.** The research conclusion is explicit: Haystack/SeaweedFS/LMDB/bbolt/

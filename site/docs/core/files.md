@@ -64,11 +64,11 @@ file_manifest upsert                 tree object + session_snapshot(seq, treeHas
 
 ## 3. The write path: the ledger commits first
 
-There is exactly one write path (`internal/fileplugin/service.go:353`): the content streams into
+There is exactly one write path (`internal/fileplugin/service.go:377`): the content streams into
 layerfs, the `fs.write` event commits, and only then does `file_manifest` change. If the process dies
 between the two steps, the ledger still holds the write; what can be missing is only the derived
 manifest row, and the surface reports that projection gap instead of inventing file state
-(`internal/fileplugin/service.go:1011`). The ledger never becomes the derivative.
+(`internal/fileplugin/service.go:1035`). The ledger never becomes the derivative.
 
 Every write needs the ambient session scope and the tool-call id; replaying the same call dedupes to
 the first event. `expectedHash` is the precondition for editing an existing file and must be empty
@@ -77,20 +77,20 @@ for a create, so a concurrent change surfaces as a conflict instead of a silent 
 ## 4. Capture: one event per settlement
 
 Run settlement snapshots the execution space and commits exactly one `fs.capture` event — or one
-`fs.capture_failed` on the failure path (`internal/fileplugin/service.go:574`). The payload carries
+`fs.capture_failed` on the failure path (`internal/fileplugin/service.go:598`). The payload carries
 `treeHash`, `count`, `newObjects`, `reusedObjects`, `bytes`, `deleted`, `deletedCount` and
-`snapshotVersion` (`internal/fileplugin/service.go:728`).
+`snapshotVersion` (`internal/fileplugin/service.go:752`).
 
 - **Idempotency.** The settlement key is `callID:baseSeq`; a harness-owned background job adds a
   `job:` namespace so the owner lane and the system lane never dedupe into each other.
 - **Deletion reconciliation.** A manifest path the workspace no longer has is recorded as deleted in
   the same event. The event document is bounded to 256 paths / 32KiB
-  (`internal/fileplugin/service.go:625`); `deletedCount` always reports the full number.
+  (`internal/fileplugin/service.go:649`); `deletedCount` always reports the full number.
 - **Ordering.** Explicit writes and captures of one session are serialized, so a later-committing
   capture can never carry an older snapshot. A crash before the commit leaves zero `fs.capture`
   events; the restarted run re-captures.
 - **Retention.** The capture retains every file and tree object it names, under
-  `(session, eventSeq)` (`internal/fileplugin/service.go:794`), which is also the replay identity.
+  `(session, eventSeq)` (`internal/fileplugin/service.go:818`), which is also the replay identity.
 
 ## 5. Reads are bounded pages
 

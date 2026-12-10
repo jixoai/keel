@@ -77,7 +77,7 @@ curl -s http://127.0.0.1:13750/v1/quota \
 ```
 
 `/v1/quota` 需要带 app-read 权限的 key；运维路由在访问矩阵里标记为 `ModeOperator`，普通租户凭据无法做
-provisioning（`internal/accessgate/matrix.go:175`、`internal/accessgate/matrix.go:474`）。
+provisioning（`internal/accessgate/matrix.go:175`、`internal/accessgate/matrix.go:478`）。
 
 ## 5. 单租户 `keel serve` 与多租户 `cmd/runtime`
 

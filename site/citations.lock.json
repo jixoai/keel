@@ -210,7 +210,7 @@
     },
     "internal/accessgate/matrix.go": {
       "175": "c7af8c806c861c6e9a690d13f17a15d5411537e6eb03a24f5c0dfa6a1e3ac995",
-      "474": "5bc51b5c591efcea59da6a0f668b51450366a86dd7826892e79c06f8ea15e995"
+      "478": "5bc51b5c591efcea59da6a0f668b51450366a86dd7826892e79c06f8ea15e995"
     },
     "internal/agent/messages.go": {
       "30": "0e0cc7b4e56605795ae3ca6e883ff2f4b3bf314ce77ed67beb4c722fd741827c"
@@ -326,13 +326,13 @@
       "16": "0a5038f55c57d55c4fc157088f764179ecb9ebd0c0ea98711cc4acbac329784b"
     },
     "internal/fileplugin/service.go": {
-      "353": "4cbb31ca7dfe82b9752be34e43371b97243fe56431f90b68cb1ad07fd06abfc5",
-      "574": "4288df20ad02d73c0017d54d7f8b9fcd380fb22b48f12f14f993f393f00fa828",
-      "625": "20dcd5bd92603e2caa2ab56a45a06c7e27eebb4fe9713ff583c0e3d8840330b4",
-      "728": "56af8034aa7d6925a3f67a00eca9ffb896dba923066828aeb5afd29e299bc82e",
-      "794": "57be093b23534de485c7f39a6fca5540aa44e0643c1b034d77c81f60da2b9753",
-      "849": "5f25633d655b765c275c83bb11009f3e1910e1864a8e4a7821dcf2b8fdd355d5",
-      "1011": "ee0cdeef1f3e7bcf62dae9883449f0c7764ac3107d8cc54575ecc2e658a2d3b5"
+      "377": "4cbb31ca7dfe82b9752be34e43371b97243fe56431f90b68cb1ad07fd06abfc5",
+      "598": "4288df20ad02d73c0017d54d7f8b9fcd380fb22b48f12f14f993f393f00fa828",
+      "649": "20dcd5bd92603e2caa2ab56a45a06c7e27eebb4fe9713ff583c0e3d8840330b4",
+      "752": "56af8034aa7d6925a3f67a00eca9ffb896dba923066828aeb5afd29e299bc82e",
+      "818": "57be093b23534de485c7f39a6fca5540aa44e0643c1b034d77c81f60da2b9753",
+      "873": "5f25633d655b765c275c83bb11009f3e1910e1864a8e4a7821dcf2b8fdd355d5",
+      "1035": "ee0cdeef1f3e7bcf62dae9883449f0c7764ac3107d8cc54575ecc2e658a2d3b5"
     },
     "internal/fileplugin/types.go": {
       "34": "4ef613b460ff955ca5a8e8ebf6078e50e127811237758c70f1424029b15c64ca"
@@ -365,7 +365,7 @@
       "718": "f5e73e909fb2d76804b0315101acc5fdc0249fdf0bf5d8690c9ba6d642b8221a"
     },
     "internal/harnessapi/completion.go": {
-      "203": "019eedb46389f82fe3bcc595840a006c0f44d33df475d90d9f808d41cbec5c8f"
+      "288": "019eedb46389f82fe3bcc595840a006c0f44d33df475d90d9f808d41cbec5c8f"
     },
     "internal/harnessapi/ext.go": {
       "63": "656ad7591657e8f8dcd5288e9eff7a2c7f4e38f6bf29f520b0f79ca29442c787",
@@ -1077,12 +1077,12 @@
       "internal/fileplugin/manifest_store.go:147",
       "internal/fileplugin/read.go:13",
       "internal/fileplugin/read.go:16",
-      "internal/fileplugin/service.go:353",
-      "internal/fileplugin/service.go:574",
-      "internal/fileplugin/service.go:625",
-      "internal/fileplugin/service.go:728",
-      "internal/fileplugin/service.go:794",
-      "internal/fileplugin/service.go:1011",
+      "internal/fileplugin/service.go:377",
+      "internal/fileplugin/service.go:598",
+      "internal/fileplugin/service.go:649",
+      "internal/fileplugin/service.go:752",
+      "internal/fileplugin/service.go:818",
+      "internal/fileplugin/service.go:1035",
       "internal/fileplugin/types.go:34",
       "internal/harnessapi/task_panel.go:117",
       "internal/httpapi/server.go:257",
@@ -1148,7 +1148,7 @@
     ],
     "docs/core/session-query.md": [
       "internal/fileplugin/read.go:13",
-      "internal/harnessapi/completion.go:203",
+      "internal/harnessapi/completion.go:288",
       "internal/harnessapi/models.go:111",
       "internal/harnessapi/session_query.go:45",
       "internal/harnessapi/session_query.go:49",
@@ -1202,8 +1202,8 @@
       "internal/blob/stream.go:116",
       "internal/blob/upload.go:24",
       "internal/blob/upload.go:39",
-      "internal/fileplugin/service.go:353",
-      "internal/fileplugin/service.go:849",
+      "internal/fileplugin/service.go:377",
+      "internal/fileplugin/service.go:873",
       "internal/store/rls.go:57",
       "internal/store/rls.go:259",
       "internal/store/rls.go:292",
@@ -1227,7 +1227,7 @@
       "docs/HOST.md:262",
       "docs/HOST.md:270",
       "internal/accessgate/matrix.go:175",
-      "internal/accessgate/matrix.go:474",
+      "internal/accessgate/matrix.go:478",
       "internal/harnessapi/tenancy.go:7",
       "internal/harnessapi/tenancy.go:56",
       "internal/harnessapi/tenancy.go:58",
@@ -1893,12 +1893,12 @@
       "internal/fileplugin/manifest_store.go:147",
       "internal/fileplugin/read.go:13",
       "internal/fileplugin/read.go:16",
-      "internal/fileplugin/service.go:353",
-      "internal/fileplugin/service.go:574",
-      "internal/fileplugin/service.go:625",
-      "internal/fileplugin/service.go:728",
-      "internal/fileplugin/service.go:794",
-      "internal/fileplugin/service.go:1011",
+      "internal/fileplugin/service.go:377",
+      "internal/fileplugin/service.go:598",
+      "internal/fileplugin/service.go:649",
+      "internal/fileplugin/service.go:752",
+      "internal/fileplugin/service.go:818",
+      "internal/fileplugin/service.go:1035",
       "internal/fileplugin/types.go:34",
       "internal/harnessapi/task_panel.go:117",
       "internal/httpapi/server.go:257",
@@ -1964,7 +1964,7 @@
     ],
     "docs/zh/core/session-query.md": [
       "internal/fileplugin/read.go:13",
-      "internal/harnessapi/completion.go:203",
+      "internal/harnessapi/completion.go:288",
       "internal/harnessapi/models.go:111",
       "internal/harnessapi/session_query.go:45",
       "internal/harnessapi/session_query.go:49",
@@ -2020,8 +2020,8 @@
       "internal/blob/stream.go:116",
       "internal/blob/upload.go:24",
       "internal/blob/upload.go:39",
-      "internal/fileplugin/service.go:353",
-      "internal/fileplugin/service.go:849",
+      "internal/fileplugin/service.go:377",
+      "internal/fileplugin/service.go:873",
       "internal/store/rls.go:57",
       "internal/store/rls.go:259",
       "internal/store/rls.go:292",
@@ -2045,7 +2045,7 @@
       "docs/HOST.md:262",
       "docs/HOST.md:270",
       "internal/accessgate/matrix.go:175",
-      "internal/accessgate/matrix.go:474",
+      "internal/accessgate/matrix.go:478",
       "internal/harnessapi/tenancy.go:7",
       "internal/harnessapi/tenancy.go:56",
       "internal/harnessapi/tenancy.go:58",
