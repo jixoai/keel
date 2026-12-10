@@ -38,17 +38,17 @@ Recovery is a normal claim path, not a special mode
 
 | Question | Answer mechanism | Citation |
 | --- | --- | --- |
-| Which input did the dead attempt never read? | the **read watermark** persisted before any other work | `internal/agent/runner.go:295` |
-| Was this input already answered? | the **consumption fact**: a completed assistant message's `inputSeqs` | `internal/agent/runner.go:712` |
-| Did the dead attempt answer only partially? | unresolved tool calls after the newest assistant message | `internal/agent/runner.go:838` |
-| Must this exact answer be written twice? | no — the **generation id** is derived from the log, so a retried answer dedupes | `internal/agent/runner.go:639` |
+| Which input did the dead attempt never read? | the **read watermark** persisted before any other work | `internal/agent/runner.go:309` |
+| Was this input already answered? | the **consumption fact**: a completed assistant message's `inputSeqs` | `internal/agent/runner.go:721` |
+| Did the dead attempt answer only partially? | unresolved tool calls after the newest assistant message | `internal/agent/runner.go:843` |
+| Must this exact answer be written twice? | no — the **generation id** is derived from the log, so a retried answer dedupes | `internal/agent/runner.go:648` |
 | Did input arrive while the attempt was running? | `FinishRequest.ReadThrough` re-queues everything above the watermark | `internal/agent/worker.go:399` |
 
 ### At-least-once tools
 
 Tool execution across a crash is **at-least-once**: a call committed without
 its result is executed again by the successor, and the kernel keeps exactly one
-result per `toolCallId` (`internal/agent/runner.go:838`, `:942`). This is a
+result per `toolCallId` (`internal/agent/runner.go:843`, `:937`). This is a
 deliberate product contract — the framework never pretends to be exactly-once:
 
 > Idempotent effects: tools must carry their own idempotency keys
@@ -68,7 +68,7 @@ If an attempt failed terminally (provider error), the input stays owed and the
 next claim retries it. An operator or client can also re-ask a committed input
 explicitly: `POST /v1/sessions/{id}/retry` commits the same text under a new
 request id and records `retryOf` (the seq it re-asks) in the payload
-(`internal/httpapi/server.go:178`, `internal/httpapi/input_commit.go:42`).
+(`internal/httpapi/server.go:183`, `internal/httpapi/input_commit.go:42`).
 
 ## 3. Handoff: recovering across processes
 
@@ -117,7 +117,7 @@ transcript: [m1 … m40][m41 … m60][m61 … m80]      ← threshold crossed
                      │
     compaction.cutpoint / summary / tokens          internal/compaction/compact.go
                      ▼
-commit event kind=compaction                        internal/agent/runner.go:478
+commit event kind=compaction                        internal/agent/runner.go:492
   {summary, firstKept, summarized, timestamp}
                      ▼
 next request presents: [system, summary, kept messages…]
@@ -127,12 +127,12 @@ next request presents: [system, summary, kept messages…]
   document — `compaction.enabled`, `threshold`, `keepRecentTokens`
   (`docs/LOADOUT.md` §3). The model's own context window is preferred over the
   tenant default when the model declares one
-  (`internal/agent/runner.go:494`).
+  (`internal/agent/runner.go:503`).
 - **Cut point**: chosen by the compaction package's policy, pinned at a turn
   boundary, never inside a tool call/result pair
   (`internal/compaction/cutpoint.go`).
 - **Event shape**: `{summary, firstKept, summarized, timestamp}`
-  (`internal/agent/runner.go:467`); `firstKept`/`summarized` are index facts so
+  (`internal/agent/runner.go:481`); `firstKept`/`summarized` are index facts so
   a rebuild can reconstruct exactly what the request presented.
 - **Projection**: the client renders compaction as a maintenance fact
   (`compaction` in `packages/chat-surface/src/projection.ts`); an active

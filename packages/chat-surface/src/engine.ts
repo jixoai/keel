@@ -62,9 +62,17 @@ export class ChatSurfaceEngine implements SurfaceEngine {
   private resyncChain: Promise<void> = Promise.resolve();
 
   constructor(options: EngineOptions | string) {
-    this.projection = new ConversationProjection(
-      typeof options === "string" ? { sessionId: options } : options,
-    );
+    const opts = typeof options === "string" ? { sessionId: options } : options;
+    this.projection = new ConversationProjection({
+      ...opts,
+      // A committed boundary can land on paths the per-call apply result does
+      // not describe: a resync page (applyMany) whose stream copy is later a
+      // "duplicate", or an event flushed from the gap buffer. The projection
+      // reports every applied event, so the preview is cleared on all of them.
+      onApplied: (event) => {
+        if (this.endsPartial(event.kind)) this.latestPartial = null;
+      },
+    });
   }
 
   // ---------------------------------------------------------------------
@@ -88,10 +96,22 @@ export class ChatSurfaceEngine implements SurfaceEngine {
 
   apply(event: WireEvent): ApplyResult {
     const result = this.projection.apply(event);
-    if (result === "applied" && event.kind === "assistant.message") this.latestPartial = null;
+    // The projection's onApplied hook clears the partial for every applied
+    // boundary, including the gap-buffer events this call flushes.
     if (result === "applied" || result === "buffered") this.notify();
     if (result === "buffered") this.scheduleResync();
     return result;
+  }
+
+  /**
+   * The committed events that end a partial's validity. `assistant.message`
+   * commits the text the partial was previewing; `run.finished` and
+   * `run.failed` end the run — a run that ends without a message (an error,
+   * an interrupt, a cancel) must not leave its partial on screen as the next
+   * run's preview.
+   */
+  private endsPartial(kind: string): boolean {
+    return kind === "assistant.message" || kind === "run.finished" || kind === "run.failed";
   }
 
   applyMany(events: readonly WireEvent[]): number {

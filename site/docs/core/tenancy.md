@@ -46,7 +46,7 @@ one quota vocabulary per dimension" (`internal/store/byte_usage.go:181`).
 
 | Vocabulary | Dimensions | Enforced by | Refusal |
 |---|---|---|---|
-| Tenant document (`host.QuotaConfig`) | `runConcurrency`, `eventsPerMinute` | run concurrency: the durable placement gate; event rate: the kernel's in-process bucket | `429` (`internal/httpapi/server.go:873`) |
+| Tenant document (`host.QuotaConfig`) | `runConcurrency`, `eventsPerMinute` | run concurrency: the durable placement gate; event rate: the kernel's in-process bucket | `429` (`internal/httpapi/server.go:878`) |
 | `tenants` quota columns | `quota_streams`, `quota_bytes_per_sec`, `quota_storage_bytes` | the process edge, before any ledger row exists | `429` / `413` (`internal/quota/edge.go:9`) |
 
 Run concurrency is admitted durably by the placement gate while the kernel keeps only the

@@ -40,7 +40,7 @@ Go 的 `internal/` 规则意味着这些包只能被模块 `github.com/jixoai/ke
    写路径的前提下喂指标（`cmd/runtime/main.go:137`、`internal/kernel/kernel.go:592`）。
 4. `servicehost.Boot(ctx, cfg)` —— 从租户文档解析默认 loadout，经服务图引擎应用，断言运行路径服务
    全部 `ACTIVE`，并启动回收过期代际的宿主 ticker（`cmd/runtime/main.go:394`、
-   `internal/servicehost/host.go:242`）。
+   `internal/servicehost/host.go:254`）。
 5. `httpapi.New(httpapi.Config{...})` —— HTTP/SSE 壳从**服务实例**取投影与写路径句柄，而不是从全局
    （`cmd/runtime/main.go:515`）。
 
@@ -113,7 +113,7 @@ func main() {
 
 关键点由代码而非约定保证：
 
-- 运行路径上任一服务不是 `ACTIVE`，`servicehost.Boot` 就失败（`internal/servicehost/host.go:344`）；
+- 运行路径上任一服务不是 `ACTIVE`，`servicehost.Boot` 就失败（`internal/servicehost/host.go:356`）；
   半装配的图永不启动。
 - 你拿不到事件表。一切 durable 写入都走 `kern.Commit`。
 - 可以在**不带 worker** 的情况下运行装配（`Options.Worker = false`，或 `cmd/runtime -no-worker`），

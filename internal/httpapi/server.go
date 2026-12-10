@@ -135,6 +135,11 @@ type Config struct {
 	// Partials is the token-level bypass seam for the SSE handler. Nil keeps
 	// ?partials=1 a no-op.
 	Partials PartialSource
+	// WatermarkRead, if set, replaces the store's LatestEventSeq when the SSE
+	// handler pins its watermark. It exists so a test can inject a transient
+	// read failure and assert the handler does not subscribe with an
+	// unversioned snapshot.
+	WatermarkRead func(ctx context.Context, tenantID, sessionID uuid.UUID) (int64, error)
 	// Placement is the harness admission gate for a run the server starts
 	// without a user.message (POST /v1/sessions/{id}/run). The input paths are
 	// gated inside the Edge committer (placement.GatedCommitter), so they do not
@@ -1131,10 +1136,53 @@ func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) {
 	// Token-level partials are an opt-in bypass: no id line, no persistence, no
 	// effect on Last-Event-ID. A nil source (or no ?partials=1) keeps the
 	// historical behavior byte for byte.
+	//
+	// The subscription is deferred until the COMPLETE backlog through a
+	// committed watermark is written (issue #117 reviews). The resume snapshot
+	// is captured when the source is subscribed, so:
+	//
+	//   - subscribing before any backlog could hand the client a pre-boundary
+	//     draft that the backlog itself is about to reset, and later deltas
+	//     would append to the previous step;
+	//   - subscribing after only the first page is not enough either: a
+	//     boundary in a later page must be on the wire before the snapshot, or
+	//     the snapshot would seed text from after that boundary and then the
+	//     boundary would reset it, leaving the following suffixes without a
+	//     prefix.
+	//
+	// The watermark is read before the subscription and the backlog is written
+	// up to it; anything committed after that is delivered as an ordinary
+	// event by the main loop below (the wake subscription precedes both reads,
+	// so no gap can be missed).
+	wantPartials := r.URL.Query().Get("partials") == "1" && s.cfg.Partials != nil
+	partialsReady := !wantPartials
 	var partialCh <-chan PartialFrame
-	if r.URL.Query().Get("partials") == "1" && s.cfg.Partials != nil {
-		ch, cancelPartials := s.cfg.Partials.SubscribePartials(tenantID, sessionID)
-		defer cancelPartials()
+	var cancelPartials func()
+	defer func() {
+		if cancelPartials != nil {
+			cancelPartials()
+		}
+	}()
+	var partialWatermark int64
+	// watermarkSet distinguishes "not read yet" from a session whose newest
+	// seq is legitimately 0 (no events): a 0 watermark still means the backlog
+	// is complete.
+	watermarkSet := false
+	// watermarkGen is the hub generation read together with the watermark. The
+	// resume snapshot is only served if the source's epoch has not advanced
+	// since; otherwise a frame published in between would be lost.
+	var watermarkGen uint64
+	// watermarkAttempts bounds the re-fix loop below: a continuously productive
+	// stream may never quiesce, and an advisory preview must never delay the
+	// committed backlog.
+	watermarkAttempts := 0
+	subscribePartials := func(watermark int64, epoch uint64) {
+		if partialsReady {
+			return
+		}
+		partialsReady = true
+		ch, cancel := s.cfg.Partials.SubscribePartialsAt(tenantID, sessionID, watermark, epoch)
+		cancelPartials = cancel
 		partialCh = ch
 	}
 	var drainDone <-chan struct{}
@@ -1168,6 +1216,10 @@ func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) {
 	defer fallback.Stop()
 
 	for {
+		// The partial subscription waits for the backlog through a watermark
+		// that is fixed BEFORE the subscription is taken (see the comment at
+		// the declaration). The first iteration pins it; later iterations just
+		// write what was committed after it.
 		events, err := s.cfg.Store.LoadEvents(r.Context(), tenantID, sessionID, after, 200)
 		if err != nil {
 			if r.Context().Err() != nil {
@@ -1183,6 +1235,43 @@ func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) {
 			case <-time.After(250 * time.Millisecond):
 			}
 			continue
+		}
+		// Before the very first page is written, fix the watermark at the
+		// newest committed seq. Everything up to it is written by this loop;
+		// the snapshot is taken only after that, so it can never seed text
+		// from a later step than the last boundary this client has seen.
+		if wantPartials && !watermarkSet {
+			// The generation is sampled BEFORE the watermark read: a frame
+			// published while the watermark is read (or anywhere afterwards,
+			// up to the subscription) then counts as a change, so the resume
+			// snapshot cannot carry text from a step the client has no
+			// boundary for. Sampling it in this order only ever makes the
+			// gate more conservative (a publish in the window withholds the
+			// snapshot, and the queued deltas carry the preview).
+			epoch := s.cfg.Partials.Epoch(tenantID, sessionID)
+			var latest int64
+			var err error
+			if s.cfg.WatermarkRead != nil {
+				latest, err = s.cfg.WatermarkRead(r.Context(), tenantID, sessionID)
+			} else {
+				latest, err = s.cfg.Store.LatestEventSeq(r.Context(), tenantID, sessionID)
+			}
+			if err != nil {
+				// A transient read failure is not proof the session has no
+				// events: subscribing now would deliver a resume snapshot
+				// with no known watermark, letting a later boundary be
+				// seeded into it. Retry until the watermark is known.
+				s.cfg.Logger.Warn("sse watermark read retrying", "err", err)
+				select {
+				case <-r.Context().Done():
+					return
+				case <-time.After(250 * time.Millisecond):
+				}
+				continue
+			}
+			partialWatermark = latest
+			watermarkSet = true
+			watermarkGen = epoch
 		}
 		for _, ev := range events {
 			frame := fmt.Sprintf("id: %d\nevent: %s\ndata: %s\n\n", ev.Seq, ev.Kind, ev.Payload)
@@ -1206,6 +1295,33 @@ func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) {
 			}
 			fallback.Reset(fallbackInterval)
 		}
+		// Subscribe once the backlog through the watermark is on the wire
+		// (also when the page is empty, e.g. a reconnect whose cursor is
+		// already caught up). The snapshot is served only when the hub's
+		// generation still matches the one read with the watermark: a boundary
+		// committed while the backlog was being written starts a new step, and
+		// seeding the client from it would put text on screen whose boundary
+		// the client has not seen.
+		//
+		// When the generation moved, re-fix the watermark so the newer boundary
+		// is written by the next iteration and the following snapshot belongs
+		// to it. After a few attempts (a continuously productive stream may
+		// never quiesce) subscribe live-only: an advisory gap is better than a
+		// preview that contradicts the committed log.
+		if !partialsReady && watermarkSet && after >= partialWatermark {
+			switch {
+			case s.cfg.Partials.Epoch(tenantID, sessionID) == watermarkGen:
+				subscribePartials(partialWatermark, watermarkGen)
+			case watermarkAttempts < 3:
+				watermarkAttempts++
+				watermarkSet = false
+				continue
+			default:
+				// The generation is stale, so this subscription serves no
+				// snapshot (SubscribePartialsAt compares it under the lock).
+				subscribePartials(partialWatermark, watermarkGen)
+			}
+		}
 		select {
 		case <-r.Context().Done():
 			exit("done", r.Context().Err())
@@ -1228,7 +1344,9 @@ func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			// No `id:` line: a partial must never move the client's resume
-			// cursor. A reconnect replays only committed events.
+			// cursor. A reconnect replays committed events from the cursor; a
+			// resume snapshot (also id-less) may precede them only when there
+			// is no backlog to write first.
 			frame := "event: " + partial.Event + "\ndata: " + string(partial.Data) + "\n\n"
 			if _, err := w.Write([]byte(frame)); err != nil {
 				exit("partial-write", err)

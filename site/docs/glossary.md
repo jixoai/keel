@@ -37,12 +37,12 @@ sidebar: false
 | --- | --- | --- |
 | **Ledger** | The append-only event log; the only truth. Projections and checkpoints are derived from it. | `docs/KERNEL.md` |
 | **Event kind** | The closed vocabulary of durable facts — **25 registered kinds**: `user.message`, `assistant.message`, `tool.result`, `compaction`, `run.started`/`run.failed` (reserved), `run.finished` (carries a `run` key), `external.event`, the six `task.*` kinds, `fs.write`/`fs.capture`/`fs.capture_failed`, and the system kinds `config.rotated`, `placement.joined`/`placement.left`, `supervision.escalated`, `guardrail.tripped`, `resume.attempt`, `notification.ack`/`notification.push_sent`. | `internal/kernel/validate.go:46` |
-| **seq** | The per-session event sequence number; the cursor clients resume from (`id: <seq>`). | `internal/httpapi/server.go:663` |
+| **seq** | The per-session event sequence number; the cursor clients resume from (`id: <seq>`). | `internal/httpapi/server.go:668` |
 | **Session** | A conversation: one event log, at most one writer at a time. | `docs/KERNEL.md` |
 | **Run / attempt** | One execution of a session's pending work. A run can be attempted several times (retry); each attempt is claimed, fenced and settled. | `internal/kernel/lease.go`, `internal/agent/worker.go:223` |
 | **Claim / lease / epoch** | The kernel's ownership mechanism: an owner receives a lease with a fencing token `owner@epoch`; stale owners are refused. | `internal/kernel/lease.go:16` |
 | **Turn** | One model request/response cycle inside a run; a turn may include one tool batch. | `internal/loop/loop.go` |
-| **`inputSeqs`** | `assistant.message.payload.inputSeqs` — the user-message sequence numbers a request presented to the model. The consumption fact: an input is answered iff a completed assistant message references it. | `internal/agent/runner.go:712` |
+| **`inputSeqs`** | `assistant.message.payload.inputSeqs` — the user-message sequence numbers a request presented to the model. The consumption fact: an input is answered iff a completed assistant message references it. | `internal/agent/runner.go:721` |
 | **Read watermark** | The highest committed seq an attempt loaded; input above it re-queues the session at settle. | `internal/agent/worker.go:399` |
 | **`delivery: queue` / `guide`** | How a committed input is consumed: `queue` waits for the next claim; `guide` is injected into the running turn at a drain point (and degrades to `queue` when no attempt is live, visibly in the event). | `docs/KERNEL.md` §2 |
 | **Partial** | A token-level delta streamed beside the log; never stored, never replayed, carries no cursor. | `internal/httpapi/partials.go:5` |
@@ -59,7 +59,7 @@ sidebar: false
 | **Service graph** | The assembly of first-party services: capability-based dependency resolution, ordered activation, reverse-order teardown. | `internal/servicegraph/lifecycle.go:21` |
 | **Loadout** | An immutable snapshot of the assembled service set `{id, revision, version, summary, services}`, pinned per run. | `docs/LOADOUT.md` §1 |
 | **Generation** | A counter incremented once per reassembly; instances from an old generation serve in-flight runs and are retired afterwards. | `internal/servicegraph/engine.go:270`, `docs/LOADOUT.md` §4 |
-| **Selection** | The model/provider choice recorded with a run; validated against the current generation's provider configuration. | `internal/modelcfg`, `internal/agent/runner.go:321` |
+| **Selection** | The model/provider choice recorded with a run; validated against the current generation's provider configuration. | `internal/modelcfg`, `internal/agent/runner.go:335` |
 | **Assembly / row** | The configuration stack above the service graph: base → mode → preset → `config.toml`, overlaid by row id (`<plugin-id>#<row>`), last write wins; only base may add rows. | `docs/ASSEMBLY.md:41`, `docs/ASSEMBLY.md:53` |
 | **Plugin** | A Harness extension packaged as a `plugin.yaml` of one of three kinds (`in-process`/`sidecar`/`webview`), installed into a managed root and enabled through the plugin manager; lifecycle states `installed/enabled/disabled/failed/invalid` (`uninstalled` survives only in the audit trail). | `internal/pluginpkg/manifest.go:142`, `internal/harnessext/plugin_manager.go:45` |
 | **`plugin.yaml`** | The plugin package manifest: id/version/kind/layer/description/engines/provides/contributes/extensibility/requires/permissions/entry/source, validated strictly on load (an unknown field is an error, not a no-op). | `internal/pluginpkg/manifest.go:142` |
