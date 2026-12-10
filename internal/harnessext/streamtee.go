@@ -20,7 +20,11 @@ import (
 //     installs it), so a delta is published to the right session or not at all;
 //   - non-blocking producers: a slow subscriber drops frames (PartialHub), so
 //     model latency never depends on a UI consumer;
-//   - cancellation is forwarding-honest: a cancelled request ends both streams.
+//   - cancellation is forwarding-honest: a cancelled request ends both streams;
+//   - the tee does NOT own the snapshot's lifetime. The model stream's end
+//     only closes the forwarded stream; the runner's settled hook clears the
+//     preview after the run exits, i.e. after no further assistant.message can
+//     be committed.
 func StreamTee(base provider.StreamFn, hub *PartialHub) provider.StreamFn {
 	if base == nil || hub == nil {
 		return base
@@ -36,6 +40,10 @@ func StreamTee(base provider.StreamFn, hub *PartialHub) provider.StreamFn {
 		if err != nil {
 			return nil, err
 		}
+		// A legitimate new model stream for the session lifts a released
+		// tombstone: the previous release belonged to the old incarnation, and
+		// this producer is a fresh authority for the same id.
+		hub.BeginStream(scope.TenantID, scope.SessionID)
 		out := provider.NewAssistantMessageEventStream(16)
 		go func() {
 			defer out.Close()
@@ -43,7 +51,7 @@ func StreamTee(base provider.StreamFn, hub *PartialHub) provider.StreamFn {
 			for event := range upstream.Events() {
 				switch typed := event.(type) {
 				case provider.StreamTextEvent:
-					publishDelta(hub, scope, "assistant.delta", last, messageText(typed.Partial))
+					publishDelta(hub, scope, PartialAssistantDelta, last, messageText(typed.Partial))
 				case provider.StreamThinkingEvent:
 					publishDelta(hub, scope, "thinking.delta", last, messageThinking(typed.Partial))
 				}
@@ -59,24 +67,32 @@ func StreamTee(base provider.StreamFn, hub *PartialHub) provider.StreamFn {
 // publishDelta computes the suffix a partial message added since the previous
 // partial of the same kind. Providers emit cumulative partials, not deltas, so
 // the difference is what a token-level consumer wants.
+//
+// A provider that rewrites the partial (the new text is not an extension of the
+// previous one) still gets a frame, marked Replace: the frame carries the whole
+// current text rather than a suffix, so a consumer that appended the earlier
+// frames replaces its accumulation instead of gluing two drafts together.
 func publishDelta(hub *PartialHub, scope RunScope, kind string, last map[string]string, full string) {
 	previous := last[kind]
 	last[kind] = full
 	var delta string
+	replace := false
 	switch {
 	case full == previous:
 		return
 	case strings.HasPrefix(full, previous):
 		delta = full[len(previous):]
 	default:
-		// A provider that rewrites the partial (not cumulative) still gets a
-		// frame; the consumer sees the whole current text.
 		delta = full
+		replace = true
 	}
-	if delta == "" {
+	if delta == "" && !replace {
 		return
 	}
-	hub.Publish(scope.TenantID, scope.SessionID, Partial{Type: kind, Delta: delta})
+	// A rewrite to an empty text still publishes (Replace with an empty Delta):
+	// it withdraws the provider's draft, and dropping it would make the next
+	// delta append to text that no longer exists.
+	hub.Publish(scope.TenantID, scope.SessionID, Partial{Type: kind, Delta: delta, Replace: replace})
 }
 
 func messageText(message agentcore.AssistantMessage) string {

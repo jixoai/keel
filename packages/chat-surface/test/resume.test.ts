@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { ChatSurfaceEngine } from "../src/engine";
 import type { ConnectionState, EventSource, WireEvent } from "../src/types";
-import { assistantMessage, runFinished, userMessage } from "./fixtures";
+import { assistantMessage, runFinished, runStarted, userMessage } from "./fixtures";
 
 class FakeEventSource implements EventSource {
   events: WireEvent[] = [];
@@ -205,6 +205,52 @@ describe("attach / reconnect", () => {
     expect(e.partial()).toEqual({ text: "par", turnId: "t_1" });
 
     e.apply(assistantMessage(2, { text: "partial answer", inputSeqs: [1] }));
+    expect(e.partial()).toBeNull();
+  });
+
+  test("a run that ends without an assistant message clears the displayed partial", () => {
+    const e = new ChatSurfaceEngine({ sessionId: "s", now: () => 1, windowTurns: 0 });
+    e.apply(userMessage(1, "hi", { requestId: "r1" }));
+    e.applyPartial({ text: "draft from an interrupted run", turnId: "t_1" });
+    expect(e.partial()).not.toBeNull();
+
+    // An error/interrupt/cancel can end a run with no committed answer. The
+    // partial is not valid any more: leave it displayed and it becomes the
+    // next run's preview (issue #117 review P2.2).
+    expect(e.apply(runFinished(2, { stopReason: "error", errorMessage: "upstream timeout" }))).toBe("applied");
+    expect(e.partial()).toBeNull();
+
+    // The next run starts from no preview; a fresh partial is accepted.
+    e.apply(userMessage(3, "again", { requestId: "r2" }));
+    e.applyPartial({ text: "new draft", turnId: "t_2" });
+    expect(e.partial()).toEqual({ text: "new draft", turnId: "t_2" });
+    e.apply(runFinished(4, { stopReason: "done" }));
+    expect(e.partial()).toBeNull();
+  });
+
+  test("a boundary applied through a resync page clears the displayed partial", () => {
+    // Reconnect: the list resync applies the run end, and the stream's later
+    // copy returns "duplicate". The per-call apply result never says
+    // "applied", so only the projection's applied-event hook can clear the
+    // preview (issue #117 review P2.2).
+    const e = new ChatSurfaceEngine({ sessionId: "s", now: () => 1, windowTurns: 0 });
+    e.applyPartial({ text: "stale draft", turnId: "t_1" });
+    expect(e.applyMany([userMessage(1, "hi", { requestId: "r1" }), runFinished(2, { stopReason: "error" })])).toBe(2);
+    expect(e.partial()).toBeNull();
+    // The stream's copy of the same events is a duplicate and must not
+    // resurrect the draft.
+    expect(e.apply(runFinished(2, { stopReason: "error" }))).toBe("duplicate");
+    expect(e.partial()).toBeNull();
+  });
+
+  test("a boundary flushed from the gap buffer clears the displayed partial", () => {
+    const e = new ChatSurfaceEngine({ sessionId: "s", now: () => 1, windowTurns: 0 });
+    e.apply(userMessage(1, "hi", { requestId: "r1" }));
+    e.applyPartial({ text: "draft behind a gap", turnId: "t_1" });
+    // seq 3 is buffered behind the missing seq 2; the non-boundary seq 2 then
+    // releases it, and the flush — not the direct apply — is what ends the run.
+    expect(e.apply(runFinished(3, { stopReason: "done" }))).toBe("buffered");
+    expect(e.apply(runStarted(2))).toBe("applied");
     expect(e.partial()).toBeNull();
   });
 });

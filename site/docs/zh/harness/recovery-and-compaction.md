@@ -29,16 +29,16 @@ at-least-once 契约与推导式 generation id，存在的意义就是让「缺�
 
 | 问题 | 回答机制 | 出处 |
 | --- | --- | --- |
-| 死掉的 attempt 没读到哪些输入？ | 在任何其他工作之前持久化的 **read watermark** | `internal/agent/runner.go:295` |
-| 这条输入是否已被回答？ | **消费事实**：完成态 assistant 消息的 `inputSeqs` | `internal/agent/runner.go:707` |
-| 死掉的 attempt 是否只答了一半？ | 最新 assistant 消息之后未解析的工具调用 | `internal/agent/runner.go:829` |
-| 同一条答案会不会被写两次？ | 不会——**generation id** 从日志推导，重试答案自动去重 | `internal/agent/runner.go:634` |
+| 死掉的 attempt 没读到哪些输入？ | 在任何其他工作之前持久化的 **read watermark** | `internal/agent/runner.go:309` |
+| 这条输入是否已被回答？ | **消费事实**：完成态 assistant 消息的 `inputSeqs` | `internal/agent/runner.go:721` |
+| 死掉的 attempt 是否只答了一半？ | 最新 assistant 消息之后未解析的工具调用 | `internal/agent/runner.go:843` |
+| 同一条答案会不会被写两次？ | 不会——**generation id** 从日志推导，重试答案自动去重 | `internal/agent/runner.go:648` |
 | attempt 运行期间有输入到达吗？ | `FinishRequest.ReadThrough` 让水位之上的一切重新入队 | `internal/agent/worker.go:399` |
 
 ### 工具是 at-least-once
 
 跨崩溃的工具执行是 **at-least-once**：已提交调用但缺结果时，继任者会再次执行，内核保证每个
-`toolCallId` 恰好一条结果（`internal/agent/runner.go:829`、`:937`）。这是刻意的产品契约——
+`toolCallId` 恰好一条结果（`internal/agent/runner.go:843`、`:937`）。这是刻意的产品契约——
 框架从不假装 exactly-once：
 
 > 幂等效果：工具需自带幂等键（replay-safe ≠ exactly-once，框架不假装保证）。
@@ -54,7 +54,7 @@ at-least-once 契约与推导式 generation id，存在的意义就是让「缺�
 
 若 attempt 以终态失败（provider 错误），输入保持「欠着」，下一次 claim 会重试。运维或客户端
 也可以显式重问一条已提交输入：`POST /v1/sessions/{id}/retry` 以新的 request id 提交同一文本，
-并在载荷里记录 `retryOf`（它重问的 seq）（`internal/httpapi/server.go:178`、
+并在载荷里记录 `retryOf`（它重问的 seq）（`internal/httpapi/server.go:183`、
 `internal/httpapi/input_commit.go:42`）。
 
 ## 3. Handoff：跨进程恢复
@@ -99,7 +99,7 @@ at-least-once 契约与推导式 generation id，存在的意义就是让「缺�
                      │
     compaction.cutpoint / summary / tokens          internal/compaction/compact.go
                      ▼
-提交事件 kind=compaction                            internal/agent/runner.go:478
+提交事件 kind=compaction                            internal/agent/runner.go:492
   {summary, firstKept, summarized, timestamp}
                      ▼
 下一次请求呈现: [system, summary, kept messages…]
@@ -107,11 +107,11 @@ at-least-once 契约与推导式 generation id，存在的意义就是让「缺�
 
 - **触发**：compaction 服务从租户文档取设置——`compaction.enabled`、`threshold`、
   `keepRecentTokens`（`docs/LOADOUT.md` §3）。当模型声明了自己的上下文窗口时，优先采用模型
-  窗口而非租户默认值（`internal/agent/runner.go:489`）。
+  窗口而非租户默认值（`internal/agent/runner.go:503`）。
 - **切点**：由 compaction 包策略选定，钉在回合边界，绝不落在工具调用/结果配对中间
   （`internal/compaction/cutpoint.go`）。
 - **事件形状**：`{summary, firstKept, summarized, timestamp}`
-  （`internal/agent/runner.go:467`）；`firstKept`/`summarized` 是索引事实，重建时可精确复原
+  （`internal/agent/runner.go:481`）；`firstKept`/`summarized` 是索引事实，重建时可精确复原
   请求当时呈现的内容。
 - **投影**：客户端把压缩渲染为维护事实（`compaction`，见
   `packages/chat-surface/src/projection.ts`）；压缩进行中会标记会话忙碌并阻止队列排空

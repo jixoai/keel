@@ -25,7 +25,7 @@ the event that named it, and bytes no committed event references are garbage.
 | Path projection | `file_manifest` (`internal/store/schema.sql:855`) | none — payloads carry `blobId` / `fileId` |
 | Snapshot | `session_snapshot` records the tree hash at a `seq` (`internal/store/schema.sql:871`) | per-blob `expires_at`, reference rows keyed by event seq |
 | Bytes | layerfs CAS, two object kinds: file bytes and canonical tree listings (`internal/layerfs/doc.go:5`) | PG 64KiB chunks or local CAS large objects |
-| Written by | the file plugin (`keel.file.read/write/edit/capture`) | `POST /v1/files` (`internal/httpapi/server.go:257`) |
+| Written by | the file plugin (`keel.file.read/write/edit/capture`) | `POST /v1/files` (`internal/httpapi/server.go:262`) |
 | Settled by | `fs.write`, `fs.capture` events | event append automatically retains a referenced blob (`docs/BLOB-LIFECYCLE.md:33`) |
 | Garbage collection | `Collect` sweeps unreferenced objects past the retention window; not scheduled by the current shell (`internal/layerfs/store.go:27`) | TTL policy + orphan CAS scan (`docs/BLOB-LIFECYCLE.md:69`) |
 
@@ -131,7 +131,7 @@ which only visits `<2-hex>/<2-hex>/<64-hex>` files older than the grace window a
 |---|---|---|
 | TTL sweep | `KEEL_BLOB_GC_INTERVAL=1m` | claim expired, unreferenced, complete rows (`internal/blob/gc.go:86`) |
 | Orphan CAS scan | `KEEL_BLOB_ORPHAN_INTERVAL=30m`, grace 1h | retry unlinks and crash leftovers (`docs/BLOB-LIFECYCLE.md:109`) |
-| Thumbnail scan | `KEEL_BLOB_THUMB_INTERVAL=30s` | claim `pending` thumbnails (`cmd/keel/serve.go:1682`) |
+| Thumbnail scan | `KEEL_BLOB_THUMB_INTERVAL=30s` | claim `pending` thumbnails (`cmd/keel/serve.go:1695`) |
 
 ## 7. Thumbnails
 
@@ -147,7 +147,7 @@ ordinary blob row (`image/png`), so it uses the same storage and tenant path as 
 | Orphan safety net | `expires_at = now + 24h` | `internal/blob/thumb.go:61` |
 
 `GET /v1/files/{id}/thumbnail` answers `200` (ready, PNG), `202` (pending), `404` (no thumbnail
-for this blob) or `409` (failed, or ready without an object) (`internal/httpapi/server.go:1336`).
+for this blob) or `409` (failed, or ready without an object) (`internal/httpapi/server.go:1548`).
 
 ## 8. Quota
 
@@ -201,9 +201,9 @@ Configuration that matters:
 
 | Setting | Effect | Anchor |
 |---|---|---|
-| `KEEL_CAS_DIR` | CAS root for large blobs and layerfs; unset = ephemeral temp root with a warning | `cmd/keel/serve.go:3568` |
-| `KEEL_BLOB_GC_INTERVAL` / `KEEL_BLOB_ORPHAN_INTERVAL` | TTL sweep and orphan scan cadence | `cmd/keel/serve.go:1686` |
-| `KEEL_BLOB_THUMB_INTERVAL` | thumbnail scan cadence | `cmd/keel/serve.go:1682` |
+| `KEEL_CAS_DIR` | CAS root for large blobs and layerfs; unset = ephemeral temp root with a warning | `cmd/keel/serve.go:3587` |
+| `KEEL_BLOB_GC_INTERVAL` / `KEEL_BLOB_ORPHAN_INTERVAL` | TTL sweep and orphan scan cadence | `cmd/keel/serve.go:1699` |
+| `KEEL_BLOB_THUMB_INTERVAL` | thumbnail scan cadence | `cmd/keel/serve.go:1695` |
 | `tenants.quota_storage_bytes` | per-tenant storage ceiling, `0` = unlimited | `internal/store/schema.sql:703` |
 
 ## 10. Where the details live

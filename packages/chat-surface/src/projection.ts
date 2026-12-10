@@ -51,6 +51,14 @@ export interface ProjectionOptions {
   now?: () => number;
   /** Diagnostics hook for malformed payloads (never throws out of apply). */
   onError?: (event: WireEvent, error: unknown) => void;
+  /**
+   * Called for every event that actually lands in the projection, whichever
+   * path applied it: a direct `apply`, an `applyMany` page, or the flush of
+   * events that were buffered behind a gap. The engine uses it to clear a
+   * displayed partial when a committed boundary arrives on any of those paths;
+   * the per-call apply result alone misses resync pages and gap flushes.
+   */
+  onApplied?: (event: WireEvent) => void;
 }
 
 interface PendingInput {
@@ -102,6 +110,7 @@ export class ConversationProjection {
   private readonly windowTurns: number;
   private readonly now: () => number;
   private readonly onError?: (event: WireEvent, error: unknown) => void;
+  private readonly onApplied?: (event: WireEvent) => void;
 
   private turns: TurnView[] = [];
   private readonly turnById = new Map<string, TurnView>();
@@ -139,6 +148,7 @@ export class ConversationProjection {
     this.windowTurns = opts.windowTurns ?? DEFAULT_WINDOW_TURNS;
     this.now = opts.now ?? (() => Date.now());
     this.onError = opts.onError;
+    this.onApplied = opts.onApplied;
   }
 
   get lastSeq(): number {
@@ -434,6 +444,10 @@ export class ConversationProjection {
   private applyOrdered(event: WireEvent): void {
     this.lastSeqValue = event.seq;
     try {
+      // Every path that lands an event goes through here (direct apply, a
+      // resync page, or the gap-buffer flush), so this is the one place a
+      // consumer can observe the full applied range.
+      this.onApplied?.(event);
       switch (event.kind) {
         case "user.message":
           this.onUserMessage(event);

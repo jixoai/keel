@@ -1,7 +1,7 @@
 # 创造模式
 
 > **已实现**：`keel.creation` 是内置插件，提供六个动作，与除 `keel.testkit` 外的所有内置插件
-> 一样默认启用（`internal/harnessext/creation.go:91`、`cmd/keel/serve.go:3201`），并按
+> 一样默认启用（`internal/harnessext/creation.go:91`、`cmd/keel/serve.go:3220`），并按
 > webview + react + solid-glass 模板脚手架（`plugins/templates/webview-react-solidglass/`）。
 > **Deferred**：端到端门 G8——「一句话 → 运行中的插件」——尚未通过
 > （`openspec/changes/archive/2026-11-24-keel-harness-v2/DISPOSITION.md:20`）。本页描述已交付
