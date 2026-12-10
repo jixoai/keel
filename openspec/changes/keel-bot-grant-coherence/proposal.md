@@ -48,13 +48,17 @@ Fixes: jixoai/keel#132.
 两个 Bot 可以共享一个 Profile/Account（`POST /v1/bots` 接受已有 `profileId`），盲替换会撤销
 另一个 Bot 的授权。授权变更因此要求该 Profile/Account 独占（kind=bot、唯一 Profile、无其他
 Bot 使用同一 Profile），否则 `invalid_arguments` 点名共享的 profile 与 Bot，且不写任何 grant。
+独占判定在写入事务内、无 LIMIT 计数并锁住 Profile 行，任何有界列表都不算证明；完整 Harness
+先验证，grant 替换与 Harness 写入同事务提交；调用者 authority 在事务前即时重读。
 
 ### T3 默认值自洽
 
 `create_bot` 省略 `permissions` 且 `tools` 非空时，从请求的 tools 推导所需键
 （bash→shell.exec + file.write(checkpoint)，read→file.read，write/edit→file.write，
 aggregate tool 展开全部 action 键），与调用者 effective 集合求交后授予；缺键则
-`permission_denied` 点名键名。`permissions: []` 显式为空且有 tools → `invalid_arguments`
+`permission_denied` 点名键名。不在 builtin 目录里的工具（media/plugin extras）没有可推导
+键：必须 `invalid_arguments` 点名工具并要求显式 permissions，MUST NOT 当作“不需要键”。
+`permissions: []` 显式为空且有 tools → `invalid_arguments`
 说明“全部不可用”并列出需要的键。工具描述与 schema 同步写明“空权限=deny-all”。
 
 ### T4 产物取回

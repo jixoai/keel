@@ -60,7 +60,10 @@ deployment actually serves. Because an empty Harness permission narrowing is
 deny-all (not inheritance), `create_bot` MUST derive the keys its declared
 tools need when `permissions` is omitted and `tools` is non-empty, MUST refuse
 a derived key the caller does not hold, and MUST refuse explicit empty
-permissions while tools are declared. Every explicitly requested permission key
+permissions while tools are declared. A tool outside the builtin catalog
+(media/plugin extras) has no derivable key: `create_bot` MUST refuse that
+derivation request and require the permissions to be listed explicitly.
+Every explicitly requested permission key
 MUST already be held by the caller at its effective scope, and the new grant
 MUST use that scope capped at tenant; the tool MUST refuse an unknown key or a
 key the caller does not hold. A Bot MUST never receive cross-tenant (`all`)
@@ -74,10 +77,21 @@ Replacing grants edits the Profile Account's direct grants, so `update_bot`
 MUST refuse a permission change when that Profile/Account is not exclusive to
 the Bot (a shared profile, another Profile on the same Account, or a non-bot
 account), naming the shared profile and refusing without writing any grant.
+The exclusivity check MUST be authoritative and run inside the same transaction
+as the grant write: it MUST NOT treat a bounded list page as proof, MUST count
+Bots/Profiles without a LIMIT, and MUST lock the Profile row so a concurrent
+create cannot interleave. The complete new Harness MUST validate (including
+tool/permission coherence) before any grant change, and the grant replacement
+and Harness write MUST commit together: a refused or failed repair leaves the
+old grants and the old Harness in place. The caller's authority MUST be
+re-read immediately before that transaction; a revocation between resolution
+and write MUST refuse, not persist.
 `archive_bot` MUST retire a Bot one-way.
 
 `list_bots` MUST return each visible Bot's `tools` and its effective permission
-set (Account grants ∩ Harness). `list_permissions` MUST return the closed
+set (Account grants ∩ Harness). When that effective set cannot be read it MUST
+mark the permissions unavailable instead of echoing the Harness list.
+`list_permissions` MUST return the closed
 permission catalog with each key's display name, risk and allowed scopes joined
 with the caller's own held subset (optionally only held keys).
 
@@ -85,7 +99,10 @@ with the caller's own held subset (optionally only held keys).
 the caller holds, MUST require at least one captain, and MUST seal the TeamBot
 content before the write. `create_team` and `update_team` MUST return per-member
 diagnostics `{botId, effectiveTools, unusableTools}` and MUST refuse a roster
-whose members are all unusable. `update_team` MUST preserve the revision/content
+whose members are all unusable. A member with no declared tools MUST be treated
+as unusable (it cannot do team work), and an unreadable effective-authority
+source MUST fail the preflight closed rather than substituting the Harness list.
+`update_team` MUST preserve the revision/content
 hash compare-and-swap: the stored document is rebuilt and re-sealed so revision
 advances strictly, and a stale `expectedRevision` is a conflict.
 `archive_team` MUST retire a TeamBot one-way.

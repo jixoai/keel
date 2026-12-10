@@ -365,7 +365,7 @@
       "718": "f5e73e909fb2d76804b0315101acc5fdc0249fdf0bf5d8690c9ba6d642b8221a"
     },
     "internal/harnessapi/completion.go": {
-      "288": "019eedb46389f82fe3bcc595840a006c0f44d33df475d90d9f808d41cbec5c8f"
+      "296": "019eedb46389f82fe3bcc595840a006c0f44d33df475d90d9f808d41cbec5c8f"
     },
     "internal/harnessapi/ext.go": {
       "63": "656ad7591657e8f8dcd5288e9eff7a2c7f4e38f6bf29f520b0f79ca29442c787",
@@ -1148,7 +1148,7 @@
     ],
     "docs/core/session-query.md": [
       "internal/fileplugin/read.go:13",
-      "internal/harnessapi/completion.go:288",
+      "internal/harnessapi/completion.go:296",
       "internal/harnessapi/models.go:111",
       "internal/harnessapi/session_query.go:45",
       "internal/harnessapi/session_query.go:49",
@@ -1964,7 +1964,7 @@
     ],
     "docs/zh/core/session-query.md": [
       "internal/fileplugin/read.go:13",
-      "internal/harnessapi/completion.go:288",
+      "internal/harnessapi/completion.go:296",
       "internal/harnessapi/models.go:111",
       "internal/harnessapi/session_query.go:45",
       "internal/harnessapi/session_query.go:49",

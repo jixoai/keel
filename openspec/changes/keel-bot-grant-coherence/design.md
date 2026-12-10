@@ -48,10 +48,10 @@ Bot 的有效权限 = Account grants ∩ Harness permissions（`internal/access`
 
 domain 侧保存一份 builtin tool→key 目录（避免 `botteam` 依赖 `toolsurface`）。漂移测试逐行
 比对 `toolsurface.ToolPermissionManifest()`，并对 builtin 工具反向逐 action 比对，任何
-新增/改键都会让副本失效。catalog 之外的工具（plugin-published、media、owner）不参与 builtin
-推导：插件工具在运行时由 `plugin.invoke` 门控，media/owner 的键由 toolauth 在每次调用时读取
-运行时目录。把运行时的 key 复制到 domain 是后续扩展，不在本 change；因此声明这些工具时
-permissions 仍需显式给出（这是已知限制，PR 中记录）。
+新增/改键都会让副本失效。catalog 之外的工具（plugin-published、media、owner）没有可推导的
+builtin 键：`create_bot` 在 permissions 省略时必须拒绝并点名该工具、要求显式列出权限；把
+“推导不到”当成“不需要键”会再次造出 deny-all Bot。这些工具的运行时键仍由 toolauth 在每次
+调用时读取运行时目录。把运行时的 key 复制到 domain 是后续扩展，不在本 change。
 
 ### D3. 检索原语：read {sessionId}，双 requirement，hash 来自 manifest
 
@@ -68,7 +68,7 @@ permissions 仍需显式给出（这是已知限制，PR 中记录）。
 
 `read` 无 `sessionId`（或等于 ambient）时 requirement 仍只有一条，其他工具完全不受影响。
 
-### D4. 共享 Profile/Account：授权替换要求独占
+### D4. 共享 Profile/Account：授权替换要求独占且原子
 
 `POST /v1/bots` 接受已有 `profileId`，因此两个 Bot 可以共用一个 Profile/Account，多个
 Profile 也可以指向同一 Account。`update_bot` 的授权替换编辑的是 Account 的 direct grants，
@@ -79,6 +79,12 @@ Profile 也可以指向同一 Account。`update_bot` 的授权替换编辑的是
 的声明脱节。独占检查（kind=bot、唯一 Profile、无其他 Bot 使用同一 Profile）语义简单、失败
 可见：拒绝时 `invalid_arguments` 点名共享的 profile/Bot，并提示用 `create_bot` 的独立账号或
 走身份 API。
+
+独占检查 MUST 在写入事务内、无 LIMIT 地计数并锁住 Profile 行（PG `FOR UPDATE`，SQLite
+tenant write tx），因为任何有界列表都不能证明独占；一个在扫描之后创建的共享者必须被锁串行化。
+完整的 Harness（含 coherence）先验证，随后 grant 替换与 Bot 文档在同一个事务提交；调用者
+authority 在事务前即时重读，解析与写入之间被撤销的调用必须拒绝。`create_bot` 的 grants 也用
+单事务批量写入（失败归档刚创建的 Bot），避免半套授权。
 
 ### D5. 管理面与审计成对
 

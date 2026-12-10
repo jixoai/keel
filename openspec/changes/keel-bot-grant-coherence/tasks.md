@@ -61,3 +61,22 @@
 - [x] 5.3 `go test ./internal/botteam ./internal/harnessapi ./internal/toolauth ./internal/fileplugin ./internal/accessgate ./internal/toolsurface ./internal/httpapi`。
 - [x] 5.4 全量 `go test -race -p 1 -timeout 30m ./...`（记录已知无关 flake 与跳过项）。
 - [x] 5.5 OpenSpec delta + `openspec validate keel-bot-grant-coherence --strict`。
+
+## 6. Review follow-ups（PR #134 P1/P2）
+
+- [x] 6.1 P1 共享 profile：store 事务内无 LIMIT 计数 Bot/Profile 并锁 Profile 行；SQLite >500
+      Bot 测试证明独占判定不依赖分页；共享 Bot 的 grant 不变。
+- [x] 6.2 P1 授权写入原子：`CreateAccountGrants` / `UpdateBotWithGrantReplacement` 单事务；
+      写前即时重读调用者 authority；撤销窗口测试与半套 grant 回滚测试。
+- [x] 6.3 P1 先验证后写：`update_bot` 完整 Harness（含 coherence）先通过，再同事务写
+      grants + 文档；被拒绝调用后 grants 与 Harness byte-identical 测试。
+- [x] 6.4 P2 内容路由在任何 manifest 查询前执行 `MaxReadPathBytes` 上界并 400。
+- [x] 6.5 P2 extras（media/plugin）无可推导键时 `invalid_arguments` 点名工具并要求显式
+      permissions；`image_generate` 正反例测试；描述同步。
+- [x] 6.6 P2 零工具成员视为不可用；全员不可用拒绝。
+- [x] 6.7 P2 effective authority 读取失败不再回退 Harness 列表：`list_bots`
+      `permissionsAvailable:false`，preflight fail closed；注入错误测试。
+- [x] 6.8 P2 toolauth：`update_bot` 携带 `permissions` 时要求 `bot.manage` +
+      `account.permission.grant`；toolauth requirement 测试。
+- [x] 6.9 回归：affected package tests、`go test -race -p 1 ./...`、`gofmt`/`go vet`、
+      `openspec validate --strict`、`check-citations`。
