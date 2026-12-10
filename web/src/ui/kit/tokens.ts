@@ -455,8 +455,8 @@ export const column = {
   filter: 120,
   /** 140px — a filter/field pair's floor. */
   filterWide: 140,
-  /** 360px — a scope list's ceiling on a phone (the groups change list). */
-  ceiling: 360,
+  /** 260px — a scope list's ceiling on a phone (the groups change list). */
+  ceiling: 260,
   /** 220px — a filter/select pair's upper bound. */
   fieldMax: 220,
 } as const;
