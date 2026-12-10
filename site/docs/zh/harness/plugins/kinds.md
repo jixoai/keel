@@ -15,7 +15,7 @@
 | `webview` | 宿主 WebView 中的 UI | `ui/` 包（可带 sidecar 后端） | UI 沙箱 + 桥 | 仪表盘、面板、创造模式产物 |
 
 本构建能*装载*哪些 kind 是第二个问题，由 loaders 映射回答。`keel serve` 只注册一个
-loader——sidecar loader（`cmd/keel/serve.go:3268`），而 `loaderForKind` 还会把带
+loader——sidecar loader（`cmd/keel/serve.go:3273`），而 `loaderForKind` 还会把带
 `entry.command` 的 `webview` 包也路由给它（`internal/harnessext/plugin_manager_ops.go:409`）。
 不带后端的 `webview` 包没有任何运行时面：启用它只是为受托管 UI 开门，装配为空
 （`internal/harnessext/plugin_manager_ops.go:447`）。从磁盘装进来的 `in-process` 包没有
@@ -32,7 +32,7 @@ build」返回 `409`（`internal/harnessext/plugin_manager.go:64`）。
 `keel.file`、`keel.model`、`keel.bot`、`keel.team-bot`、`keel.spill`、`keel.tasks`、
 `keel.shell`、`keel.approval`、`keel.notify`、`keel.creation`、`keel.example` 与
 `keel.testkit`。除 `keel.testkit`（E2E grant 过滤夹具）外全部默认启用
-（`cmd/keel/serve.go:3236`）。内置插件可经 API 停用，但不能卸载、也不能从包升级：它们的行
+（`cmd/keel/serve.go:3241`）。内置插件可经 API 停用，但不能卸载、也不能从包升级：它们的行
 标记 `bundled: true`，动作被拒（`internal/harnessext/plugin_manager_ops.go:824`）。
 
 ## 2. `sidecar`
