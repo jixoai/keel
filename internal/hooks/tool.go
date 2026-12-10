@@ -74,6 +74,16 @@ func (t *wrappedTool) Description() string { return t.tool.Description() }
 func (t *wrappedTool) Schema() json.RawMessage {
 	return t.tool.Schema()
 }
+
+// ValidationSchema preserves the inner tool's harness validation contract
+// across the hook wrapper: a tool that advertises an enum but validates
+// permissively keeps that split when registered.
+func (t *wrappedTool) ValidationSchema() json.RawMessage {
+	if validator, ok := t.tool.(interface{ ValidationSchema() json.RawMessage }); ok {
+		return validator.ValidationSchema()
+	}
+	return t.tool.Schema()
+}
 func (t *wrappedTool) ExecutionMode() agentcore.ToolExecutionMode {
 	return t.tool.ExecutionMode()
 }

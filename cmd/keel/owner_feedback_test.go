@@ -10,6 +10,7 @@ import (
 
 	"github.com/jixoai/keel/internal/access"
 	"github.com/jixoai/keel/internal/agentcore"
+	"github.com/jixoai/keel/internal/agenttool"
 	"github.com/jixoai/keel/internal/store"
 	"github.com/jixoai/keel/internal/toolsurface"
 )
@@ -459,6 +460,43 @@ func TestOwnerToolEveryErrorPathCarriesHint(t *testing.T) {
 				t.Fatalf("%s: error has no hint: %+v", test.name, problem)
 			}
 		})
+	}
+}
+
+// The unknown action must reach the owner backend on the model path, where the
+// typed owner envelope (code, availableActions, hint, next_action) is built.
+// A schema enum would make generic validation answer with an untyped
+// ValidationErrorResult whose structured content is null.
+func TestOwnerToolModelPathUnknownActionIsTyped(t *testing.T) {
+	backend, ctx, _, _ := ownerToolTestBackend(t)
+	outcome := agenttool.RunToolCall(ctx, agentcore.AgentToolCall{
+		ID: "call-unknown", Name: toolsurface.Owner,
+		Arguments: json.RawMessage(`{"action":"delete_everything"}`),
+	}, agenttool.RunToolCallOptions{Tools: []agentcore.AgentTool{toolsurface.NewOwnerTool(backend)}})
+	if !outcome.IsError {
+		t.Fatal("unknown owner action did not produce an error outcome")
+	}
+	if outcome.Result.StructuredContent == nil {
+		t.Fatalf("model-path unknown action returned an untyped result (structured=null): content=%q details=%#v",
+			agentcore.ContentToText(outcome.Result.Content), outcome.Result.Details)
+	}
+	problem := decodeOwnerError(t, outcome.Result.StructuredContent)
+	if problem["code"] != toolsurface.CodeUnknownAction {
+		t.Fatalf("code = %v, want %s", problem["code"], toolsurface.CodeUnknownAction)
+	}
+	if hint := ownerString(t, problem, "hint"); !containsAll(hint, "closed action set", "update_bot") {
+		t.Fatalf("unknown-action hint does not teach the closed set:\n%s", hint)
+	}
+	next := ownerMap(t, problem, "next_action")
+	if next["tool"] != toolsurface.Owner || next["action"] != toolsurface.ActionListPermissions {
+		t.Fatalf("next_action = %+v, want owner.list_permissions", next)
+	}
+	available := ownerStringList(t, problem, "availableActions")
+	if len(available) != len(toolsurface.OwnerActions()) {
+		t.Fatalf("availableActions = %v, want %v", available, toolsurface.OwnerActions())
+	}
+	if !containsAll(toolsurface.NewOwnerTool(nil).Description(), "closed action set") {
+		t.Fatal("owner description no longer states the closed action set")
 	}
 }
 

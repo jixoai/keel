@@ -152,7 +152,8 @@ func (b *ownerToolBackend) Invoke(ctx context.Context, action string, args json.
 		return b.listPermissions(ctx, principal, args)
 	default:
 		return ownerRefusal(toolsurface.CodeUnknownAction,
-			fmt.Sprintf("unknown action %q", action), nil)
+			fmt.Sprintf("unknown action %q", action),
+			map[string]any{"availableActions": toolsurface.OwnerActions()})
 	}
 }
 

@@ -7,10 +7,11 @@ import (
 	"testing"
 
 	"github.com/jixoai/keel/internal/agentcore"
+	"github.com/jixoai/keel/internal/agenttool"
 )
 
-// The owner schema must expose the capability boundary as data: the action
-// property is an enum of the closed set, not a free-form string.
+// The model-facing owner schema must expose the capability boundary as data:
+// the action property is an enum of the closed set, not a free-form string.
 func TestOwnerSchemaEnumeratesClosedActionSet(t *testing.T) {
 	var schema struct {
 		Properties map[string]struct {
@@ -31,6 +32,34 @@ func TestOwnerSchemaEnumeratesClosedActionSet(t *testing.T) {
 		if action.Enum[index] != want {
 			t.Fatalf("enum[%d] = %q, want %q", index, action.Enum[index], want)
 		}
+	}
+}
+
+// The harness-enforced schema MUST leave action open: an enum there would be
+// rejected by generic validation before Execute and replace the typed owner
+// envelope (code, availableActions, hint, next_action) with an untyped
+// ValidationErrorResult whose structured content is null.
+func TestOwnerValidationSchemaLeavesActionOpen(t *testing.T) {
+	var schema struct {
+		Properties map[string]struct {
+			Enum []string `json:"enum"`
+		} `json:"properties"`
+	}
+	if err := json.Unmarshal(ownerValidationSchema(), &schema); err != nil {
+		t.Fatal(err)
+	}
+	action, ok := schema.Properties["action"]
+	if !ok {
+		t.Fatal("owner validation schema has no action property")
+	}
+	if len(action.Enum) != 0 {
+		t.Fatalf("validation action enum = %v, want no enum (it would preempt the typed unknown_action envelope)", action.Enum)
+	}
+	if got := agenttool.ValidationSchemaOf(NewOwnerTool(nil)); string(got) != string(ownerValidationSchema()) {
+		t.Fatalf("NewOwnerTool validation schema = %s, want the open schema", got)
+	}
+	if got := agenttool.ValidationSchemaOf(&actionTool{schema: ownerSchema()}); string(got) != string(ownerSchema()) {
+		t.Fatal("a tool without a validation schema must fall back to its advertised schema")
 	}
 }
 
@@ -115,7 +144,7 @@ func TestWithFeedbackAddsStateWithoutRenaming(t *testing.T) {
 
 // Unknown actions remain typed and now teach the closed set in prose.
 func TestUnknownActionCarriesHint(t *testing.T) {
-	tool := NewOwnerTool(&recordingOwnerBackend{})
+	tool := NewOwnerTool(&refusingOwnerBackend{})
 	result, err := tool.Execute(context.Background(), "call-1",
 		json.RawMessage(`{"action":"delete_everything"}`), nil)
 	if err != nil {

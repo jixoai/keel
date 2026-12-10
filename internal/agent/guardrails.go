@@ -379,6 +379,9 @@ type guardedTool struct {
 func (t guardedTool) Name() string            { return t.inner.Name() }
 func (t guardedTool) Description() string     { return t.inner.Description() }
 func (t guardedTool) Schema() json.RawMessage { return t.inner.Schema() }
+func (t guardedTool) ValidationSchema() json.RawMessage {
+	return agenttool.ValidationSchemaOf(t.inner)
+}
 func (t guardedTool) ExecutionMode() agentcore.ToolExecutionMode {
 	return t.inner.ExecutionMode()
 }

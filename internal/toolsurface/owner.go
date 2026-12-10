@@ -68,16 +68,26 @@ const ownerToolDescription = "Owner administration over a closed action set: cre
 	"Registration of this product extra is what gives the Owner Bot a model-callable path; every action is " +
 	"permission-gated like any other tool."
 
+const ownerSchemaExtra = `, "name":{"type":"string"}, "instruction":{"type":"string"}, "botId":{"type":"string"}, ` +
+	`"modelKind":{"type":"string"}, "providerId":{"type":"string"}, "modelId":{"type":"string"}, ` +
+	`"permissions":{"type":"array","items":{"type":"string"},"description":"Empty means deny-all: a Bot with tools but no permissions cannot use them."}, ` +
+	`"tools":{"type":"array","items":{"type":"string"}}, ` +
+	`"mission":{"type":"string"}, ` +
+	`"roster":{"type":"array","items":{"type":"object","properties":{"botId":{"type":"string"},"role":{"type":"string"}},` +
+	`"required":["botId","role"]}}, "teamBotId":{"type":"string"}, "expectedRevision":{"type":"integer","minimum":0}, ` +
+	`"held":{"type":"boolean","description":"list_permissions: return only the caller's own held keys."}, ` +
+	`"includeArchived":{"type":"boolean"}, "limit":{"type":"integer","minimum":0}`
+
 func ownerSchema() json.RawMessage {
-	return schemaWithActions(ownerActions, `, "name":{"type":"string"}, "instruction":{"type":"string"}, "botId":{"type":"string"}, `+
-		`"modelKind":{"type":"string"}, "providerId":{"type":"string"}, "modelId":{"type":"string"}, `+
-		`"permissions":{"type":"array","items":{"type":"string"},"description":"Empty means deny-all: a Bot with tools but no permissions cannot use them."}, `+
-		`"tools":{"type":"array","items":{"type":"string"}}, `+
-		`"mission":{"type":"string"}, `+
-		`"roster":{"type":"array","items":{"type":"object","properties":{"botId":{"type":"string"},"role":{"type":"string"}},`+
-		`"required":["botId","role"]}}, "teamBotId":{"type":"string"}, "expectedRevision":{"type":"integer","minimum":0}, `+
-		`"held":{"type":"boolean","description":"list_permissions: return only the caller's own held keys."}, `+
-		`"includeArchived":{"type":"boolean"}, "limit":{"type":"integer","minimum":0}`)
+	return schemaWithActions(ownerActions, ownerSchemaExtra)
+}
+
+// ownerValidationSchema is what the harness enforces. Action stays a plain
+// string so an out-of-set call reaches the owner backend and returns its typed
+// envelope (availableActions, hint, next_action); the advertised ownerSchema
+// keeps the enum so the model still sees the capability boundary.
+func ownerValidationSchema() json.RawMessage {
+	return schema(ownerSchemaExtra)
 }
 
 // NewOwnerTool builds the aggregate owner tool. The backend may be nil in a
@@ -85,10 +95,15 @@ func ownerSchema() json.RawMessage {
 // not_wired instead of disappearing.
 func NewOwnerTool(backend OwnerBackend) agentcore.AgentTool {
 	return &actionTool{
-		name:        Owner,
-		description: ownerToolDescription,
-		schema:      ownerSchema(),
-		actions:     ownerActions,
+		name:             Owner,
+		description:      ownerToolDescription,
+		schema:           ownerSchema(),
+		validationSchema: ownerValidationSchema(),
+		actions:          ownerActions,
+		// The owner refusal vocabulary is richer than the generic unknown_action
+		// helper: it carries a hint and next_action naming the repair. Delegate
+		// an out-of-set action to the backend so the model gets that envelope.
+		unknownToRun: true,
 		// Creating an account/profile/bot chain is a multi-write identity
 		// mutation. Keeping the batch sequential prevents two creates from
 		// racing each other inside one model turn.
