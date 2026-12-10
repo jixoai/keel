@@ -162,8 +162,8 @@ MUST NOT 按字节截断 CJK 键。
 
 `receipt.Deduped` 的重复提交 MUST NOT 重新 apply 旧事件到投影；写响应 MUST 读回
 `projection.GetCard` 的当前卡。更旧的事件 MUST NOT 改回 `title`/`status`/`parentTaskId`，
-也 MUST NOT 推进 `updated_at`。只有投影缺失（commit 与投影之间的崩溃窗口）时才允许
-重新投影该事件作为修复，且 MUST NOT 新建第二张卡。
+也 MUST NOT 推进 `updated_at`。只有投影缺失或投影 `updatedSeq` 落后于该事件（commit 与投影
+之间的崩溃窗口）时才允许重新投影该事件作为修复，且 MUST NOT 新建第二张卡。
 
 #### Scenario: create 重放于 update 之后
 - **WHEN** 卡已更新标题/状态后，用原幂等键重放 create

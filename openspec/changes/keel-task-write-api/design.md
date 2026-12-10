@@ -60,7 +60,8 @@ parent 的「必须在本会话」由 `CreateInput/UpdateInput.ParentSessionID` 
 重复请求命中内核 `KeyTask` 幂等空间：同内容返回同一 receipt（`Deduped`），不同内容返回
 `ErrKeyConflict` → HTTP 409。未带幂等键时保持「每次调用是新事实」。
 `Create`/`Update`/`Close` 在 `receipt.Deduped` 时 MUST 读回 `projection.GetCard` 作为响应，
-不得重新 apply 旧事件；投影缺失（commit 与投影之间的崩溃窗口）才落回 `project` 修复。
+不得重新 apply 旧事件；投影缺失或 `UpdatedSeq` 落后于该事件（commit 与投影之间的崩溃窗口）
+才落回 `project` 修复。
 
 ### D4. 权限用 `task.write`，资源是会话
 

@@ -74,9 +74,10 @@
 
 ## 7. 独立复核修复（2026-12-10）
 
-- [x] 7.1 P1-1：`receipt.Deduped` 时 `Create/Update/Close` 读回 `projection.GetCard`，
-      不再重放旧事件；`applyCardChange` 与 PG/SQLite 的 `parent_task_id`/`updated_at`
-      upsert 受 `updated_seq` 保护。验证：新增 3 个 HTTP 回归（create 重放于 update/close/
+- [x] 7.1 P1-1：`receipt.Deduped` 时 `Create/Update/Close` 读回 `projection.GetCard`
+      （仅当投影已到达该事件 seq）作为响应，不再重放旧事件；投影缺失或落后时才 `project`
+      修复；`applyCardChange` 与 PG/SQLite 的 `parent_task_id`/`updated_at` upsert 受
+      `updated_seq` 保护。验证：新增 3 个 HTTP 回归（create 重放于 update/close/
       reparent 之后）+ PG/SQLite store 单测（parent 不回退、updated_at 不动）。
 - [x] 7.2 P1-2：create/update 拒绝 `status:"closed"` → 400 并指向 `/close`；spec 新增
       requirement/scenario；测试覆盖两种入口与「不追加事件」。

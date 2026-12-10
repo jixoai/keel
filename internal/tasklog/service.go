@@ -206,7 +206,7 @@ func (s *Service) Create(ctx context.Context, scope kernel.Scope, in CreateInput
 		// it. Re-applying the old payload would roll the card back (a later
 		// update/close/reparent must win) and move UpdatedAt. Return the
 		// projection's current truth instead.
-		if card, found, err := s.replayCard(ctx, scope, taskID); err != nil {
+		if card, found, err := s.replayCard(ctx, scope, taskID, event.Seq); err != nil {
 			return Card{}, err
 		} else if found {
 			return card, nil
@@ -259,7 +259,7 @@ func (s *Service) Update(ctx context.Context, scope kernel.Scope, taskID uuid.UU
 	if receipt.Deduped {
 		// The update was already committed and projected; a replay must not
 		// re-apply it over a newer card state. See Create's replay branch.
-		if card, found, err := s.replayCard(ctx, scope, taskID); err != nil {
+		if card, found, err := s.replayCard(ctx, scope, taskID, event.Seq); err != nil {
 			return Card{}, err
 		} else if found {
 			return card, nil
@@ -343,7 +343,7 @@ func (s *Service) Close(ctx context.Context, scope kernel.Scope, taskID uuid.UUI
 	if receipt.Deduped {
 		// Two concurrent closes: the first projected the fact; the replay reads
 		// the projection instead of re-applying the old event.
-		if card, found, err := s.replayCard(ctx, scope, taskID); err != nil {
+		if card, found, err := s.replayCard(ctx, scope, taskID, event.Seq); err != nil {
 			return Card{}, err
 		} else if found {
 			return card, nil
@@ -800,12 +800,17 @@ func (s *Service) validateParent(ctx context.Context, tenantID, childID, parentI
 
 // replayCard reads the projection after a deduped commit. The first attempt
 // already projected the event, so re-applying it would roll the card back
-// (parent/title/status) or move UpdatedAt. When the card is missing the
-// projection lagged behind the ledger (a crash between commit and projection);
-// the caller then falls through to project the event as a repair.
-func (s *Service) replayCard(ctx context.Context, scope kernel.Scope, taskID uuid.UUID) (Card, bool, error) {
+// (parent/title/status) or move UpdatedAt. The caller only takes the card when
+// the projection has reached the event's sequence; when the card is missing or
+// its UpdatedSeq is older than the event, the projection lagged behind the
+// ledger (a crash between commit and projection) and the caller falls through
+// to project the event as a repair.
+func (s *Service) replayCard(ctx context.Context, scope kernel.Scope, taskID uuid.UUID, eventSeq int64) (Card, bool, error) {
 	card, err := s.projection.GetCard(ctx, scope.TenantID, scope.SessionID, taskID)
 	if err == nil {
+		if card.UpdatedSeq < eventSeq {
+			return Card{}, false, nil
+		}
 		return card, true, nil
 	}
 	if errors.Is(err, ErrTaskNotFound) {
