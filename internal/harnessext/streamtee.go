@@ -20,7 +20,11 @@ import (
 //     installs it), so a delta is published to the right session or not at all;
 //   - non-blocking producers: a slow subscriber drops frames (PartialHub), so
 //     model latency never depends on a UI consumer;
-//   - cancellation is forwarding-honest: a cancelled request ends both streams.
+//   - cancellation is forwarding-honest: a cancelled request ends both streams;
+//   - the tee does NOT own the snapshot's lifetime. The model stream's end
+//     only closes the forwarded stream; the runner's settled hook clears the
+//     preview after the run exits, i.e. after no further assistant.message can
+//     be committed.
 func StreamTee(base provider.StreamFn, hub *PartialHub) provider.StreamFn {
 	if base == nil || hub == nil {
 		return base
@@ -36,13 +40,13 @@ func StreamTee(base provider.StreamFn, hub *PartialHub) provider.StreamFn {
 		if err != nil {
 			return nil, err
 		}
+		// A legitimate new model stream for the session lifts a released
+		// tombstone: the previous release belonged to the old incarnation, and
+		// this producer is a fresh authority for the same id.
+		hub.BeginStream(scope.TenantID, scope.SessionID)
 		out := provider.NewAssistantMessageEventStream(16)
 		go func() {
 			defer out.Close()
-			// The model stream's end closes the live preview too: a reconnect
-			// after the turn settles must not paint the finished answer as a
-			// streaming partial (the committed message is the truth then).
-			defer hub.ClearSnapshot(scope.TenantID, scope.SessionID)
 			last := map[string]string{}
 			for event := range upstream.Events() {
 				switch typed := event.(type) {

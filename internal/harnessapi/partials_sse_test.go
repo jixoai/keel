@@ -205,7 +205,7 @@ func TestPartialsSSEBypass(t *testing.T) {
 		t.Fatal("the draft snapshot vanished before the commit")
 	}
 	boundarySeq := commitAssistant("sse-answer", snapshotText)
-	partials.CommitMessage(tenantID, sessionID, boundarySeq)
+	partials.CommitMessage(tenantID, sessionID, boundarySeq, snapshotText)
 
 	// Reconnect with Last-Event-ID. The first frame is the resume snapshot: a
 	// partial-shaped frame with no id (it cannot move the cursor) that carries

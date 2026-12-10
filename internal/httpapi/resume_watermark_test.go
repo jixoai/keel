@@ -331,7 +331,7 @@ func TestResumeSnapshotBoundToCommittedWatermark(t *testing.T) {
 				commitOnce.Do(func() {
 					boundarySeq.Store(commitAssistant("answer-n", body))
 				})
-				partials.CommitMessage(tenantID, sessionID, boundarySeq.Load())
+				partials.CommitMessage(tenantID, sessionID, boundarySeq.Load(), body)
 				epochAfter.Store(partials.Epoch(tenantID, sessionID))
 				return stale, nil
 			default:

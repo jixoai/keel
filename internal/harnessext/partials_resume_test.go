@@ -12,6 +12,7 @@ package harnessext
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -197,10 +198,13 @@ func TestSubscribeResumeWithoutSnapshotIsPlainSubscribe(t *testing.T) {
 	}
 }
 
-// TestStreamTeeEndsPreviewOnStreamEnd is the teardown half: once the model
-// stream ends (the tee's goroutine exits), a reconnect must not receive the
-// finished answer as a live partial.
-func TestStreamTeeEndsPreviewOnStreamEnd(t *testing.T) {
+// TestStreamTeeLeavesSnapshotLifetimeToTheRunner pins the ownership split: the
+// tee forwards events and publishes deltas, but it does not clear the snapshot
+// when the upstream stream ends. That end races the buffered MessageEnd the
+// runner still has to commit, so a tee-owned clear made the commit observer
+// find no snapshot (the production resume feature was dead). The runner's
+// StreamSettled hook owns the clear; clearing here still ends the preview.
+func TestStreamTeeLeavesSnapshotLifetimeToTheRunner(t *testing.T) {
 	hub := NewPartialHub()
 	tenant, session := uuid.New(), uuid.New()
 	scope := RunScope{TenantID: tenant, SessionID: session, RunID: "run-x"}
@@ -225,21 +229,13 @@ func TestStreamTeeEndsPreviewOnStreamEnd(t *testing.T) {
 	}
 	for range stream.Events() {
 	}
-	// The stream ended; its goroutine runs the deferred ClearSnapshot when it
-	// returns. Wait for the snapshot to disappear rather than assuming the
-	// scheduler order.
-	deadline := time.Now().Add(2 * time.Second)
-	for {
-		if text, ok := hub.Snapshot(tenant, session); !ok || text == "" {
-			break
-		}
-		if time.Now().After(deadline) {
-			text, _ := hub.Snapshot(tenant, session)
-			t.Fatalf("the finished run left a preview snapshot: %q", text)
-		}
-		time.Sleep(5 * time.Millisecond)
+	// The tee's stream ended, but the snapshot is still there: the runner owns
+	// its lifetime (the settled hook clears it after the loop exits).
+	if text, ok := hub.Snapshot(tenant, session); !ok || text != "完整回答" {
+		t.Fatalf("snapshot after the tee's stream end = %q ok=%v, want the draft until the runner settles", text, ok)
 	}
-	// A reconnect after that end gets no resume frame.
+	// The lifecycle owner's clear ends the preview: a reconnect gets no frame.
+	hub.ClearSnapshot(tenant, session)
 	ch, cancel := hub.SubscribeResume(tenant, session)
 	defer cancel()
 	select {
@@ -324,7 +320,7 @@ func TestPartialSubscribeResumeAtBindsTheDraftToItsBoundary(t *testing.T) {
 	// handler re-fixes its watermark instead of pairing the new snapshot with
 	// the old one.
 	before := hub.Epoch(tenant, session)
-	hub.CommitMessage(tenant, session, 12)
+	hub.CommitMessage(tenant, session, 12, "Hello")
 	if got := hub.Epoch(tenant, session); got != before+1 {
 		t.Fatalf("epoch after the boundary commit = %d, want exactly one advance from %d", got, before)
 	}
@@ -392,9 +388,18 @@ func TestPartialHubReleaseDropsTheGenerationEntry(t *testing.T) {
 		t.Fatalf("epoch after the release = %d, want 0 (no entry)", got)
 	}
 
-	// A new incarnation gets a fresh value from the process-wide counter, so
-	// the stale reader can never match it. The text is withheld (empty
-	// replacement, not a draft for the stale cursor).
+	// A dying producer's publish after the release is dropped: it must not
+	// re-create the snapshot or its generation for the archived id.
+	publishDelta(hub, scope, PartialAssistantDelta, map[string]string{}, "late")
+	if texts, generations := hub.sessionEntries(); texts != 0 || generations != 0 {
+		t.Fatalf("a post-release publish resurrected state: %d texts / %d generations", texts, generations)
+	}
+
+	// A legitimate new stream lifts the tombstone; the new incarnation gets a
+	// fresh value from the process-wide counter, so the stale reader can never
+	// match it. The text is withheld (empty replacement, not a draft for the
+	// stale cursor).
+	hub.BeginStream(tenant, session)
 	publishDelta(hub, scope, PartialAssistantDelta, map[string]string{}, "fresh")
 	if got := hub.Epoch(tenant, session); got == staleEpoch || got == 0 {
 		t.Fatalf("new incarnation epoch = %d, want a fresh non-zero value (stale %d)", got, staleEpoch)
@@ -419,5 +424,150 @@ func TestPartialHubReleaseDropsTheGenerationEntry(t *testing.T) {
 	case frame := <-late:
 		t.Fatalf("a cleared session resumed a frame: %+v", frame)
 	case <-time.After(50 * time.Millisecond):
+	}
+}
+
+// TestPartialCommitBindsOnlyTheCommittedMessage pins the late-callback race
+// (issue #123 review P1b): the loop's event stream is buffered, so message A's
+// commit callback can arrive after the producer already published message B's
+// first draft. The callback carries A's body; a snapshot that no longer equals
+// it belongs to the newer message and must not be labeled with A's boundary.
+func TestPartialCommitBindsOnlyTheCommittedMessage(t *testing.T) {
+	hub := NewPartialHub()
+	tenant, session := uuid.New(), uuid.New()
+	scope := RunScope{TenantID: tenant, SessionID: session}
+	last := map[string]string{}
+	// A's full answer, then B's first draft (a Replace frame) before A's
+	// commit is observed.
+	publishDelta(hub, scope, PartialAssistantDelta, last, "ANSWER-A")
+	publishDelta(hub, scope, PartialAssistantDelta, last, "DRAFT-B")
+
+	// A's boundary arrives late: the snapshot is B, so nothing is bound and
+	// the resume for A's watermark must not carry B's draft.
+	before := hub.Epoch(tenant, session)
+	hub.CommitMessage(tenant, session, 5, "ANSWER-A")
+	late, cancelLate := hub.SubscribeResumeAt(tenant, session, 5, hub.Epoch(tenant, session))
+	defer cancelLate()
+	if frame := receive(t, late); !frame.Replace || frame.Delta != "" {
+		t.Fatalf("a late commit labeled the next draft as committed (boundary 5): %+v", frame)
+	}
+	if got := hub.Epoch(tenant, session); got != before {
+		t.Fatalf("a late commit advanced the generation: %d -> %d", before, got)
+	}
+
+	// B's own boundary binds the draft that is still current, and the resume
+	// for it carries B's text.
+	hub.CommitMessage(tenant, session, 6, "DRAFT-B")
+	at, cancelAt := hub.SubscribeResumeAt(tenant, session, 6, hub.Epoch(tenant, session))
+	defer cancelAt()
+	if frame := receive(t, at); !frame.Replace || frame.Delta != "DRAFT-B" {
+		t.Fatalf("resume at B's boundary = %+v, want B's draft", frame)
+	}
+}
+
+// TestPartialHubReleaseClosesSubscribersAndBlocksDyingProducers pins the
+// release path (issue #123 review P2): the subscriber channels are closed (a
+// pump exits), Stats drops to zero, and a cancelled producer that still
+// publishes cannot re-create the archived session's state until a legitimate
+// new stream starts.
+func TestPartialHubReleaseClosesSubscribersAndBlocksDyingProducers(t *testing.T) {
+	hub := NewPartialHub()
+	tenant, session := uuid.New(), uuid.New()
+	scope := RunScope{TenantID: tenant, SessionID: session}
+	publishDelta(hub, scope, PartialAssistantDelta, map[string]string{}, "draft")
+	ch, cancel := hub.SubscribeResume(tenant, session)
+	defer cancel()
+	if frame := receive(t, ch); !frame.Replace || frame.Delta != "draft" {
+		t.Fatalf("resume frame = %+v, want the draft", frame)
+	}
+	if _, _, subs := hub.Stats(); subs != 1 {
+		t.Fatalf("subscribers before the release = %d, want 1", subs)
+	}
+
+	hub.ReleaseSession(tenant, session)
+	select {
+	case frame, ok := <-ch:
+		if ok {
+			t.Fatalf("frame after the release = %+v, want a closed channel", frame)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("the subscriber channel was not closed by the release")
+	}
+	if _, _, subs := hub.Stats(); subs != 0 {
+		t.Fatalf("subscribers after the release = %d, want 0", subs)
+	}
+	if texts, generations := hub.sessionEntries(); texts != 0 || generations != 0 {
+		t.Fatalf("entries after the release = %d texts / %d generations, want none", texts, generations)
+	}
+
+	// A dying producer that still lands is dropped, not re-created as truth.
+	publishDelta(hub, scope, PartialAssistantDelta, map[string]string{}, "late")
+	if texts, generations := hub.sessionEntries(); texts != 0 || generations != 0 {
+		t.Fatalf("a post-release publish resurrected state: %d texts / %d generations", texts, generations)
+	}
+
+	// A legitimate new stream lifts the tombstone.
+	hub.BeginStream(tenant, session)
+	publishDelta(hub, scope, PartialAssistantDelta, map[string]string{}, "fresh")
+	if texts, generations := hub.sessionEntries(); texts != 1 || generations != 1 {
+		t.Fatalf("a new stream's publish = %d texts / %d generations, want 1/1", texts, generations)
+	}
+}
+
+// TestArchiveSessionStateCancelsBeforeRelease pins the teardown order (issue
+// #123 review P2): the active run is stopped before the session's state is
+// released, so a live producer cannot outlive the release; the subscriber
+// channel closes and a frame that still lands is dropped by the tombstone.
+func TestArchiveSessionStateCancelsBeforeRelease(t *testing.T) {
+	hub := NewPartialHub()
+	tenant, session := uuid.New(), uuid.New()
+	scope := RunScope{TenantID: tenant, SessionID: session}
+	publishDelta(hub, scope, PartialAssistantDelta, map[string]string{}, "draft")
+	ch, cancelSub := hub.SubscribeResume(tenant, session)
+	defer cancelSub()
+	if frame := receive(t, ch); !frame.Replace || frame.Delta != "draft" {
+		t.Fatalf("resume frame = %+v, want the draft", frame)
+	}
+
+	var order []string
+	cancelRun := func(context.Context, uuid.UUID, uuid.UUID) (CancelResult, error) {
+		order = append(order, "cancel")
+		if _, _, subs := hub.Stats(); subs != 1 {
+			t.Fatalf("the release ran before the cancel: subscribers = %d", subs)
+		}
+		return CancelResult{Status: "cancelled", RunStatus: "cancelled", Cancelled: true}, nil
+	}
+	archive := func(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+		order = append(order, "archive")
+		if texts, _ := hub.sessionEntries(); texts != 1 {
+			t.Fatalf("the release ran before the archive: texts = %d", texts)
+		}
+		return true, nil
+	}
+	found, err := ArchiveSessionState(context.Background(), testLogger(), cancelRun, archive, hub, tenant, session)
+	if err != nil || !found {
+		t.Fatalf("ArchiveSessionState = (%v, %v), want (true, nil)", found, err)
+	}
+	if strings.Join(order, ",") != "cancel,archive" {
+		t.Fatalf("teardown order = %v, want cancel then archive", order)
+	}
+	select {
+	case frame, ok := <-ch:
+		if ok {
+			t.Fatalf("frame after the archive = %+v, want a closed channel", frame)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("the subscriber channel was not closed by the archive")
+	}
+	if _, _, subs := hub.Stats(); subs != 0 {
+		t.Fatalf("subscribers after the archive = %d, want 0", subs)
+	}
+	if texts, generations := hub.sessionEntries(); texts != 0 || generations != 0 {
+		t.Fatalf("entries after the archive = %d texts / %d generations, want none", texts, generations)
+	}
+	// The cancelled producer's trailing frame is dropped.
+	publishDelta(hub, scope, PartialAssistantDelta, map[string]string{}, "dying")
+	if texts, generations := hub.sessionEntries(); texts != 0 || generations != 0 {
+		t.Fatalf("a dying publish resurrected state: %d texts / %d generations", texts, generations)
 	}
 }
