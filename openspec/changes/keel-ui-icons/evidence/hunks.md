@@ -72,3 +72,12 @@ exit=1
 The Icon's Canvas sets `accessibilityElementsHidden`; the press target or
 the surrounding text carries the accessible name. `canvas-without-a11y`
 fails the module if the attribute is removed (self-test covers it).
+
+
+## The exemption is scoped to its offset (review fix)
+```
+web/src/screens/zz-far.tsx:6 symbol-child "×" — a JSX child is a single symbol — icons come from the kit's Icon component (web/src/ui/icons.tsx), prose keeps its words
+kit-icon-lint: 1 violation(s) in web/src/screens and web/App.tsx
+exit=1
+```
+A top-of-file waiver no longer waives a distant line; the self-test pins it.

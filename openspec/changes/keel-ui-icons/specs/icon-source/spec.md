@@ -50,10 +50,11 @@ separator (`/`) MUST NOT excuse an edge symbol, so `打开 / ↗` fails.
 - **WHEN** a description reads `引擎 → 挂载 → 绑定`
 - **THEN** the gate passes
 
-#### Scenario: an exemption carries a reason
+#### Scenario: an exemption is scoped to its line
 - **WHEN** a line carries `kit-icon: allow-symbol-child <text>`
-- **THEN** that rule does not fail on that line
+- **THEN** that rule does not fail on that line or the line above
 - **AND** an exemption without a reason is its own violation
+- **AND** a waiver at the top of the file does NOT waive a distant line
 
 ### Requirement: Icon canvases are decorative
 

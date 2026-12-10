@@ -242,18 +242,20 @@ function scanFile(file, display) {
   const violations = [];
   const source = fs.readFileSync(file, "utf8");
 
-  const exempt = (rule, around) => {
+  const exempt = (rule, offset) => {
     const lines = source.split("\n");
-    const line = lineAt(source, around);
+    const line = lineAt(source, offset);
     for (let look = line - 1; look >= line - 2 && look >= 0; look--) {
       const match = lines[look].match(EXEMPTIONS);
       if (match && match[1] === rule && match[2].trim() !== "") return true;
     }
     return false;
   };
-  const push = (rule, line, value) => {
-    if (exempt(RULES[rule].id, 0)) return;
-    violations.push({ file: display, line, rule: RULES[rule].id, value, reason: RULES[rule].reason });
+  /** `offset` is the offending character: the exemption is looked up around
+   * *it*, never around the top of the file. */
+  const push = (rule, offset, value) => {
+    if (exempt(RULES[rule].id, offset)) return;
+    violations.push({ file: display, line: lineAt(source, offset), rule: RULES[rule].id, value, reason: RULES[rule].reason });
   };
   // An exemption comment without a reason is its own violation; the reason is
   // what makes an allow reviewable.
@@ -272,7 +274,6 @@ function scanFile(file, display) {
     if (el.children === null) continue;
     const children = el.children;
     const childStart = source.indexOf(children, Math.max(0, source.indexOf(el.openText)));
-    const line = children.trim() ? lineAt(source, childStart + children.search(/\S/)) : el.openLine;
     // Walk the child source at the top level: nested element markup is skipped
     // (those elements are scanned as elements of their own), so a parent's text
     // is only the text between its own tags — `→ <Text …>` is not its copy.
@@ -359,13 +360,14 @@ function scanFile(file, display) {
     if (soleLiteral || soleExpr) {
       const symbol = (soleLiteral ? literal : exprTexts.find((text) => isSoleSymbol(text)) ?? "").trim();
       const pressable = /(role\s*=\s*"button"|onPress\s*=|accessibilityLabel\s*=)/.test(el.openText);
-      push(pressable && el.name === "Text" ? "textIcon" : "symbolChild", line, JSON.stringify(symbol));
+      const symbolAt = children.indexOf(symbol);
+      push(pressable && el.name === "Text" ? "textIcon" : "symbolChild", childStart + Math.max(0, symbolAt), JSON.stringify(symbol));
       continue;
     }
     // A literal run with an edge symbol beside words is a label-like child
     // (a chip carrying `↗`), which is the same slot error as a label prop.
     if (fullText.trim() && hasEdgeSymbol(fullText) && literal.trim().length > 1) {
-      push("symbolSlot", line, JSON.stringify(fullText.trim().slice(0, 40)));
+      push("symbolSlot", childStart + Math.max(0, children.indexOf(fullText.trim())), JSON.stringify(fullText.trim().slice(0, 40)));
     }
   }
 
@@ -384,12 +386,12 @@ function scanFile(file, display) {
       value = runs.join("\u0000");
     }
     if (!hasEdgeSymbol(value)) continue;
-    push("symbolSlot", lineAt(source, match.index), JSON.stringify(value.trim().slice(0, 40)));
+    push("symbolSlot", match.index, JSON.stringify(value.trim().slice(0, 40)));
   }
 
   // 4. A raw SVG path literal in a page.
   for (const match of source.matchAll(/"M\d+(?:\.\d+)?\s+\d+[^"]*"/g)) {
-    push("svgPath", lineAt(source, match.index), match[0].slice(0, 40));
+    push("svgPath", match.index, match[0].slice(0, 40));
   }
   return violations;
 }
@@ -499,6 +501,26 @@ function runSelfTest() {
     throw new Error("a reasoned exemption did not excuse the rule");
   }
 
+  // A waiver at the top of the file must NOT waive a distant line: the
+  // exemption is looked up around the offending offset, not around 0.
+  write(
+    "far.tsx",
+    [
+      `/* kit-icon: allow-symbol-child a sample's mock close glyph */`,
+      `import { Text, View } from "nsh";`,
+      `export function Far() {`,
+      `  return (`,
+      `    <View>`,
+      `      <Text>×</Text>`,
+      `    </View>`,
+      `  );`,
+      `}`,
+    ].join("\n"),
+  );
+  if (!scan("far.tsx").some((violation) => violation.rule === "symbol-child")) {
+    throw new Error("a top-of-file waiver waived a distant line");
+  }
+
   // The icon module's Canvas must be decorative.
   const icons = path.join(dir, "web", "src", "ui");
   fs.mkdirSync(icons, { recursive: true });
@@ -510,7 +532,7 @@ function runSelfTest() {
   if (scanIconModule(path.join(dir, "web")).length > 0) throw new Error("a decorative Canvas still fails");
 
   fs.rmSync(dir, { recursive: true, force: true });
-  console.log("kit-icon-lint: self-test PASS — template literal, multiline, expression, entity, children= and Canvas-a11y offenders fail; interior-symbol prose passes");
+  console.log("kit-icon-lint: self-test PASS — template literal, multiline, expression, entity, children=, Canvas-a11y and distant-waiver offenders fail; interior-symbol prose passes");
   return 0;
 }
 
