@@ -186,6 +186,20 @@ func (a *Authorizer) requirements(ctx context.Context, scope kernel.Scope, princ
 		return a.agentRequirements(ctx, scope, principal, action, key, args)
 	}
 
+	// owner update_bot that carries a permissions field changes an account's
+	// authority. The registry gate is bot.manage; the same call must also hold
+	// account.permission.grant. The handler checks it too, but the model-facing
+	// seam must require both so a direct caller cannot bypass the handler-side
+	// check.
+	if tool == toolsurface.Owner && action == toolsurface.ActionUpdateBot {
+		if _, present := rawArgument(args, "permissions"); present {
+			return []requirement{
+				{Key: key, Resource: ambient},
+				{Key: access.KeyAccountPermissionGrant, Resource: ambient},
+			}, nil, nil
+		}
+	}
+
 	// A named session argument is a resource id. tasks.list addresses a session
 	// directly, so that session is the decision resource (task.read is
 	// session-scoped, so the engine checks the relation). notify.list is

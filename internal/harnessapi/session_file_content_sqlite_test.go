@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -300,6 +301,7 @@ func TestSessionFileContentRouteRejectsBadShapes(t *testing.T) {
 		// The encoded slashes bypass ServeMux's canonical redirect so the
 		// handler's own empty-segment check is what answers.
 		{"empty segment", "artifacts%2F%2Fpelican-bike.html", ""},
+		{"oversized path", strings.Repeat("a", fileplugin.MaxReadPathBytes+1), ""},
 		{"oversized limit", "artifacts/pelican-bike.html", "?limit=2001"},
 	}
 	for _, tc := range cases {

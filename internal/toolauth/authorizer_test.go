@@ -628,3 +628,39 @@ func TestEveryDeclaredToolAuthorizes(t *testing.T) {
 		})
 	}
 }
+
+// TestOwnerUpdateBotWithPermissionsNeedsGrantKey pins the args-aware
+// requirement: the registry gate for update_bot is bot.manage, and a call that
+// carries a permissions field must also hold account.permission.grant. The
+// handler checks it too; requiring it at the seam closes a direct-call bypass.
+func TestOwnerUpdateBotWithPermissionsNeedsGrantKey(t *testing.T) {
+	t.Run("without permissions", func(t *testing.T) {
+		fake := &fakeAccess{principal: access.Principal{TenantID: testTenant, AccountID: testAccount}}
+		auth := newTestAuthorizer(t, fake)
+		if err := auth.AuthorizeToolCall(context.Background(), testScope,
+			call(toolsurface.Owner, `{"action":"update_bot","botId":"b1","name":"renamed"}`)); err != nil {
+			t.Fatal(err)
+		}
+		if len(fake.authorized) != 1 {
+			t.Fatalf("authorize calls = %+v, want one", fake.authorized)
+		}
+		if fake.authorized[0].Key != access.KeyBotManage {
+			t.Fatalf("key = %q, want %q", fake.authorized[0].Key, access.KeyBotManage)
+		}
+	})
+	t.Run("with permissions", func(t *testing.T) {
+		fake := &fakeAccess{principal: access.Principal{TenantID: testTenant, AccountID: testAccount}}
+		auth := newTestAuthorizer(t, fake)
+		if err := auth.AuthorizeToolCall(context.Background(), testScope,
+			call(toolsurface.Owner, `{"action":"update_bot","botId":"b1","permissions":["file.read"]}`)); err != nil {
+			t.Fatal(err)
+		}
+		if len(fake.authorized) != 2 {
+			t.Fatalf("authorize calls = %+v, want bot.manage + account.permission.grant", fake.authorized)
+		}
+		if fake.authorized[0].Key != access.KeyBotManage || fake.authorized[1].Key != access.KeyAccountPermissionGrant {
+			t.Fatalf("keys = [%q %q], want [%q %q]", fake.authorized[0].Key, fake.authorized[1].Key,
+				access.KeyBotManage, access.KeyAccountPermissionGrant)
+		}
+	})
+}

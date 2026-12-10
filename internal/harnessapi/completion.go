@@ -14,6 +14,7 @@ package harnessapi
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"sort"
 	"strings"
@@ -96,6 +97,13 @@ func (s *Server) readSessionFile(w http.ResponseWriter, r *http.Request) {
 	rawPath := strings.TrimSpace(r.PathValue("path"))
 	if rawPath == "" {
 		writeErr(w, http.StatusBadRequest, errors.New("path is required"))
+		return
+	}
+	// The same path bound the read tool enforces, checked before any manifest
+	// lookup: an oversize wildcard remainder is a client error, not a key.
+	if len(rawPath) > fileplugin.MaxReadPathBytes {
+		writeErr(w, http.StatusBadRequest,
+			fmt.Errorf("path is longer than %d bytes", fileplugin.MaxReadPathBytes))
 		return
 	}
 	// The wildcard captures an arbitrary remainder, so the request shape is

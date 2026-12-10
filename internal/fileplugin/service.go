@@ -197,9 +197,9 @@ func (s *Service) Read(ctx context.Context, args json.RawMessage) (ReadResult, e
 		return ReadResult{}, Errorf(CodeInvalid,
 			"limit %d exceeds the maximum of %d lines per read; page with offset", input.Limit, MaxReadLines)
 	}
-	if len(input.Path) > maxReadPathBytes {
+	if len(input.Path) > MaxReadPathBytes {
 		return ReadResult{}, Errorf(CodeInvalid,
-			"path is longer than %d bytes", maxReadPathBytes)
+			"path is longer than %d bytes", MaxReadPathBytes)
 	}
 	path, err := NormalizePath(input.Path)
 	if err != nil {

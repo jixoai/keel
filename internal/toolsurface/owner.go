@@ -30,7 +30,9 @@ const ownerToolDescription = "Owner administration: create, repair, retire and l
 	"tools default to the builtin set. Empty permissions are DENY-ALL: a Bot created with permissions omitted while it " +
 	"declares tools is refused because that Bot could see but never invoke any tool. When permissions is omitted and " +
 	"tools is non-empty the tool derives the needed keys (read->file.read, write/edit->file.write, bash->shell.exec) " +
-	"and intersects them with the caller's own grants; when permissions is explicitly [] with non-empty tools the " +
+	"and intersects them with the caller's own grants; a tool outside the builtin catalog (media/plugin extras) has " +
+	"no derivable key, so requesting one with permissions omitted is refused and the permissions must be listed " +
+	"explicitly; when permissions is explicitly [] with non-empty tools the " +
 	"request is refused with invalid_arguments naming the keys to pass. A requested permission must already be in the " +
 	"caller's effective grants; a Bot cannot grant more than it holds. " +
 	"update_bot {botId, tools?, permissions?, instruction?, name?, modelKind?, providerId?, modelId?} repairs an " +
