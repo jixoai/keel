@@ -108,6 +108,10 @@ type CreateInput struct {
 	Title        string
 	Status       string
 	ParentTaskID *uuid.UUID
+	// TaskID, when set, is the card id the caller already derived. An HTTP
+	// write with an idempotency key derives it deterministically so a retried
+	// request converges on one card and one event key. Nil mints a fresh id.
+	TaskID *uuid.UUID
 }
 
 // UpdateInput is the field set of tasks.update. Nil pointers are "unchanged".
@@ -249,6 +253,16 @@ func IsTaskKind(kind kernel.EventKind) bool {
 // processes creating the card converge on the same id and the same ledger key.
 func InitialTaskID(tenantID, sessionID uuid.UUID) uuid.UUID {
 	return uuid.NewSHA1(uuid.NameSpaceOID, []byte("keel/task/initial/"+tenantID.String()+"/"+sessionID.String()))
+}
+
+// IdempotentTaskID derives the card id of a create whose caller supplied an
+// idempotency key. The key is part of the derivation, so a retried request
+// names the same card and therefore the same task.created event key; a
+// different payload under the same key reaches the kernel's key-conflict
+// refusal instead of minting a second card. Callers MUST pass a non-empty key.
+func IdempotentTaskID(tenantID, sessionID uuid.UUID, idempotencyKey string) uuid.UUID {
+	return uuid.NewSHA1(uuid.NameSpaceOID,
+		[]byte("keel/task/idempotent/"+tenantID.String()+"/"+sessionID.String()+"/"+idempotencyKey))
 }
 
 // callIDKey carries the tool-call id into the plugin backend so a retried tool

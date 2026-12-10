@@ -177,6 +177,12 @@ func (s *Service) Create(ctx context.Context, scope kernel.Scope, in CreateInput
 		return Card{}, fmt.Errorf("%w: %q", ErrInvalidStatus, status)
 	}
 	taskID := s.newID()
+	if in.TaskID != nil {
+		if *in.TaskID == uuid.Nil {
+			return Card{}, fmt.Errorf("%w: create taskId is nil", ErrInvalidTaskID)
+		}
+		taskID = *in.TaskID
+	}
 	if in.ParentTaskID != nil {
 		if err := s.validateParent(ctx, scope.TenantID, taskID, *in.ParentTaskID); err != nil {
 			return Card{}, err

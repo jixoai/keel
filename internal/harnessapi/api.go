@@ -274,6 +274,11 @@ type Config struct {
 	// task_cards/task_events; nil answers 503 on GET
 	// /v1/sessions/{id}/task-panel and reports the capability false.
 	TaskPanel TaskPanelLister
+	// TaskWrites is the human-facing task write seam (jixoai/keel#54): create,
+	// update, close and note a card through the same task log the tools use.
+	// Nil answers 501 (not_wired) on the four write routes and reports
+	// task.write=false.
+	TaskWrites TaskWriter
 	// FilePreview is the panel's resource preview: the session file manifest's
 	// bounded read. Nil omits GET /v1/sessions/{id}/file-preview.
 	FilePreview SessionFileReader
@@ -501,6 +506,7 @@ func (s *Server) routes() {
 	s.skillsRoutes()
 	s.completionRoutes()
 	s.taskPanelRoutes()
+	s.taskWriteRoutes()
 	s.sessionQueryRoutes()
 	s.deliverableRoutes()
 	s.mux.HandleFunc("GET /v1/sessions", s.listSessions)
@@ -770,8 +776,10 @@ func (s *Server) capabilities(w http.ResponseWriter, r *http.Request) {
 		// task.panel: the run surface's task tree / event stream / resource
 		// preview. A deployment without the task-log projection leaves the
 		// panel's read out, and the surface says so instead of drawing an
-		// empty tree.
+		// empty tree. task.write is separate: a deployment can serve the read
+		// without pretending the write routes exist.
 		"task.panel":          s.cfg.TaskPanel != nil,
+		"task.write":          s.cfg.TaskWrites != nil,
 		"session.filePreview": s.cfg.FilePreview != nil,
 		// The W12 product reads: bounded transcript search/export and the
 		// manifest-backed delivery projection. Each flag follows the seam it

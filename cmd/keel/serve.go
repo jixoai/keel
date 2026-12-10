@@ -2699,7 +2699,10 @@ func newProductLayer(ctx context.Context, st *store.Store, kern *kernel.Kernel, 
 		// The run surface's task panel (W4): the task-log projection read and
 		// the file manifest's bounded read behind the resource preview. Both
 		// are the services the tools already use; neither writes task state.
-		TaskPanel:   taskLog,
+		TaskPanel: taskLog,
+		// The human-facing card writes (keel#54): the same task-log service the
+		// `tasks` tool drives, so HTTP and run writes share one ledger.
+		TaskWrites:  taskLog,
 		FilePreview: filePreviewFor(opts.FileService),
 		// The external-run projection (change keel-oar-renderer): the session's
 		// external marks come from the same store the rest of the request path

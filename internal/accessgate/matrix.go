@@ -233,6 +233,14 @@ var rules = []Rule{
 	resource(http.MethodGet, "/v1/sessions/{id}/deliverables", access.KeySessionRead, "session", "path:id"),
 	resource(http.MethodGet, "/v1/sessions/{id}/tasks", access.KeySessionRead, "session", "path:id"),
 	resource(http.MethodGet, "/v1/sessions/{id}/task-panel", access.KeySessionRead, "session", "path:id"),
+	// Human-facing task-card writes (jixoai/keel#54). They take the dedicated
+	// task.write key on the session resource, the same relation the `tasks`
+	// tool checks: an editor of the session writes cards; session.write alone is
+	// not enough. A foreign/missing session is the handler's 404.
+	resource(http.MethodPost, "/v1/sessions/{id}/tasks", access.KeyTaskWrite, "session", "path:id"),
+	resource(http.MethodPatch, "/v1/sessions/{id}/tasks/{taskId}", access.KeyTaskWrite, "session", "path:id"),
+	resource(http.MethodPost, "/v1/sessions/{id}/tasks/{taskId}/close", access.KeyTaskWrite, "session", "path:id"),
+	resource(http.MethodPost, "/v1/sessions/{id}/tasks/{taskId}/notes", access.KeyTaskWrite, "session", "path:id"),
 	// The external-run projection (change keel-oar-renderer) is one session's
 	// read of its external backend's records: it carries exactly the transcript's
 	// visibility, so it takes the same session.read relation as the neighboring

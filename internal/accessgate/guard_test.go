@@ -264,6 +264,60 @@ func TestTaskPanelRoutesAreDeclared(t *testing.T) {
 	}
 }
 
+// TestTaskWriteRoutesUseTaskWriteOnTheSession pins the keel#54 route family: a
+// human card write is authorized by task.write with the session from the path,
+// not by session.write. It also pins that the four routes exist in the matrix
+// (an undeclared route is a serve boot failure).
+func TestTaskWriteRoutesUseTaskWriteOnTheSession(t *testing.T) {
+	if err := accessgate.CheckRoutes([]string{
+		"POST /v1/sessions/{id}/tasks",
+		"PATCH /v1/sessions/{id}/tasks/{taskId}",
+		"POST /v1/sessions/{id}/tasks/{taskId}/close",
+		"POST /v1/sessions/{id}/tasks/{taskId}/notes",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	tenant, principal := tenantPrincipal()
+	sessionID, taskID := uuid.New(), uuid.New()
+	allow := &fakeSeam{principal: principal, allowKeys: map[string]bool{access.KeyTaskWrite: true}}
+	handler := newGate(allow)
+	for _, probe := range []struct {
+		method string
+		path   string
+	}{
+		{http.MethodPost, "/v1/sessions/" + sessionID.String() + "/tasks"},
+		{http.MethodPatch, "/v1/sessions/" + sessionID.String() + "/tasks/" + taskID.String()},
+		{http.MethodPost, "/v1/sessions/" + sessionID.String() + "/tasks/" + taskID.String() + "/close"},
+		{http.MethodPost, "/v1/sessions/" + sessionID.String() + "/tasks/" + taskID.String() + "/notes"},
+	} {
+		allow.calls = nil
+		if rec := do(t, handler, probe.method, probe.path, tenant, nil); rec.Code != http.StatusOK {
+			t.Fatalf("%s %s = %d, want 200", probe.method, probe.path, rec.Code)
+		}
+		if len(allow.calls) != 1 {
+			t.Fatalf("%s %s decisions = %+v", probe.method, probe.path, allow.calls)
+		}
+		call := allow.calls[0]
+		if call.key != access.KeyTaskWrite || call.resource.Type != "session" ||
+			call.resource.ID != sessionID.String() || call.resource.TenantID != tenant {
+			t.Fatalf("%s %s decision = %+v", probe.method, probe.path, call)
+		}
+	}
+
+	// session.write alone is not enough: task.write is a separate grant.
+	denied := &fakeSeam{principal: principal, allowKeys: map[string]bool{access.KeySessionWrite: true}}
+	rec := do(t, newGate(denied), http.MethodPost, "/v1/sessions/"+sessionID.String()+"/tasks", tenant, nil)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("session.write-only create = %d, want 403", rec.Code)
+	}
+	var body map[string]any
+	_ = json.Unmarshal(rec.Body.Bytes(), &body)
+	if body["requiredKey"] != access.KeyTaskWrite {
+		t.Fatalf("denial body = %v", body)
+	}
+}
+
 // TestBotOperatorPresetSatisfiesTriggerRoute joins the preset and the route:
 // bot-operator's trigger grants must reach tenant scope, because GET
 // /v1/triggers is a tenant-global route (no relation tuples to authorize).

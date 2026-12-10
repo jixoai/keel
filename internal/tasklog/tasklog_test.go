@@ -607,6 +607,38 @@ func TestForkCardIsIdempotentAndReopens(t *testing.T) {
 	}
 }
 
+// TestIdempotentCreateConvergesOnOneCard pins the HTTP write surface's create
+// idempotency: a caller-derived card id + a stable call id must append one
+// task.created and return the same card on retry, and a different payload
+// under the same key must be refused instead of minting a second card.
+func TestIdempotentCreateConvergesOnOneCard(t *testing.T) {
+	_, kern, service, scope := taskLogHarness(t)
+	ctx := context.Background()
+	key := "http:create-1"
+	taskID := tasklog.IdempotentTaskID(scope.TenantID, scope.SessionID, key)
+	in := tasklog.CreateInput{Title: "同一张卡", TaskID: &taskID}
+
+	first := mustCard(t)(service.Create(ctx, scope, in, key))
+	second := mustCard(t)(service.Create(ctx, scope, in, key))
+	if first.TaskID != taskID || second.TaskID != first.TaskID {
+		t.Fatalf("derived card ids = %s / %s, want %s", first.TaskID, second.TaskID, taskID)
+	}
+	created := 0
+	for _, event := range ledgerTaskEvents(t, kern, scope) {
+		if event.Kind == kernel.KindTaskCreated {
+			created++
+		}
+	}
+	if created != 1 {
+		t.Fatalf("task.created events = %d, want 1", created)
+	}
+
+	conflict := tasklog.CreateInput{Title: "另一个标题", TaskID: &taskID}
+	if _, err := service.Create(ctx, scope, conflict, key); !errors.Is(err, kernel.ErrKeyConflict) {
+		t.Fatalf("same key + different content = %v, want kernel.ErrKeyConflict", err)
+	}
+}
+
 func mustView(t *testing.T) func(tasklog.View, error) tasklog.View {
 	t.Helper()
 	return func(view tasklog.View, err error) tasklog.View {
