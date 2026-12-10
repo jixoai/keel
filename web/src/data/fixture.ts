@@ -706,6 +706,10 @@ export class FixtureClient implements SettingsApi, BoardApi {
         "sessions.list": true,
         decisions: true,
         partials: true,
+        // The development transport serves the board surface (its fixture has
+        // channels, tasks and the create route), so it advertises the same
+        // default-on deployment half a live keel serve does (issue #146).
+        board: true,
         "mcp.apps": true,
         "mcp.apps.sandboxOrigin": false,
         "mcp.events": false,

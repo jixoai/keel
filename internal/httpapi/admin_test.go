@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jixoai/keel/internal/access"
 	"github.com/jixoai/keel/internal/accesswire"
+	"github.com/jixoai/keel/internal/boardintegration"
 	"github.com/jixoai/keel/internal/store"
 )
 
@@ -254,6 +255,59 @@ func TestAdminConfigPreservesExplicitEmptyCollections(t *testing.T) {
 	requireEmptyArray(skills, "roots", "skills")
 	requireEmptyArray(hooks, "commands", "hooks")
 	requireEmptyArray(tools, "allow", "tools")
+}
+
+// TestAdminConfigExplicitBoardFalseStaysOff is the P0 end-to-end gate: the
+// admin route stores the canonical marshaling of the parsed document, and the
+// board mount reads the stored JSON per request. An explicit
+// {"board":{"enabled":false}} MUST survive the round trip; before the *bool
+// field the `omitempty` dropped it, the reader saw "absent", and the issue
+// #146 default-on rule re-enabled the board (and kept platform sync on when
+// the body escalated it).
+func TestAdminConfigExplicitBoardFalseStaysOff(t *testing.T) {
+	hs, st := newAdminTestServer(t, "operator-secret")
+	tenant := uuid.New()
+	if err := st.CreateTenant(context.Background(), tenant, "admin-board-off"); err != nil {
+		t.Fatal(err)
+	}
+	url := hs.URL + "/v1/tenants/" + tenant.String() + "/config"
+	for _, body := range []map[string]any{
+		{"board": map[string]any{"enabled": false}},
+		{"board": map[string]any{"enabled": false, "sync": map[string]any{"enabled": true}}},
+	} {
+		if code := doAdminJSON(t, hs.Client(), http.MethodPut, url, "operator-secret", body, nil); code != http.StatusOK {
+			t.Fatalf("put %v = %d", body, code)
+		}
+		record, err := st.GetTenantConfig(context.Background(), tenant)
+		if err != nil {
+			t.Fatalf("read stored config: %v", err)
+		}
+		flags, err := boardintegration.ParseBoardFlags(record.Config)
+		if err != nil {
+			t.Fatalf("parse stored config %s: %v", record.Config, err)
+		}
+		if flags.Enabled {
+			t.Fatalf("explicit board false was lost by the admin route: body %v stored %s -> %+v", body, record.Config, flags)
+		}
+		if flags.Sync {
+			t.Fatalf("disabled board kept sync on: body %v stored %s -> %+v", body, record.Config, flags)
+		}
+	}
+	// An absent board section keeps the default-on board.
+	if code := doAdminJSON(t, hs.Client(), http.MethodPut, url, "operator-secret", map[string]any{}, nil); code != http.StatusOK {
+		t.Fatalf("put empty document = %d", code)
+	}
+	record, err := st.GetTenantConfig(context.Background(), tenant)
+	if err != nil {
+		t.Fatalf("read stored config: %v", err)
+	}
+	flags, err := boardintegration.ParseBoardFlags(record.Config)
+	if err != nil {
+		t.Fatalf("parse stored config %s: %v", record.Config, err)
+	}
+	if !flags.Enabled || flags.Sync {
+		t.Fatalf("empty document stored %s -> %+v, want default-on board and sync off", record.Config, flags)
+	}
 }
 
 func TestAdminConfigAcceptsSecretReferences(t *testing.T) {

@@ -158,7 +158,15 @@ func runStartCmd(args []string, stdout, stderr io.Writer) int {
 	} else if created {
 		fmt.Fprintf(stderr, "keel start: wrote local config %s\n", path)
 	}
-
+	// The bundled product's module graph is the local default overlaid with any
+	// [modules] table the installer's ~/.keel/config.toml declares, so an
+	// operator's explicit `[modules.board] enabled = false` is honored by the
+	// downloaded binary too (issue #146).
+	localModules, err := localProductModules(localConfigPath())
+	if err != nil {
+		fmt.Fprintf(stderr, "keel start: %v\n", err)
+		return 1
+	}
 	opts := defaultServeOptions()
 	opts.SecretKey = localSecret
 	opts.SecretKeyPersistent = true
@@ -179,7 +187,7 @@ func runStartCmd(args []string, stdout, stderr io.Writer) int {
 	opts.SQLiteTenantDir = localMount.layout.Tenants()
 	opts.TenantID = tenantID
 	opts.AuthMode = authModeLocalOnly
-	opts.Modules = localProductModules()
+	opts.Modules = localModules
 	// keel start is the local bundled-product path, not a layered project.
 	// The assembly document is opt-in: ~/.keel/config.toml is the global
 	// deployment config in the layered model, so it is no longer an implicit
@@ -308,11 +316,55 @@ func removedStartFlag(args []string) string {
 	return ""
 }
 
-// localProductModules is the bundled product's module graph: identity and
-// placement are core modules and must be assembled even though keel start does
-// not read a layered project document. Board and superagent stay opt-in.
-func localProductModules() deploymentconfig.ModulesConfig {
-	return deploymentconfig.ModulesConfig{Identity: true, Placement: true}
+// localProductModules is the bundled product's module graph: identity,
+// placement and the task board are core modules and must be assembled even
+// though keel start does not read a layered project document. The board is on
+// by default (issue #146) so a downloaded binary shows and serves the task
+// board with no configuration step. Superagent stays opt-in: it needs
+// operator facts (a source, bots) that a default cannot invent.
+//
+// configPath is the installer's global document (~/.keel/config.toml). A
+// declared [modules] table overlays the local default key by key, so the
+// desktop disable path is the same explicit `[modules.board] enabled = false`
+// `keel serve` honors. A missing file (or one without a [modules] table) keeps
+// the defaults; an unreadable or invalid document fails start rather than
+// silently serving a graph the operator did not declare.
+func localProductModules(configPath string) (deploymentconfig.ModulesConfig, error) {
+	modules := deploymentconfig.ModulesConfig{
+		Identity:  true,
+		Placement: true,
+		Board:     deploymentconfig.BoardModuleConfig{Enabled: true},
+	}
+	if strings.TrimSpace(configPath) == "" {
+		return modules, nil
+	}
+	global, err := deploymentconfig.LoadGlobal(configPath)
+	if err != nil {
+		return modules, err
+	}
+	if !global.Exists {
+		return modules, nil
+	}
+	// The effective global document is the loader's own resolution of the
+	// [modules] table (defaults + declared keys), so this does not invent a
+	// second overlay rule. Evidence keys are dotted (`modules.board.enabled`),
+	// so a [modules] table is any key with that prefix.
+	config := global.Config
+	declared := false
+	for key := range global.Evidence {
+		if key == "modules" || strings.HasPrefix(key, "modules.") {
+			declared = true
+			break
+		}
+	}
+	if !declared {
+		return modules, nil
+	}
+	modules.Identity = config.Modules.Identity
+	modules.Placement = config.Modules.Placement
+	modules.Board = config.Modules.Board
+	modules.Superagent = config.Modules.Superagent
+	return modules, nil
 }
 
 // localTenant keeps one UUID per installation so the local-only product has a

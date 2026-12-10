@@ -25,6 +25,10 @@ export interface BoardDialogState {
 
 export const boardDialog = signal<BoardDialogState | null>(null);
 export const newTaskOpen = signal(false);
+/** The create-channel sheet. A fresh board has no channel to host a task, so
+ * the zero-channel empty state opens this instead of dead-ending (issue #146). */
+export const newChannelOpen = signal(false);
+export const newChannelPath = signal("");
 export const filterSheetOpen = signal(false);
 export const shortcutHelpOpen = signal(false);
 export const moreSheetOpen = signal(false);
@@ -60,6 +64,8 @@ export const newTaskNeeds = signal<string[]>([]);
 export function resetBoardUi(): void {
   boardDialog.set(null);
   newTaskOpen.set(false);
+  newChannelOpen.set(false);
+  newChannelPath.set("");
   filterSheetOpen.set(false);
   shortcutHelpOpen.set(false);
   moreSheetOpen.set(false);

@@ -6,6 +6,7 @@ package main
 // without opening storage; an enabled module supplies the surface handlers.
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/jixoai/keel/internal/boardintegration"
@@ -35,4 +36,16 @@ func disabledBoardWiring() *boardWiring {
 		API:     boardintegration.DisabledHandler(),
 		Webhook: boardintegration.DisabledHandler(),
 	}
+}
+
+// boardAvailableFor is the /v1/capabilities half of the board mount: nil when
+// the module never opened a surface (the capability is false), otherwise the
+// deployment tenant's board switch. The closure lets an explicit tenant
+// `board.enabled = false` hide the client's entry without a restart; the
+// module's own enabled flag is already reflected by surface == nil.
+func boardAvailableFor(surface *boardintegration.Surface) func(context.Context) bool {
+	if surface == nil {
+		return nil
+	}
+	return surface.BoardEnabled
 }

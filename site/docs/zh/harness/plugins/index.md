@@ -67,7 +67,7 @@ type Plugin struct {
 - **generation**——每次 `Apply` 令 generation 恰好 +1；快照可查（`internal/harnessext/plugin.go:213`、
   `:505`）；
 - **工具发布**——每次装配后，激活的工具集经唯一 sink 推入宿主 registry（`keel serve` 中为
-  `rt.RefreshProductTools`，`cmd/keel/serve.go:3431`）。
+  `rt.RefreshProductTools`，`cmd/keel/serve.go:3436`）。
 
 ### 2.2 插件包层
 
@@ -93,7 +93,7 @@ type Plugin struct {
   只声明、已发布、尚未中介——见[权限](/zh/harness/plugins/permissions)。
 - **三种 kind**——编译进宿主的 `in-process`；经网关 stdio JSON-RPC 的 `sidecar` 进程
   （`internal/harnessext/plugin_sidecar.go:25`）；其余 kind 由 loaders 映射解析，`keel serve` 中
-  该映射只含 sidecar loader（`cmd/keel/serve.go:3263`）。`webview` 包托管于
+  该映射只含 sidecar loader（`cmd/keel/serve.go:3268`）。`webview` 包托管于
   `/plugins/<id>/`，经 `keel.plugin.*` 桥接（`cmd/keel/plugins_ui.go:17`、
   `internal/harnessapi/plugin_bridge.go:75`）。
 - **槽位与贡献**——`provides.slots` 与 `contributes[]` 被解析、校验并发布到插件清单
@@ -102,12 +102,12 @@ type Plugin struct {
   在客户端是显式的不支持面（`web/src/plugins/slots.tsx:1`、`:590`）。
 - **创造模式**——`keel.creation` 是内置插件，提供六个动作（`catalog`、`scaffold`、`validate`、
   `install`、`list`、`remove`；`internal/harnessext/creation.go:91`），与除 `keel.testkit` 外的
-  所有内置插件一样默认启用（`cmd/keel/serve.go:3231`）。
+  所有内置插件一样默认启用（`cmd/keel/serve.go:3236`）。
 
 开箱即用，`keel serve` 装配内置集合——`keel.example`（`internal/harnessext/builtin.go:38`）、
 `keel.file`、`keel.model`、`keel.bot`、`keel.team-bot`、`keel.spill`、`keel.tasks`、
 `keel.shell`、`keel.approval`、`keel.notify`、`keel.creation`——加上默认关闭的
-`keel.testkit`（`internal/pluginpkg/builtin/`、`cmd/keel/serve.go:3231`）。`plugins/` 下的官方
+`keel.testkit`（`internal/pluginpkg/builtin/`、`cmd/keel/serve.go:3236`）。`plugins/` 下的官方
 可安装包另有 `keel.plugin-market`、`keel.web-search` 与 `keel.context-memory`；其状态以
 `plugins/COVERAGE.md` 为准。子代理原语是 harness 内建的 `agent` 工具，不是插件工具
 （`internal/toolsurface`）。设置界面渲染装配结果——generation、逐插件状态、提供的工具、

@@ -19,7 +19,7 @@ must handle.
 
 Which kinds this build can *load* is a second question, answered by the loaders
 map. `keel serve` registers exactly one loader — the sidecar loader
-(`cmd/keel/serve.go:3263`), and `loaderForKind` also routes a `webview` package
+(`cmd/keel/serve.go:3268`), and `loaderForKind` also routes a `webview` package
 that carries an `entry.command` through it (`internal/harnessext/
 plugin_manager_ops.go:409`). A `webview` package with no backend has no runtime
 surface at all: enabling it gates its hosted UI and assembles nothing
@@ -41,7 +41,7 @@ The bundled set is twelve manifests embedded in the binary
 `keel.bot`, `keel.team-bot`, `keel.spill`, `keel.tasks`, `keel.shell`,
 `keel.approval`, `keel.notify`, `keel.creation`, `keel.example` and
 `keel.testkit`. All are enabled by default except `keel.testkit`, which is the
-E2E grant-filter fixture (`cmd/keel/serve.go:3231`). Bundled plugins can be
+E2E grant-filter fixture (`cmd/keel/serve.go:3236`). Bundled plugins can be
 disabled through the API but not uninstalled or updated from a package: their
 rows say `bundled: true` and the action is refused
 (`internal/harnessext/plugin_manager_ops.go:824`).

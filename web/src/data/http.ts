@@ -102,6 +102,7 @@ import {
 import type {
   BoardActorsPage,
   BoardApi,
+  BoardChannelView,
   BoardChannelsPage,
   BoardCreateTaskInput,
   BoardMeView,
@@ -128,6 +129,7 @@ import type {
 } from "./board-wire";
 import {
   parseActorsPage,
+  parseChannelView,
   parseChannelsPage,
   parseMessage,
   parseStreamFrame,
@@ -2590,6 +2592,14 @@ export class KeelHttp implements SettingsApi, BoardApi {
     if (after) params.push(`after=${encodeURIComponent(after)}`);
     const response = await this.request(`/v1/board/channels?${params.join("&")}`);
     return parseChannelsPage(await response.json());
+  }
+
+  async boardCreateChannel(path: string): Promise<BoardChannelView> {
+    const response = await this.boardWrite("/v1/board/channels", { path });
+    const body = asRecord(await response.json());
+    const channel = parseChannelView(body.channel);
+    if (!channel) throw new KeelApiError(500, "服务端没有返回频道");
+    return channel;
   }
 
   async boardActors(limit = 200): Promise<BoardActorsPage> {

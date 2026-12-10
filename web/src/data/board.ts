@@ -1226,6 +1226,13 @@ class BoardStoreImpl {
     this.attached = api;
   }
 
+  /** Whether the transport implements channel creation. A client that predates
+   * POST /v1/board/channels keeps the copy-request empty state instead of
+   * offering a button the transport would silently drop (issue #146). */
+  canCreateChannel(): boolean {
+    return typeof this.api()?.boardCreateChannel === "function";
+  }
+
   /** Drop every read, token and stream (a session change). */
   reset(): void {
     this.close();
@@ -1937,6 +1944,35 @@ class BoardStoreImpl {
   /** The board no longer exposes the deleted superagent command bridge, so
    * there is no `answer` action to send from this client. A blocked task is
    * answered in the super-agent surface; the board sees the resulting reply. */
+
+  /** Create a channel (POST /v1/board/channels). The creator becomes its owner,
+   * so this is the fresh-install bootstrap: the zero-channel empty state can
+   * offer a usable workspace with no configuration step (issue #146). The
+   * channel list is re-read because the create answer carries no `can` block.
+   * Returns the channel path, or null (the failure is in actionError). */
+  async createChannel(path: string): Promise<string | null> {
+    const api = this.api();
+    const create = api?.boardCreateChannel?.bind(api);
+    if (!api || !create) return null;
+    const normalized = path.trim().replace(/^\/+|\/+$/g, "");
+    if (!normalized) return null;
+    this.actionInFlight.set({ taskId: "channel", move: "create" });
+    this.actionError.set(null);
+    try {
+      const created = await create(normalized);
+      const page = await api.boardChannels(undefined, 100);
+      this.channels.set(page.channels);
+      this.channelsLoaded.set(true);
+      this.cache.set(mergeChannels(this.cache(), page.channels));
+      this.flash(`已创建频道 ${created.path}`);
+      return created.path;
+    } catch (error) {
+      this.actionError.set({ taskId: "channel", move: "create", failure: boardFailureOf(error) });
+      return null;
+    } finally {
+      this.actionInFlight.set(null);
+    }
+  }
 
   /** A new task (the NewTask sheet). Returns the new root id. */
   async createTask(input: {

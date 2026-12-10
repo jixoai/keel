@@ -115,7 +115,7 @@ Properties, verbatim from the design:
   (`packages/chat-surface/src/engine.ts`).
 - **opt-in** — the producer is consulted only when the request asks for
   `?partials=1`, and `GET /v1/capabilities` reports whether the deployment has
-  a partial source at all (`internal/harnessapi/api.go:731`).
+  a partial source at all (`internal/harnessapi/api.go:739`).
 
 If a process needs to know whether partials are flowing, the hub exposes
 counters (published, dropped, subscribers) through its `Stats`

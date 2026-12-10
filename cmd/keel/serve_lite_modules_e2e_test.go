@@ -9,6 +9,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/cookiejar"
 	"os"
@@ -242,9 +243,39 @@ func TestLiteServeFullGraphSQLite(t *testing.T) {
 	}
 }
 
-// TestLiteServeCoreWithoutModulesLeavesNoModuleStorage proves disabled modules
-// open no namespace file.
+// TestLiteServeCoreWithoutModulesLeavesNoModuleStorage proves an explicitly
+// disabled module opens no namespace file. The board must opt out since issue
+// #146 made it on by default; superagent is opt-in already.
 func TestLiteServeCoreWithoutModulesLeavesNoModuleStorage(t *testing.T) {
+	dir := t.TempDir()
+	project := newLiteProjectWithModules(t, dir, "\n[modules.board]\nenabled = false\n")
+	jar, err := cookiejar.New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := &http.Client{Timeout: 5 * time.Second, Jar: jar}
+	run := startLiteServe(t, project.opts)
+	waitLiteReady(t, run)
+	features := liteCapabilities(t, client, "http://"+run.addr)
+	if features["superagent.board"] || features["board"] {
+		t.Fatalf("explicitly disabled modules reported wired: %v", features)
+	}
+	if status, body := liteDo(t, client, http.MethodGet, "http://"+run.addr+"/v1/board/channels", nil, ""); status != http.StatusNotFound || !strings.Contains(string(body), "board_disabled") {
+		t.Fatalf("explicitly disabled board = %d %s", status, body)
+	}
+	run.stop(t)
+	for _, name := range []string{"superagent.db", "board.db", "control.superagent.db", "control.board.db"} {
+		if _, err := os.Stat(filepath.Join(project.root, "data", name)); !os.IsNotExist(err) {
+			t.Fatalf("disabled module created %s (err=%v)", name, err)
+		}
+	}
+}
+
+// TestLiteServeBoardDefaultOn is issue #146's acceptance at the serve
+// boundary: a project with no [modules.board] table and a tenant with no board
+// document still serves the board, advertises the capability, shows an empty
+// (not hidden) board, and supports create/claim/complete with no setup.
+func TestLiteServeBoardDefaultOn(t *testing.T) {
 	dir := t.TempDir()
 	project := newLiteProject(t, dir)
 	jar, err := cookiejar.New(nil)
@@ -253,14 +284,64 @@ func TestLiteServeCoreWithoutModulesLeavesNoModuleStorage(t *testing.T) {
 	}
 	client := &http.Client{Timeout: 5 * time.Second, Jar: jar}
 	run := startLiteServe(t, project.opts)
+	base := "http://" + run.addr
 	waitLiteReady(t, run)
-	if features := liteCapabilities(t, client, "http://"+run.addr); features["superagent.board"] {
-		t.Fatalf("disabled superagent reported wired: %v", features)
+
+	// The client's deployment half is on without any configuration step.
+	if features := liteCapabilities(t, client, base); !features["board"] {
+		t.Fatalf("board capability = false; features = %v", features)
 	}
-	run.stop(t)
-	for _, name := range []string{"superagent.db", "board.db"} {
-		if _, err := os.Stat(filepath.Join(project.root, "data", name)); !os.IsNotExist(err) {
-			t.Fatalf("disabled module created %s (err=%v)", name, err)
-		}
+
+	// No board data yet: the read is a normal empty page, not 404.
+	status, body := liteDo(t, client, http.MethodGet, base+"/v1/board/channels", nil, "")
+	if status != http.StatusOK {
+		t.Fatalf("default board channels = %d %s", status, body)
+	}
+	var empty struct {
+		Channels []json.RawMessage `json:"channels"`
+	}
+	if err := json.Unmarshal(body, &empty); err != nil || len(empty.Channels) != 0 {
+		t.Fatalf("fresh board channels = %s (err=%v)", body, err)
+	}
+
+	// The fresh-install journey: create the first channel, then a task in it.
+	status, body = liteDo(t, client, http.MethodPost, base+"/v1/board/channels",
+		strings.NewReader(`{"path":"fresh"}`), "")
+	if status != http.StatusCreated {
+		t.Fatalf("create first channel = %d %s", status, body)
+	}
+	status, body = liteDo(t, client, http.MethodPost, base+"/v1/board/tasks",
+		strings.NewReader(`{"channel":"fresh","text":"fresh install task"}`), "")
+	if status != http.StatusCreated {
+		t.Fatalf("create first task = %d %s", status, body)
+	}
+	var created struct {
+		Task struct {
+			ID string `json:"id"`
+		} `json:"task"`
+	}
+	if err := json.Unmarshal(body, &created); err != nil || created.Task.ID == "" {
+		t.Fatalf("created task body: %v: %s", err, body)
+	}
+
+	// Update the task through the normal claim/complete path.
+	status, body = liteDo(t, client, http.MethodPost, base+"/v1/board/tasks/"+created.Task.ID+"/claim",
+		strings.NewReader(`{}`), "")
+	if status != http.StatusOK {
+		t.Fatalf("claim default-on task = %d %s", status, body)
+	}
+	var claim struct {
+		Claim struct {
+			Epoch int    `json:"epoch"`
+			Token string `json:"token"`
+		} `json:"claim"`
+	}
+	if err := json.Unmarshal(body, &claim); err != nil || claim.Claim.Token == "" || claim.Claim.Epoch == 0 {
+		t.Fatalf("claim body: %v: %s", err, body)
+	}
+	status, body = liteDo(t, client, http.MethodPost, base+"/v1/board/tasks/"+created.Task.ID+"/complete",
+		strings.NewReader(fmt.Sprintf(`{"epoch":%d,"token":%q,"result":"done"}`, claim.Claim.Epoch, claim.Claim.Token)), "")
+	if status != http.StatusOK || !strings.Contains(string(body), `"state":"completed"`) {
+		t.Fatalf("complete default-on task = %d %s", status, body)
 	}
 }

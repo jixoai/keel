@@ -2,12 +2,14 @@ package boardintegration
 
 // Tenant-level board switches (keel-board-v1 design §20 / tasks 10.6, 12.1).
 //
-// A deployment opts the board in with [modules.board] enabled; a tenant opts in with
-// the `board.enabled` and `board.sync.enabled` fields of its keel tenant
-// configuration document (internal/host TenantConfig.Board). Both default
-// false. The flags are read per request (short cache) so an operator can turn
-// the board or its sync surface off without a restart; a read failure is a 503
-// and never "allow".
+// Since issue #146 the board is on by default: a deployment that never
+// declares [modules.board] serves it, and a tenant that never declares
+// `board.enabled` uses it. Only an explicit false (in either place) turns the
+// surface off, so a new install and an upgraded install both need no
+// configuration step and no migration. The sync half stays opt-in: it needs a
+// platform connection, so `board.sync.enabled` defaults false. The flags are
+// read per request (short cache) so an operator can turn the board or its sync
+// surface off without a restart; a read failure is a 503 and never "allow".
 
 import (
 	"context"
@@ -39,9 +41,11 @@ func (f BoardFlags) FullyEnabled() bool { return f.Enabled && f.Sync }
 // tenantFlagsDocument is the subset of the tenant configuration this package
 // reads. It deliberately does not import internal/host: the stored document is
 // opaque JSON at the store layer, and only these two switches matter here.
+// Enabled is a pointer so "absent" (use the default, on) and "explicit false"
+// (operator turned the board off) stay distinguishable.
 type tenantFlagsDocument struct {
 	Board struct {
-		Enabled bool `json:"enabled"`
+		Enabled *bool `json:"enabled"`
 		Sync    struct {
 			Enabled bool `json:"enabled"`
 		} `json:"sync"`
@@ -49,17 +53,23 @@ type tenantFlagsDocument struct {
 }
 
 // ParseBoardFlags reads the board switches from a stored tenant document. An
-// empty document is both switches off; malformed JSON is an error (fail
-// closed, never a silent allow).
+// absent `board` section (including an empty document) enables the board:
+// issue #146 makes on the default for new and upgraded tenants alike, with no
+// migration. Only an explicit `"enabled": false` turns it off. Sync remains
+// opt-in and requires Enabled. Malformed JSON is an error (fail closed, never
+// a silent allow).
 func ParseBoardFlags(document []byte) (BoardFlags, error) {
 	if len(strings.TrimSpace(string(document))) == 0 {
-		return BoardFlags{}, nil
+		return BoardFlags{Enabled: true}, nil
 	}
 	var parsed tenantFlagsDocument
 	if err := json.Unmarshal(document, &parsed); err != nil {
 		return BoardFlags{}, fmt.Errorf("boardintegration: tenant config is not valid JSON: %w", err)
 	}
-	flags := BoardFlags{Enabled: parsed.Board.Enabled, Sync: parsed.Board.Sync.Enabled}
+	flags := BoardFlags{
+		Enabled: parsed.Board.Enabled == nil || *parsed.Board.Enabled,
+		Sync:    parsed.Board.Sync.Enabled,
+	}
 	if flags.Sync && !flags.Enabled {
 		// Sync alone cannot enable the board surface. This mirrors the
 		// deployment switch: sync is a narrowing, never an escape hatch.
@@ -100,9 +110,10 @@ func NewTenantFlags(st *store.Store, ttl time.Duration) *TenantFlags {
 	return &TenantFlags{Store: st, TTL: ttl, cache: make(map[uuid.UUID]cachedFlags)}
 }
 
-// Get returns a tenant's switches. A tenant row that doesn't exist is treated
-// as "both off": the board is not available for an unknown tenant, and no
-// caller can infer existence from a flag read.
+// Get returns a tenant's switches. An existing tenant row without a board
+// section gets the issue #146 default (board on, sync off). A tenant row that
+// doesn't exist is treated as "both off": the board is not available for an
+// unknown tenant, and no caller can infer existence from a flag read.
 func (t *TenantFlags) Get(ctx context.Context, tenantID uuid.UUID) (BoardFlags, error) {
 	if t == nil || t.Store == nil {
 		return BoardFlags{}, errors.New("boardintegration: tenant flags are not wired")

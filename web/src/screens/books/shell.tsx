@@ -39,6 +39,7 @@ import { store } from "../../data/store";
 import { botAccess } from "../../data/bots";
 import { identityStream } from "../../data/identity-stream";
 import { canAny } from "../../data/permissions";
+import { can } from "../../data/capabilities";
 import {
   BOOK_TOUCH_PX,
   Hairline,
@@ -59,16 +60,21 @@ interface ChapterEntry {
   icon: IconName;
   /** The keys that make the chapter visible (workspace always is). */
   keys?: string[];
+  /** A deployment capability the chapter also needs. The board entry is hidden
+   * when the deployment explicitly disables the module or the tenant opts out
+   * (issue #146), instead of opening a page that can only say "disabled". */
+  feature?: string;
 }
 
 const CHAPTERS: ChapterEntry[] = [
   { id: "workspace", num: "01", labelKey: "shell.chapter.workspace", icon: "message" },
-  { id: "board", num: "02", labelKey: "shell.chapter.board", icon: "inbox", keys: TASK_KEYS },
+  { id: "board", num: "02", labelKey: "shell.chapter.board", icon: "inbox", keys: TASK_KEYS, feature: "board" },
   { id: "bots", num: "03", labelKey: "shell.chapter.bots", icon: "bot", keys: MANAGEMENT_KEYS.bots },
   { id: "teams", num: "04", labelKey: "shell.chapter.teams", icon: "users", keys: MANAGEMENT_KEYS.teams },
 ];
 
-const chapterVisible = (chapter: ChapterEntry): boolean => !chapter.keys || canAny(chapter.keys);
+const chapterVisible = (chapter: ChapterEntry): boolean =>
+  (!chapter.keys || canAny(chapter.keys)) && (!chapter.feature || can(chapter.feature));
 
 /** The rail's two widths: labelled from 1280, icon-only on the tablet band.
  * The compact rail keeps 768 and 1024 from losing a chapter's width to labels

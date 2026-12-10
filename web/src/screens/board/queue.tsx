@@ -52,6 +52,7 @@ import {
   type BoardTone,
 } from "../../data/board";
 import { store } from "../../data/store";
+import { can } from "../../data/permissions";
 import { copyText, fieldHeightProp, isMobile, PageEmpty, PressRow, touchStyle } from "../books/common";
 import { boardDialog, filterSheetOpen, newTaskOpen, queueCursor } from "./state";
 
@@ -494,11 +495,31 @@ function QueueEmpty(props: {
   filtered: boolean;
   archived: boolean;
   query: BoardQuery;
+  /** A writer on a board with no channel can create the first one; a reader
+   * keeps the copy-request face (issue #146: a fresh install must not dead-end
+   * at "no channel" with no way forward). */
+  canCreateChannel: boolean;
   onNewTask: () => void;
+  onCreateChannel: () => void;
   onClear: () => void;
   onShowAll: () => void;
 }) {
   if (props.channels === 0) {
+    if (props.canCreateChannel) {
+      return (
+        <PageEmpty
+          testID="board-queue-empty-channels"
+          icon="inbox"
+          title="还没有任务频道"
+          description="任务按频道隔离。创建第一个频道后，就能在这里新建并跟踪任务。"
+          primaryLabel="创建频道"
+          primaryTestID="board-empty-create-channel"
+          onPrimary={props.onCreateChannel}
+          secondaryLabel="返回工作区"
+          onSecondary={() => store.openChapter("workspace")}
+        />
+      );
+    }
     return (
       <PageEmpty
         testID="board-queue-empty-channels"
@@ -557,7 +578,11 @@ function QueueEmpty(props: {
   );
 }
 
-export function BoardQueue(props: { onOpenTask: (id: string) => void; onNewTask: () => void }) {
+export function BoardQueue(props: {
+  onOpenTask: (id: string) => void;
+  onNewTask: () => void;
+  onCreateChannel: () => void;
+}) {
   const query = () => boardStore.query();
   const rows = () => visibleQueue(boardStore.cache(), boardStore.queueIds(), query(), boardStore.clock());
   const loading = () => (boardStore.queueLoading() || boardStore.phase() === "loading") && boardStore.queueIds().length === 0;
@@ -691,7 +716,9 @@ export function BoardQueue(props: { onOpenTask: (id: string) => void; onNewTask:
               filtered={!emptyQuery(query())}
               archived={query().archived}
               query={query()}
+              canCreateChannel={(can("board.write") || can("board.manage")) && boardStore.canCreateChannel()}
               onNewTask={props.onNewTask}
+              onCreateChannel={props.onCreateChannel}
               onClear={() =>
                 applyBoardQuery({ channel: "", labelKey: "", labelValue: "", owner: "", for: "all", archived: false })
               }

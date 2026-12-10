@@ -98,6 +98,11 @@ setClientCapabilities({
   "mcp.apps.message": appSurface,
   "mcp.apps.links": appSurface,
   "mcp.apps.context": appSurface,
+  // The task board (issue #146). This client renders the queue and its sheets
+  // on every host; the deployment half comes from /v1/capabilities, so an
+  // explicit [modules.board] enabled = false or tenant board.enabled = false
+  // hides the rail entry instead of opening a dead page.
+  "board": true,
   // This client renders the run surface's task panel; the deployment half is
   // still a separate fact (`can("task.panel")`), so a server that never wired
   // the projection stays off.
