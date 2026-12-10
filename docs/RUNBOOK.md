@@ -238,8 +238,9 @@ $env:KEEL_HOME = 'D:\Keel 验收 测试\home'
 Start-Process .\keel\keel.exe
 
 # 4) 重启持久化：停进程后再启动，确认会话/看板任务仍在
-# 5) 看板：keel start 默认启用 board（issue #146），无需配置；需要独立 board mount
-#    时用 [storage] mounts 的 keel.toml 启动 keel serve --project
+# 5) 看板：keel start 默认启用 board（issue #146），无需配置；显式关闭写在
+#    ~/.keel/config.toml（$KEEL_HOME/config.toml）的 [modules.board] enabled = false。
+#    需要独立 board mount 时用 [storage] mounts 的 keel.toml 启动 keel serve --project
 Stop-Process -Name keel -ErrorAction SilentlyContinue
 $env:KEEL_ADMIN_KEY = '<local-test-key>'       # 仅本机测试；不要写入公开材料
 Start-Process .\keel\keel.exe -ArgumentList 'serve','--project','D:\Keel 验收 测试\project'

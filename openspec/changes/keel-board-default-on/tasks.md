@@ -60,3 +60,35 @@
       zero-channel create journey and the explicit-off hidden entry, plus the
       verbatim test names/assertions (`TestLiteServeBoardDefaultOn`,
       `TestCapabilitiesBoardFollowsTheSeam`, the board TUI five-state test).
+
+## 5. Review fixes (PR #157)
+
+- [x] 5.1 P0 fail-open admin round trip: `host.BoardConfig.Enabled` is `*bool`,
+      so `PUT /v1/tenants/{id}/config` keeps `"enabled":false` in the
+      canonical stored document. `TestBoardExplicitFalseRoundTrip` asserts
+      `ParseTenantConfig → json.Marshal → boardintegration.ParseBoardFlags`
+      (fail-before: stored `{"board":{"sync":{}}}` → flags On;
+      pass-after: stored `{"board":{"enabled":false,...}}` → flags Off).
+      `TestAdminConfigExplicitBoardFalseStaysOff` drives the real admin route
+      on PostgreSQL (both the plain false and the sync-escalation body).
+- [x] 5.2 P1 `keel start`: `localProductModules(configPath)` loads the
+      installer's global document (`~/.keel/config.toml`) and overlays its
+      declared `[modules]` table, so `[modules.board] enabled = false` is
+      honored by the downloaded binary; an invalid document fails start
+      instead of being ignored. `TestLocalProductModulesHonorsGlobalDisable`
+      covers disable, absent table, and invalid file.
+- [x] 5.3 P1 citations: the eight `internal/harnessapi/api.go` anchors were
+      repointed from the OLD lock hashes to their true lines
+      (503/527/538/692/723/735/738/739), every sentence was checked against
+      the target line, the `internal/host/config.go` anchor moved to 219, and
+      only then was the lock refreshed (`CITATIONS OK`, 1492).
+- [x] 5.4 P2 release visibility: this is a release-visible behavior change.
+      Deployments that never wrote `enabled = false` now serve the board on
+      upgrade; the next `docs/releases/v<version>.md` MUST call out the
+      default-on flip together with the disable path (deployment
+      `[modules.board] enabled = false`, tenant `"board":{"enabled":false}`,
+      and for the desktop `~/.keel/config.toml`).
+- [x] 5.5 P3: header `canWrite()` accepts `board.manage` (matching the
+      zero-channel gate), and the dead `channel.can.write` filters were
+      removed; board v0.2.1's channel view has no per-channel `can` block, and
+      the server re-checks write authority on every post.

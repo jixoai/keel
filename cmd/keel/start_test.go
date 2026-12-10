@@ -7,6 +7,8 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -23,12 +25,74 @@ const oldReadyTimeout = 20 * time.Second
 // board even without a project document. Superagent remains opt-in because it
 // needs operator facts a default cannot invent.
 func TestLocalProductModules(t *testing.T) {
-	modules := localProductModules()
+	modules, err := localProductModules("")
+	if err != nil {
+		t.Fatalf("localProductModules: %v", err)
+	}
 	if !modules.Identity || !modules.Placement || !modules.Board.Enabled {
 		t.Fatalf("local product modules = %+v, want identity, placement and board", modules)
 	}
 	if modules.Superagent.Enabled {
 		t.Fatalf("local product enabled an opt-in module: %+v", modules)
+	}
+}
+
+// TestLocalProductModulesHonorsGlobalDisable is the reviewer's P1: keel start
+// must not ignore the installer's ~/.keel/config.toml. An explicit
+// [modules.board] enabled = false there turns the desktop board off (the same
+// document `keel serve` reads), while a missing file or a document without
+// [modules] keeps the default-on graph.
+func TestLocalProductModulesHonorsGlobalDisable(t *testing.T) {
+	home := t.TempDir()
+	path := filepath.Join(home, "config.toml")
+
+	modules, err := localProductModules(path)
+	if err != nil {
+		t.Fatalf("missing global file: %v", err)
+	}
+	if !modules.Identity || !modules.Placement || !modules.Board.Enabled {
+		t.Fatalf("missing global file modules = %+v, want the default-on graph", modules)
+	}
+
+	if err := os.WriteFile(path, []byte(`
+version = 1
+
+[server]
+addr = "127.0.0.1:13750"
+auth = "local-only"
+
+[modules.board]
+enabled = false
+`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	modules, err = localProductModules(path)
+	if err != nil {
+		t.Fatalf("global disable: %v", err)
+	}
+	if modules.Board.Enabled {
+		t.Fatalf("global [modules.board] enabled=false was ignored: %+v", modules)
+	}
+	if !modules.Identity || !modules.Placement {
+		t.Fatalf("global disable dropped the desk graph: %+v", modules)
+	}
+
+	if err := os.WriteFile(path, []byte("version = 1\n[server]\nauth = \"local-only\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	modules, err = localProductModules(path)
+	if err != nil {
+		t.Fatalf("global without modules: %v", err)
+	}
+	if !modules.Board.Enabled {
+		t.Fatalf("global without [modules] lost the default-on board: %+v", modules)
+	}
+
+	if err := os.WriteFile(path, []byte("version = 1\n[modules.board]\nbogus_key = true\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := localProductModules(path); err == nil {
+		t.Fatal("invalid global document must fail start, not be silently ignored")
 	}
 }
 

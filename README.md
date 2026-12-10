@@ -314,7 +314,10 @@ env 文件路径：`FDE2E_ENV_PERSONAL`，默认取主仓根目录的 `.env.pers
 
 `keel serve` 与 `keel start` 默认挂载 `github.com/jixoai/keel-board@v0.2.0`（commit
 `7813e4da67234920fb710f60fec76b5221513d7a`，Apache-2.0；见 `NOTICE`）；只有显式
-`[modules.board] enabled = false` 才关闭（issue #146：新装与升级都不需要配置步骤）：
+`[modules.board] enabled = false` 才关闭（issue #146：新装与升级都不需要配置步骤）。
+桌面版（`keel start`）的显式关闭写在安装器的全局文档 `~/.keel/config.toml`
+（`$KEEL_HOME/config.toml`）里，与 `keel serve` 的部署级开关是同一张表；tenant 还可以用
+`"board":{"enabled":false}` 单独关闭某个租户。
 
 - **API**：`/v1/board/*`（频道/消息/线程/任务/claim/needs/SSE/审计/sync 管理）；沿用 keel
   登录与 Bot key，不新增认证方式。

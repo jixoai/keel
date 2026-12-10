@@ -189,10 +189,16 @@ function BoardHeader(props: {
   onRefresh: () => void;
   refreshing: boolean;
 }) {
-  const canWrite = () => can("board.write");
+  // board.manage implies write on the board surface (the server's authorizer
+  // maps the same way), so the entry matches the zero-channel empty-state gate
+  // instead of offering the board to a manage-only caller on one face only.
+  const canWrite = () => can("board.write") || can("board.manage");
   const canManage = () => can("board.manage");
   const filtered = () => activeFilterCount(boardStore.query());
-  const writableChannels = () => boardStore.channels().filter((channel) => channel.can?.write !== false);
+  // board v0.2.1's channel view carries no per-channel `can` block, so the
+  // client filters nothing here: the channel list already contains only
+  // readable channels, and the server re-checks write authority on every post.
+  const writableChannels = () => boardStore.channels();
   const startNewTask = () => {
     if (boardStore.channelsLoaded() && !writableChannels().length) {
       // A fresh board has no channel yet: go through the create entry instead
@@ -330,7 +336,9 @@ export function GonePage() {
 // ---- new task -------------------------------------------------------------
 
 function NewTaskSheet(props: { onCreated: (id: string) => void }) {
-  const channels = () => boardStore.channels().filter((channel) => channel.can?.write !== false);
+  // No per-channel `can` block in board v0.2.1: the select lists readable
+  // channels and the server re-checks write authority on submit.
+  const channels = () => boardStore.channels();
   const candidates = () =>
     boardStore
       .queueIds()

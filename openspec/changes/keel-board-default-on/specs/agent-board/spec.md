@@ -32,6 +32,13 @@
 - **THEN** `/v1/board/*` 返回 404 `board_disabled`，`GET /v1/capabilities` 的 `board` 为 false
 - **AND** 客户端隐藏「任务」入口；直接访问该路由时显示未启用/权限面，而不是空白页
 
+#### Scenario: 管理面写入不吞掉显式 false
+
+- **WHEN** 管理员通过 `PUT /v1/tenants/{id}/config` 写入
+  `{"board":{"enabled":false}}`（或同时带 `"sync":{"enabled":true}`）
+- **THEN** 存储的规范文档 MUST 保留 `"enabled":false`
+- **AND** board 读取端 MUST 解析为关闭，sync MUST 保持关闭；absent 的 board 段仍按默认开启
+
 ### Requirement: 空看板必须有可用的创建入口
 
 看板没有任何数据时 MUST 显示正常空态，MUST NOT 隐藏入口或显示空白页。零频道时，拥有

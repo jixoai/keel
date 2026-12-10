@@ -70,7 +70,7 @@
 
 ## 3. Harness API 端点
 
-来自 `internal/harnessapi/api.go:504`：
+来自 `internal/harnessapi/api.go:503`：
 
 | 方法 | 路径 | 语义 |
 |---|---|---|
@@ -170,7 +170,7 @@
 
 ## 6. 能力探测与降级
 
-能力文档是客户端获知「本部署提供什么」的唯一正确途径（`internal/harnessapi/api.go:724`）。形态如下
+能力文档是客户端获知「本部署提供什么」的唯一正确途径（`internal/harnessapi/api.go:723`）。形态如下
 （有省略——图中的 true 描述的是一个全接线的 `keel serve`；缺少对应 seam 的部署会在同一个键上报
 `false`，而依赖部署接线的块只在其 seam 接线时出现）：
 
