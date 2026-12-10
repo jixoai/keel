@@ -1222,6 +1222,63 @@ func TestOwnerToolRecheckGrantHoldingsRefusalIsTyped(t *testing.T) {
 	}
 }
 
+// P2 regression: when the caller holds bot.manage but has no relation to the
+// target Bot, the denial reason is missing_relation. The hint must name the
+// relation requirement, not tell the caller to request a key it already holds.
+func TestOwnerToolMissingRelationHintNamesRelation(t *testing.T) {
+	backend, ctx, tenant, _ := ownerToolTestBackend(t)
+	botID := createBotForTest(t, backend, ctx,
+		`{"name":"Unrelated","botId":"unrelated","tools":["read"],"permissions":["file.read"]}`)
+	owner, err := backend.store.GetBot(ctx, tenant, ownerBotID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ownerProfile, err := backend.store.GetProfile(ctx, tenant, owner.ProfileID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Remove the creator relation create_bot wrote for the owner account. The
+	// key grant stays, so only the resource relation is missing.
+	if err := backend.store.DeleteResourceRelation(ctx, tenant, "bot", botID,
+		store.RelationOwner, store.RelationSubjectAccount, ownerProfile.AccountID.String()); err != nil {
+		t.Fatal(err)
+	}
+
+	result, err := backend.Invoke(ctx, toolsurface.ActionUpdateBot, json.RawMessage(
+		`{"botId":"`+botID+`","name":"Renamed"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.IsError == nil || !*result.IsError {
+		t.Fatal("update_bot without the owner relation was accepted")
+	}
+	problem := decodeOwnerError(t, result.StructuredContent)
+	if problem["code"] != toolsurface.CodePermissionDenied {
+		t.Fatalf("code = %v, want permission_denied", problem["code"])
+	}
+	if problem["reason"] != "missing_relation" {
+		t.Fatalf("reason = %v, want missing_relation", problem["reason"])
+	}
+	hint := ownerString(t, problem, "hint")
+	if !containsAll(hint, access.KeyBotManage, "relation", string(access.RelationOwner), botID) {
+		t.Fatalf("missing_relation hint does not name the held key, the relation and the Bot:\n%s", hint)
+	}
+	if strings.Contains(hint, "lacks "+access.KeyBotManage) {
+		t.Fatalf("missing_relation hint still tells the caller to obtain a key it holds:\n%s", hint)
+	}
+	next := ownerMap(t, problem, "next_action")
+	if next["action"] != toolsurface.ActionListBots {
+		t.Fatalf("next_action = %+v, want list_bots", next)
+	}
+	record, err := backend.store.GetBot(ctx, tenant, botID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if record.Name != "Unrelated" {
+		t.Fatalf("refused update changed the name to %q", record.Name)
+	}
+}
+
 // P1: a rejected update (incoherent resulting Harness) must not have written
 // any grant. The exact review reproduction: permissions ["file.read"] on a Bot
 // that still declares write.

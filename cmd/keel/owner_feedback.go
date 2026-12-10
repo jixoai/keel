@@ -30,6 +30,7 @@ func ownerErrorFeedback(code, message string, extra map[string]any) toolsurface.
 	teamBotID := stringExtra(extra, "teamBotId")
 	permission := stringExtra(extra, "permission")
 	toolName := stringExtra(extra, "tool")
+	reason := stringExtra(extra, "reason")
 
 	var next *toolsurface.ToolNextAction
 	setNext := func(feedbackNext *toolsurface.ToolNextAction) {
@@ -136,6 +137,40 @@ func ownerErrorFeedback(code, message string, extra map[string]any) toolsurface.
 
 	case toolsurface.CodePermissionDenied:
 		switch {
+		case reason == string(access.ReasonMissingRelation) || reason == string(access.ReasonUnresolvedSubject):
+			// The key grant is present; the refusal is about a resource
+			// relation. Telling the caller to grant the key again would be
+			// wrong advice and cannot repair the call.
+			target := "the target resource"
+			switch {
+			case botID != "":
+				target = fmt.Sprintf("bot %q", botID)
+			case teamBotID != "":
+				target = fmt.Sprintf("team bot %q", teamBotID)
+			}
+			relation := "required"
+			if spec, ok := access.Lookup(permission); ok && spec.Relation != access.RelationNone {
+				relation = string(spec.Relation)
+			}
+			if reason == string(access.ReasonUnresolvedSubject) {
+				feedback.Hint = fmt.Sprintf(
+					"The caller holds %s, but the relation check on %s could not resolve a subject (a group or team "+
+						"tuple is broken). This is an identity-graph problem, not a missing grant: retrying cannot "+
+						"help; report the stored relation to the operator. list_bots/list_teams "+
+						"{\"includeArchived\":true} shows the stored handles.", permission, target)
+			} else {
+				feedback.Hint = fmt.Sprintf(
+					"The caller holds %s, but has no %q relation on %s, so this call is denied before any write. "+
+						"Granting %s again cannot help: a tenant owner must give the calling account a %q relation "+
+						"on that resource (or the call must run as an account that already owns it). list_bots/list_teams "+
+						"{\"includeArchived\":true} resolves the stored handle.",
+					permission, relation, target, permission, relation)
+			}
+			if teamBotID != "" && botID == "" {
+				setNext(ownerNext(toolsurface.ActionListTeams, map[string]any{"includeArchived": true}))
+			} else {
+				setNext(ownerNext(toolsurface.ActionListBots, map[string]any{"includeArchived": true}))
+			}
 		case permission == access.KeyAccountPermissionGrant:
 			retry := "retry the permission-changing action (create_bot or update_bot) with permissions"
 			if botID != "" {
