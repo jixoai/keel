@@ -369,7 +369,7 @@ func mergeMediaBody(body map[string]any, set map[string]bool, current botteam.Me
 				entry["providerId"], entry["modelId"] = "", ""
 				continue
 			}
-			return fmt.Errorf("--%s and --%s must be set together", family.providerFlag, family.modelFlag)
+			return fmt.Errorf("incomplete_model: --%s and --%s must be set together (name both flags, or empty both to clear the family)", family.providerFlag, family.modelFlag)
 		}
 	}
 	return nil

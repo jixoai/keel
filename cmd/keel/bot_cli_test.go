@@ -321,6 +321,27 @@ func TestBotCLIMediaModels(t *testing.T) {
 	if _, present := shown.Bot["media"]; present {
 		t.Fatalf("unset media leaked into the CLI JSON projection: %s", stdout)
 	}
+
+	// list --json uses the same view: a pre-media Bot must not grow "media":{}.
+	code, stdout, stderr = runCLI(t, "bot", "list", "--json", "--server", fake.server.URL)
+	if code != 0 {
+		t.Fatalf("list json exit=%d stderr=%s", code, stderr)
+	}
+	var listed struct {
+		Bots []map[string]json.RawMessage `json:"bots"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &listed); err != nil {
+		t.Fatalf("list json %s: %v", stdout, err)
+	}
+	for _, entry := range listed.Bots {
+		var id string
+		_ = json.Unmarshal(entry["botId"], &id)
+		if id == "media-none" {
+			if _, present := entry["media"]; present {
+				t.Fatalf("unset media leaked into the CLI list JSON: %s", stdout)
+			}
+		}
+	}
 }
 
 // TestBotCLICreateRejectsHalfMediaReference pins that create never sends a half
@@ -398,5 +419,33 @@ func TestBotCLIMediaModelHalfRepoint(t *testing.T) {
 	}
 	if body.Media["video"]["modelId"] != "vid-1" {
 		t.Fatalf("clear disturbed the other family: %+v", body.Media["video"])
+	}
+}
+
+// TestBotCLIUpdateHalfMediaOnEmptyFamilyFails pins the P2 boundary: a
+// half-supplied family cannot be completed from an empty stored family, so the
+// CLI refuses it locally (incomplete_model, both flags named) instead of
+// silently clearing the family and discarding the flag.
+func TestBotCLIUpdateHalfMediaOnEmptyFamilyFails(t *testing.T) {
+	fake := newFakeProductAPI(t)
+	fake.bots["media-empty"] = map[string]any{
+		"botId": "media-empty", "name": "Media Empty", "profileId": "p-1",
+		"modelKind": "text", "defaultModel": map[string]any{"providerId": "magpie", "modelId": "qwen"},
+		"harness": map[string]any{"tools": []any{}, "context": map[string]any{"permissions": []any{}}},
+	}
+	setAccountEnv(t, "owner", "correct horse")
+	code, _, stderr := runCLI(t, "bot", "update", "media-empty", "--video-model", "vid-2",
+		"--server", fake.server.URL)
+	if code == 0 {
+		t.Fatalf("half media update on an empty family exited 0 (silent clear): stderr=%s", stderr)
+	}
+	if !strings.Contains(stderr, "incomplete_model") {
+		t.Fatalf("stderr does not name incomplete_model: %s", stderr)
+	}
+	if !strings.Contains(stderr, "--video-provider") || !strings.Contains(stderr, "--video-model") {
+		t.Fatalf("stderr does not name both video flags: %s", stderr)
+	}
+	if count := fake.countRequests("PATCH", "/v1/bots/media-empty"); count != 0 {
+		t.Fatalf("CLI sent %d PATCH request(s) for a half reference", count)
 	}
 }
