@@ -541,8 +541,8 @@
       "28": "847351ea01fff8834e2751ef33875772561826ae219ee0ff9ed5d0d8b95eac6b"
     },
     "internal/httpapi/ready.go": {
-      "42": "b79b2e0120ba6869e860380625693c67f293e5a25735f90845f95bb70f8b188d",
-      "239": "0a1549bdc1de84f82e13ed30ac74c1e39610bbf38cccb41567aefbcc419eae50"
+      "44": "b79b2e0120ba6869e860380625693c67f293e5a25735f90845f95bb70f8b188d",
+      "300": "0a1549bdc1de84f82e13ed30ac74c1e39610bbf38cccb41567aefbcc419eae50"
     },
     "internal/httpapi/runtime.go": {
       "183": "fa8443fdab7a163fb1864949ae392d373bc2bcd19667521b886eca2567a78aac"
@@ -769,7 +769,7 @@
       "181": "5adc16a822431acedf835563ba1b6b998c6fbf4ed519ea9938b1c3b8e9c7784f"
     },
     "internal/store/ready.go": {
-      "164": "0b24995df6018f7de9bd7e22204a735deea9e4150506aebcd69f82a50cd4b450"
+      "222": "0b24995df6018f7de9bd7e22204a735deea9e4150506aebcd69f82a50cd4b450"
     },
     "internal/store/rls.go": {
       "46": "e60cb6f88ff61439bb555ad741037b40178667bdef69e1e3b1141e09ef8640e8",
@@ -867,8 +867,8 @@
       "internal/harnessapi/api.go:723",
       "internal/harnessapi/plugins.go:13",
       "internal/harnessext/plugin_manager.go:45",
-      "internal/httpapi/ready.go:42",
-      "internal/httpapi/ready.go:239",
+      "internal/httpapi/ready.go:44",
+      "internal/httpapi/ready.go:300",
       "internal/httpapi/server.go:243",
       "internal/httpapi/server.go:545",
       "internal/httpapi/server.go:897",
@@ -1215,8 +1215,8 @@
       "internal/blob/upload.go:39",
       "internal/fileplugin/service.go:377",
       "internal/fileplugin/service.go:873",
-      "internal/httpapi/ready.go:42",
-      "internal/store/ready.go:164",
+      "internal/httpapi/ready.go:44",
+      "internal/store/ready.go:222",
       "internal/store/rls.go:57",
       "internal/store/rls.go:259",
       "internal/store/rls.go:292",
@@ -1687,8 +1687,8 @@
       "internal/harnessapi/api.go:723",
       "internal/harnessapi/plugins.go:13",
       "internal/harnessext/plugin_manager.go:45",
-      "internal/httpapi/ready.go:42",
-      "internal/httpapi/ready.go:239",
+      "internal/httpapi/ready.go:44",
+      "internal/httpapi/ready.go:300",
       "internal/httpapi/server.go:243",
       "internal/httpapi/server.go:545",
       "internal/httpapi/server.go:897",
@@ -2037,8 +2037,8 @@
       "internal/blob/upload.go:39",
       "internal/fileplugin/service.go:377",
       "internal/fileplugin/service.go:873",
-      "internal/httpapi/ready.go:42",
-      "internal/store/ready.go:164",
+      "internal/httpapi/ready.go:44",
+      "internal/store/ready.go:222",
       "internal/store/rls.go:57",
       "internal/store/rls.go:259",
       "internal/store/rls.go:292",

@@ -51,26 +51,42 @@ GET /v1/ready ──> readyProbe.probe(ctx)
 - 报告为依赖顺序：ping 失败 → `ping`；缺表 → `schema`；缺列 → `migration`；全过 → `ok`。
   `CheckReady` 保留为 `ProbeReady` 的薄包装（返回同一错误文本），所有既有调用方不变。
 - SQLite：`sqliteadapter.ProbeReady` 报告 control 库的 ping / 版本（`migration`）/
-  表（`schema`），`store.sqliteBackend.probeReady` 映射到同一 `ReadyState` 词汇。
+  表（`schema`），版本 PRAGMA 与表检查分别计时；`store.sqliteBackend.probeReady` 映射到同一
+  `ReadyState` 词汇，并透传 `Measured`。`sqliteSubset` 只保留 `probeReady` 这一个就绪缝，
+  旧的布尔 `checkReady` 已删除（alpha 零兼容）。
 - 测试缝：`Store.setReadyProbeDelay`（仅包内测试使用）；`readyProbeDelay` 字段在生产为 nil。
+- 诚实性：PostgreSQL 的 `migration` 状态存在（缺迁移列），但它与 `schema` 共享一次查询，
+  所以 `keel_ready_probe_seconds{probe="migration"}` 不存在；README/PR 明确说明这一点。
 
 ## 4. Response shape
 
 ```json
 {"ready": true, "draining": false, "ready_state": "ok",
- "durations_ms": {"ping": 1, "schema": 6, "migration": 6, "total": 7}}
+ "durations_ms": {"ping": 1, "schema": 6, "migration": null, "total": 7}}
 ```
 
-失败时同一 shape，`ready=false`，`ready_state` 为失败步骤（`ping|schema|migration`），
-`Retry-After: 1`。body 不含任何 store 细节；错误只出现在
+失败时同一 shape，`ready=false`，`ready_state` 为失败步骤（`ping|schema|migration`）、
+`starting`（冷进程等待者未及拿到首个结果，可重试）、`internal`（检查器 panic，缺陷而非库
+故障）或 `draining`（排水，未探测 store），`Retry-After: 1`。draining 与「未接 store」分支
+也带全 0 的 `durations_ms`。body 不含任何 store 细节；错误只出现在
 `s.cfg.Logger.Warn("readiness probe failed", ...)` 的结构化日志中。
+
+PostgreSQL 的合并查询不单独计时 migration，因此 `durations_ms.migration` 为 `null`；
+SQLite 的版本 PRAGMA 与表检查是两次独立往返，两者都有真实耗时。<br>
+单飞安全网：leader 用一个 `defer` 同时处理 `recover` 与 `finish`，检查器 panic 时状态为
+`internal`，槽位被清空、等待者被唤醒；否则槽位永久占用会让 `/v1/ready` 整体卡死
+（handler 阻塞在 `<-inflight.done`，每个请求泄漏一个 goroutine）。
 
 ## 5. Metrics
 
 - `keel_ready_probe_seconds{probe}`：histogram，`probe ∈ {ping, schema, migration, total}`，
   桶 1ms…4s。为支持标签，`internal/metrics` 增加 `NewHistogramVec`（family 内每个 series
-  持有自己的 `histogramData`；未标签 histogram 语义与输出不变）。
-- `keel_ready_cached_total{result}`：counter，`result ∈ {hit, miss, stale}`；未知值丢弃。
+  持有自己的 `histogramData`；未标签 histogram 语义与输出不变）。只上报本次真实计时的步骤
+  （`ReadyReport.Measured`）：PostgreSQL 的 `migration` 没有观测，绝不用 `schema` 的耗时
+  复制成第二个 series。
+- `keel_ready_cached_total{result}`：counter，`result ∈ {hit, miss, shared, stale}`；未知值
+  丢弃。`miss` 只记真正启动探针的那个请求，`shared` 记等待该探针结果的请求，因此
+  `hit≈0` 表示缓存不是该窗口的机制，而不是「每个并发请求都算 miss」。
 - `probe` 加入 `AllowedLabelNames`；`ReadySet` 由 `cmd/runtime` 与 `cmd/keel` 在各自 boot
   registry 上 `NewReadySet(reg)` 注册（不新建 registry）。
 

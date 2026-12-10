@@ -30,8 +30,8 @@
 | 方法 | 路径 | 语义 |
 |---|---|---|
 | `GET` | `/v1/health` | 存活；恒 200，含 goroutine/heap 计数 |
-| `GET` | `/v1/live` | 供容器/LB 的存活探针：恒 200，绝不访问存储（`internal/httpapi/ready.go:239`） |
-| `GET` | `/v1/ready` | 就绪：store 可达 + 运行 schema（表与内核迁移列）；未就绪或排水中返回 503 + `Retry-After`；成功结果缓存 1.5s、失败最多缓存 0.2s，并发请求共享一次在飞探针（`internal/httpapi/ready.go:42`） |
+| `GET` | `/v1/live` | 供容器/LB 的存活探针：恒 200，绝不访问存储（`internal/httpapi/ready.go:300`） |
+| `GET` | `/v1/ready` | 就绪：store 可达 + 运行 schema（表与内核迁移列）；未就绪或排水中返回 503 + `Retry-After`；成功结果缓存 1.5s、失败最多缓存 0.2s，并发请求共享一次在飞探针（`internal/httpapi/ready.go:44`） |
 | `GET` | `/v1/metrics` · `GET` `/metrics` | JSON 快照与 Prometheus text 0.0.4；标签基数固定，禁止 tenant/session/run 标签 |
 | `POST` | `/v1/tenants` | 建租户（admin key）；body `{"name":"…"}`，id 来自 `X-Tenant-ID` |
 | `PUT`/`GET` | `/v1/tenants/{id}/config` | 替换/读取租户配置文档；未知字段或非法值 400，body 超限 413，租户不存在 404 |

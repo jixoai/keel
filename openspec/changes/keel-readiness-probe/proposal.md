@@ -51,16 +51,20 @@ liveness 与「进程还活着」观测。`/v1/ready` 保留「store 就绪」�
 `store.ProbeReady` 把 schema 与 migration 合并为一次目录/版本查询（必需表锚定
 `public`，迁移列跟随 `current_schema()`），ping 与之并行；总预算因此由最慢探针决定，
 而不是三者之和。验收语义不变：缺表 → 失败，缺迁移列/版本不匹配 → 失败。
-响应新增 `ready_state`（`ping`/`schema`/`migration`/`ok`）与各段耗时
-（`durations_ms`）；内部细节（主机名、表名）只进日志。
+响应新增 `ready_state`（`ping`/`schema`/`migration`/`ok`/`starting`/`draining`/`internal`）
+与各段耗时（`durations_ms`）；内部细节（主机名、表名）只进日志。draining 与「未接 store」
+分支同样带 `ready_state` 与全 0 耗时；后端未单独计时的步骤（PostgreSQL 的 migration）为
+`null`，不以其他步骤的耗时伪造。检查器 panic 被恢复为 `internal` 并照常发布结果、清空单飞
+槽位（否则 `/v1/ready` 会永久卡死）。
 `CheckReady` 保留为 `ProbeReady` 的薄包装，既有调用方与测试语义不变。
 
 ### 4. 可观测
 
-新增 `keel_ready_probe_seconds{probe}`（histogram，`probe=ping|schema|migration|total`）
-与 `keel_ready_cached_total{result}`（counter，`result=hit|miss|stale`）。指标注册进
-既有的固定 registry（`cmd/runtime` 与 `cmd/keel` 各自建一次），不新建 registry；
-`probe` 进入 metrics 的固定标签白名单，未知值折叠进 `total`，基数有界。
+新增 `keel_ready_probe_seconds{probe}`（histogram，`probe=ping|schema|migration|total`，只上报
+本次真实计时的步骤）与 `keel_ready_cached_total{result}`（counter，
+`result=hit|miss|shared|stale`）。指标注册进既有的固定 registry（`cmd/runtime` 与 `cmd/keel`
+各自建一次），不新建 registry；`probe` 进入 metrics 的固定标签白名单，未知值折叠进 `total`，
+基数有界。
 
 ### 5. 文档
 

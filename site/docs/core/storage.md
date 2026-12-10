@@ -84,11 +84,11 @@ Two store behaviours matter for the runtime:
   (SQLite control file or PostgreSQL) *and* checks the running schema (kernel
   migrations 0001/0003/0004/0005 columns, external session marks, handoff tables); the ping and
   one merged catalog query run concurrently, so the cost is the slowest probe rather than their
-  sum (`internal/store/ready.go:164`). An old database missing any of them answers 503 instead of
+  sum (`internal/store/ready.go:222`). An old database missing any of them answers 503 instead of
   pretending to be ready (`docs/RUNBOOK.md`). `GET /v1/live` is the liveness probe: it answers
   200 without touching the store, so a slow or unavailable database cannot make a container
   restart. A successful readiness result is reused for 1.5s and a failure for at most 0.2s,
-  with one in-flight probe shared by concurrent requests (`internal/httpapi/ready.go:42`).
+  with one in-flight probe shared by concurrent requests (`internal/httpapi/ready.go:44`).
 
 ## 2. Blobs: 64KiB chunks in the database, overflow in a CAS
 

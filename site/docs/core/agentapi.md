@@ -36,8 +36,8 @@ From `internal/httpapi/server.go:243`:
 | Method | Path | Semantics |
 |---|---|---|
 | `GET` | `/v1/health` | liveness; always 200, includes goroutine/heap counters |
-| `GET` | `/v1/live` | liveness for containers/load balancers: always 200, never touches a store (`internal/httpapi/ready.go:239`) |
-| `GET` | `/v1/ready` | readiness: store reachable + running schema (tables and kernel migration columns); 503 + `Retry-After` when not ready or draining. Success is cached 1.5s and failures at most 0.2s, with one in-flight probe shared by concurrent requests (`internal/httpapi/ready.go:42`) |
+| `GET` | `/v1/live` | liveness for containers/load balancers: always 200, never touches a store (`internal/httpapi/ready.go:300`) |
+| `GET` | `/v1/ready` | readiness: store reachable + running schema (tables and kernel migration columns); 503 + `Retry-After` when not ready or draining. Success is cached 1.5s and failures at most 0.2s, with one in-flight probe shared by concurrent requests (`internal/httpapi/ready.go:44`) |
 | `GET` | `/v1/metrics` · `GET` `/metrics` | JSON snapshot and Prometheus text 0.0.4; fixed label cardinality, no tenant/session/run labels |
 | `POST` | `/v1/tenants` | create a tenant (admin key); body `{"name":"…"}`, id from `X-Tenant-ID` |
 | `PUT`/`GET` | `/v1/tenants/{id}/config` | replace / read the tenant configuration document; unknown fields or bad values 400, oversized body 413, unknown tenant 404 |
