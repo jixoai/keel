@@ -224,6 +224,10 @@ var rules = []Rule{
 	resource(http.MethodGet, "/v1/sessions/{id}/approvals/{decisionId}", access.KeySessionRead, "session", "path:id"),
 	resource(http.MethodGet, "/v1/sessions/{id}/team-tasks", access.KeySessionRead, "session", "path:id"),
 	resource(http.MethodGet, "/v1/sessions/{id}/files", access.KeySessionRead, "session", "path:id"),
+	// The file-content read (issue #132, T4) is a session.read resource read: a
+	// caller needs the relation on the named session, so a coarse tenant-level
+	// file.read never reaches another session's artifact through HTTP either.
+	resource(http.MethodGet, "/v1/sessions/{id}/files/{path...}", access.KeySessionRead, "session", "path:id"),
 	resource(http.MethodGet, "/v1/sessions/{id}/file-preview", access.KeySessionRead, "session", "path:id"),
 	// The W12 product reads. Tenant-wide search is a collection read (the
 	// handler filters candidates through Visible); export and deliverables are

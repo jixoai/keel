@@ -89,7 +89,7 @@ curl -s http://127.0.0.1:13750/v1/quota \
 
 `/v1/quota` requires a key with app-read authority; operator routes are marked `ModeOperator` in
 the access matrix, so an ordinary tenant credential cannot provision
-(`internal/accessgate/matrix.go:175`, `internal/accessgate/matrix.go:482`).
+(`internal/accessgate/matrix.go:175`, `internal/accessgate/matrix.go:486`).
 
 ## 5. Single-tenant `keel serve` vs multi-tenant `cmd/runtime`
 

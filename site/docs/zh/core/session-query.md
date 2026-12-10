@@ -18,7 +18,7 @@ title: 会话查询
 `taskPanelRoutes`（`internal/harnessapi/task_panel.go:142`）注册。没有一条会写状态：search 读事件、
 export 读事件、deliverables 与 file-preview 读 `file_manifest`、任务面板读任务投影。接入面未配置时
 返回 **501** 与 `status: "not_wired"`（`internal/harnessapi/models.go:111`）；会话不存在或跨租户
-返回 **404**（`internal/harnessapi/completion.go:203`）。
+返回 **404**（`internal/harnessapi/completion.go:296`）。
 
 ## 1. Search
 

@@ -48,6 +48,8 @@ type sqliteIdentityStore interface {
 	createBotWithOwner(context.Context, BotRecord, uuid.UUID, uuid.UUID) (BotRecord, error)
 	createBotWithAccountProfile(context.Context, AccountRecord, RoleRecord, ProfileRecord, BotRecord, uuid.UUID) (BotRecord, error)
 	updateBotWithOwner(context.Context, BotRecord, bool, uuid.UUID, uuid.UUID, uuid.UUID) (BotRecord, error)
+	updateBotWithGrantReplacement(context.Context, BotRecord, bool, uuid.UUID, []GrantKeyScope, uuid.UUID) (BotRecord, GrantReplacement, error)
+	createAccountGrants(context.Context, uuid.UUID, uuid.UUID, []GrantKeyScope, uuid.UUID) error
 	getBot(context.Context, uuid.UUID, string) (BotRecord, error)
 	listBots(context.Context, uuid.UUID, bool, int) ([]BotRecord, error)
 	updateBot(context.Context, BotRecord, bool) (BotRecord, error)
