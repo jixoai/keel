@@ -71,7 +71,7 @@
       SQLite 套件必须全绿）。
 - [x] 5.3 `OPENSPEC_TELEMETRY=0 openspec validate keel-bot-reasoning-avatar --strict` 通过；
       `openspec validate --all --strict` 与同一 CLI 在 `origin/main` 的基线
-      （59 passed / 50 failed / 109 items）对比：本分支 60 passed / 50 failed / 110 items，
+      （60 passed / 51 failed / 111 items）对比：本分支 61 passed / 51 failed / 112 items，
       只多出本 change 的通过项，不新增失败项。
 - [x] 5.4 本地起 `keel serve`（SQLite + `local-only` + `KEEL_DEMO_PROVIDER=1`），用真实
       HTTP curl 证明：
@@ -116,3 +116,8 @@
       Bot 页的编辑控件不在本 PR 范围，已在 PR 正文写明。
 - [x] 7.6 本文件错误码 `CodeInvalidAvatarValue`、基线计数已校正；
       `TestTriggerCatchUpUsesDurableCursorE2E` 偶发失败已挂 issue #168（CI 原始失败日志与重试记录）。
+- [x] 7.7 合并最新 `origin/main`（`b737cf93`，#153 模型分类 / #157 看板默认 / #163 交付节奏）：
+      冲突出现在 `site/citations.lock.json` 与 EN/ZH 权限文档，lock 由
+      `check-citations --update` 重建、锚点按 pinned line hash 定位；#66 语义与 main 新语义都保留，
+      schema 版本仍以 main 的 tenant v20 为准（本 change 即 v20）。合并后 gates 与 live HTTP
+      重放在合并 head `711072e3` 上通过。
